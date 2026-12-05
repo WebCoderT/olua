@@ -241,7 +241,25 @@ function patchRoleData(roleId, patch) {
     check(mvValues.size === 1 && !mvValues.has(true), "边界抖动播不出来：交替上报下对外 mv 恒为 false（连续 2 拍才翻转）", JSON.stringify([...mvValues]));
     presence.onBroadcast = null;
 
-    group("五、权威边界的源码守点");
+    group("五、条目级上报时刻 ts（#1985）");
+    // 位置快照的时间戳必须是「上报时刻」而不是「广播时刻」：坐标是对方最多一拍前上报的，
+    // 拿广播时刻回放等于把旧位置当新位置——转向 / 急停沿错误时间轴走（#1983 的根因 4）。
+    frames.length = 0;
+    presence.onBroadcast = (roomId, data) => frames.push({ roomId, data });
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x + 20, SPOT.y, 100, true);
+    await sleep(300);
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x + 22, SPOT.y, 100, true);
+    await sleep(300);
+    const tsRows = frames
+      .flatMap(({ data }) => data.players.filter((row) => row.a === accountId).map((row) => ({ ts: row.ts, t: data.t })));
+    check(tsRows.length >= 2, "移动中的两次上报都进了广播条目", `条数 ${tsRows.length}`);
+    check(tsRows.every((row) => Number.isFinite(row.ts)), "条目带 ts（上报时刻，#1985）", JSON.stringify(tsRows.slice(0, 3)));
+    check(tsRows[tsRows.length - 1].ts > tsRows[0].ts, "两次上报的 ts 递增（随上报前进，不是广播时刻）", JSON.stringify(tsRows.map((row) => row.ts)));
+    check(tsRows.every((row) => row.ts <= row.t), "ts ≤ 帧级 t（上报先于广播）", JSON.stringify(tsRows.slice(0, 3)));
+    check(tsRows.every((row) => row.t - row.ts <= 500), "ts 与广播时刻的差不超过一拍余量（戳的是上报时刻）", JSON.stringify(tsRows.slice(0, 3)));
+    presence.onBroadcast = null;
+
+    group("六、权威边界的源码守点");
     const presenceSrc = fs.readFileSync(path.join(__dirname, "..", "src", "modules", "realtime", "player-presence.service.ts"), "utf8");
     check(
       presenceSrc.includes('"right_down"') && presenceSrc.includes('"left_up"') && presenceSrc.includes("PLAYER_DIRECTIONS"),
@@ -251,6 +269,7 @@ function patchRoleData(roleId, patch) {
     check(presenceSrc.includes("movingStreak >= 2"), "走站去抖：连续 2 拍才翻转对外 mv（#1981）");
     check(presenceSrc.includes("this.roleStatuses.snapshotOf"), "st 走 RoleStatusService.snapshotOf（含贵族虚拟状态口径）");
     check(presenceSrc.includes("PLAYER_DIRECTIONS.includes(dir)"), "dir 白名单校验在 sanitizeDir");
+    check(presenceSrc.includes("ts: entry.updatedAt"), "广播条目带上报时刻 ts（#1985 条目级时间戳）");
   } catch (error) {
     failures.push(`异常：${error && error.stack ? error.stack : String(error)}`);
   } finally {

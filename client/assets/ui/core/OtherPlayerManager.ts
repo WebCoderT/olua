@@ -379,9 +379,10 @@ export default class OtherPlayerManager {
       view = this.create(entry, t);
       this.others.set(entry.a, view);
     }
-    // 位置压进缓冲（#769）：t 是帧的服务端时刻，不是本地收帧时刻 —— 后者会把网络抖动
-    // 直接算成「这两帧隔了很久」，插值速度跟着抖
-    view.positions.push(t, entry.x, entry.y, entry.mv);
+    // 位置压进缓冲（#769）：时间取**条目级 ts**（#1985，上报时刻）优先于帧级 t（广播时刻）——
+    // 坐标是对方最多一拍前上报的，拿广播时刻回放等于把旧位置当新位置，转向 / 急停会沿
+    // 错误时间轴走。旧服务端没带 ts（缺省 undefined）回落帧级 t，老行为。
+    view.positions.push(this.snapshotTime(entry, t), entry.x, entry.y, entry.mv);
     // 身份 / 帮会 / 队伍（#389/#399）：关系判定的输入变了就重算一次 —— 入帮 / 退帮 / 组队 /
     // 退队都会在这里体现（身份与帮会是服务端 5s 懒刷新，队伍是变化即推）
     const guildId = entry.g ?? "";
@@ -497,6 +498,15 @@ export default class OtherPlayerManager {
     view.appearance.playInjured(view.direction);
   }
 
+  /**
+   * 位置快照的时间戳（#1985）：条目级 `ts`（上报时刻）优先，缺省回落帧级 `t`（旧服务端）
+   *
+   * `create` 与 `upsert` 两处压缓冲共用——同一份条目两条路（首见 / 更新）必须同一时间域。
+   */
+  private static snapshotTime(entry: PlayerEntry, t: number): number {
+    return typeof entry.ts === "number" ? entry.ts : t;
+  }
+
   private static create(entry: PlayerEntry, t: number): OtherPlayerView {
     /** 宿主节点（几何与主角一致：锚点 (0.5, 0)、roleBody 同尺寸，原点在脚底 —— 互见的坐标才有可比性） */
     const node = new Node(`other_player_${entry.a}`);
@@ -520,12 +530,13 @@ export default class OtherPlayerManager {
     GameUiHelper.mountTitleShow(node.getChildByName("other_head")!, appearance.ti ?? 0);
     LayerManager.addToGameLayer(node);
     // 位置缓冲（#769）：建节点时先压入第一条快照，节点直接站在广播位置上 ——
-    // 缓冲非空，第一帧 tick 就有东西可采样，不会出现「刚看见的人停在原点」
+    // 缓冲非空，第一帧 tick 就有东西可采样，不会出现「刚看见的人停在原点」。
+    // 时间与 upsert 同口径：条目级 ts（上报时刻）优先（#1985），旧服务端回落帧级 t。
     const positions = new SnapshotInterpolator(
       networkConfig.realtime.interpolation.bufferSize,
       networkConfig.realtime.interpolation.maxExtrapolate,
     );
-    positions.push(t, entry.x, entry.y, entry.mv);
+    positions.push(this.snapshotTime(entry, t), entry.x, entry.y, entry.mv);
     const view: OtherPlayerView = {
       node,
       accountId: entry.a,

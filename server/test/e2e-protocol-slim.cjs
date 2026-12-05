@@ -82,7 +82,9 @@ function fieldsOfInterface(src, interfaceName) {
   for (const raw of body.split("\n")) {
     const line = raw.trim();
     const m = /^(readonly\s+)?(\w+)(\?)?:/.exec(line);
-    if (m) fields.push(`${m[2]}${m[3] ?? ""}`);
+    // 只比裸字段名：两侧「可选择性」允许有意不同（如 #1985 的 ts——服务端恒带、客户端
+    // 为旧服务端兼容标可选），名字对得上就是同形。
+    if (m) fields.push(m[2]);
   }
   return fields;
 }
@@ -130,6 +132,7 @@ const clientSrc = stripComments(fs.readFileSync(CLIENT_CHANNEL, "utf8"));
   // #1978：外观扩展到全部「别人看得见的外显」，朝向随条目走
   check(!!appearance && appearance.includes("ti") && appearance.includes("rk") && appearance.includes("ne") && appearance.includes("st"), "外观缩写 ti/rk/ne/st 在服务端（#1978 称号/军衔/贵族特效/状态）", JSON.stringify(appearance));
   check(!!playerEntry && playerEntry.includes("d"), "玩家条目缩写 d 在服务端（#1978 朝向）", JSON.stringify(playerEntry));
+  check(!!playerEntry && playerEntry.includes("ts"), "玩家条目缩写 ts 在服务端（#1985 上报时刻）", JSON.stringify(playerEntry));
   const posFrame = fieldsOfInterface(serverSrc, "RealtimePositionMessage");
   check(!!posFrame && JSON.stringify(posFrame).includes("dir"), "pos 上报帧带 dir（#1978 朝向自报）", JSON.stringify(posFrame));
   const clientChannel = stripComments(fs.readFileSync(path.join(REPO_DIR, "client", "assets", "ui", "utils", "net", "CombatChannel.ts"), "utf8"));

@@ -984,6 +984,10 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       hp: entry.hp,
       m: entry.maxHp,
       mv: entry.movingOut,
+      // 上报时刻原样带（#1985）：`updatedAt` 就是 pos 帧被采纳那刻的服务端钟，观看端
+      // 压位置快照时用它替代帧级 `t`——旧位置别再当新位置回放（转向 / 急停最多 100ms
+      // 沿错误时间轴走）。心跳 / 懒刷新不刷 `updatedAt`，所以它只随位置上报前进。
+      ts: entry.updatedAt,
       // 朝向原样转发（#1978）：上报者声明「我面对哪」，观看者照着播
       d: entry.dir,
       // 复制一份再发：在场表里的那份会被下一次懒刷新整份替换，别让广播出去的对象跟着变

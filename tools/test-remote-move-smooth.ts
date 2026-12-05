@@ -98,4 +98,30 @@ check(/\(t: number, x: number, y: number, moving: boolean\)/.test(interpolator),
 
 //#endregion
 
+//#region 三、条目级上报时刻 ts（#1985：插值段回到真实上报间隔）
+
+check(channel.includes("ts?: number;"), "客户端 PlayerEntry 带可选 ts（旧服务端兼容回落）");
+check(
+  channel.indexOf("ts?: number;") < channel.indexOf("  d: string;") &&
+  channel.indexOf("ts?: number;") > channel.indexOf("mv: boolean;"),
+  "客户端 ts 字段位序在 mv 与 d 之间（protocol-slim 序列敏感比对）",
+);
+const protocol = read("server/src/modules/realtime/realtime.protocol.ts");
+check(/\n  ts: number;/.test(protocol.slice(protocol.indexOf("export interface RealtimePlayerEntry"))), "服务端 RealtimePlayerEntry 带必填 ts");
+const presence = read("server/src/modules/realtime/player-presence.service.ts");
+check(presence.includes("ts: entry.updatedAt"), "服务端 toEntry 用 updatedAt 盖上报时刻（心跳 / 懒刷新不刷它）");
+
+const other = read("client/assets/ui/core/OtherPlayerManager.ts");
+check(other.includes("typeof entry.ts === \"number\" ? entry.ts : t"), "快照时间条目 ts 优先、缺省回落帧级 t（旧服务端老行为）");
+check(
+  other.includes("this.snapshotTime(entry, t), entry.x, entry.y, entry.mv"),
+  "upsert 压缓冲走 snapshotTime",
+);
+check(
+  other.split("positions.push(this.snapshotTime(entry, t)").length === 3,
+  "create 与 upsert 两处压缓冲共用同一时间口径",
+);
+
+//#endregion
+
 console.log(`PASS test-remote-move-smooth.ts（${passed} checks）`);
