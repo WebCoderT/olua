@@ -128,9 +128,26 @@ function appendPrefabInstance(b, parentId, opt) {
   // `_name` 写两份：stub 字段（静态工具 / 编辑器节点树可读）+ override（运行时真名）。
   // 只写 override 的话，prefab 文件里这个节点的 `_name` 是空串，单测与审计按名字根本找不到它。
   const stub = b.add({ __type__: "cc.Node", _name: opt.name ?? "", _objFlags: 0, _parent: { __id__: parentId }, __editorExtras__: {} });
+  // #1965：占位节点也登记路径（mountChildren 往实例里挂子节点要取父路径推 fileId 键）。
+  // 老生成器自带的 builder 没有 nodePaths（约定只有 add/objs/name/nestedRoots）—— 跳过登记，
+  // 它们的节点本就走自己的 node()/finish()（随机 fileId），不受本机制约束。
+  if (b.nodePaths) {
+    const parentPath = b.nodePaths.get(parentId);
+    if (parentPath === undefined) {
+      throw new Error(`${b.name}: 实例的宿主节点 #${parentId} 没登记路径（不是 b.node 建的？）`);
+    }
+    b.nodePaths.set(stub, `${parentPath}/${opt.name ?? rootName}`);
+  }
   const inst = b.add({
     __type__: "cc.PrefabInstance",
-    fileId: fileId(),
+    // #1965：fileId 由身份键派生 —— 同构重烘不变（编辑器拿它当实例的稳定 id，slots 表也用它）。
+    // 同名同目标挂两枚：第二枚加 `#2` 消歧（首次挂载的 id 不动）
+    fileId: fileId((() => {
+      const instKey = `${opt.name ?? rootName}:${opt.rel}`;
+      const dup = b.instanceCounts ? (b.instanceCounts.get(instKey) ?? 0) + 1 : 1;
+      if (b.instanceCounts) b.instanceCounts.set(instKey, dup);
+      return `instance:${b.name}:${opt.name ?? rootName}${dup === 1 ? "" : `#${dup}`}:${opt.rel}`;
+    })()),
     prefabRootNode: { __id__: rootIdx },
     mountedChildren: [],
     mountedComponents: [],
@@ -400,7 +417,28 @@ const QUAT = { __type__: "cc.Quat", x: 0, y: 0, z: 0, w: 1 };
 const SCALE = { __type__: "cc.Vec3", x: 1, y: 1, z: 1 };
 const EULER = { __type__: "cc.Vec3", x: 0, y: 0, z: 0 };
 const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
-const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
+const crypto = require("node:crypto");
+
+/**
+ * fileId 生成（#1965）：
+ *
+ * - `fileId(key)` —— **稳定 fileId**：由身份键 sha256 派生（base64 取 22 字符，与引擎
+ *   `cc.PrefabInfo.fileId` 同字母表）。重烘同构 prefab 得到同一批 fileId，跨 prefab 的
+ *   嵌套 override（弹窗按 fileId 定位子件内部节点/组件）不再被随机 id 打断。
+ * - `fileId()` —— 无键随机（老生成器自带 builder 的原行为，保持兼容）。
+ *
+ * 键必须是「身份」不是「序号」：中途插入节点/组件不影响其它件的 id
+ * （`prefab-builder` 内部键组装见 `PrefabBuilder.node/component` 与 `appendPrefabInstance`）。
+ */
+function stableFileId(key) {
+  return crypto.createHash("sha256").update(`olua-prefab-fileid:${key}`).digest("base64").slice(0, 22);
+}
+function fileId(key) {
+  if (key === undefined) {
+    return Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
+  }
+  return stableFileId(key);
+}
 
 /**
  * 文字基础 prefab（#1676）：UI 里每一处文字都是它的嵌套实例
@@ -431,6 +469,11 @@ class PrefabBuilder {
     this.objs = [null];
     this.nodeSlots = [];
     this.compSlots = [];
+    // #1965 稳定 fileId：节点 id → 从根起的路径（根 = prefab 名；子 = 父路径/名字，
+    // 同父重名加 `#2` 序号消歧）。实例占位节点也登记（mountChildren 往实例里挂节点要取父路径）。
+    this.nodePaths = new Map();
+    // #1965 实例键消歧：同 prefab 挂两枚同名同目标实例时第二枚加 `#2`（第一次挂载的 id 稳定）
+    this.instanceCounts = new Map();
     // 嵌套 prefab 实例的占位节点（finish 时写进根 PrefabInfo 的 nestedPrefabInstanceRoots）
     this.nestedRoots = [];
     /** 正在往某枚实例里挂子节点时的上下文（`{ host, nodes }`，见 `mountChildren()`） */
@@ -460,7 +503,16 @@ class PrefabBuilder {
       _id: "",
       _prefab: null,
     });
-    this.nodeSlots.push(id);
+    // #1965 稳定 fileId 键：路径由父子链推出（不是序号），中途插节点不影响别的 id。
+    // 同父重名（生成器少见但合法）用出现序号消歧 —— 同一次构建里序号是确定的。
+    const parentPath = parentId === null ? this.name : this.nodePaths.get(parentId);
+    if (parentPath === undefined) {
+      throw new Error(`${this.name}: 节点「${name}」的父节点 #${parentId} 没登记路径（不是 b.node 建的？）`);
+    }
+    const dup = (this.nodeSlots.filter((s) => s.path === parentPath && s.name === name).length + 1);
+    const nodePath = dup === 1 ? `${parentPath}/${name}` : `${parentPath}/${name}#${dup}`;
+    this.nodePaths.set(id, nodePath);
+    this.nodeSlots.push({ id, name, path: nodePath, key: `node:${this.name}:${nodePath}` });
     if (parentId !== null) {
       // #1793：往**嵌套实例**里挂普通节点（`mountChildren` 的宿主）时，节点不进宿主的
       // `_children` —— 占位节点根本没有那个字段，实例展开由 `mountedChildren` 负责。
@@ -487,7 +539,11 @@ class PrefabBuilder {
       ...extra,
       __prefab: null,
     });
-    this.compSlots.push(id);
+    // #1965 稳定 fileId 键：`节点路径|组件类型` —— 同一节点同类型组件天然唯一
+    this.compSlots.push({
+      id,
+      key: `comp:${this.name}:${this.nodePaths.get(nodeId)}|${type}`,
+    });
     this.objs[nodeId]._components.push({ __id__: id });
     return id;
   }
@@ -912,18 +968,20 @@ class PrefabBuilder {
     const firstNode = this.objs.findIndex((o) => o && o.__type__ === "cc.Node");
     if (firstNode !== rootIdx) throw new Error(`${this.name}: 根节点不是第一个 cc.Node（首个 ${firstNode} / 根 ${rootIdx}）`);
 
-    for (const nid of this.nodeSlots) {
-      const pid = this.add({ __type__: "cc.PrefabInfo", root: { __id__: rootIdx }, asset: { __id__: 0 }, fileId: fileId(), instance: null, targetOverrides: null });
-      this.objs[nid]._prefab = { __id__: pid };
+    for (const slot of this.nodeSlots) {
+      // #1965：fileId 由身份键派生 —— 重烘同构 prefab 得到同一批 fileId，
+      // 弹窗等宿主按 fileId 定位子件内部的 override 不会失效
+      const pid = this.add({ __type__: "cc.PrefabInfo", root: { __id__: rootIdx }, asset: { __id__: 0 }, fileId: fileId(slot.key), instance: null, targetOverrides: null });
+      this.objs[slot.id]._prefab = { __id__: pid };
     }
     // 嵌套实例的占位节点必须登记在根 PrefabInfo 上，否则编辑器按普通空节点处理（#1659）
     if (this.nestedRoots.length) {
       const rootInfo = this.objs[this.objs[rootIdx]._prefab.__id__];
       rootInfo.nestedPrefabInstanceRoots = this.nestedRoots.map((id) => ({ __id__: id }));
     }
-    for (const cid of this.compSlots) {
-      const pid = this.add({ __type__: "cc.CompPrefabInfo", fileId: fileId() });
-      this.objs[cid].__prefab = { __id__: pid };
+    for (const slot of this.compSlots) {
+      const pid = this.add({ __type__: "cc.CompPrefabInfo", fileId: fileId(slot.key) });
+      this.objs[slot.id].__prefab = { __id__: pid };
     }
     this.objs[0] = {
       __type__: "cc.Prefab",
@@ -974,6 +1032,15 @@ class PrefabBuilder {
       if (o && (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") && indegree.get(i) !== 1) {
         errs.push(`${this.name} #${i}(${o.__type__}) 宿主数 ${indegree.get(i) ?? 0} != 1`);
       }
+    });
+    // #1965 稳定 fileId 唯一性：同 prefab 内重复 = 键组装有洞。实例占位节点的
+    // PrefabInfo.fileId 是**目标 prefab 根**的 fileId（同目标挂两枚会相同，合法），排除。
+    const seenFileIds = new Map();
+    objs.forEach((o, i) => {
+      if (!o || !o.fileId) return;
+      if (o.__type__ === "cc.PrefabInfo" && o.instance) return;
+      if (seenFileIds.has(o.fileId)) errs.push(`${this.name} #${i} fileId 重复（${o.fileId}，与 #${seenFileIds.get(o.fileId)}）`);
+      seenFileIds.set(o.fileId, i);
     });
     if (errs.length) throw new Error(errs.join("\n"));
 
@@ -1029,6 +1096,7 @@ function shellPreview(b, root, opt) {
 
 module.exports = {
   PrefabBuilder,
+  stableFileId,
   compressUuid,
   metaOf,
   nestedCompFileId,
