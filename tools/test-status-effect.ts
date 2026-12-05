@@ -279,6 +279,9 @@ for (const legacy of ["effectHoldLast", "effectOffsetX", "effectOffsetY", "effec
 const statusPage = read("admin/src/pages/StatusesPage.tsx");
 check(statusPage.includes("effectId"), "状态页表单有 effectId");
 check(statusPage.includes("StatusEffectField"), "状态页有「关联特效」字段组件");
+// #1964：关联要走可视化选择（动画预览 + 服务端翻页弹窗），不再有纯文字下拉
+check(statusPage.includes("<AssociationField"), "身上特效走可视化关联字段（AssociationField，#1964）");
+check(/effectAssociationLoader/.test(statusPage) && /resolveEffectById/.test(statusPage), "身上特效共用特效候选源与当前值解析（#1964）");
 check(
   statusPage.includes("effectId: Number(form.effectId) || 0"),
   "提交时把字符串转成数字（直接发字符串会被 @IsNumber 挡成 400）",
