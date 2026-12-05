@@ -4685,7 +4685,7 @@ export type Title = {
   /**
    * 获得渠道
    */
-  acquireChannel: "upgrade" | "grant" | "unavailable";
+  acquireChannel: "upgrade" | "grant" | "noble" | "unavailable";
   /**
    * 称号成长列表顺序（仅 upgrade 渠道的行持有，1 起；拖动排序改的就是它）
    */
@@ -4761,7 +4761,7 @@ export type CreateTitle = {
   /**
    * 获得渠道（缺省 unavailable = 先不放出来）；切到 upgrade 时自动追加到成长列表尾
    */
-  acquireChannel?: "upgrade" | "grant" | "unavailable";
+  acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
   /**
    * 八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）
    */
@@ -4792,7 +4792,7 @@ export type UpdateTitle = {
   /**
    * 获得渠道（不传则不改）
    */
-  acquireChannel?: "upgrade" | "grant" | "unavailable";
+  acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
   /**
    * 八项属性（**整份提交、整份替换**，不传则不改；区间型要求 0 ≤ min ≤ max）
    */
@@ -8966,7 +8966,7 @@ export type Fashion = {
   /**
    * 获得渠道（upgrade / grant / unavailable，默认 unavailable；后台可改）
    */
-  acquireChannel: "upgrade" | "grant" | "unavailable";
+  acquireChannel: "upgrade" | "grant" | "noble" | "unavailable";
   /**
    * 八项属性加成（seed 时全 0，后台可改）
    */
@@ -9012,7 +9012,7 @@ export type UpdateFashion = {
   /**
    * 获得渠道（不传则不改）
    */
-  acquireChannel?: "upgrade" | "grant" | "unavailable";
+  acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
   /**
    * 图标（resources 相对路径，不传则不改；空串 = 不显示图标）
    */
@@ -14229,7 +14229,7 @@ export type TitleQuery = {
   /**
    * 获得渠道筛选
    */
-  acquireChannel?: "upgrade" | "grant" | "unavailable";
+  acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
 };
 
 export type SoulQuery = {
@@ -14665,7 +14665,7 @@ export type FashionQuery = {
   /**
    * 按获得渠道筛（不落 schema 以免枚举键进两端生成物）
    */
-  acquireChannel?: "upgrade" | "grant" | "unavailable";
+  acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
 };
 
 export type MonsterDropQuery = {

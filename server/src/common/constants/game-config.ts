@@ -11,6 +11,10 @@ export const AcquireChannel = {
   UPGRADE: "upgrade",
   /** 系统赠送：由运营活动 / 里程碑等系统行为发放（**发放逻辑暂未实现**，只是先把渠道标出来） */
   GRANT: "grant",
+  /** 贵族等级赠送（#1974）：贵族档 `titleId` 真关联的自动获得称号 —— 玩家累计充值达到档位即拥有（#1957）。
+   *  与贵族档**双向一致**（服务端权威，点名不自动改行）：贵族挂 `titleId` 要求称号已是本渠道；
+   *  称号从本渠道改走时若仍被贵族档引用会被 409 拦下。无引用时可以先标后挂（预备位）。 */
+  NOBLE: "noble",
   /** 无法获取：暂不放出的称号（**seed 后的默认值**——先让全部存量称号保持原状，由运营逐个开放） */
   UNAVAILABLE: "unavailable",
 } as const;
@@ -24,6 +28,7 @@ export const ACQUIRE_CHANNELS: AcquireChannelValue[] = Object.values(AcquireChan
 export const ACQUIRE_CHANNEL_LABELS: Record<AcquireChannelValue, string> = {
   [AcquireChannel.UPGRADE]: "称号升级",
   [AcquireChannel.GRANT]: "系统赠送",
+  [AcquireChannel.NOBLE]: "贵族等级赠送",
   [AcquireChannel.UNAVAILABLE]: "无法获取",
 };
 

@@ -303,12 +303,15 @@ export const PERMISSION_LABELS: Record<string, string> = {
 export const ACQUIRE_CHANNEL = {
   UPGRADE: "upgrade",
   GRANT: "grant",
+  /** 贵族等级赠送（#1974）：贵族档 `titleId` 真关联的自动获得称号（#1957 发放已实现） */
+  NOBLE: "noble",
   UNAVAILABLE: "unavailable",
 } as const;
 
 export const ACQUIRE_CHANNEL_LABELS: Record<string, string> = {
   [ACQUIRE_CHANNEL.UPGRADE]: "称号升级",
   [ACQUIRE_CHANNEL.GRANT]: "系统赠送",
+  [ACQUIRE_CHANNEL.NOBLE]: "贵族等级赠送",
   [ACQUIRE_CHANNEL.UNAVAILABLE]: "无法获取",
 };
 
