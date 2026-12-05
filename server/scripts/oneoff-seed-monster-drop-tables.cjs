@@ -17,8 +17,11 @@
  * - **固定全放 6 条**（用户拍板「红包 + 元宝 + 回程石 + 卷轴都全放」）：
  *   red_packet_1 / red_packet_2 / money_bind_gold_10 / money_bind_gold_50 /
  *   return_stone_00000 / level_scroll_1；
- * - **按区间落档**：装备（equipments.level ∈ [lo,hi]）+ 药品（drugs.level）+ 材料
- *   （items.level）。**区间内没有就不加**（不并档、不外溢 —— 与 #1277 的「最后一档兜高段」不同）；
+ * - **按区间落档**：装备（equipments.level ∈ [lo,hi]）+ 药品（drugs.level）。
+ *   **区间内没有就不加**（不并档、不外溢 —— 与 #1277 的「最后一档兜高段」不同）；
+ * - **材料一律不进掉落表**（#1999）：`items` 表 5 种材料（粗布 / 宝石 / 药草 / 兽皮 / 铁矿）
+ *   由 EXCLUDED_MATERIAL_IDS 显式排除。用户 2026-12-05 拍板「所有掉落表都不要这 5 种材料」，
+ *   已在管理端把 `monster_1_10` 的 5 条手动删掉；脚本同步排除，重跑不回潮；
  * - 条目全平铺：weight=1、chance=1、count=[1,1]；
  * - picks 全部 `[1,3]`（跟现有 level_up_1_999）。
  *
@@ -46,6 +49,21 @@ const BANDS = Array.from({ length: 18 }, (_, i) => {
 
 /** 表 id：monster_<min>_<max> */
 const tableIdOf = ([min, max]) => `monster_${min}_${max}`;
+
+/**
+ * 一律不进掉落表的材料 id（#1999 用户 2026-12-05 拍板）
+ *
+ * 这是 `items` 表里的 5 种材料（粗布 / 宝石 / 药草 / 兽皮 / 铁矿）。用户已在管理端把它们
+ * 从 `monster_1_10` 手动删掉，脚本重算时显式跳过，避免部署机重跑把材料又写回去。
+ * 若将来 `items` 加了新材料且用户要求进掉落表，把它从这个清单移除即可。
+ */
+const EXCLUDED_MATERIAL_IDS = new Set([
+  "material_cloth",
+  "material_gem",
+  "material_herb",
+  "material_hide",
+  "material_iron",
+]);
 
 /** 每档固定全放的 6 条（显式写死 id，换档位就改这里） */
 const FIXED_IDS = [
@@ -89,7 +107,11 @@ function main() {
     // ---- 从库里的 goods 重算 18 张表的 entries ----
     const equipments = db.prepare("SELECT id, level FROM equipments").all();
     const drugs = db.prepare("SELECT id, level FROM drugs").all();
-    const materials = db.prepare("SELECT id, level FROM items").all();
+    // #1999：材料一律不进掉落表（5 种材料显式排除）
+    const materials = db
+      .prepare("SELECT id, level FROM items")
+      .all()
+      .filter((row) => !EXCLUDED_MATERIAL_IDS.has(row.id));
 
     const byBand = BANDS.map(() => ({ equip: [], drug: [], item: [] }));
     for (const row of equipments) {
