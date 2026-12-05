@@ -138,6 +138,14 @@ check(
   noblesPage.includes("<EntityImage") && noblesPage.includes("size={32}") && noblesPage.includes("lazy"),
   "自动获得列称号 / 特效带动画预览（32px，lazy 进视口才加载）",
 );
+// 「折扣 / 自动获得」挤一列看不清（#1970 用户反馈）→ 拆成三列，各配各的表头
+check(
+  noblesPage.includes("<th className={thClass}>商城折扣</th>")
+    && noblesPage.includes("<th className={thClass}>自动称号</th>")
+    && noblesPage.includes("<th className={thClass}>自动特效</th>"),
+  "折扣 / 称号 / 特效拆成三列（挤在一格里看不清）",
+);
+check(!noblesPage.includes("折扣 / 自动获得"), "合并列头「折扣 / 自动获得」退场");
 check(noblesPage.includes('action: item.effect.action || ""'), "特效预览带 action 分组（与客户端 loadFramesForEffect 同口径）");
 
 //#endregion

@@ -398,7 +398,9 @@ export function NoblesPage() {
                 <th className={thClass}>档位名</th>
                 <th className={thClass}>激活阈值（元）</th>
                 <th className={thClass}>生效状态</th>
-                <th className={thClass}>折扣 / 自动获得</th>
+                <th className={thClass}>商城折扣</th>
+                <th className={thClass}>自动称号</th>
+                <th className={thClass}>自动特效</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
@@ -422,14 +424,18 @@ export function NoblesPage() {
                   <td className={tdClass}>
                     <StatusChips ids={item.statusIds} />
                   </td>
+                  {/* #1970：折扣 / 称号 / 特效各占一列（挤在一格里看不清）；预览与编辑弹窗同源 */}
                   <td className={tdClass}>
-                    <span className="block text-xs text-ink-3">
-                      {nobleDiscountLabel(item.discount) ? `折扣 ${nobleDiscountLabel(item.discount)}` : "无折扣"}
-                    </span>
-                    {/* #1970：列表直显 —— 称号 / 特效带动画预览（与编辑弹窗同源），不用点进去看 */}
+                    {item.discount > 0 ? (
+                      <Badge tone="gold">{nobleDiscountLabel(item.discount)}</Badge>
+                    ) : (
+                      <span className="text-xs text-ink-6">—</span>
+                    )}
+                  </td>
+                  <td className={tdClass}>
                     {item.title ? (
                       <span
-                        className="mt-1 flex items-center gap-1.5"
+                        className="flex items-center gap-1.5"
                         title={item.title.description ? `${item.title.label}：${item.title.description}` : `称号：${item.title.label}`}
                       >
                         <EntityImage
@@ -438,11 +444,15 @@ export function NoblesPage() {
                           size={32}
                           lazy
                         />
-                        <span className="max-w-[150px] truncate text-xs text-ink-5">称号：{item.title.label || `#${item.title.id}`}</span>
+                        <span className="max-w-[130px] truncate text-xs text-ink-5">{item.title.label || `#${item.title.id}`}</span>
                       </span>
-                    ) : null}
+                    ) : (
+                      <span className="text-xs text-ink-6">—</span>
+                    )}
+                  </td>
+                  <td className={tdClass}>
                     {item.effect ? (
-                      <span className="mt-1 flex items-center gap-1.5" title={`特效：${item.effect.name}`}>
+                      <span className="flex items-center gap-1.5" title={`特效：${item.effect.name}`}>
                         <EntityImage
                           image={
                             item.effect.resource
@@ -453,10 +463,11 @@ export function NoblesPage() {
                           size={32}
                           lazy
                         />
-                        <span className="max-w-[150px] truncate text-xs text-ink-5">特效：{item.effect.name}</span>
+                        <span className="max-w-[130px] truncate text-xs text-ink-5">{item.effect.name}</span>
                       </span>
-                    ) : null}
-                    {!item.title && !item.effect ? <span className="mt-1 block text-xs text-ink-6">未配称号 / 特效</span> : null}
+                    ) : (
+                      <span className="text-xs text-ink-6">—</span>
+                    )}
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
