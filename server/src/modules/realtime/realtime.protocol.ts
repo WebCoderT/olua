@@ -1060,6 +1060,13 @@ export interface RealtimePlayerAppearance {
   ne: RealtimeNobleEffectRecord | null;
   /** 生效中的状态 id 列表（缩写 `st`，#1978；含贵族特权虚拟状态，与主角 applyFromServer 同源） */
   st: string[];
+  /**
+   * 动作速度倍率表（缩写 `sr`，#1981；缺省 = 旧服务端没带，客户端按默认值兜底）
+   *
+   * 原样转发存档里的 `data.speedRate`（客户端全权字段，键是动作枚举值）——
+   * 不带它远端动画永远按默认步频播，而节点位移是真实速度，步频对不上就是滑步。
+   */
+  sr?: Record<string, number>;
 }
 
 /**
@@ -1111,6 +1118,14 @@ export interface RealtimePlayerAction {
   s: string;
   /** 打向的怪实例 id（缩写 `t`；取不到目标时特效退回释放者身上，缺省才不带） */
   t?: string;
+  /**
+   * 服务端权威施法时刻（毫秒 `Date.now()`，#1981；缺省 = 旧服务端没带）
+   *
+   * 动画要与位置在**同一条时间轴**上：观看者把位置回放到「服务端时刻 − 渲染延迟」，
+   * 出手动画也得等到同一个渲染时刻再播 —— 收到即播的话，出手永远比站位快一个延迟。
+   * 时间戳在 `recordAction` 里盖（服务端钟，结算路径不传）。
+   */
+  ts?: number;
 }
 
 //#endregion

@@ -159,7 +159,7 @@ function patchRoleData(roleId, patch) {
     roles.setMapAt(accountId, MAP_ID);
 
     // nobleGrantOf 读的是存档 data.rechargeTotal（与索引列同源同写点，RoleDto.from 按它现算）
-    patchRoleData(roleId, { rechargeTotal: 500 });
+    patchRoleData(roleId, { rechargeTotal: 500, speedRate: { walk: 1.5, attack_near: 0 } });
     withDb((db) => db.prepare("UPDATE roles SET recharge_total = 500 WHERE id = ?").run(roleId));
 
     group("一、朝向是上报者声明的意图（dir → 广播条目 d）");
@@ -190,9 +190,14 @@ function patchRoleData(roleId, patch) {
       "贵族常驻特效 ne 随充值额度现算（nobleGrantOf 同源）",
       entry && JSON.stringify(entry.ap.ne),
     );
+    check(
+      entry && entry.ap.sr && entry.ap.sr.walk === 1.5 && entry.ap.sr.attack_near === undefined,
+      "速度倍率 sr 原样转发且坏值（0）被清掉（#1981 消滑步）",
+      entry && JSON.stringify(entry.ap.sr),
+    );
 
-    group("三、转向也要广播（dir 变化进增量判据）");
     const frames = [];
+    group("三、转向也要广播（dir 变化进增量判据）");
     presence.onBroadcast = (roomId, data) => frames.push({ roomId, data });
     presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x, SPOT.y, 100, false, "down");
     await sleep(400);
@@ -205,12 +210,45 @@ function patchRoleData(roleId, patch) {
     check(turned, "dir 变化触发增量广播（站着转身不必等位移）", `帧数 ${frames.length}`);
     presence.onBroadcast = null;
 
-    group("四、权威边界的源码守点");
+    group("四、动作时间戳与走站去抖（#1981）");
+
+    // 动作事件带服务端权威时间戳：recordAction 里盖钟，广播帧原样带出
+    presence.onBroadcast = (roomId, data) => frames.push({ roomId, data });
+    frames.length = 0;
+    const stampBefore = Date.now();
+    presence.recordAction(`${zoneId}:${MAP_ID}:${"0"}`, { a: accountId, s: "1000" });
+    await sleep(400);
+    const actionEvent = frames.flatMap(({ data }) => data.actions).find((row) => row.a === accountId);
+    check(!!actionEvent, "攒下的动作事件随广播帧发出");
+    check(
+      actionEvent && Number.isFinite(actionEvent.ts) && actionEvent.ts >= stampBefore,
+      "动作事件带服务端权威时间戳 ts（#1981 动画对齐位置插值时间轴）",
+      actionEvent && String(actionEvent.ts),
+    );
+
+    // 走站去抖：原始值一真一假交替（永不连续两拍相同）→ 对外 mv 不翻转
+    frames.length = 0;
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x + 2, SPOT.y, 100, true);
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x + 4, SPOT.y, 100, false);
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x + 6, SPOT.y, 100, true);
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x + 8, SPOT.y, 100, false);
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x + 10, SPOT.y, 100, true);
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x + 12, SPOT.y, 100, false);
+    await sleep(600);
+    const mvValues = new Set(
+      frames.flatMap(({ data }) => data.players.filter((row) => row.a === accountId).map((row) => row.mv)),
+    );
+    check(mvValues.size === 1 && !mvValues.has(true), "边界抖动播不出来：交替上报下对外 mv 恒为 false（连续 2 拍才翻转）", JSON.stringify([...mvValues]));
+    presence.onBroadcast = null;
+
+    group("五、权威边界的源码守点");
     const presenceSrc = fs.readFileSync(path.join(__dirname, "..", "src", "modules", "realtime", "player-presence.service.ts"), "utf8");
     check(
       presenceSrc.includes('"right_down"') && presenceSrc.includes('"left_up"') && presenceSrc.includes("PLAYER_DIRECTIONS"),
       "朝向白名单 PLAYER_DIRECTIONS 覆盖 8 向（与客户端 DIRECTION 同形）",
     );
+    check(presenceSrc.includes("ts: action.ts ?? Date.now()"), "动作时间戳在 recordAction 里盖服务端钟（#1981）");
+    check(presenceSrc.includes("movingStreak >= 2"), "走站去抖：连续 2 拍才翻转对外 mv（#1981）");
     check(presenceSrc.includes("this.roleStatuses.snapshotOf"), "st 走 RoleStatusService.snapshotOf（含贵族虚拟状态口径）");
     check(presenceSrc.includes("PLAYER_DIRECTIONS.includes(dir)"), "dir 白名单校验在 sanitizeDir");
   } catch (error) {

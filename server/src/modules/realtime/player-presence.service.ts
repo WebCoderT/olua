@@ -16,6 +16,21 @@ import type { RealtimePlayerAction, RealtimePlayerAppearance, RealtimePlayerEntr
  * 客户端 8 向枚举的合法值（#1978）：与客户端 `DIRECTION`（types/animation）逐一同形。
  * `pos` 帧的 `dir` 不在名单里的一律按空串收 —— 坏值不该变成广播出去的「假朝向」。
  */
+/**
+ * 清洗动作速度倍率表（#1981）：只留正的有限数（键照抄客户端动作枚举），空表返回 null
+ *
+ * 存档是客户端全权字段，形状不一定听话 —— 坏值不外发，观看者回落默认步频。
+ */
+function speedRateOf(raw: unknown): Record<string, number> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const rate = Number(value);
+    if (Number.isFinite(rate) && rate > 0) out[key] = rate;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 const PLAYER_DIRECTIONS: readonly string[] = [
   "up",
   "right_up",
@@ -46,6 +61,15 @@ interface PresenceEntry {
   maxHp: number;
   /** 上报时刻是否在移动（客户端自报） */
   moving: boolean;
+  /**
+   * 对外广播的移动标记（#1981 走站去抖）：**连续 2 拍与当前值不同才翻转**
+   *
+   * `moving` 是客户端自报布尔，边界帧会抖（速度阈值附近来回跳）—— 抖一下就一次
+   * crossFade，走 / 站动画反复打断。对外值只在原始值稳定两拍后才翻转，边界抖动播不出来。
+   */
+  movingOut: boolean;
+  /** 与对外值不同的原始值已连续多少拍（去抖计数） */
+  movingStreak: number;
   /**
    * 上报时刻的朝向（#1978：客户端 `pos` 帧自报的 8 向枚举串；空串 = 旧客户端没带）
    *
@@ -267,9 +291,12 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
    */
   recordAction(roomId: string, action: RealtimePlayerAction): void {
     const key = roomId;
+    // 服务端钟盖时间戳（#1981）：客户端按「服务端时刻 − 渲染延迟」回放位置，
+    // 动画要对齐就得知道施法发生在服务端时间轴的哪一点 —— 结算路径不传，统一在这里盖
+    const stamped: RealtimePlayerAction = { ...action, ts: action.ts ?? Date.now() };
     const list = this.pendingActions.get(key);
-    if (list) list.push(action);
-    else this.pendingActions.set(key, [action]);
+    if (list) list.push(stamped);
+    else this.pendingActions.set(key, [stamped]);
   }
 
   /**
@@ -327,6 +354,8 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
         hp,
         maxHp,
         moving,
+        movingOut: moving,
+        movingStreak: 0,
         dir: this.sanitizeDir(dir),
         updatedAt: now,
         roleId,
@@ -790,8 +819,18 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
         this.queueLeave(entryRoomKey(entry), accountId);
         continue;
       }
+      // 走站去抖（#1981）：原始值连续 2 拍与对外值不同才翻转 —— 边界帧的抖动播不出来
+      if (entry.moving !== entry.movingOut) {
+        entry.movingStreak += 1;
+        if (entry.movingStreak >= 2) {
+          entry.movingOut = entry.moving;
+          entry.movingStreak = 0;
+        }
+      } else {
+        entry.movingStreak = 0;
+      }
       const moved = entry.x !== entry.sentX || entry.y !== entry.sentY;
-      const turned = entry.moving !== entry.sentMoving || entry.dir !== entry.sentDir;
+      const turned = entry.movingOut !== entry.sentMoving || entry.dir !== entry.sentDir;
       const hurt = entry.hp !== entry.sentHp;
       // 换装也要广播（#383）：原地站着不动换一身衣服，坐标 / 血量 / 移动标记全没变，
       // 不带这条判据别人就得等他动一下才看得见新外观
@@ -814,7 +853,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       changed.set(key, list);
       entry.sentX = entry.x;
       entry.sentY = entry.y;
-      entry.sentMoving = entry.moving;
+      entry.sentMoving = entry.movingOut;
       entry.sentDir = entry.dir;
       entry.sentHp = entry.hp;
       entry.sentMaxHp = entry.maxHp;
@@ -944,7 +983,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       y: Math.round(entry.y),
       hp: entry.hp,
       m: entry.maxHp,
-      mv: entry.moving,
+      mv: entry.movingOut,
       // 朝向原样转发（#1978）：上报者声明「我面对哪」，观看者照着播
       d: entry.dir,
       // 复制一份再发：在场表里的那份会被下一次懒刷新整份替换，别让广播出去的对象跟着变
@@ -1044,7 +1083,9 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
             scale: Math.max(0, Number(noble.scale) || 1),
           }
         : null;
-    return {
+    // 速度倍率原样转发（#1981）：客户端全权字段，只把坏值清成默认（0 / 非数不外发）
+    const sr = speedRateOf(data.speedRate);
+    const appearance: RealtimePlayerAppearance = {
       sx: typeof sex === "string" ? sex : typeof sex === "number" ? String(sex) : "1",
       c: wornId("cloth"),
       w: wornId("weapon"),
@@ -1055,6 +1096,8 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       ne: nobleRecord,
       st: roleId ? this.roleStatuses.snapshotOf(roleId).map((entry) => entry.id) : [],
     };
+    if (sr) appearance.sr = sr;
+    return appearance;
   }
 
   /** 朝向白名单（#1978）：不在客户端 8 向枚举里的一律按空串（观看者回落差量自算） */

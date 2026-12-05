@@ -76,6 +76,8 @@ export default class MonsterManager {
 
   /** 玩家被服务端 AI 普攻命中的出口（#323；组合根接线：飘字 / 受击动作 / 血量入账（#1176 删红闪）） */
   static onPlayerServerHit: ((hit: MonsterHitEntry) => void) | null = null;
+  /** 别的玩家被怪物命中（#1981）：组合根接到 OtherPlayerManager.playInjuredFor —— 挨打也要在别人屏幕上抖一下 */
+  static onOtherPlayerHit: ((accountId: string) => void) | null = null;
 
   /**
    * 怪物身上的状态特效（#372）：实例 id → statusId → { 节点, 到期时刻 }
@@ -238,6 +240,9 @@ export default class MonsterManager {
       // 普攻在服务端没有单独的「出手」事件：命中即代表这只怪刚挥了一下，补播攻击动作
       // （技能的那一下就由 casts 播过了，同一帧不重复播）
       if (!castIds.has(hit.i)) this.playServerAttack(hit.i, data.t);
+      // 别人挨打也要演（#1981）：hits 本来就广播给全图，别人的那一份经钩子路由给 OtherPlayerManager
+      // （走钩子不走直调：本类与 OtherPlayerManager 已互引，再加一条就是环）
+      if (hit.a !== myId && this.onOtherPlayerHit) this.onOtherPlayerHit(hit.a);
       if (hit.a !== myId) continue;
       if (!this.onPlayerServerHit) {
         console.warn("[monster-ai] 玩家被普攻命中但没有处理者（onPlayerServerHit 未接线），事件被丢弃");
