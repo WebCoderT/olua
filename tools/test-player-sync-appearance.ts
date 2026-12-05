@@ -136,4 +136,33 @@ check(!roleDisplay.includes("const TITLE_SHOW"), "RoleDisplay 本地副本已删
 
 //#endregion
 
+//#region 六、动作表现补全（#1981）：时间戳对齐 / 去抖 / 步频 / 死亡复活受击
+
+check(presence.includes("ts: action.ts ?? Date.now()"), "动作时间戳在 recordAction 盖服务端钟（结算路径不传）");
+check(presence.includes("movingStreak >= 2") && presence.includes("movingOut"), "走站去抖在服务端：连续 2 拍才翻转对外 mv（客户端零改动）");
+check(presence.includes("mv: entry.movingOut"), "广播条目发的是去抖后的对外值");
+check(presence.includes("sr") && presence.includes("function speedRateOf"), "速度倍率 sr 随外观下发（坏值清洗，空表不带）");
+
+check(
+  channel.includes("ts?: number;") && channel.includes("sr?: Record<string, number>;"),
+  "客户端帧类型带 ts / sr（缺省兼容旧服务端）",
+);
+
+check(other.includes("MAX_ACTION_DELAY_MS"), "动作事件延迟播放有上限（迟到不补播）");
+check(
+  other.includes("action.ts + networkConfig.realtime.interpolation.renderDelay - ServerClock.now()"),
+  "出手动画按「施法时刻 + 渲染延迟」对齐位置插值时间轴",
+);
+check(other.includes("setTimeout") && other.includes("isValid(view.node)"), "延迟播放前复查视图仍在场（离场不演）");
+check(other.includes("function sanitizeSpeedRate") && other.includes("sanitizeSpeedRate(appearance.sr)"), "远端步频用互见帧 sr（消滑步），缺键补默认表");
+check(other.includes("view.dead = true") && other.includes("view.appearance.die("), "hp 跨 0 播死亡（停最后一帧）");
+check(other.includes("view.appearance.revive()"), "血量回正复活起身");
+check(other.includes("static playInjuredFor(") && other.includes("view.dead) return;"), "远端受击入口存在且死亡期间不播");
+
+const monsterManager = read("client/assets/ui/core/MonsterManager.ts");
+check(monsterManager.includes("onOtherPlayerHit"), "别人挨打经钩子路由（不走直调，避免与 OtherPlayerManager 环形 import）");
+check(game.includes("MonsterManager.onOtherPlayerHit = (accountId) => OtherPlayerManager.playInjuredFor(accountId)"), "组合根把受击钩子接到互见视图");
+
+//#endregion
+
 console.log(`PASS test-player-sync-appearance.ts（${passed} checks）`);

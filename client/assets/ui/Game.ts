@@ -811,6 +811,8 @@ export class Game extends Component {
       GameUiHelper.showDamageText(this.roleDisplay, hit.d);
       this.roleDisplay.playInjured();
     };
+    // 别人挨打的演出（#1981）：同一批 hits 里的别人那一份路由给互见视图（播一次性受击动画）
+    MonsterManager.onOtherPlayerHit = (accountId) => OtherPlayerManager.playInjuredFor(accountId);
     // 服务端配置快照（#294 / #573）：管理端改的运营配置（成长线文案/价格/属性、商城定价、地图玩法配置…）
     // 进游戏拉一次，覆写进本地 configs（消费点零改动）；静默失败回落本地静态值，游戏照常能玩。
     // **这里必须 await**（#573）：地图的「名称 / 类型 / 进入条件」已经不在客户端了 ——
