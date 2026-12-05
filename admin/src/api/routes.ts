@@ -133,7 +133,7 @@ export const routes = {
      */
     resetPassword: (id: string) => `/admin/admins/${encodeURIComponent(id)}/password`,
   },
-  /** adminAnnouncement 模块（4 个接口） */
+  /** adminAnnouncement 模块（5 个接口） */
   adminAnnouncement: {
     /**
      * 公告列表（GET /admin/announcements）
@@ -159,6 +159,12 @@ export const routes = {
      * **部分更新**：只改请求体里出现的字段 —— 列表上的「启用 / 停用」只传 `enabled` 即可，不会覆盖其它字段。
      */
     update: (id: string) => `/admin/announcements/${encodeURIComponent(id)}`,
+    /**
+     * 播放公告跑马灯（POST /admin/announcements/{id}/play）
+     *
+     * 把这条公告的「标题：正文全文」推成一条播放指令，在线客户端收到后滚一遍就停（#1955）。
+     */
+    play: (id: string) => `/admin/announcements/${encodeURIComponent(id)}/play`,
   },
   /** adminAudioSetting 模块（2 个接口） */
   adminAudioSetting: {

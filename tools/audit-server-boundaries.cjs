@@ -229,6 +229,8 @@ const REPO_EDGES = {
   ],
   "database/repositories/audit.repository.ts": ["modules/audit", "modules/admin"],
   "database/repositories/announcement.repository.ts": ["modules/announcement"],
+  // 跑马灯播放指令（#1955）：公告域写（手动 / 定时），实时域按游标读并广播 —— 跨两个进程共享库
+  "database/repositories/announcement-playback.repository.ts": ["modules/announcement", "modules/realtime"],
   // 地图玩法配置（#573）：只有地图域读写它 —— 配置快照与进图校验都经 MapService
   // 世界播种（#655）：刷怪区与地图行都归这里，WorldService 进图发牌时只读（写仍在地图域）
   // 回城石（#1780）：保存石头时要判目标图 `type` 是不是安全图 —— 只读一行（getById），

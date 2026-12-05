@@ -4065,6 +4065,18 @@ export type Announcement = {
    */
   zoneId: number | null;
   /**
+   * 跑马灯播放模式：off 不定时 / once 单次时间点 / daily 每日时刻（#1955）
+   */
+  playMode: "off" | "once" | "daily";
+  /**
+   * 单次播放时间点（毫秒）；playMode=once 时有值
+   */
+  playAt: number | null;
+  /**
+   * 每日播放时刻（本地 "HH:MM"）；playMode=daily 时有值
+   */
+  playDailyTime: string | null;
+  /**
    * 发布人管理员账号名（管理员被删后仍可追溯）
    */
   createdBy: string | null;
@@ -4130,6 +4142,32 @@ export type CreateAnnouncement = {
    * 生效结束时间（毫秒时间戳，不含）；不传 = 不设截止
    */
   endsAt?: number;
+  /**
+   * 跑马灯播放模式，默认 off（不定时；仍可手动播放）
+   */
+  playMode?: "off" | "once" | "daily";
+  /**
+   * 单次播放时间点（毫秒）；playMode=once 时必填
+   */
+  playAt?: number;
+  /**
+   * 每日播放时刻（本地 "HH:MM"，如 "12:00"）；playMode=daily 时必填
+   */
+  playDailyTime?: string;
+};
+
+export type AnnouncementPlayResult = {
+  /**
+   * 播放指令序号（单调递增）
+   */
+  seq: number;
+};
+
+export type PlayAnnouncement = {
+  /**
+   * 预留：暂时无业务字段，点一次即滚一遍
+   */
+  note?: string;
 };
 
 export type UpdateAnnouncement = {
@@ -4161,6 +4199,18 @@ export type UpdateAnnouncement = {
    * 生效结束时间（毫秒，不含）；传 `null` = 改为不设截止，不传则不改
    */
   endsAt?: number | null;
+  /**
+   * 跑马灯播放模式（不传则不改）；设 off 会清掉定时，但手动播放仍可用
+   */
+  playMode?: "off" | "once" | "daily";
+  /**
+   * 单次播放时间点（毫秒）；传 `null` = 清空，不传则不改
+   */
+  playAt?: number | null;
+  /**
+   * 每日播放时刻（本地 "HH:MM"）；传 `null` = 清空，不传则不改
+   */
+  playDailyTime?: string | null;
 };
 
 export type LotteryPool = {

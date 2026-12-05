@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { RolesModule } from "../roles/roles.module";
 import { AdminAnnouncementController } from "./admin-announcement.controller";
+import { AnnouncementPlaybackService } from "./announcement-playback.service";
 import { AnnouncementController } from "./announcement.controller";
 import { AnnouncementService } from "./announcement.service";
 
@@ -21,6 +22,6 @@ import { AnnouncementService } from "./announcement.service";
   // AnnouncementRepository 由全局 DatabaseModule 提供（全部仓储统一装配，模块内不再本地注册）
   imports: [RolesModule],
   controllers: [AnnouncementController, AdminAnnouncementController],
-  providers: [AnnouncementService],
+  providers: [AnnouncementService, AnnouncementPlaybackService],
 })
 export class AnnouncementModule {}

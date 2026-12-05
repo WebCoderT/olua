@@ -6417,6 +6417,73 @@
         ]
       }
     },
+    "/admin/announcements/{id}/play": {
+      "post": {
+        "description": "把这条公告的「标题：正文全文」推成一条播放指令，在线客户端收到后滚一遍就停（#1955）。\n\n**点一次滚一次**：连点 N 次会滚 N 遍（每条指令独立序号）。不校验公告是否启用 / 是否在生效时间窗 —— 手动点就是「现在立刻滚」。公告不存在返回 404。真正有没有滚由客户端收帧决定，服务端只管写指令。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`announcement:write`（发布 / 编辑公告；角色：超级管理员 / 管理员）",
+        "operationId": "adminAnnouncement.play",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "公告 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayAnnouncementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "播放指令序号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AnnouncementPlayResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "播放公告跑马灯",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/AnnouncementPlayResultDto"
+        },
+        "x-olua-permissions": [
+          "announcement:write"
+        ]
+      }
+    },
     "/admin/announcements/{id}": {
       "patch": {
         "description": "**部分更新**：只改请求体里出现的字段 —— 列表上的「启用 / 停用」只传 `enabled` 即可，不会覆盖其它字段。\n\n`startsAt` / `endsAt` 传 `null` 表示改为「立即生效」/「不设截止」，不传则保持原值。时间窗按**合并后的结果**校验（只传 `endsAt` 时也会与库里已有的 `startsAt` 比对）。\n\n`scope` 只在要改投放范围时传（`zone` = 改成当前区 / `all` = 改成全服，后者需 `announcement:publish-all`）；不传则投放范围不动。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`announcement:write`（发布 / 编辑公告；角色：超级管理员 / 管理员）",
@@ -29564,6 +29631,26 @@
             "description": "投放范围所属的区；null = 全服（所有区可见）",
             "nullable": true
           },
+          "playMode": {
+            "type": "string",
+            "description": "跑马灯播放模式：off 不定时 / once 单次时间点 / daily 每日时刻（#1955）",
+            "enum": [
+              "off",
+              "once",
+              "daily"
+            ],
+            "default": "off"
+          },
+          "playAt": {
+            "type": "number",
+            "description": "单次播放时间点（毫秒）；playMode=once 时有值",
+            "nullable": true
+          },
+          "playDailyTime": {
+            "type": "string",
+            "description": "每日播放时刻（本地 \"HH:MM\"）；playMode=daily 时有值",
+            "nullable": true
+          },
           "createdBy": {
             "type": "string",
             "description": "发布人管理员账号名（管理员被删后仍可追溯）",
@@ -29591,6 +29678,9 @@
           "startsAt",
           "endsAt",
           "zoneId",
+          "playMode",
+          "playAt",
+          "playDailyTime",
           "createdBy",
           "createdAt",
           "updatedAt",
@@ -29677,12 +29767,53 @@
             "type": "number",
             "description": "生效结束时间（毫秒时间戳，不含）；不传 = 不设截止",
             "minimum": 0
+          },
+          "playMode": {
+            "type": "string",
+            "description": "跑马灯播放模式，默认 off（不定时；仍可手动播放）",
+            "enum": [
+              "off",
+              "once",
+              "daily"
+            ],
+            "default": "off"
+          },
+          "playAt": {
+            "type": "number",
+            "description": "单次播放时间点（毫秒）；playMode=once 时必填",
+            "minimum": 0
+          },
+          "playDailyTime": {
+            "type": "string",
+            "description": "每日播放时刻（本地 \"HH:MM\"，如 \"12:00\"）；playMode=daily 时必填",
+            "example": "12:00"
           }
         },
         "required": [
           "title",
           "content"
         ]
+      },
+      "AnnouncementPlayResultDto": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "number",
+            "description": "播放指令序号（单调递增）"
+          }
+        },
+        "required": [
+          "seq"
+        ]
+      },
+      "PlayAnnouncementDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "预留：暂时无业务字段，点一次即滚一遍"
+          }
+        }
       },
       "UpdateAnnouncementDto": {
         "type": "object",
@@ -29726,6 +29857,26 @@
             "type": "number",
             "description": "生效结束时间（毫秒，不含）；传 `null` = 改为不设截止，不传则不改",
             "nullable": true
+          },
+          "playMode": {
+            "type": "string",
+            "description": "跑马灯播放模式（不传则不改）；设 off 会清掉定时，但手动播放仍可用",
+            "enum": [
+              "off",
+              "once",
+              "daily"
+            ]
+          },
+          "playAt": {
+            "type": "number",
+            "description": "单次播放时间点（毫秒）；传 `null` = 清空，不传则不改",
+            "nullable": true
+          },
+          "playDailyTime": {
+            "type": "string",
+            "description": "每日播放时刻（本地 \"HH:MM\"）；传 `null` = 清空，不传则不改",
+            "nullable": true,
+            "example": "12:00"
           }
         }
       },

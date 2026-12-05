@@ -10,6 +10,7 @@ import { ZONE_STATUS } from "../../common/constants/zone-status";
 import type { ApiEnvelope, AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import { AccountRepository } from "../../database/repositories/account.repository";
 import { ZoneRepository } from "../../database/repositories/zone.repository";
+import { AnnouncementPlaybackRepository } from "../../database/repositories/announcement-playback.repository";
 import { totalLevelOf } from "../../common/utils/rebirth.util";
 import type { MapInstanceRow, RoleRow } from "../../database/rows";
 import { WorldService } from "../world/world.service";
@@ -46,6 +47,7 @@ import {
   REALTIME_CLOSE,
   REALTIME_PATH,
   type ChatChannel,
+  type RealtimeAnnouncementMarqueeMessage,
   type RealtimeChatBroadcast,
   type RealtimeChatMessage,
   type RealtimeEntityEnterMessage,
@@ -249,6 +251,14 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
   private readonly maintenanceAnnounced = new Map<number, number>();
   /** 角色快照轮询定时器（见 syncRoles；0 = 关闭推送） */
   private roleSyncTimer: NodeJS.Timeout | null = null;
+  /**
+   * 公告跑马灯轮询定时器与游标（#1955）
+   *
+   * 游标只在**本进程内存**里：启动时取 MAX(seq) 跳过历史（重连不补播），之后按 seq 递增推送。
+   * 分片 / 内嵌形态下每个实时进程各扫各的连接，互不干扰 —— 落库会让先到的进程吞掉别人的指令。
+   */
+  private announcementPlaybackTimer: NodeJS.Timeout | null = null;
+  private announcementPlaybackCursor = 0;
   /** 副本扫地定时器（#1001 第二刀：收场广播 + 超时 / 空房 / 世界丢失的收场） */
   private instanceTimer: NodeJS.Timeout | null = null;
   /**
@@ -297,6 +307,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly maps: MapService,
     private readonly accounts: AccountRepository,
     private readonly zones: ZoneRepository,
+    private readonly announcementPlaybacks: AnnouncementPlaybackRepository,
     private readonly roles: RolesService,
     private readonly runtimeConfig: RuntimeConfigService,
     private readonly eventLogs: EventLogService,
@@ -393,6 +404,17 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       // 角色权威快照轮询（#541）：属性 / 战斗力 / 货币的写点分散在两个进程，
       // 轮询库变更才推（见 syncRoles）—— 这是玩家面板「实时」的全部来源
       this.roleSyncTimer = setInterval(() => this.syncRoles(), roleSyncMs).unref();
+    }
+    const announcementPollMs = this.announcementPlaybackPollMs();
+    if (announcementPollMs > 0) {
+      // 公告跑马灯轮询（#1955）：管理端写在存档进程，连接在实时进程 —— SQLite 不做通知，
+      // 轮询播放指令表是唯一办法（与踢下线 / 区状态同一套理由）。启动游标 = MAX(seq)，
+      // 历史指令不补播（客户端零存储，重连看到旧公告没有意义）。
+      this.announcementPlaybackCursor = this.announcementPlaybacks.maxSeq();
+      this.announcementPlaybackTimer = setInterval(
+        () => this.sweepAnnouncementPlaybacks(),
+        announcementPollMs,
+      ).unref();
     }
     const configRefreshMs = this.configRefreshMs();
     if (configRefreshMs > 0) {
@@ -529,6 +551,11 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     return Math.max(0, Number(this.config.get<number>("realtimeRoleSyncMs") ?? 1000));
   }
 
+  /** 公告跑马灯轮询间隔（毫秒；0 = 关闭轮询，帧也不会推） */
+  private announcementPlaybackPollMs(): number {
+    return Math.max(0, Number(this.config.get<number>("announcementPlaybackPollMs") ?? 5 * 1000));
+  }
+
   /** 运营配置定期重装间隔（毫秒；0 = 关闭重装） */
   private configRefreshMs(): number {
     return Math.max(0, Number(this.config.get<number>("realtimeConfigRefreshMs") ?? 10_000));
@@ -633,13 +660,14 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
    */
   async onModuleDestroy(): Promise<void> {
     this.closing = true;
-    for (const timer of [this.heartbeatTimer, this.ticketSweepTimer, this.kickPollTimer, this.zoneStatusTimer, this.roleSyncTimer, this.configRefreshTimer, this.statsTimer, this.instanceTimer]) if (timer) clearInterval(timer);
+    for (const timer of [this.heartbeatTimer, this.ticketSweepTimer, this.kickPollTimer, this.zoneStatusTimer, this.roleSyncTimer, this.announcementPlaybackTimer, this.configRefreshTimer, this.statsTimer, this.instanceTimer]) if (timer) clearInterval(timer);
     this.heartbeatTimer = null;
     this.ticketSweepTimer = null;
     this.kickPollTimer = null;
     this.zoneStatusTimer = null;
     this.configRefreshTimer = null;
     this.roleSyncTimer = null;
+    this.announcementPlaybackTimer = null;
     this.statsTimer = null;
     this.instanceTimer = null;
     this.usedTicketNonces.clear();
@@ -2098,6 +2126,38 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       }
       this.maintenanceAnnounced.delete(state.id);
       this.logger.log(`区服「${state.name}」维护倒计时结束，已断开该区全部在线连接`);
+    }
+  }
+
+  /**
+   * 公告跑马灯轮询（#1955）
+   *
+   * 扫播放指令表里游标之后的增量，逐条广播给该区（或全服）的在线连接，推进游标。
+   * 每条 = 滚一遍：客户端收到即播、播完即弃，重连不补播历史（启动游标 = MAX(seq)）。
+   *
+   * 分片：本进程只持本片的连接（按 `owns(zoneId)` 连上来的），播全服指令时遍历自己全部
+   * 连接、播本区指令时只挑 `worldZoneId` 匹配的 —— 与 `broadcastWorld` 同一套收件人逻辑，
+   * 不需要跨进程总线。
+   */
+  private sweepAnnouncementPlaybacks(): void {
+    if (this.closing) return;
+    const rows = this.announcementPlaybacks.afterSeq(this.announcementPlaybackCursor, 100);
+    for (const row of rows) {
+      this.announcementPlaybackCursor = Math.max(this.announcementPlaybackCursor, row.seq);
+      const frame: RealtimeAnnouncementMarqueeMessage = {
+        type: "announcementMarquee",
+        data: { seq: row.seq, text: row.text },
+      };
+      if (row.zone_id === null) {
+        // 全服：遍历本进程全部连接（每个分片只持本片的，天然不重复）
+        this.sendToViewers(
+          [...this.connections.keys()],
+          frame,
+        );
+      } else {
+        // 本区：只发给 worldZoneId 匹配的连接（还没进图的不播——他没有游戏界面）
+        this.sendToViewers(this.accountsInWorldOf(row.zone_id), frame);
+      }
     }
   }
 

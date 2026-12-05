@@ -15,8 +15,10 @@ import { AnnouncementService } from "./announcement.service";
 import {
   AnnouncementDto,
   AnnouncementPageDto,
+  AnnouncementPlayResultDto,
   AnnouncementQueryDto,
   CreateAnnouncementDto,
+  PlayAnnouncementDto,
   UpdateAnnouncementDto,
 } from "./dto/announcement.dto";
 
@@ -76,6 +78,23 @@ export class AdminAnnouncementController {
     @ZoneContext() zoneId: number,
   ): AnnouncementDto {
     return this.announcementService.create(user, dto, zoneId);
+  }
+
+  @Post(":id/play")
+  @AuditTarget("announcement")
+  @ApiAdminDoc({
+    operationId: "adminAnnouncement.play",
+    summary: "播放公告跑马灯",
+    description:
+      "把这条公告的「标题：正文全文」推成一条播放指令，在线客户端收到后滚一遍就停（#1955）。\n\n" +
+      "**点一次滚一次**：连点 N 次会滚 N 遍（每条指令独立序号）。不校验公告是否启用 / 是否在生效时间窗 —— " +
+      "手动点就是「现在立刻滚」。公告不存在返回 404。真正有没有滚由客户端收帧决定，服务端只管写指令。",
+    permissions: [Permission.ANNOUNCEMENT_WRITE],
+  })
+  @ApiParam({ name: "id", description: "公告 id" })
+  @ApiDataResponse(AnnouncementPlayResultDto, { description: "播放指令序号" })
+  play(@Param("id") id: string, @Body() _dto: PlayAnnouncementDto): AnnouncementPlayResultDto {
+    return this.announcementService.play(id);
   }
 
   @Patch(":id")

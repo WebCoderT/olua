@@ -232,6 +232,17 @@ export interface DropNoticeFrame {
   items: Array<{ goodId: string; label: string; count: number }>;
 }
 
+/**
+ * 服务端 → 客户端：公告跑马灯播放指令（#1955，协议见 realtime.protocol 的 RealtimeAnnouncementMarqueeMessage）
+ *
+ * 一条 = 滚一遍：服务端已把「标题：正文全文」拼好（换行压成空格），客户端只写文字并滚动。
+ * `seq` 单调递增，客户端按它丢弃乱序 / 重复的旧帧（纯内存判重，不落盘、不跨会话）。
+ */
+export interface AnnouncementMarqueeFrame {
+  seq: number;
+  text: string;
+}
+
 /** 服务端世界快照（协议见 realtime.protocol 的 RealtimeWorldMessage.data） */
 export interface WorldSnapshot {
   mapId: string;
@@ -791,6 +802,9 @@ export default class CombatChannel {
   /** 稀有掉落公告出口（#802；组合根接线到 `DropManager.onDropNotice`，不接时公告不上屏） */
   static onDropNotice: ((data: DropNoticeFrame) => void) | null = null;
 
+  /** 公告跑马灯出口（#1955；组合根接线到 `AnnouncementMarquee.play`，不接时静默丢弃 —— 新增帧） */
+  static onAnnouncementMarquee: ((data: AnnouncementMarqueeFrame) => void) | null = null;
+
   /** 聊天广播出口（#395；组合根接线到 ChatStore.applyEntry，不接时帧被丢弃——聊天不上屏） */
   static onChat: ((data: ChatEntry) => void) | null = null;
 
@@ -1012,6 +1026,20 @@ export default class CombatChannel {
     if (!frame || !Array.isArray(frame.items)) return;
     if (!this.onDropNotice) return;
     this.onDropNotice(frame);
+  }
+
+  /**
+   * 公告跑马灯播放指令（#1955）：形状校验（seq 数字 + text 字符串）后交给组合根。
+   *
+   * 不接时**静默丢弃**：这是新增帧，旧构建没有跑马灯属正常（与 dropSpawn 同口径）。
+   * 客户端不在这里做任何存储 / 去重 —— seq 判重留给表现层那一个内存变量。
+   */
+  static dispatchAnnouncementMarquee(data: unknown): void {
+    const frame = data as AnnouncementMarqueeFrame | null;
+    if (!frame || typeof frame.seq !== "number" || !Number.isFinite(frame.seq)) return;
+    if (typeof frame.text !== "string" || !frame.text) return;
+    if (!this.onAnnouncementMarquee) return;
+    this.onAnnouncementMarquee(frame);
   }
 
   /** RealtimeClient 收到 settle 帧后走这里（ok 与拒绝都在内） */

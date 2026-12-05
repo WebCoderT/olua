@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "prefab",
+  "imported": true,
+  "uuid": "8c1f4a76-2d90-4e13-b58a-3f7d6e0a9c24",
+  "files": [
+    ".json"
+  ],
+  "subMetas": {},
+  "userData": {
+    "syncNodeName": "AnnouncementMarquee"
+  }
+}

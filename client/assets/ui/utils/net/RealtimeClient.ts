@@ -441,6 +441,11 @@ export default class RealtimeClient {
       CombatChannel.dispatchDropNotice(frame.data);
       return;
     }
+    if (frame.type === "announcementMarquee") {
+      // 公告跑马灯（#1955）：管理端手动/定时推送的一条播放指令，滚一遍即弃
+      CombatChannel.dispatchAnnouncementMarquee(frame.data);
+      return;
+    }
     if (frame.type === "chat") {
       // 聊天广播（#395）：世界 / 帮会 / 私聊同形，形状的解释在 CombatChannel
       CombatChannel.dispatchChat(frame.data);
