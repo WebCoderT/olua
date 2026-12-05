@@ -146,6 +146,31 @@ check("反证：契约节点名写错拿不到", !byName("noble_name_typo"));
 check("反证：错 uuid 不在场景", !scene.includes("00000000-0000-0000-0000-000000000000"));
 check("反证：把 data 指错节点会失败", objs[0].data.__id__ !== 999);
 
+// ——— E. 实时刷新（#1972）：弹窗挂进 updateRoleData 的观察者通道，销毁即退订 ———
+const roleUiSrc = read("assets/ui/core/RoleUIManager.ts");
+check("NobleDialog 订阅角色数据变更", /RoleUIManager\.onRoleDataChange/.test(dialogSrc));
+check("订阅按弹窗实例隔离（isValid 守卫 + NODE_DESTROYED 退订）",
+  /NODE_DESTROYED/.test(dialogSrc) && /isValid\(dialog\)/.test(dialogSrc));
+check("updateRoleData 分发观察者（单一汇合点）", /for \(const observer of this\.roleObservers\) observer\(role\)/.test(roleUiSrc));
+check("onRoleDataChange 返回退订函数", /return \(\) => this\.roleObservers\.delete\(observer\)/.test(roleUiSrc));
+check("refresh 有弹窗存活防护（关掉的弹窗不再重绘）", /isValid\(this\.dialogNode\)/.test(dialogSrc));
+
+// ——— F. 奖励区真效果预览（#1972）：称号名牌动画 / 特效帧循环，scale-to-fit ———
+check("称号卡播名牌动画（loadLoopFrames + playLoopWithFrames）",
+  /loadLoopFrames\(title\.animation\)/.test(dialogSrc) && /playLoopWithFrames\("noble_title_preview"/.test(dialogSrc));
+check("特效卡循环播特效帧（loadFramesForEffect + loop）",
+  /loadFramesForEffect\(effect\.resource, effect\.action\)/.test(dialogSrc) && /playFramesWithMode\("noble_effect_preview", node, frames, "loop"/.test(dialogSrc));
+check("预览按首帧尺寸 scale-to-fit（不拉伸失真）",
+  /fitPreviewToSlot/.test(dialogSrc) && /Math\.min\(slot\.width \/ rect\.width, slot\.height \/ rect\.height, 1\)/.test(dialogSrc));
+check("预览节点 Sprite 走 RAW（原始分辨率素材）", /Sprite\.SizeMode\.RAW/.test(dialogSrc));
+check("装载回来先验节点存活（弹窗已关不对死节点播）", /!isValid\(node\) \|\| !frames\.length/.test(dialogSrc));
+
+// ——— G. 总览已获得判定（#1972）：现算派生（与服务端 nobleBonusTitleKeys 同口径）———
+const wardrobeSrc = read("assets/ui/components/dialogs/TitleWardrobeDialog.ts");
+check("ownedOf 走 nobleTierAt（最高已达档，不是达过的档全算）", /nobleTierAt\(role\.rechargeTotal/.test(wardrobeSrc));
+check("ownedOf 保留 nobleTitle 字段兜底", /id === role\.nobleTitle/.test(wardrobeSrc));
+check("反证：ownedOf 没有用 some 达过全算", !/nobleTiers\.some\(\s*\(tier\) => tier\.threshold <= \(role\.rechargeTotal/.test(wardrobeSrc));
+
 if (failures > 0) {
   console.log(`\n贵族等级弹窗单测失败 ${failures} 项`);
   process.exit(1);

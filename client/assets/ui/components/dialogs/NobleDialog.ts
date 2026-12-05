@@ -1,10 +1,12 @@
-import { instantiate, Node, Size, Vec2 } from "cc";
+import { instantiate, isValid, Node, Size, Sprite, SpriteFrame, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
+import RoleUIManager from "../../core/RoleUIManager";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import HoverTipManager from "../../core/HoverTipManager";
-import { nobleProgress, nobleTiers, statuses } from "../../../configs/game-config";
+import AnimationHelper from "../../helpers/AnimationHelper";
+import { nobleProgress, nobleTiers, statuses, getTitleLevel } from "../../../configs/game-config";
 import type { NobleEffectRecord, NobleTierConfig, NobleTitleBrief } from "../../../types/noble";
 import { nobleDiscountLabel } from "../../../types/noble";
 import type { StatusBadge, StatusId } from "../../../types/status";
@@ -19,6 +21,9 @@ import { adoptNestedShell } from "./dialog-kit";
 import NobleBody from "./NobleBody";
 
 const layout = nobleDialogLayout;
+
+/** 预览动画缺省帧率（状态特效的同一缺省；称号按自己配置的 animationFrameRate） */
+const EFFECT_PREVIEW_FPS = 12;
 
 /**
  * 贵族等级弹窗（#1951 设计稿 34）
@@ -40,6 +45,10 @@ export default class NobleDialog {
   private selectedId: number | null = null;
   private listContent: Node | null = null;
   private view: NobleBody | null = null;
+  /** 当前打开的弹窗节点（订阅退订与重复打开收尾都认它） */
+  private dialogNode: Node | null = null;
+  /** 角色数据订阅的退订函数（弹窗打开期间有效，#1972） */
+  private unobserve: (() => void) | null = null;
   /** 与 BottomBar 的商城入口共用同一条路（入口接线时注入） */
   private onGoMall: (() => void) | null = null;
 
@@ -49,12 +58,34 @@ export default class NobleDialog {
 
   /** 打开弹窗 */
   open() {
+    // 上一份订阅先退订（重复点开 = 新开一份窗；旧窗由玩家手动关，不在这里代销）
+    this.unobserve?.();
+    this.unobserve = null;
     const dialog = GameUiHelper.createDialog(layout.name, getText("noble_dialog_title"), new Vec2(), layout.size);
+    this.dialogNode = dialog;
     this.view = this.mountPrefab(dialog);
     if (!this.view) {
       dialog.destroy();
       return;
     }
+    // 实时刷新（#1972）：红包使用后 updateRoleData 是单一汇合点，挂上去进度/档位跟着变，
+    // 不用「关掉重开」。回调按弹窗实例隔离：旧窗销毁不会退掉新窗的订阅。
+    const unobserve = RoleUIManager.onRoleDataChange(() => {
+      if (!isValid(dialog)) {
+        unobserve();
+        return;
+      }
+      this.refresh();
+    });
+    this.unobserve = unobserve;
+    dialog.once(Node.EventType.NODE_DESTROYED, () => {
+      if (this.unobserve === unobserve) this.unobserve = null;
+      if (this.dialogNode === dialog) {
+        this.dialogNode = null;
+        this.view = null;
+        this.listContent = null;
+      }
+    });
     const progress = nobleProgress(StorageManager.findOnlineRole()?.rechargeTotal ?? 0);
     // 缺省选中：玩家当前档，没档则第一档，仍没有就 null
     this.selectedId = progress.current?.id ?? nobleTiers[0]?.id ?? null;
@@ -65,9 +96,11 @@ export default class NobleDialog {
     this.refresh();
   }
 
-  /** 关弹窗时收悬停提示（挂在其他图层，父节点销毁带不走） */
+  /** 关弹窗时收悬停提示与订阅（挂在其他图层/外部销毁的都兜住） */
   close() {
     HoverTipManager.hide();
+    this.unobserve?.();
+    this.unobserve = null;
   }
 
   private mountPrefab(dialog: Node): NobleBody | null {
@@ -87,10 +120,10 @@ export default class NobleDialog {
     return view;
   }
 
-  /** 整体刷新：左列表 / 中栏 / 右栏 / 空态全部重建 */
+  /** 整体刷新：左列表 / 中栏 / 右栏 / 空态全部重建（实时订阅也走这里，弹窗已关则跳过） */
   private refresh() {
     const view = this.view;
-    if (!view) return;
+    if (!view || !isValid(this.dialogNode)) return;
     const value = StorageManager.findOnlineRole()?.rechargeTotal ?? 0;
     const progress = nobleProgress(value);
     const selected = nobleTiers.find((t) => t.id === this.selectedId) ?? null;
@@ -240,11 +273,11 @@ export default class NobleDialog {
   }
 
   /**
-   * 称号 / 特效展示卡（#1957 起由真实关联自动生成，管理端不再手配文案）
+   * 称号 / 特效展示卡（#1957 起由真实关联自动生成，管理端不再手配文案；#1972 起直接播真效果）
    *
-   * 两张卡共用一个绘制骨架（圆牌 + 首字 glyph + 悬停详情），只是数据源与文案键不同：
-   * 称号卡读 `titles.id` 的简介（名称 / 描述），特效卡读 `effects.id` 的记录（名称 / 资源）。
-   * 没关联（或关联行被删）显示「未激活」，与 #1951 手配卡为空时的口径一致。
+   * 称号卡播称号自己的名牌动画（`NobleTitleBrief.animation`），特效卡循环播特效帧
+   * （`loadFramesForEffect`，action 空串 = 整包），都按特权卡 `iconSize` scale-to-fit。
+   * 悬停详情保留；没关联（或动画资源缺失）回落「首字 glyph」/「未激活」，不再露空壳。
    */
   private renderTitleCard(view: NobleBody, slot: Node | null, title: NobleTitleBrief | null | undefined) {
     if (!slot) return;
@@ -253,13 +286,25 @@ export default class NobleDialog {
       slot.addChild(this.inactiveLabel("noble_priv_inactive"));
       return;
     }
-    slot.addChild(
-      this.makePrivilegeIcon(title.label, {
-        title: title.label,
-        rows: [getText("noble_dialog_title_tag"), title.description || "—"],
-        description: getText("noble_dialog_title_tip"),
-      }),
-    );
+    const hover = {
+      title: title.label,
+      rows: [getText("noble_dialog_title_tag"), title.description || "—"],
+      description: getText("noble_dialog_title_tip"),
+    };
+    if (title.animation) {
+      const node = this.makeAnimationPreview("noble_title_preview");
+      const frameRate = getTitleLevel(title.id)?.animationFrameRate ?? 0;
+      void AnimationHelper.loadLoopFrames(title.animation).then((frames) => {
+        // 弹窗可能已关（节点销毁）：装载回来先验存活，别对死节点播动画
+        if (!isValid(node) || !frames.length) return;
+        this.fitPreviewToSlot(node, frames[0]);
+        AnimationHelper.playLoopWithFrames("noble_title_preview", node, frames, frameRate > 0 ? frameRate : 12);
+      });
+      bindPrivilegeHover(node, hover);
+      slot.addChild(node);
+      return;
+    }
+    slot.addChild(this.makePrivilegeIcon(title.label, hover));
   }
 
   private renderEffectCard(view: NobleBody, slot: Node | null, effect: NobleEffectRecord | null | undefined) {
@@ -270,13 +315,47 @@ export default class NobleDialog {
       slot.addChild(this.inactiveLabel("noble_priv_inactive"));
       return;
     }
-    slot.addChild(
-      this.makePrivilegeIcon(name, {
-        title: name,
-        rows: [getText("noble_dialog_effect_tag"), effect.resource],
-        description: getText("noble_dialog_effect_tip"),
-      }),
-    );
+    const hover = {
+      title: name,
+      rows: [getText("noble_dialog_effect_tag"), effect.resource],
+      description: getText("noble_dialog_effect_tip"),
+    };
+    if (effect.resource) {
+      const node = this.makeAnimationPreview("noble_effect_preview");
+      void AnimationHelper.loadFramesForEffect(effect.resource, effect.action).then((frames) => {
+        if (!isValid(node) || !frames.length) return;
+        this.fitPreviewToSlot(node, frames[0]);
+        // 预览是循环常驻（lifeSeconds 0）：弹窗关闭随节点销毁，帧率沿用状态特效的缺省 12
+        AnimationHelper.playFramesWithMode("noble_effect_preview", node, frames, "loop", frames.length / EFFECT_PREVIEW_FPS, 0);
+      });
+      bindPrivilegeHover(node, hover);
+      slot.addChild(node);
+      return;
+    }
+    slot.addChild(this.makePrivilegeIcon(name, hover));
+  }
+
+  /**
+   * 真效果预览节点（#1972）：34×34 特权格里放一个 Sprite 载体，帧装载后按首帧尺寸缩放
+   *
+   * 缩放挂在节点 scale 上（不是塞 contentSize）：名牌/特效帧是原始分辨率素材，
+   * 拉伸会变形，等比缩到格里才与「贵族等级图标」同观感。
+   */
+  private makeAnimationPreview(name: string): Node {
+    const node = UiHelper.createNode(name, new Vec2(), noblePrivilegeLayout.card.iconSize);
+    const sprite = node.addComponent(Sprite);
+    sprite.sizeMode = Sprite.SizeMode.RAW;
+    sprite.trim = false;
+    return node;
+  }
+
+  /** 按首帧原始尺寸把预览等比缩进特权格里（素材比格子小则原大，不放大失真） */
+  private fitPreviewToSlot(node: Node, frame: SpriteFrame) {
+    const rect = frame.rect;
+    const slot = noblePrivilegeLayout.card.iconSize;
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const scale = Math.min(slot.width / rect.width, slot.height / rect.height, 1);
+    node.setScale(scale, scale, 1);
   }
 
   /** 特权卡图标（圆牌 + 名称首字 glyph + 悬停详情）；称号 / 特效两张卡共用 */
