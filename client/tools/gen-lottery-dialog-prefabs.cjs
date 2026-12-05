@@ -142,6 +142,7 @@ function buildLotteryDialog() {
   // ⑦ 本体组件：@property 全部指到上面的实体件；格子 prefab 是资源引用（Inspector 可点开）
   b.custom(scriptType("ui/components/dialogs/LotteryFrame.ts.meta"), root, {
     summaryLabelNode: { __id__: summary },
+    balanceNode: { __id__: balance },
     balanceLabelNode: { __id__: balanceLabel },
     tabsAnchor: { __id__: tabsAnchor },
     scroll: { __id__: scroll },

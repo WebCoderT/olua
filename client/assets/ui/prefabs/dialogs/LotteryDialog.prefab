@@ -2383,6 +2383,9 @@
     "summaryLabelNode": {
       "__id__": 12
     },
+    "balanceNode": {
+      "__id__": 31
+    },
     "balanceLabelNode": {
       "__id__": 55
     },
