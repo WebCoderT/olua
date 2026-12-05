@@ -10,10 +10,12 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 抽奖 760×460：小结行 + 余额胶囊 + 奖池页签 + 奖品滚动列表 + 页脚（单抽/十连）──
-   与客户端 lotteryDialogLayout（economy.ts）同源：760 宽 / 页签 120×28 / 列表内部滚动 /
-   页脚 y=-196：今日次数（左 360 宽）+ 单抽 130×40 + 十连 130×40 */
-.lot{position:relative;width:760px;height:460px}
+/* ── 抽奖 760×460：小结行 + 余额胶囊 + 奖池页签 + 奖品网格（一行 6 格） + 页脚（单抽/十连）──
+   物品格直接复用背包同款 .slot（品质边框 + .slot-num 件数 + .ipop 悬停速览），
+   名称 / 概率用 .card-name / .card-meta；页面只写网格列数与速览贴边定位。
+   与客户端 lotteryDialogLayout 同源：760 宽 / 页签 120×28 / 网格内部滚动 / 页脚：今日次数 + 单抽 + 十连 */
+.lot{width:760px;height:460px;display:flex;flex-direction:column}
+.lot > .panel-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .lot-sum{display:flex;align-items:center;justify-content:space-between;padding:0 4px 12px}
 .lot-sum .cap{font-size:11px}
 .balance{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-3);
@@ -22,28 +24,33 @@
 .balance b{font-family:var(--font-num);font-size:14px;color:var(--gold-4);font-weight:400;letter-spacing:.04em}
 .lot-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
 .lot-tabs .tab{min-width:120px;height:28px;font-size:12px}
-.lot-list{display:flex;flex-direction:column;gap:6px;height:242px;overflow:auto;padding-right:4px}
-.lrow{height:46px;flex:0 0 auto}
-/* 物品图标统一用 ui.css 的 .ibox（与背包同款品质边框），悬停弹 .ipop 速览 */
-/* 行式列表：速览卡贴图标右侧展开，避免被滚动容器裁切 */
-.lrow .ipop{left:44px;bottom:auto;top:-6px;transform:none}
-.lrow .ipop::after{left:-10px;top:14px;bottom:auto;transform:none;border-top-color:transparent;border-right-color:var(--gold-2)}
-.lrow .row-main{margin-left:12px}
-.lrow .cnt{font-family:var(--font-num);font-size:11px;color:var(--text-3)}
-.lrow .vals{margin-left:auto;display:flex;align-items:center;gap:14px}
-.lrow .chance{font-family:var(--font-num);font-size:12px;color:var(--text-3);letter-spacing:.05em}
-.lrow .chance b{color:var(--gold-4);font-weight:400}
-/* 开奖结果视图：同一面板换内容（#state=drawn） */
+/* 奖品网格：一行 6 格（十连结果 10 件 = 6+4 两行铺满），超出滚动 */
+.lot-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(6,1fr);gap:var(--gap-slot);
+  align-content:start;overflow:auto;padding-right:4px}
+.lot-cell{display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:2px}
+.lot-cell .card-name,.lot-cell .card-meta{text-align:center}
+.lot-cell .card-meta b{font-weight:400;color:var(--gold-4)}
+/* 速览卡贴边定位：最左列左对齐、最右列右对齐、首行改向下弹（照抄背包网格口径） */
+.lot-grid .slot:nth-child(6n+1) .ipop{left:-4px;transform:none}
+.lot-grid .slot:nth-child(6n+1) .ipop::after{left:16px;transform:none}
+.lot-grid .slot:nth-child(6n) .ipop{left:auto;right:-4px;transform:none}
+.lot-grid .slot:nth-child(6n) .ipop::after{left:auto;right:16px;transform:none}
+.lot-grid .slot:nth-child(-n+6) .ipop{bottom:auto;top:calc(100% + 10px)}
+.lot-grid .slot:nth-child(-n+6) .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
+/* 页脚：今日次数（左） + 单抽/十连（右） */
 .lot-foot{display:flex;align-items:center;justify-content:space-between;padding:14px 4px 0}
 .lot-today{font-size:12px;color:var(--text-4);letter-spacing:.06em}
 .lot-today b{font-family:var(--font-num);color:var(--text-2);font-weight:400}
 .lot-btns{display:flex;gap:14px}
 .lot-btns .btn{min-width:130px;height:40px;font-size:14px}
 .lot-back{display:none}
-/* 开奖态 */
-.drawn .lot-list{height:292px}
+/* 开奖态：结果 10 件无概率行，多出的奖池格隐藏；抽奖键换「返回」 */
+.drawn .lcell-ch{display:none}
+.drawn .lot-cell:nth-child(n+11){display:none}
 .drawn .lot-btns{display:none}
 .drawn .lot-back{display:inline-flex}
+/* 悬停演示态（#state=hover）：给首行中间格开速览 */
+body.is-hover .lot-grid .slot--demo .ipop{display:block}
 </style>
 </head>
 <body>
@@ -70,41 +77,76 @@
           <button class="tab">装备奖池</button>
         </div>
 
-        <div class="lot-list scroll">
-          <div class="row lrow">
-            <div class="ibox ibox--sm ibox--q5"><span class="glyph" style="color:var(--q-legend)">刃</span><div class="ipop"><div class="nm" style="color:var(--q-legend)">屠龙·裂空</div><div class="tp">装备 · 传说 · 武器</div><div class="at"><span>攻击</span><b>186</b></div><div class="at"><span>战斗力</span><b>2,140</b></div><div class="tip">管理端「物品选择」引用现有物品，不另造新物</div></div></div>
-            <div class="row-main"><span class="row-name" style="color:var(--q-legend)">屠龙·裂空</span><span class="row-sub">装备 · 传说 · ×<b class="cnt">1</b></span></div>
-            <span class="vals chance">概率 <b>0.5%</b></span>
+        <div class="lot-grid scroll">
+          <div class="lot-cell">
+            <div class="slot slot--q5"><span class="glyph" style="color:var(--q-legend);font-size:18px">刃</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-legend)">屠龙·裂空</div><div class="tp">装备 · 传说 · 武器</div><div class="at"><span>攻击</span><b>186</b></div><div class="at"><span>战斗力</span><b>2,140</b></div><div class="tip">管理端「物品选择」引用现有物品，不另造新物</div></div></div>
+            <div class="card-name" style="color:var(--q-legend)">屠龙·裂空</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">0.5%</b></div>
           </div>
-          <div class="row lrow">
-            <div class="ibox ibox--sm ibox--q4"><span class="glyph" style="color:var(--q-epic)">铠</span><div class="ipop"><div class="nm" style="color:var(--q-epic)">玄铁重铠</div><div class="tp">装备 · 史诗 · 防具</div><div class="at"><span>物防</span><b>48-60</b></div><div class="tip">装备基础件按掉落档抽变体</div></div></div>
-            <div class="row-main"><span class="row-name" style="color:var(--q-epic)">玄铁重铠</span><span class="row-sub">装备 · 史诗 · ×<b class="cnt">1</b></span></div>
-            <span class="vals chance">概率 <b>3.5%</b></span>
+          <div class="lot-cell">
+            <div class="slot slot--q4"><span class="glyph" style="color:var(--q-epic);font-size:18px">铠</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-epic)">玄铁重铠</div><div class="tp">装备 · 史诗 · 防具</div><div class="at"><span>物防</span><b>48-60</b></div><div class="tip">装备基础件按掉落档抽变体</div></div></div>
+            <div class="card-name" style="color:var(--q-epic)">玄铁重铠</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">3.5%</b></div>
           </div>
-          <div class="row lrow">
-            <div class="ibox ibox--sm ibox--q3"><span class="glyph" style="color:var(--q-rare)">卷</span><div class="ipop"><div class="nm" style="color:var(--q-rare)">传送卷轴</div><div class="tp">常用 · 道具</div><div class="at"><span>效果</span><b>传送至回城点</b></div><div class="tip">右键使用</div></div></div>
-            <div class="row-main"><span class="row-name">传送卷轴</span><span class="row-sub">常用 · ×<b class="cnt">2</b></span></div>
-            <span class="vals chance">概率 <b>8.0%</b></span>
+          <div class="lot-cell">
+            <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare);font-size:18px">油</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-rare)">祝福油</div><div class="tp">材料 · 强化</div><div class="at"><span>效果</span><b>武器幸运 +1</b></div><div class="tip">强化成功率材料</div></div></div>
+            <div class="card-name" style="color:var(--q-rare)">祝福油</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">2.0%</b></div>
           </div>
-          <div class="row lrow">
-            <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--jade)">药</span><div class="ipop"><div class="nm" style="color:var(--jade)">金创药（大）</div><div class="tp">药品 · 回复</div><div class="at"><span>回复</span><b>600 生命</b></div><div class="tip">左键使用</div></div></div>
-            <div class="row-main"><span class="row-name">金创药（大）</span><span class="row-sub">药品 · ×<b class="cnt">3</b></span></div>
-            <span class="vals chance">概率 <b>18.0%</b></span>
+          <div class="lot-cell">
+            <div class="slot slot--q3 slot--demo"><span class="glyph" style="color:var(--q-rare);font-size:18px">卷</span><span class="slot-num">×2</span><div class="ipop"><div class="nm" style="color:var(--q-rare)">传送卷轴</div><div class="tp">常用 · 道具</div><div class="at"><span>效果</span><b>传送至回城点</b></div><div class="tip">右键使用</div></div></div>
+            <div class="card-name" style="color:var(--q-rare)">传送卷轴</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">8.0%</b></div>
           </div>
-          <div class="row lrow">
-            <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--jade)">石</span><div class="ipop"><div class="nm" style="color:var(--jade)">回城石</div><div class="tp">道具 · 回城</div><div class="at"><span>效果</span><b>回城至复活点</b></div><div class="tip">战斗中可用</div></div></div>
-            <div class="row-main"><span class="row-name">回城石</span><span class="row-sub">道具 · ×<b class="cnt">1</b></span></div>
-            <span class="vals chance">概率 <b>15.0%</b></span>
+          <div class="lot-cell">
+            <div class="slot slot--q2"><span class="glyph" style="color:var(--jade);font-size:18px">石</span><span class="slot-num">×2</span><div class="ipop"><div class="nm" style="color:var(--jade)">强化石</div><div class="tp">材料 · 强化</div><div class="at"><span>强化</span><b>+1 攻击/个</b></div><div class="tip">锻造材料</div></div></div>
+            <div class="card-name" style="color:var(--jade)">强化石</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">12.0%</b></div>
           </div>
-          <div class="row lrow">
-            <div class="ibox ibox--sm ibox--q1"><span class="glyph" style="color:var(--q-common)">金</span><div class="ipop"><div class="nm" style="color:var(--q-common)">绑定元宝小礼包</div><div class="tp">礼包 · 货币</div><div class="at"><span>开出</span><b>300 绑定元宝</b></div><div class="tip">右键开启</div></div></div>
-            <div class="row-main"><span class="row-name">绑定元宝小礼包</span><span class="row-sub">礼包 · ×<b class="cnt">1</b></span></div>
-            <span class="vals chance">概率 <b>25.0%</b></span>
+          <div class="lot-cell">
+            <div class="slot slot--q2"><span class="glyph" style="color:var(--jade);font-size:18px">药</span><span class="slot-num">×3</span><div class="ipop"><div class="nm" style="color:var(--jade)">金创药（大）</div><div class="tp">药品 · 回复</div><div class="at"><span>回复</span><b>600 生命</b></div><div class="tip">左键使用</div></div></div>
+            <div class="card-name" style="color:var(--jade)">金创药（大）</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">11.0%</b></div>
           </div>
-          <div class="row lrow">
-            <div class="ibox ibox--sm ibox--q1"><span class="glyph" style="color:var(--q-common)">木</span><div class="ipop"><div class="nm" style="color:var(--q-common)">强化木</div><div class="tp">材料 · 强化</div><div class="at"><span>强化</span><b>+1 攻击/个</b></div><div class="tip">锻造材料</div></div></div>
-            <div class="row-main"><span class="row-name">强化木</span><span class="row-sub">材料 · ×<b class="cnt">5</b></span></div>
-            <span class="vals chance">概率 <b>30.0%</b></span>
+          <div class="lot-cell">
+            <div class="slot slot--q2"><span class="glyph" style="color:var(--jade);font-size:18px">符</span><span class="slot-num">×2</span><div class="ipop"><div class="nm" style="color:var(--jade)">鉴定符</div><div class="tp">常用 · 道具</div><div class="at"><span>效果</span><b>鉴定未鉴定装备</b></div><div class="tip">右键使用</div></div></div>
+            <div class="card-name" style="color:var(--jade)">鉴定符</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">3.0%</b></div>
+          </div>
+          <div class="lot-cell">
+            <div class="slot slot--q2"><span class="glyph" style="color:var(--jade);font-size:18px">石</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--jade)">回城石</div><div class="tp">道具 · 回城</div><div class="at"><span>效果</span><b>回城至复活点</b></div><div class="tip">战斗中可用</div></div></div>
+            <div class="card-name" style="color:var(--jade)">回城石</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">13.0%</b></div>
+          </div>
+          <div class="lot-cell">
+            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">金</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-common)">绑定元宝小礼包</div><div class="tp">礼包 · 货币</div><div class="at"><span>开出</span><b>300 绑定元宝</b></div><div class="tip">右键开启</div></div></div>
+            <div class="card-name" style="color:var(--q-common)">绑定元宝小礼包</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">12.0%</b></div>
+          </div>
+          <div class="lot-cell">
+            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">木</span><span class="slot-num">×5</span><div class="ipop"><div class="nm" style="color:var(--q-common)">强化木</div><div class="tp">材料 · 强化</div><div class="at"><span>强化</span><b>+1 攻击/个</b></div><div class="tip">锻造材料</div></div></div>
+            <div class="card-name" style="color:var(--q-common)">强化木</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">14.0%</b></div>
+          </div>
+          <div class="lot-cell">
+            <div class="slot slot--q2"><span class="glyph" style="color:var(--jade);font-size:18px">石</span><span class="slot-num">×2</span><div class="ipop"><div class="nm" style="color:var(--jade)">魔血石</div><div class="tp">材料 · 强化</div><div class="at"><span>强化</span><b>+1 魔法/个</b></div><div class="tip">锻造材料</div></div></div>
+            <div class="card-name" style="color:var(--jade)">魔血石</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">6.0%</b></div>
+          </div>
+          <div class="lot-cell">
+            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">丹</span><span class="slot-num">×4</span><div class="ipop"><div class="nm" style="color:var(--q-common)">小还丹</div><div class="tp">药品 · 回复</div><div class="at"><span>回复</span><b>300 生命</b></div><div class="tip">左键使用</div></div></div>
+            <div class="card-name" style="color:var(--q-common)">小还丹</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">5.0%</b></div>
+          </div>
+          <div class="lot-cell">
+            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">卷</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-common)">随机传送卷</div><div class="tp">常用 · 道具</div><div class="at"><span>效果</span><b>传送到本图随机点</b></div><div class="tip">右键使用</div></div></div>
+            <div class="card-name" style="color:var(--q-common)">随机传送卷</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">4.0%</b></div>
+          </div>
+          <div class="lot-cell">
+            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">金</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-common)">绑定元宝大礼包</div><div class="tp">礼包 · 货币</div><div class="at"><span>开出</span><b>1,000 绑定元宝</b></div><div class="tip">右键开启</div></div></div>
+            <div class="card-name" style="color:var(--q-common)">绑定元宝大礼包</div>
+            <div class="card-meta lcell-ch">概率 <b class="num">6.0%</b></div>
           </div>
         </div>
 
@@ -125,9 +167,9 @@
     <li><b>打开</b><span>HUD 右上活动条「抽 · 幸运抽奖」；关闭点右上 × 或按 ESC</span></li>
     <li><b>换奖池</b><span>顶部三个页签（新手 / 元宝 / 装备）只换下方名单与概率，今日次数共享不重置</span></li>
     <li><b>抽奖</b><span>单抽扣 100 绑定元宝、十连扣 1,000；奖励直接进背包，结果飘字提示</span></li>
-    <li><b>看概率</b><span>每行右侧写当前奖池概率；悬停物品图标出速览卡（贴图标右侧展开，不被列表裁切）</span></li>
-    <li><b>开奖</b><span>抽完自动切到结果视图：本次获得的 10 件逐行列出，点「返回」回奖池继续抽</span></li>
-    <li><b>兜底</b><span>余额不足按钮置灰并提示差额；今日次数用尽提示「次日 0 点重置」；奖品名过长省略；名单超长列表内滚动</span></li>
+    <li><b>看概率</b><span>奖品按一行 6 格网格陈列，概率标在格底；悬停物品图标出速览卡（首行向下弹，左右列贴边，不被网格裁切）</span></li>
+    <li><b>开奖</b><span>抽完自动切到结果视图：本次获得的 10 件按 6+4 两行铺满（隐藏概率只留件数），点「返回」回奖池继续抽</span></li>
+    <li><b>兜底</b><span>余额不足按钮置灰并提示差额；今日次数用尽提示「次日 0 点重置」；奖品名过长省略；奖品超过 12 件网格内滚动</span></li>
   </ul></div>
 
 </div></div>
@@ -139,6 +181,8 @@ if (/state=drawn/.test(location.hash)){
   document.getElementById('sum').innerHTML = '新手奖池 · 十连结果 × <b class="num" style="color:var(--gold-4)">10</b>';
   document.getElementById('today').innerHTML = '消耗 <b>1,000</b> 绑定元宝 · 今日已抽 <b>13</b> / <b>50</b> 次';
 }
+/* #state=hover：悬停速览演示 —— 给首行中间格开一张速览卡 */
+if (/state=hover/.test(location.hash)) document.body.classList.add('is-hover');
 </script>
 </body>
 </html>
