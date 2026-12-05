@@ -1,60 +1,82 @@
 #!/usr/bin/env node
 /**
- * 抽奖弹窗 prefab 生成器（#1818）
+ * 抽奖弹窗 prefab 生成器（#1818 建，#1977 陈列改密排网格）
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
- * - `LotteryItemRow.prefab`（712×52：玻璃底板 + 图标槽 + 名称 / 件数 / 概率三列文字）；
- * - `LotteryDialog.prefab`（760×460：小结 + 余额胶囊 + 页签锚点 + 奖品滚动列表 + 空态 + 页脚四件）。
+ * - `LotteryItemCell.prefab`（56×94：Slot 品质框 + SpriteSlot 图标 + Badge 件数角标
+ *   + 名称 / 概率两行文字；28 号稿 `.lot-cell` 的客户端版）；
+ * - `LotteryDialog.prefab`（760×460：小结 + 余额胶囊 + 页签锚点 + 奖品网格滚动区
+ *   + 空态 + 页脚四件）。
  *
  * 两个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供），根尺寸 = 弹窗尺寸、
  * 子节点坐标以弹窗中心为原点。没有 `editor_preview`：#1689 起 prefab 只留真实静态件，
- * 滚动框里放一枚 `LotteryItemRow` 实例当静态样板（运行时按数据重建）。
+ * 滚动框里放一枚 `LotteryItemCell` 实例当静态样板（运行时按数据重建）。
  *
  * 几何与配色的唯一来源是本文件的快照常量（#1875 起 lotteryDialogLayout 配置已删，
  * 快照升格为几何唯一真相；lotteryDialogPrefab 契约已迁 LotteryFrame（#1877）。
  *
  * 用法：node client/tools/gen-lottery-dialog-prefabs.cjs
- * （前置：两个 .prefab.meta 必须已存在 —— 行 prefab 的 uuid 在生成弹窗时现读）
+ * （前置：两个 .prefab.meta 必须已存在 —— 格子 prefab 的 uuid 在生成弹窗时现读）
  */
-const { PrefabBuilder, scriptType, vec3, TOKENS, addNestedShell, prefabRef } = require("./lib/prefab-builder.cjs");
-const { addGlassPanel, addScrollArea, mountInScrollArea, addSpriteSlot, addCircle } = require("./lib/lib-parts.cjs");
+const { PrefabBuilder, scriptType, vec3, size, TOKENS, addNestedShell, prefabRef } = require("./lib/prefab-builder.cjs");
+const { addScrollArea, mountInScrollArea, addSpriteSlot, addGlassPanel, addCircle } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 
 /** 弹窗尺寸（760×460，#1875 起配置已删，本文件即真相） */
 const W = 760;
 const H = 460;
-/** 奖品行（lotteryDialogPrefab.row，契约在 LotteryFrame：行宽 = 列表宽 718，高 52） */
-const ROW = { width: 712, height: 52, spacing: 4 };
-/** 滚动列表（#1875 起配置已删，本文件即真相） */
-const LIST = { width: 718, height: 242, x: 0, y: -29, spacing: ROW.spacing };
+/** 奖品格（28 号稿：56 宽贴着排 + 3px 间距；高 = 框 50 + 名称 18 + 概率 16 + 两段 5px 缝） */
+const CELL = { width: 56, height: 94, slot: 50, gap: 5 };
+/** 滚动网格（视口几何沿用 #1875；GRID 间距 3 = 设计稿 --gap-slot） */
+const LIST = { width: 718, height: 242, x: 0, y: -29, spacing: 3 };
 
-//#region LotteryItemRow（一行奖品 / 一份开奖结果）
+//#region LotteryItemCell（一格奖品 / 一份开奖结果）
 
 /**
- * 一行奖品：底板 + 图标（SpriteSlot 实例，运行时换帧）+ 名称 / 件数 / 概率三列文字
+ * 一格奖品：Slot 底框 + 图标（SpriteSlot 实例，运行时换帧）+ 件数角标（Badge 纯文字档）
+ * + 名称 / 概率两行文字
  *
- * 列几何（列缘从行左右内缩 8px 推导，与 #477 bbox 口径一致）：
- * - 图标 40×40 贴左（中心 x = -356 + 8 + 20 = -328）；
- * - 名称左对齐，从 -300 到 138（宽 438，SHRINK 兜长名 —— 装备名带前后缀可能很长）；
- * - 件数右对齐（宽 70，中心 x = 173），概率右对齐（宽 130，中心 x = 281）。
+ * 纵向几何（自顶向下）：框 50 → 缝 5 → 名称 18 → 缝 5 → 概率 16 = 94。
+ * 角标贴框右下角（右缘内缩 1px、下缘与框底对齐），文字右对齐。
  */
-function buildLotteryRow() {
-  const b = new PrefabBuilder("LotteryItemRow");
-  const root = b.node("LotteryItemRow", null, {});
-  b.ui(root, ROW.width, ROW.height);
-  // 行底板（玻璃板：暗底 + 细金线；与列表底色拉开一档）
-  addGlassPanel(b, root, { name: "lottery_row_plate", w: ROW.width, h: ROW.height, radius: T.radius.r2, fill: T.surface[2], border: T.line[1] });
-  // 图标槽（lib/SpriteSlot.prefab 实例：空 cc.Sprite，运行时按 good.icon 换帧）
-  const icon = addSpriteSlot(b, root, { name: "lottery_row_icon", x: -328, y: 0, w: 40, h: 40 });
-  // 三列文字（#1676：一律 TextLabel 实例；样式在 prefab，运行时只写 string）
-  const name = b.text("lottery_row_name", root, { x: -81, y: 0, w: 438, h: 20, text: "奖品名", fontSize: 13, color: T.text[1], hAlign: 0, overflow: 2 });
-  const count = b.text("lottery_row_count", root, { x: 173, y: 0, w: 70, h: 20, text: "x1", fontSize: 12, color: T.text[2], hAlign: 2 });
-  const chance = b.text("lottery_row_chance", root, { x: 281, y: 0, w: 130, h: 20, text: "概率 0%", fontSize: 12, color: T.text[3], hAlign: 2 });
-  b.custom(scriptType("ui/components/dialogs/LotteryItemRow.ts.meta"), root, {
+function buildLotteryCell() {
+  const b = new PrefabBuilder("LotteryItemCell");
+  const root = b.node("LotteryItemCell", null, {});
+  b.ui(root, CELL.width, CELL.height);
+  // 框（lib/Slot.prefab 实例：实线古铜金框，50×50 贴顶）
+  const slotY = CELL.height / 2 - CELL.slot / 2;
+  const slot = b.instance(root, {
+    rel: "ui/prefabs/lib/Slot.prefab",
+    name: "lottery_cell_slot",
+    overrides: [
+      { node: "Slot", path: ["_lpos"], value: vec3(0, slotY, 0) },
+    ],
+  });
+  // 图标槽（lib/SpriteSlot.prefab 实例：空 cc.Sprite，运行时按 good.icon 换帧；叠在框上）
+  const icon = addSpriteSlot(b, root, { name: "lottery_cell_icon", x: 0, y: slotY, w: 40, h: 40 });
+  // 件数角标（lib/Badge.prefab 纯文字档：右对齐贴框右下角；运行时 setText）
+  const badge = b.instance(root, {
+    rel: "ui/prefabs/lib/Badge.prefab",
+    name: "lottery_cell_badge",
+    overrides: [
+      { node: "Badge", path: ["_lpos"], value: vec3(CELL.slot / 2 - 21, slotY - CELL.slot / 2 + 8, 0) },
+      { comp: "Badge|cc.UITransform", path: ["_contentSize"], value: size(40, 16) },
+    ],
+  });
+  // 两行文字（#1676：一律 TextLabel 实例；样式在 prefab，运行时只写 string）
+  const name = b.text("lottery_cell_name", root, {
+    x: 0, y: slotY - CELL.slot / 2 - CELL.gap - 9, w: CELL.width, h: 18,
+    text: "奖品名", fontSize: 13, color: T.text[1], hAlign: 1, overflow: 2,
+  });
+  const chance = b.text("lottery_cell_chance", root, {
+    x: 0, y: slotY - CELL.slot / 2 - CELL.gap - 18 - CELL.gap - 8, w: CELL.width, h: 16,
+    text: "概率 0%", fontSize: 12, color: T.text[3], hAlign: 1, overflow: 2,
+  });
+  b.custom(scriptType("ui/components/dialogs/LotteryItemCell.ts.meta"), root, {
     iconNode: { __id__: icon },
+    badgeNode: { __id__: badge },
     nameLabelNode: { __id__: name },
-    countLabelNode: { __id__: count },
     chanceLabelNode: { __id__: chance },
   });
   return b;
@@ -65,10 +87,11 @@ function buildLotteryRow() {
 //#region LotteryDialog（弹窗本体：静态骨架）
 
 /**
- * 弹窗本体：小结 / 余额胶囊 / 页签锚点 / 滚动列表 / 空态 / 页脚四件
+ * 弹窗本体：小结 / 余额胶囊 / 页签锚点 / 奖品网格滚动区 / 空态 / 页脚四件
  *
  * 动态件不进 prefab：奖池页签条是 `TabBar.prefab` 实例（运行时挂到 `lottery_tabs_anchor`，
- * 个数随运营配置），奖品行运行时按数据重建到滚动区内容容器 —— 骨架对内容零假设。
+ * 个数随运营配置），奖品格运行时按数据重建到滚动区内容容器 —— 骨架对内容零假设。
+ * 内容容器 Layout 是 GRID（3×3 间距，#1977：718 宽 + 56 格 + 3 缝 = 一行 12 格贴着排）。
  */
 function buildLotteryDialog() {
   const b = new PrefabBuilder("LotteryDialog");
@@ -85,15 +108,27 @@ function buildLotteryDialog() {
   const balanceLabel = b.text("lottery_balance_label", balance, { x: 6, y: 0, w: 150, h: 30, text: "绑定元宝 0", fontSize: 12, color: T.gold[4], hAlign: 0 });
   // ③ 页签锚点（TabBar.prefab 运行时实例挂这里；摆位在 prefab，代码不挪）
   const tabsAnchor = b.group("lottery_tabs_anchor", root, { x: 0, y: 120, w: LIST.width, h: 28 });
-  // ④ 奖品滚动区（`lib/ScrollArea.prefab` 实例；行间距走实例 override 打到内部的 Layout）
-  const scroll = addScrollArea(b, root, { name: "lottery_list_scroll", x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height, spacingY: LIST.spacing });
-  // 滚动框里放**一枚**真实行 prefab 实例当静态样板（#1689）；行挂内容容器上，
-  // 首行中心 = 行高一半往下（52 高 → -26）。运行时整批重建，样板随 clearChildren 一起走。
+  // ④ 奖品网格滚动区（`lib/ScrollArea.prefab` 实例；内容容器 Layout 覆写成 GRID 密排）
+  const scroll = addScrollArea(b, root, {
+    name: "lottery_list_scroll", x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height,
+    layout: {
+      _layoutType: 3, // GRID
+      _resizeMode: 1, // CONTAINER：内容高度随格子行数长
+      _startAxis: 0,  // HORIZONTAL：从左往右、满了换行
+      _spacingX: LIST.spacing,
+      _spacingY: LIST.spacing,
+      _verticalDirection: 1,
+      _horizontalDirection: 0,
+    },
+  });
+  // 滚动框里放**一枚**真实格子 prefab 实例当静态样板（#1689）；格挂内容容器上，
+  // 编辑器摆位 = 首格左上角（内容宽 718 → 首列中心 x = -331；顶行中心 y = 121 - 47）。
+  // 运行时整批重建，样板随 clearChildren 一起走，GRID Layout 接管摆位。
   mountInScrollArea(b, scroll, () => {
     b.instance(scroll, {
-      rel: "ui/prefabs/dialogs/LotteryItemRow.prefab",
-      name: "lottery_row_sample",
-      overrides: [{ node: "LotteryItemRow", path: ["_lpos"], value: vec3(0, -ROW.height / 2, 0) }],
+      rel: "ui/prefabs/dialogs/LotteryItemCell.prefab",
+      name: "lottery_cell_sample",
+      overrides: [{ node: "LotteryItemCell", path: ["_lpos"], value: vec3(-LIST.width / 2 + CELL.width / 2, LIST.height / 2 - CELL.height / 2, 0) }],
     });
   });
   // ⑤ 空态（没有可用奖池时显示；prefab 里默认隐藏）
@@ -104,7 +139,7 @@ function buildLotteryDialog() {
   const drawOne = b.toneButton("lottery_draw_one_button", root, { x: 190, y: -177, w: 130, h: 40, text: "单 抽", fontSize: 14, tone: "gold" });
   const drawTen = b.toneButton("lottery_draw_ten_button", root, { x: 330, y: -177, w: 130, h: 40, text: "十 连", fontSize: 14, tone: "gold" });
   const back = b.toneButton("lottery_back_button", root, { x: 330, y: -177, w: 130, h: 40, text: "返 回", fontSize: 14, tone: "ghost", active: false });
-  // ⑦ 本体组件：@property 全部指到上面的实体件；行 prefab 是资源引用（Inspector 可点开）
+  // ⑦ 本体组件：@property 全部指到上面的实体件；格子 prefab 是资源引用（Inspector 可点开）
   b.custom(scriptType("ui/components/dialogs/LotteryFrame.ts.meta"), root, {
     summaryLabelNode: { __id__: summary },
     balanceLabelNode: { __id__: balanceLabel },
@@ -115,14 +150,14 @@ function buildLotteryDialog() {
     drawOneButtonNode: { __id__: drawOne.node },
     drawTenButtonNode: { __id__: drawTen.node },
     backButtonNode: { __id__: back.node },
-    rowPrefab: prefabRef("ui/prefabs/dialogs/LotteryItemRow.prefab"),
+    cellPrefab: prefabRef("ui/prefabs/dialogs/LotteryItemCell.prefab"),
   });
   return b;
 }
 
 //#endregion
 
-const row = buildLotteryRow().finish();
-console.log("written", row.path);
+const cell = buildLotteryCell().finish();
+console.log("written", cell.path);
 const dialog = buildLotteryDialog().finish();
 console.log("written", dialog.path);

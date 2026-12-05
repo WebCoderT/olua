@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /**
- * 抽奖窗 prefab 化单测（#1818）
+ * 抽奖窗 prefab 化单测（#1818 建，#1977 陈列改密排网格）
  *
  * A. prefab 结构（两份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
- *    无 dangling / 契约节点在位（lotteryDialogPrefab.nodes + row.nodes）/
- *    行 prefab 四列（玻璃底板 + SpriteSlot 图标 + 三列 TextLabel）/
- *    空态与返回键默认隐藏 / 滚动区是 ScrollArea 实例且挂着一枚行样板 /
- *    LotteryFrame 的 @property 与契约一一对应 / rowPrefab 引用 = 行 prefab meta uuid
+ *    无 dangling / 契约节点在位（lotteryDialogPrefab.nodes + cell.nodes）/
+ *    格子 prefab 四件（Slot 框 + SpriteSlot 图标 + Badge 角标 + 两行 TextLabel）/
+ *    空态与返回键默认隐藏 / 滚动区是 ScrollArea 实例且挂着一枚格子样板 /
+ *    内容容器 Layout 是 GRID（3×3 间距，一行 12 格贴着排）/
+ *    LotteryFrame 的 @property 与契约一一对应 / cellPrefab 引用 = 格子 prefab meta uuid
  * B. 接线：Game 的 lotteryDialogPrefab 字段 + start 注入 LotteryFrame.setPrefab + import、
  *    Game.scene 的 lotteryDialogPrefab uuid == LotteryDialog.prefab.meta、
  *    LotteryDialog 不手拼 UI（prefab-only 零容忍的正面断言）、页签走 TabStrip.setup、
- *    三键走 ToneButton.onTap、行 instantiate 自 LotteryFrame.rowPrefab
- * C. 反证：契约键写错 / rowPrefab 指错 uuid / scene 绑错 uuid 都要能被抓出来
+ *    三键走 ToneButton.onTap、格子 instantiate 自 LotteryFrame.cellPrefab
+ * C. 反证：契约键写错 / cellPrefab 指错 uuid / scene 绑错 uuid 都要能被抓出来
  *
  * 说明：**不锁**配色 / 字号 / 精确像素外观 —— 外观归 prefab（#1359 / #1517 口径）。
  *
@@ -69,38 +70,56 @@ try {
   const gameScene = read("assets/scenes/Game.scene");
   const dialogSource = read("assets/ui/components/dialogs/LotteryDialog.ts");
   const frameSource = read("assets/ui/components/dialogs/LotteryFrame.ts");
-  const rowSource = read("assets/ui/components/dialogs/LotteryItemRow.ts");
+  const rowSource = read("assets/ui/components/dialogs/LotteryItemCell.ts");
 
   const contract = blockOf(lotteryFrameSrc, "lotteryDialogPrefab");
-  // 顶层 nodes 只取 `row:` 之前的段（row.nodes 是行内节点，另表）
-  const contractTop = contract.slice(0, contract.indexOf("row: {"));
+  // 顶层 nodes 只取 `cell:` 之前的段（cell.nodes 是格内节点，另表）
+  const contractTop = contract.slice(0, contract.indexOf("cell: {"));
   const contractNodes = Object.fromEntries([...contractTop.matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v]));
-  const rowNodesBlock = contract.match(/row: \{[\s\S]*?nodes: \{([\s\S]*?)\}/);
+  const rowNodesBlock = contract.match(/cell: \{[\s\S]*?nodes: \{([\s\S]*?)\}/);
   const rowNodes = Object.fromEntries([...(rowNodesBlock?.[1] ?? "").matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v]));
-  const rowPrefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/LotteryItemRow.prefab.meta"));
+  const rowPrefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/LotteryItemCell.prefab.meta"));
   const dialogPrefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/LotteryDialog.prefab.meta"));
   const frameType = compressUuid(JSON.parse(read("assets/ui/components/dialogs/LotteryFrame.ts.meta")).uuid);
-  const rowType = compressUuid(JSON.parse(read("assets/ui/components/dialogs/LotteryItemRow.ts.meta")).uuid);
+  const rowType = compressUuid(JSON.parse(read("assets/ui/components/dialogs/LotteryItemCell.ts.meta")).uuid);
 
-  //#region A1. LotteryItemRow.prefab
+  //#region A1. LotteryItemCell.prefab
 
-  console.log("\n— A1. LotteryItemRow 结构 —");
-  const row = loadPrefab("LotteryItemRow");
-  const rowRoot = row.byName("LotteryItemRow");
-  check("行根节点存在且无父", !!rowRoot && !rowRoot._parent);
-  check("行根是数组里第一个 cc.Node（#1494）", row.nodes[0] === rowRoot);
-  check("行根 712×52", row.sizeOf(rowRoot)?.width === 712 && row.sizeOf(rowRoot)?.height === 52, JSON.stringify(row.sizeOf(rowRoot)));
-  check("行根上挂 LotteryItemRow 组件", !!row.compOf(rowRoot, rowType));
+  console.log("\n— A1. LotteryItemCell 结构 —");
+  const row = loadPrefab("LotteryItemCell");
+  const rowRoot = row.byName("LotteryItemCell");
+  check("格根节点存在且无父", !!rowRoot && !rowRoot._parent);
+  check("格根是数组里第一个 cc.Node（#1494）", row.nodes[0] === rowRoot);
+  check("格根 56×94（28 号稿密排格）", row.sizeOf(rowRoot)?.width === 56 && row.sizeOf(rowRoot)?.height === 94, JSON.stringify(row.sizeOf(rowRoot)));
+  check("格根上挂 LotteryItemCell 组件", !!row.compOf(rowRoot, rowType));
   for (const [, nodeName] of Object.entries(rowNodes)) {
-    check(`行内节点 ${nodeName} 在位`, !!row.byName(nodeName));
+    check(`格内节点 ${nodeName} 在位`, !!row.byName(nodeName));
   }
-  // 行组件的四个 @property 指向契约节点（键名 → 组件属性名：icon→iconNode、name→nameLabelNode…）
+  // 格组件的四个 @property 指向契约节点（icon→iconNode、badge→badgeNode、name/chance→xxxLabelNode）
   const rowComp = row.compOf(rowRoot, rowType);
-  const rowPropOf = (field) => (field === "icon" ? "iconNode" : `${field}LabelNode`);
+  const rowPropOf = (field) => (field === "icon" ? "iconNode" : field === "badge" ? "badgeNode" : `${field}LabelNode`);
   for (const [field, nodeName] of Object.entries(rowNodes)) {
     const ref = rowComp?.[rowPropOf(field)];
     const target = ref ? row.objs[ref.__id__] : null;
-    check(`行组件 ${rowPropOf(field)} → ${nodeName}`, target?._name === nodeName, `实际 ${target?._name ?? "空"}`);
+    check(`格组件 ${rowPropOf(field)} → ${nodeName}`, target?._name === nodeName, `实际 ${target?._name ?? "空"}`);
+  }
+  // 四个内件都是 lib / TextLabel 实例（#1795 总口径：除根与纯布局容器全是实例）
+  const slotNode = row.byName("lottery_cell_slot");
+  const isInstance = (node) => {
+    const info = node?._prefab ? row.objs[node._prefab.__id__] : null;
+    return !!info?.instance;
+  };
+  check("框是 lib/Slot.prefab 实例", isInstance(slotNode));
+  check("图标是 lib/SpriteSlot.prefab 实例", isInstance(row.byName("lottery_cell_icon")));
+  check("件数角标是 lib/Badge.prefab 实例", isInstance(row.byName("lottery_cell_badge")));
+  // 框确实指向 lib/Slot.prefab（错 uuid = 运行时画不出底框，必须在这里挡住）——
+  // flattenText 展开后实例信息不可读，这条走 raw JSON
+  {
+    const slotMeta = JSON.parse(read("assets/ui/prefabs/lib/Slot.prefab.meta"));
+    const raw = JSON.parse(read("assets/ui/prefabs/dialogs/LotteryItemCell.prefab"));
+    const rawSlot = raw.find((o) => o.__type__ === "cc.Node" && o._name === "lottery_cell_slot");
+    const info = rawSlot?._prefab ? raw[rawSlot._prefab.__id__] : null;
+    check("框实例的资产 = lib/Slot.prefab.meta", info?.asset?.__uuid__ === slotMeta.uuid, `实际 ${info?.asset?.__uuid__ ?? "空"}`);
   }
 
   //#endregion
@@ -128,14 +147,31 @@ try {
     check(`契约节点 ${field} = ${nodeName} 在位`, !!dlg.byName(nodeName), "prefab 改层级 / 改名要同步 configs");
   }
   // 滚动区：ScrollArea.prefab 实例（视口/内容容器在那份共用件里，内容容器经组件 content 现取），
-  // 行样板挂进实例的挂载表（父 = 滚动区占位节点）
+  // 格子样板挂进实例的挂载表（父 = 滚动区占位节点）
   const scrollNode = dlg.byName(contractNodes.scroll);
   check("滚动区是 prefab 实例（有 PrefabInfo.instance）", (() => {
     const info = scrollNode?._prefab ? dlg.objs[scrollNode._prefab.__id__] : null;
     return !!info?.instance;
   })());
-  const sampleRow = dlg.byName("lottery_row_sample");
-  check("滚动框里有一枚行样板（#1689 编辑器所见即所得）", !!sampleRow && sampleRow._parent?.__id__ === dlg.objs.indexOf(scrollNode));
+  const sampleRow = dlg.byName("lottery_cell_sample");
+  check("滚动框里有一枚格子样板（#1689 编辑器所见即所得）", !!sampleRow && sampleRow._parent?.__id__ === dlg.objs.indexOf(scrollNode));
+  // #1977：内容容器 Layout 是 GRID 密排（3×3 间距 + HORIZONTAL 起轴）—— 陈列形态的唯一真相
+  {
+    const rawScroll = JSON.parse(read("assets/ui/prefabs/dialogs/LotteryDialog.prefab"));
+    const scrollInfo = scrollNode?._prefab ? rawScroll[scrollNode._prefab.__id__] : null;
+    const instObj = scrollInfo?.instance ? rawScroll[scrollInfo.instance.__id__] : null;
+    const layoutOv = {};
+    for (const r of instObj?.propertyOverrides ?? []) {
+      const o = rawScroll[r.__id__];
+      const key = o?.propertyPath?.[0];
+      // comp 型 override 的 propertyPath 是单段属性名（comp 定位在 targetInfo.localID 上）；
+      // 这七个键只会出现在内容容器的 Layout 上
+      if (["_layoutType", "_resizeMode", "_startAxis", "_spacingX", "_spacingY", "_verticalDirection", "_horizontalDirection"].includes(key)) layoutOv[key] = o.value;
+    }
+    check("内容容器 Layout = GRID（_layoutType 3）", layoutOv["_layoutType"] === 3, JSON.stringify(layoutOv));
+    check("网格间距 3×3（设计稿 --gap-slot）", layoutOv["_spacingX"] === 3 && layoutOv["_spacingY"] === 3);
+    check("从左往右排、满了换行（_startAxis 0 + CONTAINER）", layoutOv["_startAxis"] === 0 && layoutOv["_resizeMode"] === 1);
+  }
   // #1925：挂载 TargetInfo 必须是单段 ScrollAreaContent fileId（普通子节点平铺进
   // generateTargetMap 同一层）；旧两段形态挂载整条静默跳过
   {
@@ -175,8 +211,8 @@ try {
     const expected = contractNodes[prop === "tabsAnchor" || prop === "scroll" ? prop : prop.replace(/Node$/, "")];
     if (expected && target) check(`LotteryFrame.${prop} → ${expected}`, target._name === expected, `实际 ${target._name}`);
   }
-  // rowPrefab 资源引用 = 行 prefab 的 meta uuid（错 uuid 运行时才是空槽，必须在这里挡住）
-  check("rowPrefab 引用行 prefab 的 meta uuid", frame?.rowPrefab?.__uuid__ === rowPrefabMeta.uuid, `实际 ${frame?.rowPrefab?.__uuid__ ?? "空"}`);
+  // cellPrefab 资源引用 = 格子 prefab 的 meta uuid（错 uuid 运行时才是空槽，必须在这里挡住）
+  check("cellPrefab 引用格子 prefab 的 meta uuid", frame?.cellPrefab?.__uuid__ === rowPrefabMeta.uuid, `实际 ${frame?.cellPrefab?.__uuid__ ?? "空"}`);
   // #1921：滚动区引用必须是 Node 型 @property —— ScrollArea 组件在 lib prefab 内部，宿主文件没有
   // 可指的组件条目；组件型序列化成 {"__id__": <node>} 后引擎反序列化原样赋值（拿到 Node），
   // .content 恒 undefined，isComplete() 恒 false。组件只能 getter 现取。
@@ -218,7 +254,7 @@ try {
     [/\.color\s*=/, "改颜色"],
     [/\.fontSize\s*=/, "改字号"],
   ];
-  for (const [rel, source] of [["LotteryDialog.ts", dialogSource], ["LotteryFrame.ts", frameSource], ["LotteryItemRow.ts", rowSource]]) {
+  for (const [rel, source] of [["LotteryDialog.ts", dialogSource], ["LotteryFrame.ts", frameSource], ["LotteryItemCell.ts", rowSource]]) {
     const code = source.split("\n").filter((line) => {
       const t = line.trim();
       return !t.startsWith("//") && !t.startsWith("*") && !t.startsWith("/*");
@@ -227,10 +263,11 @@ try {
       check(`${rel} 无「${label}」`, !re.test(code));
     }
   }
-  // 交互落点：页签走 TabStrip.setup、三键走 onTap、行 instantiate 自 rowPrefab
+  // 交互落点：页签走 TabStrip.setup、三键走 onTap、格子 instantiate 自 cellPrefab
   check("奖池页签走 TabStrip.setup（动态个数不进 prefab）", /tabStrip\?\.setup\(/.test(dialogSource));
   check("三键走 ToneButton.onTap", /drawOneButton\?\.onTap/.test(dialogSource) && /drawTenButton\?\.onTap/.test(dialogSource) && /backButton\?\.onTap/.test(dialogSource));
-  check("行按数据 instantiate 自 LotteryFrame.rowPrefab", /instantiate\(prefab\)/.test(dialogSource) && /getComponent\(LotteryItemRow\)/.test(dialogSource));
+  check("格按数据 instantiate 自 LotteryFrame.cellPrefab", /instantiate\(prefab\)/.test(dialogSource) && /getComponent\(LotteryItemCell\)/.test(dialogSource) && /frame\?\.cellPrefab/.test(dialogSource));
+  check("网格整批重建走 clearChildren（GRID Layout 接管摆位）", /clearChildren\(content\)/.test(dialogSource));
   check("结果以服务端回执为准（余额/背包整体替换，不本地扣减）", /role\.bindGold = result\.bindGold/.test(dialogSource) && /Array\.isArray\(result\.bag\)/.test(dialogSource));
 
   //#endregion
@@ -239,9 +276,9 @@ try {
 
   console.log("\n— C. 反证 —");
   check("反证：契约里不存在的键确实查不到节点", !dlg.byName("lottery_not_a_node"));
-  check("反证：rowPrefab uuid 换一个就断言不过", frame?.rowPrefab?.__uuid__ !== "00000000-0000-0000-0000-000000000000");
+  check("反证：cellPrefab uuid 换一个就断言不过", frame?.cellPrefab?.__uuid__ !== "00000000-0000-0000-0000-000000000000");
   check("反证：scene 里不存在错 uuid 的绑定", !new RegExp(`"lotteryDialogPrefab": \\{\\s*"__uuid__": "a225a2fc`).test(gameScene));
-  check("反证：行根高度不是 52 时断言会红", row.sizeOf(rowRoot)?.height !== 51);
+  check("反证：格根高度不是 94 时断言会红", row.sizeOf(rowRoot)?.height !== 93);
   // #1921 反证：组件型 @property 的写法确实会被判据抓出来
   check("反证：ScrollArea 组件型 @property 判据能抓错", /@property\(\{ type: ScrollArea \}\)/.test("mock: @property({ type: ScrollArea })\n  public scroll: ScrollArea | null = null;"));
   check("反证：Node 型 scroll 声明能命中判据", /@property\(\{ type: Node \}\)\s*\n\s*public scroll: Node \| null = null;/.test("mock: @property({ type: Node })\n  public scroll: Node | null = null;"));

@@ -145,13 +145,13 @@ const CONTENT_SAMPLES = [
     distinctProps: [],
   },
   {
-    // #1818：滚动区是 `lib/ScrollArea.prefab` 的实例（SkillListDialog 同款），样板行挂 mountedChildren
+    // #1977：滚动区是 `lib/ScrollArea.prefab` 的实例 + GRID 密排网格，样板格挂 mountedChildren
     prefab: "LotteryDialog.prefab",
     scroll: "lottery_list_scroll",
     scrollArea: true,
-    rel: "ui/prefabs/dialogs/LotteryItemRow.prefab",
-    comp: scriptType("ui/components/dialogs/LotteryItemRow.ts.meta"),
-    sample: "lottery_row_sample",
+    rel: "ui/prefabs/dialogs/LotteryItemCell.prefab",
+    comp: scriptType("ui/components/dialogs/LotteryItemCell.ts.meta"),
+    sample: "lottery_cell_sample",
     requiredProps: [],
     distinctProps: [],
   },
