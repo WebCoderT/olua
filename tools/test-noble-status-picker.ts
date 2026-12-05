@@ -122,4 +122,24 @@ for (const legacy of ["statusOptions", "toggleStatus", "loadStatusOptions", "typ
 
 //#endregion
 
+//#region 四、列表直显（#1970）：不点进编辑也能看全
+
+// 用户口径：「将能显示的全部显示出来，不要点进编辑页面才能看到」——
+// 生效状态列改「图标 + 名称」芯片，自动获得列称号 / 特效带动画预览（与编辑弹窗同源）
+check(noblesPage.includes("<StatusChips"), "列表生效状态列走芯片组件（图标 + 名称）");
+check(!noblesPage.includes("item.statusIds.join"), "列表不再裸拼状态 id（看不明白是什么）");
+
+const chipsBody = bodyOf(noblesPage, "function StatusChips");
+check(chipsBody.includes("loadRoleStatuses"), "芯片名称走模块级状态缓存（与编辑弹窗候选预览同源）");
+check(chipsBody.includes("row ? label : `#${id}`"), "id 查不到照实显示 id（不装作没值）");
+check(chipsBody.includes('zoomable={false}'), "芯片图标不放大查看（外层不是可点按钮，但缩放弹层会打断列表滚动）");
+
+check(
+  noblesPage.includes("<EntityImage") && noblesPage.includes("size={32}") && noblesPage.includes("lazy"),
+  "自动获得列称号 / 特效带动画预览（32px，lazy 进视口才加载）",
+);
+check(noblesPage.includes('action: item.effect.action || ""'), "特效预览带 action 分组（与客户端 loadFramesForEffect 同口径）");
+
+//#endregion
+
 console.log(`PASS test-noble-status-picker.ts（${passed} checks）`);

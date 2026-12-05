@@ -11,6 +11,7 @@ import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
 import { AssociationField, AssociationMultiField } from "../components/entity/AssociationPicker";
 import type { AssociationCandidate, AssociationLoader } from "../components/entity/AssociationPicker";
+import { EntityImage } from "../components/entity/EntityImage";
 import { effectAssociationLoader, resolveEffectById } from "../components/effect-library";
 import { Badge, Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
@@ -88,11 +89,69 @@ async function fetchAllRoleStatuses(): Promise<Status[]> {
   return rows;
 }
 
+/**
+ * 取角色状态清单（模块级缓存；失败不缓存，下一次解析自动重拉，能拿到最新记录）
+ *
+ * 缓存在本页不主动失效：状态在「状态配置」页改名 / 换图标后，本页刷新一次就按新数据渲染。
+ */
+async function loadRoleStatuses(): Promise<Status[]> {
+  if (!statusCache) statusCache = await fetchAllRoleStatuses();
+  return statusCache;
+}
+
 /** 把已保存的状态 id 解析回候选（走模块级缓存；查不到 = null，字段照实显示 id 标黄） */
 async function resolveStatusById(id: string): Promise<AssociationCandidate | null> {
-  if (!statusCache) statusCache = await fetchAllRoleStatuses();
-  const row = statusCache.find((item) => item.id === id);
+  const rows = await loadRoleStatuses();
+  const row = rows.find((item) => item.id === id);
   return row ? statusCandidateOf(row) : null;
+}
+
+/**
+ * 列表「生效状态」列：每个状态一枚「图标 + 名称」芯片（#1970）
+ *
+ * 用户口径：「将能显示的全部显示出来，不要点进编辑页面才能看到」。
+ * 名称 / 图标走模块级状态缓存（与编辑弹窗候选预览同一份）；id 查不到照实显示 id。
+ * 芯片用**静态图标**不播动画：一行最多 20 枚播放器会把列表拖垮，动画进编辑弹窗看。
+ */
+function StatusChips({ ids }: { ids: string[] }) {
+  const [statuses, setStatuses] = useState<Record<string, Status> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadRoleStatuses()
+      .then((rows) => {
+        if (cancelled) return;
+        const map: Record<string, Status> = {};
+        for (const row of rows) map[row.id] = row;
+        setStatuses(map);
+      })
+      .catch(() => {
+        if (!cancelled) setStatuses({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div className="flex max-w-[320px] flex-wrap gap-1">
+      {ids.length === 0 ? <span className="text-xs text-ink-6">—</span> : null}
+      {ids.map((id) => {
+        const row = statuses?.[id];
+        const label = row?.label || `状态 ${id}`;
+        return (
+          <span
+            key={id}
+            title={[`${label}（#${id}）`, row?.effect ? `特效：${row.effect.name}` : ""].filter(Boolean).join("\n")}
+            className="flex items-center gap-1 rounded border border-line bg-surface-2/60 px-1.5 py-0.5 text-[10px] text-ink-3"
+          >
+            {row?.icon ? <GameIcon path={row.icon} alt={label} size={20} zoomable={false} /> : null}
+            <span className="max-w-[120px] truncate">{row ? label : `#${id}`}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
 }
 
 /** 弹窗里编辑的字段（新建 / 编辑共用；id 由服务端分配，两边都不填） */
@@ -361,26 +420,43 @@ export function NoblesPage() {
                     <Badge tone="gold">{yuanText(item.threshold)} 元</Badge>
                   </td>
                   <td className={tdClass}>
-                    <span className="text-xs text-ink-3">{item.statusIds.length} 个状态</span>
-                    <span className="mt-0.5 block max-w-[260px] truncate font-mono text-xs text-ink-5" title={item.statusIds.join("、")}>
-                      {item.statusIds.join("、") || "—"}
-                    </span>
+                    <StatusChips ids={item.statusIds} />
                   </td>
                   <td className={tdClass}>
                     <span className="block text-xs text-ink-3">
                       {nobleDiscountLabel(item.discount) ? `折扣 ${nobleDiscountLabel(item.discount)}` : "无折扣"}
                     </span>
-                    <span
-                      className="mt-0.5 block max-w-[220px] truncate text-xs text-ink-5"
-                      title={[item.title?.label, item.effect?.name].filter(Boolean).join("、")}
-                    >
-                      {[
-                        item.title ? `称号：${item.title.label}` : "",
-                        item.effect ? `特效：${item.effect.name}` : "",
-                      ]
-                        .filter(Boolean)
-                        .join("、") || "—"}
-                    </span>
+                    {/* #1970：列表直显 —— 称号 / 特效带动画预览（与编辑弹窗同源），不用点进去看 */}
+                    {item.title ? (
+                      <span
+                        className="mt-1 flex items-center gap-1.5"
+                        title={item.title.description ? `${item.title.label}：${item.title.description}` : `称号：${item.title.label}`}
+                      >
+                        <EntityImage
+                          image={item.title.animation ? { frame: item.title.animation, animate: true } : {}}
+                          alt={item.title.label}
+                          size={32}
+                          lazy
+                        />
+                        <span className="max-w-[150px] truncate text-xs text-ink-5">称号：{item.title.label || `#${item.title.id}`}</span>
+                      </span>
+                    ) : null}
+                    {item.effect ? (
+                      <span className="mt-1 flex items-center gap-1.5" title={`特效：${item.effect.name}`}>
+                        <EntityImage
+                          image={
+                            item.effect.resource
+                              ? { frame: item.effect.resource, animate: true, action: item.effect.action || "" }
+                              : {}
+                          }
+                          alt={item.effect.name}
+                          size={32}
+                          lazy
+                        />
+                        <span className="max-w-[150px] truncate text-xs text-ink-5">特效：{item.effect.name}</span>
+                      </span>
+                    ) : null}
+                    {!item.title && !item.effect ? <span className="mt-1 block text-xs text-ink-6">未配称号 / 特效</span> : null}
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
