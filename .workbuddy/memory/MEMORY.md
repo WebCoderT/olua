@@ -34,6 +34,7 @@
 - 特效：`skills.effect_id` 贴施法者、`target_effect_id` 贴目标/落点、`0` = 不播，自身/怪物技能配非 0 → 400，基础攻击两列不清；状态靠 `statuses.effect_id` 关联 `skill_effects`（#1685），删前连状态一起查（409 点名）；`action` 空串 = 整包，唯一入口 `AnimationHelper.loadFramesForEffect`。
 - 释放音效 `skills.cast_audio`（#1767）：角色 `SkillManager.tryCast`、怪物 `MonsterManager.playServerCast`（未配回落 `monster_attack`）；`normalizeBasicAttack` 不清这列；判据 `audioPathProblem`。
 - 基础攻击（#1743/#1748/#1753/#1755）：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一（`can_auto` 恒 1）；同 `occupation` 唯一、升级拒 20034；管理端 `lockBasicAttack()` 压平。
+- 贵族授予（#1993）：称号 = `nobleTitles` **清单**（额度达过的每一档都永久拥有，升档不回收低档，去重、从低到高），佩戴 / 激活放行清单内任意一条（两槽位各选一档、属性不叠加）；**特效 / 折扣仍只认最高档**；授予读时现算不落库。判据两把尺：`nobleTierOf`（最高档，给特效 / 折扣）/ `nobleTiersAtOrBelow`（全部达标档，给称号清单），客户端 `nobleTitlesAt` 与服务端同口径。
 - 转生（#1781）：门槛判**当前等级**，**累计等级** = 当前 + 历次门槛和（只用于进图/穿戴/商城/卷轴区间/击杀经验差/等级榜）；`rebirths.attr_rate` 只乘等级曲线。`times` 由 `max+1` 分配、门槛严格递增、只能删最后一转、有人停着拒删 50158；真相在 `data.rebirths`（`roles.reborn` 只是索引）。纯口径 `utils/rebirth.util.ts`。守点 `test:e2e:rebirth`。
 - 回城石（#1780）：独立表 `return_stones` + `GOOD_TYPE.return_stone`；目标必须安全图（改图类型反向 409 `MAP_IN_USE` 点名）、落点 = 复活点、战斗可用；服务端写 `mapAt`，客户端只调 `MapTransition.changeOnMap`；拒绝 20032/20033/20035 不扣。新增道具品类必须接进五个出口（`itemTypeOf`/`itemLabelOf`/`bindOnDropOf`/`sellPriceOf`/`resolveMaxStack`）。
 - 仓库（#1410 建、#1830 收权）：服务端**固定 28×11 = 308 格**（`role-data.util.WAREHOUSE_ROWS/COLS`），**不采信客户端上报形状**（背包相反，仍按客户端长个）；老档空数组首次读写铺满、界外物品搬进空格不静默丢；唯一归一口 `normalizeWarehouseGrid`，收权走 `role-authority.reconcileWarehouse`。守点 `test:e2e:warehouse`。
