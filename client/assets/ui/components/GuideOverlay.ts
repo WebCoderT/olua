@@ -80,8 +80,18 @@ export default class GuideOverlay extends Node {
     body.destroy();
 
     // 按节点名绑定（名字契约 = guideOverlayStyle.names；缺节点 fail-fast —— 静态骨架不全就是坏包）
+    // Cocos 3.8.7 的 getChildByName 只查直接子节点；三枚 Label / 两枚按钮都在 guide_bubble 子树里，
+    // 所以这里自己递归找名，避免「prefab 明明齐全却报缺节点」。
+    const findNamed = (node: Node, name: string): Node | null => {
+      if (node.name === name) return node;
+      for (const child of node.children) {
+        const found = findNamed(child, name);
+        if (found) return found;
+      }
+      return null;
+    };
     const required = (name: string): Node => {
-      const found = this.getChildByName(name);
+      const found = findNamed(this, name);
       if (!found) throw new Error(`[guide-overlay] prefab 缺节点: ${name}`);
       return found;
     };
