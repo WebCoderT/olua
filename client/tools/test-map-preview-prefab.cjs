@@ -191,8 +191,14 @@ try {
   check("SmallMap 把 openWorldMapDialog 注入 MapPreviewDialog", /new MapPreviewDialog\(roleDisplay, \(\) => this\.openWorldMapDialog\(\)\)/.test(smallMapSrc));
   check("SmallMap 点地图区域开小地图弹窗（#1845 推翻 #1837 口径）", /bindPointerAction\(this\.dotsGraphics\.node, \(\) => this\.mapPreviewDialog\.open\(\), this\)/.test(smallMapSrc));
   check("SmallMap 提供 Tab 开关 toggleMapPreview（开↔关）", /toggleMapPreview\(\)[\s\S]{0,200}isOpen\(\)[\s\S]{0,200}close\(\)/.test(smallMapSrc));
+  check("SmallMap 不再保留 M 键专用的 toggleWorldMap（#1947）", !/toggleWorldMap\(\)/.test(smallMapSrc));
   const gameSrc = read("assets/ui/Game.ts");
   check("Game 全局监听 Tab 键转发 toggleMapPreview", /KeyCode\.TAB\) this\.smallMap\?\.toggleMapPreview\(\)/.test(gameSrc));
+  check("Game 全局监听 M 键转发 toggleMapPreview（#1947）", /KeyCode\.KEY_M\) this\.smallMap\?\.toggleMapPreview\(\)/.test(gameSrc));
+  check("Game 全局监听 / 键转发 BottomBar.openMall（#1947）", /KeyCode\.SLASH\) this\.bottomBar\?\.openMall\(\)/.test(gameSrc));
+  const barSrc = read("assets/ui/components/hud/BottomBar.ts");
+  check("BottomBar 暴露 openMall 且与底栏入口同一条路", /openMall\(\)\s*\{\s*this\.mallDialog\.open\(\)/.test(barSrc));
+  check("反证：/ 键改派别的入口会被拦", !/KeyCode\.SLASH\) this\.bottomBar\?\.openMall\(\)/.test(gameSrc.replace("KeyCode.SLASH) this.bottomBar?.openMall()", "KeyCode.SLASH) this.bottomBar?.openSettings()")));
   // 反证（#1857）：把 Body 的 hintIconNode 契约改坏，isComplete 判定必须漏 —— 证明守点抓得住回归
   const broken = isCompleteBody.replace("this.hintIconNode &&", "true &&");
   check("反证：hintIconNode 漏检时契约不再完整", broken !== isCompleteBody && !broken.includes("this.hintIconNode &&"));

@@ -944,10 +944,13 @@ export class Game extends Component {
       this.bottomBar?.openSettings();
       return;
     }
-    // M 键：开关世界地图总览（#1423）；有弹窗开着时归 ESC 管关窗，M 仍可开总览
-    if (event.keyCode === KeyCode.KEY_M) this.smallMap?.toggleWorldMap();
-    // Tab 键（键盘左侧）：开关小地图弹窗（#1845）——与 M 键同一形态，转发给 SmallMap 决策开/关
+    // M 键：开关小地图弹窗（#1947 用户口径；整图预览，左键寻路 / 右键传送）
+    // 世界地图总览仍走 rail「世界」入口与小地图弹窗内「世界地图」按钮，不随 M 键走。
+    if (event.keyCode === KeyCode.KEY_M) this.smallMap?.toggleMapPreview();
+    // Tab 键（键盘左侧）：同样开关小地图弹窗（#1845），两条快捷键共用一份决策
     if (event.keyCode === KeyCode.TAB) this.smallMap?.toggleMapPreview();
+    // / 键：商城（#1947）——转发给底栏门面，与点底栏商城入口同一条路
+    if (event.keyCode === KeyCode.SLASH) this.bottomBar?.openMall();
   }
 
   /** 场景卸载：清理全局监听、动态面板与视图引用（图层容器与相机由 LayerManager 在下次 initLayer 重建） */
