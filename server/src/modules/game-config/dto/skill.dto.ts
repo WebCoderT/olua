@@ -37,7 +37,7 @@ import {
   SKILL_MP_COST_MAX_LEVELS,
 } from "../../../common/constants/skill-mp-cost";
 import { SkillRow } from "../../../database/rows";
-import { SkillEffectDto } from "./skill-effect.dto";
+import { EffectDto } from "./effect.dto";
 
 /**
  * 技能配置（#367）
@@ -109,20 +109,20 @@ export class SkillDto {
     description:
       "动作伴随特效（#1742）：释放这个技能时在施法者身上播的那一条记录（null = 不播，只播动作）。" +
       "资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放 / 时长全部取记录自己的配置",
-    type: () => SkillEffectDto,
+    type: () => EffectDto,
     nullable: true,
   })
-  effect: SkillEffectDto | null;
+  effect: EffectDto | null;
 
   @ApiPropertyOptional({
     description:
       "目标伴随特效（#1752）：释放后在**目标那边**播的那一条记录（null = 不播）。" +
       "与 effect 的分工只有「贴谁」—— effect 只贴施法者，这一条只贴目标：" +
       "单体贴被打的那只怪，区域 / 群体贴落点。自身技能没有目标，配了会被校验拒掉。",
-    type: () => SkillEffectDto,
+    type: () => EffectDto,
     nullable: true,
   })
-  targetEffect: SkillEffectDto | null;
+  targetEffect: EffectDto | null;
 
   @ApiProperty({
     description:
@@ -228,7 +228,7 @@ export class SkillDto {
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
-  static from(row: SkillRow, effectsById?: Map<number, SkillEffectDto>): SkillDto {
+  static from(row: SkillRow, effectsById?: Map<number, EffectDto>): SkillDto {
     const dto = new SkillDto();
     dto.id = row.id;
     dto.owner = row.owner;
@@ -242,7 +242,7 @@ export class SkillDto {
     // 动作伴随特效（#1742）：id 展开成完整记录，客户端拿到就能播（不用再查一遍）。
     // 记录被删 / 没配 → null；这是技能特效的**唯一**口径（#1680 起旧版单特效已下线）。
     // 状态特效不在这里（#1670）：身上那一层由 `statuses.effect` 下发
-    const effectOf = (id: number): SkillEffectDto | null => (id ? (effectsById?.get(id) ?? null) : null);
+    const effectOf = (id: number): EffectDto | null => (id ? (effectsById?.get(id) ?? null) : null);
     dto.effect = effectOf(row.effect_id);
     // 目标伴随特效（#1752）：与 effect 同一套展开口径（id → 完整记录，0 → null）。
     // 两条各自独立：可以只配动作、只配目标，也可以两条都配

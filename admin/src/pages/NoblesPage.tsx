@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { formatTime, noblesApi, PERMISSION, statusesApi } from "../api";
-import type { CreateNoble, Noble, NoblePage, NoblePrivilege, Status, UpdateNoble } from "../api";
+import { formatTime, noblesApi, PERMISSION, statusesApi, titlesApi, effectsApi } from "../api";
+import type { CreateNoble, Effect, Noble, NoblePage, Status, Title, UpdateNoble } from "../api";
+import { NOBLE_DISCOUNT_MAX, nobleDiscountLabel } from "../../../server/src/common/constants/nobles";
 import { GameIcon } from "../components/GameImage";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
@@ -18,9 +19,6 @@ const THRESHOLD_MAX = 1_000_000_000;
 /** 单档最多挂的状态数（与服务端 `NOBLE_STATUS_IDS_MAX` 一致；超出前端先拦） */
 const STATUS_IDS_MAX = 20;
 
-/** 特权卡表单（设计稿 34：名称 / 类型标签 / 效果 / 说明；四段都可空） */
-const emptyPrivilege = (): NoblePrivilege => ({ name: "", tag: "", effect: "", tip: "" });
-
 /** 弹窗里编辑的字段（新建 / 编辑共用；id 由服务端分配，两边都不填） */
 type NobleForm = {
   label: string;
@@ -29,18 +27,16 @@ type NobleForm = {
   threshold: number;
   /** 该档生效的状态 id 清单（勾选即加入，按勾选顺序） */
   statusIds: string[];
-  /** 商城折扣文案（如「9 折」；空 = 无折扣） */
-  discount: string;
-  /** 专属称号 / 专属特效特权卡 */
-  titlePrivilege: NoblePrivilege;
-  effectPrivilege: NoblePrivilege;
+  /** 商城折扣倍率（0.9 = 9 折；0 = 不打折；#1957 真实参与结算） */
+  discount: number;
+  /** 该档自动获得的称号 id（0 = 不配；#1957） */
+  titleId: number;
+  /** 该档自动获得的特效 id（0 = 不配；#1957） */
+  effectId: number;
 };
 
 function emptyForm(): NobleForm {
-  return {
-    label: "", description: "", icon: "", threshold: 0, statusIds: [],
-    discount: "", titlePrivilege: emptyPrivilege(), effectPrivilege: emptyPrivilege(),
-  };
+  return { label: "", description: "", icon: "", threshold: 0, statusIds: [], discount: 0, titleId: 0, effectId: 0 };
 }
 
 /** 数字带千分位 */
@@ -49,11 +45,15 @@ function yuanText(value: number): string {
 }
 
 /**
- * 贵族等级配置（#1798）
+ * 贵族等级配置（#1798 / #1957）
  *
  * 贵族是「角色累计充值额度」读时现算的**永久状态**：取所有 `threshold <= 额度`
  * 里最高的一档，把它挂的状态并入角色状态（**只激活最高档，低档不叠加**）。
  * 没有「激活记录」表 —— 改阈值 / 改状态清单，玩家下一次读状态就换档。
+ *
+ * #1957 起每档还能真关联**自动获得的称号**（`titleId`）与**特效**（`effectId`）：
+ * 额度达到阈值称号进收藏（属性仍由玩家在称号总览激活）、特效自动常驻播放；
+ * `discount` 是商城折扣**数字倍率**（0.9 = 9 折），服务端结算按它乘价。
  *
  * `id` 由服务端按 `max(id)+1` 分配（同称号 #1727 的纪律，不与手填 level 的战魂 / 军衔混）；
  * 删除只删配置行，玩家下一次读状态自动落到剩余的最高档。
@@ -78,6 +78,10 @@ export function NoblesPage() {
   /** 弹窗里可选的角色状态清单（每次打开现拉，不被主列表弄脏） */
   const [statusOptions, setStatusOptions] = useState<Status[]>([]);
   const [statusLoading, setStatusLoading] = useState(false);
+  /** 弹窗里可选的称号 / 特效清单（#1957 真关联下拉） */
+  const [titleOptions, setTitleOptions] = useState<Title[]>([]);
+  const [effectOptions, setEffectOptions] = useState<Effect[]>([]);
+  const [optionsLoading, setOptionsLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -117,6 +121,42 @@ export function NoblesPage() {
     }
   }, []);
 
+  /** 弹窗打开时拉一遍称号 / 特效清单（#1957 真关联的下拉数据源） */
+  const loadLinkOptions = useCallback(async () => {
+    setOptionsLoading(true);
+    try {
+      const titlesFirst = await titlesApi.list({ page: 1, size: 100 });
+      const titles = [...titlesFirst.list];
+      let rest = titlesFirst.total - titles.length;
+      let current = 2;
+      while (rest > 0 && titles.length < titlesFirst.total) {
+        const next = await titlesApi.list({ page: current, size: 100 });
+        titles.push(...next.list);
+        rest = titlesFirst.total - titles.length;
+        current += 1;
+        if (current > 100) break;
+      }
+      setTitleOptions(titles);
+      // 特效下拉同款翻页拉满（size 上限 100，写大是整页 400）
+      const effectsFirst = await effectsApi.list({ page: 1, size: 100 });
+      const effects = [...effectsFirst.list];
+      let effectRest = effectsFirst.total - effects.length;
+      let effectPage = 2;
+      while (effectRest > 0 && effects.length < effectsFirst.total) {
+        const next = await effectsApi.list({ page: effectPage, size: 100 });
+        effects.push(...next.list);
+        effectRest = effectsFirst.total - effects.length;
+        effectPage += 1;
+        if (effectPage > 100) break;
+      }
+      setEffectOptions(effects);
+    } catch {
+      /* 失败时下拉显示「加载失败」，不阻塞弹窗其余字段 */
+    } finally {
+      setOptionsLoading(false);
+    }
+  }, []);
+
   const submitSearch = () => {
     setPage(1);
     setKeyword(draftKeyword.trim());
@@ -138,6 +178,7 @@ export function NoblesPage() {
     setCreating(true);
     setForm(emptyForm());
     void loadStatusOptions();
+    void loadLinkOptions();
   };
 
   const openEdit = (item: Noble) => {
@@ -148,11 +189,12 @@ export function NoblesPage() {
       icon: item.icon,
       threshold: item.threshold,
       statusIds: [...item.statusIds],
-      discount: item.discount ?? "",
-      titlePrivilege: { ...emptyPrivilege(), ...(item.titlePrivilege ?? {}) },
-      effectPrivilege: { ...emptyPrivilege(), ...(item.effectPrivilege ?? {}) },
+      discount: item.discount ?? 0,
+      titleId: item.titleId ?? 0,
+      effectId: item.effectId ?? 0,
     });
     void loadStatusOptions();
+    void loadLinkOptions();
   };
 
   const closeDialog = () => {
@@ -172,15 +214,6 @@ export function NoblesPage() {
     });
   };
 
-  /** 特权卡某一段改动（titlePrivilege / effectPrivilege 共用） */
-  const setPrivilegeField = (
-    key: "titlePrivilege" | "effectPrivilege",
-    field: keyof NoblePrivilege,
-    value: string,
-  ) => {
-    setForm((prev) => ({ ...prev, [key]: { ...prev[key], [field]: value } }));
-  };
-
   /** 新建：状态清单没勾 → 按钮禁用（服务端也要求 1 ~ N 个） */
   const submitCreate = async () => {
     const body: CreateNoble = {
@@ -190,9 +223,9 @@ export function NoblesPage() {
     };
     if (form.description.trim()) body.description = form.description.trim();
     if (form.icon.trim()) body.icon = form.icon.trim();
-    if (form.discount.trim()) body.discount = form.discount.trim();
-    body.titlePrivilege = form.titlePrivilege;
-    body.effectPrivilege = form.effectPrivilege;
+    if (form.discount > 0) body.discount = form.discount;
+    if (form.titleId > 0) body.titleId = form.titleId;
+    if (form.effectId > 0) body.effectId = form.effectId;
     setSaving(true);
     try {
       const created = await noblesApi.create(body);
@@ -215,8 +248,8 @@ export function NoblesPage() {
       threshold: form.threshold,
       statusIds: form.statusIds,
       discount: form.discount,
-      titlePrivilege: form.titlePrivilege,
-      effectPrivilege: form.effectPrivilege,
+      titleId: form.titleId,
+      effectId: form.effectId,
     };
     if (form.description.trim()) body.description = form.description.trim();
     setSaving(true);
@@ -260,6 +293,7 @@ export function NoblesPage() {
             角色的累计充值额度（元，红包使用时累进）达到某档阈值 → **自动激活那一档**：
             取所有满足阈值的最高档，把它挂的状态并入角色状态（永久生效、不写进角色状态表）。
             **只激活最高档，低档不叠加**；没有激活记录 —— 改阈值 / 改状态清单，下一次读状态就换档。
+            #1957 起每档还可关联**自动获得的称号 / 特效**与**商城折扣倍率**（0.9 = 9 折，结算真实生效）。
           </>
         }
         actions={
@@ -302,7 +336,7 @@ export function NoblesPage() {
                 <th className={thClass}>档位名</th>
                 <th className={thClass}>激活阈值（元）</th>
                 <th className={thClass}>生效状态</th>
-                <th className={thClass}>特权（设计稿 34）</th>
+                <th className={thClass}>折扣 / 自动获得</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
@@ -330,9 +364,19 @@ export function NoblesPage() {
                     </span>
                   </td>
                   <td className={tdClass}>
-                    <span className="block text-xs text-ink-3">{item.discount ? `折扣 ${item.discount}` : "无折扣"}</span>
-                    <span className="mt-0.5 block max-w-[200px] truncate text-xs text-ink-5" title={[item.titlePrivilege?.name, item.effectPrivilege?.name].filter(Boolean).join("、")}>
-                      {[item.titlePrivilege?.name, item.effectPrivilege?.name].filter(Boolean).join("、") || "—"}
+                    <span className="block text-xs text-ink-3">
+                      {nobleDiscountLabel(item.discount) ? `折扣 ${nobleDiscountLabel(item.discount)}` : "无折扣"}
+                    </span>
+                    <span
+                      className="mt-0.5 block max-w-[220px] truncate text-xs text-ink-5"
+                      title={[item.title?.label, item.effect?.name].filter(Boolean).join("、")}
+                    >
+                      {[
+                        item.title ? `称号：${item.title.label}` : "",
+                        item.effect ? `特效：${item.effect.name}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join("、") || "—"}
                     </span>
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
@@ -407,45 +451,59 @@ export function NoblesPage() {
             />
           </Field>
 
-          <Field label="商城折扣文案" hint="如「9 折」；留空 = 无折扣（设计稿 34 右栏第一项）">
-            <Input value={form.discount} onChange={(event) => setForm({ ...form, discount: event.target.value })} />
+          <Field
+            label="商城折扣倍率"
+            hint={`0.9 = 9 折（结算真实生效）；0 = 不打折；范围 0 ~ ${NOBLE_DISCOUNT_MAX}，最多两位小数。客户端展示「9 折」由数字现算`}
+          >
+            <Input
+              type="number"
+              min={0}
+              max={NOBLE_DISCOUNT_MAX}
+              step={0.05}
+              value={String(form.discount)}
+              onChange={(event) => {
+                const value = Number(event.target.value);
+                setForm({ ...form, discount: Number.isFinite(value) ? Math.min(NOBLE_DISCOUNT_MAX, Math.max(0, value)) : 0 });
+              }}
+            />
           </Field>
 
-          <div className="rounded border border-surface-4 p-3">
-            <p className="mb-2 text-xs font-medium text-ink-3">专属称号特权卡（设计稿 34）</p>
-            <div className="flex flex-col gap-2">
-              <Field label="名称" hint="如「黄金贵族」；四段全空 = 这一项不显示">
-                <Input value={form.titlePrivilege.name ?? ""} onChange={(event) => setPrivilegeField("titlePrivilege", "name", event.target.value)} />
-              </Field>
-              <Field label="类型标签" hint="如「称号 · 外显 · 史诗」">
-                <Input value={form.titlePrivilege.tag ?? ""} onChange={(event) => setPrivilegeField("titlePrivilege", "tag", event.target.value)} />
-              </Field>
-              <Field label="效果 / 外显" hint="如「头顶名牌「黄金贵族」」">
-                <Input value={form.titlePrivilege.effect ?? ""} onChange={(event) => setPrivilegeField("titlePrivilege", "effect", event.target.value)} />
-              </Field>
-              <Field label="说明" hint="如「获得后自动佩戴，升档自动替换」">
-                <Input value={form.titlePrivilege.tip ?? ""} onChange={(event) => setPrivilegeField("titlePrivilege", "tip", event.target.value)} />
-              </Field>
-            </div>
-          </div>
+          <Field
+            label="自动获得的称号"
+            hint="玩家额度达到阈值自动进称号收藏（可佩戴 / 激活属性）；留「不关联」= 该档不给称号"
+          >
+            <select
+              value={String(form.titleId)}
+              onChange={(event) => setForm({ ...form, titleId: Number(event.target.value) || 0 })}
+              className="w-full rounded border border-surface-4 bg-surface-2 px-2 py-1.5 text-sm text-ink-1"
+            >
+              <option value="0">不关联</option>
+              {titleOptions.map((title) => (
+                <option key={title.id} value={title.id}>
+                  #{title.id} {title.label || "(未命名)"}
+                </option>
+              ))}
+            </select>
+          </Field>
 
-          <div className="rounded border border-surface-4 p-3">
-            <p className="mb-2 text-xs font-medium text-ink-3">专属特效特权卡（设计稿 34）</p>
-            <div className="flex flex-col gap-2">
-              <Field label="名称" hint="如「黄金流光」；四段全空 = 这一项不显示">
-                <Input value={form.effectPrivilege.name ?? ""} onChange={(event) => setPrivilegeField("effectPrivilege", "name", event.target.value)} />
-              </Field>
-              <Field label="类型标签" hint="如「特效 · 时装 · 传说」">
-                <Input value={form.effectPrivilege.tag ?? ""} onChange={(event) => setPrivilegeField("effectPrivilege", "tag", event.target.value)} />
-              </Field>
-              <Field label="效果 / 外显" hint="如「全身金色粒子环绕」">
-                <Input value={form.effectPrivilege.effect ?? ""} onChange={(event) => setPrivilegeField("effectPrivilege", "effect", event.target.value)} />
-              </Field>
-              <Field label="说明" hint="如「获得即装备，升档自动换新特效」">
-                <Input value={form.effectPrivilege.tip ?? ""} onChange={(event) => setPrivilegeField("effectPrivilege", "tip", event.target.value)} />
-              </Field>
-            </div>
-          </div>
+          <Field
+            label="自动获得的特效"
+            hint="玩家额度达到阈值自动常驻播放（无需佩戴）；特效清单在「特效管理」页维护"
+          >
+            <select
+              value={String(form.effectId)}
+              onChange={(event) => setForm({ ...form, effectId: Number(event.target.value) || 0 })}
+              className="w-full rounded border border-surface-4 bg-surface-2 px-2 py-1.5 text-sm text-ink-1"
+            >
+              <option value="0">不关联</option>
+              {effectOptions.map((effect) => (
+                <option key={effect.id} value={effect.id}>
+                  #{effect.id} {effect.name || effect.resource}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {optionsLoading ? <p className="text-xs text-ink-5">正在加载称号 / 特效清单…</p> : null}
 
           <Field
             label={`生效状态（已选 ${form.statusIds.length}/${STATUS_IDS_MAX}）`}

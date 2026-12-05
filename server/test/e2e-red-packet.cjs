@@ -459,18 +459,15 @@ async function startApp() {
       zoneId: ADMIN_ZONE,
       body: {
         label: "青铜贵族", threshold: 10, statusIds: ["2100"],
-        // #1951 设计稿 34：三项特权展示字段随 CRUD 落库 / 回读（只陈列，不参与判档）
-        discount: "9 折",
-        titlePrivilege: { name: "青铜贵族", tag: "称号 · 外显 · 稀有", effect: "头顶名牌「青铜贵族」", tip: "获得后自动佩戴" },
-        effectPrivilege: { name: "青铜流光", tag: "特效 · 时装 · 传说", effect: "全身青铜粒子环绕", tip: "获得即装备" },
+        // #1957：折扣是数字倍率（0.9 = 9 折）；称号 / 特效关联不在这里配（专项见 e2e-noble.cjs）
+        discount: 0.9,
       },
     });
-    check(nobleLow.code === 0, "建青铜档（threshold 10，挂 2100）", nobleLow.message);
+    check(nobleLow.code === 0, "建青铜档（threshold 10，挂 2100，9 折）", nobleLow.message);
     checkEqual(nobleLow.data && nobleLow.data.id, 1, "档 id 由服务端 max+1 分配（运营不填）");
-    // 三项特权字段回读（#1951）：折扣文案 + 两张卡按结构化对象返回
-    checkEqual(nobleLow.data && nobleLow.data.discount, "9 折", "折扣文案落库回读");
-    checkEqual(nobleLow.data && nobleLow.data.titlePrivilege && nobleLow.data.titlePrivilege.name, "青铜贵族", "称号卡名称落库回读");
-    checkEqual(nobleLow.data && nobleLow.data.effectPrivilege && nobleLow.data.effectPrivilege.effect, "全身青铜粒子环绕", "特效卡效果落库回读");
+    checkEqual(nobleLow.data && nobleLow.data.discount, 0.9, "折扣数字倍率落库回读（#1957：0.9 = 9 折）");
+    checkEqual(nobleLow.data && nobleLow.data.title, null, "没配称号关联 → title 为 null（特权卡已由真实记录取代）");
+    checkEqual(nobleLow.data && nobleLow.data.effect, null, "没配特效关联 → effect 为 null");
 
     const activated = statuses.snapshotOf(roleId);
     const nobleEntry = activated.find((entry) => entry.id === "2100");
@@ -502,9 +499,9 @@ async function startApp() {
       body: { threshold: 15 },
     });
     check(retune.code === 0, "黄金档阈值 100 → 15", retune.message);
-    // 特权字段部分更新（#1951）：不传的三项保持原值（黄金档没配 = 空）
-    check(retune.data && retune.data.discount === "" && retune.data.titlePrivilege && !retune.data.titlePrivilege.name,
-      "PATCH 只改阈值时三项特权字段保持空（不传则不改）", JSON.stringify(retune.data && { discount: retune.data.discount, title: retune.data.titlePrivilege }));
+    // 特权字段部分更新（#1957）：不传的键保持原值（黄金档没配 → 默认不打折、无关联）
+    check(retune.data && retune.data.discount === 0 && retune.data.title === null && retune.data.effect === null,
+      "PATCH 只改阈值时折扣 / 关联保持原样（不传则不改）", JSON.stringify(retune.data && { discount: retune.data.discount, title: retune.data.title, effect: retune.data.effect }));
     const retuned = statuses.snapshotOf(roleId);
     check(retuned.some((entry) => entry.id === "2101"), "阈值一降高档立刻接上（改配置 = 换档，不用重新激活）", JSON.stringify(retuned));
     check(retuned.some((entry) => entry.id === "2100"), "2100 同时在高档清单里（高档清单是整份生效）", JSON.stringify(retuned));

@@ -24,10 +24,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {
-  parseSkillEffectOffsets,
-  serializeSkillEffectOffsets,
-  SKILL_EFFECT_DIRECTION_COUNT,
-} from "../server/src/common/constants/skill-effect.ts";
+  parseEffectOffsets,
+  serializeEffectOffsets,
+  EFFECT_DIRECTION_COUNT,
+} from "../server/src/common/constants/effect.ts";
 
 let passed = 0;
 
@@ -82,20 +82,20 @@ function definesColumn(block: string, column: string): boolean {
 
 //#region 一、迁移依赖的常量口径（铺 8 方向的形状）
 
-const offsetsZero = serializeSkillEffectOffsets(
-  Array.from({ length: SKILL_EFFECT_DIRECTION_COUNT }, () => ({ x: 0, y: 0 })),
+const offsetsZero = serializeEffectOffsets(
+  Array.from({ length: EFFECT_DIRECTION_COUNT }, () => ({ x: 0, y: 0 })),
 );
-const roundTrip = parseSkillEffectOffsets(offsetsZero);
-check(roundTrip.length === SKILL_EFFECT_DIRECTION_COUNT, `铺满 ${SKILL_EFFECT_DIRECTION_COUNT} 个方向`, roundTrip.length);
+const roundTrip = parseEffectOffsets(offsetsZero);
+check(roundTrip.length === EFFECT_DIRECTION_COUNT, `铺满 ${EFFECT_DIRECTION_COUNT} 个方向`, roundTrip.length);
 check(
   roundTrip.every((offset) => offset.x === 0 && offset.y === 0),
   "旧口径（一组 x/y）铺满后每个方向同值",
   roundTrip,
 );
 
-const offsetsLegacy = parseSkillEffectOffsets(
-  serializeSkillEffectOffsets(
-    Array.from({ length: SKILL_EFFECT_DIRECTION_COUNT }, () => ({ x: -8, y: 120.5 })),
+const offsetsLegacy = parseEffectOffsets(
+  serializeEffectOffsets(
+    Array.from({ length: EFFECT_DIRECTION_COUNT }, () => ({ x: -8, y: 120.5 })),
   ),
 );
 check(
@@ -105,7 +105,7 @@ check(
 );
 
 // 状态 → 特效记录的迁移（#1685）在 #1736 起不再写 category：那一列已从表上删掉，
-// 迁移 INSERT 里若还带着它，老库升级时会直接 "no such column"（守点在 test-skill-effect.ts）
+// 迁移 INSERT 里若还带着它，老库升级时会直接 "no such column"（守点在 test-effect.ts）
 //#endregion
 
 //#region 二、建表：statuses 只有 effect_id，旧五列不许回来
@@ -142,7 +142,7 @@ check(
   "播放形态由 effect_hold_last 决定（1 → 停尾帧）",
 );
 check(
-  migrateBody.includes("SKILL_EFFECT_DIRECTION_COUNT") && migrateBody.includes("serializeSkillEffectOffsets"),
+  migrateBody.includes("EFFECT_DIRECTION_COUNT") && migrateBody.includes("serializeEffectOffsets"),
   "旧口径的一组偏移铺满 8 个方向",
 );
 check(
@@ -165,7 +165,7 @@ for (const legacy of ["effect_hold_last", "effect_offset_x", "effect_offset_y", 
 }
 
 // 槽位下线那一段（#1670）要兼顾两种库形态：旧列还在 / 已经收口到 effect_id
-const slotAwayBody = bodyOf(databaseSource, "private migrateSkillEffectStatusSlotAway(): void");
+const slotAwayBody = bodyOf(databaseSource, "private migrateEffectStatusSlotAway(): void");
 check(
   slotAwayBody.includes('hasColumn("statuses", "effect")') && slotAwayBody.includes('hasColumn("statuses", "effect_id")'),
   "状态槽位下线同时支持「旧列还在」与「已收口」两种库（写死一路会在另一种库上静默失效）",
@@ -176,9 +176,9 @@ check(
 );
 
 // 调用顺序：槽位回填必须在状态特效折叠之前（否则槽位补的那条会被折叠判据跳过）
-const slotAwayAt = databaseSource.indexOf("this.migrateSkillEffectStatusSlotAway();");
+const slotAwayAt = databaseSource.indexOf("this.migrateEffectStatusSlotAway();");
 const statusEffectsAt = databaseSource.indexOf("this.migrateStatusEffects();");
-check(slotAwayAt > 0 && statusEffectsAt > slotAwayAt, "先 migrateSkillEffectStatusSlotAway 再 migrateStatusEffects", {
+check(slotAwayAt > 0 && statusEffectsAt > slotAwayAt, "先 migrateEffectStatusSlotAway 再 migrateStatusEffects", {
   slotAwayAt,
   statusEffectsAt,
 });
@@ -208,7 +208,7 @@ for (const [name, marker, braceIndex] of [
 
 //#region 五、引用计数：删特效前必须连状态一起查（否则状态的关联被删成野 id）
 
-const effectRepoSource = read("server/src/database/repositories/skill-effect.repository.ts");
+const effectRepoSource = read("server/src/database/repositories/effect.repository.ts");
 const countRefsBody = bodyOf(effectRepoSource, "countReferences(id: number): number");
 check(countRefsBody.includes("FROM statuses WHERE effect_id = ?"), "countReferences 把状态的引用也算上");
 check(
@@ -223,7 +223,7 @@ check(
 const serviceSource = read("server/src/modules/game-config/game-config.service.ts");
 const effectIdValueBody = bodyOf(serviceSource, "private statusEffectIdValue(id: number): number");
 check(effectIdValueBody.includes("value <= 0) return 0"), "0 / 负数一律归 0（0 = 取消配置）");
-check(effectIdValueBody.includes("skillEffectsRepo.findById"), "非 0 时必须查得到记录");
+check(effectIdValueBody.includes("effectsRepo.findById"), "非 0 时必须查得到记录");
 check(effectIdValueBody.includes("PARAM_INVALID"), "查不到 → 40000（不是静默写野 id）");
 check(
   !/category/i.test(effectIdValueBody),
@@ -234,17 +234,17 @@ check(
 const updateStatusBody = bodyOf(serviceSource, "updateStatus(id: string, dto: UpdateStatusDto): StatusDto");
 check(updateStatusBody.includes("next.effect_id = this.statusEffectIdValue(dto.effectId)"), "updateStatus 走校验函数再落库");
 check(
-  updateStatusBody.includes("StatusDto.from(this.requireStatus(id), this.skillEffectsMap())"),
+  updateStatusBody.includes("StatusDto.from(this.requireStatus(id), this.effectsMap())"),
   "回执把记录展开（客户端不用再查一遍）",
 );
 
-const deleteEffectBody = bodyOf(serviceSource, "deleteSkillEffect(id: number): SkillEffectDeletedDto");
+const deleteEffectBody = bodyOf(serviceSource, "deleteEffect(id: number): EffectDeletedDto");
 check(deleteEffectBody.includes("referencingStatuses"), "删特效前查引用它的状态");
 check(deleteEffectBody.includes("BizException.conflict"), "被引用 → 409（不是 400：请求没错，是东西还在被用）");
 check(deleteEffectBody.includes("状态 ${row.id}"), "拒删文案点名状态 id");
 
 const listStatusesBody = bodyOf(serviceSource, "listStatuses(query: StatusQueryDto): PageResult<StatusDto>");
-check(listStatusesBody.includes("skillEffectsMap()"), "列表用同一张记录表展开（不是各查各的）");
+check(listStatusesBody.includes("effectsMap()"), "列表用同一张记录表展开（不是各查各的）");
 
 //#endregion
 
@@ -254,7 +254,7 @@ const dtoSource = read("server/src/modules/game-config/dto/status.dto.ts");
 const statusDtoBody = bodyOf(dtoSource, "export class StatusDto {");
 check(statusDtoBody.includes("effectId: number"), "StatusDto 有 effectId");
 check(
-  statusDtoBody.includes("effect: SkillEffectDto | null"),
+  statusDtoBody.includes("effect: EffectDto | null"),
   "StatusDto 的 effect 是记录对象（旧版是资源路径字符串 —— 类型变了就是客户端那半边要跟着改）",
 );
 check(
@@ -290,7 +290,7 @@ check(
   fs.existsSync(path.join(process.cwd(), "admin/src/components/EffectPlacementWorkbench.tsx")) === false,
   "挂点工作台已删（状态不再有自己的挂点）",
 );
-for (const page of ["StatusesPage.tsx", "SkillsPage.tsx", "SkillEffectsPage.tsx"]) {
+for (const page of ["StatusesPage.tsx", "SkillsPage.tsx", "EffectsPage.tsx"]) {
   const source = read(`admin/src/pages/${page}`);
   check(!source.includes("EffectPlacementWorkbench"), `${page} 不再引用挂点工作台`);
 }

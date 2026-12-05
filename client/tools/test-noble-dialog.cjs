@@ -126,9 +126,11 @@ check("无手拼兜底（缺 prefab 只告警不出窗）", /console\.warn\("Nob
 
 // ——— C. 数据层 ———
 const typeSrc = read("assets/types/noble.ts");
-check("NobleTierConfig 有 discount/titlePrivilege/effectPrivilege", /discount: string/.test(typeSrc) && /titlePrivilege: NoblePrivilegeCard/.test(typeSrc) && /effectPrivilege: NoblePrivilegeCard/.test(typeSrc));
+check("NobleTierConfig 有数字折扣与 titleId/effectId", /discount: number/.test(typeSrc) && /titleId: number/.test(typeSrc) && /effectId: number/.test(typeSrc));
+check("NobleTierConfig 内嵌真实称号/特效", /title: NobleTitleBrief \| null/.test(typeSrc) && /effect: NobleEffectRecord \| null/.test(typeSrc));
 const gcSrc = read("assets/configs/game-config.ts");
-check("applyNobleRows 映射三字段", /discount: String\(row\.discount/.test(gcSrc) && /titlePrivilege: normalizeNoblePrivilege/.test(gcSrc) && /effectPrivilege: normalizeNoblePrivilege/.test(gcSrc));
+check("applyNobleRows 映射新字段", /discount: Number\(row\.discount\)/.test(gcSrc) && /titleId: Math\.max\(0, Math\.floor\(Number\(row\.titleId\) \|\| 0\)\)/.test(gcSrc) && /effectId: Math\.max\(0, Math\.floor\(Number\(row\.effectId\) \|\| 0\)\)/.test(gcSrc));
+check("applyNobleRows 归一内嵌称号/特效", /title: normalizeNobleTitle/.test(gcSrc) && /effect: normalizeNobleEffect/.test(gcSrc));
 check("专属状态走 statuses 快照", /statuses\.get\(statusId\)/.test(dialogSrc));
 const texts = read("assets/configs/texts.ts");
 for (const key of ["noble_dialog_title", "noble_dialog_section", "noble_dialog_priv_discount", "noble_dialog_priv_status", "noble_dialog_priv_title", "noble_dialog_priv_effect", "noble_dialog_go_mall"]) {

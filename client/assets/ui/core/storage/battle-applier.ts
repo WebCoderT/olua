@@ -1,5 +1,7 @@
 import { Role } from "../../../entities/Role";
 import type { CombatKillReward, RoleAuthorityUpdate } from "../../utils/net/CombatChannel";
+import { toSkillEffect } from "../../../configs/game-config";
+import StatusManager from "../StatusManager";
 import SoundManager from "../SoundManager";
 import RoleUIManager from "../RoleUIManager";
 import { BagOrigin, BAG_ORIGIN_TEXT_MAX } from "../../../types/good";
@@ -149,6 +151,14 @@ export default class BattleApplier {
     if (typeof update.titleEffective === "number") role.titleEffective = Math.max(0, Math.floor(update.titleEffective));
     if (typeof update.soulWorn === "number") role.soulWorn = Math.max(0, Math.floor(update.soulWorn));
     if (typeof update.soulEffective === "number") role.soulEffective = Math.max(0, Math.floor(update.soulEffective));
+    // 贵族自动获得（#1957）：帧带回就进本地档；特效记录变了要重建常驻光效
+    // （升档换特效 / 降档摘掉，都在 StatusManager.applyNoble 里按「记录没变就不重建」收敛）
+    const nobleEffectChanged =
+      update.nobleEffect !== undefined && JSON.stringify(update.nobleEffect) !== JSON.stringify(role.nobleEffect);
+    if (typeof update.nobleTitle === "number") role.nobleTitle = Math.max(0, Math.floor(update.nobleTitle));
+    if (update.nobleEffect !== undefined) role.nobleEffect = update.nobleEffect;
+    if (typeof update.nobleDiscount === "number") role.nobleDiscount = Math.max(0, update.nobleDiscount);
+    if (nobleEffectChanged) StatusManager.applyNoble(toSkillEffect(role.nobleEffect) ?? null);
     // 技能点（#828）：升级在实时进程结算，帧带回的就是最新余额。技能**等级**不在帧里 ——
     // 它只会被 HTTP 的升级接口改（应答里整份 data 带回来），帧再带一份就是两个来源
     if (typeof update.skillPoints === "number") role.skillPoints = Math.max(0, Math.floor(update.skillPoints));

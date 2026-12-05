@@ -1,12 +1,12 @@
-import { skillEffectsApi } from "../api";
-import type { SkillEffect } from "../api";
+import { effectsApi } from "../api";
+import type { Effect } from "../api";
 
 /**
- * 「技能特效」记录的页面级缓存（技能页的「动作伴随特效」+ 状态页身上特效共用；#1742）
+ * 「特效管理」记录的页面级缓存（技能页的「动作伴随特效」+ 状态页身上特效共用；#1742）
  *
  * 两处都要一份「全部记录」的下拉，而这两个页面各自的弹窗会反复打开 —— 每次现拉一遍
  * 会让「改完一条特效再回来选」变成一串重复请求。所以缓存放在这里（模块级，不跟着
- * 组件卸载清），只在**写操作之后**由 `invalidateSkillEffects()` 主动失效。
+ * 组件卸载清），只在**写操作之后**由 `invalidateEffects()` 主动失效。
  *
  * 失败**不缓存**：特效页刚建完 / 接口恢复之后，下一次打开弹窗就该能选到最新记录。
  */
@@ -22,8 +22,8 @@ const PAGE_SIZE = 100;
 /** 翻页上限（1000 条）：真到这么多该给选择器加搜索，而不是继续翻 */
 const MAX_PAGES = 10;
 
-let cache: SkillEffect[] | null = null;
-let task: Promise<SkillEffect[]> | null = null;
+let cache: Effect[] | null = null;
+let task: Promise<Effect[]> | null = null;
 
 /**
  * 取全量记录（按 updatedAt 倒序，跨页拼接）
@@ -32,10 +32,10 @@ let task: Promise<SkillEffect[]> | null = null;
  * 只看 `list.length < PAGE_SIZE` 会在「total 算多了」时多打空请求，
  * 只看 `total` 又会在「后端把 total 算错」时翻满 MAX_PAGES，所以上限封在循环上。
  */
-async function fetchAll(): Promise<SkillEffect[]> {
-  const all: SkillEffect[] = [];
+async function fetchAll(): Promise<Effect[]> {
+  const all: Effect[] = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const result = await skillEffectsApi.list({ page, size: PAGE_SIZE, sort: "updatedAt", order: "desc" });
+    const result = await effectsApi.list({ page, size: PAGE_SIZE, sort: "updatedAt", order: "desc" });
     all.push(...result.list);
     if (all.length >= result.total || result.list.length < PAGE_SIZE) return all;
   }
@@ -43,7 +43,7 @@ async function fetchAll(): Promise<SkillEffect[]> {
 }
 
 /** 一次拉全量记录（跨页拼接；同一时刻只有一个请求在飞） */
-export function loadSkillEffects(): Promise<SkillEffect[]> {
+export function loadEffects(): Promise<Effect[]> {
   if (cache) return Promise.resolve(cache);
   if (task) return task;
   task = fetchAll()
@@ -60,7 +60,7 @@ export function loadSkillEffects(): Promise<SkillEffect[]> {
 }
 
 /** 新建 / 编辑 / 删除完特效后调它，下次打开弹窗能选到最新记录 */
-export function invalidateSkillEffects(): void {
+export function invalidateEffects(): void {
   cache = null;
   task = null;
 }

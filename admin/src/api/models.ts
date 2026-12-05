@@ -4995,7 +4995,7 @@ export type UpdateRank = {
   attributes?: ConfigAttributes;
 };
 
-export type SkillEffectOffset = {
+export type EffectOffset = {
   /**
    * 水平偏移（像素，右为正）
    */
@@ -5006,7 +5006,7 @@ export type SkillEffectOffset = {
   y?: number;
 };
 
-export type SkillEffect = {
+export type Effect = {
   /**
    * 自增 id（技能的「动作伴随特效」与状态的身上特效都引用它；#1742）
    */
@@ -5038,7 +5038,7 @@ export type SkillEffect = {
   /**
    * 8 方向偏移（定长 8 项，下标 = 上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上）
    */
-  offsets: SkillEffectOffset[];
+  offsets: EffectOffset[];
   /**
    * 等比缩放（1 = 原始尺寸；0.1 ~ 10）
    */
@@ -5110,11 +5110,11 @@ export type Skill = {
   /**
    * 动作伴随特效（#1742）：释放这个技能时在施法者身上播的那一条记录（null = 不播，只播动作）。资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放 / 时长全部取记录自己的配置
    */
-  effect?: SkillEffect | null;
+  effect?: Effect | null;
   /**
    * 目标伴随特效（#1752）：释放后在**目标那边**播的那一条记录（null = 不播）。与 effect 的分工只有「贴谁」—— effect 只贴施法者，这一条只贴目标：单体贴被打的那只怪，区域 / 群体贴落点。自身技能没有目标，配了会被校验拒掉。
    */
-  targetEffect?: SkillEffect | null;
+  targetEffect?: Effect | null;
   /**
    * 释放音效（#1767）：resources 相对路径、带扩展名（如 `audio/skill-1000.wav`），空串 = 不播。
    *
@@ -5562,7 +5562,7 @@ export type Status = {
   /**
    * 被引用的那条特效记录（id 展开；0 或记录已删 = null）
    */
-  effect?: SkillEffect | null;
+  effect?: Effect | null;
   /**
    * 按技能等级的面板属性倍率（数组，下标 = 等级 - 1；空数组 = 没有等级曲线）
    */
@@ -5674,7 +5674,7 @@ export type CreateStatus = {
   owner?: "role" | "monster";
 };
 
-export type SkillEffectPage = {
+export type EffectPage = {
   /**
    * 总条数
    */
@@ -5690,10 +5690,10 @@ export type SkillEffectPage = {
   /**
    * 当前页的特效记录
    */
-  list: SkillEffect[];
+  list: Effect[];
 };
 
-export type CreateSkillEffect = {
+export type CreateEffect = {
   /**
    * 显示名（≤50 字）
    */
@@ -5721,7 +5721,7 @@ export type CreateSkillEffect = {
   /**
    * 8 方向偏移（整份替换；最多 8 项，缺项按 0）
    */
-  offsets?: SkillEffectOffset[];
+  offsets?: EffectOffset[];
   /**
    * 等比缩放（0.1 ~ 10；1 = 原始尺寸）
    */
@@ -5732,7 +5732,7 @@ export type CreateSkillEffect = {
   note?: string;
 };
 
-export type UpdateSkillEffect = {
+export type UpdateEffect = {
   /**
    * 显示名（≤50 字）
    */
@@ -5760,7 +5760,7 @@ export type UpdateSkillEffect = {
   /**
    * 8 方向偏移（整份替换；最多 8 项，缺项按 0）
    */
-  offsets?: SkillEffectOffset[];
+  offsets?: EffectOffset[];
   /**
    * 等比缩放（0.1 ~ 10；1 = 原始尺寸）
    */
@@ -5771,7 +5771,7 @@ export type UpdateSkillEffect = {
   note?: string;
 };
 
-export type SkillEffectDeleted = {
+export type EffectDeleted = {
   /**
    * 被删掉的记录 id
    */
@@ -7475,25 +7475,6 @@ export type RemoveRedPacketResult = {
   removed: number;
 };
 
-export type NoblePrivilege = {
-  /**
-   * 名称（如「黄金贵族」）
-   */
-  name?: string;
-  /**
-   * 类型标签（如「称号 · 外显 · 史诗」）
-   */
-  tag?: string;
-  /**
-   * 效果 / 外显行（如「头顶名牌「黄金贵族」」）
-   */
-  effect?: string;
-  /**
-   * 底部说明（如「获得后自动佩戴，升档自动替换」）
-   */
-  tip?: string;
-};
-
 export type Noble = {
   /**
    * 行 id（服务端按 max+1 分配，运营不填也改不了）
@@ -7520,17 +7501,25 @@ export type Noble = {
    */
   statusIds: string[];
   /**
-   * 商城折扣文案（如「9 折」；空 = 无折扣，设计稿 34）
+   * 商城折扣倍率（0.9 = 9 折；0 / 1 = 不打折）。服务端结算按它乘价，客户端展示「9 折」由数字现算
    */
-  discount: string;
+  discount: number;
   /**
-   * 专属称号特权卡（空 = 不显示，设计稿 34）
+   * 该档自动获得的称号 id（titles.id；0 = 不配）。达到档位自动获得，属性仍走称号自己的激活槽
    */
-  titlePrivilege: NoblePrivilege;
+  titleId: number;
   /**
-   * 专属特效特权卡（空 = 不显示，设计稿 34）
+   * 该档自动获得的特效 id（effects.id；0 = 不配）。达到档位自动常驻播放
    */
-  effectPrivilege: NoblePrivilege;
+  effectId: number;
+  /**
+   * 关联的称号记录（titleId = 0 或称号被删时为 null；展示由它自动生成）
+   */
+  title: Title | null;
+  /**
+   * 关联的特效记录（effectId = 0 或特效被删时为 null；展示由它自动生成）
+   */
+  effect: Effect | null;
   /**
    * 最近更新时间（毫秒）
    */
@@ -7578,17 +7567,17 @@ export type CreateNoble = {
    */
   statusIds: string[];
   /**
-   * 商城折扣文案（如「9 折」；空 = 无折扣）
+   * 商城折扣倍率（0.9 = 9 折；0 = 不打折；最多两位小数，不能大于 1）
    */
-  discount?: string;
+  discount?: number;
   /**
-   * 专属称号特权卡（空 = 不显示）
+   * 该档自动获得的称号 id（titles.id；0 = 不配；非 0 必须是已存在的称号）
    */
-  titlePrivilege?: NoblePrivilege;
+  titleId?: number;
   /**
-   * 专属特效特权卡（空 = 不显示）
+   * 该档自动获得的特效 id（effects.id；0 = 不配；非 0 必须是已存在的特效）
    */
-  effectPrivilege?: NoblePrivilege;
+  effectId?: number;
 };
 
 export type UpdateNoble = {
@@ -7613,17 +7602,17 @@ export type UpdateNoble = {
    */
   statusIds?: string[];
   /**
-   * 商城折扣文案（不传则不改）
+   * 商城折扣倍率（不传则不改；0.9 = 9 折，0 = 不打折）
    */
-  discount?: string;
+  discount?: number;
   /**
-   * 专属称号特权卡（不传则不改；传整份）
+   * 自动获得的称号 id（不传则不改；0 = 清空）
    */
-  titlePrivilege?: NoblePrivilege;
+  titleId?: number;
   /**
-   * 专属特效特权卡（不传则不改；传整份）
+   * 自动获得的特效 id（不传则不改；0 = 清空）
    */
-  effectPrivilege?: NoblePrivilege;
+  effectId?: number;
 };
 
 export type RemoveNobleResult = {
@@ -13975,7 +13964,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillEffect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "effect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */
@@ -14532,7 +14521,7 @@ export type StatusQuery = {
   owner?: "role" | "monster";
 };
 
-export type SkillEffectQuery = {
+export type EffectQuery = {
   /**
    * 页码，从 1 开始
    */

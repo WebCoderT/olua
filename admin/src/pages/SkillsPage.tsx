@@ -12,10 +12,10 @@ import {
   skillsApi,
   statusesApi,
 } from "../api";
-import type { CreateSkill, DamageCoefficient, PageResult, Skill, SkillEffect, Status, UpdateSkill } from "../api";
+import type { CreateSkill, DamageCoefficient, PageResult, Skill, Effect, Status, UpdateSkill } from "../api";
 import { GameIcon } from "../components/GameImage";
 import { AudioField } from "../components/AudioField";
-import { loadSkillEffects } from "../components/effect-library";
+import { loadEffects } from "../components/effect-library";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
@@ -79,15 +79,15 @@ interface SkillForm {
   behavior: string;
   action: string;
   /**
-   * 动作伴随特效（#1742）：引用一条 `skill_effects` 的 id（字符串 "0" = 不选，只播动作）
+   * 动作伴随特效（#1742）：引用一条 `effects` 的 id（字符串 "0" = 不选，只播动作）
    *
-   * 这是技能特效的**唯一**口径：释放时在施法者身上播，与技能动作同时开始。
+   * 这是动作伴随特效的**唯一**口径：释放时在施法者身上播，与技能动作同时开始。
    * #1656 的四个槽位（攻击 / 技能 / 目标 / 区域）已合并成这一个字段；
    * 状态技能的身上的特效不在这里（#1670）：那是 `statuses.effect`，在状态页配。
    */
   effectId: string;
   /**
-   * 目标伴随特效（#1752）：引用一条 `skill_effects` 的 id（"0" = 不播）
+   * 目标伴随特效（#1752）：引用一条 `effects` 的 id（"0" = 不播）
    *
    * 与 `effectId` 的分工只有「贴谁」：`effectId` 贴施法者，这一条贴**目标** ——
    * 单体贴被打的那只怪，区域 / 群体贴落点。自身 / 状态技能没有目标，服务端会 400，
@@ -270,7 +270,7 @@ function checkNumber(text: string, options: { min: number; max: number; int?: bo
 /**
  * 技能的两条特效（#1742 动作伴随 / #1752 目标伴随）
  *
- * 两个下拉，两条记录互不影响：资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放都在「技能特效」页
+ * 两个下拉，两条记录互不影响：资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放都在「特效管理」页
  * 维护，这里只做选择。分工只有「贴谁」——
  * - 动作伴随：在**施法者**身上播，与技能动作同时开始，不选 = 只播动作；
  * - 目标伴随：在**目标那边**播，单体贴被打的怪、区域 / 群体贴落点，不选 = 不播。
@@ -280,7 +280,7 @@ function checkNumber(text: string, options: { min: number; max: number; int?: bo
  * `assertSkillTargetEffect` 也是同样的 400 —— 与其让人保存时才被打回，不如就地
  * 置灰并说清该用哪一栏。
  */
-function SkillEffectField({
+function EffectField({
   value,
   onChange,
   targetValue,
@@ -298,10 +298,10 @@ function SkillEffectField({
   /** 置灰的具体原因（两类技能的说法不一样，别让人猜） */
   targetDisabledHint?: string;
 }) {
-  const [list, setList] = useState<SkillEffect[]>([]);
+  const [list, setList] = useState<Effect[]>([]);
   useEffect(() => {
     let cancelled = false;
-    loadSkillEffects()
+    loadEffects()
       .then((items) => {
         if (!cancelled) setList(items);
       })
@@ -329,11 +329,11 @@ function SkillEffectField({
   );
   return (
     <div>
-      <span className="mb-2 block text-xs font-medium text-ink-4">技能特效</span>
+      <span className="mb-2 block text-xs font-medium text-ink-4">动作伴随特效</span>
       <div className="space-y-3 rounded-xl border border-line bg-surface-0/40 p-4">
         <Field
           label="动作伴随特效"
-          hint="释放动作时在自身表演；资源与挂点在「技能特效」页维护。不选 = 只播动作"
+          hint="释放动作时在自身表演；资源与挂点在「特效管理」页维护。不选 = 只播动作"
         >
           <Select value={value} onChange={(event) => onChange(event.target.value)}>
             {options(value)}
@@ -781,7 +781,7 @@ function SkillEditDialog({
           </Select>
         </Field>
       </div>
-      <SkillEffectField
+      <EffectField
         value={form.effectId}
         onChange={(value) => set("effectId", value)}
         targetValue={form.targetEffectId}
@@ -1409,9 +1409,9 @@ function SkillCreateDialog({
           <Input value={form.rate} onChange={(event) => set("rate", event.target.value)} disabled={stateful} />
         </Field>
       </div>
-      {/* 特效资源与 8 方向偏移在「技能特效」页维护，这里只选（#1742） */}
+      {/* 特效资源与 8 方向偏移在「特效管理」页维护，这里只选（#1742） */}
       <div className="mt-4">
-        <SkillEffectField
+        <EffectField
           value={form.effectId}
           onChange={(value) => set("effectId", value)}
           targetValue={form.targetEffectId}

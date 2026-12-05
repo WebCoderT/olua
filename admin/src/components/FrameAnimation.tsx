@@ -61,7 +61,7 @@ const animationCache = new Map<string, Promise<AtlasAnimation | null>>();
  * 帧过滤三件事：
  * - `framePrefix`：只播帧名以它开头的帧（怪物 / 装备的 `stand` 表把 8 个方向挤在一张
  *   图集里，`d0_00 … d7_xx`，不筛就八方向来回翻）；缓存键带前缀，同一图集可同时播多个方向；
- * - `action`：只播指定动作分组（#1731，多动作技能特效 `2004/casting`、`2004/loop`、
+ * - `action`：只播指定动作分组（#1731，多动作特效 `2004/casting`、`2004/loop`、
  *   `2004/track` 不筛就按帧号把三组串起来播）；判据与工作台、客户端同一份
  *   （`framesOfAction`）；缓存键带 action，列表里「整包」和「loop」两条不会共用一份帧；
  * - 空帧：裁剪面积 ≤ 4 px² 的占位图跳过（不过滤会夹空白闪帧）。
@@ -244,7 +244,7 @@ export function FrameAnimation({
   /** 只播帧名以它开头的帧（怪物 / 装备 stand 表按方向切，见 loadAtlasAnimation） */
   framePrefix?: string;
   /**
-   * 只播这个动作分组的帧（#1731；技能特效 `casting` / `loop` / `track`）。
+   * 只播这个动作分组的帧（#1731；特效 `casting` / `loop` / `track`）。
    * 空串 = 整包；扫不到该分组回落整包（与客户端 `loadFramesForEffect` 同口径）。
    */
   action?: string;

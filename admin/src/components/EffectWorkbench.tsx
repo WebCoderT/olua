@@ -13,17 +13,17 @@ import {
 import { Button, Field, Input, Select } from "./ui";
 import { useRoleAlign } from "./useRoleAlign";
 import {
-  SKILL_EFFECT_DIRECTION_LABELS,
-  SKILL_EFFECT_PLAY_MODE_LABELS,
-  isDefaultSkillEffectOffsets,
-  skillEffectDirectionName,
-  type SkillEffectLayer,
-  type SkillEffectOffset,
-  type SkillEffectPlayMode,
-} from "../../../server/src/common/constants/skill-effect";
+  EFFECT_DIRECTION_LABELS,
+  EFFECT_PLAY_MODE_LABELS,
+  isDefaultEffectOffsets,
+  effectDirectionName,
+  type EffectLayer,
+  type EffectOffset,
+  type EffectPlayMode,
+} from "../../../server/src/common/constants/effect";
 
 /**
- * 技能特效工作台（#1656）：摆参考物，逐方向拖特效
+ * 特效管理工作台（#1656）：摆参考物，逐方向拖特效
  *
  * ## 与 #1652 工作台的区别
  *
@@ -95,7 +95,7 @@ const EFFECT_FPS = 12;
 /** once 预览的间隔（秒）：播完停一下再重播，否则「播一次」看不出节奏 */
 const ONCE_GAP_SECONDS = 0.6;
 
-export function SkillEffectWorkbench({
+export function EffectWorkbench({
   atlas,
   action,
   playMode,
@@ -110,12 +110,12 @@ export function SkillEffectWorkbench({
   atlas: string;
   /** 动作分组（#1726）：只预览这一组帧；空 = 整包 */
   action?: string;
-  playMode: SkillEffectPlayMode;
-  layer: SkillEffectLayer;
+  playMode: EffectPlayMode;
+  layer: EffectLayer;
   /** 8 方向偏移（定长，下标同 directions） */
-  offsets: SkillEffectOffset[];
+  offsets: EffectOffset[];
   scale: number;
-  onChange?: (next: { offsets?: SkillEffectOffset[]; scale?: number }) => void;
+  onChange?: (next: { offsets?: EffectOffset[]; scale?: number }) => void;
   readOnly?: boolean;
   hint?: string;
 }) {
@@ -391,7 +391,7 @@ export function SkillEffectWorkbench({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
 
-  const updateCurrent = (patch: Partial<SkillEffectOffset>) => {
+  const updateCurrent = (patch: Partial<EffectOffset>) => {
     if (!onChange) return;
     const next = offsets.map((offset, index) => (index === direction ? { ...offset, ...patch } : offset));
     onChange({ offsets: next });
@@ -404,7 +404,7 @@ export function SkillEffectWorkbench({
       {/* 方向切换：攻击 / 技能类八个方向的重心不同，只调一个方向就以为全对了是最常见的坑 */}
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-ink-4">方向</span>
-        {SKILL_EFFECT_DIRECTION_LABELS.map((label, index) => (
+        {EFFECT_DIRECTION_LABELS.map((label, index) => (
           <button
             key={label}
             type="button"
@@ -417,11 +417,11 @@ export function SkillEffectWorkbench({
             title={`${label}（d${index}）`}
           >
             {label}
-            {isDefaultSkillEffectOffsets(offsets, index) ? null : <span className="ml-0.5 text-[10px] text-gold">·</span>}
+            {isDefaultEffectOffsets(offsets, index) ? null : <span className="ml-0.5 text-[10px] text-gold">·</span>}
           </button>
         ))}
         <span className="ml-auto text-xs text-ink-5">
-          {readOnly ? "只读预览" : `当前：${skillEffectDirectionName(direction)}（拖画布改这一组）`}
+          {readOnly ? "只读预览" : `当前：${effectDirectionName(direction)}（拖画布改这一组）`}
         </span>
       </div>
 
@@ -459,7 +459,7 @@ export function SkillEffectWorkbench({
             只看特效
           </label>
         ) : null}
-        <span className="text-ink-5">{SKILL_EFFECT_PLAY_MODE_LABELS[playMode]}</span>
+        <span className="text-ink-5">{EFFECT_PLAY_MODE_LABELS[playMode]}</span>
         <Button variant="ghost" onClick={() => setReplayToken((token) => token + 1)}>
           重播
         </Button>
@@ -525,7 +525,7 @@ export function SkillEffectWorkbench({
               />
             </div>
           </Field>
-          <Button variant="ghost" disabled={isDefaultSkillEffectOffsets(offsets, direction)} onClick={() => updateCurrent({ x: 0, y: 0 })}>
+          <Button variant="ghost" disabled={isDefaultEffectOffsets(offsets, direction)} onClick={() => updateCurrent({ x: 0, y: 0 })}>
             重置本方向
           </Button>
         </div>
@@ -535,7 +535,7 @@ export function SkillEffectWorkbench({
 }
 
 /** 单方向挂点摘要（列表 / 只读预览用） */
-function describeDirectionOffset(offset: SkillEffectOffset): string {
+function describeDirectionOffset(offset: EffectOffset): string {
   if (offset.x === 0 && offset.y === 0) return "默认（居中）";
   const parts: string[] = [];
   if (offset.x !== 0) parts.push(`x ${offset.x > 0 ? "+" : ""}${offset.x}`);

@@ -32,7 +32,7 @@ import {
 import { findOverstackedCell, readBagGrid, reconcileBagCells } from "../roles/role-inventory";
 import { clampVitals } from "../roles/role-authority";
 import { applyAttributeSummary, roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
-import { equipmentSlotOf, resolveMaxStack } from "../../common/runtime-config-cache";
+import { equipmentSlotOf, nobleTierOf, resolveMaxStack } from "../../common/runtime-config-cache";
 import { BatchDeleteResultDto, BatchDeleteRolesDto } from "./dto/batch-role.dto";
 import { BatchStatusResultDto, BatchUpdateAccountStatusDto } from "./dto/batch-account.dto";
 import { AdminDto, AdminUpdateDto } from "./dto/admin.dto";
@@ -258,6 +258,17 @@ export class AdminService {
   }
 
   /**
+   * 角色的链外已获得称号（#1957）：最高贵族档自动获得的那一条。
+   *
+   * 管理端把称号进度改小后，链外档位不该被夹掉 —— 与玩家侧 roles.service 同一判据。
+   */
+  private nobleBonusTitleKeys(row: RoleRow): number[] {
+    const tier = nobleTierOf(row.recharge_total);
+    const titleId = tier ? Math.max(0, Math.floor(Number(tier.titleId) || 0)) : 0;
+    return titleId && this.titles.findById(titleId) ? [titleId] : [];
+  }
+
+  /**
    * 状态变更要写的字段（单条与批量共用）
    *
    * 封禁写四件套 + 清在线标记：不清标记则概览的「在线账号数」虚高，
@@ -362,10 +373,12 @@ export class AdminService {
     // 只在动了进度字段时跑：没动进度就不会产生新的越界
     if (dto.title !== undefined || dto.soulOfWar !== undefined) {
       // 称号链的键是行 id（#1727 起没有等级号），战魂是阶数 —— 与玩家侧 roles.service 同一口径
+      // 链外已获得档（#1957）：贵族自动获得的称号不参与链序夹取
       materializeGrowthWear(
         next,
         this.titles.listUpgrade().map((row) => row.id),
         this.souls.listUpgrade().map((row) => row.level),
+        this.nobleBonusTitleKeys(row),
       );
     }
     // 基础信息里的外观与位置

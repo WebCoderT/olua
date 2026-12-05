@@ -133,7 +133,8 @@ check(!/set\("effectOnSelf"/.test(skillsPage), "表单里也没有 effectOnSelf 
 check(!/form\.effect\b/.test(skillsPage), "编辑页不再有旧版单特效选择器（form.effect；form.effectId 是新字段，不在此列）");
 check(!/SkillEffectPlacement/.test(skillsPage), "SkillEffectPlacement（#1652 的挂点工作台）已整体删除");
 check(!/旧版特效（兼容存量/.test(skillsPage), "「旧版特效」折叠区不再存在（那是给迁移漏了时对照的，列已删）");
-check(/SkillEffectField/.test(skillsPage), "「动作伴随特效」下拉仍在 —— 下线旧版不等于把整块特效区删掉");
+// #1957 改名后 SkillsPage 里的特效下拉组件叫 EffectField（原 SkillEffectField）
+check(/\bEffectField\b/.test(skillsPage), "「动作伴随特效」下拉仍在 —— 下线旧版不等于把整块特效区删掉");
 check(!/SLOT_FORM_KEYS/.test(skillsPage), "四个槽位的表单映射已删（#1742 合并成一列）");
 check(!/skillEffectSlotValue/.test(read("server/src/modules/game-config/game-config.service.ts")), "服务端不再有按槽位取值的校验（只查记录存在）");
 
@@ -171,9 +172,9 @@ check(!/^\s*effect: string;/m.test(skillSeed), "SkillSeedLike 不再声明 effec
 const dbSource = read("server/src/database/database.service.ts");
 
 check(!/private migrateSkillEffects\(/.test(dbSource), "旧 effect 的启动迁移已删（列没了，迁移也没意义）");
-check(/this\.dropLegacySkillEffectColumns\(\);/.test(dbSource), "启动时确实调用了删列（只写函数不调用 = 列还在库里）");
+check(/this\.dropLegacyEffectColumns\(\);/.test(dbSource), "启动时确实调用了删列（只写函数不调用 = 列还在库里）");
 
-const dropBody = methodBody(dbSource, "private dropLegacySkillEffectColumns(");
+const dropBody = methodBody(dbSource, "private dropLegacyEffectColumns(");
 for (const column of ["effect", "effect_on_self", "effect_offset_x", "effect_offset_y", "effect_scale", "effect_migrated"]) {
   check(dropBody.includes(`"${column}"`), `删列清单包含 ${column}`);
 }
@@ -337,7 +338,7 @@ check(
 // 那样「把 disabled 加回去」也照样判绿 —— 守点自己假绿比漏守点更糟）
 const effectFieldTags: string[] = [];
 for (let from = 0; ; ) {
-  const start = skillsPage.indexOf("<SkillEffectField", from);
+  const start = skillsPage.indexOf("<EffectField", from);
   if (start < 0) break;
   const end = skillsPage.indexOf("/>", start);
   effectFieldTags.push(skillsPage.slice(start, end + 2));
@@ -421,8 +422,8 @@ for (const [token, label] of [
 
 // 这一段的判据都是「配了会不会静默失效」：特效配错不报错、只是不播，只能靠静态钉住。
 // 两栏的字段名必须一路对上（表单 → 提交 → DTO → 客户端 SkillConfig），少一环就是静默丢弃。
-const targetEffectField = topLevelFunction(skillsPage, "function SkillEffectField(");
-check(!!targetEffectField, "SkillEffectField 仍在（两栏共用同一个组件）");
+const targetEffectField = topLevelFunction(skillsPage, "function EffectField(");
+check(!!targetEffectField, "EffectField 仍在（两栏共用同一个组件，#1957 改名）");
 check(
   (targetEffectField.match(/<Select\b/g) || []).length === 2,
   "两条下拉：动作伴随 + 目标伴随（不是把旧槽位删了了事）",

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 技能特效库专项 e2e（server/test/e2e-skill-effect.cjs，issue #1656）
+ * 技能特效库专项 e2e（server/test/e2e-effect.cjs，issue #1656）
  *
  * 盯的不变量（改技能特效 / 技能槽位 / 迁移逻辑时必须全绿）：
  *
@@ -22,7 +22,7 @@
  * 九、**列表分页契约**（#1693）：`size=100` 合法、`size=200` 整页 400（`data` 为 null）、
  *    `page=2&size=1` 能翻页 —— 管理端「特效库读取失败」正是栽在把 size 写成 200
  *
- * 走的是 `dist/`，前置是 `npm run build`。用法：npm run test:e2e:skill-effect
+ * 走的是 `dist/`，前置是 `npm run build`。用法：npm run test:e2e:effect
  */
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -92,7 +92,7 @@ async function startServer(dbPath) {
       API_PREFIX: "api",
       DB_PATH: dbPath,
       ADMIN_REGISTER_CODE: "test-admin-code",
-      JWT_SECRET: "e2e-skill-effect-secret",
+      JWT_SECRET: "e2e-effect-secret",
       JWT_EXPIRES_IN: "1h",
       LOG_REQUESTS: "false",
       WORLD_RESPAWN_MS: "600000",
@@ -190,7 +190,7 @@ async function api(method, url, options = {}) {
 }
 
 (async () => {
-  const dbDir = fs.mkdtempSync(path.join(os.tmpdir(), "olua-skill-effect-"));
+  const dbDir = fs.mkdtempSync(path.join(os.tmpdir(), "olua-effect-"));
   const dbPath = path.join(dbDir, "e2e.db");
   let server = await startServer(dbPath);
 
@@ -217,7 +217,7 @@ async function api(method, url, options = {}) {
 
     group("一、建记录：只给名称 / 资源，其余取默认（记录上没有类别，#1736）");
 
-    const created = await api("POST", "admin/skill-effects", {
+    const created = await api("POST", "admin/effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { name: "落点圈", resource: "effect/skill/1102" },
@@ -248,7 +248,7 @@ async function api(method, url, options = {}) {
     );
 
     // 再建一条，给下面「任何槽位都能引它」那段用（#1736：记录不再有类别）
-    const attackEffect = await api("POST", "admin/skill-effects", {
+    const attackEffect = await api("POST", "admin/effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { name: "挥砍光", resource: "effect/skill/1002" },
@@ -267,7 +267,7 @@ async function api(method, url, options = {}) {
 
     group("二、8 方向偏移：只传改过的方向，读回来定长 8 项且不错位");
 
-    const saved = await api("PATCH", `admin/skill-effects/${areaId}`, {
+    const saved = await api("PATCH", `admin/effects/${areaId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
@@ -281,7 +281,7 @@ async function api(method, url, options = {}) {
     });
     check(saved.code === 0, "保存 8 方向偏移成功", `${saved.status}/${saved.message}`);
 
-    const reread = await api("GET", `admin/skill-effects?keyword=${encodeURIComponent("落点圈")}`, {
+    const reread = await api("GET", `admin/effects?keyword=${encodeURIComponent("落点圈")}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
@@ -320,7 +320,7 @@ async function api(method, url, options = {}) {
 
     group("二·五、动作分组：填了就只播那一组，清成空串回到整包");
 
-    const withAction = await api("PATCH", `admin/skill-effects/${areaId}`, {
+    const withAction = await api("PATCH", `admin/effects/${areaId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { action: "  loop  " },
@@ -331,7 +331,7 @@ async function api(method, url, options = {}) {
       JSON.stringify({ code: withAction.code, action: withAction.data && withAction.data.action }),
     );
 
-    const clearedAction = await api("PATCH", `admin/skill-effects/${areaId}`, {
+    const clearedAction = await api("PATCH", `admin/effects/${areaId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { action: "" },
@@ -342,14 +342,14 @@ async function api(method, url, options = {}) {
       JSON.stringify({ code: clearedAction.code, action: clearedAction.data && clearedAction.data.action }),
     );
 
-    const slashAction = await api("PATCH", `admin/skill-effects/${areaId}`, {
+    const slashAction = await api("PATCH", `admin/effects/${areaId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { action: "2004/casting" },
     });
     check(slashAction.status === 400, "动作分组带斜杠 → 400（会命中多级路径）", `${slashAction.status}`);
 
-    const longAction = await api("PATCH", `admin/skill-effects/${areaId}`, {
+    const longAction = await api("PATCH", `admin/effects/${areaId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { action: "a".repeat(41) },
@@ -366,7 +366,7 @@ async function api(method, url, options = {}) {
 
     // #1736 从记录上删掉了 category：旧客户端 / 旧脚本再传这个键不会报错（DTO 白名单
     // 丢掉未知字段），但回执里不能再有它 —— 断言「没有」比断言「有默认值」更诚实
-    const legacyCategory = await api("POST", "admin/skill-effects", {
+    const legacyCategory = await api("POST", "admin/effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { name: "旧客户端载荷", resource: "effect/skill/1102", category: "area" },
@@ -382,49 +382,49 @@ async function api(method, url, options = {}) {
       JSON.stringify(legacyCategory.data && Object.keys(legacyCategory.data)),
     );
 
-    const badResource = await api("POST", "admin/skill-effects", {
+    const badResource = await api("POST", "admin/effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { name: "坏资源", resource: "skill/1001" },
     });
     check(badResource.status === 400, "资源不在 effect/ 下 → 400（服务端放宽到 effect/ 但不放开整个 resources）", `${badResource.status}`);
 
-    const tooManyOffsets = await api("PATCH", `admin/skill-effects/${areaId}`, {
+    const tooManyOffsets = await api("PATCH", `admin/effects/${areaId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { offsets: Array.from({ length: 9 }, () => ({ x: 0, y: 0 })) },
     });
     check(tooManyOffsets.status === 400, "offsets 超过 8 项 → 400", `${tooManyOffsets.status}`);
 
-    const farOffset = await api("PATCH", `admin/skill-effects/${areaId}`, {
+    const farOffset = await api("PATCH", `admin/effects/${areaId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { offsets: [{ x: 2001, y: 0 }] },
     });
     check(farOffset.status === 400, "单项偏移超过 ±2000 → 400", `${farOffset.status}`);
 
-    const tooLong = await api("PATCH", `admin/skill-effects/${areaId}`, {
+    const tooLong = await api("PATCH", `admin/effects/${areaId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { duration: 3601 },
     });
     check(tooLong.status === 400, "duration 超过 3600 → 400", `${tooLong.status}`);
 
-    const zeroScale = await api("PATCH", `admin/skill-effects/${areaId}`, {
+    const zeroScale = await api("PATCH", `admin/effects/${areaId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { scale: 0 },
     });
     check(zeroScale.status === 400, "scale = 0 → 400（缩成 0 等于隐形）", `${zeroScale.status}`);
 
-    const missing = await api("PATCH", "admin/skill-effects/999999", {
+    const missing = await api("PATCH", "admin/effects/999999", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { name: "不存在" },
     });
     check(missing.status === 404 && missing.code === 50154, "改不存在的记录 → 404 / 50154", `${missing.status}/${missing.code}`);
 
-    const afterRejects = await api("GET", `admin/skill-effects?keyword=${encodeURIComponent("落点圈")}`, {
+    const afterRejects = await api("GET", `admin/effects?keyword=${encodeURIComponent("落点圈")}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
@@ -502,7 +502,7 @@ async function api(method, url, options = {}) {
       JSON.stringify(legacyBind.data && legacyBind.data.effect && legacyBind.data.effect.id),
     );
 
-    const refList = await api("GET", `admin/skill-effects?keyword=${encodeURIComponent("落点圈")}`, {
+    const refList = await api("GET", `admin/effects?keyword=${encodeURIComponent("落点圈")}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
@@ -515,7 +515,7 @@ async function api(method, url, options = {}) {
 
     group("五、引用了就删不掉，解绑后能删");
 
-    const inUse = await api("DELETE", `admin/skill-effects/${areaId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const inUse = await api("DELETE", `admin/effects/${areaId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(inUse.status === 409 && inUse.code === 50155, "被技能引用 → 409 / 50155", `${inUse.status}/${inUse.code}`);
     check(inUse.message.includes(SKILL_ID), "消息里列出引用它的技能 id（运营知道去哪儿解绑）", inUse.message);
 
@@ -526,10 +526,10 @@ async function api(method, url, options = {}) {
     });
     check(unbind.code === 0 && !!unbind.data && unbind.data.effect === null, "effectId 传 0 = 取消引用（只播动作）", unbind.message);
 
-    const removed = await api("DELETE", `admin/skill-effects/${areaId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const removed = await api("DELETE", `admin/effects/${areaId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(removed.code === 0 && removed.data && removed.data.deleted === true, "解绑后能删", `${removed.status}/${removed.message}`);
 
-    const gone = await api("GET", `admin/skill-effects?keyword=${encodeURIComponent("落点圈")}`, {
+    const gone = await api("GET", `admin/effects?keyword=${encodeURIComponent("落点圈")}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
@@ -697,7 +697,7 @@ async function api(method, url, options = {}) {
       const ownEffect = Number(
         db
           .prepare(
-            `INSERT INTO skill_effects (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
+            `INSERT INTO effects (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
              VALUES (?, ?, 'loop', 0, 'over', '[]', 1, ?, ?)`,
           )
           .run("运营自己配的光", "effect/status/2005@0", "#1670 迁移测试", Date.now()).lastInsertRowid,
@@ -711,7 +711,7 @@ async function api(method, url, options = {}) {
       // 老库的第 5 个槽位列（#1670 已经删了它，加回来才走得到那条迁移）
       db.exec("ALTER TABLE skills ADD COLUMN effect_status_id INTEGER NOT NULL DEFAULT 0");
       const insertEffect = db.prepare(
-        `INSERT INTO skill_effects (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
+        `INSERT INTO effects (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
          VALUES (?, ?, ?, 0, 'over', '[]', 1, ?, ?)`,
       );
       const staleOnce = Number(
@@ -793,7 +793,7 @@ async function api(method, url, options = {}) {
       JSON.stringify(untouchedStatus && untouchedStatus.effect),
     );
 
-    const effectListAfter = await api("GET", "admin/skill-effects?page=1&size=100", { token: adminToken, zoneId: ADMIN_ZONE });
+    const effectListAfter = await api("GET", "admin/effects?page=1&size=100", { token: adminToken, zoneId: ADMIN_ZONE });
     const effectRowsAfter = (effectListAfter.data && effectListAfter.data.list) || [];
     check(
       effectRowsAfter.some((row) => row.resource === "effect/status/2004"),
@@ -813,10 +813,10 @@ async function api(method, url, options = {}) {
         "迁移跑完又把列删掉了（下次启动是 no-op）",
         columns.filter((name) => name.startsWith("effect")).join(","),
       );
-      const effectColumns = db.prepare("PRAGMA table_info(skill_effects)").all().map((row) => row.name);
+      const effectColumns = db.prepare("PRAGMA table_info(effects)").all().map((row) => row.name);
       check(
         !effectColumns.includes("category"),
-        "skill_effects 的 category 列已被启动期删掉（#1736）",
+        "effects 的 category 列已被启动期删掉（#1736）",
         effectColumns.join(","),
       );
     });
@@ -827,7 +827,7 @@ async function api(method, url, options = {}) {
 
     group("九、列表分页契约：size 上限 100，写大了是整页 400");
 
-    const fullPage = await api("GET", "admin/skill-effects?page=1&size=100", { token: adminToken, zoneId: ADMIN_ZONE });
+    const fullPage = await api("GET", "admin/effects?page=1&size=100", { token: adminToken, zoneId: ADMIN_ZONE });
     check(
       fullPage.status === 200 && fullPage.code === 0,
       "size=100 是合法上限（管理端特效库正是按它拉）",
@@ -839,7 +839,7 @@ async function api(method, url, options = {}) {
       JSON.stringify(fullPage.data && { size: fullPage.data.size, len: fullPage.data.list && fullPage.data.list.length }),
     );
 
-    const overPage = await api("GET", "admin/skill-effects?page=1&size=200", { token: adminToken, zoneId: ADMIN_ZONE });
+    const overPage = await api("GET", "admin/effects?page=1&size=200", { token: adminToken, zoneId: ADMIN_ZONE });
     check(
       overPage.status === 400,
       "size=200 一律 400（前端写大 = 整页读不到，页面只能报「特效库读取失败」）",
@@ -847,7 +847,7 @@ async function api(method, url, options = {}) {
     );
     check(overPage.data === null, "越界时 data 为 null —— 不是「少给几条」，是整页失败", JSON.stringify(overPage.data));
 
-    const secondPage = await api("GET", "admin/skill-effects?page=2&size=1", { token: adminToken, zoneId: ADMIN_ZONE });
+    const secondPage = await api("GET", "admin/effects?page=2&size=1", { token: adminToken, zoneId: ADMIN_ZONE });
     check(
       secondPage.status === 200 && !!secondPage.data && Array.isArray(secondPage.data.list) && secondPage.data.list.length <= 1,
       "page=2&size=1 能翻页（加载器拼全量依赖它）",

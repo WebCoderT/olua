@@ -11,7 +11,7 @@ import {
 import { SKILL_OWNER_VALUES, STATUS_SOURCE_VALUES } from "../../../common/constants/game-config";
 import { STATUS_ID_PATTERN, idRuleText } from "../../../common/constants/config-id";
 import { StatusRow } from "../../../database/rows";
-import { SkillEffectDto } from "./skill-effect.dto";
+import { EffectDto } from "./effect.dto";
 
 /**
  * 状态等级表最多几档（#1674）
@@ -165,11 +165,11 @@ export class StatusDto {
 
   @ApiPropertyOptional({
     description: "被引用的那条特效记录（id 展开；0 或记录已删 = null）",
-    type: SkillEffectDto,
+    type: EffectDto,
     nullable: true,
   })
-  @Type(() => SkillEffectDto)
-  effect: SkillEffectDto | null;
+  @Type(() => EffectDto)
+  effect: EffectDto | null;
 
   @ApiProperty({
     description: "按技能等级的面板属性倍率（数组，下标 = 等级 - 1；空数组 = 没有等级曲线）",
@@ -183,7 +183,7 @@ export class StatusDto {
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
-  static from(row: StatusRow, effectsById?: Map<number, SkillEffectDto>): StatusDto {
+  static from(row: StatusRow, effectsById?: Map<number, EffectDto>): StatusDto {
     const dto = new StatusDto();
     dto.id = row.id;
     dto.owner = row.owner;

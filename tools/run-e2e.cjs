@@ -76,7 +76,7 @@ const WEIGHT = {
   "test:e2e:config-crud": 1,
   // 文件库起服 **三次**（第一次准备 + 验证，后两次验存量迁移与幂等）+ 一次直写库，
   // 每段都是纯 HTTP，无等待窗（#1656）
-  "test:e2e:skill-effect": 2,
+  "test:e2e:effect": 2,
   // 文件库起服两次（首启建表 → 灌夹具 → 再启）+ 五段断言，无等待窗（#1674）
   "test:e2e:status-levels": 2,
   // 文件库起服一次（进程内 Nest，直接调出手判定链）+ 七段断言，无等待窗（#1674 第二步）
@@ -85,6 +85,8 @@ const WEIGHT = {
   "test:e2e:return-stone": 2,
   // 内存库起服一次 + 七段断言（双账 / 比例即时生效 / 冷却 / 贵族最高档），无等待窗（#1798）
   "test:e2e:red-packet": 2,
+  // 文件库起服一次（进程内 Nest，ensureSchema 先塞夹具）+ 四段断言，无等待窗（#1957）
+  "test:e2e:noble": 2,
   // 文件库起服一次（进程内 Nest，直接喂位置帧）+ 五段断言，无等待窗（#1812）
   "test:e2e:position-restore": 1,
   "test:e2e:lottery": 1,

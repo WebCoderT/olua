@@ -373,6 +373,33 @@ export const routes = {
      */
     update: (id: string) => `/admin/drugs/${encodeURIComponent(id)}`,
   },
+  /** adminEffect 模块（4 个接口） */
+  adminEffect: {
+    /**
+     * 技能特效列表（GET /admin/effects）
+     *
+     * playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。
+     */
+    list: "/admin/effects",
+    /**
+     * 新建技能特效（POST /admin/effects）
+     *
+     * `name` / `resource` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、`layer = over`、`offsets` 全 0、`scale = 1`。
+     */
+    create: "/admin/effects",
+    /**
+     * 删除技能特效（DELETE /admin/effects/{id}）
+     *
+     * 仍被技能 / 状态引用 → 409（`50155`），消息里列出是哪些技能；先到技能页把「动作伴随特效」清空再删。
+     */
+    delete: (id: string) => `/admin/effects/${encodeURIComponent(id)}`,
+    /**
+     * 编辑技能特效（PATCH /admin/effects/{id}）
+     *
+     * **部分更新**：只改请求体里出现的字段。
+     */
+    update: (id: string) => `/admin/effects/${encodeURIComponent(id)}`,
+  },
   /** adminEquipAlign 模块（3 个接口） */
   adminEquipAlign: {
     /**
@@ -1491,33 +1518,6 @@ export const routes = {
      * 七组运行时参数的**默认推荐值**（`common/constants/runtime-params-recommended.ts` 是它的单一来源）。
      */
     getRecommended: "/admin/runtime-params/recommended",
-  },
-  /** adminSkillEffect 模块（4 个接口） */
-  adminSkillEffect: {
-    /**
-     * 技能特效列表（GET /admin/skill-effects）
-     *
-     * playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。
-     */
-    list: "/admin/skill-effects",
-    /**
-     * 新建技能特效（POST /admin/skill-effects）
-     *
-     * `name` / `resource` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、`layer = over`、`offsets` 全 0、`scale = 1`。
-     */
-    create: "/admin/skill-effects",
-    /**
-     * 删除技能特效（DELETE /admin/skill-effects/{id}）
-     *
-     * 仍被技能 / 状态引用 → 409（`50155`），消息里列出是哪些技能；先到技能页把「动作伴随特效」清空再删。
-     */
-    delete: (id: string) => `/admin/skill-effects/${encodeURIComponent(id)}`,
-    /**
-     * 编辑技能特效（PATCH /admin/skill-effects/{id}）
-     *
-     * **部分更新**：只改请求体里出现的字段。
-     */
-    update: (id: string) => `/admin/skill-effects/${encodeURIComponent(id)}`,
   },
   /** adminSkill 模块（4 个接口） */
   adminSkill: {

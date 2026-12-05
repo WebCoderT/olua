@@ -5,6 +5,7 @@ import { AttrPointKey, NeedSetShortcutKeyConfig, OECCUPATION, RELATION_SHIP, Rol
 import { SkillId } from "../types/skill";
 import { MapId } from "../types/map";
 import type { GuideProgress } from "../types/guide";
+import type { NobleEffectRecord } from "../types/noble";
 import { bagCol, bagRow, defaultRoleSpeedRate, warehouseCol, warehouseRow } from "../configs/role";
 
 /**
@@ -130,6 +131,17 @@ export class Role implements BattleAttributes {
   soulWorn: number = 0;
   /** 战魂属性生效档：属性按这一档算（战魂升级仍推进 `soulOfWar` 进度） */
   soulEffective: number = 0;
+  /**
+   * 贵族自动获得（#1957，读时现算，帧与读档带回）
+   *
+   * `nobleTitle` 只是**收藏合法域**：称号总览里它标成「已获得」，佩戴 / 激活属性
+   * 仍要玩家手动切槽位（与其他称号同规则）；`nobleEffect` 是常驻特效记录
+   * （自动生效，见 StatusManager.applyNoble）；`nobleDiscount` 是商城折扣倍率
+   * （0 = 没有；商城折后价展示用，结算在服务端）。
+   */
+  nobleTitle: number = 0;
+  nobleEffect: NobleEffectRecord | null = null;
+  nobleDiscount: number = 0;
   /**
    * 军衔阶数（0 = 未授衔；晋升消耗绑定元宝，见 configs/rank，共 100 阶）
    * 属性加成由服务端重算（roleUpdate 帧下发）；授衔后军衔名以**红色文字**常显在头顶信息栏血条上方（见 RoleDisplay.updateHead）

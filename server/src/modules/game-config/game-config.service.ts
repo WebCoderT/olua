@@ -38,7 +38,7 @@ import { MapSpawnAreaRepository } from "../../database/repositories/map-spawn-ar
 import { SkillRepository, SkillListOptions } from "../../database/repositories/skill.repository";
 import { MonsterSkillRepository } from "../../database/repositories/monster-skill.repository";
 import { StatusRepository, StatusListOptions } from "../../database/repositories/status.repository";
-import { SkillEffectRepository, SkillEffectListOptions } from "../../database/repositories/skill-effect.repository";
+import { EffectRepository, EffectListOptions } from "../../database/repositories/effect.repository";
 import { NpcRepository, NpcListOptions } from "../../database/repositories/npc.repository";
 import { MapNpcRepository } from "../../database/repositories/map-npc.repository";
 import { QuestRepository, QuestListOptions } from "../../database/repositories/quest.repository";
@@ -53,12 +53,12 @@ import { TitleRepository, TitleListOptions } from "../../database/repositories/t
 import { moneyItemSeedOf } from "../../common/constants/money-items";
 import { roundEffectPlacement } from "../../common/constants/effect-placement";
 import {
-  normalizeSkillEffectAction,
-  serializeSkillEffectOffsets,
-  SKILL_EFFECT_DEFAULT_LAYER,
-  skillEffectActionProblem,
-  skillEffectResourceProblem,
-} from "../../common/constants/skill-effect";
+  normalizeEffectAction,
+  serializeEffectOffsets,
+  EFFECT_DEFAULT_LAYER,
+  effectActionProblem,
+  effectResourceProblem,
+} from "../../common/constants/effect";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
 import {
   REBIRTH_TIMES_MAX,
@@ -67,7 +67,7 @@ import {
 } from "../../common/constants/rebirth";
 import { RETURN_STONE_STACK_DEFAULT, returnStoneDraftOf } from "../../common/constants/return-stones";
 import { RED_PACKET_STACK_DEFAULT, redPacketDraftOf } from "../../common/constants/red-packets";
-import { serializeNoblePrivilege, serializeNobleStatusIds } from "../../common/constants/nobles";
+import { parseNobleDiscount, serializeNobleStatusIds } from "../../common/constants/nobles";
 import { MapType } from "../../common/constants/map-config";
 import { audioPathProblem } from "../../common/constants/audio";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
@@ -99,7 +99,7 @@ import {
   NobleRow,
   LotteryPoolRow,
   SkillRow,
-  SkillEffectRow,
+  EffectRow,
   SoulRow,
   StatusRow,
   TeleportRow,
@@ -234,12 +234,12 @@ import {
 } from "./dto/achievement.dto";
 import { CreateSkillDto, parseDamageCoefficients, SkillDto, SkillQueryDto, UpdateSkillDto } from "./dto/skill.dto";
 import {
-  CreateSkillEffectDto,
-  SkillEffectDeletedDto,
-  SkillEffectDto,
-  SkillEffectQueryDto,
-  UpdateSkillEffectDto,
-} from "./dto/skill-effect.dto";
+  CreateEffectDto,
+  EffectDeletedDto,
+  EffectDto,
+  EffectQueryDto,
+  UpdateEffectDto,
+} from "./dto/effect.dto";
 import { MonsterSkillDto, MonsterSkillListDto, ReplaceMonsterSkillsDto } from "./dto/monster-skill.dto";
 import {
   CreateStatusDto,
@@ -345,7 +345,7 @@ export class GameConfigService {
     private readonly skillsRepo: SkillRepository,
     private readonly statusesRepo: StatusRepository,
     /** 技能特效库（#1656）：技能 / 状态引用它，删除前要查引用（#1742 起技能只有一个伴随特效） */
-    private readonly skillEffectsRepo: SkillEffectRepository,
+    private readonly effectsRepo: EffectRepository,
     private readonly monsterSkillsRepo: MonsterSkillRepository,
     private readonly questsRepo: QuestRepository,
     private readonly questProgressRepo: QuestProgressRepository,
@@ -503,6 +503,17 @@ export class GameConfigService {
    */
   removeTitle(id: number): TitleDto {
     const existing = this.requireTitle(id);
+    // 贵族档真关联（#1957）：仍被某档自动获得称号引用时拒删并点名（409 与 MAP_IN_USE 同口径）
+    const nobleRefs = this.nobles.findByTitleId(id);
+    if (nobleRefs.length > 0) {
+      const names = nobleRefs
+        .map((row) => `贵族档 ${row.id}${row.label ? ` ${row.label}` : ""}（自动获得称号）`)
+        .join("、");
+      throw BizException.conflict(
+        BizCode.TITLE_IN_USE_BY_NOBLE,
+        `称号 #${id} 仍被 ${nobleRefs.length} 处贵族档引用（${names}），先取消关联再删`,
+      );
+    }
     this.titles.remove(id);
     this.touchRuntime();
     return TitleDto.from(existing);
@@ -2349,7 +2360,7 @@ export class GameConfigService {
     const total = this.skillsRepo.count(options);
     // 槽位展开（#1656）：一次读全表建 Map，避免每条技能五次点查。
     // 客户端拿到的是**完整记录**（含 8 方向偏移），所以配置快照里技能自带特效定义
-    const effectsById = this.skillEffectsMap();
+    const effectsById = this.effectsMap();
     return { list: rows.map((row) => SkillDto.from(row, effectsById)), total, page: options.page, size: options.size };
   }
 
@@ -2367,10 +2378,10 @@ export class GameConfigService {
     if (dto.action !== undefined) next.action = dto.action;
     // 动作伴随特效（#1742）：0 = 取消配置（只播动作）；非 0 时记录必须存在。
     // 状态特效不在这里（#1670 / #1685）：身上那一层是 statuses.effect_id 指向的记录 id
-    if (dto.effectId !== undefined) next.effect_id = this.skillEffectValue(dto.effectId);
+    if (dto.effectId !== undefined) next.effect_id = this.effectValue(dto.effectId);
     // 目标伴随特效（#1752）：与上一行同一套存在性校验，0 = 取消配置。
     // 「自身技能不能配」那道约束在 assertSkillTargetEffect（跨字段，跟 targetType 一起判）
-    if (dto.targetEffectId !== undefined) next.target_effect_id = this.skillEffectValue(dto.targetEffectId);
+    if (dto.targetEffectId !== undefined) next.target_effect_id = this.effectValue(dto.targetEffectId);
     // 释放音效（#1767）：空串 = 不播；路径合法性走 audioPathProblem（与音效配置同一条判据）
     if (dto.castAudio !== undefined) next.cast_audio = this.skillCastAudioValue(dto.castAudio);
     // 按等级冷却与蓝耗（#1674 / #1684）：整份替换；传空数组 = 0（不限制 / 不消耗），不是「不改」
@@ -2424,7 +2435,7 @@ export class GameConfigService {
     next.updated_at = Date.now();
     this.skillsRepo.update(next);
     this.touchRuntime();
-    return SkillDto.from(this.requireSkill(id), this.skillEffectsMap());
+    return SkillDto.from(this.requireSkill(id), this.effectsMap());
   }
 
   /**
@@ -2468,10 +2479,10 @@ export class GameConfigService {
       target_type: dto.targetType ?? "1",
       action: dto.action ?? "",
       // 动作伴随特效（#1742）：新建时可直接带；0 = 不播特效（只播动作）
-      effect_id: this.skillEffectValue(dto.effectId ?? 0),
+      effect_id: this.effectValue(dto.effectId ?? 0),
       // 目标伴随特效（#1752）：新建时可直接带；0 = 不播。自身 / 状态技能会被下面
       // 的 assertSkillTargetEffect 按 target_type 拒掉
-      target_effect_id: this.skillEffectValue(dto.targetEffectId ?? 0),
+      target_effect_id: this.effectValue(dto.targetEffectId ?? 0),
       // 释放音效（#1767）：新建时可直接带；空串 = 不播（路径同样过 audioPathProblem）
       cast_audio: this.skillCastAudioValue(dto.castAudio ?? ""),
       // 按等级冷却与蓝耗（#1674 / #1684）：新建时可直接带；空 = 0（不限制 / 不消耗）
@@ -2513,7 +2524,7 @@ export class GameConfigService {
     this.assertSkillConsistency(row);
     this.skillsRepo.insert(row);
     this.touchRuntime();
-    return SkillDto.from(this.requireSkill(dto.id), this.skillEffectsMap());
+    return SkillDto.from(this.requireSkill(dto.id), this.effectsMap());
   }
 
   /**
@@ -2540,72 +2551,72 @@ export class GameConfigService {
 
   // —— 技能特效库（#1656：独立记录，技能按四个槽位引用）——
 
-  listSkillEffects(query: SkillEffectQueryDto): PageResult<SkillEffectDto> {
-    const options: SkillEffectListOptions = {
+  listEffects(query: EffectQueryDto): PageResult<EffectDto> {
+    const options: EffectListOptions = {
       page: query.page ?? 1,
       size: query.size ?? DEFAULT_PAGE_SIZE,
       keyword: query.keyword,
       sort: query.sort,
       order: query.order,
     };
-    const rows = this.skillEffectsRepo.list(options);
-    const total = this.skillEffectsRepo.count(options);
+    const rows = this.effectsRepo.list(options);
+    const total = this.effectsRepo.count(options);
     return {
       // 引用数是列表上的「被几个技能用着」：删除前运营先能看到它是不是公共特效
-      list: rows.map((row) => SkillEffectDto.from(row, this.skillEffectsRepo.countReferences(row.id))),
+      list: rows.map((row) => EffectDto.from(row, this.effectsRepo.countReferences(row.id))),
       total,
       page: options.page,
       size: options.size,
     };
   }
 
-  createSkillEffect(dto: CreateSkillEffectDto): SkillEffectDto {
-    const problem = skillEffectResourceProblem(dto.resource);
+  createEffect(dto: CreateEffectDto): EffectDto {
+    const problem = effectResourceProblem(dto.resource);
     if (problem) throw new BizException(BizCode.PARAM_INVALID, problem);
-    const action = normalizeSkillEffectAction(dto.action);
-    const actionProblem = skillEffectActionProblem(action);
+    const action = normalizeEffectAction(dto.action);
+    const actionProblem = effectActionProblem(action);
     if (actionProblem) throw new BizException(BizCode.PARAM_INVALID, actionProblem);
-    const id = this.skillEffectsRepo.insert({
+    const id = this.effectsRepo.insert({
       name: dto.name.trim() || "未命名特效",
       resource: dto.resource.trim(),
       action,
       play_mode: dto.playMode ?? "once",
       duration: roundEffectPlacement(dto.duration ?? 0),
       // 默认人物上方（#1736 之前「区域」类默认 under；现在层级一律手选）
-      layer: dto.layer ?? SKILL_EFFECT_DEFAULT_LAYER,
-      offsets: serializeSkillEffectOffsets(dto.offsets),
+      layer: dto.layer ?? EFFECT_DEFAULT_LAYER,
+      offsets: serializeEffectOffsets(dto.offsets),
       scale: roundEffectPlacement(dto.scale ?? 1),
       note: dto.note ?? "",
       updated_at: Date.now(),
     });
-    return SkillEffectDto.from(this.requireSkillEffect(id), 0);
+    return EffectDto.from(this.requireEffect(id), 0);
   }
 
-  updateSkillEffect(id: number, dto: UpdateSkillEffectDto): SkillEffectDto {
-    const existing = this.requireSkillEffect(id);
-    const next: SkillEffectRow = { ...existing };
+  updateEffect(id: number, dto: UpdateEffectDto): EffectDto {
+    const existing = this.requireEffect(id);
+    const next: EffectRow = { ...existing };
     if (dto.resource !== undefined) {
-      const problem = skillEffectResourceProblem(dto.resource);
+      const problem = effectResourceProblem(dto.resource);
       if (problem) throw new BizException(BizCode.PARAM_INVALID, problem);
       next.resource = dto.resource.trim();
     }
     if (dto.name !== undefined) next.name = dto.name.trim() || existing.name;
     if (dto.action !== undefined) {
       // 空串是合法值（= 整包播），所以不能像 resource 那样「空就保留旧值」
-      const action = normalizeSkillEffectAction(dto.action);
-      const actionProblem = skillEffectActionProblem(action);
+      const action = normalizeEffectAction(dto.action);
+      const actionProblem = effectActionProblem(action);
       if (actionProblem) throw new BizException(BizCode.PARAM_INVALID, actionProblem);
       next.action = action;
     }
     if (dto.playMode !== undefined) next.play_mode = dto.playMode;
     if (dto.duration !== undefined) next.duration = roundEffectPlacement(dto.duration);
     if (dto.layer !== undefined) next.layer = dto.layer;
-    if (dto.offsets !== undefined) next.offsets = serializeSkillEffectOffsets(dto.offsets);
+    if (dto.offsets !== undefined) next.offsets = serializeEffectOffsets(dto.offsets);
     if (dto.scale !== undefined) next.scale = roundEffectPlacement(dto.scale);
     if (dto.note !== undefined) next.note = dto.note;
     next.updated_at = Date.now();
-    this.skillEffectsRepo.update(next);
-    return SkillEffectDto.from(this.requireSkillEffect(id), this.skillEffectsRepo.countReferences(id));
+    this.effectsRepo.update(next);
+    return EffectDto.from(this.requireEffect(id), this.effectsRepo.countReferences(id));
   }
 
   /**
@@ -2615,11 +2626,13 @@ export class GameConfigService {
    * id，客户端表现为「这个技能的特效突然没了」，且没有任何报错 —— 与 NPC / 地图的
    * 「被引用中拒删」同一纪律。
    */
-  deleteSkillEffect(id: number): SkillEffectDeletedDto {
-    this.requireSkillEffect(id);
-    const refs = this.skillEffectsRepo.referencingSkills(id);
-    const statusRefs = this.skillEffectsRepo.referencingStatuses(id);
-    if (refs.length > 0 || statusRefs.length > 0) {
+  deleteEffect(id: number): EffectDeletedDto {
+    this.requireEffect(id);
+    const refs = this.effectsRepo.referencingSkills(id);
+    const statusRefs = this.effectsRepo.referencingStatuses(id);
+    // 贵族档真关联（#1957）：仍被某档自动获得特效引用时同样拒删
+    const nobleRefs = this.nobles.findByEffectId(id);
+    if (refs.length > 0 || statusRefs.length > 0 || nobleRefs.length > 0) {
       const names = [
         // 技能侧要标出是哪一栏（#1752 起同一技能有两处引用），否则运营只看到
         // 「技能 1000 在引用」，把动作伴随那栏取消掉后仍然删不掉
@@ -2628,15 +2641,16 @@ export class GameConfigService {
             `技能 ${row.id}${row.label ? ` ${row.label}` : ""}（${row.slot === "target" ? "目标伴随" : "动作伴随"}）`,
         ),
         ...statusRefs.map((row) => `状态 ${row.id}${row.label ? ` ${row.label}` : ""}`),
+        ...nobleRefs.map((row) => `贵族档 ${row.id}${row.label ? ` ${row.label}` : ""}（自动获得特效）`),
       ].join("、");
       // 409（不是 400）：与 MONSTER_IN_USE / MAP_IN_USE 同一口径 —— 请求本身没错，
       // 是「这东西还在被用」。前端据此能把它和「填错了」区分开
       throw BizException.conflict(
         BizCode.SKILL_EFFECT_IN_USE,
-        `特效 #${id} 仍被 ${refs.length + statusRefs.length} 处引用（${names}），先取消引用再删`,
+        `特效 #${id} 仍被 ${refs.length + statusRefs.length + nobleRefs.length} 处引用（${names}），先取消引用再删`,
       );
     }
-    this.skillEffectsRepo.remove(id);
+    this.effectsRepo.remove(id);
     return { id, deleted: true };
   }
 
@@ -2646,16 +2660,16 @@ export class GameConfigService {
    * 记录本身没有类别（#1736），所以这里只查存在性 —— 任意特效都能挂到任意技能上，
    * 「往哪摆、怎么演」全由记录自己的配置决定。
    */
-  private skillEffectValue(id: number): number {
+  private effectValue(id: number): number {
     if (!id) return 0;
-    const row = this.skillEffectsRepo.findById(id);
+    const row = this.effectsRepo.findById(id);
     if (!row) throw new BizException(BizCode.PARAM_INVALID, `技能特效 #${id} 不存在`);
     return id;
   }
 
   /** 技能槽位展开用：一次读全表（列表 / 快照都走它，避免 N+1） */
-  private skillEffectsMap(): Map<number, SkillEffectDto> {
-    return new Map(this.skillEffectsRepo.listAll().map((row) => [row.id, SkillEffectDto.from(row)]));
+  private effectsMap(): Map<number, EffectDto> {
+    return new Map(this.effectsRepo.listAll().map((row) => [row.id, EffectDto.from(row)]));
   }
 
   /**
@@ -2673,8 +2687,8 @@ export class GameConfigService {
   }
 
   /** 技能特效记录（不存在 → 404；可增删的表，两个人同时编辑会撞到） */
-  private requireSkillEffect(id: number): SkillEffectRow {
-    const row = this.skillEffectsRepo.findById(id);
+  private requireEffect(id: number): EffectRow {
+    const row = this.effectsRepo.findById(id);
     if (!row) throw BizException.notFound(BizCode.SKILL_EFFECT_NOT_FOUND, `技能特效 #${id} 不存在`);
     return row;
   }
@@ -2732,7 +2746,7 @@ export class GameConfigService {
     const rows = this.statusesRepo.list(options);
     const total = this.statusesRepo.count(options);
     // 身上特效（#1685）：一次读全表再把 id 展开成记录，避免逐行回查
-    const effectsById = this.skillEffectsMap();
+    const effectsById = this.effectsMap();
     return {
       list: rows.map((row) => StatusDto.from(row, effectsById)),
       total,
@@ -2760,7 +2774,7 @@ export class GameConfigService {
     // 状态的倍率 / 控制标记从 #822 起进了结算层（`runtime-config-cache` 的 statusOf）——
     // 不重装就是「管理端改了倍率、服务端还按老值算面板」，而且没有任何报错
     this.touchRuntime();
-    return StatusDto.from(this.requireStatus(id), this.skillEffectsMap());
+    return StatusDto.from(this.requireStatus(id), this.effectsMap());
   }
 
   /**
@@ -2801,7 +2815,7 @@ export class GameConfigService {
     };
     this.statusesRepo.insert(row);
     this.touchRuntime();
-    return StatusDto.from(this.requireStatus(dto.id), this.skillEffectsMap());
+    return StatusDto.from(this.requireStatus(dto.id), this.effectsMap());
   }
 
   /**
@@ -2857,7 +2871,7 @@ export class GameConfigService {
   private statusEffectIdValue(id: number): number {
     const value = Math.floor(Number(id) || 0);
     if (value <= 0) return 0;
-    if (!this.skillEffectsRepo.findById(value)) {
+    if (!this.effectsRepo.findById(value)) {
       throw new BizException(BizCode.PARAM_INVALID, `技能特效 #${value} 不存在`);
     }
     return value;
@@ -3519,11 +3533,18 @@ export class GameConfigService {
     };
     const rows = this.nobles.list(options);
     const total = this.nobles.count(options);
-    return { list: rows.map(NobleDto.from), total, page: options.page, size: options.size };
+    return {
+      list: rows.map((row) => NobleDto.from(row, this.nobleTitleMap(), this.effectsMap())),
+      total,
+      page: options.page,
+      size: options.size,
+    };
   }
 
   createNoble(dto: CreateNobleDto): NobleDto {
     this.assertNobleStatusIds(dto.statusIds);
+    if (dto.titleId) this.assertNobleTitleId(dto.titleId);
+    if (dto.effectId) this.assertNobleEffectId(dto.effectId);
     const row: NobleRow = {
       id: this.nobles.nextId(),
       label: dto.label,
@@ -3531,20 +3552,22 @@ export class GameConfigService {
       icon: dto.icon ?? "",
       threshold: dto.threshold,
       status_ids: serializeNobleStatusIds(dto.statusIds),
-      discount: dto.discount ?? "",
-      title_privilege: serializeNoblePrivilege(dto.titlePrivilege),
-      effect_privilege: serializeNoblePrivilege(dto.effectPrivilege),
+      discount: parseNobleDiscount(dto.discount ?? 0),
+      title_id: dto.titleId ?? 0,
+      effect_id: dto.effectId ?? 0,
       updated_at: Date.now(),
     };
     this.nobles.insert(row);
     // 贵族判定直读库、不进缓存；仍走一次全量重装，让状态定义与版本链保持一致
     this.touchRuntime();
-    return NobleDto.from(this.requireNoble(row.id));
+    return NobleDto.from(this.requireNoble(row.id), this.nobleTitleMap(), this.effectsMap());
   }
 
   updateNoble(id: number, dto: UpdateNobleDto): NobleDto {
     const existing = this.requireNoble(id);
     if (dto.statusIds !== undefined) this.assertNobleStatusIds(dto.statusIds);
+    if (dto.titleId !== undefined && dto.titleId) this.assertNobleTitleId(dto.titleId);
+    if (dto.effectId !== undefined && dto.effectId) this.assertNobleEffectId(dto.effectId);
     const next: NobleRow = {
       ...existing,
       label: dto.label ?? existing.label,
@@ -3553,15 +3576,14 @@ export class GameConfigService {
       threshold: dto.threshold ?? existing.threshold,
       // 传了就是整份替换（去重 + 截断由序列化函数统一做）
       status_ids: dto.statusIds !== undefined ? serializeNobleStatusIds(dto.statusIds) : existing.status_ids,
-      discount: dto.discount !== undefined ? dto.discount : existing.discount,
-      // 特权卡传了就是整份替换（空对象 = 清空这一项，序列化后落空串）
-      title_privilege: dto.titlePrivilege !== undefined ? serializeNoblePrivilege(dto.titlePrivilege) : existing.title_privilege,
-      effect_privilege: dto.effectPrivilege !== undefined ? serializeNoblePrivilege(dto.effectPrivilege) : existing.effect_privilege,
+      discount: dto.discount !== undefined ? parseNobleDiscount(dto.discount) : existing.discount,
+      title_id: dto.titleId !== undefined ? dto.titleId : existing.title_id,
+      effect_id: dto.effectId !== undefined ? dto.effectId : existing.effect_id,
       updated_at: Date.now(),
     };
     this.nobles.update(next);
     this.touchRuntime();
-    return NobleDto.from(this.requireNoble(id));
+    return NobleDto.from(this.requireNoble(id), this.nobleTitleMap(), this.effectsMap());
   }
 
   removeNoble(id: number): RemoveNobleResultDto {
@@ -3594,6 +3616,25 @@ export class GameConfigService {
         );
       }
     }
+  }
+
+  /** 贵族真关联的称号必须存在（#1957）：挂一个查不到的 id 等于「配了但拿不到」 */
+  private assertNobleTitleId(titleId: number): void {
+    if (!this.titles.findById(titleId)) {
+      throw BizException.conflict(BizCode.NOBLE_STATUS_INVALID, `称号 #${titleId} 不存在 —— 贵族等级只能关联已有称号`);
+    }
+  }
+
+  /** 贵族真关联的特效必须存在（#1957）：与技能伴随特效同一套存在性校验 */
+  private assertNobleEffectId(effectId: number): void {
+    this.effectValue(effectId);
+  }
+
+  /** 贵族 DTO 展开关联称号用：一次读全量建 Map（称号是百行级小表，代价可忽略） */
+  private nobleTitleMap(): Map<number, TitleDto> {
+    return new Map(
+      this.titles.list({ page: 1, size: 1_000_000 }).map((row) => [row.id, TitleDto.from(row)]),
+    );
   }
 
   //#endregion
