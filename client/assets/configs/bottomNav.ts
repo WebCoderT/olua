@@ -7,7 +7,8 @@
  *
  * 外观是新稿（04-hud）的**矢量底板按钮**（玻璃底板 + 功能名 + 快捷键字母），
  * 不再使用带烙字的图标图（原 `ui/nav/*.png` 已删）。
- * 快捷键不只显示：BottomNavButton 会按 `shortcutKey` 监听全局键盘（见其文件头说明）。
+ * #1949 起六颗功能入口**不再有字母快捷键**：`shortcutKey` 只保留给设置按钮的 "ESC" 字样，
+ * 字母键会与全局快捷键（M=/）打架，BottomNavButton 也不再解析字母。
  *
  * **顺序对齐 04-hud 稿**：角色 / 背包 / 技能 / 组队 / 好友 / 商城，最后单独一颗「设置」
  * （稿把它放在第二条竖分隔线之后，客户端目前没有设置弹窗 → 先按 comingSoon 占位，
@@ -22,7 +23,7 @@ export interface BottomNavItem {
   label: string;
   /** 解锁等级（角色等级低于该值时按钮灰显、点击只提示所需等级） */
   openLevel: number;
-  /** 显示在按钮上的快捷键名（字母 = 对应键盘按键；同时是真实快捷键，见 BottomNavButton） */
+  /** 按钮上的快捷键字样（#1949：功能入口已清空，只有设置保留 "ESC" 提示；不驱动监听） */
   shortcutKey: string;
   /**
    * 功能是否还没做（入口先放出来占位）
@@ -35,12 +36,12 @@ export interface BottomNavItem {
 }
 
 export const bottomNavItems: BottomNavItem[] = [
-  { key: "role", label: "角色", openLevel: 1, shortcutKey: "C", comingSoon: false },
-  { key: "bag", label: "背包", openLevel: 1, shortcutKey: "B", comingSoon: false },
-  { key: "skill", label: "技能", openLevel: 1, shortcutKey: "K", comingSoon: false },
-  { key: "group", label: "组队", openLevel: 10, shortcutKey: "G", comingSoon: false },
-  { key: "friend", label: "好友", openLevel: 10, shortcutKey: "F", comingSoon: false },
-  { key: "mall", label: "商城", openLevel: 1, shortcutKey: "M", comingSoon: false },
+  { key: "role", label: "角色", openLevel: 1, shortcutKey: "", comingSoon: false },
+  { key: "bag", label: "背包", openLevel: 1, shortcutKey: "", comingSoon: false },
+  { key: "skill", label: "技能", openLevel: 1, shortcutKey: "", comingSoon: false },
+  { key: "group", label: "组队", openLevel: 10, shortcutKey: "", comingSoon: false },
+  { key: "friend", label: "好友", openLevel: 10, shortcutKey: "", comingSoon: false },
+  { key: "mall", label: "商城", openLevel: 1, shortcutKey: "", comingSoon: false },
   /**
    * 稿的「设置」：独立一颗（第二条竖分隔线之后）；打开设置弹窗（选择角色 / 退出登录，稿 21-settings）。
    * 「抽奖」不在导航里：#1837 稿把它挪进小地图上方的活动条（SmallMap 接 LotteryDialog）
