@@ -61,6 +61,10 @@ const checks = [
   ["map_entry_mail", undefined, "消息中心"],
   ["map_entry_config", undefined, "设置"],
   ["map_entry_sound", undefined, "声音"],
+  // #1953 全局声音开关（小地图声音按钮 + 登录页共用）
+  ["map_entry_sound_off", undefined, "静音"],
+  ["sound_on_tip", undefined, "声音已开启"],
+  ["sound_off_tip", undefined, "声音已关闭"],
 ];
 
 let bad = 0;

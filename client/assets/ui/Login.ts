@@ -168,9 +168,6 @@ export class Login extends Component {
   private rememberChecked = false;
   /** 密码显隐：当前状态 */
   private passwordVisible = false;
-  /** 背景音开关状态 */
-  private muted = false;
-
   start() {
     // 公告提醒弹窗本体 prefab（#1578）：本场景自己注入（Game 不在场）
     AnnouncementNoticeBody.setPrefab(this.announcementNoticePrefab);
@@ -187,6 +184,9 @@ export class Login extends Component {
     // 登录场景背景音（#683）：配置来自公开接口 `GET /game-config/audio`（登录页没有玩家令牌，
     // 快照拉不到），`play` 内部先补配置再播，所以这里不用 await —— 背景音晚半秒起来比登录页
     // 晚半秒出现好。已登录走上面的分支，不会响。
+    // #1953：声音开关是全局本机偏好，prefab 烘的是「开」态图标；上次关着时这里要把图标换回来。
+    // `play` 内部有同一条闸门，关着自然不出声，不用在这里另判一遍。
+    if (!SoundManager.isEnabled()) this.swapIcon(this.musicIconNode, loginLayout.topbar.music.iconOff);
     void SoundManager.play("login_bgm");
     this.configureInputs();
     this.wireClicks();
@@ -309,13 +309,18 @@ export class Login extends Component {
     this.swapIcon(this.rememberCheckboxNode, this.rememberChecked ? checkbox.iconChecked : checkbox.icon);
   }
 
-  /** 背景音开关：只管登录页这一首背景音（静音 = 停，恢复 = 重播） */
+  /**
+   * 背景音开关（#1953：与小地图「声音」按钮共用一条全局真相）
+   *
+   * 关：`SoundManager.setEnabled(false)` 自己停掉正在播的登录曲；
+   * 开：闸门解除但不会补播，所以这里显式再起一次本场景的背景音。
+   * 图标与提示都按翻转后的状态走，不再有只属于本页的 `muted`。
+   */
   private toggleMusic(): void {
-    this.muted = !this.muted;
-    if (this.muted) SoundManager.stopMusic();
-    else void SoundManager.play("login_bgm");
-    this.swapIcon(this.musicIconNode, this.muted ? loginLayout.topbar.music.iconOff : loginLayout.topbar.music.icon);
-    GameUiHelper.createTip(this.muted ? "login_music_off_tip" : "login_music_on_tip");
+    const enabled = SoundManager.toggleEnabled();
+    if (enabled) void SoundManager.play("login_bgm");
+    this.swapIcon(this.musicIconNode, enabled ? loginLayout.topbar.music.icon : loginLayout.topbar.music.iconOff);
+    GameUiHelper.createTip(enabled ? "login_music_on_tip" : "login_music_off_tip");
   }
 
   /** 两态换图：加载目标 PNG 后替换 spriteFrame（加载失败保持原图，不闪白） */
