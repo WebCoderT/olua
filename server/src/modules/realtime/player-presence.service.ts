@@ -4,12 +4,28 @@ import { GuildRepository } from "../../database/repositories/guild.repository";
 import { RolePositionRepository } from "../../database/repositories/role-position.repository";
 import { roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
 import { MapService } from "../map/map.service";
+import { RoleStatusService } from "../roles/role-status.service";
 import { RolesService } from "../roles/roles.service";
 import { MovementGuardService, MovementRejectReason } from "./movement-guard.service";
 import { AoiService } from "./aoi.service";
 import { PUBLIC_SLOT, roomKey, splitRoomKey } from "../../common/utils/room-key.util";
 import type { RoomRef } from "../../common/utils/room-key.util";
 import type { RealtimePlayerAction, RealtimePlayerAppearance, RealtimePlayerEntry } from "./realtime.protocol";
+
+/**
+ * 客户端 8 向枚举的合法值（#1978）：与客户端 `DIRECTION`（types/animation）逐一同形。
+ * `pos` 帧的 `dir` 不在名单里的一律按空串收 —— 坏值不该变成广播出去的「假朝向」。
+ */
+const PLAYER_DIRECTIONS: readonly string[] = [
+  "up",
+  "right_up",
+  "right",
+  "right_down",
+  "down",
+  "left_down",
+  "left",
+  "left_up",
+];
 
 /**
  * 一名在线玩家的在场信息（#324：玩家互见的数据源）
@@ -30,6 +46,12 @@ interface PresenceEntry {
   maxHp: number;
   /** 上报时刻是否在移动（客户端自报） */
   moving: boolean;
+  /**
+   * 上报时刻的朝向（#1978：客户端 `pos` 帧自报的 8 向枚举串；空串 = 旧客户端没带）
+   *
+   * 朝向是上报者声明的意图，随广播条目 `d` 原样转发 —— 观看者不再各自从位移差量猜。
+   */
+  dir: string;
   updatedAt: number;
   /** 角色 id（#389：社交关系按角色记，首见时定下，角色换了连接也换了） */
   roleId: string;
@@ -58,6 +80,8 @@ interface PresenceEntry {
   sentX: number;
   sentY: number;
   sentMoving: boolean;
+  /** 上次广播出去的朝向（#1978：转向也是增量判据，站着转身也要发） */
+  sentDir: string;
   sentHp: number;
   sentMaxHp: number;
   /**
@@ -213,6 +237,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
   constructor(
     private readonly config: ConfigService,
     private readonly roles: RolesService,
+    private readonly roleStatuses: RoleStatusService,
     private readonly guilds: GuildRepository,
     private readonly positions: RolePositionRepository,
     private readonly guard: MovementGuardService,
@@ -271,7 +296,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
    * 变 >0）、突进技能（施法帧带落点 → `noteDisplacement` 给额度）。hp 只夹有限与非负（上限不夹：maxHp 懒刷新有滞后，
    * 夹上限会把刚升级玩家的合理血量抹成旧分母）。
    */
-  updatePosition(accountId: string, username: string, zoneId: number, mapId: string, x: number, y: number, hp: number, moving: boolean): void {
+  updatePosition(accountId: string, username: string, zoneId: number, mapId: string, x: number, y: number, hp: number, moving: boolean, dir = ""): void {
     const existed = this.entries.get(accountId);
     if (!existed) {
       // 首帧也要对齐「服务端记的位置」（#861）：条目过期（几秒不报）之后再来一帧伪造的图，
@@ -302,12 +327,13 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
         hp,
         maxHp,
         moving,
+        dir: this.sanitizeDir(dir),
         updatedAt: now,
         roleId,
         guildId: guild.guildId,
         guildName: guild.guildName,
         partyId: this.partyOfRole?.(roleId) ?? "",
-        appearance: this.readAppearance(role),
+        appearance: this.readAppearance(role, roleId),
         appearanceAt: now,
         sentAppearance: "",
         sentGuild: "",
@@ -315,6 +341,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
         sentX: NaN,
         sentY: NaN,
         sentMoving: !moving,
+        sentDir: "",
         sentHp: -1,
         sentMaxHp: -1,
         trustedX: x,
@@ -353,6 +380,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
     }
     existed.hp = Number.isFinite(hp) ? Math.max(0, hp) : 0;
     existed.moving = moving;
+    existed.dir = this.sanitizeDir(dir);
     // 外观 + 血条分母懒刷新（#383）：换装是低频事件，不值得每个 pos 帧查一次库（roles.online 是 DB 读）。
     // 分母顺带对齐的理由：换装 / 升级 / 晋升都会改 maxHp，而它只在首见时算过一次 ——
     // 不同步的话「换了新衣服，别人看到你的血条分母还是旧的」（最多迟一个刷新间隔）
@@ -360,7 +388,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
     // 而「同帮的人名字是蓝的」判定要靠他这一份 guildId —— 不刷新就永远停在他首见时的帮会。
     if (existed.updatedAt - existed.appearanceAt > this.appearanceRefreshMs()) {
       const role = this.roles.online(accountId);
-      existed.appearance = this.readAppearance(role);
+      existed.appearance = this.readAppearance(role, role?.id ?? existed.roleId);
       const summary = role ? summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data)) : null;
       existed.maxHp = summary && summary.maxHp > 0 ? summary.maxHp : Math.max(1, existed.hp);
       const guild = this.readGuild(role?.id ?? existed.roleId);
@@ -763,7 +791,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
         continue;
       }
       const moved = entry.x !== entry.sentX || entry.y !== entry.sentY;
-      const turned = entry.moving !== entry.sentMoving;
+      const turned = entry.moving !== entry.sentMoving || entry.dir !== entry.sentDir;
       const hurt = entry.hp !== entry.sentHp;
       // 换装也要广播（#383）：原地站着不动换一身衣服，坐标 / 血量 / 移动标记全没变，
       // 不带这条判据别人就得等他动一下才看得见新外观
@@ -787,6 +815,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       entry.sentX = entry.x;
       entry.sentY = entry.y;
       entry.sentMoving = entry.moving;
+      entry.sentDir = entry.dir;
       entry.sentHp = entry.hp;
       entry.sentMaxHp = entry.maxHp;
       entry.sentAppearance = this.appearanceKey(entry.appearance);
@@ -916,8 +945,10 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       hp: entry.hp,
       m: entry.maxHp,
       mv: entry.moving,
+      // 朝向原样转发（#1978）：上报者声明「我面对哪」，观看者照着播
+      d: entry.dir,
       // 复制一份再发：在场表里的那份会被下一次懒刷新整份替换，别让广播出去的对象跟着变
-      ap: { ...entry.appearance },
+      ap: { ...entry.appearance, st: [...entry.appearance.st] },
     };
   }
 
@@ -969,12 +1000,20 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
-   * 从在线角色数据里取出外观（#383）
+   * 从在线角色数据里取出外观（#383；#1978 扩展到全部「别人看得见的外显」）
    *
    * `data` 是不透明文档（客户端 entities/Role 的 JSON 快照，历史形状不一定听话），
-   * 这里逐个收窄：类型不对一律回落默认值 —— 一个人的外观字段脏了不该让整帧广播失败。
+   * 读的时候逐项验形状 —— 外观不该因为存档形状而变成光着身子。`RoleDto.from` 已经把
+   * 贵族三件套（nobleGrantOf，#1957）注入 `data`，所以 `ne` 直接从 `data.nobleEffect` 取。
+   *
+   * `st` 是角色此刻生效中的状态 id（`RoleStatusService.snapshotOf`，含贵族特权虚拟状态）：
+   * 客户端按 id 查自己的状态配置拿身上特效与图标语义，与主角 `applyFromServer` 同一份数据源。
+   * 只在首见 / 懒刷新时调用（快照有读库 + 过期清理），不随 4Hz 的 pos 帧跑。
    */
-  private readAppearance(role: { data?: Record<string, unknown> } | null): RealtimePlayerAppearance {
+  private readAppearance(
+    role: { data?: Record<string, unknown> } | null,
+    roleId: string,
+  ): RealtimePlayerAppearance {
     const data = (role?.data ?? {}) as Record<string, unknown>;
     const equipments = (data.equipments ?? {}) as Record<string, unknown>;
     // 槽位值（#816 起是 `{ id }` 对象；迁移前的老档是裸 id —— 这里两种都收，
@@ -986,18 +1025,47 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
     };
     // 性别：客户端 SEX 是字符串枚举（"1" 男 / "2" 女），但历史存档里也见过数字 —— 两种都收
     const sex = data.sex;
+    // 佩戴称号 / 军衔：缺键或坏值一律回落 0（未佩戴 / 未授衔），外观不该被坏档卡死
+    const tierOf = (value: unknown): number =>
+      typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+    // 贵族常驻特效记录（#1957 nobleGrantOf 注入）：形状对才带 —— 资源空串的记录客户端播不出来
+    const noble = (data.nobleEffect ?? null) as Record<string, unknown> | null;
+    const nobleRecord =
+      noble && typeof noble === "object" && typeof noble.resource === "string" && noble.resource
+        ? {
+            id: Math.max(0, Math.floor(Number(noble.id) || 0)),
+            name: typeof noble.name === "string" ? noble.name : "",
+            resource: noble.resource,
+            action: typeof noble.action === "string" ? noble.action : "",
+            playMode: typeof noble.playMode === "string" ? noble.playMode : "loop",
+            duration: Math.max(0, Number(noble.duration) || 0),
+            layer: noble.layer === "under" ? "under" : "over",
+            offsets: Array.isArray(noble.offsets) ? (noble.offsets as Array<{ x?: number; y?: number }>) : [],
+            scale: Math.max(0, Number(noble.scale) || 1),
+          }
+        : null;
     return {
       sx: typeof sex === "string" ? sex : typeof sex === "number" ? String(sex) : "1",
       c: wornId("cloth"),
       w: wornId("weapon"),
       // 时装历史形状是 number（从没人写过），只认字符串；数字一律当没穿
       f: typeof data.fashionCloth === "string" ? data.fashionCloth : "",
+      ti: tierOf(data.titleWorn),
+      rk: tierOf(data.rank),
+      ne: nobleRecord,
+      st: roleId ? this.roleStatuses.snapshotOf(roleId).map((entry) => entry.id) : [],
     };
   }
 
-  /** 外观比较键（增量广播判据：四个字段拼一串，字符串比较比逐字段比省事） */
+  /** 朝向白名单（#1978）：不在客户端 8 向枚举里的一律按空串（观看者回落差量自算） */
+  private sanitizeDir(dir: string): string {
+    return PLAYER_DIRECTIONS.includes(dir) ? dir : "";
+  }
+
+  /** 外观比较键（增量广播判据：全部外显字段拼一串 —— 换称号 / 授衔 / 挂状态也是「换外观」） */
   private appearanceKey(appearance: RealtimePlayerAppearance): string {
-    return `${appearance.sx}|${appearance.c}|${appearance.w}|${appearance.f}`;
+    const noble = appearance.ne ? `${appearance.ne.id}|${appearance.ne.resource}|${appearance.ne.playMode}` : "-";
+    return `${appearance.sx}|${appearance.c}|${appearance.w}|${appearance.f}|${appearance.ti}|${appearance.rk}|${noble}|${appearance.st.join(",")}`;
   }
 
   private usernameOf(accountId: string): string {

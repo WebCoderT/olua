@@ -62,6 +62,7 @@
     "test:e2e:red-packet": "node --disable-warning=ExperimentalWarning test/e2e-red-packet.cjs",
     "test:e2e:noble": "node --disable-warning=ExperimentalWarning test/e2e-noble.cjs",
     "test:e2e:position-restore": "node --disable-warning=ExperimentalWarning test/e2e-position-restore.cjs",
+    "test:e2e:presence-appearance": "node --disable-warning=ExperimentalWarning test/e2e-player-presence-appearance.cjs",
     "test:e2e:lottery": "node --disable-warning=ExperimentalWarning test/e2e-lottery.cjs",
     "test:e2e:announcement-playback": "node --disable-warning=ExperimentalWarning test/e2e-announcement-playback.cjs"
   },

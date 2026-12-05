@@ -121,6 +121,7 @@ const ALLOWED_EDGES = [
   // 只有类型与两个纯函数（行 ↔ 对象、快照投影）—— 活的生命周期仍在 world 域，realtime 只消费
   { from: "modules/realtime", to: "modules/world/world-monster.ts", why: "怪物实例类型与快照投影（#809）" },
   { from: "modules/realtime", to: "modules/roles/roles.service.ts", why: "结算读写存档走存档服务" },
+  { from: "modules/realtime", to: "modules/roles/role-status.service.ts", why: "互见外观带生效状态清单（snapshotOf，#1978；RolesModule 已 export，非新装配）" },
   { from: "modules/realtime", to: "modules/roles/role-data.util.ts", why: "roleUpdate 组帧解码存档（#541）" },
   // 掉落溯源（#789）：账本里的 `BagOrigin` 就是背包格子 `BagCell.from` 的形状，只能有一份 ——
   // 结算侧照抄存档域的格子合约（只 import type，不调它的函数），免得两端各写一个字段名

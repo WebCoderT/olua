@@ -1286,7 +1286,9 @@ export class Game extends Component {
     const moving = this.lastReportedPosition === null ||
       Math.hypot(position.x - this.lastReportedPosition.x, position.y - this.lastReportedPosition.y) > 0.5;
     this.lastReportedPosition = { x: position.x, y: position.y };
-    CombatChannel.sendPosition(role.onMap, position.x, position.y, role.hp, moving);
+    // 朝向一并上报（#1978）：方向是上报者声明的意图，别人屏幕上照着播 ——
+    // 不再让每个观看者从快照差量各自反推（斜向分量 / 静止瞬间各自猜出不同方向）
+    CombatChannel.sendPosition(role.onMap, position.x, position.y, role.hp, moving, this.roleDisplay?.facing ?? "");
   }
 
   //#region 死亡与复活

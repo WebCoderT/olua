@@ -5,6 +5,7 @@ import { RELATION, RelationKind, getRelationColor, resolveRelation } from "../..
 import { ACTION, DIRECTION } from "../../types/animation";
 import { SEX } from "../../types/role";
 import { findSkillConfig } from "../../configs/skill";
+import { statuses, toSkillEffect } from "../../configs/game-config";
 import RoleAppearance, { RoleOutSource } from "../components/role/RoleAppearance";
 import EffectManager from "./EffectManager";
 import LayerManager from "./LayerManager";
@@ -13,18 +14,32 @@ import GameUiHelper from "../helpers/GameUiHelper";
 import UiHelper from "../helpers/UiHelper";
 import { ROLE_NAME_STYLE } from "../helpers/parts/role-parts";
 import { getDirectionByVector } from "../utils/battle/BattleMath";
+import { getDirectionIndex } from "../../configs/animation";
 import NetDiagnostics from "../utils/net/NetDiagnostics";
 import ServerClock from "../utils/net/ServerClock";
 import SocialStore from "./SocialStore";
 import PartyStore from "./PartyStore";
 import SnapshotInterpolator from "./SnapshotInterpolator";
-import type { PlayerActionEntry, PlayerAppearance, PlayerEntry, PlayersFrame } from "../utils/net/CombatChannel";
+import StatusEffectLayer from "./StatusEffectLayer";
+import type { NobleEffectLike, PlayerActionEntry, PlayerAppearance, PlayerEntry, PlayersFrame } from "../utils/net/CombatChannel";
 
 /**
  * 互见帧没带外观时的兜底（#383）：旧服务端不发 appearance 字段，
  * 按「男性、没穿没拿」拼一个 —— 至少是一具完整身体，不是空白
  */
-const DEFAULT_APPEARANCE: PlayerAppearance = { sx: SEX.BOY, c: "", w: "", f: "" };
+const DEFAULT_APPEARANCE: PlayerAppearance = { sx: SEX.BOY, c: "", w: "", f: "", ti: 0, rk: 0, ne: null, st: [] };
+
+/** 远端玩家贵族常驻特效的保留槽位（与主角 StatusManager 的保留键同款式） */
+const NOBLE_SLOT = "__noble_effect";
+
+/**
+ * 单个远端视图的身上特效上限（#1978 护栏）
+ *
+ * 状态清单来自服务端（快照 + 贵族虚拟状态），正常玩法远到不了这个数；封顶是为了
+ * 「一个客户端被塞了一屏特效」这种极端情况不至于把渲染拖死 —— 超出的状态照常算，
+ * 只是身上不播。上限取一个「同一角色身上可见特效」的合理上界。
+ */
+const MAX_REMOTE_EFFECTS = 8;
 
 /**
  * 互见帧的外观 -> RoleAppearance 的装配数据
@@ -89,10 +104,21 @@ interface OtherPlayerView {
   positions: SnapshotInterpolator;
   hp: number;
   maxHp: number;
-  /** 当前朝向（按这一帧的实际位移算，位移为 0 时保持不动） */
+  /**
+   * 广播帧声明的朝向（#1978：`d` 字段，上报者的意图）
+   *
+   * 非空时**优先于位移差量**：差量是观看者各自的猜测，斜向分量 / 静止瞬间都会猜歪；
+   * 空串 = 旧服务端没带，回落差量自算（老行为）。
+   */
+  netDir: string;
+  /** 当前朝向（广播方向优先；差量兜底） */
   direction: DIRECTION;
   /** 当前动作（走 / 站） */
   action: ACTION;
+  /** 身上特效挂载层（#1978：与主角 StatusManager 同一份装载 / 跟随 / 朝向代码） */
+  effects: StatusEffectLayer;
+  /** 当前身上特效对应的状态 id（差集算增删） */
+  statusIds: string[];
 }
 
 /** 附近列表的一行（社交面板「附近」页用；数据源是当前互见帧的内存态） */
@@ -283,9 +309,16 @@ export default class OtherPlayerManager {
       }
       if (dx !== 0 || dy !== 0) view.node.setPosition(sampled.x, sampled.y, current.z);
       let changed = false;
-      // 朝向跟着**这一帧真的动了多少**走：站着不动时位移为 0，保持上一次朝向 ——
+      // 朝向（#1978）：广播声明优先 —— 上报者自己说面对哪，各观看者看到的是同一个方向；
+      // 空串（旧服务端）才回落差量自算：跟着**这一帧真的动了多少**走，站着不动保持不动 ——
       // 旧口径拿「到目标的剩余差量」定朝向，追上之后会剩几像素的残差把人转得乱转
-      if (Math.abs(dx) + Math.abs(dy) > 0.5) {
+      if (view.netDir) {
+        const direction = view.netDir as DIRECTION;
+        if (direction !== view.direction) {
+          view.direction = direction;
+          changed = true;
+        }
+      } else if (Math.abs(dx) + Math.abs(dy) > 0.5) {
         const direction = getDirectionByVector(new Vec2(dx, dy));
         if (direction !== view.direction) {
           view.direction = direction;
@@ -301,6 +334,8 @@ export default class OtherPlayerManager {
       }
       // 只在真的变了才切：play 里的 crossFade 会把动画从头重启，每帧调等于永远停在第一帧
       if (changed) view.appearance.play(view.action, view.direction);
+      // 身上特效跟随（挂点按当前朝向取 8 向偏移，与主角同一份代码）
+      view.effects.tick();
     }
     NetDiagnostics.noteInterpolation(maxLag);
   }
@@ -343,13 +378,15 @@ export default class OtherPlayerManager {
       }
       this.refreshRelation(view);
     }
+    // 广播方向（#1978）：上报者声明的意图，tick 里优先于位移差量
+    view.netDir = typeof entry.d === "string" ? entry.d : "";
     const appearance = entry.ap ?? DEFAULT_APPEARANCE;
     const key = appearanceKey(appearance);
     if (key !== view.appearanceKey) {
-      // 换装（#383）：按新外观重新装配，动作 / 朝向沿用当前值 —— 不打断正在走的人
+      // 换装 / 换外显（#383，#1978 扩到名牌 / 军衔 / 特效 / 状态）：整份重新装配，
+      // 动作 / 朝向沿用当前值 —— 不打断正在走的人
       view.appearanceKey = key;
-      view.source = toOutSource(appearance);
-      view.appearance.updateOutShow(view.source, view.action, view.direction);
+      this.applyAppearance(view, appearance);
     }
     if (view.hp !== entry.hp || view.maxHp !== entry.m) {
       view.hp = entry.hp;
@@ -362,6 +399,8 @@ export default class OtherPlayerManager {
     const view = this.others.get(accountId);
     if (!view) return;
     this.others.delete(accountId);
+    // 身上特效节点挂在特效层而不是宿主下（与主角同口径），必须显式摘除
+    view.effects.destroyAll();
     if (isValid(view.node)) view.node.destroy();
   }
 
@@ -408,8 +447,10 @@ export default class OtherPlayerManager {
     /** 角色名称（颜色由关系决定，先按「同地图」建，随后 refreshRelation 上色） */
     const nameLabel = UiHelper.createLabel("role_name", entry.n, ROLE_NAME_STYLE.color, ROLE_NAME_STYLE.fontSize, ROLE_NAME_STYLE.position, ROLE_NAME_STYLE.size);
     node.addChild(nameLabel);
-    /** 头顶信息栏（血条 + 血量文字；军衔红字按 0 建立占位，远端玩家的军衔不随互见帧下发，恒为空行） */
-    node.addChild(GameUiHelper.createHead("other_head", 1, 1, 0));
+    /** 头顶信息栏（军衔红字按外观带下来的阶数建，#1978；名牌动画由 applyAppearance 挂） */
+    node.addChild(GameUiHelper.createHead("other_head", 1, 1, appearance.rk ?? 0));
+    /** 名牌与身上特效（#1978）：与主角同一份装配代码（mountTitleShow / StatusEffectLayer） */
+    GameUiHelper.mountTitleShow(node.getChildByName("other_head")!, appearance.ti ?? 0);
     LayerManager.addToGameLayer(node);
     // 位置缓冲（#769）：建节点时先压入第一条快照，节点直接站在广播位置上 ——
     // 缓冲非空，第一帧 tick 就有东西可采样，不会出现「刚看见的人停在原点」
@@ -434,11 +475,54 @@ export default class OtherPlayerManager {
       positions,
       hp: 1,
       maxHp: 1,
+      netDir: "",
       direction: DIRECTION.DOWN,
       action: ACTION.STAND,
+      effects: new StatusEffectLayer(node, () => 0),
+      statusIds: [],
     };
+    // 朝向读取器在 view 建好之后接上（applyAppearance 挂特效要用它取偏移）
+    view.effects.setFacingProvider(() => getDirectionIndex(view.direction));
+    // 首见就把外观带下来的名牌 / 军衔 / 特效摆上（upsert 的外观判据靠 key 变化，首见 key 相同不会触发）
+    this.applyAppearance(view, appearance);
     this.refreshRelation(view);
     return view;
+  }
+
+  /**
+   * 按外观整份装配「身体之外」的外显（#1978）
+   *
+   * - 换装（衣服 / 武器 / 时装）：走 RoleAppearance（与主角同一份装配逻辑）；
+   * - 军衔红字：就地改字（头部容器里 name = role_rank 的那行）；
+   * - 名牌动画：mountTitleShow（先摘旧再挂新，与主角同一份共享件）；
+   * - 身上特效：贵族常驻（NOBLE_SLOT）+ 状态特效按 id 差集增删（与主角 applyFromServer
+   *   同一份数据源 —— 服务端快照）。
+   *
+   * 配置查不到（快照落后 / 状态被删 / 特效被删）安静跳过：演不出可以接受，报错不行。
+   */
+  private static applyAppearance(view: OtherPlayerView, appearance: PlayerAppearance): void {
+    view.source = toOutSource(appearance);
+    view.appearance.updateOutShow(view.source, view.action, view.direction);
+    const head = view.node.getChildByName("other_head");
+    if (head && isValid(head)) {
+      const rankLabel = head.getChildByName("role_rank")?.getComponent(Label);
+      if (rankLabel) rankLabel.string = GameUiHelper.getRankHeadText(appearance.rk ?? 0);
+      GameUiHelper.mountTitleShow(head, appearance.ti ?? 0);
+    }
+    // 贵族常驻特效（#1957 发放已实现，这里只差「别人也看得见」这最后一步）
+    const nobleRecord = toSkillEffect((appearance.ne ?? null) as NobleEffectLike | null) ?? null;
+    view.effects.apply(NOBLE_SLOT, nobleRecord);
+    // 状态特效按 id 差集增删（上限护栏见 MAX_REMOTE_EFFECTS：超出的状态只算不播）
+    const nextIds = Array.isArray(appearance.st) ? appearance.st.slice(0, MAX_REMOTE_EFFECTS) : [];
+    for (const statusId of view.statusIds) {
+      if (nextIds.indexOf(statusId) < 0) view.effects.apply(statusId, null);
+    }
+    for (const statusId of nextIds) {
+      if (view.statusIds.indexOf(statusId) >= 0) continue;
+      const config = statuses.get(statusId as never);
+      view.effects.apply(statusId, config?.effect ?? null);
+    }
+    view.statusIds = nextIds;
   }
 
   /** 重算一个人的关系并上色（新建时 / 身份与帮会变化时） */

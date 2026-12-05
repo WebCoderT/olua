@@ -1,0 +1,230 @@
+#!/usr/bin/env node
+/**
+ * 玩家互见外观 / 朝向同步专项 e2e（server/test/e2e-player-presence-appearance.cjs，issue #1978）
+ *
+ * 盯的不变量（改互见协议字段、动 readAppearance / toEntry / sanitizeDir 时全绿）：
+ * 一、**朝向是上报者声明的意图**：`pos` 帧的 `dir` 原样进广播条目 `d`；
+ *     白名单外的值按空串收（坏值不变成「假朝向」）；旧客户端不带 `dir` 时 `d` 为空串（兼容）；
+ * 二、**外观四件套随条目下发**：佩戴称号档 `ti` / 军衔阶 `rk` 直接从存档读；
+ *     贵族常驻特效 `ne` 随充值额度现算（nobleGrantOf，#1957 与 HTTP 详情同源）；
+ *     生效状态 `st` 是字符串数组（含贵族特权虚拟状态的口径由 snapshotOf 统一给）；
+ * 三、**转向也要广播**：dir 变化与 moving 一样进增量判据（站着转身不必等位移）。
+ *
+ * 进程内起 Nest（与 `e2e-position-restore` 同款）：互见帧只有 WS 入口，仓库没有
+ * WS 客户端夹具，所以直接 `app.get(PlayerPresenceService)` 喂真实 `updatePosition`，
+ * 并把 `onBroadcast` 接到本地捕获器上判增量帧。断言只看形状 / 口径，不锁数值。
+ *
+ * 用法：先 `npm run build`，再 `npm run test:e2e:presence-appearance`
+ */
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const DB_PATH_FILE = path.join(os.tmpdir(), `olua-e2e-presence-${Date.now()}.db`);
+process.env.DB_PATH = DB_PATH_FILE;
+process.env.ADMIN_REGISTER_CODE = "test-admin-code";
+process.env.JWT_SECRET = "e2e-presence-secret";
+process.env.LOG_REQUESTS = "false";
+process.env.REALTIME_ROLE_SYNC_MS = "0";
+const { ensureSchema, seedGrowthFixture } = require("./lib/config-fixtures.cjs");
+ensureSchema(DB_PATH_FILE);
+seedGrowthFixture(DB_PATH_FILE, { maxLevel: 200 });
+
+// 贵族档与特效夹具（threshold 100 / effect 9101）：**必须起服前插** ——
+// 贵族档在启动时装进进程内缓存（runtime-config.refreshAll），起服后插表不生效
+{
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(DB_PATH_FILE);
+  try {
+    db.prepare(
+      `INSERT INTO effects (id, name, resource, action, play_mode, duration, layer, offsets, scale, updated_at)
+       VALUES (9101, '贵族金光', 'effect/noble/aura', 'loop', 'loop', 0, 'over', '[]', 1, 0)`,
+    ).run();
+    db.prepare(
+      `INSERT INTO nobles (id, label, description, icon, threshold, status_ids, discount, title_id, effect_id, updated_at)
+       VALUES (1, '爵士', '', '', 100, '[]', 0, 0, 9101, 0)`,
+    ).run();
+  } finally {
+    db.close();
+  }
+}
+
+const { NestFactory } = require("@nestjs/core");
+const { AppModule } = require("../dist/app.module");
+const { AllExceptionsFilter } = require("../dist/common/filters/all-exceptions.filter");
+const { httpValidationPipe } = require("../dist/common/validation/validation-pipe.factory");
+const { TransformInterceptor } = require("../dist/common/interceptors/transform.interceptor");
+const { RolesService } = require("../dist/modules/roles/roles.service");
+const { PlayerPresenceService } = require("../dist/modules/realtime/player-presence.service");
+
+const MAP_ID = "920";
+const SPOT = { x: 256, y: -128 };
+
+let baseUrl = "";
+let passed = 0;
+const failures = [];
+
+function check(condition, label, extra) {
+  if (condition) {
+    passed += 1;
+    console.log(`  [OK] ${label}`);
+    return true;
+  }
+  failures.push(extra === undefined ? label : `${label}（实际：${extra}）`);
+  console.log(`  [FAIL] ${label}${extra === undefined ? "" : `（实际：${extra}）`}`);
+  return false;
+}
+
+function group(title) {
+  console.log(`\n— ${title} —`);
+}
+
+async function api(method, route, options = {}) {
+  const headers = {};
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  const response = await fetch(`${baseUrl}/${route}`, {
+    method,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  const envelope = await response.json().catch(() => null);
+  return {
+    status: response.status,
+    code: envelope ? envelope.code : -1,
+    data: envelope ? envelope.data : null,
+    message: envelope && typeof envelope.message === "string" ? envelope.message : "",
+  };
+}
+
+function withDb(run) {
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(DB_PATH_FILE);
+  try {
+    db.exec("PRAGMA busy_timeout = 10000");
+    return run(db);
+  } finally {
+    db.close();
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function startApp() {
+  const app = await NestFactory.create(AppModule.register({ realtime: true }), { logger: false });
+  app.setGlobalPrefix("api");
+  app.useGlobalPipes(httpValidationPipe());
+  app.useGlobalFilters(new AllExceptionsFilter());
+  app.useGlobalInterceptors(new TransformInterceptor());
+  await app.listen(0);
+  baseUrl = `${await app.getUrl()}/api`;
+  return app;
+}
+
+/** 把存档里的成长外显字段直接改掉（titleWorn / rank 是服务端字段，客户端 PUT 进不来） */
+function patchRoleData(roleId, patch) {
+  withDb((db) => {
+    const row = db.prepare("SELECT data FROM roles WHERE id = ?").get(roleId);
+    const data = JSON.parse(row.data || "{}");
+    Object.assign(data, patch);
+    db.prepare("UPDATE roles SET data = ? WHERE id = ?").run(JSON.stringify(data), roleId);
+  });
+}
+
+(async () => {
+  let app = null;
+  try {
+    group("零、准备：起服 → 玩家 / 角色 / 贵族档与特效夹具");
+    app = await startApp();
+    check(true, "进程内起服成功");
+
+    const player = await api("POST", "auth/register", { body: { username: "sync_player", password: "pass1234" } });
+    const playerToken = player.data && player.data.token;
+    const accountId = player.data && player.data.account && player.data.account.id;
+    check(player.code === 0 && !!playerToken && !!accountId, "注册玩家拿到账号 id", player.message);
+
+    const created = await api("POST", "roles", {
+      token: playerToken,
+      body: { name: "外显哥", occupation: "1", sex: "1" },
+    });
+    const roleId = created.data && created.data.id;
+    check(created.code === 0 && !!roleId, "建号成功", created.message);
+    await api("POST", `roles/${roleId}/select`, { token: playerToken });
+
+    const roles = app.get(RolesService);
+    const presence = app.get(PlayerPresenceService);
+    const zoneId = withDb((db) => Number(db.prepare("SELECT active_zone_id FROM accounts WHERE id = ?").get(accountId).active_zone_id));
+    roles.setMapAt(accountId, MAP_ID);
+
+    // nobleGrantOf 读的是存档 data.rechargeTotal（与索引列同源同写点，RoleDto.from 按它现算）
+    patchRoleData(roleId, { rechargeTotal: 500 });
+    withDb((db) => db.prepare("UPDATE roles SET recharge_total = 500 WHERE id = ?").run(roleId));
+
+    group("一、朝向是上报者声明的意图（dir → 广播条目 d）");
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x, SPOT.y, 100, false, "left_up");
+    let entry = presence.entryOf(accountId);
+    check(!!entry, "首帧上报建出在场条目");
+    check(entry && entry.d === "left_up", "广播条目 d 原样转发上报朝向", entry && entry.d);
+    check(entry && entry.ap && typeof entry.ap === "object", "广播条目带外观对象");
+
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x, SPOT.y, 100, false, "hack_dir");
+    entry = presence.entryOf(accountId);
+    check(entry && entry.d === "", "白名单外的朝向按空串收（不广播假朝向）", entry && entry.d);
+
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x, SPOT.y, 100, false);
+    entry = presence.entryOf(accountId);
+    check(entry && entry.d === "", "旧客户端不带 dir 时 d 为空串（兼容）", entry && entry.d);
+
+    group("二、外观四件套：ti / rk / ne / st 随条目下发");
+    patchRoleData(roleId, { titleWorn: 2, rank: 5 });
+    presence.dropAccount(accountId);
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x, SPOT.y + 8, 100, false, "down");
+    entry = presence.entryOf(accountId);
+    check(entry && entry.ap.ti === 2, "佩戴称号档 ti 从存档读出", entry && entry.ap.ti);
+    check(entry && entry.ap.rk === 5, "军衔阶 rk 从存档读出", entry && entry.ap.rk);
+    check(entry && Array.isArray(entry.ap.st), "生效状态 st 是数组", entry && JSON.stringify(entry.ap.st));
+    check(
+      entry && entry.ap.ne && entry.ap.ne.resource === "effect/noble/aura" && entry.ap.ne.playMode === "loop",
+      "贵族常驻特效 ne 随充值额度现算（nobleGrantOf 同源）",
+      entry && JSON.stringify(entry.ap.ne),
+    );
+
+    group("三、转向也要广播（dir 变化进增量判据）");
+    const frames = [];
+    presence.onBroadcast = (roomId, data) => frames.push({ roomId, data });
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x, SPOT.y, 100, false, "down");
+    await sleep(400);
+    let turned = false;
+    for (const { data } of frames) {
+      for (const row of data.players) {
+        if (row.a === accountId && row.d === "down") turned = true;
+      }
+    }
+    check(turned, "dir 变化触发增量广播（站着转身不必等位移）", `帧数 ${frames.length}`);
+    presence.onBroadcast = null;
+
+    group("四、权威边界的源码守点");
+    const presenceSrc = fs.readFileSync(path.join(__dirname, "..", "src", "modules", "realtime", "player-presence.service.ts"), "utf8");
+    check(
+      presenceSrc.includes('"right_down"') && presenceSrc.includes('"left_up"') && presenceSrc.includes("PLAYER_DIRECTIONS"),
+      "朝向白名单 PLAYER_DIRECTIONS 覆盖 8 向（与客户端 DIRECTION 同形）",
+    );
+    check(presenceSrc.includes("this.roleStatuses.snapshotOf"), "st 走 RoleStatusService.snapshotOf（含贵族虚拟状态口径）");
+    check(presenceSrc.includes("PLAYER_DIRECTIONS.includes(dir)"), "dir 白名单校验在 sanitizeDir");
+  } catch (error) {
+    failures.push(`异常：${error && error.stack ? error.stack : String(error)}`);
+  } finally {
+    if (app) await app.close();
+    fs.rmSync(DB_PATH_FILE, { force: true });
+    console.log("");
+    if (failures.length === 0) {
+      console.log(`✅ 互见外观 / 朝向同步：${passed} 条断言全部通过`);
+      process.exit(0);
+    }
+    console.log(`FAIL：${failures.length} 条断言未通过（通过 ${passed} 条）`);
+    failures.forEach((item, index) => console.log(`  ${index + 1}. ${item}`));
+    process.exit(1);
+  }
+})();

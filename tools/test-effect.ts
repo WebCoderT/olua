@@ -359,7 +359,8 @@ ok("超长拒（上限 40 字，与 DTO 的 MaxLength 同值）", () => {
 ok("客户端三个消费方都走 loadFramesForEffect（漏一处 = 那条路径还在串帧）", () => {
   const readers = [
     fs.readFileSync(path.join(ROOT, "client/assets/ui/core/EffectManager.ts"), "utf8"),
-    fs.readFileSync(path.join(ROOT, "client/assets/ui/core/StatusManager.ts"), "utf8"),
+    // StatusManager 的特效装配已收敛到 StatusEffectLayer（#1978，远端玩家与主角共用）
+    fs.readFileSync(path.join(ROOT, "client/assets/ui/core/StatusEffectLayer.ts"), "utf8"),
     fs.readFileSync(path.join(ROOT, "client/assets/ui/core/MonsterManager.ts"), "utf8"),
   ];
   for (const source of readers) {

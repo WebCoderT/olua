@@ -89,6 +89,7 @@ const WEIGHT = {
   "test:e2e:noble": 2,
   // 文件库起服一次（进程内 Nest，直接喂位置帧）+ 五段断言，无等待窗（#1812）
   "test:e2e:position-restore": 1,
+  "test:e2e:presence-appearance": 1,
   "test:e2e:lottery": 1,
 };
 
