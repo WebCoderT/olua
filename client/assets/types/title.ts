@@ -11,8 +11,13 @@ export interface TitleAttributes {
   taoistDefense: [number, number];
 }
 
-/** 称号获得渠道（服务端 `titles.acquire_channel` 原样下发） */
-export type TitleAcquireChannel = "upgrade" | "grant" | "unavailable";
+/**
+ * 称号获得渠道（服务端 `titles.acquire_channel` 原样下发）
+ *
+ * `noble`（贵族等级赠送，#1974）：贵族档 `titleId` 真关联的自动获得称号 ——
+ * 玩家累计充值达到档位即拥有（发放已实现，#1957），服务端保证渠道与贵族关联双向一致。
+ */
+export type TitleAcquireChannel = "upgrade" | "grant" | "noble" | "unavailable";
 
 /** 称号档位配置（单一成长线：每张卡片就是一个档） */
 export interface TitleLevelConfig {
@@ -34,7 +39,8 @@ export interface TitleLevelConfig {
   /** 动画每秒帧数 */
   animationFrameRate: number;
   /**
-   * 获得渠道：`upgrade` 称号升级（**只有这类在升级链上**）、`grant` 系统赠送、`unavailable` 暂不放出
+   * 获得渠道：`upgrade` 称号升级（**只有这类在升级链上**）、`grant` 系统赠送（未实现）、
+   * `noble` 贵族等级赠送（#1974，贵族档真关联自动获得）、`unavailable` 暂不放出
    *
    * 升级弹窗的列表只列 `upgrade` 的行 —— 运营没放出的档不该让玩家看见「点得到的空档」。
    * 头顶名牌 / 当前称号展示仍按行 id 读全表（玩家已获得的 grant 称号照样显示）。

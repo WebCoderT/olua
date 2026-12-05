@@ -15,9 +15,11 @@ import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
 
 /** 渠道徽章配色：可升级的绿、赠送的蓝、暂不放出的灰 */
-const CHANNEL_TONE: Record<string, "jade" | "gold" | "muted"> = {
+const CHANNEL_TONE: Record<string, "jade" | "gold" | "warn" | "muted"> = {
   upgrade: "jade",
   grant: "gold",
+  /** 贵族等级赠送（#1974）：与贵族档真关联同源，琥珀色与「系统赠送」区分 */
+  noble: "warn",
   unavailable: "muted",
 };
 

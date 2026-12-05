@@ -107,6 +107,8 @@ export class AdminTitleController {
       "- `label` / `animation` 必填；`animation` 从 `GET /admin/titles/animations` 的清单里选。\n" +
       "- `acquireChannel` 缺省 `unavailable`（先建出来、再决定放不放）；选 `upgrade` 时" +
       "**自动追加到成长列表尾**（与「切到 upgrade」同一口径），顺序号与 id 无关。\n" +
+      "- 选 `noble`（贵族等级赠送，#1974）不要求先有贵族档引用 —— 渠道可作预备位先标后挂；" +
+      "贵族页挂 `titleId` 时会校验渠道（409 `50169`）。\n" +
       "- `attributes` 缺省全 0（不继承上一档 —— 那是猜）；区间型要求 0 ≤ min ≤ max。\n" +
       "- 动画资源只校验格式，不校验素材存在。",
     permissions: [Permission.GAME_CONFIG_WRITE],
@@ -142,8 +144,9 @@ export class AdminTitleController {
     summary: "编辑称号配置",
     description:
       "**部分更新**：只改请求体里出现的字段。\n\n" +
-      "- `acquireChannel`：获得渠道（upgrade 称号升级 / grant 系统赠送 / unavailable 无法获取）。" +
-      "**赠送逻辑暂未实现**，标成 grant 只是先把渠道记下来；默认 unavailable。\n" +
+      "- `acquireChannel`：获得渠道（upgrade 称号升级 / grant 系统赠送 / noble 贵族等级赠送 / " +
+      "unavailable 无法获取）。**grant 赠送逻辑暂未实现**，标成 grant 只是先把渠道记下来；默认 unavailable。\n" +
+      "- 从 `noble` 改走其它渠道时，若仍被贵族档引用 → 409 `50167` 点名贵族档（#1974）；先取消关联再改。\n" +
       "- `bindGold`：升级价格，仅渠道为 upgrade 时在玩家侧实际使用；其余渠道数值保留但不展示入口。\n" +
       "- `attributes`：八项属性，**整份提交、整份替换**；区间型要求 0 ≤ min ≤ max（跨字段校验在服务端）。\n" +
       "- id 不存在 → 404（`50010`）。",
