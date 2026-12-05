@@ -1,23 +1,3 @@
 {
-  "client/assets/ui/Game.ts": 15,
-  "client/assets/ui/Loading.ts": 27,
-  "client/assets/ui/Login.ts": 9,
-  "client/assets/ui/RoleSelector.ts": 29,
-  "client/assets/ui/components/GuideOverlay.ts": 19,
-  "client/assets/ui/components/common/Card.ts": 7,
-  "client/assets/ui/components/common/HudBackdrop.ts": 1,
-  "client/assets/ui/components/common/ListRow.ts": 13,
-  "client/assets/ui/components/common/VerticalRule.ts": 1,
-  "client/assets/ui/components/input/Draggable.ts": 1,
-  "client/assets/ui/components/map/CollisionAreaSpawner.ts": 1,
-  "client/assets/ui/components/map/MapObjectSpawner.ts": 2,
-  "client/assets/ui/components/panel/BagGridView.ts": 4,
-  "client/assets/ui/components/panel/CheckRow.ts": 5,
-  "client/assets/ui/components/panel/RoleInShowView.ts": 3,
-  "client/assets/ui/components/panel/WarehouseGridView.ts": 2,
-  "client/assets/ui/components/role/RoleAppearance.ts": 3,
-  "client/assets/ui/components/role/RoleDisplay.ts": 6,
-  "client/assets/ui/controllers/ActivityController.ts": 1,
-  "client/assets/ui/utils/net/NetDiagnostics.ts": 4,
-  "client/assets/ui/utils/net/NetworkSetup.ts": 1
+  "client/assets/ui/components/GuideOverlay.ts": 19
 }

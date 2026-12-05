@@ -90,6 +90,14 @@ const LIB_DRAWERS = new Set([
   // configs 数据（点位/shape），调用方同时是已豁免的动态路径，口径同 RatioBar / GlassPanel。
   "client/assets/ui/helpers/parts/minimap-parts.ts",
   "client/assets/ui/helpers/VectorIcon.ts",
+  // —— 期 5：公共组件自绘（prefab 上挂组件、@property 槽位已绑定，onLoad 画自己）——
+  // ListRow/Card 由 gen-lib-prefabs-batch2.cjs 烘进 prefab（组件挂根、Label 子节点绑定），
+  // repaint() 按 spec 写自己那几枚 Label 的色/字号/位置；HudBackdrop/VerticalRule 挂在
+  // BottomBar.prefab 的锚点上，executeInEditMode 按自身尺寸画渐变（DontSave 防烘）。
+  "client/assets/ui/components/common/ListRow.ts",
+  "client/assets/ui/components/common/Card.ts",
+  "client/assets/ui/components/common/HudBackdrop.ts",
+  "client/assets/ui/components/common/VerticalRule.ts",
 ]);
 
 /**
@@ -209,6 +217,27 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/helpers/parts/role-parts.ts", // 世界实体头顶/预览/属性行按数据
   "client/assets/ui/helpers/parts/monster-parts.ts", // 世界实体一只一个 + 调试范围
   "client/assets/ui/helpers/parts/tip-fx.ts", // 飘字/战斗反馈运行时生成
+  // —— 期 5：场景件与散布件（GuideOverlay 是真静态手拼，单独 issue 补 prefab，不在此列）——
+  // 世界实体/外观：主角与实体按数据一只一个，装备/时装外显按佩戴数据重建与 8 向摆位
+  "client/assets/ui/components/role/RoleDisplay.ts", // 主角世界实体 + 头顶件 + 外显动画
+  "client/assets/ui/components/role/RoleAppearance.ts", // 衣/武外观按装备数据与 8 向摆位
+  "client/assets/ui/components/map/MapObjectSpawner.ts", // NPC/传送点按快照生成
+  "client/assets/ui/components/map/CollisionAreaSpawner.ts", // 碰撞区按快照多边形生成
+  // 按数据生成的行/格：签名比对增量刷新、拖拽临时件松手即毁
+  "client/assets/ui/components/panel/CheckRow.ts", // 勾选行按 items[] 生成
+  "client/assets/ui/components/panel/BagGridView.ts", // 背包格 + 拖拽 ghost/highlight
+  "client/assets/ui/components/panel/WarehouseGridView.ts", // 仓库格按数据增量刷新
+  "client/assets/ui/components/panel/RoleInShowView.ts", // 内观按装备 + bbox 重建
+  // 交互态/功能定位/飘字
+  "client/assets/ui/components/input/Draggable.ts", // 拖动标题栏搬弹窗（事件驱动位移）
+  "client/assets/ui/utils/net/NetDiagnostics.ts", // 默认关的诊断层，按 RTT 数据刷新
+  "client/assets/ui/controllers/ActivityController.ts", // 活动开启条件飘字
+  "client/assets/ui/utils/net/NetworkSetup.ts", // 请求失败飘字反馈
+  // 场景件（有 prefab 骨架或不进正式 HUD 的临时层）
+  "client/assets/ui/RoleSelector.ts", // 选角列表按角色数据生成（role-parts 工厂）
+  "client/assets/ui/Loading.ts", // 加载进度按阶段数据刷新
+  "client/assets/ui/Login.ts", // 登录界面动态反馈
+  "client/assets/ui/Game.ts", // 组合根：动态注入/切换，非静态骨架
 ]);
 
 function walk(dir, out = []) {
