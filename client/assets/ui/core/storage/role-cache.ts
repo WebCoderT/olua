@@ -345,6 +345,11 @@ export default class RoleCache {
     if (typeof role.titleEffective !== "number") role.titleEffective = role.title;
     if (typeof role.soulWorn !== "number") role.soulWorn = role.soulShow ? role.soulOfWar : 0;
     if (typeof role.soulEffective !== "number") role.soulEffective = role.soulOfWar;
+    // 贵族自动获得（#1957）：本地旧缓存可能还没有这些键 —— 按「不是贵族」兜底；
+    // 真值来自读档 / 帧带回（服务端读时现算），这里只是把缺键补齐让判定不踩 undefined
+    if (typeof role.nobleTitle !== "number") role.nobleTitle = 0;
+    if (typeof role.nobleDiscount !== "number") role.nobleDiscount = 0;
+    if (!role.nobleEffect || typeof role.nobleEffect !== "object") role.nobleEffect = null;
     // 时装（#377）：旧存档里的 fashionCloth 是历史遗留的数字（从没有人写过），
     // 或者干脆没有这个字段 —— 一律按「没穿」处理；不是字符串或不在配置表里也按没穿
     const fashion = role.fashionCloth as unknown;

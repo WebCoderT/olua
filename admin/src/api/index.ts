@@ -51,7 +51,7 @@ export {
   uiEffectsApi,
   audioSettingsApi,
   skillsApi,
-  skillEffectsApi,
+  effectsApi,
   statusesApi,
   questsApi,
   achievementsApi,

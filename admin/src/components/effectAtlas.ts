@@ -14,7 +14,7 @@ import { plistBoolIn } from "./plistBool";
  * 比如 `effect/skill/1002@0` 原画布 800×700，首帧内容只有 3×3、offset `{-398.5, 348.5}`。
  * 按内容居中画出来的预览会让观众以为「特效就在角色身上」，而游戏里它其实是飘在左上角的。
  *
- * 所以这里单独算一份：**原画布尺寸 + 内容在原画布里的位置**。客户端 `createSkillEffect`
+ * 所以这里单独算一份：**原画布尺寸 + 内容在原画布里的位置**。客户端 `createEffect`
  * 建的是 `sizeMode = RAW`、`trim = false` 的 Sprite —— 节点中心恒等于原画布中心，
  * 内容按 trim 偏移摆 —— 只有按原画布几何画，管理端看到的落点才和游戏里一致。
  *
@@ -55,7 +55,7 @@ export type PlacedAnimation = { image: HTMLImageElement; frames: PlacedFrame[] }
 /**
  * 图集里出现过的「动作分组」—— 实现在 `effectAction.ts`（#1731）
  *
- * 从这份文件 re-export：「图集里有哪些动作」属于图集域的查询，页面（`SkillEffectsPage` /
+ * 从这份文件 re-export：「图集里有哪些动作」属于图集域的查询，页面（`EffectsPage` /
  * 工作台）继续从 `effectAtlas` 拿；**列出与过滤（`framesOfAction`）必须同一判据**，
  * 所以两者放在同一个自包含文件里，node 直跑的单测才测得到。
  */

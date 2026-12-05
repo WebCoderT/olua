@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatTime, PERMISSION, SKILL_OWNER_LABELS, SKILL_OWNER_OPTIONS, STATUS_SOURCE_LABELS, statusesApi } from "../api";
-import type { CreateStatus, PageResult, SkillEffect, Status, StatusLevel, UpdateStatus } from "../api";
+import type { CreateStatus, PageResult, Effect, Status, StatusLevel, UpdateStatus } from "../api";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { GameIcon } from "../components/GameImage";
-import { loadSkillEffects } from "../components/effect-library";
+import { loadEffects } from "../components/effect-library";
 import {
-  SKILL_EFFECT_DIRECTION_COUNT,
-  SKILL_EFFECT_LAYER_LABELS,
-  SKILL_EFFECT_PLAY_MODE_LABELS,
-  countConfiguredSkillEffectDirections,
-  normalizeSkillEffectOffsets,
-  type SkillEffectLayer,
-  type SkillEffectPlayMode,
-} from "../../../server/src/common/constants/skill-effect";
+  EFFECT_DIRECTION_COUNT,
+  EFFECT_LAYER_LABELS,
+  EFFECT_PLAY_MODE_LABELS,
+  countConfiguredEffectDirections,
+  normalizeEffectOffsets,
+  type EffectLayer,
+  type EffectPlayMode,
+} from "../../../server/src/common/constants/effect";
 import { IconField } from "../components/ImagePicker";
 // id 段位规则（#1696）：与接口 400 同一份正则、同一句提示 —— 别在页面里另写一套
 import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
@@ -31,10 +31,10 @@ interface StatusForm {
   duration: string;
   source: string;
   /**
-   * 身上持续特效（#1685）：选一条「技能特效」记录（**不限类别**），0 = 没配。
+   * 身上持续特效（#1685）：选一条「特效管理」记录（**不限类别**），0 = 没配。
    *
    * 资源 / 8 方向偏移 / 缩放 / 播放形态全在记录里配 —— 这一页只做选择，
-   * 想把光挪到胸口就去「技能特效」页拖那条记录。
+   * 想把光挪到胸口就去「特效管理」页拖那条记录。
    */
   effectId: string;
   description: string;
@@ -106,10 +106,10 @@ function checkNumber(text: string, options: { min: number; max: number; name: st
 }
 
 /**
- * 身上持续特效：从「技能特效」库里选一条记录（#1685）
+ * 身上持续特效：从「特效管理」库里选一条记录（#1685）
  *
- * 用户口径：「状态配置中，是关联特效，不是自成一派，关联的就是技能特效中的数据」。
- * 所以这里**只做选择**：资源 / 8 方向偏移 / 缩放 / 播放形态全在「技能特效」页配一次，
+ * 用户口径：「状态配置中，是关联特效，不是自成一派，关联的就是特效管理中的数据」。
+ * 所以这里**只做选择**：资源 / 8 方向偏移 / 缩放 / 播放形态全在「特效管理」页配一次，
  * 状态行只存一个 id —— 同一个「身上有光」不再有两份配置可以对不齐。
  *
  * **不限类别**（用户已确认）：类别决定的是技能侧「贴谁 + 用哪个参考物对齐」，
@@ -119,11 +119,11 @@ function checkNumber(text: string, options: { min: number; max: number; name: st
  * 去掉挂点工作台之后，运营至少要能一眼看出「这条是不是那个会动的东西」。
  */
 function StatusEffectField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-  const [list, setList] = useState<SkillEffect[]>([]);
+  const [list, setList] = useState<Effect[]>([]);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    loadSkillEffects()
+    loadEffects()
       .then((items) => {
         if (!cancelled) setList(items);
       })
@@ -135,11 +135,11 @@ function StatusEffectField({ value, onChange }: { value: string; onChange: (next
     };
   }, []);
   const selected = list.find((item) => String(item.id) === value) ?? null;
-  const configured = selected ? countConfiguredSkillEffectDirections(normalizeSkillEffectOffsets(selected.offsets)) : 0;
+  const configured = selected ? countConfiguredEffectDirections(normalizeEffectOffsets(selected.offsets)) : 0;
   return (
     <Field
       label="身上特效"
-      hint="关联一条「技能特效」记录；资源 / 8 方向偏移 / 缩放 / 播放形态都在那一页配。0 = 只在图标栏显示"
+      hint="关联一条「特效管理」记录；资源 / 8 方向偏移 / 缩放 / 播放形态都在那一页配。0 = 只在图标栏显示"
     >
       <Select value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="0">（不配置）</option>
@@ -159,13 +159,13 @@ function StatusEffectField({ value, onChange }: { value: string; onChange: (next
       ) : null}
       {selected ? (
         <p className="mt-2 text-xs text-ink-5">
-          {SKILL_EFFECT_PLAY_MODE_LABELS[selected.playMode as SkillEffectPlayMode] ?? selected.playMode}
+          {EFFECT_PLAY_MODE_LABELS[selected.playMode as EffectPlayMode] ?? selected.playMode}
           {" · "}
-          {SKILL_EFFECT_LAYER_LABELS[selected.layer as SkillEffectLayer] ?? selected.layer}
+          {EFFECT_LAYER_LABELS[selected.layer as EffectLayer] ?? selected.layer}
           {" · 缩放 ×"}
           {selected.scale}
           {" · 已配 "}
-          {configured}/{SKILL_EFFECT_DIRECTION_COUNT} 个方向
+          {configured}/{EFFECT_DIRECTION_COUNT} 个方向
           {" · "}
           <code className="text-ink-4">{selected.resource}</code>
         </p>
@@ -768,7 +768,7 @@ export function StatusesPage() {
                         <>
                           {item.effect.name}
                           <span className="ml-1 text-ink-5">
-                            · #{item.effect.id} · {SKILL_EFFECT_PLAY_MODE_LABELS[item.effect.playMode as SkillEffectPlayMode] ?? item.effect.playMode}
+                            · #{item.effect.id} · {EFFECT_PLAY_MODE_LABELS[item.effect.playMode as EffectPlayMode] ?? item.effect.playMode}
                           </span>
                         </>
                       ) : (

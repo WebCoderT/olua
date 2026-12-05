@@ -23,6 +23,8 @@ export default class TitleWardrobeDialog {
       keyOf: (item) => (item as TitleLevelConfig).id,
       ownedOf: (role, item) => {
         const id = (item as TitleLevelConfig).id;
+        // 贵族自动获得（#1957）：链外但已获得 —— 达到档位自动进收藏（佩戴 / 激活与其他称号同规则）
+        if (id === role.nobleTitle) return true;
         const index = titleUpgradeChain.findIndex((chainItem) => chainItem.id === id);
         if (index < 0) return false; // 非升级链档（发放/未放出）目前没有获得途径
         const currentIndex = titleUpgradeChain.findIndex((chainItem) => chainItem.id === role.title);

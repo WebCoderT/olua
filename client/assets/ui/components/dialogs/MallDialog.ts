@@ -423,7 +423,7 @@ export default class MallDialog extends BaseDialog {
     card.addChild(
       UiHelper.createLabel(
         `mall_card_price_${good.id}`,
-        getText("mall_price", { value: getMallPrice(good) }),
+        getText("mall_price", { value: getMallPrice(good, StorageManager.findOnlineRole()?.nobleDiscount ?? 0) }),
         layout.card.price.color,
         layout.card.price.fontSize,
         new Vec2(-width / 2 + padding + layout.card.price.blockWidth / 2, buyY),

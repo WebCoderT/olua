@@ -88,7 +88,7 @@ export function useAlignStore(): AlignStore {
     try {
       const row = await equipAlignsApi.save(id, toPayload(geometry));
       setSaved((prev) => ({ ...prev, [id]: fromRow(row) }));
-      // 裸模（`role:1|2`）是对齐工作台的**基准**，别的预览也读它（技能特效 / 特效挂点工作台）——
+      // 裸模（`role:1|2`）是对齐工作台的**基准**，别的预览也读它（特效管理 / 特效挂点工作台）——
       // 存完得作废那份缓存，否则同一次会话里打开工作台，参考物还停在旧位置
       if (id.startsWith("role:")) invalidateRoleAlign();
       return true;

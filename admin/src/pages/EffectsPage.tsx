@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { CreateSkillEffect, SkillEffect, UpdateSkillEffect } from "../api";
-import { formatTime, PERMISSION, skillEffectsApi } from "../api";
+import type { CreateEffect, Effect, UpdateEffect } from "../api";
+import { formatTime, PERMISSION, effectsApi } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EntityCard } from "../components/EntityCard";
 import { FrameAnimation } from "../components/FrameAnimation";
@@ -8,32 +8,32 @@ import { IconField } from "../components/ImagePicker";
 import { Modal } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
 import { Pagination } from "../components/Pagination";
-import { SkillEffectWorkbench } from "../components/SkillEffectWorkbench";
+import { EffectWorkbench } from "../components/EffectWorkbench";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastError, toastSuccess } from "../store/toast";
-import { invalidateSkillEffects } from "../components/effect-library";
+import { invalidateEffects } from "../components/effect-library";
 import { atlasActionsOf, loadPlacedAnimation } from "../components/effectAtlas";
 import {
-  SKILL_EFFECT_DIRECTION_COUNT,
-  SKILL_EFFECT_DURATION_MAX,
-  SKILL_EFFECT_LAYER_LABELS,
-  SKILL_EFFECT_LAYER_VALUES,
-  SKILL_EFFECT_PLAY_MODE_LABELS,
-  SKILL_EFFECT_PLAY_MODE_VALUES,
-  SKILL_EFFECT_RESOURCE_PREFIX,
-  countConfiguredSkillEffectDirections,
-  emptySkillEffectOffsets,
-  normalizeSkillEffectOffsets,
-  skillEffectActionProblem,
-  skillEffectResourceProblem,
-  type SkillEffectLayer,
-  type SkillEffectOffset,
-  type SkillEffectPlayMode,
-} from "../../../server/src/common/constants/skill-effect";
+  EFFECT_DIRECTION_COUNT,
+  EFFECT_DURATION_MAX,
+  EFFECT_LAYER_LABELS,
+  EFFECT_LAYER_VALUES,
+  EFFECT_PLAY_MODE_LABELS,
+  EFFECT_PLAY_MODE_VALUES,
+  EFFECT_RESOURCE_PREFIX,
+  countConfiguredEffectDirections,
+  emptyEffectOffsets,
+  normalizeEffectOffsets,
+  effectActionProblem,
+  effectResourceProblem,
+  type EffectLayer,
+  type EffectOffset,
+  type EffectPlayMode,
+} from "../../../server/src/common/constants/effect";
 
 /**
- * 技能特效库（#1656）
+ * 特效管理库（#1656，#1957 起由「技能特效」改名：技能伴随 / 状态身上光 / 贵族外显全关联这里）
  *
  * 一条记录 = 一套图集 + 播放形态 + 8 方向偏移 + 缩放。技能的「动作伴随特效」
  * （`skills.effect_id`，#1742）与状态的身上特效（`statuses.effect_id`）都按 id 引用它，
@@ -58,10 +58,10 @@ type EffectForm = {
   resource: string;
   /** 动作分组（#1726）：空 = 整包（把图集里所有帧串成一条序列） */
   action: string;
-  playMode: SkillEffectPlayMode;
+  playMode: EffectPlayMode;
   duration: string;
-  layer: SkillEffectLayer;
-  offsets: SkillEffectOffset[];
+  layer: EffectLayer;
+  offsets: EffectOffset[];
   scale: string;
   note: string;
 };
@@ -75,48 +75,48 @@ function emptyForm(): EffectForm {
     playMode: "once",
     duration: "0",
     layer: "over",
-    offsets: emptySkillEffectOffsets(),
+    offsets: emptyEffectOffsets(),
     scale: "1",
     note: "",
   };
 }
 
 /** 记录 → 表单 */
-function formOf(item: SkillEffect): EffectForm {
+function formOf(item: Effect): EffectForm {
   return {
     name: item.name,
     resource: item.resource,
     action: item.action ?? "",
-    playMode: item.playMode as SkillEffectPlayMode,
+    playMode: item.playMode as EffectPlayMode,
     duration: String(item.duration ?? 0),
-    layer: item.layer as SkillEffectLayer,
-    offsets: normalizeSkillEffectOffsets(item.offsets),
+    layer: item.layer as EffectLayer,
+    offsets: normalizeEffectOffsets(item.offsets),
     scale: String(item.scale ?? 1),
     note: item.note ?? "",
   };
 }
 
-export function SkillEffectsPage() {
+export function EffectsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
   const [draft, setDraft] = useState({ keyword: "" });
   const [query, setQuery] = useState({ keyword: "" });
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(12);
-  const [data, setData] = useState<{ list: SkillEffect[]; total: number } | null>(null);
+  const [data, setData] = useState<{ list: Effect[]; total: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<SkillEffect | null>(null);
+  const [editing, setEditing] = useState<Effect | null>(null);
   const [form, setForm] = useState<EffectForm>(emptyForm());
   /** 当前图集扫出来的动作分组（#1726）：弹窗打开 / 换资源时重扫 */
   const [actionOptions, setActionOptions] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState<SkillEffect | null>(null);
+  const [deleting, setDeleting] = useState<Effect | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await skillEffectsApi.list({
+      const result = await effectsApi.list({
         page,
         size,
         keyword: query.keyword || undefined,
@@ -172,7 +172,7 @@ export function SkillEffectsPage() {
     setDialogOpen(true);
   };
 
-  const openEdit = (item: SkillEffect) => {
+  const openEdit = (item: Effect) => {
     setEditing(item);
     setForm(formOf(item));
     setDialogOpen(true);
@@ -181,13 +181,13 @@ export function SkillEffectsPage() {
   /** 表单校验：返回错误文案（null = 通过）。服务端还会再校验一次 */
   const validate = (value: EffectForm): string | null => {
     if (!value.name.trim()) return "名称不能为空";
-    const resourceProblem = skillEffectResourceProblem(value.resource.trim());
+    const resourceProblem = effectResourceProblem(value.resource.trim());
     if (resourceProblem) return resourceProblem;
-    const actionProblem = skillEffectActionProblem(value.action);
+    const actionProblem = effectActionProblem(value.action);
     if (actionProblem) return actionProblem;
     const duration = Number(value.duration);
-    if (!Number.isFinite(duration) || duration < 0 || duration > SKILL_EFFECT_DURATION_MAX) {
-      return `持续时长要是 0 ~ ${SKILL_EFFECT_DURATION_MAX} 秒`;
+    if (!Number.isFinite(duration) || duration < 0 || duration > EFFECT_DURATION_MAX) {
+      return `持续时长要是 0 ~ ${EFFECT_DURATION_MAX} 秒`;
     }
     const scale = Number(value.scale);
     if (!Number.isFinite(scale) || scale < 0.1 || scale > 10) return "缩放要在 0.1 ~ 10 之间";
@@ -203,7 +203,7 @@ export function SkillEffectsPage() {
     }
     setSaving(true);
     try {
-      const body: CreateSkillEffect = {
+      const body: CreateEffect = {
         name: form.name.trim(),
         resource: form.resource.trim(),
         action: form.action.trim(),
@@ -215,16 +215,16 @@ export function SkillEffectsPage() {
         note: form.note,
       };
       if (editing) {
-        await skillEffectsApi.update(String(editing.id), body as UpdateSkillEffect);
+        await effectsApi.update(String(editing.id), body as UpdateEffect);
         toastSuccess(`特效「${body.name}」已更新`);
       } else {
-        await skillEffectsApi.create(body);
+        await effectsApi.create(body);
         toastSuccess(`特效「${body.name}」已新建`);
       }
       setDialogOpen(false);
       setEditing(null);
       // 技能页的下拉是页面级缓存：这里改完要让下次打开技能弹窗重新拉（#1656）
-      invalidateSkillEffects();
+      invalidateEffects();
       await load();
     } catch {
       /* 错误已由请求层统一提示 */
@@ -237,10 +237,10 @@ export function SkillEffectsPage() {
     if (!deleting) return;
     setDeleteLoading(true);
     try {
-      await skillEffectsApi.delete(String(deleting.id));
+      await effectsApi.delete(String(deleting.id));
       toastSuccess(`特效「${deleting.name}」已删除`);
       setDeleting(null);
-      invalidateSkillEffects();
+      invalidateEffects();
       await load();
     } catch {
       /* 被引用时服务端 409 的文案由请求层弹出（含技能清单） */
@@ -254,11 +254,11 @@ export function SkillEffectsPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="技能特效"
+        title="特效管理"
         description={
           <>
             一条记录 = 一套图集 + 8 方向偏移；技能页的「动作伴随特效」与状态页的身上特效都引用它。
-            资源固定从 <code className="text-ink-3">{SKILL_EFFECT_RESOURCE_PREFIX}</code> 选；被引用中的记录删不掉。
+            资源固定从 <code className="text-ink-3">{EFFECT_RESOURCE_PREFIX}</code> 选；被引用中的记录删不掉。
           </>
         }
         actions={
@@ -294,22 +294,22 @@ export function SkillEffectsPage() {
       >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data?.list.map((item) => {
-            const configured = countConfiguredSkillEffectDirections(normalizeSkillEffectOffsets(item.offsets));
+            const configured = countConfiguredEffectDirections(normalizeEffectOffsets(item.offsets));
             return (
               <EntityCard
                 key={item.id}
                 preview={<FrameAnimation atlas={item.resource} alt={item.name} size={72} action={item.action ?? ""} />}
                 title={item.name}
                 subtitle={`#${item.id} · ${item.resource}`}
-                badge={<Badge tone="muted">{SKILL_EFFECT_PLAY_MODE_LABELS[item.playMode as SkillEffectPlayMode] ?? item.playMode}</Badge>}
+                badge={<Badge tone="muted">{EFFECT_PLAY_MODE_LABELS[item.playMode as EffectPlayMode] ?? item.playMode}</Badge>}
                 details={[
                   {
-                    node: `播放：${SKILL_EFFECT_PLAY_MODE_LABELS[item.playMode as SkillEffectPlayMode] ?? item.playMode} · 动作 ${
+                    node: `播放：${EFFECT_PLAY_MODE_LABELS[item.playMode as EffectPlayMode] ?? item.playMode} · 动作 ${
                       item.action || "整包"
                     } · 持续 ${item.duration > 0 ? `${item.duration} 秒` : "跟施法动作"}`,
                   },
                   {
-                    node: `层级：${SKILL_EFFECT_LAYER_LABELS[item.layer as SkillEffectLayer] ?? item.layer} · 偏移 ${configured}/${SKILL_EFFECT_DIRECTION_COUNT} 个方向 · 缩放 ×${item.scale}`,
+                    node: `层级：${EFFECT_LAYER_LABELS[item.layer as EffectLayer] ?? item.layer} · 偏移 ${configured}/${EFFECT_DIRECTION_COUNT} 个方向 · 缩放 ×${item.scale}`,
                   },
                   { node: item.note || <span className="text-ink-6">（无备注）</span>, title: item.note },
                 ]}
@@ -339,14 +339,14 @@ export function SkillEffectsPage() {
           })}
         </div>
 
-        {!loading && pageTotals === 0 ? <EmptyState title="还没有技能特效" description="新建一条，然后在技能页对应类别的下拉里选它" /> : null}
+        {!loading && pageTotals === 0 ? <EmptyState title="还没有特效记录" description="新建一条，然后在技能页对应类别的下拉里选它" /> : null}
 
         <Pagination page={page} size={size} total={data?.total ?? 0} onChange={setPage} onSizeChange={handleSizeChange} />
       </Card>
 
       <Modal
         open={dialogOpen}
-        title={editing ? `编辑特效 #${editing.id}` : "新建技能特效"}
+        title={editing ? `编辑特效 #${editing.id}` : "新建特效"}
         hint="8 个方向各拖一次，客户端按施法方向取对应那一组；预览区自己选参考物（攻击 / 施法 / 待机 / 地面点）"
         size="xl"
         footer={
@@ -375,7 +375,7 @@ export function SkillEffectsPage() {
             </Field>
             <IconField
               label="特效资源"
-              hint={`只能从 ${SKILL_EFFECT_RESOURCE_PREFIX} 选；多页图集（@0/@1）已归并成一套`}
+              hint={`只能从 ${EFFECT_RESOURCE_PREFIX} 选；多页图集（@0/@1）已归并成一套`}
               mode="atlas"
               rootDir="effect/skill"
               placeholder="effect/skill/1001"
@@ -409,11 +409,11 @@ export function SkillEffectsPage() {
             <Field label="播放形态" hint="状态类常配「停在尾帧」做驻场；区域类常配「循环」">
               <Select
                 value={form.playMode}
-                onChange={(event) => setForm({ ...form, playMode: event.target.value as SkillEffectPlayMode })}
+                onChange={(event) => setForm({ ...form, playMode: event.target.value as EffectPlayMode })}
               >
-                {SKILL_EFFECT_PLAY_MODE_VALUES.map((value) => (
+                {EFFECT_PLAY_MODE_VALUES.map((value) => (
                   <option key={value} value={value}>
-                    {SKILL_EFFECT_PLAY_MODE_LABELS[value]}
+                    {EFFECT_PLAY_MODE_LABELS[value]}
                   </option>
                 ))}
               </Select>
@@ -422,17 +422,17 @@ export function SkillEffectsPage() {
               <Input
                 type="number"
                 min={0}
-                max={SKILL_EFFECT_DURATION_MAX}
+                max={EFFECT_DURATION_MAX}
                 step={0.1}
                 value={form.duration}
                 onChange={(event) => setForm({ ...form, duration: event.target.value })}
               />
             </Field>
             <Field label="层级" hint="地面圈（区域类）要在人物下方，否则会盖住脚">
-              <Select value={form.layer} onChange={(event) => setForm({ ...form, layer: event.target.value as SkillEffectLayer })}>
-                {SKILL_EFFECT_LAYER_VALUES.map((value) => (
+              <Select value={form.layer} onChange={(event) => setForm({ ...form, layer: event.target.value as EffectLayer })}>
+                {EFFECT_LAYER_VALUES.map((value) => (
                   <option key={value} value={value}>
-                    {SKILL_EFFECT_LAYER_LABELS[value]}
+                    {EFFECT_LAYER_LABELS[value]}
                   </option>
                 ))}
               </Select>
@@ -447,7 +447,7 @@ export function SkillEffectsPage() {
             </Field>
           </div>
 
-          <SkillEffectWorkbench
+          <EffectWorkbench
             atlas={form.resource.trim()}
             action={form.action.trim()}
             playMode={form.playMode}

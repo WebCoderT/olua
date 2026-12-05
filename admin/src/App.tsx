@@ -42,7 +42,7 @@ import { MapDetailPage } from "./pages/MapDetailPage";
 import { UiEffectsPage } from "./pages/UiEffectsPage";
 import { AudioSettingsPage } from "./pages/AudioSettingsPage";
 import { SkillsPage } from "./pages/SkillsPage";
-import { SkillEffectsPage } from "./pages/SkillEffectsPage";
+import { EffectsPage } from "./pages/EffectsPage";
 import { StatusesPage } from "./pages/StatusesPage";
 import { QuestsPage } from "./pages/QuestsPage";
 import { AchievementsPage } from "./pages/AchievementsPage";
@@ -395,10 +395,10 @@ export function App() {
             }
           />
           <Route
-            path="skill-effects"
+            path="effects"
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
-                <SkillEffectsPage />
+                <EffectsPage />
               </RequirePermission>
             }
           />

@@ -146,7 +146,7 @@ ok("FrameAnimation 走同一份判据，缓存键带 action", () => {
 });
 
 ok("技能特效列表卡片把记录里的 action 传给播放器", () => {
-  const source = sourceOf("admin/src/pages/SkillEffectsPage.tsx");
+  const source = sourceOf("admin/src/pages/EffectsPage.tsx");
   const line = source
     .split("\n")
     .find((text) => text.includes("preview={<FrameAnimation atlas={item.resource}"));
@@ -155,7 +155,7 @@ ok("技能特效列表卡片把记录里的 action 传给播放器", () => {
 });
 
 ok("工作台与卡片用同一份判据（不是各写一份 includes）", () => {
-  const source = sourceOf("admin/src/components/SkillEffectWorkbench.tsx");
+  const source = sourceOf("admin/src/components/EffectWorkbench.tsx");
   assert.ok(source.includes("framesOfAction(loaded.frames, action)"), "工作台也走 effectAction.framesOfAction");
   assert.ok(!source.includes("/${action}/"), "工作台别留第二份判据");
 });

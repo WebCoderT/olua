@@ -41,7 +41,7 @@ export default class MallService {
       GameUiHelper.createTip("mall_good_missing_tip");
       return null;
     }
-    if (role.bindGold < getMallPrice(good)) {
+    if (role.bindGold < getMallPrice(good, role.nobleDiscount)) {
       GameUiHelper.createTip("mall_bind_gold_not_enough_tip");
       return null;
     }

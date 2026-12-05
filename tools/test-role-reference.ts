@@ -125,7 +125,7 @@ ok("默认参考物是站立，且是表里的键", () => {
 console.log("工作台接线（源码守点）");
 
 ok("工作台从 roleReferences 取图集与节奏，不自己写死", () => {
-  const source = fs.readFileSync(path.join(ROOT, "admin/src/components/SkillEffectWorkbench.tsx"), "utf8");
+  const source = fs.readFileSync(path.join(ROOT, "admin/src/components/EffectWorkbench.tsx"), "utf8");
   assert.ok(source.includes('from "./roleReferences"'), "工作台没引参考物表");
   assert.ok(
     source.includes("ROLE_REFERENCES[reference].atlas"),

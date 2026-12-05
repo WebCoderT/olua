@@ -102,6 +102,7 @@ import RoleSync from "./utils/net/RoleSync";
 import RealtimeClient, { RealtimeStatus } from "./utils/net/RealtimeClient";
 import CombatChannel from "./utils/net/CombatChannel";
 import { getDirectionIndex } from "../configs/animation";
+import { toSkillEffect } from "../configs/game-config";
 import { QuestApi } from "./utils/net/Api";
 import { installNetwork } from "./utils/net/NetworkSetup";
 import { loadGameConfig } from "./utils/net/ConfigLoader";
@@ -947,6 +948,9 @@ export class Game extends Component {
     StatusManager.setOwner(this.roleDisplay);
     // 状态特效的 8 方向偏移按主角当前朝向取（#1685，与技能特效同一套记录）
     StatusManager.setFacingProvider(() => getDirectionIndex(this.roleDisplay.facing));
+    // 贵族常驻特效（#1957 自动生效）：读档带回的记录进图就挂上（之后只有升档 / 降档的帧会重建）
+    const onlineRole = StorageManager.findOnlineRole();
+    if (onlineRole?.nobleEffect) StatusManager.applyNoble(toSkillEffect(onlineRole.nobleEffect) ?? null);
     // 初始化游戏全局工具
     GameHelper.init(this.camera);
     /** 挂载全局点击事件 */

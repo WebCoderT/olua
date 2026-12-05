@@ -422,7 +422,7 @@ function checkRoleDefaultGeometry() {
 
   // 抄死的坐标 = 下一次漂移的起点（#1656：工作台抄了出厂值，库里调成 x=16 后参考物差 15px）
   for (const [file, label] of [
-    ["components/SkillEffectWorkbench.tsx", "技能特效工作台"],
+    ["components/EffectWorkbench.tsx", "技能特效工作台"],
   ]) {
     const source = read(path.join(ADMIN_SRC, file), `admin/src/${file}`);
     if (!source.includes("useRoleAlign(")) {
