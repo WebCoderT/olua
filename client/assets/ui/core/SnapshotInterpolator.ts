@@ -48,15 +48,17 @@ export interface SampledPosition {
 export default class SnapshotInterpolator {
   /** 快照缓冲（旧的在前；长度不超过 size） */
   private readonly buffer: PositionSnapshot[] = [];
+  /** 保留几条快照（2 = 只够插一段，抖动就没余量；4 = 广播 10Hz 下约 400ms 记忆） */
+  private readonly size: number;
+  /** 缓冲「追不上」渲染时刻时，最多沿最后一段速度往前推多少毫秒 */
+  private readonly maxExtrapolate: number;
 
-  /**
-   * @param size 保留几条快照（2 = 只够插一段，抖动就没余量；4 = 广播 10Hz 下约 400ms 记忆）
-   * @param maxExtrapolate 缓冲「追不上」渲染时刻时，最多沿最后一段速度往前推多少毫秒
-   */
-  constructor(
-    private readonly size = 4,
-    private readonly maxExtrapolate = 100,
-  ) {}
+  // 不用构造器参数属性（`constructor(private readonly size = 4)`）：node strip-types 沙箱
+  // 不支持该语法，这里要被 tools/test-remote-move-smooth.ts 直接 import 跑真行为单测（#1983）
+  constructor(size = 4, maxExtrapolate = 100) {
+    this.size = size;
+    this.maxExtrapolate = maxExtrapolate;
+  }
 
   /** 清了重来（换图 / 重新进视野：旧位置对新图毫无意义，接着插值会看到人物从上一张图滑进来） */
   reset(): void {
@@ -124,6 +126,10 @@ export default class SnapshotInterpolator {
     const to = buffer[buffer.length - 1];
     const span = to.t - from.t;
     if (span <= 0) return { x: to.x, y: to.y, moving: to.moving };
+    // 停止不外插（#1983）：最后一条快照已经是 moving=false（他停了）时，沿最后一段速度
+    // 外推只会往前多滑一段再被下一条快照拽回来——急停过冲（漂移）的根源。移动中丢帧的
+    // 外插行为保留（下面）。
+    if (!to.moving) return { x: to.x, y: to.y, moving: false };
     const ahead = Math.min(this.maxExtrapolate, renderTime - to.t);
     const ratio = ahead / span;
     return { x: to.x + (to.x - from.x) * ratio, y: to.y + (to.y - from.y) * ratio, moving: to.moving };
