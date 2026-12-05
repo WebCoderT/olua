@@ -1,7 +1,7 @@
 import { instantiate, isValid, Label, Size } from "cc";
 import TabStrip from "./TabStrip";
 import LotteryFrame from "./LotteryFrame";
-import LotteryItemRow from "./LotteryItemRow";
+import LotteryItemCell from "./LotteryItemCell";
 import { getText } from "../../../configs/texts";
 import { getItem } from "../../../configs/items";
 import { getGoodDisplayName } from "../../core/storage/shared";
@@ -41,11 +41,11 @@ const LOTTERY_TABS = { itemWidth: 120, itemHeight: 28, fontSize: 12, gap: 8 };
  * 奖品概率（chancePct）与今日已抽次数（drawnToday）都是服务端算好的视图字段，
  * 本类只做陈列与请求，**零决策**：
  * - 页签：奖池一池一颗页签（TabBar.prefab，个数随运营配置），点页签切池；
- * - 列表：当前池的奖品逐行陈列（LotteryItemRow.prefab：图标 + 名称 + 件数 + 概率）；
+ * - 网格：当前池的奖品密排陈列（LotteryItemCell.prefab 56×94 格 + GRID Layout 自动换列）；
  * - 开奖：单抽 / 十连都在服务端结算（扣费、入包、限抽占位一次落库），回执带
  *   「奖品 + 扣费后余额 + 发奖后背包 + 修订号」，本地以回执为准整体替换 ——
  *   失败（余额不足 / 次数用完 / 池不可用）提示由请求层弹，余额与背包不动；
- * - 结果视图：开奖后列表换成奖品清单（同上行 prefab，概率列留空），页脚
+ * - 结果视图：开奖后网格换成奖品清单（同上格 prefab，概率留空），页脚
  *   「返回」键亮出 —— 回到奖池陈列；重开弹窗总是回到池视图。
  *
  * 实例由使用方（BottomBar）创建持有，不导出全局单例。
@@ -167,7 +167,7 @@ export default class LotteryDialog extends BaseDialog {
     // 空态：还没建池 / 全停用 / 拉取失败 —— 不给假数据
     if (frame.emptyTip?.node) frame.emptyTip.node.active = this.pools.length === 0;
     this.renderSummary(pool);
-    this.renderRows();
+    this.renderCells();
     this.renderFooter(pool);
     this.refreshBalance();
   }
@@ -182,29 +182,29 @@ export default class LotteryDialog extends BaseDialog {
     if (this.frame?.summaryLabel) this.frame.summaryLabel.string = text;
   }
 
-  /** 列表：池视图 = 当前池的奖品；结果视图 = 开奖清单（概率列留空）。行整批重建 */
-  private renderRows() {
+  /** 网格：池视图 = 当前池的奖品；结果视图 = 开奖清单（概率留空）。格整批重建，GRID Layout 排布 */
+  private renderCells() {
     const content = this.frame?.content;
     if (!content || !isValid(content)) return;
     clearChildren(content);
-    const rows: Array<{ goodId: string; count: number; chancePct: number | null }> =
+    const cells: Array<{ goodId: string; count: number; chancePct: number | null }> =
       this.results !== null
         ? this.results.map((result) => ({ ...result, chancePct: null }))
         : (this.poolOf(this.activePoolId)?.items ?? []).map((item) => ({ ...item, chancePct: item.chancePct }));
-    rows.forEach((row) => content.addChild(this.createRow(row.goodId, row.count, row.chancePct)));
+    cells.forEach((cell) => content.addChild(this.createCell(cell.goodId, cell.count, cell.chancePct)));
   }
 
-  /** 一行奖品 / 结果：instantiate LotteryItemRow.prefab + 只填数据（样式归 prefab） */
-  private createRow(goodId: string, count: number, chancePct: number | null) {
-    const prefab = this.frame?.rowPrefab;
+  /** 一格奖品 / 结果：instantiate LotteryItemCell.prefab + 只填数据（样式归 prefab） */
+  private createCell(goodId: string, count: number, chancePct: number | null) {
+    const prefab = this.frame?.cellPrefab;
     if (!prefab) {
-      throw new Error("LotteryItemRow.prefab 未注入：LotteryFrame.rowPrefab 字段未绑定（#1818）");
+      throw new Error("LotteryItemCell.prefab 未注入：LotteryFrame.cellPrefab 字段未绑定（#1818）");
     }
     const node = instantiate(prefab);
-    node.name = `lottery_row_${goodId}`;
+    node.name = `lottery_cell_${goodId}`;
     const good = getItem(goodId);
     const chanceText = chancePct === null ? "" : getText("lottery_chance", { pct: chancePct });
-    node.getComponent(LotteryItemRow)!.apply(
+    node.getComponent(LotteryItemCell)!.apply(
       good?.icon ?? "",
       good ? getGoodDisplayName(good) : goodId,
       getText("lottery_count_suffix", { count }),
