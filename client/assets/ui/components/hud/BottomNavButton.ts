@@ -4,16 +4,19 @@ import SoundManager from "../../core/SoundManager";
 import GameUiHelper, { BottomNavBarButton } from "../../helpers/GameUiHelper";
 import { navIconOf } from "../../helpers/parts/role-parts";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { isAltPressed } from "../../utils/input/ModifierKeys";
 import BottomNavButtonView from "./BottomNavButtonView";
 
 /**
- * 快捷键名 → 键码（#1949 起底栏功能入口不再监听字母键）：
- * 只有 Enter 仍有键码；字母键一律返回 null，M 等键只归 Game 的全局快捷键决策，
- * 避免「一次按键开两个面板」。设置入口的 "ESC" 字样只用于显示，ESC 全权归
- * Game.onEscKeyDown（先关最上层弹窗，关不掉兜底开设置）。
+ * 快捷键名 → 键码（#1991 字母快捷键回归：角色 C / 背包 B / 技能 K / 组队 Z / 好友 F）：
+ * 单个大写字母 → 对应键码（Cocos 的 KeyCode 就是大写 ASCII 值，charCodeAt 直接对上；
+ * web 平台由物理键位 event.code 映射，macOS Alt 特殊字符不影响命中）。Enter 仍是键码；
+ * "ESC" 等多字符字样只用于显示（ESC 全权归 Game.onEscKeyDown），M / Tab / // 也只归
+ * Game 的全局快捷键决策，避免「一次按键开两个面板」。
  */
 function navKeyCode(name: string): number | null {
   if (name === "Enter") return KeyCode.ENTER;
+  if (/^[A-Z]$/.test(name)) return name.charCodeAt(0);
   return null;
 }
 
@@ -24,8 +27,9 @@ function navKeyCode(name: string): number | null {
  *
  * 未解锁时点击只提示所需等级，不触发功能。
  *
- * 键盘监听（#1949）：底栏六颗功能入口已无字母快捷键，只有配置的 Enter 仍走这里；
- * 命中即走与点击同一条路径（未解锁置灰 → 提示等级；未做 → 「开发中」飘字）。
+ * 键盘监听（#1991）：字母快捷键（C/B/K/Z/F）回归底栏全局监听，命中即走与点击同一条
+ * 路径（未解锁置灰 → 提示等级；未做 → 「开发中」飘字）；Alt 按住时不响应 —— Alt+Z 归
+ * Game 的挂机组合键，不能同时把组队面板也打开。设置入口的 "ESC" 只显示不监听。
  * 场景销毁时移除全局监听，避免重进场景后残留。
  */
 export default class BottomNavButton {
@@ -68,8 +72,9 @@ export default class BottomNavButton {
     if (this.view) this.view.setLocked(this.locked, navIconOf(this.config.key));
   }
 
-  /** 全局键盘按下：命中本入口的快捷键时走与点击同一条路（ESC 不在此列，见 navKeyCode 说明） */
+  /** 全局键盘按下：命中本入口的快捷键时走与点击同一条路；Alt 按住时让给组合键（Alt+Z 挂机） */
   private onKeyDown(event: EventKeyboard) {
+    if (isAltPressed()) return;
     if (event.keyCode === navKeyCode(this.config.shortcutKey)) this.onClick();
   }
 
