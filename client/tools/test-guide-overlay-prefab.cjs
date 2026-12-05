@@ -57,8 +57,11 @@ const compOf = (objs, nodeId, type) => {
 //#region A. prefab 形态
 {
   const objs = load(path.join(ASSETS, PREFAB_REL));
-  const root = findNode(objs, "guide_overlay");
-  check("根节点 guide_overlay 存在", !!root);
+  // 生成器烘的是 guide_overlay；编辑器按 meta.syncNodeName 回写后是 GuideOverlay。两者都合法。
+  const meta = JSON.parse(fs.readFileSync(path.join(ASSETS, PREFAB_REL + ".meta"), "utf8"));
+  const rootNames = ["guide_overlay", meta.userData?.syncNodeName].filter(Boolean);
+  const root = objs.find((o) => o && o.__type__ === "cc.Node" && rootNames.includes(o._name));
+  check("根节点存在（生成器名 / 编辑器回写名）", !!root, `allowed=${rootNames.join(",")}`);
 
   // mask / frame：Graphics 载体 + 配色/线宽烘死（挖洞指令运行时画，prefab 里不该有路径）
   for (const [name, expect] of [
@@ -159,6 +162,11 @@ const compOf = (objs, nodeId, type) => {
   check("GameUiHelper.createMiddleButton 不再被 GuideOverlay 调用", !/createMiddleButton/.test(code));
   check("static setPrefab 存在（组合根注入）", /static setPrefab\(/.test(src));
   check("缺注入 fail-fast", /prefab 未注入/.test(src) && /throw new Error/.test(src));
+  // #1945：Label / 按钮在 guide_bubble 子树，Cocos getChildByName 只查直接子节点。
+  const nestedBindOk = (source) =>
+    /findNamed\(\s*this,\s*name\s*\)/.test(source) && !/this\.getChildByName\(\s*name\s*\)/.test(source);
+  check("required 递归查名（不用 getChildByName 直查）", nestedBindOk(src));
+  check("反证：退回 getChildByName 直查会被拦", !nestedBindOk(src.replace("findNamed(this, name)", "this.getChildByName(name)")));
   check("文案走 ToneButton.setText", /getComponent\(ToneButton\)/.test(src) && /setText\(/.test(code));
 
   const gameSrc = fs.readFileSync(path.join(ASSETS, "ui/Game.ts"), "utf8");
