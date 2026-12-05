@@ -82,6 +82,9 @@ const LIB_DRAWERS = new Set([
   "client/assets/ui/components/hud/QuestTrackerView.ts",
   "client/assets/ui/components/hud/RoleExpBarView.ts",
   "client/assets/ui/components/hud/RoleOrbView.ts",
+  // 榜单自己那行（#1937 期 3）：LeaderboardFrame.prefab 的 selfRow 组件，按自身 @property
+  // 画底板 + 写自己那枚 Label 的色/字号，口径同 TabItem / MapEntryButton。
+  "client/assets/ui/components/dialogs/LeaderboardSelfRow.ts",
 ]);
 
 /**
@@ -135,6 +138,60 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/hud/MessageLog.ts", // 容量条/收起钮/消息行按数据画在 prefab 锚点；收起展开改尺寸位置=交互态（非样式）
   "client/assets/ui/components/hud/QuestTracker.ts", // 任务行/溢出提示按数据生成；addHead 手拼段仅 prefab 缺件降级才走（view 存在时直接 return）
   "client/assets/ui/components/hud/SmallMap.ts", // 底图平移/点位/路线/飘字/红点按数据逐帧写；createMapArea 旧工厂仅缺件降级；样式全在 prefab
+
+  // —— 弹窗 body（#1937 期 3）：50 个文件逐点取证无 TRUE_ISSUE ——
+  // 全体系是 #1613/#1627「prefab 主体 + 手拼兜底」范式：Game.ts 51 处 setPrefab 注入，
+  // Game.scene 字段全绑 UUID；手拼段一律在 if(!prefab)/if(!view) 缺件降级或 fail-fast，
+  // 列表行/卡按数据生成、飘字是反馈、摆位是功能定位——静态骨架全在 prefab。
+  "client/assets/ui/components/dialogs/AchievementDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/AnnouncementBoardDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/AnnouncementNoticeBody.ts", // prefab 契约/填槽
+  "client/assets/ui/components/dialogs/AnnouncementNoticeDialog.ts", // prefab 缺件兜底(fail-fast/legacy)
+  "client/assets/ui/components/dialogs/AutoRecycleDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/BagDialog.ts", // 飘字反馈
+  "client/assets/ui/components/dialogs/ChatDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/ConfirmDialog.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/DeathDialog.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/DialogFrameBase.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/FashionDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/GrowthWardrobeDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/GuildPanel.ts", // 飘字反馈
+  "client/assets/ui/components/dialogs/HoverTipBody.ts", // prefab 契约/填槽
+  "client/assets/ui/components/dialogs/HoverTipDialog.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/LeaderboardDialog.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/LeaderboardRow.ts", // 行按数据刷新
+  "client/assets/ui/components/dialogs/MailDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/MallDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/MapPreviewBody.ts", // 地图视口/点位按数据
+  "client/assets/ui/components/dialogs/MapPreviewDialog.ts", // prefab 缺件兜底(fail-fast/legacy)
+  "client/assets/ui/components/dialogs/MapTeleportDialog.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/NpcDialog.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/PartyDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/QuestDetailDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/QuestDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/RankUpgradeDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/RebirthDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/ReportDialogBody.ts", // prefab 契约/填槽
+  "client/assets/ui/components/dialogs/RoleInfoBody.ts", // prefab 契约/填槽
+  "client/assets/ui/components/dialogs/RoleInfoDialog.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/SettingsDialog.ts", // prefab 缺件兜底(fail-fast/legacy)
+  "client/assets/ui/components/dialogs/SkillDetailDialog.ts", // prefab 缺件兜底(fail-fast/legacy)
+  "client/assets/ui/components/dialogs/SkillListDialog.ts", // 飘字反馈
+  "client/assets/ui/components/dialogs/SkillRow.ts", // 行按数据刷新
+  "client/assets/ui/components/dialogs/SocialDialog.ts", // 飘字反馈
+  "client/assets/ui/components/dialogs/SoulWardrobeDialog.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/TabStrip.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/TitleUpgradeDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/TitleWardrobeDialog.ts", // 成长链按配置生成
+  "client/assets/ui/components/dialogs/WarSoulDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/WarehouseDialog.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/WorldMapBody.ts", // 地图视口/点位按数据
+  "client/assets/ui/components/dialogs/WorldMapDialog.ts", // 地图视口/点位按数据
+  "client/assets/ui/components/dialogs/ZoneSelectBody.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/ZoneSelectDialog.ts", // 飘字反馈
+  "client/assets/ui/components/dialogs/dialog-kit.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/rebirth-confirm.ts", // 飘字反馈
+  "client/assets/ui/components/dialogs/tab-kit.ts", // 外壳/摆位/飘字
 ]);
 
 function walk(dir, out = []) {
