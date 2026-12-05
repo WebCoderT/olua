@@ -2,16 +2,18 @@
 /**
  * 抽奖窗 prefab 化单测（#1818 建，#1977 陈列改密排网格）
  *
- * A. prefab 结构（两份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
+ * A. prefab 结构（三份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
  *    无 dangling / 契约节点在位（lotteryDialogPrefab.nodes + cell.nodes）/
  *    格子 prefab 四件（Slot 框 + SpriteSlot 图标 + Badge 角标 + 两行 TextLabel）/
- *    空态与返回键默认隐藏 / 滚动区是 ScrollArea 实例且挂着一枚格子样板 /
+ *    空态默认隐藏、原窗无返回键（#1989）/ 滚动区是 ScrollArea 实例且挂着一枚格子样板 /
  *    内容容器 Layout 是 GRID（3×3 间距，一行 12 格贴着排）/
- *    LotteryFrame 的 @property 与契约一一对应 / cellPrefab 引用 = 格子 prefab meta uuid
- * B. 接线：Game 的 lotteryDialogPrefab 字段 + start 注入 LotteryFrame.setPrefab + import、
- *    Game.scene 的 lotteryDialogPrefab uuid == LotteryDialog.prefab.meta、
+ *    LotteryFrame 的 @property 与契约一一对应 / cellPrefab 引用 = 格子 prefab meta uuid /
+ *    结果窗（#1989）：640×210 + GRID + 确定键，Frame 引用齐全
+ * B. 接线：Game 的 lotteryDialogPrefab / lotteryResultDialogPrefab 字段 + start 注入 + import、
+ *    Game.scene 的两个 uuid == 各自 prefab.meta、
  *    LotteryDialog 不手拼 UI（prefab-only 零容忍的正面断言）、页签走 TabStrip.setup、
- *    三键走 ToneButton.onTap、格子 instantiate 自 LotteryFrame.cellPrefab
+ *    两键走 ToneButton.onTap、格子 instantiate 自 LotteryFrame.cellPrefab、
+ *    开奖后 LotteryResultDialog.show（结果另开独立窗）、概率行空串隐藏
  * C. 反证：契约键写错 / cellPrefab 指错 uuid / scene 绑错 uuid 都要能被抓出来
  *
  * 说明：**不锁**配色 / 字号 / 精确像素外观 —— 外观归 prefab（#1359 / #1517 口径）。
@@ -198,12 +200,12 @@ try {
     return ov ? ov.value : node?._active;
   };
   check("空态提示默认隐藏", activeOf(contractNodes.emptyTip) === false, `active=${activeOf(contractNodes.emptyTip)}`);
-  check("返回键默认隐藏（开奖后才亮出）", activeOf(contractNodes.backButton) === false, `active=${activeOf(contractNodes.backButton)}`);
+  check("原窗不再有返回键（#1989：结果另开独立弹窗）", !dlg.byName("lottery_back_button"));
   check("单抽 / 十连默认亮出", activeOf(contractNodes.drawOneButton) !== false && activeOf(contractNodes.drawTenButton) !== false);
   // LotteryFrame 的 @property 与契约一一对应
   const frame = dlg.compOf(dlgRoot, frameType);
   check("根上挂 LotteryFrame（脚本 uuid = .ts.meta）", !!frame);
-  const frameProps = ["summaryLabelNode", "balanceNode", "balanceLabelNode", "tabsAnchor", "scroll", "emptyTipNode", "drawnTodayLabelNode", "drawOneButtonNode", "drawTenButtonNode", "backButtonNode"];
+  const frameProps = ["summaryLabelNode", "balanceNode", "balanceLabelNode", "tabsAnchor", "scroll", "emptyTipNode", "drawnTodayLabelNode", "drawOneButtonNode", "drawTenButtonNode"];
   for (const prop of frameProps) {
     const target = frame?.[prop] ? dlg.objs[frame[prop].__id__] : null;
     check(`LotteryFrame.${prop} 已绑`, !!target, "空引用");
@@ -222,7 +224,7 @@ try {
   check("LotteryFrame.scrollArea 经 getter 现取组件（#1921）", /public get scrollArea\(\): ScrollArea \| null/.test(frameSource));
   // 三颗页脚键是 ToneButton 实例（组件 getter 现取，#1689）
   const toneType = compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid);
-  for (const key of ["drawOneButton", "drawTenButton", "backButton"]) {
+  for (const key of ["drawOneButton", "drawTenButton"]) {
     const node = dlg.byName(contractNodes[key]);
     check(`页脚键 ${contractNodes[key]} 是 prefab 实例（有 PrefabInfo.instance）`, (() => {
       const info = node?._prefab ? dlg.objs[node._prefab.__id__] : null;
@@ -266,7 +268,7 @@ try {
   }
   // 交互落点：页签走 TabStrip.setup、三键走 onTap、格子 instantiate 自 cellPrefab
   check("奖池页签走 TabStrip.setup（动态个数不进 prefab）", /tabStrip\?\.setup\(/.test(dialogSource));
-  check("三键走 ToneButton.onTap", /drawOneButton\?\.onTap/.test(dialogSource) && /drawTenButton\?\.onTap/.test(dialogSource) && /backButton\?\.onTap/.test(dialogSource));
+  check("两键走 ToneButton.onTap（#1989 起无返回键）", /drawOneButton\?\.onTap/.test(dialogSource) && /drawTenButton\?\.onTap/.test(dialogSource) && !/backButton\?\.onTap/.test(dialogSource));
   check("格按数据 instantiate 自 LotteryFrame.cellPrefab", /instantiate\(prefab\)/.test(dialogSource) && /getComponent\(LotteryItemCell\)/.test(dialogSource) && /frame\?\.cellPrefab/.test(dialogSource));
   check("网格整批重建走 clearChildren（GRID Layout 接管摆位）", /clearChildren\(content\)/.test(dialogSource));
   check("结果以服务端回执为准（余额/背包整体替换，不本地扣减）", /role\.bindGold = result\.bindGold/.test(dialogSource) && /Array\.isArray\(result\.bag\)/.test(dialogSource));
@@ -277,8 +279,56 @@ try {
   for (const field of ["tabsAnchor", "scroll", "balanceNode", "drawnTodayLabelNode"]) {
     check(`paintEmpty 收起 ${field}`, new RegExp(`frame\\.${field}\\) frame\\.${field}\\.active = !empty`).test(paintEmpty));
   }
-  check("空态时页脚三键全关（renderFooter 吃 isEmpty）", /!isEmpty && !inResultView/.test(dialogSource) && /!isEmpty && inResultView/.test(dialogSource));
+  check("空态时页脚两键全关（renderFooter 吃 isEmpty）", /frame\.drawOneButtonNode\.active = !isEmpty/.test(dialogSource) && /frame\.drawTenButtonNode\.active = !isEmpty/.test(dialogSource) && !/inResultView/.test(dialogSource));
   check("打开先按空态收（数据未到不闪默认骨架）", /this\.render\(\);\s*\n\s*\/\/ 奖池异步拉/.test(dialogSource));
+
+  //#region B+. 独立结果窗（#1989）
+
+  const resultSource = read("assets/ui/components/dialogs/LotteryResultDialog.ts");
+  const resultFrameSource = read("assets/ui/components/dialogs/LotteryResultFrame.ts");
+  const resultContract = blockOf(resultFrameSource, "lotteryResultDialogPrefab");
+  // 顶层 nodes 只取 `cell:` 之前的段（cell 段只有格根名，另表）
+  const resultNodes = Object.fromEntries([...resultContract.slice(0, resultContract.indexOf("cell: {")).matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v]));
+  const resultType = compressUuid(JSON.parse(read("assets/ui/components/dialogs/LotteryResultFrame.ts.meta")).uuid);
+  const resultPrefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/LotteryResultDialog.prefab.meta"));
+
+  console.log("\n— B+. LotteryResultDialog 结构与接线 —");
+  const result = loadPrefab("LotteryResultDialog");
+  const resultRoot = result.byName("LotteryResultDialog");
+  check("结果窗根节点存在且无父", !!resultRoot && !resultRoot._parent);
+  check("结果窗根 640×210", result.sizeOf(resultRoot)?.width === 640 && result.sizeOf(resultRoot)?.height === 210, JSON.stringify(result.sizeOf(resultRoot)));
+  check("结果窗根上挂 LotteryResultFrame", !!result.compOf(resultRoot, resultType));
+  for (const [, nodeName] of Object.entries(resultNodes)) {
+    check(`结果窗节点 ${nodeName} 在位`, !!result.byName(nodeName));
+  }
+  const resultComp = result.compOf(resultRoot, resultType);
+  for (const field of ["grid", "confirmButtonNode"]) {
+    const ref = resultComp?.[field];
+    const target = ref ? result.objs[ref.__id__] : null;
+    check(`结果窗 ${field} → ${resultNodes[field === "confirmButtonNode" ? "confirmButton" : field]}`, target?._name === resultNodes[field === "confirmButtonNode" ? "confirmButton" : field], `实际 ${target?._name ?? "空"}`);
+  }
+  check("结果窗 cellPrefab 引用格子 prefab meta uuid", resultComp?.cellPrefab?.__uuid__ === rowPrefabMeta.uuid, `实际 ${resultComp?.cellPrefab?.__uuid__ ?? "空"}`);
+  check("结果窗网格是 GRID Layout", (() => {
+    const raw = JSON.parse(read("assets/ui/prefabs/dialogs/LotteryResultDialog.prefab"));
+    const grid = raw.find((o) => o.__type__ === "cc.Node" && o._name === resultNodes.grid);
+    return raw.some((o) => o.__type__ === "cc.Layout" && o.node?.__id__ === raw.indexOf(grid) && o._layoutType === 3);
+  })());
+  check("结果窗确定键是 ToneButton 实例", (() => {
+    const node = result.byName(resultNodes.confirmButton);
+    const info = node?._prefab ? result.objs[node._prefab.__id__] : null;
+    return !!info?.instance;
+  })());
+  // Game 接线：字段 / start 注入 / import / scene uuid
+  check("Game.ts 声明 lotteryResultDialogPrefab @property", /@property\(\{ type: Prefab \}\)\n  lotteryResultDialogPrefab: Prefab \| null = null;/.test(game));
+  check("Game.start 注入 LotteryResultFrame.setPrefab", /LotteryResultFrame\.setPrefab\(this\.lotteryResultDialogPrefab\)/.test(game));
+  check("Game.ts import LotteryResultFrame", /import LotteryResultFrame from "\.\/components\/dialogs\/LotteryResultFrame";/.test(game));
+  check("Game.scene 的 lotteryResultDialogPrefab uuid == LotteryResultDialog.prefab.meta", new RegExp(`"lotteryResultDialogPrefab": \\{\\s*"__uuid__": "${resultPrefabMeta.uuid}"`).test(gameScene));
+  // 行为：开奖成功另开独立窗，原窗不再切结果
+  check("开奖成功调 LotteryResultDialog.show（#1989）", /LotteryResultDialog\.show\(result\.results\)/.test(dialogSource));
+  check("原窗无 results 状态残留", !/this\.results/.test(dialogSource) && !/showPoolView/.test(dialogSource));
+  check("结果格概率空串时整行隐藏", /chanceLabelNode\.active = chanceText\.length > 0/.test(rowSource));
+
+  //#endregion
 
   //#endregion
 

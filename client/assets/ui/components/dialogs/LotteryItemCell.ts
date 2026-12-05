@@ -56,6 +56,8 @@ export default class LotteryItemCell extends Component {
   public apply(icon: string, name: string, countText: string, chanceText: string) {
     if (this.nameLabel) this.nameLabel.string = name;
     if (this.chanceLabel) this.chanceLabel.string = chanceText;
+    // 结果弹窗只显示图标 / 件数 / 名称，概率行整行隐藏（#1989）
+    if (this.chanceLabelNode) this.chanceLabelNode.active = chanceText.length > 0;
     if (this.badge) this.badge.setText(countText);
     if (icon && this.icon) {
       UiHelper.loadSprite(icon, (frame) => {

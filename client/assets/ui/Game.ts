@@ -43,6 +43,7 @@ import GuildBody from "./components/dialogs/GuildBody";
 import MailBody from "./components/dialogs/MailBody";
 import MallBody from "./components/dialogs/MallBody";
 import LotteryFrame from "./components/dialogs/LotteryFrame";
+import LotteryResultFrame from "./components/dialogs/LotteryResultFrame";
 import NpcShopBody from "./components/dialogs/NpcShopBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
@@ -465,10 +466,14 @@ export class Game extends Component {
 
   /**
    * 抽奖弹窗**本体** prefab（#1818）：小结 + 余额胶囊 + 页签锚点 + 奖品滚动列表 +
-   * 空态 + 页脚四件。奖池页签与奖品行仍运行时生成。start 时注入给 LotteryFrame。
+   * 空态 + 页脚三件。奖池页签与奖品行仍运行时生成。start 时注入给 LotteryFrame。
    */
   @property({ type: Prefab })
   lotteryDialogPrefab: Prefab | null = null;
+
+  /** 抽奖结果独立弹窗 prefab（#1989）：一行最多 10 格 + 确定键，start 时注入给 LotteryResultFrame。 */
+  @property({ type: Prefab })
+  lotteryResultDialogPrefab: Prefab | null = null;
 
   /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
@@ -636,6 +641,8 @@ export class Game extends Component {
     MallBody.setPrefab(this.mallDialogPrefab);
     // 抽奖（#1818）：静态件在 prefab，奖池页签 / 奖品行仍运行时生成
     LotteryFrame.setPrefab(this.lotteryDialogPrefab);
+    // 抽奖结果独立弹窗（#1989）：开奖后另开展示窗，原抽奖窗停在奖池页
+    LotteryResultFrame.setPrefab(this.lotteryResultDialogPrefab);
     // NPC 商店（#1820 设计稿）：静态件在 prefab，货单 / 购买链路等数据源接入后由调用方 setGoods
     NpcShopBody.setPrefab(this.npcShopDialogPrefab);
     // HUD 固定件（#1632 批 1）：两条自动战斗提示 / 路线绘制层

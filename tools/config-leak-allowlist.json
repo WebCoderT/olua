@@ -207,6 +207,18 @@
       "reason": "场景/prefab 配置错误的抛错信息（#1818，LeaderboardDialog #1474 同款先例）：只进开发者控制台的 fail-fast 诊断，玩家不可见，不是 UI 文案。"
     },
     {
+      "file": "ui/components/dialogs/LotteryResultDialog.ts",
+      "rule": "cn",
+      "match": "prefab 未注入",
+      "reason": "场景/prefab 配置错误的抛错信息（#1989，LotteryDialog #1818 同款先例）：只进开发者控制台的 fail-fast 诊断，玩家不可见，不是 UI 文案。"
+    },
+    {
+      "file": "ui/components/dialogs/LotteryResultDialog.ts",
+      "rule": "cn",
+      "match": "@property 引用不全",
+      "reason": "prefab 被改坏（@property 引用缺失）时的抛错（#1989）：只进开发者控制台，玩家不可见，不是 UI 文案。"
+    },
+    {
       "file": "ui/components/dialogs/LotteryDialog.ts",
       "rule": "cn",
       "match": "@property 引用不全",
