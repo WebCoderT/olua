@@ -87,6 +87,7 @@ import MessageLogStore from "./core/MessageLogStore";
 import RoleDeltaLog from "./core/storage/role-delta-log";
 import MonsterAI from "./core/MonsterAI";
 import AutoBattle from "./core/AutoBattle";
+import { isAltPressed } from "./utils/input/ModifierKeys";
 import AutoBattleTips from "./core/AutoBattleTips";
 import RouteIndicator from "./core/RouteIndicator";
 import NetDiagnostics from "./utils/net/NetDiagnostics";
@@ -1010,6 +1011,12 @@ export class Game extends Component {
     if (event.keyCode === KeyCode.TAB) this.smallMap?.toggleMapPreview();
     // / 键：商城（#1947）——转发给底栏门面，与点底栏商城入口同一条路
     if (event.keyCode === KeyCode.SLASH) this.bottomBar?.openMall();
+    // Alt+Z：开/关自动挂机（#1991 用户口径）；纯 Z 的组队入口归 BottomNavButton
+    // （其 onKeyDown 里 Alt 按住时让路），组合键全权归这里。外观随状态切换由
+    // AutoBattle 的挂机回调统一刷新（AutoFightButton 与屏幕提示都听它）。
+    if (event.keyCode === KeyCode.KEY_Z && isAltPressed()) {
+      AutoBattle.setHangEnabled(!AutoBattle.isHangEnabled());
+    }
   }
 
   /** 场景卸载：清理全局监听、动态面板与视图引用（图层容器与相机由 LayerManager 在下次 initLayer 重建） */
