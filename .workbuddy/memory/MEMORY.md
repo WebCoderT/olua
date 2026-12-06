@@ -21,6 +21,7 @@
 - 下线旧字段 = 建表 + `dropColumnIfExists`（删前 Warn 行数）+ DTO/仓储/缓存 + 客户端回落同批删；旧断言改反向守点；PATCH 未知字段 200 → 断言「回执无此键」。
 - 管理端列表 `size` 上限 100（写 200 = 假红），全量 `PAGE_SIZE=100` 按 `total` 翻页，守点 `audit-admin-list-size`。
 - DTO 只写 `@ApiProperty` 不写 class-validator → whitelist 剥字段；`validate()` 复现不出来，必须走真 HTTP 管道。
+- 键盘快捷键偶发「全失效、刷新才好」先查键态（#2038）：引擎键盘绑 `#GameCanvas`（EditBox 抢焦点 = 断流），`Alt/Ctrl/WASD` 靠 `KEY_UP` 归位（丢一次就永久「按着」）。统一 `ui/utils/input/KeyboardFocusGuard`（失焦清态 + focusout 还焦点）+ Alt 超窗自愈（`configs/input.altStaleMs`）+ 底栏 Alt 让路只对 Z；解锁态随等级刷。守点 `test-keyboard-shortcut-guard`。
 
 ## 架构不变量（全量 → `topics/架构不变量.md`）
 - 服务端权威：BizException 400 · 乐观锁 409+20006 · 校验 40000 · 失败 `data` 恒 null · 客户端零决策零兜底（移动是刻意例外）。
