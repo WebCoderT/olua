@@ -5,7 +5,9 @@ import StatusManager from "../StatusManager";
 import SoundManager from "../SoundManager";
 import RoleUIManager from "../RoleUIManager";
 import { BagOrigin, BAG_ORIGIN_TEXT_MAX } from "../../../types/good";
+import type { NeedSetShortcutKeyConfig } from "../../../types/role";
 import { withBagMeta } from "../../../configs/items";
+import { alignShortcutKeys } from "../../../configs/role";
 import { attrAllocationFrom } from "./shared";
 import RoleCache from "./role-cache";
 import { playLevelUpShow } from "./level-up-show";
@@ -172,7 +174,10 @@ export default class BattleApplier {
     if (update.attrs && typeof update.attrs === "object") role.attrs = attrAllocationFrom(update.attrs);
     // 体验状态（#596 换设备云同步）：归客户端书写、服务端存证 —— 另一台设备改了快捷键 /
     // 后台重置了引导，帧带回就进本地档（下次读档 / 界面重建时生效；进行中的引导流程不回头）
-    if (Array.isArray(update.shortcutKeys)) role.shortcutKeys = update.shortcutKeys as Role["shortcutKeys"];
+    // #2017：帧里是整份数组，必须与读档走同一套对齐 —— 老档/空档只有 6 格甚至 0 格，
+    // 直接覆盖会让 `changeShortcutKey` 按界面第 7~10 格写时 undefined.skillId 抛错；
+    // 这里已经补齐，后面 writeBack 落缓存的也就是 10 格。
+    if (Array.isArray(update.shortcutKeys)) role.shortcutKeys = alignShortcutKeys(update.shortcutKeys as NeedSetShortcutKeyConfig[]);
     if (update.guide && typeof update.guide === "object") role.guide = update.guide as Role["guide"];
     if (typeof update.soulShow === "boolean") role.soulShow = update.soulShow;
     // 时装（#596）：穿着态变了要换外观（另一台设备买了/穿了，帧带回就换）；清单只进本地档。
