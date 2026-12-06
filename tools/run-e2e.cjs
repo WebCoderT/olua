@@ -87,6 +87,8 @@ const WEIGHT = {
   "test:e2e:red-packet": 2,
   // 文件库起服一次（进程内 Nest，ensureSchema 先塞夹具）+ 四段断言，无等待窗（#1957）
   "test:e2e:noble": 2,
+  // 文件库起服一次（进程内 Nest，直调 provoke 索敌链）+ 六段断言，含几百毫秒的 AI tick 等待窗（#2035）
+  "test:e2e:aggro": 1,
   // 文件库起服一次（进程内 Nest，直接喂位置帧）+ 五段断言，无等待窗（#1812）
   "test:e2e:position-restore": 1,
   "test:e2e:presence-appearance": 1,
