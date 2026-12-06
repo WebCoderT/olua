@@ -4,6 +4,7 @@ import { getText } from "../../../configs/texts";
 import { designResolution } from "../../utils/layout/ScreenLayout";
 import { paginateDialog } from "../../utils/dialog/npc-dialog-pages";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { isTextEditing } from "../../utils/input/TextInputState";
 import SoundManager from "../../core/SoundManager";
 import LayerManager from "../../core/LayerManager";
 
@@ -187,6 +188,8 @@ export default class NpcDialog {
 
   /** 全局键盘按下：ENTER 翻页。ESC 关窗归 LayerManager.closeTopDialog（#1408），这里不再抢 */
   private static onKeyDown(event: EventKeyboard): void {
+    // 输入框编辑时让路（#2041）：回车是「发送聊天」，不能顺手翻 NPC 对话
+    if (isTextEditing()) return;
     if (event.keyCode === KeyCode.ENTER) NpcDialog.advance();
   }
 

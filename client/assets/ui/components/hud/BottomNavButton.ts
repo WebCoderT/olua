@@ -5,6 +5,7 @@ import GameUiHelper, { BottomNavBarButton } from "../../helpers/GameUiHelper";
 import { navIconOf } from "../../helpers/parts/role-parts";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { isAltPressed } from "../../utils/input/ModifierKeys";
+import { isTextEditing } from "../../utils/input/TextInputState";
 import BottomNavButtonView from "./BottomNavButtonView";
 
 /**
@@ -95,6 +96,8 @@ export default class BottomNavButton {
    * 让路范围收窄到 Z：其它字母键不受 Alt 状态影响，即使 Alt 脏了也只影响 Z 那一下。
    */
   private onKeyDown(event: EventKeyboard) {
+    // 输入框编辑时整排让路（#2041）：C/B/K/Z/F 是玩家在打字，不能顺手开面板
+    if (isTextEditing()) return;
     const keyCode = navKeyCode(this.config.shortcutKey);
     if (keyCode === null || event.keyCode !== keyCode) return;
     if (keyCode === KeyCode.KEY_Z && isAltPressed()) return;

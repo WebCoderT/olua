@@ -88,6 +88,7 @@ import RoleDeltaLog from "./core/storage/role-delta-log";
 import MonsterAI from "./core/MonsterAI";
 import AutoBattle from "./core/AutoBattle";
 import { isAltPressed } from "./utils/input/ModifierKeys";
+import { isTextEditing } from "./utils/input/TextInputState";
 import AutoBattleTips from "./core/AutoBattleTips";
 import RouteIndicator from "./core/RouteIndicator";
 import NetDiagnostics from "./utils/net/NetDiagnostics";
@@ -999,6 +1000,9 @@ export class Game extends Component {
 
   /** 全局键盘按下：ESC 先关最上层弹窗，关不掉（没有开着的弹窗）→ 打开设置弹窗（#1412） */
   private onEscKeyDown(event: EventKeyboard) {
+    // 输入框编辑时整组让路（#2041）：ESC / M / Tab / // / Alt+Z 都是玩家在打字，
+    // ESC 归引擎 EditBox 自己结束编辑，不能顺手关窗或开地图
+    if (isTextEditing()) return;
     if (event.keyCode === KeyCode.ESCAPE) {
       if (LayerManager.closeTopDialog()) return;
       this.bottomBar?.openSettings();

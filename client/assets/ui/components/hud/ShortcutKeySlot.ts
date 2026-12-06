@@ -3,6 +3,7 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import HoverTipManager from "../../core/HoverTipManager";
 import SkillManager from "../../core/SkillManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { isTextEditing } from "../../utils/input/TextInputState";
 import { SkillId } from "../../../types/skill";
 import ShortcutKeySlotView from "./ShortcutKeySlotView";
 
@@ -97,8 +98,9 @@ export default class ShortcutKeySlot {
     }
   }
 
-  /** 全局键盘按下：命中监听的按键码时触发回调 */
+  /** 全局键盘按下：命中监听的按键码时触发回调（输入框编辑时让路，数字是玩家在打字：#2041） */
   private onKeyDown(event: EventKeyboard) {
+    if (isTextEditing()) return;
     if (event.keyCode === this.listenKey) this.onClick?.();
   }
 
