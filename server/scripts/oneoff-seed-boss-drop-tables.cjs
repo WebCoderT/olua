@@ -20,7 +20,7 @@
  * - **不放材料、不放药品**：本脚本只查 equipments 和四类固定项表，
  *   不查 items（5 种材料）也不查 drugs（11 种药品）；
  * - **区间装备**：equipments.level ∈ [lo,hi]，严格区间不外溢（与 monster_* 同口径）；
- * - 条目全平铺：weight=1、chance=1、count=[1,1]；picks 全部 `[1,3]`；
+ * - 条目全平铺：weight=1、chance=1、count=[1,1]；picks 全部 `[5,10]`；
  *
  * **只建表不接线**：monster_drops 一概不动（当前库里 6 只怪接 level_up_1_999 保持原样）。
  *
@@ -111,7 +111,7 @@ function main() {
       const entries = entriesOf(i);
       const current = existingTables.get(id);
       if (!current) tableDiffs.push({ id, kind: "insert", entries });
-      else if (current.picks !== "[1,3]" || current.entries !== entries)
+      else if (current.picks !== "[5,10]" || current.entries !== entries)
         tableDiffs.push({ id, kind: "update", entries });
     }
 
@@ -139,8 +139,8 @@ function main() {
 
     // ---- 真写：单事务，坏一半就整体回滚 ----
     const upsertTable = db.prepare(
-      "INSERT INTO drop_tables (id, picks, entries, updated_at) VALUES (?, '[1,3]', ?, ?) " +
-        "ON CONFLICT(id) DO UPDATE SET picks = '[1,3]', entries = excluded.entries, updated_at = excluded.updated_at",
+      "INSERT INTO drop_tables (id, picks, entries, updated_at) VALUES (?, '[5,10]', ?, ?) " +
+        "ON CONFLICT(id) DO UPDATE SET picks = '[5,10]', entries = excluded.entries, updated_at = excluded.updated_at",
     );
     db.exec("BEGIN");
     try {
