@@ -92,6 +92,14 @@ export default class AutoRecycleBody extends Component {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
+    // #2023：Web 端 EditBox 编辑期引擎会藏自绘 Label 改用 DOM 覆盖层显示文字；本项目
+    // UILayer 每帧跟主角搬 + 相机跟随，DOM 覆盖层落位不可靠 → 打字看不见、失焦才出现。
+    // 两个等级输入框接同一套补救（点亮 Label + DOM 文字透明只留光标 + 中文组词预览），
+    // 与登录页账号框 / 举报弹窗同款。密码框不走这套，这里两个框都是非密码。
+    for (const input of [this.rangeStartInput, this.rangeEndInput]) {
+      const editBox = input?.editBox;
+      if (editBox) UiHelper.keepLabelVisibleWhileEditing(editBox.node, editBox);
+    }
   }
 
   /** @property 引用是否齐全 */
