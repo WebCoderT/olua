@@ -80,6 +80,10 @@ export const uiTexts = {
   auto_recycle_scan_tip: "自动回收 {count} 件，获得 {price} 绑定元宝",
   /** #1289：等级段选项文案（段规则见 configs/equipments.recycleLevelBands） */
   auto_recycle_band: "{min}-{max}级",
+  /** #2021：等级区间快捷勾选 —— 起始 / 结束非法（非正整数或倒序） */
+  auto_recycle_range_invalid_tip: "等级区间无效，请输入正整数且起始不高于结束",
+  /** #2021：等级区间快捷勾选 —— 本区新勾选的等级段数（追加语义，不清已有勾选） */
+  auto_recycle_range_selected_tip: "已勾选 {count} 个等级段",
   /** 自动回收弹窗的说明行（#1289 重做：按部位 × 等级段勾选 + 开关授权；文字烘在 prefab） */
   auto_recycle_hint: "按部位和等级区间勾选，打开「自动回收」后，背包放满时符合条件的装备会一次性回收成绑定元宝",
   /** 自动回收弹窗标题（openFrame 外壳与 prefab 烘的样板字同源，#1871） */
