@@ -1477,6 +1477,16 @@ export interface RealtimeRoleUpdateMessage {
   type: "roleUpdate";
   data: {
     level: number;
+    /**
+     * 累计等级（#2047）= 当前等级 + 历次转生门槛和（`totalLevelOf`），与 `RoleDto` 顶层同一份
+     *
+     * 与等级**同帧**下发而不是让客户端自己加减：它是「进图 / 穿戴 / 商城 / 升级卷轴」这些
+     * 门槛的判据（#1781），而等级在这个进程里被击杀 / 泡点改掉 —— 客户端缓存的那份会一直
+     * 停在上次读档的值（转生玩家按累计等级判的卷轴区间随之错位）。
+     *
+     * 可选：老服务端不带时客户端不碰本地值（按「累计 = 当前」兜底）。
+     */
+    totalLevel?: number;
     /** 当前经验与升到下一级所需（经验条用） */
     exp: number;
     expNeed: number;

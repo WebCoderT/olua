@@ -15,6 +15,7 @@ import { getSellableGoods } from "../../../configs/items";
 import { getText } from "../../../configs/texts";
 import { Goods, isEquipment } from "../../../types/good";
 import type { MallLimit } from "../../utils/net/ApiModels";
+import { judgeLevelOf } from "../../core/level-gate";
 
 /**
  * 商城弹窗布局（原 configs/layout/dialogs/economy.ts 的 mallDialogLayout，#1873 内联）
@@ -341,7 +342,7 @@ export default class MallDialog extends BaseDialog {
   /**
    * 创建单张商品卡片（08-mall 稿 .gcard）：顶行（图标 + 名称/类别）→ 限购/库存行 → 购买行（价格左、按钮右）
    * 卡片内几何全部由布局配置推导（padding → 顶行 → stats → 购买行贴底），界面里不写死像素
-   * @param roleLevel 角色当前等级（购买等级不足时按钮置灰禁点，文案换「N 级解锁」）
+   * @param roleLevel 角色**累计等级**（`judgeLevelOf`，#2047；购买等级不足时按钮置灰禁点，文案换「N 级解锁」）
    */
   private createCard(good: Goods, width: number, roleLevel: number) {
     const height = layout.card.height;
@@ -435,6 +436,7 @@ export default class MallDialog extends BaseDialog {
     // 购买等级不足（#758）：按钮置灰禁点、文案换「N 级解锁」—— 服务端同样校验（50027），
     // 这里置灰只是让玩家不用点了才被告知。限购买满 / 库存售罄（#846）同理：服务端 50029 / 50030
     const requiredLevel = getMallRequiredLevel(good.id ?? "");
+    // 与上面 `roleLevel`（累计等级）同一把尺子：转生后等级不倒退（#2047）
     const levelLocked = requiredLevel > roleLevel;
     const limit = this.limits.get(good.id ?? "");
     const soldOut = limit ? limit.stock >= 0 && limit.sold >= limit.stock : getMallStock(good.id ?? "") === 0;
@@ -603,7 +605,10 @@ export default class MallDialog extends BaseDialog {
     // 卡片宽 = 卡片区宽均分（扣掉列间距）；y 按行从卡片区顶部往下排（卡片区锚点在中心）
     const cardWidth = (layout.list.size.width - (columns - 1) * layout.card.gapX) / columns;
     const start = this.page * this.pageSize();
-    const roleLevel = StorageManager.findOnlineRole()?.level ?? 0;
+    // 购买等级锁按**累计等级**判（#2047）：服务端 `requiredLevelOf` 那条校验用的是
+    // `totalLevelOf(level, rebornOffset)` —— 转生后当前等级会掉回去，比 `role.level`
+    // 会把「转生前就买得动」的商品重新锁成「N 级解锁」，而服务端其实会放行
+    const roleLevel = judgeLevelOf(StorageManager.findOnlineRole());
     const pageGoods = this.goodsOf(this.activeCategory).slice(start, start + this.pageSize());
     if (this.emptyTip && isValid(this.emptyTip)) this.emptyTip.active = pageGoods.length === 0;
     pageGoods.forEach((good, index) => {

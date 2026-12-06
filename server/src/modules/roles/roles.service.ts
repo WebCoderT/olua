@@ -1401,9 +1401,13 @@ export class RolesService {
     }
     const judgeLevel = totalLevelOf(fromLevel, rebornOffset);
     if (judgeLevel < minLevel || judgeLevel > maxLevel) {
+      // 转生角色「当前等级」与「累计等级」不是同一个数（面板上是「3转300级」，判定用的是
+      // 累计 1000 级，#1781）—— 只报累计等级玩家会以为算错了，两个都报出来
+      const levelText =
+        rebornOffset > 0 ? `累计 ${judgeLevel} 级，当前 ${fromLevel} 级` : `当前 ${judgeLevel} 级`;
       throw BizException.conflict(
         BizCode.LEVEL_SCROLL_LEVEL_OUT_OF_RANGE,
-        `「${scroll.label}」只能在 ${minLevel} ~ ${maxLevel} 级使用（当前 ${judgeLevel} 级）`,
+        `「${scroll.label}」只能在 ${minLevel} ~ ${maxLevel} 级使用（${levelText}）`,
       );
     }
 

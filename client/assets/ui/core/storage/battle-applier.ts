@@ -115,6 +115,10 @@ export default class BattleApplier {
     // 所以只在**真的变了**的时候响 —— 每帧都响会盖过其它音效（这条帧每几秒就来一次）
     const moneyChanged = update.bindGold !== role.bindGold;
     role.level = update.level;
+    // 累计等级（#2047）：与等级同帧下发的现算值，四个等级门槛（升级卷轴区间 / 穿戴 / 进图 /
+    // 商城锁）都读它 —— 不照搬，击杀升级后本地那份一直停在上次读档的值（转生后按累计等级
+    // 判的卷轴区间会整段错位）。老服务端不带时保持原值（`role-cache` 已兜成「累计 = 当前」）
+    if (typeof update.totalLevel === "number") role.totalLevel = update.totalLevel;
     role.exp = Math.max(0, Math.floor(update.exp));
     role.combat = update.combat;
     // 角色基础暴击率（#1851，06 稿「暴击率」行）：与战斗力同一帧汇合；老服务端不带时保持本地值

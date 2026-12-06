@@ -143,7 +143,9 @@ function main() {
   check("Alt 让路收窄到 Alt+Z 一组", /keyCode === KeyCode\.KEY_Z && isAltPressed\(\)/.test(navKeyDown));
 
   const refreshLock = methodBody(navSrc, "refreshLock(role: Role)");
-  check("解锁态可按最新等级重算", /this\.config\.openLevel > role\.level/.test(refreshLock));
+  // #2047：解锁态比的是**累计等级**（转生后当前等级掉回 1，比 role.level 会把已解锁的入口重新上锁）
+  check("解锁态可按最新等级重算（累计等级口径）", /this\.config\.openLevel > judgeLevelOf\(role\)/.test(refreshLock));
+  check("解锁态不再比当前等级（转生不自废武功）", !/openLevel > role\.level/.test(refreshLock));
   check("只有真的变了才重画（避免每拍刷 prefab 组件）", /if \(locked === this\.locked\) return;/.test(refreshLock) && /this\.applyLock\(\)/.test(refreshLock));
 
   const navBarSrc = stripComments(read(NAV_BAR));
