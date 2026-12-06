@@ -425,8 +425,9 @@ export type MonsterAiLogEvent =
  * ===========================================================================
  * 每只**有人看的图**上的存活怪，跑一套与客户端旧 MonsterAI 同口径的状态机：
  * - 目标选择：主动怪常驻发现；被动怪被打伤后记恨打它的人（结算侧 provoke 进来）；
- *   **坐标一律读在场表**（`PlayerPresenceService`，#855）—— AI 自己不再存一份原始坐标，
- *   位置仲裁（#596）不通过的人根本不会出现在候选里；
+ *   **记恨的目标不受检测范围限制**（#2035：锁定闸门换成牵引范围 —— 经典传奇口径，
+ *   远程打它它也走过来）；**坐标一律读在场表**（`PlayerPresenceService`，#855）——
+ *   AI 自己不再存一份原始坐标，位置仲裁（#596）不通过的人根本不会出现在候选里；
  *   **出手结算不出来（玩家已经倒下 / 不在线）即当作目标作废**（#670）：清记恨、
  *   且这次出手整次不发 —— 包括技能（见 `forgetTarget`）；
  * - 脱战与回家（#853 / docs/27 E3）：目标距离 > `leashRange`（默认 600px）→ 脱战，
@@ -587,7 +588,8 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
   // 也就不存在「两份坐标谁更新」的问题。
 
   /**
-   * 被动怪的记恨（结算侧在玩家打伤怪后调用）：之后这只怪在检测范围内会追击这个玩家
+   * 被动怪的记恨（结算侧在玩家打伤怪后调用）：之后这只怪会追击这个玩家（#2035 起
+   * 不再要求他在检测范围内 —— 记恨后的锁定闸门是牵引范围，远程打它它也走过来）
    */
   provoke(instanceId: string, accountId: string): void {
     const monster = this.world.find(instanceId);
@@ -1016,12 +1018,18 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
       let best: string | null = null;
       let bestDistance = Infinity;
       for (const player of players) {
-        if (!config.aggressive && runtime.provoked !== player.accountId) continue;
+        const provoked = runtime.provoked === player.accountId;
+        if (!config.aggressive && !provoked) continue;
         // 出手连着失败过的人不再选（#856）：计数按「这只怪 + 这个人」存，
         // 别的怪爱追他是别人的事
         if ((runtime.failCounts.get(player.accountId) ?? 0) >= FAIL_LIMIT) continue;
         const distance = Math.hypot(player.x - runtime.x, player.y - runtime.y);
-        if (distance <= config.detectRange && distance < bestDistance) {
+        // #2035：记恨的目标**不受检测范围限制**（经典传奇口径：被打的怪朝你走过来）——
+        // 之前锁定也要过 detectRange，远程 / 技能在检测范围外打怪，被动怪与主动怪
+        // 都只会站桩挨打。记恨后的闸门换成牵引范围（超出会被上面的目标校验脱战），
+        // 主动怪的「路过发现」与未记恨候选仍走 detectRange。
+        const gate = provoked ? this.ai.leashRange : config.detectRange;
+        if (distance <= gate && distance < bestDistance) {
           best = player.accountId;
           bestDistance = distance;
         }
