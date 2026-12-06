@@ -31,4 +31,9 @@ export default class BottomNavBar {
   nodeOf(key: string): Node | null {
     return this.buttons.get(key)?.node ?? null;
   }
+
+  /** 角色数据变化后刷新各入口的解锁态（升级跨过门槛即时解锁，见 BottomNavButton.refreshLock） */
+  refreshLocks(role: Role) {
+    this.buttons.forEach((button) => button.refreshLock(role));
+  }
 }

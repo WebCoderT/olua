@@ -87,6 +87,8 @@ export default class BottomBar extends Node {
   private nobleDialog = new NobleDialog();
   /** 功能按键区 */
   private navBar: BottomNavBar | null = null;
+  /** 设置入口的按钮控制器（独立一颗，不在 NavBar 那一排；解锁态同样跟随等级） */
+  private settingsButton: BottomNavButton | null = null;
   /** 经验条 */
   private expBar: RoleExpBar | null = null;
   /** 血量显示（血球 + 血量文字） */
@@ -122,7 +124,7 @@ export default class BottomBar extends Node {
     // 设置按钮：同一套入口绑定逻辑，绑到 prefab 的独立实例上
     const settingsItem = this.bottomNavBarButtons.find((item) => item.key === SETTINGS_KEY);
     if (settingsItem && view.settingsButton) {
-      new BottomNavButton(view.settingsButton, settingsItem, role);
+      this.settingsButton = new BottomNavButton(view.settingsButton, settingsItem, role);
     }
     this.expBar = new RoleExpBar(view.expBar!);
     this.hpOrb = new RoleHpOrb(view.hpOrb!);
@@ -245,5 +247,9 @@ export default class BottomBar extends Node {
     this.hpOrb?.update(role);
     this.mpOrb?.update(role);
     this.expBar?.update(role);
+    // 入口解锁态跟随等级（#2038）：早先只在构造时算一次，升级跨过门槛（组队 / 好友 10 级）
+    // 后按钮还是灰的、按 Z/F 仍提示「需要 N 级」，要重进游戏才解锁
+    this.navBar?.refreshLocks(role);
+    this.settingsButton?.refreshLock(role);
   }
 }
