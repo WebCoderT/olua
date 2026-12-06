@@ -2099,6 +2099,32 @@ export type WarehouseOp = {
   revision: number;
 };
 
+export type ShortcutKeySlot = {
+  /**
+   * 槽位显示文字（键帽，如 '1'）
+   */
+  label: string;
+  /**
+   * 键码（如 49 = 数字 1）
+   */
+  key: number;
+  /**
+   * 绑定的技能 id；null = 空槽
+   */
+  skillId: string | null;
+};
+
+export type SetShortcutKey = {
+  /**
+   * 对齐后的完整快捷键槽位数组
+   */
+  keys: ShortcutKeySlot[];
+  /**
+   * 修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档
+   */
+  revision: number;
+};
+
 export type AdminInfo = {
   /**
    * 管理员 id

@@ -280,7 +280,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（29 个接口） */
+  /** role 模块（30 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -438,6 +438,12 @@ export const ApiRoutes = {
      * 价格只认共享快照的出售价表（装备 = 回收价曲线含前后缀倍率，材料 / 药品 = 条目价签），**客户端报「卖什么、卖几件」，不报价**。同 id 的多条先合并；整单结算，任一条不合法都不落库。
      */
     sellGoods: (id: string) => `/roles/${encodeURIComponent(id)}/sell`,
+    /**
+     * 设置快捷键（#2019：服务端权威写入）（POST /roles/{id}/shortcut-key）
+     *
+     * 整份对齐后的快捷键槽位数组由服务端读改写存档、revision+1 立即落库；客户端不再本地预写 + 防抖推送，从根上消除「设键未落库就被切图/重连的基线帧覆盖」的竞态。
+     */
+    setShortcutKey: (id: string) => `/roles/${encodeURIComponent(id)}/shortcut-key`,
     /**
      * 技能升级（技能点与技能等级都在服务端结算）（POST /roles/{id}/skill-upgrade）
      *

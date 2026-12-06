@@ -56,6 +56,7 @@ import { TitleRepository } from "../../database/repositories/title.repository";
 import { AccountRow, LotteryItemRow, RoleRow } from "../../database/rows";
 import { CreateRoleDto, SaveRoleDto } from "./dto/create-role.dto";
 import { BagOpDto, BagOpResultDto } from "./dto/bag-op.dto";
+import { SetShortcutKeyDto } from "./dto/shortcut-key.dto";
 import { EventLogService } from "../event-log/event-log.service";
 import { EVENT_TYPE } from "../../common/constants/event-type";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
@@ -2574,6 +2575,53 @@ export class RolesService {
       });
     }
     return BagOpResultDto.fromRow(row, account.online_role_id, dto.action, slot);
+  }
+
+  /**
+   * 设置快捷键（#2019）：槽位数组改为服务端权威写入，客户端不再本地预写 + 防抖推送
+   *
+   * 竞态背景：旧口径下 `changeShortcutKey` 先改本地 `role.shortcutKeys`、再靠 RoleSync 防抖
+   * （1.5s）推服务端，且设键不改 revision。玩家设完键立刻切图 / 重进 → 场景重建重连 WS →
+   * 服务端推 `roleUpdate` 基线帧（此时那次防抖还没落库，帧里是旧数组）→ 客户端整份覆盖回空，
+   * 共享引用让 flush 也把空值落库，丢失固化。「有时候是一个不见了」是同一竞态的中间态。
+   *
+   * 新口径：整份对齐后的槽位数组由这条接口读改写存档、revision+1 立即落库；客户端按应答回填
+   * 本地镜像，不再写本地当真相。落库后 roleUpdate 帧带回的就是新值，切图 / 重进的基线帧再也
+   * 不会把新键冲掉；跨设备仍能靠帧看到另一台设备设的键（#596 语义保留）。
+   *
+   * 槽位的 label / key / skillId 内容服务端不认识（技能清单是客户端配置），只验结构与体量：
+   * 数组长度 ≤ SHORTCUT_SLOT_MAX、每格 key 是合法键码、label / skillId 是定长字符串或 null。
+   * 与 bag-op 的 move/tidy 同一取向 —— 排布听客户端的，服务端只验结构。
+   *
+   * 失败路径：20006 乐观锁冲突 / 20007 被踢下线 / 40000 结构不合法（DTO 层）。
+   */
+  setShortcutKey(accountId: string, roleId: string, dto: SetShortcutKeyDto): RoleDto {
+    const account = this.mustAccount(accountId);
+    const existing = this.mustOwnRole(accountId, roleId);
+    // 与 bagOp 同一纪律：被踢下线的角色不能再改快捷键
+    if (account.online_role_id !== roleId) {
+      throw BizException.conflict(BizCode.ROLE_KICKED, "该角色已被管理员下线，请重新选择角色进入游戏");
+    }
+    if (dto.revision !== existing.revision) {
+      throw BizException.conflict(BizCode.ROLE_REVISION_CONFLICT, "该角色已在别处被修改，请先同步最新数据");
+    }
+
+    const data = decodeStoredRoleData(existing.data);
+    // DTO 已验过结构；这里把 class-transformer 的实例摊成纯对象再存（不把 DTO 原型写进存档）
+    data.shortcutKeys = dto.keys.map((slot) => ({
+      label: slot.label,
+      key: slot.key,
+      skillId: slot.skillId ?? null,
+    }));
+
+    const row: RoleRow = {
+      ...existing,
+      data: JSON.stringify(data),
+      revision: existing.revision + 1,
+      updated_at: Date.now(),
+    };
+    this.persistOrConflict(row, existing.revision, "设置快捷键");
+    return RoleDto.from(row, account.online_role_id);
   }
 
   /**
