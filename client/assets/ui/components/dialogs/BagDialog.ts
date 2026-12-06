@@ -139,6 +139,15 @@ export default class BagDialog extends BaseDialog {
     this.refreshCount();
   }
 
+  /**
+   * 每帧刷新格子的使用冷却显示（#2037，Game.update → RoleUIManager.updateBagCooldowns 驱动）
+   * 弹窗未打开时忽略（与 refresh 同一道闸）；开着才逐格比对冷却钟
+   */
+  updateCooldowns() {
+    if (!this.dialog || !isValid(this.dialog) || !this.dialog.active) return;
+    this.bagGrid?.updateCooldowns();
+  }
+
   //#region 计数行
 
 

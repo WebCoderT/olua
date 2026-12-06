@@ -43,6 +43,7 @@ import Badge from "../../components/common/Badge";
 import Slot from "../../components/common/Slot";
 import { fitNodeToBox, setNodeOpacity } from "./ui-parts";
 import { bindGoodHoverDetail } from "./dialog-builder";
+import { GOOD_COOLDOWN_NODE_NAME } from "../../core/storage/item-cooldown";
 
 /**
  * 装备边框显示（前后缀决定的品质光效框，画在背包格子与身上装备槽的物品图标上；#1899 自 configs/layout/borders.ts 内联）
@@ -405,6 +406,23 @@ export function createGoodStackBadge(badge: StackBadge) {
     }
     // 降级：prefab 未注入（如仅跑单测、或编辑器场景未绑）时保留旧外观
     const node = UiHelper.createLabel("good_stack_badge", badge.text, badge.full ? style.fullColor : style.color, style.fontSize, style.position, style.size, Label.HorizontalAlign.RIGHT, Label.VerticalAlign.CENTER);
+    markClickThrough(node);
+    return node;
+  }
+
+  /**
+   * 创建背包格子的使用冷却倒计时标签（#2037）：居中盖在格子上，默认隐藏
+   *
+   * 样式见 configs/role.bagGridLayout.cooldown —— 与技能快捷键槽的冷却显示同一套口径
+   * （图标置灰 + 居中倒计时，剩余秒数最多 2 位小数，见 ShortcutKeySlot.updateCooldown）。
+   * 挂在**格子**节点下（BagGridView.renderCell），不挂物品图标：图标冷却中要置灰，
+   * 倒计时本身要一直读得清。标为点击穿透（纯展示，不参与「点是否落在 UI 上」的判定）。
+   * 开关与文案由 BagGridView.updateCooldowns 每帧按物品冷却钟（item-cooldown）刷新。
+   */
+export function createGoodCooldownLabel() {
+    const style = bagGridLayout.cooldown;
+    const node = UiHelper.createLabel(GOOD_COOLDOWN_NODE_NAME, "", style.color, style.fontSize, style.position, style.size, Label.HorizontalAlign.CENTER, Label.VerticalAlign.CENTER);
+    node.active = false;
     markClickThrough(node);
     return node;
   }

@@ -23,8 +23,9 @@
  * 九、**能删**：删掉后列表与配置快照都没有它；删不存在的 → 404 `50160` / `50162`
  * 十、**快照下发**：`GET /game-config` 的 `redPackets` 段与库同源
  * 十一、**通用判据认识它**：售价 0 = 不可回收（20018，不是「物品不存在」）
- * 十二、**批量接口认识红包（#2033 自动使用）**：kind=redPacket、单 id 冷却批内节流（一批一颗）、
- *    换 id 不互相卡、额度列随批写、空格逐条失败不拖垮整单、冷却内整单 400/20045
+ * 十二、**批量接口认识红包（#2033 / #2037）**：kind=redPacket、批内整堆连用（一批用完整堆，
+ *    每批每个 id 只占一次冷却）、换 id 不互相卡、额度列随批写、空格逐条失败不拖垮整单、
+ *    冷却内整单 400/20045（跨请求间隔不放松）
  *
  * 进程内起 Nest（与 `e2e-return-stone` 同款）：整套是 HTTP，不需要 WS 夹具，也不用等 wall-clock
  * （冷却断言只打「紧挨着的第二发」，天然在 1 秒窗口内；换 id 的累计断言不吃冷却）。
@@ -586,7 +587,7 @@ async function startApp() {
 
     //#region 十一、批量接口认识红包（#2033 自动使用）
 
-    group("十一、批量使用：红包分支（复用单条结算，单 id 冷却批内节流，额度列随批写）");
+    group("十一、批量使用：红包分支（复用单条结算，批内整堆连用 + 批首占一次冷却，额度列随批写）");
 
     // 再造两张**全新 id** 的（五/六节已用过 ten / 6，冷却键还在 1 秒窗内；比例现值 = 五节 PATCH 的 200）
     const created20 = await api("POST", "admin/red-packets", {
@@ -623,7 +624,7 @@ async function startApp() {
       token: playerToken,
       body: {
         uses: [
-          { row: 0, col: 0, count: 3 }, // 30×3：单 id 冷却只放一颗
+          { row: 0, col: 0, count: 3 }, // 30×3：#2037 批内整堆连用，一次全部入账
           { row: 1, col: 0, count: 1 }, // 20×1：换 id 不吃 30 的冷却
           { row: 5, col: 5, count: 1 }, // 空格：逐条失败回执照旧
         ],
@@ -636,7 +637,7 @@ async function startApp() {
     const thirty = batchUses[0] || {};
     checkEqual(thirty.kind, "redPacket", "30 元走红包分支（kind = redPacket）");
     checkEqual(thirty.ok, true, "30 元用成");
-    checkEqual(thirty.count, 1, "同 id 冷却：一批只用一颗（3 → 1，剩余等下一轮）");
+    checkEqual(thirty.count, 3, "#2037 批内整堆连用：一批用完整堆（3 → 0）");
     const twenty = batchUses[1] || {};
     checkEqual(twenty.kind, "redPacket", "20 元走红包分支");
     checkEqual(twenty.ok && twenty.count === 1, true, "换 id 不吃同一道冷却：照常用");
@@ -644,17 +645,17 @@ async function startApp() {
     checkEqual(ghost.ok, false, "空格逐条失败（不拖垮整单）");
     checkEqual(ghost.kind, "unknown", "空格 kind = unknown");
     checkEqual(ghost.code, 20020, "失败码 20020（格子无效）");
-    checkEqual(batch.data && batch.data.usedCount, 2, "实际用掉 2 件");
-    checkEqual(batch.data && batch.data.bindGoldGained, 30 * 200 + 20 * 200, "bindGoldGained = 30×200 + 20×200 = 10000");
+    checkEqual(batch.data && batch.data.usedCount, 4, "实际用掉 4 件（30×3 + 20×1）");
+    checkEqual(batch.data && batch.data.bindGoldGained, (30 * 3 + 20) * 200, "bindGoldGained = (30×3 + 20)×200 = 22000");
     checkEqual(
       batch.data && batch.data.data && batch.data.data.rechargeTotal,
-      rechargeBefore + 50,
-      "存档 rechargeTotal = 批前 + 30 + 20（双账照走）",
+      rechargeBefore + 110,
+      "存档 rechargeTotal = 批前 + 90 + 20（双账照走）",
     );
     checkEqual(
       cellText(batch.data && batch.data.data && batch.data.data.bag, 0, 0),
-      "red_packet_30×2",
-      "30 元 3 → 2（冷却卡住第二颗）",
+      "空",
+      "30 元那格整堆用空（批内不再一颗一颗）",
     );
     checkEqual(
       cellText(batch.data && batch.data.data && batch.data.data.bag, 1, 0),
@@ -667,11 +668,24 @@ async function startApp() {
     const afterRole = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkEqual(
       Number(afterRole.data && afterRole.data.rechargeTotal),
-      rechargeBefore + 50,
+      rechargeBefore + 110,
       "索引列 recharge_total 随批写入（不是只写在存档文档里）",
     );
 
-    // 紧挨着的第二发：两张 id 都在冷却里 → 整单 400 / 20045，data 恒 null
+    // 紧挨着的第二发：两张 id 的冷却都被批首占过 → 整单 400 / 20045，data 恒 null
+    // （#2037 口径：批内整堆连用不放松「跨请求 1 秒间隔」—— 冷却防的是高频请求本身）。
+    // 先补货：上一批已把两格整堆用空，空格会按 20020 拒（那是格子闸，不是冷却闸）
+    const restock = await api("PATCH", `admin/roles/${roleId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        bag: [
+          { row: 0, col: 0, id: "red_packet_30", count: 1 },
+          { row: 1, col: 0, id: "red_packet_20", count: 1 },
+        ],
+      },
+    });
+    check(restock.code === 0, "冷却断言前补货（30×1 + 20×1）", restock.message);
     const batchAgain = await api("POST", `roles/${roleId}/bag-use-batch`, {
       token: playerToken,
       body: {
@@ -679,7 +693,7 @@ async function startApp() {
           { row: 0, col: 0, count: 1 },
           { row: 1, col: 0, count: 1 },
         ],
-        revision: Number(batch.data && batch.data.revision),
+        revision: Number(restock.data && restock.data.revision),
       },
     });
     checkEqual(batchAgain.status, 400, "冷却内整单红包批 → 400");
