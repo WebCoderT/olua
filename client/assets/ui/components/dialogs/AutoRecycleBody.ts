@@ -1,5 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
+import { InputField } from "../common/InputField";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
@@ -69,6 +70,24 @@ export default class AutoRecycleBody extends Component {
     return this.recycleButtonNode?.getComponent(ToneButton) ?? null;
   }
 
+  /** 等级区间快捷行（#2021）：起始 / 结束输入框槽位 + 「勾选区间」按钮节点（均 `InputField` / `ToneButton` 实例，槽位现取组件） */
+  @property({ type: Node })
+  public rangeStartInputNode: Node | null = null;
+  @property({ type: Node })
+  public rangeEndInputNode: Node | null = null;
+  @property({ type: Node })
+  public rangeButtonNode: Node | null = null;
+
+  public get rangeStartInput(): InputField | null {
+    return this.rangeStartInputNode?.getComponent(InputField) ?? null;
+  }
+  public get rangeEndInput(): InputField | null {
+    return this.rangeEndInputNode?.getComponent(InputField) ?? null;
+  }
+  public get rangeButton(): ToneButton | null {
+    return this.rangeButtonNode?.getComponent(ToneButton) ?? null;
+  }
+
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
@@ -77,6 +96,14 @@ export default class AutoRecycleBody extends Component {
 
   /** @property 引用是否齐全 */
   public isComplete(): boolean {
-    return !!(this.hint && this.scroll && this.content && this.recycleButton);
+    return !!(
+      this.hint &&
+      this.scroll &&
+      this.content &&
+      this.recycleButton &&
+      this.rangeStartInput &&
+      this.rangeEndInput &&
+      this.rangeButton
+    );
   }
 }

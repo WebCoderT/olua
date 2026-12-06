@@ -93,6 +93,8 @@ export default class AutoRecycleDialog extends BaseDialog {
       content = this.view.content;
       // 按钮自带鼠标通道拦穿透（ToneButton.onTap）
       this.view.recycleButton?.onTap(() => this.onRecycleClick(), this);
+      // #2021：等级区间快捷勾选（起始 / 结束输入框 + 「勾选区间」按钮）
+      this.view.rangeButton?.onTap(() => this.onRangeSelect(), this);
       this.recycleTone = this.view.recycleButton;
     } else {
       throw new Error("[auto-recycle] AutoRecycleDialog.prefab not injected: Game.scene autoRecycleDialogPrefab unbound (#1857 fail fast)");
@@ -191,18 +193,7 @@ export default class AutoRecycleDialog extends BaseDialog {
    */
   private currentSelection(): BagRecycleSelection {
     const slots: Record<string, number[]> = {};
-    // 清单内容容器由 build 记下（prefab 路径下 list 不是弹窗的直属子节点，
-    // 改造前用 getChildByName 取 —— prefab 化后会取不到，#1599）
-    const content = this.listContent;
-    const rows: CheckRow[] = [];
-    const collect = (node: Node) => {
-      node.children.forEach((child) => {
-        if (child instanceof CheckRow) rows.push(child);
-        else collect(child);
-      });
-    };
-    if (content) collect(content);
-    rows.forEach((row) => {
+    this.collectRows().forEach((row) => {
       if (!row.isChecked()) return;
       const rest = row.name.slice(AutoRecycleDialog.ROW_PREFIX.length);
       const split = rest.lastIndexOf("_");
@@ -213,6 +204,63 @@ export default class AutoRecycleDialog extends BaseDialog {
       (slots[slot] ??= []).push(bandMin);
     });
     return { slots };
+  }
+
+  /**
+   * 收集清单里所有勾选行（节标题 / 行容器是普通节点，递归下钻）
+   *
+   * 清单内容容器由 build 记下（prefab 路径下 list 不是弹窗的直属子节点，
+   * 改造前用 getChildByName 取 —— prefab 化后会取不到，#1599）。
+   */
+  private collectRows(): CheckRow[] {
+    const rows: CheckRow[] = [];
+    const collect = (node: Node) => {
+      node.children.forEach((child) => {
+        if (child instanceof CheckRow) rows.push(child);
+        else collect(child);
+      });
+    };
+    if (this.listContent) collect(this.listContent);
+    return rows;
+  }
+
+  /**
+   * #2021：等级区间一键勾选 —— 起始 / 结束输入框解析成闭区间，
+   * **所有等级段只要与区间有交集就勾上**（追加语义：`setChecked(true)` 只勾不清，
+   * 不碰区间外与已勾的；`CheckRow.setChecked` 不触发 onToggle，末尾统一 persist）。
+   *
+   * 行节点名编码 `部位_段下界`（见 ROW_PREFIX），段下界 → 段范围查 recycleLevelBands，
+   * 「有交集」= 段.max >= 区间下界 且 段.min <= 区间上界 —— 保证区间内装备一件不漏。
+   */
+  private onRangeSelect(): void {
+    const startText = (this.view?.rangeStartInput?.editBox?.string ?? "").trim();
+    const endText = (this.view?.rangeEndInput?.editBox?.string ?? "").trim();
+    const start = Number(startText);
+    const end = Number(endText);
+    const isPositiveInt = (n: number) => Number.isInteger(n) && n > 0;
+    if (!startText || !endText || !isPositiveInt(start) || !isPositiveInt(end) || start > end) {
+      GameUiHelper.createTip("auto_recycle_range_invalid_tip");
+      return;
+    }
+    const bands = recycleLevelBands();
+    // 命中段下界集合：段范围与 [start, end] 有交集
+    const hitMin = new Set<number>(
+      bands.filter((band) => band.max >= start && band.min <= end).map((band) => band.min),
+    );
+    let changed = 0;
+    this.collectRows().forEach((row) => {
+      if (row.isChecked()) return;
+      const rest = row.name.slice(AutoRecycleDialog.ROW_PREFIX.length);
+      const split = rest.lastIndexOf("_");
+      if (split <= 0) return;
+      const bandMin = Number(rest.slice(split + 1));
+      if (!hitMin.has(bandMin)) return;
+      row.setChecked(true);
+      changed += 1;
+    });
+    const role = StorageManager.findOnlineRole();
+    if (role) this.persist(role.id, this.currentSelection());
+    GameUiHelper.createTip("auto_recycle_range_selected_tip", { count: changed });
   }
 
   /** 落盘当前勾选（按角色分键存本机） */
