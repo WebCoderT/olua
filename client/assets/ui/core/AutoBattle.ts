@@ -300,10 +300,25 @@ export default class AutoBattle {
       this.approachToPoint(roleDisplay);
       return;
     }
-    // 出手技能：快速攻击用玩家按下的那个技能，挂机用第一个已学习且可自动释放的技能
-    const skillId = this.pendingSkill ?? SkillManager.findAutoSkill();
-    const config = skillId ? skills.get(skillId) : null;
-    if (!skillId || !config) {
+    // 出手技能（#2049）：快速攻击用玩家按下的那个技能（不再挑）；挂机用「此刻放得出的」——
+    // 候选里第一个不在冷却且蓝够的（`findReadyAutoSkill`），所以哪个好了用哪个。
+    // 不能再用 `findAutoSkill`（认死配置里第一个）：那个技能一进冷却（火雨 8 秒）就干站着，
+    // 其它已勾自动释放的技能永远轮不到。
+    const skillId = this.pendingSkill ?? SkillManager.findReadyAutoSkill();
+    if (!skillId) {
+      // 一个都放不出（全在冷却 / 蓝不够）：挂机原地等（目标留着，下一帧冷却好了就出手），
+      // 快速攻击没有可用的就结束
+      if (this.hangEnabled) {
+        roleDisplay.setAutoMove(null);
+        this.path = [];
+        this.pathIndex = 0;
+        return;
+      }
+      this.cancel();
+      return;
+    }
+    const config = skills.get(skillId);
+    if (!config) {
       this.cancel();
       return;
     }
