@@ -939,6 +939,10 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       type: "roleUpdate",
       data: {
         level: row.level,
+        // 累计等级（#2047）：与 `level` 同帧下发，客户端那几处等级门槛（升级卷轴区间 /
+        // 穿戴 / 进图 / 商城锁）才跟得上「击杀升级后」的现算值 —— 索引列是服务端算的，
+        // 客户端不自己加减（转了门槛和，加错一次就是一卷都用不了）
+        totalLevel: totalLevelOf(row.level, row.reborn_offset),
         exp: Math.max(0, Math.floor(Number(data.exp) || 0)),
         expNeed: this.roles.expNeedAt(row.level),
         hp: Math.max(0, Math.floor(Number(data.hp) || 0)),

@@ -31,7 +31,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const SERVER_DIR = path.join(__dirname, "..");
-const { seedGrowthFixture } = require("./lib/config-fixtures.cjs");
+const { seedGrowthFixture, seedLevelScrolls } = require("./lib/config-fixtures.cjs");
 const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
 const ADMIN_CODE = "rebirth-admin";
 
@@ -144,6 +144,7 @@ const CODE = {
   ok: 0,
   revisionConflict: 20006,
   roleKicked: 20007,
+  levelScrollOutOfRange: 20025,
   rebirthNotAvailable: 50156,
   rebirthLevelNotEnough: 50157,
   rebirthInUse: 50158,
@@ -157,6 +158,12 @@ const CODE = {
   await stopServer(server);
   // 等级曲线必须有（属性汇总没有曲线就返回 null，倍率断言会变成「比 null」）
   seedGrowthFixture(dbPath, { maxLevel: 5000 });
+  // 升级卷轴（#2047）：两卷围出「当前等级在里面、累计等级不在里面」的分叉 —— 一卷必须被拒、
+  // 另一卷必须能用，服务端口径（区间按累计等级判）就钉在这两条上
+  seedLevelScrolls(dbPath, [
+    { id: "level_scroll_low", label: "低位卷", minLevel: 1, maxLevel: 2999 },
+    { id: "level_scroll_mid", label: "高位卷", minLevel: 3000, maxLevel: 3999 },
+  ]);
   server = await startServer(dbPath);
   let baseUrl = server.baseUrl;
   try {
@@ -456,8 +463,46 @@ const CODE = {
     checkEqual(afterRestart.level, 100, "重启后等级仍是 100");
     //#endregion
 
-    //#region 九、终局：有玩家停在最后一转 → 拒删
-    group("九、终局：最后一转有人停着 → 拒删并说明原因");
+    //#region 九、升级卷轴按累计等级判
+    group("九、升级卷轴：区间按**累计等级**判（当前 100 级死在低位卷、高位卷能升一级）");
+
+    // 两卷区间像这样围住两把尺子：低位段含「当前等级 100」但不含「累计 3100」；
+    // 高位段反过来 —— 谁在判、判的是哪个数，两条断言就分得清（改包绕不过，区间在服务端库）
+    await patchRole(
+      roleId,
+      {
+        bag: [
+          { row: 0, col: 0, id: "level_scroll_low", count: 1 },
+          { row: 0, col: 1, id: "level_scroll_mid", count: 1 },
+        ],
+      },
+      "背包塞两卷（低位段 / 高位段）",
+    );
+    const useScrollAt = async (col) => {
+      const role = await readRole();
+      return api(baseUrl, "POST", `roles/${roleId}/level-scroll-use`, {
+        token,
+        body: { row: 0, col, revision: role.revision },
+      });
+    };
+
+    const lowFail = await useScrollAt(0);
+    checkEqual(lowFail.code, CODE.levelScrollOutOfRange, "低位卷（1~2999）按累计 3100 判 → 20025", lowFail.message);
+    check(/累计 3100/.test(lowFail.message || ""), "被拒文案报的是累计等级", lowFail.message);
+    check(/当前 100/.test(lowFail.message || ""), "被拒文案同时报当前等级（面板上就是「100 级」）", lowFail.message);
+    const afterLowFail = await readRole();
+    checkEqual(afterLowFail.level, 100, "被拒之后等级没动");
+    checkEqual(Number(afterLowFail.data && afterLowFail.data.level), 100, "被拒之后存档里的等级也没动");
+
+    const midOk = await useScrollAt(1);
+    checkEqual(midOk.code, CODE.ok, "高位卷（3000~3999）含累计 3100 → 可用", midOk.message);
+    checkEqual(midOk.data && midOk.data.level, 101, "用掉一卷：当前等级 100 → 101");
+    checkEqual(midOk.data && midOk.data.totalLevel, 3101, "累计等级跟着 +1（转生门槛和不变）");
+    //#endregion
+
+
+    //#region 十、终局：有玩家停在最后一转 → 拒删
+    group("十、终局：最后一转有人停着 → 拒删并说明原因");
 
     const lastInUse = await api(baseUrl, "DELETE", "admin/rebirths/2", { token: adminToken, zoneId: ADMIN_ZONE });
     checkEqual(lastInUse.code, CODE.rebirthInUse, "有玩家停在第 2 转 → 50158", lastInUse.message);

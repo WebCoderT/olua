@@ -1,5 +1,6 @@
 import GameUiHelper from "../../helpers/GameUiHelper";
 import GameHelper from "../GameHelper";
+import { judgeLevelOf } from "../level-gate";
 import SoundManager from "../SoundManager";
 import RoleUIManager from "../RoleUIManager";
 import { Role } from "../../../entities/Role";
@@ -829,6 +830,8 @@ export default class BagService {
    * 等级区间读服务端 `level_scrolls` 表 —— 客户端这份（`configs/game-config` 的 `levelScrolls`）
    * 只用来**先说一句**：等级不在区间里就不发请求（省一个往返），并提示当前该用哪一卷。
    * 服务端仍会照自己的库再判一次，改包跳过这一步也跳不出区间。
+   * **区间比对的是累计等级**（`judgeLevelOf`，#2047）：转生后当前等级小于累计等级，
+   * 两边口径不一致时转生玩家会「一卷都用不了」。
    *
    * 成功后以服务端返回为准刷新本地存档：等级 / 经验 / 血蓝上限与当前值（升级补满）/ 战斗力 / bag /
    * revision。**不本地 +1** —— 自增一版就会与服务端落库值漂开（下次存档被回填，表现成「等级弹回去」）。
@@ -846,17 +849,27 @@ export default class BagService {
       if (!opts.quiet) GameUiHelper.createTip("level_scroll_use_invalid_tip");
       return false;
     }
-    const level = Math.max(1, Math.floor(Number(role.level) || 1));
+    // 区间按**累计等级**判（#2047）：与服务端 `applyLevelScroll` 同一把尺子（`totalLevelOf`）。
+    // 转生后当前等级会掉回去（3 转 300 级 = 当前 300 / 累计 1000），比 `role.level` 会把
+    // 该能用的 Lv2（1000~1999）拦在本地，而 Lv1 又放出去撞服务端的 20025 —— 一卷都用不了。
+    const currentLevel = Math.max(1, Math.floor(Number(role.level) || 1));
+    const level = judgeLevelOf(role);
     if (level < good.minLevel || level > good.maxLevel) {
       // 这一句是玩家的主要反馈：卷轴不对口时他要立刻知道「该换哪一卷」
       // 自动使用路径静默：等级不对口是常态（挂机升级穿过区间），不该每捡一卷刷一条
       if (!opts.quiet) {
-        GameUiHelper.createTip("level_scroll_level_out_of_range_tip", {
-          name: getGoodDisplayName(good),
-          min: good.minLevel,
-          max: good.maxLevel,
-          level,
-        });
+        // 转生角色两个数不一样（面板上是「3转300级」，判定用的是累计 1000 级）：
+        // 只说「当前 1000 级」玩家会以为算错了 —— 这时把当前等级一起报出来
+        GameUiHelper.createTip(
+          level !== currentLevel ? "level_scroll_level_out_of_range_tip_reborn" : "level_scroll_level_out_of_range_tip",
+          {
+            name: getGoodDisplayName(good),
+            min: good.minLevel,
+            max: good.maxLevel,
+            level,
+            current: currentLevel,
+          },
+        );
       }
       return false;
     }
@@ -868,6 +881,10 @@ export default class BagService {
     // 等级读 **DTO 顶层**那一列：`row.level` 是唯一权威，存档里的 level 升级时不跟着写
     // （与击杀升级 `applyKillExp` 同一纪律），读存档那份会拿到「升级前的旧等级」
     if (typeof result.level === "number") role.level = result.level;
+    // 累计等级（#2047）：服务端每级都会 +1（转生门槛和不变），回执顶层的 `totalLevel` 是
+    // `RoleDto` 现算的那一份 —— 不抄回来，下一卷的区间判定还按升级前的累计等级走
+    // （跨区间时又会被本地拦住）
+    if (typeof result.totalLevel === "number") role.totalLevel = result.totalLevel;
     if (typeof data.exp === "number") role.exp = data.exp;
     if (typeof data.maxHp === "number") role.maxHp = data.maxHp;
     if (typeof data.maxMp === "number") role.maxMp = data.maxMp;

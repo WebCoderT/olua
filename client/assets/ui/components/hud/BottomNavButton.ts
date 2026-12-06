@@ -6,6 +6,7 @@ import { navIconOf } from "../../helpers/parts/role-parts";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { isAltPressed } from "../../utils/input/ModifierKeys";
 import { isTextEditing } from "../../utils/input/TextInputState";
+import { judgeLevelOf } from "../../core/level-gate";
 import BottomNavButtonView from "./BottomNavButtonView";
 
 /**
@@ -55,7 +56,7 @@ export default class BottomNavButton {
       console.warn("[bottom-nav] 实例缺 BottomNavButtonView 或零件未绑，样式停在 prefab 缺省");
       this.view = null;
     }
-    this.locked = config.openLevel > role.level;
+    this.locked = config.openLevel > judgeLevelOf(role);
     this.applyLock();
     node.on(Node.EventType.TOUCH_END, this.onClick, this);
     // 点击音（#685）：只绑点击，快捷键（键盘）不响 —— 那是操作，不是「点了个按钮」
@@ -79,9 +80,11 @@ export default class BottomNavButton {
    * 早先 `locked` 只在构造时按当时的 level 算一次：升级跨过门槛（组队 / 好友是 10 级）之后
    * 按钮仍是灰的、按 Z/F 仍提示「需要 N 级」，要重进游戏或刷新页面才解锁。
    * 由 `BottomBar.update(role)` 驱动 —— 角色数据变化（升级、落账）都会走那里。
+   * 等级比的是**累计等级**（#2047）：转生后当前等级掉回 1，比 `role.level` 会把
+   * 「转生前已解锁」的入口重新上锁（转生不自废武功，功能也一样）。
    */
   refreshLock(role: Role) {
-    const locked = this.config.openLevel > role.level;
+    const locked = this.config.openLevel > judgeLevelOf(role);
     if (locked === this.locked) return;
     this.locked = locked;
     this.applyLock();
