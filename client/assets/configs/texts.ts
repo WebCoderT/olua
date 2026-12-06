@@ -290,6 +290,8 @@ export const uiTexts = {
   lottery_empty_tip: "暂无可用奖池",
   /** 顶部小结：奖池名 + 每抽消耗（{name} = 奖池名，{value} = cost_bind_gold） */
   lottery_pool_summary: "{name} · 每次消耗 {value} 绑定元宝",
+  /** #2031 翻页行页码：当前页/总页数 + 奖池总件数（概率仍按全量算，分页只切展示范围） */
+  lottery_page_indicator: "{page}/{count}页 · 共{total}件",
   /** 结果视图的小结（十连 / 单抽开奖后，列表换成奖品清单） */
   lottery_result_heading: "本次获得",
   /** NPC 商店弹窗标题（#1875 布局内联，标题单一真相迁这里） */
