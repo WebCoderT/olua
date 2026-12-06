@@ -23,6 +23,7 @@
 - DTO 只写 `@ApiProperty` 不写 class-validator → whitelist 剥字段；`validate()` 复现不出来，必须走真 HTTP 管道。
 - 键盘快捷键偶发「全失效、刷新才好」先查键态（#2038）：引擎键盘绑 `#GameCanvas`（EditBox 抢焦点 = 断流），`Alt/Ctrl/WASD` 靠 `KEY_UP` 归位（丢一次就永久「按着」）。统一 `ui/utils/input/KeyboardFocusGuard`（失焦清态 + focusout 还焦点）+ Alt 超窗自愈（`configs/input.altStaleMs`）+ 底栏 Alt 让路只对 Z；解锁态随等级刷。守点 `test-keyboard-shortcut-guard`。
 - 反向症状「输入框打字时快捷键全活、字打不进」（#2041）先查编辑态闸门：`ui/utils/input/TextInputState` 按 EditBox **实例**跟踪（BEGAN/ENDED + 销毁兜底 + activeElement 兜底），登记点只有 `UiHelper.createInputBox` 与 `InputField.onLoad`；六个全局 `KEY_DOWN` 消费方（技能槽/底栏/Game.onEscKeyDown/WASD/NPC 回车/修饰键）一律先 `isTextEditing()` 早退。焦点回收必须**延一拍 + 输入中绝不抢**（点输入框时 canvas 先失焦，同步 `canvas.focus()` = 抢掉 DOM input 焦点）。
+- 输入框光标偏到框下方（#2043）：引擎 `_updateMatrix`（世界矩阵 × 相机 RT × 视口 / dpr）在「UILayer 跟主角搬 + 相机跟随」下算不准 → `ui/utils/input/DomInputOverlay` 自己算（`worldToScreen` 两角 + canvas 的 CSS/像素尺寸，不碰 dpr），几何样式一律行内 `!important`（压过引擎普通行内样式）、`position: fixed`、`line-height = 高度`，**`display` 不要覆盖**（结束编辑靠引擎隐藏）。纯换算在 `text-input-rect.ts`，守点 `test-editbox-overlay`。
 
 ## 架构不变量（全量 → `topics/架构不变量.md`）
 - 服务端权威：BizException 400 · 乐观锁 409+20006 · 校验 40000 · 失败 `data` 恒 null · 客户端零决策零兜底（移动是刻意例外）。
