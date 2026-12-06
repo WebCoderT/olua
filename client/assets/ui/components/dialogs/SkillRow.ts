@@ -122,6 +122,13 @@ export default class SkillRow extends Component {
   }
 
   private onIconDragCancel(event: EventTouch) {
+    // 技能列表套在 ScrollView（ScrollArea.prefab，cancelInnerEvents: true）里。
+    // 手指移动 >7px 时引擎会向图标派发一个 **simulate=true 的假 CANCEL**（「开始滚动」信号，
+    // 见 scroll-view._onTouchMoved）。若把它当松手结算，dragStart 被清空、dragging 复位
+    // （此刻通常才 7px，还没到 12px 阈值），后续 TOUCH_MOVE 全部早退 —— 图标再也拖不到快捷栏，
+    // 拖拽设键彻底失效（#1837）。
+    // 真松手（落点在图标外，引擎把 END 改判成 CANCEL）与系统中断都带 simulate=false，走同一条路径。
+    if (event.simulate) return;
     // 引擎把「松手在认领节点外」改判成 CANCEL（见 BagGridView 的注释）—— 那正是拖拽设键
     // 最正常的落点，所以 CANCEL 与 END 同一条路径；真正的系统中断里 getLocation 也是最后已知点
     this.onIconDragEnd(event);
