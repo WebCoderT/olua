@@ -1983,11 +1983,15 @@ export class RolesService {
     const takenCooldowns: string[] = [];
     /** 药品消耗按 id 合并，收尾时一条一种写行为流水 */
     const drugLogs = new Map<string, { count: number; hp: number; mp: number }>();
+    /** 红包消耗按 id 合并（#2033 自动使用）：一条一种写行为流水（资金路径要对账） */
+    const redPacketLogs = new Map<string, { count: number; amountYuan: number; bindGoldPerYuan: number; bindGoldGranted: number }>();
     let usedCount = 0;
     let recoveredHp = 0;
     let recoveredMp = 0;
     let bindGoldGained = 0;
     let levelsGained = 0;
+    /** 红包本次累进的充值额度（元）合计（#2033：与 bindGold 同为账本字段，落库时写列） */
+    let rechargeGained = 0;
     /** 批内运行中的等级：同一批里可能连着用几卷，后一件必须按升完之后的等级判区间与上限 */
     let level = Math.max(1, Math.floor(existing.level));
     let firstError: BizException | null = null;
@@ -2033,6 +2037,20 @@ export class RolesService {
               );
             level = outcome.toLevel;
             levelsGained += 1;
+          } else if (this.redPackets.findByKey(cellId)) {
+            // #2033 自动使用：红包走批量接口（复用单条结算：比例现读、双账入账、单 id 冷却）。
+            // 同一张红包一批只用一颗（第二发 20045 拒），剩余等下一轮扫描 —— 与手动连点同一节流。
+            kind = "redPacket";
+            const outcome = this.applyRedPacketUse(data, roleId, target.row, target.col);
+            takenCooldowns.push(outcome.cooldownKey);
+            bindGoldGained += outcome.bindGoldGranted;
+            rechargeGained += outcome.amountYuan;
+            const log = redPacketLogs.get(outcome.itemId) ?? { count: 0, amountYuan: 0, bindGoldPerYuan: 0, bindGoldGranted: 0 };
+            log.count += 1;
+            log.amountYuan += outcome.amountYuan;
+            log.bindGoldPerYuan = outcome.bindGoldPerYuan;
+            log.bindGoldGranted += outcome.bindGoldGranted;
+            redPacketLogs.set(outcome.itemId, log);
           } else {
             throw BizException.conflict(BizCode.BAG_TARGET_INVALID, "该格子里的物品不能直接使用");
           }
@@ -2069,6 +2087,8 @@ export class RolesService {
       ...existing,
       // 等级列与存档同步（B11）：批里升了几级就写最终值
       level,
+      // #2033 红包批内累进了充值额度：账本字段以存档那份为准写列（贵族档位按它判）
+      recharge_total: Math.max(0, Math.floor(Number(data.rechargeTotal) || 0)),
       data: JSON.stringify(data),
       revision: existing.revision + 1,
       updated_at: Date.now(),
@@ -2090,6 +2110,19 @@ export class RolesService {
         target: drugId,
         amount: log.count,
         detail: { reason: "drug", hp: log.hp, mp: log.mp },
+      });
+    }
+    // #2033：红包流水与单条使用同格式（reason "red-packet"，额度 × 比例 = 到账，对账用）
+    for (const [packetId, log] of redPacketLogs) {
+      this.eventLogs.record({
+        type: EVENT_TYPE.CONSUME,
+        accountId,
+        roleId,
+        roleName: existing.name,
+        mapId: this.mapAtOf(data),
+        target: packetId,
+        amount: log.count,
+        detail: { reason: "red-packet", amountYuan: log.amountYuan, bindGoldPerYuan: log.bindGoldPerYuan, bindGoldGranted: log.bindGoldGranted, rechargeTotal: Math.floor(Number(data.rechargeTotal) || 0) },
       });
     }
     return BagUseBatchResultDto.fromRow(row, account.online_role_id, uses, {
