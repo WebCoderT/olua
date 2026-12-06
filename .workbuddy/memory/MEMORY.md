@@ -35,6 +35,7 @@
 - 成长线新建 `max(upgrade_order)+1` 进链，删行只删配置。称号无等级号：主键 `id` + `maxId()+1`、不复用，战魂/军衔手填 `level`。
 - 技能/状态：状态技能（分类 2）无系数无效果 → 保存强制 0、校验跳过；状态 `levels` 是直接倍率、相乘、无百分比；按等级表 index+1、空表 0、越档取末档，「0 = 不限制」不许 coerce。守点 `test-skill-editor`。
 - 冷却 = 配置秒数：`skills.cooldowns` × 1000 即闸门，不乘 `speedRate`；`CAST_TOKENS_PER_SEC = 4`；`speedRate` 只表动画每秒循环数。守点 `test-skill-cooldown`。
+- 挂机出手 = **每帧现算轮转**，不是「认死第一个」（#2049）：候选 = 本职业视图 + 已学 + `can_auto`；`ui/core/skill-rotation.ts` 排序（主动技能在前、**基础攻击最后**当填充）+ 挑第一个「不在冷却且蓝够」的；全不可用挂机原地等（保留目标）。`findAutoSkill` 只剩 `setHangEnabled` 的存在性校验。普攻**不能**绑快捷栏（#1743），参与挂机只靠 `can_auto`。守点 `test-auto-battle-skill`。
 - 配置行增删：id 段位 = 归属（技能 1000–8999 / 怪物 9000–9999；状态 2000–8999 / 9000–9999），规则只在 `common/constants/config-id.ts`；删除拒删并点名引用方。动作锁只剩「跟随动画」：怪物硬直只认 `attackActionTime`。
 - 特效：`effect_id` 贴施法者、`target_effect_id` 贴目标/落点、`0` = 不播；状态靠 `statuses.effect_id` 关联 `skill_effects`，删前连状态查（409 点名）；`action` 空串 = 整包，唯一入口 `AnimationHelper.loadFramesForEffect`。释放音效 `cast_audio`：角色 `SkillManager.tryCast`、怪物 `playServerCast`（未配回落 `monster_attack`），判据 `audioPathProblem`。
 - 基础攻击：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一（`can_auto` 恒 1）、同 `occupation` 唯一、升级拒 20034；管理端 `lockBasicAttack()` 压平。
