@@ -1231,11 +1231,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
 
       -- 奖池物品（#1818）：一行 = 池子里的一件奖品。主键 (pool_id, good_id) 同池同物品唯一；
       -- 概率 = weight / 池内 Σweight（服务端权威 roll，管理端只配权重不配概率）。
+      -- sort_order / is_grand（#2051）：池内展示顺序（0 起，整份替换时按提交顺序写 0..n-1）
+      -- 与大奖标记（每池最多一行，服务端 50166 兜底）。
       CREATE TABLE IF NOT EXISTS lottery_items (
         pool_id    INTEGER    NOT NULL,
         good_id    TEXT       NOT NULL,
         weight     INTEGER    NOT NULL DEFAULT 1,
         count      INTEGER    NOT NULL DEFAULT 1,
+        sort_order INTEGER    NOT NULL DEFAULT 0,
+        is_grand   INTEGER    NOT NULL DEFAULT 0,
         PRIMARY KEY (pool_id, good_id)
       );
 
@@ -1957,6 +1961,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 令牌版本号（改密即失效旧令牌）：存量库补列后默认 0，而存量令牌里没有 ver 字段也按 0 处理，两者一致
     this.ensureColumn("accounts", "token_version", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("admins", "token_version", "INTEGER NOT NULL DEFAULT 0");
+    // 奖池物品的展示顺序与大奖标记（#2051）：存量行两列都是默认值 —— `sort_order = 0` 在读取侧
+    // 回落「权重降序」，老池子的展示顺序与改动前逐行一致；运营保存一次清单后顺序才由配置接管
+    this.ensureColumn("lottery_items", "sort_order", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("lottery_items", "is_grand", "INTEGER NOT NULL DEFAULT 0");
     // 上次作业区（#960）：管理端不绑区，但下拉框要记住上次的选择。存量管理员留 NULL，
     // 登录页会回退到第一个可选区（不写死 1：一区可能已经被合并了）
     this.ensureColumn("admins", "last_zone_id", "INTEGER");

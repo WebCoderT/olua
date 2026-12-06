@@ -38,7 +38,7 @@ export class LotteryPoolViewDto {
   @ApiProperty({ description: "今天已抽次数（不限抽时也回传，客户端不用特判）" })
   drawnToday: number;
 
-  @ApiProperty({ description: "物品清单（权重降序；概率是服务端按当前清单算好的）", type: [LotteryItemViewDto] })
+  @ApiProperty({ description: "物品清单（按运营配置的展示顺序；概率是服务端按当前清单算好的）", type: [LotteryItemViewDto] })
   items: LotteryItemViewDto[];
 }
 

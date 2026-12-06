@@ -53,7 +53,9 @@ export class AdminLotteryController {
   @ApiAdminDoc({
     operationId: "adminLottery.getPool",
     summary: "奖池详情（含物品清单）",
-    description: "物品清单按权重降序，`chancePct` 是服务端按当前清单算好的概率展示值。\n\n`id` 不存在 → 404（`50165`）。",
+    description:
+      "物品清单按**展示顺序**返回（`sort_order`，就是管理端拖出来的顺序；未配过顺序的老数据回落权重降序），" +
+      "`chancePct` 是服务端按当前清单算好的概率展示值，`isGrand` 标出该池大奖（最多一条）。\n\n`id` 不存在 → 404（`50165`）。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
   @ApiParam({ name: "id", description: "奖池 id" })
@@ -119,6 +121,8 @@ export class AdminLotteryController {
     summary: "奖池物品整份替换",
     description:
       "**整份替换**：请求体里的清单就是该池全部奖品（删掉一行 = 从池子里拿走这件奖品）。全对才落库：\n\n" +
+      "- **数组顺序 = 展示顺序**（`sortOrder` 按下标落库，玩家端抽奖弹窗就按这个顺序摆格子）；\n" +
+      "- `isGrand` = 该池「大奖」，**每池最多一条**（多标 → 409 `50166`）；\n" +
       "- `goodId` 必须是已有物品（物品总表口径），查不到 → 409（`50166`）；\n" +
       "- 同一池内 `goodId` 重复 → 409（`50166`）；\n" +
       "- `weight` / `count` 越界 → 400（DTO 校验）；重复或查不到 → 409（`50166`）；\n" +

@@ -305,6 +305,8 @@ async function startApp() {
     check(replaced.code === 0, "PUT 物品清单整份替换（3:1 → 1:1，拿走 red_packet_10）", replaced.message);
     const idsReplaced = ((replaced.data && replaced.data.items) || []).map((item) => item.goodId).sort().join(",");
     checkEqual(idsReplaced, "red_packet_100,red_packet_6", "替换后清单里只剩两件（red_packet_10 已被拿走）");
+    const orderReplaced = ((replaced.data && replaced.data.items) || []).map((item) => item.goodId).join(",");
+    checkEqual(orderReplaced, "red_packet_6,red_packet_100", "清单按提交顺序返回（#2051 起数组顺序 = 展示顺序）");
     const chancesReplaced = ((replaced.data && replaced.data.items) || []).map((item) => item.chancePct);
     checkEqual(chancesReplaced.join(","), "50,50", "1:1 → 概率各 50%（替换清单后概率当场重算）");
 
@@ -317,6 +319,73 @@ async function startApp() {
     const ghostGet = await api("GET", "admin/lottery/pools/9999", { token: adminToken, zoneId: ADMIN_ZONE });
     checkEqual(ghostGet.status, 404, "读不存在的池 → 404");
     checkEqual(ghostGet.code, 50165, "码是 50165（奖池不存在）");
+
+    //#endregion
+
+    //#region 二·五、顺序与大奖（#2051）：数组顺序 = 展示顺序，每池最多一个大奖
+
+    group("二·五、顺序与大奖：数组顺序落库、玩家侧同序，多枚大奖 409");
+
+    // 权重故意与顺序错开（中间那件权重最高）：证明顺序不再被「权重降序」覆盖
+    const orderPool = await api("POST", "admin/lottery/pools", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        name: "顺序池",
+        costBindGold: 1,
+        items: [
+          { goodId: "red_packet_100", weight: 1, count: 1 },
+          { goodId: "red_packet_6", weight: 9, count: 1, isGrand: true },
+          { goodId: "red_packet_10", weight: 1, count: 1 },
+        ],
+      },
+    });
+    check(orderPool.code === 0, "建顺序池（三件奖品，中间那件是大奖）", orderPool.message);
+    const orderPoolId = orderPool.data && orderPool.data.id;
+    const idsOf = (payload) => ((payload && payload.items) || []).map((item) => item.goodId).join(",");
+    const grandOf = (payload) => ((payload && payload.items) || []).map((item) => (item.isGrand ? 1 : 0)).join(",");
+    checkEqual(idsOf(orderPool.data), "red_packet_100,red_packet_6,red_packet_10", "新建回执按提交顺序（不再按权重降序）");
+    checkEqual(grandOf(orderPool.data), "0,1,0", "只有中间那件是大奖");
+
+    // 拖拽等价操作：把第 3 行拖到最前，同时把大奖换给它
+    const reordered = await api("PUT", `admin/lottery/pools/${orderPoolId}/items`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        items: [
+          { goodId: "red_packet_10", weight: 1, count: 1, isGrand: true },
+          { goodId: "red_packet_100", weight: 1, count: 1 },
+          { goodId: "red_packet_6", weight: 9, count: 1 },
+        ],
+      },
+    });
+    check(reordered.code === 0, "整份替换按新顺序保存", reordered.message);
+    checkEqual(idsOf(reordered.data), "red_packet_10,red_packet_100,red_packet_6", "回执顺序 = 提交顺序");
+    checkEqual(grandOf(reordered.data), "1,0,0", "大奖跟着搬到最后改的那一行");
+
+    const orderDetail = await api("GET", `admin/lottery/pools/${orderPoolId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    checkEqual(idsOf(orderDetail.data), "red_packet_10,red_packet_100,red_packet_6", "重新读库仍是这个顺序（sort_order 真的落库）");
+
+    // 玩家侧同序：客户端照数组顺序摆格子，服务端这张清单就是玩家看到的顺序
+    const infoOrder = await api("GET", `roles/${roleId}/lottery`, { token: playerToken });
+    const viewOrder = ((infoOrder.data && infoOrder.data.pools) || []).find((pool) => pool.id === orderPoolId);
+    checkEqual(idsOf(viewOrder), "red_packet_10,red_packet_100,red_packet_6", "玩家侧下发顺序与管理端一致");
+
+    // 两枚大奖：语义矛盾（玩家端只有一个大奖位），直接 409 且不落库
+    const twoGrand = await api("PUT", `admin/lottery/pools/${orderPoolId}/items`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        items: [
+          { goodId: "red_packet_100", weight: 1, count: 1, isGrand: true },
+          { goodId: "red_packet_6", weight: 1, count: 1, isGrand: true },
+        ],
+      },
+    });
+    checkEqual(twoGrand.status, 409, "两件都标大奖 → 409");
+    checkEqual(twoGrand.code, 50166, "码是 50166（与「物品不合法」同一码）");
+    const afterReject = await api("GET", `admin/lottery/pools/${orderPoolId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    checkEqual(idsOf(afterReject.data), "red_packet_10,red_packet_100,red_packet_6", "被拒的请求不改库（清单原样）");
 
     //#endregion
 

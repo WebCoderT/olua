@@ -1441,7 +1441,7 @@ export type BagUseTarget = {
    */
   col: number;
   /**
-   * 这一格用几件（缺省 1；叠放的一堆可以一次用完）。逐次扣减：用不动（血蓝满 / 冷却中 / 等级出区间）就停在这一条上，剩下的留给下一轮
+   * 这一格用几件（缺省 1；叠放的一堆可以一次用完）。逐次扣减：用不动（血蓝满 / 冷却中 / 等级出区间）就停在这一条上，剩下的留给下一轮。冷却的批内口径（#2037）：货币道具与红包每批每个 id 只在第一件上占一次冷却，同批整堆连用；药品照旧逐件判冷却
    */
   count?: number;
 };
@@ -4307,6 +4307,10 @@ export type LotteryItem = {
    */
   count: number;
   /**
+   * 是不是该池的大奖（每池最多一个）
+   */
+  isGrand: boolean;
+  /**
    * 概率（百分比，两位小数；weight / 池内 Σweight）
    */
   chancePct: number;
@@ -4346,7 +4350,7 @@ export type LotteryPoolDetail = {
    */
   updatedAt: number;
   /**
-   * 物品清单（权重降序）
+   * 物品清单（按展示顺序；`sortOrder` 由数组下标决定）
    */
   items: LotteryItem[];
 };
@@ -4364,6 +4368,10 @@ export type LotteryItemInput = {
    * 抽中一次发几件
    */
   count: number;
+  /**
+   * 是否设为该池大奖（每池最多一条；缺省 false）
+   */
+  isGrand?: boolean;
 };
 
 export type CreateLotteryPool = {
