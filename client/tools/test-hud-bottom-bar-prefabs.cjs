@@ -239,17 +239,26 @@ try {
     /role.*shortcutKey:\s*"C"[\s\S]*?bag.*shortcutKey:\s*"B"[\s\S]*?skill.*shortcutKey:\s*"K"[\s\S]*?group.*shortcutKey:\s*"Z"[\s\S]*?friend.*shortcutKey:\s*"F"/.test(navGen));
   check("BottomNavButton.navKeyCode 解析单个大写字母键",
     /if \(\/\^\[A-Z\]\$\/\.test\(name\)\) return name\.charCodeAt\(0\);/.test(navSource));
-  check("BottomNavButton：Alt 按住时让给组合键（Alt+Z 挂机，不开组队）",
-    /private onKeyDown\(event: EventKeyboard\) \{\s*if \(isAltPressed\(\)\) return;/.test(navSource));
+  // #2038：Alt 让路收窄到 Alt+Z 一组 —— 早先「Alt 按住就吞掉所有字母键」，
+  // 而 Alt 状态会因丢掉 KEY_UP 永久停在「按着」，整排 C/B/K/Z/F 一起静默失效
+  check("BottomNavButton：Alt 让路只对 Z 生效（不再一票否决所有字母键）",
+    /const keyCode = navKeyCode\(this\.config\.shortcutKey\);/.test(navSource)
+      && /if \(keyCode === KeyCode\.KEY_Z && isAltPressed\(\)\) return;/.test(navSource)
+      && !/if \(isAltPressed\(\)\) return;/.test(navSource));
   check("Game：Alt+Z 走 AutoBattle 挂机开关",
     /event\.keyCode === KeyCode\.KEY_Z && isAltPressed\(\)/.test(game) && /AutoBattle\.setHangEnabled\(!AutoBattle\.isHangEnabled\(\)\)/.test(game));
-  check("ModifierKeys：Alt 状态追踪与查询在位",
-    /if \(event\.keyCode === KeyCode\.ALT_LEFT\) altPressed = event\.type === Input\.EventType\.KEY_DOWN;/.test(modifierSource)
-      && /export function isAltPressed\(\): boolean/.test(modifierSource));
-  // 反证：删掉 Alt 让路行（组队 Z 会与 Alt+Z 挂机同时触发）→ 守点应拦
-  const noAltGuard = navSource.replace("if (isAltPressed()) return;", "");
-  check("反证：BottomNavButton 删 Alt 让路会被拦", noAltGuard !== navSource
-    && !/private onKeyDown\(event: EventKeyboard\) \{\s*if \(isAltPressed\(\)\) return;/.test(noAltGuard));
+  check("ModifierKeys：Alt 状态追踪 + 超窗自愈（丢 KEY_UP 后不再永久「按着」）",
+    /if \(event\.keyCode === KeyCode\.ALT_LEFT\) \{/.test(modifierSource)
+      && /altDownAt = altPressed \? Date\.now\(\) : 0;/.test(modifierSource)
+      && /export function isAltPressed\(\): boolean/.test(modifierSource)
+      && /inputTimings\.altStaleMs/.test(modifierSource));
+  // 反证：让路退回「一票否决」形态（#2038 的线上根因）→ 守点应拦
+  const revertedAltGuard = navSource.replace(
+    "if (keyCode === KeyCode.KEY_Z && isAltPressed()) return;",
+    "if (isAltPressed()) return;",
+  );
+  check("反证：Alt 让路退回一票否决会被拦",
+    revertedAltGuard !== navSource && /if \(isAltPressed\(\)\) return;/.test(revertedAltGuard));
   // 反证：字母解析回潮成只认 Enter（#1949 旧形态）→ 守点应拦
   const revertedNav = navSource.replace(
     "if (/^[A-Z]$/.test(name)) return name.charCodeAt(0);",

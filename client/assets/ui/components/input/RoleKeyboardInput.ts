@@ -1,10 +1,14 @@
 import { EventKeyboard, Input, input, KeyCode, Node, Vec2 } from "cc";
+import { onKeyboardFocusLost } from "../../utils/input/KeyboardFocusGuard";
 
 /**
  * 角色键盘操控输入
  * 只负责 WASD/Shift 的按下状态与全局监听（键盘事件必须挂在全局 input 单例上，节点上收不到），
  * 按键状态变化时通过构造注入的回调通知宿主（宿主刷新动作与朝向）
  * 宿主节点销毁时自动移除全局监听，避免重进场景后残留对已销毁节点的引用
+ *
+ * #2038：键盘失焦（切窗口 / EditBox 抢焦点）会丢 KEY_UP，状态一直停在「按着」——
+ * 角色会朝一个方向自己走。失焦时统一清空（见 KeyboardFocusGuard）。
  */
 export default class RoleKeyboardInput {
   /** 上（W） */
@@ -19,11 +23,16 @@ export default class RoleKeyboardInput {
   private sprint = false;
   /** 按键状态变化回调（宿主刷新动作与朝向） */
   private onKeysChanged: () => void;
+  /** 失焦清键态的取消订阅（销毁时调用，#2038） */
+  private offFocusLost: (() => void) | null = null;
 
   constructor(host: Node, onKeysChanged: () => void) {
     this.onKeysChanged = onKeysChanged;
     input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
     input.on(Input.EventType.KEY_UP, this.onKeyUp, this);
+    // 失焦清空键态（#2038）：切窗口 / EditBox 抢焦点时 KEY_UP 收不到，
+    // 不清的话角色会一直朝一个方向走（方向键状态卡在「按着」）
+    this.offFocusLost = onKeyboardFocusLost(() => this.resetKeys());
     host.once(Node.EventType.NODE_DESTROYED, () => this.destroy());
   }
 
@@ -68,6 +77,24 @@ export default class RoleKeyboardInput {
   destroy() {
     input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
     input.off(Input.EventType.KEY_UP, this.onKeyUp, this);
+    // 失焦订阅也要退（全局监听表是强引用，不退会攥住已销毁的主角组件）
+    this.offFocusLost?.();
+    this.offFocusLost = null;
+  }
+
+  /**
+   * 清空全部按下的键（键盘失焦时调用，#2038）
+   *
+   * 状态没变就不回调：失焦是高频事件（切标签页就会触发），不必每次都让宿主刷新动作。
+   */
+  private resetKeys() {
+    if (!this.up && !this.down && !this.left && !this.right && !this.sprint) return;
+    this.up = false;
+    this.down = false;
+    this.left = false;
+    this.right = false;
+    this.sprint = false;
+    this.onKeysChanged();
   }
 
   /** 按键按下 */

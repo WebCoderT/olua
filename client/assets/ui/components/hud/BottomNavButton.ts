@@ -72,10 +72,33 @@ export default class BottomNavButton {
     if (this.view) this.view.setLocked(this.locked, navIconOf(this.config.key));
   }
 
-  /** 全局键盘按下：命中本入口的快捷键时走与点击同一条路；Alt 按住时让给组合键（Alt+Z 挂机） */
+  /**
+   * 按最新角色等级刷新解锁态（#2038）
+   *
+   * 早先 `locked` 只在构造时按当时的 level 算一次：升级跨过门槛（组队 / 好友是 10 级）之后
+   * 按钮仍是灰的、按 Z/F 仍提示「需要 N 级」，要重进游戏或刷新页面才解锁。
+   * 由 `BottomBar.update(role)` 驱动 —— 角色数据变化（升级、落账）都会走那里。
+   */
+  refreshLock(role: Role) {
+    const locked = this.config.openLevel > role.level;
+    if (locked === this.locked) return;
+    this.locked = locked;
+    this.applyLock();
+  }
+
+  /**
+   * 全局键盘按下：命中本入口的快捷键时走与点击同一条路
+   *
+   * Alt 让路只针对 `Alt+Z`（#1991 的挂机组合键）—— 早先是「Alt 按着就吞掉所有字母键」，
+   * 而 Alt 状态会因丢掉 KEY_UP 永久停在「按着」（切窗口 / EditBox 抢焦点，见 #2038 与
+   * KeyboardFocusGuard），于是一按错就把 C/B/K/Z/F 整排静默吞掉、只剩刷新页面能救。
+   * 让路范围收窄到 Z：其它字母键不受 Alt 状态影响，即使 Alt 脏了也只影响 Z 那一下。
+   */
   private onKeyDown(event: EventKeyboard) {
-    if (isAltPressed()) return;
-    if (event.keyCode === navKeyCode(this.config.shortcutKey)) this.onClick();
+    const keyCode = navKeyCode(this.config.shortcutKey);
+    if (keyCode === null || event.keyCode !== keyCode) return;
+    if (keyCode === KeyCode.KEY_Z && isAltPressed()) return;
+    this.onClick();
   }
 
   /** 点击 / 快捷键共用：未解锁（样式灰显）时提示解锁等级，否则执行功能回调 */
