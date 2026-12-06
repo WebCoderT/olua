@@ -1,6 +1,7 @@
 import GameUiHelper from "../helpers/GameUiHelper";
 import RoleUIManager from "./RoleUIManager";
 import { skills } from "../../configs/skill";
+import { alignShortcutKeys } from "../../configs/role";
 import { getText } from "../../configs/texts";
 import { RoleApi } from "../utils/net/Api";
 import type { AttrChangeResult } from "../utils/net/ApiModels";
@@ -248,10 +249,17 @@ export default class StorageManager {
     // 界面入口（技能列表的图标点击）已经拦了，这里再拦一道 —— 快捷键还能从别处写
     if (skills.get(skillId)?.isBasicAttack) return;
     const role = RoleCache.findOnlineRole();
-    role.shortcutKeys[index].skillId = skillId;
+    if (!role) return;
+    // #2017：findOnlineRole 的 ensureRoleDefaults 有 migratedRoles WeakSet 短路；实时帧
+    // （battle-applier.roleUpdate）整份覆盖过 shortcutKeys 时不会重新补齐，老档/空档只有
+    // 6 格甚至 0 格，按界面第 7~10 格索引写就 undefined.skillId 抛错。写前与读档同一口径再对齐一次。
+    role.shortcutKeys = alignShortcutKeys(role.shortcutKeys);
+    const slot = role.shortcutKeys[index];
+    if (!slot) return;
+    slot.skillId = skillId;
     RoleCache.updateOnlineRole(role);
     const skill = skills.get(skillId);
     // 释放走注入的回调（SkillManager 模块加载时注册，见 setShortcutReleaseHandler —— 破环）
-    RoleUIManager.updateShortcutIcon(role.shortcutKeys[index].key, skill?.icon, () => StorageManager.shortcutReleaseHandler?.(skillId), skillId);
+    RoleUIManager.updateShortcutIcon(slot.key, skill?.icon, () => StorageManager.shortcutReleaseHandler?.(skillId), skillId);
   }
 }

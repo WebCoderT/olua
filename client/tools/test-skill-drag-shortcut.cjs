@@ -99,7 +99,50 @@ function main() {
   // 这里守的是「阈值不与 7px 相等」这一唯一确定失效点之外的关系：阈值 > 0 即可，
   // 关键仍是守卫，阈值只做记录，不锁具体数值（数值归 const 自己）。
 
-  console.log("— 四、反证：去掉守卫 / 守卫后置都要判红 —");
+  console.log("— 四、快捷键数组对齐（#2017：帧覆盖不再让 changeShortcutKey 越界）—");
+  const roleCfg = read("assets/configs/role.ts");
+  check("configs/role.ts 导出 alignShortcutKeys", /export function alignShortcutKeys\(/.test(roleCfg));
+  check("对齐以 initialShortcutKeys 为槽位数量与顺序的唯一真相", /initialShortcutKeys\.map\(/.test(roleCfg));
+  check("对齐按 key 认领已绑定项", /item\.key === config\.key/.test(roleCfg));
+  const roleCache = read("assets/ui/core/storage/role-cache.ts");
+  check(
+    "读档补齐走 alignShortcutKeys（不再维护第二份对齐）",
+    /role\.shortcutKeys\s*=\s*alignShortcutKeys\(role\.shortcutKeys\)/.test(roleCache),
+  );
+  const applier = read("assets/ui/core/storage/battle-applier.ts");
+  check(
+    "实时帧整份覆盖也走 alignShortcutKeys（报错根因）",
+    /role\.shortcutKeys\s*=\s*alignShortcutKeys\(update\.shortcutKeys\)/.test(applier),
+  );
+  const storage = read("assets/ui/core/StorageManager.ts");
+  const change = stripComments(methodBody(storage, "static changeShortcutKey("));
+  check("changeShortcutKey 写前按同一口径再对齐", /alignShortcutKeys\(role\.shortcutKeys\)/.test(change));
+  check("changeShortcutKey 有空槽守卫（不再 undefined.skillId）", /if\s*\(\s*!slot\s*\)\s*return/.test(change));
+  check("写入用对齐后的 slot 局部量而非裸索引", /slot\.skillId\s*=\s*skillId/.test(change));
+
+  console.log("— 五、拖拽视觉（#2017：幽灵图标 + 落点高亮）—");
+  const move = stripComments(methodBody(row, "private onIconDragMove("));
+  check("越过阈值后进入拖动并建视觉", /this\.beginDragVisual\(\)/.test(move));
+  check("拖动中持续更新幽灵与高亮", /this\.updateDragVisual\(point\)/.test(move));
+  check("建出跟随指针的幽灵图标", /createBagDragGhost\(this\.dragIcon\)/.test(row));
+  check("建出落点高亮框", /createBagDragHighlight\(\)/.test(row));
+  check("幽灵挂弹窗根（dragHost）而非随 ScrollView 滚动的容器", /private dragHost\(/.test(row));
+  check("运行时幽灵显式挂 UI 层（否则 layer 恒 DEFAULT 渲染不出来）", /setNodeToLayer\(this\.dragGhost, Layer\.UI\)/.test(row));
+  check("幽灵跟随屏幕指针", /followScreenPoint\(this\.dragGhost/.test(row));
+  check("高亮对齐命中的快捷栏格", /alignNodeToNode\(this\.dragHighlight, target\)/.test(row));
+  const settle = stripComments(methodBody(row, "private onIconDragEnd("));
+  const visualAt = settle.indexOf("this.endDragVisual()");
+  check("松手先收视觉再结算（落子会重建列表）", visualAt >= 0 && visualAt < settle.indexOf("wasDragging"));
+  check(
+    "组件销毁时收视觉（挂在弹窗根上不会随行自动收走）",
+    /this\.endDragVisual\(\)/.test(stripComments(methodBody(row, "protected onDestroy("))),
+  );
+  check(
+    "行复用时收视觉（rebuild 不残留上一行的幽灵）",
+    /this\.endDragVisual\(\)/.test(stripComments(methodBody(row, "public apply("))),
+  );
+
+  console.log("— 六、反证：去掉守卫 / 守卫后置都要判红 —");
   const brokenNoGuard = cancel.replace(/if\s*\(\s*event\.simulate\s*\)\s*return\s*;?/, "");
   check(
     "反证：删掉 simulate 守卫会被判红",
@@ -115,9 +158,16 @@ function main() {
     !(lateGuard && lateSettle >= 0 && lateGuard.index < lateSettle),
     `guard@${lateGuard?.index} / settle@${lateSettle}`,
   );
+  const badChange = change.replace(/if\s*\(\s*!slot\s*\)\s*return\s*;?/, "");
+  check("反证：changeShortcutKey 删掉空槽守卫会被判红", !/if\s*\(\s*!slot\s*\)\s*return/.test(badChange));
+  const badSettle = settle.replace("this.endDragVisual();", "");
+  check(
+    "反证：松手不收拖拽视觉会被判红",
+    !(badSettle.indexOf("this.endDragVisual()") >= 0 && badSettle.indexOf("this.endDragVisual()") < badSettle.indexOf("wasDragging")),
+  );
 
   if (failures === 0) {
-    console.log("\nPASS：技能图标拖拽设键（滚动假取消守卫 / 真松手结算 / 反证）全部通过。");
+    console.log("\nPASS：技能图标拖拽设键（假取消守卫 / 真松手结算 / 帧覆盖对齐 / 拖拽视觉 / 反证）全部通过。");
   } else {
     console.log(`\n失败 ${failures} 条`);
     process.exitCode = 1;

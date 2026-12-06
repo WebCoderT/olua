@@ -2,9 +2,9 @@ import { sys } from "cc";
 import RoleSync from "../../utils/net/RoleSync";
 import Session from "../../utils/net/Session";
 import { Role } from "../../../entities/Role";
-import { initialShortcutKeys, bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
+import { alignShortcutKeys, bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
 import { BagCell, EQUIPMENT_TYPE, getGoodCount, Goods } from "../../../types/good";
-import { NeedSetShortcutKeyConfig, RoleNextRebirth } from "../../../types/role";
+import { RoleNextRebirth } from "../../../types/role";
 import MpHelper from "../../utils/battle/MpHelper";
 import HpHelper from "../../utils/battle/HpHelper";
 import { bagMetaOf, normalizeBagGrid, withBagMeta, wornItemOf } from "../../../configs/items";
@@ -314,11 +314,7 @@ export default class RoleCache {
     role.bag = normalizeBagGrid(role.bag, bagRow, bagCol);
     // 仓库尺寸对齐（#1410）：同一条口径 —— 服务端也按「内容取库里、尺寸取客户端」适配仓库（存档同步链路）
     role.warehouse = normalizeBagGrid(role.warehouse, warehouseRow, warehouseCol);
-    const saved: NeedSetShortcutKeyConfig[] = Array.isArray(role.shortcutKeys) ? role.shortcutKeys : [];
-    role.shortcutKeys = initialShortcutKeys.map((config) => {
-      const exist = saved.find((i) => i.key === config.key);
-      return exist ? { ...config, ...exist } : { ...config };
-    });
+    role.shortcutKeys = alignShortcutKeys(role.shortcutKeys);
     // 基础攻击技能不能放快捷键（#1743）：老存档里可能绑过（那时 1000 还是个普通技能），
     // 读档时把它清掉 —— 只清 skillId、键位本身留着，玩家自己再绑别的技能即可。
     // 配置还没加载时（basicAttackIds 为空）什么都不会清，下一次进图还有机会
