@@ -50,7 +50,7 @@
 - `b.layout({type:"horizontal"})` 的 `_horizontalDirection` 必须 0；网格 `GRID=3`。实例 `_name` 由 `appendPrefabInstance` 自动补 override。
 - 跨 prefab 组件引用：统一 `@property({type:Node}) xxxNode` + `get xxx()`，不能用组件类型直接指实例内部；嵌套 override 两段 localID = `[实例 fileId, 嵌套 compPrefab fileId]`，文字在 TextLabel 的 cc.Label 组件上；改守点必反证序列化字段 ↔ TS `@property` 一一对应。
 - 单测读实例 `expandInstances(flattenText(...))`；`b.text` 是 TextLabel 实例，文字断言认 `PrefabInfo.asset`。`gen-role-info-prefab.cjs` 跑不通 → 改运行时挂载别硬修生成器。`Node` 子类 `on(TOUCH_*)` 先 `addComponent(UITransform)` 再 `blockClickThrough`。
-- HUD 样板 = BottomBar：子件烘进 prefab，根 `@property(Node)` 集中引用，控制器只调 View 数据接口；hud 文案断言读 `propertyOverrides`。编辑器回写清 `_name`：DFS 树形对位（结构指纹全等才拷名）+ orphan 补。换按钮文案 `ToneButton.setText`。
+- HUD 样板 = BottomBar：子件烘进 prefab，根 `@property(Node)` 集中引用，控制器只调 View 数据接口；hud 文案断言读 `propertyOverrides`。编辑器回写清 `_name`：DFS 树形对位（结构指纹全等才拷名）+ orphan 补。换按钮文案 `ToneButton.setText`。编辑器改嵌套实例内部节点还会**物化一份同 fileId 的孤儿副本**（不在任何 `_children` 里）+ 把挂载节点 `_parent` 改指副本 → 删副本、`_parent` 指回宿主实例、按旧版 DFS 补 `_name`；判据 `audit-prefab-nesting` + `test-lottery-dialog-prefabs`（#2047 口径）。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进 `--ff-only`；URL fetch 不更新 `refs/remotes/*`。
