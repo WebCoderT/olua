@@ -840,6 +840,30 @@ cp 新字体.ttf client/assets/resources/font/global.ttf
   `library/<xx>/<uuid>.json` 的 `_native`（uuid 保持，引用才不断）。
 - 验证只能靠编辑器预览 + 样张渲染 —— 类型检查和单测都看不出「这行字是什么字体」。
 
+## 五之十三、自动战斗（挂机）的出手技能：按冷却 / 蓝量轮转（#2049）
+
+挂机的候选技能 = **本职业视图**（`oeccupationSkills.get(role.occupation)`）+ 已学 + `can_auto`
+（`SkillManager.autoSkillEntries`）。排序与「挑一个」是纯函数 `ui/core/skill-rotation.ts`：
+
+- `orderAutoSkillCandidates`：**主动技能（含状态）在前，基础攻击最后**。普攻冷却通常只有 1 秒、
+  且 `can_auto` 恒为 1（#1748）—— 排在前面就是「永远就绪」，其它技能一辈子轮不到；
+- `pickReadyAutoSkill`：排序后第一个「不在冷却 **且** 蓝够」的，全不可用返回 `null`。
+
+`AutoBattle.tick` 每帧现算（`findReadyAutoSkill`），所以某个技能冷却结束的下一帧就轮到它；
+**拿不到技能时挂机原地等**（保留目标、不清挂机开关），快速攻击仍用玩家按下的那个技能。
+
+三条判据别搞混：
+
+| 问题 | 入口 | 口径 |
+|---|---|---|
+| 能不能开挂机 | `SkillManager.findAutoSkill()` | 存在已学 + `canAuto` 的技能即可（蓝空 / 全在冷却也能开） |
+| 此刻放哪个 | `SkillManager.findReadyAutoSkill()` | 候选里第一个就绪的（冷却 + 蓝量两把闸） |
+| 普攻为什么不在快捷栏 | `changeShortcutKey` 拦 `is_basic_attack`（#1743） | 普攻是左键那一发，参与挂机靠 `can_auto`，与快捷栏无关 |
+
+冷却表**只写服务端给来的值**（`noteServerCooldown` / `applyServerCooldowns` / `alignCooldown`），
+轮转时不要为了「防连放」在本地起钟 —— 拿不到就绪状态时按服务端口径等，别新开一把尺子。
+守点：`client/tools/test-auto-battle-skill.cjs`（真编译纯函数 + 轮转时间线 + 反证）。
+
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
 
 - `client/tools/lib/net-sandbox.cjs`：把 `configs/network` + `types/common` + `ui/utils/net/*` 编成 CommonJS 塞进沙箱，**`XMLHttpRequest` 由测试注入**，返回 `{ Api, HttpError, Session, RoleSync, ApiRoutes, ApiErrorTextKey, RELOGIN_BIZ_CODES, ROLE_SYNC_BIZ_CODES, getText, sys }`。
