@@ -24,6 +24,9 @@ export const lotteryDialogPrefab = {
     tabsAnchor: "lottery_tabs_anchor",
     scroll: "lottery_list_scroll",
     emptyTip: "lottery_empty_tip",
+    prevPageButton: "lottery_prev_page_button",
+    pageIndicator: "lottery_page_indicator",
+    nextPageButton: "lottery_next_page_button",
     drawnToday: "lottery_drawn_today",
     drawOneButton: "lottery_draw_one_button",
     drawTenButton: "lottery_draw_ten_button",
@@ -53,6 +56,7 @@ export const lotteryDialogPrefab = {
  * - 奖品滚动列表（视口与内容容器都烘在 prefab —— Mask/ScrollView/Layout 的序列化由
  *   生成器写，代码不再手建；行挂内容容器上随滚动）；
  * - 空态提示（还没建奖池 / 全部停用时显示，prefab 里默认隐藏）；
+ * - 翻页行（#2031：每页 20 条分页 —— ghost 上一页/下一页 + 页码居中「N/M页 · 共X件」）；
  * - 页脚三件：今日次数标签 + 单抽 / 十连（gold 档；结果另开独立弹窗，#1989）。
  *
  * 动态件不进本 prefab：奖池页签条走 `TabBar.prefab`（个数由运营配），奖品格走
@@ -115,6 +119,26 @@ export default class LotteryFrame extends Component {
     return this.emptyTipNode?.getComponent(Label) ?? null;
   }
 
+  //#region 翻页行（#2031：每页 20 条分页；ghost 上一页/下一页 + 页码居中，文字运行时写）
+
+  @property({ type: Node })
+  public prevPageButtonNode: Node | null = null;
+  public get prevPageButton(): ToneButton | null {
+    return this.prevPageButtonNode?.getComponent(ToneButton) ?? null;
+  }
+  /** 页码指示（「N/M页 · 共X件」，翻页 / 切池后运行时写） */
+  @property({ type: Node })
+  public pageIndicatorNode: Node | null = null;
+  public get pageIndicator(): Label | null {
+    return this.pageIndicatorNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public nextPageButtonNode: Node | null = null;
+  public get nextPageButton(): ToneButton | null {
+    return this.nextPageButtonNode?.getComponent(ToneButton) ?? null;
+  }
+  //#endregion
+
   /** 奖池页签条锚点（TabBar.prefab 运行时实例挂这里；摆位在 prefab，代码不挪） */
   @property({ type: Node })
   public tabsAnchor: Node | null = null;
@@ -162,6 +186,9 @@ export default class LotteryFrame extends Component {
       this.tabsAnchor,
       this.content,
       this.emptyTip,
+      this.prevPageButton,
+      this.pageIndicator,
+      this.nextPageButton,
       this.drawnTodayLabel,
       this.drawOneButton,
       this.drawTenButton,

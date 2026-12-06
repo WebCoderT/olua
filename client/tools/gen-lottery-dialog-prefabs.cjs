@@ -6,7 +6,7 @@
  * - `LotteryItemCell.prefab`（56×94：Slot 品质框 + SpriteSlot 图标 + Badge 件数角标
  *   + 名称 / 概率两行文字；28 号稿 `.lot-cell` 的客户端版）；
  * - `LotteryDialog.prefab`（760×460：小结 + 余额胶囊 + 页签锚点 + 奖品网格滚动区
- *   + 空态 + 页脚三件；#1989 起原窗不再切结果视图）；
+ *   + 空态 + 翻页行 + 页脚三件；#1989 起原窗不再切结果视图，#2031 起每页 20 条分页）；
  * - `LotteryResultDialog.prefab`（640×210：独立结果壳 + 一行最多 10 格 + 确定键）。
  *
  * 两个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供），根尺寸 = 弹窗尺寸、
@@ -29,8 +29,10 @@ const W = 760;
 const H = 460;
 /** 奖品格（28 号稿：56 宽贴着排 + 3px 间距；高 = 框 50 + 名称 18 + 概率 16 + 两段 5px 缝） */
 const CELL = { width: 56, height: 94, slot: 50, gap: 5 };
-/** 滚动网格（视口几何沿用 #1875；GRID 间距 3 = 设计稿 --gap-slot） */
-const LIST = { width: 718, height: 242, x: 0, y: -29, spacing: 3 };
+/** 滚动网格（#2031 压缩 28px 高给翻页行；GRID 间距 3 = 设计稿 --gap-slot） */
+const LIST = { width: 718, height: 214, x: 0, y: -20, spacing: 3 };
+/** 翻页行（#2031：每页 20 条；ghost 上一页/下一页 + 页码居中「N/M页 · 共X件」） */
+const PAGER = { y: -146, height: 28, buttonW: 64, prevX: -110, nextX: 110, indicatorW: 200 };
 /** 独立结果弹窗（#1989）：640×210，一行 10 件 = 587px，内容视口 600 宽刚好铺下 */
 const RESULT = { width: 640, height: 210, gridWidth: 600, gridHeight: CELL.height, gridY: 15, confirmY: -72 };
 
@@ -136,10 +138,20 @@ function buildLotteryDialog() {
   });
   // ⑤ 空态（没有可用奖池时显示；prefab 里默认隐藏）
   const empty = b.text("lottery_empty_tip", root, { x: 0, y: LIST.y, w: 320, h: 20, text: "暂无可用奖池", fontSize: 12, color: T.text[3], active: false });
+  // ⑤b 翻页行（#2031：每页 20 条；ghost 上一页/下一页 + 页码居中；页码文案运行时写）
+  const prevPage = b.toneButton("lottery_prev_page_button", root, {
+    x: PAGER.prevX, y: PAGER.y, w: PAGER.buttonW, h: PAGER.height, text: "上一页", fontSize: 12, tone: "ghost",
+  });
+  const pageIndicator = b.text("lottery_page_indicator", root, {
+    x: 0, y: PAGER.y, w: PAGER.indicatorW, h: PAGER.height, text: "", fontSize: 12, color: T.text[3], hAlign: 1,
+  });
+  const nextPage = b.toneButton("lottery_next_page_button", root, {
+    x: PAGER.nextX, y: PAGER.y, w: PAGER.buttonW, h: PAGER.height, text: "下一页", fontSize: 12, tone: "ghost",
+  });
   // ⑥ 页脚：今日次数（左）+ 单抽 / 十连（gold 档）。#1989 起结果另开独立弹窗，原窗不再放返回键。
-  const drawnToday = b.text("lottery_drawn_today", root, { x: -210, y: -177, w: 360, h: 16, text: "", fontSize: 12, color: T.text[3], hAlign: 0 });
-  const drawOne = b.toneButton("lottery_draw_one_button", root, { x: 190, y: -177, w: 130, h: 40, text: "单 抽", fontSize: 14, tone: "gold" });
-  const drawTen = b.toneButton("lottery_draw_ten_button", root, { x: 330, y: -177, w: 130, h: 40, text: "十 连", fontSize: 14, tone: "gold" });
+  const drawnToday = b.text("lottery_drawn_today", root, { x: -210, y: -190, w: 360, h: 16, text: "", fontSize: 12, color: T.text[3], hAlign: 0 });
+  const drawOne = b.toneButton("lottery_draw_one_button", root, { x: 190, y: -190, w: 130, h: 40, text: "单 抽", fontSize: 14, tone: "gold" });
+  const drawTen = b.toneButton("lottery_draw_ten_button", root, { x: 330, y: -190, w: 130, h: 40, text: "十 连", fontSize: 14, tone: "gold" });
   // ⑦ 本体组件：@property 全部指到上面的实体件；格子 prefab 是资源引用（Inspector 可点开）
   b.custom(scriptType("ui/components/dialogs/LotteryFrame.ts.meta"), root, {
     summaryLabelNode: { __id__: summary },
@@ -148,6 +160,9 @@ function buildLotteryDialog() {
     tabsAnchor: { __id__: tabsAnchor },
     scroll: { __id__: scroll },
     emptyTipNode: { __id__: empty },
+    prevPageButtonNode: { __id__: prevPage.node },
+    pageIndicatorNode: { __id__: pageIndicator },
+    nextPageButtonNode: { __id__: nextPage.node },
     drawnTodayLabelNode: { __id__: drawnToday },
     drawOneButtonNode: { __id__: drawOne.node },
     drawTenButtonNode: { __id__: drawTen.node },

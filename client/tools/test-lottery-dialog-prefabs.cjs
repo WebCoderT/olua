@@ -205,7 +205,7 @@ try {
   // LotteryFrame 的 @property 与契约一一对应
   const frame = dlg.compOf(dlgRoot, frameType);
   check("根上挂 LotteryFrame（脚本 uuid = .ts.meta）", !!frame);
-  const frameProps = ["summaryLabelNode", "balanceNode", "balanceLabelNode", "tabsAnchor", "scroll", "emptyTipNode", "drawnTodayLabelNode", "drawOneButtonNode", "drawTenButtonNode"];
+  const frameProps = ["summaryLabelNode", "balanceNode", "balanceLabelNode", "tabsAnchor", "scroll", "emptyTipNode", "prevPageButtonNode", "pageIndicatorNode", "nextPageButtonNode", "drawnTodayLabelNode", "drawOneButtonNode", "drawTenButtonNode"];
   for (const prop of frameProps) {
     const target = frame?.[prop] ? dlg.objs[frame[prop].__id__] : null;
     check(`LotteryFrame.${prop} 已绑`, !!target, "空引用");
@@ -227,6 +227,17 @@ try {
   for (const key of ["drawOneButton", "drawTenButton"]) {
     const node = dlg.byName(contractNodes[key]);
     check(`页脚键 ${contractNodes[key]} 是 prefab 实例（有 PrefabInfo.instance）`, (() => {
+      const info = node?._prefab ? dlg.objs[node._prefab.__id__] : null;
+      return !!info?.instance;
+    })());
+  }
+  // #2031 分页：翻页行三件在位（两键是 ToneButton 实例、页码是文本档）
+  for (const key of ["prevPageButton", "pageIndicator", "nextPageButton"]) {
+    check(`翻页节点 ${contractNodes[key]} 在位`, !!dlg.byName(contractNodes[key]));
+  }
+  for (const key of ["prevPageButton", "nextPageButton"]) {
+    const node = dlg.byName(contractNodes[key]);
+    check(`翻页键 ${contractNodes[key]} 是 prefab 实例`, (() => {
       const info = node?._prefab ? dlg.objs[node._prefab.__id__] : null;
       return !!info?.instance;
     })());
@@ -281,6 +292,17 @@ try {
   }
   check("空态时页脚两键全关（renderFooter 吃 isEmpty）", /frame\.drawOneButtonNode\.active = !isEmpty/.test(dialogSource) && /frame\.drawTenButtonNode\.active = !isEmpty/.test(dialogSource) && !/inResultView/.test(dialogSource));
   check("打开先按空态收（数据未到不闪默认骨架）", /this\.render\(\);\s*\n\s*\/\/ 奖池异步拉/.test(dialogSource));
+  // #2031 分页行为：每页 20、slice 切展示范围、切池回第一页、页码「N/M页 · 共X件」、到头置灰
+  check("每页 20 条（pageSize 常量）", /pageSize: 20/.test(dialogSource));
+  check("分页走 slice 切展示范围（不改概率口径）", /items\.slice\(start, start \+ LOTTERY_FRAME\.pageSize\)/.test(dialogSource));
+  check("切池回第一页", /this\.activePoolId = poolId;\s*\n\s*this\.page = 0;/.test(dialogSource));
+  check("两翻页键走 onTap", /prevPageButton\?\.onTap/.test(dialogSource) && /nextPageButton\?\.onTap/.test(dialogSource));
+  check("页码文案 = N/M页 · 共X件", /renderPager\(items\.length, pageCount\)/.test(dialogSource) && /lottery_page_indicator/.test(dialogSource));
+  check("到头置灰（首页 prev 灰 / 末页 next 灰）", /setInteractable\(this\.page > 0\)/.test(dialogSource) && /setInteractable\(this\.page < pageCount - 1\)/.test(dialogSource));
+  const paintEmptyBlock = dialogSource.match(/private paintEmpty\(empty: boolean\) \{[\s\S]*?\n  \}/)?.[0] ?? "";
+  for (const field of ["prevPageButtonNode", "pageIndicatorNode", "nextPageButtonNode"]) {
+    check(`paintEmpty 收起翻页件 ${field}`, new RegExp(`frame\\.${field}\\) frame\\.${field}\\.active = !empty`).test(paintEmptyBlock));
+  }
 
   //#region B+. 独立结果窗（#1989）
 
@@ -342,6 +364,9 @@ try {
   // #1921 反证：组件型 @property 的写法确实会被判据抓出来
   check("反证：ScrollArea 组件型 @property 判据能抓错", /@property\(\{ type: ScrollArea \}\)/.test("mock: @property({ type: ScrollArea })\n  public scroll: ScrollArea | null = null;"));
   check("反证：Node 型 scroll 声明能命中判据", /@property\(\{ type: Node \}\)\s*\n\s*public scroll: Node \| null = null;/.test("mock: @property({ type: Node })\n  public scroll: Node | null = null;"));
+  // #2031 反证：每页数写错（比如 100 = 不分页）确实会红；漏 slice（全量铺）确实会红
+  check("反证：pageSize 非 20 会红", !/pageSize: 100/.test(dialogSource));
+  check("反证：直接全量 forEach 铺（无 slice）的旧写法判据可区分", !/items\)\.forEach\(\(item\) => \{\s*\n\s*content\.addChild/.test(dialogSource));
 
   //#endregion
 } catch (e) {

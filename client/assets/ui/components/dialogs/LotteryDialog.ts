@@ -25,6 +25,8 @@ const LOTTERY_FRAME = {
   name: "lottery_dialog",
   title: getText("lottery_dialog_title"),
   size: new Size(760, 460),
+  /** 每页陈列的奖品数（#2031 分页：100 条的池分 5 页，全部可达；概率仍按全量算） */
+  pageSize: 20,
 };
 
 /**
@@ -60,6 +62,8 @@ export default class LotteryDialog extends BaseDialog {
   private pools: LotteryPoolView[] = [];
   /** 当前池 id（页签键 = 池 id 的字符串形式） */
   private activePoolId = 0;
+  /** 当前页（#2031 分页：切池重置到第一页；页码夹进 [0, pageCount-1]） */
+  private page = 0;
   /** 开奖请求在途标记（防连点：一次开奖是「占位 + 扣钱 + 落库」事务，重复点击只多弹一次失败） */
   private drawing = false;
 
@@ -116,6 +120,9 @@ export default class LotteryDialog extends BaseDialog {
     // 页脚三键
     frame.drawOneButton?.onTap(() => void this.draw(1), this);
     frame.drawTenButton?.onTap(() => void this.draw(10), this);
+    // 翻页行（#2031：每页 20 条）
+    frame.prevPageButton?.onTap(() => this.renderPage(this.page - 1), this);
+    frame.nextPageButton?.onTap(() => this.renderPage(this.page + 1), this);
     // 数据没到前先按空态收干净（#1988：打开瞬间就是「暂无可用奖池」，不闪默认骨架）
     this.render();
     // 奖池异步拉（不阻塞打开；拉到才铺页签与列表，失败 = 空态提示）
@@ -144,10 +151,11 @@ export default class LotteryDialog extends BaseDialog {
     this.render();
   }
 
-  /** 切到某奖池：换页签高亮（原窗始终是池视图，#1989） */
+  /** 切到某奖池：换页签高亮 + 回到第一页（原窗始终是池视图，#1989） */
   private selectPool(poolId: number) {
     if (this.activePoolId === poolId) return;
     this.activePoolId = poolId;
+    this.page = 0;
     this.tabStrip?.paint(`${poolId}`);
     this.render();
   }
@@ -171,7 +179,7 @@ export default class LotteryDialog extends BaseDialog {
 
   /**
    * 空态开关（还没建池 / 全停用 / 拉取失败）：只留「暂无可用奖池」一行，
-   * 余额胶囊、页签锚点、滚动网格、今日次数整组收掉（#1988：不给默认骨架一大堆）
+   * 余额胶囊、页签锚点、滚动网格、翻页行、今日次数整组收掉（#1988：不给默认骨架一大堆）
    */
   private paintEmpty(empty: boolean) {
     const frame = this.frame;
@@ -180,6 +188,9 @@ export default class LotteryDialog extends BaseDialog {
     if (frame.tabsAnchor) frame.tabsAnchor.active = !empty;
     if (frame.scroll) frame.scroll.active = !empty;
     if (frame.balanceNode) frame.balanceNode.active = !empty;
+    if (frame.prevPageButtonNode) frame.prevPageButtonNode.active = !empty;
+    if (frame.pageIndicatorNode) frame.pageIndicatorNode.active = !empty;
+    if (frame.nextPageButtonNode) frame.nextPageButtonNode.active = !empty;
     if (frame.drawnTodayLabelNode) frame.drawnTodayLabelNode.active = !empty;
   }
 
@@ -189,13 +200,40 @@ export default class LotteryDialog extends BaseDialog {
     if (this.frame?.summaryLabel) this.frame.summaryLabel.string = text;
   }
 
-  /** 网格：当前池的奖品密排陈列。格整批重建，GRID Layout 排布（#1989：结果不在本窗展示） */
+  /**
+   * 网格：当前池的奖品按页陈列（#2031 分页，每页 20 条整批重建）。
+   * 概率（chancePct）是服务端按**全量条目**算好的，分页只切展示范围、不改概率口径；
+   * 抽取走独立请求读全量，同样不受分页影响。单页不超过一页时照常陈列全部。
+   */
   private renderCells() {
     const content = this.frame?.content;
     if (!content || !isValid(content)) return;
     clearChildren(content);
-    const cells = (this.poolOf(this.activePoolId)?.items ?? []).map((item) => ({ ...item, chancePct: item.chancePct }));
-    cells.forEach((cell) => content.addChild(this.createCell(cell.goodId, cell.count, cell.chancePct)));
+    const items = this.poolOf(this.activePoolId)?.items ?? [];
+    const pageCount = Math.max(1, Math.ceil(items.length / LOTTERY_FRAME.pageSize));
+    this.page = Math.min(Math.max(this.page, 0), pageCount - 1);
+    const start = this.page * LOTTERY_FRAME.pageSize;
+    items.slice(start, start + LOTTERY_FRAME.pageSize).forEach((item) => {
+      content.addChild(this.createCell(item.goodId, item.count, item.chancePct));
+    });
+    this.renderPager(items.length, pageCount);
+  }
+
+  /** 翻页行：页码「N/M页 · 共X件」+ 两键到头置灰（单页的池两键都灰，页码只有一页） */
+  private renderPager(total: number, pageCount: number) {
+    const frame = this.frame;
+    if (!frame) return;
+    if (frame.pageIndicator) {
+      frame.pageIndicator.string = getText("lottery_page_indicator", { page: this.page + 1, count: pageCount, total });
+    }
+    frame.prevPageButton?.setInteractable(this.page > 0);
+    frame.nextPageButton?.setInteractable(this.page < pageCount - 1);
+  }
+
+  /** 跳到某页（页码先夹进合法范围再重绘） */
+  private renderPage(page: number) {
+    this.page = page;
+    this.renderCells();
   }
 
   /** 一格奖品 / 结果：instantiate LotteryItemCell.prefab + 只填数据（样式归 prefab） */
