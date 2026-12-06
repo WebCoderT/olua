@@ -635,6 +635,11 @@ close() {
   子节点，里面的滚动区 / 内容容器**不是弹窗的直属子节点**，按名字取会拿到 null（而且只在 prefab
   路径失效，手拼路径照常 —— 最难查的那类）。做法：`build()` 里把 Body 的引用记到字段
   （`this.listContent = view.content`），两条路径共用同一个字段。
+- **本机偏好同段共存，写一侧要保留另一侧**（#2045 自动回收）：部位勾选与等级区间都存在
+  `auto_bag_prefs:<roleId>` 的 `recycle` 段，写入一律 `{ ...recycleSectionOf(blob), 本侧字段 }` ——
+  整块 `recycle: { slots }` 会把对方抹掉，而且只在「先写 A 再写 B」的时序下丢，最难查。
+  回显写 `EditBox.string` 放在绑 `TEXT_CHANGED` 之前（该 setter 不派发事件，但别依赖这个细节）；
+  存进偏好的值必须是**合法**值（打字中间态不落盘，免得半截数字盖掉上次的正确值）。
 - **改按钮文案要认按钮的形态**（#1599）：prefab 路径的按钮是 `ToneButton`（label 子件叫
   `ButtonLabel`，只能 `tone.setText(...)`）；手拼路径是旧工厂（label 子件叫 `<按钮名>_label`）。
   两套子件名不一样，别用一个「按名字找子件」的 helper 混着用 —— 抽一个 `setXxxText(text)`
