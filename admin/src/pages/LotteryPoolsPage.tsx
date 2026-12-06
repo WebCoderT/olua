@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatTime, lotteryApi, PERMISSION } from "../api";
 import type { CreateLotteryPool, LotteryPool, LotteryPoolDetail, LotteryPoolPage, SaveLotteryItems, UpdateLotteryPool } from "../api";
 import { anyPickerOpen } from "../components/pickerStack";
@@ -33,11 +33,14 @@ function emptyPoolForm(sortOrder = 0): PoolForm {
   return { name: "", costBindGold: 100, dailyLimit: 0, enabled: true, sortOrder };
 }
 
-/** 物品条目编辑态（新建行缺省：权重 1、发 1 件） */
-type ItemDraft = { goodId: string; weight: number; count: number };
+/** 物品条目编辑态（新建行缺省：权重 1、发 1 件、不是大奖） */
+type ItemDraft = { goodId: string; weight: number; count: number; isGrand: boolean };
 
-/** 物品行栅格：序 / 物品 / 权重 / 概率 / 数量 / 删（与掉落条目编辑器同一套骨架） */
-const ITEM_GRID = "grid grid-cols-[1.75rem_minmax(0,1fr)_5rem_4.5rem_4.5rem_1.75rem] items-center gap-2";
+/**
+ * 物品行栅格：拖柄 / 序 / 物品 / 大奖 / 权重 / 概率 / 数量 / 删
+ * （与掉落条目编辑器同一套骨架，多出来两列是 #2051 的排序手柄与大奖勾选）
+ */
+const ITEM_GRID = "grid grid-cols-[1.5rem_1.5rem_minmax(0,1fr)_3rem_5rem_4.5rem_4.5rem_1.75rem] items-center gap-2";
 
 /** 概率的本地预览：weight / Σweight（保存后以服务端回执为准） */
 function chancePctOf(items: ItemDraft[], weight: number): string {
@@ -55,6 +58,8 @@ function chancePctOf(items: ItemDraft[], weight: number): string {
  * 两个弹窗各管一件事（整份替换的语义决定了不能合并）：
  * - 「编辑奖池」：池子自己的字段，**部分更新**（只发弹窗里有的字段）；
  * - 「奖池物品」：物品清单**整份替换** —— 删掉一行 = 从池子里拿走这件奖品，保存即生效。
+ *   清单的**数组顺序就是展示顺序**（玩家端抽奖弹窗照它摆格子），所以拖拽重排只改本地草稿
+ *   顺序、不另开接口；「大奖」是每池唯一的标记（#2051）。
  */
 export function LotteryPoolsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
@@ -77,6 +82,8 @@ export function LotteryPoolsPage() {
   const [itemDrafts, setItemDrafts] = useState<ItemDraft[]>([]);
   const [itemsSaving, setItemsSaving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  /** 拖拽中的源行下标（松手落在哪一行 = 插到那一行的位置） */
+  const dragFrom = useRef<number | null>(null);
 
   /** 待删除的池（二次确认） */
   const [removing, setRemoving] = useState<LotteryPool | null>(null);
@@ -184,7 +191,9 @@ export function LotteryPoolsPage() {
     setItemDrafts([]);
     try {
       const detail: LotteryPoolDetail = await lotteryApi.getPool(String(pool.id));
-      setItemDrafts(detail.items.map((item) => ({ goodId: item.goodId, weight: item.weight, count: item.count })));
+      setItemDrafts(
+        detail.items.map((item) => ({ goodId: item.goodId, weight: item.weight, count: item.count, isGrand: item.isGrand })),
+      );
     } catch {
       /* 拉失败就从空清单开始编辑，保存时服务端会按提交内容替换 */
     }
@@ -201,10 +210,39 @@ export function LotteryPoolsPage() {
       for (const id of ids) {
         // 同池同物品唯一（服务端 50166），重复点选只带进没带过的
         if (next.some((item) => item.goodId === id)) continue;
-        next.push({ goodId: id, weight: 1, count: 1 });
+        next.push({ goodId: id, weight: 1, count: 1, isGrand: false });
       }
       return next.slice(0, ITEMS_PER_POOL_MAX);
     });
+  };
+
+  /**
+   * 拖动整行重排（#2051）：**纯本地交换**，随「保存清单」一起提交。
+   *
+   * 数组顺序就是展示顺序（服务端按下标写 `sort_order`，玩家端抽奖弹窗照这个顺序摆格子），
+   * 所以这里不需要单独存顺序的接口 —— 拖完点和没拖一样是一次整份替换。
+   */
+  const moveItem = (to: number) => {
+    const from = dragFrom.current;
+    dragFrom.current = null;
+    if (from === null || from === to) return;
+    setItemDrafts((drafts) => {
+      if (from < 0 || from >= drafts.length || to < 0 || to >= drafts.length) return drafts;
+      const next = [...drafts];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  };
+
+  /** 大奖单选（#2051）：勾上就顶掉其它行，取消只清自己 —— 服务端对「多于一条」直接 409 */
+  const setGrand = (index: number, checked: boolean) => {
+    setItemDrafts((drafts) =>
+      drafts.map((line, lineIndex) => {
+        if (lineIndex === index) return { ...line, isGrand: checked };
+        return checked ? { ...line, isGrand: false } : line;
+      }),
+    );
   };
 
   const submitItems = async () => {
@@ -212,7 +250,7 @@ export function LotteryPoolsPage() {
     setItemsSaving(true);
     try {
       const body: SaveLotteryItems = {
-        items: itemDrafts.map((item) => ({ goodId: item.goodId, weight: item.weight, count: item.count })),
+        items: itemDrafts.map((item) => ({ goodId: item.goodId, weight: item.weight, count: item.count, isGrand: item.isGrand })),
       };
       const saved = await lotteryApi.savePoolItems(String(itemsTarget.id), body);
       toastSuccess(`奖池「${itemsTarget.name}」物品已保存（${saved.items.length} 条，玩家下一抽按新清单）`);
@@ -434,7 +472,7 @@ export function LotteryPoolsPage() {
         <Modal
           open
           title={<>奖池物品 · {itemsTarget.name}</>}
-          hint={`整份替换：这份清单就是该池全部奖品（删掉一行 = 拿走这件奖品）。装备只列基础件 —— 抽中时按前后缀掉落权重抽档；概率是本地预览，保存后以服务端回执为准。`}
+          hint={`整份替换：这份清单就是该池全部奖品（删掉一行 = 拿走这件奖品）。拖动左侧手柄调整顺序 —— 玩家端抽奖弹窗按这个顺序摆格子；「大奖」每池只能勾一个（勾新的会顶掉旧的）。装备只列基础件 —— 抽中时按前后缀掉落权重抽档；概率是本地预览，保存后以服务端回执为准。`}
           size="lg"
           onClose={() => {
             if (!anyPickerOpen()) closeItemsDialog();
@@ -455,8 +493,10 @@ export function LotteryPoolsPage() {
         >
           <div className="overflow-hidden rounded-md border border-line">
             <div className={`${ITEM_GRID} border-b border-line bg-surface-2/40 px-2 py-1.5 text-[11px] text-ink-5`}>
+              <span />
               <span>#</span>
               <span>物品</span>
+              <span className="text-center">大奖</span>
               <span>权重</span>
               <span>概率</span>
               <span>数量</span>
@@ -468,7 +508,32 @@ export function LotteryPoolsPage() {
               </div>
             ) : (
               itemDrafts.map((item, index) => (
-                <div key={`${item.goodId}-${index}`} className={`${ITEM_GRID} px-2 py-1.5 transition hover:bg-surface-2/50`}>
+                <div
+                  key={`${item.goodId}-${index}`}
+                  onDragOver={(event) => {
+                    // 只有正在拖行内手柄时才接受 drop（别让从桌面拖文件进来触发行重排）
+                    if (canWrite && dragFrom.current !== null) event.preventDefault();
+                  }}
+                  onDrop={() => moveItem(index)}
+                  className={`${ITEM_GRID} px-2 py-1.5 transition hover:bg-surface-2/50`}
+                >
+                  <span
+                    draggable={canWrite}
+                    aria-label={`拖动第 ${index + 1} 行调整顺序`}
+                    title="拖动调整顺序（顺序 = 玩家端展示顺序）"
+                    onDragStart={(event) => {
+                      dragFrom.current = index;
+                      event.dataTransfer.effectAllowed = "move";
+                      // 有些浏览器（Firefox）不 setData 就不发起拖拽；值本身不用，标记只用在下标 ref 里
+                      event.dataTransfer.setData("text/plain", String(index));
+                    }}
+                    onDragEnd={() => {
+                      dragFrom.current = null;
+                    }}
+                    className={`select-none text-center text-sm text-ink-5 ${canWrite ? "cursor-grab active:cursor-grabbing" : "opacity-40"}`}
+                  >
+                    ⠿
+                  </span>
                   <span className="text-center text-xs text-ink-4">{index + 1}</span>
                   <EntityPickButton
                     value={item.goodId}
@@ -484,6 +549,17 @@ export function LotteryPoolsPage() {
                       })
                     }
                   />
+                  <span className="flex justify-center">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-gold"
+                      aria-label={`第 ${index + 1} 行设为大奖`}
+                      title="每池只能有一个大奖"
+                      disabled={!canWrite}
+                      checked={item.isGrand}
+                      onChange={(event) => setGrand(index, event.target.checked)}
+                    />
+                  </span>
                   <Input
                     type="number"
                     min={1}
@@ -530,6 +606,7 @@ export function LotteryPoolsPage() {
           </div>
           <p className="text-xs text-ink-4">
             共 {itemDrafts.length} 条（上限 {ITEMS_PER_POOL_MAX}）；同池同物品只能出现一次，物品 id 查不到会被服务端 409 拒掉。
+            顺序与大奖都随「保存清单」一起提交；大奖可以留空，勾了两个会被服务端 409 拦下。
           </p>
         </Modal>
       ) : null}

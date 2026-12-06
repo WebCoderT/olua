@@ -75,6 +75,9 @@ export class LotteryItemDto {
   @ApiProperty({ description: "抽中一次发几件" })
   count: number;
 
+  @ApiProperty({ description: "是不是该池的大奖（每池最多一个）" })
+  isGrand: boolean;
+
   @ApiProperty({ description: "概率（百分比，两位小数；weight / 池内 Σweight）" })
   chancePct: number;
 
@@ -83,6 +86,7 @@ export class LotteryItemDto {
     dto.goodId = row.good_id;
     dto.weight = row.weight;
     dto.count = row.count;
+    dto.isGrand = row.is_grand === 1;
     dto.chancePct = chancePct;
     return dto;
   }
@@ -96,7 +100,7 @@ export class LotteryPoolPageDto extends PageMetaDto {
 
 /** 管理端看到的奖池详情（池 + 物品清单） */
 export class LotteryPoolDetailDto extends LotteryPoolDto {
-  @ApiProperty({ description: "物品清单（权重降序）", type: [LotteryItemDto] })
+  @ApiProperty({ description: "物品清单（按展示顺序；`sortOrder` 由数组下标决定）", type: [LotteryItemDto] })
   items: LotteryItemDto[];
 
   static fromRow(row: LotteryPoolRow, itemCount: number, items: LotteryItemDto[]): LotteryPoolDetailDto {
@@ -134,6 +138,11 @@ export class LotteryItemInputDto {
   @Min(1, { message: "数量至少为 1" })
   @Max(LOTTERY_ITEM_COUNT_MAX, { message: `数量不能超过 ${LOTTERY_ITEM_COUNT_MAX}` })
   count: number;
+
+  @ApiPropertyOptional({ description: "是否设为该池大奖（每池最多一条；缺省 false）" })
+  @IsOptional()
+  @IsBoolean({ message: "大奖标记必须是布尔值" })
+  isGrand?: boolean;
 }
 
 /** 新建奖池（id / 物品数由服务端管，运营不填 id） */

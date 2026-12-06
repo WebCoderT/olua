@@ -86,19 +86,26 @@ export class LotteryRepository {
 
   // —— 奖池物品 ——
 
+  /**
+   * 池内物品（管理端详情 / 玩家侧展示顺序都读它）
+   *
+   * 顺序 = 运营在管理端拖出来的 `sort_order`（#2051）；**存量行 `sort_order` 全是 0**，
+   * 于是回落 `weight DESC, good_id` —— 与 #2051 之前的展示顺序逐行一致，
+   * 不给老池子造成一次无意义的洗牌。运营保存过一次清单后序号互不相同，顺序完全由配置决定。
+   */
   listItems(poolId: number): LotteryItemRow[] {
     return this.db.all<LotteryItemRow>(
-      "SELECT * FROM lottery_items WHERE pool_id = ? ORDER BY weight DESC, good_id ASC",
+      "SELECT * FROM lottery_items WHERE pool_id = ? ORDER BY sort_order ASC, weight DESC, good_id ASC",
       [poolId],
     );
   }
 
-  /** 玩家侧：启用池的物品（按权重降序，概率高的排前面） */
+  /** 玩家侧：启用池的物品（顺序与 `listItems` 同一把尺子，客户端照数组顺序摆格子） */
   listItemsOfPools(poolIds: number[]): LotteryItemRow[] {
     if (poolIds.length === 0) return [];
     const marks = poolIds.map(() => "?").join(", ");
     return this.db.all<LotteryItemRow>(
-      `SELECT * FROM lottery_items WHERE pool_id IN (${marks}) ORDER BY pool_id ASC, weight DESC, good_id ASC`,
+      `SELECT * FROM lottery_items WHERE pool_id IN (${marks}) ORDER BY pool_id ASC, sort_order ASC, weight DESC, good_id ASC`,
       poolIds,
     );
   }
@@ -106,15 +113,18 @@ export class LotteryRepository {
   /**
    * 奖池物品整份替换：一条 DELETE + 逐行 INSERT，调用方保证行已校验合法。
    * 清单允许为空（保存一个空池 = 暂时下架全部奖品，玩家侧不再下发这个池）。
+   *
+   * `sort_order` 取**数组下标**（#2051）：请求体的顺序就是展示顺序，不给运营一个「和行序无关」
+   * 的排序字段 —— 两个来源迟早对不上。`isGrand` 缺省 0。
    */
-  replaceItems(poolId: number, items: Array<{ goodId: string; weight: number; count: number }>): void {
+  replaceItems(poolId: number, items: ReadonlyArray<{ goodId: string; weight: number; count: number; isGrand?: boolean }>): void {
     this.db.run("DELETE FROM lottery_items WHERE pool_id = ?", [poolId]);
-    for (const item of items) {
+    items.forEach((item, index) => {
       this.db.run(
-        "INSERT INTO lottery_items (pool_id, good_id, weight, count) VALUES (?, ?, ?, ?)",
-        [poolId, item.goodId, item.weight, item.count],
+        "INSERT INTO lottery_items (pool_id, good_id, weight, count, sort_order, is_grand) VALUES (?, ?, ?, ?, ?, ?)",
+        [poolId, item.goodId, item.weight, item.count, index, item.isGrand ? 1 : 0],
       );
-    }
+    });
   }
 
   countItems(poolId: number): number {
