@@ -25,6 +25,7 @@ import { uiTheme } from "../../configs/theme";
 import { T } from "../../configs/tokens";
 import SoundManager from "../core/SoundManager";
 import { blockClickThrough } from "../utils/input/UiHit";
+import { trackTextInput } from "../utils/input/TextInputState";
 import { designResolution } from "../utils/layout/ScreenLayout";
 
 /**
@@ -473,6 +474,8 @@ export default class UiHelper {
     const node = this.createNode(name, position, size);
     const editBox = node.addComponent(EditBox);
     editBox.inputMode = EditBox.InputMode.SINGLE_LINE;
+    // 登记编辑态（#2041）：输入框打字期间全局快捷键 / 技能一律让路，见 TextInputState
+    trackTextInput(editBox);
     // 如果是密码输入框，则设置输入标志为密码模式
     if (isPassword) {
       editBox.inputFlag = EditBox.InputFlag.PASSWORD;
