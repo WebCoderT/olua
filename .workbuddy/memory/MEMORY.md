@@ -1,70 +1,67 @@
 # olua 长期记忆（索引）
 
-> 只留「照做就对的判据 + 守点名字」。细节 → `topics/架构不变量.md`、`topics/踩坑速查.md`、`topics/登记清单.md`、`topics/进度年表.md`；做法 → `.workbuddy/skills/*`。
+> 只留「照做就对的判据 + 守点名字」。**逐条原文/细节 → `topics/踩坑速查.md` 末尾「MEMORY.md 判据全量备份」章节**（#2013 压缩时迁入，一条未丢）；域全量 → `topics/架构不变量.md`；登记 → `topics/登记清单.md`；年表 → `topics/进度年表.md`；做法 → `.workbuddy/skills/*`。
 
 ## 纪律
-- **UI 全是 prefab（#1810 用户硬规则）**：静态件（节点/位置/尺寸/颜色/字号/底）只在 prefab，生成器是唯一来源；代码只传数据（`label.string`/`node.active`/`setRatio`）与事件，禁 `UiHelper.create*`/`new Node`/`addComponent(Graphics)`/`setContentSize`/`setPosition`/颜色字号覆写。守点 `tools/audit-ui-prefab-only.cjs` + `client/tools/lib/ui-prefab-baseline.json`（**#1929 分期收官：基线 933→0**，两级豁免 `LIB_DRAWERS`（绘制组件画自己）/`DYNAMIC_CONTENT`（动态内容，逐文件写理由，承接静态界面必须移出））。动态遮罩的 Graphics 载体口径：配色/线宽烘 prefab、绘制指令运行时画。
+- **UI 全是 prefab（#1810 硬规则）**：静态件只在 prefab、生成器唯一来源；代码只传数据/事件，禁动态建节点/改样式。守点 `audit-ui-prefab-only` + `ui-prefab-baseline.json`（两级豁免 `LIB_DRAWERS`/`DYNAMIC_CONTENT`）。动态遮罩 Graphics：配色烘 prefab、指令运行时画。
 - issue → 分支 → PR（写「关联 #n」不写 Closes）→ 门禁绿 → squash → 手动 `gh issue close`；gh 正文/评论一律 `--body-file`（`issue close` 不吃 → 先 `comment` 再 `close`）。
 - 门禁 = `ci-static` + `e2e-all` + `client-test`；用户没说「你自己测试」就只到 `make client-check`。e2e 要跑：分支先 `merge --no-ff` 进本地 master，绿了才 PR。
-- 主仓只停 master，改动在 `~/worktrees/olua-<issue>`；写完立刻 push，合并后同步 + 删分支/worktree。验证只在 worktree（并行会话会 reset 主仓）。多会话：动笔前 `git status` 认领，只 `git add <明确路径>`；worktree 补 `client/temp/declarations`。
-- 仓库 PUBLIC：密钥/IP/邀请码/JWT/证书不进库；`website/` 默认不动。现状 ≠ 正确：按行号实测 `server/src`+`admin/src`；待决定项实时问；文档禁写「不做」，写「暂时放置 + 重开条件」。
+- 主仓只停 master，改动在 `~/worktrees/olua-<issue>`；写完立刻 push，合并后同步 + 删分支/worktree。验证只在 worktree。多会话：动笔前 `git status` 认领，只 `git add <明确路径>`；worktree 补 `client/temp/declarations`。
+- 仓库 PUBLIC：密钥/IP/邀请码/JWT/证书不进库；`website/` 默认不动。现状 ≠ 正确：按行号实测；待决定项实时问；文档禁写「不做」，写「暂时放置 + 重开条件」。
 - 同步主仓：`reset --hard` → 写记忆 → 立刻 `memory: #nnnn` 提交；中途 reset 先 `stash -u`；日日志先 `tail` 再 `cat >>`。
-- 跑 `--write` 脚本后 `git add -A`。反证先 `cp` 备份、结束 `cp` 回来（别 `checkout -- <file>`）；伪造「旧实例」连 `instance` 克隆；反证自带「改动真生效」断言。本地 master 有未推 memory 提交 → 先 `git push <sha>:master` 再开 PR，补推后 `gh pr close/reopen`。
+- 跑 `--write` 脚本后 `git add -A`。反证先 `cp` 备份、结束 `cp` 回来（别 `checkout --`）；反证自带「改动真生效」断言。本地 master 有未推 memory 提交 → 先 `git push <sha>:master` 再开 PR，补推后 `gh pr close/reopen`。
 
-## 测试与门禁（→ `topics/登记清单.md`、`skills/olua-code-quality`）
-- 只校验代码不校验数据：形状/字段名/映射/状态机/存在性进断言，数值/次数/位移不进；`waitFor` 验「确实发生」。源码断言切方法体按大括号配对（顶格函数组件用 `topLevelFunction()`）；改守点必须反证。锁格式不锁数值 · 显示效果不写断言 · 别赌 wall-clock · 改 src 先 build · 红时先读服务端日志。
-- `make ci-static` 前置 `$(INSTALL)`（默认三次 `npm ci`）。`npm ci` 撞 symlink 的 `node_modules` 会清空链接指向的真目录 → worktree 共享依赖一律 `make deps-link`（主仓 `cp -al`），`install`/`install-ci`/`server-install-ci` 已挂 `deps-guard`（#1785）。
-- `make e2e-all` 不自建：先 `rm -rf server/dist && make server-build`；e2e 自带配置（`test/lib/config-fixtures.cjs`），`:memory:` 塞不进 → 改文件库。
-- `configs-sandbox.check` 条件在前（写反 = 假绿）；主仓 `audit-resource-refs` 读 dev 库会误报，worktree 无库才是 CI 形态。合并前/同步 master 后/PR 合并后各跑 `make ci-static`；反证可打 `dist/`，完了重新 build。工具链：只信 Grep、`perl -pi -e`、`curl --noproxy '*'`。
-- 只有 WS 入口的路别造 WS 夹具：抄 `e2e-soak` 进程内起 Nest + `app.get(Service)` 直调 + `dropAccount` 隔离；验启动期迁移在同进程 `app.close()` + 重建。
-- 下线旧字段 = 建表 + `dropColumnIfExists`（删前 Warn 行数）+ DTO/仓储/缓存 + 客户端回落 同批删；旧断言改反向守点；PATCH 未知字段是 200 → 断言「回执里没这个键」。
-- 管理端列表 `size` 上限 100（写 200 = 整页 400 假红）；全量用 `PAGE_SIZE=100` + 按 `total` 翻页；守点 `audit-admin-list-size`。
-- DTO 只写 `@ApiProperty` 不写 class-validator → whitelist 剥字段（#1783：`goodId` 变空串）；`validate()` 复现不出来，必须走真 HTTP 管道。
+## 测试与门禁
+- 只校验代码不校验数据：形状/字段/映射/状态机/存在性进断言，数值/次数/位移不进；`waitFor` 验「确实发生」。改守点必反证。锁格式不锁数值 · 显示不写断言 · 别赌 wall-clock · 改 src 先 build · 红时先读服务端日志。
+- `make ci-static` 前置三次 `npm ci`；`npm ci` 撞 symlink 的 `node_modules` 会清空链接指向的真目录 → worktree 一律 `make deps-link`（主仓 `cp -al`），已挂 `deps-guard`。
+- `make e2e-all` 不自建：先 `rm -rf server/dist && make server-build`；`:memory:` 塞不进 → 改文件库。
+- `configs-sandbox.check` 条件在前；主仓 `audit-resource-refs` 读 dev 库误报，worktree 才是 CI 形态。合并前/同步 master 后/PR 合并后各跑 `make ci-static`。工具链：只信 Grep、`perl -pi -e`、`curl --noproxy '*'`。
+- **node:sqlite `db.exec(sql, params)` 不绑定参数**（占位符变 NULL，DELETE/INSERT 静默失效）→ 带参 SQL 一律 `db.prepare(sql).run(...args)`。
+- 只有 WS 入口的路别造 WS 夹具：抄 `e2e-soak` 进程内起 Nest + `app.get(Service)` 直调 + `dropAccount` 隔离。
+- 下线旧字段 = 建表 + `dropColumnIfExists`（删前 Warn 行数）+ DTO/仓储/缓存 + 客户端回落同批删；旧断言改反向守点；PATCH 未知字段 200 → 断言「回执无此键」。
+- 管理端列表 `size` 上限 100（写 200 = 假红），全量 `PAGE_SIZE=100` 按 `total` 翻页，守点 `audit-admin-list-size`。
+- DTO 只写 `@ApiProperty` 不写 class-validator → whitelist 剥字段；`validate()` 复现不出来，必须走真 HTTP 管道。
 
 ## 架构不变量（全量 → `topics/架构不变量.md`）
 - 服务端权威：BizException 400 · 乐观锁 409+20006 · 校验 40000 · 失败 `data` 恒 null · 客户端零决策零兜底（移动是刻意例外）。
-- 区 = 上下文不是参数：玩家侧零 `zoneId`、取别区对象 404、管理端 `X-Zone-Id` 必填。守点 `audit-zone-scope`/`audit-admin-zone`/`audit-server-boundaries`/`audit-admin-ui`。
-- 启动一行都不写：空表不是 bug、不回落出厂值、写侧 upsert；刷怪区 `nextRefreshAt` epoch 网格 + `randomSpawnCount`，`min = max` 合法、启动期不许改 `min`。
-- 配置快照（#1704）：`server/data/config-sync.sql` 跟 git 走；启动不读、导入只在管理端点；流程 `pull`→导入→改→导出→提交；`.db` 永不入库；守点 `audit-config-snapshot`。
-- 老库增量列 `ensureColumn` 追加表尾、新库按建表顺序 → 比快照比内容；列序 `canonicalColumns` 固定。地图碰撞只认 tile 格子（索引可负）；跨进程指令落表 + 轮询。**新增索引列必须同时改建表语句**（只改建迁移 = 新库起一次服就 no such column）。
-- 成长线新建 `max(upgrade_order)+1` 进链（#1643），删行只删配置。称号无等级号（#1727）：主键 `id` + `maxId()+1`、不复用，战魂/军衔仍手填 `level`；行身份 `growthChainKeys()`+`GrowthTarget.key`+`growthStepOf()`。
-- 技能/状态数值：状态技能（分类 2）无系数无效果（#1680/#1691）→ 保存强制 0、校验跳过；状态 `levels` 是直接倍率、相乘、无百分比（#1713）；按等级表同口径（index+1、空表 0、越档取末档），「0 = 不限制」不许 coerce。守点 `tools/test-skill-editor.ts`。
-- 冷却 = 配置秒数（#1769）：`skills.cooldowns` × 1000 即闸门，不乘 `speedRate`；`CAST_TOKENS_PER_SEC = 4`；`speedRate` 只表示动画每秒循环几次。守点 `tools/test-skill-cooldown.ts`。
-- 配置行增删（#1696）：id 段位 = 归属（技能 1000–8999 / 怪物 9000–9999；状态 2000–8999 / 9000–9999），规则只在 `common/constants/config-id.ts`；删除拒删并点名引用方。动作锁只剩「跟随动画」（#1749）：怪物硬直只认 `attackActionTime`。
-- 特效：`skills.effect_id` 贴施法者、`target_effect_id` 贴目标/落点、`0` = 不播，自身/怪物技能配非 0 → 400，基础攻击两列不清；状态靠 `statuses.effect_id` 关联 `skill_effects`（#1685），删前连状态一起查（409 点名）；`action` 空串 = 整包，唯一入口 `AnimationHelper.loadFramesForEffect`。
-- 释放音效 `skills.cast_audio`（#1767）：角色 `SkillManager.tryCast`、怪物 `MonsterManager.playServerCast`（未配回落 `monster_attack`）；`normalizeBasicAttack` 不清这列；判据 `audioPathProblem`。
-- 基础攻击（#1743/#1748/#1753/#1755）：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一（`can_auto` 恒 1）；同 `occupation` 唯一、升级拒 20034；管理端 `lockBasicAttack()` 压平。
-- 贵族授予（#1993）：称号 = `nobleTitles` **清单**（额度达过的每一档都永久拥有，升档不回收低档，去重、从低到高），佩戴 / 激活放行清单内任意一条（两槽位各选一档、属性不叠加）；**特效 / 折扣仍只认最高档**；授予读时现算不落库。判据两把尺：`nobleTierOf`（最高档，给特效 / 折扣）/ `nobleTiersAtOrBelow`（全部达标档，给称号清单），客户端 `nobleTitlesAt` 与服务端同口径。
-- 转生（#1781）：门槛判**当前等级**，**累计等级** = 当前 + 历次门槛和（只用于进图/穿戴/商城/卷轴区间/击杀经验差/等级榜）；`rebirths.attr_rate` 只乘等级曲线。`times` 由 `max+1` 分配、门槛严格递增、只能删最后一转、有人停着拒删 50158；真相在 `data.rebirths`（`roles.reborn` 只是索引）。纯口径 `utils/rebirth.util.ts`。守点 `test:e2e:rebirth`。
-- 回城石（#1780）：独立表 `return_stones` + `GOOD_TYPE.return_stone`；目标必须安全图（改图类型反向 409 `MAP_IN_USE` 点名）、落点 = 复活点、战斗可用；服务端写 `mapAt`，客户端只调 `MapTransition.changeOnMap`；拒绝 20032/20033/20035 不扣。新增道具品类必须接进五个出口（`itemTypeOf`/`itemLabelOf`/`bindOnDropOf`/`sellPriceOf`/`resolveMaxStack`）。
-- 仓库（#1410 建、#1830 收权）：服务端**固定 28×11 = 308 格**（`role-data.util.WAREHOUSE_ROWS/COLS`），**不采信客户端上报形状**（背包相反，仍按客户端长个）；老档空数组首次读写铺满、界外物品搬进空格不静默丢；唯一归一口 `normalizeWarehouseGrid`，收权走 `role-authority.reconcileWarehouse`。守点 `test:e2e:warehouse`。
+- 区 = 上下文不是参数：玩家侧零 `zoneId`、取别区 404、管理端 `X-Zone-Id` 必填。守点 `audit-zone-scope`/`audit-admin-zone`/`audit-server-boundaries`/`audit-admin-ui`。
+- 启动一行都不写：空表不是 bug、不回落出厂值、写侧 upsert；刷怪区 `nextRefreshAt` epoch 网格 + `randomSpawnCount`，`min = max` 合法、启动期不许改 `min`；min/max 是刷怪数量不是等级。
+- 配置快照（#1704）：`server/data/config-sync.sql` 跟 git 走；启动不读、导入只在管理端点；`.db` 永不入库；守点 `audit-config-snapshot`。改快照用 `sync-config-sql-sections.cjs`（从 `1c10dc73^` 恢复，全量 export 会带 WIP）。
+- 老库增量列 `ensureColumn` 追加表尾、新库按建表顺序；列序 `canonicalColumns` 固定。地图碰撞只认 tile 格子（索引可负）；跨进程指令落表 + 轮询。**新增索引列必须同时改建表语句**。
+- 成长线新建 `max(upgrade_order)+1` 进链，删行只删配置。称号无等级号：主键 `id` + `maxId()+1`、不复用，战魂/军衔手填 `level`。
+- 技能/状态：状态技能（分类 2）无系数无效果 → 保存强制 0、校验跳过；状态 `levels` 是直接倍率、相乘、无百分比；按等级表 index+1、空表 0、越档取末档，「0 = 不限制」不许 coerce。守点 `test-skill-editor`。
+- 冷却 = 配置秒数：`skills.cooldowns` × 1000 即闸门，不乘 `speedRate`；`CAST_TOKENS_PER_SEC = 4`；`speedRate` 只表动画每秒循环数。守点 `test-skill-cooldown`。
+- 配置行增删：id 段位 = 归属（技能 1000–8999 / 怪物 9000–9999；状态 2000–8999 / 9000–9999），规则只在 `common/constants/config-id.ts`；删除拒删并点名引用方。动作锁只剩「跟随动画」：怪物硬直只认 `attackActionTime`。
+- 特效：`effect_id` 贴施法者、`target_effect_id` 贴目标/落点、`0` = 不播；状态靠 `statuses.effect_id` 关联 `skill_effects`，删前连状态查（409 点名）；`action` 空串 = 整包，唯一入口 `AnimationHelper.loadFramesForEffect`。释放音效 `cast_audio`：角色 `SkillManager.tryCast`、怪物 `playServerCast`（未配回落 `monster_attack`），判据 `audioPathProblem`。
+- 基础攻击：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一（`can_auto` 恒 1）、同 `occupation` 唯一、升级拒 20034；管理端 `lockBasicAttack()` 压平。
+- 贵族授予（#1993）：称号 = `nobleTitles` 清单（达过每档永久拥有、升档不回收、去重升序），佩戴/激活放行清单内任意；特效/折扣只认最高档；授予读时现算不落库。两把尺 `nobleTierOf`（最高档）/ `nobleTiersAtOrBelow`（全部达标档），客户端 `nobleTitlesAt` 同口径。
+- 转生（#1781）：门槛判当前等级，累计等级 = 当前 + 历次门槛和（只用于进图/穿戴/商城/卷轴/经验差/等级榜）；`attr_rate` 只乘等级曲线；`times` = max+1、严格递增、只删最后一转、有人停着拒删 50158；真相在 `data.rebirths`。守点 `test:e2e:rebirth`。
+- 回城石（#1780）：独立表 `return_stones` + `GOOD_TYPE.return_stone`；目标必须安全图（改类型 409 `MAP_IN_USE` 点名）、落点=复活点、战斗可用；服务端写 `mapAt`，客户端只调 `MapTransition.changeOnMap`。新增道具品类接进五个出口（`itemTypeOf`/`itemLabelOf`/`bindOnDropOf`/`sellPriceOf`/`resolveMaxStack`）。
+- 仓库（#1410/#1830）：服务端固定 28×11 = 308 格，**不采信客户端上报形状**（背包相反）；老档空数组读写铺满、界外物品搬空格不丢；归一口 `normalizeWarehouseGrid`，收权 `role-authority.reconcileWarehouse`。守点 `test:e2e:warehouse`。
 
-## UI prefab 拼装（→ `docs/11-客户端.md` §十四、技能 `olua-scene-ui`）
-- 分层与域登记 `client/tools/lib/prefab-catalog.cjs`（base/part/feature + 9 域）；新 prefab 不登记 `audit-prefab-composition` 直接红。判据：除根与纯布局容器（只 `UITransform`/`Layout`/`Mask`/`ScrollView`）每个节点必须是实例或 `mountedChildren`；运行期自绘进 `DRAWN` 白名单写理由。基线 `prefab-composition-baseline.json` 只降不升（#1795 已 82 份清零）。
-- 引用只走 `client/tools/lib/lib-parts.cjs`（`addScrim`/`addPanel`/`addDivider`/`addGlassPanel`/`addScrollArea`/`addRoundPlate`/`addCircle`/`addSpriteSlot`/`addSpriteButton`/`addInputField`/`mountInScrollArea`）；19 枚 lib 件被 `audit-ui-library` 守引用。
-- **挂进实例内部（`mountInScrollArea` 这类 `into`）的 `TargetInfo.localID` 是一段**（内部节点 fileId），不是「根 + 内部」两段：引擎 `expandPrefabInstanceNode` 建表用 `generateTargetMap(node, map, true)`，宿主与子节点同层平铺，两段逐段下标记到 `undefined` → 挂载**静默跳过**（滚动区永远空的，不报错、单测绿、预览也绿）。守点 `test-social-guild-prefabs.cjs`。
-- `b.layout({type:"horizontal"})` 的 `_horizontalDirection` 必须 0（LEFT_TO_RIGHT）；1 = RIGHT_TO_LEFT 会把第一颗子件倒到右缘。实例 `_name` 由 `appendPrefabInstance` 自动补 override，否则运行时 `node.name` 退回目标 prefab 根名。
-- 跨 prefab 组件引用：宿主 `@property(组件类)` 指不到实例内部组件 → 统一 `@property({type:Node}) xxxNode` + `get xxx()`；组件型字段挂 `{"__id__":<node>}` 引擎反序列化静默赋 Node 不报错（#1921）；生成器 `b.custom` 键同步改。嵌套实例 override 两段 localID = `[实例的 PrefabInstance.fileId, 嵌套资产内组件 compPrefab fileId]`（#1927 终版；#1925 的「根+内部节点」两段都错）——文字在 TextLabel 的 cc.Label 组件上不在节点上；「移动实例」单段即可。编辑器保存清 stub `_name`；executeInEditMode 自绘 Graphics 要 DontSave 防烘。改守点必反证：prefab 序列化字段 ↔ TS `@property` 一一对应。
-- 单测读实例：`expandInstances(flattenText(...))`；展开组件带 `__instanceOf`。`b.text` 是 TextLabel **实例**（占位节点无组件），断言文字落点认 `PrefabInfo.asset`。实例名写占位节点（`b.instance({name})`），挂载节点也要登记 `nestedPrefabInstanceRoots`。`TargetInfo.localID` 只有「实例里套实例」才多段（见上一条）。
-- `gen-role-info-prefab.cjs` 跑不通（34 处「未被宿主节点引用」）——别硬修公共生成器，改运行时挂载（`NobleInfoPanel` #1803 同款）。`Node` 子类自己 `on(TOUCH_*)` 必须先 `addComponent(UITransform)` 再 `blockClickThrough`。
-- HUD 复合件样板 = BottomBar（#1813）：子件全烘进 prefab，根 `BottomBarView` 用 `@property(Node)` 集中引用；控制器只调 View 数据接口。`expandInstances` 只展开 lib 实例 → hud 文案断言读原始 `propertyOverrides`。
-- 编辑器回写清 `_name` 的修复：按旧版本 DFS 树形对位（结构指纹全等才拷名）+ mounted 子树 orphan 补；回写形态可能没有 `_name` 键（判据 `!n._name`）。
-- 场景化关键点：网格 Layout 枚举 `GRID=3`（以引擎源码 layout.ts 为准）走 `addScrollArea opt.layout`；换按钮文案走 `ToneButton.setText`；`RoleSelector` 类动态件多的 ts 纯逻辑断言 = 拼**方法名已删** + 几何不回流。常驻 HUD 搬进 Game 场景见 `olua-scene-ui` 第七节（三种控制器形态：整树挂载/收养子件/单件挂载）。
+## UI prefab 拼装（做法 → 技能 `olua-scene-ui`）
+- 分层/域登记 `prefab-catalog.cjs`（base/part/feature + 9 域）；新 prefab 不登记 `audit-prefab-composition` 红。判据：除根与纯布局容器每个节点必须是实例或 `mountedChildren`；运行期自绘进 `DRAWN` 白名单。基线只降不升。
+- 引用只走 `lib-parts.cjs`（`addScrim`/`addPanel`/`addDivider`/`addGlassPanel`/`addScrollArea`/`addRoundPlate`/`addCircle`/`addSpriteSlot`/`addSpriteButton`/`addInputField`/`mountInScrollArea`），19 枚被 `audit-ui-library` 守引用。
+- **挂进实例内部（`into`）的 `TargetInfo.localID` 一段**（内部节点 fileId），不是「根+内部」两段 → 两段挂载静默跳过。守点 `test-social-guild-prefabs`。只有「实例套实例」才多段。
+- `b.layout({type:"horizontal"})` 的 `_horizontalDirection` 必须 0；网格 `GRID=3`。实例 `_name` 由 `appendPrefabInstance` 自动补 override。
+- 跨 prefab 组件引用：统一 `@property({type:Node}) xxxNode` + `get xxx()`，不能用组件类型直接指实例内部；嵌套 override 两段 localID = `[实例 fileId, 嵌套 compPrefab fileId]`，文字在 TextLabel 的 cc.Label 组件上；改守点必反证序列化字段 ↔ TS `@property` 一一对应。
+- 单测读实例 `expandInstances(flattenText(...))`；`b.text` 是 TextLabel 实例，文字断言认 `PrefabInfo.asset`。`gen-role-info-prefab.cjs` 跑不通 → 改运行时挂载别硬修生成器。`Node` 子类 `on(TOUCH_*)` 先 `addComponent(UITransform)` 再 `blockClickThrough`。
+- HUD 样板 = BottomBar：子件烘进 prefab，根 `@property(Node)` 集中引用，控制器只调 View 数据接口；hud 文案断言读 `propertyOverrides`。编辑器回写清 `_name`：DFS 树形对位（结构指纹全等才拷名）+ orphan 补。换按钮文案 `ToneButton.setText`。
 
 ## 仓库与远端
-- `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；别信本地 `origin/master` → 判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref`。
-- 推 GitHub 用 https（SSH 22 不通）；推 Gitee 用 `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" git push gitee <branch>`；`gh pr create` 带 `--head WebCoderT:<branch>`；合并后补推两侧，`ls-remote` 核对。
-- 死分支不看 `--is-ancestor`（squash 后永远判未合并）：判据 = PR `mergeCommit` 在不在 master 历史；清理三处同步（本地 `-D` + GitHub `push --delete` + Gitee）。主仓有未提交编辑器产物时，`cp` 进「基于 `FETCH_HEAD` 新建的 worktree」提交；合并后主仓 `reset --hard` 再补 memory 提交。
+- `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进 `--ff-only`；URL fetch 不更新 `refs/remotes/*`。
+- 推 GitHub 用 https（SSH 22 不通）；Gitee 用 `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" git push gitee`；`gh pr create` 带 `--head WebCoderT:<branch>`。
+- 死分支判据 = PR `mergeCommit` 在不在 master 历史（不看 `--is-ancestor`）；清理本地 `-D` + GitHub `push --delete` + Gitee 三处。
 
-## 素材 / 部署 / admin（全量 → `skills/olua-deploy`、`skills/olua-admin-ui`）
-- 素材缺图看 DB 带 icon 表 + `images.ts` + `audit-resource-refs`；目录存在 ≠ 素材在位（#1658）。`resources` 全量入库（`.meta` 必随素材保 UUID）；Gitee 单仓 1GB 硬限；一致性靠 `git ls-files`；`image/audio-manifest.json` 是生成产物。素材目录改名 = 三处同批（#1702）。
+## 素材 / 部署 / admin
+- 素材缺图看 DB icon 表 + `images.ts` + `audit-resource-refs`；目录存在 ≠ 素材在位。`resources` 全量入库（`.meta` 保 UUID）；Gitee 单仓 1GB 限；一致性靠 `git ls-files`；目录改名三处同批。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker。
-- 缩略图尺寸只由组件 `size` 给（#1720）：`GameIcon` img 必须 `max-w-none`、`GameFrame`/`FrameAnimation` 画布 `maxWidth/maxHeight = size`；守点 `test-thumbnail-size.ts`。
-- admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典订阅着读；`Field` 是 `<label>`（放按钮要 `preventDefault`）；状态弹窗 `xl`；`Input` 自带 `w-full`。
-- 异步清单要 `Layout` 预拉 + 模块缓存 + 版本号订阅（#1646）；`gameData` 写完必须 `refreshGameData()`；档位按 `growthLevels`。
-- 预览参考物必须读库里当前值（#1661）：裸模/缩放取 `useRoleAlign()`（`audit-shared-data` 守）；动画字段 = `IconField` atlas + `atlasKeys`（`.plist`+`.png` 成对）+ `tileSize=72`。格子级覆盖层先合并矩形（`cellsToRects`）；两端共用算法放 `server/src/common/constants/<域>.ts` 且自包含（ESM 不容忍无扩展名相对 import），admin 直引。
-- 动画预览唯一入口 `FrameAnimation`（#1664）；跨页共用清单抽 `components/<域>-library.ts`；按记录字段过滤的预览一路传到底（#1731）。工作台参考物 = 技能表 `action` 同名角色动作段（#1740）：`stand`/`attack_near`/`attack_skill_1`/`attack_far`，表在 `roleReferences.ts`。
+- 缩略图尺寸只由组件 `size` 给：`GameIcon` img `max-w-none`、`GameFrame`/`FrameAnimation` 画布 `maxWidth/maxHeight = size`；守点 `test-thumbnail-size`。
+- admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典订阅着读；`Field` 是 `<label>`（放按钮 `preventDefault`）；状态弹窗 `xl`；`Input` 自带 `w-full`。
+- 异步清单 `Layout` 预拉 + 模块缓存 + 版本号订阅；`gameData` 写完 `refreshGameData()`；档位按 `growthLevels`。
+- 预览参考物读库当前值：`useRoleAlign()`（`audit-shared-data` 守）；动画 = `IconField` atlas + `atlasKeys`（`.plist`+`.png`）+ `tileSize=72`；格子覆盖层先合并矩形（`cellsToRects`）；两端共用算法放 `common/constants/<域>.ts` 自包含，admin 直引。
+- 动画预览唯一入口 `FrameAnimation`；跨页清单抽 `components/<域>-library.ts`；工作台参考物 = 技能 `action` 同名动作段（`stand`/`attack_near`/`attack_skill_1`/`attack_far`，表 `roleReferences.ts`）。
 
 ## 口径与登记
-- 数字以现算为准（e2e 按脚本、client 按 `make client-test`、表数按 `config-tables.cjs`）；守点 `audit-docs-toc` + `audit-count-claims`；`--write` 只改它认的写法 → 审绿 ≠ 全仓数字对。
-- 新 PR 预判三处登记：`.env.example` + `config-leak-allowlist.json` 顶层 `entries` + `EXPECTED_CONFIG_KEYS`；新 `test-*.ts` 被 `make admin-test` 收编；新 e2e 补 `run-e2e.cjs` 的 `WEIGHT`；新审计脚本被 `tools/audit-*.cjs` 收编。
+- 数字以现算为准（e2e 按脚本、client 按 `make client-test`、表数按 `config-tables.cjs`）；守点 `audit-docs-toc` + `audit-count-claims`；`--write` 只改认的写法 → 审绿 ≠ 全仓数字对。
+- 新 PR 预判登记：`.env.example` + `config-leak-allowlist.json` 顶层 `entries` + `EXPECTED_CONFIG_KEYS`；新 `test-*.ts` 被 `make admin-test` 收编；新 e2e 补 `run-e2e.cjs` 的 `WEIGHT`；新审计脚本被 `tools/audit-*.cjs` 收编。
