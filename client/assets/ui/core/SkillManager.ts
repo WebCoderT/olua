@@ -1,14 +1,24 @@
 import { isValid } from "cc";
+import type { Role } from "../../entities/Role";
 import { basicAttackSkillOf, mpCostOf, oeccupationSkills, skills } from "../../configs/skill";
-import { SkillContext, SkillContextInput, SkillId, SkillTargetType } from "../../types/skill";
+import { SkillConfig, SkillContext, SkillContextInput, SkillId, SkillTargetType } from "../../types/skill";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { canAttackTarget } from "../utils/battle/BattleMath";
 import MpHelper from "../utils/battle/MpHelper";
 import ServerClock from "../utils/net/ServerClock";
 import AutoBattle from "./AutoBattle";
 import EffectManager from "./EffectManager";
+import { orderAutoSkillCandidates, pickReadyAutoSkill } from "./skill-rotation";
 import SoundManager from "./SoundManager";
 import StorageManager from "./StorageManager";
+
+/** 自动战斗的候选技能条目（排序前的原始清单：#2049） */
+interface AutoSkillEntry {
+  id: SkillId;
+  config: SkillConfig;
+  /** 已学等级（> 0） */
+  level: number;
+}
 
 /**
  * 技能管理器
@@ -71,7 +81,7 @@ export default class SkillManager {
   }
 
   /**
-   * 取**本职业**第一个已学习且可自动释放（canAuto）的技能（自动挂机的默认出手技能，按配置顺序取最靠前的）
+   * 本职业「已学习 + 可自动释放（canAuto）」的技能条目，按配置顺序（**排序前**的原始清单，#2049）
    *
    * 候选来源必须是 `oeccupationSkills.get(职业)`，不能扫整张 `skills` 表（#1774）：
    * 建号把「`owner = role` 的全部技能」发成 1 级（`initial-role.buildInitialSkills`，不看职业），
@@ -82,16 +92,64 @@ export default class SkillManager {
    * 判据与技能列表面板（`SkillListDialog`）、左键普攻（`basicAttackSkillOf`）同一个来源，
    * 三处都按职业收口；`OECCUPATION.ALL` 的技能由 `rebuildOccupationSkills` 进三栏，不必另判。
    */
-  static findAutoSkill(): SkillId | null {
+  private static autoSkillEntries(role: Role): AutoSkillEntry[] {
+    const entries: AutoSkillEntry[] = [];
+    for (const skillId of oeccupationSkills.get(role.occupation) ?? []) {
+      const config = skills.get(skillId);
+      const level = role.skills[skillId];
+      if (!config || !config.canAuto || !level) continue;
+      entries.push({ id: skillId, config, level });
+    }
+    return entries;
+  }
+
+  /**
+   * 自动挂机的候选技能 id（本职业 + 已学 + `canAuto`），**基础攻击排最后**
+   *
+   * 排序交给 `ui/core/skill-rotation.orderAutoSkillCandidates`（纯函数，守点真编译它）：
+   * 普攻冷却只有 1 秒、永远就绪，排前面会把其它技能全饿死（#2049）。
+   * 这里只负责「谁是候选」，不管此刻放不放得出（那是 `findReadyAutoSkill`）。
+   */
+  static autoSkillCandidates(): SkillId[] {
+    const role = StorageManager.findOnlineRole();
+    if (!role) return [];
+    return orderAutoSkillCandidates(
+      this.autoSkillEntries(role).map((entry) => ({ id: entry.id, basic: entry.config.isBasicAttack === true })),
+    ).map((entry) => entry.id as SkillId);
+  }
+
+  /**
+   * 取挂机**此刻**该放的技能（#2049）：候选里第一个「冷却好了 + 蓝够」的
+   *
+   * 「哪个好了用哪个」—— 每帧现算，某个技能冷却结束的下一帧就轮到它。
+   * 早先的 `findAutoSkill` 认死配置里的第一个：那个技能一进冷却（火雨 8 秒）挂机就干站着，
+   * 其它已勾自动释放的技能永远轮不到。
+   *
+   * 全部不可用返回 null：调用方（`AutoBattle.tick`）原地等冷却，不要拿一个放不出的技能去走位。
+   */
+  static findReadyAutoSkill(): SkillId | null {
     const role = StorageManager.findOnlineRole();
     if (!role) return null;
-    const candidates = oeccupationSkills.get(role.occupation) ?? [];
-    for (const skillId of candidates) {
-      const config = skills.get(skillId);
-      if (!config || !config.canAuto || !role.skills[skillId]) continue;
-      return skillId;
-    }
-    return null;
+    const picked = pickReadyAutoSkill(
+      this.autoSkillEntries(role).map((entry) => ({
+        id: entry.id,
+        basic: entry.config.isBasicAttack === true,
+        cooling: this.inCooldown(entry.id),
+        affordable: MpHelper.hasEnough(role, mpCostOf(entry.config, entry.level)),
+      })),
+    );
+    return (picked?.id as SkillId | undefined) ?? null;
+  }
+
+  /**
+   * 「有没有可自动释放的技能」（挂机开关的唯一校验，`AutoBattle.setHangEnabled`）
+   *
+   * 与「此刻放不放得出」是两个问题：#2049 起出手已改走 `findReadyAutoSkill`（按冷却 / 蓝量
+   * 轮转），而这里仍只判「存在已学且 canAuto 的技能」—— 技能全在冷却、蓝空时也允许开挂机，
+   * 冷却好了自然会出手。保留它，避免开关校验被冷却状态绑架。
+   */
+  static findAutoSkill(): SkillId | null {
+    return this.autoSkillCandidates()[0] ?? null;
   }
 
   /**
