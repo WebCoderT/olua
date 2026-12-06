@@ -65,3 +65,4 @@
 ## 口径与登记
 - 数字以现算为准（e2e 按脚本、client 按 `make client-test`、表数按 `config-tables.cjs`）；守点 `audit-docs-toc` + `audit-count-claims`；`--write` 只改认的写法 → 审绿 ≠ 全仓数字对。
 - 新 PR 预判登记：`.env.example` + `config-leak-allowlist.json` 顶层 `entries` + `EXPECTED_CONFIG_KEYS`；新 `test-*.ts` 被 `make admin-test` 收编；新 e2e 补 `run-e2e.cjs` 的 `WEIGHT`；新审计脚本被 `tools/audit-*.cjs` 收编。
+- 批量补装备等级档（#2025）：读**现有 1 级行真实值 × 等级写死**，不按 `equipment_meta` 倍率二次 round（变体已 round 过，再乘会差 1）；基础件 + 15 变体同批补，id 5 位补零把等级写进 id；只加配置不接掉落表。worktree 没有 `olua.db` → 脚本 `--db` 指主仓库、`--out` 指回 worktree 导快照；写完 config_version +1 + `config-export.cjs --check` 验一致。脚本 `oneoff-seed-weapon-cloth-tiers.cjs`。
