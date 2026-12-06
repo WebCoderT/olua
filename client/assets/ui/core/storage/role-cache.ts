@@ -13,6 +13,7 @@ import { isBasicAttackSkill } from "../../../configs/skill";
 import { normalizeGuideProgress } from "../../utils/guide/guide-progress";
 import { guideStepCount } from "../../../configs/guide";
 import RoleDeltaLog from "./role-delta-log";
+import ItemCooldowns from "./item-cooldown";
 
 /**
  * 本地角色缓存（#1115 批次 6 自 StorageManager 拆出；#1297 起改纯内存）
@@ -58,6 +59,9 @@ export default class RoleCache {
   /** 更新角色列表（整体替换缓存数组；单个角色的局部更新走 mergeIntoCache / cacheRole） */
   static setRoles(roles: Role[]) {
     this.cache = roles;
+    // 使用冷却钟一并清表（#2037）：服务端的使用冷却键带角色段（`drug:{roleId}:{id}`），
+    // 整体换角色列表意味着换会话 —— 旧角色起的表对新角色没有意义
+    ItemCooldowns.clear();
   }
 
   /**

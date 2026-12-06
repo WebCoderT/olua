@@ -1,4 +1,4 @@
-import { EventMouse, EventTouch, isValid, Node, Sprite, UITransform, Vec2, Vec3 } from "cc";
+import { EventMouse, EventTouch, isValid, Label, Node, Sprite, UITransform, Vec2, Vec3 } from "cc";
 import { Role } from "../../../entities/Role";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
 import { getItem } from "../../../configs/items";
@@ -6,6 +6,7 @@ import { BagCell, BagCellPos, isEquipment } from "../../../types/good";
 import CursorManager from "../../core/CursorManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
+import ItemCooldowns, { GOOD_COOLDOWN_NODE_NAME } from "../../core/storage/item-cooldown";
 import { bindPointerAction, getHitWindowId, getPointerButton, notePointerWindowId, PointerButton } from "../../utils/input/Pointer";
 import { clearChildren } from "../../utils/node/NodeTree";
 import { bagGridLayout } from "../../../configs/role";
@@ -151,6 +152,39 @@ export default class BagGridView extends Node {
   }
 
   /**
+   * 每帧刷新格子冷却显示（#2037）：冷却中的物品图标置灰 + 居中倒计时（最多 2 位小数）
+   *
+   * 表现与技能快捷键槽同一套口径（ShortcutKeySlot.updateCooldown：grayscale + toFixed(2)）。
+   * 数据源是物品冷却钟（item-cooldown，成功使用即起表）—— 服务端那道冷却闸不在这里复刻，
+   * 钟上没有的 id 一律视为就绪；钟过期后自动恢复原样。
+   *
+   * 由 Game.update → RoleUIManager.updateBagCooldowns → BagDialog.updateCooldowns 驱动；
+   * 弹窗关着时 BagDialog 那层就短路，这里不用管节点是否可见。
+   *
+   * 找图标沿用 beginDrag 的口径（格子直属的第一个 Sprite 子节点 = 物品图标；
+   * 角标 / 冷却标签都在它下层或无 Sprite），置灰不影响其子件（边框、角标照旧显示）。
+   */
+  updateCooldowns() {
+    const role = StorageManager.findOnlineRole();
+    this.cells.forEach((row, rowIndex) =>
+      row.forEach((cell, colIndex) => {
+        const bagCell = role?.bag[rowIndex]?.[colIndex] ?? null;
+        const remaining = bagCell ? ItemCooldowns.remainingOf(bagCell.id) : 0;
+        const icon = cell.children.find((child) => !!child.getComponent(Sprite))?.getComponent(Sprite) ?? null;
+        const label = cell.getChildByName(GOOD_COOLDOWN_NODE_NAME)?.getComponent(Label);
+        if (remaining > 0 && icon && label) {
+          icon.grayscale = true;
+          label.node.active = true;
+          label.string = (remaining / 1000).toFixed(2);
+        } else {
+          if (icon) icon.grayscale = false;
+          if (label) label.node.active = false;
+        }
+      }),
+    );
+  }
+
+  /**
    * 重建一个格子（拆旧挂新，见 refresh 的说明）
    *
    * 空格 / 配置表里认不出的物品：清干净后直接返回（签名照记，下一轮同样跳过）。
@@ -172,6 +206,8 @@ export default class BagGridView extends Node {
       compareWornProvider: () => (isEquipment(good) ? StorageManager.getWornEquipment(good.slot) : null),
       meta: { bound: bagCell.bound, from: bagCell.from },
     });
+    // 使用冷却倒计时标签（#2037）：居中盖在格子上、默认隐藏，updateCooldowns 每帧开关
+    cell.addChild(GameUiHelper.createGoodCooldownLabel());
     // 拖动手势（只有有物品的格子才需要：空格没什么可拖的，落点则用指针位置单独判定）。
     // 结束收尾 END 与 CANCEL 都接到 onCellTouchEnd：引擎把「松手在认领节点之外」改判成
     // TOUCH_CANCEL（见类注释），只挂 END 的话拖到别的格子松手永远不落子
