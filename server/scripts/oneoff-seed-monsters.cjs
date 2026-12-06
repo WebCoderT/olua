@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 一次性补数据：18 档分级怪物（#2003 建、#2005 重排）
+ * 一次性补数据：18 档分级怪物（#2003 建、#2005 重排、#2009 全量统一重生成）
  *
  *   cd server && node scripts/oneoff-seed-monsters.cjs              # 干跑：只打印要写什么
  *   cd server && node scripts/oneoff-seed-monsters.cjs --apply      # 真写库
@@ -9,37 +9,36 @@
  * 部署机上：
  *   docker exec olua-server node scripts/oneoff-seed-monsters.cjs --apply
  *
- * ## 这刀写什么（#2005 口径）
+ * ## 这刀写什么（#2009 口径：全部按规则，老数据全删）
  *
- * 用户删掉了原始基准怪 id 2（稻草人）与 id 3（镰刀怪），要求不恢复、把现有 112 只
- * 重排成连续 id 1–112，普通怪档内等级由 2/4/6/8/10 改成 1/3/5/7/9：
+ * 用户要求「全部生成、全部按规则、老数据全部删掉」——废弃 #2005 保留的 4 只原始怪
+ * （精英鸡 + 3 只低等级主动 boss）的特殊身份，108 只怪全部统一规则生成：
  *
- * - **保留的 4 只原始怪**：新 id 1 = 鸡(elite lv1)、2 = 钉耙怪(boss lv3)、
- *   3 = 蛤蟆怪(boss lv4)、4 = 石锤骷髅兵(boss lv5)（原 id 1/4/5/6 前移两位）；
- * - **108 只新怪**：新 id 5–112（原 7–114 前移两位），每档 6 只：
+ * - **108 只怪**，新 id 1–108，18 档 × 6 只：
  *   5 只普通怪档内 1/3/5/7/9 级（档 1 = 1/3/5/7/9，档 18 = 171/173/175/177/179），
- *   形象依次鸡 / 稻草人 / 镰刀怪 / 钉耙怪 / 蛤蟆怪，tier=normal；
- *   1 只首领档末（10/20/…/180），石锤骷髅兵形象，tier=boss；
+ *   形象依次鸡 / 稻草人 / 镰刀怪 / 钉耙怪 / 蛤蟆怪，tier=normal，aggressive=0（被动）；
+ *   1 只首领档末（10/20/…/180），石锤骷髅兵形象，tier=boss，aggressive=1（主动）；
  * - 属性以 6 种形象的**内置基准**（从出厂快照抄）为准，按档序翻倍：
  *   档 1 = 原值，档 2 = ×2，…档 18 = ×2^17；hp / 物攻 / 魔攻 / 道攻 / 三系防御全翻倍；
- * - label：原始怪保持原名（"鸡"/"钉耙怪"/…），新怪 = 「形象名 Lv等级」；
- * - presentation 照搬对应形象基准，aggressive 按 tier 定；
- * - monster_drops 显式接表：原始怪保持 `level_up_1_999` 原值（含 picks / bind_drops），
- *   普通怪 → `monster_<档>`，首领 → `boss_<档>`（picks=[1,3]、entries=null、bind_drops=0）。
- *   tier 不影响掉落，服务端只读 monster_drops.table_id。
+ * - label（#2009）：全部用纯形象名（"鸡"/"石锤骷髅兵"/…），不带 " Lv等级"，大量重名已确认接受；
+ * - presentation 照搬对应形象基准，aggressive 按 tier 定（无例外）；
+ * - monster_drops 显式接表：普通怪 → `monster_<档>`（picks=[1,3]），
+ *   首领 → `boss_<档>`（picks=[5,10]、entries=null、bind_drops=0）。tier 不影响掉落，
+ *   服务端只读 monster_drops.table_id，且 monster_drops.picks 会覆盖 boss 表的 picks —— 两处都改 [5,10]。
  *
- * **不动**：map_spawn_areas（用户已清空，本刀不碰）、monster_skills。
+ * **不接**：level_up_1_999（老原始怪专属，本刀不再有怪用它）；**不动**：
+ * map_spawn_areas（用户已清空，本刀不碰）、monster_skills。
  *
  * ## 为什么内置基准而不是读库
  *
- * #2003 版从库里读 id 1–6 当基准；用户删了 id 2/3 后那版脚本会早失败。
+ * #2003 版从库里读 id 1–6 当基准；用户删了基准怪后那版脚本会早失败。
  * 现在 6 种形象的基准属性 / presentation 都写死在 BASE_FORMS 里（与出厂快照逐值一致），
  * 重跑不依赖基准怪是否还在库里。
  *
  * ## 幂等
  *
- * 全量重算目标 112 只的状态，与库对比（忽略 updated_at）：一致就零写；有差异则
- * 单事务内先删旧 id 段再插目标态（同时处理 id 前移与多余行 113/114 的清理）。
+ * 全量重算目标 108 只的状态，与库对比（忽略 updated_at）：一致就零写；有差异则
+ * 单事务内先删旧 id 段再插目标态（同时清掉旧 109–112 等 >108 的残留）。
  * `--apply` 成功后 `config_version` +1。
  */
 "use strict";
@@ -95,14 +94,6 @@ const NORMAL_FORMS = [
   { name: "蛤蟆怪", offset: 8 },
 ];
 
-/** 保留的 4 只原始怪：新 id → 形象 / tier / 等级 / 原掉落值 */
-const LEGACY = [
-  { id: "1", name: "鸡", tier: "elite", level: 1, drop: { source: "table", table_id: "level_up_1_999", picks: "[1,3]", entries: null, bind_drops: 1 } },
-  { id: "2", name: "钉耙怪", tier: "boss", level: 3, drop: { source: "table", table_id: "level_up_1_999", picks: "[1,3]", entries: null, bind_drops: 0 } },
-  { id: "3", name: "蛤蟆怪", tier: "boss", level: 4, drop: { source: "table", table_id: "level_up_1_999", picks: "[1,4]", entries: null, bind_drops: 0 } },
-  { id: "4", name: "石锤骷髅兵", tier: "boss", level: 5, drop: { source: "table", table_id: "level_up_1_999", picks: "[1,5]", entries: null, bind_drops: 0 } },
-];
-
 /** 翻倍的属性列 */
 const STAT_COLUMNS = [
   "max_hp",
@@ -149,25 +140,9 @@ function main() {
     }
     if (!tableIds.has("level_up_1_999")) throw new Error("掉落表 level_up_1_999 不存在（原始怪要接它）");
 
-    // ---- 生成目标 112 只怪 ----
+    // ---- 生成目标 108 只怪（18 档 × 6，全部统一规则，老原始怪全删）----
     const plans = [];
-
-    // 4 只保留的原始怪（id 1-4）
-    for (const legacy of LEGACY) {
-      const base = BASE_FORMS[legacy.name];
-      plans.push({
-        id: legacy.id,
-        label: legacy.name,
-        tier: legacy.tier,
-        level: legacy.level,
-        stats: { ...base.stats },
-        presentation: { ...base.pres, aggressive: legacy.tier === "boss" ? 1 : 0 },
-        drop: legacy.drop,
-      });
-    }
-
-    // 108 只新怪（id 5-112）：18 档 × 6 只
-    let nextId = 5;
+    let nextId = 1;
     for (let band = 0; band < BANDS.length; band += 1) {
       const [lo, hi] = BANDS[band];
       const multiplier = 2 ** band; // 档1=1、档2=2、…档18=2^17
@@ -178,7 +153,7 @@ function main() {
         for (const column of STAT_COLUMNS) stats[column] = base.stats[column] * multiplier;
         plans.push({
           id: String(nextId++),
-          label: `${form.name} Lv${level}`,
+          label: form.name,
           tier: "normal",
           level,
           stats,
@@ -193,15 +168,15 @@ function main() {
       for (const column of STAT_COLUMNS) stats[column] = base.stats[column] * multiplier;
       plans.push({
         id: String(nextId++),
-        label: `石锤骷髅兵 Lv${level}`,
+        label: "石锤骷髅兵",
         tier: "boss",
         level,
         stats,
         presentation: { ...base.pres, aggressive: 1 },
-        drop: { source: "table", table_id: `boss_${lo}_${hi}`, picks: "[1,3]", entries: null, bind_drops: 0 },
+        drop: { source: "table", table_id: `boss_${lo}_${hi}`, picks: "[5,10]", entries: null, bind_drops: 0 },
       });
     }
-    if (plans.length !== 112 || nextId !== 113) throw new Error(`目标怪数量异常：${plans.length} 只、nextId=${nextId}（应为 112 / 113）`);
+    if (plans.length !== 108 || nextId !== 109) throw new Error(`目标怪数量异常：${plans.length} 只、nextId=${nextId}（应为 108 / 109）`);
 
     // ---- 差异计算（忽略 updated_at） ----
     const existingMonsters = new Map(db.prepare("SELECT * FROM monsters").all().map((row) => [String(row.id), row]));
@@ -218,14 +193,14 @@ function main() {
       const drop = { monster_key: plan.id, ...plan.drop };
       if (!same(existingDrops.get(plan.id) ?? {}, drop, DROP_COLUMNS)) needWrite = true;
     }
-    // 库里多出来的旧 id（如 113/114）也要清掉
-    const stale = [...existingMonsters.keys()].filter((id) => !targetIds.has(id) && Number(id) >= 1 && Number(id) <= 114);
+    // 老数据全删：库里任何不在目标 1–108 里的 id 都算多余（含精英鸡等被废弃的原始怪留下的空位）
+    const stale = [...existingMonsters.keys()].filter((id) => !targetIds.has(id) && Number(id) >= 1);
     if (stale.length > 0) needWrite = true;
 
     // ---- 报告 ----
-    console.log(`目标 ${plans.length} 只怪（id 1–112）：4 只原始怪 + 18 档 × 6 只。普通怪档内 1/3/5/7/9，首领档末 10/20/…/180。`);
+    console.log(`目标 ${plans.length} 只怪（id 1–108，全部统一规则）：18 档 × 6 只。普通怪档内 1/3/5/7/9 被动，首领档末 10/20/…/180 主动。`);
     for (let band = 0; band < BANDS.length; band += 1) {
-      const slice = plans.slice(4 + band * 6, 4 + (band + 1) * 6);
+      const slice = plans.slice(band * 6, (band + 1) * 6);
       const [lo, hi] = BANDS[band];
       console.log(
         `  ${lo}_${hi}: ${slice.map((p) => `${p.label}[${p.tier}]`).join(" / ")} → 普通 ${slice[0].drop.table_id} / 首领 ${slice[5].drop.table_id}`,
@@ -255,10 +230,10 @@ function main() {
 
     db.exec("BEGIN");
     try {
-      // 删掉目标段内所有旧行（含 id 前移留下的空壳、113/114 等多余行）
-      db.exec("DELETE FROM monsters WHERE CAST(id AS INTEGER) BETWEEN 1 AND 114");
-      db.exec("DELETE FROM monster_presentation WHERE CAST(id AS INTEGER) BETWEEN 1 AND 114");
-      db.exec("DELETE FROM monster_drops WHERE CAST(monster_key AS INTEGER) BETWEEN 1 AND 114");
+      // 老数据全删：先清空三表所有数字 id 的旧行，再插目标 108 只（统一规则，无原始怪残留）
+      db.exec("DELETE FROM monsters WHERE CAST(id AS INTEGER) >= 1");
+      db.exec("DELETE FROM monster_presentation WHERE CAST(id AS INTEGER) >= 1");
+      db.exec("DELETE FROM monster_drops WHERE CAST(monster_key AS INTEGER) >= 1");
 
       const monsterRows = plans.map((plan) => ({ id: plan.id, label: plan.label, tier: plan.tier, level: plan.level, ...plan.stats, updated_at: now }));
       const presRows = plans.map((plan) => ({ id: plan.id, ...plan.presentation, updated_at: now }));
