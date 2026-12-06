@@ -1,5 +1,6 @@
 import { EventKeyboard, Input, input, KeyCode, Node, Vec2 } from "cc";
 import { onKeyboardFocusLost } from "../../utils/input/KeyboardFocusGuard";
+import { isTextEditing, onTextEditingChange } from "../../utils/input/TextInputState";
 
 /**
  * 角色键盘操控输入
@@ -25,6 +26,8 @@ export default class RoleKeyboardInput {
   private onKeysChanged: () => void;
   /** 失焦清键态的取消订阅（销毁时调用，#2038） */
   private offFocusLost: (() => void) | null = null;
+  /** 编辑态订阅的退订（销毁时调用，#2041） */
+  private offTextEditing: (() => void) | null = null;
 
   constructor(host: Node, onKeysChanged: () => void) {
     this.onKeysChanged = onKeysChanged;
@@ -33,6 +36,10 @@ export default class RoleKeyboardInput {
     // 失焦清空键态（#2038）：切窗口 / EditBox 抢焦点时 KEY_UP 收不到，
     // 不清的话角色会一直朝一个方向走（方向键状态卡在「按着」）
     this.offFocusLost = onKeyboardFocusLost(() => this.resetKeys());
+    // 进入输入框也别带着键态走（#2041）：按着 W 点输入框，原生平台不会触发失焦清态
+    this.offTextEditing = onTextEditingChange((editing) => {
+      if (editing) this.resetKeys();
+    });
     host.once(Node.EventType.NODE_DESTROYED, () => this.destroy());
   }
 
@@ -80,6 +87,8 @@ export default class RoleKeyboardInput {
     // 失焦订阅也要退（全局监听表是强引用，不退会攥住已销毁的主角组件）
     this.offFocusLost?.();
     this.offFocusLost = null;
+    this.offTextEditing?.();
+    this.offTextEditing = null;
   }
 
   /**
@@ -97,8 +106,9 @@ export default class RoleKeyboardInput {
     this.onKeysChanged();
   }
 
-  /** 按键按下 */
+  /** 按键按下（输入框编辑时让路：WASD 是玩家在打字，不能让角色跟着走，#2041） */
   private onKeyDown(event: EventKeyboard) {
+    if (isTextEditing()) return;
     this.setKeyState(event.keyCode, true);
     this.onKeysChanged();
   }

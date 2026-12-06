@@ -1,4 +1,5 @@
 import { Game, game, sys } from "cc";
+import { isTextEditing, onTextEditingChange } from "./TextInputState";
 
 /**
  * 键盘焦点守卫（#2038）
@@ -18,6 +19,11 @@ import { Game, game, sys } from "cc";
  * 只在浏览器装监听（`sys.isBrowser`）；原生 / 小游戏平台走引擎自己的 `EVENT_HIDE`。
  * 引擎的 `game.on(EVENT_HIDE)` 在 Web 上对应「页面进入 hidden」（切标签 / 切窗口），
  * 但**同屏切窗口**时页面仍可见、不触发，所以另补一条 `window.blur`。
+ *
+ * #2041：焦点回收不能「一看到 body 就抢」——点击输入框时 canvas 先失焦（此刻 activeElement
+ * 还是 body），引擎随后才把焦点交给 DOM input 并派发 `EDITING_DID_BEGAN`。同步抢回 canvas 会把
+ * 输入框刚拿到的焦点抢掉：字打不进去，按键反而全漏回游戏（放技能 / 开面板）。所以
+ * `restoreCanvasFocus` 延一拍再判断，且**正在输入时绝不抢**（见 TextInputState）。
  */
 
 /** 浏览器 window 的最小接口（只为挂监听，避免依赖 DOM lib 的类型定义） */
@@ -58,8 +64,12 @@ export function installKeyboardFocusGuard(): void {
   if (!browserWindow) return;
   // 同屏切窗口时页面仍可见，visibilitychange 不触发 —— 补一条 window blur
   browserWindow.addEventListener("blur", notifyFocusLost);
-  // 输入框编辑结束（引擎只 blur DOM input，焦点回 body）→ 把键盘还给游戏
+  // 焦点可能落到输入框或 body，交给 restoreCanvasFocus 延一拍分辨（#2041）
   browserWindow.addEventListener("focusout", restoreCanvasFocus);
+  // 编辑结束（引擎派发 EDITING_DID_ENDED）：键盘还给游戏，玩家不用再点一下画面
+  onTextEditingChange((editing) => {
+    if (!editing) restoreCanvasFocus();
+  });
 }
 
 /** 广播失焦：各消费方清空自己的按键状态 */
@@ -68,18 +78,28 @@ function notifyFocusLost(): void {
 }
 
 /**
- * 焦点离开输入框后还给 canvas
+ * 焦点离开后把键盘还给游戏（延一拍判断，#2041）
  *
- * `focusout` 触发时 `activeElement` 已经指向新的焦点元素（规范如此），所以直接判断即可：
- *  - 还停在别的输入框 / 可编辑元素上 → 玩家在继续输入，不抢；
- *  - 焦点落在 body（输入框被关闭 / 编辑结束）→ 抢回来，键盘快捷键立即恢复。
+ * 为什么要延后：点击输入框的同一调用栈里，canvas 先失焦（此刻 `activeElement` 还是 body），
+ * 引擎随后才 `_edTxt.focus()` 并派发 `EDITING_DID_BEGAN`。同步判断会误以为「玩家点的是画面」，
+ * 抢回 canvas 就把输入框刚拿到的焦点抢掉 —— 字打不进输入框，按键全漏回游戏（放技能 / 开面板）。
+ * 延后一拍，等焦点与编辑态都落定再判断，代价只是最多丢一帧的「body 焦点」。
+ *
+ * 正在输入 → 一个都不抢：键盘焦点属于输入框，同时清空游戏侧键态（否则按着 W 点输入框会一直走）。
+ * 否则（编辑已结束、焦点落回 body）→ `canvas.focus()`，引擎的键盘事件流立即恢复。
  */
 function restoreCanvasFocus(): void {
-  const browserDocument = browserDocumentOf();
-  if (!browserDocument) return;
-  if (browserDocument.activeElement && browserDocument.activeElement !== browserDocument.body) return;
-  const canvas = game.canvas as unknown as { focus?: () => void } | null;
-  canvas?.focus?.();
+  setTimeout(() => {
+    if (isTextEditing()) {
+      notifyFocusLost();
+      return;
+    }
+    const browserDocument = browserDocumentOf();
+    if (!browserDocument) return;
+    if (browserDocument.activeElement && browserDocument.activeElement !== browserDocument.body) return;
+    const canvas = game.canvas as unknown as { focus?: () => void } | null;
+    canvas?.focus?.();
+  }, 0);
 }
 
 /** 取浏览器 window（非浏览器平台返回 null） */

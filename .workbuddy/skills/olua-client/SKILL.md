@@ -616,6 +616,11 @@ close() {
 - **`EditBox` 不进 prefab**（#1586 举报的补充说明）：3.x 的 EditBox 由引擎自建 `TEXT_LABEL` /
   `PLACEHOLDER_LABEL`，Web 端还有 DOM 覆盖层的既有坑（`UiHelper.keepLabelVisibleWhileEditing`）。
   prefab 只给一个同尺寸的槽位节点，运行时 `UiHelper.createInputBox(...)` 建进去（同一个工厂 = 观感零变化）。
+- **输入框打开时全局快捷键必须让路**（#2041）：引擎键盘绑在 `#GameCanvas` 上，焦点一旦漏回 canvas，
+  打字就会放技能 / 开面板。新增输入框别只建节点 —— 编辑态由 `ui/utils/input/TextInputState.ts`
+  按实例跟踪（`trackTextInput`），登记点只有两处：`UiHelper.createInputBox` 与 `InputField.onLoad`；
+  任何新增的全局 `KEY_DOWN` 消费方都要先 `if (isTextEditing()) return;`，且不要「看到 activeElement
+  是 body 就 `canvas.focus()`」（点击输入框时 canvas 先失焦，抢焦点 = 把输入框的焦点抢掉）。
 - **两条路径共用一段填充循环**（#1586 选服 / 选线 `fillRows`、#1582 传送官 `fillContent`）：
   把「行怎么造、点击怎么接」抽成生产方（`makeRow`），遍历 / 状态判断只写一份 —— 否则 prefab 与
   legacy 各写一遍，改一处漏一处。行对象按小接口收口（`{ node, setName, paint, addTag, onTap }`）。

@@ -1,6 +1,7 @@
 import { EventKeyboard, Input, input, KeyCode } from "cc";
 import { inputTimings } from "../../../configs/input";
 import { onKeyboardFocusLost } from "./KeyboardFocusGuard";
+import { isTextEditing, onTextEditingChange } from "./TextInputState";
 
 /**
  * 修饰键状态（Ctrl/Alt…，消费方：悬停详情用左侧 Ctrl；Alt+Z 挂机用左侧 Alt —— #1991）
@@ -30,6 +31,9 @@ let altDownAt = 0;
 const ctrlListeners = new Set<() => void>();
 
 function handleKeyEvent(event: EventKeyboard) {
+  // 输入框编辑时键盘属于输入框（#2041）：Ctrl+C / Ctrl+A 是玩家在编辑文字，
+  // 不能顺手切悬停对比；Alt 也不该被记成「按着」（后面还会用来判组合键）
+  if (isTextEditing()) return;
   const pressed = event.keyCode === KeyCode.CTRL_LEFT;
   // 只在状态真变时通知（按住不松会连发 KEY_DOWN，不能让弹窗跟着狂重建）
   if (pressed !== ctrlPressed) {
@@ -48,6 +52,11 @@ input.on(Input.EventType.KEY_UP, handleKeyEvent);
 
 // 失焦清键态（#2038）：切窗口 / EditBox 抢焦点时 KEY_UP 收不到，状态会一直停在「按着」
 onKeyboardFocusLost(resetModifierKeys);
+
+// 进入输入框同样清态（#2041）：Alt 若停在「按着」，编辑期间按 Z 会被当成 Alt+Z 开挂机
+onTextEditingChange((editing) => {
+  if (editing) resetModifierKeys();
+});
 
 /** 左侧 Ctrl 是否按着（悬停装备详情的对比开关） */
 export function isCtrlPressed(): boolean {

@@ -1,5 +1,6 @@
 import { EditBox, isValid, Node, Sprite, SpriteFrame, UITransform, _decorator, Component } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { trackTextInput } from "../../utils/input/TextInputState";
 
 const { ccclass, property } = _decorator;
 
@@ -77,6 +78,10 @@ export class InputField extends Component {
         // 以显隐为准兜一遍底：实例 override 没摆 edit 几何的场合（直接挂本体用）也能正确让位
         this.applyLayout();
         if (this.suffixIconNode) blockClickThrough(this.suffixIconNode);
+        // 登记编辑态（#2041）：prefab 实例里的 EditBox 不走 createInputBox，这里补登记，
+        // 否则打字时技能 / 底栏字母键仍会被触发
+        const editBox = this.editBox;
+        if (editBox) trackTextInput(editBox);
     }
 
     /**
