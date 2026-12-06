@@ -1315,9 +1315,9 @@ export type BagUseBatchItem = {
    */
   id: string;
   /**
-   * 这一格走的是哪条规则：drug / money / levelScroll / unknown（不是可直接使用的物品）
+   * 这一格走的是哪条规则：drug / money / levelScroll / redPacket / unknown（不是可直接使用的物品）
    */
-  kind: "drug" | "money" | "levelScroll" | "unknown";
+  kind: "drug" | "money" | "levelScroll" | "redPacket" | "unknown";
   /**
    * 这一格实际用掉了多少件（0 = 一件都没用成）
    */
@@ -1327,7 +1327,7 @@ export type BagUseBatchItem = {
    */
   ok: boolean;
   /**
-   * 失败原因的业务码（ok=true 时为 null）：20013 药品 / 20014 血蓝已满 / 20030 药品冷却 / 20023 货币道具 / 20031 道具冷却 / 20024~20026 升级卷轴
+   * 失败原因的业务码（ok=true 时为 null）：20013 药品 / 20014 血蓝已满 / 20030 药品冷却 / 20023 货币道具 / 20031 道具冷却 / 20024~20026 升级卷轴 / 20043~20045 红包（格子无效 / 比例没配 / 冷却）
    */
   code: number | null;
   /**
@@ -1422,7 +1422,7 @@ export type BagUseBatchResult = {
    */
   recoveredMp: number;
   /**
-   * 货币道具本次入账的绑定元宝合计
+   * 货币道具与红包本次入账的绑定元宝合计
    */
   bindGoldGained: number;
   /**

@@ -134,6 +134,8 @@ export default class BagService {
     if (typeof data.hpRecover === "number") role.hpRecover = data.hpRecover;
     if (typeof data.combat === "number") role.combat = data.combat;
     if (typeof data.bindGold === "number") role.bindGold = data.bindGold;
+    // #2033 红包批内会累进充值额度（贵族档位判据）：与 bindGold 同为账本字段，只认服务端那份
+    if (typeof data.rechargeTotal === "number") role.rechargeTotal = data.rechargeTotal;
     // 等级读 **DTO 顶层**：`row.level` 才是唯一权威（与单条卷轴同一纪律，存档里的 level 升级时不跟着写）
     if (typeof result.level === "number") role.level = result.level;
     // revision 已由 withRevision 壳对齐
