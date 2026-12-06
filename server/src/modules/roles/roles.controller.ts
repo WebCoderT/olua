@@ -7,6 +7,7 @@ import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interfac
 import { CreateRoleDto, SaveRoleDto } from "./dto/create-role.dto";
 import { BagOpDto, BagOpResultDto } from "./dto/bag-op.dto";
 import { WarehouseOpDto, WarehouseOpResultDto } from "./dto/warehouse-op.dto";
+import { SetShortcutKeyDto } from "./dto/shortcut-key.dto";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
 import { RedPacketUseDto, RedPacketUseResultDto } from "./dto/red-packet-use.dto";
@@ -540,6 +541,25 @@ export class RolesController {
   @ApiDataResponse(WarehouseOpResultDto, { description: "操作后的角色（含背包 / 仓库 / 修订号）" })
   warehouseOp(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: WarehouseOpDto): WarehouseOpResultDto {
     return this.rolesService.warehouseOp(user.id, id, dto);
+  }
+
+  @Post(":id/shortcut-key")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.setShortcutKey",
+    summary: "设置快捷键（#2019：服务端权威写入）",
+    description:
+      "整份对齐后的快捷键槽位数组由服务端读改写存档、revision+1 立即落库；客户端不再本地预写 + " +
+      "防抖推送，从根上消除「设键未落库就被切图/重连的基线帧覆盖」的竞态。\n\n" +
+      "客户端提交**整份**槽位数组（位置与绑定由客户端配置决定，服务端只验结构不认技能 id）——" +
+      "与 bag-op 的 move/tidy 同一取向。成功后应答带回最新 `data.shortcutKeys` 与 `revision`，" +
+      "客户端据此回填本地镜像；下一次 `roleUpdate` 帧也带同一份值，切图 / 重进不再冲掉。\n\n" +
+      "失败路径：20006 修订号冲突（需先拉最新存档再设）/ 20007 被踢下线 / 40000 结构不合法（DTO 层）。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(RoleDto, { description: "设置后的角色（含最新 shortcutKeys 与 revision）" })
+  setShortcutKey(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: SetShortcutKeyDto): RoleDto {
+    return this.rolesService.setShortcutKey(user.id, id, dto);
   }
 
   @Delete(":id")

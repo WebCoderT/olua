@@ -61,6 +61,7 @@ import {
 import { ReviveResultDto } from "../modules/roles/dto/revive.dto";
 import { FashionBuyResultDto, FashionWearResultDto } from "../modules/roles/dto/fashion.dto";
 import { BagOpCellDto, BagOpDto, BagOpResultDto } from "../modules/roles/dto/bag-op.dto";
+import { SetShortcutKeyDto, ShortcutKeySlotDto } from "../modules/roles/dto/shortcut-key.dto";
 import {
   ConfigSnapshotExportDto,
   ConfigSnapshotImportResultDto,
@@ -320,6 +321,9 @@ export const SWAGGER_MODELS = [
   BagOpDto,
   BagOpCellDto,
   BagOpResultDto,
+  // 快捷键设键（#2019）：服务端权威写入的入参模型
+  ShortcutKeySlotDto,
+  SetShortcutKeyDto,
   RealtimeTicketDto,
   // 货币道具（#785；可增删改，与药品 / 物品的 id 固定相反）
   MoneyItemDto,
