@@ -1,11 +1,13 @@
-import { _decorator, Component, EventTouch, Label, Node, Sprite, UITransform, Vec2 } from "cc";
+import { _decorator, Component, EventTouch, isValid, Label, Node, Sprite, UITransform, Vec2, Vec3 } from "cc";
 import { skillListDialogLayout } from "../../../configs/character";
 import { skills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
 import { SkillId } from "../../../types/skill";
 import UiHelper from "../../helpers/UiHelper";
+import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
+import LayerManager, { Layer } from "../../core/LayerManager";
 import ShortcutKeyBar from "../hud/ShortcutKeyBar";
 import { wrappedHeight } from "../../helpers/TextLayout";
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -89,6 +91,12 @@ export default class SkillRow extends Component {
   private dragStart: Vec2 | null = null;
   /** 是否已越过拖拽阈值（越过后松手才按设键走，原地按住不动 = 点击） */
   private dragging = false;
+  /** 本行技能的图标地址（幽灵图标按它取图；基础攻击 blocked 时也要有像可拖） */
+  private dragIcon = "";
+  /** 拖动中跟随指针的幽灵图标（越阈值才建，松手/取消/复用行时销毁） */
+  private dragGhost: Node | null = null;
+  /** 拖动中的落点高亮框（命中快捷栏格时摆到那一格上） */
+  private dragHighlight: Node | null = null;
 
   /** 拖动距离阈值（px）：越过才算拖拽，避免点击时的手抖误判 */
   private static readonly DRAG_THRESHOLD = 12;
@@ -100,13 +108,71 @@ export default class SkillRow extends Component {
   }
 
   private onIconDragMove(event: EventTouch) {
-    if (!this.dragStart || this.dragging) return;
-    const delta = event.getLocation().subtract(this.dragStart);
-    if (delta.length() > SkillRow.DRAG_THRESHOLD) this.dragging = true;
+    if (!this.dragStart) return;
+    notePointerWindowId(event);
+    const point = event.getLocation();
+    if (!this.dragging) {
+      if (point.subtract(this.dragStart).length() <= SkillRow.DRAG_THRESHOLD) return;
+      this.dragging = true;
+      this.beginDragVisual();
+    }
+    this.updateDragVisual(point);
+  }
+
+  /**
+   * 进入拖动：建出跟随指针的幽灵图标与快捷栏落点高亮。
+   *
+   * 挂到**弹窗根**而不是行 / ScrollView 内容节点：技能列表在 ScrollArea 的 cc.ScrollView 里，
+   * 挂在行上会跟着内容滚动跑偏；followScreenPoint 按父节点 UITransform 把屏幕点换算成局部坐标，
+   * 弹窗根是稳定的宿主。运行时新建节点 layer 恒为 DEFAULT，要显式挂 UI 层才渲染得出来。
+   */
+  private beginDragVisual() {
+    const host = this.dragHost();
+    if (!host) return;
+    this.dragGhost = GameUiHelper.createBagDragGhost(this.dragIcon);
+    this.dragHighlight = GameUiHelper.createBagDragHighlight();
+    this.dragHighlight.active = false;
+    host.addChild(this.dragGhost);
+    host.addChild(this.dragHighlight);
+    LayerManager.setNodeToLayer(this.dragGhost, Layer.UI);
+    LayerManager.setNodeToLayer(this.dragHighlight, Layer.UI);
+  }
+
+  /** 拖动中：幽灵跟随指针，高亮摆到指针命中的快捷栏格上（没命中就隐藏） */
+  private updateDragVisual(point: Vec2) {
+    if (this.dragGhost && isValid(this.dragGhost)) {
+      GameUiHelper.followScreenPoint(this.dragGhost, new Vec3(point.x, point.y, 0));
+    }
+    if (!this.dragHighlight || !isValid(this.dragHighlight)) return;
+    const slot = ShortcutKeyBar.hitSlot(point);
+    const target = slot >= 0 ? ShortcutKeyBar.dropTargets[slot] : null;
+    if (target && isValid(target)) {
+      GameUiHelper.alignNodeToNode(this.dragHighlight, target);
+      this.dragHighlight.active = true;
+    } else {
+      this.dragHighlight.active = false;
+    }
+  }
+
+  /** 收掉拖动视觉（落子、真取消、行复用、组件销毁都走它），不动手势状态 */
+  private endDragVisual() {
+    if (this.dragGhost && isValid(this.dragGhost)) this.dragGhost.destroy();
+    if (this.dragHighlight && isValid(this.dragHighlight)) this.dragHighlight.destroy();
+    this.dragGhost = null;
+    this.dragHighlight = null;
+  }
+
+  /** 幽灵 / 高亮的宿主：从本行往上走到 UI 层之下那层（弹窗根），ScrollView 滚动带不走它 */
+  private dragHost(): Node | null {
+    let host: Node | null = this.node;
+    while (host.parent && isValid(host.parent) && host.parent !== LayerManager.UILayer) host = host.parent;
+    return isValid(host) ? host : null;
   }
 
   private onIconDragEnd(event: EventTouch) {
     notePointerWindowId(event);
+    // 先收视觉再结算：落子会触发列表重建 / 切场景，残留的幽灵挂错父节点
+    this.endDragVisual();
     const wasDragging = this.dragging;
     this.dragging = false;
     this.dragStart = null;
@@ -161,6 +227,8 @@ export default class SkillRow extends Component {
     onUpgrade: () => void,
     onOpenDetail: () => void,
   ): void {
+    // 行实例会被 rebuild 复用：上一轮没落子的拖拽视觉先收干净，别跟着数据漂到下一行
+    this.endDragVisual();
     const cfg = skillListDialogLayout.row;
     const descCfg = cfg.desc;
     const skillConfig = skills.get(skillId);
@@ -212,6 +280,7 @@ export default class SkillRow extends Component {
         this.iconNode.on(Node.EventType.TOUCH_CANCEL, this.onIconDragCancel, this);
         this.dragBlocked = basicAttack;
         this.dragSkillId = basicAttack ? null : skillId;
+        this.dragIcon = skillConfig.icon;
         this.onOpenShortcut = onOpenShortcut;
       }
     }
@@ -281,6 +350,11 @@ export default class SkillRow extends Component {
         this.upgradeButton.onTap(onUpgrade, this);
       }
     }
+  }
+
+  protected onDestroy() {
+    // 弹窗关闭 / 切场景会销毁行，幽灵与高亮挂在弹窗根上不会随行自动收走
+    this.endDragVisual();
   }
 
   /** 摆一个 Label：位置给中心点、尺寸给文本框（三个 Label 都是 0.5 / 0.5 锚点） */

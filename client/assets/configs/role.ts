@@ -239,6 +239,22 @@ export const initialShortcutKeys: NeedSetShortcutKeyConfig[] = [
   { label: "0", key: 48, skillId: null },
 ];
 
+/**
+ * 把任意来源（读档 / 实时帧 / 本地写入前）的快捷键数组对齐到当前 10 格口径。
+ *
+ * 服务端建号发空数组、老档只有 6 格，而 #1839 起界面是 10 格；任何**整份覆盖**
+ * `role.shortcutKeys` 的路径都必须过这里，否则按界面槽位索引写入会越界
+ * （`Cannot set properties of undefined (setting 'skillId')`）。
+ * 按 key 认领已绑定项，顺序与槽位数量以 `initialShortcutKeys` 为唯一真相。
+ */
+export function alignShortcutKeys(saved?: NeedSetShortcutKeyConfig[] | null): NeedSetShortcutKeyConfig[] {
+  const list = Array.isArray(saved) ? saved : [];
+  return initialShortcutKeys.map((config) => {
+    const exist = list.find((item) => item && item.key === config.key);
+    return exist ? { ...config, ...exist } : { ...config };
+  });
+}
+
 /** 角色默认速度倍率 */
 export const defaultRoleSpeedRate: SpeedRate = {
   [ACTION.STAND]: 1,
