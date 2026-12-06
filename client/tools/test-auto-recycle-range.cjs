@@ -14,8 +14,10 @@
  * 3. **接线 / 契约**：prefab 有两个输入框 + 按钮 + 三个 @property；Body 三个 getter +
  *    isComplete；Dialog 绑 onTap、解析两框、校验正整数与 start<=end、命中后 setChecked；
  *    两个提示文本已登记。
- * 4. **反证**：交集写成「完全包含」(漏边界段) / 写成并集(段.min<=end only) / 漏校验倒序 /
- *    改成覆盖语义(setChecked(false)) 都要判红。
+ * 4. **编辑期可见（#2023）**：Body.onLoad 对两个非密码输入框都接 keepLabelVisibleWhileEditing，
+ *    否则 Web 端 DOM 覆盖层落位不可靠 → 打字看不见、失焦才出现（登录/举报同款坑）。
+ * 5. **反证**：交集写成「完全包含」(漏边界段) / 写成并集(段.min<=end only) / 漏校验倒序 /
+ *    改成覆盖语义(setChecked(false)) / 漏接输入框可见性补救 都要判红。
  *
  * 只守关系与判定口径，不锁注释 / 像素 / 具体文案。
  * 用法：node client/tools/test-auto-recycle-range.cjs（找不到 tsc 时用 TSC=/path/to/tsc）
@@ -189,6 +191,14 @@ try {
   check(/this\.rangeStartInput &&[\s\S]*?this\.rangeEndInput &&[\s\S]*?this\.rangeButton/.test(bodySrc), "isComplete 纳入三个新控件");
   check(/addInputField\(b, root, \{[\s\S]*?auto_recycle_range_start_input/.test(genSrc) && /addInputField\(b, root, \{[\s\S]*?auto_recycle_range_end_input/.test(genSrc), "生成器用 addInputField 建两个输入框（唯一来源）");
 
+  // #2023 编辑期可见：Body.onLoad 里遍历两个输入框接 keepLabelVisibleWhileEditing。
+  // 逐字段断言而非只数出现次数：漏掉任一个输入框都要判红（截图反馈的就是两个框都看不见）。
+  const onLoad = bodySrc.match(/protected onLoad\(\)[\s\S]*?\n  \}/)?.[0] ?? "";
+  check(/keepLabelVisibleWhileEditing\(/.test(onLoad), "Body.onLoad 接了编辑期可见补救");
+  check(/\[this\.rangeStartInput, this\.rangeEndInput\]/.test(onLoad), "补救覆盖起始与结束两个输入框（不是一个）");
+  check(/const editBox = input\?\.editBox/.test(onLoad) && /keepLabelVisibleWhileEditing\(editBox\.node, editBox\)/.test(onLoad), "传给补救的是 EditBox 所在节点 + EditBox（事件注册与 Label 同源）");
+  check(/for \(const input of/.test(onLoad), "用遍历接两个框（增框不漏接）");
+
   console.log("— 三、反证（错误口径必须判红）—");
   // 文本层反证：把交集改成完全包含会漏掉部分重叠段（26-30 触到下界但不含于 30-60）
   const fullyOnly = (band, start, end) => band.min >= start && band.max <= end;
@@ -198,9 +208,13 @@ try {
   check(lowerOnly({ min: 1, max: 10 }, 30, 60), "反证：只看下界会多勾区间之前的段（故生产不能用它）");
   // 覆盖语义会写 setChecked(false) —— 生产源码里没有，反证该判据可区分
   check(!/row\.setChecked\(false\)/.test(dialogSrc), "反证：生产没有覆盖语义（append 判据可区分）");
+  // #2023 反证：构造一个「漏接补救」的 onLoad，可见性判据必须判它红（证明判据能抓住漏接回归）
+  const missingFixOnLoad = "protected onLoad() { if (this.scroll) blockClickThrough(this.scroll); }";
+  check(!/keepLabelVisibleWhileEditing\(/.test(missingFixOnLoad), "反证：漏接补救的 onLoad 被可见性判据判红");
+  check(!/\[this\.rangeStartInput, this\.rangeEndInput\]/.test(missingFixOnLoad), "反证：漏接时两框遍历判据也判红");
 
   if (failures === 0) {
-    console.log("\nPASS：等级区间一键勾选（交集判定 / 追加语义 / 接线契约 / 反证）全部通过。");
+    console.log("\nPASS：等级区间一键勾选（交集判定 / 追加语义 / 接线契约 / 编辑期可见 / 反证）全部通过。");
   } else {
     console.log(`\n失败 ${failures} 条`);
     process.exitCode = 1;
