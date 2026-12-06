@@ -308,6 +308,21 @@ export const bagGridLayout = {
   },
 
   /**
+   * 使用冷却倒计时标签（#2037）：格子居中的一行小字（剩余秒数，最多 2 位小数）
+   *
+   * 表现与技能快捷键槽的冷却显示同一套口径（图标置灰 + 居中倒计时，见 ShortcutKeySlot）。
+   * 标签挂在**格子**节点下（不挂图标）：图标置灰不该连带倒计时变灰，标签要一直读得清；
+   * 默认隐藏，由 BagGridView.updateCooldowns 每帧按物品冷却钟（item-cooldown）开关。
+   */
+  cooldown: {
+    /** 居中在格子上：图标 40×40 居中在 48×48 的格子里，标签盖住图标即可 */
+    position: new Vec2(0, 0),
+    fontSize: T.fontSize.f14,
+    size: new Size(44, 18),
+    color: T.text[1],
+  },
+
+  /**
    * 物品拖动（按住物品拖到别的格子：空格 = 移动、同种可叠加 = 合并、其余 = 交换）
    *
    * 手势走 touch 通道（鼠标环境由引擎把 MOUSE_* 模拟成 TOUCH_*，触屏原生就是 TOUCH_*，

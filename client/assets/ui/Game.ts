@@ -1187,6 +1187,8 @@ export class Game extends Component {
     }
     // 快捷键冷却显示
     this.bottomBar?.updateCooldowns();
+    // 背包格子的使用冷却显示（#2037：物品冷却钟驱动置灰 + 倒计时，与技能同一套口径）
+    RoleUIManager.updateBagCooldowns();
     // 状态每帧驱动（到期移除 + 身上特效跟随主角）
     StatusManager.tick();
     // 控制状态同步到移动层（#826 第三批）：眩晕 / 麻痹 / 定身期间本地停输入 ——

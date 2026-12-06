@@ -30,9 +30,11 @@ interface RoleInfoDialogView {
   updateAttributes: () => void;
 }
 
-/** 背包弹窗视图（物品变更后刷新背包显示） */
+/** 背包弹窗视图（物品变更后刷新背包显示；冷却倒计时每帧刷新） */
 interface BagDialogView {
   refresh: () => void;
+  /** 每帧刷新格子的冷却显示（#2037，Game.update 驱动；弹窗没打开是 no-op） */
+  updateCooldowns: () => void;
 }
 
 /** 仓库弹窗视图（#1410：物品变更后刷新仓库显示；BagDialog 靠 isOpen 判定「仓库开着 → 右键改存入」） */
@@ -164,6 +166,11 @@ export default class RoleUIManager {
     // 所有背包变化都汇聚到 refreshBag，自动化挂在这里就一处管全部；
     // fire-and-forget：自动化内部有自己的重入闸，还会改背包再走回这里
     AutoBagService.onBagChanged();
+  }
+
+  /** 每帧刷新背包格子的使用冷却显示（#2037，Game.update 驱动；弹窗未打开时忽略） */
+  static updateBagCooldowns() {
+    this.bagDialog?.updateCooldowns();
   }
 
   /** scheduleBagRefresh 的在途闸（#1385）：闸在时再来的合并请求直接忽略 */

@@ -1301,12 +1301,18 @@ export class RolesService {
    * 客户端只报「用哪一格」：运营把 100000 改成 1，玩家下次使用就只加 1，改包也改不出钱。
    * 与用药的区别：不结算血蓝、不判「已满」；冷却固定 1 秒（键是「角色 + 道具」）。
    * 失败抛 20023（目标不合法）/ 20031（冷却中）。
+   *
+   * @param opts `skipCooldown` = 批内跳过逐件冷却（#2037）：冷却防的是「改包高频请求变现」，
+   *   批量接口把整堆合并成一次请求后，请求频率已经收敛，批内逐件再判只会把一批拆成
+   *   「一颗一颗」；批首的占位由调用方负责（每批每个 id 只占一次），这里只管结算本身。
+   *   手动单条路径不传 = 照旧逐次占冷却。
    */
   private applyMoneyUse(
     data: Record<string, unknown>,
     roleId: string,
     row: number,
     col: number,
+    opts: { skipCooldown?: boolean } = {},
   ): { itemId: string; currency: MoneyKind; amount: number; balance: number; cooldownKey: string } {
     const cell = this.readBagCell(
       data,
@@ -1332,15 +1338,18 @@ export class RolesService {
 
     // 服务端冷却（#847）：以前这里完全没有间隔，改包就能把 999 个道具在一秒内变现。
     // 校验全部通过之后才占位，失败（乐观锁 / 写入异常）由调用方退掉。
+    // #2037：批内跳过（opts.skipCooldown）—— 占位改由调用方在批首做，见方法注释。
     const cooldownKey = `money:${roleId}:${item.id}`;
-    const cooling = this.useCooldowns.take(cooldownKey, MONEY_ITEM_COOLDOWN_MS);
-    if (cooling > 0) {
-      throw new BizException(
-        BizCode.MONEY_ITEM_COOLING,
-        `这个道具用得有点快：还需 ${(cooling / 1000).toFixed(1)} 秒`,
-        HttpStatus.BAD_REQUEST,
-        { remainingMs: cooling, cooldownMs: MONEY_ITEM_COOLDOWN_MS },
-      );
+    if (!opts.skipCooldown) {
+      const cooling = this.useCooldowns.take(cooldownKey, MONEY_ITEM_COOLDOWN_MS);
+      if (cooling > 0) {
+        throw new BizException(
+          BizCode.MONEY_ITEM_COOLING,
+          `这个道具用得有点快：还需 ${(cooling / 1000).toFixed(1)} 秒`,
+          HttpStatus.BAD_REQUEST,
+          { remainingMs: cooling, cooldownMs: MONEY_ITEM_COOLDOWN_MS },
+        );
+      }
     }
 
     // 入账（负数存量按 0 起算 —— 与升级 / 购买处的账本读法同一式）
@@ -1746,6 +1755,7 @@ export class RolesService {
     roleId: string,
     row: number,
     col: number,
+    opts: { skipCooldown?: boolean } = {},
   ): { itemId: string; amountYuan: number; bindGoldPerYuan: number; bindGoldGranted: number; balance: number; rechargeTotal: number; cooldownKey: string } {
     const cell = this.readBagCell(
       data,
@@ -1771,16 +1781,19 @@ export class RolesService {
     }
     const bindGoldGranted = amountYuan * bindGoldPerYuan;
 
-    // 服务端冷却：与货币道具同一纪律（校验全过才占位，失败由调用方退掉）
+    // 服务端冷却：与货币道具同一纪律（校验全过才占位，失败由调用方退掉）。
+    // #2037：批内跳过（opts.skipCooldown）—— 占位改由调用方在批首做，见 applyMoneyUse 的说明。
     const cooldownKey = `red-packet:${roleId}:${packet.id}`;
-    const cooling = this.useCooldowns.take(cooldownKey, RED_PACKET_COOLDOWN_MS);
-    if (cooling > 0) {
-      throw new BizException(
-        BizCode.RED_PACKET_COOLING,
-        `红包用得有点快：还需 ${(cooling / 1000).toFixed(1)} 秒`,
-        HttpStatus.BAD_REQUEST,
-        { remainingMs: cooling, cooldownMs: RED_PACKET_COOLDOWN_MS },
-      );
+    if (!opts.skipCooldown) {
+      const cooling = this.useCooldowns.take(cooldownKey, RED_PACKET_COOLDOWN_MS);
+      if (cooling > 0) {
+        throw new BizException(
+          BizCode.RED_PACKET_COOLING,
+          `红包用得有点快：还需 ${(cooling / 1000).toFixed(1)} 秒`,
+          HttpStatus.BAD_REQUEST,
+          { remainingMs: cooling, cooldownMs: RED_PACKET_COOLDOWN_MS },
+        );
+      }
     }
 
     // 双账入账：绑定元宝（余额按 0 起算，与升级 / 购买处的账本读法同一式）+ 累计充值额度
@@ -1970,6 +1983,10 @@ export class RolesService {
    * 每条规则的边界都还在服务端：客户端只报「哪几格、每格几件」，
    * 回血量 / 入账金额 / 等级区间 / 冷却一律读库现算。`count` 逐次扣减，用不动就停在那一格。
    *
+   * 冷却的批内口径（#2037）：货币道具与红包**整堆连用** —— 每批每个 id 只在第一件上占一次冷却，
+   * 同批其余件跳过（跨请求仍隔 1 秒，紧挨的第二批 20031 / 20045 拒）；药品照旧逐件判冷却
+   * （嗑药间隔是战斗数值），升级卷轴无冷却。
+   *
    * 行为流水（#886）按「一种药一条、amount = 实际用掉件数」记 —— 不按次刷 60 条。
    */
   useBagBatch(accountId: string, roleId: string, dto: BagUseBatchDto): BagUseBatchResultDto {
@@ -1985,6 +2002,13 @@ export class RolesService {
     const drugLogs = new Map<string, { count: number; hp: number; mp: number }>();
     /** 红包消耗按 id 合并（#2033 自动使用）：一条一种写行为流水（资金路径要对账） */
     const redPacketLogs = new Map<string, { count: number; amountYuan: number; bindGoldPerYuan: number; bindGoldGranted: number }>();
+    /**
+     * #2037 批内已占过冷却的键（`money:` / `red-packet:` 前缀）：每批每个 id 只在**第一件**上占冷却，
+     * 同批其余件跳过逐件冷却 —— 整堆合并成一次请求后批内连用不放大变现风险，
+     * 而跨请求的间隔仍在（下一批 20031 / 20045 拒）。药品不进这个集合：嗑药间隔是战斗数值，
+     * 批内照旧逐件判冷却。
+     */
+    const batchCooldownKeys = new Set<string>();
     let usedCount = 0;
     let recoveredHp = 0;
     let recoveredMp = 0;
@@ -2023,8 +2047,16 @@ export class RolesService {
             drugLogs.set(outcome.drugId, log);
           } else if (this.moneyItems.findByKey(cellId)) {
             kind = "money";
-            const outcome = this.applyMoneyUse(data, roleId, target.row, target.col);
-            takenCooldowns.push(outcome.cooldownKey);
+            // #2037 批内整堆连用：每批每个 id 只在第一件上占冷却（批首），其余件跳过 ——
+            // 冷却防的是改包高频请求变现，整堆合并成一次请求后批内连用不放大风险；
+            // 跨请求间隔仍在（紧挨的第二批 20031 拒），手动单条不受影响
+            const moneyKey = `money:${roleId}:${cellId}`;
+            const firstOfId = !batchCooldownKeys.has(moneyKey);
+            const outcome = this.applyMoneyUse(data, roleId, target.row, target.col, { skipCooldown: !firstOfId });
+            if (firstOfId) {
+              batchCooldownKeys.add(moneyKey);
+              takenCooldowns.push(outcome.cooldownKey);
+            }
             bindGoldGained += outcome.amount;
           } else if (this.levelScrolls.findByKey(cellId)) {
             kind = "levelScroll";
@@ -2038,11 +2070,17 @@ export class RolesService {
             level = outcome.toLevel;
             levelsGained += 1;
           } else if (this.redPackets.findByKey(cellId)) {
-            // #2033 自动使用：红包走批量接口（复用单条结算：比例现读、双账入账、单 id 冷却）。
-            // 同一张红包一批只用一颗（第二发 20045 拒），剩余等下一轮扫描 —— 与手动连点同一节流。
+            // #2033 自动使用：红包走批量接口（复用单条结算：比例现读、双账入账）。
+            // #2037 批内整堆连用：与货币道具同一套「批首占一次冷却」口径 ——
+            // 一批把整堆红包全部入账，跨请求仍隔 1 秒（紧挨的第二批 20045 拒）；手动单条照旧逐颗节流。
             kind = "redPacket";
-            const outcome = this.applyRedPacketUse(data, roleId, target.row, target.col);
-            takenCooldowns.push(outcome.cooldownKey);
+            const packetKey = `red-packet:${roleId}:${cellId}`;
+            const firstOfId = !batchCooldownKeys.has(packetKey);
+            const outcome = this.applyRedPacketUse(data, roleId, target.row, target.col, { skipCooldown: !firstOfId });
+            if (firstOfId) {
+              batchCooldownKeys.add(packetKey);
+              takenCooldowns.push(outcome.cooldownKey);
+            }
             bindGoldGained += outcome.bindGoldGranted;
             rechargeGained += outcome.amountYuan;
             const log = redPacketLogs.get(outcome.itemId) ?? { count: 0, amountYuan: 0, bindGoldPerYuan: 0, bindGoldGranted: 0 };
