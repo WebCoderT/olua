@@ -1,4 +1,5 @@
 import { EditBox, isValid, Node, sys } from "cc";
+import { beginDomInputOverlay, endDomInputOverlay } from "./DomInputOverlay";
 
 /**
  * 文本输入态（#2041）：当前是否有输入框正在编辑
@@ -50,12 +51,20 @@ export function trackTextInput(editBox: EditBox): void {
   if (!editBox || trackedBoxes.has(editBox)) return;
   trackedBoxes.add(editBox);
   const node: Node = editBox.node;
-  node.on(EditBox.EventType.EDITING_DID_BEGAN, () => setEditing(editBox, true));
-  node.on(EditBox.EventType.EDITING_DID_ENDED, () => setEditing(editBox, false));
+  node.on(EditBox.EventType.EDITING_DID_BEGAN, () => {
+    setEditing(editBox, true);
+    // DOM 覆盖层（光标）对齐：#2043 —— 引擎的落位在本项目的相机/UI 层结构下会偏到框下方
+    beginDomInputOverlay(editBox);
+  });
+  node.on(EditBox.EventType.EDITING_DID_ENDED, () => {
+    setEditing(editBox, false);
+    endDomInputOverlay(editBox);
+  });
   // 输入框随弹窗销毁时编辑态可能还挂着（弹窗关掉不等于引擎一定派发了 ENDED）
   node.once(Node.EventType.NODE_DESTROYED, () => {
     trackedBoxes.delete(editBox);
     setEditing(editBox, false);
+    endDomInputOverlay(editBox);
   });
 }
 
