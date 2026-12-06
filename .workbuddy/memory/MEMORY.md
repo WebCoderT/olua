@@ -39,7 +39,7 @@
 - 特效：`effect_id` 贴施法者、`target_effect_id` 贴目标/落点、`0` = 不播；状态靠 `statuses.effect_id` 关联 `skill_effects`，删前连状态查（409 点名）；`action` 空串 = 整包，唯一入口 `AnimationHelper.loadFramesForEffect`。释放音效 `cast_audio`：角色 `SkillManager.tryCast`、怪物 `playServerCast`（未配回落 `monster_attack`），判据 `audioPathProblem`。
 - 基础攻击：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一（`can_auto` 恒 1）、同 `occupation` 唯一、升级拒 20034；管理端 `lockBasicAttack()` 压平。
 - 贵族授予（#1993）：称号 = `nobleTitles` 清单（达过每档永久拥有、升档不回收、去重升序），佩戴/激活放行清单内任意；特效/折扣只认最高档；授予读时现算不落库。两把尺 `nobleTierOf`（最高档）/ `nobleTiersAtOrBelow`（全部达标档），客户端 `nobleTitlesAt` 同口径。
-- 转生（#1781）：门槛判当前等级，累计等级 = 当前 + 历次门槛和（只用于进图/穿戴/商城/卷轴/经验差/等级榜）；`attr_rate` 只乘等级曲线；`times` = max+1、严格递增、只删最后一转、有人停着拒删 50158；真相在 `data.rebirths`。守点 `test:e2e:rebirth`。
+- 转生（#1781）：门槛判当前等级，累计等级 = 当前 + 历次门槛和（只用于进图/穿戴/商城/卷轴/经验差/等级榜）；`attr_rate` 只乘等级曲线；`times` = max+1、严格递增、只删最后一转、有人停着拒删 50158；真相在 `data.rebirths`。**客户端所有等级门槛必须走 `ui/core/level-gate.ts` 的 `judgeLevelOf`（= max(当前, 累计)），比 `role.level` 就是「转生后一卷都用不了 / 穿不上 / 进不去 / N 级解锁」**（#2047）；`role.totalLevel` 随 `roleUpdate` 帧与卷轴回执回填（否则击杀升级后停在上次读档）。守点 `test:e2e:rebirth` + `test-level-gate`。
 - 回城石（#1780）：独立表 `return_stones` + `GOOD_TYPE.return_stone`；目标必须安全图（改类型 409 `MAP_IN_USE` 点名）、落点=复活点、战斗可用；服务端写 `mapAt`，客户端只调 `MapTransition.changeOnMap`。新增道具品类接进五个出口（`itemTypeOf`/`itemLabelOf`/`bindOnDropOf`/`sellPriceOf`/`resolveMaxStack`）。
 - 仓库（#1410/#1830）：服务端固定 28×11 = 308 格，**不采信客户端上报形状**（背包相反）；老档空数组读写铺满、界外物品搬空格不丢；归一口 `normalizeWarehouseGrid`，收权 `role-authority.reconcileWarehouse`。守点 `test:e2e:warehouse`。
 
