@@ -10,7 +10,7 @@ const { ccclass, property } = _decorator;
  * 自动回收弹窗**本体** prefab 的节点契约（#1877 迁自 configs/layout/dialogs/economy.ts）
  *
  * 结构在 `ui/prefabs/dialogs/AutoRecycleDialog.prefab`（本组件承载引用）；
- * 部位 × 等级段的勾选清单是数据驱动的，底部「自动回收」开关是运行时 CheckRow，都不在契约里。
+ * 部位的勾选清单是数据驱动的（#2029：等级由区间输入框统一指定），底部「自动回收」开关是运行时 CheckRow，都不在契约里。
  */
 export const autoRecycleDialogPrefab = {
   name: "AutoRecycleDialog",
@@ -31,12 +31,13 @@ export const autoRecycleDialogPrefab = {
  * `Game.autoRecycleDialogPrefab` 静态注入。外壳仍由 `DialogFrame.prefab` 提供 ——
  * 这里承载外壳里的静态件：
  * - 顶部说明行（`auto_recycle_dialog_hint`）；
- * - 部位 × 等级段勾选清单的视口与内容容器（`auto_recycle_list` / `auto_recycle_list_content`）；
+ * - 等级区间输入行（起始 / 结束输入框，输入即生效）；
+ * - 部位勾选清单的视口与内容容器（`auto_recycle_list` / `auto_recycle_list_content`）；
  * - 底部「一键回收」按钮（`auto_recycle_now_button`，两步确认会改文案）。
  *
- * 清单内容是**数据驱动**的（部位来自装备槽配置、等级段来自 `recycleLevelBands`），
- * 由 `AutoRecycleDialog` 运行时用 `appendCheckGrid` 生成；底部「自动回收」开关是运行时
- * `CheckRow`（自带勾选态），也不进 prefab。`editor_preview` 画了一节标题 + 三列勾选行示意。
+ * 清单内容是**数据驱动**的（部位来自装备槽配置，等级段由区间输入框统一指定），
+ * 由 `AutoRecycleDialog` 运行时用 `CheckRow` 生成；底部「自动回收」开关是运行时
+ * `CheckRow`（自带勾选态），也不进 prefab。
  */
 @ccclass("AutoRecycleBody")
 export default class AutoRecycleBody extends Component {
@@ -70,22 +71,17 @@ export default class AutoRecycleBody extends Component {
     return this.recycleButtonNode?.getComponent(ToneButton) ?? null;
   }
 
-  /** 等级区间快捷行（#2021）：起始 / 结束输入框槽位 + 「勾选区间」按钮节点（均 `InputField` / `ToneButton` 实例，槽位现取组件） */
+  /** 等级区间行（#2029 简化）：起始 / 结束输入框槽位（输入即生效，已去掉「勾选区间」按钮） */
   @property({ type: Node })
   public rangeStartInputNode: Node | null = null;
   @property({ type: Node })
   public rangeEndInputNode: Node | null = null;
-  @property({ type: Node })
-  public rangeButtonNode: Node | null = null;
 
   public get rangeStartInput(): InputField | null {
     return this.rangeStartInputNode?.getComponent(InputField) ?? null;
   }
   public get rangeEndInput(): InputField | null {
     return this.rangeEndInputNode?.getComponent(InputField) ?? null;
-  }
-  public get rangeButton(): ToneButton | null {
-    return this.rangeButtonNode?.getComponent(ToneButton) ?? null;
   }
 
   protected onLoad() {
@@ -110,8 +106,7 @@ export default class AutoRecycleBody extends Component {
       this.content &&
       this.recycleButton &&
       this.rangeStartInput &&
-      this.rangeEndInput &&
-      this.rangeButton
+      this.rangeEndInput
     );
   }
 }
