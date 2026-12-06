@@ -172,11 +172,12 @@ export default class BattleApplier {
     // 四维变了面板数值会变，但**不用**在这里重算：服务端已经把重算后的攻防血蓝一起下发
     if (typeof update.attrPoints === "number") role.attrPoints = Math.max(0, Math.floor(update.attrPoints));
     if (update.attrs && typeof update.attrs === "object") role.attrs = attrAllocationFrom(update.attrs);
-    // 体验状态（#596 换设备云同步）：归客户端书写、服务端存证 —— 另一台设备改了快捷键 /
-    // 后台重置了引导，帧带回就进本地档（下次读档 / 界面重建时生效；进行中的引导流程不回头）
+    // 快捷键（#2019 改为服务端权威）：设键走 POST /roles/:id/shortcut-key 落库，
+    // 帧带回的就是服务端那份 —— 本地镜像照搬、不再有「本地预写被帧覆盖」的竞态。
     // #2017：帧里是整份数组，必须与读档走同一套对齐 —— 老档/空档只有 6 格甚至 0 格，
-    // 直接覆盖会让 `changeShortcutKey` 按界面第 7~10 格写时 undefined.skillId 抛错；
-    // 这里已经补齐，后面 writeBack 落缓存的也就是 10 格。
+    // 直接覆盖会让按界面第 7~10 格索引读时越界；这里补齐，后面 writeBack 落缓存的也就是 10 格。
+    // 引导 / soulShow 仍是「客户端书写、服务端存证」（#596 换设备云同步）—— 另一台设备改了 /
+    // 后台重置了，帧带回就进本地档（下次读档 / 界面重建时生效；进行中的引导流程不回头）。
     if (Array.isArray(update.shortcutKeys)) role.shortcutKeys = alignShortcutKeys(update.shortcutKeys as NeedSetShortcutKeyConfig[]);
     if (update.guide && typeof update.guide === "object") role.guide = update.guide as Role["guide"];
     if (typeof update.soulShow === "boolean") role.soulShow = update.soulShow;

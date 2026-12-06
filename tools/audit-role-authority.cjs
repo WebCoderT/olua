@@ -193,6 +193,16 @@ const ASSIGNMENT_EXCEPTIONS = [
     why: "老档清洗（#377 存量）：历史存档里 fashionCloth 是数字 / 未知 id 时收敛成 null —— 不是「换穿着」，穿着态仍只走 fashion-wear",
   },
   {
+    // #2019：快捷键设键已改服务端权威（POST /roles/:id/shortcut-key），但读档 / 实时帧
+    // 拿到的整份数组可能只有 6 格（老档）或 0 格（建号）—— 本地按 initialShortcutKeys
+    // 对齐成 10 格只是**结构补齐**，不是本地造绑定；绑定值仍来自服务端那份数组。
+    // 与服务端 enforceServerAuthority 的「库里没有按空值回填」同一取向。
+    file: "ui/core/storage/role-cache.ts",
+    field: "shortcutKeys",
+    match: "role.shortcutKeys = alignShortcutKeys(role.shortcutKeys)",
+    why: "读档结构补齐（老档 6 格 / 建号 0 格 → 10 格），绑定值仍来自服务端存档；设键写只走 shortcut-key 接口",
+  },
+  {
     // #1406 双槽位读档兜底：老档没有槽位键时回落（title 系回落升级进度、soulWorn 回落旧 soulShow 勾选语义）
     // 与服务端 emptyServerValueOf 的回落口径一字不差（缺键读档 = 迁移，不是本地造数据）
     file: "ui/core/storage/role-cache.ts",

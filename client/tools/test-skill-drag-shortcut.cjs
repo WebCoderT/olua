@@ -112,13 +112,14 @@ function main() {
   const applier = read("assets/ui/core/storage/battle-applier.ts");
   check(
     "实时帧整份覆盖也走 alignShortcutKeys（报错根因）",
-    /role\.shortcutKeys\s*=\s*alignShortcutKeys\(update\.shortcutKeys\)/.test(applier),
+    /role\.shortcutKeys\s*=\s*alignShortcutKeys\(update\.shortcutKeys/.test(applier),
   );
   const storage = read("assets/ui/core/StorageManager.ts");
-  const change = stripComments(methodBody(storage, "static changeShortcutKey("));
-  check("changeShortcutKey 写前按同一口径再对齐", /alignShortcutKeys\(role\.shortcutKeys\)/.test(change));
+  // #2019 起方法带 async（走服务端接口）：methodBody 的签名前缀要跟着放宽
+  const change = stripComments(methodBody(storage, "static async changeShortcutKey(") || methodBody(storage, "static changeShortcutKey("));
+  check("changeShortcutKey 提交前按同一口径再对齐", /alignShortcutKeys\(role\.shortcutKeys\)/.test(change));
   check("changeShortcutKey 有空槽守卫（不再 undefined.skillId）", /if\s*\(\s*!slot\s*\)\s*return/.test(change));
-  check("写入用对齐后的 slot 局部量而非裸索引", /slot\.skillId\s*=\s*skillId/.test(change));
+  check("提交用对齐后的 slot 局部量而非裸索引", /slot\.skillId\s*=\s*skillId/.test(change));
 
   console.log("— 五、拖拽视觉（#2017：幽灵图标 + 落点高亮）—");
   const move = stripComments(methodBody(row, "private onIconDragMove("));
@@ -142,7 +143,31 @@ function main() {
     /this\.endDragVisual\(\)/.test(stripComments(methodBody(row, "public apply("))),
   );
 
-  console.log("— 六、反证：去掉守卫 / 守卫后置都要判红 —");
+  console.log("— 六、服务端权威写入（#2019：切图 / 重进不再丢键）—");
+  // 客户端：设键只发请求 + 应答回填，不再本地预写 role.shortcutKeys、不再 updateOnlineRole 触发防抖
+  check("changeShortcutKey 是 async（走服务端接口）", /static async changeShortcutKey\(/.test(storage));
+  check("设键走 RoleApi.setShortcutKey", /RoleApi\.setShortcutKey\(/.test(change));
+  check("带 revision 走乐观锁壳", /withRevision\(role,/.test(change));
+  check("按服务端应答回填 shortcutKeys", /alignShortcutKeys\(data\.shortcutKeys/.test(change));
+  check("不本地预写 slot 到 role（提交的是对齐副本 keys）", /const keys = alignShortcutKeys\(role\.shortcutKeys\)/.test(change));
+  check(
+    "设键路径不再调 updateOnlineRole（消除 RoleSync 双写）",
+    !/updateOnlineRole\(/.test(change),
+    change.slice(0, 200),
+  );
+  // 生成接口契约（gen:api 产物）
+  const api = read("assets/ui/utils/net/Api.ts");
+  check("生成的 RoleApi 有 setShortcutKey", /setShortcutKey:\s*\(id: string, body: SetShortcutKey/.test(api));
+  // 服务端：专用接口 + 服务端权威边界
+  const controller = fs.readFileSync(path.join(PROJECT_ROOT, "../server/src/modules/roles/roles.controller.ts"), "utf8");
+  const service = fs.readFileSync(path.join(PROJECT_ROOT, "../server/src/modules/roles/roles.service.ts"), "utf8");
+  const authority = fs.readFileSync(path.join(PROJECT_ROOT, "../server/src/modules/roles/role-authority.ts"), "utf8");
+  check("服务端有 POST shortcut-key 接口", /Post\((":id\/shortcut-key"|' :id\/shortcut-key')\)/.test(controller) || /":id\/shortcut-key"/.test(controller));
+  check("服务端 setShortcutKey 读改写落库且 revision+1", /revision:\s*existing\.revision \+ 1/.test(service));
+  check("设键走乐观锁校验", /dto\.revision !== existing\.revision/.test(service));
+  check("shortcutKeys 纳入服务端权威边界 SERVER_OWNED_FIELDS", /SERVER_SHORTCUT_FIELDS/.test(authority) && /\.\.\.SERVER_SHORTCUT_FIELDS/.test(authority));
+
+  console.log("— 七、反证：去掉守卫 / 守卫后置都要判红 —");
   const brokenNoGuard = cancel.replace(/if\s*\(\s*event\.simulate\s*\)\s*return\s*;?/, "");
   check(
     "反证：删掉 simulate 守卫会被判红",

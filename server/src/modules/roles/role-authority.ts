@@ -15,7 +15,7 @@
  * | 派生值 | `combat` / `maxHp` / `hpRecover` / `maxMp` / 六项攻防 | **服务端重算** | 每次写档由 `applyAuthoritativeAttributes` 现算覆盖，**不走本文件的回填**（回填反而会把刚算好的值盖回旧的）|
  * | 血蓝 | `hp` / `mp`（+ 两个回复累加器与 `vitalsSettledAt` 游标） | **服务端结算**（#596） | 受击 / 用药 / 升级补满各有服务端写点，自然回复由 `settleVitalsAuthority` 在每次写档时按经过时间补齐，复活走 `POST /roles/:id/revive`；客户端那份只是血条平滑用的**演出预测**，save 时整体覆盖 |
  * | 时装 | `fashionCloth` / `fashionsOwned`（清单） | **服务端**（#596） | 购买（扣费 + 渠道校验）与穿脱（拥有才给穿）各有一个接口；清单是**独占字段**（上报整份删除），穿着态走回填。改穿在另一台设备发生时由 `roleUpdate` 帧带回，客户端换外观 |
- * | 体验状态 | `shortcutKeys` / `guide` / `soulShow` | 客户端书写、服务端存证（#596 云同步） | 纯本地体验（换设备要跟着走，但篡改无收益）；save 照收、`roleUpdate` 帧原样带回 |
+ * | 体验状态 | `shortcutKeys`（#2019） | **服务端**（专用接口） | 设键走 `POST /roles/:id/shortcut-key` 读改写、revision+1 立即落库；客户端不再本地预写 + 防抖（那条路会被切图/重连的基线帧覆盖，设的键丢失）。save 按库回填、`roleUpdate` 帧原样带回 |
  * | 客户端全权 | `onMap` / `avatar` / `speedRate` / `relationShip` | 客户端 | 走图 / 头像 / 速度倍率 / 关系展示都发生在本地且不改数值；`onMap` 的位置自报另有**互见最小仲裁**（实时侧：非有限拒绝、瞬移帧屏蔽、持续异常跟随，见 `player-presence.service`）。**进图门槛不读它**：门槛读服务端独占的 `mapAt`（#606，见下）|
  *
  * 两条纪律：
@@ -141,7 +141,14 @@ export const SERVER_FASHION_FIELDS = ["fashionCloth"] as const;
 export const SERVER_EXCLUSIVE_FIELDS = ["fashionsOwned", "mapAt", "rebirths", "lastPosition"] as const;
 
 
-/** 服务端独占的全部字段（= 账本 + 阶位 + 成长线双槽位 + 进度 + 背包穿戴 + 时装穿着；派生值另算） */
+/**
+ * 快捷键（#2019）：设键只走 `POST /roles/:id/shortcut-key`（服务端读改写、revision+1），
+ * save 上报的 `shortcutKeys` 一律按库回填 —— 否则「本地预写 + 防抖 save」会与切图/重连的
+ * 基线帧竞态，把刚设的键冲掉。老档没有这个键时回填空数组（客户端按自身配置对齐槽位）。
+ */
+export const SERVER_SHORTCUT_FIELDS = ["shortcutKeys"] as const;
+
+/** 服务端独占的全部字段（= 账本 + 阶位 + 成长线双槽位 + 进度 + 背包穿戴 + 时装穿着 + 快捷键；派生值另算） */
 export const SERVER_OWNED_FIELDS: readonly string[] = [
   ...SERVER_LEDGER_FIELDS,
   ...SERVER_GROWTH_FIELDS,
@@ -149,6 +156,7 @@ export const SERVER_OWNED_FIELDS: readonly string[] = [
   ...SERVER_PROGRESS_FIELDS,
   ...SERVER_INVENTORY_FIELDS,
   ...SERVER_FASHION_FIELDS,
+  ...SERVER_SHORTCUT_FIELDS,
 ];
 
 /** 一次回填里的一个字段差异（只用于日志，不参与判定） */
@@ -179,6 +187,8 @@ function emptyServerValueOf(field: string, stored?: Record<string, unknown>): un
   if (field === "bag") return [];
   if (field === "equipments" || field === "skills") return {};
   if (field === "fashionCloth") return null;
+  // 快捷键（#2019）：空值是空数组（客户端按 initialShortcutKeys 对齐槽位），不是数字 0
+  if (field === "shortcutKeys") return [];
   // 等级的空值是 1 而不是 0：`normalizeLevel` 的合法区间从 1 起，写 0 会让整次存档 400
   if (field === "level") return 1;
   // 成长线双槽位（#1406）：0 值回填会把老称号玩家的名牌集体摘掉（0 = 不佩戴）——

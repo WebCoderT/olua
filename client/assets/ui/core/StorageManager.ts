@@ -243,23 +243,49 @@ export default class StorageManager {
     RoleUIManager.refreshRoleAttributes();
   }
 
-  /** 更换快捷键技能 */
-  static changeShortcutKey(index: number, skillId: SkillId) {
+  /**
+   * 更换快捷键技能（#2019：服务端权威写入）
+   *
+   * 旧口径是「本地先写 `role.shortcutKeys` + `RoleCache.updateOnlineRole` 触发 RoleSync 防抖」——
+   * 设键时 revision 不变，1.5s 防抖窗口内一旦切图 / 重进（场景重建、WS 重连），服务端推来的
+   * `roleUpdate` 基线帧还是旧数组、相等 revision 照常整份覆盖，本地镜像被冲回空值，共享引用
+   * 又让 flush 把空值落库 —— 表现成「设完键切图就没了 / 少一个」。
+   *
+   * 新口径：整份对齐后的槽位数组走 `POST /roles/:id/shortcut-key` 由服务端读改写、revision+1
+   * 立即落库；这里**只发请求，不本地预写**。成功后按应答回填本地镜像（含 revision），
+   * 下一次 `roleUpdate` 帧也带同一份值 —— 切图 / 重进的基线帧再也不会把它冲掉。
+   *
+   * 用 `withRevision` 壳：带上当前 revision 做乐观锁，冲突（20006，后台改过）返回 null，
+   * 由请求层弹提示；下一轮拖拽以服务端最新镜像为准重试。revision 也由壳统一对齐。
+   */
+  static async changeShortcutKey(index: number, skillId: SkillId): Promise<boolean> {
     // 基础攻击技能不能放快捷键（#1743）：它是左键普通攻击，不是可配置的主动技能。
     // 界面入口（技能列表的图标点击）已经拦了，这里再拦一道 —— 快捷键还能从别处写
-    if (skills.get(skillId)?.isBasicAttack) return;
+    if (skills.get(skillId)?.isBasicAttack) return false;
     const role = RoleCache.findOnlineRole();
-    if (!role) return;
-    // #2017：findOnlineRole 的 ensureRoleDefaults 有 migratedRoles WeakSet 短路；实时帧
-    // （battle-applier.roleUpdate）整份覆盖过 shortcutKeys 时不会重新补齐，老档/空档只有
-    // 6 格甚至 0 格，按界面第 7~10 格索引写就 undefined.skillId 抛错。写前与读档同一口径再对齐一次。
-    role.shortcutKeys = alignShortcutKeys(role.shortcutKeys);
-    const slot = role.shortcutKeys[index];
-    if (!slot) return;
+    if (!role) return false;
+    // #2017：读档 / 实时帧 / 这里三处同一口径对齐，按界面第 7~10 格索引写时才不会越界。
+    // 这次只读镜像、不改它：把 index 命中的槽 skillId 换成新值后作为完整 keys 提交。
+    const keys = alignShortcutKeys(role.shortcutKeys);
+    const slot = keys[index];
+    if (!slot) return false;
     slot.skillId = skillId;
-    RoleCache.updateOnlineRole(role);
+    const result = await withRevision(role, (revision) =>
+      RoleApi.setShortcutKey(role.id, { keys, revision }),
+    );
+    if (!result) return false; // 失败提示已由请求层弹过（非 silent 请求）
+    // 按服务端应答回填本地镜像（服务端只验结构原样存证；这里仍对齐一次，确保 10 格口径）。
+    // 应答必带 shortcutKeys（RoleDto.from 从库里现读），没有就是异常 —— 保留本地镜像不动，
+    // 不拿本地提交的 keys 回写（那等于本地又成了真相，正是 #2019 要消除的）。
+    const data = (result.data ?? {}) as Record<string, unknown>;
+    if (Array.isArray(data.shortcutKeys)) {
+      role.shortcutKeys = alignShortcutKeys(data.shortcutKeys as Role["shortcutKeys"]);
+    }
+    // 刻意不调 RoleCache.updateOnlineRole：那会触发 RoleSync.schedule 把整份存档（含快捷键）
+    // 再推一遍，正是要消除的双写。revision 已由 withRevision 壳对齐，不落盘也不影响下次 save。
     const skill = skills.get(skillId);
     // 释放走注入的回调（SkillManager 模块加载时注册，见 setShortcutReleaseHandler —— 破环）
     RoleUIManager.updateShortcutIcon(slot.key, skill?.icon, () => StorageManager.shortcutReleaseHandler?.(skillId), skillId);
+    return true;
   }
 }
