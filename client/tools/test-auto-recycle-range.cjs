@@ -1,21 +1,26 @@
 #!/usr/bin/env node
 /**
- * 自动回收「等级区间输入即生效」守点（#2029 简化）
+ * 自动回收「等级区间输入即生效 + 区间回显」守点（#2029 简化；#2045 回显）
  *
  * 功能：弹窗只列装备部位（勾 = 该部位参与），上方两个等级输入框输入合法时自动把
- * **命中段覆盖写到所有已勾部位**（区间决定段、勾选决定部位），无「勾选区间」按钮。
+ * **命中段覆盖写到所有已勾部位**（区间决定段、勾选决定部位），无「勾选区间」按钮；
+ * 区间同时落本机偏好，重开弹窗回显（#2045）。
  *
- * 守五件事：
+ * 守六件事：
  * 1. **交集判定是真行为**：编译真实 `recycleLevelBands()`，验证段表结构；用合成多段验证
  *    「段.max >= 区间下界 && 段.min <= 区间上界」——含整段包含 / 部分重叠 / 端点相接 /
  *    不相交 / 倒序拒绝；保证区间内装备一件不漏。
  * 2. **覆盖语义**：合法区间 → 命中段写进所有已勾部位（`slots[slot] = Array.from(hitMin)`），
- *    部位取消勾选 → 不写；非法输入静默忽略（`hitMin.length===0` 时 return，不弹提示不清空）。
+ *    部位取消勾选 → 不写；非法输入静默忽略（`!hit` 时 return，不弹提示不清空）。
  * 3. **输入即生效接线**：两个 EditBox 都绑 `TEXT_CHANGED → onRangeInput`；没有「勾选区间」
  *    按钮 / onTap；`parseRange` 校验正整数 + start<=end + 交集口径。
  * 4. **契约 / 编辑期可见（#2023）**：prefab 有两个输入框、无按钮；Body 两字段 + 两 getter +
  *    isComplete；生成器用 addInputField 建两框且不建按钮；onLoad 对两框接可见性补救。
- * 5. **反证**：交集写完全包含 / 只看下界 / 漏倒序校验 / 恢复按钮 onTap / 漏接可见性都要判红。
+ * 5. **区间回显真行为（#2045）**：编译真实 `auto-bag-prefs.ts`（cc 垫片提供 localStorage 内存实现），
+ *    验写入读回 / 按角色分键 / 区间与勾选互不覆盖 / 坏数据回落 null / 老档兼容；
+ *    再把「整块替换」写法编译一遍，验它确实会抹掉区间（守点能区分）。
+ * 6. **反证**：交集写完全包含 / 只看下界 / 漏倒序校验 / 恢复按钮 onTap / 漏接可见性 /
+ *    删区间落盘 / 回显挪到绑事件之后，都要判红。
  *
  * 只守关系与判定口径，不锁注释 / 像素 / 具体文案。
  * 用法：node client/tools/test-auto-recycle-range.cjs（找不到 tsc 时用 TSC=/path/to/tsc）
@@ -105,6 +110,79 @@ function compileEquipments() {
 }
 //#endregion
 
+//#region 编译 auto-bag-prefs（cc 垫片：sys.localStorage 用内存 Map 顶替）
+/** 内存存储挂在 globalThis 上：编译出的模块与测试共用同一个 Map */
+const PREFS_STORE_KEY = "__olua_prefs_store";
+
+const CC_PREFS_SHIM = `const store = (globalThis.${PREFS_STORE_KEY} = globalThis.${PREFS_STORE_KEY} || new Map());
+module.exports = {
+  sys: {
+    localStorage: {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => { store.set(key, String(value)); },
+      removeItem: (key) => { store.delete(key); },
+    },
+  },
+};
+`;
+
+/** 类型依赖桩：auto-bag-prefs 只把 BagRecycleSelection 当类型用（编译期要能解析到） */
+const ITEMS_TYPE_STUB = `export interface BagRecycleSelection {
+  slots: Record<string, number[]>;
+}
+`;
+
+/**
+ * 编译一份 auto-bag-prefs 源码到独立沙箱并加载（每次换 tag，避开 require 缓存）
+ *
+ * 目录镜像仓库：`assets/ui/core/storage/auto-bag-prefs.ts` 的 `../../../configs/items`
+ * 正好落在 `assets/configs/items.ts`（类型桩），运行时 `cc` 由沙箱根 node_modules 提供。
+ */
+function compilePrefs(sourceText, tag) {
+  const tscPath = findTsc();
+  if (!tscPath) throw new Error("找不到 tsc：装 typescript 或用环境变量 TSC=/path/to/tsc 指定");
+  const sandbox = path.join(os.tmpdir(), `olua-prefs-${tag}`);
+  const outDir = path.join(sandbox, "out");
+  const assetsDir = path.join(sandbox, "assets");
+  fs.rmSync(sandbox, { recursive: true, force: true });
+  fs.mkdirSync(path.join(sandbox, "node_modules/cc"), { recursive: true });
+  fs.writeFileSync(path.join(sandbox, "node_modules/cc/index.js"), CC_PREFS_SHIM);
+  fs.writeFileSync(path.join(sandbox, "node_modules/cc/package.json"), JSON.stringify({ name: "cc", main: "index.js" }));
+  fs.mkdirSync(path.join(assetsDir, "ui/core/storage"), { recursive: true });
+  fs.mkdirSync(path.join(assetsDir, "configs"), { recursive: true });
+  const entry = path.join(assetsDir, "ui/core/storage/auto-bag-prefs.ts");
+  fs.writeFileSync(entry, sourceText);
+  fs.writeFileSync(path.join(assetsDir, "configs/items.ts"), ITEMS_TYPE_STUB);
+  const configPath = path.join(sandbox, "tsconfig.json");
+  fs.writeFileSync(
+    configPath,
+    JSON.stringify({
+      compilerOptions: {
+        target: "ES2019",
+        module: "CommonJS",
+        moduleResolution: "node",
+        strict: false,
+        skipLibCheck: true,
+        esModuleInterop: true,
+        noEmitOnError: false,
+        rootDir: assetsDir,
+        outDir,
+        baseUrl: PROJECT_ROOT,
+        paths: { cc: [path.join(PROJECT_ROOT, "temp/declarations/cc.d.ts")] },
+        types: [],
+      },
+      files: [entry],
+    }),
+  );
+  const result = spawnSync(process.execPath, [tscPath, "-p", configPath], { encoding: "utf8" });
+  const outFile = path.join(outDir, "ui/core/storage/auto-bag-prefs.js");
+  if (!fs.existsSync(outFile)) {
+    throw new Error(`auto-bag-prefs 编译失败（tsc ${result.status}）\n${result.stdout || ""}${result.stderr || ""}`);
+  }
+  return require(outFile);
+}
+//#endregion
+
 try {
   console.log("— 一、交集判定真行为（编译真实 recycleLevelBands）—");
   const { recycleLevelBands } = require(compileEquipments());
@@ -150,15 +228,17 @@ try {
   check(/onRangeInput\(\): void/.test(dialogSrc), "Dialog 有 onRangeInput 方法");
   check(!/rangeButton\?\.onTap/.test(dialogSrc) && !/onRangeSelect/.test(dialogSrc), "旧「勾选区间」按钮 / onRangeSelect 已移除");
 
-  // 解析口径：正整数 + start<=end + 交集
+  // 解析口径：正整数 + start<=end + 交集（#2045：一次解析同时给出区间与命中段）
   check(/private static parseRange\(/.test(dialogSrc), "有 parseRange 统一解析");
   check(/isPositiveInt\(start\)/.test(dialogSrc) && /isPositiveInt\(end\)/.test(dialogSrc) && /start > end/.test(dialogSrc), "校验正整数与 start<=end（倒序拒绝）");
   check(/band\.max >= start && band\.min <= end/.test(dialogSrc), "命中口径 = 与区间有交集（不是完全包含 / 不是只看下界）");
+  check(/RecycleRangeHit \| null/.test(dialogSrc) && /return \{ start, end, bands \}/.test(dialogSrc), "parseRange 返回区间 + 命中段（非法 null）");
+  check(/\?\.bands \?\? \[\]/.test(dialogSrc), "currentSelection 从解析结果的 bands 取命中段");
 
   // 覆盖语义：命中段写到所有已勾部位；非法输入静默忽略；部位取消不写
   check(/slots\[slot\] = Array\.from\(hitMin\)/.test(dialogSrc), "命中段覆盖写到已勾部位（不是追加 / 不解析行名里的段）");
   check(/if \(!row\.isChecked\(\)\) return/.test(dialogSrc), "未勾部位不写（取消勾选即不回收该部位）");
-  check(/if \(hitMin\.length === 0\) return/.test(dialogSrc), "非法区间静默忽略（打字中间态不清空、不弹提示）");
+  check(/if \(!hit\) return/.test(dialogSrc), "非法区间静默忽略（打字中间态不清空、不弹提示）");
   check(!/auto_recycle_range_invalid_tip/.test(dialogSrc) && !/auto_recycle_range_selected_tip/.test(dialogSrc), "输入即生效不再弹区间提示（逐字符触发会骚扰）");
   check(/this\.persist\(role\.id, this\.currentSelection\(\)\)/.test(dialogSrc), "改完统一 persist 全量勾选");
   check(/collectRows\(\)/.test(dialogSrc), "有 collectRows 复用遍历");
@@ -186,7 +266,67 @@ try {
   check(/const editBox = input\?\.editBox/.test(onLoad) && /keepLabelVisibleWhileEditing\(editBox\.node, editBox\)/.test(onLoad), "传给补救的是 EditBox 所在节点 + EditBox");
   check(/for \(const input of/.test(onLoad), "用遍历接两个框（增框不漏接）");
 
-  console.log("— 三、反证（错误口径必须判红）—");
+  console.log("— 三、区间回显：落盘 / 读回真行为（编译真实 auto-bag-prefs，#2045）—");
+  const prefsSrc = read("assets/ui/core/storage/auto-bag-prefs.ts");
+  const prefs = compilePrefs(prefsSrc, "real");
+  const prefStore = globalThis[PREFS_STORE_KEY];
+  const clearPrefs = () => prefStore.clear();
+  const rawWrite = (roleId, value) => prefStore.set(`auto_bag_prefs:${roleId}`, JSON.stringify(value));
+
+  clearPrefs();
+  prefs.setRecycleRange("role-a", { start: 3, end: 8 });
+  check(JSON.stringify(prefs.getRecycleRange("role-a")) === JSON.stringify({ start: 3, end: 8 }), "写区间后能读回");
+  check(prefs.getRecycleRange("role-b") === null, "按角色分键（另一个角色读不到）");
+
+  prefs.setRecycleSelection("role-a", { slots: { weapon: [1, 11] } });
+  check(JSON.stringify(prefs.getRecycleSelection("role-a").slots) === JSON.stringify({ weapon: [1, 11] }), "写勾选后勾选可读");
+  check(JSON.stringify(prefs.getRecycleRange("role-a")) === JSON.stringify({ start: 3, end: 8 }), "写勾选不抹掉区间（整块替换写法会红）");
+
+  prefs.setRecycleRange("role-a", { start: 1, end: 20 });
+  check(JSON.stringify(prefs.getRecycleSelection("role-a").slots) === JSON.stringify({ weapon: [1, 11] }), "写区间不抹掉勾选");
+
+  prefs.setRecycleRange("role-a", { start: 20, end: 1 });
+  check(JSON.stringify(prefs.getRecycleRange("role-a")) === JSON.stringify({ start: 1, end: 20 }), "非法区间（倒序）不覆盖上次的正确值");
+
+  // 坏数据（手改 / 旧版本）一律回落 null —— 输入框留空，不把脏值回显给玩家
+  const badRanges = [
+    ["倒序", { start: 10, end: 5 }],
+    ["字符串", { start: "3", end: 8 }],
+    ["零 / 负", { start: 0, end: 5 }],
+    ["小数", { start: 1.5, end: 5 }],
+    ["数组", [1, 5]],
+    ["缺字段", { start: 3 }],
+  ];
+  for (const [label, range] of badRanges) {
+    rawWrite("role-bad", { recycle: { range } });
+    check(prefs.getRecycleRange("role-bad") === null, `坏数据回落 null（${label}）`);
+  }
+
+  // 老档（只有 slots、没有 range）兼容：勾选照旧读到，区间为 null
+  rawWrite("role-old", { recycle: { slots: { cloth: [11] } } });
+  check(JSON.stringify(prefs.getRecycleSelection("role-old").slots) === JSON.stringify({ cloth: [11] }), "老档勾选照旧可读");
+  check(prefs.getRecycleRange("role-old") === null, "老档没有区间 → null（输入框留空）");
+
+  // 真反证：把「保留同段其它字段」退回整块替换，编译一遍验证它确实会抹掉区间
+  const replacedSrc = prefsSrc.replace("{ ...recycleSectionOf(blob), slots }", "{ slots }");
+  check(replacedSrc !== prefsSrc, "反证可达：源码里有「整块替换」的对照点");
+  const brokenPrefs = compilePrefs(replacedSrc, "broken");
+  clearPrefs();
+  brokenPrefs.setRecycleRange("role-x", { start: 3, end: 8 });
+  brokenPrefs.setRecycleSelection("role-x", { slots: { weapon: [1] } });
+  check(brokenPrefs.getRecycleRange("role-x") === null, "反证：整块替换写法会抹掉区间（守点确实能区分）");
+
+  console.log("— 四、回显接线（源码关系）—");
+  const restoreIdx = dialogSrc.indexOf("this.restoreRange(role.id)");
+  const bindIdx = dialogSrc.indexOf("this.bindRangeInput(this.view.rangeStartInput");
+  check(/private restoreRange\(roleId: string\): void/.test(dialogSrc), "Dialog 有 restoreRange(roleId)");
+  check(restoreIdx > 0 && bindIdx > restoreIdx, "回显在绑 TEXT_CHANGED 之前（不依赖引擎 setter 是否派发事件）");
+  check(/AutoBagPrefs\.getRecycleRange\(roleId\)/.test(dialogSrc), "回显读本机偏好里的区间");
+  check(/startBox\.string = String\(range\.start\)/.test(dialogSrc) && /endBox\.string = String\(range\.end\)/.test(dialogSrc), "起始 / 结束各写各的框");
+  check(/AutoBagPrefs\.setRecycleRange\(role\.id, \{ start: hit\.start, end: hit\.end \}\)/.test(dialogSrc), "区间合法即落盘（不是只在勾选变化时写）");
+  check(/if \(hit\.bands\.length === 0\) return/.test(dialogSrc), "段表为空时只落区间、不写空勾选");
+
+  console.log("— 五、反证（错误口径必须判红）—");
   const fullyOnly = (band, start, end) => band.min >= start && band.max <= end;
   check(!fullyOnly({ min: 26, max: 30 }, 30, 60), "反证：完全包含口径会漏掉端点相接段（故生产不能用它）");
   const lowerOnly = (band, start, end) => band.min <= end;
@@ -197,8 +337,20 @@ try {
   check(!/keepLabelVisibleWhileEditing\(/.test(missingFixOnLoad), "反证：漏接补救的 onLoad 被可见性判据判红");
   check(!/\[this\.rangeStartInput, this\.rangeEndInput\]/.test(missingFixOnLoad), "反证：漏接时两框遍历判据也判红");
 
+  // 删掉区间落盘 → 对应判据判红
+  const noRangePersist = dialogSrc.replace("AutoBagPrefs.setRecycleRange(role.id, { start: hit.start, end: hit.end });", "");
+  check(!/setRecycleRange\(role\.id/.test(noRangePersist) && /setRecycleRange\(role\.id/.test(dialogSrc), "反证：不落区间会被「区间合法即落盘」判据判红");
+  // 把回显挪到绑事件之后 → 顺序判据判红
+  const lateRestore = dialogSrc.replace("this.restoreRange(role.id);", "").replace(
+    "this.bindRangeInput(this.view.rangeStartInput?.editBox);",
+    "this.bindRangeInput(this.view.rangeStartInput?.editBox);\n      this.restoreRange(role.id);",
+  );
+  const lateIdx = lateRestore.indexOf("this.restoreRange(role.id)");
+  const lateBind = lateRestore.indexOf("this.bindRangeInput(this.view.rangeStartInput");
+  check(lateIdx > 0 && lateBind > 0 && lateIdx > lateBind, "反证：回显挪到绑事件之后会被顺序判据判红");
+
   if (failures === 0) {
-    console.log("\nPASS：等级区间输入即生效（交集判定 / 覆盖语义 / 输入接线 / 契约与可见性 / 反证）全部通过。");
+    console.log("\nPASS：等级区间输入即生效 + 回显（交集判定 / 覆盖语义 / 输入接线 / 契约可见性 / 落盘回读 / 反证）全部通过。");
   } else {
     console.log(`\n失败 ${failures} 条`);
     process.exitCode = 1;
