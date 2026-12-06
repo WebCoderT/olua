@@ -621,6 +621,11 @@ close() {
   按实例跟踪（`trackTextInput`），登记点只有两处：`UiHelper.createInputBox` 与 `InputField.onLoad`；
   任何新增的全局 `KEY_DOWN` 消费方都要先 `if (isTextEditing()) return;`，且不要「看到 activeElement
   是 body 就 `canvas.focus()`」（点击输入框时 canvas 先失焦，抢焦点 = 把输入框的焦点抢掉）。
+- **DOM 覆盖层（光标）落位也要自己算**（#2043）：引擎 `EditBox` 的 `_updateMatrix`（世界矩阵 × 相机
+  RT × 视口 / dpr）在「UILayer 跟着主角搬 + 相机跟随」下会偏到框下方几十像素。`TextInputState`
+  的 BEGAN 会调 `ui/utils/input/DomInputOverlay`：相机 `worldToScreen` + `canvas` 的 CSS/像素尺寸
+  换算成视口矩形，几何样式全部 `!important`（压过引擎的普通行内样式）、`position: fixed`、
+  `line-height = 高度`；`display` 不要覆盖（结束编辑靠引擎隐藏）。
 - **两条路径共用一段填充循环**（#1586 选服 / 选线 `fillRows`、#1582 传送官 `fillContent`）：
   把「行怎么造、点击怎么接」抽成生产方（`makeRow`），遍历 / 状态判断只写一份 —— 否则 prefab 与
   legacy 各写一遍，改一处漏一处。行对象按小接口收口（`{ node, setName, paint, addTag, onTap }`）。
