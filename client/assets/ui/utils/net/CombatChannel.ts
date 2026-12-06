@@ -718,6 +718,14 @@ export interface CastRejected {
  */
 export interface RoleAuthorityUpdate {
   level: number;
+  /**
+   * 累计等级（#2047）= 当前等级 + 历次转生门槛和，服务端现算（与 `RoleDto` 顶层同一份）
+   *
+   * 客户端那几处**提前提示**（升级卷轴区间 / 穿戴 / 进图 / 商城锁 / 底栏解锁）判的是这个数，
+   * 而等级在本进程被击杀 / 泡点改掉 —— 帧不带它，缓存里那份会一直停在上次读档的值。
+   * 可选（老服务端不带）：缺键时保持本地值（`role-cache` 兜底为「累计 = 当前」）。
+   */
+  totalLevel?: number;
   exp: number;
   expNeed: number;
   hp: number;

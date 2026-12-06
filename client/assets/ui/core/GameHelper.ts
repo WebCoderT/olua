@@ -6,6 +6,7 @@ import { OECCUPATION, SEX } from "../../types/role";
 import { mapLabelOf, maps } from "../../configs/game-config";
 import { getText, textRef } from "../../configs/texts";
 import { MapId } from "../../types/map";
+import { judgeLevelOf } from "./level-gate";
 
 /**
  * 游戏工具（静态类）
@@ -45,12 +46,15 @@ export default class GameHelper {
    * 取装备不可穿戴的原因（可穿戴返回 null）
    * 判定项与顺序：等级 → 性别 → 职业
    * 只产出「用哪条文案 + 参数」（TextRef），具体中文取自 configs/texts，方便提示层直接展示
+   * **等级比的是累计等级**（`judgeLevelOf`，#2047）：服务端 `equipRefusalOf` 的调用处传的是
+   * `totalLevelOf(level, rebornOffset)`，转生后当前等级会掉回去 —— 比 `role.level` 会让
+   * 3 转 300 级（累计 1000）的玩家穿不上 400 级装备（服务端其实放行）。
    * @param equipment 待校验装备
    * @param role 当前角色（显式传入 —— StorageManager 与本模块不再互相 import，#1115 批次 6）
    */
   static getEquipmentRejectReason(equipment: Equipment, role: Role | null): TextRef | null {
     if (!role) return textRef("reject_no_role");
-    if (equipment.level > role.level) return textRef("reject_equip_level", { level: equipment.level });
+    if (equipment.level > judgeLevelOf(role)) return textRef("reject_equip_level", { level: equipment.level });
     if (equipment.sex !== role.sex && equipment.sex !== SEX.ALL) {
       return textRef("reject_equip_sex", { sex: getText(equipment.sex === SEX.BOY ? "label_sex_boy" : "label_sex_girl") });
     }
@@ -70,6 +74,9 @@ export default class GameHelper {
    * 「其实能进」的图也挡住；服务端那道门会给出准确原因。
    *
    * 数值 `0` 表示不限制（安全地图就是 0/0/0），所以判据是「> 0 且 > 角色值」。
+   * **等级比的是累计等级**（`judgeLevelOf`，#2047）：服务端 `enterRejectOf` 收到的是
+   * `totalLevelOf(level, rebornOffset)`，转生后当前等级会掉回去，比 `role.level` 会把
+   * 「转生前就进得去」的图重新锁上（客户端拦住，服务端其实放行）。
    *
    * @param mapId 目标地图编号
    * @param role 当前角色（显式传入 —— StorageManager 与本模块不再互相 import，#1115 批次 6）
@@ -80,7 +87,7 @@ export default class GameHelper {
     if (!config) return null;
     const map = mapLabelOf(mapId);
     // 门槛只剩等级一项（#1177）：战斗力 / 战魂阶已删
-    if (config.level > 0 && config.level > role.level) return textRef("reject_map_level", { map, level: config.level });
+    if (config.level > 0 && config.level > judgeLevelOf(role)) return textRef("reject_map_level", { map, level: config.level });
     return null;
   }
 
