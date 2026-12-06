@@ -1465,6 +1465,13 @@ export interface LotteryItemRow {
   weight: number;
   /** 抽中一次发几件（≥ 1） */
   count: number;
+  /**
+   * 池内展示顺序（#2051）：整份替换时按提交顺序写 0..n-1。
+   * 存量行全是 0 → 读取侧回落 `weight DESC, good_id`（与改动前的展示顺序逐行一致）
+   */
+  sort_order: number;
+  /** 大奖标记（#2051）：1 = 该池大奖，**每池最多一行**（服务端 50166 兜底） */
+  is_grand: number;
 }
 
 /**

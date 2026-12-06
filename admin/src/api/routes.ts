@@ -813,7 +813,7 @@ export const routes = {
     /**
      * 奖池详情（含物品清单）（GET /admin/lottery/pools/{id}）
      *
-     * 物品清单按权重降序，`chancePct` 是服务端按当前清单算好的概率展示值。
+     * 物品清单按**展示顺序**返回（`sort_order`，就是管理端拖出来的顺序；未配过顺序的老数据回落权重降序），`chancePct` 是服务端按当前清单算好的概率展示值，`isGrand` 标出该池大奖（最多一条）。
      */
     getPool: (id: string) => `/admin/lottery/pools/${encodeURIComponent(id)}`,
     /**

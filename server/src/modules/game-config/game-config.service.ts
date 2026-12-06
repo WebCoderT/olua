@@ -3771,14 +3771,15 @@ export class GameConfigService {
   }
 
   /**
-   * 物品清单校验（#1818）：**全对才落库**
+   * 物品清单校验（#1818 / #2051）：**全对才落库**
    *
-   * 三道闸共用一个码（50166）：物品 id 必须在物品总表里（`itemTypeOf` 认得出 ——
+   * 四道闸共用一个码（50166）：物品 id 必须在物品总表里（`itemTypeOf` 认得出 ——
    * 装备变体 / 药品 / 材料 / 货币道具 / 升级卷轴 / 回城石 / 红包全算）、同池不得重复、
-   * 行数不得超上限（DTO 已拦，这里再兜一道防直调）。
+   * 行数不得超上限（DTO 已拦，这里再兜一道防直调）、**「大奖」每池最多一行**（#2051）。
    * 配一个查不到的 id 等于「配了但抽不出来」，抽奖结算会把它静默跳过 —— 运营看不出任何异常。
+   * 多枚大奖不是「多一个亮点」而是语义矛盾（玩家端只有一个大奖位），所以直接拒、不悄悄归一。
    */
-  private assertLotteryItems(items: ReadonlyArray<{ goodId: string }>): void {
+  private assertLotteryItems(items: ReadonlyArray<{ goodId: string; isGrand?: boolean }>): void {
     if (items.length > LOTTERY_ITEMS_PER_POOL_MAX) {
       throw BizException.conflict(BizCode.LOTTERY_ITEM_INVALID, `物品清单最多 ${LOTTERY_ITEMS_PER_POOL_MAX} 条`);
     }
@@ -3792,6 +3793,10 @@ export class GameConfigService {
         throw BizException.conflict(BizCode.LOTTERY_ITEM_INVALID, `物品 ${goodId} 在清单里重复出现`);
       }
       seen.add(goodId);
+    }
+    const grandCount = items.filter((item) => item.isGrand === true).length;
+    if (grandCount > 1) {
+      throw BizException.conflict(BizCode.LOTTERY_ITEM_INVALID, `每池只能设置一个「大奖」（当前选了 ${grandCount} 条）`);
     }
   }
 

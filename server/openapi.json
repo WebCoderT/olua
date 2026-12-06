@@ -6835,7 +6835,7 @@
     },
     "/admin/lottery/pools/{id}": {
       "get": {
-        "description": "物品清单按权重降序，`chancePct` 是服务端按当前清单算好的概率展示值。\n\n`id` 不存在 → 404（`50165`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "物品清单按**展示顺序**返回（`sort_order`，就是管理端拖出来的顺序；未配过顺序的老数据回落权重降序），`chancePct` 是服务端按当前清单算好的概率展示值，`isGrand` 标出该池大奖（最多一条）。\n\n`id` 不存在 → 404（`50165`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminLottery.getPool",
         "parameters": [
           {
@@ -7012,7 +7012,7 @@
     },
     "/admin/lottery/pools/{id}/items": {
       "put": {
-        "description": "**整份替换**：请求体里的清单就是该池全部奖品（删掉一行 = 从池子里拿走这件奖品）。全对才落库：\n\n- `goodId` 必须是已有物品（物品总表口径），查不到 → 409（`50166`）；\n- 同一池内 `goodId` 重复 → 409（`50166`）；\n- `weight` / `count` 越界 → 400（DTO 校验）；重复或查不到 → 409（`50166`）；\n- 空数组合法 = 清空该池奖品（玩家侧不再下发这个池）。\n\n`id` 不存在 → 404（`50165`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**整份替换**：请求体里的清单就是该池全部奖品（删掉一行 = 从池子里拿走这件奖品）。全对才落库：\n\n- **数组顺序 = 展示顺序**（`sortOrder` 按下标落库，玩家端抽奖弹窗就按这个顺序摆格子）；\n- `isGrand` = 该池「大奖」，**每池最多一条**（多标 → 409 `50166`）；\n- `goodId` 必须是已有物品（物品总表口径），查不到 → 409（`50166`）；\n- 同一池内 `goodId` 重复 → 409（`50166`）；\n- `weight` / `count` 越界 → 400（DTO 校验）；重复或查不到 → 409（`50166`）；\n- 空数组合法 = 清空该池奖品（玩家侧不再下发这个池）。\n\n`id` 不存在 → 404（`50165`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminLottery.savePoolItems",
         "parameters": [
           {
@@ -25547,7 +25547,7 @@
           },
           "count": {
             "type": "number",
-            "description": "这一格用几件（缺省 1；叠放的一堆可以一次用完）。逐次扣减：用不动（血蓝满 / 冷却中 / 等级出区间）就停在这一条上，剩下的留给下一轮",
+            "description": "这一格用几件（缺省 1；叠放的一堆可以一次用完）。逐次扣减：用不动（血蓝满 / 冷却中 / 等级出区间）就停在这一条上，剩下的留给下一轮。冷却的批内口径（#2037）：货币道具与红包每批每个 id 只在第一件上占一次冷却，同批整堆连用；药品照旧逐件判冷却",
             "minimum": 1,
             "maximum": 9999,
             "example": 5
@@ -30092,6 +30092,10 @@
             "type": "number",
             "description": "抽中一次发几件"
           },
+          "isGrand": {
+            "type": "boolean",
+            "description": "是不是该池的大奖（每池最多一个）"
+          },
           "chancePct": {
             "type": "number",
             "description": "概率（百分比，两位小数；weight / 池内 Σweight）"
@@ -30101,6 +30105,7 @@
           "goodId",
           "weight",
           "count",
+          "isGrand",
           "chancePct"
         ]
       },
@@ -30140,7 +30145,7 @@
             "description": "最近更新时间（毫秒）"
           },
           "items": {
-            "description": "物品清单（权重降序）",
+            "description": "物品清单（按展示顺序；`sortOrder` 由数组下标决定）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LotteryItemDto"
@@ -30178,6 +30183,10 @@
             "description": "抽中一次发几件",
             "minimum": 1,
             "maximum": 999
+          },
+          "isGrand": {
+            "type": "boolean",
+            "description": "是否设为该池大奖（每池最多一条；缺省 false）"
           }
         },
         "required": [
