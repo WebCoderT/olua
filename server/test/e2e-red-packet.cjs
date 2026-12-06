@@ -23,6 +23,8 @@
  * 九、**能删**：删掉后列表与配置快照都没有它；删不存在的 → 404 `50160` / `50162`
  * 十、**快照下发**：`GET /game-config` 的 `redPackets` 段与库同源
  * 十一、**通用判据认识它**：售价 0 = 不可回收（20018，不是「物品不存在」）
+ * 十二、**批量接口认识红包（#2033 自动使用）**：kind=redPacket、单 id 冷却批内节流（一批一颗）、
+ *    换 id 不互相卡、额度列随批写、空格逐条失败不拖垮整单、冷却内整单 400/20045
  *
  * 进程内起 Nest（与 `e2e-return-stone` 同款）：整套是 HTTP，不需要 WS 夹具，也不用等 wall-clock
  * （冷却断言只打「紧挨着的第二发」，天然在 1 秒窗口内；换 id 的累计断言不吃冷却）。
@@ -582,7 +584,111 @@ async function startApp() {
 
     //#endregion
 
-    finish("红包：双账使用 + 比例即时生效 + 冷却/格子闸 + 贵族最高档现算 + 删/快照/通用判据，全部通过");
+    //#region 十一、批量接口认识红包（#2033 自动使用）
+
+    group("十一、批量使用：红包分支（复用单条结算，单 id 冷却批内节流，额度列随批写）");
+
+    // 再造两张**全新 id** 的（五/六节已用过 ten / 6，冷却键还在 1 秒窗内；比例现值 = 五节 PATCH 的 200）
+    const created20 = await api("POST", "admin/red-packets", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { amountYuan: 20, id: "red_packet_20", label: "二十元红包" },
+    });
+    check(created20.code === 0, "建 20 元红包（批量段用）", created20.message);
+    const created30 = await api("POST", "admin/red-packets", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { amountYuan: 30, id: "red_packet_30", label: "三十元红包" },
+    });
+    check(created30.code === 0, "建 30 元红包（批量段用）", created30.message);
+
+    const stockBatch = await api("PATCH", `admin/roles/${roleId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        bag: [
+          { row: 0, col: 0, id: "red_packet_30", count: 3 },
+          { row: 1, col: 0, id: "red_packet_20", count: 1 },
+        ],
+      },
+    });
+    check(stockBatch.code === 0, "背包塞 ten×3 + 20×1", stockBatch.message);
+
+    const beforeRole = await api("GET", `roles/${roleId}`, { token: playerToken });
+    check(beforeRole.code === 0, "批前读角色（算额度基线）", beforeRole.message);
+    const rechargeBefore = Number(beforeRole.data && beforeRole.data.rechargeTotal);
+
+    const revBatch = Number(stockBatch.data && stockBatch.data.revision);
+    const batch = await api("POST", `roles/${roleId}/bag-use-batch`, {
+      token: playerToken,
+      body: {
+        uses: [
+          { row: 0, col: 0, count: 3 }, // 30×3：单 id 冷却只放一颗
+          { row: 1, col: 0, count: 1 }, // 20×1：换 id 不吃 30 的冷却
+          { row: 5, col: 5, count: 1 }, // 空格：逐条失败回执照旧
+        ],
+        revision: revBatch,
+      },
+    });
+    check(batch.code === 0, "批量使用成功（红包 + 空格混批）", batch.message);
+    const batchUses = (batch.data && batch.data.uses) || [];
+    checkEqual(batchUses.length, 3, "逐条回执与请求一一对应");
+    const thirty = batchUses[0] || {};
+    checkEqual(thirty.kind, "redPacket", "30 元走红包分支（kind = redPacket）");
+    checkEqual(thirty.ok, true, "30 元用成");
+    checkEqual(thirty.count, 1, "同 id 冷却：一批只用一颗（3 → 1，剩余等下一轮）");
+    const twenty = batchUses[1] || {};
+    checkEqual(twenty.kind, "redPacket", "20 元走红包分支");
+    checkEqual(twenty.ok && twenty.count === 1, true, "换 id 不吃同一道冷却：照常用");
+    const ghost = batchUses[2] || {};
+    checkEqual(ghost.ok, false, "空格逐条失败（不拖垮整单）");
+    checkEqual(ghost.kind, "unknown", "空格 kind = unknown");
+    checkEqual(ghost.code, 20020, "失败码 20020（格子无效）");
+    checkEqual(batch.data && batch.data.usedCount, 2, "实际用掉 2 件");
+    checkEqual(batch.data && batch.data.bindGoldGained, 30 * 200 + 20 * 200, "bindGoldGained = 30×200 + 20×200 = 10000");
+    checkEqual(
+      batch.data && batch.data.data && batch.data.data.rechargeTotal,
+      rechargeBefore + 50,
+      "存档 rechargeTotal = 批前 + 30 + 20（双账照走）",
+    );
+    checkEqual(
+      cellText(batch.data && batch.data.data && batch.data.data.bag, 0, 0),
+      "red_packet_30×2",
+      "30 元 3 → 2（冷却卡住第二颗）",
+    );
+    checkEqual(
+      cellText(batch.data && batch.data.data && batch.data.data.bag, 1, 0),
+      "空",
+      "20 元那格用空",
+    );
+    checkEqual(batch.data && batch.data.revision, revBatch + 1, "revision +1");
+
+    // recharge_total 索引列与存档同源（贵族档位按列读）
+    const afterRole = await api("GET", `roles/${roleId}`, { token: playerToken });
+    checkEqual(
+      Number(afterRole.data && afterRole.data.rechargeTotal),
+      rechargeBefore + 50,
+      "索引列 recharge_total 随批写入（不是只写在存档文档里）",
+    );
+
+    // 紧挨着的第二发：两张 id 都在冷却里 → 整单 400 / 20045，data 恒 null
+    const batchAgain = await api("POST", `roles/${roleId}/bag-use-batch`, {
+      token: playerToken,
+      body: {
+        uses: [
+          { row: 0, col: 0, count: 1 },
+          { row: 1, col: 0, count: 1 },
+        ],
+        revision: Number(batch.data && batch.data.revision),
+      },
+    });
+    checkEqual(batchAgain.status, 400, "冷却内整单红包批 → 400");
+    checkEqual(batchAgain.code, 20045, "码 20045（红包冷却）");
+    checkEqual(batchAgain.data, null, "失败回执 data 恒 null");
+
+    //#endregion
+
+    finish("红包：双账使用 + 比例即时生效 + 冷却/格子闸 + 贵族最高档现算 + 删/快照/通用判据/批量分支，全部通过");
   } catch (error) {
     console.error("\n异常中断：", error);
     finish("红包 e2e 异常中断");
