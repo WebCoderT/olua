@@ -2,6 +2,7 @@ import { EventMouse, EventTouch, isValid, Label, Node, Sprite, UITransform, Vec2
 import { Role } from "../../../entities/Role";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
 import { getItem } from "../../../configs/items";
+import { itemUseKindOfGoodType } from "../../../configs/itemUse";
 import { BagCell, BagCellPos, isEquipment } from "../../../types/good";
 import CursorManager from "../../core/CursorManager";
 import StorageManager from "../../core/StorageManager";
@@ -174,7 +175,10 @@ export default class BagGridView extends Node {
     this.cells.forEach((row, rowIndex) =>
       row.forEach((cell, colIndex) => {
         const bagCell = role?.bag[rowIndex]?.[colIndex] ?? null;
-        const remaining = bagCell ? ItemCooldowns.remainingOf() : 0;
+        // 按物品类型取剩余（#2062）：只有该格物品所属的那一类在冷却时才置灰；
+        // 材料 / 其他没有使用行为，永远不显示倒计时
+        const cooldownKind = bagCell ? itemUseKindOfGoodType(getItem(bagCell.id)?.type) : null;
+        const remaining = cooldownKind ? ItemCooldowns.remainingOf(cooldownKind) : 0;
         const icon = cell.children.find((child) => !!child.getComponent(Sprite))?.getComponent(Sprite) ?? null;
         const label = cell.getChildByName(GOOD_COOLDOWN_NODE_NAME)?.getComponent(Label);
         if (remaining > 0 && icon && label) {
