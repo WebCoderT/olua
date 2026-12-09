@@ -48,6 +48,7 @@ import { items, rebuildItemIndex } from "./items";
 import { applyEquipmentData, applyEquipmentQualityLabels, applyEquipmentSlots, getEquipmentBaseKey } from "./equipments";
 import { roleDefaultCloths, setMpRecoverPerSecond } from "./role";
 import { applyDropRuntime } from "./drop";
+import { applyItemUseParams } from "./itemUse";
 import { applyGuideSteps } from "./guide";
 import { applyEquipmentAppearance } from "./border";
 import { applyEquipmentDetailBackgrounds } from "./background";
@@ -339,6 +340,7 @@ export function applyRuntimeParams(params: GameConfigSnapshot["runtimeParams"]):
   applyDropRuntime(params.drop);
   applyAutoBattleParams(params.autoBattle);
   applyGuildRules(params.guild);
+  applyItemUseParams(params.itemUse);
 }
 
 //#region 装备外观几何（#513）

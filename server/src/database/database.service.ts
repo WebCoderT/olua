@@ -1859,6 +1859,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         drop_params TEXT    NOT NULL DEFAULT '{}',
         auto_battle TEXT    NOT NULL DEFAULT '{}',
         guild_rules TEXT    NOT NULL DEFAULT '{}',
+        -- 背包物品全局冷却（#2055）：毫秒数，0 = 不限制。服务端判定与客户端倒计时共用同一份
+        item_use    TEXT    NOT NULL DEFAULT '{"cooldownMs":1000}',
         -- 怪物 AI（#655）：攻击间隔 / 攻击距离 / 游荡半径… 原本是生成物 'MONSTER_AI'
         -- 的六个常量，服务端权威 AI 每 tick 读它。进这里而不是另开一张表：它同样是
         -- 「一进程一份、运营可调的参数」，与上面三组同性质
@@ -2175,6 +2177,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 资源来源地图（#1401）：存量行补 '' = 用自身 id 拼 TMX 路径，行为与改动前完全一致
     this.ensureColumn("maps", "src_map_id", "TEXT NOT NULL DEFAULT ''");
     // 怪物 AI 参数（#655）：原本是生成物 `MONSTER_AI` 的六个常量，现在并进运行时参数单行表
+    // 背包物品全局冷却（#2055）：存量库补一列默认 1000ms（用户拍板的出厂值，0 = 不限制）
+    this.ensureColumn("runtime_params", "item_use", 'TEXT NOT NULL DEFAULT \'{"cooldownMs":1000}\'');
     this.ensureColumn("runtime_params", "monster_ai", "TEXT NOT NULL DEFAULT '{}'");
     // 位移校验参数（#811）：存量库补一列空的 '{}'，读取侧缺键按「最小可用值」兜住
     // （`MovementGuardService`），到管理端导入配置快照才有出厂档位 `log`

@@ -15,7 +15,7 @@
  * 四、**使用 = 双账**：`bindGoldGranted = 额度 × 比例`（当时比例现读库）、`rechargeTotal += 额度`、
  *    背包 -1、revision +1
  * 五、**改比例立刻生效**：PATCH 比例后再用，到账按新比例（不是快照）
- * 六、**同 id 冷却 20045**：同一张红包一秒内连点 → 20045 且不扣；换一张 id 不受影响
+ * 六、**全局物品冷却 20048**：任一背包动作占闸后，再发红包 → 20048 且不扣；没有「换 id 绕开」
  * 七、**格子不对 20043**：空格子 / 装的不是红包
  * 八、**贵族只激活最高档**：额度 0 时无状态；累计过阈值后 `snapshotOf` 里出现档上的
  *    状态且 `permanent=true`（永久虚拟条目，不写 role_status）；同时过两档只出**高档**
@@ -23,12 +23,12 @@
  * 九、**能删**：删掉后列表与配置快照都没有它；删不存在的 → 404 `50160` / `50162`
  * 十、**快照下发**：`GET /game-config` 的 `redPackets` 段与库同源
  * 十一、**通用判据认识它**：售价 0 = 不可回收（20018，不是「物品不存在」）
- * 十二、**批量接口认识红包（#2033 / #2037）**：kind=redPacket、批内整堆连用（一批用完整堆，
- *    每批每个 id 只占一次冷却）、换 id 不互相卡、额度列随批写、空格逐条失败不拖垮整单、
- *    冷却内整单 400/20045（跨请求间隔不放松）
+ * 十二、**批量接口认识红包（#2033 / #2037 / #2055）**：kind=redPacket、批内整堆连用（一批用完整堆，
+ *    整批只在写库前占一次全局闸）、额度列随批写、空格逐条失败不拖垮整单、
+ *    冷却内整单 400/20048（跨请求间隔不放松）
  *
  * 进程内起 Nest（与 `e2e-return-stone` 同款）：整套是 HTTP，不需要 WS 夹具，也不用等 wall-clock
- * （冷却断言只打「紧挨着的第二发」，天然在 1 秒窗口内；换 id 的累计断言不吃冷却）。
+ * （冷却断言先真用一张占闸、再从管理端补回同一格打第二发，不靠「刚好在 1 秒内」的墙钟运气）。
  * 贵族状态断言直接调 `RoleStatusService.snapshotOf`（进程内直调，见 e2e-soak 的手法）。
  *
  * 用法：先 `npm run build`，再 `node test/e2e-red-packet.cjs`
@@ -46,6 +46,8 @@ const { AllExceptionsFilter } = require("../dist/common/filters/all-exceptions.f
 const { httpValidationPipe } = require("../dist/common/validation/validation-pipe.factory");
 const { TransformInterceptor } = require("../dist/common/interceptors/transform.interceptor");
 const { RoleStatusService } = require("../dist/modules/roles/role-status.service");
+const { DatabaseService } = require("../dist/database/database.service");
+const { RECOMMENDED_RUNTIME_PARAMS } = require("../dist/common/constants/runtime-params-recommended");
 
 //#region 断言小工具（与 e2e-return-stone 同款口径）
 
@@ -103,6 +105,7 @@ async function api(method, route, options = {}) {
     code: envelope ? envelope.code : -1,
     message: envelope && typeof envelope.message === "string" ? envelope.message : "",
     data: envelope ? envelope.data : null,
+    details: envelope ? envelope.details : undefined,
   };
 }
 
@@ -139,11 +142,39 @@ async function startApp() {
     app = await startApp();
     check(true, "进程内起服（realtime 入口）成功");
 
+    // `:memory:` 库只有建表、没有配置快照导入的行；补单行 runtime_params 才能 PATCH 全局冷却（#2055）
+    const db = app.get(DatabaseService);
+    db.run(
+      `INSERT OR IGNORE INTO runtime_params (id, drop_params, auto_battle, guild_rules, item_use, monster_ai, movement, cast_range, aoi, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        JSON.stringify(RECOMMENDED_RUNTIME_PARAMS.drop),
+        JSON.stringify(RECOMMENDED_RUNTIME_PARAMS.autoBattle),
+        JSON.stringify(RECOMMENDED_RUNTIME_PARAMS.guild),
+        JSON.stringify(RECOMMENDED_RUNTIME_PARAMS.itemUse),
+        JSON.stringify(RECOMMENDED_RUNTIME_PARAMS.monsterAi),
+        JSON.stringify(RECOMMENDED_RUNTIME_PARAMS.movement),
+        JSON.stringify(RECOMMENDED_RUNTIME_PARAMS.castRange),
+        JSON.stringify(RECOMMENDED_RUNTIME_PARAMS.aoi),
+        Date.now(),
+      ],
+    );
+
     const superAdmin = await api("POST", "admin/auth/register", {
       body: { username: "gm_red_packet", password: "pass1234", registerCode: "test-admin-code" },
     });
     const adminToken = superAdmin.data && superAdmin.data.token;
     check(superAdmin.code === 0 && !!adminToken, "注册超管拿到令牌", superAdmin.message);
+
+    // #2055：全是 HTTP 顺序用例，先关掉全局物品冷却；只在第六 / 十二段临时开 5 秒验闸
+    const setUseCooldown = async (cooldownMs) =>
+      await api("PATCH", "admin/runtime-params", {
+        token: adminToken,
+        zoneId: ADMIN_ZONE,
+        body: { itemUse: { cooldownMs }, note: "e2e-red-packet" },
+      });
+    const cooldownOff = await setUseCooldown(0);
+    check(cooldownOff.code === 0, "关闭全局物品冷却（其余段落照旧顺序用道具）", cooldownOff.message);
 
     const player = await api("POST", "auth/register", { body: { username: "rp_player", password: "pass1234" } });
     const playerToken = player.data && player.data.token;
@@ -381,39 +412,69 @@ async function startApp() {
 
     //#endregion
 
-    //#region 六、冷却：同一张连点 → 20045 不扣；换一张不受影响
+    //#region 六、全局冷却：紧挨着的第二发 → 20048 不扣不累进
 
-    group("六、同 id 冷却 20045（紧挨着的第二发），失败不扣不累进");
+    group("六、全局物品冷却 20048（紧挨着的第二发），失败不扣不累进");
 
-    // 6 元红包还有 1 张（row 0 col 0）；刚才那次使用在 1 秒冷却窗内
-    const latestBefore = await api("GET", `roles/${roleId}`, { token: playerToken });
+    const COOLDOWN_MS = 5000;
+    const cooldownOn = await setUseCooldown(COOLDOWN_MS);
+    check(
+      cooldownOn.code === 0 && cooldownOn.data.itemUse.cooldownMs === COOLDOWN_MS,
+      `管理端开 ${COOLDOWN_MS / 1000} 秒全局冷却并即时生效`,
+      cooldownOn.message,
+    );
+    // 先真用掉最后一张 6 元红包占闸，再从管理端补回同一格：第二发若没被闸挡住本应成功，
+    // 不靠「上一段刚好在 1 秒内」的墙钟运气（#2055）
+    const beforeArming = await api("GET", `roles/${roleId}`, { token: playerToken });
+    const armingUse = await api("POST", `roles/${roleId}/red-packet-use`, {
+      token: playerToken,
+      body: { row: 0, col: 0, revision: Number(beforeArming.data && beforeArming.data.revision) },
+    });
+    checkEqual(armingUse.code, 0, "开闸后先用一张红包占闸", armingUse.message);
+    checkEqual(armingUse.data && armingUse.data.rechargeTotal, 22, "占闸那一张照常累进 6 + 10 + 6 = 22");
+    const restockSix = await api("PATCH", `admin/roles/${roleId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { bag: [{ row: 0, col: 0, id: "red_packet_6", count: 1 }] },
+    });
+    check(restockSix.code === 0, "冷却断言前补回同一张红包", restockSix.message);
     const cooling = await api("POST", `roles/${roleId}/red-packet-use`, {
       token: playerToken,
-      body: { row: 0, col: 0, revision: Number(latestBefore.data && latestBefore.data.revision) },
+      body: { row: 0, col: 0, revision: Number(restockSix.data && restockSix.data.revision) },
     });
-    checkEqual(cooling.code, 20045, "同一张红包一秒内连点 → 20045");
+    checkEqual(cooling.code, 20048, "全局冷却内再发红包 → 20048（不再按 id 分冷却）");
+    check(
+      typeof cooling.details?.remainingMs === "number" &&
+        cooling.details.remainingMs > 0 &&
+        cooling.details.cooldownMs === COOLDOWN_MS,
+      "details 带 remainingMs / cooldownMs（客户端可据此显示倒计时）",
+      JSON.stringify(cooling.details),
+    );
     const afterCooling = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkEqual(
       cellText(afterCooling.data && afterCooling.data.data && afterCooling.data.data.bag, 0, 0),
       "red_packet_6×1",
       "冷却被拒之后那张还在（没扣）",
     );
-    checkEqual(afterCooling.data && afterCooling.data.rechargeTotal, 16, "额度也没有多累（拒用 = 零副作用）");
+    checkEqual(afterCooling.data && afterCooling.data.rechargeTotal, 22, "额度也没有多累（拒用 = 零副作用）");
 
-    // 把 6 元红包那张也用掉 —— **换一张 id** 不在冷却键上（键是「角色 + 红包 id」）
+    // 紧挨着的第三发仍被同一道闸挡住（没有「换 id 绕开」这回事）
+    const stillCooling = await api("POST", `roles/${roleId}/red-packet-use`, {
+      token: playerToken,
+      body: { row: 0, col: 0, revision: Number(afterCooling.data && afterCooling.data.revision) },
+    });
+    checkEqual(stillCooling.code, 20048, "全局闸按角色计：连续第三次仍 20048");
+
+    // 关掉闸之后同一张红包装能用掉，累计与清格照走 —— 冷却不是永久锁
+    const cooldownOffAgain = await setUseCooldown(0);
+    check(cooldownOffAgain.code === 0, "关掉全局冷却恢复后续用例", cooldownOffAgain.message);
     const usedLast = await api("POST", `roles/${roleId}/red-packet-use`, {
       token: playerToken,
       body: { row: 0, col: 0, revision: Number(afterCooling.data && afterCooling.data.revision) },
     });
-    // 注意：冷却键是「角色 + id」，这张还是 red_packet_6 —— 与上一发同键，
-    // 若仍处冷却窗内会 20045。所以这里只断言「要么成功要么明确 20045」，
-    // 成功路径的数字单独断（两张 6 元红包都用了 → 累计 6+6+10 = 22）
-    if (usedLast.code === 0) {
-      checkEqual(usedLast.data && usedLast.data.rechargeTotal, 22, "累计充值额度 16 + 6 = 22（元）");
-      checkEqual(cellText(usedLast.data && usedLast.data.data && usedLast.data.data.bag, 0, 0), "空", "最后一张用完清格");
-    } else {
-      checkEqual(usedLast.code, 20045, "仍处冷却窗 → 明确 20045（不是含糊的失败）");
-    }
+    checkEqual(usedLast.code, 0, "冷却归零后可以使用", usedLast.message);
+    checkEqual(usedLast.data && usedLast.data.rechargeTotal, 28, "累计充值额度 22 + 6 = 28（元）");
+    checkEqual(cellText(usedLast.data && usedLast.data.data && usedLast.data.data.bag, 0, 0), "空", "最后一张用完清格");
 
     //#endregion
 
@@ -589,7 +650,7 @@ async function startApp() {
 
     group("十一、批量使用：红包分支（复用单条结算，批内整堆连用 + 批首占一次冷却，额度列随批写）");
 
-    // 再造两张**全新 id** 的（五/六节已用过 ten / 6，冷却键还在 1 秒窗内；比例现值 = 五节 PATCH 的 200）
+    // 再造两张**全新 id** 的（五/六节已用过 ten / 6，第六段末尾已关闸；比例现值 = 五节 PATCH 的 200）
     const created20 = await api("POST", "admin/red-packets", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
@@ -614,6 +675,10 @@ async function startApp() {
       },
     });
     check(stockBatch.code === 0, "背包塞 ten×3 + 20×1", stockBatch.message);
+
+    // 整批段也在闸下跑：整批成功结算后才占一次全局冷却，紧跟着的第二批才会被挡
+    const cooldownOnBatchStart = await setUseCooldown(5000);
+    check(cooldownOnBatchStart.code === 0, "批量段开 5 秒全局闸（整批占一次）", cooldownOnBatchStart.message);
 
     const beforeRole = await api("GET", `roles/${roleId}`, { token: playerToken });
     check(beforeRole.code === 0, "批前读角色（算额度基线）", beforeRole.message);
@@ -640,7 +705,7 @@ async function startApp() {
     checkEqual(thirty.count, 3, "#2037 批内整堆连用：一批用完整堆（3 → 0）");
     const twenty = batchUses[1] || {};
     checkEqual(twenty.kind, "redPacket", "20 元走红包分支");
-    checkEqual(twenty.ok && twenty.count === 1, true, "换 id 不吃同一道冷却：照常用");
+    checkEqual(twenty.ok && twenty.count === 1, true, "批内所有 kind 都用掉（整批只占一次闸）");
     const ghost = batchUses[2] || {};
     checkEqual(ghost.ok, false, "空格逐条失败（不拖垮整单）");
     checkEqual(ghost.kind, "unknown", "空格 kind = unknown");
@@ -672,8 +737,8 @@ async function startApp() {
       "索引列 recharge_total 随批写入（不是只写在存档文档里）",
     );
 
-    // 紧挨着的第二发：两张 id 的冷却都被批首占过 → 整单 400 / 20045，data 恒 null
-    // （#2037 口径：批内整堆连用不放松「跨请求 1 秒间隔」—— 冷却防的是高频请求本身）。
+    // 紧挨着的第二发：上一批在写库前占过一次全局闸 → 400 / 20048，data 恒 null
+    // （#2055 口径：整批只占一次，但跨请求仍不放松间隔；闸在批量段开头就开着，不需要重开）。
     // 先补货：上一批已把两格整堆用空，空格会按 20020 拒（那是格子闸，不是冷却闸）
     const restock = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken,
@@ -697,8 +762,15 @@ async function startApp() {
       },
     });
     checkEqual(batchAgain.status, 400, "冷却内整单红包批 → 400");
-    checkEqual(batchAgain.code, 20045, "码 20045（红包冷却）");
+    checkEqual(batchAgain.code, 20048, "码 20048（全局物品冷却，不再按 id 分）");
     checkEqual(batchAgain.data, null, "失败回执 data 恒 null");
+    check(
+      typeof batchAgain.details?.remainingMs === "number" && batchAgain.details.cooldownMs === 5000,
+      "批量拒绝也带 remainingMs / cooldownMs",
+      JSON.stringify(batchAgain.details),
+    );
+    const cooldownOffEnd = await setUseCooldown(0);
+    check(cooldownOffEnd.code === 0, "收尾关掉全局冷却", cooldownOffEnd.message);
 
     //#endregion
 

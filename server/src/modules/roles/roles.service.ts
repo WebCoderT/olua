@@ -14,6 +14,7 @@ import { compareRoleAttributesOfRole } from "../combat/role-attribute-comparison
 import { roleAttributeSourceOf, summarizeRoleAttributes, summarizeOnlineAttributes, applyAttributeSummary } from "../combat/role-attributes";
 import { MallPricingService } from "../game-config/mall-pricing.service";
 import { GameConfigService } from "../game-config/game-config.service";
+import { RuntimeParamsService } from "../game-config/runtime-params.service";
 import {
   equipmentLevelOf,
   equipmentOccupationOf,
@@ -40,7 +41,6 @@ import { ReturnStoneRepository } from "../../database/repositories/return-stone.
 import { RedPacketRepository } from "../../database/repositories/red-packet.repository";
 import { LotteryRepository } from "../../database/repositories/lottery.repository";
 import { ExchangeRateRepository } from "../../database/repositories/exchange-rate.repository";
-import { RED_PACKET_COOLDOWN_MS } from "../../common/constants/red-packets";
 import { MallRepository } from "../../database/repositories/mall.repository";
 import { FashionRepository } from "../../database/repositories/fashion.repository";
 import { AcquireChannel } from "../../common/constants/game-config";
@@ -167,8 +167,6 @@ export interface PickDropMeta {
  * DTO / `snapshot()` / 客户端 `game-config` / 管理端表单 / `configs-sandbox` 五处，
  * 只为「点一下别太快」不划算。C1 之后这些 legacy 币种本来就不再投放。
  */
-const MONEY_ITEM_COOLDOWN_MS = 1000;
-
 /**
  * 角色业务（玩家侧）
  *
@@ -191,11 +189,12 @@ export class RolesService {
   private lastSalesPurgeDay = 0;
 
   /**
-   * 道具使用的服务端冷却（#847 / #848）
+   * 背包物品全局冷却（#2055）：所有受管动作**共用一道闸**，键只有「角色」一段。
    *
-   * 药品按各自的 `drugs.cooldown`（秒）算，货币道具用下面那个常量；
-   * 键是「角色 + 道具 id」，所以红的喝完了不影响蓝的。**进程内一份**，
-   * 重启即丢（代价只是重登后能立刻用一次，没有数据后果）。
+   * 旧的「角色 + 道具 id」冷却（#847 / #848）已由本闸替代：用户拍板的口径是
+   * 全局统一 —— 用了任意一件东西之后，换装 / 丢弃 / 整理 / 再用药都一起冷却。
+   * 进程内一份，重启即丢（代价只是重登后能立刻用一次，没有数据后果）；
+   * 时长每次现读 `runtime_params.item_use.cooldownMs`（管理端改完即生效）。
    */
   private readonly useCooldowns = new UseCooldown();
 
@@ -207,6 +206,8 @@ export class RolesService {
     private readonly ranks: RankRepository,
     private readonly mallPricing: MallPricingService,
     private readonly gameConfig: GameConfigService,
+    /** 背包物品全局冷却（#2055）：与快照同一份配置，每次判定现读库，改完即生效 */
+    private readonly runtimeParams: RuntimeParamsService,
     private readonly lottery: LotteryRepository,
     /**
      * 商城限购 / 库存计数（#846）：购买要在**同一个事务**里占库存 + 占今日名额 + 扣款入包。
@@ -1195,6 +1196,36 @@ export class RolesService {
 
   //#region 玩家侧「用掉一件东西」的共用规则（单条接口与批量接口同一份）
 
+  /** 全局闸的键：只有角色段，不按物品 id 分（#2055） */
+  private itemCooldownKeyOf(roleId: string): string {
+    return `item-use:${roleId}`;
+  }
+
+  /**
+   * 占一次全局冷却（#2055）
+   *
+   * 调用点必须在**全部业务校验之后、写库之前**：失败请求不该吃冷却，并发请求不能
+   * 都过检查。配置 0 = 不限制：立刻退掉旧占位（管理端关闸要即时生效），放行且不登记。
+   */
+  private takeItemCooldown(roleId: string): string {
+    const cooldownMs = Math.max(0, Math.floor(Number(this.runtimeParams.params().itemUse?.cooldownMs) || 0));
+    const key = this.itemCooldownKeyOf(roleId);
+    if (cooldownMs === 0) {
+      this.useCooldowns.release(key);
+      return key;
+    }
+    const remaining = this.useCooldowns.take(key, cooldownMs);
+    if (remaining > 0) {
+      throw new BizException(
+        BizCode.ITEM_GLOBAL_COOLING,
+        `操作太快：物品冷却中，还需 ${(remaining / 1000).toFixed(1)} 秒`,
+        HttpStatus.BAD_REQUEST,
+        { remainingMs: remaining, cooldownMs },
+      );
+    }
+    return key;
+  }
+
   /**
    * 玩家侧写入口的公共前置：账号 → 归属 → 在线 → 修订号，全过才解码存档
    *
@@ -1227,24 +1258,23 @@ export class RolesService {
   }
 
   /**
-   * 用药结算一次（#308 / #848）：回复 → 各自封顶 → 扣一格 → 占冷却，全部落在 `data` 上
+   * 用药结算一次（#308 / #848；#2055 起冷却归全局闸）：回复 → 各自封顶 → 扣一格，全部落在 `data` 上
    *
    * 口径与客户端 `resolveDrugRecovery` 对齐（drugs 表存的是**按键求和后的单值**）：
    * hp = effect_hp + effect_hp_percent ÷ 100 × maxHp，魔法同理，四舍五入，负值按 0。
    * maxHp / maxMp 用**服务端重算**的战斗属性；重算不出（旧存档 / 等级不在曲线里）退回存档值 ——
    * 用药是恢复性操作，兜底比拒绝更符合玩家预期。
    *
-   * 失败一律抛 BizException（20013 目标不合法 / 20014 血蓝已满 / 20030 冷却中），
+   * 失败一律抛 BizException（20013 目标不合法 / 20014 血蓝已满；冷却由调用方的全局闸抛 20048），
    * 由调用方决定「整单失败」还是「记一条跳过」。调用前必须已经结算过自然回复（见 settleVitalsAuthority）。
    */
   private applyDrugUse(
     data: Record<string, unknown>,
     existing: RoleRow,
     level: number,
-    roleId: string,
     row: number,
     col: number,
-  ): { drugId: string; recoveredHp: number; recoveredMp: number; cooldownKey: string } {
+  ): { drugId: string; recoveredHp: number; recoveredMp: number } {
     const cell = this.readBagCell(data, row, col);
     // 格子里必须是药品表里登记过的 id：背包里也可能有装备 / 材料，那些不走用药
     const drug = this.drugs.findByKey(cell.id);
@@ -1267,19 +1297,8 @@ export class RolesService {
       throw BizException.conflict(BizCode.DRUG_RESOURCE_FULL, healsHp ? "血量已满，无需使用" : "魔法值已满，无需使用");
     }
 
-    // 服务端冷却（#848）：`drugs.cooldown` 单位是**秒**，0 = 无冷却；键是「角色 + 药品」。
-    // 放在「已满」判定之后 —— 满血点药本来就该被 20014 拒，不该顺带吃掉一个冷却。
-    const cooldownMs = Math.max(0, Math.floor(Number(drug.cooldown) || 0)) * 1000;
-    const cooldownKey = `drug:${roleId}:${drug.id}`;
-    const cooling = this.useCooldowns.take(cooldownKey, cooldownMs);
-    if (cooling > 0) {
-      throw new BizException(
-        BizCode.DRUG_COOLING,
-        `药品冷却中：还需 ${(cooling / 1000).toFixed(1)} 秒`,
-        HttpStatus.BAD_REQUEST,
-        { remainingMs: cooling, cooldownMs },
-      );
-    }
+    // 冷却改由全局闸统一判（#2055）：在调用方所有校验之后、写库之前占一次，
+    // 这里只结算回复量与扣格 —— `drugs.cooldown` 不再产生独立的单品冷却。
 
     // 未封顶期望回复量（负值按 0 —— 配置写错不会倒扣血蓝）
     const expectHp = healsHp ? Math.max(0, Math.round(drug.effect_hp + (drug.effect_hp_percent / 100) * maxHp)) : 0;
@@ -1292,28 +1311,21 @@ export class RolesService {
 
     // 扣减数量（药品可叠加，减到 0 清格；**只改 count，bound / from 原样保留** —— #816）
     this.writeBagCount(data, row, col, Math.max(1, cell.count) - 1);
-    return { drugId: drug.id, recoveredHp, recoveredMp, cooldownKey };
+    return { drugId: drug.id, recoveredHp, recoveredMp };
   }
 
   /**
-   * 货币道具结算一次（#785 / #847）：金额与币种只读 `money_items` 表 → 入账 → 扣一格 → 占冷却
+   * 货币道具结算一次（#785 / #847）：金额与币种只读 `money_items` 表 → 入账 → 扣一格
    *
    * 客户端只报「用哪一格」：运营把 100000 改成 1，玩家下次使用就只加 1，改包也改不出钱。
-   * 与用药的区别：不结算血蓝、不判「已满」；冷却固定 1 秒（键是「角色 + 道具」）。
-   * 失败抛 20023（目标不合法）/ 20031（冷却中）。
-   *
-   * @param opts `skipCooldown` = 批内跳过逐件冷却（#2037）：冷却防的是「改包高频请求变现」，
-   *   批量接口把整堆合并成一次请求后，请求频率已经收敛，批内逐件再判只会把一批拆成
-   *   「一颗一颗」；批首的占位由调用方负责（每批每个 id 只占一次），这里只管结算本身。
-   *   手动单条路径不传 = 照旧逐次占冷却。
+   * 与用药的区别：不结算血蓝、不判「已满」。失败抛 20023（目标不合法）；
+   * 冷却由调用方的全局闸抛 20048（#2055，批内只占一次）。
    */
   private applyMoneyUse(
     data: Record<string, unknown>,
-    roleId: string,
     row: number,
     col: number,
-    opts: { skipCooldown?: boolean } = {},
-  ): { itemId: string; currency: MoneyKind; amount: number; balance: number; cooldownKey: string } {
+  ): { itemId: string; currency: MoneyKind; amount: number; balance: number } {
     const cell = this.readBagCell(
       data,
       row,
@@ -1336,21 +1348,7 @@ export class RolesService {
       throw BizException.conflict(BizCode.MONEY_ITEM_USE_TARGET_INVALID, "该货币道具没有配置入账金额");
     }
 
-    // 服务端冷却（#847）：以前这里完全没有间隔，改包就能把 999 个道具在一秒内变现。
-    // 校验全部通过之后才占位，失败（乐观锁 / 写入异常）由调用方退掉。
-    // #2037：批内跳过（opts.skipCooldown）—— 占位改由调用方在批首做，见方法注释。
-    const cooldownKey = `money:${roleId}:${item.id}`;
-    if (!opts.skipCooldown) {
-      const cooling = this.useCooldowns.take(cooldownKey, MONEY_ITEM_COOLDOWN_MS);
-      if (cooling > 0) {
-        throw new BizException(
-          BizCode.MONEY_ITEM_COOLING,
-          `这个道具用得有点快：还需 ${(cooling / 1000).toFixed(1)} 秒`,
-          HttpStatus.BAD_REQUEST,
-          { remainingMs: cooling, cooldownMs: MONEY_ITEM_COOLDOWN_MS },
-        );
-      }
-    }
+    // 冷却由全局闸统一判（#2055）：这里只做入账与扣格，旧的固定 1 秒单品冷却已退场。
 
     // 入账（负数存量按 0 起算 —— 与升级 / 购买处的账本读法同一式）
     const balance = Math.max(0, Math.floor(Number(data[currency]) || 0)) + amount;
@@ -1358,7 +1356,7 @@ export class RolesService {
 
     // 扣减数量（可叠加，减到 0 清格；**只改 count，bound / from 原样保留** —— #816）
     this.writeBagCount(data, row, col, Math.max(1, cell.count) - 1);
-    return { itemId: item.id, currency, amount, balance, cooldownKey };
+    return { itemId: item.id, currency, amount, balance };
   }
 
   /**
@@ -1448,16 +1446,17 @@ export class RolesService {
    * 兜底比拒绝更符合玩家预期。
    *
    * 失败路径：20013 格子为空 / 非药品 / 无生效回复量；20014 血蓝均已满（回复不动任何一项）；
-   * 20030 冷却中（读 `drugs.cooldown`，单位秒，键是「角色 + 药品」）。冷却由**服务端**计时，
-   * 客户端那份节流只是省往返 —— 改包绕不过服务端（#848）。
+   * 冷却由**服务端全局闸**统一判（20048，`runtime_params.item_use.cooldownMs`，#2055），
+   * 客户端那份倒计时只是省往返 —— 改包绕不过服务端。
    */
   useDrug(accountId: string, roleId: string, dto: DrugUseDto): DrugUseResultDto {
     const { account, existing, data } = this.beginUseWrite(accountId, roleId, dto.revision);
     // 先结算自然回复再判「已满」（#596）：两次用药之间攒的回复要先入账，
     // 否则攒一会儿就够满的药会被误判成「无需使用」拒掉
     settleVitalsAuthority(data, data, Date.now(), this.mpRecoverPerSecond());
-    // 回复 / 封顶 / 扣格 / 占冷却都在助手里面（与批量接口同一份规则）
-    const outcome = this.applyDrugUse(data, existing, Math.max(1, Math.floor(existing.level)), roleId, dto.row, dto.col);
+    // 回复 / 封顶 / 扣格都在助手里面（与批量接口同一份规则）；校验全过才占全局冷却
+    const outcome = this.applyDrugUse(data, existing, Math.max(1, Math.floor(existing.level)), dto.row, dto.col);
+    const cooldownKey = this.takeItemCooldown(roleId);
 
     const row: RoleRow = {
       ...existing,
@@ -1465,7 +1464,7 @@ export class RolesService {
       revision: existing.revision + 1,
       updated_at: Date.now(),
     };
-    this.persistOrConflictGuarded(row, existing.revision, "使用药品", outcome.cooldownKey);
+    this.persistOrConflictGuarded(row, existing.revision, "使用药品", cooldownKey);
     // 行为流水（#886）：药是消耗品，「用了什么、回了多少」记一条
     this.eventLogs.record({
       type: EVENT_TYPE.CONSUME,
@@ -1493,17 +1492,18 @@ export class RolesService {
    * `bindGold`（绑定元宝；2026-11-11 收敛后只剩 bindGold 一种，#843、#844）。客户端只报「用背包哪一格」，**金额与币种一律读
    * `money_items` 表** —— 运营把 100000 改成 1，玩家下次使用就只加 1，改包也改不出钱。
    *
-   * 与用药的区别：不结算血蓝、不判「已满」；冷却固定 1 秒（`MONEY_ITEM_COOLDOWN_MS`，
-   * 键是「角色 + 道具」），以前这里完全没有间隔 —— 改包能把 999 个道具在一秒内变现（#847）。
+   * 与用药的区别：不结算血蓝、不判「已满」；冷却走全局闸（#2055，与换装 / 丢弃 / 整理共用），
+   * 时长读 `runtime_params.item_use.cooldownMs` —— 改包不能再把 999 个道具在一秒内变现（#847）。
    *
    * 失败路径：20023 格子为空 / 格子里不是货币道具 / 该行没有配置入账金额；
-   * 20031 冷却中；
+   * 20048 全局冷却中；
    * 带上 revision 时乐观锁语义与 role.save 相同（20006）；被踢下线 20007。
    */
   useMoneyItem(accountId: string, roleId: string, dto: MoneyUseDto): MoneyUseResultDto {
     const { account, existing, data } = this.beginUseWrite(accountId, roleId, dto.revision);
-    // 校验 / 冷却 / 入账 / 扣格都在助手里面（与批量接口同一份规则）
-    const outcome = this.applyMoneyUse(data, roleId, dto.row, dto.col);
+    // 校验 / 入账 / 扣格都在助手里面（与批量接口同一份规则）；校验全过才占全局冷却
+    const outcome = this.applyMoneyUse(data, dto.row, dto.col);
+    const cooldownKey = this.takeItemCooldown(roleId);
 
     const row: RoleRow = {
       ...existing,
@@ -1511,7 +1511,7 @@ export class RolesService {
       revision: existing.revision + 1,
       updated_at: Date.now(),
     };
-    this.persistOrConflictGuarded(row, existing.revision, "使用货币道具", outcome.cooldownKey);
+    this.persistOrConflictGuarded(row, existing.revision, "使用货币道具", cooldownKey);
     return MoneyUseResultDto.fromRow(
       row,
       account.online_role_id,
@@ -1549,6 +1549,7 @@ export class RolesService {
       dto.row,
       dto.col,
     );
+    const cooldownKey = this.takeItemCooldown(roleId);
 
     const row: RoleRow = {
       ...existing,
@@ -1557,7 +1558,7 @@ export class RolesService {
       revision: existing.revision + 1,
       updated_at: Date.now(),
     };
-    this.persistOrConflict(row, existing.revision, "使用升级卷轴");
+    this.persistOrConflictGuarded(row, existing.revision, "使用升级卷轴", cooldownKey);
     return LevelScrollUseResultDto.fromRow(
       row,
       account.online_role_id,
@@ -1591,6 +1592,7 @@ export class RolesService {
   useReturnStone(accountId: string, roleId: string, dto: ReturnStoneUseDto): ReturnStoneUseResultDto {
     const { account, existing, data } = this.beginUseWrite(accountId, roleId, dto.revision);
     const outcome = this.applyReturnStoneUse(data, dto.row, dto.col);
+    const cooldownKey = this.takeItemCooldown(roleId);
 
     const row: RoleRow = {
       ...existing,
@@ -1598,7 +1600,7 @@ export class RolesService {
       revision: existing.revision + 1,
       updated_at: Date.now(),
     };
-    this.persistOrConflict(row, existing.revision, "使用回城石");
+    this.persistOrConflictGuarded(row, existing.revision, "使用回城石", cooldownKey);
     // 行为流水（#886）：记「从哪张图回哪张图」，出纠纷时能对上
     this.eventLogs.record({
       type: EVENT_TYPE.CONSUME,
@@ -1704,16 +1706,17 @@ export class RolesService {
    * 客户端只报「用背包哪一格」，**额度与比例一律读库** —— 比例是单行配置
    * （`exchange_rates`），每次使用现读：运营改了比例，下一颗红包立刻按新比例到账。
    *
-   * 冷却与货币道具同档（`RED_PACKET_COOLDOWN_MS`，键是「角色 + 红包 id」）：
+   * 冷却与所有背包动作共用一道闸（#2055，时长读 `runtime_params.item_use.cooldownMs`）：
    * 兑换是资金路径，没有间隔改包就能把 999 颗红包在一秒内变现。
    *
    * 失败路径：20043 格子为空 / 格子里不是红包 / 红包行已被删 / 额度没配；
-   * 20044 兑换比例还没配置（管理端先去设）；20045 冷却中；
+   * 20044 兑换比例还没配置（管理端先去设）；20048 全局冷却中；
    * 带 revision 时乐观锁语义与 role.save 相同（20006）；被踢下线 20007。
    */
   useRedPacket(accountId: string, roleId: string, dto: RedPacketUseDto): RedPacketUseResultDto {
     const { account, existing, data } = this.beginUseWrite(accountId, roleId, dto.revision);
-    const outcome = this.applyRedPacketUse(data, roleId, dto.row, dto.col);
+    const outcome = this.applyRedPacketUse(data, dto.row, dto.col);
+    const cooldownKey = this.takeItemCooldown(roleId);
 
     const rechargeTotal = outcome.rechargeTotal;
     const row: RoleRow = {
@@ -1723,7 +1726,7 @@ export class RolesService {
       revision: existing.revision + 1,
       updated_at: Date.now(),
     };
-    this.persistOrConflictGuarded(row, existing.revision, "使用红包", outcome.cooldownKey);
+    this.persistOrConflictGuarded(row, existing.revision, "使用红包", cooldownKey);
     // 行为流水（#886）：记「额度 × 比例 = 到账」，出纠纷时能对上账
     this.eventLogs.record({
       type: EVENT_TYPE.CONSUME,
@@ -1756,11 +1759,9 @@ export class RolesService {
    */
   private applyRedPacketUse(
     data: Record<string, unknown>,
-    roleId: string,
     row: number,
     col: number,
-    opts: { skipCooldown?: boolean } = {},
-  ): { itemId: string; amountYuan: number; bindGoldPerYuan: number; bindGoldGranted: number; balance: number; rechargeTotal: number; cooldownKey: string } {
+  ): { itemId: string; amountYuan: number; bindGoldPerYuan: number; bindGoldGranted: number; balance: number; rechargeTotal: number } {
     const cell = this.readBagCell(
       data,
       row,
@@ -1785,20 +1786,7 @@ export class RolesService {
     }
     const bindGoldGranted = amountYuan * bindGoldPerYuan;
 
-    // 服务端冷却：与货币道具同一纪律（校验全过才占位，失败由调用方退掉）。
-    // #2037：批内跳过（opts.skipCooldown）—— 占位改由调用方在批首做，见 applyMoneyUse 的说明。
-    const cooldownKey = `red-packet:${roleId}:${packet.id}`;
-    if (!opts.skipCooldown) {
-      const cooling = this.useCooldowns.take(cooldownKey, RED_PACKET_COOLDOWN_MS);
-      if (cooling > 0) {
-        throw new BizException(
-          BizCode.RED_PACKET_COOLING,
-          `红包用得有点快：还需 ${(cooling / 1000).toFixed(1)} 秒`,
-          HttpStatus.BAD_REQUEST,
-          { remainingMs: cooling, cooldownMs: RED_PACKET_COOLDOWN_MS },
-        );
-      }
-    }
+    // 冷却由全局闸统一判（#2055）：这里只做双账入账与扣格，旧的固定 1 秒单品冷却已退场。
 
     // 双账入账：绑定元宝（余额按 0 起算，与升级 / 购买处的账本读法同一式）+ 累计充值额度
     const balance = Math.max(0, Math.floor(Number(data.bindGold) || 0)) + bindGoldGranted;
@@ -1809,7 +1797,7 @@ export class RolesService {
 
     // 扣减数量（可叠加，减到 0 清格；**只改 count，bound / from 原样保留** —— #816）
     this.writeBagCount(data, row, col, Math.max(1, cell.count) - 1);
-    return { itemId: packet.id, amountYuan, bindGoldPerYuan, bindGoldGranted, balance, rechargeTotal, cooldownKey };
+    return { itemId: packet.id, amountYuan, bindGoldPerYuan, bindGoldGranted, balance, rechargeTotal };
   }
 
   //#region 抽奖（#1818）
@@ -1981,15 +1969,13 @@ export class RolesService {
    *    这里一次做完；实时进程与 3100 共用同一行，写次数直接决定两边撞乐观锁的概率。
    * 2. **逐条失败不整单回滚**：自动使用的语义是「能用的都用了，用不动的留着」，
    *    所以失败的格子记一条 `{ok:false, code, message}` 继续下一条；但**一条都没成功时**
-   *    抛第一条的异常 —— 单条接口的错误码语义（20014 血已满 / 20025 该换卷 / 20030 冷却中）
-   *    不能因为走了批量就变成含糊的「失败」。
+   *    抛第一条的异常 —— 单条接口的错误码语义不能因为走了批量就变成含糊的「失败」。
    *
    * 每条规则的边界都还在服务端：客户端只报「哪几格、每格几件」，
-   * 回血量 / 入账金额 / 等级区间 / 冷却一律读库现算。`count` 逐次扣减，用不动就停在那一格。
+   * 回血量 / 入账金额 / 等级区间一律读库现算。`count` 逐次扣减，用不动就停在那一格。
    *
-   * 冷却的批内口径（#2037）：货币道具与红包**整堆连用** —— 每批每个 id 只在第一件上占一次冷却，
-   * 同批其余件跳过（跨请求仍隔 1 秒，紧挨的第二批 20031 / 20045 拒）；药品照旧逐件判冷却
-   * （嗑药间隔是战斗数值），升级卷轴无冷却。
+   * 全局冷却（#2055）：整批只在**写库前占一次闸**，批内整堆连用（药 / 钱 / 卷 / 红包）
+   * 不再按物品 id 分冷却；紧挨的第二批会撞 20048。失败请求不占闸。
    *
    * 行为流水（#886）按「一种药一条、amount = 实际用掉件数」记 —— 不按次刷 60 条。
    */
@@ -2000,19 +1986,10 @@ export class RolesService {
     settleVitalsAuthority(data, data, Date.now(), this.mpRecoverPerSecond());
 
     const uses: BagUseBatchItemDto[] = [];
-    /** 本次占掉的冷却键：整单一件都没用成 / 落库失败时要退掉（不能让玩家白等一秒） */
-    const takenCooldowns: string[] = [];
     /** 药品消耗按 id 合并，收尾时一条一种写行为流水 */
     const drugLogs = new Map<string, { count: number; hp: number; mp: number }>();
     /** 红包消耗按 id 合并（#2033 自动使用）：一条一种写行为流水（资金路径要对账） */
     const redPacketLogs = new Map<string, { count: number; amountYuan: number; bindGoldPerYuan: number; bindGoldGranted: number }>();
-    /**
-     * #2037 批内已占过冷却的键（`money:` / `red-packet:` 前缀）：每批每个 id 只在**第一件**上占冷却，
-     * 同批其余件跳过逐件冷却 —— 整堆合并成一次请求后批内连用不放大变现风险，
-     * 而跨请求的间隔仍在（下一批 20031 / 20045 拒）。药品不进这个集合：嗑药间隔是战斗数值，
-     * 批内照旧逐件判冷却。
-     */
-    const batchCooldownKeys = new Set<string>();
     let usedCount = 0;
     let recoveredHp = 0;
     let recoveredMp = 0;
@@ -2040,8 +2017,7 @@ export class RolesService {
           id = cellId;
           if (this.drugs.findByKey(cellId)) {
             kind = "drug";
-            const outcome = this.applyDrugUse(data, existing, level, roleId, target.row, target.col);
-            takenCooldowns.push(outcome.cooldownKey);
+            const outcome = this.applyDrugUse(data, existing, level, target.row, target.col);
             recoveredHp += outcome.recoveredHp;
             recoveredMp += outcome.recoveredMp;
             const log = drugLogs.get(outcome.drugId) ?? { count: 0, hp: 0, mp: 0 };
@@ -2051,16 +2027,8 @@ export class RolesService {
             drugLogs.set(outcome.drugId, log);
           } else if (this.moneyItems.findByKey(cellId)) {
             kind = "money";
-            // #2037 批内整堆连用：每批每个 id 只在第一件上占冷却（批首），其余件跳过 ——
-            // 冷却防的是改包高频请求变现，整堆合并成一次请求后批内连用不放大风险；
-            // 跨请求间隔仍在（紧挨的第二批 20031 拒），手动单条不受影响
-            const moneyKey = `money:${roleId}:${cellId}`;
-            const firstOfId = !batchCooldownKeys.has(moneyKey);
-            const outcome = this.applyMoneyUse(data, roleId, target.row, target.col, { skipCooldown: !firstOfId });
-            if (firstOfId) {
-              batchCooldownKeys.add(moneyKey);
-              takenCooldowns.push(outcome.cooldownKey);
-            }
+            // 全局闸（#2055）：整批只在写库前占一次，批内逐件不再各自占冷却
+            const outcome = this.applyMoneyUse(data, target.row, target.col);
             bindGoldGained += outcome.amount;
           } else if (this.levelScrolls.findByKey(cellId)) {
             kind = "levelScroll";
@@ -2075,16 +2043,9 @@ export class RolesService {
             levelsGained += 1;
           } else if (this.redPackets.findByKey(cellId)) {
             // #2033 自动使用：红包走批量接口（复用单条结算：比例现读、双账入账）。
-            // #2037 批内整堆连用：与货币道具同一套「批首占一次冷却」口径 ——
-            // 一批把整堆红包全部入账，跨请求仍隔 1 秒（紧挨的第二批 20045 拒）；手动单条照旧逐颗节流。
+            // 全局闸（#2055）：与货币道具一样，整批只占一次，批内整堆连用不再按 id 分冷却。
             kind = "redPacket";
-            const packetKey = `red-packet:${roleId}:${cellId}`;
-            const firstOfId = !batchCooldownKeys.has(packetKey);
-            const outcome = this.applyRedPacketUse(data, roleId, target.row, target.col, { skipCooldown: !firstOfId });
-            if (firstOfId) {
-              batchCooldownKeys.add(packetKey);
-              takenCooldowns.push(outcome.cooldownKey);
-            }
+            const outcome = this.applyRedPacketUse(data, target.row, target.col);
             bindGoldGained += outcome.bindGoldGranted;
             rechargeGained += outcome.amountYuan;
             const log = redPacketLogs.get(outcome.itemId) ?? { count: 0, amountYuan: 0, bindGoldPerYuan: 0, bindGoldGranted: 0 };
@@ -2120,11 +2081,12 @@ export class RolesService {
     }
 
     if (usedCount === 0) {
-      // 一件都没用成：退掉冷却占位，按第一条的码抛（单条接口的错误语义不能丢）
-      for (const key of takenCooldowns) this.useCooldowns.release(key);
+      // 一件都没用成：还没占冷却（占位在写库前），按第一条的码抛（单条接口的错误语义不能丢）
       throw firstError ?? BizException.conflict(BizCode.BAG_TARGET_INVALID, "没有任何可使用的物品");
     }
 
+    // 全局闸：整批成功结算之后、写库之前只占一次；落库失败在下面退掉
+    const cooldownKey = this.takeItemCooldown(roleId);
     const row: RoleRow = {
       ...existing,
       // 等级列与存档同步（B11）：批里升了几级就写最终值
@@ -2138,8 +2100,8 @@ export class RolesService {
     try {
       this.persistOrConflict(row, existing.revision, "批量使用物品");
     } catch (error) {
-      // 落库失败（409 或写入异常）= 这批没真的用掉，冷却一并退掉
-      for (const key of takenCooldowns) this.useCooldowns.release(key);
+      // 落库失败（409 或写入异常）= 这批没真的用掉，全局冷却一并退掉
+      this.useCooldowns.release(cooldownKey);
       throw error;
     }
     for (const [drugId, log] of drugLogs) {
@@ -2623,6 +2585,8 @@ export class RolesService {
 
     data.bag = grid;
     data.equipments = worn;
+    // 全局闸（#2055）：五种动作都受同一道冷却管；校验全过之后、写库之前占一次
+    const cooldownKey = this.takeItemCooldown(roleId);
     // 穿戴 / 卸下改了 `equipments` —— 它是属性重算的输入，必须当场重算（血蓝上限跟着变）
     if (dto.action === "equip" || dto.action === "unequip") {
       this.applyAuthoritativeAttributes(existing.level, data);
@@ -2635,7 +2599,7 @@ export class RolesService {
       revision: existing.revision + 1,
       updated_at: Date.now(),
     };
-    this.persistOrConflict(row, existing.revision, "整理背包");
+    this.persistOrConflictGuarded(row, existing.revision, "整理背包", cooldownKey);
     // 行为流水（#886）：只有「丢弃」是物品离手（穿戴 / 卸下 / 整理只是位置变化，不记）
     if (discarded) {
       this.eventLogs.record({
@@ -3154,6 +3118,7 @@ export class RolesService {
     owned.push(fashion.id);
     data.fashionsOwned = owned;
     const bindGoldAfter = bindGold - price;
+    const cooldownKey = this.takeItemCooldown(roleId);
 
     const row: RoleRow = {
       ...existing,
@@ -3161,7 +3126,7 @@ export class RolesService {
       revision: existing.revision + 1,
       updated_at: Date.now(),
     };
-    this.persistOrConflict(row, existing.revision, "购买时装");
+    this.persistOrConflictGuarded(row, existing.revision, "购买时装", cooldownKey);
     return { fashionId: fashion.id, price, bindGold: bindGoldAfter, owned, revision: row.revision };
   }
 
@@ -3247,6 +3212,7 @@ export class RolesService {
     // 脱掉加血时装后 maxHp 要跟着降，否则血条停在超上限的位置（与换装同一口径）
     this.applyAuthoritativeAttributes(existing.level, data);
     clampVitals(data);
+    const cooldownKey = this.takeItemCooldown(roleId);
 
     const row: RoleRow = {
       ...existing,
@@ -3254,7 +3220,7 @@ export class RolesService {
       revision: existing.revision + 1,
       updated_at: Date.now(),
     };
-    this.persistOrConflict(row, existing.revision, "更换时装");
+    this.persistOrConflictGuarded(row, existing.revision, "更换时装", cooldownKey);
     return { fashionCloth: target, owned, revision: row.revision };
   }
 
@@ -3934,11 +3900,11 @@ export class RolesService {
   }
 
   /**
-   * 落库失败就把冷却占位退掉（#847 / #848）
+   * 落库失败就把全局冷却占位退掉（#2055）
    *
    * 冷却是在写库**之前**占的（否则并发两个请求都能过检查）；这里补上反向动作：
-   * 409 / 任何写入失败都意味着「这次没真的用掉」，让玩家白等一秒没有道理。
-   * 只给用药与用道具用，其余写入口不涉及冷却。
+   * 409 / 任何写入失败都意味着「这次没真的用掉」，不该让玩家白等一个冷却。
+   * 所有受管动作（用药 / 换装 / 丢弃 / 整理 / 时装）共用同一个键，退的是同一道闸。
    */
   private persistOrConflictGuarded(row: RoleRow, expectedRevision: number, action: string, cooldownKey: string): void {
     try {

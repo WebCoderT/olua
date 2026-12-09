@@ -147,17 +147,8 @@ export default class BagService {
     // 升级演出（#1304）：自动使用一次可能用掉多张升级卷轴，多级只演一次 ——
     // 挂机场景叠若干个全屏光效就是闪屏；判据只认服务端给的 `levelsGained`
     if (result.levelsGained > 0) playLevelUpShow();
-    // 使用冷却钟随批量回执起表（#2037）：与单条成功同口径 —— 药品按配置秒数、
-    // 货币道具 / 红包固定 1 秒（服务端批首占的那道冷却）；背包格子的倒计时显示照它刷新
-    for (const use of result.uses ?? []) {
-      if (!use.ok) continue;
-      if (use.kind === "money" || use.kind === "redPacket") {
-        ItemCooldowns.noteFixed(use.id);
-      } else if (use.kind === "drug") {
-        const good = getItem(use.id);
-        if (good && isDrug(good)) ItemCooldowns.noteDrug(use.id, good.cooldown);
-      }
-    }
+    // 全局冷却钟（#2055）：整批只占一道闸，成功就用配置时长起一次表；背包所有格子的倒计时照它刷新
+    if (result.usedCount > 0) ItemCooldowns.noteGlobal();
     return {
       used: result.usedCount,
       recoveredHp: result.recoveredHp,
@@ -205,6 +196,8 @@ export default class BagService {
     if (typeof data.hp === "number") role.hp = data.hp;
     if (typeof data.mp === "number") role.mp = data.mp;
     role.revision = result.revision;
+    // 全局冷却（#2055）：五种背包动作（穿脱 / 卸下 / 丢弃 / 整理 / 搬运）成功后都起表
+    ItemCooldowns.noteGlobal();
     return result;
   }
 
@@ -686,9 +679,8 @@ export default class BagService {
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
     RoleUIManager.refreshBag();
-    // 使用冷却钟起表（#2037）：时长 = 配置秒数 × 1000（与服务端闸同一换算），
-    // 背包格子的「置灰 + 倒计时」照它刷新；0 = 无冷却，note 内部会清掉旧表
-    ItemCooldowns.noteDrug(cell.id, good.cooldown);
+    // 全局冷却钟（#2055）：时长读快照 runtimeParams.itemUse，背包所有格子一起倒计时
+    ItemCooldowns.noteGlobal();
     return true;
   }
 
@@ -741,9 +733,8 @@ export default class BagService {
       currency: MONEY_CURRENCY_LABELS[currency] ?? "",
       balance: Number(result.balance ?? 0),
     });
-    // 使用冷却钟起表（#2037）：固定 1 秒（与服务端 MONEY_ITEM_COOLDOWN_MS 同源）；
-    // 手动连点的 1 秒闸服务端照判，这里只管背包格子的倒计时显示
-    ItemCooldowns.noteFixed(cell.id);
+    // 全局冷却钟（#2055）：时长读快照 runtimeParams.itemUse，与换装 / 丢弃等共用一道闸
+    ItemCooldowns.noteGlobal();
     return true;
   }
 
@@ -793,6 +784,7 @@ export default class BagService {
     });
     // 切图（服务端已写好 mapAt，进图门槛直接放行）；落点 = 目标图复活点
     MapTransition.changeOnMap(result.mapId as MapId, { x: Number(result.landingX), y: Number(result.landingY) });
+    ItemCooldowns.noteGlobal();
     return true;
   }
 
@@ -843,9 +835,8 @@ export default class BagService {
       granted: Number(result.bindGoldGranted ?? 0),
       recharge: role.rechargeTotal,
     });
-    // 使用冷却钟起表（#2037）：固定 1 秒（与服务端 RED_PACKET_COOLDOWN_MS 同源）；
-    // 手动连点的 1 秒闸服务端照判，这里只管背包格子的倒计时显示
-    ItemCooldowns.noteFixed(cell.id);
+    // 全局冷却钟（#2055）：时长读快照 runtimeParams.itemUse，与换装 / 丢弃等共用一道闸
+    ItemCooldowns.noteGlobal();
     return true;
   }
 
@@ -933,6 +924,7 @@ export default class BagService {
       from: Number(result.fromLevel ?? level),
       level: Number(result.toLevel ?? role.level),
     });
+    ItemCooldowns.noteGlobal();
     return true;
   }
 }

@@ -1740,6 +1740,8 @@ export interface RuntimeParamsRow {
   auto_battle: string;
   /** 帮会规则门槛（`GuildRuleParams` 的 JSON；服务端校验读它） */
   guild_rules: string;
+  /** 背包物品全局冷却（`ItemUseParams` 的 JSON；#2055，服务端判定 + 客户端倒计时共用） */
+  item_use: string;
   /** 怪物 AI 参数（`MonsterAiParams` 的 JSON；服务端权威 AI 每 tick 读它） */
   monster_ai: string;
   /** 位移校验参数（`MovementGuardParams` 的 JSON；#811，服务端消费、不下发客户端） */

@@ -69,6 +69,11 @@ export const RECOMMENDED_GUILD_RULE_PARAMS = {
   createCostBindGold: 100000,
 } as const;
 
+/** 背包物品全局冷却（`runtime_params.item_use` 列；服务端判定 + 客户端显示，#2055） */
+export const RECOMMENDED_ITEM_USE_PARAMS = {
+  cooldownMs: 1000,
+} as const;
+
 /** 怪物 AI 与脱战（`runtime_params.monster_ai` 列；服务端消费） */
 export const RECOMMENDED_MONSTER_AI_PARAMS = {
   attackInterval: 2000,
@@ -113,6 +118,7 @@ export const RECOMMENDED_RUNTIME_PARAMS = {
   drop: RECOMMENDED_DROP_PARAMS,
   autoBattle: RECOMMENDED_AUTO_BATTLE_PARAMS,
   guild: RECOMMENDED_GUILD_RULE_PARAMS,
+  itemUse: RECOMMENDED_ITEM_USE_PARAMS,
   monsterAi: RECOMMENDED_MONSTER_AI_PARAMS,
   movement: RECOMMENDED_MOVEMENT_GUARD_PARAMS,
   castRange: RECOMMENDED_CAST_RANGE_PARAMS,

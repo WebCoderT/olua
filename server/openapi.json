@@ -17249,6 +17249,53 @@
         ]
       }
     },
+    "/admin/runtime-params/item-use/reset": {
+      "post": {
+        "description": "把 `itemUse` 一组整体写回推荐值（1000 毫秒），其余列原样保留。服务端每次使用判定现读库、客户端下次进游戏拉快照，两边按同一份值生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminRuntimeParams.resetItemUse",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "还原后的背包物品全局冷却",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ItemUseParamsDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "还原背包物品全局冷却至推荐配置",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ItemUseParamsDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
     "/admin/runtime-params/monster-ai/reset": {
       "post": {
         "description": "把 `monsterAi` 一组整体写回推荐值（含牵引 600 / 回家 1.5 倍速 / 20 秒超时），其余六列原样保留。AI 每 tick 读一次库（1 秒 TTL），还原后 1 秒内生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
@@ -24297,7 +24344,7 @@
             "description": "今天已抽次数（不限抽时也回传，客户端不用特判）"
           },
           "items": {
-            "description": "物品清单（权重降序；概率是服务端按当前清单算好的）",
+            "description": "物品清单（按运营配置的展示顺序；概率是服务端按当前清单算好的）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LotteryItemViewDto"
@@ -38654,6 +38701,19 @@
           "createCostBindGold"
         ]
       },
+      "ItemUseParamsDto": {
+        "type": "object",
+        "properties": {
+          "cooldownMs": {
+            "type": "number",
+            "description": "背包物品全局冷却（毫秒）：任一受管动作（消耗品 / 换装 / 时装 / 丢弃 / 整理 / 搬运）成功后，所有受管动作一起冷却；0 = 不限制",
+            "example": 1000
+          }
+        },
+        "required": [
+          "cooldownMs"
+        ]
+      },
       "RuntimeParamsDto": {
         "type": "object",
         "properties": {
@@ -38681,6 +38741,14 @@
               }
             ]
           },
+          "itemUse": {
+            "description": "背包物品全局冷却（服务端判定 + 客户端倒计时共用）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemUseParamsDto"
+              }
+            ]
+          },
           "updatedAt": {
             "type": "number",
             "description": "最后修改时间（毫秒）",
@@ -38691,6 +38759,7 @@
           "drop",
           "autoBattle",
           "guild",
+          "itemUse",
           "updatedAt"
         ]
       },
@@ -39413,6 +39482,15 @@
           }
         }
       },
+      "UpdateItemUseParamsDto": {
+        "type": "object",
+        "properties": {
+          "cooldownMs": {
+            "type": "number",
+            "description": "背包物品全局冷却（毫秒，0 = 不限制）"
+          }
+        }
+      },
       "UpdateRuntimeParamsDto": {
         "type": "object",
         "properties": {
@@ -39437,6 +39515,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/UpdateGuildRuleParamsDto"
+              }
+            ]
+          },
+          "itemUse": {
+            "description": "背包物品全局冷却（只提交改动过的字段）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UpdateItemUseParamsDto"
               }
             ]
           },
@@ -39789,6 +39875,14 @@
               }
             ]
           },
+          "itemUse": {
+            "description": "背包物品全局冷却推荐值",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemUseParamsDto"
+              }
+            ]
+          },
           "monsterAi": {
             "description": "怪物 AI 参数推荐值",
             "allOf": [
@@ -39826,6 +39920,7 @@
           "drop",
           "autoBattle",
           "guild",
+          "itemUse",
           "monsterAi",
           "movement",
           "castRange",

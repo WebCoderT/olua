@@ -174,7 +174,7 @@ export default class BagGridView extends Node {
     this.cells.forEach((row, rowIndex) =>
       row.forEach((cell, colIndex) => {
         const bagCell = role?.bag[rowIndex]?.[colIndex] ?? null;
-        const remaining = bagCell ? ItemCooldowns.remainingOf(bagCell.id) : 0;
+        const remaining = bagCell ? ItemCooldowns.remainingOf() : 0;
         const icon = cell.children.find((child) => !!child.getComponent(Sprite))?.getComponent(Sprite) ?? null;
         const label = cell.getChildByName(GOOD_COOLDOWN_NODE_NAME)?.getComponent(Label);
         if (remaining > 0 && icon && label) {

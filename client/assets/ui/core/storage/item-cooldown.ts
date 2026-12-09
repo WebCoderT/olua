@@ -1,61 +1,50 @@
 /**
- * 物品使用冷却钟（#2037）：背包格子的冷却显示数据源
+ * 背包物品全局冷却钟（#2055）
  *
- * 表现与技能冷却（ShortcutKeySlot）同一套口径：冷却中图标置灰 + 居中倒计时（最多 2 位小数）。
- * 起表方式与技能不同：技能的冷却结束时刻由服务端三路下发（roleUpdate 冷却表 / settle-ok /
- * 拒绝帧 remainMs），物品的使用冷却没有权威下发通道，这里按「成功一次起一次表」记：
- * · 药品：时长读客户端配置 `Drug.cooldown`（秒 × 1000）—— 与服务端 `drugs.cooldown` 同一换算；
- * · 货币道具 / 红包：固定 1 秒 —— 与服务端 `MONEY_ITEM_COOLDOWN_MS` / `RED_PACKET_COOLDOWN_MS` 同源；
- * · 批量使用（bagUseBatch）按逐条回执回填（uses[].id / kind）。
+ * 所有受管动作（消耗品 / 换装 / 时装穿购 / 丢弃 / 整理 / 搬运）共用**一道**冷却，
+ * 时长唯一来源是服务端快照 `runtimeParams.itemUse.cooldownMs`（见 configs/itemUse），
+ * 不再按物品 id 分表、也不再读 `drugs.cooldown` / 固定 1 秒常量。
  *
- * 键是**物品 id**（不是格子）：同 id 的整堆共享一道冷却 —— 服务端冷却键（角色 + 物品 id）
- * 的物品段同口径。只在客户端本地记表，服务端拒绝（20030 / 20031 / 20045 冷却中）不改表：
- * 能被判「冷却中」说明之前有过一次成功起表，表上的剩余就是服务端正在判的那道冷却。
+ * 表现与技能冷却同一套：冷却中图标置灰 + 居中倒计时（BagGridView 每帧刷新）。
+ * 服务端拒绝（20048）不改表；本地只在成功之后起表。
  */
 
-/** 货币道具 / 红包的固定使用冷却（毫秒）：镜像服务端 MONEY_ITEM_COOLDOWN_MS / RED_PACKET_COOLDOWN_MS */
-export const FIXED_ITEM_USE_COOLDOWN_MS = 1000;
+import { itemUseCooldownMs } from "../../../configs/itemUse";
 
 /** 冷却倒计时标签的节点名（BagGridView 按名字找标签；item-parts.createGoodCooldownLabel 创建） */
 export const GOOD_COOLDOWN_NODE_NAME = "good_cooldown";
 
 export default class ItemCooldowns {
-  /** 物品 id → 冷却到点时刻（毫秒时间戳） */
-  private static until = new Map<string, number>();
+  /** 全局冷却到点时刻（毫秒时间戳）；0 = 没在冷却 */
+  private static until = 0;
 
-  /** 记一次成功使用：`cooldownMs` 毫秒内这个 id 显示冷却中（≤0 = 不起表并清掉旧表） */
-  static note(itemId: string, cooldownMs: number, now: number = Date.now()) {
-    if (cooldownMs > 0) this.until.set(itemId, now + cooldownMs);
-    else this.until.delete(itemId);
+  /** 用配置里的秒数起一次全局冷却（成功使用 / 换装 / 整理之后调）；0 = 不起表 */
+  static noteGlobal(now: number = Date.now()): void {
+    ItemCooldowns.note(itemUseCooldownMs(), now);
   }
 
-  /** 药品起表：时长 = 配置秒数 × 1000（未配置 / 0 = 无冷却，与服务端同一换算） */
-  static noteDrug(itemId: string, cooldownSeconds: number | undefined, now: number = Date.now()) {
-    ItemCooldowns.note(itemId, Math.max(0, Math.floor(Number(cooldownSeconds) || 0)) * 1000, now);
-  }
-
-  /** 货币道具 / 红包起表：固定 1 秒 */
-  static noteFixed(itemId: string, now: number = Date.now()) {
-    ItemCooldowns.note(itemId, FIXED_ITEM_USE_COOLDOWN_MS, now);
+  /** 用显式毫秒起表（低层入口；测试与「服务端回执带 cooldownMs」用） */
+  static note(cooldownMs: number, now: number = Date.now()): void {
+    const ms = Math.max(0, Math.floor(Number(cooldownMs) || 0));
+    ItemCooldowns.until = ms > 0 ? now + ms : 0;
   }
 
   /**
    * 剩余冷却毫秒（≤0 = 没在冷却）
-   * 到期的条目顺手清掉：Map 不做整体清理，靠读时淘汰防无界增长
+   * 到点顺手清掉，避免留一个永远过期的数字。
    */
-  static remainingOf(itemId: string, now: number = Date.now()): number {
-    const until = this.until.get(itemId);
-    if (until === undefined) return 0;
-    const remaining = until - now;
+  static remainingOf(now: number = Date.now()): number {
+    if (ItemCooldowns.until <= 0) return 0;
+    const remaining = ItemCooldowns.until - now;
     if (remaining <= 0) {
-      this.until.delete(itemId);
+      ItemCooldowns.until = 0;
       return 0;
     }
     return remaining;
   }
 
   /** 清表（换角色时调用：服务端冷却键带角色段，旧角色的表对新角色没有意义） */
-  static clear() {
-    this.until.clear();
+  static clear(): void {
+    ItemCooldowns.until = 0;
   }
 }

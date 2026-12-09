@@ -606,7 +606,7 @@ export type LotteryPoolView = {
    */
   drawnToday: number;
   /**
-   * 物品清单（权重降序；概率是服务端按当前清单算好的）
+   * 物品清单（按运营配置的展示顺序；概率是服务端按当前清单算好的）
    */
   items: LotteryItemView[];
 };
@@ -9789,6 +9789,13 @@ export type GuildRuleParams = {
   createCostBindGold: number;
 };
 
+export type ItemUseParams = {
+  /**
+   * 背包物品全局冷却（毫秒）：任一受管动作（消耗品 / 换装 / 时装 / 丢弃 / 整理 / 搬运）成功后，所有受管动作一起冷却；0 = 不限制
+   */
+  cooldownMs: number;
+};
+
 export type RuntimeParams = {
   /**
    * 掉落物手感参数（服务端只下发，不消费）
@@ -9802,6 +9809,10 @@ export type RuntimeParams = {
    * 帮会规则门槛（服务端校验读它）
    */
   guild: GuildRuleParams;
+  /**
+   * 背包物品全局冷却（服务端判定 + 客户端倒计时共用）
+   */
+  itemUse: ItemUseParams;
   /**
    * 最后修改时间（毫秒）
    */
@@ -10248,6 +10259,13 @@ export type UpdateGuildRuleParams = {
   createCostBindGold?: number;
 };
 
+export type UpdateItemUseParams = {
+  /**
+   * 背包物品全局冷却（毫秒，0 = 不限制）
+   */
+  cooldownMs?: number;
+};
+
 export type UpdateRuntimeParams = {
   /**
    * 掉落物手感参数（只提交改动过的字段）
@@ -10261,6 +10279,10 @@ export type UpdateRuntimeParams = {
    * 帮会规则门槛（只提交改动过的字段）
    */
   guild?: UpdateGuildRuleParams;
+  /**
+   * 背包物品全局冷却（只提交改动过的字段）
+   */
+  itemUse?: UpdateItemUseParams;
   /**
    * 修改备注（写进审计日志的上下文，便于追溯「为什么改」）
    */
@@ -10488,6 +10510,10 @@ export type RecommendedRuntimeParams = {
    * 帮会规则推荐值
    */
   guild: GuildRuleParams;
+  /**
+   * 背包物品全局冷却推荐值
+   */
+  itemUse: ItemUseParams;
   /**
    * 怪物 AI 参数推荐值
    */

@@ -6,6 +6,7 @@ import {
   CastRangeParams,
   DropRuntimeParams,
   GuildRuleParams,
+  ItemUseParams,
   MonsterAiRuntimeParams,
   MovementGuardParams,
   RUNTIME_PARAM_KEYS,
@@ -17,6 +18,7 @@ import {
   RECOMMENDED_CAST_RANGE_PARAMS,
   RECOMMENDED_DROP_PARAMS,
   RECOMMENDED_GUILD_RULE_PARAMS,
+  RECOMMENDED_ITEM_USE_PARAMS,
   RECOMMENDED_MONSTER_AI_PARAMS,
   RECOMMENDED_MOVEMENT_GUARD_PARAMS,
   RECOMMENDED_RUNTIME_PARAMS,
@@ -83,6 +85,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
     dto.drop = effective.drop as unknown as DropRuntimeParamsDto;
     dto.autoBattle = effective.autoBattle as unknown as RuntimeParamsDto["autoBattle"];
     dto.guild = effective.guild as unknown as RuntimeParamsDto["guild"];
+    dto.itemUse = effective.itemUse as unknown as RuntimeParamsDto["itemUse"];
     dto.updatedAt = row?.updated_at ?? 0;
     return dto;
   }
@@ -107,6 +110,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
       drop: { ...current.drop, ...definedOnly(dto.drop) } as DropRuntimeParams,
       autoBattle: { ...current.autoBattle, ...definedOnly(dto.autoBattle) } as AutoBattleParams,
       guild: { ...current.guild, ...definedOnly(dto.guild) } as GuildRuleParams,
+      itemUse: { ...current.itemUse, ...definedOnly(dto.itemUse) } as ItemUseParams,
     };
     // 跨字段：帮会名最短不能超过最长（DTO 只管单字段上下限，管不了这两个的大小关系）
     if (next.guild.nameMin > next.guild.nameMax) {
@@ -121,6 +125,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
       drop_params: JSON.stringify(next.drop),
       auto_battle: JSON.stringify(next.autoBattle),
       guild_rules: JSON.stringify(next.guild),
+      item_use: JSON.stringify(next.itemUse),
       // 怪物 AI 不在这套 DTO 里（它归怪物域，没有管理端页面）—— 原样保留，
       // 否则「改掉落参数」会顺手把这一列写成 '{}'（`update` 是整行 UPDATE）
       monster_ai: existing?.monster_ai ?? "{}",
@@ -176,6 +181,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
       drop_params: existing?.drop_params ?? "{}",
       auto_battle: existing?.auto_battle ?? "{}",
       guild_rules: existing?.guild_rules ?? "{}",
+      item_use: existing?.item_use ?? '{"cooldownMs":1000}',
       monster_ai: JSON.stringify(next),
       // 位移校验那一列原样写回（同一条整行 UPDATE 的纪律）
       movement: existing?.movement ?? "{}",
@@ -217,6 +223,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
       drop_params: existing?.drop_params ?? "{}",
       auto_battle: existing?.auto_battle ?? "{}",
       guild_rules: existing?.guild_rules ?? "{}",
+      item_use: existing?.item_use ?? '{"cooldownMs":1000}',
       monster_ai: existing?.monster_ai ?? "{}",
       movement: JSON.stringify(next),
       cast_range: existing?.cast_range ?? "{}",
@@ -256,6 +263,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
       drop_params: existing?.drop_params ?? "{}",
       auto_battle: existing?.auto_battle ?? "{}",
       guild_rules: existing?.guild_rules ?? "{}",
+      item_use: existing?.item_use ?? '{"cooldownMs":1000}',
       monster_ai: existing?.monster_ai ?? "{}",
       movement: existing?.movement ?? "{}",
       cast_range: JSON.stringify(next),
@@ -300,6 +308,12 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
     return this.parseGroupByKey("guild_rules") as unknown as GuildRuleParams;
   }
 
+  /** 一键还原背包物品全局冷却到推荐值（#2055；1 秒） */
+  resetItemUse(): ItemUseParams {
+    this.writeColumn("item_use", RECOMMENDED_ITEM_USE_PARAMS);
+    return this.parseGroupByKey("item_use") as unknown as ItemUseParams;
+  }
+
   /** 一键还原怪物 AI 参数到推荐值（#1185；补齐牵引 600 / 1.5 倍速 / 20 秒超时） */
   resetMonsterAi(): MonsterAiRuntimeParams {
     this.writeColumn("monster_ai", RECOMMENDED_MONSTER_AI_PARAMS);
@@ -336,6 +350,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
       drop_params: existing?.drop_params ?? "{}",
       auto_battle: existing?.auto_battle ?? "{}",
       guild_rules: existing?.guild_rules ?? "{}",
+      item_use: existing?.item_use ?? '{"cooldownMs":1000}',
       monster_ai: existing?.monster_ai ?? "{}",
       movement: existing?.movement ?? "{}",
       cast_range: existing?.cast_range ?? "{}",
@@ -347,6 +362,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
       drop_params: next.drop_params,
       auto_battle: next.auto_battle,
       guild_rules: next.guild_rules,
+      item_use: next.item_use,
       monster_ai: next.monster_ai,
       movement: next.movement,
       cast_range: next.cast_range,
@@ -389,6 +405,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
       drop_params: existing?.drop_params ?? "{}",
       auto_battle: existing?.auto_battle ?? "{}",
       guild_rules: existing?.guild_rules ?? "{}",
+      item_use: existing?.item_use ?? '{"cooldownMs":1000}',
       monster_ai: existing?.monster_ai ?? "{}",
       movement: existing?.movement ?? "{}",
       cast_range: existing?.cast_range ?? "{}",
@@ -399,18 +416,27 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
     return this.aoi();
   }
 
-  /** 三列 JSON → 生效值（坏 JSON 当空对象；缺键就是缺键，不补默认值） */
+  /** 四列 JSON → 生效值（坏 JSON 当空对象；缺键就是缺键，不补默认值） */
   private parseAll(row: RuntimeParamsRow | undefined): RuntimeParams {
     return {
       drop: parseGroup(row?.drop_params) as unknown as DropRuntimeParams,
       autoBattle: parseGroup(row?.auto_battle) as unknown as AutoBattleParams,
       guild: parseGroup(row?.guild_rules) as unknown as GuildRuleParams,
+      itemUse: parseGroup(row?.item_use) as unknown as ItemUseParams,
     };
   }
 }
 
-/** `runtime_params` 单行的七个 JSON 列名（`writeColumn` 的判据：拼错在类型层就红） */
-type RuntimeParamsColumn = "drop_params" | "auto_battle" | "guild_rules" | "monster_ai" | "movement" | "cast_range" | "aoi";
+/** `runtime_params` 单行的八个 JSON 列名（`writeColumn` 的判据：拼错在类型层就红） */
+type RuntimeParamsColumn =
+  | "drop_params"
+  | "auto_battle"
+  | "guild_rules"
+  | "item_use"
+  | "monster_ai"
+  | "movement"
+  | "cast_range"
+  | "aoi";
 
 /** 去掉值为 undefined 的键（见 `update` 里的说明：DTO 实例的空字段会覆盖现值） */
 function definedOnly<T extends object>(value: T | undefined): Partial<T> {

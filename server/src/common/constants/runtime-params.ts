@@ -135,11 +135,23 @@ export interface GuildRuleParams {
   createCostBindGold: number;
 }
 
-/** 三组一起下发（快照 `runtimeParams` 段就是它的形状） */
+/**
+ * 背包物品使用参数（#2055，`runtime_params.item_use` 列）
+ *
+ * 与旧的单品冷却不同：这是**全局共用的一道闸** —— 任一受管动作成功后，所有受管动作
+ * 一起冷却。客户端也消费它（背包格子倒计时），所以这一组随快照下发。
+ */
+export interface ItemUseParams {
+  /** 全局物品冷却（毫秒）：0 = 不限制；默认 1000 */
+  cooldownMs: number;
+}
+
+/** 四组一起下发（快照 `runtimeParams` 段就是它的形状） */
 export interface RuntimeParams {
   drop: DropRuntimeParams;
   autoBattle: AutoBattleParams;
   guild: GuildRuleParams;
+  itemUse: ItemUseParams;
 }
 
 /**
@@ -327,4 +339,5 @@ export const RUNTIME_PARAM_KEYS: Record<keyof RuntimeParams, string[]> = {
     "dashSnapRadius",
   ],
   guild: ["nameMin", "nameMax", "noticeMax", "applicationMessageMax", "createLevelMin", "createCostBindGold"],
+  itemUse: ["cooldownMs"],
 };
