@@ -176,6 +176,7 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/BagDialog.ts", // 飘字反馈
   "client/assets/ui/components/dialogs/ChatDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/ConfirmDialog.ts", // 外壳/摆位/飘字
+  "client/assets/ui/components/dialogs/ContextMenu.ts", // 右键菜单：9 项静态骨架全在 prefab，控制器只剩按锚点摆位（同 HoverTipDialog）
   "client/assets/ui/components/dialogs/DeathDialog.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/DialogFrameBase.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/FashionDialog.ts", // 按数据生成列表行/卡
