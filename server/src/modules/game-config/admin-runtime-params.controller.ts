@@ -11,6 +11,7 @@ import {
   CastRangeParamsDto,
   DropRuntimeParamsDto,
   GuildRuleParamsDto,
+  ItemUseParamsDto,
   MonsterAiParamsDto,
   MovementGuardParamsDto,
   RecommendedRuntimeParamsDto,
@@ -274,6 +275,21 @@ export class AdminRuntimeParamsController {
   @ApiDataResponse(GuildRuleParamsDto, { description: "还原后的帮会规则" })
   resetGuild(): GuildRuleParamsDto {
     return this.runtimeParamsService.resetGuild() as unknown as GuildRuleParamsDto;
+  }
+
+  @Post("item-use/reset")
+  @AuditTarget("runtimeParams")
+  @ApiAdminDoc({
+    operationId: "adminRuntimeParams.resetItemUse",
+    summary: "还原背包物品全局冷却至推荐配置",
+    description:
+      "把 `itemUse` 一组整体写回推荐值（1000 毫秒），其余列原样保留。" +
+      "服务端每次使用判定现读库、客户端下次进游戏拉快照，两边按同一份值生效。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiDataResponse(ItemUseParamsDto, { description: "还原后的背包物品全局冷却" })
+  resetItemUse(): ItemUseParamsDto {
+    return this.runtimeParamsService.resetItemUse() as unknown as ItemUseParamsDto;
   }
 
   @Post("monster-ai/reset")

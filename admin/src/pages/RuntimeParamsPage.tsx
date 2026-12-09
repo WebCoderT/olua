@@ -12,6 +12,7 @@ import type {
   UpdateCastRangeParams,
   UpdateDropRuntimeParams,
   UpdateGuildRuleParams,
+  UpdateItemUseParams,
   UpdateMonsterAiParams,
   UpdateMovementGuardParams,
 } from "../api";
@@ -213,6 +214,11 @@ export function RuntimeParamsPage() {
       confirm: "把帮会规则 6 个字段整体写回推荐值（含建帮门槛 10 级 / 100000 绑定元宝），当前的自定义值会被覆盖；其余模块不受影响。",
       toast: "帮会规则已还原为推荐配置（下次建帮 / 改公告即按推荐值校验）",
     },
+    itemUse: {
+      title: "还原背包物品冷却",
+      confirm: "把背包物品全局冷却写回推荐值（1 秒），当前的自定义值会被覆盖；其余模块不受影响。",
+      toast: "背包物品冷却已还原为推荐配置（服务端判定即时生效，客户端下次进游戏拉快照）",
+    },
     monsterAi: {
       title: "还原怪物 AI 参数",
       confirm: "把怪物 AI 11 个字段整体写回推荐值（含牵引半径 600 / 回家 1.5 倍速 / 20 秒超时），当前的自定义值会被覆盖；其余模块不受影响。",
@@ -240,6 +246,7 @@ export function RuntimeParamsPage() {
     drop: () => runtimeParamsApi.resetDrop(),
     autoBattle: () => runtimeParamsApi.resetAutoBattle(),
     guild: () => runtimeParamsApi.resetGuild(),
+    itemUse: () => runtimeParamsApi.resetItemUse(),
     monsterAi: () => runtimeParamsApi.resetMonsterAi(),
     movement: () => runtimeParamsApi.resetMovement(),
     castRange: () => runtimeParamsApi.resetCastRange(),
@@ -270,7 +277,7 @@ export function RuntimeParamsPage() {
     ) : null;
 
   /** 数值字段的 hint 追加推荐值（「掉落存活时长至少 10 秒…；推荐 180000」） */
-  const hintWith = (module: "drop" | "autoBattle" | "guild" | "monsterAi" | "movement" | "castRange" | "aoi", field: FieldSpec): string => {
+  const hintWith = (module: "drop" | "autoBattle" | "guild" | "itemUse" | "monsterAi" | "movement" | "castRange" | "aoi", field: FieldSpec): string => {
     if (!recommended) return field.hint;
     const value = (recommended[module] as unknown as Record<string, unknown>)[field.key];
     return value === undefined ? field.hint : `${field.hint}；推荐 ${formatRecValue(value)}`;
@@ -469,6 +476,40 @@ export function RuntimeParamsPage() {
               </Field>
             ))}
             {guildInvalid ? <p className="text-xs text-warn">最短字数不能大于最长字数，先改回来再保存。</p> : null}
+          </div>
+        ) : null}
+      </Card>
+
+      <Card
+        title="背包物品冷却（全局）"
+        actions={
+          loading ? (
+            <Spinner />
+          ) : canWrite ? (
+            <>
+              {resetButton("itemUse")}
+              <Button disabled={!draft || saving !== null} loading={saving === "itemUse"} onClick={() => void save("itemUse")}>
+                保存物品冷却
+              </Button>
+            </>
+          ) : null
+        }
+        description="所有背包使用动作共用这一道闸：消耗品、换装、时装穿购、丢弃、整理、搬运。服务端判定即时生效，客户端下次进游戏拉配置快照后显示同一份倒计时。"
+      >
+        {draft ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {ITEM_USE_FIELDS.map((field) => (
+              <Field key={field.key} label={field.label} hint={hintWith("itemUse", field)}>
+                <Input
+                  type="number"
+                  min={0}
+                  step={100}
+                  value={draft.itemUse[field.key] ?? ""}
+                  disabled={!canWrite}
+                  onChange={(event) => setField("itemUse", field.key, event.target.value)}
+                />
+              </Field>
+            ))}
           </div>
         ) : null}
       </Card>
@@ -682,13 +723,18 @@ export function RuntimeParamsPage() {
 
 //#region 字段描述（顺序即页面上的顺序）
 
-type GroupKey = "drop" | "autoBattle" | "guild";
+type GroupKey = "drop" | "autoBattle" | "guild" | "itemUse";
 
-/** 可单独还原的模块名（与服务端七条 reset 路由一一对应；顺序即页面卡片顺序） */
-type ModuleKey = "drop" | "autoBattle" | "guild" | "monsterAi" | "movement" | "castRange" | "aoi";
+/** 可单独还原的模块名（与服务端八条 reset 路由一一对应；顺序即页面卡片顺序） */
+type ModuleKey = "drop" | "autoBattle" | "guild" | "itemUse" | "monsterAi" | "movement" | "castRange" | "aoi";
 
-/** 草稿：三组都是「键 → 字符串」（`moveByRun` 也按字符串存 "true"/"false"，统一走一个编辑器） */
-type Draft = { drop: Record<string, string>; autoBattle: Record<string, string>; guild: Record<string, string> };
+/** 草稿：四组都是「键 → 字符串」（`moveByRun` 也按字符串存 "true"/"false"，统一走一个编辑器） */
+type Draft = {
+  drop: Record<string, string>;
+  autoBattle: Record<string, string>;
+  guild: Record<string, string>;
+  itemUse: Record<string, string>;
+};
 
 interface FieldSpec {
   key: string;
@@ -729,6 +775,14 @@ const AUTO_FIELDS: FieldSpec[] = [
   { key: "arriveTolerance", label: "点击寻路到达半径（像素）", hint: "进入半径即视为到达" },
   { key: "teleportSnapRadius", label: "传送落点吸附（格）", hint: "落点周围找可站立位置" },
   { key: "dashSnapRadius", label: "突进落点吸附（像素）", hint: "突进距离远，范围更大" },
+];
+
+const ITEM_USE_FIELDS: FieldSpec[] = [
+  {
+    key: "cooldownMs",
+    label: "物品冷却（毫秒）",
+    hint: "所有背包使用动作共用：药品 / 货币道具 / 卷轴 / 回城石 / 红包、穿脱装备、时装穿购、丢弃 / 整理 / 搬运；0 = 不限制",
+  },
 ];
 
 const GUILD_FIELDS: FieldSpec[] = [
@@ -828,6 +882,9 @@ function toDraft(row: RuntimeParams): Draft {
       createLevelMin: String(row.guild.createLevelMin ?? 0),
       createCostBindGold: String(row.guild.createCostBindGold ?? 0),
     },
+    itemUse: {
+      cooldownMs: String(row.itemUse?.cooldownMs ?? 1000),
+    },
   };
 }
 
@@ -844,6 +901,7 @@ function buildPayload(
   | { drop: UpdateDropRuntimeParams }
   | { autoBattle: UpdateAutoBattleParams }
   | { guild: UpdateGuildRuleParams }
+  | { itemUse: UpdateItemUseParams }
   | null {
   const num = (key: string): number | null => {
     const raw = values[key];
@@ -888,6 +946,10 @@ function buildPayload(
         fullScreenPickup: values.fullScreenPickup === "true",
       },
     };
+  }
+  if (group === "itemUse") {
+    const cooldownMs = num("cooldownMs");
+    return cooldownMs === null ? null : { itemUse: { cooldownMs } };
   }
   if (group === "guild") {
     const nameMin = num("nameMin");

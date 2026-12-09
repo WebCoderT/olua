@@ -1014,6 +1014,14 @@ export const BizCode = {
   LOTTERY_POOL_UNAVAILABLE: 20046,
   /** 今日在该奖池的抽奖次数已用完（`daily_limit` 配了限抽且抽满） */
   LOTTERY_DAILY_FULL: 20047,
+  /**
+   * 背包物品全局冷却中（#2055）
+   *
+   * 所有受管动作（消耗品 / 换装 / 时装 / 丢弃 / 整理 / 搬运）共用同一道闸：
+   * 任意一次成功之后，冷却期内再做任何受管动作都以此码拒绝，不再按物品 id 分冷却。
+   * `details` 带 `remainingMs` / `cooldownMs`，与药品旧冷却回执同形。
+   */
+  ITEM_GLOBAL_COOLING: 20048,
   //#endregion
 
   //#region 贵族真关联（#1957）
