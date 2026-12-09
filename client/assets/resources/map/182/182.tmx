@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="110" height="98" tilewidth="48" tileheight="32" infinite="0" nextlayerid="7" nextobjectid="1">
+ <imagelayer id="1" name="ground" offsetx="0" offsety="0"><image source="182_p00.jpg" width="2048" height="2048"/></imagelayer>
+ <imagelayer id="2" name="ground_p01" offsetx="2048" offsety="0"><image source="182_p01.jpg" width="2048" height="2048"/></imagelayer>
+ <imagelayer id="3" name="ground_p02" offsetx="4096" offsety="0"><image source="182_p02.jpg" width="1184" height="2048"/></imagelayer>
+ <imagelayer id="4" name="ground_p03" offsetx="0" offsety="2048"><image source="182_p03.jpg" width="2048" height="1088"/></imagelayer>
+ <imagelayer id="5" name="ground_p04" offsetx="2048" offsety="2048"><image source="182_p04.jpg" width="2048" height="1088"/></imagelayer>
+ <imagelayer id="6" name="ground_p05" offsetx="4096" offsety="2048"><image source="182_p05.jpg" width="1184" height="1088"/></imagelayer>
+</map>

@@ -4,8 +4,8 @@
  * **节点摆位与连线不再在这里**（#1470）：管理端「世界地图」编辑器把图摆上画布、
  * 图与图之间连线，经快照 `worldMapNodes` / `worldMapEdges` 下发（`configs/game-config`
  * 的运行时表），客户端弹窗照画 —— 没摆的图不进世界地图，两段全空就是空画布。
- * **域块色带 / 域名标注 / 右栏写死域卡也已退役**（#1478）：运营配什么画什么，
- * 不再叠旧装饰；右栏卡片改为组件按快照推导（每张安全图一张城卡 + 野外/Boss 聚合卡）。
+ * **域块色带 / 域名标注 / 右栏域卡已整体退役**（#1478 → 稿 27 新版）：运营配什么画什么；
+ * 弹窗只留一张铺满的世界地图 + 左上标题 + 右下角图例 + 底部详情横条（点节点出名称/等级）。
  *
  * **地图名不在这里** —— 名字与等级的真相是服务端 maps 表（配置快照下发，
  * 运营在管理端改），运行时经 mapLabelOf / mapLevel 取。
@@ -38,10 +38,17 @@ export function toAreaPoint(x: number, y: number): Vec2 {
 export const worldMapLayout = {
   name: "world_map_dialog",
   title: "世界地图",
-  /** 弹窗 1000×700：左地图区 760×560（稿坐标原尺寸）+ 右栏 192，左右留白 16 */
+  /** 弹窗 960×600；地图区铺满（左右各留白 16），下方一条横贯通详情条（稿 27 删右栏后的新版） */
   size: new Size(960, 600),
-  mapArea: { name: "world_map_area", position: new Vec2(-127, -13), size: new Size(672, 514) },
-  side: { name: "world_map_side", position: new Vec2(345, -13), size: new Size(236, 514) },
+  mapArea: { name: "world_map_area", position: new Vec2(0, -13), size: new Size(928, 514) },
+  /** 左上标题（主标题 + 副标题；稿 27 的「山河万里图 / 九州分野」） */
+  mapTitle: {
+    main: "山河万里图", sub: "九州分野",
+    mainPos: new Vec2(-362, 220), subPos: new Vec2(-362, 201),
+    mainSize: new Size(180, 22), subSize: new Size(180, 14),
+  },
+  /** 右下角图例（主城 / 野外 / 高段 / 步行链路） */
+  legend: { position: new Vec2(313, -250), itemWidth: 74, dotSize: 7, routeWidth: 10, routeHeight: 2 },
 
   /**
    * 连线样式（#1470）：实线照画、虚线用 dash/gap 断续；线色与宽度实/虚共用。
@@ -66,9 +73,7 @@ export const worldMapLayout = {
     fieldRadius: 3, cityRadius: 6, glowRadius: 14,
     /** 高段分界（≥ 此等级节点转朱红；#1423 三段域的「西南段」起点） */
     highLevel: 55,
-    /** 域卡底色（城卡微金底 / 域卡素黑底）与「你在」条底色 */
-    zoneCardCityFill: new Color(194, 146, 69, 30),
-    zoneCardFill: new Color(0, 0, 0, 62),
+    /** 底部详情横条底色（生成器快照对应项） */
     hereFill: new Color(0, 0, 0, 76),
     fieldColor: new Color(237, 226, 204, 128),
     fieldLowColor: new Color(237, 226, 204, 87),
@@ -81,29 +86,19 @@ export const worldMapLayout = {
     selectedColor: T.gold[4],
   },
 
-  /** 右栏卡片样式（#1478 起卡片内容按快照推导：每张安全图一张城卡 + 野外/Boss 聚合卡） */
-  sideCard: {
-    size: new Size(236, 66), gap: 8,
-    titleSize: new Size(212, 16), titleFontSize: T.fontSize.f12, titleColor: T.gold[4],
-    descSize: new Size(212, 26), descFontSize: 9, descColor: T.text[3],
-    countSize: new Size(212, 12), countFontSize: 9, countColor: T.text[2],
-  },
-  here: { size: new Size(236, 44), fontSize: T.fontSize.f11, color: T.text[2], nameColor: T.gold[4],
-          goText: "步行前往", goSize: new Size(60, 24), goFontSize: 10 },
+  /** 底部详情横条（贯穿地图宽度；点节点后显示名称 / 等级 / 锁定提示） */
+  here: { size: new Size(928, 40), position: new Vec2(0, -281),
+          fontSize: T.fontSize.f11, color: T.text[2], nameColor: T.gold[4],
+          goText: "步行前往", goSize: new Size(90, 26), goFontSize: 10 },
 
-  /** 节点详情（点节点后显示在右栏底部条） */
+  /** 节点详情（点节点后显示在底部详情横条） */
   texts: {
     herePrefix: "你在",
     lockedTip: "需 {level} 级进入",
     walkTip: "沿链路步行前往",
     previewText: "本图预览",
-    /** 城卡计数固定文案（UI 文案不是数据；野外 / Boss 卡的计数由组件按快照统计） */
-    cityCardCount: "主城 · 步行枢纽",
-    /** 聚合卡标题（野外 / Boss 各一张，计数为 0 不画） */
-    fieldCardTitle: "野外",
-    bossCardTitle: "Boss",
-    /** 聚合卡等级行（{min} / {max} 由快照等级代入；区间内 min === max 时只显示一个） */
-    levelRange: "Lv.{min} ~ {max}",
+    /** 右下角图例四项的文案（稿 27） */
+    legendCity: "主城", legendField: "野外", legendHigh: "高段 55+", legendRoute: "步行链路",
     /** 节点大字显示时从快照 label 剥掉的类型后缀（label 形如「洛阳(主城)」） */
     stripSuffixes: ["(主城)", "(新手村)", "(中立区)"],
   },
@@ -115,31 +110,29 @@ export const worldMapLayout = {
  * 与 `configs/character.ts` 的 roleInfoDialogPrefab / `DialogFrame.ts` 的 dialogFramePrefab 同一套做法：prefab 里的固定节点名登记在这里，
  * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
  *
- * 组件引用（地图区 / 右栏 / 「你在」条 / 两张卡模板）**不走名字查找**，而是 prefab 序列化的
- * @property；这里只登记 WorldMapBody 填卡片时不得不按名字找的那几处，以及纯结构标记。
+ * 组件引用（地图区 / 底部详情横条 / 两段文案）**不走名字查找**，而是 prefab 序列化的
+ * @property；标题与图例是纯静态件，只在生成器和守点里按名字核结构。
  */
 export const worldMapDialogPrefab = {
   nodes: {
     /** 地图区容器（连线 / 图节点 / 选中圈画在它下面） */
     mapArea: "world_map_area",
-    /** 右栏容器 */
-    side: "world_map_side",
-    /** 底部「你在 X」条 */
+    /** 底部详情横条（贯穿地图宽度） */
     hereBar: "world_map_here",
-    /** 「你在 X」正文 */
+    /** 详情正文 */
     hereLabel: "here_label",
-    /** 「你在 X」右侧动作文字 */
+    /** 详情右侧动作文字 */
     hereGo: "here_go",
-    /** 城卡模板（inactive） */
-    cityCard: "zone_card_city",
-    /** 野外 / Boss 聚合卡模板（inactive） */
-    fieldCard: "zone_card",
-    /** 运行时克隆出来的卡片名前缀（`zone_card_<title>`） */
-    zoneCard: "zone_card",
-    /** 卡片内三段文案（模板克隆后按名字取） */
-    cardTitle: "title",
-    cardDesc: "desc",
-    cardCount: "count",
+    /** 左上标题（主 / 副两行） */
+    titleMain: "map_title",
+    titleSub: "map_title_sub",
+    /** 右下角图例容器 */
+    legend: "map_legend",
+    /** 图例四项（色点 + 文案） */
+    legendCity: "legend_city",
+    legendField: "legend_field",
+    legendHigh: "legend_high",
+    legendRoute: "legend_route",
   },
 };
 

@@ -528,6 +528,10 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
         <div class="slot slot--q3 slot--cd"><span style="font-size:18px;color:var(--q-rare)">火</span><span class="slot-cd">2.4</span></div>
         <div class="slot slot--q2"><span style="font-size:18px;color:var(--q-fine)">斩</span><span class="slot-key">1</span></div>
       </div>
+      <div class="stack" style="padding-top:16px">
+        <div class="slot slot--lg slot--q5"><span class="glyph">刃</span><span class="slot-corner slot-corner--gold">奖</span></div>
+        <span class="tiny dim">96 大格（--lg）＋金「奖」角标（--gold）：抽奖左栏的大奖陈列 / 单件特写</span>
+      </div>
     </div>
     <div class="box">
       <div class="box-t">行内图标 44 / 38 + 悬停物品速览</div>
@@ -549,6 +553,10 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       <tr><td>键位 / 换装</td><td>.slot-key / .slot-corner</td><td>快捷键序号 / 绿点「换」</td></tr>
       <tr><td>数量</td><td>.slot-num</td><td>右下 ×N</td></tr>
       <tr><td>行内图标</td><td>.ibox / .ibox--sm</td><td>44 标准 / 38 小；品质类与 slot 通用</td></tr>
+      <tr><td>大格</td><td>.slot--lg</td><td>96 档（大奖陈列 / 单件特写），字形 30；品质类与 slot 通用</td></tr>
+      <tr><td>大奖角标</td><td>.slot-corner--gold</td><td>金底圆标「奖」，与换装绿点角标同尺寸</td></tr>
+      <tr><td>奖品格</td><td>.lot-cell / .lot-cell--grand + .lot-nm / .lot-ch</td><td>抽奖奖池的陈列单元：48 格 + 单行名 + 概率行；一行 5 格、20 格一页，行高锁死保证 4 行排满</td></tr>
+      <tr><td>品质字形色</td><td>.slot--qN .glyph</td><td>格内字形自动取品质色，页面不必再写内联 color</td></tr>
       <tr><td>速览</td><td>.ibox .ipop / .slot .ipop</td><td>悬停弹物品卡：nm/tp/at/tip 四段全可拆</td></tr>
     </table>
   </section>
@@ -676,6 +684,27 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       </div>
     </div>
     <div class="box">
+      <div class="box-t">奖品格（抽奖 28 / 结果 37）：普通 / 大奖 / 长名省略</div>
+      <div class="stack" style="align-items:flex-start;gap:22px">
+        <div class="lot-cell" style="width:72px">
+          <div class="slot slot--sm slot--q2"><span class="glyph">石</span><span class="slot-num">×2</span></div>
+          <div class="lot-nm">强化石</div>
+          <div class="lot-ch">概率 <b>12.0%</b></div>
+        </div>
+        <div class="lot-cell lot-cell--grand" style="width:72px">
+          <div class="slot slot--sm slot--q5"><span class="glyph">刃</span><span class="slot-num">×1</span><span class="slot-corner slot-corner--gold">奖</span></div>
+          <div class="lot-nm">屠龙裂空</div>
+          <div class="lot-ch">概率 <b>0.5%</b></div>
+        </div>
+        <div class="lot-cell" style="width:72px">
+          <div class="slot slot--sm slot--q4"><span class="glyph">刃</span><span class="slot-num">×1</span></div>
+          <div class="lot-nm">诅咒 · 屠龙裂空之刃完全体</div>
+          <div class="lot-ch">概率 <b>1.5%</b></div>
+        </div>
+        <span class="tiny dim">48 格 + 单行名 + 概率行；名字超宽单行省略 · 大奖格金框金名金角标 · 结果页不显示概率行</span>
+      </div>
+    </div>
+    <div class="box">
       <div class="box-t">地图画布 / 地图图例 / 区域卡</div>
       <div class="stack" style="align-items:flex-start;gap:18px">
         <div class="map-canvas" style="width:300px;height:170px">
@@ -724,7 +753,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       <tr><td>区块标题 / 提示行 / 差值</td><td>.section-title / .notice-row(--warn) / .diff(--up/--down/--flat)</td><td>面板内分区 / 说明一行 / 较生效档 ±N</td></tr>
       <tr><td>地图画布</td><td>.map-canvas（.grid/.zone/.lbl/.road/.hint/.pt 系列/.vign）</td><td>底 + 网格 + 点位 + 路线 + 底部提示</td></tr>
       <tr><td>HUD 活动条 / 功能按钮条</td><td>.act-strip / .act-strip-t / .act-tile(--hot/--lock) / .map-rail</td><td>小地图上方平铺一行（无面板壳，两端与地图对齐，logo 22~24 + 名称横排）；功能按钮一行 5 颗 58×24（<b>不复用 .acts</b>：那是 09-mail 条内工具组）</td></tr>
-      <tr><td>地图图例 / 区域卡</td><td>.legend(.lg-*) / .domcard(--on)</td><td>色点说明 / 世界地图右栏域卡</td></tr>
+      <tr><td>地图图例 / 区域卡</td><td>.legend(.lg-*) / .domcard(--on)</td><td>色点说明 / 域信息陈列卡</td></tr>
       <tr><td>人物对话条 / 成长线弹窗骨架</td><td>.npcbar(-head/-body/-foot) / .grow / .gbody / .gleft / .glist / .gcenter / .gside / .gcost</td><td>全宽贴底对话（dialog 层）/ 军衔·称号·元神·转生共用 800×460 三栏（154·1fr·176 + 脚部动作）</td></tr>
       <tr><td>自动辅助勾选清单</td><td>.achint / .acsec / .acgrid（内含 .check-line）</td><td>说明行 + 分节标题 + 一行三列勾选格（自动回收 / 自动使用共用）</td></tr>
       <tr><td>分节 / 公告 / 消息</td><td>.sec-t / .notice-bar / .cmsg(四频道) / .chat-chip / .mini-btn / .bubble</td><td>帮会小件与场景内提示</td></tr>
@@ -734,7 +763,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 35</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 36</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
@@ -859,8 +888,8 @@ const SCREENS = [
   ['24','npc-dialog','NPC 对话','全宽底部 30% 对话条：名牌 / 正文分页 / 任务快捷 / 未配置兜底（#state=long/quest/empty）','NpcDialog（待实现）'],
   ['25','title-wardrobe','称号总览','800×460 成长线骨架（左列表 154 / 中名牌 404 / 右属性 176 / 脚部双钮）：佩戴外显与属性生效独立 / 较生效档 ±差值','TitleWardrobeDialog（待实现）'],
   ['26','war-soul-wardrobe','元神总览','800×460 成长线骨架（左 37 阶列表内部滚动 / 中灵体 404 / 右属性 176 / 脚部双钮）：佩戴外显与属性生效独立','WarSoulWardrobeDialog（待实现）'],
-  ['27','world-map','世界地图','全图总览：区域卡片 / 已解锁与未解锁 / 点击跳地图预览','WorldMapDialog.ts'],
-  ['28','lottery','抽奖','760×460：活动入口（小地图上方那一行 · 抽）/ 奖池页签（运营配多池）/ 奖品陈列（格子贴着排自动满一行，概率=权重/Σ权重 服务端算好，网格内滚动）/ 单抽 / 十连 / 开奖结果视图（#state=drawn）/ 限抽与空池','LotteryDialog.ts（#1818）'],
+  ['27','world-map','世界地图','960×600 全图总览：62 图点 + 三主城 + 域块着色，地图铺满面板；点击节点看详情 / 步行前往','WorldMapDialog.ts'],
+  ['28','lottery','抽奖','800×520 双栏：左栏本期大奖陈列（96 大格 + 名字 / 品质 / 概率）+ 奖池信息三行 / 右栏页签 + 5×4=20 格一页 + 页签行右侧翻页 / 底部余额·今日次数·单抽十连 / 大奖格金框金角标 / 悬停速览（#state=hover）/ 空态（#state=empty）；开奖结果拆到 37 号','LotteryDialog.ts（#1818）'],
   ['29','rebirth','转生','800×460 成长线骨架（左转数 / 中徽记 404 / 右倍率×门槛 / 脚部转生）：等级扣门槛重练、累计等级不变','RebirthDialog.ts（#1781）'],
   ['30','npc-shop','NPC 商店','NPC 点击打开：余额胶囊 / 货单滚动列表（行=图标·名称·价格·购买 56×24）/ 空态（#state=empty）','NpcShopDialog.ts（#1820）'],
   ['31','warehouse','仓库','仓库 NPC 打开：与背包同款格子滚动网格 / 计数行 / 一键整理 / 背包↔仓库整格搬移','WarehouseDialog.ts（#1410）'],
@@ -869,6 +898,7 @@ const SCREENS = [
   ['34','noble','贵族等级','800×460 成长线骨架：左列加高档位卡×门槛 / 中栏当前档+充值进度条 / 右栏特权四行（商城折扣+专属状态·称号·特效物品格悬停看详情）/ 纯展示 / 空态与悬停演示（#state=empty,hover）','NobleDialog.ts'],
   ['35','map-teleport','大陆传送官','600×500：按地图类型分组（安全 / 野外 / Boss）+ 每行 4 格地图按钮（图名 + 等级行）/ 等级不足置灰、等级行警告色 / 内容区 580×430 纵向滚动','MapTeleportDialog.ts'],
   ['36','effect','特效','800×460 成长线骨架：左列已获得特效列表（未获得不显示）/ 中栏预览盘（脉冲光环，实机为图集帧动画）/ 右栏当前生效槽 / 单选激活即时替换、纯外观无属性 / 空态（#state=empty）','EffectDialog.ts（待实现）'],
+  ['37','lottery-result','抽奖结果','640×240：一行最多 10 格（十连按物品合并后 ≤ 10 种）· 格内只标件数不标概率 / 悬停看详情 / 金「确 定」关闭 / 单抽态 #state=one；与 28 号奖池页分离（#1989）','LotteryResultDialog.ts（#1989）'],
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">

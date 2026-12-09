@@ -1,23 +1,23 @@
-// #1572 世界地图弹窗**本体** prefab 生成器（编辑器预览块 + 地图区 + 右栏卡片模板 + 「你在」条）
+// 世界地图弹窗**本体** prefab 生成器（稿 27 新版：地图铺满 + 左上标题 + 右下角图例 + 底部详情横条）
 //
 // 复用 #1422 PrefabBuilder 模板。三条教训写在最前面：
 // - #1426：`cc.Prefab.data` 与每个 `PrefabInfo.root` 必须指向「无父 cc.Node」的真实 id，不能按 index 写死
 // - #1494：根节点**先建、排数组里第一个 cc.Node** —— 根排最后时 Cocos 编辑器会把第一个子节点改名成 prefab 名
 // - #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好被一个宿主引用
 //
-// #1689 起没有 `editor_preview`：prefab 只留真实静态件（地图区容器 / 右栏 / 两份城卡模板 /
-// 「你在」条）。外壳由运行时 `createDialog` 建，地图上的连线、图节点、选中圈是运行时按快照绘制。
+// #1689 起没有 `editor_preview`：prefab 只留真实静态件。外壳由 `DialogFrame` 实例提供，
+// 地图上的连线、图节点、选中圈是运行时按快照绘制（数量与坐标都是数据，不烘进 prefab）。
 //
-// 真实内容：`world_map_area` / `world_map_side` 是实体容器，城卡 / 聚合卡是两份 **inactive 模板**
-// （运行时按快照克隆并填文案），「你在」条是带两个 Label 的实体节点。连线 / 图节点 / 选中圈
-// 仍按快照运行时绘制（数量与坐标都是数据，不烘进 prefab）。
+// 稿 27 删右栏后：右栏 / 两张城卡模板整体退役；地图区铺满（928×514），左上「山河万里图 /
+// 九州分野」标题、右下角四色图例、底部贯穿的详情横条（here_label / here_go 两个 Label）。
+// 图例色点走 lib/Circle.prefab、链路线走 lib/RoundPlate.prefab，文字走 TextLabel 实例。
 //
 // 用法：node client/tools/gen-world-map-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
 const path = require("path");
 const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
-const { addRoundPlate } = require("./lib/lib-parts.cjs");
+const { addRoundPlate, addCircle } = require("./lib/lib-parts.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -51,13 +51,9 @@ const GOLD_4 = color(232, 200, 135); // T.gold[4] 亮金
 const GOLD_5 = color(247, 233, 198); // T.gold[5] 高光金
 const LINE_1 = color(194, 146, 69, 36); // T.line[1]
 const LINE_2 = color(194, 146, 69, 66); // T.line[2]
-const ON_GOLD = color(26, 18, 6); // T.text.onGold（金底深字；「你在」条右侧动作沿旧工厂）
-const CARD_CITY_FILL = color(194, 146, 69, 30); // worldMapLayout.node.zoneCardCityFill
-const CARD_FILL = color(0, 0, 0, 62); // worldMapLayout.node.zoneCardFill
 const HERE_FILL = color(0, 0, 0, 76); // worldMapLayout.node.hereFill
-const FIELD_DOT = color(237, 226, 204, 128); // worldMapLayout.node.fieldColor
-const HIGH_DOT = color(255, 138, 98, 184); // worldMapLayout.node.fieldHighColor
-const ROUTE = color(194, 146, 69, 132); // worldMapLayout.route.color
+const JADE = color(111, 191, 142); // T.jade（图例 · 野外）
+const EPIC = color(179, 123, 216); // T.quality.epic（图例 · 高段 55+）
 
 const vec3 = (x, y) => ({ __type__: "cc.Vec3", x, y, z: 0 });
 const quat = { __type__: "cc.Quat", x: 0, y: 0, z: 0, w: 1 };
@@ -72,13 +68,15 @@ const white = color(255, 255, 255);
 const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
 const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
 
-// ── 布局快照（configs/worldMap.ts，#1903 自 layout/ 迁入） ──
-// 稿 27-world-map：960×600（地图画布 672×514 @(-127,-13) + 右栏 236×514 @(345,-13)）
+// ── 布局快照（configs/worldMap.ts；稿 27 新版删右栏，地图铺满 + 底部详情横条） ──
 const PANEL = { width: 960, height: 600 };
-const AREA = { name: "world_map_area", x: -127, y: -13, width: 672, height: 514 };
-const SIDE = { name: "world_map_side", x: 345, y: -13, width: 236, height: 514 };
-const CARD = { width: 192, height: 66, gap: 8, radius: 6 };
-const HERE = { name: "world_map_here", width: 192, height: 44 };
+const AREA = { name: "world_map_area", x: 0, y: -13, width: 928, height: 514 };
+const TITLE = {
+  main: { name: "map_title", text: "山河万里图", x: -362, y: 220, w: 180, h: 22, size: 15 },
+  sub: { name: "map_title_sub", text: "九州分野", x: -362, y: 201, w: 180, h: 14, size: 9 },
+};
+const LEGEND = { name: "map_legend", x: 313, y: -250, itemWidth: 74, dot: 7, routeW: 10, routeH: 2, textW: 62, textH: 14 };
+const HERE = { name: "world_map_here", x: 0, y: -281, width: 928, height: 40 };
 
 class PrefabBuilder {
   constructor(name) {
@@ -307,95 +305,113 @@ class PrefabBuilder {
   }
 }
 
+/** 文字节点（裸 cc.Label；finish 里 convertTextNodes 统一换成 TextLabel 实例） */
+const textNode = (name, parent, text, size, colorTint, x, y, w, h, hAlign = 0) => {
+  const node = b.node(name, parent, [], [], x, y);
+  const ut = b.uiTransform(w, h, node);
+  const comp = b.label(node, text, size, h, hAlign, 1, colorTint);
+  b.objs[node]._components = [{ __id__: ut }, { __id__: comp }];
+  return { node, comp };
+};
+
 const b = new PrefabBuilder("WorldMapDialog");
 const root = b.node("WorldMapDialog", null, [], [], 0, 0);
 const rootUt = b.uiTransform(PANEL.width, PANEL.height, root);
 
-//#region 地图区（运行时往里画连线 / 图节点 / 选中圈）
+//#region 地图区（铺满；连线 / 图节点 / 选中圈运行时往里画）
 const area = b.node(AREA.name, root, [], [], AREA.x, AREA.y);
 const areaUt = b.uiTransform(AREA.width, AREA.height, area);
 b.objs[area]._components = [{ __id__: areaUt }];
 //#endregion
 
-//#region 右栏：两张卡模板（inactive，运行时克隆）+ 「你在」条（实体节点）
-const side = b.node(SIDE.name, root, [], [], SIDE.x, SIDE.y);
-const sideUt = b.uiTransform(SIDE.width, SIDE.height, side);
-
-const cardTemplate = (name, isCity) => {
-  const card = b.node(name, side, [], [], 0, -SIDE.height / 2 + CARD.height / 2, false);
-  const ut = b.uiTransform(CARD.width, CARD.height, card);
-  addRoundPlate(b, card, {
-    name: `${name}_plate`, w: CARD.width, h: CARD.height,
-    fill: isCity ? CARD_CITY_FILL : CARD_FILL, stroke: isCity ? GOLD_3 : LINE_2,
-    lineWidth: 1, radius: CARD.radius, index: 0,
-  });
-  b.objs[card]._components = [{ __id__: ut }];
-  const title = b.node("title", card, [], [], 0, CARD.height / 2 - 16);
-  const titleUt = b.uiTransform(170, 16, title);
-  const titleLabel = b.label(title, "", 12, 16, 1, 1, GOLD_4);
-  b.objs[title]._components = [{ __id__: titleUt }, { __id__: titleLabel }];
-  const desc = b.node("desc", card, [], [], 0, -2);
-  const descUt = b.uiTransform(170, 26, desc);
-  const descLabel = b.label(desc, "", 9, 26, 1, 1, TEXT_3);
-  b.objs[desc]._components = [{ __id__: descUt }, { __id__: descLabel }];
-  const count = b.node("count", card, [], [], 0, -CARD.height / 2 + 6 + 1);
-  const countUt = b.uiTransform(170, 12, count);
-  const countLabel = b.label(count, "", 9, 12, 1, 1, TEXT_2);
-  b.objs[count]._components = [{ __id__: countUt }, { __id__: countLabel }];
-  b.objs[card]._children = [{ __id__: b.objs[card]._children[0].__id__ }, { __id__: title }, { __id__: desc }, { __id__: count }];
-  return { card, titleLabel, descLabel, countLabel };
-};
-const cityTpl = cardTemplate("zone_card_city", true);
-const fieldTpl = cardTemplate("zone_card", false);
-
-const here = b.node(HERE.name, side, [], [], 0, -SIDE.height / 2 + HERE.height / 2, false);
-const hereUt = b.uiTransform(HERE.width, HERE.height, here);
-addRoundPlate(b, here, { name: "world_map_here_plate", w: HERE.width, h: HERE.height, fill: HERE_FILL, stroke: LINE_2, lineWidth: 1, radius: CARD.radius, index: 0 });
-const hereLabel = b.node("here_label", here, [], [], -4, 0);
-const hereLabelUt = b.uiTransform(HERE.width - 76, HERE.height, hereLabel);
-const hereLabelComp = b.label(hereLabel, "", 11, HERE.height, 1, 1, TEXT_2);
-b.objs[hereLabel]._components = [{ __id__: hereLabelUt }, { __id__: hereLabelComp }];
-const hereGo = b.node("here_go", here, [], [], HERE.width / 2 - 38, 0);
-const hereGoUt = b.uiTransform(64, 22, hereGo);
-const hereGoComp = b.label(hereGo, "", 10, 22, 1, 1, ON_GOLD);
-b.objs[hereGo]._components = [{ __id__: hereGoUt }, { __id__: hereGoComp }];
-b.objs[here]._children = [{ __id__: b.objs[here]._children[0].__id__ }, { __id__: hereLabel }, { __id__: hereGo }];
-b.objs[here]._components = [{ __id__: hereUt }];
-
-b.objs[side]._children = [
-  { __id__: cityTpl.card },
-  { __id__: fieldTpl.card },
-  { __id__: here },
-];
-b.objs[side]._components = [{ __id__: sideUt }];
+//#region 左上标题（主 / 副两行）
+const titleMain = textNode(TITLE.main.name, root, TITLE.main.text, TITLE.main.size, GOLD_5,
+  TITLE.main.x, TITLE.main.y, TITLE.main.w, TITLE.main.h);
+const titleSub = textNode(TITLE.sub.name, root, TITLE.sub.text, TITLE.sub.size, GOLD_3,
+  TITLE.sub.x, TITLE.sub.y, TITLE.sub.w, TITLE.sub.h);
 //#endregion
 
-// 根组件：UITransform + WorldMapBody（@property 引用全部指向真实节点 / Label）
+//#region 右下角图例（主城 / 野外 / 高段 / 步行链路：色点 + 文案）
+const legend = b.node(LEGEND.name, root, [], [], LEGEND.x, LEGEND.y);
+const legendUt = b.uiTransform(LEGEND.itemWidth * 4, LEGEND.textH, legend);
+b.objs[legend]._components = [{ __id__: legendUt }];
+
+const ITEMS = [
+  { key: "legend_city", name: "LEGEND.legendCity", label: "legendCity", tint: GOLD_4, line: false },
+  { key: "legend_field", name: "LEGEND.legendField", label: "legendField", tint: JADE, line: false },
+  { key: "legend_high", name: "LEGEND.legendHigh", label: "legendHigh", tint: EPIC, line: false },
+  { key: "legend_route", name: "LEGEND.legendRoute", label: "legendRoute", tint: GOLD_2, line: true },
+];
+const legendNodes = [];
+for (let i = 0; i < ITEMS.length; i += 1) {
+  const item = ITEMS[i];
+  const itemName = item.key;
+  const cx = (i - (ITEMS.length - 1) / 2) * LEGEND.itemWidth;
+  const group = b.node(itemName, legend, [], [], cx, 0);
+  const groupUt = b.uiTransform(LEGEND.itemWidth, LEGEND.textH, group);
+  const dotX = -LEGEND.itemWidth / 2 + LEGEND.dot / 2 + 2;
+  const markX = -LEGEND.itemWidth / 2 + LEGEND.routeW / 2 + 2;
+  let plate;
+  if (item.line) {
+    plate = addRoundPlate(b, group, {
+      name: `${itemName}_mark`, w: LEGEND.routeW, h: LEGEND.routeH,
+      x: markX, y: 0, fill: item.tint, stroke: item.tint, lineWidth: 0, radius: 1, index: 0,
+    });
+  } else {
+    plate = addCircle(b, group, {
+      name: `${itemName}_dot`, w: LEGEND.dot, h: LEGEND.dot,
+      x: dotX, y: 0, fill: item.tint, index: 0,
+    });
+  }
+  const labelX = -LEGEND.itemWidth / 2 + LEGEND.dot + 4;
+  const text = textNode(`${itemName}_label`, group,
+    ({ legendCity: "主城", legendField: "野外", legendHigh: "高段 55+", legendRoute: "步行链路" })[item.label],
+    LEGEND.textH, TEXT_3, labelX, 0, LEGEND.textW, LEGEND.textH);
+  b.objs[group]._children = [{ __id__: plate }, { __id__: text.node }];
+  b.objs[group]._components = [{ __id__: groupUt }];
+  legendNodes.push(group);
+}
+b.objs[legend]._children = legendNodes.map((n) => ({ __id__: n }));
+//#endregion
+
+//#region 底部详情横条（贯穿地图宽度；常驻显示）
+const here = b.node(HERE.name, root, [], [], HERE.x, HERE.y);
+const hereUt = b.uiTransform(HERE.width, HERE.height, here);
+addRoundPlate(b, here, {
+  name: "world_map_here_plate", w: HERE.width, h: HERE.height,
+  fill: HERE_FILL, stroke: LINE_2, lineWidth: 1, radius: 6, index: 0,
+});
+const hereLabel = textNode("here_label", here, "", 11, TEXT_2,
+  -HERE.width / 2 + 12, 0, HERE.width - 130, HERE.height, 0);
+const hereGoX = HERE.width / 2 - 65;
+const hereGo = textNode("here_go", here, "", 10, GOLD_4,
+  hereGoX, 0, 90, 26, 1);
+b.objs[here]._children = [
+  { __id__: b.objs[here]._children[0].__id__ }, { __id__: hereLabel.node }, { __id__: hereGo.node },
+];
+b.objs[here]._components = [{ __id__: hereUt }];
+//#endregion
+
+// 根组件：UITransform + WorldMapBody（@property 引用指向真实节点；文字改 TextLabel 实例后 convertTextNodes 补 Node 后缀）
 const bodyComp = b.custom(BODY, root, {
   mapArea: { __id__: area },
-  side: { __id__: side },
   hereBar: { __id__: here },
-  hereLabel: { __id__: hereLabelComp },
-  hereGo: { __id__: hereGoComp },
-  cityCardTemplate: { __id__: cityTpl.card },
-  fieldCardTemplate: { __id__: fieldTpl.card },
+  hereLabel: { __id__: hereLabel.comp },
+  hereGo: { __id__: hereGo.comp },
 });
 b.objs[root]._components = [{ __id__: rootUt }, { __id__: bodyComp }];
-b.objs[root]._children = [{ __id__: area }, { __id__: side }];
-// #1717 编辑时可见真壳：root children 在上方整段覆盖，故在此处插入并置首位（底板垫底）
+b.objs[root]._children = [{ __id__: area }, { __id__: titleMain.node }, { __id__: titleSub.node }, { __id__: legend }, { __id__: here }];
+// #1717 编辑时可见真壳：插到首位（底板垫底）
 appendPrefabInstance(b, root, {
   rel: "ui/prefabs/dialogs/DialogFrame.prefab",
   name: "dialog_frame",
   index: 0,
-  overrides: shellOverrides(PANEL.width, PANEL.height, "世界地图", "WORLD · M"),
+  overrides: shellOverrides(PANEL.width, PANEL.height, "世界地图"),
 });
 
 b.finish([
   "mapArea",
-  "side",
   "hereBar",
   "hereLabelNode",
   "hereGoNode",
-  "cityCardTemplate",
-  "fieldCardTemplate",
 ]);

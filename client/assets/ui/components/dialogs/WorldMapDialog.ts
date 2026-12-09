@@ -2,19 +2,20 @@
  * 世界地图总览弹窗（#1423 稿 27；#1470 起节点与连线配置驱动；#1478 起无写死装饰）
  *
  * 节点摆位与连线来自快照 `worldMapNodes` / `worldMapEdges`（管理端「世界地图」编辑器
- * 摆的）—— 没摆的图不进世界地图，两段全空就是空画布。左区 760×560 画域：连线
- * （实线 / 虚线）→ 图节点（样式按 maps 的图类型派生：安全图金点 + 光环、野外骨白点、
- * Boss 朱红；名字取快照 `mapLabelOf`、锁定态按 `mapLevelLocked` 置灰），右栏卡片按
- * 快照推导（每张安全图一张城卡 + 野外 / Boss 聚合卡，#1478 起不再写死旧地图的域卡）
- * + 底部「你在 X」条。摆位与颜色全部来自 `worldMapLayout` + 快照，本组件不写坐标字面量。
+ * 摆的）—— 没摆的图不进世界地图，两段全空就是空画布。地图铺满弹窗（稿 27 删右侧
+ * 列表）：连线（实线 / 虚线）→ 图节点（样式按 maps 的图类型派生：安全图金点 + 光环、
+ * 野外骨白点、Boss 朱红；名字取快照 `mapLabelOf`、锁定态按 `mapLevelLocked` 置灰）；
+ * 底部一条横贯详情条显示「你在 X」/ 点节点详情。摆位与颜色全部来自 `worldMapLayout`
+ * + 快照，本组件不写坐标字面量。
  *
  * ## 绘制分层（一节点一渲染组件，#1394 教训）
  * area 下每层 Graphics 各占独立节点：route → glow → dots，叠放顺序即 addChild 顺序。
  *
  * ## 交互
- * - 入口：小地图 rail「世界」按钮 / M 键（Game 全局监听）；重复触发即关闭（BaseDialog toggle）
- * - 点节点：右栏底部条显示「名称 · 等级 / 锁定提示」+「沿链路步行前往」
- * - 点**当前所在图**的节点：直接转开本图预览（MapPreviewDialog，寻路 / 传送能力不丢）
+ * - 入口：小地图弹窗「世界地图」按钮 / M 键（Game 全局监听）；重复触发即关闭（BaseDialog toggle）
+ * - 点**未锁定**节点（#2053）：关掉本窗 → 打开该节点的地图预览（SmallMap 注入的回调）。
+ *   当前图 = 可交互预览（寻路 / 传送不丢）；别的图 = 只读预览（只看图 + 快照标记）。
+ * - 点**锁定**节点：只在底部详情横条显示「名称 · 需 N 级进入」，不关窗、不打开预览
  * - 刻意不做弹窗内直达传送（#1423 拍板「先全部靠走路」，重开条件：用户开口）
  */
 import { Color, Graphics, instantiate, Label, Node, Size, UITransform, Vec2, Vec3 } from "cc";
@@ -29,19 +30,16 @@ import BaseDialog from "./dialog-kit";
 import WorldMapBody from "./WorldMapBody";
 
 export default class WorldMapDialog extends BaseDialog {
-  /** 点「当前所在图」节点时转开本图预览（SmallMap 注入，避免与本弹窗互持） */
-  private openPreview: (() => void) | null = null;
-  /** 右栏底部条（默认显示当前位置；点节点后显示详情） */
-  private hereLabel: Node | null = null;
-  private hereGo: Node | null = null;
+  /** 点节点时转开该图预览（SmallMap 注入，避免与本弹窗互持） */
+  private openPreview: ((mapId: string) => void) | null = null;
   /** 选中标记（金色描边圈；换选中即挪动） */
   private selectedMarker: Node | null = null;
   /** 地图区容器（选中标记挂在它下面，坐标系与节点一致） */
   private areaNode: Node | null = null;
-  /** prefab 本体（有值 = 走 prefab 路径；卡片 / 「你在」条由它承载） */
+  /** prefab 本体（唯一内容来源；标题 / 图例 / 底部详情条都在它里面） */
   private bodyView: WorldMapBody | null = null;
 
-  constructor(openPreview: (() => void) | null = null) {
+  constructor(openPreview: ((mapId: string) => void) | null = null) {
     super();
     this.openPreview = openPreview;
   }
@@ -58,8 +56,6 @@ export default class WorldMapDialog extends BaseDialog {
   }
 
   protected onClose(): void {
-    this.hereLabel = null;
-    this.hereGo = null;
     this.selectedMarker = null;
     this.areaNode = null;
     this.bodyView = null;
@@ -93,7 +89,6 @@ export default class WorldMapDialog extends BaseDialog {
     this.areaNode = mapArea;
     this.paintRoute(mapArea);
     this.paintNodes(mapArea);
-    view.buildCards(this.deriveCards());
     this.showHereCurrent();
   }
 
@@ -216,85 +211,34 @@ export default class WorldMapDialog extends BaseDialog {
     }
   }
 
-  /** 右栏卡片推导（#1478）：域卡不再写死 —— 每张安全图（type "0"）一张城卡 + 野外 / Boss 各一张聚合卡，
-   *  内容全部按快照统计（只统计摆上画布的图，maps 表里有但没摆的不算）。 */
-  private deriveCards(): { title: string; desc: string; count: string; city: boolean }[] {
-    const texts = worldMapLayout.texts;
-    // babel loose 下 `[...map.values()]` 不展开迭代器（#471）—— 一律 Array.from / for 循环
-    const placed: { label: string; type: string; level: number }[] = [];
-    for (const entry of worldMapNodes) {
-      const info = maps.get(entry.mapId);
-      if (!info) continue; // 图没进 maps 表（理论不可达，服务端保证节点引用真实图）：少一张卡比崩好
-      placed.push({ label: info.label, type: info.type, level: info.level });
-    }
-    const cards: { title: string; desc: string; count: string; city: boolean }[] = [];
-    // 城卡：每张安全图一张（名字剥类型后缀，等级行随快照）
-    for (const info of placed) {
-      if (info.type !== "0") continue;
-      let title = info.label;
-      for (const suffix of texts.stripSuffixes) title = title.split(suffix).join("");
-      cards.push({
-        title,
-        desc: texts.levelRange.replace("{min}", String(info.level)).replace("{max}", String(info.level)),
-        count: texts.cityCardCount,
-        city: true,
-      });
-    }
-    // 野外 / Boss 聚合卡：计数为 0 不画
-    const aggregate = (type: string, title: string) => {
-      const group = placed.filter((info) => info.type === type);
-      if (group.length === 0) return;
-      const levels = group.map((info) => info.level);
-      const min = Math.min(...levels);
-      const max = Math.max(...levels);
-      const range = min === max ? `Lv.${min}` : texts.levelRange.replace("{min}", String(min)).replace("{max}", String(max));
-      cards.push({ title, desc: range, count: `图 ×${group.length}`, city: false });
-    };
-    aggregate("1", texts.fieldCardTitle);
-    aggregate("2", texts.bossCardTitle);
-    return cards;
-  }
-
-  /** 底部条默认态：当前位置 */
+  /** 底部详情横条默认态：当前位置 */
   private showHereCurrent() {
     const currentMapId = StorageManager.findOnlineRole()?.onMap ?? "";
     this.setHere(`${worldMapLayout.texts.herePrefix} ${mapLabelOf(currentMapId)}`, T.text[2], "");
   }
 
-  /** 底部条详情态：点节点后显示名称 / 等级 / 锁定提示或步行提示 */
+  /** 底部详情横条详情态：点节点后显示名称 / 等级 / 锁定提示或步行提示 */
   private setHere(text: string, color: Color, goText: string) {
-    // prefab 路径：Label 在 WorldMapBody 里，换文案不重建节点
-    if (this.bodyView) {
-      this.bodyView.setHere(text, color, goText);
-      return;
-    }
-    if (!this.hereLabel || !this.hereGo) return;
-    const labelComp = this.hereLabel.getComponent(Label);
-    if (labelComp) {
-      labelComp.string = text;
-      labelComp.color = color;
-    }
-    const goComp = this.hereGo.getComponent(Label);
-    if (goComp) goComp.string = goText;
+    // prefab 是唯一路径（#1857 fail fast）：Label 在 WorldMapBody 里，只换文案不重建节点
+    this.bodyView!.setHere(text, color, goText);
   }
 
-  /** 点节点：高亮 + 详情；当前图节点直接转开本图预览 */
+  /**
+   * 点节点（#2053）：高亮 + 详情 → 关本窗、开该图预览
+   *
+   * 锁定节点只提示不打开；未锁定节点一律转给 SmallMap 的回调（它负责先关世界地图再开预览，
+   * 两窗不叠）。目标图是当前图时回调里的预览仍是可交互那份，寻路 / 传送能力不丢。
+   */
   private selectNode(mapId: string) {
     this.paintSelected(mapId);
-    const currentMapId = StorageManager.findOnlineRole()?.onMap ?? "";
     const level = maps.get(mapId)?.level ?? 0;
     const roleLevel = StorageManager.findOnlineRole()?.level ?? 0;
-    if (mapId === currentMapId) {
-      this.setHere(`${mapLabelOf(mapId)} · Lv.${level}`, T.gold[4], worldMapLayout.texts.previewText);
-      // 当前图节点：转开本图预览（寻路 / 传送在那边）
-      this.openPreview?.();
-      return;
-    }
     if (mapLevelLocked(level, roleLevel)) {
       this.setHere(`${mapLabelOf(mapId)} · ${worldMapLayout.texts.lockedTip.replace("{level}", String(level))}`, T.amber, "");
       return;
     }
-    this.setHere(`${mapLabelOf(mapId)} · Lv.${level}`, T.text[2], worldMapLayout.texts.walkTip);
+    this.setHere(`${mapLabelOf(mapId)} · Lv.${level}`, T.gold[4], worldMapLayout.texts.previewText);
+    this.openPreview?.(mapId);
   }
 
   /** 选中标记：金色描边圈套在节点上（换选中即挪动，销毁随弹窗） */

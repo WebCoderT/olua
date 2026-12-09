@@ -71,7 +71,7 @@ export default class SmallMap extends Node {
   private roleDisplay: RoleDisplay;
   /** 小地图弹窗（整图预览：左键点击寻路 / 右键点击传送；由本组件驱动点位刷新） */
   private mapPreviewDialog: MapPreviewDialog;
-  /** 世界地图总览（#1423）：rail「世界」入口；点当前图节点时转开本图预览 */
+  /** 世界地图总览（#1423）：弹窗内「世界地图」入口；点节点转开该图预览（#2053） */
   private worldMapDialog: WorldMapDialog;
   /** 公告板弹窗（左侧「公告」入口打开；它的未读数回调驱动入口红点） */
   private announcementDialog: AnnouncementBoardDialog;
@@ -113,10 +113,14 @@ export default class SmallMap extends Node {
     this.roleDisplay = roleDisplay;
     // 小地图弹窗里「世界地图」按钮的回调：开世界地图总览（#1845；#1947 起 M 键改开小地图弹窗）
     this.mapPreviewDialog = new MapPreviewDialog(roleDisplay, () => this.openWorldMapDialog());
-    // 世界地图总览：点「当前所在图」节点先关总览再开本图预览（两窗不叠）
-    this.worldMapDialog = new WorldMapDialog(() => {
+    // 世界地图总览：点节点先关总览再开那张图的预览（两窗不叠；#2053）。
+    // 目标图是当前图 → 可交互预览；别的图 → 弹窗自行按目标 id 进入只读预览。
+    this.worldMapDialog = new WorldMapDialog((mapId) => {
       this.worldMapDialog.close();
-      this.mapPreviewDialog.open();
+      // 总览多半是从小地图弹窗里的「世界地图」按钮进来的：那枚弹窗还开着，
+      // 不先关掉，open(mapId) 会被「已打开就跳过」挡回来，看到的还是当前图（#2053 回归）
+      this.mapPreviewDialog.close();
+      this.mapPreviewDialog.open(mapId);
     });
     // 公告板自己拉公告；未读数变化通过回调回到这里（红点长什么样是 HUD 的事）
     this.announcementDialog = new AnnouncementBoardDialog((unread) => this.setAnnouncementUnread(unread));
@@ -155,7 +159,7 @@ export default class SmallMap extends Node {
     void this.refreshMailUnread();
   }
 
-  /** 打开世界地图总览（#1423：三主城全图；本图预览由总览里点当前图节点进入） */
+  /** 打开世界地图总览（#1423：全图总览；点节点后由上面的回调进入那张图的地图预览） */
   private openWorldMapDialog() {
     this.worldMapDialog.open();
   }
