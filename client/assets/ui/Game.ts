@@ -19,6 +19,7 @@ import DeathDialogBody from "./components/dialogs/DeathDialogBody";
 import SettingsDialogBody from "./components/dialogs/SettingsDialogBody";
 import MapTeleportBody from "./components/dialogs/MapTeleportBody";
 import HoverTipBody from "./components/dialogs/HoverTipBody";
+import ContextMenuBody from "./components/dialogs/ContextMenuBody";
 import ReportDialogBody from "./components/dialogs/ReportDialogBody";
 import SkillListBody from "./components/dialogs/SkillListBody";
 import SkillDetailBody from "./components/dialogs/SkillDetailBody";
@@ -294,6 +295,14 @@ export class Game extends Component {
    */
   @property({ type: Prefab })
   hoverTipDialogPrefab: Prefab | null = null;
+
+  /**
+   * 背包物品通用右键菜单**本体** prefab（#2058，设计稿 38 号）：9 项固定骨架 /
+   * 标题 / 两道分隔 / 脚注全在 prefab；start 时注入 ContextMenuBody，
+   * 按物品类型亮灰的内容来自 configs/context-menu（一处看全）。
+   */
+  @property({ type: Prefab })
+  contextMenuPrefab: Prefab | null = null;
 
   /**
    * 举报弹窗**本体** prefab（#1586 批 2c）：遮罩 / 面板 / 四个类别按钮（TabItem）/ 说明槽位 /
@@ -610,6 +619,8 @@ export class Game extends Component {
     SettingsDialogBody.setPrefab(this.settingsDialogPrefab);
     MapTeleportBody.setPrefab(this.mapTeleportDialogPrefab);
     HoverTipBody.setPrefab(this.hoverTipDialogPrefab);
+    // 背包右键通用菜单本体（#2058）：固定 9 项在 prefab，亮灰按 configs/context-menu 现算
+    ContextMenuBody.setPrefab(this.contextMenuPrefab);
     // 整块弹窗两窗（#1586 批 2c）：选线与举报都自己画面板，不走 DialogFrame
     ReportDialogBody.setPrefab(this.reportDialogPrefab);
     // 单列表三窗（#1593 批 3a）：技能列表 / 自动使用 / 仓库都走 DialogFrame 外壳（快捷键设置已删 #1837）

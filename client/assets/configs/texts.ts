@@ -102,6 +102,9 @@ export const uiTexts = {
   bag_discard_confirm_title: "销毁物品",
   /** 销毁确认框正文（{name} 物品名 · {count} 整格数量） */
   bag_discard_confirm_text: "确定销毁「{name}」×{count}？销毁后无法恢复。",
+  /** 右键菜单「卖出」的二次确认（#2058；{name} 物品名 · {count} 整格数量） */
+  bag_sell_confirm_title: "卖出物品",
+  bag_sell_confirm_text: "确定卖出「{name}」×{count}？换绑定元宝，卖出后无法撤回。",
   /** 丢弃完成（{name} · {count}） */
   bag_discard_done_tip: "已丢弃「{name}」×{count}",
   /** 格子里没有可丢弃的物品 */
