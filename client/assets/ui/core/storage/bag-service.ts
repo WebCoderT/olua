@@ -43,6 +43,7 @@ import { getGoodDisplayName, guardRepeatedUse } from "./shared";
 import { updateRoleUi } from "./ui-bridge";
 import { playLevelUpShow } from "./level-up-show";
 import ItemCooldowns from "./item-cooldown";
+import { itemUseKindOfBatchKind } from "../../../configs/itemUse";
 
 /**
  * 背包服务（#1115 批次 6 自 StorageManager 拆出）：
@@ -147,8 +148,13 @@ export default class BagService {
     // 升级演出（#1304）：自动使用一次可能用掉多张升级卷轴，多级只演一次 ——
     // 挂机场景叠若干个全屏光效就是闪屏；判据只认服务端给的 `levelsGained`
     if (result.levelsGained > 0) playLevelUpShow();
-    // 全局冷却钟（#2055）：整批只占一道闸，成功就用配置时长起一次表；背包所有格子的倒计时照它刷新
-    if (result.usedCount > 0) ItemCooldowns.noteGlobal();
+    // 按类型起表（#2062）：批里实际用成的每一类各起一次，同类整堆只算一次；
+    // 服务端已按同样的类型集合占闸，两边口径一致
+    for (const used of result.uses ?? []) {
+      if (!used.ok) continue;
+      const kind = itemUseKindOfBatchKind(used.kind);
+      if (kind) ItemCooldowns.noteKind(kind);
+    }
     return {
       used: result.usedCount,
       recoveredHp: result.recoveredHp,
@@ -196,8 +202,9 @@ export default class BagService {
     if (typeof data.hp === "number") role.hp = data.hp;
     if (typeof data.mp === "number") role.mp = data.mp;
     role.revision = result.revision;
-    // 全局冷却（#2055）：五种背包动作（穿脱 / 卸下 / 丢弃 / 整理 / 搬运）成功后都起表
-    ItemCooldowns.noteGlobal();
+    // 按类型起表（#2062）：穿脱装备归「装备」，丢弃 / 整理 / 搬运归「背包操作」——
+    // 与服务端 bag-op 的分流同一口径，两类互不干扰
+    ItemCooldowns.noteKind(body.action === "equip" || body.action === "unequip" ? "equipment" : "bagOp");
     return result;
   }
 
@@ -679,8 +686,8 @@ export default class BagService {
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
     RoleUIManager.refreshBag();
-    // 全局冷却钟（#2055）：时长读快照 runtimeParams.itemUse，背包所有格子一起倒计时
-    ItemCooldowns.noteGlobal();
+    // 药品冷却（#2062）：只锁药品这一类，换装 / 红包 / 背包操作照常可用
+    ItemCooldowns.noteKind("drug");
     return true;
   }
 
@@ -733,8 +740,8 @@ export default class BagService {
       currency: MONEY_CURRENCY_LABELS[currency] ?? "",
       balance: Number(result.balance ?? 0),
     });
-    // 全局冷却钟（#2055）：时长读快照 runtimeParams.itemUse，与换装 / 丢弃等共用一道闸
-    ItemCooldowns.noteGlobal();
+    // 货币道具冷却（#2062）：只锁货币道具这一类
+    ItemCooldowns.noteKind("money");
     return true;
   }
 
@@ -784,7 +791,8 @@ export default class BagService {
     });
     // 切图（服务端已写好 mapAt，进图门槛直接放行）；落点 = 目标图复活点
     MapTransition.changeOnMap(result.mapId as MapId, { x: Number(result.landingX), y: Number(result.landingY) });
-    ItemCooldowns.noteGlobal();
+    // 回城石冷却（#2062）：只锁回城石这一类
+    ItemCooldowns.noteKind("returnStone");
     return true;
   }
 
@@ -835,8 +843,8 @@ export default class BagService {
       granted: Number(result.bindGoldGranted ?? 0),
       recharge: role.rechargeTotal,
     });
-    // 全局冷却钟（#2055）：时长读快照 runtimeParams.itemUse，与换装 / 丢弃等共用一道闸
-    ItemCooldowns.noteGlobal();
+    // 红包冷却（#2062）：只锁红包这一类，药品 / 换装 / 时装照常可用
+    ItemCooldowns.noteKind("redPacket");
     return true;
   }
 
@@ -924,7 +932,8 @@ export default class BagService {
       from: Number(result.fromLevel ?? level),
       level: Number(result.toLevel ?? role.level),
     });
-    ItemCooldowns.noteGlobal();
+    // 升级卷轴冷却（#2062）：只锁卷轴这一类
+    ItemCooldowns.noteKind("scroll");
     return true;
   }
 }

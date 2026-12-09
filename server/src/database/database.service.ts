@@ -11,6 +11,7 @@ import { rebornCountOf, rebornLevelOffsetOf } from "../common/utils/rebirth.util
 import { PUBLIC_SLOT, instanceIdOf } from "../common/utils/room-key.util";
 import { TELEPORT_STAND_OFFSET } from "../common/constants/teleport";
 import { EFFECT_DIRECTION_COUNT, serializeEffectOffsets } from "../common/constants/effect";
+import { RUNTIME_PARAM_KEYS } from "../common/constants/runtime-params";
 
 /** 可绑定的参数值（node:sqlite 支持的类型） */
 export type SqlParam = string | number | bigint | null | Uint8Array;
@@ -1859,8 +1860,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         drop_params TEXT    NOT NULL DEFAULT '{}',
         auto_battle TEXT    NOT NULL DEFAULT '{}',
         guild_rules TEXT    NOT NULL DEFAULT '{}',
-        -- 背包物品全局冷却（#2055）：毫秒数，0 = 不限制。服务端判定与客户端倒计时共用同一份
-        item_use    TEXT    NOT NULL DEFAULT '{"cooldownMs":1000}',
+        -- 物品冷却（#2055 建组，#2062 按类型分组）：每类一个毫秒值，0 = 该类不限制。
+        -- 服务端判定与客户端倒计时共用同一份（旧口径是单值 cooldownMs，启动迁移会拆成八类）
+        item_use    TEXT    NOT NULL DEFAULT '{"drugMs":1000,"moneyMs":1000,"scrollMs":1000,"returnStoneMs":1000,"redPacketMs":1000,"equipmentMs":1000,"fashionMs":1000,"bagOpMs":1000}',
         -- 怪物 AI（#655）：攻击间隔 / 攻击距离 / 游荡半径… 原本是生成物 'MONSTER_AI'
         -- 的六个常量，服务端权威 AI 每 tick 读它。进这里而不是另开一张表：它同样是
         -- 「一进程一份、运营可调的参数」，与上面三组同性质
@@ -2177,8 +2179,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 资源来源地图（#1401）：存量行补 '' = 用自身 id 拼 TMX 路径，行为与改动前完全一致
     this.ensureColumn("maps", "src_map_id", "TEXT NOT NULL DEFAULT ''");
     // 怪物 AI 参数（#655）：原本是生成物 `MONSTER_AI` 的六个常量，现在并进运行时参数单行表
-    // 背包物品全局冷却（#2055）：存量库补一列默认 1000ms（用户拍板的出厂值，0 = 不限制）
-    this.ensureColumn("runtime_params", "item_use", 'TEXT NOT NULL DEFAULT \'{"cooldownMs":1000}\'');
+    // 物品冷却（#2055 建组，#2062 按类型分组）：存量库补八类默认 1000ms（0 = 该类不限制）
+    this.ensureColumn(
+      "runtime_params",
+      "item_use",
+      'TEXT NOT NULL DEFAULT \'{"drugMs":1000,"moneyMs":1000,"scrollMs":1000,"returnStoneMs":1000,"redPacketMs":1000,"equipmentMs":1000,"fashionMs":1000,"bagOpMs":1000}\'',
+    );
     this.ensureColumn("runtime_params", "monster_ai", "TEXT NOT NULL DEFAULT '{}'");
     // 位移校验参数（#811）：存量库补一列空的 '{}'，读取侧缺键按「最小可用值」兜住
     // （`MovementGuardService`），到管理端导入配置快照才有出厂档位 `log`
@@ -2266,6 +2272,42 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
           parsed.fullScreenPickup = false;
           this.db
             .prepare("UPDATE runtime_params SET drop_params = ? WHERE id = 1")
+            .run(JSON.stringify(parsed));
+        }
+      }
+    }
+    // 物品冷却从「全局一个值」改成「按类型各一个值」（#2062）：
+    // 存量库的 `{"cooldownMs":N}` 把那个 N 搬给八类（保留运营已经调过的意图），
+    // 缺键按出厂 1000 补 —— 与建表默认值同源。幂等：旧键已删就什么都不做
+    {
+      const row = this.db.prepare("SELECT item_use FROM runtime_params WHERE id = 1").get() as
+        | { item_use: string }
+        | undefined;
+      if (row) {
+        let parsed: Record<string, unknown> = {};
+        try {
+          const value: unknown = JSON.parse(row.item_use || "{}");
+          if (value && typeof value === "object" && !Array.isArray(value)) parsed = value as Record<string, unknown>;
+        } catch {
+          parsed = {};
+        }
+        const legacy = Number(parsed.cooldownMs);
+        // 旧值可能是数字也可能是手改出来的字符串：能转成有限数就搬，否则按出厂 1000
+        const legacyMs = parsed.cooldownMs !== undefined && Number.isFinite(legacy) ? Math.max(0, Math.floor(legacy)) : 1000;
+        let changed = false;
+        if (parsed.cooldownMs !== undefined) {
+          delete parsed.cooldownMs;
+          changed = true;
+        }
+        for (const key of RUNTIME_PARAM_KEYS.itemUse) {
+          if (parsed[key] === undefined) {
+            parsed[key] = legacyMs;
+            changed = true;
+          }
+        }
+        if (changed) {
+          this.db
+            .prepare("UPDATE runtime_params SET item_use = ? WHERE id = 1")
             .run(JSON.stringify(parsed));
         }
       }
