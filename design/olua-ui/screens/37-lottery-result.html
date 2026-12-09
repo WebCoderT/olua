@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>37 · 抽奖结果 · Olua UI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../ui.css">
+<style>
+/* ── 抽奖结果 640×240（独立弹窗，与 28 号奖池页分离，#1989）────────────────
+   一行最多 10 格（十连按物品合并后 ≤ 10 种），格内只显示件数、不显示概率；
+   底部一颗金「确 定」。窄格 56，名字单行省略，悬停出速览看全名。
+   客户端实现为 640×210 / 格 56×94；重绘后建议 640×240（正文多一行合计）。 */
+.res{width:640px;height:240px;display:flex;flex-direction:column}
+.res > .panel-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px}
+.res-sum{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.res-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;align-content:start}
+.res-grid .res-cell:nth-child(10n+1) .ipop{left:-4px;transform:none}
+.res-grid .res-cell:nth-child(10n+1) .ipop::after{left:18px;transform:none}
+.res-grid .res-cell:nth-child(10n) .ipop{left:auto;right:-4px;transform:none}
+.res-grid .res-cell:nth-child(10n) .ipop::after{left:auto;right:18px;transform:none}
+/* 首行没有上方空间：速览一律向下弹 */
+.res-grid .slot .ipop{bottom:auto;top:calc(100% + 10px)}
+.res-grid .slot .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
+.res-foot{justify-content:center}
+.res-foot .btn{min-width:130px}
+/* 单抽态（#state=one）：只留一格，合计换成「共 1 件」 */
+body.is-one .res-cell:nth-child(n+2){display:none}
+</style>
+</head>
+<body>
+<div class="stage"><div class="stage-inner">
+  <div class="stage-bg stage-bg--blur"><img src="../assets/hero-bg.jpg" alt=""></div>
+  <div class="stage-scrim"></div>
+
+  <div class="layer layer--dialog center">
+    <div class="panel panel--rivet res">
+      <div class="panel-head">
+        <h2 class="panel-title">本次获得</h2>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+
+      <div class="panel-body">
+        <div class="res-sum">
+          <span class="tiny muted">抽中的物品已直接放入背包，同种已合并</span>
+          <span class="tiny gold" id="res-sum">共 10 件</span>
+        </div>
+
+        <div class="res-grid">
+          <div class="lot-cell res-cell">
+            <div class="slot slot--sm slot--q5"><span class="glyph">刃</span><span class="slot-num">×1</span>
+              <div class="ipop"><div class="nm gold">屠龙裂空</div><div class="tp">装备 · 传说 · 武器</div><div class="at"><span>攻击</span><b>186</b></div><div class="tip">本次获得</div></div>
+            </div>
+            <div class="lot-nm">屠龙裂空</div>
+            <div class="lot-ch"><b>×1</b></div>
+          </div>
+
+          <div class="lot-cell res-cell">
+            <div class="slot slot--sm slot--q4"><span class="glyph">铠</span><span class="slot-num">×1</span>
+              <div class="ipop"><div class="nm">玄铁重铠</div><div class="tp">装备 · 史诗 · 防具</div><div class="at"><span>物防</span><b>48-60</b></div><div class="tip">本次获得</div></div>
+            </div>
+            <div class="lot-nm">玄铁重铠</div>
+            <div class="lot-ch"><b>×1</b></div>
+          </div>
+
+          <div class="lot-cell res-cell">
+            <div class="slot slot--sm slot--q3"><span class="glyph">油</span><span class="slot-num">×2</span>
+              <div class="ipop"><div class="nm">祝福油</div><div class="tp">材料 · 强化</div><div class="at"><span>效果</span><b>武器幸运 +1</b></div><div class="tip">本次获得</div></div>
+            </div>
+            <div class="lot-nm">祝福油</div>
+            <div class="lot-ch"><b>×2</b></div>
+          </div>
+
+          <div class="lot-cell res-cell">
+            <div class="slot slot--sm slot--q3"><span class="glyph">卷</span><span class="slot-num">×2</span>
+              <div class="ipop"><div class="nm">传送卷轴</div><div class="tp">常用 · 道具</div><div class="at"><span>效果</span><b>传送至回城点</b></div><div class="tip">本次获得</div></div>
+            </div>
+            <div class="lot-nm">传送卷轴</div>
+            <div class="lot-ch"><b>×2</b></div>
+          </div>
+
+          <div class="lot-cell res-cell">
+            <div class="slot slot--sm slot--q2"><span class="glyph">石</span><span class="slot-num">×3</span>
+              <div class="ipop"><div class="nm">强化石</div><div class="tp">材料 · 强化</div><div class="at"><span>强化</span><b>+1 攻击 / 个</b></div><div class="tip">本次获得</div></div>
+            </div>
+            <div class="lot-nm">强化石</div>
+            <div class="lot-ch"><b>×3</b></div>
+          </div>
+
+          <div class="lot-cell res-cell">
+            <div class="slot slot--sm slot--q2"><span class="glyph">药</span><span class="slot-num">×5</span>
+              <div class="ipop"><div class="nm">金创药</div><div class="tp">药品 · 回复</div><div class="at"><span>回复</span><b>600 生命</b></div><div class="tip">本次获得</div></div>
+            </div>
+            <div class="lot-nm">金创药</div>
+            <div class="lot-ch"><b>×5</b></div>
+          </div>
+
+          <div class="lot-cell res-cell">
+            <div class="slot slot--sm slot--q2"><span class="glyph">符</span><span class="slot-num">×2</span>
+              <div class="ipop"><div class="nm">鉴定符</div><div class="tp">常用 · 道具</div><div class="at"><span>效果</span><b>鉴定未鉴定装备</b></div><div class="tip">本次获得</div></div>
+            </div>
+            <div class="lot-nm">鉴定符</div>
+            <div class="lot-ch"><b>×2</b></div>
+          </div>
+
+          <div class="lot-cell res-cell">
+            <div class="slot slot--sm slot--q2"><span class="glyph">石</span><span class="slot-num">×1</span>
+              <div class="ipop"><div class="nm">回城石</div><div class="tp">道具 · 回城</div><div class="at"><span>效果</span><b>回城至复活点</b></div><div class="tip">本次获得</div></div>
+            </div>
+            <div class="lot-nm">回城石</div>
+            <div class="lot-ch"><b>×1</b></div>
+          </div>
+
+          <div class="lot-cell res-cell">
+            <div class="slot slot--sm slot--q1"><span class="glyph">金</span><span class="slot-num">×1</span>
+              <div class="ipop"><div class="nm">元宝袋</div><div class="tp">礼包 · 货币</div><div class="at"><span>开出</span><b>300 绑定元宝</b></div><div class="tip">本次获得</div></div>
+            </div>
+            <div class="lot-nm">元宝袋</div>
+            <div class="lot-ch"><b>×1</b></div>
+          </div>
+
+          <div class="lot-cell res-cell">
+            <div class="slot slot--sm slot--q4"><span class="glyph">刃</span><span class="slot-num">×1</span>
+              <div class="ipop"><div class="nm">诅咒 · 屠龙裂空之刃完全体</div><div class="tp">装备 · 史诗 · 武器</div><div class="at"><span>攻击</span><b>142</b></div><div class="tip">长名在格内单行省略，悬停看全名</div></div>
+            </div>
+            <div class="lot-nm">诅咒 · 屠龙裂空之刃完全体</div>
+            <div class="lot-ch"><b>×1</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-foot res-foot">
+        <button class="btn btn--gold">确 定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>在 28 号抽奖弹窗点「单抽 / 十连」成功后自动弹出（开奖是独立弹窗，原窗不走）</span></li>
+    <li><b>关闭</b><span>点「确 定」「×」或按 ESC；关掉回奖池页，可以接着抽</span></li>
+    <li><b>内容</b><span>本次抽到的全部物品，同种自动合并成一件并标件数；一行最多 10 格（十连合并后不会超过 10）</span></li>
+    <li><b>看详情</b><span>悬停任意格出速览卡（向下弹，最左 / 最右列贴边）</span></li>
+    <li><b>兜底</b><span>物品名过长在 56 宽格内单行省略，悬停看全名；单抽只有一件时其余格不渲染（合计显示「共 1 件」）</span></li>
+    <li><b>须知</b><span>格内件数是服务端回执的合并结果，客户端不再二次合并；本窗不扣费、不改余额</span></li>
+  </ul></div>
+
+</div></div>
+<script src="../stage.js"></script>
+<script>
+if (/state=one/.test(location.hash)) {
+  document.body.classList.add("is-one");
+  document.getElementById("res-sum").textContent = "共 1 件";
+}
+</script>
+</body>
+</html>

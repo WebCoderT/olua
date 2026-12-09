@@ -148,6 +148,8 @@ input,textarea{font:inherit;color:inherit}
 .btn--ghost:hover{color:var(--gold-4);border-color:var(--gold-2)}
 .btn--gold{border-color:var(--gold-2);background:linear-gradient(180deg,#3A2C1A,#241A10);color:var(--gold-5)}
 .btn--gold:hover{border-color:var(--gold-4);box-shadow:var(--shadow-gold)}
+/* 金底大按钮：与 .btn--primary 同尺寸（单抽 / 十连这类并排双行动，主次只差颜色） */
+.btn--gold.btn--primary{border-color:var(--gold-3);box-shadow:var(--shadow-gold)}
 .btn--danger{border-color:rgba(198,58,32,.6);background:linear-gradient(180deg,#3A170E,#24100A);color:var(--ember-4)}
 .btn--danger:hover{border-color:var(--ember-3);box-shadow:0 0 0 1px rgba(224,86,47,.5),0 8px 20px -10px rgba(224,86,47,.5)}
 .btn--sm{height:28px;padding:0 var(--sp-6);font-size:var(--fs-12);min-width:72px}
@@ -271,6 +273,8 @@ input,textarea{font:inherit;color:inherit}
 .slot-corner{position:absolute;left:-2px;top:-2px;width:16px;height:16px;border-radius:50%;
   display:grid;place-items:center;font-size:8px;color:var(--text-on-gold);
   background:var(--jade);box-shadow:var(--glow-jade)}
+/* 大奖角标：与绿点「换」同尺寸，语义换金（抽奖奖池的大奖格） */
+.slot-corner--gold{background:var(--gold-3);box-shadow:var(--glow-gold)}
 .slot--cd::after{content:"";position:absolute;inset:0;border-radius:var(--r-1);
   background:rgba(0,0,0,.62);backdrop-filter:blur(.5px)}
 .slot-cd{position:absolute;inset:0;display:grid;place-items:center;z-index:2;
@@ -820,6 +824,33 @@ input,textarea{font:inherit;color:inherit}
 /* 48px 格子档（11 列网格） */
 .slot--sm{width:48px;height:48px}
 .slot--sm > img{width:38px;height:38px}
+/* 96px 大格档（大奖陈列 / 单件特写） */
+.slot--lg{width:96px;height:96px}
+.slot--lg > img{width:84px;height:84px}
+.slot--lg .glyph{font-size:30px}
+/* 品质色直接作用于格内字形（含 .glyph）：页面不必再写内联色值 */
+.slot--q1 .glyph,.ibox--q1 .glyph{color:var(--q-common)}
+.slot--q2 .glyph,.ibox--q2 .glyph{color:var(--q-fine)}
+.slot--q3 .glyph,.ibox--q3 .glyph{color:var(--q-rare)}
+.slot--q4 .glyph,.ibox--q4 .glyph{color:var(--q-epic)}
+.slot--q5 .glyph,.ibox--q5 .glyph{color:var(--q-legend)}
+.slot--q6 .glyph,.ibox--q6 .glyph{color:var(--q-myth)}
+/* 奖品格：奖池陈列的最小单元（48 格 + 单行名 + 概率行）
+   一页 20 格 = 5 列 × 4 行，落在 800×520 的正文里不滚动；名字固定单行省略，
+   行高锁死（12 / 10 字号 × 1.2）才能保证 4 行正好排满。 */
+.lot-cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:0 2px 1px;border-radius:var(--r-2);border:var(--bw-1) solid transparent;
+  transition:border-color var(--dur-1),background var(--dur-1)}
+.lot-cell:hover{border-color:var(--line-2);background:rgba(0,0,0,.2)}
+.lot-cell .lot-nm{font-size:var(--fs-12);line-height:1.2;color:var(--text-1);max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lot-cell .lot-ch{font-family:var(--font-num);font-size:var(--fs-10);line-height:1.2;
+  color:var(--text-3);letter-spacing:.02em;white-space:nowrap}
+.lot-cell .lot-ch b{font-weight:400;color:var(--gold-4)}
+/* 大奖格：金框 + 底色，名字转金（与左栏大奖陈列呼应） */
+.lot-cell--grand{border-color:rgba(194,146,69,.5);
+  background:linear-gradient(180deg,rgba(194,146,69,.14),rgba(194,146,69,.02))}
+.lot-cell--grand .lot-nm{color:var(--gold-4)}
 /* .kv 文本值变体：英文/中文长值不进 Cinzel 全大写 */
 .kv dd.txt{font-family:var(--font-ui);font-variant:normal;text-transform:none;letter-spacing:.02em}
 

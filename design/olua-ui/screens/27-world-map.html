@@ -10,10 +10,10 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 世界地图 960×600：全图总览（域块 + 62 图点 + 三主城）+ 侧栏域列表 ── */
+/* ── 世界地图 960×600：全图总览（域块 + 62 图点 + 三主城） ── */
 .wpage{display:flex;flex-direction:column;align-items:center;padding:22px 0 18px}
 .wmap{position:relative;width:960px;height:600px}
-.wbody{display:grid;grid-template-columns:1fr 236px;gap:var(--col-gap);height:514px;padding:0 16px}
+.wbody{display:grid;grid-template-columns:1fr;height:514px;padding:0 16px}
 /* 左：SVG 世界地图 */
 .mapwrap{position:relative}
 .mapwrap svg{width:100%;height:100%;display:block}
@@ -39,10 +39,7 @@
 .citylv{font-size:8.5px;font-family:var(--font-num);fill:var(--gold-3);letter-spacing:.14em}
 .nodename{font-size:7.5px;fill:var(--text-4)}
 .route{fill:none;stroke:var(--line-2);stroke-width:1;stroke-dasharray:3 4}
-/* 右：域列表 */
-.wside{display:flex;flex-direction:column;gap:5px;min-height:0;overflow:auto}
-.wside > *{flex:0 0 auto}
-.wside > .row{margin-top:auto}
+/* 底部提示 */
 .foot-hint{text-align:center;padding:8px 0 0;font-size:10px;color:var(--text-4);letter-spacing:var(--ls-normal)}
 /* 文档区：与舞台同高的剩余空间里滚动 */
 .docscroll{flex:1;min-height:0;width:1000px;margin-top:14px}
@@ -93,28 +90,6 @@
           </div>
         </div>
 
-        <div class="wside">
-          <div class="domcard"><h4><span class="swatch" style="background:var(--text-3)"></span><span class="dt">中原 · 洛阳门户</span><span class="rng">1-9 级</span></h4>
-            <p>新手出村的第一程，官道与山道交错，洛阳在官道尽头。</p>
-            <div class="cnt"><span>野外 ×8</span><span>新手村 ×1</span></div></div>
-          <div class="domcard domcard--on"><h4><span class="swatch" style="background:var(--gold-3);box-shadow:var(--glow-gold)"></span><span class="dt">洛阳 · 中枢主城</span><span class="rng">10 级</span></h4>
-            <p>天下中枢。塞北大漠与巴蜀剑阁的图由洛阳延伸，铁匠、商会、帮会驻地。</p>
-            <div class="cnt"><span>域内野外 ×23</span><span>11-39 级</span></div></div>
-          <div class="domcard domcard--on"><h4><span class="swatch" style="background:var(--gold-3);box-shadow:var(--glow-gold)"></span><span class="dt">苏州 · 江南主城</span><span class="rng">40 级</span></h4>
-            <p>水乡枢纽。太湖西湖镜湖环伺，行商水运，江湖门派云集。</p>
-            <div class="cnt"><span>域内野外 ×12</span><span>41-53 级</span></div></div>
-          <div class="domcard domcard--on"><h4><span class="swatch" style="background:var(--gold-3);box-shadow:var(--glow-gold)"></span><span class="dt">大理 · 边陲主城</span><span class="rng">54 级</span></h4>
-            <p>西南重镇。茶马古道的起点，段氏皇族之地，高段武学秘境。</p>
-            <div class="cnt"><span>域内野外 ×14</span><span>55-69 级</span></div></div>
-          <div class="domcard"><h4><span class="swatch" style="background:var(--amber)"></span><span class="dt">摘星台 · 中立区</span><span class="rng">70 级</span></h4>
-            <p>天下之巅，三域共尊的悬空圣地，切磋与势力争锋之地。</p>
-            <div class="cnt"><span>中立区 ×1</span></div></div>
-          <div class="row">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--gold-3);width:16px;height:16px"><path d="M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
-            <div class="row-main"><span class="row-name">你在 <b class="gold">白河渡</b></span></div>
-            <div class="row-actions"><button class="btn btn--xs btn--gold">步行前往</button></div>
-          </div>
-        </div>
       </div>
       <div class="foot-hint">点击地图节点查看详情；「前往」= 沿链路步行寻路 · M 键 / 小地图「世界」按钮打开 · ESC 关闭</div>
     </div>
