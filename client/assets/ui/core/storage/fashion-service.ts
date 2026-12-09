@@ -5,6 +5,7 @@ import { fashionData, getFashion } from "../../../configs/game-config";
 import RoleUIManager from "../RoleUIManager";
 import RoleCache from "./role-cache";
 import { updateRoleUi } from "./ui-bridge";
+import ItemCooldowns from "./item-cooldown";
 
 /**
  * 时装服务（#1115 批次 6 自 StorageManager 拆出）：
@@ -46,6 +47,7 @@ export default class FashionService {
     role.revision = result.revision;
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
+    ItemCooldowns.noteGlobal();
     return true;
   }
 
@@ -72,6 +74,7 @@ export default class FashionService {
     role.fashionsOwned = result.owned;
     role.revision = result.revision;
     this.applyFashionChange(role);
+    ItemCooldowns.noteGlobal();
     return true;
   }
 
@@ -93,6 +96,7 @@ export default class FashionService {
     role.fashionsOwned = result.owned;
     role.revision = result.revision;
     this.applyFashionChange(role);
+    ItemCooldowns.noteGlobal();
     return true;
   }
 

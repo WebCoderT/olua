@@ -85,6 +85,8 @@ const WEIGHT = {
   "test:e2e:return-stone": 2,
   // 内存库起服一次 + 七段断言（双账 / 比例即时生效 / 冷却 / 贵族最高档），无等待窗（#1798）
   "test:e2e:red-packet": 2,
+  // 文件库起服一次 + 管理端改参 / 快照 / 重置 / 全局闸五段断言，无等待窗（#2055）
+  "test:e2e:item-cooldown": 2,
   // 文件库起服一次（进程内 Nest，ensureSchema 先塞夹具）+ 四段断言，无等待窗（#1957）
   "test:e2e:noble": 2,
   // 文件库起服一次（进程内 Nest，直调 provoke 索敌链）+ 六段断言，含几百毫秒的 AI tick 等待窗（#2035）

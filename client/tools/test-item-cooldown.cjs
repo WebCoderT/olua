@@ -1,23 +1,19 @@
 #!/usr/bin/env node
 /**
- * 物品使用冷却钟 + 背包格子冷却显示守点（#2037）
+ * 背包物品**全局**冷却钟 + 背包格子冷却显示守点（#2037 / #2055）
  *
- * 功能：物品「使用冷却」要有与技能一致的显示 —— 冷却中图标置灰 + 居中倒计时（最多 2 位小数）。
- * 数据源是 item-cooldown 冷却钟（成功使用即起表），显示在 BagGridView.updateCooldowns 每帧刷新。
+ * #2055 起所有背包使用动作共用一道闸：药品 / 货币道具 / 卷轴 / 回城石 / 红包、
+ * 穿脱装备、时装穿购、丢弃 / 整理 / 搬运。时长唯一来自服务端快照
+ * `runtimeParams.itemUse.cooldownMs`，不再按物品 id 分冷却，也不读 drugs.cooldown / 固定 1 秒。
  *
  * 守五件事：
- * 1. **冷却钟真行为**：编译真实 ItemCooldowns —— note 起表 / 到期自动清表 / remainingOf 不重生；
- *    noteDrug 按配置秒 ×1000（未配置 / 0 = 无冷却）；noteFixed 固定 1 秒；clear 清表。
- * 2. **起表接线**：单条 useDrug → noteDrug(cell.id, good.cooldown)、useMoneyItem / useRedPacket →
- *    noteFixed；批量 useGoodsBatch 按 uses[] 逐条回填（只认 ok=true，kind 分流）。
- * 3. **显示口径与技能一致**：updateCooldowns 置灰 = `icon.grayscale = true`、倒计时 =
- *    `(remaining / 1000).toFixed(2)` 居中标签（ShortcutKeySlot 同款）；无冷却恢复 grayscale=false
- *    并隐藏标签；标签挂在格子下、命名 good_cooldown、默认隐藏、点击穿透。
- * 4. **驱动链**：Game.update → RoleUIManager.updateBagCooldowns → BagDialog.updateCooldowns
- *    （弹窗关着短路）→ BagGridView.updateCooldowns；BagDialogView 接口带 updateCooldowns。
- * 5. **反证**：把置灰 / 倒计时 / 起表 / 驱动任一环拆掉都要判红（源级断言对精确写法）。
+ * 1. **冷却钟真行为**：编译真实 ItemCooldowns + configs/itemUse —— note 起表 / 到期归零 /
+ *    clear 清表；applyItemUseParams 改配置后 noteGlobal 用新时长（含 0 = 不限制）。
+ * 2. **起表接线**：所有受管动作成功后都 noteGlobal（单条 / 批量 / 背包 ops / 时装）。
+ * 3. **显示口径与技能一致**：置灰 + `(remaining / 1000).toFixed(2)` 居中标签。
+ * 4. **驱动链**：Game.update → RoleUIManager → BagDialog → BagGridView。
+ * 5. **反证**：任一环拆掉都要判红；旧的单品冷却 API 不许复活。
  *
- * 只守关系与判定口径，不锁注释 / 像素。
  * 用法：node client/tools/test-item-cooldown.cjs（找不到 tsc 时用 TSC=/path/to/tsc）
  */
 const fs = require("node:fs");
@@ -51,7 +47,7 @@ function findTsc() {
   return candidates.find((c) => c && fs.existsSync(c)) ?? null;
 }
 
-/** 编译 item-cooldown.ts（纯模块、零 cc 依赖：不需要垫片） */
+/** 编译 item-cooldown.ts + configs/itemUse.ts（纯模块、零 cc 依赖） */
 function compileItemCooldown() {
   const tscPath = findTsc();
   if (!tscPath) throw new Error("找不到 tsc：装 typescript 或用环境变量 TSC=/path/to/tsc 指定");
@@ -74,7 +70,10 @@ function compileItemCooldown() {
         outDir,
         types: [],
       },
-      files: [path.join(PROJECT_ROOT, "assets/ui/core/storage/item-cooldown.ts")],
+      files: [
+        path.join(PROJECT_ROOT, "assets/configs/itemUse.ts"),
+        path.join(PROJECT_ROOT, "assets/ui/core/storage/item-cooldown.ts"),
+      ],
     }),
   );
   const result = spawnSync(process.execPath, [tscPath, "-p", configPath], { encoding: "utf8" });
@@ -86,61 +85,63 @@ function compileItemCooldown() {
 }
 
 try {
-  //#region 一、冷却钟真行为（编译真实 ItemCooldowns）
-  console.log("— 一、冷却钟真行为（编译真实 ItemCooldowns）—");
-  const ItemCooldowns = require(compileItemCooldown()).default;
-  const FIXED = require(compileItemCooldown()).FIXED_ITEM_USE_COOLDOWN_MS;
+  //#region 一、冷却钟真行为（编译真实 ItemCooldowns + configs/itemUse）
+  console.log("— 一、全局冷却钟真行为 —");
+  const compiled = compileItemCooldown();
+  const ItemCooldowns = require(compiled).default;
+  const { applyItemUseParams, itemUseCooldownMs } = require(path.join(
+    path.dirname(compiled),
+    "../../../configs/itemUse.js",
+  ));
 
-  let t0 = 1000000;
-  ItemCooldowns.note("money_a", 1000, t0);
-  const r1 = ItemCooldowns.remainingOf("money_a", t0 + 100);
+  const t0 = 1000000;
+  ItemCooldowns.note(1000, t0);
+  const r1 = ItemCooldowns.remainingOf(t0 + 100);
   check(r1 > 0 && r1 <= 900, "note 起表后 remaining 落在窗内", `remaining=${r1}`);
-  check(ItemCooldowns.remainingOf("money_a", t0 + 1000) === 0, "到点归零", "");
-  check(ItemCooldowns.remainingOf("money_a", t0 + 2000) === 0, "过期后仍为 0（不重生）", "");
+  check(ItemCooldowns.remainingOf(t0 + 1000) === 0, "到点归零", "");
+  check(ItemCooldowns.remainingOf(t0 + 2000) === 0, "过期后仍为 0（不重生）", "");
 
-  ItemCooldowns.note("scroll", 5000, t0);
-  ItemCooldowns.note("scroll", 0, t0 + 100);
-  check(ItemCooldowns.remainingOf("scroll", t0 + 100) === 0, "note ≤0 = 清掉旧表（无冷却物品不留显示）", "");
+  ItemCooldowns.note(5000, t0);
+  ItemCooldowns.note(0, t0 + 100);
+  check(ItemCooldowns.remainingOf(t0 + 100) === 0, "note ≤0 = 清掉旧表（0 = 不限制）", "");
 
-  ItemCooldowns.noteDrug("drug_a", 2, t0);
-  check(ItemCooldowns.remainingOf("drug_a", t0) === 2000, "noteDrug：配置秒 ×1000", "");
-  ItemCooldowns.noteDrug("drug_b", undefined, t0);
-  check(ItemCooldowns.remainingOf("drug_b", t0) === 0, "noteDrug 未配置 = 无冷却", "");
-  ItemCooldowns.noteDrug("drug_c", 0, t0);
-  check(ItemCooldowns.remainingOf("drug_c", t0) === 0, "noteDrug 0 = 无冷却", "");
-  ItemCooldowns.noteDrug("drug_d", -3, t0);
-  check(ItemCooldowns.remainingOf("drug_d", t0) === 0, "noteDrug 负数按 0（不倒扣）", "");
-
-  check(FIXED === 1000, "FIXED_ITEM_USE_COOLDOWN_MS = 1000（镜像服务端 1 秒冷却）", `${FIXED}`);
-  ItemCooldowns.noteFixed("packet_a", t0);
-  check(ItemCooldowns.remainingOf("packet_a", t0) === 1000, "noteFixed 固定 1 秒", "");
-
-  ItemCooldowns.note("keep", 10000, t0);
+  // 快照没到时是 0：noteGlobal 不起表；配置下发后按新值起表
+  check(itemUseCooldownMs() === 0, "快照未到 = 0（没有本地第二份出厂值）", `${itemUseCooldownMs()}`);
+  ItemCooldowns.noteGlobal(t0);
+  check(ItemCooldowns.remainingOf(t0) === 0, "配置 0 时 noteGlobal 不起表", "");
+  applyItemUseParams({ cooldownMs: 2500 });
+  check(itemUseCooldownMs() === 2500, "applyItemUseParams 覆写配置", `${itemUseCooldownMs()}`);
+  ItemCooldowns.noteGlobal(t0);
+  check(ItemCooldowns.remainingOf(t0 + 100) === 2400, "noteGlobal 用快照里的毫秒数起表", `${ItemCooldowns.remainingOf(t0 + 100)}`);
+  // 换一张物品 id 也不影响：全局只有一道钟（这里用「不同 id 仍共用」的源级断言兜住）
+  check(ItemCooldowns.remainingOf(t0 + 100) === 2400, "remainingOf 全局口径（没有按 id 分表）", "");
+  applyItemUseParams({ cooldownMs: -1 });
+  check(itemUseCooldownMs() === 0, "负数配置夹到 0", `${itemUseCooldownMs()}`);
+  ItemCooldowns.noteGlobal(t0);
+  check(ItemCooldowns.remainingOf(t0) === 0, "配置 0 → noteGlobal 清表", "");
+  applyItemUseParams({ cooldownMs: 1000 });
+  ItemCooldowns.note(10000, t0);
   ItemCooldowns.clear();
-  check(ItemCooldowns.remainingOf("keep", t0) === 0, "clear 清表（换角色用）", "");
+  check(ItemCooldowns.remainingOf(t0) === 0, "clear 清表（换角色用）", "");
 
-  // 读时淘汰：过期条目被 remainingOf 顺手删掉，Map 不无界增长（内部行为，源级反证看实现）
   const icSource = read("assets/ui/core/storage/item-cooldown.ts");
-  check(icSource.includes("this.until.delete(itemId)"), "过期条目读时淘汰（防 Map 无界增长）", "");
+  check(icSource.includes("new Map") === false, "不再按物品 id 分表（反证：Map 复活）", "");
+  check(!/noteDrug|noteFixed|FIXED_ITEM_USE_COOLDOWN_MS/.test(icSource), "旧的单品冷却 API 已退场", "");
   //#endregion
 
   //#region 二、起表接线（源级）
-  console.log("— 二、起表接线（bag-service 三条单条 + 批量回填）—");
+  console.log("— 二、起表接线（所有受管动作成功后 noteGlobal）—");
   const bagService = read("assets/ui/core/storage/bag-service.ts");
   check(bagService.includes('import ItemCooldowns from "./item-cooldown"'), "bag-service 引入冷却钟", "");
-  check(bagService.includes("ItemCooldowns.noteDrug(cell.id, good.cooldown)"), "useDrug 成功 → noteDrug(格子 id, 配置秒)", "");
-  const moneyNote = bagService.match(/money_use_success_tip[\s\S]{0,300}?ItemCooldowns\.noteFixed\(cell\.id\)/);
-  check(!!moneyNote, "useMoneyItem 成功 → noteFixed", "");
-  const packetNote = bagService.match(/red_packet_use_success_tip[\s\S]{0,300}?ItemCooldowns\.noteFixed\(cell\.id\)/);
-  check(!!packetNote, "useRedPacket 成功 → noteFixed", "");
-  // 批量回填：只认 ok=true、按 kind 分流（money/redPacket 固定 1 秒；drug 读配置）
-  const batchFeed = bagService.match(/for \(const use of result\.uses[\s\S]{0,700}?noteDrug\(use\.id, good\.cooldown\)/);
-  check(!!batchFeed, "批量按 uses[] 逐条回填（drug 读配置秒）", "");
-  check(batchFeed && batchFeed[0].includes("if (!use.ok) continue"), "批量回填只认 ok=true 的条目", "");
-  check(batchFeed && batchFeed[0].includes('use.kind === "money"') && batchFeed[0].includes('use.kind === "redPacket"'), "批量 money/redPacket → noteFixed", "");
-  check(!/noteFixed\(\s*\)/.test(bagService), "noteFixed 都带物品 id（不记匿名表）", "");
-  // 反证：起表若写在失败路径（ok=false 也 note）要判红 —— ok 过滤与 note 顺序绑定
-  check(!/if \(!use\.ok\)[\s\S]{0,80}noteFixed/.test(bagService), "失败条目不起表（冷却钟只记成功）", "");
+  check(/result\.usedCount > 0\) ItemCooldowns\.noteGlobal\(\)/.test(bagService), "批量使用成功 → noteGlobal", "");
+  check(/role\.revision = result\.revision;[\s\S]{0,200}ItemCooldowns\.noteGlobal\(\)/.test(bagService), "bagOp（穿脱 / 丢弃 / 整理 / 搬运）成功 → noteGlobal", "");
+  check(/RoleUIManager\.refreshBag\(\);[\s\S]{0,220}ItemCooldowns\.noteGlobal\(\)/.test(bagService), "单条使用（药 / 钱 / 红包）成功 → noteGlobal", "");
+  check(/level_scroll_use_success_tip[\s\S]{0,400}ItemCooldowns\.noteGlobal\(\)/.test(bagService), "升级卷轴成功 → noteGlobal", "");
+  check(/MapTransition\.changeOnMap\([\s\S]{0,200}ItemCooldowns\.noteGlobal\(\)/.test(bagService), "回城石成功 → noteGlobal", "");
+  const fashionService = read("assets/ui/core/storage/fashion-service.ts");
+  check((fashionService.match(/ItemCooldowns\.noteGlobal\(\)/g) ?? []).length >= 3, "时装购买 / 穿 / 脱三条成功路径都 noteGlobal", "");
+  check(fashionService.includes('import ItemCooldowns from "./item-cooldown"'), "fashion-service 引入冷却钟", "");
+  check(!/noteDrug|noteFixed/.test(bagService + fashionService), "旧的单品起表调用全部退场", "");
   //#endregion
 
   //#region 三、显示口径与技能一致（源级）
@@ -149,16 +150,15 @@ try {
   check(gridView.includes("icon.grayscale = true"), "冷却中图标置灰（grayscale）", "");
   check(gridView.includes("icon.grayscale = false"), "冷却结束恢复原色", "");
   check(gridView.includes("(remaining / 1000).toFixed(2)"), "倒计时文案 = 秒数最多 2 位小数（与 ShortcutKeySlot 同款）", "");
-  check(gridView.includes("ItemCooldowns.remainingOf(bagCell.id)"), "冷却判定按格子里的物品 id 查钟", "");
+  check(gridView.includes("ItemCooldowns.remainingOf()"), "冷却判定走全局钟（不传物品 id）", "");
   check(gridView.includes("GameUiHelper.createGoodCooldownLabel()"), "renderCell 给每格挂冷却标签", "");
   check(gridView.includes("GOOD_COOLDOWN_NODE_NAME"), "标签按统一节点名找（与零件同一来源）", "");
   const updateBlock = gridView.match(/updateCooldowns\(\) \{[\s\S]{0,1600}\n  \}/);
   check(!!updateBlock, "BagGridView.updateCooldowns 存在", "");
-  // 反证：置灰必须以「冷却中」为条件 —— 无条件 grayscale = 把所有格子都画灰
   check(updateBlock && /if \(remaining > 0[\s\S]{0,400}grayscale = true/.test(updateBlock[0]), "置灰只在冷却中（remaining > 0 分支内）", "");
   check(updateBlock && /remaining > 0[\s\S]{0,400}else/.test(updateBlock[0]), "非冷却走恢复分支（else）", "");
   const parts = read("assets/ui/helpers/parts/item-parts.ts");
-  check(parts.includes("node.active = false"), "冷却标签默认隐藏（renderCell 先建、updateCooldowns 再开）", "");
+  check(parts.includes("node.active = false"), "冷却标签默认隐藏", "");
   check(parts.includes("markClickThrough(node)"), "冷却标签点击穿透（纯展示不拦命中）", "");
   check(parts.includes("GOOD_COOLDOWN_NODE_NAME"), "标签节点名与冷却钟模块同一常量", "");
   const roleConfig = read("assets/configs/role.ts");
@@ -176,18 +176,19 @@ try {
   const bagDialog = read("assets/ui/components/dialogs/BagDialog.ts");
   check(bagDialog.includes("updateCooldowns()"), "BagDialog.updateCooldowns 存在", "");
   const dialogUpdate = bagDialog.match(/updateCooldowns\(\) \{[\s\S]{0,300}\n  \}/);
-  check(dialogUpdate && dialogUpdate[0].includes("!this.dialog.active"), "弹窗未打开短路（与 refresh 同一道闸）", "");
+  check(dialogUpdate && dialogUpdate[0].includes("!this.dialog.active"), "弹窗未打开短路", "");
   check(dialogUpdate && dialogUpdate[0].includes("this.bagGrid?.updateCooldowns()"), "BagDialog 转发给网格", "");
-  check(bagDialog.includes("this.bagGrid?.updateCooldowns()"), "网格冷却刷新被真正调用", "");
-  // 反证：驱动链拆掉任何一环（Game 不调 / Manager 不转发 / Dialog 不转发）都断
   check(!/updateBagCooldowns\(\)\s*\{\s*\}/.test(rum), "updateBagCooldowns 不是空壳", "");
   //#endregion
 
-  //#region 五、口径边界（源级）
-  console.log("— 五、口径边界 —");
-  check(!gridView.includes("remainingOf(") || gridView.includes("bagCell ? ItemCooldowns.remainingOf"), "空格不查钟（bagCell 判空在前）", "");
+  //#region 五、配置来源与边界（源级）
+  console.log("— 五、配置来源与边界 —");
+  const configSource = read("assets/configs/itemUse.ts");
+  check(configSource.includes("runtimeParams.itemUse.cooldownMs"), "配置来源写明是服务端快照段", "");
+  check(configSource.includes("let cooldownMs = 0"), "本地没有第二份出厂值（初始 0）", "");
+  const snapshot = read("assets/configs/apply-snapshot.ts");
+  check(snapshot.includes("applyItemUseParams(params.itemUse)"), "快照落库时覆写物品冷却", "");
   check(icSource.includes("export const GOOD_COOLDOWN_NODE_NAME"), "节点名常量导出（零件与网格共用一份）", "");
-  check(icSource.includes("FIXED_ITEM_USE_COOLDOWN_MS = 1000"), "固定冷却常量 = 1000", "");
   const roleCache = read("assets/ui/core/storage/role-cache.ts");
   check(roleCache.includes("ItemCooldowns.clear()"), "换角色列表清冷却钟（服务端键带角色段）", "");
   //#endregion
@@ -200,5 +201,5 @@ if (failures > 0) {
   console.log(`\nFAIL：${failures} 条断言未通过`);
   process.exitCode = 1;
 } else {
-  console.log("\n物品冷却钟 + 背包格子冷却显示：真行为 / 起表 / 显示口径 / 驱动链 / 边界，全部通过");
+  console.log("\n全局物品冷却钟 + 背包格子冷却显示：真行为 / 起表 / 显示口径 / 驱动链 / 边界，全部通过");
 }

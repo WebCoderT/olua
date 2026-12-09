@@ -85,6 +85,8 @@ const ALLOWED_EDGES = [
   { from: "modules/roles", to: "modules/combat/status-combat.ts", why: "状态数值口径（结算/受击共用）" },
   // 帮会规则门槛（#605）：建帮 / 改公告的长度校验读运行时参数（与快照下发同一份配置）
   { from: "modules/social", to: "modules/game-config/runtime-params.service.ts", why: "帮会规则门槛读运行时参数" },
+  // 背包物品全局冷却（#2055）：所有使用动作共用的一道闸读同一份运行时参数（服务判定 + 快照下发同源）
+  { from: "modules/roles", to: "modules/game-config/runtime-params.service.ts", why: "背包物品全局冷却读运行时参数" },
   // 掉落监控的「单图上限占用水位」（#805）要读 `drop.maxGroundPerMap`：夹逼与坏值回落的口径
   // 只在 RuntimeParamsService 里有一份，管理端不自己解析那份 JSON
   { from: "modules/drops", to: "modules/game-config/runtime-params.service.ts", why: "单图上限水位读运行时参数（#805）" },

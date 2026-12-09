@@ -1408,7 +1408,7 @@ export const routes = {
      */
     batchRemove: "/admin/roles/batch-delete",
   },
-  /** adminRuntimeParams 模块（18 个接口） */
+  /** adminRuntimeParams 模块（19 个接口） */
   adminRuntimeParams: {
     /**
      * 运行时参数（GET /admin/runtime-params）
@@ -1476,6 +1476,12 @@ export const routes = {
      * 把 `guild` 一组整体写回推荐值（含建帮门槛 10 级 / 100000 绑定元宝），其余六列原样保留。保存即生效：下一次建帮 / 改公告就按推荐值校验。
      */
     resetGuild: "/admin/runtime-params/guild/reset",
+    /**
+     * 还原背包物品全局冷却至推荐配置（POST /admin/runtime-params/item-use/reset）
+     *
+     * 把 `itemUse` 一组整体写回推荐值（1000 毫秒），其余列原样保留。服务端每次使用判定现读库、客户端下次进游戏拉快照，两边按同一份值生效。
+     */
+    resetItemUse: "/admin/runtime-params/item-use/reset",
     /**
      * 怪物 AI 参数（GET /admin/runtime-params/monster-ai）
      *

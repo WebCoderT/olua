@@ -260,7 +260,31 @@ export class GuildRuleParamsDto {
   createCostBindGold: number;
 }
 
-/** 三个分组合体（快照 `runtimeParams` 段与 GET 响应的形状） */
+/** 背包物品全局冷却（#2055；服务端判定 + 客户端背包倒计时共用同一份） */
+export class ItemUseParamsDto {
+  @ApiProperty({
+    description:
+      "背包物品全局冷却（毫秒）：任一受管动作（消耗品 / 换装 / 时装 / 丢弃 / 整理 / 搬运）成功后，" +
+      "所有受管动作一起冷却；0 = 不限制",
+    example: 1000,
+  })
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "物品冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  cooldownMs: number;
+}
+
+/** 背包物品全局冷却的部分更新 */
+export class UpdateItemUseParamsDto {
+  @ApiPropertyOptional({ description: "背包物品全局冷却（毫秒，0 = 不限制）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "物品冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  cooldownMs?: number;
+}
+
+/** 四个分组合体（快照 `runtimeParams` 段与 GET 响应的形状） */
 export class RuntimeParamsDto {
   @ApiProperty({ description: "掉落物手感参数（服务端只下发，不消费）", type: DropRuntimeParamsDto })
   @ValidateNested()
@@ -276,6 +300,11 @@ export class RuntimeParamsDto {
   @ValidateNested()
   @Type(() => GuildRuleParamsDto)
   guild: GuildRuleParamsDto;
+
+  @ApiProperty({ description: "背包物品全局冷却（服务端判定 + 客户端倒计时共用）", type: ItemUseParamsDto })
+  @ValidateNested()
+  @Type(() => ItemUseParamsDto)
+  itemUse: ItemUseParamsDto;
 
   @ApiProperty({ description: "最后修改时间（毫秒）", example: 1762000000000 })
   updatedAt: number;
@@ -704,6 +733,12 @@ export class UpdateRuntimeParamsDto {
   @Type(() => UpdateGuildRuleParamsDto)
   guild?: UpdateGuildRuleParamsDto;
 
+  @ApiPropertyOptional({ description: "背包物品全局冷却（只提交改动过的字段）", type: UpdateItemUseParamsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => UpdateItemUseParamsDto)
+  itemUse?: UpdateItemUseParamsDto;
+
   @ApiPropertyOptional({ description: "修改备注（写进审计日志的上下文，便于追溯「为什么改」）" })
   @IsOptional()
   @IsString({ message: "必须是字符串" })
@@ -920,6 +955,9 @@ export class RecommendedRuntimeParamsDto {
 
   @ApiProperty({ description: "帮会规则推荐值", type: GuildRuleParamsDto })
   guild: GuildRuleParamsDto;
+
+  @ApiProperty({ description: "背包物品全局冷却推荐值", type: ItemUseParamsDto })
+  itemUse: ItemUseParamsDto;
 
   @ApiProperty({ description: "怪物 AI 参数推荐值", type: MonsterAiParamsDto })
   monsterAi: MonsterAiParamsDto;
