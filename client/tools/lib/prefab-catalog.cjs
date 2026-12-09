@@ -70,6 +70,8 @@ const FEATURES = {
   AnnouncementBoardDialog: "system",
   AnnouncementNoticeDialog: "system",
   HoverTipDialog: "system",
+  // 背包物品通用右键菜单（#2058，设计稿 38 号）：9 项固定骨架，按 configs/context-menu 亮灰
+  ContextMenuDialog: "system",
   RankUpgradeDialog: "system",
   TitleUpgradeDialog: "system",
   RebirthDialog: "system",

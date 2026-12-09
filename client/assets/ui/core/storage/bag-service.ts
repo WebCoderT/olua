@@ -518,6 +518,31 @@ export default class BagService {
   }
 
   /**
+   * 右键菜单「卖出」：卖掉指定格的一整堆（#2058）
+   *
+   * 与一键回收同一条服务端入口（`role.sellGoods`，goodId + 件数，价格只读库）：
+   * 客户端不报价、不算价，回包里的 bag / bindGold / revision 整体覆盖本地。
+   * 有没有售价由服务端裁决（无售价 20018），配置表只按大类预置亮灰。
+   */
+  static async sellBagCell(row: number, col: number): Promise<boolean> {
+    const role = RoleCache.findOnlineRole();
+    const bagCell = role?.bag[row]?.[col];
+    if (!role || !bagCell) return false;
+    const result = await withRevision(role, (revision) =>
+      RoleApi.sellGoods(role.id, { entries: [{ goodId: bagCell.id, count: bagCell.count }], revision }),
+    );
+    if (!result) return false;
+    const data = result.data as Record<string, unknown>;
+    role.bindGold = Number(data.bindGold ?? role.bindGold);
+    if (Array.isArray(data.bag)) role.bag = data.bag as typeof role.bag;
+    role.revision = result.revision;
+    RoleCache.updateOnlineRole(role);
+    updateRoleUi(role);
+    RoleUIManager.refreshBag();
+    return true;
+  }
+
+  /**
    * 一键回收背包内的全部装备（当前在线角色）：按件折算**绑定元宝**入账
    *
    * #1289 起勾选清单是「部位 × 等级段」；「全部装备」= 所有部位 × 全部等级段
