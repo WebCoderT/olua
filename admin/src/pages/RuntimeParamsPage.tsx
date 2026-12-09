@@ -481,7 +481,7 @@ export function RuntimeParamsPage() {
       </Card>
 
       <Card
-        title="背包物品冷却（全局）"
+        title="物品冷却（按类型）"
         actions={
           loading ? (
             <Spinner />
@@ -494,7 +494,7 @@ export function RuntimeParamsPage() {
             </>
           ) : null
         }
-        description="所有背包使用动作共用这一道闸：消耗品、换装、时装穿购、丢弃、整理、搬运。服务端判定即时生效，客户端下次进游戏拉配置快照后显示同一份倒计时。"
+        description="每类物品各一道闸、各自计时：同类互斥（连嗑两瓶药要等），跨类不干扰（用掉红包不影响药品，换装不影响时装）。0 = 该类不限制。服务端判定即时生效，客户端下次进游戏拉配置快照后按类型显示倒计时。"
       >
         {draft ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -777,12 +777,21 @@ const AUTO_FIELDS: FieldSpec[] = [
   { key: "dashSnapRadius", label: "突进落点吸附（像素）", hint: "突进距离远，范围更大" },
 ];
 
+/**
+ * 物品冷却（`runtime_params.item_use`，#2062）
+ *
+ * 按物品大类各一道闸、各自计时：同类互斥（连嗑两瓶药要等），跨类不干扰
+ * （用掉红包不影响药品，换装不影响时装）。每类一个毫秒值，0 = 该类不限制。
+ */
 const ITEM_USE_FIELDS: FieldSpec[] = [
-  {
-    key: "cooldownMs",
-    label: "物品冷却（毫秒）",
-    hint: "所有背包使用动作共用：药品 / 货币道具 / 卷轴 / 回城石 / 红包、穿脱装备、时装穿购、丢弃 / 整理 / 搬运；0 = 不限制",
-  },
+  { key: "drugMs", label: "药品冷却（毫秒）", hint: "同类互斥：连着嗑两瓶药要等；不影响其它类" },
+  { key: "moneyMs", label: "货币道具冷却（毫秒）", hint: "使用货币道具（绑定元宝入账）的间隔" },
+  { key: "scrollMs", label: "升级卷轴冷却（毫秒）", hint: "连用卷轴升级的间隔" },
+  { key: "returnStoneMs", label: "回城石冷却（毫秒）", hint: "回城石传送的间隔" },
+  { key: "redPacketMs", label: "红包冷却（毫秒）", hint: "红包兑换的间隔（不锁药品与换装）" },
+  { key: "equipmentMs", label: "装备穿脱冷却（毫秒）", hint: "穿戴 / 卸下装备的间隔；与丢弃、时装分开" },
+  { key: "fashionMs", label: "时装冷却（毫秒）", hint: "时装购买 / 穿戴 / 脱下的间隔；与装备分开" },
+  { key: "bagOpMs", label: "背包操作冷却（毫秒）", hint: "丢弃 / 整理 / 搬运的间隔；不锁使用与换装" },
 ];
 
 const GUILD_FIELDS: FieldSpec[] = [
@@ -883,7 +892,14 @@ function toDraft(row: RuntimeParams): Draft {
       createCostBindGold: String(row.guild.createCostBindGold ?? 0),
     },
     itemUse: {
-      cooldownMs: String(row.itemUse?.cooldownMs ?? 1000),
+      drugMs: String(row.itemUse?.drugMs ?? 1000),
+      moneyMs: String(row.itemUse?.moneyMs ?? 1000),
+      scrollMs: String(row.itemUse?.scrollMs ?? 1000),
+      returnStoneMs: String(row.itemUse?.returnStoneMs ?? 1000),
+      redPacketMs: String(row.itemUse?.redPacketMs ?? 1000),
+      equipmentMs: String(row.itemUse?.equipmentMs ?? 1000),
+      fashionMs: String(row.itemUse?.fashionMs ?? 1000),
+      bagOpMs: String(row.itemUse?.bagOpMs ?? 1000),
     },
   };
 }
@@ -948,8 +964,28 @@ function buildPayload(
     };
   }
   if (group === "itemUse") {
-    const cooldownMs = num("cooldownMs");
-    return cooldownMs === null ? null : { itemUse: { cooldownMs } };
+    // 八类逐字段显式列（#2062）：任一不是数字就整组不提交
+    const drugMs = num("drugMs");
+    const moneyMs = num("moneyMs");
+    const scrollMs = num("scrollMs");
+    const returnStoneMs = num("returnStoneMs");
+    const redPacketMs = num("redPacketMs");
+    const equipmentMs = num("equipmentMs");
+    const fashionMs = num("fashionMs");
+    const bagOpMs = num("bagOpMs");
+    if (
+      drugMs === null ||
+      moneyMs === null ||
+      scrollMs === null ||
+      returnStoneMs === null ||
+      redPacketMs === null ||
+      equipmentMs === null ||
+      fashionMs === null ||
+      bagOpMs === null
+    ) {
+      return null;
+    }
+    return { itemUse: { drugMs, moneyMs, scrollMs, returnStoneMs, redPacketMs, equipmentMs, fashionMs, bagOpMs } };
   }
   if (group === "guild") {
     const nameMin = num("nameMin");

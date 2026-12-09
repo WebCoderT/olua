@@ -136,14 +136,53 @@ export interface GuildRuleParams {
 }
 
 /**
- * 背包物品使用参数（#2055，`runtime_params.item_use` 列）
+ * 物品冷却的类型（#2062，`runtime_params.item_use` 列）
  *
- * 与旧的单品冷却不同：这是**全局共用的一道闸** —— 任一受管动作成功后，所有受管动作
- * 一起冷却。客户端也消费它（背包格子倒计时），所以这一组随快照下发。
+ * 按**物品大类**分组各一道闸，不是全背包共用一道（那是 #2055 做错的口径）：
+ * 用掉一个红包只锁红包，药品 / 装备 / 时装 / 背包操作照常可用。
+ *
+ * `bagOp` 不对应物品大类 —— 丢弃 / 整理 / 搬运没有「物品类型」语义，单独一道。
+ */
+export const ITEM_USE_KINDS = [
+  "drug",
+  "money",
+  "scroll",
+  "returnStone",
+  "redPacket",
+  "equipment",
+  "fashion",
+  "bagOp",
+] as const;
+
+export type ItemUseKind = (typeof ITEM_USE_KINDS)[number];
+
+/**
+ * 背包物品使用参数（#2055 建组，#2062 改为按类型分组）
+ *
+ * 每类一个毫秒值，各自独立计时、互不干扰；客户端也消费它（背包格子按类型倒计时），
+ * 所以这一组随快照下发。`0` = 该类不限制。
+ *
+ * 为什么是扁平 `xxxMs` 而不是 `{ drug: { cooldownMs } }`：这一组最终是一列 JSON，
+ * 扁平少一层嵌套，管理端表单也是一类一个数字框；键名带 `Ms` 是为了让人在库里
+ * 一眼看出单位（与 `drop.ttlMs` / `guild` 那批同一取名习惯）。
  */
 export interface ItemUseParams {
-  /** 全局物品冷却（毫秒）：0 = 不限制；默认 1000 */
-  cooldownMs: number;
+  /** 药品 */
+  drugMs: number;
+  /** 货币道具 */
+  moneyMs: number;
+  /** 升级卷轴 */
+  scrollMs: number;
+  /** 回城石 */
+  returnStoneMs: number;
+  /** 红包 */
+  redPacketMs: number;
+  /** 装备穿脱（bag-op 的 equip / unequip） */
+  equipmentMs: number;
+  /** 时装穿戴 / 购买 */
+  fashionMs: number;
+  /** 背包操作（丢弃 / 整理 / 搬运） */
+  bagOpMs: number;
 }
 
 /** 四组一起下发（快照 `runtimeParams` 段就是它的形状） */
@@ -339,5 +378,6 @@ export const RUNTIME_PARAM_KEYS: Record<keyof RuntimeParams, string[]> = {
     "dashSnapRadius",
   ],
   guild: ["nameMin", "nameMax", "noticeMax", "applicationMessageMax", "createLevelMin", "createCostBindGold"],
-  itemUse: ["cooldownMs"],
+  // #2062：每类一个毫秒值（顺序与 ITEM_USE_KINDS 同源，启动自检按这张表点名缺键）
+  itemUse: ["drugMs", "moneyMs", "scrollMs", "returnStoneMs", "redPacketMs", "equipmentMs", "fashionMs", "bagOpMs"],
 };
