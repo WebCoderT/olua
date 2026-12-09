@@ -741,8 +741,30 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
         <div class="btn-pair" style="width:220px"><button class="btn is-on">佩戴外显</button><button class="btn">属性生效</button></div>
       </div>
     </div>
+    <div class="box">
+      <div class="box-t">通用右键菜单（全局统一：背包 / 仓库 / 技能等共用一套，按物品类型置灰不可用项）</div>
+      <div class="stack" style="align-items:flex-start;gap:28px">
+        <div class="ctx-menu">
+          <div class="ctx-head"><b>金创药（中）</b><em>×12</em></div>
+          <button class="ctx-item"><i>用</i>使用</button>
+          <button class="ctx-item"><i>卖</i>卖出</button>
+          <button class="ctx-item ctx-item--danger"><i>弃</i>丢弃</button>
+          <div class="ctx-sep"></div>
+          <button class="ctx-item ctx-item--disabled"><i>售</i>寄售<small>暂放置</small></button>
+          <div class="ctx-hint">点菜单外或按 ESC 关闭</div>
+        </div>
+        <div class="ctx-menu">
+          <div class="ctx-head"><b>屠龙·裂空</b><em>×1</em></div>
+          <button class="ctx-item ctx-item--disabled"><i>用</i>使用<small>仅消耗品</small></button>
+          <button class="ctx-item"><i>穿</i>穿戴</button>
+          <button class="ctx-item ctx-item--disabled"><i>拆</i>拆分<small>不可叠放</small></button>
+          <button class="ctx-item ctx-item--danger ctx-item--disabled"><i>弃</i>丢弃<small>已锁定</small></button>
+        </div>
+      </div>
+    </div>
     <table class="spec">
       <tr><th>组件</th><th>类名</th><th>说明</th></tr>
+      <tr><td>通用右键菜单</td><td>.ctx-menu / .ctx-head / .ctx-item(--danger / --disabled) / .ctx-sep / .ctx-hint</td><td>全局统一上下文菜单；按物品类型置灰不可用项；丢弃 / 卖出走二次确认（38 号）</td></tr>
       <tr><td>操作说明注卡</td><td>.onote</td><td>舞台左下虚线卡（guide 层）：每页交互口径，不属于游戏界面</td></tr>
       <tr><td>键帽</td><td>.keycap (--on / --empty)</td><td>数字键位 + 名称；--on 顶部金三角（与落点态区分）</td></tr>
       <tr><td>迷你加号 / 元信息行</td><td>.btn-plus / .meta-line</td><td>加点行内 ＋；左右两端小字行</td></tr>
@@ -763,7 +785,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 36</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 37</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
@@ -867,7 +889,7 @@ const SCREENS = [
   ['02','role-select','选择角色','角色网格 / 创建 / 管理模式删除','RoleSelector.ts'],
   ['03','loading','加载过场','进度 / 配置与资源阶段 / 失败重试','Loading.ts'],
   ['04','hud','主界面 HUD','左上角色条三行（名字+「1转100级」/ 绑定元宝 / 贵族0） / 血蓝球 / 快捷栏 / 成长入口行 5 颗（称号/元神/转生/时装/贵族，悬在导航上方） / 右上「活动条(平铺一行) + 小地图(标题不带箭头) + 功能按钮一行 5 颗(无世界地图钮，点地图/M 键开总览)」 / 任务 / 聊天 / 消息记录(个人流水·不含聊天·上限1000条满即清空) / 三扇 HUD 窗无铆钉点 / 移动端摇杆+选中光圈(#state=mobile)','Game.ts + hud/*'],
-  ['05','bag','背包','66 格网格 / 悬停速览 / 穿戴 / 整理 / 回收 / 拖出面板丢弃（无丢弃按钮，松手弹确认）/ 自动回收 #32 · 自动使用 #33','BagDialog.ts'],
+  ['05','bag','背包','66 格网格 / 悬停速览 / 左键快捷使用 / 右键统一弹菜单（#38：使用·穿戴·丢弃·卖出等）/ 整理 / 回收 / 拖出面板丢弃仍是另一条入口（松手弹确认）/ 自动回收 #32 · 自动使用 #33','BagDialog.ts'],
   ['06','role-info','角色信息','760×570：左内观 320 宽满宽立绘 / 中装备两列（左5+右5）+ 下 3（甲居中）/ 右基础属性单列 + 属性加点 / 转生 → #29','RoleInfoDialog.ts'],
   ['07','skill','技能','技能列表 / 单击图标看详情 / 按住图标拖到快捷栏设键（无快捷键弹窗）','SkillListDialog.ts'],
   ['08','mall','商城','分类 / 商品卡 / 分页 / 限购库存','MallDialog.ts'],
@@ -892,13 +914,14 @@ const SCREENS = [
   ['28','lottery','抽奖','800×520 双栏：左栏本期大奖陈列（96 大格 + 名字 / 品质 / 概率）+ 奖池信息三行 / 右栏页签 + 5×4=20 格一页 + 页签行右侧翻页 / 底部余额·今日次数·单抽十连 / 大奖格金框金角标 / 悬停速览（#state=hover）/ 空态（#state=empty）；开奖结果拆到 37 号','LotteryDialog.ts（#1818）'],
   ['29','rebirth','转生','800×460 成长线骨架（左转数 / 中徽记 404 / 右倍率×门槛 / 脚部转生）：等级扣门槛重练、累计等级不变','RebirthDialog.ts（#1781）'],
   ['30','npc-shop','NPC 商店','NPC 点击打开：余额胶囊 / 货单滚动列表（行=图标·名称·价格·购买 56×24）/ 空态（#state=empty）','NpcShopDialog.ts（#1820）'],
-  ['31','warehouse','仓库','仓库 NPC 打开：与背包同款格子滚动网格 / 计数行 / 一键整理 / 背包↔仓库整格搬移','WarehouseDialog.ts（#1410）'],
+  ['31','warehouse','仓库','仓库 NPC 打开：与背包同款格子滚动网格 / 计数行 / 一键整理 / 背包↔仓库整格搬移 / 右键同款通用菜单（#38，按仓库场景置灰不可用的取出项）','WarehouseDialog.ts（#1410）'],
   ['32','auto-assist','自动回收','520×460：部位×等级段三列勾选 / 一键回收两步确认 / 底部持续开关','AutoRecycleDialog.ts'],
   ['33','auto-use','自动使用','520×420：药品 / 货币 / 升级卷轴三列勾选，勾选即生效无确认按钮 / 装备·回城石·材料不进清单 / 空态（#state=empty）','AutoUseDialog.ts'],
   ['34','noble','贵族等级','800×460 成长线骨架：左列加高档位卡×门槛 / 中栏当前档+充值进度条 / 右栏特权四行（商城折扣+专属状态·称号·特效物品格悬停看详情）/ 纯展示 / 空态与悬停演示（#state=empty,hover）','NobleDialog.ts'],
   ['35','map-teleport','大陆传送官','600×500：按地图类型分组（安全 / 野外 / Boss）+ 每行 4 格地图按钮（图名 + 等级行）/ 等级不足置灰、等级行警告色 / 内容区 580×430 纵向滚动','MapTeleportDialog.ts'],
   ['36','effect','特效','800×460 成长线骨架：左列已获得特效列表（未获得不显示）/ 中栏预览盘（脉冲光环，实机为图集帧动画）/ 右栏当前生效槽 / 单选激活即时替换、纯外观无属性 / 空态（#state=empty）','EffectDialog.ts（待实现）'],
   ['37','lottery-result','抽奖结果','640×240：一行最多 10 格（十连按物品合并后 ≤ 10 种）· 格内只标件数不标概率 / 悬停看详情 / 金「确 定」关闭 / 单抽态 #state=one；与 28 号奖池页分离（#1989）','LotteryResultDialog.ts（#1989）'],
+  ['38','context-menu','通用右键菜单','全局统一样式：任意物品格右键弹同一套菜单；使用 / 穿戴 / 卸下 / 卖出 / 丢弃 / 拆分 / 锁定 / 寄售 / 交易，按物品类型置灰；丢弃与卖出走二次确认（确认左取消右）；走查态 #state=equip / locked / discard','通用组件 .ctx-menu（ui.css）'],
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">

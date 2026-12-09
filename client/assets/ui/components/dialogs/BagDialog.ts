@@ -6,6 +6,9 @@ import BagGridView, { BagCellAction } from "../panel/BagGridView";
 import BagBody from "./BagBody";
 import BaseDialog from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
+import ContextMenu from "./ContextMenu";
+import { getItem } from "../../../configs/items";
+import type { ContextMenuAction } from "../../../configs/context-menu";
 import AutoRecycleDialog from "./AutoRecycleDialog";
 import AutoUseDialog from "./AutoUseDialog";
 import RoleUIManager from "../../core/RoleUIManager";
@@ -76,7 +79,7 @@ export default class BagDialog extends BaseDialog {
     this.countLabel = view.countLabel;
     const host: Node | null = view.gridSlot;
     this.bagGrid = new BagGridView(
-      (row, col, action) => this.onCellAction(row, col, action),
+      (row, col, action, anchor) => this.onCellAction(row, col, action, anchor),
       // 受理区 = 弹窗自身：把物品拖到它外面松手即「要销毁」（确认框见 onDropOutside）
       { area: dialog, onDropOutside: (from) => this.onDropOutside(from) },
     );
@@ -151,23 +154,93 @@ export default class BagDialog extends BaseDialog {
   //#region 计数行
 
 
+  /** 当前开着的右键菜单（同屏只留一个；关弹窗/重复弹出前先收掉） */
+  private contextMenu: ContextMenu | null = null;
+
   /**
-   * 格子操作：丢弃模式下点格子 = 丢弃；否则左键使用物品、右键按「仓库是否开着」分流
-   * - 仓库弹窗开着 → 右键背包物品 = **存入仓库**（#1410：双开存取，穿戴语义被替换，不叠加）；
-   * - 只开背包 → 右键 = 穿戴装备（现状不变）。
+   * 格子操作：左键使用；右键按「仓库是否打开」分流（#2058）
+   * - 仓库弹窗开着 → 右键背包物品 = **存入仓库**（#1410：双开存取的唯一例外，不弹菜单）；
+   * - 只开背包 → 右键 = 弹通用菜单（穿戴 / 丢弃 / 卖出都变成菜单项，见 configs/context-menu）。
    * 规则判定与提示都在数据层（本类只做模式分流）
    */
-  private async onCellAction(row: number, col: number, action: BagCellAction) {
+  private async onCellAction(row: number, col: number, action: BagCellAction, anchor: Node) {
     // useGood → useDrug 已收权到服务端（#308），await 等结算完成再返回（调用方不消费返回值）
-    if (action === "equip") {
+    if (action === "menu") {
       if (RoleUIManager.isWarehouseDialogOpen()) {
         await StorageManager.depositToWarehouse(row, col);
         return;
       }
-      await StorageManager.equipFromBag(row, col);
-    } else {
-      await StorageManager.useGood(row, col);
+      this.openContextMenu(row, col, anchor);
+      return;
     }
+    await StorageManager.useGood(row, col);
+  }
+
+  /** 弹右键菜单（关掉上一份先；菜单动作由 handleMenuAction 统一翻译为数据层调用） */
+  private openContextMenu(row: number, col: number, anchor: Node) {
+    const cell = StorageManager.findOnlineRole()?.bag[row]?.[col];
+    if (!cell) return;
+    const good = getItem(cell.id);
+    if (!good) return;
+    this.closeContextMenu();
+    const menu = new ContextMenu(good, row, col, (action) => this.handleMenuAction(action, row, col));
+    menu.placeByAnchor(anchor);
+    this.contextMenu = menu;
+  }
+
+  /** 关掉右键菜单（幂等） */
+  private closeContextMenu() {
+    this.contextMenu?.destroy();
+    this.contextMenu = null;
+  }
+
+  /** 菜单项 → 数据层动作（只翻译，不判规则；禁用态由 ToneButton.onTap 拦掉） */
+  private handleMenuAction(action: ContextMenuAction, row: number, col: number) {
+    switch (action) {
+      case "use":
+        void StorageManager.useGood(row, col);
+        break;
+      case "equip":
+        void StorageManager.equipFromBag(row, col);
+        break;
+      case "discard":
+        this.confirmSellOrDiscard(row, col, "discard");
+        break;
+      case "sell":
+        this.confirmSellOrDiscard(row, col, "sell");
+        break;
+      default:
+        // 拆分 / 锁定 / 寄售 / 交易 / 卸下：配置表恒灰，点不到（详见 configs/context-menu）
+        break;
+    }
+  }
+
+  /** 丢弃 / 卖出共用二次确认（不可恢复 / 资金路径都要明确二选一，确认左取消右） */
+  private confirmSellOrDiscard(row: number, col: number, kind: "discard" | "sell") {
+    const cell = StorageManager.findOnlineRole()?.bag[row]?.[col];
+    if (!cell) return;
+    const good = getItem(cell.id);
+    if (!good) return;
+    const name = (good as { name?: string }).name ?? good.id;
+    const confirm = new ConfirmDialog({
+      title: kind === "discard" ? getText("bag_discard_confirm_title") : getText("bag_sell_confirm_title", { name }),
+      message:
+        kind === "discard"
+          ? getText("bag_discard_confirm_text", { name, count: cell.count })
+          : getText("bag_sell_confirm_text", { name, count: cell.count }),
+      confirmText: getText("label_confirm_ok"),
+      cancelText: getText("label_confirm_cancel"),
+      onConfirm: () => {
+        this.confirmDialog = null;
+        if (kind === "discard") void StorageManager.discardBagGood(row, col);
+        else void StorageManager.sellBagCell(row, col);
+      },
+      onCancel: () => {
+        this.confirmDialog = null;
+      },
+    });
+    this.confirmDialog = confirm;
+    LayerManager.addDialogToUILayer(confirm);
   }
 
   //#region 计数行
@@ -245,6 +318,8 @@ export default class BagDialog extends BaseDialog {
 
   /** 关闭弹窗（销毁与清弹窗引用在 BaseDialog.close） */
   protected onClose() {
+    // 右键菜单与确认框都挂在 UI 层（不随弹窗销毁），必须显式收掉
+    this.closeContextMenu();
     // 销毁确认框挂在 UI 层（不随弹窗销毁），必须显式收掉 —— 否则留一个盖住屏幕的模态黑幕
     this.closeDiscardConfirm();
     // 拖动中关弹窗：幽灵与落点高亮挂在弹窗下会随弹窗销毁，这里先让网格把拖动状态收干净

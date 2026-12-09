@@ -14,12 +14,17 @@ import { bagGridLayout } from "../../../configs/role";
 /**
  * 背包格子的操作动作
  * - use：使用（左键/触屏点击，按物品大类分发）
- * - equip：穿戴（右键，仅装备有效）
+ * - menu：通用右键菜单（#2058，所有有物品的格子右键都弹；仓库开着时由弹窗改判为存入仓库）
+ *
+ * 原先「右键 = 穿戴」的语义已收进菜单里的「穿戴」项（设计稿 38 号：右键统一弹菜单）。
  */
-export type BagCellAction = "use" | "equip";
+export type BagCellAction = "use" | "menu";
 
-/** 背包格子操作回调：由弹窗注入（规则判定与提示在数据层，本组件只上报操作） */
-export type BagCellHandler = (row: number, col: number, action: BagCellAction) => void;
+/**
+ * 背包格子操作回调：由弹窗注入（规则判定与提示在数据层，本组件只上报操作）
+ * @param anchor 被点的格子节点（右键菜单按它摆位；纯数据动作忽略即可）
+ */
+export type BagCellHandler = (row: number, col: number, action: BagCellAction, anchor: Node) => void;
 
 /** 背包「受理区」：把物品拖到它外面松手 = 玩家想销毁这件东西（确认流程见 BagDialog） */
 export interface BagDropArea {
@@ -217,20 +222,20 @@ export default class BagGridView extends Node {
     cell.on(Node.EventType.TOUCH_CANCEL, (event: EventTouch) => this.onCellTouchEnd(event), this);
     // 右键按住不该拖动物品：TOUCH_* 事件不带按键，另在鼠标通道记一笔（触屏环境收不到，恒为左键）
     cell.on(Node.EventType.MOUSE_DOWN, (event: EventMouse) => this.onCellMouseDown(event), this);
-    bindPointerAction(cell, (button) => this.onCellAction(rowIndex, colIndex, this.toAction(button)), this);
+    bindPointerAction(cell, (button) => this.onCellAction(rowIndex, colIndex, this.toAction(button), cell), this);
     // 鼠标移到格子里的物品上时显示该物品大类对应的指针颜色（界面物品优先于世界对象）
     CursorManager.registerHover(cell, cursorConfig.priority.ui, () => getGoodCursorStyle(good.type));
   }
 
-  /** 指针按键转背包动作（左键使用、右键穿戴） */
+  /** 指针按键转背包动作（左键使用、右键统一弹菜单 #2058） */
   private toAction(button: PointerButton): BagCellAction {
-    return button === "right" ? "equip" : "use";
+    return button === "right" ? "menu" : "use";
   }
 
   /** 格子点击：本次按压拖动过物品就不再算点击（见 pressDragged 的说明） */
-  private onCellAction(row: number, col: number, action: BagCellAction) {
+  private onCellAction(row: number, col: number, action: BagCellAction, anchor: Node) {
     if (this.pressDragged) return;
-    this.handleCellAction(row, col, action);
+    this.handleCellAction(row, col, action, anchor);
   }
 
   //#region 触摸归属（网格内的触摸不外传）
@@ -302,7 +307,7 @@ export default class BagGridView extends Node {
     };
   }
 
-  /** 鼠标按下：记下是不是右键（右键按住只做穿戴，见 rightPress） */
+  /** 鼠标按下：记下是不是右键（右键按住不拖动物品，只弹菜单，见 rightPress） */
   private onCellMouseDown(event: EventMouse) {
     this.rightPress = getPointerButton(event) === "right";
   }
