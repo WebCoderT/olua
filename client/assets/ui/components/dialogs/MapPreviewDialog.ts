@@ -1,5 +1,7 @@
-import { Color, EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Size, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
+import { Color, EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Rect, Size, Sprite, SpriteFrame, TiledMapAsset, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, mapSrcOf, maps, monsterLabelOf, monsterResource, monsterRuntime } from "../../../configs/game-config";
+import { mapPixelSizeFromTmx } from "../../utils/map/tmxPixelSize";
+import { previewOpenDecision } from "../../utils/map/previewOpen";
 import { npcs } from "../../../configs/game-config";
 import { mapPreviewImage } from "../../../configs/hudLayout";
 import { smallMapConfig } from "../../../configs/smallMap";
@@ -117,6 +119,15 @@ type BodyMount = {
 export default class MapPreviewDialog {
   /** 弹窗节点（open 时创建，关闭后失效，重开重建） */
   private dialog: Node | null = null;
+  /**
+   * 只读预览的目标图 id（#2053：世界地图点节点进来）
+   *
+   * 空串 = 当前图的可交互预览（原行为）；非空 = 看别的图 —— 人不在那张图，
+   * 只显示预览图 + 快照标记，不画实时点位、不接受寻路 / 传送。
+   */
+  private previewMapId = "";
+  /** 只读预览目标图的整图像素矩形（TMX 头解析；没拿到就不画标记，不猜尺寸） */
+  private previewBounds: Rect | null = null;
   /** 主角（角色黑点数据来源；右键传送的执行者） */
   private roleDisplay: RoleDisplay;
   /** 「世界地图」按钮回调（SmallMap 注入：开世界地图总览；M 键同一条路。未注入时按钮无动作） */
@@ -157,6 +168,8 @@ export default class MapPreviewDialog {
   close() {
     if (this.dialog && isValid(this.dialog, true)) this.dialog.destroy();
     this.dialog = null;
+    this.previewMapId = "";
+    this.previewBounds = null;
     this.body = null;
     this.preview = null;
     this.routeGraphics = null;
@@ -166,12 +179,25 @@ export default class MapPreviewDialog {
     this.routeDrawn = false;
   }
 
-  /** 打开弹窗（已打开时跳过） */
-  open() {
+  /**
+   * 打开弹窗（已打开时跳过）
+   *
+   * @param mapId 只读预览的目标图 id（#2053）。缺省 / 等于当前图 = 原来的可交互预览。
+   *   非当前图时人不在那张图上，实时点位 / 寻路 / 传送全部不适用，只看图 + 快照标记。
+   */
+  open(mapId?: string) {
+    // 带目标图进来时，旧弹窗可能还开着（从它里面的「世界地图」按钮转进总览再点节点）：
+    // 必须先关再建，否则「已打开就跳过」会把目标图吞掉，看到的还是当前图（#2053 回归）
+    if (previewOpenDecision(!!this.dialog && isValid(this.dialog, true), mapId) === "reopen") this.close();
     if (this.dialog && isValid(this.dialog, true)) return;
     const role = StorageManager.findOnlineRole();
-    // 标题用当前地图名（configs/map.ts 登记），没读到数据时退回兜底文案
-    const dialog = GameUiHelper.createDialog(DIALOG_NAME, role ? mapLabelOf(role.onMap) : getText("map_preview_title"), new Vec2(), DIALOG_SIZE);
+    const currentMapId = role ? role.onMap : "";
+    // 目标图就是当前图（或没指定）→ 交互模式；别的图 → 只读预览
+    this.previewMapId = mapId && mapId !== currentMapId ? mapId : "";
+    this.previewBounds = null;
+    // 标题取被预览的那张图（configs/game-config 的运行时表），没读到数据时退回兜底文案
+    const titleMapId = this.previewMapId || currentMapId;
+    const dialog = GameUiHelper.createDialog(DIALOG_NAME, titleMapId ? mapLabelOf(titleMapId) : getText("map_preview_title"), new Vec2(), DIALOG_SIZE);
     this.dialog = dialog;
     // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：prefab 化（#1490）；prefab 未注入或引用残缺时按旧工厂降级
     const mount = this.mountBody(dialog);
@@ -182,6 +208,8 @@ export default class MapPreviewDialog {
     this.markerLayer = mount.markers;
     this.routeDrawn = false;
     this.buildMarkers(mount.markers);
+    // 只读预览：装载目标图的 TMX 头拿整图像素范围，拿到后重建标记（没有就不画，不猜尺寸）
+    if (this.previewMapId) void this.loadPreviewBounds(this.previewMapId, mount);
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
     adoptNestedShell(dialog);
     LayerManager.addDialogToUILayer(dialog);
@@ -190,8 +218,27 @@ export default class MapPreviewDialog {
     const worldButton = mount.view?.worldMapButton?.getComponent(ToneButton);
     if (worldButton) worldButton.onTap(() => this.onOpenWorldMap?.(), this);
     // 装载预览图：加载完按图比例定尺寸（层跟着走），再按新尺寸重建静态标记
-    this.loadPreviewImage(role ? role.onMap : "", mount);
+    this.loadPreviewImage(titleMapId, mount);
     this.bindViewportInteraction(mount.viewport);
+  }
+
+  /**
+   * 只读预览：读目标图 TMX 头拿整图像素范围（#2053）
+   *
+   * 与预览图并行加载；回调里判「弹窗已关 / 已经换成别的图」——异步回来时不能把旧图的
+   * 尺寸画到新图上。失败只静默不画标记（标记缺失比点位错位轻）。
+   */
+  private async loadPreviewBounds(mapId: string, mount: BodyMount) {
+    try {
+      const asset = await loadResourceAsync<TiledMapAsset>(mapSrcOf(mapId), TiledMapAsset);
+      const size = mapPixelSizeFromTmx(asset.tmxXmlStr);
+      if (this.previewMapId !== mapId || this.preview !== mount.preview || !isValid(mount.preview, true)) return;
+      if (!size) return;
+      this.previewBounds = new Rect(0, -size.height, size.width, size.height);
+      this.rebuildMarkers();
+    } catch {
+      /* 静默：TMX 缺 / 坏 → 只显示预览大图，不画标记 */
+    }
   }
 
   /**
@@ -212,7 +259,7 @@ export default class MapPreviewDialog {
       // #1857：统一走 Body.isComplete() —— 此前只检 5 个，提示行三件与世界地图按钮缺引用时
       // 仍半残渲染（提示行静默空白、世界地图按钮无反应）且不告警；契约字段与生成器 refKeys 同源。
       if (view && view.isComplete()) {
-        view.setHint(getText("map_preview_hint"));
+        view.setHint(getText(this.previewMapId ? "map_preview_readonly_hint" : "map_preview_hint"));
         // 裁剪视口：Mask 由代码补挂（prefab 只烘节点，不猜引擎的 Mask 枚举 —— 同 SmallMap）
         view.ensureClip();
         // 视图变了（缩放/平移/首次装图）：标记按新缩放重建、动态点位下一帧立即重绘
@@ -252,7 +299,7 @@ export default class MapPreviewDialog {
     // 提示行贴图底边内侧（降级路径不按比例缩图，图就是最大框，底边 = 中心 y - 半高）
     const hintY = PREVIEW.position.y - PREVIEW.maxSize.height / 2 + HINT.inset;
     dialog.addChild(
-      GameUiHelper.createText("map_preview_hint", getText("map_preview_hint"), HINT.fontSize, new Vec2(0, hintY), HINT.size, HINT.color),
+      GameUiHelper.createText("map_preview_hint", getText(this.previewMapId ? "map_preview_readonly_hint" : "map_preview_hint"), HINT.fontSize, new Vec2(0, hintY), HINT.size, HINT.color),
     );
     return { view: null, viewport, preview, route, dots, markers };
   }
@@ -260,6 +307,8 @@ export default class MapPreviewDialog {
   /** 每帧驱动（由 SmallMap.update 带动，内部按刷新间隔节流）：重绘预览图上的角色黑点与全图怪物红点 */
   update() {
     const dialog = this.dialog;
+    // 只读预览别的图：人不在那张图，实时点位与路线一律不画
+    if (this.previewMapId) return;
     if (!dialog || !isValid(dialog, true) || !this.dotsGraphics) return;
     const now = Date.now();
     if (now - this.lastRefreshAt < smallMapConfig.refreshInterval) return;
@@ -321,13 +370,16 @@ export default class MapPreviewDialog {
    * 只拿到 `at()` 的话就得再猜一次比例 —— 把比例和换算放在同一处，框和点永远不会错位。
    */
   private createPreviewProjection(node: Node): { at: (worldX: number, worldY: number) => Vec2; scaleX: number; scaleY: number } | null {
-    const map = AutoBattle.getMapNode();
     const transform = node.getComponent(UITransform);
-    if (!map || !transform) return null;
+    if (!transform) return null;
     const size = transform.contentSize;
     if (size.width <= 0 || size.height <= 0) return null;
-    // 地图在世界里的矩形（#566：原点在左上角，左下角 = 原点 - H）；比例 = (世界 - 左下角) / 尺寸
-    const bounds = getMapWorldRect(map);
+    // 只读预览用目标图 TMX 头算出的矩形；当前图仍走已加载的 TiledMap（同一口径：左上角原点、y 向下为负）
+    const bounds = this.previewMapId ? this.previewBounds : (() => {
+      const map = AutoBattle.getMapNode();
+      return map ? getMapWorldRect(map) : null;
+    })();
+    if (!bounds || bounds.width <= 0 || bounds.height <= 0) return null;
     return {
       at: (worldX: number, worldY: number): Vec2 => {
         const ratioX = Math.min(1, Math.max(0, (worldX - bounds.x) / bounds.width));
@@ -367,12 +419,11 @@ export default class MapPreviewDialog {
    * 传送点的白点坐标同时存进 `teleportMarks`（点击命中查这份，#1541）—— 与画出来的是同一份坐标。
    */
   private buildMarkers(markerLayer: Node) {
-    const map = AutoBattle.getMapNode();
-    if (!map) return;
     const projection = this.createPreviewProjection(markerLayer);
     if (!projection) return;
     const toPreview = projection.at;
-    const config = maps.get(AutoBattle.getMapId());
+    // 只读预览读目标图的快照配置；当前图仍读 AutoBattle 的当前 id（#2053）
+    const config = maps.get(this.previewMapId || AutoBattle.getMapId());
     if (!config) return;
     const marker = MARKER_STYLE;
     const zoom = this.currentZoom();
@@ -570,6 +621,8 @@ export default class MapPreviewDialog {
     const handleClick = (button: PointerButton, screenPoint: Vec2) => {
       // 本次按压是拖拽：抬起只是收尾，不当点击（否则拖完地图就顺带寻路/传送一次）
       if (dragged) return;
+      // 只读预览别的图（#2053）：人不在那张图上，点图既不寻路也不传送；缩放 / 拖拽照旧
+      if (this.previewMapId) return;
       // 点中传送点：门优先于寻路（#1541）。只有左键走门的逻辑 —— 右键在既有口径里是
       // 「地图内原地瞬移」，把它的语义改成换图会让「右键点门口飞过去」变成换地图。
       if (button === "left") {

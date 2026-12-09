@@ -189,6 +189,11 @@ try {
   check("MapPreviewDialog 构造器收 onOpenWorldMap 回调", /onOpenWorldMap\?: \(\) => void/.test(dialogSrc));
   const smallMapSrc = read("assets/ui/components/hud/SmallMap.ts");
   check("SmallMap 把 openWorldMapDialog 注入 MapPreviewDialog", /new MapPreviewDialog\(roleDisplay, \(\) => this\.openWorldMapDialog\(\)\)/.test(smallMapSrc));
+  // #2053：世界地图点节点 → 关总览 → 以 mapId 开目标图预览
+  // #2053 回归：小地图弹窗可能还开着（从它的「世界地图」按钮进的总览），必须先关再开，
+  // 否则 open(mapId) 被「已打开就跳过」挡回，看到的还是当前图
+  check("SmallMap 点节点先关总览 + 旧预览再开目标图", /new WorldMapDialog\(\(mapId\) => \{[\s\S]{0,160}this\.worldMapDialog\.close\(\);[\s\S]{0,160}this\.mapPreviewDialog\.close\(\);[\s\S]{0,80}this\.mapPreviewDialog\.open\(mapId\)/.test(smallMapSrc));
+  check("只读预览的提示行 key 区分交互态", /map_preview_readonly_hint/.test(dialogSrc));
   check("SmallMap 点地图区域开小地图弹窗（#1845 推翻 #1837 口径）", /bindPointerAction\(this\.dotsGraphics\.node, \(\) => this\.mapPreviewDialog\.open\(\), this\)/.test(smallMapSrc));
   check("SmallMap 提供 Tab 开关 toggleMapPreview（开↔关）", /toggleMapPreview\(\)[\s\S]{0,200}isOpen\(\)[\s\S]{0,200}close\(\)/.test(smallMapSrc));
   check("SmallMap 不再保留 M 键专用的 toggleWorldMap（#1947）", !/toggleWorldMap\(\)/.test(smallMapSrc));

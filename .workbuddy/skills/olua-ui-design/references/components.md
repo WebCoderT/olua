@@ -32,7 +32,9 @@
 ## 格子与物品
 
 - `.slot` 品质 `--q1…q6` + `--empty` + `.slot-num`（数量角标，>999 显示 ×999+，内置省略）
-- `.slot--sm` 48px 档（11 列网格用）；`.slot--dragging`（拖起半透明）/ `.slot--target`（落点金框）——拖拽设键/拖拽丢弃的唯一画法
+- `.slot--sm` 48px 档（11 列网格用）；`.slot--lg` 96px 档（大奖陈列 / 单件特写）；`.slot--dragging`（拖起半透明）/ `.slot--target`（落点金框）——拖拽设键/拖拽丢弃的唯一画法
+- `.slot-corner`（绿点「换」）/ `.slot-corner--gold`（金点「奖」，抽奖大奖格）；品质字形色 `.slot--qN .glyph` 自动取色，页面不写内联 color
+- `.lot-cell(.lot-cell--grand)` + `.lot-nm` / `.lot-ch`：抽奖奖品格（48 格 + 单行名 + 概率行），一行 5 格 / 20 格一页，行高锁死保证 4 行排满；结果页 37 复用同组件、只留件数行
 - `.ibox(.ibox--sm)` 行内图标 + `.ipop` 悬停物品速览（nm/tp/at/tip 四段）；`.ipop` 贴边裁切：边缘列 nth-child 翻转方向
 - `.keycap(--on/--empty)` 键帽：`--on` 顶部金三角，与 `.slot--target` 落点态区分
 - `.balance` 余额条、`.plate` 名牌、`.emblem(--sm)` 圆徽记（称号/元神/成长线预览）
