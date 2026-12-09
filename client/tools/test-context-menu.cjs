@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * 通用右键菜单守点（#2058）：配置表真行为 + prefab 骨架 + 接线 + 反证
+ * 通用右键菜单守点（#2058 建，#2061 改为「只渲染可用项 + 行式菜单」）
  *
- * 五路断言：
- * 1. 按物品大类的菜单内容（装备 ↔ 消耗品互换亮灰；暂放置项恒灰；全覆盖无遗漏）；
- * 2. 配置表单一来源（控制器 / 弹窗不再另写一份规则）；
- * 3. prefab 生成器固定 9 项 + Body @property 对齐；
- * 4. 接线（右键 → 菜单动作；仓库打开 → 存入仓库例外；9 项回调；场景注入）；
- * 5. 反证：改掉任何一条关键规则/接线都判红。
+ * 六路断言：
+ * 1. 内容口径：只返回可用项（装备 3 项 / 其余 2 项），顺序稳定，全集 9 项仍可查；
+ * 2. 高度公式：`contextMenuHeight(n)` 与 configs 几何一致；
+ * 3. 单一来源：控制器 / 弹窗 / Body 不另写物品类型判断；
+ * 4. prefab：9 行 MenuRow 实例 + Panel 底板 + 根尺寸 = 公式（生成器与配置表同源）；
+ * 5. 接线：右键 → 菜单；仓库例外；Game 场景注入；卖出走服务端；
+ * 6. 反证：改掉过滤 / 仓库例外 / 右键接线 / 行数上限，守点必红。
  *
  * 用法：node client/tools/test-context-menu.cjs
  */
@@ -85,78 +86,181 @@ function compileContextMenu() {
 }
 
 const menu = require(compileContextMenu());
-const { buildContextMenu, CONTEXT_MENU_ACTIONS, CONTEXT_MENU_AVAILABILITY, CONTEXT_MENU_RESUME_WHEN } = menu;
+const {
+  buildContextMenu,
+  CONTEXT_MENU_ACTIONS,
+  CONTEXT_MENU_AVAILABILITY,
+  CONTEXT_MENU_LABELS,
+  CONTEXT_MENU_GROUPS,
+  CONTEXT_MENU_GEOMETRY: G,
+  CONTEXT_MENU_RESUME_WHEN,
+  contextMenuHeight,
+} = menu;
 const GOOD_TYPE = {
   EQUIPMENT: "equipment", DRUG: "drug", MATERIAL: "material", MONEY: "money",
   SCROLL: "scroll", RETURN_STONE: "return_stone", RED_PACKET: "red_packet", OTHER: "other",
 };
 const good = (type) => ({ id: "test_good", name: "测试物品", type });
+const actions = (kind) => buildContextMenu(good(kind)).map((i) => i.action);
 const item = (kind, action) => buildContextMenu(good(kind)).find((i) => i.action === action);
 //#endregion
 
-//#region 1. 菜单内容按物品类型（真行为）
-checkEqual(CONTEXT_MENU_ACTIONS.length, 9, "菜单固定 9 项");
-checkEqual(buildContextMenu(good(GOOD_TYPE.EQUIPMENT)).length, 9, "buildContextMenu 返回 9 项");
-checkEqual(item(GOOD_TYPE.EQUIPMENT, "equip").enabled, true, "装备：穿戴亮");
-checkEqual(item(GOOD_TYPE.EQUIPMENT, "use").enabled, false, "装备：使用灰（仅消耗品）");
-checkEqual(item(GOOD_TYPE.DRUG, "use").enabled, true, "药品：使用亮");
-checkEqual(item(GOOD_TYPE.DRUG, "equip").enabled, false, "药品：穿戴灰（仅装备）");
+//#region 1. 内容口径：只渲染可用项
+checkEqual(CONTEXT_MENU_ACTIONS.length, 9, "候选全集仍是 9 项（表要一眼看全）");
+checkEqual(actions(GOOD_TYPE.EQUIPMENT).join(","), "equip,sell,discard", "装备只有 穿戴/卖出/丢弃 三行");
+checkEqual(actions(GOOD_TYPE.DRUG).join(","), "use,discard", "消耗品只有 使用/丢弃 两行（不出现穿戴）");
+checkEqual(actions(GOOD_TYPE.MATERIAL).join(","), "sell,discard", "材料只有 卖出/丢弃");
+for (const kind of [GOOD_TYPE.MONEY, GOOD_TYPE.SCROLL, GOOD_TYPE.RETURN_STONE, GOOD_TYPE.RED_PACKET, GOOD_TYPE.OTHER]) {
+  checkEqual(actions(kind).join(","), "use,discard", `${kind} 只有 使用/丢弃`);
+}
+// 未上线项一律不渲染（不是置灰）
 for (const kind of Object.values(GOOD_TYPE)) {
-  checkEqual(item(kind, "discard").danger, true, `${kind}：丢弃是危险项`);
   for (const act of ["split", "lock", "consign", "trade", "unequip"]) {
-    checkEqual(item(kind, act).enabled, false, `${kind}：${act} 恒灰（暂放置/未穿戴）`);
-  }
-  // 暂放置项都写明重开条件（用户要求：文档里没有「不做」，只有「暂时放置」）
-  for (const act of ["split", "lock", "consign", "trade"]) {
-    check(!!CONTEXT_MENU_RESUME_WHEN[act], `${act} 写明重开条件`);
+    checkEqual(item(kind, act), undefined, `${kind}：${act} 不出现（未上线/不适用）`);
   }
 }
-checkEqual(item(GOOD_TYPE.MATERIAL, "sell").enabled, true, "材料：卖出亮");
-checkEqual(item(GOOD_TYPE.EQUIPMENT, "sell").enabled, true, "装备：卖出亮");
-checkEqual(item(GOOD_TYPE.DRUG, "sell").enabled, false, "药品：卖出灰（无可售价）");
-checkEqual(item(GOOD_TYPE.RED_PACKET, "use").enabled, true, "红包：使用亮");
-checkEqual(item(GOOD_TYPE.RETURN_STONE, "use").enabled, true, "回城石：使用亮");
-// 全覆盖：每种 GOOD_TYPE 的配置行必须列全 9 项，不能漏
+// 消耗品不出现穿戴 —— 用户明确否掉的项，单独兜一条
+checkEqual(item(GOOD_TYPE.DRUG, "equip"), undefined, "消耗品不出现穿戴项（用户口径）");
+// 每项都有完整展示数据（icon / label / hint / danger）
+for (const kind of Object.values(GOOD_TYPE)) {
+  for (const it of buildContextMenu(good(kind))) {
+    check(!!it.icon && it.icon.length === 1, `${kind}/${it.action} 有单字图标`);
+    check(!!it.label, `${kind}/${it.action} 有文案`);
+    check(typeof it.hint === "string", `${kind}/${it.action} 有提示（可为空串）`);
+    checkEqual(it.danger, it.action === "discard", `${kind}/${it.action} 危险档标记正确`);
+  }
+}
+// 顺序稳定 = 全集顺序过滤
+for (const kind of Object.values(GOOD_TYPE)) {
+  const filtered = CONTEXT_MENU_ACTIONS.filter((a) => CONTEXT_MENU_AVAILABILITY[kind][a]);
+  checkEqual(actions(kind).join(","), filtered.join(","), `${kind} 顺序 = 全集顺序过滤`);
+}
+// 全覆盖：每种 GOOD_TYPE 的配置行必须列全 9 项
 for (const kind of Object.values(GOOD_TYPE)) {
   const row = CONTEXT_MENU_AVAILABILITY[kind];
   check(!!row, `配置表覆盖 ${kind}`);
   if (!row) continue;
   for (const action of CONTEXT_MENU_ACTIONS) {
-    check(typeof row[action] === "boolean", `${kind} 的 ${action} 有亮灰值`);
+    check(typeof row[action] === "boolean", `${kind} 的 ${action} 有可用值`);
   }
+}
+// 每项都归属一个组；未上线项写明重开条件（文档里没有「不做」）
+for (const action of CONTEXT_MENU_ACTIONS) {
+  check(!!CONTEXT_MENU_GROUPS[action], `${action} 有分组`);
+  check(!!CONTEXT_MENU_LABELS[action].icon, `${action} 有图标字`);
+}
+for (const act of ["split", "lock", "consign", "trade"]) {
+  check(!!CONTEXT_MENU_RESUME_WHEN[act], `${act} 写明重开条件`);
 }
 //#endregion
 
-//#region 2. 单一来源（控制器 / 弹窗不另写一份规则）
+//#region 2. 高度公式（内容驱动尺寸）
+checkEqual(contextMenuHeight(2), G.padY * 2 + G.headHeight + 2 * G.rowHeight + G.helpGap + G.helpHeight, "2 行高度 = 公式");
+checkEqual(contextMenuHeight(2), 148, "2 行菜单高 148");
+checkEqual(contextMenuHeight(3), 180, "3 行菜单高 180");
+checkEqual(contextMenuHeight(9), 372, "9 行（骨架全开）高 372");
+check(contextMenuHeight(3) - contextMenuHeight(2) === G.rowHeight, "多一行正好多一个行高");
+//#endregion
+
+//#region 3. 单一来源（控制器 / 弹窗 / Body 不另写规则）
 const cfgSrc = read("client/assets/configs/context-menu.ts");
 const controllerSrc = read("client/assets/ui/components/dialogs/ContextMenu.ts");
 const bodySrc = read("client/assets/ui/components/dialogs/ContextMenuBody.ts");
 const dialogSrc = read("client/assets/ui/components/dialogs/BagDialog.ts");
-check(cfgSrc.includes("CONTEXT_MENU_AVAILABILITY"), "配置表导出亮灰表");
+check(cfgSrc.includes("CONTEXT_MENU_AVAILABILITY"), "配置表导出可用表");
+check(cfgSrc.includes("CONTEXT_MENU_ACTIONS.filter"), "配置表按可用表过滤（不渲染不可用项）");
 check(controllerSrc.includes("buildContextMenu"), "控制器从配置表取内容");
 check(!controllerSrc.includes("GOOD_TYPE."), "控制器不写物品类型判断（单一来源）");
-check(bodySrc.includes("CONTEXT_MENU_ACTIONS"), "Body 只按固定 9 项写文案");
+check(!controllerSrc.includes('"equip"'), "控制器不写菜单项字面量");
+check(bodySrc.includes("CONTEXT_MENU_ACTIONS"), "Body 按全集长度校验骨架");
 check(!bodySrc.includes("GOOD_TYPE."), "Body 不写物品类型判断");
+check(!bodySrc.includes("ToneButton"), "Body 不再用按钮当行（改为 MenuRow）");
+check(bodySrc.includes("contextMenuHeight"), "Body 用配置表的公式收高度");
 check(!dialogSrc.includes("GOOD_TYPE."), "弹窗不写物品类型判断");
 check(dialogSrc.includes("handleMenuAction"), "弹窗把菜单动作翻译成数据层调用");
 //#endregion
 
-//#region 3. prefab 生成器与 Body @property 对齐
+//#region 4. prefab：行式 + Panel 底板 + 尺寸与公式同源
 const gen = read("client/tools/gen-context-menu-prefab.cjs");
-check(gen.includes('ROW_LABELS = ["使用", "穿戴", "卸下", "卖出", "丢弃", "拆分", "锁定", "寄售", "交易"]'), "生成器 9 项顺序与设计稿一致");
-check(gen.includes("itemNodes: itemButtons.map") && gen.includes("hintNodes: itemHints.map"), "生成器回填 9 项节点数组");
+check(gen.includes("addMenuRow"), "生成器用 MenuRow 零件做行");
+check(gen.includes("addPanel"), "生成器用 Panel 做底板（不是 GlassPanel）");
+check(!gen.includes("addGlassPanel"), "生成器不再用玻璃面板（与设计稿 .ctx-menu 不符）");
+check(gen.includes("showRivet: false"), "底板关掉铆钉");
+check(gen.includes("itemNodes: rowNodes.map") && gen.includes("panelNode: { __id__: panel }"), "生成器回填 Body 的节点引用");
 check(gen.includes('b.custom(scriptType("ui/components/dialogs/ContextMenuBody.ts.meta")'), "prefab 根部挂 Body 组件");
-check(bodySrc.includes("@property({ type: [Node] })" ), "Body 用数组 @property 接 9 项");
-check(bodySrc.includes("this.itemNodes.length === CONTEXT_MENU_ACTIONS.length"), "Body 校验 9 项引用齐全");
+check(bodySrc.includes("this.itemNodes.length === CONTEXT_MENU_ACTIONS.length"), "Body 校验 9 行引用齐全");
+check(bodySrc.includes("setContentSize(width, height)"), "Body 按行数收底板/根尺寸");
+
 const prefab = JSON.parse(read("client/assets/ui/prefabs/dialogs/ContextMenuDialog.prefab"));
-const prefabNames = Array.from({ length: 9 }, (_, i) => `ctx_item_${i + 1}`);
-for (const name of prefabNames) check(prefab.some((o) => o && o._name === name), `prefab 有 ${name}`);
-check(prefab.some((o) => o && o._name === "ContextMenuDialog"), "prefab 根节点正确");
+const nodeNames = prefab.filter((o) => o && o.__type__ === "cc.Node").map((o) => o._name);
+for (let i = 1; i <= 9; i += 1) check(nodeNames.includes(`ctx_row_${i}`), `prefab 有 ctx_row_${i}`);
+check(nodeNames.includes("ctx_panel"), "prefab 有底板 ctx_panel");
+check(nodeNames.includes("ctx_title") && nodeNames.includes("ctx_count") && nodeNames.includes("ctx_help"), "prefab 有标题/数量/底部提示");
+check(!nodeNames.some((n) => /^ctx_item_/.test(n || "")), "旧的按钮行 ctx_item_* 已全部换成 MenuRow 行");
+check(!nodeNames.some((n) => /^ctx_hint_/.test(n || "")), "不再有独立小字节点（小字在 MenuRow 内）");
+
+// 根尺寸 = 公式（生成器与配置表同源）
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const compressUuid = (uuid) => {
+  const hex = uuid.replace(/-/g, "");
+  let out = hex.slice(0, 5);
+  for (let i = 5; i < hex.length; i += 3) {
+    const v = parseInt(hex.slice(i, i + 3), 16);
+    out += B64[v >> 6] + B64[v & 63];
+  }
+  return out;
+};
+const rootNode = prefab.find((o) => o && o.__type__ === "cc.Node" && o._name === "ContextMenuDialog");
+const rootUi = prefab.find((o) => o && o.__type__ === "cc.UITransform" && o.node && o.node.__id__ === prefab.indexOf(rootNode));
+checkEqual(rootUi._contentSize.width, G.width, "prefab 根宽 = 配置表 width");
+checkEqual(rootUi._contentSize.height, contextMenuHeight(9), "prefab 根高 = 9 行公式");
+// 9 行必须是 MenuRow 实例（PrefabInfo.asset 指向 MenuRow.prefab）
+const menuRowAssetUuid = JSON.parse(read("client/assets/ui/prefabs/lib/MenuRow.prefab.meta")).uuid;
+const rowNodes = prefab.filter((o) => o && o.__type__ === "cc.Node" && /^ctx_row_\d$/.test(o._name || ""));
+checkEqual(rowNodes.length, 9, "恰好 9 行");
+const rowAssetUuids = rowNodes.map((n) => {
+  const info = n._prefab && prefab[n._prefab.__id__];
+  return info && info.asset ? info.asset.__uuid__ : null;
+});
+checkEqual(rowAssetUuids.filter((u) => u === menuRowAssetUuid).length, 9, "9 行都是 MenuRow 实例");
+// 第 2 行坐标 = 公式（Body 的 relayout 与生成器同一套）；嵌套实例的坐标在 propertyOverrides 里
+const overrideOf = (node, pathKey) => {
+  const info = node._prefab && prefab[node._prefab.__id__];
+  const inst = info && info.instance && prefab[info.instance.__id__];
+  const ref = (inst && inst.propertyOverrides ? inst.propertyOverrides : []).find((r) => {
+    const ov = prefab[r.__id__];
+    return ov && ov.propertyPath && ov.propertyPath.join(".") === pathKey;
+  });
+  return ref ? prefab[ref.__id__].value : null;
+};
+const row2Pos = overrideOf(rowNodes[1], "_lpos");
+checkEqual(row2Pos && row2Pos.y, contextMenuHeight(9) / 2 - G.padY - G.headHeight - G.rowHeight / 2 - G.rowHeight, "第 2 行纵坐标 = 公式");
+// 行宽 = 菜单宽 - 两侧内缩
+const rowSizes = rowNodes.map((n) => overrideOf(n, "_contentSize"));
+check(rowSizes.every((s) => s && s.width === G.width - G.rowInset * 2), "行宽 = 菜单宽 - 两侧内缩");
+// 行的初始文案与配置表同值（生成器烘值，运行时 Body 会覆盖）
+const labelOverrides = rowNodes.map((n) => overrideOf(n, "labelText"));
+checkEqual(labelOverrides.join(","), CONTEXT_MENU_ACTIONS.map((a) => CONTEXT_MENU_LABELS[a].label).join(","), "行初始文案顺序 = 配置表");
+const iconOverrides = rowNodes.map((n) => overrideOf(n, "iconText"));
+checkEqual(iconOverrides.join(","), CONTEXT_MENU_ACTIONS.map((a) => CONTEXT_MENU_LABELS[a].icon).join(","), "行初始图标顺序 = 配置表");
+
 const catalog = read("client/tools/lib/prefab-catalog.cjs");
-check(catalog.includes('ContextMenuDialog: "system"'), "prefab 已登记到 system 域");
+check(catalog.includes('ContextMenuDialog: "system"'), "菜单 prefab 已登记到 system 域");
+check(catalog.includes('"MenuRow"'), "MenuRow 已登记为基础件");
+const libParts = read("client/tools/lib/lib-parts.cjs");
+check(libParts.includes("ui/prefabs/lib/MenuRow.prefab"), "lib-parts 登记 MenuRow 零件");
+check(libParts.includes("addMenuRow"), "lib-parts 导出 addMenuRow");
+const menuRowPrefab = JSON.parse(read("client/assets/ui/prefabs/lib/MenuRow.prefab"));
+const mrNames = menuRowPrefab.filter((o) => o && o.__type__ === "cc.Node").map((o) => o._name);
+check(mrNames.includes("MenuRow_icon") && mrNames.includes("MenuRow_label") && mrNames.includes("MenuRow_hint"), "MenuRow 有 图标/文案/小字 三个子件");
+const mrSrc = read("client/assets/ui/components/common/MenuRow.ts");
+check(mrSrc.includes("MOUSE_ENTER") && mrSrc.includes("MOUSE_LEAVE"), "MenuRow 悬停态由 MOUSE_ENTER/LEAVE 驱动");
+check(mrSrc.includes("HAS_MOUSE"), "触屏环境不注册悬停");
+check(/@property\s*\n\s*public hoverFill: Color/.test(mrSrc), "悬停配色是 @property（可由 prefab 覆盖，不在绘制里写死）");
+check(mrSrc.includes("graphics.clear();") && mrSrc.includes("if (!this.hovering || !this.interactable) return;"), "未悬停时不画任何底色（设计稿的透明行）");
 //#endregion
 
-//#region 4. 接线（右键 → 菜单；仓库例外；场景注入）
+//#region 5. 接线（右键 → 菜单；仓库例外；场景注入）
 const gridSrc = read("client/assets/ui/components/panel/BagGridView.ts");
 check(gridSrc.includes('export type BagCellAction = "use" | "menu"'), "背包动作新增 menu（原 equip 去掉）");
 check(gridSrc.includes('button === "right" ? "menu" : "use"'), "右键 → menu 动作");
@@ -165,7 +269,7 @@ check(dialogSrc.includes('if (action === "menu")'), "弹窗处理 menu 动作");
 check(dialogSrc.includes("RoleUIManager.isWarehouseDialogOpen()"), "仓库打开判定仍在（例外）");
 const depositBlock = /if \(action === "menu"\) \{[\s\S]{0,220}?isWarehouseDialogOpen\(\)[\s\S]{0,180}?depositToWarehouse\(row, col\)[\s\S]{0,80}?return;/.exec(dialogSrc);
 check(!!depositBlock, "仓库打开时右键仍直接存入仓库（唯一例外，先 return 不弹菜单）");
-check(dialogSrc.includes("new ContextMenu(good, row, col"), "非仓库场景右键弹菜单");
+check(dialogSrc.includes("new ContextMenu(good, count, row, col"), "非仓库场景右键弹菜单（带数量）");
 check(dialogSrc.includes("this.closeContextMenu()"), "关弹窗/重弹时收旧菜单");
 check(dialogSrc.includes("case \"discard\":") && dialogSrc.includes("case \"sell\":"), "丢弃/卖出走菜单回调");
 check(dialogSrc.includes("confirmSellOrDiscard"), "丢弃/卖出二次确认");
@@ -182,8 +286,7 @@ check(bagServiceSrc.includes("static async sellBagCell"), "单格卖出走服务
 check(bagServiceSrc.includes("RoleApi.sellGoods"), "卖出调用真实服务端接口");
 //#endregion
 
-//#region 5. 反证（故意改坏关键片段 → 判红；证明守点不是摆设）
-// 每条反证 = 「把断言作用于改坏后的对象」；必须全部为 false（改坏后断言失效）
+//#region 6. 反证（故意改坏关键片段 → 判红；证明守点不是摆设）
 const neg = [];
 // A：右键 → menu 的接线断言，改回 equip 后必须不再匹配
 const rightRule = /button === "right" \? "menu" : "use"/;
@@ -192,7 +295,10 @@ neg.push(rightRule.test(gridSrc.replace('button === "right" ? "menu" : "use"', '
 const warehouseRule = (s) => /if \(action === "menu"\) \{[\s\S]{0,220}?isWarehouseDialogOpen\(\)[\s\S]{0,180}?depositToWarehouse\(row, col\);\s*return;/.test(s);
 const withoutReturn = dialogSrc.replace("depositToWarehouse(row, col);\n        return;", "depositToWarehouse(row, col);");
 neg.push(warehouseRule(withoutReturn));
-// C：配置表真行为：把「装备的 use」改为亮后，breakContextMenu(装备).use 必须不再等于原值
+// C：过滤口径 —— 把「只返回可用项」改成返回全集后，「消耗品无穿戴」必须不再成立
+const filterRule = (s) => s.includes("CONTEXT_MENU_ACTIONS.filter((action) => availability[action])");
+neg.push(filterRule(cfgSrc.replace("CONTEXT_MENU_ACTIONS.filter((action) => availability[action])", "CONTEXT_MENU_ACTIONS")));
+// D：把装备的 use 改成 true 后，装备菜单必须不再是 3 行（真模块复编验证）
 const src = read("client/assets/configs/context-menu.ts");
 const brokenSrc = src.replace(
   "[GOOD_TYPE.EQUIPMENT]: {\n    use: false,",
@@ -201,7 +307,6 @@ const brokenSrc = src.replace(
 const brokenCfgRel = "client/assets/configs/context-menu.broken.ts";
 fs.writeFileSync(path.join(ROOT, brokenCfgRel), brokenSrc);
 try {
-  // 用最小 sandbox 再编一次改坏版（复用 compileContextMenu 的目录，换源文件名）
   const sandbox = path.join(os.tmpdir(), "olua-context-menu-client");
   const out = path.join(sandbox, "out");
   fs.copyFileSync(path.join(ROOT, brokenCfgRel), path.join(out, "configs/context-menu.ts"));
@@ -210,23 +315,25 @@ try {
   const brokenPath = path.join(out, "compiled/configs/context-menu.js");
   delete require.cache[require.resolve(brokenPath)];
   const brokenMenu = require(brokenPath);
-  neg.push(brokenMenu.buildContextMenu(good(GOOD_TYPE.EQUIPMENT)).find((i) => i.action === "use").enabled === item(GOOD_TYPE.EQUIPMENT, "use").enabled);
+  neg.push(brokenMenu.buildContextMenu(good(GOOD_TYPE.EQUIPMENT)).map((i) => i.action).join(",") === actions(GOOD_TYPE.EQUIPMENT).join(","));
 } finally {
-  // 还原：sandbox 里的配置表用真文件覆盖回去（主仓文件始终没动过）
   fs.copyFileSync(path.join(ASSETS, "configs/context-menu.ts"), path.join(os.tmpdir(), "olua-context-menu-client/out/configs/context-menu.ts"));
   fs.rmSync(path.join(ROOT, brokenCfgRel), { force: true });
 }
-check(neg.every((v) => v === false), "反证：改坏关键规则/接线后守点判红", JSON.stringify(neg));
+// E：行数上限 —— 骨架少于全集时 isComplete 的校验断言必须失效（改 9 为 8 后不匹配）
+const skeletonRule = (s) => s.includes("this.itemNodes.length === CONTEXT_MENU_ACTIONS.length");
+neg.push(skeletonRule(bodySrc.replace("this.itemNodes.length === CONTEXT_MENU_ACTIONS.length", "this.itemNodes.length === 8")));
+check(neg.every((v) => v === false), "反证：改坏过滤/仓库例外/右键接线/骨架上限后守点判红", JSON.stringify(neg));
 
-// D：守点反证 —— 豁免只放「摆位」，且必须只此一处；把 ContextMenu.ts 里 setPosition 换成手拼节点调用时守点仍红
+// F：守点反证 —— 豁免只放「摆位」，且必须只此一处
 const auditSrc = read("tools/audit-ui-prefab-only.cjs");
 check(auditSrc.includes('"client/assets/ui/components/dialogs/ContextMenu.ts"'), "守点豁免明确登记 ContextMenu.ts");
-const violationPattern = /\.setPosition\s*\(/g;
-const positions = (controllerSrc.match(violationPattern) || []).length;
+const positions = (controllerSrc.match(/\.setPosition\s*\(/g) || []).length;
 checkEqual(positions, 1, "豁免文件只有 1 处摆位（setPosition），没借豁免手拼界面");
-// 把摆位改成 UiHelper.create* 手拼：即便在豁免名单里，改的文件名不同也必红（守点按文件名判定）
-const fakeAudit = auditSrc.replace('"client/assets/ui/components/dialogs/ContextMenu.ts", // 右键菜单', '"client/assets/ui/components/dialogs/ContextMenuFake.ts", // 右键菜单');
-check(!fakeAudit.includes('"client/assets/ui/components/dialogs/ContextMenu.ts"'), "反证：删掉豁免后 ContextMenu.ts 会被守点抓（新增一处 setPosition）");
+// Body 的 relayout 会写坐标，但它必须在豁免名单里（否则 audit-ui-prefab-only 会红）
+const bodyPositions = (bodySrc.match(/\.setPosition\s*\(/g) || []).length;
+check(bodyPositions > 0, "Body 按行数重排坐标（内容驱动）");
+check(auditSrc.includes('"client/assets/ui/components/dialogs/ContextMenuBody.ts"'), "Body 的重排已在守点里登记为豁免（仅尺寸/坐标）");
 //#endregion
 
 console.log(`右键菜单守点：${pass} 通过，${fail} 失败`);

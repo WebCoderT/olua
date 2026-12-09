@@ -742,29 +742,25 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       </div>
     </div>
     <div class="box">
-      <div class="box-t">通用右键菜单（全局统一：背包 / 仓库 / 技能等共用一套，按物品类型置灰不可用项）</div>
+      <div class="box-t">通用右键菜单（全局统一：背包 / 仓库 / 技能等共用一套，只列这件物品能做的事）</div>
       <div class="stack" style="align-items:flex-start;gap:28px">
         <div class="ctx-menu">
           <div class="ctx-head"><b>金创药（中）</b><em>×12</em></div>
           <button class="ctx-item"><i>用</i>使用</button>
-          <button class="ctx-item"><i>卖</i>卖出</button>
           <button class="ctx-item ctx-item--danger"><i>弃</i>丢弃</button>
-          <div class="ctx-sep"></div>
-          <button class="ctx-item ctx-item--disabled"><i>售</i>寄售<small>暂放置</small></button>
           <div class="ctx-hint">点菜单外或按 ESC 关闭</div>
         </div>
         <div class="ctx-menu">
           <div class="ctx-head"><b>屠龙·裂空</b><em>×1</em></div>
-          <button class="ctx-item ctx-item--disabled"><i>用</i>使用<small>仅消耗品</small></button>
           <button class="ctx-item"><i>穿</i>穿戴</button>
-          <button class="ctx-item ctx-item--disabled"><i>拆</i>拆分<small>不可叠放</small></button>
-          <button class="ctx-item ctx-item--danger ctx-item--disabled"><i>弃</i>丢弃<small>已锁定</small></button>
+          <button class="ctx-item"><i>卖</i>卖出</button>
+          <button class="ctx-item ctx-item--danger"><i>弃</i>丢弃</button>
         </div>
       </div>
     </div>
     <table class="spec">
       <tr><th>组件</th><th>类名</th><th>说明</th></tr>
-      <tr><td>通用右键菜单</td><td>.ctx-menu / .ctx-head / .ctx-item(--danger / --disabled) / .ctx-sep / .ctx-hint</td><td>全局统一上下文菜单；按物品类型置灰不可用项；丢弃 / 卖出走二次确认（38 号）</td></tr>
+      <tr><td>通用右键菜单</td><td>.ctx-menu / .ctx-head / .ctx-item(--danger / --disabled) / .ctx-sep / .ctx-hint</td><td>全局统一上下文菜单；<b>只渲染可用项</b>（不适用的项不出现，不是置灰），菜单高度随行数收；丢弃 / 卖出走二次确认（38 号）</td></tr>
       <tr><td>操作说明注卡</td><td>.onote</td><td>舞台左下虚线卡（guide 层）：每页交互口径，不属于游戏界面</td></tr>
       <tr><td>键帽</td><td>.keycap (--on / --empty)</td><td>数字键位 + 名称；--on 顶部金三角（与落点态区分）</td></tr>
       <tr><td>迷你加号 / 元信息行</td><td>.btn-plus / .meta-line</td><td>加点行内 ＋；左右两端小字行</td></tr>
@@ -921,7 +917,7 @@ const SCREENS = [
   ['35','map-teleport','大陆传送官','600×500：按地图类型分组（安全 / 野外 / Boss）+ 每行 4 格地图按钮（图名 + 等级行）/ 等级不足置灰、等级行警告色 / 内容区 580×430 纵向滚动','MapTeleportDialog.ts'],
   ['36','effect','特效','800×460 成长线骨架：左列已获得特效列表（未获得不显示）/ 中栏预览盘（脉冲光环，实机为图集帧动画）/ 右栏当前生效槽 / 单选激活即时替换、纯外观无属性 / 空态（#state=empty）','EffectDialog.ts（待实现）'],
   ['37','lottery-result','抽奖结果','640×240：一行最多 10 格（十连按物品合并后 ≤ 10 种）· 格内只标件数不标概率 / 悬停看详情 / 金「确 定」关闭 / 单抽态 #state=one；与 28 号奖池页分离（#1989）','LotteryResultDialog.ts（#1989）'],
-  ['38','context-menu','通用右键菜单','全局统一样式：任意物品格右键弹同一套菜单；使用 / 穿戴 / 卸下 / 卖出 / 丢弃 / 拆分 / 锁定 / 寄售 / 交易，按物品类型置灰；丢弃与卖出走二次确认（确认左取消右）；走查态 #state=equip / locked / discard','通用组件 .ctx-menu（ui.css）'],
+  ['38','context-menu','通用右键菜单','全局统一样式：任意物品格右键弹同一套菜单，<b>只列这件物品能做的事</b>（不适用与未上线项不出现，菜单高度随行数收）；消耗品 = 使用/丢弃，装备 = 穿戴/卖出/丢弃；丢弃与卖出走二次确认（确认左取消右）；走查态 #state=equip / discard','通用组件 .ctx-menu（ui.css）'],
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">

@@ -1,15 +1,16 @@
 /**
- * 背包物品右键菜单的**唯一内容来源**（#2058）
+ * 背包物品右键菜单的**唯一内容来源**（#2058 建，#2061 改为只渲染可用项）
  *
- * 一张表看全「每种物品右键菜单里有什么、哪项亮哪项灰」——菜单 prefab 只负责画固定 9 项，
- * 本表按物品大类切换每项的 `enabled` / `hint` / `danger`，控制器只把结果交给 Body 写文案。
+ * 一张表看全「每种物品右键菜单里有什么」——菜单 prefab 只烘 9 行的骨架，
+ * 本表决定**哪几行出现**（可用才渲染，不适用与未上线一律不出现），
+ * 控制器只把结果交给 Body 写文案。
  *
- * 口径（用户拍板 2026-12-09）：
+ * 口径（用户拍板 2026-12-09，两次）：
  * · 有真接口才亮：使用（StorageManager.useGood）、穿戴（equipFromBag）、
- *   卖出（sellGoods，仅装备/有售价材料）、丢弃（discardBagGood，二次确认）。
- * · 无系统支撑一律置灰暂放置：拆分、锁定、寄售、交易；重开条件见各项 `resumeWhen`。
- * · 卸下在背包格恒灰（背包装备尚未穿戴，卸下入口在角色信息页）。
- * · 装备 ↔ 其他物品：使用/穿戴互换亮灰；装备不可叠放 → 拆分恒灰。
+ *   卖出（sellGoods，仅装备/有售价材料）、丢弃（discardBagGood，二次确认）；
+ * · **只显示能用项**：不适用（消耗品无穿戴）与未上线（拆分/锁定/寄售/交易）**不渲染**，
+ *   不再以置灰行占位 —— 用户否掉了「9 项全显示、不适用的灰着」的第一版；
+ * · 装备 ↔ 其他物品：使用/穿戴互斥；卸下在背包格恒 false（穿戴中卸下走角色信息页）。
  *
  * 严禁在控制器/弹窗里另写一份「什么物品能干什么」：新物品大类必须在这里补一行，
  * 否则 `test-context-menu.cjs` 的「全覆盖」断言会红。
@@ -18,7 +19,12 @@ import { GOOD_TYPE } from "../types/good";
 import type { Goods } from "../types/good";
 import type { BagCell } from "../types/good";
 
-/** 菜单项（顺序 = 展示顺序；分隔线由 prefab 固定在 5/7 项后，与 38 号设计稿一致） */
+/**
+ * 菜单项全集（顺序 = 表里的展示顺序）
+ *
+ * 注意这是**候选全集**，不是每次渲染的项数：真正渲染哪些由 `CONTEXT_MENU_AVAILABILITY`
+ * 决定（见 `buildContextMenu`）。保留全集是为了「一眼看全每种物品有没有这项」。
+ */
 export const CONTEXT_MENU_ACTIONS = [
   "use",
   "equip",
@@ -32,49 +38,86 @@ export const CONTEXT_MENU_ACTIONS = [
 ] as const;
 export type ContextMenuAction = (typeof CONTEXT_MENU_ACTIONS)[number];
 
-/** 一项菜单的展示数据（由 buildContextMenu 现算，不可缓存：物品类型/售价随配置变） */
+/** 分组：同组连续渲染，组间画分隔（当前只有 action 组有可用项 → 实际不出现分隔线） */
+export type ContextMenuGroup = "action" | "manage" | "trade";
+
+export const CONTEXT_MENU_GROUPS: Record<ContextMenuAction, ContextMenuGroup> = {
+  use: "action",
+  equip: "action",
+  unequip: "action",
+  sell: "action",
+  discard: "action",
+  split: "manage",
+  lock: "manage",
+  consign: "trade",
+  trade: "trade",
+};
+
+/** 一项菜单的展示数据（由 buildContextMenu 现算，不可缓存：物品类型随配置变） */
 export interface ContextMenuItem {
   action: ContextMenuAction;
-  /** 按钮主文案（prefab 里烘默认字，运行时按物品改写；例：锁定 → 解锁） */
+  /** 左侧单字图标（用 / 穿 / 卸 / 卖 / 弃 …；与设计稿 38 号一致） */
+  icon: string;
+  /** 按钮主文案 */
   label: string;
-  /** 小字提示（灰项写原因，如「仅装备」「暂放置」） */
+  /** 右侧小字提示（例：一次一件 / 替换旧装 / 需确认） */
   hint: string;
-  enabled: boolean;
-  /** 危险项（丢弃）：红色档，需二次确认 */
+  /** 危险项（丢弃）：朱红档，需二次确认 */
   danger: boolean;
-  /** 置灰项的重开条件（仅文档用途，写进 hint 给用户看） */
-  resumeWhen?: string;
 }
 
 /**
- * 菜单摆位几何（#2058）：只用于「相对格子摆放 + 夹屏」，样式不在这里（全在 prefab）。
- * 放配置表而非控制器：可调数值单一来源，audit-config-leak 不把运行时代码判成外泄数值。
+ * 菜单摆位几何（#2061）：只用于「相对格子摆放 + 夹屏 + 按行数算高度」。
+ * 样式不在这里（全在 prefab）；放配置表是为了让可调数值单一来源（audit-config-leak）。
+ *
+ * 高度必须与 `gen-context-menu-prefab.cjs` 的摆法一致 —— 两边都调 `contextMenuHeight()`，
+ * 改行高 / 内边距只改这里。
  */
 export const CONTEXT_MENU_GEOMETRY = {
+  /** 菜单宽（设计稿 .ctx-menu 176） */
   width: 176,
-  height: 470,
+  /** 行宽 = 菜单宽 - 两侧内缩（与 MenuRow.prefab 的 160 一致） */
+  rowInset: 8,
+  /** 与锚点格的间距 */
   gap: 8,
+  /** 与屏幕边缘的最小距离 */
   margin: 12,
+  /** 行高（= MenuRow.prefab 的高度） */
+  rowHeight: 32,
+  /** 上下内边距 */
+  padY: 8,
+  /** 标题行高 */
+  headHeight: 32,
+  /** 底部提示高 */
+  helpHeight: 28,
+  /** 最后一行与提示之间的间距 */
+  helpGap: 8,
 };
 
-/** 项 → 默认文案（prefab 与此同源；生成器读本表烘初始值） */
-export const CONTEXT_MENU_LABELS: Record<ContextMenuAction, { label: string; hint: string }> = {
-  use: { label: "使用", hint: "一次一件" },
-  equip: { label: "穿戴", hint: "替换旧装" },
-  unequip: { label: "卸下", hint: "未穿戴" },
-  sell: { label: "卖出", hint: "找商店" },
-  discard: { label: "丢弃", hint: "需确认" },
-  split: { label: "拆分", hint: "暂放置" },
-  lock: { label: "锁定", hint: "暂放置" },
-  consign: { label: "寄售", hint: "暂放置" },
-  trade: { label: "交易", hint: "暂放置" },
+/** 按可见行数算菜单高度（prefab 生成器与运行时摆位共用同一公式） */
+export function contextMenuHeight(rowCount: number): number {
+  const g = CONTEXT_MENU_GEOMETRY;
+  return g.padY * 2 + g.headHeight + rowCount * g.rowHeight + (rowCount > 0 ? g.helpGap : 0) + g.helpHeight;
+}
+
+/** 项 → 文案（prefab 与此同源；生成器读本表烘初始值） */
+export const CONTEXT_MENU_LABELS: Record<ContextMenuAction, { icon: string; label: string; hint: string }> = {
+  use: { icon: "用", label: "使用", hint: "一次一件" },
+  equip: { icon: "穿", label: "穿戴", hint: "替换旧装" },
+  unequip: { icon: "卸", label: "卸下", hint: "" },
+  sell: { icon: "卖", label: "卖出", hint: "找商店" },
+  discard: { icon: "弃", label: "丢弃", hint: "需确认" },
+  split: { icon: "拆", label: "拆分", hint: "" },
+  lock: { icon: "锁", label: "锁定", hint: "" },
+  consign: { icon: "售", label: "寄售", hint: "" },
+  trade: { icon: "易", label: "交易", hint: "" },
 };
 
 /**
- * 各大类的亮灰表（**一眼看全**）：true = 可用，false = 置灰。
+ * 各大类的可用表（**一眼看全**）：true = 渲染并可用，false = 不出现。
  *
  * 未列出的大类走 `OTHER` 行；新增 GOOD_TYPE 必须在此补行（守点全覆盖断言）。
- * 装备的「使用」与消耗品的「穿戴」永远互斥；「卸下」背包格恒灰。
+ * 装备的「使用」与消耗品的「穿戴」互斥；「卸下」在背包格恒 false。
  */
 export const CONTEXT_MENU_AVAILABILITY: Record<GOOD_TYPE, Record<ContextMenuAction, boolean>> = {
   [GOOD_TYPE.EQUIPMENT]: {
@@ -167,19 +210,11 @@ export const CONTEXT_MENU_AVAILABILITY: Record<GOOD_TYPE, Record<ContextMenuActi
   },
 };
 
-/** 置灰原因（按「为什么灰」归类，不按物品类型写死文案 —— 一处改全生效） */
-const DISABLED_HINTS: Partial<Record<ContextMenuAction, string>> = {
-  use: "仅消耗品",
-  equip: "仅装备",
-  unequip: "未穿戴",
-  sell: "无可售价",
-  split: "暂放置",
-  lock: "暂放置",
-  consign: "暂放置",
-  trade: "暂放置",
-};
-
-/** 暂放置项的重开条件（写进配置而非散落注释，运营/后来人可查） */
+/**
+ * 未上线项的**重开条件**（不进菜单 —— 不渲染；留在这里供运营 / 后来人查）
+ *
+ * 按用户口径：「不做」要写成「暂时放置 + 重开条件」。
+ */
 export const CONTEXT_MENU_RESUME_WHEN: Partial<Record<ContextMenuAction, string>> = {
   split: "服务端支持整格拆分（背包格协议改按件扣）后放开",
   lock: "服务端增加锁定字段并在丢弃/卖出/交易处校验后放开",
@@ -190,22 +225,24 @@ export const CONTEXT_MENU_RESUME_WHEN: Partial<Record<ContextMenuAction, string>
 /**
  * 按物品现算菜单内容（客户端唯一入口）
  *
- * @param good 物品配置（取大类 / 是否装备）；配置表里认不出的物品走 OTHER 行
- * @param cell 背包格（预留：以后拆堆/锁定按格状态改写时只改这里，不动调用方）
+ * **只返回可用项**：不适用 / 未上线一律不出现（用户口径 2026-12-09）。
+ * 返回顺序保持 `CONTEXT_MENU_ACTIONS` 的顺序；Body 按此顺序填 prefab 的 9 行骨架，
+ * 其余行 `active = false`。
+ *
+ * @param good 物品配置（取大类）；配置表里认不出的物品走 OTHER 行
+ * @param cell 背包格（预留：以后按格状态改写时只改这里，不动调用方）
  */
 export function buildContextMenu(good: Goods, cell?: BagCell): ContextMenuItem[] {
   const kind = good.type in CONTEXT_MENU_AVAILABILITY ? good.type : GOOD_TYPE.OTHER;
   const availability = CONTEXT_MENU_AVAILABILITY[kind];
-  return CONTEXT_MENU_ACTIONS.map((action) => {
+  return CONTEXT_MENU_ACTIONS.filter((action) => availability[action]).map((action) => {
     const base = CONTEXT_MENU_LABELS[action];
-    const enabled = availability[action];
     return {
       action,
+      icon: base.icon,
       label: base.label,
-      hint: enabled ? base.hint : DISABLED_HINTS[action] ?? "不可用",
-      enabled,
+      hint: base.hint,
       danger: action === "discard",
-      resumeWhen: enabled ? undefined : CONTEXT_MENU_RESUME_WHEN[action],
     };
   });
 }

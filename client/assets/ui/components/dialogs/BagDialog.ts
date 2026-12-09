@@ -183,7 +183,8 @@ export default class BagDialog extends BaseDialog {
     const good = getItem(cell.id);
     if (!good) return;
     this.closeContextMenu();
-    const menu = new ContextMenu(good, row, col, (action) => this.handleMenuAction(action, row, col));
+    const count = (cell as { count?: number }).count ?? 1;
+    const menu = new ContextMenu(good, count, row, col, (action) => this.handleMenuAction(action, row, col));
     menu.placeByAnchor(anchor);
     this.contextMenu = menu;
   }

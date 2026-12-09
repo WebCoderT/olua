@@ -11,18 +11,19 @@
 <link rel="stylesheet" href="../ui.css">
 <style>
 /* ── 38 通用右键菜单：600×460 背包作载体，菜单贴面板右侧；页面只写定位/显隐 ──
-   组件层：.ctx-menu / .ctx-head / .ctx-item / .ctx-sep / .ctx-hint（ui.css 唯一来源）
-   走查态：默认消耗品 / #state=equip 装备 / #state=locked 已锁定 / #state=discard 丢弃确认 */
+   组件层：.ctx-menu / .ctx-head / .ctx-item / .ctx-hint（ui.css 唯一来源）
+   口径（#2061）：只渲染这件物品**能做的事**，不适用与未上线的项不出现（不是置灰）；
+   菜单高度随行数收，不留空行
+   走查态：默认消耗品 / #state=equip 装备 / #state=discard 丢弃确认 */
 .bag{width:600px;height:460px;display:flex;flex-direction:column}
 .bag > .panel-body{flex:1 1 auto;min-height:0;padding-inline:10px}
 .bag-grid{display:grid;grid-template-columns:repeat(11,48px);gap:var(--gap-slot);justify-content:center}
 /* 菜单定位：紧贴面板右缘，从选中格方向弹出（不遮背包内容） */
 .ctx-pos{position:absolute;left:1280px;top:318px}
 /* 状态显隐（每态整页全新加载，见页脚脚本） */
-.ctx--equip,.ctx--locked,.ctx-confirm{display:none}
-body.is-equip .ctx--bag,body.is-locked .ctx--bag,body.is-discard .ctx--bag{display:none}
+.ctx--equip,.ctx-confirm{display:none}
+body.is-equip .ctx--bag,body.is-discard .ctx--bag{display:none}
 body.is-equip .ctx--equip{display:block}
-body.is-locked .ctx--locked{display:block}
 body.is-discard .ctx-confirm{display:block}
 /* 确认框用 modal 层真遮罩压暗背景；居中只做定位 */
 .confirm-center{position:relative;width:100%;height:100%;display:grid;place-items:center}
@@ -58,59 +59,25 @@ body.is-discard .ctx-confirm{display:block}
 
   <!-- 菜单在 dialog 层：高于舞台薄纱，文字才不被压暗 -->
   <div class="layer layer--dialog">
-  <!-- 状态一：消耗品菜单（默认） -->
+  <!-- 状态一：消耗品菜单（默认）—— 只有这件物品能做的两项 -->
   <div class="ctx-menu ctx-pos ctx--bag">
     <div class="ctx-head"><b>金创药（中）</b><em>×12</em></div>
     <button class="ctx-item"><i>用</i>使用<small>一次一件</small></button>
-    <button class="ctx-item ctx-item--disabled"><i>穿</i>穿戴<small>仅装备</small></button>
-    <button class="ctx-item ctx-item--disabled"><i>卸</i>卸下<small>未穿戴</small></button>
-    <button class="ctx-item"><i>卖</i>卖出<small>找商店</small></button>
     <button class="ctx-item ctx-item--danger"><i>弃</i>丢弃<small>需确认</small></button>
-    <div class="ctx-sep"></div>
-    <button class="ctx-item"><i>拆</i>拆分</button>
-    <button class="ctx-item"><i>锁</i>锁定</button>
-    <div class="ctx-sep"></div>
-    <button class="ctx-item ctx-item--disabled"><i>售</i>寄售<small>暂放置</small></button>
-    <button class="ctx-item"><i>易</i>交易</button>
-    <div class="ctx-hint">点菜单外或按 ESC 关闭；丢弃与卖出均需二次确认</div>
+    <div class="ctx-hint">点菜单外或按 ESC 关闭；丢弃需二次确认</div>
   </div>
 
-  <!-- 状态二：装备菜单（同款组件，按类型换可用项） -->
+  <!-- 状态二：装备菜单（同款组件，按类型换可用项）—— 穿戴 / 卖出 / 丢弃 -->
   <div class="ctx-menu ctx-pos ctx--equip">
     <div class="ctx-head"><b>屠龙·裂空</b><em>×1</em></div>
-    <button class="ctx-item ctx-item--disabled"><i>用</i>使用<small>仅消耗品</small></button>
     <button class="ctx-item"><i>穿</i>穿戴<small>替换旧装</small></button>
-    <button class="ctx-item ctx-item--disabled"><i>卸</i>卸下<small>未穿戴</small></button>
     <button class="ctx-item"><i>卖</i>卖出<small>找商店</small></button>
     <button class="ctx-item ctx-item--danger"><i>弃</i>丢弃<small>需确认</small></button>
-    <div class="ctx-sep"></div>
-    <button class="ctx-item ctx-item--disabled"><i>拆</i>拆分<small>不可叠放</small></button>
-    <button class="ctx-item"><i>锁</i>锁定</button>
-    <div class="ctx-sep"></div>
-    <button class="ctx-item ctx-item--disabled"><i>售</i>寄售<small>暂放置</small></button>
-    <button class="ctx-item ctx-item--disabled"><i>易</i>交易<small>装备绑定</small></button>
-    <div class="ctx-hint">右键只弹这一种菜单；穿戴与丢弃都是菜单项，不再分场景换样式</div>
-  </div>
-
-  <!-- 状态三：已锁定物品的禁用态（破坏性操作整组置灰） -->
-  <div class="ctx-menu ctx-pos ctx--locked">
-    <div class="ctx-head"><b>青玉戒指</b><em>×2</em></div>
-    <button class="ctx-item"><i>用</i>使用</button>
-    <button class="ctx-item ctx-item--disabled"><i>穿</i>穿戴<small>仅装备</small></button>
-    <button class="ctx-item ctx-item--disabled"><i>卸</i>卸下<small>未穿戴</small></button>
-    <button class="ctx-item ctx-item--disabled"><i>卖</i>卖出<small>已锁定</small></button>
-    <button class="ctx-item ctx-item--danger ctx-item--disabled"><i>弃</i>丢弃<small>已锁定</small></button>
-    <div class="ctx-sep"></div>
-    <button class="ctx-item ctx-item--disabled"><i>拆</i>拆分<small>已锁定</small></button>
-    <button class="ctx-item"><i>锁</i>解锁<small>点此解除</small></button>
-    <div class="ctx-sep"></div>
-    <button class="ctx-item ctx-item--disabled"><i>售</i>寄售<small>暂放置</small></button>
-    <button class="ctx-item ctx-item--disabled"><i>易</i>交易<small>已锁定</small></button>
-    <div class="ctx-hint">已锁定：丢弃 / 卖出 / 拆分 / 交易置灰，先解锁再操作</div>
+    <div class="ctx-hint">只列这件物品能做的事；不适用的项不出现</div>
   </div>
   </div>
 
-  <!-- 状态四：丢弃二次确认（模态遮罩 + 真弹窗，确认在左、取消在右） -->
+  <!-- 状态三：丢弃二次确认（模态遮罩 + 真弹窗，确认在左、取消在右） -->
   <div class="layer layer--modal ctx-confirm">
     <div class="scrim"></div>
     <div class="confirm-center">
@@ -133,13 +100,13 @@ body.is-discard .ctx-confirm{display:block}
   <div class="onote">
     <b>操作说明</b>
     <ul>
-      <li><b>打开</b><span>在背包 / 仓库 / 技能等任意物品格上按右键；全局共用同一套菜单，按物品类型置灰不可用项</span></li>
+      <li><b>打开</b><span>在背包 / 仓库 / 技能等任意物品格上按右键；全局共用同一套菜单，只列这件物品能做的事</span></li>
       <li><b>关闭</b><span>点菜单外任意处或按 ESC</span></li>
-      <li><b>使用 / 穿戴</b><span>左键仍是快捷使用；右键菜单里「使用」「穿戴」并列，消耗品穿不上、装备用不了，对应项置灰</span></li>
-      <li><b>丢弃</b><span>菜单里点「丢弃」直接弹确认框，确认才永久清除；按住物品拖出面板松手到地图仍是另一条入口</span></li>
+      <li><b>只显示可用项</b><span>消耗品只有「使用 / 丢弃」，装备只有「穿戴 / 卖出 / 丢弃」；不适用项不出现（不是置灰），菜单高度随行数收</span></li>
+      <li><b>使用 / 穿戴</b><span>左键仍是快捷使用；右键菜单里的「使用」「穿戴」是两件事，按物品类型二选一出现</span></li>
+      <li><b>丢弃</b><span>点「丢弃」直接弹确认框，确认才永久清除；按住物品拖出面板松手到地图仍是另一条入口</span></li>
       <li><b>卖出</b><span>点「卖出」弹同款确认框（换绑定元宝，确认在左取消在右）</span></li>
-      <li><b>锁定</b><span>锁定后丢弃 / 卖出 / 拆分 / 交易置灰，菜单里点「解锁」恢复</span></li>
-      <li><b>暂放置</b><span>「寄售」没有系统支撑，菜单里置灰占位；重开条件：寄售系统上线后再放开</span></li>
+      <li><b>暂停上线项</b><span>拆分 / 锁定 / 寄售 / 交易暂无系统支撑，菜单里不出现；重开条件：分别等服务端整格拆分、锁定字段、寄售系统、面对面交易上线</span></li>
     </ul>
   </div>
 
@@ -171,7 +138,6 @@ grid.innerHTML = html;
 
 /* 走查态：每个状态全新加载，只切显隐，不改组件样式 */
 if (/state=equip/.test(location.hash)) document.body.classList.add('is-equip');
-if (/state=locked/.test(location.hash)) document.body.classList.add('is-locked');
 if (/state=discard/.test(location.hash)) document.body.classList.add('is-discard');
 </script>
 </body>

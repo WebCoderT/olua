@@ -48,6 +48,8 @@ const BASE = [
   "SpriteButton",
   // 第三批（#1819）：输入框（EditBox + 引擎约定的 TEXT_LABEL / PLACEHOLDER_LABEL 子节点）
   "InputField",
+  // 第四批（#2061）：菜单行（透明行 + 悬停染色 + 单字图标，设计稿 38 号 .ctx-item）
+  "MenuRow",
 ];
 
 /** 公用组合件（由基础件拼成；名字留在这里，后续新增就加一行） */
