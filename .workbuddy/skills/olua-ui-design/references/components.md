@@ -31,6 +31,7 @@
 
 ## 格子与物品
 
+- **通用右键菜单** `.ctx-menu`（176 宽）+ `.ctx-head`（物品名 + 数量）/ `.ctx-item`（`--danger` 朱红危险项 / `--disabled` 置灰）/ `.ctx-sep` / `.ctx-hint`：全局一套，背包 / 仓库 / 技能等复用；按物品类型置灰，不再按场景换样式；丢弃 / 卖出走真确认弹窗（38 号）。菜单必须放在 `.layer--dialog` 里，否则被 `.stage-scrim` 压暗。
 - `.slot` 品质 `--q1…q6` + `--empty` + `.slot-num`（数量角标，>999 显示 ×999+，内置省略）
 - `.slot--sm` 48px 档（11 列网格用）；`.slot--lg` 96px 档（大奖陈列 / 单件特写）；`.slot--dragging`（拖起半透明）/ `.slot--target`（落点金框）——拖拽设键/拖拽丢弃的唯一画法
 - `.slot-corner`（绿点「换」）/ `.slot-corner--gold`（金点「奖」，抽奖大奖格）；品质字形色 `.slot--qN .glyph` 自动取色，页面不写内联 color

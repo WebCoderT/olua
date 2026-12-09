@@ -352,6 +352,38 @@ input,textarea{font:inherit;color:inherit}
 .opt--disabled{opacity:.4;cursor:not-allowed}
 .opt-group{padding:6px 10px 2px;font-size:var(--fs-10);letter-spacing:.15em;color:var(--text-4)}
 
+/* ── 通用右键上下文菜单（背包 / 仓库 / 技能等全局共用一套；页面只负责定位） ── */
+.ctx-menu{
+  width:176px;padding:var(--sp-2);
+  border:var(--bw-1) solid var(--line-3);border-radius:var(--r-2);
+  background:linear-gradient(165deg,var(--surface-4),var(--surface-2));
+  box-shadow:var(--shadow-panel);
+}
+.ctx-head{display:flex;align-items:center;gap:var(--sp-3);
+  padding:var(--sp-3) var(--sp-4) var(--sp-4);margin-bottom:var(--sp-2);
+  border-bottom:var(--bw-1) solid var(--line-1)}
+.ctx-head b{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  font-size:var(--fs-13);letter-spacing:var(--ls-normal);color:var(--gold-4)}
+.ctx-head em{margin-left:auto;flex:0 0 auto;font-style:normal;font-family:var(--font-num);
+  font-size:var(--fs-11);color:var(--text-3)}
+.ctx-item{display:flex;align-items:center;gap:var(--sp-4);width:100%;height:32px;
+  padding:0 var(--sp-4);border:0;border-radius:var(--r-1);background:transparent;
+  font-family:var(--font-ui);font-size:var(--fs-13);letter-spacing:var(--ls-normal);
+  color:var(--text-2);text-align:left;cursor:pointer;
+  transition:background var(--dur-1),color var(--dur-1)}
+.ctx-item:hover{background:rgba(194,146,69,.14);color:var(--text-1)}
+.ctx-item i{width:14px;flex:0 0 14px;text-align:center;font-style:normal;color:var(--gold-3)}
+.ctx-item small{margin-left:auto;font-size:var(--fs-10);color:var(--text-4)}
+.ctx-item--danger{color:var(--ember-4)}
+.ctx-item--danger i{color:var(--ember-3)}
+.ctx-item--danger:hover{background:rgba(198,58,32,.18);color:var(--ember-4)}
+.ctx-item--disabled,.ctx-item--disabled:hover{background:transparent;color:var(--text-4);cursor:not-allowed}
+.ctx-item--disabled i{color:var(--gold-1)}
+.ctx-sep{height:var(--bw-1);margin:var(--sp-2) var(--sp-3);background:var(--line-1)}
+.ctx-hint{margin-top:var(--sp-2);padding:var(--sp-3) var(--sp-4) 0;
+  border-top:var(--bw-1) solid var(--line-1);
+  font-size:var(--fs-10);line-height:var(--lh-normal);color:var(--text-4)}
+
 /* ── Checkbox / Radio / Switch ── */
 .ck,.rd{position:relative;width:16px;height:16px;border-radius:4px;border:var(--bw-1) solid var(--line-3);
   background:rgba(0,0,0,.34);display:inline-grid;place-items:center;flex:0 0 auto;cursor:pointer;transition:border-color var(--dur-1),background var(--dur-1)}
