@@ -2,6 +2,7 @@ import { ApiProperty } from "@nestjs/swagger";
 import { IsBoolean, IsIn, IsOptional, IsString, Length, MaxLength } from "class-validator";
 import { GuildApplicationWithRoleRow, GuildListRow, GuildMemberWithRoleRow, GuildRow } from "../../../database/rows";
 import { GUILD_RANK_LABELS } from "../../../common/constants/social";
+import { totalLevelOf } from "../../../common/utils/rebirth.util";
 
 /**
  * DTO 层的**结构上限**（不是业务规则）
@@ -13,6 +14,11 @@ import { GUILD_RANK_LABELS } from "../../../common/constants/social";
  * 这里只兜底「一眼就是攻击」的长度（比业务上限宽），保证超长串进不了业务层。
  */
 const GUILD_NAME_STRUCT_MAX = 30;
+
+/** 转生次数归一（脏档负值按 0；展示层不能出现「-1转」） */
+function normalizeReborn(value: number): number {
+  return Math.max(0, Math.floor(Number(value) || 0));
+}
 const GUILD_NOTICE_STRUCT_MAX = 2000;
 const GUILD_MESSAGE_STRUCT_MAX = 500;
 
@@ -65,8 +71,14 @@ export class GuildMemberDto {
   @ApiProperty({ description: "角色名", example: "甲一" })
   name: string;
 
-  @ApiProperty({ description: "角色等级", example: 12 })
+  @ApiProperty({ description: "角色等级（当前等级，转生后会掉回去）", example: 12 })
   level: number;
+
+  @ApiProperty({ description: "角色转生次数（0 = 没转过；客户端显示成「N转M级」）", example: 0 })
+  reborn: number;
+
+  @ApiProperty({ description: "角色累计等级（当前等级 + 历次转生门槛和；客户端方括号里那个数）", example: 12 })
+  totalLevel: number;
 
   @ApiProperty({ description: "职业（客户端按这张表显示职业图标）", example: "1" })
   occupation: string;
@@ -85,6 +97,8 @@ export class GuildMemberDto {
     dto.roleId = row.role_id;
     dto.name = row.role_name;
     dto.level = row.role_level;
+    dto.reborn = normalizeReborn(row.role_reborn);
+    dto.totalLevel = totalLevelOf(row.role_level, row.role_reborn_offset);
     dto.occupation = row.role_occupation;
     dto.rank = row.rank;
     dto.rankLabel = GUILD_RANK_LABELS[row.rank] ?? row.rank;
@@ -101,8 +115,14 @@ export class GuildApplicationDto {
   @ApiProperty({ description: "申请人角色名", example: "乙二" })
   name: string;
 
-  @ApiProperty({ description: "申请人等级", example: 9 })
+  @ApiProperty({ description: "申请人等级（当前等级，转生后会掉回去）", example: 9 })
   level: number;
+
+  @ApiProperty({ description: "申请人转生次数（0 = 没转过）", example: 0 })
+  reborn: number;
+
+  @ApiProperty({ description: "申请人累计等级（客户端方括号里那个数）", example: 9 })
+  totalLevel: number;
 
   @ApiProperty({ description: "申请留言", example: "带我一个" })
   message: string;
@@ -115,6 +135,8 @@ export class GuildApplicationDto {
     dto.roleId = row.role_id;
     dto.name = row.role_name;
     dto.level = row.role_level;
+    dto.reborn = normalizeReborn(row.role_reborn);
+    dto.totalLevel = totalLevelOf(row.role_level, row.role_reborn_offset);
     dto.message = row.message;
     dto.createdAt = row.created_at;
     return dto;

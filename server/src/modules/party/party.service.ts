@@ -13,6 +13,7 @@ import {
 } from "../../common/constants/social";
 import { PartyRepository } from "../../database/repositories/party.repository";
 import { PartyMemberWithRoleRow, PartyRow } from "../../database/rows";
+import { totalLevelOf } from "../../common/utils/rebirth.util";
 import { RolesService } from "../roles/roles.service";
 import type {
   RealtimePartyInviteMessage,
@@ -654,6 +655,8 @@ export class PartyService implements OnApplicationBootstrap, OnApplicationShutdo
         // 角色被删时 JOIN 出 null：退回 id，面板上至少还能看出「这里少了一个人」
         name: member.role_name ?? member.role_id,
         level: Number(member.level ?? 0) || 0,
+        reborn: Math.max(0, Math.floor(Number(member.reborn ?? 0)) || 0),
+        totalLevel: totalLevelOf(member.level, member.reborn_offset),
         online: !!location,
         sameMap: !!location && !!viewerMapId && location.mapId === viewerMapId,
         leader: member.role_id === leaderRoleId,

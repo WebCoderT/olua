@@ -16,6 +16,7 @@ import { installNetwork, logoutToLogin, returnToLogin } from "./utils/net/Networ
 import Session from "./utils/net/Session";
 import ZoneStore from "./core/ZoneStore";
 import { blockClickThrough } from "./utils/input/UiHit";
+import { roleLevelText } from "./core/role-level-text";
 import { T } from "../configs/tokens";
 import { createRoundedPanel } from "./components/dialogs/tab-kit";
 import ConfirmDialog from "./components/dialogs/ConfirmDialog";
@@ -291,7 +292,7 @@ export class RoleSelector extends Component {
     // 职业：色点（职业色运行时覆盖 prefab 缺省）+ 职业名
     card.setClassName(occupations.get(role.occupation as OECCUPATION)?.name ?? "");
     card.setDotColor(this.classColor(role.occupation));
-    card.setLevel(getText("role_select_level_suffix", { level: role.level }));
+    card.setLevel(roleLevelText(role));
     card.setSelected(false);
     card.setDeleteVisible(false);
     // 立绘缩略（帧动画；槽位在 prefab 里，偏移已由槽位节点承担，这里传零位）
@@ -463,7 +464,7 @@ export class RoleSelector extends Component {
     GameUiHelper.setRolePreviewSelected(preview, true, role.occupation, role.sex);
     if (this.stagePlateNode) this.stagePlateNode.active = true;
     if (this.stagePlateName) this.stagePlateName.string = role.name;
-    if (this.stagePlateLevel) this.stagePlateLevel.string = getText("role_select_level_suffix", { level: role.level });
+    if (this.stagePlateLevel) this.stagePlateLevel.string = roleLevelText(role);
   }
 
   /** 复位角色选中态：左栏回占位、chips 回空、立绘与名牌隐藏、进游戏按钮置灰（选中角色被删除后调用） */

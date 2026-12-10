@@ -1387,7 +1387,12 @@ export interface RealtimePartyMember {
   roleId: string;
   /** 显示名（角色名；角色被删则为 id 的兜底见 settle 侧） */
   name: string;
+  /** 当前等级（转生后会掉回去；客户端显示成「N转M级」里的 M） */
   level: number;
+  /** 转生次数（0 = 没转过） */
+  reborn: number;
+  /** 累计等级（= 当前等级 + 历次转生门槛和；客户端方括号里那个数） */
+  totalLevel: number;
   /** 是否在线（有连接 = 在线；离线队友仍在队里，只是收不到帧） */
   online: boolean;
   /** 是否与我同图（不同图的队友拿不到击杀经验，面板上要能看出来） */

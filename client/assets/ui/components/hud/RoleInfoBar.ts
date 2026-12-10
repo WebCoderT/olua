@@ -11,6 +11,7 @@ import { nobleProgress } from "../../../configs/game-config";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import { roleInfoBarPrefab } from "../../../configs/hud";
+import { roleLevelText } from "../../core/role-level-text";
 
 /** 实时通道状态 → 指示文字的文案 key（#1324；四态颜色见 roleInfoBarPrefab.realtimeColors） */
 const REALTIME_STATUS_TEXTS: Record<RealtimeStatus, string> = {
@@ -105,9 +106,9 @@ export default class RoleInfoBar extends Node {
     this.avatar = sprite(nodes.avatar)!;
 
     // 动态填值（颜色字号、位置全部在 prefab，代码不覆写——#1359：Level 摆位听 prefab 的）
-    // #1837 稿：转生次数并入等级行（「1转100级」；0 转就是「100级」）
+    // 等级行统一格式（#2097）：「N转M级[累计T级]」，0 转也写出「0转」
     this.nameLabel.string = role.name;
-    this.levelLabel.string = role.reborn > 0 ? `${role.reborn}转${role.level}级` : `${role.level}级`;
+    this.levelLabel.string = roleLevelText(role);
     this.bindGoldCountLabel.string = role.bindGold.toString();
     this.combatLabel.string = role.combat.toString();
     this.applyAvatar(role);
@@ -152,7 +153,7 @@ export default class RoleInfoBar extends Node {
   /** 数据变更后刷新显示（只填值，颜色字号、位置都不动） */
   updateRole(role: Role) {
     this.nameLabel.string = role.name;
-    this.levelLabel.string = role.reborn > 0 ? `${role.reborn}转${role.level}级` : `${role.level}级`;
+    this.levelLabel.string = roleLevelText(role);
     this.bindGoldCountLabel.string = role.bindGold.toString();
     this.updateCombat(role.combat);
     this.applyAvatar(role);

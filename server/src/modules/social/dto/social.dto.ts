@@ -2,6 +2,12 @@ import { ApiProperty } from "@nestjs/swagger";
 import { IsIn, IsOptional, IsString, Length } from "class-validator";
 import { REPORT_CATEGORIES, REPORT_REASON_MAX } from "../../../common/constants/social";
 import { RoleBlockWithRoleRow, RoleEnemyWithRoleRow, RoleFriendWithRoleRow } from "../../../database/rows";
+import { totalLevelOf } from "../../../common/utils/rebirth.util";
+
+/** 转生次数归一（脏档负值按 0；展示层不能出现「-1转」） */
+function normalizeReborn(value: number): number {
+  return Math.max(0, Math.floor(Number(value) || 0));
+}
 
 /** 角色名长度上限（按名加好友/敌人的入参长度；与客户端存档的角色名长度同一档） */
 const NAME_MAX = 20;
@@ -20,8 +26,17 @@ export class SocialEntryDto {
   @ApiProperty({ description: "对方角色名", example: "乙二" })
   name: string;
 
-  @ApiProperty({ description: "对方等级", example: 12 })
+  @ApiProperty({ description: "对方等级（当前等级，转生后会掉回去）", example: 12 })
   level: number;
+
+  @ApiProperty({ description: "对方转生次数（0 = 没转过；客户端显示成「N转M级」）", example: 0 })
+  reborn: number;
+
+  @ApiProperty({
+    description: "对方累计等级（= 当前等级 + 历次转生门槛和；客户端方括号里那个数，进图 / 穿戴 / 属性都按它判）",
+    example: 12,
+  })
+  totalLevel: number;
 
   @ApiProperty({ description: "对方职业（客户端用它显示职业图标）", example: "1" })
   occupation: string;
@@ -81,6 +96,8 @@ export class MySocialDto {
     dto.roleId = row.friend_id;
     dto.name = row.friend_name;
     dto.level = row.friend_level;
+    dto.reborn = normalizeReborn(row.friend_reborn);
+    dto.totalLevel = totalLevelOf(row.friend_level, row.friend_reborn_offset);
     dto.occupation = row.friend_occupation;
     dto.status = status;
     dto.createdAt = row.created_at;
@@ -92,6 +109,8 @@ export class MySocialDto {
     dto.roleId = row.enemy_id;
     dto.name = row.enemy_name;
     dto.level = row.enemy_level;
+    dto.reborn = normalizeReborn(row.enemy_reborn);
+    dto.totalLevel = totalLevelOf(row.enemy_level, row.enemy_reborn_offset);
     dto.occupation = row.enemy_occupation;
     dto.status = "enemy";
     dto.createdAt = row.created_at;
@@ -103,6 +122,8 @@ export class MySocialDto {
     dto.roleId = row.blocked_role_id;
     dto.name = row.blocked_name;
     dto.level = row.blocked_level;
+    dto.reborn = normalizeReborn(row.blocked_reborn);
+    dto.totalLevel = totalLevelOf(row.blocked_level, row.blocked_reborn_offset);
     dto.occupation = row.blocked_occupation;
     dto.status = "blocked";
     dto.createdAt = row.created_at;

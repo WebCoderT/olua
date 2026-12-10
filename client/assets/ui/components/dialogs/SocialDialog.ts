@@ -15,6 +15,7 @@ import BaseDialog, { ConfirmHost } from "./dialog-kit";
 import SocialBody, { type SocialAddKey, type SocialListKey, type SocialTab } from "./SocialBody";
 import SocialRow, { type SocialRowButton, type SocialRowData } from "./SocialRow";
 import TabItem from "./TabItem";
+import { roleLevelText } from "../../core/role-level-text";
 
 /** 页签顺序（与生成器 TAB.columns / socialTexts.tabs 一一对应，改这里就三处一起改） */
 const TABS: SocialTab[] = ["guild", "friends", "enemies", "nearby", "blocks"];
@@ -233,7 +234,11 @@ export default class SocialDialog extends BaseDialog {
       name: entry.name,
       relation,
       avatar: entry.occupation ? entry.occupation.slice(0, 1) : "",
-      meta: this.text(socialTexts.friendMeta, { level: entry.level, occupation: entry.occupation || "—" }),
+      // 等级统一格式（#2097）：整串「N转M级[累计T级]」
+      meta: this.text(socialTexts.friendMeta, {
+        level: roleLevelText({ reborn: entry.reborn, level: entry.level, totalLevel: entry.totalLevel }),
+        occupation: entry.occupation || "—",
+      }),
       buttons: button,
     };
   }

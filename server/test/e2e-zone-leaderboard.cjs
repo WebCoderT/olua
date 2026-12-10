@@ -253,6 +253,11 @@ const zonesOf = (page) => (page ? page.list.map((entry) => entry.zoneId).join(",
       "二区榜首是 9 级（不是全服第一的 10 级）",
       zone2Level && String(zone2Level.list[0].level),
     );
+    // 等级显示三件套（#2097）：`level` 是累计（排序口径），`currentLevel` 是当前，`reborn` 是转生次数 ——
+    // 客户端拼「N转M级[累计T级]」时三个数都要有；这里造的是没转生的号，两个等级必须相等
+    const topEntry = zone2Level && zone2Level.list[0];
+    check(!!topEntry && topEntry.currentLevel === 9, "榜条目带当前等级 currentLevel = 9", topEntry && String(topEntry.currentLevel));
+    check(!!topEntry && topEntry.reborn === 0, "榜条目带转生次数 reborn = 0", topEntry && String(topEntry.reborn));
 
     //#endregion
 

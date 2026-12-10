@@ -504,6 +504,15 @@ export const uiTexts = {
   /** 性别文案（校验提示用） */
   label_sex_boy: "男性",
   label_sex_girl: "女性",
+  /**
+   * 角色等级（**全客户端唯一格式串**，#2097）
+   *
+   * `{reborn}` 转生次数（0 也写出来）、`{level}` 当前等级、`{total}` 累计等级
+   * （= 当前 + 历次转生门槛和，进图 / 穿戴 / 属性都按它判）。
+   * 例：`0转1级[1级]`、`3转300级[1000级]`。取值统一走 `ui/core/role-level-text.ts`
+   * 的 `roleLevelText`，别在调用点自己拼（守点 test-role-level-display 盯着）。
+   */
+  role_level_display: "{reborn}转{level}级[{total}级]",
   /** 删除角色按钮（确认弹窗的红色主按钮也用它，见 configs/hudLayout.roleSelectorLayout） */
   label_role_delete: "删除",
   /** 创建角色弹窗的确认按钮（矢量朱红主按钮 + 这行字，见 configs/scenes.roleSelectorLayout.createDialog.createButton（#1901 迁入）） */
@@ -540,8 +549,6 @@ export const uiTexts = {
   role_select_chip_level: "等级 {level}",
   /** 左栏属性 chip：没有角色时的占位 */
   role_select_chip_empty: "尚未选择角色",
-  /** 角色卡右上角与中间大立绘脚下名牌的等级后缀（{level} = 角色等级） */
-  role_select_level_suffix: "{level} 级",
   /** 左栏主按钮（进游戏） */
   role_select_enter: "进 入 游 戏",
   /** 左栏次按钮（返回登录） */

@@ -10,6 +10,7 @@ import { clearChildren } from "../../utils/node/NodeTree";
 import { ConfirmHost } from "./dialog-kit";
 import GuildBody from "./GuildBody";
 import SocialRow, { type SocialRowData } from "./SocialRow";
+import { roleLevelText } from "../../core/role-level-text";
 
 /**
  * 帮会页**本体** prefab 的节点契约（#1620 批 4c；#1853 按稿 13 重做）
@@ -284,7 +285,11 @@ export default class GuildPanel {
     }
     return {
       name: self ? `${item.name}${texts.selfSuffix}` : item.name,
-      meta: this.text(texts.memberMeta, { level: item.level, rank: item.rankLabel }),
+      // 等级统一格式（#2097）：整串「N转M级[累计T级]」
+      meta: this.text(texts.memberMeta, {
+        level: roleLevelText({ reborn: item.reborn, level: item.level, totalLevel: item.totalLevel }),
+        rank: item.rankLabel,
+      }),
       avatar: item.occupation ? item.occupation.slice(0, 1) : "",
       self,
       badge: self ? item.rankLabel : "",
@@ -295,11 +300,12 @@ export default class GuildPanel {
   /** 申请行：申请人 / 等级 · 留言 + 通过 / 拒绝 */
   private applicantRowData(item: GuildApplication): SocialRowData {
     const texts = guildTexts;
+    const applicantLevel = roleLevelText({ reborn: item.reborn, level: item.level, totalLevel: item.totalLevel });
     return {
       name: item.name,
       meta: item.message
-        ? this.text(texts.applicantMetaWithMessage, { level: item.level, message: item.message })
-        : this.text(texts.applicantMeta, { level: item.level }),
+        ? this.text(texts.applicantMetaWithMessage, { level: applicantLevel, message: item.message })
+        : this.text(texts.applicantMeta, { level: applicantLevel }),
       avatar: "",
       buttons: [
         { text: texts.reject, tone: "ghost", onTap: () => void this.review(item, false) },

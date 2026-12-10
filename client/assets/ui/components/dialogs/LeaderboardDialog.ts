@@ -9,6 +9,7 @@ import TabStrip from "./TabStrip";
 import LeaderboardFrame from "./LeaderboardFrame";
 import LeaderboardRow from "./LeaderboardRow";
 import { getText } from "../../../configs/texts";
+import { roleLevelText } from "../../core/role-level-text";
 import { clearChildren } from "../../utils/node/NodeTree";
 import type { LeaderboardEntry } from "../../utils/net/ApiModels";
 import BaseDialog, { createListEmpty } from "./dialog-kit";
@@ -107,9 +108,9 @@ const layout = {
     /** 没有名次（没有在线角色 / 还没上榜） */
     selfOut: "你还没有名次 —— 进游戏后自动上榜",
     /** 三个榜各自的数值行（同一行里展示另外两个维度，免得玩家来回切页） */
-    levelMeta: "Lv {level} · 战力 {combat} · 击杀 {kills}",
-    combatMeta: "战力 {combat} · Lv {level} · 击杀 {kills}",
-    killsMeta: "{kills} 杀 · Lv {level} · 战力 {combat}",
+    levelMeta: "{level} · 战力 {combat} · 击杀 {kills}",
+    combatMeta: "战力 {combat} · {level} · 击杀 {kills}",
+    killsMeta: "{kills} 杀 · {level} · 战力 {combat}",
     emptyList: "（榜上还没有人 —— 先去打两只怪）",
     loading: "正在取榜…",
     failed: "榜单没取到，稍后再试",
@@ -273,9 +274,11 @@ export default class LeaderboardDialog extends BaseDialog {
   private metaText(entry: LeaderboardEntry): string {
     const template =
       this.tab === LEADERBOARD_BOARD.COMBAT ? layout.texts.combatMeta : this.tab === LEADERBOARD_BOARD.KILLS ? layout.texts.killsMeta : layout.texts.levelMeta;
+    // 等级统一格式（#2097）：`{level}` 传整串「N转M级[累计T级]」——
+    // 榜单里 `entry.level` 是**累计**（排序口径），显示「N转M级」要用当前等级 `currentLevel`
     return template
       .split("{level}")
-      .join(`${entry.level}`)
+      .join(roleLevelText({ reborn: entry.reborn, level: entry.currentLevel, totalLevel: entry.level }))
       .split("{combat}")
       .join(`${entry.combat}`)
       .split("{kills}")

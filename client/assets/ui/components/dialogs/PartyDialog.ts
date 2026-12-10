@@ -13,6 +13,7 @@ import BaseDialog, { ConfirmHost, createListEmpty } from "./dialog-kit";
 import PartyBody from "./PartyBody";
 import TabItem from "./TabItem";
 import { createRoundedPanel, createTabStrip, paintTabStrip } from "./tab-kit";
+import { roleLevelText } from "../../core/role-level-text";
 
 /** 两个页签（成员 / 邀请） */
 type PartyTab = "members" | "invite";
@@ -404,7 +405,12 @@ export default class PartyDialog extends BaseDialog {
       ),
     );
     const state = this.stateOf(member);
-    const meta = texts.memberMeta.split("{level}").join(`${member.level}`).split("{state}").join(state);
+    // 等级统一格式（#2097）：整串「N转M级[累计T级]」
+    const meta = texts.memberMeta
+      .split("{level}")
+      .join(roleLevelText({ reborn: member.reborn, level: member.level, totalLevel: member.totalLevel }))
+      .split("{state}")
+      .join(state);
     node.addChild(
       UiHelper.createLabel(
         `party_member_meta_${member.roleId}`,

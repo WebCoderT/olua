@@ -3106,9 +3106,17 @@ export type LeaderboardEntry = {
    */
   occupation: string;
   /**
-   * 等级
+   * 累计等级（= 当前等级 + 历次转生门槛和；等级榜按它排序，客户端方括号里显示它）
    */
   level: number;
+  /**
+   * 当前等级（转生后会掉回去；客户端显示成「N转M级」里的 M）
+   */
+  currentLevel: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
   /**
    * 战斗力（与客户端 combatCalc 同源）
    */
@@ -11100,9 +11108,17 @@ export type GuildMember = {
    */
   name: string;
   /**
-   * 角色等级
+   * 角色等级（当前等级，转生后会掉回去）
    */
   level: number;
+  /**
+   * 角色转生次数（0 = 没转过；客户端显示成「N转M级」）
+   */
+  reborn: number;
+  /**
+   * 角色累计等级（当前等级 + 历次转生门槛和；客户端方括号里那个数）
+   */
+  totalLevel: number;
   /**
    * 职业（客户端按这张表显示职业图标）
    */
@@ -11131,9 +11147,17 @@ export type GuildApplication = {
    */
   name: string;
   /**
-   * 申请人等级
+   * 申请人等级（当前等级，转生后会掉回去）
    */
   level: number;
+  /**
+   * 申请人转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 申请人累计等级（客户端方括号里那个数）
+   */
+  totalLevel: number;
   /**
    * 申请留言
    */
@@ -11380,9 +11404,17 @@ export type SocialEntry = {
    */
   name: string;
   /**
-   * 对方等级
+   * 对方等级（当前等级，转生后会掉回去）
    */
   level: number;
+  /**
+   * 对方转生次数（0 = 没转过；客户端显示成「N转M级」）
+   */
+  reborn: number;
+  /**
+   * 对方累计等级（= 当前等级 + 历次转生门槛和；客户端方括号里那个数，进图 / 穿戴 / 属性都按它判）
+   */
+  totalLevel: number;
   /**
    * 对方职业（客户端用它显示职业图标）
    */

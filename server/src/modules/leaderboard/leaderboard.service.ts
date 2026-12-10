@@ -24,7 +24,12 @@ interface ScoredRole {
   roleId: string;
   name: string;
   occupation: string;
+  /** 累计等级（= 当前 + 历次转生门槛和；等级榜排序口径） */
   level: number;
+  /** 当前等级（转生后会掉回去；只用于展示「N转M级」） */
+  currentLevel: number;
+  /** 转生次数（展示「N转M级」） */
+  reborn: number;
   kills: number;
   zoneId: number;
   /** 战斗力（等级不在成长曲线里 / 存档解析失败时为 0 —— 见 `combatOf`） */
@@ -286,6 +291,8 @@ export class LeaderboardService implements OnApplicationShutdown {
         name: item.name,
         occupation: item.occupation,
         level: item.level,
+        currentLevel: item.currentLevel,
+        reborn: item.reborn,
         combat: item.combat,
         kills: item.kills,
         zoneId: item.zoneId,
@@ -329,6 +336,9 @@ export class LeaderboardService implements OnApplicationShutdown {
       occupation: row.occupation,
       // 等级榜按**累计等级**（#1781）：转生掉级不该让人从榜上消失
       level: totalLevelOf(row.level, row.reborn_offset),
+      // 展示用的另外两个数：当前等级 + 转生次数（客户端拼「N转M级[累计T级]」）
+      currentLevel: Math.max(1, Math.floor(Number(row.level) || 1)),
+      reborn: Math.max(0, Math.floor(Number(row.reborn) || 0)),
       kills: Math.max(0, Math.floor(row.kills) || 0),
       zoneId: row.zone_id,
       combat: this.combatOf(row),

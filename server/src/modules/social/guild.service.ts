@@ -22,6 +22,8 @@ import {
   AdminGuildDto,
   AdminUpdateGuildDto,
   CreateGuildDto,
+  GuildApplicationDto,
+  GuildMemberDto,
   GuildSummaryDto,
   MyGuildDto,
   MyGuildParts,
@@ -524,22 +526,9 @@ export class GuildService {
     dto.canManage = isOfficer(myRank);
     dto.canDisband = myRank === GUILD_RANK.LEADER;
     dto.canAppoint = myRank === GUILD_RANK.LEADER;
-    dto.members = members.map((item) => ({
-      roleId: item.role_id,
-      name: item.role_name,
-      level: item.role_level,
-      occupation: item.role_occupation,
-      rank: item.rank,
-      rankLabel: GUILD_RANK_LABELS[item.rank] ?? item.rank,
-      joinedAt: item.joined_at,
-    }));
-    dto.applicants = applicants.map((item) => ({
-      roleId: item.role_id,
-      name: item.role_name,
-      level: item.role_level,
-      message: item.message,
-      createdAt: item.created_at,
-    }));
+    // 走 DTO 的静态构造（转生 / 累计等级的现算只有一份，别在这里手拼一份新口径）
+    dto.members = members.map((item) => GuildMemberDto.from(item));
+    dto.applicants = applicants.map((item) => GuildApplicationDto.from(item));
     return dto;
   }
 
