@@ -94,6 +94,8 @@ export const uiTexts = {
   auto_use_empty_list: "暂无可使用的物品",
   /** 自动使用一次扫描的批量结果（#1304：一次请求用掉多件，只飘一条合计） */
   auto_use_scan_tip: "自动使用 {count} 件物品",
+  /** 右键菜单「批量使用」的结果（#2064：一整格一次用掉，只飘一条合计） */
+  bag_use_all_tip: "共使用 {count} 件物品",
   /** 进入丢弃模式 */
   bag_discard_mode_tip: "点击物品即可丢弃（整格丢弃，不可恢复）",
   /** 丢弃的两步确认（第一次点击，{name} 物品名 · {count} 整格数量） */

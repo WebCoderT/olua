@@ -1,18 +1,21 @@
-import { _decorator, Component, instantiate, Label, Node, Prefab } from "cc";
-import ToneButton from "../common/ToneButton";
-import { CONTEXT_MENU_ACTIONS, CONTEXT_MENU_LABELS } from "../../../configs/context-menu";
+import { _decorator, Component, instantiate, Label, Node, Prefab, UITransform } from "cc";
+import MenuRow from "../common/MenuRow";
+import { CONTEXT_MENU_ACTIONS, CONTEXT_MENU_GEOMETRY, contextMenuHeight } from "../../../configs/context-menu";
 import type { ContextMenuItem } from "../../../configs/context-menu";
 
 const { ccclass, property } = _decorator;
 
+const G = CONTEXT_MENU_GEOMETRY;
+
 /**
- * 通用右键菜单**本体**组件（#2058；与 ConfirmDialogBody / HoverTipBody 同一套 prefab 化做法）
+ * 通用右键菜单**本体**组件（#2058 建，#2061 改为「按可用项渲染 + 行式」）
  *
  * 本体是 `ui/prefabs/dialogs/ContextMenuDialog.prefab`，由场景的 `contextMenuPrefab` 字段静态注入
- * （`Game.start` 注入一次）。本组件**不建任何节点、不写坐标与配色**（#1810）：
- * · prefab 烘 9 项固定骨架（ToneButton + 小字 + 两道分隔 + 脚注）；
- * · 本组件只做两件事：把 configs/context-menu 的展示数据写给 9 项（写文案、切 interactable），
- *   以及报完整性（isComplete / mount）。
+ * （`Game.start` 注入一次）。本组件**不建节点、不写配色**（#1810）：
+ * · prefab 烘 9 行骨架（MenuRow 实例）+ 标题 / 数量 / 底部提示；
+ * · 本组件只做三件事：把 `buildContextMenu` 的结果写给前 N 行（其余行隐藏）、
+ *   按行数把根 / 底板高度与各行纵坐标摆好（**内容驱动尺寸**，否则只显示 2 行时会留一片空白）、
+ *   报完整性（isComplete / mount）。
  * 点哪项算什么语义由 `ContextMenu` 决定（它拿 itemNodes 绑回调）。
  */
 @ccclass("ContextMenuBody")
@@ -25,19 +28,24 @@ export default class ContextMenuBody extends Component {
     return ContextMenuBody.prefab;
   }
 
-  /** 标题行（由调用方写「物品名 ×数量」） */
+  /** 底板（Panel 实例）：高度随行数 */
+  @property({ type: Node })
+  public panelNode: Node | null = null;
+  /** 标题（物品名） */
   @property({ type: Node })
   public titleNode: Node | null = null;
-  /** 标题的 Label（文字在 TextLabel 实例上，宿主只能引节点） */
   public get title(): Label | null {
     return this.titleNode?.getComponent(Label) ?? null;
   }
-  /** 9 项按钮节点（顺序 = CONTEXT_MENU_ACTIONS 的顺序） */
+  /** 标题右侧的数量（×12；单件时不显示） */
+  @property({ type: Node })
+  public countNode: Node | null = null;
+  public get count(): Label | null {
+    return this.countNode?.getComponent(Label) ?? null;
+  }
+  /** 9 行骨架（顺序 = CONTEXT_MENU_ACTIONS 的顺序） */
   @property({ type: [Node] })
   public itemNodes: Node[] = [];
-  /** 9 项小字节点（灰项原因 / 亮项提示） */
-  @property({ type: [Node] })
-  public hintNodes: Node[] = [];
   /** 底部提示 */
   @property({ type: Node })
   public helpNode: Node | null = null;
@@ -48,17 +56,21 @@ export default class ContextMenuBody extends Component {
   /** 引用齐全才用（缺一项就 fail fast，不打第二套菜单） */
   public isComplete(): boolean {
     return (
+      !!this.panelNode &&
       !!this.titleNode &&
+      !!this.countNode &&
       !!this.helpNode &&
       this.itemNodes.length === CONTEXT_MENU_ACTIONS.length &&
-      this.hintNodes.length === CONTEXT_MENU_ACTIONS.length &&
-      this.itemNodes.every((n) => !!n && !!n.getComponent(ToneButton)) &&
-      this.hintNodes.every((n) => !!n && !!n.getComponent(Label))
+      this.itemNodes.every((n) => !!n && !!n.getComponent(MenuRow))
     );
   }
 
   /** 实例化 prefab + 校验引用（控制器唯一入口；失败返回 null 由调用方抛错） */
-  public static mount(title: string, items: ContextMenuItem[]): { node: Node; body: ContextMenuBody } | null {
+  public static mount(
+    title: string,
+    count: number,
+    items: ContextMenuItem[],
+  ): { node: Node; body: ContextMenuBody } | null {
     const prefab = ContextMenuBody.prefab;
     if (!prefab) return null;
     const node = instantiate(prefab);
@@ -67,28 +79,58 @@ export default class ContextMenuBody extends Component {
       node.destroy();
       return null;
     }
-    body.apply(title, items);
+    body.apply(title, count, items);
     return { node, body };
   }
 
-  /** 按配置表写 9 项文案 / 提示 / 可用态（唯一改外观的出口） */
-  public apply(title: string, items: ContextMenuItem[]): void {
+  /** 按配置表写前 N 行并摆好尺寸 / 坐标（唯一改外观的出口） */
+  public apply(title: string, count: number, items: ContextMenuItem[]): void {
     if (this.title) this.title.string = title;
-    for (let i = 0; i < CONTEXT_MENU_ACTIONS.length; i += 1) {
-      const item = items[i];
-      const button = this.itemNodes[i].getComponent(ToneButton);
-      const hint = this.hintNodes[i].getComponent(Label);
-      if (!button || !hint) continue;
-      // 展示文案以配置表为准（含「未穿戴 / 暂放置」等置灰原因），不用 prefab 烘的占位字
-      button.setText(item?.label ?? CONTEXT_MENU_LABELS[CONTEXT_MENU_ACTIONS[i]].label);
-      button.setTone(item?.danger ? "danger" : "normal");
-      button.setInteractable(!!item?.enabled);
-      hint.string = item?.hint ?? "";
+    if (this.count) {
+      // 单件物品不显示 ×1（设计稿 head 的 em）；多件才出现
+      const showCount = count > 1;
+      if (this.countNode) this.countNode.active = showCount;
+      if (showCount) this.count.string = `×${count}`;
     }
+    for (let i = 0; i < CONTEXT_MENU_ACTIONS.length; i += 1) {
+      const node = this.itemNodes[i];
+      const item = items[i];
+      if (!node) continue;
+      node.active = !!item;
+      if (!item) continue;
+      node.getComponent(MenuRow)?.setRow(item.icon, item.label, item.hint, item.danger);
+    }
+    this.relayout(items.length);
   }
 
-  /** 取某项按钮（绑点击用；禁用态的回调由 ToneButton.onTap 内部拦掉） */
-  public itemButton(index: number): ToneButton | null {
-    return this.itemNodes[index]?.getComponent(ToneButton) ?? null;
+  /**
+   * 按可见行数摆高度与纵坐标（内容驱动：行少了菜单就矮，不留空白）
+   *
+   * 这是本组件仅有的一处「写坐标 / 写尺寸」，与 HoverTipDialog 的贴边摆位同类：
+   * 几何全部取自 configs/context-menu，prefab 生成器用的是同一组常量。
+   */
+  private relayout(rowCount: number): void {
+    const height = contextMenuHeight(rowCount);
+    const width = G.width;
+    const rootTransform = this.getComponent(UITransform);
+    if (rootTransform) rootTransform.setContentSize(width, height);
+    if (this.panelNode) this.panelNode.getComponent(UITransform)?.setContentSize(width, height);
+
+    const top = height / 2;
+    const headY = top - G.padY - G.headHeight / 2;
+    if (this.titleNode) this.titleNode.setPosition(this.titleNode.position.x, headY);
+    if (this.countNode) this.countNode.setPosition(this.countNode.position.x, headY);
+
+    for (let i = 0; i < rowCount; i += 1) {
+      const node = this.itemNodes[i];
+      if (!node) continue;
+      node.setPosition(node.position.x, top - G.padY - G.headHeight - G.rowHeight / 2 - i * G.rowHeight);
+    }
+    if (this.helpNode) this.helpNode.setPosition(this.helpNode.position.x, -height / 2 + G.padY + G.helpHeight / 2);
+  }
+
+  /** 取某项的行组件（绑点击用） */
+  public itemRow(index: number): MenuRow | null {
+    return this.itemNodes[index]?.getComponent(MenuRow) ?? null;
   }
 }

@@ -63,6 +63,9 @@ const LIB_DRAWERS = new Set([
   "client/assets/ui/components/common/Dot.ts",
   "client/assets/ui/components/common/Badge.ts",
   "client/assets/ui/components/common/Slot.ts",
+  // 右键菜单行（#2061）：画自己那枚悬停底 + 按 danger/悬停 写自己那三枚 Label 的色，
+  // 口径同 ToneButton / TabItem（配色是 prefab 上的 @property，组件只按状态落色）
+  "client/assets/ui/components/common/MenuRow.ts",
   "client/assets/ui/components/common/InputField.ts",
   // 关系色文字（#1620 批 4c）：名字颜色是**数据**（敌人红 / 好友绿 / 黑名单灰），
   // prefab 只能烘一个静态色 → 换色必须有个明确的出口，否则每个用到名字的列表都得 `label.color =`。
@@ -177,6 +180,7 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/ChatDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/ConfirmDialog.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/ContextMenu.ts", // 右键菜单：9 项静态骨架全在 prefab，控制器只剩按锚点摆位（同 HoverTipDialog）
+  "client/assets/ui/components/dialogs/ContextMenuBody.ts", // 右键菜单：按可见行数收高度/重排纵坐标（内容驱动尺寸，样式全在 prefab）
   "client/assets/ui/components/dialogs/DeathDialog.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/DialogFrameBase.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/FashionDialog.ts", // 按数据生成列表行/卡
