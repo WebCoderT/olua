@@ -1,5 +1,5 @@
 import { GameConfigApi } from "./Api";
-import type { EquipAlignList, EquipInAlignList, GameConfigSnapshot } from "./ApiModels";
+import type { EquipAlign, EquipInAlign, EquipmentAppearance, GameConfigSnapshot } from "./ApiModels";
 import { applyAppearanceSection, applyConfigSnapshot, applyEquipAlignRows, applyEquipInAlignRows } from "../../../configs/apply-snapshot";
 import { checkSnapshotContract, snapshotContractMessage } from "../../../configs/game-config";
 import type { SnapshotProblem } from "../../../configs/game-config";
@@ -58,51 +58,69 @@ export interface GameConfigLoadResult {
 }
 
 let snapshotLoading: Promise<GameConfigLoadResult> | null = null;
-let alignLoading: Promise<void> | null = null;
-let inAlignLoading: Promise<void> | null = null;
-let appearanceLoading: Promise<void> | null = null;
+/** 几何接口的「同一次进图」去重；值是**取回来的行**（落库由 loadGameConfig 统一做，见下） */
+let alignLoading: Promise<EquipAlign[] | null> | null = null;
+let inAlignLoading: Promise<EquipInAlign[] | null> | null = null;
+let appearanceLoading: Promise<EquipmentAppearance | null> | null = null;
 
 /**
  * 拉取并落库配置快照 + 外观几何 + 内观几何 + 装备外观效果
  *
  * 不抛异常（后三路永不失败）；快照成没成看返回值。
  * 调用方在 `ok === false` 时应该**停住**，别继续构建游戏世界。
+ *
+ * **落库顺序固定为「快照 → 几何」，不能反过来**（#2091）：四个请求仍然并行（省 RTT），
+ * 但三个几何接口只负责把行取回来，覆写统一放在快照落地之后。原因是快照末尾的
+ * `rebuildItemIndex()` 会**整表清空重建**物品对象 —— 几何若在它之前写进旧对象，
+ * 会跟着旧对象一起被丢掉；而 `equip-align` 只有几十行、快照是几 MB，
+ * 并行时几何几乎必然先到，于是「工作台调好、游戏里纹丝不动」且日志干净
+ * （首个 `items` 还是空的时候 `applyEquipAlignRow` 连目标都找不到，静默跳过）。
+ * 内观几何没有这个问题，因为它另有「开弹窗就再拉一次」的路径（件早已就位）。
  */
 export async function loadGameConfig(): Promise<GameConfigLoadResult> {
   const results = await Promise.all([
     loadSnapshotOnce(),
-    loadAlignEveryEntry(),
-    loadInAlignEveryEntry(),
-    loadAppearanceEveryEntry(),
+    fetchAlignRows(),
+    fetchInAlignRows(),
+    fetchAppearanceRows(),
   ]);
-  return results[0];
+  const [snapshotResult, alignRows, inAlignRows, appearance] = results;
+  // 快照失败（物品总表还是空的）时这几步也无害：没有目标 = 什么都不改，下次进图重来
+  if (alignRows) applyEquipAlignRows(alignRows);
+  if (inAlignRows) applyEquipInAlignRows(inAlignRows);
+  if (appearance) applyAppearanceSection(appearance);
+  return snapshotResult;
 }
 
-/** 外观几何：每次进图都拉（见文件头「为什么它和快照的缓存期不一样」） */
-function loadAlignEveryEntry(): Promise<void> {
+/**
+ * 外观几何：每次进图都拉（见文件头「为什么它和快照的缓存期不一样」）
+ *
+ * 只取数据、不落库 —— 落库顺序见 `loadGameConfig`（#2091）。
+ */
+function fetchAlignRows(): Promise<EquipAlign[] | null> {
   if (alignLoading) return alignLoading;
   alignLoading = GameConfigApi.equipAlign({ silent: true })
-    .then((rows: EquipAlignList) => {
-      // 内部会先把上次覆写的值还原成出厂值，所以「管理端删了行」也能在重进时回到默认
-      applyEquipAlignRows(rows.list);
-    })
+    .then((list) => list.list)
     .catch((error: unknown) => {
       // 几何失败不致命：按装备表里的出厂几何画（也就是「工作台还没调过的样子」）。
       // 但同样要出声 —— 404（服务端旧版本）与「保存没生效」长得一模一样（#527）
       console.warn("[config] 外观几何拉取失败，按出厂几何画：", error);
+      return null;
     })
-    .then(() => {
+    .then((rows: EquipAlign[] | null) => {
       alignLoading = null;
-    }) as Promise<void>;
+      return rows;
+    }) as Promise<EquipAlign[] | null>;
   return alignLoading;
 }
 
 /** 内观几何：同样每次进图都拉（理由同上；它是弹窗里的位置，重进游戏才能看到新值） */
-function loadInAlignEveryEntry(): Promise<void> {
+function fetchInAlignRows(): Promise<EquipInAlign[] | null> {
   if (inAlignLoading) return inAlignLoading;
-  inAlignLoading = fetchInAlignGeometry().then(() => {
+  inAlignLoading = fetchInAlignGeometry().then((rows) => {
     inAlignLoading = null;
-  }) as Promise<void>;
+    return rows;
+  });
   return inAlignLoading;
 }
 
@@ -115,20 +133,20 @@ function loadInAlignEveryEntry(): Promise<void> {
  * 与外观 / 内观几何同一取向（都是人眼调参数），所以也走「每次进图」这条路。
  *
  * 失败只 warn：沿用快照里的值（那本来是一份完整数据），不挡进游戏。
+ * 同样只取数据不落库 —— 这份新数据必须盖在快照的旧副本上，顺序见 `loadGameConfig`。
  */
-function loadAppearanceEveryEntry(): Promise<void> {
+function fetchAppearanceRows(): Promise<EquipmentAppearance | null> {
   if (appearanceLoading) return appearanceLoading;
   appearanceLoading = GameConfigApi.equipmentAppearance({ silent: true })
-    .then((appearance) => {
-      applyAppearanceSection(appearance);
-    })
     .catch((error: unknown) => {
       // 留证据：404（服务端还是旧版本）会表现成「保存没生效」且日志空白
       console.warn("[config] 装备外观（边框 / 背景效果）拉取失败，沿用快照里的值：", error);
+      return null;
     })
-    .then(() => {
+    .then((appearance: EquipmentAppearance | null) => {
       appearanceLoading = null;
-    }) as Promise<void>;
+      return appearance;
+    }) as Promise<EquipmentAppearance | null>;
   return appearanceLoading;
 }
 
@@ -140,19 +158,21 @@ function loadAppearanceEveryEntry(): Promise<void> {
  * @returns 应用完成（成功或失败）后 resolve —— 调用方要在这之后重建内观节点
  */
 export function refreshInAlign(): Promise<void> {
-  return fetchInAlignGeometry();
+  // 这条路径**当场就覆写**（那时物品总表早已就位，不存在 #2091 那个被重建冲掉的顺序问题）
+  return fetchInAlignGeometry().then((rows) => {
+    if (rows) applyEquipInAlignRows(rows);
+  });
 }
 
-/** 拉一次内观几何并覆写本地配置（失败 warn，不抛 —— 兜底是「按出厂几何画」） */
-function fetchInAlignGeometry(): Promise<void> {
+/** 拉一次内观几何，只取行不覆写（失败 warn，不抛 —— 兜底是「按出厂几何画」） */
+function fetchInAlignGeometry(): Promise<EquipInAlign[] | null> {
   return GameConfigApi.equipInAlign({ silent: true })
-    .then((rows: EquipInAlignList) => {
-      applyEquipInAlignRows(rows.list);
-    })
+    .then((list) => list.list)
     .catch((error: unknown) => {
       // 内观失败只影响弹窗里的站位，不该拖累进游戏 —— 但要留证据：
       // 少了这一行，「服务端还是旧版本（404）」会表现成「保存没生效」且日志空白（#527）
       console.warn("[config] 内观几何拉取失败，按出厂几何画：", error);
+      return null;
     });
 }
 
