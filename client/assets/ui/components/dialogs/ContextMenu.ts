@@ -1,5 +1,6 @@
-import { EventKeyboard, Input, input, isValid, KeyCode, Node, UITransform } from "cc";
+import { EventKeyboard, EventMouse, EventTouch, Input, input, isValid, KeyCode, Node, UITransform } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { getHitWindowId, notePointerWindowId } from "../../utils/input/Pointer";
 import LayerManager from "../../core/LayerManager";
 import { designResolution } from "../../utils/layout/ScreenLayout";
 import { buildContextMenu, CONTEXT_MENU_GEOMETRY } from "../../../configs/context-menu";
@@ -35,7 +36,7 @@ export default class ContextMenu {
   private readonly col: number;
   /** 本次渲染的项（只含可用项，顺序即上下顺序） */
   private readonly visibleItems: ContextMenuItem[];
-  /** 菜单外按下（鼠标 / 触摸）即关；用哨兵 target 保证 off 能精确摘掉 */
+  /** 三路全局监听共用的哨兵 target：只作 `off` 的键，**绝不能**当 `this` 传（见 onOutsidePress） */
   private readonly outsideTarget = {};
   /** ESC 关（键盘监听是全局 input，只在菜单活着时挂） */
   private readonly escHandler = (event: EventKeyboard) => {
@@ -65,7 +66,7 @@ export default class ContextMenu {
         this.handler(item.action, this.good, this.row, this.col);
       }, this);
     });
-    // 全局「菜单外按下」：监听 UI 根上的按下，命中不在本节点子树里就关
+    // 全局「菜单外按下」：鼠标 / 触摸两路都挂，命中不在本节点矩形内就关（判法见 onOutsidePress）
     input.on(Input.EventType.MOUSE_DOWN, this.onOutsidePress, this.outsideTarget);
     input.on(Input.EventType.TOUCH_START, this.onOutsidePress, this.outsideTarget);
     input.on(Input.EventType.KEY_DOWN, this.escHandler, this.outsideTarget);
@@ -83,12 +84,25 @@ export default class ContextMenu {
     return getGoodDisplayName(good) || good.id || "";
   }
 
-  /** 菜单外按下 = 关（命中目标不在本节点及其子树内） */
-  private onOutsidePress(event: { target?: Node }): void {
-    const target = event.target;
-    if (target && isValid(target) && target.isChildOf(this.node)) return;
+  /**
+   * 菜单外按下 = 关。
+   *
+   * **必须是箭头属性**：`input.on(type, cb, target)` 的第三参是 `this` 绑定，而这里传的是
+   * 「只给 `off` 精确摘除用」的哨兵 —— 写成普通方法的话回调里的 `this` 就是那个空对象，
+   * `this.destroy()` 直接 TypeError（#2093：右键菜单一按就满屏 `this.destroy is not a function`）。
+   *
+   * 判命中为什么不用 `event.target`：它只在**节点派发**时由 `dispatchEvent` 赋值，而全局
+   * `input.on` 是在 `Input._dispatchEventTouch` 里**先 `_emitEvent`、后派发节点**——触摸通道上
+   * 连「按在菜单自己身上」也照样进到这里，`target` 却是空的（点菜单行会被误判成菜单外）。
+   * 所以按屏幕坐标自己打一次 hitTest，窗口 id 必须带上（裸调在原生包永远 miss，见 #1328）。
+   */
+  private readonly onOutsidePress = (event: EventMouse | EventTouch): void => {
+    if (!isValid(this.node)) return;
+    notePointerWindowId(event); // 命中检测要跟本次事件同一个窗口 id（#1328）
+    const transform = this.node.getComponent(UITransform);
+    if (transform && transform.hitTest(event.getLocation(), getHitWindowId())) return;
     this.destroy();
-  }
+  };
 
   /**
    * 摆在锚点（背包格）旁边：优先右侧、放不下左侧、水平夹屏；垂直夹屏。

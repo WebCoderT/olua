@@ -2,13 +2,14 @@
 /**
  * 通用右键菜单守点（#2058 建，#2061 改为「只渲染可用项 + 行式菜单」，#2064 加批量使用 / 按价签卖）
  *
- * 六路断言：
+ * 七路断言：
  * 1. 内容口径：只返回可用项（装备 3 项 / 其他物品按能否使用与有价与否），顺序稳定，全集 10 项仍可查；
  * 2. 高度公式：`contextMenuHeight(n)` 与 configs 几何一致；
  * 3. 单一来源：控制器 / 弹窗 / Body 不另写物品类型判断；
  * 4. prefab：10 行 MenuRow 实例 + Panel 底板 + 根尺寸 = 公式（生成器与配置表同源）；
  * 5. 接线：右键 → 菜单；仓库例外；批量使用 → bagUseBatch；标题走显示名；卖出走服务端；
- * 6. 反证：改掉过滤 / 仓库例外 / 右键接线 / 骨架上限 / 价签判定，守点必红。
+ * 6. 关闭路径：全局监听的 handler 必须是箭头属性（第三参是 this 绑定）、菜单外判定走屏幕坐标 hitTest；
+ * 7. 反证：改掉过滤 / 仓库例外 / 右键接线 / 骨架上限 / 价签 / 关闭路径，守点必红。
  *
  * 用法：node client/tools/test-context-menu.cjs
  */
@@ -324,7 +325,24 @@ check(bagServiceSrc.includes("bag_use_all_tip"), "批量使用成功只飘一条
 check(!/for \(let i = 0; i < count; i \+= 1\)/.test(bagServiceSrc), "客户端不逐件循环调单条接口（批量一次落库）");
 //#endregion
 
-//#region 6. 反证（故意改坏关键片段 → 判红；证明守点不是摆设）
+//#region 6. 关闭路径（#2093：this 绑定 + 触摸通道拿不到 event.target）
+// `input.on(type, cb, target)` 的第三参是 this 绑定 —— 传哨兵时 handler 必须是箭头属性，
+// 否则 `this` 变成那个空对象、`this.destroy` 不存在（预览里满屏 this.destroy is not a function）
+const outsideArrowRule = (s) => /private readonly onOutsidePress = \(event: EventMouse \| EventTouch\): void => \{/.test(s);
+check(outsideArrowRule(controllerSrc), "onOutsidePress 是箭头属性（this 不被 input.on 第三参顶掉）");
+check(!/private onOutsidePress\s*\(/.test(controllerSrc), "onOutsidePress 不再是普通方法");
+// 触摸通道上全局监听**先于**节点派发收到 TOUCH_START，event.target 是空的 → 必须自己按屏幕坐标打命中
+const outsideHitRule = (s) => /if \(transform && transform\.hitTest\(event\.getLocation\(\), getHitWindowId\(\)\)\) return;/.test(s);
+check(outsideHitRule(controllerSrc), "菜单外判定按屏幕坐标 hitTest（不依赖全局事件里为空的 target）");
+check(controllerSrc.includes("notePointerWindowId(event)"), "命中检测复用 Pointer 的窗口 id 口径（#1328 原生包裸调必 miss）");
+check(/from "\.\.\/\.\.\/utils\/input\/Pointer"/.test(controllerSrc), "窗口 id 取自 Pointer（不另写一份）");
+checkEqual((controllerSrc.match(/input\.on\(Input\.EventType\./g) || []).length, 3, "三路全局监听：鼠标 / 触摸 / ESC");
+checkEqual((controllerSrc.match(/input\.off\(Input\.EventType\./g) || []).length, 3, "关闭时三路都摘（不留悬挂回调）");
+checkEqual((controllerSrc.match(/this\.outsideTarget\);/g) || []).length, 6, "on / off 挂在同一个哨兵 target 上（才能精确摘除）");
+check(/private readonly escHandler = \(event: EventKeyboard\) => \{/.test(controllerSrc), "ESC 同样是箭头属性（同一坑）");
+//#endregion
+
+//#region 7. 反证（故意改坏关键片段 → 判红；证明守点不是摆设）
 const neg = [];
 // A：右键 → menu 的接线断言，改回 equip 后必须不再匹配
 const rightRule = /button === "right" \? "menu" : "use"/;
@@ -367,9 +385,22 @@ neg.push(priceRule(cfgSrc.replace('if (action === "sell") return Number(good.sel
 // H：标题口径 —— 把显示名换回 id 后，标题断言必须失效
 const titleRule = (s) => s.includes("getGoodDisplayName(good)");
 neg.push(titleRule(controllerSrc.replace("getGoodDisplayName(good) || good.id", "good.id")));
+// I：this 绑定 —— 把箭头改回普通方法后，箭头断言必须失效
+neg.push(
+  outsideArrowRule(
+    controllerSrc.replace(
+      "private readonly onOutsidePress = (event: EventMouse | EventTouch): void => {",
+      "private onOutsidePress(event: EventMouse | EventTouch): void {",
+    ),
+  ),
+);
+// J：触摸命中 —— 删掉 hitTest（只留「无脑关」）后，命中口径断言必须失效
+neg.push(
+  outsideHitRule(controllerSrc.replace("if (transform && transform.hitTest(event.getLocation(), getHitWindowId())) return;", "")),
+);
 check(
   neg.every((v) => v === false),
-  "反证：改坏过滤/仓库例外/右键接线/骨架上限/价签/标题后守点判红",
+  "反证：改坏过滤/仓库例外/右键接线/骨架上限/价签/标题/关闭路径后守点判红",
   JSON.stringify(neg),
 );
 
