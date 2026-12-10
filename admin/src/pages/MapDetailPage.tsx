@@ -658,7 +658,8 @@ export function MapDetailPage() {
                 </Select>
               </FormField>
               <FormField label="进入等级（0 = 不限）">
-                <Input type="number" min={0} max={200} value={form.level} onChange={(event) => setForm({ ...form, level: event.target.value })} />
+                {/* 上限与服务端 MAP_ENTER_LIMITS.level.max 同值（#2101 起 700：登月阁末层 601） */}
+                <Input type="number" min={0} max={700} value={form.level} onChange={(event) => setForm({ ...form, level: event.target.value })} />
               </FormField>
             </div>
             <p className="mt-2 text-[11px] text-ink-5">
