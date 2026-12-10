@@ -11,10 +11,12 @@
 import assert from "node:assert/strict";
 
 import {
+  applyCells,
   applyRect,
   borderCells,
   cellAt,
   cellKey,
+  cellsInPolygon,
   cellsToPolygons,
   cellsToRects,
   pointInPolygon,
@@ -23,6 +25,7 @@ import {
   rectCellCount,
   rectsInView,
   rectsToPolygons,
+  type CellKey,
   type CellRect,
   type CellSet,
   type CollisionGridSpec,
@@ -252,6 +255,104 @@ ok("rectsInView：整图视野一个不少，放大后只剩相交块", () => {
   assert.equal(whole.length, rects.length);
   const zoomed = rectsInView(rects, { x: 48 * 3, y: 32 * 3, w: 48 * 2, h: 32 * 2 }, spec);
   assert.equal(zoomed.length, 1, "整块实心图放大后只剩覆盖视口的那一个矩形");
+});
+
+ok("cellsInPolygon：矩形圈 = 圈内所有格（按格心判定）", () => {
+  // Tiled 口径（y 向下）：x∈[10,140] y∈[10,90] → 列 0~2、行 0~2 的格心都落在里面
+  const cells = cellsInPolygon(
+    [
+      { x: 10, y: 10 },
+      { x: 140, y: 10 },
+      { x: 140, y: 90 },
+      { x: 10, y: 90 },
+    ],
+    spec,
+  );
+  assert.equal(cells.size, 9);
+  const expected = applyRect(new Set<CellKey>(), { c0: 0, r0: 0, c1: 2, r1: 2 });
+  assert.deepEqual([...cells].sort(), [...expected].sort());
+});
+
+ok("cellsInPolygon：绕向无关（顺手画反也和正着画一样）", () => {
+  const square = [
+    { x: 10, y: 10 },
+    { x: 140, y: 10 },
+    { x: 140, y: 90 },
+    { x: 10, y: 90 },
+  ];
+  const reversed = [...square].reverse();
+  assert.deepEqual([...cellsInPolygon(reversed, spec)].sort(), [...cellsInPolygon(square, spec)].sort());
+});
+
+ok("cellsInPolygon：凹多边形只圈内侧，凹口不多涂", () => {
+  // L 形：上半横块 x∈[0,192] y∈[0,64]（列 0~3、行 0~1）+ 左侧竖条 x∈[0,48] y∈[64,160]（列 0、行 2~4）
+  const ell = [
+    { x: 0, y: 0 },
+    { x: 192, y: 0 },
+    { x: 192, y: 64 },
+    { x: 48, y: 64 },
+    { x: 48, y: 160 },
+    { x: 0, y: 160 },
+  ];
+  const cells = cellsInPolygon(ell, spec);
+  assert.equal(cells.size, 11, `应为 8 + 3 格，实际 ${cells.size}`);
+  assert.ok(cells.has(cellKey(3, 0)) && cells.has(cellKey(3, 1)), "横块右端应圈住");
+  assert.ok(cells.has(cellKey(0, 3)), "竖条应圈住");
+  assert.equal(cells.has(cellKey(3, 2)), false, "凹口右侧不该被涂");
+  assert.equal(cells.has(cellKey(1, 3)), false, "凹口下方右半不该被涂");
+});
+
+ok("cellsInPolygon：负索引照样能圈（图外那圈围墙）", () => {
+  const cells = cellsInPolygon(
+    [
+      { x: -96, y: -64 },
+      { x: -48, y: -64 },
+      { x: -48, y: -32 },
+      { x: -96, y: -32 },
+    ],
+    spec,
+  );
+  // 只有格心 (-72,-48) 在圈内：右边那一格的心 x=-24 已在圈外
+  assert.deepEqual([...cells], [cellKey(-2, -2)]);
+});
+
+ok("cellsInPolygon：顶点不足 / 退化（一条线）出空集，不是整片", () => {
+  assert.equal(cellsInPolygon([{ x: 0, y: 0 }, { x: 100, y: 0 }], spec).size, 0);
+  // 共线三点：射线法永远不跨越，圈内为空 —— 手抖画成一条直线时不该把半张图涂黑
+  assert.equal(
+    cellsInPolygon(
+      [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+        { x: 200, y: 0 },
+      ],
+      spec,
+    ).size,
+    0,
+  );
+});
+
+ok("cellsInPolygon：与 polygonsToCells 同一口径（Tiled 画一圈 = 世界坐标存一圈）", () => {
+  const tiled = [
+    { x: 10, y: 10 },
+    { x: 200, y: 4 },
+    { x: 140, y: 90 },
+    { x: 30, y: 70 },
+  ];
+  const world = tiled.map((point) => [point.x, -point.y]);
+  const fromLasso = cellsInPolygon(tiled, spec);
+  const fromPolygon = polygonsToCells([world], spec);
+  assert.ok(fromLasso.size > 0);
+  assert.deepEqual([...fromLasso].sort(), [...fromPolygon].sort());
+});
+
+ok("applyCells：涂一批 / 擦一批互逆", () => {
+  const painted = applyCells(new Set<CellKey>(), [cellKey(1, 1), cellKey(2, 1)]);
+  assert.equal(painted.size, 2);
+  const erased = applyCells(painted, [cellKey(1, 1)], true);
+  assert.deepEqual([...erased], [cellKey(2, 1)]);
+  // 擦不存在的格子不该出错，也不该凭空多出东西
+  assert.deepEqual([...applyCells(painted, [cellKey(9, 9)], true)].sort(), [...painted].sort());
 });
 
 console.log(`\n✓ ${passed} 项通过`);
