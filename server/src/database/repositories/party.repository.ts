@@ -51,7 +51,8 @@ export class PartyRepository {
    */
   membersOf(partyId: string): PartyMemberWithRoleRow[] {
     return this.db.all<PartyMemberWithRoleRow>(
-      `SELECT m.*, r.name AS role_name, r.level AS level
+      `SELECT m.*, r.name AS role_name, r.level AS level,
+                r.reborn AS reborn, r.reborn_offset AS reborn_offset
          FROM party_members m
          LEFT JOIN roles r ON r.id = m.role_id
         WHERE m.party_id = ?

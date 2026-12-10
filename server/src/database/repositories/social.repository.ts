@@ -43,7 +43,8 @@ export class SocialRepository {
   /** 已互为好友的列表（按成为好友的时间倒序：新加的在上面） */
   friends(roleId: string): RoleFriendWithRoleRow[] {
     return this.db.all<RoleFriendWithRoleRow>(
-      `SELECT f.*, r.name AS friend_name, r.level AS friend_level, r.occupation AS friend_occupation
+      `SELECT f.*, r.name AS friend_name, r.level AS friend_level, r.occupation AS friend_occupation,
+                r.reborn AS friend_reborn, r.reborn_offset AS friend_reborn_offset
          FROM role_friends f
          JOIN roles r ON r.id = f.friend_id
         WHERE f.role_id = ? AND f.status = ?
@@ -55,7 +56,8 @@ export class SocialRepository {
   /** 别人加我、我还没处理的（`requested_by` 不是我 = 他在等我） */
   incomingRequests(roleId: string): RoleFriendWithRoleRow[] {
     return this.db.all<RoleFriendWithRoleRow>(
-      `SELECT f.*, r.name AS friend_name, r.level AS friend_level, r.occupation AS friend_occupation
+      `SELECT f.*, r.name AS friend_name, r.level AS friend_level, r.occupation AS friend_occupation,
+                r.reborn AS friend_reborn, r.reborn_offset AS friend_reborn_offset
          FROM role_friends f
          JOIN roles r ON r.id = f.friend_id
         WHERE f.role_id = ? AND f.status = ? AND f.requested_by <> ?
@@ -67,7 +69,8 @@ export class SocialRepository {
   /** 我加别人、还在等对方处理的 */
   outgoingRequests(roleId: string): RoleFriendWithRoleRow[] {
     return this.db.all<RoleFriendWithRoleRow>(
-      `SELECT f.*, r.name AS friend_name, r.level AS friend_level, r.occupation AS friend_occupation
+      `SELECT f.*, r.name AS friend_name, r.level AS friend_level, r.occupation AS friend_occupation,
+                r.reborn AS friend_reborn, r.reborn_offset AS friend_reborn_offset
          FROM role_friends f
          JOIN roles r ON r.id = f.friend_id
         WHERE f.role_id = ? AND f.status = ? AND f.requested_by = ?
@@ -135,7 +138,8 @@ export class SocialRepository {
   /** 我标的敌人（新标的在前） */
   enemies(roleId: string): RoleEnemyWithRoleRow[] {
     return this.db.all<RoleEnemyWithRoleRow>(
-      `SELECT e.*, r.name AS enemy_name, r.level AS enemy_level, r.occupation AS enemy_occupation
+      `SELECT e.*, r.name AS enemy_name, r.level AS enemy_level, r.occupation AS enemy_occupation,
+                r.reborn AS enemy_reborn, r.reborn_offset AS enemy_reborn_offset
          FROM role_enemies e
          JOIN roles r ON r.id = e.enemy_id
         WHERE e.role_id = ?
@@ -171,7 +175,8 @@ export class SocialRepository {
   /** 我拉黑的人（新拉黑的在前） */
   blocks(roleId: string): RoleBlockWithRoleRow[] {
     return this.db.all<RoleBlockWithRoleRow>(
-      `SELECT b.*, r.name AS blocked_name, r.level AS blocked_level, r.occupation AS blocked_occupation
+      `SELECT b.*, r.name AS blocked_name, r.level AS blocked_level, r.occupation AS blocked_occupation,
+                r.reborn AS blocked_reborn, r.reborn_offset AS blocked_reborn_offset
          FROM role_blocks b
          JOIN roles r ON r.id = b.blocked_role_id
         WHERE b.role_id = ?

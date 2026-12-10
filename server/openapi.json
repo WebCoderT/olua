@@ -28295,7 +28295,18 @@
           },
           "level": {
             "type": "number",
-            "description": "等级"
+            "description": "累计等级（= 当前等级 + 历次转生门槛和；等级榜按它排序，客户端方括号里显示它）",
+            "example": 1000
+          },
+          "currentLevel": {
+            "type": "number",
+            "description": "当前等级（转生后会掉回去；客户端显示成「N转M级」里的 M）",
+            "example": 300
+          },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）",
+            "example": 3
           },
           "combat": {
             "type": "number",
@@ -28316,6 +28327,8 @@
           "name",
           "occupation",
           "level",
+          "currentLevel",
+          "reborn",
           "combat",
           "kills",
           "zoneId"
@@ -40849,7 +40862,17 @@
           },
           "level": {
             "type": "number",
-            "description": "角色等级",
+            "description": "角色等级（当前等级，转生后会掉回去）",
+            "example": 12
+          },
+          "reborn": {
+            "type": "number",
+            "description": "角色转生次数（0 = 没转过；客户端显示成「N转M级」）",
+            "example": 0
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "角色累计等级（当前等级 + 历次转生门槛和；客户端方括号里那个数）",
             "example": 12
           },
           "occupation": {
@@ -40877,6 +40900,8 @@
           "roleId",
           "name",
           "level",
+          "reborn",
+          "totalLevel",
           "occupation",
           "rank",
           "rankLabel",
@@ -40898,7 +40923,17 @@
           },
           "level": {
             "type": "number",
-            "description": "申请人等级",
+            "description": "申请人等级（当前等级，转生后会掉回去）",
+            "example": 9
+          },
+          "reborn": {
+            "type": "number",
+            "description": "申请人转生次数（0 = 没转过）",
+            "example": 0
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "申请人累计等级（客户端方括号里那个数）",
             "example": 9
           },
           "message": {
@@ -40916,6 +40951,8 @@
           "roleId",
           "name",
           "level",
+          "reborn",
+          "totalLevel",
           "message",
           "createdAt"
         ]
@@ -41301,7 +41338,17 @@
           },
           "level": {
             "type": "number",
-            "description": "对方等级",
+            "description": "对方等级（当前等级，转生后会掉回去）",
+            "example": 12
+          },
+          "reborn": {
+            "type": "number",
+            "description": "对方转生次数（0 = 没转过；客户端显示成「N转M级」）",
+            "example": 0
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "对方累计等级（= 当前等级 + 历次转生门槛和；客户端方括号里那个数，进图 / 穿戴 / 属性都按它判）",
             "example": 12
           },
           "occupation": {
@@ -41324,6 +41371,8 @@
           "roleId",
           "name",
           "level",
+          "reborn",
+          "totalLevel",
           "occupation",
           "status",
           "createdAt"

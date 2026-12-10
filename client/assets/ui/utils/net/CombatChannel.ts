@@ -638,7 +638,12 @@ export type PartyAction = (typeof PARTY_ACTION)[keyof typeof PARTY_ACTION];
 export interface PartyMemberEntry {
   roleId: string;
   name: string;
+  /** 当前等级（转生后会掉回去；显示成「N转M级」里的 M） */
   level: number;
+  /** 转生次数（0 = 没转过） */
+  reborn: number;
+  /** 累计等级（= 当前 + 历次转生门槛和；方括号里那个数） */
+  totalLevel: number;
   /** 有连接 = 在线；离线队友仍在队里，只是收不到帧 */
   online: boolean;
   /** 是否与我同图（不同图的队友拿不到击杀经验） */

@@ -197,6 +197,11 @@ function withDb(dbPath, work) {
     });
     checkEqual(approved.code, 0, "A 通过 B 的申请", approved.message);
     checkEqual(approved.data && approved.data.memberCount, 2, "帮会现在 2 人");
+    // 等级显示三件套（#2097）：帮会成员条目必须带转生次数与累计等级，
+    // 否则客户端只能显示「N级」，全客户端统一格式就断在这里
+    const memberB = approved.data && approved.data.members && approved.data.members.find((item) => item.roleId === B.roleId);
+    check(!!memberB && memberB.reborn === 0, "成员条目带转生次数 reborn = 0", memberB && String(memberB.reborn));
+    check(!!memberB && memberB.totalLevel === memberB.level, "成员条目带累计等级（0 转时 = 当前等级）", memberB && `${memberB.level}/${memberB.totalLevel}`);
 
     //#endregion
 
