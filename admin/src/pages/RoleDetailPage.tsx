@@ -500,10 +500,9 @@ export function RoleDetailPage() {
                     <ReadOnlyValue label="等级" value={form.level || "—"} />
                     <ReadOnlyValue label="职业" value={occupationLabel} />
                     <ReadOnlyValue label="性别" value={sexLabel} />
-                    {/* 转生（#1781）：门槛判「当前等级」，进图 / 穿戴 / 经验按「累计等级」 */}
+                    {/* 转生（#1781 / #2073）：门槛判「累计等级」，属性也按累计等级取等级曲线 */}
                     <ReadOnlyValue label="转生" value={role ? `${role.reborn} 次` : "—"} />
                     <ReadOnlyValue label="累计等级" value={role ? String(role.totalLevel) : "—"} />
-                    <ReadOnlyValue label="等级倍率" value={role ? `×${role.rebirthRate}` : "—"} />
                   </div>
                   <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
                     <span className="shrink-0 text-[10px] text-ink-5">所在地图</span>

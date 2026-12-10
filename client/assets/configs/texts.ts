@@ -572,26 +572,26 @@ export const uiTexts = {
   /**
    * 转生确认框正文
    *
-   * 门槛判的是**当前等级**（转过一次就掉回低级重练），累计等级只影响进图 / 穿戴 / 经验差 ——
-   * 这两句话必须一起说，否则玩家会以为掉级之后原图进不去了。
+   * 门槛判的是**累计等级**（当前等级 + 最后一转门槛）：转生后当前等级回到 1 级，
+   * 但累计等级只涨不跌，进图 / 穿戴 / 经验差都按它算 —— 这两句话必须一起说，
+   * 否则玩家会以为掉级等于自废武功。
    */
   rebirth_confirm_message:
-    "第 {times} 转：需要 {need} 级，你现在 {level} 级。\n转生后等级变为 {after} 级、经验清零，等级属性 ×{rate}。\n" +
-    "已转生 {reborn} 次（累计等级 {total}）；进图 / 穿戴 / 击杀经验按累计等级算，掉级不影响这些。",
+    "第 {times} 转：需要累计 {need} 级，你现在累计 {total} 级。\n转生后等级回到 1 级、经验清零，属性按累计等级计算。\n" +
+    "已转生 {reborn} 次；进图 / 穿戴 / 击杀经验按累计等级算，掉级不影响这些。",
   /** 转生成功后的浮动提示 */
-  rebirth_done_tip: "转生成功：{label} · 等级 {level} · 属性 ×{rate}",
+  rebirth_done_tip: "转生成功：{label} · 等级 {level} · 累计等级 {total}",
   /** 没有下一转（运营没配 / 已经到头） */
   rebirth_closed_tip: "转生暂未开放",
-  /** 等级不够 */
-  rebirth_level_tip: "还差 {gap} 级才能转生（需要 {need} 级）",
+  /** 累计等级不够 */
+  rebirth_level_tip: "还差 {gap} 累计等级才能转生（需要累计 {need} 级）",
   // —— 转生弹窗（#1787，prefab 化；入口：NPC 点击功能 `rebirth` / 角色信息弹窗的「转 生」） ——
   /** 左侧转数卡片状态（已转生 / 未转生） */
   label_rebirth_active: "已转生",
   label_rebirth_locked: "未转生",
-  /** 右栏属性表列标题（转生不改具体属性，只乘等级曲线那一份） */
+  /** 右栏属性表列标题（转生不改具体属性，只决定累计等级从哪一级起算） */
   label_rebirth_bonus: "转生加成",
   /** 右栏行名（行内只有 52px，最多 4 个字） */
-  label_rebirth_attr_rate: "倍率",
   label_rebirth_attr_need: "门槛",
   label_rebirth_attr_total: "累计等级",
   label_rebirth_attr_after: "转生后",
@@ -601,12 +601,12 @@ export const uiTexts = {
   label_rebirth_badge_glyph: "转",
   /** 中栏徽记环内下方的小字（{times} = 第几转） */
   label_rebirth_badge_tier: "第 {times} 转",
-  /** 中栏：这一转的条件与倍率（描述两行，与三条成长线的 .gdesc 同高） */
-  rebirth_stage_desc: "需要 {need} 级；转生后等级扣掉门槛重练、经验清零。\n等级属性 ×{rate}（只乘等级曲线那一份，装备另算）。",
-  /** 中栏：玩家当前状态（已转 `reborn` 次、累计等级、当前生效的等级属性倍率） */
-  rebirth_stage_current: "已转生 {reborn} 次 · 累计等级 {total} · 等级属性 ×{rate}",
+  /** 中栏：这一转的条件（描述两行，与三条成长线的 .gdesc 同高） */
+  rebirth_stage_desc: "需要累计 {need} 级；转生后当前等级回到 1 级重练、经验清零。\n属性按累计等级取等级曲线，没有额外倍率。",
+  /** 中栏：玩家当前状态（已转 `reborn` 次、累计等级） */
+  rebirth_stage_current: "已转生 {reborn} 次 · 累计等级 {total}",
   /** 中栏：一次都没转过 */
-  rebirth_stage_none: "尚未转生（等级属性按原始等级计算）",
+  rebirth_stage_none: "尚未转生（累计等级 = 当前等级）",
   /** 快照里没有这一转（运营删了 / 还没配）—— 徽记与中栏都用它 */
   rebirth_stage_missing: "尚未配置",
   // —— 贵族 / 充值进度 / 转生显示（#1803） ——
@@ -628,7 +628,7 @@ export const uiTexts = {
   /** 空表时的进度文案（只报已充额度，不画一条假进度） */
   noble_progress_none: "累计充值 {value} 元 · 贵族暂未开放",
   /** 信息区转生行：次数 / 累计等级 / 等级属性倍率 */
-  noble_rebirth_line: "{reborn} 次 · 累计等级 {total} · 等级属性 ×{rate}",
+  noble_rebirth_line: "{reborn} 次 · 累计等级 {total}",
   noble_rebirth_none: "尚未转生",
   // —— 贵族等级弹窗（#1951 设计稿 34）——
   noble_dialog_title: "贵族等级",

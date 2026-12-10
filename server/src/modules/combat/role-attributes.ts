@@ -33,7 +33,7 @@ import { COMBAT_RANGE_KEYS } from "../../common/constants/game-enums";
 import { type AttrAllocation, type AttrKey, attrAllocationOf, attrPointRatio } from "../../common/utils/attr-points.util";
 import { applyStatusRatios, isNeutralRatios, StatusRatios } from "../../common/constants/status-level-ratio";
 import { computeCombatPower } from "../../common/utils/combat-power.util";
-import { rebirthsOf } from "../../common/utils/rebirth.util";
+import { rebornLevelOffsetOf, totalLevelOf } from "../../common/utils/rebirth.util";
 import {
   combatWeightsOf,
   equipmentAttributesOf,
@@ -41,7 +41,6 @@ import {
   fashionAttributesOf,
   growthScalarOf,
   rankAttributesOf,
-  rebirthRateOf,
   roleLevelAttributesOf,
   soulAttributesOf,
   titleAttributesOf,
@@ -49,7 +48,12 @@ import {
 
 /** 汇总所需的那几个角色字段（角色存档里的原样字段名） */
 export interface RoleAttributeSource {
-  /** 角色等级（等级曲线里没有这个等级时算不出属性，返回 null） */
+  /**
+   * 取等级曲线的**累计等级**（当前等级 + 转生门槛基准，#2073）
+   *
+   * 由 `roleAttributeSourceOf` 算好；直接拼最小入参的调用方（战力榜）要自己套
+   * `totalLevelOf`，否则转生玩家的战力会按掉级后的当前等级算。
+   */
   level: number;
   /**
    * 已穿戴装备：槽位 → `{ id }` 对象（#816 起槽位存对象，不再只存裸 id；查不到的 id 会被跳过）
@@ -71,14 +75,6 @@ export interface RoleAttributeSource {
    * `role-authority.ts` 的 `SERVER_INVENTORY_FIELDS` 里（客户端不能自己写）。
    */
   attrs?: AttrAllocation | null;
-  /**
-   * 转生次数（#1781）
-   *
-   * 只影响**等级曲线那一份**属性（乘 `rebirthRateOf(reborn)`），装备 / 战魂 / 称号 / 军衔
-   * 都不乘 —— 否则装备也会随转生滚雪球，运营调一次倍率等于把全部数值体系翻倍。
-   * 缺省 / 0 = 没转过 = 倍率 1，与转生上线前的行为逐值一致。
-   */
-  reborn?: number;
   /**
    * 当前穿着的时装 id（2026-12-04：时装属性计入面板 / 战力）
    *
@@ -105,7 +101,9 @@ export function roleAttributeSourceOf(level: number, data: Record<string, unknow
   const titleEffective = pickWearLevel(data, "titleEffective", "title");
   const soulEffective = pickWearLevel(data, "soulEffective", "soulOfWar");
   return {
-    level,
+    // 转生（#2073）：等级曲线按**累计等级**取值 —— 1 转 1 级 = 61 级属性。
+    // 门槛基准从存档历史读（列是索引，文档才是真相）；缺字段 = 老档 = 0 次转生。
+    level: totalLevelOf(level, rebornLevelOffsetOf(data.rebirths)),
     equipments:
       data.equipments && typeof data.equipments === "object" && !Array.isArray(data.equipments)
         ? (data.equipments as Record<string, { id?: unknown } | null>)
@@ -114,8 +112,6 @@ export function roleAttributeSourceOf(level: number, data: Record<string, unknow
     title: titleEffective,
     rank: typeof data.rank === "number" ? data.rank : undefined,
     attrs: attrAllocationOf(data.attrs),
-    // 转生次数从存档历史读（列是索引，文档才是真相）；缺字段 = 老档 = 0 次
-    reborn: rebirthsOf(data.rebirths).length,
     // 时装属性按穿着算（fashionCloth 归服务端，穿脱接口当场重算）
     fashionCloth: typeof data.fashionCloth === "string" && data.fashionCloth ? data.fashionCloth : null,
   };
@@ -263,14 +259,10 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
   const levelBundle = roleLevelAttributesOf(source.level);
   if (!levelBundle) return { summary: null, notes };
 
-  // 转生（#1781）：等级曲线那一份乘倍率，其余来源（装备 / 战魂 / 称号 / 军衔）不乘。
-  // 倍率 1（没转过 / 没配）时下面两行等价于原值，不引入任何取整差异。
-  const rebirthRate = rebirthRateOf(source.reborn);
-  const levelScalar = (key: string, fallback: number): number => singleOf(levelBundle, key, fallback) * rebirthRate;
-  const levelRange = (key: string): [number, number] | null => {
-    const value = rangeOf(levelBundle, key);
-    return value ? [value[0] * rebirthRate, value[1] * rebirthRate] : null;
-  };
+  // 转生（#2073）：属性按 `source.level`（累计等级）取曲线值，**不再乘任何倍率** ——
+  // 转生收益已经体现在累计等级里（1 转 1 级 = 61 级属性）。
+  const levelScalar = (key: string, fallback: number): number => singleOf(levelBundle, key, fallback);
+  const levelRange = (key: string): [number, number] | null => rangeOf(levelBundle, key);
 
   const equipmentBundles = collectEquipmentBundles(source.equipments, notes);
   // 战魂 / 称号 / 军衔 / 时装：都是「当前等级（时装是穿着件）提供整份加成」。

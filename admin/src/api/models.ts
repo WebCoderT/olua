@@ -131,13 +131,9 @@ export type RebirthPreview = {
    */
   times: number;
   /**
-   * 要求的最低等级（`>=` 达标）
+   * 要求的累计等级（`>=` 达标；转生后当前等级回到 1）
    */
   levelNeed: number;
-  /**
-   * 转生后的属性倍率
-   */
-  attrRate: number;
   /**
    * 展示名
    */
@@ -182,13 +178,9 @@ export type RoleSummary = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -249,13 +241,9 @@ export type RoleDetail = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -346,13 +334,9 @@ export type GrowthUpgradeResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -463,13 +447,9 @@ export type MallPurchaseResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -716,13 +696,9 @@ export type SellGoodsResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -821,13 +797,9 @@ export type DrugUseResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -919,13 +891,9 @@ export type MoneyUseResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -1021,13 +989,9 @@ export type RedPacketUseResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -1127,13 +1091,9 @@ export type LevelScrollUseResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -1233,13 +1193,9 @@ export type ReturnStoneUseResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -1374,13 +1330,9 @@ export type BagUseBatchResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -1495,13 +1447,9 @@ export type SkillUpgradeResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -1624,13 +1572,9 @@ export type AttrChangeResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -1745,13 +1689,9 @@ export type RebirthResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -1781,7 +1721,7 @@ export type RebirthResult = {
    */
   levelBefore: number;
   /**
-   * 这一转扣掉的等级（= 该转的门槛）
+   * 这一转要求的累计等级门槛（= 该转的 levelNeed）
    */
   levelSpent: number;
   /**
@@ -1914,13 +1854,9 @@ export type BagOpResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -2039,13 +1975,9 @@ export type WarehouseOpResult = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -2534,13 +2466,9 @@ export type AdminRole = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -2716,13 +2644,9 @@ export type AdminRoleDetail = {
    */
   reborn: number;
   /**
-   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
    */
   totalLevel: number;
-  /**
-   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
-   */
-  rebirthRate: number;
   /**
    * 下一转（没配 / 已到最后一转时为 null）
    */
@@ -7162,13 +7086,9 @@ export type Rebirth = {
    */
   times: number;
   /**
-   * 这一转要求的最低等级（`>=` 即达标）
+   * 这一转要求的累计等级（`当前等级 + 累计基准 >=` 即达标）
    */
   levelNeed: number;
-  /**
-   * 达到这一转之后的属性倍率（只乘等级曲线那一份；2 = 翻一倍）
-   */
-  attrRate: number;
   /**
    * 展示名（客户端弹窗标题）
    */
@@ -7200,13 +7120,9 @@ export type RebirthPage = {
 
 export type CreateRebirth = {
   /**
-   * 这一转要求的最低等级（角色等级 `>=` 它才能转）
+   * 这一转要求的累计等级（角色累计等级 `>=` 它才能转）
    */
   levelNeed: number;
-  /**
-   * 属性倍率（缺省 = 上一转 +1，即 1 转 ×2 / 2 转 ×3），1 ~ 1000
-   */
-  attrRate?: number;
   /**
    * 展示名（缺省「第 N 转」）
    */
@@ -7218,10 +7134,6 @@ export type UpdateRebirth = {
    * 门槛等级（不传则不改）
    */
   levelNeed?: number;
-  /**
-   * 属性倍率（不传则不改；改完全服立即生效）
-   */
-  attrRate?: number;
   /**
    * 展示名（不传则不改）
    */

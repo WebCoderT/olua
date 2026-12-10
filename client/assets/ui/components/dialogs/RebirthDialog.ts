@@ -174,7 +174,7 @@ export default class RebirthDialog {
     this.infoSlot.addChild(
       UiHelper.createWrappedLabel(
         "rebirth_desc",
-        getText("rebirth_stage_desc", { need: config.levelNeed, rate: config.attrRate }),
+        getText("rebirth_stage_desc", { need: config.levelNeed }),
         info.description.color,
         info.description.fontSize,
         info.description.lineHeight,
@@ -188,7 +188,7 @@ export default class RebirthDialog {
       UiHelper.createLabel(
         "rebirth_current",
         role.reborn > 0
-          ? getText("rebirth_stage_current", { reborn: role.reborn, total: role.totalLevel, rate: role.rebirthRate })
+          ? getText("rebirth_stage_current", { reborn: role.reborn, total: role.totalLevel })
           : getText("rebirth_stage_none"),
         info.current.color,
         info.current.fontSize,
@@ -196,7 +196,7 @@ export default class RebirthDialog {
         info.current.size,
       ),
     );
-    // 右：这一转的倍率 / 门槛 + 玩家状态（「转生后」只在选中玩家的下一转时给数）
+    // 右：这一转的门槛 + 玩家状态（「转生后」只在选中玩家的下一转时给数）
     clearChildren(this.attributeSlot);
     this.attributeSlot.addChild(
       GameUiHelper.createRebirthAttributeList(config, getRebirthStage(config.times + 1), {

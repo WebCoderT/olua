@@ -749,7 +749,6 @@ export function applyRebirthRows(rows: RebirthRow[]): void {
       times: row.times,
       label: String(row.label ?? ""),
       levelNeed: Number(row.levelNeed) || 0,
-      attrRate: Number(row.attrRate) || 0,
     });
   }
   // 服务端已按 times 升序下发；这里再排一次，只防手工改库把顺序写乱

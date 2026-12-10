@@ -520,10 +520,10 @@ export function createRebirthBadge(stage: RebirthStageConfig | null) {
   }
 
   /**
-   * 创建转生属性列表（右栏）：这一转的倍率与门槛 + 玩家状态对照
+   * 创建转生属性列表（右栏）：这一转的门槛 + 玩家状态对照
    *
-   * 与另三条成长线不同，转生**不改具体属性数值**（只乘等级曲线那一份），
-   * 所以「属性」列展示的是倍率 / 门槛，以及「转生后你会掉到几级」。
+   * 与另三条成长线不同，转生**不改具体属性数值**（属性按累计等级取曲线值），
+   * 所以「属性」列展示的是门槛，以及「转生后你会回到几级」。
    * @param stage 展示的转生配置
    * @param next 下一转配置（没有传 null，用来算增量）
    * @param state 玩家当前状态（等级 / 累计等级 / 已转次数）—— 来自角色快照，不本地推算
@@ -533,17 +533,12 @@ export function createRebirthAttributeList(
     next: RebirthStageConfig | null,
     state: { level: number; totalLevel: number; reborn: number },
   ) {
-    /** 只有选中的是「玩家的下一转」时才谈得上「转生后几级」；其它档给占位符 */
-    const afterLevel = stage.times === state.reborn + 1 ? Math.max(1, state.level - stage.levelNeed) : null;
+    /** 只有选中的是「玩家的下一转」时才谈得上「转生后几级」（#2073 起固定回到 1 级）；其它档给占位符 */
+    const afterLevel = stage.times === state.reborn + 1 ? 1 : null;
     return createGrowthAttributeList(
       "rebirth_attribute_list",
       getText("label_rebirth_bonus"),
       [
-        {
-          label: getText("label_rebirth_attr_rate"),
-          valueText: `×${stage.attrRate}`,
-          diffText: next ? `+${roundRate(next.attrRate - stage.attrRate)}` : null,
-        },
         {
           label: getText("label_rebirth_attr_need"),
           valueText: `${stage.levelNeed}`,
@@ -558,11 +553,6 @@ export function createRebirthAttributeList(
       ],
       rebirthDialogLayout.attribute,
     );
-  }
-
-  /** 倍率差保留两位、去掉尾零（2.5 − 2 = 0.5 → "+0.5"；避免浮点尾巴 "+0.30000000000000004"） */
-  function roundRate(value: number) {
-    return Number(value.toFixed(2));
   }
 
   //#endregion
