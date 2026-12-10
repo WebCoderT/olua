@@ -2,11 +2,11 @@
 --
 -- 只含配置表：账号 / 角色存档 / 审计日志 / 世界怪物实例不在这个文件里。
 -- 导入：管理端「系统信息」页（整表替换；账号与角色存档不受影响）
--- 表 51 张 / 行 12254 条
+-- 表 51 张 / 行 12274 条
 -- config-version: 1739
 -- olua config snapshot v1
 -- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,exchange_rates,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,map_teleports,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,nobles,npcs,quests,ranks,rebirths,red_packets,return_stones,lottery_pools,lottery_items,role_level_curves,runtime_params,effects,skills,souls,statuses,teleports,world_map_edges,world_map_nodes,titles,ui_effects
--- counts: achievements=24,audio_settings=13,combat_weights=11,drop_tables=37,drugs=11,equip_aligns=2,equip_in_aligns=2,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=6540,equipments=436,exchange_rates=1,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=3,mall_goods=1,map_collisions=4134,map_npcs=10,map_rules=0,map_spawn_areas=60,map_teleports=158,maps=126,money_items=8,monster_drops=60,monster_presentation=60,monster_skills=0,monsters=60,nobles=6,npcs=9,quests=0,ranks=100,rebirths=10,red_packets=9,return_stones=1,lottery_pools=3,lottery_items=217,role_level_curves=4,runtime_params=1,effects=12,skills=7,souls=0,statuses=12,teleports=3,world_map_edges=1,world_map_nodes=2,titles=34,ui_effects=7
+-- counts: achievements=24,audio_settings=13,combat_weights=11,drop_tables=37,drugs=11,equip_aligns=2,equip_in_aligns=2,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=6540,equipments=436,exchange_rates=1,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=3,mall_goods=1,map_collisions=4134,map_npcs=10,map_rules=0,map_spawn_areas=60,map_teleports=158,maps=126,money_items=8,monster_drops=60,monster_presentation=70,monster_skills=0,monsters=70,nobles=6,npcs=9,quests=0,ranks=100,rebirths=10,red_packets=9,return_stones=1,lottery_pools=3,lottery_items=217,role_level_curves=4,runtime_params=1,effects=12,skills=7,souls=0,statuses=12,teleports=3,world_map_edges=1,world_map_nodes=2,titles=34,ui_effects=7
 
 PRAGMA foreign_keys = OFF;
 BEGIN;
@@ -7165,7 +7165,6 @@ INSERT INTO "fashions" ("id", "acquire_channel", "description", "hp_recover", "i
 INSERT INTO "fashions" ("id", "acquire_channel", "description", "hp_recover", "icon", "in_res", "label", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "out_res", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "sell_price", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "updated_at") VALUES ('cloth_28', 'unavailable', '金甲加身的财神爷，周身金光与火光，见者发财。', 0, 'equipment/clothes/icon/028', 'equipment/clothes/in/028', '金身财神', 0, 0, 0, 0, 0, 'equipment/clothes/out/028', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
 -- ===== growth_scalars（11 行）=====
--- ===== growth_scalars（11 行）=====
 DELETE FROM "growth_scalars";
 INSERT INTO "growth_scalars" ("key", "description", "updated_at", "value") VALUES ('attrPointRatio', '属性点：每点加成系数（0.005 = 每点 0.5%；力量→物攻、体质→生命+物防、精神→法攻+道攻+法力按等级曲线基础值放大，敏捷→暴击率按绝对百分点）', 0, 0.005);
 INSERT INTO "growth_scalars" ("key", "description", "updated_at", "value") VALUES ('attrResetCost', '属性点：洗点花费的绑定元宝（0 = 免费洗点；四维归零、已分配点数全部退还）', 0, 500);
@@ -7178,6 +7177,7 @@ INSERT INTO "growth_scalars" ("key", "description", "updated_at", "value") VALUE
 INSERT INTO "growth_scalars" ("key", "description", "updated_at", "value") VALUES ('roleMaxLevel', '角色等级上限（1..1000000；每级数值由「等级曲线」4 条 × 6 段决定）', 1796889720429, 60);
 INSERT INTO "growth_scalars" ("key", "description", "updated_at", "value") VALUES ('soakExpPerTick', '泡点活动：在线角色每拍获得的经验（0 = 活动关闭；服务端定时发放，走击杀同一套升级链路）', 1793836949788, 0);
 INSERT INTO "growth_scalars" ("key", "description", "updated_at", "value") VALUES ('soakTickSeconds', '泡点活动：发经验的拍间隔（秒；与上一条配合出「每 M 秒发 N 点」的速率）', 0, 10);
+
 -- ===== guide_settings（1 行）=====
 DELETE FROM "guide_settings";
 INSERT INTO "guide_settings" ("id", "steps", "updated_at") VALUES (1, '[{"id":"move","title":"先动起来","desc":"拖住左下角的摇杆走两步；电脑上也可以按住方向键或点地面。","spot":"joystick","trigger":"move"},{"id":"fight","title":"打一只怪","desc":"走近怪物，点下面的技能（或按 1~6）就能出手。","spot":"shortcut","trigger":"kill"},{"id":"loot","title":"把掉落捡起来","desc":"怪死了会掉东西，走上去就会自动拾取，东西直接进背包。","spot":"nav:bag","trigger":"pickup"},{"id":"bag","title":"看看背包","desc":"刚捡的装备和药都在这里：点格子看详情，装备可以直接穿上。","spot":"nav:bag","trigger":"openBag"},{"id":"skill","title":"认识你的技能","desc":"技能列表里有全部技能和解锁等级，拖到快捷栏就能随时用。","spot":"nav:skill","trigger":"openSkill"},{"id":"social","title":"别一个人玩","desc":"聊天分世界 / 帮会 / 私聊三页；任务在左边的追踪栏，点一下就能打开任务面板。","spot":"nav:chat","trigger":"openChat"}]', 0);
@@ -11790,8 +11790,7 @@ INSERT INTO "monster_drops" ("monster_key", "bind_drops", "entries", "picks", "s
 INSERT INTO "monster_drops" ("monster_key", "bind_drops", "entries", "picks", "source", "table_id", "updated_at") VALUES ('59', 0, NULL, '[1,3]', 'table', 'monster_91_100', 1796519683483);
 INSERT INTO "monster_drops" ("monster_key", "bind_drops", "entries", "picks", "source", "table_id", "updated_at") VALUES ('60', 0, NULL, '[5,10]', 'table', 'boss_91_100', 1796519683483);
 
--- ===== monster_presentation（60 行）=====
--- ===== monster_presentation（60 行）=====
+-- ===== monster_presentation（70 行）=====
 DELETE FROM "monster_presentation";
 INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('1', 0, 49, 44, 150, 'monster/icon/1', 80, 'monster/out/1', -2, -2, '{}', 1796889748106);
 INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('2', 0, 100, 144, 150, 'monster/icon/3', 80, 'monster/out/3', 14, -8, '{}', 1796889748106);
@@ -11853,11 +11852,21 @@ INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "conte
 INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('58', 0, 150, 143, 150, 'monster/icon/58', 80, 'monster/out/58', -38, 33, '{}', 1796889748106);
 INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('59', 0, 159, 210, 150, 'monster/icon/59', 80, 'monster/out/59', 24, -28, '{}', 1796889748106);
 INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('60', 0, 189, 195, 150, 'monster/icon/60', 80, 'monster/out/60', -9, -20, '{}', 1796889748106);
+INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('127', 1, 516, 806, 150, 'monster/icon/127', 80, 'monster/out/127', -37, -110, '{}', 1796896641632);
+INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('133', 1, 278, 226, 150, 'monster/icon/133', 80, 'monster/out/133', 23, 12, '{}', 1796896641632);
+INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('134', 1, 216, 250, 150, 'monster/icon/134', 80, 'monster/out/134', -5, 5, '{}', 1796896641632);
+INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('135', 1, 294, 424, 150, 'monster/icon/135', 80, 'monster/out/135', -3, 13, '{}', 1796896641632);
+INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('142', 1, 559, 685, 150, 'monster/icon/142', 80, 'monster/out/142', -31, -40, '{}', 1796896641632);
+INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('146', 1, 151, 163, 150, 'monster/icon/146', 80, 'monster/out/146', 24, 10, '{}', 1796896641632);
+INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('149', 1, 293, 523, 150, 'monster/icon/149', 80, 'monster/out/149', 19, -31, '{}', 1796896641632);
+INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('151', 1, 683, 1155, 150, 'monster/icon/151', 80, 'monster/out/151', 43, -105, '{}', 1796896641632);
+INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('152', 1, 257, 275, 150, 'monster/icon/152', 80, 'monster/out/152', 25, -11, '{}', 1796896641632);
+INSERT INTO "monster_presentation" ("id", "aggressive", "content_height", "content_width", "detect_range", "icon", "move_speed", "out", "out_offset_x", "out_offset_y", "speed_rate", "updated_at") VALUES ('153', 1, 181, 200, 150, 'monster/icon/153', 80, 'monster/out/153', 8, 1, '{}', 1796896641632);
+
 -- ===== monster_skills（0 行）=====
 DELETE FROM "monster_skills";
 
--- ===== monsters（60 行）=====
--- ===== monsters（60 行）=====
+-- ===== monsters（70 行）=====
 DELETE FROM "monsters";
 INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('1', '鸡', 1, 29, 20, 13, 9, 288, 29, 20, 13, 9, 29, 20, 13, 9, 'normal', 1796889720429);
 INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('2', '稻草人', 2, 35, 25, 16, 11, 354, 35, 25, 16, 11, 35, 25, 16, 11, 'normal', 1796889720429);
@@ -11919,6 +11928,17 @@ INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attac
 INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('58', '怪物 58', 58, 4427, 3099, 2099, 1469, 44269, 4427, 3099, 2099, 1469, 4427, 3099, 2099, 1469, 'normal', 1796889720429);
 INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('59', '怪物 59', 59, 4577, 3204, 2171, 1520, 45772, 4577, 3204, 2171, 1520, 4577, 3204, 2171, 1520, 'normal', 1796889720429);
 INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('60', '怪物 60', 60, 4730, 3311, 2243, 1570, 47299, 4730, 3311, 2243, 1570, 4730, 3311, 2243, 1570, 'normal', 1796889720429);
+INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('127', '第1转·守关首领', 61, 7568, 5298, 3140, 2198, 189196, 7568, 5298, 3140, 2198, 7568, 5298, 3140, 2198, 'boss', 1796896638178);
+INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('133', '第2转·守关首领', 121, 7568, 5298, 3140, 2198, 189196, 7568, 5298, 3140, 2198, 7568, 5298, 3140, 2198, 'boss', 1796896638178);
+INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('134', '第3转·守关首领', 181, 7568, 5298, 3140, 2198, 189196, 7568, 5298, 3140, 2198, 7568, 5298, 3140, 2198, 'boss', 1796896638178);
+INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('135', '第4转·守关首领', 241, 7568, 5298, 3140, 2198, 189196, 7568, 5298, 3140, 2198, 7568, 5298, 3140, 2198, 'boss', 1796896638178);
+INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('142', '第5转·守关首领', 301, 7568, 5298, 3140, 2198, 189196, 7568, 5298, 3140, 2198, 7568, 5298, 3140, 2198, 'boss', 1796896638178);
+INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('146', '第6转·守关首领', 361, 7568, 5298, 3140, 2198, 189196, 7568, 5298, 3140, 2198, 7568, 5298, 3140, 2198, 'boss', 1796896638178);
+INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('149', '第7转·守关首领', 421, 7568, 5298, 3140, 2198, 189196, 7568, 5298, 3140, 2198, 7568, 5298, 3140, 2198, 'boss', 1796896638178);
+INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('151', '第8转·守关首领', 481, 7568, 5298, 3140, 2198, 189196, 7568, 5298, 3140, 2198, 7568, 5298, 3140, 2198, 'boss', 1796896638178);
+INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('152', '第9转·守关首领', 541, 7568, 5298, 3140, 2198, 189196, 7568, 5298, 3140, 2198, 7568, 5298, 3140, 2198, 'boss', 1796896638178);
+INSERT INTO "monsters" ("id", "label", "level", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES ('153', '第10转·守关首领', 601, 7568, 5298, 3140, 2198, 189196, 7568, 5298, 3140, 2198, 7568, 5298, 3140, 2198, 'boss', 1796896638178);
+
 -- ===== nobles（6 行）=====
 DELETE FROM "nobles";
 INSERT INTO "nobles" ("id", "description", "discount", "effect_id", "icon", "label", "status_ids", "threshold", "title_id", "updated_at") VALUES (1, '贵族1级，充值额度达到100即可解锁，可获得贵族1级专属加成。', 0.99, 0, 'item/vip/00676', '贵族1级', '["2010"]', 100, 12, 1796449364296);
@@ -12047,7 +12067,6 @@ INSERT INTO "ranks" ("level", "bind_gold", "description", "hp_recover", "label",
 INSERT INTO "ranks" ("level", "bind_gold", "description", "hp_recover", "label", "magic_attack_max", "magic_attack_min", "magic_defense_max", "magic_defense_min", "max_hp", "physical_attack_max", "physical_attack_min", "physical_defense_max", "physical_defense_min", "taoist_attack_max", "taoist_attack_min", "taoist_defense_max", "taoist_defense_min", "tier", "updated_at") VALUES (100, 300000, '兵主临世，战神亲临人间，四海兵戈尽息。', 518, '兵主临世', 6583, 4608, 1975, 1382, 51828, 6583, 4608, 1975, 1382, 6583, 4608, 1975, 1382, '神话', 0);
 
 -- ===== rebirths（10 行）=====
--- ===== rebirths（10 行）=====
 DELETE FROM "rebirths";
 INSERT INTO "rebirths" ("times", "level_need", "label", "updated_at") VALUES (1, 60, '第 1 转', 1796889720429);
 INSERT INTO "rebirths" ("times", "level_need", "label", "updated_at") VALUES (2, 120, '第 2 转', 1796889720429);
@@ -12059,6 +12078,7 @@ INSERT INTO "rebirths" ("times", "level_need", "label", "updated_at") VALUES (7,
 INSERT INTO "rebirths" ("times", "level_need", "label", "updated_at") VALUES (8, 480, '第 8 转', 1796889720429);
 INSERT INTO "rebirths" ("times", "level_need", "label", "updated_at") VALUES (9, 540, '第 9 转', 1796889720429);
 INSERT INTO "rebirths" ("times", "level_need", "label", "updated_at") VALUES (10, 600, '第 10 转', 1796889720429);
+
 -- ===== red_packets（9 行）=====
 DELETE FROM "red_packets";
 INSERT INTO "red_packets" ("id", "amount_yuan", "bind_on_drop", "description", "icon", "label", "max_stack", "sell_price", "updated_at") VALUES ('red_packet_1', 1, 0, '怪物掉落物，使用后可获得1元充值额度与对应绑定元宝', 'item/consumable/redpackets/00544', '1元红包', 9999, 0, 1796235191421);
@@ -12302,12 +12322,12 @@ INSERT INTO "lottery_items" ("pool_id", "good_id", "count", "is_grand", "sort_or
 INSERT INTO "lottery_items" ("pool_id", "good_id", "count", "is_grand", "sort_order", "weight") VALUES (3, 'clothes_10001', 1, 0, 0, 1);
 
 -- ===== role_level_curves（4 行）=====
--- ===== role_level_curves（4 行）=====
 DELETE FROM "role_level_curves";
 INSERT INTO "role_level_curves" ("curve", "seq", "accel", "from_level", "per_level", "start_value", "to_level", "updated_at") VALUES ('attack_max', 1, 4, 1, 10, 44, 60, 1796889720429);
 INSERT INTO "role_level_curves" ("curve", "seq", "accel", "from_level", "per_level", "start_value", "to_level", "updated_at") VALUES ('defense_max', 1, 1, 1, 3, 14, 60, 1796889720429);
 INSERT INTO "role_level_curves" ("curve", "seq", "accel", "from_level", "per_level", "start_value", "to_level", "updated_at") VALUES ('exp', 1, 2, 1, 62, 120, 60, 1796889720429);
 INSERT INTO "role_level_curves" ("curve", "seq", "accel", "from_level", "per_level", "start_value", "to_level", "updated_at") VALUES ('hp', 1, 21, 1, 55, 240, 60, 1796889720429);
+
 -- ===== runtime_params（1 行）=====
 DELETE FROM "runtime_params";
 INSERT INTO "runtime_params" ("id", "aoi", "auto_battle", "cast_range", "drop_params", "guild_rules", "monster_ai", "movement", "updated_at") VALUES (1, '{"cellSize":512,"maxEntities":200,"leaveDelayMs":1000,"broadcastHz":10}', '{"maxTargetDistance":0,"moveByRun":true,"cellSize":10,"clearance":20,"repathInterval":400,"stuckInterval":500,"stuckDistance":8,"stuckRetryLimit":3,"targetBanDuration":5000,"targetSearchInterval":500,"arriveTolerance":20,"teleportSnapRadius":12,"dashSnapRadius":60,"walkStepLength":20,"runStepLength":40,"walkSpeed":64,"runSpeed":128}', '{"mode":"log","jitterPx":24}', '{"autoPickupRadius":40,"pickAcceptRadius":0,"fullTipInterval":1500,"scatterMinDistance":30,"pickReplyTimeout":5000,"bindChance":10,"ttlMs":10000,"protectMs":0,"maxGroundPerMap":1000,"announceBoss":true,"fullScreenPickup":true}', '{"nameMin":2,"nameMax":12,"noticeMax":200,"applicationMessageMax":50,"createLevelMin":10,"createCostBindGold":100000}', '{"attackInterval":2000,"attackRange":60,"attackActionTime":1000,"pushDuration":200,"idleMoveInterval":[4000,9000],"idleMoveDuration":[300,800],"idleMoveSpeedScale":0.5,"wanderRadius":60,"leashRange":600,"returnSpeedRate":1.5,"returnTimeoutMs":20000}', '{"mode":"log","maxSpeed":400,"tolerance":1.35,"jitterPx":24,"wallCheck":true,"correctIntervalMs":500}', 1796007501566);
