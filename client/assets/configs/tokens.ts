@@ -82,6 +82,8 @@ export const tokens = {
     footBand: new Color(0, 0, 0, 51),
     /** rgba(0,0,0,.24) 列表行底（ui.css `.row` 的 `background:rgba(0,0,0,.24)`） */
     rowFill: new Color(0, 0, 0, 61),
+    /** rgba(198,58,32,.18) 危险项悬停底（ui.css `.ctx-item--danger:hover`，右键菜单的「丢弃」行） */
+    emberHover: new Color(198, 58, 32, 46),
     /** rgba(0,0,0,.34) 输入框沉底（ui.css `.input` 的 `background:rgba(0,0,0,.34)`） */
     inputFill: new Color(0, 0, 0, 87),
   },

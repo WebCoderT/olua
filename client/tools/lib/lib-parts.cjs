@@ -40,6 +40,8 @@ const LIB_PARTS = {
   spriteButton: { rel: "ui/prefabs/lib/SpriteButton.prefab", root: "SpriteButton" },
   /** #1819：输入框（EditBox + 引擎约定 TEXT_LABEL / PLACEHOLDER_LABEL 子节点） */
   inputField: { rel: "ui/prefabs/lib/InputField.prefab", root: "InputField" },
+  /** #2061：菜单行（透明行 + 悬停染色 + 单字图标 + 右对齐小字，设计稿 38 号 `.ctx-item`） */
+  menuRow: { rel: "ui/prefabs/lib/MenuRow.prefab", root: "MenuRow" },
 };
 
 /** 给实例打「几何 + 组件字段」override 的公共尾巴（第二批三种件共用） */
@@ -228,8 +230,7 @@ function addSpriteSlot(b, parentId, opt = {}) {
  * 老弹窗的「贴图 + 按钮」键（NpcDialog 翻页 / 提交 / 接取、外壳关闭键）用它；
  * `Button` 在本体里，运行时按名 `getComponent(Button)` 仍拿得到。
  */
-function addSpriteButton(b, parentId, opt = {}) {
-  const part = LIB_PARTS.spriteButton;
+function addSpriteButton(b, parentId, opt = {}) {  const part = LIB_PARTS.spriteButton;
   const overrides = geometryOverrides(part.root, opt);
   const comp = `${part.root}|cc.Sprite`;
   if (opt.frame) overrides.push({ comp, path: ["_spriteFrame"], value: opt.frame });
@@ -237,6 +238,23 @@ function addSpriteButton(b, parentId, opt = {}) {
   if (typeof opt.opacity === "number") {
     overrides.push({ comp: `${part.root}|cc.UIOpacity`, path: ["_opacity"], value: opt.opacity });
   }
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
+}
+
+/**
+ * 菜单行实例（`lib/MenuRow.prefab`，#2061，设计稿 38 号 `.ctx-item`）
+ *
+ * 一行 = 单字图标 + 主文案 + 右侧小字；**默认完全透明**，只有悬停才染一层金 / 朱红。
+ * 初始文案走本组件的 props（嵌套实例改不到内部 `TextLabel`），运行时仍由
+ * `MenuRow.setRow` 按配置表覆盖（数据驱动，prefab 只做示例）。
+ */
+function addMenuRow(b, parentId, opt = {}) {
+  const part = LIB_PARTS.menuRow;
+  const overrides = geometryOverrides(part.root, { w: 160, h: 32, ...opt });
+  const comp = `${part.root}|${scriptType("ui/components/common/MenuRow.ts.meta")}`;
+  if (opt.icon !== undefined) overrides.push({ comp, path: ["iconText"], value: opt.icon });
+  if (opt.label !== undefined) overrides.push({ comp, path: ["labelText"], value: opt.label });
+  if (opt.hint !== undefined) overrides.push({ comp, path: ["hintText"], value: opt.hint });
   return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
 }
 
@@ -315,6 +333,7 @@ module.exports = {
   addSpriteSlot,
   addSpriteButton,
   addInputField,
+  addMenuRow,
   /** `FillRect` 的缺省金色，供调用方比较「是否等于 prefab 缺省」 */
   DIVIDER_DEFAULT_COLOR: TOKENS.gold[3],
 };
