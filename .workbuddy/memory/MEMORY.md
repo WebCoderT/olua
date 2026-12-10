@@ -59,7 +59,7 @@
 - 死分支判据 = PR `mergeCommit` 在不在 master 历史（不看 `--is-ancestor`）；清理本地 `-D` + GitHub `push --delete` + Gitee 三处。
 
 ## 素材 / 部署 / admin
-- 素材缺图看 DB icon 表 + `images.ts` + `audit-resource-refs`；目录存在 ≠ 素材在位。`resources` 全量入库（`.meta` 保 UUID）；Gitee 单仓 1GB 限；一致性靠 `git ls-files`；目录改名三处同批。
+- 素材缺图看 DB icon 表 + `images.ts` + `audit-resource-refs`；目录存在 ≠ 素材在位。`resources` 全量入库（`.meta` 保 UUID）；一致性靠 `git ls-files`；目录改名三处同批。**仓库已 1.10GB（2026-12-10 素材入库后）**：Gitee 1GB 硬限**必拒**（实测 `Repo size: 1367.426MB, exceeds quota 1024MB`，自带 GC 在 `settings#git-gc`，但对象都可达、降不到 1GB 下）→ Gitee 只当历史镜像，主仓只推 GitHub；体积大头是 `config-sync.sql` 109 版 501MB + `openapi.json` 228 版 213MB（快照/生成物每次整份重存）+ monster 452MB。**`test1`/`test3` 不是垃圾**：`TEST3`=「攻击2」段（36MB），别当调试帧剔掉。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker。
 - 缩略图尺寸只由组件 `size` 给：`GameIcon` img `max-w-none`、`GameFrame`/`FrameAnimation` 画布 `maxWidth/maxHeight = size`；守点 `test-thumbnail-size`。
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典订阅着读；`Field` 是 `<label>`（放按钮 `preventDefault`）；状态弹窗 `xl`；`Input` 自带 `w-full`。
