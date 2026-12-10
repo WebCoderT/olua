@@ -603,6 +603,39 @@ if (httpLeft.length) {
 
 //#endregion
 
+//#region 12. 客户端发版可达性（#2105）：入口包不许带 max-age
+
+// Cocos 构建没开 md5Cache：`assets/main/index.js` 与 `assets/main/config.json` 的名字
+// 不随内容变化。只要这两个 URL 带 max-age，首页（no-store，每次都是新的）去引它们时
+// 浏览器仍给缓存副本 —— 发版后玩家看到「页面刷新了、代码还是旧的」，而且 config.json
+// 陈旧还会把旧 bundle 拉回来，形成半新半旧的混合态。
+// 这条链路没有 Service Worker 兜底，只能靠响应头，所以钉在审计里。
+{
+  const assets = /location\s+\/assets\/\s*\{([\s\S]*?)\n {2}\}/.exec(gameNginx);
+  if (!assets) {
+    fail("deploy/nginx-game.conf 里找不到 `location /assets/ {` 锚点（入口包缓存规则的形状变了？）");
+  } else if (/^\s*expires\s+/m.test(assets[1])) {
+    fail(
+      "`location /assets/` 还带 `expires` —— 入口包会被缓存，发版后普通刷新拿不到新代码（#2105）"
+    );
+  } else if (!/Cache-Control\s+"no-store"/.test(assets[1])) {
+    fail('`location /assets/` 没有 `Cache-Control "no-store"` —— 入口包会被浏览器缓存（#2105）');
+  } else {
+    ok("游戏入口包不缓存", "location /assets/ → no-store");
+  }
+
+  const indexHtml = /location\s+=\s+\/index\.html\s*\{([\s\S]*?)\n {2}\}/.exec(gameNginx);
+  if (!indexHtml) {
+    fail("deploy/nginx-game.conf 里找不到 `location = /index.html {` 锚点");
+  } else if (!/Cache-Control\s+"no-store"/.test(indexHtml[1])) {
+    fail("`location = /index.html` 丢了 no-store —— 首页一旦被缓存，它引用的旧资源可能已被删（404）");
+  } else {
+    ok("游戏首页不缓存", "location = /index.html → no-store");
+  }
+}
+
+//#endregion
+
 console.log("部署接线审计 / deploy wiring audit");
 console.log(`文件：${Object.values(FILES).length} 个（compose / 两个 Dockerfile / 两个 .dockerignore / nginx 模板与游戏 nginx / TLS 边缘与 certbot / .env.example）`);
 console.log("（只做静态接线检查：本机与 CI 不一定有 Docker，镜像构建本身不在这里验）");
@@ -614,4 +647,4 @@ if (failures.length) {
   console.log(`\nFAIL：${failures.length} 处部署接线有问题`);
   process.exit(1);
 }
-console.log("\nPASS：服务名 / 端口 / 卷挂载 / 反代前缀 / COPY 源 / 密钥隔离 / 变量默认值 / 根路径 index / 实时进程双服务 / 三站域名模板接线 / TLS 边缘与证书共享 / 官网链接全 https 都接得上");
+console.log("\nPASS：服务名 / 端口 / 卷挂载 / 反代前缀 / COPY 源 / 密钥隔离 / 变量默认值 / 根路径 index / 实时进程双服务 / 三站域名模板接线 / TLS 边缘与证书共享 / 官网链接全 https / 客户端入口包不缓存 都接得上");
