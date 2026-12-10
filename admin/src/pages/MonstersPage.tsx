@@ -4,6 +4,8 @@ import { useSearchParams } from "react-router-dom";
 import { dropApi, formatTime, MONSTER_TIER_LABELS, monsterIcon, monsterOut, monstersApi, PERMISSION, skillsApi } from "../api";
 import type { AdminMonster, CreateMonster, DropTable, Monster, MonsterAttributes, MonsterResources, PageResult, Skill, UpdateMonster } from "../api";
 import { AttributesGrid, crossedRangeKeys, RANGE_FIELDS, SCALAR_ROWS } from "../components/AttributesEditor";
+import type { RangeKey } from "../components/AttributesEditor";
+import { InlineNumber, InlineRange, InlineTier } from "../components/monster/MonsterInlineCells";
 import { FrameAnimation } from "../components/FrameAnimation";
 import { GameIcon } from "../components/GameImage";
 import { MonsterAnimationDialog } from "../components/MonsterAnimationDialog";
@@ -26,16 +28,6 @@ const TIER_LABELS: Record<string, string> = MONSTER_TIER_LABELS;
 const TIER_OPTIONS = Object.entries(TIER_LABELS);
 
 /**
- * 区间 → 一列里的文字（#2067）
- *
- * 两头相等只写一个数：怪物大半是固定伤害（`12~12`），满屏 `10~10` 既占宽度又让人
- * 以为「上限还没配」。真区间才写成 `12~20`。
- */
-function rangeText(range: { min: number; max: number }): string {
-  return range.min === range.max ? String(range.min) : `${range.min}~${range.max}`;
-}
-
-/**
  * 列表里逐项单列的八项属性（#2067）
  *
  * 原来一列「属性摘要」只报生命 / 物攻 / 物防 —— 法师的魔攻、道士的道攻、三项防御全看不见，
@@ -46,23 +38,27 @@ function rangeText(range: { min: number; max: number }): string {
  * 标签**不另写一份字典**，六项区间直接遍历 `RANGE_FIELDS`、生命取 `SCALAR_ROWS` 的 short ——
  * 与编辑表单同源，改名时不会出现「表单叫道术攻击、列表叫道攻」这种漂移（#1733 的老坑）。
  * 顺序 = 表单顺序（生存 → 三攻 → 三防），纵向扫一列就是「同一项谁最高」。
+ *
+ * `kind` 决定这一格用哪种行内编辑（#2069）：`scalar` = 一个数字框，`range` = 上下限两个框。
  */
+type AttrColumn =
+  | { kind: "scalar"; key: "maxHp"; label: string; title: string }
+  | { kind: "range"; key: RangeKey; label: string; title: string };
+
 const MAX_HP_ROW = SCALAR_ROWS.find((row) => row.key === "maxHp");
 
-const ATTR_COLUMNS: readonly { key: string; label: string; title: string; pick: (item: Monster) => string }[] = [
+const ATTR_COLUMNS: readonly AttrColumn[] = [
   {
+    kind: "scalar",
     key: "maxHp",
     label: MAX_HP_ROW?.short ?? "生命",
     title: MAX_HP_ROW?.label ?? "生命上限",
-    pick: (item) => String(item.maxHp),
   },
-  ...RANGE_FIELDS.map((row) => ({
-    key: row.key as string,
-    label: row.label,
-    title: row.full,
-    pick: (item: Monster) => rangeText(item.attributes[row.key]),
-  })),
+  ...RANGE_FIELDS.map((row) => ({ kind: "range" as const, key: row.key, label: row.label, title: row.full })),
 ];
+
+/** 定位下拉的候选（键来自接口字典，顺序即 `MONSTER_TIER_LABELS` 的声明序） */
+const TIER_KEYS = Object.keys(TIER_LABELS);
 
 /**
  * 横向滚动时冻结首列（#2067）
@@ -994,6 +990,44 @@ export function MonstersPage() {
     }
   }, [page, size, query]);
 
+  /**
+   * 正在保存的怪物（#2069）：请求在途时这一行不许再进编辑
+   *
+   * `attributes` 是**整份替换**：这一行的物攻 PATCH 还没回来就去改魔攻，第二次提交带的是
+   * 旧的那五项（含旧物攻），写回去等于把第一次的改动悄悄回滚。锁住一行比做请求队列便宜得多。
+   */
+  const [patching, setPatching] = useState<Record<string, true>>({});
+
+  /**
+   * 行内改一项（#2069）
+   *
+   * 成功后**就地替换那一行**，不整页重拉：重拉会把翻页、滚动位置和筛选条件一起重置，
+   * 而人正在一屏里连着调几只怪，视角被弹走就等于每次都要重新找位置。
+   *
+   * 返回 `false` 交给单元格判断 —— 它据此决定要不要把输入留在框里让人接着改
+   * （错误文案由请求层统一弹，这一层不重复说一遍）。
+   */
+  const patchMonster = useCallback(async (id: string, body: UpdateMonster): Promise<boolean> => {
+    setPatching((current) => ({ ...current, [id]: true }));
+    try {
+      const updated = await monstersApi.update(id, body);
+      setData((current) =>
+        current ? { ...current, list: current.list.map((row) => (row.id === id ? updated : row)) } : current,
+      );
+      toastSuccess(`已保存「${updated.label}」`);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      // 无论成败都解锁：失败时这一行得能再改（错误已提示过，输入还留在框里）
+      setPatching((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+    }
+  }, []);
+
   /** 具名表清单：摘要里要显示「表 id + 条目数」，失败不影响怪物列表（摘要退化成只写表 id） */
   useEffect(() => {
     let alive = true;
@@ -1179,6 +1213,8 @@ export function MonstersPage() {
                  * 图集还没量之前 `FrameAnimation` 只会拿到一张空帧，退回静态头像更诚实。
                  */
                 const measured = item.presentation !== null && item.presentation.contentSize.width > 0;
+                /** 这一行的行内编辑能不能进：无写权限、或上一次保存还在路上（见 `patching` 的注释） */
+                const locked = !canWrite || patching[item.id] === true;
                 return (
                 // `group` 是给冻结列用的：它们自带不透明底，不跟一次 hover 就会在整行提亮时保持暗着
                 <tr key={item.id} className="group transition hover:bg-surface-4/30">
@@ -1207,9 +1243,18 @@ export function MonstersPage() {
                   </td>
                   <td className={tdClass}>
                     <div className="flex items-center gap-1.5 whitespace-nowrap">
-                      <Badge tone={item.tier === "boss" ? "ember" : item.tier === "elite" ? "warn" : "muted"}>
-                        {TIER_LABELS[item.tier] ?? item.tier}
-                      </Badge>
+                      <InlineTier
+                        tier={item.tier}
+                        options={TIER_KEYS}
+                        labels={TIER_LABELS}
+                        disabled={locked}
+                        onCommit={(next) => patchMonster(item.id, { tier: next })}
+                        renderDisplay={(value) => (
+                          <Badge tone={value === "boss" ? "ember" : value === "elite" ? "warn" : "muted"}>
+                            {TIER_LABELS[value] ?? value}
+                          </Badge>
+                        )}
+                      />
                       {item.presentation ? (
                         <Badge tone={item.presentation.aggressive ? "ember" : "muted"}>
                           {item.presentation.aggressive ? "主动" : "被动"}
@@ -1220,10 +1265,34 @@ export function MonstersPage() {
                       {!measured ? <Badge tone="warn">几何未知</Badge> : null}
                     </div>
                   </td>
-                  <td className={`${tdClass} text-right legend-num`}>{item.level}</td>
+                  <td className={`${tdClass} text-right legend-num`}>
+                    <InlineNumber
+                      value={item.level}
+                      label="等级"
+                      disabled={locked}
+                      onCommit={(next) => patchMonster(item.id, { level: next })}
+                    />
+                  </td>
                   {ATTR_COLUMNS.map((column) => (
                     <td key={column.key} className={`${tdClass} text-right legend-num`}>
-                      {column.pick(item)}
+                      {column.kind === "range" ? (
+                        <InlineRange
+                          range={item.attributes[column.key]}
+                          label={column.label}
+                          disabled={locked}
+                          onCommit={(next) =>
+                            // `attributes` 是整份提交、整份替换（服务端口径），所以要把其余五项一起带上
+                            patchMonster(item.id, { attributes: { ...item.attributes, [column.key]: next } })
+                          }
+                        />
+                      ) : (
+                        <InlineNumber
+                          value={item.maxHp}
+                          label={column.label}
+                          disabled={locked}
+                          onCommit={(next) => patchMonster(item.id, { maxHp: next })}
+                        />
+                      )}
                     </td>
                   ))}
                   <td className={tdClass}>
