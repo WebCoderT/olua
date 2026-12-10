@@ -21,9 +21,7 @@
 - 下线旧字段 = 建表 + `dropColumnIfExists`（删前 Warn 行数）+ DTO/仓储/缓存 + 客户端回落同批删；旧断言改反向守点；PATCH 未知字段 200 → 断言「回执无此键」。
 - 管理端列表 `size` 上限 100（写 200 = 假红），全量 `PAGE_SIZE=100` 按 `total` 翻页，守点 `audit-admin-list-size`。
 - DTO 只写 `@ApiProperty` 不写 class-validator → whitelist 剥字段；必须走真 HTTP 管道才复现。
-- 快捷键「全失效、刷新才好」（#2038）先查键态：`KeyboardFocusGuard` + Alt 超窗自愈（`configs/input.altStaleMs`）+ 底栏 Alt 让路只对 Z；守点 `test-keyboard-shortcut-guard`。
-- 「打字时快捷键全活、字打不进」（#2041）：`TextInputState` 按 EditBox **实例**跟踪，登记点只 `UiHelper.createInputBox` 与 `InputField.onLoad`；六个全局 `KEY_DOWN` 先 `isTextEditing()` 早退；焦点回收延一拍 + 输入中绝不抢。
-- 输入框光标偏下（#2043）：`DomInputOverlay` 自算（`worldToScreen` 两角 + canvas CSS/像素尺寸，不碰 dpr），样式行内 `!important`、`position: fixed`、`line-height=高度`、不覆盖 `display`；纯换算 `text-input-rect.ts`；守点 `test-editbox-overlay`。
+- 键盘 / 输入框三坑（#2038/#2041/#2043）：快捷键偶发全失效先查 `KeyboardFocusGuard`（失焦清态 + Alt 超窗自愈）；打字时快捷键乱放先查 `TextInputState`（按 EditBox 实例跟踪，全局 `KEY_DOWN` 一律先 `isTextEditing()` 早退、焦点回收延一拍）；光标偏下是 `DomInputOverlay` 自己算的位置（`worldToScreen` + canvas CSS 尺寸，样式行内 `!important`）。守点 `test-keyboard-shortcut-guard`/`test-editbox-overlay`。详见 `topics/客户端与UI细节.md`。
 - 本机偏好同段共存（#2045）：`auto_bag_prefs:<roleId>` 的 `recycle` 段同存 `slots` 与 `range`，**写一侧必须 spread**；回显 `EditBox.string` 在绑 `TEXT_CHANGED` 之前；守点 `test-auto-recycle-range`。
 
 ## 架构不变量（全量 → `topics/架构不变量.md`）
@@ -43,18 +41,15 @@
 - 转生（#1781）：门槛判当前等级，累计等级 = 当前 + 历次门槛和（只用于进图/穿戴/商城/卷轴/经验差/等级榜）；`attr_rate` 只乘等级曲线；`times` = max+1、严格递增、只删最后一转、有人停着拒删 50158；真相在 `data.rebirths`。**客户端所有等级门槛必须走 `ui/core/level-gate.ts` 的 `judgeLevelOf`（= max(当前, 累计)），比 `role.level` 就是「转生后一卷都用不了/穿不上/进不去/N 级解锁」**（#2047）；`role.totalLevel` 随 `roleUpdate` 帧与卷轴回执回填。守点 `test:e2e:rebirth` + `test-level-gate`。
 - 回城石（#1780）：独立表 `return_stones` + `GOOD_TYPE.return_stone`；目标必须安全图（改类型 409 `MAP_IN_USE` 点名）、落点=复活点、战斗可用；服务端写 `mapAt`，客户端只调 `MapTransition.changeOnMap`。新道具品类接进五个出口（`itemTypeOf`/`itemLabelOf`/`bindOnDropOf`/`sellPriceOf`/`resolveMaxStack`）。
 - 仓库（#1410/#1830）：服务端固定 28×11 = 308 格，**不采信客户端上报形状**（背包相反）；老档空数组读写铺满、界外物品搬空格不丢；归一口 `normalizeWarehouseGrid`，收权 `role-authority.reconcileWarehouse`。守点 `test:e2e:warehouse`。
-- 装备外观空帧两档阈值（#2095）：`configs/animation` 的 `isBlankFrame(w,h,maxArea)` 是唯一判据；装备/角色外观用 `EQUIP_BLANK_FRAME_MAX_AREA = 144`（占位块有 1×1/2×2/**8×8**），特效/称号/战魂仍用 `BLANK_FRAME_MAX_AREA = 4`（3×3、4×4 是真实小图）。内观 `playLoopAtlasWithDuration`、`item-parts.spriteContentBox`、管理端 `FrameAnimation`（按 `atlasPath.includes("equipment/")` 分档）必须同口径。守点 `test-equip-blank-frame`（含素材普查，素材未入库时跳过）。
-- 全局输入监听的 `this` 只认箭头属性（#2093）：`input.on(type, cb, target)` 第三参是 **this 绑定**（传哨兵 `{}` 只为 `off` 精确摘除），普通方法进去 `this` 就变成哨兵 → `this.destroy is not a function`；且全局 `TOUCH_START` 是**先 `_emitEvent`、后派发节点**，`event.target` 恒为空 → 判「点在哪」只能 `notePointerWindowId` + `event.getLocation()` + `hitTest(point, getHitWindowId())`。守点 `test-context-menu`。
-- 客户端配置落库顺序 = **快照 → 几何**（#2091）：`rebuildItemIndex()` 会整表重建装备对象，几何（`equip_aligns` / `equip_in_aligns` / `equipmentAppearance`）若先覆写会随旧对象被丢 → 「工作台调好、游戏里纹丝不动」且日志干净。四路仍并行取数，apply 统一在 `await Promise.all` 之后；内观弹窗走 `refreshInAlign` 当场覆写。守点 `test-config-apply-order`。
+- 装备外观空帧分两档阈值（#2095）：`isBlankFrame(w,h,maxArea)` 是唯一判据，装备/角色外观 144px²（含 8×8 占位块）、特效/称号/战魂 4px²（3×3、4×4 是小图）；内观 / `item-parts.spriteContentBox` / 管理端 `FrameAnimation` 必须同口径。守点 `test-equip-blank-frame`。
+- 全局输入监听的 `this` 只认箭头属性（#2093）：`input.on(type,cb,target)` 第三参是 **this 绑定**（哨兵 `{}` 只为 `off`），普通方法进去 `this` 就是哨兵 → `this.destroy is not a function`；全局 `TOUCH_START` 先 `_emitEvent` 后派发节点、`event.target` 恒空 → 判命中只能 `notePointerWindowId` + `getLocation()` + `hitTest(point,getHitWindowId())`。守点 `test-context-menu`。
+- 客户端配置落库顺序 = **快照 → 几何**（#2091）：`rebuildItemIndex()` 整表重建装备对象，几何（`equip_aligns`/`equip_in_aligns`/`equipmentAppearance`）先覆写会随旧对象被丢 → 「工作台调好、游戏里纹丝不动」且日志干净；四路并行取数、apply 统一在 `await Promise.all` 之后，内观 `refreshInAlign` 当场覆写。守点 `test-config-apply-order`。
+- 角色等级显示（#2097）：全客户端统一 `N转M级[累计T级]`（0 转也写「0转」），唯一格式串 `configs/texts.role_level_display` + 唯一出口 `ui/core/role-level-text.ts` 的 `roleLevelText`；服务端四类响应（社交/排行榜/帮会/队伍）都带 `reborn` + 累计等级（排行榜 `level` 是累计、另给 `currentLevel`）。守点 `test-role-level-display`。经验条因 prefab 宽度暂未换（文字会压进度条）。
 
-## UI prefab 拼装（做法 → 技能 `olua-scene-ui`）
-- 分层/域登记 `prefab-catalog.cjs`（base/part/feature + 9 域）；新 prefab 不登记 `audit-prefab-composition` 红。判据：除根与纯布局容器每个节点必须是实例或 `mountedChildren`；运行期自绘进 `DRAWN` 白名单。基线只降不升。
-- 引用只走 `lib-parts.cjs`（`addScrim`/`addPanel`/`addDivider`/`addGlassPanel`/`addScrollArea`/`addRoundPlate`/`addCircle`/`addSpriteSlot`/`addSpriteButton`/`addInputField`/`mountInScrollArea`），19 枚被 `audit-ui-library` 守引用。
-- **挂进实例内部（`into`）的 `TargetInfo.localID` 一段**（内部节点 fileId）；两段挂载静默跳过。守点 `test-social-guild-prefabs`。只有「实例套实例」才多段。
-- `b.layout({type:"horizontal"})` 的 `_horizontalDirection` 必须 0；网格 `GRID=3`。实例 `_name` 由 `appendPrefabInstance` 自动补 override。
-- 跨 prefab 组件引用：`@property({type:Node}) xxxNode` + `get xxx()`，不能用组件类型直指实例内部；嵌套 override 两段 localID = `[实例 fileId, 嵌套 compPrefab fileId]`，文字在 `cc.Label` 上；改守点必反证序列化字段 ↔ TS `@property` 一一对应。
-- 单测读实例 `expandInstances(flattenText(...))`；`b.text` 是 TextLabel 实例，文字断言认 `PrefabInfo.asset`。`gen-role-info-prefab.cjs` 跑不通 → 改运行时挂载。`Node` 子类 `on(TOUCH_*)` 先 `addComponent(UITransform)` 再 `blockClickThrough`。
-- HUD 样板 = BottomBar：子件烘进 prefab，根 `@property(Node)` 集中引用，控制器只调 View 数据接口；hud 文案断言读 `propertyOverrides`。编辑器回写清 `_name`：DFS 树形对位（结构指纹全等才拷名）+ orphan 补。换按钮文案 `ToneButton.setText`。编辑器改嵌套实例内部节点会**物化同 fileId 孤儿副本** + 把挂载节点 `_parent` 改指副本 → 删副本、`_parent` 指回宿主、按旧版 DFS 补 `_name`；判据 `audit-prefab-nesting` + `test-lottery-dialog-prefabs`。
+## UI prefab 拼装（做法 → 技能 `olua-scene-ui`；全量原文 → `topics/客户端与UI细节.md`）
+- 静态件只在 prefab、生成器唯一来源，代码只传数据/事件（#1810）；新 prefab 必须登记 `prefab-catalog.cjs`，引用只走 `lib-parts.cjs`，守点 `audit-ui-prefab-only`/`audit-prefab-composition`/`audit-ui-library`。
+- 挂进实例内部的 `TargetInfo.localID` 只有一段（内部节点 fileId）；「实例套实例」才两段。编辑器回写易物化同 fileId 孤儿副本 → 判据 `audit-prefab-nesting`；改守点必反证序列化字段 ↔ TS `@property` 一一对应。
+- HUD 样板 = BottomBar：子件烘 prefab、根 `@property(Node)` 集中引用、控制器只调 View 数据接口；文案断言读 `propertyOverrides`。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；判 `merge-base --is-ancestor HEAD FETCH_HEAD` → `--ff-only`；URL fetch 不更新 `refs/remotes/*`。
