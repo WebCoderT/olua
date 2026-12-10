@@ -2,6 +2,9 @@
 /**
  * 一次性补数据：武器 / 衣服按 100 级递增补齐到 10001 级（#2025）
  *
+ * > ⚠️ 已被 #2083 取代：武器 / 衣服改成 18 档（1/5/10/…/50 + 1–10 转）后，101 档已整体删除。
+ * > 本脚本只作历史记录，再跑一次会把 100 档占位 id 全部插回来 —— 不要重跑。
+ *
  *   cd server && node scripts/oneoff-seed-weapon-cloth-tiers.cjs                          # 干跑：只打印要写什么
  *   cd server && node scripts/oneoff-seed-weapon-cloth-tiers.cjs --apply                  # 真写库 + config_version +1
  *   node scripts/oneoff-seed-weapon-cloth-tiers.cjs --db /path/to/olua.db --apply         # 指定库
