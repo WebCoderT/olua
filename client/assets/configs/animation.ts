@@ -18,6 +18,33 @@ export function getDirectionIndex(direction: DIRECTION): number {
  */
 export const BLANK_FRAME_MAX_AREA = 4;
 
+/**
+ * 装备外观图集的占位空帧上限（像素²，≤ 该值视为空槽位）—— 只给**装备 / 角色外观**用，特效仍用上面那个
+ *
+ * 装备素材的占位块随批次不同：老的武器 / 衣服是 1×1（002 是 2×2），2026-12-10 入库的这一批（武器 015/016、
+ * 衣服 027/028：龙鳞破军、龙鳞帝尊、圣光审判那几套）是 **8×8 = 64px²** —— 越过了 4 的阈值，
+ * 于是 `stand` 一轮 8 帧里夹着 4 个 8×8 小点，武器每轮「消失一半时间」（用户 2026-12-10 报的
+ * 「龙鳞破军兵刃站立缺帧 / 空帧」）。这 4 套素材每方向只有 4 帧真图，另外 4 帧就是占位。
+ *
+ * 定 144 的依据（同日普查 `equipment/{weapons,clothes}/out`）：真帧面积最小 1020px²（34×30，weapons/out/013 的 run）、
+ * 占位最大 72px²（8×9，weapons/out/008 的 die），阈值落在两者之间、留 7 倍余量；
+ * 将来素材补到 8 帧真图（面积都在 1000 以上）也不会被误滤。
+ *
+ * 为什么不直接把这个值合进 `BLANK_FRAME_MAX_AREA`：`loadLoopFrames`（特效 / 称号 / 战魂 / 详情背景）
+ * 也用那个常量，而特效里的 3×3 / 4×4 是**真实小图**（面积 9 / 16），一起放宽会把它们滤掉。
+ */
+export const EQUIP_BLANK_FRAME_MAX_AREA = 144;
+
+/**
+ * 帧面积是否算「占位空帧」——**判据的唯一出口**（外观切片、内观、静态预览都调它）
+ *
+ * 拆成纯函数是为了能被单测直接跑（`client/tools/test-equip-blank-frame.cjs` 编译本文件断言行为），
+ * 而不是靠读源码字符串猜。
+ */
+export function isBlankFrame(width: number, height: number, maxArea: number): boolean {
+  return width * height <= maxArea;
+}
+
 // 角色动作顺序
 const roleActions: ACTION[] = [ACTION.STAND, ACTION.WALK, ACTION.RUN, ACTION.TEST1, ACTION.ATTACK_NEAR, ACTION.ATTACK_SKILL_1, ACTION.TEST3, ACTION.ATTACK_FAR, ACTION.INJURED, ACTION.A1, ACTION.DIE];
 

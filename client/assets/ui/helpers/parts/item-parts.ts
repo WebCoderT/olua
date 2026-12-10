@@ -10,7 +10,7 @@ import { Animation, Color, Graphics, instantiate, isValid, Label, Layout, Mask, 
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import { getText } from "../../../configs/texts";
-import { BLANK_FRAME_MAX_AREA } from "../../../configs/animation";
+import { EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame } from "../../../configs/animation";
 import { dropLightEffectConfig, upgradeEffectConfig } from "../../../configs/game-config";
 import type { UiEffectConfig } from "../../utils/net/ApiModels";
 import { bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
@@ -638,8 +638,8 @@ export function spriteContentBox(node: Node | null): { cx: number; cy: number; w
     const offset = frame.offset;
     // 占位空帧与「还没拿到帧」一样处理：拿它算出来的中心会把武器甩到天上去
     // （图集里的空帧由 AnimationHelper.isSolidFrame 在切片时滤掉，但 Sprite 上仍可能短暂停留；
-    //   判据与那边同口径——阈值见 configs/animation.BLANK_FRAME_MAX_AREA，武器空帧是 2×2，边长判据会漏过）
-    if (rect.width * rect.height <= BLANK_FRAME_MAX_AREA) return null;
+    //   判据与那边同口径——装备外观的占位块有 1×1 / 2×2 / 8×8 三档，阈值见 configs/animation.EQUIP_BLANK_FRAME_MAX_AREA）
+    if (isBlankFrame(rect.width, rect.height, EQUIP_BLANK_FRAME_MAX_AREA)) return null;
     return { cx: offset.x, cy: offset.y, w: rect.width, h: rect.height };
   }
 

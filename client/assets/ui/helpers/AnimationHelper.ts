@@ -1,5 +1,5 @@
 import { Animation, AnimationClip, AnimationState, isValid, Node, resources, SpriteAtlas, SpriteFrame } from "cc";
-import { BLANK_FRAME_MAX_AREA, getAnimationName, getAnimationFrameBase, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap } from "../../configs/animation";
+import { BLANK_FRAME_MAX_AREA, EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame, getAnimationName, getAnimationFrameBase, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap } from "../../configs/animation";
 import { AnimationKind, SpeedRate } from "../../types/animation";
 import { getFrameIndex, getFrameOrder } from "../utils/animation/FrameOrder";
 
@@ -87,7 +87,7 @@ export default class AnimationHelper {
     const animationMap = getAnimationMap(kind);
     if (!animationMap || !frames.length) return;
     // 帧号基准按目录取（如 role/girl 的帧号从 600 起）：不减基准则一个动作都匹配不上、整包切不出片段
-    this.buildClips(animationMap, frames, this.clipKey(dirSrc, kind, speedRate), speedRate, getAnimationFrameBase(dirSrc));
+    this.buildClips(animationMap, frames, this.clipKey(dirSrc, kind, speedRate), speedRate, getAnimationFrameBase(dirSrc), this.blankMaxAreaOf(kind));
   }
 
   /** 取按动作图集切片的动作规格（怪物走帧号表导出的规格，角色走顺序布局的动作段） */
@@ -115,11 +115,12 @@ export default class AnimationHelper {
       if (!frames.length) continue;
       // 帧名 d<方向>_<帧>：按方向分组后组内按帧下标排序（不依赖 loadFramesFromAtlas 的末尾数字排序——
       // d0_00 与 d1_00 的末尾数字同为 0，跨方向顺序要靠方向下标决定）
-      // 空帧过滤与 buildClips 同口径（占位空图 1×1，rect 边长 >1 才算有效帧）：素材包里的空帧
-      // 会以 1×1 图块进图集，不过滤会造成片段里夹空白闪帧
+      // 空帧过滤与 buildClips 同口径：占位块 1×1 / 2×2 / 8×8 都算空（见 configs/animation），
+      // 不过滤会让片段里夹空白闪帧（装备外观每轮消失一半时间就是这么来的）
+      const blankMax = this.blankMaxAreaOf(kind);
       const byDirection = new Map<number, SpriteFrame[]>();
       frames.forEach((frame) => {
-        if (!this.isSolidFrame(frame)) return;
+        if (!this.isSolidFrame(frame, blankMax)) return;
         const matched = /^d(\d+)_(\d+)$/.exec(frame.name.replace(/\.png$/i, ""));
         if (!matched) return;
         const directionIndex = Number(matched[1]);
@@ -147,14 +148,25 @@ export default class AnimationHelper {
     return matched ? Number(matched[1]) : 0;
   }
 
-  /** 空帧判据（四处共用：buildClips / prepareActionAtlas / loadLoopFrames / playLoopAtlasWithDuration）：
-   * 素材包里的占位空图会以极小图块进图集，判据按**面积**（阈值见 configs/animation.BLANK_FRAME_MAX_AREA）——
-   * 2026-10-29 普查 8513 个空帧：衣服全是 1×1，武器 1×1 之外还有 184 个 **2×2**
-   * （边长判据 >1 会放过 2×2，武器片段里夹着它 → 武器每轮消失一半时间）；
-   * 同时不能按边长 `> 2` 判——真实武器帧可能很薄（如 2×174），按面积才不会误伤 */
-  private static isSolidFrame(frame: SpriteFrame): boolean {
+  /**
+   * 空帧判据（四处共用：buildClips / prepareActionAtlas / loadLoopFrames / playLoopAtlasWithDuration）
+   *
+   * 素材包里的占位空图会以极小图块进图集，判据按**面积**——
+   * 按边长 `> 1` 会放过 2×2，按边长 `> 2` 又会误伤 2×174 这类薄武器帧。
+   *
+   * 阈值分两档：
+   * · 默认 `BLANK_FRAME_MAX_AREA`（4）：特效 / 称号 / 战魂 / 详情背景走这里，它们的 3×3、4×4 是真实小图；
+   * · 装备外观 `EQUIP_BLANK_FRAME_MAX_AREA`（144）：衣服 / 武器的占位块有 1×1、2×2、**8×8** 三种
+   *   （8×8 那一批是龙鳞破军等 4 套，2026-12-10 入库），真帧面积都在 1000 以上，放宽到 144 才吃得掉。
+   */
+  private static isSolidFrame(frame: SpriteFrame, maxArea: number = BLANK_FRAME_MAX_AREA): boolean {
     const rect = frame.getRect();
-    return rect.width * rect.height > BLANK_FRAME_MAX_AREA;
+    return !isBlankFrame(rect.width, rect.height, maxArea);
+  }
+
+  /** 某类动画的空帧阈值：角色 / 装备外观用装备口径，怪物（与特效）维持原判据 */
+  private static blankMaxAreaOf(kind: AnimationKind): number {
+    return kind === "role" ? EQUIP_BLANK_FRAME_MAX_AREA : BLANK_FRAME_MAX_AREA;
   }
 
   /**
@@ -193,7 +205,7 @@ export default class AnimationHelper {
    * @param frameBase 帧号基准（目录的帧号起点，见 configs/animation.animationFrameBases）：
    *   素材与另一套共用全局连续编号时（role/girl = role/boy + 600）必须先减去它再匹配动作区间
    */
-  private static buildClips(animationMap: Map<string, number[]>, spriteFrames: SpriteFrame[], cacheKey: string, speedRate?: SpeedRate, frameBase = 0) {
+  private static buildClips(animationMap: Map<string, number[]>, spriteFrames: SpriteFrame[], cacheKey: string, speedRate?: SpeedRate, frameBase = 0, blankMax = BLANK_FRAME_MAX_AREA) {
     const cached = this.clipCache.get(cacheKey);
     if (cached) return cached;
     const clips = new Map<string, AnimationClip>();
@@ -204,7 +216,7 @@ export default class AnimationHelper {
       // 再减帧号基准（frameBase）：role/girl 这类从 600 起编号的素材，不减则同样一个片段都切不出来
       const validSpriteFrames = spriteFrames.filter((spriteFrame) => {
         const index = getFrameIndex(spriteFrame.name);
-        return index !== null && frameIndexes.indexOf(index - frameBase) >= 0 && this.isSolidFrame(spriteFrame);
+        return index !== null && frameIndexes.indexOf(index - frameBase) >= 0 && this.isSolidFrame(spriteFrame, blankMax);
       });
       if (validSpriteFrames.length) clips.set(name, this.createClip(name, validSpriteFrames, this.loopRateOf(name, speedRate)));
     });
@@ -575,8 +587,9 @@ export default class AnimationHelper {
     const animate = this.useAnimation(node);
     return this.loadFramesFromAtlas(atlasSrc).then((spriteFrames) => {
       // 空帧过滤与切片路径同口径（isSolidFrame）：内观图集里同样夹着占位空图
-      // （equipment/clothes/in 有 1×1），不滤掉会让内观的衣服/武器周期性闪空
-      const valid = spriteFrames.filter((frame) => this.isSolidFrame(frame));
+      // （装备外观的占位块有 1×1 / 2×2 / 8×8 三档，见 configs/animation.EQUIP_BLANK_FRAME_MAX_AREA），
+      // 不滤掉会让内观的衣服/武器周期性闪空
+      const valid = spriteFrames.filter((frame) => this.isSolidFrame(frame, EQUIP_BLANK_FRAME_MAX_AREA));
       if (!isValid(node, true) || !isValid(animate, true) || !valid.length) return;
       this.play(name, node, animate, valid, duration > 0 ? duration : valid.length, AnimationClip.WrapMode.Loop);
     });
