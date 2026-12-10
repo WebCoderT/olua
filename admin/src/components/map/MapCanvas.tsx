@@ -3,7 +3,7 @@ import { monsterInfo, mapPreview, mapPreviewDir } from "../../api";
 import type { MapDetail, MapNpc, MapRevivePoint, MapSpawnArea, MapTeleport } from "../../api";
 import { gameResUrl } from "../GameImage";
 import { overflowText } from "./bounds";
-import { cellsToRects, rectBetween, rectsInView, type CellRect, type CellSet } from "./collisionGrid";
+import { cellsInPolygon, cellsToRects, rectBetween, rectsInView, type CellRect, type CellSet } from "./collisionGrid";
 
 /**
  * 地图可视化（预览图 + SVG 叠加层 + **在图上改点位**）
@@ -33,6 +33,7 @@ import { cellsToRects, rectBetween, rectsInView, type CellRect, type CellSet } f
  * | `teleport` | 点一下 = 在该处放一处传送点（坐标还能在表单里改） | **拖动**，松手即保存；没拖动就算点击 → 打开编辑（#1535） |
  * | `revive` | 松手处 = 复活点 | 拖动复活点同理 |
  * | `collision` | 拖框 = 涂一片格子（右键拖 = 擦）· 单击 = 涂一格 | ——（格子不是节点，底图统一收） |
+ * | `lasso` | 拖一圈 = 圈内全部涂（右键拖 = 圈内擦）· 单击 = 加顶点 | ——（同上） |
  *
  * 编辑模式的共同底座：`Esc` 取消、`touchAction: none`（拖拽时别让页面跟着滚）。
  *
@@ -48,6 +49,20 @@ import { cellsToRects, rectBetween, rectsInView, type CellRect, type CellSet } f
  *
  * **格子允许在图外**：现网四面围墙画在 `x ≈ -64`（把玩家关在图里），所以格子索引可以是负数，
  * 渲染时按视口裁掉画不出来的部分，数据一个不丢。
+ *
+ * ## 圈选填充（#2065）：为什么在「刷格子」之外还要一条手绘的路
+ *
+ * 拖框对着一栋多层屋顶的宫殿、一片不规则的水面、一圈弯墙就只能靠几十个小矩形去拼，
+ * 一边拼一边漏格 —— 图上真正需要整片涂的东西本来就不是矩形。所以另给一个模式：
+ * **沿外沿走一圈，圈内格子一次涂满**。
+ *
+ * - 拖 = 手绘闭合圈（松手即闭合填充）：顺着屋檐 / 岸线走，不要求任何直线
+ * - 单击 = 加顶点（凹多边形、直角台阶更好点）：点回起点 / 双击 / 回车闭合
+ * - 右键拖（或按住 Alt） = 圈内擦除，与 `collision` 模式的右键同义
+ *
+ * 两种手势共用一套状态：**按下时若已经有「点了一半的多边形」，这一下算加点**；
+ * 否则先当手绘起笔，松手时没动过 = 它就是第一个顶点（于是单击自然变成点绘）。
+ * 判定口径是「格心在圈内」，与 `polygonsToCells` 完全一致 —— 圈完落库的还是格子。
  *
  * ## 别把点击处理挂在 `<svg>` 上，挂在垫底的那块透明矩形上
  *
@@ -96,8 +111,8 @@ export interface MapLayerVisibility {
   collision: boolean;
 }
 
-/** 画布模式：看 / 画刷怪区 / 放 NPC / 设复活点 / 点放传送点 / 画碰撞盒 */
-export type CanvasMode = "view" | "spawn" | "npc" | "revive" | "teleport" | "collision";
+/** 画布模式：看 / 画刷怪区 / 放 NPC / 设复活点 / 点放传送点 / 画碰撞盒 / 圈选填充碰撞 */
+export type CanvasMode = "view" | "spawn" | "npc" | "revive" | "teleport" | "collision" | "lasso";
 
 /** 画布上拖出来的矩形（**Tiled 口径**：左上角原点、y 向下；可直接对应 `viewBox`） */
 export interface DrawBox {
@@ -173,6 +188,7 @@ export function MapCanvas({
   onPickRevive,
   onDrawBox,
   onPaintCollision,
+  onPaintCells,
   collisionCells,
   onMoveArea,
   onResizeArea,
@@ -206,6 +222,13 @@ export function MapCanvas({
    * 这样保存 / 撤销 / 一键外墙都在同一处，画布保持纯渲染。
    */
   onPaintCollision?: (rect: CellRect, erase: boolean) => void;
+  /**
+   * `lasso` 模式圈完一片（#2065）：圈内**所有**格子 + 是否擦除
+   *
+   * 与 `onPaintCollision` 同一条通路（上层合并进 `collisionCells` 再暂存），区别只是
+   * 这里给的是「一片不规则的格子」，不是两点之间的矩形。
+   */
+  onPaintCells?: (cells: CellSet, erase: boolean) => void;
   /** 当前要画的碰撞格子集合（世界网格，允许负索引）。不传 = 这张图没有碰撞 */
   collisionCells?: CellSet;
   /** `spawn` 模式拖动已有区域并松手（确实移动了）：上层回传原字段只改 cx/cy */
@@ -269,6 +292,25 @@ export function MapCanvas({
    */
   const [gridDraft, setGridDraft] = useState<{ from: DrawPoint; at: DrawPoint; erase: boolean } | null>(null);
   /**
+   * 圈选填充（`lasso` 模式，#2065）——两种手势共用一套状态
+   *
+   * - `lassoStroke`：正在拖的那一笔（手绘圈）。`moved` 用手势阈值区分「拖」与「单击」：
+   *   没动过的按下降落点就只是一次「加顶点」。
+   * - `lassoOpen`：点了一半、还没闭合的多边形（单击逐点加出来的）。
+   * - `lassoAt`：光标位置，只用来画「上一个顶点 → 光标」的橡皮筋，不参与判定。
+   *
+   * 三者都只在 `lasso` 模式里有意义；换模式 / Esc 一律清空（与其它草稿同一个待遇）。
+   */
+  const [lassoStroke, setLassoStroke] = useState<{
+    points: DrawPoint[];
+    erase: boolean;
+    moved: boolean;
+    /** 按下时的屏幕坐标：判「拖 / 点」用屏幕距离，缩放倍率变了手感也不变 */
+    fromClient: { x: number; y: number };
+  } | null>(null);
+  const [lassoOpen, setLassoOpen] = useState<{ points: DrawPoint[]; erase: boolean } | null>(null);
+  const [lassoAt, setLassoAt] = useState<DrawPoint | null>(null);
+  /**
    * 拖动中的已有刷怪区（spawn 模式）：整块平移，松手提交新中心；`moved` 区分点击与拖动
    * （点击 = 打开编辑表单，与 NPC 点位同口径）。
    */
@@ -312,6 +354,34 @@ export function MapCanvas({
   );
   const editing = mode !== "view";
 
+  /** 手绘采样步长（map 单位）：比这更近的点不记 —— 一帧几十个点会把路径撑成几万段 */
+  const lassoStep = Math.max(4, dotRadius * 0.3);
+  /** 点回起点算闭合的命中半径：与点位命中同一量级，放大后也跟着放大 */
+  const lassoClose = dotRadius * 0.9;
+  /** 「这一下是拖还是点」的屏幕阈值（px）：手抖几像素不该把单击变成一条两点的手绘线 */
+  const LASSO_DRAG_PX = 4;
+
+  /**
+   * 提交一圈（#2065）：圈内格子交给上层
+   *
+   * 少于 3 个顶点 = 手抖 / 没画成圈，直接丢弃（与「太小的框当没画」同一个口径）。
+   * 圈内一格都没有（比如在大片空白处画了个 2px 的圈）也直接丢：提交一个空集合只会
+   * 让上层白白 stage 一次、把「保存改动」点亮，却什么都改不了。
+   */
+  const commitLasso = (points: DrawPoint[], erase: boolean) => {
+    if (points.length < 3) return;
+    const cells = cellsInPolygon(points, gridSpec);
+    if (cells.size === 0) return;
+    onPaintCells?.(cells, erase);
+  };
+
+  /** 清掉圈选的三种草稿（Esc / 换模式 / 松手提交后都走这里） */
+  const resetLasso = () => {
+    setLassoStroke(null);
+    setLassoOpen(null);
+    setLassoAt(null);
+  };
+
   /**
    * 碰撞格子 → 矩形（合并一次，缩放平移不重算）
    *
@@ -346,13 +416,13 @@ export function MapCanvas({
   }, [collisionRects, gridSpec, view]);
 
   /**
-   * 网格线（仅碰撞模式）
+   * 网格线（仅碰撞 / 圈选模式）
    *
    * 视野里格子密度过高时（全图 300 多列）线会糊成一片灰，反而看不清刷了什么 ——
    * 超过 `GRID_MAX_COLS` 列就不画线，只留涂色格子。
    */
   const gridLines = useMemo(() => {
-    if (mode !== "collision") return "";
+    if (mode !== "collision" && mode !== "lasso") return "";
     const { tileW, tileH } = gridSpec;
     const cols = view.w / tileW;
     const rows = view.h / tileH;
@@ -438,20 +508,35 @@ export function MapCanvas({
   const zoomByButton = (factor: number) => zoomAt({ x: view.x + view.w / 2, y: view.y + view.h / 2 }, factor);
 
   // Esc 取消：拖到一半发现画错了，不用松手再删一个区域 / 不用再把它拖回去
+  // Enter 闭合：逐点画的多边形不用非得点回起点（凹多边形点回起点很难点准）
   useEffect(() => {
     if (!editing) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setDraft(null);
-      setDrag(null);
-      setGridDraft(null);
-      setAreaDrag(null);
-      setResizeDrag(null);
-      setPan(null);
+      if (event.key === "Escape") {
+        setDraft(null);
+        setDrag(null);
+        setGridDraft(null);
+        setAreaDrag(null);
+        setResizeDrag(null);
+        setPan(null);
+        setLassoStroke(null);
+        setLassoOpen(null);
+        setLassoAt(null);
+        return;
+      }
+      if (event.key === "Enter" && mode === "lasso" && lassoOpen && lassoOpen.points.length >= 3) {
+        // 回车闭合：先算格子再清草稿（顺序反了就等于什么都没画）
+        event.preventDefault();
+        commitLasso(lassoOpen.points, lassoOpen.erase);
+        resetLasso();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editing]);
+    // commitLasso / resetLasso 每次渲染都是新的，但它们只读当次渲染的 lassoOpen 与 gridSpec；
+    // lassoOpen 在依赖里，所以「回车那一下」拿到的一定是最新的那一圈
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, lassoOpen]);
 
   // 退出编辑模式时清掉草稿，否则下次进来还挂着上一次的半个框 / 半个点 / 半个多边形
   useEffect(() => {
@@ -462,8 +547,19 @@ export function MapCanvas({
       setAreaDrag(null);
       setResizeDrag(null);
       setPan(null);
+      setLassoStroke(null);
+      setLassoOpen(null);
+      setLassoAt(null);
     }
   }, [editing]);
+
+  // 换模式也清：collision ↔ lasso 之间 editing 一直是 true，上面那个 effect 管不到 ——
+  // 不清的话「点了三个顶点就切去刷格子」会把那圈虚线留在屏幕上，回车还会把它提交掉
+  useEffect(() => {
+    setLassoStroke(null);
+    setLassoOpen(null);
+    setLassoAt(null);
+  }, [mode]);
 
   const draftBox = draft ? normalizeBox(draft) : null;
   /** 正在拖的格子片（collision 模式）：像素框，松手即提交（不写字，见渲染处 #1579） */
@@ -479,6 +575,33 @@ export function MapCanvas({
         };
       })()
     : null;
+  /**
+   * 圈选预览（lasso 模式）：手绘中的那一笔 / 点了一半的多边形
+   *
+   * 手绘时把路径**提前闭合**画出来：用户要看见的正是「松手就会被涂成碰撞的那片」。
+   * 点绘时保留开口 + 一条到光标的橡皮筋（还没闭合的东西不该假装已经闭合），
+   * 只在起点画一个虚线圈 —— 那是「点这里就闭合」的落点提示。
+   */
+  const lassoPreview = (() => {
+    // 点绘时按下的那一笔（还没动）不算数：否则每加一个顶点，整圈会瞬间塌成一个点再弹回来
+    const active = lassoStroke?.moved ? lassoStroke : (lassoOpen ?? lassoStroke);
+    if (!active || active.points.length === 0) return null;
+    const points = active.points;
+    const closing = !!lassoStroke && lassoStroke.moved;
+    let d = `M${points[0].x} ${points[0].y}`;
+    for (let i = 1; i < points.length; i += 1) d += `L${points[i].x} ${points[i].y}`;
+    if (closing) d += "Z";
+    const last = points[points.length - 1];
+    return {
+      d,
+      /** 开口多边形 → 光标那一段（手绘中不需要：路径本身就跟手） */
+      rubber: !closing && lassoAt ? `M${last.x} ${last.y}L${lassoAt.x} ${lassoAt.y}` : "",
+      erase: active.erase,
+      points,
+      /** 起点环只在「已经能闭合」时画（≥3 个顶点），否则那是个假提示 */
+      closeRing: !closing && points.length >= 3 ? points[0] : null,
+    };
+  })();
 
   /**
    * 空白处按下（垫底透明矩形）
@@ -487,8 +610,9 @@ export function MapCanvas({
    * 都把指针捕获到 `svg` 上 —— 之后 move / up 统一由 `svg` 收，拖到图外也不会丢事件。
    */
   const onBackgroundDown = (event: React.PointerEvent<SVGRectElement>) => {
-    // 碰撞模式认右键（= 擦除），其余模式只认左键
-    if (event.button !== 0 && !(mode === "collision" && event.button === 2)) return;
+    // 碰撞 / 圈选模式认右键（= 擦除），其余模式只认左键
+    const rightErase = (mode === "collision" || mode === "lasso") && event.button === 2;
+    if (event.button !== 0 && !rightErase) return;
     // 放大后的查看模式：拖空白 = 平移视野（编辑模式的按下已被绘制语义占用，不平移）
     if (!editing && zoom > 1) {
       event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
@@ -506,6 +630,20 @@ export function MapCanvas({
       // 左键 = 涂、右键（或按住 Alt）= 擦。按下就开始拖框，松手才提交（Esc 能取消）
       event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
       setGridDraft({ from: point, at: point, erase: event.button === 2 || event.altKey });
+      return;
+    }
+    if (mode === "lasso") {
+      // 按下只记「这一笔从哪开始」：是拖圈还是单击加点，要等松手时按位移决定。
+      // 已经有「点了一半的多边形」时，这一下一定是加点 / 闭合（沿用它的涂擦方向），
+      // 重新按右键也不该半路把整圈换成擦除。
+      event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
+      setLassoStroke({
+        points: [point],
+        erase: lassoOpen ? lassoOpen.erase : event.button === 2 || event.altKey,
+        moved: false,
+        fromClient: { x: event.clientX, y: event.clientY },
+      });
+      setLassoAt(point);
       return;
     }
     if (mode === "teleport") {
@@ -573,6 +711,29 @@ export function MapCanvas({
       setGridDraft({ ...gridDraft, at: pointOf(event) });
       return;
     }
+    if (lassoStroke) {
+      const point = pointOf(event);
+      setLassoAt(point);
+      // 拖 / 点按**屏幕**距离判（4px），不按 map 单位 —— 放大到 8× 时 4 map 像素连一个屏幕
+      // 像素都不到，用 map 阈值会把每次单击都判成拖动
+      const dragged =
+        lassoStroke.moved ||
+        Math.hypot(event.clientX - lassoStroke.fromClient.x, event.clientY - lassoStroke.fromClient.y) > LASSO_DRAG_PX;
+      if (!dragged) return;
+      const last = lassoStroke.points[lassoStroke.points.length - 1];
+      // 手绘：只在走出采样步长时记一个点（路径长度可控），但 moved 一旦为 true 就不再回落
+      if (Math.hypot(point.x - last.x, point.y - last.y) >= lassoStep) {
+        setLassoStroke({ ...lassoStroke, points: [...lassoStroke.points, point], moved: true });
+      } else if (!lassoStroke.moved) {
+        setLassoStroke({ ...lassoStroke, moved: true });
+      }
+      return;
+    }
+    // 点了一半的多边形：只更新橡皮筋的终点（不落点，落点等松手，Esc 还有机会取消）
+    if (lassoOpen) {
+      setLassoAt(pointOf(event));
+      return;
+    }
     if (areaDrag) {
       const point = pointOf(event);
       const moved = areaDrag.moved || Math.hypot(point.x - areaDrag.from.x, point.y - areaDrag.from.y) > dotRadius * 0.5;
@@ -609,6 +770,32 @@ export function MapCanvas({
       const erase = gridDraft.erase;
       setGridDraft(null);
       onPaintCollision?.(rect, erase);
+      return;
+    }
+    if (lassoStroke) {
+      const { points, erase, moved } = lassoStroke;
+      setLassoStroke(null);
+      setLassoAt(null);
+      if (moved) {
+        // 手绘：松手处补进路径再闭合（最后一次 move 往往没走到采样步长，不收尾会缺一小段）
+        const path = [...points, point];
+        setLassoOpen(null);
+        commitLasso(path, erase);
+        return;
+      }
+      // 单击：要么是「点回起点闭合」，要么是「再加一个顶点」
+      if (lassoOpen) {
+        const first = lassoOpen.points[0];
+        const onFirst = Math.hypot(point.x - first.x, point.y - first.y) <= lassoClose;
+        if (onFirst && lassoOpen.points.length >= 3) {
+          commitLasso(lassoOpen.points, lassoOpen.erase);
+          setLassoOpen(null);
+          return;
+        }
+        setLassoOpen({ ...lassoOpen, points: [...lassoOpen.points, point] });
+        return;
+      }
+      setLassoOpen({ points: [point], erase });
       return;
     }
     if (areaDrag) {
@@ -733,6 +920,9 @@ export function MapCanvas({
           setPan(null);
           setAreaDrag(null);
           setResizeDrag(null);
+          setLassoStroke(null);
+          setLassoOpen(null);
+          setLassoAt(null);
         }}
       >
         {/* 空白处的命中层：画在最底层，尺寸 = 整张图。有它就不必在 `<svg>` 上判「是不是点到了对象」 */}
@@ -743,6 +933,13 @@ export function MapCanvas({
           height={detail.height}
           fill="transparent"
           onPointerDown={onBackgroundDown}
+          // 双击闭合（#2065）：逐点画多边形时最顺手的收尾方式。第二次点击的 down/up 已经
+          // 加过一个重合顶点，`cellsInPolygon` 会滤掉相邻重复点，不影响圈出来的范围
+          onDoubleClick={() => {
+            if (mode !== "lasso" || !lassoOpen || lassoOpen.points.length < 3) return;
+            commitLasso(lassoOpen.points, lassoOpen.erase);
+            resetLasso();
+          }}
         />
 
         {/* 碰撞格子（#1570）：库里的多边形在这里按 tile 栅格化后显示。垫在最底层、半透明
@@ -753,7 +950,7 @@ export function MapCanvas({
           <path
             d={collisionPath}
             fill={COLOR.collision}
-            fillOpacity={mode === "collision" ? 0.56 : 0.38}
+            fillOpacity={mode === "collision" || mode === "lasso" ? 0.56 : 0.38}
             stroke="none"
             pointerEvents="none"
           />
@@ -1077,6 +1274,54 @@ export function MapCanvas({
           </g>
         ) : null}
 
+        {/* 圈选预览（#2065）：涂 = 火色填充，擦 = 浅色挖空 + 虚线。填充值取 0.45，
+            与刷格子的拖框预览同一档（正式落地 0.56），免得「拖的时候淡、松手变深」。 */}
+        {lassoPreview ? (
+          <g pointerEvents="none">
+            <path
+              d={lassoPreview.d}
+              fill={lassoPreview.erase ? "var(--color-surface-0)" : COLOR.collision}
+              fillOpacity={lassoPreview.erase ? 0.34 : 0.45}
+              stroke={lassoPreview.erase ? "var(--color-ink-4)" : COLOR.collision}
+              strokeWidth={2}
+              strokeDasharray={lassoPreview.erase ? `${labelSize * 0.35} ${labelSize * 0.25}` : undefined}
+              vectorEffect="non-scaling-stroke"
+            />
+            {lassoPreview.rubber ? (
+              <path
+                d={lassoPreview.rubber}
+                fill="none"
+                stroke={lassoPreview.erase ? "var(--color-ink-4)" : COLOR.collision}
+                strokeWidth={1.5}
+                strokeDasharray={`${labelSize * 0.3} ${labelSize * 0.25}`}
+                vectorEffect="non-scaling-stroke"
+              />
+            ) : null}
+            {lassoPreview.points.map((point, index) => (
+              <circle
+                key={`${index}-${Math.round(point.x)}-${Math.round(point.y)}`}
+                cx={point.x}
+                cy={point.y}
+                r={dotRadius * 0.22}
+                fill={lassoPreview.erase ? "var(--color-ink-4)" : COLOR.collision}
+              />
+            ))}
+          </g>
+        ) : null}
+        {lassoPreview?.closeRing ? (
+          <circle
+            cx={lassoPreview.closeRing.x}
+            cy={lassoPreview.closeRing.y}
+            r={lassoClose}
+            fill="none"
+            stroke={lassoPreview.erase ? "var(--color-ink-4)" : COLOR.collision}
+            strokeWidth={2}
+            strokeDasharray={`${labelSize * 0.3} ${labelSize * 0.2}`}
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        ) : null}
+
         {/* 拖拽预览：虚线框 + 实时尺寸。pointerEvents none —— 它出现在光标下面，不能吃掉 move 事件 */}
         {draftBox ? (
           <g pointerEvents="none">
@@ -1153,6 +1398,10 @@ const MODE_HINT: Record<CanvasMode, { text: string; color: string } | null> = {
   teleport: { text: "点空白 = 放一处传送点（再选模板与去向）· 拖大圈 = 挪门 · 拖虚线连着的小圈 = 挪进门站位（对面图的落点）· 点标记 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
   collision: {
     text: "拖框 = 涂一片格子 · 单击 = 涂一格 · 右键拖 = 擦除 · 松手即生效（点「保存改动」才入库）· Esc 取消",
+    color: "var(--color-ember-hi)",
+  },
+  lasso: {
+    text: "拖一圈 = 圈内全部涂上 · 单击 = 加顶点（点回起点 / 双击 / 回车闭合）· 右键或 Alt = 圈内擦除 · Esc 取消",
     color: "var(--color-ember-hi)",
   },
 };

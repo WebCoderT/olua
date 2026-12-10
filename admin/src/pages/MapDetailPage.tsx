@@ -5,6 +5,7 @@ import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Card, EmptyState, Field as FormField, Input, Select, Spinner } from "../components/ui";
 import { MapCanvas, worldBoxOf, type CanvasMode, type DrawBox, type DrawPoint, type MapLayerVisibility } from "../components/map/MapCanvas";
 import {
+  applyCells,
   applyRect,
   borderCells,
   cellsToPolygons,
@@ -299,7 +300,7 @@ export function MapDetailPage() {
     setSelectedTeleportId(undefined);
     // 进碰撞模式顺手点亮碰撞层（#1196）：该层默认关是「数量大不糊图」的取舍，
     // 但「点绘封闭 → 保存 → 图上没有」会被当成没存上 —— 回显必须跟着模式走。
-    if (next === "collision") setLayers((current) => ({ ...current, collision: true }));
+    if (next === "collision" || next === "lasso") setLayers((current) => ({ ...current, collision: true }));
     // 传送点图层默认是开的，但被手动关掉后再进这个模式同样会「放下就消失」
     if (next === "teleport") setLayers((current) => ({ ...current, teleport: true }));
   };
@@ -422,6 +423,19 @@ export function MapDetailPage() {
   const onPaintCollision = (rect: CellRect, erase: boolean) => {
     if (!detail) return;
     const next = applyRect(collisionCells ?? new Set<string>(), rect, erase);
+    setCollisionCells(next);
+    stage(COLLISION_GRID_KEY, { kind: "collision-grid", cells: next });
+  };
+
+  /**
+   * 圈选填充画完一圈（lasso 模式松手 / 闭合，#2065）
+   *
+   * 与刷格子同一条落点：并进 `collisionCells` 再暂存。画布给的是「圈内的格子集合」，
+   * 页面不关心它是不是矩形 —— 合并成矩形、转多边形都在保存那一步。
+   */
+  const onPaintCells = (cells: CellSet, erase: boolean) => {
+    if (!detail) return;
+    const next = applyCells(collisionCells ?? new Set<string>(), cells, erase);
     setCollisionCells(next);
     stage(COLLISION_GRID_KEY, { kind: "collision-grid", cells: next });
   };
@@ -761,6 +775,7 @@ export function MapDetailPage() {
                 onDrawBox={onDrawBox}
                 collisionCells={collisionCells ?? undefined}
                 onPaintCollision={onPaintCollision}
+                onPaintCells={onPaintCells}
                 onPlaceNpc={onPlaceNpc}
                 onMoveNpc={onMoveNpc}
                 onMoveTeleport={onMoveTeleport}
@@ -839,8 +854,8 @@ export function MapDetailPage() {
               >
                 碰撞清单（{detail.collisions.length}）
               </Button>
-              {/* 刷格子时的两个便利动作：只在碰撞模式出现（别的模式下按了也不会看到效果） */}
-              {mode === "collision" ? (
+              {/* 刷格子 / 圈选时的两个便利动作：只在碰撞类模式下出现（别的模式下按了也不会看到效果） */}
+              {mode === "collision" || mode === "lasso" ? (
                 <>
                   <Button variant="ghost" onClick={drawBorderCells}>
                     一键外墙
@@ -1007,9 +1022,9 @@ export function MapDetailPage() {
 }
 
 /**
- * 模式切换（查看 / 画刷怪区 / 放 NPC / 设复活点）
+ * 模式切换（查看 / 画刷怪区 / 放 NPC / 设复活点 / 放传送点 / 刷碰撞 / 圈选填充）
  *
- * 四个分段按钮而不是四个独立按钮：它们是**互斥状态**，用互斥的样式说出来（当前那个高亮）。
+ * 一组分段按钮而不是一排独立按钮：它们是**互斥状态**，用互斥的样式说出来（当前那个高亮）。
  * 再点一次当前模式 = 回查看 —— 编辑态是「临时借用的画布」，用完该能一键还回去。
  *
  * `spawnBlocked`：安全地图（类型 = 安全地图）不允许配怪（#1157），「绘制刷怪区」直接置灰。
@@ -1032,6 +1047,7 @@ function ModeSwitch({
       hint: "安全地图不刷怪：先把「类型」改成野外 / Boss 地图",
     },
     { key: "collision", label: "刷碰撞格子", active: "bg-ember/20 text-ember-hi" },
+    { key: "lasso", label: "圈选填充", active: "bg-ember/20 text-ember-hi" },
     { key: "npc", label: "放置 NPC", active: "bg-gold/20 text-gold-hi" },
     { key: "revive", label: "设复活点", active: "bg-jade/20 text-jade-hi" },
     { key: "teleport", label: "放置传送点", active: "bg-gold-veil-strong text-gold-hi" },
