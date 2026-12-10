@@ -29,7 +29,7 @@ import { framesOfAction } from "./effectAction";
  * ## 与客户端播放口径对齐
  * - **帧序 = plist 文档序**：Cocos `SpriteAtlas.getSpriteFrames()` 就是这个顺序；
  *   多页图集按页号拼接（`atlasPages.ts`）、页内按文档序；
- * - **空帧过滤**：裁剪面积 ≤ 4 px² 的占位空图跳过（与客户端 `BLANK_FRAME_MAX_AREA` 同阈值）；
+ * - **空帧过滤**：裁剪面积 ≤ 阈值的占位空图跳过（与客户端同阈值；装备图集 144px²、其余 4px²，见下方常量）；
  * - **帧率 10 fps**：与 `equipmentBorderLayout` / `equipmentDetailBackgroundLayout` 同档；
  *   特效的实际播放速度由记录里的 `duration` 决定（`EffectManager`），选择器里还没有
  *   duration，统一按 10 fps 预览。
@@ -41,8 +41,21 @@ import { framesOfAction } from "./effectAction";
  * 选择器那种「一屏几十上百项」的场合传 `lazy`，进视口才加载。
  */
 
-/** 空帧判据（与客户端 configs/animation.BLANK_FRAME_MAX_AREA 同值）：裁剪面积不超过它的帧是占位空图 */
+/**
+ * 空帧判据（与客户端 configs/animation 同值）：裁剪面积不超过阈值的帧是占位空图
+ *
+ * 分两档，和客户端一致 —— 占位块尺寸随素材批次不同：
+ * · 特效 / 称号 / 战魂 / 传送门等：1×1（偶尔 2×2），但 3×3 / 4×4 是**真实小图**，阈值只能是 4；
+ * · 装备外观（`equipment/**` 的图集）：除了 1×1 / 2×2，龙鳞破军那 4 套（武器 015/016、衣服 027/028）
+ *   的占位块是 **8×8 = 64px²**，按 4 判漏过 → 预览里武器每轮闪空（#2095，客户端同批修的）。
+ */
 const BLANK_FRAME_MAX_AREA = 4;
+const EQUIP_BLANK_FRAME_MAX_AREA = 144;
+
+/** 按素材域取空帧阈值（装备图集路径里带 `equipment/`，其余一律按特效口径） */
+function blankMaxAreaOf(atlasPath: string): number {
+  return atlasPath.includes("equipment/") ? EQUIP_BLANK_FRAME_MAX_AREA : BLANK_FRAME_MAX_AREA;
+}
 
 /**
  * 一帧：取样区 + 内容在原画布里的位置（几何全部来自 `effectAtlas.parsePlacedFrames`）
@@ -64,7 +77,7 @@ const animationCache = new Map<string, Promise<AtlasAnimation | null>>();
  * - `action`：只播指定动作分组（#1731，多动作特效 `2004/casting`、`2004/loop`、
  *   `2004/track` 不筛就按帧号把三组串起来播）；判据与工作台、客户端同一份
  *   （`framesOfAction`）；缓存键带 action，列表里「整包」和「loop」两条不会共用一份帧；
- * - 空帧：裁剪面积 ≤ 4 px² 的占位图跳过（不过滤会夹空白闪帧）。
+ * - 空帧：裁剪面积 ≤ 阈值的占位图跳过（装备 144px²、其余 4px²，不过滤会夹空白闪帧）。
  *
  * 没有 plist 时退回把 `基名.png` 当一帧整图 —— 与 `GameFrame.loadFirstFrame` 同口径。
  * 否则「选择器里本来能显示的项」换成动画播放器后会变成「无图」。
@@ -78,7 +91,8 @@ export function loadAtlasAnimation(atlasPath: string, framePrefix = "", action =
     const loaded = await loadPlacedAnimation(base);
     if (loaded) {
       const prefixed = framePrefix ? loaded.frames.filter((frame) => frame.key.startsWith(framePrefix)) : loaded.frames;
-      const frames = framesOfAction(prefixed, action).filter((frame) => frame.w * frame.h > BLANK_FRAME_MAX_AREA);
+      const blankMax = blankMaxAreaOf(base);
+      const frames = framesOfAction(prefixed, action).filter((frame) => frame.w * frame.h > blankMax);
       if (frames.length) return { image: frames[0].image ?? loaded.image, frames };
     }
     if (framePrefix) return null;
