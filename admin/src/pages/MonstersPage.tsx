@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { dropApi, formatTime, MONSTER_TIER_LABELS, monsterIcon, monsterOut, monstersApi, PERMISSION, skillsApi } from "../api";
 import type { AdminMonster, CreateMonster, DropTable, Monster, MonsterAttributes, MonsterResources, PageResult, Skill, UpdateMonster } from "../api";
-import { AttributesGrid, crossedRangeKeys } from "../components/AttributesEditor";
+import { AttributesGrid, crossedRangeKeys, RANGE_FIELDS, SCALAR_ROWS } from "../components/AttributesEditor";
 import { FrameAnimation } from "../components/FrameAnimation";
 import { GameIcon } from "../components/GameImage";
 import { MonsterAnimationDialog } from "../components/MonsterAnimationDialog";
@@ -25,11 +25,75 @@ import { PageHeader } from "../components/PageHeader";
 const TIER_LABELS: Record<string, string> = MONSTER_TIER_LABELS;
 const TIER_OPTIONS = Object.entries(TIER_LABELS);
 
-/** 属性摘要（列表列太窄，只报几个关键数；完整数值在编辑弹窗里） */
-function attributeSummary(item: Monster): string {
-  const a = item.attributes;
-  return `生命 ${item.maxHp} · 物攻 ${a.physicalAttack.min}~${a.physicalAttack.max} · 物防 ${a.physicalDefense.min}~${a.physicalDefense.max}`;
+/**
+ * 区间 → 一列里的文字（#2067）
+ *
+ * 两头相等只写一个数：怪物大半是固定伤害（`12~12`），满屏 `10~10` 既占宽度又让人
+ * 以为「上限还没配」。真区间才写成 `12~20`。
+ */
+function rangeText(range: { min: number; max: number }): string {
+  return range.min === range.max ? String(range.min) : `${range.min}~${range.max}`;
 }
+
+/**
+ * 列表里逐项单列的八项属性（#2067）
+ *
+ * 原来一列「属性摘要」只报生命 / 物攻 / 物防 —— 法师的魔攻、道士的道攻、三项防御全看不见，
+ * 想比「哪只怪道防厚」只能逐个点开编辑弹窗，而弹窗是整份替换的编辑态、一次只装一只，
+ * 正是最不适合对比的形态。这里一项一列：横向扫一行是「这只怪有多肉多疼」，
+ * 纵向扫一列是「这一项谁最高」。
+ *
+ * 标签**不另写一份字典**，六项区间直接遍历 `RANGE_FIELDS`、生命取 `SCALAR_ROWS` 的 short ——
+ * 与编辑表单同源，改名时不会出现「表单叫道术攻击、列表叫道攻」这种漂移（#1733 的老坑）。
+ * 顺序 = 表单顺序（生存 → 三攻 → 三防），纵向扫一列就是「同一项谁最高」。
+ */
+const MAX_HP_ROW = SCALAR_ROWS.find((row) => row.key === "maxHp");
+
+const ATTR_COLUMNS: readonly { key: string; label: string; title: string; pick: (item: Monster) => string }[] = [
+  {
+    key: "maxHp",
+    label: MAX_HP_ROW?.short ?? "生命",
+    title: MAX_HP_ROW?.label ?? "生命上限",
+    pick: (item) => String(item.maxHp),
+  },
+  ...RANGE_FIELDS.map((row) => ({
+    key: row.key as string,
+    label: row.label,
+    title: row.full,
+    pick: (item: Monster) => rangeText(item.attributes[row.key]),
+  })),
+];
+
+/**
+ * 横向滚动时冻结首列（#2067）
+ *
+ * 拆完属性表格宽到一屏放不下，拖到「道防」时左侧已经没有「这是哪只怪」了。
+ *
+ * 为什么冻的是**一列**而不是「图 / key / 名称」三列：`sticky` 的 `left` 只能写死一个像素值，
+ * 后面每一列的偏移都得等于前面所有列的**实际**宽度。而表格是 `w-full`（`table-auto`）——
+ * 窗口一宽，浏览器就把多出来的宽度平摊给所有列，写死的 `left` 立刻和实际列宽错开：
+ * 轻则冻结列之间露一条缝，重则后一列盖住前一列的字。所以把「图 + 名称 + key」并进首列，
+ * 只有一个 `left: 0` —— 列被拉多宽都不会错位（这也是规范里「第一列放认得出的东西：
+ * 图 / 名字 + id 小字」的写法）。
+ */
+const FROZEN_WIDTH = 220;
+
+/**
+ * 冻结列的不透明底（`sticky` 的前提，否则滚动时下面的内容会透上来）
+ *
+ * `group-hover` 让冻结列跟着整行一起提亮 —— 行悬停色是叠在卡片渐变上的半透明，
+ * 不透明底的冻结列不自己跟一次，悬停时这一栏会「不亮」，看起来像没选中。
+ */
+const FROZEN_CELL = "sticky left-0 z-10 bg-surface-2 group-hover:bg-surface-3";
+
+/**
+ * 冻结区右缘的分界线
+ *
+ * `border-collapse` 表格里 sticky 单元格的 border 不渲染（浏览器不重绘那个边），
+ * 只能用 inset 阴影画。写进 style 而不是 Tailwind 任意值：这条线依赖 `var(--color-line)`，
+ * 任意值类里带 `var()` 的解析链没必要赌。
+ */
+const FROZEN_EDGE_STYLE = { boxShadow: "inset -1px 0 0 var(--color-line)" } as const;
 
 /**
  * 可以覆盖播放速度的动作（#751）
@@ -1089,13 +1153,20 @@ export function MonstersPage() {
           <table className={tableClass}>
             <thead className={theadClass}>
               <tr>
-                <th className={thClass}>图</th>
-                <th className={thClass}>key</th>
-                <th className={thClass}>名称</th>
+                {/* 冻结首列：宽度与 left 只此一处，列被拉伸也不会错位（见 FROZEN_CELL 的注释） */}
+                <th
+                  className={`${thClass} ${FROZEN_CELL}`}
+                  style={{ width: FROZEN_WIDTH, ...FROZEN_EDGE_STYLE }}
+                >
+                  怪物
+                </th>
                 <th className={thClass}>定位</th>
-                <th className={thClass}>等级</th>
-                <th className={thClass}>生命</th>
-                <th className={thClass}>属性摘要</th>
+                <th className={`${thClass} text-right`}>等级</th>
+                {ATTR_COLUMNS.map((column) => (
+                  <th key={column.key} className={`${thClass} text-right`} title={column.title}>
+                    {column.label}
+                  </th>
+                ))}
                 <th className={thClass}>掉落</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
@@ -1109,18 +1180,31 @@ export function MonstersPage() {
                  */
                 const measured = item.presentation !== null && item.presentation.contentSize.width > 0;
                 return (
-                <tr key={item.id} className="transition hover:bg-surface-4/30">
-                  <td className={tdClass}>
-                    {measured && monsterOut(item.id) ? (
-                      // 站立动画筛 d0（客户端 directions[0] = UP，「朝上站立」那条循环；
-                      // 游戏里默认摆的「朝下待机」走的是 d4，见 createMonsterBody）；没配外观的怪退回静态头像
-                      <FrameAnimation atlas={`${monsterOut(item.id)}/stand`} alt={item.label} framePrefix="d0" />
-                    ) : (
-                      <GameIcon path={monsterIcon(item.id)} alt={item.label} />
-                    )}
+                // `group` 是给冻结列用的：它们自带不透明底，不跟一次 hover 就会在整行提亮时保持暗着
+                <tr key={item.id} className="group transition hover:bg-surface-4/30">
+                  <td
+                    className={`${tdClass} ${FROZEN_CELL}`}
+                    style={{ width: FROZEN_WIDTH, ...FROZEN_EDGE_STYLE }}
+                  >
+                    <div className="flex items-center gap-2">
+                      {measured && monsterOut(item.id) ? (
+                        // 站立动画筛 d0（客户端 directions[0] = UP，「朝上站立」那条循环；
+                        // 游戏里默认摆的「朝下待机」走的是 d4，见 createMonsterBody）；没配外观的怪退回静态头像
+                        <FrameAnimation atlas={`${monsterOut(item.id)}/stand`} alt={item.label} framePrefix="d0" />
+                      ) : (
+                        <GameIcon path={monsterIcon(item.id)} alt={item.label} />
+                      )}
+                      {/* 主 + 次两行：名称认人、key 认库（规范里第一列的写法，不用「·」连成一串） */}
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-ink-1" title={item.label}>
+                          {item.label}
+                        </div>
+                        <div className="truncate font-mono text-[11px] text-ink-5" title={item.id}>
+                          {item.id}
+                        </div>
+                      </div>
+                    </div>
                   </td>
-                  <td className={`${tdClass} font-mono text-xs text-ink-3`}>{item.id}</td>
-                  <td className={`${tdClass} font-medium text-ink-1`}>{item.label}</td>
                   <td className={tdClass}>
                     <div className="flex items-center gap-1.5 whitespace-nowrap">
                       <Badge tone={item.tier === "boss" ? "ember" : item.tier === "elite" ? "warn" : "muted"}>
@@ -1136,9 +1220,12 @@ export function MonstersPage() {
                       {!measured ? <Badge tone="warn">几何未知</Badge> : null}
                     </div>
                   </td>
-                  <td className={tdClass}>{item.level}</td>
-                  <td className={tdClass}>{item.maxHp}</td>
-                  <td className={`${tdClass} text-xs text-ink-4`}>{attributeSummary(item)}</td>
+                  <td className={`${tdClass} text-right legend-num`}>{item.level}</td>
+                  {ATTR_COLUMNS.map((column) => (
+                    <td key={column.key} className={`${tdClass} text-right legend-num`}>
+                      {column.pick(item)}
+                    </td>
+                  ))}
                   <td className={tdClass}>
                     <div className="flex items-center gap-1.5 whitespace-nowrap">
                       <Badge tone={DROP_SOURCE_TONE[item.drop?.source ?? "none"] ?? "muted"}>
