@@ -38704,14 +38704,56 @@
       "ItemUseParamsDto": {
         "type": "object",
         "properties": {
-          "cooldownMs": {
+          "drugMs": {
             "type": "number",
-            "description": "背包物品全局冷却（毫秒）：任一受管动作（消耗品 / 换装 / 时装 / 丢弃 / 整理 / 搬运）成功后，所有受管动作一起冷却；0 = 不限制",
+            "description": "药品冷却（毫秒，0 = 不限制）",
+            "example": 1000
+          },
+          "moneyMs": {
+            "type": "number",
+            "description": "货币道具冷却（毫秒，0 = 不限制）",
+            "example": 1000
+          },
+          "scrollMs": {
+            "type": "number",
+            "description": "升级卷轴冷却（毫秒，0 = 不限制）",
+            "example": 1000
+          },
+          "returnStoneMs": {
+            "type": "number",
+            "description": "回城石冷却（毫秒，0 = 不限制）",
+            "example": 1000
+          },
+          "redPacketMs": {
+            "type": "number",
+            "description": "红包冷却（毫秒，0 = 不限制）",
+            "example": 1000
+          },
+          "equipmentMs": {
+            "type": "number",
+            "description": "装备穿脱冷却（毫秒，0 = 不限制）",
+            "example": 1000
+          },
+          "fashionMs": {
+            "type": "number",
+            "description": "时装穿戴 / 购买冷却（毫秒，0 = 不限制）",
+            "example": 1000
+          },
+          "bagOpMs": {
+            "type": "number",
+            "description": "背包操作冷却（丢弃 / 整理 / 搬运，毫秒，0 = 不限制）",
             "example": 1000
           }
         },
         "required": [
-          "cooldownMs"
+          "drugMs",
+          "moneyMs",
+          "scrollMs",
+          "returnStoneMs",
+          "redPacketMs",
+          "equipmentMs",
+          "fashionMs",
+          "bagOpMs"
         ]
       },
       "RuntimeParamsDto": {
@@ -38742,7 +38784,7 @@
             ]
           },
           "itemUse": {
-            "description": "背包物品全局冷却（服务端判定 + 客户端倒计时共用）",
+            "description": "物品冷却（按类型分组：服务端判定 + 客户端倒计时共用）",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ItemUseParamsDto"
@@ -39485,9 +39527,37 @@
       "UpdateItemUseParamsDto": {
         "type": "object",
         "properties": {
-          "cooldownMs": {
+          "drugMs": {
             "type": "number",
-            "description": "背包物品全局冷却（毫秒，0 = 不限制）"
+            "description": "药品冷却（毫秒，0 = 不限制）"
+          },
+          "moneyMs": {
+            "type": "number",
+            "description": "货币道具冷却（毫秒，0 = 不限制）"
+          },
+          "scrollMs": {
+            "type": "number",
+            "description": "升级卷轴冷却（毫秒，0 = 不限制）"
+          },
+          "returnStoneMs": {
+            "type": "number",
+            "description": "回城石冷却（毫秒，0 = 不限制）"
+          },
+          "redPacketMs": {
+            "type": "number",
+            "description": "红包冷却（毫秒，0 = 不限制）"
+          },
+          "equipmentMs": {
+            "type": "number",
+            "description": "装备穿脱冷却（毫秒，0 = 不限制）"
+          },
+          "fashionMs": {
+            "type": "number",
+            "description": "时装穿戴 / 购买冷却（毫秒，0 = 不限制）"
+          },
+          "bagOpMs": {
+            "type": "number",
+            "description": "背包操作冷却（丢弃 / 整理 / 搬运，毫秒，0 = 不限制）"
           }
         }
       },
@@ -39519,7 +39589,7 @@
             ]
           },
           "itemUse": {
-            "description": "背包物品全局冷却（只提交改动过的字段）",
+            "description": "物品冷却（按类型分组；只提交改动过的类型）",
             "allOf": [
               {
                 "$ref": "#/components/schemas/UpdateItemUseParamsDto"
@@ -39876,7 +39946,7 @@
             ]
           },
           "itemUse": {
-            "description": "背包物品全局冷却推荐值",
+            "description": "物品冷却推荐值（按类型分组）",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ItemUseParamsDto"

@@ -47,7 +47,8 @@ export default class FashionService {
     role.revision = result.revision;
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
-    ItemCooldowns.noteGlobal();
+    // 时装冷却（#2062）：只锁时装这一类，与装备穿脱互不干扰
+    ItemCooldowns.noteKind("fashion");
     return true;
   }
 
@@ -74,7 +75,8 @@ export default class FashionService {
     role.fashionsOwned = result.owned;
     role.revision = result.revision;
     this.applyFashionChange(role);
-    ItemCooldowns.noteGlobal();
+    // 时装冷却（#2062）：只锁时装这一类，与装备穿脱互不干扰
+    ItemCooldowns.noteKind("fashion");
     return true;
   }
 
@@ -96,7 +98,8 @@ export default class FashionService {
     role.fashionsOwned = result.owned;
     role.revision = result.revision;
     this.applyFashionChange(role);
-    ItemCooldowns.noteGlobal();
+    // 时装冷却（#2062）：只锁时装这一类，与装备穿脱互不干扰
+    ItemCooldowns.noteKind("fashion");
     return true;
   }
 

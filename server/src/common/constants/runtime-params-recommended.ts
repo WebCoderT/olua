@@ -69,9 +69,21 @@ export const RECOMMENDED_GUILD_RULE_PARAMS = {
   createCostBindGold: 100000,
 } as const;
 
-/** 背包物品全局冷却（`runtime_params.item_use` 列；服务端判定 + 客户端显示，#2055） */
+/**
+ * 物品冷却（`runtime_params.item_use` 列；服务端判定 + 客户端显示，#2062）
+ *
+ * 每类各一道闸、各自 1 秒：同类互斥（连嗑两瓶药要等），跨类不干扰
+ * （用掉红包不影响药品，换装不影响时装）。0 = 该类不限制。
+ */
 export const RECOMMENDED_ITEM_USE_PARAMS = {
-  cooldownMs: 1000,
+  drugMs: 1000,
+  moneyMs: 1000,
+  scrollMs: 1000,
+  returnStoneMs: 1000,
+  redPacketMs: 1000,
+  equipmentMs: 1000,
+  fashionMs: 1000,
+  bagOpMs: 1000,
 } as const;
 
 /** 怪物 AI 与脱战（`runtime_params.monster_ai` 列；服务端消费） */

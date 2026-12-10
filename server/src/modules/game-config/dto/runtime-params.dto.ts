@@ -260,28 +260,119 @@ export class GuildRuleParamsDto {
   createCostBindGold: number;
 }
 
-/** 背包物品全局冷却（#2055；服务端判定 + 客户端背包倒计时共用同一份） */
+/**
+ * 物品冷却（#2055 建组，#2062 按类型分组）
+ *
+ * 每类一道闸、各自计时：同类互斥（连嗑两瓶药要等），跨类不干扰
+ * （用掉红包不影响药品，换装不影响时装）。`0` = 该类不限制。
+ */
 export class ItemUseParamsDto {
-  @ApiProperty({
-    description:
-      "背包物品全局冷却（毫秒）：任一受管动作（消耗品 / 换装 / 时装 / 丢弃 / 整理 / 搬运）成功后，" +
-      "所有受管动作一起冷却；0 = 不限制",
-    example: 1000,
-  })
+  @ApiProperty({ description: "药品冷却（毫秒，0 = 不限制）", example: 1000 })
   @IsInt({ message: "必须是整数" })
-  @Min(0, { message: "物品冷却不能为负（0 = 不限制）" })
+  @Min(0, { message: "药品冷却不能为负（0 = 不限制）" })
   @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
-  cooldownMs: number;
+  drugMs: number;
+
+  @ApiProperty({ description: "货币道具冷却（毫秒，0 = 不限制）", example: 1000 })
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "货币道具冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  moneyMs: number;
+
+  @ApiProperty({ description: "升级卷轴冷却（毫秒，0 = 不限制）", example: 1000 })
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "升级卷轴冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  scrollMs: number;
+
+  @ApiProperty({ description: "回城石冷却（毫秒，0 = 不限制）", example: 1000 })
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "回城石冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  returnStoneMs: number;
+
+  @ApiProperty({ description: "红包冷却（毫秒，0 = 不限制）", example: 1000 })
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "红包冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  redPacketMs: number;
+
+  @ApiProperty({ description: "装备穿脱冷却（毫秒，0 = 不限制）", example: 1000 })
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "装备冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  equipmentMs: number;
+
+  @ApiProperty({ description: "时装穿戴 / 购买冷却（毫秒，0 = 不限制）", example: 1000 })
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "时装冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  fashionMs: number;
+
+  @ApiProperty({ description: "背包操作冷却（丢弃 / 整理 / 搬运，毫秒，0 = 不限制）", example: 1000 })
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "背包操作冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  bagOpMs: number;
 }
 
-/** 背包物品全局冷却的部分更新 */
+/** 物品冷却的部分更新（只提交改动过的类型） */
 export class UpdateItemUseParamsDto {
-  @ApiPropertyOptional({ description: "背包物品全局冷却（毫秒，0 = 不限制）" })
+  @ApiPropertyOptional({ description: "药品冷却（毫秒，0 = 不限制）" })
   @IsOptional()
   @IsInt({ message: "必须是整数" })
-  @Min(0, { message: "物品冷却不能为负（0 = 不限制）" })
+  @Min(0, { message: "药品冷却不能为负（0 = 不限制）" })
   @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
-  cooldownMs?: number;
+  drugMs?: number;
+
+  @ApiPropertyOptional({ description: "货币道具冷却（毫秒，0 = 不限制）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "货币道具冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  moneyMs?: number;
+
+  @ApiPropertyOptional({ description: "升级卷轴冷却（毫秒，0 = 不限制）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "升级卷轴冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  scrollMs?: number;
+
+  @ApiPropertyOptional({ description: "回城石冷却（毫秒，0 = 不限制）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "回城石冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  returnStoneMs?: number;
+
+  @ApiPropertyOptional({ description: "红包冷却（毫秒，0 = 不限制）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "红包冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  redPacketMs?: number;
+
+  @ApiPropertyOptional({ description: "装备穿脱冷却（毫秒，0 = 不限制）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "装备冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  equipmentMs?: number;
+
+  @ApiPropertyOptional({ description: "时装穿戴 / 购买冷却（毫秒，0 = 不限制）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "时装冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  fashionMs?: number;
+
+  @ApiPropertyOptional({ description: "背包操作冷却（丢弃 / 整理 / 搬运，毫秒，0 = 不限制）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(0, { message: "背包操作冷却不能为负（0 = 不限制）" })
+  @Max(600000, { message: "物品冷却不能超过 10 分钟（600000 毫秒）" })
+  bagOpMs?: number;
 }
 
 /** 四个分组合体（快照 `runtimeParams` 段与 GET 响应的形状） */
@@ -301,7 +392,7 @@ export class RuntimeParamsDto {
   @Type(() => GuildRuleParamsDto)
   guild: GuildRuleParamsDto;
 
-  @ApiProperty({ description: "背包物品全局冷却（服务端判定 + 客户端倒计时共用）", type: ItemUseParamsDto })
+  @ApiProperty({ description: "物品冷却（按类型分组：服务端判定 + 客户端倒计时共用）", type: ItemUseParamsDto })
   @ValidateNested()
   @Type(() => ItemUseParamsDto)
   itemUse: ItemUseParamsDto;
@@ -733,7 +824,7 @@ export class UpdateRuntimeParamsDto {
   @Type(() => UpdateGuildRuleParamsDto)
   guild?: UpdateGuildRuleParamsDto;
 
-  @ApiPropertyOptional({ description: "背包物品全局冷却（只提交改动过的字段）", type: UpdateItemUseParamsDto })
+  @ApiPropertyOptional({ description: "物品冷却（按类型分组；只提交改动过的类型）", type: UpdateItemUseParamsDto })
   @IsOptional()
   @ValidateNested()
   @Type(() => UpdateItemUseParamsDto)
@@ -956,7 +1047,7 @@ export class RecommendedRuntimeParamsDto {
   @ApiProperty({ description: "帮会规则推荐值", type: GuildRuleParamsDto })
   guild: GuildRuleParamsDto;
 
-  @ApiProperty({ description: "背包物品全局冷却推荐值", type: ItemUseParamsDto })
+  @ApiProperty({ description: "物品冷却推荐值（按类型分组）", type: ItemUseParamsDto })
   itemUse: ItemUseParamsDto;
 
   @ApiProperty({ description: "怪物 AI 参数推荐值", type: MonsterAiParamsDto })

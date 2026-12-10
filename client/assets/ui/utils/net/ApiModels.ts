@@ -9791,9 +9791,37 @@ export type GuildRuleParams = {
 
 export type ItemUseParams = {
   /**
-   * 背包物品全局冷却（毫秒）：任一受管动作（消耗品 / 换装 / 时装 / 丢弃 / 整理 / 搬运）成功后，所有受管动作一起冷却；0 = 不限制
+   * 药品冷却（毫秒，0 = 不限制）
    */
-  cooldownMs: number;
+  drugMs: number;
+  /**
+   * 货币道具冷却（毫秒，0 = 不限制）
+   */
+  moneyMs: number;
+  /**
+   * 升级卷轴冷却（毫秒，0 = 不限制）
+   */
+  scrollMs: number;
+  /**
+   * 回城石冷却（毫秒，0 = 不限制）
+   */
+  returnStoneMs: number;
+  /**
+   * 红包冷却（毫秒，0 = 不限制）
+   */
+  redPacketMs: number;
+  /**
+   * 装备穿脱冷却（毫秒，0 = 不限制）
+   */
+  equipmentMs: number;
+  /**
+   * 时装穿戴 / 购买冷却（毫秒，0 = 不限制）
+   */
+  fashionMs: number;
+  /**
+   * 背包操作冷却（丢弃 / 整理 / 搬运，毫秒，0 = 不限制）
+   */
+  bagOpMs: number;
 };
 
 export type RuntimeParams = {
@@ -9810,7 +9838,7 @@ export type RuntimeParams = {
    */
   guild: GuildRuleParams;
   /**
-   * 背包物品全局冷却（服务端判定 + 客户端倒计时共用）
+   * 物品冷却（按类型分组：服务端判定 + 客户端倒计时共用）
    */
   itemUse: ItemUseParams;
   /**
@@ -10261,9 +10289,37 @@ export type UpdateGuildRuleParams = {
 
 export type UpdateItemUseParams = {
   /**
-   * 背包物品全局冷却（毫秒，0 = 不限制）
+   * 药品冷却（毫秒，0 = 不限制）
    */
-  cooldownMs?: number;
+  drugMs?: number;
+  /**
+   * 货币道具冷却（毫秒，0 = 不限制）
+   */
+  moneyMs?: number;
+  /**
+   * 升级卷轴冷却（毫秒，0 = 不限制）
+   */
+  scrollMs?: number;
+  /**
+   * 回城石冷却（毫秒，0 = 不限制）
+   */
+  returnStoneMs?: number;
+  /**
+   * 红包冷却（毫秒，0 = 不限制）
+   */
+  redPacketMs?: number;
+  /**
+   * 装备穿脱冷却（毫秒，0 = 不限制）
+   */
+  equipmentMs?: number;
+  /**
+   * 时装穿戴 / 购买冷却（毫秒，0 = 不限制）
+   */
+  fashionMs?: number;
+  /**
+   * 背包操作冷却（丢弃 / 整理 / 搬运，毫秒，0 = 不限制）
+   */
+  bagOpMs?: number;
 };
 
 export type UpdateRuntimeParams = {
@@ -10280,7 +10336,7 @@ export type UpdateRuntimeParams = {
    */
   guild?: UpdateGuildRuleParams;
   /**
-   * 背包物品全局冷却（只提交改动过的字段）
+   * 物品冷却（按类型分组；只提交改动过的类型）
    */
   itemUse?: UpdateItemUseParams;
   /**
@@ -10511,7 +10567,7 @@ export type RecommendedRuntimeParams = {
    */
   guild: GuildRuleParams;
   /**
-   * 背包物品全局冷却推荐值
+   * 物品冷却推荐值（按类型分组）
    */
   itemUse: ItemUseParams;
   /**
