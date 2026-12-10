@@ -396,7 +396,8 @@ export function MapsPage() {
               </Select>
             </FormField>
             <FormField label="进入等级（0 = 不限）">
-              <Input type="number" min={0} max={200} value={createDraft.level} onChange={(event) => setCreateDraft({ ...createDraft, level: Number(event.target.value) })} />
+              {/* 上限与服务端 MAP_ENTER_LIMITS.level.max 同值（#2101 起 700：登月阁末层 601） */}
+              <Input type="number" min={0} max={700} value={createDraft.level} onChange={(event) => setCreateDraft({ ...createDraft, level: Number(event.target.value) })} />
             </FormField>
             <FormField label="地图 TMX 文件（map/ 目录）" hint="清单来自服务端扫描 map/ 目录，只列带 <id>.tmx 的目录；几何 / 图层从 TMX 即时解析">
               <Select value={createDraft.tmxId} onChange={(event) => setCreateDraft({ ...createDraft, tmxId: event.target.value })}>
