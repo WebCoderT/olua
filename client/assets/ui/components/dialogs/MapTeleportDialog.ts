@@ -2,6 +2,7 @@ import { instantiate, Node, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
+import { judgeLevelOf } from "../../core/level-gate";
 import { mapLabelOf, mapLevelLocked, mapTypeGroups, maps } from "../../../configs/game-config";
 import { getText } from "../../../configs/texts";
 import type { MapId } from "../../../types/map";
@@ -85,13 +86,18 @@ export default class MapTeleportDialog {
    * 把服务端快照整理成「分组 → 格子」的数据
    *
    * 只算数据，不碰节点：分组顺序 / 标题来自 `mapTypeGroups`，名字与进入等级来自 `maps`，
-   * 是否锁定按**当前角色等级**现判，点下去做什么也在这里定（锁定只提示原因，不发传送）。
+   * 是否锁定按**角色累计等级**现判（`judgeLevelOf`，#2047/#2103），点下去做什么也在这里定
+   * （锁定只提示原因，不发传送）。
    */
   private buildGroups(): MapGroupData[] {
-    // 等级门槛要跟「当前角色等级」比：角色数据没到（0）时 mapLevelLocked 一律放行
-    const roleLevel = StorageManager.findOnlineRole()?.level ?? 0;
+    // 等级门槛比的是**累计等级**（`judgeLevelOf`，#2047/#2103）：转生后当前等级会掉回去，
+    // 比 `role.level` 会把服务端其实放行的图锁上（10 转 60 级 = 累计 3360，登月阁 2 层门槛 121，
+    // 用当前等级判就整段误锁）。角色数据没到（null）时给 0，交给 `mapLevelLocked` 的
+    // 「角色等级未知不判」口径 —— 宁可放行让服务端拒，也别把能进的图置灰。
+    const role = StorageManager.findOnlineRole();
+    const roleLevel = role ? judgeLevelOf(role) : 0;
     // 当前所在地图（稿 35：置金 + 标「当前」；点了只提示，不再发一次传送）
-    const currentMapId = StorageManager.findOnlineRole()?.onMap ?? "";
+    const currentMapId = role?.onMap ?? "";
     // 按地图类型分桶（保持服务端下发的注册顺序）
     const grouped = new Map<string, MapId[]>();
     maps.forEach((config, id) => {

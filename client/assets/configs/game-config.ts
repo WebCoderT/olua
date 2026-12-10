@@ -2737,13 +2737,17 @@ export function mapLabelOf(id: MapId): string {
 }
 
 /**
- * 这张图的等级门槛对当前角色是否**没达到**（#1205，传送弹窗据此置灰按钮）
+ * 这张图的等级门槛对当前角色是否**没达到**（#1205，传送弹窗 / 世界地图据此置灰）
  *
  * 三档口径，缺一档都会误伤：
  * - `required <= 0` = 不限等级（服务端 `maps.level` 的 0 口径），永不挡；
  * - `roleLevel <= 0` = 角色等级未知（角色数据还没到 / 未登录），**不做判断**——
  *   宁可放行让服务端拒，也不要把一张明明能进的图置灰；
  * - 否则 `roleLevel < required` 才算不够。
+ *
+ * `roleLevel` 必须传**累计等级**（`ui/core/level-gate` 的 `judgeLevelOf`，#2047/#2103）：
+ * 门槛这一侧（服务端 `enterRejectOf` / 客户端 `getMapEnterRejectReason`）判的都是累计等级，
+ * 传当前等级会出现「服务端放行、弹窗锁死」——转生角色整段被误锁。
  */
 export function mapLevelLocked(required: number, roleLevel: number): boolean {
   if (!(required > 0)) return false;
