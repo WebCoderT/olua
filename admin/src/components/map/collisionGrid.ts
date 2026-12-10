@@ -1,5 +1,5 @@
 /**
- * 碰撞「格子」的三件纯函数（#1570）
+ * 碰撞「格子」的纯函数（#1570）
  *
  * ## 为什么是格子
  *
@@ -87,6 +87,51 @@ export function applyRect(cells: CellSet, rect: CellRect, erase = false): CellSe
     }
   }
   return next;
+}
+
+/** 把一批格子并进集合（`erase` = 从集合里抹掉）。与 `applyRect` 同一套语义，只是入参是集合 */
+export function applyCells(cells: CellSet, incoming: Iterable<CellKey>, erase = false): CellSet {
+  const next = new Set(cells);
+  for (const key of incoming) {
+    if (erase) next.delete(key);
+    else next.add(key);
+  }
+  return next;
+}
+
+/**
+ * 任意闭合折线（**Tiled 口径**顶点）→ 圈内的格子（#2065 圈选填充）
+ *
+ * 判定口径与 `polygonsToCells` 完全一致：**格心落在多边形内**就算被圈住。所以
+ * 「圈选填充」与「框选涂格」落库后是同一种数据（格子 → 合并矩形 → 4 点多边形），
+ * 服务端穿墙判定与客户端 A\* 一行都不用改。
+ *
+ * 与 `polygonsToCells` 的区别只是坐标系：那边是库里的世界坐标（y 向上），这边是画布 /
+ * 用户手画的 Tiled 坐标（y 向下）。两边都只做「同一个坐标系里的内外判定」，所以共用
+ * `pointInPolygon`，谁也不用替谁翻 y。
+ *
+ * 顶点少于 3 个（拖了一下就松手）返回空集；允许负索引（图外的围墙照样能圈）。
+ */
+export function cellsInPolygon(points: Array<{ x: number; y: number }>, spec: CollisionGridSpec): CellSet {
+  const cells: CellSet = new Set();
+  // 手绘路径会有大量几乎重合的点：内外判定不受影响，但没必要为此把包围盒算歪
+  const path = points.filter(
+    (point, index) => index === 0 || point.x !== points[index - 1].x || point.y !== points[index - 1].y,
+  );
+  if (path.length < 3) return cells;
+  const poly = path.map((point) => [point.x, point.y]);
+  const xs = path.map((point) => point.x);
+  const ys = path.map((point) => point.y);
+  const c0 = Math.floor(Math.min(...xs) / spec.tileW);
+  const c1 = Math.floor(Math.max(...xs) / spec.tileW);
+  const r0 = Math.floor(Math.min(...ys) / spec.tileH);
+  const r1 = Math.floor(Math.max(...ys) / spec.tileH);
+  for (let r = r0; r <= r1; r += 1) {
+    for (let c = c0; c <= c1; c += 1) {
+      if (pointInPolygon((c + 0.5) * spec.tileW, (r + 0.5) * spec.tileH, poly)) cells.add(cellKey(c, r));
+    }
+  }
+  return cells;
 }
 
 /** 格子的中心点（**世界坐标**：y 向上为负），多边形内外判定用它 */
