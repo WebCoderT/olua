@@ -912,6 +912,14 @@ export function MapCanvas({
         aria-label={`${detail.label} 的刷怪区、点位与碰撞盒`}
         onPointerMove={movePointer}
         onPointerUp={releasePointer}
+        // 双击闭合（#2065）：逐点画多边形时最顺手的收尾方式。挂在 `svg` 而不是垫底矩形上：
+        // 指针捕获期间兼容鼠标事件的落点不稳定（可能被重定向到 svg），挂在共同祖先上两种都收得到。
+        // 第二次点击的 down/up 已经加过一个重合顶点，`cellsInPolygon` 会滤掉相邻重复点
+        onDoubleClick={() => {
+          if (mode !== "lasso" || !lassoOpen || lassoOpen.points.length < 3) return;
+          commitLasso(lassoOpen.points, lassoOpen.erase);
+          resetLasso();
+        }}
         onContextMenu={onCanvasContextMenu}
         onPointerCancel={() => {
           setDraft(null);
@@ -933,13 +941,6 @@ export function MapCanvas({
           height={detail.height}
           fill="transparent"
           onPointerDown={onBackgroundDown}
-          // 双击闭合（#2065）：逐点画多边形时最顺手的收尾方式。第二次点击的 down/up 已经
-          // 加过一个重合顶点，`cellsInPolygon` 会滤掉相邻重复点，不影响圈出来的范围
-          onDoubleClick={() => {
-            if (mode !== "lasso" || !lassoOpen || lassoOpen.points.length < 3) return;
-            commitLasso(lassoOpen.points, lassoOpen.erase);
-            resetLasso();
-          }}
         />
 
         {/* 碰撞格子（#1570）：库里的多边形在这里按 tile 栅格化后显示。垫在最底层、半透明
