@@ -12,11 +12,15 @@
  *    脏值（缺键 / 0 / 负 / NaN / 字符串 / 小数 / totalLevel 比 level 小）逐项回落；
  * 2. **本 bug 的复现与修复**：同一份合成区间（1000~1999）下，当前等级判定会拦、累计判定会放；
  *    再验「1~999 在转生角色上必须判不通过」（服务端口径，客户端不许提前放行去撞 20025）；
- * 3. **接线**：升级卷轴区间 / 装备穿戴 / 进图 / 商城等级锁 / 底栏解锁五处都走 `judgeLevelOf`，
- *    不得残留 `> role.level`；卷轴回执与权威帧把 `totalLevel` 抄回本地（否则击杀升级后错位）；
+ * 3. **接线**：升级卷轴区间 / 装备穿戴 / 进图 / 商城等级锁 / 底栏解锁 / 传送弹窗 /
+ *    世界地图七处都走 `judgeLevelOf`，不得残留 `> role.level` 或 `findOnlineRole()?.level`；
+ *    卷轴回执与权威帧把 `totalLevel` 抄回本地（否则击杀升级后错位）；
  * 4. **服务端同源**：`roleUpdate` 帧带 `totalLevel`（`totalLevelOf`），协议类型可选字段；
  *    20025 文案对转生角色同时报累计与当前（玩家按面板「3转300级」才对得上数）；
  * 5. **反证**：把任一处换回 `role.level`、或删掉帧 / 回执里的 `totalLevel`，对应判据必须判红。
+ *
+ * #2103 补的是「传送弹窗 / 世界地图」两处漏网：它们原先直接读 `findOnlineRole()?.level`，
+ * 于是 10 转 60 级（累计 3360）在弹窗里被登月阁 121 / 601 门槛整段锁死，踩传送门却进得去。
  *
  * 只守口径与接线（关系），不锁具体等级数值 / 文案全文。
  * 用法：node client/tools/test-level-gate.cjs（找不到 tsc 时用 TSC=/path/to/tsc）
@@ -143,11 +147,13 @@ try {
     "同一份数据、两个口径结论相反（守点可区分）",
   );
 
-  console.log("— 三、接线（源码关系，五处门槛 + 两处回填）—");
+  console.log("— 三、接线（源码关系，七处门槛 + 两处回填）—");
   const bagSrc = readClient("assets/ui/core/storage/bag-service.ts");
   const helperSrc = readClient("assets/ui/core/GameHelper.ts");
   const mallSrc = readClient("assets/ui/components/dialogs/MallDialog.ts");
   const navSrc = readClient("assets/ui/components/hud/BottomNavButton.ts");
+  const teleportSrc = readClient("assets/ui/components/dialogs/MapTeleportDialog.ts");
+  const worldMapSrc = readClient("assets/ui/components/dialogs/WorldMapDialog.ts");
   const applierSrc = readClient("assets/ui/core/storage/battle-applier.ts");
   const channelSrc = readClient("assets/ui/utils/net/CombatChannel.ts");
   const textsSrc = readClient("assets/configs/texts.ts");
@@ -172,6 +178,22 @@ try {
   const navHits = navSrc.match(/openLevel > judgeLevelOf\(role\)/g) ?? [];
   check(navHits.length === 2, "底栏解锁的两处（构造 / refreshLock）都比累计等级", `命中 ${navHits.length} 处`);
   check(!/openLevel > role\.level/.test(navSrc), "底栏不再比 role.level");
+
+  // 6) 传送弹窗（#2103）：门槛按累计等级，角色未知才退回 0
+  check(/import \{ judgeLevelOf \} from "\.\.\/\.\.\/core\/level-gate"/.test(teleportSrc), "传送弹窗引入 judgeLevelOf");
+  check(/const roleLevel = role \? judgeLevelOf\(role\) : 0;/.test(teleportSrc), "传送弹窗等级门槛比累计等级");
+  check(!/findOnlineRole\(\)\?\.level/.test(teleportSrc), "传送弹窗不再读 role.level");
+
+  // 7) 世界地图（#2103）：两处判定共用 openedRoleLevel()
+  const worldHits = worldMapSrc.match(/WorldMapDialog\.openedRoleLevel\(\)/g) ?? [];
+  check(worldHits.length === 2, "世界地图两处判定（画节点 / 点节点）都走 openedRoleLevel()", `命中 ${worldHits.length} 处`);
+  check(/private static openedRoleLevel\(\): number \{[\s\S]{0,160}?judgeLevelOf\(role\)/.test(worldMapSrc), "openedRoleLevel 内部比累计等级");
+  check(!/findOnlineRole\(\)\?\.level/.test(worldMapSrc), "世界地图不再读 role.level");
+
+  // 文案点明「累计」（用户口径，#2103）：门槛判累计，提示也写累计，才对得上面板
+  const worldCfgSrc = readClient("assets/configs/worldMap.ts");
+  check(/map_teleport_locked_tip: "需要累计 \{level\} 级/.test(textsSrc), "传送弹窗锁定提示写「累计」");
+  check(/lockedTip: "需累计 \{level\} 级进入"/.test(worldCfgSrc), "世界地图锁定提示写「累计」");
 
   // 回填：帧字段 + 协议类型
   check(/if \(typeof update\.totalLevel === "number"\) role\.totalLevel = update\.totalLevel/.test(applierSrc), "权威帧把 totalLevel 照搬进缓存");
@@ -207,8 +229,14 @@ try {
   const applierNoTotal = applierSrc.replace('if (typeof update.totalLevel === "number") role.totalLevel = update.totalLevel;', "");
   check(!/role\.totalLevel = update\.totalLevel/.test(applierNoTotal), "反证：不抄回 totalLevel 会被回填判据判红");
 
+  // 5.5 弹窗（#2103）：把两处换回 findOnlineRole()?.level，对应接线判据必须判红
+  const teleportLegacy = teleportSrc.replace("const roleLevel = role ? judgeLevelOf(role) : 0;", "const roleLevel = StorageManager.findOnlineRole()?.level ?? 0;");
+  check(!/const roleLevel = role \? judgeLevelOf\(role\) : 0;/.test(teleportLegacy), "反证：传送弹窗换回当前等级会被接线判据判红");
+  const worldLegacy = worldMapSrc.replace(/private static openedRoleLevel\(\): number \{[\s\S]{0,160}?judgeLevelOf\(role\)/, "private static openedRoleLevel(): number {\n    return StorageManager.findOnlineRole()?.level ?? 0;");
+  check(!/judgeLevelOf\(role\)/.test(worldLegacy), "反证：世界地图换回当前等级会被 openedRoleLevel 判据判红");
+
   if (failures === 0) {
-    console.log("\nPASS：等级门槛一律按累计等级判（口径 / 复现修复 / 五处接线 / 服务端同源 / 反证）全部通过。");
+    console.log("\nPASS：等级门槛一律按累计等级判（口径 / 复现修复 / 七处接线 / 服务端同源 / 反证）全部通过。");
   } else {
     console.log(`\n失败 ${failures} 条`);
     process.exitCode = 1;

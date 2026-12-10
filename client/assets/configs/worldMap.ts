@@ -94,7 +94,8 @@ export const worldMapLayout = {
   /** 节点详情（点节点后显示在底部详情横条） */
   texts: {
     herePrefix: "你在",
-    lockedTip: "需 {level} 级进入",
+    /** {level} 是**累计**等级门槛（`judgeLevelOf`，#2047/#2103），不是角色当前等级 */
+    lockedTip: "需累计 {level} 级进入",
     walkTip: "沿链路步行前往",
     previewText: "本图预览",
     /** 右下角图例四项的文案（稿 27） */
