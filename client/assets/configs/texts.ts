@@ -385,8 +385,10 @@ export const uiTexts = {
   map_teleport_level: "Lv.{level}",
   /** 等级 0 = 不限 */
   map_teleport_unlimited: "不限",
-  /** 没达到等级时点按钮的提示（{map} 名称 / {level} 所需等级） */
-  map_teleport_locked_tip: "需要 {level} 级才能进入「{map}」",
+  /** 没达到等级时点按钮的提示（{map} 名称 / {level} 所需等级）
+   *  写「累计」不是措辞偏好：门槛判的就是累计等级（`judgeLevelOf`，#2047），
+   *  转生角色面板上是「10转60级[3360级]」，只说「需要 601 级」玩家对不上数（#2103） */
+  map_teleport_locked_tip: "需要累计 {level} 级才能进入「{map}」",
   /** 当前所在地图按钮内的角标（稿 35：金键 + 小字） */
   map_teleport_current_badge: "当前",
   /** 点当前图的提示（{map} 名称）：不发传送，别让玩家白跑一次 */

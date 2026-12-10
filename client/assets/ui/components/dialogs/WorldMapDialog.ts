@@ -23,6 +23,7 @@ import { toAreaPoint, worldMapLayout } from "../../../configs/worldMap";
 import { dashSegments, edgeControlPoint, sampleQuadratic } from "../../utils/layout/worldMapCurve";
 import { mapLabelOf, mapLevelLocked, maps, worldMapEdges, worldMapNodes } from "../../../configs/game-config";
 import StorageManager from "../../core/StorageManager";
+import { judgeLevelOf } from "../../core/level-gate";
 import { T } from "../../../configs/tokens";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import UiHelper from "../../helpers/UiHelper";
@@ -62,6 +63,18 @@ export default class WorldMapDialog extends BaseDialog {
   }
 
   // ── 内容构建 ──
+
+  /**
+   * 判门槛用几级（#2047/#2103）：有角色 → **累计等级**（`judgeLevelOf`），没角色 → 0
+   *
+   * 与传送弹窗同一把尺子。原先两处都直接读角色**当前等级**，转生后当前等级掉回去，
+   * 会把服务端其实放行的图在图上置灰（10 转 60 级 = 累计 3360，登月阁 2 层门槛 121）。
+   * 返回 0 交给 `mapLevelLocked` 的「角色等级未知不判」口径 —— 未知时宁可放行。
+   */
+  private static openedRoleLevel(): number {
+    const role = StorageManager.findOnlineRole();
+    return role ? judgeLevelOf(role) : 0;
+  }
 
   /**
    * 挂本体（#1572）：内容层优先来自 `ui/prefabs/dialogs/WorldMapDialog.prefab`
@@ -141,7 +154,7 @@ export default class WorldMapDialog extends BaseDialog {
    *  安全图 = 主城金点 + 光环 + 大字名，野外骨白点（Boss 朱红），名字用快照 label */
   private paintNodes(area: Node) {
     const node = worldMapLayout.node;
-    const roleLevel = StorageManager.findOnlineRole()?.level ?? 0;
+    const roleLevel = WorldMapDialog.openedRoleLevel();
     for (const entry of worldMapNodes) {
       const info = maps.get(entry.mapId);
       const mapType = info?.type ?? "";
@@ -232,7 +245,7 @@ export default class WorldMapDialog extends BaseDialog {
   private selectNode(mapId: string) {
     this.paintSelected(mapId);
     const level = maps.get(mapId)?.level ?? 0;
-    const roleLevel = StorageManager.findOnlineRole()?.level ?? 0;
+    const roleLevel = WorldMapDialog.openedRoleLevel();
     if (mapLevelLocked(level, roleLevel)) {
       this.setHere(`${mapLabelOf(mapId)} · ${worldMapLayout.texts.lockedTip.replace("{level}", String(level))}`, T.amber, "");
       return;
