@@ -22,8 +22,17 @@ export class LeaderboardEntryDto {
   @ApiProperty({ description: "职业码" })
   occupation: string;
 
-  @ApiProperty({ description: "等级" })
+  @ApiProperty({
+    description: "累计等级（= 当前等级 + 历次转生门槛和；等级榜按它排序，客户端方括号里显示它）",
+    example: 1000,
+  })
   level: number;
+
+  @ApiProperty({ description: "当前等级（转生后会掉回去；客户端显示成「N转M级」里的 M）", example: 300 })
+  currentLevel: number;
+
+  @ApiProperty({ description: "转生次数（0 = 没转过）", example: 3 })
+  reborn: number;
 
   @ApiProperty({ description: "战斗力（与客户端 combatCalc 同源）" })
   combat: number;

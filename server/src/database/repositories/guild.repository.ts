@@ -164,7 +164,8 @@ export class GuildRepository {
   /** 成员列表：帮主 → 副帮主 → 成员，同职位按入帮时间升序 */
   members(guildId: string): GuildMemberWithRoleRow[] {
     return this.db.all<GuildMemberWithRoleRow>(
-      `SELECT m.*, r.name AS role_name, r.level AS role_level, r.occupation AS role_occupation
+      `SELECT m.*, r.name AS role_name, r.level AS role_level, r.occupation AS role_occupation,
+                r.reborn AS role_reborn, r.reborn_offset AS role_reborn_offset
          FROM guild_members m
          JOIN roles r ON r.id = m.role_id
         WHERE m.guild_id = ?
@@ -201,7 +202,8 @@ export class GuildRepository {
   /** 待审批列表：按申请时间升序（先来的先处理） */
   applications(guildId: string): GuildApplicationWithRoleRow[] {
     return this.db.all<GuildApplicationWithRoleRow>(
-      `SELECT a.*, r.name AS role_name, r.level AS role_level
+      `SELECT a.*, r.name AS role_name, r.level AS role_level,
+                r.reborn AS role_reborn, r.reborn_offset AS role_reborn_offset
          FROM guild_applications a
          JOIN roles r ON r.id = a.role_id
         WHERE a.guild_id = ?

@@ -200,6 +200,8 @@ export interface RoleLeaderboardRow {
   name: string;
   occupation: string;
   level: number;
+  /** 转生次数（展示「N转M级」；排序用的是下面的累计值） */
+  reborn: number;
   /** 历次转生门槛和（#1781）：等级榜按 `level + reborn_offset` 排，转生后名次不掉 */
   reborn_offset: number;
   kills: number;
@@ -2233,6 +2235,9 @@ export interface GuildMemberWithRoleRow extends GuildMemberRow {
   role_name: string;
   role_level: number;
   role_occupation: string;
+  /** 转生次数（展示「N转M级[T级]」；累计值由 `role_reborn_offset` 现算） */
+  role_reborn: number;
+  role_reborn_offset: number;
 }
 
 /** 入帮申请一行（`guild_applications` 表；(guild_id, role_id) 主键） */
@@ -2247,6 +2252,9 @@ export interface GuildApplicationRow {
 export interface GuildApplicationWithRoleRow extends GuildApplicationRow {
   role_name: string;
   role_level: number;
+  /** 转生次数（与成员行同口径） */
+  role_reborn: number;
+  role_reborn_offset: number;
 }
 
 /** 帮会列表一行（帮会 + 人数 + 帮主名；人数用来排序与「满员」判断） */
@@ -2282,6 +2290,9 @@ export interface RoleFriendWithRoleRow extends RoleFriendRow {
   friend_name: string;
   friend_level: number;
   friend_occupation: string;
+  /** 转生次数（展示「N转M级[T级]」；累计值由 `reborn_offset` 现算，见 `common/utils/rebirth.util`） */
+  friend_reborn: number;
+  friend_reborn_offset: number;
 }
 
 /** 敌人一行（`role_enemies` 表，单向：我标我的，对方不知道也不受影响） */
@@ -2296,6 +2307,9 @@ export interface RoleEnemyWithRoleRow extends RoleEnemyRow {
   enemy_name: string;
   enemy_level: number;
   enemy_occupation: string;
+  /** 转生次数（与好友行同口径：展示「N转M级[T级]」） */
+  enemy_reborn: number;
+  enemy_reborn_offset: number;
 }
 
 //#endregion
@@ -2319,6 +2333,9 @@ export interface RoleBlockWithRoleRow extends RoleBlockRow {
   blocked_name: string;
   blocked_level: number;
   blocked_occupation: string;
+  /** 转生次数（与好友行同口径） */
+  blocked_reborn: number;
+  blocked_reborn_offset: number;
 }
 
 /** 举报一行（`role_reports` 表） */
@@ -2373,6 +2390,9 @@ export interface PartyMemberRow {
 export interface PartyMemberWithRoleRow extends PartyMemberRow {
   role_name: string | null;
   level: number | null;
+  /** 转生次数（展示「N转M级[T级]」；累计值由 `reborn_offset` 现算） */
+  reborn: number | null;
+  reborn_offset: number | null;
 }
 
 //#endregion

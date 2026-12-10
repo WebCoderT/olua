@@ -200,7 +200,7 @@ export class RoleRepository {
    */
   listForLeaderboard(zoneId: number): RoleLeaderboardRow[] {
     return this.db.all<RoleLeaderboardRow>(
-      `SELECT r.id, r.name, r.occupation, r.level, r.reborn_offset, r.kills, r.data, r.zone_id AS zone_id
+      `SELECT r.id, r.name, r.occupation, r.level, r.reborn, r.reborn_offset, r.kills, r.data, r.zone_id AS zone_id
        FROM roles r
        WHERE r.zone_id = ?`,
       [zoneId],
