@@ -34,7 +34,6 @@ export class Role implements BattleAttributes {
    */
   totalLevel: number = 1;
   /** 等级属性倍率（#1781；只乘等级曲线那一份，装备 / 战魂 / 称号 / 军衔不乘） */
-  rebirthRate: number = 1;
   /** 下一转的配置（null = 到头了 / 运营没配 → 转不了） */
   nextRebirth: RoleNextRebirth | null = null;
   /**

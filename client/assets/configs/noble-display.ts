@@ -39,7 +39,7 @@ export function nobleDisplayTextOf(role: Role): NobleDisplayText {
     progress: progressText,
     rebirth:
       role.reborn > 0
-        ? getText("noble_rebirth_line", { reborn: role.reborn, total: role.totalLevel, rate: role.rebirthRate })
+        ? getText("noble_rebirth_line", { reborn: role.reborn, total: role.totalLevel })
         : getText("noble_rebirth_none"),
     ratio: progress.ratio,
   };

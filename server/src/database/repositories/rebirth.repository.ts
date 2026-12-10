@@ -71,16 +71,16 @@ export class RebirthRepository {
 
   insert(row: RebirthRow): void {
     this.db.run(
-      `INSERT INTO rebirths (times, level_need, attr_rate, label, updated_at)
-       VALUES (?, ?, ?, ?, ?)`,
-      [row.times, row.level_need, row.attr_rate, row.label, row.updated_at],
+      `INSERT INTO rebirths (times, level_need, label, updated_at)
+       VALUES (?, ?, ?, ?)`,
+      [row.times, row.level_need, row.label, row.updated_at],
     );
   }
 
   update(row: RebirthRow): { changes: number } {
     return this.db.execute(
-      `UPDATE rebirths SET level_need = ?, attr_rate = ?, label = ?, updated_at = ? WHERE times = ?`,
-      [row.level_need, row.attr_rate, row.label, row.updated_at, row.times],
+      `UPDATE rebirths SET level_need = ?, label = ?, updated_at = ? WHERE times = ?`,
+      [row.level_need, row.label, row.updated_at, row.times],
     );
   }
 

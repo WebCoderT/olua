@@ -2466,23 +2466,24 @@ export class RolesService {
   }
 
   /**
-   * 转生（#1781）：把等级换算成「属性倍率」
+   * 转生（#1781 / #2073）：把「累计等级」变成属性
    *
-   * 规则（用户 2026-12-02 拍板）：
-   * 1. 第 N 转要求 `level >= 门槛`，转完 `等级 -= 门槛`，下限 1；
-   * 2. 次数 +1，属性倍率按新次数取（`rebirths.attr_rate`，只乘等级曲线那一份）；
-   * 3. 经验**清零**；
-   * 4. 四维点数**不回收** —— 口径从「总点数 = 等级」变成「总点数 = 累计等级」，
+   * 规则（用户 2026-12-10 拍板，#2073）：
+   * 1. 第 N 转要求**累计等级 >= 门槛**（门槛 = 60 × N），转完**当前等级回到 1 级**；
+   * 2. 累计等级基准（`reborn_offset`）= 本转门槛，所以 1 转后 1 级 = 累计 61 级；
+   * 3. 属性按**累计等级**取等级曲线（1 转 1 级 = 61 级属性），**没有转生倍率**；
+   * 4. 经验**清零**；
+   * 5. 四维点数**不回收** —— 口径从「总点数 = 等级」变成「总点数 = 累计等级」，
    *    转生不扣点、升级仍每级 +1，两边自然对上。
    *
    * ## 为什么经验必须清零
-   * 不清的话，1010 级那一档剩下的经验会套在 10 级上：`resolveLevelUp` 的 while 循环
-   * 会一次连升几百级（10 级升一级只要 1540 点，而存档里可能还躺着几千万）——
+   * 不清的话，60 级那一档剩下的经验会套在 1 级上：`resolveLevelUp` 的 while 循环
+   * 会一次连升几十级（1 级升一级只要 120 点，而存档里可能还躺着几万）——
    * 等于转生白送一次冲榜，且玩家会看到等级原地暴涨，完全不像「重新修炼」。
    *
-   * ## 为什么门槛按当前等级判、而不是累计等级
-   * 门槛是「这一世修到多少级」，所以要重练（累计等级只用于进图 / 穿戴 / 经验差这些
-   * 「你已经有多强」的判定）。两者分开，才不会出现「转生后累计 1010、立刻又能转第二次」。
+   * ## 为什么门槛按累计等级判
+   * 转生后当前等级回到 1，如果还按「当前等级」判，第 2 转要 120 级而上限只有 60 ——
+   * 永远打不开。按累计等级判，「1 转后练回 60 级」正好等于累计 120，台阶才接得上。
    *
    * ## 失败路径
    * - 20007 角色被踢下线；
@@ -2517,18 +2518,21 @@ export class RolesService {
     }
 
     const level = Math.max(1, Math.floor(Number(existing.level) || 1));
-    if (level < next.level_need) {
+    // #2073：门槛判**累计等级**（当前等级 + 最后一转的累计门槛）。第 N 转门槛 = 60 × N，
+    // 所以 1 转后 1 级 = 累计 61，练到 60 级 = 累计 120，正好够第 2 转。
+    const totalLevel = totalLevelOf(level, existing.reborn_offset);
+    if (totalLevel < next.level_need) {
       throw new BizException(
         BizCode.REBIRTH_LEVEL_NOT_ENOUGH,
-        `第 ${next.times} 转需要 ${next.level_need} 级，当前 ${level} 级`,
+        `第 ${next.times} 转需要累计 ${next.level_need} 级，当前累计 ${totalLevel} 级`,
         HttpStatus.BAD_REQUEST,
-        { need: next.level_need, level, times: next.times },
+        { need: next.level_need, level: totalLevel, times: next.times },
       );
     }
 
-    // 减完夹到 1：门槛配成 1 时 1 级角色也能转，减出来是 0 —— 等级下限是 1，
-    // 存进 0 级会让等级曲线查不到属性（`roleLevelAttributesOf` 返回 null → 面板全 0）
-    const levelAfter = Math.max(1, level - next.level_need);
+    // #2073：转生后当前等级**回到 1 级**（不再「等级 -= 门槛」），属性按累计等级取曲线值。
+    // 存进 0 级会让等级曲线查不到属性，所以下限仍是 1。
+    const levelAfter = 1;
     data.rebirths = [...history, { times: next.times, levelNeed: next.level_need }];
     // B11：列与文档两份等级一起写
     data.level = levelAfter;
@@ -2543,8 +2547,9 @@ export class RolesService {
       ...existing,
       level: levelAfter,
       reborn: reborn + 1,
-      // 累计门槛和只加这一转的门槛：历史里记的是「当时扣掉多少」，不是当前配置值
-      reborn_offset: Math.max(0, Math.floor(Number(existing.reborn_offset) || 0)) + next.level_need,
+      // #2073：门槛本身**就是累计等级**，所以这里直接覆盖成本转门槛（不再累加）：
+      // 1 转后 offset = 60（累计 61）、2 转后 offset = 120（累计 121）……
+      reborn_offset: next.level_need,
       data: JSON.stringify(data),
       revision: existing.revision + 1,
       updated_at: Date.now(),

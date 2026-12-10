@@ -96,7 +96,7 @@ export default class RoleCache {
     data: unknown;
     revision: number;
     /**
-     * 服务端**索引列**（#1781）：转生次数 / 累计等级 / 倍率 / 下一转
+     * 服务端**索引列**（#1781 / #2073）：转生次数 / 累计等级 / 下一转
      *
      * 这四项不在存档文档里（`rebirths` 数组才是真相，列是服务端算出来的索引），
      * 只挂在 `RoleDto` 的顶层 —— 不一起抄进缓存，面板上的「转生 N 次」永远是 0。
@@ -104,7 +104,6 @@ export default class RoleCache {
      */
     reborn?: number;
     totalLevel?: number;
-    rebirthRate?: number;
     nextRebirth?: RoleNextRebirth | null;
     /**
      * 累计充值额度（#1798，单位「元」）：贵族档位按它判定
@@ -124,7 +123,6 @@ export default class RoleCache {
       revision: detail.revision,
       ...(typeof detail.reborn === "number" ? { reborn: detail.reborn } : {}),
       ...(typeof detail.totalLevel === "number" ? { totalLevel: detail.totalLevel } : {}),
-      ...(typeof detail.rebirthRate === "number" ? { rebirthRate: detail.rebirthRate } : {}),
       ...(detail.nextRebirth !== undefined ? { nextRebirth: detail.nextRebirth } : {}),
       ...(typeof detail.rechargeTotal === "number" ? { rechargeTotal: detail.rechargeTotal } : {}),
     };
@@ -333,9 +331,8 @@ export default class RoleCache {
     // 军衔阶数：旧存档缺失补 0（未授衔）
     if (typeof role.rank !== "number") role.rank = 0;
     // 转生（#1781）：索引列由服务端算，这里只做「缺键兜底」—— 老档 / 老服务端不带这些键时
-    // 按「没转过」处理（倍率 1、累计等级 = 当前等级），面板显示与服务端逐值一致
+    // 按「没转过」处理（累计等级 = 当前等级），面板显示与服务端逐值一致
     if (typeof role.reborn !== "number" || !(role.reborn >= 0)) role.reborn = 0;
-    if (typeof role.rebirthRate !== "number" || !(role.rebirthRate > 0)) role.rebirthRate = 1;
     if (typeof role.totalLevel !== "number" || !(role.totalLevel > 0)) role.totalLevel = Math.max(1, role.level || 1);
     if (!role.nextRebirth || typeof role.nextRebirth !== "object") role.nextRebirth = null;
     // 成长线双槽位（#1406）：老档缺键按回落规则兜底（与服务端 role-growth-wear 同一套口径）——

@@ -17,9 +17,9 @@ export class RebirthRequestDto {
 }
 
 /**
- * 转生结果（#1781）
+ * 转生结果（#1781 / #2073）
  *
- * 继承 `RoleDto`：转生后的等级 / 转生次数 / 累计等级 / 倍率 / 下一转、以及重算过的
+ * 继承 `RoleDto`：转生后的等级 / 转生次数 / 累计等级 / 下一转、以及重算过的
  * 八项属性都在里面，客户端直接整份替换本地角色即可（与加点 / 成长线升级同一形态）。
  * 另外多带两个「这一次发生了什么」的数字，给飘字与确认框用。
  */
@@ -27,7 +27,7 @@ export class RebirthResultDto extends RoleDto {
   @ApiProperty({ description: "转生前的等级" })
   levelBefore: number;
 
-  @ApiProperty({ description: "这一转扣掉的等级（= 该转的门槛）" })
+  @ApiProperty({ description: "这一转要求的累计等级门槛（= 该转的 levelNeed）" })
   levelSpent: number;
 
   @ApiProperty({ description: "转生后剩余的等级（下限 1）" })

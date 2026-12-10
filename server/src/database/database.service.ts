@@ -154,6 +154,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 转生（#1781）：两个索引列，真相在存档 `data.rebirths`（历史流水，只增）。
     // 只在**第一次**加列时按存档回填 —— 之后这两列由转生动作维护，再跑会拿存档覆盖掉
     // 「转生那一刻写下的门槛和」，运营改过门槛之后就对不上了。
+    // 转生倍率下线（#2073）：属性改按累计等级取曲线值，`attr_rate` 不再有读者。
+    // 列在就删掉（老库有），删前把行数打出来 —— 之后要靠备份才能从这条日志反推。
+    if (this.hasTable("rebirths") && this.hasColumn("rebirths", "attr_rate")) {
+      const total = this.count("SELECT COUNT(1) AS total FROM rebirths");
+      this.logger.warn(`rebirths.attr_rate 即将删除（当前 ${total} 行配置，倍率已由累计等级取代，#2073）`);
+      this.dropColumnIfExists("rebirths", "attr_rate");
+    }
     if (this.hasTable("roles") && !this.hasColumn("roles", "reborn")) {
       this.ensureColumn("roles", "reborn", "INTEGER NOT NULL DEFAULT 0");
       this.ensureColumn("roles", "reborn_offset", "INTEGER NOT NULL DEFAULT 0");
@@ -1147,13 +1154,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         bind_on_drop INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 转生配置（#1781）：一行 = 一转。times 必须从 1 起连续，
+      -- 转生配置（#1781 / #2073）：一行 = 一转。times 必须从 1 起连续，
       -- 「第 2 转不存在」时下一转为 null = 转不了了（不跳号）。
+      -- level_need 是**累计等级**门槛（第 N 转 = 60 × N）；#2073 起没有 attr_rate 倍率列。
       -- 删行前由 service 层校验「没有玩家已经转到这个次数」—— 见 rows.ts 的 RebirthRow。
       CREATE TABLE IF NOT EXISTS rebirths (
         times      INTEGER PRIMARY KEY,
         level_need INTEGER NOT NULL DEFAULT 1,
-        attr_rate  REAL    NOT NULL DEFAULT 1,
         label      TEXT    NOT NULL DEFAULT '',
         updated_at INTEGER NOT NULL DEFAULT 0
       );
