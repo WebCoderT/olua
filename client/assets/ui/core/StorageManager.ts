@@ -81,6 +81,8 @@ export default class StorageManager {
 
   // ── 背包 ──────────────────────────────────────────────────
   static async useGood(row: number, col: number): Promise<boolean> { return BagService.useGood(row, col); }
+  /** 整格用完（右键「批量使用」，#2064）：一次请求按块用掉这一格能用的全部 */
+  static async useBagCellAll(row: number, col: number): Promise<boolean> { return BagService.useBagCellAll(row, col); }
   static async equipFromBag(row: number, col: number): Promise<boolean> { return BagService.equipFromBag(row, col); }
   static async unequipToBag(slot: Parameters<typeof BagService.unequipToBag>[0]): Promise<boolean> { return BagService.unequipToBag(slot); }
   static getWornEquipment(slot: Parameters<typeof BagService.getWornEquipment>[0]) { return BagService.getWornEquipment(slot); }

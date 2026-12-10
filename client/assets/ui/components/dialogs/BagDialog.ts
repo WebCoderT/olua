@@ -8,6 +8,7 @@ import BaseDialog from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
 import ContextMenu from "./ContextMenu";
 import { getItem } from "../../../configs/items";
+import { getGoodDisplayName } from "../../core/storage/shared";
 import type { ContextMenuAction } from "../../../configs/context-menu";
 import AutoRecycleDialog from "./AutoRecycleDialog";
 import AutoUseDialog from "./AutoUseDialog";
@@ -201,6 +202,10 @@ export default class BagDialog extends BaseDialog {
       case "use":
         void StorageManager.useGood(row, col);
         break;
+      case "useAll":
+        // 整格用完：一次请求（服务端 bagUseBatch 逐条判，用不动的留在包里）
+        void StorageManager.useBagCellAll(row, col);
+        break;
       case "equip":
         void StorageManager.equipFromBag(row, col);
         break;
@@ -222,7 +227,7 @@ export default class BagDialog extends BaseDialog {
     if (!cell) return;
     const good = getItem(cell.id);
     if (!good) return;
-    const name = (good as { name?: string }).name ?? good.id;
+    const name = getGoodDisplayName(good) || good.id || "";
     const confirm = new ConfirmDialog({
       title: kind === "discard" ? getText("bag_discard_confirm_title") : getText("bag_sell_confirm_title", { name }),
       message:

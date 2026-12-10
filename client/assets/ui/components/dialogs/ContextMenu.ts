@@ -6,6 +6,7 @@ import { buildContextMenu, CONTEXT_MENU_GEOMETRY } from "../../../configs/contex
 import type { ContextMenuAction, ContextMenuItem } from "../../../configs/context-menu";
 import type { Goods } from "../../../types/good";
 import ContextMenuBody from "./ContextMenuBody";
+import { getGoodDisplayName } from "../../core/storage/shared";
 
 /** 一次菜单展示的回调：action + 物品 + 来源格（控制器只报事件，执行语义归调用方） */
 export interface ContextMenuHandler {
@@ -42,7 +43,7 @@ export default class ContextMenu {
   };
 
   constructor(good: Goods, count: number, row: number, col: number, handler: ContextMenuHandler) {
-    this.visibleItems = buildContextMenu(good);
+    this.visibleItems = buildContextMenu(good, count);
     const mounted = ContextMenuBody.mount(this.titleOf(good), count, this.visibleItems);
     if (!mounted) throw new Error("[context-menu] ContextMenuDialog.prefab not injected: Game.scene contextMenuPrefab unbound (#2058 fail fast)");
     this.node = mounted.node;
@@ -71,9 +72,15 @@ export default class ContextMenu {
     LayerManager.addToUILayer(this.node);
   }
 
-  /** 标题文案：物品名（数量由 Body 单独写右对齐的 ×N） */
+  /**
+   * 标题文案：物品名（数量由 Body 单独写右对齐的 ×N）
+   *
+   * 走 `getGoodDisplayName`（全项目显示名的唯一出口）—— 装备要带前缀/后缀
+   * （「强化·屠龙·天级」），直接读 `label` 会丢词缀。早前写成不存在的 `name` 字段，
+   * 兜底到 `id` 的结果是菜单头上顶着 `red_packet_1` 这种 key（用户 2026-12-09 报的）。
+   */
   private titleOf(good: Goods): string {
-    return (good as { name?: string }).name ?? good.id;
+    return getGoodDisplayName(good) || good.id || "";
   }
 
   /** 菜单外按下 = 关（命中目标不在本节点及其子树内） */

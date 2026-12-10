@@ -34,6 +34,7 @@ import {
 import type { BagRecycleSelection } from "../../../configs/items";
 import { equipmentBySlot, recycleLevelBands } from "../../../configs/equipments";
 import { RoleApi } from "../../utils/net/Api";
+import { CONTEXT_MENU_USE_ALL } from "../../../configs/context-menu";
 import type { BagOp, BagOpResult, BagUseTarget } from "../../utils/net/ApiModels";
 import { withRevision } from "./with-revision";
 import RoleCache from "./role-cache";
@@ -115,14 +116,19 @@ export default class BagService {
    * @param targets 要用的格子（稀疏；`count` = 这一格最多用几件，缺省 1）
    * @returns 合计结果；无角色 / 空目标 / 请求失败（提示已由请求层弹过）返回 null
    */
-  static async useGoodsBatch(targets: BagUseTarget[]): Promise<BatchUseSummary | null> {
+  static async useGoodsBatch(
+    targets: BagUseTarget[],
+    opts: { silent?: boolean } = {},
+  ): Promise<BatchUseSummary | null> {
     const role = RoleCache.findOnlineRole();
     if (!role || targets.length === 0) return null;
     // silent：自动路径不弹错误提示。与单条 `useDrug` 的区别在这里 —— 单条有本地预检
     // （满血 / 等级出区间）挡在前面，服务端拒绝是罕见事；批量是「一批里能用的都用」，
     // 「全都用不动」（满血嗑药、等级不对口）是挂机时的常态，弹提示就是刷屏。
     const result = await withRevision(role, (revision) =>
-      RoleApi.bagUseBatch(role.id, { uses: targets, revision }, { silent: true }),
+      // 自动路径缺省 silent（一批里全用不动是常态，弹提示就是刷屏）；
+      // 手动「批量使用」显式传 false，一件都没用成时由请求层弹服务端的中文拒绝原因
+      RoleApi.bagUseBatch(role.id, { uses: targets, revision }, { silent: opts.silent ?? true }),
     );
     if (!result) return null; // 失败提示已由请求层弹过（非 silent 请求）
     // 服务端返回的就是「用完之后」的整份角色：照搬，不在本地推算
@@ -157,6 +163,36 @@ export default class BagService {
       levels: result.levelsGained,
       skipped: (result.uses ?? []).filter((item) => !item.ok).length,
     };
+  }
+
+  /**
+   * 把一格的物品一次用完（右键「批量使用」，#2064）
+   *
+   * 服务端 `bagUseBatch` 单次最多真正用掉 `CONTEXT_MENU_USE_ALL.chunk`（64）件，
+   * 所以按块循环，直到这一格清空 / 用不动 / 达到轮数上限。**逐条失败不整单回滚**：
+   * 满血、等级出区间、冷却中的留在包里（与挂机自动使用同语义）。
+   *
+   * 与 `useGood` 的分工：单条逐件提示更精确、带单件节流；批量只处理「一整格」的语义
+   * （叠一堆的红包/卷轴不必点 N 次），回包整份覆盖背包，最后只飘一条合计提示。
+   *
+   * @returns 是否至少用掉一件
+   */
+  static async useBagCellAll(row: number, col: number): Promise<boolean> {
+    let usedTotal = 0;
+    for (let round = 0; round < CONTEXT_MENU_USE_ALL.maxRounds; round += 1) {
+      const cell = RoleCache.findOnlineRole()?.bag[row]?.[col];
+      if (!cell) break; // 这一格空了 = 全部用完
+      const count = Math.max(1, Math.floor(Number((cell as { count?: number }).count) || 1));
+      const want = Math.min(count, CONTEXT_MENU_USE_ALL.chunk);
+      // 手动路径非 silent：一件都用不动时由请求层弹服务端的中文拒绝原因（与单条一致）
+      const result = await BagService.useGoodsBatch([{ row, col, count: want }], { silent: false });
+      if (!result) break; // 请求被拒（提示已弹）
+      usedTotal += result.used;
+      // 没按请求件数用满 = 这一格已经用不动了（满血 / 冷却 / 区间），别再空转
+      if (result.used < want) break;
+    }
+    if (usedTotal > 0) GameUiHelper.createTip("bag_use_all_tip", { count: usedTotal });
+    return usedTotal > 0;
   }
 
   /**

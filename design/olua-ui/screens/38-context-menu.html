@@ -59,12 +59,13 @@ body.is-discard .ctx-confirm{display:block}
 
   <!-- 菜单在 dialog 层：高于舞台薄纱，文字才不被压暗 -->
   <div class="layer layer--dialog">
-  <!-- 状态一：消耗品菜单（默认）—— 只有这件物品能做的两项 -->
+  <!-- 状态一：消耗品菜单（默认）—— 只有这件物品能做的三项；叠一堆时多出「批量使用」 -->
   <div class="ctx-menu ctx-pos ctx--bag">
     <div class="ctx-head"><b>金创药（中）</b><em>×12</em></div>
     <button class="ctx-item"><i>用</i>使用<small>一次一件</small></button>
+    <button class="ctx-item"><i>批</i>批量使用<small>整格用完</small></button>
     <button class="ctx-item ctx-item--danger"><i>弃</i>丢弃<small>需确认</small></button>
-    <div class="ctx-hint">点菜单外或按 ESC 关闭；丢弃需二次确认</div>
+    <div class="ctx-hint">点菜单外或按 ESC 关闭；批量使用不弹确认，丢弃需二次确认</div>
   </div>
 
   <!-- 状态二：装备菜单（同款组件，按类型换可用项）—— 穿戴 / 卖出 / 丢弃 -->
@@ -102,10 +103,11 @@ body.is-discard .ctx-confirm{display:block}
     <ul>
       <li><b>打开</b><span>在背包 / 仓库 / 技能等任意物品格上按右键；全局共用同一套菜单，只列这件物品能做的事</span></li>
       <li><b>关闭</b><span>点菜单外任意处或按 ESC</span></li>
-      <li><b>只显示可用项</b><span>消耗品只有「使用 / 丢弃」，装备只有「穿戴 / 卖出 / 丢弃」；不适用项不出现（不是置灰），菜单高度随行数收</span></li>
+      <li><b>只显示可用项</b><span>消耗品「使用 / 丢弃」、可叠加时多一行「批量使用」；装备只有「穿戴 / 卖出 / 丢弃」；不适用项不出现（不是置灰），菜单高度随行数收</span></li>
       <li><b>使用 / 穿戴</b><span>左键仍是快捷使用；右键菜单里的「使用」「穿戴」是两件事，按物品类型二选一出现</span></li>
+      <li><b>批量使用</b><span>一次把这一格能用的全部用掉（不弹确认，只飘一条「共使用 N 件」）；满血 / 冷却 / 等级出区间的留在包里</span></li>
       <li><b>丢弃</b><span>点「丢弃」直接弹确认框，确认才永久清除；按住物品拖出面板松手到地图仍是另一条入口</span></li>
-      <li><b>卖出</b><span>点「卖出」弹同款确认框（换绑定元宝，确认在左取消在右）</span></li>
+      <li><b>卖出</b><span>按价签决定出不出现（价签为 0 的物品没有这一项，服务端也只收有价物品）；点「卖出」弹确认框（换绑定元宝，确认在左取消在右）</span></li>
       <li><b>暂停上线项</b><span>拆分 / 锁定 / 寄售 / 交易暂无系统支撑，菜单里不出现；重开条件：分别等服务端整格拆分、锁定字段、寄售系统、面对面交易上线</span></li>
     </ul>
   </div>

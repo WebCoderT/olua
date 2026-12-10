@@ -2,13 +2,13 @@
 /**
  * 背包物品通用右键菜单 prefab 生成器（#2058 建，#2061 改为行式 + 按行数算高）
  *
- * 生成 `ui/prefabs/dialogs/ContextMenuDialog.prefab`：9 行骨架（MenuRow 实例）
+ * 生成 `ui/prefabs/dialogs/ContextMenuDialog.prefab`：10 行骨架（MenuRow 实例）
  * + 标题（物品名）/ 数量（×N）/ 底部提示，底板是 `Panel` 零件（渐变 + 1px 细线 + 圆角，
  * **不用 GlassPanel**：玻璃高光与设计稿 38 号 `.ctx-menu` 不是一回事）。
  *
- * ## 为什么烘 9 行
+ * ## 为什么烘 10 行
  *
- * 菜单项是「候选全集 9 项、每次只渲染可用项」（见 configs/context-menu.ts）。
+ * 菜单项是「候选全集 10 项、每次只渲染可用项」（见 configs/context-menu.ts）。
  * 骨架烘一份，`ContextMenuBody.apply` 按实际项数隐藏其余行、按 `contextMenuHeight()`
  * 收高度 —— 行少时菜单就矮，不留空白。行坐标公式与 Body 的 `relayout` 同一套；
  * 改几何只改 configs/context-menu.ts，本文件从这里的 G 常量算，守点会比对两者一致。
@@ -29,13 +29,14 @@ const G = {
   helpHeight: 28,
   helpGap: 8,
 };
-const ROWS = 9;
+const ROWS = 10;
 const ROW_W = G.width - G.rowInset * 2;
 const HEIGHT = G.padY * 2 + G.headHeight + ROWS * G.rowHeight + G.helpGap + G.helpHeight;
 
 /** 行初始文案（与 configs/context-menu.ts 的 CONTEXT_MENU_LABELS 同值；运行时 Body 会覆盖） */
 const ROW_META = [
   { icon: "用", label: "使用", hint: "一次一件" },
+  { icon: "批", label: "批量使用", hint: "整格用完" },
   { icon: "穿", label: "穿戴", hint: "替换旧装" },
   { icon: "卸", label: "卸下", hint: "" },
   { icon: "卖", label: "卖出", hint: "找商店" },
@@ -94,7 +95,7 @@ const count = b.text("ctx_count", root, {
   hAlign: 2, // RIGHT
 });
 
-// 9 行骨架：MenuRow 实例（透明行 + 悬停染色 + 单字图标 + 右侧小字）
+// 10 行骨架：MenuRow 实例（透明行 + 悬停染色 + 单字图标 + 右侧小字）
 const rowNodes = [];
 for (let i = 0; i < ROWS; i += 1) {
   const y = HEIGHT / 2 - G.padY - G.headHeight - G.rowHeight / 2 - i * G.rowHeight;
@@ -126,7 +127,7 @@ const help = b.text("ctx_help", root, {
   vAlign: 1,
 });
 
-// 根挂 Body：底板 / 标题 / 数量 / 9 行 / 提示
+// 根挂 Body：底板 / 标题 / 数量 / 10 行 / 提示
 b.custom(scriptType("ui/components/dialogs/ContextMenuBody.ts.meta"), root, {
   panelNode: { __id__: panel },
   titleNode: { __id__: title },

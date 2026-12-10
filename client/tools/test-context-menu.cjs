@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * 通用右键菜单守点（#2058 建，#2061 改为「只渲染可用项 + 行式菜单」）
+ * 通用右键菜单守点（#2058 建，#2061 改为「只渲染可用项 + 行式菜单」，#2064 加批量使用 / 按价签卖）
  *
  * 六路断言：
- * 1. 内容口径：只返回可用项（装备 3 项 / 其余 2 项），顺序稳定，全集 9 项仍可查；
+ * 1. 内容口径：只返回可用项（装备 3 项 / 其他物品按能否使用与有价与否），顺序稳定，全集 10 项仍可查；
  * 2. 高度公式：`contextMenuHeight(n)` 与 configs 几何一致；
  * 3. 单一来源：控制器 / 弹窗 / Body 不另写物品类型判断；
- * 4. prefab：9 行 MenuRow 实例 + Panel 底板 + 根尺寸 = 公式（生成器与配置表同源）；
- * 5. 接线：右键 → 菜单；仓库例外；Game 场景注入；卖出走服务端；
- * 6. 反证：改掉过滤 / 仓库例外 / 右键接线 / 行数上限，守点必红。
+ * 4. prefab：10 行 MenuRow 实例 + Panel 底板 + 根尺寸 = 公式（生成器与配置表同源）；
+ * 5. 接线：右键 → 菜单；仓库例外；批量使用 → bagUseBatch；标题走显示名；卖出走服务端；
+ * 6. 反证：改掉过滤 / 仓库例外 / 右键接线 / 骨架上限 / 价签判定，守点必红。
  *
  * 用法：node client/tools/test-context-menu.cjs
  */
@@ -70,7 +70,7 @@ function compileContextMenu() {
   if (!enumMatch) throw new Error("types/good.ts 里找不到 GOOD_TYPE 枚举");
   fs.writeFileSync(
     path.join(out, "types/good.ts"),
-    `${enumMatch[0]}\nexport type Goods = { id: string; name?: string; type: GOOD_TYPE };\nexport interface BagCell { id: string; count: number; bound?: boolean }\n`,
+    `${enumMatch[0]}\nexport type Goods = { id: string; label?: string; sellPirce?: number; type: GOOD_TYPE };\nexport interface BagCell { id: string; count: number; bound?: boolean }\n`,
   );
   fs.writeFileSync(path.join(out, "tsconfig.json"), JSON.stringify({
     compilerOptions: {
@@ -94,25 +94,36 @@ const {
   CONTEXT_MENU_GROUPS,
   CONTEXT_MENU_GEOMETRY: G,
   CONTEXT_MENU_RESUME_WHEN,
+  CONTEXT_MENU_USE_ALL,
   contextMenuHeight,
 } = menu;
 const GOOD_TYPE = {
   EQUIPMENT: "equipment", DRUG: "drug", MATERIAL: "material", MONEY: "money",
   SCROLL: "scroll", RETURN_STONE: "return_stone", RED_PACKET: "red_packet", OTHER: "other",
 };
-const good = (type) => ({ id: "test_good", name: "测试物品", type });
-const actions = (kind) => buildContextMenu(good(kind)).map((i) => i.action);
-const item = (kind, action) => buildContextMenu(good(kind)).find((i) => i.action === action);
+const good = (type, extra = {}) => ({ id: "test_good", label: "测试物品", sellPirce: 0, type, ...extra });
+const actions = (kind, count = 1, extra) => buildContextMenu(good(kind, extra), count).map((i) => i.action);
+const item = (kind, action, count = 1, extra) =>
+  buildContextMenu(good(kind, extra), count).find((i) => i.action === action);
 //#endregion
 
 //#region 1. 内容口径：只渲染可用项
-checkEqual(CONTEXT_MENU_ACTIONS.length, 9, "候选全集仍是 9 项（表要一眼看全）");
-checkEqual(actions(GOOD_TYPE.EQUIPMENT).join(","), "equip,sell,discard", "装备只有 穿戴/卖出/丢弃 三行");
-checkEqual(actions(GOOD_TYPE.DRUG).join(","), "use,discard", "消耗品只有 使用/丢弃 两行（不出现穿戴）");
-checkEqual(actions(GOOD_TYPE.MATERIAL).join(","), "sell,discard", "材料只有 卖出/丢弃");
-for (const kind of [GOOD_TYPE.MONEY, GOOD_TYPE.SCROLL, GOOD_TYPE.RETURN_STONE, GOOD_TYPE.RED_PACKET, GOOD_TYPE.OTHER]) {
-  checkEqual(actions(kind).join(","), "use,discard", `${kind} 只有 使用/丢弃`);
+checkEqual(CONTEXT_MENU_ACTIONS.length, 10, "候选全集 10 项（表要一眼看全）");
+// 默认价签 0、数量 1：卖出一律不出现、批量使用也不出现
+checkEqual(actions(GOOD_TYPE.EQUIPMENT, 1, { sellPirce: 120 }).join(","), "equip,sell,discard", "有价装备 = 穿戴/卖出/丢弃");
+checkEqual(actions(GOOD_TYPE.EQUIPMENT).join(","), "equip,discard", "0 价装备不出现卖出（卖出按价签）");
+checkEqual(actions(GOOD_TYPE.DRUG).join(","), "use,discard", "药品（数量 1）= 使用/丢弃");
+checkEqual(actions(GOOD_TYPE.DRUG, 5).join(","), "use,useAll,discard", "药品（数量 5）= 使用/批量使用/丢弃");
+checkEqual(actions(GOOD_TYPE.MATERIAL, 1, { sellPirce: 3 }).join(","), "sell,discard", "有价材料 = 卖出/丢弃");
+checkEqual(actions(GOOD_TYPE.MATERIAL).join(","), "discard", "0 价材料只剩丢弃");
+// 红包：用户点名口径 —— 使用 / 批量使用 / 丢弃（库里 sell_price=0，所以没有卖出）
+checkEqual(actions(GOOD_TYPE.RED_PACKET, 12).join(","), "use,useAll,discard", "红包（12 个）= 使用/批量使用/丢弃");
+for (const kind of [GOOD_TYPE.MONEY, GOOD_TYPE.SCROLL, GOOD_TYPE.RETURN_STONE, GOOD_TYPE.OTHER]) {
+  checkEqual(actions(kind).join(","), "use,discard", `${kind}（数量 1）只有 使用/丢弃`);
+  checkEqual(actions(kind, 9).join(","), "use,useAll,discard", `${kind}（数量 9）多一行 批量使用`);
 }
+// 批量使用只对可叠加物品：装备数量再多也不出现
+checkEqual(item(GOOD_TYPE.EQUIPMENT, "useAll", 9), undefined, "装备不出现批量使用（不可叠加）");
 // 未上线项一律不渲染（不是置灰）
 for (const kind of Object.values(GOOD_TYPE)) {
   for (const act of ["split", "lock", "consign", "trade", "unequip"]) {
@@ -130,12 +141,19 @@ for (const kind of Object.values(GOOD_TYPE)) {
     checkEqual(it.danger, it.action === "discard", `${kind}/${it.action} 危险档标记正确`);
   }
 }
-// 顺序稳定 = 全集顺序过滤
+// 顺序稳定 = 全集顺序的子序列（sell / useAll 还有价签与数量两道额外条件，不能直接等值比）
 for (const kind of Object.values(GOOD_TYPE)) {
-  const filtered = CONTEXT_MENU_ACTIONS.filter((a) => CONTEXT_MENU_AVAILABILITY[kind][a]);
-  checkEqual(actions(kind).join(","), filtered.join(","), `${kind} 顺序 = 全集顺序过滤`);
+  const full = CONTEXT_MENU_ACTIONS.filter((a) => CONTEXT_MENU_AVAILABILITY[kind][a]);
+  let lastIndex = -1;
+  const inOrder = actions(kind).every((a) => {
+    const i = full.indexOf(a);
+    if (i <= lastIndex) return false;
+    lastIndex = i;
+    return true;
+  });
+  check(inOrder, `${kind} 的项按全集顺序出现（无乱序/重复）`);
 }
-// 全覆盖：每种 GOOD_TYPE 的配置行必须列全 9 项
+// 全覆盖：每种 GOOD_TYPE 的配置行必须列全 10 项
 for (const kind of Object.values(GOOD_TYPE)) {
   const row = CONTEXT_MENU_AVAILABILITY[kind];
   check(!!row, `配置表覆盖 ${kind}`);
@@ -152,13 +170,20 @@ for (const action of CONTEXT_MENU_ACTIONS) {
 for (const act of ["split", "lock", "consign", "trade"]) {
   check(!!CONTEXT_MENU_RESUME_WHEN[act], `${act} 写明重开条件`);
 }
+// 批量使用 / 卖出的两条额外规则写在同一张表里（不散到控制器）
+checkEqual(CONTEXT_MENU_LABELS.useAll.label, "批量使用", "批量使用文案");
+checkEqual(CONTEXT_MENU_LABELS.useAll.icon, "批", "批量使用单字图标");
+checkEqual(CONTEXT_MENU_LABELS.useAll.hint, "整格用完", "批量使用提示");
+checkEqual(CONTEXT_MENU_USE_ALL.chunk, 64, "批量分块 = 服务端单次上限 64 件");
+check(CONTEXT_MENU_USE_ALL.maxRounds > 1, "批量使用有轮数上限（超大堆叠不无限打请求）");
 //#endregion
 
 //#region 2. 高度公式（内容驱动尺寸）
 checkEqual(contextMenuHeight(2), G.padY * 2 + G.headHeight + 2 * G.rowHeight + G.helpGap + G.helpHeight, "2 行高度 = 公式");
 checkEqual(contextMenuHeight(2), 148, "2 行菜单高 148");
 checkEqual(contextMenuHeight(3), 180, "3 行菜单高 180");
-checkEqual(contextMenuHeight(9), 372, "9 行（骨架全开）高 372");
+checkEqual(contextMenuHeight(9), 372, "9 行高 372");
+checkEqual(contextMenuHeight(10), 404, "10 行（骨架全开）高 404");
 check(contextMenuHeight(3) - contextMenuHeight(2) === G.rowHeight, "多一行正好多一个行高");
 //#endregion
 
@@ -169,9 +194,14 @@ const bodySrc = read("client/assets/ui/components/dialogs/ContextMenuBody.ts");
 const dialogSrc = read("client/assets/ui/components/dialogs/BagDialog.ts");
 check(cfgSrc.includes("CONTEXT_MENU_AVAILABILITY"), "配置表导出可用表");
 check(cfgSrc.includes("CONTEXT_MENU_ACTIONS.filter"), "配置表按可用表过滤（不渲染不可用项）");
+check(cfgSrc.includes('if (action === "sell") return Number(good.sellPirce) > 0'), "卖出按价签判定（不看类型）");
+check(cfgSrc.includes('if (action === "useAll") return count > 1'), "批量使用只在数量 > 1 时出现");
 check(controllerSrc.includes("buildContextMenu"), "控制器从配置表取内容");
 check(!controllerSrc.includes("GOOD_TYPE."), "控制器不写物品类型判断（单一来源）");
 check(!controllerSrc.includes('"equip"'), "控制器不写菜单项字面量");
+check(controllerSrc.includes("getGoodDisplayName"), "菜单标题走全项目显示名（装备带词缀）");
+check(!controllerSrc.includes("name ??"), "菜单标题不再用不存在的 name 字段兜 id");
+check(dialogSrc.includes("getGoodDisplayName"), "丢弃/卖出确认框的物品名同样走显示名");
 check(bodySrc.includes("CONTEXT_MENU_ACTIONS"), "Body 按全集长度校验骨架");
 check(!bodySrc.includes("GOOD_TYPE."), "Body 不写物品类型判断");
 check(!bodySrc.includes("ToneButton"), "Body 不再用按钮当行（改为 MenuRow）");
@@ -188,12 +218,12 @@ check(!gen.includes("addGlassPanel"), "生成器不再用玻璃面板（与设�
 check(gen.includes("showRivet: false"), "底板关掉铆钉");
 check(gen.includes("itemNodes: rowNodes.map") && gen.includes("panelNode: { __id__: panel }"), "生成器回填 Body 的节点引用");
 check(gen.includes('b.custom(scriptType("ui/components/dialogs/ContextMenuBody.ts.meta")'), "prefab 根部挂 Body 组件");
-check(bodySrc.includes("this.itemNodes.length === CONTEXT_MENU_ACTIONS.length"), "Body 校验 9 行引用齐全");
+check(bodySrc.includes("this.itemNodes.length === CONTEXT_MENU_ACTIONS.length"), "Body 校验 10 行引用齐全");
 check(bodySrc.includes("setContentSize(width, height)"), "Body 按行数收底板/根尺寸");
 
 const prefab = JSON.parse(read("client/assets/ui/prefabs/dialogs/ContextMenuDialog.prefab"));
 const nodeNames = prefab.filter((o) => o && o.__type__ === "cc.Node").map((o) => o._name);
-for (let i = 1; i <= 9; i += 1) check(nodeNames.includes(`ctx_row_${i}`), `prefab 有 ctx_row_${i}`);
+for (let i = 1; i <= 10; i += 1) check(nodeNames.includes(`ctx_row_${i}`), `prefab 有 ctx_row_${i}`);
 check(nodeNames.includes("ctx_panel"), "prefab 有底板 ctx_panel");
 check(nodeNames.includes("ctx_title") && nodeNames.includes("ctx_count") && nodeNames.includes("ctx_help"), "prefab 有标题/数量/底部提示");
 check(!nodeNames.some((n) => /^ctx_item_/.test(n || "")), "旧的按钮行 ctx_item_* 已全部换成 MenuRow 行");
@@ -213,16 +243,16 @@ const compressUuid = (uuid) => {
 const rootNode = prefab.find((o) => o && o.__type__ === "cc.Node" && o._name === "ContextMenuDialog");
 const rootUi = prefab.find((o) => o && o.__type__ === "cc.UITransform" && o.node && o.node.__id__ === prefab.indexOf(rootNode));
 checkEqual(rootUi._contentSize.width, G.width, "prefab 根宽 = 配置表 width");
-checkEqual(rootUi._contentSize.height, contextMenuHeight(9), "prefab 根高 = 9 行公式");
+checkEqual(rootUi._contentSize.height, contextMenuHeight(10), "prefab 根高 = 10 行公式");
 // 9 行必须是 MenuRow 实例（PrefabInfo.asset 指向 MenuRow.prefab）
 const menuRowAssetUuid = JSON.parse(read("client/assets/ui/prefabs/lib/MenuRow.prefab.meta")).uuid;
-const rowNodes = prefab.filter((o) => o && o.__type__ === "cc.Node" && /^ctx_row_\d$/.test(o._name || ""));
-checkEqual(rowNodes.length, 9, "恰好 9 行");
+const rowNodes = prefab.filter((o) => o && o.__type__ === "cc.Node" && /^ctx_row_\d+$/.test(o._name || ""));
+checkEqual(rowNodes.length, 10, "恰好 10 行");
 const rowAssetUuids = rowNodes.map((n) => {
   const info = n._prefab && prefab[n._prefab.__id__];
   return info && info.asset ? info.asset.__uuid__ : null;
 });
-checkEqual(rowAssetUuids.filter((u) => u === menuRowAssetUuid).length, 9, "9 行都是 MenuRow 实例");
+checkEqual(rowAssetUuids.filter((u) => u === menuRowAssetUuid).length, 10, "10 行都是 MenuRow 实例");
 // 第 2 行坐标 = 公式（Body 的 relayout 与生成器同一套）；嵌套实例的坐标在 propertyOverrides 里
 const overrideOf = (node, pathKey) => {
   const info = node._prefab && prefab[node._prefab.__id__];
@@ -234,7 +264,7 @@ const overrideOf = (node, pathKey) => {
   return ref ? prefab[ref.__id__].value : null;
 };
 const row2Pos = overrideOf(rowNodes[1], "_lpos");
-checkEqual(row2Pos && row2Pos.y, contextMenuHeight(9) / 2 - G.padY - G.headHeight - G.rowHeight / 2 - G.rowHeight, "第 2 行纵坐标 = 公式");
+checkEqual(row2Pos && row2Pos.y, contextMenuHeight(10) / 2 - G.padY - G.headHeight - G.rowHeight / 2 - G.rowHeight, "第 2 行纵坐标 = 公式");
 // 行宽 = 菜单宽 - 两侧内缩
 const rowSizes = rowNodes.map((n) => overrideOf(n, "_contentSize"));
 check(rowSizes.every((s) => s && s.width === G.width - G.rowInset * 2), "行宽 = 菜单宽 - 两侧内缩");
@@ -271,7 +301,9 @@ const depositBlock = /if \(action === "menu"\) \{[\s\S]{0,220}?isWarehouseDialog
 check(!!depositBlock, "仓库打开时右键仍直接存入仓库（唯一例外，先 return 不弹菜单）");
 check(dialogSrc.includes("new ContextMenu(good, count, row, col"), "非仓库场景右键弹菜单（带数量）");
 check(dialogSrc.includes("this.closeContextMenu()"), "关弹窗/重弹时收旧菜单");
-check(dialogSrc.includes("case \"discard\":") && dialogSrc.includes("case \"sell\":"), "丢弃/卖出走菜单回调");
+check(dialogSrc.includes('case "discard":') && dialogSrc.includes('case "sell":'), "丢弃/卖出走菜单回调");
+check(dialogSrc.includes('case "useAll":'), "批量使用走菜单回调");
+check(dialogSrc.includes("useBagCellAll"), "批量使用调数据层的整格使用（不在弹窗里写循环）");
 check(dialogSrc.includes("confirmSellOrDiscard"), "丢弃/卖出二次确认");
 const gameSrc = read("client/assets/ui/Game.ts");
 check(gameSrc.includes("ContextMenuBody.setPrefab(this.contextMenuPrefab)"), "Game.start 注入菜单 prefab");
@@ -281,9 +313,15 @@ const prefabMeta = JSON.parse(read("client/assets/ui/prefabs/dialogs/ContextMenu
 check(scene.includes(`"__uuid__": "${prefabMeta.uuid}"`), "Game.scene 的 contextMenuPrefab 指向菜单 prefab");
 const managerSrc = read("client/assets/ui/core/StorageManager.ts");
 check(managerSrc.includes("sellBagCell"), "StorageManager 暴露单格卖出");
+check(managerSrc.includes("useBagCellAll"), "StorageManager 暴露整格使用");
 const bagServiceSrc = read("client/assets/ui/core/storage/bag-service.ts");
 check(bagServiceSrc.includes("static async sellBagCell"), "单格卖出走服务端 sellGoods（价格权威在服务端）");
 check(bagServiceSrc.includes("RoleApi.sellGoods"), "卖出调用真实服务端接口");
+check(bagServiceSrc.includes("static async useBagCellAll"), "整格使用有独立入口（按块循环）");
+check(bagServiceSrc.includes("RoleApi.bagUseBatch"), "批量使用调用真实服务端批量接口（红包也在其内）");
+check(bagServiceSrc.includes("CONTEXT_MENU_USE_ALL.chunk"), "分块大小来自配置表（与服务端上限同值）");
+check(bagServiceSrc.includes("bag_use_all_tip"), "批量使用成功只飘一条合计提示");
+check(!/for \(let i = 0; i < count; i \+= 1\)/.test(bagServiceSrc), "客户端不逐件循环调单条接口（批量一次落库）");
 //#endregion
 
 //#region 6. 反证（故意改坏关键片段 → 判红；证明守点不是摆设）
@@ -295,9 +333,9 @@ neg.push(rightRule.test(gridSrc.replace('button === "right" ? "menu" : "use"', '
 const warehouseRule = (s) => /if \(action === "menu"\) \{[\s\S]{0,220}?isWarehouseDialogOpen\(\)[\s\S]{0,180}?depositToWarehouse\(row, col\);\s*return;/.test(s);
 const withoutReturn = dialogSrc.replace("depositToWarehouse(row, col);\n        return;", "depositToWarehouse(row, col);");
 neg.push(warehouseRule(withoutReturn));
-// C：过滤口径 —— 把「只返回可用项」改成返回全集后，「消耗品无穿戴」必须不再成立
-const filterRule = (s) => s.includes("CONTEXT_MENU_ACTIONS.filter((action) => availability[action])");
-neg.push(filterRule(cfgSrc.replace("CONTEXT_MENU_ACTIONS.filter((action) => availability[action])", "CONTEXT_MENU_ACTIONS")));
+// C：过滤口径 —— 去掉「不可用直接返回 false」后，消耗品穿戴会重新出现（断言必须失效）
+const filterRule = (s) => s.includes("if (!availability[action]) return false;");
+neg.push(filterRule(cfgSrc.replace("if (!availability[action]) return false;", "")));
 // D：把装备的 use 改成 true 后，装备菜单必须不再是 3 行（真模块复编验证）
 const src = read("client/assets/configs/context-menu.ts");
 const brokenSrc = src.replace(
@@ -320,10 +358,20 @@ try {
   fs.copyFileSync(path.join(ASSETS, "configs/context-menu.ts"), path.join(os.tmpdir(), "olua-context-menu-client/out/configs/context-menu.ts"));
   fs.rmSync(path.join(ROOT, brokenCfgRel), { force: true });
 }
-// E：行数上限 —— 骨架少于全集时 isComplete 的校验断言必须失效（改 9 为 8 后不匹配）
+// E：骨架上限 —— 骨架数少于全集时 isComplete 的校验断言必须失效（改 10 为 9 后不匹配）
 const skeletonRule = (s) => s.includes("this.itemNodes.length === CONTEXT_MENU_ACTIONS.length");
-neg.push(skeletonRule(bodySrc.replace("this.itemNodes.length === CONTEXT_MENU_ACTIONS.length", "this.itemNodes.length === 8")));
-check(neg.every((v) => v === false), "反证：改坏过滤/仓库例外/右键接线/骨架上限后守点判红", JSON.stringify(neg));
+neg.push(skeletonRule(bodySrc.replace("this.itemNodes.length === CONTEXT_MENU_ACTIONS.length", "this.itemNodes.length === 9")));
+// G：价签口径 —— 去掉「卖出的价签判定」后，0 价物品会重新出现卖出（断言必须失效）
+const priceRule = (s) => s.includes('if (action === "sell") return Number(good.sellPirce) > 0');
+neg.push(priceRule(cfgSrc.replace('if (action === "sell") return Number(good.sellPirce) > 0;', "")));
+// H：标题口径 —— 把显示名换回 id 后，标题断言必须失效
+const titleRule = (s) => s.includes("getGoodDisplayName(good)");
+neg.push(titleRule(controllerSrc.replace("getGoodDisplayName(good) || good.id", "good.id")));
+check(
+  neg.every((v) => v === false),
+  "反证：改坏过滤/仓库例外/右键接线/骨架上限/价签/标题后守点判红",
+  JSON.stringify(neg),
+);
 
 // F：守点反证 —— 豁免只放「摆位」，且必须只此一处
 const auditSrc = read("tools/audit-ui-prefab-only.cjs");
