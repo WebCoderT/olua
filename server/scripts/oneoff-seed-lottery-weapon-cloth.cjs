@@ -2,6 +2,10 @@
 /**
  * 一次性补数据：把 #2025 新增的武器 / 衣服 100 档加入对应抽奖池（#2027）
  *
+ * > ⚠️ 已被 #2083 取代：武器 / 衣服改成 18 档后，两池已由
+ * > `oneoff-retier-weapon-cloth-sets.ts` 整份替换成 18 条（档位顺序）。本脚本只作历史记录，
+ * > 再跑一次会把已删的 100 档 id 插回去 —— 不要重跑。
+ *
  *   cd server && node scripts/oneoff-seed-lottery-weapon-cloth.cjs                          # 干跑
  *   cd server && node scripts/oneoff-seed-lottery-weapon-cloth.cjs --apply                  # 真写库 + config_version +1
  *   node scripts/oneoff-seed-lottery-weapon-cloth.cjs --db /path/to/olua.db --apply         # 指定库
