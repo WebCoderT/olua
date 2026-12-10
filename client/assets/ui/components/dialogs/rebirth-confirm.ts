@@ -32,12 +32,12 @@ export default function openRebirthConfirm(onDone?: () => void): void {
     GameUiHelper.createTip("rebirth_closed_tip");
     return;
   }
-  if (role.level < next.levelNeed) {
-    GameUiHelper.createTip("rebirth_level_tip", { gap: next.levelNeed - role.level, need: next.levelNeed });
+  // #2073：门槛判**累计等级**，转生后当前等级固定回到 1 级
+  if (role.totalLevel < next.levelNeed) {
+    GameUiHelper.createTip("rebirth_level_tip", { gap: next.levelNeed - role.totalLevel, need: next.levelNeed });
     return;
   }
-  // 只在客户端做**显示**用的预览：真正的扣减以接口回执为准（服务端还会夹到 1 级）
-  const after = Math.max(1, role.level - next.levelNeed);
+  const after = 1;
   const confirm = new ConfirmDialog({
     title: getText("rebirth_confirm_title"),
     message: getText("rebirth_confirm_message", {
@@ -45,7 +45,6 @@ export default function openRebirthConfirm(onDone?: () => void): void {
       need: next.levelNeed,
       level: role.level,
       after,
-      rate: next.attrRate,
       reborn: role.reborn,
       total: role.totalLevel,
     }),

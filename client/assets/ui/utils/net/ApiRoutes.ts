@@ -403,9 +403,9 @@ export const ApiRoutes = {
      */
     moneyUse: (id: string) => `/roles/${encodeURIComponent(id)}/money-use`,
     /**
-     * 转生（用等级换属性倍率）（POST /roles/{id}/rebirth）
+     * 转生（累计等级换属性）（POST /roles/{id}/rebirth）
      *
-     * 第 N 转要求等级 `>=` 该转门槛（管理端「转生」页配，严格递增），转完 `等级 -= 门槛`（下限 1）、`经验清零`、次数 +1，等级属性按新倍率的 `attr_rate` 放大。
+     * 第 N 转要求**累计等级** `>=` 该转门槛（管理端「转生」页配，严格递增；第 N 转 = 60 × N），转完**当前等级回到 1 级**、`经验清零`、次数 +1，累计等级基准记成本转门槛。
      */
     rebirth: (id: string) => `/roles/${encodeURIComponent(id)}/rebirth`,
     /**

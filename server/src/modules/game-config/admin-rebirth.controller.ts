@@ -6,7 +6,7 @@ import { ApiQueryModel } from "../../common/decorators/api-query-model.decorator
 import { ApiAudience } from "../../common/decorators/audience.decorator";
 import { AuditTarget } from "../../common/decorators/audit-target.decorator";
 import { Permission } from "../../common/constants/permission";
-import { REBIRTH_RATE_MAX, REBIRTH_TIMES_MAX, REBIRTH_LEVEL_MAX, REBIRTH_LEVEL_MIN } from "../../common/constants/rebirth";
+import { REBIRTH_TIMES_MAX, REBIRTH_LEVEL_MAX, REBIRTH_LEVEL_MIN } from "../../common/constants/rebirth";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { REBIRTH_SORT, sortFieldNames } from "../../database/sort-specs";
 import { GameConfigService } from "./game-config.service";
@@ -43,8 +43,8 @@ export class AdminRebirthController {
     operationId: "adminRebirth.list",
     summary: "转生配置列表",
     description:
-      `一行 = 一转，按第几转升序。\`levelNeed\` 是这一转要求的最低等级，\`attrRate\` 是达到这一转之后` +
-      `等级属性乘几倍（1 转 = 2 就是 ×2，只乘等级曲线那一份，不含装备 / 战魂 / 称号 / 军衔）。\n\n` +
+      `一行 = 一转，按第几转升序。\`levelNeed\` 是这一转要求的**累计等级**（第 N 转 = 60 × N）：` +
+      `转生后当前等级回到 1 级、属性按累计等级取等级曲线，没有单独的倍率。\n\n` +
       `**排序**：\`sort\` 取 ${sortFieldNames(REBIRTH_SORT)}，\`order\` 取 asc / desc（默认按第几转升序）。`,
     permissions: [Permission.GAME_CONFIG_READ],
   })
@@ -63,7 +63,6 @@ export class AdminRebirthController {
       `\`times\` 不接受入参，服务端按 \`max(times) + 1\` 分配 —— 跳号会让「已经转了 N 次」的号` +
       `永远找不到下一转。\n\n` +
       `- \`levelNeed\`：${REBIRTH_LEVEL_MIN} ~ ${REBIRTH_LEVEL_MAX}，**必须高于上一转**（否则转生变成刷次数）；\n` +
-      `- \`attrRate\`：缺省 = 上一转 +1（1 转 ×2、2 转 ×3），取值 1 ~ ${REBIRTH_RATE_MAX}；\n` +
       `- \`label\`：缺省「第 N 转」；\n` +
       `- 最多 ${REBIRTH_TIMES_MAX} 转。`,
     permissions: [Permission.GAME_CONFIG_WRITE],
@@ -81,7 +80,6 @@ export class AdminRebirthController {
     description:
       "**部分更新**：只改请求体里出现的字段。\n\n" +
       "- `levelNeed`：改完要同时满足前后两侧的单调（> 上一转、< 下一转）；只影响还没转过去的玩家；\n" +
-      "- `attrRate`：**改完全服立即生效**（属性汇总读当前配置，不读历史）；\n" +
       "- `label`：展示名；\n" +
       "- `times` 不可改（路径参数就是主键）；不存在 → 404（`50159`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],

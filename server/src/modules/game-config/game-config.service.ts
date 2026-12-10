@@ -60,11 +60,7 @@ import {
   effectResourceProblem,
 } from "../../common/constants/effect";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
-import {
-  REBIRTH_TIMES_MAX,
-  defaultRebirthLabel,
-  defaultRebirthRate,
-} from "../../common/constants/rebirth";
+import { REBIRTH_TIMES_MAX, defaultRebirthLabel } from "../../common/constants/rebirth";
 import { RETURN_STONE_STACK_DEFAULT, returnStoneDraftOf } from "../../common/constants/return-stones";
 import { RED_PACKET_STACK_DEFAULT, redPacketDraftOf } from "../../common/constants/red-packets";
 import { parseNobleDiscount, serializeNobleStatusIds } from "../../common/constants/nobles";
@@ -1627,8 +1623,8 @@ export class GameConfigService {
    * max+1 进链」同一个理由（#1643）：跳号会让 `nextRebirthOf` 认的 `reborn + 1` 永远落空，
    * 那些号就再也转不了。
    *
-   * 门槛必须**严格高于上一转**：持平或更低会让「转生」变成刷次数 —— 上一转 1000、
-   * 这一转也 1000，玩家练回 1010 就能再转一次，用一次重练换一整套倍数属性。
+   * 门槛（累计等级）必须**严格高于上一转**：持平或更低会让「转生」变成刷次数 ——
+   * 上一转 60、这一转也 60，玩家练回 60 级就能再转一次，用一次重练白拿一档累计等级。
    */
   createRebirth(dto: CreateRebirthDto): RebirthDto {
     const rows = this.rebirthsRepo.listAll();
@@ -1646,8 +1642,6 @@ export class GameConfigService {
     const row: RebirthRow = {
       times,
       level_need: dto.levelNeed,
-      // 缺省 = 上一转 +1（1 转 ×2、2 转 ×3）；首次没有上一转时由 `defaultRebirthRate` 给 2
-      attr_rate: dto.attrRate ?? defaultRebirthRate(last?.attr_rate),
       label: (dto.label ?? "").trim() || defaultRebirthLabel(times),
       updated_at: Date.now(),
     };
@@ -1667,7 +1661,6 @@ export class GameConfigService {
     const next: RebirthRow = {
       ...existing,
       level_need: dto.levelNeed ?? existing.level_need,
-      attr_rate: dto.attrRate ?? existing.attr_rate,
       label: (dto.label ?? existing.label).trim() || defaultRebirthLabel(times),
       updated_at: Date.now(),
     };

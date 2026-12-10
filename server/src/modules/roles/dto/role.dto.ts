@@ -6,28 +6,24 @@ import { roleAttributeSourceOf, summarizeRoleAttributes } from "../../combat/rol
 import { decodeStoredRoleData } from "../role-data.util";
 import { normalizeBagForRead } from "../role-inventory";
 import { IsBoolean } from "class-validator";
-import { nextRebirthOf, nobleGrantOf, rebirthRateOf } from "../../../common/runtime-config-cache";
+import { nextRebirthOf, nobleGrantOf } from "../../../common/runtime-config-cache";
 import { totalLevelOf } from "../../../common/utils/rebirth.util";
 
-/** 下一转的预览（客户端弹窗显示「要多少级、转完几倍」用） */
+/** 下一转的预览（客户端弹窗显示「还差多少累计等级」用；#2073 起没有倍率） */
 export class RebirthPreviewDto {
   @ApiProperty({ description: "第几转" })
   times: number;
 
-  @ApiProperty({ description: "要求的最低等级（`>=` 达标）" })
+  @ApiProperty({ description: "要求的累计等级（`>=` 达标；转生后当前等级回到 1）" })
   levelNeed: number;
-
-  @ApiProperty({ description: "转生后的属性倍率" })
-  attrRate: number;
 
   @ApiProperty({ description: "展示名" })
   label: string;
 
-  static of(times: number, levelNeed: number, attrRate: number, label: string): RebirthPreviewDto {
+  static of(times: number, levelNeed: number, label: string): RebirthPreviewDto {
     const dto = new RebirthPreviewDto();
     dto.times = times;
     dto.levelNeed = levelNeed;
-    dto.attrRate = attrRate;
     dto.label = label;
     return dto;
   }
@@ -64,21 +60,18 @@ export class RoleSummaryDto {
   rechargeTotal: number;
 
   /**
-   * 转生（#1781）：次数 / 累计等级 / 倍率 / 下一转
+   * 转生（#1781 / #2073）：次数 / 累计等级 / 下一转
    *
-   * 四个一起下发而不是让客户端自己算：
-   * - 累计等级要「当前等级 + 历次门槛和」，门槛历史在存档里，客户端不该去拼；
-   * - 下一转的门槛与倍率在配置表里，客户端只知道当前这一份快照。
+   * 三个一起下发而不是让客户端自己算：
+   * - 累计等级要「当前等级 + 最后一转的累计门槛」，门槛历史在存档里，客户端不该去拼；
+   * - 下一转的门槛在配置表里，客户端只知道当前这一份快照。
    * 客户端的进图预检 / 穿戴预检 / 面板显示全用这几个字段，少一个就会两端判定分裂。
    */
   @ApiProperty({ description: "转生次数（0 = 没转过）" })
   reborn: number;
 
-  @ApiProperty({ description: "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）" })
+  @ApiProperty({ description: "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）" })
   totalLevel: number;
-
-  @ApiProperty({ description: "转生属性倍率（只乘等级曲线那一份；没转过 = 1）" })
-  rebirthRate: number;
 
   @ApiProperty({ description: "下一转（没配 / 已到最后一转时为 null）", type: () => RebirthPreviewDto, nullable: true })
   nextRebirth: RebirthPreviewDto | null;
@@ -112,15 +105,12 @@ export class RoleSummaryDto {
     dto.sex = row.sex;
     dto.level = row.level;
     dto.rechargeTotal = Math.max(0, Math.floor(Number(row.recharge_total) || 0));
-    // 转生四件套（#1781）：次数与门槛和读索引列（与存档同源同写点，见 rows.ts 的 RoleRow），
-    // 下一转读运行时配置。列表接口每行都要出这四个，不能为此把每行 JSON 解一遍。
+    // 转生三件套（#1781 / #2073）：次数与累计基准读索引列（与存档同源同写点，见 rows.ts 的
+    // RoleRow），下一转读运行时配置。列表接口每行都要出这三个，不能为此把每行 JSON 解一遍。
     dto.reborn = Math.max(0, Math.floor(Number(row.reborn) || 0));
     dto.totalLevel = totalLevelOf(row.level, row.reborn_offset);
-    dto.rebirthRate = rebirthRateOf(dto.reborn);
     const next = nextRebirthOf(dto.reborn);
-    dto.nextRebirth = next
-      ? RebirthPreviewDto.of(next.times, next.level_need, next.attr_rate, next.label)
-      : null;
+    dto.nextRebirth = next ? RebirthPreviewDto.of(next.times, next.level_need, next.label) : null;
     dto.online = onlineRoleId === row.id;
     dto.revision = row.revision;
     dto.createdAt = row.created_at;

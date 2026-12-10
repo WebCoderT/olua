@@ -56,15 +56,15 @@ export default class GrowthService {
   }
 
   /**
-   * 转生（#1781）：用**当前等级**换一档属性倍率
+   * 转生（#1781 / #2073）：用**累计等级**换一档属性
    *
    * 规则都在服务端（`RolesService.rebirth`），这里只做三件事：
-   * 1. 本地预检（没有下一转 / 等级不够）—— 只为即时 UX，放行了也以服务端为准；
+   * 1. 本地预检（没有下一转 / 累计等级不够）—— 只为即时 UX，放行了也以服务端为准；
    * 2. 报修订号，拿回执；
-   * 3. 把回执里的等级 / 经验 / 转生次数 / 倍率 / 累计等级照搬进本地档并刷 UI。
+   * 3. 把回执里的等级 / 经验 / 转生次数 / 累计等级照搬进本地档并刷 UI。
    *
-   * **不本地推算倍率与属性**：倍率读配置、累计等级按历史求和，两件事都在服务端；
-   * 客户端算一遍就是第二个真相（运营调一次 `attr_rate` 两边就开始打架）。
+   * **不本地推算属性**：属性按累计等级取等级曲线，口径在服务端；
+   * 客户端算一遍就是第二个真相。
    * 属性（血蓝上限 / 攻防）由服务端重算后随回执的 `data` 与随后的 roleUpdate 帧一起到。
    */
   static async rebirth(): Promise<boolean> {
@@ -75,8 +75,8 @@ export default class GrowthService {
       GameUiHelper.createTip("rebirth_closed_tip");
       return false;
     }
-    if (role.level < next.levelNeed) {
-      GameUiHelper.createTip("rebirth_level_tip", { gap: next.levelNeed - role.level, need: next.levelNeed });
+    if (role.totalLevel < next.levelNeed) {
+      GameUiHelper.createTip("rebirth_level_tip", { gap: next.levelNeed - role.totalLevel, need: next.levelNeed });
       return false;
     }
     const result = await withRevision(role, (revision) => RoleApi.rebirth(role.id, { revision }));
@@ -87,7 +87,6 @@ export default class GrowthService {
     if (typeof result.level === "number") role.level = result.level;
     if (typeof result.reborn === "number") role.reborn = result.reborn;
     if (typeof result.totalLevel === "number") role.totalLevel = result.totalLevel;
-    if (typeof result.rebirthRate === "number") role.rebirthRate = result.rebirthRate;
     role.nextRebirth = result.nextRebirth ?? null;
     if (typeof data.exp === "number") role.exp = data.exp;
     // 服务端转生后按升级惯例补满血蓝：照搬，别让血条停在旧上限
@@ -100,9 +99,9 @@ export default class GrowthService {
     // revision 已由 withRevision 壳对齐（下一次落盘不会撞乐观锁）
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
-    // 等级掉了一大截、属性整体换倍率：属性面板与角色信息弹窗都要立刻跟上
+    // 等级回到 1 级、属性按累计等级重算：属性面板与角色信息弹窗都要立刻跟上
     RoleUIManager.refreshRoleAttributes();
-    GameUiHelper.createTip("rebirth_done_tip", { label: next.label, level: role.level, rate: role.rebirthRate });
+    GameUiHelper.createTip("rebirth_done_tip", { label: next.label, level: role.level, total: role.totalLevel });
     return true;
   }
 

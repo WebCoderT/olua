@@ -1,13 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
-import {
-  REBIRTH_LABEL_MAX,
-  REBIRTH_LEVEL_MAX,
-  REBIRTH_LEVEL_MIN,
-  REBIRTH_RATE_MAX,
-  REBIRTH_RATE_MIN,
-} from "../../../common/constants/rebirth";
+import { REBIRTH_LABEL_MAX, REBIRTH_LEVEL_MAX, REBIRTH_LEVEL_MIN } from "../../../common/constants/rebirth";
 import { RebirthRow } from "../../../database/rows";
 
 /** 管理端看到的一条转生配置 */
@@ -15,11 +9,8 @@ export class RebirthDto {
   @ApiProperty({ description: "第几转（1 起连续；就是这个配置行的身份）" })
   times: number;
 
-  @ApiProperty({ description: "这一转要求的最低等级（`>=` 即达标）" })
+  @ApiProperty({ description: "这一转要求的累计等级（`当前等级 + 累计基准 >=` 即达标）" })
   levelNeed: number;
-
-  @ApiProperty({ description: "达到这一转之后的属性倍率（只乘等级曲线那一份；2 = 翻一倍）" })
-  attrRate: number;
 
   @ApiProperty({ description: "展示名（客户端弹窗标题）" })
   label: string;
@@ -31,7 +22,6 @@ export class RebirthDto {
     const dto = new RebirthDto();
     dto.times = row.times;
     dto.levelNeed = row.level_need;
-    dto.attrRate = row.attr_rate;
     dto.label = row.label;
     dto.updatedAt = row.updated_at;
     return dto;
@@ -61,25 +51,14 @@ export class RebirthPageDto extends PageMetaDto {
  */
 export class CreateRebirthDto {
   @ApiProperty({
-    description: "这一转要求的最低等级（角色等级 `>=` 它才能转）",
+    description: "这一转要求的累计等级（角色累计等级 `>=` 它才能转）",
     minimum: REBIRTH_LEVEL_MIN,
-    example: 1000,
+    example: 60,
   })
   @IsInt({ message: "门槛等级必须是整数" })
   @Min(REBIRTH_LEVEL_MIN, { message: `门槛等级至少为 ${REBIRTH_LEVEL_MIN}` })
   @Max(REBIRTH_LEVEL_MAX, { message: `门槛等级不能超过 ${REBIRTH_LEVEL_MAX}` })
   levelNeed: number;
-
-  @ApiPropertyOptional({
-    description: `属性倍率（缺省 = 上一转 +1，即 1 转 ×2 / 2 转 ×3），${REBIRTH_RATE_MIN} ~ ${REBIRTH_RATE_MAX}`,
-    minimum: REBIRTH_RATE_MIN,
-    example: 2,
-  })
-  @IsOptional()
-  @IsNumber({}, { message: "属性倍率必须是数字" })
-  @Min(REBIRTH_RATE_MIN, { message: `属性倍率至少为 ${REBIRTH_RATE_MIN}` })
-  @Max(REBIRTH_RATE_MAX, { message: `属性倍率不能超过 ${REBIRTH_RATE_MAX}` })
-  attrRate?: number;
 
   @ApiPropertyOptional({ description: "展示名（缺省「第 N 转」）", maxLength: REBIRTH_LABEL_MAX })
   @IsOptional()
@@ -102,13 +81,6 @@ export class UpdateRebirthDto {
   @Min(REBIRTH_LEVEL_MIN, { message: `门槛等级至少为 ${REBIRTH_LEVEL_MIN}` })
   @Max(REBIRTH_LEVEL_MAX, { message: `门槛等级不能超过 ${REBIRTH_LEVEL_MAX}` })
   levelNeed?: number;
-
-  @ApiPropertyOptional({ description: "属性倍率（不传则不改；改完全服立即生效）", minimum: REBIRTH_RATE_MIN })
-  @IsOptional()
-  @IsNumber({}, { message: "属性倍率必须是数字" })
-  @Min(REBIRTH_RATE_MIN, { message: `属性倍率至少为 ${REBIRTH_RATE_MIN}` })
-  @Max(REBIRTH_RATE_MAX, { message: `属性倍率不能超过 ${REBIRTH_RATE_MAX}` })
-  attrRate?: number;
 
   @ApiPropertyOptional({ description: "展示名（不传则不改）", maxLength: REBIRTH_LABEL_MAX })
   @IsOptional()

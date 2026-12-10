@@ -1598,7 +1598,7 @@
     },
     "/roles/{id}/rebirth": {
       "post": {
-        "description": "第 N 转要求等级 `>=` 该转门槛（管理端「转生」页配，严格递增），转完 `等级 -= 门槛`（下限 1）、`经验清零`、次数 +1，等级属性按新倍率的 `attr_rate` 放大。\n**只乘等级曲线那一份**：装备 / 战魂 / 称号 / 军衔不乘，四维点数也不回收（总点数口径变成累计等级）。\n转生后「累计等级」不变（= 当前等级 + 历次门槛和），进图 / 穿戴 / 商城 / 经验等级差都按它判，所以掉级只是面板数字变小，原有资格不丢。\n写完当场重算面板并按升级惯例补满血蓝，下一次 `roleUpdate` 帧带回。\n\n失败路径：50156 没有下一转（没配 / 已到最后一转）；50157 等级不够（`details` 带 need / level / times）；20006 修订号对不上；20007 角色被踢下线。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "description": "第 N 转要求**累计等级** `>=` 该转门槛（管理端「转生」页配，严格递增；第 N 转 = 60 × N），转完**当前等级回到 1 级**、`经验清零`、次数 +1，累计等级基准记成本转门槛。\n属性按**累计等级**取等级曲线（1 转 1 级 = 61 级属性），没有单独的转生倍率；四维点数不回收（总点数口径 = 累计等级）。\n转生后「累计等级」只涨不跌（= 当前等级 + 最后一转门槛），进图 / 穿戴 / 商城 / 经验等级差都按它判，所以掉级只是面板数字变小，原有资格不丢。\n写完当场重算面板并按升级惯例补满血蓝，下一次 `roleUpdate` 帧带回。\n\n失败路径：50156 没有下一转（没配 / 已到最后一转）；50157 等级不够（`details` 带 need / level / times）；20006 修订号对不上；20007 角色被踢下线。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
         "operationId": "role.rebirth",
         "parameters": [
           {
@@ -1649,7 +1649,7 @@
             "player": []
           }
         ],
-        "summary": "转生（用等级换属性倍率）",
+        "summary": "转生（累计等级换属性）",
         "tags": [
           "客户端"
         ],
@@ -11553,7 +11553,7 @@
     },
     "/admin/rebirths": {
       "get": {
-        "description": "一行 = 一转，按第几转升序。`levelNeed` 是这一转要求的最低等级，`attrRate` 是达到这一转之后等级属性乘几倍（1 转 = 2 就是 ×2，只乘等级曲线那一份，不含装备 / 战魂 / 称号 / 军衔）。\n\n**排序**：`sort` 取 `times` / `levelNeed` / `attrRate` / `label` / `updatedAt`，`order` 取 asc / desc（默认按第几转升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "一行 = 一转，按第几转升序。`levelNeed` 是这一转要求的**累计等级**（第 N 转 = 60 × N）：转生后当前等级回到 1 级、属性按累计等级取等级曲线，没有单独的倍率。\n\n**排序**：`sort` 取 `times` / `levelNeed` / `label` / `updatedAt`，`order` 取 asc / desc（默认按第几转升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminRebirth.list",
         "parameters": [
           {
@@ -11660,7 +11660,7 @@
         }
       },
       "post": {
-        "description": "`times` 不接受入参，服务端按 `max(times) + 1` 分配 —— 跳号会让「已经转了 N 次」的号永远找不到下一转。\n\n- `levelNeed`：1 ~ 10000000，**必须高于上一转**（否则转生变成刷次数）；\n- `attrRate`：缺省 = 上一转 +1（1 转 ×2、2 转 ×3），取值 1 ~ 1000；\n- `label`：缺省「第 N 转」；\n- 最多 100 转。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`times` 不接受入参，服务端按 `max(times) + 1` 分配 —— 跳号会让「已经转了 N 次」的号永远找不到下一转。\n\n- `levelNeed`：1 ~ 10000000，**必须高于上一转**（否则转生变成刷次数）；\n- `label`：缺省「第 N 转」；\n- 最多 100 转。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminRebirth.create",
         "parameters": [],
         "requestBody": {
@@ -11717,7 +11717,7 @@
     },
     "/admin/rebirths/{times}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `levelNeed`：改完要同时满足前后两侧的单调（> 上一转、< 下一转）；只影响还没转过去的玩家；\n- `attrRate`：**改完全服立即生效**（属性汇总读当前配置，不读历史）；\n- `label`：展示名；\n- `times` 不可改（路径参数就是主键）；不存在 → 404（`50159`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `levelNeed`：改完要同时满足前后两侧的单调（> 上一转、< 下一转）；只影响还没转过去的玩家；\n- `label`：展示名；\n- `times` 不可改（路径参数就是主键）；不存在 → 404（`50159`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminRebirth.update",
         "parameters": [
           {
@@ -23652,11 +23652,7 @@
           },
           "levelNeed": {
             "type": "number",
-            "description": "要求的最低等级（`>=` 达标）"
-          },
-          "attrRate": {
-            "type": "number",
-            "description": "转生后的属性倍率"
+            "description": "要求的累计等级（`>=` 达标；转生后当前等级回到 1）"
           },
           "label": {
             "type": "string",
@@ -23666,7 +23662,6 @@
         "required": [
           "times",
           "levelNeed",
-          "attrRate",
           "label"
         ]
       },
@@ -23712,11 +23707,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -23756,7 +23747,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -23806,11 +23796,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -23855,7 +23841,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -23951,11 +23936,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -24012,7 +23993,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -24134,11 +24114,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -24207,7 +24183,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -24514,11 +24489,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -24578,7 +24549,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -24673,11 +24643,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -24734,7 +24700,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -24817,11 +24782,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -24882,7 +24843,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -24966,11 +24926,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -25035,7 +24991,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -25120,11 +25075,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -25189,7 +25140,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -25274,11 +25224,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -25343,7 +25289,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -25484,11 +25429,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -25560,7 +25501,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -25668,11 +25608,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -25745,7 +25681,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -25853,11 +25788,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -25926,7 +25857,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -26032,11 +25962,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -26075,7 +26001,7 @@
           },
           "levelSpent": {
             "type": "number",
-            "description": "这一转扣掉的等级（= 该转的门槛）"
+            "description": "这一转要求的累计等级门槛（= 该转的 levelNeed）"
           },
           "levelAfter": {
             "type": "number",
@@ -26093,7 +26019,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -26285,11 +26210,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -26350,7 +26271,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -26490,11 +26410,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -26548,7 +26464,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -27329,11 +27244,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -27387,7 +27298,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -27630,11 +27540,7 @@
           },
           "totalLevel": {
             "type": "number",
-            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
-          },
-          "rebirthRate": {
-            "type": "number",
-            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
           },
           "nextRebirth": {
             "description": "下一转（没配 / 已到最后一转时为 null）",
@@ -27696,7 +27602,6 @@
           "rechargeTotal",
           "reborn",
           "totalLevel",
-          "rebirthRate",
           "nextRebirth",
           "online",
           "revision",
@@ -34543,11 +34448,7 @@
           },
           "levelNeed": {
             "type": "number",
-            "description": "这一转要求的最低等级（`>=` 即达标）"
-          },
-          "attrRate": {
-            "type": "number",
-            "description": "达到这一转之后的属性倍率（只乘等级曲线那一份；2 = 翻一倍）"
+            "description": "这一转要求的累计等级（`当前等级 + 累计基准 >=` 即达标）"
           },
           "label": {
             "type": "string",
@@ -34561,7 +34462,6 @@
         "required": [
           "times",
           "levelNeed",
-          "attrRate",
           "label",
           "updatedAt"
         ]
@@ -34604,15 +34504,9 @@
         "properties": {
           "levelNeed": {
             "type": "number",
-            "description": "这一转要求的最低等级（角色等级 `>=` 它才能转）",
+            "description": "这一转要求的累计等级（角色累计等级 `>=` 它才能转）",
             "minimum": 1,
-            "example": 1000
-          },
-          "attrRate": {
-            "type": "number",
-            "description": "属性倍率（缺省 = 上一转 +1，即 1 转 ×2 / 2 转 ×3），1 ~ 1000",
-            "minimum": 1,
-            "example": 2
+            "example": 60
           },
           "label": {
             "type": "string",
@@ -34630,11 +34524,6 @@
           "levelNeed": {
             "type": "number",
             "description": "门槛等级（不传则不改）",
-            "minimum": 1
-          },
-          "attrRate": {
-            "type": "number",
-            "description": "属性倍率（不传则不改；改完全服立即生效）",
             "minimum": 1
           },
           "label": {
