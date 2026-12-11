@@ -366,8 +366,10 @@ export class CombatSettlementService {
         : [0, 0],
       defIgnore: readNumber(skill, "defIgnore"),
       crit: critProfileOf(attackerSummary, skill),
-      // 等级压制只看双方等级：对人也是「越 20 级打不动」，与打怪同一口径
-      suppression: suppressionOf(role.level, targetRole.level),
+      // 等级压制只看双方等级：对人也是「越 20 级打不动」，与打怪同一口径。
+      // **两边都用累计等级**（#2123）：转生后当前等级归 1，实力仍是 `totalLevel` ——
+      // 拿当前等级做压制等于把转生玩家当新人（越 20 级伤害恒 0，而 AOE 那条路又是对的）
+      suppression: suppressionOf(role.totalLevel, targetRole.totalLevel),
     });
 
     // 落账：血量的权威链就是 `applyMonsterHit`（语义是「受伤」，死亡清 buff 也在里面）
@@ -963,8 +965,10 @@ export class CombatSettlementService {
       defenseRange: monsterDefenseRange(stats, coefficient.baseType),
       defIgnore: readNumber(skill, "defIgnore"),
       crit: critProfileOf(summary, skill),
-      // 等级压制（#826 第三批）：单体只算这一只，与区域路径的逐只算法是同一个函数
-      suppression: suppressionOf(role.level, stats.level),
+      // 等级压制（#826 第三批）：单体只算这一只，与区域路径的逐只算法是同一个函数。
+      // **攻击者侧用累计等级**（#2123）：四条伤害路径共用一把尺子 ——
+      // 转生玩家被当成「当前等级 1 级」会让单体打怪恒 0 伤，而 AOE 打同一只怪正常
+      suppression: suppressionOf(role.totalLevel, stats.level),
     });
 
     // 扣血与世界状态（血量 / 死亡判定都在世界服务里，这里只拿结果演）
