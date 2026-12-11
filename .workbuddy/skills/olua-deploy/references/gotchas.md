@@ -111,3 +111,21 @@ ssh -i <key> <user>@<host> "docker exec <容器名> nginx -t && docker exec <容
 
 先 `-t` 再 `-s reload`：语法错的话 reload 会把站点一起带崩。
 用完整发布脚本（`git archive` + `compose up -d --build`）重发一遍会白白重建镜像，没必要。
+
+## 15. `--game` rsync 完线上仍旧内容：nginx `open_file_cache` 没失效
+
+**现象**：`deploy.sh --game` 报告 4637 个文件已传，服务器上 `/opt/olua/game/index.html` 与容器内
+`/usr/share/nginx/html/index.html` 都是新内容（`grep` 能查到新标记），但 `curl http://host:8080/`
+与 `https://game.yimw.cn/` 仍返回旧内容，`Last-Modified` 停在旧时间。
+
+**原理**：`deploy/nginx-game.conf` 开了 `open_file_cache max=200000 inactive=60s; open_file_cache_valid 60s`。
+而 `--game` 收尾只跑 `docker compose --profile game up -d game` —— 容器本来就在跑，compose 不重建进程，
+nginx 继续用缓存里的**旧文件描述符**，磁盘文件换了它也读不到。
+
+**正确做法**：rsync 之后显式 reload（容器保留、数据不动、秒级生效）：
+```bash
+docker exec olua-game-1 nginx -s reload
+```
+或在需要重建容器时 `docker compose --profile game up -d --force-recreate game`。
+注意：**只 `up -d` 不算更新**；判据是在服务器本机 `curl` 内容（不是只看 200 状态码），
+再验公网域名。改 `deploy.sh --game` 把这条固化进去属于改发布脚本，走 issue + PR + 门禁。
