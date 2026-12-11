@@ -1,7 +1,6 @@
 import { instantiate, isValid, Node, Prefab } from "cc";
 import { selectIndicator } from "../../../configs/game-config";
-import MonsterManager from "../../core/MonsterManager";
-import OtherPlayerManager from "../../core/OtherPlayerManager";
+import { isSelectableTargetAlive } from "../../core/target-validity";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import MonsterSelectIndicatorView from "./MonsterSelectIndicatorView";
@@ -82,11 +81,9 @@ export default class MonsterSelectIndicator extends Node {
     // 那一帧若正好有新目标接管选中，旧光圈就会失去引用被永久留在场上（见 core/RoleUIManager.selectMonster）
     if (!this.target || !isValid(this.target)) return false;
     // 目标可以是怪物，也可以是远端玩家（#2119 PVP：点人选中与点怪同一套口径）。
-    // 玩家节点没有怪物数据，`getMonsterData` 恒 null —— 只认怪物数据会让「点中人」的光圈
-    // 下一帧就被销毁（表现为点人没有选中光圈、点怪正常）。所以玩家回落「节点存活」判据。
-    const monster = MonsterManager.getMonsterData(this.target);
-    const alive = monster ? monster.hp > 0 : OtherPlayerManager.isAliveNode(this.target);
-    if (!alive) return false;
+    // 存活判据走 `ui/core/target-validity` 的唯一出口（#2131）：玩家节点没有怪物数据，
+    // 只认怪物数据会让「点中人」的光圈下一帧就被销毁（表现为点人没有选中光圈、点怪正常）。
+    if (!isSelectableTargetAlive(this.target)) return false;
     const position = this.target.getWorldPosition();
     this.setWorldPosition(position.x + selectIndicator.offset.x, position.y + selectIndicator.offset.y, position.z);
     return true;

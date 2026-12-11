@@ -41,8 +41,13 @@ export function roleLevelText(parts: RoleLevelParts): string {
   return getText("role_level_display", { reborn, level, total });
 }
 
-/** 非负整数（脏值一律按 0：`undefined` / NaN / 负数 / 小数） */
-function nonNegativeInt(value: unknown): number {
+/**
+ * 非负整数（脏值一律按 0：`undefined` / NaN / 负数 / 小数）
+ *
+ * #2131 起对外开放：远端玩家视图（`OtherPlayerManager`）归一互见帧的等级三件套时也要
+ * 同一套夹值规则 —— 面板显示串和视图字段不许各夹各的（否则 `NaN 转` 只会出现在其中一处）。
+ */
+export function nonNegativeInt(value: unknown): number {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }

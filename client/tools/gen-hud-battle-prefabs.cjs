@@ -26,8 +26,10 @@ const MONSTER = {
   position: { x: 0, y: 484 },
   w: 276,
   h: 80,
-  name: { x: 14, y: 22, w: 150, h: 18, fontSize: 14 },
-  level: { x: 112, y: 22, w: 60, h: 14, fontSize: 10 },
+  name: { x: 14, y: 22, w: 120, h: 18, fontSize: 14 },
+  // 等级位（#2131）：点人选中后显示的是玩家等级（`0转15级[15级]`），比怪物的「15 级」长得多 ——
+  // 加宽到 84 并改 SHRINK（超宽自动缩字号），CLAMP 会把后半句`[累计]`直接裁掉
+  level: { x: 96, y: 22, w: 84, h: 14, fontSize: 10, overflow: 2 },
   hpBar: { x: 34, y: 2, w: 190, h: 14 },
   hpText: { x: 34, y: 2, w: 120, h: 12, fontSize: 10 },
   avatar: { x: -104, y: 0, w: 56, h: 64 },
@@ -86,6 +88,8 @@ function buildMonsterInfoPanel() {
     text: "1 级",
     fontSize: MONSTER.level.fontSize,
     color: T.ember[4],
+    // 玩家等级串（`3转300级[1000级]`）比怪物长 —— SHRINK 让超宽时自动缩字号，不裁字
+    overflow: MONSTER.level.overflow,
   });
   // 血条槽：只有尺寸，矢量条由视图组件 onLoad 现画（Graphics 指令不进 prefab）
   const hpBar = b.group("MonsterHpBar", root, { x: MONSTER.hpBar.x, y: MONSTER.hpBar.y, w: MONSTER.hpBar.w, h: MONSTER.hpBar.h });

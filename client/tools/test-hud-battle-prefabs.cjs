@@ -118,6 +118,11 @@ try {
   check("MonsterInfoPanel：血条槽只有 UITransform（Graphics 现画，不烘进 prefab）", Boolean(info.compOf(infoHpBar, "cc.UITransform")) && !info.compOf(infoHpBar, "cc.Graphics"));
   check("MonsterInfoPanel：血条槽 190×14（文字盖在条内不裁字）", info.sizeOf(infoHpBar)?.width === 190 && info.sizeOf(infoHpBar)?.height === 14);
   check("MonsterInfoPanel：名称左对齐（0 = LEFT）", info.compOf(infoName, "cc.Label")?._horizontalAlign === 0);
+  // 等级位要同时装得下怪物「15 级」与玩家「3转300级[1000级]」（#2131）：
+  // CLAMP 会把玩家串的后半句 `[累计]` 直接裁掉，只有 SHRINK 才是「超宽缩字号」
+  const infoLevelLabel = info.compOf(infoLevel, "cc.Label");
+  check("MonsterInfoPanel：等级位 SHRINK（2 = 超宽自动缩字号，不裁字）", infoLevelLabel?._overflow === 2);
+  check("MonsterInfoPanel：等级位加宽到 84（玩家等级串放得下）", (info.sizeOf(infoLevel)?.width ?? 0) >= 84);
   // 头像框几何/描边色在 prefab，帧随怪物变 → 贴图槽是空 Sprite（运行时只换 spriteFrame）
   check("MonsterInfoPanel：头像框 56×64", info.sizeOf(infoAvatarFrame)?.width === 56 && info.sizeOf(infoAvatarFrame)?.height === 64);
   check("MonsterInfoPanel：头像贴图槽是空 Sprite（CUSTOM，帧运行时换）", Boolean(info.compOf(infoAvatarPic, "cc.Sprite")) && info.compOf(infoAvatarPic, "cc.Sprite")?._spriteFrame === null && info.compOf(infoAvatarPic, "cc.Sprite")?._sizeMode === 0);

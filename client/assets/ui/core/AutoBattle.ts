@@ -10,8 +10,8 @@ import { getWorldColliderRect } from "../utils/physics/MoveBlocking";
 import PathGrid, { type PolyPoint } from "../utils/map/PathGrid";
 import GameUiHelper from "../helpers/GameUiHelper";
 import MonsterManager from "./MonsterManager";
-import OtherPlayerManager from "./OtherPlayerManager";
 import SkillManager from "./SkillManager";
+import { isSelectableTargetAlive } from "./target-validity";
 import CombatChannel from "../utils/net/CombatChannel";
 
 /**
@@ -395,14 +395,14 @@ export default class AutoBattle {
     this.pendingPathSeq = 0;
   }
 
-  /** 目标是否仍可打（节点存活且在场上：怪物看血量，玩家看血量与倒地标记 —— #2119） */
+  /**
+   * 目标是否仍可打（节点存活且在场上）
+   * 判据与选中状态、光圈、信息面板共用一处（`ui/core/target-validity`）：怪物看血量、
+   * 远端玩家看互见视图存活。只认怪物数据的话，点人之后的「快速攻击 / 走位到射程」
+   * 会被当成目标已死，第一帧就放弃（#2119）。
+   */
   private static isTargetAlive(target: Node | null): boolean {
-    if (!target || !isValid(target)) return false;
-    const monster = MonsterManager.getMonsterData(target);
-    if (monster) return monster.hp > 0;
-    // 玩家目标：点人之后「快速攻击 / 走位到射程」走的也是这条判据 —— 只认怪物的话，
-    // 选中人会被当成目标已死，第一帧就放弃
-    return OtherPlayerManager.isAliveNode(target);
+    return isSelectableTargetAlive(target);
   }
 
   /** 自动选取目标：以「最近」为唯一标准（被拉黑的跳过） */

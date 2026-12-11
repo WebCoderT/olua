@@ -967,11 +967,11 @@ export class Game extends Component {
     };
     screen.on("window-resize", realignCamera);
     this.offWindowResize = () => screen.off("window-resize", realignCamera);
-    /** 怪物信息面板创建器（选中怪物时才动态创建，取消选中即销毁） */
+    /** 目标信息面板创建器（选中怪物 / 远端玩家时动态创建，取消选中即销毁） */
     RoleUIManager.setMonsterInfoFactory((target) => {
-      // 玩家目标没有怪物数值面板（#2119 PVP）：面板读的是 monsters 表，人是空的 ——
-      // 直接把「不建」告诉上层，只留脚下光圈（选中反馈不丢）
-      if (!MonsterManager.getMonsterData(target)) return null;
+      // 面板自己分流：怪物读 `MonsterManager` 的实例数据，远端玩家读互见视图（#2131）——
+      // 以前这里对玩家直接 return null（面板读的是 monsters 表、人是空的），
+      // 结果是点人只有光圈没有面板；现在面板两种目标都认（玩家等级 / 血量来自互见帧）
       const monsterInfoPanel = new MonsterInfoPanel(target);
       LayerManager.addToUILayer(monsterInfoPanel);
       return monsterInfoPanel;
