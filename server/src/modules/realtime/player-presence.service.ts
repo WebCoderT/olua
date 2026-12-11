@@ -285,6 +285,11 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
 
   onApplicationBootstrap(): void {
     this.broadcastTimer = setInterval(() => this.broadcast(), this.broadcastMs()).unref();
+    // 状态集合变了 → 把该角色的外观快照打成过期（#2133）：挂 buff / 死亡清空都在
+    // `RoleStatusService` 的写入口发事件，下一拍广播重读一次 `st` 就能随增量发出去 ——
+    // 不接这条的话，别人要等 `playerAppearanceRefreshMs`（默认 5 秒）才看得见身上特效，
+    // 短 buff 更是在两次懒刷新之间整个被跳过
+    this.roleStatuses.onChanged = (roleId) => this.invalidateAppearanceOfRole(roleId);
     this.logger.log(`玩家互见已启动（广播 ${this.broadcastMs()}ms / 位置超时 ${this.posStaleMs()}ms）`);
   }
 
@@ -435,21 +440,31 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
     // 帮会（#389）搭同一趟车：入帮 / 退帮 / 被踢都走 HTTP 存档，实时进程不会被告知，
     // 而「同帮的人名字是蓝的」判定要靠他这一份 guildId —— 不刷新就永远停在他首见时的帮会。
     if (existed.updatedAt - existed.appearanceAt > this.appearanceRefreshMs()) {
-      const role = this.roles.online(accountId);
-      existed.appearance = this.readAppearance(role, role?.id ?? existed.roleId);
-      const summary = role ? summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data)) : null;
-      existed.maxHp = summary && summary.maxHp > 0 ? summary.maxHp : Math.max(1, existed.hp);
-      // 等级（#2131）搭同一趟车：升级 / 转生都会改它，而它只在首见时算过一次 ——
-      // 不同步的话「别人看你还是 20 级」（点人面板显示的就是旧等级）
-      const levels = this.levelOfRole(role);
-      existed.reborn = levels.reborn;
-      existed.level = levels.level;
-      existed.totalLevel = levels.totalLevel;
-      const guild = this.readGuild(role?.id ?? existed.roleId);
-      existed.guildId = guild.guildId;
-      existed.guildName = guild.guildName;
-      existed.appearanceAt = existed.updatedAt;
+      this.refreshAppearance(accountId, existed);
     }
+  }
+
+  /**
+   * 重读一个在场条目的外显快照（外观 + 血条分母 + 等级 + 帮会）
+   *
+   * 两处调用：`updatePosition` 的 5 秒懒刷新，以及 `broadcast` 里「状态变化打过失效标记」
+   * 的那一拍（#2133）—— 后者让挂 buff / 死亡清空在 100ms 量级就同步出去。
+   */
+  private refreshAppearance(accountId: string, entry: PresenceEntry): void {
+    const role = this.roles.online(accountId);
+    entry.appearance = this.readAppearance(role, role?.id ?? entry.roleId);
+    const summary = role ? summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data)) : null;
+    entry.maxHp = summary && summary.maxHp > 0 ? summary.maxHp : Math.max(1, entry.hp);
+    // 等级（#2131）搭同一趟车：升级 / 转生都会改它，而它只在首见时算过一次 ——
+    // 不同步的话「别人看你还是 20 级」（点人面板显示的就是旧等级）
+    const levels = this.levelOfRole(role);
+    entry.reborn = levels.reborn;
+    entry.level = levels.level;
+    entry.totalLevel = levels.totalLevel;
+    const guild = this.readGuild(role?.id ?? entry.roleId);
+    entry.guildId = guild.guildId;
+    entry.guildName = guild.guildName;
+    entry.appearanceAt = entry.updatedAt;
   }
 
   /**
@@ -844,6 +859,10 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
         this.queueLeave(entryRoomKey(entry), accountId);
         continue;
       }
+      // 状态变化事件打进来的失效标记（#2133）：这一拍就重读外显 —— 不等下一次 pos 帧的
+      // 5 秒懒刷新。挂 buff / 死亡清空要在这个量级（一拍 ≤100ms）被别人看到，
+      // 不然 600 秒的盾迟 5 秒还行、5 秒以内的短 buff 直接整个被跳过
+      if (entry.appearanceAt === Number.NEGATIVE_INFINITY) this.refreshAppearance(accountId, entry);
       // 走站去抖（#1981）：原始值连续 2 拍与对外值不同才翻转 —— 边界帧的抖动播不出来
       if (entry.moving !== entry.movingOut) {
         entry.movingStreak += 1;
@@ -1065,6 +1084,23 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
   entryOf(accountId: string): RealtimePlayerEntry | null {
     const entry = this.entries.get(accountId);
     return entry ? this.toEntry(accountId, entry) : null;
+  }
+
+  /**
+   * 这个角色的外观快照过期了，下一拍广播重读（#2133）
+   *
+   * 外观（含 `st`）平时按 `playerAppearanceRefreshMs` 懒刷新 —— 挂状态不改角色行，
+   * 5 秒的延迟对「盾亮起来」这种即时反馈太慢。状态层的写入口会调到这里，把
+   * `appearanceAt` 打到很久以前，`updatePosition` 里那条懒刷新判据下一拍必然命中。
+   *
+   * 只打标记、不直接读库：读库 + 广播留在原来的节拍上（同一拍里多次挂状态只读一次）。
+   * 条目不在这张表（没报过位置 / 已离场）就是空操作。
+   */
+  invalidateAppearanceOfRole(roleId: string): void {
+    if (!roleId) return;
+    for (const entry of this.entries.values()) {
+      if (entry.roleId === roleId) entry.appearanceAt = Number.NEGATIVE_INFINITY;
+    }
   }
 
   /**

@@ -44,6 +44,13 @@ seedGrowthFixture(DB_PATH_FILE, { maxLevel: 200 });
       `INSERT INTO nobles (id, label, description, icon, threshold, status_ids, discount, title_id, effect_id, updated_at)
        VALUES (1, '爵士', '', '', 100, '[]', 0, 0, 9101, 0)`,
     ).run();
+    // 状态夹具（#2133）：状态集合一变就要立刻进互见帧，与 5 秒外观懒刷新无关。
+    // duration 给长值（600 / 300 秒）—— 断言只关心「挂上 / 清空」，不赌到期时刻。
+    db.prepare(
+      `INSERT INTO statuses (id, owner, label, icon, duration, source, description, updated_at, control_flags, levels, effect_id)
+       VALUES ('2002', 'role', '金刚护体', '', 600, 'skill', '', 0, '{}', '[]', 0),
+              ('2003', 'role', '嗜血狂暴', '', 300, 'skill', '', 0, '{}', '[]', 0)`,
+    ).run();
   } finally {
     db.close();
   }
@@ -55,6 +62,7 @@ const { AllExceptionsFilter } = require("../dist/common/filters/all-exceptions.f
 const { httpValidationPipe } = require("../dist/common/validation/validation-pipe.factory");
 const { TransformInterceptor } = require("../dist/common/interceptors/transform.interceptor");
 const { RolesService } = require("../dist/modules/roles/roles.service");
+const { RoleStatusService } = require("../dist/modules/roles/role-status.service");
 const { PlayerPresenceService } = require("../dist/modules/realtime/player-presence.service");
 
 const MAP_ID = "920";
@@ -271,7 +279,60 @@ function patchRoleData(roleId, patch) {
     check(tsRows.every((row) => row.t - row.ts <= 500), "ts 与广播时刻的差不超过一拍余量（戳的是上报时刻）", JSON.stringify(tsRows.slice(0, 3)));
     presence.onBroadcast = null;
 
-    group("六、权威边界的源码守点");
+    group("六、状态变化即时同步（#2133）：挂 buff / 清空都在一拍内进互见帧");
+
+    // 这一节故意**不**在每个断言窗口里上报位置：要证明的是「状态事件自己会让互见重读外显」，
+    // 而不是「下一帧 pos 顺手做了 5 秒懒刷新」。最后一个窗口离最近一次上报 < 2.5 秒
+    // （位置超时 3 秒），条目不会被当成掉线清掉。
+    const statusService = app.get(RoleStatusService);
+    presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x + 22, SPOT.y, 100, false);
+    entry = presence.entryOf(accountId);
+    check(entry && Array.isArray(entry.ap.st) && entry.ap.st.length === 0, "基线：条目 st 为空", entry && JSON.stringify(entry.ap.st));
+
+    frames.length = 0;
+    presence.onBroadcast = (roomId, data) => frames.push({ roomId, data });
+    const before = Date.now();
+    roles.applyStatusToOnlineRole(accountId, "2002", "1011", 1);
+    await sleep(400);
+    let stRow = frames.flatMap(({ data }) => data.players).find((row) => row.a === accountId && Array.isArray(row.ap && row.ap.st) && row.ap.st.includes("2002"));
+    check(
+      !!stRow,
+      "挂上状态后 400ms 内增量条目带 st（onChanged → 下一拍重读；5 秒懒刷新做不到）",
+      `帧数 ${frames.length}，耗时 ${Date.now() - before}ms`,
+    );
+
+    // 运行时反证：把事件订阅摘掉，同样的操作在同样窗口里必须**没有**条目 ——
+    // 证明上面那条断言吃的是事件，而不是别的路径碰巧刷新了外显
+    statusService.onChanged = null;
+    frames.length = 0;
+    roles.applyStatusToOnlineRole(accountId, "2003", "1012", 1);
+    await sleep(400);
+    const silentRow = frames.flatMap(({ data }) => data.players).find((row) => row.a === accountId);
+    check(
+      !silentRow,
+      "反证：摘掉 onChanged 后同样 400ms 内没有条目（确认时效来自事件）",
+      silentRow && JSON.stringify(silentRow.ap && silentRow.ap.st),
+    );
+
+    // 接回事件：刷新同一个状态（st 集合不变也能证明事件生效 —— 到期时刻变了，外观该重读）
+    statusService.onChanged = (roleId) => presence.invalidateAppearanceOfRole(roleId);
+    frames.length = 0;
+    roles.applyStatusToOnlineRole(accountId, "2003", "1012", 1);
+    await sleep(400);
+    stRow = frames.flatMap(({ data }) => data.players).find((row) => row.a === accountId && Array.isArray(row.ap && row.ap.st) && row.ap.st.includes("2003"));
+    check(!!stRow, "接回事件后 400ms 内条目带 2003（刷新也算变化）", `帧数 ${frames.length}`);
+
+    // 死亡 / 下线清空：别人屏幕上那几个身上特效要立刻摘，不能等 5 秒
+    frames.length = 0;
+    roles.clearStatusesOf(accountId);
+    await sleep(400);
+    const clearedRow = frames
+      .flatMap(({ data }) => data.players)
+      .find((row) => row.a === accountId && Array.isArray(row.ap && row.ap.st) && !row.ap.st.includes("2002"));
+    check(!!clearedRow, "清空状态后 400ms 内条目 st 已不含 2002（死亡后特效立刻摘）", `帧数 ${frames.length}`);
+    presence.onBroadcast = null;
+
+    group("七、权威边界的源码守点");
     const presenceSrc = fs.readFileSync(path.join(__dirname, "..", "src", "modules", "realtime", "player-presence.service.ts"), "utf8");
     check(
       presenceSrc.includes('"right_down"') && presenceSrc.includes('"left_up"') && presenceSrc.includes("PLAYER_DIRECTIONS"),
@@ -282,6 +343,22 @@ function patchRoleData(roleId, patch) {
     check(presenceSrc.includes("this.roleStatuses.snapshotOf"), "st 走 RoleStatusService.snapshotOf（含贵族虚拟状态口径）");
     check(presenceSrc.includes("PLAYER_DIRECTIONS.includes(dir)"), "dir 白名单校验在 sanitizeDir");
     check(presenceSrc.includes("ts: entry.updatedAt"), "广播条目带上报时刻 ts（#1985 条目级时间戳）");
+    check(
+      presenceSrc.includes("this.roleStatuses.onChanged = (roleId) => this.invalidateAppearanceOfRole(roleId)"),
+      "状态变化事件接到外观失效（#2133，靠它把挂 buff 的时延从 5 秒压到一拍）",
+    );
+    check(
+      presenceSrc.includes("entry.appearanceAt === Number.NEGATIVE_INFINITY"),
+      "广播这一拍会为失效条目重读外显（不依赖下一帧 pos）",
+    );
+    // 状态层只有 apply / clearOfRole 两个写入口（全仓核对过），两个都要发事件：
+    // 少一条就是「挂上看得见、死后摘不掉」这种半边修复
+    const statusSrc = fs.readFileSync(path.join(__dirname, "..", "src", "modules", "roles", "role-status.service.ts"), "utf8");
+    check(
+      (statusSrc.split("this.onChanged?.(roleId)").length - 1) === 2,
+      "状态层两个写入口（apply / clearOfRole）都发 onChanged（#2133）",
+      `出现 ${statusSrc.split("this.onChanged?.(roleId)").length - 1} 次`,
+    );
 
     // 动作事件的三条来源（#2117）：观看者看不到技能特效的另外两半 ——
     // 目标伴随特效要落点、状态型技能以前一次动作都不记

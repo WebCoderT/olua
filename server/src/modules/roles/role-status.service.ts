@@ -50,6 +50,15 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
 
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
 
+  /**
+   * 状态集合变化的订阅口（#2133）
+   *
+   * `apply` / `clearOfRole` 是这个表**仅有的两个写入口**（挂 / 刷新 / 死亡 / 下线），
+   * 在这里发一次事件，互见那边就不用等 5 秒一次的外观懒刷新才发现「他挂上盾了」。
+   * 只给 `PlayerPresenceService` 用：状态本身不进广播，它只关心「外显快照该重读了」。
+   */
+  onChanged: ((roleId: string) => void) | null = null;
+
   constructor(
     private readonly repo: RoleStatusRepository,
     private readonly roles: RoleRepository,
@@ -96,6 +105,9 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
       skill_level: skillLevel,
     };
     this.repo.upsert(row);
+    // 挂上 / 刷新都要通知（#2133）：刷新的到期时刻变了，别人屏幕上的「还剩多久」才跟得上；
+    // `st` 集合没变时互见那边只是白重读一次外观（判据是按整份外观算的，不会多发帧）
+    this.onChanged?.(roleId);
     return row;
   }
 
@@ -223,7 +235,11 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
   /** 清空一个角色的全部状态（死亡 / 下线；换图不清） */
   clearOfRole(roleId: string): void {
     const { changes } = this.repo.deleteByRole(roleId);
-    if (changes > 0) this.logger.debug(`角色 ${roleId} 的状态已清空（${changes} 条）`);
+    if (changes > 0) {
+      this.logger.debug(`角色 ${roleId} 的状态已清空（${changes} 条）`);
+      // 死了 / 下线了，别人屏幕上那几个身上特效要立刻摘（#2133）
+      this.onChanged?.(roleId);
+    }
   }
 
   /**
