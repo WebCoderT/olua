@@ -65,7 +65,7 @@ CREATOR ?= CocosCreator
         client-gen-declarations client-release-sync client-run client-installer \
         server-dev server-build server-start server-e2e server-e2e-guard \
         server-e2e-monster-resource server-e2e-monster-drop server-e2e-spawn-refresh server-e2e-equipment-slots server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
-        server-verify gen-api image-manifest admin-dev \
+        server-verify gen-api image-manifest optimize-resources admin-dev \
         admin-build admin-typecheck admin-test admin-preview icons clean
 
 # ==============================================================================
@@ -515,6 +515,9 @@ ci: ci-static e2e-all ## 门禁全量（本机串行版 = CI 跑过的全部内�
 
 image-manifest: ## 生成客户端素材的图片清单（管理端图标选择器在生产环境的数据源）
 	$(NODE) tools/gen-image-manifest.cjs
+
+optimize-resources: ## 把 resources 图集重打成 256 色调色板 PNG（默认只算不写；落盘加 APPLY=1）
+	@python3 tools/optimize-resource-png.py $(if $(APPLY),--apply,)
 
 # ==============================================================================
 #  清理
