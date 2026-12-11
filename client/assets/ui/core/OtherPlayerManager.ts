@@ -519,8 +519,6 @@ export default class OtherPlayerManager {
     // 攻击完成的回调给空实现 —— 远端玩家的攻击锁在逻辑层不存在（#693 起动作动画照播，
     // 但那只是演出，FINISHED 续播走 / 站由外观自己完成，宿主不需要解锁回调）。
     const roleAppearance = new RoleAppearance(node, () => {});
-    const source = toOutSource(appearance);
-    roleAppearance.updateOutShow(source, ACTION.STAND, DIRECTION.DOWN);
     /** 角色名称（颜色由关系决定，先按「同地图」建，随后 refreshRelation 上色） */
     const nameLabel = UiHelper.createLabel("role_name", entry.n, ROLE_NAME_STYLE.color, ROLE_NAME_STYLE.fontSize, ROLE_NAME_STYLE.position, ROLE_NAME_STYLE.size);
     node.addChild(nameLabel);
@@ -529,6 +527,13 @@ export default class OtherPlayerManager {
     /** 名牌与身上特效（#1978）：与主角同一份装配代码（mountTitleShow / StatusEffectLayer） */
     GameUiHelper.mountTitleShow(node.getChildByName("other_head")!, appearance.ti ?? 0);
     LayerManager.addToGameLayer(node);
+    // 外观动画**入场景之后**再装载（#588 同一个 Cocos 3.8.7 坑，见 MonsterManager.spawn 注释）：
+    // 在「还没挂进场景」的节点上 play，state 建得出来，但节点启用后不会自动恢复 ——
+    // Sprite.spriteFrame 一直是 null，**站着不动的远端玩家整具身体空白**（名字 / 称号 / 军衔 /
+    // 血条是独立节点，照常显示），只有等他动一下触发动作切换才「突然出现」。
+    // 主角 RoleDisplay 就是 createBody → addToGameLayer → init()(updateOutShow) 的顺序，这里与它逐行对齐。
+    const source = toOutSource(appearance);
+    roleAppearance.updateOutShow(source, ACTION.STAND, DIRECTION.DOWN);
     // 位置缓冲（#769）：建节点时先压入第一条快照，节点直接站在广播位置上 ——
     // 缓冲非空，第一帧 tick 就有东西可采样，不会出现「刚看见的人停在原点」。
     // 时间与 upsert 同口径：条目级 ts（上报时刻）优先（#1985），旧服务端回落帧级 t。
