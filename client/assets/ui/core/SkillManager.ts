@@ -45,9 +45,22 @@ export default class SkillManager {
    */
   private static cooldowns = new Map<SkillId, number>();
 
-  /** 注入施法上下文提供者 */
+  /**
+   * 注入施法上下文提供者
+   *
+   * 顺带把快捷键释放的注入回调注册好（幂等）：`StorageManager.changeShortcutKey` 给槽位装的
+   * 回调是 `() => StorageManager.shortcutReleaseHandler?.(id)`，而那个 handler 原先只在
+   * `release()` 里惰性注册 —— 新号快捷栏全空、本次会话从没触发过 `release`（左键普攻走
+   * `releaseBasicAttack`，不注册）时，刚拖进来的技能按下去是个空调用：图标换了、技能不放，
+   * **必须切一次图**（重建快捷栏时回调直连 `SkillManager.release`）才恢复（#2129）。
+   *
+   * 放在这里而不是模块顶层：#1917 的循环（SkillManager → StorageManager → configs/skill →
+   * skills/* → AutoBattle → SkillManager）在打包 chunk 求值顺序下会让顶层注册拿到 undefined；
+   * `setContextProvider` 由组合根在进图时调用一次，晚于所有模块求值、早于任何玩家操作。
+   */
   static setContextProvider(provider: () => SkillContextInput) {
     this.contextProvider = provider;
+    ensureShortcutHandlerRegistered();
   }
 
   /**
@@ -300,8 +313,10 @@ export default class SkillManager {
 // #1917：注册不能放在模块顶层 —— SkillManager → StorageManager → configs/skill →
 // skills/warrior → AutoBattle → SkillManager 是真循环（madge 实链），打包 chunk 求值顺序下
 // 顶层执行时 StorageManager 可能尚未求值完（undefined），一行 TypeError 会炸掉整个 chunk 的
-// 初始化 → 编辑器/预览里全部脚本类 missing。消费点（StorageManager.shortcutReleaseHandler?.）
-// 在运行时点击快捷键才触发，首次 release 前注册即可 —— 箭头函数包一层保住 this。
+// 初始化 → 编辑器/预览里全部脚本类 missing。
+// 注册点两处（都幂等）：`setContextProvider`（进图时，保证任何玩家操作之前就绪 —— #2129
+// 修的就是「只靠 release 惰性注册 → 新设的键按下去是空调用」）+ `release`（兜底，理论上
+// 已就绪，留着不增加成本）。
 let shortcutHandlerRegistered = false;
 
 /** 快捷键释放回调的惰性注册（首调幂等），`release` 入口调用 */

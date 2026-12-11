@@ -105,6 +105,9 @@ export default class BottomBar extends Node {
     // 注册弹窗，供数据层刷新：装备穿脱后的槽位/内观（StorageManager 装备变更流程）、背包显示（拾取/使用物品）
     RoleUIManager.registerRoleInfoDialog(this.roleInfoDialog);
     RoleUIManager.registerBagDialog(this.bagDialog);
+    // 技能列表（#2129）：拖拽设键后要立刻刷新每行的「快捷键」列 —— 只刷快捷栏图标不够，
+    // 那一列读的是 `role.shortcutKeys`，不重建就一直是旧键位（关掉重开才更新）
+    RoleUIManager.registerSkillList(this.skillListDialog);
     // 聊天窗的 prefab 由 Game 一并注入（聊天窗自身也是 prefab 化的，#1361）
     this.chatDialog = new ChatDialog(chatPrefab, chatRowPrefab);
     if (!barNode) {

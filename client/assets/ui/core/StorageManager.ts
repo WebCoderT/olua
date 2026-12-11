@@ -288,6 +288,9 @@ export default class StorageManager {
     const skill = skills.get(skillId);
     // 释放走注入的回调（SkillManager 模块加载时注册，见 setShortcutReleaseHandler —— 破环）
     RoleUIManager.updateShortcutIcon(slot.key, skill?.icon, () => StorageManager.shortcutReleaseHandler?.(skillId), skillId);
+    // 列表里那一行的「快捷键」列同批刷新（#2129）：它读 `role.shortcutKeys`，
+    // 不重建就还写着旧键位 —— 与快捷栏图标是同一份设键结果，不能一个立即、一个要重开弹窗
+    RoleUIManager.refreshSkillList();
     return true;
   }
 }

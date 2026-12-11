@@ -89,7 +89,16 @@ export default class SkillListDialog extends BaseDialog {
   }
 
   /**
-   * 重建技能行 + 刷新技能点数字
+   * 外部刷新入口（#2129：拖拽设键成功后由 `RoleUIManager.refreshSkillList` 调用）
+   *
+   * 列表没打开 / 节点已销毁时 `rebuild` 内部就是 no-op（`listContent` 为空或被 `isValid` 判掉），
+   * 所以调用方不必先判开没开。
+   */
+  public refresh(): void {
+    this.rebuild();
+  }
+
+  /**
    *
    * 角色数据（等级 / 技能等级 / 技能点）每次都现读 `StorageManager`：
    * 服务端升级回执已经把新值写进在线角色，所以重建出来就是最新状态。

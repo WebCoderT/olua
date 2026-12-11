@@ -57,14 +57,17 @@ export default class ShortcutKeySlot {
     this.node.off(Node.EventType.MOUSE_ENTER, this.onHoverEnter, this);
     this.node.off(Node.EventType.MOUSE_LEAVE, HoverTipManager.hide, HoverTipManager);
     this.offKeyDown();
+    // 键盘监听只看「有没有回调」，与图标无关（#2129）：技能没配图标（`skills.icon` 为空，
+    // DB icon 表并非全量）时，原先 `if (!this.spriteSrc) return` 会连监听都一起跳过 ——
+    // 回调明明更新了，按数字键却静默无反应。图标只负责显示，不该决定能不能释放
+    if (this.onClick) {
+      input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
+    }
     // 空槽显示占位字（稿 .sslot.is-empty），绑上技能后隐藏并换成技能图标
     const view = this.view;
     if (view) view.emptyLabel!.node.active = !this.spriteSrc;
     if (!this.spriteSrc) return;
     if (view) GameUiHelper.updateNodeIcon(view.icon!.node, this.spriteSrc);
-    if (this.onClick) {
-      input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
-    }
     // 悬停技能图标弹出技能详情（skillId 为空说明槽位没绑技能，不弹）
     if (this.skillId) {
       this.node.on(Node.EventType.MOUSE_ENTER, this.onHoverEnter, this);
@@ -77,9 +80,10 @@ export default class ShortcutKeySlot {
     if (this.skillId) HoverTipManager.showSkill(this.skillId, this.node);
   }
 
-  /** 槽位点击：走绑定时给的回调（未绑技能 = 空槽，点了没反应） */
+  /** 槽位点击：走绑定时给的回调（未绑技能 = 空槽，onClick 为空，点了没反应） */
   private onSlotClick() {
-    if (this.spriteSrc && this.onClick) this.onClick();
+    // 判据只认回调（#2129）：图标缺失不该让点击也失效，与键盘同一条口径
+    this.onClick?.();
   }
 
   /** 刷新冷却显示（由外部每帧驱动）：冷却中图标置灰并居中显示剩余秒数 */
