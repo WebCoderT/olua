@@ -289,6 +289,11 @@ export default class AutoBattle {
   static tick(manualMoving: boolean) {
     const roleDisplay = this.roleDisplay;
     if (!roleDisplay || !isValid(roleDisplay)) return;
+    // 死亡期间整体停摆（#2127）：躺尸时不能选目标、走位、出手。
+    // 死亡流程只调 cancel()（清目标与路径），**故意不关挂机开关** —— 复活后据此自动恢复；
+    // 少了这道判据，`target` 被清成 null 会被当成「目标失效」，于是每帧重新选怪 + 每帧发一发
+    // 注定被服务端 `dead` 闸拒掉的 cast（拒绝回执不带 remainMs，本地冷却永远不就绪 → 音效/特效每帧重播）
+    if (roleDisplay.isDead()) return;
     // 没有开启挂机、快速攻击请求与点击寻路时零开销返回
     if (!this.hangEnabled && !this.pendingSkill && !this.pendingPoint) return;
     // 玩家手动移动优先：快速攻击/点击寻路被玩家移动打断直接结束；挂机只是暂停（松开继续）

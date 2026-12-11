@@ -161,6 +161,11 @@ export default class SkillManager {
     const context = this.contextProvider?.();
     const config = skills.get(skillId);
     if (!context || !config) return false;
+    // 死亡闸（#2127）：躺尸期间任何入口都不出手 —— `die()` 的注释早就写着「技能与普攻被 dead 拦住」，
+    // 但此前只有各输入层在拦，施法唯一出口这里反而漏了。漏了的表现：挂机每帧发一发
+    // 注定被服务端 `dead` 闸拒掉的 cast（音效 / 特效在拒绝回执到达前已经每帧播出去）。
+    // 服务端那道闸不能取代这道：它拒得掉伤害，拒不掉已经播了的动画与声音
+    if (context.caster.isDead()) return false;
     // 攻击/技能锁：正在攻击（动画未播放完成）时按下不产生任何反应
     if (context.caster.isAttacking()) return false;
     // 未学习不可释放

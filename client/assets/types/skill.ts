@@ -52,6 +52,14 @@ export interface SkillCaster extends Node {
   /** 是否正在攻击/施法（动作动画未播放完成期间为 true，期间释放技能无反应） */
   isAttacking(): boolean;
   /**
+   * 是否处于死亡状态（#2127）
+   *
+   * 躺尸期间任何入口都不出手：`SkillManager.tryCast` 拿它当第一道闸。
+   * 服务端的 `dead` 闸拒得掉伤害，拒不掉客户端已经播出去的动画与音效 ——
+   * 这道要在播之前就断（挂机每帧一发的元凶就是这里缺判据）。
+   */
+  isDead(): boolean;
+  /**
    * 面向指定方向播放技能配置的动作动画（技能表现），动画播放完成前锁定移动与再次攻击
    * 动作锁一律跟随动画（#1749 起技能不再配硬直毫秒数）
    * @param action 技能配置的动作（config.action）
