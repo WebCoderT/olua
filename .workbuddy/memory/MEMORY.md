@@ -40,12 +40,12 @@
 - **选中 / 存活唯一出口（#2131）**：`ui/core/target-validity.ts` 的 `isSelectableTargetAlive`（怪 hp / 玩家 `isAliveNode`），`isTargetGone` / `AutoBattle` / 光圈 / 信息面板四处同批走它 —— 只认 `getMonsterData` 会让点人选中一帧被清。人物面板等级走 `roleLevelText`、头像按性别（职业 `oc` 暂时放置）；互见帧带 `rb/lv/tl`（服务端 `RoleDto` 取 + 懒刷新）；等级标签必须 `SHRINK`（CLAMP 裁 `[累计]`）。
 - **两端外观键必须同口径（#2133）**：服务端增量判据是全字段（`ti/rk/ne/st`），客户端比较键漏字段 → 条目被判「没变」静默丢掉（别人放的金刚护体永远不出现，后进图的人反而看得到）。状态挂 / 清走 `RoleStatusService.onChanged` → `presence.invalidateAppearanceOfRole` → **广播那一拍**重读（`refreshAppearance`），别等 5s 懒刷新。守点 `test-remote-status-sync`。
 - **等级压制只看累计等级（#2123）**：四处 `suppressionOf` 攻击者侧一律 `role.totalLevel`（玩家目标 `targetRole.totalLevel` / 怪 `stats.level`），打低级 `gap<=0` 短路为 1。守点 `test-combat-suppression`（`calls.length !== 4` 会报「新路径要同步守点」）。
-- 转生（#1781）：门槛判当前等级；累计 = 当前 + 历次门槛和；`attr_rate` 只乘等级曲线；`times` = max+1、只删最后一转。**客户端门槛一律走 `level-gate.ts` 的 `judgeLevelOf`**（#2047），文案写「累计」（#2103）。等级显示统一 `N转M级[累计T级]`，出口 `ui/core/role-level-text.ts`（`test-role-level-display`）。
+- 转生（#1781）：门槛判当前等级；累计 = 当前+历次门槛和；`attr_rate` 只乘等级曲线；`times`=max+1、只删最后一转。客户端门槛走 `level-gate.ts:judgeLevelOf`（#2047），文案写「累计」（#2103）；等级显示 `N转M级[累计T级]` 出口 `role-level-text.ts`（`test-role-level-display`）。
 - 回城石（#1780）：表 `return_stones` + `GOOD_TYPE.return_stone`；目标必须安全图（409 `MAP_IN_USE`）、落点 = 复活点、服务端写 `mapAt`。新道具品类接五个出口（`itemTypeOf`/`itemLabelOf`/`bindOnDropOf`/`sellPriceOf`/`resolveMaxStack`）。
 - 仓库（#1410/#1830）：固定 28×11、不采信客户端形状（`normalizeWarehouseGrid`，`test:e2e:warehouse`）；空帧（#2095）唯一判据 `isBlankFrame`，装备/角色 144px²、其余 4px²（`test-equip-blank-frame`）。
 - 全局输入（#2093）：`input.on` 第三参是 this 绑定、全局监听只认箭头属性；全局 `TOUCH_START` 的 `event.target` 恒空 → 用 `notePointerWindowId` + `hitTest`（`test-context-menu`）。
 - 客户端配置落库顺序 = **快照 → 几何**（#2091，几何先写会被 `rebuildItemIndex()` 旧对象丢掉，`test-config-apply-order`）。
-- 冷门已落地项（贵族 / 试炼塔 / 登月阁 `level.max=700` / 成长线称号主键）→ topics。
+- 冷门项（贵族/试炼塔/登月阁/称号主键）→ topics。
 
 ## UI prefab 拼装（做法 → 技能 `olua-scene-ui`；细节 → `topics/客户端与UI细节.md`）
 - **同步装载帧动画必须在入场景之后**（#2115）：`addToGameLayer` 之后再 `play`，否则 `spriteFrame` 恒 null（`test-other-player-scene-order`）。
@@ -55,21 +55,22 @@
 - **prefab 旧键名 = 绑定等于没绑**（#2113）：迁移残留键 TS 不认识 → 静默丢弃 → 该列停在占位。判据：每个 `@property({type:Node})` 在 prefab 有同名键且指向不同节点（`test-leaderboard-row-prefab`）。
 
 ## 仓库与远端
-- `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master` → `--ff-only`（URL fetch 不更新 `refs/remotes/*`）。
+- `git fetch origin` 卡 → `git fetch <URL> master` → `--ff-only`（URL fetch 不更新 `refs/remotes/*`）。
 - 推 GitHub 用 https（SSH 22 不通）；Gitee 用 `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" git push gitee`；`gh pr create --head WebCoderT:<branch>`。
 - `origin` push URL 曾误配 Gitee（2026-12-11 已修）；filter-repo 会删 origin，重写完必须重建。死分支判据 = PR `mergeCommit` 在不在 master 历史。
-- 一次性历史事件（历史重写 / clone 体积 / Gitee 超限）→ `topics/进度年表.md`。
+- 一次性历史事件 → `topics/进度年表.md`。
 
 ## 素材 / 部署 / admin
 - 素材缺图看 DB icon 表 + `images.ts` + `audit-resource-refs`；`resources` 全量入库（`.meta` 保 UUID）；改名三处同批。**`test1`/`test3` 不是垃圾**（`TEST3` =「攻击2」段）。
-- 图集压缩（#2109）：`make optimize-resources`（`APPLY=1`、收益 <5% 保留）→ 256 色 -74%；**量化不减显存**；改 PNG 字节 Cocos 重算 `trim`（#2111）→ alpha 一致；manifest/`.meta` 生成物 gitignore。
+- 图集压缩（#2109）：`make optimize-resources APPLY=1`（收益 <5% 保留）→ 256 色 -74%，**量化不减显存**；改 PNG 会重算 trim（#2111）→ alpha 一致；manifest/.meta gitignore。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker。`deploy.sh`：**`--game` 必须显式传 `client/build/web-desktop`**、**`--resources` 前置 `make image-manifest`**。
-- 发版后不必硬刷新：`/assets/` + `index.html` `no-store`、`/src/` `no-cache`。没开 md5Cache → 入口包带 max-age 就是「页面新、代码旧」（#2105，`audit-deploy` 第 12 段）。
+- 发版后不必硬刷新：`/assets/`+`index.html` no-store、`/src/` no-cache；没开 md5Cache → 入口包 max-age =「页面新、代码旧」（#2105，`audit-deploy` §12）。
+- 网页外壳只由 `client/build-templates/web-desktop/` 控（#2135）：`index.ejs` 标题写 `<%= projectName %>`、启动遮罩 `#oluaBoot`（logo-256.png + olua，2.2s 淡出盖过引擎 2s splash）。引擎 splash 设置会被编辑器回写覆盖，别改 settings 文件。守点 `test-web-shell`。
 - **`nginx-game.conf` 是单文件 bind-mount（挂 inode）**：`scp` 覆盖换 inode → 容器读旧文件且 `-t`/`reload` 都「成功」；只用 `ssh host "cat > 文件" < 本地` 或 `--force-recreate game`（#2107）。
 - 缩略图尺寸只由组件 `size` 给：`GameIcon` img `max-w-none`、`GameFrame`/`FrameAnimation` 画布 = `size`（`test-thumbnail-size`）。
-- admin：token 唯一来源 `index.css @theme`（禁内置色族与裸色值）；`Field` 是 `<label>`（放按钮 `preventDefault`）；`Input` 自带 `w-full`；异步清单 `Layout` 预拉 + 模块缓存 + 版本号订阅；`gameData` 写完 `refreshGameData()`。
+- admin：token 唯一来源 `index.css @theme`（禁内置色族/裸色值）；`Field` 是 `<label>`（按钮 `preventDefault`）；`Input` 自带 `w-full`；异步清单 `Layout` 预拉+缓存+版本订阅；`gameData` 写完 `refreshGameData()`。
 - admin 预览：参考物读库当前值（`useRoleAlign()`，`audit-shared-data`）；动画唯一入口 `FrameAnimation`（atlas + `atlasKeys` + `tileSize=72`）；格子覆盖层先合并矩形；共用算法放 `common/constants/<域>.ts`。
 
 ## 口径与登记
-- 数字以现算为准（e2e 按脚本、client 按 `make client-test`、表数按 `config-tables.cjs`）；守点 `audit-docs-toc` + `audit-count-claims`（新增客户端单测要 `--write` 同步套数）。
+- 数字以现算为准（e2e 按脚本、client 按 `make client-test`、表数按 `config-tables.cjs`）；守点 `audit-docs-toc`/`audit-count-claims`（新增单测要 `--write` 同步套数）。
 - 新 PR 登记、补装备等级档（#2025）、抽奖（#2027/#2051）逐字原文与关键词见 `topics/踩坑速查.md` 末尾（`.env.example`、`config-leak-allowlist.json`、`run-e2e.cjs` 的 `WEIGHT`、`sort_order` 按下标落库等）。
