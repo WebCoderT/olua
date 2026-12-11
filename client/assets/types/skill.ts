@@ -91,6 +91,16 @@ export interface SkillContext {
   /** 怪物容器能力 */
   monsters: SkillMonsterProvider;
   /**
+   * 节点 → 远端玩家账号（#2119 PVP）
+   *
+   * 单体技能的目标可能是**人**：技能实现要靠它把「被选中的节点」翻译成 `cast.pk` 需要的
+   * 账号 id。做成注入的回调而不是在 `skills/*.ts` 里直接引 `OtherPlayerManager` ——
+   * 那边已经引了 `configs/skill`，技能实现再引回去就是一条循环依赖（#1917 踩过）。
+   *
+   * 不是玩家节点（怪物 / 空地 / 已离场）返回 null。
+   */
+  playerAccountIdOf: (node: Node | null) => string | null;
+  /**
    * 本次释放的落点（#1752，世界坐标）
    *
    * 由 `skillAttack` 的区域 / 群体分支写回，消费方只有两个：上报服务端（`cast.x/y`）

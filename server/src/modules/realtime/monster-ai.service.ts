@@ -19,7 +19,7 @@ import type { WorldMonster } from "../world/world-monster";
 import { PUBLIC_SLOT, roomKey, splitRoomKey } from "../../common/utils/room-key.util";
 import { MapService } from "../map/map.service";
 import { PlayerPresenceService } from "./player-presence.service";
-import type { RealtimeDropEntry, RealtimeMonsterAiEntry, RealtimeMonsterCast, RealtimeMonsterHit, RealtimeMonsterKill, RealtimeStatusEntry } from "./realtime.protocol";
+import type { RealtimeDropEntry, RealtimeMonsterAiEntry, RealtimeMonsterCast, RealtimeMonsterHit, RealtimeMonsterKill, RealtimePlayerHit, RealtimeStatusEntry } from "./realtime.protocol";
 
 /**
  * 怪物 AI 参数（`runtime_params.monster_ai` 列，管理端「运行时参数」页可改）
@@ -502,6 +502,17 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
   private readonly pendingCasts = new Map<string, RealtimeMonsterCast[]>();
   /** 本轮攒下的玩家击杀（`zone:mapId` → kills，#689），广播时一并发出 */
   private readonly pendingKills = new Map<string, RealtimeMonsterKill[]>();
+  /**
+   * 本轮攒下的**玩家互殴受击**（`zone:mapId` → hits，#2119），广播时一并发出
+   *
+   * 与 `pendingHits` 分开的账：那边的 `i` 是怪物实例 id，客户端拿它补播怪物攻击动作 ——
+   * 混进玩家目标会往怪物表里查一个不存在的实例。
+   *
+   * 这队还有一个**独立的广播理由**：一间房可能一只怪都没有（PVP 图 / 怪全清），
+   * `broadcast()` 原来只遍历有怪的房间 —— 不把这队的 key 也并进遍历源，
+   * 「没怪的图上打人」就永远发不出帧。
+   */
+  private readonly pendingPlayerHits = new Map<string, RealtimePlayerHit[]>();
 
   /** 技能缓存（#372）：怪物 key → 按释放顺序排好的 CastPlan；`loadedAt` 做 TTL */
   private skillPlans = new Map<string, CastPlan[]>();
@@ -538,6 +549,8 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
           hits: RealtimeMonsterHit[];
           casts: RealtimeMonsterCast[];
           kills: RealtimeMonsterKill[];
+          /** #2119：玩家互殴的受击（与 `hits` 分开，见 `pendingPlayerHits` 的注释） */
+          ph: RealtimePlayerHit[];
         },
       ) => void)
     | null = null;
@@ -1542,6 +1555,21 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
   }
 
   /**
+   * 攒一条玩家互殴的受击事件（#2119；由 `CombatSettlementService.settleOnPlayer` 调用）
+   *
+   * 为什么落在这一层：PVP 受击的送达节奏与怪物命中必须是同一条拍（10Hz 广播），
+   * 而 **这一层本来就拥有「一图一帧」的攒批与出口**。另起一个定时器只会让
+   * 「他打我一拳」与「怪咬我一口」在画面上错开半拍。
+   *
+   * @param mapKey 房号（`zone:map:slot`）—— 与 `recordAction` / 互见帧同一个键
+   */
+  pushPlayerHit(mapKey: string, hit: RealtimePlayerHit): void {
+    const list = this.pendingPlayerHits.get(mapKey) ?? [];
+    list.push(hit);
+    this.pendingPlayerHits.set(mapKey, list);
+  }
+
+  /**
    * 丢一个「已经打不了」的目标（#670 的根因；#856 收窄到这一只怪）
    *
    * `RolesService.applyMonsterHit` 在**玩家已经倒下**或**不在线**时返回 null，而 AI 原来只把
@@ -1645,17 +1673,31 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
   //#region 广播：只发有变化的怪 + 攒下的命中与技能释放
 
   private broadcast(): void {
-    if (this.onBroadcast === null && this.pendingHits.size === 0 && this.pendingCasts.size === 0 && this.pendingKills.size === 0) return;
-    for (const [key, runtimes] of this.runtimes) {
+    if (
+      this.onBroadcast === null &&
+      this.pendingHits.size === 0 &&
+      this.pendingCasts.size === 0 &&
+      this.pendingKills.size === 0 &&
+      this.pendingPlayerHits.size === 0
+    ) {
+      return;
+    }
+    // 遍历源 = 有怪的房间 ∪ 有 PVP 受击的房间（#2119）：一间房可能一只怪都没有，
+    // 只按 `runtimes` 走的话「没怪的图上打人」永远发不出帧
+    const keys = new Set<string>([...this.runtimes.keys(), ...this.pendingPlayerHits.keys()]);
+    for (const key of keys) {
       // key 是房号（`<zone>:<map>:<slot>`）：帧里仍然只带 `mapId`（客户端只认图），
       // 分线之后要区分「哪条线的怪」得加字段 —— 那是第④刀与协议一起改的事
       const mapId = splitRoomKey(key).mapId;
+      const runtimes = this.runtimes.get(key) ?? new Map<string, MonsterRuntime>();
       const hits = this.pendingHits.get(key) ?? [];
       this.pendingHits.delete(key);
       const casts = this.pendingCasts.get(key) ?? [];
       this.pendingCasts.delete(key);
       const kills = this.pendingKills.get(key) ?? [];
       this.pendingKills.delete(key);
+      const ph = this.pendingPlayerHits.get(key) ?? [];
+      this.pendingPlayerHits.delete(key);
       const monsters: RealtimeMonsterAiEntry[] = [];
       for (const [instanceId, runtime] of runtimes) {
         const moved = Math.abs(runtime.x - runtime.sentX) > 0.01 || Math.abs(runtime.y - runtime.sentY) > 0.01;
@@ -1677,10 +1719,10 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
         runtime.sentMoving = runtime.movingNow;
         runtime.sentHp = runtime.hp;
       }
-      if (monsters.length === 0 && hits.length === 0 && casts.length === 0 && kills.length === 0) continue;
+      if (monsters.length === 0 && hits.length === 0 && casts.length === 0 && kills.length === 0 && ph.length === 0) continue;
       // t 取「这一拍广播的时刻」而不是每只怪各自的模拟时刻：同一帧里的坐标本来就是在同一次
       // tick 里推进出来的，给它们一个共同的时间基准，客户端才好算两帧之间的速度（#769）
-      this.onBroadcast?.(key, { mapId, t: Date.now(), monsters, hits, casts, kills });
+      this.onBroadcast?.(key, { mapId, t: Date.now(), monsters, hits, casts, kills, ph });
     }
   }
 

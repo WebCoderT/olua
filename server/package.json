@@ -66,6 +66,7 @@
     "test:e2e:aggro": "node --disable-warning=ExperimentalWarning test/e2e-aggro.cjs",
     "test:e2e:position-restore": "node --disable-warning=ExperimentalWarning test/e2e-position-restore.cjs",
     "test:e2e:presence-appearance": "node --disable-warning=ExperimentalWarning test/e2e-player-presence-appearance.cjs",
+    "test:e2e:player-pvp": "node --disable-warning=ExperimentalWarning test/e2e-player-pvp.cjs",
     "test:e2e:lottery": "node --disable-warning=ExperimentalWarning test/e2e-lottery.cjs",
     "test:e2e:announcement-playback": "node --disable-warning=ExperimentalWarning test/e2e-announcement-playback.cjs"
   },

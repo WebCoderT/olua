@@ -208,6 +208,28 @@ const clientSrc = stripComments(fs.readFileSync(CLIENT_CHANNEL, "utf8"));
 
   //#endregion
 
+  //#region 三c、玩家互殴帧（#2119）
+  // `ph` 与 `hits` 分开：那边的 `i` 是怪物实例 id，客户端拿它补播怪物攻击动作。
+  // 两端都要有这个名字，且服务端**必填**（客户端按空数组兜底，老服务端才缺）。
+  const playerHitFields = (src, name) => {
+    const block = blockOfInterface(src, name);
+    if (!block) return "";
+    return Array.from(block.matchAll(/(^|\n)\s*([A-Za-z_][\w]*)\??\s*:/g))
+      .map((match) => match[2])
+      .sort()
+      .join(",");
+  };
+  const serverPlayerHit = playerHitFields(serverSrc, "RealtimePlayerHit");
+  const clientPlayerHit = playerHitFields(clientSrc, "PlayerHitEntry");
+  check(!!serverPlayerHit, "服务端有 RealtimePlayerHit（玩家互殴受击条目）");
+  check(serverPlayerHit !== "" && serverPlayerHit === clientPlayerHit, "RealtimePlayerHit 与客户端 PlayerHitEntry 字段一致", `${serverPlayerHit} / ${clientPlayerHit}`);
+  check(/(^|\n)\s*ph: RealtimePlayerHit\[\];/.test(blockOfInterface(serverSrc, "RealtimeMonsterAiMessage")), "服务端 monster-ai 帧带必填 ph（空数组也是数组）");
+  check(/ph\?: PlayerHitEntry\[\]/.test(blockOfInterface(clientSrc, "MonsterAiFrame")), "客户端 MonsterAiFrame 收 ph（旧服务端不带时按空数组）");
+  check(/pk\?:\s*true/.test(blockOfInterface(serverSrc, "RealtimeCastMessage")), "服务端 cast 有 pk 标记（目标是玩家的唯一表达）");
+  check(/pk\?:\s*true/.test(blockOfInterface(serverSrc, "RealtimeSettleOk")), "服务端 settle ok 有 pk（客户端据此不走怪物血条）");
+
+  //#endregion
+
   console.log(`\n${failed === 0 ? "✅" : "❌"} 协议契约：${passed} 条通过 / ${failed} 条失败`);
   if (failed > 0) {
     console.log("\n失败项：");

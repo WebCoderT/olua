@@ -92,7 +92,7 @@ test/e2e-mail.cjs                邮件通道专项（假发信器）
 test/e2e-account-email.cjs       玩家邮箱字段专项
 ```
 
-> **#1529（2026-11-30）起只剩 47 套 e2e**（空库能独立跑通的那批，清单见 `docs/13` §九）。
+> **#1529（2026-11-30）起只剩 48 套 e2e**（空库能独立跑通的那批，清单见 `docs/13` §九）。
 > 本技能里提到的其余 `e2e-xxx` 脚本（combat / map-* / realtime / guild / rank / status …）**已删除**，
 > 但它们记的**断言口径与造场景手法仍适用**；要照着写新套件，准备段得自己往临时库插
 > `maps` / `items` / `skills` 这些行（库是唯一权威，没有出厂快照可灌了）。
@@ -959,7 +959,7 @@ e2e 写法（原 `e2e-map-monitor` 的「二·五」段，套件已随 #1529 删
 
 ```bash
 cd server
-env -u NODE_OPTIONS npm run verify           # build + 全部 47 套 e2e + 生成物审计（#1529 砍到 22，之后逐次补回）
+env -u NODE_OPTIONS npm run verify           # build + 全部 48 套 e2e + 生成物审计（#1529 砍到 22，之后逐次补回）
 env -u NODE_OPTIONS npm run test:e2e:guard   # 只跑口令 / 审计 / 限流 / 踢下线 / 管理端权限专项（最厚的一套，283 条）
 env -u NODE_OPTIONS npm run test:e2e:mail    # 只跑邮件通道专项（假发信器）
 env -u NODE_OPTIONS npm run test:e2e:monster-resource # 只跑怪物素材目录专项（#1542：扫盘清单 / 换目录清几何）

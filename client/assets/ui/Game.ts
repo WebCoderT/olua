@@ -841,6 +841,15 @@ export class Game extends Component {
     };
     // 别人挨打的演出（#1981）：同一批 hits 里的别人那一份路由给互见视图（播一次性受击动画）
     MonsterManager.onOtherPlayerHit = (accountId) => OtherPlayerManager.playInjuredFor(accountId);
+    // 玩家互殴（#2119 PVP）：自己被打走「扣血 + 飘字 + 受击」三件套（与怪物命中同一条链），
+    // 别人被打在他头上飘字并抖一下
+    MonsterManager.onPlayerPvpHit = (hit) => {
+      StorageManager.applyMonsterHit({ hp: hit.hp, maxHp: hit.m });
+      if (!this.roleDisplay) return;
+      GameUiHelper.showDamageText(this.roleDisplay, hit.d);
+      this.roleDisplay.playInjured();
+    };
+    MonsterManager.onOtherPlayerPvpHit = (hit) => OtherPlayerManager.playPvpHit(hit);
     // 服务端配置快照（#294 / #573）：管理端改的运营配置（成长线文案/价格/属性、商城定价、地图玩法配置…）
     // 进游戏拉一次，覆写进本地 configs（消费点零改动）；静默失败回落本地静态值，游戏照常能玩。
     // **这里必须 await**（#573）：地图的「名称 / 类型 / 进入条件」已经不在客户端了 ——
@@ -960,6 +969,9 @@ export class Game extends Component {
     this.offWindowResize = () => screen.off("window-resize", realignCamera);
     /** 怪物信息面板创建器（选中怪物时才动态创建，取消选中即销毁） */
     RoleUIManager.setMonsterInfoFactory((target) => {
+      // 玩家目标没有怪物数值面板（#2119 PVP）：面板读的是 monsters 表，人是空的 ——
+      // 直接把「不建」告诉上层，只留脚下光圈（选中反馈不丢）
+      if (!MonsterManager.getMonsterData(target)) return null;
       const monsterInfoPanel = new MonsterInfoPanel(target);
       LayerManager.addToUILayer(monsterInfoPanel);
       return monsterInfoPanel;
@@ -1073,6 +1085,8 @@ export class Game extends Component {
     CombatChannel.cancelChangeChannel();
     CombatChannel.resetChannel();
     MonsterManager.onPlayerServerHit = null;
+    MonsterManager.onPlayerPvpHit = null;
+    MonsterManager.onOtherPlayerPvpHit = null;
     OtherPlayerManager.reset();
     // 世界实体（#1857 批 7）：切图由 GameMap 走同一组 reset，但退场景 / 回选角那条路径
     // 不经过它 —— 节点随场景销毁，静态 Map 不会，下一局进图会带着上一局的怪物 / 掉落账本。

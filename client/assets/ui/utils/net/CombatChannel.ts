@@ -49,6 +49,13 @@ export interface CombatSettleOk {
   skillId: string;
   targetId: string;
   /**
+   * true = 这一发的目标是**玩家**（#2119 PVP），`targetId` 是对方账号 id
+   *
+   * 客户端据此**不要**拿 `targetId` 去怪物表里找血条：那一发的掉血与受击表现走
+   * `monster-ai` 帧的 `ph`（出手者与目标都要演，见 `MonsterManager.applyServerAi`）。
+   */
+  pk?: boolean;
+  /**
    * 放行的这一发记下的冷却结束时刻（服务端毫秒轴，#1137 批次 2）
    *
    * **冷却显示的唯一起点**：客户端用 ServerClock 换算成本地时刻写进冷却表，
@@ -317,6 +324,33 @@ export interface MonsterAiFrame {
   casts?: MonsterCastEntry[];
   /** #689：这一拍发生的玩家击杀（死亡清场 + 掉落铺场的跨端演出；旧服务端不带时按空数组处理） */
   kills?: MonsterKillEntry[];
+  /**
+   * #2119：这一拍发生的**玩家互殴受击**（旧服务端不带时按空数组处理）
+   *
+   * 与 `hits` 分开：那边的 `i` 是怪物实例 id，客户端拿它补播怪物攻击动作 ——
+   * 玩家互殴没有怪物参与。
+   */
+  ph?: PlayerHitEntry[];
+}
+
+/**
+ * 玩家互殴的一次命中（#2119：协议见 realtime.protocol 的 `RealtimePlayerHit`）
+ *
+ * 目标本人靠 `a === 自己的账号` 认领这一下（刷血球 + 飘字 + 受击动作），观看者靠 `f`
+ * 知道是谁打的（在受击者头上飘字并播受击动画）。血量已经是权威值，客户端不再本地扣。
+ */
+export interface PlayerHitEntry {
+  /** 出手者账号（缩写 `f`） */
+  f: string;
+  /** 受击账号（缩写 `a`） */
+  a: string;
+  /** 伤害（缩写 `d`） */
+  d: number;
+  hp: number;
+  /** 血量上限（缩写 `m`） */
+  m: number;
+  /** 技能 id（缩写 `s`；只给表现用） */
+  s: string;
 }
 
 /** 怪物释放技能的演出指令（#372：协议见 realtime.protocol 的 RealtimeMonsterCast；字段缩写 `i`/`s`/`st`，#768） */
@@ -995,16 +1029,23 @@ export default class CombatChannel {
    * @param monsterKey 目标怪物 key（服务端据此查它的战斗数值表；非单体技能传空串）
    * @param spot 区域 / 群体技能的作用点（世界坐标；#824）。服务端会按施法距离夹取，
    *   所以这里给「玩家想去的位置」就行，超出射程由服务端截断（与本地截断同一口径）
+   * @param pk true = 目标是**玩家**（#2119）：此时 `targetId` 是对方账号 id、`monsterKey` 传空串，
+   *   服务端按人打（地图 PK 开关 / 距离 / 队友免伤全在那边判，客户端只是诚实地报「我打谁」）
    */
-  static sendCast(skillId: string, targetId: string, monsterKey: string, spot?: { x: number; y: number }): void {
+  static sendCast(skillId: string, targetId: string, monsterKey: string, spot?: { x: number; y: number }, pk?: boolean): void {
     this.castSeq += 1;
     // castId → skillId 对账（#1133）：settle 拒绝帧只带 castId，上层要拿 skillId 对齐冷却
     this.pendingCasts.set(this.castSeq, skillId);
     RealtimeClient.send({
       type: "cast",
-      data: spot
-        ? { castId: this.castSeq, skillId, targetId, monsterKey, x: spot.x, y: spot.y }
-        : { castId: this.castSeq, skillId, targetId, monsterKey },
+      data: {
+        castId: this.castSeq,
+        skillId,
+        targetId,
+        monsterKey,
+        ...(spot ? { x: spot.x, y: spot.y } : {}),
+        ...(pk ? { pk: true as const } : {}),
+      },
     });
   }
 

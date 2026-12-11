@@ -3,6 +3,7 @@ import { autoBattle } from "../../../configs/autoBattle";
 import { pointerMove } from "../../../configs/role";
 import LayerManager from "../../core/LayerManager";
 import MonsterManager from "../../core/MonsterManager";
+import OtherPlayerManager from "../../core/OtherPlayerManager";
 import { getDirectionByVector, getVectorByDirection } from "../../utils/battle/BattleMath";
 import { clearWorldPressRelease, getHitScreenPoint, setWorldPressRelease } from "../../utils/input/Pointer";
 
@@ -155,6 +156,8 @@ export default class RolePointerInput {
     if (LayerManager.isPointOnWorldInteractive(screenPoint)) return;
     // 按在怪物身上：那是选中/攻击，不移动（ScreenClickInput 会在抬起时把它选中）
     if (MonsterManager.getClickedMonster(screenPoint)) return;
+    // 按在远端玩家身上同理（#2119 PVP）：点人 = 选中/攻击，不该先往对方脚下迈一步
+    if (OtherPlayerManager.getClickedPlayer(screenPoint)) return;
     // 上一次按压的收尾步还没走完又按下：新按压接管，收尾标记作废（否则走完这步会被误停）
     this.finishing = false;
     this.pressed = true;

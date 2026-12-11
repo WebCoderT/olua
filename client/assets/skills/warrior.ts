@@ -42,6 +42,14 @@ export function skillAttack(context: SkillContext) {
   // 本文件是全职业共用的三种释放实现，不该再有任何「哪个 id / 哪个职业特殊」的声音分支
   // 面向目标播放技能配置的动作动画（config.action）——表现立刻走，不等服务端的往返
   caster.playSkillAttack(config.action, getDirectionToTarget(target, caster));
+  // 玩家目标（#2119 PVP）：目标不是怪物，服务端按「打人」结算 —— `targetId` 传账号、
+  // `monsterKey` 传空串、带 `pk` 标记。能不能打（地图 PK 开关 / 距离 / 队友）全在服务端判，
+  // 这里只负责诚实地报「我打的是谁」。
+  const playerAccountId = context.playerAccountIdOf(target);
+  if (playerAccountId) {
+    CombatChannel.sendCast(config.id, playerAccountId, "", undefined, true);
+    return;
+  }
   const monster = monsters.getMonsterData(target);
   if (!monster) return;
   // 伤害结算上移服务端（#34）：出手打上去，扣血 / 飘字 / 死亡等 settle 帧回来后演

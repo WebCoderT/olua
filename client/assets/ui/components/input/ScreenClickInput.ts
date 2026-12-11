@@ -4,6 +4,7 @@ import AutoBattle from "../../core/AutoBattle";
 import DropManager from "../../core/DropManager";
 import LayerManager from "../../core/LayerManager";
 import MonsterManager from "../../core/MonsterManager";
+import OtherPlayerManager from "../../core/OtherPlayerManager";
 import SkillManager from "../../core/SkillManager";
 import { getHitScreenPoint, isUiPressOnUiElement } from "../../utils/input/Pointer";
 import RoleDisplay from "../role/RoleDisplay";
@@ -74,7 +75,7 @@ export default class ScreenClickInput {
     // 点在世界侧可交互对象（NPC）上：那是它自己的交互（节点上的 TOUCH_END 负责点开对话/传送），
     // 世界侧既不选中也不取消选中——点 NPC 不该把当前攻击目标清掉、更不该打断挂机
     if (LayerManager.isPointOnWorldInteractive(screenPoint)) return;
-    const clickedNode = MonsterManager.getClickedMonster(screenPoint);
+    const clickedNode = MonsterManager.getClickedMonster(screenPoint) ?? OtherPlayerManager.getClickedPlayer(screenPoint);
     // 选中/取消选中：左右键都更新（点空地取消选中）
     this.roleDisplay.setTarget(clickedNode);
     // 左键点怪直接开打：走技能统一入口（冷却/魔法值/距离校验 + 特效 + 伤害结算都在里面），

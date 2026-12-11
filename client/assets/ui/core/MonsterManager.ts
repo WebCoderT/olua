@@ -23,7 +23,7 @@ import { GUIDE_EVENT } from "../../types/guide";
 import { addMonsterCollider } from "../utils/physics/MonsterCollider";
 import { getWorldColliderRect } from "../utils/physics/MoveBlocking";
 import { getHitWindowId } from "../utils/input/Pointer";
-import CombatChannel, { CombatKillReward, CombatSettleHit, EntityEnterFrame, EntityLeaveFrame, MonsterAiFrame, MonsterCastEntry, MonsterHitEntry, MonsterKillEntry, WorldSnapshot } from "../utils/net/CombatChannel";
+import CombatChannel, { CombatKillReward, CombatSettleHit, EntityEnterFrame, EntityLeaveFrame, MonsterAiFrame, MonsterCastEntry, MonsterHitEntry, MonsterKillEntry, PlayerHitEntry, WorldSnapshot } from "../utils/net/CombatChannel";
 import RealtimeClient from "../utils/net/RealtimeClient";
 
 /**
@@ -78,6 +78,19 @@ export default class MonsterManager {
   static onPlayerServerHit: ((hit: MonsterHitEntry) => void) | null = null;
   /** 别的玩家被怪物命中（#1981）：组合根接到 OtherPlayerManager.playInjuredFor —— 挨打也要在别人屏幕上抖一下 */
   static onOtherPlayerHit: ((accountId: string) => void) | null = null;
+  /**
+   * 自己**被玩家**命中（#2119 PVP）：组合根接线成「血量入账 + 飘字 + 受击动作」
+   *
+   * 与 `onPlayerServerHit` 分开而不是复用：那个的载荷带怪物实例 id（`i`），这条没有怪物参与。
+   * 合成一个假 `i` 传过去只会让下游多一条「怪物不存在」的分支。
+   */
+  static onPlayerPvpHit: ((hit: PlayerHitEntry) => void) | null = null;
+  /**
+   * **别的玩家**被玩家命中（#2119 PVP）：组合根接到 OtherPlayerManager（受击动作 + 头上飘字）
+   *
+   * 别人的血量不在这里改：头顶血条读的是互见帧（服务端 `markHp` 回填过的那一份）。
+   */
+  static onOtherPlayerPvpHit: ((hit: PlayerHitEntry) => void) | null = null;
 
   /**
    * 怪物身上的状态特效（#372）：实例 id → statusId → { 节点, 到期时刻 }
@@ -255,6 +268,15 @@ export default class MonsterManager {
     for (const kill of data.kills ?? []) {
       if (kill.a === myId) continue;
       this.applyRemoteKill(kill);
+    }
+    // 玩家互殴（#2119 PVP）：与怪物命中分开处理 —— 目标是人，没有怪物实例
+    for (const hit of data.ph ?? []) {
+      if (hit.a === myId) {
+        this.onPlayerPvpHit?.(hit);
+        continue;
+      }
+      // 别人的受击：演动作 + 在他头上飘字（血条由互见帧同步，不在这里改）
+      this.onOtherPlayerPvpHit?.(hit);
     }
     this.cleanupStatusEffects();
   }
@@ -439,6 +461,8 @@ export default class MonsterManager {
     secondDamage?: number;
     /** 这一发吃了等级压制（#826 第三批；只换飘字文案，伤害已由服务端压过） */
     suppressed?: boolean;
+    /** true = 目标是玩家（#2119 PVP；`targetId` 是账号，掉落与血条表现走 `ph` 帧） */
+    pk?: boolean;
   }) {
     // 状态快照（#822）：任何一次结算都可能带回「我现在有哪些状态」—— 先刷新图标与身上特效，
     // 再做伤害表现。状态型技能到这里就结束：它没有目标、不产生伤害，
@@ -466,6 +490,10 @@ export default class MonsterManager {
     }
     // 位移 / 自身技能：本来就没有伤害，不要拿 0 去改血条
     if (data.noDamage) return;
+    // 玩家目标（#2119 PVP）：这一发的掉血与受击表现走 `monster-ai` 帧的 `ph`
+    // （出手者与目标本人都要演 —— settle 只回到出手者，而且 `targetId` 在怪物表里找不到）。
+    // 早退在这里，避免拿一个账号 id 去 instanceIndex 里查怪物。
+    if (data.pk) return;
 
     const node = this.instanceIndex.get(data.targetId);
     const monster = node ? this.monsterMap.get(node) : null;
