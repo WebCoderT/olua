@@ -333,8 +333,6 @@ export const uiTexts = {
   skill_no_target_tip: "{skill} 无可攻击目标",
   /** 超出技能距离 */
   skill_distance_tip: "距离太远，无法攻击！",
-  /** 基础攻击技能不能放快捷键（#1743：它是左键普通攻击，不是可配置的主动技能） */
-  skill_basic_no_shortcut_tip: "基础攻击技能不能设置快捷键",
   /** 基础攻击技能的等级后缀（#1743：永远 1 级、不能升级） */
   skill_basic_level_note: "基础攻击",
 

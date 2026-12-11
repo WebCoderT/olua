@@ -1,8 +1,7 @@
 import { instantiate, isValid, Label, Node, Prefab } from "cc";
-import GameUiHelper from "../../helpers/GameUiHelper";
 import HoverTipManager from "../../core/HoverTipManager";
 import StorageManager from "../../core/StorageManager";
-import { oeccupationSkills, skills } from "../../../configs/skill";
+import { oeccupationSkills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
 import type { SkillId } from "../../../types/skill";
@@ -148,11 +147,8 @@ export default class SkillListDialog extends BaseDialog {
       role,
       skillId,
       shortcutText,
-      // 拖拽设键已在 SkillRow 内实现（#1837 键位弹窗已删）；这个回调位只剩
-      // 「基础攻击被拖到键位上」的提示（#1743：它是左键普攻，不占键位）
-      () => {
-        if (skills.get(skillId)?.isBasicAttack) GameUiHelper.createTip("skill_basic_no_shortcut_tip");
-      },
+      // 拖拽设键已在 SkillRow 内实现（#1837 键位弹窗已删）。基础攻击也能绑（#2125）——
+      // 原先这里还有一条「基础攻击被拖到键位只弹提示」的回调位，随口径放开一起删了
       () => void this.upgrade(skillId),
       () => this.skillDetailDialog.open(skillId, () => this.rebuild()),
     );
