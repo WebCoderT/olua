@@ -30,7 +30,7 @@
 - 启动一行都不写：空表不是 bug、不回落出厂值、写侧 upsert；刷怪区 `nextRefreshAt` epoch 网格 + `randomSpawnCount`，`min = max` 合法、min/max 是数量不是等级。
 - 配置快照（#1704）：`config-sync.sql` 跟 git 走；启动不读、导入只在管理端点；`.db` 永不入库（`audit-config-snapshot`）。老库增量列 `ensureColumn` 追加表尾、新库按 `canonicalColumns`；**新增索引列必须同时改建表语句**。地图碰撞只认 tile 格子；跨进程指令落表 + 轮询。
 - 技能/状态：状态技能（分类 2）无系数无效果 → 保存强制 0；状态 `levels` 是直接倍率、相乘；越档取末档，「0 = 不限制」不许 coerce（`test-skill-editor`）。冷却 = 配置秒数 × 1000、不乘 `speedRate`；`CAST_TOKENS_PER_SEC = 4`（`test-skill-cooldown`）。
-- 挂机出手 = **每帧现算轮转**（#2049）：`ui/core/skill-rotation.ts`（主动在前、基础攻击最后）挑第一个「不在冷却且蓝够」；普攻不能绑快捷栏（#1743）。守点 `test-auto-battle-skill`。
+- 挂机出手 = **每帧现算轮转**（#2049）：`ui/core/skill-rotation.ts`（主动在前、基础攻击最后）挑第一个「不在冷却且蓝够」。**基础攻击可绑快捷栏**（#2125 放开 #1743）：三处拦截（`SkillRow.dragBlocked` / `changeShortcutKey` 早退 / `role-cache` 读档清 null）必须同批撤，按键与左键同一条 `release` → `tryCast`；轮转排序里的 `isBasicAttack === true` 是标注、不是拒绝。守点 `test-auto-battle-skill`/`test-basic-attack-shortcut`。
 - 配置行增删：id 段位 = 归属（技能 1000–8999 / 怪物 9000–9999；状态 2000–8999 / 9000–9999），规则只在 `common/constants/config-id.ts`；删除拒删并点名引用方；怪物硬直只认 `attackActionTime`。
 - **特效两条 + 多端（#2117）**：`effect_id` 贴施法者、`target_effect_id` 贴目标/落点，本地与远端**两条都播**（`play` + `playTargetAt` 共用 `spawn`）；落点走动作帧 `x/y`（单体优先本地目标节点、区域只能用 `x/y`）；状态型技能也要 `recordAction`（`test-other-player-target-effect`/`test-target-effect`）。`action` 空串 = 整包，入口 `AnimationHelper.loadFramesForEffect`。
 - 基础攻击：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一、同 `occupation` 唯一、升级拒 20034；管理端 `lockBasicAttack()` 压平。
