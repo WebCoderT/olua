@@ -83,9 +83,27 @@ export default class EffectManager {
     if (!record) return;
     const position = this.targetPositionOf(config, context);
     if (!position) return;
+    this.playTargetAt(config, position, context.role);
+  }
+
+  /**
+   * 在指定世界坐标播一次目标伴随特效（#2117：远端玩家观看别人施法）
+   *
+   * 与 `playTarget` 共用同一个 `spawn`：本地出手与「别人屏幕上」的装配只有这一份，
+   * 两侧的偏移 / 层级 / 时长口径才不会漂。
+   *
+   * 落点由调用方决定（**这里不许自己算**）：本地出手读 `SkillContext`（见 `playTarget`），
+   * 远端观看读服务端广播的坐标或自己场上的目标节点（见 `OtherPlayerManager.playActionNow`）。
+   *
+   * @param config 技能配置（只取 `targetEffect`；没配就什么都不播）
+   * @param position 落点的世界坐标
+   */
+  static playTargetAt(config: EffectPlayableConfig, position: Vec3, role: SkillEffectActor) {
+    const record = config.targetEffect;
+    if (!record) return;
     // 方向固定 down：8 方向偏移在「贴目标」这个语义下没有「朝哪」可讲 ——
     // 取第一条偏移组，与施法者朝向无关（运营在记录里配的偏移量照样生效）
-    this.spawn(record, position, context.role, config, DIRECTION.DOWN);
+    this.spawn(record, position, role, config, DIRECTION.DOWN);
   }
 
   /** 目标特效的落点（单体取目标节点、区域 / 群体取 groundPoint；都没有 → null） */

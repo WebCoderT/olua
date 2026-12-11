@@ -1,13 +1,14 @@
-import { isValid, Label, Node, ProgressBar, UITransform, Vec2 } from "cc";
+import { isValid, Label, Node, ProgressBar, UITransform, Vec2, Vec3 } from "cc";
 import { networkConfig } from "../../configs/network";
 import { defaultRoleSpeedRate, roleBody } from "../../configs/role";
 import { RELATION, RelationKind, getRelationColor, resolveRelation } from "../../configs/social";
 import { ACTION, DIRECTION } from "../../types/animation";
 import { SEX } from "../../types/role";
+import { SkillTargetType } from "../../types/skill";
 import { findSkillConfig } from "../../configs/skill";
 import { statuses, toSkillEffect } from "../../configs/game-config";
 import RoleAppearance, { RoleOutSource } from "../components/role/RoleAppearance";
-import EffectManager from "./EffectManager";
+import EffectManager, { EffectPlayableConfig } from "./EffectManager";
 import LayerManager from "./LayerManager";
 import MonsterManager from "./MonsterManager";
 import GameUiHelper from "../helpers/GameUiHelper";
@@ -445,7 +446,9 @@ export default class OtherPlayerManager {
    *
    * - 动画：按技能配置的 action 走 `playRemoteAction`（一次性，播完自动续播走 / 站）；
    * - 朝向：带 targetId 且目标怪还在场上时，面向目标（打向哪就面向哪）；取不到保持当前朝向；
-   * - 特效：配置带「动作伴随特效」就在他**自己身上**播（#1742：不再贴目标）；
+   * - 特效**两条都播**（#1742 / #2117）：动作伴随特效贴他自己身上、目标伴随特效贴目标或落点 ——
+   *   与本地出手（`SkillManager.tryCast` 里连着调 `play` + `playTarget`）同一份效果集，
+   *   少一条就会出现「A 放了技能、B 屏幕上什么都没有」（火雨 / 地钉 / 基础道术的特效全在目标侧）；
    * - 静默降级：技能配置查不到（快照落后 / 技能被删）、外观缺动作段时跳过 —— 演不出可以接受，
    *   报错不行。人不在场上（动作到之前他换图 / 掉线了）同样跳过。
    */
@@ -471,18 +474,44 @@ export default class OtherPlayerManager {
       setTimeout(() => {
         // 延迟期间人可能已经离场 / 换图：节点失效就不再演
         if (!isValid(view.node)) return;
-        this.playActionNow(view, config, direction);
+        this.playActionNow(view, config, direction, action);
       }, due);
       return;
     }
-    this.playActionNow(view, config, direction);
+    this.playActionNow(view, config, direction, action);
   }
 
-  /** 按已算好的朝向播出手动画与动作伴随特效（playAction 的落地点，延迟路径与立即路径共用） */
-  private static playActionNow(view: OtherPlayerView, config: ReturnType<typeof findSkillConfig> & object, direction: DIRECTION): void {
+  /** 按已算好的朝向播出手动画与两条特效（playAction 的落地点，延迟路径与立即路径共用） */
+  private static playActionNow(view: OtherPlayerView, config: ReturnType<typeof findSkillConfig> & object, direction: DIRECTION, action: PlayerActionEntry): void {
     view.appearance.playRemoteAction(config.action, direction);
     // 动作伴随特效（#1742）：永远贴施法者，按同一朝向取 8 方向偏移；步频随互见帧（#1981）
-    EffectManager.play(config, view.node, { speedRate: view.source.speedRate }, direction);
+    const actor = { speedRate: view.source.speedRate };
+    EffectManager.play(config, view.node, actor, direction);
+    // 目标伴随特效（#2117）：技能配了 `target_effect_id` 才有 —— 不补这一条，配置「只有目标
+    // 特效」的技能（火雨 / 地钉 / 基础道术）在别人屏幕上一点特效都看不到
+    const point = this.targetEffectPointOf(config, action);
+    if (point) EffectManager.playTargetAt(config, point, actor);
+  }
+
+  /**
+   * 目标伴随特效的落点（#2117）
+   *
+   * - **单体**（`targetType = 1`）：优先用自己场上的目标怪节点 —— 它是本地插值出来的位置，
+   *   与实际画在屏幕上的那只怪完全对齐（服务端坐标带渲染延迟，会贴在怪前面一点点）；
+   *   节点不在（已倒下被清 / 在 AOI 外 / 老服务端没带 `t`）才回落服务端下发的坐标；
+   * - **区域 / 群体**（0 / 2）：只能用服务端下发的落点 —— 帧里的 `t` 是「最近的那只怪」，
+   *   拿它当特效位置会把火雨砸到旁边某一只怪身上（与本地出手的 `groundPoint` 不是一回事）；
+   * - 两个都没有 = 这一发没有落点（状态型技能：特效贴自己，不带落点）→ 不播。
+   */
+  private static targetEffectPointOf(config: EffectPlayableConfig, action: PlayerActionEntry): Vec3 | null {
+    if (config.targetType === SkillTargetType.SINGLE) {
+      const target = action.t ? MonsterManager.nodeOf(action.t) : null;
+      if (target && isValid(target)) return target.getWorldPosition();
+    }
+    if (typeof action.x === "number" && typeof action.y === "number" && Number.isFinite(action.x) && Number.isFinite(action.y)) {
+      return new Vec3(action.x, action.y, 0);
+    }
+    return null;
   }
 
   /**
