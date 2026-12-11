@@ -41,6 +41,13 @@ client/assets/configs/native-ca.ts.meta
 
 # resources 分发的分卷 zip 产物（make resources-pack 输出；进 GitHub Release，不进仓库）
 resources_dist/
+
+# 素材清单是 `make image-manifest`（tools/gen-image-manifest.cjs）的生成物，随素材变动重算；
+# 不入库，免得每次动素材都脏 git status（部署前由 deploy 脚本防呆要求先 make）
+client/assets/resources/image-manifest.json
+client/assets/resources/image-manifest.json.meta
+client/assets/resources/audio-manifest.json
+client/assets/resources/audio-manifest.json.meta
 # 已图集化的散帧归档（#235：从 assets 移出的原始逐帧素材 + .meta，重新打包或回退时用）
 _loose_frames_archive/
 
