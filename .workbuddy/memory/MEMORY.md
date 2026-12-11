@@ -20,8 +20,7 @@
 - 只有 WS 入口的路别造 WS 夹具：抄 `e2e-soak` 进程内起 Nest + `app.get(Service)` 直调 + `dropAccount`。
 - **加协议字段必须两端同批**：`e2e-protocol-slim` 逐字段比 `realtime.protocol.ts` ↔ `CombatChannel.ts`。下线旧字段 = 建表 + `dropColumnIfExists` + DTO/仓储/缓存 + 客户端回落同批删，旧断言改反向守点。
 - 管理端列表 `size` 上限 100（写 200 = 假红）；全量 `PAGE_SIZE=100` 按 `total` 翻页，守点 `audit-admin-list-size`。DTO 只写 `@ApiProperty` 不写 class-validator → whitelist 剥字段，必须走真 HTTP 管道才复现。
-- 键盘三坑（#2038/#2041/#2043）：快捷键全失效查 `KeyboardFocusGuard`；打字时乱放查 `TextInputState`；光标偏下是 `DomInputOverlay`（`test-keyboard-shortcut-guard`/`test-editbox-overlay`）。
-- 本机偏好共存（#2045）：`auto_bag_prefs:<roleId>` 的 `recycle` 段同存 `slots` 与 `range`，**写一侧必须 spread**；`EditBox.string` 回显在绑 `TEXT_CHANGED` 之前（`test-auto-recycle-range`）。
+- 键盘/本机偏好坑（#2038/#2041/#2043/#2045）：快捷键全失效查 `KeyboardFocusGuard`、打字时乱放查 `TextInputState`、光标偏下是 `DomInputOverlay`；`auto_bag_prefs` 的 `recycle` 段**写一侧必须 spread**，`EditBox.string` 回显在绑 `TEXT_CHANGED` 前（`test-keyboard-shortcut-guard`/`test-editbox-overlay`/`test-auto-recycle-range`）。
 - **反证替换必须基于 `stripComments` 后的同一份文本**（拿去注释片段 replace 含注释原文 → 命中不到 → 「居然全绿」）。
 - `audit-count-claims --write` 会改 `website/` 与 `.workbuddy/skills/`（扫描范围含它们）；count 类改动整批同步，分组行别写带反引号的拒绝码（会被当套件名）。
 
@@ -30,7 +29,8 @@
 - 启动一行都不写：空表不是 bug、不回落出厂值、写侧 upsert；刷怪区 `nextRefreshAt` epoch 网格 + `randomSpawnCount`，`min = max` 合法、min/max 是数量不是等级。
 - 配置快照（#1704）：`config-sync.sql` 跟 git 走；启动不读、导入只在管理端点；`.db` 永不入库（`audit-config-snapshot`）。老库增量列 `ensureColumn` 追加表尾、新库按 `canonicalColumns`；**新增索引列必须同时改建表语句**。地图碰撞只认 tile 格子；跨进程指令落表 + 轮询。
 - 技能/状态：状态技能（分类 2）无系数无效果 → 保存强制 0；状态 `levels` 是直接倍率、相乘；越档取末档，「0 = 不限制」不许 coerce（`test-skill-editor`）。冷却 = 配置秒数 × 1000、不乘 `speedRate`；`CAST_TOKENS_PER_SEC = 4`（`test-skill-cooldown`）。
-- 挂机出手 = **每帧现算轮转**（#2049）：`ui/core/skill-rotation.ts`（主动在前、基础攻击最后）挑第一个「不在冷却且蓝够」。**基础攻击可绑快捷栏**（#2125 放开 #1743）：三处拦截（`SkillRow.dragBlocked` / `changeShortcutKey` 早退 / `role-cache` 读档清 null）必须同批撤，按键与左键同一条 `release` → `tryCast`；轮转排序里的 `isBasicAttack === true` 是标注、不是拒绝。守点 `test-auto-battle-skill`/`test-basic-attack-shortcut`。
+- 挂机出手 = **每帧现算轮转**（#2049）：`skill-rotation.ts` 主动在前、基础攻击最后，挑第一个「不在冷却且蓝够」。**基础攻击可绑快捷栏**（#2125 放开 #1743）：三处拦截（`SkillRow` 拖拽 / `changeShortcutKey` 早退 / `role-cache` 读档清 null）必须同批撤；轮转里的 `isBasicAttack` 是标注不是拒绝（`test-auto-battle-skill`/`test-basic-attack-shortcut`）。
+- **死亡 = 暂停不是关闭（#2127）**：`AutoBattle.tick` 与 `SkillManager.tryCast` 都要 `isDead()` 闸；`dead` 拒绝回执不带 `remainMs` → 本地冷却永远就绪 → 缺闸 = 每帧发一发（音效/演出循环）。早退只 return、不许替玩家关挂机（复活后自动接上）。守点 `test-dead-no-cast`。
 - 配置行增删：id 段位 = 归属（技能 1000–8999 / 怪物 9000–9999；状态 2000–8999 / 9000–9999），规则只在 `common/constants/config-id.ts`；删除拒删并点名引用方；怪物硬直只认 `attackActionTime`。
 - **特效两条 + 多端（#2117）**：`effect_id` 贴施法者、`target_effect_id` 贴目标/落点，本地与远端**两条都播**（`play` + `playTargetAt` 共用 `spawn`）；落点走动作帧 `x/y`（单体优先本地目标节点、区域只能用 `x/y`）；状态型技能也要 `recordAction`（`test-other-player-target-effect`/`test-target-effect`）。`action` 空串 = 整包，入口 `AnimationHelper.loadFramesForEffect`。
 - 基础攻击：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一、同 `occupation` 唯一、升级拒 20034；管理端 `lockBasicAttack()` 压平。
@@ -69,4 +69,4 @@
 
 ## 口径与登记
 - 数字以现算为准（e2e 按脚本、client 按 `make client-test`、表数按 `config-tables.cjs`）；守点 `audit-docs-toc` + `audit-count-claims`（新增客户端单测要 `--write` 同步套数）。
-- 新 PR 登记、补装备等级档（#2025）、抽奖（#2027/#2051）逐字原文在 `topics/踩坑速查.md` 末尾；关键词：`.env.example` + `config-leak-allowlist.json` 的 `entries` + `EXPECTED_CONFIG_KEYS`、`run-e2e.cjs` 的 `WEIGHT`、`oneoff-seed-weapon-cloth-tiers.cjs`、`LOTTERY_ITEMS_PER_POOL_MAX`、物品清单整份替换 + `sort_order` 按下标落库 + `is_grand` 每池一条（多标 409 50166）。
+- 新 PR 登记、补装备等级档（#2025）、抽奖（#2027/#2051）逐字原文与关键词见 `topics/踩坑速查.md` 末尾（`.env.example`、`config-leak-allowlist.json`、`run-e2e.cjs` 的 `WEIGHT`、`sort_order` 按下标落库等）。
