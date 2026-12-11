@@ -442,6 +442,18 @@ TSC=/path/to/tsc node tools/test-bag-tidy.cjs   # 手动指定 tsc
 - **不要为了「适配某个窗口」再加缩放**：同一份坐标会在不同机器上画出不同画面，这次删掉的就是它。
 - **不要换 `web-mobile` 平台**：它给 canvas 挂了 `oncontextmenu="event.preventDefault()"`，右键寻路 / 传送会被吃掉。
 
+### 网页标题与启动画面
+
+标签页标题与启动动画同样由这份构建模板控制，不在场景里：
+
+| 项 | 来源 | 本工程做法 |
+|---|---|---|
+| 标题 | `build-templates/web-desktop/index.ejs` 的 `<title>` | 只写 `<%= projectName %>`（构建时是 `olua`），不挂 `Cocos Creator` 前缀 |
+| 启动画面 | 工程没有自定义 splash 设置 → `src/settings.json` 里 `splashScreen.logo.type = default`、`totalTime = 2000ms` | 页面层遮罩 `#oluaBoot`（`logo-256.png` + `olua` 文字）盖住引擎默认 splash，2.2s 后淡出（盖过引擎的 2s） |
+
+别去改引擎的 splash 设置文件：Cocos 编辑器会周期性回写覆盖；页面遮罩只碰 `index.ejs` / `style.css`，
+不动 `client/assets`，也没有 prefab 影响。守点 `client/tools/test-web-shell.cjs` 锁住标题、logo 与淡出时机。
+
 改完怎么验证：在 Cocos Creator 里重新构建（模板只在构建时生效，预览用的是预览器自己的页面），
 构建后拖浏览器窗口 —— 画面整体等比缩放（必要时留黑边），HUD 与场景构图**不应**出现相对位移。
 
