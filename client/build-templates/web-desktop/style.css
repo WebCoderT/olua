@@ -79,3 +79,43 @@ canvas {
   --safe-bottom: env(safe-area-inset-bottom);
   --safe-left: env(safe-area-inset-left);
 }
+
+/*
+ * 启动遮罩（#2135）：盖住引擎默认 splash。
+ * 纯页面层，不进 Cocos 场景树 —— 引擎的 splash 设置只能用编辑器改（会被回写覆盖），
+ * 而这里只需要「用户看到的是 olua logo + 名称」，盖住即可。
+ * pointer-events: none 让遮罩不吞输入（启动期本无交互，但保险）。
+ */
+#oluaBoot {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  background: #0b0b0d;
+  opacity: 1;
+  transition: opacity 0.6s ease-out;
+  pointer-events: none;
+}
+
+#oluaBoot.is-hidden {
+  opacity: 0;
+}
+
+.oluaBoot__logo {
+  width: 160px;
+  height: 160px;
+}
+
+.oluaBoot__name {
+  color: #d9b15c;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 36px;
+  letter-spacing: 0.12em;
+}

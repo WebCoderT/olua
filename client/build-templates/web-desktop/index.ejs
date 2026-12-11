@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8">
 
-    <title>Cocos Creator | <%= projectName %></title>
+    <!-- 标题只显示项目名（#2135）：构建时 projectName = olua，不再挂引擎前缀 -->
+    <title><%= projectName %></title>
 
     <meta name="viewport" content="width=device-width,user-scalable=no,initial-scale=1,minimum-scale=1,maximum-scale=1,minimal-ui=true"/>
     <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -26,6 +27,16 @@
   </head>
   <body>
     <!--
+      启动遮罩（#2135）：盖住引擎内置 splash（Cocos logo / "Created with Cocos Creator"）。
+      工程没有配置自定义 splash，构建产物 src/settings.json 的 splashScreen.logo.type = default、
+      totalTime = 2000ms —— 只在页面层盖一层，不动引擎设置（会被编辑器回写覆盖），
+      也不改 client/assets（无 prefab 影响）。logo 与官网 / favicon 同一份。
+    -->
+    <div id="oluaBoot" aria-label="olua 启动画面">
+      <img class="oluaBoot__logo" src="logo-256.png" alt="olua logo"/>
+      <div class="oluaBoot__name">olua</div>
+    </div>
+    <!--
       画布尺寸**不写死像素**：引擎默认模板会给 #GameDiv 挂
       `style="width: 1920px; height: 1080px"`，于是页面中央是一个固定大小的框，
       浏览器窗口怎么缩放它都不变（这就是「游戏画面不跟着窗口变」的根因）。
@@ -39,5 +50,20 @@
       </div>
     </div>
     <%- include(cocosTemplate, {}) %>
+    <script>
+      // 启动遮罩（#2135）：引擎 splash 的 totalTime = 2000ms，遮罩必须盖过它，
+      // 否则淡出时会露出半秒 Cocos logo。2.2s 后淡出（CSS 0.6s 过渡）再移除节点。
+      (function () {
+        var boot = document.getElementById("oluaBoot");
+        if (!boot) return;
+        setTimeout(function () {
+          if (!boot || boot.classList.contains("is-hidden")) return;
+          boot.classList.add("is-hidden");
+          setTimeout(function () {
+            if (boot && boot.parentNode) boot.parentNode.removeChild(boot);
+          }, 600);
+        }, 2200);
+      })();
+    </script>
   </body>
 </html>
