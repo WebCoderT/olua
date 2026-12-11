@@ -20,7 +20,7 @@
 - 只有 WS 入口的路别造 WS 夹具：抄 `e2e-soak` 进程内起 Nest + `app.get(Service)` 直调 + `dropAccount`。
 - **加协议字段必须两端同批**（`e2e-protocol-slim` 逐字段比）。下线旧字段 = 建表 + `dropColumnIfExists` + DTO/仓储/缓存 + 客户端回落同批删，旧断言改反向守点。
 - 管理端列表 `size` 上限 100、`PAGE_SIZE=100` 按 `total` 翻页（`audit-admin-list-size`）；DTO 只写 `@ApiProperty` → whitelist 剥字段，必须走真 HTTP 管道才复现。
-- 键盘/本机偏好坑（#2038/#2041/#2043/#2045）：`KeyboardFocusGuard` / `TextInputState` / `DomInputOverlay`；`auto_bag_prefs.recycle` 段**写一侧必须 spread**，`EditBox.string` 回显在绑 `TEXT_CHANGED` 前（`test-keyboard-shortcut-guard`/`test-editbox-overlay`/`test-auto-recycle-range`）。
+- 键盘/本机偏好（#2038/#2041/#2043/#2045）：`KeyboardFocusGuard`/`TextInputState`/`DomInputOverlay`；`auto_bag_prefs.recycle` 写一侧必须 spread，`EditBox.string` 回显在绑 `TEXT_CHANGED` 前（`test-keyboard-shortcut-guard` 等三套）。
 - **反证替换必须基于 `stripComments` 后的同一份文本**（拿去注释片段 replace 含注释原文 → 命中不到 → 「居然全绿」）。
 - `audit-count-claims --write` 会改 `website/` 与 `.workbuddy/skills/`（扫描范围含它们）；count 类改动整批同步，分组行别写带反引号的拒绝码（会被当套件名）。
 
@@ -38,13 +38,14 @@
 - **玩家互殴（#2119）**：`allow_pk` 才生效（安全图永不可打）；`cast.pk` → `settleOnPlayer` 六道闸（非单体/打自己/不同房/已死/allow_pk/队友），共用 `rollCastDamage`，落账 `applyMonsterHit` + `markHp`。受击走 `monster-ai` 帧 `ph[]`，**`broadcast()` 遍历源必须并上 `pendingPlayerHits`**（空图才发得出帧）。客户端：远端玩家挂 `CircleCollider2D`（只做命中），`getClickedPlayer` 与点怪同一套；**光圈与 `RolePointerInput` 按住判据都认玩家**（`test-player-pvp`）。
 - **PVP 特效与 AOE（#2121）**：`action.t` = 「目标标识」，反查唯一出口 `OtherPlayerManager.targetNodeOf`（先怪实例、再玩家账号），**朝向与目标特效共用**；单体打人时服务端 `recordAction` **必须带目标 `x/y`**。AOE 候选池 = 同房怪 + 同房玩家，**合并排序后只切一次 `AOE_MAX_TARGETS`**；玩家侧门槛与单体同，`hits` 只装怪、玩家走 `ph`。
 - **选中 / 存活唯一出口（#2131）**：`ui/core/target-validity.ts` 的 `isSelectableTargetAlive`（怪 hp / 玩家 `isAliveNode`），`isTargetGone` / `AutoBattle` / 光圈 / 信息面板四处同批走它 —— 只认 `getMonsterData` 会让点人选中一帧被清。人物面板等级走 `roleLevelText`、头像按性别（职业 `oc` 暂时放置）；互见帧带 `rb/lv/tl`（服务端 `RoleDto` 取 + 懒刷新）；等级标签必须 `SHRINK`（CLAMP 裁 `[累计]`）。
+- **两端外观键必须同口径（#2133）**：服务端增量判据是全字段（`ti/rk/ne/st`），客户端比较键漏字段 → 条目被判「没变」静默丢掉（别人放的金刚护体永远不出现，后进图的人反而看得到）。状态挂 / 清走 `RoleStatusService.onChanged` → `presence.invalidateAppearanceOfRole` → **广播那一拍**重读（`refreshAppearance`），别等 5s 懒刷新。守点 `test-remote-status-sync`。
 - **等级压制只看累计等级（#2123）**：四处 `suppressionOf` 攻击者侧一律 `role.totalLevel`（玩家目标 `targetRole.totalLevel` / 怪 `stats.level`），打低级 `gap<=0` 短路为 1。守点 `test-combat-suppression`（`calls.length !== 4` 会报「新路径要同步守点」）。
 - 转生（#1781）：门槛判当前等级；累计 = 当前 + 历次门槛和；`attr_rate` 只乘等级曲线；`times` = max+1、只删最后一转。**客户端门槛一律走 `level-gate.ts` 的 `judgeLevelOf`**（#2047），文案写「累计」（#2103）。等级显示统一 `N转M级[累计T级]`，出口 `ui/core/role-level-text.ts`（`test-role-level-display`）。
 - 回城石（#1780）：表 `return_stones` + `GOOD_TYPE.return_stone`；目标必须安全图（409 `MAP_IN_USE`）、落点 = 复活点、服务端写 `mapAt`。新道具品类接五个出口（`itemTypeOf`/`itemLabelOf`/`bindOnDropOf`/`sellPriceOf`/`resolveMaxStack`）。
 - 仓库（#1410/#1830）：固定 28×11、不采信客户端形状（`normalizeWarehouseGrid`，`test:e2e:warehouse`）；空帧（#2095）唯一判据 `isBlankFrame`，装备/角色 144px²、其余 4px²（`test-equip-blank-frame`）。
 - 全局输入（#2093）：`input.on` 第三参是 this 绑定、全局监听只认箭头属性；全局 `TOUCH_START` 的 `event.target` 恒空 → 用 `notePointerWindowId` + `hitTest`（`test-context-menu`）。
 - 客户端配置落库顺序 = **快照 → 几何**（#2091，几何先写会被 `rebuildItemIndex()` 旧对象丢掉，`test-config-apply-order`）。
-- 冷门已落地项（细节 → topics）：贵族 #1993 达过永久 · 试炼塔 #2099 `00101`–`00131` · 登月阁 #2101 `00201`–`00210`（`level.max=700`） · 成长线/称号主键 `maxId()+1`。
+- 冷门已落地项（贵族 / 试炼塔 / 登月阁 `level.max=700` / 成长线称号主键）→ topics。
 
 ## UI prefab 拼装（做法 → 技能 `olua-scene-ui`；细节 → `topics/客户端与UI细节.md`）
 - **同步装载帧动画必须在入场景之后**（#2115）：`addToGameLayer` 之后再 `play`，否则 `spriteFrame` 恒 null（`test-other-player-scene-order`）。
@@ -57,7 +58,7 @@
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master` → `--ff-only`（URL fetch 不更新 `refs/remotes/*`）。
 - 推 GitHub 用 https（SSH 22 不通）；Gitee 用 `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" git push gitee`；`gh pr create --head WebCoderT:<branch>`。
 - `origin` push URL 曾误配 Gitee（2026-12-11 已修）；filter-repo 会删 origin，重写完必须重建。死分支判据 = PR `mergeCommit` 在不在 master 历史。
-- 一次性历史事件（→ `topics/进度年表.md`）：2026-12-11 历史重写 pack 1.28→382MiB；`--mirror` clone 大 3 倍；Gitee 超限走「清空仓库」。
+- 一次性历史事件（历史重写 / clone 体积 / Gitee 超限）→ `topics/进度年表.md`。
 
 ## 素材 / 部署 / admin
 - 素材缺图看 DB icon 表 + `images.ts` + `audit-resource-refs`；`resources` 全量入库（`.meta` 保 UUID）；改名三处同批。**`test1`/`test3` 不是垃圾**（`TEST3` =「攻击2」段）。
