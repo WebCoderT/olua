@@ -222,6 +222,22 @@ function slots(overrides = {}) {
     checkEqual((storedKeys(dbPath, roleId)[0] || {}).skillId, "1001", "两段校验都没写库");
     //#endregion
 
+    //#region 五b、基础攻击照常可绑（#2125：服务端只验结构，不认技能清单）
+    // 客户端曾自己拦着（#1743 的「左键专用」口径），服务端这条接口从 #2019 起就没看过技能表。
+    // 这里把它钉成「结构合法就收」—— 客户端放开后若哪天有人想在这条路上加技能白名单，会先红这条。
+    group("五b、基础攻击 id（1000）照常设键（服务端只验结构）");
+    const basicSet = await api(baseUrl, "POST", `roles/${roleId}/shortcut-key`, {
+      token, body: { keys: slots({ 49: "1000", 50: "1002" }), revision: await revOf(baseUrl, roleId, token) },
+    });
+    checkEqual(basicSet.code, 0, "基础攻击 id 设键成功", basicSet.message);
+    checkEqual((storedKeys(dbPath, roleId)[0] || {}).skillId, "1000", "库里第 1 格已落库（服务端不按技能类型拒）");
+    // 设回普通技能，供后续段（被下线 → 不写库）继续用同一基线
+    const restoreNormal = await api(baseUrl, "POST", `roles/${roleId}/shortcut-key`, {
+      token, body: { keys: bound, revision: await revOf(baseUrl, roleId, token) },
+    });
+    checkEqual(restoreNormal.code, 0, "设回两格普通技能", restoreNormal.message);
+    //#endregion
+
     //#region 六、被管理员下线 → 20007
     group("六、被踢下线 → 20007");
     const kicked = await api(baseUrl, "POST", `admin/accounts/${accountId}/offline`, {

@@ -9,7 +9,6 @@ import MpHelper from "../../utils/battle/MpHelper";
 import HpHelper from "../../utils/battle/HpHelper";
 import { bagMetaOf, normalizeBagGrid, withBagMeta, wornItemOf } from "../../../configs/items";
 import { getFashion } from "../../../configs/game-config";
-import { isBasicAttackSkill } from "../../../configs/skill";
 import { normalizeGuideProgress } from "../../utils/guide/guide-progress";
 import { guideStepCount } from "../../../configs/guide";
 import RoleDeltaLog from "./role-delta-log";
@@ -317,12 +316,8 @@ export default class RoleCache {
     // 仓库尺寸对齐（#1410）：同一条口径 —— 服务端也按「内容取库里、尺寸取客户端」适配仓库（存档同步链路）
     role.warehouse = normalizeBagGrid(role.warehouse, warehouseRow, warehouseCol);
     role.shortcutKeys = alignShortcutKeys(role.shortcutKeys);
-    // 基础攻击技能不能放快捷键（#1743）：老存档里可能绑过（那时 1000 还是个普通技能），
-    // 读档时把它清掉 —— 只清 skillId、键位本身留着，玩家自己再绑别的技能即可。
-    // 配置还没加载时（basicAttackIds 为空）什么都不会清，下一次进图还有机会
-    for (const config of role.shortcutKeys) {
-      if (config.skillId && isBasicAttackSkill(config.skillId)) config.skillId = null;
-    }
+    // 基础攻击可以绑快捷栏了（#2125，放开 #1743 的口径）：这里**不再**把它从旧存档里清掉 ——
+    // 清空那一版会让「设好键切图重进就没了」，与 #2019 的权威写入口径也冲突
     // 战魂等级：旧存档缺失补 0（未激活）
     if (typeof role.soulOfWar !== "number") role.soulOfWar = 0;
     if (typeof role.soulShow !== "boolean") role.soulShow = false;

@@ -262,9 +262,8 @@ export default class StorageManager {
    * 由请求层弹提示；下一轮拖拽以服务端最新镜像为准重试。revision 也由壳统一对齐。
    */
   static async changeShortcutKey(index: number, skillId: SkillId): Promise<boolean> {
-    // 基础攻击技能不能放快捷键（#1743）：它是左键普通攻击，不是可配置的主动技能。
-    // 界面入口（技能列表的图标点击）已经拦了，这里再拦一道 —— 快捷键还能从别处写
-    if (skills.get(skillId)?.isBasicAttack) return false;
+    // 基础攻击也能设键（#2125，原 #1743 的「左键专用」口径已放开）：按键走 SkillManager.release，
+    // 与左键普攻同一条施法路径（有选中打选中 → 无目标找最近怪 → canAuto 自动接近）
     const role = RoleCache.findOnlineRole();
     if (!role) return false;
     // #2017：读档 / 实时帧 / 这里三处同一口径对齐，按界面第 7~10 格索引写时才不会越界。

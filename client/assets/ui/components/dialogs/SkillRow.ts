@@ -81,17 +81,18 @@ export default class SkillRow extends Component {
   }
 
   // ── 拖拽设键（#1837）：状态只在本行内，落点命中走 ShortcutKeyBar.dropTargets ──
-  /** 本行的技能 id（基础攻击 = null：不可设键）；rebuild 复用行实例，每次 apply 重写 */
+  /**
+   * 本行的技能 id（拖拽落子用）；rebuild 复用行实例，每次 apply 重写
+   *
+   * #2125 起基础攻击也在这份里：它从「左键专用、不占键位」改为**可以绑快捷栏**，
+   * 绑上后按数字键走 `SkillManager.release`，与左键普攻同一条施法路径。
+   */
   private dragSkillId: SkillId | null = null;
-  /** 本行是否基础攻击（拖到键位上只给提示，不绑定 —— #1743） */
-  private dragBlocked = false;
-  /** 基础攻击拖到键位时的回调（apply 传入存下；rebuild 复用行实例，每次 apply 重写） */
-  private onOpenShortcut: (() => void) | null = null;
   /** 按下时的屏幕点（判「是否真的在拖」用） */
   private dragStart: Vec2 | null = null;
   /** 是否已越过拖拽阈值（越过后松手才按设键走，原地按住不动 = 点击） */
   private dragging = false;
-  /** 本行技能的图标地址（幽灵图标按它取图；基础攻击 blocked 时也要有像可拖） */
+  /** 本行技能的图标地址（幽灵图标按它取图） */
   private dragIcon = "";
   /** 拖动中跟随指针的幽灵图标（越阈值才建，松手/取消/复用行时销毁） */
   private dragGhost: Node | null = null;
@@ -179,11 +180,7 @@ export default class SkillRow extends Component {
     if (!wasDragging || !this.dragSkillId) return;
     const slot = ShortcutKeyBar.hitSlot(event.getLocation());
     if (slot < 0) return;
-    if (this.dragBlocked) {
-      // 基础攻击是左键普攻不占键位（#1743）：提示由列表弹窗给（回调料），行内不重复文案
-      this.onOpenShortcut?.();
-      return;
-    }
+    // 基础攻击同样落子（#2125）：设键入口只有这一条，不再有「拖了只弹提示」的分支
     StorageManager.changeShortcutKey(slot, this.dragSkillId);
   }
 
@@ -215,7 +212,6 @@ export default class SkillRow extends Component {
   /**
    * 填一行技能
    *
-   * @param onOpenShortcut 基础攻击被拖到键位时的回调（行内不持文案，提示由调用方给，#1743）
    * @param onUpgrade      点「升级」→ 走服务端（扣点与等级推进都在服务端）
    * @param onOpenDetail   点技能名 / 说明 → 打开技能详情弹窗（#1711；未学的也能看后台配置）
    */
@@ -223,7 +219,6 @@ export default class SkillRow extends Component {
     role: Role,
     skillId: SkillId,
     shortcutText: string,
-    onOpenShortcut: () => void,
     onUpgrade: () => void,
     onOpenDetail: () => void,
   ): void {
@@ -273,15 +268,14 @@ export default class SkillRow extends Component {
       if (learned) {
         blockClickThrough(this.iconNode);
         // 拖拽设键（#1837：键位弹窗已删）：按住图标拖到快捷栏某一格松手 = 绑到那格。
-        // 基础攻击是左键普攻不占键位（#1743），拖了只给一句提示；未拖过阈值 = 普通点击，走回调
+        // 基础攻击也能绑（#2125）：它的按键行为 = 左键普攻（`SkillManager.release` 同一条路）；
+        // 未拖过阈值 = 普通点击，走回调
         this.iconNode.on(Node.EventType.TOUCH_START, this.onIconDragStart, this);
         this.iconNode.on(Node.EventType.TOUCH_MOVE, this.onIconDragMove, this);
         this.iconNode.on(Node.EventType.TOUCH_END, this.onIconDragEnd, this);
         this.iconNode.on(Node.EventType.TOUCH_CANCEL, this.onIconDragCancel, this);
-        this.dragBlocked = basicAttack;
-        this.dragSkillId = basicAttack ? null : skillId;
+        this.dragSkillId = skillId;
         this.dragIcon = skillConfig.icon;
-        this.onOpenShortcut = onOpenShortcut;
       }
     }
 
