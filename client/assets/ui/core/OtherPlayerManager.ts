@@ -98,9 +98,36 @@ function levelsOf(entry: PlayerEntry): { reborn: number; level: number; totalLev
   return { reborn, level, totalLevel: Math.max(level, nonNegativeInt(entry.tl)) };
 }
 
-/** 外观比较键（换装判据：四个字段拼一串，字符串比较比逐字段比省事；字段缩写见 #768） */
+/**
+ * 外观比较键（「要不要整份重新装配」的判据；字段缩写见 #768）
+ *
+ * **必须与服务端 `PlayerPresenceService.appearanceKey` 同口径**（#2133）：服务端的增量判据
+ * 是全字段（`sx|c|w|f|ti|rk|ne|st`），这边只比衣服 / 武器 / 时装的话，服务端判「外观变了」
+ * 而客户端判「没变」—— 挂 buff、换贵族档、换称号 / 军衔的条目会被静默丢掉，表现为
+ * 「别人放的金刚护体，只有后来进图的人才看得见」。`sr` 只影响步频，同样跟着重装配。
+ */
 function appearanceKey(appearance: PlayerAppearance): string {
-  return `${appearance.sx}|${appearance.c}|${appearance.w}|${appearance.f}`;
+  const noble = appearance.ne ? `${appearance.ne.id}|${appearance.ne.resource}|${appearance.ne.playMode}` : "-";
+  // 步频按 key 排序拼串：同一个 `sr` 对象两次 JSON 序列化的键序未必一致，
+  // 直接序列化会算成「变了」→ 白重装配一次（动画被打断）
+  const speed = appearance.sr
+    ? Object.keys(appearance.sr)
+        .sort()
+        .map((key) => `${key}:${appearance.sr![key]}`)
+        .join(",")
+    : "-";
+  return [
+    appearance.sx,
+    appearance.c,
+    appearance.w,
+    appearance.f,
+    appearance.ti ?? 0,
+    appearance.rk ?? 0,
+    noble,
+    // 旧服务端可能不带 `st` / 形状坏掉：按空清单处理（与 `applyAppearance` 的 Array.isArray 同口径）
+    Array.isArray(appearance.st) ? appearance.st.join(",") : "",
+    speed,
+  ].join("|");
 }
 
 /**
