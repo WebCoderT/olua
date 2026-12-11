@@ -52,6 +52,7 @@
 - 静态件只在 prefab、生成器唯一来源，代码只传数据/事件（#1810）；新 prefab 必须登记 `prefab-catalog.cjs`，引用只走 `lib-parts.cjs`，守点 `audit-ui-prefab-only`/`audit-prefab-composition`/`audit-ui-library`。
 - 挂进实例内部的 `TargetInfo.localID` 只有一段；「实例套实例」才两段。编辑器回写易物化同 fileId 孤儿副本 → 判据 `audit-prefab-nesting`；改守点必反证序列化字段 ↔ TS `@property` 一一对应。
 - HUD 样板 = BottomBar：子件烘 prefab、根 `@property(Node)` 集中引用、控制器只调 View 数据接口；文案断言读 `propertyOverrides`。
+- **prefab 里旧键名 = 绑定等于没绑**（#2113）：`nameLabel: {__id__}` 这类迁移残留键 TS 不认识 → 反序列化静默丢弃 → 该列永远停在设计态占位（排行榜名字恒显示「玩家名」，`repaint()` 的 `if (this.nameLabel)` 整段跳过）。判据：TS 每个 `@property({type:Node})` 字段都要在 prefab 里有同名键、且指向正确且互不相同的节点；守点 `test-leaderboard-row-prefab`。改 prefab 后必须在 Cocos 里构建一次才进包。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；判 `merge-base --is-ancestor HEAD FETCH_HEAD` → `--ff-only`；URL fetch 不更新 `refs/remotes/*`。
