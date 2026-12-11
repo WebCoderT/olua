@@ -7,7 +7,7 @@
  * ④ 技能实现只发怪物帧。这个守点按这四段逐一钉住，并且**跨端比对**（客户端形态必须与服务端
  * 协议 / 判定链对得上，两边各写一份是本项目反复踩的坑）。
  *
- * 守六件事：
+ * 守八件事：
  * 1. 协议同形：`PlayerHitEntry`（客户端）与服务端 `RealtimePlayerHit` 字段完全一致；
  *    `cast.pk` / `settle.pk` 两端都有；
  * 2. 客户端 `sendCast` 带得出 `pk: true`（不带就永远走打怪那条路）；
@@ -21,9 +21,15 @@
  *    判据与单体 PVP 同一套（allow_pk / 排除自己 / 队友 / 存活）；单体 PVP 的出手动作
  *    带目标坐标、客户端单体目标特效**两条都查**（怪实例 + 玩家账号）——
  *    少任何一条，打人的闪电就落不到人身上。
+ * 8. 点人选中不被每帧清掉 + 人物信息面板（#2131）：`RoleDisplay.isTargetGone` / 光圈 /
+ *    `AutoBattle` / 信息面板四处走同一个存活出口（`ui/core/target-validity` 的
+ *    `isSelectableTargetAlive`）；面板认玩家（`OtherPlayerManager.infoOfNode`）、
+ *    等级走统一显示串 `roleLevelText`、头像按性别取默认图；互见帧带等级三件套
+ *    （`rb` / `lv` / `tl`，两端同形，服务端 `toEntry` 输出）。
  *
- * 附带九条反证（去掉 pk 标记 / 去掉玩家分支 / 去掉 allow_pk 判据 / 遍历源只认怪 /
- * 光圈只认怪 / AOE 不读 allow_pk / AOE 名额不共用 / 特效只认怪 / PVP 动作不带坐标），
+ * 附带十二条反证（去掉 pk 标记 / 去掉玩家分支 / 去掉 allow_pk 判据 / 遍历源只认怪 /
+ * 光圈只认怪 / 选中失效判据只认怪 / 存活出口删掉玩家分支 / 服务端条目去掉等级 /
+ * AOE 不读 allow_pk / AOE 名额不共用 / 特效只认怪 / PVP 动作不带坐标），
  * `audit()` 必须判红 —— 否则本守点只是「永远绿」。
  *
  * 用法：node client/tools/test-player-pvp.cjs
@@ -43,9 +49,12 @@ const FILES = {
   types: path.join(ROOT, "assets/types/skill.ts"),
   disposition: path.join(ROOT, "assets/ui/components/role/RoleDisplay.ts"),
   indicator: path.join(ROOT, "assets/ui/components/hud/MonsterSelectIndicator.ts"),
+  panel: path.join(ROOT, "assets/ui/components/hud/MonsterInfoPanel.ts"),
+  validity: path.join(ROOT, "assets/ui/core/target-validity.ts"),
   pointer: path.join(ROOT, "assets/ui/components/input/RolePointerInput.ts"),
   protocol: path.join(SERVER, "realtime.protocol.ts"),
   settle: path.join(SERVER, "combat-settlement.service.ts"),
+  presence: path.join(SERVER, "player-presence.service.ts"),
   ai: path.join(SERVER, "monster-ai.service.ts"),
 };
 
@@ -117,6 +126,7 @@ function audit(sources) {
   const game = stripComments(sources.game);
   const protocol = stripComments(sources.protocol);
   const settle = stripComments(sources.settle);
+  const presence = stripComments(sources.presence);
   const ai = stripComments(sources.ai);
 
   // ——① 协议两端同形 ——
@@ -183,15 +193,26 @@ function audit(sources) {
   }
   const aliveBody = bodyOf(combat, "private static isTargetAlive(");
   if (!aliveBody) problems.push("找不到 AutoBattle.isTargetAlive");
-  else if (!aliveBody.includes("OtherPlayerManager.isAliveNode(target)")) {
-    problems.push("isTargetAlive 不认玩家目标（点人快速攻击第一帧就放弃）");
+  else if (!aliveBody.includes("isSelectableTargetAlive(target)")) {
+    problems.push("isTargetAlive 没走统一存活入口（点人快速攻击第一帧就放弃）");
   }
 
-  // ——④b 选中口径「与怪物一致」的两处配套 ——
-  // 光圈：只认怪物数据的话，玩家目标下一帧就被判失效 → 点人没有光圈
+  // ——④b 选中口径「与怪物一致」的三处配套（#2131 收口到 ui/core/target-validity）——
+  // 唯一出口本身：没有怪物数据时必须回落玩家判据
+  const validity = stripComments(sources.validity);
+  if (!validity.includes("OtherPlayerManager.isAliveNode(target)")) {
+    problems.push("目标存活唯一出口不认玩家（怪物 / 玩家两套判据迟早分叉）");
+  }
+  // 选中失效判据：只认怪物数据的话，玩家目标下一帧就被判失效 → 点人选中一帧被清掉
+  const goneBody = bodyOf(stripComments(sources.disposition), "private isTargetGone(");
+  if (!goneBody) problems.push("找不到 RoleDisplay.isTargetGone");
+  else if (!goneBody.includes("isSelectableTargetAlive(target)")) {
+    problems.push("RoleDisplay 的选中失效判据没走统一入口（点人选中一帧就被清掉）");
+  }
+  // 光圈：同上，否则点人有选中但光圈一帧就消失
   const indicatorBody = bodyOf(stripComments(sources.indicator), "update(): boolean {");
   if (!indicatorBody) problems.push("找不到 MonsterSelectIndicator.update");
-  else if (!indicatorBody.includes("OtherPlayerManager.isAliveNode(this.target)")) {
+  else if (!indicatorBody.includes("isSelectableTargetAlive(this.target)")) {
     problems.push("选中光圈不认玩家目标（点人有选中但光圈一帧就消失）");
   }
   // 按住即走：按在人身上若不停手，会先往对方脚下迈一步（与按怪不一致）
@@ -199,6 +220,35 @@ function audit(sources) {
   if (!downBody) problems.push("找不到 RolePointerInput.onMouseDown");
   else if (!downBody.includes("OtherPlayerManager.getClickedPlayer(screenPoint)")) {
     problems.push("RolePointerInput 按住玩家没拦走路（点人会先迈一步再选中）");
+  }
+
+  // ——④c 人物信息面板（#2131）：点人要有血量 / 等级，等级走统一显示串 ——
+  const panel = stripComments(sources.panel);
+  if (!panel.includes("OtherPlayerManager.infoOfNode(target)")) {
+    problems.push("人物信息面板不认玩家目标（点人没有血量 / 等级）");
+  }
+  if (!panel.includes("roleLevelText(player)")) {
+    problems.push("人物面板的等级没走统一显示串（转生玩家会显示成「3 级」）");
+  }
+  if (!/ui\/avatar\/1-\$\{player\.sex\}/.test(panel)) {
+    problems.push("人物面板头像没按性别取默认图");
+  }
+  if (!panel.includes("isSelectableTargetAlive(this.target)")) {
+    problems.push("人物面板每帧没走统一存活判据（玩家面板一帧就销毁）");
+  }
+  // 等级三件套两端同形（#2131）：协议缺一个，点人面板就只能显示半句
+  const clientEntry = interfaceBodyOf(channel, "PlayerEntry");
+  const serverEntry = interfaceBodyOf(protocol, "RealtimePlayerEntry");
+  for (const field of ["rb", "lv", "tl"]) {
+    if (!new RegExp(`^\\s*${field}\\??\\s*:`, "m").test(clientEntry)) problems.push(`客户端 PlayerEntry 缺等级字段 ${field}`);
+    if (!new RegExp(`^\\s*${field}\\??\\s*:`, "m").test(serverEntry)) problems.push(`服务端 RealtimePlayerEntry 缺等级字段 ${field}`);
+  }
+  const entryBody = bodyOf(presence, "private toEntry(");
+  if (!entryBody) problems.push("找不到 PlayerPresenceService.toEntry");
+  else {
+    for (const field of ["rb: entry.reborn", "lv: entry.level", "tl: entry.totalLevel"]) {
+      if (!entryBody.includes(field)) problems.push(`广播条目没带等级（缺 ${field}）`);
+    }
   }
 
   // ——⑤ 服务端判定链与落账 ——
@@ -231,8 +281,8 @@ function audit(sources) {
   // ——⑥ 接线：两端都要演 ——
   if (!/MonsterManager\.onPlayerPvpHit\s*=/.test(game)) problems.push("Game 没接线「自己被打」（血球与飘字不会动）");
   if (!/MonsterManager\.onOtherPlayerPvpHit\s*=/.test(game)) problems.push("Game 没接线「别人被打」（受击动作与飘字不演）");
-  if (!/getMonsterData\(target\)\)\s*return null/.test(game)) {
-    problems.push("怪物信息面板工厂没对玩家返回 null（会拿账号去 monsters 表里取数值）");
+  if (/getMonsterData\(target\)\)\s*return null/.test(game)) {
+    problems.push("怪物信息面板工厂又对玩家返回 null（点人只剩光圈、没有人物面板）");
   }
 
   // ——⑦ 打人的目标特效（#2121）：单体 PVP 的闪电要能落在 B 身上 ——
@@ -306,10 +356,13 @@ const sources = {
   types: fs.readFileSync(FILES.types, "utf8"),
   disposition: fs.readFileSync(FILES.disposition, "utf8"),
   indicator: fs.readFileSync(FILES.indicator, "utf8"),
+  panel: fs.readFileSync(FILES.panel, "utf8"),
+  validity: fs.readFileSync(FILES.validity, "utf8"),
   pointer: fs.readFileSync(FILES.pointer, "utf8"),
   screenInput: fs.readFileSync(path.join(ROOT, "assets/ui/components/input/ScreenClickInput.ts"), "utf8"),
   protocol: fs.readFileSync(FILES.protocol, "utf8"),
   settle: fs.readFileSync(FILES.settle, "utf8"),
+  presence: fs.readFileSync(FILES.presence, "utf8"),
   ai: fs.readFileSync(FILES.ai, "utf8"),
 };
 
@@ -379,14 +432,55 @@ console.log("— 二、反证（守点自身必须会红） —");
   const raw = stripComments(sources.indicator);
   const body = bodyOf(raw, "update(): boolean {");
   const monsterOnly = body.replace(
-    /const alive = monster \? monster\.hp > 0 : OtherPlayerManager\.isAliveNode\(this\.target\);/,
-    "const alive = monster ? monster.hp > 0 : false;",
+    "isSelectableTargetAlive(this.target)",
+    "Boolean(MonsterManager.getMonsterData(this.target))",
   );
   const problemE = audit({ ...sources, indicator: raw.replace(body, monsterOnly) });
   check(
     problemE.some((item) => item.includes("选中光圈不认玩家目标")),
     "反向：光圈只认怪物数据 → 判红（点人没有光圈）",
     problemE.join("；") || "居然全绿",
+  );
+}
+
+// 反证 L：RoleDisplay 的选中失效判据回到「只认怪物数据」（#2131 的根因）
+{
+  const raw = stripComments(sources.disposition);
+  const body = bodyOf(raw, "private isTargetGone(");
+  const monsterOnly = body.replace(
+    "return !isSelectableTargetAlive(target);",
+    "const monster = MonsterManager.getMonsterData(target);\n    return !monster || monster.hp <= 0;",
+  );
+  const problemL = audit({ ...sources, disposition: raw.replace(body, monsterOnly) });
+  check(
+    problemL.some((item) => item.includes("RoleDisplay 的选中失效判据没走统一入口")),
+    "反向：选中失效判据只认怪物 → 判红（点人选中一帧就被清掉）",
+    problemL.join("；") || "居然全绿",
+  );
+}
+
+// 反证 M：唯一出口不认玩家（收口形同虚设，四处又各判各的）
+{
+  const raw = stripComments(sources.validity);
+  const monsterOnly = raw.replace("return OtherPlayerManager.isAliveNode(target);", "return false;");
+  const problemM = audit({ ...sources, validity: monsterOnly });
+  check(
+    problemM.some((item) => item.includes("目标存活唯一出口不认玩家")),
+    "反向：存活出口删掉玩家分支 → 判红（怪物 / 玩家判据分叉）",
+    problemM.join("；") || "居然全绿",
+  );
+}
+
+// 反证 N：服务端广播条目不带等级（点人面板没等级可显示）
+{
+  const raw = stripComments(sources.presence);
+  const body = bodyOf(raw, "private toEntry(");
+  const withoutLevel = body.replace(/\s*rb: entry\.reborn,\s*\n\s*lv: entry\.level,\s*\n\s*tl: entry\.totalLevel,/, "");
+  const problemN = audit({ ...sources, presence: raw.replace(body, withoutLevel) });
+  check(
+    problemN.some((item) => item.includes("广播条目没带等级")),
+    "反向：服务端条目去掉等级 → 判红（面板没等级可显示）",
+    problemN.join("；") || "居然全绿",
   );
 }
 

@@ -1,11 +1,20 @@
 import { instantiate, isValid, Node, Prefab } from "cc";
 import MonsterManager from "../../core/MonsterManager";
+import OtherPlayerManager from "../../core/OtherPlayerManager";
+import { roleLevelText } from "../../core/role-level-text";
+import { isSelectableTargetAlive } from "../../core/target-validity";
 import MonsterInfoPanelView from "./MonsterInfoPanelView";
 
 /**
  * 怪物信息面板组件（自身即容器节点，位于 UI 中间顶部）
  * 动态创建：选中怪物时由创建器（RoleUIManager 注入）new 出来，取消选中或目标失效时由 RoleUIManager 销毁
- * 展示内容：底板 + 左侧头像框（帧随怪物变）+ 名称 + 等级 + 血量（矢量血条）+ 血量文字
+ * 展示内容：底板 + 左侧头像框（帧随目标变）+ 名称 + 等级 + 血量（矢量血条）+ 血量文字
+ *
+ * 目标有两种（#2131 起）：怪物（读 `MonsterManager` 的实例数据）与**远端玩家**（读互见视图
+ * `OtherPlayerManager.infoOfNode`）。玩家的等级走全客户端统一的显示串（`roleLevelText`，
+ * 形如 `0转15级[15级]`），血量取互见帧的 hp / maxHp；头像按性别取默认图（互见帧不带职业，
+ * 重开条件见 `infoOfNode` 的注释）。存活判据与选中状态 / 光圈 / 自动战斗共用一处
+ * （`ui/core/target-validity`）—— 只认怪物数据的话，点人选中一帧就被清掉（#2131 的根因）。
  *
  * 版式只有一份在 `ui/prefabs/hud/MonsterInfoPanel.prefab`（#1632 批 3 / #1913 全量 prefab 化）：
  * 根定位（屏幕上方居中）、底板 / 名称 / 等级 / 血条槽 / 血量文字 / 头像框全在 prefab，
@@ -22,7 +31,7 @@ export default class MonsterInfoPanel extends Node {
 
   /** prefab 路径的外观零件（缺注入时是 null） */
   private view: MonsterInfoPanelView | null = null;
-  /** 当前选中的怪物节点 */
+  /** 当前选中的目标节点（怪物或远端玩家） */
   private target: Node | null = null;
 
   constructor(target: Node) {
@@ -50,14 +59,26 @@ export default class MonsterInfoPanel extends Node {
     return view;
   }
 
-  /** 切换展示的怪物（同一面板复用），只填文案、液面与头像帧，静态件不重建 */
+  /** 切换展示的目标（同一面板复用），只填文案、液面与头像帧，静态件不重建 */
   select(target: Node) {
     this.target = target;
-    const monster = isValid(target) ? MonsterManager.getMonsterData(target) : null;
-    if (!monster || !this.view) return;
-    this.view.setMonster(monster.label, `${monster.level} 级`, `${monster.hp} / ${monster.maxHp}`, monster.hp / monster.maxHp);
-    // 头像帧随怪物变（几何/描边在 prefab，运行时只换 spriteFrame）
-    this.view.setAvatar(monster.icon);
+    if (!this.view || !isValid(target)) return;
+    const monster = MonsterManager.getMonsterData(target);
+    if (monster) {
+      const hp = MonsterInfoPanel.hpDisplay(monster.hp, monster.maxHp);
+      this.view.setMonster(monster.label, `${monster.level} 级`, hp.text, hp.rate);
+      // 头像帧随怪物变（几何/描边在 prefab，运行时只换 spriteFrame）
+      this.view.setAvatar(monster.icon);
+      return;
+    }
+    const player = OtherPlayerManager.infoOfNode(target);
+    if (!player) return;
+    const hp = MonsterInfoPanel.hpDisplay(player.hp, player.maxHp);
+    // 等级走全客户端统一显示串（#2097）：转生玩家只写当前等级会把人看回「3 级」
+    this.view.setMonster(player.name, roleLevelText(player), hp.text, hp.rate);
+    // 互见帧只带性别、不带职业（#2131 暂时放置）：按性别取默认头像（1 号职业的头像），
+    // 重开条件 = 互见帧补 `oc` 字段后改用真实职业头像
+    this.view.setAvatar(`ui/avatar/1-${player.sex}`);
   }
 
   /** 面板节点是否仍存活（Node 子类无 node 属性，供管理器校验并清理引用） */
@@ -71,9 +92,29 @@ export default class MonsterInfoPanel extends Node {
    */
   update(): boolean {
     if (!this.target || !isValid(this.target)) return false;
+    // 存活判据与选中状态 / 光圈 / 自动战斗同一处（#2131）：怪物看血量、玩家看互见视图
+    if (!isSelectableTargetAlive(this.target)) return false;
     const monster = MonsterManager.getMonsterData(this.target);
-    if (!monster) return false;
-    this.view?.setHp(monster.hp / monster.maxHp, `${monster.hp} / ${monster.maxHp}`);
+    if (monster) {
+      const hp = MonsterInfoPanel.hpDisplay(monster.hp, monster.maxHp);
+      this.view?.setHp(hp.rate, hp.text);
+      return true;
+    }
+    const player = OtherPlayerManager.infoOfNode(this.target);
+    if (!player) return false;
+    const hp = MonsterInfoPanel.hpDisplay(player.hp, player.maxHp);
+    this.view?.setHp(hp.rate, hp.text);
     return true;
+  }
+
+  /**
+   * 血条的液面比例与文案（分母兜底 1）
+   *
+   * 分母来自两处（怪物配置 / 互见帧），都可能出现 0（旧档 / 首见还没取到属性）——
+   * 不兜底就是 `NaN` 液面：矢量条画不出来，文字变成「100 / 0」。
+   */
+  private static hpDisplay(hp: number, maxHp: number): { rate: number; text: string } {
+    const total = Math.max(1, maxHp);
+    return { rate: hp / total, text: `${hp} / ${total}` };
   }
 }

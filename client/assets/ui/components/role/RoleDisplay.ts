@@ -18,6 +18,7 @@ const SOUL_SHOW = { position: new Vec2(26, 62), size: new Size(72, 72), scale: 0
 import MonsterManager from "../../core/MonsterManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
 import RoleUIManager from "../../core/RoleUIManager";
+import { isSelectableTargetAlive } from "../../core/target-validity";
 import RoleAppearance from "./RoleAppearance";
 import RoleKeyboardInput from "../input/RoleKeyboardInput";
 import RolePointerInput from "../input/RolePointerInput";
@@ -224,15 +225,15 @@ export default class RoleDisplay extends Node {
 
   /**
    * 选中目标是否已失效（死亡/移除）
-   * 判据与怪物信息面板、选中光圈一致：节点失效 **或** 怪物数据已消失/血量归零都算失效。
-   * 不能只看 isValid(节点)：引擎的 isValid 默认只检查 Destroyed、不检查「已标记待销毁」(ToDestroy)，
+   * 判据与怪物信息面板、选中光圈、自动战斗共用一处（`ui/core/target-validity`）：
+   * 怪物看血量、远端玩家看互见视图存活（#2131）—— 这里曾经只认 `getMonsterData`，
+   * 玩家节点恒「没有怪物数据」，于是点中人选中一帧就被清掉（右键点人没反应就是这么来的）。
+   * 也不能只看 isValid(节点)：引擎的 isValid 默认只检查 Destroyed、不检查「已标记待销毁」(ToDestroy)，
    * 怪物死亡当帧节点仍然算「有效」，只看节点会让选中状态多残留一帧，进而让光圈比面板晚一帧销毁
    * （那一帧的空档正是「怪物死亡后光圈残留」的成因，见 core/RoleUIManager.selectMonster）
    */
   private isTargetGone(target: Node): boolean {
-    if (!isValid(target)) return true;
-    const monster = MonsterManager.getMonsterData(target);
-    return !monster || monster.hp <= 0;
+    return !isSelectableTargetAlive(target);
   }
 
   /** 每帧根据按键状态更新角色位移 */

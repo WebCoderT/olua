@@ -39,8 +39,8 @@ export interface RebirthRecord {
   levelNeed: number;
 }
 
-/** 非负整数收口（NaN / 负数 / 字符串 / 小数一律折成 0 / 向下取整） */
-function nonNegativeInt(value: unknown): number {
+/** 非负整数收口（NaN / 负数 / 字符串 / 小数一律折成 0 / 向下取整）—— 转生 / 等级类脏值出口 */
+export function nonNegativeInt(value: unknown): number {
   const num = Number(value);
   if (!Number.isFinite(num) || num <= 0) return 0;
   return Math.floor(num);

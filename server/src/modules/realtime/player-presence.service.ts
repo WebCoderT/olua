@@ -9,6 +9,7 @@ import { RolesService } from "../roles/roles.service";
 import { MovementGuardService, MovementRejectReason } from "./movement-guard.service";
 import { AoiService } from "./aoi.service";
 import { PUBLIC_SLOT, roomKey, splitRoomKey } from "../../common/utils/room-key.util";
+import { nonNegativeInt } from "../../common/utils/rebirth.util";
 import type { RoomRef } from "../../common/utils/room-key.util";
 import type { RealtimePlayerAction, RealtimePlayerAppearance, RealtimePlayerEntry } from "./realtime.protocol";
 
@@ -59,6 +60,16 @@ interface PresenceEntry {
   hp: number;
   /** 血条分母（首见时算一次；之后随外观懒刷新一起对齐 —— 换装 / 升级 / 晋升都会改它） */
   maxHp: number;
+  /**
+   * 等级三件套（#2131：点人选中后的信息面板要显示等级）
+   *
+   * 与 `maxHp` 同一份来源（`roles.online`）、同一个刷新时机（首见 + 外观懒刷新）——
+   * 升级 / 转生都不常发生，不值得每个 `pos` 帧查一次库。当前等级转生后会掉回 1、
+   * 累计等级不会，所以三个都存（客户端显示串要「N转M级[累计T级]」）。
+   */
+  reborn: number;
+  level: number;
+  totalLevel: number;
   /** 上报时刻是否在移动（客户端自报） */
   moving: boolean;
   /**
@@ -108,6 +119,8 @@ interface PresenceEntry {
   sentDir: string;
   sentHp: number;
   sentMaxHp: number;
+  /** 上次广播出去的等级指纹（#2131：`转生:当前:累计`，升级 / 转生要随增量重发） */
+  sentLevel: string;
   /**
    * 位置可信度基线（#596 最小仲裁 / #811 三道校验）：上次**被接受**的上报坐标与时刻。
    * 只影响 x/y 是否进在场表，hp / moving 不参与 —— 血量有权威落账链路，不在这一层管。
@@ -337,6 +350,8 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       const role = this.roles.online(accountId);
       const summary = role ? summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data)) : null;
       const maxHp = summary && summary.maxHp > 0 ? summary.maxHp : Math.max(1, hp);
+      // 等级三件套（#2131）：与 maxHp 同一份来源、同一个刷新时机
+      const levels = this.levelOfRole(role);
       // 显示名：角色名优先（互见看到的是「那个角色」，不是登录账号），缺省回落账号名
       const roleName = typeof role?.data?.name === "string" ? role.data.name : "";
       this.usernames.set(accountId, roleName || username);
@@ -362,6 +377,9 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
         guildId: guild.guildId,
         guildName: guild.guildName,
         partyId: this.partyOfRole?.(roleId) ?? "",
+        reborn: levels.reborn,
+        level: levels.level,
+        totalLevel: levels.totalLevel,
         appearance: this.readAppearance(role, roleId),
         appearanceAt: now,
         sentAppearance: "",
@@ -373,6 +391,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
         sentDir: "",
         sentHp: -1,
         sentMaxHp: -1,
+        sentLevel: "",
         trustedX: x,
         trustedY: y,
         trustedAt: now,
@@ -420,6 +439,12 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       existed.appearance = this.readAppearance(role, role?.id ?? existed.roleId);
       const summary = role ? summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data)) : null;
       existed.maxHp = summary && summary.maxHp > 0 ? summary.maxHp : Math.max(1, existed.hp);
+      // 等级（#2131）搭同一趟车：升级 / 转生都会改它，而它只在首见时算过一次 ——
+      // 不同步的话「别人看你还是 20 级」（点人面板显示的就是旧等级）
+      const levels = this.levelOfRole(role);
+      existed.reborn = levels.reborn;
+      existed.level = levels.level;
+      existed.totalLevel = levels.totalLevel;
       const guild = this.readGuild(role?.id ?? existed.roleId);
       existed.guildId = guild.guildId;
       existed.guildName = guild.guildName;
@@ -846,7 +871,11 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       const partyId = this.partyOfRole?.(entry.roleId) ?? "";
       const partyChanged = partyId !== entry.sentParty;
       entry.partyId = partyId;
-      if (!moved && !turned && !hurt && !redressed && !maxHpChanged && !guildChanged && !partyChanged) continue;
+      // 等级变了也要广播（#2131）：升级 / 转生那一刻他多半正站着不动，
+      // 不带这条判据别人的点人面板要等他动一下才看见新等级
+      const levelKey = this.levelKeyOf(entry);
+      const levelChanged = levelKey !== entry.sentLevel;
+      if (!moved && !turned && !hurt && !redressed && !maxHpChanged && !guildChanged && !partyChanged && !levelChanged) continue;
       const key = entryRoomKey(entry);
       const list = changed.get(key) ?? [];
       list.push(this.toEntry(accountId, entry));
@@ -857,6 +886,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       entry.sentDir = entry.dir;
       entry.sentHp = entry.hp;
       entry.sentMaxHp = entry.maxHp;
+      entry.sentLevel = levelKey;
       entry.sentAppearance = this.appearanceKey(entry.appearance);
       entry.sentGuild = this.guildKey(entry);
       entry.sentParty = entry.partyId;
@@ -969,6 +999,30 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
     this.pendingLeaves.set(key, list);
   }
 
+  /**
+   * 在线角色的等级三件套（#2131）
+   *
+   * `RoleDto` 已经把转生次数 / 累计等级算好（`RoleDto.from`，与选角页 / 排行榜同一份算法），
+   * 这里只夹脏值，**不再自己按门槛历史重算累计** —— 两把尺子迟早会分叉。
+   * 没有在线角色（未选角 / 存档被删）回落「0 转 1 级、累计 1」：与 `maxHp` 的兜底同口径，
+   * 宁可给一个能显示的占位，也不让客户端拼出 `NaN转NaN级`。
+   */
+  private levelOfRole(role: { reborn: number; level: number; totalLevel: number } | null): {
+    reborn: number;
+    level: number;
+    totalLevel: number;
+  } {
+    if (!role) return { reborn: 0, level: 1, totalLevel: 1 };
+    const reborn = nonNegativeInt(role.reborn);
+    const level = Math.max(1, nonNegativeInt(role.level));
+    return { reborn, level, totalLevel: Math.max(level, nonNegativeInt(role.totalLevel)) };
+  }
+
+  /** 等级指纹（增量广播判据）：转生 / 升级改了任何一个分量都要重发 */
+  private levelKeyOf(entry: PresenceEntry): string {
+    return `${entry.reborn}:${entry.level}:${entry.totalLevel}`;
+  }
+
   /** 广播条目形状（字段缩写见 RealtimePlayerEntry，#768 帧瘦身） */
   private toEntry(accountId: string, entry: PresenceEntry): RealtimePlayerEntry {
     return {
@@ -983,6 +1037,10 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       y: Math.round(entry.y),
       hp: entry.hp,
       m: entry.maxHp,
+      // 等级三件套（#2131）：点人选中后的信息面板直接拿去拼「N转M级[累计T级]」
+      rb: entry.reborn,
+      lv: entry.level,
+      tl: entry.totalLevel,
       mv: entry.movingOut,
       // 上报时刻原样带（#1985）：`updatedAt` 就是 pos 帧被采纳那刻的服务端钟，观看端
       // 压位置快照时用它替代帧级 `t`——旧位置别再当新位置回放（转向 / 急停最多 100ms

@@ -22,6 +22,7 @@ import ServerClock from "../utils/net/ServerClock";
 import SocialStore from "./SocialStore";
 import PartyStore from "./PartyStore";
 import SnapshotInterpolator from "./SnapshotInterpolator";
+import { nonNegativeInt } from "./role-level-text";
 import StatusEffectLayer from "./StatusEffectLayer";
 import type { NobleEffectLike, PlayerActionEntry, PlayerAppearance, PlayerEntry, PlayerHitEntry, PlayersFrame } from "../utils/net/CombatChannel";
 
@@ -84,6 +85,19 @@ function sanitizeSpeedRate(raw: Record<string, number> | undefined): typeof defa
   return rate;
 }
 
+/**
+ * 互见帧的等级三件套 → 视图字段（#2131）
+ *
+ * 夹脏值与 `ui/core/role-level-text.ts` 同一套（`nonNegativeInt`），累计等级不小于当前等级 ——
+ * 与显示串的归一（那里也取 max）一致，免得面板出现「3转3级[1级]」这种倒挂。
+ * 旧服务端不带这三个字段：全按 0 / 1 / 1，面板显示「0转1级[1级]」。
+ */
+function levelsOf(entry: PlayerEntry): { reborn: number; level: number; totalLevel: number } {
+  const reborn = nonNegativeInt(entry.rb);
+  const level = Math.max(1, nonNegativeInt(entry.lv));
+  return { reborn, level, totalLevel: Math.max(level, nonNegativeInt(entry.tl)) };
+}
+
 /** 外观比较键（换装判据：四个字段拼一串，字符串比较比逐字段比省事；字段缩写见 #768） */
 function appearanceKey(appearance: PlayerAppearance): string {
   return `${appearance.sx}|${appearance.c}|${appearance.w}|${appearance.f}`;
@@ -130,6 +144,15 @@ interface OtherPlayerView {
   hp: number;
   maxHp: number;
   /**
+   * 等级三件套（#2131：点人选中后的信息面板）
+   *
+   * 转生次数 / 当前等级 / 累计等级，来自互见帧（服务端从在场角色取，不信对方自报）。
+   * 默认 `0 / 1 / 1`：旧服务端不带这三个字段时，面板显示「0转1级[1级]」而不是 NaN。
+   */
+  reborn: number;
+  level: number;
+  totalLevel: number;
+  /**
    * 广播帧声明的朝向（#1978：`d` 字段，上报者的意图）
    *
    * 非空时**优先于位移差量**：差量是观看者各自的猜测，斜向分量 / 静止瞬间都会猜歪；
@@ -155,6 +178,23 @@ export interface NearbyPlayer {
   name: string;
   guildName: string;
   relation: RelationKind;
+}
+
+/**
+ * 远端玩家的面板数据（#2131：点人选中后的信息面板）
+ *
+ * 只读快照，每帧现取（`infoOfNode`）—— 血量 / 等级都会随互见帧变，缓存一份只会显示旧值。
+ */
+export interface RemotePlayerInfo {
+  accountId: string;
+  name: string;
+  hp: number;
+  maxHp: number;
+  reborn: number;
+  level: number;
+  totalLevel: number;
+  /** 性别（互见帧不带职业，面板头像按性别取默认图） */
+  sex: SEX;
 }
 
 /**
@@ -421,6 +461,12 @@ export default class OtherPlayerManager {
       view.maxHp = entry.m;
       this.refreshHead(view);
     }
+    // 等级（#2131）：升级 / 转生时服务端随增量重发一条，这里顺着更新 —— 面板每帧读 view，
+    // 不重新解帧就不会知道对方又升了一级
+    const levels = levelsOf(entry);
+    view.reborn = levels.reborn;
+    view.level = levels.level;
+    view.totalLevel = levels.totalLevel;
     // 死亡 / 复活演出（#1981）：hp 跨 0 与血量入账同一帧播 —— 死亡动画播完停最后一帧
     // （RoleAppearance 的 dead 标记冻结一切动作切换），血量回正复活起身。
     // 权威血量在服务端（markHp 随怪物命中即时回填在场表），互见帧的 hp 就是那一份。
@@ -591,6 +637,34 @@ export default class OtherPlayerManager {
   }
 
   /**
+   * 节点的面板数据（#2131：点人选中后的人物信息面板）
+   *
+   * 与 `accountIdOfNode` 一样的反查路径（命中落在子节点上也认得出），返回面板渲染需要的
+   * 那一份**演出数据**（名字 / 血量 / 等级三件套 / 性别）。`null` = 这个节点不是在场的远端玩家。
+   *
+   * 面板每帧调它：只查一次 Map，不遍历、不查库 —— 与主角面板读 `MonsterManager.getMonsterData`
+   * 的开销同一档。
+   */
+  static infoOfNode(node: Node | null): RemotePlayerInfo | null {
+    const accountId = this.accountIdOfNode(node);
+    if (!accountId) return null;
+    const view = this.others.get(accountId);
+    if (!view || !isValid(view.node)) return null;
+    return {
+      accountId,
+      name: view.name,
+      hp: view.hp,
+      maxHp: view.maxHp,
+      reborn: view.reborn,
+      level: view.level,
+      totalLevel: view.totalLevel,
+      // 互见帧只带性别、不带职业（#2131 暂时放置）：面板头像按性别取默认头像，
+      // 重开条件 = 互见帧补 `oc` 字段后改用真实职业头像
+      sex: view.source.sex,
+    };
+  }
+
+  /**
    * 账号 → 节点（#2121：PVP 目标特效的落点）
    *
    * 出手动作帧里的 `t` 对怪物是实例 id、对玩家是**账号**（#2119 的语义扩展）。观看别人
@@ -684,6 +758,7 @@ export default class OtherPlayerManager {
       positions,
       hp: 1,
       maxHp: 1,
+      ...levelsOf(entry),
       netDir: "",
       direction: DIRECTION.DOWN,
       action: ACTION.STAND,

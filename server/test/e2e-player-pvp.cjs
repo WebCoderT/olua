@@ -196,6 +196,19 @@ async function createPlayer(username, roleName, occupation) {
     const beforeB = presence.positionOf(b.accountId);
     check(!!beforeB && beforeB.hp === 500, "两人同房、在场表有血量", beforeB && String(beforeB.hp));
 
+    group("〇b、players 条目带等级三件套（#2131 点人面板）");
+    const entryB = presence.entryOf(b.accountId);
+    check(
+      !!entryB && typeof entryB.rb === "number" && typeof entryB.lv === "number" && typeof entryB.tl === "number",
+      "互见条目带 rb / lv / tl",
+      entryB ? JSON.stringify({ rb: entryB.rb, lv: entryB.lv, tl: entryB.tl }) : "entryOf 返回 null",
+    );
+    check(
+      !!entryB && entryB.lv >= 1 && entryB.tl >= entryB.lv,
+      "等级归一：当前 ≥ 1、累计 ≥ 当前（客户端显示串不会倒挂）",
+      entryB ? `${entryB.lv} / ${entryB.tl}` : "",
+    );
+
     group("一、allow_pk 关着（出厂默认）：打不到人");
     let result = combat.settle(a.accountId, {
       castId: 1,
