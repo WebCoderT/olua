@@ -49,6 +49,16 @@ interface StatusIconView {
   updateStatuses: (badges: StatusBadge[]) => void;
 }
 
+/**
+ * 技能列表视图（设键后即时刷新每行的「快捷键」列，#2129）
+ *
+ * `refresh` 直接走弹窗自己的 rebuild：列表没打开 / 节点已销毁时内部就是 no-op，
+ * 不需要调用方判开没开。
+ */
+interface SkillListView {
+  refresh: () => void;
+}
+
 /** 怪物信息面板视图（选中怪物时展示血量/名称/头像/技能） */
 interface MonsterInfoView {
   /** 面板节点是否仍存活 */
@@ -100,6 +110,8 @@ export default class RoleUIManager {
   private static warehouseDialog: WarehouseDialogView | null = null;
   /** 状态图标条视图 */
   private static statusIconBar: StatusIconView | null = null;
+  /** 技能列表视图（设键后刷新「快捷键」列，#2129；由持有弹窗实例的 BottomBar 注册） */
+  private static skillList: SkillListView | null = null;
   /** 当前存活的怪物信息面板（未选中怪物时为 null） */
   private static monsterInfo: MonsterInfoView | null = null;
   private static monsterInfoFactory: MonsterInfoFactory | null = null;
@@ -122,6 +134,11 @@ export default class RoleUIManager {
   /** 注册底部栏视图 */
   static registerBottomBar(view: BottomBarView) {
     this.bottomBar = view;
+  }
+
+  /** 注册技能列表视图（#2129：设键后刷新「快捷键」列，未打开时 refresh 自身 no-op） */
+  static registerSkillList(view: SkillListView) {
+    this.skillList = view;
   }
 
   /** 注册主角视图（外观刷新） */
@@ -274,6 +291,7 @@ export default class RoleUIManager {
     this.destroyMonsterSelect();
     this.roleInfoBar = null;
     this.bottomBar = null;
+    this.skillList = null;
     this.roleDisplay = null;
     this.roleInfoDialog = null;
     this.bagDialog = null;
@@ -303,6 +321,16 @@ export default class RoleUIManager {
   /** 更新快捷键图标 */
   static updateShortcutIcon(key: number, icon?: string, onClick?: Function, skillId?: SkillId) {
     this.bottomBar?.updateShortcutIcon(key, icon, onClick, skillId);
+  }
+
+  /**
+   * 设键成功后刷新技能列表的「快捷键」列（#2129）
+   *
+   * 列表行显示的是「该技能绑在哪个键」，与快捷栏图标同一条设键结果 —— 只刷快捷栏不刷列表，
+   * 拖完那一行还写着旧键位（或不写），得关掉重开才对。
+   */
+  static refreshSkillList() {
+    this.skillList?.refresh();
   }
 
   /** 装备变更后刷新主角外观 */
