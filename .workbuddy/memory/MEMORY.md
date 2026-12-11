@@ -49,6 +49,7 @@
 - 角色等级显示（#2097）：全客户端统一 `N转M级[累计T级]`（0 转也写「0转」），唯一格式串 `configs/texts.role_level_display` + 唯一出口 `ui/core/role-level-text.ts`；服务端社交/排行榜/帮会/队伍都带 `reborn` + 累计等级（排行榜 `level` 是累计、另给 `currentLevel`）。守点 `test-role-level-display`。
 
 ## UI prefab 拼装（做法 → 技能 `olua-scene-ui`；全量 → `topics/客户端与UI细节.md`）
+- **同步装载帧动画必须排在入场景之后**（#2115，与 #588 同一个 Cocos 3.8.7 坑）：`addChild`/`addToGameLayer` **之后**再 `play`，否则 state 建得出来但节点启用后不恢复、`spriteFrame` 恒 null —— 站桩的远端玩家整具身体空白（名字/称号/血条是独立节点照常显示），动一下才「突然出现」；异步装载（`.then` 里 play）天然安全，称号走异步所以一直正常。守点 `test-other-player-scene-order`。
 - 静态件只在 prefab、生成器唯一来源，代码只传数据/事件（#1810）；新 prefab 必须登记 `prefab-catalog.cjs`，引用只走 `lib-parts.cjs`，守点 `audit-ui-prefab-only`/`audit-prefab-composition`/`audit-ui-library`。
 - 挂进实例内部的 `TargetInfo.localID` 只有一段；「实例套实例」才两段。编辑器回写易物化同 fileId 孤儿副本 → 判据 `audit-prefab-nesting`；改守点必反证序列化字段 ↔ TS `@property` 一一对应。
 - HUD 样板 = BottomBar：子件烘 prefab、根 `@property(Node)` 集中引用、控制器只调 View 数据接口；文案断言读 `propertyOverrides`。
