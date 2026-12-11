@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>39 · 装备强化 · Olua UI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../ui.css">
+<style>
+/* ── 装备强化 800×460：成长线三栏骨架（骨架在 ui.css .grow/.gbody/.gcenter/.gcost），页面只写定位 ── */
+/* 左列装备行加高：等级角标 + 装备名 + 当前强化档两行 */
+.enh-list .row{height:44px}
+/* 中栏：装备特写 + 强化档位进度，文案走通用 .tiny/.dim/.notice-row，不写组件级属性 */
+.enh-stage{gap:8px}
+.enh-stage .slot--lg{margin-bottom:2px}
+.enh-bar{width:100%;max-width:300px}
+.enh-tip{width:100%;max-width:300px}
+/* 右栏材料格横排 + 绑定元宝胶囊贴顶 */
+.enh-head{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4)}
+.enh-mats{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.enh-mat{display:flex;align-items:center;gap:8px}
+.enh-mat .row-main{min-width:0}
+/* 状态变体：三份 gbody + 中栏两块说明，靠 body class 互斥切换（惯例同 34 号） */
+.enh-view-max,.enh-view-empty{display:none}
+body.is-max .enh-view-normal{display:none}
+body.is-max .enh-view-max{display:grid}
+body.is-empty .enh-view-normal{display:none}
+body.is-empty .enh-view-empty{display:grid}
+.enh-note--fail{display:none}
+body.is-fail .enh-note--ok{display:none}
+body.is-fail .enh-note--fail{display:block}
+</style>
+</head>
+<body>
+<div class="stage"><div class="stage-inner">
+  <div class="stage-bg stage-bg--blur"><img src="../assets/hero-bg.jpg"></div>
+  <div class="stage-scrim"></div>
+
+  <div class="layer layer--dialog center">
+    <div class="panel panel--rivet grow">
+      <div class="panel-head">
+        <h2 class="panel-title">装备强化</h2>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body">
+        <div class="gbody enh-view-normal">
+
+          <div class="gleft">
+            <div class="list glist enh-list">
+              <div class="row row--active"><span class="badge badge--gold">+6</span><div class="row-main"><span class="row-name">屠龙·裂空</span><span class="row-sub">武器 · 传说 · 待强化</span></div></div>
+              <div class="row"><span class="badge badge--jade">+3</span><div class="row-main"><span class="row-name">圣战头盔</span><span class="row-sub">头盔 · 稀有</span></div></div>
+              <div class="row"><span class="badge badge--jade">+2</span><div class="row-main"><span class="row-name">雷霆战甲</span><span class="row-sub">衣服 · 稀有</span></div></div>
+              <div class="row"><span class="badge badge--amber">+1</span><div class="row-main"><span class="row-name">裁决之杖</span><span class="row-sub">武器 · 史诗</span></div></div>
+              <div class="row"><span class="badge badge--muted">+0</span><div class="row-main"><span class="row-name">金手镯</span><span class="row-sub">手镯 · 精良</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">+10</span><div class="row-main"><span class="row-name">赤金戒指</span><span class="row-sub">戒指 · 传说 · 已满级</span></div></div>
+            </div>
+          </div>
+
+          <div class="card gcenter enh-stage">
+            <div class="slot slot--lg slot--q5"><span class="glyph">武</span></div>
+            <div class="gname h3">+7 屠龙·裂空</div>
+            <div class="tiny dim">从 +6 强化至 +7 · 失败不掉级</div>
+            <div class="bar bar--exp enh-bar"><div class="bar-fill" style="width:70%"></div></div>
+            <div class="notice-row enh-tip">强化成功升一级；失败只损失材料，当前强化档保持不变</div>
+            <div class="enh-note--ok"><div class="balance"><i></i>绑定元宝 <b>12,480</b></div></div>
+            <!-- 失败态演示（#state=fail）：只换中栏一行说明，装备与档位不变 -->
+            <div class="enh-note--fail"><div class="notice-row notice-row--warn">上次强化失败：材料已消耗，+6 档位保持不变</div></div>
+          </div>
+
+          <div class="gside">
+            <div class="enh-head">
+              <div class="section-title">属性变化</div>
+              <div class="balance"><i></i><b>12,480</b></div>
+            </div>
+            <dl>
+              <div class="kv"><dt>物理攻击</dt><dd>128<span class="diff diff--up">+18</span></dd></div>
+              <div class="kv"><dt>魔法攻击</dt><dd>96<span class="diff diff--up">+14</span></dd></div>
+              <div class="kv"><dt>道术攻击</dt><dd>80<span class="diff diff--up">+12</span></dd></div>
+              <div class="kv"><dt>物理防御</dt><dd>45<span class="diff diff--flat">+0</span></dd></div>
+            </dl>
+            <div class="gcost">
+              <div class="divider"></div>
+              <div class="tiny dim">本次消耗</div>
+              <div class="enh-mats">
+                <div class="enh-mat"><div class="slot slot--sm slot--q3"><span class="glyph">宝</span></div><div class="row-main"><span class="row-name">绑定元宝</span><span class="row-sub">持有 12,480 · 需 800</span></div></div>
+                <div class="enh-mat"><div class="slot slot--sm slot--q2"><span class="glyph">石</span></div><div class="row-main"><span class="row-name">强化石</span><span class="row-sub">持有 ×28 · 需 ×5</span></div></div>
+              </div>
+              <div class="tiny dim" style="margin-top:8px">最高 +10；材料不足或满级时按钮置灰</div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 满级态（#state=max）：中栏换档位与说明，属性差归零 -->
+        <div class="gbody enh-view-max">
+          <div class="gleft">
+            <div class="list glist enh-list">
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">+6</span><div class="row-main"><span class="row-name">屠龙·裂空</span><span class="row-sub">武器 · 传说</span></div></div>
+              <div class="row row--active"><span class="badge badge--gold">+10</span><div class="row-main"><span class="row-name">赤金戒指</span><span class="row-sub">戒指 · 传说 · 已满级</span></div></div>
+              <div class="row"><span class="badge badge--jade">+3</span><div class="row-main"><span class="row-name">圣战头盔</span><span class="row-sub">头盔 · 稀有</span></div></div>
+            </div>
+          </div>
+          <div class="card gcenter enh-stage">
+            <div class="slot slot--lg slot--q5"><span class="glyph">戒</span></div>
+            <div class="gname h3">+10 赤金戒指</div>
+            <div class="tiny dim">已达最高强化档，无法继续强化</div>
+            <div class="bar bar--exp enh-bar"><div class="bar-fill" style="width:100%"></div></div>
+            <div class="notice-row enh-tip">满级装备不会消耗材料；换选其他装备可继续强化</div>
+          </div>
+          <div class="gside">
+            <div class="enh-head"><div class="section-title">属性变化</div><div class="balance"><i></i><b>12,480</b></div></div>
+            <dl>
+              <div class="kv"><dt>物理攻击</dt><dd>64<span class="diff diff--flat">+0</span></dd></div>
+              <div class="kv"><dt>魔法攻击</dt><dd>64<span class="diff diff--flat">+0</span></dd></div>
+              <div class="kv"><dt>道术攻击</dt><dd>64<span class="diff diff--flat">+0</span></dd></div>
+              <div class="kv"><dt>物理防御</dt><dd>52<span class="diff diff--flat">+0</span></dd></div>
+            </dl>
+            <div class="gcost">
+              <div class="divider"></div>
+              <div class="tiny dim">本次消耗</div>
+              <div class="enh-mats">
+                <div class="enh-mat"><div class="slot slot--sm slot--q3"><span class="glyph">宝</span></div><div class="row-main"><span class="row-name">绑定元宝</span><span class="row-sub">无需消耗</span></div></div>
+                <div class="enh-mat"><div class="slot slot--sm slot--q2"><span class="glyph">石</span></div><div class="row-main"><span class="row-name">强化石</span><span class="row-sub">无需消耗</span></div></div>
+              </div>
+              <div class="tiny dim" style="margin-top:8px">强化档位已封顶，属性差归零</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 空态（#state=empty）：无背包装备时整页空态 -->
+        <div class="gbody enh-view-empty">
+          <div class="gleft"><div class="list glist enh-list"></div></div>
+          <div class="card gcenter enh-stage">
+            <div class="empty">
+              <b>背包里没有可强化的装备</b>
+              <p>去商店购买或打怪掉落装备后，再来找强化师傅</p>
+            </div>
+          </div>
+          <div class="gside">
+            <div class="enh-head"><div class="section-title">属性变化</div><div class="balance"><i></i><b>12,480</b></div></div>
+            <dl>
+              <div class="kv"><dt>物理攻击</dt><dd class="dim">无</dd></div>
+              <div class="kv"><dt>魔法攻击</dt><dd class="dim">无</dd></div>
+              <div class="kv"><dt>道术攻击</dt><dd class="dim">无</dd></div>
+              <div class="kv"><dt>物理防御</dt><dd class="dim">无</dd></div>
+            </dl>
+            <div class="gcost"><div class="divider"></div><div class="tiny dim">本次消耗</div>
+              <div class="enh-mats">
+                <div class="enh-mat"><div class="slot slot--sm slot--q3"><span class="glyph">宝</span></div><div class="row-main"><span class="row-name">绑定元宝</span><span class="row-sub">持有 12,480</span></div></div>
+                <div class="enh-mat"><div class="slot slot--sm slot--q2"><span class="glyph">石</span></div><div class="row-main"><span class="row-name">强化石</span><span class="row-sub">持有 ×28</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <div class="panel-foot">
+        <button class="btn btn--gold enh-act">强 化</button>
+        <button class="btn">关 闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>找强化师傅对话 → 点「装备强化」；与背包右键菜单、角色信息装备槽无关</span></li>
+    <li><b>关闭</b><span>脚部「关 闭」、右上 × 或 ESC</span></li>
+    <li><b>核心操作</b><span>左列选中要强化的装备 → 右栏看属性变化与消耗 → 脚部点「强 化」</span></li>
+    <li><b>规则</b><span>+10 封顶；成功升一级，失败只损失材料、当前强化档保持不变（不掉级）</span></li>
+    <li><b>材料</b><span>绑定元宝 + 强化石，两项同时满足才可强化；强化石从商城 / 活动获取</span></li>
+    <li><b>兜底</b><span>背包无可强化装备走空态；满级装备行灰化、消耗归零；材料不足时「强 化」置灰；大数按万缩写、数量超 999 显示 ×999+</span></li>
+  </ul></div>
+</div></div>
+<script src="../stage.js"></script>
+<script>
+const h = location.hash;
+if (/state=fail/.test(h)) document.body.classList.add('is-fail');
+if (/state=max/.test(h)) document.body.classList.add('is-max');
+if (/state=empty/.test(h)) document.body.classList.add('is-empty');
+// 满级 / 空态：主操作按钮置灰（不用脚本造组件级样式）
+if (/state=(max|empty)/.test(h)) document.querySelector('.enh-act').disabled = true;
+</script>
+</body>
+</html>
