@@ -458,7 +458,7 @@ export default class OtherPlayerManager {
     if (!view || !isValid(view.node)) return;
     const config = findSkillConfig(action.s);
     if (!config) return;
-    const target = action.t ? MonsterManager.nodeOf(action.t) : null;
+    const target = this.targetNodeOf(action.t);
     let direction = view.direction;
     if (target && isValid(target)) {
       const from = view.node.getWorldPosition();
@@ -497,22 +497,36 @@ export default class OtherPlayerManager {
   /**
    * 目标伴随特效的落点（#2117）
    *
-   * - **单体**（`targetType = 1`）：优先用自己场上的目标怪节点 —— 它是本地插值出来的位置，
-   *   与实际画在屏幕上的那只怪完全对齐（服务端坐标带渲染延迟，会贴在怪前面一点点）；
-   *   节点不在（已倒下被清 / 在 AOI 外 / 老服务端没带 `t`）才回落服务端下发的坐标；
+   * - **单体**（`targetType = 1`）：优先用自己场上的目标节点 —— 它是本地插值出来的位置，
+   *   与实际画在屏幕上的那只怪 / 那个人完全对齐（服务端坐标带渲染延迟，会贴在目标前面一点点）；
+   *   节点不在（已倒下被清 / 在 AOI 外 / 老服务端没带 `t`）才回落服务端下发的坐标。
+   *   `t` 对怪物是实例 id、对玩家是账号（#2119）：两条都要问 —— 只问怪物的话，
+   *   **打人的闪电在旁观者与受害者屏幕上永远不出现**（#2121 修的就是这一条）；
    * - **区域 / 群体**（0 / 2）：只能用服务端下发的落点 —— 帧里的 `t` 是「最近的那只怪」，
    *   拿它当特效位置会把火雨砸到旁边某一只怪身上（与本地出手的 `groundPoint` 不是一回事）；
    * - 两个都没有 = 这一发没有落点（状态型技能：特效贴自己，不带落点）→ 不播。
    */
   private static targetEffectPointOf(config: EffectPlayableConfig, action: PlayerActionEntry): Vec3 | null {
     if (config.targetType === SkillTargetType.SINGLE) {
-      const target = action.t ? MonsterManager.nodeOf(action.t) : null;
+      const target = this.targetNodeOf(action.t);
       if (target && isValid(target)) return target.getWorldPosition();
     }
     if (typeof action.x === "number" && typeof action.y === "number" && Number.isFinite(action.x) && Number.isFinite(action.y)) {
       return new Vec3(action.x, action.y, 0);
     }
     return null;
+  }
+
+  /**
+   * `action.t` → 本地节点（#2121）
+   *
+   * `t` 的语义是「目标标识」（#2119）：先当怪物实例 id 找，找不到再当玩家账号找。
+   * 朝向与目标特效**必须共用这一个出口** —— 分开写就会出现「闪电贴对了人，
+   * 施法者却还朝着上一只怪」这种只在打架时才看得出来的错。
+   */
+  private static targetNodeOf(id: string | undefined): Node | null {
+    if (!id) return null;
+    return MonsterManager.nodeOf(id) ?? OtherPlayerManager.nodeOfAccount(id);
   }
 
   /**
@@ -574,6 +588,20 @@ export default class OtherPlayerManager {
     if (!accountId) return false;
     const view = this.others.get(accountId);
     return !!view && isValid(view.node) && !view.dead && view.hp > 0;
+  }
+
+  /**
+   * 账号 → 节点（#2121：PVP 目标特效的落点）
+   *
+   * 出手动作帧里的 `t` 对怪物是实例 id、对玩家是**账号**（#2119 的语义扩展）。观看别人
+   * 打人时，单体目标特效优先贴在自己场上这个人的节点上（本地插值位置，与画在屏幕上的
+   * 那个人完全对齐）；节点不在（AOI 外 / 刚进出图）由调用方回落服务端下发的坐标。
+   *
+   * 自己的账号不在 `others` 里 —— 调用方拿自己的账号来查会拿到 null，那是预期行为。
+   */
+  static nodeOfAccount(accountId: string): Node | null {
+    const view = this.others.get(accountId);
+    return view && isValid(view.node) ? view.node : null;
   }
 
   /**

@@ -299,6 +299,91 @@ async function createPlayer(username, roleName, occupation) {
     setAllowPk(MAP_ID, false);
     result = combat.settle(a.accountId, { castId: 9, skillId: "1000", targetId: b.accountId, monsterKey: "", pk: true });
     check(result.ok === false && result.code === "pk_disabled", "关掉开关立刻拒（现读库，不需要重启）", JSON.stringify(result));
+
+    group("六、AOE 波及玩家（#2121）");
+
+    // 先收拾上一组留下的状态：B 的血在上面的「目标已倒下」里被打成了 0
+    patchRoleData(b.roleId, { hp: 500 });
+    presence.updatePosition(b.accountId, "pvp_b", zoneId, MAP_ID, SPOT_B.x, SPOT_B.y, 500, false, "down");
+    presence.markHp(b.accountId, 500);
+    setAllowPk(MAP_ID, true);
+
+    // 区域技能：空库同样没有出厂行，管理端建一条（`target_type = "0"` = 区域，
+    // `distance` 既是施法距离也是作用半径 —— `areaSpotOf` 用它夹落点，候选筛选用它卡圈）
+    const area = await api("POST", "admin/skills", {
+      token: adminToken,
+      zoneId: 1,
+      body: {
+        id: "1005",
+        owner: "role",
+        label: "PVP 火雨",
+        occupation: "1",
+        category: "1",
+        targetType: "0",
+        behavior: "attack",
+        levelReq: 1,
+        distance: 40,
+        damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1.2 }],
+        cooldowns: [0],
+        mpCosts: [0],
+      },
+    });
+    check(area.code === 0, "建出区域伤害技能 1005", `${area.status}/${area.message}`);
+    // 注意：`skills` 是整份替换，别把 1000 弄丢（后面几组还要用）
+    patchRoleData(a.roleId, { skills: { "1000": 1, "1005": 1 } });
+
+    const archiveHpOf = (roleId) => withDb((db) => Number(JSON.parse(db.prepare("SELECT data FROM roles WHERE id = ?").get(roleId).data || "{}").hp));
+    const bHpBeforeAoe = archiveHpOf(b.roleId);
+    const aHpBeforeAoe = archiveHpOf(a.roleId);
+
+    // 落点直接给 B 的坐标：`areaSpotOf` 会按 `distance`（40）从 A 的位置夹过去，
+    // A→B 实距 44 稍超出，所以夹完的圈心离 B 只有 4 格，B 仍在圈内
+    const aoeFrames = [];
+    monsterAi.onBroadcast = (roomId, data) => aoeFrames.push({ roomId, data });
+    await sleep(400);
+    aoeFrames.length = 0;
+    result = combat.settle(a.accountId, {
+      castId: 10,
+      skillId: "1005",
+      targetId: "",
+      monsterKey: "",
+      x: SPOT_B.x,
+      y: SPOT_B.y,
+    });
+    await sleep(400);
+    monsterAi.onBroadcast = originalBroadcast;
+
+    check(result.ok === true, "区域技能对人也照常结算成功", JSON.stringify(result));
+    check(result.pk === undefined, "AOE 回执不带 pk（它不是「指向某个人」的出手）", JSON.stringify(result.pk));
+    check(Array.isArray(result.hits) && result.hits.length === 0, "hits 仍是怪物专用形状（空库没有怪 → 空数组）", JSON.stringify(result.hits));
+    const bHpAfterAoe = archiveHpOf(b.roleId);
+    const aoeHits = aoeFrames.flatMap(({ data }) => data.ph ?? []);
+    const aoeHit = aoeHits.find((row) => row.a === b.accountId && row.f === a.accountId && row.s === "1005");
+    check(bHpAfterAoe < bHpBeforeAoe, "圈里的玩家掉血了（存档为准）", `${bHpBeforeAoe} → ${bHpAfterAoe}`);
+    // 施法者的存档血量只判「没有下降」：`vitalsOf` / 读档会跑一遍 hp 回复结算，数值可能微涨
+    check(archiveHpOf(a.roleId) >= aHpBeforeAoe && !aoeHits.some((row) => row.a === a.accountId), "施法者自己不受伤（排除自己）", `${aHpBeforeAoe} → ${archiveHpOf(a.roleId)}`);
+    const aoeMirrored = presence.positionOf(b.accountId);
+    check(aoeMirrored && aoeMirrored.hp === bHpAfterAoe, "在场表血量同步（互见血条跟着掉）", aoeMirrored && String(aoeMirrored.hp));
+    check(!!aoeHit, "AOE 的受击事件同样进 ph（受害者与围观者都要演）", `帧数 ${aoeFrames.length}`);
+    check(aoeHit && aoeHit.hp === bHpAfterAoe && typeof aoeHit.d === "number" && aoeHit.d > 0, "ph 的血量与伤害对得上", aoeHit && JSON.stringify(aoeHit));
+
+    // 队友豁免：同一套 `partyIdOfRole`，AOE 不能成为「绕过队伍免伤」的口子
+    party.handle(actorOf(a, b), "invite", b.roleId);
+    party.handle(actorOf(b, a), "accept", "");
+    const bHpBeforePartyAoe = archiveHpOf(b.roleId);
+    result = combat.settle(a.accountId, { castId: 11, skillId: "1005", targetId: "", monsterKey: "", x: SPOT_B.x, y: SPOT_B.y });
+    check(result.ok === true, "队友在圈里时技能照样放得出来（不整发拒绝）", JSON.stringify(result));
+    check(archiveHpOf(b.roleId) === bHpBeforePartyAoe, "队友不吃 AOE 伤害（队友免伤）", `${bHpBeforePartyAoe} → ${archiveHpOf(b.roleId)}`);
+    party.handle(actorOf(a, b), "leave", "");
+    party.handle(actorOf(b, a), "leave", "");
+
+    // 安全地图：开关一关，同一发 AOE 立刻对人失效（怪照打，人不动）
+    setAllowPk(MAP_ID, false);
+    const bHpBeforeSafeAoe = archiveHpOf(b.roleId);
+    result = combat.settle(a.accountId, { castId: 12, skillId: "1005", targetId: "", monsterKey: "", x: SPOT_B.x, y: SPOT_B.y });
+    check(result.ok === true, "安全图里区域技能照常可用（只是不伤人）", JSON.stringify(result));
+    check(archiveHpOf(b.roleId) === bHpBeforeSafeAoe, "allow_pk 关着时 AOE 不伤玩家", `${bHpBeforeSafeAoe} → ${archiveHpOf(b.roleId)}`);
+    setAllowPk(MAP_ID, true);
   } catch (error) {
     failures.push(`脚本异常：${error instanceof Error ? error.message : String(error)}`);
     console.error(error);

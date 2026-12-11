@@ -129,7 +129,10 @@ function audit(sources) {
     if (!pointBody.includes("config.targetType === SkillTargetType.SINGLE")) {
       problems.push("targetEffectPointOf 没按单体 / 区域分流 —— 区域 / 群体帧里的 t 只是「最近的那只怪」，拿它当落点会把火雨砸到旁边的怪身上");
     }
-    if (!pointBody.includes("MonsterManager.nodeOf(action.t)")) problems.push("targetEffectPointOf 没用自己场上的目标怪节点（与本地渲染对齐的那一份）");
+    // `t` 的反查统一走 targetNodeOf（#2121 起它同时认怪物实例与玩家账号）：这里只要求
+    // 「落点用的是自己场上的目标节点」，不锁死它内部先查哪一张表 —— 那把尺子在
+    // test-player-pvp 的 targetNodeOf 判据里（先怪后人）
+    if (!pointBody.includes("this.targetNodeOf(action.t)")) problems.push("targetEffectPointOf 没用自己场上的目标节点（与本地渲染对齐的那一份）");
     if (!pointBody.includes("action.x") || !pointBody.includes("action.y")) {
       problems.push("targetEffectPointOf 没回落服务端下发的 x / y —— 目标倒下 / 在 AOI 外 / 区域技能就没地方贴（#2117）");
     }
