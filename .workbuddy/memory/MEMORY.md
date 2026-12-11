@@ -27,17 +27,18 @@
 ## 架构不变量（全量 → `topics/架构不变量.md`）
 - 服务端权威：400 BizException · 乐观锁 409+20006 · 校验 40000 · 失败 `data` 恒 null · 客户端零决策。区 = 上下文：玩家侧零 `zoneId`、取别区 404、管理端 `X-Zone-Id` 必填（`audit-zone-scope`/`audit-admin-zone`/`audit-server-boundaries`）。
 - 启动一行都不写：空表不是 bug、不回落出厂值、写侧 upsert；刷怪区 `nextRefreshAt` epoch 网格 + `randomSpawnCount`，`min = max` 合法、min/max 是数量不是等级。
-- 配置快照（#1704）：`config-sync.sql` 跟 git 走；启动不读、导入只在管理端点；`.db` 永不入库（`audit-config-snapshot`）。老库增量列 `ensureColumn` 追加表尾、新库按 `canonicalColumns`；**新增索引列必须同时改建表语句**。地图碰撞只认 tile 格子；跨进程指令落表 + 轮询。
+- 配置快照（#1704）：`config-sync.sql` 跟 git 走；启动不读、导入只在管理端点；`.db` 永不入库（`audit-config-snapshot`）。老库增量列 `ensureColumn` 追加表尾；**新增索引列必须同时改建表语句**。地图碰撞只认 tile 格子；跨进程指令落表 + 轮询。
 - 技能/状态：状态技能（分类 2）无系数无效果 → 保存强制 0；状态 `levels` 是直接倍率、相乘；越档取末档，「0 = 不限制」不许 coerce（`test-skill-editor`）。冷却 = 配置秒数 × 1000、不乘 `speedRate`；`CAST_TOKENS_PER_SEC = 4`（`test-skill-cooldown`）。
 - 挂机出手 = **每帧现算轮转**（#2049）：`skill-rotation.ts` 主动在前、基础攻击最后，挑第一个「不在冷却且蓝够」。**基础攻击可绑快捷栏**（#2125 放开 #1743）：三处拦截（`SkillRow` 拖拽 / `changeShortcutKey` 早退 / `role-cache` 读档清 null）必须同批撤；轮转里的 `isBasicAttack` 是标注不是拒绝（`test-auto-battle-skill`/`test-basic-attack-shortcut`）。
 - **死亡 = 暂停不是关闭（#2127）**：`AutoBattle.tick` 与 `SkillManager.tryCast` 都要 `isDead()` 闸；`dead` 拒绝回执不带 `remainMs` → 本地冷却永远就绪 → 缺闸 = 每帧发一发（音效/演出循环）。早退只 return、不许替玩家关挂机（复活后自动接上）。守点 `test-dead-no-cast`。
+- **设键要即时可用（#2129）**：同一个语义不许有两条回调出口而只有一条会注册 —— `StorageManager.changeShortcutKey` 的槽位回调走注入的 `shortcutReleaseHandler`，**注册必须在 `setContextProvider`（进图）**，只靠 `release()` 惰性注册时新号首设键是 `undefined?.()`（切图重建走直连才「突然全好」）。**图标只管显示**：`if (!icon) return` 不许挡事件注册（键盘/点击只看 `onClick`）。设键后同批刷列表（`RoleUIManager.refreshSkillList`）。守点 `test-shortcut-live-bind`。
 - 配置行增删：id 段位 = 归属（技能 1000–8999 / 怪物 9000–9999；状态 2000–8999 / 9000–9999），规则只在 `common/constants/config-id.ts`；删除拒删并点名引用方；怪物硬直只认 `attackActionTime`。
-- **特效两条 + 多端（#2117）**：`effect_id` 贴施法者、`target_effect_id` 贴目标/落点，本地与远端**两条都播**（`play` + `playTargetAt` 共用 `spawn`）；落点走动作帧 `x/y`（单体优先本地目标节点、区域只能用 `x/y`）；状态型技能也要 `recordAction`（`test-other-player-target-effect`/`test-target-effect`）。`action` 空串 = 整包，入口 `AnimationHelper.loadFramesForEffect`。
+- **特效两条（#2117）**：`effect_id` 贴施法者、`target_effect_id` 贴目标/落点，本地与远端**两条都播**；落点走动作帧 `x/y`（单体优先本地节点、区域只能用 `x/y`）；状态型也要 `recordAction`（`test-other-player-target-effect`）。`action` 空串 = 整包。
 - 基础攻击：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一、同 `occupation` 唯一、升级拒 20034；管理端 `lockBasicAttack()` 压平。
-- **玩家互殴（#2119）**：`allow_pk` 才生效（安全图永不可打）；`cast.pk` → `settleOnPlayer` 六道闸（非单体/打自己/不同房/已死/allow_pk/队友），共用 `rollCastDamage`，落账 `applyMonsterHit` + `presence.markHp`。受击走 `monster-ai` 帧 `ph[]`，**`broadcast()` 遍历源必须并上 `pendingPlayerHits`**（空图才发得出帧）。客户端：远端玩家挂 `CircleCollider2D`（只做命中，不卡位）、`getClickedPlayer` 与 `getClickedMonster` 同一套；**光圈与 `RolePointerInput` 按住判据都要认玩家**（`test-player-pvp`、e2e `player-pvp`）。
+- **玩家互殴（#2119）**：`allow_pk` 才生效（安全图永不可打）；`cast.pk` → `settleOnPlayer` 六道闸（非单体/打自己/不同房/已死/allow_pk/队友），共用 `rollCastDamage`，落账 `applyMonsterHit` + `markHp`。受击走 `monster-ai` 帧 `ph[]`，**`broadcast()` 遍历源必须并上 `pendingPlayerHits`**（空图才发得出帧）。客户端：远端玩家挂 `CircleCollider2D`（只做命中），`getClickedPlayer` 与点怪同一套；**光圈与 `RolePointerInput` 按住判据都认玩家**（`test-player-pvp`）。
 - **PVP 特效与 AOE（#2121）**：`action.t` = 「目标标识」，反查唯一出口 `OtherPlayerManager.targetNodeOf`（先怪实例、再玩家账号），**朝向与目标特效共用**；单体打人时服务端 `recordAction` **必须带目标 `x/y`**。AOE 候选池 = 同房怪 + 同房玩家，**合并排序后只切一次 `AOE_MAX_TARGETS`**；玩家侧门槛与单体同，`hits` 只装怪、玩家走 `ph`。
 - **等级压制只看累计等级（#2123）**：四处 `suppressionOf` 攻击者侧一律 `role.totalLevel`（玩家目标 `targetRole.totalLevel` / 怪 `stats.level`），打低级 `gap<=0` 短路为 1。守点 `test-combat-suppression`（`calls.length !== 4` 会报「新路径要同步守点」）。
-- 转生（#1781）：门槛判当前等级；累计 = 当前 + 历次门槛和；`attr_rate` 只乘等级曲线；`times` = max+1、只删最后一转。**客户端门槛一律走 `level-gate.ts` 的 `judgeLevelOf`**（#2047），文案写「累计」（#2103）。等级显示统一 `N转M级[累计T级]`，唯一出口 `ui/core/role-level-text.ts`（`test-role-level-display`）。
+- 转生（#1781）：门槛判当前等级；累计 = 当前 + 历次门槛和；`attr_rate` 只乘等级曲线；`times` = max+1、只删最后一转。**客户端门槛一律走 `level-gate.ts` 的 `judgeLevelOf`**（#2047），文案写「累计」（#2103）。等级显示统一 `N转M级[累计T级]`，出口 `ui/core/role-level-text.ts`（`test-role-level-display`）。
 - 回城石（#1780）：表 `return_stones` + `GOOD_TYPE.return_stone`；目标必须安全图（409 `MAP_IN_USE`）、落点 = 复活点、服务端写 `mapAt`。新道具品类接五个出口（`itemTypeOf`/`itemLabelOf`/`bindOnDropOf`/`sellPriceOf`/`resolveMaxStack`）。
 - 仓库（#1410/#1830）：固定 28×11 = 308 格、不采信客户端形状；归一口 `normalizeWarehouseGrid`（`test:e2e:warehouse`）。空帧（#2095）：`isBlankFrame(w,h,maxArea)` 唯一判据，装备/角色 144px²、特效/称号/战魂 4px²（`test-equip-blank-frame`）。
 - 全局输入（#2093）：`input.on(type,cb,target)` 第三参是 this 绑定，全局监听的 `this` 只认箭头属性；全局 `TOUCH_START` 的 `event.target` 恒空 → 判命中用 `notePointerWindowId` + `hitTest`（`test-context-menu`）。
@@ -55,17 +56,17 @@
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master` → `--ff-only`（URL fetch 不更新 `refs/remotes/*`）。
 - 推 GitHub 用 https（SSH 22 不通）；Gitee 用 `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" git push gitee`；`gh pr create --head WebCoderT:<branch>`。
 - `origin` push URL 曾误配 Gitee（2026-12-11 已修）；filter-repo 会删 origin，重写完必须重建。死分支判据 = PR `mergeCommit` 在不在 master 历史。
-- 一次性历史事件（→ `topics/进度年表.md`）：2026-12-11 历史重写 pack 1.28GiB→382MiB（备份 `~/olua-backup-20261211.bundle`）；GitHub `--mirror` clone 大 3 倍；Gitee 超限走「清空仓库」不用删库。
+- 一次性历史事件（→ `topics/进度年表.md`）：2026-12-11 历史重写 pack 1.28→382MiB；`--mirror` clone 大 3 倍；Gitee 超限走「清空仓库」。
 
 ## 素材 / 部署 / admin
 - 素材缺图看 DB icon 表 + `images.ts` + `audit-resource-refs`；`resources` 全量入库（`.meta` 保 UUID）；改名三处同批。**`test1`/`test3` 不是垃圾**（`TEST3` =「攻击2」段）。
-- 图集压缩（#2109）：`resources/**/*.png` 存 256 色调色板 PNG，唯一入口 `make optimize-resources`（`APPLY=1` 落盘、收益 <5% 保留原图），-74%；**量化不减显存**。改 PNG 字节会让 Cocos 重算 `trim`（#2111），alpha 必须一致。`image/audio-manifest.json` 及 `.meta` 是生成物 → gitignore。
+- 图集压缩（#2109）：`resources/**/*.png` 存 256 色调色板 PNG，入口 `make optimize-resources`（`APPLY=1` 落盘、收益 <5% 保留原图），-74%；**量化不减显存**。改 PNG 字节会让 Cocos 重算 `trim`（#2111），alpha 必须一致。manifest 与 `.meta` 是生成物 → gitignore。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker。`deploy.sh`：**`--game` 必须显式传 `client/build/web-desktop`**、**`--resources` 前置 `make image-manifest`**。
-- 发版后不必硬刷新：`/assets/` + `index.html` `no-store`、`/src/` `no-cache`。构建没开 md5Cache → 入口包带 max-age 就是「页面新、代码旧」（#2105，`make audit-deploy` 第 12 段）。
+- 发版后不必硬刷新：`/assets/` + `index.html` `no-store`、`/src/` `no-cache`。没开 md5Cache → 入口包带 max-age 就是「页面新、代码旧」（#2105，`audit-deploy` 第 12 段）。
 - **`nginx-game.conf` 是单文件 bind-mount（挂 inode）**：`scp` 覆盖换 inode → 容器读旧文件且 `-t`/`reload` 都「成功」；只用 `ssh host "cat > 文件" < 本地` 或 `--force-recreate game`（#2107）。
 - 缩略图尺寸只由组件 `size` 给：`GameIcon` img `max-w-none`、`GameFrame`/`FrameAnimation` 画布 = `size`（`test-thumbnail-size`）。
 - admin：token 唯一来源 `index.css @theme`（禁内置色族与裸色值）；`Field` 是 `<label>`（放按钮 `preventDefault`）；`Input` 自带 `w-full`；异步清单 `Layout` 预拉 + 模块缓存 + 版本号订阅；`gameData` 写完 `refreshGameData()`。
-- admin 预览：参考物读库当前值（`useRoleAlign()`，`audit-shared-data`）；动画唯一入口 `FrameAnimation`（`IconField` atlas + `atlasKeys` + `tileSize=72`）；格子覆盖层先合并矩形；两端共用算法放 `common/constants/<域>.ts`。
+- admin 预览：参考物读库当前值（`useRoleAlign()`，`audit-shared-data`）；动画唯一入口 `FrameAnimation`（atlas + `atlasKeys` + `tileSize=72`）；格子覆盖层先合并矩形；共用算法放 `common/constants/<域>.ts`。
 
 ## 口径与登记
 - 数字以现算为准（e2e 按脚本、client 按 `make client-test`、表数按 `config-tables.cjs`）；守点 `audit-docs-toc` + `audit-count-claims`（新增客户端单测要 `--write` 同步套数）。
