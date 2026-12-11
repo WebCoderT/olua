@@ -69,13 +69,20 @@ function main() {
 
   //#region 一、播放层：位置只有两个来源
   const playTarget = methodBody(effect, "static playTarget(");
-  check("EffectManager.playTarget 存在（目标伴随特效的唯一播放入口）", !!playTarget);
+  // #2117：目标特效有两个入口 —— 本地出手 playTarget（位置从 SkillContext 取）、
+  // 远端观看 playTargetAt（位置由服务端广播的落点 / 自己场上的目标节点给），共用同一个 spawn
+  check("EffectManager.playTarget 存在（本地出手的目标特效入口）", !!playTarget);
   check("没配就不播（targetEffect 为空直接返回，不建节点）", /const record = config\.targetEffect;[\s\S]*?if \(!record\) return;/.test(playTarget));
   check("拿不到位置也不播（不退回施法者脚下 —— 那会演成「动作特效」）", /if \(!position\) return;/.test(playTarget));
   check("位置交给 targetPositionOf（调用方不许自己算）", /this\.targetPositionOf\(config, context\)/.test(playTarget));
   check(
     "播放走 spawn（与动作伴随特效同一条装配路径：图集 / 偏移 / 形态 / 层级 / 缩放）",
-    /this\.spawn\(record, position,/.test(playTarget),
+    // #2117 起 playTarget 把「建节点」的那一半交给 playTargetAt（远端观看也走它），
+    // 所以既接受「自己 spawn」，也接受「委托 playTargetAt 且那一处走 spawn」——
+    // 但不能两边都不 spawn（自己另建节点），那会绕开统一的层 / 偏移 / 时长口径
+    /this\.spawn\(record, position,/.test(playTarget) ||
+      (/this\.playTargetAt\(config, position, context\.role\)/.test(playTarget) &&
+        /this\.spawn\(record, position,/.test(methodBody(effect, "static playTargetAt("))),
   );
   check(
     "playTarget 里不出现 CursorManager / screenToWorld（落点只在释放实现里算一次）",

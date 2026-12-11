@@ -226,6 +226,18 @@ function patchRoleData(roleId, patch) {
       actionEvent && String(actionEvent.ts),
     );
 
+    // 落点透传（#2117）：动作帧带 x / y（目标伴随特效贴哪）时原样进广播 ——
+    // 远端据此在目标 / 落点上播 `skills.target_effect_id`，少了这一对就只能「只有目标特效的技能全空白」
+    frames.length = 0;
+    presence.recordAction(`${zoneId}:${MAP_ID}:${"0"}`, { a: accountId, s: "1005", t: "m1", x: 320.5, y: -64.25 });
+    await sleep(400);
+    const effectEvent = frames.flatMap(({ data }) => data.actions).find((row) => row.a === accountId && row.s === "1005");
+    check(
+      effectEvent && effectEvent.x === 320.5 && effectEvent.y === -64.25,
+      "动作事件原样带特效落点 x / y（#2117）",
+      effectEvent && JSON.stringify(effectEvent),
+    );
+
     // 走站去抖：原始值一真一假交替（永不连续两拍相同）→ 对外 mv 不翻转
     frames.length = 0;
     presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x + 2, SPOT.y, 100, true);
@@ -270,6 +282,22 @@ function patchRoleData(roleId, patch) {
     check(presenceSrc.includes("this.roleStatuses.snapshotOf"), "st 走 RoleStatusService.snapshotOf（含贵族虚拟状态口径）");
     check(presenceSrc.includes("PLAYER_DIRECTIONS.includes(dir)"), "dir 白名单校验在 sanitizeDir");
     check(presenceSrc.includes("ts: entry.updatedAt"), "广播条目带上报时刻 ts（#1985 条目级时间戳）");
+
+    // 动作事件的三条来源（#2117）：观看者看不到技能特效的另外两半 ——
+    // 目标伴随特效要落点、状态型技能以前一次动作都不记
+    const settlementSrc = fs.readFileSync(path.join(__dirname, "..", "src", "modules", "realtime", "combat-settlement.service.ts"), "utf8");
+    check(
+      settlementSrc.includes("x: targetSpot.x") && settlementSrc.includes("y: targetSpot.y"),
+      "单体路径记动作时带目标实时坐标（#2117 目标倒下 / 不在视野也能贴）",
+    );
+    check(
+      settlementSrc.includes("x: spot.x, y: spot.y"),
+      "区域路径记动作时带夹取后的作用点（#2117 AOE 特效贴落点）",
+    );
+    check(
+      settlementSrc.includes("recordAction(spot.roomId, { a: accountId, s: cast.skillId })"),
+      "状态型技能结算后也广播动作（#2117 金刚护体 / 嗜血狂暴在别人屏幕上原来连抬手都没有）",
+    );
   } catch (error) {
     failures.push(`异常：${error && error.stack ? error.stack : String(error)}`);
   } finally {

@@ -224,6 +224,13 @@ export class CombatSettlementService {
     // （静默的后果是「放了技能什么都不发生」，玩家只会以为技能坏了）
     if (!statuses) return fail("bad_request", `状态 ${statusId} 不存在或持续时间为 0（检查 statuses 表）`);
 
+    // 观看者也要看到「他放了个状态技」（#2117）：这条路径以前一次动作都不记，别人屏幕上
+    // 连抬手都没有 —— 而金刚护体 / 嗜血狂暴的 `effect_id` 本来就是贴施法者播的。
+    // 状态技能没有目标怪、也不贴地，所以只带技能 id（落点与 `t` 都不带）。
+    // 房间按施法者自己的在场条目算；人不在图上（还没 worldJoin / 刚换图）就没什么可看，跳过。
+    const spot = this.presence.positionOf(accountId);
+    if (spot) this.presence.recordAction(spot.roomId, { a: accountId, s: cast.skillId });
+
     this.logger.debug(`状态技能：账号 ${accountId} 技能 ${cast.skillId}(Lv${skillLevel}) → 状态 ${statusId}`);
     return {
       castId: cast.castId,
@@ -504,7 +511,9 @@ export class CombatSettlementService {
     }
 
     // 观看者只看到「他放了一个技能」：一次出手记一次，目标取最近的那只（打空时为空串）
-    this.presence.recordAction(spot.roomId, { a: accountId, s: cast.skillId, t: hits[0]?.targetId ?? "" });
+    // 落点（#2117）：区域 / 群体的目标特效贴在**作用点**上 —— 与命中圈同一个夹取结果，
+    // 观看者才有地方播（客户端上报的落点不可信，重算会与伤害圈漂开）
+    this.presence.recordAction(spot.roomId, { a: accountId, s: cast.skillId, t: hits[0]?.targetId ?? "", x: spot.x, y: spot.y });
 
     const primary = hits[0];
     this.logger.debug(
@@ -870,10 +879,14 @@ export class CombatSettlementService {
     // 玩家动作事件（#693）：观看者据此播「他出手了」的攻击/技能动画 —— settle 只回出手者
     // 本人，不记这条，别人的屏幕上他永远站着发呆。普攻与技能同一形状（普攻也是技能）。
     // 只在新结算路径记 —— 幂等重发在上面早退，不会重复广播。
+    // 落点（#2117）：单体的目标特效贴被打的那只怪 —— 带上服务端实时坐标，目标倒下 /
+    // 不在观看者视野里时，客户端还有坐标可贴（在视野里则优先用自己画的节点，见 OtherPlayerManager）
     this.presence.recordAction(roomKey(target.zoneId, target.mapId, target.slot), {
       a: accountId,
       s: cast.skillId,
       t: cast.targetId,
+      x: targetSpot.x,
+      y: targetSpot.y,
     });
 
     this.logger.debug(
