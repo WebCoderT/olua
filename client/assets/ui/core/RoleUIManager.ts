@@ -62,7 +62,13 @@ interface MonsterInfoView {
 }
 
 /** 怪物信息面板创建器（由组合根注入，面板按需动态创建） */
-type MonsterInfoFactory = (target: Node) => MonsterInfoView;
+/**
+ * 怪物信息面板工厂
+ *
+ * 返回 `null` = 「这个目标没有信息面板」（#2119：玩家目标只有脚下光圈，没有怪物数值面板）——
+ * 工厂是组合根接的，判据也归它（它才知道谁是怪、谁是人）。
+ */
+type MonsterInfoFactory = (target: Node) => MonsterInfoView | null;
 
 /** 选中指示器视图（选中怪物脚下循环播放的光圈，随选中切换目标） */
 interface MonsterSelectView {

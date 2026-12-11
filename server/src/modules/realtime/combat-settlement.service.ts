@@ -20,6 +20,7 @@ import { isEquipmentVariantId, rollVariantOfBase, type EquipmentDropWeights } fr
 import { MapMonitorService } from "./map-monitor.service";
 import { MapService, type MapRules } from "../map/map.service";
 import { MonsterAiService } from "./monster-ai.service";
+import { ROLE_COLLIDER_BOX } from "./cast-guard.service";
 import { PlayerPresenceService } from "./player-presence.service";
 import { CastGuardService } from "./cast-guard.service";
 import { DropService } from "./drop.service";
@@ -247,6 +248,182 @@ export class CombatSettlementService {
       statusOnly: true,
       appliedStatus: statusId,
       statuses,
+    };
+  }
+
+  /**
+   * 玩家打玩家（#2119）
+   *
+   * ===========================================================================
+   * 与打怪那条路的差别
+   * ===========================================================================
+   * 目标不是世界服务里的怪物实例，而是**另一个账号的在线角色**：血量在存档
+   * （`applyMonsterHit` 那条权威链），位置在在场表（`presence.positionOf`），存活与属性
+   * 都要现算。所以这里既不能复用 `world.find` / `world.applyDamage`，也不能复用
+   * `monsterDefenseRange`（那是怪物的列）。**共用的是公式本身**（`rollCastDamage`）——
+   * 暴击、破防、等级压制三件套对人也该一样，否则同一刀打在人和怪身上会差出两种口径。
+   *
+   * ===========================================================================
+   * 判据顺序（都在掷骰之前）
+   * ===========================================================================
+   * 单体技能 → 目标不是自己 → 目标在场且同房 → 目标活着 → 地图开了 PK → 不是队友 →
+   * 六道闸（存活 / 跨图 / 距离 / 冷却 / 耗蓝 / 频率）。前六条失败都不掷随机数、不记冷却，
+   * 与打怪那条路同一纪律。
+   *
+   * ===========================================================================
+   * 为什么先判「地图开关」再判「队友」
+   * ===========================================================================
+   * 两个都是「拒绝」，但给人看的话不一样：安全区里被拒是「这里不能 PK」（玩家会换个地方），
+   * 队友被拒是「他是你队友」。先报前者，玩家在野外想打队友时才会看到后者那条提示。
+   */
+  private settleOnPlayer(accountId: string, cast: ParsedCast, skill: Record<string, unknown>): RealtimeSettleData {
+    const fail = (code: string, message: string): RealtimeSettleData => ({ castId: cast.castId, ok: false, code, message });
+
+    // 只有单体技能能指向玩家：区域 / 群体的「目标」是一块地，让它们带上 `pk` 会绕开
+    // 半径 / 波及这一整套（那是「暂时放置」的独立议题，写进 #2119 的重开条件）
+    if (!needsMonsterTarget(skill)) {
+      return fail("bad_request", `技能 ${cast.skillId} 不是单体技能，不能指向玩家`);
+    }
+    const targetAccountId = cast.targetId;
+    if (!targetAccountId) return fail("bad_request", "PVP 出手缺目标账号");
+    if (targetAccountId === accountId) return fail("bad_request", "不能攻击自己");
+
+    // 双方位置都要有：缺一边就等于「不知道他站在哪」，宁可拒掉也不隔空伤人
+    const selfSpot = this.presence.positionOf(accountId);
+    const targetSpot = this.presence.positionOf(targetAccountId);
+    if (!selfSpot) return fail("unknown_target", "你的位置还没上报，稍后再试");
+    if (!targetSpot) return fail("unknown_target", `目标 ${targetAccountId} 不在场上`);
+    if (targetSpot.roomId !== selfSpot.roomId) {
+      return fail("unknown_target", `目标 ${targetAccountId} 不在你所在的世界里`);
+    }
+
+    // 地图开关（#1177 落库、#2119 起真正生效）：安全图恒 false，野外图由运营勾选
+    const rules = this.maps.rulesConfigOf(targetSpot.mapId);
+    if (!rules.allowPk) return fail("pk_disabled", `地图 ${targetSpot.mapId} 未开启 PK`);
+
+    // 目标活着：血量以存档为准（`applyMonsterHit` 写的那一份），在场表的 hp 是同一笔的镜像
+    const targetVitals = this.roles.vitalsOf(targetAccountId);
+    if (!targetVitals) return fail("unknown_target", `目标 ${targetAccountId} 不在线`);
+    if (targetVitals.hp <= 0) return fail("target_dead", `目标 ${targetAccountId} 已经倒下`);
+
+    // 队友免伤：比对双方的队伍 id（都在内存里，热路径）
+    const selfIdentity = this.presence.identityOf(accountId);
+    const targetIdentity = this.presence.identityOf(targetAccountId);
+    const selfParty = selfIdentity ? this.party.partyIdOfRole(selfIdentity.roleId) : "";
+    if (selfParty && targetIdentity && this.party.partyIdOfRole(targetIdentity.roleId) === selfParty) {
+      return fail("same_party", "不能攻击自己的队友");
+    }
+
+    // 攻击者侧：角色 + 技能等级 + 系数（与打怪那条路同一份）
+    const role = this.roles.online(accountId);
+    if (!role) return fail("no_role", "当前没有在线角色，无法结算");
+    const skillLevel = readSkillLevel(role.data, cast.skillId);
+    if (!skillLevel) return fail("skill_not_learned", `技能 ${cast.skillId} 尚未学习`);
+    const coefficient = readDamageCoefficient(skill, skillLevel);
+    if (coefficient === null) return fail("bad_request", `技能 ${cast.skillId} 等级 ${skillLevel} 没有伤害系数`);
+
+    // 判定链六道闸：目标盒按**角色**盒（不是怪物盒），与 `ROLE_COLLIDER_BOX` 同一份
+    const verdict = this.guard.guard({
+      accountId,
+      skill,
+      skillId: cast.skillId,
+      roleData: role.data ?? {},
+      target: { mapId: targetSpot.mapId, x: targetSpot.x, y: targetSpot.y, ...ROLE_COLLIDER_BOX },
+      caster: selfSpot,
+    });
+    if (!verdict.ok) {
+      return {
+        castId: cast.castId,
+        ok: false,
+        code: verdict.rejected,
+        message: verdict.message,
+        rejected: verdict.rejected,
+        ...(verdict.remainMs === undefined ? {} : { remainMs: verdict.remainMs }),
+        ...(verdict.need === undefined ? {} : { need: verdict.need }),
+        ...(verdict.have === undefined ? {} : { have: verdict.have }),
+      };
+    }
+
+    // 双方属性：攻击区间取施法者，防御区间取**目标自己**的（吃目标身上的状态倍率）
+    const attackerSummary = summarizeOnlineAttributes(
+      roleAttributeSourceOf(role.level, role.data),
+      this.roles.statusModifiersOf(accountId).ratios,
+    );
+    if (!attackerSummary) return fail("no_role", `角色等级 ${role.level} 不在成长曲线里，算不出属性`);
+    const targetRole = this.roles.online(targetAccountId);
+    if (!targetRole) return fail("unknown_target", `目标 ${targetAccountId} 不在线`);
+    const targetSummary = summarizeOnlineAttributes(
+      roleAttributeSourceOf(targetRole.level, targetRole.data),
+      this.roles.statusModifiersOf(targetAccountId).ratios,
+    );
+
+    const { damage, critical, suppressed } = rollCastDamage({
+      attackRange: readRange(attackerSummary, coefficient.baseType),
+      rate: coefficient.baseTypeRate,
+      // 防御按「攻 → 防」映射取目标那一项（与怪物侧同一张表；映射是字符串字典，这里收窄一次）
+      defenseRange: targetSummary
+        ? readRange(targetSummary, (DEFENSE_BY_ATTACK[coefficient.baseType] ?? "physicalDefense") as AttackAttribute)
+        : [0, 0],
+      defIgnore: readNumber(skill, "defIgnore"),
+      crit: critProfileOf(attackerSummary, skill),
+      // 等级压制只看双方等级：对人也是「越 20 级打不动」，与打怪同一口径
+      suppression: suppressionOf(role.level, targetRole.level),
+    });
+
+    // 落账：血量的权威链就是 `applyMonsterHit`（语义是「受伤」，死亡清 buff 也在里面）
+    const first = this.roles.applyMonsterHit(targetAccountId, damage);
+    if (!first) return fail("target_dead", `目标 ${targetAccountId} 已经倒下`);
+
+    let totalDamage = damage;
+    let hp = first.hp;
+    let maxHp = first.maxHp;
+    // 两段连击（与打怪同一条规则）：第一段没打死才补第二段，第二段是第一段的固定比例
+    const secondRatio = Math.max(0, Number(skill.secondHitRatio) || 0);
+    if (hp > 0 && secondRatio > 0) {
+      const extra = Math.round(damage * secondRatio);
+      if (extra > 0) {
+        const second = this.roles.applyMonsterHit(targetAccountId, extra);
+        if (second) {
+          totalDamage += extra;
+          hp = second.hp;
+          maxHp = second.maxHp;
+        }
+      }
+    }
+
+    // 权威血量回填在场表（#855）：互见帧的头顶血条与死亡 / 复活演出都读那一份
+    this.presence.markHp(targetAccountId, hp);
+    // 受击事件：目标本人刷血球、观看者飘字与受击动作（`monster-ai` 帧的 `ph`）
+    this.monsterAi.pushPlayerHit(targetSpot.roomId, {
+      f: accountId,
+      a: targetAccountId,
+      d: totalDamage,
+      hp,
+      m: maxHp,
+      s: cast.skillId,
+    });
+    // 出手动作：观看者据此面向目标播动画（`t` 先当怪找、找不到再当玩家，见协议注释）
+    this.presence.recordAction(targetSpot.roomId, { a: accountId, s: cast.skillId, t: targetAccountId });
+
+    this.logger.debug(
+      `PVP：账号 ${accountId} 技能 ${cast.skillId}(Lv${skillLevel}) → 账号 ${targetAccountId} 伤害 ${totalDamage}` +
+        `${critical ? "（暴击）" : ""}${suppressed ? "（压制）" : ""}，剩余 ${hp}/${maxHp}`,
+    );
+    return {
+      castId: cast.castId,
+      ok: true,
+      skillId: cast.skillId,
+      targetId: targetAccountId,
+      ...(verdict.cooldownUntilMs === undefined ? {} : { cooldownUntilMs: verdict.cooldownUntilMs }),
+      damage: totalDamage,
+      hp,
+      maxHp,
+      killed: hp <= 0,
+      ...(critical ? { critical: true as const } : {}),
+      ...(suppressed ? { suppressed: true as const } : {}),
+      duplicate: false,
+      // 客户端据此不要拿 targetId 去怪物表里找血条（那一发的掉血走 ph 帧）
+      pk: true,
     };
   }
 
@@ -606,6 +783,9 @@ export class CombatSettlementService {
     // 客户端送来的目标本来就是空的，走「目标存在」那套会被 unknown_target 拦掉。
     // 分流之后它仍然过六道闸里跟目标无关的四道（存活 / 冷却 / 耗蓝 / 频率）。
     if (String(skill.category ?? "") === "2") return this.castStatusSkill(accountId, cast, skill);
+
+    // 目标是人（#2119 PVP）：`cast.pk` 只有客户端明确标了才走，老客户端不带 = 一律当打怪
+    if (cast.pk) return this.settleOnPlayer(accountId, cast, skill);
 
     // 自身 / 区域 / 群体技能（#824）：它们的「目标」不是一只怪，走另一条路。
     // 判据读 `skills.target_type` + `require_target` —— 这两个字段以前**没人读**：
@@ -1296,6 +1476,8 @@ interface ParsedCast {
   /** 区域 / 群体技能的作用点（#824；单体技能没有，缺省 = 以施法者为中心） */
   x?: number;
   y?: number;
+  /** true = 目标是玩家（#2119；此时 `targetId` 是账号 id、`monsterKey` 为空串） */
+  pk?: true;
 }
 
 // 三系攻击属性与「攻击 → 防御」映射在 common/constants/game-enums（怪物 AI 侧同一份，#823）
@@ -1368,7 +1550,16 @@ function parseCast(raw: unknown): ParsedCast | null {
   // 区域技能那时退回「以施法者为中心」，而不是拒绝整帧
   const x = typeof data.x === "number" && Number.isFinite(data.x) ? data.x : undefined;
   const y = typeof data.y === "number" && Number.isFinite(data.y) ? data.y : undefined;
-  return { castId, skillId: data.skillId, targetId, monsterKey, ...(x === undefined || y === undefined ? {} : { x, y }) };
+  // 目标是玩家（#2119）：只认 `pk === true`（老客户端不带 = 一律当打怪）
+  const pk = data.pk === true ? true : undefined;
+  return {
+    castId,
+    skillId: data.skillId,
+    targetId,
+    monsterKey,
+    ...(x === undefined || y === undefined ? {} : { x, y }),
+    ...(pk === undefined ? {} : { pk }),
+  };
 }
 
 /** 解析失败时尽量把 castId 带回去（客户端要靠它把拒绝结果对回某次出手）。

@@ -100,9 +100,16 @@ export interface RealtimeCastMessage {
     /**
      * 目标实例 id：客户端给场上每只怪生成的**会话内唯一**标识（世界权威前，怪还在客户端刷，
      * 实例身份只能它给；怪物的**数值**一律来自服务端的 monsters 表，不信任客户端）
+     *
+     * `pk = true` 时它是**目标账号 id**（#2119：玩家互殴的目标身份就是账号，服务端发牌，
+     * 客户端伪造不出别人的账号 —— 只能伪造「打谁」，那由服务端的同图 / 距离 / 队伍 / 地图开关判）。
      */
     targetId: string;
-    /** 目标怪物 key（configs/monster 的关联键，如 "1"；服务端据此查战斗数值表） */
+    /**
+     * 目标怪物 key（configs/monster 的关联键，如 "1"；服务端据此查战斗数值表）
+     *
+     * `pk = true` 时为空串：这一发打的不是怪，服务端不读这张表。
+     */
     monsterKey: string;
     /**
      * 区域 / 群体技能的作用点（世界坐标；#824）
@@ -114,6 +121,13 @@ export interface RealtimeCastMessage {
      */
     x?: number;
     y?: number;
+    /**
+     * true = 本次出手的目标是**玩家**（#2119 PVP）
+     *
+     * 只有这个标记为真时 `targetId` 才是账号 id、`monsterKey` 才允许为空。不设默认值的理由
+     * 与其它布尔开关一致：老客户端不带它 = 一律当打怪，行为与改动前完全一样。
+     */
+    pk?: true;
   };
 }
 
@@ -193,6 +207,13 @@ export interface RealtimeSettleOk {
   ok: true;
   skillId: string;
   targetId: string;
+  /**
+   * true = 这一发的目标是**玩家**（#2119 PVP），`targetId` 是目标账号 id
+   *
+   * 客户端据此**不要**拿 `targetId` 去怪物表里找血条 / 播怪物死亡：这一发没有 `hits`，
+   * 目标的掉血与受击表现走 `monster-ai` 帧的 `ph`（两个观看者 —— 出手者与目标 —— 都要演）。
+   */
+  pk?: true;
   /**
    * 放行的这一发记下的冷却结束时刻（服务端毫秒轴，#1137 批次 2）
    *
@@ -875,6 +896,34 @@ export interface RealtimeMonsterHit {
 }
 
 /**
+ * 玩家打玩家的一次命中（#2119 PVP）
+ *
+ * 和 `RealtimeMonsterHit` 是**两件事**：那边是「怪 → 玩家」，带怪实例 id；这边是「玩家 → 玩家」，
+ * 没有任何怪物参与。字段全部缩写（#768 口径）：
+ * - `f` 出手者账号：观看者据此知道「谁打的」（飘字配色 / 「你被 XX 攻击」这类提示都要它）；
+ * - `a` 受击账号：目标本人靠它认出「这一下打的是我」；
+ * - `d` / `hp` / `m`：伤害与落账后的血量 —— 血量的权威在存档（`applyMonsterHit`），
+ *   这一帧只是把权威值同步给两端（目标本人刷血球，别人刷头顶血条）；
+ * - `s` 技能 id：纯演出用（受击方向 / 音效区分普攻与技能）。
+ *
+ * 服务端**只发不重发**：目标掉血已经落库，帧丢了最多是这一下的飘字没演出来。
+ */
+export interface RealtimePlayerHit {
+  /** 出手者账号（缩写 `f`） */
+  f: string;
+  /** 受击账号（缩写 `a`） */
+  a: string;
+  /** 伤害（缩写 `d`） */
+  d: number;
+  /** 受击后剩余血量（服务端已落账） */
+  hp: number;
+  /** 血量上限（缩写 `m`） */
+  m: number;
+  /** 技能 id（缩写 `s`） */
+  s: string;
+}
+
+/**
  * 怪物释放技能（#372）：纯演出指令（字段缩写同上，#768）
  *
  * 与 `hits` 分开的原因：状态型技能**不产生伤害**（只给自己挂 buff），
@@ -913,6 +962,13 @@ export interface RealtimeMonsterAiMessage {
     casts: RealtimeMonsterCast[];
     /** #689：这一拍发生的玩家击杀（死亡清场 + 掉落铺场的跨端演出；没有击杀时是空数组） */
     kills: RealtimeMonsterKill[];
+    /**
+     * #2119：这一拍发生的**玩家互殴受击**（没有时是空数组）
+     *
+     * 与 `hits` 分开而不是塞进去：`hits.i` 是怪物实例 id，客户端拿它补播怪物攻击动作
+     * （`playServerAttack`）—— 混进玩家目标会往怪物表里查一个不存在的东西。
+     */
+    ph: RealtimePlayerHit[];
   };
 }
 
@@ -1125,7 +1181,12 @@ export interface RealtimePlayerAction {
   a: string;
   /** 技能 id（缩写 `s`） */
   s: string;
-  /** 打向的怪实例 id（缩写 `t`；取不到目标时特效退回释放者身上，缺省才不带） */
+  /**
+   * 打向的目标标识（缩写 `t`；缺省 = 这一发没有单体目标）
+   *
+   * 语义是「目标」，不是「怪」：先当怪物实例 id 找，找不到再当**玩家账号 id**（#2119 PVP）。
+   * 观看者据此面向目标播出手动画；两处都找不到才退回施法者自身朝向。
+   */
   t?: string;
   /**
    * 服务端权威施法时刻（毫秒 `Date.now()`，#1981；缺省 = 旧服务端没带）

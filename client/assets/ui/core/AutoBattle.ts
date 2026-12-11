@@ -10,6 +10,7 @@ import { getWorldColliderRect } from "../utils/physics/MoveBlocking";
 import PathGrid, { type PolyPoint } from "../utils/map/PathGrid";
 import GameUiHelper from "../helpers/GameUiHelper";
 import MonsterManager from "./MonsterManager";
+import OtherPlayerManager from "./OtherPlayerManager";
 import SkillManager from "./SkillManager";
 import CombatChannel from "../utils/net/CombatChannel";
 
@@ -389,11 +390,14 @@ export default class AutoBattle {
     this.pendingPathSeq = 0;
   }
 
-  /** 目标是否仍可打（节点存活且怪物数据还在、血量大于 0） */
+  /** 目标是否仍可打（节点存活且在场上：怪物看血量，玩家看血量与倒地标记 —— #2119） */
   private static isTargetAlive(target: Node | null): boolean {
     if (!target || !isValid(target)) return false;
     const monster = MonsterManager.getMonsterData(target);
-    return !!monster && monster.hp > 0;
+    if (monster) return monster.hp > 0;
+    // 玩家目标：点人之后「快速攻击 / 走位到射程」走的也是这条判据 —— 只认怪物的话，
+    // 选中人会被当成目标已死，第一帧就放弃
+    return OtherPlayerManager.isAliveNode(target);
   }
 
   /** 自动选取目标：以「最近」为唯一标准（被拉黑的跳过） */

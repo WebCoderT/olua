@@ -1,4 +1,4 @@
-import { isValid, Label, Node, ProgressBar, UITransform, Vec2, Vec3 } from "cc";
+import { CircleCollider2D, isValid, Label, Node, ProgressBar, UITransform, Vec2, Vec3 } from "cc";
 import { networkConfig } from "../../configs/network";
 import { defaultRoleSpeedRate, roleBody } from "../../configs/role";
 import { RELATION, RelationKind, getRelationColor, resolveRelation } from "../../configs/social";
@@ -15,6 +15,7 @@ import GameUiHelper from "../helpers/GameUiHelper";
 import UiHelper from "../helpers/UiHelper";
 import { ROLE_NAME_STYLE } from "../helpers/parts/role-parts";
 import { getDirectionByVector } from "../utils/battle/BattleMath";
+import { getHitWindowId } from "../utils/input/Pointer";
 import { getDirectionIndex } from "../../configs/animation";
 import NetDiagnostics from "../utils/net/NetDiagnostics";
 import ServerClock from "../utils/net/ServerClock";
@@ -22,7 +23,7 @@ import SocialStore from "./SocialStore";
 import PartyStore from "./PartyStore";
 import SnapshotInterpolator from "./SnapshotInterpolator";
 import StatusEffectLayer from "./StatusEffectLayer";
-import type { NobleEffectLike, PlayerActionEntry, PlayerAppearance, PlayerEntry, PlayersFrame } from "../utils/net/CombatChannel";
+import type { NobleEffectLike, PlayerActionEntry, PlayerAppearance, PlayerEntry, PlayerHitEntry, PlayersFrame } from "../utils/net/CombatChannel";
 
 /**
  * 互见帧没带外观时的兜底（#383）：旧服务端不发 appearance 字段，
@@ -528,6 +529,68 @@ export default class OtherPlayerManager {
   }
 
   /**
+   * 获取以 position 命中到的远端玩家节点（#2119：点人选中 / 左键开打）
+   *
+   * 判据与 `MonsterManager.getClickedMonster` 逐字同一套（`UITransform.hitTest` + 当前窗口 id）：
+   * 点怪与点人不能是两把尺子，否则会出现「怪好点、人点不到」这种说不清的手感差异。
+   */
+  static getClickedPlayer(position: Vec2): Node | null {
+    for (const view of this.others.values()) {
+      const node = view.node;
+      if (!isValid(node)) continue;
+      const transform = node.getComponent(UITransform);
+      if (transform && transform.hitTest(position, getHitWindowId())) return node;
+    }
+    return null;
+  }
+
+  /**
+   * 节点 → 账号（#2119 PVP 的目标反查）
+   *
+   * 点选 / 命中测试拿到的都是**节点**（`getWorldColliderRect` 的宿主），而 `cast` 要的是
+   * 账号 id（服务端只认自己发过的那个）。往上找父节点是为了容错：命中落在外观的子节点上
+   * 时也应该认得出这是谁（子节点的 collider 目前不存在，但别把判据写成「必须等于宿主」）。
+   */
+  static accountIdOfNode(node: Node | null): string | null {
+    if (!node || !isValid(node)) return null;
+    let cursor: Node | null = node;
+    while (cursor) {
+      for (const [accountId, view] of this.others) {
+        if (view.node === cursor) return accountId;
+      }
+      cursor = cursor.parent;
+    }
+    return null;
+  }
+
+  /**
+   * 这个远端玩家此刻能不能当目标（#2119）
+   *
+   * 与 `MonsterManager.getMonsterData(node).hp > 0` 对齐：节点有效 + 没倒下。
+   * `AutoBattle.isTargetAlive` 走这里 —— 否则「点人快速攻击」会被当成目标已死而立刻放弃。
+   */
+  static isAliveNode(node: Node | null): boolean {
+    const accountId = this.accountIdOfNode(node);
+    if (!accountId) return false;
+    const view = this.others.get(accountId);
+    return !!view && isValid(view.node) && !view.dead && view.hp > 0;
+  }
+
+  /**
+   * 别的玩家被玩家命中（#2119 PVP）：受击动作 + 头顶飘字
+   *
+   * 血条不在这里改 —— 权威血量由服务端的 `markHp` 回填在场表，互见帧一到
+   * `upsert` 自己会刷。这里只做「被打到」的即时反馈（与怪物命中那一份同一条表现纪律：
+   * 施法 / 死亡期间不播受击动作，见 `RoleAppearance.playInjured`）。
+   */
+  static playPvpHit(hit: PlayerHitEntry): void {
+    this.playInjuredFor(hit.a);
+    const view = this.others.get(hit.a);
+    if (!view || !isValid(view.node) || hit.d <= 0) return;
+    GameUiHelper.showDamageText(view.node, hit.d);
+  }
+
+  /**
    * 位置快照的时间戳（#1985）：条目级 `ts`（上报时刻）优先，缺省回落帧级 `t`（旧服务端）
    *
    * `create` 与 `upsert` 两处压缓冲共用——同一份条目两条路（首见 / 更新）必须同一时间域。
@@ -543,6 +606,12 @@ export default class OtherPlayerManager {
     transform.setContentSize(roleBody.size);
     transform.setAnchorPoint(0.5, 0);
     node.setPosition(entry.x, entry.y);
+    // PVP 命中盒（#2119）：没有它 `canAttackTarget` 恒 false（`BattleMath` 取的是 `Collider2D.worldAABB`），
+    // 点到人身上什么都不会发生。半径 / 圆心偏移与主角同一份 `roleBody` 配置，不写字面量 ——
+    // 只用于命中判定，**不参与 MoveBlocking 阻挡**（玩家之间不互相卡位，见 #2119 的「暂时放置」）。
+    const collider = node.addComponent(CircleCollider2D);
+    collider.radius = roleBody.colliderRadius;
+    collider.offset = roleBody.colliderOffset;
     const appearance = entry.ap ?? DEFAULT_APPEARANCE;
     // 外观装配与主角同一份代码（#383）：衣服 / 武器两个子节点由它在构造函数里挂到宿主上。
     // 攻击完成的回调给空实现 —— 远端玩家的攻击锁在逻辑层不存在（#693 起动作动画照播，

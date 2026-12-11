@@ -1915,9 +1915,13 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     const hits = data.hits.filter((hit) => visible.has(monsterEntityOf(hit.i)));
     const casts = data.casts.filter((cast) => visible.has(monsterEntityOf(cast.i)));
     const kills = data.kills.filter((kill) => visible.has(monsterEntityOf(kill.i)));
-    if (monsters.length === 0 && hits.length === 0 && casts.length === 0 && kills.length === 0) return null;
+    // 玩家互殴（#2119）**不按格裁**：一晚只有几条，且出手者与目标都在同一间房；
+    // 按「玩家实体在不在这一格」裁需要 AOI 里有一份玩家实体索引，为这点流量不值。
+    // 代价是隔半张图也看得见别人挨打的飘字 —— 与聊天 / 公告同一量级的可接受噪声。
+    const ph = data.ph;
+    if (monsters.length === 0 && hits.length === 0 && casts.length === 0 && kills.length === 0 && ph.length === 0) return null;
     // t 原样带上（#769）：裁剪只删条目，不该改时间基准 —— 同一拍的各格共用同一份 data 的 t
-    return { type: "monster-ai", data: { mapId: data.mapId, t: data.t, monsters, hits, casts, kills } };
+    return { type: "monster-ai", data: { mapId: data.mapId, t: data.t, monsters, hits, casts, kills, ph } };
   }
 
   /**

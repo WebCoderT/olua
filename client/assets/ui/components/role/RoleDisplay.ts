@@ -16,6 +16,7 @@ import { resolveBlockedVelocity } from "../../utils/physics/MoveBlocking";
 const SOUL_SHOW = { position: new Vec2(26, 62), size: new Size(72, 72), scale: 0.1 };
 
 import MonsterManager from "../../core/MonsterManager";
+import OtherPlayerManager from "../../core/OtherPlayerManager";
 import RoleUIManager from "../../core/RoleUIManager";
 import RoleAppearance from "./RoleAppearance";
 import RoleKeyboardInput from "../input/RoleKeyboardInput";
@@ -612,6 +613,8 @@ export default class RoleDisplay extends Node {
       caster: this,
       target: this.target,
       monsters: MonsterManager,
+      // 玩家目标反查（#2119 PVP）：技能实现只认这个回调，不直接引 OtherPlayerManager
+      playerAccountIdOf: (node) => OtherPlayerManager.accountIdOfNode(node),
     };
   }
 

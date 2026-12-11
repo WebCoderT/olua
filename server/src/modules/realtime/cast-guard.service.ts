@@ -152,6 +152,14 @@ const ROLE_HALF_HEIGHT = 20;
 const ROLE_BOX_OFFSET_Y = 20;
 
 /**
+ * 角色碰撞盒的半宽半高（#2119 起对外公开）
+ *
+ * PVP 的距离闸（`CombatSettlementService.settleOnPlayer`）两个目标都是角色，需要把这一对
+ * 数值传给同一道闸 —— 让那边自己再写一份 20 就是「两把尺子」，迟早有一边先改。
+ */
+export const ROLE_COLLIDER_BOX = { halfWidth: ROLE_HALF_WIDTH, halfHeight: ROLE_HALF_HEIGHT } as const;
+
+/**
  * 施法者位置的有效期（毫秒）
  *
  * `pos` 帧是 10Hz（#768 提频），正常情况下最新一条不会超过 100ms。取 2 秒是给
