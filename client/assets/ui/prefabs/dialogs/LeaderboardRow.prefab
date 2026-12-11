@@ -224,8 +224,8 @@
     "metaX": 134,
     "metaWidth": 240,
     "metaHeight": 18,
-    "nameLabel": {
-      "__id__": 7
+    "nameLabelNode": {
+      "__id__": 6
     },
     "_id": "",
     "rankLabelNode": {
