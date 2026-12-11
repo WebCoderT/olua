@@ -402,8 +402,10 @@ export class CombatSettlementService {
       m: maxHp,
       s: cast.skillId,
     });
-    // 出手动作：观看者据此面向目标播动画（`t` 先当怪找、找不到再当玩家，见协议注释）
-    this.presence.recordAction(targetSpot.roomId, { a: accountId, s: cast.skillId, t: targetAccountId });
+    // 出手动作：观看者据此面向目标播动画（`t` 先当怪找、找不到再当玩家，见协议注释）。
+    // **必须带目标坐标**（#2121）：`t` 是账号，观看者本地未必有那个人在场（AOI 外 / 刚进出图），
+    // 单体目标特效只认节点 + 坐标两条来源，缺坐标就等于「闪电永远不落在 B 身上」。
+    this.presence.recordAction(targetSpot.roomId, { a: accountId, s: cast.skillId, t: targetAccountId, x: targetSpot.x, y: targetSpot.y });
 
     this.logger.debug(
       `PVP：账号 ${accountId} 技能 ${cast.skillId}(Lv${skillLevel}) → 账号 ${targetAccountId} 伤害 ${totalDamage}` +
@@ -535,17 +537,32 @@ export class CombatSettlementService {
       };
     }
 
-    // 候选：同区同图、存活、半径内，按距离升序取最近的一批。
+    // 候选：同房、存活、半径内，按距离升序取最近的一批。
     // 位置优先用 AI 运行时坐标（怪会游走，出生点可能早就不在原地了），与单体路径同一取向。
-    const candidates = this.world
+    //
+    // **#2121 起候选池并上同房的玩家**：区域技能是「往这块地砸」，圈里有谁就打谁。
+    // 怪与人共用**同一份排序、同一个 AOE_MAX_TARGETS 名额**（分开算名额会出现
+    // 「怪占满 8 个、人一个都打不到」，等于给「躲进怪堆」送了一个免疫区）。
+    // 玩家侧的门槛与单体 PVP（#2119）逐条一致：地图 allow_pk / 排除自己 / 队友免伤 / 目标存活。
+    const monsterCandidates = this.world
       .monstersOf(spot.roomId)
       .map((monster) => {
         const live = this.monsterAi.livePositionOf(monster.instanceId) ?? { x: monster.x, y: monster.y };
         return { monster, x: live.x, y: live.y, distance: Math.hypot(live.x - spot.x, live.y - spot.y) };
       })
       .filter((entry) => entry.monster.alive && entry.distance <= spot.radius)
+      .sort((a, b) => a.distance - b.distance);
+    const victimCandidates = this.aoePlayerCandidatesOf(accountId, spot);
+
+    // 合并后切名额，再按分支拆回两种形状（`hits` 只装怪物：协议形状不变，老客户端不受影响）
+    const merged = [
+      ...monsterCandidates.map((entry) => ({ kind: "monster" as const, entry, distance: entry.distance })),
+      ...victimCandidates.map((entry) => ({ kind: "player" as const, entry, distance: entry.distance })),
+    ]
       .sort((a, b) => a.distance - b.distance)
       .slice(0, AOE_MAX_TARGETS);
+    const candidates = merged.flatMap((item) => (item.kind === "monster" ? [item.entry] : []));
+    const victims = merged.flatMap((item) => (item.kind === "player" ? [item.entry] : []));
 
     const killerName = this.roleNameOf(role);
     const hits: RealtimeSettleHit[] = [];
@@ -687,6 +704,43 @@ export class CombatSettlementService {
       hits.push(hit);
     }
 
+    // 波及到的玩家（#2121）：与打怪**逐人独立掷骰**（暴击 / 压制各自算），防御取对方自己的属性汇总。
+    // 只做伤害 —— 技能自带状态暂时不挂给玩家（服务端角色状态链是独立议题，见 issue 的「暂时放置」）。
+    // 受击事件走 `ph`（与单体 PVP 同一条），不塞进 `hits`：那个形状是怪物专用，塞进去会污染
+    // 客户端「拿 targetId 去怪物表查」的既有判据，也让老客户端把账号当怪去找。
+    for (const victim of victims) {
+      const targetRole = this.roles.online(victim.accountId);
+      if (!targetRole) continue;
+      const targetSummary = summarizeOnlineAttributes(
+        roleAttributeSourceOf(targetRole.level, targetRole.data),
+        this.roles.statusModifiersOf(victim.accountId).ratios,
+      );
+      const rolled = rollCastDamage({
+        attackRange: readRange(summary, coefficient.baseType),
+        rate: coefficient.baseTypeRate,
+        defenseRange: targetSummary
+          ? readRange(targetSummary, (DEFENSE_BY_ATTACK[coefficient.baseType] ?? "physicalDefense") as AttackAttribute)
+          : [0, 0],
+        defIgnore: readNumber(skill, "defIgnore"),
+        crit: critProfileOf(summary, skill),
+        // 压制与同函数里打怪那一支同一把尺子（累计等级，见上面 #1781 的注释）——
+        // 一发 AOE 里人和怪不能各算一个口径
+        suppression: suppressionOf(role.totalLevel, targetRole.totalLevel),
+      });
+      const applied = this.roles.applyMonsterHit(victim.accountId, rolled.damage);
+      if (!applied) continue;
+      // 权威血量回填在场表：互见帧的头顶血条与死亡 / 复活演出读那一份
+      this.presence.markHp(victim.accountId, applied.hp);
+      this.monsterAi.pushPlayerHit(spot.roomId, {
+        f: accountId,
+        a: victim.accountId,
+        d: rolled.damage,
+        hp: applied.hp,
+        m: applied.maxHp,
+        s: cast.skillId,
+      });
+    }
+
     // 观看者只看到「他放了一个技能」：一次出手记一次，目标取最近的那只（打空时为空串）
     // 落点（#2117）：区域 / 群体的目标特效贴在**作用点**上 —— 与命中圈同一个夹取结果，
     // 观看者才有地方播（客户端上报的落点不可信，重算会与伤害圈漂开）
@@ -694,8 +748,8 @@ export class CombatSettlementService {
 
     const primary = hits[0];
     this.logger.debug(
-      `区域结算：账号 ${accountId} 技能 ${cast.skillId}(Lv${skillLevel}) 作用点 (${Math.round(spot.x)}, ${Math.round(spot.y)}) 半径 ${Math.round(spot.radius)} → 命中 ${hits.length} 只` +
-        `${primary ? `，主目标 ${primary.targetId}(${primary.monsterKey}) 伤害 ${primary.damage}` : "（打空）"}`,
+      `区域结算：账号 ${accountId} 技能 ${cast.skillId}(Lv${skillLevel}) 作用点 (${Math.round(spot.x)}, ${Math.round(spot.y)}) 半径 ${Math.round(spot.radius)} → 命中 ${hits.length} 只怪 / ${victims.length} 人` +
+        `${primary ? `，主目标 ${primary.targetId}(${primary.monsterKey}) 伤害 ${primary.damage}` : "（没打到怪）"}`,
     );
 
     const ok: RealtimeSettleOk = {
@@ -769,6 +823,41 @@ export class CombatSettlementService {
     // roomId 一并带上（#809）：群体技能的候选池从「一张图」收窄到「一间房」，
     // 否则 1 线的 AOE 会打到公共线的怪（分线之后这是最容易被漏掉的一处）
     return { roomId: position.roomId, zoneId: position.zoneId, mapId: position.mapId, x, y, radius };
+  }
+
+  /**
+   * 区域技能会波及到的玩家（#2121）
+   *
+   * 判据与单体 PVP（`settleOnPlayer`）逐条一致，只是把「点中谁」换成「圈里谁」：
+   * 1. **地图开关**：`allow_pk` 关着（含所有安全图）直接空集 —— 一圈火雨把人烧了，
+   *    比「打不到人」糟得多，这条必须先判，且判在遍历之前；
+   * 2. **排除自己**：自己的技能不伤自己（`ph` 里出现自己打自己会让血球跳一下）；
+   * 3. **队友免伤**：与单体同一份 `partyIdOfRole`；
+   * 4. **目标存活**：`vitalsOf` 是权威血量（`applyMonsterHit` 写的那份），已倒下的不补刀。
+   *
+   * **不**在这里判距离以外的任何东西（冷却 / 耗蓝已经由整发的六道闸付过了）。
+   */
+  private aoePlayerCandidatesOf(
+    accountId: string,
+    spot: { roomId: string; mapId: string; x: number; y: number; radius: number },
+  ): Array<{ accountId: string; x: number; y: number; distance: number }> {
+    if (!this.maps.rulesConfigOf(spot.mapId).allowPk) return [];
+    const selfIdentity = this.presence.identityOf(accountId);
+    const selfParty = selfIdentity ? this.party.partyIdOfRole(selfIdentity.roleId) : "";
+    const rows: Array<{ accountId: string; x: number; y: number; distance: number }> = [];
+    for (const row of this.presence.playersOn(spot.roomId)) {
+      if (row.accountId === accountId) continue;
+      const distance = Math.hypot(row.x - spot.x, row.y - spot.y);
+      if (distance > spot.radius) continue;
+      const vitals = this.roles.vitalsOf(row.accountId);
+      if (!vitals || vitals.hp <= 0) continue;
+      if (selfParty) {
+        const identity = this.presence.identityOf(row.accountId);
+        if (identity && this.party.partyIdOfRole(identity.roleId) === selfParty) continue;
+      }
+      rows.push({ accountId: row.accountId, x: row.x, y: row.y, distance });
+    }
+    return rows;
   }
 
   private settleNew(accountId: string, cast: ParsedCast): RealtimeSettleData {

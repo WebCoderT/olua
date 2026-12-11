@@ -16,9 +16,14 @@
  *    选中口径「与怪物一致」的两处配套：光圈判据认玩家、按住人不走路；
  * 5. 服务端 `settleOnPlayer` 的判据链齐（自己 / 同房 / 活着 / allow_pk / 队友），
  *    且落账走 `applyMonsterHit` + `markHp` + `pushPlayerHit` + `recordAction`；
- * 6. 广播遍历源包含 `pendingPlayerHits`（没怪的房间也要发得出 PVP 受击）。
+ * 6. 广播遍历源包含 `pendingPlayerHits`（没怪的房间也要发得出 PVP 受击）；
+ * 7. AOE 波及玩家（#2121）：服务端候选池并上同房玩家、与怪**共用同一个名额**、
+ *    判据与单体 PVP 同一套（allow_pk / 排除自己 / 队友 / 存活）；单体 PVP 的出手动作
+ *    带目标坐标、客户端单体目标特效**两条都查**（怪实例 + 玩家账号）——
+ *    少任何一条，打人的闪电就落不到人身上。
  *
- * 附带五条反证（去掉 pk 标记 / 去掉玩家分支 / 去掉 allow_pk 判据 / 遍历源只认怪 / 光圈只认怪），
+ * 附带九条反证（去掉 pk 标记 / 去掉玩家分支 / 去掉 allow_pk 判据 / 遍历源只认怪 /
+ * 光圈只认怪 / AOE 不读 allow_pk / AOE 名额不共用 / 特效只认怪 / PVP 动作不带坐标），
  * `audit()` 必须判红 —— 否则本守点只是「永远绿」。
  *
  * 用法：node client/tools/test-player-pvp.cjs
@@ -230,6 +235,65 @@ function audit(sources) {
     problems.push("怪物信息面板工厂没对玩家返回 null（会拿账号去 monsters 表里取数值）");
   }
 
+  // ——⑦ 打人的目标特效（#2121）：单体 PVP 的闪电要能落在 B 身上 ——
+  // 服务端：单体 PVP 记动作时必须带目标坐标 —— 观看者本地未必有那个人的节点
+  const pvpAction = /recordAction\(targetSpot\.roomId,\s*\{[^}]*t:\s*targetAccountId[^}]*x:\s*targetSpot\.x[^}]*y:\s*targetSpot\.y[^}]*\}\)/.test(settle);
+  if (!pvpAction) problems.push("settleOnPlayer 记动作没带目标坐标（打人的目标特效贴不到人身上）");
+  // 客户端：朝向与目标特效用**同一个** `t` 反查出口，且该出口「先怪后人」
+  if (!/static nodeOfAccount\(/.test(manager)) problems.push("OtherPlayerManager 没有 nodeOfAccount（账号反查不到节点）");
+  const targetNodeBody = bodyOf(manager, "private static targetNodeOf(");
+  if (!targetNodeBody) problems.push("OtherPlayerManager 没有 targetNodeOf（`t` 的反查没有唯一出口）");
+  else if (!/MonsterManager\.nodeOf\(id\)\s*\?\?\s*OtherPlayerManager\.nodeOfAccount\(id\)/.test(targetNodeBody)) {
+    problems.push("targetNodeOf 只认怪物节点（打人的目标特效与朝向在旁观者 / 受害者那边不生效）");
+  }
+  for (const [signature, label] of [
+    ["private static playAction(", "出手朝向（playAction）"],
+    ["private static targetEffectPointOf(", "目标特效落点（targetEffectPointOf）"],
+  ]) {
+    const body = bodyOf(manager, signature);
+    if (!body) problems.push(`找不到 ${label}`);
+    else if (!body.includes("this.targetNodeOf(action.t)")) {
+      problems.push(`${label}没走 targetNodeOf（自己又抄了一份「只认怪」的反查）`);
+    }
+  }
+
+  // ——⑧ AOE 波及玩家（#2121）——
+  const aoeBody = sliceBetween(settle, "private aoePlayerCandidatesOf(", "private settleNew(");
+  if (!aoeBody) problems.push("服务端没有 aoePlayerCandidatesOf（区域技能候选池没有玩家这一支）");
+  else {
+    for (const [marker, label] of [
+      ["playersOn(spot.roomId)", "同房玩家候选池"],
+      ["rulesConfigOf(spot.mapId).allowPk", "AOE 的地图开关（allow_pk）判据"],
+      ["row.accountId === accountId", "排除施法者自己"],
+      ["vitalsOf(row.accountId)", "目标存活判据（权威血量）"],
+      ["partyIdOfRole(identity.roleId) === selfParty", "队友免伤判据"],
+      ["distance > spot.radius", "半径判据"],
+    ]) {
+      if (!aoeBody.includes(marker)) problems.push(`AOE 玩家候选缺${label}`);
+    }
+  }
+  const areaBody = bodyOf(settle, "private castAreaSkill(");
+  if (!areaBody) problems.push("找不到 castAreaSkill");
+  else {
+    if (!areaBody.includes("this.aoePlayerCandidatesOf(")) problems.push("castAreaSkill 没把玩家并进候选池");
+    // 名额只切一次，且在合并之后 —— 分开切会出现「怪占满 8 个、人一个打不到」
+    const sliceCount = (areaBody.match(/slice\(0,\s*AOE_MAX_TARGETS\)/g) || []).length;
+    if (sliceCount !== 1) problems.push(`AOE_MAX_TARGETS 切了 ${sliceCount} 次（必须是怪与人合并后只切一次）`);
+    const mergedAt = areaBody.indexOf("const merged");
+    if (mergedAt < 0 || areaBody.indexOf("slice(0, AOE_MAX_TARGETS)") < mergedAt) {
+      problems.push("AOE 名额不是切在合并后的列表上（怪与人各切各的 = 名额不共用）");
+    }
+    if (!/const victims = merged\.flatMap\(/.test(areaBody)) problems.push("受害者不是从合并列表里取的（不算共用名额）");
+    for (const [marker, label] of [
+      ["for (const victim of victims)", "受害者的结算循环"],
+      ["this.roles.applyMonsterHit(victim.accountId", "落账走角色受伤链（applyMonsterHit）"],
+      ["this.presence.markHp(victim.accountId", "权威血量回填在场表（markHp）"],
+      ["this.monsterAi.pushPlayerHit(spot.roomId", "AOE 受击事件入广播队列（ph）"],
+    ]) {
+      if (!areaBody.includes(marker)) problems.push(`castAreaSkill 玩家分支缺${label}`);
+    }
+  }
+
   return problems;
 }
 
@@ -323,6 +387,66 @@ console.log("— 二、反证（守点自身必须会红） —");
     problemE.some((item) => item.includes("选中光圈不认玩家目标")),
     "反向：光圈只认怪物数据 → 判红（点人没有光圈）",
     problemE.join("；") || "居然全绿",
+  );
+}
+
+// 反证 F：AOE 候选池不读 allow_pk（安全区一圈火雨把人烧了）
+{
+  const raw = stripComments(sources.settle);
+  const body = sliceBetween(raw, "private aoePlayerCandidatesOf(", "private settleNew(");
+  const withoutRules = body.replace(/if \(!this\.maps\.rulesConfigOf\(spot\.mapId\)\.allowPk\) return \[\];\s*/, "");
+  const problemF = audit({ ...sources, settle: raw.replace(body, withoutRules) });
+  check(
+    problemF.some((item) => item.includes("AOE 的地图开关")),
+    "反向：AOE 不读 allow_pk → 判红（安全图可以群体误伤）",
+    problemF.join("；") || "居然全绿",
+  );
+}
+
+// 反证 G：名额回到「怪与人各切各的」（怪堆成了人肉盾牌）
+{
+  const raw = stripComments(sources.settle);
+  const body = bodyOf(raw, "private castAreaSkill(");
+  const split = body.replace(/const victims = merged\.flatMap\(/, "const victims = victimCandidates.flatMap(");
+  const problemG = audit({ ...sources, settle: raw.replace(body, split) });
+  check(
+    problemG.some((item) => item.includes("不算共用名额")),
+    "反向：受害者不从合并列表取 → 判红（名额不共用）",
+    problemG.join("；") || "居然全绿",
+  );
+}
+
+// 反证 H：`t` 的反查回到只认怪物节点（打人的闪电与朝向都不生效）
+{
+  const raw = stripComments(sources.manager);
+  const body = bodyOf(raw, "private static targetNodeOf(");
+  const monsterOnly = body.replace(
+    /MonsterManager\.nodeOf\(id\) \?\? OtherPlayerManager\.nodeOfAccount\(id\)/,
+    "MonsterManager.nodeOf(id)",
+  );
+  const problemH = audit({ ...sources, manager: raw.replace(body, monsterOnly) });
+  check(
+    problemH.some((item) => item.includes("只认怪物节点")),
+    "反向：`t` 反查只认怪 → 判红（旁观者与受害者看不到闪电，施法者朝向也不对）",
+    problemH.join("；") || "居然全绿",
+  );
+}
+
+// 反证 I：单体 PVP 记动作丢掉目标坐标（同上：本地没节点时就彻底没有落点）
+{
+  const raw = stripComments(sources.settle);
+  const body = bodyOf(raw, "private settleOnPlayer(");
+  // 只改 `recordAction(...)` 这一处：函数体里 `guard.guard({ target: { x: targetSpot.x … } })`
+  // 也带同样的字样，按 `, x: …, y: …` 盲替会先命中它（那是距离闸的目标盒，删了是另一回事）
+  const withoutPoint = body.replace(
+    /recordAction\(targetSpot\.roomId,\s*\{([^}]*),\s*x:\s*targetSpot\.x,\s*y:\s*targetSpot\.y\s*\}\)/,
+    "recordAction(targetSpot.roomId, {$1})",
+  );
+  const problemI = audit({ ...sources, settle: raw.replace(body, withoutPoint) });
+  check(
+    problemI.some((item) => item.includes("记动作没带目标坐标")),
+    "反向：PVP 动作不带坐标 → 判红（观看者没有回落落点）",
+    problemI.join("；") || "居然全绿",
   );
 }
 
