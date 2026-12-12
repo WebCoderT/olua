@@ -108,6 +108,14 @@ export const uiImages = {
   loginNoticeIcon: uiLogin("icon-notice"),
   /** 说明行前的小圆 i（稿 19-map 的 `.notice-row .ic`，15×15 金色描边） */
   noticeInfoIcon: uiIcon("icon-info"),
+
+  // ---------------- 成长入口图标（HUD 底部五颗 .subbtn，#2140） ----------------
+  /** 称号：奖牌；元神：灵焰；转生：旋转箭头；时装：短衫；贵族：王冠 */
+  growthTitleIcon: uiIcon("growth-title"),
+  growthSoulIcon: uiIcon("growth-soul"),
+  growthRebirthIcon: uiIcon("growth-rebirth"),
+  growthFashionIcon: uiIcon("growth-fashion"),
+  growthNobleIcon: uiIcon("growth-noble"),
 };
 
 //#endregion
