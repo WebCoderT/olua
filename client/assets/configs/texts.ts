@@ -78,10 +78,8 @@ export const uiTexts = {
   auto_recycle_tip: "背包已满，自动回收 {count} 件，获得 {price} 绑定元宝",
   /** #1289 */
   auto_recycle_scan_tip: "自动回收 {count} 件，获得 {price} 绑定元宝",
-  /** #1289：等级段选项文案（段规则见 configs/equipments.recycleLevelBands） */
-  auto_recycle_band: "{min}-{max}级",
-  /** #2029：自动回收弹窗说明行（只列部位勾选 + 区间输入即生效；文字烘在 prefab） */
-  auto_recycle_hint: "输入等级区间，勾选要回收的部位（输入后自动生效）",
+  /** #2139：自动回收弹窗说明行（只列部位勾选，勾了就回收该部位全部等级；文字烘在 prefab） */
+  auto_recycle_hint: "勾选要回收的部位（勾选后自动生效）",
   /** 自动回收弹窗标题（openFrame 外壳与 prefab 烘的样板字同源，#1871） */
   auto_recycle_title: "自动回收",
   /** 自动回收弹窗内「一键回收」按钮（按当前勾选清单立即执行，保留两步确认） */
