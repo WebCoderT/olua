@@ -1,4 +1,7 @@
 import { _decorator, Camera, Component, EventKeyboard, Input, input, isValid, KeyCode, Node, Prefab, screen, Vec3 } from "cc";
+import { PREVIEW } from "cc/env";
+import { Role } from "../entities/Role";
+import { OECCUPATION } from "../types/role";
 import { ActivityController } from "./controllers/ActivityController";
 import GameMap from "./components/map/GameMap";
 import BottomBar from "./components/hud/BottomBar";
@@ -238,7 +241,7 @@ export class Game extends Component {
   mapPreviewDialogPrefab: Prefab | null = null;
 
   /**
-   * 角色信息弹窗**本体** prefab（#1517）：13 个装备槽 / 8 行基础属性 / 属性·社交·时装三个入口
+   * 角色信息弹窗**本体** prefab（#1517）：13 个装备槽 / 10 行基础属性 / 属性·社交·时装三个入口
    * 在 prefab，外加一块只在编辑器可见的 `editor_preview` 预览块（真底板 + 标题，
    * 运行时 RoleInfoBody.onLoad 整块隐藏 —— 外壳仍由 DialogFrame 提供）。
    * start 时注入给 RoleInfoBody；未注入时 RoleInfoDialog 退回代码手拼（不会打不开）。
@@ -872,7 +875,18 @@ export class Game extends Component {
     SoundManager.init();
     // 获取角色信息（本地缓存由选角场景进游戏前写入，见 ui/RoleSelector.enterGame；
     // 旧存档缺失的字段由 StorageManager 在读取时统一补齐）
-    const role = StorageManager.findOnlineRole();
+    let role = StorageManager.findOnlineRole();
+    // 编辑器直接预览 Game.scene 时没走登录选角，本地没有 selectedRole → findOnlineRole 返回
+    // undefined，下面 new GameMap() 里读 role.onMap 就炸。**仅编辑器预览**造一个测试角色走
+    // 正常缓存入口注入（cacheRole + onlineRole），让 GameMap / RoleDisplay / BottomBar 以及各处
+    // findOnlineRole() 拿到同一个对象；PREVIEW 是编译期常量，构建发布后恒 false，线上不会触发。
+    if (PREVIEW && !role) {
+      const previewRole = new Role("预览角色", OECCUPATION.ZHAN, SEX.BOY);
+      previewRole.onMap = "0";
+      StorageManager.cacheRole(previewRole);
+      StorageManager.onlineRole(previewRole.id);
+      role = StorageManager.findOnlineRole()!;
+    }
     // 任务（#396）：等级用于「可接」判定（服务端只下发有进度行的任务），
     // 进图拉一次全量进度；之后的变化走 quest 帧（打怪 / 对话）与面板里的接取/交付响应
     QuestStore.setLevel(role?.level ?? 0);

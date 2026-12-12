@@ -110,7 +110,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "k8SO+L6h7HEMnoVQWFhLtx",
+    "fileId": "gK5iGlO6p5cdMCj7Z1LLXM",
     "prefabRootNode": {
       "__id__": 1
     },
@@ -138,10 +138,10 @@
       "__id__": 3
     },
     "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
+      "__uuid__": "6f14a224-adc1-4e6a-9b3b-be5ec1b50970",
       "__expectedType__": "cc.Prefab"
     },
-    "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
+    "fileId": "gT8WavZiZHzVI9MtXnchpt",
     "instance": {
       "__id__": 4
     },
@@ -150,7 +150,7 @@
   {
     "__type__": "cc.TargetInfo",
     "localID": [
-      "V3V3UBucWbSHL7T0ZUNcET"
+      "SRowkjhzvV9gPcOTaP3KqF"
     ]
   },
   {
@@ -170,7 +170,7 @@
   {
     "__type__": "cc.TargetInfo",
     "localID": [
-      "Oztn45lVyW1h74VbiFsgUD"
+      "gT8WavZiZHzVI9MtXnchpt"
     ]
   },
   {
@@ -179,20 +179,14 @@
       "__id__": 8
     },
     "propertyPath": [
-      "fill"
+      "_name"
     ],
-    "value": {
-      "__type__": "cc.Color",
-      "r": 25,
-      "g": 18,
-      "b": 9,
-      "a": 219
-    }
+    "value": "NavPlate"
   },
   {
     "__type__": "cc.TargetInfo",
     "localID": [
-      "Oztn45lVyW1h74VbiFsgUD"
+      "zfYW14mmFKepfHrW3f3tlj"
     ]
   },
   {
@@ -201,20 +195,17 @@
       "__id__": 10
     },
     "propertyPath": [
-      "border"
+      "_spriteFrame"
     ],
     "value": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
+      "__uuid__": "3c6f7b8e-4d21-4f9a-9c30-8b5e2a1d7f44@f9941",
+      "__expectedType__": "cc.SpriteFrame"
     }
   },
   {
     "__type__": "cc.TargetInfo",
     "localID": [
-      "Oztn45lVyW1h74VbiFsgUD"
+      "zfYW14mmFKepfHrW3f3tlj"
     ]
   },
   {
@@ -223,9 +214,15 @@
       "__id__": 12
     },
     "propertyPath": [
-      "radius"
+      "_color"
     ],
-    "value": 4
+    "value": {
+      "__type__": "cc.Color",
+      "r": 25,
+      "g": 18,
+      "b": 9,
+      "a": 219
+    }
   },
   {
     "__type__": "cc.Node",
@@ -356,7 +353,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "IHGv2mYaH70WJCZrdx+tsd",
+    "fileId": "OgLHzkf0BTqNtgD7zqeE4M",
     "prefabRootNode": {
       "__id__": 1
     },
@@ -562,7 +559,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "pwXNEOTIadsXYyemVmcQGx",
+    "fileId": "YYWf2wb/knhpQXkujafkbm",
     "prefabRootNode": {
       "__id__": 1
     },
@@ -816,7 +813,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "5Dwq9i2JYnbgvGm94KD/Fy",
+    "fileId": "jgK2/a5dMW+nQV4XVptY3i",
     "instance": null,
     "targetOverrides": null,
     "nestedPrefabInstanceRoots": [
@@ -839,24 +836,24 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "aeBeitx/StgGY73CPKHtmz",
+    "fileId": "2Oiplb5g9b6LhzdZLBtHbX",
     "instance": null,
     "targetOverrides": null
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "5kwNfmXs0En1D5qmi76OPs"
+    "fileId": "fKu9GD8868A9cn/c+QJtic"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "NhmIpYu2CwIq3Fi89JTcXM"
+    "fileId": "6FWUuFyBODNPZuMsFrxlWu"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "H8WhzsOYEX+wyD7bo+n3s/"
+    "fileId": "zrB/iTo4p764GUPy+AQ/iU"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "vSixSZIvOFs3WpCK99O8o7"
+    "fileId": "Gm0CU0DiSwccfF4Ak+hkTx"
   }
 ]

@@ -1,7 +1,6 @@
-import { _decorator, Color, Component, Label, Node, UITransform } from "cc";
+import { _decorator, Color, Component, Label, Node, Sprite, UITransform } from "cc";
 import { T } from "../../../configs/hudLayout";
 import { drawVectorIcon, VectorIconShape } from "../../helpers/VectorIcon";
-import GlassPanel from "../common/GlassPanel";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
@@ -12,18 +11,19 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 根（本组件）+ 底板 `NavPlate`（GlassPanel）+ 图标槽 `NavIcon` + 名称 `Label` + 快捷键 `ShortcutKey`。
  * 七个入口（角色 / 背包 / 好友 / 队伍 / 技能 / 商城 / 设置）共用这一份，图标形状与文案在调用处给。
  *
- * 底板走 `GlassPanel` 载体；图片是矢量描边（`navIconOf(key)`），没有组件载体 → 留槽位现画
- * （`executeInEditMode`：编辑器里也看得见）。未解锁 = 名称 / 图标置灰（#1359 的置灰语义）。
+ * 底板 = 静态 Sprite（`SpriteSlot` 实例 + `surface.glass`，与左上角角色信息栏同款）：所见即所得，
+ * 不走 GlassPanel 的 Graphics 绘制（native 首帧会丢）。图片是矢量描边（`navIconOf(key)`），
+ * 没有组件载体 → 留槽位现画（`executeInEditMode`：编辑器里也看得见）。未解锁 = 名称 / 图标置灰。
  */
 @ccclass("BottomNavButtonView")
 @executeInEditMode
 export default class BottomNavButtonView extends Component {
-  /** 底板节点（#1795：GlassPanel 实例，组件从节点上取） */
+  /** 底板节点（静态 Sprite 实例，与左上角角色信息栏同款） */
   @property({ type: Node })
   public plateNode: Node | null = null;
-  /** 底板 GlassPanel 组件（发丝边玻璃块） */
-  public get plate(): GlassPanel | null {
-    return this.plateNode?.getComponent(GlassPanel) ?? null;
+  /** 底板 Sprite 组件（半透明黑板，静态绘制无需 repaint） */
+  public get plate(): Sprite | null {
+    return this.plateNode?.getComponent(Sprite) ?? null;
   }
   /** 图标槽（矢量图标现画在这里） */
   @property(Node)
@@ -56,7 +56,7 @@ export default class BottomNavButtonView extends Component {
   public iconLocked: Color = T.text[4].clone();
 
   protected onLoad() {
-    // 编辑器里按「解锁」态起手（prefab 是通用样式，谁用谁改）
+    // 底板是静态 Sprite（prefab 烘好），无需 repaint；编辑器里按「解锁」态起手。
     this.setLocked(false, { paths: [] });
   }
 

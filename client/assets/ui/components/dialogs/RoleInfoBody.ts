@@ -40,16 +40,19 @@ export interface RoleInfoAllocHandlers {
 const SLOT_TYPES = new Set<string>((Object.keys(EQUIPMENT_TYPE) as Array<keyof typeof EQUIPMENT_TYPE>).map((key) => EQUIPMENT_TYPE[key]));
 
 /**
- * 右栏「基础属性」的行键与文案来源（#1851，06 稿 8 行）
+ * 右栏「基础属性」的行键与文案来源（#1851，06 稿 8 行；道攻 / 道防同批补齐）
  *
  * 行节点名 = 快照键；maxMp / critRate / combat 是 BattleAttributes 表外键
  * （Role 快照字段，roleUpdate 帧带回），文案与数值各有专属口径。
+ * 攻击 / 防御三系各自成组（物→魔→道），战斗力恒在末行（数值色 jade）。
  */
 const ROLE_ATTRIBUTE_ROWS: Array<keyof Role> = [
   "physicalAttack",
   "magicAttack",
+  "taoistAttack",
   "physicalDefense",
   "magicDefense",
+  "taoistDefense",
   "maxHp",
   "maxMp",
   "critRate",
@@ -83,7 +86,7 @@ function attributeValueOf(role: Role, key: keyof Role): string {
  *
  * ## prefab 里能看到什么
  * 编辑器打开 prefab 会看到完整的一张「角色信息」：13 个装备槽（左 5 + 右 5 + 下 3）、
- * 8 行基础属性、属性加点段（分隔线 + 段头 + 洗点键）都是**可编辑的实体节点**，运行时
+ * 10 行基础属性（含道攻 / 道防）、属性加点段（分隔线 + 段头 + 洗点键）都是**可编辑的实体节点**，运行时
  * 只往这些节点里填数据，不再按配置重建。加点四行是数据驱动的（角色快照），挂进
  * `role_alloc_rows` 容器（#1851）。
  *
@@ -140,7 +143,7 @@ export default class RoleInfoBody extends Component {
   /** 底部装备槽分组容器（3 格横排） */
   @property({ type: Node })
   public bottomSlots: Node | null = null;
-  /** 基础属性列表容器（标题 + 8 行；行节点名 = 运行时快照的 key） */
+  /** 基础属性列表容器（标题 + 10 行；行节点名 = 运行时快照的 key） */
   @property({ type: Node })
   public attributeList: Node | null = null;
   /** 属性加点段的段标题（#1856 改 @property 引用：getChildByName 层级假设太脆） */

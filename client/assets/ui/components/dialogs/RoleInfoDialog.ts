@@ -15,7 +15,7 @@ import RoleInfoBody from "./RoleInfoBody";
 /**
  * 角色信息弹窗
  * 内容层 = `ui/prefabs/dialogs/RoleInfoDialog.prefab`（#1512 后续）：13 个装备槽、
- * 8 行基础属性与属性加点段（可用点数 / 四行 / 洗点键）都是 prefab 实体节点，代码只填数据；
+ * 10 行基础属性（含道攻 / 道防）与属性加点段（可用点数 / 四行 / 洗点键）都是 prefab 实体节点，代码只填数据；
  * 社交 / 时装 / 转生 / 自动穿戴不在新稿里 —— 前三者走 NPC 入口（configs/npcClicks），
  * 自动穿戴功能整体退役。
  * #1851：属性加点内联进右栏（06 稿 .ri-add），「属 性」入口按钮与独立的

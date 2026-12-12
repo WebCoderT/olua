@@ -22,8 +22,12 @@
  * 用法：node client/tools/gen-bottom-bar-prefab.cjs
  */
 const { PrefabBuilder, scriptType, prefabFileIds, nestedCompFileId, TEXT_LABEL_REL, vec3, color, TOKENS } = require("./lib/prefab-builder.cjs");
+const { addSpriteSlot } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
+/** npc-solid.png 白图：静态纯色板的贴图（左上角角色信息栏底板同款）。
+ *  SpriteSlot.prefab 默认 spriteFrame=null，不传 frame 的 Sprite 不渲染 → 底板透明。 */
+const SOLID_FRAME = { __uuid__: "3c6f7b8e-4d21-4f9a-9c30-8b5e2a1d7f44@f9941", __expectedType__: "cc.SpriteFrame" };
 /** 目标子件 prefab（相对 client/assets） */
 const REL = {
   nav: "ui/prefabs/hud/BottomNavButton.prefab",
@@ -37,7 +41,6 @@ const NAV_META = scriptType("ui/components/hud/BottomNavButtonView.ts.meta");
 const ORB_META = scriptType("ui/components/hud/RoleOrbView.ts.meta");
 const GROWTH_META = scriptType("ui/components/hud/GrowthEntryButton.ts.meta");
 const VIEW_META = scriptType("ui/components/hud/BottomBarView.ts.meta");
-const BACKDROP_META = scriptType("ui/components/common/HudBackdrop.ts.meta");
 const VSEP_META = scriptType("ui/components/common/VerticalRule.ts.meta");
 
 /** 底部功能入口数据表（`configs/bottomNav.bottomNavItems` 的镜像；改配置要同步这里。
@@ -126,9 +129,16 @@ function buildBottomBar() {
   const root = b.node("BottomBar", null, { x: 0, y: -475 });
   b.ui(root, 1090, 92);
 
-  // 底衬（HudBackdrop 绘制组件，#1363 起在 prefab，executeInEditMode 编辑器可见）
-  const backdrop = b.group("BackdropAnchor", root, PLACE.backdrop);
-  b.custom(BACKDROP_META, backdrop, {});
+  // 底衬：常驻 HUD 统一半透明黑板，与左上角角色信息栏同一套（SpriteSlot + surface.glass）。
+  // 旧版是 HudBackdrop 用 Graphics 叠 24 层椭圆画径向暗角，native 上反复重画会闪成透明 ——
+  // 换成静态 Sprite 纯色板：所见即所得，也不会再有 Graphics 重绘时序问题（index 0 压在最底）。
+  addSpriteSlot(b, root, {
+    name: "BackdropAnchor",
+    x: PLACE.backdrop.x, y: PLACE.backdrop.y, w: PLACE.backdrop.w, h: PLACE.backdrop.h,
+    color: T.surface.glass,
+    frame: SOLID_FRAME,
+    index: 0,
+  });
 
   // 两条竖分隔线（VerticalRule，同上；稿 .vsep：44 高与导航组同底线，Vsep1 在导航与「设置」之间）
   for (const [name, place] of [["Vsep0", PLACE.vsep0], ["Vsep1", PLACE.vsep1]]) {

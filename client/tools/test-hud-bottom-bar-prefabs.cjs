@@ -105,7 +105,12 @@ try {
   const navLabel = nav.byName("Label");
   const navKey = nav.byName("ShortcutKey");
   check("BottomNavButton：底板 / 图标槽 / 名称 / 快捷键四件都在", Boolean(navPlate && navIcon && navLabel && navKey));
-  check("BottomNavButton：底板是 GlassPanel 载体", Boolean(nav.compOf(navPlate, glassType)));
+  check("BottomNavButton：底板是静态 Sprite（与左上角角色信息同款，非 GlassPanel）",
+    Boolean(nav.compOf(navPlate, "cc.Sprite")) && !nav.compOf(navPlate, glassType));
+  // SpriteSlot.prefab 默认 spriteFrame=null；不绑白图的 Sprite 不渲染 → 底板透明（本轮实测根因）
+  const navPlateFrame = nav.compOf(navPlate, "cc.Sprite")?._spriteFrame?.__uuid__;
+  check("BottomNavButton：底板绑 npc-solid 白图（无 frame 则 Sprite 不渲染）",
+    typeof navPlateFrame === "string" && navPlateFrame.startsWith("3c6f7b8e-"), navPlateFrame || "无 frame");
   check("BottomNavButton：图标槽带 Graphics（矢量现画的落点）", Boolean(nav.compOf(navIcon, "cc.Graphics")));
   check("BottomNavButton：根 44×44（底栏一格）", nav.sizeOf(nav.root)?.width === 44 && nav.sizeOf(nav.root)?.height === 44);
 
@@ -221,6 +226,17 @@ try {
   check("BottomNavButton：外观取自传入的 prefab 实例节点", /node\.getComponent\(BottomNavButtonView\)/.test(navSource));
   check("BottomNavButton：缺件告警、不再退回样式工厂", /console\.warn\("\[bottom-nav\] 实例缺 BottomNavButtonView/.test(navSource) && !/applyBottomNavBarButtonStyle|instantiate\(/.test(navSource));
   check("BottomNavButton：图标按入口 key 现画", /navIconOf\(this\.config\.key\)/.test(navSource));
+  // 导航按钮底板改成静态 Sprite（与左上角角色信息同款）：GlassPanel 是 Graphics 绘制，
+  // native 首帧绘制会丢、repaint 兜底也不可靠（用户多轮打包验证底板仍透明）→ 换成静态
+  // Sprite 所见即所得。锁「不再依赖 GlassPanel/repaint」这条行为，不锁配色（外观归 prefab）。
+  const navViewSrc = read("assets/ui/components/hud/BottomNavButtonView.ts");
+  const autoFightViewSrc = read("assets/ui/components/hud/AutoFightButtonView.ts");
+  check("BottomNavButtonView：底板走静态 Sprite（getComponent(Sprite)，非 GlassPanel）",
+    /getComponent\(Sprite\)/.test(navViewSrc) && !/getComponent\(GlassPanel\)/.test(navViewSrc));
+  check("BottomNavButtonView：onLoad 不再 repaint 底板（静态 Sprite 无需重绘）",
+    !/this\.plate\?\.repaint\(\)/.test(navViewSrc));
+  check("AutoFightButtonView：挂机仍由 setEnabled 的 repaint 兜底（基准未回退）",
+    /setEnabled\(enabled: boolean\)[\s\S]*?plate\.repaint\(\)/.test(autoFightViewSrc));
   check("BottomNavButton：点击拦截登记在实例节点", /blockClickThrough\(node\)/.test(navSource));
   // #1991：字母快捷键回归底栏（M/Tab/// 仍归 Game，Alt+Z 归 Game 的挂机组合键）
   const navConfig = read("assets/configs/bottomNav.ts");

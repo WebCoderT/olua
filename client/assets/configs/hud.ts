@@ -99,7 +99,7 @@ export const smallMapEntries = {
 
 /**
  * 底部栏 prefab 的运行时契约（#1361）：七个子组件挂点。
- * 底衬（HudBackdrop）与两条竖分隔线（VerticalRule）的视觉在 prefab（#1363），
+ * 底衬（半透明黑板，SpriteSlot + surface.glass）与两条竖分隔线（VerticalRule）的视觉在 prefab（#1363），
  * 子组件（血球/经验条/快捷键栏/挂机钮…）自身不再定位，摆位全部由锚点承载。
  */
 export const bottomBarPrefab = {

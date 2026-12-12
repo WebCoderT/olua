@@ -16,6 +16,9 @@ const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs"
 const { addGlassPanel, addSpriteSlot } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
+/** npc-solid.png 白图：静态纯色板的贴图（左上角角色信息栏底板同款）。
+ *  SpriteSlot.prefab 默认 spriteFrame=null，不传 frame 的 Sprite 不渲染 → 底板透明。 */
+const SOLID_FRAME = { __uuid__: "3c6f7b8e-4d21-4f9a-9c30-8b5e2a1d7f44@f9941", __expectedType__: "cc.SpriteFrame" };
 /** 底栏功能入口（几何逐值硬编码，原 bottomBarLayout.navButton 已随 #1859 删） */
 const NAV = {
   size: 44,
@@ -39,13 +42,16 @@ function buildBottomNavButton() {
   const root = b.node("BottomNavButton", null, {});
   b.ui(root, NAV.size, NAV.size);
 
-  const plate = addGlassPanel(b, root, {
+  // 底板用静态 Sprite（SpriteSlot + surface.glass），与左上角角色信息栏底板同款：
+  // GlassPanel 是 Graphics 绘制，native 首帧绘制会丢（repaint 兜底也不可靠）；静态 Sprite
+  // 所见即所得，无重绘时序问题。几何（44×44）保持一致，外观归 prefab。
+  const plate = addSpriteSlot(b, root, {
     name: "NavPlate",
     w: NAV.size,
     h: NAV.size,
-    radius: NAV.radius,
-    fill: T.surface.glass,
-    border: T.line[2],
+    color: T.surface.glass,
+    frame: SOLID_FRAME,
+    index: 0,
   });
   const icon = b.group("NavIcon", root, { x: NAV.icon.x, y: NAV.icon.y, w: NAV.icon.size, h: NAV.icon.size });
   b.graphics(icon);

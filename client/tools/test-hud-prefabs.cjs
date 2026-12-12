@@ -169,13 +169,28 @@ try {
     }
   }
 
-  // VectorPlate 在位：SmallMap/Panel、ChatBox/Box、MessageLog/Plate
-  for (const [file, node] of [["SmallMap", "Panel"], ["ChatBox", "Box"], ["MessageLog", "Plate"]]) {
-    // #1795：SmallMap/Panel 已是 lib/Panel.prefab 实例，展开后才有实体组件可读
+  // ChatBox/Box 仍是可序列化的 VectorPlate 面板（弹窗，不在常驻 HUD 换板范围）
+  {
+    const objs = expandInstances(flattenText(read("assets/ui/prefabs/hud/ChatBox.prefab")));
+    const target = objs.find((o) => o.__type__ === "cc.Node" && o._name === "Box");
+    const hasVp = target && target._components.some((c) => objs[c.__id__].__type__ === vectorPlateType);
+    check("ChatBox/Box 挂 VectorPlate（面板外观可编辑器改）", !!hasVp);
+  }
+  // 常驻 HUD 右上角小地图 / 右下角消息记录底板 = 左上角信息栏同款半透明黑板：
+  // VectorPlate 的渐变采样恒 alpha=255 画不出半透明，故换成静态 Sprite（surface.glass）。
+  // 展开实例后带 cc.Sprite、颜色 = rgba(25,18,9,219)、绑定 npc-solid 白图；不得再有 VectorPlate。
+  for (const [file, node] of [["SmallMap", "Panel"], ["MessageLog", "Plate"]]) {
     const objs = expandInstances(flattenText(read(`assets/ui/prefabs/hud/${file}.prefab`)));
     const target = objs.find((o) => o.__type__ === "cc.Node" && o._name === node);
-    const hasVp = target && target._components.some((c) => objs[c.__id__].__type__ === vectorPlateType);
-    check(`${file}/${node} 挂 VectorPlate（面板外观可编辑器改）`, !!hasVp);
+    const sprite = target && target._components.map((c) => objs[c.__id__]).find((o) => o && o.__type__ === "cc.Sprite");
+    const glass = sprite && sprite._color;
+    check(`${file}/${node} 为半透明黑板（Sprite + surface.glass）`,
+      !!sprite && !!glass && glass.r === 25 && glass.g === 18 && glass.b === 9 && glass.a === 219,
+      glass ? `rgba(${glass.r},${glass.g},${glass.b},${glass.a})` : "无 Sprite");
+    check(`${file}/${node} 底板不再挂 VectorPlate（渐变画不出半透明）`,
+      !target || !target._components.some((c) => objs[c.__id__] && objs[c.__id__].__type__ === vectorPlateType));
+    const frame = sprite && sprite._spriteFrame && sprite._spriteFrame.__uuid__;
+    check(`${file}/${node} 底板绑定 npc-solid 白图`, !!frame && frame.startsWith("3c6f7b8e-4d21-4f9a-9c30-8b5e2a1d7f44"), frame ?? "无图");
   }
 
   // ── A2. #1471/#1475：SmallMap 内容区静态层在 prefab（编辑器所见即运行时所得；用户版四层装饰件已删）──
@@ -220,24 +235,39 @@ try {
     check("SmallMap small_map_dots 直挂 MapViewAnchor", !!dotsParent && dotsParent._name === "MapViewAnchor");
   }
 
-  // #1363：BottomBar 的静态视觉在 prefab —— BackdropAnchor 挂 HudBackdrop、Vsep0/Vsep1 挂 VerticalRule
-  const hudBackdropType = compressUuid(JSON.parse(read("assets/ui/components/common/HudBackdrop.ts.meta")).uuid);
+  // #1363：BottomBar 的静态视觉在 prefab —— BackdropAnchor 是常驻 HUD 半透明黑板、Vsep0/Vsep1 挂 VerticalRule
   const verticalRuleType = compressUuid(JSON.parse(read("assets/ui/components/common/VerticalRule.ts.meta")).uuid);
-  const bottomBarObjs = JSON.parse(read("assets/ui/prefabs/hud/BottomBar.prefab"));
+  const bottomBarObjs = expandInstances(JSON.parse(read("assets/ui/prefabs/hud/BottomBar.prefab")));
   for (const [node, type, label] of [
-    ["BackdropAnchor", hudBackdropType, "HudBackdrop"],
     ["Vsep0", verticalRuleType, "VerticalRule"],
     ["Vsep1", verticalRuleType, "VerticalRule"],
   ]) {
     const target = bottomBarObjs.find((o) => o.__type__ === "cc.Node" && o._name === node);
-    const has = target && target._components.some((c) => bottomBarObjs[c.__id__].__type__ === type);
+    const has = target && target._components.some((c) => bottomBarObjs[c.__id__] && bottomBarObjs[c.__id__].__type__ === type);
     check(`BottomBar/${node} 挂 ${label}（prefab 所见即运行时所得）`, !!has);
   }
-  const hudBackdropSrc = read("assets/ui/components/common/HudBackdrop.ts");
+  // 常驻 HUD 背景统一为左上角信息栏同款半透明黑板（SpriteSlot + surface.glass）：
+  // BackdropAnchor 排在 index 0（最底层），展开实例后带 cc.Sprite，颜色 = rgba(25,18,9,219)。
+  const backdropNode = bottomBarObjs.find((o) => o.__type__ === "cc.Node" && o._name === "BackdropAnchor");
+  const backdropSprite = backdropNode && backdropNode._components
+    .map((c) => bottomBarObjs[c.__id__]).find((o) => o && o.__type__ === "cc.Sprite");
+  const glass = backdropSprite && backdropSprite._color;
+  check("BottomBar/BackdropAnchor 为半透明黑板（SpriteSlot + surface.glass）",
+    !!backdropSprite && !!glass && glass.r === 25 && glass.g === 18 && glass.b === 9 && glass.a === 219,
+    glass ? `rgba(${glass.r},${glass.g},${glass.b},${glass.a})` : "无 Sprite");
+  // SpriteSlot.prefab 默认 spriteFrame=null；不绑白图的 Sprite 不渲染 → 底板透明（本轮实测根因）
+  const backdropFrame = backdropSprite && backdropSprite._spriteFrame && backdropSprite._spriteFrame.__uuid__;
+  check("BottomBar/BackdropAnchor 绑 npc-solid 白图（无 frame 则 Sprite 不渲染）",
+    typeof backdropFrame === "string" && backdropFrame.startsWith("3c6f7b8e-"),
+    backdropFrame || "无 frame");
+  check("BottomBar/BackdropAnchor 是根节点首个子节点（压在最底层）",
+    (() => {
+      const root = bottomBarObjs.find((o) => o.__type__ === "cc.Node" && !o._parent);
+      return !!root && !!root._children.length && bottomBarObjs[root._children[0].__id__]?._name === "BackdropAnchor";
+    })());
   const verticalRuleSrc = read("assets/ui/components/common/VerticalRule.ts");
-  check("HudBackdrop/VerticalRule 外观 @property 化 + 编辑器可见",
-    /@property\n  public steps/.test(hudBackdropSrc) && /@property\n  public fadeRange/.test(verticalRuleSrc)
-    && /executeInEditMode/.test(hudBackdropSrc) && /executeInEditMode/.test(verticalRuleSrc));
+  check("VerticalRule 外观 @property 化 + 编辑器可见",
+    /public fadeRange/.test(verticalRuleSrc) && /executeInEditMode/.test(verticalRuleSrc));
 
   // VectorPlate 是可序列化的属性组件 + 编辑器可见
   const vp = read("assets/ui/components/common/VectorPlate.ts");

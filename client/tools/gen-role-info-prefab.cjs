@@ -1,4 +1,4 @@
-// #1517 角色信息弹窗**本体** prefab 生成器（13 装备槽 + 8 属性行 + 3 入口按钮）
+// #1517 角色信息弹窗**本体** prefab 生成器（13 装备槽 + 10 属性行 + 3 入口按钮）
 //
 // 复用 #1422 PrefabBuilder 模板。三条教训写在最前面：
 // - #1426：`cc.Prefab.data` 与每个 `PrefabInfo.root` 必须指向「无父 cc.Node」的真实 id，不能按 index 写死
@@ -6,7 +6,7 @@
 // - #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好被一个宿主引用
 //
 // #1689 起没有 `editor_preview`：prefab 只留真实静态件 —— 13 个装备槽 /
-// 8 行基础属性 / 3 个入口按钮。外壳由运行时 `createDialog` 建，内观与自动穿戴行由运行时挂。
+// 10 行基础属性（道攻 / 道防补齐三系）/ 3 个入口按钮。外壳由运行时 `createDialog` 建，内观与自动穿戴行由运行时挂。
 //
 // 用法：node client/tools/gen-role-info-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
@@ -95,7 +95,8 @@ const SLOTS = {
   ],
 };
 /**
- * 属性行键序 = 06 稿右栏（06:163-170）：物攻 / 魔攻 / 物防 / 魔防 / 生命上限 / 魔法上限 / 暴击率 / 战斗力
+ * 属性行键序 = 06 稿右栏（06:163-170）加道攻 / 道防：
+ * 物攻 / 魔攻 / 道攻 / 物防 / 魔防 / 道防 / 生命上限 / 魔法上限 / 暴击率 / 战斗力
  * 行节点名即运行时快照键；maxMp / critRate / combat 是 BattleAttributes 表外键，
  * 文案与数值口径见 RoleInfoBody.updateAttributes（texts.label_attr_max_mp 等）。
  */
@@ -103,14 +104,18 @@ const SLOTS = {
 const ATTRIBUTES = [
   ["physicalAttack", "物理攻击", "486", TEXT_1],
   ["magicAttack", "魔法攻击", "112", TEXT_1],
+  ["taoistAttack", "道术攻击", "96", TEXT_1],
   ["physicalDefense", "物理防御", "392", TEXT_1],
   ["magicDefense", "魔法防御", "268", TEXT_1],
+  ["taoistDefense", "道术防御", "224", TEXT_1],
   ["maxHp", "生命上限", "2,560", TEXT_1],
   ["maxMp", "魔法上限", "1,860", TEXT_1],
   ["critRate", "暴击率", "12.4%", TEXT_1],
   ["combat", "战斗力", "12,480", JADE],
 ];
-const ATTR_LIST = { name: "role_attributes", x: 264, y: 229, width: 186, padding: 8, spacing: 4, titleHeight: 14, rowHeight: 18, rowFontSize: 12 };
+// height = padding×2 + title + spacing + rows×rowHeight + (rows-1)×spacing = 250；
+// y 从 229 上移到 239，给末行让出空间，同时列表底边与加点段分隔线（y=-25.685）仍留有间隔。
+const ATTR_LIST = { name: "role_attributes", x: 264, y: 239, width: 186, height: 250, padding: 8, spacing: 4, titleHeight: 14, rowHeight: 18, rowFontSize: 12 };
 /**
  * 属性加点内联段（#1851，稿 .ri-add 贴右栏底部；几何与 configs/character.ts
  * 的 roleInfoDialogLayout.alloc 同源）：分隔线 + 段头（属性加点 / 可用点数 / 洗点）+ 四行容器。
@@ -462,7 +467,7 @@ class PrefabBuilder {
   }
 }
 
-// ── RoleInfoDialog：本体（编辑器预览块 + 13 槽 + 8 属性行 + 3 入口） ──
+// ── RoleInfoDialog：本体（编辑器预览块 + 13 槽 + 10 属性行 + 3 入口） ──
 {
   const b = new PrefabBuilder("RoleInfoDialog");
   // 根先建（#1494）
@@ -506,9 +511,9 @@ class PrefabBuilder {
   }
   //#endregion
 
-  //#region 基础属性列表（锚点上中点：标题 + 8 行；行内 = 金点 / 名称 / 数值）
+  //#region 基础属性列表（锚点上中点：标题 + 10 行；行内 = 金点 / 名称 / 数值）
   const list = b.node(ATTR_LIST.name, root, [], [], ATTR_LIST.x, ATTR_LIST.y);
-  const listUt = b.uiTransform(ATTR_LIST.width, 206, list, anchorTop);
+  const listUt = b.uiTransform(ATTR_LIST.width, ATTR_LIST.height, list, anchorTop);
   const listLayout = b.layout(list, { horizontal: false, spacing: ATTR_LIST.spacing, resizeMode: 1, padding: ATTR_LIST.padding });
   b.objs[list]._components = [{ __id__: listUt }, { __id__: listLayout }];
   const listChildren = [];
