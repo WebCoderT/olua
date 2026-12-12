@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>新手指南 · olua 开源项目</title>
-  <meta name="description" content="olua 新手指南：注册登录、选择职业、界面与操作、升级路线、打宝技巧、地图战力门槛与常见问题 FAQ。本地部署后五分钟上手，操作与升级路线都在这里。" />
+  <meta name="description" content="olua 新手指南：网页版可直接试玩（https://game.yimw.cn/），含 21 步快速上手、注册登录、职业选择、界面操作、升级路线、打宝技巧与常见问题 FAQ。五分钟看懂怎么玩。" />
   <link rel="canonical" href="https://yimw.cn/guide.html" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://yimw.cn/guide.html" />
   <meta property="og:title" content="新手指南 · olua 开源项目" />
-  <meta property="og:description" content="olua 新手指南：注册登录、选择职业、界面与操作、升级路线、打宝技巧、地图战力门槛与常见问题 FAQ。本地部署后五分钟上手，操作与升级路线都在这里。" />
+  <meta property="og:description" content="olua 新手指南：网页版可直接试玩（https://game.yimw.cn/），含 21 步快速上手、注册登录、职业选择、界面操作、升级路线、打宝技巧与常见问题 FAQ。五分钟看懂怎么玩。" />
   <meta property="og:image" content="https://yimw.cn/assets/img/新手村.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="assets/icons/favicon.ico" sizes="any" />
@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版试玩已停开；v1.0.0 客户端安装包可下载（加入 QQ 群 1124215785 获取），源码与自建部署文档照常开放</span><span class="site-notice__short">：网页版试玩已停开，安装包可下载</span><a href="download.html">去下载 →</a></div>
+  <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版可试玩（服务器较慢，首次进图约 30–60 秒，建议用 Chrome）；v1.0.0 客户端安装包可下载（加入 QQ 群 1124215785 获取），源码与自建部署文档照常开放</span><span class="site-notice__short">：网页版可试玩，安装包可下载</span><a href="https://game.yimw.cn/" target="_blank" rel="noopener">去试玩 →</a></div>
 
   <header class="nav" id="nav">
     <div class="nav__inner">
@@ -46,16 +46,19 @@
   <section class="page-hero">
     <p class="page-hero__crumb reveal">PLAYER GUIDE · 五分钟上手</p>
     <h1 class="page-hero__title reveal">新手指南</h1>
-    <p class="page-hero__sub reveal">第一次进游戏该点什么 —— 操作、界面与升级路线</p>
+    <p class="page-hero__sub reveal">网页版直接开玩 —— 21 步快速上手 + 操作、界面与升级路线</p>
   </section>
 
   <section class="section">
     <div class="prose">
       <h3 class="reveal">第一步：注册与登录</h3>
-      <p class="reveal">线上试玩已关闭。按 <a href="deploy.html">部署说明</a> 在自己机器上起一套服务，
-         然后打开本地地址注册账号即可进入。<b>不需要下载安装客户端</b>，浏览器就是你的战场。
-         一个账号同一时间只能一条线在线，别处登录会自动顶掉旧会话——账号安全，从踢人开始。</p>
+      <p class="reveal">网页版已恢复试玩：直接打开 <a href="https://game.yimw.cn/" target="_blank" rel="noopener">https://game.yimw.cn/</a>，建议用 Chrome。服务器比较慢，<b>地图页面首次加载大约要等 30–60 秒</b>，不是卡死；想更稳定可以按 <a href="deploy.html">部署说明</a> 自建服务，或下载 v1.0.0 客户端。一个账号同一时间只能一条线在线，别处登录会自动顶掉旧会话——账号安全，从踢人开始。</p>
 
+
+      <h3 class="reveal">网页版 21 步快速上手</h3>
+      <p class="reveal">不想装客户端就照这 21 步走：建号 → 选法师 → 新手引导 → 放技能 → 传送 → 挂机 → 回收 → 转生 → 试炼塔 → 抽奖。      完整原文也随仓库根目录的 <code>游戏攻略.txt</code> 一起维护。</p>
+      <ol class="reveal"><li>浏览器进入网址【https://game.yimw.cn/】，建议使用谷歌浏览器。</li><li>第一次玩，输入账号密码，点击【进入游戏】按钮下放的【注册新账号】</li><li>注册成功会直接进入角色页面，创建你喜欢的角色，我建议创建法师（挂机首选，火雨大范围AOE）</li><li>进入游戏在第一张地图【清溪村】</li><li>完成【新手引导】，点几下就结束。</li><li>放置技能，点击快捷栏【技能按钮】打开技能弹窗，把【火雨】【金刚护体】【嗜血狂暴】都拖到快捷键。（只是以法师举例子，其他职业托自己职业的技能就行）</li><li>地图上就有一个地图传送管，跟NPC对话就能打开传送弹窗</li><li>打开传送弹窗，很多地图，但是只能去【桃园山脉】，传送过去。也可以打开小地图，左上角有传送点，走过去，点传送门传送。</li><li>传送过去边上怪物你打不死，放心，肯定的，强度比你10条命都高，点击右上角小地图打开地图弹窗，也可以按下快捷键【TAB】或者【M】，两个都是。</li><li>右键点击右下角的【鸡】，右键点击小地图，直接传送。</li><li>打怪，快捷栏上方有挂机，自动打，但是刚开始，肯定慢，打几个装备就好了，放心，鸡好打。</li><li>点击打开背包【B】，里面有【一键回收】，【自动使用】，打开两个弹窗</li><li>【自动使用】里面把所有【绑定元宝】所有【红包】都勾选上，也可以把所有药品勾选上，不然打一些怪物可能来不及回血，死的块，一般来说不需要勾选药品。</li><li>【一键回收】先填写1-10级，把所有种类勾选上，右下角的自动回收勾选上，打怪的时候记得换更好的装备，否则背包满了就自动回收了。</li><li>回收会给绑定元宝，打怪也会掉落红包和绑定元宝，绑定元宝可以去【清溪村】-&gt;【地图传送管】旁边的【军衔进阶】【称号进阶】升级，前期属性涨的还行！</li><li>【转生系统】，角色60级满级，满级可以在清溪村【角色转生】npc处，进行转生，每次转生属性翻倍，可以到10次转生，后期boss地图10层，每层要求1次转生。</li><li>30级的时候，你可以直接去【苏杭成】-&gt;【试炼塔】，里面升级，这里升级很快，怪多，经验爆炸。</li><li>嫌弃升级慢，可以在右上角【活动】-&gt;【幸运抽奖】，抽取【升级卷轴】，10000元宝一次，升级必备！</li><li>打不到好装备怎么办！【活动】-&gt;【幸运抽奖】，转生剑甲直接抽！属性逆天！10000元宝一次！</li><li>福利抽奖，【活动】-&gt;【幸运抽奖】，第一个绑定元宝奖池，100元宝一次，里面什么都有，看命！</li><li>【红包】，使用后计入累积充值，直接提升贵族等级，赠送商城折扣，专属称号，专属特效，属性百分比提升，牛逼克拉斯！</li></ol>
+      <p class="reveal"><b>毕业目标</b>：毕业军衔【兵主临世】 毕业称号【君临天下】 毕业贵族【vip7】</p>
       <h3 class="reveal">第二步：选择职业</h3>
       <p class="reveal">创建角色时三选一：</p>
       <ul class="reveal">
@@ -116,7 +119,7 @@
     <div class="faq reveal">
       <details>
         <summary>需要下载客户端吗？</summary>
-        <div class="faq__a">不需要下载安装客户端。线上试玩已关闭；按 <a href="deploy.html">部署说明</a> 起一套自己的服务后，用主流桌面或移动浏览器打开即可玩。资源首次加载稍慢，之后有缓存。</div>
+        <div class="faq__a">网页版可直接试玩：<a href="https://game.yimw.cn/" target="_blank" rel="noopener">https://game.yimw.cn/</a>（建议 Chrome，服务器较慢，首次进图约 30–60 秒）。也可以按 <a href="deploy.html">部署说明</a> 起一套自己的服务，或下载 v1.0.0 客户端，体验更稳定。</div>
       </details>
       <details>
         <summary>一个账号能同时多处登录吗？</summary>
