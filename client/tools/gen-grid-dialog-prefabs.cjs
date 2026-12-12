@@ -18,7 +18,7 @@
  * 用法：node client/tools/gen-grid-dialog-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, color, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
-const { addDivider, addGlassPanel, addInputField } = require("./lib/lib-parts.cjs");
+const { addDivider, addGlassPanel } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 /** 底部分区按钮字号（configs/sizes.uiSize.middleButtonFontSize（#1909 迁入） = T.fontSize.f14） */
@@ -185,9 +185,9 @@ function buildFashion() {
 
 //#region AutoRecycleDialog（#1871 起配置已删，快照常量即几何真相）
 /**
- * 自动回收：说明行 + 等级区间输入行 + 部位勾选清单 + 底部「一键回收」（#2029 简化）
+ * 自动回收：说明行 + 部位勾选清单 + 底部「一键回收」（#2139 起不输入等级）
  *
- * 清单是数据驱动的（只有装备部位一行一个勾选项，等级段由上方区间输入框统一指定，不再铺
+ * 清单是数据驱动的（只有装备部位一行一个勾选项，勾选即回收该部位全部等级，不再铺
  * 部位×等级段网格）。底部「自动回收」开关是运行时 CheckRow（自带勾选态），不进 prefab ——
  * 只留出它该占的横向位置（按钮在左、开关在右）。
  */
@@ -197,16 +197,6 @@ function buildAutoRecycle() {
   const H = 460;
   /** 说明行与清单（几何真相，prefab 落盘用） */
   const HINT = { x: 0, y: 142, width: 478, height: 16, fontSize: 11 };
-  /** 等级区间行（#2029 简化：起始/结束两个输入框 + 连字符，输入即生效；去「勾选区间」按钮，整体居中） */
-  const RANGE = {
-    y: 110,
-    height: 32,
-    inputW: 90,
-    startX: -100,
-    dashX: -37,
-    dashW: 20,
-    endX: 26,
-  };
   const LIST = { width: 478, height: 236, x: 0, y: -30, padding: 3, rowHeight: 24, rowSpacing: 3, columns: 3, columnGap: 6 };
   /** 节标题（26 高 / f13）与「一键回收」（160×36，按钮在左、右侧留给运行时开关） */
   const SECTION = { height: 26, fontSize: 13 };
@@ -223,35 +213,9 @@ function buildAutoRecycle() {
     y: HINT.y,
     w: HINT.width,
     h: HINT.height,
-    text: "输入等级区间，勾选要回收的部位（输入后自动生效）",
+    text: "勾选要回收的部位（勾选后自动生效）",
     fontSize: HINT.fontSize,
     color: T.text[4],
-  });
-  // ①b 等级区间行（#2029：两个输入框 + 连字符，输入即生效；静态件烘进 prefab）
-  const startInput = addInputField(b, root, {
-    name: "auto_recycle_range_start_input",
-    x: RANGE.startX,
-    y: RANGE.y,
-    w: RANGE.inputW,
-    h: RANGE.height,
-    placeholder: "起始等级",
-  });
-  b.text("auto_recycle_range_dash", root, {
-    x: RANGE.dashX,
-    y: RANGE.y,
-    w: RANGE.dashW,
-    h: RANGE.height,
-    text: "-",
-    fontSize: BUTTON_FONT,
-    color: T.text[1],
-  });
-  const endInput = addInputField(b, root, {
-    name: "auto_recycle_range_end_input",
-    x: RANGE.endX,
-    y: RANGE.y,
-    w: RANGE.inputW,
-    h: RANGE.height,
-    placeholder: "结束等级",
   });
   // ② 清单滚动区（视口 + 顶对齐内容容器；间距 3 / 内距 3 = createScrollView(rowSpacing, padding)）
   const scroll = b.group("auto_recycle_list", root, { x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height });
@@ -280,8 +244,6 @@ function buildAutoRecycle() {
     scroll: { __id__: scroll },
     content: { __id__: content },
     recycleButtonNode: { __id__: recycle.node },
-    rangeStartInputNode: { __id__: startInput },
-    rangeEndInputNode: { __id__: endInput },
   });
   return b;
 }

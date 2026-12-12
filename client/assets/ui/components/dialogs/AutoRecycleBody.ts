@@ -1,6 +1,5 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
-import { InputField } from "../common/InputField";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
@@ -10,7 +9,7 @@ const { ccclass, property } = _decorator;
  * 自动回收弹窗**本体** prefab 的节点契约（#1877 迁自 configs/layout/dialogs/economy.ts）
  *
  * 结构在 `ui/prefabs/dialogs/AutoRecycleDialog.prefab`（本组件承载引用）；
- * 部位的勾选清单是数据驱动的（#2029：等级由区间输入框统一指定），底部「自动回收」开关是运行时 CheckRow，都不在契约里。
+ * 部位的勾选清单是数据驱动的（#2139：勾选部位即回收该部位全部等级），底部「自动回收」开关是运行时 CheckRow，都不在契约里。
  */
 export const autoRecycleDialogPrefab = {
   name: "AutoRecycleDialog",
@@ -31,11 +30,10 @@ export const autoRecycleDialogPrefab = {
  * `Game.autoRecycleDialogPrefab` 静态注入。外壳仍由 `DialogFrame.prefab` 提供 ——
  * 这里承载外壳里的静态件：
  * - 顶部说明行（`auto_recycle_dialog_hint`）；
- * - 等级区间输入行（起始 / 结束输入框，输入即生效）；
  * - 部位勾选清单的视口与内容容器（`auto_recycle_list` / `auto_recycle_list_content`）；
  * - 底部「一键回收」按钮（`auto_recycle_now_button`，两步确认会改文案）。
  *
- * 清单内容是**数据驱动**的（部位来自装备槽配置，等级段由区间输入框统一指定），
+ * 清单内容是**数据驱动**的（部位来自装备槽配置，勾选即回收该部位全部等级），
  * 由 `AutoRecycleDialog` 运行时用 `CheckRow` 生成；底部「自动回收」开关是运行时
  * `CheckRow`（自带勾选态），也不进 prefab。
  */
@@ -71,42 +69,14 @@ export default class AutoRecycleBody extends Component {
     return this.recycleButtonNode?.getComponent(ToneButton) ?? null;
   }
 
-  /** 等级区间行（#2029 简化）：起始 / 结束输入框槽位（输入即生效，已去掉「勾选区间」按钮） */
-  @property({ type: Node })
-  public rangeStartInputNode: Node | null = null;
-  @property({ type: Node })
-  public rangeEndInputNode: Node | null = null;
-
-  public get rangeStartInput(): InputField | null {
-    return this.rangeStartInputNode?.getComponent(InputField) ?? null;
-  }
-  public get rangeEndInput(): InputField | null {
-    return this.rangeEndInputNode?.getComponent(InputField) ?? null;
-  }
-
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
-    // #2023：Web 端 EditBox 编辑期引擎会藏自绘 Label 改用 DOM 覆盖层显示文字；本项目
-    // UILayer 每帧跟主角搬 + 相机跟随，DOM 覆盖层落位不可靠 → 打字看不见、失焦才出现。
-    // 两个等级输入框接同一套补救（点亮 Label + DOM 文字透明只留光标 + 中文组词预览），
-    // 与登录页账号框 / 举报弹窗同款。密码框不走这套，这里两个框都是非密码。
-    for (const input of [this.rangeStartInput, this.rangeEndInput]) {
-      const editBox = input?.editBox;
-      if (editBox) UiHelper.keepLabelVisibleWhileEditing(editBox.node, editBox);
-    }
   }
 
   /** @property 引用是否齐全 */
   public isComplete(): boolean {
-    return !!(
-      this.hint &&
-      this.scroll &&
-      this.content &&
-      this.recycleButton &&
-      this.rangeStartInput &&
-      this.rangeEndInput
-    );
+    return !!(this.hint && this.scroll && this.content && this.recycleButton);
   }
 }
