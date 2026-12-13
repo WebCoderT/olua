@@ -134,6 +134,8 @@ const FEATURES = {
   SkillRow: "skill",
 
   // HUD
+  /** #2161：单颗活动入口（图标位 lib/SpriteSlot + 红点），三砖共用母版 */
+  ActEntryButton: "hud",
   ActStrip: "hud",
   AnnouncementMarquee: "hud",
   AutoBattleTip: "hud",

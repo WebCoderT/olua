@@ -7,13 +7,13 @@ import LotteryDialog from "../dialogs/LotteryDialog";
 /**
  * 活动入口条（#1958 拆自 SmallMap：右上角小地图上方一行常驻 HUD，自身即容器节点）
  *
- * 结构（#1837 稿 `.act-strip`，静态件全烘 `ActStrip.prefab`，#1810）：
- * - 「活动」标签 + 三砖：幸运抽奖（金描边 `act--hot`）/ 世界首领 / 行会争霸（锁定暗色）
- * - 抽奖砖带未领红点（prefab 默认隐藏，`setLotteryDot` 点亮）
+ * 结构（#2161 用户版式）：三颗 `ActEntryButton` 实例（`ActLottery` / `ActBoss` / `ActGuild`），
+ * 每颗只有**图标**（`lib/SpriteSlot` 实例，名字已画在图片里）与一颗默认隐藏的红点 —— 没有文字。
+ * 母版是 `ui/prefabs/hud/ActEntryButton.prefab`，换图请在编辑器里选中每颗实例的 `Icon` 改 frame。
  *
  * 代码只接线（#1810）：第一砖「幸运抽奖」开 LotteryDialog（BottomBar 同款直接 new，
  * 自带开关语义）；其余砖稿里就是锁定态 —— 点了弹「暂未开放」，不静默也不假装能点。
- * 新增真活动 = prefab 加一颗砖 + 这里接线。
+ * 新增真活动 = prefab 加一颗实例 + 这里接线。
  */
 export default class ActivityStrip extends Node {
   /** 幸运抽奖弹窗（第一砖入口；直接 new，自带开关语义） */
