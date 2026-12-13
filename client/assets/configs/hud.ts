@@ -142,6 +142,9 @@ export const bottomBarPrefab = {
 /**
  * 聊天窗 prefab 的运行时契约（#1416：整扇窗的静态件都在 prefab——底板/分隔线/
  * 四个页签/频道 chip/输入框底板/发送/返回，代码只接线与填动态内容）
+ *
+ * #2162 起 `ChatBox.prefab` 的实例常驻 `Game.scene`（`game_ui/chat_box`），
+ * `ChatDialog` 收养它（开/关只切 active），所以这里只留按名取件的节点路径。
  */
 export const chatBoxPrefab = {
   nodes: {

@@ -192,15 +192,24 @@ export default class ChatDialog extends BaseDialog {
   private anchorOffset: Vec2 = new Vec2();
   /** ChatStore 订阅（打开期间有效；关闭时退订） */
   private unsubscribe: (() => void) | null = null;
-  /** 聊天窗 prefab（窗体 + 页签 + 输入行静态件，#1416 全 prefab 化） */
-  private chatPrefab: Prefab;
+  /**
+   * 聊天窗场景实例（#2162：`Game.scene` 里 `game_ui/chat_box`，ChatBox.prefab 的常驻实例）
+   *
+   * 以前是 `instantiate(ChatBox.prefab)` 运行时生成 —— 编辑器里看不见、版式只能改 prefab。
+   * 现在场景里就摆着一份，本类**收养**它：静态件全来自 prefab，代码只接线与填内容；
+   * 开/关 = 切 `active`（不再销毁重建），所以接线只在收养那次做一遍。
+   */
+  private chatNode: Node | null;
   /** 消息行 prefab（时间戳 + 发送者 + 正文三列，#1416） */
   private messageRowPrefab: Prefab | null;
 
-  constructor(chatPrefab: Prefab, messageRowPrefab: Prefab | null = null) {
+  constructor(chatNode: Node | null, messageRowPrefab: Prefab | null = null) {
     super();
-    this.chatPrefab = chatPrefab;
+    this.chatNode = chatNode;
     this.messageRowPrefab = messageRowPrefab;
+    // 场景里那份实例在编辑器/预览里是激活的（要能看见、能摆位）；真跑起来默认关着，
+    // 等组合根 openChatBox 或玩家按 Enter 才亮 —— 与旧实现「没打开就没有这扇窗」一致
+    if (chatNode && isValid(chatNode)) chatNode.active = false;
   }
 
   /**
@@ -210,46 +219,80 @@ export default class ChatDialog extends BaseDialog {
    *   「别一个人玩」那一步要的是玩家自己点开聊天，程序代开不算学会
    */
   open(auto = false) {
-    if (this.dialog && isValid(this.dialog) && this.dialog.active) {
+    // 首次打开（或上次场景切换后实例已销毁）：收养场景里的那份，接线一次做完
+    if (!this.dialog || !isValid(this.dialog)) {
+      this.dialog = null;
+      if (!this.adopt()) return;
+    }
+    if (this.dialog!.active) {
       if (auto) return;
       this.close();
       return;
     }
-    if (this.dialog && !isValid(this.dialog)) this.reset();
     // 引导（#402）：「别一个人玩」那一步就是「打开过聊天」—— 同样只在真打开之后发；
     // 自动开窗（auto）不算（见上）
     if (!auto) GuideStore.notify(GUIDE_EVENT.OPEN_CHAT);
-    // 整扇窗来自 prefab（#1416：底板/分隔线/页签/输入行都在 ChatBox.prefab，停靠位以 prefab 根为准）
-    this.dialog = instantiate(this.chatPrefab) as Node;
-    // 窗体整体拦截指针：聊天窗底下是可点地的世界，盖住的区域不该再把点击漏给寻路
-    blockClickThrough(this.dialog);
-    // 常驻窗走 addToUILayer（不进弹窗清单）：ESC 关顶窗与点击置顶都是弹窗语义（见类注释）
-    LayerManager.addToUILayer(this.dialog);
-    this.createTabs();
-    this.createInputRow();
-    // 动态内容挂 prefab 的 MessageAnchor（稿 .msgs 中心 y −8）：子内容坐标 =
-    // 原相对窗中心的坐标 − 锚点位置（偏移读节点实况，配置改锚点不用改这里），重画前 clearChildren
-    const anchor = this.dialog.getChildByName(chatBoxPrefab.nodes.messageAnchor);
-    this.anchorOffset = anchor ? new Vec2(anchor.position.x, anchor.position.y) : new Vec2();
-    this.body = UiHelper.createGroupNode(`${layout.name}_body`, new Vec2());
-    (anchor ?? this.dialog).addChild(this.body);
-    if (!anchor) console.warn("[chat] prefab 缺节点: MessageAnchor（动态内容挂到窗根的兜底分组上）");
+    this.dialog!.active = true;
     // 挂起气泡 + 订阅变化：窗开着的时候，新消息直接上屏当前页（并刷新页签角标）
     ChatBubbles.setSuppressed(true);
     this.unsubscribe = ChatStore.onChange(() => {
       this.refreshTabCaptions();
       this.renderMessages();
     });
-    this.select("world");
+    this.select(this.tab);
   }
 
-  /** 关闭窗（订阅退掉、气泡恢复；销毁与清引用在 BaseDialog.close） */
+  /**
+   * 收养场景实例（#2162）：把它当这扇窗的根，接线 + 建动态容器
+   *
+   * 接线只做这一次 —— 之后开/关只切 `active`，所以页签 / 输入行的点击回调不会重复绑。
+   * 动态内容（消息列表 / 选人页）仍每帧重画（`render` 前 `clearChildren`），与旧实现一致。
+   *
+   * @returns 收养成功（场景字段没绑 / 节点已销毁时 false，调用方直接 no-op）
+   */
+  private adopt(): boolean {
+    const node = this.chatNode;
+    if (!node || !isValid(node)) {
+      console.warn("[chat] 场景节点未注入：请确认 Game 场景的 chatBoxNode 字段已绑定");
+      return false;
+    }
+    this.dialog = node;
+    // 常驻窗默认关着（编辑器里它是激活的，跑起来才按开/关切 active）
+    node.active = false;
+    // 窗体整体拦截指针：聊天窗底下是可点地的世界，盖住的区域不该再把点击漏给寻路
+    blockClickThrough(node);
+    // 常驻窗走 addToUILayer（不进弹窗清单）：ESC 关顶窗与点击置顶都是弹窗语义（见类注释）
+    LayerManager.addToUILayer(node);
+    this.createTabs();
+    this.createInputRow();
+    // 动态内容挂 prefab 的 MessageAnchor（稿 .msgs 中心 y −8）：子内容坐标 =
+    // 原相对窗中心的坐标 − 锚点位置（偏移读节点实况，配置改锚点不用改这里），重画前 clearChildren
+    const anchor = node.getChildByName(chatBoxPrefab.nodes.messageAnchor);
+    this.anchorOffset = anchor ? new Vec2(anchor.position.x, anchor.position.y) : new Vec2();
+    this.body = UiHelper.createGroupNode(`${layout.name}_body`, new Vec2());
+    (anchor ?? node).addChild(this.body);
+    if (!anchor) console.warn("[chat] prefab 缺节点: MessageAnchor（动态内容挂到窗根的兜底分组上）");
+    return true;
+  }
+
+  /** 关闭窗（不销毁：常驻实例只切 active；订阅退掉、气泡恢复） */
+  close() {
+    this.onClose();
+    if (this.dialog && isValid(this.dialog)) this.dialog.active = false;
+    // 根节点留着给下次 open，只清当场状态（页签 / 输入框等静态件的引用不能清，见 reset）
+    this.reset();
+  }
+
+  /** 关闭窗（订阅退掉、气泡恢复；节点留着，开/关只切 active） */
   protected onClose() {
     this.closeChannelMenu();
     if (this.unsubscribe) {
       this.unsubscribe();
       this.unsubscribe = null;
     }
+    // 关窗即清输入（旧实现是销毁重建才丢的文本，这里显式清一次）
+    const editBox = this.input?.getComponent(EditBox);
+    if (editBox) editBox.string = "";
     ChatBubbles.setSuppressed(false);
   }
 
@@ -629,16 +672,10 @@ export default class ChatDialog extends BaseDialog {
     }
   }
 
-  /** 释放引用（关闭后） */
+  /** 释放当场状态（关闭后）；页签 / 输入框等静态件的节点引用留着 —— 常驻实例下次 open 还要用 */
   protected reset() {
     this.tab = "world";
     this.privatePeer = null;
-    this.tabNodes.clear();
-    this.tabLabels.clear();
-    this.input = null;
-    this.chipLabel = null;
-    this.chipNode = null;
-    this.backButton = null;
     this.channelMenu = null;
   }
 }

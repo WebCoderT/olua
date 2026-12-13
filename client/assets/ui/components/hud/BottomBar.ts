@@ -107,7 +107,7 @@ export default class BottomBar extends Node {
   /** 快捷键栏锚点（引导「打怪」那一步指这里） */
   private shortcutAnchor: Node | null = null;
 
-  constructor(role: Role, barNode: Node, chatPrefab: Prefab, chatRowPrefab: Prefab | null = null) {
+  constructor(role: Role, barNode: Node, chatNode: Node | null, chatRowPrefab: Prefab | null = null) {
     super("bottom_bar");
     // 注册弹窗，供数据层刷新：装备穿脱后的槽位/内观（StorageManager 装备变更流程）、背包显示（拾取/使用物品）
     RoleUIManager.registerRoleInfoDialog(this.roleInfoDialog);
@@ -115,8 +115,8 @@ export default class BottomBar extends Node {
     // 技能列表（#2129）：拖拽设键后要立刻刷新每行的「快捷键」列 —— 只刷快捷栏图标不够，
     // 那一列读的是 `role.shortcutKeys`，不重建就一直是旧键位（关掉重开才更新）
     RoleUIManager.registerSkillList(this.skillListDialog);
-    // 聊天窗的 prefab 由 Game 一并注入（聊天窗自身也是 prefab 化的，#1361）
-    this.chatDialog = new ChatDialog(chatPrefab, chatRowPrefab);
+    // 聊天窗的场景实例由 Game 一并注入（#2162：ChatBox.prefab 的常驻实例，ChatDialog 收养）
+    this.chatDialog = new ChatDialog(chatNode, chatRowPrefab);
     if (!barNode) {
       console.warn("[bottom-bar] 场景节点未注入：请确认 Game 场景的 bottomBarNode 字段已绑定");
       return;

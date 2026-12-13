@@ -196,9 +196,14 @@ export class Game extends Component {
   @property({ type: Node })
   announcementMarqueeNode: Node | null = null;
 
-  /** 聊天窗 prefab（#1416：整扇窗静态件都在 prefab，经 BottomBar 转交给 ChatDialog） */
-  @property({ type: Prefab })
-  chatBoxPrefab: Prefab | null = null;
+  /**
+   * 聊天窗场景实例（#2162：`ChatBox.prefab` 的常驻实例，住在 `game_ui` 下，编辑器可见）
+   *
+   * 以前只注入 prefab、开窗时 `instantiate` 现建 —— 场景里看不到、版式只能改 prefab 猜效果。
+   * 现在交给 `ChatDialog` 收养：开/关只切 active，不再销毁重建。
+   */
+  @property({ type: Node })
+  chatBoxNode: Node | null = null;
 
   /** 聊天消息行 prefab（#1416：时间戳/发送者/正文三列，每条消息实例化一份） */
   @property({ type: Prefab })
@@ -927,7 +932,7 @@ export class Game extends Component {
     this.cursorInput = new CursorInput();
     // 初始化底部栏（#1813：外观全部在填满的 BottomBar.prefab 里，门面只绑数据 / 事件，并持有各弹窗；
     // #1829 起实例直接住在 Game.scene，这里只把场景节点交给门面）
-    this.bottomBar = new BottomBar(role, this.bottomBarNode!, this.chatBoxPrefab!, this.chatMessageRowPrefab);
+    this.bottomBar = new BottomBar(role, this.bottomBarNode!, this.chatBoxNode, this.chatMessageRowPrefab);
     LayerManager.addToUILayer(this.bottomBar);
     RoleUIManager.registerBottomBar(this.bottomBar);
     /** 将角色信息栏加入游戏UI */
