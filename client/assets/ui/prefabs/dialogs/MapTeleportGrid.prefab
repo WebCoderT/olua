@@ -192,10 +192,6 @@
     },
     "_enabled": true,
     "_id": "",
-    "cellPrefab": {
-      "__uuid__": "b2a3ef2b-b06c-442c-ada5-fa8eedff2c05",
-      "__expectedType__": "cc.Prefab"
-    },
     "__prefab": {
       "__id__": 13
     }

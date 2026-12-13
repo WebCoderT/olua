@@ -1688,6 +1688,10 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     this.syncAoiRoom(roomId);
     // 一次回调 = 一帧全量（world 帧是事件驱动的，重生 / 代际变化才发，不在固定节拍上）
     this.statsRun("world", 1, () => {
+      // 掉落是「区 + 图」级的世界实体，生命周期只由 expireAt 决定、与怪物刷新解耦。
+      // 这里必须带上全量快照：客户端 onWorld 收到帧会先 reset 再按 drops 重建，
+      // 帧里没有 drops 就会把地上没捡的东西清空（看起来像被刷新清掉，服务端其实还在）。
+      const drops = this.drops.snapshotOf(splitRoomKey(roomId).zoneId, snapshot.mapId);
       const groups = new Map<string | null, string[]>();
       for (const accountId of this.world.viewersOf(roomId)) {
         const socket = this.connections.get(accountId);
@@ -1709,7 +1713,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
             monsters.map((monster) => monsterEntityOf(monster.instanceId)),
           );
         }
-        const frame: RealtimeWorldMessage = { type: "world", data: monsters === full.monsters ? full : { ...full, monsters } };
+        const data = monsters === full.monsters ? full : { ...full, monsters };
+        const frame: RealtimeWorldMessage = { type: "world", data: { ...data, drops } };
         this.sendToViewers(accountIds, frame);
       }
     });

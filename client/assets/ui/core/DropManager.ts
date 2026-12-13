@@ -159,13 +159,24 @@ export default class DropManager {
    *
    * 换图与断线重连都走这里：**先清再按快照重建** —— 旧图的东西不能跟着进新图，
    * 重连后也不能留下「地上有、其实服务端早就没了」的幽灵节点。
-   * @param drops 快照里的掉落物（可能为空数组或字段缺失）
+   *
+   * `drops` 字段缺失（undefined）与空数组（[]）是两回事：空数组是「这张图地上确实没有」
+   * 的权威快照，必须清屏；字段缺失只是这帧没带掉落权威（旧版本服务端的 world 广播），
+   * 此时清屏会把地上没捡的东西误清掉 —— 服务端实体还在（只按 expireAt 过期），
+   * 表现上却像「怪一刷新，掉落全没了」。所以缺字段时只同步图号，不 reset。
+   * 换图（mapId 变了）仍要清屏：旧图节点不能跟到新图。
+   * @param drops 快照里的掉落物（空数组 = 地面为空；undefined = 字段缺失）
    * @param mapId 这张图的 id（之后 `dropSpawn` 只认它）
    */
   static applySnapshot(drops: DropSnapshot[] | undefined, mapId: string): void {
+    if (drops === undefined) {
+      if (this.currentMapId && this.currentMapId !== mapId) this.reset();
+      this.currentMapId = mapId;
+      return;
+    }
     this.reset();
     this.currentMapId = mapId;
-    if (!drops || drops.length === 0) return;
+    if (drops.length === 0) return;
     // 这里**不响**掉落音：进图 / 重连看到的是「本来就躺在地上」的东西，没人在这一刻掉落。
     // 掉落音只跟 `dropSpawn`（真的刚掉下来）走。
     drops.forEach((snapshot) => this.spawnOne(snapshot));

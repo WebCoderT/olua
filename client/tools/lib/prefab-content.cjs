@@ -419,9 +419,9 @@ function buttonPropsOf(objs, idOrNode) {
  * 与 #1689 的「只放一枚样板行」不冲突：这些节点**就是运行时在用的那一份**
  * （`MapTeleportBody.render` 只改文案与 `active`，不重建节点），不是隐藏的示意副本。
  *
- * #1791 起标题与格子是**共用 prefab 的实例**（`titlePrefab` / `cellPrefab`），网格因为要当
- * 格子的父容器只能是**普通节点**（实例的占位节点没有 `_children`）—— 它由
- * `lib/map-teleport-parts.cjs` 的 `addMapGrid()` 与 `gridPrefab` 同一份构造生成，本文件两侧都核。
+ * #1791 起标题与格子是**共用 prefab 的实例**（`titlePrefab` / `cellPrefab`）；网格也是共用
+ * prefab 的实例，格子全量静态挂在它下面。本文件按快照核分组与格子是否齐全，
+ * 运行时不再用模板 prefab 补任何 UI。
  *
  * 登记在这里的容器不走 `scrollContentErrors` 的「最多一枚」规则，改走本文件的分组结构校验。
  */
@@ -434,7 +434,7 @@ const GROUPED_CONTENTS = [
     cellPrefix: "map_cell_",
     /** 服务端地图类型码（`MAP_TYPE_GROUPS` 的顺序，这里只做集合校验） */
     types: MAP_GROUPS.map((group) => group.type),
-    /** 三件内容件的 prefab：标题 / 格子摆实例，网格那份给运行时兜底实例化 */
+    /** 三件内容件的 prefab：只用于静态审计同源校验，运行时不实例化 */
     titlePrefab: "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab",
     gridPrefab: "ui/prefabs/dialogs/MapTeleportGrid.prefab",
     cellPrefab: "ui/prefabs/dialogs/MapTeleportCell.prefab",
@@ -624,14 +624,15 @@ function groupedContentErrors(objs, spec) {
   }
 
   // 网格那份 prefab 与弹窗里的网格节点是同一份构造 —— 参数漂了就是两侧不一致
-  // 网格那份 prefab 本身就是格子容器：GRID Layout + 格子模板引用（#1793 起弹窗里不再有一份）
+  // 网格那份 prefab 本身就是格子容器：GRID Layout；格子全量静态烘在弹窗里，
+  // 根组件不再持 cellPrefab（禁止运行时补 UI）。
   const gridLayout = (gridRoot?._components ?? []).map((ref) => gridObjs[ref.__id__]).find((comp) => comp?.__type__ === "cc.Layout");
   if (!gridLayout || gridLayout._layoutType !== 3) {
     errors.push(`${gridName} 的根节点不是 GRID Layout`);
   }
   const gridComps = (gridRoot?._components ?? []).map((ref) => gridObjs[ref.__id__]);
-  if (!gridComps.some((comp) => comp && typeof comp.cellPrefab === "object" && comp.cellPrefab?.__uuid__ === cellUuid)) {
-    errors.push(`${gridName} 的根组件没绑 cellPrefab（= ${cellName}）—— 运行时补不出超出预置数量的格子`);
+  if (gridComps.some((comp) => comp && "cellPrefab" in comp)) {
+    errors.push(`${gridName} 的根组件还绑着 cellPrefab —— 静态 prefab 口径下不允许运行时补格子`);
   }
   const sampleNode = (gridRoot?._children ?? []).map((ref) => gridObjs[ref.__id__]).find((n) => n?._name === MAP_TELEPORT_SAMPLE);
   if (!sampleNode) {
