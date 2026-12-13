@@ -96,14 +96,14 @@ export const mapEntryRailPrefab = {
  * 活动入口条 prefab 的运行时契约（#1958 拆自 SmallMap.prefab；#2161 单砖拆成 ActEntryButton）
  *
  * 静态骨架固化在 `ui/prefabs/hud/ActStrip.prefab`，作为**独立 HUD 实例**挂 Game.scene：
- * 三颗 `ActEntryButton` 实例（图标位 + 红点，**只有图标没有文字**），图由编辑器里给实例换。
- * 运行时（`ActivityStrip`）只接线：第一砖开抽奖弹窗、其余砖弹「暂未开放」、红点显隐。
+ * 四颗 `ActEntryButton` 实例（图标位 + 红点，**只有图标没有文字**），图由编辑器里给实例换。
+ * 运行时（`ActivityStrip`）只接线：抽奖那颗开 LotteryDialog，其余三颗点了不做任何事。
  */
 export const actStripPrefab = {
   /** prefab 里的固定节点路径（相对根逐段匹配不递归，#1357 口径；改名要同步这里） */
   nodes: {
-    /** 三颗活动砖（顺序与 prefab ActStrip 的三砖一致；index 0 = 幸运抽奖） */
-    tiles: ["ActLottery", "ActBoss", "ActGuild"],
+    /** 开抽奖弹窗的那颗（四颗里最右的「幸运抽奖」；其余三颗是占位，代码不接线） */
+    lotteryTile: "ActLottery",
     /** 幸运抽奖红点（在母版 ActEntryButton 里叫 ActEntryDot，默认隐藏；由 setLotteryDot 点亮） */
     lotteryDot: "ActLottery/ActEntryDot",
   },
