@@ -78,7 +78,10 @@ export default class TabItem extends Component {
   private lastHeight = 0;
 
   protected onLoad() {
-    // 有静态底图就不挂 Graphics（一个节点只能有一个 UIRenderer，#2165）
+    // 有静态底图就不挂 Graphics（一个节点只能有一个 UIRenderer，#2165）。
+    // 字段兜底：编辑器里 prefab 若还是旧缓存（反序列化不到 backgroundSprite），
+    // 只要节点上有 Sprite 就认作图片底，避免 addComponent(Graphics) 与 Sprite 冲突。
+    if (!this.backgroundSprite) this.backgroundSprite = this.node.getComponent(Sprite);
     if (!this.backgroundSprite && !this.node.getComponent(Graphics)) this.node.addComponent(Graphics);
     this.repaint();
   }
