@@ -190,18 +190,6 @@ export const PARTY_EXP_MATE_SHARE_DEFAULT = 0.5;
 export const PARTY_EXP_SHARE_DISTANCE_DEFAULT = 800;
 
 /**
- * 组队的最低等级（默认 10；可用 `PARTY_MIN_LEVEL` 覆盖）
- *
- * **这也是客户端底部导航「组队」入口的解锁等级**（`client/assets/configs/bottomNav.ts`
- * 里 `group.openLevel`）—— 两处必须相等，`tools/audit-party-level.cjs` 盯着。
- *
- * 为什么服务端要管这件事：门槛只写在客户端等于没有。玩家可以改包邀请一个 1 级小号，
- * 对方收到邀请却**打不开面板**（客户端会拦「组队功能需要在10级后开放」），邀请永远悬空，
- * 两边都不知道发生了什么。真正能拦住的是这里。
- */
-export const PARTY_MIN_LEVEL_DEFAULT = 10;
-
-/**
  * 队长离线接管阈值（默认 5 分钟；可用 `PARTY_LEADER_OFFLINE_MS` 覆盖，#875）
  *
  * 队长掉线不回来时，队伍不能永远卡在「只有队长能踢人 / 解散」的状态。5 分钟是

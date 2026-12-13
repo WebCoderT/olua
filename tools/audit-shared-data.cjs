@@ -18,8 +18,9 @@
  *   2. **不许把枚举抄进业务代码**：把 `["1","2","3","4"]` 或 `"1": "战士"` 这类东西写进
  *      页面 / DTO / 配置表，是「第二份数据」最常见的复活方式（#122 就是这么来的）。
  *      判据要精确（只认那几组已知键），宁可漏也不许误报 —— 误报的守卫活不过一个季度。
- *   3. **跨端常量**：实时通道关闭码（#111）与组队等级门槛（#497）两端各有一份，
- *      对不上不会报错，只会让行为悄悄变错（把 4000 当成普通掉线去抢连 = 两个客户端互相踢）。
+ *   3. **跨端常量**：实时通道关闭码（#111）两端各有一份，对不上不会报错，
+ *      只会让行为悄悄变错（把 4000 当成普通掉线去抢连 = 两个客户端互相踢）。
+ *      组队等级门槛（#497）已按用户口径取消，这里是**反向守卫**：两端都不许再长回来。
  *
  * 不查什么：库里的配置是否完整（那由管理端导出/导入与运营自查负责）；
  * 客户端 configs 自身的完整性（那是 `audit-equip-align-catalog` 与客户端单测的活）。
@@ -64,6 +65,7 @@ const CLIENT_TYPES = {
 };
 const SERVER_CONFIG = path.join(SERVER_SRC, "config", "configuration.ts");
 const SOCIAL_CONSTANTS = path.join(SERVER_SRC, "common", "constants", "social.ts");
+const PARTY_SERVICE = path.join(SERVER_SRC, "modules", "party", "party.service.ts");
 const CLIENT_NAV = path.join(ASSETS, "configs", "bottomNav.ts");
 const REALTIME_PROTOCOL = path.join(SERVER_SRC, "modules", "realtime", "realtime.protocol.ts");
 const CLIENT_API_CODES = path.join(ASSETS, "ui", "utils", "net", "ApiCodes.ts");
@@ -303,38 +305,35 @@ function checkRealtimeClose() {
   }
 }
 
-/** 组队等级门槛：服务端常量与客户端「组队」入口的 openLevel 必须相等 */
-function checkPartyMinLevel() {
+/**
+ * 组队不分等级（#497 作废，用户口径：功能没有等级限制）
+ *
+ * 早先这里核对「服务端 PARTY_MIN_LEVEL_DEFAULT ↔ 客户端组队入口 openLevel 相等」。
+ * 现在两端都拆掉了：客户端底栏不再有 openLevel，服务端 invite 不再有 minLevel 判定。
+ * 这条守点反过来守 —— 任何一端把等级门槛长回来都算回潮：
+ *   - 客户端 `configs/bottomNav.ts` 不许出现 openLevel
+ *   - 服务端不许再有 PARTY_MIN_LEVEL_DEFAULT / partyMinLevel / minLevel()
+ *
+ * 为什么盯服务端：门槛只删客户端等于没删，改包的低级号照样能邀请、而服务端还在拒，
+ * 两边说法不一致比两边都拦更难查。
+ */
+function checkPartyNoLevelGate() {
+  const navSrc = read(CLIENT_NAV, "configs/bottomNav.ts");
+  if (/openLevel\s*:/.test(navSrc)) {
+    fail("configs/bottomNav.ts 又出现了 openLevel —— 底栏入口不做等级门槛，功能一视同仁开放");
+  }
   const social = read(SOCIAL_CONSTANTS, "common/constants/social.ts");
-  const serverMatch = /export const PARTY_MIN_LEVEL_DEFAULT\s*=\s*(\d+)\s*;/.exec(social);
-  if (!serverMatch) {
-    fail("找不到 PARTY_MIN_LEVEL_DEFAULT（common/constants/social.ts）—— 组队门槛的唯一来源没了");
-    return;
+  if (/PARTY_MIN_LEVEL_DEFAULT/.test(social)) {
+    fail("common/constants/social.ts 又出现了 PARTY_MIN_LEVEL_DEFAULT —— 组队已不分等级");
   }
-  const groupLine = read(CLIENT_NAV, "configs/bottomNav.ts")
-    .split("\n")
-    .find((line) => line.includes('key: "group"'));
-  const clientMatch = groupLine && /openLevel:\s*(\d+)/.exec(groupLine);
-  if (!clientMatch) {
-    fail('找不到组队入口的 openLevel（configs/bottomNav.ts 里 key: "group" 那一行）');
-    return;
+  const config = read(SERVER_CONFIG, "config/configuration.ts");
+  if (/partyMinLevel/.test(config)) {
+    fail("config/configuration.ts 又出现了 partyMinLevel —— 组队已不分等级，配置项应一并下线");
   }
-  const server = Number(serverMatch[1]);
-  const client = Number(clientMatch[1]);
-  if (server !== client) {
-    fail(
-      "组队等级门槛两端不一致（#497）：\n" +
-        `  服务端 PARTY_MIN_LEVEL_DEFAULT = ${server}\n` +
-        `  客户端 bottomNav「组队」openLevel = ${client}\n` +
-        "  客户端高了，服务端放行的邀请对方打不开面板；客户端低了，玩家能进却一律被拒。",
-    );
-  }
-  const configurable =
-    /partyMinLevel:\s*Number\(\s*process\.env\.PARTY_MIN_LEVEL\s*\?\?\s*PARTY_MIN_LEVEL_DEFAULT\s*\)/.test(
-      read(SERVER_CONFIG, "config/configuration.ts"),
-    );
-  if (!configurable) {
-    fail("configuration.ts 的 partyMinLevel 默认值必须引用 PARTY_MIN_LEVEL_DEFAULT（不许再写一份字面量）");
+  const party = read(PARTY_SERVICE, "modules/party/party.service.ts");
+  // 只认真实调用/取值：注释里提「已下线的 PARTY_LEVEL_TOO_LOW」是说明，不该算回潮
+  if (/\bthis\.minLevel\s*\(\s*\)/.test(party) || /BizCode\.PARTY_LEVEL_TOO_LOW/.test(party)) {
+    fail("modules/party/party.service.ts 又在按等级拦组队 —— 邀请 / 入队都不许看 level");
   }
 }
 
@@ -512,13 +511,14 @@ console.log("检查数据权威与跨端约定…");
 checkEnums();
 checkNoCopies();
 checkRealtimeClose();
-checkPartyMinLevel();
+checkPartyNoLevelGate();
 checkRoleDefaultGeometry();
 checkAnimationPreview();
 
 if (problems.length === 0) {
   console.log(
-    "✓ 枚举与客户端逐值一致、业务代码里没有第二份枚举、跨端常量（关闭码 / 组队门槛）对齐、" +
+    "✓ 枚举与客户端逐值一致、业务代码里没有第二份枚举、跨端常量（关闭码）对齐、" +
+      "组队两端都不再有等级门槛、" +
       "裸模出厂几何（role.ts ↔ 对齐清单）一致且预览读的是库里值、" +
       "动画资源预览统一走帧动画（称号 / 战魂走 atlas 网格，不许退回下拉）且只有一份 plist 解析",
   );

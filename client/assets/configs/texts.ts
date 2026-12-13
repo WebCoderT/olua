@@ -341,6 +341,10 @@ export const uiTexts = {
   role_orb_mp_caption: "法力",
 
   //#region 浮动提示：自动战斗与寻路
+  /** 底部挂机按钮的文案（用户口径 2026-12-13：状态只由文字体现，不再换边框 / 外圈 / 图标色） */
+  auto_fight_button_idle: "挂机",
+  /** 挂机进行中的按钮文案 */
+  auto_fight_button_on: "挂机中",
   /** 自动战斗状态提示（挂机开启期间跟随主角常显） */
   auto_battle_status_attack: "自动战斗中",
   /** 自动寻路状态提示（自动战斗走位期间跟随主角常显） */
@@ -405,13 +409,12 @@ export const uiTexts = {
   //#region 浮动提示：活动与功能解锁
   /** 泡点活动开启 */
   activity_started_tip: "泡点活动已开启，尽情享受吧～",
-  /** 功能未解锁（{feature} 功能 · {level} 级开放） */
-  feature_locked_tip: "{feature}功能需要在{level}级后开放",
   /**
    * 入口已放出但功能还没做（{feature} = 入口名）
    *
-   * 与上一条要分开：`feature_locked_tip` 是「等级不够、练级就能用」，
-   * 这条是「还没做」。两者混用会让玩家以为练级能解锁一个根本不存在的功能（#485）
+   * 别和「等级不够」混用：以前底栏按 openLevel 拦人时有 `feature_locked_tip`
+   * （「{feature}功能需要在{level}级后开放」），功能取消等级限制后一并删除了。
+   * 把「还没做」说成「练级能解锁」，会让玩家以为练级能开一个根本不存在的功能（#485）
    */
   feature_coming_soon: "{feature}功能正在开发中",
 

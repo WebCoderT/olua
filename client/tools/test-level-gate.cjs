@@ -12,8 +12,9 @@
  *    脏值（缺键 / 0 / 负 / NaN / 字符串 / 小数 / totalLevel 比 level 小）逐项回落；
  * 2. **本 bug 的复现与修复**：同一份合成区间（1000~1999）下，当前等级判定会拦、累计判定会放；
  *    再验「1~999 在转生角色上必须判不通过」（服务端口径，客户端不许提前放行去撞 20025）；
- * 3. **接线**：升级卷轴区间 / 装备穿戴 / 进图 / 商城等级锁 / 底栏解锁 / 传送弹窗 /
- *    世界地图七处都走 `judgeLevelOf`，不得残留 `> role.level` 或 `findOnlineRole()?.level`；
+ * 3. **接线**：升级卷轴区间 / 装备穿戴 / 进图 / 商城等级锁 / 传送弹窗 / 世界地图都走
+ *    `judgeLevelOf`，不得残留 `> role.level` 或 `findOnlineRole()?.level`；
+ *    （底栏入口不分等级，已不在这张表里）
  *    卷轴回执与权威帧把 `totalLevel` 抄回本地（否则击杀升级后错位）；
  * 4. **服务端同源**：`roleUpdate` 帧带 `totalLevel`（`totalLevelOf`），协议类型可选字段；
  *    20025 文案对转生角色同时报累计与当前（玩家按面板「3转300级」才对得上数）；
@@ -147,7 +148,7 @@ try {
     "同一份数据、两个口径结论相反（守点可区分）",
   );
 
-  console.log("— 三、接线（源码关系，七处门槛 + 两处回填）—");
+  console.log("— 三、接线（源码关系，各门槛 + 两处回填）—");
   const bagSrc = readClient("assets/ui/core/storage/bag-service.ts");
   const helperSrc = readClient("assets/ui/core/GameHelper.ts");
   const mallSrc = readClient("assets/ui/components/dialogs/MallDialog.ts");
@@ -174,10 +175,9 @@ try {
   check(/judgeLevelOf\(StorageManager\.findOnlineRole\(\)\)/.test(mallSrc), "商城等级锁比累计等级");
   check(!/\?\.level \?\? 0/.test(mallSrc), "商城不再读 role.level（旧写法已移除）");
 
-  // 5) 底栏功能解锁（构造 + 刷新两处）
-  const navHits = navSrc.match(/openLevel > judgeLevelOf\(role\)/g) ?? [];
-  check(navHits.length === 2, "底栏解锁的两处（构造 / refreshLock）都比累计等级", `命中 ${navHits.length} 处`);
-  check(!/openLevel > role\.level/.test(navSrc), "底栏不再比 role.level");
+  // 5) 底栏入口不做等级门槛（用户口径：功能没有等级限制、按钮不置灰）
+  check(!/openLevel/.test(navSrc), "底栏按钮不再有 openLevel 等级门槛");
+  check(!/judgeLevelOf/.test(navSrc), "底栏按钮不再依赖等级判定");
 
   // 6) 传送弹窗（#2103）：门槛按累计等级，角色未知才退回 0
   check(/import \{ judgeLevelOf \} from "\.\.\/\.\.\/core\/level-gate"/.test(teleportSrc), "传送弹窗引入 judgeLevelOf");
@@ -236,7 +236,7 @@ try {
   check(!/judgeLevelOf\(role\)/.test(worldLegacy), "反证：世界地图换回当前等级会被 openedRoleLevel 判据判红");
 
   if (failures === 0) {
-    console.log("\nPASS：等级门槛一律按累计等级判（口径 / 复现修复 / 七处接线 / 服务端同源 / 反证）全部通过。");
+    console.log("\nPASS：等级门槛一律按累计等级判（口径 / 复现修复 / 接线 / 服务端同源 / 反证）全部通过。");
   } else {
     console.log(`\n失败 ${failures} 条`);
     process.exitCode = 1;

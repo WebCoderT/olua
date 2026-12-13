@@ -78,7 +78,6 @@ const LIB_DRAWERS = new Set([
   // —— HUD View 自绘组件（#1933 期 2a）：gen-hud-*-prefabs 烘的 prefab 上的 View，
   // 按自身数据 / 槽位尺寸画自己那一份，样式参数全来自 configs —— 口径同 RelationLabel / RatioBar。
   // 状态色是数据：锁定/可用、开/关（同 #1620「关系色是数据」）
-  "client/assets/ui/components/hud/BottomNavButtonView.ts",
   "client/assets/ui/components/hud/AutoFightButtonView.ts",
   "client/assets/ui/components/hud/AutoBattleTipView.ts",
   // 按槽位尺寸画自己：入口按钮矢量底（Sprite/Graphics 互斥的落格）、渐隐分隔线、进度条 / 球体填充
