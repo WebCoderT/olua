@@ -88,6 +88,8 @@ interface BagDragState {
  * 只挂 END 的话，物品永远拖不动：松回原格才产生 END，而那是原地点回原地。
  */
 export default class BagGridView extends Node {
+  /** `BagDialog.prefab` 里的静态网格宿主（`bag_grid_slot`）；格子/行都是它的子节点 */
+  private host: Node;
   /** 格子节点（[行][列]） */
   private cells: Node[][] = [];
   /**
@@ -120,14 +122,16 @@ export default class BagGridView extends Node {
   /** 本次按压是不是鼠标右键（touch 通道看不出按键；右键按住只做穿戴，不该拖动物品） */
   private rightPress = false;
 
-  constructor(onCellAction: BagCellHandler, dropArea: BagDropArea) {
+  constructor(onCellAction: BagCellHandler, dropArea: BagDropArea, host: Node) {
     super(bagGridLayout.name);
     this.handleCellAction = onCellAction;
     this.dropArea = dropArea;
-    // 网格几何见 configs/hudLayout.bagGridLayout（行容器尺寸与格子尺寸决定行列数）
-    GameUiHelper.applyColumnStyle(this, bagGridLayout.rowSpacing, bagGridLayout.position, bagGridLayout.size);
-    // 行与格子由零件工厂生成（行容器为格子的 flex row）
-    this.cells = GameUiHelper.createRoleBagCellRow(this);
+    this.host = host;
+    // 格子已全量烘进 BagDialog.prefab 的 bag_grid_slot（行/列 Layout 也在 prefab 上）：
+    // 这里按固定名字从**宿主**取回复用，**禁止运行时生成**。
+    // 注意不能从 `this` 取 —— new 出来的网格节点此刻还没挂到宿主下，它的 children 是空的。
+    // 动态生成会丢掉编辑器里替换的 Sprite 图片底，并触发 Graphics/Sprite 组件冲突。
+    this.cells = GameUiHelper.collectStaticBagCells(host);
     // 渲染签名与格子同形，初始全空（第一次 refresh 全量铺）
     this.rendered = this.cells.map((row) => row.map(() => null));
     // 网格内的触摸不外传（否则一拖物品，整个弹窗也跟着拖）
@@ -259,10 +263,12 @@ export default class BagGridView extends Node {
    * 于是「网格区域内怎么按都不牵连弹窗」，而「按住物品拖动的是物品」照旧成立。
    */
   private setupTouchOwnership() {
-    this.on(Node.EventType.TOUCH_START, this.stopTouchBubble, this);
-    this.on(Node.EventType.TOUCH_MOVE, this.stopTouchBubble, this);
-    this.on(Node.EventType.TOUCH_END, this.stopTouchBubble, this);
-    this.on(Node.EventType.TOUCH_CANCEL, this.stopTouchBubble, this);
+    // 事件从格子往上冒泡经过宿主 bag_grid_slot；本网格节点只是挂在宿主下的空壳，
+    // 注册在宿主上才能拦住「拖物品把整个弹窗拖走」。
+    this.host.on(Node.EventType.TOUCH_START, this.stopTouchBubble, this);
+    this.host.on(Node.EventType.TOUCH_MOVE, this.stopTouchBubble, this);
+    this.host.on(Node.EventType.TOUCH_END, this.stopTouchBubble, this);
+    this.host.on(Node.EventType.TOUCH_CANCEL, this.stopTouchBubble, this);
   }
 
   /** 停住这次触摸的冒泡（不再传给弹窗背景的拖动，见 setupTouchOwnership 的说明） */
@@ -390,13 +396,16 @@ export default class BagGridView extends Node {
     const sourceCell = this.cells[drag.from.row]?.[drag.from.col];
     drag.sourceGood = sourceCell?.children.find((child) => !!child.getComponent(Sprite)) ?? null;
     GameUiHelper.setNodeOpacity(drag.sourceGood, bagGridLayout.drag.sourceOpacity);
-    // 幽灵与高亮挂在弹窗（网格的父节点）下、排在弹窗原有子节点之后 → 画在最上层
-    if (!this.parent || !isValid(this.parent)) return;
+    // 幽灵与高亮挂在宿主的父节点（弹窗 body）下、排在原有子节点之后 → 画在最上层。
+    // BagGridView 自身不入场景（宿主有 Layout，多挂一个空节点会被排成第 7 行），
+    // 所以这里取宿主的 parent，而不是 this.parent。
+    const layer = this.host.parent;
+    if (!layer || !isValid(layer)) return;
     drag.ghost = GameUiHelper.createBagDragGhost(drag.icon);
     drag.highlight = GameUiHelper.createBagDragHighlight();
     drag.highlight.active = false;
-    this.parent.addChild(drag.ghost);
-    this.parent.addChild(drag.highlight);
+    layer.addChild(drag.ghost);
+    layer.addChild(drag.highlight);
   }
 
   /** 拖动中：幽灵跟随指针，落点高亮摆到指针下的格子上 */

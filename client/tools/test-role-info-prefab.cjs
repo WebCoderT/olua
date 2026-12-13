@@ -18,7 +18,7 @@
 const fs = require("fs");
 const path = require("path");
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
-const { expandInstances, isInstanceOf, overrideValue } = require("./lib/prefab-instance-assert.cjs");
+const { expandInstances, isInstanceOf, isToneButtonInstance, overrideValue } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -218,10 +218,10 @@ check(
 );
 check("role_alloc_divider 是 Divider 实例", isInstanceOf(rawObjs, objs.indexOf(byName("role_alloc_divider")), "Divider"));
 const reset = byName("role_alloc_reset");
-check("洗点键是 ToneButton 实例", isInstanceOf(rawObjs, objs.indexOf(reset), "ToneButton"));
+check("洗点键是档位按钮实例", isToneButtonInstance(rawObjs, objs.indexOf(reset)));
 // ToneButton 的组件级 override：propertyPath 单段 + TargetInfo.localID 带 `/` 前缀（组件寻址约定）
 const toneOverrides = rawObjs.filter((o) => o?.__type__ === "CCPropertyOverrideInfo" && o.propertyPath?.length === 1 && o.value !== undefined);
-check("洗点键 tone = danger", toneOverrides.some((o) => o.propertyPath[0] === "tone" && o.value === "danger"));
+check("洗点键无 tone override（统一 PrimaryButton，外观由 prefab 源写死）", !toneOverrides.some((o) => o.propertyPath[0] === "tone"));
 check("洗点键 text = 洗 点", toneOverrides.some((o) => o.propertyPath[0] === "text" && o.value === "洗 点"));
 const bodyHosts = nodes.filter((n) => compsOf(n).some((c) => c.__type__ === bodyType));
 check("RoleInfoBody 挂在根节点上", bodyHosts.length === 1 && bodyHosts[0]._name === "RoleInfoDialog");

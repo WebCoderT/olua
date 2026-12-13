@@ -4,7 +4,7 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import ToneButton from "../common/ToneButton";
 import AutoRecycleBody from "./AutoRecycleBody";
 import BaseDialog from "./dialog-kit";
-import CheckRow from "../panel/CheckRow";
+import CheckRow, { appendCheckGrid } from "../panel/CheckRow";
 import { summarizeBagRecycleBySelection, type BagRecycleSelection } from "../../../configs/items";
 import {
   equipmentBySlot,
@@ -22,15 +22,15 @@ import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
  * 静态件（说明行 / 清单滚动区 / 一键回收键）已全部烘进 `AutoRecycleDialog.prefab`
  * （几何真相在 gen-grid-dialog-prefabs.cjs 的快照常量），这里只剩三类运行时值：
  * - openFrame 外壳三样 + 两步确认超时（行为数值）；
- * - 清单几何：部位勾选行由 `CheckRow` 运行时生成（单列），宽 / 行高照旧；
+ * - 清单几何：部位勾选行由 `CheckRow` 运行时生成（一行三列），宽 / 行高照旧；
  * - 底部「自动回收」开关：运行时 CheckRow（不进 prefab），几何也在这里。
  */
 const AUTO_RECYCLE_FRAME = {
   name: "auto_recycle_dialog",
   title: getText("auto_recycle_title"),
   size: new Size(520, 460),
-  /** 部位勾选清单（内容宽 = width − padding×2；单列一行一个部位，勾选即回收该部位全部等级；滚动区四边留 padding 防首行贴裁剪线） */
-  list: { width: 478, padding: 3, rowHeight: 26, fontSize: T.fontSize.f12, color: T.text[1] },
+  /** 部位勾选清单（内容宽 = width − padding×2；一行三列，勾选即回收该部位全部等级；滚动区四边留 padding 防首行贴裁剪线） */
+  list: { width: 478, padding: 3, columns: 3, columnGap: 6, rowHeight: 26, fontSize: T.fontSize.f12, color: T.text[1] },
   /** 「自动回收」开关：开启后背包满时一次性回收勾选的装备（按钮在左、开关在右） */
   toggle: { name: "auto_recycle_toggle_row", position: new Vec2(120, -207), width: 140, height: 36, fontSize: T.fontSize.f12, color: T.text[1] },
   /** 「一键回收」两步确认超时（毫秒） */
@@ -41,7 +41,7 @@ const AUTO_RECYCLE_FRAME = {
  * 自动回收弹窗（#1289 重做；#2139 起只按部位勾选，不再输入等级）
  *
  * 勾选结构（用户拍板）：
- * · 清单**只列装备部位**，一行一个勾选（鞋子 / 武器 / 衣服……按管理端槽位排序）；
+ * · 清单**只列装备部位**，一行三列勾选（鞋子 / 武器 / 衣服……按管理端槽位排序）；
  * · 勾了某部位 = 该部位**所有等级**的装备都参与回收（一键回收 / 自动回收同一份勾选）；
  * · **只有装备**：药品 / 升级卷轴等非装备物品不进清单 —— 不能勾选不该回收的东西；
  * · 没有装备数据的部位不出现（勾了也没东西可回收，列出来只会让人困惑）。
@@ -145,23 +145,25 @@ export default class AutoRecycleDialog extends BaseDialog {
     const slots = Array.from(equipmentSlotOrder.keys())
       .sort((a, b) => (equipmentSlotOrder.get(a) ?? 0) - (equipmentSlotOrder.get(b) ?? 0))
       .filter((slot) => (equipmentBySlot.get(slot as EQUIPMENT_TYPE)?.size ?? 0) > 0);
-    const width = AUTO_RECYCLE_FRAME.list.width - AUTO_RECYCLE_FRAME.list.padding * 2;
-    for (const slot of slots) {
-      const slotLabel = equipmentSlots.get(slot as EQUIPMENT_TYPE)?.label ?? slot;
-      const row = new CheckRow(
-        `${AutoRecycleDialog.ROW_PREFIX}${slot}`,
-        slotLabel,
-        selection.slots.indexOf(slot) !== -1,
-        {
-          width,
-          height: AUTO_RECYCLE_FRAME.list.rowHeight,
-          fontSize: AUTO_RECYCLE_FRAME.list.fontSize,
-          color: AUTO_RECYCLE_FRAME.list.color,
-        },
-        () => this.persist(roleId, this.currentSelection()),
-      );
-      content.addChild(row);
-    }
+    // 一行三列（与自动使用弹窗同款）：部位一多，单列要滚很久；勾选行本身仍是整行可点的 CheckRow
+    appendCheckGrid(content, {
+      namePrefix: AutoRecycleDialog.ROW_PREFIX,
+      rowPrefix: "auto_recycle_part_grid",
+      items: slots.map((slot) => ({
+        key: slot,
+        text: equipmentSlots.get(slot as EQUIPMENT_TYPE)?.label ?? slot,
+        checked: selection.slots.indexOf(slot) !== -1,
+      })),
+      spec: {
+        width: AUTO_RECYCLE_FRAME.list.width - AUTO_RECYCLE_FRAME.list.padding * 2,
+        columns: AUTO_RECYCLE_FRAME.list.columns,
+        columnGap: AUTO_RECYCLE_FRAME.list.columnGap,
+        rowHeight: AUTO_RECYCLE_FRAME.list.rowHeight,
+        fontSize: AUTO_RECYCLE_FRAME.list.fontSize,
+        color: AUTO_RECYCLE_FRAME.list.color,
+      },
+      onToggle: () => this.persist(roleId, this.currentSelection()),
+    });
   }
 
   /**

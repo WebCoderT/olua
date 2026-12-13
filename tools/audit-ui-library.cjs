@@ -71,7 +71,7 @@ const listAssets = (dir, ext) => {
 const listPrefabs = (dir) => listAssets(dir, ".prefab");
 
 // ── 0. 前置：三样东西必须都在，否则下面的断言会「因为什么都不存在而全绿」 ──
-for (const rel of ["ui/prefabs/lib/TabBar.prefab", "ui/prefabs/lib/TabItem.prefab", "ui/prefabs/lib/ToneButton.prefab"]) {
+for (const rel of ["ui/prefabs/lib/TabBar.prefab", "ui/prefabs/lib/TabItem.prefab", "ui/prefabs/lib/PrimaryButton.prefab"]) {
   if (!fs.existsSync(path.join(ASSETS, rel))) errors.push(`${rel} 不在库里 —— 路径变了就同步本守点，别静默跳过`);
 }
 const tabItemType = compressUuid(metaOf(path.join(ASSETS, "ui/components/dialogs/TabItem.ts")).uuid);
@@ -122,7 +122,10 @@ for (const file of [...listPrefabs(ASSETS), ...listAssets(ASSETS, ".scene")]) {
     if (text.includes(uuid)) referenced.add(name);
   }
 }
+// 唯一按钮，免受「无引用」误判；前置检查已保证它存在。
+const TONE_BUTTON_KIT = new Set(["PrimaryButton"]);
 for (const file of libFiles) {
+  if (TONE_BUTTON_KIT.has(file.replace(/\.prefab$/, ""))) continue;
   if (!referenced.has(file)) errors.push(`ui/prefabs/lib/${file} 没有任何 prefab / 场景引用 —— 要么接上调用点，要么删掉`);
 }
 
@@ -138,7 +141,7 @@ for (const file of libFiles) {
 // 面板底板 `VectorPlate` 有 ② 但只有 1 次 `.rect(`（内侧高光）。
 const PLATE_PAINT_ALLOW = new Set(["ui/components/common/ToneButton.ts"]);
 for (const file of listAssets(ASSETS, ".ts")) {
-  const rel = path.relative(ASSETS, file);
+  const rel = path.relative(ASSETS, file).split(path.sep).join("/"); // Windows 下统一成 "/" 才能命中白名单
   if (PLATE_PAINT_ALLOW.has(rel)) continue;
   const src = fs.readFileSync(file, "utf8");
   const rects = (src.match(/\.rect\(/g) || []).length;
@@ -182,13 +185,16 @@ for (const file of listPrefabs(ASSETS)) {
 
 // ── 反证：改动真的会被看见（守点自己也要能被证明不是恒绿） ──
 // 1b 是「不许出现」型断言，全仓零命中时会恒绿 —— 用「实际有多少份 prefab 引了库件」当活性证据
-const toneButtonUuid = metaOf(path.join(LIB, "ToneButton.prefab")).uuid;
-const toneButtonUsers = [...listPrefabs(DIALOGS), ...listPrefabs(HUD)].filter((file) => fs.readFileSync(file, "utf8").includes(toneButtonUuid)).length;
+const toneButtonUuids = [metaOf(path.join(LIB, "PrimaryButton.prefab")).uuid];
+const toneButtonUsers = [...listPrefabs(DIALOGS), ...listPrefabs(HUD)].filter((file) => {
+  const text = fs.readFileSync(file, "utf8");
+  return toneButtonUuids.some((uuid) => text.includes(uuid));
+}).length;
 const guard = [];
 guard.push(["白名单解析", TONES.includes("solidJade") && !TONES.includes("solidjade")]);
 guard.push(["TabItem 类型压缩", tabItemType.length > 5 && tabItemType !== toneButtonType]);
 guard.push(["库件引用扫描", referenced.has("TextLabel.prefab") && libFiles.length >= 5]);
-guard.push(["按钮实例扫描", toneButtonUsers >= 15, `只有 ${toneButtonUsers} 份 prefab 引了 ToneButton.prefab`]);
+guard.push(["按钮实例扫描", toneButtonUsers >= 15, `只有 ${toneButtonUsers} 份 prefab 引了 PrimaryButton`]);
 for (const [name, ok] of guard) if (!ok) errors.push(`自检失败（${name}）—— 守点本身失效了，先修它`);
 
 if (errors.length) {

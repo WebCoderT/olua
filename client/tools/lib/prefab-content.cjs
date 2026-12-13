@@ -27,8 +27,9 @@ const { isTextNode } = require("./prefab-text-assert.cjs");
 
 const ASSETS = path.resolve(__dirname, "../../assets");
 
-/** 按钮的唯一来源（#1689：弹窗不再手搓按钮，全部是这枚 prefab 的实例） */
-const TONE_BUTTON_REL = "ui/prefabs/lib/ToneButton.prefab";
+/** 按钮的唯一来源：全项目统一 PrimaryButton，档位写死在组件上，实例不再覆写 tone */
+const TONE_BUTTON_REL = "ui/prefabs/lib/PrimaryButton.prefab";
+const TONE_BUTTON_RELS = [TONE_BUTTON_REL];
 
 /** 读某个资源的 uuid（换成 lazy 免得循环 require `prefab-builder`） */
 let toneButtonUuidCache = null;
@@ -37,6 +38,27 @@ function toneButtonUuid() {
     toneButtonUuidCache = JSON.parse(fs.readFileSync(path.join(ASSETS, TONE_BUTTON_REL + ".meta"), "utf8")).uuid;
   }
   return toneButtonUuidCache;
+}
+
+/** 合法按钮 uuid 集合（目前只有 PrimaryButton 一枚） */
+let toneButtonUuidsCache = null;
+function toneButtonUuids() {
+  if (!toneButtonUuidsCache) {
+    toneButtonUuidsCache = new Set(
+      TONE_BUTTON_RELS.map((rel) => JSON.parse(fs.readFileSync(path.join(ASSETS, rel + ".meta"), "utf8")).uuid),
+    );
+  }
+  return toneButtonUuidsCache;
+}
+/** PrimaryButton 组件上写死的 tone（不再有实例 override，buttonPropsOf 从这里读） */
+let toneDefaultCache = null;
+function toneDefault() {
+  if (toneDefaultCache == null) {
+    const objs = JSON.parse(fs.readFileSync(path.join(ASSETS, TONE_BUTTON_REL), "utf8"));
+    const comp = objs.find((o) => o && typeof o.__type__ === "string" && !o.__type__.startsWith("cc.") && typeof o.tone === "string");
+    toneDefaultCache = comp?.tone ?? "primary";
+  }
+  return toneDefaultCache;
 }
 
 const LIST_ROW_REL = "ui/prefabs/lib/ListRow.prefab";
@@ -377,8 +399,10 @@ function buttonPropsOf(objs, idOrNode) {
   const node = objs[id];
   const out = { isInstance: false, name: node?._name ?? null, tone: null, fontSize: null, text: null, pos: null, size: null };
   const info = instanceInfoOf(objs, id);
-  if (!info || info.uuid !== toneButtonUuid()) return out;
+  if (!info || !toneButtonUuids().has(info.uuid)) return out;
   out.isInstance = true;
+  // 档位写死在 prefab 源上（不再有实例 override）：没有 override 时回退到源值
+  out.tone = toneDefault();
   for (const ov of overridesOf(objs, info.inst)) {
     if (ov.path === "tone") out.tone = ov.value;
     else if (ov.path === "fontSize") out.fontSize = ov.value;
@@ -624,6 +648,7 @@ module.exports = {
   LIST_ROW_COMP,
   SKILL_ROW_REL,
   TONE_BUTTON_REL,
+  TONE_BUTTON_RELS,
   CONTENT_SAMPLES,
   GROUPED_CONTENTS,
   listRowOverrides,
@@ -638,5 +663,7 @@ module.exports = {
   prefabFileIdOf,
   buttonPropsOf,
   toneButtonUuid,
+  toneButtonUuids,
+  toneDefault,
   readPrefab,
 };

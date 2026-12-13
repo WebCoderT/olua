@@ -97,7 +97,7 @@
         "__id__": 2
       },
       {
-        "__id__": 371
+        "__id__": 369
       }
     ],
     "_lpos": {
@@ -128,7 +128,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 372
+      "__id__": 370
     }
   },
   {
@@ -153,7 +153,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 381
+      "__id__": 379
     }
   },
   {
@@ -308,7 +308,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 373
+      "__id__": 371
     }
   },
   {
@@ -333,7 +333,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 382
+      "__id__": 380
     }
   },
   {
@@ -381,7 +381,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 374
+      "__id__": 372
     }
   },
   {
@@ -406,7 +406,7 @@
       "y": 1
     },
     "__prefab": {
-      "__id__": 383
+      "__id__": 381
     }
   },
   {
@@ -440,7 +440,7 @@
     "_affectedByScale": false,
     "_isAlign": false,
     "__prefab": {
-      "__id__": 384
+      "__id__": 382
     }
   },
   {
@@ -468,7 +468,7 @@
     "_inverted": false,
     "_segments": 64,
     "__prefab": {
-      "__id__": 385
+      "__id__": 383
     }
   },
   {
@@ -495,7 +495,7 @@
     "_horizontalScrollBar": null,
     "_verticalScrollBar": null,
     "__prefab": {
-      "__id__": 386
+      "__id__": 384
     }
   },
   {
@@ -714,7 +714,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 375
+      "__id__": 373
     }
   },
   {
@@ -739,7 +739,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 387
+      "__id__": 385
     }
   },
   {
@@ -1447,7 +1447,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 376
+      "__id__": 374
     }
   },
   {
@@ -1472,7 +1472,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 388
+      "__id__": 386
     }
   },
   {
@@ -1517,7 +1517,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 377
+      "__id__": 375
     }
   },
   {
@@ -1542,7 +1542,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 389
+      "__id__": 387
     }
   },
   {
@@ -1566,7 +1566,7 @@
       "a": 255
     },
     "__prefab": {
-      "__id__": 390
+      "__id__": 388
     }
   },
   {
@@ -2530,7 +2530,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 378
+      "__id__": 376
     }
   },
   {
@@ -2555,7 +2555,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 391
+      "__id__": 389
     }
   },
   {
@@ -2825,7 +2825,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 379
+      "__id__": 377
     }
   },
   {
@@ -2850,7 +2850,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 392
+      "__id__": 390
     }
   },
   {
@@ -3120,7 +3120,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 380
+      "__id__": 378
     }
   },
   {
@@ -3145,7 +3145,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 393
+      "__id__": 391
     }
   },
   {
@@ -4478,7 +4478,7 @@
         "__id__": 368
       },
       {
-        "__id__": 370
+        "__id__": 394
       }
     ],
     "removedComponents": []
@@ -4489,7 +4489,7 @@
       "__id__": 356
     },
     "asset": {
-      "__uuid__": "64e38a47-f8ec-4bde-8abb-a4040bbcb35b",
+      "__uuid__": "86f5e5ce-e290-44bb-b7c3-93cc9d33ab5c",
       "__expectedType__": "cc.Prefab"
     },
     "fileId": "xH9M/oTLce1feQeBd76ima",
@@ -4567,22 +4567,6 @@
       "__id__": 365
     },
     "propertyPath": [
-      "tone"
-    ],
-    "value": "primary"
-  },
-  {
-    "__type__": "cc.TargetInfo",
-    "localID": [
-      "/4O2QIsO5RjyTd3m0+1RSE"
-    ]
-  },
-  {
-    "__type__": "CCPropertyOverrideInfo",
-    "targetInfo": {
-      "__id__": 367
-    },
-    "propertyPath": [
       "fontSize"
     ],
     "value": 16
@@ -4596,7 +4580,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 369
+      "__id__": 367
     },
     "propertyPath": [
       "text"
@@ -4662,7 +4646,7 @@
       "__id__": 356
     },
     "__prefab": {
-      "__id__": 394
+      "__id__": 392
     }
   },
   {
@@ -4884,5 +4868,22 @@
   {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "gbeaxSI94mTT7OHA4+x9Sy"
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "Fvdst4X2cDv0rjLF52esUS",
+      "E62v5OrrFj1hln+43HCFhk"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 393
+    },
+    "propertyPath": [
+      "_string"
+    ],
+    "value": "前往商城"
   }
 ]

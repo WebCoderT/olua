@@ -324,7 +324,7 @@ try {
         // #1689：按钮是 lib/ToneButton.prefab 实例，组件与文字子件都在实例内部，有效值读 override
         const btn = buttonPropsOf(objs, buttonNode);
         check(`${rowKey} 按钮是 lib/ToneButton.prefab 实例（不许再手搓一份）`, btn.isInstance);
-        check(`${rowKey} 按钮档位 = ${rowKey === "select" ? "gold" : "danger"}`, btn.tone === (rowKey === "select" ? "gold" : "danger"), `${btn.tone}`);
+        check(`${rowKey} 按钮档位 = primary（统一 PrimaryButton）`, btn.tone === "primary", `${btn.tone}`);
         check(`${rowKey} 按钮几何 = configs.rows`, btn.pos?.x === settings.buttonX && btn.size?.w === settings.buttonWidth && btn.size?.h === settings.buttonHeight, `${btn.pos?.x} ${btn.size?.w}×${btn.size?.h}`);
         check(`${rowKey} 按钮文案 override 非空（静态件要看得见字）`, !!btn.text, `${btn.text}`);
       }
@@ -417,8 +417,8 @@ try {
       const cellLockedButton = cellParts.find((node) => node?._name === group.nodes.buttonLocked);
       const normalTone = buttonPropsOf(cellFile.objs, cellNormalButton);
       const lockedTone = buttonPropsOf(cellFile.objs, cellLockedButton);
-      check("格子常态按钮 = lib/ToneButton.prefab 实例（normal 档）", normalTone.isInstance && normalTone.tone === "normal", `${normalTone.tone}`);
-      check("格子锁定态按钮 = disabled 档（不靠代码压暗）", lockedTone.isInstance && lockedTone.tone === "disabled", `${lockedTone.tone}`);
+      check("格子常态按钮 = lib/PrimaryButton.prefab 实例（外观统一 primary）", normalTone.isInstance && normalTone.tone === "primary", `${normalTone.tone}`);
+      check("格子锁定态按钮也是 PrimaryButton 实例（靠 active 切状态，不靠档位压暗）", lockedTone.isInstance && lockedTone.tone === "primary", `${lockedTone.tone}`);
       check("按钮尺寸 = uiSize.middleButtonSize", normalTone.size?.w === buttonW && normalTone.size?.h === buttonH, `${normalTone.size?.w}×${normalTone.size?.h}`);
       check("按钮贴格子顶（多出来的高度全给等级行）", normalTone.pos?.y === (cellRootSize.height - buttonH) / 2, `${normalTone.pos?.y}`);
       check("格子 prefab 烘了样板文案（实例化后写不进真值，运行时补）", !!normalTone.text && !!lockedTone.text);
@@ -444,7 +444,7 @@ try {
       check("当前图两件 prefab 里默认隐藏（运行时只切 active）", hiddenInPrefab(group.nodes.buttonCurrent) && hiddenInPrefab(group.nodes.badgeCurrent));
       const cellCurrentButton = cellParts.find((node) => node?._name === group.nodes.buttonCurrent);
       const currentTone = buttonPropsOf(cellFile.objs, cellCurrentButton);
-      check("当前图按钮 = 金档（稿 35：当前所在图置金）", currentTone.isInstance && currentTone.tone === "gold", `${currentTone.tone}`);
+      check("当前图按钮 = PrimaryButton 实例（外观统一 primary）", currentTone.isInstance && currentTone.tone === "primary", `${currentTone.tone}`);
       const cellBadge = cellParts.find((node) => node?._name === group.nodes.badgeCurrent);
       check("「当前」角标是文字（Label 在 TextLabel 实例里）", !!cellFile.compOf(cellBadge, "cc.Label"));
       check("「当前」角标文案 = texts.ts 单一真相（不许代码另写一份）", cellFile.compOf(cellBadge, "cc.Label")?._string === currentBadge, `${cellFile.compOf(cellBadge, "cc.Label")?._string}`);

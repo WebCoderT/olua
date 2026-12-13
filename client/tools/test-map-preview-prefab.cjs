@@ -117,7 +117,7 @@ try {
     return found ? found.value : undefined;
   };
   check("按钮文案 override = 「世界地图」", ovValue(["text"]) === "世界地图", `实际 = ${JSON.stringify(ovValue(["text"]))}`);
-  check("按钮档位 override = normal", ovValue(["tone"]) === "normal", `实际 = ${JSON.stringify(ovValue(["tone"]))}`);
+  check("按钮无 tone override（统一 PrimaryButton，外观由 prefab 源写死）", ovValue(["tone"]) === undefined, `实际 = ${JSON.stringify(ovValue(["tone"]))}`);
   const btnSize = ovValue(["_contentSize"]);
   check("按钮尺寸 override = 88×26", btnSize && btnSize.width === 88 && btnSize.height === 26, `实际 = ${JSON.stringify(btnSize)}`);
   const btnPos = ovValue(["_lpos"]);

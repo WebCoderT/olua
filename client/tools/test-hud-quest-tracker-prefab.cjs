@@ -107,7 +107,7 @@ try {
   check("QuestTracker：细线槽宽 224（右缘给「详」按钮留 34）", compOf(rule, "cc.UITransform")?._contentSize.width === 224);
   // #1689：按钮收口成 `lib/ToneButton.prefab` 实例，有效值读 override（组件不在宿主 prefab 里）
   const detailBtn = buttonPropsOf(objs, detail);
-  check("QuestTracker：「详」按钮是 lib/ToneButton.prefab 实例且 tone = gold", detailBtn.isInstance && detailBtn.tone === "gold", `${detailBtn.tone}`);
+  check("QuestTracker：「详」按钮是 lib/PrimaryButton.prefab 实例（外观统一 primary）", detailBtn.isInstance && detailBtn.tone === "primary", `${detailBtn.tone}`);
 
   const view = compOf(root, compressUuid(metaUuid("assets/ui/components/hud/QuestTrackerView.ts.meta")));
   check("QuestTracker：视图组件在根上", Boolean(view));

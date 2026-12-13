@@ -40,7 +40,6 @@ import type { AppearanceEffect } from "../../../types/appearance";
 import { getEquipmentLightKey, lights } from "../../../configs/light";
 import { BagCellMeta, getStackBadge, StackBadge } from "../../../configs/items";
 import Badge from "../../components/common/Badge";
-import Slot from "../../components/common/Slot";
 import { fitNodeToBox, setNodeOpacity } from "./ui-parts";
 import { bindGoodHoverDetail } from "./dialog-builder";
 import { GOOD_COOLDOWN_NODE_NAME } from "../../core/storage/item-cooldown";
@@ -668,42 +667,28 @@ export function createUpgradeEffect(): Node | null {
   }
 
 
-
-  /** 创建背包格子（矢量：稿 05-bag 的 `.slot` —— **无底色**、只有一圈 1px 金线，格子透出面板底色） */
-export function createRoleBagCell(row: number, col: number) {
-    const size = bagGridLayout.cellSize;
-    const prefab: Prefab | null = Slot.getPrefab();
-    // #1436 批次二：优先用 Slot.prefab 实例化（编辑器可视化改格子底板），缺省回退旧工厂。
-    //  普通态 Slot 的 repaint 与 UiHelper.paintRectBorder 逐行一致（四条 1px 填充），零视觉回归。
-    if (prefab && isValid(prefab)) {
-      const cell = instantiate(prefab);
-      cell.name = `bag_slot_${row}_${col}`;
-      cell.getComponent(UITransform)?.setContentSize(size.width, size.height);
-      cell.getComponent(Slot)?.repaint();
-      return cell;
-    }
-    const cell = UiHelper.createNode(`bag_slot_${row}_${col}`, new Vec2(), size);
-    const graphics = cell.addComponent(Graphics);
-    // 1px 级 stroke 实机不渲染 → 四条 1px 填充拼边框（半径 r1 只有 2px，直角差异不可辨）
-    UiHelper.paintRectBorder(graphics, size, T.line[2]);
-    return cell;
-  }
-
-  /** 创建背包格子行（在 parent 下逐行生成格子并返回 [行][列] 索引） */
-export function createRoleBagCellRow(parent: Node) {
-    const cells = [];
+  /**
+   * 取回 prefab 里全量静态烘好的背包格子（**不动态生成**）
+   *
+   * `BagDialog.prefab` 的 `bag_grid_slot` 下静态摆着 6 行 × 11 列 Slot 实例；运行时只按
+   * 固定名字取回复用。缺任何一格直接报错，不再回退旧工厂生成 —— 动态生成的格子会
+   * 覆盖编辑器里替换的 Sprite 图片底，正是“格子样式改了不生效 / Graphics 与 Sprite 冲突”的根因。
+   */
+export function collectStaticBagCells(parent: Node): Node[][] {
+    const cells: Node[][] = [];
     for (let row = 0; row < bagRow; row++) {
+      const rowNode = parent.children.find((c) => c.name === `bag_row_${row}`);
+      if (!rowNode) throw new Error(`背包静态格子缺失：找不到 bag_row_${row}（禁止运行时生成格子）`);
       cells[row] = [];
-      const rowNode = UiHelper.createFlexRow(`bag_row_${row}`, bagGridLayout.rowSpacing, new Vec2(0, 0), bagGridLayout.rowSize);
-      parent.addChild(rowNode);
       for (let col = 0; col < bagCol; col++) {
-        const cell = createRoleBagCell(row, col);
-        rowNode.addChild(cell);
+        const cell = rowNode.children.find((c) => c.name === `bag_slot_${row}_${col}`);
+        if (!cell) throw new Error(`背包静态格子缺失：找不到 bag_slot_${row}_${col}（禁止运行时生成格子）`);
         cells[row][col] = cell;
       }
     }
     return cells;
   }
+
 
   /** 创建仓库格子（#1410：与背包格子同一套矢量画法，名字区分开；几何见 warehouseGridLayout） */
 export function createWarehouseCell(row: number, col: number) {

@@ -602,8 +602,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 9.895927601809955,
-      "height": 13.860000000000001
+      "width": 25.192803706518664,
+      "height": 21.42
     }
   },
   {
@@ -1871,7 +1871,7 @@
       "__expectedType__": "cc.Prefab"
     },
     "toneButtonPrefab": {
-      "__uuid__": "64e38a47-f8ec-4bde-8abb-a4040bbcb35b",
+      "__uuid__": "86f5e5ce-e290-44bb-b7c3-93cc9d33ab5c",
       "__expectedType__": "cc.Prefab"
     },
     "glassPanelPrefab": {
@@ -1880,10 +1880,6 @@
     },
     "badgePrefab": {
       "__uuid__": "18bceaa5-0484-4413-951c-b135721db5cf",
-      "__expectedType__": "cc.Prefab"
-    },
-    "slotPrefab": {
-      "__uuid__": "e1838ed4-a86b-4456-94f2-eac9a1c7b8af",
       "__expectedType__": "cc.Prefab"
     },
     "cardPrefab": {

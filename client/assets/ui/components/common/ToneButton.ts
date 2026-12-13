@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Component, Graphics, Label, Node, Prefab, Size, UITransform, Vec2 } from "cc";
+import { _decorator, Button, Color, Component, Graphics, Label, Node, Prefab, Size, Sprite, UITransform, Vec2 } from "cc";
 import { buttonStyle, buttonTone, type ToneKey } from "../../../configs/sizes";
 import { T } from "../../../configs/tokens";
 import UiHelper from "../../helpers/UiHelper";
@@ -109,7 +109,8 @@ export default class ToneButton extends Component {
    * 拿不到 prefab 注入」的代码建界面用（`Login` / `RoleSelector` / 各弹窗的降级路径）。
    *
    * 点击音与鼠标通道拦穿透在 `start()` 接线，**这里不重复登记**（重复 = 点一次响两声）。
-   * 本组件不依赖 prefab：`onLoad` 缺 Graphics 会自己补一个，所以纯代码建也能画出底板。
+   * 本组件不依赖 prefab：静态 prefab 实例用 Sprite 图片底，纯代码建的没有图片底时
+   * `onLoad` 才补 Graphics 画矢量底作为兜底。
    */
   public static create(opt: {
     name: string;
@@ -164,7 +165,8 @@ export default class ToneButton extends Component {
   private interactable = true;
 
   protected onLoad() {
-    if (!this.node.getComponent(Graphics)) this.node.addComponent(Graphics);
+    // Sprite 图片底是正式外观：有 Sprite 就绝不补 Graphics（同节点两个 UIRenderer 会互相盖）
+    if (!this.node.getComponent(Sprite) && !this.node.getComponent(Graphics)) this.node.addComponent(Graphics);
     this.applyLabel();
     this.repaint();
   }
@@ -255,10 +257,15 @@ export default class ToneButton extends Component {
     if (w <= 0 || h <= 0) return;
     this.lastWidth = w;
     this.lastHeight = h;
-    const graphics = this.node.getComponent(Graphics);
-    if (!graphics) return;
     // 禁用态整体换 disabled 档（暗面板底 + 极弱边 + 禁用字），可用态按档位配色
     const tone = this.interactable ? buttonTone[this.tone] : buttonTone.disabled;
+    // 正式外观是 prefab 上的 Sprite 图片底：只同步文字色，不画矢量底
+    if (this.node.getComponent(Sprite)) {
+      if (this.label) this.label.color = tone.text;
+      return;
+    }
+    const graphics = this.node.getComponent(Graphics);
+    if (!graphics) return;
     paintTonePlate(graphics, transform.contentSize, tone, this.radius, this.borderWidth);
     if (this.label) this.label.color = tone.text;
   }

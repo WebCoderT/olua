@@ -8,14 +8,14 @@ const { ccclass, property } = _decorator;
  * 背包弹窗**本体** prefab 的节点契约（#1877 迁自 configs/layout/dialogs/economy.ts）
  *
  * 结构在 `ui/prefabs/dialogs/BagDialog.prefab`（本组件的 @property 承载引用），
- * 这里登记**固定节点名**；格子网格是数据驱动的（7 行 × 11 列，几何真相在
- * gen-grid-dialog-prefabs.cjs 的快照常量），不在契约里。
+ * 这里登记**固定节点名**；6 行 × 11 列格子已全量烘进 prefab 的 `bag_grid_slot` 下，
+ * 运行时按 `bag_row_r / bag_slot_r_c` 取回复用（几何真相在 configs/role.bagGridLayout），
+ * 不在契约里逐个登记。
  */
 export const bagDialogPrefab = {
   name: "BagDialog",
   nodes: {
-    /** 仅编辑器可见的外壳 + 7×11 格子示意（运行时 Body.onLoad 整块隐藏） */
-    /** 网格挂载槽位（(0,0)；BagGridView 自己带 (0,6) 的行列偏移，槽位不能重复） */
+    /** 6×11 格子的静态挂载槽位（(0,0)；BagGridView 自己带 (0,-3) 网格偏移，槽位不能重复） */
     gridSlot: "bag_grid_slot",
     tidyButton: "bag_tidy_button",
     autoRecycleButton: "bag_auto_recycle_button",
@@ -32,11 +32,11 @@ export const bagDialogPrefab = {
  * 静态注入。外壳与标题仍由 `DialogFrame.prefab` 提供 —— 这里承载外壳里的静态件：
  * - 页脚带（`bag_foot_band` 20% 黑底 + `bag_foot_rule` 1px 分隔线，垫在三键之下）；
  * - 底部三键（一键回收 gold / 一键整理 ghost / 自动使用 ghost，档位照 05 稿）；
- * - 背包网格的挂载槽位（`bag_grid_slot`：`BagGridView` 运行时建好挂这里，**槽位自身在 (0,0)**）；
+ * - 背包网格槽位（`bag_grid_slot`：6 行 × 11 列 Slot 实例已烘在下面，运行时只复用不重建，**槽位自身在 (0,0)**）；
  * - 计数行两端（「容量 已用 / 总数 格」+ 操作提示，各 280 宽、中心 ±140）；
  *
- * 格子网格仍是**数据驱动**的（6 行 × 11 列 = 66 格来自 `bagGridLayout`，物品来自 `role.bag`），
- * 由 `BagGridView` 运行时生成。
+ * 格子网格的**节点**已全量静态化（6 行 × 11 列 = 66 格来自 `bagGridLayout`）；物品图标仍按
+ * `role.bag` 数据逐格填充，由 `BagGridView` 复用静态格子完成。
  *
  * ⚠️ 槽位必须是 (0,0)：`BagGridView` 在构造函数里自己 `applyColumnStyle(..., bagGridLayout.position)`
  * 把位置设成 (0,-3)。槽位若也摆了同一个偏移，网格会整体偏移两次。

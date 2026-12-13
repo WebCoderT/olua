@@ -43,6 +43,15 @@ function isInstanceOf(objs, nodeId, name) {
   return isInstance(objs, nodeId) && assetUuid(objs, nodeId) === libUuid(name);
 }
 
+/** 唯一按钮 prefab（其余 9 枚档位按钮已删除，全部统一到 PrimaryButton） */
+const TONE_BUTTON_NAMES = ["PrimaryButton"];
+/** 实例指向的是否为按钮（统一 PrimaryButton） */
+function isToneButtonInstance(objs, nodeId) {
+  if (!isInstance(objs, nodeId)) return false;
+  const uuid = assetUuid(objs, nodeId);
+  return TONE_BUTTON_NAMES.some((name) => libUuid(name) === uuid);
+}
+
 /**
  * 读一条 override 的 value。
  *
@@ -230,6 +239,7 @@ module.exports = {
   assetUuid,
   libUuid,
   isInstanceOf,
+  isToneButtonInstance,
   overrideValue,
   geometry,
   expandInstances,

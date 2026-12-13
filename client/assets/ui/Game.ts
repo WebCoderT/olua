@@ -62,7 +62,6 @@ import LeaderboardRow from "./components/dialogs/LeaderboardRow";
 import ToneButton from "./components/common/ToneButton";
 import GlassPanel from "./components/common/GlassPanel";
 import Badge from "./components/common/Badge";
-import Slot from "./components/common/Slot";
 import Card from "./components/common/Card";
 import ListRow from "./components/common/ListRow";
 import GameHelper from "./core/GameHelper";
@@ -546,11 +545,10 @@ export class Game extends Component {
   badgePrefab: Prefab | null = null;
 
   /**
-   * 组件库基础件 prefab（#1436 批次二）：物品格 / 成长卡 / 列表行。
-   * start 时分别注入给 Slot / Card / ListRow；旧工厂保留降级。
+   * 组件库基础件 prefab（#1436 批次二）：成长卡 / 列表行。
+   * start 时分别注入给 Card / ListRow；旧工厂保留降级。
+   * 背包格子已全量静态烘进 BagDialog.prefab，不再需要 slotPrefab 注入。
    */
-  @property({ type: Prefab })
-  slotPrefab: Prefab | null = null;
   @property({ type: Prefab })
   cardPrefab: Prefab | null = null;
   @property({ type: Prefab })
@@ -694,7 +692,6 @@ export class Game extends Component {
     ToneButton.setPrefab(this.toneButtonPrefab);
     GlassPanel.setPrefab(this.glassPanelPrefab);
     Badge.setPrefab(this.badgePrefab);
-    Slot.setPrefab(this.slotPrefab);
     Card.setPrefab(this.cardPrefab);
     ListRow.setPrefab(this.listRowPrefab);
     // 网络层接线（幂等，登录场景已调过一次）：令牌失效回登录场景、请求失败统一飘字

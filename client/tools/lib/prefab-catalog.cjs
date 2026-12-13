@@ -27,7 +27,8 @@
 /** 基础件：可以直接被任何一层引用 */
 const BASE = [
   "TextLabel",
-  "ToneButton",
+  // 唯一按钮（原通用 ToneButton 与 9 枚档位按钮均已删除，全部统一到这一份）
+  "PrimaryButton",
   "GlassPanel",
   "Panel",
   "Scrim",

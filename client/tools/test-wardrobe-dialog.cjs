@@ -226,12 +226,13 @@ try {
 
   // ── E2. 组件库基础件（#1422）：TabItem / ToneButton / GlassPanel ──
   const tabItemMeta2 = JSON.parse(read("assets/ui/components/dialogs/TabItem.ts.meta"));
-  const toneMeta = JSON.parse(read("assets/ui/prefabs/lib/ToneButton.prefab.meta"));
+  // Game.toneButtonPrefab 是运行时 getPrefab()+setTone() 的通用模板，落 PrimaryButton
+  const toneMeta = JSON.parse(read("assets/ui/prefabs/lib/PrimaryButton.prefab.meta"));
   const toneCompMeta = JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta"));
   const glassMeta = JSON.parse(read("assets/ui/prefabs/lib/GlassPanel.prefab.meta"));
   const glassCompMeta = JSON.parse(read("assets/ui/components/common/GlassPanel.ts.meta"));
   const tabItemPrefab = JSON.parse(read("assets/ui/prefabs/lib/TabItem.prefab"));
-  const tonePrefab = JSON.parse(read("assets/ui/prefabs/lib/ToneButton.prefab"));
+  const tonePrefab = JSON.parse(read("assets/ui/prefabs/lib/PrimaryButton.prefab"));
   const glassPrefab = JSON.parse(read("assets/ui/prefabs/lib/GlassPanel.prefab"));
   const tabItemSource = read("assets/ui/components/dialogs/TabItem.ts");
   const toneSource = read("assets/ui/components/common/ToneButton.ts");
@@ -254,7 +255,7 @@ try {
     return okRefs && objs.find((o) => o.__type__ === "cc.Node" && o._name === name) !== undefined;
   };
   check("TabItem.prefab 结构自检（root + Label 子件 + 信息对象全解析）", structOk("TabItem", tabItemPrefab));
-  check("ToneButton.prefab 结构自检（root + Graphics + Button + Label 子件）", structOk("ToneButton", tonePrefab) && tonePrefab.some((o) => o.__type__ === "cc.Graphics") && tonePrefab.some((o) => o.__type__ === "cc.Button" && o._transition === 3));
+  check("PrimaryButton.prefab 结构自检（root + 底板 + Button + Label 子件）", structOk("PrimaryButton", tonePrefab) && tonePrefab.some((o) => o.__type__ === "cc.Graphics" || o.__type__ === "cc.Sprite") && tonePrefab.some((o) => o.__type__ === "cc.Button" && o._transition === 3));
   check("GlassPanel.prefab 结构自检（root + Graphics，无子件）", structOk("GlassPanel", glassPrefab) && glassPrefab.some((o) => o.__type__ === "cc.Graphics") && glassPrefab.filter((o) => o.__type__ === "cc.Node").length === 1);
   // #1426 回归：cc.Prefab.data 与 PrefabInfo.root 必须指根节点——错指组件会让 instantiate 克隆出非 Node（setPosition 崩溃）
   const dataOk = (objs) => {
