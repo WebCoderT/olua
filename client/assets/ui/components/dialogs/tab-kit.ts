@@ -16,7 +16,8 @@ export interface TabStripStyle {
   size: Size;
   /** 逐页签宽度（聊天私聊页签要装下未读角标；不给 = 全部用 size） */
   sizes?: Size[];
-  columns: number[];
+  /** 逐页签 x 坐标（只 `createTabStrip` 摆位用；只重画选中态的调用点可以不传） */
+  columns?: number[];
   radius: number;
   activeFill: Color;
   activeText: Color;
@@ -38,7 +39,7 @@ export function createTabStrip<T extends string>(
   const nodes = new Map<T, Node>();
   const labels = new Map<T, Node>();
   tabs.forEach((tab, index) => {
-    const node = UiHelper.createNode(`${namePrefix}_tab_${tab}`, new Vec2(style.columns[index], style.y), style.size);
+    const node = UiHelper.createNode(`${namePrefix}_tab_${tab}`, new Vec2(style.columns?.[index] ?? 0, style.y), style.size);
     node.addComponent(Graphics);
     const label = UiHelper.createLabel(
       `${namePrefix}_tab_${tab}_label`,

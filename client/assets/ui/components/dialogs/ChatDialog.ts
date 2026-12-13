@@ -17,6 +17,7 @@ import GuideStore from "../../core/GuideStore";
 import { GUIDE_EVENT } from "../../../types/guide";
 import BaseDialog, { createListEmpty } from "./dialog-kit";
 import { paintTabStrip } from "./tab-kit";
+import TabItem from "./TabItem";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
 import { paintTonePlate } from "../common/ToneButton";
@@ -43,13 +44,13 @@ const layout = {
    *
    * 稿 `.chat-tabs{display:flex;gap:5px}` + `button{height:22px;padding:0 9px;font-size:11px}`：
    * 选中 = 金渐变底 + `text-on-gold` 字，未选中 = 半透明黑底 + `line-2` 描边 + `text-3` 字。
-   * 摆位在 prefab 的 TabsAnchor 锚点上（#1361），这里的配色只喂 paintTabStrip。
+   * **#2163 起页签是 `TabsAnchor` 下的四颗 `TabItem`**（单选器：两态底色 / 字色 / 圆角 / 字号
+   * 全是 `TabItem` 的 @property，尺寸与位置是节点自己 —— 视觉一律以 prefab 为准），
+   * 这里只剩**频道菜单**（ChannelMenu 的四个选项）在借这套配色重画，故不再有 columns。
    */
   tabs: {
-    /** 稿：前三页签 44×22，私聊 67×22（要装下未读角标「私聊·N」） */
+    /** 频道菜单行的半宽/半高基准（菜单每项 142×22，`sizes` 由调用点按 `channelMenu.size` 覆盖） */
     size: new Size(44, 22),
-    sizes: [new Size(44, 22), new Size(44, 22), new Size(44, 22), new Size(67, 22)],
-    columns: [-143, -94, -46, 15],
     radius: T.radius.r2,
     /** 稿是 `linear-gradient(180deg,gold-4,gold-3)`：平涂取中间档 gold-3，文字用深色 */
     activeFill: T.gold[3],
@@ -176,9 +177,8 @@ export default class ChatDialog extends BaseDialog {
   private tab: ChatTab = "world";
   /** 私聊会话对象（null = 选人页） */
   private privatePeer: ChatPeer | null = null;
-  /** 页签底图与文字（选中态重画；节点来自 prefab 的 TabsAnchor） */
-  private tabNodes = new Map<ChatTab, Node>();
-  private tabLabels = new Map<ChatTab, Node>();
+  /** 页签（TabsAnchor 下四颗，各挂 `TabItem` —— 单选器的四项；两态样式与文案全在 prefab） */
+  private tabItems = new Map<ChatTab, TabItem>();
   /** 输入框（发送后按发送结果清空） */
   private input: Node | null = null;
   /** 频道 chip 的文字与返回按钮节点（prefab 静态件，运行时只改文字与显隐） */
@@ -303,7 +303,12 @@ export default class ChatDialog extends BaseDialog {
 
   //#region 页签（prefab 静态件，接线 + 选中态重画）
 
-  /** 接四个页签（节点来自 prefab 的 TabsAnchor；点击回调 / 点击音 / 挡穿透在此补齐） */
+  /**
+   * 接四个页签（TabsAnchor 下的四颗 `TabItem`，即单选器的四项）
+   *
+   * **样式、选中/未选中两态、文案全在 prefab**（`TabItem` 的配色 @property + Label 的静态串，
+   * #1422 组件库口径）；代码只做三件逻辑事：绑点击、切互斥选中（`paintTabs`）、私聊未读后缀。
+   */
   private createTabs() {
     const dialog = this.dialog;
     if (!dialog) return;
@@ -314,19 +319,17 @@ export default class ChatDialog extends BaseDialog {
     }
     TABS.forEach((tab, index) => {
       const node = anchor.getChildByName(chatBoxPrefab.nodes.tabs[index]);
-      const labelNode = node?.getChildByName(chatBoxPrefab.labelNode) ?? null;
-      if (!node || !labelNode) {
-        console.warn(`[chat] prefab 缺页签: ${chatBoxPrefab.nodes.tabs[index]}`);
+      const item = node?.getComponent(TabItem) ?? null;
+      if (!node || !item) {
+        console.warn(`[chat] prefab 缺页签或缺 TabItem 组件: ${chatBoxPrefab.nodes.tabs[index]}`);
         return;
       }
-      UiHelper.applyDefaultFont(labelNode.getComponent(Label)!);
-      node.on(Node.EventType.TOUCH_END, () => this.select(tab));
-      // 点击音（#685）：页签也是按钮
+      // TabItem.onTap 内部 blockClickThrough（静态审计认这里的调用点）；点击音照旧由这里绑
+      item.onTap(() => this.select(tab));
       SoundManager.bindClick(node);
-      blockClickThrough(node);
-      this.tabNodes.set(tab, node);
-      this.tabLabels.set(tab, labelNode);
+      this.tabItems.set(tab, item);
     });
+    this.paintTabs();
   }
 
   /** 切换页签（清空内容区重画；切走 = 该页已读） */
@@ -341,21 +344,20 @@ export default class ChatDialog extends BaseDialog {
     this.render();
   }
 
+  /** 重画选中态（单选：只当前页签选中，其余取消；两态底/字色由 `TabItem.prefab` 决定） */
   private paintTabs() {
-    paintTabStrip(this.tabNodes, this.tabLabels, TABS, this.tab, { ...layout.tabs, y: 0 });
+    TABS.forEach((tab) => this.tabItems.get(tab)?.setActive(tab === this.tab));
   }
 
-  /** 页签角标（私聊未读数；世界 / 帮会有气泡扛提醒，这里只标私聊） */
+  /** 页签角标（只有私聊有未读数；世界 / 同图 / 帮会靠屏幕气泡提醒） */
   private refreshTabCaptions() {
+    const tab: ChatTab = "private";
+    const item = this.tabItems.get(tab);
+    if (!item) return;
     const unread = ChatStore.unreadOf("private");
-    TABS.forEach((tab, index) => {
-      const labelNode = this.tabLabels.get(tab);
-      if (!labelNode || !isValid(labelNode)) return;
-      const label = labelNode.getComponent(Label);
-      if (!label) return;
-      const base = texts.tabs[index];
-      label.string = tab === "private" && unread > 0 ? `${base}·${unread}` : base;
-    });
+    const base = texts.tabs[TABS.indexOf(tab)];
+    // 有未读才加「·N」后缀；0 未读还原成 prefab 里那份静态文案（同一个串）
+    item.setText(unread > 0 ? `${base}·${unread}` : base);
   }
 
   //#endregion
