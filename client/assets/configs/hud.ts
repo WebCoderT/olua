@@ -44,8 +44,11 @@ export const roleInfoBarPrefab = {
 /**
  * 小地图 prefab 的运行时契约（#1361，口径同 #1359：prefab 为准，代码只写文字内容）
  *
- * 静态骨架（面板 / 标题条 / 坐标文本）与**摆位锚点**（rail 网格、地图视口）
- * 固化在 `ui/prefabs/hud/SmallMap.prefab`。
+ * 静态骨架（面板 / 标题条 / 坐标文本）与**摆位锚点**（地图视口）固化在
+ * `ui/prefabs/hud/SmallMap.prefab`。
+ *
+ * #2160：功能入口 rail（排行榜/成就/消息中心/设置/声音）已拆成 `MapEntryRail.prefab`
+ * 独立常驻 HUD，本 prefab 不再有 `EntryRail` 锚点。
  *
  * #1471：地图内容区的静态视觉层烘进了 prefab；#1475 按用户编辑后的版本接线 ——
  * 视口 / 底图（默认绑 smallmap-placeholder.jpg，运行时按当前地图换图）/ 网格 / 路线层 /
@@ -58,7 +61,6 @@ export const smallMapPrefab = {
   /** prefab 里的固定节点路径（相对根逐段匹配不递归，#1357 口径；改名要同步这里） */
   nodes: {
     mapName: "MapName",
-    entryRail: "EntryRail",
     mapView: "MapViewAnchor",
     positionText: "PositionText",
     /** #1471 内容区静态层（#1475 起按用户版 prefab：四层装饰件已删，只剩这三层 + 点位层） */
@@ -67,6 +69,26 @@ export const smallMapPrefab = {
     grid: "MapViewAnchor/small_map_view/small_map_grid",
     route: "MapViewAnchor/small_map_view/small_map_route",
     dots: "MapViewAnchor/small_map_dots",
+  },
+};
+
+/**
+ * 功能入口条 prefab 的运行时契约（#2160：从小地图拆出来的独立常驻 HUD）
+ *
+ * 五颗按钮（排行榜 / 成就 / 消息中心 / 设置 / 声音）与未读红点全烘在
+ * `ui/prefabs/hud/MapEntryRail.prefab`（各是 `MapEntryButton` / `lib.Dot` 的嵌套实例），
+ * 作为**独立 HUD 实例**住在 Game.scene（不在 small_map 子树里）。
+ * 运行时（`MapEntryRail`）只接线：按 key 取节点 → 绑回调 → 红点显隐。
+ *
+ * 按钮文字是 prefab 里那颗实例的 `Label` `_string` override（#2160，代码不写文案）；
+ * 入口清单见 `smallMapEntries.entries`，key 只用来拼节点名（`buttonPrefix + key`）。
+ */
+export const mapEntryRailPrefab = {
+  /** 按钮节点名前缀（五颗按 `smallMapEntries.entries` 的顺序摆在 prefab 里） */
+  buttonPrefix: "map_entry_",
+  nodes: {
+    /** 未读红点（`lib.Dot` 实例，默认隐藏；邮件未读 + 未领 或 公告未读时点亮） */
+    dot: "MapEntryDot",
   },
 };
 
@@ -90,7 +112,8 @@ export const actStripPrefab = {
 
 /**
  * 小地图 rail 的功能入口清单（#1861 拆自 smallMapLayout：这是数据装配不是视觉样式）。
- * key 同时是按钮节点名后缀（`small_map_entry_<key>`）与文案 key 后缀（`map_entry_<key>`）。
+ * key 是按钮节点名后缀（`map_entry_<key>`，见 `mapEntryRailPrefab.buttonPrefix`），
+ * 按钮文字由 prefab 上那颗实例的 Label `_string` override 静态给出（#2160）。
  * 「mail」开消息中心（邮件 + 公告入口；#429 之前这颗只开公告板），红点跟这颗走。
  */
 export const smallMapEntries = {
@@ -115,17 +138,6 @@ export const bottomBarPrefab = {
     /** 成长线入口行锚点（#1381：悬在 NavBar 正上方，两颗胶囊挂在它下面） */
     growthEntries: "GrowthEntries",
   },
-};
-
-/**
- * 小地图 rail 入口**单按钮** prefab 的运行时契约（#1407，口径同 #1387 成长线入口）：
- * 样式只有一份在 `ui/prefabs/hud/MapEntryButton.prefab`（玻璃底板 + 功能名文字），
- * 调用处传文案（`map_entry_<key>`）；入口清单见 smallMapEntries.entries，
- * 新增入口 = entries 加一行 + SmallMap 接回调，prefab 不用动。
- */
-export const mapEntryButton = {
-  /** prefab 内文字节点路径 */
-  labelNode: "Label",
 };
 
 /**

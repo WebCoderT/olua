@@ -10,6 +10,7 @@ import MonsterInfoPanel from "./components/hud/MonsterInfoPanel";
 import MonsterSelectIndicator from "./components/hud/MonsterSelectIndicator";
 import SmallMap from "./components/hud/SmallMap";
 import ActivityStrip from "./components/hud/ActivityStrip";
+import MapEntryRail from "./components/hud/MapEntryRail";
 import AnnouncementMarquee from "./components/hud/AnnouncementMarquee";
 import QuestTracker from "./components/hud/QuestTracker";
 import MessageLog from "./components/hud/MessageLog";
@@ -161,9 +162,18 @@ export class Game extends Component {
   @property({ type: Node })
   roleInfoBarNode: Node | null = null;
 
-  /** 小地图（#1361 右上角骨架；#1829 起实例住在 Game.scene；rail 入口按钮仍按 prefab 实例化） */
+  /** 小地图（#1361 右上角骨架；#1829 起实例住在 Game.scene） */
   @property({ type: Node })
   smallMapNode: Node | null = null;
+
+  /**
+   * 功能入口条（#2160 从小地图拆出：排行榜 / 成就 / 消息中心 / 设置 / 声音）
+   *
+   * 五颗按钮与红点全烘在 `MapEntryRail.prefab`，作为独立 HUD 实例住在 Game.scene
+   * （不在 small_map 子树里）；构造时把场景节点交给 MapEntryRail 收养。
+   */
+  @property({ type: Node })
+  mapEntryRailNode: Node | null = null;
 
   /** 活动入口条（#1958 拆自 SmallMap：小地图上方一行，实例住在 Game.scene） */
   @property({ type: Node })
@@ -193,10 +203,6 @@ export class Game extends Component {
   /** 聊天消息行 prefab（#1416：时间戳/发送者/正文三列，每条消息实例化一份） */
   @property({ type: Prefab })
   chatMessageRowPrefab: Prefab | null = null;
-
-  /** 小地图 rail 入口单按钮 prefab（#1407：通用玻璃底板样式一份，运行时按 entries 配置传文案实例化 N 份） */
-  @property({ type: Prefab })
-  mapEntryButtonPrefab: Prefab | null = null;
 
   /** 「自动战斗中 / 自动寻路中」提示胶囊 prefab（#1632 批 1：一份样式，运行时实例化两份只传文字与强调色） */
   @property({ type: Prefab })
@@ -557,6 +563,8 @@ export class Game extends Component {
   private smallMap: SmallMap | null = null;
   /** 活动入口条（#1958：小地图上方一行，三砖接线与红点在 ActivityStrip） */
   private activityStrip: ActivityStrip | null = null;
+  /** 功能入口条（#2160：小地图下方一行，五颗按钮接线与红点在 MapEntryRail） */
+  private mapEntryRail: MapEntryRail | null = null;
   /** 任务追踪栏（左侧常驻，进行中的任务与进度；点一下开任务面板） */
   private questTracker: QuestTracker | null = null;
   /** 消息记录（#1224：右下角常驻的系统消息流水，数据在 MessageLogStore） */
@@ -933,9 +941,12 @@ export class Game extends Component {
       this.questTrackerNode!,
     );
     LayerManager.addToUILayer(this.questTracker);
-    /** 小地图（右上角常驻，依赖主角组件取世界坐标；rail 入口按钮仍按 prefab 实例化） */
-    this.smallMap = new SmallMap(this.roleDisplay, this.smallMapNode!, this.mapEntryButtonPrefab!);
+    /** 小地图（右上角常驻，依赖主角组件取世界坐标；功能入口条已独立成 MapEntryRail） */
+    this.smallMap = new SmallMap(this.roleDisplay, this.smallMapNode!);
     LayerManager.addToUILayer(this.smallMap);
+    /** 功能入口条（#2160：小地图下方一行，独立 HUD 实例，五颗按钮与红点全在 prefab） */
+    this.mapEntryRail = new MapEntryRail(this.mapEntryRailNode!);
+    LayerManager.addToUILayer(this.mapEntryRail);
     /** 活动入口条（#1958：小地图上方一行，独立 HUD 实例；第一砖开抽奖、锁定砖弹提示） */
     this.activityStrip = new ActivityStrip(this.actStripNode!);
     LayerManager.addToUILayer(this.activityStrip);
@@ -1156,6 +1167,8 @@ export class Game extends Component {
     this.announcementMarquee = null;
     // 活动入口条（#1958）：节点随 UI 层一起销毁；接线与红点无外部资源，引用清掉即可
     this.activityStrip = null;
+    // 功能入口条（#2160）：同理，弹窗与红点都跟着节点走，无外部订阅要退
+    this.mapEntryRail = null;
     // 角色差分基线一并丢掉（#1229）：下一局第一次对比只建基线，
     // 否则换角色进来会拿前一个角色的数据比出一串「获得 / 消耗」
     RoleDeltaLog.reset();

@@ -63,6 +63,7 @@
   "hud/ChatMessageRow.prefab": 0,
   "hud/GrowthEntryButton.prefab": 0,
   "hud/MapEntryButton.prefab": 0,
+  "hud/MapEntryRail.prefab": 0,
   "hud/MessageLog.prefab": 0,
   "hud/MonsterInfoPanel.prefab": 0,
   "hud/MonsterSelectIndicator.prefab": 0,

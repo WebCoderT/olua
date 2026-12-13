@@ -82,12 +82,11 @@ const LIB_DRAWERS = new Set([
   "client/assets/ui/components/hud/AutoBattleTipView.ts",
   // 按槽位尺寸画自己：入口按钮矢量底（Sprite/Graphics 互斥的落格）、渐隐分隔线、进度条 / 球体填充
   "client/assets/ui/components/hud/GrowthEntryButton.ts",
-  "client/assets/ui/components/hud/MapEntryButton.ts",
   "client/assets/ui/components/hud/QuestTrackerView.ts",
   "client/assets/ui/components/hud/RoleExpBarView.ts",
   "client/assets/ui/components/hud/RoleOrbView.ts",
   // 榜单自己那行（#1937 期 3）：LeaderboardFrame.prefab 的 selfRow 组件，按自身 @property
-  // 画底板 + 写自己那枚 Label 的色/字号，口径同 TabItem / MapEntryButton。
+  // 画底板 + 写自己那枚 Label 的色/字号，口径同 TabItem。
   "client/assets/ui/components/dialogs/LeaderboardSelfRow.ts",
   // —— 期 4：minimap-parts / VectorIcon 是纯 Graphics 自绘（画点/线/网格/SVG 图标）——
   // 函数本体只有 graphics.circle/moveTo/lineTo/roundRect/bezierCurveTo/stroke，几何源于

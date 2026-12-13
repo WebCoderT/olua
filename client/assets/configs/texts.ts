@@ -1079,18 +1079,8 @@ export const uiTexts = {
   login_music_on_tip: "背景音乐已开启",
   //#region 界面标签：小地图入口按钮（#1310 由图标改文字；几何见 SmallMap.ts 的 RAIL_GRID）
   /**
-   * 小地图正下方的 5 个入口（key 见 smallMapEntries.entries；#1837 稿删「世界 / 线路」——
-   * 世界地图改点地图面板 / M 键开，游戏不分线）
-   *
-   * 都用功能名，不写图标 —— 玩家认不出那套描边图标谁是谁。
+   * 声音开关的飘字提示（按钮文案是 prefab 静态件，开关状态只用这两句表达）
    */
-  map_entry_ranking: "排行榜",
-  map_entry_achievement: "成就",
-  map_entry_mail: "消息中心",
-  map_entry_config: "设置",
-  map_entry_sound: "声音",
-  /** #1953 声音开关：关着时按钮显示「静音」，提示与登录页那两句分开 */
-  map_entry_sound_off: "静音",
   sound_on_tip: "声音已开启",
   sound_off_tip: "声音已关闭",
   //#endregion

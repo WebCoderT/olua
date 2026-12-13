@@ -1,33 +1,19 @@
-import { Graphics, instantiate, isValid, Label, Mask, Node, Prefab, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
+import { Graphics, isValid, Label, Mask, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, mapSrcOf } from "../../../configs/game-config";
 import { getSmallMapScale, smallMapConfig } from "../../../configs/smallMap";
-import { T, mapPreviewImage, smallMapEntries, smallMapPrefab, mapEntryButton } from "../../../configs/hudLayout";
-import { buildAnnouncementViews, countUnread } from "../../../configs/announcement";
-import { getText } from "../../../configs/texts";
+import { T, mapPreviewImage, smallMapPrefab } from "../../../configs/hudLayout";
 import AutoBattle from "../../core/AutoBattle";
-import AnnouncementReadStore from "../../core/AnnouncementReadStore";
-import SoundManager from "../../core/SoundManager";
 import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
-import UiHelper from "../../helpers/UiHelper";
 
-/** rail 网格排布（#1861 内联，原 smallMapLayout.entryGrid）：5 颗 58×24、gap 3 */
-const RAIL_GRID = { columns: 5, buttonSize: new Size(58, 24), gap: 3 };
-/** 消息入口未读红点（#1861 内联，原 smallMapLayout.entryDot）：按钮右上角内侧 */
-const UNREAD_DOT = { position: new Vec2(24, 7), size: new Size(7, 7) };
 /** 底图透明度与网格（#1861 内联，原 smallMapLayout.mapView）：动态绘制参数 */
 const MAP_VIEW = { imageOpacity: 128, grid: { step: 22, color: T.gold[3], alpha: 26 } };
 /** 兜底内容区尺寸（#1861 内联，原 smallMapLayout.contentSize）：主路径读 prefab 的 MapViewAnchor 节点 */
 const FALLBACK_CONTENT = new Size(278, 170);
-import { getMapWorldRect } from "../../utils/map/MapPointMath";
-import { bindPointerAction } from "../../utils/input/Pointer";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
-import { AnnouncementApi, GameMailApi } from "../../utils/net/Api";
-import AnnouncementBoardDialog from "../dialogs/AnnouncementBoardDialog";
-import LeaderboardDialog from "../dialogs/LeaderboardDialog";
-import AchievementDialog from "../dialogs/AchievementDialog";
-import MailDialog from "../dialogs/MailDialog";
+import { bindPointerAction } from "../../utils/input/Pointer";
+import { getMapWorldRect } from "../../utils/map/MapPointMath";
 import MapPreviewDialog from "../dialogs/MapPreviewDialog";
 import WorldMapDialog from "../dialogs/WorldMapDialog";
 import type RoleDisplay from "../role/RoleDisplay";
@@ -38,9 +24,8 @@ import type RoleDisplay from "../role/RoleDisplay";
  * - 活动入口条已拆成独立 prefab（#1958：`ActStrip.prefab` + `ActivityStrip` 组件，单独挂 HUD）
  * - 面板底板：304×256 的玻璃面板（HUD 常驻窗不带铆钉）
  * - 标题条（.map-head）：只留图名（gold-5；#1837 稿删线号副文字与下拉箭头，游戏不分线）
- * - 功能入口 rail（.map-rail）：面板正下方一行 5 个文字按钮
- *   （排行榜/成就/消息中心+红点/设置/声音；#1837 稿删「世界 / 线路」——
- *   世界地图改走小地图弹窗内的「世界地图」按钮 / M 键，#1845）
+ * - 功能入口 rail（.map-rail）：**已拆成独立 HUD**（#2160：`MapEntryRail.prefab` +
+ *   `MapEntryRail` 组件，独立实例挂 Game.scene，不在本节点下；五颗按钮与红点全在 prefab）
  * - 地图区域（.map-view）：278×170 视口 —— 真实底图 preview.jpg（opacity .5）
  *   按「内容区 ↔ 世界视野」等比缩放后随角色平移（缩放见 configs/smallMap.getSmallMapScale）
  * - 底部（.map-foot）：只剩右下角世界坐标 `X 128 Y 96`
@@ -51,7 +36,7 @@ import type RoleDisplay from "../role/RoleDisplay";
  * 自动寻路期间（点击寻路/追怪）还会画上路线指示线（起点为中心的角色黑点，与大地图同一处路线、同一缩放口径）
  * 地图名称与世界坐标文本同样按 smallMapConfig.refreshInterval 节流刷新
  */
-/** rail 入口按钮：玻璃底板 + 功能名文字（#1310 起不再画描边图标） */
+/** 小地图：地图可视层（入口条已拆出，本类只管底图 / 网格 / 点位 / 路线） */
 export default class SmallMap extends Node {
   /** 地图名称文本 */
   private mapNameLabel: Label;
@@ -73,42 +58,16 @@ export default class SmallMap extends Node {
   private mapPreviewDialog: MapPreviewDialog;
   /** 世界地图总览（#1423）：弹窗内「世界地图」入口；点节点转开该图预览（#2053） */
   private worldMapDialog: WorldMapDialog;
-  /** 公告板弹窗（左侧「公告」入口打开；它的未读数回调驱动入口红点） */
-  private announcementDialog: AnnouncementBoardDialog;
-  /**
-   * 排行榜弹窗（#400）
-   *
-   * 入口是稿 .map-rail 里的「排行榜」描边图标（见 createEntryButtons），原横幅与图标素材已删。
-   */
-  private leaderboardDialog = new LeaderboardDialog();
-  /**
-   * 成就面板（#401：rail 里那颗「成就」描边图标，见 createEntryButtons）
-   */
-  private achievementDialog = new AchievementDialog();
-  /**
-   * 消息中心（#429：邮件面板，公告板从面板里进）
-   *
-   * 之前这颗 `mail` 图标只开公告板；现在它是「消息中心」——邮件与公告都是消息，
-   * 一颗图标两个入口比在小地图上再挤一颗图标干净（左侧竖排每加一颗都要挪整列）。
-   */
-  private mailDialog = new MailDialog({
-    onUnreadChange: (unread) => this.setMailUnread(unread),
-    onOpenAnnouncement: () => this.openAnnouncementDialog(),
-  });
-  /** 入口红点（未读邮件 + 未领附件 + 未读公告，有任一项才显示） */
-  private entryDot: Node | null = null;
-  /** rail「声音」按钮的文字（#1953：开关靠改文案表达，静态件仍在 prefab） */
-  private soundLabel: Label | null = null;
-  /** 邮件侧待处理数（未读 + 未领，由邮件面板与进游戏时的一次探测维护） */
-  private mailUnread = 0;
-  /** 公告侧未读数（由公告板与进游戏时的一次探测维护） */
-  private announcementUnread = 0;
   /** 上次刷新时间戳 */
   private lastRefreshAt = 0;
   /** 路线当前是否已画出（无路线时据此决定是否要清空绘制层，避免每帧对空层调用 clear） */
   private routeDrawn = false;
 
-  constructor(roleDisplay: RoleDisplay, mapNode: Node, entryPrefab: Prefab) {
+  /**
+   * #2160：功能入口条（排行榜 / 成就 / 消息中心 / 设置 / 声音）已拆成独立 HUD
+   * （`EntryRail.prefab` + `MapEntryRail` 组件），不再住小地图下、也不在运行时拼网格。
+   */
+  constructor(roleDisplay: RoleDisplay, mapNode: Node) {
     super("small_map");
     this.roleDisplay = roleDisplay;
     // 小地图弹窗里「世界地图」按钮的回调：开世界地图总览（#1845；#1947 起 M 键改开小地图弹窗）
@@ -122,14 +81,9 @@ export default class SmallMap extends Node {
       this.mapPreviewDialog.close();
       this.mapPreviewDialog.open(mapId);
     });
-    // 公告板自己拉公告；未读数变化通过回调回到这里（红点长什么样是 HUD 的事）
-    this.announcementDialog = new AnnouncementBoardDialog((unread) => this.setAnnouncementUnread(unread));
     if (!mapNode) {
       console.warn("[small-map] 场景节点未注入：请确认 Game 场景的 smallMapNode 字段已绑定");
       return;
-    }
-    if (!entryPrefab) {
-      console.warn("[small-map] rail 按钮 prefab 未注入：请确认 Game 场景的 mapEntryButtonPrefab 字段已绑定");
     }
     // 场景里的 prefab 实例（gen-game-scene.cjs 烘进 Game.scene，#1829）：收养子件到本节点
     //（#1361：面板/标题/摆位锚点都在 prefab，编辑器可视化改），壳体收养完即销毁
@@ -152,11 +106,7 @@ export default class SmallMap extends Node {
     };
     this.mapNameLabel = labelOf(paths.mapName)!;
     this.positionLabel = labelOf(paths.positionText)!;
-    this.createEntryButtons(nodeOf(paths.entryRail)!, entryPrefab);
     this.createMapArea(nodeOf(paths.mapView)!);
-    // 进游戏先探一次未读（失败静默：拉不到就不显示红点）
-    void this.refreshAnnouncementUnread();
-    void this.refreshMailUnread();
   }
 
   /** 打开世界地图总览（#1423：全图总览；点节点后由上面的回调进入那张图的地图预览） */
@@ -168,142 +118,6 @@ export default class SmallMap extends Node {
   toggleMapPreview() {
     if (this.mapPreviewDialog.isOpen()) this.mapPreviewDialog.close();
     else this.mapPreviewDialog.open();
-  }
-
-  /** 打开公告板（入口在邮件面板里：消息中心 > 公告） */
-  private openAnnouncementDialog() {
-    this.announcementDialog.open();
-  }
-
-  /**
-   * 探一次未读公告数（进游戏时调一次）
-   *
-   * 之后由公告板自己驱动：打开它就整批标为已读并回调 `setAnnouncementUnread(0)`。
-   * 拉取失败静默 —— 红点只是提示，拉不到就当没有未读，不能因此弹提示打断进游戏。
-   */
-  private async refreshAnnouncementUnread() {
-    try {
-      // 与公告板同一条（#963）：带上令牌才拿得到「本区」那批，否则红点会漏掉本区公告
-      const list = await AnnouncementApi.mine({ silent: true });
-      if (!isValid(this)) return;
-      this.setAnnouncementUnread(countUnread(buildAnnouncementViews(list, AnnouncementReadStore.getReadIds())));
-    } catch {
-      /* 静默：入口不显示红点即可 */
-    }
-  }
-
-  /**
-   * 探一次邮件待处理数（进游戏时调一次）
-   *
-   * 「未读 + 未领」都算要处理：只有未领的邮件（已读过但没领）同样值得一个红点 ——
-   * 那正是玩家最需要被提醒的一类（东西还在邮箱里没拿）。
-   * 之后由邮件面板自己驱动（打开时回调未读数）。失败静默，与公告同一口径。
-   */
-  private async refreshMailUnread() {
-    try {
-      const box = await GameMailApi.mine({ silent: true });
-      if (!isValid(this)) return;
-      this.setMailUnread(box ? box.unread + box.unclaimed : 0);
-    } catch {
-      /* 静默：入口不显示红点即可 */
-    }
-  }
-
-  /** 公告未读数变化 */
-  private setAnnouncementUnread(unread: number) {
-    this.announcementUnread = unread;
-    this.refreshEntryDot();
-  }
-
-  /** 邮件侧待处理数变化（由邮件面板回调） */
-  private setMailUnread(unread: number) {
-    this.mailUnread = unread;
-    this.refreshEntryDot();
-  }
-
-  /** 红点显隐：两路相加（红点节点是入口按钮的子节点，随按钮一起排布） */
-  private refreshEntryDot() {
-    if (!this.entryDot || !isValid(this.entryDot)) return;
-    this.entryDot.active = this.mailUnread + this.announcementUnread > 0;
-  }
-
-  //#region 结构拼装
-
-  /** 左侧：功能入口按钮（两列文字网格；容器摆位在 prefab 的 EntryRail 锚点上，这里只管排列与按钮） */
-  private createEntryButtons(anchor: Node, entryPrefab: Prefab) {
-    const layout = smallMapEntries;
-    const grid = RAIL_GRID;
-    const rows = Math.ceil(layout.entries.length / grid.columns);
-    const gridWidth = grid.columns * grid.buttonSize.width + (grid.columns - 1) * grid.gap;
-    const gridHeight = rows * grid.buttonSize.height + (rows - 1) * grid.gap;
-    // 网格容器：子节点排列完全交给 Layout，贴在 prefab 锚点原点（摆位归 prefab）
-    const container = GameUiHelper.createGrid(
-      "small_map_entry_buttons", grid.gap, grid.gap, new Vec2(), new Size(gridWidth, gridHeight),
-    );
-    // 「排行榜」打开本区榜、「成就」打开成就面板、「消息中心」打开邮件面板（邮件 + 公告入口，
-    // 见 mailDialog）；「声音」切换全局开关并改文案（#1953）；config 暂为占位（设置走底栏齿轮）
-    layout.entries.forEach((key) => {
-      const button = this.createRailButton(entryPrefab, key);
-      if (key === "ranking") bindPointerAction(button, () => this.leaderboardDialog.open(), this);
-      if (key === "achievement") bindPointerAction(button, () => this.achievementDialog.open(), this);
-      if (key === layout.mailEntry) {
-        bindPointerAction(button, () => this.mailDialog.open(), this);
-        this.entryDot = this.createEntryDot(button);
-      }
-      if (key === "sound") {
-        this.soundLabel = button.getChildByPath(mapEntryButton.labelNode)?.getComponent(Label) ?? null;
-        this.refreshSoundLabel();
-        bindPointerAction(button, () => this.toggleSound(), this);
-      }
-      container.addChild(button);
-    });
-    anchor.addChild(container);
-  }
-
-  /**
-   * rail「声音」按钮（#1953）：翻转全局开关 → 按新状态改文案 + 飘一句提示
-   *
-   * 不在这里直接碰任何 AudioSource —— 那会变成第二个真相，与登录页开关各管各的。
-   * 真正停播 / 恢复都归 `SoundManager.setEnabled`，这里只负责「按钮看起来对」。
-   */
-  private toggleSound() {
-    const enabled = SoundManager.toggleEnabled();
-    this.refreshSoundLabel();
-    GameUiHelper.createTip(enabled ? "sound_on_tip" : "sound_off_tip");
-  }
-
-  /** 按钮文案跟着本机偏好走（默认「声音」= 开，关着时显示「静音」） */
-  private refreshSoundLabel() {
-    if (!this.soundLabel) return;
-    this.soundLabel.string = getText(SoundManager.isEnabled() ? "map_entry_sound" : "map_entry_sound_off");
-  }
-
-  /**
-   * rail 里的单个入口按钮：样式来自通用 prefab `MapEntryButton`（#1407，同 #1387 成长线入口口径）
-   *
-   * 版式只有一份（玻璃底板 + 功能名文字，外观都在 prefab，编辑器可视化改），
-   * 这里按入口 key 实例化一份并写文案（`map_entry_<key>`，未知 key 文案为空，免得新增入口时整列错位）；
-   * prefab 里序列化的 Label 是系统字体，注入全局默认字体后与旧视觉一致（见 UiHelper.applyDefaultFont）。
-   */
-  private createRailButton(entryPrefab: Prefab, key: string): Node {
-    const button = instantiate(entryPrefab) as Node;
-    button.name = `small_map_entry_${key}`;
-    const label = button.getChildByPath(mapEntryButton.labelNode)?.getComponent(Label) ?? null;
-    if (!label) {
-      console.warn(`[small-map] rail 按钮 prefab 缺文字节点: ${mapEntryButton.labelNode}`);
-      return button;
-    }
-    label.string = getText(`map_entry_${key}`);
-    UiHelper.applyDefaultFont(label);
-    return button;
-  }
-
-  /** 消息入口的未读红点（常驻子节点，按未读数切显隐；矢量红点，替代 dot 贴图） */
-  private createEntryDot(button: Node) {
-    const dot = GameUiHelper.createVectorDot(`${button.name}_unread`, T.ember[3], UNREAD_DOT.position, UNREAD_DOT.size);
-    dot.active = false;
-    button.addChild(dot);
-    return dot;
   }
 
   /** 内容区尺寸（真相源 = prefab 的 MapViewAnchor 节点；缺节点时退兜底常量） */
