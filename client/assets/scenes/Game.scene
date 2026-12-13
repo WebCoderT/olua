@@ -1260,7 +1260,11 @@
       "__uuid__": "8b5f6a2c-f847-4df7-9aaf-28ff508c1391",
       "__expectedType__": "cc.Prefab"
     },
-    "_id": "baQOg77ZRIe7zEZZ6eNDYe"
+    "_id": "baQOg77ZRIe7zEZZ6eNDYe",
+    "chatPickRowPrefab": {
+      "__uuid__": "c31f5e07-64b0-4a41-8db7-6e5a3d90b127",
+      "__expectedType__": "cc.Prefab"
+    }
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -1509,6 +1513,9 @@
     "propertyOverrides": [
       {
         "__id__": 78
+      },
+      {
+        "__id__": 80
       }
     ],
     "removedComponents": []
@@ -1528,5 +1535,21 @@
       "_name"
     ],
     "value": "chat_box"
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gd9cFL9VNYAE4tdnecM/lxip"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 79
+    },
+    "propertyPath": [
+      "_active"
+    ],
+    "value": true
   }
 ]

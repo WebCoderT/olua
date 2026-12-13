@@ -175,7 +175,7 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/AnnouncementNoticeDialog.ts", // prefab 缺件兜底(fail-fast/legacy)
   "client/assets/ui/components/dialogs/AutoRecycleDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/BagDialog.ts", // 飘字反馈
-  "client/assets/ui/components/dialogs/ChatDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/ChatDialog.ts", // #2164 只按数据实例化消息/选人行并填文字；静态骨架、绘制、尺寸位置与显隐全在 prefab
   "client/assets/ui/components/dialogs/ConfirmDialog.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/ContextMenu.ts", // 右键菜单：9 项静态骨架全在 prefab，控制器只剩按锚点摆位（同 HoverTipDialog）
   "client/assets/ui/components/dialogs/ContextMenuBody.ts", // 右键菜单：按可见行数收高度/重排纵坐标（内容驱动尺寸，样式全在 prefab）

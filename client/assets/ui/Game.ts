@@ -209,6 +209,10 @@ export class Game extends Component {
   @property({ type: Prefab })
   chatMessageRowPrefab: Prefab | null = null;
 
+  /** 私聊选人行 prefab（#2164：整行静态件在 prefab，ChatDialog 只实例化填名字） */
+  @property({ type: Prefab })
+  chatPickRowPrefab: Prefab | null = null;
+
   /** 「自动战斗中 / 自动寻路中」提示胶囊 prefab（#1632 批 1：一份样式，运行时实例化两份只传文字与强调色） */
   @property({ type: Prefab })
   autoBattleTipPrefab: Prefab | null = null;
@@ -932,7 +936,7 @@ export class Game extends Component {
     this.cursorInput = new CursorInput();
     // 初始化底部栏（#1813：外观全部在填满的 BottomBar.prefab 里，门面只绑数据 / 事件，并持有各弹窗；
     // #1829 起实例直接住在 Game.scene，这里只把场景节点交给门面）
-    this.bottomBar = new BottomBar(role, this.bottomBarNode!, this.chatBoxNode, this.chatMessageRowPrefab);
+    this.bottomBar = new BottomBar(role, this.bottomBarNode!, this.chatBoxNode, this.chatMessageRowPrefab, this.chatPickRowPrefab);
     LayerManager.addToUILayer(this.bottomBar);
     RoleUIManager.registerBottomBar(this.bottomBar);
     /** 将角色信息栏加入游戏UI */

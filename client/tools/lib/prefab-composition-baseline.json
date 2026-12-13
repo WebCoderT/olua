@@ -60,7 +60,7 @@
   "hud/AutoFightButton.prefab": 0,
   "hud/BottomBar.prefab": 0,
   "hud/BottomNavButton.prefab": 0,
-  "hud/ChatBox.prefab": 0,
+  "hud/ChatBox.prefab": 7,
   "hud/ChatMessageRow.prefab": 0,
   "hud/GrowthEntryButton.prefab": 0,
   "hud/MapEntryButton.prefab": 0,
@@ -101,5 +101,6 @@
   "dialogs/SkillShortcutSettingDialog.prefab": 0,
   "hud/Joystick.prefab": 0,
   "lib/RatioBar.prefab": 0,
-  "scenes/LoginView.prefab": 0
+  "scenes/LoginView.prefab": 0,
+  "hud/ChatPickRow.prefab": 3
 }

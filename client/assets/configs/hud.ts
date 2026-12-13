@@ -149,18 +149,27 @@ export const bottomBarPrefab = {
 export const chatBoxPrefab = {
   nodes: {
     tabsAnchor: "TabsAnchor",
-    /** 动态内容挂点（消息列表 / 私聊选人页画在这里，重画前清空） */
+    /** 消息区挂点（#2164：其下的 Body / 两个 ScrollView / 空态全是 prefab 静态件） */
     messageAnchor: "MessageAnchor",
     /** 四个页签节点（顺序与 configs/social.ts 的 chatTexts.tabs 一致） */
     tabs: ["TabWorld", "TabMap", "TabGuild", "TabPrivate"],
     chip: "Chip",
     inputFrame: "InputFrame",
+    /** #2164：EditBox 与 TEXT_LABEL / PLACEHOLDER_LABEL 都烘在 InputFrame 下 */
+    chatInput: "ChatInput",
     sendButton: "SendButton",
     /** 频道菜单浮层（稿 `.chan-menu`：chip 点开，默认隐藏）与四个选项（顺序 = tabs） */
     channelMenu: "ChannelMenu",
     channelOptions: ["MenuWorld", "MenuMap", "MenuGuild", "MenuPrivate"],
     /** 返回键默认隐藏，私聊会话态显示（与 chip 同槽位互换显隐） */
     backButton: "BackButton",
+    /** 内容区静态骨架（#2164：TS 只切 active / 填数据，不建节点） */
+    body: "Body",
+    messageList: "MessageList",
+    messageEmpty: "MessageEmpty",
+    privatePick: "PrivatePick",
+    pickList: "PickList",
+    pickEmpty: "PickEmpty",
   },
   /** 各按钮的文字子节点统一叫 Label */
   labelNode: "Label",
