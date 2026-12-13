@@ -23,8 +23,9 @@
  *   4. 占位节点不许带 `_children` / `_components`（带了说明它已经被展开成复制节点，
  *      不再是引用 —— 编辑器里改子 prefab 也不会同步过来）；
  *   5. `mountedChildren` 里的节点（#1793：挂在实例里的子 prefab）必须
- *      ① 是嵌套实例的占位节点、② `_parent` 指向宿主实例、③ 宿主的 `targetInfo.localID`
- *      是 1~2 段（1 = 实例根；2 = 实例内部的节点，如 `ScrollArea` 的内容容器）、
+ *      ① 是嵌套实例的占位节点、② `_parent` 是宿主实例**或其子树内的节点**
+ *      （编辑器展开 `ScrollArea` 后会把挂载点塞进 `ScrollAreaContent`，不再直接挂实例根）、
+ *      ③ 宿主的 `targetInfo.localID` 是 1~2 段（1 = 实例根；2 = 实例内部的节点）、
  *      ④ **也登记在根**（#1795：Cocos 3.8.7 保存含挂载子节点的 prefab 时就是这个形态，
  *      生成器必须同构，否则用户每存一次盘就多一批无意义 diff）。
  */
@@ -132,8 +133,21 @@ for (const file of walk(ASSETS)) {
         if (!stubs.includes(id)) {
           errors.push(`${rel}: 挂载节点 #${id}(${objs[id]._name}) 不是嵌套实例 —— mountedChildren 只登记子 prefab 的占位节点`);
         }
-        if (objs[id]._parent?.__id__ !== host) {
-          errors.push(`${rel}: 挂载节点 #${id}(${objs[id]._name}) 的 _parent 不是宿主实例 #${host} —— 展开时会被挂到别处`);
+        // 编辑器保存后挂载点可能是实例根，也可能是它展开出来的子节点（如 ScrollAreaContent）。
+        // 只要沿 _parent 链能回到宿主实例，就仍在正确子树里；挂到别处才报错。
+        let parentId = objs[id]._parent?.__id__;
+        const seenParents = new Set();
+        let withinHost = false;
+        while (parentId != null && !seenParents.has(parentId)) {
+          if (parentId === host) {
+            withinHost = true;
+            break;
+          }
+          seenParents.add(parentId);
+          parentId = objs[parentId]?._parent?.__id__;
+        }
+        if (!withinHost) {
+          errors.push(`${rel}: 挂载节点 #${id}(${objs[id]._name}) 的 _parent 不在宿主实例 #${host} 子树内 —— 展开时会被挂到别处`);
         }
       }
     }

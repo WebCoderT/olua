@@ -331,24 +331,27 @@ export const reportCategories = ["abuse", "cheat", "name", "other"];
  */
 export const chatTexts = {
     tabs: ["世界", "同图", "帮会", "私聊"],
-    worldEmpty: "（还没有人说第一句——输入框在下面）",
-    mapEmpty: "（同图频道还没有消息；跟眼前的人打个招呼）",
-    guildEmpty: "（帮会频道还没有消息；没有帮会时发不出去）",
+    /** 空态一律不显示缺省文案：消息列表为空时保持空白，不提示“还没有人发消息”之类的话 */
+    worldEmpty: "",
+    mapEmpty: "",
+    guildEmpty: "",
     /** 私聊**选人页**的空态（还没挑对象） */
-    privateEmpty: "（还没有私聊：先点「选人」挑一个对象）",
+    privateEmpty: "",
     /**
      * 私聊**会话页**的空态（已经挑好对象、只是还没聊过）
      *
-     * 不能复用 privateEmpty：那句是「先点选人挑一个对象」，而这时玩家已经挑好了，
-     * 再让他去挑就是自相矛盾（#495，与 #491 的组队空态同一类错误）。
+     * 不能复用 privateEmpty：这两页语义不同，虽然现在都不显示文案，仍保留独立键避免后续混淆。
      */
-    privateChatEmpty: "（还没有私聊消息，说点什么吧）",
+    privateChatEmpty: "",
     inputWorld: "对全世界说点什么…",
     inputMap: "对同图的人说点什么…",
     inputGuild: "对帮会的伙伴说点什么…",
     inputPrivate: "对「{name}」说…",
+    /** 左下选了私聊但还没挑对象时的提示（发送频道独立后可出现） */
+    inputPrivateNoPeer: "先从上方私聊页挑一个会话，再发送…",
     pickHint: "选择私聊对象（聊过的 + 附近的人）",
-    pickEmpty: "（附近没有其他玩家，也还没聊过天）",
+    /** 私聊选人列表为空时同样不显示缺省文案 */
+    pickEmpty: "",
     privateChat: "私 聊",
     disconnectedTip: "实时通道未连接，暂时不能发言",
     guildPrefix: "［{guild}］",

@@ -51,7 +51,8 @@ function formatClock(ts: number): string {
  * 组件库零件（TabItem / RoundRect / ChatInputView / ChatPickRow）负责。
  * 本类只做四件**逻辑**事：
  * 1. 接线（点击 / 输入）；
- * 2. 切换选项（页签、频道菜单、消息页 ↔ 私聊选人页，互斥选中由 TabItem 完成）；
+ * 2. 切换选项（上方 tab 管「看哪一路」，左下频道菜单管「发到哪一路」，两者互不联动；
+ *   消息页 ↔ 私聊选人页的互斥选中由 TabItem 完成）；
  * 3. 发送（发帧 + 成功后清输入）；
  * 4. 添加消息 / 候选行（实例化行 prefab + 填数据，不清空静态骨架）。
  *
@@ -68,10 +69,14 @@ function formatClock(ts: number): string {
  * 窗打开时挂起屏幕气泡（ChatBubbles.setSuppressed），关闭时恢复，并把当前页标为已读。
  */
 export default class ChatDialog extends BaseDialog {
-  /** 当前页签 */
+  /** 当前查看频道（上方四颗 tab；只决定消息列表显示哪一路） */
   private tab: ChatTab = "world";
-  /** 私聊会话对象（null = 选人页） */
+  /** 当前发送频道（左下角 chip/菜单；与查看频道彼此独立） */
+  private sendTab: ChatTab = "world";
+  /** 当前查看的私聊会话对象（null = 选人页） */
   private privatePeer: ChatPeer | null = null;
+  /** 发送私聊时的目标；与查看会话分开，切走上方 tab 不会丢 */
+  private sendPeer: ChatPeer | null = null;
   /** 页签（TabsAnchor 下四颗 TabItem，单选器） */
   private tabItems = new Map<ChatTab, TabItem>();
   /** 频道菜单的四项（同样各挂 TabItem） */
@@ -228,7 +233,8 @@ export default class ChatDialog extends BaseDialog {
         return;
       }
       item.onTap(() => {
-        this.select(tab);
+        // 左下菜单只改发送频道，不改上方查看频道：可以在世界发、同时看帮会
+        this.selectSendChannel(tab);
         this.closeChannelMenu();
       });
       SoundManager.bindClick(item.node);
@@ -236,16 +242,23 @@ export default class ChatDialog extends BaseDialog {
     });
   }
 
-  /** 切换频道：标已读、回到初始态、互斥选中、重画内容 */
+  /** 切换查看频道：只影响上方 tab 与消息列表，不碰左下发送频道 */
   private select(tab: ChatTab) {
     this.tab = tab;
     ChatStore.markRead(tab);
     this.privatePeer = null;
     this.paintTabs();
-    this.paintMenu();
     this.refreshTabCaptions();
     this.paintChip();
     this.render();
+  }
+
+  /** 切换发送频道：只影响左下 chip/菜单与输入占位，当前看哪一路不变 */
+  private selectSendChannel(tab: ChatTab) {
+    this.sendTab = tab;
+    this.paintMenu();
+    this.paintChip();
+    this.refreshInputPlaceholder();
   }
 
   /** 页签互斥选中（TabItem 只按这个布尔切两态，样式全在 prefab） */
@@ -253,9 +266,9 @@ export default class ChatDialog extends BaseDialog {
     TABS.forEach((tab) => this.tabItems.get(tab)?.setActive(tab === this.tab));
   }
 
-  /** 频道菜单互斥选中 */
+  /** 频道菜单互斥选中（跟发送频道走，不跟上方查看频道走） */
   private paintMenu() {
-    TABS.forEach((tab) => this.menuItems.get(tab)?.setActive(tab === this.tab));
+    TABS.forEach((tab) => this.menuItems.get(tab)?.setActive(tab === this.sendTab));
   }
 
   /** 私聊未读角标（数据；其余三颗的文字是 prefab 静态件） */
@@ -324,10 +337,10 @@ export default class ChatDialog extends BaseDialog {
     }
   }
 
-  /** 当前频道 chip 文案（切换选项的数据反馈） */
+  /** 左下 chip 文案：显示发送频道，和上方查看频道各管各的 */
   private paintChip() {
     if (!this.chipLabel) return;
-    const index = Math.max(0, TABS.indexOf(this.tab));
+    const index = Math.max(0, TABS.indexOf(this.sendTab));
     this.chipLabel.string = `${texts.tabs[index]} ▾`;
   }
 
@@ -351,12 +364,8 @@ export default class ChatDialog extends BaseDialog {
     clearChildren(this.msgContent);
     if (this.backButton) this.backButton.active = this.tab === "private" && !!this.privatePeer;
     if (this.chipNode) this.chipNode.active = !(this.tab === "private" && this.privatePeer);
-    if (this.chatInput) {
-      const placeholder = this.tab === "private" && this.privatePeer
-        ? texts.inputPrivate.split("{name}").join(this.privatePeer.username)
-        : texts[INPUT_PLACEHOLDER[this.tab as Exclude<ChatTab, "private">]];
-      this.chatInput.setPlaceholder(placeholder);
-    }
+    // 占位提示跟发送频道走：看帮会、发世界时提示的仍是「对全世界说…」
+    this.refreshInputPlaceholder();
     const all = this.tab === "private" && this.privatePeer
       ? ChatStore.conversationWith(this.privatePeer.roleId)
       : ChatStore.list(this.tab);
@@ -367,6 +376,17 @@ export default class ChatDialog extends BaseDialog {
     }
     this.hideEmpty(this.messageEmpty);
     all.forEach((entry) => this.msgContent!.addChild(this.createMessageRow(entry)));
+  }
+
+  /** 输入占位只跟发送频道走：看帮会、发世界时提示也应是世界 */
+  private refreshInputPlaceholder() {
+    if (!this.chatInput) return;
+    if (this.sendTab === "private") {
+      const name = this.sendPeer?.username;
+      this.chatInput.setPlaceholder(name ? texts.inputPrivate.split("{name}").join(name) : texts.inputPrivateNoPeer);
+      return;
+    }
+    this.chatInput.setPlaceholder(texts[INPUT_PLACEHOLDER[this.sendTab as Exclude<ChatTab, "private">]]);
   }
 
   /** 单条消息：实例化 ChatMessageRow.prefab + 填时间 / 发送者 / 正文（关系色是数据） */
@@ -419,6 +439,8 @@ export default class ChatDialog extends BaseDialog {
       row.setName(peer.username);
       row.onPick(() => {
         this.privatePeer = peer;
+        this.sendPeer = peer; // 选中的会话同时作为私聊发送目标；切走查看频道也不会丢
+        this.refreshInputPlaceholder();
         this.render();
       }, this);
       this.pickContent!.addChild(node);
@@ -441,7 +463,7 @@ export default class ChatDialog extends BaseDialog {
 
   /**
    * 发送：通道在线就发帧；**成功与否以服务端回显为准**——发出去了才清输入框。
-   * 只调用视图零件的 `text` 读写接口，不碰 EditBox 节点。
+   * 发送频道取左下菜单选中的 `sendTab`，与上方正在看的 `tab` 无关。
    */
   private send() {
     const text = (this.chatInput?.text ?? "").trim();
@@ -450,8 +472,12 @@ export default class ChatDialog extends BaseDialog {
       GameUiHelper.createErrorTipText(texts.disconnectedTip);
       return;
     }
-    const toRoleId = this.tab === "private" ? this.privatePeer?.roleId : undefined;
-    if (CombatChannel.sendChat(this.tab, text, toRoleId) && this.chatInput) {
+    if (this.sendTab === "private" && !this.sendPeer) {
+      GameUiHelper.createErrorTipText(texts.inputPrivateNoPeer);
+      return;
+    }
+    const toRoleId = this.sendTab === "private" ? this.sendPeer!.roleId : undefined;
+    if (CombatChannel.sendChat(this.sendTab, text, toRoleId) && this.chatInput) {
       this.chatInput.text = "";
     }
   }
@@ -459,7 +485,9 @@ export default class ChatDialog extends BaseDialog {
   /** 释放当场状态；静态件引用留着（常驻实例下次 open 还要用） */
   protected reset() {
     this.tab = "world";
+    this.sendTab = "world";
     this.privatePeer = null;
+    this.sendPeer = null;
     this.channelMenu = null;
   }
 }

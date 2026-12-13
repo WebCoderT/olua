@@ -185,6 +185,21 @@ function overridesOf(objs, inst) {
 }
 
 /**
+ * 节点的有效名字：编辑器重存后，实例占位节点的 `_name` 会被挪到
+ * `PrefabInstance.propertyOverrides` 里（本地直接读 `_name` 会是 undefined）。
+ */
+function effectiveNameOf(objs, id) {
+  const node = objs[id];
+  if (!node || node.__type__ !== "cc.Node") return null;
+  if (typeof node._name === "string") return node._name;
+  const info = node._prefab && objs[node._prefab.__id__];
+  if (!info?.instance) return null;
+  const inst = objs[info.instance.__id__];
+  const override = overridesOf(objs, inst).find((ov) => ov.path === "_name" && ov.localID === info.fileId);
+  return typeof override?.value === "string" ? override.value : null;
+}
+
+/**
  * 一份 prefab 里所有滚动视口：`{ scroll, content }`（都是节点下标）
  *
  * 只认 `ScrollView._content` 指的节点 —— 名字不参与判断（各窗的前缀不同，
@@ -272,8 +287,8 @@ function contentSampleErrors(objs, spec) {
   //   `mountedChildren` 里（两段 localID：实例根 → `ScrollAreaContent`）。
   let itemIds;
   if (spec.scrollArea) {
-    const host = objs.find((o) => o && o.__type__ === "cc.Node" && o._name === spec.scroll);
-    const info = host ? instanceInfoOf(objs, objs.indexOf(host)) : null;
+    const hostId = objs.findIndex((_, id) => effectiveNameOf(objs, id) === spec.scroll);
+    const info = hostId >= 0 ? instanceInfoOf(objs, hostId) : null;
     if (!info) return [`${spec.prefab}: ${spec.scroll} 不是嵌套实例 —— 滚动区应当是 lib/ScrollArea.prefab 的实例`];
     itemIds = mountedChildrenOf(objs, info.inst).map((node) => objs.indexOf(node));
   } else {
