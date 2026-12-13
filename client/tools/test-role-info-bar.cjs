@@ -43,16 +43,18 @@ try {
   check("根节点有 UITransform", !!comp("RoleInfoBar", "cc.UITransform"));
 
   // 节点层级齐全（与 roleInfoBarPrefab.nodes 契约一致）
+  // #2160 版式改版：去掉 AvatarFrame 图层（头像 SpriteSlot 实例直接挂根），
+  // Combat 分组里也只留数值（CombatLabel 已删）
   const required = [
-    "Background", "AvatarFrame", "Avatar", "Name", "Level", "CurrencyBar",
+    "Background", "Avatar", "Name", "Level", "CurrencyBar",
     "CurrencyBar/CurrencyIcon", "CurrencyBar/CurrencyLabel", "CurrencyBar/CurrencyValue",
-    "CombatDivider", "Combat", "Combat/CombatLabel", "Combat/CombatValue",
+    "CombatDivider", "Combat", "Combat/CombatValue",
     "RealtimeStatus", "RealtimeStatus/StatusDot", "RealtimeStatus/StatusText", "StatusIcons",
   ];
   for (const p of required) check(`prefab 缺节点 ${p}`, !!pathOf(p));
 
   // 节点都带 _lpos（摆位归 prefab；数值不锁——用户在编辑器里随便改）
-  for (const p of required) check(`节点 ${p} 有 _lpos`, !!pathOf(p)._lpos);
+  for (const p of required) check(`节点 ${p} 有 _lpos`, !!pathOf(p)?._lpos);
 
   // nodes 映射 ↔ prefab 层级一致性（#1357：引擎 getChildByPath 逐段匹配不递归，
   // hud.ts 里的路径必须能在 prefab 里**从根逐段走到**，否则运行时取到 null 直接崩）
@@ -70,11 +72,11 @@ try {
     for (const [, key, p] of entries) check(`nodes.${key}="${p}" 从根可逐段解析`, !!resolveStrict(p));
   }
 
-  // 组件类型：底板/头像框/头像/分隔线/状态点是 Sprite，文本是 Label
-  for (const p of ["Background", "AvatarFrame", "Avatar", "CombatDivider", "RealtimeStatus/StatusDot"]) {
+  // 组件类型：底板/头像/分隔线/状态点是 Sprite（头像为 lib/SpriteSlot 实例，展开后仍是 Sprite），文本是 Label
+  for (const p of ["Background", "Avatar", "CombatDivider", "RealtimeStatus/StatusDot"]) {
     check(`${p} 是 Sprite`, !!comp(p, "cc.Sprite"));
   }
-  for (const p of ["Name", "Level", "CurrencyBar/CurrencyLabel", "CurrencyBar/CurrencyValue", "Combat/CombatLabel", "Combat/CombatValue", "RealtimeStatus/StatusText"]) {
+  for (const p of ["Name", "Level", "CurrencyBar/CurrencyLabel", "CurrencyBar/CurrencyValue", "Combat/CombatValue", "RealtimeStatus/StatusText"]) {
     check(`${p} 是 Label`, !!comp(p, "cc.Label"));
   }
   // 文本节点的 Label 带颜色/字号属性（外观值不锁精确值，用户在编辑器里随便改）

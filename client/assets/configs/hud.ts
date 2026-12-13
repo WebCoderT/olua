@@ -29,7 +29,8 @@ export const roleInfoBarPrefab = {
     level: "Level",
     currencyValue: "CurrencyBar/CurrencyValue",
     combatValue: "Combat/CombatValue",
-    avatar: "AvatarFrame/Avatar",
+    /** 头像：SpriteSlot 实例直接挂在根下（#2160 版式改版去掉了 AvatarFrame 图层，空帧由代码按职业/性别填） */
+    avatar: "Avatar",
     statusText: "RealtimeStatus/StatusText",
     statusIcons: "StatusIcons",
     /** 贵族行：「贵族」标 + 档名值（#1837 稿纯文字行；点它开角色信息弹窗） */
@@ -160,18 +161,15 @@ export const chatMessageRowPrefab = {
   },
 };
 
-/** 消息记录 prefab 的运行时契约（#1361）：面板/标题/底部注释在 prefab，动态行挂 RowsAnchor */
+/**
+ * 消息记录 prefab 的运行时契约（#1361 建 / #2160 版式简化）
+ *
+ * 稿上只剩「根 + 行容器」两层：底板 / 标题 / 计数 / 容量条 / 收起钮 / 底部注释已从 prefab 删掉，
+ * 代码也不再补建。代码只往 `rows` 里按条数重建文字行，容器宽高从该节点的 UITransform 取。
+ */
 export const messageLogPrefab = {
   nodes: {
-    plate: "Plate",
-    headTitle: "HeadTitle",
-    count: "CountLabel",
-    den: "DenLabel",
-    capBar: "CapBarAnchor",
-    collapse: "CollapseAnchor",
     rows: "RowsAnchor",
-    footLeft: "FootLeft",
-    footRight: "FootRight",
   },
 };
 
