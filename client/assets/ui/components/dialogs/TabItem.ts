@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Graphics, Label, Node, UITransform } from "cc";
+import { _decorator, Color, Component, Graphics, Label, Node, Sprite, UITransform } from "cc";
 import { T } from "../../../configs/tokens";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import Dot from "../common/Dot";
@@ -36,6 +36,20 @@ export default class TabItem extends Component {
   /** 未选中边框色 */
   @property
   public idleBorder: Color = T.line[1].clone();
+  /**
+   * 静态底图（#2165：聊天窗页签用 `bgs/bg_1`）。留空 = 走下面的 Graphics 现画底（默认，
+   * 其余 dialog 的 TabItem 都不填这个字段）；填了 = 底是 prefab 上的 Sprite，
+   * 本组件只按选中态给它落 tint（选中原色 / 未选置灰），不再画 Graphics。
+   * 一个节点只能有一个 UIRenderer，所以填了图片底就**不能**同时有 Graphics。
+   */
+  @property({ type: Sprite })
+  public backgroundSprite: Sprite | null = null;
+  /** 选中时图片底的 tint（默认 = 原图不染） */
+  @property
+  public activeTint: Color = new Color(255, 255, 255, 255);
+  /** 未选中时图片底的 tint（置灰） */
+  @property
+  public idleTint: Color = new Color(150, 150, 150, 255);
   /** 圆角半径 */
   @property
   public radius: number = T.radius.r2;
@@ -64,7 +78,8 @@ export default class TabItem extends Component {
   private lastHeight = 0;
 
   protected onLoad() {
-    if (!this.node.getComponent(Graphics)) this.node.addComponent(Graphics);
+    // 有静态底图就不挂 Graphics（一个节点只能有一个 UIRenderer，#2165）
+    if (!this.backgroundSprite && !this.node.getComponent(Graphics)) this.node.addComponent(Graphics);
     this.repaint();
   }
 
@@ -119,24 +134,29 @@ export default class TabItem extends Component {
     if (width <= 0 || height <= 0) return;
     this.lastWidth = width;
     this.lastHeight = height;
-    const graphics = this.node.getComponent(Graphics);
-    if (graphics) {
-      const left = -width / 2;
-      const bottom = -height / 2;
-      graphics.clear();
-      if (this.active) {
-        graphics.fillColor = this.activeFill;
-        graphics.roundRect(left, bottom, width, height, this.radius);
-        graphics.fill();
-      } else {
-        // ⚠️ 1px 描边在实机整条不渲染（引擎坑，见 GameUiHelper.drawGlassPlate 同款注释）：
-        // 未选中页签的边框改成「先填边框色、再内缩 1px 填底」
-        graphics.fillColor = this.idleBorder;
-        graphics.roundRect(left, bottom, width, height, this.radius);
-        graphics.fill();
-        graphics.fillColor = this.idleFill;
-        graphics.roundRect(left + 1, bottom + 1, width - 2, height - 2, Math.max(0, this.radius - 1));
-        graphics.fill();
+    if (this.backgroundSprite) {
+      // 静态图片底：选中原色 / 未选置灰（#2165，聊天窗页签）
+      this.backgroundSprite.color = this.active ? this.activeTint : this.idleTint;
+    } else {
+      const graphics = this.node.getComponent(Graphics);
+      if (graphics) {
+        const left = -width / 2;
+        const bottom = -height / 2;
+        graphics.clear();
+        if (this.active) {
+          graphics.fillColor = this.activeFill;
+          graphics.roundRect(left, bottom, width, height, this.radius);
+          graphics.fill();
+        } else {
+          // ⚠️ 1px 描边在实机整条不渲染（引擎坑，见 GameUiHelper.drawGlassPlate 同款注释）：
+          // 未选中页签的边框改成「先填边框色、再内缩 1px 填底」
+          graphics.fillColor = this.idleBorder;
+          graphics.roundRect(left, bottom, width, height, this.radius);
+          graphics.fill();
+          graphics.fillColor = this.idleFill;
+          graphics.roundRect(left + 1, bottom + 1, width - 2, height - 2, Math.max(0, this.radius - 1));
+          graphics.fill();
+        }
       }
     }
     if (this.label) {
