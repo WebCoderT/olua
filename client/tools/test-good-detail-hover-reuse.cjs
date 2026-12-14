@@ -46,6 +46,17 @@ check(/hoverOwner !== anchor\) return/.test(builder), "B 先 ENTER 时 A 的 LEA
 check(/hoverKey === key && view\.node\.active && view\.placementAnchor === placementAnchor/.test(builder), "同物品同状态跨格只摆位、不重填");
 check(/markClickThrough\(node\)/.test(builder), "复用窗口标点击穿透（纯展示不拦世界点击）");
 
+console.log("— 层级：每次显示前置顶，不被后来弹窗盖住 —");
+const layer = read("assets/ui/core/LayerManager.ts");
+check(/static bringOverlayToFront\(node: Node\)/.test(layer), "LayerManager 提供 bringOverlayToFront 临时浮层置顶入口");
+check(/node\.parent !== this\.UILayer\) return/.test(layer), "置顶只处理挂在 UILayer 上的节点，不越界改别的父节点");
+check(/if \(node\.getSiblingIndex\(\) !== last\) node\.setSiblingIndex\(last\)/.test(layer), "置顶只在必要时改兄弟序号（幂等）");
+check(!/dialogNodes/.test(layer.match(/bringOverlayToFront[\s\S]*?\n  }/)?.[0] ?? ""), "置顶不动 dialogNodes 登记（临时浮层不参与点击置顶 / ESC 关窗）");
+// 置顶调用必须在早退判断之前：同物品跨格只摆位、Ctrl 切换对比两条路径也要置顶
+const showBlock = builder.match(/const show = \(\) => \{[\s\S]*?\n    \};/)?.[0] ?? "";
+check(/bringOverlayToFront\(view\.node\)[\s\S]*?hoverKey === key && view\.node\.active/.test(showBlock), "置顶位于早退判断之前（跨格只摆位也置顶）");
+check(/const view = ensureHoverDetailView\(\);\s*\n\s*\/\/[\s\S]*?bringOverlayToFront\(view\.node\)/.test(showBlock), "拿到复用实例后立即置顶");
+
 console.log("— 生命周期 —");
 check(/export function resetGoodDetailHover\(\)/.test(builder), "提供全局清理入口");
 check(/GameUiHelper\.resetGoodDetailHover\(\)/.test(game), "Game.onDestroy 清掉复用实例引用");

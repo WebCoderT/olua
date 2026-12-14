@@ -238,6 +238,24 @@ export default class LayerManager {
     dialog.setSiblingIndex(topIndex);
   }
 
+  /**
+   * 把「临时浮层」浮到 UI 层最上方（#2145）
+   *
+   * 物品详情这类**全局复用**的悬停浮层只在首次创建时 addToUILayer 一次，之后打开的
+   * 弹窗（addDialogToUILayer）会排在它之后、把它盖住。浮层每次重新显示前调一次这里，
+   * 把它挪到 UILayer 子节点末尾（后绘制在上）。
+   *
+   * 与 raiseDialog 的区别：那个只在**已登记弹窗之间**排序、不越过临时层；这个专门给
+   * 悬停详情这类不登记的临时浮层用，无条件置顶到最上。只动兄弟序号，不动 layer /
+   * watchChildAdded / dialogNodes 登记。
+   */
+  static bringOverlayToFront(node: Node) {
+    if (!isValid(node) || !isValid(this.UILayer)) return;
+    if (node.parent !== this.UILayer) return;
+    const last = this.UILayer.children.length - 1;
+    if (node.getSiblingIndex() !== last) node.setSiblingIndex(last);
+  }
+
   /** 取节点所在的弹窗：自身是弹窗就返回自身，否则沿祖先找最近的一个已登记弹窗，都没有返回 null */
   private static findDialog(node: Node): Node | null {
     let current: Node | null = node;

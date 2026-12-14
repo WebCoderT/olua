@@ -563,6 +563,9 @@ export function bindGoodHoverDetail(
       const comparable = isEquipment(good) && !!worn && worn.id !== good.id;
       const compare = comparable && isCtrlPressed() ? worn : comparable ? "hint" : null;
       const view = ensureHoverDetailView();
+      // 复用实例只在首次创建时入 UI 层一次，期间打开的弹窗（addDialogToUILayer）会排在它之后
+      // 把它盖住 —— 每次显示前无条件置顶（含同物品跨格只摆位、Ctrl 切换对比两条路径）
+      LayerManager.bringOverlayToFront(view.node);
       hoverOwner = anchor;
       hoverReshow = show;
       ensureHoverCtrlWatch();
