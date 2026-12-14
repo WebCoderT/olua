@@ -1,7 +1,7 @@
-import { _decorator, Prefab } from "cc";
+import { _decorator, Label, Node, Prefab } from "cc";
 import { GrowthUpgradeBodyBase } from "./GrowthUpgradeBodyBase";
 
-const { ccclass } = _decorator;
+const { ccclass, property } = _decorator;
 
 /**
  * 转生弹窗**本体**组件（#1787 → #1857 批 1 收进公共基类）
@@ -60,5 +60,22 @@ export default class RebirthBody extends GrowthUpgradeBodyBase {
   }
   public static getPrefab(): Prefab | null {
     return RebirthBody.prefab;
+  }
+
+  /** 转生徽记：环内大字「转」/ 下方「第 N 转」（prefab 烘样式，运行时只写文本） */
+  @property({ type: Node })
+  public badgeGlyphNode: Node | null = null;
+  @property({ type: Node })
+  public badgeTierNode: Node | null = null;
+  /** 左侧转数卡片样例（Card 实例，运行时按它克隆一次） */
+  @property({ type: Node })
+  public cardSampleNode: Node | null = null;
+
+  /** 徽记两行只写文本（样式归 prefab） */
+  public setBadge(glyph: string, tier: string) {
+    const g = this.badgeGlyphNode?.getComponent(Label);
+    const t = this.badgeTierNode?.getComponent(Label);
+    if (g) g.string = glyph;
+    if (t) t.string = tier;
   }
 }

@@ -612,8 +612,6 @@ export const uiTexts = {
   noble_dialog_threshold: "门槛 {value} 元",
   /** 中栏徽记字（没档位时也是它） */
   noble_dialog_badge: "贵",
-  /** 中栏档位描述（{label} 档名 · {threshold} 本档门槛，设计稿正文） */
-  noble_dialog_desc: "累计充值额度达到 {threshold} 元即享{label}：该档特权状态整档生效，档位随额度现算、升降级即时生效。",
   /** 空态中栏描述（{threshold} 最低档门槛） */
   noble_dialog_desc_empty: "累计充值额度达到最低档 {threshold} 元即成为贵族；档位由额度现算，无需领取、即时生效。",
   /** 空态中栏档名 */

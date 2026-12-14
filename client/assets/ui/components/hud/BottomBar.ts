@@ -22,6 +22,7 @@ import SocialDialog from "../dialogs/SocialDialog";
 import SettingsDialog from "../dialogs/SettingsDialog";
 import TitleWardrobeDialog from "../dialogs/TitleWardrobeDialog";
 import SoulWardrobeDialog from "../dialogs/SoulWardrobeDialog";
+import RankUpgradeDialog from "../dialogs/RankUpgradeDialog";
 import RebirthDialog from "../dialogs/RebirthDialog";
 import NobleDialog from "../dialogs/NobleDialog";
 import FashionDialog from "../dialogs/FashionDialog";
@@ -83,6 +84,8 @@ export default class BottomBar extends Node {
   private titleDialog = new TitleWardrobeDialog();
   /** 元神总览弹窗（#1406 双槽位：外显改由佩戴槽统一管理，原 WarSoulDialog 勾选框废弃） */
   private warSoulDialog = new SoulWardrobeDialog();
+  /** 军阶提升弹窗（底栏成长入口第三颗，直接开 RankUpgradeDialog） */
+  private rankUpgradeDialog = new RankUpgradeDialog();
   /** 转生弹窗（#1839 稿 .nav-sub 第三颗；转生口径与门槛见 utils/rebirth 相关链路） */
   private rebirthDialog = new RebirthDialog();
   /** 时装衣柜（#1839 稿 .nav-sub 第四颗） */
@@ -143,13 +146,15 @@ export default class BottomBar extends Node {
     this.shortcutAnchor = view.shortcutBar;
     // 自动挂机开关（图标随挂机状态切换，状态由 AutoBattle 回调同步；清理自挂 NODE_DESTROYED）
     new AutoFightButton(view.autoFight!);
-    // 成长线入口（#1387 → #1839 稿 .nav-sub 五颗）：称号 / 元神 / 转生 / 时装 / 贵族各接对应弹窗
+    // 成长线入口（#1387 → #1839 稿 .nav-sub + 军阶，共六颗）：称号 / 元神 / 军阶 / 转生 / 时装 / 贵族各接对应弹窗
+    // 键序 = prefab 里 growthEntries 的节点顺序（bindGrowthEntries 按对象键序取节点，中栏军阶插在元神之后）
     // 贵族等级弹窗（#1951 设计稿 34）：底部「前往商城」复用本类 openMall 同一条路
     this.nobleDialog.setGoMallHandler(() => this.openMall());
     if (view.growthEntries.length) {
       this.bindGrowthEntries(view.growthEntries, {
         title: () => this.titleDialog.open(),
         soul: () => this.warSoulDialog.open(),
+        rank: () => this.rankUpgradeDialog.open(),
         rebirth: () => this.rebirthDialog.open(),
         fashion: () => this.fashionDialog.open(),
         noble: () => this.nobleDialog.open(),
@@ -174,7 +179,7 @@ export default class BottomBar extends Node {
   }
 
   /**
-   * 成长线入口（稿 04-hud `.nav-sub` 五颗）：kind 与文字都烘在 prefab（真相源 = prefab 序列化，
+   * 成长线入口（稿 04-hud `.nav-sub` 六颗，含军阶）：kind 与文字都烘在 prefab（真相源 = prefab 序列化，
    * #1911 起运行时不再覆写），这里只按 handlers 键序绑事件与鼠标通道 ——
    * 键序 = 生成器 GROWTH_ENTRIES 快照 = 本方法字面量键序，缺回调只告警不让整块 HUD 崩（#1357）。
    */

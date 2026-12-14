@@ -301,8 +301,8 @@ try {
     // 守点只确认结构仍在、尺寸有效，不再用 configs 的旧常量把它拉回去。
     // 三个升级窗的视觉真相已经统一收进 prefab（称号手调后由 patch-growth-dialog-align.cjs
     // 原样对齐到军衔/战魂），configs/growth 只保留文案与少量运行时尺寸，不再当几何基准。
-    // 只有转生窗仍按配置几何守点。
-    const editorTuned = kind.key !== "rebirth";
+    // #2178 复检：转生窗的消耗行 / 左列表也对齐到称号手调口径，同样不再拿 configs 旧常量拉回。
+    const editorTuned = true;
     check(
       "中栏容器几何 = growthCenter",
       editorTuned
@@ -487,22 +487,11 @@ try {
     const upgradeBaseSource = read("assets/ui/components/dialogs/GrowthUpgradeBodyBase.ts");
     check(`${kind.key}：取 prefab 走 ${kind.body}.getPrefab()`, new RegExp(`${kind.body}\\.getPrefab\\(\\)`).test(dialogSource));
     check(`${kind.key}：实例化 prefab`, /instantiate\(prefab\)/.test(dialogSource));
-    if (kind.prefabOnly) {
-      // #1787：转生窗不在批 2 范围（早已 prefab 唯一形态），仍走「销毁外壳不出窗」口径
-      check(`${kind.key}：缺件按 #1787 口径处理`, /console\.warn\(/.test(dialogSource));
-    } else {
-      check(`${kind.key}：缺件 fail fast`, /throw new Error\([\s\S]*fail fast/.test(dialogSource));
-    }
-    if (kind.prefabOnly) {
-      // #1787：转生窗没有手拼兜底（prefab 是唯一形态）——缺件时宁可不出窗
-      check(`${kind.key}：不保留旧路径 buildLegacy`, !/buildLegacy/.test(dialogSource), "又长出手拼路径了");
-      check(`${kind.key}：缺件时销毁外壳不出窗`, /dialog\.destroy\(\);\s*\n\s*return;/.test(dialogSource));
-    } else {
-      check(`${kind.key}：不再有 buildLegacy（fail fast）`, !/buildLegacy/.test(dialogSource));
-    }
-    // #2164：rank/title/soul 改成整窗复用后，Dialog 只保留局部 view 引用并在刷新时写 Body 静态节点；
-    // 转生仍是老路径，继续按旧断言守（不因为三窗迁移就放宽它）。
-    const reusedWindow = kind.key === "rank" || kind.key === "title" || kind.key === "soul";
+    // #2178：转生也并入「缺件 fail fast + prefab 唯一形态」统一口径
+    check(`${kind.key}：缺件 fail fast`, /throw new Error\([\s\S]*fail fast/.test(dialogSource));
+    check(`${kind.key}：不再有 buildLegacy（fail fast）`, !/buildLegacy/.test(dialogSource));
+    // #2164/#2178：四个升级窗都改成了整窗复用 + 静态节点填数据，转生同一口径。
+    const reusedWindow = true;
     if (reusedWindow) {
       check(
         `${kind.key}：消耗 / 余额读 Body 静态节点（不再按名字从弹窗取）`,

@@ -47,6 +47,10 @@ export class GrowthBodyBase extends Component {
   public infoDescNode: Node | null = null;
   @property({ type: Node })
   public infoCurrentNode: Node | null = null;
+  /**
+   * 总览中栏「来源行」文本（#2178：总览三行是 名称 / 描述 / 来源，
+   * 第三行复用 infoCurrentNode 的语义位；旧升级窗仍是「当前档」，字段名保持一致）
+   */
   /** 属性区标题（各窗文案不同，烘在 prefab 上） */
   @property({ type: Node })
   public attributeTitleNode: Node | null = null;

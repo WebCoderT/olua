@@ -1,7 +1,6 @@
-import GameUiHelper from "../../helpers/GameUiHelper";
 import { getSoulLevel, soulAttributeLabels, soulUpgradeChain } from "../../../configs/game-config";
 import { soulWardrobeLayout } from "../../../configs/growth";
-import { GrowthWardrobeDialog, type GrowthWardrobeConfig } from "./GrowthWardrobeDialog";
+import { GrowthWardrobeDialog, playWardrobeAnimation, type GrowthWardrobeConfig } from "./GrowthWardrobeDialog";
 import type { SoulLevelConfig } from "../../../types/soul";
 
 /**
@@ -22,7 +21,12 @@ export default class SoulWardrobeDialog {
       keyOf: (item) => (item as SoulLevelConfig).level,
       getLevel: getSoulLevel,
       attributeLabels: soulAttributeLabels,
-      createAnimation: (config) => GameUiHelper.createSoulAnimation(config as SoulLevelConfig),
+      bodyKind: "soul",
+      playAnimation: (node, item, key) => {
+        const config = item as SoulLevelConfig;
+        // 整格方图的等比适配已烘进 prefab 的 Sprite._sizeMode，TS 只换帧
+        return playWardrobeAnimation(node, key, config.animation, config.animationFrameRate, "soul_stand");
+      },
       progressOf: (role) => role.soulOfWar,
       wornOf: (role) => role.soulWorn,
       effectiveOf: (role) => role.soulEffective,

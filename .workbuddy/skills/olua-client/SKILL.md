@@ -427,12 +427,15 @@ close() {
 - 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
 - 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
 
-## 五之十 A、UI 静态件只在 prefab（#1810 用户硬规则）
+## 五之十 A、UI 静态件只在 prefab（#1810 / #2178 用户硬规则）
 
-这条优先于下面所有「怎么拼 UI」的历史做法：
+这条优先于下面所有「怎么拼 UI」的历史做法。**TS 只允许逻辑，不允许改 UI。**
 
-- **静态件**（节点、位置、尺寸、颜色、字号、底板、进度条、徽记、文字）一律做进 prefab；有 prefab 的界面要改样式，改 prefab / 改生成器，**不许**在代码里补。
-- **代码只允许传数据与事件**：`label.string = ...`、`node.active = ...`、自定义组件的数据接口（`RatioBar.setRatio(ratio)`）、`bindPointerAction(node, handler)`。不写 `UiHelper.create*` / `new Node` / `addComponent(Graphics)` / `setContentSize` / `setPosition` / `.color =` / `.fontSize =`。
+- **绝对禁令**：`client/assets/**/*.ts` 里不出现任何改变 UI 定义的代码 —— `setContentSize` / `setPosition` / `setScale` / `setAnchor` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =`（状态压暗也算）/ `fillColor` / `Graphics.roundRect|rect|circle` / `new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)` / `instantiate` 非 prefab 模板的 UI 节点。改样式一律改 prefab 或生成器。
+- **TS 只做四件事**：写文本（`label.string`）、切状态（`node.active` / 组件的 `setSelected`、`setInteractable` 这类数据接口）、播动画/换帧、绑事件（`onTap` / `bindPointerAction`）。调用组件接口时传的是**业务数据**，不是几何/颜色。
+- **白名单仅限 prefab 绘制组件画自己**：`LIB_DRAWERS`（`Card` / `WardrobeCard` / `ToneButton` / `RatioBar` / `VectorPlate` / `ShowLine` / `DialogFrame` 等）在 `repaint()` 里按 prefab 序列化的 `@property` 绘制自身，不算「TS 改 UI」；但**不许在 `repaint()` 里写死颜色/字号常量**，所有值必须来自 prefab 的 `@property`。新增这类组件要先登记白名单并说明为什么不能烘成静态节点。
+- **素材适配也烘进 prefab**：帧图与原图尺寸不一致时用 `Sprite._sizeMode = SCALE_TO_FIT(3)`（或 prefab 内固定 scale），**不许**在动画回调里 `node.setScale(...)`。本机已踩过：战魂立绘曾靠 TS 等比缩放，现在改为 `addSpriteSlot({ sizeMode: 3 })`。
+- **状态样式靠 prefab 多套节点 + active 切换**，不是靠 TS 改 Label.color / UIOpacity。选中 / 已获得 / 未获得三态各烘一份，运行时只切 `active`。
 - **跨 prefab 拿组件**：宿主 `@property({type: Node}) xxxNode` + getter `get xxx() { return xxxNode.getComponent(Xxx) }`；`@property({type: 组件类})` 指不到实例内部组件。
 - **进度条**：做一枚 `lib/RatioBar.prefab`（烘 Graphics + 组件），外部实例只 override 几何/颜色，代码只调 `setRatio`。不要运行时 `setContentSize` 收窄填充条。
 - **生成器是唯一来源**：`gen-role-info-prefab.cjs` / `gen-growth-dialog-prefabs.cjs` 等重生成会换嵌套实例 fileId（大 diff 是既有现象，不是回归）；手写 prefab 的（如 `RoleInfoBar.prefab`）用 lib 实例追加，结构由单测锁定。

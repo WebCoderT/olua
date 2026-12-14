@@ -103,6 +103,8 @@ const LIB_DRAWERS = new Set([
   // BottomBar.prefab 的锚点上，executeInEditMode 按自身尺寸画渐变（DontSave 防烘）。
   "client/assets/ui/components/common/ListRow.ts",
   "client/assets/ui/components/common/Card.ts",
+  // #2178：总览卡片与 Card 同性质——样式参数来自 prefab @property，repaint 只画自己那张卡
+  "client/assets/ui/components/common/WardrobeCard.ts",
   "client/assets/ui/components/common/HudBackdrop.ts",
   "client/assets/ui/components/common/VerticalRule.ts",
 ]);
@@ -119,6 +121,9 @@ const LIB_DRAWERS = new Set([
  * 必须移出本清单改走 prefab（生成器是唯一来源），零容忍。
  */
 const DYNAMIC_CONTENT = new Set([
+  // 小地图入口条：场景里烘好的壳实例被收养，运行时只继承壳体几何与位置后销毁壳，
+  // 自身不定义样式（三条命中都是「从 prefab 读一次」，不是另画一份）。
+  "client/assets/ui/components/hud/MapEntryRail.ts",
   // —— 提示飘字：事件驱动的临时反馈（上浮 1~3 秒自销毁），文案是数据（configs/texts）——
   "client/assets/ui/core/storage/bag-service.ts",
   "client/assets/ui/core/storage/growth-service.ts",
@@ -287,7 +292,8 @@ function countViolations(source) {
 }
 
 const files = walk(UI_DIR)
-  .map((f) => path.relative(ROOT, f))
+  // Windows 的 path.relative 给反斜杠；清单一律用正斜杠，先归一再判白名单
+  .map((f) => path.relative(ROOT, f).replace(/\\/g, "/"))
   .filter((f) => !LIB_DRAWERS.has(f) && !DYNAMIC_CONTENT.has(f))
   .sort();
 const current = {};

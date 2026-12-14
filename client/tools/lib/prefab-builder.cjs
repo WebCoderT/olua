@@ -407,7 +407,7 @@ const TOKENS = {
   amber: color(217, 162, 39),
   radius: { r1: 2, r2: 4, r3: 6 },
   /** 字号档（`configs/tokens.ts` 的 fontSize，#1909 迁入；只抄生成器用到的） */
-  fontSize: { f10: 10, f11: 11, f12: 12, f13: 13, f14: 14, f16: 16, f18: 18 },
+  fontSize: { f10: 10, f11: 11, f12: 12, f13: 13, f14: 14, f16: 16, f18: 18, f20: 20, f24: 24, f40: 40 },
   /** 间距档（`tokens.ts` 的 spacing；单位 px，与设计稿 `--sp-n` 同义） */
   spacing: { sp1: 2, sp2: 4, sp3: 6, sp4: 8, sp5: 10, sp6: 12, sp7: 14 },
 };

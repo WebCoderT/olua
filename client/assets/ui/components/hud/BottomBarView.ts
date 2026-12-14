@@ -7,7 +7,7 @@ const { ccclass, property } = _decorator;
  *
  * 结构只有一份在 `ui/prefabs/hud/BottomBar.prefab`：底衬 + 两条竖分隔线 +
  * 六颗功能按钮 + 独立设置按钮 + 经验条 + 血球 / 蓝球 + 五格快捷键 + 挂机开关 +
- * 两颗成长入口，**全部是 prefab 里的嵌套实例**（生成器 `gen-bottom-bar-prefab.cjs` 是唯一来源）。
+ * 六颗成长入口，**全部是 prefab 里的嵌套实例**（生成器 `gen-bottom-bar-prefab.cjs` 是唯一来源）。
  *
  * 本组件挂在 prefab 根节点上，用 `@property` 集中持有所有子件节点（#1795：跨 prefab
  * 拿组件要靠 Node，@property 直接指实例内部组件会断链）。门面 `BottomBar` 实例化 prefab
@@ -15,7 +15,7 @@ const { ccclass, property } = _decorator;
  * 任何节点、不再 `instantiate` 子 prefab、不再改尺寸 / 位置 / 颜色。
  *
  * 节点数组按配置顺序（`configs/bottomNav.bottomNavItems` 去掉 settings = 6、
- * 成长线入口 5 颗（#1839 稿 .nav-sub；kind/文字真相源 = prefab 序列化，#1911 起 configs 不再存 entries）、快捷键固定 10 格），改数量要同步生成器。
+ * 成长线入口 6 颗（#1839 稿 .nav-sub + 军阶；kind/文字真相源 = prefab 序列化，#1911 起 configs 不再存 entries）、快捷键固定 10 格），改数量要同步生成器。
  */
 @ccclass("BottomBarView")
 export default class BottomBarView extends Component {
@@ -43,13 +43,13 @@ export default class BottomBarView extends Component {
   /** 挂机开关 */
   @property({ type: Node })
   public autoFight: Node | null = null;
-  /** 五颗成长线入口（顺序 = 生成器 GROWTH_ENTRIES 快照 = BottomBar handlers 键序，#1839 稿 .nav-sub） */
+  /** 六颗成长线入口（顺序 = prefab 序列化快照 = BottomBar handlers 键序，#1839 稿 .nav-sub + 军阶） */
   @property({ type: [Node] })
   public growthEntries: Node[] = [];
 
   /** 缺件判据：任一必需零件没绑就不许半残打开 */
   public isComplete(): boolean {
     return this.navButtons.length === 6 && Boolean(this.settingsButton && this.expBar && this.hpOrb && this.mpOrb && this.autoFight && this.shortcutBar)
-      && this.shortcutSlots.length === 10 && this.growthEntries.length === 5;
+      && this.shortcutSlots.length === 10 && this.growthEntries.length === 6;
   }
 }

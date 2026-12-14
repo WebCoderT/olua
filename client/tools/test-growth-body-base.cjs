@@ -1,13 +1,13 @@
 /**
  * 成长线 Body 公共基类守点（#1857 批 1）
  *
- * A. 继承链：四个升级 Body → GrowthUpgradeBodyBase → GrowthBodyBase，总览 → GrowthBodyBase。
+ * A. 继承链：四个升级 Body → GrowthUpgradeBodyBase → GrowthBodyBase，两个总览 Body → GrowthWardrobeBody → GrowthBodyBase。
  *    两份基类**分文件**：Cocos 3.8.7 一份脚本只能注册一个 Component（否则编辑器报
  *    Each script can have at most one Component，连锁让 Body 与 Game 全变 Missing class）。
  * B. 公共 @property 字段名逐一登记：改基类时漏字段 / 改名字会直接红。
  * C. prefab 里 Body 组件的字段名与 TS @property 一一对应 —— Cocos 继承反序列化的实证，
  *    防止「TS 挪进基类、prefab 还按老字段写」导致运行时槽位全空却不报错。
- * D. 静态 prefab 刻意留在子类：放基类会让五个窗共用一份，setPrefab 互相覆盖。
+ * D. 静态 prefab 刻意留在具体子类：放基类会让多窗共用一份，setPrefab 互相覆盖。
  *
  * 反证：把 extends 改成 Component、把基类字段改名、把两个 Component 塞回同一文件，
  * 同一判定必须红 —— 证明守点抓得住回归。
@@ -41,24 +41,23 @@ const base = read(`${DIR}GrowthBodyBase.ts`);
 const upgradeBase = read(`${DIR}GrowthUpgradeBodyBase.ts`);
 const COMMON = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline"];
 const UPGRADE = ["costValueNode", "balanceValueNode", "upgradeButtonNode"];
-const OVERVIEW = ["tabBarNode", "wearButtonNode", "effectiveButtonNode"];
-/**
- * #2164 静态节点入 prefab：rank/title/soul 的信息三行 / 属性八行烘进 prefab，
- * Body 多出五个公共可视化字段 + 专有字段。转生/总览仍是老 prefab（运行时拼装），
- * 字段清单保持旧值 —— 守点按「哪些窗已迁移」分流，不强求五窗齐步。
- */
+/** #2178：动画槽与卡片样例上收总览公共基类，两窗各自一份 prefab */
+const OVERVIEW = ["tabBarNode", "wearButtonNode", "effectiveButtonNode", "animationNode", "cardSampleNode"];
+/** #2164/#2178 静态节点入 prefab：信息 / 属性 / 卡片样式的 @property 逐一登记 */
 const VISUAL_COMMON = ["infoNameNode", "infoDescNode", "infoCurrentNode", "attributeTitleNode", "attributeRows"];
 const VISUAL_BY_BODY = {
   RankUpgradeBody: ["badgeGlyphNode", "badgeTierNode", "cardSampleNode"],
   TitleUpgradeBody: ["animationNode", "cardSampleNode"],
   WarSoulBody: ["animationNode", "cardSampleNode"],
+  RebirthBody: ["badgeGlyphNode", "badgeTierNode", "cardSampleNode"],
 };
-const UPGRADE_BODIES = [
-  { name: "WarSoulBody", prefab: "WarSoulDialog" },
-  { name: "TitleUpgradeBody", prefab: "TitleUpgradeDialog" },
-  { name: "RankUpgradeBody", prefab: "RankUpgradeDialog" },
-  { name: "RebirthBody", prefab: "RebirthDialog" },
-  { name: "GrowthWardrobeBody", prefab: "WardrobeOverviewDialog" },
+const BODY_SPECS = [
+  { name: "WarSoulBody", prefab: "WarSoulDialog", overview: false },
+  { name: "TitleUpgradeBody", prefab: "TitleUpgradeDialog", overview: false },
+  { name: "RankUpgradeBody", prefab: "RankUpgradeDialog", overview: false },
+  { name: "RebirthBody", prefab: "RebirthDialog", overview: false },
+  { name: "TitleWardrobeBody", prefab: "TitleWardrobeDialog", overview: true },
+  { name: "SoulWardrobeBody", prefab: "SoulWardrobeDialog", overview: true },
 ];
 
 const fieldDeclared = (src, field) =>
@@ -82,13 +81,13 @@ check(
 );
 check("基类不持有静态 prefab（五窗各自一份，setPrefab 不互相覆盖）", !/private static prefab/.test(base + upgradeBase));
 check("公共槽位自检收在基类（baseComplete）", /protected baseComplete\(\): boolean/.test(base));
-for (const { name } of UPGRADE_BODIES) {
+for (const { name, overview } of BODY_SPECS) {
   const src = read(`${DIR}${name}.ts`);
-  const isUpgrade = name !== "GrowthWardrobeBody";
-  check(`${name}: 继承 ${isUpgrade ? "GrowthUpgradeBodyBase" : "GrowthBodyBase"}`, new RegExp(`extends ${isUpgrade ? "GrowthUpgradeBodyBase" : "GrowthBodyBase"}`).test(src));
+  const baseName = overview ? "GrowthWardrobeBody" : "GrowthUpgradeBodyBase";
+  check(`${name}: 继承 ${baseName}`, new RegExp(`extends ${baseName}`).test(src));
   check(`${name}: 静态 prefab 留在子类`, /private static prefab: Prefab \| null = null;/.test(src) && /static setPrefab\(prefab: Prefab \| null\): void/.test(src) && /static getPrefab\(\): Prefab \| null/.test(src));
   check(`${name}: 不再各自重写 onLoad / showline getter`, !/protected onLoad\(/.test(src) && !/public get showlineView\(/.test(src));
-  if (isUpgrade) check(`${name}: 不再各自重写 isComplete`, !/public isComplete\(/.test(src));
+  if (!overview) check(`${name}: 不再各自重写 isComplete`, !/public isComplete\(/.test(src));
   for (const field of VISUAL_BY_BODY[name] ?? []) check(`${name}: 专有可视化字段 ${field} 已声明`, fieldDeclared(src, field));
 }
 check(
@@ -109,7 +108,7 @@ const BUILTIN = new Set([
   "__type__", "node", "_enabled", "_id", "_name", "_objFlags",
   "__prefab", "__editorExtras__", "__editorDetail__",
 ]);
-for (const { name, prefab } of UPGRADE_BODIES) {
+for (const { name, prefab, overview } of BODY_SPECS) {
   const meta = JSON.parse(read(`${DIR}${name}.ts.meta`));
   const type = compressUuid(meta.uuid);
   const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${prefab}.prefab`));
@@ -117,9 +116,8 @@ for (const { name, prefab } of UPGRADE_BODIES) {
   check(`${name}: prefab 里能按 uuid 找到 Body 组件`, !!comp, `压缩 uuid ${type}`);
   if (!comp) continue;
   const actual = Object.keys(comp).filter((k) => !BUILTIN.has(k)).sort();
-  const isUpgrade = name !== "GrowthWardrobeBody";
-  const visual = VISUAL_BY_BODY[name] ? [...VISUAL_COMMON, ...VISUAL_BY_BODY[name]] : [];
-  const expected = [...COMMON, ...(isUpgrade ? UPGRADE : OVERVIEW), ...visual].sort();
+  const visual = VISUAL_BY_BODY[name] ? [...VISUAL_COMMON, ...VISUAL_BY_BODY[name]] : VISUAL_COMMON;
+  const expected = [...COMMON, ...(overview ? OVERVIEW : UPGRADE), ...visual].sort();
   // showline 是可选装饰（#1857）：用户可以在 prefab 里整块删掉，Cocos 会序列化成 null。
   // rank/title 允许缺这个字段，其余窗仍按完整契约校验。
   const expectedNoShowline = expected.filter((f) => f !== "showline");

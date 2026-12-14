@@ -113,7 +113,12 @@ try {
   console.log("\n— C. 清单内窗口运行时接线（BASE 自动 / DIRECT 显式）—");
   const dialogsDir = path.join(ASSETS, "ui/components/dialogs");
   // prefab 名 ≠ 源码名的少数窗口（守点按源码名反查）
-  const SRC_ALIAS = { WardrobeOverviewDialog: "GrowthWardrobeDialog" };
+  const SRC_ALIAS = {
+    WardrobeOverviewDialog: "GrowthWardrobeDialog",
+    // #2178：两窗拆 prefab 后仍共用同一份 BaseDialog 引擎
+    TitleWardrobeDialog: "GrowthWardrobeDialog",
+    SoulWardrobeDialog: "GrowthWardrobeDialog",
+  };
   for (const name of NESTED_SHELL_PREFABS) {
     const srcName = SRC_ALIAS[name] ?? name;
     const rel = `assets/ui/components/dialogs/${srcName}.ts`;

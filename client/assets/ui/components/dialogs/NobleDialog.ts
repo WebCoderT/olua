@@ -201,8 +201,10 @@ export default class NobleDialog {
     view.badgeSlot.addChild(this.makeBadge(tier?.label ?? null));
     if (view.nameLabel) view.nameLabel.string = tier ? tier.label : getText("noble_dialog_empty_name");
     if (view.descLabel) {
+      // 描述直接取后台档位配置，不再用 label / threshold 拼固定模板；
+      // 没选中档位时仍走空态文案（此时没有后台档位描述可取）。
       view.descLabel.string = tier
-        ? getText("noble_dialog_desc", { label: tier.label, threshold: tier.threshold })
+        ? tier.description
         : getText("noble_dialog_desc_empty", { threshold: nobleTiers[0]?.threshold ?? 0 });
     }
     if (view.progressLabel) view.progressLabel.string = this.progressText();

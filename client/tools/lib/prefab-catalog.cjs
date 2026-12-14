@@ -38,6 +38,8 @@ const BASE = [
   "Dot",
   "ShowLine",
   "Card",
+  // #2178：总览左栏卡片（佩戴 / 生效 / 圆点三态烘在 prefab，运行时只切 active）
+  "WardrobeCard",
   "ListRow",
   "TabBar",
   "TabItem",
@@ -94,6 +96,9 @@ const FEATURES = {
   RoleCard: "role",
   FashionDialog: "role",
   WardrobeOverviewDialog: "role",
+  // #2178：两窗中栏几何不同，拆成独立 prefab（不再共用 WardrobeOverviewDialog）
+  TitleWardrobeDialog: "role",
+  SoulWardrobeDialog: "role",
   AchievementDialog: "role",
 
   // 物品与经济

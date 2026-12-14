@@ -37,7 +37,8 @@ import TitleUpgradeBody from "./components/dialogs/TitleUpgradeBody";
 import RankUpgradeBody from "./components/dialogs/RankUpgradeBody";
 import RebirthBody from "./components/dialogs/RebirthBody";
 import NobleBody from "./components/dialogs/NobleBody";
-import GrowthWardrobeBody from "./components/dialogs/GrowthWardrobeBody";
+import TitleWardrobeBody from "./components/dialogs/TitleWardrobeBody";
+import SoulWardrobeBody from "./components/dialogs/SoulWardrobeBody";
 import AchievementBody from "./components/dialogs/AchievementBody";
 import QuestBody from "./components/dialogs/QuestBody";
 import QuestDetailBody from "./components/dialogs/QuestDetailBody";
@@ -416,12 +417,15 @@ export class Game extends Component {
   nobleDialogPrefab: Prefab | null = null;
 
   /**
-   * 总览窗（称号 / 元神）**本体** prefab（#1607 批 3d / #1689 合并）：页签 / 中栏容器 /
-   * 左列表 / 三个槽位 / 双按钮 / 提示行在 prefab（档位卡片、动画、属性行仍运行时生成）。
-   * 两窗共用同一份 prefab 与 `GrowthWardrobeBody`，差异全在 `GrowthWardrobeConfig`。
+   * 称号总览 / 元神总览本体 prefab（#2178 拆分）：两窗中栏几何不同（名牌 300×110 /
+   * 立绘 300×224、信息行位置不同），各自一份 prefab 把几何烘死，编辑器所见即所得。
+   * 静态件（页签 / 中栏 / 左列表样例 / 信息三行 / 属性八行 / 双按钮 / 提示行）都在 prefab，
+   * 引擎按 `GrowthWardrobeConfig` 只填数据。
    */
   @property({ type: Prefab })
-  wardrobeOverviewDialogPrefab: Prefab | null = null;
+  titleWardrobeDialogPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  soulWardrobeDialogPrefab: Prefab | null = null;
 
   /**
    * 成就弹窗**本体** prefab（#1607 批 3d）：三分类页签 / 顶部小结 / 成就滚动列表。
@@ -656,8 +660,9 @@ export class Game extends Component {
     RankUpgradeBody.setPrefab(this.rankUpgradeDialogPrefab);
     RebirthBody.setPrefab(this.rebirthDialogPrefab);
     NobleBody.setPrefab(this.nobleDialogPrefab);
-    // 总览双窗（#1607 批 3d）：同一个 Body 按 kind 存两份 prefab（中栏动画高度 / 信息行位置不同）
-    GrowthWardrobeBody.setPrefab(this.wardrobeOverviewDialogPrefab);
+    // 总览双窗（#2178 拆分）：各自 Body + 各自 prefab（中栏几何烘死，运行时不改 UI）
+    TitleWardrobeBody.setPrefab(this.titleWardrobeDialogPrefab);
+    SoulWardrobeBody.setPrefab(this.soulWardrobeDialogPrefab);
     AchievementBody.setPrefab(this.achievementDialogPrefab);
     // 任务两窗（#1613 批 4a）：页签 / 列表视口在 prefab，行与卡仍运行时生成
     QuestBody.setPrefab(this.questDialogPrefab);
