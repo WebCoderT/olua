@@ -416,9 +416,8 @@ export default class DropManager {
     GuideStore.notify(GUIDE_EVENT.PICKUP);
     if (!drop) return; // 节点已不在（换图清场等）：入包已应用，没有地面部分要收
     this.removeDropNode(drop.dropId);
-    // 飘字用帧里带的东西（不再从地面节点上取）：节点可能被 dropRemove 先收走了
-    const label = getItem(data.goodId)?.label ?? data.goodId;
-    GameUiHelper.createTip("pickup_tip", { names: getText("label_good_count", { name: label, count: data.count }) }, null);
+    // 拾取成功**不飘字**（#2162）：物品进包的反馈在背包与地面节点上，
+    // 挂机连捡时一行「拾取 xxx」会把顶部提示、自动使用、回收结果全冲掉。
   }
 
   /**

@@ -1,4 +1,4 @@
-import { Camera, isValid, Node, Vec2, Vec3 } from "cc";
+import { Camera, isValid, Node, screen, Vec2, Vec3 } from "cc";
 import { isPointOnUi as uiHitTest, isPointOnWorldInteractive as worldInteractiveHitTest } from "../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../utils/dialog/DialogEvents";
 import UiHelper from "../helpers/UiHelper";
@@ -315,5 +315,22 @@ export default class LayerManager {
    */
   static isPointOnWorldInteractive(screenPoint: Vec2): boolean {
     return worldInteractiveHitTest(this.MapLayer, screenPoint);
+  }
+
+  /**
+   * 世界坐标点是否落在当前相机可视范围内（左下角为原点的物理像素口径）
+   *
+   * 用途：选中目标离开视野后自动取消（与死亡/移除同级）。相机还没就绪时保守返回 true ——
+   * 宁可晚一帧再判，也不能在刚进图、相机尚未跟随主角时把刚选中的怪物误清掉。
+   *
+   * 这里只判目标锚点是否出屏：怪物锚点在脚下，整体出屏之前不会被误清；
+   * 与 worldToScreen / screen.windowSize 同为物理像素口径，不受窗口缩放影响。
+   */
+  static isWorldPointVisible(position: Vec3): boolean {
+    const camera = this.camera;
+    if (!camera || !isValid(camera.node)) return true;
+    const screenPoint = camera.worldToScreen(new Vec3(position.x, position.y, position.z), new Vec3());
+    const size = screen.windowSize;
+    return screenPoint.x >= 0 && screenPoint.x <= size.width && screenPoint.y >= 0 && screenPoint.y <= size.height;
   }
 }

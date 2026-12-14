@@ -254,7 +254,7 @@ function rootIndexOf(objs) {
  *
  * @returns 错误文案数组（空 = 通过）
  */
-function scrollContentErrors(objs, skipContents = new Set()) {
+function scrollContentErrors(objs, skipContents = new Set(), multiInstanceContents = new Set()) {
   const errors = [];
   const rootIdx = rootIndexOf(objs);
   if (rootIdx < 0) return ["找不到无父根节点"];
@@ -268,22 +268,26 @@ function scrollContentErrors(objs, skipContents = new Set()) {
     if (skipContents.has(name)) continue;
     const kids = (node?._children ?? []).map((r) => r.__id__);
     if (kids.length === 0) continue;
-    if (kids.length > 1) {
+    // #2164 续：rank/title 的 content 允许放多枚 Card 实例作为编辑器可见的示例卡；
+    // 这些卡仍是同一枚行 prefab 的实例，不是手画副本，所以逐枚校验实例形态即可。
+    const allowMany = multiInstanceContents.has(name);
+    if (kids.length > 1 && !allowMany) {
       errors.push(`滚动框 ${name} 里有 ${kids.length} 个子节点 —— 只允许一枚行 prefab 实例（多出来的就是手画的复制行）`);
       continue;
     }
-    const id = kids[0];
-    const info = instanceInfoOf(objs, id);
-    if (!info) {
-      errors.push(`滚动框 ${name} 里的子节点不是 prefab 实例 —— 行必须来自行 prefab，不能在弹窗里手画`);
-      continue;
-    }
-    const stub = objs[id];
-    for (const key of ["_children", "_components"]) {
-      if (key in stub) errors.push(`滚动框 ${name} 里的实例占位节点带了 "${key}" —— 它被展开成复制节点了`);
-    }
-    if (!registered.has(id)) {
-      errors.push(`滚动框 ${name} 里的实例没登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里（编辑器不认它是实例）`);
+    for (const id of kids) {
+      const info = instanceInfoOf(objs, id);
+      if (!info) {
+        errors.push(`滚动框 ${name} 里的子节点不是 prefab 实例 —— 行必须来自行 prefab，不能在弹窗里手画`);
+        continue;
+      }
+      const stub = objs[id];
+      for (const key of ["_children", "_components"]) {
+        if (key in stub) errors.push(`滚动框 ${name} 里的实例占位节点带了 "${key}" —— 它被展开成复制节点了`);
+      }
+      if (!registered.has(id)) {
+        errors.push(`滚动框 ${name} 里的实例没登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里（编辑器不认它是实例）`);
+      }
     }
   }
   return errors;

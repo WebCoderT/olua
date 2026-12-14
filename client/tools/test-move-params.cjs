@@ -186,11 +186,38 @@ function main() {
   }
   //#endregion
 
+  //#region 九、地面点击：选中保留 / ESC 取消 / Ctrl 快速寻路 / 点地面停挂机
+  {
+    const compact = (src) => src.replace(/\s+/g, " ");
+    const click = compact(read("assets/ui/components/input/ScreenClickInput.ts"));
+    check("点地面不再清选中（ScreenClickInput 内没有 setTarget(null)）", !click.includes("setTarget(null)"));
+    check(
+      "挂机中手动点地面会关挂机",
+      /if \(!clickedNode\) \{[^}]*AutoBattle\.isHangEnabled\(\)[^}]*setHangEnabled\(false\)/.test(click),
+    );
+    check(
+      "Ctrl + 左键点地面直接 A* 寻路",
+      /isCtrlPressed\(\)[\s\S]*screenToWorld[\s\S]*AutoBattle\.requestMoveTo\(new Vec2/.test(click),
+    );
+    const pointer = compact(read("assets/ui/components/input/RolePointerInput.ts"));
+    check("Ctrl + 左键不启动按住步进（避免同一次点击既走一步又寻路）", /BUTTON_LEFT && isCtrlPressed\(\)\) return;/.test(pointer));
+    const display = compact(read("assets/ui/components/role/RoleDisplay.ts"));
+    check(
+      "目标离开相机可视范围自动取消选中",
+      /LayerManager\.isWorldPointVisible\(this\.target\.getWorldPosition\(\)\)/.test(display),
+    );
+    const layer = compact(read("assets/ui/core/LayerManager.ts"));
+    check("LayerManager 提供世界点可视范围判据", /isWorldPointVisible\(position: Vec3\): boolean/.test(layer));
+    const game = compact(read("assets/ui/Game.ts"));
+    check("ESC 主动取消选中", /KeyCode\.ESCAPE\) \{[^}]*this\.roleDisplay\?\.setTarget\(null\)/.test(game));
+  }
+  //#endregion
+
   // 生成物是契约的下游：DTO 改了这里没重新生成，管理端 / 客户端会一直用旧签名
   check("客户端生成物带四个新键", ["walkStepLength", "runStepLength", "walkSpeed", "runSpeed"].every((key) => read("assets/ui/utils/net/ApiModels.ts").includes(`${key}: number;`)));
   check("管理端生成物带四个新键", ["walkStepLength", "runStepLength", "walkSpeed", "runSpeed"].every((key) => read("src/api/models.ts", path.join(REPO_ROOT, "admin")).includes(`${key}: number;`)));
 
-  finish("✅ 走 / 跑步长与速度：三端字段齐全、旧键退役、速度换算与到步阈值正确");
+  finish("✅ 走 / 跑步长与速度：三端字段齐全、旧键退役、速度换算与到步阈值正确；地面点击交互接线齐全");
 }
 
 main();

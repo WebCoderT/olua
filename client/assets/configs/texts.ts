@@ -155,14 +155,18 @@ export const uiTexts = {
   label_npc_dialog_close: "关闭",
 
   //#region 浮动提示：拾取
-  /** 拾取到物品（{names} = 物品名列表或「名称 x数量」） */
-  pickup_tip: "拾取 {names}",
-  /** 背包满导致拾取失败 */
+  /** 背包满导致拾取失败（成功拾取不再飘字：物品进包的反馈在背包与地面节点上） */
   pickup_full_tip: "背包已满",
   /** 多件物品并列时的分隔符 */
   label_list_separator: "、",
   /** 单件物品的「名称 x数量」写法 */
   label_good_count: "{name} x{count}",
+
+  //#region 浮动提示：同类合并
+  /** 多条顶部飘字合并到同一条时的分隔符 */
+  tip_batch_separator: " · ",
+  /** 多条货币入账合并后的简短写法（{value} = 合计绑定元宝） */
+  tip_merged_bind_gold: "共获得 {value} 绑定元宝",
 
   //#region 浮动提示：拾取失败（#804 / docs/18 §6.4 的九种 code，每种都有话说）
   /**
@@ -452,9 +456,11 @@ export const uiTexts = {
   /** 成长线右栏「消耗」行的名称（称号 / 战魂是升级，军衔是晋升） */
   label_growth_cost: "升级消耗",
   label_rank_cost: "晋升消耗",
-  /** 成长线右栏属性表的列标题（稿 .gside h4：「晋升加成」/「升级加成」） */
+  /** 成长线右栏属性表的列标题（历史「晋升加成」/「升级加成」，三窗现已不显示对比） */
   label_growth_bonus: "升级加成",
   label_rank_bonus: "晋升加成",
+  /** 成长线右栏属性表新标题：只显示选中目标自身属性，不显示与下一档的对比 */
+  label_growth_attributes: "属性",
   /** 成长线右栏「当前余额」行（稿 17-growth 的 .gcost 第二行） */
   label_growth_balance: "当前余额",
   /** 消耗值（{value} = 绑定元宝数，界面已带千分位） */

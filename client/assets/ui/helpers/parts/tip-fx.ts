@@ -7,7 +7,7 @@
  */
 
 
-import { Animation, Canvas, Color, director, isValid, Label, Node, Size, Sprite, tween, UIOpacity, Vec2, Vec3 } from "cc";
+import { Animation, Canvas, Color, director, isValid, Label, Node, Size, Sprite, tween, Tween, UIOpacity, Vec2, Vec3 } from "cc";
 import UiHelper from ".././UiHelper";
 import { getText, TextParams } from "../../../configs/texts";
 import { StatusBadge } from "../../../types/status";
@@ -62,45 +62,182 @@ function floatUpFade(node: Node, riseDuration: number, riseY: number, fadeDurati
 /** 伤害飘字的错峰轮转序号（全局累计，见 showDamageText 与 uiTheme.floatingText.damage.offsetXs） */
 let damageTextSeq = 0;
 
+/**
+ * 顶部普通飘字的合并窗口（毫秒）
+ *
+ * 自动拾取 → 自动使用 → 自动回收/元宝入账会在一秒内连着发好几条提示，
+ * 每条各建一个节点、同一个落点排队飘，玩家看到的是一列「自动使用 5 件物品 /
+ * 获得 100 元宝 / 获得 200 元宝」。窗口内到达的普通提示合并进当前那一条，
+ * 重复内容累加成一句（见 mergeTipIntoActive），错误提示不走这条路（红的必须单独看见）。
+ */
+const TIP_MERGE_WINDOW_MS = 1500;
+/** 一条合并飘字最多并列几组（再多就丢最早的，宁可少说一句也不让字缩到看不清） */
+const TIP_MERGE_MAX_GROUPS = 3;
+/** 同文案重复时允许累加的数值参数（等级 / 余额这类不能加） */
+const TIP_SUM_PARAMS = ["count", "amount", "granted", "price", "used"];
+/** 入账类提示合并后不再带道具名与余额，统一说合计（见 renderActiveTip） */
+const TIP_BIND_GOLD_NAMES = new Set(["money_use_success_tip", "red_packet_use_success_tip"]);
+/** 合并后超过这个字数就交给 Label 自动缩字号，避免 480 宽的飘字被裁掉 */
+const TIP_SHRINK_LENGTH = 28;
 
+interface TipGroup {
+  /** 合并判据：固定文案用 key，直接给的文案用文本本身 */
+  key: string;
+  name: string;
+  text: string;
+  params?: TextParams;
+  /** 同组到达次数 */
+  repeat: number;
+}
 
-  /**
-   * 创建错误提示（红色飘字）
-   * @param name 文案 key（configs/texts 的 uiTexts）
-   * @param params 模板参数（文案里写 {key}，这里给值）
-   */
+interface ActiveTip {
+  node: Node;
+  label: Label;
+  opacity: UIOpacity;
+  groups: TipGroup[];
+  color: Color;
+  startedAt: number;
+}
+
+/** 当前那一条普通飘字（错误飘字与伤害飘字不占这个槽） */
+let activeTip: ActiveTip | null = null;
+
+/** 同组判据：createTipText 共用 name=message_tip，只能按文本本身去重 */
+function tipGroupKey(name: string, text: string): string {
+  return name === "message_tip" ? `text:${text}` : `key:${name}`;
+}
+
+/** 把一条新提示并进当前飘字：同 key 累加数值参数，不同 key 追加一组 */
+function mergeTipIntoActive(groups: TipGroup[], name: string, text: string, params?: TextParams) {
+  const key = tipGroupKey(name, text);
+  const found = groups.find((group) => group.key === key);
+  if (found) {
+    found.repeat += 1;
+    if (found.params && params) {
+      const left = found.params as Record<string, unknown>;
+      const right = params as Record<string, unknown>;
+      TIP_SUM_PARAMS.forEach((param) => {
+        const a = Number(left[param]);
+        const b = Number(right[param]);
+        if (Number.isFinite(a) && Number.isFinite(b)) left[param] = a + b;
+      });
+    }
+    return;
+  }
+  groups.push({ key, name, text, params: params ? { ...params } : undefined, repeat: 1 });
+  if (groups.length > TIP_MERGE_MAX_GROUPS) groups.shift();
+}
+
+/** 合并后的最终文案：入账类重复时说合计，其余同 key 重复用「×N」 */
+function renderActiveTip(groups: TipGroup[]): string {
+  const parts = groups.map((group) => {
+    if (TIP_BIND_GOLD_NAMES.has(group.name) && group.repeat > 1 && group.params) {
+      const params = group.params as Record<string, unknown>;
+      const value = Number(params.amount ?? params.granted ?? 0);
+      return getText("tip_merged_bind_gold", { value });
+    }
+    if (group.repeat > 1 && group.name !== "message_tip" && group.params) {
+      const hasSum = TIP_SUM_PARAMS.some((param) => Number.isFinite(Number((group.params as Record<string, unknown>)[param])));
+      if (hasSum) return getText(group.name, group.params);
+    }
+    return group.repeat > 1 ? `${group.text} ×${group.repeat}` : group.text;
+  });
+  return parts.join(getText("tip_batch_separator"));
+}
+
+/** 重置一条飘字的动画：合并进新内容时上浮与淡出都从头算，玩家能读完再消失 */
+function restartActiveTip(tip: ActiveTip) {
+  Tween.stopAllByTarget(tip.node);
+  Tween.stopAllByTarget(tip.opacity);
+  tip.node.setPosition(0, TIPS.positionY, 0);
+  tip.opacity.opacity = 255;
+  tween(tip.node)
+    .to(TIPS.messageMoveDuration, { position: new Vec3(0, TIPS.risePositionY, 0) })
+    .start();
+  tween(tip.opacity)
+    .to(TIPS.messageFadeDuration, { opacity: 0 })
+    .call(() => {
+      if (activeTip === tip) activeTip = null;
+      if (isValid(tip.node)) tip.node.destroy();
+    })
+    .start();
+}
+
+/** 普通提示入口：同窗口内的提示合并到同一条；拾取成功不提示 */
+function pushNormalTip(name: string, text: string, params?: TextParams) {
+  // 防御性拦截：调用方已删 pickup_tip，这里再兜一层，免得以后有人把拾取飘字加回来
+  if (name === "pickup_tip") return;
+  const now = Date.now();
+  if (
+    activeTip &&
+    isValid(activeTip.node) &&
+    activeTip.color === TIPS.messageColor &&
+    now - activeTip.startedAt <= TIP_MERGE_WINDOW_MS
+  ) {
+    mergeTipIntoActive(activeTip.groups, name, text, params);
+    const merged = renderActiveTip(activeTip.groups);
+    activeTip.label.string = merged;
+    activeTip.label.overflow = merged.length > TIP_SHRINK_LENGTH ? Label.Overflow.SHRINK : Label.Overflow.CLAMP;
+    restartActiveTip(activeTip);
+    return;
+  }
+  const tip = UiHelper.createTipLabel(name, text, TIPS.messageColor, TIPS.fontSize, TIPS.size);
+  tip.setPosition(0, TIPS.positionY, 0);
+  const label = tip.getComponent(Label);
+  if (label) {
+    label.enableOutline = true;
+    label.outlineWidth = TIPS.outline.width;
+    label.outlineColor = TIPS.outline.color;
+  }
+  markClickThrough(tip);
+  mountFloatingTip(tip);
+  activeTip = {
+    node: tip,
+    label: label!,
+    opacity: tip.getComponent(UIOpacity) ?? tip.addComponent(UIOpacity),
+    groups: [{ key: tipGroupKey(name, text), name, text, params: params ? { ...params } : undefined, repeat: 1 }],
+    color: TIPS.messageColor,
+    startedAt: now,
+  };
+  restartActiveTip(activeTip);
+}
+
+/**
+ * 创建错误提示（红色飘字）
+ * @param name 文案 key（configs/texts 的 uiTexts）
+ * @param params 模板参数（文案里写 {key}，这里给值）
+ */
 export function createErrorTip(name: string, params?: TextParams) {
-    createFloatingTip(name, getText(name, params), TIPS.errorColor, TIPS.errorMoveDuration, TIPS.errorFadeDuration);
-  }
+  createFloatingTip(name, getText(name, params), TIPS.errorColor, TIPS.errorMoveDuration, TIPS.errorFadeDuration);
+}
 
-  /** 错误提示（文案直接给定：服务端返回的提示语属于「数据」，不是界面固定文案） */
+/** 错误提示（文案直接给定：服务端返回的提示语属于「数据」，不是界面固定文案） */
 export function createErrorTipText(text: string) {
-    createFloatingTip("error_tip", text, TIPS.errorColor, TIPS.errorMoveDuration, TIPS.errorFadeDuration);
-  }
+  createFloatingTip("error_tip", text, TIPS.errorColor, TIPS.errorMoveDuration, TIPS.errorFadeDuration);
+}
 
-  /**
-   * 创建提示（普通飘字）
-   * @param name 文案 key（configs/texts 的 uiTexts）
-   * @param params 模板参数（文案里写 {key}，这里给值）
-   *
-   * 普通提示只飘字。第三参数保留位置仅为兼容历史调用方（以前传消息分类 / null），现已忽略。
-   */
+/**
+ * 创建提示（普通飘字）
+ * @param name 文案 key（configs/texts 的 uiTexts）
+ * @param params 模板参数（文案里写 {key}，这里给值）
+ *
+ * 普通提示只飘字。第三参数保留位置仅为兼容历史调用方（以前传消息分类 / null），现已忽略。
+ */
 export function createTip(name: string, params?: TextParams, _category?: unknown) {
-    createFloatingTip(name, getText(name, params), TIPS.messageColor, TIPS.messageMoveDuration, TIPS.messageFadeDuration);
-  }
+  pushNormalTip(name, getText(name, params), params);
+}
 
-  /** 普通提示（文案直接给定：同上，用于服务端返回的提示语） */
+/** 普通提示（文案直接给定：同上，用于服务端返回的提示语） */
 export function createTipText(text: string, _category?: unknown) {
-    createFloatingTip("message_tip", text, TIPS.messageColor, TIPS.messageMoveDuration, TIPS.messageFadeDuration);
-  }
+  pushNormalTip("message_tip", text);
+}
 
-  /**
-   * 飘字公共实现（提示与错误提示只有配色与时长不同）
-   *
-   * 文案由调用方传入：登记在 configs/texts 的固定文案走 createTip / createErrorTip（内部 getText 取），
-   * 服务端返回的动态文案走 createTipText / createErrorTipText —— 核心代码里仍然没有面向玩家的中文。
-   *
-   */
+/**
+ * 错误飘字公共实现（红色，逐条独立，不与普通提示合并）
+ *
+ * 文案由调用方传入：登记在 configs/texts 的固定文案走 createTip / createErrorTip（内部 getText 取），
+ * 服务端返回的动态文案走 createTipText / createErrorTipText —— 核心代码里仍然没有面向玩家的中文。
+ */
 export function createFloatingTip(
     name: string,
     text: string,

@@ -1,7 +1,7 @@
-import { _decorator, Prefab } from "cc";
+import { _decorator, Label, Node, Prefab } from "cc";
 import { GrowthUpgradeBodyBase } from "./GrowthUpgradeBodyBase";
 
-const { ccclass } = _decorator;
+const { ccclass, property } = _decorator;
 
 /**
  * 军衔进阶弹窗**本体**组件（#1603 批 3c → #1857 批 1 收进公共基类）
@@ -45,7 +45,7 @@ export const rankUpgradeDialogPrefab = {
     costValue: "rank_cost_value",
     balance: "rank_balance",
     balanceValue: "rank_balance_value",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
+    /** 按钮下提示行（框 + 金勾槽位 + 文本；可选装饰，节点删掉后 Body.showline = null 不拦开窗） */
     showline: "rank_showline",
     /** 升级 / 晋升按钮 */
     upgradeButton: "rank_upgrade_button",
@@ -61,5 +61,22 @@ export default class RankUpgradeBody extends GrowthUpgradeBodyBase {
   }
   public static getPrefab(): Prefab | null {
     return RankUpgradeBody.prefab;
+  }
+
+  /** 军衔徽记（prefab 烘的三件：外圈大字 / 段名小字） */
+  @property({ type: Node })
+  public badgeGlyphNode: Node | null = null;
+  @property({ type: Node })
+  public badgeTierNode: Node | null = null;
+  /** 左侧卡片样例（prefab 烘的一张 Card 实例；运行时按它批量克隆，样式改这里即生效） */
+  @property({ type: Node })
+  public cardSampleNode: Node | null = null;
+
+  /** 徽记大字 / 段名（运行时只写文本，节点样式归 prefab） */
+  public setBadge(glyph: string, tier: string) {
+    const g = this.badgeGlyphNode?.getComponent(Label);
+    const t = this.badgeTierNode?.getComponent(Label);
+    if (g) g.string = glyph;
+    if (t) t.string = tier;
   }
 }

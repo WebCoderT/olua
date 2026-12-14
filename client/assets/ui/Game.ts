@@ -1048,6 +1048,9 @@ export class Game extends Component {
     // ESC 归引擎 EditBox 自己结束编辑，不能顺手关窗或开地图
     if (isTextEditing()) return;
     if (event.keyCode === KeyCode.ESCAPE) {
+      // ESC 是用户主动取消选中的唯一按键（点地面移动、走位都不再清选中）
+      // ——先清选中再处理弹窗：即使这一下 ESC 顺便关了弹窗，取消选中也照样生效
+      this.roleDisplay?.setTarget(null);
       if (LayerManager.closeTopDialog()) return;
       this.bottomBar?.openSettings();
       return;
@@ -1176,6 +1179,8 @@ export class Game extends Component {
     // 诊断文本的引用摘掉（节点本身随 UI 层随场景销毁；重进 Game 会重新 mount）
     NetDiagnostics.unmount();
     HoverTipManager.hide();
+    // 物品详情悬停是全局复用的一份实例（不随格子销毁）：场景卸载时清掉引用与在途收起定时器
+    GameUiHelper.resetGoodDetailHover();
     StatusManager.reset();
     RoleUIManager.clearViews();
     // 死亡弹窗随 UI 层一起随场景销毁，这里只释放引用

@@ -27,7 +27,7 @@ function defaultSelectedLevel(current: number): number {
  * 战魂弹窗（左中右三栏）
  * 左：**升级链上的**战魂卡片竖向滚动列表（37 阶全量都在链上，顺序由管理端拖动决定）
  * 中：所选等级的战魂动画 + 名称/描述/当前战魂信息
- * 右：所选等级的战魂属性（带链上下一阶的增量）+ 绑定元宝余额 + 升级按钮
+ * 右：所选等级的战魂属性（只显示自身数值，不与下一阶对比）+ 绑定元宝余额 + 升级按钮
  * 升级消耗与「下一阶是哪一档」都来自服务端配置（`upgradeOrder` 链，见 configs/game-config），
  * 成功后整体刷新弹窗
  *
@@ -170,10 +170,9 @@ export default class WarSoulDialog {
       UiHelper.createLabel("soul_current", current ? getText("label_soul_current", { level: role.soulOfWar, label: current.label }) : getText("label_soul_none"), info.current.color, info.current.fontSize, info.current.position, info.current.size),
     );
     // 「外显」勾选框已废弃（#1406）：外显改由元神总览弹窗的佩戴槽统一管理（佩戴槽 = 原 soulShow 语义）
-    // 右侧属性：所选阶属性 + 链上下一阶的增量（不是「阶数 + 1」—— 运营可拖动排序）
+    // 右侧属性：只显示所选阶自身属性，不再与链上下一阶做增量对比
     clearChildren(this.attributeSlot);
-    const nextStep = nextSoulUpgrade(this.selectedLevel);
-    this.attributeSlot.addChild(GameUiHelper.createSoulAttributeList(config, nextStep.kind === "next" ? nextStep.config : null));
+    this.attributeSlot.addChild(GameUiHelper.createSoulAttributeList(config));
     // 升级按钮与消耗/余额（按钮始终针对当前战魂在链上的下一阶；到链尾 / 断链都置灰，文案分开）
     const step = nextSoulUpgrade(role.soulOfWar);
     this.setUpgradeText(

@@ -1,4 +1,4 @@
-import { EventMouse, Input, Node, Vec2, input } from "cc";
+import { EventMouse, Input, isValid, Node, Vec2, Vec3, input } from "cc";
 import { dropRuntime } from "../../../configs/drop";
 import AutoBattle from "../../core/AutoBattle";
 import DropManager from "../../core/DropManager";
@@ -6,14 +6,19 @@ import LayerManager from "../../core/LayerManager";
 import MonsterManager from "../../core/MonsterManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
 import SkillManager from "../../core/SkillManager";
+import { isCtrlPressed } from "../../utils/input/ModifierKeys";
 import { getHitScreenPoint, isUiPressOnUiElement } from "../../utils/input/Pointer";
 import RoleDisplay from "../role/RoleDisplay";
 
 /**
  * 屏幕点击输入
  * 负责鼠标点击怪物：**左键直接攻击、右键只选中**（右键 = 原来左键的行为）；
- * 两者都会更新选中状态（点空地 = 取消选中），只有左键会拾取掉落物
- * 怪物/掉落物查询分别走 MonsterManager、DropManager，主角通过构造函数注入
+ * 两者都会更新选中状态，**点空地不再取消选中**（取消只由 ESC / 目标死亡 / 离开视野触发），
+ * 只有左键会拾取掉落物。怪物/掉落物查询分别走 MonsterManager、DropManager，主角通过构造函数注入
+ *
+ * 点空地的两件事：① 挂机中手动点地面 = 关挂机（玩家接管）；
+ * ② 按住 Ctrl + 左键点地面 = 用 AutoBattle.requestMoveTo 直接 A* 寻路到落点
+ *   （按住走路的步进输入在 RolePointerInput 里让位，两者不会同时生效）
  *
  * 点击落在 UI 层元素上时整条链路直接跳过（见 LayerManager.isPointOnUi）：
  * 界面操作（开背包/换装备/点挂机…）不该影响世界本身——
@@ -49,7 +54,7 @@ export default class ScreenClickInput {
     input.off(Input.EventType.MOUSE_UP, this.checkClickTarget, this);
   }
 
-  /** 根据鼠标按键处理：左键点怪 = 攻击，右键点怪 = 只选中；点空地 = 取消选中 */
+  /** 根据鼠标按键处理：左键点怪 = 攻击，右键点怪 = 只选中；点空地保留选中，只停挂机 / Ctrl 寻路 */
   private checkClickTarget(event: EventMouse) {
     const button = event.getButton();
     // 只认左右键：左键 = 攻击/拾取，右键 = 只选中（中键等忽略）
@@ -76,12 +81,26 @@ export default class ScreenClickInput {
     // 世界侧既不选中也不取消选中——点 NPC 不该把当前攻击目标清掉、更不该打断挂机
     if (LayerManager.isPointOnWorldInteractive(screenPoint)) return;
     const clickedNode = MonsterManager.getClickedMonster(screenPoint) ?? OtherPlayerManager.getClickedPlayer(screenPoint);
-    // 选中/取消选中：左右键都更新（点空地取消选中）
+    if (!clickedNode) {
+      // 点击地面不再清选中：移动不影响"当前盯着谁"，取消只由 ESC / 目标死亡 / 离开视野触发。
+      // 挂机中手动点地面 = 玩家接管，关掉挂机（UI 点击、点怪、点 NPC 都走不到这里）
+      if (AutoBattle.isHangEnabled()) AutoBattle.setHangEnabled(false);
+      // Ctrl + 左键点地面：把屏幕落点换算成世界坐标，交给 A* 直接寻路过去
+      if (isAttack && isCtrlPressed()) {
+        const camera = LayerManager.camera;
+        if (camera && isValid(camera.node)) {
+          const worldPoint = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
+          AutoBattle.requestMoveTo(new Vec2(worldPoint.x, worldPoint.y));
+        }
+      }
+      return;
+    }
+    // 左右键选中目标；点空地已在上一条 return，这里不会把选中清成 null
     this.roleDisplay.setTarget(clickedNode);
     // 左键点怪直接开打：走技能统一入口（冷却/魔法值/距离校验 + 特效 + 伤害结算都在里面），
     // 目标超出距离时由 canAuto 的普攻技能委托 AutoBattle 走过去继续打，冷却期内的连点静默失败。
     // #1743 起「普通攻击」= 该职业的基础攻击技能（配置标记 is_basic_attack），不再写死 1000
-    if (isAttack && clickedNode) SkillManager.releaseBasicAttack();
+    if (isAttack) SkillManager.releaseBasicAttack();
   }
 
   /**

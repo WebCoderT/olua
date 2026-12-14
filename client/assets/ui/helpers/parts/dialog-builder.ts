@@ -29,6 +29,7 @@ import GoodDetailBody, { GoodDetailAttributeKey, GoodDetailAttributeValue, GoodD
 import { applyEquipmentBorderTo, formatAttributeValue, formatOriginTime } from "./item-parts";
 import { isCtrlPressed, onCtrlChange } from "../../utils/input/ModifierKeys";
 import { trackUiPress } from "../../utils/input/Pointer";
+import { markClickThrough } from "../../utils/input/UiHit";
 
 /**
    * 为已有节点施加悬停详情弹窗主体样式（几何见 HoverTipBody 的 HOVER_TIP 常量）
@@ -251,10 +252,13 @@ export function createToneButton(name: string, text: string, position: Vec2, siz
    *   `bound` 为真时多一行「已绑定 · 不可交易」；`from` 有值时（只有装备会带）多三行
    *   「掉落者 / 怪物 / 掉落于」。**缺省 = 不显示**，比如身上装备槽只存 id、没有元数据
    */
-export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equipment | "hint" | null = null, meta?: BagCellMeta) {
-    // 骨架来自 GoodDetailDialog.prefab（Game.scene 静态注入），代码只组装「数值 + 动态色」。
-    // 所有必要标签（等级 / 回收价 / 掉落者 / 怪物 / 掉落于 / 8 种属性名 / 战斗力 / Ctrl 提示）
-    // 都写死在 prefab 节点上，编辑器改完即生效；这里不再拼任何整行文案。
+/**
+ * 纯数据组装：物品详情要显示什么（与节点生命周期无关）
+ *
+ * 所有必要标签（等级 / 回收价 / 掉落者 / 怪物 / 掉落于 / 8 种属性名 / 战斗力 / Ctrl 提示）
+ * 都写死在 prefab 节点上，编辑器改完即生效；这里不再拼任何整行文案。
+ */
+function buildGoodDetailData(good: Goods, compare: Equipment | "hint" | null, meta?: BagCellMeta): GoodDetailData {
     const data: GoodDetailData = { icon: good.icon, tagMinWidth: GOOD_DETAIL.tag.minWidth, tagPaddingX: GOOD_DETAIL.tag.paddingX };
 
     // 标题（装备 = 前缀 + 名称 + 后缀三段着色；其他物品单行白字自动换行）
@@ -339,7 +343,17 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
         },
       };
     }
+    return data;
+}
 
+/**
+ * 一次性创建物品详情弹窗（保留给需要独立生命周期的调用方）
+ *
+ * 背包格的悬停不走这里：来回移鼠标会反复 instantiate/destroy 整份 prefab（几十个节点 +
+ * 边框动画 + 异步装帧），见下方 bindGoodHoverDetail 的复用实例。
+ */
+export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equipment | "hint" | null = null, meta?: BagCellMeta) {
+    const data = buildGoodDetailData(good, compare, meta);
     // 实例化 prefab 并按数据填静态槽（Body 不再克隆任何行）
     const mounted = GoodDetailBody.mount(data);
     const dialog = mounted.node;
@@ -390,17 +404,134 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
     node.setPosition(effect.x, panel.height / 2 + effect.y);
   }
 
+/**
+   * 悬停详情的复用窗口（#2163）
+   *
+   * 一个角色背包 40 格，鼠标来回划过相邻格子时旧实现每次 MOUSE_ENTER 都
+   * instantiate 整份 GoodDetailDialog.prefab（几十个节点 + 边框动画 + 异步装帧），
+   * MOUSE_LEAVE 再 destroy —— 十几秒的反复移动就是几百次建毁，表现为明显卡顿、详情闪不出来。
+   * 现在全应用只留一份实例：第一次悬停建好，后续只 fill 数据 + 重新摆位，移出只是隐藏。
+   */
+interface HoverDetailView {
+    node: Node;
+    body: GoodDetailBody;
+    border: Node | null;
+    content: Node | null;
+    /** 当前展示数据（尺寸同步要用本次的背景，不能拿首次那件的） */
+    data: GoodDetailData | null;
+    anchorCenter: Vec2;
+    anchorSize: Size;
+    /** 摆位锚点引用：同一件物品从 A 格移到 B 格也要重新摆 */
+    placementAnchor: Node | null;
+    syncSize: () => void;
+}
+
+/** 相邻格子间的宽限：这一小段时间内移进下一格直接复用窗口，不隐藏也不重建 */
+const HOVER_DETAIL_HIDE_DELAY_MS = 100;
+
+let hoverView: HoverDetailView | null = null;
+/** 当前占用详情窗口的锚点（别的格子 MOUSE_LEAVE 不得收掉它） */
+let hoverOwner: Node | null = null;
+/** 当前展示内容的签名（同物品同对比状态不重复 fill） */
+let hoverKey = "";
+let hoverHideTimer: ReturnType<typeof setTimeout> | null = null;
+/** Ctrl 全局监听只有一份，回调转给当前锚点 */
+let hoverCtrlUnsubscribe: (() => void) | null = null;
+let hoverReshow: (() => void) | null = null;
+
+/** 建一份复用的详情实例：一次性挂好尺寸同步与摆位监听、标点击穿透、进 UI 层 */
+function ensureHoverDetailView(): HoverDetailView {
+    if (hoverView && isValid(hoverView.node)) return hoverView;
+    const body = GoodDetailBody.createEmpty();
+    const node = body.node;
+    const content = node.getChildByName("good_detail_content");
+    const contentTransform = content?.getComponent(UITransform) ?? null;
+    const dialogTransform = node.getComponent(UITransform)!;
+    const view: HoverDetailView = {
+      node,
+      body,
+      border: body.borderNode,
+      content,
+      data: null,
+      anchorCenter: new Vec2(),
+      anchorSize: new Size(),
+      placementAnchor: null,
+      syncSize: () => {
+        if (!isValid(node) || !contentTransform) return;
+        dialogTransform.setContentSize(contentTransform.contentSize);
+        if (view.data?.background && body.backgroundNode) {
+          applyEffectToBackground(body.backgroundNode, dialogTransform.contentSize, view.data.background.effect, 0);
+        }
+      },
+    };
+    if (content) content.on(Node.EventType.SIZE_CHANGED, view.syncSize);
+    // Layout 撑开后按最终尺寸复夹一次（与一次性创建的口径一致）
+    node.on(Node.EventType.SIZE_CHANGED, () => {
+      if (isValid(node)) placeGoodDetailDialog(node, view.anchorCenter, view.anchorSize);
+    });
+    // 纯展示浮层：不参与 UI 命中判定，也不拦世界点击
+    markClickThrough(node);
+    LayerManager.addToUILayer(node);
+    node.active = false;
+    hoverView = view;
+    return view;
+}
+
+/** 给复用窗口换一件物品的数据与摆位（不 new 节点、不重绑任何监听） */
+function applyHoverDetail(view: HoverDetailView, good: Goods, anchor: Node, compare: Equipment | "hint" | null, meta?: BagCellMeta) {
+    const data = buildGoodDetailData(good, compare, meta);
+    view.data = data;
+    view.body.fill(data);
+    if (view.border) applyEquipmentBorderTo(view.border, good);
+    view.syncSize();
+    const anchorWorld = anchor.getWorldPosition();
+    const layerWorld = LayerManager.UILayer.getWorldPosition();
+    view.anchorCenter = new Vec2(anchorWorld.x - layerWorld.x, anchorWorld.y - layerWorld.y);
+    view.anchorSize = anchor.getComponent(UITransform)?.contentSize ?? GOOD_DETAIL.size;
+    view.placementAnchor = anchor;
+    placeGoodDetailDialog(view.node, view.anchorCenter, view.anchorSize);
+    view.node.active = true;
+}
+
+/** 内容签名：同物品 / 同对比状态不重复填（换格只摆位） */
+function hoverDetailKey(good: Goods, compare: Equipment | "hint" | null, meta?: BagCellMeta): string {
+    const from = meta?.from;
+    const origin = from ? `${from.role ?? ""}|${from.monster ?? ""}|${from.at ?? ""}` : "";
+    const mode = compare === "hint" ? "hint" : compare ? `cmp:${compare.id}` : "none";
+    return `${good.id}|${meta?.bound ? 1 : 0}|${origin}|${mode}`;
+}
+
+/** Ctrl 切换对比：只挂一次全局监听，回调转给当前悬停锚点 */
+function ensureHoverCtrlWatch() {
+    if (hoverCtrlUnsubscribe) return;
+    hoverCtrlUnsubscribe = onCtrlChange(() => hoverReshow?.());
+}
+
+/** 场景卸载 / 切图：收掉复用实例，避免静态引用指向已销毁节点 */
+export function resetGoodDetailHover() {
+    if (hoverHideTimer !== null) {
+      clearTimeout(hoverHideTimer);
+      hoverHideTimer = null;
+    }
+    hoverCtrlUnsubscribe?.();
+    hoverCtrlUnsubscribe = null;
+    hoverReshow = null;
+    hoverOwner = null;
+    hoverKey = "";
+    hoverView = null;
+}
+
   /**
    * 把「悬停物品 → 显示详情弹窗 → 移出 / 销毁收掉」编成一条链（#1825 封装）
    *
-   * 详情弹窗本体是 {@link createGoodDetailDialog}；此前「hover 编排」在背包格
-   * （item-parts.createGood）与商城卡（MallDialog.openDetail）各内联一份 ——
-   * 本函数是两处 + NPC 商店卡共用的唯一入口。
+   * 详情弹窗本体见 {@link createGoodDetailDialog}；展示走全局唯一复用实例（见上方
+   * HoverDetailView）。背包格 / 商城卡 / NPC 商店卡共用本入口：
    *
-   * - `MOUSE_ENTER` 打开（Ctrl 对比按 {@link createGoodDetailDialog} 的 compare 语义，
-   *   悬停期间按 / 松 Ctrl 实时整窗重建）
-   * - `MOUSE_LEAVE` / `NODE_DESTROYED` 收掉：锚点没了不会再触发 MOUSE_LEAVE，
-   *   不收的话详情会永久留在屏幕上并挡住后续点击
+   * - `MOUSE_ENTER` 打开或换数据（Ctrl 对比按 compare 语义，按 / 松 Ctrl 实时切换）；
+   * - `MOUSE_LEAVE` 延迟 100ms 收起：相邻格子间移动时下一次 ENTER 会取消收起，
+   *   不会把刚建好的窗又销毁一次；
+   * - `NODE_DESTROYED` 收掉：锚点没了不会再触发 MOUSE_LEAVE，
+   *   不收的话详情会永久留在屏幕上；
    * - 只注册悬停事件的锚点自己登记按压起点（utils/input/Pointer，幂等）
    *
    * @param anchor 悬停锚点（事件挂它；详情摆位默认也以它为准）
@@ -420,41 +551,59 @@ export function bindGoodHoverDetail(
     // 按压起点登记必须齐（幂等）：锚点接下来要注册 MOUSE_LEAVE，
     // 抬起判定才不会拿到上一次按压的旧起点（见 utils/input/Pointer）
     trackUiPress(anchor);
-    let detailDialog: Node | null = null;
-    let unsubscribeCtrl: (() => void) | null = null;
-    const build = () => {
-      const detailAnchor = options?.detailAnchor ?? anchor;
+    let detached = false;
+    const show = () => {
+      if (detached) return;
+      if (hoverHideTimer !== null) {
+        clearTimeout(hoverHideTimer);
+        hoverHideTimer = null;
+      }
       // 只对装备做对比；身上没穿戴同槽位（或悬停的就是身上那件）时不比（见 issue #198）
       const worn = options?.compareWornProvider?.() ?? null;
       const comparable = isEquipment(good) && !!worn && worn.id !== good.id;
-      detailDialog = createGoodDetailDialog(good, detailAnchor, comparable && isCtrlPressed() ? worn : comparable ? "hint" : null, options?.meta);
-      LayerManager.addToUILayer(detailDialog);
+      const compare = comparable && isCtrlPressed() ? worn : comparable ? "hint" : null;
+      const view = ensureHoverDetailView();
+      hoverOwner = anchor;
+      hoverReshow = show;
+      ensureHoverCtrlWatch();
+      const placementAnchor = options?.detailAnchor ?? anchor;
+      const key = hoverDetailKey(good, compare, options?.meta);
+      if (hoverKey === key && view.node.active && view.placementAnchor === placementAnchor) return;
+      hoverKey = key;
+      applyHoverDetail(view, good, placementAnchor, compare, options?.meta);
     };
-    const close = () => {
-      unsubscribeCtrl?.();
-      unsubscribeCtrl = null;
-      if (detailDialog && isValid(detailDialog)) detailDialog.destroy();
-      detailDialog = null;
+    const hideNow = () => {
+      if (hoverHideTimer !== null) {
+        clearTimeout(hoverHideTimer);
+        hoverHideTimer = null;
+      }
+      // 别的格子已经接手时不能误收它的详情（事件顺序可能是 B.ENTER 先于 A.LEAVE）
+      if (hoverOwner !== anchor) return;
+      hoverOwner = null;
+      hoverKey = "";
+      hoverReshow = null;
+      if (hoverView && isValid(hoverView.node)) hoverView.node.active = false;
     };
-    // 悬停期间按住/松开 Ctrl 要在「带对比 / 不带对比」间实时切换：整窗重建
-    // （对比段插在属性列表后面，穿插增删节点再复算摆放比重建更容易漏状态）
-    anchor.on(Node.EventType.MOUSE_ENTER, () => {
-      close();
-      build();
-      unsubscribeCtrl = onCtrlChange(() => {
-        if (detailDialog) {
-          close();
-          build();
-        }
-      });
-    });
-    anchor.on(Node.EventType.MOUSE_LEAVE, close);
-    anchor.on(Node.EventType.NODE_DESTROYED, close);
+    const hideSoon = () => {
+      if (hoverOwner !== anchor || hoverHideTimer !== null) return;
+      hoverHideTimer = setTimeout(() => {
+        hoverHideTimer = null;
+        hideNow();
+      }, HOVER_DETAIL_HIDE_DELAY_MS);
+    };
+    const onEnter = () => show();
+    const onLeave = () => hideSoon();
+    const onDestroyed = () => hideNow();
+    anchor.on(Node.EventType.MOUSE_ENTER, onEnter);
+    anchor.on(Node.EventType.MOUSE_LEAVE, onLeave);
+    anchor.on(Node.EventType.NODE_DESTROYED, onDestroyed);
     return () => {
-      close();
-      anchor.off(Node.EventType.MOUSE_ENTER);
-      anchor.off(Node.EventType.MOUSE_LEAVE);
-      anchor.off(Node.EventType.NODE_DESTROYED);
+      detached = true;
+      if (hoverReshow === show) hoverReshow = null;
+      hideNow();
+      anchor.off(Node.EventType.MOUSE_ENTER, onEnter);
+      anchor.off(Node.EventType.MOUSE_LEAVE, onLeave);
+      anchor.off(Node.EventType.NODE_DESTROYED, onDestroyed);
     };
   }
 

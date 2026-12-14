@@ -200,7 +200,6 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/PartyDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/QuestDetailDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/QuestDialog.ts", // 按数据生成列表行/卡
-  "client/assets/ui/components/dialogs/RankUpgradeDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/RebirthDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/ReportDialogBody.ts", // prefab 契约/填槽
   "client/assets/ui/components/dialogs/RoleInfoBody.ts", // prefab 契约/填槽
@@ -212,7 +211,6 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/SocialDialog.ts", // 飘字反馈
   "client/assets/ui/components/dialogs/SoulWardrobeDialog.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/TabStrip.ts", // 外壳/摆位/飘字
-  "client/assets/ui/components/dialogs/TitleUpgradeDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/TitleWardrobeDialog.ts", // 成长链按配置生成
   "client/assets/ui/components/dialogs/WarSoulDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/WarehouseDialog.ts", // 外壳/摆位/飘字

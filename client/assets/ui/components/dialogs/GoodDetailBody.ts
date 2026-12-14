@@ -129,8 +129,10 @@ export default class GoodDetailBody extends Component {
     return GoodDetailBody.prefab;
   }
 
-  /** 实例化 prefab 并按数据填好内容 */
-  public static mount(data: GoodDetailData): GoodDetailMount {
+  /**
+   * 只实例化 prefab 并校验引用，不填数据（悬停详情复用同一份实例，换物品时只调 fill）
+   */
+  public static createEmpty(): GoodDetailBody {
     const prefab = GoodDetailBody.prefab;
     if (!prefab) {
       throw new Error("GoodDetailDialog.prefab 未注入：请确认 Game 场景 Game 组件的 goodDetailDialogPrefab 字段已绑定");
@@ -141,8 +143,14 @@ export default class GoodDetailBody extends Component {
       node.destroy();
       throw new Error("GoodDetailDialog.prefab 的 @property 引用不全，检查 prefab 结构是否与 GoodDetailBody 对齐");
     }
+    return body;
+  }
+
+  /** 实例化 prefab 并按数据填好内容（一次性弹窗用；悬停场景走 createEmpty + fill 复用） */
+  public static mount(data: GoodDetailData): GoodDetailMount {
+    const body = GoodDetailBody.createEmpty();
     body.fill(data);
-    return { node, background: body.backgroundNode, border: body.borderNode };
+    return { node: body.node, background: body.backgroundNode, border: body.borderNode };
   }
 
   @property({ type: Node }) public backgroundNode: Node | null = null;
@@ -230,8 +238,17 @@ export default class GoodDetailBody extends Component {
 
     const icon = this.iconNode!.getComponent(Sprite);
     if (icon) {
-      if (data.icon) UiHelper.loadSprite(data.icon, (frame) => { if (isValid(icon)) icon.spriteFrame = frame; });
-      else icon.spriteFrame = null;
+      // 复用同一个窗口：快速划过多件物品时旧图可能后回来，token 拦住迟到回写
+      const iconToken = {};
+      (icon as Sprite & { __goodDetailIconToken?: object }).__goodDetailIconToken = iconToken;
+      if (data.icon) {
+        UiHelper.loadSprite(data.icon, (frame) => {
+          if ((icon as Sprite & { __goodDetailIconToken?: object }).__goodDetailIconToken !== iconToken) return;
+          if (isValid(icon)) icon.spriteFrame = frame;
+        });
+      } else {
+        icon.spriteFrame = null;
+      }
     }
 
     const equipTitle = !!data.titleEquip;
@@ -300,8 +317,12 @@ export default class GoodDetailBody extends Component {
     // 装备背景：数据给了就异步装载图集动画（效果 / 比例与 item-parts 同口径）
     if (data.background && this.backgroundNode) {
       const bgNode = this.backgroundNode;
+      const bgToken = {};
+      (bgNode as Node & { __goodDetailBgToken?: object }).__goodDetailBgToken = bgToken;
       bgNode.active = true;
       AnimationHelper.loadLoopFrames(data.background.dir).then((frames) => {
+        // 复用窗口换过物品：上一件的图集迟到就丢弃，不覆盖当前背景
+        if ((bgNode as Node & { __goodDetailBgToken?: object }).__goodDetailBgToken !== bgToken) return;
         if (!isValid(bgNode, true) || !frames.length) return;
         const ratio = frames[0].originalSize.width > 0 ? frames[0].originalSize.height / frames[0].originalSize.width : 0;
         const panel = this.node.getComponent(UITransform)?.contentSize;

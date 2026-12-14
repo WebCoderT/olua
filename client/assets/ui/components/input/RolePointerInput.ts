@@ -5,6 +5,7 @@ import LayerManager from "../../core/LayerManager";
 import MonsterManager from "../../core/MonsterManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
 import { getDirectionByVector, getVectorByDirection } from "../../utils/battle/BattleMath";
+import { isCtrlPressed } from "../../utils/input/ModifierKeys";
 import { clearWorldPressRelease, getHitScreenPoint, setWorldPressRelease } from "../../utils/input/Pointer";
 
 /**
@@ -29,7 +30,8 @@ import { clearWorldPressRelease, getHitScreenPoint, setWorldPressRelease } from 
  *
  * 不接管的按下：① 落在 UI 元素上（界面操作：开背包/换装/右键使用…）；
  * ② 落在世界侧可交互对象上（NPC：点开对话/传送，LayerManager.isPointOnWorldInteractive）；
- * ③ 落在怪物身上（那是选中/攻击，抬起时由 ScreenClickInput 选中，与之一致）
+ * ③ 落在怪物/远端玩家身上（那是选中/攻击，抬起时由 ScreenClickInput 选中，与之一致）；
+ * ④ 按住 Ctrl 的左键（抬起时由 ScreenClickInput 下发 A* 寻路，按住步进让位）
  *
  * 抬起的两条来路：① 全局 MOUSE_UP（正常情况）；② **界面侧拦下抬起后的交还**——
  * 界面为了让点击不穿透会在鼠标通道上「命中即独占」（utils/input/UiHit.blockClickThrough），
@@ -148,6 +150,9 @@ export default class RolePointerInput {
     const run = button === EventMouse.BUTTON_RIGHT;
     // 只认左右键（中键等忽略）
     if (!run && button !== EventMouse.BUTTON_LEFT) return;
+    // Ctrl + 左键点地面是「直接 A* 寻路」（ScreenClickInput 在抬起时下发），
+    // 这里让位，不启动按住步进——否则同一次点击会既走一步又寻路
+    if (button === EventMouse.BUTTON_LEFT && isCtrlPressed()) return;
     const screenPoint = getHitScreenPoint(event);
     // 按在 UI 上：交给界面自己处理，世界侧不接管（与「点 UI 不打断角色操作」同一条规则）
     if (LayerManager.isPointOnUi(screenPoint)) return;

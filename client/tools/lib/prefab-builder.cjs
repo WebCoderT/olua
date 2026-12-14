@@ -451,6 +451,8 @@ const TEXT_LABEL_ROOT = "TextLabel";
 
 /** 按钮的唯一来源：全项目统一 PrimaryButton（tone 写死在组件上，不再按档位分流） */
 const TONE_BUTTON_REL = "ui/prefabs/lib/PrimaryButton.prefab";
+/** PrimaryButton 内嵌 TextLabel 实例的 Label 组件（静态字 override 的多段 localID） */
+const TONE_BUTTON_LABEL_TARGET = ["Fvdst4X2cDv0rjLF52esUS", "E62v5OrrFj1hln+43HCFhk"];
 
 /** 会用到 `ToneButton` 组件类型名的只有生成器，lazy 一次即可（`scriptType` 要读 meta） */
 let toneButtonCompCache = null;
@@ -828,6 +830,8 @@ class PrefabBuilder {
       // opt.tone 仅作为「调用方原本要的档位」被忽略（外观统一是产品决定）。
       { comp: `${root}|${comp}`, path: ["fontSize"], value: opt.fontSize ?? 14 },
       { comp: `${root}|${comp}`, path: ["text"], value: opt.text ?? "" },
+      // 编辑器里看到的静态字与运行时组件 text 必须是同一份（test-tone-button-variants D）
+      { localID: TONE_BUTTON_LABEL_TARGET, path: ["_string"], value: opt.text ?? "" },
     ];
     // 预置的第二种状态（#1788：地图格「正常 / 锁定」两枚按钮同处一格，运行时只切 active）
     if (opt.active === false) overrides.push({ node: root, path: ["_active"], value: false });

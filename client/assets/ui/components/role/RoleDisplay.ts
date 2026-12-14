@@ -213,11 +213,13 @@ export default class RoleDisplay extends Node {
 
   //#region 位置更新
 
-  /** 每帧驱动：选中目标已死亡/移除则取消选中（面板与选中光圈随之销毁），并更新角色位移 */
+  /** 每帧驱动：选中目标已死亡/移除/离开可视范围则取消选中（面板与选中光圈随之销毁），并更新角色位移 */
   update() {
-    // 选中状态只由鼠标点击改变（点击怪物选中、点击其他位置取消），移动不影响；
-    // 但目标本身消失（死亡/移除）时必须同步取消，避免残留无效引用
-    if (this.target && this.isTargetGone(this.target)) this.setTarget(null);
+    // 选中只由三种方式结束：ESC、目标死亡/移除、目标走出相机视野。
+    // 点击地面移动不再清选中（左右键都不清）——移动本身不改变"当前盯着谁"。
+    if (this.target && (this.isTargetGone(this.target) || !LayerManager.isWorldPointVisible(this.target.getWorldPosition()))) {
+      this.setTarget(null);
+    }
     // 步进推进（鼠标点一下走一步，见 RolePointerInput.tick）
     this.pointerInput?.tick();
     this.updateWorldPosition();
