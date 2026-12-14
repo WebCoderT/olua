@@ -164,6 +164,26 @@ check("noble_hint 节点已从 prefab 删除", !JSON.parse(rawPrefab).some((o) =
 check("NobleBody 不再声明 hintNode 契约与 @property", !/hintNode|hintLabel|noble_hint/.test(bodySrc));
 check("NobleDialog 不再写 hint 文案", !/hintLabel|noble_dialog_hint/.test(dialogSrc));
 
+// 「贵」字徽记已删除：prefab 槽位 / 契约 / @property / 运行时生成 / 布局 / 文案全清
+const nobleCfg = read("assets/configs/noble.ts");
+check("noble_badge_slot 节点已从 prefab 删除", !rawPrefab.includes("noble_badge_slot"));
+check("NobleBody 不再声明 badgeSlot", !/badgeSlot/.test(bodySrc));
+check("NobleDialog 不再生成徽记", !/noble_badge_slot|makeBadge|noble_dialog_badge/.test(dialogSrc));
+check("中栏徽记布局已删", !/\bbadge:\s*\{/.test(nobleCfg));
+check("「贵」字文案已删", !/noble_dialog_badge/.test(texts));
+
+// 左列 6 行静态卡片 + 中栏示例文字必须能直接在 prefab 里看到
+for (let id = 1; id <= 6; id += 1) {
+  check(`静态档位行 noble_tier_${id} 在位`, !!byName(`noble_tier_${id}`));
+  check(`静态底板 noble_tier_plate_${id} 在位`, !!byName(`noble_tier_plate_${id}`));
+  check(`静态选中底板 noble_tier_plate_selected_${id} 在位`, !!byName(`noble_tier_plate_selected_${id}`));
+  check(`静态档名 noble_tier_name_${id} 在位`, !!byName(`noble_tier_name_${id}`));
+  check(`静态门槛 noble_tier_threshold_${id} 在位`, !!byName(`noble_tier_threshold_${id}`));
+}
+check("中栏示例文字已写进 prefab", ["贵族3级", "专属加成", "已充4135元"].every((s) => rawPrefab.includes(s)));
+check("运行时不再清空 / 重建左列档位行", !/clearChildren\(this\.listContent\)|makeTierCard/.test(dialogSrc));
+check("静态行点击只绑一次", /boundRows\.has\(row\)/.test(dialogSrc) && /this\.bindTierRows\(\)/.test(dialogSrc));
+
 // ——— E. 实时刷新（#1972）：弹窗挂进 updateRoleData 的观察者通道，销毁即退订 ———
 const roleUiSrc = read("assets/ui/core/RoleUIManager.ts");
 check("NobleDialog 订阅角色数据变更", /RoleUIManager\.onRoleDataChange/.test(dialogSrc));

@@ -13,8 +13,8 @@ const { ccclass, property } = _decorator;
  * `Game.nobleDialogPrefab` 静态注入。外壳由 `DialogFrame.prefab` 提供，
  * 三栏静态件（滚动区 / 中栏容器 / 右栏 kv / 底部按钮）全在 prefab，代码只传数据。
  *
- * 档位行 / 徽记 / 特权图标按数据运行时重建（`nobleTiers` + `statuses` 快照），
- * 进度条是 `NobleProgressView`（矢量条载体，见该文件说明）。
+ * 左列 6 档卡片 / 中栏文字 / 进度条都是 prefab 静态节点，运行时只改文字与选中态；
+ * 特权图标仍按 `statuses` 快照重建。进度条是 `NobleProgressView`（矢量条载体）。
  *
  * 节点契约（单测按它解析 prefab，不手抄节点名；prefab 改层级/改名要同步这里）
  */
@@ -26,8 +26,13 @@ export const nobleDialogPrefab = {
     content: "noble_list_content",
     /** 中栏容器（GlassPanel 实例） */
     center: "noble_center",
-    /** 中栏徽记槽位 */
-    badgeSlot: "noble_badge_slot",
+    /** 左列 6 行静态档位卡片（示例文字在 prefab，运行时只改数据与选中态） */
+    tier1: "noble_tier_1",
+    tier2: "noble_tier_2",
+    tier3: "noble_tier_3",
+    tier4: "noble_tier_4",
+    tier5: "noble_tier_5",
+    tier6: "noble_tier_6",
     /** 中栏档名 / 描述 / 进度文案（TextLabel 实例，Label 现取） */
     nameNode: "noble_name",
     descNode: "noble_desc",
@@ -61,7 +66,6 @@ export default class NobleBody extends Component {
   @property({ type: Node }) public list: Node | null = null;
   @property({ type: Node }) public content: Node | null = null;
   @property({ type: Node }) public center: Node | null = null;
-  @property({ type: Node }) public badgeSlot: Node | null = null;
   @property({ type: Node }) public nameNode: Node | null = null;
   @property({ type: Node }) public descNode: Node | null = null;
   @property({ type: Node }) public progressNode: Node | null = null;
@@ -91,7 +95,7 @@ export default class NobleBody extends Component {
   /** @property 引用是否齐全（缺一件就不出窗，不给半残空壳） */
   public isComplete(): boolean {
     return !!(
-      this.list && this.content && this.center && this.badgeSlot &&
+      this.list && this.content && this.center &&
       this.nameLabel && this.descLabel && this.progressLabel && this.progressView &&
       this.discountLabel && this.statusSlot && this.titleSlot && this.effectSlot &&
       this.thresholdLabel && this.rechargeLabel && this.mallButton

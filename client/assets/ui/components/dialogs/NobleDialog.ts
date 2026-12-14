@@ -1,4 +1,4 @@
-import { instantiate, isValid, Node, Size, Sprite, SpriteFrame, Vec2 } from "cc";
+import { instantiate, isValid, Label, Node, Size, Sprite, SpriteFrame, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import RoleUIManager from "../../core/RoleUIManager";
@@ -28,7 +28,7 @@ const EFFECT_PREVIEW_FPS = 12;
 /**
  * 贵族等级弹窗（#1951 设计稿 34）
  *
- * 纯展示三栏窗：左列全部档位（门槛 + 选中态），中栏徽记 + 档名 + 描述 + 充值进度，
+ * 纯展示三栏窗：左列全部档位（门槛 + 选中态），中栏档名 + 描述 + 充值进度，
  * 右栏四项特权（商城折扣 / 专属状态 / 专属称号 / 专属特效）+ 门槛 / 累计 kv，
  * 底部「前往商城」。额度 0（没到最低档）走空态文案。
  *
@@ -37,13 +37,16 @@ const EFFECT_PREVIEW_FPS = 12;
  * - 当前档 / 进度 / 累计额度 = `nobleProgress(role.rechargeTotal)`（现算纯函数，服务端权威）；
  * - 「专属状态」卡从 `statusIds` 关联真实 `statuses` 快照取数（客户端零判定）。
  *
- * 静态件全在 `NobleDialog.prefab`（#1810 prefab-only）；档位行 / 徽记 / 特权图标按数据重建。
+ * 静态件全在 `NobleDialog.prefab`（#1810 prefab-only）；左列 6 行档位卡片 / 中栏文字都在
+ * prefab 里可见，运行时只改 Label.string 与选中底板 active；特权图标仍按数据重建。
  * 缺 prefab 注入 / 引用不全时只告警不出窗（无手拼兜底，免得露空壳）。
  */
 export default class NobleDialog {
   /** 当前预览的档位 id（点左列切换；缺省 = 玩家当前档，没档 = 第一档） */
   private selectedId: number | null = null;
   private listContent: Node | null = null;
+  /** 已经绑过点击的静态档位行（每次开窗都是新实例，不跨窗复用） */
+  private boundRows = new WeakSet<Node>();
   private view: NobleBody | null = null;
   /** 当前打开的弹窗节点（订阅退订与重复打开收尾都认它） */
   private dialogNode: Node | null = null;
@@ -90,6 +93,7 @@ export default class NobleDialog {
     // 缺省选中：玩家当前档，没档则第一档，仍没有就 null
     this.selectedId = progress.current?.id ?? nobleTiers[0]?.id ?? null;
     this.listContent = this.view.content;
+    this.bindTierRows();
     this.view.mallButton?.onTap(() => this.onGoMall?.(), this);
     adoptNestedShell(dialog);
     LayerManager.addDialogToUILayer(dialog);
@@ -120,85 +124,64 @@ export default class NobleDialog {
     return view;
   }
 
-  /** 整体刷新：左列表 / 中栏 / 右栏 / 空态全部重建（实时订阅也走这里，弹窗已关则跳过） */
+  /** 整体刷新：左列表 / 中栏 / 右栏 / 空态全部更新（实时订阅也走这里，弹窗已关则跳过） */
   private refresh() {
     const view = this.view;
     if (!view || !isValid(this.dialogNode)) return;
     const value = StorageManager.findOnlineRole()?.rechargeTotal ?? 0;
     const progress = nobleProgress(value);
     const selected = nobleTiers.find((t) => t.id === this.selectedId) ?? null;
-    this.renderList(progress.current?.id ?? null, value);
+    this.renderList();
     this.renderCenter(view, selected, progress.ratio);
     this.renderPrivileges(view, selected, value);
   }
 
-  /** 左列档位卡片：全部档位，当前档高亮，未达门槛的灰化（仍可点开看特权） */
-  private renderList(currentId: number | null, value: number) {
-    if (!this.listContent) return;
-    clearChildren(this.listContent);
-    for (const tier of nobleTiers) {
-      const reached = tier.threshold <= value;
-      this.listContent.addChild(this.makeTierCard(tier, tier.id === this.selectedId, reached));
+  /** 静态档位行只绑一次点击；刷新时不再 new Node / addChild */
+  private bindTierRows() {
+    const content = this.listContent;
+    if (!content) return;
+    for (let i = 0; i < 6; i += 1) {
+      const row = content.getChildByName(`noble_tier_${i + 1}`);
+      if (!row || this.boundRows.has(row)) continue;
+      this.boundRows.add(row);
+      blockClickThrough(row);
+      SoundManager.bindClick(row);
+      row.on(Node.EventType.TOUCH_END, () => {
+        const tier = nobleTiers[i];
+        if (!tier || this.selectedId === tier.id) return;
+        this.selectedId = tier.id;
+        this.refresh();
+      }, this);
     }
   }
 
-  /** 一枚档位卡片：胶囊底板 + 序号徽记 + 档名 + 门槛，点击切换预览 */
-  private makeTierCard(tier: NobleTierConfig, selected: boolean, reached: boolean): Node {
-    const cfg = noblePrivilegeLayout.card;
-    const card = UiHelper.createNode(`noble_tier_${tier.id}`, new Vec2(), cfg.size);
-    card.addChild(
-      GameUiHelper.createGlassPlate(
-        `noble_tier_plate_${tier.id}`,
-        cfg.size,
-        cfg.radius,
-        selected ? cfg.borderSelected : cfg.border,
-        selected ? cfg.fillSelected : cfg.fill,
-      ),
-    );
-    card.addChild(
-      UiHelper.createLabel(
-        `noble_tier_badge_${tier.id}`,
-        String(tier.id),
-        selected ? cfg.badgeSelectedColor : reached ? cfg.badgeReachedColor : cfg.badgeLockedColor,
-        cfg.badgeFontSize,
-        new Vec2(-cfg.size.width / 2 + cfg.badgeX, cfg.badgeBadgeY),
-        new Size(cfg.badgeSize, cfg.badgeSize),
-      ),
-    );
-    card.addChild(
-      UiHelper.createLabel(
-        `noble_tier_name_${tier.id}`,
-        tier.label,
-        selected ? cfg.nameSelectedColor : reached ? cfg.nameColor : cfg.nameLockedColor,
-        cfg.nameFontSize,
-        new Vec2(cfg.nameX, cfg.nameY),
-        new Size(cfg.nameWidth, cfg.nameHeight),
-      ),
-    );
-    card.addChild(
-      UiHelper.createLabel(
-        `noble_tier_threshold_${tier.id}`,
-        getText("noble_dialog_threshold", { value: tier.threshold }),
-        cfg.thresholdColor,
-        cfg.thresholdFontSize,
-        new Vec2(cfg.thresholdX, cfg.thresholdY),
-        new Size(cfg.thresholdWidth, cfg.thresholdHeight),
-      ),
-    );
-    blockClickThrough(card);
-    SoundManager.bindClick(card);
-    card.on(Node.EventType.TOUCH_END, () => {
-      if (this.selectedId === tier.id) return;
-      this.selectedId = tier.id;
-      this.refresh();
-    }, this);
-    return card;
+  /** 只改静态行的数据与选中态（底板是 prefab 里的两张静态实例） */
+  private renderList() {
+    if (!this.listContent) return;
+    for (let i = 0; i < 6; i += 1) {
+      const row = this.listContent.getChildByName(`noble_tier_${i + 1}`);
+      if (!row) continue;
+      const tier = nobleTiers[i];
+      row.active = !!tier;
+      if (!tier) continue;
+      const selected = tier.id === this.selectedId;
+      const normal = row.getChildByName(`noble_tier_plate_${i + 1}`);
+      const active = row.getChildByName(`noble_tier_plate_selected_${i + 1}`);
+      if (normal) normal.active = !selected;
+      if (active) active.active = selected;
+      this.setRowLabel(row, `noble_tier_badge_${i + 1}`, String(tier.id));
+      this.setRowLabel(row, `noble_tier_name_${i + 1}`, tier.label);
+      this.setRowLabel(row, `noble_tier_threshold_${i + 1}`, getText("noble_dialog_threshold", { value: tier.threshold }));
+    }
   }
 
-  /** 中栏：徽记 + 档名 + 描述 + 进度条 + 进度文案 */
+  private setRowLabel(row: Node, name: string, text: string) {
+    const label = row.getChildByName(name)?.getComponent(Label);
+    if (label) label.string = text;
+  }
+
+  /** 中栏：档名 + 描述 + 进度条 + 进度文案（文字与进度条都是 prefab 静态节点） */
   private renderCenter(view: NobleBody, tier: NobleTierConfig | null, ratio: number) {
-    clearChildren(view.badgeSlot);
-    view.badgeSlot.addChild(this.makeBadge(tier?.label ?? null));
     if (view.nameLabel) view.nameLabel.string = tier ? tier.label : getText("noble_dialog_empty_name");
     if (view.descLabel) {
       // 描述直接取后台档位配置，不再用 label / threshold 拼固定模板；
@@ -209,22 +192,6 @@ export default class NobleDialog {
     }
     if (view.progressLabel) view.progressLabel.string = this.progressText();
     view.progressView?.setProgress(ratio);
-  }
-
-  /** 中栏徽记：圆牌 + 「贵」字（空态淡化由 opacity 数据控制，不改尺寸） */
-  private makeBadge(tierLabel: string | null): Node {
-    const cfg = noblePrivilegeLayout.badge;
-    const node = UiHelper.createNode("noble_badge", new Vec2(), cfg.size);
-    node.addChild(GameUiHelper.createGlassPlate("noble_badge_plate", cfg.size, cfg.radius, cfg.border, cfg.fill));
-    node.addChild(
-      UiHelper.createLabel("noble_badge_glyph", getText("noble_dialog_badge"), cfg.glyphColor, cfg.glyphFontSize, new Vec2(), cfg.glyphSize),
-    );
-    if (tierLabel) {
-      node.addChild(
-        UiHelper.createLabel("noble_badge_tier", tierLabel, cfg.tierColor, cfg.tierFontSize, new Vec2(0, cfg.tierY), cfg.tierSize),
-      );
-    }
-    return node;
   }
 
   /** 进度文案（复用 nobleProgress 的口径） */

@@ -1,12 +1,11 @@
 /**
  * 贵族等级弹窗布局（#1951 设计稿 34）
  *
- * 纯展示三栏窗：左列档位滚动列表（卡片运行时按 nobleTiers 重建）、中栏徽记 + 档名 +
- * 描述 + 充值进度条、右栏四项特权 + 门槛/累计 kv + 规则说明，底部「前往商城」。
+ * 纯展示三栏窗：左列 6 档静态卡片、中栏档名 + 描述 + 充值进度条、
+ * 右栏四项特权 + 门槛/累计 kv，底部「前往商城」。
  *
- * 几何集中在这里（prefab 生成器镜像常量在 gen-noble-dialog-prefab.cjs）；节点契约在
- * `ui/components/dialogs/NobleBody.ts` 的 `nobleDialogPrefab`。**静态件全在 prefab**，
- * 代码只传数据（档位行 / 徽记 / 特权图标按数据重建，属于 DYNAMIC_CONTENT）。
+ * 几何集中在这里；节点契约在 `ui/components/dialogs/NobleBody.ts` 的 `nobleDialogPrefab`。
+ * **静态件全在 prefab**：左列卡片与中栏文字在 prefab 里可见，运行时只写数据 / 切选中态。
  */
 import { Size } from "cc";
 import { T } from "./tokens";
@@ -19,10 +18,10 @@ export const nobleDialogLayout = {
 };
 
 /**
- * 动态件几何（档位卡 / 徽记 / 特权图标）
+ * 几何 / 配色集中表
  *
- * 说明：这些是运行时按快照数据重建的内容，几何仍收敛到 configs（不散在组件里），
- * 由组件读来建节点 —— 与 growth.ts 的 cardSize / badge 同一纪律。
+ * 档位卡的静态几何已经烘进 NobleDialog.prefab（prefab 里能直接看到 6 行）；
+ * 这里保留的 card 段服务右栏特权小图标，badge 段已随中栏「贵」字框删除。
  */
 export const noblePrivilegeLayout = {
   /** 左列档位卡片 */
@@ -65,20 +64,6 @@ export const noblePrivilegeLayout = {
     glyphColor: T.gold[3],
     glyphFontSize: T.fontSize.f18,
     glyphSize: new Size(30, 30),
-  },
-  /** 中栏徽记（圆牌 + 「贵」字） */
-  badge: {
-    size: new Size(150, 150),
-    radius: T.radius.r3,
-    fill: T.surface[2],
-    border: T.gold[3],
-    glyphColor: T.gold[4],
-    glyphFontSize: T.fontSize.f40,
-    glyphSize: new Size(120, 60),
-    tierColor: T.gold[2],
-    tierFontSize: T.fontSize.f11,
-    tierSize: new Size(140, 18),
-    tierY: -46,
   },
   /** 右栏特权卡图标色调（称号 = 史诗金紫 / 特效 = 传说金；仅展示，无判档语义） */
   titleTone: T.gold[3],
