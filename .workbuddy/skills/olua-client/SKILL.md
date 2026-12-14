@@ -455,6 +455,29 @@ close() {
 - **生成器是唯一来源**：`gen-role-info-prefab.cjs` / `gen-growth-dialog-prefabs.cjs` 等重生成会换嵌套实例 fileId（大 diff 是既有现象，不是回归）；手写 prefab 的（如 `RoleInfoBar.prefab`）用 lib 实例追加，结构由单测锁定。
 - **守点**：`node tools/audit-ui-prefab-only.cjs`。`client/tools/lib/ui-prefab-baseline.json` 记存量手拼计数（ratchet，只降不升），新文件零容忍；`LIB_DRAWERS` 白名单只给「prefab 上的绘制组件画自己」（FillRect / RatioBar / ToneButton 等）。清干净一个文件后跑 `--write`。
 
+## 五之十 B、prefab「打开即所见即所得」：固定内容必须烘进去（#2179）
+
+用户判据不是「运行时能显示」，而是**单独打开 prefab 能看到什么**。以下症状一律算缺陷：
+列表容器是空的、中间内容区是空的、只有外壳和几个槽位、文案全靠 TS 填、徽记/卡片靠 `makeXxx()` 运行时 new 出来。
+这与 `editor_preview` 不同 —— 不是再画一份示意，而是**把运行时真正的静态件放进 prefab**。
+
+- **固定档位 / 固定枚举**（贵族 6 档、页签、状态三态、入口矩阵）必须**全量烘进 prefab**，附一份示例数据；
+  运行时只写 `Label.string` 与切 `active`。真·变长列表才允许「一枚样板行 + 运行时实例化」，而且样板行也要在 prefab 里看得见。
+- **两态样式要烘两套节点**（如 `noble_tier_plate_N` / `noble_tier_plate_selected_N`），运行时只切 `active`；
+  严禁 `Label.color` / `UIOpacity` / `setContentSize` 在 TS 里算状态。
+- **事件只绑一次**：开窗时给静态行绑 `TOUCH_END`，用 `WeakSet<Node>` 去重；`refresh()` 里绝不 `clearChildren(container)` 再重建。
+- **删掉运行时装饰件时要斩草除根**：删 prefab 槽位 + `@property` + 契约项 + `makeBadge()` + 布局配置 + 文案 key + 单测断言，
+  不能只删节点留一堆死代码（贵族「贵」字框就是这么清的）。
+
+**JSON 级迁移范式**（无生成器或生成器代价大时，样板 `client/tools/migrate-noble-static-preview.cjs`）：
+1. 幂等入口：目标静态行已在位且旧槽位已无 → 直接退出；
+2. 先解析嵌套实例区间（stub → PrefabInfo → PrefabInstance → `propertyOverrides.length × 2`），克隆文本/底板模板；
+3. 删旧槽位时收集它的 UITransform / CompPrefabInfo / PrefabInfo，移除父 `children` 与组件字段引用，再统一重映射 `__id__`；
+4. 克隆块要重写 `PrefabInstance.fileId`（按名字 + 下标哈希，别用随机数）、`_name` override、`_lpos` / `_contentSize` / 文案 override；
+   新占位节点必须同时写进父 `_children` 与**根** PrefabInfo 的 `nestedPrefabInstanceRoots`；纯节点模板的 `PrefabInfo.root` 要改指新节点；
+5. 守点必须反证：静态节点名 / 示例文案在位、旧槽位与 `makeXxx` 零命中、运行时无 `clearChildren(container)`；
+   再跑 `test-prefab-no-dup-children.cjs` 与 `test-prefab-overrides.cjs` 确认没有 dangling / 重复子节点。
+
 ## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586 / #1593 / #1599 / #1603）
 
 先判断这个弹窗属于**哪种形状**，三种形状的规则不一样：
