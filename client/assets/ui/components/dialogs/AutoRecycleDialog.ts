@@ -15,6 +15,7 @@ import type { EQUIPMENT_TYPE } from "../../../types/good";
 import { getText } from "../../../configs/texts";
 import { T } from "../../../configs/tokens";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
+import { hideStaticPreview } from "../../utils/node/NodeTree";
 
 /**
  * 弹窗骨架与运行时几何（原 configs/layout/dialogs/economy.ts 的 autoRecycleDialogLayout，#1871 内联）
@@ -97,6 +98,7 @@ export default class AutoRecycleDialog extends BaseDialog {
       throw new Error("[auto-recycle] AutoRecycleDialog.prefab not injected: Game.scene autoRecycleDialogPrefab unbound (#1857 fail fast)");
     }
     if (!content) return;
+    hideStaticPreview(content);
     this.listContent = content;
     this.buildList(content, role.id, selection);
   }

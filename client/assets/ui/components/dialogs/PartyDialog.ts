@@ -8,7 +8,7 @@ import CombatChannel, { PARTY_ACTION } from "../../utils/net/CombatChannel";
 import type { PartyAction, PartyInvite, PartyMemberEntry } from "../../utils/net/CombatChannel";
 import { relationLabels, partyTexts as texts } from "../../../configs/social";
 import { T } from "../../../configs/tokens";
-import { clearChildren } from "../../utils/node/NodeTree";
+import { clearChildren, hideStaticPreview } from "../../utils/node/NodeTree";
 import BaseDialog, { ConfirmHost, createListEmpty } from "./dialog-kit";
 import PartyBody from "./PartyBody";
 import TabItem from "./TabItem";
@@ -205,6 +205,7 @@ export default class PartyDialog extends BaseDialog {
       return false;
     }
     this.view = view;
+    hideStaticPreview(view.summaryNode);
     // 页签（#1681）：一条 TabsAnchor 实例装两颗页签，文案 / 选中 / 回调一次交全；
     // 仍留 tabItems 这张表 —— paintTabs() 与 tab-kit 旧路径共用同一套重画口径。
     this.tabItems = new Map();

@@ -11,6 +11,7 @@ import BaseDialog from "./dialog-kit";
 import LayerManager from "../../core/LayerManager";
 import ConfirmDialog from "./ConfirmDialog";
 import RoleInfoBody from "./RoleInfoBody";
+import { hideStaticPreview } from "../../utils/node/NodeTree";
 
 /**
  * 角色信息弹窗
@@ -79,6 +80,7 @@ export default class RoleInfoDialog extends BaseDialog {
   private createInShow(role: ReturnType<typeof StorageManager.findOnlineRole>) {
     this.inShowView = new RoleInShowView(role);
     this.inShowView.setPosition(0, 0, 0);
+    hideStaticPreview(this.bodyView?.inShowSlot);
     (this.bodyView?.inShowSlot ?? this.dialog)?.addChild(this.inShowView);
   }
 

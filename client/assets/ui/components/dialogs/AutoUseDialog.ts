@@ -8,6 +8,7 @@ import { getText } from "../../../configs/texts";
 import { T } from "../../../configs/tokens";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 import AutoUseBody from "./AutoUseBody";
+import { hideStaticPreview } from "../../utils/node/NodeTree";
 
 /**
  * 弹窗骨架与清单几何（原 configs/layout/dialogs/economy.ts 的 autoUseDialogLayout，#1871 内联）
@@ -67,6 +68,7 @@ export default class AutoUseDialog extends BaseDialog {
     if (!view) throw new Error("[auto-use] AutoUseDialog.prefab not injected: Game.scene autoUseDialogPrefab unbound (#1857 fail fast)");
     const content = view.content;
     if (!content || !usable.length) return;
+    hideStaticPreview(content);
     // 一行三列（#1304）：物品一多，单列要滚很久；勾选行本身仍是整行可点的 CheckRow
     appendCheckGrid(content, {
       namePrefix: `${AUTO_USE_FRAME.list.name}_`,

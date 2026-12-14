@@ -18,3 +18,17 @@ export function clearChildren(node: Node) {
   node.removeAllChildren();
   children.forEach((child) => child.destroy());
 }
+
+/**
+ * 隐藏 prefab 里的静态首屏样例（#2179）。
+ *
+ * 样例只在编辑器里可见，给「单独打开 prefab 看不到内容」兜底；运行时容器会按数据
+ * 自行生成真实内容，开窗时先把样例藏掉，避免两套装在同一容器里叠出双份。
+ * 名字约定：`<prefix>_static_<suffix>`（由 gen-static-previews.cjs 烘入）。
+ */
+export function hideStaticPreview(node: Node | null | undefined) {
+  if (!node?.isValid) return;
+  for (const child of node.children) {
+    if (child.name.includes("_static_")) child.active = false;
+  }
+}

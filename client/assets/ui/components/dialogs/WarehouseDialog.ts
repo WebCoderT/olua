@@ -6,6 +6,7 @@ import RoleUIManager from "../../core/RoleUIManager";
 import WarehouseGridView from "../panel/WarehouseGridView";
 import BaseDialog from "./dialog-kit";
 import WarehouseBody from "./WarehouseBody";
+import { hideStaticPreview } from "../../utils/node/NodeTree";
 import { getText } from "../../../configs/texts";
 
 /**
@@ -71,6 +72,7 @@ export default class WarehouseDialog extends BaseDialog {
     } else {
       throw new Error("[warehouse] WarehouseDialog.prefab not injected: Game.scene warehouseDialogPrefab unbound (#1857 fail fast)");
     }
+    hideStaticPreview(host);
     this.grid = new WarehouseGridView((row, col) => this.onCellAction(row, col));
     this.grid.refresh(StorageManager.findOnlineRole());
     host?.addChild(this.grid);

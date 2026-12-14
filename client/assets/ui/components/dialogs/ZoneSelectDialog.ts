@@ -6,6 +6,7 @@ import { getText } from "../../../configs/texts";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import ZoneStore from "../../core/ZoneStore";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { hideStaticPreview } from "../../utils/node/NodeTree";
 import ZoneSelectBody, { type ZoneRowView } from "./ZoneSelectBody";
 
 /**
@@ -96,6 +97,7 @@ export default class ZoneSelectDialog {
       view.closeButton.setText(getText("zone_select_cancel"));
       view.closeButton.onTap(() => this.close(), this);
     }
+    hideStaticPreview(view.content);
     this.fillRows(zones, currentZoneId, view.content, (zone) => view.createRow(zone.id));
     this.setupInputOwnership(node);
     return node;

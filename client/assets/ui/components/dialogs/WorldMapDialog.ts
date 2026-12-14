@@ -29,6 +29,7 @@ import { bindPointerAction } from "../../utils/input/Pointer";
 import UiHelper from "../../helpers/UiHelper";
 import BaseDialog from "./dialog-kit";
 import WorldMapBody from "./WorldMapBody";
+import { hideStaticPreview } from "../../utils/node/NodeTree";
 
 export default class WorldMapDialog extends BaseDialog {
   /** 点节点时转开该图预览（SmallMap 注入，避免与本弹窗互持） */
@@ -100,6 +101,7 @@ export default class WorldMapDialog extends BaseDialog {
     root.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     this.bodyView = view;
     this.areaNode = mapArea;
+    hideStaticPreview(mapArea);
     this.paintRoute(mapArea);
     this.paintNodes(mapArea);
     this.showHereCurrent();

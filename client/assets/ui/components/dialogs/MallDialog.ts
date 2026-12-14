@@ -5,6 +5,7 @@ import UiHelper from "../../helpers/UiHelper";
 import { T } from "../../../configs/tokens";
 import BaseDialog from "./dialog-kit";
 import MallBody from "./MallBody";
+import { hideStaticPreview } from "../../utils/node/NodeTree";
 import { trackUiPress } from "../../utils/input/Pointer";
 import { bindGoodHoverDetail } from "../../helpers/parts/dialog-builder";
 import SoundManager from "../../core/SoundManager";
@@ -315,6 +316,8 @@ export default class MallDialog extends BaseDialog {
       return false;
     }
     this.view = view;
+    hideStaticPreview(view.tabsRoot);
+    hideStaticPreview(view.list);
     this.cardArea = view.list;
     this.emptyTip = view.emptyTip ? view.emptyTip.node : null;
     this.pageIndicator = view.pageIndicator ? view.pageIndicator.node : null;

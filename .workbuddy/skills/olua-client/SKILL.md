@@ -466,10 +466,12 @@ close() {
 - **两态样式要烘两套节点**（如 `noble_tier_plate_N` / `noble_tier_plate_selected_N`），运行时只切 `active`；
   严禁 `Label.color` / `UIOpacity` / `setContentSize` 在 TS 里算状态。
 - **事件只绑一次**：开窗时给静态行绑 `TOUCH_END`，用 `WeakSet<Node>` 去重；`refresh()` 里绝不 `clearChildren(container)` 再重建。
+- **真·变长列表的静态首屏**：运行时按数据重建的列表允许 `clearChildren` 后重建，但 prefab 里必须留一枚可见样例（`*_static_*`）；如果容器运行时**不清空**（商城卡片/页签、区服行、仓库格、自动回收/用药、世界地图、角色展示、队伍小结），开窗时调 `utils/node/NodeTree.hideStaticPreview(container)` 把样例 `active=false`，避免样例与真实内容叠两份。样例名字统一含 `_static_`，由 `tools/gen-static-previews.cjs` 烘入、`tools/test-static-previews.cjs` 守点。
 - **删掉运行时装饰件时要斩草除根**：删 prefab 槽位 + `@property` + 契约项 + `makeBadge()` + 布局配置 + 文案 key + 单测断言，
   不能只删节点留一堆死代码（贵族「贵」字框就是这么清的）。
 
 **JSON 级迁移范式**（无生成器或生成器代价大时，样板 `client/tools/migrate-noble-static-preview.cjs`）：
+0. 在**既有** prefab 上追加静态首屏用 `tools/lib/prefab-patch.cjs`：它复用 `PrefabBuilder` 的 node/text/glassPanel API，但只给新增节点/组件补 PrefabInfo/CompPrefabInfo 与根 `nestedPrefabInstanceRoots`，不重烘整份 prefab；嵌套实例占位节点下的样例走 `mountChildren`。
 1. 幂等入口：目标静态行已在位且旧槽位已无 → 直接退出；
 2. 先解析嵌套实例区间（stub → PrefabInfo → PrefabInstance → `propertyOverrides.length × 2`），克隆文本/底板模板；
 3. 删旧槽位时收集它的 UITransform / CompPrefabInfo / PrefabInfo，移除父 `children` 与组件字段引用，再统一重映射 `__id__`；
