@@ -31,8 +31,8 @@ const LOTTERY_FRAME = {
 /**
  * 奖池页签条参数（原 lotteryDialogLayout.tabs，#1875 内联）
  *
- * 页签是运行时 TabBar.prefab（个数随运营配），条根摆位在 prefab 的 tabsAnchor，
- * 条内按 setup 居中均分 —— 这四个值只给 TabStrip.setup。
+ * 页签已烘进 `LotteryDialog.prefab` 的 `lottery_tabs_anchor`（当前启用池数），
+ * TS 只按后台下发的池名写文案 / 选中态 —— 这四个值只给 TabStrip.setup。
  */
 const LOTTERY_TABS = { itemWidth: 120, itemHeight: 28, fontSize: 12, gap: 8 };
 
@@ -42,7 +42,7 @@ const LOTTERY_TABS = { itemWidth: 120, itemHeight: 28, fontSize: 12, gap: 8 };
  * 奖池 = 运营在管理端配的多份 `lottery_pools` 行（启用且有奖品才下发），
  * 奖品概率（chancePct）与今日已抽次数（drawnToday）都是服务端算好的视图字段，
  * 本类只做陈列与请求，**零决策**：
- * - 页签：奖池一池一颗页签（TabBar.prefab，个数随运营配置），点页签切池；
+ * - 页签：prefab 里按当前启用池数烘好静态页签，TS 按后台池名写文案，点页签切池；
  * - 网格：当前池的奖品密排陈列（LotteryItemCell.prefab 56×94 格 + GRID Layout 自动换列）；
  * - 开奖：单抽 / 十连都在服务端结算（扣费、入包、限抽占位一次落库），回执带
  *   「奖品 + 扣费后余额 + 发奖后背包 + 修订号」，本地以回执为准整体替换 ——
@@ -61,7 +61,7 @@ export default class LotteryDialog extends BaseDialog {
 
   /** 静态骨架（prefab 未注入 = 场景配置错误，抛错暴露，LeaderboardFrame 同款） */
   private frame: LotteryFrame | null = null;
-  /** 页签条（TabBar.prefab 骨架，#1417） */
+  /** 页签条（prefab 锚点上的 TabStrip 组件，静态页签已烘好） */
   private tabStrip: TabStrip | null = null;
   /** 奖池（打开时拉一次；服务端已按 sort_order 排好序） */
   private pools: LotteryPoolView[] = [];
@@ -123,17 +123,11 @@ export default class LotteryDialog extends BaseDialog {
     this.body!.addChild(node);
     // prefab 的 Label 是系统字体：运行时注入默认字体（#1407 同款）
     node.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
-    // 页签条骨架：TabBar.prefab + TabItem.prefab（两态配色字号归 TabItem 单一来源）；
-    // 条根挂到骨架的锚点上（摆位在 prefab），条内按 setup 居中均分
-    const stripPrefab = TabStrip.getPrefab();
-    if (!stripPrefab) {
-      throw new Error("TabBar.prefab 未注入：请确认 Game 场景 Game 组件的 tabStripPrefab 字段已绑定（#1417）");
+    // 页签条是骨架锚点上的静态件（编辑器可直接改），这里只取组件写后台池名 / 选中态
+    this.tabStrip = frame.tabsAnchor?.getComponent(TabStrip) ?? null;
+    if (!this.tabStrip) {
+      throw new Error("LotteryDialog: lottery_tabs_anchor 上缺 TabStrip 组件（prefab 被改坏了？）");
     }
-    const stripNode = instantiate(stripPrefab);
-    stripNode.name = `${LOTTERY_FRAME.name}_tabs`;
-    this.tabStrip = stripNode.getComponent(TabStrip)!;
-    frame.tabsAnchor!.addChild(stripNode);
-    stripNode.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     // 页脚三键
     frame.drawOneButton?.onTap(() => void this.draw(1), this);
     frame.drawTenButton?.onTap(() => void this.draw(10), this);
@@ -153,11 +147,17 @@ export default class LotteryDialog extends BaseDialog {
     if (seq !== this.refreshSeq || !this.frame || !isValid(this.frame.node)) return;
     this.pools = info?.pools ?? [];
     this.activePoolId = this.pools[0]?.id ?? 0;
-    if (this.pools.length > 0) {
+    // 静态页签数由 prefab 决定：后台新增池时需重烘 prefab；这里先按槽位数截断，别让 setup 抛错
+    const poolSlots = this.tabStrip?.slots.length ?? 0;
+    const pools = poolSlots > 0 && this.pools.length > poolSlots ? this.pools.slice(0, poolSlots) : this.pools;
+    if (pools.length !== this.pools.length) {
+      console.warn(`[LotteryDialog] 后台奖池 ${this.pools.length} 个，prefab 只有 ${poolSlots} 颗页签；请重新生成 LotteryDialog.prefab`);
+    }
+    if (pools.length > 0) {
       this.tabStrip?.setup({
-        keys: this.pools.map((pool) => `${pool.id}`),
-        texts: this.pools.map((pool) => pool.name),
-        active: `${this.activePoolId}`,
+        keys: pools.map((pool) => `${pool.id}`),
+        texts: pools.map((pool) => pool.name),
+        active: pools.some((pool) => pool.id === this.activePoolId) ? `${this.activePoolId}` : `${pools[0].id}`,
         namePrefix: LOTTERY_FRAME.name,
         onSelect: (key) => this.selectPool(Number(key)),
         itemWidth: LOTTERY_TABS.itemWidth,

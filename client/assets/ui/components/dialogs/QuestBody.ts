@@ -34,7 +34,7 @@ export const questDialogPrefab = {
   nodes: {
     /** 仅编辑器可见的外壳 + 三行任务示意（运行时 Body.onLoad 整块隐藏） */
     /** 两颗页签（实体 TabItem，节点名 = `<弹窗名>_tab_<页签>`） */
-    // #1681：两颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    // #1681：两颗页签收成一条 `TabsAnchor` 静态页签条（文案 / 选中态走 `TabStrip`）
     tabBar: "quest_dialog_tabs",
     /** 任务滚动视口与顶对齐的内容容器（纵向 Layout） */
     list: "quest_list",
@@ -54,7 +54,7 @@ export default class QuestBody extends Component {
   }
 
   /**
-   * 页签条（`TabBar.prefab` 实例，#1681）
+   * 页签条（`TabsAnchor` 实例，#1681）
    *
    * 页签从「每颗一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
    * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
@@ -86,7 +86,7 @@ export default class QuestBody extends Component {
   /**
    * 按页签取实体按钮（命中不了返回 null，调用方退回旧路径）
    *
-   * #1681：页签本体在 `TabBar.prefab` 实例里，这里按**条内顺序**取 —— 顺序 = 调用方
+   * #1681：页签本体在 `TabsAnchor` 实例里，这里按**条内顺序**取 —— 顺序 = 调用方
    * `TabStrip.setup({ keys })` 传进来的 keys 顺序，两处必须一致。
    */
   public tabOf(tab: QuestTab): TabItem | null {

@@ -110,6 +110,13 @@ const LIB_DRAWERS = new Set([
   "client/assets/ui/components/common/WardrobeCard.ts",
   "client/assets/ui/components/common/HudBackdrop.ts",
   "client/assets/ui/components/common/VerticalRule.ts",
+  // C 类（#UI 静态化全量排查）：prefab 上的自绘组件画自己，值全来自 prefab @property ——
+  // GuideBubbleBg：气泡底板圆角/填充/描边烘在 GuideOverlay.prefab 的 @property，
+  // repaint() 按自身 UITransform 尺寸画（同 HudBackdrop / GlassPanel），不写死颜色常量。
+  "client/assets/ui/components/common/GuideBubbleBg.ts",
+  // RoleCard：class_dot 是 prefab 上的 FillCircle 实例，setDotColor 按职业色（数据）设色 + repaint，
+  // 同 RelationLabel「关系色是数据」口径；静态骨架与两态底板全在 RoleCard.prefab。
+  "client/assets/ui/components/common/RoleCard.ts",
 ]);
 
 /**

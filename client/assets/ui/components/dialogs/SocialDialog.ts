@@ -95,7 +95,7 @@ export default class SocialDialog extends BaseDialog {
       return false;
     }
     this.view = view;
-    // 页签：一条 TabBar.prefab 实例装五颗页签，文案 / 选中 / 回调一次交全
+    // 页签：一条 TabsAnchor 实例装五颗页签，文案 / 选中 / 回调一次交全
     this.tabItems = new Map();
     view.tabBar?.setup({
       keys: TABS,

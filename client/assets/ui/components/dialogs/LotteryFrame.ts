@@ -59,7 +59,7 @@ export const lotteryDialogPrefab = {
  * - 翻页行（#2031：每页 20 条分页 —— ghost 上一页/下一页 + 页码居中「N/M页 · 共X件」）；
  * - 页脚三件：今日次数标签 + 单抽 / 十连（gold 档；结果另开独立弹窗，#1989）。
  *
- * 动态件不进本 prefab：奖池页签条走 `TabBar.prefab`（个数由运营配），奖品格走
+ * 页签条已烘进本 prefab（当前启用池数），奖品格走
  * `LotteryItemCell.prefab`（由本组件的 `cellPrefab` 引用）—— 骨架对内容零假设（#1474 口径）。
  */
 @ccclass("LotteryFrame")
@@ -139,7 +139,7 @@ export default class LotteryFrame extends Component {
   }
   //#endregion
 
-  /** 奖池页签条锚点（TabBar.prefab 运行时实例挂这里；摆位在 prefab，代码不挪） */
+  /** 奖池页签条锚点（静态页签已烘在下面；TS 只写后台池名 / 选中态） */
   @property({ type: Node })
   public tabsAnchor: Node | null = null;
 

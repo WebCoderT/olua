@@ -318,7 +318,7 @@ try {
     partyPrefab.byName(partyContract.nodes.list)?._lpos.x === PARTY_LIST.x && partyPrefab.byName(partyContract.nodes.list)?._lpos.y === PARTY_LIST.y,
   );
 
-  // 页签（#1681）：两颗页签现在是「一枚 `TabBar.prefab` 嵌套实例」里的 Tab0/Tab1
+  // 页签（#1681）：两颗页签现在是「一枚 `TabsAnchor` 嵌套实例」里的 Tab0/Tab1
   const partyTabsResult = tabBarErrors(partyPrefab, {
     name: partyContract.nodes.tabBar,
     x: 0,
@@ -327,8 +327,10 @@ try {
     itemHeight: PARTY_TAB.height,
     gap: PARTY_TAB_COLUMNS[1] - PARTY_TAB_COLUMNS[0] - PARTY_TAB.width,
     fontSize: PARTY_TAB.fontSize,
+    count: 2,
+    texts: ["队 员", "邀 请"],
   });
-  check("队伍窗页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", partyTabsResult.ok, partyTabsResult.errors.join("；"));
+  check("队伍窗页签 = TabsAnchor 两颗静态页签（摆位 / 几何 / 文案 = layout）", partyTabsResult.ok, partyTabsResult.errors.join("；"));
 
   check(
     "顶部小结是实体 Label 且位置 = layout.summary",
@@ -503,16 +505,12 @@ try {
       !namesOf(boardObjs).includes(partyContract.nodes.list) &&
       !namesOf(partyObjs).includes(boardContract.nodes.list),
   );
-  // 页签顺序现在归 `TabBar.prefab` 的槽位下标（弹窗只决定前 N 颗显示）：
-  // 反证改成「槽位 x 单调递增」+「configs 的 columns 也递增」两侧都成立
-  const tabBarObjs = JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab"));
+  // 页签顺序归 prefab 里的静态 Tab0/Tab1：
+  // 反证「槽位 x 单调递增」+「configs 的 columns 也递增」两侧都成立
   const slotXs = [0, 1].map((i) => {
-    const stub = tabBarObjs.find((o) => o.__type__ === "cc.Node" && o._name === `Tab${i}`);
-    const info = tabBarObjs[stub._prefab.__id__];
-    const lpos = tabBarObjs[info.instance.__id__].propertyOverrides
-      .map((r) => tabBarObjs[r.__id__])
-      .find((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_lpos"]));
-    return lpos.value.x;
+    const node = partyObjs.find((o) => o.__type__ === "cc.Node" && o._name === `Tab${i}`);
+    if (!node) throw new Error(`队伍窗 prefab 缺静态页签 Tab${i}`);
+    return node._lpos.x;
   });
   check(
     "反证：页签顺序反了必须失败（槽位 x 递增 + configs.columns 递增，成员在左 / 邀请在右）",

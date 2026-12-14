@@ -57,7 +57,6 @@ import MapPreviewBody from "./components/dialogs/MapPreviewBody";
 import RoleInfoBody from "./components/dialogs/RoleInfoBody";
 import WorldMapBody from "./components/dialogs/WorldMapBody";
 import WardrobeFrame from "./components/dialogs/WardrobeFrame";
-import TabStrip from "./components/dialogs/TabStrip";
 import LeaderboardFrame from "./components/dialogs/LeaderboardFrame";
 import LeaderboardRow from "./components/dialogs/LeaderboardRow";
 import ToneButton from "./components/common/ToneButton";
@@ -516,16 +515,8 @@ export class Game extends Component {
   wardrobeFramePrefab: Prefab | null = null;
 
   /**
-   * 页签条骨架 prefab（#1417）：根节点只挂 TabStrip 组件 + UITransform，
-   * start 时注入给 TabStrip；页签项由各弹窗 build() 按数量代码建。
-   * 先在称号总览弹窗验证（用户拍板「看效果再推广」），元神总览与六个多页弹窗暂走 tab-kit。
-   */
-  @property({ type: Prefab })
-  tabStripPrefab: Prefab | null = null;
-
-  /**
-   * 排行榜弹窗 prefab（#1474）：静态骨架（顶部小结 + 我的名次条 + 列表锚点）与榜单行。
-   * start 时注入给 LeaderboardFrame / LeaderboardRow；页签条走 tabStripPrefab。
+   * 排行榜弹窗 prefab（#1474）：静态骨架（顶部小结 + 页签条 + 我的名次条 + 列表锚点）与榜单行。
+   * start 时注入给 LeaderboardFrame / LeaderboardRow。
    */
   @property({ type: Prefab })
   leaderboardFramePrefab: Prefab | null = null;
@@ -692,7 +683,6 @@ export class Game extends Component {
     // 任务追踪栏 / 底栏 / 信息栏 / 小地图（#1829）：prefab 实例住场景，
     // 构造时收场景节点（不再走 setPrefab 静态注入 + instantiate）
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
-    TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
     LeaderboardRow.setPrefab(this.leaderboardRowPrefab);
     ToneButton.setPrefab(this.toneButtonPrefab);

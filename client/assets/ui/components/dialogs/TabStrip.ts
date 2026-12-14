@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, Prefab, UITransform, instantiate } from "cc";
+import { _decorator, Component, Node, UITransform } from "cc";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import Dot from "../common/Dot";
@@ -7,40 +7,26 @@ import TabItem from "./TabItem";
 const { ccclass, property } = _decorator;
 
 /**
- * 页签条组件（#1417 起；#1681 改成「槽位来自 prefab」）
+ * 页签条组件（#1417 起；2026-12-15 起全部走静态锚点）
  *
- * 骨架本体是 `ui/prefabs/lib/TabBar.prefab`：根（本组件 + UITransform）+ **6 颗烘好的页签**
- * （每颗是 `TabItem.prefab` 的嵌套实例，自带 `TextLabel` 与 `Dot`）。所以编辑器里能看见整条
- * 是什么样 —— #1681 之前这份 prefab 只是 7 个对象的空骨架，页签全靠 `build()` 运行时
- * instantiate，编辑器里一片空白，改版式只能靠想象。
+ * 每条页签栏都是各窗 prefab 自己的 **TabsAnchor 静态节点**（ChatBox 同款）：普通节点 +
+ * N 颗真实页签（N = 该窗真实页签数，烘在 prefab 里，编辑器可直接删改），本组件挂在锚点上，
+ * `slots` 指向这些静态页签。旧的 `lib/TabBar.prefab` 固定 6 槽、运行时建条的版本已删除。
  *
- * ## 文案为什么不在 prefab 里
+ * ## TS 只做逻辑
  *
- * 各窗页签数（2~6）与文案都不同，而**嵌套实例里第三层的文字改不动**（#1676 实测：宿主 →
- * 实例 → 实例内文字 = 穿透两层，`localID` 不可靠）。所以文案与选中语义一律由调用方
- * `setup({keys, texts, active, onSelect})` 运行时给，prefab 里只烘占位文案「页签」。
- * 这与列表行是同一套口径：**结构与样式进 prefab，数据进运行时**。
+ * 本组件**不 instantiate 任何 UI**：页签数量、摆位、两态样式、文案初值都在 prefab 里。
+ * `setup({keys, texts, active, onSelect})` 只做三件事：把后台文案写进已有页签、把多余槽位
+ * （若后台条目少于静态页签数）隐藏、登记选中回调。选中语义（key → 业务含义）只在调用方。
  *
  * ## 几何
  *
  * 条级几何只有三个数：`itemWidth` / `itemHeight` / `gap`。单颗的配色 / 圆角 / 字号在
- * `TabItem.prefab`（改那一份即全部页签生效）。各窗尺寸不同（96×32 四窗、84×30 报告、
- * 84×26 邮件、105×24 衣柜两窗），所以由**实例 override 那三个数**，本组件在 `setup()`
- * 里把尺寸写到每颗页签上 —— 视觉零回归，而款式仍是一个来源。
- *
- * 由 Game 场景的 `Game.tabStripPrefab` 静态注入（DialogFrame / ToneButton 同款）。
+ * `TabItem` 组件（由 prefab 烘入；改那一份即全部页签生效）。各窗尺寸不同（96×32 四窗、
+ * 84×30 报告、84×26 邮件、105×24 衣柜两窗），由各窗 prefab 的 TabStrip 实例烘值。
  */
 @ccclass("TabStrip")
 export default class TabStrip extends Component {
-  /** 由 Game 场景在 start 时把 prefab 注入进来（DialogFrame 同款静态引用） */
-  private static prefab: Prefab | null = null;
-  public static setPrefab(prefab: Prefab | null): void {
-    TabStrip.prefab = prefab;
-  }
-  public static getPrefab(): Prefab | null {
-    return TabStrip.prefab;
-  }
-
   /** 页签间距 */
   @property
   public gap: number = 6;
@@ -50,15 +36,12 @@ export default class TabStrip extends Component {
   /** 单颗页签高（缺省 = 邮件窗基准 26） */
   @property
   public itemHeight: number = 26;
-  /** 页签字号（缺省 = 邮件窗基准 12；四窗用 14、衣柜两窗用 11，由实例 override） */
+  /** 页签字号（缺省 = 邮件窗基准 12；四窗用 14、衣柜两窗用 11，由 prefab 烘值） */
   @property
   public fontSize: number = 12;
-  /** prefab 里烘好的页签槽位（从左到右；数量 = 上限，超出才 instantiate 补） */
+  /** prefab 里烘好的静态页签（从左到右；数量 = 该窗页签数） */
   @property({ type: [Node] })
   public slots: Node[] = [];
-  /** 槽位不够时的补充模板（`TabItem.prefab`；缺 = 该窗页签数超上限，setup 时抛错暴露） */
-  @property({ type: Prefab })
-  public tabItemPrefab: Prefab | null = null;
 
   /** 槽位 → 页签组件（按槽位缓存，setup 可重复调用） */
   private items = new Map<Node, TabItem>();
@@ -68,13 +51,11 @@ export default class TabStrip extends Component {
   private activeTab = "";
   /** 本次 setup 的选中回调（槽位只登记一次稳定的转发闭包，见 `wireSlot`） */
   private selectHandler: ((key: string) => void) | null = null;
-  /** 运行期为「超出槽位数」补出来的节点（下次 setup 先清掉） */
-  private extras: Node[] = [];
 
   /**
-   * 按给定页签建条内容（可重复调用：先复位旧项再重建，切换文案计数后重建即全量刷新）
+   * 按给定页签刷新条内容（可重复调用；只写已有静态页签，不建节点）
    *
-   * @param opt.keys 页签键（顺序即页签顺序）
+   * @param opt.keys 页签键（顺序即页签顺序；数量不得超过 prefab 静态页签数）
    * @param opt.texts 每颗页签的文案（长度须与 keys 一致）
    * @param opt.active 初始选中键（缺省 = 第一颗）
    * @param opt.onSelect 点击回调（收到的是 key）
@@ -100,6 +81,9 @@ export default class TabStrip extends Component {
       throw new Error(`TabStrip.setup: keys ${keys.length} 个、texts ${texts.length} 个，数量不一致`);
     }
     if (!keys.length) throw new Error("TabStrip.setup: 页签数为 0（至少要一颗）");
+    if (keys.length > this.slots.length) {
+      throw new Error(`TabStrip.setup: 需要 ${keys.length} 颗页签，prefab 只有 ${this.slots.length} 颗静态页签（请先在 prefab 里补）`);
+    }
     const width = opt.itemWidth ?? this.itemWidth;
     const height = opt.itemHeight ?? this.itemHeight;
     const gap = opt.gap ?? this.gap;
@@ -107,8 +91,6 @@ export default class TabStrip extends Component {
     this.selectHandler = opt.onSelect as (key: string) => void;
     this.order = keys.slice() as string[];
     this.activeTab = opt.active ?? keys[0];
-    this.pruneExtras();
-    this.ensureSlots(keys.length);
 
     const columns = opt.columns;
     const total = keys.length * width + (keys.length - 1) * gap;
@@ -116,8 +98,7 @@ export default class TabStrip extends Component {
       const node = this.slots[i];
       if (!node || !node.isValid) continue;
       if (i >= keys.length) {
-        // 多余的槽位整块藏起来：留着 active 会吃掉点击（页签行居中排布，右边的空槽位
-        // 正好压在右侧同排的按钮上，能挡住「一键领取」）
+        // prefab 烘的页签比本次数据多：整块藏起来（active 切换属于逻辑，不建 UI）
         node.active = false;
         continue;
       }
@@ -136,38 +117,6 @@ export default class TabStrip extends Component {
     const self = this.getComponent(UITransform);
     if (self) self.setContentSize(total, height);
     this.paint(this.activeTab as T);
-  }
-
-  /**
-   * 旧口径入口（#1417 的 `build()`；衣柜两窗与排行榜仍在调）
-   *
-   * 差别只有一处：单颗尺寸取 `tabItemPrefab` 的 UITransform，而不是本组件的 `itemWidth`
-   * —— 那几窗的页签是 105×24 / 96×32，几何在各自 `layout.tabs` 里，条根按 columns 中点摆位。
-   * 语义等价于 `setup()`，保留这个名字只是不想让调用点跟着改（#1681 收口时已确认摆位结果不变）。
-   */
-  public build<T extends string>(opt: {
-    tabs: readonly T[];
-    texts: readonly string[];
-    namePrefix: string;
-    onSelect: (tab: T) => void;
-    active?: T;
-  }): void {
-    if (!this.tabItemPrefab) {
-      throw new Error("TabStrip.build: 本 prefab 未引用 TabItem.prefab（槽位数不够时需要它补页签）");
-    }
-    const itemSize = this.tabItemPrefab.data.getComponent(UITransform)?.contentSize;
-    if (!itemSize || itemSize.width <= 0 || itemSize.height <= 0) {
-      throw new Error("TabItem.prefab 缺 UITransform 或尺寸为 0：页签条无法排布（#1422）");
-    }
-    this.setup({
-      keys: opt.tabs,
-      texts: opt.texts,
-      active: opt.active,
-      onSelect: opt.onSelect,
-      namePrefix: opt.namePrefix,
-      itemWidth: itemSize.width,
-      itemHeight: itemSize.height,
-    });
   }
 
   /** 重画选中态（遍历槽位；两态配色在 TabItem 的 @property） */
@@ -219,38 +168,12 @@ export default class TabStrip extends Component {
     return this.order.length;
   }
 
-  /** 槽位不够就从 tabItemPrefab 补（只补差额，多出来的留到下次复用） */
-  private ensureSlots(need: number): void {
-    while (this.slots.length < need) {
-      if (!this.tabItemPrefab) {
-        throw new Error(`TabStrip.setup: 需要 ${need} 颗页签、prefab 只有 ${this.slots.length} 个槽位，且未引用 TabItem.prefab`);
-      }
-      const node = instantiate(this.tabItemPrefab);
-      node.name = `tab_${this.slots.length}`;
-      this.node.addChild(node);
-      this.slots.push(node);
-      this.extras.push(node);
-    }
-  }
-
-  /** 清掉上次 setup 补出来的槽位（避免越攒越多） */
-  private pruneExtras(): void {
-    if (!this.extras.length) return;
-    const gone = this.extras;
-    this.extras = [];
-    this.slots = this.slots.filter((node) => gone.indexOf(node) < 0);
-    for (const node of gone) {
-      this.items.delete(node);
-      if (node.isValid) node.destroy();
-    }
-  }
-
   /** 取（并缓存）槽位上的页签组件；缺组件 = prefab 配错，立刻抛错暴露 */
   private itemOf(node: Node): TabItem {
     const cached = this.items.get(node);
     if (cached && cached.isValid) return cached;
     const item = node.getComponent(TabItem);
-    if (!item) throw new Error(`TabStrip: 槽位 ${node.name} 上没有 TabItem 组件（TabBar.prefab 被改坏了？）`);
+    if (!item) throw new Error(`TabStrip: 槽位 ${node.name} 上没有 TabItem 组件（prefab 被改坏了？）`);
     this.items.set(node, item);
     return item;
   }

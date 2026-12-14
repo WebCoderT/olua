@@ -21,6 +21,7 @@
  * 用法：node client/tools/test-lottery-dialog-prefabs.cjs
  */
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
+const { tabsAnchorErrors } = require("./lib/tab-bar-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -277,8 +278,15 @@ try {
       check(`${rel} 无「${label}」`, !re.test(code));
     }
   }
-  // 交互落点：页签走 TabStrip.setup、三键走 onTap、格子 instantiate 自 cellPrefab
-  check("奖池页签走 TabStrip.setup（动态个数不进 prefab）", /tabStrip\?\.setup\(/.test(dialogSource));
+  // 交互落点：页签是 prefab 静态件（5 个启用池），TabStrip.setup 只写后台池名 / 选中态
+  const lotteryTabs = tabsAnchorErrors({ objs: rawDialog }, {
+    name: "lottery_tabs_anchor", x: 0, y: 120,
+    itemWidth: 120, itemHeight: 28, gap: 8, fontSize: 12,
+    texts: ["红包抽奖", "武器抽奖", "衣服抽奖", "等级抽奖", "时装抽奖"],
+  });
+  check("奖池页签 = 锚点 + 5 颗静态页签", lotteryTabs.ok, lotteryTabs.errors.join("；"));
+  check("奖池页签走 TabStrip.setup（只写文案/选中态）", /tabStrip\?\.setup\(/.test(dialogSource));
+  check("奖池页签不再运行时 instantiate TabBar", !/TabStrip\.getPrefab|instantiate\(stripPrefab\)/.test(dialogSource));
   check("两键走 ToneButton.onTap（#1989 起无返回键）", /drawOneButton\?\.onTap/.test(dialogSource) && /drawTenButton\?\.onTap/.test(dialogSource) && !/backButton\?\.onTap/.test(dialogSource));
   check("格按数据 instantiate 自 LotteryFrame.cellPrefab", /instantiate\(prefab\)/.test(dialogSource) && /getComponent\(LotteryItemCell\)/.test(dialogSource) && /frame\?\.cellPrefab/.test(dialogSource));
   check(

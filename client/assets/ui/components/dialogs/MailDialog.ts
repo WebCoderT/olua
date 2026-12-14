@@ -190,7 +190,7 @@ export default class MailDialog {
   private unsubscribe: (() => void) | null = null;
   /** prefab 本体（缺件时为 null，走手拼旧路径，#1627） */
   private view: MailBody | null = null;
-  /** 频道页签条（#1681：`TabBar.prefab` 实例的组件；prefab 路径才有） */
+  /** 频道页签条（#1681：`TabsAnchor` 实例的组件；prefab 路径才有） */
   private tabBar: TabStrip | null = null;
   /** 删除确认框（全屏模态，挂 UI 层顶层；同一时刻最多一个） */
   private removeConfirm: ConfirmDialog | null = null;
@@ -260,7 +260,7 @@ export default class MailDialog {
       return false;
     }
     this.view = view;
-    // 页签条（#1681）：一条 `TabBar.prefab` 实例装下五枚页签 + 未读红点。
+    // 页签条（#1681）：一条 `TabsAnchor` 静态页签条装下五枚页签 + 未读红点。
     // 文案唯一来源仍是 mailChannels；`TabStrip.setup` 内部对每个槽位只登记一次点击，重复调安全。
     const bar = view.tabBar;
     if (!bar) return false;

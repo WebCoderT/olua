@@ -7,7 +7,8 @@ const { ccclass, property, executeInEditMode } = _decorator;
 /**
  * 页签条的单颗页签按钮（#1422 组件库批次一，TabStrip 的项零件）
  *
- * 骨架本体是 `ui/prefabs/lib/TabItem.prefab`：root（本组件 + UITransform）+ Label 子件。
+ * 现在各窗 prefab 用 `b.tabItem()` 直接烘同类结构（本组件 + UITransform/Graphics + Label 子件），
+ * 旧的 `ui/prefabs/lib/TabItem.prefab` 已随 TabBar 一起删除。
  * 单颗页签的**全部样式**（选中/未选中两态的底色、字色、边框色、圆角、字号）都是本组件的
  * @property（缺省值从 token 取）——编辑器里改 prefab 即全部页签生效（TabStrip 的配色字段
  * 已下沉到这里，单一来源）。`executeInEditMode` + onLoad 首绘：编辑器里所见即运行时所得。

@@ -844,7 +844,7 @@ class PrefabBuilder {
    *
    * 组件自带「选中金底深字 / 未选中暗底 + 内缩 1px 边框」两态画法与 `setActive()` ——
    * 旧代码手画 Graphics 的 `paintCategories` 正是这两态，换成它就不必在运行时重画。
-   * 结构与 `ui/prefabs/lib/TabItem.prefab` 一致：root（UITransform + Graphics + 本组件）+ `TabLabel`。
+   * 结构与旧 `ui/prefabs/lib/TabItem.prefab` 一致（该库件已删）：root（UITransform + Graphics + 本组件）+ `TabLabel`。
    *
    * 配色缺省取 token（与 lib 版缺省同源），调用方按 layout 覆盖。
    *

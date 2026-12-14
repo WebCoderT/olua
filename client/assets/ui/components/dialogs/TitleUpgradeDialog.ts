@@ -1,4 +1,4 @@
-import { Button, instantiate, isValid, Label, Node, Sprite } from "cc";
+import { instantiate, isValid, Label, Node, Sprite } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import StorageManager from "../../core/StorageManager";
@@ -88,10 +88,12 @@ export default class TitleUpgradeDialog extends BaseDialog {
     return view;
   }
 
-  /** 点升级：成功后更新头顶名牌 + 局部刷新（不重建节点） */
+  /** 点升级：成功后更新头顶名牌 + 卡片与中右栏一起刷新（不重建节点） */
   private async upgrade() {
     if (await StorageManager.upgradeTitle()) {
       RoleUIManager.updateTitleShow();
+      // 升级后 title 已写回：左侧当前档要从「未获得」翻成「已获得」（同战魂/军衔）。
+      this.updateCardStates();
       this.refresh();
     }
   }
@@ -133,8 +135,7 @@ export default class TitleUpgradeDialog extends BaseDialog {
       throw new Error("[title-upgrade] TitleUpgradeDialog.prefab incomplete: card_sample 缺少 Card 组件");
     }
     cardView.applyData(step, config.label, activated ? getText("label_title_active") : getText("label_title_locked"), activated, selected);
-    const button = card.addComponent(Button);
-    button.transition = Button.Transition.SCALE;
+    // 卡片 Button（含 SCALE 反馈）烘在 prefab 的 card_sample 实例里，TS 只接线。
     card.on(Node.EventType.TOUCH_END, onClick);
     SoundManager.bindClick(card);
     blockClickThrough(card);
@@ -144,6 +145,17 @@ export default class TitleUpgradeDialog extends BaseDialog {
   /** 只切卡片数据态；外观值仍取 prefab 的 Card @property，不在 TS 里写颜色 / 字号 / 尺寸。 */
   private paintCard(card: Node, activated: boolean, selected: boolean) {
     card.getComponent(Card)?.setState(activated, selected, activated ? getText("label_title_active") : getText("label_title_locked"));
+  }
+
+  /** 重刷全部卡片的已解锁/选中态（升级成功后调用；只切数据态，不建节点） */
+  private updateCardStates() {
+    const role = StorageManager.findOnlineRole();
+    const currentIndex = titleUpgradeChain.findIndex((item) => item.id === (role?.title ?? 0));
+    const reached = (index: number) => currentIndex >= 0 ? index <= currentIndex : (titleUpgradeChain[index]?.id ?? 0) <= (role?.title ?? 0);
+    this.listCards.forEach((card, index) => {
+      const item = titleUpgradeChain[index];
+      if (isValid(card) && item) this.paintCard(card, reached(index), item.id === this.selectedId);
+    });
   }
 
   /** 切换选中的称号：只刷两张卡片外观 + 中右两栏，不重建列表 */

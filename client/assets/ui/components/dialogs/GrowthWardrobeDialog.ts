@@ -151,7 +151,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
       getText("label_wardrobe_tab_all", { count: `${catalog.length}` }),
       getText("label_wardrobe_tab_owned", { count: `${ownedCount}` }),
     ];
-    // 页签条（TabBar.prefab 实例，文案 / 选中 / 回调一次交全）
+    // 页签条（TabsAnchor 实例，文案 / 选中 / 回调一次交全）
     const tabBar = view.tabBar;
     if (tabBar) {
       tabBar.setup({

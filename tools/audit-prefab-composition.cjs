@@ -76,6 +76,22 @@ const RENDER_COMPONENTS = new Set([
   "cc.UIOpacity",
 ]);
 
+// 静态锚点页签（用户 2026-12-15 定）：TabItem 组件挂在带 TabStrip 的普通节点下，
+// 与 ChatBox 的 TabsAnchor 同款。它们是 prefab 静态件（编辑器里能直接删改），不算内联手画。
+const compressUuid = (uuid) => {
+  const B = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const s = uuid.replace(/-/g, "");
+  let out = s.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const v = parseInt(s.slice(i, i + 3), 16);
+    out += B[v >> 6] + B[v & 63];
+  }
+  return out;
+};
+const metaOfType = (rel) => compressUuid(JSON.parse(fs.readFileSync(path.join(ROOT, "client/assets", rel), "utf8")).uuid);
+const TAB_ITEM_TYPE = metaOfType("ui/components/dialogs/TabItem.ts.meta");
+const TAB_STRIP_TYPE = metaOfType("ui/components/dialogs/TabStrip.ts.meta");
+
 /**
  * 运行期自绘白名单（键 = 相对 `ui/prefabs` 的 prefab 路径，值 = 节点名数组 + 理由）
  *
@@ -148,7 +164,13 @@ function inlineNodes(objs) {
     if (o._parent === null) return; // 根
     if (o._prefab && objs[o._prefab.__id__]?.instance) return; // 实例
     if (mounted.has(id)) return; // 挂在实例里的子节点
-    const comps = (o._components ?? []).map((r) => objs[r.__id__]?.__type__).filter(Boolean);
+    const compRefs = (o._components ?? []).map((r) => objs[r.__id__]).filter(Boolean);
+    const comps = compRefs.map((c) => c.__type__).filter(Boolean);
+    // 静态锚点页签：TabItem 组件 + 父节点带 TabStrip = ChatBox TabsAnchor 同款静态件
+    if (compRefs.some((c) => c.__type__ === TAB_ITEM_TYPE)) {
+      const parent = o._parent && objs[o._parent.__id__];
+      if (parent && (parent._components ?? []).some((r) => objs[r.__id__]?.__type__ === TAB_STRIP_TYPE)) return;
+    }
     if (!comps.some((t) => RENDER_COMPONENTS.has(t))) return; // 纯容器
     // Mask 节点上引擎自动补挂的 cc.Graphics 遮罩载体不算手拼（编辑器保存 Mask 时强制带上，
     // #1959 实测 AnnouncementMarquee 视口中招）：只有 Mask 之外的渲染组件才记内联

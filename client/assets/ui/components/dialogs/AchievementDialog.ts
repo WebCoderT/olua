@@ -163,7 +163,7 @@ export default class AchievementDialog extends BaseDialog {
       return false;
     }
     this.view = view;
-    // 页签（#1681）：一条 TabBar.prefab 实例装三颗页签，文案 / 选中 / 回调一次交全
+    // 页签（#1681）：一条 TabsAnchor 实例装三颗页签，文案 / 选中 / 回调一次交全
     this.tabItems = new Map();
     const tabBar = view.tabBar;
     if (tabBar) {

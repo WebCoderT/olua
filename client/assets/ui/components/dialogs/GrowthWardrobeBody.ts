@@ -27,7 +27,7 @@ export const wardrobeOverviewDialogPrefab = {
   nodes: {
     /** 中栏容器（深底 + 1px 边，垫在动画与文字之下） */
     center: "wardrobe_center",
-    /** 左列表之上的页签条（#1681：`TabBar.prefab` 实例，内含两颗页签） */
+    /** 左列表之上的页签条（#1681：`TabsAnchor` 实例，内含两颗页签） */
     tabBar: "wardrobe_list_tabs",
     /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
     list: "wardrobe_list",
@@ -49,7 +49,7 @@ export const wardrobeOverviewDialogPrefab = {
 @ccclass("GrowthWardrobeBody")
 export default class GrowthWardrobeBody extends GrowthBodyBase {
   /**
-   * 页签条（`TabBar.prefab` 实例，#1681）
+   * 页签条（`TabsAnchor` 实例，#1681）
    *
    * 两颗页签从「各一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
    * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。

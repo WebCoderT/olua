@@ -32,7 +32,7 @@ export const achievementDialogPrefab = {
   nodes: {
     /** 仅编辑器可见的外壳 + 三行成就示意（运行时 Body.onLoad 整块隐藏） */
     /** 三分类页签（实体 TabItem，节点名 = `<弹窗名>_tab_<分类>`） */
-    // #1681：三颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    // #1681：三颗页签收成一条 `TabsAnchor` 静态页签条（文案 / 选中态走 `TabStrip`）
     tabBar: "achievement_dialog_tabs",
     /** 顶部小结 */
     summary: "achievement_summary",
@@ -54,7 +54,7 @@ export default class AchievementBody extends Component {
   }
 
   /**
-   * 页签条（`TabBar.prefab` 实例，#1681）
+   * 页签条（`TabsAnchor` 实例，#1681）
    *
    * 页签从「每颗一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
    * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。

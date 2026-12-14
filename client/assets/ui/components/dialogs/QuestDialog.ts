@@ -197,7 +197,7 @@ export default class QuestDialog extends BaseDialog {
       return false;
     }
     this.view = view;
-    // 页签（#1681）：一条 TabBar.prefab 实例装两颗页签，文案 / 选中 / 回调一次交全；
+    // 页签（#1681）：一条 TabsAnchor 实例装两颗页签，文案 / 选中 / 回调一次交全；
     // 仍留 tabItems 这张表 —— paintTabs() 与 tab-kit 旧路径共用同一套重画口径。
     const tabBar = view.tabBar;
     this.tabItems = new Map();

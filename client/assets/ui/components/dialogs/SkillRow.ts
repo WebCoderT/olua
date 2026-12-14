@@ -48,7 +48,7 @@ const { ccclass, property } = _decorator;
  * 不是场景静态注入，而是**弹窗本体 prefab 上的字段引用**（#1655）：`SkillListDialog.prefab`
  * 根节点的 `SkillListBody` 组件有一个 `rowPrefab` 槽，指向本文件对应的 `SkillRow.prefab`。
  * 打开弹窗 prefab 选中根节点，右侧属性面板就能看到这条引用、点它跳到 prefab 资源 ——
- * 与 `TabStrip.tabItemPrefab → TabItem.prefab`（#1422）同一套做法。
+ * 与各窗静态页签里的 `TabItem` 组件（#1422）同一套做法。
  */
 @ccclass("SkillRow")
 export default class SkillRow extends Component {

@@ -1,49 +1,67 @@
 /**
- * 页签条挂载件（#1681）—— 给各弹窗生成器一行挂上 `TabBar.prefab` 实例
+ * 页签条挂载件（用户 2026-12-15 定：全站 ChatBox TabsAnchor 口径）
  *
- * 为什么抽出来：8 份弹窗的「页签行 → TabBar 实例」只在**四个数**上不同（宽 / 高 / 间距 / 字号）
- * 与一个摆位（x, y）。各生成器自己拼 override 列表，必然出现「七处写了 84、一处写成 86」
- * 这类漂移 —— 而且 override 的 `comp` 键要拼 `TabBar|<TabStrip 压缩 uuid>`，写错就是
- * **孤儿 override**（编辑器静默忽略，只在预览里看出页签尺寸没变）。
- *
- * 只 override 与 TabBar.prefab 缺省不同的项吗？不 —— 这里**四位几何一律显式写**，
- * 因为各窗的几何来源是 configs，而 TabBar.prefab 的缺省是「邮件窗基准」，
- * 依赖缺省 = 改一次基准会静默改掉所有窗。
- *
- * 文案不在这里：嵌套实例第三层的文字改不动（#1676），真实文案由
- * `TabStrip.setup({ texts })` 运行时写，prefab 里只留占位「页签」。
- *
- * @param b builder（`PrefabBuilder` 或任何有 `instance()` 的同类）
+ * 弹窗 prefab 里不再放固定 6 槽的 `lib/TabBar.prefab` 嵌套实例（编辑器里多出 4 颗「页签」、
+ * 而且删不掉），改为一枚普通锚点节点 + N 颗真实静态页签；N = 该窗真实页签数。
+ * `TabStrip` 组件挂在锚点上，slots 指这些静态页签 —— TS 只写文案 / 选中态，不建 UI。
+ * `lib/TabBar.prefab` 已删除；Lottery / Leaderboard 也改成静态页签。
+ */
+const { scriptType, vec3, size } = require("./prefab-builder.cjs");
+
+/**
+ * @param b builder（PrefabBuilder 或同类）
  * @param parentId 挂到哪个节点下
- * @param opt.name 条根节点名（各窗的契约名）
+ * @param opt.name 条根节点名（各窗契约名）
  * @param opt.x / opt.y 条根摆位（条内居中排布，所以 x = 整行中心）
  * @param opt.itemWidth / opt.itemHeight / opt.gap / opt.fontSize 条级几何（取自该窗 layout）
- * @returns 占位节点 id（Body 的 `tabBarNode` 引用它）
+ * @param opt.texts 静态页签文案（数量 = 真实页签数）
+ * @param opt.dot 是否给页签挂 Dot.prefab（邮件未读角标）
+ * @returns 锚点节点 id（Body 的 `tabBarNode` 引用它）
  */
-const { scriptType, vec3 } = require("./prefab-builder.cjs");
-
-const TAB_BAR_REL = "ui/prefabs/lib/TabBar.prefab";
-
-function addTabBar(b, parentId, opt) {
-  if (!opt.name) throw new Error("addTabBar: 缺 name");
+function addTabsAnchor(b, parentId, opt) {
+  if (!opt.name) throw new Error("addTabsAnchor: 缺 name");
   for (const key of ["itemWidth", "itemHeight", "gap", "fontSize"]) {
     if (typeof opt[key] !== "number" || !isFinite(opt[key])) {
-      throw new Error(`addTabBar(${opt.name}): ${key} 必须是数字，实际 ${opt[key]}`);
+      throw new Error(`addTabsAnchor(${opt.name}): ${key} 必须是数字，实际 ${opt[key]}`);
     }
   }
-  const TAB_STRIP = scriptType("/ui/components/dialogs/TabStrip.ts.meta");
-  return b.instance(parentId, {
-    rel: TAB_BAR_REL,
-    name: opt.name,
-    overrides: [
-      { node: "TabBar", path: ["_name"], value: opt.name },
-      { node: "TabBar", path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0, 0) },
-      { comp: `TabBar|${TAB_STRIP}`, path: ["itemWidth"], value: opt.itemWidth },
-      { comp: `TabBar|${TAB_STRIP}`, path: ["itemHeight"], value: opt.itemHeight },
-      { comp: `TabBar|${TAB_STRIP}`, path: ["gap"], value: opt.gap },
-      { comp: `TabBar|${TAB_STRIP}`, path: ["fontSize"], value: opt.fontSize },
-    ],
+  if (!Array.isArray(opt.texts) || !opt.texts.length) throw new Error(`addTabsAnchor(${opt.name}): texts 必须是非空数组`);
+  const TAB_STRIP = scriptType("ui/components/dialogs/TabStrip.ts.meta");
+  const n = opt.texts.length;
+  const total = n * opt.itemWidth + (n - 1) * opt.gap;
+  const anchor = b.group(opt.name, parentId, { x: opt.x ?? 0, y: opt.y ?? 0, w: total, h: opt.itemHeight });
+  const slots = [];
+  opt.texts.forEach((text, i) => {
+    const x = -total / 2 + opt.itemWidth / 2 + i * (opt.itemWidth + opt.gap);
+    const { node, item } = b.tabItem(`Tab${i}`, anchor, {
+      x, y: 0, w: opt.itemWidth, h: opt.itemHeight, fontSize: opt.fontSize, text,
+    });
+    if (opt.dot) {
+      const dot = b.instance(node, {
+        rel: "ui/prefabs/lib/Dot.prefab",
+        name: "TabDot",
+        overrides: [
+          { node: "Dot", path: ["_name"], value: "TabDot" },
+          { node: "Dot", path: ["_lpos"], value: vec3(14, 10, 0) },
+          { node: "Dot", path: ["_contentSize"], value: size(16, 16) },
+          { node: "Dot", path: ["_active"], value: false },
+        ],
+      });
+      b.objs[item].dotNode = { __id__: dot };
+    }
+    slots.push(node);
   });
+  b.custom(TAB_STRIP, anchor, {
+    gap: opt.gap,
+    itemWidth: opt.itemWidth,
+    itemHeight: opt.itemHeight,
+    fontSize: opt.fontSize,
+    slots: slots.map((id) => ({ __id__: id })),
+  });
+  return anchor;
 }
 
-module.exports = { addTabBar, TAB_BAR_REL };
+/** 兼容旧名字：生成器里写 addTabBar 的也走静态锚点 */
+const addTabBar = addTabsAnchor;
+
+module.exports = { addTabsAnchor, addTabBar };

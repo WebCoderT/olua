@@ -21,7 +21,7 @@ export const partyDialogPrefab = {
   name: "PartyDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 三行成员（运行时 Body.onLoad 整块隐藏） */
-    // #1681：两颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    // #1681：两颗页签收成一条 `TabsAnchor` 静态页签条（文案 / 选中态走 `TabStrip`）
     tabBar: "party_dialog_tabs",
     /** 顶部小结（实体 Label，文案运行时写） */
     summary: "party_summary",
@@ -59,7 +59,7 @@ export default class PartyBody extends Component {
   }
 
   /**
-   * 页签条（`TabBar.prefab` 实例，#1681）
+   * 页签条（`TabsAnchor` 实例，#1681）
    *
    * 页签从「每颗一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
    * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。

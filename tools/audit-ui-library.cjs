@@ -2,15 +2,15 @@
 /**
  * 「prefab 组件库」守点（#1681）
  *
- * 库 = `client/assets/ui/prefabs/lib/` 下那几枚公共 prefab（TextLabel / TabItem / TabBar / Dot /
- * ToneButton / Badge / Card / Slot / ListRow / GlassPanel）。它们的价值全在「一份」——
+ * 库 = `client/assets/ui/prefabs/lib/` 下那几枚公共 prefab（TextLabel / Dot / ToneButton /
+ * Badge / Card / Slot / ListRow / GlassPanel）。它们的价值全在「一份」——
  * 一旦某个弹窗又照着画了第二份，改公共组件时就有一半界面不跟着变，而且看不出来
  * （编辑器里都在，只是长得像）。
  *
  * 本守点查五件事：
- * 1. **页签只能来自 `TabBar.prefab`**：`ui/prefabs/dialogs/` 下任何一份 prefab 的节点表里
- *    都不许挂裸 `TabItem` 组件 —— 页签全在 TabBar 实例内部（挂了就是半套迁移：改 TabBar
- *    的槽位几何，这一颗不跟着动）。
+ * 1. **页签必须成条**：`ui/prefabs/dialogs/` 下的 `TabItem` 要么在 `TabStrip` 锚点下
+ *    （2026-12-15 起用户定：ChatBox TabsAnchor 静态件，编辑器里能直接删），要么没有；
+ *    不许散落成孤儿（那才是半套迁移）。旧的固定 6 槽 `TabBar.prefab` 嵌套实例已不再用于弹窗。
  * 1b. **按钮只能来自 `ToneButton.prefab`**（#1689）：同理，`dialogs/` 与 `hud/` 下的 prefab
  *     里不许挂裸 `ToneButton` 组件 —— 摆一颗按钮 = 挂一枚 `lib/ToneButton.prefab` 实例、传
  *    `tone` / `fontSize` / `text` 三个 props。以前 39 颗按钮是生成器照着库件现场搭的，
@@ -26,7 +26,7 @@
  *    界面上少一个绿按钮，没人会发现。
  *
  * 红了怎么修：
- *   裸 TabItem      → 重跑对应生成器（`client/tools/gen-*-prefab*.cjs`，里面用 `addTabBar`）
+ *   裸 TabItem      → 重跑对应生成器（`client/tools/gen-*-prefab*.cjs`，里面用 `addTabsAnchor`）
  *   裸 ToneButton   → 生成器里改用 `b.toneButton()`（它落的是 `lib/ToneButton.prefab` 实例）
  *   库件没人引用    → 要么接上调用点，要么删掉这枚 prefab（别留「备着以后用」）
  *   tone 不在白名单 → 改回 `buttonTone` 里已有的键；确实要新档就先加进 `sizes.ts`
@@ -71,11 +71,20 @@ const listAssets = (dir, ext) => {
 const listPrefabs = (dir) => listAssets(dir, ".prefab");
 
 // ── 0. 前置：三样东西必须都在，否则下面的断言会「因为什么都不存在而全绿」 ──
-for (const rel of ["ui/prefabs/lib/TabBar.prefab", "ui/prefabs/lib/TabItem.prefab", "ui/prefabs/lib/PrimaryButton.prefab"]) {
+for (const rel of ["ui/prefabs/lib/PrimaryButton.prefab"]) {
   if (!fs.existsSync(path.join(ASSETS, rel))) errors.push(`${rel} 不在库里 —— 路径变了就同步本守点，别静默跳过`);
 }
 const tabItemType = compressUuid(metaOf(path.join(ASSETS, "ui/components/dialogs/TabItem.ts")).uuid);
+const tabStripType = compressUuid(metaOf(path.join(ASSETS, "ui/components/dialogs/TabStrip.ts")).uuid);
 const toneButtonType = compressUuid(metaOf(path.join(ASSETS, "ui/components/common/ToneButton.ts")).uuid);
+
+/** 静态锚点页签：TabItem 组件挂在一个带 TabStrip 的普通节点下（ChatBox TabsAnchor 同款，用户 2026-12-15 定） */
+const isAnchorTab = (objs, comp) => {
+  const node = comp.node && objs[comp.node.__id__];
+  const parent = node && node._parent && objs[node._parent.__id__];
+  if (!parent || parent._prefab && objs[parent._prefab.__id__]?.instance) return false;
+  return (parent._components ?? []).some((r) => objs[r.__id__]?.__type__ === tabStripType);
+};
 
 /** `buttonTone` 的键（从源码抠：这是唯一来源，别在守点里抄第二份名单） */
 const sizesSrc = fs.readFileSync(path.join(ASSETS, "configs/sizes.ts"), "utf8");
@@ -87,14 +96,17 @@ const buttonToneBody = (() => {
 const TONES = [...buttonToneBody.matchAll(/^ {2}(\w+): \{/gm)].map((m) => m[1]);
 if (TONES.length < 6) errors.push(`buttonTone 只解析出 ${TONES.length} 档（${TONES.join(",")}）—— 解析写坏了会让白名单变成空壳`);
 
-// ── 1. dialogs/ 下不许裸 TabItem ──
+// ── 1. dialogs/ 下不许「散落」的 TabItem ──
+// #1810 原本要求全收进 TabBar 实例；用户 2026-12-15 改用 ChatBox 的 TabsAnchor 口径：
+// 锚点是普通节点、下面直接摆真实数量的静态页签（编辑器里能直接删），由 TabStrip 组件接线。
+// 所以这里只拦「不在 TabStrip 锚点下」的散落 TabItem（旧 TabBar/TabItem.prefab 已删除）。
 let dialogCount = 0;
 for (const file of listPrefabs(DIALOGS)) {
   dialogCount += 1;
   const objs = readJson(file);
   const rel = path.relative(ASSETS, file);
-  const stubs = objs.filter((o) => o && o.__type__ === tabItemType).length;
-  if (stubs) errors.push(`${rel}：还有 ${stubs} 处裸 TabItem 组件 —— 页签要收进一条 TabBar 实例（生成器用 addTabBar）`);
+  const stubs = objs.filter((o) => o && o.__type__ === tabItemType && !isAnchorTab(objs, o)).length;
+  if (stubs) errors.push(`${rel}：还有 ${stubs} 处散落 TabItem —— 页签要挂在 TabStrip 锚点下（生成器用 addTabsAnchor）`);
 }
 if (dialogCount === 0) errors.push("ui/prefabs/dialogs/ 下一份 prefab 都没扫到 —— 路径是不是变了？");
 

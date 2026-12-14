@@ -17,6 +17,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { tabsAnchorErrors } = require("./lib/tab-bar-assert.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const PREFAB = "assets/ui/prefabs/dialogs/LeaderboardRow.prefab";
@@ -106,8 +107,19 @@ check(
   "nameLabel" in legacyComp && !("nameLabelNode" in legacyComp),
 );
 
+// ── 页签锚点：三颗静态页签烘在 LeaderboardFrame.prefab，TS 只写选中态 ──
+const frameObjs = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/ui/prefabs/dialogs/LeaderboardFrame.prefab"), "utf8"));
+const tabs = tabsAnchorErrors({ objs: frameObjs }, {
+  name: "leaderboard_tabs_anchor", x: 0, y: 158,
+  itemWidth: 105, itemHeight: 24, gap: 6, fontSize: 12,
+  texts: ["等 级", "战 力", "击 杀"],
+});
+check("排行榜页签 = 锚点 + 3 颗静态页签", tabs.ok, tabs.errors.join("；"));
+const dialogSrc = fs.readFileSync(path.join(ROOT, "assets/ui/components/dialogs/LeaderboardDialog.ts"), "utf8");
+check("排行榜页签改用静态锚点 setup，不再 instantiate TabBar", /tabsAnchor/.test(dialogSrc) && /tabStrip\.setup</.test(dialogSrc) && !/TabStrip\.getPrefab/.test(dialogSrc));
+
 if (failures === 0) {
-  console.log("\nPASS：排行榜行三列绑定（存在性 / 目标节点 / 旧键名 / 反证）全部通过。");
+  console.log("\nPASS：排行榜行三列绑定 + 静态页签锚点全部通过。");
 } else {
   console.log(`\n失败 ${failures} 条`);
   process.exitCode = 1;

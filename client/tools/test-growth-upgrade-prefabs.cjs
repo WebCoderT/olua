@@ -95,6 +95,27 @@ function checkPrefab(kind) {
   const prefabText = JSON.stringify(doc);
   check(`${name}: 属性标题是「属性」而非加成`, prefabText.includes('"value":"属性"') && !prefabText.includes("属性加成"));
   check(`${name}: 卡片样例烘进 prefab`, names.includes("card_sample"));
+  // A 类整改：rank/title 的卡片 Button（含 SCALE 反馈）烘在 card_sample 实例的 mounted component 里，
+  // TS 不再 addComponent(Button)。样例实例 = _prefab.instance 的 PrefabInstance，
+  // 其 mountedComponents 链下须有 cc.Button 且 _transition=3(SCALE)。
+  if (kind === "rank" || kind === "title") {
+    const sampleInst = doc.find((o) => {
+      if (!o || o.__type__ !== "cc.PrefabInstance") return false;
+      return (o.propertyOverrides || []).some((r) => {
+        const ov = doc[r.__id__];
+        return ov && ov.propertyPath && ov.propertyPath[0] === "_name" && ov.value === "card_sample";
+      });
+    });
+    const mountedButtons = [];
+    for (const mc of sampleInst?.mountedComponents || []) {
+      const info = doc[mc.__id__];
+      for (const c of info?.components || []) {
+        const comp = doc[c.__id__];
+        if (comp && comp.__type__ === "cc.Button") mountedButtons.push(comp);
+      }
+    }
+    check(`${name}: card_sample 挂 mounted Button（SCALE 反馈烘进 prefab）`, mountedButtons.length === 1 && mountedButtons[0]._transition === 3, `按钮数=${mountedButtons.length}`);
+  }
   check(`${name}: 中栏展示节点（徽记/动画）在 prefab`, cfg.stage.every((n) => names.includes(n)));
   check(`${name}: 提示行是可选装饰（编辑器可删）`, typeof comp === "object" && comp !== null && "showline" in comp, `字段在 = ${!!comp && "showline" in comp}`);
   // 文字走 TextLabel 实例：有 PrefabInstance 指向 TextLabel.prefab，没有裸 cc.Label
@@ -121,10 +142,21 @@ function checkRuntime() {
     check(`${dialog}: 关闭只隐藏（retainDialogOnClose）`, /protected retainDialogOnClose = true/.test(src));
     check(`${dialog}: 走 openFrame 整窗复用`, /this\.openFrame\(/.test(src) && /\(\) => this\.reopen\(\)/.test(src));
     check(`${dialog}: 卡片从 cardSample 克隆`, /cardSampleNode/.test(src) && /instantiate\(sample\)/.test(src));
+    // 升级成功回显：upgrade() 内必须全量重刷卡片状态，否则当前档要重新点一次才显示「已获得」。
+    const upgradeBody = src.match(/private async upgrade\(\)\s*\{[\s\S]*?\n  \}/)?.[0] ?? "";
+    check(`${dialog}: 升级成功后重刷卡片状态（回显已获得）`, /if \(await StorageManager\.upgrade/.test(upgradeBody) && /this\.updateCardStates\(\)/.test(upgradeBody));
+    check(`${dialog}: 有 updateCardStates 全量重刷实现`, /private updateCardStates\(\)/.test(src) && /this\.listCards\.forEach/.test(src));
     check(
       `${dialog}: 卡片样式不回写 UI（尺寸 / 位置 / 颜色 / 字号）`,
       !/\.setContentSize\s*\(/.test(src) && !/\.setPosition\s*\(/.test(src) && !/\.color\s*=/.test(src) && !/\.fontSize\s*=/.test(src),
     );
+    // A 类整改：卡片 Button 烘进 prefab，TS 不得 addComponent(Button) / 设 transition。
+    if (dialog === "RankUpgradeDialog" || dialog === "TitleUpgradeDialog") {
+      check(
+        `${dialog}: 卡片 Button 烘进 prefab，TS 不再 addComponent(Button)`,
+        !/addComponent\(Button\)/.test(src) && !/\.transition\s*=/.test(src) && !/import\s*\{[^}]*\bButton\b/.test(src),
+      );
+    }
     check(
       `${dialog}: 只给卡片填数据（applyData / setState）`,
       /\.applyData\(/.test(src) && /\.setState\(/.test(src) && !/getComponent\(Card\)\?\.apply\(/.test(src),
@@ -165,6 +197,10 @@ function checkGenerator() {
   console.log("— C. 生成器可重复 —");
   const gen = read("tools/gen-growth-upgrade-prefabs.cjs");
   check("生成器存在且产出三个 prefab（rank/title/soul）", /buildDialog\("rank"\)/.test(gen) && /buildDialog\("title"\)/.test(gen) && /buildDialog\("soul"\)/.test(gen));
+  // A 类整改补丁：card_sample mounted Button 烘进 prefab 的最小补丁脚本可重复（幂等）
+  const patch = read("tools/patch-upgrade-card-button.cjs");
+  check("补丁脚本挂 mounted Button 到 card_sample（SCALE）", /cc\.Button/.test(patch) && /_transition:\s*3/.test(patch) && /mountedRoot/.test(patch));
+  check("补丁脚本幂等（已有 Button 跳过）", /hasButton/.test(patch) && /跳过/.test(patch));
   check("生成器支持 --only 避免覆盖手调 prefab", /--only/.test(gen) && /process\.argv\.indexOf\(["']--only["']\)/.test(gen));
   check("生成器烘信息三行 / 属性八行 / 卡片样例", /buildInfoRows/.test(gen) && /buildAttributes/.test(gen) && /cardSample/.test(gen));
   check("生成器不再烘 diff 列 / 加成标题", !/b\.text\(["']diff["']/.test(gen) && !/属性加成/.test(gen));

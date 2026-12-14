@@ -549,23 +549,30 @@ close() {
 - **选中 / 未选中两态的按钮用 `TabItem`**（#1586 举报的类别按钮）：`activeFill / activeText / idleFill /
   idleText / idleBorder / radius / fontSize` 全部序列化，运行时 `setActive(bool)`。它自带 `onTap`
   （同 `ToneButton.onTap`）。守点要断言**两态配色确实不同**（抄成同一份 = 选中态没有视觉反馈）。
-  **一整条页签栏不要手摆一串 `TabItem`** —— 用 `lib/TabBar.prefab`，见下条。
-- **页签条 / 圆点 / 四色按钮：库件三件套（#1681）**
-  - `lib/TabBar.prefab` = 一条页签栏：根 `TabBar`（`TabStrip` 组件）下 **6 枚固定槽位 `Tab0..Tab5`**，
-    每枚都是 `lib/TabItem.prefab` 的嵌套实例（3 条 override：`_name` / `_lpos` / `_contentSize`）。
-    生成器**只用** `client/tools/lib/tab-bar-part.cjs` 的 `addTabBar(b, parent, {name, x, y, itemWidth,
-    itemHeight, gap, fontSize})` —— 四个几何**必须显式传**（别依赖 TabBar 缺省：改一次基准的默认值会
-    静默改掉所有窗的观感）；缺参 / 非数字它直接抛，不用默认值兜。
-  - 运行时**文案一次交全**：`bar.setup({keys, texts, active?, onSelect, namePrefix?, itemWidth?,
-    itemHeight?, gap?, fontSize?})`。写 `item.label.string` 是三层穿透（宿主 → 实例 → 实例内 Label），
-    `localID` 定位不到 → **prefab 里不烘文案**，只烘占位。`paint(key)` 重画选中态，
-    `setDot(key, text|null)` / `clearDots()` 管角标，`itemAt(i)` 按条内顺序取。
-    多余槽位自动 `active = false`（不关会挡住右侧按钮）。
+  **一整条页签栏不要手摆一串 `TabItem`** —— 用 `TabsAnchor` 静态锚点，见下条。
+- **页签条 / 圆点 / 四色按钮：库件三件套（#1681；2026-12-15 用户改定 TabsAnchor 口径）**
+  - **弹窗页签一律用 `TabsAnchor` 静态件**：锚点是普通节点（`b.group`），下面直接摆 **N 颗静态页签**
+    （N = 该窗真实页签数，每颗是 `b.tabItem()` 生成的普通节点 + `TextLabel` 实例），文案烘进 prefab；
+    锚点自身挂 `TabStrip` 组件、`slots` 指这 N 颗。样板是 `ChatBox.prefab` 的 `TabsAnchor`。
+    生成器只用 `client/tools/lib/tab-bar-part.cjs` 的 `addTabsAnchor(b,parent,{name,x,y,itemWidth,
+    itemHeight,gap,fontSize,texts,dot?})`；四个几何**必须显式传**，缺参 / 非数字直接抛。
+    `addTabBar` 是兼容别名，同样走静态锚点。
+  - **为什么不再用 `lib/TabBar.prefab` 嵌套实例**：它固定 6 槽、运行时才把多余 4 槽 `active=false`，
+    编辑器打开 prefab 就看到 6 个「页签」；而且在宿主 prefab 里删不掉（Cocos 报
+    "prefab child of prefabInstance, not allowed to delete"）。用户明确要求「移除，不是隐藏」。
+    `lib/TabBar.prefab` 已于 2026-12-15 **全站删除**：原先动态建条的 `LotteryDialog`
+    （5 池）/ `LeaderboardDialog`（3 榜）也改成静态锚点，TS 不再 `instantiate` 任何页签。
+    后台奖池数量增加时要重新烘 `LotteryDialog.prefab`（`migrate-dynamic-tabs-to-static.cjs`）。
+  - 运行时仍由 `bar.setup({keys,texts,active?,onSelect,...})` 写文案 / 选中态 / 角标；静态文案与运行时
+    文案必须一致（两处都从 configs 抄本取，改 configs 要同步生成器的 `texts`）。`paint(key)` 重画选中态，
+    `setDot(key,text|null)` / `clearDots()` 管角标，`itemAt(i)` 按条内顺序取。
   - 槽位点击由 `TabStrip.wireSlot()` 每人只登记**一次**转发闭包（`__tabStripWired`），
     **绝不 `off(TOUCH_END)`** —— 那会把 `SoundManager.bindClick` 的去重集合搞坏，点击音再也绑不回来。
-  - 断言走 `client/tools/lib/tab-bar-assert.cjs` 的 `tabBarErrors(prefab, {name,x,y,itemWidth,itemHeight,
-    gap,fontSize})`：找实例 → 核节点名 → 逐值核 override → 再核「弹窗节点表里已无裸 `TabItem` 组件」。
-    别在每份单测里各写一遍「找 PrefabInfo → 读 override」，写错 `propertyPath` 就是恒真/恒假。
+  - 断言走 `client/tools/lib/tab-bar-assert.cjs` 的 `tabsAnchorErrors(prefab,{name,x,y,itemWidth,
+    itemHeight,gap,fontSize,count,texts})`（旧名 `tabBarErrors` 同义）：找锚点 + TabStrip → 核摆位 / 几何 →
+    展开文字核逐颗文案与数量 → 再核「没有 TabBar 嵌套实例」。
+  - 存量 prefab 的迁移脚本：`client/tools/migrate-tabbar-to-tabsanchor.cjs`（9 份弹窗）、
+    `client/tools/migrate-dynamic-tabs-to-static.cjs`（抽奖 / 排行榜两个动态调用方）。均幂等。
   - `lib/Dot.prefab` = 提示圆点（16×16，`Dot.ts` 的 `tone: ember|gold|jade|muted` + 可选数字，
     直径取 `min(width,height)`）。别再往 prefab 里塞裸 `FillCircle` 当红点。
   - 按钮色板（`configs/layout/sizes.ts` 的 `buttonTone`）：六档**暗底彩字**（`primary/normal/gold/danger/

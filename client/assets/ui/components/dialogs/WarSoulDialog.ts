@@ -88,10 +88,13 @@ export default class WarSoulDialog extends BaseDialog {
     return view;
   }
 
-  /** 点升级：成功后更新头顶战魂外显 + 局部刷新（不重建节点） */
+  /** 点升级：成功后更新头顶战魂外显 + 卡片与中右栏一起刷新（不重建节点） */
   private async upgrade() {
     if (await StorageManager.upgradeSoul()) {
       RoleUIManager.updateSoulShow();
+      // 升级后 soulOfWar 已写回：左侧当前档要从「未获得」翻成「已获得」。
+      // 漏掉这一步时只有重新点一次卡片（selectLevel）才会回显，表现就是「升级成功没反应」。
+      this.updateCardStates();
       this.refresh();
     }
   }
@@ -143,6 +146,17 @@ export default class WarSoulDialog extends BaseDialog {
   /** 只切卡片数据态；外观值仍取 prefab 的 Card @property，不在 TS 里写颜色 / 字号 / 尺寸。 */
   private paintCard(card: Node, activated: boolean, selected: boolean) {
     card.getComponent(Card)?.setState(activated, selected, activated ? getText("label_soul_active") : getText("label_soul_locked"));
+  }
+
+  /** 重刷全部卡片的已获得/选中态（升级成功后调用；只切数据态，不建节点） */
+  private updateCardStates() {
+    const role = StorageManager.findOnlineRole();
+    const currentIndex = soulUpgradeChain.findIndex((item) => item.level === role?.soulOfWar);
+    const reached = (index: number) => currentIndex >= 0 ? index <= currentIndex : (soulUpgradeChain[index]?.level ?? 0) <= (role?.soulOfWar ?? 0);
+    this.listCards.forEach((card, index) => {
+      const item = soulUpgradeChain[index];
+      if (isValid(card) && item) this.paintCard(card, reached(index), item.level === this.selectedLevel);
+    });
   }
 
   /** 切换选中的战魂阶：只刷两张卡片外观 + 中右两栏，不重建列表 */

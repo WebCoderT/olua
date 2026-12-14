@@ -24,7 +24,7 @@ export const mailDialogPrefab = {
     summary: "mail_summary",
     claimAll: "mail_claim_all",
     announcement: "mail_announcement",
-    // #1681：五枚页签 + 十枚未读角标收成一枚 `TabBar.prefab` 实例
+    // #1681：五枚页签 + 十枚未读角标收成一枚 `TabsAnchor` 静态锚点
     // （文案 / 选中态 / 角标全走 `TabStrip.setup() / paint() / setDot()`）
     tabBar: "mail_tabs",
     list: "mail_list",
@@ -48,7 +48,7 @@ export const mailDialogPrefab = {
  *
  * | 原来 | 现在 |
  * | --- | --- |
- * | 五枚页签各是一个手摆的 `TabItem` 节点 | 一条 `TabBar.prefab` 实例（内部 6 个槽位取自 `TabItem.prefab`） |
+ * | 五枚页签各是一个手摆的 `TabItem` 节点 | 一条 `TabsAnchor` 静态页签条（5 颗页签烘在锚点下） |
  * | 十枚未读角标各是 `FillCircle` + 数字 Label | `TabItem` 自带的 `Dot.prefab`（`TabStrip.setDot` 按 key 写） |
  * | 一键领取 / 公告入口借 `TabItem` 的 active 态拼实底 | `ToneButton` 的 `solidGold` / `solidStone` 档 |
  *
@@ -95,7 +95,7 @@ export default class MailBody extends Component {
   }
 
   /**
-   * 频道页签条（`TabBar.prefab` 实例，#1681）
+   * 频道页签条（`TabsAnchor` 实例，#1681）
    *
    * 五枚页签 + 各自的未读红点都在这一条里：文案 / 选中态 / 角标全走 `TabStrip` 的
    * `setup()` / `paint()` / `setDot()`，本组件不再逐个持有。

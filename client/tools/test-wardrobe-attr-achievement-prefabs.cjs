@@ -355,7 +355,7 @@ try {
       `${rootSize?.width}×${rootSize?.height}`,
     );
 
-    // ① 页签（#1681）：两窗各一枚 `TabBar.prefab` 嵌套实例，槽位 Tab0/Tab1 承载
+    // ① 页签（#1681）：两窗各一枚 `TabsAnchor` 嵌套实例，槽位 Tab0/Tab1 承载
     const wardrobeTabsResult = tabBarErrors(p, {
       name: g.tabBar,
       // 两窗页签是左对齐的一排（columns 不对称），条中心 = 两列的中点
@@ -365,8 +365,10 @@ try {
       itemHeight: tabHeight,
       gap: tabColumns[1] - tabColumns[0] - tabWidth,
       fontSize: tabFontSize,
+      count: 2,
+      texts: ["全部", "已获得"],
     });
-    check("页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", wardrobeTabsResult.ok, wardrobeTabsResult.errors.join("；"));
+    check("页签 = TabsAnchor 两颗静态页签（摆位 / 几何 / 文案 = layout）", wardrobeTabsResult.ok, wardrobeTabsResult.errors.join("；"));
 
     // ② 中栏容器 = growthCenter（lib/GlassPanel.prefab 实例，几何与配色走 override）
     const center = byName(g.center);
@@ -498,8 +500,10 @@ try {
         itemHeight: ACH.tabHeight,
         gap: ACH_TAB_COLUMNS[1] - ACH_TAB_COLUMNS[0] - ACH.tabWidth,
         fontSize: ACH.tabFontSize,
+        count: 3,
+        texts: ["战斗", "成长", "探索"],
       });
-      check("成就窗页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", achTabsResult.ok, achTabsResult.errors.join("；"));
+      check("成就窗页签 = TabsAnchor 三颗静态页签（摆位 / 几何 / 文案 = layout）", achTabsResult.ok, achTabsResult.errors.join("；"));
       check("小结位置/尺寸 = layout.summary", byName(g.summary)?._lpos.x === 0 && byName(g.summary)?._lpos.y === ACH.summaryY && sizeOf(byName(g.summary))?.width === ACH.summaryWidth && sizeOf(byName(g.summary))?.height === ACH.summaryHeight, `${byName(g.summary)?._lpos.x},${byName(g.summary)?._lpos.y}`);
       check("小结是 Label", !!compOf(byName(g.summary), "cc.Label"));
       check("滚动视口位置 = layout.list.position", byName(g.list)?._lpos.x === 0 && byName(g.list)?._lpos.y === ACH.listY, `(${byName(g.list)?._lpos.x},${byName(g.list)?._lpos.y})`);

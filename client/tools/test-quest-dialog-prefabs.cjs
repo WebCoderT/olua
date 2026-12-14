@@ -293,7 +293,7 @@ try {
     `(${questPrefab.byName(questContract.nodes.list)?._lpos.x},${questPrefab.byName(questContract.nodes.list)?._lpos.y})`,
   );
 
-  // 两颗页签（#1681）：收成「一枚 `TabBar.prefab` 嵌套实例」，槽位 Tab0/Tab1 承载
+  // 两颗页签（#1681）：收成「一枚 `TabsAnchor` 嵌套实例」，槽位 Tab0/Tab1 承载
   const questTabsResult = tabBarErrors(questPrefab, {
     name: questContract.nodes.tabBar,
     x: 0,
@@ -302,10 +302,12 @@ try {
     itemHeight: QUEST_TAB.height,
     gap: QUEST_TAB_COLUMNS[1] - QUEST_TAB_COLUMNS[0] - QUEST_TAB.width,
     fontSize: QUEST_TAB.fontSize,
+    count: 2,
+    texts: ["进行中", "可 接"],
   });
-  check("任务窗页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", questTabsResult.ok, questTabsResult.errors.join("；"));
-  // 文案不进 prefab：`TabStrip.setup()` 运行时按 texts 逐颗写，prefab 里烘死文案就会盖不住
-  check("页签文案由 TabStrip.setup 运行时写（prefab 不烘文案）", /item\.setText\(texts\[i\]\)/.test(read("assets/ui/components/dialogs/TabStrip.ts")));
+  check("任务窗页签 = TabsAnchor 两颗静态页签（摆位 / 几何 / 文案 = layout）", questTabsResult.ok, questTabsResult.errors.join("；"));
+  // 静态锚点文案已烘进 prefab；TabStrip.setup 仍逐颗写同值，保证运行时与编辑器一致
+  check("TabStrip.setup 仍按 texts 逐颗写文案（与静态锚点同值）", /item\.setText\(texts\[i\]\)/.test(read("assets/ui/components/dialogs/TabStrip.ts")));
 
   checkBody(questPrefab, JSON.parse(read("assets/ui/components/dialogs/QuestBody.ts.meta")).uuid, {
     label: "QuestBody",
@@ -413,14 +415,11 @@ try {
       !namesOf(detailObjs).includes(questContract.nodes.list) &&
       !namesOf(questObjs).includes(detailContract.nodes.list),
   );
-  // 页签顺序归 `TabBar.prefab` 的槽位下标：槽位 x 递增 + configs.columns 递增，两侧都得成立
-  const tabBarObjs = JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab"));
+  // 页签顺序归 prefab 里的静态 Tab0/Tab1：槽位 x 递增 + configs.columns 递增，两侧都得成立
   const slotX = (i) => {
-    const stub = tabBarObjs.find((o) => o.__type__ === "cc.Node" && o._name === `Tab${i}`);
-    const info = tabBarObjs[stub._prefab.__id__];
-    return tabBarObjs[info.instance.__id__].propertyOverrides
-      .map((r) => tabBarObjs[r.__id__])
-      .find((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_lpos"])).value.x;
+    const node = questObjs.find((o) => o.__type__ === "cc.Node" && o._name === `Tab${i}`);
+    if (!node) throw new Error(`任务窗 prefab 缺静态页签 Tab${i}`);
+    return node._lpos.x;
   };
   check(
     "反证：页签顺序反了必须失败（槽位 x 递增 + configs.columns 递增，active 在左）",

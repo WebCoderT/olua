@@ -17,6 +17,9 @@ import BaseDialog, { createListEmpty } from "./dialog-kit";
 /** 页签顺序（与 layout.texts.tabs 一一对应） */
 const TABS: LeaderboardBoard[] = [LEADERBOARD_BOARD.LEVEL, LEADERBOARD_BOARD.COMBAT, LEADERBOARD_BOARD.KILLS];
 
+/** 页签几何（与 LeaderboardFrame.prefab 静态页签一致，TS 只写文案与选中态） */
+const LEADERBOARD_TABS = { itemWidth: 105, itemHeight: 24, fontSize: 12, gap: 6 };
+
 /**
  * 排行榜弹窗（#400：等级 / 战力 / 击杀；#1474 起整个 UI 全部 prefab 化）
  *
@@ -39,7 +42,7 @@ const TABS: LeaderboardBoard[] = [LEADERBOARD_BOARD.LEVEL, LEADERBOARD_BOARD.COM
  * - 静态骨架：`LeaderboardFrame.prefab`（顶部小结 + 底部「我的名次」条 + 列表锚点，
  *   摆位在 prefab，代码只写文案；滚动容器是 Mask/ScrollView/Layout 引擎组件，代码建 ——
  *   手写其序列化无先例、有编辑器崩溃风险，挂进 prefab 的列表锚点）；
- * - 页签条：`TabBar.prefab` + `TabItem.prefab`（#1417/#1422，两态样式归 TabItem 单一来源）；
+ * - 页签条：静态锚点烘进 `LeaderboardFrame.prefab`（三颗页签，编辑器可直接改）；
  * - 榜单行：`LeaderboardRow.prefab`（一行一份样式，运行时按 entries 实例化 N 份，
  *   外观规格由 configs 的 `layout.row` 走 `apply()` 覆写 —— configs 是唯一来源）。
  *
@@ -53,9 +56,8 @@ const layout = {
   title: "排 行 榜",
   size: new Size(600, 460),
   /**
-   * 页签条（#1474 起走 TabStrip.prefab + TabItem.prefab，#1417 口径）：
-   * 条内居中排布，条根摆到 columns 首尾中点；单颗尺寸与两态配色/字号归 TabItem.prefab
-   * 的 @property（组件库单一来源，#1422），这里只留条根摆位。
+   * 页签条：条根摆位（columns 首尾中点）与三颗静态页签都烘在 LeaderboardFrame.prefab，
+   * 这里只留条内 x 坐标表（与 prefab 静态位置一致）供 TabStrip.setup 首绘。
    */
   tabs: {
     y: 158,
@@ -128,7 +130,7 @@ export default class LeaderboardDialog extends BaseDialog {
   private frame: LeaderboardFrame | null = null;
   /** 滚动列表的内容容器（renderRows 往里铺行） */
   private listContent: Node | null = null;
-  /** 页签条（TabBar.prefab 骨架，#1417） */
+  /** 页签条（prefab 锚点上的 TabStrip 组件，三颗静态页签已烘好） */
   private tabStrip: TabStrip | null = null;
   /** LeaderboardStore 订阅（打开期间有效） */
   private unsubscribe: (() => void) | null = null;
@@ -179,24 +181,24 @@ export default class LeaderboardDialog extends BaseDialog {
   }
 
   private createTabs() {
-    // 页签条骨架（#1417）：TabBar.prefab + TabItem.prefab，两态配色字号归 TabItem 单一来源
-    const prefab = TabStrip.getPrefab();
-    if (!prefab) {
-      throw new Error("TabBar.prefab 未注入：请确认 Game 场景 Game 组件的 tabStripPrefab 字段已绑定（#1417）");
+    const anchor = this.frame?.tabsAnchor;
+    if (!anchor) {
+      throw new Error("LeaderboardDialog: LeaderboardFrame.prefab 缺 tabsAnchor（prefab 被改坏了？）");
     }
-    if (!this.dialog) return;
-    const stripNode = instantiate(prefab);
-    stripNode.name = `${layout.name}_tabs`;
-    // 条根摆到布局 columns 的中点上（与 GrowthWardrobeDialog 同款），条内居中排布
-    const columns = layout.tabs.columns;
-    stripNode.setPosition((columns[0] + columns[columns.length - 1]) / 2, layout.tabs.y, 0);
-    this.tabStrip = stripNode.getComponent(TabStrip)!;
-    this.tabStrip.build<LeaderboardBoard>({ tabs: TABS, texts: layout.texts.tabs, namePrefix: layout.name, onSelect: (board) => this.select(board) });
-    this.dialog.addChild(stripNode);
-    // prefab 页签也是系统字体：注入默认字体（#1407 同款）
-    stripNode.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
-    // 打开时的首绘（#1417：否则页签要等第一次点击才有底色）
-    this.tabStrip.paint(this.tab);
+    this.tabStrip = anchor.getComponent(TabStrip);
+    if (!this.tabStrip) {
+      throw new Error("LeaderboardDialog: tabsAnchor 上缺 TabStrip 组件（prefab 被改坏了？）");
+    }
+    // setup 自带首绘；文案 / 几何与 prefab 静态画面一致，编辑器所见即运行时所见
+    this.tabStrip.setup<LeaderboardBoard>({
+      keys: TABS,
+      texts: layout.texts.tabs,
+      active: this.tab,
+      namePrefix: "leaderboard_dialog",
+      columns: layout.tabs.columns,
+      onSelect: (tab) => this.select(tab),
+      ...LEADERBOARD_TABS,
+    });
   }
 
   private select(board: LeaderboardBoard) {

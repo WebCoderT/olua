@@ -22,7 +22,7 @@ const {
   addNestedShell, prefabFileIds,
 } = require("./lib/prefab-builder.cjs");
 const { addCircle, addSpriteSlot } = require("./lib/lib-parts.cjs");
-const { addTabBar } = require("./lib/tab-bar-part.cjs");
+const { addTabsAnchor } = require("./lib/tab-bar-part.cjs");
 
 const T = TOKENS;
 const WHITE = T.text[1];
@@ -84,7 +84,7 @@ function buildInfoRows(b, parent, spec, thirdText) {
 function buildList(b, root, prefix, cardKind, withTabBar) {
   let tabBar = null;
   if (withTabBar) {
-    tabBar = addTabBar(b, root, {
+    tabBar = addTabsAnchor(b, root, {
       name: `${prefix}_list_tabs`,
       x: -304,
       y: 180,
@@ -92,6 +92,7 @@ function buildList(b, root, prefix, cardKind, withTabBar) {
       itemHeight: 24,
       gap: 6,
       fontSize: T.fontSize.f11,
+      texts: ["全部", "已获得"],
     });
   }
   const listWidth = 176;

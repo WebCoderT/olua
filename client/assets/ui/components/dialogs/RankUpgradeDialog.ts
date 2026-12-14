@@ -1,4 +1,4 @@
-import { Button, instantiate, isValid, Label, Layout, Node, ScrollView, Sprite, Vec2 } from "cc";
+import { instantiate, isValid, Label, Layout, Node, ScrollView, Sprite, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import { getRankLevel, nextRankUpgrade, rankLevels, rankAttributeLabels, rankMaxLevel } from "../../../configs/game-config";
@@ -136,9 +136,7 @@ export default class RankUpgradeDialog extends BaseDialog {
       throw new Error("[rank-upgrade] RankUpgradeDialog.prefab incomplete: card_sample 缺少 Card 组件");
     }
     cardView.applyData(config.level, config.label, granted ? getText("label_rank_active") : getText("label_rank_locked"), granted, selected);
-    // 点击反馈与输入接线；视觉样式（含按钮反馈）由 prefab 组件决定。
-    const button = card.addComponent(Button);
-    button.transition = Button.Transition.SCALE;
+    // 点击反馈与输入接线；卡片 Button（含 SCALE 反馈）烘在 prefab 的 card_sample 实例里。
     card.on(Node.EventType.TOUCH_END, onClick);
     SoundManager.bindClick(card);
     blockClickThrough(card);

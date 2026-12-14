@@ -23,7 +23,7 @@ const { ccclass, property } = _decorator;
 export const socialDialogPrefab = {
   name: "SocialDialog",
   nodes: {
-    // #1681：五颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    // #1681：五颗页签收成一条 `TabsAnchor` 静态页签条（文案 / 选中态走 `TabStrip`）
     tabBar: "social_dialog_tabs",
     pageGuild: "social_page_guild",
     pageFriends: "social_page_friends",
@@ -96,7 +96,7 @@ export default class SocialBody extends Component {
   public rowPrefab: Prefab | null = null;
 
   /**
-   * 页签条（`TabBar.prefab` 实例）
+   * 页签条（`TabsAnchor` 实例）
    *
    * 文案 / 选中态由 `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
    */

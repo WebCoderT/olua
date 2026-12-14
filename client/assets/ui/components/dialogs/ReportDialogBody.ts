@@ -24,7 +24,7 @@ export const reportDialogPrefab = {
     panel: "report_panel",
     title: "report_title",
     hint: "report_hint",
-    // #1681：四颗类别按钮收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`；
+    // #1681：四颗类别按钮收成一条 `TabsAnchor` 静态页签条（文案 / 选中态走 `TabStrip`；
     // 类别值与 `reportCategories` 一一对应，错位就是「界面上写外挂、提交的却是骚扰」）
     tabBar: "report_dialog_categories",
     reasonSlot: "report_reason_slot",
@@ -116,7 +116,7 @@ export default class ReportDialogBody extends Component {
   }
   /** 四个类别按钮（顺序 = `reportCategories`） */
   /**
-   * 类别页签条（`TabBar.prefab` 实例，#1681）
+   * 类别页签条（`TabsAnchor` 实例，#1681）
    *
    * 四颗类别从「一个 `TabItem` 数组」收成一条库 prefab：文案 / 选中态由
    * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
@@ -172,7 +172,7 @@ export default class ReportDialogBody extends Component {
       this.reasonSlot.addChild(reason);
       this.reasonBox = reason.getComponent(EditBox);
     }
-    // 类别页签（#1681）：一条 TabBar 实例，文案 / 选中 / 回调一次交全
+    // 类别页签（#1681）：一条 静态页签条，文案 / 选中 / 回调一次交全
     this.tabBar?.setup({
       keys: reportCategories,
       texts: reportTexts.categories,
