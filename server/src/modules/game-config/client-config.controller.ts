@@ -121,7 +121,7 @@ export class ClientConfigController {
     operationId: "gameConfig.equipAlign",
     summary: "装备外观几何（对齐工作台的产物）",
     description:
-      "管理端「装备对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1` / `role:1`。\n\n" +
+      "管理端「装备对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2` / `role:1`。\n\n" +
       "**列表里没有的 id = 用客户端配置里的值**，所以客户端是「按 id 对齐、缺省不动」，不是整份替换。\n\n" +
       "`outPositions` 是 8 个方向的外观位移（顺序见客户端 `configs/animation` 的 `directions`，y 向上为正）；" +
       "`outManual=true` 表示它是绝对位置，false / 缺省表示运行时按身体帧自动算、`outPositions` 只当微调（只对武器有意义）。\n\n" +
@@ -143,7 +143,7 @@ export class ClientConfigController {
     operationId: "gameConfig.equipInAlign",
     summary: "装备内观几何（内观对齐工作台的产物）",
     description:
-      "管理端「内观对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1`。\n\n" +
+      "管理端「内观对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2`。\n\n" +
       "**列表里没有的 id = 用客户端配置里的值**，客户端是「按 id 对齐、缺省不动」。\n\n" +
       "`inPosition` 是弹窗坐标系里的一个点（原点 = 弹窗中心，y 向上）；`inScaleX` / `inScaleY` 是两轴缩放；" +
       "`inManual=true` 表示武器的位置与缩放用这份绝对值，false / 缺省表示客户端仍按「当前衣服的内容 bbox」自动算" +

@@ -3,7 +3,7 @@
  * 把指定 prefab 里的裸 `cc.Label` 节点迁成 `TextLabel.prefab` 实例（#1676）
  *
  * 只用于**没有生成器**的 prefab 与「生成器已经跑不起来」的存量文件：
- * - 手建：NpcDialog / ChatBox / RoleInfoBar / MessageLog / ChatMessageRow / SmallMap /
+ * - 手建：NpcDialog / ChatBox / RoleInfoBar / ChatMessageRow / SmallMap /
  *   LeaderboardFrame / LeaderboardRow / WardrobeFrame / GrowthEntryButton / MapEntryButton
  * - 老生成器把输出路径写死在别的 worktree（跑不动）：Badge / Card / ListRow
  *

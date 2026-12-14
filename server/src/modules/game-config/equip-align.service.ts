@@ -73,7 +73,7 @@ export class EquipAlignService {
     if (!EQUIP_ALIGN_ID_PATTERN.test(id)) {
       throw new BizException(
         BizCode.PARAM_INVALID,
-        `对齐目标 id 形态不合法：${id}（应为 cloth:<基础件> / weapon:<基础件> / role:<1|2>）`,
+        `对齐目标 id 形态不合法：${id}（应为 cloth:<基础件> / weapon:<基础件> / fashion:<时装id> / role:<1|2>）`,
       );
     }
   }

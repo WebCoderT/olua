@@ -7,7 +7,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { T } from "../../../configs/tokens";
 import BaseDialog from "./dialog-kit";
 import FashionBody from "./FashionBody";
-import { FashionDataEntry } from "../../../configs/game-config";
+import { FashionDataEntry, formatGameAmount } from "../../../configs/game-config";
 import { clearChildren } from "../../utils/node/NodeTree";
 
 /**
@@ -59,8 +59,8 @@ const layout = {
   },
   /** 卡片上的状态文案（#596：未拥有的按获取渠道分流 —— 可购买的显示价格，其余置灰） */
   stateText: {
-    equipped: "已穿戴",
-    wearable: "点击穿上",
+    equipped: "已穿戴 · 脱下",
+    wearable: "穿戴",
     unsupported: "无外观",
     /** 未拥有但可购买（upgrade 渠道且 sellPrice > 0），{price} = 售价 */
     buyable: "{price} 绑定元宝",
@@ -218,7 +218,7 @@ export default class FashionDialog extends BaseDialog {
     let state: string;
     if (equipped) state = layout.stateText.equipped;
     else if (owned) state = layout.stateText.wearable;
-    else if (buyable) state = layout.stateText.buyable.replace("{price}", String(fashion.sellPrice ?? 0));
+    else if (buyable) state = layout.stateText.buyable.replace("{price}", formatGameAmount(fashion.sellPrice ?? 0));
     else if (fashion.out || fashion.in) state = layout.stateText.locked;
     else state = layout.stateText.unsupported;
     const stateColor = equipped ? card.activeBorder : buyable ? card.buyColor : card.stateColor;

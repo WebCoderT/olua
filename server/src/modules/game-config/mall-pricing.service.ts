@@ -4,6 +4,7 @@ import { BizException } from "../../common/errors/biz.exception";
 import { equipmentLevelOf, equipmentSlotOf, itemLabelOf, sellPriceOf } from "../../common/runtime-config-cache";
 import { DrugRepository } from "../../database/repositories/drug.repository";
 import { EquipmentRepository } from "../../database/repositories/equipment.repository";
+import { FashionRepository } from "../../database/repositories/fashion.repository";
 import { EquipmentVariantRepository } from "../../database/repositories/equipment-variant.repository";
 import { MallRepository } from "../../database/repositories/mall.repository";
 import {
@@ -21,6 +22,7 @@ import {
   MallLimitsDto,
   MallStockResetDto,
   MALL_CATEGORY_DRUG,
+  MALL_CATEGORY_FASHION,
   MALL_DAILY_LIMIT_MAX,
   MALL_PRICE_MIN,
   MALL_RECYCLE_RATIO_MAX,
@@ -38,14 +40,14 @@ import { todayResetDay } from "../../common/utils/daily-clock";
  */
 interface CatalogEntry {
   id: string;
-  /** equipment（装备变体）/ drug（药品） */
+  /** equipment（装备变体）/ drug（药品）/ fashion（时装） */
   kind: string;
   label: string;
-  /** resources 相对路径（装备取基础件图标，药品取 drugs.icon） */
+  /** resources 相对路径（装备取基础件图标，药品取 drugs.icon，时装取 fashions.icon） */
   icon: string;
-  /** 部位（药品空串） */
+  /** 部位（药品 / 时装空串） */
   slot: string;
-  /** 装备等级需求 / 药品等级 */
+  /** 装备等级需求 / 药品等级 / 时装恒 0 */
   level: number;
   /** 前缀序号（品质）—— 同一件装备 15 个变体同名，只有这两个序号能分辨；药品恒 0 */
   prefix: number;
@@ -78,6 +80,7 @@ export class MallPricingService {
     private readonly variants: EquipmentVariantRepository,
     private readonly equipments: EquipmentRepository,
     private readonly drugs: DrugRepository,
+    private readonly fashions: FashionRepository,
   ) {}
 
   //#region 分类
@@ -181,8 +184,11 @@ export class MallPricingService {
     const size = query.size ?? 20;
     const keyword = query.keyword?.trim() ?? "";
     const keywordLower = keyword ? keyword.toLowerCase() : "";
-    const inCategory = (entry: CatalogEntry) =>
-      !query.category || (query.category === MALL_CATEGORY_DRUG ? entry.kind === MALL_CATEGORY_DRUG : entry.slot === query.category);
+    const inCategory = (entry: CatalogEntry) => {
+      if (!query.category) return true;
+      if (query.category === MALL_CATEGORY_DRUG || query.category === MALL_CATEGORY_FASHION) return entry.kind === query.category;
+      return entry.slot === query.category;
+    };
 
     const catalog = this.catalogEntries();
     const levels = Array.from(
@@ -392,10 +398,10 @@ export class MallPricingService {
   }
 
   /**
-   * 目录校验（上架时用；目录 = 装备全量变体 + 药品，现查库）
+   * 目录校验（上架时用；目录 = 装备全量变体 + 药品 + 时装，现查库）
    *
-   * 装备先按 runtime cache 判存在（与结算同源），药品查 `drugs` 表 —— 两类物品的
-   * 「在不在目录里」是两张表，不能只留装备那条，否则药品永远上不了架。
+   * 装备先按 runtime cache 判存在（与结算同源），药品查 `drugs` 表，时装查 `fashions` 表 ——
+   * 三类物品的「在不在目录里」是三张表，不能只留装备那条，否则药品 / 时装永远上不了架。
    */
   private requireCatalogEntry(id: string): CatalogEntry {
     const equipLevel = equipmentLevelOf(id);
@@ -425,7 +431,20 @@ export class MallPricingService {
         suffix: 0,
       };
     }
-    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备与药品）`);
+    const fashion = this.fashions.findByKey(id);
+    if (fashion) {
+      return {
+        id,
+        kind: "fashion",
+        label: fashion.label,
+        icon: fashion.icon,
+        slot: "",
+        level: 0,
+        prefix: 0,
+        suffix: 0,
+      };
+    }
+    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 时装）`);
   }
 
   /** 上架行 + 目录 → 展示视图（孤儿行 label 退回 id，照实显示便于运营清理） */
@@ -475,10 +494,10 @@ export class MallPricingService {
   }
 
   /**
-   * 商城目录（= 全部装备变体 + 全部药品 + 名称 / 图标 / 部位 / 等级 / 前后缀序号），每次现查库
+   * 商城目录（= 全部装备变体 + 全部药品 + 全部时装 + 名称 / 图标 / 部位 / 等级 / 前后缀序号），每次现查库
    *
-   * 排序：装备在前（部位序 `equipment_slots.sort_order` → 等级 → id），药品在后（等级 → id）。
-   * 两类不能混着排 —— 药品没有部位，混排会让「武器」和「金创药」交替出现。
+   * 排序：装备在前（部位序 `equipment_slots.sort_order` → 等级 → id），药品在后（等级 → id），
+   * 时装最后（id 升序）。三类不能混着排 —— 药品与时装都没有部位，混排会让「武器」和「金创药」交替出现。
    */
   private catalogEntries(): CatalogEntry[] {
     const slotOrder = new Map(this.equipments.listSlots().map((row) => [row.key, Number(row.sort_order) || 0]));
@@ -512,7 +531,18 @@ export class MallPricingService {
       suffix: 0,
     }));
     drugs.sort((a, b) => a.level - b.level || (a.id < b.id ? -1 : 1));
-    return equipments.concat(drugs);
+    const fashions: CatalogEntry[] = this.fashions.list({ ...ALL }).map((row) => ({
+      id: row.id,
+      kind: "fashion",
+      label: row.label,
+      icon: row.icon,
+      slot: "",
+      level: 0,
+      prefix: 0,
+      suffix: 0,
+    }));
+    fashions.sort((a, b) => (a.id < b.id ? -1 : 1));
+    return equipments.concat(drugs, fashions);
   }
 
   /** 基础件的图标路径（上架响应里给一件装备时用；查不到返回空串，管理端显示占位图） */

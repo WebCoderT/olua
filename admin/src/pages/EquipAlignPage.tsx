@@ -8,6 +8,7 @@ import { frameNameOf, measureSolid } from "./equipAlign/atlas";
 import { loadAtlas, probeAtlas } from "./equipAlign/assets";
 import type { LibraryEquipment } from "./equipAlign/equipment-source";
 import { useLibraryEquipments } from "./equipAlign/equipment-source";
+import { useLibraryFashions } from "./equipAlign/fashion-source";
 import type { Geometry, ScreenRect, Vec2 } from "./equipAlign/model";
 import {
   adjustedDirections,
@@ -88,7 +89,7 @@ interface Catalog {
 
 const CATALOG = catalogJson as unknown as Catalog;
 
-type Kind = "role" | "cloth" | "weapon";
+type Kind = "role" | "cloth" | "weapon" | "fashion";
 
 /** 页面上的统一条目（三类合成一种，列表与画布不用各写一套） */
 interface WorkItem {
@@ -120,7 +121,7 @@ function roleItems(): WorkItem[] {
  * 默认 false 时「页面上看着对、游戏里不对」（客户端把同一份坐标当微调叠在自动算法上，#541）。
  * 想要「自动算法 + 微调」再在右栏把勾去掉。
  */
-function libraryItems(list: LibraryEquipment[], kind: "cloth" | "weapon"): WorkItem[] {
+function libraryItems(list: LibraryEquipment[], kind: "cloth" | "weapon" | "fashion"): WorkItem[] {
   return list
     .filter((item) => item.slot === kind)
     .map((item) => ({
@@ -143,7 +144,7 @@ const EMPTY_ITEM: WorkItem = {
   base: { outScale: 1, outPositions: normalizePositions([]), manual: false },
 };
 
-const KIND_LABELS: Record<Kind, string> = { role: "裸模", cloth: "衣服", weapon: "武器" };
+const KIND_LABELS: Record<Kind, string> = { role: "裸模", cloth: "衣服", weapon: "武器", fashion: "时装" };
 
 const DRAFT_KEY = "olua.equipAlign.drafts.v1";
 const PREFS_KEY = "olua.equipAlign.prefs.v1";
@@ -279,10 +280,16 @@ export function EquipAlignPage() {
    * 这里跟着变，不用再重新生成任何清单文件。
    */
   const library = useLibraryEquipments();
+  const fashions = useLibraryFashions();
   const roleList = useMemo(() => roleItems(), []);
   const allItems = useMemo(
-    () => [...roleList, ...libraryItems(library.items, "cloth"), ...libraryItems(library.items, "weapon")],
-    [roleList, library.items],
+    () => [
+      ...roleList,
+      ...libraryItems(library.items, "cloth"),
+      ...libraryItems(library.items, "weapon"),
+      ...libraryItems(fashions.items, "fashion"),
+    ],
+    [roleList, library.items, fashions.items],
   );
 
   /**
@@ -918,10 +925,19 @@ export function EquipAlignPage() {
         </div>
       ) : null}
 
-      {loadingSaved || library.loading ? (
+      {fashions.error ? (
+        <div className="flex items-start gap-3 rounded-xl border border-ember/40 bg-ember/10 px-4 py-3 text-xs text-ember-hi">
+          <span className="flex-1">{fashions.error}</span>
+          <button className="shrink-0 underline" onClick={fashions.reload}>
+            重试
+          </button>
+        </div>
+      ) : null}
+
+      {loadingSaved || library.loading || fashions.loading ? (
         <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2/40 px-4 py-2 text-xs text-ink-4">
           <Spinner className="h-3 w-3" />
-          {loadingSaved ? "正在读取服务端已保存的对齐…" : "正在读取装备清单…"}
+          {loadingSaved ? "正在读取服务端已保存的对齐…" : library.loading ? "正在读取装备清单…" : "正在读取时装清单…"}
         </div>
       ) : null}
 
@@ -962,7 +978,7 @@ export function EquipAlignPage() {
         <aside className="w-full shrink-0 xl:w-52">
           <Card>
             <div className="mb-2 flex gap-1">
-              {(["role", "cloth", "weapon"] as Kind[]).map((value) => (
+              {(["role", "cloth", "weapon", "fashion"] as Kind[]).map((value) => (
                 <button
                   key={value}
                   onClick={() => {
@@ -982,11 +998,13 @@ export function EquipAlignPage() {
             <div className="mt-2 max-h-[520px] overflow-auto">
               {items.length === 0 ? (
                 <p className="px-2 py-3 text-xs leading-relaxed text-ink-4">
-                  {library.loading
-                    ? "正在读取装备清单…"
+                  {library.loading || (kind === "fashion" && fashions.loading)
+                    ? "正在读取清单…"
                     : kind === "role"
                       ? "静态清单里没有裸模条目。"
-                      : `装备库里还没有${KIND_LABELS[kind]} —— 先去「装备管理」新建一件，回来就能调。`}
+                      : kind === "fashion"
+                        ? "时装库里还没有带素材的时装 —— 先去「时装配置」填上资源路径，回来就能调。"
+                        : `装备库里还没有${KIND_LABELS[kind]} —— 先去「装备管理」新建一件，回来就能调。`}
                 </p>
               ) : null}
               {visibleItems.map((item) => {

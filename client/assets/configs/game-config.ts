@@ -2186,6 +2186,20 @@ export interface FashionDataEntry {
   sellPrice?: number;
   /** 获得渠道（upgrade = 可购买 / grant = 运营发放 / unavailable = 未开放；#596） */
   acquireChannel: string;
+  /**
+   * 外观对齐几何（人眼调参类，不进快照；#2088）
+   *
+   * 缺省 = 沿用「该性别默认身体」的 8 向几何；只有工作台保存过这一套才写进来。
+   * 与装备的 `outScale/outPositions/outManual` 同语义，工作台 id 前缀为 `fashion:`。
+   */
+  outScale?: number;
+  outPositions?: Vec2[];
+  outManual?: boolean;
+  /** 内观对齐几何（弹窗圆盘上的位置与两轴缩放；缺省 = 画布中心 / 不缩放） */
+  inScaleX?: number;
+  inScaleY?: number;
+  inPosition?: Vec2;
+  inManual?: boolean;
   /** 战斗属性加成（缺省全 0） */
   attributes?: {
     maxHp?: number;
@@ -2245,8 +2259,15 @@ function toRange(range: FashionRangeLike | undefined): [number, number] {
  */
 export function applyFashionData(rows: FashionSeedLike[]): void {
   fashionData.length = 0;
-  for (const row of rows) {
-    if (!row || typeof row.id !== "string" || !row.id) continue;
+  const ordered = (rows ?? [])
+    .filter((row): row is FashionSeedLike => Boolean(row && typeof row.id === "string" && row.id))
+    .slice()
+    .sort((a, b) => {
+      const byPrice = (Number(a.sellPrice) || 0) - (Number(b.sellPrice) || 0);
+      if (byPrice !== 0) return byPrice;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+  for (const row of ordered) {
     const source = row.attributes ?? {};
     fashionData.push({
       id: row.id,
@@ -2564,6 +2585,19 @@ export function isMallGoodListed(id: string): boolean {
 /** 某件商品属于哪个分类（未上架返回 null） */
 export function mallGoodCategoryOf(id: string): string | null {
   return mallGoods.get(id)?.categoryId ?? null;
+}
+
+/**
+ * 大额数字的可读格式（#2088）：上万写成 `w`，例如 10000 → `1w`、10000000 → `1000w`。
+ *
+ * 只用于展示，绝不能拿格式化后的字符串去算钱；小数最多两位且去掉尾随 0
+ * （12345 → `1.23w`、15000 → `1.5w`），不到一万的原样输出整数。
+ */
+export function formatGameAmount(value: number): string {
+  const amount = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+  if (amount < 10000) return String(amount);
+  const folded = Number((amount / 10000).toFixed(2));
+  return `${String(folded)}w`;
 }
 
 /**

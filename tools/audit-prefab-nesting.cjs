@@ -9,7 +9,7 @@
  *
  * `node.prefab` 就是**根节点 `_prefab` 指向的那份 PrefabInfo**。列表写到别的 PrefabInfo 上，
  * 引擎当「这份 prefab 没有嵌套实例」，`instantiate()` 之后占位节点只剩 `_name/_parent/_prefab`：
- * `getComponent(Label)` 全是 null —— HUD 文字整片消失、`MessageLog.render()` 直接抛异常打断
+ * `getComponent(Label)` 全是 null —— HUD 文字整片消失、取 Label 的组件直接抛异常打断
  * `Game.start`（#1686 的现网表现）。
  *
  * 为什么单测没抓到：断言写的是 `some(o => o.nestedPrefabInstanceRoots.length === n)`，

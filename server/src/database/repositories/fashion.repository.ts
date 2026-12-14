@@ -109,12 +109,12 @@ export class FashionRepository {
     return this.db.get<FashionRow>("SELECT * FROM fashions WHERE id = ?", [id]);
   }
 
-  /** 分页检索（默认按 id 升序 —— 配置文件声明顺序，即素材编号顺序） */
+  /** 分页检索（默认按价格升序，同价按 id 升序，保证列表稳定） */
   list(options: FashionListOptions): FashionRow[] {
     const { clause, params } = this.where(options);
     return this.db.all<FashionRow>(
       `SELECT * FROM fashions ${clause}
-       ORDER BY ${resolveSort(FASHION_SORT, options.sort, options.order)}
+       ORDER BY ${resolveSort(FASHION_SORT, options.sort, options.order)}, ${FASHION_SORT.columns.id} ASC
        LIMIT ? OFFSET ?`,
       [...params, options.size, (options.page - 1) * options.size],
     );

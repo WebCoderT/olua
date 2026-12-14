@@ -1,4 +1,4 @@
-import { instantiate, isValid, Label, Size } from "cc";
+import { instantiate, isValid, Label, Node, Size } from "cc";
 import TabStrip from "./TabStrip";
 import LotteryFrame from "./LotteryFrame";
 import LotteryItemCell from "./LotteryItemCell";
@@ -8,7 +8,6 @@ import { getGoodDisplayName } from "../../core/storage/shared";
 import LotteryService from "../../core/storage/lottery-service";
 import RoleCache from "../../core/storage/role-cache";
 import { updateRoleUi } from "../../core/storage/ui-bridge";
-import { clearChildren } from "../../utils/node/NodeTree";
 import UiHelper from "../../helpers/UiHelper";
 import type { LotteryPoolView } from "../../utils/net/ApiModels";
 import BaseDialog from "./dialog-kit";
@@ -54,6 +53,12 @@ const LOTTERY_TABS = { itemWidth: 120, itemHeight: 28, fontSize: 12, gap: 8 };
  * 实例由使用方（BottomBar）创建持有，不导出全局单例。
  */
 export default class LotteryDialog extends BaseDialog {
+  /**
+   * 关闭只隐藏：骨架 / 页签条 / 一页格子都留着，重开只重拉奖池数据。
+   * 场景切换把 UI 层销毁后 openFrame 仍会全量重建。
+   */
+  protected retainDialogOnClose = true;
+
   /** 静态骨架（prefab 未注入 = 场景配置错误，抛错暴露，LeaderboardFrame 同款） */
   private frame: LotteryFrame | null = null;
   /** 页签条（TabBar.prefab 骨架，#1417） */
@@ -64,28 +69,40 @@ export default class LotteryDialog extends BaseDialog {
   private activePoolId = 0;
   /** 当前页（#2031 分页：切池重置到第一页；页码夹进 [0, pageCount-1]） */
   private page = 0;
+  /** 奖品格子池：一次建满 pageSize，切池 / 翻页只填数据不重建 */
+  private cells: Node[] = [];
+  /** 打开次数：异步奖池回执只认最后一次打开 */
+  private refreshSeq = 0;
   /** 开奖请求在途标记（防连点：一次开奖是「占位 + 扣钱 + 落库」事务，重复点击只多弹一次失败） */
   private drawing = false;
 
   /** 打开弹窗（重复点即关闭） */
   open() {
-    this.openFrame(LOTTERY_FRAME, () => this.build());
+    this.openFrame(LOTTERY_FRAME, () => this.build(), () => this.reopen());
   }
 
-  /** 关闭弹窗：清引用（销毁在 BaseDialog.close） */
+  /** 复用缓存弹窗：重拉奖池，格子只填数据 */
+  private reopen() {
+    this.refreshSeq += 1;
+    this.drawing = false;
+    this.page = 0;
+    this.render();
+    void this.loadPools(this.refreshSeq);
+  }
+
+  /** 关闭弹窗：只清在途标记；节点与格子池留给下次重开 */
   protected onClose() {
-    this.frame = null;
-    this.tabStrip = null;
-    this.pools = [];
-    this.activePoolId = 0;
     this.drawing = false;
   }
 
+  /** 弹窗节点已失效（场景切换）时清引用，下次打开按全量重建走 */
   protected reset() {
     this.frame = null;
     this.tabStrip = null;
     this.pools = [];
     this.activePoolId = 0;
+    this.page = 0;
+    this.cells = [];
     this.drawing = false;
   }
 
@@ -126,13 +143,14 @@ export default class LotteryDialog extends BaseDialog {
     // 数据没到前先按空态收干净（#1988：打开瞬间就是「暂无可用奖池」，不闪默认骨架）
     this.render();
     // 奖池异步拉（不阻塞打开；拉到才铺页签与列表，失败 = 空态提示）
-    void this.loadPools();
+    this.refreshSeq += 1;
+    void this.loadPools(this.refreshSeq);
   }
 
   /** 拉一次奖池（失败保持空态提示，不给假数据） */
-  private async loadPools() {
+  private async loadPools(seq = this.refreshSeq) {
     const info = await LotteryService.loadLottery();
-    if (!this.frame || !isValid(this.frame.node)) return;
+    if (seq !== this.refreshSeq || !this.frame || !isValid(this.frame.node)) return;
     this.pools = info?.pools ?? [];
     this.activePoolId = this.pools[0]?.id ?? 0;
     if (this.pools.length > 0) {
@@ -201,20 +219,32 @@ export default class LotteryDialog extends BaseDialog {
   }
 
   /**
-   * 网格：当前池的奖品按页陈列（#2031 分页，每页 20 条整批重建）。
-   * 概率（chancePct）是服务端按**全量条目**算好的，分页只切展示范围、不改概率口径；
-   * 抽取走独立请求读全量，同样不受分页影响。单页不超过一页时照常陈列全部。
+   * 网格：当前池的奖品按页陈列（#2031 分页，每页 20 条）。
+   *
+   * 格子池一次建满，切池 / 翻页只换数据与显隐，不再 clearChildren + instantiate ——
+   * 与商城卡片、背包静态格同一口径：结构一次成型，运行时只填数据。
+   * 概率（chancePct）仍是服务端按全量条目算好的，分页不改口径。
    */
   private renderCells() {
     const content = this.frame?.content;
     if (!content || !isValid(content)) return;
-    clearChildren(content);
     const items = this.poolOf(this.activePoolId)?.items ?? [];
     const pageCount = Math.max(1, Math.ceil(items.length / LOTTERY_FRAME.pageSize));
     this.page = Math.min(Math.max(this.page, 0), pageCount - 1);
     const start = this.page * LOTTERY_FRAME.pageSize;
-    items.slice(start, start + LOTTERY_FRAME.pageSize).forEach((item) => {
-      content.addChild(this.createCell(item.goodId, item.count, item.chancePct));
+    const pageItems = items.slice(start, start + LOTTERY_FRAME.pageSize);
+
+    while (this.cells.length < LOTTERY_FRAME.pageSize) {
+      const node = this.buildCell();
+      this.cells.push(node);
+      content.addChild(node);
+    }
+    this.cells.forEach((node, index) => {
+      if (!isValid(node)) return;
+      const item = pageItems[index];
+      node.active = Boolean(item);
+      if (!item) return;
+      this.applyCell(node, item.goodId, item.count, item.chancePct);
     });
     this.renderPager(items.length, pageCount);
   }
@@ -236,23 +266,34 @@ export default class LotteryDialog extends BaseDialog {
     this.renderCells();
   }
 
-  /** 一格奖品 / 结果：instantiate LotteryItemCell.prefab + 只填数据（样式归 prefab） */
-  private createCell(goodId: string, count: number, chancePct: number | null) {
+  /** 建一个空格子：prefab 只 instantiate 到池上限，之后按槽位复用 */
+  private buildCell() {
     const prefab = this.frame?.cellPrefab;
     if (!prefab) {
       throw new Error("LotteryItemCell.prefab 未注入：LotteryFrame.cellPrefab 字段未绑定（#1818）");
     }
     const node = instantiate(prefab);
-    node.name = `lottery_cell_${goodId}`;
+    node.name = `lottery_cell_slot_${this.cells.length}`;
+    return node;
+  }
+
+  /** 复用格子：数据签名没变就一笔不写，变了才写图标 / 名称 / 件数 / 概率 */
+  private applyCell(node: Node, goodId: string, count: number, chancePct: number | null) {
+    const cell = node.getComponent(LotteryItemCell);
+    if (!cell) throw new Error("LotteryItemCell.prefab 缺 LotteryItemCell 组件（#1818）");
+    const signature = `${goodId}\u0001${count}\u0001${chancePct ?? ""}`;
+    const slot = node as Node & { __lotterySignature?: string };
+    if (slot.__lotterySignature === signature) return;
+    slot.__lotterySignature = signature;
+
     const good = getItem(goodId);
     const chanceText = chancePct === null ? "" : getText("lottery_chance", { pct: chancePct });
-    node.getComponent(LotteryItemCell)!.apply(
+    cell.apply(
       good?.icon ?? "",
       good ? getGoodDisplayName(good) : goodId,
       getText("lottery_count_suffix", { count }),
       chanceText,
     );
-    return node;
   }
 
   /** 页脚：今日次数（左）+ 抽奖/返回键切换；今日次数用满时抽奖键置灰（服务端数据，仍是权威校验） */

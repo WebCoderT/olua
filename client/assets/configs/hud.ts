@@ -185,18 +185,6 @@ export const chatMessageRowPrefab = {
 };
 
 /**
- * 消息记录 prefab 的运行时契约（#1361 建 / #2160 版式简化）
- *
- * 稿上只剩「根 + 行容器」两层：底板 / 标题 / 计数 / 容量条 / 收起钮 / 底部注释已从 prefab 删掉，
- * 代码也不再补建。代码只往 `rows` 里按条数重建文字行，容器宽高从该节点的 UITransform 取。
- */
-export const messageLogPrefab = {
-  nodes: {
-    rows: "RowsAnchor",
-  },
-};
-
-/**
  * 公告跑马灯 prefab 的运行时契约（#1955，口径同 #1359：prefab 为准，代码只写文字/滚动）
  *
  * 满宽横条贴在界面上方（1920×52，锚点顶中 (0.5,1)，挂在屏幕中心正上方 y=+540）。

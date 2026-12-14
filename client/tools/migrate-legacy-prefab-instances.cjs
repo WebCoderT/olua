@@ -3,7 +3,7 @@
  * 无生成器老 prefab 的「内联可见节点 → 库件实例」就地迁移（#1795 收尾）
  *
  * 这 4 份是早期在编辑器里手建的，没有 `gen-*-prefab.cjs` 可改：
- * `NpcDialog` / `MessageLog` / `RoleInfoBar` / `SmallMap`。
+ * `NpcDialog` / `RoleInfoBar` / `SmallMap`。
  *
  * `DialogFrame` / `WardrobeFrame` **刻意不在这里**：它们的标题 / 眉题 / 关闭键既是
  * createDialog 的运行时接线点，又是 #1717 `addNestedShell` 按 `Title|cc.Label` 三段
@@ -78,7 +78,6 @@ const SPECS = {
     "Dot1", "Dot2", "Dot3", "Dot4", "Dot5", "Dot6",
     "NextButton", "SubmitButton", "AcceptButton",
   ],
-  "ui/prefabs/hud/MessageLog.prefab": ["FootRule"],
   "ui/prefabs/hud/RoleInfoBar.prefab": [
     "Background", "AvatarFrame", "Avatar", "CurrencyIcon", "CombatDivider", "StatusDot",
   ],

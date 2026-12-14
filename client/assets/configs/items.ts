@@ -1,5 +1,5 @@
 import { BagCell, BagCellPos, BagOrigin, DrugEffect, Equipment, EQUIPMENT_TYPE, GOOD_TYPE, Goods, isEquipment, MoneyCurrency, WornItem } from "../types/good";
-import { drugs, levelScrolls, moneyItems, redPackets, returnStones } from "./game-config";
+import { drugs, fashionData, levelScrolls, moneyItems, redPackets, returnStones } from "./game-config";
 import { equipmentCombatValue, equipmentSlotOrder, getAllEquipmentVariants, getMallGoods, getRecyclePrice } from "./equipments";
 import { materials } from "./game-config";
 import { bagCol, bagRow } from "./role";
@@ -63,15 +63,20 @@ export function rebuildItemIndex(): void {
 }
 
 /**
- * 商城可售清单（#763）：装备 + 药品，按**陈列顺序**返回
+ * 商城可售清单（#763 / #2088）：装备 + 药品 + 时装，按**陈列顺序**返回
  *
  * · 装备在前：部位序 → 等级 → 前缀 → 后缀（`getMallGoods` 排好的）；
- * · 药品在后：等级 → id。
+ * · 药品在后：等级 → id；
+ * · 时装最后：id 升序。
  *
- * **不混排**：药品没有部位，混排会让「武器」和「金创药」交替出现，找东西全靠翻页。
+ * **不混排**：药品与时装没有部位，混排会让「武器」和「金创药」交替出现，找东西全靠翻页。
  * 合并放在本文件而不是 `configs/equipments`：装备与药品在这里都已经 import
  * （`rebuildItemIndex` 同源），而 equipments 里再 import `drugs` 会多一条
  * equipments → game-config 的边（那里的注释写着成环风险）。
+ *
+ * 时装不是背包物品（买进 `fashionsOwned`，不进背包），这里包装成 `Material` 形状
+ * 只是为了满足 `Goods` 类型、复用商城卡片 / 详情弹窗的通用分支 —— 仅供商城陈列，
+ * 不能拿去走背包 / 使用 / 掉落逻辑。数据全来自 `game-config` 的时装快照。
  *
  * 调用方（`ui/components/dialogs/MallDialog`）再按服务端上架清单过滤一次。
  */
@@ -87,7 +92,37 @@ export function getSellableGoods(): Goods[] {
       return left < right ? -1 : left > right ? 1 : 0;
     })
     .forEach((drug) => result.push(drug));
+  fashionData
+    .slice()
+    .sort((a, b) => {
+      const byPrice = (a.sellPrice ?? 0) - (b.sellPrice ?? 0);
+      if (byPrice !== 0) return byPrice;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    })
+    .forEach((fashion) =>
+      result.push({
+        id: fashion.id,
+        type: GOOD_TYPE.MATERIAL,
+        label: fashion.label,
+        level: 0,
+        description: fashion.description,
+        icon: fashion.icon,
+        sellPirce: fashion.sellPrice ?? 0,
+        mallFashion: true,
+      } as Goods),
+    );
   return result;
+}
+
+/**
+ * 商城卡片里这件商品是不是时装（#2088）
+ *
+ * `getSellableGoods` 把时装包装成 Material 形状复用卡片 / 详情弹窗的通用分支，
+ * 靠这个标记把类别行从「药品」改成「时装」。标记只在商城陈列链路里读，别拿去
+ * 判背包 / 使用 / 掉落逻辑。
+ */
+export function isMallFashion(good: Goods): boolean {
+  return (good as Goods & { mallFashion?: boolean }).mallFashion === true;
 }
 
 /**

@@ -56,12 +56,12 @@ export class AdminEquipAlignController {
       "- `outManual` 只对武器有意义：true = `outPositions` 是绝对位置，false = 运行时自动算。\n\n" +
       "**只有外观**：内观（角色弹窗里转盘上的位置）是客户端运行时按身体内容 bbox 现算的，" +
       "没有可以手调的常量，所以这里没有对应字段。\n\n" +
-      "`id` 只校验形态（`cloth:<基础件>` / `weapon:<基础件>` / `role:<1|2>`），**不校验存在性** —— " +
+      "`id` 只校验形态（`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>` / `role:<1|2>`），**不校验存在性** —— " +
       "装备清单在客户端配置里，服务端硬编一份会漂移，而且会让「新增一件衣服得先发服务端」成为发布依赖。\n\n" +
       "同 id 重复保存是幂等的（UPSERT），不会报 409。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "对齐目标：`cloth:cloth_1` / `weapon:weapon_1` / `role:1`" })
+  @ApiParam({ name: "id", description: "对齐目标：`cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2` / `role:1`" })
   @ApiDataResponse(EquipAlignDto, { description: "保存后的对齐几何" })
   save(@Param("id") id: string, @Body() dto: SaveEquipAlignDto, @CurrentUser() actor: AuthenticatedUser): EquipAlignDto {
     return this.equipAlignService.save(id, dto, actor);
@@ -78,7 +78,7 @@ export class AdminEquipAlignController {
       "工作台上「还原本件」连点两次不该第二次报错。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "对齐目标：`cloth:cloth_1` / `weapon:weapon_1` / `role:1`" })
+  @ApiParam({ name: "id", description: "对齐目标：`cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2` / `role:1`" })
   @ApiVoidResponse("已重置（无返回体）")
   reset(@Param("id") id: string): void {
     this.equipAlignService.remove(id);

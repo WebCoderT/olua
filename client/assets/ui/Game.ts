@@ -13,7 +13,6 @@ import ActivityStrip from "./components/hud/ActivityStrip";
 import MapEntryRail from "./components/hud/MapEntryRail";
 import AnnouncementMarquee from "./components/hud/AnnouncementMarquee";
 import QuestTracker from "./components/hud/QuestTracker";
-import MessageLog from "./components/hud/MessageLog";
 import RoleDisplay from "./components/role/RoleDisplay";
 import ScreenClickInput from "./components/input/ScreenClickInput";
 import CursorInput from "./components/input/CursorInput";
@@ -88,8 +87,6 @@ import ChatStore from "./core/ChatStore";
 import ChatBubbles from "./core/ChatBubbles";
 import QuestStore from "./core/QuestStore";
 import QuestNpcMarks from "./core/QuestNpcMarks";
-import MessageLogStore from "./core/MessageLogStore";
-import RoleDeltaLog from "./core/storage/role-delta-log";
 import MonsterAI from "./core/MonsterAI";
 import AutoBattle from "./core/AutoBattle";
 import { isAltPressed } from "./utils/input/ModifierKeys";
@@ -182,10 +179,6 @@ export class Game extends Component {
   /** 底部栏（#1361 底衬锚点 + 七个子组件挂点；#1829 起实例住在 Game.scene） */
   @property({ type: Node })
   bottomBarNode: Node | null = null;
-
-  /** 消息记录（#1361 右下角面板与标题/底部注释；#1829 起实例住在 Game.scene） */
-  @property({ type: Node })
-  messageLogNode: Node | null = null;
 
   /**
    * 公告跑马灯（#1955 顶部满宽横条；实例住 Game.scene，默认隐藏）
@@ -582,8 +575,6 @@ export class Game extends Component {
   private mapEntryRail: MapEntryRail | null = null;
   /** 任务追踪栏（左侧常驻，进行中的任务与进度；点一下开任务面板） */
   private questTracker: QuestTracker | null = null;
-  /** 消息记录（#1224：右下角常驻的系统消息流水，数据在 MessageLogStore） */
-  private messageLog: MessageLog | null = null;
   /** 公告跑马灯（#1955：顶部满宽；收到播放帧滚一遍，客户端零存储） */
   private announcementMarquee: AnnouncementMarquee | null = null;
   /** 死亡遮罩弹窗（进入死亡流程时创建、复活后销毁） */
@@ -693,7 +684,7 @@ export class Game extends Component {
     // HUD 固定件（#1632 批 3）：怪物信息面板 / 选中光圈（状态图标条 #1760 起直接住 RoleInfoBar）
     MonsterInfoPanel.setPrefab(this.monsterInfoPanelPrefab);
     MonsterSelectIndicator.setPrefab(this.monsterSelectIndicatorPrefab);
-    // 任务追踪栏 / 消息记录 / 底栏 / 信息栏 / 小地图（#1829）：prefab 实例住场景，
+    // 任务追踪栏 / 底栏 / 信息栏 / 小地图（#1829）：prefab 实例住场景，
     // 构造时收场景节点（不再走 setPrefab 静态注入 + instantiate）
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
@@ -891,8 +882,6 @@ export class Game extends Component {
       SceneManager.loadScene("Game");
       return;
     }
-    // 连接日志进右下角消息记录（#1326）：销毁时先摘出口再 stop（防销毁后写入）
-    RealtimeClient.logSink = (text) => MessageLogStore.push("system", text);
     RealtimeClient.start();
     // 音效（#683）：建常驻节点（跨场景不销毁，见 core/SoundManager）。配置已在上面那份快照里落库，
     // 所以这里不拉任何东西 —— 之后每次 `SoundManager.play(key)` 都只是查表 + 播放。
@@ -966,15 +955,6 @@ export class Game extends Component {
     /** 活动入口条（#1958：小地图上方一行，独立 HUD 实例；第一砖开抽奖、锁定砖弹提示） */
     this.activityStrip = new ActivityStrip(this.actStripNode!);
     LayerManager.addToUILayer(this.activityStrip);
-    /**
-     * 消息记录（#1224：右下角常驻，稿 04-hud `.mlog`）
-     *
-     * 只收系统消息（系统提示 / 获得 / 战斗 / 任务），聊天对话在左下聊天窗；
-     * 数据纯内存（`MessageLogStore`，不落存档、不发请求），离开游戏场景即清空 ——
-     * 「重新上线就清空」由 `onDestroy` 里的 dispose + clear 保证。
-     */
-    this.messageLog = new MessageLog(this.messageLogNode!);
-    LayerManager.addToUILayer(this.messageLog);
     // 公告跑马灯（#1955）：顶部满宽常驻实例，默认隐藏；收到播放帧才滚一遍，客户端零存储。
     // 首帧可能在实例创建前到达（sink 已先接好）——那种帧被可选链丢弃，属正常（重连也不补播）。
     this.announcementMarquee = new AnnouncementMarquee(this.announcementMarqueeNode!);
@@ -1173,11 +1153,6 @@ export class Game extends Component {
     QuestNpcMarks.reset();
     // 通用 NPC 对话条（#1337）：键盘监听是全局的，换场景/换角色前必须摘掉
     NpcDialog.clear();
-    // 消息记录（#1224）：流水不跨会话（重新上线即空仓）。
-    // 先退订再清仓（#1188 口径）：clear 会 emit，面板已随场景销毁，回调里摸字段就是 null.xxx
-    this.messageLog?.dispose();
-    this.messageLog = null;
-    MessageLogStore.clear();
     // 公告跑马灯（#1955）：停掉在途 tween（节点随 UI 层一起销毁）；不写任何存储，无状态可清
     this.announcementMarquee?.dispose();
     this.announcementMarquee = null;
@@ -1185,12 +1160,7 @@ export class Game extends Component {
     this.activityStrip = null;
     // 功能入口条（#2160）：同理，弹窗与红点都跟着节点走，无外部订阅要退
     this.mapEntryRail = null;
-    // 角色差分基线一并丢掉（#1229）：下一局第一次对比只建基线，
-    // 否则换角色进来会拿前一个角色的数据比出一串「获得 / 消耗」
-    RoleDeltaLog.reset();
     RealtimeClient.onStatusChange = null;
-    // 日志出口先摘（#1326）：stop / 销毁期产生的连接日志不应再落进刚清空的消息记录
-    RealtimeClient.logSink = null;
     RealtimeClient.stop();
     // 窗口尺寸监听挂在 screen 单例上（不随节点销毁），必须显式取消
     this.offWindowResize?.();

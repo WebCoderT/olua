@@ -615,24 +615,6 @@
       "reason": "HOVER_TIP 模块层常量（#1861 内联）：悬停提示是随鼠标动态创建/销毁的无 prefab 载体节点，唯一的读者是 HoverTipBody 自己；抽进 configs 只会变成「单读者多一份要同步的地方」（#1913）。"
     },
     {
-      "file": "ui/components/hud/MessageLog.ts",
-      "rule": "tunable",
-      "match": "bar: { height: 3, radius: 2, bg: T.surface.sunken, fill: T.gold[3], full: T.ember[3], gap: 8 },",
-      "reason": "MessageLog.LAYOUT.head.bar：容量条是运行时按占比重画的 Graphics 动态零件（无 prefab 载体，#1861 内联），单读者；颜色已全部走 token（#1913）。"
-    },
-    {
-      "file": "ui/components/hud/MessageLog.ts",
-      "rule": "tunable",
-      "match": "paddingX: 12,",
-      "reason": "MessageLog.LAYOUT 的行区/底注左右留白：动态消息行是运行时生成（无 prefab 载体，#1861 内联），单读者常量（#1913）。"
-    },
-    {
-      "file": "ui/components/hud/MessageLog.ts",
-      "rule": "tunable",
-      "match": "gap: 6,",
-      "reason": "MessageLog.LAYOUT.rows.gap：行内「时间/标签/正文」的间距，动态行运行时生成（无 prefab 载体），单读者常量（#1913）。"
-    },
-    {
       "file": "ui/components/hud/SmallMap.ts",
       "rule": "tunable",
       "match": "const RAIL_GRID = { columns: 5, buttonSize: new Size(58, 24), gap: 3 };",

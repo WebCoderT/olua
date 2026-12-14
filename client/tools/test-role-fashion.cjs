@@ -36,6 +36,8 @@ const layoutSource = fs.readFileSync(path.join(root, "assets/ui/components/dialo
 const apiSource = fs.readFileSync(path.join(root, "assets/ui/utils/net/Api.ts"), "utf8");
 const channelSource = fs.readFileSync(path.join(root, "assets/ui/utils/net/CombatChannel.ts"), "utf8");
 const configSource = fs.readFileSync(path.join(root, "assets/configs/game-config.ts"), "utf8");
+const appearanceSource = fs.readFileSync(path.join(root, "assets/ui/components/role/RoleAppearance.ts"), "utf8");
+const inShowSource = fs.readFileSync(path.join(root, "assets/ui/components/panel/RoleInShowView.ts"), "utf8");
 
 console.log("— 购买 / 穿脱走服务端（StorageManager）—");
 check(/RoleApi\.fashionBuy\(role\.id/.test(storageSource), "buyFashion 调用 RoleApi.fashionBuy（扣费与清单在服务端）");
@@ -49,6 +51,15 @@ check(/stateText\.buyable/.test(dialogSource) && /\{price\}/.test(layoutSource),
 check(/stateText\.locked/.test(dialogSource) && /lockedTint/.test(layoutSource), "未开放卡片置灰（lockedTint / locked 文案）");
 check(/StorageManager\.buyFashion\(fashion\.id\)/.test(dialogSource), "点卡片购买接到 StorageManager.buyFashion");
 check(/ok && this\.refresh\(\)/.test(dialogSource.replace(/\s+/g, " ")), "购买 / 穿脱成功后才整批刷新（失败不动卡片）");
+check(/stateText\.wearable.*穿戴|wearable:\s*"穿戴"/.test(dialogSource), "已拥有的卡片显示「穿戴」入口");
+check(/stateText\.equipped.*脱下|equipped:\s*"已穿戴 · 脱下"/.test(dialogSource), "已穿戴的卡片显示「脱下」入口");
+check(/StorageManager\.wearFashion\(fashion\.id\)/.test(dialogSource) && /StorageManager\.unwearFashion\(\)/.test(dialogSource), "卡片点击分别接穿 / 脱服务端接口");
+
+console.log("— 时装覆盖原始外观（地图与角色信息弹窗一致）—");
+check(/fashion\?\.outPositions \? fashion :/.test(appearanceSource), "外观穿时装优先用工作台保存过的几何，没调过才回落默认身体");
+check(/source\.fashionCloth \? "" : \(weapon\?\.out \?\? ""\)/.test(appearanceSource), "外观穿时装时武器帧目录清空（原武器整节点隐藏）");
+check(/role\.fashionCloth \|\| !weapon/.test(inShowSource), "内观穿时装时移除原武器节点");
+check(/inPosition: fashion\?\.inPosition/.test(inShowSource), "内观穿时装用工作台保存过的几何（没调过则画布中心/不缩放），不继承原衣服");
 
 console.log("— 帧云同步（roleUpdate 带回时装）—");
 check(/fashionCloth\?:/.test(channelSource) && /fashionsOwned\?:/.test(channelSource), "RoleAuthorityUpdate 带时装字段");
@@ -58,6 +69,15 @@ check(/fashionChanged\) this\.applyFashionChange\(role\)/.test(storageSource), "
 console.log("— 渠道进配置（game-config）—");
 check(/acquireChannel: string/.test(configSource) && /FashionSeedLike/.test(configSource), "FashionDataEntry 带 acquireChannel（快照整表重建）");
 check(/fashionBuy: \(id: string/.test(apiSource) && /fashionWear: \(id: string/.test(apiSource), "RoleApi.fashionBuy / fashionWear 已由 gen-api 生成");
+
+console.log("— 衣柜按价格升序 —");
+const applyAt = configSource.indexOf("export function applyFashionData");
+const applyFashion = configSource.slice(applyAt, configSource.indexOf("//#region 读取", applyAt));
+check(
+  applyFashion.includes("const byPrice = (Number(a.sellPrice) || 0) - (Number(b.sellPrice) || 0)"),
+  "快照重建时装时按价格升序",
+);
+check(applyFashion.includes("for (const row of ordered)"), "排序后才推入 fashionData（保持同一数组引用）");
 
 console.log("");
 if (failures.length === 0) {

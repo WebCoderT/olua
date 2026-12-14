@@ -81,7 +81,6 @@ try {
     ["SocialStore", "static clear(): void {"],
     ["PartyStore", "static clear(): void {"],
     ["GuideStore", "static reset(): void {"],
-    ["MessageLogStore", "static clear(): void {"],
   ];
   for (const [name, signature] of stores) {
     check(`${name} 清仓清 listeners 且不再通知`, storeOk(read(`assets/ui/core/${name}.ts`), signature));

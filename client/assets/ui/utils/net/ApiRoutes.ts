@@ -90,13 +90,13 @@ export const ApiRoutes = {
     /**
      * 装备外观几何（对齐工作台的产物）（GET /game-config/equip-align）
      *
-     * 管理端「装备对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1` / `role:1`。
+     * 管理端「装备对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2` / `role:1`。
      */
     equipAlign: "/game-config/equip-align",
     /**
      * 装备内观几何（内观对齐工作台的产物）（GET /game-config/equip-in-align）
      *
-     * 管理端「内观对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1`。
+     * 管理端「内观对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2`。
      */
     equipInAlign: "/game-config/equip-in-align",
     /**

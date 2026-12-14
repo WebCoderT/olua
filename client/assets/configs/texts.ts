@@ -138,14 +138,6 @@ export const uiTexts = {
   /** 复活请求失败（服务端拒绝或网络不通；死亡弹窗保留可重试） */
   revive_failed_tip: "复活失败，请稍后重试",
 
-  //#region 消息记录：任务流水（#1224，HUD 右下角「消息记录」里的「任务」分类）
-  /** 目标进度前进（{quest} = 任务名 · {done}/{total}） */
-  message_log_quest_progress: "「{quest}」目标进度 {done} / {total}",
-  /** 目标达成、可以回去交付（进了追踪栏的「可交付」同一时刻） */
-  message_log_quest_ready: "「{quest}」已完成目标，可交付",
-  /** 已交付领奖 */
-  message_log_quest_claimed: "「{quest}」已交付",
-
   //#region 通用 NPC 对话框（#1337；底部全宽 prefab，文案全部走这里）
   /** 后台没配对话文案且没有可操作任务时的兜底 */
   npc_dialog_empty: "（这位 NPC 还没有话要说。）",
@@ -161,46 +153,6 @@ export const uiTexts = {
   npc_dialog_key_hint: "Enter 继续 · Esc 关闭",
   /** 底部那颗「关闭」（#1843：弹窗唯一的功能件） */
   label_npc_dialog_close: "关闭",
-
-  //#region 消息记录：个人流水（#1229：经验 / 等级 / 货币 / 物品 / 成长；数值自带符号，如 {value} = +3,200）
-  /** 经验增减（{value} 带符号） */
-  message_log_exp: "经验 {value}",
-  /** 等级提升（{from} 原等级 · {to} 新等级） */
-  message_log_level_up: "等级提升 Lv.{from} → Lv.{to}",
-  /** 等级下调（后台调整 / 纠偏；正常玩法不会出现） */
-  message_log_level_down: "等级调整 Lv.{from} → Lv.{to}",
-  /** 绑定元宝增减（{value} 带符号） */
-  message_log_money: "绑定元宝 {value}",
-  /** 物品到手（{name} 物品名 · {count} 件数）：拾取 / 购买 / 邮件 / 任务奖励 / 回收返还都走这句 */
-  message_log_item_gain: "获得 {name} ×{count}",
-  /** 物品减少（{name} 物品名 · {count} 件数）：使用 / 丢弃 / 出售 / 合成消耗 */
-  message_log_item_lose: "消耗 {name} ×{count}",
-  /** 技能点增减（{value} 带符号；升级给的点也会走这句） */
-  message_log_skill_point: "技能点 {value}",
-  /** 属性点增减（{value} 带符号） */
-  message_log_attr_point: "属性点 {value}",
-  /** 四维加点（{attr} 力量/敏捷/体质/精神 · {value} 带符号） */
-  message_log_attr: "{attr} {value}",
-  /** 战斗力变化（{value} 带符号） */
-  message_log_combat: "战斗力 {value}",
-  /** 技能升级（{skill} 技能名 · {level} 新等级） */
-  message_log_skill_up: "{skill} 升至 Lv.{level}",
-  /** 技能等级下调（后台调整；正常玩法不会出现） */
-  message_log_skill_down: "{skill} 调整至 Lv.{level}",
-  /** 战魂阶位变化（{level} 新阶数） */
-  message_log_soul: "战魂 Lv.{level}",
-  /** 称号阶位变化（{level} 新阶数） */
-  message_log_title: "称号「{label}」",
-  /** 军衔阶位变化（{level} 新阶数） */
-  message_log_rank: "军衔 第 {level} 阶",
-  /** 穿上一件装备（{name} 装备名） */
-  message_log_equip_on: "装备 {name}",
-  /** 脱下装备（{name} 装备名） */
-  message_log_equip_off: "脱下 {name}",
-  /** 更换时装（{name} 时装名） */
-  message_log_fashion: "更换时装 {name}",
-  /** 脱下时装 */
-  message_log_fashion_off: "脱下时装",
 
   //#region 浮动提示：拾取
   /** 拾取到物品（{names} = 物品名列表或「名称 x数量」） */
@@ -263,11 +215,22 @@ export const uiTexts = {
    */
   mall_good_kind_drug: "药品",
   /**
+   * 卡片品质行里表示「时装」的那两个字（#2088）
+   *
+   * 时装在商城是可上架商品但不进背包（买进 fashionsOwned），类别行同样不能空着。
+   */
+  mall_good_kind_fashion: "时装",
+  /**
    * 商城卡片上的价格（{value} = configs/mall.getMallPrice 的结果）
    *
    * 带单位：卡片右侧孤零零一个数字会被读成「数量」而不是「要花多少」。
    */
   mall_price: "{value} 绑元",
+  /**
+   * 贵族折扣生效时的价格：{value} = 折后价，{original} = 后台配置的原价（都已按万格式化）。
+   * 折前折后一起显示，玩家能看出省了多少；没折扣时仍用 mall_price，不出现两个相同数字。
+   */
+  mall_price_discount: "{value}({original}) 绑元",
   /** 商城分页：翻页按钮文案与页码（{page} = 当前页，{total} = 总页数，见 configs/mall.getMallGoods 分页） */
   label_mall_first_page: "首 页",
   label_mall_prev_page: "上一页",
@@ -947,12 +910,11 @@ export const uiTexts = {
   realtime_status_disconnected: "已断开",
   realtime_status_idle: "未连接",
   /**
-   * 实时连接日志（#1326：右下角消息记录的「系统」类目）
+   * 实时连接日志（console 诊断口径）
    *
-   * 连接全生命周期各点位落流水 —— 排查「连到哪 / 卡在哪一步 / 错在哪」时不用再接电脑看 console
-   * （原生包玩家根本看不到 console）。{url} 是完整建连网址（含一次性票据参数，票据 30 秒过期）。
+   * 连接全生命周期各点位写 console，排查「连到哪 / 卡在哪一步 / 错在哪」。
+   * {url} 是完整建连网址（含一次性票据参数，票据 30 秒过期）。
    */
-  realtime_log_tag: "[实时]",
   realtime_log_start: "开始建立实时连接",
   realtime_log_ticket_failed: "取票失败：{detail}",
   realtime_log_connecting: "建连：{url}",

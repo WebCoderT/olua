@@ -30,7 +30,7 @@ import MailDialog from "../dialogs/MailDialog";
  * ——引擎 `generateTargetMap` 对嵌套实例根按 `instance.fileId` 开子图，少一段就走不到）。
  * 改文案请在编辑器里选中那颗实例的 Label 直接改，或改 prefab 里的 override 值。
  *
- * 本类 `extends Node`，与 SmallMap / RoleInfoBar / MessageLog 同款（收养场景实例子件，
+ * 本类 `extends Node`，与 SmallMap / RoleInfoBar 同款（收养场景实例子件，
  * 契约不变：LayerManager.addToUILayer / 随场景销毁）。改版式只改 prefab。
  *
  * ## 五颗的分工

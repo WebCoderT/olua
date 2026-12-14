@@ -175,17 +175,12 @@ export default class RealtimeClient {
   static onStatusChange: ((change: RealtimeStatusChange) => void) | null = null;
 
   /**
-   * 连接日志出口（#1326：右下角消息记录）
+   * 落一条连接日志（文案取自 texts 的 realtime_log_*）
    *
-   * `ui/Game` 进场景时接到 `MessageLogStore.push("system", …)`、销毁时摘除（防销毁后写入）。
-   * 不接时零开销（原生包没接也能跑）。日志只做展示，不做任何判定依据。
+   * 只走 console，供诊断；连接状态另有 onStatusChange 供 HUD 指示灯消费。
    */
-  static logSink: ((text: string) => void) | null = null;
-
-  /** 落一条连接日志（文案取自 texts 的 realtime_log_*；console 照发，sink 是游戏内的展示出口） */
   private static log(text: string): void {
     console.info(`[realtime] ${text}`);
-    this.logSink?.(`${getText("realtime_log_tag")} ${text}`);
   }
 
   /** 常驻 UI 的状态订阅者（多播；与上面的单槽互不干扰，各自决定怎么呈现） */
@@ -297,8 +292,7 @@ export default class RealtimeClient {
   /** 拿票据去建连（地址由 configs/network.baseUrl 推出来，客户端不写第二份地址） */
   private static connect(ticket: string, shard = 0): void {
     const url = buildRealtimeUrl(ticket, shard);
-    // 完整网址落流水（#1326）：票据是一次性短时凭证（30 秒过期、用掉即删），
-    // 暴露在本地消息记录里没有风险，但排查「连到了哪」全靠这一条
+    // 完整网址写 console 便于排查「连到了哪」：票据是一次性短时凭证（30 秒过期、用掉即删）
     this.log(getText("realtime_log_connecting", { url }));
     let socket: WebSocket;
     try {

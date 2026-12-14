@@ -152,7 +152,6 @@ const FEATURES = {
   MapEntryButton: "hud",
   /** #2160：功能入口条（五颗 MapEntryButton 实例 + 红点），从小地图拆出的独立常驻 HUD */
   MapEntryRail: "hud",
-  MessageLog: "hud",
   MonsterInfoPanel: "hud",
   MonsterSelectIndicator: "hud",
   QuestTracker: "hud",

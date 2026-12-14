@@ -22,13 +22,17 @@ export const EQUIP_ALIGN_SCALE_MAX = 10;
 export const EQUIP_ALIGN_POSITION_ABS_MAX = 10_000;
 
 /**
- * id 的合法形态（`cloth:cloth_1` / `weapon:weapon_1` / `role:1`）
+ * id 的合法形态（`cloth:cloth_1` / `weapon:weapon_1` / `role:1` / `fashion:cloth_2`）
  *
  * 只做"形态"校验、不查是否存在：装备 id 来自客户端配置（变体规则在代码里），
  * 服务端没有那份清单，硬编一份百科会与配置漂移。**允许未知 id** 是有意的 ——
  * 新增一件衣服只要客户端配置里有，工作台就能调、能存，不需要先发服务端版本。
+ *
+ * 时装（#2088 之后）走同一张覆盖表：它是全身图 + 自带武器，也要人眼调 8 向站位。
+ * 前缀 `fashion:` 与装备前缀分开，照样只校验形态——时装清单在 fashions 表里，
+ * 但服务端不在这里查存在性，免得删除 / 新增时装要先改校验清单。
  */
-export const EQUIP_ALIGN_ID_PATTERN = /^(cloth|weapon):[a-z0-9_]+$|^role:[12]$/;
+export const EQUIP_ALIGN_ID_PATTERN = /^(cloth|weapon|fashion):[a-z0-9_]+$|^role:[12]$/;
 
 /** 一个方向的位移（游戏单位，y 向上为正） */
 export class EquipAlignPointDto {
@@ -47,7 +51,7 @@ export class EquipAlignPointDto {
 
 /** 一条对齐几何（管理端与玩家侧**同形状**：管理端看到什么，客户端就拿到什么） */
 export class EquipAlignDto {
-  @ApiProperty({ description: "目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `role:<1|2>`（裸模按性别）" })
+  @ApiProperty({ description: "目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>` / `role:<1|2>`（裸模按性别）" })
   id: string;
 
   @ApiProperty({ description: "外观缩放" })

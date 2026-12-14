@@ -615,7 +615,7 @@ export const routes = {
     /**
      * 时装配置列表（GET /admin/fashions）
      *
-     * id 清单固定（seed 自配置快照的 20 套），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称，`acquireChannel` 按获得渠道筛。
+     * id 清单来自配置快照，**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称，`acquireChannel` 按获得渠道筛。
      */
     list: "/admin/fashions",
     /**
@@ -859,9 +859,9 @@ export const routes = {
   /** adminMall 模块（10 个接口） */
   adminMall: {
     /**
-     * 可上架目录（装备 + 药品，按分类与等级筛）（GET /admin/mall/catalog）
+     * 可上架目录（装备 + 药品 + 时装，按分类与等级筛）（GET /admin/mall/catalog）
      *
-     * 上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）拼成同一形状。
+     * 上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 时装（`fashions`）拼成同一形状。
      */
     listCatalog: "/admin/mall/catalog",
     /**
@@ -891,13 +891,13 @@ export const routes = {
     /**
      * 上架商品列表（商品 × 分类 × 售价合并视图）（GET /admin/mall/goods）
      *
-     * 商品 = 运营手动上架的装备变体或药品（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。
+     * 商品 = 运营手动上架的装备变体 / 药品 / 时装（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。
      */
     listGoods: "/admin/mall/goods",
     /**
      * 上架商品（POST /admin/mall/goods）
      *
-     * 把一件装备变体或一种药品挂到某个分类下（缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。
+     * 把一件装备变体 / 药品 / 时装挂到某个分类下（时装买进玩家拥有清单、不进背包；缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。
      */
     createGood: "/admin/mall/goods",
     /**

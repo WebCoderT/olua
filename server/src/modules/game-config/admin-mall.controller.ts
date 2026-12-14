@@ -27,7 +27,7 @@ import {
  * 管理端 · 商城分类与上架商品（#251 / #758）
  *
  * **先建分类，再在分类下上架商品**：分类是运营自建的陈列分组（POST 建行 / PATCH 改名与
- * 排序 / DELETE 删空分类）；商品是**关联数据** —— 上架时从目录里挑一件（装备变体或药品），
+ * 排序 / DELETE 删空分类）；商品是**关联数据** —— 上架时从目录里挑一件（装备变体 / 药品 / 时装），
  * 之后只许改商城自己的字段（所属分类 / 售价 / 购买等级 / 每日限购 / 库存），
  * 名称/图标/部位归各自的配置页管。下架 = 删行（顺带清已售计数）。
  * 客户端购买以服务端复核为准（快照只管陈列与按钮置灰）。写操作带 `@AuditTarget("mall")`。
@@ -105,7 +105,7 @@ export class AdminMallController {
     operationId: "adminMall.listGoods",
     summary: "上架商品列表（商品 × 分类 × 售价合并视图）",
     description:
-      "商品 = 运营手动上架的装备变体或药品（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自" +
+      "商品 = 运营手动上架的装备变体 / 药品 / 时装（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自" +
       "各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。\n\n" +
       "- 检索：`categoryId`（**商城分类**）+ `keyword`（id 与名称）+ `level`（物品等级）+ `kind` / `slot`；\n" +
       "- 回包带 `levels`（当前分类范围内出现过的物品等级，给等级下拉用）；\n" +
@@ -121,10 +121,10 @@ export class AdminMallController {
   @Get("catalog")
   @ApiAdminDoc({
     operationId: "adminMall.listCatalog",
-    summary: "可上架目录（装备 + 药品，按分类与等级筛）",
+    summary: "可上架目录（装备 + 药品 + 时装，按分类与等级筛）",
     description:
-      "上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）拼成同一形状。\n\n" +
-      "- `category` 是**物品自己的分类**：装备填部位 key（weapon / cloth …），药品填 `drug`，留空 = 全部；\n" +
+      "上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 时装（`fashions`）拼成同一形状。\n\n" +
+      "- `category` 是**物品自己的分类**：装备填部位 key（weapon / cloth …），药品填 `drug`，时装填 `fashion`，留空 = 全部；\n" +
       "- `level` 精确匹配等级（留空 = 全部）；`keyword` 模糊匹配 id 与名称；\n" +
       "- 回包带 `levels`（当前分类下出现过的等级，给等级下拉用）与每行的 `listed`（已在商城上架）。",
     permissions: [Permission.GAME_CONFIG_READ],
@@ -141,9 +141,9 @@ export class AdminMallController {
     operationId: "adminMall.createGood",
     summary: "上架商品",
     description:
-      "把一件装备变体或一种药品挂到某个分类下（缺省售价 1、购买等级 0 = 不限、" +
+      "把一件装备变体 / 药品 / 时装挂到某个分类下（时装买进玩家拥有清单、不进背包；缺省售价 1、购买等级 0 = 不限、" +
       "每日限购 0 = 不限购、库存 -1 = 不限量）。\n\n" +
-      "- 商品 id 不在目录（装备变体 + drugs）→ 404（`50021`）；分类不存在 → 404（`50025`）。\n" +
+      "- 商品 id 不在目录（装备变体 + drugs + fashions）→ 404（`50021`）；分类不存在 → 404（`50025`）。\n" +
       "- 已上架再上架 → 409（`50026`，一件物品全商城只能挂一行；想换分类直接 PATCH 商品的 `categoryId`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

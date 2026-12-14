@@ -9,7 +9,8 @@
  * D. Slot 图片底样式由 Sprite 决定：Slot.ts 不得在 Sprite 节点上补 Graphics，prefab 保持 Sprite、无 Graphics；
  * E. 每格物品内容（图标 / 边框 / 数量角标 / 冷却标签）也静态烘进 Slot.prefab，运行时只填数据，
  *    且关闭背包只隐藏不销毁，下次打开复用整窗，消除满包打开的一次性节点创建尖峰；
- * F. 一键回收按物品 id 写几十条个人流水时合并成一次通知，避免 HUD 消息区被逐条全量重建。
+ * F. 右下角消息区本轮收敛为「只有一个异常标记」，正常流水（含一键回收的几十条）全部下线，
+ *    不再有任何逐条重建 HUD 的入口。
  *
  * 用法：node client/tools/test-bag-static-cells.cjs
  */
@@ -126,14 +127,15 @@ const slotLabels = slotObjs.filter((o) => o && o.__type__ === "cc.Label");
 check("图标与边框预置 Sprite 组件", slotSprites.length >= 3, `${slotSprites.length}`);
 check("数量角标与冷却标签预置 Label 组件", slotLabels.length >= 2, `${slotLabels.length}`);
 
-const messageLogStore = read("assets/ui/core/MessageLogStore.ts");
-check("MessageLogStore 提供批量写入", /static batch<T>\(run: \(\) => T\): T/.test(messageLogStore));
-check(
-  "批量写入期间 push 不逐条通知订阅者",
-  /if \(this\.batchDepth > 0\)[\s\S]*?this\.batchedCount \+= 1;[\s\S]*?return;/.test(messageLogStore),
-);
-const roleDeltaLog = read("assets/ui/core/storage/role-delta-log.ts");
-check("角色差分把整批流水合成一次通知", /MessageLogStore\.batch\(\(\) => report\(/.test(roleDeltaLog));
+// 右下角消息记录整块移除（代码 / prefab / 场景节点 / 角色差分流水全部删除）
+for (const rel of [
+  "assets/ui/core/MessageLogStore.ts",
+  "assets/ui/core/storage/role-delta-log.ts",
+  "assets/ui/components/hud/MessageLog.ts",
+  "assets/ui/prefabs/hud/MessageLog.prefab",
+]) {
+  check(`消息区文件已删除: ${rel}`, !fs.existsSync(path.join(ROOT, rel)));
+}
 
 if (failures === 0) {
   console.log("\nPASS：背包 66 格全量烘进 prefab，运行时只复用不动态生成。");

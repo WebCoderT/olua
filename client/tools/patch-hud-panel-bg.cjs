@@ -1,12 +1,12 @@
-// 常驻 HUD 右上角小地图 / 右下角消息记录的底板统一为左上角信息栏同款半透明黑板。
+// 常驻 HUD 右上角小地图的底板统一为左上角信息栏同款半透明黑板。
 //
-// 背景：这两处的底板原来挂 VectorPlate（Graphics 每帧重画暖棕渐变 + 描边 + 铆钉）。
+// 背景：小地图底板原来挂 VectorPlate（Graphics 每帧重画暖棕渐变 + 描边 + 铆钉）。
 // VectorPlate 的 paintVerticalGradient / blendOver 采样色恒 alpha=255 —— 画不出半透明，
 // 且 native 上反复重画会闪。左上角信息栏底板是静态 Sprite（lib/SpriteSlot.prefab 实例
 // + npc-solid.png 白图 + surface.glass = rgba(25,18,9,219)），所见即所得、零重绘。
 //
-// 这两个 prefab 是编辑器形态手建（无生成器），故用对象图手术而非重生成。
-// 幂等：角标已是 SpriteSlot / Plate 已是 Sprite 时跳过。编辑器若回写覆盖，重跑本脚本即可。
+// 该 prefab 是编辑器形态手建（无生成器），故用对象图手术而非重生成。
+// 幂等：角标已是 SpriteSlot 时跳过。编辑器若回写覆盖，重跑本脚本即可。
 //
 // 用法：node client/tools/patch-hud-panel-bg.cjs
 const fs = require("fs");
@@ -14,7 +14,6 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..", "assets/ui/prefabs");
 const SMALL_MAP = path.join(ROOT, "hud/SmallMap.prefab");
-const MESSAGE_LOG = path.join(ROOT, "hud/MessageLog.prefab");
 
 // lib/SpriteSlot.prefab 内部 fileId（改组件属性 override 时 localID 直接用组件 fileId）
 const SPRITE_SLOT_UUID = "6f14a224-adc1-4e6a-9b3b-be5ec1b50970";
@@ -127,53 +126,5 @@ function assertNoDangling(objs, label) {
     assertNoDangling(kept, "SmallMap");
     fs.writeFileSync(SMALL_MAP, `${JSON.stringify(kept, null, 2)}\n`);
     console.log(`SmallMap/Panel 改为 SpriteSlot 半透明黑板：删 ${doomed.size} 个旧 VectorPlate/Graphics override 对象，剩 ${kept.length} 个`);
-  }
-}
-
-// ── 二、MessageLog/Plate：内联 VectorPlate 组件 → 内联 Sprite 组件 ──
-{
-  const raw = JSON.parse(fs.readFileSync(MESSAGE_LOG, "utf8"));
-  const plate = raw.find((o) => o.__type__ === "cc.Node" && o._name === "Plate");
-  if (!plate) throw new Error("MessageLog.prefab 找不到 Plate 节点");
-  const vpRef = plate._components.find((c) => {
-    const comp = raw[c.__id__];
-    return comp && (comp.__type__ === "cc.Sprite" || comp.__type__.startsWith("8049bj"));
-  });
-  if (!vpRef) throw new Error("MessageLog/Plate 找不到底板组件");
-  const comp = raw[vpRef.__id__];
-  if (comp.__type__ === "cc.Sprite") {
-    console.log("MessageLog/Plate 已是 Sprite 半透明黑板（幂等跳过）");
-  } else {
-    const keptPrefab = comp.__prefab;
-    const keptNode = comp.node;
-    // 重建为 Sprite（字段逐项照 lib/SpriteSlot.prefab 的 cc.Sprite）
-    const sprite = {
-      __type__: "cc.Sprite",
-      _name: "",
-      _objFlags: 0,
-      __editorExtras__: {},
-      node: keptNode,
-      _enabled: true,
-      _id: "",
-      _customMaterial: null,
-      _srcBlendFactor: 2,
-      _dstBlendFactor: 4,
-      _color: GLASS,
-      _spriteFrame: SOLID_FRAME,
-      _type: 0,
-      _fillType: 0,
-      _sizeMode: 0,
-      _fillCenter: vec2(0, 0),
-      _fillStart: 0,
-      _fillRange: 0,
-      _isTrimmedMode: true,
-      _useGrayscale: false,
-      _atlas: null,
-      __prefab: keptPrefab,
-    };
-    raw[vpRef.__id__] = sprite;
-    assertNoDangling(raw, "MessageLog");
-    fs.writeFileSync(MESSAGE_LOG, `${JSON.stringify(raw, null, 2)}\n`);
-    console.log("MessageLog/Plate 的 VectorPlate 换成 Sprite 半透明黑板");
   }
 }

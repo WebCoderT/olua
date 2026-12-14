@@ -1,7 +1,7 @@
 import { Node, Size } from "cc";
 import { Role } from "../../../entities/Role";
 import { getEquipment, wornIdOf } from "../../../configs/items";
-import { getFashionIn } from "../../../configs/game-config";
+import { getFashion, getFashionIn } from "../../../configs/game-config";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { EQUIP_ALIGN, placeInShowWeapon } from "../../../configs/game-config";
 
@@ -70,8 +70,9 @@ export default class RoleInShowView extends Node {
   /**
    * 换装 / 换时装后刷新衣服内观
    *
-   * 取源：时装内观 > 装备衣服内观（#377）。时装只有内观资源、没有几何参数，
-   * 所以位置/缩放仍按装备那件走（都没有时用默认值）。
+   * 取源：时装内观 > 装备衣服内观（#377）。时装图是自带武器的全身图，
+   * 工作台调过的位置/缩放按 `fashion:*` 那条内观几何走，没调过则按画布中心 / 不缩放摆，
+   * 始终不继承原装备那件的几何 —— 脱下时装后装备内观会照原配置重建。
    */
   updateCloth(role: Role) {
     const cloth = getEquipment(wornIdOf(role.equipments.cloth));
@@ -83,10 +84,20 @@ export default class RoleInShowView extends Node {
       this.clothKey = "";
       return;
     }
-    const source = fashionIn ? { ...(cloth ?? {}), in: fashionIn } : cloth;
+    // 工作台保存过这套几何就用它；没调过时仍按画布中心 / 不缩放摆（不继承原衣服的几何）
+    const fashion = getFashion(role.fashionCloth);
+    const source = fashionIn
+      ? {
+          in: fashionIn,
+          inPosition: fashion?.inPosition,
+          inScaleX: fashion?.inScaleX,
+          inScaleY: fashion?.inScaleY,
+          inRotate: undefined,
+        }
+      : cloth;
     if (!source) return;
     const key = RoleInShowView.fingerprint({
-      id: cloth?.id ?? "",
+      id: fashionIn ? "" : (cloth?.id ?? ""),
       fashion: fashionIn ?? "",
       in: source.in,
       pos: source.inPosition,
@@ -103,10 +114,12 @@ export default class RoleInShowView extends Node {
     this.addChild(this.clothInShow);
   }
 
-  /** 换装后刷新武器内观 */
+  /**
+   * 换装后刷新武器内观：穿着时装时整件撤掉（内观图已自带武器），脱下再按装备重建。
+   */
   updateWeapon(role: Role) {
     const weapon = getEquipment(wornIdOf(role.equipments.weapon));
-    if (!weapon) {
+    if (role.fashionCloth || !weapon) {
       if (this.weaponInShow) this.weaponInShow.destroy();
       this.weaponInShow = null;
       this.weaponKey = "";
@@ -140,7 +153,8 @@ export default class RoleInShowView extends Node {
    * - 素材还没就绪（帧为 null）：就绪回调会再来一次。
    */
   private alignWeapon() {
-    if (this.weaponManual) return;
+    // 穿时装时武器内观被撤掉（时装图自带武器），没有可对齐的对象，别空转重试
+    if (this.weaponManual || !this.weaponInShow) return;
     const clothBox = GameUiHelper.spriteContentBox(this.clothInShow);
     const weaponBox = GameUiHelper.spriteContentBox(this.weaponInShow);
     if (!clothBox || !weaponBox || !this.weaponInShow || !this.clothInShow) {
