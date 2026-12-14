@@ -54,6 +54,9 @@ const LIB_DRAWERS = new Set([
   "client/assets/ui/components/common/FillRect.ts",
   "client/assets/ui/components/common/FillCircle.ts",
   "client/assets/ui/components/common/RoundRect.ts",
+  // #2142：Loading 随进度变化的矢量绘制载体（弧/条/亮点/三态色/刻度慢转）——
+  // 挂在场景节点上画自己，几何/配色全读 configs/scenes.loadingLayout，TS 只暴露 setProgress
+  "client/assets/ui/components/LoadingProgressView.ts",
   "client/assets/ui/components/common/RatioBar.ts",
   // 贵族弹窗进度条载体（#1951）：矢量条按 prefab 里的 bar 槽尺寸画，代码只 setProgress
   "client/assets/ui/components/common/NobleProgressView.ts",
@@ -258,7 +261,9 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/utils/net/NetworkSetup.ts", // 请求失败飘字反馈
   // 场景件（有 prefab 骨架或不进正式 HUD 的临时层）
   "client/assets/ui/RoleSelector.ts", // 选角列表按角色数据生成（role-parts 工厂）
-  "client/assets/ui/Loading.ts", // 加载进度按阶段数据刷新
+  // #2142：Loading 静态骨架（背景/环/文字/底部条/四阶段）已烘进 Loading.scene，
+  // 残留 5 处全部是失败面板的动态创建（配置拉取失败才出现、重试即销毁——典型 DYNAMIC_CONTENT）
+  "client/assets/ui/Loading.ts", // 仅失败面板动态内容；静态件已进场景
   "client/assets/ui/Login.ts", // 登录界面动态反馈
   "client/assets/ui/Game.ts", // 组合根：动态注入/切换，非静态骨架
   // —— 期 5 收官（#1943）：GuideOverlay 静态骨架已进 GuideOverlay.prefab ——
