@@ -83,7 +83,32 @@ const NAV_GROUPS: NavBranch[] = [
     ],
   },
   {
-    label: "战斗与装备",
+    label: "战斗与怪物",
+    children: [
+      {
+        label: "战斗配置",
+        children: [
+          { to: "/monsters", label: "怪物配置", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/skills", label: "技能配置", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/statuses", label: "状态配置", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/combat-weights", label: "战斗力权重", permission: PERMISSION.GAME_CONFIG_READ },
+        ],
+      },
+      {
+        label: "掉落",
+        children: [
+          // 四个叶子是同一件事的四个面（#805）：配置 → 反查 → 现在地上有什么 → 已经结束的那些。
+          // 前两个是配置（gameConfig:read），后两个是运行时观测（drop:read，观察员也看得到）。
+          { to: "/drops", label: "掉落配置", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/monster-drops", label: "怪物掉落", permission: PERMISSION.DROP_READ },
+          { to: "/drop-monitor", label: "掉落监控", permission: PERMISSION.DROP_READ },
+          { to: "/drop-records", label: "掉落流水", permission: PERMISSION.DROP_READ },
+        ],
+      },
+    ],
+  },
+  {
+    label: "装备与物品",
     children: [
       {
         label: "装备",
@@ -91,8 +116,6 @@ const NAV_GROUPS: NavBranch[] = [
           { to: "/equipments", label: "装备配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/equipment-tiers", label: "前后缀管理", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/equipment-settings", label: "槽位与规则", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/equipment-borders", label: "装备边框", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/equipment-backgrounds", label: "装备详情背景", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },
       {
@@ -103,49 +126,23 @@ const NAV_GROUPS: NavBranch[] = [
         ],
       },
       {
-        label: "战斗配置",
+        label: "物品与商城",
         children: [
-          { to: "/monsters", label: "怪物配置", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/skills", label: "技能配置", permission: PERMISSION.GAME_CONFIG_READ },
-          // 特效管理库（#1656）：独立记录，技能页按「动作伴随特效」引用（#1742）；放在技能配置旁边
-          { to: "/effects", label: "特效管理", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/statuses", label: "状态配置", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/combat-weights", label: "战斗力权重", permission: PERMISSION.GAME_CONFIG_READ },
-        ],
-      },
-      {
-        label: "掉落",
-        children: [
-          // 四个叶子是同一件事的四个面（#805）：配置 → 反查 → 现在地上有什么 → 已经结束的那些。
-          // 前两个是配置（gameConfig:read），后两个是运行时观测（drop:read，观察员也看得到）。
-          { to: "/drops", label: "掉落表配置", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/monster-drops", label: "怪物掉落", permission: PERMISSION.DROP_READ },
-          { to: "/drop-monitor", label: "掉落监控", permission: PERMISSION.DROP_READ },
-          { to: "/drop-records", label: "掉落流水", permission: PERMISSION.DROP_READ },
-        ],
-      },
-      {
-        label: "世界与表现",
-        children: [
-          { to: "/maps", label: "地图管理", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/world-map", label: "世界地图", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/teleports", label: "传送点", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/npcs", label: "NPC 配置", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/ui-effects", label: "界面特效", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/audio", label: "音效配置", permission: PERMISSION.GAME_CONFIG_READ },
-        ],
-      },
-      {
-        label: "参数与引导",
-        children: [
-          { to: "/runtime-params", label: "运行时参数", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/guide-steps", label: "新手引导", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/items", label: "物品配置", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/drugs", label: "药品配置", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/money-items", label: "货币道具", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/level-scrolls", label: "升级卷轴", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/red-packets", label: "红包配置", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/return-stones", label: "回城石", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/fashions", label: "时装配置", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/mall", label: "商城", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/exchange-rate", label: "兑换比例", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },
     ],
   },
   {
-    label: "养成与玩法",
+    label: "角色与玩法",
     children: [
       {
         label: "角色养成",
@@ -155,41 +152,77 @@ const NAV_GROUPS: NavBranch[] = [
           { to: "/ranks", label: "军衔配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/growth", label: "成长参数", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/rebirths", label: "转生配置", permission: PERMISSION.GAME_CONFIG_READ },
-        ],
-      },
-      {
-        label: "物品与商城",
-        children: [
-          { to: "/items", label: "物品配置", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/drugs", label: "药品配置", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/money-items", label: "货币道具", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/level-scrolls", label: "升级卷轴", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/red-packets", label: "红包配置", permission: PERMISSION.GAME_CONFIG_READ },
+          // 贵族等级是角色成长线（每档挂状态 / 称号 / 特效 / 折扣），不放在物品表里
           { to: "/nobles", label: "贵族等级", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/exchange-rate", label: "兑换比例", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/return-stones", label: "回城石", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/fashions", label: "时装配置", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/mall", label: "商城", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },
       {
-        label: "玩法",
+        label: "任务与活动",
         children: [
           { to: "/quests", label: "任务配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/achievements", label: "成就配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/lottery-pools", label: "抽奖奖池", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },
+      {
+        label: "世界与场景",
+        children: [
+          { to: "/maps", label: "地图管理", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/world-map", label: "世界地图", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/teleports", label: "传送点", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/npcs", label: "NPC 配置", permission: PERMISSION.GAME_CONFIG_READ },
+        ],
+      },
+      {
+        label: "全局设置",
+        children: [
+          { to: "/runtime-params", label: "运行时参数", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/guide-steps", label: "新手引导", permission: PERMISSION.GAME_CONFIG_READ },
+        ],
+      },
+    ],
+  },
+  {
+    label: "表现与特效",
+    children: [
+      {
+        label: "特效",
+        children: [
+          // 四页都是「改玩家看到的画面效果」，只是作用面不同：
+          // 通用库被技能 / 状态引用，界面特效管升级与掉落光效，边框与背景是装备外观的动画素材。
+          { to: "/effects", label: "通用特效库（技能与状态）", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/ui-effects", label: "界面特效（升级与掉落）", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/equipment-borders", label: "装备边框特效", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/equipment-backgrounds", label: "装备详情背景特效", permission: PERMISSION.GAME_CONFIG_READ },
+        ],
+      },
+      {
+        label: "音效",
+        children: [{ to: "/audio", label: "音效配置", permission: PERMISSION.GAME_CONFIG_READ }],
+      },
     ],
   },
   {
     label: "系统管理",
     children: [
-      { to: "/admins", label: "管理员", permission: PERMISSION.ADMIN_READ },
-      { to: "/audit-logs", label: "操作日志", permission: PERMISSION.AUDIT_READ },
-      { to: "/event-logs", label: "玩家行为流水", permission: PERMISSION.EVENT_READ },
-      { to: "/config-versions", label: "配置版本", permission: PERMISSION.CONFIG_READ },
-      { to: "/system", label: "系统信息", permission: PERMISSION.SYSTEM_READ },
+      {
+        label: "管理员",
+        children: [{ to: "/admins", label: "管理员", permission: PERMISSION.ADMIN_READ }],
+      },
+      {
+        label: "日志与审计",
+        children: [
+          { to: "/audit-logs", label: "操作日志", permission: PERMISSION.AUDIT_READ },
+          { to: "/event-logs", label: "玩家行为流水", permission: PERMISSION.EVENT_READ },
+        ],
+      },
+      {
+        label: "配置与系统",
+        children: [
+          { to: "/config-versions", label: "配置版本", permission: PERMISSION.CONFIG_READ },
+          { to: "/system", label: "系统信息", permission: PERMISSION.SYSTEM_READ },
+        ],
+      },
     ],
   },
 ];
