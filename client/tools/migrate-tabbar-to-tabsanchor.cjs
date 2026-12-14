@@ -161,6 +161,20 @@ function migrate(name, spec) {
     }
   }
 
+  // 关键修复：上面把 stubIdx 的引用整体替换成 anchor 后，根 _children 里会出现两次 anchor
+  // （一次来自 b.group 新增、一次来自 stub 改 id）。同一节点挂两次会让 Cocos 实例化时
+  // 节点树遍历死循环（打开弹窗 / prefab 单独打开都卡死）。所有节点的 _children 去重。
+  for (const o of objs) {
+    if (!o || o.__type__ !== "cc.Node" || !Array.isArray(o._children)) continue;
+    const seen = new Set();
+    o._children = o._children.filter((r) => {
+      const id = r && r.__id__;
+      if (id === undefined || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  }
+
   const drop = new Set([stubIdx, instIdx, objs.indexOf(info)]);
   for (const ref of inst.propertyOverrides ?? []) {
     const ov = objs[ref.__id__];
