@@ -1,6 +1,6 @@
 import { Animation, AnimationClip, AnimationState, isValid, Node, resources, SpriteAtlas, SpriteFrame } from "cc";
 import { BLANK_FRAME_MAX_AREA, EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame, getAnimationName, getAnimationFrameBase, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap } from "../../configs/animation";
-import { AnimationKind, SpeedRate } from "../../types/animation";
+import { ACTION, AnimationKind, SpeedRate } from "../../types/animation";
 import { getFrameIndex, getFrameOrder } from "../utils/animation/FrameOrder";
 
 /**
@@ -745,6 +745,69 @@ export default class AnimationHelper {
    */
   static useMonsterAnimation(name: string, node: Node, dirSrc: string, speedRate: SpeedRate) {
     return this.useManyNameAnimation(name, node, dirSrc, speedRate, "monster");
+  }
+
+  /**
+   * 怪物首装：只装指定动作（缺省待机）的片段，其余动作由 MonsterAI 切换前调 ensureMonsterAction 按需补装
+   *
+   * 与 useMonsterAnimation 的差别在「addClip 次数」：整包装要 addClip 5 动作 × 8 方向 = 40 次，
+   * 引擎每次都 createState；进图一帧几百只怪就是上万次状态创建（实测进有怪的图卡几秒）。
+   * 首装只装待机 8 方向，把一次尖峰降到 1/5，且绝大多数怪整场只用 stand/walk 两个动作。
+   * 片段本身仍来自 clipCache（跨节点共享、不重复造），异步预热未完成时同样在 prepare 后补装。
+   *
+   * @param actions 首装要装的动作（缺省只有待机；调用方传多个时一次装齐）
+   */
+  static useMonsterAnimationPartial(name: string, node: Node, dirSrc: string, speedRate: SpeedRate, actions: ACTION[] = [ACTION.STAND]) {
+    const animate = this.useAnimation(node);
+    const install = () => {
+      const clips = this.clipCache.get(this.clipKey(dirSrc, "monster", speedRate));
+      if (!clips) return false;
+      let installed = false;
+      for (const action of actions) {
+        for (const direction of directions) {
+          const clipName = getAnimationName(action, direction);
+          const clip = clips.get(clipName);
+          // getState 返回 null 表示这个别名还没建状态；addClip 同名会覆盖并停掉旧状态，别重复装
+          if (clip && !animate.getState(clipName)) {
+            animate.addClip(clip, clipName);
+            installed = true;
+          }
+        }
+      }
+      return installed;
+    };
+    if (install()) {
+      animate.play(name);
+      return animate;
+    }
+    // 没预热过（直接单跑 Game / 配置刚热更）：与 useManyNameAnimation 同样的异步兜底
+    this.prepare(dirSrc, "monster", speedRate).then(() => {
+      if (!isValid(node, true) || !isValid(animate, true)) return;
+      if (install()) animate.play(name);
+    });
+    return animate;
+  }
+
+  /**
+   * 给一只怪按需补装某个动作的 8 方向片段（由 MonsterAI 在切动作前调用）
+   *
+   * 返回是否真的装了新片段；已装过的方向跳过。片段仍取自 clipCache，不新建 AnimationClip。
+   * clipCache 还没就绪（图在异步加载）时返回 false —— 此时 playAction 会按缺帧回退待机，
+   * 等首装的异步回调或下一帧再装；不会出现半套动画。
+   */
+  static ensureMonsterAction(animate: Animation, dirSrc: string, speedRate: SpeedRate, action: ACTION): boolean {
+    const clips = this.clipCache.get(this.clipKey(dirSrc, "monster", speedRate));
+    if (!clips) return false;
+    let installed = false;
+    for (const direction of directions) {
+      const clipName = getAnimationName(action, direction);
+      const clip = clips.get(clipName);
+      if (clip && !animate.getState(clipName)) {
+        animate.addClip(clip, clipName);
+        installed = true;
+      }
+    }
+    return installed;
   }
 
   /**

@@ -9,6 +9,18 @@ agent_created: true
 Cocos 工程在 **`client/`**（用它打开这个目录；资源在 `client/assets/`），没有 npm 脚本；用 Cocos Creator 3.8.7 打开 `client/` 运行。
 `server/`（NestJS）与 `admin/`（React）是另外两个**平级**子工程；仓库根只放总 README / FAQ、跨端 `tools/` 与官网等。
 
+## 零、最高优先级硬规则（用户硬口径，#2142 复核）
+
+> **TS 文件只允许编写逻辑和数据等，不允许参与 UI 样式更改绘制。**（用户原话）
+>
+> 这是凌驾于本技能其它所有条款之上的第一规则。`client/assets/**/*.ts` 里**不得**出现任何改变 UI 定义/外观的代码：
+> `new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)` / `setContentSize` / `setPosition` / `setScale` / `setAnchor` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =` / `fillColor` / `Graphics.roundRect|rect|circle|arc` / 非 prefab 模板的 `instantiate`。
+> 一切常驻 UI 必须是场景 / prefab 里的**静态节点**，TS 只做四件事：写文本（`label.string`）、切状态（`node.active` / `setSelected` 这类数据接口）、播动画/换帧、绑事件。调用组件接口传业务数据，不传几何/颜色。
+>
+> 这条规则覆盖**所有场景**：`Game` / `Login` / `RoleSelector` / `Loading` 一视同仁，不再有「过渡场景可以代码拼」的例外（#2142 起 Loading 也静态化）。场景级 UI 直接建进 `*.scene`（打开即所见即所得）；可复用件拆 `ui/prefabs/lib/*`，用 `@property({type: Node})` 引用需操作数据的节点，实例内部组件按节点 `getComponent` 现取。
+> 随数据连续变化的绘制（进度弧 / 血条 / 齿轮）走带绘制的组件载体（LIB_DRAWERS 白名单），TS 只调数据接口（如 `setRatio`），**不许**在 TS 里 clear + 重画 Graphics。
+> 白名单与守点见下文「五之十 A / 五之十一」与 `node tools/audit-ui-prefab-only.cjs`。
+
 ## 一、三条必须记住的边界
 
 1. **本地 `roles` 只是缓存，服务端才是权威。** 进游戏必须从服务端拿完整数据，拿不到**不进场景**；同时写入必须经过服务端。
@@ -427,12 +439,15 @@ close() {
 - 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
 - 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
 
-## 五之十 A、UI 静态件只在 prefab（#1810 用户硬规则）
+## 五之十 A、UI 静态件只在 prefab（#1810 / #2178 用户硬规则）
 
-这条优先于下面所有「怎么拼 UI」的历史做法：
+这条优先于下面所有「怎么拼 UI」的历史做法。**TS 只允许逻辑，不允许改 UI。**
 
-- **静态件**（节点、位置、尺寸、颜色、字号、底板、进度条、徽记、文字）一律做进 prefab；有 prefab 的界面要改样式，改 prefab / 改生成器，**不许**在代码里补。
-- **代码只允许传数据与事件**：`label.string = ...`、`node.active = ...`、自定义组件的数据接口（`RatioBar.setRatio(ratio)`）、`bindPointerAction(node, handler)`。不写 `UiHelper.create*` / `new Node` / `addComponent(Graphics)` / `setContentSize` / `setPosition` / `.color =` / `.fontSize =`。
+- **绝对禁令**：`client/assets/**/*.ts` 里不出现任何改变 UI 定义的代码 —— `setContentSize` / `setPosition` / `setScale` / `setAnchor` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =`（状态压暗也算）/ `fillColor` / `Graphics.roundRect|rect|circle` / `new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)` / `instantiate` 非 prefab 模板的 UI 节点。改样式一律改 prefab 或生成器。
+- **TS 只做四件事**：写文本（`label.string`）、切状态（`node.active` / 组件的 `setSelected`、`setInteractable` 这类数据接口）、播动画/换帧、绑事件（`onTap` / `bindPointerAction`）。调用组件接口时传的是**业务数据**，不是几何/颜色。
+- **白名单仅限 prefab 绘制组件画自己**：`LIB_DRAWERS`（`Card` / `WardrobeCard` / `ToneButton` / `RatioBar` / `VectorPlate` / `ShowLine` / `DialogFrame` 等）在 `repaint()` 里按 prefab 序列化的 `@property` 绘制自身，不算「TS 改 UI」；但**不许在 `repaint()` 里写死颜色/字号常量**，所有值必须来自 prefab 的 `@property`。新增这类组件要先登记白名单并说明为什么不能烘成静态节点。
+- **素材适配也烘进 prefab**：帧图与原图尺寸不一致时用 `Sprite._sizeMode = SCALE_TO_FIT(3)`（或 prefab 内固定 scale），**不许**在动画回调里 `node.setScale(...)`。本机已踩过：战魂立绘曾靠 TS 等比缩放，现在改为 `addSpriteSlot({ sizeMode: 3 })`。
+- **状态样式靠 prefab 多套节点 + active 切换**，不是靠 TS 改 Label.color / UIOpacity。选中 / 已获得 / 未获得三态各烘一份，运行时只切 `active`。
 - **跨 prefab 拿组件**：宿主 `@property({type: Node}) xxxNode` + getter `get xxx() { return xxxNode.getComponent(Xxx) }`；`@property({type: 组件类})` 指不到实例内部组件。
 - **进度条**：做一枚 `lib/RatioBar.prefab`（烘 Graphics + 组件），外部实例只 override 几何/颜色，代码只调 `setRatio`。不要运行时 `setContentSize` 收窄填充条。
 - **生成器是唯一来源**：`gen-role-info-prefab.cjs` / `gen-growth-dialog-prefabs.cjs` 等重生成会换嵌套实例 fileId（大 diff 是既有现象，不是回归）；手写 prefab 的（如 `RoleInfoBar.prefab`）用 lib 实例追加，结构由单测锁定。
@@ -635,11 +650,11 @@ close() {
   子节点，里面的滚动区 / 内容容器**不是弹窗的直属子节点**，按名字取会拿到 null（而且只在 prefab
   路径失效，手拼路径照常 —— 最难查的那类）。做法：`build()` 里把 Body 的引用记到字段
   （`this.listContent = view.content`），两条路径共用同一个字段。
-- **本机偏好同段共存，写一侧要保留另一侧**（#2045 自动回收）：部位勾选与等级区间都存在
-  `auto_bag_prefs:<roleId>` 的 `recycle` 段，写入一律 `{ ...recycleSectionOf(blob), 本侧字段 }` ——
-  整块 `recycle: { slots }` 会把对方抹掉，而且只在「先写 A 再写 B」的时序下丢，最难查。
-  回显写 `EditBox.string` 放在绑 `TEXT_CHANGED` 之前（该 setter 不派发事件，但别依赖这个细节）；
-  存进偏好的值必须是**合法**值（打字中间态不落盘，免得半截数字盖掉上次的正确值）。
+- **自动回收勾选只存部位列表**（#2139）：`auto_bag_prefs:<roleId>` 的 `recycle.slots` 是勾中的
+  部位 key 数组，勾选即回收该部位全部等级；写回用 `{ ...blob, recycle: { slots } }` 保住同 blob
+  的 `use` / `autoRecycle`。旧档「部位 → 等级段下界数组」读时迁移（勾过任意段 = 勾中），
+  不要求玩家重勾。等级区间字段与输入框暂时放置，重开条件：若恢复按等级筛选，输入框 /
+  偏好回显 / 收集判定 / 守点必须同批改，且要保留旧档迁移路径（#2045 旧口径）。
 - **改按钮文案要认按钮的形态**（#1599）：prefab 路径的按钮是 `ToneButton`（label 子件叫
   `ButtonLabel`，只能 `tone.setText(...)`）；手拼路径是旧工厂（label 子件叫 `<按钮名>_label`）。
   两套子件名不一样，别用一个「按名字找子件」的 helper 混着用 —— 抽一个 `setXxxText(text)`

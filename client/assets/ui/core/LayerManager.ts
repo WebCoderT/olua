@@ -1,4 +1,4 @@
-import { Camera, isValid, Node, Vec2, Vec3 } from "cc";
+import { Camera, isValid, Node, screen, Vec2, Vec3 } from "cc";
 import { isPointOnUi as uiHitTest, isPointOnWorldInteractive as worldInteractiveHitTest } from "../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../utils/dialog/DialogEvents";
 import UiHelper from "../helpers/UiHelper";
@@ -202,7 +202,9 @@ export default class LayerManager {
    */
   static addDialogToUILayer(node: Node) {
     this.addToUILayer(node);
-    this.dialogNodes = this.dialogNodes.filter((item) => isValid(item));
+    // 关闭时只隐藏、不销毁的缓存弹窗（背包）会被这里重新挂上；旧的隐藏登记项先清掉，
+    // 否则 dialogNodes 会反复累积同一个节点（「保留」与「销毁」两条路都走这一入口）。
+    this.dialogNodes = this.dialogNodes.filter((item) => isValid(item) && item.active && item !== node);
     this.dialogNodes.push(node);
   }
 
@@ -229,7 +231,7 @@ export default class LayerManager {
     const index = dialog.getSiblingIndex();
     let topIndex = -1;
     for (const item of this.dialogNodes) {
-      if (item === dialog || !isValid(item) || item.parent !== parent) continue;
+      if (item === dialog || !isValid(item) || !item.active || item.parent !== parent) continue;
       topIndex = Math.max(topIndex, item.getSiblingIndex());
     }
     if (topIndex <= index) return;
@@ -252,21 +254,21 @@ export default class LayerManager {
 
   /** 是否有还活着的已登记弹窗开着（ESC 快捷键据此让位：有弹窗时按键归「关窗」，见 BottomNavButton） */
   static hasOpenDialog(): boolean {
-    return this.dialogNodes.some((item) => isValid(item));
+    return this.dialogNodes.some((item) => isValid(item) && item.active);
   }
 
   /**
    * 关掉当前最上层的已登记弹窗（ESC；没有开着弹窗时返回 false）
    *
    * 「最上层」与 raiseDialog 同一口径：已登记弹窗里兄弟序号最大的那个。关闭不是直接 destroy ——
-   * 先在弹窗根上广播 DIALOG_CLOSE_EVENT，监听方（BaseDialog）先跑 onClose 钩子（退订/清定时器）
-   * 再自毁；没有监听方或监听方没销毁（自建面板弹窗）时这里兜底销毁，行为与 × 关闭键一致。
+   * 先在弹窗根上广播 DIALOG_CLOSE_EVENT，监听方（BaseDialog）先跑 onClose 钩子（退订/清定时器）。
+   * 默认监听方接着自毁；缓存复用型弹窗（背包）只隐藏，这里看到仍 active 才兜底销毁。
    *
    * 刻意不进 ESC 范围的层（照旧走 addToUILayer，不在登记清单里）：ConfirmDialog 模态确认框
    * （要求明确选择，见其文件头）、死亡遮罩、悬停物品详情、飘字提示。
    */
   static closeTopDialog(): boolean {
-    this.dialogNodes = this.dialogNodes.filter((item) => isValid(item));
+    this.dialogNodes = this.dialogNodes.filter((item) => isValid(item) && item.active);
     let top: Node | null = null;
     let topIndex = -1;
     for (const item of this.dialogNodes) {
@@ -278,7 +280,8 @@ export default class LayerManager {
     }
     if (!top) return false;
     top.emit(DIALOG_CLOSE_EVENT);
-    if (isValid(top)) top.destroy();
+    // 监听方可以选择只隐藏（缓存复用弹窗）；仍 active 才说明没人接管，这里兜底销毁。
+    if (isValid(top) && top.active) top.destroy();
     return true;
   }
 
@@ -312,5 +315,22 @@ export default class LayerManager {
    */
   static isPointOnWorldInteractive(screenPoint: Vec2): boolean {
     return worldInteractiveHitTest(this.MapLayer, screenPoint);
+  }
+
+  /**
+   * 世界坐标点是否落在当前相机可视范围内（左下角为原点的物理像素口径）
+   *
+   * 用途：选中目标离开视野后自动取消（与死亡/移除同级）。相机还没就绪时保守返回 true ——
+   * 宁可晚一帧再判，也不能在刚进图、相机尚未跟随主角时把刚选中的怪物误清掉。
+   *
+   * 这里只判目标锚点是否出屏：怪物锚点在脚下，整体出屏之前不会被误清；
+   * 与 worldToScreen / screen.windowSize 同为物理像素口径，不受窗口缩放影响。
+   */
+  static isWorldPointVisible(position: Vec3): boolean {
+    const camera = this.camera;
+    if (!camera || !isValid(camera.node)) return true;
+    const screenPoint = camera.worldToScreen(new Vec3(position.x, position.y, position.z), new Vec3());
+    const size = screen.windowSize;
+    return screenPoint.x >= 0 && screenPoint.x <= size.width && screenPoint.y >= 0 && screenPoint.y <= size.height;
   }
 }

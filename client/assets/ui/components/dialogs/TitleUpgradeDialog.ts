@@ -1,25 +1,23 @@
-import {instantiate, Label, isValid, Node, Sprite, Vec2} from "cc";
+import { Button, instantiate, isValid, Label, Node, Sprite } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import LayerManager from "../../core/LayerManager";
+import AnimationHelper from "../../helpers/AnimationHelper";
 import StorageManager from "../../core/StorageManager";
 import RoleUIManager from "../../core/RoleUIManager";
-import UiHelper from "../../helpers/UiHelper";
-import { getTitleLevel, nextTitleUpgrade, titleUpgradeChain } from "../../../configs/game-config";
+import { getTitleLevel, nextTitleUpgrade, titleUpgradeChain, titleAttributeLabels } from "../../../configs/game-config";
 import type { TitleLevelConfig } from "../../../types/title";
 import { titleUpgradeDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
+import { blockClickThrough } from "../../utils/input/UiHit";
+import SoundManager from "../../core/SoundManager";
+import Card from "../common/Card";
 import TitleUpgradeBody from "./TitleUpgradeBody";
-import { adoptNestedShell } from "./dialog-kit";
+import BaseDialog from "./dialog-kit";
 
 /** 弹窗布局（尺寸与各栏位置、配色统一见 configs/growth.titleUpgradeDialogLayout） */
 const layout = titleUpgradeDialogLayout;
 
-/**
- * 打开时默认选中的档：当前已获得且在链上 → 它自己；否则链首（链为空时回落到当前档，列表会是空的）
- *
- * `current` 是角色存档里的 `title`，即称号**行 id**（#1727 起没有等级号）。
- */
+/** 打开时默认选中的档：当前已获得且在链上 → 它自己；否则链首 */
 function defaultSelectedTitle(current: number): number {
   if (titleUpgradeChain.some((config) => config.id === current)) return current;
   return titleUpgradeChain[0]?.id ?? Math.max(1, current);
@@ -27,88 +25,70 @@ function defaultSelectedTitle(current: number): number {
 
 /**
  * 称号升级弹窗（左中右三栏，结构与战魂弹窗一致）
- * 左：**升级链上的**称号卡片竖向滚动列表（顺序由管理端拖动决定）
- * 中：所选档的称号名牌动画 + 名称/描述/当前称号信息
- * 右：所选档的称号属性（带链上下一档的增量）+ 绑定元宝余额 + 升级按钮
- * 升级消耗绑定元宝与「下一档是哪一档」都来自服务端配置（`upgradeOrder` 链，见 configs/game-config），
- * 成功后整体刷新弹窗并刷新头顶名牌；入口在角色信息弹窗的「称号」按钮（不走 NPC，见 RoleInfoDialog）
  *
- * 静态件（中栏容器 / 左列表滚动区 / 三个槽位 / 消耗与余额 / 提示行 / 升级按钮）在
- * `ui/prefabs/dialogs/TitleUpgradeDialog.prefab`（#1603 批 3c）；降级路径见 `mountPrefab`。
- * 卡片、动画、信息行、属性行仍是数据驱动的，运行时重建。
+ * 整窗复用（#2164，背包/商城同款）：外壳 + prefab 本体在首次 open 建一次，关闭只隐藏、重开只填数据。
+ * 左侧卡片从 prefab 的 cardSample 克隆一次，切选中只改外观；中栏名牌动画播在 prefab 的固定节点上
+ * （只换帧不重建）。静态件样式（信息三行 / 属性八行 / 名牌 Sprite 槽 / 卡片样例）烘在
+ * `TitleUpgradeDialog.prefab` 里，编辑器所见即所得。
  */
-export default class TitleUpgradeDialog {
+export default class TitleUpgradeDialog extends BaseDialog {
+  /** 关闭只隐藏：整窗与卡片池留给下次重开复用；场景切图销毁后 openFrame 自动重建 */
+  protected retainDialogOnClose = true;
+
   /** 当前预览的称号（行 id；点击左侧卡片切换） */
   private selectedId = 1;
-  /** 弹窗内的可刷新部件 */
+  /** 列表内容容器 */
   private listContent: Node | null = null;
-  private animationSlot: Node | null = null;
-  private animationNode: Node | null = null;
-  private infoSlot: Node | null = null;
-  private attributeSlot: Node | null = null;
-  private upgradeButton: Node | null = null;
-  private costValue: Label | null = null;
-  private bindGoldLabel: Label | null = null;
-  /** prefab 路径的本体组件（null = 手拼路径） */
+  /** 当前名牌动画的配置签名（同档重开不重复装载） */
+  private animationKey = "";
+  /** 卡片引用（下标 = 链序；只建一次） */
+  private listCards: Node[] = [];
+  /** prefab 本体（静态件引用都挂在它身上） */
   private view: TitleUpgradeBody | null = null;
 
-  /** 打开弹窗 */
+  /** 打开弹窗（BaseDialog 管整窗复用：重复点即关，重开走 reopen 只填数据） */
   open() {
+    this.openFrame(
+      { name: layout.name, title: layout.title, size: layout.size },
+      () => this.build(),
+      () => this.reopen(),
+    );
+  }
+
+  /** 首次建窗：挂 prefab + 建一次卡片列表 + 接按钮 */
+  private build() {
+    this.view = this.mountPrefab();
+    const view = this.view;
+    this.listContent = view.content;
+    view.upgradeButton?.onTap(() => this.upgrade(), this);
+    this.buildList();
+    this.reopen();
+  }
+
+  /** 重开（缓存命中）：只重置选中档并填数据，不重建任何节点 */
+  private reopen() {
     const role = StorageManager.findOnlineRole();
-    // 默认预览当前称号（不在链上时停在链首 —— 列表里本来就没有它）
     this.selectedId = defaultSelectedTitle(role?.title ?? 0);
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
-    this.view = this.mountPrefab(dialog);
-    if (this.view) {
-      // prefab 路径：静态件全部由 Body 引用承载（别再用 getChildByName —— prefab 根是弹窗的子节点，
-      // 按名字取只在手拼路径有效，#1599）
-      this.listContent = this.view.content;
-      this.animationSlot = this.view.stageSlot;
-      this.infoSlot = this.view.infoSlot;
-      this.attributeSlot = this.view.attributeSlot;
-      this.upgradeButton = this.view.upgradeButton?.node ?? null;
-      this.costValue = this.view.costValue;
-      this.bindGoldLabel = this.view.balanceValue;
-      // 提示行文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）
-      this.view.setShowline(layout.showline.text);
-      // 按钮自带鼠标通道拦穿透（ToneButton.onTap）
-      this.view.upgradeButton?.onTap(() => this.upgrade(), this);
-    } else {
-      throw new Error("[title-upgrade] TitleUpgradeDialog.prefab not injected: Game.scene titleUpgradeDialogPrefab unbound (#1857 fail fast)");
-    }
-    // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
-    adoptNestedShell(dialog);
-    LayerManager.addDialogToUILayer(dialog);
     this.refresh();
   }
 
-  /**
-   * prefab 路径：实例化本体并接管静态件引用
-   *
-   * @returns 成功时返回 Body；未注入 / 引用不全返回 null（调用方退回手拼）
-   */
-  private mountPrefab(dialog: Node): TitleUpgradeBody | null {
+  /** prefab 路径：实例化本体并接管静态件引用 */
+  private mountPrefab(): TitleUpgradeBody {
     const prefab = TitleUpgradeBody.getPrefab();
     if (!prefab) {
-      console.warn("TitleUpgradeDialog: titleUpgradeDialogPrefab 未注入（Game.titleUpgradeDialogPrefab），退回代码手拼（#1603）");
-      return null;
+      throw new Error("[title-upgrade] TitleUpgradeDialog.prefab not injected: Game.scene titleUpgradeDialogPrefab unbound (#1857 fail fast)");
     }
     const node = instantiate(prefab);
     const view = node.getComponent(TitleUpgradeBody);
     if (!view || !view.isComplete()) {
-      console.warn("TitleUpgradeDialog: prefab @property 引用不全，退回代码手拼（#1603）");
       node.destroy();
-      return null;
+      throw new Error("[title-upgrade] TitleUpgradeDialog.prefab incomplete: TitleUpgradeBody @property 引用不全（检查 prefab 的静态槽位绑定，#1857 fail fast）");
     }
-    dialog.addChild(node);
+    this.body!.addChild(node);
     return view;
   }
 
-  /**
-   * 点升级：成功后整体刷新
-   *
-   * 失败时 StorageManager 已弹出原因提示；称号常显头顶，成功后同步换掉主角头顶的名牌动画。
-   */
+  /** 点升级：成功后更新头顶名牌 + 局部刷新（不重建节点） */
   private async upgrade() {
     if (await StorageManager.upgradeTitle()) {
       RoleUIManager.updateTitleShow();
@@ -116,88 +96,130 @@ export default class TitleUpgradeDialog {
     }
   }
 
-  /** 改升级按钮文案（prefab 路径走 ToneButton.setText；手拼路径改 `<按钮名>_label` 子节点） */
-  private setUpgradeText(text: string) {
-    if (this.view) {
-      this.view.upgradeButton?.setText(text);
-      return;
+  /** 建左侧卡片列表（只在首次 open 建一次；以 prefab 的 cardSample 为骨架克隆） */
+  private buildList() {
+    if (!this.listContent) return;
+    // 卡片样式（含你在 prefab 里调的 176 宽）完全来自 card_sample。旧代码把
+    // configs/growth.titleUpgradeDialogLayout.list.cardSize（150×46）写回 UITransform，
+    // 编辑器里怎么改都会被盖回去；这里不再读那份几何配置。
+    const sample = this.view?.cardSampleNode;
+    if (!sample || !isValid(sample)) {
+      throw new Error("[title-upgrade] TitleUpgradeDialog.prefab incomplete: card_sample 未绑定（卡片样式只能来自 prefab）");
     }
-    const label = this.upgradeButton?.getChildByName("title_upgrade_button_label")?.getComponent(Label);
-    if (label) label.string = text;
+    // 先克隆模板再清空：clearChildren 会销毁 card_sample 本身，之后再读引用就拿不到
+    // prefab 里编辑器调好的卡片样式（宽度 / 配色 / 子节点几何）。
+    const template = instantiate(sample);
+    clearChildren(this.listContent);
+    const role = StorageManager.findOnlineRole();
+    const currentIndex = titleUpgradeChain.findIndex((item) => item.id === (role?.title ?? 0));
+    const reached = (item: TitleLevelConfig) => currentIndex >= 0 ? titleUpgradeChain.indexOf(item) <= currentIndex : item.id <= (role?.title ?? 0);
+    this.listCards = titleUpgradeChain.map((item, index) => {
+      const activated = reached(item);
+      const selected = item.id === this.selectedId;
+      const onClick = () => this.selectTitle(item.id);
+      const card = this.cloneCard(template, item, index + 1, activated, selected, onClick);
+      this.listContent!.addChild(card);
+      return card;
+    });
+    template.destroy();
   }
 
-  /** 整体刷新（选中等级切换、升级成功后调用）：列表状态 / 动画 / 信息 / 属性 / 按钮全部重建 */
+  /** 从 prefab 卡片样例克隆一张并按数据刷状态（只写业务数据，不碰 UI 几何 / 配色 / 字号） */
+  private cloneCard(sample: Node, config: TitleLevelConfig, step: number, activated: boolean, selected: boolean, onClick: () => void) {
+    const card = instantiate(sample);
+    card.name = `title_card_${config.id}`;
+    const cardView = card.getComponent(Card);
+    if (!cardView) {
+      throw new Error("[title-upgrade] TitleUpgradeDialog.prefab incomplete: card_sample 缺少 Card 组件");
+    }
+    cardView.applyData(step, config.label, activated ? getText("label_title_active") : getText("label_title_locked"), activated, selected);
+    const button = card.addComponent(Button);
+    button.transition = Button.Transition.SCALE;
+    card.on(Node.EventType.TOUCH_END, onClick);
+    SoundManager.bindClick(card);
+    blockClickThrough(card);
+    return card;
+  }
+
+  /** 只切卡片数据态；外观值仍取 prefab 的 Card @property，不在 TS 里写颜色 / 字号 / 尺寸。 */
+  private paintCard(card: Node, activated: boolean, selected: boolean) {
+    card.getComponent(Card)?.setState(activated, selected, activated ? getText("label_title_active") : getText("label_title_locked"));
+  }
+
+  /** 切换选中的称号：只刷两张卡片外观 + 中右两栏，不重建列表 */
+  private selectTitle(id: number) {
+    if (this.selectedId === id) return;
+    const previousIndex = titleUpgradeChain.findIndex((item) => item.id === this.selectedId);
+    const nextIndex = titleUpgradeChain.findIndex((item) => item.id === id);
+    this.selectedId = id;
+    const role = StorageManager.findOnlineRole();
+    const currentIndex = titleUpgradeChain.findIndex((item) => item.id === (role?.title ?? 0));
+    const reached = (index: number) => currentIndex >= 0 ? index <= currentIndex : (titleUpgradeChain[index]?.id ?? 0) <= (role?.title ?? 0);
+    for (const index of [previousIndex, nextIndex]) {
+      const card = this.listCards[index];
+      const item = titleUpgradeChain[index];
+      if (card && isValid(card) && item) this.paintCard(card, reached(index), item.id === this.selectedId);
+    }
+    this.refresh();
+  }
+
+  /** 整体刷新：名牌换帧（同档不重复）、信息/属性/按钮只写文本，不重建节点 */
   private refresh() {
     const role = StorageManager.findOnlineRole();
-    if (!role || !this.listContent || !this.animationSlot || !this.infoSlot || !this.attributeSlot) return;
-    // 选中档被运营从链上摘掉时回落到链首（同一份快照不会中途变，但刷新路径不止一条）
-    if (!titleUpgradeChain.some((item) => item.id === this.selectedId)) {
-      this.selectedId = defaultSelectedTitle(role.title);
-    }
+    const view = this.view;
+    if (!role || !view) return;
+    if (!titleUpgradeChain.some((item) => item.id === this.selectedId)) this.selectedId = defaultSelectedTitle(role.title);
     const config = getTitleLevel(this.selectedId);
     if (!config) return;
-    // 左列表：只列升级链上的档（运营没放出的等级不出现），点击切换预览
-    clearChildren(this.listContent);
-    if (titleUpgradeChain.length === 0) {
-      this.listContent.addChild(
-        GameUiHelper.createChainEmptyLabel("title_chain_empty", layout.list.cardSize.width, layout.list.lockedColor, layout.list.cardFontSize),
-      );
+
+    // 中：名牌动画（播在 prefab 固定的 Sprite 节点上；同档跳过）
+    const key = `${config.animation}|${config.animationFrameRate}`;
+    if (key !== this.animationKey && view.animationNode && isValid(view.animationNode)) {
+      this.animationKey = key;
+      const node = view.animationNode;
+      void AnimationHelper.loadLoopFrames(config.animation).then((frames) => {
+        if (!isValid(node) || !frames.length) return;
+        AnimationHelper.playLoopWithFrames("title_loop", node, frames, config.animationFrameRate);
+      });
     }
-    /** 当前称号在链上的位置（-1 = 不在链上，例如运营把已获得的称号切去了「系统赠送」渠道） */
-    const currentIndex = titleUpgradeChain.findIndex((item) => item.id === role.title);
-    /**
-     * 是否已到达：当前档在链上时按**链序**比（运营拖过顺序也准），
-     * 不在链上时按行 id 兜底 —— 玩家手上确实有这个称号，列表里比它低的不该显示成未解锁
-     */
-    const reached = (item: TitleLevelConfig) =>
-      currentIndex >= 0 ? titleUpgradeChain.indexOf(item) <= currentIndex : item.id <= role.title;
-    titleUpgradeChain.forEach((item, index) =>
-      this.listContent!.addChild(
-        // 圆徽显示「链上第几档」（1 起），不是行 id —— 号本身对玩家没有意义
-        GameUiHelper.createTitleCard(item, index + 1, reached(item), item.id === this.selectedId, () => {
-          if (this.selectedId === item.id) return;
-          this.selectedId = item.id;
-          this.refresh();
-        }),
-      ),
-    );
-    // 中间动画：先销毁旧的再重建（不同等级帧目录不同）
-    if (this.animationNode && isValid(this.animationNode)) this.animationNode.destroy();
-    this.animationNode = GameUiHelper.createTitleAnimation(config);
-    this.animationSlot.addChild(this.animationNode);
-    // 中间信息：名称 / 描述 / 当前称号（位置、尺寸、字号与配色见 layout.info；坐标是大盘绝对坐标）
-    clearChildren(this.infoSlot);
-    const info = layout.info;
-    this.infoSlot.addChild(UiHelper.createLabel("title_name", config.label, info.name.color, info.name.fontSize, info.name.position, info.name.size));
-    // 描述是长文本：换行 + 高度自适应（position.y 是文字块上边缘）
-    this.infoSlot.addChild(
-      UiHelper.createWrappedLabel("title_desc", config.description, info.description.color, info.description.fontSize, info.description.lineHeight, info.description.position, info.description.width, undefined, info.description.height),
-    );
+
+    // 中：信息三行
+    const setText = (node: Node | null, value: string) => {
+      const label = node?.getComponent(Label);
+      if (label) label.string = value;
+    };
+    setText(view.infoNameNode, config.label);
+    setText(view.infoDescNode, config.description);
     const current = getTitleLevel(role.title);
-    this.infoSlot.addChild(
-      UiHelper.createLabel("title_current", current ? getText("label_title_current", { label: current.label }) : getText("label_title_none"), info.current.color, info.current.fontSize, info.current.position, info.current.size),
-    );
-    // 右侧属性：所选档属性 + 链上下一个的增量（不是「id + 1」—— 链上可能跳档）
-    clearChildren(this.attributeSlot);
-    const nextStep = nextTitleUpgrade(this.selectedId);
-    this.attributeSlot.addChild(GameUiHelper.createTitleAttributeList(config, nextStep.kind === "next" ? nextStep.config : null));
-    // 升级按钮与消耗/余额（按钮始终针对当前称号在链上的下一档；到链尾 / 断链都置灰，文案分开）
+    setText(view.infoCurrentNode, current ? getText("label_title_current", { label: current.label }) : getText("label_title_none"));
+
+    // 右：属性八行只显示当前选中档自身的数值（prefab 里烘的是固定行，这里只写值）
+    setText(view.attributeTitleNode, getText("label_growth_attributes"));
+    view.attributeRows.forEach((row, index) => {
+      const spec = titleAttributeLabels[index];
+      if (!spec || !isValid(row)) return;
+      const name = row.getChildByName("name")?.getComponent(Label);
+      const value = row.getChildByName("value")?.getComponent(Label);
+      if (name) name.string = spec.label;
+      if (value) value.string = GameUiHelper.formatSoulAttributeValue(config.attributes[spec.key]);
+    });
+
+    // 按钮状态与消耗/余额
     const step = nextTitleUpgrade(role.title);
-    this.setUpgradeText(
-      step.kind === "next"
-        ? layout.upgradeButton.text
-        : step.kind === "maxed"
-          ? layout.upgradeButton.maxedText
-          : layout.upgradeButton.lockedText,
+    view.setShowline(layout.showline.text);
+    view.upgradeButton?.setText(
+      step.kind === "next" ? layout.upgradeButton.text : step.kind === "maxed" ? layout.upgradeButton.maxedText : layout.upgradeButton.lockedText,
     );
-    if (this.upgradeButton) {
-      const sprite = this.upgradeButton.getComponent(Sprite);
+    const buttonNode = view.upgradeButton?.node;
+    if (buttonNode) {
+      const sprite = buttonNode.getComponent(Sprite);
       if (sprite) sprite.grayscale = step.kind !== "next";
     }
-    // 消耗行：下一档的价格（满级 / 断链时没有下一档，显示占位符）
-    if (this.costValue) {
-      this.costValue.string = step.kind === "next" ? getText("label_growth_cost_value", { value: step.config.bindGold }) : getText("label_growth_cost_none");
+    const costValue = view.costValue;
+    if (costValue) {
+      costValue.string = step.kind === "next" ? getText("label_growth_cost_value", { value: step.config.bindGold }) : getText("label_growth_cost_none");
     }
-    if (this.bindGoldLabel) this.bindGoldLabel.string = `${role.bindGold}`;
+    const balanceValue = view.balanceValue;
+    if (balanceValue) balanceValue.string = `${role.bindGold}`;
   }
 }

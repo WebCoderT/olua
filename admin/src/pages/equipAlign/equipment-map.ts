@@ -11,9 +11,11 @@ import type { Vec2 } from "./model";
  * 顺手引入常量，否则那条单测会以「找不到模块」红掉，看起来像测试坏了。
  */
 
-/** 参与对齐的部位（与 `EQUIP_ALIGN_ID_PATTERN` 的前缀一致） */
+/** 参与对齐的部位（与 `EQUIP_ALIGN_ID_PATTERN` 的装备前缀一致；时装不是装备槽，单独追加） */
 export const ALIGN_SLOTS = ["cloth", "weapon"] as const;
 export type AlignSlot = (typeof ALIGN_SLOTS)[number];
+/** 工作台条目可用的全部前缀（时装按 `fashion:<id>` 存同一张覆盖表） */
+export type AlignItemSlot = AlignSlot | "fashion";
 
 /** 服务端 `GET /admin/equipments` 行里本模块用到的字段（只声明用到的，免得抄整个 DTO） */
 export interface AlignEquipmentRow {
@@ -39,7 +41,7 @@ export interface AlignEquipmentRow {
  */
 export interface LibraryEquipment {
   key: string;
-  slot: AlignSlot;
+  slot: AlignItemSlot;
   label: string;
   /** 外观图集（客户端字段名 `out`；与 `atlas` 同一值，工作台两处都用过） */
   out: string;

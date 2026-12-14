@@ -8,7 +8,6 @@ import {
   PARTY_INVITE_TTL_MS_DEFAULT,
   PARTY_LEADER_OFFLINE_MS_DEFAULT,
   PARTY_MEMBER_LIMIT_DEFAULT,
-  PARTY_MIN_LEVEL_DEFAULT,
   PARTY_SWEEP_INTERVAL_MS_DEFAULT,
 } from "../../common/constants/social";
 import { PartyRepository } from "../../database/repositories/party.repository";
@@ -292,14 +291,8 @@ export class PartyService implements OnApplicationBootstrap, OnApplicationShutdo
       this.fail(actor, BizCode.PARTY_INVITE_SELF, "不能邀请自己");
       return;
     }
-    // 等级门槛（#497）：客户端「组队」入口按 openLevel 锁着（现在是 10），服务端必须同口径 ——
-    // 否则改包就能让一个 1 级号去邀请别人，而对方收到邀请后连面板都打不开，邀请只能烂在那儿。
-    // 先卡发起人（自己不够级，后面查目标都没意义）
-    const minLevel = this.minLevel();
-    if (this.roles.levelOf(actor.roleId) < minLevel) {
-      this.fail(actor, BizCode.PARTY_LEVEL_TOO_LOW, `需要 ${minLevel} 级才能组队`);
-      return;
-    }
+    // 组队不分等级（用户口径 #497 作废）：发起人与被邀请人都不再看 level，
+    // 底栏入口与面板对所有人开放，服务端不再有 PARTY_LEVEL_TOO_LOW 这条拒绝路径。
     // 同区优先（#958）：组队是**本区**的协作，邀请别区的人一律拒。
     // 两种情形分开报：「这个 id 根本不存在」与「他在别区」——后者给专用码是设计口径
     // （docs/39 §3.4）：玩家按附近列表点到别区的人时，一句「不同区服不能组队」比
@@ -327,12 +320,6 @@ export class PartyService implements OnApplicationBootstrap, OnApplicationShutdo
     const targetLocation = this.locationOf?.(targetRoleId) ?? null;
     if (!targetLocation) {
       this.fail(actor, BizCode.PARTY_TARGET_OFFLINE, "对方不在线");
-      return;
-    }
-    // 目标等级（#497）：等级不够的号收到邀请也打不开面板（入口锁着），不如现在就说清
-    const targetLevel = this.roles.levelOf(targetRoleId);
-    if (targetLevel < minLevel) {
-      this.fail(actor, BizCode.PARTY_LEVEL_TOO_LOW, `对方还没到 ${minLevel} 级（当前 ${targetLevel} 级），暂时不能组队`);
       return;
     }
     if (this.partyIdOfRole(targetRoleId)) {
@@ -799,17 +786,6 @@ export class PartyService implements OnApplicationBootstrap, OnApplicationShutdo
   private inviteTtlMs(): number {
     const raw = Number(this.config.get<number>("partyInviteTtlMs"));
     return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : PARTY_INVITE_TTL_MS_DEFAULT;
-  }
-
-  /**
-   * 组队的最低等级（脏值回落默认）
-   *
-   * 与客户端 `bottomNav` 里 group 入口的 `openLevel` 是同一个门槛（审计
-   * `tools/audit-party-level.cjs` 比默认值与客户端配置）。
-   */
-  minLevel(): number {
-    const raw = Number(this.config.get<number>("partyMinLevel"));
-    return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : PARTY_MIN_LEVEL_DEFAULT;
   }
 
   /** 队友经验分成比例（0~1；脏值回落 0.5） */

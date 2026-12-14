@@ -16,7 +16,8 @@ const fs = require("fs");
 const path = require("path");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
-const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+// 换行归一化：仓库里部分文件是 CRLF，反证用例按 `\n` 做精确串替换，不归一会假红
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 
 let failures = 0;
 const check = (name, ok, detail) => {
@@ -63,7 +64,7 @@ const GATE = "if (!this.isEnabled()) return;";
 
 function main() {
   const sound = read("assets/ui/core/SoundManager.ts");
-  const smallMap = read("assets/ui/components/hud/SmallMap.ts");
+  const rail = read("assets/ui/components/hud/MapEntryRail.ts");
   const login = read("assets/ui/Login.ts");
   const texts = read("assets/configs/texts.ts");
 
@@ -108,16 +109,17 @@ function main() {
   check("play 闸门早于节流时间戳", playCode.indexOf(GATE) < playCode.indexOf("minGapMs > 0"));
   //#endregion
 
-  //#region 小地图声音按钮接线
-  check("SmallMap import 了 SoundManager", /import SoundManager from "..\/..\/core\/SoundManager";/.test(smallMap));
-  const createEntry = bodyOf(smallMap, "private createEntryButtons(anchor: Node, entryPrefab: Prefab)");
-  const toggleSound = bodyOf(smallMap, "private toggleSound()");
-  const refreshSound = bodyOf(smallMap, "private refreshSoundLabel()");
-  check("rail 接线：sound 按钮绑到 toggleSound", /key === "sound"/.test(createEntry) && /bindPointerAction\(button, \(\) => this\.toggleSound\(\)/.test(createEntry));
-  check("rail 接线：sound 按钮取文字节点并首次刷新", codeOnly(createEntry).includes("this.refreshSoundLabel()") && codeOnly(createEntry).includes("this.soundLabel ="));
+  //#region 功能入口条（MapEntryRail）的声音按钮接线
+  // #2160：入口条从小地图拆成独立 HUD，五颗按钮全在 MapEntryRail.prefab，代码只按 key 接线
+  check("MapEntryRail import 了 SoundManager", /import SoundManager from "..\/..\/core\/SoundManager";/.test(rail));
+  const bindEntry = bodyOf(rail, "private bind(key: string, node: Node)");
+  const toggleSound = bodyOf(rail, "private toggleSound()");
+  check("rail 接线：sound 按钮绑到 toggleSound", /key === "sound"/.test(bindEntry) && /bindPointerAction\(node, \(\) => this\.toggleSound\(\)/.test(bindEntry));
   check("toggleSound 走全局 toggleEnabled（没有第二份状态）", codeOnly(toggleSound).includes("SoundManager.toggleEnabled()"));
   check("toggleSound 飘声音开关提示", /sound_on_tip/.test(toggleSound) && /sound_off_tip/.test(toggleSound));
-  check("按钮文案按 isEnabled 切换（开=声音 / 关=静音）", codeOnly(refreshSound).includes("SoundManager.isEnabled()") && /map_entry_sound/.test(refreshSound) && /map_entry_sound_off/.test(refreshSound));
+  // #2160 口径：按钮文字是 prefab 静态件，代码不许再写 label.string（只留逻辑）
+  check("入口条不写按钮文案（文字归 prefab）", !/\.string\s*=/.test(codeOnly(rail)) && !/getText\(/.test(rail));
+  check("入口条不再持有 Label（连取件都删了）", !/getComponent\(Label\)/.test(rail) && !/\blabels\b/.test(rail));
   //#endregion
 
   //#region 登录页：删掉局部 muted，两处共用同一真相
@@ -131,8 +133,12 @@ function main() {
   //#endregion
 
   //#region 文案登记
-  for (const key of ["map_entry_sound", "map_entry_sound_off", "sound_on_tip", "sound_off_tip"]) {
+  for (const key of ["sound_on_tip", "sound_off_tip"]) {
     check(`texts 有 ${key}`, new RegExp(`\\b${key}:`).test(texts));
+  }
+  // 按钮文案已静态进 prefab，texts 里不该再留（留了就是没人读的死数据）
+  for (const key of ["map_entry_sound", "map_entry_sound_off"]) {
+    check(`texts 不再保留 ${key}（文案已进 prefab）`, !new RegExp(`\\b${key}:`).test(texts));
   }
   //#endregion
 
@@ -141,7 +147,7 @@ function main() {
     ["play 闸门被删", sound.replace("static async play(key: string, minGapMs: number = 0): Promise<void> {\n    // 全局开关闸门（#1953）", "static async play(key: string, minGapMs: number = 0): Promise<void> {\n    // removed"), sound],
     ["四处闸门全删", sound.split(GATE).join(""), sound],
     ["关时不拆循环音", sound.replace("this.stopMusic();\n      this.stopLoop();", ""), sound],
-    ["小地图不接声音按钮", smallMap.replace(/if \(key === "sound"\) \{[\s\S]*?\n      \}/, ""), smallMap],
+    ["入口条不接声音按钮", rail.replace(/else if \(key === "sound"\)[^\n]*\n/, ""), rail],
     ["登录页恢复局部 muted", login.replace("const enabled = SoundManager.toggleEnabled();", "this.muted = true; const enabled = false;"), login],
   ];
   for (const [name, bad, good] of cases) {
@@ -154,9 +160,9 @@ function main() {
         const setC = codeOnly(bodyOf(src, "static setEnabled(enabled: boolean)"));
         return entriesOk && setC.includes("this.stopMusic()") && setC.includes("this.stopLoop()");
       }
-      if (src === smallMap) {
-        const c = bodyOf(src, "private createEntryButtons(anchor: Node, entryPrefab: Prefab)");
-        return /key === "sound"/.test(c) && /bindPointerAction\(button, \(\) => this\.toggleSound\(\)/.test(c);
+      if (src === rail) {
+        const c = bodyOf(src, "private bind(key: string, node: Node)");
+        return /key === "sound"/.test(c) && /bindPointerAction\(node, \(\) => this\.toggleSound\(\)/.test(c);
       }
       const c = codeOnly(bodyOf(src, "private toggleMusic(): void"));
       return c.includes("SoundManager.toggleEnabled()") && !/this\.muted\b/.test(src);

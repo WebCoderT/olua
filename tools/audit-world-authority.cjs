@@ -237,6 +237,26 @@ requirePatterns(DROP_SERVICE, [
   { pattern: /this\.worldDrops\.upsert\(/, hint: "地面掉落必须写进投影表（world_drops）" },
 ]);
 
+// #刷新不掉档：怪物刷新的 world 广播必须带 drops。客户端 onWorld 收到就 reset + 按快照
+// 重建，帧里没带 drops 就会把地上没捡的清空（服务端实体其实还在，只按 expireAt 过期）。
+const REALTIME_SERVICE = path.join(SERVER, "modules", "realtime", "realtime.service.ts");
+{
+  const text = read(REALTIME_SERVICE, "实时通道");
+  if (text) {
+    const worldStart = text.indexOf("private broadcastWorld");
+    const worldBlock = text.slice(worldStart, text.indexOf("/**", worldStart + "private broadcastWorld".length));
+    if (!/this\.drops\.snapshotOf\(/.test(worldBlock)) {
+      problem(REALTIME_SERVICE, 0, "怪物刷新的 world 广播没带 drops —— 客户端会 reset 把地上没捡的清空");
+    }
+    if (!/data: \{ \.\.\.data, drops \}/.test(worldBlock)) {
+      problem(REALTIME_SERVICE, 0, "world 帧的 data 没合入 drops 字段 —— 客户端读不到掉落快照");
+    }
+  }
+}
+if (!/if \(drops === undefined\) \{[\s\S]{0,240}this\.currentMapId = mapId;[\s\S]{0,80}return;/.test(read(DROP_MANAGER, "掉落管理器"))) {
+  problem(DROP_MANAGER, 0, "applySnapshot 缺 drops 字段时必须只同步图号、不 reset（否则刷新帧会误清地面）");
+}
+
 // ---------------------------------------------------------------------------
 // 五、怪物数值的归属：服务端独有，客户端零副本（#588，取代 #586 的「出厂兜底」口径）
 // ---------------------------------------------------------------------------

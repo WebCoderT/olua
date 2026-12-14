@@ -6,8 +6,9 @@
  *    每条 Info 恰好一个宿主 / 无 dangling / 契约节点在位 / 组件 @property 全部指向正确类型
  * B. 接线：Game 三个 @property + start 三处注入 + import；Game.scene 三个 uuid == prefab meta；
  *    控制器都「prefab 优先、缺件 console.warn 后退回旧路径」
- * C. 静态外观确实进了组件载体：底板 / 外圈 / 光晕 / 状态点是 GlassPanel / FillCircle
- *    （不是空节点 —— Graphics 现画的东西不进 prefab，#1572）
+ * C. 静态外观确实进了 prefab：挂机按钮的底板 / 图标都是静态 Sprite（帧烘在 prefab），
+ *    它的开关状态**只由文字体现**（挂机中 / 挂机）；状态提示的底板 / 光晕 / 状态点仍是
+ *    GlassPanel / FillCircle 载体（不是空节点 —— Graphics 现画的东西不进 prefab，#1572）
  *
  * 说明：**不锁**精确像素与配色值（外观归 prefab），只锁结构与绑定。
  *
@@ -113,19 +114,14 @@ try {
   //#region A. AutoFightButton
 
   const fight = checkStructure("AutoFightButton", "AutoFightButton", "assets/ui/components/hud/AutoFightButtonView.ts.meta");
-  const fightPlate = fight.byName("AutoFightPlate");
-  const fightRing = fight.byName("AutoFightRing");
+  const fightRootSprite = fight.compOf(fight.root, "cc.Sprite");
   const fightIcon = fight.byName("AutoFightIcon");
   const fightLabel = fight.byName("Label");
-  check("AutoFightButton：底板 / 外圈 / 图标槽 / 文字四件都在", Boolean(fightPlate && fightRing && fightIcon && fightLabel));
-  check("AutoFightButton：底板是 GlassPanel 载体（不是空节点）", Boolean(fight.compOf(fightPlate, glassType)));
-  check("AutoFightButton：外圈是 GlassPanel 载体", Boolean(fight.compOf(fightRing, glassType)));
-  check("AutoFightButton：外圈默认隐藏（开启态才亮）", fightRing?._active === false);
-  const plateSize = fight.sizeOf(fightPlate);
-  const ringSize = fight.sizeOf(fightRing);
-  check("AutoFightButton：外圈比底板四周各大 1px", plateSize && ringSize && ringSize.width === plateSize.width + 2 && ringSize.height === plateSize.height + 2);
-  check("AutoFightButton：图标槽带 Graphics（矢量现画的落点）", Boolean(fight.compOf(fightIcon, "cc.Graphics")));
-  check("AutoFightButton：文字是「挂机」", fight.compOf(fightLabel, "cc.Label")?._string === "挂机");
+  check("AutoFightButton：底板 / 图标槽 / 文字三件都在", Boolean(fightRootSprite && fightIcon && fightLabel));
+  check("AutoFightButton：底板是根上的静态 Sprite（帧烘在 prefab，不靠代码画）", Boolean(fightRootSprite?._spriteFrame?.__uuid__));
+  const fightIconSprite = fight.compOf(fightIcon, "cc.Sprite");
+  check("AutoFightButton：图标槽是静态 Sprite（帧烘在 prefab，运行时不绘制）", Boolean(fightIconSprite) && Boolean(fightIconSprite._spriteFrame?.__uuid__));
+  check("AutoFightButton：文字默认「挂机」", fight.compOf(fightLabel, "cc.Label")?._string === "挂机");
 
   const fightView = fight.compOf(fight.root, compressUuid(metaUuid("assets/ui/components/hud/AutoFightButtonView.ts.meta")));
   check("AutoFightButton：视图组件在根上", Boolean(fightView));
@@ -134,10 +130,19 @@ try {
     const target = fight.objs[ref];
     check(`AutoFightButton：@property ${key} 已绑且类型正确`, Boolean(target) && (expectType === "cc.Node" ? target.__type__ === "cc.Node" : target.__type__ === expectType), key);
   };
-  viewProp("plateNode", "cc.Node");
-  viewProp("ring", "cc.Node");
-  viewProp("icon", "cc.Node");
   viewProp("labelNode", "cc.Node");
+
+  // 用户口径（2026-12-13）：状态只由文字体现 —— 边框 / 外圈 / 图标换色那套必须真的下线，
+  // 否则「多显示效果」会从别处偷偷长回来
+  const fightViewSource = read("assets/ui/components/hud/AutoFightButtonView.ts");
+  check(
+    "AutoFightButtonView：开关只切文案（挂机中 / 挂机，文案走 texts）",
+    /this\.label\.string = enabled \? getText\("auto_fight_button_on"\) : getText\("auto_fight_button_idle"\)/.test(fightViewSource),
+  );
+  check(
+    "AutoFightButtonView：边框 / 外圈 / 换色效果已下线",
+    !/\.border\s*=|repaint\(|ring!?\.active|\.color\s*=/.test(fightViewSource),
+  );
 
   //#endregion
 

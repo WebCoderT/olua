@@ -99,7 +99,11 @@ try {
   check("mountShellBody 找壳 + bindDialogRoot（绑宿主 dialog）", /getComponentInChildren\(DialogFrame\)/.test(kitSrc) && /frame\.bindDialogRoot\(hostDialog\)/.test(kitSrc));
   check("mountShellBody 无壳返回 null（走兜底）", /return null/.test(kitSrc));
   check("dialog-kit 导出 adoptNestedShell", /export function adoptNestedShell\(dialog: Node\): void/.test(kitSrc));
-  check("adoptNestedShell 排除外层壳 + 绑内层壳", /frame\.node === dialog\) continue/.test(kitSrc) && /frame\.bindDialogRoot\(dialog\)/.test(kitSrc));
+  check("adoptNestedShell 排除外层壳 + 绑内层壳", /frame\.node === dialog/.test(kitSrc) && /frame\.bindDialogRoot\(dialog\)/.test(kitSrc));
+  check("adoptNestedShell 没有内层真壳时不删外层壳", /if \(!nested\.length\) return/.test(kitSrc));
+  check("adoptNestedShell 停用外层壳组件并摘引用", /outer\.enabled = false/.test(kitSrc) && /outer\.headDrag = null/.test(kitSrc) && /outer\.closeButtonNode = null/.test(kitSrc));
+  check("adoptNestedShell 删除外层重复的 HeadDrag/CloseButton/Title/TitleRule", /shellNames\.indexOf\(child\.name\) < 0\) continue/.test(kitSrc) && /child\.removeFromParent\(\)/.test(kitSrc) && /child\.destroy\(\)/.test(kitSrc));
+  check("adoptNestedShell 撤销外层根节点底板（内层壳拖开后不露出第二层空板）", /dialog\.getComponent\(VectorPlate\)/.test(kitSrc) && /plate\.enabled = false/.test(kitSrc) && /g\.clear\(\)/.test(kitSrc) && /plate\.destroy\(\)/.test(kitSrc));
   check("openFrame 在 build 后调 adoptNestedShell", /build\(this\.dialog, this\.body\);[\s\S]{0,200}adoptNestedShell\(this\.dialog\)/.test(kitSrc));
 
   // ── C. 运行时接线覆盖 ──
@@ -109,7 +113,12 @@ try {
   console.log("\n— C. 清单内窗口运行时接线（BASE 自动 / DIRECT 显式）—");
   const dialogsDir = path.join(ASSETS, "ui/components/dialogs");
   // prefab 名 ≠ 源码名的少数窗口（守点按源码名反查）
-  const SRC_ALIAS = { WardrobeOverviewDialog: "GrowthWardrobeDialog" };
+  const SRC_ALIAS = {
+    WardrobeOverviewDialog: "GrowthWardrobeDialog",
+    // #2178：两窗拆 prefab 后仍共用同一份 BaseDialog 引擎
+    TitleWardrobeDialog: "GrowthWardrobeDialog",
+    SoulWardrobeDialog: "GrowthWardrobeDialog",
+  };
   for (const name of NESTED_SHELL_PREFABS) {
     const srcName = SRC_ALIAS[name] ?? name;
     const rel = `assets/ui/components/dialogs/${srcName}.ts`;

@@ -6,7 +6,7 @@
  *    引擎实例化嵌套 prefab 时会把占位节点的 `_name` 覆盖成 prefab 根名（"SpriteSlot"，
  *    cocos/serialization/instantiate.ts 实证），RoleInfoBody.bindSlots 按 `slot.name` 认槽位，
  *    少一条 override 运行时就静默丢槽（#1851 线上 bug 的根因，反证见 C）。
- * B. 结构：8 行基础属性键序 = RoleInfoBody.ROLE_ATTRIBUTE_ROWS（从源码现读，不留第二真相）；
+ * B. 结构：10 行基础属性键序 = RoleInfoBody.ROLE_ATTRIBUTE_ROWS（从源码现读，不留第二真相）；
  *    加点段（分隔线 / 段标题 / 可用点数 / 洗点键 / 行容器）在位；洗点键是 ToneButton 实例
  *    且 tone = danger；RoleInfoBody 九个 @property 引用全部落到实体节点；
  *    prefab 组件字段名集合 = TS @property 集合（防历史键名 allocPoints 残留导致运行时 fail fast）。
@@ -18,7 +18,7 @@
 const fs = require("fs");
 const path = require("path");
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
-const { expandInstances, isInstanceOf, overrideValue } = require("./lib/prefab-instance-assert.cjs");
+const { expandInstances, isInstanceOf, isToneButtonInstance, overrideValue } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -40,7 +40,7 @@ check("EQUIPMENT_TYPE 值集 13 项", EQUIPMENT_VALUES.size === 13, `${EQUIPMENT
 const bodySource = read("assets/ui/components/dialogs/RoleInfoBody.ts");
 const rowsBlock = /ROLE_ATTRIBUTE_ROWS[\s\S]*?=\s*\[([\s\S]*?)\];/.exec(bodySource);
 const ROW_KEYS = rowsBlock ? [...rowsBlock[1].matchAll(/"(\w+)"/g)].map((m) => m[1]) : [];
-check("ROLE_ATTRIBUTE_ROWS 8 行", ROW_KEYS.length === 8, `${ROW_KEYS.length}`);
+check("ROLE_ATTRIBUTE_ROWS 10 行", ROW_KEYS.length === 10, `${ROW_KEYS.length}`);
 
 const PREFAB = "assets/ui/prefabs/dialogs/RoleInfoDialog.prefab";
 const rawObjs = json(PREFAB);
@@ -112,7 +112,7 @@ console.log("\n— B. 结构（属性行 / 加点段 / @property）—");
 const attrList = byName("role_attributes");
 check("属性列表容器在位", !!attrList);
 const attrChildren = (attrList?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
-check("属性列表 = 标题 + 8 行", attrChildren.length === 9, `${attrChildren.length}`);
+check("属性列表 = 标题 + 10 行", attrChildren.length === 11, `${attrChildren.length}`);
 check("属性行键序 = ROLE_ATTRIBUTE_ROWS", attrChildren.slice(1).map((n) => n._name).join(",") === ROW_KEYS.join(","), attrChildren.slice(1).map((n) => n._name).join(","));
 // 06 稿 .kv：名称灰 + 数值白、无金点；战斗力 .up = jade
 check("属性行没有金点（稿 .kv 无图标）", !attrChildren.slice(1).some((row) => row._children?.some((r) => objs[r.__id__]?._name === "icon")));
@@ -202,6 +202,10 @@ const rowsH = gSizeOf("role_alloc_rows");
 const headY = gLposOf("role_alloc_title");
 const headH = gSizeOf("role_alloc_title") ?? 18;
 const dividerY = gLposOf("role_alloc_divider");
+// 属性列表 10 行后比 8 行多 44px：列表底边必须仍在加点段分隔线上方，否则末行压住「属性加点」
+const attrY = gLposOf("role_attributes");
+const attrH = gSizeOf("role_attributes");
+check("几何：属性列表底边在分隔线上方（末行不与加点段重叠）", typeof attrY === "number" && typeof attrH === "number" && typeof dividerY === "number" && attrY - attrH > dividerY + 8, `列表底 ${attrY - attrH} / 分隔线 ${dividerY}`);
 check("几何：段头底在行区顶上方（首行不与段头重叠）", typeof headY === "number" && typeof rowsY === "number" && headY - headH / 2 >= rowsY, `段头底 ${headY - headH / 2} / 行区顶 ${rowsY}`);
 check("几何：行区底在弹窗底内（末行不被截断）", typeof rowsY === "number" && typeof rowsH === "number" && typeof dialogH === "number" && rowsY - rowsH > -dialogH / 2, `行区底 ${rowsY - rowsH} / 弹窗半高 ${-dialogH / 2}`);
 check("几何：分隔线在段头上方", typeof dividerY === "number" && dividerY > headY, `分隔线 ${dividerY} / 段头 ${headY}`);
@@ -214,10 +218,10 @@ check(
 );
 check("role_alloc_divider 是 Divider 实例", isInstanceOf(rawObjs, objs.indexOf(byName("role_alloc_divider")), "Divider"));
 const reset = byName("role_alloc_reset");
-check("洗点键是 ToneButton 实例", isInstanceOf(rawObjs, objs.indexOf(reset), "ToneButton"));
+check("洗点键是档位按钮实例", isToneButtonInstance(rawObjs, objs.indexOf(reset)));
 // ToneButton 的组件级 override：propertyPath 单段 + TargetInfo.localID 带 `/` 前缀（组件寻址约定）
 const toneOverrides = rawObjs.filter((o) => o?.__type__ === "CCPropertyOverrideInfo" && o.propertyPath?.length === 1 && o.value !== undefined);
-check("洗点键 tone = danger", toneOverrides.some((o) => o.propertyPath[0] === "tone" && o.value === "danger"));
+check("洗点键无 tone override（统一 PrimaryButton，外观由 prefab 源写死）", !toneOverrides.some((o) => o.propertyPath[0] === "tone"));
 check("洗点键 text = 洗 点", toneOverrides.some((o) => o.propertyPath[0] === "text" && o.value === "洗 点"));
 const bodyHosts = nodes.filter((n) => compsOf(n).some((c) => c.__type__ === bodyType));
 check("RoleInfoBody 挂在根节点上", bodyHosts.length === 1 && bodyHosts[0]._name === "RoleInfoDialog");

@@ -7,6 +7,7 @@ import type { Atlas } from "./equipAlign/atlas";
 import { firstFrameName, measureSolid } from "./equipAlign/atlas";
 import { loadInAtlas, probeInAtlas } from "./equipAlign/assets";
 import { useLibraryEquipments } from "./equipAlign/equipment-source";
+import { useLibraryFashions } from "./equipAlign/fashion-source";
 import type { InGeometry, InItem, Vec2 } from "./equipAlignIn/model";
 import {
   boxToScreen,
@@ -15,6 +16,7 @@ import {
   handAnchorOf,
   isDirty,
   itemsFromCatalog,
+  itemsFromFashions,
   nudge as nudgeGeometry,
   round2,
   scaleBy,
@@ -96,7 +98,7 @@ const IN_VIEW_MARGIN = 64;
  * 没有内观素材的装备本来就摆不上圆盘，不该出现在列表里。构造挪进组件（清单是异步来的）。
  */
 
-const KIND_LABELS = { cloth: "衣服", weapon: "武器" } as const;
+const KIND_LABELS = { cloth: "衣服", weapon: "武器", fashion: "时装" } as const;
 type Kind = keyof typeof KIND_LABELS;
 
 /** 清单为空时的占位：下游（几何计算 / 素材请求）拿到合法对象，页面走空态分支不渲染 */
@@ -232,14 +234,22 @@ export function EquipInAlignPage() {
    * 所以分两次构造，不能一次生成后按 kind 改。
    */
   const library = useLibraryEquipments();
+  const fashions = useLibraryFashions();
   const itemsByKind = useMemo(() => {
     const cloth = library.items.filter((item) => item.slot === "cloth");
     const weapon = library.items.filter((item) => item.slot === "weapon");
     const built = itemsFromCatalog({ clothes: cloth, weapons: [] }, true);
     const builtWeapons = itemsFromCatalog({ clothes: [], weapons: weapon }, false);
-    return { cloth: built.clothes, weapon: builtWeapons.weapons };
-  }, [library.items]);
-  const allItems = useMemo(() => [...itemsByKind.cloth, ...itemsByKind.weapon], [itemsByKind]);
+    return {
+      cloth: built.clothes,
+      weapon: builtWeapons.weapons,
+      fashion: itemsFromFashions(fashions.items),
+    };
+  }, [library.items, fashions.items]);
+  const allItems = useMemo(
+    () => [...itemsByKind.cloth, ...itemsByKind.weapon, ...itemsByKind.fashion],
+    [itemsByKind],
+  );
 
   /** 参照衣服：先按 `inShow.baseClothKey` 找，找不到退「第一件有内观素材的衣服」 */
   const baseCloth = useMemo(
@@ -660,7 +670,7 @@ export function EquipInAlignPage() {
         <aside className="w-full shrink-0 xl:w-52">
           <Card>
             <div className="mb-2 flex gap-1">
-              {(["cloth", "weapon"] as Kind[]).map((value) => (
+              {(["cloth", "weapon", "fashion"] as Kind[]).map((value) => (
                 <button
                   key={value}
                   onClick={() => {
@@ -680,9 +690,11 @@ export function EquipInAlignPage() {
             <div className="mt-2 max-h-[560px] overflow-auto">
               {items.length === 0 ? (
                 <p className="px-2 py-3 text-xs leading-relaxed text-ink-4">
-                  {library.loading
-                    ? "正在读取装备清单…"
-                    : `装备库里还没有带内观素材的${KIND_LABELS[kind]} —— 先去「装备管理」填上内观图集，回来就能调。`}
+                  {library.loading || (kind === "fashion" && fashions.loading)
+                    ? "正在读取清单…"
+                    : kind === "fashion"
+                      ? "时装库里还没有带内观素材的时装 —— 先去「时装配置」填上内观图集，回来就能调。"
+                      : `装备库里还没有带内观素材的${KIND_LABELS[kind]} —— 先去「装备管理」填上内观图集，回来就能调。`}
                 </p>
               ) : null}
               {visibleItems.map((item) => {
@@ -847,7 +859,7 @@ export function EquipInAlignPage() {
               <Button variant="primary" onClick={saveActive} loading={pending === activeItem.id} disabled={Boolean(pending) || loadingSaved}>
                 保存本件{unsaved ? " ●" : ""}
               </Button>
-              {activeItem.kind === "cloth" ? (
+              {activeItem.kind !== "weapon" ? (
                 <Button variant="outline" onClick={snapToPlate}>
                   脚踩圆盘
                 </Button>

@@ -12,9 +12,12 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * （1px 描边实机不渲染 → 先描边色铺满再内缩填底色）。
  *
  * 原configs `selfRow` 段的样式语义搬进这里的 @property 缺省（prefab 为准，代码只写文案
- * —— #1407 MapEntryButton 口径）：fill=surface-2 沉底、border=gold-2 次级金属描边、
+ * —— 与当初 MapEntryButton 同一口径）：fill=surface-2 沉底、border=gold-2 次级金属描边、
  * 字 = gold-4 亮金 f11（「我的名次：第 N 名」是这一条里唯一的强调）。
  * 文字由 LeaderboardDialog.renderSelf 写（文案与判据留在弹窗，底板只管长什么样）。
+ *
+ * 注：MapEntryButton 那颗已于 #2160 收尾时拆掉（底板改静态 Sprite，脚本零逻辑即删），
+ * 这里只保留当时的配色口径说明。
  */
 @ccclass("LeaderboardSelfRow")
 @executeInEditMode

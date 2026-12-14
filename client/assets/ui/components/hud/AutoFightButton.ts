@@ -6,10 +6,10 @@ import AutoFightButtonView from "./AutoFightButtonView";
 
 /**
  * 自动挂机开关按钮（#1813：不再 new Node / instantiate —— 外观就是 BottomBar.prefab 里
- * AutoFight 锚点下的那颗嵌套实例（底板 / 外圈 / 图标槽 / 文字都在 prefab），
- * 本类只对它的 View 调数据接口 `setEnabled` 切换开关态，并把点击绑在实例节点上。
+ * AutoFight 锚点下的那颗嵌套实例（底板 / 图标槽 / 文字都在 prefab，且不随状态变），
+ * 本类只把点击绑在实例节点上，并按挂机状态把文案交给 View 切「挂机中 / 挂机」。
  *
- * 点击切换 AutoBattle 的挂机状态；外观随状态切换由 AutoBattle 回调同步
+ * 点击切换 AutoBattle 的挂机状态；文案随状态切换由 AutoBattle 回调同步
  * （挂机在别处被关闭时也能刷新）。
  */
 export default class AutoFightButton {
@@ -41,7 +41,7 @@ export default class AutoFightButton {
     AutoBattle.setHangEnabled(!AutoBattle.isHangEnabled());
   }
 
-  /** 按挂机状态切换外观：底板边框与图标/文字颜色开 = 金、关 = 灰；开启态再亮出外圈金晕（#1085） */
+  /** 按挂机状态切换文案（开 = 挂机中 / 关 = 挂机）；边框 / 外圈 / 图标色由 prefab 定，不随状态变 */
   private refresh(enabled: boolean) {
     this.view?.setEnabled(enabled);
   }

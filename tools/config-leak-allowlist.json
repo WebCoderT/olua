@@ -615,24 +615,6 @@
       "reason": "HOVER_TIP 模块层常量（#1861 内联）：悬停提示是随鼠标动态创建/销毁的无 prefab 载体节点，唯一的读者是 HoverTipBody 自己；抽进 configs 只会变成「单读者多一份要同步的地方」（#1913）。"
     },
     {
-      "file": "ui/components/hud/MessageLog.ts",
-      "rule": "tunable",
-      "match": "bar: { height: 3, radius: 2, bg: T.surface.sunken, fill: T.gold[3], full: T.ember[3], gap: 8 },",
-      "reason": "MessageLog.LAYOUT.head.bar：容量条是运行时按占比重画的 Graphics 动态零件（无 prefab 载体，#1861 内联），单读者；颜色已全部走 token（#1913）。"
-    },
-    {
-      "file": "ui/components/hud/MessageLog.ts",
-      "rule": "tunable",
-      "match": "paddingX: 12,",
-      "reason": "MessageLog.LAYOUT 的行区/底注左右留白：动态消息行是运行时生成（无 prefab 载体，#1861 内联），单读者常量（#1913）。"
-    },
-    {
-      "file": "ui/components/hud/MessageLog.ts",
-      "rule": "tunable",
-      "match": "gap: 6,",
-      "reason": "MessageLog.LAYOUT.rows.gap：行内「时间/标签/正文」的间距，动态行运行时生成（无 prefab 载体），单读者常量（#1913）。"
-    },
-    {
       "file": "ui/components/hud/SmallMap.ts",
       "rule": "tunable",
       "match": "const RAIL_GRID = { columns: 5, buttonSize: new Size(58, 24), gap: 3 };",
@@ -715,6 +697,22 @@
       "rule": "cn",
       "match": "prefab 节点缺 Label",
       "reason": "#1943 引导遮罩 prefab 的 fail-fast 诊断（缺注入/缺节点/缺组件，同 DialogFrame.createDialog 先例）：只进开发者控制台，玩家不可见，不是 UI 文案。"
+    },
+    {
+      "file": "ui\\components\\dialogs\\GoodDetailBody.ts",
+      "rule": "cn",
+      "reason": "两条中文 throw 是 prefab 未注入 / @property 引用不全时的开发期 fail-fast 报错（面向维护者，玩家正常流程永远看不到），与 dialog-builder.createDialog / HoverTipDialog 的同类报错同一口径；不是玩家可见文案，不该进 configs。"
+    },
+    {
+      "file": "ui\\components\\dialogs\\GoodDetailBody.ts",
+      "rule": "nodeName",
+      "reason": "getChildByName(\"value\") 取的是 GoodDetailDialog.prefab 属性行 / 战斗力行内部的数值子节点名（静态标签槽结构契约，两端都在代码/prefab 里），不是可调配置；改名要同步改生成器与 Body，与 monster_head 同类。"
+    },
+    {
+      "file": "ui\\helpers\\parts\\dialog-builder.ts",
+      "rule": "nodeName",
+      "match": "const content = dialog.getChildByName(\"good_detail_content\");",
+      "reason": "按名取 GoodDetailDialog.prefab 的内容容器（prefab 与 createGoodDetailDialog 的同一份结构契约），是内部节点身份不是可调配置。"
     }
   ]
 }

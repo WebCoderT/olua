@@ -20,8 +20,6 @@ export const uiTexts = {
   rank_growth_closed_tip: "军衔晋升暂未开放",
   /** 升级弹窗左列表在链为空时的占位（不铺一排假卡片） */
   label_growth_chain_empty: "暂未开放",
-  /** 小地图活动条里未开放活动的砖（#1837 稿：世界首领 / 行会争霸是锁定态，点了统一这句） */
-  act_locked_tip: "该活动暂未开放",
 
   //#region 浮动提示：战魂
   /** 战魂已到最高阶 */
@@ -78,10 +76,8 @@ export const uiTexts = {
   auto_recycle_tip: "背包已满，自动回收 {count} 件，获得 {price} 绑定元宝",
   /** #1289 */
   auto_recycle_scan_tip: "自动回收 {count} 件，获得 {price} 绑定元宝",
-  /** #1289：等级段选项文案（段规则见 configs/equipments.recycleLevelBands） */
-  auto_recycle_band: "{min}-{max}级",
-  /** #2029：自动回收弹窗说明行（只列部位勾选 + 区间输入即生效；文字烘在 prefab） */
-  auto_recycle_hint: "输入等级区间，勾选要回收的部位（输入后自动生效）",
+  /** #2139：自动回收弹窗说明行（只列部位勾选，勾了就回收该部位全部等级；文字烘在 prefab） */
+  auto_recycle_hint: "勾选要回收的部位（勾选后自动生效）",
   /** 自动回收弹窗标题（openFrame 外壳与 prefab 烘的样板字同源，#1871） */
   auto_recycle_title: "自动回收",
   /** 自动回收弹窗内「一键回收」按钮（按当前勾选清单立即执行，保留两步确认） */
@@ -142,14 +138,6 @@ export const uiTexts = {
   /** 复活请求失败（服务端拒绝或网络不通；死亡弹窗保留可重试） */
   revive_failed_tip: "复活失败，请稍后重试",
 
-  //#region 消息记录：任务流水（#1224，HUD 右下角「消息记录」里的「任务」分类）
-  /** 目标进度前进（{quest} = 任务名 · {done}/{total}） */
-  message_log_quest_progress: "「{quest}」目标进度 {done} / {total}",
-  /** 目标达成、可以回去交付（进了追踪栏的「可交付」同一时刻） */
-  message_log_quest_ready: "「{quest}」已完成目标，可交付",
-  /** 已交付领奖 */
-  message_log_quest_claimed: "「{quest}」已交付",
-
   //#region 通用 NPC 对话框（#1337；底部全宽 prefab，文案全部走这里）
   /** 后台没配对话文案且没有可操作任务时的兜底 */
   npc_dialog_empty: "（这位 NPC 还没有话要说。）",
@@ -166,55 +154,19 @@ export const uiTexts = {
   /** 底部那颗「关闭」（#1843：弹窗唯一的功能件） */
   label_npc_dialog_close: "关闭",
 
-  //#region 消息记录：个人流水（#1229：经验 / 等级 / 货币 / 物品 / 成长；数值自带符号，如 {value} = +3,200）
-  /** 经验增减（{value} 带符号） */
-  message_log_exp: "经验 {value}",
-  /** 等级提升（{from} 原等级 · {to} 新等级） */
-  message_log_level_up: "等级提升 Lv.{from} → Lv.{to}",
-  /** 等级下调（后台调整 / 纠偏；正常玩法不会出现） */
-  message_log_level_down: "等级调整 Lv.{from} → Lv.{to}",
-  /** 绑定元宝增减（{value} 带符号） */
-  message_log_money: "绑定元宝 {value}",
-  /** 物品到手（{name} 物品名 · {count} 件数）：拾取 / 购买 / 邮件 / 任务奖励 / 回收返还都走这句 */
-  message_log_item_gain: "获得 {name} ×{count}",
-  /** 物品减少（{name} 物品名 · {count} 件数）：使用 / 丢弃 / 出售 / 合成消耗 */
-  message_log_item_lose: "消耗 {name} ×{count}",
-  /** 技能点增减（{value} 带符号；升级给的点也会走这句） */
-  message_log_skill_point: "技能点 {value}",
-  /** 属性点增减（{value} 带符号） */
-  message_log_attr_point: "属性点 {value}",
-  /** 四维加点（{attr} 力量/敏捷/体质/精神 · {value} 带符号） */
-  message_log_attr: "{attr} {value}",
-  /** 战斗力变化（{value} 带符号） */
-  message_log_combat: "战斗力 {value}",
-  /** 技能升级（{skill} 技能名 · {level} 新等级） */
-  message_log_skill_up: "{skill} 升至 Lv.{level}",
-  /** 技能等级下调（后台调整；正常玩法不会出现） */
-  message_log_skill_down: "{skill} 调整至 Lv.{level}",
-  /** 战魂阶位变化（{level} 新阶数） */
-  message_log_soul: "战魂 Lv.{level}",
-  /** 称号阶位变化（{level} 新阶数） */
-  message_log_title: "称号「{label}」",
-  /** 军衔阶位变化（{level} 新阶数） */
-  message_log_rank: "军衔 第 {level} 阶",
-  /** 穿上一件装备（{name} 装备名） */
-  message_log_equip_on: "装备 {name}",
-  /** 脱下装备（{name} 装备名） */
-  message_log_equip_off: "脱下 {name}",
-  /** 更换时装（{name} 时装名） */
-  message_log_fashion: "更换时装 {name}",
-  /** 脱下时装 */
-  message_log_fashion_off: "脱下时装",
-
   //#region 浮动提示：拾取
-  /** 拾取到物品（{names} = 物品名列表或「名称 x数量」） */
-  pickup_tip: "拾取 {names}",
-  /** 背包满导致拾取失败 */
+  /** 背包满导致拾取失败（成功拾取不再飘字：物品进包的反馈在背包与地面节点上） */
   pickup_full_tip: "背包已满",
   /** 多件物品并列时的分隔符 */
   label_list_separator: "、",
   /** 单件物品的「名称 x数量」写法 */
   label_good_count: "{name} x{count}",
+
+  //#region 浮动提示：同类合并
+  /** 多条顶部飘字合并到同一条时的分隔符 */
+  tip_batch_separator: " · ",
+  /** 多条货币入账合并后的简短写法（{value} = 合计绑定元宝） */
+  tip_merged_bind_gold: "共获得 {value} 绑定元宝",
 
   //#region 浮动提示：拾取失败（#804 / docs/18 §6.4 的九种 code，每种都有话说）
   /**
@@ -267,11 +219,22 @@ export const uiTexts = {
    */
   mall_good_kind_drug: "药品",
   /**
+   * 卡片品质行里表示「时装」的那两个字（#2088）
+   *
+   * 时装在商城是可上架商品但不进背包（买进 fashionsOwned），类别行同样不能空着。
+   */
+  mall_good_kind_fashion: "时装",
+  /**
    * 商城卡片上的价格（{value} = configs/mall.getMallPrice 的结果）
    *
    * 带单位：卡片右侧孤零零一个数字会被读成「数量」而不是「要花多少」。
    */
   mall_price: "{value} 绑元",
+  /**
+   * 贵族折扣生效时的价格：{value} = 折后价，{original} = 后台配置的原价（都已按万格式化）。
+   * 折前折后一起显示，玩家能看出省了多少；没折扣时仍用 mall_price，不出现两个相同数字。
+   */
+  mall_price_discount: "{value}({original}) 绑元",
   /** 商城分页：翻页按钮文案与页码（{page} = 当前页，{total} = 总页数，见 configs/mall.getMallGoods 分页） */
   label_mall_first_page: "首 页",
   label_mall_prev_page: "上一页",
@@ -343,6 +306,10 @@ export const uiTexts = {
   role_orb_mp_caption: "法力",
 
   //#region 浮动提示：自动战斗与寻路
+  /** 底部挂机按钮的文案（用户口径 2026-12-13：状态只由文字体现，不再换边框 / 外圈 / 图标色） */
+  auto_fight_button_idle: "挂机",
+  /** 挂机进行中的按钮文案 */
+  auto_fight_button_on: "挂机中",
   /** 自动战斗状态提示（挂机开启期间跟随主角常显） */
   auto_battle_status_attack: "自动战斗中",
   /** 自动寻路状态提示（自动战斗走位期间跟随主角常显） */
@@ -407,13 +374,12 @@ export const uiTexts = {
   //#region 浮动提示：活动与功能解锁
   /** 泡点活动开启 */
   activity_started_tip: "泡点活动已开启，尽情享受吧～",
-  /** 功能未解锁（{feature} 功能 · {level} 级开放） */
-  feature_locked_tip: "{feature}功能需要在{level}级后开放",
   /**
    * 入口已放出但功能还没做（{feature} = 入口名）
    *
-   * 与上一条要分开：`feature_locked_tip` 是「等级不够、练级就能用」，
-   * 这条是「还没做」。两者混用会让玩家以为练级能解锁一个根本不存在的功能（#485）
+   * 别和「等级不够」混用：以前底栏按 openLevel 拦人时有 `feature_locked_tip`
+   * （「{feature}功能需要在{level}级后开放」），功能取消等级限制后一并删除了。
+   * 把「还没做」说成「练级能解锁」，会让玩家以为练级能开一个根本不存在的功能（#485）
    */
   feature_coming_soon: "{feature}功能正在开发中",
 
@@ -490,9 +456,11 @@ export const uiTexts = {
   /** 成长线右栏「消耗」行的名称（称号 / 战魂是升级，军衔是晋升） */
   label_growth_cost: "升级消耗",
   label_rank_cost: "晋升消耗",
-  /** 成长线右栏属性表的列标题（稿 .gside h4：「晋升加成」/「升级加成」） */
+  /** 成长线右栏属性表的列标题（历史「晋升加成」/「升级加成」，三窗现已不显示对比） */
   label_growth_bonus: "升级加成",
   label_rank_bonus: "晋升加成",
+  /** 成长线右栏属性表新标题：只显示选中目标自身属性，不显示与下一档的对比 */
+  label_growth_attributes: "属性",
   /** 成长线右栏「当前余额」行（稿 17-growth 的 .gcost 第二行） */
   label_growth_balance: "当前余额",
   /** 消耗值（{value} = 绑定元宝数，界面已带千分位） */
@@ -644,8 +612,6 @@ export const uiTexts = {
   noble_dialog_threshold: "门槛 {value} 元",
   /** 中栏徽记字（没档位时也是它） */
   noble_dialog_badge: "贵",
-  /** 中栏档位描述（{label} 档名 · {threshold} 本档门槛，设计稿正文） */
-  noble_dialog_desc: "累计充值额度达到 {threshold} 元即享{label}：该档特权状态整档生效，档位随额度现算、升降级即时生效。",
   /** 空态中栏描述（{threshold} 最低档门槛） */
   noble_dialog_desc_empty: "累计充值额度达到最低档 {threshold} 元即成为贵族；档位由额度现算，无需领取、即时生效。",
   /** 空态中栏档名 */
@@ -707,6 +673,8 @@ export const uiTexts = {
   label_bag_tidy: "一键整理",
   /** 「自动回收」按钮（点击开关自动回收弹窗；#1278 起一键回收按钮移入弹窗内） */
   label_bag_auto_recycle: "自动回收",
+  /** 自动回收弹窗里的「自动穿戴更好装备」开关（勾上后背包变化自动换装；行宽有限，文案取「自动穿戴」） */
+  label_bag_auto_wear: "自动穿戴",
   /** 「自动使用」按钮（点击开关自动使用弹窗） */
   label_bag_auto_use: "自动使用",
   /** 「一键回收」按钮（正常态 / 两步确认的待确认态） */
@@ -948,12 +916,11 @@ export const uiTexts = {
   realtime_status_disconnected: "已断开",
   realtime_status_idle: "未连接",
   /**
-   * 实时连接日志（#1326：右下角消息记录的「系统」类目）
+   * 实时连接日志（console 诊断口径）
    *
-   * 连接全生命周期各点位落流水 —— 排查「连到哪 / 卡在哪一步 / 错在哪」时不用再接电脑看 console
-   * （原生包玩家根本看不到 console）。{url} 是完整建连网址（含一次性票据参数，票据 30 秒过期）。
+   * 连接全生命周期各点位写 console，排查「连到哪 / 卡在哪一步 / 错在哪」。
+   * {url} 是完整建连网址（含一次性票据参数，票据 30 秒过期）。
    */
-  realtime_log_tag: "[实时]",
   realtime_log_start: "开始建立实时连接",
   realtime_log_ticket_failed: "取票失败：{detail}",
   realtime_log_connecting: "建连：{url}",
@@ -1078,18 +1045,8 @@ export const uiTexts = {
   login_music_on_tip: "背景音乐已开启",
   //#region 界面标签：小地图入口按钮（#1310 由图标改文字；几何见 SmallMap.ts 的 RAIL_GRID）
   /**
-   * 小地图正下方的 5 个入口（key 见 smallMapEntries.entries；#1837 稿删「世界 / 线路」——
-   * 世界地图改点地图面板 / M 键开，游戏不分线）
-   *
-   * 都用功能名，不写图标 —— 玩家认不出那套描边图标谁是谁。
+   * 声音开关的飘字提示（按钮文案是 prefab 静态件，开关状态只用这两句表达）
    */
-  map_entry_ranking: "排行榜",
-  map_entry_achievement: "成就",
-  map_entry_mail: "消息中心",
-  map_entry_config: "设置",
-  map_entry_sound: "声音",
-  /** #1953 声音开关：关着时按钮显示「静音」，提示与登录页那两句分开 */
-  map_entry_sound_off: "静音",
   sound_on_tip: "声音已开启",
   sound_off_tip: "声音已关闭",
   //#endregion

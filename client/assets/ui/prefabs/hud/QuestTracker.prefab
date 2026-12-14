@@ -37,7 +37,7 @@
         "__id__": 2
       },
       {
-        "__id__": 64
+        "__id__": 62
       }
     ],
     "_lpos": {
@@ -68,7 +68,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 65
+      "__id__": 63
     }
   },
   {
@@ -93,7 +93,7 @@
       "y": 1
     },
     "__prefab": {
-      "__id__": 67
+      "__id__": 65
     }
   },
   {
@@ -607,7 +607,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 66
+      "__id__": 64
     }
   },
   {
@@ -632,7 +632,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 68
+      "__id__": 66
     }
   },
   {
@@ -672,7 +672,7 @@
         "__id__": 61
       },
       {
-        "__id__": 63
+        "__id__": 69
       }
     ],
     "removedComponents": []
@@ -683,7 +683,7 @@
       "__id__": 49
     },
     "asset": {
-      "__uuid__": "64e38a47-f8ec-4bde-8abb-a4040bbcb35b",
+      "__uuid__": "86f5e5ce-e290-44bb-b7c3-93cc9d33ab5c",
       "__expectedType__": "cc.Prefab"
     },
     "fileId": "xH9M/oTLce1feQeBd76ima",
@@ -761,22 +761,6 @@
       "__id__": 58
     },
     "propertyPath": [
-      "tone"
-    ],
-    "value": "gold"
-  },
-  {
-    "__type__": "cc.TargetInfo",
-    "localID": [
-      "/4O2QIsO5RjyTd3m0+1RSE"
-    ]
-  },
-  {
-    "__type__": "CCPropertyOverrideInfo",
-    "targetInfo": {
-      "__id__": 60
-    },
-    "propertyPath": [
       "fontSize"
     ],
     "value": 11
@@ -790,7 +774,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 62
+      "__id__": 60
     },
     "propertyPath": [
       "text"
@@ -820,7 +804,7 @@
       "__id__": 49
     },
     "__prefab": {
-      "__id__": 69
+      "__id__": 67
     }
   },
   {
@@ -869,5 +853,22 @@
   {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "AwsGJqblUUmsPoKUpBejs0"
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "Fvdst4X2cDv0rjLF52esUS",
+      "E62v5OrrFj1hln+43HCFhk"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 68
+    },
+    "propertyPath": [
+      "_string"
+    ],
+    "value": "详"
   }
 ]

@@ -10322,14 +10322,14 @@
     },
     "/admin/equip-aligns/{id}": {
       "put": {
-        "description": "**整份覆盖**，不是部分更新：位置 / 缩放 / 是否用绝对值是联动的一组状态，分字段更新会让「只想改缩放」的请求留下上一次的位置，页面上表现为「改完缩放位置也跟着变了」。\n\n- `outPositions` **必须正好 8 个**（多一个少一个都说明页面与配置已经错位）；\n- `outScale` 必须在 0.05 ~ 10 之间；\n- `outManual` 只对武器有意义：true = `outPositions` 是绝对位置，false = 运行时自动算。\n\n**只有外观**：内观（角色弹窗里转盘上的位置）是客户端运行时按身体内容 bbox 现算的，没有可以手调的常量，所以这里没有对应字段。\n\n`id` 只校验形态（`cloth:<基础件>` / `weapon:<基础件>` / `role:<1|2>`），**不校验存在性** —— 装备清单在客户端配置里，服务端硬编一份会漂移，而且会让「新增一件衣服得先发服务端」成为发布依赖。\n\n同 id 重复保存是幂等的（UPSERT），不会报 409。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**整份覆盖**，不是部分更新：位置 / 缩放 / 是否用绝对值是联动的一组状态，分字段更新会让「只想改缩放」的请求留下上一次的位置，页面上表现为「改完缩放位置也跟着变了」。\n\n- `outPositions` **必须正好 8 个**（多一个少一个都说明页面与配置已经错位）；\n- `outScale` 必须在 0.05 ~ 10 之间；\n- `outManual` 只对武器有意义：true = `outPositions` 是绝对位置，false = 运行时自动算。\n\n**只有外观**：内观（角色弹窗里转盘上的位置）是客户端运行时按身体内容 bbox 现算的，没有可以手调的常量，所以这里没有对应字段。\n\n`id` 只校验形态（`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>` / `role:<1|2>`），**不校验存在性** —— 装备清单在客户端配置里，服务端硬编一份会漂移，而且会让「新增一件衣服得先发服务端」成为发布依赖。\n\n同 id 重复保存是幂等的（UPSERT），不会报 409。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminEquipAlign.save",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "对齐目标：`cloth:cloth_1` / `weapon:weapon_1` / `role:1`",
+            "description": "对齐目标：`cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2` / `role:1`",
             "schema": {
               "type": "string"
             }
@@ -10394,7 +10394,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "对齐目标：`cloth:cloth_1` / `weapon:weapon_1` / `role:1`",
+            "description": "对齐目标：`cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2` / `role:1`",
             "schema": {
               "type": "string"
             }
@@ -10490,14 +10490,14 @@
     },
     "/admin/equip-in-aligns/{id}": {
       "put": {
-        "description": "**整份覆盖**，不是部分更新：位置与两轴缩放是联动的一组状态，分字段更新会让「只想改缩放」的请求留下上一次的位置。\n\n- `inScaleX` / `inScaleY` 各自在 0.05 ~ 10 之间（素材画布差异大，两轴不一定相等）；\n- `inPosition` 是弹窗坐标系里的点（原点 = 弹窗中心，y 向上）；\n- `inManual` 只对武器有意义：true = 用这个绝对位置；false = 客户端仍按「当前衣服的内容 bbox」自动算。\n\n**没有旋转**：`inRotate` 不在契约里 —— 工作台不调它，存了也没人读（与「不做存了没人读的字段」一致）。\n\n`id` 只校验形态（`cloth:<基础件>` / `weapon:<基础件>`），**不校验存在性**；同 id 重复保存是幂等的（UPSERT），不会报 409。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**整份覆盖**，不是部分更新：位置与两轴缩放是联动的一组状态，分字段更新会让「只想改缩放」的请求留下上一次的位置。\n\n- `inScaleX` / `inScaleY` 各自在 0.05 ~ 10 之间（素材画布差异大，两轴不一定相等）；\n- `inPosition` 是弹窗坐标系里的点（原点 = 弹窗中心，y 向上）；\n- `inManual` 只对武器有意义：true = 用这个绝对位置；false = 客户端仍按「当前衣服的内容 bbox」自动算。\n\n**没有旋转**：`inRotate` 不在契约里 —— 工作台不调它，存了也没人读（与「不做存了没人读的字段」一致）。\n\n`id` 只校验形态（`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>`），**不校验存在性**；同 id 重复保存是幂等的（UPSERT），不会报 409。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminEquipInAlign.save",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "内观目标：`cloth:cloth_1` / `weapon:weapon_1`",
+            "description": "内观目标：`cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2`",
             "schema": {
               "type": "string"
             }
@@ -10562,7 +10562,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "内观目标：`cloth:cloth_1` / `weapon:weapon_1`",
+            "description": "内观目标：`cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2`",
             "schema": {
               "type": "string"
             }
@@ -14765,7 +14765,7 @@
     },
     "/admin/mall/goods": {
       "get": {
-        "description": "商品 = 运营手动上架的装备变体或药品（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。\n\n- 检索：`categoryId`（**商城分类**）+ `keyword`（id 与名称）+ `level`（物品等级）+ `kind` / `slot`；\n- 回包带 `levels`（当前分类范围内出现过的物品等级，给等级下拉用）；\n- 排序：分类序 → 物品等级 → id。上架后本体被删的孤儿行照实列出（名称退回 id），便于清理。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "商品 = 运营手动上架的装备变体 / 药品 / 时装（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。\n\n- 检索：`categoryId`（**商城分类**）+ `keyword`（id 与名称）+ `level`（物品等级）+ `kind` / `slot`；\n- 回包带 `levels`（当前分类范围内出现过的物品等级，给等级下拉用）；\n- 排序：分类序 → 物品等级 → id。上架后本体被删的孤儿行照实列出（名称退回 id），便于清理。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminMall.listGoods",
         "parameters": [
           {
@@ -14848,7 +14848,7 @@
             "name": "kind",
             "required": false,
             "in": "query",
-            "description": "按品类筛：equipment（装备）/ drug（药品）",
+            "description": "按品类筛：equipment（装备）/ drug（药品）/ fashion（时装）",
             "schema": {
               "type": "string"
             }
@@ -14909,7 +14909,7 @@
         }
       },
       "post": {
-        "description": "把一件装备变体或一种药品挂到某个分类下（缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。\n\n- 商品 id 不在目录（装备变体 + drugs）→ 404（`50021`）；分类不存在 → 404（`50025`）。\n- 已上架再上架 → 409（`50026`，一件物品全商城只能挂一行；想换分类直接 PATCH 商品的 `categoryId`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "把一件装备变体 / 药品 / 时装挂到某个分类下（时装买进玩家拥有清单、不进背包；缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。\n\n- 商品 id 不在目录（装备变体 + drugs + fashions）→ 404（`50021`）；分类不存在 → 404（`50025`）。\n- 已上架再上架 → 409（`50026`，一件物品全商城只能挂一行；想换分类直接 PATCH 商品的 `categoryId`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMall.createGood",
         "parameters": [],
         "requestBody": {
@@ -14966,7 +14966,7 @@
     },
     "/admin/mall/catalog": {
       "get": {
-        "description": "上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）拼成同一形状。\n\n- `category` 是**物品自己的分类**：装备填部位 key（weapon / cloth …），药品填 `drug`，留空 = 全部；\n- `level` 精确匹配等级（留空 = 全部）；`keyword` 模糊匹配 id 与名称；\n- 回包带 `levels`（当前分类下出现过的等级，给等级下拉用）与每行的 `listed`（已在商城上架）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 时装（`fashions`）拼成同一形状。\n\n- `category` 是**物品自己的分类**：装备填部位 key（weapon / cloth …），药品填 `drug`，时装填 `fashion`，留空 = 全部；\n- `level` 精确匹配等级（留空 = 全部）；`keyword` 模糊匹配 id 与名称；\n- 回包带 `levels`（当前分类下出现过的等级，给等级下拉用）与每行的 `listed`（已在商城上架）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminMall.listCatalog",
         "parameters": [
           {
@@ -15031,7 +15031,7 @@
             "name": "category",
             "required": false,
             "in": "query",
-            "description": "物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）；留空 = 全部",
+            "description": "物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ fashion（时装）；留空 = 全部",
             "schema": {
               "type": "string"
             }
@@ -15075,7 +15075,7 @@
             "admin": []
           }
         ],
-        "summary": "可上架目录（装备 + 药品，按分类与等级筛）",
+        "summary": "可上架目录（装备 + 药品 + 时装，按分类与等级筛）",
         "tags": [
           "管理端"
         ],
@@ -15273,7 +15273,7 @@
     },
     "/admin/fashions": {
       "get": {
-        "description": "id 清单固定（seed 自配置快照的 20 套），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称，`acquireChannel` 按获得渠道筛。\n\n属性 seed 时全 0（原配置就是零加成），在这里运营可改；图标 / 内观 / 外观资源路径同样可改（管理端可视化选择器）。\n\n**排序**：`sort` 取 `id` / `label` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "id 清单来自配置快照，**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称，`acquireChannel` 按获得渠道筛。\n\n属性 seed 时全 0（原配置就是零加成），在这里运营可改；图标 / 内观 / 外观资源路径同样可改（管理端可视化选择器）。\n\n**排序**：`sort` 取 `id` / `label` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 sellPrice 升序，同价按 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminFashion.list",
         "parameters": [
           {
@@ -16421,7 +16421,7 @@
     },
     "/game-config/equip-align": {
       "get": {
-        "description": "管理端「装备对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1` / `role:1`。\n\n**列表里没有的 id = 用客户端配置里的值**，所以客户端是「按 id 对齐、缺省不动」，不是整份替换。\n\n`outPositions` 是 8 个方向的外观位移（顺序见客户端 `configs/animation` 的 `directions`，y 向上为正）；`outManual=true` 表示它是绝对位置，false / 缺省表示运行时按身体帧自动算、`outPositions` 只当微调（只对武器有意义）。\n\n需要玩家令牌（与快照同口径：配置属于玩法数据）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "description": "管理端「装备对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2` / `role:1`。\n\n**列表里没有的 id = 用客户端配置里的值**，所以客户端是「按 id 对齐、缺省不动」，不是整份替换。\n\n`outPositions` 是 8 个方向的外观位移（顺序见客户端 `configs/animation` 的 `directions`，y 向上为正）；`outManual=true` 表示它是绝对位置，false / 缺省表示运行时按身体帧自动算、`outPositions` 只当微调（只对武器有意义）。\n\n需要玩家令牌（与快照同口径：配置属于玩法数据）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
         "operationId": "gameConfig.equipAlign",
         "parameters": [],
         "responses": {
@@ -16465,7 +16465,7 @@
     },
     "/game-config/equip-in-align": {
       "get": {
-        "description": "管理端「内观对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1`。\n\n**列表里没有的 id = 用客户端配置里的值**，客户端是「按 id 对齐、缺省不动」。\n\n`inPosition` 是弹窗坐标系里的一个点（原点 = 弹窗中心，y 向上）；`inScaleX` / `inScaleY` 是两轴缩放；`inManual=true` 表示武器的位置与缩放用这份绝对值，false / 缺省表示客户端仍按「当前衣服的内容 bbox」自动算（衣服不看这个字段：它一直是绝对位置）。\n\n需要玩家令牌（与快照同口径）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "description": "管理端「内观对齐」工作台保存的全部几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2`。\n\n**列表里没有的 id = 用客户端配置里的值**，客户端是「按 id 对齐、缺省不动」。\n\n`inPosition` 是弹窗坐标系里的一个点（原点 = 弹窗中心，y 向上）；`inScaleX` / `inScaleY` 是两轴缩放；`inManual=true` 表示武器的位置与缩放用这份绝对值，false / 缺省表示客户端仍按「当前衣服的内容 bbox」自动算（衣服不看这个字段：它一直是绝对位置）。\n\n需要玩家令牌（与快照同口径）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
         "operationId": "gameConfig.equipInAlign",
         "parameters": [],
         "responses": {
@@ -33545,7 +33545,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `role:<1|2>`（裸模按性别）"
+            "description": "目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>` / `role:<1|2>`（裸模按性别）"
           },
           "outScale": {
             "type": "number",
@@ -33640,7 +33640,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "目标 id：`cloth:<基础件>` / `weapon:<基础件>`"
+            "description": "目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>`"
           },
           "inScaleX": {
             "type": "number",
@@ -36958,7 +36958,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id）"
+            "description": "商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；时装为其 fashions.id）"
           },
           "categoryId": {
             "type": "string",
@@ -36966,15 +36966,15 @@
           },
           "kind": {
             "type": "string",
-            "description": "品类：equipment（装备）/ drug（药品）"
+            "description": "品类：equipment（装备）/ drug（药品）/ fashion（时装）"
           },
           "label": {
             "type": "string",
-            "description": "显示名（装备取变体名，药品取 drugs.label）"
+            "description": "显示名（装备取变体名，药品取 drugs.label，时装取 fashions.label）"
           },
           "icon": {
             "type": "string",
-            "description": "图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon）"
+            "description": "图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon，时装取 fashions.icon）"
           },
           "slot": {
             "type": "string",
@@ -37081,11 +37081,11 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "物品 id（装备变体 id / 药品 id）"
+            "description": "物品 id（装备变体 id / 药品 id / 时装 id）"
           },
           "kind": {
             "type": "string",
-            "description": "品类：equipment（装备）/ drug（药品）"
+            "description": "品类：equipment（装备）/ drug（药品）/ fashion（时装）"
           },
           "label": {
             "type": "string",
@@ -43798,7 +43798,7 @@
             "type": "number",
             "description": "进入所需等级（0 = 不限）",
             "minimum": 0,
-            "maximum": 200
+            "maximum": 700
           },
           "tmxId": {
             "type": "string",
@@ -44183,7 +44183,7 @@
             "type": "number",
             "description": "进入所需等级（0 = 不限）",
             "minimum": 0,
-            "maximum": 200
+            "maximum": 700
           }
         },
         "required": [
@@ -46440,7 +46440,7 @@
           },
           "category": {
             "type": "string",
-            "description": "物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）；留空 = 全部"
+            "description": "物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ fashion（时装）；留空 = 全部"
           },
           "level": {
             "type": "number",
@@ -46495,7 +46495,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "按品类筛：equipment（装备）/ drug（药品）"
+            "description": "按品类筛：equipment（装备）/ drug（药品）/ fashion（时装）"
           },
           "level": {
             "type": "number",

@@ -25,6 +25,23 @@ import { getWorldColliderRect } from "../utils/physics/MoveBlocking";
 import { getHitWindowId } from "../utils/input/Pointer";
 import CombatChannel, { CombatKillReward, CombatSettleHit, EntityEnterFrame, EntityLeaveFrame, MonsterAiFrame, MonsterCastEntry, MonsterHitEntry, MonsterKillEntry, PlayerHitEntry, WorldSnapshot } from "../utils/net/CombatChannel";
 import RealtimeClient from "../utils/net/RealtimeClient";
+import { loadingConfig } from "../../configs/loading";
+
+/**
+ * 待落场的一只怪（world 首帧全量快照里「场还没有」的那些）
+ *
+ * 只存服务快照给的事实：实例 id、怪物 key、落点与当前血量。真正的 Monster 数据与节点
+ * 在轮到它的时候才由 spawn 创建 —— 一帧里几百次 addClip + 建节点是进图卡顿的主因，
+ * 而且第一拍 AOI 就会把视野外的大部分 leave 掉（这些节点本来会被建出来立刻销毁）。
+ */
+interface PendingMonsterSpawn {
+  monsterId: string;
+  position: Vec3;
+  instanceId: string;
+  hp?: number;
+  /** 入队顺序：距离相同时先来先建，避免每帧排序抖动导致同一批怪反复换序 */
+  seq: number;
+}
 
 /**
  * 怪物管理器（静态类）
@@ -62,6 +79,11 @@ export default class MonsterManager {
 
   /** 实例 id -> 怪物节点（服务端结算按 targetId 找落点；换图清场时一起清） */
   private static instanceIndex = new Map<string, Node>();
+
+  /** 待落场队列（实例 id -> 待建怪）；world 首帧与 enter 帧只入队，由 flushPendingSpawns 分帧建节点 */
+  private static pendingSpawns = new Map<string, PendingMonsterSpawn>();
+  /** 入队序号（距离相同时保持稳定顺序） */
+  private static pendingSeq = 0;
 
   /** 按实例 id 取怪物节点（#693 互见动作的朝向与特效落点用；不在场返回 null） */
   static nodeOf(instanceId: string): Node | null {
@@ -114,6 +136,8 @@ export default class MonsterManager {
     });
     this.monsterMap.clear();
     this.instanceIndex.clear();
+    this.pendingSpawns.clear();
+    this.pendingSeq = 0;
     // 状态特效是怪物节点的子节点，上面 destroy 时已经一并销毁；这里只清账，避免下次进图带着旧记录
     this.statusEffects.clear();
     this.worldSeen = false;
@@ -139,6 +163,8 @@ export default class MonsterManager {
     const monster: Monster = { ...resource, ...stats, id: monsterId, hp: hp ?? stats.maxHp, hpRecover: 0, instanceId: instanceId ?? `mon_${this.instanceSeq}` };
     // 节点：创建并挂载到怪物层
     const monsterNode = this.createMonsterNode(monster);
+    // 按需补装动画片段用：首装只有待机，其余动作由 MonsterAI 切过来时按这份来源补装
+    MonsterAI.setAnimationSource(monsterNode, monster.out, monster.speedRate);
     LayerManager.addToMonsterLayer(monsterNode);
     // 入场景后再确认待机动画在播（Cocos 3.8.7 实测：createMonsterBody 在「还没挂进场景」的
     // 节点上 play，state 建得出来但节点启用后不会自动恢复 —— spriteFrame 一直是 null，
@@ -226,7 +252,7 @@ export default class MonsterManager {
   static applyServerAi(data: MonsterAiFrame) {
     for (const entry of data.monsters) {
       const node = this.instanceIndex.get(entry.i);
-      if (!node) continue; // 还没生成的怪（重生广播的 world 帧会先落场），下一帧再对齐
+      if (!node) continue; // 还在待落场队列里的怪（或重生广播还没入队），落场后下一帧再对齐
       // 血量（#670）：别人打的伤害也走这一条 —— 血条不能只在自己出手时才动
       const monster = this.monsterMap.get(node);
       if (monster && entry.hp !== undefined && entry.hp !== monster.hp) {
@@ -540,8 +566,12 @@ export default class MonsterManager {
         if (monster && !entry.alive && monster.hp > 0) this.applyDamage(node, monster, 0, 0, true);
         continue;
       }
-      if (!entry.alive) continue; // 死亡中的怪不生成；重生广播一到会作为「新增」落场
-      this.spawn(entry.monsterKey, new Vec3(entry.x, entry.y), entry.instanceId, entry.hp);
+      // 死亡中的怪不落场；重生广播一到会作为「新增」入队。队列里若有同一 id（排队期间死的）也撤掉
+      if (!entry.alive) {
+        this.cancelPending(entry.instanceId);
+        continue;
+      }
+      this.enqueueSpawn(entry.monsterKey, new Vec3(entry.x, entry.y), entry.instanceId, entry.hp);
     }
     // 场上有、快照里没有：**不再演死亡**（#810）—— 快照按视野裁剪之后，最常见的缺席原因是
     // 「这只怪在你视野外」（进图那一份是全量，之后的重生广播只含看得见的），播死亡动画会让
@@ -551,6 +581,11 @@ export default class MonsterManager {
     for (const instanceId of Array.from(this.instanceIndex.keys())) {
       if (seen.has(instanceId)) continue;
       this.despawn(instanceId);
+    }
+    // 排队中的同理：第一拍 AOI 可能已经把视野外的怪 leave 掉了，别等轮到它再建出来
+    for (const instanceId of Array.from(this.pendingSpawns.keys())) {
+      if (seen.has(instanceId)) continue;
+      this.cancelPending(instanceId);
     }
   }
 
@@ -564,8 +599,7 @@ export default class MonsterManager {
   static applyEntityEnter(frame: EntityEnterFrame) {
     for (const entry of frame.monsters) {
       if (!entry.alive) continue;
-      if (this.instanceIndex.has(entry.instanceId)) continue;
-      this.spawn(entry.monsterKey, new Vec3(entry.x, entry.y), entry.instanceId, entry.hp);
+      this.enqueueSpawn(entry.monsterKey, new Vec3(entry.x, entry.y), entry.instanceId, entry.hp);
     }
   }
 
@@ -576,7 +610,52 @@ export default class MonsterManager {
    * 迟到的事件（结算 / AI 帧）按 id 找不到节点会静默跳过，这是各落点早有的口径。
    */
   static applyEntityLeave(frame: EntityLeaveFrame) {
-    for (const instanceId of frame.monsters) this.despawn(instanceId);
+    for (const instanceId of frame.monsters) {
+      // 还在队列里的直接撤掉：leave 先于分帧轮到它是常态（进图首帧全量 + 首拍 AOI 裁剪）
+      this.cancelPending(instanceId);
+      this.despawn(instanceId);
+    }
+  }
+
+  /** 入队（已在场 / 已排队的同一实例不重复） */
+  private static enqueueSpawn(monsterId: string, position: Vec3, instanceId: string, hp?: number) {
+    if (this.instanceIndex.has(instanceId) || this.pendingSpawns.has(instanceId)) return;
+    this.pendingSpawns.set(instanceId, { monsterId, position, instanceId, hp, seq: ++this.pendingSeq });
+  }
+
+  /** 撤销一条尚未落场的排队（离开视野 / 快照里已死 / 换图清场） */
+  private static cancelPending(instanceId: string) {
+    this.pendingSpawns.delete(instanceId);
+  }
+
+  /**
+   * 每帧落场一批待建怪（由 Game.update 调用）：按与角色的距离优先建近处的
+   *
+   * 排队期间怪可能已 leave / 被快照清掉，出队后再确认一次 id 已不在场；
+   * 单帧上限来自 loadingConfig.monsterSpawnPerFrame（只影响出现快慢，不影响数据）。
+   * @param origin 角色当前世界坐标（取不到时按入队顺序建，不猜位置）
+   */
+  static flushPendingSpawns(origin: Vec3 | null) {
+    if (this.pendingSpawns.size === 0) return;
+    const pending = Array.from(this.pendingSpawns.values());
+    if (origin) {
+      pending.sort((a, b) => {
+        const dxa = a.position.x - origin.x;
+        const dya = a.position.y - origin.y;
+        const dxb = b.position.x - origin.x;
+        const dyb = b.position.y - origin.y;
+        return dxa * dxa + dya * dya - (dxb * dxb + dyb * dyb) || a.seq - b.seq;
+      });
+    } else {
+      pending.sort((a, b) => a.seq - b.seq);
+    }
+    const limit = Math.max(1, loadingConfig.monsterSpawnPerFrame);
+    for (let i = 0; i < pending.length && i < limit; i++) {
+      const item = pending[i];
+      this.pendingSpawns.delete(item.instanceId);
+      if (this.instanceIndex.has(item.instanceId)) continue;
+      this.spawn(item.monsterId, item.position, item.instanceId, item.hp);
+    }
   }
 
   /** 按实例 id 摘掉一只怪（离开视野；死亡有奖励/无奖励两条路各自走 applyDamage） */

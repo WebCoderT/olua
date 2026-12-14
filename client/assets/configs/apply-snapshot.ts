@@ -22,6 +22,7 @@ import {
   applyMoneyItemRows,
   applyEquipmentRules,
   applyFashionRows,
+  fashionData,
   applyItemRows,
   applyLevelCurves,
   applyMallCatalog,
@@ -519,6 +520,111 @@ function applyInGeometry(target: InTransform, row: EquipInAlign): void {
   target.inScaleY = row.inScaleY > 0 ? row.inScaleY : 1;
   target.inPosition = new Vec2(row.inPosition.x, row.inPosition.y);
   target.inManual = row.inManual === true;
+}
+
+//#endregion
+
+//#region 时装对齐几何（人眼调参类，与装备同表不同前缀）
+
+/**
+ * 时装外观 / 内观对齐（#2088）
+ *
+ * 时装是自带武器的全身图，也要「退回选角再进图」肉眼验收，所以和装备走同一张覆盖表
+ * （`equip_aligns` / `equip_in_aligns`）、同一组 `GET /game-config/equip-align` 接口，
+ * 只是 id 前缀换成 `fashion:`。服务端只认形态，这里再按 id 找到真正的时装行。
+ *
+ * 缺省 = 没有覆盖行：`RoleAppearance` 继续按该性别默认身体的 8 向几何摆，`RoleInShowView`
+ * 继续按画布中心 / 不缩放摆。于是「重置 = 删行」与「从没调过」完全等价。
+ *
+ * 每次覆写前先还原：快照会把 `fashionData` 整表重建，重进游戏时旧对象已失效；
+ * 还原旧对象只是为了让基线数组不持有过期引用，新对象随后重新记基线。
+ */
+type FashionOutTarget = { outScale?: number; outPositions?: Vec2[]; outManual?: boolean };
+type FashionInTarget = { inScaleX?: number; inScaleY?: number; inPosition?: Vec2; inManual?: boolean };
+
+const FASHION_PREFIX = "fashion:";
+
+function fashionEntry(id: string): FashionOutTarget & FashionInTarget | null {
+  const key = id.slice(FASHION_PREFIX.length);
+  return fashionData.find((fashion) => fashion.id === key) ?? null;
+}
+
+/** 时装外观对齐覆写（每次进图随装备外观几何一起拉） */
+export function applyFashionAlignRows(rows: EquipAlign[]): void {
+  resetFashionAlignRows();
+  if (!rows) return;
+  for (const row of rows) {
+    if (typeof row?.id !== "string" || row.id.indexOf(FASHION_PREFIX) !== 0) continue;
+    const target = fashionEntry(row.id);
+    if (!target) continue;
+    rememberFashionOutBaseline(target);
+    target.outScale = row.outScale > 0 ? row.outScale : 1;
+    target.outPositions = row.outPositions.map((point) => new Vec2(point.x, point.y));
+    target.outManual = row.outManual;
+  }
+}
+
+const fashionOutBaselines: Array<{ target: FashionOutTarget; outScale?: number; outPositions?: Vec2[]; outManual?: boolean }> = [];
+
+function rememberFashionOutBaseline(target: FashionOutTarget): void {
+  if (fashionOutBaselines.some((entry) => entry.target === target)) return;
+  fashionOutBaselines.push({
+    target,
+    outScale: target.outScale,
+    outPositions: target.outPositions?.map((point) => new Vec2(point.x, point.y)),
+    outManual: target.outManual,
+  });
+}
+
+/** 还原到「没有覆盖行」的状态（删行 = 出厂） */
+export function resetFashionAlignRows(): void {
+  for (const entry of fashionOutBaselines) {
+    entry.target.outScale = entry.outScale;
+    entry.target.outPositions = entry.outPositions?.map((point) => new Vec2(point.x, point.y));
+    entry.target.outManual = entry.outManual;
+  }
+  fashionOutBaselines.length = 0;
+}
+
+/** 时装内观对齐覆写（进图与开角色弹窗各拉一次，与装备内观同一条路） */
+export function applyFashionInAlignRows(rows: EquipInAlign[]): void {
+  resetFashionInAlignRows();
+  if (!rows) return;
+  for (const row of rows) {
+    if (typeof row?.id !== "string" || row.id.indexOf(FASHION_PREFIX) !== 0) continue;
+    const target = fashionEntry(row.id);
+    if (!target) continue;
+    rememberFashionInBaseline(target);
+    target.inScaleX = row.inScaleX > 0 ? row.inScaleX : 1;
+    target.inScaleY = row.inScaleY > 0 ? row.inScaleY : 1;
+    target.inPosition = new Vec2(row.inPosition.x, row.inPosition.y);
+    target.inManual = row.inManual === true;
+  }
+}
+
+const fashionInBaselines: Array<{ target: FashionInTarget; inScaleX?: number; inScaleY?: number; inPosition?: Vec2; inManual?: boolean }> = [];
+
+function rememberFashionInBaseline(target: FashionInTarget): void {
+  if (fashionInBaselines.some((entry) => entry.target === target)) return;
+  const position = target.inPosition;
+  fashionInBaselines.push({
+    target,
+    inScaleX: target.inScaleX,
+    inScaleY: target.inScaleY,
+    inPosition: position ? new Vec2(position.x, position.y) : undefined,
+    inManual: target.inManual,
+  });
+}
+
+/** 还原到「没有覆盖行」的状态（删行 = 出厂） */
+export function resetFashionInAlignRows(): void {
+  for (const entry of fashionInBaselines) {
+    entry.target.inScaleX = entry.inScaleX;
+    entry.target.inScaleY = entry.inScaleY;
+    entry.target.inPosition = entry.inPosition ? new Vec2(entry.inPosition.x, entry.inPosition.y) : undefined;
+    entry.target.inManual = entry.inManual;
+  }
+  fashionInBaselines.length = 0;
 }
 
 //#endregion

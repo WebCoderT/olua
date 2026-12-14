@@ -112,6 +112,32 @@ export function getEquipmentNameParts(equipment: Equipment): EquipmentNameParts 
 }
 
 /**
+ * 从装备名称末尾剥掉职业后缀（`·战士` / `·魔法师` / `·道士`），供详情弹窗把职业单独开一行显示。
+ *
+ * 职业是运营写在装备名里的（服务端变体行的 label，如 `赤焰轻甲戒指·战士`），而 `equipment.occupation`
+ * 是从基础件继承的 `'4'`（全职业），不能当来源，故只能按名称后缀取。全职业装备名不带该后缀 →
+ * 返回 occupation=null，详情里整行隐藏。只给详情弹窗用：商城 / 掉落 / 背包的展示名保持原样。
+ */
+const EQUIPMENT_OCCUPATION_NAME_SUFFIXES = ["魔法师", "战士", "道士"] as const;
+
+export interface EquipmentNameOccupation {
+  /** 去掉职业后缀后的纯名称 */
+  label: string;
+  /** 剥出的职业文字（全职业装备为 null） */
+  occupation: string | null;
+}
+
+export function splitEquipmentNameOccupation(name: string): EquipmentNameOccupation {
+  for (const occupation of EQUIPMENT_OCCUPATION_NAME_SUFFIXES) {
+    const suffix = `·${occupation}`;
+    if (name.endsWith(suffix)) {
+      return { label: name.slice(0, -suffix.length), occupation };
+    }
+  }
+  return { label: name, occupation: null };
+}
+
+/**
  * 按前后缀倍率缩放战斗属性（六项攻防区间、maxHp 与每秒回血逐项相乘后取整）
  *
  * 导出是给配置快照覆写用的（#363）：管理端只改**基础件**（普通的·人级）的属性，
@@ -230,24 +256,6 @@ export function buildEquipmentMap(data: EquipmentData[]): Map<string, Equipment>
 export function getRecyclePrice(equipment: Equipment | null | undefined): number {
   if (!equipment) return 0;
   return Math.max(0, Math.round(equipment.recyclePrice ?? 0));
-}
-
-/**
- * 自动回收的等级段（#1289，用户定）：首段 **1-10 级**，之后 **5 级一段**排到当前装备表的最高等级
- * （出厂装备 1~60 级 → 1-10、11-15、16-20 … 56-60，共 11 段）。
- *
- * 段的边界是**固定规则**，不随数据漂：运营加了 65 级装备只会多出「61-65」这样的新段，
- * 已保存的勾选（按段下界记）不会跟着错位。装备表为空时只有首段。
- */
-export function recycleLevelBands(): Array<{ min: number; max: number }> {
-  let maxLevel = 0;
-  equipmentBySlot.forEach((bucket) => bucket.forEach((item) => { if (item.level > maxLevel) maxLevel = item.level; }));
-  const bands: Array<{ min: number; max: number }> = [{ min: 1, max: 10 }];
-  while (bands[bands.length - 1].max < maxLevel) {
-    const min = bands[bands.length - 1].max + 1;
-    bands.push({ min, max: min + 4 });
-  }
-  return bands;
 }
 
 /**

@@ -162,17 +162,14 @@ try {
   };
   const BODY_REFS = {
     settings: ["selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
-    // #1791：三件内容件改成 prefab 引用（标题 / 网格 / 格子），另按 uuid 核同源
-    teleport: ["scroll", "content", "groupTitlePrefab", "gridPrefab"],
+    // 传送官内容件全量静态烘在 prefab 里：Body 只持滚动区与内容容器，不再持模板 prefab
+    teleport: ["scroll", "content"],
     hoverTip: ["header", "icon", "title", "rowTemplate", "descriptionTemplate"],
   };
   /** prefab 型 @property：字段名 → 目标 prefab（`__uuid__` 必须等于它的 .meta） */
   const PREFAB_REFS = {
     settings: {},
-    teleport: {
-      groupTitlePrefab: "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab",
-      gridPrefab: "ui/prefabs/dialogs/MapTeleportGrid.prefab",
-    },
+    teleport: {},
     hoverTip: {},
   };
   /** 传送官这些契约名在**内容件 prefab 内部**，不在 dialog 的节点树上（A 段另核） */
@@ -324,7 +321,7 @@ try {
         // #1689：按钮是 lib/ToneButton.prefab 实例，组件与文字子件都在实例内部，有效值读 override
         const btn = buttonPropsOf(objs, buttonNode);
         check(`${rowKey} 按钮是 lib/ToneButton.prefab 实例（不许再手搓一份）`, btn.isInstance);
-        check(`${rowKey} 按钮档位 = ${rowKey === "select" ? "gold" : "danger"}`, btn.tone === (rowKey === "select" ? "gold" : "danger"), `${btn.tone}`);
+        check(`${rowKey} 按钮档位 = primary（统一 PrimaryButton）`, btn.tone === "primary", `${btn.tone}`);
         check(`${rowKey} 按钮几何 = configs.rows`, btn.pos?.x === settings.buttonX && btn.size?.w === settings.buttonWidth && btn.size?.h === settings.buttonHeight, `${btn.pos?.x} ${btn.size?.w}×${btn.size?.h}`);
         check(`${rowKey} 按钮文案 override 非空（静态件要看得见字）`, !!btn.text, `${btn.text}`);
       }
@@ -417,8 +414,8 @@ try {
       const cellLockedButton = cellParts.find((node) => node?._name === group.nodes.buttonLocked);
       const normalTone = buttonPropsOf(cellFile.objs, cellNormalButton);
       const lockedTone = buttonPropsOf(cellFile.objs, cellLockedButton);
-      check("格子常态按钮 = lib/ToneButton.prefab 实例（normal 档）", normalTone.isInstance && normalTone.tone === "normal", `${normalTone.tone}`);
-      check("格子锁定态按钮 = disabled 档（不靠代码压暗）", lockedTone.isInstance && lockedTone.tone === "disabled", `${lockedTone.tone}`);
+      check("格子常态按钮 = lib/PrimaryButton.prefab 实例（外观统一 primary）", normalTone.isInstance && normalTone.tone === "primary", `${normalTone.tone}`);
+      check("格子锁定态按钮也是 PrimaryButton 实例（靠 active 切状态，不靠档位压暗）", lockedTone.isInstance && lockedTone.tone === "primary", `${lockedTone.tone}`);
       check("按钮尺寸 = uiSize.middleButtonSize", normalTone.size?.w === buttonW && normalTone.size?.h === buttonH, `${normalTone.size?.w}×${normalTone.size?.h}`);
       check("按钮贴格子顶（多出来的高度全给等级行）", normalTone.pos?.y === (cellRootSize.height - buttonH) / 2, `${normalTone.pos?.y}`);
       check("格子 prefab 烘了样板文案（实例化后写不进真值，运行时补）", !!normalTone.text && !!lockedTone.text);
@@ -444,7 +441,7 @@ try {
       check("当前图两件 prefab 里默认隐藏（运行时只切 active）", hiddenInPrefab(group.nodes.buttonCurrent) && hiddenInPrefab(group.nodes.badgeCurrent));
       const cellCurrentButton = cellParts.find((node) => node?._name === group.nodes.buttonCurrent);
       const currentTone = buttonPropsOf(cellFile.objs, cellCurrentButton);
-      check("当前图按钮 = 金档（稿 35：当前所在图置金）", currentTone.isInstance && currentTone.tone === "gold", `${currentTone.tone}`);
+      check("当前图按钮 = PrimaryButton 实例（外观统一 primary）", currentTone.isInstance && currentTone.tone === "primary", `${currentTone.tone}`);
       const cellBadge = cellParts.find((node) => node?._name === group.nodes.badgeCurrent);
       check("「当前」角标是文字（Label 在 TextLabel 实例里）", !!cellFile.compOf(cellBadge, "cc.Label"));
       check("「当前」角标文案 = texts.ts 单一真相（不许代码另写一份）", cellFile.compOf(cellBadge, "cc.Label")?._string === currentBadge, `${cellFile.compOf(cellBadge, "cc.Label")?._string}`);
@@ -487,11 +484,11 @@ try {
         `H=${gridPrefabLayout?._horizontalDirection}`,
       );
       check("网格换行往下叠（TOP_TO_BOTTOM = 1）", gridPrefabLayout?._verticalDirection === 1, `V=${gridPrefabLayout?._verticalDirection}`);
-      // #1793：网格的「行为」在根组件里 —— 格子模板归它自己管，弹窗不再持有 cellPrefab
+      // 网格只负责把静态格子接到数据上：不再持格子模板，运行时不补 UI
       const gridCompType = compTypeOf("ui/components/dialogs/MapTeleportGrid.ts");
       const gridComp = gridFile.objs.find((o) => o && o.__type__ === gridCompType);
       check("网格 prefab 根上有 MapTeleportGrid 组件", !!gridComp);
-      check("网格组件持有 cellPrefab（= MapTeleportCell.prefab，运行时补格子用）", gridComp?.cellPrefab?.__uuid__ === cellUuid, `${gridComp?.cellPrefab?.__uuid__}`);
+      check("网格组件不再持 cellPrefab（禁止运行时补格子）", !!gridComp && !("cellPrefab" in gridComp));
 
       // 内容区：真实内容 + 与配置快照同源（运营改库后没重跑生成器会在这里红）
       const contentKids = childrenOf(content);
@@ -734,18 +731,15 @@ try {
     "传送官把数据交给两个组件（标题 setTitle / 整组格子 setCells，Body 不再翻子件）",
     /getComponent\(MapTeleportGrid\)\?\.setCells\(/.test(bodySources.teleport) && /getComponent\(MapTeleportGroupTitle\)\?\.setTitle\(/.test(bodySources.teleport),
   );
-  // #1791 → #1793：三件内容件是**资源引用**；格子模板挂在网格组件上，弹窗只持两份分组级 prefab
+  // 内容件全部静态烘进 prefab：Body / Grid 都不再持模板 prefab，也不实例化 UI
   check(
-    "传送官两份分组级 prefab 是 prefab 型 @property（编辑器里可见可跳）",
-    ["groupTitlePrefab", "gridPrefab"].every((name) =>
-      new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*public ${name}: Prefab \\| null`).test(bodySources.teleport),
-    ),
+    "传送官 Body 不再持 groupTitlePrefab / gridPrefab",
+    !/groupTitlePrefab|gridPrefab/.test(bodySources.teleport),
   );
-  // 网格组件：格子模板 + 「按数据对齐子节点」都在它身上（拆解 / 封装公用组件）
   const gridSource = read("assets/ui/components/dialogs/MapTeleportGrid.ts");
   check(
-    "网格组件持 cellPrefab 并自己 setCells（Body 不必知道格子）",
-    /@property\(\{ type: Prefab \}\)\s*\n\s*public cellPrefab: Prefab \| null/.test(gridSource) && /public setCells\(data: MapCellData\[\]\): void/.test(gridSource),
+    "网格组件不持 cellPrefab、不实例化，只 setCells 复用静态格子",
+    !/cellPrefab|instantiate/.test(gridSource) && /public setCells\(data: MapCellData\[\]\): void/.test(gridSource),
   );
   check("网格组件把文案 / 两态交给 MapTeleportCell", /getComponent\(MapTeleportCell\)\?\.setData\(/.test(gridSource));
   // 样板格就是第 1 格：按数据刷新必须从 children[0] 起写。
@@ -760,7 +754,7 @@ try {
     "传送官先按数据收掉 prefab 里铺过的组（没下发的组不留预置内容）",
     /shown\.has\(type\)/.test(bodySources.teleport) && /child\.active = shown\.has/.test(bodySources.teleport),
   );
-  check("传送官缺内容时实例化共用 prefab 兜底（不再克隆模板节点）", /instantiate\(prefab\)/.test(bodySources.teleport));
+  check("传送官不在运行时实例化共用 prefab 兜底（全量静态）", !/instantiate\(/.test(bodySources.teleport));
   // —— 代码只改数据：这三条是「不许把效果/位置写回代码」的硬闸 ——
   check("传送官不画图（没有 Graphics）", !/Graphics/.test(dialogSources.teleport + bodySources.teleport));
   check("传送官不写位置 / 尺寸（版式归 prefab）", !/setPosition\(|setContentSize\(/.test(dialogSources.teleport + bodySources.teleport));

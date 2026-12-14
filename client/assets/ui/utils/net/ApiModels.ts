@@ -6469,7 +6469,7 @@ export type EquipAlignPoint = {
 
 export type EquipAlign = {
   /**
-   * 目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `role:<1|2>`（裸模按性别）
+   * 目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>` / `role:<1|2>`（裸模按性别）
    */
   id: string;
   /**
@@ -6525,7 +6525,7 @@ export type EquipInAlignPoint = {
 
 export type EquipInAlign = {
   /**
-   * 目标 id：`cloth:<基础件>` / `weapon:<基础件>`
+   * 目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>`
    */
   id: string;
   /**
@@ -8666,7 +8666,7 @@ export type MallCategoryRemove = {
 
 export type MallGoodItem = {
   /**
-   * 商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id）
+   * 商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；时装为其 fashions.id）
    */
   id: string;
   /**
@@ -8674,15 +8674,15 @@ export type MallGoodItem = {
    */
   categoryId: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）
+   * 品类：equipment（装备）/ drug（药品）/ fashion（时装）
    */
   kind: string;
   /**
-   * 显示名（装备取变体名，药品取 drugs.label）
+   * 显示名（装备取变体名，药品取 drugs.label，时装取 fashions.label）
    */
   label: string;
   /**
-   * 图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon）
+   * 图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon，时装取 fashions.icon）
    */
   icon: string;
   /**
@@ -8752,11 +8752,11 @@ export type MallGoodPage = {
 
 export type MallCatalogItem = {
   /**
-   * 物品 id（装备变体 id / 药品 id）
+   * 物品 id（装备变体 id / 药品 id / 时装 id）
    */
   id: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）
+   * 品类：equipment（装备）/ drug（药品）/ fashion（时装）
    */
   kind: string;
   /**
@@ -14653,7 +14653,7 @@ export type MallCatalogQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）；留空 = 全部
+   * 物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ fashion（时装）；留空 = 全部
    */
   category?: string;
   /**
@@ -14692,7 +14692,7 @@ export type MallGoodQuery = {
    */
   slot?: string;
   /**
-   * 按品类筛：equipment（装备）/ drug（药品）
+   * 按品类筛：equipment（装备）/ drug（药品）/ fashion（时装）
    */
   kind?: string;
   /**

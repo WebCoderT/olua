@@ -1,8 +1,8 @@
-import { _decorator, Component, instantiate, Node, Prefab } from "cc";
+import { _decorator, Component, Node } from "cc";
 import ToneButton from "../common/ToneButton";
 import MapTeleportCell from "./MapTeleportCell";
 
-const { ccclass, property } = _decorator;
+const { ccclass } = _decorator;
 
 /** 一个地图格子要显示的数据（文案 / 等级 / 是否锁定 / 点下去做什么） */
 export interface MapCellData {
@@ -32,25 +32,21 @@ export interface MapGroupData {
  * ## 为什么网格也要有组件
  *
  * 网格是「prefab 定版式、宿主填内容」的容器：朝向 / 行配置 / 间距 / 单元格全在
- * `MapTeleportGrid.prefab` 里（一份定义，三组共用），内容（格子）由宿主摆进来。
- * 把「按数据对齐格子」的逻辑放在这里，弹窗就只剩「拿到网格 → 交一组数据」，
- * 不必自己数 `children`、不必持有 `cellPrefab`——格子的模板归网格自己管。
+ * `MapTeleportGrid.prefab` 里（一份定义，三组共用），内容（格子）全部静态烘进
+ * `MapTeleportDialog.prefab`。把「按数据对齐格子」的逻辑放在这里，弹窗就只剩
+ * 「拿到网格 → 交一组数据」，不再持有格子模板、不在运行时补 UI。
  *
- * ## 格子是实例（不是代码拼出来的）
+ * ## 格子是静态实例（不是代码拼出来的）
  *
- * prefab 里已经按配置快照摆好了格子实例（`mountedChildren`）：`children[0]` 是网格自带的
- * 样板格（承担第 1 张图），其余是 `slice(1)`。这里只按**下标**复用：
- * 数量不够时用 `cellPrefab` 补一枚（编辑器里看不到它，只有运行时才补 + warn），
- * 多出来的隐藏（Layout 会重排）。
+ * prefab 里已经按配置快照摆好了全部格子实例：`children[0]` 是网格自带的样板格
+ * （承担第 1 张图），其余是挂载的格子。这里只按**下标**复用，多出来的隐藏（Layout 会重排）；
+ * 缺格直接报错 —— 不在运行时实例化，避免生成出编辑器里看不到、也没有静态契约的 UI。
  *
  * 不写位置、不写尺寸、不画图、不改配色 —— 全在 prefab 里（`tools/audit-dialog-static.cjs`
  * 的 `TELEPORT_STYLE_FREE` 守点会拦住写回去的代码）。
  */
 @ccclass("MapTeleportGrid")
 export default class MapTeleportGrid extends Component {
-  /** 格子模板（`MapTeleportCell.prefab`；prefab 里摆好的实例不够时按它补） */
-  @property({ type: Prefab })
-  public cellPrefab: Prefab | null = null;
 
   /** 每个格子当前的数据（节点复用，点击时按节点取回来） */
   private cells = new Map<Node, MapCellData>();
@@ -70,40 +66,21 @@ export default class MapTeleportGrid extends Component {
     return this.node.children;
   }
 
-  /** 按数据刷新格子：多的隐藏、缺的用 `cellPrefab` 补（补不到就 warn 并停） */
+  /** 按数据刷新静态格子：多的隐藏；prefab 少铺了格子直接报错，不运行时生成 */
   public setCells(data: MapCellData[]): void {
-    const preinstalled = this.presetCells.length;
+    const preset = this.presetCells;
+    if (preset.length < data.length) {
+      throw new Error(`[map-teleport] 静态格子不足（${preset.length} < ${data.length}），请先补齐 MapTeleportDialog.prefab（禁止运行时生成格子）`);
+    }
     for (let index = 0; index < data.length; index += 1) {
-      let cell = this.presetCells[index];
-      if (!cell) {
-        cell = this.mountCell(data[index]) ?? undefined;
-        if (!cell) {
-          // 开发期日志（audit-config-leak 只豁免 `console.` 同行里的中文）
-          console.warn(`MapTeleportGrid: 预置的格子不够（${preinstalled} < ${data.length}），超出的图不显示 —— 请重跑 client/tools/gen-shell-dialog-prefabs.cjs`);
-          break;
-        }
-      }
+      const cell = preset[index];
       cell.active = true;
       this.fill(cell, data[index]);
     }
     // prefab 里铺的格子比数据多（运营删了图）：多余的隐藏，Layout 会重排
-    const preset = this.presetCells;
     for (let index = data.length; index < preset.length; index += 1) {
       preset[index].active = false;
     }
-  }
-
-  /** 用格子模板补一枚（只在「数据比 prefab 铺过的多」时走到） */
-  private mountCell(data: MapCellData): Node | null {
-    if (!this.cellPrefab) {
-      console.warn("MapTeleportGrid: 缺 cellPrefab 引用，补不出格子 —— 重跑 client/tools/gen-map-teleport-prefabs.cjs");
-      return null;
-    }
-    const cell = instantiate(this.cellPrefab);
-    cell.name = `map_cell_${data.mapId}`;
-    this.node.addChild(cell);
-    console.warn(`MapTeleportGrid: prefab 里没有 map_cell_${data.mapId}，已用 cellPrefab 实例化兜底 —— 请重跑 client/tools/gen-shell-dialog-prefabs.cjs 把真实内容铺进来`);
-    return cell;
   }
 
   /** 写一格的文案 / 两态 / 点击（文案与两态归 `MapTeleportCell`，这里不碰子件） */

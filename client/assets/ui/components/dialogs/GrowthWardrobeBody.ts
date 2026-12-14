@@ -1,4 +1,4 @@
-import { _decorator, Node, Prefab } from "cc";
+import { _decorator, Node } from "cc";
 import { GrowthBodyBase } from "./GrowthBodyBase";
 import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
@@ -7,32 +7,20 @@ const { ccclass, property } = _decorator;
 
 
 /**
- * 成长总览弹窗**本体**组件（#1607 批 3d → #1689 合并 → #1857 批 1 收进公共基类）
+ * 成长总览弹窗**本体公共基类**（#2178 拆分后只承载两窗共用槽位）
  *
- * 两个总览窗（称号 / 元神）是**同一个引擎** `GrowthWardrobeDialog` 的两份配置，静态件
- * 几何与结构完全一致 —— 所以是**一份 prefab、一个 Body 类**（#1689 前是两份同构 prefab，
- * 只有节点前缀 `title_*` / `soul_*` 与提示行文案不同，那正是重复）。
+ * 两个总览窗仍共用同一份引擎 `GrowthWardrobeDialog`，但中栏几何不同（名牌 300×110 /
+ * 立绘 300×224、信息行位置不同），所以拆成 `TitleWardrobeDialog.prefab` 与
+ * `SoulWardrobeDialog.prefab` 两份，分别由 `TitleWardrobeBody` / `SoulWardrobeBody` 注入。
+ * 这里只放两窗都有的页签条、双按钮、动画槽、卡片样例；样式全部烘在各自 prefab。
  *
- * 本体是 `ui/prefabs/dialogs/WardrobeOverviewDialog.prefab`，`Game.start` 注入一次。
- * 外壳仍由 `DialogFrame.prefab` 提供；公共槽位 / 提示行 / 滚动区拦截 / 默认字体
- * 继承 `GrowthBodyBase`，这里只留总览窗专有的页签条与双按钮。
- *
- * 左侧档位卡片、中栏动画、中栏三行文字、右栏属性行仍由 `GrowthWardrobeDialog` 运行时重建
- * （数据来自升级链 / 角色快照），`editor_preview` 里放的是示意图，运行时隐藏。
+ * 左侧档位卡片按卡片样例克隆一次，中栏动画在固定槽上换帧，信息 / 属性行只写文本。
  */
 /**
- * 总览窗（称号 / 元神）prefab 的节点契约
+ * 总览窗（称号 / 元神）prefab 的节点契约（公共前缀模板，保留给生成 / 审计工具）
  *
- * 结构在 `ui/prefabs/dialogs/WardrobeOverviewDialog.prefab`（`GrowthWardrobeBody` 的 @property
- * 承载引用），这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级 /
- * 重命名要同步这里。（#1889 自 configs/layout/dialogs/growth.ts 迁入）
- *
- * 两个总览窗是**同一个引擎、同一份 prefab**：静态件几何与结构完全一致（#1689 前是两份同构
- * prefab，只有节点前缀 `title_*` / `soul_*` 与提示行文案不同 —— 那正是「同一份界面的第二份
- * 复制」）。差异只在运行时按 `GrowthWardrobeConfig` 取：标题 / 眉题 / 页签数字 / 提示行 / 按钮
- * 文案都是 `Body.setShowline()` / `ToneButton.setText()` 写的。
- *
- * 左侧档位卡片、中栏动画、中栏三行文字、右栏属性行都是数据驱动的，不在契约里。
+ * #2178 起两窗各自一份 prefab，节点前缀分别是 `title_wardrobe_*` / `soul_wardrobe_*`；
+ * 这份模板保留公共语义名，工具按对应 Body 的 `xxxWardrobeDialogPrefab` 解析实际节点。
  */
 export const wardrobeOverviewDialogPrefab = {
   name: "WardrobeOverviewDialog",
@@ -60,15 +48,6 @@ export const wardrobeOverviewDialogPrefab = {
 
 @ccclass("GrowthWardrobeBody")
 export default class GrowthWardrobeBody extends GrowthBodyBase {
-  /** 由 Game 场景在 start 时注入（两窗共用一份；每个 Body 各自一份，不共用基类静态字段） */
-  private static prefab: Prefab | null = null;
-  public static setPrefab(prefab: Prefab | null): void {
-    GrowthWardrobeBody.prefab = prefab;
-  }
-  public static getPrefab(): Prefab | null {
-    return GrowthWardrobeBody.prefab;
-  }
-
   /**
    * 页签条（`TabBar.prefab` 实例，#1681）
    *
@@ -95,9 +74,25 @@ export default class GrowthWardrobeBody extends GrowthBodyBase {
   public get effectiveButton(): ToneButton | null {
     return this.effectiveButtonNode?.getComponent(ToneButton) ?? null;
   }
+  /**
+   * 中栏展示槽里的动画节点（#2178 两窗拆分后上收公共）：prefab 烘位置 / 尺寸 / Sprite，
+   * 运行时只在这枚节点上换帧或清尾帧，不新建、不写几何。
+   */
+  @property({ type: Node })
+  public animationNode: Node | null = null;
+  /** 左侧卡片样例（运行时按它克隆一次；样式全来自 prefab） */
+  @property({ type: Node })
+  public cardSampleNode: Node | null = null;
 
   /** @property 引用是否齐全（公共槽位 + 总览窗专有件） */
   public isComplete(): boolean {
-    return this.baseComplete() && !!(this.center && this.tabBar && this.wearButton && this.effectiveButton);
+    return this.baseComplete() && !!(
+      this.center &&
+      this.tabBar &&
+      this.wearButton &&
+      this.effectiveButton &&
+      this.animationNode &&
+      this.cardSampleNode
+    );
   }
 }

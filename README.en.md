@@ -2,23 +2,23 @@
 
 > [简体中文](README.md) | English
 
-**A 2D role-playing game you can play right in the browser.** Create a character, explore maps, fight monsters,
+**A 2D role-playing game you can run locally or host yourself.** Create a character, explore maps, fight monsters,
 loot equipment, level up, join a guild — the whole loop works end to end; this is not a tech demo.
-The project is **free and open source**; deploy your own copy. The browser version is playable again at
-<https://game.yimw.cn/> (Chrome recommended; the server is slow, allow 30–60 seconds for the first map load).
+The project is **free and open source**. **The website only offers a browser trial — there is no official live game.**
+For a stable, full-speed experience, run it locally or deploy your own server and connect with the release client.
 
 | What you want | Where to go |
 | --- | --- |
 | Gameplay, screenshots and the full illustrated tutorial | <https://yimw.cn> (official site) |
-| **Play in the browser** | <https://game.yimw.cn/> (Chrome recommended; allow 30–60 seconds for the first map load) |
+| **Browser trial (demo only, no official game)** | <https://game.yimw.cn/> (Chrome recommended; allow 30–60 seconds for the first map load) |
 | **21-step beginner guide** | [Official guide](https://yimw.cn/guide.html), kept in sync with `游戏攻略.txt` at the repo root |
 | **Download the release client (v1.0.0)** | Official [download page](https://yimw.cn/download.html): join QQ group **1124215785** and grab the installer from the group files (Windows / macOS) |
 | Run your own copy | "Run your own copy" below — two Docker commands |
 
-> The browser version is playable at <https://game.yimw.cn/> (Chrome recommended; allow 30–60 seconds for
-> the first map load); the 21-step beginner guide is on the [official guide page](https://yimw.cn/guide.html).
-> The **v1.0.0 release client** shipped on 2026-11-27: join QQ group **1124215785** to download it from the
-> group files and connect to your own deployed server.
+> **The browser build is a trial only — there is no official live game.** Open <https://game.yimw.cn/> (Chrome
+> recommended; allow 30–60 seconds for the first map load); the 21-step guide is on the [guide page](https://yimw.cn/guide.html).
+> **To really enjoy it**: download the **v1.0.0 release client** (2026-11-27, join QQ group **1124215785**
+> for the installer) and connect to your own server, or [deploy your own copy](https://yimw.cn/deploy.html).
 
 > Code is hosted on both [GitHub](https://github.com/WebCoderT/olua) and [Gitee](https://gitee.com/putiwan/olua), kept in sync.
 > If you find it interesting, a **Star ⭐** is appreciated.

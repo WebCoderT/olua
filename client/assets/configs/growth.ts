@@ -268,7 +268,7 @@ export const rebirthDialogLayout = {
    * 左栏与右栏（growthAttribute.width = 176）等宽：视口 176，卡片 172（左右各 2px 余量，
    * 选中金边不贴 Mask）；x=-312 让左缘贴弹窗内沿 -400、右缘 -224 与中栏左缘 -213 留 11px。
    */
-  list: { ...growthCardList("rebirth_list"), position: new Vec2(-312, 6), size: new Size(176, 336), cardSize: new Size(172, 46) },
+  list: { ...growthCardList("rebirth_list"), position: new Vec2(-302, 6), size: new Size(176, 336), cardSize: new Size(176, 46) },
   /** 中：三栏容器底 */
   center: growthCenter,
   /**
@@ -310,26 +310,25 @@ export const rebirthDialogLayout = {
 //#region 成长线总览弹窗（称号总览 / 元神总览，#1406 双槽位）
 
 /**
- * 总览左列表卡片（稿 25/26 的 `.witem`：42 高、24 圆徽、名称 f13、右侧徽标）
+ * 总览左列表卡片（#2178 复检：与手调称号升级弹窗统一 176 宽 / 46 高 / 26 圆徽）
  *
- * 与升级列表（growthCardList 46 高）的差异：徽标不是纯文字状态而是
- * pill（佩戴中金底 / 生效中 jade 边）与已获得圆点（稿 .wear/.eff/.dot），
- * 卡片行高也压到 42 给页签让位。列表位置在页签之下（稿 .wleft：tabs 在上、列表撑满余下）。
+ * 差异只在右侧徽标：佩戴中金底 pill / 生效中 jade 边 pill / 已获得圆点。
+ * 列表位置在页签之下（tabs 在上、列表撑满余下）。
  */
 
 const wardrobeCardList = (name: string) => ({
   name,
   /** 列表区在页签之下：336 高的左栏减去页签行 24 + 上下留白 12 → 300 高、中心 y=6 */
   position: new Vec2(-302, 6),
-  size: new Size(154, 336),
-  cardSize: new Size(150, 42),
+  size: new Size(176, 336),
+  cardSize: new Size(176, 46),
   gap: 6,
   radius: T.radius.r2,
-  stepSize: 24,
+  stepSize: 26,
   stepFontSize: T.fontSize.f11,
   cardFontSize: T.fontSize.f13,
-  /** 徽标 pill（稿 .wear/.eff：10 号字、左右 7 内边距、圆角 pill）收敛到 f10 + 52×16 */
-  pillFontSize: T.fontSize.f10,
+  /** 徽标 pill：与手调升级卡的状态字段同档 f11，52×16 圆角 pill */
+  pillFontSize: T.fontSize.f11,
   pillSize: new Size(52, 16),
   /** 已获得圆点（稿 .dot：5 圆金点） */
   dotSize: 5,
@@ -360,7 +359,7 @@ const wardrobeCardList = (name: string) => ({
 const wardrobeTabs = {
   y: 180,
   size: new Size(72, 24),
-  /** 左栏 154 宽扣 4 内缩 = 150 可用：两颗 (150−6)/2=72、左对齐（中心 x = −379+36 / +72+6） */
+  /** 左栏统一 176：两颗 72×24、gap6，左对齐（中心 x = −379+36 / +72+6） */
   columns: [-343, -265],
   radius: T.radius.r2,
   activeFill: T.gold[3],

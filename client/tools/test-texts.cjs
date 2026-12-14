@@ -44,25 +44,18 @@ const checks = [
   ["label_exp_gain", { exp: 45 }, "+45 经验"],
   ["label_skill_release", { skill: "烈火剑法" }, "释放烈火剑法"],
   ["label_skill_level", { level: 3 }, "3 级"],
-  ["pickup_tip", { names: "金创药(小) x3、铁矿 x1" }, "拾取 金创药(小) x3、铁矿 x1"],
+  ["tip_batch_separator", undefined, " · "],
+  ["tip_merged_bind_gold", { value: 300 }, "共获得 300 绑定元宝"],
   ["label_good_count", { name: "金创药(小)", count: 3 }, "金创药(小) x3"],
   ["progress_loading", { percent: 42 }, "加载中 42%"],
   ["progress_loading_tip", { percent: 42, tip: "帧动画 3/7" }, "加载中 42% · 帧动画 3/7"],
   ["progress_frames", { done: 3, total: 7 }, "帧动画 3/7"],
-  ["feature_locked_tip", { feature: "背包", level: 10 }, "背包功能需要在10级后开放"],
   ["label_soul_current", { level: 7, label: "幽魂之翼" }, "当前战魂：7 阶 · 幽魂之翼"],
   ["label_bind_gold", { value: 25000 }, "绑定元宝：25000"],
   ["role_delete_confirm_text", { name: "张三" }, "确定删除角色「张三」吗？删除后无法恢复。"],
   ["role_delete_done_tip", { name: "李四" }, "角色「李四」已删除"],
   ["label_good_detail_info", { level: 1 }, "等级 1 · {slot}"],
-  // HUD 小地图入口（#1310 由图标改文字；#1837 稿删「世界 / 线路」——世界地图点地图面板 / M 键开，游戏不分线）
-  ["map_entry_ranking", undefined, "排行榜"],
-  ["map_entry_achievement", undefined, "成就"],
-  ["map_entry_mail", undefined, "消息中心"],
-  ["map_entry_config", undefined, "设置"],
-  ["map_entry_sound", undefined, "声音"],
-  // #1953 全局声音开关（小地图声音按钮 + 登录页共用）
-  ["map_entry_sound_off", undefined, "静音"],
+  // #1953 全局声音开关的飘字提示（按钮文案已随 #2160 静态化进 prefab，不再走 texts）
   ["sound_on_tip", undefined, "声音已开启"],
   ["sound_off_tip", undefined, "声音已关闭"],
 ];

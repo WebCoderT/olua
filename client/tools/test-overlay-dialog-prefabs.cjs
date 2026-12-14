@@ -247,7 +247,7 @@ try {
       // #1689：按钮是 `lib/ToneButton.prefab` 的实例，组件与文字子件都在实例内部
       const tone = buttonPropsOf(objs, button);
       check(`按钮 ${nodeName} 是 lib/ToneButton.prefab 实例（不许再手搓一份）`, tone.isInstance);
-      check(`按钮 ${nodeName} 的档位 override 在位`, !!tone.tone, `${tone.tone}`);
+      check(`按钮 ${nodeName} 档位 = primary（统一 PrimaryButton，无 tone override）`, tone.tone === "primary", `${tone.tone}`);
       check(`按钮 ${nodeName} 的文案 override 在位`, !!tone.text, `${tone.text}`);
     }
 

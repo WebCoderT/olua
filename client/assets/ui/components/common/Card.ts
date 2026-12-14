@@ -36,9 +36,10 @@ export interface CardSpec {
  * - 阶号圆徽：外圆填环色 → 内圆填底色（1px stroke 实机不渲染的引擎坑）；
  * - 名称/状态配色 + 未激活整体压暗（UIOpacity 153，选中项恒全亮）。
  *
- * prefab 里的 @property 是 token 缺省值（编辑器里所见即所得）；运行时 createGrowthCard
- * 把各成长线 `configs/hudLayout.*.list` 的 spec 通过 apply 覆写（配置仍是唯一来源）。
- * 子节点用 @property 直接引用（不靠 getChildByName 动态名，prefab 实例化后重命名根节点不失配）。
+ * prefab 里的 @property / UITransform 是样式的唯一来源（编辑器里所见即所得）；运行时
+ * apply/applyData 只写 step / label / stateText / 激活 / 选中这些数据，不再回写尺寸、
+ * 颜色、字号或圆角。子节点用 @property 直接引用（不靠 getChildByName 动态名，prefab
+ * 实例化后重命名根节点不失配）。
  * 点击音 / 命中拦截 / TOUCH_END 由调用方在实例节点上接（与旧工厂同）。
  */
 @ccclass("Card")
@@ -131,33 +132,21 @@ export default class Card extends Component {
     this.repaint();
   }
 
-  /** 套用外部 spec + 三态数据（配置是唯一来源，覆写 prefab 的 token 缺省后重画） */
-  public apply(spec: CardSpec, step: number, label: string, stateText: string, activated: boolean, selected: boolean) {
-    this.radius = spec.radius;
-    this.stepSize = spec.stepSize;
-    this.stepFontSize = spec.stepFontSize;
-    this.cardFontSize = spec.cardFontSize;
-    this.stateFontSize = spec.stateFontSize;
-    this.fill = spec.fill;
-    this.fillSelected = spec.fillSelected;
-    this.borderColor = spec.borderColor;
-    this.borderSelected = spec.borderSelected;
-    this.selectedColor = spec.selectedColor;
-    this.activeColor = spec.activeColor;
-    this.lockedColor = spec.lockedColor;
-    this.stepRing = spec.stepRing;
-    this.stepFill = spec.stepFill;
-    this.stepText = spec.stepText;
-    this.stepFillSelected = spec.stepFillSelected;
-    this.stepTextSelected = spec.stepTextSelected;
-    this.borderWidth = spec.borderWidth ?? 1;
+  /**
+   * 兼容旧调用签名：`spec` 仅占位，样式一律以 Card.prefab 为准。
+   * 新增代码请直接用 applyData()，语义更清楚。
+   */
+  public apply(_spec: CardSpec, step: number, label: string, stateText: string, activated: boolean, selected: boolean) {
+    this.applyData(step, label, stateText, activated, selected);
+  }
+
+  /** 只写业务数据，不碰任何几何 / 颜色 / 字号；这些全部来自 prefab 的 UITransform 与 @property。 */
+  public applyData(step: number, label: string, stateText: string, activated: boolean, selected: boolean) {
     this.step = step;
     this.label = label;
     this.stateText = stateText;
     this.activated = activated;
     this.selected = selected;
-    const transform = this.getComponent(UITransform);
-    transform?.setContentSize(spec.cardSize.width, spec.cardSize.height);
     this.repaint();
   }
 

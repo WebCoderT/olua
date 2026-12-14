@@ -27,8 +27,9 @@ const { isTextNode } = require("./prefab-text-assert.cjs");
 
 const ASSETS = path.resolve(__dirname, "../../assets");
 
-/** 按钮的唯一来源（#1689：弹窗不再手搓按钮，全部是这枚 prefab 的实例） */
-const TONE_BUTTON_REL = "ui/prefabs/lib/ToneButton.prefab";
+/** 按钮的唯一来源：全项目统一 PrimaryButton，档位写死在组件上，实例不再覆写 tone */
+const TONE_BUTTON_REL = "ui/prefabs/lib/PrimaryButton.prefab";
+const TONE_BUTTON_RELS = [TONE_BUTTON_REL];
 
 /** 读某个资源的 uuid（换成 lazy 免得循环 require `prefab-builder`） */
 let toneButtonUuidCache = null;
@@ -37,6 +38,27 @@ function toneButtonUuid() {
     toneButtonUuidCache = JSON.parse(fs.readFileSync(path.join(ASSETS, TONE_BUTTON_REL + ".meta"), "utf8")).uuid;
   }
   return toneButtonUuidCache;
+}
+
+/** 合法按钮 uuid 集合（目前只有 PrimaryButton 一枚） */
+let toneButtonUuidsCache = null;
+function toneButtonUuids() {
+  if (!toneButtonUuidsCache) {
+    toneButtonUuidsCache = new Set(
+      TONE_BUTTON_RELS.map((rel) => JSON.parse(fs.readFileSync(path.join(ASSETS, rel + ".meta"), "utf8")).uuid),
+    );
+  }
+  return toneButtonUuidsCache;
+}
+/** PrimaryButton 组件上写死的 tone（不再有实例 override，buttonPropsOf 从这里读） */
+let toneDefaultCache = null;
+function toneDefault() {
+  if (toneDefaultCache == null) {
+    const objs = JSON.parse(fs.readFileSync(path.join(ASSETS, TONE_BUTTON_REL), "utf8"));
+    const comp = objs.find((o) => o && typeof o.__type__ === "string" && !o.__type__.startsWith("cc.") && typeof o.tone === "string");
+    toneDefaultCache = comp?.tone ?? "primary";
+  }
+  return toneDefaultCache;
 }
 
 const LIST_ROW_REL = "ui/prefabs/lib/ListRow.prefab";
@@ -185,6 +207,21 @@ function overridesOf(objs, inst) {
 }
 
 /**
+ * 节点的有效名字：编辑器重存后，实例占位节点的 `_name` 会被挪到
+ * `PrefabInstance.propertyOverrides` 里（本地直接读 `_name` 会是 undefined）。
+ */
+function effectiveNameOf(objs, id) {
+  const node = objs[id];
+  if (!node || node.__type__ !== "cc.Node") return null;
+  if (typeof node._name === "string") return node._name;
+  const info = node._prefab && objs[node._prefab.__id__];
+  if (!info?.instance) return null;
+  const inst = objs[info.instance.__id__];
+  const override = overridesOf(objs, inst).find((ov) => ov.path === "_name" && ov.localID === info.fileId);
+  return typeof override?.value === "string" ? override.value : null;
+}
+
+/**
  * 一份 prefab 里所有滚动视口：`{ scroll, content }`（都是节点下标）
  *
  * 只认 `ScrollView._content` 指的节点 —— 名字不参与判断（各窗的前缀不同，
@@ -217,7 +254,7 @@ function rootIndexOf(objs) {
  *
  * @returns 错误文案数组（空 = 通过）
  */
-function scrollContentErrors(objs, skipContents = new Set()) {
+function scrollContentErrors(objs, skipContents = new Set(), multiInstanceContents = new Set()) {
   const errors = [];
   const rootIdx = rootIndexOf(objs);
   if (rootIdx < 0) return ["找不到无父根节点"];
@@ -231,22 +268,26 @@ function scrollContentErrors(objs, skipContents = new Set()) {
     if (skipContents.has(name)) continue;
     const kids = (node?._children ?? []).map((r) => r.__id__);
     if (kids.length === 0) continue;
-    if (kids.length > 1) {
+    // #2164 续：rank/title 的 content 允许放多枚 Card 实例作为编辑器可见的示例卡；
+    // 这些卡仍是同一枚行 prefab 的实例，不是手画副本，所以逐枚校验实例形态即可。
+    const allowMany = multiInstanceContents.has(name);
+    if (kids.length > 1 && !allowMany) {
       errors.push(`滚动框 ${name} 里有 ${kids.length} 个子节点 —— 只允许一枚行 prefab 实例（多出来的就是手画的复制行）`);
       continue;
     }
-    const id = kids[0];
-    const info = instanceInfoOf(objs, id);
-    if (!info) {
-      errors.push(`滚动框 ${name} 里的子节点不是 prefab 实例 —— 行必须来自行 prefab，不能在弹窗里手画`);
-      continue;
-    }
-    const stub = objs[id];
-    for (const key of ["_children", "_components"]) {
-      if (key in stub) errors.push(`滚动框 ${name} 里的实例占位节点带了 "${key}" —— 它被展开成复制节点了`);
-    }
-    if (!registered.has(id)) {
-      errors.push(`滚动框 ${name} 里的实例没登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里（编辑器不认它是实例）`);
+    for (const id of kids) {
+      const info = instanceInfoOf(objs, id);
+      if (!info) {
+        errors.push(`滚动框 ${name} 里的子节点不是 prefab 实例 —— 行必须来自行 prefab，不能在弹窗里手画`);
+        continue;
+      }
+      const stub = objs[id];
+      for (const key of ["_children", "_components"]) {
+        if (key in stub) errors.push(`滚动框 ${name} 里的实例占位节点带了 "${key}" —— 它被展开成复制节点了`);
+      }
+      if (!registered.has(id)) {
+        errors.push(`滚动框 ${name} 里的实例没登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里（编辑器不认它是实例）`);
+      }
     }
   }
   return errors;
@@ -272,8 +313,8 @@ function contentSampleErrors(objs, spec) {
   //   `mountedChildren` 里（两段 localID：实例根 → `ScrollAreaContent`）。
   let itemIds;
   if (spec.scrollArea) {
-    const host = objs.find((o) => o && o.__type__ === "cc.Node" && o._name === spec.scroll);
-    const info = host ? instanceInfoOf(objs, objs.indexOf(host)) : null;
+    const hostId = objs.findIndex((_, id) => effectiveNameOf(objs, id) === spec.scroll);
+    const info = hostId >= 0 ? instanceInfoOf(objs, hostId) : null;
     if (!info) return [`${spec.prefab}: ${spec.scroll} 不是嵌套实例 —— 滚动区应当是 lib/ScrollArea.prefab 的实例`];
     itemIds = mountedChildrenOf(objs, info.inst).map((node) => objs.indexOf(node));
   } else {
@@ -362,8 +403,10 @@ function buttonPropsOf(objs, idOrNode) {
   const node = objs[id];
   const out = { isInstance: false, name: node?._name ?? null, tone: null, fontSize: null, text: null, pos: null, size: null };
   const info = instanceInfoOf(objs, id);
-  if (!info || info.uuid !== toneButtonUuid()) return out;
+  if (!info || !toneButtonUuids().has(info.uuid)) return out;
   out.isInstance = true;
+  // 档位写死在 prefab 源上（不再有实例 override）：没有 override 时回退到源值
+  out.tone = toneDefault();
   for (const ov of overridesOf(objs, info.inst)) {
     if (ov.path === "tone") out.tone = ov.value;
     else if (ov.path === "fontSize") out.fontSize = ov.value;
@@ -380,9 +423,9 @@ function buttonPropsOf(objs, idOrNode) {
  * 与 #1689 的「只放一枚样板行」不冲突：这些节点**就是运行时在用的那一份**
  * （`MapTeleportBody.render` 只改文案与 `active`，不重建节点），不是隐藏的示意副本。
  *
- * #1791 起标题与格子是**共用 prefab 的实例**（`titlePrefab` / `cellPrefab`），网格因为要当
- * 格子的父容器只能是**普通节点**（实例的占位节点没有 `_children`）—— 它由
- * `lib/map-teleport-parts.cjs` 的 `addMapGrid()` 与 `gridPrefab` 同一份构造生成，本文件两侧都核。
+ * #1791 起标题与格子是**共用 prefab 的实例**（`titlePrefab` / `cellPrefab`）；网格也是共用
+ * prefab 的实例，格子全量静态挂在它下面。本文件按快照核分组与格子是否齐全，
+ * 运行时不再用模板 prefab 补任何 UI。
  *
  * 登记在这里的容器不走 `scrollContentErrors` 的「最多一枚」规则，改走本文件的分组结构校验。
  */
@@ -395,7 +438,7 @@ const GROUPED_CONTENTS = [
     cellPrefix: "map_cell_",
     /** 服务端地图类型码（`MAP_TYPE_GROUPS` 的顺序，这里只做集合校验） */
     types: MAP_GROUPS.map((group) => group.type),
-    /** 三件内容件的 prefab：标题 / 格子摆实例，网格那份给运行时兜底实例化 */
+    /** 三件内容件的 prefab：只用于静态审计同源校验，运行时不实例化 */
     titlePrefab: "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab",
     gridPrefab: "ui/prefabs/dialogs/MapTeleportGrid.prefab",
     cellPrefab: "ui/prefabs/dialogs/MapTeleportCell.prefab",
@@ -585,14 +628,15 @@ function groupedContentErrors(objs, spec) {
   }
 
   // 网格那份 prefab 与弹窗里的网格节点是同一份构造 —— 参数漂了就是两侧不一致
-  // 网格那份 prefab 本身就是格子容器：GRID Layout + 格子模板引用（#1793 起弹窗里不再有一份）
+  // 网格那份 prefab 本身就是格子容器：GRID Layout；格子全量静态烘在弹窗里，
+  // 根组件不再持 cellPrefab（禁止运行时补 UI）。
   const gridLayout = (gridRoot?._components ?? []).map((ref) => gridObjs[ref.__id__]).find((comp) => comp?.__type__ === "cc.Layout");
   if (!gridLayout || gridLayout._layoutType !== 3) {
     errors.push(`${gridName} 的根节点不是 GRID Layout`);
   }
   const gridComps = (gridRoot?._components ?? []).map((ref) => gridObjs[ref.__id__]);
-  if (!gridComps.some((comp) => comp && typeof comp.cellPrefab === "object" && comp.cellPrefab?.__uuid__ === cellUuid)) {
-    errors.push(`${gridName} 的根组件没绑 cellPrefab（= ${cellName}）—— 运行时补不出超出预置数量的格子`);
+  if (gridComps.some((comp) => comp && "cellPrefab" in comp)) {
+    errors.push(`${gridName} 的根组件还绑着 cellPrefab —— 静态 prefab 口径下不允许运行时补格子`);
   }
   const sampleNode = (gridRoot?._children ?? []).map((ref) => gridObjs[ref.__id__]).find((n) => n?._name === MAP_TELEPORT_SAMPLE);
   if (!sampleNode) {
@@ -609,6 +653,7 @@ module.exports = {
   LIST_ROW_COMP,
   SKILL_ROW_REL,
   TONE_BUTTON_REL,
+  TONE_BUTTON_RELS,
   CONTENT_SAMPLES,
   GROUPED_CONTENTS,
   listRowOverrides,
@@ -623,5 +668,7 @@ module.exports = {
   prefabFileIdOf,
   buttonPropsOf,
   toneButtonUuid,
+  toneButtonUuids,
+  toneDefault,
   readPrefab,
 };

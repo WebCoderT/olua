@@ -1,7 +1,6 @@
-import GameUiHelper from "../../helpers/GameUiHelper";
 import { getTitleLevel, nobleTitlesAt, titleAttributeLabels, titleUpgradeChain, titleWardrobeCatalog } from "../../../configs/game-config";
 import { titleWardrobeLayout } from "../../../configs/growth";
-import { GrowthWardrobeDialog, type GrowthWardrobeConfig } from "./GrowthWardrobeDialog";
+import { GrowthWardrobeDialog, playWardrobeAnimation, type GrowthWardrobeConfig } from "./GrowthWardrobeDialog";
 import type { TitleLevelConfig } from "../../../types/title";
 
 /**
@@ -37,12 +36,15 @@ export default class TitleWardrobeDialog {
       },
       getLevel: getTitleLevel,
       attributeLabels: titleAttributeLabels,
-      createAnimation: (config) => GameUiHelper.createTitleAnimation(config as TitleLevelConfig),
+      bodyKind: "title",
+      playAnimation: (node, item, key) => {
+        const config = item as TitleLevelConfig;
+        // 名牌帧宽窄不一，按素材原始尺寸展示（不缩放，与称号升级弹窗同口径）
+        return playWardrobeAnimation(node, key, config.animation, config.animationFrameRate, "title_loop");
+      },
       progressOf: (role) => role.title,
       wornOf: (role) => role.titleWorn,
       effectiveOf: (role) => role.titleEffective,
-      // #1417：页签条走 TabBar.prefab（用户拍板先在称号总览验证效果，元神总览暂走 tab-kit）
-      tabStripPrefab: true,
     };
     this.dialog = new GrowthWardrobeDialog(config);
   }

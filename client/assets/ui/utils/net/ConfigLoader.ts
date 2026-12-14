@@ -1,6 +1,13 @@
 import { GameConfigApi } from "./Api";
 import type { EquipAlign, EquipInAlign, EquipmentAppearance, GameConfigSnapshot } from "./ApiModels";
-import { applyAppearanceSection, applyConfigSnapshot, applyEquipAlignRows, applyEquipInAlignRows } from "../../../configs/apply-snapshot";
+import {
+  applyAppearanceSection,
+  applyConfigSnapshot,
+  applyEquipAlignRows,
+  applyEquipInAlignRows,
+  applyFashionAlignRows,
+  applyFashionInAlignRows,
+} from "../../../configs/apply-snapshot";
 import { checkSnapshotContract, snapshotContractMessage } from "../../../configs/game-config";
 import type { SnapshotProblem } from "../../../configs/game-config";
 import { rebuildSkills } from "../../../configs/skill";
@@ -86,8 +93,14 @@ export async function loadGameConfig(): Promise<GameConfigLoadResult> {
   ]);
   const [snapshotResult, alignRows, inAlignRows, appearance] = results;
   // 快照失败（物品总表还是空的）时这几步也无害：没有目标 = 什么都不改，下次进图重来
-  if (alignRows) applyEquipAlignRows(alignRows);
-  if (inAlignRows) applyEquipInAlignRows(inAlignRows);
+  if (alignRows) {
+    applyEquipAlignRows(alignRows);
+    applyFashionAlignRows(alignRows);
+  }
+  if (inAlignRows) {
+    applyEquipInAlignRows(inAlignRows);
+    applyFashionInAlignRows(inAlignRows);
+  }
   if (appearance) applyAppearanceSection(appearance);
   return snapshotResult;
 }
@@ -160,7 +173,10 @@ function fetchAppearanceRows(): Promise<EquipmentAppearance | null> {
 export function refreshInAlign(): Promise<void> {
   // 这条路径**当场就覆写**（那时物品总表早已就位，不存在 #2091 那个被重建冲掉的顺序问题）
   return fetchInAlignGeometry().then((rows) => {
-    if (rows) applyEquipInAlignRows(rows);
+    if (rows) {
+      applyEquipInAlignRows(rows);
+      applyFashionInAlignRows(rows);
+    }
   });
 }
 

@@ -94,7 +94,7 @@ export interface CheckGridSpec {
 
 /** 网格里的一个勾选项 */
 export interface CheckGridItem {
-  /** 勾选行节点名的后半段（自动回收在这里编码「部位_段下界」，见 AutoRecycleDialog.ROW_PREFIX） */
+  /** 勾选行节点名的后半段（自动回收这里是部位 key，见 AutoRecycleDialog.ROW_PREFIX） */
   key: string;
   /** 行文字（物品名 / 等级段） */
   text: string;

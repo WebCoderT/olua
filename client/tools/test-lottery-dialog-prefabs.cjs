@@ -281,7 +281,11 @@ try {
   check("奖池页签走 TabStrip.setup（动态个数不进 prefab）", /tabStrip\?\.setup\(/.test(dialogSource));
   check("两键走 ToneButton.onTap（#1989 起无返回键）", /drawOneButton\?\.onTap/.test(dialogSource) && /drawTenButton\?\.onTap/.test(dialogSource) && !/backButton\?\.onTap/.test(dialogSource));
   check("格按数据 instantiate 自 LotteryFrame.cellPrefab", /instantiate\(prefab\)/.test(dialogSource) && /getComponent\(LotteryItemCell\)/.test(dialogSource) && /frame\?\.cellPrefab/.test(dialogSource));
-  check("网格整批重建走 clearChildren（GRID Layout 接管摆位）", /clearChildren\(content\)/.test(dialogSource));
+  check(
+    "奖品格子池化复用，切池/翻页不再 clearChildren 整批重建",
+    /this\.cells\.forEach\(/.test(dialogSource) && /this\.applyCell\(node/.test(dialogSource) && !/clearChildren\(content\)/.test(dialogSource),
+  );
+  check("抽奖窗关闭只隐藏、重开复用整窗", /retainDialogOnClose = true/.test(dialogSource) && /=> this\.reopen\(\)/.test(dialogSource));
   check("结果以服务端回执为准（余额/背包整体替换，不本地扣减）", /role\.bindGold = result\.bindGold/.test(dialogSource) && /Array\.isArray\(result\.bag\)/.test(dialogSource));
   // 空态（#1988）：没配奖池时只留「暂无可用奖池」——paintEmpty 必须把骨架五件整组收掉，
   // 少收一件（比如余额胶囊 / 页签 / 滚动区忘收）空态就还是「一大堆」，回潮即红

@@ -143,7 +143,7 @@ function main() {
   ]);
   checkEqual(configs.rebirthStages.length, 2, "整表重建（后一份把上一份换掉，不滚雪球）");
   checkEqual(configs.rebirthStages[0].times, 1, "乱序入表也排好");
-  checkEqual(configs.rebirthStages[1].attrRate, 4.5, "小数倍率保留（2.5 转这种配置合法）");
+  checkEqual(configs.rebirthStages[1].levelNeed, 3000, "后一份门槛原样透传（整表快照以 levelNeed 为准）");
 
   configs.applyRebirthRows([
     { times: 1, levelNeed: 1000, attrRate: 2, label: "第一转", updatedAt: 0 },
@@ -185,7 +185,7 @@ function main() {
   check(/NPC_FEATURES[\s\S]*?"rebirth",/.test(npcDto), "服务端 NPC_FEATURES 有 rebirth");
   const npcClicks = read("assets/configs/npcClicks.ts");
   check(/rebirth: \(\) => new RebirthDialog\(\)\.open\(\)/.test(npcClicks), "客户端 handler 表注册 rebirth");
-  const adminNpcs = readRepo("admin/src/pages/NpcsPage.tsx");
+  const adminNpcs = readRepo("admin/src/components/NpcFeaturePicker.tsx");
   check(/rebirth: \{ label: "转生"/.test(adminNpcs), "管理端点击功能对照表有 rebirth（运营看得见）");
   const roleInfo = read("assets/ui/components/dialogs/RoleInfoDialog.ts");
   // #1837：角色信息弹窗里的「转 生」入口随新稿删除 —— 弹窗不得再引 RebirthDialog，唯一入口在 NPC
@@ -196,12 +196,25 @@ function main() {
   console.log("— 五、全部 prefab + 确认框才算转生 —");
 
   const dialog = read("assets/ui/components/dialogs/RebirthDialog.ts");
+  // #2178 复检：TS 只允许逻辑，不许改 UI 定义（样式全在 prefab）
+  const UI_MUTATION = /setContentSize\s*\(|setPosition\s*\(|setScale\s*\(|\.color\s*=|\.fontSize\s*=|\.lineHeight\s*=|\.opacity\s*=|\.fillColor\s*=|addComponent\(\s*(?:cc\.)?(?:Graphics|UITransform|Sprite|Label|Button|Layout|Mask)\s*\)/;
+  check("RebirthDialog: TS 不改 UI（只填数据 / 切状态）", !UI_MUTATION.test(dialog));
+  const rebirthBody = read("assets/ui/components/dialogs/RebirthBody.ts");
+  const game = read("assets/ui/Game.ts");
+  const scene = read("assets/scenes/Game.scene");
+  const prefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/RebirthDialog.prefab.meta"));
   check(/RebirthBody\.getPrefab\(\)/.test(dialog), "取 prefab 走 RebirthBody.getPrefab()");
   check(!/buildLegacy/.test(dialog), "没有代码手拼兜底（用户口径：全部以 prefab 形式制作）");
-  check(/dialog\.destroy\(\)/.test(dialog), "缺 prefab 时销毁外壳、不出空窗");
+  check(/throw new Error\("\[rebirth\]/.test(dialog), "缺 prefab / 引用不全 fail fast，不出空窗");
+  check(/extends BaseDialog/.test(dialog) && /retainDialogOnClose = true/.test(dialog) && /openFrame\(/.test(dialog), "整窗复用：关闭隐藏、重开只填数据");
+  check(/instantiate\(sample\)/.test(dialog) && /card\.applyData/.test(dialog) && !/clearChildren\(/.test(dialog), "左卡片按 card_sample 克隆一次，刷新不重建节点");
+  check(/view\.setBadge\(/.test(dialog) && /badgeGlyphNode/.test(rebirthBody) && /badgeTierNode/.test(rebirthBody), "徽记两行烘在 prefab，运行时只写文本");
+  check(/view\.attributeRows\.forEach/.test(dialog) && !/createRebirthAttributeList/.test(dialog) && !/diffText/.test(dialog), "右栏三行只显示自身数值，不再运行时建属性列表 / diff");
+  check(/view\.upgradeButton\?\.setInteractable/.test(dialog), "转生按钮亮灰走 ToneButton.setInteractable");
+  check(/RebirthBody\.setPrefab\(this\.rebirthDialogPrefab\)/.test(game) && new RegExp(`"rebirthDialogPrefab": \\{\\s*"__uuid__": "${prefabMeta.uuid}"`).test(scene), "Game + 场景绑定同一份 RebirthDialog.prefab");
   check(/openRebirthConfirm\(/.test(dialog), "点转生走公用确认框");
-  check(/this\.view\.costValue/.test(dialog) && /this\.levelValue = this\.view\.balanceValue/.test(dialog), "两行 kv 读 Body（消耗等级 / 当前等级）");
-  check(/step = role\?\.nextRebirth/.test(dialog), "按钮亮灰看服务端的 nextRebirth，不看客户端配置表");
+  check(/view\.costValue\.string/.test(dialog) && /view\.balanceValue\.string/.test(dialog), "两行 kv 直接写 Body 静态 Label（消耗等级 / 当前等级）");
+  check(/step = role\.nextRebirth \?\? null/.test(dialog), "按钮亮灰看服务端的 nextRebirth，不看客户端配置表");
   const confirm = read("assets/ui/components/dialogs/rebirth-confirm.ts");
   check(/GrowthService\.rebirth\(\)/.test(confirm), "确认框里才真正发转生请求");
   check(/onDone\?\.\(\)/.test(confirm), "成功后回调给弹窗刷新");

@@ -3,6 +3,7 @@
 > 只留「照做就对的判据 + 守点名字」。细节 → `topics/踩坑速查.md`（末尾有压缩前原文）、`topics/架构不变量.md`（全量）、`topics/客户端与UI细节.md`、`topics/登记清单.md`、`topics/进度年表.md`；做法 → `.workbuddy/skills/*`。
 
 ## 纪律
+- **第一硬规则（用户口径 #2142）：TS 只允许写逻辑和数据，不允许参与 UI 样式更改绘制。** 常驻 UI 一律场景/prefab 静态节点（含 Loading，无例外）；TS 只写文本、切 `node.active`、播动画、绑事件，禁 `new Node`/`addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)`/`setContentSize`/`setPosition`/`setAnchor`/`.color=`/`.fontSize=`/`fillColor`/`Graphics.*`/非 prefab `instantiate`。连续变化的绘制走 LIB_DRAWERS 组件载体，只调数据接口。守点 `audit-ui-prefab-only`。
 - **UI 全是 prefab（#1810）**：静态件只在 prefab、生成器唯一来源；代码只传数据/事件。守点 `audit-ui-prefab-only`（豁免 `LIB_DRAWERS`/`DYNAMIC_CONTENT`）。
 - issue → 分支 → PR（写「关联 #n」，不写 Closes）→ 门禁绿 → squash → 手动 `gh issue close`；gh 一律 `--body-file`。
 - 门禁 = `ci-static` + `e2e-all` + `client-test`；用户没说「你自己测试」只到 `make client-check`（不代打包、不等 CI）。

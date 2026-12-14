@@ -12,7 +12,7 @@
  * - parts/minimap-parts.ts  小地图与路线指示线
  *
  * 调用方不受影响：default 导出仍是「全部方法同名可调」的对象（原静态类语义），
- * 命名导出经 export * 透传各域（SmallMapDot / BottomNavBarButton 等类型照旧从这里拿）。
+ * 命名导出经 export * 透传各域（SmallMapDot / BottomNavButtonConfig 等类型照旧从这里拿）。
  */
 
 import * as ui_partsNs from "./parts/ui-parts";

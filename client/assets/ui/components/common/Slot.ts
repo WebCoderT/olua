@@ -1,36 +1,27 @@
-import { _decorator, Component, Graphics, Prefab, UITransform } from "cc";
+import { _decorator, Component, Graphics, Sprite, UITransform } from "cc";
 import { T } from "../../../configs/tokens";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
 /**
- * 通用物品格（#1436 组件库批次二，createRoleBagCell / 设计稿 `.slot` 的组件化）
+ * 通用物品格（#1436 组件库批次二，设计稿 `.slot` 的组件化）
  *
- * 骨架本体是 `ui/prefabs/lib/Slot.prefab`：root（本组件 + UITransform + Graphics）。
- * 只负责「格子底板边框」这一层（设计稿 `.slot` 的 line-2 实线 / `.slot--empty` 虚线），
+ * 骨架本体是 `ui/prefabs/lib/Slot.prefab`：root（本组件 + UITransform + 图片底 Sprite）。
+ * 图片底是正式外观（编辑器里换图即可），本组件**不改图片底**；只有没有 Sprite 的
+ * 纯代码兜底节点才用 Graphics 画矢量底（设计稿 `.slot` 的 line-2 实线 / `.slot--empty` 虚线）。
  * **不含图标、品质动画边框、数量角标**——那三样仍由 createGood / applyEquipmentBorder /
  * createGoodStackBadge 运行时挂在格子里（品质边框是帧动画精灵，不是静态描边，见 item-parts）。
  *
  * 两种底板态由 `empty` 切：
- * - false（缺省）：1px 古铜金实线框，绘制与旧工厂 createRoleBagCell 一字不差（UiHelper.paintRectBorder）；
+ * - false（缺省）：1px 古铜金实线框（无 Sprite 的兜底节点才画，UiHelper.paintRectBorder 同款四条填充）；
  * - true：空态虚线框 + 深底（设计稿 `.slot--empty`），用 1px 短线段拼（引擎 1px stroke 实机不渲染的坑）。
  *
  * 颜色 / 线宽 / 尺寸全是 @property 缺省 + `executeInEditMode`，编辑器里改 prefab 所见即所得。
- * prefab 由 Game 场景的 `Game.slotPrefab` 静态注入（Badge 同款）。背包验证场接入
- * createRoleBagCell：优先实例化 prefab，未注入降级回旧工厂（绘制一致）。
+ * 背包格子已全量烘进 `BagDialog.prefab`，运行时按固定名字复用，不再由本组件实例化 prefab。
  */
 @ccclass("Slot")
 @executeInEditMode
 export default class Slot extends Component {
-  /** 由 Game 场景在 start 时把 prefab 注入进来（Badge 同款静态引用） */
-  private static prefab: Prefab | null = null;
-  public static setPrefab(prefab: Prefab | null): void {
-    Slot.prefab = prefab;
-  }
-  public static getPrefab(): Prefab | null {
-    return Slot.prefab;
-  }
-
   /** 空态虚线框（设计稿 `.slot--empty`）；false = 普通实线框 */
   @property
   public empty: boolean = false;
@@ -42,7 +33,9 @@ export default class Slot extends Component {
   public dashLength: number = 6;
 
   protected onLoad() {
-    if (!this.node.getComponent(Graphics)) this.node.addComponent(Graphics);
+    // 图片底是正式外观：有 Sprite 时绝不补 Graphics，否则 Cocos 报
+    // “Can't add component 'cc.Graphics' ... conflicts with the existing 'cc.Sprite' derived component”。
+    if (!this.node.getComponent(Sprite) && !this.node.getComponent(Graphics)) this.node.addComponent(Graphics);
     this.repaint();
   }
 
@@ -52,8 +45,9 @@ export default class Slot extends Component {
     this.repaint();
   }
 
-  /** 重画格子底板（绘制与 createRoleBagCell 同款：四条 1px 填充拼框） */
+  /** 重画格子底板；图片底节点直接跳过，保留编辑器里替换的 Sprite 样式 */
   public repaint() {
+    if (this.node.getComponent(Sprite)) return;
     const graphics = this.node.getComponent(Graphics);
     const transform = this.getComponent(UITransform);
     if (!graphics || !transform) return;

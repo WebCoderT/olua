@@ -16,7 +16,7 @@
  *  1. KeyboardFocusGuard 装了「页面隐藏 / 窗口失焦 / 焦点回到 body」三条监听，且焦点回收的是 canvas；
  *  2. ModifierKeys 失焦清态 + Alt 超窗自愈（阈值来自 configs，不写死）；
  *  3. RoleKeyboardInput 失焦清 WASD / Shift，销毁时退订；
- *  4. BottomNavButton 的 Alt 让路只对 Z 生效、解锁态跟随等级刷新（BottomBar.update 驱动）。
+ *  4. BottomNavButton 的 Alt 让路只对 Z 生效；底栏入口不分等级（没有解锁态 / 置灰刷新）。
  *
  * #2041 追加的两件事（同一处焦点的另一面：输入框打字时快捷键反而全活着）：
  *  5. TextInputState 按**实例**跟踪 EditBox 编辑态（含 DOM activeElement 兜底），并有登记点
@@ -43,7 +43,6 @@ const TEXT_STATE = "assets/ui/utils/input/TextInputState.ts";
 const MODIFIERS = "assets/ui/utils/input/ModifierKeys.ts";
 const ROLE_KEYS = "assets/ui/components/input/RoleKeyboardInput.ts";
 const NAV_BUTTON = "assets/ui/components/hud/BottomNavButton.ts";
-const NAV_BAR = "assets/ui/components/hud/BottomNavBar.ts";
 const BOTTOM_BAR = "assets/ui/components/hud/BottomBar.ts";
 const SHORTCUT_SLOT = "assets/ui/components/hud/ShortcutKeySlot.ts";
 const GAME = "assets/ui/Game.ts";
@@ -135,27 +134,24 @@ function main() {
   check("destroy 退订失焦监听（全局表是强引用）", /this\.offFocusLost\?\.\(\)/.test(roleDestroy));
   //#endregion
 
-  //#region 四、BottomNavButton / BottomNavBar / BottomBar：让路收窄 + 解锁跟随等级
+  //#region 四、BottomNavButton / BottomBar：让路收窄 + 底栏不分等级
   const navSrc = stripComments(read(NAV_BUTTON));
   const navKeyDown = methodBody(navSrc, "private onKeyDown(event: EventKeyboard)");
   check("底栏键盘入口仍走点击同一条路", /this\.onClick\(\)/.test(navKeyDown));
   check("不再「Alt 按住就吞掉所有字母键」（#2038 的线上根因）", !/if \(isAltPressed\(\)\) return;/.test(navKeyDown));
   check("Alt 让路收窄到 Alt+Z 一组", /keyCode === KeyCode\.KEY_Z && isAltPressed\(\)/.test(navKeyDown));
 
-  const refreshLock = methodBody(navSrc, "refreshLock(role: Role)");
-  // #2047：解锁态比的是**累计等级**（转生后当前等级掉回 1，比 role.level 会把已解锁的入口重新上锁）
-  check("解锁态可按最新等级重算（累计等级口径）", /this\.config\.openLevel > judgeLevelOf\(role\)/.test(refreshLock));
-  check("解锁态不再比当前等级（转生不自废武功）", !/openLevel > role\.level/.test(refreshLock));
-  check("只有真的变了才重画（避免每拍刷 prefab 组件）", /if \(locked === this\.locked\) return;/.test(refreshLock) && /this\.applyLock\(\)/.test(refreshLock));
-
-  const navBarSrc = stripComments(read(NAV_BAR));
-  const refreshLocks = methodBody(navBarSrc, "refreshLocks(role: Role)");
-  check("BottomNavBar 把刷新下发到各入口", /this\.buttons\.forEach\(\(button\) => button\.refreshLock\(role\)\)/.test(refreshLocks));
+  // 用户口径：功能没有等级限制 —— openLevel / locked / 置灰 / 解锁刷新全部下线
+  check(
+    "底栏按钮不再有解锁态（openLevel / locked / judgeLevelOf 全清）",
+    !/openLevel|locked|judgeLevelOf/.test(navSrc),
+  );
 
   const bottomBarSrc = stripComments(read(BOTTOM_BAR));
-  check("BottomBar 持有设置入口的按钮引用（独立一颗，不在 NavBar 那排）", /private settingsButton: BottomNavButton \| null = null;/.test(bottomBarSrc));
+  check("设置入口仍绑在 prefab 的独立实例上（不在六颗主按钮那排）", /new BottomNavButton\(view\.settingsButton, settingsItem\)/.test(bottomBarSrc));
+  check("BottomBar 不再持有按钮引用 / 不再刷解锁态", !/settingsButton: BottomNavButton|refreshLock/.test(bottomBarSrc));
   const bottomUpdate = methodBody(bottomBarSrc, "update(role: Role)");
-  check("角色数据变化时刷新入口解锁态", /this\.navBar\?\.refreshLocks\(role\)/.test(bottomUpdate) && /this\.settingsButton\?\.refreshLock\(role\)/.test(bottomUpdate));
+  check("BottomBar.update 不再刷新入口解锁态", !/refreshLock/.test(bottomUpdate));
   //#endregion
 
   //#region 五、阈值本身
@@ -277,7 +273,7 @@ function main() {
     console.log(`键盘快捷键守卫守点 —— ${failures} 项未过`);
     process.exit(1);
   }
-  console.log("键盘快捷键守卫守点全部通过（失焦清态 / Alt 超窗自愈 / 让路收窄 / 解锁跟随等级 / 焦点回收）");
+  console.log("键盘快捷键守卫守点全部通过（失焦清态 / Alt 超窗自愈 / 让路收窄 / 底栏不分等级 / 焦点回收）");
 }
 
 main();

@@ -1,7 +1,7 @@
 import { Node, Size } from "cc";
 import { Role } from "../../../entities/Role";
 import { getEquipment, wornIdOf } from "../../../configs/items";
-import { getFashionIn } from "../../../configs/game-config";
+import { getFashion, getFashionIn } from "../../../configs/game-config";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { EQUIP_ALIGN, placeInShowWeapon } from "../../../configs/game-config";
 
@@ -47,6 +47,11 @@ export default class RoleInShowView extends Node {
    */
   private alignRetry = 0;
 
+  /** 上次建衣服内观的指纹（装备 + 几何；几何由 refreshInAlign 覆写，变了才重建） */
+  private clothKey: string | undefined;
+  /** 上次建武器内观的指纹 */
+  private weaponKey: string | undefined;
+
   constructor(role: Role) {
     super("role_in_show");
     this.updateCloth(role);
@@ -54,33 +59,85 @@ export default class RoleInShowView extends Node {
   }
 
   /**
+   * 内观指纹：把决定「长什么样、摆在哪」的字段拍平成一个字符串。
+   * refreshInAlign 每次开弹窗都会拉一次几何并覆写配置，指纹相同就别 destroy 重建 ——
+   * 那正是「开一次弹窗内观被建两遍」的卡顿来源（#527 的刷新语义保留，只是不再无脑重建）。
+   */
+  private static fingerprint(parts: Record<string, unknown>): string {
+    return JSON.stringify(parts);
+  }
+
+  /**
    * 换装 / 换时装后刷新衣服内观
    *
-   * 取源：时装内观 > 装备衣服内观（#377）。时装只有内观资源、没有几何参数，
-   * 所以位置/缩放仍按装备那件走（都没有时用默认值）。
+   * 取源：时装内观 > 装备衣服内观（#377）。时装图是自带武器的全身图，
+   * 工作台调过的位置/缩放按 `fashion:*` 那条内观几何走，没调过则按画布中心 / 不缩放摆，
+   * 始终不继承原装备那件的几何 —— 脱下时装后装备内观会照原配置重建。
    */
   updateCloth(role: Role) {
-    if (this.clothInShow) this.clothInShow.destroy();
-    this.clothInShow = null;
     const cloth = getEquipment(wornIdOf(role.equipments.cloth));
     const fashionIn = getFashionIn(role.fashionCloth);
-    if (!cloth && !fashionIn) return;
-    const source = fashionIn ? { ...(cloth ?? {}), in: fashionIn } : cloth;
+    if (!cloth && !fashionIn) {
+      // 没穿也没时装：撤掉旧节点（仅一次），并记住「空」状态
+      if (this.clothInShow) this.clothInShow.destroy();
+      this.clothInShow = null;
+      this.clothKey = "";
+      return;
+    }
+    // 工作台保存过这套几何就用它；没调过时仍按画布中心 / 不缩放摆（不继承原衣服的几何）
+    const fashion = getFashion(role.fashionCloth);
+    const source = fashionIn
+      ? {
+          in: fashionIn,
+          inPosition: fashion?.inPosition,
+          inScaleX: fashion?.inScaleX,
+          inScaleY: fashion?.inScaleY,
+          inRotate: undefined,
+        }
+      : cloth;
     if (!source) return;
+    const key = RoleInShowView.fingerprint({
+      id: fashionIn ? "" : (cloth?.id ?? ""),
+      fashion: fashionIn ?? "",
+      in: source.in,
+      pos: source.inPosition,
+      sx: source.inScaleX ?? 1,
+      sy: source.inScaleY ?? 1,
+      rot: source.inRotate ?? 0,
+    });
+    // 装备与几何都没变：保留已有节点，不 destroy 重建（否则每次开弹窗都白建一遍）
+    if (this.clothInShow && key === this.clothKey) return;
+    if (this.clothInShow) this.clothInShow.destroy();
+    this.clothKey = key;
     // 身体帧换了 → 握持点跟着变（素材就绪后再算一次）
     this.clothInShow = GameUiHelper.createRoleClothInShow(source, roleInShowLayout.size, () => this.alignWeapon());
     this.addChild(this.clothInShow);
   }
 
-  /** 换装后刷新武器内观 */
+  /**
+   * 换装后刷新武器内观：穿着时装时整件撤掉（内观图已自带武器），脱下再按装备重建。
+   */
   updateWeapon(role: Role) {
-    if (this.weaponInShow) this.weaponInShow.destroy();
-    this.weaponInShow = null;
     const weapon = getEquipment(wornIdOf(role.equipments.weapon));
-    if (!weapon) {
+    if (role.fashionCloth || !weapon) {
+      if (this.weaponInShow) this.weaponInShow.destroy();
+      this.weaponInShow = null;
+      this.weaponKey = "";
       this.weaponManual = false;
       return;
     }
+    const key = RoleInShowView.fingerprint({
+      id: weapon.id ?? "",
+      in: weapon.in,
+      pos: weapon.inPosition,
+      sx: weapon.inScaleX ?? 1,
+      sy: weapon.inScaleY ?? 1,
+      rot: weapon.inRotate ?? 0,
+      manual: weapon.inManual === true,
+    });
+    if (this.weaponInShow && key === this.weaponKey) return;
+    if (this.weaponInShow) this.weaponInShow.destroy();
+    this.weaponKey = key;
     // 手调过的武器：位置与缩放由 createRoleWeaponInshow 按配置落好，这里只记标志
     this.weaponManual = weapon.inManual === true;
     this.weaponInShow = GameUiHelper.createRoleWeaponInshow(weapon, roleInShowLayout.size, () => this.alignWeapon());
@@ -96,7 +153,8 @@ export default class RoleInShowView extends Node {
    * - 素材还没就绪（帧为 null）：就绪回调会再来一次。
    */
   private alignWeapon() {
-    if (this.weaponManual) return;
+    // 穿时装时武器内观被撤掉（时装图自带武器），没有可对齐的对象，别空转重试
+    if (this.weaponManual || !this.weaponInShow) return;
     const clothBox = GameUiHelper.spriteContentBox(this.clothInShow);
     const weaponBox = GameUiHelper.spriteContentBox(this.weaponInShow);
     if (!clothBox || !weaponBox || !this.weaponInShow || !this.clothInShow) {

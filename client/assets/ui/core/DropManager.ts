@@ -159,13 +159,24 @@ export default class DropManager {
    *
    * 换图与断线重连都走这里：**先清再按快照重建** —— 旧图的东西不能跟着进新图，
    * 重连后也不能留下「地上有、其实服务端早就没了」的幽灵节点。
-   * @param drops 快照里的掉落物（可能为空数组或字段缺失）
+   *
+   * `drops` 字段缺失（undefined）与空数组（[]）是两回事：空数组是「这张图地上确实没有」
+   * 的权威快照，必须清屏；字段缺失只是这帧没带掉落权威（旧版本服务端的 world 广播），
+   * 此时清屏会把地上没捡的东西误清掉 —— 服务端实体还在（只按 expireAt 过期），
+   * 表现上却像「怪一刷新，掉落全没了」。所以缺字段时只同步图号，不 reset。
+   * 换图（mapId 变了）仍要清屏：旧图节点不能跟到新图。
+   * @param drops 快照里的掉落物（空数组 = 地面为空；undefined = 字段缺失）
    * @param mapId 这张图的 id（之后 `dropSpawn` 只认它）
    */
   static applySnapshot(drops: DropSnapshot[] | undefined, mapId: string): void {
+    if (drops === undefined) {
+      if (this.currentMapId && this.currentMapId !== mapId) this.reset();
+      this.currentMapId = mapId;
+      return;
+    }
     this.reset();
     this.currentMapId = mapId;
-    if (!drops || drops.length === 0) return;
+    if (drops.length === 0) return;
     // 这里**不响**掉落音：进图 / 重连看到的是「本来就躺在地上」的东西，没人在这一刻掉落。
     // 掉落音只跟 `dropSpawn`（真的刚掉下来）走。
     drops.forEach((snapshot) => this.spawnOne(snapshot));
@@ -405,11 +416,8 @@ export default class DropManager {
     GuideStore.notify(GUIDE_EVENT.PICKUP);
     if (!drop) return; // 节点已不在（换图清场等）：入包已应用，没有地面部分要收
     this.removeDropNode(drop.dropId);
-    // 飘字用帧里带的东西（不再从地面节点上取）：节点可能被 dropRemove 先收走了
-    // 不进消息记录（#1229）：进包那一刻 role-delta-log 会按背包差异记「获得 X ×N」——
-    // 这里再记一条就是同一件事两条（而且那只覆盖拾取，覆盖不到购买/邮件/任务奖励）
-    const label = getItem(data.goodId)?.label ?? data.goodId;
-    GameUiHelper.createTip("pickup_tip", { names: getText("label_good_count", { name: label, count: data.count }) }, null);
+    // 拾取成功**不飘字**（#2162）：物品进包的反馈在背包与地面节点上，
+    // 挂机连捡时一行「拾取 xxx」会把顶部提示、自动使用、回收结果全冲掉。
   }
 
   /**

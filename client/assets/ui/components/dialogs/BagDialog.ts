@@ -51,6 +51,12 @@ const BAG_FRAME = {
  * 退回手拼（与批 2 / 批 3a 同一套三级降级）。
  */
 export default class BagDialog extends BaseDialog {
+  /**
+   * 满包时 66 格 + 物品节点全量铺一次有明显首帧开销：关闭只隐藏、下次打开直接复用整窗。
+   * 场景切换把 UI 层销毁后节点失效，openFrame 仍会按老路径重建。
+   */
+  protected retainDialogOnClose = true;
+
   /** 背包格子网格 */
   private bagGrid: BagGridView | null = null;
   /** 计数行左边的「已用 / 总数 格」（每次刷新背包都要改字，所以留引用） */
@@ -64,13 +70,19 @@ export default class BagDialog extends BaseDialog {
 
   /** 打开/关闭弹窗 */
   open() {
-    const opened = this.openFrame(BAG_FRAME, (dialog) => this.build(dialog));
+    const opened = this.openFrame(BAG_FRAME, (dialog) => this.build(dialog), () => this.reopen());
     // 引导（#402）：「看看背包」那一步就是「打开过背包」—— 事件在**真打开**之后发，
     // 切换关闭不该算一次（玩家关窗不该被当成学会了）
     if (opened) GuideStore.notify(GUIDE_EVENT.OPEN_BAG);
   }
 
-  /** 组装弹窗框与背包格子（静态件在 prefab / 手拼两条路径里二选一，格子网格总是运行时建） */
+  /** 复用缓存弹窗：只按当前背包数据增量刷新，不再 instantiate 66 格静态 prefab */
+  private reopen() {
+    this.bagGrid?.refresh(StorageManager.findOnlineRole());
+    this.refreshCount();
+  }
+
+  /** 组装弹窗框与背包格子（66 格静态烘在 prefab 里，这里只接引用与逻辑） */
   private build(dialog: Node) {
     const view = this.mountPrefab(dialog);
     // 按钮自带鼠标通道拦穿透（ToneButton.onTap），不需要再挂 blockClickThrough
@@ -79,17 +91,20 @@ export default class BagDialog extends BaseDialog {
     view.autoUseButton?.onTap(() => this.openAutoUse(), this);
     this.countLabel = view.countLabel;
     const host: Node | null = view.gridSlot;
+    if (!host) throw new Error("[bag] bagDialogPrefab 缺少 bag_grid_slot 静态网格宿主");
     this.bagGrid = new BagGridView(
       (row, col, action, anchor) => this.onCellAction(row, col, action, anchor),
       // 受理区 = 弹窗自身：把物品拖到它外面松手即「要销毁」（确认框见 onDropOutside）
       { area: dialog, onDropOutside: (from) => this.onDropOutside(from) },
+      host,
     );
     this.bagGrid.refresh(StorageManager.findOnlineRole());
-    host?.addChild(this.bagGrid);
-    // 网格区域的触摸被自己收住（拖动不传给弹窗背景，见 BagGridView.setupTouchOwnership），
-    // 于是这次 TOUCH_START 到不了弹窗根 —— 在网格上再挂一次「点到我 = 所属弹窗置顶」
+    // 不再把 BagGridView 当子节点挂进 bag_grid_slot：宿主上挂着 Layout，多一个子节点
+    // 就会被排成第 7 行。网格只持有逻辑与引用，事件挂在宿主上（见 setupTouchOwnership）。
+    // 网格区域的触摸被宿主收住（拖动不传给弹窗背景，见 BagGridView.setupTouchOwnership），
+    // 于是这次 TOUCH_START 到不了弹窗根 —— 在宿主上再挂一次「点到我 = 所属弹窗置顶」
     // （鼠标通道不受影响：MOUSE_DOWN 照旧冒泡到弹窗根，这里只是把触摸通道补齐）
-    GameUiHelper.bindDialogRaiseOnPress(this.bagGrid);
+    GameUiHelper.bindDialogRaiseOnPress(host);
     this.refreshCount();
   }
 
@@ -333,6 +348,14 @@ export default class BagDialog extends BaseDialog {
     // 两个自动弹窗一起收（它们挂在 UI 层，不随本弹窗销毁）
     this.autoRecycleDialog.close();
     this.autoUseDialog.close();
+    // 缓存复用时保留网格引用与已建好的物品节点；只有场景切换走到 reset 才清。
+  }
+
+  /** 弹窗节点已失效（场景切换）时清引用，下次打开按全量重建走 */
+  protected reset() {
     this.bagGrid = null;
+    this.countLabel = null;
+    this.confirmDialog = null;
+    this.contextMenu = null;
   }
 }

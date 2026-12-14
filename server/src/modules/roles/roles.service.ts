@@ -897,15 +897,30 @@ export class RolesService {
       }
 
       data.bindGold = bindGold - payable;
-      // #840：购买与拾取/发奖共用同一个入包算子（placeGoodsIntoBag）—— 之前这里是
-      // putGoodIntoBag（只查 drugs、查不到按 1、不经过绑定判定），两套实现已经漂了。
-      // 商品全是装备变体（MallPricingService 目录即装备全量），itemType 认不出按脏行拒绝；
-      // 装备一格一件（#837 口径），入包语义与拾取完全一致
-      const itemType = itemTypeOf(dto.goodId);
-      if (!itemType) {
-        throw BizException.conflict(BizCode.ROLE_DATA_INVALID, `商品对应的物品不存在：${dto.goodId}`);
+      // #2088：时装是「外观-only」商品 —— 买进拥有清单（fashionsOwned），不进背包。
+      // 判断依据是 fashions 表（目录第三条腿）：它既不是装备变体也不会被 itemTypeOf 认出，
+      // 所以必须在入包分支之前单独截住，否则会走下面的「物品不存在」拒绝。
+      // 渠道不受 acquire_channel 限制 —— 那是时装弹窗自己那条购买链路的开关；商城卖不卖
+      // 由 mall_goods 上架行决定。价格也用商城价（上面算的 payable），不是 fashions.sell_price。
+      const fashion = this.fashions.findByKey(dto.goodId);
+      if (fashion) {
+        const owned = this.readFashionOwned(data);
+        if (owned.includes(fashion.id)) {
+          throw BizException.conflict(BizCode.FASHION_NOT_OFFERED, `已拥有该时装，无需重复购买：${fashion.id}`);
+        }
+        owned.push(fashion.id);
+        data.fashionsOwned = owned;
+      } else {
+        // #840：购买与拾取/发奖共用同一个入包算子（placeGoodsIntoBag）—— 之前这里是
+        // putGoodIntoBag（只查 drugs、查不到按 1、不经过绑定判定），两套实现已经漂了。
+        // 商品是装备变体或药品（MallPricingService 目录），itemType 认不出按脏行拒绝；
+        // 装备一格一件（#837 口径），入包语义与拾取完全一致
+        const itemType = itemTypeOf(dto.goodId);
+        if (!itemType) {
+          throw BizException.conflict(BizCode.ROLE_DATA_INVALID, `商品对应的物品不存在：${dto.goodId}`);
+        }
+        this.placeGoodsIntoBag(data, dto.goodId, itemType, 1);
       }
-      this.placeGoodsIntoBag(data, dto.goodId, itemType, 1);
 
       const row: RoleRow = {
         ...existing,

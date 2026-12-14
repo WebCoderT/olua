@@ -55,7 +55,7 @@
         "__id__": 2
       },
       {
-        "__id__": 159
+        "__id__": 157
       }
     ],
     "_lpos": {
@@ -86,7 +86,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 160
+      "__id__": 158
     }
   },
   {
@@ -111,7 +111,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 163
+      "__id__": 161
     }
   },
   {
@@ -562,7 +562,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 161
+      "__id__": 159
     }
   },
   {
@@ -587,7 +587,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 164
+      "__id__": 162
     }
   },
   {
@@ -1421,7 +1421,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 162
+      "__id__": 160
     }
   },
   {
@@ -1446,7 +1446,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 165
+      "__id__": 163
     }
   },
   {
@@ -1799,7 +1799,7 @@
         "__id__": 156
       },
       {
-        "__id__": 158
+        "__id__": 166
       }
     ],
     "removedComponents": []
@@ -1810,7 +1810,7 @@
       "__id__": 142
     },
     "asset": {
-      "__uuid__": "64e38a47-f8ec-4bde-8abb-a4040bbcb35b",
+      "__uuid__": "86f5e5ce-e290-44bb-b7c3-93cc9d33ab5c",
       "__expectedType__": "cc.Prefab"
     },
     "fileId": "xH9M/oTLce1feQeBd76ima",
@@ -1888,22 +1888,6 @@
       "__id__": 151
     },
     "propertyPath": [
-      "tone"
-    ],
-    "value": "primary"
-  },
-  {
-    "__type__": "cc.TargetInfo",
-    "localID": [
-      "/4O2QIsO5RjyTd3m0+1RSE"
-    ]
-  },
-  {
-    "__type__": "CCPropertyOverrideInfo",
-    "targetInfo": {
-      "__id__": 153
-    },
-    "propertyPath": [
       "fontSize"
     ],
     "value": 12
@@ -1917,7 +1901,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 155
+      "__id__": 153
     },
     "propertyPath": [
       "text"
@@ -1933,7 +1917,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 157
+      "__id__": 155
     },
     "propertyPath": [
       "_active"
@@ -1978,7 +1962,7 @@
       "__id__": 142
     },
     "__prefab": {
-      "__id__": 166
+      "__id__": 164
     }
   },
   {
@@ -2064,5 +2048,22 @@
   {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "2rk2tsU5N7QUVYICTSi9Co"
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "Fvdst4X2cDv0rjLF52esUS",
+      "E62v5OrrFj1hln+43HCFhk"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 165
+    },
+    "propertyPath": [
+      "_string"
+    ],
+    "value": "删除"
   }
 ]

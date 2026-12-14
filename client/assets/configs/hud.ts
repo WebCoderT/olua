@@ -29,7 +29,8 @@ export const roleInfoBarPrefab = {
     level: "Level",
     currencyValue: "CurrencyBar/CurrencyValue",
     combatValue: "Combat/CombatValue",
-    avatar: "AvatarFrame/Avatar",
+    /** 头像：SpriteSlot 实例直接挂在根下（#2160 版式改版去掉了 AvatarFrame 图层，空帧由代码按职业/性别填） */
+    avatar: "Avatar",
     statusText: "RealtimeStatus/StatusText",
     statusIcons: "StatusIcons",
     /** 贵族行：「贵族」标 + 档名值（#1837 稿纯文字行；点它开角色信息弹窗） */
@@ -43,8 +44,11 @@ export const roleInfoBarPrefab = {
 /**
  * 小地图 prefab 的运行时契约（#1361，口径同 #1359：prefab 为准，代码只写文字内容）
  *
- * 静态骨架（面板 / 标题条 / 坐标文本）与**摆位锚点**（rail 网格、地图视口）
- * 固化在 `ui/prefabs/hud/SmallMap.prefab`。
+ * 静态骨架（面板 / 标题条 / 坐标文本）与**摆位锚点**（地图视口）固化在
+ * `ui/prefabs/hud/SmallMap.prefab`。
+ *
+ * #2160：功能入口 rail（排行榜/成就/消息中心/设置/声音）已拆成 `MapEntryRail.prefab`
+ * 独立常驻 HUD，本 prefab 不再有 `EntryRail` 锚点。
  *
  * #1471：地图内容区的静态视觉层烘进了 prefab；#1475 按用户编辑后的版本接线 ——
  * 视口 / 底图（默认绑 smallmap-placeholder.jpg，运行时按当前地图换图）/ 网格 / 路线层 /
@@ -57,7 +61,6 @@ export const smallMapPrefab = {
   /** prefab 里的固定节点路径（相对根逐段匹配不递归，#1357 口径；改名要同步这里） */
   nodes: {
     mapName: "MapName",
-    entryRail: "EntryRail",
     mapView: "MapViewAnchor",
     positionText: "PositionText",
     /** #1471 内容区静态层（#1475 起按用户版 prefab：四层装饰件已删，只剩这三层 + 点位层） */
@@ -70,26 +73,46 @@ export const smallMapPrefab = {
 };
 
 /**
- * 活动入口条 prefab 的运行时契约（#1958 拆自 SmallMap.prefab）
+ * 功能入口条 prefab 的运行时契约（#2160：从小地图拆出来的独立常驻 HUD）
  *
- * 静态骨架（「活动」标签 + 三砖：抽奖/首领/争霸，含锁定暗色与抽奖金描边、未领红点）
- * 固化在 `ui/prefabs/hud/ActStrip.prefab`，作为**独立 HUD 实例**挂 Game.scene（gen-game-scene.cjs）。
- * 运行时（`ActivityStrip`）只接线：第一砖开抽奖弹窗、其余砖弹「暂未开放」、红点显隐。
+ * 五颗按钮（排行榜 / 成就 / 消息中心 / 设置 / 声音）与未读红点全烘在
+ * `ui/prefabs/hud/MapEntryRail.prefab`（各是 `MapEntryButton` / `lib.Dot` 的嵌套实例），
+ * 作为**独立 HUD 实例**住在 Game.scene（不在 small_map 子树里）。
+ * 运行时（`MapEntryRail`）只接线：按 key 取节点 → 绑回调 → 红点显隐。
+ *
+ * 按钮文字是 prefab 里那颗实例的 `Label` `_string` override（#2160，代码不写文案）；
+ * 入口清单见 `smallMapEntries.entries`，key 只用来拼节点名（`buttonPrefix + key`）。
+ */
+export const mapEntryRailPrefab = {
+  /** 按钮节点名前缀（五颗按 `smallMapEntries.entries` 的顺序摆在 prefab 里） */
+  buttonPrefix: "map_entry_",
+  nodes: {
+    /** 未读红点（`lib.Dot` 实例，默认隐藏；邮件未读 + 未领 或 公告未读时点亮） */
+    dot: "MapEntryDot",
+  },
+};
+
+/**
+ * 活动入口条 prefab 的运行时契约（#1958 拆自 SmallMap.prefab；#2161 单砖拆成 ActEntryButton）
+ *
+ * 静态骨架固化在 `ui/prefabs/hud/ActStrip.prefab`，作为**独立 HUD 实例**挂 Game.scene：
+ * 四颗 `ActEntryButton` 实例（图标位 + 红点，**只有图标没有文字**），图由编辑器里给实例换。
+ * 运行时（`ActivityStrip`）只接线：抽奖那颗开 LotteryDialog，其余三颗点了不做任何事。
  */
 export const actStripPrefab = {
   /** prefab 里的固定节点路径（相对根逐段匹配不递归，#1357 口径；改名要同步这里） */
   nodes: {
-    label: "ActLabel",
-    /** 三颗活动砖（顺序与 prefab ActStrip 的三砖一致；index 0 = 幸运抽奖） */
-    tiles: ["ActLottery", "ActBoss", "ActGuild"],
-    /** 幸运抽奖红点（挂在抽奖砖下，prefab 里默认隐藏；有可领奖励时由 setLotteryDot 点亮） */
-    lotteryDot: "ActLottery/ActLotteryDot",
+    /** 开抽奖弹窗的那颗（四颗里最右的「幸运抽奖」；其余三颗是占位，代码不接线） */
+    lotteryTile: "ActLottery",
+    /** 幸运抽奖红点（在母版 ActEntryButton 里叫 ActEntryDot，默认隐藏；由 setLotteryDot 点亮） */
+    lotteryDot: "ActLottery/ActEntryDot",
   },
 };
 
 /**
  * 小地图 rail 的功能入口清单（#1861 拆自 smallMapLayout：这是数据装配不是视觉样式）。
- * key 同时是按钮节点名后缀（`small_map_entry_<key>`）与文案 key 后缀（`map_entry_<key>`）。
+ * key 是按钮节点名后缀（`map_entry_<key>`，见 `mapEntryRailPrefab.buttonPrefix`），
+ * 按钮文字由 prefab 上那颗实例的 Label `_string` override 静态给出（#2160）。
  * 「mail」开消息中心（邮件 + 公告入口；#429 之前这颗只开公告板），红点跟这颗走。
  */
 export const smallMapEntries = {
@@ -99,7 +122,7 @@ export const smallMapEntries = {
 
 /**
  * 底部栏 prefab 的运行时契约（#1361）：七个子组件挂点。
- * 底衬（HudBackdrop）与两条竖分隔线（VerticalRule）的视觉在 prefab（#1363），
+ * 底衬（半透明黑板，SpriteSlot + surface.glass）与两条竖分隔线（VerticalRule）的视觉在 prefab（#1363），
  * 子组件（血球/经验条/快捷键栏/挂机钮…）自身不再定位，摆位全部由锚点承载。
  */
 export const bottomBarPrefab = {
@@ -117,35 +140,36 @@ export const bottomBarPrefab = {
 };
 
 /**
- * 小地图 rail 入口**单按钮** prefab 的运行时契约（#1407，口径同 #1387 成长线入口）：
- * 样式只有一份在 `ui/prefabs/hud/MapEntryButton.prefab`（玻璃底板 + 功能名文字），
- * 调用处传文案（`map_entry_<key>`）；入口清单见 smallMapEntries.entries，
- * 新增入口 = entries 加一行 + SmallMap 接回调，prefab 不用动。
- */
-export const mapEntryButton = {
-  /** prefab 内文字节点路径 */
-  labelNode: "Label",
-};
-
-/**
  * 聊天窗 prefab 的运行时契约（#1416：整扇窗的静态件都在 prefab——底板/分隔线/
  * 四个页签/频道 chip/输入框底板/发送/返回，代码只接线与填动态内容）
+ *
+ * #2162 起 `ChatBox.prefab` 的实例常驻 `Game.scene`（`game_ui/chat_box`），
+ * `ChatDialog` 收养它（开/关只切 active），所以这里只留按名取件的节点路径。
  */
 export const chatBoxPrefab = {
   nodes: {
     tabsAnchor: "TabsAnchor",
-    /** 动态内容挂点（消息列表 / 私聊选人页画在这里，重画前清空） */
+    /** 消息区挂点（#2164：其下的 Body / 两个 ScrollView / 空态全是 prefab 静态件） */
     messageAnchor: "MessageAnchor",
     /** 四个页签节点（顺序与 configs/social.ts 的 chatTexts.tabs 一致） */
     tabs: ["TabWorld", "TabMap", "TabGuild", "TabPrivate"],
     chip: "Chip",
     inputFrame: "InputFrame",
+    /** #2164：EditBox 与 TEXT_LABEL / PLACEHOLDER_LABEL 都烘在 InputFrame 下 */
+    chatInput: "ChatInput",
     sendButton: "SendButton",
     /** 频道菜单浮层（稿 `.chan-menu`：chip 点开，默认隐藏）与四个选项（顺序 = tabs） */
     channelMenu: "ChannelMenu",
     channelOptions: ["MenuWorld", "MenuMap", "MenuGuild", "MenuPrivate"],
     /** 返回键默认隐藏，私聊会话态显示（与 chip 同槽位互换显隐） */
     backButton: "BackButton",
+    /** 内容区静态骨架（#2164：TS 只切 active / 填数据，不建节点） */
+    body: "Body",
+    messageList: "MessageList",
+    messageEmpty: "MessageEmpty",
+    privatePick: "PrivatePick",
+    pickList: "PickList",
+    pickEmpty: "PickEmpty",
   },
   /** 各按钮的文字子节点统一叫 Label */
   labelNode: "Label",
@@ -157,21 +181,6 @@ export const chatMessageRowPrefab = {
     time: "Time",
     name: "Name",
     text: "Text",
-  },
-};
-
-/** 消息记录 prefab 的运行时契约（#1361）：面板/标题/底部注释在 prefab，动态行挂 RowsAnchor */
-export const messageLogPrefab = {
-  nodes: {
-    plate: "Plate",
-    headTitle: "HeadTitle",
-    count: "CountLabel",
-    den: "DenLabel",
-    capBar: "CapBarAnchor",
-    collapse: "CollapseAnchor",
-    rows: "RowsAnchor",
-    footLeft: "FootLeft",
-    footRight: "FootRight",
   },
 };
 

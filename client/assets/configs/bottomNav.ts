@@ -1,15 +1,17 @@
 /**
  * 底部功能入口（按键区的数据表）
  *
- * 只描述「有哪些入口、长什么样」：名称 / 解锁等级 / 显示用快捷键。
+ * 只描述「有哪些入口、长什么样」：名称 / 显示用快捷键。
  * 点击行为（打开哪个弹窗、后续接哪个功能）由组件按 `key` 关联 —— configs 不依赖 UI，
  * 回调是代码不是配置，所以留在 ui/components/hud/BottomBar。
+ *
+ * **入口不分等级**：功能没有等级限制，按钮不置灰、不做「N 级开放」拦截。
  *
  * 外观是新稿（04-hud）的**矢量底板按钮**（玻璃底板 + 功能名 + 快捷键字母），
  * 不再使用带烙字的图标图（原 `ui/nav/*.png` 已删）。
  * #1991 起五颗功能入口**恢复字母快捷键**（用户口径：角色 C / 背包 B / 技能 K / 组队 Z /
- * 好友 F，#1949 的清空作废）：字母键由 BottomNavButton 全局监听，走与点击同一条路径
- * （带解锁等级检查）。与全局键分工不打架 —— M / Tab / // 仍归 Game 决策，Alt+Z 归
+ * 好友 F，#1949 的清空作废）：字母键由 BottomNavButton 全局监听，走与点击同一条路径。
+ * 与全局键分工不打架 —— M / Tab / // 仍归 Game 决策，Alt+Z 归
  * Game 的挂机组合键（BottomNavButton 命中前先排除 Alt 按住态）。
  *
  * **顺序对齐 04-hud 稿**：角色 / 背包 / 技能 / 组队 / 好友 / 商城，最后单独一颗「设置」
@@ -23,10 +25,8 @@
 export interface BottomNavItem {
   /** 入口标识（组件按它关联点击回调，同时用于节点命名） */
   key: string;
-  /** 功能名称（未解锁提示与按钮文字使用） */
+  /** 功能名称（按钮文字与占位提示使用） */
   label: string;
-  /** 解锁等级（角色等级低于该值时按钮灰显、点击只提示所需等级） */
-  openLevel: number;
   /** 按钮上的快捷键字样（#1991：字母键 = BottomNavButton 的全局监听键；设置保留 "ESC" 只显示） */
   shortcutKey: string;
   /**
@@ -40,15 +40,15 @@ export interface BottomNavItem {
 }
 
 export const bottomNavItems: BottomNavItem[] = [
-  { key: "role", label: "角色", openLevel: 1, shortcutKey: "C", comingSoon: false },
-  { key: "bag", label: "背包", openLevel: 1, shortcutKey: "B", comingSoon: false },
-  { key: "skill", label: "技能", openLevel: 1, shortcutKey: "K", comingSoon: false },
-  { key: "group", label: "组队", openLevel: 10, shortcutKey: "Z", comingSoon: false },
-  { key: "friend", label: "好友", openLevel: 10, shortcutKey: "F", comingSoon: false },
-  { key: "mall", label: "商城", openLevel: 1, shortcutKey: "", comingSoon: false },
+  { key: "role", label: "角色", shortcutKey: "C", comingSoon: false },
+  { key: "bag", label: "背包", shortcutKey: "B", comingSoon: false },
+  { key: "skill", label: "技能", shortcutKey: "K", comingSoon: false },
+  { key: "group", label: "组队", shortcutKey: "Z", comingSoon: false },
+  { key: "friend", label: "好友", shortcutKey: "F", comingSoon: false },
+  { key: "mall", label: "商城", shortcutKey: "", comingSoon: false },
   /**
    * 稿的「设置」：独立一颗（第二条竖分隔线之后）；打开设置弹窗（选择角色 / 退出登录，稿 21-settings）。
    * 「抽奖」不在导航里：#1837 稿把它挪进小地图上方的活动条（SmallMap 接 LotteryDialog）
    */
-  { key: "settings", label: "设置", openLevel: 1, shortcutKey: "ESC", comingSoon: false },
+  { key: "settings", label: "设置", shortcutKey: "ESC", comingSoon: false },
 ];

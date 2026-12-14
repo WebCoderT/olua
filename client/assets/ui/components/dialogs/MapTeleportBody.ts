@@ -1,4 +1,4 @@
-import { _decorator, Component, instantiate, Node, Prefab } from "cc";
+import { _decorator, Component, Node, Prefab } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import MapTeleportGrid, { type MapGroupData } from "./MapTeleportGrid";
 import MapTeleportGroupTitle from "./MapTeleportGroupTitle";
@@ -10,9 +10,9 @@ export type { MapCellData, MapGroupData } from "./MapTeleportGrid";
 /**
  * 大陆传送官 prefab 的节点名契约（#1865 内联，原 configs/layout/dialogs/world.ts mapTeleportDialogPrefab）
  *
- * 结构在 `ui/prefabs/dialogs/MapTeleportDialog.prefab`，内容件是三份共用 prefab
- * （`MapTeleportGroupTitle` / `MapTeleportGrid` / `MapTeleportCell`，由本组件的两份
- * 分组级 `@property({type: Prefab})` + 网格组件自己的 `cellPrefab` 承载，编辑器里可见可跳）。
+ * 结构在 `ui/prefabs/dialogs/MapTeleportDialog.prefab`，内容件是三份共用 prefab 的
+ * **静态实例**（`MapTeleportGroupTitle` / `MapTeleportGrid` / `MapTeleportCell`），
+ * 全部分组与格子都已烘进 prefab；组件只按固定节点名取回并填数据，不实例化、不补 UI。
  * 这里登记**固定节点名**：单测按它解析 prefab，组件按名字在 content 里取分组。
  *
  * ## 命名规则（`MapTeleportBody.render` 按它找节点）
@@ -90,7 +90,7 @@ function groupTypeOf(name: string, nodes: { groupTitle: string; grid: string }):
  *
  * 1. 按分组把数据交给两个组件：`MapTeleportGroupTitle.setTitle()` / `MapTeleportGrid.setCells()`；
  *    哪组没有图就把「标题 + 网格」一起隐藏；
- * 2. 数据里有 prefab 还没铺过的分组时，用两份 `Prefab` 字段实例化兜底 + warn。
+ * 2. 数据里没有的分组整组隐藏；prefab 少铺了分组 / 格子直接跳过或报错，不在运行时补 UI。
  *
  * **不碰格子、不写位置/尺寸/颜色** —— 格子的复用与两态在 `MapTeleportGrid` /
  * `MapTeleportCell` 里，外观在 prefab 里（`tools/audit-dialog-static.cjs` 的
@@ -113,13 +113,6 @@ export default class MapTeleportBody extends Component {
   /** 内容容器（顶对齐、纵向 Layout；分组标题与网格都挂在这里） */
   @property({ type: Node })
   public content: Node | null = null;
-  /** 分组标题（`ui/prefabs/dialogs/MapTeleportGroupTitle.prefab`；内容区里已摆好实例） */
-  @property({ type: Prefab })
-  public groupTitlePrefab: Prefab | null = null;
-  /** 网格（`MapTeleportGrid.prefab`；内容区里已摆好实例，缺分组时按它补） */
-  @property({ type: Prefab })
-  public gridPrefab: Prefab | null = null;
-
   protected onLoad() {
     // 滚动区的拖动与点选只在 touch 通道；鼠标通道补一次拦截，区内点击不穿透到世界
     // （旧工厂 UiHelper.createScrollView 同款；prefab 里放不了这行代码，只能在这里接）
@@ -128,15 +121,15 @@ export default class MapTeleportBody extends Component {
 
   /** @property 引用是否齐全（缺一个就不打开，避免半残 prefab 露出半张弹窗） */
   public isComplete(): boolean {
-    return !!(this.scroll && this.content && this.groupTitlePrefab && this.gridPrefab);
+    return !!(this.scroll && this.content);
   }
 
   /**
    * 按数据刷新内容
    *
    * 只写「哪个组件显示哪份数据」：分组名交给 `MapTeleportGroupTitle`，整组格子交给
-   * `MapTeleportGrid`（它自己复用 / 补 / 隐藏子节点）。节点从 prefab 里取
-   * （按 `<容器名>_<type>`），缺才用对应的 prefab 实例化兜底。
+   * `MapTeleportGrid`（它自己复用 / 隐藏静态子节点）。节点全部从 prefab 里按
+   * `<容器名>_<type>` 取回，不在运行时实例化分组或格子。
    *
    * 开头先把 prefab 里铺过的组**整组收掉**，再按数据开：数据里没有的分组（运营删光了某类图 /
    * 老 prefab 多铺了一组）不该顶着预置的格子留在屏幕上 —— 下面只对「数据里有的组」赋 active，
@@ -156,10 +149,8 @@ export default class MapTeleportBody extends Component {
     }
     for (const group of groups) {
       const show = group.cells.length > 0;
-      let title = content.getChildByName(`${nodes.groupTitle}_${group.type}`);
-      let grid = content.getChildByName(`${nodes.grid}_${group.type}`);
-      if (show && !title) title = this.mount(content, this.groupTitlePrefab, `${nodes.groupTitle}_${group.type}`);
-      if (show && !grid) grid = this.mount(content, this.gridPrefab, `${nodes.grid}_${group.type}`);
+      const title = content.getChildByName(`${nodes.groupTitle}_${group.type}`);
+      const grid = content.getChildByName(`${nodes.grid}_${group.type}`);
       if (title) {
         title.active = show;
         // 文案走标题 prefab 根组件的 props（实例内部的 TextLabel 是第二层，改不进去）
@@ -169,23 +160,5 @@ export default class MapTeleportBody extends Component {
       grid.active = show;
       if (show) grid.getComponent(MapTeleportGrid)?.setCells(group.cells);
     }
-  }
-
-  /**
-   * 用共用 prefab 实例化一份并挂到父节点
-   *
-   * 只在「数据里有 prefab 还没铺过的分组」时走到（运营加了图 / 加了分组类型但没重跑生成器）：
-   * 补出来的效果与重跑生成器一致，但会 warn —— 编辑器里看不到它，只有运行时才补。
-   */
-  private mount(parent: Node, prefab: Prefab | null, name: string): Node | null {
-    if (!prefab) {
-      console.warn(`MapTeleportDialog: 缺「${name}」的 prefab 引用，补不出来 —— 重跑 client/tools/gen-shell-dialog-prefabs.cjs`);
-      return null;
-    }
-    const node = instantiate(prefab);
-    node.name = name;
-    parent.addChild(node);
-    console.warn(`MapTeleportDialog: prefab 里没有「${name}」，已用 ${prefab.name} 实例化兜底 —— 请重跑 client/tools/gen-shell-dialog-prefabs.cjs 把真实内容铺进来`);
-    return node;
   }
 }

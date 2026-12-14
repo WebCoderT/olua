@@ -80,7 +80,8 @@ export function createGrowthCard(
     onClick: () => void,
   ) {
     // #1436 批次二：优先用 Card.prefab 实例化（编辑器可视化改卡片），缺省回退旧工厂。
-    //  Card 组件用 @property 引用子件、绘制与 paintGrowthCard 逐行一致；spec 仍是唯一来源。
+    //  Card 组件用 @property 引用子件；apply() 只写业务数据，spec 仅为旧签名占位，
+    //  卡片尺寸 / 配色 / 字号一律来自 Card.prefab，不再由 TS 回写。
     const prefab: Prefab | null = Card.getPrefab();
     let card: Node;
     if (prefab && isValid(prefab)) {
@@ -229,18 +230,17 @@ export function createGrowthAttributeList(
   }
 
   /**
-   * 创建战魂属性列表（右侧面板）：标题 + 各属性行（有下一级时附带绿色增量）
+   * 创建战魂属性列表（右侧面板）：标题 + 各属性行，只显示选中阶自身属性，不与下一阶对比
    * @param config 展示的战魂等级配置
-   * @param next 下一级配置（没有传 null，如已满级）
    */
-export function createSoulAttributeList(config: SoulLevelConfig, next: SoulLevelConfig | null) {
+export function createSoulAttributeList(config: SoulLevelConfig) {
     return createGrowthAttributeList(
       "soul_attribute_list",
-      getText("label_growth_bonus"),
+      getText("label_growth_attributes"),
       soulAttributeLabels.map((item) => ({
         label: item.label,
         valueText: formatSoulAttributeValue(config.attributes[item.key]),
-        diffText: next ? formatSoulAttributeDiff(config.attributes[item.key], next.attributes[item.key]) : null,
+        diffText: null,
       })),
       soul.attribute,
     );
@@ -309,18 +309,17 @@ export function createTitleCard(config: TitleLevelConfig, step: number, activate
   }
 
   /**
-   * 创建称号属性列表（右侧面板）：标题 + 各属性行（有下一级时附带绿色增量），与战魂属性表同一套格式
+   * 创建称号属性列表（右侧面板）：标题 + 各属性行，只显示选中档自身属性，不与下一档对比
    * @param config 展示的称号等级配置
-   * @param next 下一级配置（没有传 null，如已满级）
    */
-export function createTitleAttributeList(config: TitleLevelConfig, next: TitleLevelConfig | null) {
+export function createTitleAttributeList(config: TitleLevelConfig) {
     return createGrowthAttributeList(
       "title_attribute_list",
-      getText("label_growth_bonus"),
+      getText("label_growth_attributes"),
       titleAttributeLabels.map((item) => ({
         label: item.label,
         valueText: formatSoulAttributeValue(config.attributes[item.key]),
-        diffText: next ? formatSoulAttributeDiff(config.attributes[item.key], next.attributes[item.key]) : null,
+        diffText: null,
       })),
       titleUpgradeDialogLayout.attribute,
     );
@@ -404,18 +403,17 @@ export function updateRankCard(card: Node, granted: boolean, selected: boolean) 
   }
 
   /**
-   * 创建军衔属性列表（右侧面板）：标题 + 各属性行（有下一阶时附带绿色增量），与战魂/称号属性表同一套格式
+   * 创建军衔属性列表（右侧面板）：标题 + 各属性行，只显示选中阶自身属性，不与下一阶对比
    * @param config 展示的军衔阶配置
-   * @param next 下一阶配置（没有传 null，如已满衔）
    */
-export function createRankAttributeList(config: RankLevelConfig, next: RankLevelConfig | null) {
+export function createRankAttributeList(config: RankLevelConfig) {
     return createGrowthAttributeList(
       "rank_attribute_list",
-      getText("label_rank_bonus"),
+      getText("label_growth_attributes"),
       rankAttributeLabels.map((item) => ({
         label: item.label,
         valueText: formatSoulAttributeValue(config.attributes[item.key]),
-        diffText: next ? formatSoulAttributeDiff(config.attributes[item.key], next.attributes[item.key]) : null,
+        diffText: null,
       })),
       rankUpgradeDialogLayout.attribute,
     );

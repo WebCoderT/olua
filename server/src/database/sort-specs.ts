@@ -353,7 +353,7 @@ export const NPC_SORT: SortSpec<"id" | "label" | "updatedAt"> = {
   defaultOrder: "asc",
 };
 
-/** 时装配置列表（#257）：默认按 id 升序（配置文件里的声明顺序，即素材编号顺序） */
+/** 时装配置列表（#257）：默认按价格升序，同价按 id 升序（仓储补的次级排序） */
 export const FASHION_SORT: SortSpec<"id" | "label" | "sellPrice" | "updatedAt"> = {
   columns: {
     id: "id",
@@ -361,7 +361,7 @@ export const FASHION_SORT: SortSpec<"id" | "label" | "sellPrice" | "updatedAt"> 
     sellPrice: "sell_price",
     updatedAt: "updated_at",
   },
-  default: "id",
+  default: "sellPrice",
   defaultOrder: "asc",
 };
 

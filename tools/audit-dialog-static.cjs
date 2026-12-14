@@ -46,12 +46,18 @@ if (files.length === 0) errors.push("ui/prefabs/dialogs/ 下一份 prefab 都没
 
 /** 分组型内容的容器名（这些不走「最多一枚样板行」规则） */
 const groupedContents = new Set(GROUPED_CONTENTS.map((spec) => spec.content));
+/** 编辑器里需要看到多张示例卡的成长弹窗：多枚 Card 实例仍算静态样板，不是手画副本 */
+const multiInstanceContents = new Set([
+  "rank_list_content", "title_list_content", "soul_list_content",
+  // #2178 三总览：编辑器里要看得见左列效果，prefab 烘 1 张隐藏样例 + 2 张预览卡
+  "rebirth_list_content", "title_wardrobe_list_content", "soul_wardrobe_list_content",
+]);
 
 for (const file of files) {
   const objs = readPrefab(`ui/prefabs/dialogs/${file}`);
   const label = file.replace(/\.prefab$/, "");
   errors.push(...previewRemnantErrors(objs, { label, allowShell: NESTED_SHELL_PREFABS.includes(label) }));
-  errors.push(...scrollContentErrors(objs, groupedContents).map((message) => `${label}：${message}`));
+  errors.push(...scrollContentErrors(objs, groupedContents, multiInstanceContents).map((message) => `${label}：${message}`));
 }
 
 // 分组型内容（#1788）：标题 + 网格成对、格子两态四件齐全

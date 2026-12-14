@@ -54,6 +54,9 @@ const LIB_DRAWERS = new Set([
   "client/assets/ui/components/common/FillRect.ts",
   "client/assets/ui/components/common/FillCircle.ts",
   "client/assets/ui/components/common/RoundRect.ts",
+  // #2142：Loading 随进度变化的矢量绘制载体（弧/条/亮点/三态色/刻度慢转）——
+  // 挂在场景节点上画自己，几何/配色全读 configs/scenes.loadingLayout，TS 只暴露 setProgress
+  "client/assets/ui/components/LoadingProgressView.ts",
   "client/assets/ui/components/common/RatioBar.ts",
   // 贵族弹窗进度条载体（#1951）：矢量条按 prefab 里的 bar 槽尺寸画，代码只 setProgress
   "client/assets/ui/components/common/NobleProgressView.ts",
@@ -72,23 +75,25 @@ const LIB_DRAWERS = new Set([
   // 与 TabItem 同性质：按自身数据画自己那枚 Label 的文字色。
   "client/assets/ui/components/common/RelationLabel.ts",
   "client/assets/ui/components/dialogs/TabItem.ts",
+  // 物品详情本体（#静态标签槽）：静态标签与行全烘在 GoodDetailDialog.prefab，代码只按数据写
+  // 品质色 / 差值色（同 RelationLabel）、按字数算标签宽度、按帧比例贴顶缩放背景；不建节点。
+  "client\\assets\\ui\\components\\dialogs\\GoodDetailBody.ts",
+  "client/assets/ui/components/dialogs/GoodDetailBody.ts",
   // 怪物信息面板的固定外观组件（#1913）：血条与头像框底是矢量几何（Graphics 指令不进 prefab），
   // 槽位/颜色/尺寸全在 prefab，组件只按槽位画自己 —— 口径同 RatioBar / GlassPanel。
   "client/assets/ui/components/hud/MonsterInfoPanelView.ts",
   // —— HUD View 自绘组件（#1933 期 2a）：gen-hud-*-prefabs 烘的 prefab 上的 View，
   // 按自身数据 / 槽位尺寸画自己那一份，样式参数全来自 configs —— 口径同 RelationLabel / RatioBar。
   // 状态色是数据：锁定/可用、开/关（同 #1620「关系色是数据」）
-  "client/assets/ui/components/hud/BottomNavButtonView.ts",
   "client/assets/ui/components/hud/AutoFightButtonView.ts",
   "client/assets/ui/components/hud/AutoBattleTipView.ts",
   // 按槽位尺寸画自己：入口按钮矢量底（Sprite/Graphics 互斥的落格）、渐隐分隔线、进度条 / 球体填充
   "client/assets/ui/components/hud/GrowthEntryButton.ts",
-  "client/assets/ui/components/hud/MapEntryButton.ts",
   "client/assets/ui/components/hud/QuestTrackerView.ts",
   "client/assets/ui/components/hud/RoleExpBarView.ts",
   "client/assets/ui/components/hud/RoleOrbView.ts",
   // 榜单自己那行（#1937 期 3）：LeaderboardFrame.prefab 的 selfRow 组件，按自身 @property
-  // 画底板 + 写自己那枚 Label 的色/字号，口径同 TabItem / MapEntryButton。
+  // 画底板 + 写自己那枚 Label 的色/字号，口径同 TabItem。
   "client/assets/ui/components/dialogs/LeaderboardSelfRow.ts",
   // —— 期 4：minimap-parts / VectorIcon 是纯 Graphics 自绘（画点/线/网格/SVG 图标）——
   // 函数本体只有 graphics.circle/moveTo/lineTo/roundRect/bezierCurveTo/stroke，几何源于
@@ -101,6 +106,8 @@ const LIB_DRAWERS = new Set([
   // BottomBar.prefab 的锚点上，executeInEditMode 按自身尺寸画渐变（DontSave 防烘）。
   "client/assets/ui/components/common/ListRow.ts",
   "client/assets/ui/components/common/Card.ts",
+  // #2178：总览卡片与 Card 同性质——样式参数来自 prefab @property，repaint 只画自己那张卡
+  "client/assets/ui/components/common/WardrobeCard.ts",
   "client/assets/ui/components/common/HudBackdrop.ts",
   "client/assets/ui/components/common/VerticalRule.ts",
 ]);
@@ -117,6 +124,9 @@ const LIB_DRAWERS = new Set([
  * 必须移出本清单改走 prefab（生成器是唯一来源），零容忍。
  */
 const DYNAMIC_CONTENT = new Set([
+  // 小地图入口条：场景里烘好的壳实例被收养，运行时只继承壳体几何与位置后销毁壳，
+  // 自身不定义样式（三条命中都是「从 prefab 读一次」，不是另画一份）。
+  "client/assets/ui/components/hud/MapEntryRail.ts",
   // —— 提示飘字：事件驱动的临时反馈（上浮 1~3 秒自销毁），文案是数据（configs/texts）——
   "client/assets/ui/core/storage/bag-service.ts",
   "client/assets/ui/core/storage/growth-service.ts",
@@ -151,10 +161,9 @@ const DYNAMIC_CONTENT = new Set([
   // RoleInfoBar：收养流程尺寸同步（#1829 场景实例收养）+ 其他玩家信息栏固定屏幕中心
   //（功能定位，防叠在本人信息栏上，非视觉样式）+ createTip；样式/本人定位全以 prefab 为准
   "client/assets/ui/components/hud/RoleInfoBar.ts",
-  // —— HUD 大件（#1935 期 2b）：静态骨架早已烘进 prefab（MessageLog #1224/#1361、
-  // QuestTracker #1632 批 4、SmallMap #1471/#1475）；残留调用全是动态行 / 交互态 / 缺件降级，
-  // 且 Game.scene 三处实例均已绑定，prefab 是主路径，代码里没有「运行时重拼一份静态骨架」——
-  "client/assets/ui/components/hud/MessageLog.ts", // 容量条/收起钮/消息行按数据画在 prefab 锚点；收起展开改尺寸位置=交互态（非样式）
+  // —— HUD 大件（#1935 期 2b）：静态骨架早已烘进 prefab（QuestTracker #1632 批 4、
+  // SmallMap #1471/#1475）；残留调用全是动态行 / 交互态 / 缺件降级，
+  // 且 Game.scene 实例均已绑定，prefab 是主路径，代码里没有「运行时重拼一份静态骨架」——
   "client/assets/ui/components/hud/QuestTracker.ts", // 任务行/溢出提示按数据生成；addHead 手拼段仅 prefab 缺件降级才走（view 存在时直接 return）
   "client/assets/ui/components/hud/SmallMap.ts", // 底图平移/点位/路线/飘字/红点按数据逐帧写；createMapArea 旧工厂仅缺件降级；样式全在 prefab
   // 公告跑马灯（#1955）：满宽横条/「公告」标签/视口遮罩/文字样式全烘在 AnnouncementMarquee.prefab，
@@ -162,9 +171,9 @@ const DYNAMIC_CONTENT = new Set([
   // 动画（同 AutoBattleTips 飘字口径），实例子件由 gen-game-scene.cjs 烘进 Game.scene，非静态骨架。
   "client/assets/ui/components/hud/AnnouncementMarquee.ts",
 
-  // 活动入口条（#1958 拆自 SmallMap）：三砖/标签/圆盘/红点全烘在 ActStrip.prefab，构造只收养
-  // 场景实例；setContentSize/setPosition 是「按 prefab 根尺寸收养 + 根位置复位」（同 SmallMap
-  // 收养口径），createTip 是锁定砖的运行时飘字提示，非静态骨架。
+  // 活动入口条（#1958 拆自 SmallMap；#2161 单砖拆成 ActEntryButton.prefab，四颗只剩图标 +
+  // 红点，无文字）：静态件全烘 prefab，构造只收养场景实例；setContentSize/setPosition 是
+  // 「按 prefab 根尺寸收养 + 根位置复位」（同 SmallMap 收养口径），非静态骨架。
   "client/assets/ui/components/hud/ActivityStrip.ts",
 
   // —— 弹窗 body（#1937 期 3）：50 个文件逐点取证无 TRUE_ISSUE ——
@@ -177,7 +186,7 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/AnnouncementNoticeDialog.ts", // prefab 缺件兜底(fail-fast/legacy)
   "client/assets/ui/components/dialogs/AutoRecycleDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/BagDialog.ts", // 飘字反馈
-  "client/assets/ui/components/dialogs/ChatDialog.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/ChatDialog.ts", // #2164 只按数据实例化消息/选人行并填文字；静态骨架、绘制、尺寸位置与显隐全在 prefab
   "client/assets/ui/components/dialogs/ConfirmDialog.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/ContextMenu.ts", // 右键菜单：9 项静态骨架全在 prefab，控制器只剩按锚点摆位（同 HoverTipDialog）
   "client/assets/ui/components/dialogs/ContextMenuBody.ts", // 右键菜单：按可见行数收高度/重排纵坐标（内容驱动尺寸，样式全在 prefab）
@@ -199,7 +208,6 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/PartyDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/QuestDetailDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/QuestDialog.ts", // 按数据生成列表行/卡
-  "client/assets/ui/components/dialogs/RankUpgradeDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/RebirthDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/ReportDialogBody.ts", // prefab 契约/填槽
   "client/assets/ui/components/dialogs/RoleInfoBody.ts", // prefab 契约/填槽
@@ -211,7 +219,6 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/SocialDialog.ts", // 飘字反馈
   "client/assets/ui/components/dialogs/SoulWardrobeDialog.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/TabStrip.ts", // 外壳/摆位/飘字
-  "client/assets/ui/components/dialogs/TitleUpgradeDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/TitleWardrobeDialog.ts", // 成长链按配置生成
   "client/assets/ui/components/dialogs/WarSoulDialog.ts", // 按数据生成列表行/卡
   "client/assets/ui/components/dialogs/WarehouseDialog.ts", // 外壳/摆位/飘字
@@ -254,7 +261,9 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/utils/net/NetworkSetup.ts", // 请求失败飘字反馈
   // 场景件（有 prefab 骨架或不进正式 HUD 的临时层）
   "client/assets/ui/RoleSelector.ts", // 选角列表按角色数据生成（role-parts 工厂）
-  "client/assets/ui/Loading.ts", // 加载进度按阶段数据刷新
+  // #2142：Loading 静态骨架（背景/环/文字/底部条/四阶段）已烘进 Loading.scene，
+  // 残留 5 处全部是失败面板的动态创建（配置拉取失败才出现、重试即销毁——典型 DYNAMIC_CONTENT）
+  "client/assets/ui/Loading.ts", // 仅失败面板动态内容；静态件已进场景
   "client/assets/ui/Login.ts", // 登录界面动态反馈
   "client/assets/ui/Game.ts", // 组合根：动态注入/切换，非静态骨架
   // —— 期 5 收官（#1943）：GuideOverlay 静态骨架已进 GuideOverlay.prefab ——
@@ -288,7 +297,8 @@ function countViolations(source) {
 }
 
 const files = walk(UI_DIR)
-  .map((f) => path.relative(ROOT, f))
+  // Windows 的 path.relative 给反斜杠；清单一律用正斜杠，先归一再判白名单
+  .map((f) => path.relative(ROOT, f).replace(/\\/g, "/"))
   .filter((f) => !LIB_DRAWERS.has(f) && !DYNAMIC_CONTENT.has(f))
   .sort();
 const current = {};

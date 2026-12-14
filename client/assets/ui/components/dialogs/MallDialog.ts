@@ -1,4 +1,4 @@
-import { Button, Color, Graphics, isValid, Label, Node, Size, UIOpacity, UITransform, Vec2, instantiate } from "cc";
+import { Button, Color, Graphics, isValid, Label, Node, Size, Sprite, UIOpacity, UITransform, Vec2, instantiate } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
@@ -9,11 +9,12 @@ import { trackUiPress } from "../../utils/input/Pointer";
 import { bindGoodHoverDetail } from "../../helpers/parts/dialog-builder";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { getMallCategories, getMallDailyLimit, getMallPrice, getMallRequiredLevel, getMallStock, isMallGoodListed, mallGoodCategoryOf } from "../../../configs/game-config";
+import { formatGameAmount, getMallCategories, getMallDailyLimit, getMallPrice, getMallRequiredLevel, getMallStock, isMallGoodListed, mallGoodCategoryOf } from "../../../configs/game-config";
 import { getEquipmentNameParts } from "../../../configs/equipments";
-import { getSellableGoods } from "../../../configs/items";
+import { getSellableGoods, isMallFashion } from "../../../configs/items";
 import { getText } from "../../../configs/texts";
 import { Goods, isEquipment } from "../../../types/good";
+import ToneButton from "../common/ToneButton";
 import type { MallLimit } from "../../utils/net/ApiModels";
 import { judgeLevelOf } from "../../core/level-gate";
 
@@ -99,6 +100,34 @@ const layout = {
   },
 };
 
+/** 池化卡片里的固定子件名（切页只填数据，不再按 goodId 建节点） */
+const CARD_CHILD = {
+  icon: "mall_card_icon",
+  name: "mall_card_name",
+  kind: "mall_card_kind",
+  stats: "mall_card_stats",
+  price: "mall_card_price",
+  buy: "mall_card_buy",
+} as const;
+
+/**
+ * 商城里的时装按**实际展示价**（折前商城价）升序排列，同价按 id。
+ * 装备 / 药品保持原来的分类顺序，只在时装段内部重排，避免跨品类顺序漂移。
+ */
+function sortFashionGoodsByPrice(goods: Goods[]): Goods[] {
+  const firstFashion = goods.findIndex((good) => isMallFashion(good));
+  if (firstFashion < 0) return goods;
+  const before = goods.slice(0, firstFashion);
+  const fashions = goods.slice(firstFashion).sort((a, b) => {
+    const byPrice = getMallPrice(a, 0) - getMallPrice(b, 0);
+    if (byPrice !== 0) return byPrice;
+    const left = a.id ?? "";
+    const right = b.id ?? "";
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+  return before.concat(fashions);
+}
+
 /**
  * 商城弹窗
  *
@@ -116,23 +145,31 @@ const layout = {
  * 装备的名称是「前缀 + 本体 + 后缀」三段（品质行写前后缀），药品只有单段名称（小字写「药品」）。
  * 详情弹窗走同一个 `createGoodDetailDialog`，它本来就按 `good.type` 分支。
  *
- * **分页而不是滚动**：商品可能上百件。早先的做法是「一次性建满 + 滚动虚拟化」，打开商城时就要把
- * 几百张卡片（每张含 Graphics、图标、两个文字、按钮）全建出来 → 打开明显卡顿。改成分页后每页
- * 只建一页的卡片（columns × rowsPerPage 张），翻页时整页销毁重建 —— 节点数恒定为一页，
- * 打开商城只付一页的成本。
+ * **分页 + 卡片池**：商品可能上百件。每页只建 columns × rowsPerPage 张卡片，切页签 / 翻页
+ * 只换数据与显隐，不再销毁重建；整窗关闭也只隐藏，下次打开直接复用（与背包静态格同一口径）。
  *
  * 实例由使用方（BottomBar）创建持有，不导出全局单例。
  */
 export default class MallDialog extends BaseDialog {
+  /**
+   * 关闭只隐藏：页签 / 分页 / 一页卡片都是一次建好的节点，重开只填数据。
+   * 场景切换把 UI 层销毁后 openFrame 仍会全量重建。
+   */
+  protected retainDialogOnClose = true;
+
   /** 商品卡片区（分页容器：卡片与页脚页控件都挂在它下面） */
   private cardArea: Node | null = null;
-  /** 当前页的卡片（翻页整批销毁重建，任何时刻只有一页的节点） */
+  /** 卡片池：按每页件数建一次，翻页 / 切分类只换数据与显隐，不再销毁重建 */
   private cards: Node[] = [];
   /** 分类（打开时取一次，服务端已排好序）与当前页签 */
   private categories: Array<{ id: string; label: string }> = [];
   private activeCategory = "";
   /** 分类页签节点（切换页签时改底色/透明度，不重建） */
   private tabNodes: Node[] = [];
+  /** 页签挂载点（重开时分类变了才在这里重建页签） */
+  private tabsRoot: Node | null = null;
+  /** 页签签名：id + 文案，变化时才会重建页签节点 */
+  private tabSignature = "";
   /** 当前分类的商品（打开时取一次上架清单，切页签/翻页只切当前这一页，不遍历全表建节点） */
   private goods: Goods[] = [];
   /** 当前页码（0 起）与总页数 */
@@ -157,22 +194,61 @@ export default class MallDialog extends BaseDialog {
    * 买完就地更新。**空 Map 也能正常陈列与购买** —— 拉失败只是卡片上少了那几个小字。
    */
   private limits = new Map<string, MallLimit>();
+  /** 打开次数：异步限购回执只认最后一次打开，避免重开时旧回执覆写新页 */
+  private refreshSeq = 0;
   /** prefab 本体（缺件时为 null，走手拼旧路径，#1627） */
   private view: MallBody | null = null;
 
   /** 打开/关闭弹窗 */
   open() {
-    this.openFrame(layout, (dialog) => this.build(dialog));
+    this.openFrame(layout, (dialog) => this.build(dialog), () => this.reopen());
   }
 
-  /** 关闭弹窗 */
-  /** 关闭弹窗：收悬停详情并复位全部状态（销毁与清弹窗引用在 BaseDialog.close） */
+  /** 复用缓存弹窗：重读上架清单与限购，卡片只填数据不重建 */
+  private reopen() {
+    this.refreshSeq += 1;
+    const signature = this.loadCatalog();
+    if (signature !== this.tabSignature && this.tabsRoot && isValid(this.tabsRoot)) {
+      this.tabNodes.forEach((tab) => {
+        if (!isValid(tab)) return;
+        tab.removeFromParent();
+        tab.destroy();
+      });
+      this.tabNodes = [];
+      this.tabSignature = signature;
+      this.buildTabs(this.tabsRoot);
+    } else {
+      this.refreshTabs();
+    }
+    this.page = 0;
+    this.renderPage(0);
+    this.refreshBindGold();
+    void this.loadLimits(this.refreshSeq);
+  }
+
+  /** 重读分类与上架清单，返回页签签名（文案 / 顺序变了才需要重建页签） */
+  private loadCatalog(): string {
+    this.categories = getMallCategories().map((row) => ({ id: row.id, label: row.label }));
+    this.activeCategory = this.categories[0]?.id ?? "";
+    this.goods = sortFashionGoodsByPrice(getSellableGoods().filter((good) => isMallGoodListed(good.id ?? "")));
+    this.pageCount = this.pageCountOf(this.activeCategory);
+    return this.categories.map((category) => `${category.id}:${category.label}`).join("|");
+  }
+
+  /** 关闭弹窗：收悬停详情；节点与卡片池留给下次重开复用 */
   protected onClose() {
+    this.closeDetail();
+  }
+
+  /** 弹窗节点已失效（场景切换）时清引用，下次打开按全量重建走 */
+  protected reset() {
     this.closeDetail();
     this.cards = [];
     this.goods = [];
     this.categories = [];
     this.tabNodes = [];
+    this.tabsRoot = null;
+    this.tabSignature = "";
     this.activeCategory = "";
     this.page = 0;
     this.pageCount = 1;
@@ -197,21 +273,20 @@ export default class MallDialog extends BaseDialog {
     // prefab 路径：余额胶囊 / 页签容器 / 卡片区 / 空提示 / 分页五件都是实体节点，只接线；
     // 缺件才退回逐件手拼（#1627）
     if (!this.mountPrefab(dialog)) this.buildParts(dialog);
-    // 分类与上架清单各取一次（快照已按 sort_order 排好序）：装备 + 药品（#763），按当前分类陈列
+    // 分类与上架清单各取一次：装备 + 药品按原顺序，时装段按展示价升序
     //
     // **必须先于 buildTabs**：页签是按 this.categories 建的，先建页签再取分类，
     // 建出来的就是零个页签 —— 表现为「客户端商城没有分类」（#765）。
-    this.categories = getMallCategories().map((row) => ({ id: row.id, label: row.label }));
-    this.activeCategory = this.categories[0]?.id ?? "";
-    this.goods = getSellableGoods().filter((good) => isMallGoodListed(good.id ?? ""));
-    this.pageCount = this.pageCountOf(this.activeCategory);
-    // 分类页签（挂在页签容器上、卡片区外 —— 换分类时页签不重建，卡片整页重建）
-    this.buildTabs(this.view?.tabsRoot ?? dialog);
+    this.refreshSeq += 1;
+    this.tabSignature = this.loadCatalog();
+    // 分类页签（挂在页签容器上、卡片区外 —— 换分类只改高亮，卡片池只换数据）
+    this.tabsRoot = this.view?.tabsRoot ?? dialog;
+    this.buildTabs(this.tabsRoot);
     this.renderPage(0);
     this.refreshBindGold();
     // 限购 / 库存在快照里只有配置，「今天买了几个」得问服务端（#846）：
     // 先按配置把卡片画出来，拉到运行数再重绘一次当前页 —— 不阻塞打开，商城不会因为一次失败请求打不开
-    void this.loadLimits();
+    void this.loadLimits(this.refreshSeq);
   }
 
   //#region 本体 prefab（#1627）
@@ -222,7 +297,7 @@ export default class MallDialog extends BaseDialog {
    * prefab 里余额胶囊 / 页签容器 / 卡片区 / 空提示 / 分页五件都是**实体节点**，这里只把
    * 字段接上、给四枚翻页键接线；缺件一律退回旧路径 —— 商城不能因为 prefab 打不开。
    *
-   * 分类页签与商品卡片**不在 prefab 里**（分类数由运营配、卡片每页整批重建），
+   * 分类页签与商品卡片**不在 prefab 里**（分类数由运营配；卡片建一次后池化复用），
    * 仍由 `buildTabs` / `renderPage` 建到 `tabsRoot` / `list` 两个容器下 ——
    * 容器名与层级固定，所以卡片与页脚那套「卡片区相对坐标」不用换算。
    */
@@ -285,10 +360,10 @@ export default class MallDialog extends BaseDialog {
   //#endregion
 
   /** 拉一次限购 / 库存并重绘当前页（失败时保持着配置视图，不影响陈列与购买） */
-  private async loadLimits() {
+  private async loadLimits(seq = this.refreshSeq) {
     const limits = await StorageManager.loadMallLimits();
-    // 弹窗已经关掉 / 被场景切换销毁：别再往一个不存在的节点上画
-    if (!this.dialog || !isValid(this.dialog)) return;
+    // 弹窗已经关掉 / 被场景切换销毁 / 期间又重开过：旧回执不再覆写当前页
+    if (seq !== this.refreshSeq || !this.dialog || !isValid(this.dialog)) return;
     this.limits = limits;
     this.renderPage(this.page);
   }
@@ -306,7 +381,8 @@ export default class MallDialog extends BaseDialog {
       return {
         label: good.label,
         color: layout.card.name.plainColor,
-        extra: getText("mall_good_kind_drug"),
+        // 时装在商城里包装成 Material 形状复用卡片，类别行按时装显示（#2088），不能写成「药品」
+        extra: getText(isMallFashion(good) ? "mall_good_kind_fashion" : "mall_good_kind_drug"),
         extraColor: layout.card.kind.kindColor,
       };
     }
@@ -340,19 +416,18 @@ export default class MallDialog extends BaseDialog {
   }
 
   /**
-   * 创建单张商品卡片（08-mall 稿 .gcard）：顶行（图标 + 名称/类别）→ 限购/库存行 → 购买行（价格左、按钮右）
-   * 卡片内几何全部由布局配置推导（padding → 顶行 → stats → 购买行贴底），界面里不写死像素
-   * @param roleLevel 角色**累计等级**（`judgeLevelOf`，#2047；购买等级不足时按钮置灰禁点，文案换「N 级解锁」）
+   * 建一张空卡片骨架（08-mall 稿 .gcard）：顶行图标 + 名称/类别 → 限购/库存行 → 购买行（价格左、按钮右）
+   *
+   * 卡片只建一次，子件用**固定名**；翻页 / 切分类走 {@link applyCard} 只写数据。
+   * 事件闭包也只绑一次：回调时按卡片上挂的 goodId 现取商品，避免旧闭包指向上一页商品。
    */
-  private createCard(good: Goods, width: number, roleLevel: number) {
+  private buildCard(width: number): Node {
     const height = layout.card.height;
     const padding = layout.card.padding;
-    const card = UiHelper.createNode(`mall_card_${good.id}`, new Vec2(), new Size(width, height));
+    const card = UiHelper.createNode(`mall_card_slot_${this.cards.length}`, new Vec2(), new Size(width, height));
     // 卡片底：Graphics 自绘（稿 linear-gradient 170deg surface-3 → surface-2，Graphics 没有渐变用亮带叠；
     // 细灰描边勾卡片），配色见 本文件 layout.card 注释
     const graphics = card.addComponent(Graphics);
-    // 卡片底（稿 linear-gradient 170deg surface-3 → surface-2 + 细灰边框）：
-    // 1px 级 stroke 实机不渲染，走「外框色整块 → 内缩填主体 → 顶部亮带」三段填充
     graphics.fillColor = T.line[2];
     graphics.roundRect(-width / 2, -height / 2, width, height, T.radius.r2);
     graphics.fill();
@@ -363,80 +438,118 @@ export default class MallDialog extends BaseDialog {
     graphics.fillColor = T.surface[2];
     graphics.roundRect(-width / 2 + T.border.width, -height / 2 + T.border.width, width - T.border.width * 2, bandHeight, T.radius.r2 - T.border.width);
     graphics.fill();
-    // 纵向节奏：顶行贴顶、购买行贴底，中间留给限购/库存行
+
     const topEdge = height / 2 - padding;
     const iconY = topEdge - layout.card.iconSize.height / 2;
     const textX = -width / 2 + padding + layout.card.iconSize.width + layout.card.textGap;
     const textWidth = width / 2 - padding - textX;
     const nameY = topEdge - layout.card.name.lineHeight / 2;
     const kindY = nameY - layout.card.name.lineHeight / 2 - layout.card.kind.lineHeight / 2;
-    // 图标：鼠标悬停显示完整详情（位置按锚点世界坐标现算）
-    const icon = UiHelper.createSprite(`mall_good_${good.id}`, good.icon, new Vec2(-width / 2 + padding + layout.card.iconSize.width / 2, iconY), layout.card.iconSize);
-    icon.on(Node.EventType.MOUSE_ENTER, () => this.openDetail(good, icon), this);
-    // 图标只注册了悬停事件，这条链上（卡片 → 列表 → 弹窗）没有别的「按压起点记录点」，
-    // 自己登记一次：按下图标时记下起点，抬起判定才不会拿到上一次按压的旧起点（见 utils/input/Pointer）
+    const buyY = -height / 2 + padding + layout.card.buyButton.size.height / 2;
+
+    // 图标：悬停详情只绑一次；good 从卡片当前挂的 id 现取
+    const icon = UiHelper.createSprite(CARD_CHILD.icon, "", new Vec2(-width / 2 + padding + layout.card.iconSize.width / 2, iconY), layout.card.iconSize);
+    icon.on(Node.EventType.MOUSE_ENTER, () => {
+      const good = this.goodOnCard(card);
+      if (good) this.openDetail(good, icon);
+    }, this);
+    // 图标只注册了悬停事件，这条链上没有别的「按压起点记录点」，自己登记一次（见 utils/input/Pointer）
     trackUiPress(icon);
     card.addChild(icon);
-    // 名称两段式：本体一行（前缀色）+ 前缀/后缀一行（同色小字）——取段与取色同走 getEquipmentNameParts
-    // （与详情弹窗、地面掉落名同源，不另写色表）；药品没有前后缀（#763）：名称单段、类别行写「药品」
-    const parts = this.nameOf(good);
-    const nameLabel = UiHelper.createLabel(
-      `mall_card_name_${good.id}`,
-      parts.label,
-      parts.color,
-      layout.card.name.fontSize,
-      new Vec2(textX + textWidth / 2, nameY),
-      new Size(textWidth, layout.card.name.lineHeight),
-      Label.HorizontalAlign.LEFT,
-    );
+
+    const nameLabel = UiHelper.createLabel(CARD_CHILD.name, "", layout.card.name.plainColor, layout.card.name.fontSize, new Vec2(textX + textWidth / 2, nameY), new Size(textWidth, layout.card.name.lineHeight), Label.HorizontalAlign.LEFT);
     nameLabel.getComponent(Label)!.overflow = Label.Overflow.SHRINK;
     card.addChild(nameLabel);
-    // 类别行（装备 = 前缀+后缀；药品 = 「药品」；那行不能空着 —— 空着和「品质配置异常」看起来一样）
-    const kindLabel = UiHelper.createLabel(
-      `mall_card_kind_${good.id}`,
-      parts.extra,
-      parts.extraColor,
-      layout.card.kind.fontSize,
-      new Vec2(textX + textWidth / 2, kindY),
-      new Size(textWidth, layout.card.kind.lineHeight),
-      Label.HorizontalAlign.LEFT,
-    );
+    const kindLabel = UiHelper.createLabel(CARD_CHILD.kind, "", layout.card.kind.kindColor, layout.card.kind.fontSize, new Vec2(textX + textWidth / 2, kindY), new Size(textWidth, layout.card.kind.lineHeight), Label.HorizontalAlign.LEFT);
     kindLabel.getComponent(Label)!.overflow = Label.Overflow.SHRINK;
     card.addChild(kindLabel);
-    // 限购 / 库存行（#846）：「今日 2/3 · 剩 5」。不限购（0）与不限量（-1）一个字都不加 ——
-    // 没配这两条的商城与加这两个字段之前长得一模一样
-    const limitOf = this.limitBitsOf(good);
-    if (limitOf) {
-      card.addChild(
-        UiHelper.createLabel(
-          `mall_card_stats_${good.id}`,
-          limitOf,
-          layout.card.stats.color,
-          layout.card.stats.fontSize,
-          new Vec2(-width / 2 + padding + layout.card.stats.offset.x, layout.card.stats.offset.y),
-          layout.card.stats.size,
-          Label.HorizontalAlign.LEFT,
-        ),
-      );
+    // 限购 / 库存行常驻但默认隐藏：以前是「有内容才建节点」，现在空文案时 active=false，视觉一致
+    const statsLabel = UiHelper.createLabel(CARD_CHILD.stats, "", layout.card.stats.color, layout.card.stats.fontSize, new Vec2(-width / 2 + padding + layout.card.stats.offset.x, layout.card.stats.offset.y), layout.card.stats.size, Label.HorizontalAlign.LEFT);
+    statsLabel.active = false;
+    card.addChild(statsLabel);
+    card.addChild(UiHelper.createLabel(CARD_CHILD.price, "", layout.card.price.color, layout.card.price.fontSize, new Vec2(-width / 2 + padding + layout.card.price.blockWidth / 2, buyY), new Size(layout.card.price.blockWidth, layout.card.buyButton.size.height), Label.HorizontalAlign.LEFT));
+
+    const button = GameUiHelper.createToneButton(CARD_CHILD.buy, "", new Vec2(width / 2 - padding - layout.card.buyButton.size.width / 2, buyY), layout.card.buyButton.size, layout.card.buyButton.fontSize, "gold");
+    button.on(Node.EventType.TOUCH_END, async () => {
+      const good = this.goodOnCard(card);
+      if (!good) return;
+      const limits = await StorageManager.buyMallGood(good.id ?? "");
+      if (!limits) return;
+      // 回执带着买完之后的数：就地更新并按新状态重绘当前页（买满 / 售罄的按钮要立刻置灰）
+      this.limits.set(limits.goodId, limits);
+      this.refreshBindGold();
+      this.renderPage(this.page);
+    }, this);
+    card.addChild(button);
+
+    // 压暗节点常驻：不锁时置 255，避免每次切页 addComponent
+    card.addComponent(UIOpacity);
+    button.addComponent(UIOpacity);
+    return card;
+  }
+
+  /** 卡片当前挂的商品（事件闭包在 build 时绑一次，切页后按 id 现取） */
+  private goodOnCard(card: Node): Goods | null {
+    const id = (card as Node & { __mallGoodId?: string }).__mallGoodId;
+    return id ? this.goods.find((good) => (good.id ?? "") === id) ?? null : null;
+  }
+
+  /**
+   * 给池化卡片填一页数据：只改图标帧 / 文案 / 按钮状态，不建节点、不重绑事件。
+   * @param roleLevel 角色**累计等级**（`judgeLevelOf`，#2047；不足时按钮置灰，文案换「N 级解锁」）
+   */
+  private applyCard(card: Node, good: Goods, roleLevel: number) {
+    const slot = card as Node & { __mallGoodId?: string; __mallIcon?: string };
+    slot.__mallGoodId = good.id ?? "";
+
+    // 图标只在路径真的变了时才重新 load；同一件商品翻回来不再走资源加载
+    const icon = card.getChildByName(CARD_CHILD.icon);
+    const sprite = icon?.getComponent(Sprite);
+    if (slot.__mallIcon !== good.icon && sprite) {
+      slot.__mallIcon = good.icon;
+      if (!good.icon) {
+        sprite.spriteFrame = null;
+      } else {
+        UiHelper.loadSprite(good.icon, (frame) => {
+          if (!isValid(card) || !isValid(sprite)) return;
+          if (slot.__mallIcon !== good.icon) return;
+          sprite.spriteFrame = frame;
+        });
+      }
     }
-    // 购买行（贴底）：价格左（玩家点「购买」之前必须看得到要花多少）、按钮右
-    const buyY = -height / 2 + padding + layout.card.buyButton.size.height / 2;
-    card.addChild(
-      UiHelper.createLabel(
-        `mall_card_price_${good.id}`,
-        getText("mall_price", { value: getMallPrice(good, StorageManager.findOnlineRole()?.nobleDiscount ?? 0) }),
-        layout.card.price.color,
-        layout.card.price.fontSize,
-        new Vec2(-width / 2 + padding + layout.card.price.blockWidth / 2, buyY),
-        new Size(layout.card.price.blockWidth, layout.card.buyButton.size.height),
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
-    // 购买：规则判定与提示都在数据层（余额不足/背包满/下架都不会改数据），成功后只刷余额。
-    // 购买等级不足（#758）：按钮置灰禁点、文案换「N 级解锁」—— 服务端同样校验（50027），
-    // 这里置灰只是让玩家不用点了才被告知。限购买满 / 库存售罄（#846）同理：服务端 50029 / 50030
+
+    const parts = this.nameOf(good);
+    const name = card.getChildByName(CARD_CHILD.name)?.getComponent(Label);
+    if (name) {
+      name.string = parts.label;
+      name.color = parts.color;
+    }
+    const kind = card.getChildByName(CARD_CHILD.kind)?.getComponent(Label);
+    if (kind) {
+      kind.string = parts.extra;
+      kind.color = parts.extraColor;
+    }
+
+    const limitOf = this.limitBitsOf(good);
+    const stats = card.getChildByName(CARD_CHILD.stats);
+    if (stats) {
+      stats.active = Boolean(limitOf);
+      if (limitOf && stats.getComponent(Label)) stats.getComponent(Label)!.string = limitOf;
+    }
+
+    // 贵族折扣生效时「折后(折前)」一起显示（#2088）：数字按万折叠，实扣仍是服务端算的
+    const discount = StorageManager.findOnlineRole()?.nobleDiscount ?? 0;
+    const payable = getMallPrice(good, discount);
+    const listed = getMallPrice(good, 0);
+    const priceText =
+      discount > 0 && discount < 1 && payable !== listed
+        ? getText("mall_price_discount", { value: formatGameAmount(payable), original: formatGameAmount(listed) })
+        : getText("mall_price", { value: formatGameAmount(payable) });
+    const price = card.getChildByName(CARD_CHILD.price)?.getComponent(Label);
+    if (price) price.string = priceText;
+
+    // 购买等级 / 限购 / 售罄：与服务端同一口径，这里只提前置灰
     const requiredLevel = getMallRequiredLevel(good.id ?? "");
-    // 与上面 `roleLevel`（累计等级）同一把尺子：转生后等级不倒退（#2047）
     const levelLocked = requiredLevel > roleLevel;
     const limit = this.limits.get(good.id ?? "");
     const soldOut = limit ? limit.stock >= 0 && limit.sold >= limit.stock : getMallStock(good.id ?? "") === 0;
@@ -449,30 +562,14 @@ export default class MallDialog extends BaseDialog {
         : dailyFull
           ? getText("mall_daily_full")
           : getText("label_mall_buy");
-    const button = GameUiHelper.createToneButton(`mall_buy_${good.id}`, buttonText, new Vec2(width / 2 - padding - layout.card.buyButton.size.width / 2, buyY), layout.card.buyButton.size, layout.card.buyButton.fontSize, "gold");
-    if (locked) {
-      const buttonComp = button.getComponent(Button);
-      if (buttonComp) buttonComp.interactable = false;
-      const opacity = button.addComponent(UIOpacity);
-      opacity.opacity = 110;
-      // 整卡压暗（稿 .gcard.locked / .soldout 的置灰口径）
-      const cardOpacity = card.getComponent(UIOpacity) ?? card.addComponent(UIOpacity);
-      cardOpacity.opacity = layout.card.lockedOpacity;
-    }
-    button.on(
-      Node.EventType.TOUCH_END,
-      async () => {
-        const limits = await StorageManager.buyMallGood(good.id ?? "");
-        if (!limits) return;
-        // 回执带着买完之后的数：就地更新并按新状态重绘当前页（买满 / 售罄的按钮要立刻置灰）
-        this.limits.set(limits.goodId, limits);
-        this.refreshBindGold();
-        this.renderPage(this.page);
-      },
-      this,
-    );
-    card.addChild(button);
-    return card;
+    const button = card.getChildByName(CARD_CHILD.buy);
+    button?.getComponent(ToneButton)?.setText(buttonText);
+    const buttonComp = button?.getComponent(Button);
+    if (buttonComp) buttonComp.interactable = !locked;
+    const buttonOpacity = button?.getComponent(UIOpacity);
+    if (buttonOpacity) buttonOpacity.opacity = locked ? 110 : 255;
+    const cardOpacity = card.getComponent(UIOpacity);
+    if (cardOpacity) cardOpacity.opacity = locked ? layout.card.lockedOpacity : 255;
   }
 
   //#endregion
@@ -582,43 +679,43 @@ export default class MallDialog extends BaseDialog {
   }
 
   /**
-   * 切到某一页（页码先夹进合法范围）：销毁上一页的卡片，再按当前页重建
+   * 切到某一页：页码夹进合法范围后，把池化卡片换数据 + 显隐。
    *
-   * **整页重建是分页的意义所在**：任何时刻场景里只有一页的卡片节点（打开商城也只建第一页），
-   * 不再像之前的滚动虚拟化那样先把几百张卡片全建出来；结束后刷新页码与按钮可用状态。
+   * 卡片 / 事件 / UIOpacity 都只建一次，切页签与翻页不再 destroy + instantiate —— 与背包静态格
+   * 同一取向：结构一次成型，运行时只填数据。空位只隐藏卡片，留着下次直接复用。
    */
   private renderPage(page: number) {
     const area = this.cardArea;
     if (!area || !isValid(area)) return;
-    // 上一页的卡片要销毁 —— 悬停详情跟着收掉（否则图标没了，详情会永久留在屏幕上挡点击）
+    // 翻页时悬停详情要收掉：卡片图标换了数据，旧详情会留在屏幕上挡点击
     this.closeDetail();
     this.page = Math.min(Math.max(page, 0), this.pageCount - 1);
-    this.cards.forEach((card) => {
-      if (!isValid(card)) return;
-      // 先摘出父节点再销毁：destroy 到帧末才生效，留在原地会与新建的卡片重叠一帧
-      card.removeFromParent();
-      card.destroy();
-    });
-    this.cards = [];
     const columns = layout.card.columns;
     const pitch = layout.card.height + layout.card.gapY;
     // 卡片宽 = 卡片区宽均分（扣掉列间距）；y 按行从卡片区顶部往下排（卡片区锚点在中心）
     const cardWidth = (layout.list.size.width - (columns - 1) * layout.card.gapX) / columns;
     const start = this.page * this.pageSize();
-    // 购买等级锁按**累计等级**判（#2047）：服务端 `requiredLevelOf` 那条校验用的是
-    // `totalLevelOf(level, rebornOffset)` —— 转生后当前等级会掉回去，比 `role.level`
-    // 会把「转生前就买得动」的商品重新锁成「N 级解锁」，而服务端其实会放行
+    // 购买等级锁按**累计等级**判（#2047）：服务端用的也是 totalLevelOf，转生后不倒退
     const roleLevel = judgeLevelOf(StorageManager.findOnlineRole());
     const pageGoods = this.goodsOf(this.activeCategory).slice(start, start + this.pageSize());
     if (this.emptyTip && isValid(this.emptyTip)) this.emptyTip.active = pageGoods.length === 0;
-    pageGoods.forEach((good, index) => {
-      const card = this.createCard(good, cardWidth, roleLevel);
+
+    // 卡片池按每页件数封顶：第一次打开建满，之后只复用
+    while (this.cards.length < this.pageSize()) {
+      const card = this.buildCard(cardWidth);
+      this.cards.push(card);
+      area.addChild(card);
+    }
+    this.cards.forEach((card, index) => {
+      if (!isValid(card)) return;
+      const good = pageGoods[index];
+      card.active = Boolean(good);
+      if (!good) return;
+      this.applyCard(card, good, roleLevel);
       card.setPosition(
         (index % columns - (columns - 1) / 2) * (cardWidth + layout.card.gapX),
         layout.list.size.height / 2 - (Math.floor(index / columns) * pitch + layout.card.height / 2),
       );
-      area.addChild(card);
-      this.cards.push(card);
     });
     this.refreshPagination();
   }
@@ -649,7 +746,7 @@ export default class MallDialog extends BaseDialog {
   private refreshBindGold() {
     const role = StorageManager.findOnlineRole();
     if (!this.bindGoldLabel || !isValid(this.bindGoldLabel) || !role) return;
-    this.bindGoldLabel.getComponent(Label)!.string = getText("label_bind_gold", { value: role.bindGold });
+    this.bindGoldLabel.getComponent(Label)!.string = getText("label_bind_gold", { value: formatGameAmount(role.bindGold) });
   }
 
   //#endregion

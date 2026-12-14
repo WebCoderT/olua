@@ -132,6 +132,12 @@ const gcSrc = read("assets/configs/game-config.ts");
 check("applyNobleRows 映射新字段", /discount: Number\(row\.discount\)/.test(gcSrc) && /titleId: Math\.max\(0, Math\.floor\(Number\(row\.titleId\) \|\| 0\)\)/.test(gcSrc) && /effectId: Math\.max\(0, Math\.floor\(Number\(row\.effectId\) \|\| 0\)\)/.test(gcSrc));
 check("applyNobleRows 归一内嵌称号/特效", /title: normalizeNobleTitle/.test(gcSrc) && /effect: normalizeNobleEffect/.test(gcSrc));
 check("专属状态走 statuses 快照", /statuses\.get\(statusId\)/.test(dialogSrc));
+check(
+  "中栏描述直接显示后台档位 description（不再拼固定模板）",
+  /descLabel\.string = tier\s*\?\s*tier\.description\s*:/.test(dialogSrc) &&
+    !/getText\("noble_dialog_desc"/.test(dialogSrc) &&
+    /noble_dialog_desc_empty/.test(dialogSrc),
+);
 const texts = read("assets/configs/texts.ts");
 for (const key of ["noble_dialog_title", "noble_dialog_section", "noble_dialog_priv_discount", "noble_dialog_priv_status", "noble_dialog_priv_title", "noble_dialog_priv_effect", "noble_dialog_go_mall"]) {
   check(`文案 key ${key} 已登记`, texts.includes(`${key}:`));

@@ -40,16 +40,19 @@ export interface RoleInfoAllocHandlers {
 const SLOT_TYPES = new Set<string>((Object.keys(EQUIPMENT_TYPE) as Array<keyof typeof EQUIPMENT_TYPE>).map((key) => EQUIPMENT_TYPE[key]));
 
 /**
- * 右栏「基础属性」的行键与文案来源（#1851，06 稿 8 行）
+ * 右栏「基础属性」的行键与文案来源（#1851，06 稿 8 行；道攻 / 道防同批补齐）
  *
  * 行节点名 = 快照键；maxMp / critRate / combat 是 BattleAttributes 表外键
  * （Role 快照字段，roleUpdate 帧带回），文案与数值各有专属口径。
+ * 攻击 / 防御三系各自成组（物→魔→道），战斗力恒在末行（数值色 jade）。
  */
 const ROLE_ATTRIBUTE_ROWS: Array<keyof Role> = [
   "physicalAttack",
   "magicAttack",
+  "taoistAttack",
   "physicalDefense",
   "magicDefense",
+  "taoistDefense",
   "maxHp",
   "maxMp",
   "critRate",
@@ -83,7 +86,7 @@ function attributeValueOf(role: Role, key: keyof Role): string {
  *
  * ## prefab 里能看到什么
  * 编辑器打开 prefab 会看到完整的一张「角色信息」：13 个装备槽（左 5 + 右 5 + 下 3）、
- * 8 行基础属性、属性加点段（分隔线 + 段头 + 洗点键）都是**可编辑的实体节点**，运行时
+ * 10 行基础属性（含道攻 / 道防）、属性加点段（分隔线 + 段头 + 洗点键）都是**可编辑的实体节点**，运行时
  * 只往这些节点里填数据，不再按配置重建。加点四行是数据驱动的（角色快照），挂进
  * `role_alloc_rows` 容器（#1851）。
  *
@@ -140,7 +143,7 @@ export default class RoleInfoBody extends Component {
   /** 底部装备槽分组容器（3 格横排） */
   @property({ type: Node })
   public bottomSlots: Node | null = null;
-  /** 基础属性列表容器（标题 + 8 行；行节点名 = 运行时快照的 key） */
+  /** 基础属性列表容器（标题 + 10 行；行节点名 = 运行时快照的 key） */
   @property({ type: Node })
   public attributeList: Node | null = null;
   /** 属性加点段的段标题（#1856 改 @property 引用：getChildByName 层级假设太脆） */
@@ -160,6 +163,12 @@ export default class RoleInfoBody extends Component {
   private slots = new Map<EQUIPMENT_TYPE, Node>();
   /** 「更好装备」提示角标（按槽位类型索引；updateSlot 清格子后重挂） */
   private hints = new Map<EQUIPMENT_TYPE, Node>();
+  /**
+   * 每个槽位上次渲染的装备指纹（id|icon）。缓存复用弹窗时装备没变就整槽跳过，
+   * 不再 clearChildren + createGood 重建图标 / 边框 / hover（那是开弹窗卡顿的来源）。
+   * 带上 icon 是为了运营改物品图标配置后重开仍能刷新；场景切换 dispose prefab 时随组件一起清。
+   */
+  private slotRendered = new Map<EQUIPMENT_TYPE, string>();
 
   /** 可用点数（右对齐；加完点 / 洗点只改这一处） */
   public get allocPoints(): Label | null {
@@ -185,10 +194,22 @@ export default class RoleInfoBody extends Component {
     );
   }
 
-  /** 绑定角色数据：槽位交互、加点段、属性初值（只在弹窗打开时调一次） */
+  /** 绑定角色数据：槽位交互、加点段、属性初值（只在弹窗首次打开时调一次） */
   public bind(role: Role, slots: RoleInfoSlotHandlers, alloc: RoleInfoAllocHandlers): void {
     this.bindSlots(role, slots);
     this.bindAlloc(alloc);
+    this.updateAttributes(role);
+    this.updateAlloc(role);
+  }
+
+  /**
+   * 缓存复用弹窗时重刷全部数据：不重建节点、不重绑事件（事件在 bindSlots/bindAlloc 里只挂一次）。
+   * 13 槽的图标/边框按装备幂等刷新，属性与加点走各自的 dirty check，代价远低于整窗 instantiate。
+   */
+  public refreshAll(role: Role): void {
+    for (const [type] of this.slots) {
+      this.updateEquipment(type, role);
+    }
     this.updateAttributes(role);
     this.updateAlloc(role);
   }
@@ -278,6 +299,7 @@ export default class RoleInfoBody extends Component {
   private bindSlots(role: Role, handlers: RoleInfoSlotHandlers): void {
     this.slots.clear();
     this.hints.clear();
+    this.slotRendered.clear();
     this.equipBetterOf = handlers.equipBetter;
     for (const group of [this.leftSlots, this.rightSlots, this.bottomSlots]) {
       if (!group) continue;
@@ -305,6 +327,11 @@ export default class RoleInfoBody extends Component {
    * 角标的点击接线也只在首建时做一次。
    */
   private fillSlot(type: EQUIPMENT_TYPE, slot: Node, equipment: Equipment | null): void {
+    // 幂等：装备（含图标配置）没变就整槽跳过。首次 / 换装才走下面的重建。
+    // 指纹带 id + icon（图标由配置实时解析，运营换图后重开即生效）。
+    const fingerprint = equipment ? `${equipment.id}|${equipment.icon ?? ""}` : "";
+    if (this.slotRendered.get(type) === fingerprint) return;
+    this.slotRendered.set(type, fingerprint);
     const hint = this.hints.get(type) ?? null;
     for (const child of Array.from(slot.children)) {
       if (child !== hint) child.removeFromParent();

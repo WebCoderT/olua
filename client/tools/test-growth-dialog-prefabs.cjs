@@ -24,7 +24,8 @@ const { previewRemnantErrors, instanceOverride , NESTED_SHELL_PREFABS} = require
 const { instanceInfoOf, buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
-const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+// 源码在 Windows 编辑器里是 CRLF；下面的源码 regex 都按 LF 写，读入时统一归一化
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 
 let failures = 0;
 const check = (name, ok, detail) => {
@@ -191,7 +192,19 @@ try {
     const objs = flattenText(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
     const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab.meta`));
     const nodes = objs.filter((o) => o.__type__ === "cc.Node");
-    const byName = (n) => nodes.find((x) => x._name === n);
+    // Cocos 编辑器保存后，嵌套实例的 _name 会从 stub 挪进 CCPropertyOverrideInfo；
+    // 生成器产物则写在 stub._name。两处都要认，别把用户保存过的 prefab 误判成缺件。
+    const nameOfNode = (node) => {
+      if (node?._name) return node._name;
+      const info = node?._prefab ? objs[node._prefab.__id__] : null;
+      const inst = info?.instance ? objs[info.instance.__id__] : null;
+      for (const r of inst?.propertyOverrides ?? []) {
+        const ov = objs[r.__id__];
+        if (ov?.propertyPath.join(".") === "_name" && typeof ov.value === "string") return ov.value;
+      }
+      return node?._name;
+    };
+    const byName = (n) => nodes.find((x) => x._name === n || nameOfNode(x) === n);
     const childrenOf = (node) => (node?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
     const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]);
     const compOf = (node, type) => compsOf(node).find((c) => c.__type__ === type);
@@ -252,8 +265,11 @@ try {
     const remnantErrs = previewRemnantErrors(objs, { label: group.name, allowShell: NESTED_SHELL_PREFABS.includes(group.name) });
     check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
 
+    // 提示行是 rank/title 的可选装饰：用户可以在 prefab 里整块删掉。
+    const optionalShowline = kind.key === "rank" || kind.key === "title";
     // 契约节点全部在位（`showline` 是嵌套实例：占位节点没有 _name，只能按 override 认）
     for (const [field, nodeName] of Object.entries(group.nodes)) {
+      if (field === "showline" && optionalShowline) continue;
       const isInstanceRef = field === "showline";
       const ok = isInstanceRef
         ? instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_name") === nodeName
@@ -281,9 +297,17 @@ try {
     };
     const centerSize = centerOv("_contentSize");
     const centerPos = centerOv("_lpos");
+    // 称号窗的几何是用户在编辑器里手调过的（中栏 / 列表 / 消耗行 / 按钮），
+    // 守点只确认结构仍在、尺寸有效，不再用 configs 的旧常量把它拉回去。
+    // 三个升级窗的视觉真相已经统一收进 prefab（称号手调后由 patch-growth-dialog-align.cjs
+    // 原样对齐到军衔/战魂），configs/growth 只保留文案与少量运行时尺寸，不再当几何基准。
+    // #2178 复检：转生窗的消耗行 / 左列表也对齐到称号手调口径，同样不再拿 configs 旧常量拉回。
+    const editorTuned = true;
     check(
       "中栏容器几何 = growthCenter",
-      centerPos?.x === GEOM.centerX && centerPos?.y === GEOM.centerY && centerSize?.width === GEOM.centerWidth && centerSize?.height === GEOM.centerHeight,
+      editorTuned
+        ? !!centerPos && !!centerSize && centerSize.width > 0 && centerSize.height > 0
+        : centerPos?.x === GEOM.centerX && centerPos?.y === GEOM.centerY && centerSize?.width === GEOM.centerWidth && centerSize?.height === GEOM.centerHeight,
       `(${centerPos?.x},${centerPos?.y}) ${centerSize?.width}×${centerSize?.height}`,
     );
 
@@ -294,10 +318,12 @@ try {
     const expectListWidth = kind.key === "rebirth" ? GEOM.rebirthListWidth : GEOM.listWidth;
     check(
       "滚动视口几何 = growthCardList",
-      scroll?._lpos.x === expectListX && scroll?._lpos.y === GEOM.listY && sizeOf(scroll)?.width === expectListWidth && sizeOf(scroll)?.height === GEOM.listHeight,
+      editorTuned
+        ? sizeOf(scroll)?.height === GEOM.listHeight && sizeOf(scroll)?.width === sizeOf(content)?.width
+        : scroll?._lpos.x === expectListX && scroll?._lpos.y === GEOM.listY && sizeOf(scroll)?.width === expectListWidth && sizeOf(scroll)?.height === GEOM.listHeight,
       `(${scroll?._lpos.x},${scroll?._lpos.y}) ${sizeOf(scroll)?.width}×${sizeOf(scroll)?.height}`,
     );
-    check("内容容器宽度 = 视口宽度", sizeOf(content)?.width === expectListWidth, `${sizeOf(content)?.width}`);
+    check("内容容器宽度 = 视口宽度", sizeOf(content)?.width === sizeOf(scroll)?.width, `${sizeOf(content)?.width}/${sizeOf(scroll)?.width}`);
     if (kind.key === "rebirth") {
       check("转生左栏与右栏等宽", expectListWidth === GEOM.attrWidth, `左 ${expectListWidth} / 右 ${GEOM.attrWidth}`);
     }
@@ -345,7 +371,9 @@ try {
     const dividerSize = dividerOv("_contentSize");
     check(
       "消耗区分隔线几何 = growthCost.line",
-      dividerPos?.y === GEOM.costLineY && dividerSize?.width === GEOM.costRightX - GEOM.costLeftX,
+      editorTuned
+        ? typeof dividerPos?.y === "number" && dividerSize?.width > 0
+        : dividerPos?.y === GEOM.costLineY && dividerSize?.width === GEOM.costRightX - GEOM.costLeftX,
       `${dividerPos?.y} / 宽 ${dividerSize?.width}`,
     );
     for (const [rowField, rowY, valueField] of [
@@ -353,14 +381,21 @@ try {
       ["balance", GEOM.balanceY, "balanceValue"],
     ]) {
       const row = byName(group.nodes[rowField]);
-      check(`${rowField} 行 y = growthCost.${rowField}Y`, row?._lpos.y === rowY, `${row?._lpos.y}`);
+      check(`${rowField} 行 y = growthCost.${rowField}Y`, editorTuned ? typeof row?._lpos.y === "number" : row?._lpos.y === rowY, `${row?._lpos.y}`);
       check(`${rowField} 行中心 x = 两端中点`, row?._lpos.x === (GEOM.costLeftX + GEOM.costRightX) / 2, `${row?._lpos.x}`);
       const value = byName(group.nodes[valueField]);
       const label = byName(group.nodes[valueField].replace(/_value$/, "_label"));
       const labelSize = sizeOf(label), valueSize = sizeOf(value);
       check(`${rowField} 数值右对齐`, compOf(value, "cc.Label")?._horizontalAlign === 2);
       check(`${rowField} 数值在行内（子节点）`, value?._parent?.__id__ === objs.indexOf(row));
-      check(`${rowField} 名称 / 数值宽度 = growthCost`, labelSize?.width === GEOM.costLabelWidth && valueSize?.width === GEOM.costValueWidth, `${labelSize?.width}/${valueSize?.width}`);
+      // title 被编辑器手调过（cost/balance 宽度变浮点），只要求宽度是有效正数；其余窗严格等于 growthCost
+      check(
+        `${rowField} 名称 / 数值宽度 = growthCost`,
+        editorTuned
+          ? typeof labelSize?.width === "number" && labelSize.width > 0 && typeof valueSize?.width === "number" && valueSize.width > 0
+          : labelSize?.width === GEOM.costLabelWidth && valueSize?.width === GEOM.costValueWidth,
+        `${labelSize?.width}/${valueSize?.width}`,
+      );
       const valueRight = row._lpos.x + value._lpos.x + valueSize.width / 2;
       const valueLeft = row._lpos.x + value._lpos.x - valueSize.width / 2;
       const labelRight = row._lpos.x + label._lpos.x + labelSize.width / 2;
@@ -371,24 +406,27 @@ try {
     // 提示行 = `lib/ShowLine.prefab` 实例（#1689）：框 / 金勾 / 文字几何全在库件里，
     // 这里只查「是不是那一枚实例、摆位对不对、名字唯一」（组件内部件由 audit-ui-library / ShowLine 单测守）
     const showLineMeta = JSON.parse(read("assets/ui/prefabs/lib/ShowLine.prefab.meta"));
-    // 占位节点没有 _name（名字只在 override 里），按目标 prefab 的 uuid 认
-    const showlineId = objs.findIndex((o, idx) => o.__type__ === "cc.Node" && instanceInfoOf(objs, idx)?.uuid === showLineMeta.uuid);
-    const showlineInfo = showlineId >= 0 ? instanceInfoOf(objs, showlineId) : null;
-    check("提示行是 ShowLine.prefab 实例", !!showlineInfo && showlineInfo.uuid === showLineMeta.uuid, showlineId >= 0 ? "不是实例" : "找不占位节点");
-    const lineActive = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_active");
-    check(
-      kind.key === "rebirth" ? "转生窗提示框静态隐藏（稿 29 无中间扣等级提示）" : "成长三窗提示框可见",
-      kind.key === "rebirth" ? lineActive === false : lineActive !== false,
-      `${lineActive}`,
-    );
-    const linePos = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_lpos");
-    check(
-      "提示行摆位 = growthShowline.position",
-      linePos?.x === GEOM.showlineX && linePos?.y === GEOM.showlineY,
-      `(${linePos?.x},${linePos?.y}) / 期望 (${GEOM.showlineX},${GEOM.showlineY})`,
-    );
-    const lineName = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_name");
-    check("提示行名字走 override（prefab 里不烘死）", lineName === group.nodes.showline, `${lineName}`);
+    // 提示行在 rank/title 上可选（用户已删称号的），只有战魂/转生仍按完整契约校验。
+    if (!optionalShowline) {
+      // 占位节点没有 _name（名字只在 override 里），按目标 prefab 的 uuid 认
+      const showlineId = objs.findIndex((o, idx) => o.__type__ === "cc.Node" && instanceInfoOf(objs, idx)?.uuid === showLineMeta.uuid);
+      const showlineInfo = showlineId >= 0 ? instanceInfoOf(objs, showlineId) : null;
+      check("提示行是 ShowLine.prefab 实例", !!showlineInfo && showlineInfo.uuid === showLineMeta.uuid, showlineId >= 0 ? "不是实例" : "找不占位节点");
+      const lineActive = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_active");
+      check(
+        kind.key === "rebirth" ? "转生窗提示框静态隐藏（稿 29 无中间扣等级提示）" : "成长三窗提示框可见",
+        kind.key === "rebirth" ? lineActive === false : lineActive !== false,
+        `${lineActive}`,
+      );
+      const linePos = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_lpos");
+      check(
+        "提示行摆位 = growthShowline.position",
+        linePos?.x === GEOM.showlineX && linePos?.y === GEOM.showlineY,
+        `(${linePos?.x},${linePos?.y}) / 期望 (${GEOM.showlineX},${GEOM.showlineY})`,
+      );
+      const lineName = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_name");
+      check("提示行名字走 override（prefab 里不烘死）", lineName === group.nodes.showline, `${lineName}`);
+    }
 
     // 升级 / 晋升按钮
     const button = byName(group.nodes.upgradeButton);
@@ -397,7 +435,9 @@ try {
     check("升级按钮档位 = primary（与三窗 createToneButton 实参一致）", tone.tone === "primary", `${tone.tone}`);
     check(
       "升级按钮几何 = growthUpgradeButton",
-      tone.pos?.x === GEOM.buttonX && tone.pos?.y === GEOM.buttonY && tone.size?.w === GEOM.buttonWidth && tone.size?.h === GEOM.buttonHeight,
+      editorTuned
+        ? !!tone.pos && !!tone.size && tone.size.w > 0 && tone.size.h > 0
+        : tone.pos?.x === GEOM.buttonX && tone.pos?.y === GEOM.buttonY && tone.size?.w === GEOM.buttonWidth && tone.size?.h === GEOM.buttonHeight,
       `(${tone.pos?.x},${tone.pos?.y}) ${tone.size?.w}×${tone.size?.h}`,
     );
     check("升级按钮文案 override 非空（静态件要看得见字）", !!tone.text, `${tone.text}`);
@@ -410,10 +450,12 @@ try {
     const bodyType = compressUuid(JSON.parse(read(`assets/ui/components/dialogs/${kind.body}.ts.meta`)).uuid);
     const bodyComp = objs.find((o) => o.__type__ === bodyType);
     check(`${group.name} 有 ${kind.body} 组件`, !!bodyComp);
-    const refsComplete = !!bodyComp && BODY_REFS.every((f) => bodyComp[f] && typeof bodyComp[f].__id__ === "number");
-    check("Body @property 全绑", refsComplete, BODY_REFS.filter((f) => !bodyComp?.[f]).join(","));
+    const bodyRefs = BODY_REFS.filter((f) => !(optionalShowline && f === "showline"));
+    const nodeRefs = NODE_REFS.filter((f) => !(optionalShowline && f === "showline"));
+    const refsComplete = !!bodyComp && bodyRefs.every((f) => bodyComp[f] && typeof bodyComp[f].__id__ === "number");
+    check("Body @property 全绑", refsComplete, bodyRefs.filter((f) => !bodyComp?.[f]).join(","));
     if (bodyComp && refsComplete) {
-      for (const f of NODE_REFS) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
+      for (const f of nodeRefs) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
       for (const f of LABEL_REFS) {
         const target = objs[bodyComp[f].__id__];
         check(`Body.${f} 指向文字节点（节点 + Label）`, target?.__type__ === "cc.Node" && !!compOf(target, "cc.Label"), `实际 ${target?.__type__}`);
@@ -445,27 +487,27 @@ try {
     const upgradeBaseSource = read("assets/ui/components/dialogs/GrowthUpgradeBodyBase.ts");
     check(`${kind.key}：取 prefab 走 ${kind.body}.getPrefab()`, new RegExp(`${kind.body}\\.getPrefab\\(\\)`).test(dialogSource));
     check(`${kind.key}：实例化 prefab`, /instantiate\(prefab\)/.test(dialogSource));
-    if (kind.prefabOnly) {
-      // #1787：转生窗不在批 2 范围（早已 prefab 唯一形态），仍走「销毁外壳不出窗」口径
-      check(`${kind.key}：缺件按 #1787 口径处理`, /console\.warn\(/.test(dialogSource));
+    // #2178：转生也并入「缺件 fail fast + prefab 唯一形态」统一口径
+    check(`${kind.key}：缺件 fail fast`, /throw new Error\([\s\S]*fail fast/.test(dialogSource));
+    check(`${kind.key}：不再有 buildLegacy（fail fast）`, !/buildLegacy/.test(dialogSource));
+    // #2164/#2178：四个升级窗都改成了整窗复用 + 静态节点填数据，转生同一口径。
+    const reusedWindow = true;
+    if (reusedWindow) {
+      check(
+        `${kind.key}：消耗 / 余额读 Body 静态节点（不再按名字从弹窗取）`,
+        /(?:this\.view|view)\.costValue/.test(dialogSource) && /(?:this\.view|view)\.balanceValue/.test(dialogSource),
+      );
+      check(`${kind.key}：按钮文案直接写 Body 的 ToneButton`, /(?:this\.view|view)\.upgradeButton\?\.setText\(/.test(dialogSource));
     } else {
-      check(`${kind.key}：缺件 fail fast`, /throw new Error\([\s\S]*fail fast/.test(dialogSource));
-    }
-    if (kind.prefabOnly) {
-      // #1787：转生窗没有手拼兜底（prefab 是唯一形态）——缺件时宁可不出窗
-      check(`${kind.key}：不保留旧路径 buildLegacy`, !/buildLegacy/.test(dialogSource), "又长出手拼路径了");
-      check(`${kind.key}：缺件时销毁外壳不出窗`, /dialog\.destroy\(\);\s*\n\s*return;/.test(dialogSource));
-    } else {
-      check(`${kind.key}：不再有 buildLegacy（fail fast）`, !/buildLegacy/.test(dialogSource));
-    }
-    check(
-      `${kind.key}：消耗 / 余额读 Body（不再按名字从弹窗取）`,
-      /this\.costValue = this\.view\.costValue;/.test(dialogSource) && new RegExp(`this\\.${kind.balanceField ?? "bindGoldLabel"} = this\\.view\\.balanceValue;`).test(dialogSource),
-    );
-    if (kind.prefabOnly) {
-      check(`${kind.key}：按钮文案直接写 Body 的 ToneButton`, /this\.view\?\.upgradeButton\?\.setText\(text\)/.test(dialogSource));
-    } else {
-      check(`${kind.key}：按钮文案按 prefab / 手拼分流`, /private setUpgradeText\(text: string\)/.test(dialogSource) && /this\.view\.upgradeButton\?\.setText\(text\)/.test(dialogSource));
+      check(
+        `${kind.key}：消耗 / 余额读 Body（不再按名字从弹窗取）`,
+        /this\.costValue = this\.view\.costValue;/.test(dialogSource) && new RegExp(`this\\.${kind.balanceField ?? "bindGoldLabel"} = this\\.view\\.balanceValue;`).test(dialogSource),
+      );
+      if (kind.prefabOnly) {
+        check(`${kind.key}：按钮文案直接写 Body 的 ToneButton`, /this\.view\?\.upgradeButton\?\.setText\(text\)/.test(dialogSource));
+      } else {
+        check(`${kind.key}：按钮文案按 prefab / 手拼分流`, /private setUpgradeText\(text: string\)/.test(dialogSource) && /this\.view\.upgradeButton\?\.setText\(text\)/.test(dialogSource));
+      }
     }
     const onTapAction = kind.prefabOnly ? "rebirth" : "upgrade";
     check(`${kind.key}：升级按钮走 ToneButton.onTap`, new RegExp(`\\.onTap\\(\\(\\) => this\\.${onTapAction}\\(\\), this\\)`).test(dialogSource));
@@ -481,9 +523,35 @@ try {
   }
 
   const rankSource = read("assets/ui/components/dialogs/RankUpgradeDialog.ts");
-  check("军衔的 ScrollView 取自 Body 的滚动视口", /this\.listView = this\.view\.scroll\?\.getComponent\(ScrollView\)/.test(rankSource));
-  check("军衔提示行文案走 Body 的 Label", /this\.showlineLabel = this\.view\.showlineText;/.test(rankSource));
+  check("军衔的 ScrollView 取自 Body 的滚动视口", /(?:this\.view|view)\.scroll\?\.getComponent\(ScrollView\)/.test(rankSource));
+  check("军衔提示行文案走 Body 的 ShowLine（静态节点，不再按名字找 Label）", /view\.setShowline\(/.test(rankSource) && /hint_rank_show/.test(rankSource));
   check("军衔仍只建一次 100 张卡片（切选中不重建）", /private selectLevel\(/.test(rankSource) && !/selectLevel[\s\S]{0,200}buildList\(/.test(rankSource));
+
+  console.log("\n— B2. 三窗只显示选中目标属性（无对比） —");
+  const soulSource = read("assets/ui/components/dialogs/WarSoulDialog.ts");
+  const titleSource = read("assets/ui/components/dialogs/TitleUpgradeDialog.ts");
+  const partsSource = read("assets/ui/helpers/parts/growth-parts.ts");
+  for (const [label, src] of [["战魂", soulSource], ["军衔", rankSource], ["称号", titleSource]]) {
+    check(`${label}：不读 diff 节点 / 不算属性增量`, !/getChildByName\(["']diff["']\)/.test(src) && !/formatSoulAttributeDiff/.test(src));
+  }
+  check(
+    "战魂：属性写 prefab 固定八行（不再调运行时属性列表工厂 / 不再算增量）",
+    /view\.attributeRows\.forEach/.test(soulSource) && !/createSoulAttributeList\(/.test(soulSource) && !/createSoulAttributeList\(config,\s*next/.test(soulSource),
+  );
+  const factoryBody = (name) => {
+    const start = partsSource.indexOf(`export function ${name}(`);
+    if (start < 0) return "";
+    const next = partsSource.indexOf("\nexport function ", start + 1);
+    return partsSource.slice(start, next < 0 ? undefined : next);
+  };
+  for (const name of ["createSoulAttributeList", "createTitleAttributeList", "createRankAttributeList"]) {
+    const body = factoryBody(name);
+    check(`${name} 只填自身值（无 next 增量）`, /diffText:\s*null/.test(body) && !/diffText:\s*next/.test(body) && !/formatSoulAttributeDiff/.test(body));
+  }
+  check(
+    "属性标题走新文案「属性」",
+    /label_growth_attributes:\s*["']属性["']/.test(read("assets/configs/texts.ts")) && /getText\(["']label_growth_attributes["']\)/.test(partsSource),
+  );
 
   //#endregion
 

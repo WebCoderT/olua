@@ -6,8 +6,9 @@
  *    无 dangling / 契约节点在位 / 组件 @property 全绑且类型正确
  * B. 槽位口径：经验条槽 / 球槽只有 UITransform（矢量条与球是 Graphics 现画，prefab 里不该有 Graphics）
  * C. 接线：Game 两个 @property + start 两处注入 + import；Game.scene 两个 uuid == prefab meta
- * D. 门面：三条门面都「prefab 优先、缺件 console.warn 后退回旧工厂」，血蓝共用一份 prefab
- *    且液面色必须在节点进场景（onLoad 画球）**之前**给 —— 否则蓝球会画成血球的色
+ * D. 门面：经验条 / 血蓝球由 BottomBar 按 prefab 实例装配（薄适配层已并入 BottomBar），
+ *    缺件只 console.warn；血蓝共用一份 prefab 且液面色必须在节点进场景（onLoad 画球）**之前**
+ *    给 —— 否则蓝球会画成血球的色
  *
  * 说明：**不锁**精确像素与配色值（外观归 prefab），只锁结构与绑定。
  *
@@ -88,10 +89,9 @@ const checkStructure = (name, file) => {
 try {
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
-  const expSource = read("assets/ui/components/hud/RoleExpBar.ts");
+  // 经验条 / 血蓝球的门面装配已并进 BottomBar（薄适配层 RoleExpBar / RoleHpOrb / RoleMpOrb 已删）
+  const barSource = read("assets/ui/components/hud/BottomBar.ts");
   const expViewSource = read("assets/ui/components/hud/RoleExpBarView.ts");
-  const hpSource = read("assets/ui/components/hud/RoleHpOrb.ts");
-  const mpSource = read("assets/ui/components/hud/RoleMpOrb.ts");
   const orbViewSource = read("assets/ui/components/hud/RoleOrbView.ts");
 
   //#region A. RoleExpBar
@@ -152,16 +152,16 @@ try {
 
   //#region C. 门面 / 视图（#1813：实例节点由 BottomBarView 引用给出，门面只传数据）
 
-  check("RoleExpBar：外观取自传入的 prefab 实例节点", /node\.getComponent\(RoleExpBarView\)/.test(expSource) && /view\.isComplete\(\)/.test(expSource));
-  check("RoleExpBar：不再走 mount 挂载（实例已在 prefab 里）", !/mountRoleExpBar/.test(expSource) && !/mountRoleExpBar/.test(expViewSource));
-  check("RoleExpBar：刷新分流到视图组件", /this\.view\?\.setValues\(role\.level, rate\)/.test(expSource));
+  check("RoleExpBar：外观取自传入的 prefab 实例节点", /node\.getComponent\(RoleExpBarView\)/.test(barSource) && /view\.isComplete\(\)/.test(barSource));
+  check("RoleExpBar：不再走 mount 挂载（实例已在 prefab 里）", !/mountRoleExpBar/.test(barSource) && !/mountRoleExpBar/.test(expViewSource));
+  check("RoleExpBar：刷新分流到视图组件（进度现算）", /this\.expBar\?\.setValues\(role\.level, getCurrentLevelExpRate\(role\.level, role\.exp\)\)/.test(barSource));
   check("RoleExpBarView：静态注入口已删", !/static setPrefab/.test(expViewSource));
 
-  check("RoleHpOrb：外观取自传入的 prefab 实例节点并给血球液面色", /node\.getComponent\(RoleOrbView\)/.test(hpSource) && /view\.setColors\(T\.hpHi, T\.ember\[1\]\)/.test(hpSource));
-  check("RoleMpOrb：外观取自传入的 prefab 实例节点并给蓝球液面色", /node\.getComponent\(RoleOrbView\)/.test(mpSource) && /view\.setColors\(T\.mpHi, T\.frostDeep\)/.test(mpSource));
-  check("RoleHpOrb：小标题「生命」在构造期给（画球前，文案走 texts）", /view\.setCaption\(getText\("role_orb_hp_caption"\)\)/.test(hpSource));
-  check("RoleMpOrb：小标题「法力」在构造期给（画球前，文案走 texts）", /view\.setCaption\(getText\("role_orb_mp_caption"\)\)/.test(mpSource));
-  check("RoleHpOrb / RoleMpOrb：不再走 mount 挂载", !/mountRoleOrb/.test(hpSource) && !/mountRoleOrb/.test(mpSource) && !/mountRoleOrb/.test(orbViewSource));
+  check("血球：外观取自传入的 prefab 实例节点并给血球液面色", /node\.getComponent\(RoleOrbView\)/.test(barSource) && /bindOrb\(view\.hpOrb!, T\.hpHi, T\.ember\[1\]/.test(barSource));
+  check("蓝球：外观取自传入的 prefab 实例节点并给蓝球液面色", /bindOrb\(view\.mpOrb!, T\.mpHi, T\.frostDeep/.test(barSource));
+  check("血球：小标题「生命」在构造期给（画球前，文案走 texts）", /"role_orb_hp_caption"/.test(barSource) && /view\.setCaption\(getText\(captionKey\)\)/.test(barSource));
+  check("蓝球：小标题「法力」在构造期给（画球前，文案走 texts）", /"role_orb_mp_caption"/.test(barSource) && /view\.setCaption\(getText\(captionKey\)\)/.test(barSource));
+  check("血球 / 蓝球：不再走 mount 挂载", !/mountRoleOrb/.test(barSource) && !/mountRoleOrb/.test(orbViewSource));
   check("RoleOrbView：静态注入口已删", !/static setPrefab/.test(orbViewSource));
   check("RoleOrbView：构造期进度不丢（pendingRate 记下再补）", /this\.pendingRate = rate/.test(orbViewSource));
   check("RoleExpBarView：构造期进度不丢（pendingRate 记下再补）", /this\.pendingRate = rate/.test(expViewSource));

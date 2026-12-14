@@ -35,6 +35,28 @@ export class GrowthBodyBase extends Component {
   /** 右栏属性列表槽位 */
   @property({ type: Node })
   public attributeSlot: Node | null = null;
+  /**
+   * 可视化静态件（#2164）：信息三行 / 属性八行烘进 prefab，运行时只填文本、不重建节点
+   *
+   * 这四个字段是「静态节点入 prefab」后的可视化入口：编辑器里改位置/字号/配色即生效。
+   * 未绑定旧 prefab 时为 null —— 对应 Dialog 走旧的运行时拼装兜底，不破坏存量。
+   */
+  @property({ type: Node })
+  public infoNameNode: Node | null = null;
+  @property({ type: Node })
+  public infoDescNode: Node | null = null;
+  @property({ type: Node })
+  public infoCurrentNode: Node | null = null;
+  /**
+   * 总览中栏「来源行」文本（#2178：总览三行是 名称 / 描述 / 来源，
+   * 第三行复用 infoCurrentNode 的语义位；旧升级窗仍是「当前档」，字段名保持一致）
+   */
+  /** 属性区标题（各窗文案不同，烘在 prefab 上） */
+  @property({ type: Node })
+  public attributeTitleNode: Node | null = null;
+  /** 属性八行（每行 name/value/diff 三个 TextLabel 实例；行序与 configs 的 *AttributeLabels 一致） */
+  @property({ type: [Node] })
+  public attributeRows: Node[] = [];
   /** 按钮下提示行（框 + 金勾槽位 + 文本） */
   @property({ type: Node })
   public showline: Node | null = null;
@@ -66,7 +88,9 @@ export class GrowthBodyBase extends Component {
       this.stageSlot &&
       this.infoSlot &&
       this.attributeSlot &&
-      this.showlineView
+      // 提示行只是按钮下方的装饰：节点可以在 prefab 里删掉（Body.showline 为 null），
+      // 弹窗其余部分照样要能开。节点还在时必须挂得住 ShowLine，否则仍算坏 prefab。
+      (!this.showline || this.showlineView)
     );
   }
 

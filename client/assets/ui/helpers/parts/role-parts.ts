@@ -10,8 +10,6 @@ import { Animation, Button, Color, Graphics, instantiate, isValid, Label, Mask, 
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import VectorBarBridge from "../../components/common/VectorBarBridge";
-import { type VectorIconShape } from ".././VectorIcon";
-import { icons } from "../../../configs/icons";
 import { getText } from "../../../configs/texts";
 import { BottomNavItem } from "../../../configs/bottomNav";
 import { Role } from "../../../entities/Role";
@@ -82,7 +80,7 @@ const ORB_SKIN = {
 const ROLE_PREVIEW_STAND_SUFFIX = "_stand_animation";
 
 /** 底部功能按钮（数据见 configs/bottomNav.bottomNavItems，这里补上点击回调——回调是代码不是配置） */
-export interface BottomNavBarButton extends BottomNavItem {
+export interface BottomNavButtonConfig extends BottomNavItem {
   /** 点击回调 */
   onClick: () => void;
 }
@@ -284,25 +282,6 @@ export function createRoleFrameSprite(name: string) {
    * @param role 当前角色（用于判断功能是否解锁）
    * @returns 文字 Label 与是否未解锁（组件点击时据此提示等级）
    */
-  /**
-   * 底部导航 key → 描边图标（data 见 configs/icons.ts（#1907 迁入），逐字抄设计稿）
-   *
-   * 未知 key 返回空形状（画不出东西，但不崩）——新增导航入口时记得在这里补一条
-   */
-export function navIconOf(key: string): VectorIconShape {
-    const map: Record<string, VectorIconShape> = {
-      role: icons.navRole,
-      bag: icons.navBag,
-      friend: icons.navFriend,
-      group: icons.navGroup,
-      skill: icons.navSkill,
-      mall: icons.navMall,
-      lottery: icons.navLottery,
-      settings: icons.navSettings,
-    };
-    return map[key] ?? { paths: [] };
-  }
-
   /**
    * 矢量进度条（新稿口径，HUD 不再用进度条贴图）：深色圆角底 + 纯色圆角填充
    * 填充宽度随进度重画（Graphics 立即模式），进度更新走返回的 setProgress

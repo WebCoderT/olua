@@ -19,7 +19,7 @@ import MonsterInfoPanelView from "./MonsterInfoPanelView";
  * 版式只有一份在 `ui/prefabs/hud/MonsterInfoPanel.prefab`（#1632 批 3 / #1913 全量 prefab 化）：
  * 根定位（屏幕上方居中）、底板 / 名称 / 等级 / 血条槽 / 血量文字 / 头像框全在 prefab，
  * 换目标只改文案、液面与头像帧（不再清空重建）。缺注入或缺件时面板空置并告警
- * （与 MessageLog 同口径：缺件只该少一个 HUD 件，不该崩进不去游戏）；
+ * （缺件只该少一个 HUD 件，不该崩进不去游戏）；
  * 旧「每次全量重建」路径已退役（#1913）。
  */
 export default class MonsterInfoPanel extends Node {

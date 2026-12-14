@@ -59,7 +59,12 @@ export default class LotteryItemCell extends Component {
     // 结果弹窗只显示图标 / 件数 / 名称，概率行整行隐藏（#1989）
     if (this.chanceLabelNode) this.chanceLabelNode.active = chanceText.length > 0;
     if (this.badge) this.badge.setText(countText);
-    if (icon && this.icon) {
+    // 池化复用时新条目可能没有图标：必须清掉上一格残留的 spriteFrame，否则显示串图
+    if (this.icon) {
+      if (!icon) {
+        this.icon.spriteFrame = null;
+        return;
+      }
       UiHelper.loadSprite(icon, (frame) => {
         if (!this.isValid || !this.iconNode) return;
         const target = this.iconNode.getComponent(Sprite);

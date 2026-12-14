@@ -218,6 +218,9 @@ function addSpriteSlot(b, parentId, opt = {}) {
   const comp = `${part.root}|cc.Sprite`;
   if (opt.frame) overrides.push({ comp, path: ["_spriteFrame"], value: opt.frame });
   if (opt.color) overrides.push({ comp, path: ["_color"], value: opt.color });
+  // #2178 复检：帧图适配必须在 prefab 里烘死（SizeMode.SCALE_TO_FIT=3），
+  // 不许运行时 setScale —— TS 只允许填数据，不允许改几何。
+  if (typeof opt.sizeMode === "number") overrides.push({ comp, path: ["_sizeMode"], value: opt.sizeMode });
   if (typeof opt.opacity === "number") {
     overrides.push({ comp: `${part.root}|cc.UIOpacity`, path: ["_opacity"], value: opt.opacity });
   }

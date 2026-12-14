@@ -1,6 +1,6 @@
 import { BagCell, BagCellPos, BagOrigin, DrugEffect, Equipment, EQUIPMENT_TYPE, GOOD_TYPE, Goods, isEquipment, MoneyCurrency, WornItem } from "../types/good";
-import { drugs, levelScrolls, moneyItems, redPackets, returnStones } from "./game-config";
-import { equipmentCombatValue, equipmentSlotOrder, getAllEquipmentVariants, getMallGoods, getRecyclePrice, recycleLevelBands } from "./equipments";
+import { drugs, fashionData, levelScrolls, moneyItems, redPackets, returnStones } from "./game-config";
+import { equipmentCombatValue, equipmentSlotOrder, getAllEquipmentVariants, getMallGoods, getRecyclePrice } from "./equipments";
 import { materials } from "./game-config";
 import { bagCol, bagRow } from "./role";
 
@@ -63,15 +63,20 @@ export function rebuildItemIndex(): void {
 }
 
 /**
- * 商城可售清单（#763）：装备 + 药品，按**陈列顺序**返回
+ * 商城可售清单（#763 / #2088）：装备 + 药品 + 时装，按**陈列顺序**返回
  *
  * · 装备在前：部位序 → 等级 → 前缀 → 后缀（`getMallGoods` 排好的）；
- * · 药品在后：等级 → id。
+ * · 药品在后：等级 → id；
+ * · 时装最后：id 升序。
  *
- * **不混排**：药品没有部位，混排会让「武器」和「金创药」交替出现，找东西全靠翻页。
+ * **不混排**：药品与时装没有部位，混排会让「武器」和「金创药」交替出现，找东西全靠翻页。
  * 合并放在本文件而不是 `configs/equipments`：装备与药品在这里都已经 import
  * （`rebuildItemIndex` 同源），而 equipments 里再 import `drugs` 会多一条
  * equipments → game-config 的边（那里的注释写着成环风险）。
+ *
+ * 时装不是背包物品（买进 `fashionsOwned`，不进背包），这里包装成 `Material` 形状
+ * 只是为了满足 `Goods` 类型、复用商城卡片 / 详情弹窗的通用分支 —— 仅供商城陈列，
+ * 不能拿去走背包 / 使用 / 掉落逻辑。数据全来自 `game-config` 的时装快照。
  *
  * 调用方（`ui/components/dialogs/MallDialog`）再按服务端上架清单过滤一次。
  */
@@ -87,7 +92,37 @@ export function getSellableGoods(): Goods[] {
       return left < right ? -1 : left > right ? 1 : 0;
     })
     .forEach((drug) => result.push(drug));
+  fashionData
+    .slice()
+    .sort((a, b) => {
+      const byPrice = (a.sellPrice ?? 0) - (b.sellPrice ?? 0);
+      if (byPrice !== 0) return byPrice;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    })
+    .forEach((fashion) =>
+      result.push({
+        id: fashion.id,
+        type: GOOD_TYPE.MATERIAL,
+        label: fashion.label,
+        level: 0,
+        description: fashion.description,
+        icon: fashion.icon,
+        sellPirce: fashion.sellPrice ?? 0,
+        mallFashion: true,
+      } as Goods),
+    );
   return result;
+}
+
+/**
+ * 商城卡片里这件商品是不是时装（#2088）
+ *
+ * `getSellableGoods` 把时装包装成 Material 形状复用卡片 / 详情弹窗的通用分支，
+ * 靠这个标记把类别行从「药品」改成「时装」。标记只在商城陈列链路里读，别拿去
+ * 判背包 / 使用 / 掉落逻辑。
+ */
+export function isMallFashion(good: Goods): boolean {
+  return (good as Goods & { mallFashion?: boolean }).mallFashion === true;
 }
 
 /**
@@ -629,48 +664,32 @@ export interface BagRecycleSettlement {
 
 //#endregion
 
-//#region 自动回收 / 自动使用（#1278；#1289 重做为「部位 × 等级段」，判定纯函数与单测共用）
+//#region 自动回收 / 自动使用（#1278；#2139 起只按部位勾选，判定纯函数与单测共用）
 
 /**
- * 自动回收的勾选清单（#1289 重做，用户拍板）：**部位 → 勾选的等级段**
+ * 自动回收的勾选清单（#2139 用户拍板）：**勾选的部位列表**
  *
- * · 自动回收**只针对装备**：药品 / 升级卷轴等非装备物品不再进清单 ——
+ * · 自动回收**只针对装备**：药品 / 升级卷轴等非装备物品不进清单 ——
  *   「不能勾选无法（不该）回收的东西」；
- * · `slots`：部位 key → 该部位勾选的等级段**下界**集合（1 = 「1-10级」、11 = 「11-15级」……
- *   段边界见 `recycleLevelBands()` 的固定规则）。按段下界而不是按段序号落盘：
- *   运营加了更高等级装备只会多出未勾选的新段，老勾选不会错位。
- *
- * 未勾选的物品**永远不会被自动回收** —— 这是这条功能的安全边界，服务端仍会按价签复核。
+ * · `slots`：勾中的部位 key 列表。勾了某部位 = 该部位**所有等级**的装备都回收 ——
+ *   没有等级输入、没有等级段概念（旧档「部位 → 段下界数组」会被偏好层迁移成部位列表）；
+ * · 未勾选的物品**永远不会被自动回收** —— 这是这条功能的安全边界，服务端仍会按价签复核。
  */
 export interface BagRecycleSelection {
-  /** 部位 key → 勾选的等级段下界集合（空数组 / 缺部位 = 该部位不自动回收） */
-  slots: Readonly<Record<string, readonly number[]>>;
+  /** 勾中的部位 key 列表（空列表 = 什么都不回收） */
+  slots: readonly string[];
 }
 
-/** 清单里是否勾了至少一段（空清单 = 自动回收一步都不会做，安全边界） */
+/** 清单里是否勾了至少一个部位（空清单 = 自动回收一步都不会做，安全边界） */
 export function hasRecycleSelection(selection: BagRecycleSelection): boolean {
-  const slots = Object.keys(selection.slots);
-  for (const slot of slots) {
-    if (selection.slots[slot].length > 0) return true;
-  }
-  return false;
-}
-
-/**
- * 装备等级所属的回收段（不在任何段里 —— 超出当前装备表等级范围的等级 → null，不匹配任何勾选）
- */
-export function recycleBandOfLevel(level: number): { min: number; max: number } | null {
-  for (const band of recycleLevelBands()) {
-    if (level >= band.min && level <= band.max) return band;
-  }
-  return null;
+  return selection.slots.length > 0;
 }
 
 /**
  * 按勾选清单收集背包里的回收条目（**纯函数**，自动回收与弹窗内一键回收共用）
  *
- * · 只收**装备**：部位勾了该等级段才收（段判定 = `recycleBandOfLevel(good.level)` 的下界
- *   在该部位的勾选集合里）；**非装备格一律不收**（#1289：药品 / 卷轴不进自动回收）；
+ * · 只收**装备**：装备的部位在勾选列表里才收，**不再看等级**（#2139）；
+ *   **非装备格一律不收**（药品 / 卷轴不进自动回收）；
  * · 回收价 ≤ 0 的装备变体不收 —— 服务端 `sellGoods` 对不可卖物品整单拒绝，客户端先滤掉；
  * · 解析不出配置的 id（已下架）：不认识它，就不替它决定，不收。
  *
@@ -682,10 +701,8 @@ export function collectBagRecycleEntries(bag: BagCell[][], selection: BagRecycle
     row.forEach((cell) => {
       if (!cell) return;
       const good = getItem(cell.id);
-      if (!good || !isEquipment(good)) return; // 非装备 / 解析不出配置的 id：不收（#1289 起没有逐项清单）
-      const band = recycleBandOfLevel(good.level);
-      const checked = selection.slots[good.slot] ?? [];
-      if (!band || checked.indexOf(band.min) === -1) return;
+      if (!good || !isEquipment(good)) return; // 非装备 / 解析不出配置的 id：不收
+      if (selection.slots.indexOf(good.slot) === -1) return; // 只按部位筛选，等级不再参与
       if (getRecyclePrice(good) <= 0) return; // 服务端会因不可卖整单拒绝，客户端先滤掉
       merged.set(cell.id, (merged.get(cell.id) ?? 0) + Math.max(1, cell.count));
     }),

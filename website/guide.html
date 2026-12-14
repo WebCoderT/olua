@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>新手指南 · olua 开源项目</title>
-  <meta name="description" content="olua 新手指南：网页版可直接试玩（https://game.yimw.cn/），含 21 步快速上手、注册登录、职业选择、界面操作、升级路线、打宝技巧与常见问题 FAQ。五分钟看懂怎么玩。" />
+  <meta name="description" content="olua 新手指南：网页版仅提供试玩、没有正式官方游戏；想稳定游玩需本地跑或自建服务器。含 21 步快速上手、注册登录、职业选择、界面操作、升级路线、打宝技巧与常见问题 FAQ。" />
   <link rel="canonical" href="https://yimw.cn/guide.html" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://yimw.cn/guide.html" />
   <meta property="og:title" content="新手指南 · olua 开源项目" />
-  <meta property="og:description" content="olua 新手指南：网页版可直接试玩（https://game.yimw.cn/），含 21 步快速上手、注册登录、职业选择、界面操作、升级路线、打宝技巧与常见问题 FAQ。五分钟看懂怎么玩。" />
+  <meta property="og:description" content="olua 新手指南：网页版仅提供试玩、没有正式官方游戏；想稳定游玩需本地跑或自建服务器。含 21 步快速上手、注册登录、职业选择、界面操作、升级路线、打宝技巧与常见问题 FAQ。" />
   <meta property="og:image" content="https://yimw.cn/assets/img/新手村.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="assets/icons/favicon.ico" sizes="any" />
@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版可试玩（服务器较慢，首次进图约 30–60 秒，建议用 Chrome）；v1.0.0 客户端安装包可下载（加入 QQ 群 1124215785 获取），源码与自建部署文档照常开放</span><span class="site-notice__short">：网页版可试玩，安装包可下载</span><a href="https://game.yimw.cn/" target="_blank" rel="noopener">去试玩 →</a></div>
+  <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版仅提供试玩（服务器较慢，首次进图约 30–60 秒，建议用 Chrome），没有正式官方游戏；想稳定、爽快地玩，请下载发布版客户端连接自己搭建的服务端，或按部署说明本地跑 / 自建一套</span><span class="site-notice__short">：网页版仅试玩，想畅玩请自建</span><a href="https://game.yimw.cn/" target="_blank" rel="noopener">去试玩 →</a></div>
 
   <header class="nav" id="nav">
     <div class="nav__inner">
@@ -52,7 +52,7 @@
   <section class="section">
     <div class="prose">
       <h3 class="reveal">第一步：注册与登录</h3>
-      <p class="reveal">网页版已恢复试玩：直接打开 <a href="https://game.yimw.cn/" target="_blank" rel="noopener">https://game.yimw.cn/</a>，建议用 Chrome。服务器比较慢，<b>地图页面首次加载大约要等 30–60 秒</b>，不是卡死；想更稳定可以按 <a href="deploy.html">部署说明</a> 自建服务，或下载 v1.0.0 客户端。一个账号同一时间只能一条线在线，别处登录会自动顶掉旧会话——账号安全，从踢人开始。</p>
+      <p class="reveal">网页版仅提供试玩，没有正式官方游戏：直接打开 <a href="https://game.yimw.cn/" target="_blank" rel="noopener">https://game.yimw.cn/</a>，建议用 Chrome。服务器比较慢，<b>地图页面首次加载大约要等 30–60 秒</b>，不是卡死；想玩得爽，请按 <a href="deploy.html">部署说明</a> 本地跑或自建服务，并下载 v1.0.0 发布版客户端连接自己的服务器。一个账号同一时间只能一条线在线，别处登录会自动顶掉旧会话——账号安全，从踢人开始。</p>
 
 
       <h3 class="reveal">网页版 21 步快速上手</h3>
@@ -118,8 +118,12 @@
     </div>
     <div class="faq reveal">
       <details>
+        <summary>有没有官方正式服？</summary>
+        <div class="faq__a"><b>没有。</b>olua 是开源项目，官网只提供网页版试玩，不运营正式官方游戏。想稳定、爽快地玩，需要按 <a href="deploy.html">部署说明</a> 本地跑或自建服务器，再用发布版客户端连接自己的服务。</div>
+      </details>
+      <details>
         <summary>需要下载客户端吗？</summary>
-        <div class="faq__a">网页版可直接试玩：<a href="https://game.yimw.cn/" target="_blank" rel="noopener">https://game.yimw.cn/</a>（建议 Chrome，服务器较慢，首次进图约 30–60 秒）。也可以按 <a href="deploy.html">部署说明</a> 起一套自己的服务，或下载 v1.0.0 客户端，体验更稳定。</div>
+        <div class="faq__a">网页版只用于试玩：<a href="https://game.yimw.cn/" target="_blank" rel="noopener">https://game.yimw.cn/</a>（建议 Chrome，服务器较慢，首次进图约 30–60 秒），没有正式官方游戏。想自己玩得爽，按 <a href="deploy.html">部署说明</a> 本地跑或自建一套，并下载 v1.0.0 发布版客户端连接自己的服务器。</div>
       </details>
       <details>
         <summary>一个账号能同时多处登录吗？</summary>

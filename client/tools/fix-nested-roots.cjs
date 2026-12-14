@@ -9,7 +9,7 @@
  *
  * 写到别的 PrefabInfo 上 = 引擎当「这份 prefab 没有嵌套实例」→ `instantiate()` 之后占位节点
  * 只剩 `_name/_parent/_prefab` 三个键，`getComponent(Label)` 一律 null：
- * HUD 文字全丢、`MessageLog.render()` 直接抛 `Cannot set properties of null`。
+ * HUD 文字全丢，取到 Label 的组件直接抛 `Cannot set properties of null`。
  *
  * 起因是 #1676 的批量迁移脚本挑根 PrefabInfo 的判据太宽（见 `lib/text-instance-convert.cjs`
  * 里 #1686 的注释），这里把已经写坏的数据搬回正确位置。

@@ -74,6 +74,9 @@ const NESTED_SHELL_PREFABS = [
   "WarSoulDialog",
   "NobleDialog", // #1951 设计稿 34：贵族弹窗本体带真壳，运行时 adoptNestedShell 绑行为
   "WardrobeOverviewDialog",
+  // #2178：拆出的两份总览本体也带真壳，整窗由 adoptNestedShell 接管
+  "TitleWardrobeDialog",
+  "SoulWardrobeDialog",
   "WarehouseDialog",
   "WorldMapDialog",
 ];

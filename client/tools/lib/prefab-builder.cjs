@@ -407,7 +407,7 @@ const TOKENS = {
   amber: color(217, 162, 39),
   radius: { r1: 2, r2: 4, r3: 6 },
   /** 字号档（`configs/tokens.ts` 的 fontSize，#1909 迁入；只抄生成器用到的） */
-  fontSize: { f10: 10, f11: 11, f12: 12, f13: 13, f14: 14, f16: 16, f18: 18 },
+  fontSize: { f10: 10, f11: 11, f12: 12, f13: 13, f14: 14, f16: 16, f18: 18, f20: 20, f24: 24, f40: 40 },
   /** 间距档（`tokens.ts` 的 spacing；单位 px，与设计稿 `--sp-n` 同义） */
   spacing: { sp1: 2, sp2: 4, sp3: 6, sp4: 8, sp5: 10, sp6: 12, sp7: 14 },
 };
@@ -449,9 +449,10 @@ function fileId(key) {
 const TEXT_LABEL_REL = "ui/prefabs/lib/TextLabel.prefab";
 const TEXT_LABEL_ROOT = "TextLabel";
 
-/** 按钮的唯一来源（#1689：以前每颗按钮都在生成器里照着搭一份，改 lib 不跟着变） */
-const TONE_BUTTON_REL = "ui/prefabs/lib/ToneButton.prefab";
-const TONE_BUTTON_ROOT = "ToneButton";
+/** 按钮的唯一来源：全项目统一 PrimaryButton（tone 写死在组件上，不再按档位分流） */
+const TONE_BUTTON_REL = "ui/prefabs/lib/PrimaryButton.prefab";
+/** PrimaryButton 内嵌 TextLabel 实例的 Label 组件（静态字 override 的多段 localID） */
+const TONE_BUTTON_LABEL_TARGET = ["Fvdst4X2cDv0rjLF52esUS", "E62v5OrrFj1hln+43HCFhk"];
 
 /** 会用到 `ToneButton` 组件类型名的只有生成器，lazy 一次即可（`scriptType` 要读 meta） */
 let toneButtonCompCache = null;
@@ -817,18 +818,24 @@ class PrefabBuilder {
   toneButton(name, parentId, opt = {}) {
     const w = opt.w ?? 123;
     const h = opt.h ?? 36;
+    const rel = TONE_BUTTON_REL;
+    // PrimaryButton 的根节点名就是文件名 —— override 的寻址键要跟着换。
+    const root = path.basename(rel, ".prefab");
     const comp = toneButtonComp();
     const overrides = [
-      { node: TONE_BUTTON_ROOT, path: ["_name"], value: name },
-      { node: TONE_BUTTON_ROOT, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) },
-      { comp: `${TONE_BUTTON_ROOT}|cc.UITransform`, path: ["_contentSize"], value: size(w, h) },
-      { comp: `${TONE_BUTTON_ROOT}|${comp}`, path: ["tone"], value: opt.tone ?? "primary" },
-      { comp: `${TONE_BUTTON_ROOT}|${comp}`, path: ["fontSize"], value: opt.fontSize ?? 14 },
-      { comp: `${TONE_BUTTON_ROOT}|${comp}`, path: ["text"], value: opt.text ?? "" },
+      { node: root, path: ["_name"], value: name },
+      { node: root, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) },
+      { comp: `${root}|cc.UITransform`, path: ["_contentSize"], value: size(w, h) },
+      // 不再写 tone override：所有按钮统一用 prefab 源写死的 primary 档。
+      // opt.tone 仅作为「调用方原本要的档位」被忽略（外观统一是产品决定）。
+      { comp: `${root}|${comp}`, path: ["fontSize"], value: opt.fontSize ?? 14 },
+      { comp: `${root}|${comp}`, path: ["text"], value: opt.text ?? "" },
+      // 编辑器里看到的静态字与运行时组件 text 必须是同一份（test-tone-button-variants D）
+      { localID: TONE_BUTTON_LABEL_TARGET, path: ["_string"], value: opt.text ?? "" },
     ];
     // 预置的第二种状态（#1788：地图格「正常 / 锁定」两枚按钮同处一格，运行时只切 active）
-    if (opt.active === false) overrides.push({ node: TONE_BUTTON_ROOT, path: ["_active"], value: false });
-    const node = this.instance(parentId, { rel: TONE_BUTTON_REL, name, overrides, index: opt.index });
+    if (opt.active === false) overrides.push({ node: root, path: ["_active"], value: false });
+    const node = this.instance(parentId, { rel, name, overrides, index: opt.index });
     return { node };
   }
 

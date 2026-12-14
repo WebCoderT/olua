@@ -27,7 +27,7 @@ const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 const { isInstanceOf, geometry } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
-const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 
 let failures = 0;
 const check = (name, ok, detail) => {
@@ -311,16 +311,25 @@ try {
 
   //#region A1. 总览双窗
 
-  // #1689：称号 / 元神两窗合成**一份** prefab（静态件几何完全一致，差异只在 GrowthWardrobeConfig）
+  // #2178：中栏几何不同（名牌 300×110 / 立绘 300×224），两窗拆成独立 prefab + 独立 Body
   const WARDROBE_KINDS = [
     {
-      key: "overview",
-      body: "GrowthWardrobeBody",
-      dialog: "WardrobeOverviewDialog",
-      field: "wardrobeOverviewDialogPrefab",
-      contract: contractOf(read("assets/ui/components/dialogs/GrowthWardrobeBody.ts"), "wardrobeOverviewDialogPrefab"),
+      key: "title",
+      body: "TitleWardrobeBody",
+      dialog: "TitleWardrobeDialog",
+      field: "titleWardrobeDialogPrefab",
+      contract: contractOf(read("assets/ui/components/dialogs/TitleWardrobeBody.ts"), "titleWardrobeDialogPrefab"),
       anim: titleAnim,
       info: titleInfo,
+    },
+    {
+      key: "soul",
+      body: "SoulWardrobeBody",
+      dialog: "SoulWardrobeDialog",
+      field: "soulWardrobeDialogPrefab",
+      contract: contractOf(read("assets/ui/components/dialogs/SoulWardrobeBody.ts"), "soulWardrobeDialogPrefab"),
+      anim: soulAnim,
+      info: soulInfo,
     },
   ];
 
@@ -328,6 +337,8 @@ try {
     "center", "tabBarNode", "scroll", "content",
     "stageSlot", "infoSlot", "attributeSlot", "showline",
     "wearButtonNode", "effectiveButtonNode",
+    "animationNode", "cardSampleNode",
+    "infoNameNode", "infoDescNode", "infoCurrentNode", "attributeTitleNode",
   ];
 
   for (const kind of WARDROBE_KINDS) {
@@ -509,27 +520,27 @@ try {
     check(`Game 有 ${kind.field} @property`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${kind.field}`).test(game));
   }
   check("Game 有 achievementDialogPrefab @property", /@property\(\{ type: Prefab \}\)\s*\n\s*achievementDialogPrefab/.test(game));
-  check("Game import GrowthWardrobeBody", /import GrowthWardrobeBody from "\.\/components\/dialogs\/GrowthWardrobeBody"/.test(game));
+  check("Game import 两个总览 Body", /import TitleWardrobeBody from "\.\/components\/dialogs\/TitleWardrobeBody"/.test(game) && /import SoulWardrobeBody from "\.\/components\/dialogs\/SoulWardrobeBody"/.test(game));
   check("Game import AchievementBody", /import AchievementBody from "\.\/components\/dialogs\/AchievementBody"/.test(game));
-  check("Game start 注入总览窗 prefab（两窗共用一份）", /GrowthWardrobeBody\.setPrefab\(this\.wardrobeOverviewDialogPrefab\)/.test(game));
-  check("Game 只剩一个总览 prefab 字段（不再按 kind 分两份）", !/titleWardrobeDialogPrefab|soulWardrobeDialogPrefab/.test(game));
+  check("Game start 注入两份总览 prefab（按 kind 各自一份）", /TitleWardrobeBody\.setPrefab\(this\.titleWardrobeDialogPrefab\)/.test(game) && /SoulWardrobeBody\.setPrefab\(this\.soulWardrobeDialogPrefab\)/.test(game));
+  check("Game 不再保留已退役的共用总览字段", !/wardrobeOverviewDialogPrefab/.test(game));
   check("属性窗退役：Game 不再有 attrAllocateDialogPrefab / AttrAllocateBody（#1851）", !/attrAllocateDialogPrefab|AttrAllocateBody/.test(game));
   check("Game start 注入成就窗 prefab", /AchievementBody\.setPrefab\(this\.achievementDialogPrefab\)/.test(game));
 
   // #1857 批 1：公共槽位 / 提示行 / onLoad 收进 GrowthBodyBase，断言作用域随之扩到基类
   const growthBaseSource = read("assets/ui/components/dialogs/GrowthBodyBase.ts");
   const bodySources = {
-    GrowthWardrobeBody: read("assets/ui/components/dialogs/GrowthWardrobeBody.ts"),
+    TitleWardrobeBody: read("assets/ui/components/dialogs/TitleWardrobeBody.ts"),
+    SoulWardrobeBody: read("assets/ui/components/dialogs/SoulWardrobeBody.ts"),
     AchievementBody: read("assets/ui/components/dialogs/AchievementBody.ts"),
   };
   for (const [name, source] of Object.entries(bodySources)) {
     check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
-    check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
     check(`${name}: Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(source));
-    check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(name === "GrowthWardrobeBody" ? growthBaseSource : source));
+    check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(growthBaseSource));
   }
-  check("GrowthWardrobeBody: 静态 prefab 只有一份（两窗共用）", /private static prefab: Prefab \| null = null;/.test(bodySources.GrowthWardrobeBody));
-  check("GrowthWardrobeBody: 继承 GrowthBodyBase（#1857 批 1）", /extends GrowthBodyBase/.test(bodySources.GrowthWardrobeBody));
+  const wardrobeBaseSource = read("assets/ui/components/dialogs/GrowthWardrobeBody.ts");
+  check("GrowthWardrobeBody: 公共槽位自检 + 继承 GrowthBodyBase（#2178）", /public isComplete\(\): boolean/.test(wardrobeBaseSource) && /extends GrowthBodyBase/.test(wardrobeBaseSource));
   check("GrowthBodyBase: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(growthBaseSource));
   check("GrowthBodyBase: 金勾交给 ShowLine 组件（Body 不再自己画）", /showlineView/.test(growthBaseSource) && !/drawVectorIcon/.test(growthBaseSource));
   check("AchievementBody: 有 tabOf / setSummary", /public tabOf\(/.test(bodySources.AchievementBody) && /public setSummary\(/.test(bodySources.AchievementBody));
@@ -537,9 +548,9 @@ try {
 
   // 三个编排类
   const wardrobeSource = read("assets/ui/components/dialogs/GrowthWardrobeDialog.ts");
-  check("总览引擎取那一份共用 prefab（不再按 kind）", /GrowthWardrobeBody\.getPrefab\(\)/.test(wardrobeSource) && !/getPrefab\(this\.config\.kind\)/.test(wardrobeSource));
+  check("总览引擎按 bodyKind 取两份独立 prefab（#2178）", /TitleWardrobeBody\.getPrefab\(\)/.test(wardrobeSource) && /SoulWardrobeBody\.getPrefab\(\)/.test(wardrobeSource) && !/GrowthWardrobeBody\.getPrefab\(\)/.test(wardrobeSource));
   check("总览引擎实例化 prefab、缺件 fail fast（#1857 批 2）", /instantiate\(prefab\)/.test(wardrobeSource) && /throw new Error\([\s\S]*fail fast/.test(wardrobeSource) && !/private buildLegacy\(/.test(wardrobeSource));
-  check("总览引擎的静态件引用全部来自 Body（不再按名字取）", /this\.listContent = view\.content;/.test(wardrobeSource) && /this\.wearButton = view\.wearButton\?\.node \?\? null;/.test(wardrobeSource));
+  check("总览引擎的静态件引用全部来自 Body（不再从容器按名字找件）", /view\.cardSampleNode/.test(wardrobeSource) && /view\.wearButton\?\.onTap/.test(wardrobeSource) && !/(?:this\.body|body|dialog)\.getChildByName\(/.test(wardrobeSource));
   check("总览引擎的页签走 TabBar.setup（prefab 路径，仍留 tabItems 表给重画）", /const tabBar = view\.tabBar;/.test(wardrobeSource) && /tabBar\.setup\(\{/.test(wardrobeSource) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(wardrobeSource));
   check("总览引擎不再有 TabStrip / tab-kit 建条分叉（#1857 批 2）", !/TabStrip\.getPrefab\(\)/.test(wardrobeSource) && !/createTabStrip\(dialog/.test(wardrobeSource));
   check("总览引擎双按钮走 ToneButton.onTap", /view\.wearButton\?\.onTap\(\(\) => void this\.wear\("worn"\), this\)/.test(wardrobeSource));
@@ -566,31 +577,40 @@ try {
   //#region C. 反证
 
   console.log("\n— C. 反证 —");
-  const wardrobeObjs = JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeOverviewDialog.prefab"));
+  const titleObjs = JSON.parse(read("assets/ui/prefabs/dialogs/TitleWardrobeDialog.prefab"));
+  const soulObjs = JSON.parse(read("assets/ui/prefabs/dialogs/SoulWardrobeDialog.prefab"));
   const achObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AchievementDialog.prefab"));
   // 嵌套实例的占位节点没有 `_name`（名字来自目标 prefab），别让它变成 undefined（#1662）
   const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);
 
-  check("反证：不存在的节点名拿不到", !namesOf(wardrobeObjs).includes("不存在的节点名"));
-  check("反证：不存在的脚本 uuid 判不出", !wardrobeObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
+  check("反证：不存在的节点名拿不到", !namesOf(titleObjs).includes("不存在的节点名"));
+  check("反证：不存在的脚本 uuid 判不出", !titleObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
   check("反证：契约键写错拿不到", !("nonexistent" in WARDROBE_KINDS[0].contract.nodes) && !("nonexistent" in SIMPLE[0].contract.nodes));
   check(
-    "反证：总览 prefab 只有一份，节点名不带 kind 前缀（不再有 title_ / soul_ 两套）",
-    namesOf(wardrobeObjs).includes("wardrobe_list") &&
-      !namesOf(wardrobeObjs).some((n) => n.startsWith("title_") || n.startsWith("soul_")),
+    "反证：两窗各一份 prefab，节点名带各自 kind 前缀（几何差异烘死，不靠运行时改）",
+    namesOf(titleObjs).includes("title_wardrobe_list") &&
+      !namesOf(titleObjs).some((n) => n.startsWith("soul_")) &&
+      namesOf(soulObjs).includes("soul_wardrobe_list") &&
+      !namesOf(soulObjs).some((n) => n.startsWith("title_")),
   );
   check(
-    "反证：两窗的中栏动画高度差异留在 configs（称号 110 / 元神 224），prefab 只给锚点",
+    "反证：两窗的中栏动画高度差异烘进各自 prefab（称号 110 / 元神 224）",
     titleAnim.height !== soulAnim.height && titleAnim.height === 110 && soulAnim.height === 224 && titleAnim.x === soulAnim.x && titleAnim.y === soulAnim.y,
     `${titleAnim.height} / ${soulAnim.height}`,
   );
-  check("反证：成就窗有 summary、总览窗没有", namesOf(achObjs).includes("achievement_summary") && !namesOf(wardrobeObjs).includes("achievement_summary"));
+  check(
+    "反证：成就窗有 summary、总览窗没有",
+    namesOf(achObjs).includes("achievement_summary") &&
+      !namesOf(titleObjs).includes("achievement_summary") &&
+      !namesOf(soulObjs).includes("achievement_summary"),
+  );
   check(
     "反证：三窗的页签条名互不串",
-    namesOf(wardrobeObjs).includes("wardrobe_list_tabs") &&
-      !namesOf(wardrobeObjs).includes("achievement_dialog_tabs") &&
+    namesOf(titleObjs).includes("title_wardrobe_list_tabs") &&
+      namesOf(soulObjs).includes("soul_wardrobe_list_tabs") &&
       namesOf(achObjs).includes("achievement_dialog_tabs") &&
-      !namesOf(achObjs).includes("wardrobe_list_tabs"),
+      !namesOf(titleObjs).includes("achievement_dialog_tabs") &&
+      !namesOf(soulObjs).includes("achievement_dialog_tabs"),
   );
   check(
     "反证：错 uuid 的 meta 与场景对不上",

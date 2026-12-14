@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { ROLE_MAX_PER_ACCOUNT_DEFAULT } from "../common/constants/role";
-import { PARTY_EXP_SHARE_DISTANCE_DEFAULT, PARTY_MIN_LEVEL_DEFAULT } from "../common/constants/social";
+import { PARTY_EXP_SHARE_DISTANCE_DEFAULT } from "../common/constants/social";
 import { shardCountOf } from "../common/utils/shard.util";
 
 /** 内置的开发用 JWT 密钥（生产必须换掉；唯一出现处，比较也只用 `jwtSecretIsDefault`） */
@@ -506,14 +506,6 @@ export interface AppConfiguration {
    */
   partySweepIntervalMs: number;
 
-  /**
-   * 组队的最低等级（默认 10，`PARTY_MIN_LEVEL`）
-   *
-   * 与客户端底部导航「组队」入口的 `openLevel` 必须相等（`tools/audit-party-level.cjs`
-   * 盯着）：入口按等级锁着，服务端却放行邀请的话，被邀请的低级号连面板都打不开。
-   * 脏值（非数字 / 小于 1）回落默认 —— 门槛读错不该让「所有人都不能组队」。
-   */
-  partyMinLevel: number;
   //#endregion
 
   //#region 角色
@@ -711,7 +703,6 @@ export default function configuration(): AppConfiguration {
     partyExpShareDistance: Number(process.env.PARTY_EXP_SHARE_DISTANCE ?? PARTY_EXP_SHARE_DISTANCE_DEFAULT),
     partyLeaderOfflineMs: Number(process.env.PARTY_LEADER_OFFLINE_MS ?? 300000),
     partySweepIntervalMs: Number(process.env.PARTY_SWEEP_INTERVAL_MS ?? 30000),
-    partyMinLevel: Number(process.env.PARTY_MIN_LEVEL ?? PARTY_MIN_LEVEL_DEFAULT),
     roleMaxPerAccount: Number(process.env.ROLE_MAX_PER_ACCOUNT ?? ROLE_MAX_PER_ACCOUNT_DEFAULT),
     // 配置版本链（#881 / #882）：回滚历史保留层数与「同一人连点合并」的节流窗
     configRevisionRetain: Number(process.env.CONFIG_REVISION_RETAIN ?? 20),

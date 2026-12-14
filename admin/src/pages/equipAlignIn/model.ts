@@ -62,10 +62,10 @@ export interface ViewRect {
   height: number;
 }
 
-/** 内观条目（清单里的衣服 / 武器） */
+/** 内观条目（清单里的衣服 / 武器 / 时装） */
 export interface InItem {
   id: string;
-  kind: "cloth" | "weapon";
+  kind: "cloth" | "weapon" | "fashion";
   key: string;
   label: string;
   /** 内观图集路径（`equipment/clothes/in/005`），为空 = 没有内观素材 */
@@ -95,6 +95,30 @@ export function itemsFromCatalog(
         },
       }));
   return { clothes: map(catalog.clothes, "cloth"), weapons: map(catalog.weapons, "weapon") };
+}
+
+/**
+ * 时装 → 内观条目（#2088）
+ *
+ * 时装的基线是「画布中心 / 不缩放」（没有覆盖行时客户端就是这样摆），`manual` 恒 true：
+ * 时装不像武器那样有「按当前衣服 bbox 自动算握持点」的运行时算法，工作台调到的位置就是最终值。
+ */
+export function itemsFromFashions(list: CatalogLike[]): InItem[] {
+  return list
+    .filter((entry) => Boolean(entry.in))
+    .map((entry) => ({
+      id: `fashion:${entry.key}`,
+      kind: "fashion" as const,
+      key: entry.key,
+      label: entry.label,
+      inPath: entry.in ?? "",
+      base: {
+        inScaleX: entry.inScale[0] > 0 ? entry.inScale[0] : 1,
+        inScaleY: entry.inScale[1] > 0 ? entry.inScale[1] : 1,
+        inPosition: [Number(entry.inPosition[0]) || 0, Number(entry.inPosition[1]) || 0] as Vec2,
+        manual: true,
+      },
+    }));
 }
 
 /** 清单条目的形状（只声明这里用到的字段，避免把整个 JSON 的类型抄一遍） */

@@ -88,7 +88,7 @@ function instanceInfoOf(objs, node) {
 }
 
 /** RoleSelector 组件接线断言本体（返回问题列表；反证同款复用） */
-function roleCompFailures(objs, compId, toneButtonUuid, scrollAreaUuid) {
+function roleCompFailures(objs, compId, toneButtonUuids, scrollAreaUuid) {
   const problems = [];
   const comp = objs[compId];
   // 引用字段全在且非空
@@ -121,7 +121,7 @@ function roleCompFailures(objs, compId, toneButtonUuid, scrollAreaUuid) {
       problems.push(`RoleSelector 组件 ${key} 不是 lib 基础件实例（没有 PrefabInstance）`);
       continue;
     }
-    if (inst.info.asset?.__uuid__ !== toneButtonUuid) problems.push(`RoleSelector 组件 ${key} 没指向 ToneButton.prefab`);
+    if (!toneButtonUuids.has(inst.info.asset?.__uuid__)) problems.push(`RoleSelector 组件 ${key} 没指向档位按钮 prefab`);
   }
   // 滚动区 = lib/ScrollArea 实例 + 网格 Layout 口径烘在 override 里
   const scrollNode = comp.roleScrollViewNode ? objs[comp.roleScrollViewNode.__id__] : null;
@@ -169,7 +169,7 @@ function roleCompFailures(objs, compId, toneButtonUuid, scrollAreaUuid) {
 try {
   const roleScriptMeta = readJson("assets/ui/RoleSelector.ts.meta");
   const ROLE_TYPE = compressUuid(roleScriptMeta.uuid);
-  const toneButtonUuid = readJson("assets/ui/prefabs/lib/ToneButton.prefab.meta").uuid;
+  const toneButtonUuids = new Set([readJson("assets/ui/prefabs/lib/PrimaryButton.prefab.meta").uuid]);
   const scrollAreaUuid = readJson("assets/ui/prefabs/lib/ScrollArea.prefab.meta").uuid;
   const confirmUuid = readJson("assets/ui/prefabs/dialogs/ConfirmDialog.prefab.meta").uuid;
 
@@ -208,7 +208,7 @@ try {
   }
   if (compIdx !== undefined) {
     console.log("== B. RoleSelector 组件接线 ==");
-    for (const problem of roleCompFailures(sceneObjs, compIdx, toneButtonUuid, scrollAreaUuid)) check("RoleSelector 接线", false, problem);
+    for (const problem of roleCompFailures(sceneObjs, compIdx, toneButtonUuids, scrollAreaUuid)) check("RoleSelector 接线", false, problem);
   }
   // 场景全部 PrefabInstance 的 override 引用都指向 CCPropertyOverrideInfo
   //（守搬树引用基 -1：偏移错 1 时 override 会指到 TargetInfo / 邻居节点，编辑器静默忽略）
@@ -280,7 +280,7 @@ try {
   if (compIdx !== undefined) {
     const tampered = JSON.parse(JSON.stringify(sceneObjs.map((o) => (o ? { ...o } : o))));
     delete tampered[compIdx].whoLabelNode;
-    check("反证：删掉 whoLabelNode 必须报错", roleCompFailures(tampered, compIdx, toneButtonUuid, scrollAreaUuid).some((p) => p.includes("whoLabelNode")), "断言没抓住 = 接线断言失效");
+    check("反证：删掉 whoLabelNode 必须报错", roleCompFailures(tampered, compIdx, toneButtonUuids, scrollAreaUuid).some((p) => p.includes("whoLabelNode")), "断言没抓住 = 接线断言失效");
     const gridTampered = JSON.parse(JSON.stringify(sceneObjs.map((o) => (o ? { ...o } : o))));
     for (const inst of gridTampered) {
       if (inst?.__type__ !== "cc.PrefabInstance") continue;
@@ -289,12 +289,12 @@ try {
         if (Array.isArray(ov?.propertyPath) && ov.propertyPath[0] === "_layoutType") ov.value = 0;
       }
     }
-    check("反证：网格 _layoutType 改坏必须报错", roleCompFailures(gridTampered, compIdx, toneButtonUuid, scrollAreaUuid).some((p) => p.includes("_layoutType")), "断言没抓住 = 网格断言失效");
+    check("反证：网格 _layoutType 改坏必须报错", roleCompFailures(gridTampered, compIdx, toneButtonUuids, scrollAreaUuid).some((p) => p.includes("_layoutType")), "断言没抓住 = 网格断言失效");
     const activeTampered = JSON.parse(JSON.stringify(sceneObjs.map((o) => (o ? { ...o } : o))));
     const emptyNode = activeTampered.find((o) => o?.__type__ === "cc.Node" && o._name === "role_roster_empty");
     if (emptyNode) {
       emptyNode._active = true;
-      check("反证：空状态改成显示必须报错", roleCompFailures(activeTampered, compIdx, toneButtonUuid, scrollAreaUuid).some((p) => p.includes("rosterEmptyNode")), "断言没抓住 = 首帧闪现断言失效");
+      check("反证：空状态改成显示必须报错", roleCompFailures(activeTampered, compIdx, toneButtonUuids, scrollAreaUuid).some((p) => p.includes("rosterEmptyNode")), "断言没抓住 = 首帧闪现断言失效");
     }
   }
 

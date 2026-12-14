@@ -4,7 +4,7 @@ import { ACTION, DIRECTION, SpeedRate } from "../../../types/animation";
 import { SEX } from "../../../types/role";
 import { getAnimationName, getDirectionIndex } from "../../../configs/animation";
 import { getEquipment, wornIdOf } from "../../../configs/items";
-import { getFashionOut } from "../../../configs/game-config";
+import { getFashion, getFashionOut } from "../../../configs/game-config";
 import { getRoleDefaultCloth } from "../../../configs/role";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
@@ -175,21 +175,33 @@ export default class RoleAppearance {
     const cloth = getEquipment(wornIdOf(source.equipments.cloth));
     // 未穿衣服时按性别取默认身体（男 role/boy、女 role/girl），外观变换与穿衣服同口径
     const fallback = getRoleDefaultCloth(source.sex);
-    // 取源：时装 > 装备衣服 > 默认身体（#377）。**只有外观帧目录被换掉** ——
-    // 缩放/偏移仍按装备（或默认身体）那套几何，所以穿时装不会把角色挪位
-    const src = getFashionOut(source.fashionCloth) || cloth?.out || fallback.out;
-    this.clothTransform = cloth ?? fallback;
+    // 取源：时装 > 装备衣服 > 默认身体（#377）。穿时装时连几何一起切成默认身体那套 ——
+    // 时装图自带武器与全身，不能继承原装备衣服的缩放/偏移，否则整个角色会被挪位。
+    const fashion = getFashion(source.fashionCloth);
+    const fashionOut = getFashionOut(source.fashionCloth);
+    const src = fashionOut || cloth?.out || fallback.out;
+    // 工作台调过（outPositions 有值）就按那套几何；没调过继续按性别默认身体摆，
+    // 这样男 / 女角色穿同一件时装仍各自贴地。
+    this.clothTransform = fashionOut && fashion?.outPositions ? fashion : (fashionOut ? fallback : (cloth ?? fallback));
     if (src === this.clothSrc) return;
     this.clothSrc = src;
     this.clothAnimate = this.loadAnimation(this.cloth, src, source);
   }
 
-  /** 重新加载武器动画：未装备武器或该武器没有外观时不加载（武器节点整节点隐藏） */
+  /**
+   * 重新加载武器动画：未装备武器 / 该武器没有外观 / **穿着时装**时整节点隐藏。
+   *
+   * 时装图自带武器（内观与外观都是全身图），此时再叠原武器会看到两把武器；
+   * 所以穿时装期间 `weaponSrc` 记空串，脱下后与缓存不等会重新装载原武器。
+   */
   private reloadWeaponAnimation(source: RoleOutSource) {
     const weapon = getEquipment(wornIdOf(source.equipments.weapon));
-    const src = weapon?.out ?? "";
-    this.weaponTransform = weapon;
-    if (src === this.weaponSrc) return;
+    const src = source.fashionCloth ? "" : (weapon?.out ?? "");
+    this.weaponTransform = source.fashionCloth ? null : weapon;
+    if (src === this.weaponSrc) {
+      if (!src) this.weapon.active = false;
+      return;
+    }
     this.weaponSrc = src;
     // 有武器外观时显隐由 loadAnimation 管（外观帧没加载完先藏，见 loadAnimation）；
     // 这里只在「没有武器外观」时强制隐藏：Sprite 会保留上一把武器的最后一帧，不隐藏就会看到残留的旧武器

@@ -27,7 +27,8 @@
 /** 基础件：可以直接被任何一层引用 */
 const BASE = [
   "TextLabel",
-  "ToneButton",
+  // 唯一按钮（原通用 ToneButton 与 9 枚档位按钮均已删除，全部统一到这一份）
+  "PrimaryButton",
   "GlassPanel",
   "Panel",
   "Scrim",
@@ -37,6 +38,8 @@ const BASE = [
   "Dot",
   "ShowLine",
   "Card",
+  // #2178：总览左栏卡片（佩戴 / 生效 / 圆点三态烘在 prefab，运行时只切 active）
+  "WardrobeCard",
   "ListRow",
   "TabBar",
   "TabItem",
@@ -50,6 +53,8 @@ const BASE = [
   "InputField",
   // 第四批（#2061）：菜单行（透明行 + 悬停染色 + 单字图标，设计稿 38 号 .ctx-item）
   "MenuRow",
+  // 自动回收弹窗的静态勾选开关（两态贴图 + 文字 + 整行点击）
+  "CheckToggle",
 ];
 
 /** 公用组合件（由基础件拼成；名字留在这里，后续新增就加一行） */
@@ -72,6 +77,8 @@ const FEATURES = {
   AnnouncementBoardDialog: "system",
   AnnouncementNoticeDialog: "system",
   HoverTipDialog: "system",
+  // 物品详情弹窗本体：底板 / 图标 / 标题 / 信息·属性·对比·溯源行模板都在 prefab
+  GoodDetailDialog: "item",
   // 背包物品通用右键菜单（#2058，设计稿 38 号）：9 项固定骨架，按 configs/context-menu 亮灰
   ContextMenuDialog: "system",
   RankUpgradeDialog: "system",
@@ -89,6 +96,9 @@ const FEATURES = {
   RoleCard: "role",
   FashionDialog: "role",
   WardrobeOverviewDialog: "role",
+  // #2178：两窗中栏几何不同，拆成独立 prefab（不再共用 WardrobeOverviewDialog）
+  TitleWardrobeDialog: "role",
+  SoulWardrobeDialog: "role",
   AchievementDialog: "role",
 
   // 物品与经济
@@ -134,6 +144,8 @@ const FEATURES = {
   SkillRow: "skill",
 
   // HUD
+  /** #2161：单颗活动入口（图标位 lib/SpriteSlot + 红点），三砖共用母版 */
+  ActEntryButton: "hud",
   ActStrip: "hud",
   AnnouncementMarquee: "hud",
   AutoBattleTip: "hud",
@@ -142,9 +154,11 @@ const FEATURES = {
   BottomNavButton: "hud",
   ChatBox: "hud",
   ChatMessageRow: "hud",
+  ChatPickRow: "hud",
   GrowthEntryButton: "hud",
   MapEntryButton: "hud",
-  MessageLog: "hud",
+  /** #2160：功能入口条（五颗 MapEntryButton 实例 + 红点），从小地图拆出的独立常驻 HUD */
+  MapEntryRail: "hud",
   MonsterInfoPanel: "hud",
   MonsterSelectIndicator: "hud",
   QuestTracker: "hud",

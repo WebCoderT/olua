@@ -1,7 +1,7 @@
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { RoleApi } from "../../utils/net/Api";
 import type { MallLimit } from "../../utils/net/ApiModels";
-import { getItem } from "../../../configs/items";
+import { getItem, getSellableGoods } from "../../../configs/items";
 import { getMallPrice } from "../../../configs/game-config";
 import { withRevision } from "./with-revision";
 import RoleCache from "./role-cache";
@@ -30,8 +30,10 @@ export default class MallService {
    * @returns 买完之后的限购/库存视图（调用方据它就地刷新卡片）；失败返回 null（原因已用浮动提示告知）
    */
   static async buyMallGood(id: string): Promise<MallLimit | null> {
-    const good = getItem(id);
-    // 解析不出配置 = 已下架 / 本体被删（本地预检，省一次请求）；品类不再在这里卡（#763 起有药品）
+    // #2088：时装不在物品总表（items）里，商城可售清单里才有它的包装对象；
+    // 两边都查一遍，时装 / 装备 / 药品共用同一条购买链路
+    const good = getItem(id) ?? getSellableGoods().find((entry) => entry.id === id) ?? null;
+    // 解析不出配置 = 已下架 / 本体被删（本地预检，省一次请求）；品类不再在这里卡（#763 起有药品 / #2088 起有时装）
     if (!good) {
       GameUiHelper.createTip("mall_good_missing_tip");
       return null;
@@ -51,6 +53,9 @@ export default class MallService {
     role.bindGold = Number(data.bindGold ?? role.bindGold);
     // 服务端已把物品放进背包网格：以服务端那份为准整体替换（格子只存 key + 数量，无引用关系）
     if (Array.isArray(data.bag)) role.bag = data.bag as typeof role.bag;
+    // #2088：买的是时装时服务端写的是拥有清单（fashionsOwned）而不是背包 —— 同样照服务端那份整体替换，
+    // 否则玩家买完回时装弹窗看不到新买的这件（清单是服务端独占字段，本地造不出来）
+    if (Array.isArray(data.fashionsOwned)) role.fashionsOwned = data.fashionsOwned as typeof role.fashionsOwned;
     // revision 已由 withRevision 壳对齐
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
