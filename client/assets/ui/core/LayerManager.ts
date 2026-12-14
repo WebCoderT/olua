@@ -202,10 +202,16 @@ export default class LayerManager {
    */
   static addDialogToUILayer(node: Node) {
     this.addToUILayer(node);
-    // 关闭时只隐藏、不销毁的缓存弹窗（背包）会被这里重新挂上；旧的隐藏登记项先清掉，
-    // 否则 dialogNodes 会反复累积同一个节点（「保留」与「销毁」两条路都走这一入口）。
+    // 关闭时只隐藏、不销毁的缓存弹窗（背包 / 角色 / 商城等 retainDialogOnClose）会被这里重新挂上；
+    // 旧的隐藏登记项先清掉，否则 dialogNodes 会反复累积同一个节点（「保留」与「销毁」两条路都走这一入口）。
     this.dialogNodes = this.dialogNodes.filter((item) => isValid(item) && item.active && item !== node);
     this.dialogNodes.push(node);
+    // 再次打开必须浮到其它弹窗之上：Cocos 的 addChild 对**已经挂在同一父节点下**的节点是
+    // no-op（setParent 里 parent 相同直接 return），不会把隐藏期间被 A 盖住的 B 挪回顶层 ——
+    // 快捷键 / 底栏按钮关掉 B 再打开时，B 就一直留在 A 后面。
+    // 在登记完成后显式走一次弹窗间置顶；raiseDialog 只在 dialogNodes 之间排序，
+    // 不会越过悬停详情 / 飘字 / 确认框这类不登记的临时浮层（见其说明）。
+    this.raiseDialog(node);
   }
 
   /**
