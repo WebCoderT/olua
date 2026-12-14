@@ -299,7 +299,10 @@ try {
     const centerPos = centerOv("_lpos");
     // 称号窗的几何是用户在编辑器里手调过的（中栏 / 列表 / 消耗行 / 按钮），
     // 守点只确认结构仍在、尺寸有效，不再用 configs 的旧常量把它拉回去。
-    const editorTuned = kind.key === "title";
+    // 三个升级窗的视觉真相已经统一收进 prefab（称号手调后由 patch-growth-dialog-align.cjs
+    // 原样对齐到军衔/战魂），configs/growth 只保留文案与少量运行时尺寸，不再当几何基准。
+    // 只有转生窗仍按配置几何守点。
+    const editorTuned = kind.key !== "rebirth";
     check(
       "中栏容器几何 = growthCenter",
       editorTuned
@@ -385,7 +388,14 @@ try {
       const labelSize = sizeOf(label), valueSize = sizeOf(value);
       check(`${rowField} 数值右对齐`, compOf(value, "cc.Label")?._horizontalAlign === 2);
       check(`${rowField} 数值在行内（子节点）`, value?._parent?.__id__ === objs.indexOf(row));
-      check(`${rowField} 名称 / 数值宽度 = growthCost`, labelSize?.width === GEOM.costLabelWidth && valueSize?.width === GEOM.costValueWidth, `${labelSize?.width}/${valueSize?.width}`);
+      // title 被编辑器手调过（cost/balance 宽度变浮点），只要求宽度是有效正数；其余窗严格等于 growthCost
+      check(
+        `${rowField} 名称 / 数值宽度 = growthCost`,
+        editorTuned
+          ? typeof labelSize?.width === "number" && labelSize.width > 0 && typeof valueSize?.width === "number" && valueSize.width > 0
+          : labelSize?.width === GEOM.costLabelWidth && valueSize?.width === GEOM.costValueWidth,
+        `${labelSize?.width}/${valueSize?.width}`,
+      );
       const valueRight = row._lpos.x + value._lpos.x + valueSize.width / 2;
       const valueLeft = row._lpos.x + value._lpos.x - valueSize.width / 2;
       const labelRight = row._lpos.x + label._lpos.x + labelSize.width / 2;
@@ -490,9 +500,9 @@ try {
     } else {
       check(`${kind.key}：不再有 buildLegacy（fail fast）`, !/buildLegacy/.test(dialogSource));
     }
-    // #2164：rank/title 改成整窗复用后，Dialog 只保留局部 view 引用并在刷新时写 Body 静态节点；
-    // 战魂 / 转生仍是老路径，继续按旧断言守（不因为两窗迁移就放宽另两窗）。
-    const reusedWindow = kind.key === "rank" || kind.key === "title";
+    // #2164：rank/title/soul 改成整窗复用后，Dialog 只保留局部 view 引用并在刷新时写 Body 静态节点；
+    // 转生仍是老路径，继续按旧断言守（不因为三窗迁移就放宽它）。
+    const reusedWindow = kind.key === "rank" || kind.key === "title" || kind.key === "soul";
     if (reusedWindow) {
       check(
         `${kind.key}：消耗 / 余额读 Body 静态节点（不再按名字从弹窗取）`,
@@ -535,7 +545,10 @@ try {
   for (const [label, src] of [["战魂", soulSource], ["军衔", rankSource], ["称号", titleSource]]) {
     check(`${label}：不读 diff 节点 / 不算属性增量`, !/getChildByName\(["']diff["']\)/.test(src) && !/formatSoulAttributeDiff/.test(src));
   }
-  check("战魂：属性列表只传选中阶配置", /createSoulAttributeList\(config\)/.test(soulSource) && !/createSoulAttributeList\(config,\s*next/.test(soulSource));
+  check(
+    "战魂：属性写 prefab 固定八行（不再调运行时属性列表工厂 / 不再算增量）",
+    /view\.attributeRows\.forEach/.test(soulSource) && !/createSoulAttributeList\(/.test(soulSource) && !/createSoulAttributeList\(config,\s*next/.test(soulSource),
+  );
   const factoryBody = (name) => {
     const start = partsSource.indexOf(`export function ${name}(`);
     if (start < 0) return "";

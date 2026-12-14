@@ -6,8 +6,8 @@
  * mountPrefab() 返回 null，弹窗直接抛「prefab not injected」——
  * 文案还把真因（@property 不全）说成了场景没绑 prefab。
  *
- * #2164 用户选择「重新生成完整 prefab」后，rank_showline 已随整窗静态化恢复，
- * 但运行时仍保留「删掉也能开窗」的可选契约（用户以后在编辑器里再删不会炸）。
+ * #2164 整窗静态化后运行时仍保留「删掉也能开窗」的可选契约；当前 prefab 里
+ * rank_showline 仍是用户删掉后的状态，生成器重烘会恢复它，两种形态都必须合法。
  *
  * 本守点锁两件事：
  * 1. 提示行是可选装饰：代码里 showline 为 null 不再挡开窗；当前 prefab 里它已恢复并绑好；
@@ -48,13 +48,18 @@ check(
 console.log("— B. 军衔 prefab 的现状与其余槽位 —");
 const doc = JSON.parse(read("assets/ui/prefabs/dialogs/RankUpgradeDialog.prefab"));
 const comp = doc.find((o) => o && o.__type__ === "e21ceEBBoJFi6YSxQlS9zEV");
-check("重烘后 showline 已恢复并绑到 Body（编辑器里可调）", !!comp && !!comp.showline && typeof comp.showline.__id__ === "number");
+// 用户曾在编辑器里删掉 rank_showline，运行时契约允许它为 null；节点在就必须绑好，不在也不能算坏。
+check(
+  "showline 有则绑到 Body、无则保持 null（编辑器可删）",
+  !!comp && (comp.showline === null || (!!comp.showline && typeof comp.showline.__id__ === "number")),
+  JSON.stringify(comp && comp.showline),
+);
 check(
   "其余槽位引用齐全（整窗静态化没有打掉契约）",
   !!comp && ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "costValueNode", "balanceValueNode", "upgradeButtonNode"].every((k) => comp[k] && typeof comp[k].__id__ === "number"),
 );
 const names = doc.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);
-check("rank_showline 节点在 prefab 里（重烘恢复）", names.includes("rank_showline"));
+check("rank_showline 节点可选（当前 prefab 里没有也合法）", !names.includes("rank_showline") || !!comp?.showline);
 check(
   "消耗 / 余额 / 升级按钮的嵌套实例仍在（名字被编辑器清空不影响引用）",
   ["rank_cost", "rank_balance", "rank_list", "rank_badge_slot"].every((n) => names.includes(n)),

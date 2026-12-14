@@ -43,14 +43,15 @@ const COMMON = ["center", "scroll", "content", "stageSlot", "infoSlot", "attribu
 const UPGRADE = ["costValueNode", "balanceValueNode", "upgradeButtonNode"];
 const OVERVIEW = ["tabBarNode", "wearButtonNode", "effectiveButtonNode"];
 /**
- * #2164 静态节点入 prefab：rank/title 的信息三行 / 属性八行烘进 prefab，
- * Body 多出五个公共可视化字段 + 三个专有字段。战魂/转生/总览仍是老 prefab（运行时拼装），
+ * #2164 静态节点入 prefab：rank/title/soul 的信息三行 / 属性八行烘进 prefab，
+ * Body 多出五个公共可视化字段 + 专有字段。转生/总览仍是老 prefab（运行时拼装），
  * 字段清单保持旧值 —— 守点按「哪些窗已迁移」分流，不强求五窗齐步。
  */
 const VISUAL_COMMON = ["infoNameNode", "infoDescNode", "infoCurrentNode", "attributeTitleNode", "attributeRows"];
 const VISUAL_BY_BODY = {
   RankUpgradeBody: ["badgeGlyphNode", "badgeTierNode", "cardSampleNode"],
   TitleUpgradeBody: ["animationNode", "cardSampleNode"],
+  WarSoulBody: ["animationNode", "cardSampleNode"],
 };
 const UPGRADE_BODIES = [
   { name: "WarSoulBody", prefab: "WarSoulDialog" },
