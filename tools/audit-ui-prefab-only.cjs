@@ -72,6 +72,10 @@ const LIB_DRAWERS = new Set([
   // 与 TabItem 同性质：按自身数据画自己那枚 Label 的文字色。
   "client/assets/ui/components/common/RelationLabel.ts",
   "client/assets/ui/components/dialogs/TabItem.ts",
+  // 物品详情本体（#静态标签槽）：静态标签与行全烘在 GoodDetailDialog.prefab，代码只按数据写
+  // 品质色 / 差值色（同 RelationLabel）、按字数算标签宽度、按帧比例贴顶缩放背景；不建节点。
+  "client\\assets\\ui\\components\\dialogs\\GoodDetailBody.ts",
+  "client/assets/ui/components/dialogs/GoodDetailBody.ts",
   // 怪物信息面板的固定外观组件（#1913）：血条与头像框底是矢量几何（Graphics 指令不进 prefab），
   // 槽位/颜色/尺寸全在 prefab，组件只按槽位画自己 —— 口径同 RatioBar / GlassPanel。
   "client/assets/ui/components/hud/MonsterInfoPanelView.ts",

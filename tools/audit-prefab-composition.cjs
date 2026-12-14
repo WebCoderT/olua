@@ -118,6 +118,10 @@ const DRAWN = {
     nodes: ["CloseButton"],
     why: "与 DialogFrame 同款：外壳关闭键由运行时按名取 cc.Button 接线，且 addNestedShell 会按 `CloseButton|cc.Button` 打 override；重开条件同 DialogFrame",
   },
+  "dialogs/GoodDetailDialog.prefab": {
+    nodes: ["good_detail_background", "good_detail_image", "good_detail_border", "dot"],
+    why: "背景 / 图标 / 装备边框是 Sprite 空槽（运行时按物品 icon、品质背景帧、装备边框图集帧填 spriteFrame，静态图无意义），属性行圆点是 FillCircle 组件载体（Graphics 绘制指令不进 prefab）；都无静态形态。重开条件：Sprite 空槽改用 lib/SpriteSlot、圆点改用 lib/Dot 实例后删掉",
+  },
 };
 
 const walkPrefabs = (dir, out = []) => {

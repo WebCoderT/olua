@@ -14,7 +14,8 @@ import { getText } from "../../../configs/texts";
 import { monsterLabelOf } from "../../../configs/game-config";
 import { Equipment, Goods, isEquipment } from "../../../types/good";
 import { goodShowAttributes } from "../../../configs/good";
-import { equipmentAttributeDiffs, equipmentCombatValue, equipmentSlots, formatSignedAttributeValue, getEquipmentNameParts, getRecyclePrice } from "../../../configs/equipments";
+import { equipmentAttributeDiffs, equipmentCombatValue, equipmentSlots, formatSignedAttributeValue, getEquipmentNameParts, getRecyclePrice, splitEquipmentNameOccupation } from "../../../configs/equipments";
+import { detailBackgroundResource, resolveEquipmentDetailBackground } from "../../../configs/background";
 import LayerManager from "../../core/LayerManager";
 import { getPopupPosition } from "../../utils/layout/ScreenLayout";
 import { T, uiSize } from "../../../configs/hudLayout";
@@ -24,8 +25,8 @@ import { BagCellMeta } from "../../../configs/items";
 import { createRow } from "./ui-parts";
 import { GOOD_DETAIL } from "./item-parts";
 import { HOVER_TIP } from "../../components/dialogs/HoverTipBody";
-import { applyBackgroundEffect, createEquipmentDetailBackground, createGoodTagRow, formatAttributeValue, formatOriginTime } from "./item-parts";
-import { createAttributeLabel, createVectorDot } from "./role-parts";
+import GoodDetailBody, { GoodDetailAttributeKey, GoodDetailAttributeValue, GoodDetailData } from "../../components/dialogs/GoodDetailBody";
+import { applyEquipmentBorderTo, formatAttributeValue, formatOriginTime } from "./item-parts";
 import { isCtrlPressed, onCtrlChange } from "../../utils/input/ModifierKeys";
 import { trackUiPress } from "../../utils/input/Pointer";
 
@@ -251,181 +252,124 @@ export function createToneButton(name: string, text: string, position: Vec2, siz
    *   「掉落者 / 怪物 / 掉落于」。**缺省 = 不显示**，比如身上装备槽只存 id、没有元数据
    */
 export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equipment | "hint" | null = null, meta?: BagCellMeta) {
-    // 弹窗主体即矢量底板（VectorPlate 随内容尺寸重画，替代原九宫格背景贴图）
-    const dialog = UiHelper.createNode(GOOD_DETAIL.name, new Vec2(), GOOD_DETAIL.size);
-    dialog.addComponent(VectorPlate);
-    // 装备详情背景（前后缀决定的品质背景动画）：独立子节点垫底，加载完成前先显示静态底图
-    const background = createEquipmentDetailBackground(dialog, good);
-    if (background) dialog.addChild(background.node);
+    // 骨架来自 GoodDetailDialog.prefab（Game.scene 静态注入），代码只组装「数值 + 动态色」。
+    // 所有必要标签（等级 / 回收价 / 掉落者 / 怪物 / 掉落于 / 8 种属性名 / 战斗力 / Ctrl 提示）
+    // 都写死在 prefab 节点上，编辑器改完即生效；这里不再拼任何整行文案。
+    const data: GoodDetailData = { icon: good.icon, tagMinWidth: GOOD_DETAIL.tag.minWidth, tagPaddingX: GOOD_DETAIL.tag.paddingX };
 
-    // 内容排版节点：Layout 在它上面（占位尺寸与旧结构相同，Layout 撑它，弹窗再跟着它走）
-    const content = UiHelper.createNode("content", new Vec2(), GOOD_DETAIL.size);
-    dialog.addChild(content);
-    const layout = content.addComponent(Layout);
-    layout.type = Layout.Type.GRID;
-    layout.alignHorizontal = true;
-    layout.spacingY = GOOD_DETAIL.rowSpacing;
-    layout.verticalDirection = Layout.VerticalDirection.TOP_TO_BOTTOM;
-    layout.padding = GOOD_DETAIL.padding;
-    layout.resizeMode = Layout.ResizeMode.CONTAINER;
-
-    // 头部
-    const contentHeader = UiHelper.createFlexRow("header", GOOD_DETAIL.headerSpacing, new Vec2(), new Size(220, 40));
-    // 图标
-    const goodImage = UiHelper.createSprite("good_image", good.icon, new Vec2(), new Size(40, 40));
-    // 标题（装备 = 前缀 + 名称 + 后缀 三段着色：前缀/名称用前缀色、后缀用后缀色；其他物品单行白字）
-    let title: Node;
+    // 标题（装备 = 前缀 + 名称 + 后缀三段着色；其他物品单行白字自动换行）
     if (isEquipment(good)) {
       const parts = getEquipmentNameParts(good);
-      const titleRow = UiHelper.createFlexRow("good_detail_title", 2, new Vec2(), new Size(GOOD_DETAIL.title.size.width, GOOD_DETAIL.title.size.height));
-      const mkTitleLabel = (name: string, text: string, color: Color) => {
-        const node = UiHelper.createLabel(name, text, color, GOOD_DETAIL.title.fontSize, new Vec2(), new Size(10, GOOD_DETAIL.title.size.height), Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER);
-        const label = node.getComponent(Label)!;
-        // 宽度随文字自适应（Overflow.NONE），由横向 Layout 依次排开；行高 40 保持与图标垂直居中
-        label.overflow = Label.Overflow.NONE;
-        label.isBold = true;
-        return node;
+      // 职业写在装备名后缀里（`赤焰轻甲戒指·战士`），这里剥出来单独一行；标题只留纯名称。
+      // occupation 字段继承基础件恒为全职业，不能当来源；商城 / 掉落 / 背包展示名不受影响。
+      const nameParts = splitEquipmentNameOccupation(parts.label);
+      data.titleEquip = {
+        prefix: parts.prefix.label,
+        name: nameParts.label,
+        suffix: parts.suffix.label,
+        prefixColor: parts.prefix.color,
+        suffixColor: parts.suffix.color,
       };
-      titleRow.addChild(mkTitleLabel("good_detail_title_prefix", parts.prefix.label, parts.prefix.color));
-      titleRow.addChild(mkTitleLabel("good_detail_title_name", parts.label, parts.prefix.color));
-      titleRow.addChild(mkTitleLabel("good_detail_title_suffix", parts.suffix.label, parts.suffix.color));
-      title = titleRow;
+      // 基础信息 / 回收价（装备专属；「等级 / 职业 / 回收价 / 绑定元宝」标签在 prefab）
+      data.level = String(good.level);
+      data.slotLabel = equipmentSlots.get(good.slot)?.label ?? getText("label_good_slot_fallback");
+      if (nameParts.occupation) data.occupation = nameParts.occupation;
+      data.recyclePrice = String(getRecyclePrice(good));
+      data.tags = good.tags ?? [];
+      // 属性列表（按槽位选 key，名称由 prefab 的 attr_<key> 静态行提供）
+      data.attributes = (goodShowAttributes.get(good.slot) ?? []).map((attr) => ({
+        key: attr as GoodDetailAttributeKey,
+        value: formatAttributeValue(good[attr]),
+      }));
+      // 装备详情背景（前后缀品质动画）：资源目录 + 显示效果 + 帧率
+      const resolved = resolveEquipmentDetailBackground(good);
+      const resource = resolved ? detailBackgroundResource(resolved.key) : null;
+      if (resource && resolved) {
+        data.background = { dir: resource.dir, effect: resolved.effect, frameRate: 10 };
+      }
     } else {
-      title = UiHelper.createLabel(
-        "good_detail_title",
-        good.label,
-        Color.WHITE,
-        GOOD_DETAIL.title.fontSize,
-        new Vec2(),
-        new Size(GOOD_DETAIL.title.size.width, GOOD_DETAIL.title.size.height),
-        Label.HorizontalAlign.LEFT,
-        Label.VerticalAlign.TOP,
-      );
-      const titleLabel = title.getComponent(Label)!;
-      titleLabel.enableWrapText = true;
-      titleLabel.lineHeight = GOOD_DETAIL.title.lineHeight;
-      titleLabel.isBold = true;
+      data.titlePlain = good.label;
     }
 
-    contentHeader.addChild(goodImage);
-    contentHeader.addChild(title);
+    // 绑定标记行（#789：真的绑定才占一行；整行文案在 prefab）
+    if (meta && meta.bound === true) data.bound = true;
 
-    // 基础信息行（装备专属：穿戴等级与部位；前后缀变体与基础件同等级，门槛一致）
-    const infoLayout = GOOD_DETAIL.info;
-    const contentInfo = isEquipment(good)
-      ? UiHelper.createLabel(
-          "good_detail_info",
-          getText("label_good_detail_info", { level: good.level, slot: equipmentSlots.get(good.slot)?.label ?? getText("label_good_slot_fallback") }),
-          infoLayout.color,
-          infoLayout.fontSize,
-          new Vec2(),
-          infoLayout.size,
-          Label.HorizontalAlign.LEFT,
-          Label.VerticalAlign.CENTER,
-        )
-      : null;
-
-    // 回收价行（装备专属：背包「一键回收」按它结算，货币为绑定元宝；前后缀变体的价已随倍率缩放）
-    const recycleLayout = GOOD_DETAIL.recycle;
-    const contentRecycle = isEquipment(good)
-      ? UiHelper.createLabel(
-          "good_detail_recycle",
-          getText("label_good_detail_recycle", { price: getRecyclePrice(good) }),
-          recycleLayout.color,
-          recycleLayout.fontSize,
-          new Vec2(),
-          recycleLayout.size,
-          Label.HorizontalAlign.LEFT,
-          Label.VerticalAlign.CENTER,
-        )
-      : null;
-
-    // 标签行（装备专属：显示在名称正下方，与其他物品区分开）
-    const contentTags = isEquipment(good) ? createGoodTagRow(good.tags ?? []) : null;
-
-    // 绑定标记行（#789）：只有**真的绑定**时才占一行 —— 未绑定时不留空位，否则多数掉落物
-    // 的详情弹窗会白白高一截。绑定 = 不允许交易，这条是给玩家看的结论，不是可点的开关。
-    const boundStyle = GOOD_DETAIL.bound;
-    const contentBound =
-      meta && meta.bound === true
-        ? UiHelper.createLabel(
-            "good_detail_bound",
-            getText("label_good_detail_bound"),
-            boundStyle.color,
-            boundStyle.fontSize,
-            new Vec2(),
-            boundStyle.size,
-            Label.HorizontalAlign.LEFT,
-            Label.VerticalAlign.CENTER,
-          )
-        : null;
-
-    // 掉落溯源三行（#789；只有装备会带 from）：谁掉的 / 哪个怪 / 什么时候。
-    // 缺哪项就少一行而不是填「未记录」—— 服务端只记到一半时，空白比假数据诚实。
-    const originRows: Node[] = [];
+    // 掉落溯源（#789：谁掉的 / 哪个怪 / 什么时候；三个标签在 prefab，缺哪项少一行）
     const origin = meta?.from;
     if (origin) {
-      const style = GOOD_DETAIL.origin;
-      const pushOriginRow = (name: string, text: string) => {
-        originRows.push(
-          UiHelper.createLabel(name, text, style.color, style.fontSize, new Vec2(), style.size, Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER),
-        );
+      data.origins = {
+        role: origin.role,
+        monster: origin.monster ? monsterLabelOf(origin.monster) : undefined,
+        time: typeof origin.at === "number" && origin.at > 0 ? formatOriginTime(origin.at) : undefined,
       };
-      if (origin.role) pushOriginRow("good_detail_origin_role", getText("label_good_detail_origin_role", { role: origin.role }));
-      // 怪物 key 翻中文名（怪物表随快照下发；未知 key 直接显示 key，不吞掉这条线索）
-      if (origin.monster) pushOriginRow("good_detail_origin_monster", getText("label_good_detail_origin_monster", { monster: monsterLabelOf(origin.monster) }));
-      if (typeof origin.at === "number" && origin.at > 0) pushOriginRow("good_detail_origin_time", getText("label_good_detail_origin_time", { time: formatOriginTime(origin.at) }));
     }
 
-    // 介绍
-    const descLayout = GOOD_DETAIL.description;
-    const contentDescription = UiHelper.createLabel("content_description", good.description, Color.WHITE, descLayout.fontSize, new Vec2(), descLayout.size);
-    const descLabel = contentDescription.getComponent(Label);
-    descLabel.lineHeight = descLayout.lineHeight;
-    descLabel.enableWrapText = true;
-    descLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
-    descLabel.overflow = Label.Overflow.RESIZE_HEIGHT;
+    data.description = good.description;
 
-    // 属性列表（装备按槽位显示战斗属性）
-    const contentBody = UiHelper.createFlexCol("content_body", 3, new Vec2(), new Size(220, 220));
-    contentBody.getComponent(Layout).resizeMode = Layout.ResizeMode.CONTAINER;
-    if (isEquipment(good)) {
-      (goodShowAttributes.get(good.slot) ?? []).forEach((attr) => {
-        contentBody.addChild(createAttributeLabel(attr, good[attr]));
-      });
-    }
-
-    content.addChild(contentHeader);
-    if (contentInfo) content.addChild(contentInfo);
-    if (contentRecycle) content.addChild(contentRecycle);
-    if (contentBound) content.addChild(contentBound);
-    originRows.forEach((row) => content.addChild(row));
-    if (contentTags) content.addChild(contentTags);
-    content.addChild(contentDescription);
-    content.addChild(contentBody);
     // 对比段（仅背包装备悬停 + 接了对比数据源时出现，模式见上方参数说明）
-    if (compare === "hint") content.addChild(createGoodCompareHintRow());
-    if (compare && compare !== "hint") content.addChild(createGoodCompareSection(good as Equipment, compare));
+    if (compare === "hint") {
+      data.compareHint = true;
+    } else if (isEquipment(good) && compare) {
+      const style = GOOD_DETAIL.compare;
+      const rows: GoodDetailAttributeValue[] = [];
+      const diffs = equipmentAttributeDiffs(goodShowAttributes.get(good.slot) ?? [], good, compare);
+      diffs.forEach(({ key, worn: wornValue, value, delta }) => {
+        const firstDelta = typeof delta === "number" ? delta : delta[0];
+        const color = firstDelta > 0 ? style.gainColor : firstDelta < 0 ? style.lossColor : style.sameColor;
+        rows.push({
+          key: key as GoodDetailAttributeKey,
+          value: getText("label_good_detail_compare_row", {
+            worn: formatAttributeValue(wornValue),
+            value: formatAttributeValue(value),
+            delta: formatSignedAttributeValue(delta),
+          }),
+          color,
+        });
+      });
+      const wornCombat = equipmentCombatValue(compare);
+      const goodCombat = equipmentCombatValue(good as Equipment);
+      const combatDelta = goodCombat - wornCombat;
+      const combatColor = combatDelta > 0 ? style.gainColor : combatDelta < 0 ? style.lossColor : style.sameColor;
+      data.compare = {
+        rows,
+        combat: {
+          // 复用对比行的「旧 → 新（±差）」模板；「战斗力」标签在 prefab
+          value: getText("label_good_detail_compare_row", { worn: wornCombat, value: goodCombat, delta: formatSignedAttributeValue(combatDelta) }),
+          color: combatColor,
+        },
+      };
+    }
+
+    // 实例化 prefab 并按数据填静态槽（Body 不再克隆任何行）
+    const mounted = GoodDetailBody.mount(data);
+    const dialog = mounted.node;
+    const content = dialog.getChildByName("good_detail_content");
+    const background = mounted.background;
+
+    // 装备品质边框：复用背包格同一入口给 prefab 里的静态边框空槽装帧 + 循环播放；
+    // 非装备 / 没配边框时入口自己把节点隐藏（节点已烘进 prefab，编辑器里可选中改位置/尺寸）
+    if (mounted.border) applyEquipmentBorderTo(mounted.border, good);
 
     // 弹窗尺寸跟随内容（#700：Layout 撑的是 content，弹窗自身不再被 Layout 管）
     const dialogTransform = dialog.getComponent(UITransform)!;
-    const contentTransform = content.getComponent(UITransform)!;
+    const contentTransform = content?.getComponent(UITransform);
     const syncDialogSize = () => {
+      if (!contentTransform) return;
       dialogTransform.setContentSize(contentTransform.contentSize);
-      // 背景效果乘在**最终面板宽度**上（内容撑开后才是真实面板），高度按帧比例自适应、
-      // 顶边贴面板顶（帧未量到比例时按铺满过渡，帧加载完成后已按最新比例重设）
-      if (background) applyBackgroundEffect(background.node, background.effect, dialogTransform.contentSize, background.ratio.value);
+      // 背景效果乘在最终面板宽度上（内容撑开后才是真实面板），顶边贴齐；
+      // ratio 传 0 = 帧未量到比例前先按面板高度铺满过渡，帧加载完成后 Body 已按真实比例重设
+      if (background && data.background) applyEffectToBackground(background, dialogTransform.contentSize, data.background.effect, 0);
     };
-    content.on(Node.EventType.SIZE_CHANGED, syncDialogSize);
+    if (content) content.on(Node.EventType.SIZE_CHANGED, syncDialogSize);
     syncDialogSize();
 
-    // 摆放：锚点恒为 0.5/0.5（内容排版交给上面的 Layout，动锚点会让 Layout 按新锚点重排而错位）
+    // 摆放：锚点恒为 0.5/0.5（内容排版交给 Layout，动锚点会让 Layout 按新锚点重排而错位）
     const anchorWorld = anchor.getWorldPosition();
     const layerWorld = LayerManager.UILayer.getWorldPosition();
     const anchorCenter = new Vec2(anchorWorld.x - layerWorld.x, anchorWorld.y - layerWorld.y);
     const anchorSize = anchor.getComponent(UITransform)?.contentSize ?? GOOD_DETAIL.size;
     placeGoodDetailDialog(dialog, anchorCenter, anchorSize);
-    // 自适应高度撑开后按最终尺寸复夹一次（可能来两三帧，每次都按当前尺寸重算，内容稳定后不再变）
+    // 自适应高度撑开后按最终尺寸复夹一次（可能来两三帧，内容稳定后不再变）
     dialog.on(
       Node.EventType.SIZE_CHANGED,
       () => {
@@ -433,6 +377,17 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
       },
     );
     return dialog;
+  }
+
+  /** 背景按最终面板尺寸贴顶缩放（ratio 初始 0 = 铺满过渡，帧加载完成后 Body 已按真实比例重设） */
+  function applyEffectToBackground(node: Node, panel: Size, effect: { scale: number; x: number; y: number }, ratio: number) {
+    const transform = node.getComponent(UITransform);
+    if (!transform) return;
+    transform.setAnchorPoint(0.5, 1);
+    const width = panel.width * effect.scale;
+    const height = ratio > 0 ? width * ratio : panel.height * effect.scale;
+    transform.setContentSize(width, height);
+    node.setPosition(effect.x, panel.height / 2 + effect.y);
   }
 
   /**
@@ -520,70 +475,3 @@ export function placeGoodDetailDialog(dialog: Node, anchorCenter: Vec2, anchorSi
     dialog.setPosition(position.x, position.y, 0);
   }
 
-  /**
-   * 「按住 Ctrl 与身上装备对比」提示行（灰字弱提示：身上有穿戴但没按 Ctrl 时出现在介绍下方）
-   * 让玩家知道有对比能力可按（配置见 item-parts 的 GOOD_DETAIL.compare）
-   */
-export function createGoodCompareHintRow() {
-    const style = GOOD_DETAIL.compare;
-    const row = UiHelper.createLabel("good_detail_compare_hint", getText("label_good_detail_compare_hint"), style.hintColor, style.hintFontSize, new Vec2(), new Size(220, 16), Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER);
-    return row;
-  }
-
-  /**
-   * 「对比 · 身上穿戴」段（悬停背包装备 + 按住左 Ctrl 时出现在属性列表下方）
-   *
-   * 结构：段标题 → 按槽位显示属性逐项「穿戴值 → 候选值（±差）」→ 战斗力对比行。
-   * 差值着色：变强绿 / 变弱红 / 持平灰（配色见 item-parts 的 GOOD_DETAIL.compare）；
-   * 行排版复用 createAttributeLabel（图标 + 属性名 50 + 值区），只改值区文字与颜色。
-   *
-   * @param good 悬停的装备（背包里那件，作为「候选」）
-   * @param worn 身上穿戴的同槽位装备（作为「旧值」；同一件装备由调用方排除，这里不判）
-   */
-export function createGoodCompareSection(good: Equipment, worn: Equipment) {
-    const style = GOOD_DETAIL.compare;
-    const section = UiHelper.createFlexCol("good_detail_compare", 3, new Vec2(), new Size(220, 20));
-    section.getComponent(Layout).resizeMode = Layout.ResizeMode.CONTAINER;
-    // 段标题（金色，与回收价行同调）
-    section.addChild(UiHelper.createLabel("good_detail_compare_title", getText("label_good_detail_compare_title"), style.titleColor, 12, new Vec2(), new Size(220, 18), Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER));
-    // 逐项属性行（顺序与槽位显示属性一致：configs/good.goodShowAttributes）
-    const diffs = equipmentAttributeDiffs(goodShowAttributes.get(good.slot) ?? [], good, worn);
-    diffs.forEach(({ key, worn: wornValue, value, delta }) => {
-      // 装备属性是固定值（区间两端相等），着色看首端差即可；区间不等时首端也是主口径
-      const firstDelta = typeof delta === "number" ? delta : delta[0];
-      const color = firstDelta > 0 ? style.gainColor : firstDelta < 0 ? style.lossColor : style.sameColor;
-      const row = createAttributeLabel(key, value);
-      const valueLabel = row.getChildByName(String(key))?.getComponent(Label);
-      if (valueLabel) {
-        valueLabel.string = getText("label_good_detail_compare_row", {
-          worn: formatAttributeValue(wornValue),
-          value: formatAttributeValue(value),
-          delta: formatSignedAttributeValue(delta),
-        });
-        valueLabel.color = color;
-      }
-      section.addChild(row);
-    });
-    // 战斗力对比行（与「更好装备」提示同一口径：configs/equipments.equipmentCombatValue）
-    const wornCombat = equipmentCombatValue(worn);
-    const goodCombat = equipmentCombatValue(good);
-    const combatDelta = goodCombat - wornCombat;
-    const combatColor = combatDelta > 0 ? style.gainColor : combatDelta < 0 ? style.lossColor : style.sameColor;
-    const combatRow = UiHelper.createFlexRow("good_detail_compare_combat", 10, new Vec2(), new Size(220, 20));
-    combatRow.addChild(createVectorDot("icon", T.gold[3], new Vec2(), new Size(10, 10)));
-    combatRow.addChild(UiHelper.createLabel("combat_label", getText("label_combat"), Color.WHITE, 12, new Vec2(), new Size(50, 20), Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER));
-    combatRow.addChild(
-      UiHelper.createLabel(
-        "combat_value",
-        getText("label_good_detail_compare_combat", { worn: wornCombat, value: goodCombat, delta: formatSignedAttributeValue(combatDelta) }),
-        combatColor,
-        12,
-        new Vec2(),
-        new Size(140, 20),
-        Label.HorizontalAlign.LEFT,
-        Label.VerticalAlign.CENTER,
-      ),
-    );
-    section.addChild(combatRow);
-    return section;
-  }

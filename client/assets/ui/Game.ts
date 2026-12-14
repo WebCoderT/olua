@@ -23,6 +23,7 @@ import DeathDialogBody from "./components/dialogs/DeathDialogBody";
 import SettingsDialogBody from "./components/dialogs/SettingsDialogBody";
 import MapTeleportBody from "./components/dialogs/MapTeleportBody";
 import HoverTipBody from "./components/dialogs/HoverTipBody";
+import GoodDetailBody from "./components/dialogs/GoodDetailBody";
 import ContextMenuBody from "./components/dialogs/ContextMenuBody";
 import ReportDialogBody from "./components/dialogs/ReportDialogBody";
 import SkillListBody from "./components/dialogs/SkillListBody";
@@ -312,6 +313,13 @@ export class Game extends Component {
    */
   @property({ type: Prefab })
   hoverTipDialogPrefab: Prefab | null = null;
+
+  /**
+   * 物品详情弹窗**本体** prefab：矢量底板 + 图标 + 三段标题 + 各信息 / 属性 / 对比 / 溯源行模板。
+   * start 时注入给 GoodDetailBody；createGoodDetailDialog 按数据克隆模板填内容。
+   */
+  @property({ type: Prefab })
+  goodDetailDialogPrefab: Prefab | null = null;
 
   /**
    * 背包物品通用右键菜单**本体** prefab（#2058，设计稿 38 号）：9 项固定骨架 /
@@ -637,6 +645,8 @@ export class Game extends Component {
     SettingsDialogBody.setPrefab(this.settingsDialogPrefab);
     MapTeleportBody.setPrefab(this.mapTeleportDialogPrefab);
     HoverTipBody.setPrefab(this.hoverTipDialogPrefab);
+    // 物品详情弹窗本体（悬停背包 / 商城 / NPC 商店卡共用）：骨架与行模板都在 prefab
+    GoodDetailBody.setPrefab(this.goodDetailDialogPrefab);
     // 背包右键通用菜单本体（#2058）：固定 9 项在 prefab，亮灰按 configs/context-menu 现算
     ContextMenuBody.setPrefab(this.contextMenuPrefab);
     // 整块弹窗两窗（#1586 批 2c）：选线与举报都自己画面板，不走 DialogFrame

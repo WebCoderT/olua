@@ -1746,6 +1746,10 @@
       "__uuid__": "f335cf7c-c73f-411a-87a7-896645810886",
       "__expectedType__": "cc.Prefab"
     },
+    "goodDetailDialogPrefab": {
+      "__uuid__": "e8d1bdc0-0ff9-41ce-bced-f35658d9410d",
+      "__expectedType__": "cc.Prefab"
+    },
     "contextMenuPrefab": {
       "__uuid__": "8e1d4a27-5b39-4e2c-9a17-3c6f0b5e8d42",
       "__expectedType__": "cc.Prefab"

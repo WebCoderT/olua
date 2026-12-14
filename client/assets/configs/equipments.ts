@@ -112,6 +112,32 @@ export function getEquipmentNameParts(equipment: Equipment): EquipmentNameParts 
 }
 
 /**
+ * 从装备名称末尾剥掉职业后缀（`·战士` / `·魔法师` / `·道士`），供详情弹窗把职业单独开一行显示。
+ *
+ * 职业是运营写在装备名里的（服务端变体行的 label，如 `赤焰轻甲戒指·战士`），而 `equipment.occupation`
+ * 是从基础件继承的 `'4'`（全职业），不能当来源，故只能按名称后缀取。全职业装备名不带该后缀 →
+ * 返回 occupation=null，详情里整行隐藏。只给详情弹窗用：商城 / 掉落 / 背包的展示名保持原样。
+ */
+const EQUIPMENT_OCCUPATION_NAME_SUFFIXES = ["魔法师", "战士", "道士"] as const;
+
+export interface EquipmentNameOccupation {
+  /** 去掉职业后缀后的纯名称 */
+  label: string;
+  /** 剥出的职业文字（全职业装备为 null） */
+  occupation: string | null;
+}
+
+export function splitEquipmentNameOccupation(name: string): EquipmentNameOccupation {
+  for (const occupation of EQUIPMENT_OCCUPATION_NAME_SUFFIXES) {
+    const suffix = `·${occupation}`;
+    if (name.endsWith(suffix)) {
+      return { label: name.slice(0, -suffix.length), occupation };
+    }
+  }
+  return { label: name, occupation: null };
+}
+
+/**
  * 按前后缀倍率缩放战斗属性（六项攻防区间、maxHp 与每秒回血逐项相乘后取整）
  *
  * 导出是给配置快照覆写用的（#363）：管理端只改**基础件**（普通的·人级）的属性，
