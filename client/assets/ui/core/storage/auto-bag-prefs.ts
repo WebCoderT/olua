@@ -30,6 +30,8 @@ interface AutoBagPrefsBlob {
   use?: unknown;
   /** 自动回收开关（开启后背包满时回收勾中部位的装备） */
   autoRecycle?: boolean;
+  /** 自动穿戴开关（开启后背包变化就把更好的装备换上） */
+  autoWear?: boolean;
 }
 
 /** 未知形状安全地读成 string[]（只收字符串元素，其余丢弃） */
@@ -116,4 +118,14 @@ export function getAutoRecycle(roleId: string): boolean {
 /** 写自动回收开关 */
 export function setAutoRecycle(roleId: string, enabled: boolean): void {
   writeBlob(roleId, { ...readBlob(roleId), autoRecycle: enabled });
+}
+
+/** 读自动穿戴开关（没有记录 = 关；勾上后背包变化就逐槽位换更好的装备） */
+export function getAutoWear(roleId: string): boolean {
+  return readBlob(roleId).autoWear === true;
+}
+
+/** 写自动穿戴开关（读改写整份 blob，不丢回收 / 使用 / 自动回收勾选） */
+export function setAutoWear(roleId: string, enabled: boolean): void {
+  writeBlob(roleId, { ...readBlob(roleId), autoWear: enabled });
 }

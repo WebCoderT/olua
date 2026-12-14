@@ -77,6 +77,7 @@
   "hud/SmallMap.prefab": 0,
   "lib/Badge.prefab": 0,
   "lib/Card.prefab": 0,
+  "lib/CheckToggle.prefab": 0,
   "lib/Circle.prefab": 0,
   "lib/Divider.prefab": 0,
   "lib/Dot.prefab": 0,

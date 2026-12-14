@@ -1,20 +1,22 @@
 import { findUsableCells, hasRecycleSelection, isBagFull } from "../../../configs/items";
+import { equipmentSlotOrder } from "../../../configs/equipments";
+import type { EQUIPMENT_TYPE } from "../../../types/good";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import BagService from "./bag-service";
 import RoleCache from "./role-cache";
 import * as AutoBagPrefs from "./auto-bag-prefs";
 
 /**
- * 背包自动化服务（#1278）：自动回收 / 自动使用的**触发层**（自动穿戴已随新稿退役）
+ * 背包自动化服务（#1278）：自动使用 / 自动穿戴 / 自动回收的**触发层**
  *
- * 两个能力都是「客户端替玩家按按钮」：判定与执行全部复用既有数据层
+ * 三个能力都是「客户端替玩家按按钮」：判定与执行全部复用既有数据层
  * （回收 = BagService.recycleBySelection → 服务端 sellGoods；
  * 使用 = BagService.useGoodsBatch → 服务端 bagUseBatch（#1304：一次请求用掉能用的全部，
- * 单条接口仍留给手动点击）），
+ * 单条接口仍留给手动点击）；穿戴 = BagService.equipBetterFromBag → 服务端 bag-op equip），
  * 本类只回答「什么时候做、做几次」，不新增任何一条服务端链路。
  *
  * 触发点（唯二）：
- * · 背包变化 → `onBagChanged`（RoleUIManager.refreshBag 汇聚点）：自动使用 + 自动回收扫描；
+ * · 背包变化 → `onBagChanged`（RoleUIManager.refreshBag 汇聚点）：自动使用 + 自动穿戴 + 自动回收扫描；
  * · 拾取被拒（服务端回 `bag_full`）→ `onBagFullRejected`（DropManager）：自动回收 + 重拾。
  *
  * #1289 重做：回收清单改成「部位 × 等级段勾选 + 开关」。#1373 收敛触发时机：
@@ -92,7 +94,7 @@ export default class AutoBagService {
     } while (AutoBagService.pending);
   }
 
-  /** 一轮自动使用 + 自动回收 */
+  /** 一轮自动使用 + 自动穿戴 + 自动回收 */
   private static async runOnce(): Promise<void> {
     const role = RoleCache.findOnlineRole();
     if (!role) return;
@@ -112,6 +114,16 @@ export default class AutoBagService {
       if (targets.length > 0) {
         const result = await BagService.useGoodsBatch(targets);
         if (result && result.used > 0) GameUiHelper.createTip("auto_use_scan_tip", { count: result.used });
+      }
+    }
+    // ── 自动穿戴：勾上后逐槽位换背包里「更好的」装备（findBetterEquipmentInBag 口径；
+    //    空槽时任何可穿件都算提升）。判定与换装都走 BagService / 服务端，quiet 防等级、
+    //    职业不够这类拒绝刷屏。换装会改背包并再走回 refreshBag → pending 闸让下一轮
+    //    继续扫，直到所有槽位都没有更好的装备为止 ──
+    if (AutoBagPrefs.getAutoWear(role.id)) {
+      const slots = Array.from(equipmentSlotOrder.keys()) as EQUIPMENT_TYPE[];
+      for (const slot of slots) {
+        await BagService.equipBetterFromBag(slot, { quiet: true });
       }
     }
     // ── 自动回收：开关开着且**背包已满**才扫（#1373 回到 #1278 口径：「满时一次性回收」——

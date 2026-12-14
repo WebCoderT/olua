@@ -1,4 +1,4 @@
-import {instantiate, Label, Node, Size, Vec2} from "cc";
+import {instantiate, Label, Node, Size} from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import ToneButton from "../common/ToneButton";
@@ -19,11 +19,10 @@ import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 /**
  * 弹窗骨架与运行时几何（原 configs/layout/dialogs/economy.ts 的 autoRecycleDialogLayout，#1871 内联）
  *
- * 静态件（说明行 / 清单滚动区 / 一键回收键）已全部烘进 `AutoRecycleDialog.prefab`
- * （几何真相在 gen-grid-dialog-prefabs.cjs 的快照常量），这里只剩三类运行时值：
+ * 静态件（说明行 / 清单滚动区 / 一键回收键 / 底部两枚开关）全部烘进 `AutoRecycleDialog.prefab`，
+ * 这里只剩两类运行时值：
  * - openFrame 外壳三样 + 两步确认超时（行为数值）；
- * - 清单几何：部位勾选行由 `CheckRow` 运行时生成（一行三列），宽 / 行高照旧；
- * - 底部「自动回收」开关：运行时 CheckRow（不进 prefab），几何也在这里。
+ * - 清单几何：部位勾选行由 `CheckRow` 运行时生成（一行三列），宽 / 行高照旧。
  */
 const AUTO_RECYCLE_FRAME = {
   name: "auto_recycle_dialog",
@@ -31,8 +30,6 @@ const AUTO_RECYCLE_FRAME = {
   size: new Size(520, 460),
   /** 部位勾选清单（内容宽 = width − padding×2；一行三列，勾选即回收该部位全部等级；滚动区四边留 padding 防首行贴裁剪线） */
   list: { width: 478, padding: 3, columns: 3, columnGap: 6, rowHeight: 26, fontSize: T.fontSize.f12, color: T.text[1] },
-  /** 「自动回收」开关：开启后背包满时一次性回收勾选的装备（按钮在左、开关在右） */
-  toggle: { name: "auto_recycle_toggle_row", position: new Vec2(120, -207), width: 140, height: 36, fontSize: T.fontSize.f12, color: T.text[1] },
   /** 「一键回收」两步确认超时（毫秒） */
   confirmTimeout: 3000,
 };
@@ -46,10 +43,11 @@ const AUTO_RECYCLE_FRAME = {
  * · **只有装备**：药品 / 升级卷轴等非装备物品不进清单 —— 不能勾选不该回收的东西；
  * · 没有装备数据的部位不出现（勾了也没东西可回收，列出来只会让人困惑）。
  *
- * 底部一排两个控件：
+ * 底部一排三个控件：
  * · 「一键回收」按当前勾选立即执行（两步确认 —— 回收不可撤销）；
  * · 「自动回收」开关（#1289）：开启后 AutoBagService 在**背包满时**一次性回收符合勾选的装备
- *   （#1373 收敛：不再背包每变一次就扫——挂机时每次拾取都发回收请求；偏好落盘 auto-bag-prefs，按角色分键）。
+ *   （#1373 收敛：不再背包每变一次就扫——挂机时每次拾取都发回收请求；偏好落盘 auto-bag-prefs，按角色分键）；
+ * · 「自动穿戴」开关：勾上后背包变化就由 AutoBagService 逐槽位换上更好的装备（同样按角色分键存本机）。
  */
 export default class AutoRecycleDialog extends BaseDialog {
   /** 部位勾选行的节点名前缀（`<PREFIX><slot>`，读当前勾选用；部位 key 不含下划线） */
@@ -90,27 +88,17 @@ export default class AutoRecycleDialog extends BaseDialog {
       // 按钮自带鼠标通道拦穿透（ToneButton.onTap）
       this.view.recycleButton?.onTap(() => this.onRecycleClick(), this);
       this.recycleTone = this.view.recycleButton;
+      // 底部两枚开关的样式与文案都在 prefab，这里只回填偏好态并接数据回调
+      this.view.autoRecycleToggle?.setChecked(AutoBagPrefs.getAutoRecycle(role.id));
+      this.view.autoRecycleToggle?.onToggleChange((checked) => AutoBagPrefs.setAutoRecycle(role.id, checked), this);
+      this.view.autoWearToggle?.setChecked(AutoBagPrefs.getAutoWear(role.id));
+      this.view.autoWearToggle?.onToggleChange((checked) => AutoBagPrefs.setAutoWear(role.id, checked), this);
     } else {
       throw new Error("[auto-recycle] AutoRecycleDialog.prefab not injected: Game.scene autoRecycleDialogPrefab unbound (#1857 fail fast)");
     }
     if (!content) return;
     this.listContent = content;
     this.buildList(content, role.id, selection);
-    // 底部「自动回收」开关（运行时 CheckRow：自带勾选态与点击切换，不进 prefab）
-    const toggleRow = new CheckRow(
-      AUTO_RECYCLE_FRAME.toggle.name,
-      getText("label_bag_auto_recycle"),
-      AutoBagPrefs.getAutoRecycle(role.id),
-      {
-        width: AUTO_RECYCLE_FRAME.toggle.width,
-        height: AUTO_RECYCLE_FRAME.toggle.height,
-        fontSize: AUTO_RECYCLE_FRAME.toggle.fontSize,
-        color: AUTO_RECYCLE_FRAME.toggle.color,
-      },
-      (checked) => AutoBagPrefs.setAutoRecycle(role.id, checked),
-    );
-    toggleRow.setPosition(AUTO_RECYCLE_FRAME.toggle.position.x, AUTO_RECYCLE_FRAME.toggle.position.y, 0);
-    dialog.addChild(toggleRow);
   }
 
   /**
