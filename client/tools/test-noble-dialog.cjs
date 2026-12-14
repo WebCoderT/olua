@@ -40,7 +40,13 @@ const compressUuid = (uuid) => {
 const PREFAB = "assets/ui/prefabs/dialogs/NobleDialog.prefab";
 const objs = flattenText(read(PREFAB));
 const nodes = objs.filter((o) => o && o.__type__ === "cc.Node");
-const byName = (n) => nodes.find((x) => x._name === n);
+// 嵌套实例（GlassPanel / ToneButton）的 _name 在 CCPropertyOverrideInfo 里，flattenText 只展开 TextLabel，
+// 契约节点断言要在**原始数组**里同时认节点 _name 与 override _name，否则非文字实例永远找不到（基线漏检）
+const rawObjs = JSON.parse(read(PREFAB));
+const overrideNames = new Set(
+  rawObjs.filter((o) => o && o.propertyPath && o.propertyPath[0] === "_name").map((o) => o.value),
+);
+const byName = (n) => nodes.find((x) => x._name === n) || (overrideNames.has(n) ? { _name: n } : null);
 const root = byName("NobleDialog");
 check("根节点存在且无父", !!root && !root._parent);
 check("根节点是数组第一个 cc.Node", nodes[0] === root);
@@ -151,6 +157,12 @@ for (const key of usedKeys) check(`getText("${key}") 在 texts.ts 有定义`, te
 check("反证：契约节点名写错拿不到", !byName("noble_name_typo"));
 check("反证：错 uuid 不在场景", !scene.includes("00000000-0000-0000-0000-000000000000"));
 check("反证：把 data 指错节点会失败", objs[0].data.__id__ !== 999);
+
+// noble_hint 已移除（节点 / 契约 / 逻辑 / 文案全清，防编辑器回写重新引入）
+const rawPrefab = read(PREFAB);
+check("noble_hint 节点已从 prefab 删除", !JSON.parse(rawPrefab).some((o) => o && o._name === "noble_hint") && !rawPrefab.includes("noble_hint"));
+check("NobleBody 不再声明 hintNode 契约与 @property", !/hintNode|hintLabel|noble_hint/.test(bodySrc));
+check("NobleDialog 不再写 hint 文案", !/hintLabel|noble_dialog_hint/.test(dialogSrc));
 
 // ——— E. 实时刷新（#1972）：弹窗挂进 updateRoleData 的观察者通道，销毁即退订 ———
 const roleUiSrc = read("assets/ui/core/RoleUIManager.ts");

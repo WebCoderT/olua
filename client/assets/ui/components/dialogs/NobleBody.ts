@@ -42,8 +42,6 @@ export const nobleDialogPrefab = {
     /** 右栏底部两行 kv 数值（TextLabel 实例） */
     thresholdValue: "noble_threshold_value",
     rechargeValue: "noble_recharge_value",
-    /** 右栏规则说明（TextLabel 实例） */
-    hintNode: "noble_hint",
     /** 底部「前往商城」按钮（ToneButton 实例） */
     mallButton: "noble_mall_button",
   },
@@ -74,7 +72,6 @@ export default class NobleBody extends Component {
   @property({ type: Node }) public effectSlot: Node | null = null;
   @property({ type: Node }) public thresholdValueNode: Node | null = null;
   @property({ type: Node }) public rechargeValueNode: Node | null = null;
-  @property({ type: Node }) public hintNode: Node | null = null;
   @property({ type: Node }) public mallButtonNode: Node | null = null;
 
   public get nameLabel(): Label | null { return this.nameNode?.getComponent(Label) ?? null; }
@@ -83,7 +80,6 @@ export default class NobleBody extends Component {
   public get discountLabel(): Label | null { return this.discountValueNode?.getComponent(Label) ?? null; }
   public get thresholdLabel(): Label | null { return this.thresholdValueNode?.getComponent(Label) ?? null; }
   public get rechargeLabel(): Label | null { return this.rechargeValueNode?.getComponent(Label) ?? null; }
-  public get hintLabel(): Label | null { return this.hintNode?.getComponent(Label) ?? null; }
   public get progressView(): NobleProgressView | null { return this.progressBarNode?.getComponent(NobleProgressView) ?? null; }
   public get mallButton(): ToneButton | null { return this.mallButtonNode?.getComponent(ToneButton) ?? null; }
 
@@ -98,7 +94,7 @@ export default class NobleBody extends Component {
       this.list && this.content && this.center && this.badgeSlot &&
       this.nameLabel && this.descLabel && this.progressLabel && this.progressView &&
       this.discountLabel && this.statusSlot && this.titleSlot && this.effectSlot &&
-      this.thresholdLabel && this.rechargeLabel && this.hintLabel && this.mallButton
+      this.thresholdLabel && this.rechargeLabel && this.mallButton
     );
   }
 }

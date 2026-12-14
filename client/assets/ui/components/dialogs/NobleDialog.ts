@@ -29,7 +29,7 @@ const EFFECT_PREVIEW_FPS = 12;
  * 贵族等级弹窗（#1951 设计稿 34）
  *
  * 纯展示三栏窗：左列全部档位（门槛 + 选中态），中栏徽记 + 档名 + 描述 + 充值进度，
- * 右栏四项特权（商城折扣 / 专属状态 / 专属称号 / 专属特效）+ 门槛 / 累计 kv + 规则说明，
+ * 右栏四项特权（商城折扣 / 专属状态 / 专属称号 / 专属特效）+ 门槛 / 累计 kv，
  * 底部「前往商城」。额度 0（没到最低档）走空态文案。
  *
  * 数据来源分两层，别混：
@@ -238,7 +238,7 @@ export default class NobleDialog {
     return getText("noble_progress_none", { value: progress.value });
   }
 
-  /** 右栏四项特权 + 门槛/累计 kv + 规则说明 */
+  /** 右栏四项特权 + 门槛/累计 kv */
   private renderPrivileges(view: NobleBody, tier: NobleTierConfig | null, value: number) {
     // 折扣展示由数字现算（#1957：数字唯一真相在库，「9 折」不再是第二份文案）
     if (view.discountLabel) {
@@ -251,7 +251,6 @@ export default class NobleDialog {
       view.thresholdLabel.string = `${tier ? tier.threshold : nobleTiers[0]?.threshold ?? 0} 元`;
     }
     if (view.rechargeLabel) view.rechargeLabel.string = `${value} 元`;
-    if (view.hintLabel) view.hintLabel.string = tier ? getText("noble_dialog_hint") : getText("noble_dialog_hint_empty");
   }
 
   /** 专属状态：取该档第一个挂的真实 status，物品格 + 悬停详情 */

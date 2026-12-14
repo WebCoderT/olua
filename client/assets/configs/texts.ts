@@ -632,12 +632,10 @@ export const uiTexts = {
   noble_dialog_title_tip: "达到档位自动进收藏；属性需在称号总览里激活（一次只能激活一个）",
   noble_dialog_effect_tag: "特效 · 自动生效",
   noble_dialog_effect_tip: "达到档位自动常驻播放，无需佩戴",
-  /** 右栏底部 kv 与规则说明 */
+  /** 右栏底部 kv */
   noble_dialog_tier_threshold: "本档门槛",
   noble_dialog_recharge_total: "累计充值额度",
   noble_dialog_min_threshold: "最低档门槛",
-  noble_dialog_hint: "只激活最高档这一份特权，低档不叠加；额度按元累计，与绑定元宝分开记",
-  noble_dialog_hint_empty: "成为贵族后特权整档自动生效，无需手动领取",
   /** 底部「前往商城」按钮 */
   noble_dialog_go_mall: "前往商城",
   /** HUD 头像旁的「N 转」小标（0 转时不显示） */
