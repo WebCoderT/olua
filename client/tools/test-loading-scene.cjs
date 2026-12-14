@@ -152,6 +152,10 @@ try {
   check("view 有 setProgress 数据接口", /public\s+setProgress\s*\(/.test(viewTs));
   check("view 读 loadingLayout（不写死样式）", /loadingLayout/.test(viewTs));
   for (const key of VIEW_FIELDS) check(`view 声明 @property ${key}`, viewTs.includes(key));
+  // #2144：Cocos clockwise 弧要求 endAngle-startAngle <= 0，递增终点角会画补弧（低百分比满圈、高百分比空白）
+  check("view 顺时针弧终点角用递减写法", /-\s*Math\.PI\s*\/\s*2\s*-\s*Math\.PI\s*\*\s*2\s*\*\s*r/.test(viewTs));
+  check("view 没有递增终点角的补弧写法", !/-\s*Math\.PI\s*\/\s*2\s*\+\s*\(Math\.PI\s*\*\s*2/.test(viewTs));
+  check("view paintRing 用 progressArcEndAngle 作为终点角", /g\.arc\([^;]*progressArcEndAngle\(ratio\)[^;]*false\)/.test(viewTs));
 
   console.log("== D. 反证 ==");
   const tampered = JSON.parse(JSON.stringify(sceneObjs.map((o) => (o ? { ...o } : o))));

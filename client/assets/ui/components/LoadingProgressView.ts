@@ -90,7 +90,7 @@ export default class LoadingProgressView extends Component {
     if (ratio <= 0) return;
     g.lineWidth = ring.barWidth;
     g.strokeColor = ring.barColor;
-    g.arc(0, 0, ring.radius, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.min(1, ratio / 100)), false);
+    g.arc(0, 0, ring.radius, -Math.PI / 2, progressArcEndAngle(ratio), false);
     g.stroke();
   }
 
@@ -128,6 +128,19 @@ export default class LoadingProgressView extends Component {
       label.color = indexColor(bar, index, nowIndex);
     });
   }
+}
+
+/**
+ * 进度弧终点角（顺时针，12 点起）。
+ *
+ * Cocos 3.8.7 的 `Graphics.arc` 在 `counterclockwise=false` 时会把正的 `endAngle - startAngle`
+ * 强制减去 2π 画补弧（见 `cocos/2d/assembler/graphics/helper.ts`）——传递增终点角会得到
+ * `2π*(1-ratio)`：低百分比接近满圈、接近 100% 反而趋近于零。终点角必须递减，
+ * 才是「百分比越高、金弧越长」。
+ */
+export function progressArcEndAngle(ratio: number): number {
+  const r = Math.max(0, Math.min(100, ratio)) / 100;
+  return -Math.PI / 2 - Math.PI * 2 * r;
 }
 
 /** 三态色：已完成 / 进行中 / 未开始（数据驱动，值来自 loadingLayout.bar） */
