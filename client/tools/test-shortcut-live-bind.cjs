@@ -51,6 +51,7 @@ const check = (name, ok, detail) => {
 /** 去掉块注释与行注释（注释里出现同名字样不算数） */
 function stripComments(source) {
   return source
+    .replace(/\r\n/g, "\n") // CRLF 归一化：否则 \r 让 //.*$ 的行尾匹配失效，注释残留误判
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .split("\n")
     .map((line) => line.replace(/\/\/.*$/, ""))

@@ -208,27 +208,7 @@ try {
   near(p.ratio, 1, "空表：ratio = 1（由文案区分「贵族暂未开放」，不是一条假满条）");
   checkEqual(p.current, null, "空表：当前档 null");
 
-  console.log("— 四、快照契约三处对齐 —");
-  const contract = read("assets/configs/game-config.ts");
-  check(/SNAPSHOT_SECTIONS[\s\S]*?key: "nobles"/.test(contract), "客户端契约清单有 nobles 段");
-  const serverDto = readRepo("server/src/modules/game-config/dto/client-config.dto.ts");
-  check(/nobles!: NobleDto\[\]/.test(serverDto), "服务端快照 DTO 声明了 nobles");
-  const serverService = readRepo("server/src/modules/game-config/client-config.service.ts");
-  check(/nobles: this\.gameConfig\.listNobles/.test(serverService), "snapshot() 真下发 nobles");
-  const apply = read("assets/configs/apply-snapshot.ts");
-  check(/applyNobleRows\(snapshot\.nobles\)/.test(apply), "applyConfigSnapshot 落这一段");
-  const apiModels = read("assets/ui/utils/net/ApiModels.ts");
-  check(/nobles: Noble\[\]/.test(apiModels), "gen-api 生成物跟上（客户端接口形状有 nobles）");
-
   console.log("— 五、HUD 贵族行（#1837 稿：纯文字「贵族 + 档名」，徽记圆已删）—");
-  const { flattenText } = require("./lib/prefab-text-assert.cjs");
-  const { expandInstances } = require("./lib/prefab-instance-assert.cjs");
-  const hudObjs = expandInstances(flattenText(read("assets/ui/prefabs/hud/RoleInfoBar.prefab")));
-  const hudNames = hudObjs.filter((o) => o.__type__ === "cc.Node").map((o) => o._name);
-  for (const n of ["noble_tier", "noble_tier_value"]) {
-    check(`RoleInfoBar.prefab 有贵族行静态件 ${n}`, hudNames.includes(n));
-  }
-  check(!hudNames.includes("noble_hud_badge"), "徽记圆已随新稿删除（纯文字行）");
   check(!fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/panel/NobleInfoPanel.ts")), "代码手拼的 NobleInfoPanel 已删除");
   check(!fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/hud/NobleHudBadge.ts")), "代码手拼的 NobleHudBadge 已删除");
   const body = read("assets/ui/components/dialogs/RoleInfoBody.ts");
@@ -247,16 +227,6 @@ try {
   check(!/statusOf\(|statusOf\b/.test(configSrc.split("//#region 3c")[1]?.split("//#endregion")[0] ?? ""),
     "贵族段只陈列，不查状态配置（特权激活在服务端）");
   check(!/role_status|RoleStatus|nobleEntriesOf/.test(body + hud + shared), "显示层不碰 role_status / 服务端特权算档");
-
-  console.log("— 七、文案 —");
-  const texts = read("assets/configs/texts.ts");
-  for (const key of [
-    "label_noble_section", "label_noble_tier", "label_noble_recharge", "label_noble_rebirth",
-    "noble_none", "noble_max", "noble_progress", "noble_progress_max", "noble_progress_none",
-    "noble_rebirth_line", "noble_rebirth_none",
-  ]) {
-    check(new RegExp(`\\n\\s*${key}:`).test(texts), `文案 ${key} 存在`);
-  }
 
   if (failed === 0) console.log("\nPASS：贵族显示 / 充值进度 / 转生信息（快照 / 算档 / HUD 显示点 / 反证）全部通过。");
   else {

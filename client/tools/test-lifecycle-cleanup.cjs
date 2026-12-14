@@ -93,9 +93,10 @@ try {
   const brokenGame = game.replace("    MonsterManager.reset();\n    DropManager.reset();\n", "");
   check("反证：删掉 onDestroy 的 reset 后判定必须红", brokenGame !== game && !gameOk(brokenGame));
   const mail = read("assets/ui/core/MailStore.ts");
-  const brokenMail = mail.replace("    this.listeners = [];\n  }\n\n  /** 订阅变化", "    this.emit();\n  }\n\n  /** 订阅变化");
+  // 源码有 CRLF/LF 两种换行，反证用正则替换避开行尾差异
+  const brokenMail = mail.replace(/(\s*)this\.listeners = \[\];(\s*\}\s*\/\*\* 订阅变化)/, "$1this.emit();$2");
   check("反证：MailStore 清仓改回 emit 后判定必须红", brokenMail !== mail && !storeOk(brokenMail, "static clear(): void {"));
-  const brokenCache = cache.replace("    if (this.migratedRoles.has(role)) return;\n", "");
+  const brokenCache = cache.replace(/\s*if \(this\.migratedRoles\.has\(role\)\) return;/, "");
   check("反证：删掉幂等短路后判定必须红", brokenCache !== cache && !cacheOk(brokenCache));
 } catch (e) {
   failures += 1;

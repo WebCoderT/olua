@@ -83,7 +83,11 @@ function methodBody(src, signature) {
     !!leave && !/this\.confirm\(/.test(leave),
     "退出队被加了确认框（与稿不符）",
   );
-  check("确认框统一收口（closeConfirm 存在，关窗时调用）", /private closeConfirm\(\)/.test(src) && /reset\(\) \{\n\s*\/\/[^\n]*\n\s*this\.closeConfirm\(\)/.test(src));
+  const resetBody = methodBody(src, "protected reset()");
+  check(
+    "确认框统一收口（closeConfirm 存在，关窗时调用）",
+    /private closeConfirm\(\)/.test(src) && !!resetBody && /this\.closeConfirm\(\)/.test(resetBody),
+  );
 }
 
 //#region 帮会：退出不是解散，解散必须确认（既有实现，防回退）

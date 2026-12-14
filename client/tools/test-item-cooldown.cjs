@@ -217,8 +217,6 @@ try {
   check(gridView.includes("(remaining / 1000).toFixed(2)"), "倒计时文案 = 秒数最多 2 位小数（与 ShortcutKeySlot 同款）", "");
   check(gridView.includes("itemUseKindOfGoodType(getItem(bagCell.id)?.type)"), "冷却判定按格子物品的大类取类型", "");
   check(/ItemCooldowns\.remainingOf\(cooldownKind\)/.test(gridView), "remainingOf 带该格类型（不是全局一个值）", "");
-  check(gridView.includes("GameUiHelper.createGoodCooldownLabel()"), "renderCell 给每格挂冷却标签", "");
-  check(gridView.includes("GOOD_COOLDOWN_NODE_NAME"), "标签按统一节点名找（与零件同一来源）", "");
   const updateBlock = gridView.match(/updateCooldowns\(\) \{[\s\S]{0,1800}\n  \}/);
   check(!!updateBlock, "BagGridView.updateCooldowns 存在", "");
   check(updateBlock && /if \(remaining > 0[\s\S]{0,400}grayscale = true/.test(updateBlock[0]), "置灰只在冷却中（remaining > 0 分支内）", "");

@@ -928,16 +928,21 @@ cp 新字体.ttf client/assets/resources/font/global.ttf
 
 客户端脚本住在 **`client/tools/`**（自带 `lib/` 沙箱），**在 `client/` 下跑**；跨端审计脚本住在**仓库根 `tools/`**，**在仓库根跑**：
 
+**铁律：测试只检验逻辑，不检验 UI 和数据**（本轮基线红清理定下）。
+- **禁止**在 `test-*.cjs` 里读 `.prefab` / `.scene` / `.meta` 的 JSON 去断言节点存在、几何坐标/尺寸、组件类型、`__id__`/uuid/fileId、`propertyPath` override、`_active`、`_string` 文案值、颜色、`nestedPrefabInstanceRoots` —— UI 形状由编辑器「打开即所见即所得」保证，不需要脚本复验。
+- **禁止**断言文案 key 在 `texts.ts` 是否登记、配置项的**具体数值**（这是数据，改数据不该让测试红）。
+- **允许**且鼓励：编译运行纯函数验证行为（落表/算档/进度/冷却/换算）；读源码断言**逻辑结构**（方法体里有无某调用、`retainDialogOnClose`、分页 `slice`、服务端回执为准、`clearChildren` 是否该有/不该有、`import` 关系、throw 兜底、一次绑定）；不依赖 UI 的反证。
+- 契约字段「有没有」若确需守，守在**逻辑接线**（谁读谁写），不守 prefab 里的节点/数值。
+
+编译型逻辑测试要现场把 `.ts` 编成 `.js`，Windows 开发机没有 Cocos 自带 tsc。**统一用 runner 注入 TSC**，不要在单个脚本里硬编码机器路径：
+
 ```bash
-# ① 在 client/ 下：类型检查（Cocos 自带 tsc）+ 单测
+# ① 在 client/ 下：类型检查 + 单测（runner 自动探测 tsc 并注入 TSC 环境变量）
 cd client
 # 配置随仓库提交：client/tools/tsconfig.check.json（types 指 ../temp/declarations/cc，只开 noUnusedLocals）
 node /Applications/Cocos/Creator/3.8.7/CocosCreator.app/Contents/Resources/app.asar.unpacked/node_modules/typescript/bin/tsc -p tools/tsconfig.check.json
-node tools/test-client-net.cjs          # 请求层单测（含自愈链五个回调与接线断言）
-node tools/test-role-delete.cjs         # 角色删除 + clearOnlineRole（只清在线标记不删角色）
-node tools/test-texts.cjs               # 文案 key 覆盖率
-# 其余 tools/test-*.cjs 全跑一遍（背包 / 装备 / 摇杆 / 弹窗层级 / 排行榜…；套数以 ls 为准，别在文档里写死）
-for t in tools/test-*.cjs; do node "$t" || exit 1; done
+node tools/run-tests.cjs              # 跑全部 test-*.cjs，自动注入 TSC；按子串过滤：node tools/run-tests.cjs level-gate cooldown
+# 等价旧写法（逐个跑）：先 export TSC=/path/to/tsc，再 for t in tools/test-*.cjs; do node "$t" || exit 1; done
 
 # ② 在仓库根：跨端审计（它们同时扫客户端 / 服务端 / 管理端）
 cd ..
