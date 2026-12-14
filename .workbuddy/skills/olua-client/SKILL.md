@@ -9,6 +9,18 @@ agent_created: true
 Cocos 工程在 **`client/`**（用它打开这个目录；资源在 `client/assets/`），没有 npm 脚本；用 Cocos Creator 3.8.7 打开 `client/` 运行。
 `server/`（NestJS）与 `admin/`（React）是另外两个**平级**子工程；仓库根只放总 README / FAQ、跨端 `tools/` 与官网等。
 
+## 零、最高优先级硬规则（用户硬口径，#2142 复核）
+
+> **TS 文件只允许编写逻辑和数据等，不允许参与 UI 样式更改绘制。**（用户原话）
+>
+> 这是凌驾于本技能其它所有条款之上的第一规则。`client/assets/**/*.ts` 里**不得**出现任何改变 UI 定义/外观的代码：
+> `new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)` / `setContentSize` / `setPosition` / `setScale` / `setAnchor` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =` / `fillColor` / `Graphics.roundRect|rect|circle|arc` / 非 prefab 模板的 `instantiate`。
+> 一切常驻 UI 必须是场景 / prefab 里的**静态节点**，TS 只做四件事：写文本（`label.string`）、切状态（`node.active` / `setSelected` 这类数据接口）、播动画/换帧、绑事件。调用组件接口传业务数据，不传几何/颜色。
+>
+> 这条规则覆盖**所有场景**：`Game` / `Login` / `RoleSelector` / `Loading` 一视同仁，不再有「过渡场景可以代码拼」的例外（#2142 起 Loading 也静态化）。场景级 UI 直接建进 `*.scene`（打开即所见即所得）；可复用件拆 `ui/prefabs/lib/*`，用 `@property({type: Node})` 引用需操作数据的节点，实例内部组件按节点 `getComponent` 现取。
+> 随数据连续变化的绘制（进度弧 / 血条 / 齿轮）走带绘制的组件载体（LIB_DRAWERS 白名单），TS 只调数据接口（如 `setRatio`），**不许**在 TS 里 clear + 重画 Graphics。
+> 白名单与守点见下文「五之十 A / 五之十一」与 `node tools/audit-ui-prefab-only.cjs`。
+
 ## 一、三条必须记住的边界
 
 1. **本地 `roles` 只是缓存，服务端才是权威。** 进游戏必须从服务端拿完整数据，拿不到**不进场景**；同时写入必须经过服务端。
