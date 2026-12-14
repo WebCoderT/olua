@@ -906,18 +906,18 @@ export class Game extends Component {
     // 网络诊断层（#767）：默认关 —— 关着时 mount 是空操作（不建节点）；开着才挂左上角的诊断文本
     NetDiagnostics.mount(LayerManager.UILayer);
     // 预加载：地图信息 → 地图内 NPC/怪物帧动画 → 当前角色穿戴的帧动画（见 core/PreloadManager）
-    // 走 Loading 过渡场景进来时资源已就绪，这里直接命中缓存立即返回；
-    // 直接从 Game 场景启动（编辑器里单独跑 Game）时在此补齐，避免进图后逐个节点异步加载帧动画造成卡顿
-    // 资源路径与帧动画来源都按地图 id 走（#672：NPC / 刷怪区从服务端快照取，不读 TMX）
-    if (role) {
-      await PreloadManager.preloadGame(role.onMap, role).catch((error) =>
-        console.error("资源预加载失败：", error),
-      );
-    }
-    // 预加载是异步的，期间场景可能已被切换/销毁（组件失效）——此时不再创建任何节点
-    if (!isValid(this)) return;
+    // **不在这里 await 完整预加载**（#黑屏 A 方案）：先起任务，接着立刻建图 ——
+    // GameMap 与预加载共用地图资源的那一份 Promise，TMX 一到就同步挂图，
+    // 不再等后面几十个帧动画目录；那段时间差正是「HUD 已显示但画面黑一下」的空窗。
+    // 走 Loading 过渡场景进来时地图资源已在缓存，GameMap 在构造器中同步挂图。
+    const preloading = role
+      ? PreloadManager.preloadGame(role.onMap, role).catch((error) => console.error("资源预加载失败：", error))
+      : Promise.resolve();
     // 创建地图与主角（互不直接依赖，怪物由地图侧的刷怪区域一次性生成）
     this.gameMap = new GameMap();
+    await preloading;
+    // 预加载是异步的，期间场景可能已被切换/销毁（组件失效）——此时不再创建其它节点
+    if (!isValid(this)) return;
     this.roleDisplay = new RoleDisplay(role);
     // 复活点定位：每次进入地图（含大陆传送）都在该地图 npc 对象组的 revive 点位出生
     // 地图是异步加载的、主角在其后创建，故以回调注册，地图先就绪时会立刻回调一次

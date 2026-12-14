@@ -43,6 +43,40 @@ export type PreloadProgress = (ratio: number, tip: string) => void;
  */
 export default class PreloadManager {
   /**
+   * 地图资源缓存（#黑屏 A 方案）：Loading 阶段加载过的 TMX 直接交给 GameMap 同步挂图 ——
+   * 进图首帧就有地面，不再多等一个 await（HUD 已显示但地图还没铺上 = 那一下黑屏）。
+   */
+  private static readonly mapAssets = new Map<string, TiledMapAsset>();
+  /** 同图首加载期间的请求去重：并发调用共享同一个 Promise，不重复发 resources.load */
+  private static readonly mapLoadings = new Map<string, Promise<TiledMapAsset>>();
+
+  /** 取已加载的地图资源；没加载过返回 null，调用方走 loadMapAsset */
+  static cachedMapAsset(mapId: string): TiledMapAsset | null {
+    return this.mapAssets.get(mapId) ?? null;
+  }
+
+  /** 地图资源唯一加载口：路径由快照 src 决定（#1401），命中缓存或在途请求直接复用 */
+  static loadMapAsset(mapId: string): Promise<TiledMapAsset> {
+    const cached = this.mapAssets.get(mapId);
+    if (cached) return Promise.resolve(cached);
+    const pending = this.mapLoadings.get(mapId);
+    if (pending) return pending;
+    const loading = loadResourceAsync<TiledMapAsset>(mapSrcOf(mapId), TiledMapAsset).then(
+      (asset) => {
+        this.mapAssets.set(mapId, asset);
+        this.mapLoadings.delete(mapId);
+        return asset;
+      },
+      (error) => {
+        this.mapLoadings.delete(mapId);
+        throw error;
+      },
+    );
+    this.mapLoadings.set(mapId, loading);
+    return loading;
+  }
+
+  /**
    * 预加载进入游戏场景所需的全部资源
    * @param mapId 当前所在地图的 id（资源路径由 `mapSrcOf` 读快照 src；帧动画按快照里的点位取）
    * @param role 当前在线角色（取其穿戴的衣服/武器外观；无角色时只加载地图部分）
@@ -56,8 +90,9 @@ export default class PreloadManager {
     // 换来的是进图等待时间直接少掉 40+ 个目录的加载（首进 Game 明显变快）
     void this.preloadBorders();
     void this.preloadDetailBackgrounds();
-    // 地图资源本身（tmx + 图集）仍然要等它到位：进图第一帧就该有地面
-    await this.timed("地图信息", startedAt, () => loadResourceAsync<TiledMapAsset>(mapSrcOf(mapId), TiledMapAsset));
+    // 地图资源本身（tmx + 图集）仍然要等它到位：进图第一帧就该有地面。
+    // 走统一加载口：结果缓存下来给 GameMap 同步挂图，且与 GameMap 的并发调用共享同一个 Promise。
+    await this.timed("地图信息", startedAt, () => this.loadMapAsset(mapId));
     // 装备光柱帧序列：掉落物落场光柱就要在（进图即可能拾取），保留在关键路径；只有 5 个目录、很小
     const lightsStartedAt = Date.now();
     await this.preloadLights();

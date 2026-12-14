@@ -1,5 +1,6 @@
-import { Node, TiledMap, TiledMapAsset, UITransform, Vec3 } from "cc";
+import { isValid, Node, TiledMap, TiledMapAsset, UITransform, Vec3 } from "cc";
 import LayerManager from "../../core/LayerManager";
+import PreloadManager from "../../core/PreloadManager";
 import DropManager from "../../core/DropManager";
 import MonsterManager from "../../core/MonsterManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
@@ -8,8 +9,6 @@ import StorageManager from "../../core/StorageManager";
 import MapObjectSpawner from "./MapObjectSpawner";
 import CollisionAreaSpawner from "./CollisionAreaSpawner";
 import CombatChannel from "../../utils/net/CombatChannel";
-import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
-import { mapSrcOf } from "../../../configs/game-config";
 
 /**
  * 地图组件（自身即地图节点）
@@ -19,8 +18,8 @@ import { mapSrcOf } from "../../../configs/game-config";
  * **怪物不在这里生成**（#581）：本类只登记「我在哪张图」(`sendWorldJoin`)，
  * 实例由服务端按 `map_spawn_areas` 播种、经 world 帧落到 MonsterManager —— 客户端没有
  * 「没有服务端也能刷怪」这条路径了（连离线都不刷：刷出来也结算不了）
- * 地图资源异步加载完成后才在自身挂载 TiledMap 组件并生成地图对象，
- * 避免节点先挂上而地图未加载完成导致的黑屏
+ * 地图资源由 PreloadManager 统一加载：命中缓存时在构造器里同步挂 TiledMap 并生成对象，
+ * 没命中才等那一份 Promise —— 避免「HUD 已显示、地图还没铺上」的黑屏空窗。
  */
 export default class GameMap extends Node {
   /** 复活点世界坐标（服务端快照给了复活点且地图加载完成后才有值） */
@@ -40,14 +39,27 @@ export default class GameMap extends Node {
     DropManager.reset();
     OtherPlayerManager.reset();
     LayerManager.clearMapLayer();
-    // 路径由快照 src 决定（#1401）：出厂图按 id，派生图按来源 TMX 目录（否则新 id 没资源会黑屏）
-    this.loadMap(mapSrcOf(role.onMap));
+    // Loading / 预加载阶段已经把 TMX 载好时**同步**挂图：进图首帧就有地面，
+    // 不再多等一个 await（HUD 已显示、地图还没铺上 = 那一下黑屏）。
+    // 没命中缓存则走异步补载，且与预加载共享同一个 Promise，不会重复发请求。
+    const cached = PreloadManager.cachedMapAsset(this.onMapId);
+    if (cached) this.applyMapAsset(cached);
+    else void this.loadMap(this.onMapId);
   }
 
-  /** 初始化地图（异步：地图资源加载完成后才挂载 TiledMap 组件） */
-  async loadMap(src: string) {
-    // 等待地图资源加载完成后，将 TiledMap 组件挂到自身
-    const mapAsset = await loadResourceAsync<TiledMapAsset>(src, TiledMapAsset);
+  /**
+   * 异步补载地图（仅当预加载还没到位）
+   * 与 PreloadManager.preloadGame 共用 loadMapAsset：地图一到就挂，不必等后面几十个帧动画目录。
+   */
+  private async loadMap(mapId: string) {
+    const mapAsset = await PreloadManager.loadMapAsset(mapId);
+    // 等待期间场景可能已被切走/销毁，别把地图挂到失效节点上
+    if (!isValid(this)) return;
+    this.applyMapAsset(mapAsset);
+  }
+
+  /** 资源到位后一次性挂图：组件、图层锚点、地图对象与落点定位都在同一帧完成 */
+  private applyMapAsset(mapAsset: TiledMapAsset) {
     // 重复初始化时先移除旧组件
     this.getComponent(TiledMap)?.destroy();
     // 原点 = 地图左上角（#566）：锚点取 (0,1)，瓦片就铺在 x∈[0,W]、y∈[-H,0] ——

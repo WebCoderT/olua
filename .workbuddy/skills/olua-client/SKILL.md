@@ -375,6 +375,8 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 - 并发去重：同一次进图的重复调用共享同一个 Promise。
 - 新增一路的动作见 skill `olua-server` 的「人眼调参类数据不进快照」。
 
+**进图那一帧不能有空窗**（2026-12-15 黑屏 A 方案）：地图 TMX 只走 `PreloadManager.loadMapAsset(mapId)` 一个加载口 —— 缓存已载资源 + 首加载期间 Promise 去重；`GameMap` 构造器命中 `cachedMapAsset()` 就**同步** `applyMapAsset()`，未命中才等那一份 Promise（带 `isValid` 闸，场景切走后不挂图）。`Game.start` 先起 `preloadGame()`、接着立刻 `new GameMap()`、`await preloading` 放在建图之后 —— 地图一到就铺，不等后面几十个帧动画目录；`GameMap` 里不许再有 `loadResourceAsync` / `mapSrcOf` 的第二份加载。守点 `client/tools/test-map-preload-handoff.cjs`。`cc.TiledMap.initWithXML(): Map not found` 在纯 `<imagelayer>` 地图上恒为噪音（无 tileset），不是地图丢了。
+
 **地图上的对象只从快照 `maps` 段来**（TMX 里早就没有对象组了，#672）：NPC、刷怪区、传送点都是
 「管理端点放 → `MapService.configs()` 下发 → `applyMapRows` 落运行时表 → `MapObjectSpawner` 建节点 →
 `PreloadManager` 预载」。**新增一类地图对象就是这四步**，缺一步的表现都是「后台配了、游戏里看不见」
