@@ -6,7 +6,10 @@
  * A. BagDialog.prefab 的 bag_grid_slot 下 6 行 × 11 列 = 66 枚 Slot 实例，名字/摆位齐全；
  * B. 行/网格 Layout 组件在（编辑器里也能看到排布）；
  * C. TS 侧直接 collectStaticBagCells 复用，动态生成链（createRoleBagCell* / slotPrefab 注入）全部删除；
- * D. Slot 图片底样式由 Sprite 决定：Slot.ts 不得在 Sprite 节点上补 Graphics，prefab 保持 Sprite、无 Graphics。
+ * D. Slot 图片底样式由 Sprite 决定：Slot.ts 不得在 Sprite 节点上补 Graphics，prefab 保持 Sprite、无 Graphics；
+ * E. 每格物品内容（图标 / 边框 / 数量角标 / 冷却标签）也静态烘进 Slot.prefab，运行时只填数据，
+ *    且关闭背包只隐藏不销毁，下次打开复用整窗，消除满包打开的一次性节点创建尖峰；
+ * F. 一键回收按物品 id 写几十条个人流水时合并成一次通知，避免 HUD 消息区被逐条全量重建。
  *
  * 用法：node client/tools/test-bag-static-cells.cjs
  */
@@ -66,6 +69,7 @@ check("66 格名字唯一", new Set(names).size === ROW * COL && names.every(Boo
 
 const parts = read("assets/ui/helpers/parts/item-parts.ts");
 check("零件工厂提供 collectStaticBagCells", /export function collectStaticBagCells\b/.test(parts));
+check("零件工厂提供静态物品填充/清理", /export function fillBagSlotGood\b/.test(parts) && /export function clearBagSlotGood\b/.test(parts));
 check("零件工厂已删除 createRoleBagCell", !/export function createRoleBagCell\b/.test(parts));
 check("零件工厂已删除 createRoleBagCellRow", !/export function createRoleBagCellRow\b/.test(parts));
 check("collectStaticBagCells 缺格即报错、不返回 null", /export function collectStaticBagCells\(parent: Node\): Node\[\]\[\]/.test(parts) && !/return null;/.test(parts.slice(parts.indexOf("export function collectStaticBagCells"), parts.indexOf("export function collectStaticBagCells") + 1800)));
@@ -73,9 +77,33 @@ check("collectStaticBagCells 缺格即报错、不返回 null", /export function
 const gridView = read("assets/ui/components/panel/BagGridView.ts");
 check("BagGridView 从宿主取静态格子（无动态兜底）", /this\.cells = GameUiHelper\.collectStaticBagCells\(host\);/.test(gridView) && !/createRoleBagCellRow/.test(gridView));
 check("BagGridView 触摸归属挂在宿主上", /this\.host\.on\(Node\.EventType\.TOUCH_START/.test(gridView));
+check(
+  "BagGridView 复用静态物品节点（无 clearChildren / createGood / 冷却标签动态创建）",
+  /GameUiHelper\.fillBagSlotGood/.test(gridView) &&
+    /GameUiHelper\.clearBagSlotGood/.test(gridView) &&
+    !/clearChildren\(/.test(gridView) &&
+    !/GameUiHelper\.createGood\(/.test(gridView) &&
+    !/createGoodCooldownLabel/.test(gridView),
+);
+check("格子事件在构造时只绑一次（不在 renderCell 里反复解绑重绑）", /this\.cells\.forEach\(\(line, row\)/.test(gridView) && !/cell\.targetOff\(/.test(gridView));
 const bagDialog = read("assets/ui/components/dialogs/BagDialog.ts");
 check("BagDialog 把 bag_grid_slot 作为宿主传入", /new BagGridView\([\s\S]*?\n\s*host,\s*\n\s*\)/.test(bagDialog));
 check("BagDialog 不把网格逻辑节点挂进宿主（避免 Layout 多算一行）", !/host\.addChild\(this\.bagGrid\)/.test(bagDialog));
+check(
+  "BagDialog 关闭隐藏复用整窗，再次打开只刷新数据",
+  /retainDialogOnClose = true/.test(bagDialog) &&
+    /this\.openFrame\(BAG_FRAME,[\s\S]*?\(\) => this\.reopen\(\)\)/.test(bagDialog) &&
+    /private reopen\(\)/.test(bagDialog),
+);
+const dialogKit = read("assets/ui/components/dialogs/dialog-kit.ts");
+check(
+  "BaseDialog 支持保留型弹窗（关闭只隐藏，复用时只回调 reopen）",
+  /retainDialogOnClose = false/.test(dialogKit) &&
+    /this\.dialog\.active = false/.test(dialogKit) &&
+    /if \(reopen\) reopen\(/.test(dialogKit),
+);
+const layerManager = read("assets/ui/core/LayerManager.ts");
+check("ESC 关窗不销毁被隐藏的缓存弹窗", /isValid\(top\) && top\.active/.test(layerManager));
 check("拖动幽灵挂宿主父节点", /const layer = this\.host\.parent;/.test(gridView));
 
 const gameTs = read("assets/ui/Game.ts");
@@ -89,6 +117,23 @@ const slotObjs = JSON.parse(read("assets/ui/prefabs/lib/Slot.prefab"));
 const slotTypes = slotObjs.filter((o) => o && typeof o === "object").map((o) => o.__type__);
 check("Slot.prefab 保留 Sprite 图片底", slotTypes.includes("cc.Sprite"));
 check("Slot.prefab 没有 Graphics", !slotTypes.includes("cc.Graphics"));
+const slotNodeNames = slotObjs.filter((o) => o && o.__type__ === "cc.Node").map((n) => n._name);
+for (const name of ["good_icon", "equipment_border", "good_stack_badge", "good_cooldown"]) {
+  check(`Slot.prefab 静态预置 ${name}`, slotNodeNames.includes(name));
+}
+const slotSprites = slotObjs.filter((o) => o && o.__type__ === "cc.Sprite");
+const slotLabels = slotObjs.filter((o) => o && o.__type__ === "cc.Label");
+check("图标与边框预置 Sprite 组件", slotSprites.length >= 3, `${slotSprites.length}`);
+check("数量角标与冷却标签预置 Label 组件", slotLabels.length >= 2, `${slotLabels.length}`);
+
+const messageLogStore = read("assets/ui/core/MessageLogStore.ts");
+check("MessageLogStore 提供批量写入", /static batch<T>\(run: \(\) => T\): T/.test(messageLogStore));
+check(
+  "批量写入期间 push 不逐条通知订阅者",
+  /if \(this\.batchDepth > 0\)[\s\S]*?this\.batchedCount \+= 1;[\s\S]*?return;/.test(messageLogStore),
+);
+const roleDeltaLog = read("assets/ui/core/storage/role-delta-log.ts");
+check("角色差分把整批流水合成一次通知", /MessageLogStore\.batch\(\(\) => report\(/.test(roleDeltaLog));
 
 if (failures === 0) {
   console.log("\nPASS：背包 66 格全量烘进 prefab，运行时只复用不动态生成。");

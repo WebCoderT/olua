@@ -47,10 +47,24 @@ export default class RoleInShowView extends Node {
    */
   private alignRetry = 0;
 
+  /** 上次建衣服内观的指纹（装备 + 几何；几何由 refreshInAlign 覆写，变了才重建） */
+  private clothKey: string | undefined;
+  /** 上次建武器内观的指纹 */
+  private weaponKey: string | undefined;
+
   constructor(role: Role) {
     super("role_in_show");
     this.updateCloth(role);
     this.updateWeapon(role);
+  }
+
+  /**
+   * 内观指纹：把决定「长什么样、摆在哪」的字段拍平成一个字符串。
+   * refreshInAlign 每次开弹窗都会拉一次几何并覆写配置，指纹相同就别 destroy 重建 ——
+   * 那正是「开一次弹窗内观被建两遍」的卡顿来源（#527 的刷新语义保留，只是不再无脑重建）。
+   */
+  private static fingerprint(parts: Record<string, unknown>): string {
+    return JSON.stringify(parts);
   }
 
   /**
@@ -60,13 +74,30 @@ export default class RoleInShowView extends Node {
    * 所以位置/缩放仍按装备那件走（都没有时用默认值）。
    */
   updateCloth(role: Role) {
-    if (this.clothInShow) this.clothInShow.destroy();
-    this.clothInShow = null;
     const cloth = getEquipment(wornIdOf(role.equipments.cloth));
     const fashionIn = getFashionIn(role.fashionCloth);
-    if (!cloth && !fashionIn) return;
+    if (!cloth && !fashionIn) {
+      // 没穿也没时装：撤掉旧节点（仅一次），并记住「空」状态
+      if (this.clothInShow) this.clothInShow.destroy();
+      this.clothInShow = null;
+      this.clothKey = "";
+      return;
+    }
     const source = fashionIn ? { ...(cloth ?? {}), in: fashionIn } : cloth;
     if (!source) return;
+    const key = RoleInShowView.fingerprint({
+      id: cloth?.id ?? "",
+      fashion: fashionIn ?? "",
+      in: source.in,
+      pos: source.inPosition,
+      sx: source.inScaleX ?? 1,
+      sy: source.inScaleY ?? 1,
+      rot: source.inRotate ?? 0,
+    });
+    // 装备与几何都没变：保留已有节点，不 destroy 重建（否则每次开弹窗都白建一遍）
+    if (this.clothInShow && key === this.clothKey) return;
+    if (this.clothInShow) this.clothInShow.destroy();
+    this.clothKey = key;
     // 身体帧换了 → 握持点跟着变（素材就绪后再算一次）
     this.clothInShow = GameUiHelper.createRoleClothInShow(source, roleInShowLayout.size, () => this.alignWeapon());
     this.addChild(this.clothInShow);
@@ -74,13 +105,26 @@ export default class RoleInShowView extends Node {
 
   /** 换装后刷新武器内观 */
   updateWeapon(role: Role) {
-    if (this.weaponInShow) this.weaponInShow.destroy();
-    this.weaponInShow = null;
     const weapon = getEquipment(wornIdOf(role.equipments.weapon));
     if (!weapon) {
+      if (this.weaponInShow) this.weaponInShow.destroy();
+      this.weaponInShow = null;
+      this.weaponKey = "";
       this.weaponManual = false;
       return;
     }
+    const key = RoleInShowView.fingerprint({
+      id: weapon.id ?? "",
+      in: weapon.in,
+      pos: weapon.inPosition,
+      sx: weapon.inScaleX ?? 1,
+      sy: weapon.inScaleY ?? 1,
+      rot: weapon.inRotate ?? 0,
+      manual: weapon.inManual === true,
+    });
+    if (this.weaponInShow && key === this.weaponKey) return;
+    if (this.weaponInShow) this.weaponInShow.destroy();
+    this.weaponKey = key;
     // 手调过的武器：位置与缩放由 createRoleWeaponInshow 按配置落好，这里只记标志
     this.weaponManual = weapon.inManual === true;
     this.weaponInShow = GameUiHelper.createRoleWeaponInshow(weapon, roleInShowLayout.size, () => this.alignWeapon());

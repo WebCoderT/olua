@@ -1,7 +1,8 @@
 import { Animation, isValid, Node, RigidBody2D, Vec2 } from "cc";
 import { actionFinishTimeoutMarginSeconds, getAnimationName } from "../../configs/animation";
 import { networkConfig } from "../../configs/network";
-import { ACTION, DIRECTION } from "../../types/animation";
+import { ACTION, DIRECTION, SpeedRate } from "../../types/animation";
+import AnimationHelper from "../helpers/AnimationHelper";
 import { Monster, MonsterAIState } from "../../types/monster";
 import { getDirectionByVector } from "../utils/battle/BattleMath";
 import ServerClock from "../utils/net/ServerClock";
@@ -54,6 +55,20 @@ export default class MonsterAI {
    * 状态放在 WeakMap 里而不是 MonsterAIState 上：那个类型在 `types/`，不该反向依赖 ui/core。
    */
   private static positions = new WeakMap<Node, SnapshotInterpolator>();
+
+  /**
+   * 怪物外观的帧目录与速度倍率（按需补装动画片段用；节点销毁自动回收）
+   *
+   * 片段不全量装在节点上了（一帧几百只怪 × 40 个状态会卡几秒），切动作前由 ensureActionClips
+   * 从 AnimationHelper 的共享缓存里补装。目录与倍率属于「这只怪是谁」，跟着节点走：
+   * MonsterManager 生成节点时写入，本类只按它取，不反向依赖 MonsterManager（那边已 import 本类）。
+   */
+  private static animationSources = new WeakMap<Node, { dir: string; speedRate: SpeedRate }>();
+
+  /** 登记一只怪的外观来源（由 MonsterManager.spawn 在节点创建后调用） */
+  static setAnimationSource(node: Node, dir: string, speedRate: SpeedRate) {
+    this.animationSources.set(node, { dir, speedRate });
+  }
 
   /**
    * 每帧驱动场上怪物的表现（位置趋近 + 走路/待机切换）
@@ -117,7 +132,7 @@ export default class MonsterAI {
       state.locked = false;
       // 「在移动」但没有位移（刚起步 / 一帧内没推进）：保持上一次朝向，别拿零向量算方向
       const direction = Math.abs(offsetX) + Math.abs(offsetY) > 0.5 ? getDirectionByVector(new Vec2(offsetX, offsetY)) : state.direction;
-      this.playAction(animate, state, ACTION.WALK, direction);
+      this.playAction(node, animate, state, ACTION.WALK, direction);
     } else {
       this.stopMoving(node);
       // 事件动作（普攻/施法）播放期间不覆盖：#1240 —— 站定分支每帧都到，
@@ -127,7 +142,7 @@ export default class MonsterAI {
         if (Date.now() < state.lockExpireAt) return;
         state.locked = false;
       }
-      this.playAction(animate, state, ACTION.STAND, state.direction);
+      this.playAction(node, animate, state, ACTION.STAND, state.direction);
     }
   }
 
@@ -162,7 +177,7 @@ export default class MonsterAI {
     if (LOOP_ACTIONS.indexOf(action) < 0 && state.action === action && state.direction === targetDirection) {
       state.action = ACTION.STAND;
     }
-    const resolved = this.playAction(animate, state, action, targetDirection);
+    const resolved = this.playAction(node, animate, state, action, targetDirection);
     if (resolved && LOOP_ACTIONS.indexOf(resolved) < 0) {
       // 只给「真的在播非循环片段」的动作上锁
       const clip = animate.getState(getAnimationName(resolved, state.direction));
@@ -173,6 +188,18 @@ export default class MonsterAI {
       // 回退待机 / 落在循环动作上：旧锁一并清掉（循环片段没有 FINISHED，靠超时解锁太慢）
       state.locked = false;
     }
+  }
+
+  /**
+   * 切动作前确保该动作的片段已装到节点上（首装只有待机，其余按需补装）
+   *
+   * 片段本体来自 AnimationHelper 的共享 clipCache，这里只 addClip（引擎按别名建一份 AnimationState）。
+   * 没登记来源 / clipCache 还没就绪时静默返回，playAction 会按原来的「缺帧回退待机」处理。
+   */
+  private static ensureActionClips(node: Node, animate: Animation, action: ACTION) {
+    const source = this.animationSources.get(node);
+    if (!source) return;
+    AnimationHelper.ensureMonsterAction(animate, source.dir, source.speedRate, action);
   }
 
   /**
@@ -219,6 +246,8 @@ export default class MonsterAI {
     const state = this.getState(node);
     state.dead = true;
     this.stopMoving(node);
+    // 死亡段不在首装的待机里，第一次死时补装；素材确实没有 die 帧时才走「直接移除节点」
+    this.ensureActionClips(node, animate, ACTION.DIE);
     const name = getAnimationName(ACTION.DIE, state.direction);
     if (!animate.getState(name)) return false;
     // 死亡动画播完移除节点（createMonsterNode 注册的续播监听会被 dead 标记拦住，不会把死亡动画重播）
@@ -247,7 +276,9 @@ export default class MonsterAI {
    * 该动作/朝向没有帧资源时回退待机（如个别包缺 attack 段），保证怪物身上一直有动画在播
    * @returns 实际生效的动作（含缺帧回退成 STAND 的那一种；调用方据此决定是否上动作锁）
    */
-  private static playAction(animate: Animation, state: MonsterAIState, action: ACTION, direction: DIRECTION): ACTION {
+  private static playAction(node: Node, animate: Animation, state: MonsterAIState, action: ACTION, direction: DIRECTION): ACTION {
+    // 首装只有待机：走路 / 攻击 / 受伤第一次切过来时补装对应片段（之后同动作直接命中状态，零开销）
+    this.ensureActionClips(node, animate, action);
     const resolvedAction = animate.getState(getAnimationName(action, direction)) ? action : ACTION.STAND;
     if (state.action === resolvedAction && state.direction === direction) return resolvedAction;
     state.action = resolvedAction;

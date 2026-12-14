@@ -45,6 +45,32 @@ export default class MessageLogStore {
   private static entries: MessageLogEntry[] = [];
   private static seq = 0;
   private static listeners: Array<() => void> = [];
+  /** 批量写入 nesting；最外层退出时才通知一次 */
+  private static batchDepth = 0;
+  /** 批量期间新增的条数（0 就不通知，空批次不刷 UI） */
+  private static batchedCount = 0;
+
+  /**
+   * 批量写入：一批 push 只通知一次订阅者
+   *
+   * MessageLog.render() 每次通知都会 clearChildren + 重建最多 10 行 Label；角色差分
+   * （一键回收按物品 id 逐条写「消耗」）一批能写几十条 —— 逐条 notify 就是几十次
+   * 节点销毁/创建挤在同一帧，表现成「确认回收卡一下」。push 仍立即入仓，
+   * 任何时刻读 all() 都是最新数据，只是 UI 重画合并到批次结束。
+   * 支持嵌套：最外层退出时才通知；空批次不通知。
+   */
+  static batch<T>(run: () => T): T {
+    this.batchDepth += 1;
+    try {
+      return run();
+    } finally {
+      this.batchDepth -= 1;
+      if (this.batchDepth === 0 && this.batchedCount > 0) {
+        this.batchedCount = 0;
+        this.notify();
+      }
+    }
+  }
 
   /** 记一条（文案由调用方取好；空串直接忽略，避免出现空白行） */
   static push(category: MessageLogCategory, text: string): void {
@@ -52,6 +78,10 @@ export default class MessageLogStore {
     // 满 1000 条：先整表清空再记这一条 —— 计数从 0 重新累计（界面 head 的容量条同步归零）
     if (this.entries.length >= this.CAPACITY) this.entries = [];
     this.entries.push({ category, text, timestamp: Date.now(), seq: ++this.seq });
+    if (this.batchDepth > 0) {
+      this.batchedCount += 1;
+      return;
+    }
     this.notify();
   }
 
@@ -73,6 +103,7 @@ export default class MessageLogStore {
   static clear(): void {
     // #1857 批 7：先清订阅再判空 —— 空仓但残留订阅者时也要收口（场景卸载路径）
     this.listeners = [];
+    this.batchedCount = 0;
     if (!this.entries.length) return;
     this.entries = [];
   }

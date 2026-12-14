@@ -47,7 +47,9 @@ export function createMonsterBody(monster: Monster): { node: Node; animate: Anim
     // 外观偏移：画布中心默认落在外观节点原点，身体在画布里不居中 → 按 outOffset 回摆，
     // 再把可见身体中心抬到脚下之上半高 —— 身体**底边**正好落在脚下 y=0
     animationNode.setPosition(monster.outOffset.x, monster.outOffset.y + monsterBodyLift(monster), 0);
-    const animate = AnimationHelper.useMonsterAnimation(getAnimationName(ACTION.STAND, DIRECTION.DOWN), animationNode, monster.out, monster.speedRate);
+    // 只装待机片段：attack/injured/die 等由 MonsterAI 切动作前按需补装，
+    // 避免进图一帧内为几百只怪各造 40 个动画状态（见 AnimationHelper.useMonsterAnimationPartial）
+    const animate = AnimationHelper.useMonsterAnimationPartial(getAnimationName(ACTION.STAND, DIRECTION.DOWN), animationNode, monster.out, monster.speedRate);
     node.addChild(animationNode);
     return { node, animate };
   }

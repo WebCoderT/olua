@@ -372,7 +372,109 @@ export function createGood(cell: Node, good: Goods, count?: number, options?: { 
     // 悬停详情：背包格唯一入口（#1825 封装，编排与商城卡 / NPC 商店卡共用）——
     // 事件挂图标（刷新重建的是图标），摆位仍以格子为准
     bindGoodHoverDetail(sprite, good, { detailAnchor: cell, compareWornProvider: options?.compareWornProvider, meta: options?.meta });
+}
+
+/** `Slot.prefab` 里预置的物品内容件（禁止运行时创建，打开背包只填数据） */
+export const BAG_SLOT_CONTENT = {
+  icon: "good_icon",
+  border: "equipment_border",
+  badge: "good_stack_badge",
+  cooldown: GOOD_COOLDOWN_NODE_NAME,
+} as const;
+
+/**
+ * 把一个静态 Slot 里的物品内容件填成指定物品（满包打开时不再 addChild / instantiate）
+ *
+ * 节点全在 `Slot.prefab` 里（图标 / 边框 / 数量角标 / 冷却标签），这里只改 active、精灵帧与文案。
+ * 图标异步加载带回传：格子可能已经换成别的物品或已关窗，token 校验拦住旧图回写。
+ * @returns 悬停详情的退订函数（物品换了 / 格子清空时必须调，否则事件与旧闭包越积越多）
+ */
+export function fillBagSlotGood(
+  cell: Node,
+  good: Goods,
+  count: number | undefined,
+  options?: { compareWornProvider?: () => Equipment | null; meta?: BagCellMeta },
+): () => void {
+  const icon = cell.getChildByName(BAG_SLOT_CONTENT.icon);
+  const border = cell.getChildByName(BAG_SLOT_CONTENT.border);
+  const badge = cell.getChildByName(BAG_SLOT_CONTENT.badge);
+  if (!icon || !border || !badge) {
+    throw new Error("[bag] Slot.prefab 缺静态物品节点（good_icon / equipment_border / good_stack_badge）");
   }
+  const sprite = icon.getComponent(Sprite)!;
+  icon.active = true;
+  // 先清旧帧：异步加载回来之前不该闪着上一件物品
+  sprite.spriteFrame = null;
+  sprite.grayscale = false;
+  const token = {};
+  (icon as Node & { __bagIconToken?: object }).__bagIconToken = token;
+  UiHelper.loadSprite(good.icon, (frame) => {
+    if ((icon as Node & { __bagIconToken?: object }).__bagIconToken !== token) return;
+    if (!isValid(icon) || !isValid(sprite)) return;
+    sprite.spriteFrame = frame;
+  });
+
+  applyEquipmentBorderTo(border, good);
+
+  const stack = getStackBadge(good, count);
+  const badgeLabel = badge.getComponent(Label)!;
+  if (stack) {
+    badge.active = true;
+    badgeLabel.string = stack.text;
+    badgeLabel.color = stack.full ? bagGridLayout.badge.fullColor : bagGridLayout.badge.color;
+    badgeLabel.fontSize = bagGridLayout.badge.fontSize;
+  } else {
+    badge.active = false;
+  }
+
+  return bindGoodHoverDetail(icon, good, { detailAnchor: cell, compareWornProvider: options?.compareWornProvider, meta: options?.meta });
+}
+
+/** 清空静态 Slot 的物品内容（空格 / 配置里已删除的物品），不动格子自身的 Sprite 底图 */
+export function clearBagSlotGood(cell: Node) {
+  for (const name of [BAG_SLOT_CONTENT.icon, BAG_SLOT_CONTENT.border, BAG_SLOT_CONTENT.badge, BAG_SLOT_CONTENT.cooldown]) {
+    const node = cell.getChildByName(name);
+    if (node) node.active = false;
+  }
+  const icon = cell.getChildByName(BAG_SLOT_CONTENT.icon);
+  if (icon) (icon as Node & { __bagIconToken?: object }).__bagIconToken = {};
+  const border = cell.getChildByName(BAG_SLOT_CONTENT.border);
+  if (border) (border as Node & { __bagBorderToken?: object }).__bagBorderToken = {};
+  border?.getComponent(Animation)?.stop();
+}
+
+/**
+ * 把静态边框节点接到装备品质光效上（`applyEquipmentBorder` 的复用版，不新建节点）
+ *
+ * 非装备 / 没配边框直接隐藏；有边框时先把上一件的状态清干净再异步装帧，
+ * 避免从「带偏移的旧边框」切到「默认边框」时残留偏移。
+ */
+export function applyEquipmentBorderTo(border: Node, good: Goods) {
+  border.getComponent(Animation)?.stop();
+  const token = {};
+  (border as Node & { __bagBorderToken?: object }).__bagBorderToken = token;
+  const resolved = isEquipment(good) ? resolveEquipmentBorder(good) : null;
+  const resource = resolved ? borderResource(resolved.key) : null;
+  if (!resource || !resolved) {
+    border.active = false;
+    return;
+  }
+  border.active = true;
+  // 节点名保持 prefab 契约（BagGridView 按固定名字取回），动画别名才带边框 key。
+  const clipName = `${equipmentBorderLayout.namePrefix}${resolved.key}`;
+  border.setPosition(0, 0, 0);
+  border.getComponent(UITransform)?.setContentSize(equipmentBorderLayout.size.width, equipmentBorderLayout.size.height);
+  const sprite = border.getComponent(Sprite)!;
+  sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+  sprite.trim = true;
+  AnimationHelper.loadFramesFromAtlas(resource.atlas).then((frames) => {
+    if ((border as Node & { __bagBorderToken?: object }).__bagBorderToken !== token) return;
+    if (!isValid(border) || !frames.length) return;
+    fitNodeToBox(border, frames[0], equipmentBorderLayout.size);
+    applyEffectToNode(border, resolved.effect);
+    AnimationHelper.playLoopAtlas(clipName, border, resource.atlas, equipmentBorderLayout.frameRate);
+  });
+}
 
   /**
    * 创建物品的叠加数量角标（数字标签，样式见 configs/role.bagGridLayout.badge，#1897 迁入）

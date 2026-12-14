@@ -1223,6 +1223,9 @@ export class Game extends Component {
     AutoBattleTips.update(this.roleDisplay);
     // 路线指示线（自动寻路期间在大地图地面上画出「角色 → 目标」的路线；无路线时清空）
     RouteIndicator.update(this.roleDisplay);
+    // 待落场怪物分帧建节点（进图首帧 world 是全量快照，几百只一帧全建会卡几秒；
+    // 先建离角色近的，视野外的在第一拍 AOI 里就被撤掉，不必白建）
+    MonsterManager.flushPendingSpawns(this.roleDisplay?.getWorldPosition() ?? null);
     // 怪物表现每帧驱动（#670：位置趋近 + 走路/待机；目标选择 / 游走 / 追击 / 普攻全在服务端，
     // 客户端不再有第二套 AI —— 两套并存时同图两个人看到的怪在两个地方）
     MonsterAI.tick(MonsterManager.getMonsterMap());

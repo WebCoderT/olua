@@ -27,12 +27,20 @@ import RoleInfoBody from "./RoleInfoBody";
  * 换装后由数据层经 RoleUIManager 调用 updateDialog 刷新对应区块；背包变动经 refreshBag 调用 refreshHints
  */
 export default class RoleInfoDialog extends BaseDialog {
+  /**
+   * 13 槽 + 内观 + 属性行的首次铺开有明显首帧开销：关闭只隐藏、下次打开只按当前角色刷数据，
+   * 不再 instantiate 整窗 prefab。场景切换把 UI 层销毁后节点失效，openFrame 仍按老路径重建。
+   */
+  protected retainDialogOnClose = true;
+
   /** 内观（衣服 + 武器） */
   private inShowView: RoleInShowView | null = null;
   /** prefab 本体 */
   private bodyView: RoleInfoBody | null = null;
   /** 正在等服务端回执：防止连点把同一笔加点 / 洗点请求发两次 */
   private allocPending = false;
+  /** 洗点两步确认框（挂 UI 层，不随弹窗隐藏；关窗要显式收掉） */
+  private confirmDialog: ConfirmDialog | null = null;
 
   /** 打开/关闭弹窗 */
   open() {
@@ -42,29 +50,62 @@ export default class RoleInfoDialog extends BaseDialog {
         title: roleInfoDialogLayout.title,
         size: roleInfoDialogLayout.size,
       },
-      (dialog) => {
-        const role = StorageManager.findOnlineRole();
-        if (!role) return;
-        this.mountBody(dialog, role);
-        // 内观挂进 prefab 的 in_show_slot（位置由 prefab 承载）：装备槽等兄弟画在它之上，
-        // 底部三格不被特效压住（#1089 的层级修复保留）
-        this.inShowView = new RoleInShowView(role);
-        this.inShowView.setPosition(0, 0, 0);
-        (this.bodyView.inShowSlot ?? dialog).addChild(this.inShowView);
-        // 各槽位的「更好装备」提示按当前背包点亮
-        this.refreshHints();
-        // 内观几何「开弹窗就再拉一次」（#527）：玩家保存完的第一反应是再点开这个弹窗看一眼，
-        // 那时人还在同一张图里、场景没重载 —— 只靠进图拉一次必然「看不到变化」。
-        // 先把弹窗按当前配置建出来（不卡交互），拉到新值后再就地重建内观节点。
-        void refreshInAlign().then(() => {
-          if (!isValid(this.dialog) || !this.dialog?.active) return;
-          const latest = StorageManager.findOnlineRole();
-          if (!latest) return;
-          this.inShowView?.updateCloth(latest);
-          this.inShowView?.updateWeapon(latest);
-        });
-      },
+      (dialog) => this.build(dialog),
+      () => this.reopen(),
     );
+  }
+
+  /** 首次打开：建整窗 + 接线 + 铺数据（只在缓存未命中时走一次） */
+  private build(dialog: Node) {
+    const role = StorageManager.findOnlineRole();
+    if (!role) return;
+    this.mountBody(dialog, role);
+    this.createInShow(role);
+    this.refreshHints();
+    this.syncInAlign();
+  }
+
+  /** 复用缓存弹窗：整窗节点原样留着，只把数据刷成当前角色（不再 instantiate / 重建内观） */
+  private reopen() {
+    const role = StorageManager.findOnlineRole();
+    if (!role) return;
+    this.bodyView?.refreshAll(role);
+    this.refreshInShow(role);
+    this.refreshHints();
+    this.syncInAlign();
+  }
+
+  /** 建内观并挂进 prefab 的 in_show_slot（位置由 prefab 承载，层级修复 #1089 保留） */
+  private createInShow(role: ReturnType<typeof StorageManager.findOnlineRole>) {
+    this.inShowView = new RoleInShowView(role);
+    this.inShowView.setPosition(0, 0, 0);
+    (this.bodyView?.inShowSlot ?? this.dialog)?.addChild(this.inShowView);
+  }
+
+  /**
+   * 内观刷新：复用已有节点，updateCloth/updateWeapon 自带指纹判重（没换装备/几何没变就不重建）。
+   * 首次打开与缓存复用、以及 refreshInAlign 回执都走这里。
+   */
+  private refreshInShow(role: ReturnType<typeof StorageManager.findOnlineRole>) {
+    if (!this.inShowView) {
+      this.createInShow(role);
+      return;
+    }
+    this.inShowView.updateCloth(role);
+    this.inShowView.updateWeapon(role);
+  }
+
+  /**
+   * 内观几何「开弹窗就再拉一次」（#527）：玩家保存完的第一反应是再点开这个弹窗看一眼，
+   * 那时人还在同一张图里、场景没重载 —— 只靠进图拉一次必然「看不到变化」。
+   * 请求照发（用户动作要新鲜数据），回执后由 RoleInShowView 的指纹判重决定是否重建。
+   */
+  private syncInAlign() {
+    void refreshInAlign().then(() => {
+      if (!isValid(this.dialog) || !this.dialog?.active) return;
+      const latest = StorageManager.findOnlineRole();
+      if (latest) this.refreshInShow(latest);
+    });
   }
 
   /**
@@ -137,12 +178,15 @@ export default class RoleInfoDialog extends BaseDialog {
       confirmText: getText("label_confirm_ok"),
       cancelText: getText("label_confirm_cancel"),
       onConfirm: () => {
+        this.confirmDialog = null;
         void this.resetAttrs();
       },
       onCancel: () => {
+        this.confirmDialog = null;
         /* 取消 = 什么都没动，四维与点数保持原样 */
       },
     });
+    this.confirmDialog = confirm;
     LayerManager.addDialogToUILayer(confirm);
   }
 
@@ -207,10 +251,17 @@ export default class RoleInfoDialog extends BaseDialog {
     this.bodyView?.refreshHints((type) => !!StorageManager.findBetterEquipmentInBag(type));
   }
 
-  /** 释放子组件引用 */
+  /** 关闭：洗点确认框挂在 UI 层，不随弹窗隐藏，显式收掉（缓存复用时保留 bodyView / inShowView） */
+  protected onClose() {
+    this.confirmDialog?.destroy();
+    this.confirmDialog = null;
+  }
+
+  /** 场景切换、弹窗节点已失效时清引用，下次打开按全量重建走 */
   protected reset() {
     this.inShowView = null;
     this.bodyView = null;
     this.allocPending = false;
+    this.confirmDialog = null;
   }
 }

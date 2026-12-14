@@ -111,19 +111,35 @@ export default abstract class BaseDialog {
   protected dialog: Node | null = null;
   /** 内容容器（挂在骨架下，子类往里建内容） */
   protected body: Node | null = null;
+  /**
+   * 关闭时保留整窗节点、下次打开直接复用（默认 false = 老行为：destroy + 重建）
+   *
+   * 给节点多、每次重建有明显首帧开销的弹窗用（背包 66 格 + 满包物品节点）。
+   * 保留时 close() 只隐藏、不跑 reset()：刷新由 reopen 回调负责；场景切换把节点销毁后，
+   * openFrame 仍会按老路径重建。
+   */
+  protected retainDialogOnClose = false;
 
   /** 打开（重复点即关闭）。返回 true = 本次打开了（少数调用方要据此刷新） */
-  protected openFrame(config: DialogFrameConfig, build: (dialog: Node, body: Node) => void): boolean {
-    if (this.dialog && isValid(this.dialog) && this.dialog.active) {
-      this.close();
-      return false;
+  protected openFrame(
+    config: DialogFrameConfig,
+    build: (dialog: Node, body: Node) => void,
+    reopen?: (dialog: Node, body: Node) => void,
+  ): boolean {
+    if (this.dialog && isValid(this.dialog)) {
+      if (this.dialog.active) {
+        this.close();
+        return false;
+      }
+      // 缓存复用：节点还在 UI 层，只是被隐藏过；重新挂到最上层并只做数据刷新
+      this.dialog.active = true;
+      LayerManager.addDialogToUILayer(this.dialog);
+      if (reopen) reopen(this.dialog, this.body!);
+      this.onOpen();
+      return true;
     }
     // 弹窗已在场景切换中被销毁时清残留状态（与各弹窗原 reset 语义一致）
-    if (this.dialog && !isValid(this.dialog)) {
-      this.reset();
-      this.dialog = null;
-      this.body = null;
-    }
+    this.reset();
     this.dialog = GameUiHelper.createDialog(config.name, config.title, new Vec2(), config.size);
     // 弹窗整体吃掉点击：否则点在卡片之间的空隙会穿透到下层 UI（见 audit-ui-click-through）
     blockClickThrough(this.dialog);
@@ -141,9 +157,13 @@ export default abstract class BaseDialog {
     return true;
   }
 
-  /** 关闭：钩子先行（退订 / 清定时器），再销毁并清引用 */
+  /** 关闭：钩子先行（退订 / 清定时器），再销毁并清引用；保留型弹窗只隐藏，不销毁 */
   close() {
     this.onClose();
+    if (this.retainDialogOnClose && this.dialog && isValid(this.dialog)) {
+      this.dialog.active = false;
+      return;
+    }
     if (this.dialog && isValid(this.dialog)) this.dialog.destroy();
     this.dialog = null;
     this.body = null;

@@ -1,4 +1,4 @@
-import { _decorator, Component, Node } from "cc";
+import { _decorator, Component, Node, Prefab } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import MapTeleportGrid, { type MapGroupData } from "./MapTeleportGrid";
 import MapTeleportGroupTitle from "./MapTeleportGroupTitle";

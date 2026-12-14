@@ -51,6 +51,12 @@ const BAG_FRAME = {
  * 退回手拼（与批 2 / 批 3a 同一套三级降级）。
  */
 export default class BagDialog extends BaseDialog {
+  /**
+   * 满包时 66 格 + 物品节点全量铺一次有明显首帧开销：关闭只隐藏、下次打开直接复用整窗。
+   * 场景切换把 UI 层销毁后节点失效，openFrame 仍会按老路径重建。
+   */
+  protected retainDialogOnClose = true;
+
   /** 背包格子网格 */
   private bagGrid: BagGridView | null = null;
   /** 计数行左边的「已用 / 总数 格」（每次刷新背包都要改字，所以留引用） */
@@ -64,10 +70,16 @@ export default class BagDialog extends BaseDialog {
 
   /** 打开/关闭弹窗 */
   open() {
-    const opened = this.openFrame(BAG_FRAME, (dialog) => this.build(dialog));
+    const opened = this.openFrame(BAG_FRAME, (dialog) => this.build(dialog), () => this.reopen());
     // 引导（#402）：「看看背包」那一步就是「打开过背包」—— 事件在**真打开**之后发，
     // 切换关闭不该算一次（玩家关窗不该被当成学会了）
     if (opened) GuideStore.notify(GUIDE_EVENT.OPEN_BAG);
+  }
+
+  /** 复用缓存弹窗：只按当前背包数据增量刷新，不再 instantiate 66 格静态 prefab */
+  private reopen() {
+    this.bagGrid?.refresh(StorageManager.findOnlineRole());
+    this.refreshCount();
   }
 
   /** 组装弹窗框与背包格子（66 格静态烘在 prefab 里，这里只接引用与逻辑） */
@@ -336,6 +348,14 @@ export default class BagDialog extends BaseDialog {
     // 两个自动弹窗一起收（它们挂在 UI 层，不随本弹窗销毁）
     this.autoRecycleDialog.close();
     this.autoUseDialog.close();
+    // 缓存复用时保留网格引用与已建好的物品节点；只有场景切换走到 reset 才清。
+  }
+
+  /** 弹窗节点已失效（场景切换）时清引用，下次打开按全量重建走 */
+  protected reset() {
     this.bagGrid = null;
+    this.countLabel = null;
+    this.confirmDialog = null;
+    this.contextMenu = null;
   }
 }

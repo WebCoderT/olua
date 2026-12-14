@@ -107,7 +107,10 @@ export default class RoleDeltaLog {
     const prev = this.last;
     this.last = next;
     if (!prev || prev.roleId !== next.roleId) return;
-    report(prev, next, this.resolvers);
+    // 一次落账可能写出几十条流水（一键回收按物品 id 逐条记「消耗」）。
+    // 合并成一次通知：MessageLog.render() 每次都会清空并重建整个行区，逐条 notify
+    // 会把几十次节点销毁/创建挤在同一帧，就是「确认回收卡一下」的直接来源。
+    MessageLogStore.batch(() => report(prev, next, this.resolvers));
   }
 }
 
