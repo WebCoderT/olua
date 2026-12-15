@@ -269,6 +269,32 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 - 页签几何在 `mailDialogLayout.tabs`（宽度 / 间距 / 选中态 / 角标偏移），整行居中按 `mailChannels.length` 算 ——
   加第六个页签不用手调坐标。
 
+### 五之六·补二：分页 + 行池，治开窗卡顿（#2214）
+
+消息中心**不再按全量邮件逐封 `createRow`**（一封约 8 节点，邮件一多开窗卡很久）。
+改用背包 / 商城那套「静态一次 + 运行时只填数据 + 缓存复用」：
+
+- **分页**：每页 `layout.pagination.pageSize = 4`（视口 324 / 行高 68 ≈ 4 行），翻页条五件
+  （首 / 上 / 页码 / 下 / 末）与商城同款，文案在 `configs/mail.ts`（`firstPage`…`pageIndicator`），
+  组件里不写死中文。`renderPage` 里 `pageCount = max(1, ceil(visible.length / size))`，
+  `page` 夹进 `[0, pageCount-1]`（切频道后页数变小也夹回合法页）；
+- **行池只建一次**：`ensureRowPool` 有「rowHost 有效且 rows.length === pageSize 就直接 return」守卫，
+  一次建满 4 行骨架 + 翻页条 + 空态；翻页 / 切频道只 `fillRow` 填数据 + 切 `active`，
+  **绝不 `clearChildren(content)` 全量重建**（prefab 里的静态预览样例先 `hideStaticPreview` 隐藏）；
+- **事件闭包绑一次、防串页**：行 / 领取 / 删除的事件在建骨架时绑一次，回调按行上现取的
+  `__mailRow` / `__mailBusy` / `__removable` 取当前邮件（同商城 `goodOnCard`），
+  不带旧邮件 id 闭包 —— 翻页后同一行显示的是另一封，id 闭包会点到上一页的邮件；
+- **Graphics 必须重绘**：复用行时 `fillRow` 对底板 / 未读点 / 领取 / 删除四个 `Graphics`
+  先 `clear()` 再按当前两态重画（原生 JSB 复用节点 active false→true 不重建几何，#2204 同坑）；
+- **关闭缓存复用**：`close()` 只 `dialog.active = false` + 退订 + 收删除确认框，**不 destroy**；
+  `open()` 见节点仍 `isValid` 就走复用分支（重挂 UI 层 + 重订阅 + 重拉 + 刷数据），
+  不再 `instantiate` 整窗。场景切换销毁节点后 `reset()` 清引用、下次全量重建。
+
+零 prefab 结构改动：`MailDialog` 属 `audit-ui-prefab-only` 的 `DYNAMIC_CONTENT` 豁免
+（「按数据生成列表行 / 卡」），翻页条与行池运行时建到现有容器即可，不必烘进 prefab、不必改
+`MailBody` 契约（避开嵌套实例 `propertyOverrides` 风险）。守点 `test-mail-pagination.cjs`
+只做逻辑结构断言（分页 / 行池守卫 / 事件现取 / 缓存 / 文案来源），不读 prefab JSON。
+
 ## 五之七、音效：唯一可覆写的资源路径（#683 / #685）
 
 运营在管理端「音效配置」里改 12 项（登录背景音 / 按钮点击 / 战士普攻 / 男女角色死亡 / 移动脚步 / 掉落 /
