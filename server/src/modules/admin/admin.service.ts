@@ -743,20 +743,11 @@ export class AdminService {
   /**
    * 详情用的 DTO（比列表多一组派生字段）
    *
-   * 不一致时记一条 warn —— 只记不拦：既存的存档不该因为「口径对不上」被改写，
-   * 而 `mismatch` 也不等于作弊（升级与重算之间存档就会命中，详见比对模块的文件头）。
-   * 所以日志里把两侧数值都带上，让看到的人自己判断。
+   * 装备 id 查不到时记一条 warn：那几件不参与计算，属性会少算一截，值得运营看一眼。
    */
   private toAdminRoleDetailDto(row: RoleWithAccountRow): AdminRoleDetailDto {
     const dto = AdminRoleDetailDto.fromRow(row, row.account_online_role_id);
     const { derived } = dto;
-    if (derived.mismatch) {
-      this.logger.warn(
-        `角色 ${row.id}（等级 ${row.level}）战斗属性两端口径不一致：` +
-          `服务端重算 combat=${derived.attributes?.combat} maxHp=${derived.attributes?.maxHp}；` +
-          `客户端上报 combat=${derived.reported.combat} maxHp=${derived.reported.maxHp}`,
-      );
-    }
     if (derived.unknownEquipmentIds.length > 0) {
       this.logger.warn(`角色 ${row.id} 有 ${derived.unknownEquipmentIds.length} 个装备 id 查不到属性：${derived.unknownEquipmentIds.join(", ")}`);
     }

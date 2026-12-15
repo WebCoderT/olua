@@ -1,7 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { RoleRow, RoleWithAccountRow } from "../../../database/rows";
 import { OCCUPATION_HINT, SEX_HINT } from "../../../common/constants/game-enums";
-import { compareRoleAttributesOfRole } from "../../combat/role-attribute-comparison";
+import { roleAttributeSourceOf, summarizeRoleAttributesWithNotes } from "../../combat/role-attributes";
 import { decodeStoredRoleData } from "../role-data.util";
 import { normalizeBagForRead } from "../role-inventory";
 import { IsBoolean } from "class-validator";
@@ -221,21 +221,12 @@ export class RoleDerivedAttributesDto {
   combat: number;
 }
 
-/** 存档里**客户端上报**的那一份（与服务端重算值对照着看） */
-export class RoleReportedAttributesDto {
-  @ApiProperty({ description: "存档里客户端上报的战斗力；没有或不是数字就是 null", type: "number", nullable: true })
-  combat: number | null;
-
-  @ApiProperty({ description: "存档里客户端上报的最大生命值；没有或不是数字就是 null", type: "number", nullable: true })
-  maxHp: number | null;
-}
-
 /**
  * 派生字段：服务端重算的战斗属性（**不在库里，每次读的时候现算**）
  *
- * 为什么要跟客户端上报的那份一起给出：服务端算的不一定「对」——
- * 玩家在升级与重算之间存档时，客户端那份才是旧的。这里只把两份摆出来，
- * **判定权交给看的人**，不做自动纠正（详见 combat/role-attribute-comparison 的文件头）。
+ * 客户端从 #541 起不再参与属性计算（战斗力除外），2026-12-16 起管理端也不再展示
+ * 「客户端上报值 vs 重算值」的对照 —— 那份上报只是上一次 roleUpdate 推过去的快照
+ * （还含状态倍率），拿它与基础重算值比只会产生假的不一致。这里只给服务端现算的一份。
  */
 export class RoleDerivedDto {
   @ApiProperty({
@@ -244,20 +235,6 @@ export class RoleDerivedDto {
     nullable: true,
   })
   attributes: RoleDerivedAttributesDto | null;
-
-  @ApiProperty({ description: "存档里客户端上报的那份（对照用）", type: RoleReportedAttributesDto })
-  reported: RoleReportedAttributesDto;
-
-  @ApiProperty({
-    description:
-      "两份对不上（口径不一致）。不等于作弊 —— 玩家在升级与重算之间存档也会命中；客户端配置漂移、存档留着旧装备 id 同样会命中。它只表示「这里值得看一眼」",
-  })
-  @IsBoolean()
-  mismatch: boolean;
-
-  @ApiProperty({ description: "这次到底比成了没有（false = 服务端算不出来，此时 mismatch 无意义）" })
-  @IsBoolean()
-  comparable: boolean;
 
   @ApiProperty({ description: "查不到属性的装备 id（客户端删了装备 / 存档留着旧 id 时命中，属性会悄悄少一截）", type: [String] })
   unknownEquipmentIds: string[];
@@ -269,14 +246,11 @@ export class RoleDerivedDto {
    * 管理端改动也会同步过去的权威值；存档里的那份是客户端写的。
    */
   static from(level: number, data: Record<string, unknown>): RoleDerivedDto {
-    const comparison = compareRoleAttributesOfRole(level, data);
+    const { summary, notes } = summarizeRoleAttributesWithNotes(roleAttributeSourceOf(level, data));
 
     const dto = new RoleDerivedDto();
-    dto.attributes = comparison.server;
-    dto.reported = { combat: comparison.reported.combat, maxHp: comparison.reported.maxHp };
-    dto.mismatch = comparison.mismatch;
-    dto.comparable = comparison.comparable;
-    dto.unknownEquipmentIds = comparison.unknownEquipmentIds;
+    dto.attributes = summary;
+    dto.unknownEquipmentIds = notes.unknownEquipmentIds;
     return dto;
   }
 }

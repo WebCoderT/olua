@@ -90,7 +90,6 @@ const ALLOWED_EDGES = [
   // 掉落监控的「单图上限占用水位」（#805）要读 `drop.maxGroundPerMap`：夹逼与坏值回落的口径
   // 只在 RuntimeParamsService 里有一份，管理端不自己解析那份 JSON
   { from: "modules/drops", to: "modules/game-config/runtime-params.service.ts", why: "单图上限水位读运行时参数（#805）" },
-  { from: "modules/roles", to: "modules/combat/role-attribute-comparison.ts", why: "属性比对纯函数" },
   // 商城购买收权（#304）：扣费与入包在存档域，成交价读 game-config 的定价服务（特殊价/统一价同源）
   { from: "modules/roles", to: "modules/game-config/mall-pricing.service.ts", why: "商城购买读成交价" },
   // 建号落点（#1449）：新角色 `onMap` 与 #859「还没有位置记录只准进这张」的准入闸

@@ -75,6 +75,22 @@ function main() {
   check(/observer\?: \{ zoneId: number \}/.test(proto), "身份带 observer 区信息");
   check(/RealtimeAdminSnapshotMessage/.test(proto), "协议有 adminSnapshot 消息类型");
 
+  console.log("— D2. 属性单一真相（2026-12-16 移除偏差对照）—");
+  const roleDto = strip(read("src/modules/roles/dto/role.dto.ts"));
+  check(!/class RoleReportedAttributesDto/.test(roleDto), "RoleReportedAttributesDto 已删");
+  check(!/\breported\b/.test(roleDto) && !/\bmismatch\b/.test(roleDto) && !/\bcomparable\b/.test(roleDto), "RoleDerivedDto 无 reported/mismatch/comparable 字段");
+  check(!/role-attribute-comparison/.test(roleDto) && !/compareRoleAttributes/.test(roleDto), "DTO 不再走比对模块");
+  check(/summarizeRoleAttributesWithNotes\(/.test(roleDto) && /unknownEquipmentIds/.test(roleDto), "DTO 用核心函数算 attributes + unknownEquipmentIds");
+  const rolesSrc = strip(read("src/modules/roles/roles.service.ts"));
+  check(!/warnIfAttributesMismatch/.test(rolesSrc) && !/compareRoleAttributes/.test(rolesSrc), "写档路径不再做偏差 warn");
+  const adminSrc = strip(read("src/modules/admin/admin.service.ts"));
+  check(!/derived\.mismatch/.test(adminSrc) && !/derived\.reported/.test(adminSrc), "管理端详情不再记偏差 warn");
+  const cardUi = strip(fs.readFileSync(path.join(ROOT, "../admin/src/components/RoleAttributesCard.tsx"), "utf8"));
+  check(!/存档旧值/.test(cardUi) && !/derived\.reported/.test(cardUi) && !/derived\.mismatch/.test(cardUi), "管理端属性卡不显示偏差");
+  check(!fs.existsSync(path.join(ROOT, "src/modules/combat/role-attribute-comparison.ts")), "比对模块文件已删");
+  const openapi = read("openapi.json");
+  check(!/RoleReportedAttributesDto/.test(openapi), "openapi 无 RoleReportedAttributesDto");
+
   console.log("— E. 反证 —");
   {
     const bad = snapshot.replace("summarizeOnlineAttributes(", "summarizeRoleAttributes(");

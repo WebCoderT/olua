@@ -10,7 +10,6 @@ import { BizException } from "../../common/errors/biz.exception";
 import { nobleDiscountActive } from "../../common/constants/nobles";
 import { bindOnDropOf, nobleTierOf, nobleTiersAtOrBelow } from "../../common/runtime-config-cache";
 import { isEquipmentVariantId, rollVariantOfBase, type EquipmentDropWeights } from "../../common/utils/roll-equipment-variant";
-import { compareRoleAttributesOfRole } from "../combat/role-attribute-comparison";
 import { roleAttributeSourceOf, summarizeRoleAttributes, summarizeOnlineAttributes, applyAttributeSummary } from "../combat/role-attributes";
 import { MallPricingService } from "../game-config/mall-pricing.service";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -568,9 +567,7 @@ export class RolesService {
       );
     }
     data.equipments = cleanedWorn.equipments;
-    // 比对在前（记录客户端这次上报了什么，观察用），重算在后（落库的一定是服务端算的）：
-    // 客户端那份自 #541 起只是演，谁强由这里的公式说了算
-    this.warnIfAttributesMismatch(roleId, level, data);
+    // 落库的一定是服务端重算的：客户端那份自 #541 起只是演，谁强由这里的公式说了算
     this.applyAuthoritativeAttributes(level, data);
     // 成长线双槽位（#1406）：落库前把 4 个槽位键写实并夹回链序合法域 ——
     // 老档缺键按回落规则补（见 role-growth-wear.ts），管理端把进度改小后的脏槽位在这里被夹回
@@ -3791,29 +3788,10 @@ export class RolesService {
   }
 
   /**
-   * 客户端上报的战斗属性与服务端重算还差多少（save 路径的可观测点）
-   *
-   * #541 起客户端已经不算属性了，这个比对从「防客户端算法漂移」降级为「写库前顺手看一眼
-   * 上报值有多旧」：mismatch 只打一条可检索的 warn，**随后 `applyAuthoritativeAttributes`
-   * 无条件用服务端结果覆盖落库** —— 观测与权威是两条独立的线，warn 不拦流程、
-   * 权威不靠 warn。一致时什么都不打（每次推进度都刷一条等于没有日志）。
-   */
-  private warnIfAttributesMismatch(roleId: string, level: number, data: Record<string, unknown>): void {
-    const comparison = compareRoleAttributesOfRole(level, data);
-    if (!comparison.mismatch || !comparison.server) return;
-    this.logger.warn(
-      `角色 ${roleId}（等级 ${level}）上报的战斗属性与服务端重算不一致：` +
-        `服务端 combat=${comparison.server.combat} maxHp=${comparison.server.maxHp}；` +
-        `客户端 combat=${comparison.reported.combat} maxHp=${comparison.reported.maxHp}`,
-    );
-  }
-
-  /**
    * 账本 / 成长线阶位以库为准（权威边界见 `role-authority.ts`）
    *
-   * 与 `warnIfAttributesMismatch` 的关系：那条是「派生值算不算得出对」，这条是
-   * 「这个字段根本不该由客户端决定」。前者记日志后照样覆盖，后者记日志后**也照样落库**
-   * （回填成库里的值再落）—— 都不拒收，因为拒收会让「客户端少收了一帧」变成玩不了。
+   * 客户端上报的派生值（战斗属性等）一律不采信、记日志后**照样落库**（回填成库里的值再落）
+   * —— 不拒收，因为拒收会让「客户端少收了一帧」变成玩不了。
    *
    * drift 只收「有自愈路径」的偏差（#1224）：这些字段都在 `roleUpdate` 帧里，库里改了
    * 下一个轮询周期就推回客户端覆盖，warn 是「帧到达前那一拍」的窗口记录。

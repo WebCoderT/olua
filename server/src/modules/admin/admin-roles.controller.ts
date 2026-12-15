@@ -90,9 +90,8 @@ export class AdminRolesController {
     description:
       "含完整 data（背包 / 装备等原样返回），并带一组 **derived**：服务端按存档输入**现算**的战斗属性。" +
       "别区的角色 id 返回 404。\n\n" +
-      "derived 不在库里、每次读的时候算，与 `data` 里客户端上报的那份并列给出 —— 服务端算的不一定「对」" +
-      "（玩家在升级与重算之间存档时，客户端那份才是旧的），所以只把两份摆出来，不做自动判定。\n\n" +
-      "`derived.mismatch` 表示两份对不上，**不等于作弊**：配置漂移、存档留着旧装备 id 同样会命中。",
+      "derived 不在库里、每次读的时候算。客户端从 #541 起不参与属性计算（战斗力除外），" +
+      "所以这里只给服务端现算的一份，不再附带客户端上报值的对照。",
     permissions: [Permission.ROLE_READ],
   })
   @ApiParam({ name: "id", description: "角色 id" })

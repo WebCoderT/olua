@@ -2572,34 +2572,11 @@ export type RoleDerivedAttributes = {
   combat: number;
 };
 
-export type RoleReportedAttributes = {
-  /**
-   * 存档里客户端上报的战斗力；没有或不是数字就是 null
-   */
-  combat: number | null;
-  /**
-   * 存档里客户端上报的最大生命值；没有或不是数字就是 null
-   */
-  maxHp: number | null;
-};
-
 export type RoleDerived = {
   /**
    * 服务端按存档输入现算的战斗属性；等级不在成长曲线里时为 null（服务端无处可取旧值，静默给 0 会被读成「算过了、结果就是 0」）
    */
   attributes: RoleDerivedAttributes | null;
-  /**
-   * 存档里客户端上报的那份（对照用）
-   */
-  reported: RoleReportedAttributes;
-  /**
-   * 两份对不上（口径不一致）。不等于作弊 —— 玩家在升级与重算之间存档也会命中；客户端配置漂移、存档留着旧装备 id 同样会命中。它只表示「这里值得看一眼」
-   */
-  mismatch: boolean;
-  /**
-   * 这次到底比成了没有（false = 服务端算不出来，此时 mismatch 无意义）
-   */
-  comparable: boolean;
   /**
    * 查不到属性的装备 id（客户端删了装备 / 存档留着旧 id 时命中，属性会悄悄少一截）
    */

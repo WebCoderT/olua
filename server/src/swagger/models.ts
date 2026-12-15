@@ -29,7 +29,7 @@ import { ApiEnvelopeDto, PageMetaDto, PageQueryDto } from "../common/dto/api-env
 import { HealthDto } from "../modules/health/dto/health.dto";
 import { CreateRoleDto, SaveRoleDto } from "../modules/roles/dto/create-role.dto";
 import { LeaderboardEntryDto, LeaderboardPageDto, LeaderboardQueryDto, LeaderboardSelfDto } from "../modules/leaderboard/dto/leaderboard.dto";
-import { AdminRoleDetailDto, AdminRoleDto, GrowthUpgradeResultDto, RoleDerivedAttributesDto, RoleDerivedDto, RoleReportedAttributesDto, RoleDto, RoleSummaryDto } from "../modules/roles/dto/role.dto";
+import { AdminRoleDetailDto, AdminRoleDto, GrowthUpgradeResultDto, RoleDerivedAttributesDto, RoleDerivedDto, RoleDto, RoleSummaryDto } from "../modules/roles/dto/role.dto";
 import { GrowthUpgradeDto } from "../modules/roles/dto/growth-upgrade.dto";
 import { MallPurchaseDto, MallPurchaseResultDto } from "../modules/roles/dto/mall-purchase.dto";
 import { SellEntryDto, SellGoodsDto, SellGoodsResultDto, SellLineDto } from "../modules/roles/dto/sell-goods.dto";
@@ -448,7 +448,6 @@ export const SWAGGER_MODELS = [
   AdminRoleDetailDto,
   RoleDerivedDto,
   RoleDerivedAttributesDto,
-  RoleReportedAttributesDto,
   AdminPatchRoleDto,
   RoleBagCellDto,
   BatchDeleteRolesDto,
