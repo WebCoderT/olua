@@ -1,18 +1,26 @@
-# 拆分模式 · Windows Terminal 多标签启动器（每个标签一个进程，日志实时可见）
-# 用法：PowerShell 里 `.\scripts\split-windows.ps1`
+﻿# 拆分模式 · Windows Terminal 多标签启动器（每个标签一个进程，日志实时可见）
+# 用法：PowerShell 里 `.\scripts\split-windows.ps1`，或 `make split-windows`
 #
 # 打开 7 个标签：Redis / 代理 / 存档 / 计算核心 / push-self / push-map / push-combat
 # 每个标签标题带区/频道，日志直接打在自己窗口里，互不干扰。
 
-$ErrorActionPreference = "Stop"
+# 注意：不要用 ErrorActionPreference=Stop —— npm/node 会往 stderr 写正常进度，
+# 在 Stop 模式下会被当成终止错误（症状：编译明明成功却报「编译失败」）。
+$ErrorActionPreference = "Continue"
+# 清掉受限终端注入的 NODE_OPTIONS shim（会让 node 子进程静默起不来，见 Makefile 顶部注释）
+$env:NODE_OPTIONS = ""
 $root = Split-Path -Parent $PSScriptRoot
 
-# 先编译（拆分入口走 dist）
+# 先编译（拆分入口走 dist）；不用管道，直接输出，靠 $LASTEXITCODE 判断
 Write-Host "[build] 编译服务端 ..." -ForegroundColor Cyan
 Push-Location "$root\server"
-& npm run build | Out-Null
-if ($LASTEXITCODE -ne 0) { Write-Error "编译失败"; Pop-Location; exit 1 }
+& npm run build
+$buildCode = $LASTEXITCODE
 Pop-Location
+if ($buildCode -ne 0) {
+  Write-Host "[错误] 编译失败（code=$buildCode），已中止开窗" -ForegroundColor Red
+  exit 1
+}
 
 $tabs = @(
   @{ Title = "REDIS5 :6380";   Cmd = "run-redis.cmd" },
@@ -27,7 +35,8 @@ $tabs = @(
 $wtArgs = @("--window")
 foreach ($tab in $tabs) {
   $cmdPath = Join-Path $PSScriptRoot $tab.Cmd
-  $wtArgs += @("--title", $tab.Title, "cmd", "/c", "`"$cmdPath`"")
+  $quoted = '"' + $cmdPath + '"'   # 避免内联反引号引号在 PowerShell 5.1 的解析歧义
+  $wtArgs += @("--title", $tab.Title, "cmd", "/c", $quoted)
 }
 Write-Host "[wt] 打开 $($tabs.Count) 个标签（Redis/代理/存档/核心/三推送）" -ForegroundColor Green
 & wt @wtArgs

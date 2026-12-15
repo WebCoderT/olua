@@ -5,6 +5,8 @@
 #
 # 日志直接打到当前终端窗口（不重定向到文件），窗口标题带区/频道，多窗口互不干扰。
 set -u
+# 清掉受限终端注入的 NODE_OPTIONS shim（会让 node 子进程静默起不来；普通终端无此变量，无害）
+unset NODE_OPTIONS
 source "$(dirname "$0")/lib-env.sh"
 
 ROLE="${1:?用法: bash scripts/run-one.sh <role>}"

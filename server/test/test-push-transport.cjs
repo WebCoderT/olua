@@ -107,6 +107,11 @@ function main() {
   const proxy = read("../scripts/ws-proxy.cjs");
   check(/\/api\/realtime\/admin/.test(proxy) && /3101/.test(proxy), "本地代理把 admin 路径直转核心 3101");
   check(fs.existsSync(path.join(ROOT, "../scripts/verify-admin-split.cjs")), "admin 拆分端到端验证脚本存在");
+  // PowerShell 5.1 按 GBK 读无 BOM 的 UTF-8；中文注释会破坏解析（症状：编译成功却误报「编译失败」）
+  for (const ps1 of ["dev-windows.ps1", "split-windows.ps1"]) {
+    const buf = fs.readFileSync(path.join(ROOT, "../scripts", ps1));
+    check(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf, `${ps1} 带 UTF-8 BOM（PowerShell 5.1 中文不乱码）`);
+  }
 
   console.log("— D2. 第二批：kick 断连 + 实例分组 + 心跳 —");
   const t2 = strip(read("src/modules/realtime/push-transport.service.ts"));
