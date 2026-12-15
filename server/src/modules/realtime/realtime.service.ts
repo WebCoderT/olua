@@ -961,14 +961,29 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       send(json: string): void {
         void self.pushTransport.publishFrame(channel, instanceId, [accountId], json);
       },
-      close(): void {
-        /* 虚拟 socket 的关闭由命令流 leave 驱动，这里空实现供顶号逻辑调用 */
+      close(code?: number, reason?: string): void {
+        // 核心主动断连（踢号/顶号/维护/合并）：下发控制指令让推送进程真正关闭客户端 socket
+        void self.pushTransport.publishControl(channel, instanceId, {
+          op: "kick",
+          accountId,
+          code: typeof code === "number" ? code : REALTIME_CLOSE.GOING_AWAY,
+          reason: typeof reason === "string" ? reason : "",
+        });
+      },
+      terminate(): void {
+        // sweep 心跳超时：同 kick，按异常关闭处理
+        void self.pushTransport.publishControl(channel, instanceId, {
+          op: "kick",
+          accountId,
+          code: REALTIME_CLOSE.GOING_AWAY,
+          reason: "心跳超时",
+        });
       },
       on(): void {
         /* 虚拟 socket 不订阅事件 */
       },
       ping(): void {
-        /* 心跳由推送进程负责 */
+        /* 心跳由推送进程负责（核心 sweep 只标记 isAlive，不真发 ping） */
       },
     } as unknown as TrackedSocket;
     this.accountInstance.set(`${accountId}:${channel}`, { instanceId, channel });
@@ -2669,6 +2684,35 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     const round = this.currentRound();
     // 阶段二（三通道）：按帧类型选频道连接。map/combat 帧推各自频道，其余仍走 self。
     const channel = frameChannelOf(frame.type);
+
+    // 阶段二B：split 模式按实例分组——同一帧只 stringify 一次、每个实例只发一条 stream 消息
+    // （带整组 accountIds），而不是每账号一条。100 人图 10Hz 从 1000 条/秒降到实例数条/秒。
+    if (this.pushTransport.enabled) {
+      const byInstance = new Map<string, string[]>();
+      for (const accountId of accountIds) {
+        const meta = this.accountInstance.get(`${accountId}:${channel}`);
+        if (!meta) continue;
+        const list = byInstance.get(meta.instanceId) ?? [];
+        list.push(accountId);
+        byInstance.set(meta.instanceId, list);
+      }
+      if (byInstance.size === 0) return;
+      const t0 = round ? performance.now() : 0;
+      const json = JSON.stringify(frame);
+      const byteLen = Buffer.byteLength(json);
+      if (round) {
+        round.stringifyMs += performance.now() - t0;
+        round.stringifies += 1;
+        round.bytes += byteLen * byInstance.size;
+        for (const ids of byInstance.values()) round.recipients += ids.length;
+      }
+      for (const [instanceId, ids] of byInstance) {
+        void this.pushTransport.publishFrame(channel, instanceId, ids, json);
+      }
+      return;
+    }
+
+    // 非 split：原样直发真 socket（行为零变化）
     const pool = channel === "map" || channel === "combat" ? this.channelSockets[channel] : this.connections;
     let json: string | null = null;
     let byteLen = 0;

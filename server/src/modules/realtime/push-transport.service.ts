@@ -25,6 +25,14 @@ export interface PushFrameMessage {
   seq: number;
 }
 
+/** 下行控制消息（核心 → 推送进程）：踢号等需要真正断开 socket 的指令 */
+export interface PushControlMessage {
+  op: "kick";
+  accountId: string;
+  code: number;
+  reason: string;
+}
+
 /** 上行命令消息（推送进程 → 核心） */
 export interface CoreCommandMessage {
   op: "join" | "leave" | "message" | "pong";
@@ -150,6 +158,44 @@ export class PushTransportService implements OnModuleDestroy {
         }
       } catch (error) {
         this.logger.warn(`读下行帧流失败：${error instanceof Error ? error.message : String(error)}`);
+      }
+      setImmediate(() => void loop());
+    };
+    void loop();
+  }
+
+  // ---- 核心侧：下发控制指令（踢号等） ----
+
+  /** 下发一条控制指令到指定推送实例（踢号：让进程真正关闭账号 socket） */
+  async publishControl(channel: string, instanceId: string, ctrl: PushControlMessage): Promise<void> {
+    const key = `ctrl:${channel}:${instanceId}`;
+    await this.ensureGroup(key, GROUP_PUSH);
+    await this.client().xadd(key, "*", "msg", JSON.stringify(ctrl));
+  }
+
+  /** 推送进程订阅自己那条控制流 */
+  async consumeControls(channel: string, instanceId: string, handler: (ctrl: PushControlMessage) => void): Promise<void> {
+    const key = `ctrl:${channel}:${instanceId}`;
+    await this.ensureGroup(key, GROUP_PUSH);
+    const groupConsumer = `ctrl-${instanceId}`;
+    const stream = this.client();
+    const loop = async (): Promise<void> => {
+      if (!this.enabled || this.stopped) return;
+      try {
+        const replies = await stream.xreadgroup("GROUP", GROUP_PUSH, groupConsumer, "COUNT", 100, "STREAMS", key, ">");
+        for (const [, entries] of replies ?? []) {
+          for (const [id, fields] of entries) {
+            if (!fields) continue;
+            try {
+              const raw = String(fields[fields.indexOf("msg") + 1] ?? "");
+              handler(JSON.parse(raw) as PushControlMessage);
+            } finally {
+              await stream.xack(key, GROUP_PUSH, id);
+            }
+          }
+        }
+      } catch (error) {
+        this.logger.warn(`读控制流失败：${error instanceof Error ? error.message : String(error)}`);
       }
       setImmediate(() => void loop());
     };

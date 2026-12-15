@@ -142,6 +142,27 @@ const createdServices = [];
       check(calls.xack.length === 1, "下行帧消费后 ack");
     }
 
+    console.log("— F. kick 控制通道 —");
+    {
+      const { service, calls, mockRedis } = makeService();
+      await service.publishControl("map", "z1-map-1", { op: "kick", accountId: "accX", code: 4003, reason: "被踢下线" });
+      const [key, , , json] = calls.xadd[0];
+      check(key === "ctrl:map:z1-map-1", "kick 写 ctrl:<channel>:<instance>");
+      check(JSON.parse(json).op === "kick" && JSON.parse(json).code === 4003, "kick 消息含 op/code");
+
+      const kicked = [];
+      let served = false;
+      mockRedis.xreadgroup = async () => {
+        if (served) return null;
+        served = true;
+        return [["ctrl:map:z1-map-1", [["300-0", ["msg", JSON.stringify({ op: "kick", accountId: "accX", code: 4003, reason: "" })]]]]];
+      };
+      service.consumeControls("map", "z1-map-1", (ctrl) => kicked.push(ctrl));
+      await new Promise((r) => setTimeout(r, 100));
+      check(kicked.length === 1 && kicked[0].accountId === "accX", "推送进程收到 kick 回调");
+      check(calls.xack.some((a) => a[0] === "ctrl:map:z1-map-1"), "kick 消费后 ack");
+    }
+
     // 停掉所有消费循环（否则 setImmediate 空转，进程不退出）
     for (const service of createdServices) await service.onModuleDestroy();
 

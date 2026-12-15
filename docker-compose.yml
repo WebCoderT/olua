@@ -139,8 +139,9 @@ services:
       timeout: 3s
       retries: 5
 
-  # 示例：区 1 的 self 频道推送进程。多区×多频道 = 多组这样的服务
-  # （PUSH_ZONE_ID / PUSH_CHANNEL / PUSH_INSTANCE_ID 各不相同，日志按区+频道分开看）。
+  # 区 1 的三条推送进程（self/map/combat）。多区 = 多组这样的服务，端口顺延：
+  # 区1 = 3111/3112/3113，区2 = 3121/3122/3123…（PUSH_ZONE_ID/PUSH_CHANNEL/PUSH_INSTANCE_ID
+  # 各不相同，instanceId 与日志上下文都带区+频道，分开看日志互不干扰）。
   push-self-z1:
     profiles: ["split"]
     build: ./server
@@ -166,6 +167,66 @@ services:
     command: ["node", "dist/main.push.js"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3111/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  push-map-z1:
+    profiles: ["split"]
+    build: ./server
+    image: olua-server:local
+    restart: unless-stopped
+    depends_on:
+      - redis
+    env_file:
+      - ./server/.env
+    environment:
+      NODE_ENV: production
+      DB_PATH: /app/data/olua.db
+      TRUST_PROXY: "true"
+      CORS_ORIGINS: ${OLUA_CORS_ORIGINS:-}
+      REALTIME_PORT: "3112"
+      REALTIME_SPLIT: "true"
+      REDIS_URL: redis://redis:6379
+      PUSH_CHANNEL: map
+      PUSH_ZONE_ID: "1"
+      PUSH_INSTANCE_ID: z1-map-1
+    volumes:
+      - olua-data:/app/data
+    command: ["node", "dist/main.push.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3112/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  push-combat-z1:
+    profiles: ["split"]
+    build: ./server
+    image: olua-server:local
+    restart: unless-stopped
+    depends_on:
+      - redis
+    env_file:
+      - ./server/.env
+    environment:
+      NODE_ENV: production
+      DB_PATH: /app/data/olua.db
+      TRUST_PROXY: "true"
+      CORS_ORIGINS: ${OLUA_CORS_ORIGINS:-}
+      REALTIME_PORT: "3113"
+      REALTIME_SPLIT: "true"
+      REDIS_URL: redis://redis:6379
+      PUSH_CHANNEL: combat
+      PUSH_ZONE_ID: "1"
+      PUSH_INSTANCE_ID: z1-combat-1
+    volumes:
+      - olua-data:/app/data
+    command: ["node", "dist/main.push.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3113/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       start_period: 15s

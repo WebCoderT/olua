@@ -7,7 +7,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { shardOf, shardCountOf } from "../../common/utils/shard.util";
 import { REALTIME_CLOSE, type RealtimeChannel } from "./realtime.protocol";
 import { openTicket } from "./realtime-ticket.util";
-import { PushTransportService, type PushFrameMessage } from "./push-transport.service";
+import { PushTransportService, type PushFrameMessage, type PushControlMessage } from "./push-transport.service";
 
 /**
  * 无状态推送进程（阶段二B，2026-12-16）
@@ -58,6 +58,7 @@ export class PushGatewayService implements OnApplicationBootstrap, OnModuleDestr
     this.server = new WebSocketServer({ noServer: true });
     httpServer.on("upgrade", this.handleUpgrade);
     void this.transport.consumeFrames(this.channel, this.instanceId, (msg) => this.deliver(msg));
+    void this.transport.consumeControls(this.channel, this.instanceId, (ctrl) => this.handleControl(ctrl));
     this.logger.log(`推送进程就绪：区 ${this.zoneId > 0 ? this.zoneId : "任意"} / 频道 ${this.channel} / 实例 ${this.instanceId}`);
   }
 
@@ -67,6 +68,19 @@ export class PushGatewayService implements OnApplicationBootstrap, OnModuleDestr
       const socket = this.sockets.get(accountId);
       if (!socket || socket.readyState !== WebSocket.OPEN) continue;
       socket.send(msg.json);
+    }
+  }
+
+  /** 核心下发的控制指令：kick = 真正关闭账号的客户端 socket */
+  private handleControl(ctrl: PushControlMessage): void {
+    if (ctrl.op !== "kick") return;
+    const socket = this.sockets.get(ctrl.accountId);
+    if (!socket) return;
+    this.logger.log(`收到核心 kick：账号 ${ctrl.accountId}（code=${ctrl.code}）${ctrl.reason}`);
+    try {
+      socket.close(ctrl.code, ctrl.reason);
+    } catch {
+      socket.terminate();
     }
   }
 

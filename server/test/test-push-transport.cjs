@@ -89,6 +89,22 @@ function main() {
   check(/realtimeSplit: boolean/.test(config), "配置接口声明");
   check(fs.existsSync(path.join(ROOT, "src/modules/realtime/push.module.ts")), "PushModule 存在");
 
+  console.log("— D2. 第二批：kick 断连 + 实例分组 + 心跳 —");
+  const t2 = strip(read("src/modules/realtime/push-transport.service.ts"));
+  check(/interface PushControlMessage/.test(t2) && /op: "kick"/.test(t2), "控制消息类型含 kick");
+  check(/publishControl\(/.test(t2) && /consumeControls\(/.test(t2), "控制通道收发");
+  check(/ctrl:\$\{channel\}:\$\{instanceId\}/.test(t2), "控制 stream 按频道:实例分 key");
+  const ensure2 = methodBody(svc, "private ensureVirtualSocket(");
+  check(/close\(code\?: number, reason\?: string\)/.test(ensure2) && /publishControl\(channel, instanceId/.test(ensure2), "虚拟 socket close 下发 kick");
+  check(/terminate\(\): void/.test(ensure2), "虚拟 socket terminate 实现（sweep 不崩）");
+  const gateway2 = strip(read("src/modules/realtime/push-gateway.service.ts"));
+  check(/consumeControls\(this\.channel, this\.instanceId/.test(gateway2), "推送进程订阅控制流");
+  check(/handleControl\(ctrl\)/.test(gateway2) && /socket\.close\(ctrl\.code, ctrl\.reason\)/.test(gateway2), "收到 kick 真正关 socket");
+  const stv = methodBody(svc, "private sendToViewers(");
+  check(/this\.pushTransport\.enabled/.test(stv) && /byInstance/.test(stv), "sendToViewers 有 split 分支");
+  check(/publishFrame\(channel, instanceId, ids, json\)/.test(stv), "按实例分组批量发布（ids 数组）");
+  check(/if \(!this\.pushTransport\.enabled\)/.test(stv) === false || /非 split：原样直发/.test(stv), "保留非 split 直发路径");
+
   console.log("— F. 反证 —");
   {
     const bad = publishFrame.replace(/`push:\$\{channel\}:\$\{instanceId\}`/, '"push:all"');
@@ -101,6 +117,14 @@ function main() {
   {
     const bad = pump.replace(/this\.channelSockets\[cmd\.channel\]/g, "this.channelSockets.map");
     check(!/this\.channelSockets\[cmd\.channel\]/.test(bad), "反证 C：按频道取池改固定 → 判红");
+  }
+  {
+    const occurrences = (ensure2.match(/publishControl\(channel, instanceId/g) || []).length;
+    check(occurrences === 2, "反证 D：close+terminate 各发一次 kick（缺一判红）", `occurrences=${occurrences}`);
+  }
+  {
+    const bad = stv.replace(/publishFrame\(channel, instanceId, ids, json\)/, "publishFrame(channel, instanceId, [ids[0]], json)");
+    check(/\[ids\[0\]\]/.test(bad), "反证 E：分组改回单账号 → 判红");
   }
 
   if (failures === 0) console.log("\nPASS：拆分第一批（开关休眠/Streams/区隔离/虚拟socket/配置/反证）全部通过。");
