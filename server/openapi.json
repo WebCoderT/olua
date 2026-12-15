@@ -44885,12 +44885,20 @@
             "type": "number",
             "description": "这张票该连哪个分片（#770 按区分片）：连接地址是 `…/realtime/s<shard>?ticket=…`。\n\n不分片的部署里恒为 `0`，且不带 `/s0` 的老地址同样可用（旧客户端不需要改）。",
             "example": 0
+          },
+          "channels": {
+            "type": "object",
+            "description": "三条频道的连接票据（self=自身、map=地图广播、combat=玩家互见）；新客户端用它们各连一条 WS",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "ticket",
           "expiresIn",
-          "shard"
+          "shard",
+          "channels"
         ]
       },
       "ApiEnvelopeDto": {

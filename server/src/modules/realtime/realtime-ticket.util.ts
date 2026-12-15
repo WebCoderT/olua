@@ -53,6 +53,12 @@ export interface TicketPayload {
    * 只收 adminSnapshot、不建玩家身份、不进战斗/广播（2026-12-16 管理端实时监控）。
    */
   r?: "player" | "observer";
+  /**
+   * 频道（阶段二 三通道拆分）：缺省 = `self`（兼容存量票）。
+   * `map` = 地图广播频道、`combat` = 玩家互见频道。三条连接各带一个频道标记，
+   * 服务端据此决定往这条连接推哪些帧。
+   */
+  c?: "self" | "map" | "combat";
 }
 
 /** GCM 的 IV 长度（96 位是 GCM 的推荐值）与认证标签长度 */
@@ -84,6 +90,27 @@ export function sealObserverTicket(
     secret,
   );
   return { ticket, expiresIn: ttlMs, shard };
+}
+
+/** 频道票据的类型（阶段二 三通道） */
+export type RealtimeChannel = "self" | "map" | "combat";
+
+/**
+ * 封一张带频道标记的连接票（阶段二 三通道，2026-12-16）——纯函数。
+ * 每张票独立 nonce（票据工具每次 newTicketNonce），三张票不会互相判「已用」。
+ */
+export function sealChannelTicket(
+  userId: string,
+  username: string,
+  zoneId: number,
+  secret: string,
+  ttlMs: number,
+  channel: RealtimeChannel,
+): string {
+  return sealTicket(
+    { a: userId, u: username, z: zoneId, n: newTicketNonce(), e: Date.now() + ttlMs, c: channel },
+    secret,
+  );
 }
 
 /** 由 `JWT_SECRET` 派生票据密钥（哈希一次：JWT 密钥可以任意长度，AES-256 只认 32 字节） */
@@ -136,5 +163,14 @@ export function openTicket(ticket: string, secret: string): TicketPayload | null
   if (typeof payload.n !== "string" || payload.n === "") return null;
   if (!Number.isFinite(payload.z) || !Number.isFinite(payload.e)) return null;
   if (payload.r !== undefined && payload.r !== "player" && payload.r !== "observer") return null;
-  return { a: payload.a, u: payload.u, z: Number(payload.z), n: payload.n, e: Number(payload.e), ...(payload.r ? { r: payload.r } : {}) };
+  if (payload.c !== undefined && payload.c !== "self" && payload.c !== "map" && payload.c !== "combat") return null;
+  return {
+    a: payload.a,
+    u: payload.u,
+    z: Number(payload.z),
+    n: payload.n,
+    e: Number(payload.e),
+    ...(payload.r ? { r: payload.r } : {}),
+    ...(payload.c ? { c: payload.c } : {}),
+  };
 }

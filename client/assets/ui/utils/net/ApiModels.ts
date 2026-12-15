@@ -13719,6 +13719,10 @@ export type RealtimeTicket = {
    * 不分片的部署里恒为 `0`，且不带 `/s0` 的老地址同样可用（旧客户端不需要改）。
    */
   shard: number;
+  /**
+   * 三条频道的连接票据（self=自身、map=地图广播、combat=玩家互见）；新客户端用它们各连一条 WS
+   */
+  channels: Record<string, string>;
 };
 
 export type PageMeta = {

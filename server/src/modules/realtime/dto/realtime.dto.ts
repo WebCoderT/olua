@@ -25,11 +25,25 @@ export class RealtimeTicketDto {
   })
   shard: number;
 
-  static of(ticket: string, expiresIn: number, shard: number): RealtimeTicketDto {
+  /**
+   * 阶段二（三通道）：三条连接各自的票据。
+   * 新客户端必须用 `channels` 分别连 self / map / combat 三条 WS —— 地图/玩家广播帧
+   * 只推对应频道，仅连 self 会看不到怪物和其他玩家。顶层 `ticket`（= self）仅为兼容
+   * 取票结构保留。服务端与客户端同仓库同版本发布，不存在混版。
+   */
+  @ApiProperty({
+    description: "三条频道的连接票据（self=自身、map=地图广播、combat=玩家互见）；新客户端用它们各连一条 WS",
+    type: "object",
+    additionalProperties: { type: "string" },
+  })
+  channels: { self: string; map: string; combat: string };
+
+  static of(ticket: string, expiresIn: number, shard: number, channels?: { self: string; map: string; combat: string }): RealtimeTicketDto {
     const dto = new RealtimeTicketDto();
     dto.ticket = ticket;
     dto.expiresIn = expiresIn;
     dto.shard = shard;
+    dto.channels = channels ?? { self: ticket, map: ticket, combat: ticket };
     return dto;
   }
 }

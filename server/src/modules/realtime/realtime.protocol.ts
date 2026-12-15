@@ -42,6 +42,11 @@ export interface RealtimeIdentity {
    * 不建玩家身份、不进 connections、不参与战斗/广播。区 id 决定它在哪个分片被接住。
    */
   observer?: { zoneId: number };
+  /**
+   * 连接频道（阶段二 三通道）：缺省 = `self`。`map`/`combat` 连接只收对应广播，
+   * 不进 connections、不建玩家身份。见 RealtimeTicket.c。
+   */
+  channel?: "self" | "map" | "combat";
 }
 
 /** 服务端 → 客户端：连接就绪 */
@@ -1925,3 +1930,37 @@ export const REALTIME_CLOSE = {
    */
   WRONG_SHARD: 4003,
 } as const;
+
+// ===========================================================================
+// 三通道帧归属（阶段二，2026-12-16）
+// ===========================================================================
+
+/** WS 频道：self = 自身/请求应答，map = 地图广播，combat = 玩家互见 */
+export type RealtimeChannel = "self" | "map" | "combat";
+
+/**
+ * 帧类型 → 频道（单一真相，守点锁定）
+ *
+ * 只有这几类广播帧走 map/combat 频道；其余（含 welcome / roleUpdate / settle /
+ * entityEnter/Leave / 各种 Result 应答）一律走 self —— 见实施方案 §二。
+ * entityEnter/Leave 一帧里同时带怪物与玩家，暂留 self 不拆（AOI 现状不变）。
+ */
+const MAP_CHANNEL_FRAMES = new Set<string>([
+  "world",
+  "world.reload",
+  "monster-ai",
+  "dropSpawn",
+  "dropRemove",
+  "dropNotice",
+]);
+const COMBAT_CHANNEL_FRAMES = new Set<string>(["players"]);
+
+/** 这条帧该在哪个频道推（未列出的 = self） */
+export function frameChannelOf(type: string): RealtimeChannel {
+  if (MAP_CHANNEL_FRAMES.has(type)) return "map";
+  if (COMBAT_CHANNEL_FRAMES.has(type)) return "combat";
+  return "self";
+}
+
+/** 频道常量（遍历用） */
+export const REALTIME_CHANNELS: readonly RealtimeChannel[] = ["self", "map", "combat"] as const;

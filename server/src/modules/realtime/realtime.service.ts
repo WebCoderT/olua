@@ -20,7 +20,7 @@ import type { InstanceCloseReason } from "../world/map-instance.service";
 import { worldMonsterSnapshotOf } from "../world/world-monster";
 import { isInstanceSlot, roomKey, splitRoomKey } from "../../common/utils/room-key.util";
 import { ownsZone, shardCountOf, shardOf, shardSegment } from "../../common/utils/shard.util";
-import { newTicketNonce, sealTicket, sealObserverTicket, openTicket } from "./realtime-ticket.util";
+import { sealChannelTicket, sealObserverTicket, openTicket } from "./realtime-ticket.util";
 import { MapService, type MapEnterReject } from "../map/map.service";
 import { roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
 import { RuntimeConfigService } from "../game-config/runtime-config.service";
@@ -66,6 +66,7 @@ import {
   type RealtimePosCorrectMessage,
   type RealtimePathMessage,
   type RealtimeQuestMessage,
+  frameChannelOf,
   type RealtimeServerMessage,
   type RealtimeSettleMessage,
   type RealtimeStatusMessage,
@@ -245,6 +246,14 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
   private readonly connections = new Map<string, TrackedSocket>();
   /** 管理端监控观察者（2026-12-16）：按连接对象存（管理员可能多开），只收 adminSnapshot */
   private readonly observers = new Set<TrackedSocket>();
+  /**
+   * 阶段二（三通道）地图/战斗频道连接：不进 connections、不建玩家身份，
+   * 只按频道收广播帧。self 连接仍在 connections（顶号/请求/身份不变）。
+   */
+  private readonly channelSockets: Record<"map" | "combat", Map<string, TrackedSocket>> = {
+    map: new Map<string, TrackedSocket>(),
+    combat: new Map<string, TrackedSocket>(),
+  };
   private server: WebSocketServer | null = null;
   private httpServer: HttpServer | null = null;
   private heartbeatTimer: NodeJS.Timeout | null = null;
@@ -336,14 +345,14 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     // **所有线**的观看者 —— 只发公共线的话，分线的人看不见别人丢下的东西（#1000）。
     // 等 #805 把掉落搬进 Room，这里换成按房号找人即可（其余不动）
     this.drops.onBroadcast = (zoneId, mapId, frame) => {
+      // 掉落帧走 map 频道（阶段二）：按 viewers 找各自账号的 map 连接
       for (const accountId of this.world.viewersOfMap(zoneId, mapId)) {
-        const socket = this.connections.get(accountId);
-        if (socket) this.send(socket, frame);
+        this.sendToAccount(accountId, frame);
       }
     };
-    // 稀有掉落公告（#802）：全服一条，遍历全部连接 —— 实时进程持有所有 WS 连接，不需要跨进程
+    // 稀有掉落公告（#802）：全服一条，遍历全部 map 频道连接 —— 实时进程持有所有 WS 连接，不需要跨进程
     this.drops.onAnnounce = (frame) => {
-      for (const socket of this.connections.values()) this.send(socket, frame);
+      for (const socket of this.channelSockets.map.values()) this.send(socket, frame);
     };
   }
 
@@ -362,11 +371,15 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     this.dropExpiredTickets();
     const ttl = this.ticketTtlMs();
     const zoneId = this.roles.zoneOf(user.id);
-    const ticket = sealTicket(
-      { a: user.id, u: user.username, z: zoneId, n: newTicketNonce(), e: Date.now() + ttl },
-      this.ticketSecret(),
-    );
-    return RealtimeTicketDto.of(ticket, ttl, shardOf(zoneId, this.shardCount()));
+    const secret = this.ticketSecret();
+    // 阶段二（三通道）：一次发三张独立票据。顶层 ticket = self（旧客户端照用、连默认端点即 self 频道）。
+    // 每张票带 c 标记，服务端据此把连接登记到对应频道；独立 nonce 互不判重。
+    const channels = {
+      self: sealChannelTicket(user.id, user.username, zoneId, secret, ttl, "self"),
+      map: sealChannelTicket(user.id, user.username, zoneId, secret, ttl, "map"),
+      combat: sealChannelTicket(user.id, user.username, zoneId, secret, ttl, "combat"),
+    };
+    return RealtimeTicketDto.of(channels.self, ttl, shardOf(zoneId, this.shardCount()), channels);
   }
 
   /**
@@ -504,12 +517,10 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     // #810：这份快照**不按 AOI 裁** —— 刚进图的人服务端还不知道他在哪，先给全量；
     // 第一拍 AOI 会把 3×3 格外的实体 leave 掉（基线在 worldJoin 里 seed 成同一批 id）
     this.presence.onSendTo = (accountId, data) => {
-      const socket = this.connections.get(accountId);
-      if (!socket) return;
       const filtered = this.visiblePlayers(accountId, data);
       // 全被拉黑 = 什么都不剩：不发空帧（客户端本来就没有这些人）
       if (!filtered) return;
-      this.send(socket, { type: "players", data: filtered } satisfies RealtimePlayersMessage);
+      this.sendToAccount(accountId, { type: "players", data: filtered } satisfies RealtimePlayersMessage);
     };
     // 聊天投递（#395）：ChatService 选好收件人列表，这里对着连接表发；
     // from.accountId 在 ChatService 侧已组好，帧到这里就是成品
@@ -783,9 +794,19 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       else this.refuse(socket, 401, result.code, result.message);
       return;
     }
+    // 阶段二（三通道）：路径频道必须与票里的频道一致（拿 map 票连 combat 路径 = 401）。
+    // 路径不带频道（老客户端 /realtime）= 票必须是 self（缺省）。
+    const pathChannel = this.channelOfPath(pathname);
+    const ticketChannel = result.identity.channel ?? "self";
+    if (pathChannel !== ticketChannel) {
+      this.refuse(socket, 401, BizCode.TOKEN_INVALID, "连接路径与票据频道不一致");
+      return;
+    }
 
     this.server?.handleUpgrade(request, socket, head, (client) => {
       if (result.identity.observer) this.adoptObserver(client as TrackedSocket, result.identity);
+      else if (result.identity.channel === "map" || result.identity.channel === "combat")
+        this.adoptBroadcastChannel(client as TrackedSocket, result.identity);
       else this.adopt(client as TrackedSocket, result.identity);
     });
   };
@@ -804,10 +825,30 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     if (pathname === this.path) return null;
     const prefix = `${this.path}/`;
     if (!pathname.startsWith(prefix)) return undefined;
-    const segment = pathname.slice(prefix.length);
-    if (!segment.startsWith("s")) return undefined;
-    const index = Number(segment.slice(1));
+    let rest = pathname.slice(prefix.length);
+    // 阶段二（三通道）：路径可带频道段（/realtime/map/s1 或 /realtime/map）。
+    // 频道段不参与分片判定，剥掉后按原来的 s<k> 规则解析。
+    for (const channel of ["map", "combat"]) {
+      if (rest === channel) return null;
+      if (rest.startsWith(`${channel}/`)) {
+        rest = rest.slice(channel.length + 1);
+        break;
+      }
+    }
+    if (!rest.startsWith("s")) return undefined;
+    const index = Number(rest.slice(1));
     return Number.isInteger(index) && index >= 0 ? index : undefined;
+  }
+
+  /** 握手路径里的频道段（阶段二 三通道）：缺省 self，未知频道返回 null（由调用方拒连） */
+  private channelOfPath(pathname: string): "self" | "map" | "combat" | null {
+    if (!pathname.startsWith(`${this.path}/`)) return "self";
+    const rest = pathname.slice(this.path.length + 1);
+    if (rest === "map" || rest.startsWith("map/")) return "map";
+    if (rest === "combat" || rest.startsWith("combat/")) return "combat";
+    // /realtime/s1 这类是 self + 分片
+    if (rest.startsWith("s")) return "self";
+    return null;
   }
 
   /**
@@ -846,8 +887,48 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         id: payload.a,
         username: payload.u,
         ...(payload.r === "observer" ? { observer: { zoneId: payload.z } } : {}),
+        ...(payload.c ? { channel: payload.c } : {}),
       },
     };
+  }
+
+  /**
+   * 收下一条地图/战斗频道连接（阶段二 三通道，2026-12-16）
+   *
+   * 与 self 连接的区别：**只收广播、不建玩家会话** —— 不进 connections（不顶号、不参与
+   * 请求路由与断线清状态）、不播种、不参与战斗；只登记到对应频道的订阅集合，由广播出口
+   * 按帧类型选它发。身份 id 仍保留（广播出口按 accountId 找这条连接）。
+   * 心跳与 self 一致：welcome 带心跳间隔，ping 回 pong。
+   */
+  private adoptBroadcastChannel(socket: TrackedSocket, identity: RealtimeIdentity): void {
+    const channel = identity.channel as "map" | "combat";
+    socket.isAlive = true;
+    socket.identity = identity;
+    // 同一账号同频道只留一条（新连接顶旧），与 self 的顶号语义一致
+    const previous = this.channelSockets[channel].get(identity.id);
+    if (previous) previous.close(REALTIME_CLOSE.REPLACED, "该频道已在别处建立新连接");
+    this.channelSockets[channel].set(identity.id, socket);
+    socket.on("pong", () => {
+      socket.isAlive = true;
+    });
+    // 广播频道只读：上行只认 ping/pong，其余帧忽略（改包也进不来）
+    socket.on("message", (raw: RawData) => {
+      try {
+        const parsed = JSON.parse(String(raw)) as { type?: string };
+        if (parsed?.type === "ping") this.send(socket, { type: "pong", data: { serverTime: Date.now() } });
+      } catch {
+        /* 坏帧忽略 */
+      }
+    });
+    socket.on("error", () => undefined);
+    socket.on("close", () => {
+      // 只清自己那条：被顶掉的旧连接稍后才走到这里，那时 map 里已是新连接
+      if (this.channelSockets[channel].get(identity.id) === socket) this.channelSockets[channel].delete(identity.id);
+    });
+    this.send(socket, {
+      type: "welcome",
+      data: { userId: identity.id, username: identity.username, heartbeatMs: this.heartbeatMs(), serverTime: Date.now() },
+    });
   }
 
   /**
@@ -1461,7 +1542,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       });
       // 掉落快照照旧按「区 + 图」取（#805 才把掉落搬进 Room）：现在两条线共用一份地面掉落，
       // 所以这里给的是全量而不是「新房的那一份」—— 客户端按 id upsert，重复给不会出错
-      this.send(socket, {
+      this.sendToAccount(accountId, {
         type: "world",
         data: { ...snapshot, drops: this.drops.snapshotOf(current.zoneId, current.mapId) },
       });
@@ -1665,7 +1746,9 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       type: "world",
       data: { ...snapshot, drops: this.drops.snapshotOf(dest.zoneId, dest.mapId) },
     };
-    this.send(socket, frame);
+    // world 帧走 map 频道（阶段二）：客户端须在三条连接都 welcome 后才发 worldJoin，
+    // 保证这里 map 连接已登记。worldJoin 本身走 self（上行只在 self）。
+    this.sendToAccount(accountId, frame);
     // 玩家互见（#324）：随 world 应答发一份同图全量快照（增量帮不上「刚进图的人」）
     this.presence.join(accountId, dest.roomId);
     // AOI 基线（#810）：进图这一刻还不知道他在哪（pos 帧随后才到），所以上面给的是
@@ -2136,8 +2219,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       }
     }
     for (const one of custom) {
-      const socket = this.connections.get(one.accountId);
-      if (socket) this.send(socket, { type: "players", data: one.data } satisfies RealtimePlayersMessage);
+      this.sendToAccount(one.accountId, { type: "players", data: one.data } satisfies RealtimePlayersMessage);
     }
   }
 
@@ -2481,12 +2563,28 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
    * 每收件人都要各 stringify 一次 —— 量的是同一份数据。这里挪到循环外做一次。
    * 定向帧（私聊 / 队伍 / 状态推送 / 应答）不走这里，仍走 `send()`。
    */
+  /**
+   * 定向给一个账号发帧，按帧类型选频道连接（阶段二 三通道）
+   *
+   * 用于那些不走 sendToViewers 的单人帧（进图 world 应答 / 互见全量快照 / changeChannel
+   * 后的 world）。self 帧仍发 self 连接，map/combat 帧发对应频道连接。
+   */
+  private sendToAccount(accountId: string, frame: RealtimeServerMessage): void {
+    const channel = frameChannelOf(frame.type);
+    const pool = channel === "map" || channel === "combat" ? this.channelSockets[channel] : this.connections;
+    const socket = pool.get(accountId);
+    if (socket) this.send(socket, frame);
+  }
+
   private sendToViewers(accountIds: Iterable<string>, frame: RealtimeServerMessage): void {
     const round = this.currentRound();
+    // 阶段二（三通道）：按帧类型选频道连接。map/combat 帧推各自频道，其余仍走 self。
+    const channel = frameChannelOf(frame.type);
+    const pool = channel === "map" || channel === "combat" ? this.channelSockets[channel] : this.connections;
     let json: string | null = null;
     let byteLen = 0;
     for (const accountId of accountIds) {
-      const socket = this.connections.get(accountId);
+      const socket = pool.get(accountId);
       if (!socket || socket.readyState !== WebSocket.OPEN) continue;
       if (json === null) {
         const t0 = round ? performance.now() : 0;

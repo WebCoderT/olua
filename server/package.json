@@ -21,6 +21,7 @@
     "test:e2e:monster-resource": "node --disable-warning=ExperimentalWarning test/e2e-monster-resource.cjs",
     "test:e2e:monster-drop": "node --disable-warning=ExperimentalWarning test/e2e-monster-drop.cjs",
     "test:e2e:protocol-slim": "node --disable-warning=ExperimentalWarning test/e2e-protocol-slim.cjs",
+    "test:e2e:realtime-channels": "node --disable-warning=ExperimentalWarning test/e2e-realtime-channels.cjs",
     "test:e2e:zone-roles": "node --disable-warning=ExperimentalWarning test/e2e-zone-roles.cjs",
     "test:e2e:zone-guild": "node --disable-warning=ExperimentalWarning test/e2e-zone-guild.cjs",
     "test:e2e:zone-no-param": "node --disable-warning=ExperimentalWarning test/e2e-zone-no-param.cjs",

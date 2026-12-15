@@ -135,8 +135,23 @@ function wsOriginOf(baseUrl: string): string {
  * **0 不拼**：不分片的部署与老服务端都只认 `…/realtime`，少拼一段就少一个兼容分支。
  */
 export function buildRealtimeUrl(ticket: string, shard = 0): string {
+  return buildChannelUrl(ticket, shard, "self");
+}
+
+/** 频道连接类型（阶段二 三通道） */
+export type RealtimeChannel = "self" | "map" | "combat";
+
+/**
+ * 拼一条频道连接地址（阶段二 三通道）
+ *
+ * 路径形态：self = `/realtime[/s<k>]`；map/combat = `/realtime/<channel>[/s<k>]`。
+ * 频道段在分片之前，与服务端 shardOfPath / channelOfPath 的解析一致。
+ */
+function buildChannelUrl(ticket: string, shard: number, channel: RealtimeChannel): string {
   const base = networkConfig.baseUrl.replace(/\/+$/, "");
-  const path = shard > 0 ? `${realtimePath()}/s${shard}` : realtimePath();
+  const root = realtimePath();
+  const withChannel = channel === "self" ? root : `${root}/${channel}`;
+  const path = shard > 0 ? `${withChannel}/s${shard}` : withChannel;
   return `${wsOriginOf(base)}${path}?ticket=${encodeURIComponent(ticket)}`;
 }
 
@@ -146,8 +161,28 @@ interface ServerFrame {
   data?: unknown;
 }
 
+/**
+ * 广播频道连接（阶段二 三通道）
+ *
+ * 与 self 的 socket 不同：这两条只做「握手 + 心跳 + 收帧转发」，不参与顶号/重连状态机。
+ * 断线单独退避重连；收帧按类型转发到 CombatChannel 对应 dispatch。
+ */
+interface BroadcastSocket {
+  channel: "map" | "combat";
+  socket: WebSocket;
+  heartbeatMs: number;
+  welcomeSeen: boolean;
+  retryTimer: ReturnType<typeof setTimeout> | null;
+  retryAttempts: number;
+  pingTimer: ReturnType<typeof setInterval> | null;
+}
+
 export default class RealtimeClient {
   private static socket: WebSocket | null = null;
+  /** 阶段二（三通道）map/combat 两条广播连接（self 仍是上面的 socket，逻辑零改动） */
+  private static broadcastSockets: Partial<Record<"map" | "combat", BroadcastSocket>> = {};
+  /** 最近一次取票的三频道票据（广播连接重连时复用取票；票据一次性，重连一律重新取票） */
+  private static lastTicketResult: { ticket: string; shard: number; channels: Record<string, string> } | null = null;
   private static currentStatus: RealtimeStatus = RealtimeStatus.Idle;
   /** true = 已停（不在跑）。初始为 true，start() 才置 false */
   private static stopped = true;
@@ -268,6 +303,22 @@ export default class RealtimeClient {
   static stop(): void {
     this.stopped = true;
     this.clearTimers();
+    // 阶段二（三通道）：摘掉两条广播连接（先清定时器与回调再 close，避免触发重连）
+    for (const channel of ["map", "combat"] as const) {
+      const state = this.broadcastSockets[channel];
+      if (!state) continue;
+      if (state.retryTimer) clearTimeout(state.retryTimer);
+      if (state.pingTimer) clearInterval(state.pingTimer);
+      state.socket.onclose = null;
+      state.socket.onmessage = null;
+      try {
+        state.socket.close(1000);
+      } catch {
+        /* 已经关了 */
+      }
+      this.broadcastSockets[channel] = null;
+    }
+    this.lastTicketResult = null;
     const socket = this.socket;
     this.socket = null;
     this.userId = null;
@@ -296,12 +347,15 @@ export default class RealtimeClient {
     this.emit(RealtimeStatus.Connecting, {});
     let ticket: string;
     let shard: number;
+    let channels: Record<string, string> = {};
     try {
       // 静默：重连是后台自己跑的，失败提示由 onStatusChange 统一发一条，不能让请求层每次都弹
       const result = await RealtimeApi.ticket({ silent: true });
       ticket = result.ticket;
       // 分片（#770）：票里带着「这个账号该连哪个实时进程」，非 0 时拼进路径
       shard = result.shard ?? 0;
+      // 阶段二（三通道）：三频道票据（老服务端不带 → 空对象，广播帧仍走 self）
+      channels = result.channels ?? {};
     } catch (error) {
       const detail = error instanceof ApiError ? error.describe() : String(error);
       console.warn(`[realtime] 取连接票据失败：${detail}`);
@@ -315,7 +369,129 @@ export default class RealtimeClient {
       return;
     }
     if (this.stopped) return;
+    // 阶段二（三通道）：记住这次的三频道票据，供广播连接建连/重连用
+    this.lastTicketResult = { ticket, shard, channels };
     this.connect(ticket, shard);
+    this.openBroadcastChannels();
+  }
+
+  /** 建 map/combat 两条轻量广播连接（self 的 connect 不受影响） */
+  private static openBroadcastChannels(): void {
+    const t = this.lastTicketResult;
+    if (!t) return;
+    for (const channel of ["map", "combat"] as const) {
+      const channelTicket = t.channels[channel];
+      if (!channelTicket) continue; // 老服务端不发 channels：跳过，广播帧仍走 self（兼容）
+      this.openOneBroadcast(channel, channelTicket, t.shard);
+    }
+  }
+
+  private static openOneBroadcast(channel: "map" | "combat", ticket: string, shard: number): void {
+    // 已有连接就不重复建（幂等：重连/重复 start 不叠连接）
+    if (this.broadcastSockets[channel]?.socket) return;
+    const url = buildChannelUrl(ticket, shard, channel);
+    let socket: WebSocket;
+    try {
+      const WsWithCa = WebSocket as unknown as new (url: string, protocols?: string[], caFilePath?: string) => WebSocket;
+      socket = new WsWithCa(url, [], nativeCaFilePath());
+    } catch {
+      this.retryBroadcast(channel);
+      return;
+    }
+    const state: BroadcastSocket = { channel, socket, heartbeatMs: 0, welcomeSeen: false, retryTimer: null, retryAttempts: 0, pingTimer: null };
+    this.broadcastSockets[channel] = state;
+    socket.onopen = () => undefined; // welcome 到达才算握手完成
+    socket.onmessage = (event: MessageEvent) => this.onBroadcastFrame(state, event.data);
+    socket.onerror = () => undefined;
+    socket.onclose = () => {
+      if (this.broadcastSockets[channel]?.socket !== socket) return; // 被替换/主动停：不重连
+      this.broadcastSockets[channel] = null;
+      if (!this.stopped) this.retryBroadcast(channel);
+    };
+  }
+
+  /** 广播连接收帧：welcome 起心跳，其它帧按类型转发到 CombatChannel 的 dispatch */
+  private static onBroadcastFrame(state: BroadcastSocket, raw: unknown): void {
+    const frame = this.parseFrame(raw);
+    if (!frame || !frame.type) return;
+    if (frame.type === "welcome") {
+      state.welcomeSeen = true;
+      state.retryAttempts = 0;
+      const data = (frame.data ?? {}) as { heartbeatMs?: unknown };
+      state.heartbeatMs = this.heartbeatMsOf(data.heartbeatMs);
+      // 广播连接也按节拍 ping（服务端 pong 回同一条连接）
+      state.pingTimer = setInterval(() => {
+        if (state.socket.readyState === SOCKET_OPEN) state.socket.send(JSON.stringify({ type: "ping" }));
+      }, state.heartbeatMs);
+      // map 连接就绪：若 self 也已连，现在可以发 worldJoin（world 帧有 map 连接接了）
+      if (state.channel === "map") this.maybeResendWorldJoin();
+      return;
+    }
+    if (frame.type === "pong" || frame.type === "error") return;
+    this.dispatchBroadcastFrame(frame.type, frame.data);
+  }
+
+  /** 把广播帧转到 CombatChannel 对应 dispatch（map/combat 帧全集，见协议映射） */
+  private static dispatchBroadcastFrame(type: string, data: unknown): void {
+    switch (type) {
+      case "world":
+        CombatChannel.dispatchWorld(data);
+        break;
+      // world.reload：self 的 onFrame 同样不处理（现状忽略），这里保持一致
+      case "monster-ai":
+        CombatChannel.dispatchMonsterAi(data);
+        break;
+      case "dropSpawn":
+        CombatChannel.dispatchDropSpawn(data);
+        break;
+      case "dropRemove":
+        CombatChannel.dispatchDropRemove(data);
+        break;
+      case "dropNotice":
+        CombatChannel.dispatchDropNotice(data);
+        break;
+      case "players":
+        CombatChannel.dispatchPlayers(data);
+        break;
+      default:
+        // 广播连接理论上只收上述帧；其它帧（welcome/pong/error）上面已处理，
+        // 剩余的一律忽略——不转给 self 的 dispatch，避免重复处理。
+        break;
+    }
+  }
+
+  /**
+   * 三条连接就绪后补发 worldJoin（阶段二）
+   *
+   * world 帧走 map 连接，所以必须 self 已连 + map 已 welcome 才发，否则 world 帧会丢。
+   * combat 连接不阻塞：players 是增量广播，它建好后自然收到；先发 worldJoin 不影响。
+   * 服务端 worldJoin 幂等（重复 join 只是重新播种），这里不额外去重。
+   */
+  private static maybeResendWorldJoin(): void {
+    if (this.currentStatus !== RealtimeStatus.Connected) return;
+    // 老服务端不发 channels → broadcastSockets.map 不存在 → 不等待（world 帧走 self）
+    const mapState = this.broadcastSockets.map;
+    if (mapState && !mapState.welcomeSeen) return;
+    CombatChannel.resendWorldJoin();
+  }
+
+  /** 广播连接断线退避重连：重新取票（票据一次性），拿到新票后只重建这一条 */
+  private static retryBroadcast(channel: "map" | "combat"): void {
+    const state = this.broadcastSockets[channel];
+    if (state?.retryTimer) clearTimeout(state.retryTimer);
+    const delay = Math.min(1000 * 2 ** (state?.retryAttempts ?? 0), 15000);
+    if (state) state.retryAttempts += 1;
+    const timer = setTimeout(() => {
+      if (this.stopped) return;
+      void RealtimeApi.ticket({ silent: true })
+        .then((result) => {
+          if (this.stopped) return;
+          const t = result.channels?.[channel];
+          if (t) this.openOneBroadcast(channel, t, result.shard ?? 0);
+        })
+        .catch(() => this.retryBroadcast(channel));
+    }, delay);
+    if (state) state.retryTimer = timer;
   }
 
   /** 拿票据去建连（地址由 configs/network.baseUrl 推出来，客户端不写第二份地址） */
@@ -394,7 +570,9 @@ export default class RealtimeClient {
       // 补发最近一次进图登记：断线回来服务端不记得这个观看者了；
       // **首次连接也要发** —— 建图常比连接快（#493），那时 spawnAll 已经把图 id 记进 lastJoin
       // 但没有通道可发，只能在这里补上。没有 lastJoin（还没进过图）时是无操作。
-      CombatChannel.resendWorldJoin();
+      // 阶段二（三通道）：world 帧发给 map 连接，所以要等 self + map 都 welcome 才发 worldJoin，
+      // 否则 world 帧发到尚未建好的 map 连接会丢。
+      this.maybeResendWorldJoin();
       this.emit(RealtimeStatus.Connected, { reconnected });
       return;
     }
