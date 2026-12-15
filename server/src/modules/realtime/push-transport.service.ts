@@ -67,9 +67,17 @@ export class PushTransportService implements OnModuleDestroy {
     if (!this.redis) {
       // url 留空 = ioredis 无参默认（本机 6379）；不在代码里写主机字面量，地址只来自 .env
       const url = this.config.get<string>("redisUrl");
-      const options = { lazyConnect: false, maxRetriesPerRequest: 2 };
+      // 分窗口启动时 push/core 可能比 Redis 先起：无限重连 + 请求无限等待，
+      // 让进程自动等到 Redis 就绪，而不是重试几次就崩（maxRetriesPerRequest 默认 20 会抛未捕获错误）。
+      const options = {
+        lazyConnect: false,
+        maxRetriesPerRequest: null as number | null,
+        enableOfflineQueue: true,
+        retryStrategy: (times: number) => Math.min(times * 500, 2000), // 退避到 2 秒封顶，永不放弃
+      };
       this.redis = url ? new Redis(url, options) : new Redis(options);
-      this.redis.on("error", (error) => this.logger.warn(`Redis 连接错误：${error.message}`));
+      this.redis.on("error", (error) => this.logger.warn(`Redis 连接错误（会自动重连）：${error.message}`));
+      this.redis.on("connect", () => this.logger.log("Redis 已连接"));
     }
     return this.redis;
   }

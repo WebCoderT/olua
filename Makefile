@@ -66,7 +66,9 @@ CREATOR ?= CocosCreator
         server-dev server-build server-start server-e2e server-e2e-guard \
         server-e2e-monster-resource server-e2e-monster-drop server-e2e-spawn-refresh server-e2e-equipment-slots server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
         server-verify gen-api image-manifest optimize-resources admin-dev \
-        admin-build admin-typecheck admin-test admin-preview icons clean
+        admin-build admin-typecheck admin-test admin-preview icons clean \
+        dev-api dev-realtime split-redis split-proxy split-api split-core split-self split-map split-combat \
+        dev-windows split-windows dev-tmux split-tmux verify-split verify-admin-split
 
 # ==============================================================================
 #  总览
@@ -290,6 +292,68 @@ server-build: ## 编译服务端到 server/dist
 
 server-start: ## 跑服务端已构建产物（需先 make server-build）
 	@cd server && $(NPM) run start
+
+# ------------------------------------------------------------------------------
+#  多进程本地运行（realtime 拆分架构，2026-12-16）
+#
+#  两种用法：
+#    1) 单进程 target：每个终端窗口跑一个 make 命令，日志实时打在该窗口 —— 天然跨平台。
+#    2) 一键多窗口：dev-windows/split-windows（Windows Terminal）、dev-tmux/split-tmux（mac/Linux）。
+#
+#  开发模式（REALTIME_SPLIT=false，改 src 自动重启）：
+#    make dev-api       存档 :3100      make dev-realtime   实时 :3101
+#  拆分模式（REALTIME_SPLIT=true，模拟线上，每个区一组三条 WS）：
+#    make split-redis   Redis5 :6380   make split-proxy    代理 :3100
+#    make split-api     存档 :3200     make split-core     计算核心 :3101
+#    make split-self    推送区1/self :3111   make split-map   推送区1/map :3112
+#    make split-combat  推送区1/combat :3113
+# ------------------------------------------------------------------------------
+
+dev-api: ## 开发模式：存档进程 :3100（改代码自动重启；本窗口看日志）
+	@bash scripts/run-one.sh dev-server
+
+dev-realtime: ## 开发模式：实时进程 :3101（改代码自动重启；本窗口看日志）
+	@bash scripts/run-one.sh dev-realtime
+
+split-redis: ## 拆分模式：Redis5 :6380（Streams 总线；本窗口看日志）
+	@bash scripts/run-one.sh redis
+
+split-proxy: ## 拆分模式：本地代理 :3100（按路径分流到三条 push + 核心）
+	@bash scripts/run-one.sh proxy
+
+split-api: server-build ## 拆分模式：存档进程 :3200（登录/取票；先编译）
+	@bash scripts/run-one.sh server
+
+split-core: server-build ## 拆分模式：计算核心 :3101（SPLIT=true；先编译，本窗口看日志）
+	@bash scripts/run-one.sh core
+
+split-self: server-build ## 拆分模式：推送区1/self :3111（先编译；本窗口看 Push:z1/self 日志）
+	@bash scripts/run-one.sh push-self
+
+split-map: server-build ## 拆分模式：推送区1/map :3112（先编译；本窗口看 Push:z1/map 日志）
+	@bash scripts/run-one.sh push-map
+
+split-combat: server-build ## 拆分模式：推送区1/combat :3113（先编译；本窗口看 Push:z1/combat 日志）
+	@bash scripts/run-one.sh push-combat
+
+# 一键多窗口（每个窗口/标签一个进程，标题带区/频道）
+dev-windows: ## Windows：一键开开发模式多标签（存档+实时）
+	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/dev-windows.ps1
+
+split-windows: ## Windows：一键开拆分模式多标签（Redis+代理+存档+核心+三推送）
+	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/split-windows.ps1
+
+dev-tmux: ## macOS/Linux：一键开开发模式多窗口（tmux）
+	@bash scripts/dev-tmux.sh
+
+split-tmux: ## macOS/Linux：一键开拆分模式多窗口（tmux）
+	@bash scripts/split-tmux.sh
+
+verify-split: ## 拆分模式端到端验证（先起 split，再跑这条）
+	@node scripts/verify-split.cjs
+
+verify-admin-split: ## 拆分模式管理端监控验证（先起 split，再跑这条）
+	@node scripts/verify-admin-split.cjs
 
 server-e2e: ## 服务端主 e2e
 	@cd server && $(NPM) run test:e2e

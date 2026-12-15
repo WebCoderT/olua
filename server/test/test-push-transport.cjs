@@ -61,6 +61,8 @@ function main() {
   check(/hset\("acct:instance"/.test(consumeCommands) && /hdel\("acct:instance"/.test(consumeCommands), "join/leave 维护账号→实例映射");
   check(/xack\(/.test(consumeCommands) && /xack\(/.test(methodBody(transport, "async consumeFrames(")), "消费后 ack（不丢帧/不重复）");
   check(/ensureGroup\(key, GROUP_(CORE|PUSH)\)/.test(transport), "消费前确保消费者组存在");
+  // 分窗口启动时 push/core 可能先于 Redis 起：必须无限重连，否则未捕获错误崩进程
+  check(/maxRetriesPerRequest: null/.test(transport) && /retryStrategy:/.test(transport), "Redis 无限重连（push 先于 Redis 起不崩）");
 
   console.log("— C. 区隔离推送进程 —");
   check(/PUSH_ZONE_ID/.test(config) && /pushZoneId/.test(config), "配置登记 PUSH_ZONE_ID");
