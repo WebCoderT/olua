@@ -209,7 +209,6 @@ export class Login extends Component {
     // 顶栏配置版本（公开接口）：拉不到就隐藏胶囊，不显示编造的版本号
     void this.loadVersionPill();
     // 全局字体（#1636）：弹窗 / 飘字是运行时挂进来的，这里接管后续新增节点
-    UiHelper.watchDefaultFont(this.node);
   }
 
   //#region 交互接线（点击目标全在 prefab 里，这里只登记事件）

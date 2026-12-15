@@ -22,7 +22,7 @@ import { spawnAreaCornerSegments, spawnAreaLabelLines, type SpawnAreaSegment } f
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import type RoleDisplay from "../role/RoleDisplay";
 import ToneButton from "../common/ToneButton";
-import { adoptNestedShell } from "./dialog-kit";
+import { bindNestedShell } from "./dialog-kit";
 
 /** 拖拽阈值（UI 像素）：按下后位移超过它才算拖拽平移，轻微抖动仍按点击处理 */
 const DRAG_THRESHOLD = 6;
@@ -197,7 +197,8 @@ export default class MapPreviewDialog {
     this.previewBounds = null;
     // 标题取被预览的那张图（configs/game-config 的运行时表），没读到数据时退回兜底文案
     const titleMapId = this.previewMapId || currentMapId;
-    const dialog = GameUiHelper.createDialog(DIALOG_NAME, titleMapId ? mapLabelOf(titleMapId) : getText("map_preview_title"), new Vec2(), DIALOG_SIZE);
+    const title = titleMapId ? mapLabelOf(titleMapId) : getText("map_preview_title");
+    const dialog = GameUiHelper.createDialog(DIALOG_NAME, title, new Vec2(), DIALOG_SIZE);
     this.dialog = dialog;
     // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：prefab 化（#1490）；prefab 未注入或引用残缺时按旧工厂降级
     const mount = this.mountBody(dialog);
@@ -211,7 +212,7 @@ export default class MapPreviewDialog {
     // 只读预览：装载目标图的 TMX 头拿整图像素范围，拿到后重建标记（没有就不画，不猜尺寸）
     if (this.previewMapId) void this.loadPreviewBounds(this.previewMapId, mount);
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
-    adoptNestedShell(dialog);
+    bindNestedShell(dialog, { name: DIALOG_NAME, title, size: DIALOG_SIZE });
     LayerManager.addDialogToUILayer(dialog);
     // 「世界地图」入口（#1845）：prefab 烘的 ToneButton，回调由 SmallMap 注入（M 键同一条路）；
     // 降级路径（prefab 不可用）没有这枚按钮，静默跳过

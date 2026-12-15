@@ -1,7 +1,7 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
 import CheckToggle from "../common/CheckToggle";
-import UiHelper from "../../helpers/UiHelper";
+
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
@@ -88,7 +88,6 @@ export default class AutoRecycleBody extends Component {
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全 */

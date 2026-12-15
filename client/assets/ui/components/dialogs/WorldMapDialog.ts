@@ -18,7 +18,7 @@
  * - 点**锁定**节点：只在底部详情横条显示「名称 · 需 N 级进入」，不关窗、不打开预览
  * - 刻意不做弹窗内直达传送（#1423 拍板「先全部靠走路」，重开条件：用户开口）
  */
-import { Color, Graphics, instantiate, Label, Node, Size, UITransform, Vec2, Vec3 } from "cc";
+import { Color, Graphics, instantiate, Node, Size, UITransform, Vec2, Vec3 } from "cc";
 import { toAreaPoint, worldMapLayout } from "../../../configs/worldMap";
 import { dashSegments, edgeControlPoint, sampleQuadratic } from "../../utils/layout/worldMapCurve";
 import { mapLabelOf, mapLevelLocked, maps, worldMapEdges, worldMapNodes } from "../../../configs/game-config";
@@ -98,7 +98,6 @@ export default class WorldMapDialog extends BaseDialog {
       throw new Error("[world-map] WorldMapDialog.prefab not injected: Game.scene worldMapDialogPrefab unbound (#1857 fail fast)");
     }
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
-    root.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     this.bodyView = view;
     this.areaNode = mapArea;
     hideStaticPreview(mapArea);

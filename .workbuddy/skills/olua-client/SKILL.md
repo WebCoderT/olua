@@ -520,12 +520,15 @@ close() {
   预览那份不跟着变，而且运行时还得 `onLoad` 整块隐藏。**打开 prefab 看到的就是运行时那套静态件**，
   静态内容不需要再 mock 第二份。
   守点：`tools/audit-dialog-static.cjs`（`editor_preview` / `preview_*` / `*_foot` 零命中）。
-- **外壳只在运行时建**（#1662 → #1689）：弹窗 prefab 是**壳内本体**，根节点尺寸 = 弹窗尺寸；
-  外壳（遮罩 + 面板 + 标题 + 眉题 + 关闭键 + 短金线）由 `GameUiHelper.createDialog` 在运行时建，
-  prefab 里**一个 `DialogFrame` 实例都不许有**。改了 `DialogFrame` 的外观不会影响任何弹窗 prefab ——
-  因为它们根本不含外壳。**#1673 起页脚整体退役**（`DialogFoot.*` 在 #1669 已删，`Foot` 子树 /
-  `foot*` 字段 / `footTexts` / `footTextWidth` 在 #1673 一并删掉）：要提示就写进 layout 的说明行
-  （`hint` 那些），**别再层层加回一个页脚**。
+- **标准弹窗统一「本体 prefab 内嵌 DialogFrame」（#1717 → #2202 收口）**：壳只有一份定义
+  （`DialogFrame.prefab`），烘在每份本体 prefab 的 root 第一个子节点（底板垫最下），编辑器打开
+  prefab 即完整弹窗。运行时 `GameUiHelper.createDialog` 只实例化空宿主 `DialogHost.prefab`
+  （无像素），`bindNestedShell()` 把那枚内嵌壳绑成整窗根；**不再有「先建外层壳、再拆外层壳」的
+  双壳时序**（那个时序会让快捷键打开时整块壳消失，#2202）。自绘整块弹窗（确认 / 死亡 / 举报 /
+  公告提醒 / 物品详情 / 悬停提示等）本来就不走 DialogFrame，保持不动。
+  新标准弹窗必须先登记 `client/tools/lib/prefab-shell-assert.cjs` 的 `NESTED_SHELL_PREFABS`，
+  再烘壳（生成器用 `addNestedShell()`，存量用 `migrate-leaderboard-shell.cjs` 同款迁移）。
+  **#1673 起页脚整体退役**：要提示写进 layout 的说明行（`hint`），别再加回页脚。
 - **列表区只留静态视口，滚动框里放一枚行实例**（#1667 → #1689）：`ScrollView.content` 里要么空
   （行 prefab 还没建，登在 `client/tools/lib/prefab-content.cjs` 的 `CONTENT_SAMPLES` 或直接留空），
   要么**恰好一枚**行 prefab 实例 —— 运行时先 `destroyAllChildren` 再按数据重建。放第二枚就是第二份
@@ -765,11 +768,11 @@ close() {
   少了 `attr_rows`（`Body.rows` = null）、`AchievementDialog` / `AutoRecycleDialog` 的节点位置被 Layout
   重算（出现 `-141.223` / `210.257` 这种小数）。表现是 prefab 单测红；修法是
   `git checkout <重存提交>~1 -- <那个 prefab>`，**别跟着改测试的期望值**。
-- **弹窗 prefab 里没有外壳**（#1689 收口）：壳由 `GameUiHelper.createDialog` 运行时建，prefab 只描述壳内本体。
-  守点 `tools/audit-dialog-shell.cjs` 扫全部 `ui/prefabs/dialogs/*.prefab`，要求 **0 枚 `DialogFrame` 实例**，
-  `preview_plate` / `preview_title` / … 也一个都不许留；`tools/audit-dialog-static.cjs` 另查预览块清零与
-  「每个滚动框恰好一枚行实例」。
-  手工在编辑器里把实例「展开」或断链会立刻红 —— 那时它又变成不再更新的复制。
+- **标准弹窗 prefab 恰好一枚 DialogFrame 实例**（#2202 统一口径）：清单内 root 第一子节点必须是真壳，
+  清单外不许有；运行时只建空宿主，`bindNestedShell()` 绑定的就是这枚实例，不再另建壳。
+  守点 `tools/audit-dialog-shell.cjs` + `tools/test-nested-shell-dialog.cjs` 扫全部
+  `ui/prefabs/dialogs/*.prefab` 的结构；`tools/audit-dialog-static.cjs` 另查 `editor_preview` 清零与
+  「每个滚动框恰好一枚行实例」。手工在编辑器里把实例「展开」或断链会立刻红。
   #1673 起**页脚已整体删除**：守点还会拦回潮 —— 已删的 `DialogFoot.prefab` 实例又出现、
   根下又有实体 `*_foot`、`DialogFrame.prefab` 或 `.ts` 里又长出 `Foot` / `foot`。
 - **列表样板行按清单登记**（#1667 → #1689）：`lib/prefab-content.cjs` 的 `CONTENT_SAMPLES` 是「哪份弹窗的
@@ -851,36 +854,38 @@ close() {
 - 标题行的「详」按钮点击**只在挂载时接一次**（`mount` 里 `view.detail.on(...)`）——放进 `render()`
   会随重画重复注册，点一下开多次弹窗。
 
-## 五之十二、全局字体：一个固定名 + 运行时注入（#1636 / #1641）
+## 五之十二、全局字体：静态烘进 prefab，绝不运行时注入（#1679 / #1907）
 
-`uiImages.defaultFont`（`configs/layout/images.ts`）**恒为 `font/global`**，是唯一配置点；
-但**它只对「代码拼的 Label」生效**：全项目 prefab Label 的 `_font` 都是 null、`_isSystemFontUsed` 都是 true
-（= 系统字体）。只改常量会得到「弹窗字变了、HUD 和按钮没变」的假全局。
+**字体烘在 prefab 里，不在 TS 里注入。** `TextLabel.prefab` 本体及全仓所有
+`cc.Label` 的 `_font` 都指向 `resources/font/global.ttf`（uuid `621fa594-…`、`_isSystemFontUsed: false`），
+引擎随 prefab 加载字体，编辑器 / 运行时 / 原生包所见即所得。
+`uiImages.defaultFont = "font/global"` 只作**资源审计锚点 / 换字体文档**，运行时代码不读它。
 
-真正的注入入口三处，缺一处就漏一片：
+**为什么不能有运行时注入（#1907 血泪）**：旧版 `UiHelper.applyDefaultFont` 用异步
+`resources.load` 拿回 Font 再写 `label.font`，覆盖掉 prefab 烘好的字体。编辑器里时序对、看着正常，
+**原生包里异步拿回的对象类型不对 / 时序错位，全屏文字静默退回系统字体**（无报错、资源还在包里，
+极难定位）。根治 = 删掉 `applyDefaultFont` / `applyDefaultFontTree` / `watchDefaultFont`
+及全部 40+ 调用点（`LayerManager` / 三场景 `start()` / 各弹窗整树刷）。
+现只剩 `UiHelper.getGlobalFont()`：**同步**从 `assetManager.assets.get(uuid)` 取字体，
+只服务少数 `addComponent(Label)` 的运行时节点（createLabel / 聊天气泡 / 诊断行）。
 
-| 入口 | 盖住什么 |
-|---|---|
-| `UiHelper.createLabel` | 代码拼的节点 |
-| `LayerManager.watchChildAdded` → `UiHelper.watchDefaultFont(child)` | 所有图层 + **运行时新增的节点**（弹窗、列表项、飘字、怪物血条） |
-| `Login` / `RoleSelector` / `Loading` 的 `start()` → `UiHelper.watchDefaultFont(this.node)` | 这三个场景不走 LayerManager，且角色卡片 / 公告行是异步回填的，只刷一次会漏 |
+- 新增 / 编辑器回写产生的 Label 若忘了烘字体，会退回系统字体 → 重跑
+  `node client/tools/migrate-static-font.cjs`（幂等）。守点 `tools/test-static-font.cjs` 校验
+  所有 Label 的 `_font` + TS 无注入调用；改完必跑。
 
-`UiHelper` 把字体缓存住（`defaultFont`）+ 排队（`fontWaiters`），所有 Label 只触发一次 `resources.load`；
-`watchDefaultFont` = 整树刷 + 递归注册 `CHILD_ADDED`，`WeakSet` 防重复、节点销毁自动回收。
-`Label.font` 的 setter 会自动把 `_isSystemFontUsed` 置 false，且同一个 font 重复赋值会提前 return（幂等、不重建渲染数据）。
-
-**换字体：只换一个文件，不动代码**（#1641 起的口径）
+**换字体：覆盖文件 + 重跑迁移**（#1907 起的口径）
 
 ```bash
 # 1) 覆盖这一个文件（名字固定，不许改）
 cp 新字体.ttf client/assets/resources/font/global.ttf
-# 2) 查缺字（字符串字面量、注释不算；见下面的补字说明）
-# 3) 编辑器「刷新」一次，预览里目检
+# 2) 同步 prefab 里的字体 uuid（换字体若换了 meta uuid 才需要；同名覆盖可跳过）
+node client/tools/migrate-static-font.cjs
+# 3) 查缺字（字符串字面量、注释不算；见下面的补字说明）
+# 4) 编辑器「刷新」一次，预览 + 原生包都目检
 ```
 
-- 路径 `font/global` 是**角色名不是文件名**：`defaultFont`、meta uuid（`621fa594-…`）、
-  编辑器里的引用都不随字体变 —— 上一轮就是「换了字体、`defaultFont` 还指向被删的旧文件」，
-  运行时 `resources.load` 失败只打一行 `console.error`，**所有文字静默退回系统字体**。
+- 路径 `font/global` 是**角色名不是文件名**：同名覆盖时 meta uuid（`621fa594-…`）不变、
+  prefab 引用不断。**只有真换 uuid**（删了旧文件重新导入）才需要跑迁移脚本改 prefab 的 `_font`。
 - `.gitignore` 对 `client/assets/resources/*` 只放行 `font/` 目录（#1641）：字体**随仓库入库**，
   新克隆 / 换机器 / 打包机都拿得到；其余素材照旧不入库。
 - `audit-resource-refs` 能守「`defaultFont` 指向的文件不存在」（resources 目录不存在时整体跳过，

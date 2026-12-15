@@ -1,7 +1,7 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
 import ScrollArea from "../common/ScrollArea";
-import UiHelper from "../../helpers/UiHelper";
+
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
@@ -169,10 +169,8 @@ export default class LotteryFrame extends Component {
   public cellPrefab: Prefab | null = null;
 
   protected onLoad() {
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     // 空态提示默认 active: false —— 关着的节点进不了 getComponentsInChildren 的
     // 遍历，字体得单独补一次，否则它一亮起来就是系统字体
-    if (this.emptyTip) UiHelper.applyDefaultFont(this.emptyTip);
     // 滚动区在运行时拦鼠标穿透（SkillListBody 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
   }

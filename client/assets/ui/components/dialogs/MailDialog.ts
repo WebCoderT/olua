@@ -17,7 +17,7 @@ import MailBody from "./MailBody";
 import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import { createRoundedPanel } from "./tab-kit";
-import { adoptNestedShell } from "./dialog-kit";
+import { bindNestedShell } from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
 import { getText } from "../../../configs/texts";
 
@@ -210,7 +210,7 @@ export default class MailDialog {
     const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
     blockClickThrough(dialog);
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
-    adoptNestedShell(dialog);
+    bindNestedShell(dialog, layout);
     LayerManager.addDialogToUILayer(dialog);
     this.dialog = dialog;
     // prefab 路径：小结 / 两枚抬头键 / 五枚页签（含未读角标）/ 列表视口都是实体节点，

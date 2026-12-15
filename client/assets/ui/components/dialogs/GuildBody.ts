@@ -3,7 +3,7 @@ import { InputField } from "../common/InputField";
 import GuildMemberTop from "./GuildMemberTop";
 import SocialSection from "./SocialSection";
 import ToneButton from "../common/ToneButton";
-import UiHelper from "../../helpers/UiHelper";
+
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
@@ -27,7 +27,6 @@ export const guildPanelPrefab = {
     disbandButton: "guild_disband_button",
   },
 };
-
 
 /** 帮会页的三块列表：全部帮会（未加入）/ 成员 / 待审批（已加入） */
 export type GuildListKey = "list" | "member" | "applicant";
@@ -169,7 +168,6 @@ export default class GuildBody extends Component {
       if (scroll) blockClickThrough(scroll);
     });
     // 两形态都要装字体（未亮的那块是 inactive 模板，启用时才需要字体已就位）
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一个就报错：半套 prefab 比没有更难查） */

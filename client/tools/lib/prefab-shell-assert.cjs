@@ -42,9 +42,9 @@ const FRAME_REL = "ui/prefabs/dialogs/DialogFrame.prefab";
 const LEGACY_FOOT_UUID = "64228bff-2772-4b44-9a06-58a6e326913a";
 
 /**
- * #1717 允许在 prefab 根下放一枚真 DialogFrame 实例的「壳内本体」弹窗清单。
- * 清单里的窗口运行时走 `mountShellBody()`（不再 createDialog 另建壳）；清单外的窗口若出现
- * 壳实例 = 第二份外壳，立即红。铺开新窗口时先在此登记，再改生成器 / 运行时。
+ * #1717 / #2202 允许在 prefab 根下放一枚真 DialogFrame 实例的「壳内本体」弹窗清单。
+ * 清单里的窗口运行时走 `bindNestedShell()`（只建空宿主，不再 createDialog 另建壳）；
+ * 清单外的窗口若出现壳实例 = 第二份外壳，立即红。铺开新窗口时先在此登记，再改生成器 / 运行时。
  */
 const NESTED_SHELL_PREFABS = [
   "AchievementDialog",
@@ -67,6 +67,7 @@ const NESTED_SHELL_PREFABS = [
   "SettingsDialog",
   "LotteryDialog",
   "LotteryResultDialog",
+  "LeaderboardFrame", // #2202 运行时外壳统一换成空宿主，排行榜骨架也补内嵌真壳
   "SkillDetailDialog",
   "SkillListDialog",
   "SocialDialog",

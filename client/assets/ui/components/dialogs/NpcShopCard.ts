@@ -72,7 +72,6 @@ export default class NpcShopCard extends Component {
   }
 
   protected onLoad() {
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一个就不能填数据） */

@@ -1,9 +1,9 @@
-import { instantiate, isValid, Label, Size } from "cc";
+import { instantiate, isValid, Size } from "cc";
 import { getText } from "../../../configs/texts";
 import { getItem } from "../../../configs/items";
 import { getGoodDisplayName } from "../../core/storage/shared";
 import { clearChildren } from "../../utils/node/NodeTree";
-import UiHelper from "../../helpers/UiHelper";
+
 import type { LotteryDrawResult } from "../../utils/net/ApiModels";
 import BaseDialog from "./dialog-kit";
 import LotteryResultFrame from "./LotteryResultFrame";
@@ -69,7 +69,6 @@ export default class LotteryResultDialog extends BaseDialog {
     }
     this.frame = frame;
     this.body!.addChild(node);
-    node.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     frame.confirmButtonNode?.getComponent(ToneButton)?.onTap(() => this.close(), this);
     this.render();
   }

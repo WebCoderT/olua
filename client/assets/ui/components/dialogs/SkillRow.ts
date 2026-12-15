@@ -199,7 +199,6 @@ export default class SkillRow extends Component {
 
   protected onLoad() {
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 / #1636 同一口径）
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     // 图标是点击元素（设快捷键）：鼠标通道要拦穿透，否则点图标会穿透到世界层
     if (this.iconNode) blockClickThrough(this.iconNode);
   }

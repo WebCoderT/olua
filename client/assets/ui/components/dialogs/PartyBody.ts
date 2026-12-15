@@ -2,7 +2,7 @@ import { _decorator, Component, Label, Node, Prefab } from "cc";
 import TabItem from "./TabItem";
 import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
-import UiHelper from "../../helpers/UiHelper";
+
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
@@ -108,7 +108,6 @@ export default class PartyBody extends Component {
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一个就退回旧路径：半套 prefab 比没有更难查） */

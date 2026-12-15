@@ -8,7 +8,7 @@ import { getText } from "../../../configs/texts";
 import type { MapId } from "../../../types/map";
 import { DIALOG_FRAME_SIZE } from "../../helpers/parts/dialog-builder";
 import MapTeleportBody, { type MapGroupData } from "./MapTeleportBody";
-import { adoptNestedShell } from "./dialog-kit";
+import { bindNestedShell } from "./dialog-kit";
 
 /**
  * 地图传送弹窗
@@ -55,7 +55,7 @@ export default class MapTeleportDialog {
       return;
     }
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
-    adoptNestedShell(dialog);
+    bindNestedShell(dialog, { name: "map_teleport_dialog", title: getText("map_teleport_title"), size: DIALOG_FRAME_SIZE });
     LayerManager.addDialogToUILayer(dialog);
   }
 

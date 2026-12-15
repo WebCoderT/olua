@@ -79,7 +79,6 @@ export class Loading extends Component {
     this.setProgress(0);
     this.load();
     // 全局字体（#1636）：加载页不走 LayerManager，在这里刷一遍并接管后续新增节点（失败面板）
-    UiHelper.watchDefaultFont(this.node);
   }
 
   /** 预加载资源，全部完成后进入目标场景 */

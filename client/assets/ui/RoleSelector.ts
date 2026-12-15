@@ -151,7 +151,6 @@ export class RoleSelector extends Component {
     void this.loadRoles();
     // 全局字体（#1636）：选角页不走 LayerManager，角色卡片是 loadRoles() 异步回填的，
     // 所以除了当前整树刷一遍，还要让之后挂上来的卡片自动跟着刷
-    UiHelper.watchDefaultFont(this.node);
   }
 
   /** 场景卸载：关掉还挂着的删除确认弹窗 */

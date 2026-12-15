@@ -1,5 +1,5 @@
-import { _decorator, Component, Label, Node } from "cc";
-import UiHelper from "../../helpers/UiHelper";
+import { _decorator, Component, Node } from "cc";
+
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
@@ -59,7 +59,6 @@ export class GrowthBodyBase extends Component {
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** 公共槽位自检；子类在此之上追加自己的专有字段（#1857 批 1） */

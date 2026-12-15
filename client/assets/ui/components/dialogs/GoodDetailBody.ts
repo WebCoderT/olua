@@ -204,7 +204,6 @@ export default class GoodDetailBody extends Component {
   @property({ type: Node }) public compare_hpRecoverNode: Node | null = null;
 
   protected onLoad() {
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** 所有节点引用（与 prefab 生成器 refs 一一对应；缺一条就 fail-fast） */

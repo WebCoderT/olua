@@ -66,11 +66,15 @@ export const roleSelectEffectImage = effectSelectImage("player@0");
 export const uiImages = {
   // ---------------- 通用 ----------------
   /**
-   * 全局默认字体（Label 未指定字体时使用）
+   * 全局默认字体（#1907 起烘进 TextLabel.prefab 的每个 Label，所见即所得）
    *
    * 资源名固定 `font/global` —— **换字体只替换 `resources/font/global.ttf` 这一个文件，
-   * 不要改这一行**（#1641）。文件名不变，`UiHelper` 的缓存、meta uuid、编辑器里的引用
-   * 全都不用动，运营自助换字体也不会再出现「路径指向已删文件、全场景静默退回系统字体」。
+   * 不要改这一行**（#1641）。prefab 里每个 Label 的 `_font` 指向该文件的 meta uuid，
+   * 只要文件名不变，uuid 与所有引用都不用动。本字段保留作资源审计锚点 / 换字体文档，
+   * 运行时代码已不再动态 `resources.load` 字体。
+   *
+   * 注意（#1907）：换字体后必须重跑 `node client/tools/migrate-static-font.cjs`，
+   * 让新增 / 编辑器回写的 Label 也烘上新 uuid；否则新 Label 会退回系统字体。
    *
    * 当前内容：荆南麦圆体（内部名 `Kingnam Maiyuan Beta`，2.6MB / 7143 个汉字）。
    * 它原本缺 7 个界面真会显示的符号（`×→…±▾▴©`：`金创药 ×3`、`等级 1 → 2`、成长线 `±0`、

@@ -1076,8 +1076,8 @@ function shellOverrides(width, height, title) {
  *
  * 编辑器里打开这类 prefab 时，若只有内容层会浮在空白上看不出「这窗长什么样」——
  * #1717 起在 root 下摆**一枚真的 DialogFrame 实例**（第一个子节点，底板垫在最下）：
- * 编辑器所见即运行时所得。运行时由 `mountShellBody` / `adoptNestedShell` 把这枚壳的
- * 整窗行为（关闭 / 拖拽 / 置顶）绑到 dialog 根 —— 它不再是"整块隐藏的示意"，而是真在用的一层。
+ * 编辑器所见即运行时所得。运行时由 `bindNestedShell` 把这枚壳的整窗行为（关闭 / 拖拽 / 置顶）
+ * 绑到空宿主根 —— 它不再是"整块隐藏的示意"，而是唯一在用的一层。
  *
  * 一律实例：外壳 = 1 枚 `DialogFrame.prefab`，覆盖尺寸 / 标题（眉题按 design 铁律 2 已删）。页脚已在 #1673 退役。
  * 只有一份定义（改 `DialogFrame.prefab` 全窗跟着变），文案只在 `propertyOverrides` 里。

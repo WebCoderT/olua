@@ -1,6 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
-import UiHelper from "../../helpers/UiHelper";
+
 
 const { ccclass, property } = _decorator;
 
@@ -85,7 +85,6 @@ export default class ConfirmDialogBody extends Component {
 
   protected onLoad() {
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */

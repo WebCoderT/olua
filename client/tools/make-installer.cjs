@@ -6,7 +6,7 @@
  * 产出 client/build/installer/olua-setup-<版本>.exe。
  *
  * 前置：
- *   1. Cocos Creator 构建出 client/build/windows/proj/Release（make client-release-sync 保 data 完整）
+ *   1. Cocos Creator 构建出 client/build/windows/proj/Release（构建链自动把 data 拷进 Resources）
  *   2. 已安装 Inno Setup 6（默认路径 C:\Program Files (x86)\Inno Setup 6），
  *      或用环境变量 INNO_SETUP 指定 ISCC.exe 所在目录
  *   3. client/build/installer/ChineseSimplified.isl 与 installer.iss 同目录

@@ -2302,6 +2302,10 @@
       "__uuid__": "9a4fe2dc-0d15-4fa1-a6fe-c1b312857e3b",
       "__expectedType__": "cc.Prefab"
     },
+    "dialogHostPrefab": {
+      "__uuid__": "d3f41c2e-7a6b-4c8d-9e21-0b5a6f7c8d90",
+      "__expectedType__": "cc.Prefab"
+    },
     "guideOverlayPrefab": {
       "__uuid__": "5d7fe55d-bcc3-4c22-8be9-446b87358b0b",
       "__expectedType__": "cc.Prefab"

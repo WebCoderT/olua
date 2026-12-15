@@ -109,6 +109,8 @@ export default class ChatBubbles {
       new Size(bubble.size.width - 16, bubble.size.height - 8),
     );
     const label = labelNode.addComponent(Label);
+    const font = UiHelper.getGlobalFont();
+    if (font) label.font = font;
     label.fontSize = bubble.fontSize;
     label.lineHeight = bubble.size.height - 8;
     label.overflow = Label.Overflow.SHRINK;

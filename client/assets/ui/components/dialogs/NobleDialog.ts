@@ -17,7 +17,7 @@ import { clearChildren } from "../../utils/node/NodeTree";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { trackUiPress } from "../../utils/input/Pointer";
 import SoundManager from "../../core/SoundManager";
-import { adoptNestedShell } from "./dialog-kit";
+import { bindNestedShell } from "./dialog-kit";
 import NobleBody from "./NobleBody";
 
 const layout = nobleDialogLayout;
@@ -95,7 +95,7 @@ export default class NobleDialog {
     this.listContent = this.view.content;
     this.bindTierRows();
     this.view.mallButton?.onTap(() => this.onGoMall?.(), this);
-    adoptNestedShell(dialog);
+    bindNestedShell(dialog, { name: layout.name, title: getText("noble_dialog_title"), size: layout.size });
     LayerManager.addDialogToUILayer(dialog);
     this.refresh();
   }

@@ -1,10 +1,10 @@
-import { Label, Node, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
+import { Node, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
 import { T } from "../../../configs/tokens";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LeaderboardStore, { LEADERBOARD_BOARD } from "../../core/LeaderboardStore";
 import type { LeaderboardBoard } from "../../core/LeaderboardStore";
 import ZoneStore from "../../core/ZoneStore";
-import UiHelper from "../../helpers/UiHelper";
+
 import TabStrip from "./TabStrip";
 import LeaderboardFrame from "./LeaderboardFrame";
 import LeaderboardRow from "./LeaderboardRow";
@@ -122,7 +122,6 @@ const layout = {
   },
 };
 
-
 export default class LeaderboardDialog extends BaseDialog {
   /** 当前页签 */
   private tab: LeaderboardBoard = LEADERBOARD_BOARD.LEVEL;
@@ -170,7 +169,6 @@ export default class LeaderboardDialog extends BaseDialog {
     this.frame = node.getComponent(LeaderboardFrame)!;
     this.body!.addChild(node);
     // prefab 里的 Label 是系统字体：运行时注入默认字体才与全站一致（#1407 同款）
-    node.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     // 滚动区：引擎组件（Mask/ScrollView/Layout）代码建，摆位与尺寸归 prefab 的列表锚点
     const slot = this.frame.listSlot;
     const size = (slot ? slot.getComponent(UITransform)?.contentSize : null) ?? layout.list.size;
@@ -262,7 +260,6 @@ export default class LeaderboardDialog extends BaseDialog {
     node.name = `leaderboard_row_${entry.roleId}`;
     node.getComponent(LeaderboardRow)!.apply(layout.row, `${entry.rank}`, entry.name, this.metaText(entry), isMe);
     // prefab 的 Label 是系统字体：注入默认字体（#1407 同款）
-    node.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     return node;
   }
 

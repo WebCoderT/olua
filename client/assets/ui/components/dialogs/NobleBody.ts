@@ -2,7 +2,7 @@ import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
 import NobleProgressView from "../common/NobleProgressView";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import UiHelper from "../../helpers/UiHelper";
+
 
 const { ccclass, property } = _decorator;
 
@@ -89,7 +89,6 @@ export default class NobleBody extends Component {
 
   protected onLoad() {
     if (this.list) blockClickThrough(this.list);
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一件就不出窗，不给半残空壳） */

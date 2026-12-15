@@ -1,5 +1,5 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
-import UiHelper from "../../helpers/UiHelper";
+
 
 const { ccclass, property } = _decorator;
 
@@ -77,10 +77,8 @@ export default class NpcShopBody extends Component {
   public cardRowPrefab: Prefab | null = null;
 
   protected onLoad() {
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     // 空态提示默认 `active: false`（货单为空时才亮）—— 关着的节点进不了
     // `getComponentsInChildren` 的遍历，字体得单独补一次，否则它一亮起来就是系统字体
-    if (this.emptyTip) UiHelper.applyDefaultFont(this.emptyTip);
   }
 
   /** @property 引用是否齐全（缺一个就退回空态，不许半残 prefab 打开后缺件） */

@@ -234,6 +234,13 @@ export class Game extends Component {
   dialogFramePrefab: Prefab | null = null;
 
   /**
+   * 弹窗空宿主（#2202）：统一「本体 prefab 自带 DialogFrame」后，运行时只实例化这份
+   * 空节点承载本体；外观零像素，标题 / 底板 / 关闭键全在本体内嵌的 DialogFrame 里。
+   */
+  @property({ type: Prefab })
+  dialogHostPrefab: Prefab | null = null;
+
+  /**
    * 新手引导遮罩层 prefab（#1943）：气泡静态骨架（底板/三 Label/两按钮）与遮罩、描边的
    * Graphics 载体全在 prefab；start 时注入给 GuideOverlay（fail-fast），代码只写文案/挖洞/功能定位。
    */
@@ -616,6 +623,7 @@ export class Game extends Component {
     NpcDialog.setPrefab(this.npcDialogPrefab);
     // 弹窗骨架 prefab 静态注入（#1386）：createDialog 实例化它
     DialogFrame.setPrefab(this.dialogFramePrefab);
+    DialogFrame.setHostPrefab(this.dialogHostPrefab);
     // 新手引导遮罩层静态骨架（#1943）：气泡底板/三 Label/两按钮在 prefab，缺注入时构造直接抛错
     GuideOverlay.setPrefab(this.guideOverlayPrefab);
     // 小地图弹窗本体（#1490）：预览图按图比例自适应 + 三层绘制层都在这份 prefab 里

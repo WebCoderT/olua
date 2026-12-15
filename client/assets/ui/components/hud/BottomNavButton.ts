@@ -4,6 +4,7 @@ import { BottomNavButtonConfig } from "../../helpers/GameUiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { isAltPressed } from "../../utils/input/ModifierKeys";
 import { isTextEditing } from "../../utils/input/TextInputState";
+import { onKeyboardFocusLost } from "../../utils/input/KeyboardFocusGuard";
 
 /**
  * 快捷键名 → 键码（#1991 字母快捷键回归：角色 C / 背包 B / 技能 K / 组队 Z / 好友 F）：
@@ -35,6 +36,10 @@ export default class BottomNavButton {
   public readonly node: Node;
   /** 按钮配置（含功能回调） */
   private config: BottomNavButtonConfig;
+  /** 当前按键是否处于「已按下未抬起」（原生长按会连发 KEY_DOWN，只认第一次） */
+  private keyHeld = false;
+  /** 失焦时清键态的退订（KEY_UP 会丢，不能让键永久卡在按下态） */
+  private offFocusLost: (() => void) | null = null;
 
   constructor(node: Node, config: BottomNavButtonConfig) {
     this.node = node;
@@ -46,7 +51,14 @@ export default class BottomNavButton {
     const keyCode = navKeyCode(config.shortcutKey);
     if (keyCode !== null) {
       input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
-      node.once(Node.EventType.NODE_DESTROYED, () => input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this));
+      input.on(Input.EventType.KEY_UP, this.onKeyUp, this);
+      this.offFocusLost = onKeyboardFocusLost(() => (this.keyHeld = false));
+      node.once(Node.EventType.NODE_DESTROYED, () => {
+        input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
+        input.off(Input.EventType.KEY_UP, this.onKeyUp, this);
+        this.offFocusLost?.();
+        this.offFocusLost = null;
+      });
     }
   }
 
@@ -63,8 +75,18 @@ export default class BottomNavButton {
     if (isTextEditing()) return;
     const keyCode = navKeyCode(this.config.shortcutKey);
     if (keyCode === null || event.keyCode !== keyCode) return;
+    // 按下沿：原生长按会连发 KEY_DOWN，重复触发会把「开」立刻翻成「关」——
+    // 玩家看到的就是「按了没反应」；只在第一次按下时走回调，抬起后才允许下一次。
+    if (this.keyHeld) return;
+    this.keyHeld = true;
     if (keyCode === KeyCode.KEY_Z && isAltPressed()) return;
     this.onClick();
+  }
+
+  /** 抬起沿：清掉按下态（切窗口丢 KEY_UP 时由 onKeyboardFocusLost 清） */
+  private onKeyUp(event: EventKeyboard) {
+    const keyCode = navKeyCode(this.config.shortcutKey);
+    if (keyCode !== null && event.keyCode === keyCode) this.keyHeld = false;
   }
 
   /** 点击 / 快捷键共用：直接执行功能回调（不做等级拦截） */

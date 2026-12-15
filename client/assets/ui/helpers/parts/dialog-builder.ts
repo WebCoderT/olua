@@ -183,16 +183,15 @@ export { bindDialogRaiseOnPress } from "../../utils/input/DialogBehavior";
    * 头部不再有眉题（design/olua-ui 铁律 2：`BAG · B` 这类英文角标整段删，32 份设计稿 0 处）。
    */
 export function createDialog(name: string, title: string, position: Vec2 = new Vec2(), size: Size = DIALOG_FRAME_SIZE) {
-    const prefab = DialogFrame.getPrefab();
+    const prefab = DialogFrame.getHostPrefab();
     if (!prefab) {
-      throw new Error("DialogFrame.prefab 未注入：请确认 Game 场景 Game 组件的 dialogFramePrefab 字段已绑定（#1386）");
+      throw new Error("DialogHost.prefab 未注入：请确认 Game 场景 Game 组件的 dialogHostPrefab 字段已绑定（#2202）");
     }
     const dialog = instantiate(prefab);
     dialog.name = name;
     dialog.setPosition(position.x, position.y, 0);
-    const frame = dialog.getComponent(DialogFrame)!;
-    frame.setTitle(title);
-    frame.setSize(size);
+    dialog.getComponent(UITransform)!.setContentSize(size.width, size.height);
+    // 标题 / 外观全在本体 prefab 内嵌的 DialogFrame 上；建完本体后由 bindNestedShell 绑定整窗根
     return dialog;
   }
 

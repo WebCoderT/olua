@@ -2,7 +2,7 @@ import { Button, Graphics, Label, Layout, Node, ScrollView, Size, Vec2, instanti
 import { AnnouncementApi } from "../../utils/net/Api";
 import type { AnnouncementView } from "../../../configs/announcement";
 import { buildAnnouncementViews } from "../../../configs/announcement";
-import {adoptNestedShell} from "./dialog-kit";
+import { bindNestedShell } from "./dialog-kit";
 import { getText } from "../../../configs/texts";
 import AnnouncementReadStore from "../../core/AnnouncementReadStore";
 import LayerManager from "../../core/LayerManager";
@@ -124,7 +124,7 @@ export default class AnnouncementBoardDialog {
     if (!this.mountPrefab(dialog)) throw new Error("[announcement-board] AnnouncementBoardDialog.prefab not injected: Game.scene announcementBoardDialogPrefab unbound (#1857 fail fast)");
     this.dialog = dialog;
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
-    adoptNestedShell(dialog);
+    bindNestedShell(dialog, layout);
     LayerManager.addDialogToUILayer(dialog);
     // 拉取完成前先给一句兜底说明，免得右侧一片空
     this.setDetail("", getText("label_announcement_empty"));

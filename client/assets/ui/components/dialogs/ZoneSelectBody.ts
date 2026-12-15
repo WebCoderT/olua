@@ -1,7 +1,7 @@
 import { _decorator, Component, instantiate, Label, Node, Prefab, Size } from "cc";
 import GlassPanel from "../common/GlassPanel";
 import ToneButton from "../common/ToneButton";
-import UiHelper from "../../helpers/UiHelper";
+
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
 import { T } from "../../../configs/tokens";
@@ -145,7 +145,6 @@ export default class ZoneSelectBody extends Component {
     // （旧工厂 UiHelper.createScrollView 同款；prefab 里放不了这行代码，只能在这里接）
     if (this.list) blockClickThrough(this.list);
     // prefab 里的 Label 是系统字体：运行时补一次全局默认字体（#1407 同一口径）
-    this.node.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
@@ -217,7 +216,6 @@ export default class ZoneSelectBody extends Component {
     if (!template) return null;
     const node = instantiate(template);
     node.active = true;
-    node.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     return node;
   }
 }

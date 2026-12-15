@@ -1,6 +1,6 @@
-import { instantiate, isValid, Label, Node } from "cc";
+import { instantiate, isValid, Node } from "cc";
 import StorageManager from "../../core/StorageManager";
-import UiHelper from "../../helpers/UiHelper";
+
 import { EQUIPMENT_TYPE } from "../../../types/good";
 import type { AttrPointKey } from "../../../types/role";
 import RoleInShowView from "../panel/RoleInShowView";
@@ -131,7 +131,6 @@ export default class RoleInfoDialog extends BaseDialog {
     dialog.addChild(root);
     this.bodyView = view;
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
-    root.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     view.bind(
       role!,
       {

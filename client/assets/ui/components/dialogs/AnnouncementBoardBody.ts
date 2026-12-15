@@ -1,5 +1,5 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
-import UiHelper from "../../helpers/UiHelper";
+
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
@@ -82,7 +82,6 @@ export default class AnnouncementBoardBody extends Component {
     // 两块滚动区都要拦鼠标穿透（Mask 只裁剪不拦事件）
     if (this.list) blockClickThrough(this.list);
     if (this.bodyScroll) blockClickThrough(this.bodyScroll);
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全 */

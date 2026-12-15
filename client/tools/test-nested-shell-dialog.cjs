@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * 嵌套真壳弹窗守点（#1717）
+ * 嵌套真壳弹窗守点（#1717 / #2202）
  *
  * 编辑器里打开「壳内本体」弹窗 prefab 要能看到完整外壳（底板 / 标题 / 关闭键）——
- * 做法是在 prefab root 下放一枚真的 DialogFrame 嵌套实例；运行时不再 createDialog 另建壳，
- * 由 mountShellBody() 找出这枚实例、把整窗行为改挂到 body 根上，直接用 body 当 dialog。
+ * 做法是在 prefab root 下放一枚真的 DialogFrame 嵌套实例；运行时只实例化空宿主
+ * DialogHost.prefab，再由 bindNestedShell() 把那枚内嵌壳绑成整窗壳。
+ * 不再有「先建外层壳、再拆外层壳」的双壳时序（#2202 背包快捷键打开丢壳的根因）。
  *
  * 本守点查四件事：
  * A. 结构：NESTED_SHELL_PREFABS 清单内每份 prefab 的 root 第一个子节点是真 DialogFrame 实例，
- *    且尺寸 / 标题 override 齐全；清单外没有壳实例（旧口径仍有效）
- * B. 运行时：DialogFrame.bindDialogRoot 存在、start() 用 host（不是裸 this.node）；
- *    dialog-kit.mountShellBody 找壳 + 绑定
- * C. 各窗口接线：清单内的窗口 prefab 路径调用了 mountShellBody（源码断言，防"加了壳却没用上"）
+ *    且尺寸 / 标题 override 齐全；清单外没有壳实例
+ * B. 运行时：DialogFrame.bindDialogRoot / bindNestedShell 接线；createDialog 只建空宿主
+ * C. 各窗口接线：清单内的窗口走 BaseDialog 或显式 bindNestedShell
  * D. 反证：清单外的壳实例 / 缺 override / 位置不对都要红（不是恒真）
  *
  * 用法：node client/tools/test-nested-shell-dialog.cjs
@@ -78,7 +78,7 @@ try {
 
   // 清单外的窗口仍不许有壳实例（抽查几份代表）
   console.log("\n— A2. 清单外窗口仍无壳实例 —");
-  for (const name of ["SkillListDialog", "AutoUseDialog", "WarehouseDialog", "DialogFrame", "ConfirmDialog"]) {
+  for (const name of ["DialogFrame", "ConfirmDialog", "GoodDetailDialog", "HoverTipDialog", "ReportDialog"]) {
     if (NESTED_SHELL_PREFABS.includes(name)) continue;
     const objs = loadPrefab(name);
     check(`${name} 无 DialogFrame 实例`, !instanceUuids(objs).includes(frameUuid));
@@ -98,23 +98,30 @@ try {
   check("dialog-kit 导出 mountShellBody", /export function mountShellBody\(body: Node, hostDialog: Node = body\): Node \| null/.test(kitSrc));
   check("mountShellBody 找壳 + bindDialogRoot（绑宿主 dialog）", /getComponentInChildren\(DialogFrame\)/.test(kitSrc) && /frame\.bindDialogRoot\(hostDialog\)/.test(kitSrc));
   check("mountShellBody 无壳返回 null（走兜底）", /return null/.test(kitSrc));
-  check("dialog-kit 导出 adoptNestedShell", /export function adoptNestedShell\(dialog: Node\): void/.test(kitSrc));
-  check("adoptNestedShell 排除外层壳 + 绑内层壳", /frame\.node === dialog/.test(kitSrc) && /frame\.bindDialogRoot\(dialog\)/.test(kitSrc));
-  check("adoptNestedShell 没有内层真壳时不删外层壳", /if \(!nested\.length\) return/.test(kitSrc));
-  check("adoptNestedShell 停用外层壳组件并摘引用", /outer\.enabled = false/.test(kitSrc) && /outer\.headDrag = null/.test(kitSrc) && /outer\.closeButtonNode = null/.test(kitSrc));
-  check("adoptNestedShell 删除外层重复的 HeadDrag/CloseButton/Title/TitleRule", /shellNames\.indexOf\(child\.name\) < 0\) continue/.test(kitSrc) && /child\.removeFromParent\(\)/.test(kitSrc) && /child\.destroy\(\)/.test(kitSrc));
-  check("adoptNestedShell 撤销外层根节点底板（内层壳拖开后不露出第二层空板）", /dialog\.getComponent\(VectorPlate\)/.test(kitSrc) && /plate\.enabled = false/.test(kitSrc) && /g\.clear\(\)/.test(kitSrc) && /plate\.destroy\(\)/.test(kitSrc));
-  check("openFrame 在 build 后调 adoptNestedShell", /build\(this\.dialog, this\.body\);[\s\S]{0,200}adoptNestedShell\(this\.dialog\)/.test(kitSrc));
+  check("dialog-kit 导出 bindNestedShell", /export function bindNestedShell\(dialog: Node, config: DialogFrameConfig\): void/.test(kitSrc));
+  check("bindNestedShell 把内嵌壳绑到整窗根并写标题 / 尺寸", /frame\.bindDialogRoot\(dialog\)/.test(kitSrc) && /frame\.setTitle\(config\.title\)/.test(kitSrc) && /frame\.setSize\(config\.size\)/.test(kitSrc));
+  check("bindNestedShell 缺壳 fail-fast（不许静默无壳打开）", /未内嵌 DialogFrame/.test(kitSrc) && /throw new Error/.test(kitSrc));
+  check("已删除双壳拆除逻辑", !/adoptNestedShell|outer\.enabled|plate\.destroy\(\)/.test(kitSrc));
+  check("openFrame 在 build 后调 bindNestedShell", /build\(this\.dialog, this\.body\);[\s\S]{0,200}bindNestedShell\(this\.dialog, config\)/.test(kitSrc));
+
+  const builderSrc = read("assets/ui/helpers/parts/dialog-builder.ts");
+  check("createDialog 只实例化空宿主", /DialogFrame\.getHostPrefab\(\)/.test(builderSrc) && /setContentSize\(size\.width, size\.height\)/.test(builderSrc));
+  check("createDialog 不再实例化 DialogFrame 当外壳", !/const frame = dialog\.getComponent\(DialogFrame\)/.test(builderSrc));
+  const frameSrc2 = read("assets/ui/components/dialogs/DialogFrame.ts");
+  check("DialogFrame 持有宿主 prefab 注入口", /setHostPrefab/.test(frameSrc2) && /getHostPrefab/.test(frameSrc2));
+  const hostMeta = JSON.parse(read("assets/ui/prefabs/dialogs/DialogHost.prefab.meta"));
+  check("DialogHost.prefab 有 meta", hostMeta.uuid === "d3f41c2e-7a6b-4c8d-9e21-0b5a6f7c8d90");
+  check("Game.scene 绑定了 DialogHost.prefab", /"dialogHostPrefab"[\s\S]{0,120}d3f41c2e-7a6b-4c8d-9e21-0b5a6f7c8d90/.test(read("assets/scenes/Game.scene")));
 
   // ── C. 运行时接线覆盖 ──
-  // BASE 窗口（extends BaseDialog）：openFrame 统一在 build 后调 adoptNestedShell，子类零改动；
-  // DIRECT 窗口（自己 createDialog）：必须显式调 adoptNestedShell / mountShellBody。
-  // 两种路径都归到同一个断言：每个清单内窗口要么走 BaseDialog，要么源码里有 adopt* 接线。
+  // BASE 窗口（extends BaseDialog）：openFrame 统一在 build 后调 bindNestedShell，子类零改动；
+  // DIRECT 窗口（自己 createDialog）：必须显式调 bindNestedShell。
   console.log("\n— C. 清单内窗口运行时接线（BASE 自动 / DIRECT 显式）—");
   const dialogsDir = path.join(ASSETS, "ui/components/dialogs");
   // prefab 名 ≠ 源码名的少数窗口（守点按源码名反查）
   const SRC_ALIAS = {
     WardrobeOverviewDialog: "GrowthWardrobeDialog",
+    LeaderboardFrame: "LeaderboardDialog",
     // #2178：两窗拆 prefab 后仍共用同一份 BaseDialog 引擎
     TitleWardrobeDialog: "GrowthWardrobeDialog",
     SoulWardrobeDialog: "GrowthWardrobeDialog",
@@ -128,13 +135,13 @@ try {
     }
     const src = read(rel);
     const isBase = /extends BaseDialog/.test(src);
-    const explicit = /mountShellBody\(|adoptNestedShell\(/.test(src);
-    check(`${name} 运行时接线到位（BASE 或显式 adopt）`, isBase || explicit, "既非 BaseDialog 子类、也没显式接线 = prefab 里的壳运行时没被复用");
-    check(`${name} 保留无壳兜底（createDialog）`, isBase || /createDialog\(|createShellDialog\(/.test(src));
+    const explicit = /bindNestedShell\(|mountShellBody\(/.test(src);
+    check(`${name} 运行时接线到位（BASE 或显式绑定）`, isBase || explicit, "既非 BaseDialog 子类、也没显式绑定 = prefab 里的壳运行时没被复用");
+    check(`${name} 使用统一创建入口`, isBase || /createDialog\(/.test(src), "DIRECT 窗口必须走 createDialog 建空宿主");
   }
   // 统一入口本身必须接线（BASE 窗口靠它）
   const kitSrc2 = read("assets/ui/components/dialogs/dialog-kit.ts");
-  check("openFrame 统一调 adoptNestedShell（覆盖所有 BASE 窗口）", /build\(this\.dialog, this\.body\);[\s\S]{0,200}adoptNestedShell\(this\.dialog\)/.test(kitSrc2));
+  check("openFrame 统一调 bindNestedShell（覆盖所有 BASE 窗口）", /build\(this\.dialog, this\.body\);[\s\S]{0,200}bindNestedShell\(this\.dialog, config\)/.test(kitSrc2));
 
   // ── D. 反证 ──
   console.log("\n— D. 反证 —");

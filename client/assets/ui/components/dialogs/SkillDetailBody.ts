@@ -1,5 +1,5 @@
 import { _decorator, Component, Label, Node, Prefab, Sprite } from "cc";
-import UiHelper from "../../helpers/UiHelper";
+
 import { blockClickThrough } from "../../utils/input/UiHit";
 import ToneButton from "../common/ToneButton";
 
@@ -80,7 +80,6 @@ export default class SkillDetailBody extends Component {
   protected onLoad() {
     if (this.scroll) blockClickThrough(this.scroll);
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（与 SkillListBody 同口径）
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** 图标槽里取 Sprite（异步加载失败时留空，不写第二份图标路径） */

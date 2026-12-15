@@ -1,7 +1,7 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
-import UiHelper from "../../helpers/UiHelper";
+
 import { blockClickThrough } from "../../utils/input/UiHit";
 import type { MailChannelKey } from "../../../configs/mail";
 
@@ -65,7 +65,6 @@ export default class MailBody extends Component {
     return MailBody.prefab;
   }
 
-
   /** 顶部小结（「未读 N · 待领 N」；居中于靠左的 240 宽块，与 createLabel 缺省一致） */
   @property({ type: Node })
   public summaryNode: Node | null = null;
@@ -118,7 +117,6 @@ export default class MailBody extends Component {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.list) blockClickThrough(this.list);
     // prefab 里的文字都是 TextLabel 实例（字体烘在本体），这里只兜底代码现建的节点
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /**

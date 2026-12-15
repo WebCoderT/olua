@@ -1,5 +1,6 @@
 import { Color, Label, Node, UITransform, Vec2 } from "cc";
 import { networkConfig } from "../../../configs/network";
+import UiHelper from "../../helpers/UiHelper";
 import { designResolution } from "../layout/ScreenLayout";
 
 /**
@@ -86,6 +87,8 @@ export default class NetDiagnostics {
     node.setPosition(at.x, at.y, 0);
     node.addComponent(UITransform);
     const label = node.addComponent(Label);
+    const font = UiHelper.getGlobalFont();
+    if (font) label.font = font;
     label.fontSize = 18;
     label.lineHeight = 22;
     label.color = new Color(120, 200, 255, 230);

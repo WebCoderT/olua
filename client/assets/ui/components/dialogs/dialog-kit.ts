@@ -6,10 +6,9 @@
  * → body 容器 → build 回调 → onOpen 钩子；关闭统一 onClose 钩子 → 销毁 → 清引用。
  * 子类只写差异：自己的 layout、body 里建什么、订阅与定时器放 onOpen/onClose。
  */
-import { Color, Graphics, Node, Size, Vec2, isValid } from "cc";
+import { Color, Node, Size, Vec2, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import VectorPlate from "../common/VectorPlate";
-import DialogFrame, { dialogFramePrefab } from "./DialogFrame";
+import DialogFrame from "./DialogFrame";
 import LayerManager from "../../core/LayerManager";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -40,63 +39,23 @@ export function mountShellBody(body: Node, hostDialog: Node = body): Node | null
 }
 
 /**
- * 在一个已建好的 dialog 里，把本体自带的壳实例绑到整窗根（#1717），并拆掉外层壳的重复节点。
+ * 把本体 prefab 内嵌的那枚 DialogFrame 绑成整窗壳（#2202 统一形态）
  *
- * BaseDialog.openFrame 统一调用：build() 之后扫描 dialog 子树里的 DialogFrame 实例，
- * 排除 createDialog 建的外层壳（它就是 dialog 自己挂的那枚），把其余的（body prefab 里
- * 那枚可见壳）的整窗行为改挂到 dialog。内层壳的不透明底板盖住外层壳 = 编辑器所见即所得。
+ * 全站标准弹窗只有一套壳：本体 prefab 里那枚真的 DialogFrame 实例。运行时建的空宿主
+ * （DialogHost.prefab）只承载与置顶，不画任何像素 —— 不再出现「先建外层壳、再拆外层壳」
+ * 的双壳时序，也不会出现内层实例没展开时壳整块消失。
  *
- * 但盖住不等于没有：外层 dialog 自己还是 DialogFrame.prefab 的实例，根节点上带着
- * VectorPlate 底板、还带着 HeadDrag / CloseButton / Title / TitleRule 四枚节点；层级里于是
- * 出现两套壳（截图里的 bag_dialog 外层一套、bag_dialog_body/BagDialog/dialog_frame 里一套）。
- * 只删四枚节点不够 —— 底板画在**根节点自己**的 Graphics 上，内层壳一拖开后面就露出这块空板。
- * 确认存在内层真壳后，这里停掉并销毁外层根节点上的底板（VectorPlate + 它创建的 Graphics），
- * 删掉外层四枚节点，并把外层 DialogFrame 组件停用 / 摘引用，避免它的 start() 再给已删节点
- * 接拖拽与关闭。没有壳实例时是空操作 —— 老 prefab / 手拼路径行为完全不变。
- *
- * @param dialog 整窗根（createDialog 的返回值）
+ * 整窗行为（关闭 / 拖拽 / 置顶）由 DialogFrame.bindDialogRoot 改挂到宿主根；
+ * 标题与尺寸仍由窗口配置写入（数据，不是样式），prefab 里的静态外观零覆写。
  */
-export function adoptNestedShell(dialog: Node): void {
-  const frames = dialog.getComponentsInChildren(DialogFrame);
-  const outer = frames.find((frame) => frame.node === dialog);
-  const nested = frames.filter((frame) => frame.node !== dialog);
-  if (!nested.length) return; // 没有内层真壳：外层壳是唯一一套，不能删
-  for (const frame of nested) frame.bindDialogRoot(dialog);
-
-  if (outer) {
-    // 先停用外层组件，挡住它随后 start() 里对 HeadDrag / CloseButton 的行为接线
-    outer.enabled = false;
-    outer.headDrag = null;
-    outer.closeButtonNode = null;
-    outer.titleRule = null;
-    outer.titleLabel = null;
-    // 底板画在 dialog 根节点自己的 Graphics 上（VectorPlate.onLoad 取/建 Graphics）。
-    // 外层保留 UITransform 供 blockClickThrough / 内层 setSize 用，但必须撤销这块底板，
-    // 否则内层真壳拖开后露出一块空板 = 截图里的「后面还有一层」。
-    const plate = dialog.getComponent(VectorPlate);
-    if (plate) {
-      plate.enabled = false;
-      const g = dialog.getComponent(Graphics);
-      if (g) {
-        g.clear();
-        g.destroy();
-      }
-      plate.destroy();
-    }
+export function bindNestedShell(dialog: Node, config: DialogFrameConfig): void {
+  const frame = dialog.getComponentInChildren(DialogFrame);
+  if (!frame) {
+    throw new Error(`[${config.name}] 本体 prefab 未内嵌 DialogFrame（#2202：标准弹窗统一内嵌壳）`);
   }
-  // 只删 dialog 直接子节点里属于外壳的那几枚（内层壳挂在 body 下，不会被误伤）。
-  // TitleRule 若挂在 Title 下，会随 Title 一起删掉。
-  const shellNames = [
-    dialogFramePrefab.nodes.headDrag,
-    dialogFramePrefab.nodes.closeButton,
-    dialogFramePrefab.nodes.title,
-    dialogFramePrefab.nodes.titleRule,
-  ];
-  for (const child of dialog.children.slice()) {
-    if (shellNames.indexOf(child.name) < 0) continue;
-    child.removeFromParent();
-    child.destroy();
-  }
+  frame.bindDialogRoot(dialog);
+  frame.setTitle(config.title);
+  frame.setSize(config.size);
 }
 
 /** 弹窗骨架入参：name/title/size 必给（#1673 页脚已整体退役；眉题按铁律 2 已删） */
@@ -151,8 +110,8 @@ export default abstract class BaseDialog {
     this.body = UiHelper.createGroupNode(`${config.name}_body`, new Vec2());
     this.dialog.addChild(this.body);
     build(this.dialog, this.body);
-    // #1717：本体 prefab 若带真壳实例，把它的整窗行为绑到外层 dialog（关闭 / 拖拽 / 置顶）
-    adoptNestedShell(this.dialog);
+    // #2202：唯一的内嵌壳接管整窗行为；宿主根不画像素，也不再拆第二层壳
+    bindNestedShell(this.dialog, config);
     this.onOpen();
     return true;
   }

@@ -1,6 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
-import UiHelper from "../../helpers/UiHelper";
+
 
 const { ccclass, property } = _decorator;
 
@@ -60,7 +60,6 @@ export default class MallBody extends Component {
     return MallBody.prefab;
   }
 
-
   /** 绑定元宝数字（购买成功后原地刷新） */
   @property({ type: Node })
   public bindGoldNode: Node | null = null;
@@ -119,10 +118,8 @@ export default class MallBody extends Component {
   //#endregion
 
   protected onLoad() {
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     // 空态提示默认 `active: false`（渲染时按当前页是否有货切）—— 关着的节点进不了
     // `getComponentsInChildren` 的遍历，字体得单独补一次，否则它一亮起来就是系统字体
-    if (this.emptyTip) UiHelper.applyDefaultFont(this.emptyTip);
   }
 
   /** @property 引用是否齐全（缺一个就退回旧路径） */

@@ -1,4 +1,4 @@
-import { instantiate, isValid, Label, Node, Size } from "cc";
+import { instantiate, isValid, Node, Size } from "cc";
 import TabStrip from "./TabStrip";
 import LotteryFrame from "./LotteryFrame";
 import LotteryItemCell from "./LotteryItemCell";
@@ -9,7 +9,7 @@ import LotteryService from "../../core/storage/lottery-service";
 import RoleCache from "../../core/storage/role-cache";
 import { updateRoleUi } from "../../core/storage/ui-bridge";
 import RoleUIManager from "../../core/RoleUIManager";
-import UiHelper from "../../helpers/UiHelper";
+
 import type { LotteryPoolView } from "../../utils/net/ApiModels";
 import BaseDialog from "./dialog-kit";
 import LotteryResultDialog from "./LotteryResultDialog";
@@ -123,7 +123,6 @@ export default class LotteryDialog extends BaseDialog {
     this.frame = frame;
     this.body!.addChild(node);
     // prefab 的 Label 是系统字体：运行时注入默认字体（#1407 同款）
-    node.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     // 页签条是骨架锚点上的静态件（编辑器可直接改），这里只取组件写后台池名 / 选中态
     this.tabStrip = frame.tabsAnchor?.getComponent(TabStrip) ?? null;
     if (!this.tabStrip) {

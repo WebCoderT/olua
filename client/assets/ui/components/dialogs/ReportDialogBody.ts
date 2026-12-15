@@ -33,7 +33,6 @@ export const reportDialogPrefab = {
   },
 };
 
-
 /** 补充说明输入框（#1863 内联，原 reportDialogLayout.reason：单行，200 字上限在服务端 DTO 里） */
 const REASON_NAME = "report_reason";
 const REASON_SIZE = new Vec2(400, 30);
@@ -154,7 +153,6 @@ export default class ReportDialogBody extends Component {
   protected onLoad() {
     // 弹窗下面是可点的游戏世界（附近列表 / 地图寻路），鼠标通道命中即中断
     blockClickThrough(this.node);
-    this.node.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一个就退回旧路径） */

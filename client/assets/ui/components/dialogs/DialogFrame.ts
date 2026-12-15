@@ -55,6 +55,18 @@ export default class DialogFrame extends DialogFrameBase {
     return DialogFrame.prefab;
   }
 
+  /**
+   * 空宿主 prefab（#2202）：所有标准弹窗统一「本体自带 DialogFrame」后，
+   * 运行时只建一个空节点承载本体，不再实例化 DialogFrame.prefab 当外层壳。
+   */
+  private static hostPrefab: Prefab | null = null;
+  public static setHostPrefab(prefab: Prefab | null): void {
+    DialogFrame.hostPrefab = prefab;
+  }
+  public static getHostPrefab(): Prefab | null {
+    return DialogFrame.hostPrefab;
+  }
+
   /** 居中标题（本骨架是 Label 直引；WardrobeFrame 是 Node + getter，见基类 titleTarget） */
   @property({ type: Label })
   public titleLabel: Label | null = null;

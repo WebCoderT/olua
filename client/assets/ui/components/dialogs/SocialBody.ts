@@ -1,10 +1,10 @@
-import { _decorator, Component, Label, Node, Prefab } from "cc";
+import { _decorator, Component, Node, Prefab } from "cc";
 import { InputField } from "../common/InputField";
 import SocialSection from "./SocialSection";
 import TabItem from "./TabItem";
 import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
-import UiHelper from "../../helpers/UiHelper";
+
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
@@ -51,7 +51,6 @@ export const socialDialogPrefab = {
     blockAddButton: "social_add_block",
   },
 };
-
 
 /** 社交窗的五个页签（顺序与 `socialDialogLayout.tabs.columns` / `texts.tabs` 一一对应） */
 export type SocialTab = "guild" | "friends" | "enemies" | "nearby" | "blocks";
@@ -193,7 +192,6 @@ export default class SocialBody extends Component {
     [this.friendScroll, this.enemyScroll, this.nearbyScroll, this.blockScroll].forEach((scroll) => {
       if (scroll) blockClickThrough(scroll);
     });
-    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一个就报错：半套 prefab 比没有更难查） */

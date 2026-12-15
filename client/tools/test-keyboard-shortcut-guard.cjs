@@ -140,6 +140,11 @@ function main() {
   check("底栏键盘入口仍走点击同一条路", /this\.onClick\(\)/.test(navKeyDown));
   check("不再「Alt 按住就吞掉所有字母键」（#2038 的线上根因）", !/if \(isAltPressed\(\)\) return;/.test(navKeyDown));
   check("Alt 让路收窄到 Alt+Z 一组", /keyCode === KeyCode\.KEY_Z && isAltPressed\(\)/.test(navKeyDown));
+  // #2202：原生长按会连发 KEY_DOWN，重复触发把「开」立刻翻成「关」= 玩家看到按快捷键没反应
+  check("底栏字母键只认按下沿（连发不重复开关）", /if \(this\.keyHeld\) return;/.test(navKeyDown) && /this\.keyHeld = true/.test(navKeyDown));
+  const navKeyUp = methodBody(navSrc, "private onKeyUp(event: EventKeyboard)");
+  check("抬起沿清键态并注册 KEY_UP", /this\.keyHeld = false/.test(navKeyUp) && /input\.on\(Input\.EventType\.KEY_UP/.test(navSrc));
+  check("失焦也清键态（KEY_UP 丢失不卡死）", /onKeyboardFocusLost/.test(navSrc) && /this\.keyHeld = false/.test(navSrc));
 
   // 用户口径：功能没有等级限制 —— openLevel / locked / 置灰 / 解锁刷新全部下线
   check(
