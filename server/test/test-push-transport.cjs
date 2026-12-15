@@ -115,6 +115,10 @@ function main() {
   // PATH 里的 npm.ps1 包装在脚本内 `& npm` 会把参数吃错（"Unknown command: pm"），必须显式 npm.cmd
   const splitPs1 = read("../scripts/split-windows.ps1");
   check(/& npm\.cmd run build/.test(splitPs1) && !/& npm run build/.test(splitPs1), "build 用 npm.cmd（绕开 npm.ps1 参数 bug）");
+  // wt 多标签必须用 `;` + `new-tab` 分隔，否则所有参数被当成一个标签的命令（0x80070002）
+  check(/@\(";", "new-tab"\)/.test(splitPs1), "wt 标签用分号 + new-tab 分隔");
+  const devPs1 = read("../scripts/dev-windows.ps1");
+  check(/@\(";", "new-tab"\)/.test(devPs1), "dev-windows 标签同样分隔");
 
   console.log("— D2. 第二批：kick 断连 + 实例分组 + 心跳 —");
   const t2 = strip(read("src/modules/realtime/push-transport.service.ts"));

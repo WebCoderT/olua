@@ -12,11 +12,12 @@ $tabs = @(
   @{ Title = "DEV 实时 :3101";  Cmd = "run-dev-realtime.cmd" }
 )
 
+# 标签之间用 `;` 分隔 + `new-tab` 开头（否则 wt 把全部参数当成一个标签的命令）
 $wtArgs = @("--window")
-foreach ($tab in $tabs) {
-  $cmdPath = Join-Path $PSScriptRoot $tab.Cmd
-  $quoted = '"' + $cmdPath + '"'   # 避免内联反引号引号在 PowerShell 5.1 的解析歧义
-  $wtArgs += @("--title", $tab.Title, "cmd", "/c", $quoted)
+for ($i = 0; $i -lt $tabs.Count; $i++) {
+  $cmdPath = Join-Path $PSScriptRoot $tabs[$i].Cmd
+  if ($i -gt 0) { $wtArgs += @(";", "new-tab") }
+  $wtArgs += @("--title", $tabs[$i].Title, "cmd", "/c", $cmdPath)
 }
 Write-Host "[wt] 打开 $($tabs.Count) 个标签（开发模式：存档+实时）" -ForegroundColor Green
 & wt @wtArgs

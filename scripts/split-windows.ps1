@@ -34,11 +34,13 @@ $tabs = @(
   @{ Title = "PUSH z1/combat"; Cmd = "run-push-combat.cmd" }
 )
 
+# Windows Terminal 多标签语法：标签之间必须用 `;` 分隔，后续标签以 `new-tab` 开头。
+# 少了分号，wt 会把所有 --title/cmd 当成**同一个标签**的命令参数（症状：0x80070002 找不到文件）。
 $wtArgs = @("--window")
-foreach ($tab in $tabs) {
-  $cmdPath = Join-Path $PSScriptRoot $tab.Cmd
-  $quoted = '"' + $cmdPath + '"'   # 避免内联反引号引号在 PowerShell 5.1 的解析歧义
-  $wtArgs += @("--title", $tab.Title, "cmd", "/c", $quoted)
+for ($i = 0; $i -lt $tabs.Count; $i++) {
+  $cmdPath = Join-Path $PSScriptRoot $tabs[$i].Cmd
+  if ($i -gt 0) { $wtArgs += @(";", "new-tab") }
+  $wtArgs += @("--title", $tabs[$i].Title, "cmd", "/c", $cmdPath)
 }
 Write-Host "[wt] 打开 $($tabs.Count) 个标签（Redis/代理/存档/核心/三推送）" -ForegroundColor Green
 & wt @wtArgs
