@@ -261,7 +261,7 @@ export default class StorageManager {
    * 用 `withRevision` 壳：带上当前 revision 做乐观锁，冲突（20006，后台改过）返回 null，
    * 由请求层弹提示；下一轮拖拽以服务端最新镜像为准重试。revision 也由壳统一对齐。
    */
-  static async changeShortcutKey(index: number, skillId: SkillId): Promise<boolean> {
+  static async changeShortcutKey(index: number, skillId: SkillId | null): Promise<boolean> {
     // 基础攻击也能设键（#2125，原 #1743 的「左键专用」口径已放开）：按键走 SkillManager.release，
     // 与左键普攻同一条施法路径（有选中打选中 → 无目标找最近怪 → canAuto 自动接近）
     const role = RoleCache.findOnlineRole();
@@ -285,11 +285,50 @@ export default class StorageManager {
     }
     // 刻意不调 RoleCache.updateOnlineRole：那会触发 RoleSync.schedule 把整份存档（含快捷键）
     // 再推一遍，正是要消除的双写。revision 已由 withRevision 壳对齐，不落盘也不影响下次 save。
-    const skill = skills.get(skillId);
-    // 释放走注入的回调（SkillManager 模块加载时注册，见 setShortcutReleaseHandler —— 破环）
-    RoleUIManager.updateShortcutIcon(slot.key, skill?.icon, () => StorageManager.shortcutReleaseHandler?.(skillId), skillId);
+    // skillId=null（拖出快捷栏移除）：图标/回调传 undefined → 占位字回来、键盘与悬停监听
+    // 一并解绑（见 ShortcutKeySlot.updateIcon），槽位回到空态。保持单行以过即时刷新守点反证。
+    const skill = skillId ? skills.get(skillId) : undefined;
+    RoleUIManager.updateShortcutIcon(slot.key, skill?.icon, skillId ? () => StorageManager.shortcutReleaseHandler?.(skillId) : undefined, skillId ?? undefined);
     // 列表里那一行的「快捷键」列同批刷新（#2129）：它读 `role.shortcutKeys`，
     // 不重建就还写着旧键位 —— 与快捷栏图标是同一份设键结果，不能一个立即、一个要重开弹窗
+    RoleUIManager.refreshSkillList();
+    return true;
+  }
+
+  /**
+   * 快捷栏换位（拖一格到另一格）：两格 skillId 互换，**一次请求**提交整份 keys。
+   *
+   * 不能拆成两次 changeShortcutKey：第二次拿到的是第一次已 +1 的 revision，两次写入
+   * 各自带旧 revision 会撞 20006；而且中间态会出现「两格同一个技能」。这里在同一份
+   * 对齐副本上交换后再提交，服务端读改写一次落库，应答仍带最新 shortcutKeys。
+   * 空槽（skillId=null）参与交换也合法 —— 等价于把技能挪到空位。
+   */
+  static async moveShortcutKey(fromIndex: number, toIndex: number): Promise<boolean> {
+    const role = RoleCache.findOnlineRole();
+    if (!role || fromIndex === toIndex) return false;
+    const keys = alignShortcutKeys(role.shortcutKeys);
+    const from = keys[fromIndex];
+    const to = keys[toIndex];
+    if (!from || !to) return false;
+    const moved = from.skillId;
+    from.skillId = to.skillId;
+    to.skillId = moved;
+    const result = await withRevision(role, (revision) =>
+      RoleApi.setShortcutKey(role.id, { keys, revision }),
+    );
+    if (!result) return false;
+    const data = (result.data ?? {}) as Record<string, unknown>;
+    if (Array.isArray(data.shortcutKeys)) {
+      role.shortcutKeys = alignShortcutKeys(data.shortcutKeys as Role["shortcutKeys"]);
+    }
+    // 两格的图标与回调都要刷（内联同 changeShortcutKey 口径，便于守点核对两格都刷到）：
+    // key 恒定，skillId 取本次提交后的值；null（空槽）传 undefined 清空图标并解绑回调
+    const fromId = from.skillId ?? undefined;
+    const toId = to.skillId ?? undefined;
+    const fromSkill = fromId ? skills.get(fromId) : undefined;
+    const toSkill = toId ? skills.get(toId) : undefined;
+    RoleUIManager.updateShortcutIcon(from.key, fromSkill?.icon, fromId ? () => StorageManager.shortcutReleaseHandler?.(fromId) : undefined, fromId);
+    RoleUIManager.updateShortcutIcon(to.key, toSkill?.icon, toId ? () => StorageManager.shortcutReleaseHandler?.(toId) : undefined, toId);
     RoleUIManager.refreshSkillList();
     return true;
   }

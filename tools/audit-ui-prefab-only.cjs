@@ -223,6 +223,8 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/SkillDetailDialog.ts", // prefab 缺件兜底(fail-fast/legacy)
   "client/assets/ui/components/dialogs/SkillListDialog.ts", // 飘字反馈
   "client/assets/ui/components/dialogs/SkillRow.ts", // 行按数据刷新
+  // 快捷栏槽「往外拖」的幽灵 + 落点高亮：拖拽期间才存在，松手即毁；与 SkillRow / BagGridView 的拖拽视觉同类
+  "client/assets/ui/utils/input/ShortcutSlotDragVisual.ts", // 拖拽 ghost/highlight 临时件
   "client/assets/ui/components/dialogs/SocialDialog.ts", // 飘字反馈
   "client/assets/ui/components/dialogs/SoulWardrobeDialog.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/TabStrip.ts", // 外壳/摆位/飘字

@@ -54,6 +54,14 @@ export default class ShortcutKeyBar {
         return;
       }
       const skill = skills.get(config.skillId as SkillId);
+      // 落点解析注入给槽位（本类已 import ShortcutKeySlot，反向 import 会成环）。
+      // 返回落点槽下标与节点：与 hitSlot 同一口径（UITransform.hitTest + 指针窗口 id）。
+      const resolveDrop = (point: Vec2): { index: number; node: Node } | null => {
+        const at = ShortcutKeyBar.hitSlot(point);
+        if (at < 0) return null;
+        const target = ShortcutKeyBar.dropTargets[at];
+        return target ? { index: at, node: target } : null;
+      };
       this.slots[config.key] = new ShortcutKeySlot(
         node,
         config.label,
@@ -61,6 +69,8 @@ export default class ShortcutKeyBar {
         skill?.icon,
         config.skillId ? () => SkillManager.release(config.skillId as SkillId) : undefined,
         config.skillId as SkillId | undefined,
+        i,
+        resolveDrop,
       );
     });
   }

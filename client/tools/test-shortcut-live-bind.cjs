@@ -238,9 +238,10 @@ function main() {
   }
 
   // 反证 E：设键后不刷新技能列表（那一列要关掉重开才对）
+  // 全局替换：changeShortcutKey 与换位 moveShortcutKey 两处都会刷新列表，删一处不够（另一处还在会假绿）。
   {
     const raw = stripComments(sources.storage);
-    const bad = raw.replace(/^\s*RoleUIManager\.refreshSkillList\(\);\s*$/m, "");
+    const bad = raw.replace(/^\s*RoleUIManager\.refreshSkillList\(\);\s*$/gm, "");
     const result = audit({ ...sources, storage: bad });
     check(
       "反证 E：删掉列表刷新 → 判红（行里还写着旧键位）",

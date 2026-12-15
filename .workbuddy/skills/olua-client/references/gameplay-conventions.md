@@ -66,13 +66,14 @@
 - **掉落链（#581 之后）**：**抽表与入包都在服务端** —— `combat-settlement` 读库里的 `monster_drops` / `drop_tables` 抽掉落直接写背包，`roles/pickDrop` 管「地上这件归谁」；客户端 `DropManager.spawnResults(results, position, castId)` 只演散落（`DropScatter`），点击只发 pick 帧等 `applyPickResult`。客户端**没有**抽表能力（`configs/drop.ts` 只剩 `dropRuntime` 手感参数 —— 掉落表 #603 起全部搬到服务端 `drop-seed.ts` / `monster-drop-seed.ts`），`DropRoller` / `resolveDropTable` / `MonsterManager.hurt` 已删。**地面掉落名三段着色走 `getEquipmentNameParts`**（禁另写色表），各段 `Label.Overflow.NONE`（CLAMP 会压成 0）。
 - TiledMap 必关裁剪（`enableCulling=false`）；**伤害唯一入口 = 技能系统**（普攻 = 该职业的**基础攻击技能**，`is_basic_attack=1` 那行，由 `basicAttackSkillOf(occupation)` 解析：该职业 → 全职业(4) → 回落 `"1000"`；**不再写死 1000**，#1743）；伤害 `max(0, 攻 - 防)`；**角色是 JSON 禁挂方法**。
 - 基础攻击也能绑快捷栏（#2125 放开 #1743 的「左键专用、不占键位」）：拖拽 / 数字键都通，按键走 `SkillManager.release` → `tryCast`，与左键同一条施法路径（有选中打选中 → 无目标找最近怪 → `canAuto` 自动接近）；挂机轮转仍把它排最后兜底（#2049）。守点 `test-basic-attack-shortcut`。
+- **快捷栏技能取不出 / 换位**：设键是「技能列表图标 → 槽位」（`SkillRow`），反向从槽位拖出由 `ShortcutKeySlot` 的四件套手势处理 —— 越过阈值才拖，松手落回自己 / 栏外走 `changeShortcutKey(index, null)`（**移除**，服务端 `ShortcutKeySlotDto.skillId` 本就允许 null），落到别的槽走 `moveShortcutKey(from, to)`（**一次请求交换两格**，不能拆两次 —— 第二次撞 revision 乐观锁且中间态两格同技能）。落点解析由 `ShortcutKeyBar` 注入闭包（`ShortcutKeySlot` 不 import bar，避免成环）；拖拽幽灵 / 高亮封装在 `ShortcutSlotDragVisual`（动态内容白名单，松手即毁），槽位自身不建 UI。未越阈值仍是原点击释放（#2129 口径不变）。守点 `test-shortcut-drag-out`（含五条反证）。
 - `findOnlineRole()` 每次返回新对象（**长命视图别缓存**）；`deleteRole` 必清 `selectedRole`。
 
 ## 单测（`client/tools/test-*.cjs`）
 
 #1518 起依赖配置快照的测试基座（`configs-sandbox.cjs` / `storage-sandbox.cjs` /
 `layer-sandbox.cjs` / `net-sandbox.cjs` / `factory-data.cjs`）已全部删除，相关单测一并移除。
-现 **86 套** `client/tools/test-*.cjs` + **29 套** `tools/audit-*.cjs`（审计在仓库根）。
+现 **87 套** `client/tools/test-*.cjs` + **29 套** `tools/audit-*.cjs`（审计在仓库根）。
 保留的测试均为纯源码 / prefab 结构断言，不再从配置快照灌数据。
 要跑真实配置函数就**自带编译**：`test-map-teleports.cjs` 自己找 tsc + `cc` 垫片只编
 `configs/game-config.ts`（#1502）—— 别再引入共用沙箱，也别把快照数据灌进单测。
