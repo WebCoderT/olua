@@ -48,6 +48,11 @@ export interface TicketPayload {
   n: string;
   /** 过期时刻（毫秒时间戳） */
   e: number;
+  /**
+   * 连接角色：缺省 = 玩家（兼容存量票）。`observer` = 管理端只读观察者，
+   * 只收 adminSnapshot、不建玩家身份、不进战斗/广播（2026-12-16 管理端实时监控）。
+   */
+  r?: "player" | "observer";
 }
 
 /** GCM 的 IV 长度（96 位是 GCM 的推荐值）与认证标签长度 */
@@ -57,6 +62,28 @@ const TAG_BYTES = 16;
 /** 新 nonce（16 字节足够，抗碰撞即可 —— 它不是密钥，只是一次性标记） */
 export function newTicketNonce(): string {
   return randomBytes(16).toString("base64url");
+}
+
+/**
+ * 封一张管理端观察者票（2026-12-16）——**纯函数**，不依赖实时进程实例。
+ *
+ * 之所以放这里而不是 RealtimeService 方法：管理端 HTTP 走存档进程（#37 拆进程），
+ * 实时进程的服务注入不到；而票据只是「用同一把 jwtSecret 加密的串」，两个进程能各自封。
+ * shard 用纯函数 shardOf 算（调用方传入，避免本文件依赖配置/shard 工具）。
+ */
+export function sealObserverTicket(
+  adminId: string,
+  adminName: string,
+  zoneId: number,
+  secret: string,
+  ttlMs: number,
+  shard: number,
+): { ticket: string; expiresIn: number; shard: number } {
+  const ticket = sealTicket(
+    { a: adminId, u: adminName, z: zoneId, n: newTicketNonce(), e: Date.now() + ttlMs, r: "observer" },
+    secret,
+  );
+  return { ticket, expiresIn: ttlMs, shard };
 }
 
 /** 由 `JWT_SECRET` 派生票据密钥（哈希一次：JWT 密钥可以任意长度，AES-256 只认 32 字节） */
@@ -108,5 +135,6 @@ export function openTicket(ticket: string, secret: string): TicketPayload | null
   if (typeof payload.u !== "string") return null;
   if (typeof payload.n !== "string" || payload.n === "") return null;
   if (!Number.isFinite(payload.z) || !Number.isFinite(payload.e)) return null;
-  return { a: payload.a, u: payload.u, z: Number(payload.z), n: payload.n, e: Number(payload.e) };
+  if (payload.r !== undefined && payload.r !== "player" && payload.r !== "observer") return null;
+  return { a: payload.a, u: payload.u, z: Number(payload.z), n: payload.n, e: Number(payload.e), ...(payload.r ? { r: payload.r } : {}) };
 }

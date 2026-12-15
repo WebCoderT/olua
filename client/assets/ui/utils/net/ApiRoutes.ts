@@ -271,8 +271,14 @@ export const ApiRoutes = {
      */
     submit: "/quests/submit",
   },
-  /** realtime 模块（1 个接口） */
+  /** realtime 模块（2 个接口） */
   realtime: {
+    /**
+     * 取管理端实时监控 observers 票据（POST /realtime/admin-ticket）
+     *
+     * 管理端用管理员令牌 + `X-Zone-Id` 取一张观察者票据，用它连 `ws://<host>/<API_PREFIX>/realtime[ /s<shard> ]?ticket=<票据>`，只收 `adminSnapshot` 帧（该区所有在线角色的实时数据 + 技能状态到期时间）。需要 `role:read` 权限。
+     */
+    adminTicket: "/realtime/admin-ticket",
     /**
      * 取实时连接票据（POST /realtime/ticket）
      *

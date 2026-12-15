@@ -2986,6 +2986,15 @@ export class RolesService {
   }
 
   /**
+   * 管理端实时监控的状态明细委托（2026-12-16）：带状态名 / 技能等级 / 来源技能 / 到期时刻。
+   * 与 statusSnapshotOf 同一份 activeEntriesOf，不另起口径；不在线返回空数组。
+   */
+  statusDetailOf(accountId: string): ReturnType<RoleStatusService["detailSnapshotOf"]> {
+    const row = this.onlineRoleRow(accountId);
+    return row ? this.statuses.detailSnapshotOf(row.id) : [];
+  }
+
+  /**
    * 给本账号在线角色施加一个状态（状态型技能的唯一落点）
    *
    * @param skillLevel 释放这个状态的技能等级（#1674）：决定按 `statuses.levels` 的哪一档倍率。

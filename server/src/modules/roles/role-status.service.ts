@@ -133,6 +133,39 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * 管理端实时监控用的状态明细（2026-12-16）：比 snapshotOf 多带技能等级 / 来源技能 /
+   * 到期时刻 / 状态名，供管理端显示「这个 buff 是谁挂的、几级、什么时候到期」。
+   *
+   * 与 snapshotOf 走同一份 activeEntriesOf（同一套过期清理与贵族虚拟状态），不另起口径。
+   */
+  detailSnapshotOf(
+    roleId: string,
+    now = Date.now(),
+  ): Array<{
+    id: string;
+    label: string;
+    stacks: number;
+    remainingMs: number;
+    permanent?: boolean;
+    skillLevel: number;
+    sourceSkill: string;
+    expireAt: number;
+  }> {
+    return this.activeEntriesOf(roleId, now)
+      .map(({ row, config, permanent }) => ({
+        id: row.status_id,
+        label: config.label,
+        stacks: Math.max(1, Number(row.stacks) || 1),
+        remainingMs: permanent ? 0 : Math.max(0, Number(row.expire_at) - now),
+        ...(permanent ? { permanent: true } : {}),
+        skillLevel: Math.max(0, Number(row.skill_level) || 0),
+        sourceSkill: typeof row.source_skill === "string" ? row.source_skill : "",
+        expireAt: permanent ? 0 : Number(row.expire_at) || 0,
+      }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  /**
    * 生效中的行 + 它的配置（一次读库、一次过期清理，四个汇总口径共用）
    *
    * 之前每个汇总方法各调一次 `snapshotOf`（连带着各删一次过期行、各查一次配置），

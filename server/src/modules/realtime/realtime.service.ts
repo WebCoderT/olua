@@ -5,7 +5,7 @@ import { STATUS_CODES, type IncomingMessage, type Server as HttpServer } from "n
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
 import { BizCode } from "../../common/constants/biz-code";
-import { nobleGrantOf } from "../../common/runtime-config-cache";
+import { nobleGrantOf, statusOf } from "../../common/runtime-config-cache";
 import { EVENT_TYPE } from "../../common/constants/event-type";
 import { ZONE_STATUS } from "../../common/constants/zone-status";
 import type { ApiEnvelope, AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
@@ -20,7 +20,7 @@ import type { InstanceCloseReason } from "../world/map-instance.service";
 import { worldMonsterSnapshotOf } from "../world/world-monster";
 import { isInstanceSlot, roomKey, splitRoomKey } from "../../common/utils/room-key.util";
 import { ownsZone, shardCountOf, shardOf, shardSegment } from "../../common/utils/shard.util";
-import { newTicketNonce, sealTicket, openTicket } from "./realtime-ticket.util";
+import { newTicketNonce, sealTicket, sealObserverTicket, openTicket } from "./realtime-ticket.util";
 import { MapService, type MapEnterReject } from "../map/map.service";
 import { roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
 import { RuntimeConfigService } from "../game-config/runtime-config.service";
@@ -47,6 +47,7 @@ import {
   CHAT_CHANNELS,
   REALTIME_CLOSE,
   REALTIME_PATH,
+  type AdminRoleSnapshotEntry,
   type ChatChannel,
   type RealtimeAnnouncementMarqueeMessage,
   type RealtimeChatBroadcast,
@@ -143,6 +144,13 @@ const TICKET_SWEEP_MIN_MS = 60_000;
  */
 const INSTANCE_SWEEP_MS = 1000;
 
+/**
+ * 管理端实时监控快照的推送间隔（2026-12-16）。1 秒级：状态倒计时/血蓝变化的精度够用，
+ * 而在线角色数有限、全量快照也不大。**刻意不配 env** —— 与 INSTANCE_SWEEP_MS 同理：
+ * 一个纯展示节拍不值得多一个跨进程可能不一致的配置键。
+ */
+const ADMIN_PUSH_MS = 1000;
+
 /** 关闭时留给对端回 close 帧的宽限期（毫秒），到点还没走完的直接强拆 */
 const SHUTDOWN_GRACE_MS = 1000;
 
@@ -235,6 +243,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
   private readonly usedTicketNonces = new Map<string, number>();
   /** 账号 → 当前那条连接（**一个账号只留一条**，见 adopt 的替换规则） */
   private readonly connections = new Map<string, TrackedSocket>();
+  /** 管理端监控观察者（2026-12-16）：按连接对象存（管理员可能多开），只收 adminSnapshot */
+  private readonly observers = new Set<TrackedSocket>();
   private server: WebSocketServer | null = null;
   private httpServer: HttpServer | null = null;
   private heartbeatTimer: NodeJS.Timeout | null = null;
@@ -252,6 +262,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
   private readonly maintenanceAnnounced = new Map<number, number>();
   /** 角色快照轮询定时器（见 syncRoles；0 = 关闭推送） */
   private roleSyncTimer: NodeJS.Timeout | null = null;
+  /** 管理端实时快照推送定时器（2026-12-16；只在这条分片有观察者时才推） */
+  private adminPushTimer: NodeJS.Timeout | null = null;
   /**
    * 公告跑马灯轮询定时器与游标（#1955）
    *
@@ -357,6 +369,22 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     return RealtimeTicketDto.of(ticket, ttl, shardOf(zoneId, this.shardCount()));
   }
 
+  /**
+   * 管理端实时监控的**观察者票据**（2026-12-16）
+   *
+   * 与玩家票据同一套无状态加密票，只是多带 `r: "observer"`：握手走同一条 WS 路径，
+   * 但 `adopt` 按这个字段把连接登记成观察者（只收 adminSnapshot，不建玩家身份）。
+   * 区取管理端请求头 `X-Zone-Id`（ZoneContextGuard 已校验存在/未合并），连对应分片即可
+   * 看该区全部在线角色 —— 与「管理端一次只在一个区干活」的模型一致。
+   * 管理员 id/名进票只是为了日志可追溯，不参与玩家身份。
+   */
+  issueObserverTicket(adminId: string, adminName: string, zoneId: number): RealtimeTicketDto {
+    this.dropExpiredTickets();
+    const ttl = this.ticketTtlMs();
+    const sealed = sealObserverTicket(adminId, adminName, zoneId, this.ticketSecret(), ttl, shardOf(zoneId, this.shardCount()));
+    return RealtimeTicketDto.of(sealed.ticket, sealed.expiresIn, sealed.shard);
+  }
+
   //#endregion
 
   //#region 生命周期
@@ -406,6 +434,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       // 轮询库变更才推（见 syncRoles）—— 这是玩家面板「实时」的全部来源
       this.roleSyncTimer = setInterval(() => this.syncRoles(), roleSyncMs).unref();
     }
+    // 管理端实时监控（2026-12-16）：只有这条分片挂着观察者时才推，空转零成本
+    this.adminPushTimer = setInterval(() => this.pushAdminSnapshots(), ADMIN_PUSH_MS).unref();
     const announcementPollMs = this.announcementPlaybackPollMs();
     if (announcementPollMs > 0) {
       // 公告跑马灯轮询（#1955）：管理端写在存档进程，连接在实时进程 —— SQLite 不做通知，
@@ -661,13 +691,14 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
    */
   async onModuleDestroy(): Promise<void> {
     this.closing = true;
-    for (const timer of [this.heartbeatTimer, this.ticketSweepTimer, this.kickPollTimer, this.zoneStatusTimer, this.roleSyncTimer, this.announcementPlaybackTimer, this.configRefreshTimer, this.statsTimer, this.instanceTimer]) if (timer) clearInterval(timer);
+    for (const timer of [this.heartbeatTimer, this.ticketSweepTimer, this.kickPollTimer, this.zoneStatusTimer, this.roleSyncTimer, this.adminPushTimer, this.announcementPlaybackTimer, this.configRefreshTimer, this.statsTimer, this.instanceTimer]) if (timer) clearInterval(timer);
     this.heartbeatTimer = null;
     this.ticketSweepTimer = null;
     this.kickPollTimer = null;
     this.zoneStatusTimer = null;
     this.configRefreshTimer = null;
     this.roleSyncTimer = null;
+    this.adminPushTimer = null;
     this.announcementPlaybackTimer = null;
     this.statsTimer = null;
     this.instanceTimer = null;
@@ -754,7 +785,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     }
 
     this.server?.handleUpgrade(request, socket, head, (client) => {
-      this.adopt(client as TrackedSocket, result.identity);
+      if (result.identity.observer) this.adoptObserver(client as TrackedSocket, result.identity);
+      else this.adopt(client as TrackedSocket, result.identity);
     });
   };
 
@@ -808,7 +840,148 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     // 记到「票据自己的过期时刻」为止：比票据有效期长一点，同一张票在这段时间里都算用过
     this.usedTicketNonces.set(payload.n, payload.e);
 
-    return { ok: true, identity: { id: payload.a, username: payload.u } };
+    return {
+      ok: true,
+      identity: {
+        id: payload.a,
+        username: payload.u,
+        ...(payload.r === "observer" ? { observer: { zoneId: payload.z } } : {}),
+      },
+    };
+  }
+
+  /**
+   * 收下一条管理端观察者连接（2026-12-16）
+   *
+   * 观察者与玩家的本质区别：**不建玩家身份** —— 不进 connections、不播种、不参与战斗与广播，
+   * 只按节拍收 adminSnapshot。这样管理端看监控不会顶掉管理员自己的游戏连接（如果有），
+   * 也不会被「一个账号一条连接」的顶号逻辑影响。
+   */
+  private adoptObserver(socket: TrackedSocket, identity: RealtimeIdentity): void {
+    socket.isAlive = true;
+    socket.identity = identity;
+    this.observers.add(socket);
+    socket.on("pong", () => {
+      socket.isAlive = true;
+    });
+    // 观察者只发心跳，其它消息一律忽略——不接受玩家帧（worldJoin/cast/pick…），改包也进不来
+    socket.on("message", (raw: RawData) => {
+      try {
+        const parsed = JSON.parse(String(raw)) as { type?: string };
+        if (parsed?.type === "ping") this.send(socket, { type: "pong", data: { serverTime: Date.now() } });
+      } catch {
+        // 坏帧忽略（观察者不该发别的东西）
+      }
+    });
+    socket.on("error", () => undefined);
+    socket.on("close", () => {
+      this.observers.delete(socket);
+    });
+    // 与玩家同一条 welcome（只是 userId 是管理员 id）——管理端据此确认连上并启动心跳
+    const heartbeatMs = this.heartbeatMs();
+    this.send(socket, {
+      type: "welcome",
+      data: { userId: identity.id, username: identity.username, heartbeatMs, serverTime: Date.now() },
+    });
+    // 连上立刻推一帧，不让管理端等满一个节拍
+    this.pushAdminSnapshotTo(socket, identity.observer!.zoneId);
+  }
+
+  /**
+   * 聚合当前区的在线角色实时快照（2026-12-16）
+   *
+   * 属性口径 = summarizeOnlineAttributes（与 roleUpdate / 出伤同源，含状态倍率），
+   * 状态明细 = RolesService.statusDetailOf（含技能等级 / 来源 / 到期时刻）——管理端不另算。
+   * 只取「角色所属区 == zoneId」的在线账号：与实时分片一致（这条进程本来也只接这个区的票）。
+   */
+  private adminSnapshotOf(zoneId: number, now: number): AdminRoleSnapshotEntry[] {
+    const roles: AdminRoleSnapshotEntry[] = [];
+    for (const account of this.accounts.listOnline()) {
+      if (!account.online_role_id) continue;
+      const row = this.roles.onlineRoleRow(account.id);
+      if (!row || row.zone_id !== zoneId) continue;
+      const data = decodeStoredRoleData(row.data);
+      const ratios = this.roles.statusModifiersOf(account.id).ratios;
+      const summary = summarizeOnlineAttributes(roleAttributeSourceOf(row.level, data), ratios);
+      if (!summary) continue;
+      const pos = data.lastPosition && typeof data.lastPosition === "object" ? (data.lastPosition as { x?: unknown; y?: unknown }) : null;
+      const x = pos && Number.isFinite(pos.x) ? Number(pos.x) : 0;
+      const y = pos && Number.isFinite(pos.y) ? Number(pos.y) : 0;
+      roles.push({
+        accountId: account.id,
+        roleId: row.id,
+        name: row.name,
+        level: row.level,
+        totalLevel: totalLevelOf(row.level, row.reborn_offset),
+        occupation: row.occupation,
+        sex: row.sex,
+        mapId: typeof data.mapAt === "string" ? data.mapAt : "",
+        x,
+        y,
+        hp: Math.max(0, Math.floor(Number(data.hp) || 0)),
+        maxHp: summary.maxHp,
+        mp: Math.max(0, Math.floor(Number(data.mp) || 0)),
+        maxMp: summary.maxMp,
+        bindGold: Math.max(0, Math.floor(Number(data.bindGold) || 0)),
+        skillPoints: skillPointsOf(data.skillPoints),
+        attrPoints: attrPointsOf(data.attrPoints),
+        attributes: {
+          maxHp: summary.maxHp,
+          hpRecover: summary.hpRecover,
+          maxMp: summary.maxMp,
+          physicalAttack: summary.physicalAttack,
+          magicAttack: summary.magicAttack,
+          taoistAttack: summary.taoistAttack,
+          physicalDefense: summary.physicalDefense,
+          magicDefense: summary.magicDefense,
+          taoistDefense: summary.taoistDefense,
+          critRate: summary.critRate,
+          critDamage: summary.critDamage,
+        },
+        // statusDetailOf 已带 label/skillLevel/sourceSkill/expireAt；remainingMs 按同一 now 算
+        statuses: this.roles.statusDetailOf(account.id).map((s) => ({
+          id: s.id,
+          label: statusOf(s.id)?.label ?? s.label,
+          stacks: s.stacks,
+          remainingMs: s.remainingMs,
+          ...(s.permanent ? { permanent: true } : {}),
+          skillLevel: s.skillLevel,
+          sourceSkill: s.sourceSkill,
+          expireAt: s.expireAt,
+        })),
+      });
+    }
+    void now; // 时间戳只用于未来的快照一致性，当前不参与聚合
+    return roles;
+  }
+
+  /** 给一条观察者连接推当前区的全量快照 */
+  private pushAdminSnapshotTo(socket: TrackedSocket, zoneId: number): void {
+    const roles = this.adminSnapshotOf(zoneId, Date.now());
+    this.send(socket, {
+      type: "adminSnapshot",
+      data: { serverTime: Date.now(), zoneId, roles },
+    });
+  }
+
+  /** 定时给所有观察者推快照（按各自票据里的区） */
+  private pushAdminSnapshots(): void {
+    if (this.observers.size === 0) return;
+    // 按区分组：同一区的观察者共用一份聚合结果，不重复查库
+    const byZone = new Map<number, TrackedSocket[]>();
+    for (const socket of this.observers) {
+      const zone = socket.identity.observer?.zoneId;
+      if (zone === undefined) continue;
+      const list = byZone.get(zone) ?? [];
+      list.push(socket);
+      byZone.set(zone, list);
+    }
+    const now = Date.now();
+    for (const [zoneId, sockets] of byZone) {
+      const roles = this.adminSnapshotOf(zoneId, now);
+      const frame = JSON.stringify({ type: "adminSnapshot", data: { serverTime: now, zoneId, roles } });
+      for (const socket of sockets) this.sendPrebuilt(socket, frame, Buffer.byteLength(frame));
+    }
   }
 
   /**

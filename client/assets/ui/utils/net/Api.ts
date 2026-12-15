@@ -293,8 +293,16 @@ export const QuestApi = {
   submit: (body: QuestId, options?: Options) => HttpClient.post<QuestSubmitResult>(ApiRoutes.quest.submit, body, options),
 };
 
-/** realtime 模块的接口（1 个，生成） */
+/** realtime 模块的接口（2 个，生成） */
 export const RealtimeApi = {
+  /**
+   * 取管理端实时监控 observers 票据（POST /realtime/admin-ticket）
+   *
+   * 管理端用管理员令牌 + `X-Zone-Id` 取一张观察者票据，用它连 `ws://<host>/<API_PREFIX>/realtime[ /s<shard> ]?ticket=<票据>`，只收 `adminSnapshot` 帧（该区所有在线角色的实时数据 + 技能状态到期时间）。需要 `role:read` 权限。
+   *
+   * 权限点：role:read
+   */
+  adminTicket: (options?: Options) => HttpClient.post<RealtimeTicket>(ApiRoutes.realtime.adminTicket, undefined, options),
   /**
    * 取实时连接票据（POST /realtime/ticket）
    *

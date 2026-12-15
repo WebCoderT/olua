@@ -33,10 +33,15 @@ export const REALTIME_PATH = "realtime";
  * 实时通道自己不产生身份，只是把它带过握手这一段。
  */
 export interface RealtimeIdentity {
-  /** 账号 id */
+  /** 账号 id（观察者 = 管理员 id） */
   id: string;
-  /** 账号名 */
+  /** 账号名（观察者 = 管理员名） */
   username: string;
+  /**
+   * 管理端只读观察者（2026-12-16）：带值时这条连接只看实时监控快照，
+   * 不建玩家身份、不进 connections、不参与战斗/广播。区 id 决定它在哪个分片被接住。
+   */
+  observer?: { zoneId: number };
 }
 
 /** 服务端 → 客户端：连接就绪 */
@@ -1792,6 +1797,70 @@ export interface RealtimePathMessage {
   };
 }
 
+/**
+ * 服务端 → 管理端：当前区的在线角色实时快照（2026-12-16）
+ *
+ * 只发给 observer 连接。属性口径与 roleUpdate 同源（summarizeOnlineAttributes，含状态倍率），
+ * 状态明细含到期时间 / 技能等级 / 来源技能 —— 管理端直接显示，不在前端另算。
+ */
+export interface AdminRoleSnapshotEntry {
+  accountId: string;
+  roleId: string;
+  name: string;
+  level: number;
+  totalLevel: number;
+  /** 职业码 / 性别码（与 roles 行同形，管理端查文案表显示） */
+  occupation: string;
+  sex: string;
+  mapId: string;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  bindGold: number;
+  skillPoints: number;
+  attrPoints: number;
+  /** 服务端现算的最终属性（含状态加成），与 roleUpdate 同源 */
+  attributes: {
+    maxHp: number;
+    hpRecover: number;
+    maxMp: number;
+    physicalAttack: [number, number];
+    magicAttack: [number, number];
+    taoistAttack: [number, number];
+    physicalDefense: [number, number];
+    magicDefense: [number, number];
+    taoistDefense: [number, number];
+    critRate: number;
+    critDamage: number;
+  };
+  statuses: Array<{
+    id: string;
+    label: string;
+    stacks: number;
+    /** 剩余毫秒；永久状态为 0（配合 permanent） */
+    remainingMs: number;
+    permanent?: boolean;
+    /** 状态技能等级（决定倍率档） */
+    skillLevel: number;
+    /** 施加它的技能 id（怪物挂的为空） */
+    sourceSkill: string;
+    /** 到期时刻（毫秒时间戳，0 = 永久）；管理端显示绝对时间用 */
+    expireAt: number;
+  }>;
+}
+
+export interface RealtimeAdminSnapshotMessage {
+  type: "adminSnapshot";
+  data: {
+    serverTime: number;
+    zoneId: number;
+    roles: AdminRoleSnapshotEntry[];
+  };
+}
+
 /** 服务端会发出的全部消息 */
 export type RealtimeServerMessage =
   | RealtimeWelcomeMessage
@@ -1823,7 +1892,8 @@ export type RealtimeServerMessage =
   | RealtimeZoneMaintenanceMessage
   | RealtimeZoneMergedMessage
   | RealtimeInstanceEnterResultMessage
-  | RealtimeInstanceClosingMessage;
+  | RealtimeInstanceClosingMessage
+  | RealtimeAdminSnapshotMessage;
 
 /**
  * 关闭码

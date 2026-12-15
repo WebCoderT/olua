@@ -1,9 +1,18 @@
-import { Controller, Post } from "@nestjs/common";
+import { Controller, Post, UseGuards } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { ApiHeader } from "@nestjs/swagger";
 import { ApiDataResponse } from "../../common/decorators/api-data-response.decorator";
-import { ApiPlayerDoc } from "../../common/decorators/api-doc.decorator";
+import { ApiAdminDoc, ApiPlayerDoc } from "../../common/decorators/api-doc.decorator";
+import { ApiAudience } from "../../common/decorators/audience.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { ZoneContext } from "../../common/decorators/zone-context.decorator";
+import { Permission } from "../../common/constants/permission";
+import { RequirePermissions } from "../../common/decorators/permission.decorator";
+import { ZoneContextGuard } from "../../common/guards/zone-context.guard";
+import { shardCountOf, shardOf } from "../../common/utils/shard.util";
 import type { AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import { RealtimeTicketDto } from "./dto/realtime.dto";
+import { sealObserverTicket } from "./realtime-ticket.util";
 import { REALTIME_PATH } from "./realtime.protocol";
 import { RealtimeService } from "./realtime.service";
 
@@ -15,7 +24,10 @@ import { RealtimeService } from "./realtime.service";
  */
 @Controller(REALTIME_PATH)
 export class RealtimeController {
-  constructor(private readonly realtime: RealtimeService) {}
+  constructor(
+    private readonly realtime: RealtimeService,
+    private readonly config: ConfigService,
+  ) {}
 
   @Post("ticket")
   @ApiPlayerDoc({
@@ -32,5 +44,39 @@ export class RealtimeController {
   @ApiDataResponse(RealtimeTicketDto, { description: "一次性连接票据与它的有效期" })
   ticket(@CurrentUser() user: AuthenticatedUser): RealtimeTicketDto {
     return this.realtime.issueTicket(user);
+  }
+
+  /**
+   * 管理端实时监控的观察者票据（2026-12-16）
+   *
+   * 与玩家票据同一套无状态加密票，只是带 `r=observer`：连上后只收 adminSnapshot，
+   * 不建玩家身份。区取 `X-Zone-Id`（ZoneContextGuard 校验），连对应分片看该区全部在线角色。
+   * 票据在**实时进程**这边封（本 controller 挂在 /api/realtime 下，nginx 路由到实时进程），
+   * 用共享的 jwtSecret 派生密钥，与玩家票同一把。
+   */
+  @Post("admin-ticket")
+  @ApiAudience("admin")
+  @UseGuards(ZoneContextGuard)
+  @RequirePermissions(Permission.ROLE_READ)
+  @ApiAdminDoc({
+    operationId: "realtime.adminTicket",
+    summary: "取管理端实时监控 observers 票据",
+    description:
+      "管理端用管理员令牌 + `X-Zone-Id` 取一张观察者票据，用它连 " +
+      "`ws://<host>/<API_PREFIX>/realtime[ /s<shard> ]?ticket=<票据>`，只收 `adminSnapshot` 帧" +
+      "（该区所有在线角色的实时数据 + 技能状态到期时间）。需要 `role:read` 权限。",
+    permissions: [Permission.ROLE_READ],
+  })
+  @ApiHeader({ name: "X-Zone-Id", required: true, description: "当前作业区服（未合并的区 id）" })
+  @ApiDataResponse(RealtimeTicketDto, { description: "观察者票据与它该连的分片" })
+  adminTicket(
+    @CurrentUser() user: AuthenticatedUser,
+    @ZoneContext() zoneId: number,
+  ): RealtimeTicketDto {
+    const secret = this.config.get<string>("jwtSecret") ?? "";
+    const ttl = this.config.get<number>("realtimeTicketTtlMs") ?? 30_000;
+    const shardCount = shardCountOf(this.config.get<number>("realtimeShardCount") ?? 1);
+    const sealed = sealObserverTicket(user.id, user.username, zoneId, secret, ttl, shardOf(zoneId, shardCount));
+    return RealtimeTicketDto.of(sealed.ticket, sealed.expiresIn, sealed.shard);
   }
 }
