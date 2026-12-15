@@ -239,6 +239,21 @@ export interface AppConfiguration {
    */
   realtimeShardIndex: number;
   /**
+   * 计算核心 + 推送进程拆分开关（2026-12-16，阶段二B）
+   *
+   * `false`（默认）= 现状：一个实时进程既算又推，行为零变化、可秒回退。
+   * `true` = 计算核心把成品帧发布到 Redis Streams，独立推送进程订阅后发给客户端。
+   */
+  realtimeSplit: boolean;
+  /** Redis 连接地址（拆分模式下核心与推送进程共用同一个 Redis） */
+  redisUrl: string;
+  /** 本推送进程实例 id（拆分模式下由环境变量给，保证下行 stream key 唯一） */
+  pushInstanceId: string;
+  /** 本推送进程服务的频道（self/map/combat） */
+  pushChannel: string;
+  /** 本推送进程服务的区（0 = 不限区，兼容单区部署；>0 = 只接这个区的票，日志也按区分） */
+  pushZoneId: number;
+  /**
    * 踢下线巡检间隔（毫秒；`0` = 关闭巡检）
    *
    * 管理端踢下线只写库（清 `online_role_id`），实时进程**轮询库标记**发现
@@ -652,6 +667,12 @@ export default function configuration(): AppConfiguration {
     realtimePort: Number(process.env.REALTIME_PORT ?? 3101),
     realtimeShardCount: shardCountOf(process.env.REALTIME_SHARD_COUNT ?? 1),
     realtimeShardIndex: Number(process.env.REALTIME_SHARD_INDEX ?? 0),
+    realtimeSplit: process.env.REALTIME_SPLIT === "true",
+    // 留空 = ioredis 默认（本机 6379）；不在代码里写主机字面量（地址只来自 .env）
+    redisUrl: process.env.REDIS_URL ?? "",
+    pushInstanceId: process.env.PUSH_INSTANCE_ID ?? "",
+    pushChannel: process.env.PUSH_CHANNEL ?? "self",
+    pushZoneId: Number(process.env.PUSH_ZONE_ID ?? 0) || 0,
     realtimeKickPollMs: Number(process.env.REALTIME_KICK_POLL_MS ?? 3 * 1000),
     /**
      * 区状态巡检间隔（毫秒，#961）

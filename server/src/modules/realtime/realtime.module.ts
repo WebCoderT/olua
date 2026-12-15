@@ -19,6 +19,7 @@ import { PathService } from "./path.service";
 import { PlayerPresenceService } from "./player-presence.service";
 import { RealtimeController } from "./realtime.controller";
 import { RealtimeService } from "./realtime.service";
+import { PushTransportService } from "./push-transport.service";
 import { SoakPointService } from "./soak-point.service";
 import { StatusTickService } from "./status-tick.service";
 import { TransferGuardService } from "./transfer-guard.service";
@@ -52,6 +53,7 @@ import { DropService } from "./drop.service";
   imports: [GameConfigModule, RolesModule, QuestModule, WorldModule, PartyModule, MapModule, EventLogModule],
   controllers: [RealtimeController],
   providers: [
+    PushTransportService,
     RealtimeService,
     CombatSettlementService,
     // 出手判定链（#813）：存活 / 跨图 / 距离 / 冷却 / 耗蓝 / 频率。

@@ -123,6 +123,54 @@ services:
       start_period: 15s
       retries: 3
 
+  # 阶段二B（2026-12-16）：计算核心 + 无状态推送进程拆分。
+  # 默认不启（split profile）；REALTIME_SPLIT=true 时计算核心把成品帧发布到这里，
+  # 推送进程订阅后发给客户端。Redis 必须 5.0+（Streams + 消费者组），本地旧 Redis 3.x 不支持。
+  redis:
+    profiles: ["split"]
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - olua-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # 示例：区 1 的 self 频道推送进程。多区×多频道 = 多组这样的服务
+  # （PUSH_ZONE_ID / PUSH_CHANNEL / PUSH_INSTANCE_ID 各不相同，日志按区+频道分开看）。
+  push-self-z1:
+    profiles: ["split"]
+    build: ./server
+    image: olua-server:local
+    restart: unless-stopped
+    depends_on:
+      - redis
+    env_file:
+      - ./server/.env
+    environment:
+      NODE_ENV: production
+      DB_PATH: /app/data/olua.db
+      TRUST_PROXY: "true"
+      CORS_ORIGINS: ${OLUA_CORS_ORIGINS:-}
+      REALTIME_PORT: "3111"
+      REALTIME_SPLIT: "true"
+      REDIS_URL: redis://redis:6379
+      PUSH_CHANNEL: self
+      PUSH_ZONE_ID: "1"
+      PUSH_INSTANCE_ID: z1-self-1
+    volumes:
+      - olua-data:/app/data
+    command: ["node", "dist/main.push.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3111/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
   admin:
     build:
       # context 是**仓库根**而不是 ./admin：管理端要 import 服务端的枚举常量
@@ -263,6 +311,7 @@ services:
 volumes:
   # 具名卷：`docker compose down` 不会删它，只有 `down -v` 才会
   olua-data:
+  olua-redis:
   # TLS（#742）：证书链（`live/olua/` 下面是指向 archive 的软链，所以**两个目录都要留在
   # 同一个卷里**，不能只挂 live）与 ACME 的 http-01 校验文件（.well-known/acme-challenge）。
   # 都用具名卷：certbot 以 root 写，宿主机目录的属主/权限问题只会在续期那天才暴露。

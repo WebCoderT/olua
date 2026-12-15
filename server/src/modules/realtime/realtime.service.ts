@@ -21,6 +21,7 @@ import { worldMonsterSnapshotOf } from "../world/world-monster";
 import { isInstanceSlot, roomKey, splitRoomKey } from "../../common/utils/room-key.util";
 import { ownsZone, shardCountOf, shardOf, shardSegment } from "../../common/utils/shard.util";
 import { sealChannelTicket, sealObserverTicket, openTicket } from "./realtime-ticket.util";
+import { PushTransportService, type CoreCommandMessage } from "./push-transport.service";
 import { MapService, type MapEnterReject } from "../map/map.service";
 import { roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
 import { RuntimeConfigService } from "../game-config/runtime-config.service";
@@ -254,6 +255,11 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     map: new Map<string, TrackedSocket>(),
     combat: new Map<string, TrackedSocket>(),
   };
+  /**
+   * split 模式：`账号:频道` → 推送实例 id（由命令流 join/leave 维护）。
+   * 高频帧发往哪个实例靠它，不必每帧查 Redis。
+   */
+  private readonly accountInstance = new Map<string, { instanceId: string; channel: "self" | "map" | "combat" }>();
   private server: WebSocketServer | null = null;
   private httpServer: HttpServer | null = null;
   private heartbeatTimer: NodeJS.Timeout | null = null;
@@ -340,7 +346,12 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly instanceService: MapInstanceService,
     /** 地面掉落物的世界权威（#802）：进图快照、拾取、广播都走它 */
     private readonly drops: DropService,
+    /** 计算核心→推送进程的 Streams 通道（阶段二B；SPLIT=false 时休眠） */
+    private readonly pushTransport: PushTransportService,
   ) {
+    // 账号→推送实例缓存：split 模式下由命令流 join/leave 维护，高频帧不必每帧查 Redis
+    if (this.pushTransport.enabled) this.startCommandPump();
+
     // 广播出口：掉落是**图级**的（`world_drops` 还按「区 + 图」存），所以发给这张图
     // **所有线**的观看者 —— 只发公共线的话，分线的人看不见别人丢下的东西（#1000）。
     // 等 #805 把掉落搬进 Room，这里换成按房号找人即可（其余不动）
@@ -890,6 +901,80 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         ...(payload.c ? { channel: payload.c } : {}),
       },
     };
+  }
+
+  /**
+   * 启动上行命令泵（split 模式，阶段二B）
+   *
+   * 推送进程把客户端的 join/leave/message/pong 写进 cmd:core，这里消费：
+   * - join：建一个虚拟 socket 登记到 connections/channelSockets，之后计算逻辑照常按账号找它；
+   * - message：调现有 onMessage(virtual, raw)——**计算逻辑一行不改**；
+   * - leave/pong：清缓存 / 续活。
+   */
+  private startCommandPump(): void {
+    void this.pushTransport.consumeCommands((cmd: CoreCommandMessage) => {
+      // 一个账号有三条频道连接，按「频道」从对应池取虚拟 socket（不能只按账号）
+      const virtual = cmd.channel === "self" ? this.connections.get(cmd.accountId) : this.channelSockets[cmd.channel].get(cmd.accountId);
+      switch (cmd.op) {
+        case "join": {
+          this.ensureVirtualSocket(cmd.accountId, cmd.channel, cmd.instanceId, cmd.zoneId ?? 0);
+          break;
+        }
+        case "message":
+          if (virtual && cmd.raw !== undefined) this.onMessage(virtual, Buffer.from(cmd.raw));
+          break;
+        case "pong":
+          if (virtual) virtual.isAlive = true;
+          break;
+        case "leave":
+          // 只有 self 频道断开才算这个账号掉线（map/combat 断开只是不收广播，玩家还在线）
+          if (cmd.channel === "self") {
+            if (virtual) this.closeAccount(cmd.accountId, virtual, REALTIME_CLOSE.GOING_AWAY, "连接已断开");
+          } else if (virtual) {
+            this.channelSockets[cmd.channel].delete(cmd.accountId);
+            this.accountInstance.delete(`${cmd.accountId}:${cmd.channel}`);
+          }
+          break;
+      }
+    });
+    this.logger.log("计算核心上行命令泵已启动（split 模式）");
+  }
+
+  /**
+   * 建/取一个虚拟 socket（split 模式）
+   *
+   * 它不是真 WebSocket：send() 被替换为「把帧发布到该账号所在推送实例的 stream」。
+   * 除此之外 identity/readyState/各标记与真 socket 同形，现有计算与广播代码照常操作。
+   */
+  private ensureVirtualSocket(accountId: string, channel: "self" | "map" | "combat", instanceId: string, zoneId: number): TrackedSocket {
+    const pool: Map<string, TrackedSocket> = channel === "self" ? this.connections : this.channelSockets[channel];
+    const existing = pool.get(accountId);
+    if (existing) return existing;
+    const self = this;
+    const identity: RealtimeIdentity = { id: accountId, username: "", channel };
+    const virtual = {
+      readyState: WebSocket.OPEN,
+      isAlive: true,
+      identity,
+      worldZoneId: zoneId > 0 ? zoneId : undefined,
+      // send 出口：写对应频道的下行 stream，由推送进程发给真 socket
+      send(json: string): void {
+        void self.pushTransport.publishFrame(channel, instanceId, [accountId], json);
+      },
+      close(): void {
+        /* 虚拟 socket 的关闭由命令流 leave 驱动，这里空实现供顶号逻辑调用 */
+      },
+      on(): void {
+        /* 虚拟 socket 不订阅事件 */
+      },
+      ping(): void {
+        /* 心跳由推送进程负责 */
+      },
+    } as unknown as TrackedSocket;
+    this.accountInstance.set(`${accountId}:${channel}`, { instanceId, channel });
+    // 登记到对应池，让 sendToAccount/sendToViewers 的账号查找能命中
+    pool.set(accountId, virtual);
+    return virtual;
   }
 
   /**
@@ -2459,6 +2544,10 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
   private closeAccount(accountId: string, socket: TrackedSocket, code: number, reason: string): void {
     socket.close(code, reason);
     this.connections.delete(accountId);
+    // split 模式：清虚拟 socket 与账号→实例缓存
+    this.accountInstance.delete(`${accountId}:self`);
+    this.accountInstance.delete(`${accountId}:map`);
+    this.accountInstance.delete(`${accountId}:combat`);
     // 与 close 事件的清理同口径：退观看者、清幂等账、清位置上报（世界状态是共享的，不清）
     this.combat.dropAccount(accountId);
     this.presence.dropAccount(accountId);
