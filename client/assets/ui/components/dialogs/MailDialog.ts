@@ -209,8 +209,6 @@ export default class MailDialog {
     if (this.dialog && !isValid(this.dialog)) this.reset();
     const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
     blockClickThrough(dialog);
-    // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
-    bindNestedShell(dialog, layout);
     LayerManager.addDialogToUILayer(dialog);
     this.dialog = dialog;
     // prefab 路径：小结 / 两枚抬头键 / 五枚页签（含未读角标）/ 列表视口都是实体节点，
@@ -219,6 +217,9 @@ export default class MailDialog {
       this.body = UiHelper.createGroupNode(`${layout.name}_body`, new Vec2());
       dialog.addChild(this.body);
     }
+    // #2202 内嵌壳在 MailBody prefab 里：必须先挂本体、后绑壳，
+    // 否则 getComponentInChildren(DialogFrame) 在空宿主上必然找不到（先绑后挂会直接抛错）。
+    bindNestedShell(dialog, layout);
     this.unsubscribe = MailStore.onChange(() => this.render());
     // 每次打开都重拉：邮件是「有没有新的」这件事，缓存一份没有意义
     MailStore.reload();

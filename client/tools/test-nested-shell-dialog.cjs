@@ -49,6 +49,19 @@ const nodeInstanceUuid = (objs, node) => {
   return info?.instance && info?.asset?.__uuid__ ? info.asset.__uuid__ : null;
 };
 
+/**
+ * DIRECT 窗口：内嵌壳随本体 prefab 进树，必须先挂载本体、再 bindNestedShell
+ *
+ * #2202 反例（MailDialog）：先 bind 再 mountPrefab，空宿主上 getComponentInChildren(DialogFrame)
+ * 必然为空 → 开邮件直接抛错。结构守点看不见这种时序错误，所以在这里单独断言顺序。
+ */
+const mountBeforeBind = (src) => {
+  const openBody = src.match(/^ {2}(?:async\s+)?open\s*\([^)]*\)\s*\{([\s\S]*?)^ {2}\}/m)?.[1] ?? "";
+  const mountAt = openBody.search(/this\.mount[A-Za-z]*\(/);
+  const bindAt = openBody.indexOf("bindNestedShell(");
+  return mountAt >= 0 && bindAt >= 0 && mountAt < bindAt;
+};
+
 try {
   // ── A. 结构 ──
   console.log("\n— A. 清单内窗口带真壳实例 —");
@@ -138,6 +151,13 @@ try {
     const explicit = /bindNestedShell\(|mountShellBody\(/.test(src);
     check(`${name} 运行时接线到位（BASE 或显式绑定）`, isBase || explicit, "既非 BaseDialog 子类、也没显式绑定 = prefab 里的壳运行时没被复用");
     check(`${name} 使用统一创建入口`, isBase || /createDialog\(/.test(src), "DIRECT 窗口必须走 createDialog 建空宿主");
+    if (!isBase && /bindNestedShell\(/.test(src)) {
+      check(
+        `${name} 先挂本体再绑壳`,
+        mountBeforeBind(src),
+        "内嵌壳随本体 prefab 进树；先 bind 后 mount 会在空宿主上找不到 DialogFrame",
+      );
+    }
   }
   // 统一入口本身必须接线（BASE 窗口靠它）
   const kitSrc2 = read("assets/ui/components/dialogs/dialog-kit.ts");
@@ -155,6 +175,31 @@ try {
   })());
   // 反证 2：空清单必须失败（已被 A 第一条覆盖，这里验证修复后 toggle 有效）
   check("反证：源码里 mountShellBody 拼错拿不到", !/mountShellBodyBogus/.test(kitSrc));
+  // 反证 3：把顺序颠倒必须红（否则新增的顺序断言是恒真）
+  check(
+    "反证：先 bind 后 mount 的顺序判据会红",
+    !mountBeforeBind(`
+export default class X {
+  open() {
+    const dialog = GameUiHelper.createDialog();
+    bindNestedShell(dialog, layout);
+    this.mountPrefab();
+  }
+}
+`),
+  );
+  check(
+    "反证：先 mount 后 bind 的顺序判据会绿",
+    mountBeforeBind(`
+export default class X {
+  open() {
+    const dialog = GameUiHelper.createDialog();
+    this.mountPrefab();
+    bindNestedShell(dialog, layout);
+  }
+}
+`),
+  );
 
   if (failures === 0) {
     console.log("\nPASS：嵌套真壳弹窗（结构 / 运行时接线 / 各窗口接入 / 反证）全部通过。");
