@@ -29,6 +29,7 @@ import { Badge, Button, Card, EmptyState, Spinner } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { RoleRealtimeCard } from "../components/RoleRealtimeCard";
 
 /**
  * 角色详情
@@ -537,6 +538,9 @@ export function RoleDetailPage() {
               </div>
             </div>
           </Card>
+
+          {/* 实时监控（2026-12-16）：在线角色才有服务端推送的实时快照（含状态倍率与技能状态到期时间） */}
+          <RoleRealtimeCard roleId={role.id} online={role.online} />
         </div>
 
         <div className="flex flex-col gap-3">
