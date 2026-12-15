@@ -171,6 +171,35 @@ export default class RealtimeClient {
   private static pingSentAt: number | null = null;
   private static retryTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /**
+   * 「接下来这次 Game 场景卸载是切图重载，不要断连」标记（2026-12-16）
+   *
+   * 切图走 SceneManager.loadScene("Game") → Loading → Game，旧场景 onDestroy 会调 stop()，
+   * 而 stop() 的 socket.close 触发服务端 `clearStatusesOf`（离线不保留 buff）—— 状态被误清、
+   * 属性加成回退。切图只是换个地图，不该丢状态：由 MapTransition 置位、Game.onDestroy 消费，
+   * 命中的那一次跳过 stop()，socket 跨场景存活，新场景 start() 幂等复用。
+   *
+   * 带 TTL：切图失败（配置没就绪被弹回 Loading / 场景被切走）时标记不该残留到下一次
+   * 真正离开游戏，否则 stop() 被跳过、回选角后还挂着一条连接。
+   */
+  private static keepAliveUntil = 0;
+  private static readonly KEEP_ALIVE_TTL_MS = 60_000;
+
+  /** 标记「接下来一次 Game 场景卸载是切图，连接需要跨场景保活」（MapTransition 调） */
+  static keepAliveOnSceneReload(): void {
+    this.keepAliveUntil = Date.now() + RealtimeClient.KEEP_ALIVE_TTL_MS;
+  }
+
+  /**
+   * Game.onDestroy 问一次：这次卸载要不要保活？取走即清（一次性）。
+   * 命中时调用方跳过 stop()，其余场景态照常解绑/清理。
+   */
+  static consumeKeepAlive(): boolean {
+    const fresh = this.keepAliveUntil > 0 && Date.now() < this.keepAliveUntil;
+    this.keepAliveUntil = 0;
+    return fresh;
+  }
+
   /** 状态变化出口（接线方在这里提示玩家；不接也能跑，只是没人看见） */
   static onStatusChange: ((change: RealtimeStatusChange) => void) | null = null;
 

@@ -3,6 +3,7 @@ import GameHelper from "../GameHelper";
 import SceneManager from "../SceneManager";
 import { MapId } from "../../../types/map";
 import CombatChannel, { type MapEnterResult } from "../../utils/net/CombatChannel";
+import RealtimeClient from "../../utils/net/RealtimeClient";
 import RoleCache from "./role-cache";
 
 /**
@@ -135,6 +136,10 @@ export default class MapTransition {
     // 现在响等于「点了传送就有声音」，玩家听不出成功。留标记，等 Game.start 把角色摆出来再播
     // （见 consumeTeleportArrival）
     MapTransition.markTeleportArrival();
+    // 切图保活（2026-12-16）：旧 Game 场景卸载时会 stop() 断开 WS，服务端据此清空角色状态
+    // （离线不保留 buff），导致重连后状态/属性加成全丢。这里标记本次场景重载不断连，
+    // socket 跨场景存活；新场景 start() 幂等复用，并自动重发 worldJoin 换图。
+    RealtimeClient.keepAliveOnSceneReload();
     // 重新进入游戏场景，走过渡场景完成新地图资源加载后再进入
     SceneManager.loadScene("Game");
   }

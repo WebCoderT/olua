@@ -1167,7 +1167,13 @@ export class Game extends Component {
     // 功能入口条（#2160）：同理，弹窗与红点都跟着节点走，无外部订阅要退
     this.mapEntryRail = null;
     RealtimeClient.onStatusChange = null;
-    RealtimeClient.stop();
+    // 切图重载（2026-12-16）：保活标记命中时不断连 —— stop() 的 close 会让服务端清空状态，
+    // 换张图不该丢 buff。其余场景态照常清理，socket 跨场景留着，新场景 start() 幂等复用。
+    if (RealtimeClient.consumeKeepAlive()) {
+      console.info("[Game] 切图重载：保留实时连接，不清状态");
+    } else {
+      RealtimeClient.stop();
+    }
     // 窗口尺寸监听挂在 screen 单例上（不随节点销毁），必须显式取消
     this.offWindowResize?.();
     this.offWindowResize = null;
