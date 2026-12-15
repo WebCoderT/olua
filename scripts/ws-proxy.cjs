@@ -21,6 +21,8 @@ const PUSH = { self: 3111, map: 3112, combat: 3113 };
 
 function chooseWsTarget(pathname) {
   if (pathname === "/api/realtime/ticket") return null; // HTTP，不升级
+  // 管理端 observer 专属路径：直连计算核心 3101（adminSnapshot 由核心聚合，push 层碰不到）
+  if (pathname === "/api/realtime/admin") return 3101;
   if (pathname.startsWith("/api/realtime/map")) return PUSH.map;
   if (pathname.startsWith("/api/realtime/combat")) return PUSH.combat;
   if (pathname === "/api/realtime" || pathname.startsWith("/api/realtime/s") || pathname.startsWith("/api/realtime/")) {

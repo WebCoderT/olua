@@ -155,10 +155,12 @@ class RealtimeMonitor {
       return;
     }
     if (this.stopped) return;
-    // 同源：把 http(s) 换 ws(s)，拼 API_BASE_URL + 实时路径。分片>1 时管理端 nginx
-    // 只反代基础路径，所以这里不带 /s<k>（默认单分片可用）。
+    // 同源：把 http(s) 换 ws(s)，拼 API_BASE_URL + 实时路径。
+    // /realtime/admin 是观察者专属路径：拆分模式下 nginx 把它直连**计算核心**（绕过
+    // 三个无状态 push 进程）—— adminSnapshot 由核心聚合计算，push 层碰不到。
+    // 单进程/未拆分时该路径同样由实时进程接（core 认 admin 段，按票里的 r:"observer" 识别）。
     const wsBase = API_BASE_URL.replace(/^http/, "ws").replace(/\/$/, "");
-    const url = `${wsBase}/realtime?ticket=${encodeURIComponent(ticket.ticket)}`;
+    const url = `${wsBase}/realtime/admin?ticket=${encodeURIComponent(ticket.ticket)}`;
     let socket: WebSocket;
     try {
       socket = new WebSocket(url);

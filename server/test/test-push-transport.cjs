@@ -93,6 +93,19 @@ function main() {
   check(/realtimeSplit: boolean/.test(config), "配置接口声明");
   check(fs.existsSync(path.join(ROOT, "src/modules/realtime/push.module.ts")), "PushModule 存在");
 
+  console.log("— E2. 管理端监控兼容：observer 专属路径直连核心 —");
+  const shardPath = methodBody(svc, "private shardOfPath(");
+  const chanPath = methodBody(svc, "private channelOfPath(");
+  check(/\["map", "combat", "admin"\]/.test(shardPath), "shardOfPath 把 admin 当无分片频道段");
+  check(/rest === "admin" \|\| rest\.startsWith\("admin\/"\)/.test(chanPath) && /return "self"/.test(chanPath), "channelOfPath: /realtime/admin → self（匹配 observer 票无 c）");
+  const adminFront = read("../admin/src/api/realtimeMonitor.ts");
+  check(/\/realtime\/admin\?ticket=/.test(adminFront), "管理端前端连 /realtime/admin 专属路径");
+  const splitNginx = read("../deploy/nginx-game-split.conf");
+  check(/location = \/api\/realtime\/admin/.test(splitNginx) && /server-realtime:3101/.test(splitNginx), "split nginx 把 admin 路径精确反代到核心 3101");
+  const proxy = read("../scripts/ws-proxy.cjs");
+  check(/\/api\/realtime\/admin/.test(proxy) && /3101/.test(proxy), "本地代理把 admin 路径直转核心 3101");
+  check(fs.existsSync(path.join(ROOT, "../scripts/verify-admin-split.cjs")), "admin 拆分端到端验证脚本存在");
+
   console.log("— D2. 第二批：kick 断连 + 实例分组 + 心跳 —");
   const t2 = strip(read("src/modules/realtime/push-transport.service.ts"));
   check(/interface PushControlMessage/.test(t2) && /op: "kick"/.test(t2), "控制消息类型含 kick");

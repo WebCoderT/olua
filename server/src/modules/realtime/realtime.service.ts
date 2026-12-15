@@ -839,7 +839,9 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     let rest = pathname.slice(prefix.length);
     // 阶段二（三通道）：路径可带频道段（/realtime/map/s1 或 /realtime/map）。
     // 频道段不参与分片判定，剥掉后按原来的 s<k> 规则解析。
-    for (const channel of ["map", "combat"]) {
+    // admin = 管理端 observer 专属路径（拆分模式下直连核心、绕过 push 层）——
+    // 与 map/combat 一样是「不带分片」的频道段；分片归属仍由票里的 zone 说了算。
+    for (const channel of ["map", "combat", "admin"]) {
       if (rest === channel) return null;
       if (rest.startsWith(`${channel}/`)) {
         rest = rest.slice(channel.length + 1);
@@ -857,6 +859,9 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     const rest = pathname.slice(this.path.length + 1);
     if (rest === "map" || rest.startsWith("map/")) return "map";
     if (rest === "combat" || rest.startsWith("combat/")) return "combat";
+    // /realtime/admin = 管理端 observer 专属路径。票里没有 c 字段（observer 票），
+    // 按 self 匹配；真正的身份由 consumeTicket 的 r:"observer" 判定 → adoptObserver。
+    if (rest === "admin" || rest.startsWith("admin/")) return "self";
     // /realtime/s1 这类是 self + 分片
     if (rest.startsWith("s")) return "self";
     return null;
