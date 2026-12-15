@@ -2,7 +2,6 @@ import { ApiProperty } from "@nestjs/swagger";
 import { RoleRow, RoleWithAccountRow } from "../../../database/rows";
 import { OCCUPATION_HINT, SEX_HINT } from "../../../common/constants/game-enums";
 import { compareRoleAttributesOfRole } from "../../combat/role-attribute-comparison";
-import { roleAttributeSourceOf, summarizeRoleAttributes } from "../../combat/role-attributes";
 import { decodeStoredRoleData } from "../role-data.util";
 import { normalizeBagForRead } from "../role-inventory";
 import { IsBoolean } from "class-validator";
@@ -134,11 +133,9 @@ export class RoleDto extends RoleSummaryDto {
     dto.data = decodeStoredRoleData(row.data);
     // 背包尺寸归服务端（#1837）：对外的档一律 6×11 = 66 格，老档在这里被搬进空格
     dto.data.bag = normalizeBagForRead(dto.data.bag);
-    // 战斗力现算（2026-12-04 Q4 不落库）：存档里没有 combat 了，但客户端首帧 HUD /
-    // 换装回执要读它。这里**只填进响应对象，不写库** —— 服务端结算 / 榜单 / roleUpdate
-    // 各自现算，这里只是把同一个数补到客户端要读的那格。
-    const summary = summarizeRoleAttributes(roleAttributeSourceOf(row.level, dto.data));
-    if (summary) dto.data.combat = summary.combat;
+    // 战斗力不再随应答下发（2026-12-15）：客户端按 data 里的属性 + 快照权重表本地自算。
+    // 服务端自己的那份仍现算供排行榜 / 成就（各有各的调用点，都不走这里）。
+    // 属性（八项 + critRate）仍照常写在 data 里 —— 那是客户端自算战力的输入，必须给。
     // 贵族自动获得（#1957，读时现算不落库）：称号进收藏、特效常驻播放、折扣给展示口径。
     // 与实时帧同一份注入（nobleGrantOf），两处各算一份迟早漂。属性不在自动获得时生效 ——
     // 玩家在称号总览里把生效槽切到它才生效（与其他称号同规则）。

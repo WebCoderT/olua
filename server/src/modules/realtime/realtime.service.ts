@@ -950,9 +950,9 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         bindGold: Math.max(0, Math.floor(Number(data.bindGold) || 0)),
         // 充值额度读**索引列**（#1798）：它是服务端账本字段，与存档同源；客户端只读展示
         rechargeTotal: Math.max(0, Math.floor(Number(row.recharge_total) || 0)),
-        // 战力现算（2026-12-04 Q4 不落库）：算不出来（等级不在曲线里）就给 0，
-        // 不再回落读存档里那个已停更的 combat 旧值
-        combat: summary?.combat ?? 0,
+        // 战斗力**不再推送**（2026-12-15）：客户端按帧下发的属性 + 快照权重表本地自算，
+        // 只用于自己显示；服务端仍现算自己的那份供排行榜 / 成就，两处互不相干。
+        // critRate / critDamage 是本地算战力的输入，必须随帧下发（运营改过成长标量时不漂）。
         // 成长线阶位（#551）：后台改完不重进也能看到。三者都归服务端，取文档里的当前值
         title: Math.max(0, Math.floor(Number(data.title) || 0)),
         soulOfWar: Math.max(0, Math.floor(Number(data.soulOfWar) || 0)),
@@ -985,6 +985,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
               maxMp: summary.maxMp,
               // 角色基础暴击率（#1851，06 稿「暴击率」行）：与攻防同源现算
               critRate: summary.critRate,
+              // 暴击倍率（2026-12-15）：客户端本地算战力的第 11 项输入，别只给 critRate
+              critDamage: summary.critDamage,
               physicalAttack: summary.physicalAttack,
               magicAttack: summary.magicAttack,
               taoistAttack: summary.taoistAttack,
