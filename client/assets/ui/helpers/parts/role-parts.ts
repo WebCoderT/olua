@@ -132,16 +132,20 @@ export function createEquipmentUpgradeHint() {
    * @param occupation 职业
    * @param sex 性别
    */
-export function createRolePreview(name: string, level: number, occupation: string = "1", sex: string = "1", position: Vec2 = new Vec2(), size: Size = new Size()) {
+export function createRolePreview(name: string, level: number, occupation: string = "1", sex: string = "1", position: Vec2 = new Vec2(), size: Size = new Size(), interactive = true) {
     const role = UiHelper.createNode(name, position, size);
     const animationName = `${name}${ROLE_PREVIEW_STAND_SUFFIX}`;
     const node = createRoleFrameSprite(animationName);
     role.addChild(node);
     AnimationHelper.playLoopAtlas(animationName, node, createRolePreviewImage(occupation, sex), roleSelectorLayout.previewFrameRate);
-    // 角色预览本身是可点元素（选角列表点击切换角色），鼠标通道补一次命中拦截
-    // 点击音同理（#685）：点角色卡就是点按钮
-    SoundManager.bindClick(role);
-    blockClickThrough(role);
+    // 只有卡片里的缩略立绘才是可点元素（点卡切换角色），才绑点击音与鼠标通道拦截。
+    // 中间舞台那份是纯展示：容器 760×800 再按 layout.scale=1.9 放大后命中区约 1444×1520，
+    // 透明边会盖到左栏「进入游戏」按钮右半边；绑了就会独占 TOUCH_START，
+    // 按钮收不到 TOUCH_END、cc.Button 的 SCALE 反馈也一起失效（表现为右侧点不动）。
+    if (interactive) {
+      SoundManager.bindClick(role);
+      blockClickThrough(role);
+    }
     return role;
   }
 

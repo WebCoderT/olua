@@ -450,6 +450,8 @@ export class RoleSelector extends Component {
       if (this.stagePlateNode) this.stagePlateNode.active = false;
       return;
     }
+    // 舞台大立绘是纯展示（选角在右侧卡片上点）：不绑点击命中，否则放大后的透明命中区
+    // 会独占左栏按钮右半边的 TOUCH_START，进游戏按钮点不动也没有缩放反馈
     const preview = GameUiHelper.createRolePreview(
       `${STAGE_CHAR_PREFIX}${role.id}`,
       1,
@@ -457,6 +459,7 @@ export class RoleSelector extends Component {
       role.sex,
       new Vec2(),
       layout.size,
+      false,
     );
     preview.setScale(layout.scale, layout.scale, 1);
     container.addChild(preview);
