@@ -14,7 +14,9 @@ $root = Split-Path -Parent $PSScriptRoot
 # 先编译（拆分入口走 dist）；不用管道，直接输出，靠 $LASTEXITCODE 判断
 Write-Host "[build] 编译服务端 ..." -ForegroundColor Cyan
 Push-Location "$root\server"
-& npm run build
+# 必须显式 npm.cmd：PATH 里的 npm.ps1 包装在脚本内 `& npm` 时会把参数吃错
+# （"Unknown command: pm"），npm.cmd 直接转发参数，无此问题。
+& npm.cmd run build
 $buildCode = $LASTEXITCODE
 Pop-Location
 if ($buildCode -ne 0) {

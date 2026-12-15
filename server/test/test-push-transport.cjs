@@ -112,6 +112,9 @@ function main() {
     const buf = fs.readFileSync(path.join(ROOT, "../scripts", ps1));
     check(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf, `${ps1} 带 UTF-8 BOM（PowerShell 5.1 中文不乱码）`);
   }
+  // PATH 里的 npm.ps1 包装在脚本内 `& npm` 会把参数吃错（"Unknown command: pm"），必须显式 npm.cmd
+  const splitPs1 = read("../scripts/split-windows.ps1");
+  check(/& npm\.cmd run build/.test(splitPs1) && !/& npm run build/.test(splitPs1), "build 用 npm.cmd（绕开 npm.ps1 参数 bug）");
 
   console.log("— D2. 第二批：kick 断连 + 实例分组 + 心跳 —");
   const t2 = strip(read("src/modules/realtime/push-transport.service.ts"));
