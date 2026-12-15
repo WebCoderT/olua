@@ -13,7 +13,9 @@
  * 2. 手势层：槽位绑 TOUCH_START/MOVE/END/CANCEL，越过阈值才拖，未拖仍走原点击；
  * 3. 结算分流：落回自己 / 栏外 = 移除（changeShortcutKey(index, null)），落到别的槽 = 换位；
  * 4. 视觉与接线：拖拽视觉独立成类（幽灵 + 高亮、松手即收），落点解析由 bar 注入避免 import 成环；
- * 5. 反证：删任一条关键路径都必须判红，否则本守点是空壳。
+ * 5. 换位 / 移除后源槽图标遗留：updateIcon 空槽分支必须走 updateNodeIcon 清帧，
+ *    updateNodeIcon 收到空 src 清帧，且异步回调带换图序号防在途旧帧盖回；
+ * 6. 反证：删任一条关键路径都必须判红，否则本守点是空壳。
  *
  * 用法：node client/tools/test-shortcut-drag-out.cjs
  */
@@ -28,6 +30,7 @@ const FILES = {
   slot: "assets/ui/components/hud/ShortcutKeySlot.ts",
   bar: "assets/ui/components/hud/ShortcutKeyBar.ts",
   visual: "assets/ui/utils/input/ShortcutSlotDragVisual.ts",
+  parts: "assets/ui/helpers/parts/ui-parts.ts",
 };
 
 let failures = 0;
@@ -116,6 +119,28 @@ function audit(src) {
     p.push("视觉类松手没销毁幽灵与高亮两个临时节点");
   }
 
+  // ⑥ 换位 / 移除后源槽遗留图标：换图出口必须在空 src 清帧，且回调带换图序号防在途旧帧盖回
+  const updateIcon = methodBody(slot, "public updateIcon(");
+  if (!/updateNodeIcon\(view\.icon!\.node,\s*this\.spriteSrc\)/.test(updateIcon)) {
+    p.push("updateIcon 空槽分支没走 updateNodeIcon（旧帧遗留）");
+  }
+  // 空槽清帧调用必须在 `if (!spriteSrc) return` 之前（#切图才好 = 漏清帧）
+  const clearAt = updateIcon.indexOf("updateNodeIcon(view.icon!.node");
+  // 行首锚定：注释里也提到过这句 return，不能用裸 indexOf 定位
+  const guardHit = /^\s*if \(!this\.spriteSrc\) return;/m.exec(updateIcon);
+  const guardAt = guardHit ? guardHit.index : -1;
+  if (clearAt < 0 || (guardAt >= 0 && clearAt > guardAt)) {
+    p.push("清帧调用被空槽 return 挡在后面");
+  }
+  const parts = stripComments(src.parts);
+  const nodeIcon = methodBody(parts, "export function updateNodeIcon(");
+  if (!/if \(!src\)/.test(nodeIcon) || !/sprite\.spriteFrame\s*=\s*null/.test(nodeIcon)) {
+    p.push("updateNodeIcon 空 src 没清帧（旧 SpriteFrame 遗留）");
+  }
+  if (!/iconLoadSeq/.test(nodeIcon) || !/iconLoadSeq\.get\(node\)\s*===\s*seq/.test(nodeIcon)) {
+    p.push("换图回调没带序号闸（在途旧帧会盖回已清空的槽）");
+  }
+
   return p;
 }
 
@@ -153,8 +178,25 @@ function main() {
     const bad = { ...src, visual: src.visual.replace(/if \(this\.ghost && isValid\(this\.ghost\)\) this\.ghost\.destroy\(\);/, "") };
     check("反证 E：松手不销毁幽灵 → 判红", audit(bad).some((x) => x.includes("松手没销毁")));
   }
+  // 反证 F：空槽清帧调用挪到 return 之后（回到遗留图标的旧写法）
+  {
+    const slot = src.slot
+      .replace(/const view = this\.view;\s*if \(view\) \{\s*view\.emptyLabel!\.node\.active = !this\.spriteSrc;\s*GameUiHelper\.updateNodeIcon\(view\.icon!\.node, this\.spriteSrc\);\s*\}\s*if \(!this\.spriteSrc\) return;/,
+        "const view = this.view;\n    if (view) view.emptyLabel!.node.active = !this.spriteSrc;\n    if (!this.spriteSrc) return;\n    if (view) GameUiHelper.updateNodeIcon(view.icon!.node, this.spriteSrc);");
+    check("反证 F：清帧被 return 挡住 → 判红", audit({ ...src, slot }).some((x) => x.includes("被空槽 return 挡")));
+  }
+  // 反证 G：updateNodeIcon 空 src 不清帧（恢复成直接 return）
+  {
+    const parts = src.parts.replace(/if \(!src\) \{[\s\S]*?sprite\.spriteFrame = null;\s*return;\s*\}/, "if (!src) return;");
+    check("反证 G：空 src 不清帧 → 判红", audit({ ...src, parts }).some((x) => x.includes("没清帧")));
+  }
+  // 反证 H：换图回调用旧帧盖回（去掉序号闸）
+  {
+    const parts = src.parts.replace(/iconLoadSeq\.get\(node\) === seq && /, "");
+    check("反证 H：去掉序号闸 → 判红", audit({ ...src, parts }).some((x) => x.includes("没带序号闸")));
+  }
 
-  if (failures === 0) console.log("\nPASS：快捷栏拖出移除 / 拖入换位（单次请求 + 手势分流 + 视觉收尾 + 反证）全部通过。");
+  if (failures === 0) console.log("\nPASS：快捷栏拖出移除 / 拖入换位（单次请求 + 手势分流 + 视觉收尾 + 空槽清帧 + 反证）全部通过。");
   else {
     console.log(`\n失败 ${failures} 条`);
     process.exitCode = 1;

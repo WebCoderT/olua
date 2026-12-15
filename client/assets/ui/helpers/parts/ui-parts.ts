@@ -144,11 +144,21 @@ export function setNodeOpacity(node: Node | null, opacity: number) {
     uiOpacity.opacity = opacity;
   }
 
-  /** 更新节点图标（异步加载 SpriteFrame） */
+  /** 换图序号：异步回调只认最后一次，防止旧帧盖回已清空的槽（换位 / 移除后的源槽） */
+const iconLoadSeq = new WeakMap<Node, number>();
+
+  /** 更新节点图标（异步加载 SpriteFrame；src 为空则清帧） */
 export function updateNodeIcon(node: Node, src?: string) {
     const sprite = node.getComponent(Sprite);
-    if (!src || !sprite) return;
+    if (!sprite) return;
+    const seq = (iconLoadSeq.get(node) ?? 0) + 1;
+    iconLoadSeq.set(node, seq);
+    if (!src) {
+      // 空槽 / 技能没配图标：清掉旧帧，别让遗留图标盖住占位字（切图重建为空帧才会好，根因就在这）
+      sprite.spriteFrame = null;
+      return;
+    }
     UiHelper.loadSprite(src, (spriteFrame) => {
-      if (node.isValid && sprite.isValid) sprite.spriteFrame = spriteFrame;
+      if (iconLoadSeq.get(node) === seq && node.isValid && sprite.isValid) sprite.spriteFrame = spriteFrame;
     });
   }

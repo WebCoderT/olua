@@ -103,10 +103,14 @@ export default class ShortcutKeySlot {
       input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
     }
     // 空槽显示占位字（稿 .sslot.is-empty），绑上技能后隐藏并换成技能图标
+    // 空槽也要走换图出口清帧：换位 / 移除后源槽 skillId=null，不清帧旧图标就会遗留
+    // （切图重建槽位拿到空帧才正常，根因就是这里提前 return 没清帧）
     const view = this.view;
-    if (view) view.emptyLabel!.node.active = !this.spriteSrc;
+    if (view) {
+      view.emptyLabel!.node.active = !this.spriteSrc;
+      GameUiHelper.updateNodeIcon(view.icon!.node, this.spriteSrc);
+    }
     if (!this.spriteSrc) return;
-    if (view) GameUiHelper.updateNodeIcon(view.icon!.node, this.spriteSrc);
     // 悬停技能图标弹出技能详情（skillId 为空说明槽位没绑技能，不弹）
     if (this.skillId) {
       this.node.on(Node.EventType.MOUSE_ENTER, this.onHoverEnter, this);
