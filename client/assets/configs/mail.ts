@@ -51,6 +51,12 @@ export const mailTexts = {
   /** 三段之间的分隔符 */
   separator: "　",
   noAttachment: "无附件",
+  /** 分页翻页条（#2214，与商城同款五件；{page}/{total} 由运行时填，不写死数字） */
+  firstPage: "首 页",
+  prevPage: "上一页",
+  nextPage: "下一页",
+  lastPage: "末 页",
+  pageIndicator: "第 {page} / {total} 页",
 };
 
 /** 客户端的频道键：`all` 是「不筛」，其余与服务端 `channel` 字段同值 */

@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Layout, Node, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
+import { Button, Color, Graphics, Label, Layout, Node, ScrollView, Size, UITransform, UIOpacity, Vec2, instantiate, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import MailStore from "../../core/MailStore";
@@ -11,7 +11,7 @@ import { mailChannels, mailKindLabels, mailTexts as texts } from "../../../confi
 import type { ToneKey } from "../../../configs/sizes";
 import type { MailChannelKey } from "../../../configs/mail";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { clearChildren } from "../../utils/node/NodeTree";
+import { clearChildren, hideStaticPreview } from "../../utils/node/NodeTree";
 import type { MailView } from "../../utils/net/ApiModels";
 import MailBody from "./MailBody";
 import TabStrip from "./TabStrip";
@@ -25,6 +25,33 @@ import { getText } from "../../../configs/texts";
 const CODE_BAG_FULL = 20012;
 const CODE_ALREADY_CLAIMED = 50142;
 const CODE_UNCLAIMED = 50143;
+
+/**
+ * 池化行的固定子件名（翻页后同一行显示另一封，节点名不能带邮件 id）
+ * 事件闭包只绑一次，当前邮件 id / 数据挂行节点上，回调时现取（同商城 goodOnCard）。
+ */
+const ROW_CHILD = {
+  title: "mail_title",
+  desc: "mail_desc",
+  flag: "mail_flag",
+  metaKind: "mail_meta_kind",
+  metaTime: "mail_meta_time",
+  action: "mail_action",
+  actionLabel: "mail_action_label",
+  remove: "mail_remove",
+  removeLabel: "mail_remove_label",
+} as const;
+
+type MailRowNode = Node & {
+  __mailId?: string;
+  __mailRow?: MailView | null;
+  __mailBusy?: boolean;
+  __removable?: boolean;
+  __plateG?: Graphics;
+  __flagG?: Graphics;
+  __actionG?: Graphics;
+  __removeG?: Graphics;
+};
 
 /**
  * 弹窗布局（原 configs/layout/dialogs/mail.ts 的 mailDialogLayout，#1879 整块内联）
@@ -100,6 +127,24 @@ const layout = {
     name: "mail_list",
     position: new Vec2(0, -60),
     size: new Size(558, 324),
+  },
+  /**
+   * 分页（#2214 治打开卡顿）：一屏只摆 pageSize 行，翻页条挂在列表视口下（不受 Layout 排列）。
+   *
+   * 行高 62 + 间距 6 = 68；视口高 324 → 4 行占 266，余下 58 给翻页条（y=-140）。
+   * 节点数从「全量邮件 × 8」降到「固定 4 行 × 8 + 5 件翻页条」——邮件再多也不涨。
+   */
+  pagination: {
+    pageSize: 4,
+    /** 翻页条相对列表视口中心的位置（视口高 324，底沿 -162，翻页条放底部往上 22） */
+    y: -140,
+    buttonSize: new Size(64, 24),
+    fontSize: T.fontSize.f12,
+    /** 首/上/下/末的 x（页码胶囊居中在 0） */
+    firstX: -200,
+    prevX: -130,
+    nextX: 130,
+    lastX: 200,
   },
   /** 一封邮件（稿 `.mrow`：未读点 + 标题/附件 + 来源与时间 + 两枚按钮） */
   row: {
@@ -196,17 +241,59 @@ export default class MailDialog {
   private removeConfirm: ConfirmDialog | null = null;
   private readonly options: MailDialogOptions;
 
+  //#region 分页与行池（#2214 治打开卡顿，同商城卡片池）
+
+  /** 当前页（0 基） */
+  private page = 0;
+  /** 当前筛选下的总页数（至少 1） */
+  private pageCount = 1;
+  /**
+   * 行池：一次建满 pageSize 行骨架，翻页 / 切频道只 fillRow 填数据 + 显隐。
+   *
+   * 事件闭包在 buildRow 里绑一次，回调按行上挂的 mailId 现取当前邮件 —— 与商城
+   * `goodOnCard` 同一个防串页口径（旧 createRow 每次带 id 闭包，池化后不能再用）。
+   */
+  private rows: Node[] = [];
+  /** 行池挂在哪个内容容器下（prefab 路径 = view.listContent / 手拼路径 = 自建 content） */
+  private rowHost: Node | null = null;
+  /** 翻页条五件的引用（挂在列表视口下，不进 Layout） */
+  private pageIndicator: Node | null = null;
+  private firstPageButton: Node | null = null;
+  private prevPageButton: Node | null = null;
+  private nextPageButton: Node | null = null;
+  private lastPageButton: Node | null = null;
+  /** 空态提示（一页都没内容时显示，前缀行池复用时只切 active） */
+  private emptyTip: Node | null = null;
+
+  //#endregion
+
   constructor(options: MailDialogOptions = {}) {
     this.options = options;
   }
 
-  /** 打开 / 关闭（重复点即关闭） */
+  /**
+   * 打开 / 关闭（重复点即关闭）
+   *
+   * #2214 缓存复用：整窗（含 4 行行池 + 翻页条）只在首次打开时建，关闭只隐藏；
+   * 重开走下面 `reuse` 分支 —— 重新订阅 + 重拉 + 只填数据，不再 instantiate 整窗。
+   * 场景切换把节点销毁后（`isValid` 为 false）走全量重建，引用在 reset 里清。
+   * 与背包 `retainDialogOnClose` / 商城「关闭只隐藏」同一取向（治打开卡顿的那套做法）。
+   */
   open() {
     if (this.isOpen()) {
       this.close();
       return;
     }
-    if (this.dialog && !isValid(this.dialog)) this.reset();
+    // 重开：节点还在 UI 层（上次 close 只隐藏），只重新挂顶层 + 订阅 + 刷数据
+    if (this.dialog && isValid(this.dialog)) {
+      this.dialog.active = true;
+      LayerManager.addDialogToUILayer(this.dialog);
+      this.bindStore();
+      this.page = 0;
+      return;
+    }
+    // 首次：被关闭按钮 / 场景切换销毁过的残留引用在这里清掉再全量建
+    this.reset();
     const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
     blockClickThrough(dialog);
     LayerManager.addDialogToUILayer(dialog);
@@ -220,8 +307,18 @@ export default class MailDialog {
     // #2202 内嵌壳在 MailBody prefab 里：必须先挂本体、后绑壳，
     // 否则 getComponentInChildren(DialogFrame) 在空宿主上必然找不到（先绑后挂会直接抛错）。
     bindNestedShell(dialog, layout);
+    this.bindStore();
+  }
+
+  /**
+   * 订阅 + 重拉（首次与重开共用）
+   *
+   * 每次打开都重拉：邮件是「有没有新的」这件事，缓存一份没有意义。
+   * `reload` 会 emit → render；无变化时也保证行池/翻页条按当前数据刷一次。
+   */
+  private bindStore() {
+    if (this.unsubscribe) this.unsubscribe();
     this.unsubscribe = MailStore.onChange(() => this.render());
-    // 每次打开都重拉：邮件是「有没有新的」这件事，缓存一份没有意义
     MailStore.reload();
     this.render();
   }
@@ -231,8 +328,12 @@ export default class MailDialog {
       this.unsubscribe();
       this.unsubscribe = null;
     }
-    if (this.dialog && isValid(this.dialog)) this.dialog.destroy();
-    this.reset();
+    // 子弹窗（删除确认）挂在 UI 层顶层，不随本窗隐藏，必须显式收掉
+    this.closeRemoveConfirm();
+    // 缓存复用：只隐藏，保留整窗节点与行池引用；场景切换销毁后 open 会重建
+    if (this.dialog && isValid(this.dialog)) {
+      this.dialog.active = false;
+    }
   }
 
   isOpen(): boolean {
@@ -289,7 +390,7 @@ export default class MailDialog {
     const box = state.data;
     // 红点跟着这一份走（未读 + 未领都算「有东西要处理」，永远是全量而不是当前频道）
     this.options.onUnreadChange?.(box ? box.unread + box.unclaimed : 0);
-    // prefab 路径：静态件只写文案 / 两态 / 角标，动态行仍重建到实体视口里
+    // prefab 路径：静态件只写文案 / 两态 / 角标，动态行仍运行时挂到实体视口
     const view = this.view;
     if (view) {
       this.renderHeaderPrefab(box ? box.unclaimed : 0);
@@ -297,12 +398,15 @@ export default class MailDialog {
       this.refreshTabDots();
       const content = view.listContent;
       if (!content || !isValid(content)) return;
-      clearChildren(content);
-      this.fillList(content, state);
+      // 首次：隐藏 prefab 里的静态预览样例（编辑器里看得见，运行时不叠两份）+ 建行池 / 翻页条
+      hideStaticPreview(content);
+      this.ensureRowPool(content, view.list);
+      this.renderPage(state);
       return;
     }
     const body = this.body;
     if (!body || !isValid(body)) return;
+    // 手拼降级路径（prefab 缺件）：静态抬头 / 页签仍每次重建，行池 / 翻页条只在内容容器里建一次
     clearChildren(body);
     this.renderHeader(body, box ? box.unclaimed : 0);
     this.renderTabs(body);
@@ -312,40 +416,141 @@ export default class MailDialog {
     if (!content) return;
     const layoutComponent = content.getComponent(Layout);
     if (layoutComponent) layoutComponent.spacingY = layout.row.gap;
-    this.fillList(content, state);
+    // 降级路径每次 render 重建 scrollview，行池引用随之失效 —— 按新 content 重建即可（缺件本就是罕见路径）
+    this.rows = [];
+    this.rowHost = null;
+    this.ensureRowPool(content, list);
+    this.renderPage(state);
+  }
+
+  //#region 分页与行池（#2214）
+
+  /**
+   * 首次建行池：固定 pageSize 行骨架 + 翻页条五件 + 空态提示，之后 renderPage 只填数据。
+   *
+   * 行骨架沿用 createRow 的结构（一行五件 + 底板），但事件闭包不绑 id：回调时按行上
+   * `__mailId` 现取当前邮件（同商城 `goodOnCard`），这样翻页后点到的仍是这一行显示的那封。
+   */
+  private ensureRowPool(content: Node, viewport: Node | null) {
+    if (this.rowHost && isValid(this.rowHost) && this.rows.length === layout.pagination.pageSize) return;
+    this.rowHost = content;
+    this.rows = [];
+    for (let i = 0; i < layout.pagination.pageSize; i++) {
+      const row = this.createRow();
+      // 行在纵向 Layout 里靠容器排版；首行建出来即占位，空位由 renderPage 切 active
+      content.addChild(row);
+      this.rows.push(row);
+    }
+    this.buildPager(viewport ?? content);
+    this.emptyTip = UiHelper.createLabel(
+      "mail_empty_text",
+      texts.loading,
+      layout.row.descColor,
+      layout.row.titleFontSize,
+      new Vec2(),
+      new Size(layout.list.size.width, layout.row.size.height),
+    );
+    content.addChild(this.emptyTip);
+    this.emptyTip.active = false;
   }
 
   /**
-   * 填邮件行（两条路径共用：行都是数据驱动的，一行五件全由 `createRow` 现建）
+   * 切到某一页：页码夹进合法范围 → 把当前页数据填进行池 → 空位隐藏 → 刷新翻页条。
    *
-   * 空态分三种（整箱为空 / 这一栏为空 / 加载失败），文案与旧版一致。
+   * 行池 / 事件 / 底板都只建一次，切频道与翻页不再 destroy + instantiate —— 与背包静态格、
+   * 商城卡片池同一取向。切频道后页数可能变小，page 在这里夹回 [0, pageCount-1]。
    */
-  private fillList(content: Node, state: ReturnType<typeof MailStore.get>) {
+  private renderPage(state: ReturnType<typeof MailStore.get>) {
+    if (this.rows.length === 0) return;
     const box = state.data;
-    const rows = MailStore.visible(state);
-    if (rows.length === 0) {
-      // 两种空要分开：整箱为空 vs 这一栏为空（后者切到「全部」还能看到别的）
-      const text = state.loading
-        ? texts.loading
-        : state.failed
-          ? texts.failed
-          : box && box.mails.length > 0
-            ? texts.emptyChannel
-            : texts.emptyList;
-      content.addChild(
-        UiHelper.createLabel(
-          "mail_empty_text",
-          text,
-          layout.row.descColor,
-          layout.row.titleFontSize,
-          new Vec2(),
-          layout.list.size,
-        ),
-      );
-      return;
+    const visible = MailStore.visible(state);
+    const size = layout.pagination.pageSize;
+    this.pageCount = Math.max(1, Math.ceil(visible.length / size));
+    this.page = Math.min(Math.max(this.page, 0), this.pageCount - 1);
+    const start = this.page * size;
+    const pageRows = visible.slice(start, start + size);
+    const empty = pageRows.length === 0;
+    this.rows.forEach((row, index) => {
+      if (!isValid(row)) return;
+      const mail = pageRows[index];
+      row.active = Boolean(mail);
+      if (mail) this.fillRow(row, mail, state.busyId === mail.id || state.busyId === "*");
+    });
+    if (this.emptyTip && isValid(this.emptyTip)) {
+      this.emptyTip.active = empty;
+      if (empty) {
+        // 两种空要分开：整箱为空 vs 这一栏为空（后者切到「全部」还能看到别的）
+        const tip = state.loading
+          ? texts.loading
+          : state.failed
+            ? texts.failed
+            : box && box.mails.length > 0
+              ? texts.emptyChannel
+              : texts.emptyList;
+        this.emptyTip.getComponent(Label)!.string = tip;
+      }
     }
-    for (const row of rows) content.addChild(this.createRow(row, state.busyId === row.id || state.busyId === "*"));
+    this.refreshPager();
   }
+
+  /** 建翻页条五件（挂在列表视口下，不进 Layout）：首 / 上 / 页码 / 下 / 末 —— 与商城同款 */
+  private buildPager(host: Node) {
+    const p = layout.pagination;
+    this.firstPageButton = this.createPageButton(host, "mail_first_page_button", p.firstX, texts.firstPage, () => this.gotoPage(0));
+    // 上一页 / 下一页 / 末页的闭包在调用时读 this.page / this.pageCount，翻页后仍指向当前页
+    this.prevPageButton = this.createPageButton(host, "mail_prev_page_button", p.prevX, texts.prevPage, () => this.gotoPage(this.page - 1));
+    this.nextPageButton = this.createPageButton(host, "mail_next_page_button", p.nextX, texts.nextPage, () => this.gotoPage(this.page + 1));
+    this.lastPageButton = this.createPageButton(host, "mail_last_page_button", p.lastX, texts.lastPage, () => this.gotoPage(this.pageCount - 1));
+    this.pageIndicator = UiHelper.createLabel(
+      "mail_page_indicator",
+      texts.pageIndicator.split("{page}").join("1").split("{total}").join("1"),
+      layout.row.metaColor,
+      p.fontSize,
+      new Vec2(0, p.y),
+      new Size(120, p.buttonSize.height),
+    );
+    host.addChild(this.pageIndicator);
+  }
+
+  /** 翻页按钮：ghost 档 ToneButton，返回节点供可用性切换 */
+  private createPageButton(host: Node, name: string, x: number, text: string, onClick: () => void): Node {
+    const p = layout.pagination;
+    const node = GameUiHelper.createToneButton(name, text, new Vec2(x, p.y), p.buttonSize, p.fontSize, "ghost");
+    node.on(Node.EventType.TOUCH_END, onClick, this);
+    host.addChild(node);
+    return node;
+  }
+
+  /** 切页（夹范围后只重填，不重建节点） */
+  private gotoPage(page: number) {
+    this.page = Math.min(Math.max(page, 0), this.pageCount - 1);
+    this.renderPage(MailStore.get());
+  }
+
+  /** 刷新页码文字与首/末页按钮可用性（已在边上时点不动并整体减淡，同商城） */
+  private refreshPager() {
+    if (this.pageIndicator && isValid(this.pageIndicator)) {
+      this.pageIndicator.getComponent(Label)!.string = texts.pageIndicator
+        .split("{page}").join(`${this.page + 1}`)
+        .split("{total}").join(`${this.pageCount}`);
+    }
+    const atFirst = this.page <= 0;
+    const atLast = this.page >= this.pageCount - 1;
+    this.setPageButtonEnabled(this.firstPageButton, !atFirst);
+    this.setPageButtonEnabled(this.prevPageButton, !atFirst);
+    this.setPageButtonEnabled(this.nextPageButton, !atLast);
+    this.setPageButtonEnabled(this.lastPageButton, !atLast);
+  }
+
+  private setPageButtonEnabled(node: Node | null, enabled: boolean) {
+    if (!node || !isValid(node)) return;
+    const button = node.getComponent(Button);
+    if (button) button.interactable = enabled;
+    const opacity = node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity);
+    opacity.opacity = enabled ? 255 : 110;
+  }
+
+  //#endregion
 
   /** prefab 路径的抬头：小结文案 + 一键领取的两态（键是实体节点，只写这两样） */
   private renderHeaderPrefab(unclaimed: number) {
@@ -493,92 +698,142 @@ export default class MailDialog {
     return box.channels.find((item) => item.channel === channel)?.unclaimed ?? 0;
   }
 
-  /** 一封邮件：标题（未读更亮）+ 附件摘要 / 正文 + 领取 + 删除 */
-  private createRow(row: MailView, busy: boolean) {
+  /**
+   * 池化行骨架（#2214）：一次建满 pageSize 行，翻页 / 切频道只走 fillRow 填数据。
+   *
+   * 子节点用固定名（`ROW_CHILD`，不带邮件 id）—— 同一行翻页后显示的是另一封，名字带 id 会失配。
+   * 事件闭包在骨架上绑一次，回调按行上现取的 `__mailId` / `__mailRow` 取当前邮件（同商城 goodOnCard）。
+   */
+  private createRow() {
     const config = layout.row;
-    const node = createRoundedPanel(
-      `mail_row_${row.id}`,
-      config.size,
-      row.read ? config.fill : config.unreadFill,
-      row.read ? config.border : config.unreadBorder,
-      config.radius,
-    );
+    const node = createRoundedPanel("mail_row", config.size, config.fill, config.border, config.radius) as MailRowNode;
+    node.__plateG = node.getComponent(Graphics) ?? undefined;
+
     const title = UiHelper.createLabel(
-      `mail_title_${row.id}`,
-      row.title,
-      row.read ? config.titleColor : config.unreadTitleColor,
-      config.titleFontSize,
-      config.titlePosition,
-      config.titleSize,
-      Label.HorizontalAlign.LEFT,
+      ROW_CHILD.title, "", config.titleColor, config.titleFontSize,
+      config.titlePosition, config.titleSize, Label.HorizontalAlign.LEFT,
     );
-    title.getComponent(Label).overflow = Label.Overflow.SHRINK;
+    title.getComponent(Label)!.overflow = Label.Overflow.SHRINK;
     node.addChild(title);
+
     const desc = UiHelper.createLabel(
-      `mail_desc_${row.id}`,
-      this.describe(row),
-      config.descColor,
-      config.descFontSize,
-      config.descPosition,
-      config.descSize,
-      Label.HorizontalAlign.LEFT,
+      ROW_CHILD.desc, "", config.descColor, config.descFontSize,
+      config.descPosition, config.descSize, Label.HorizontalAlign.LEFT,
     );
-    desc.getComponent(Label).overflow = Label.Overflow.CLAMP;
+    desc.getComponent(Label)!.overflow = Label.Overflow.CLAMP;
     node.addChild(desc);
-    node.addChild(this.createFlag(row));
-    node.addChild(this.createMeta(row));
-    node.addChild(this.createAction(row, busy));
-    node.addChild(this.createRemove(row, busy));
-    // 点行标已读（已读的行不用再请求）
-    if (!row.read && !busy) {
-      node.on(Node.EventType.TOUCH_END, () => void this.onRead(row.id), this);
-      SoundManager.bindClick(node);
-    }
-    return node;
+
+    node.addChild(this.createFlag());
+    node.addChild(this.createMeta());
+    node.addChild(this.createAction());
+    node.addChild(this.createRemove());
+
+    // 点行标已读（原逻辑：已读 / busy 不绑；这里绑一次，回调里按当前行状态判断）
+    node.on(Node.EventType.TOUCH_END, () => {
+      const mail = (node as MailRowNode).__mailRow;
+      if (mail && !mail.read && !(node as MailRowNode).__mailBusy) void this.onRead(mail.id);
+    }, this);
+    SoundManager.bindClick(node);
+    return node as Node;
   }
 
   /**
-   * 未读标记点（稿 09-mail 的 `.flag`）：未读 = 金色实心，已读 = 一圈弱线空心
+   * 给池化行填一封邮件的数据：只写文本 / 重绘 Graphics / 切交互，不建节点。
    *
-   * 与行底色两套信号叠用是有意的：底色在满屏列表里要扫一眼才看得出，
-   * 左边一个点亮的小金点在同一列上排下去，一眼就知道上面几封没读。
+   * Graphics 的 fillColor 变化必须 clear + 重画 —— 原生 JSB 复用节点时（active false→true）
+   * 不会自动重建几何渲染数据（#2204 同坑），所以每次 fillRow 都按当前两态重绘四个底。
    */
-  private createFlag(row: MailView) {
+  private fillRow(row: Node, mail: MailView, busy: boolean) {
     const config = layout.row;
-    const node = UiHelper.createNode(`mail_flag_${row.id}`, config.flagPosition, config.flagSize);
-    const graphics = node.addComponent(Graphics);
-    const radius = config.flagSize.width / 2;
-    if (row.read) {
-      // 已读：一圈 1px 级 stroke 实机不渲染（引擎坑），改为小一号的实心暗点
-      graphics.fillColor = config.flagOffColor;
-      graphics.circle(0, 0, radius * 0.45);
-      graphics.fill();
-    } else {
-      graphics.fillColor = config.flagColor;
-      graphics.circle(0, 0, radius);
-      graphics.fill();
+    const slot = row as MailRowNode;
+    slot.__mailId = mail.id;
+    slot.__mailRow = mail;
+    slot.__mailBusy = busy;
+
+    const title = row.getChildByName(ROW_CHILD.title)?.getComponent(Label);
+    if (title) {
+      title.string = mail.title;
+      title.color = mail.read ? config.titleColor : config.unreadTitleColor;
     }
-    return node;
+    const desc = row.getChildByName(ROW_CHILD.desc)?.getComponent(Label);
+    if (desc) desc.string = this.describe(mail);
+
+    // 底板：已读 / 未读两态描边 + 底色
+    const plate = slot.__plateG;
+    if (plate) {
+      plate.clear();
+      plate.fillColor = mail.read ? config.border : config.unreadBorder;
+      plate.roundRect(-config.size.width / 2, -config.size.height / 2, config.size.width, config.size.height, config.radius);
+      plate.fill();
+      plate.fillColor = mail.read ? config.fill : config.unreadFill;
+      plate.roundRect(-config.size.width / 2 + 1, -config.size.height / 2 + 1, config.size.width - 2, config.size.height - 2, Math.max(0, config.radius - 1));
+      plate.fill();
+    }
+
+    // 未读标记：金色实心 / 暗色小实心（保留原「已读不画 stroke」的引擎坑规避）
+    const flag = slot.__flagG;
+    if (flag) {
+      flag.clear();
+      const radius = config.flagSize.width / 2;
+      flag.fillColor = mail.read ? config.flagOffColor : config.flagColor;
+      flag.circle(0, 0, mail.read ? radius * 0.45 : radius);
+      flag.fill();
+    }
+
+    // 来源 + 时间（固定名两行）
+    const kind = row.getChildByName(ROW_CHILD.metaKind)?.getComponent(Label);
+    if (kind) kind.string = mailKindLabels[mail.kind] ?? mail.kind;
+    const time = row.getChildByName(ROW_CHILD.metaTime)?.getComponent(Label);
+    if (time) time.string = this.formatTime(mail.createdAt);
+
+    // 领取按钮：两态底色 + 文案 + 交互（已领 / busy 不响应）
+    const claimed = mail.claimed;
+    const action = row.getChildByName(ROW_CHILD.action) as MailRowNode | null;
+    const actionG = action?.__actionG;
+    if (actionG) {
+      actionG.clear();
+      actionG.fillColor = claimed ? config.claimedFill : config.claimFill;
+      actionG.roundRect(-config.actionSize.width / 2, -config.actionSize.height / 2, config.actionSize.width, config.actionSize.height, config.actionRadius);
+      actionG.fill();
+    }
+    const actionLabel = row.getChildByName(ROW_CHILD.actionLabel)?.getComponent(Label);
+    if (actionLabel) {
+      actionLabel.string = busy ? texts.claim : claimed ? texts.claimed : texts.claim;
+      actionLabel.color = claimed ? config.lockedTextColor : config.actionTextColor;
+    }
+
+    // 删除按钮：附件没领画灰（点击只飘提示，服务端 50143 兜底）
+    const removable = claimed || this.hasNoAttachment(mail);
+    slot.__removable = removable;
+    const remove = row.getChildByName(ROW_CHILD.remove) as MailRowNode | null;
+    const removeG = remove?.__removeG;
+    if (removeG) {
+      removeG.clear();
+      removeG.fillColor = removable ? config.removeFill : config.removeDisabledFill;
+      removeG.roundRect(-config.removeSize.width / 2, -config.removeSize.height / 2, config.removeSize.width, config.removeSize.height, config.removeRadius);
+      removeG.fill();
+    }
+    const removeLabel = row.getChildByName(ROW_CHILD.removeLabel)?.getComponent(Label);
+    if (removeLabel) removeLabel.color = removable ? config.removeTextColor : config.removeDisabledTextColor;
   }
 
-  /**
-   * 来源与时间（稿 `.meta`：右对齐两行，贴在两枚按钮左边）
-   *
-   * 上一行来源标签取 `mailKindLabels`（服务端 `kind` 的中文，映射不到就原样显示），
-   * 下一行是收到时间 `MM-DD HH:mm`。
-   */
-  private createMeta(row: MailView) {
+  /** 未读标记点骨架（两态在 fillRow 重绘） */
+  private createFlag() {
     const config = layout.row;
-    const node = UiHelper.createNode(`mail_meta_${row.id}`, config.metaPosition, config.metaSize);
+    const node = UiHelper.createNode(ROW_CHILD.flag, config.flagPosition, config.flagSize) as MailRowNode;
+    node.__flagG = node.addComponent(Graphics);
+    return node as Node;
+  }
+
+  /** 来源 + 时间骨架（固定名两行，文案在 fillRow 写） */
+  private createMeta() {
+    const config = layout.row;
+    const node = UiHelper.createNode("mail_meta", config.metaPosition, config.metaSize);
     const lineHeight = config.metaSize.height / 2;
-    const lines = [mailKindLabels[row.kind] ?? row.kind, this.formatTime(row.createdAt)];
-    lines.forEach((text, index) => {
+    [ROW_CHILD.metaKind, ROW_CHILD.metaTime].forEach((name, index) => {
       node.addChild(
         UiHelper.createLabel(
-          `mail_meta_${index === 0 ? "kind" : "time"}_${row.id}`,
-          text,
-          config.metaColor,
-          config.metaFontSize,
+          name, "", config.metaColor, config.metaFontSize,
           new Vec2(0, lineHeight / 2 - index * lineHeight),
           new Size(config.metaSize.width, lineHeight),
           Label.HorizontalAlign.RIGHT,
@@ -611,59 +866,46 @@ export default class MailDialog {
     return parts.length > 0 ? parts.join(texts.separator) : row.body || texts.noAttachment;
   }
 
-  /** 领取按钮：可领（绿）/ 已领（灰，不绑点击） */
-  private createAction(row: MailView, busy: boolean) {
+  /** 领取按钮骨架：回调现取当前行的邮件（绑一次，不随翻页重绑） */
+  private createAction() {
     const config = layout.row;
-    const node = UiHelper.createNode(`mail_action_${row.id}`, config.actionPosition, config.actionSize);
-    const size = config.actionSize;
-    const graphics = node.addComponent(Graphics);
-    graphics.roundRect(-size.width / 2, -size.height / 2, size.width, size.height, config.actionRadius);
-    graphics.fillColor = row.claimed ? config.claimedFill : config.claimFill;
-    graphics.fill();
+    const node = UiHelper.createNode(ROW_CHILD.action, config.actionPosition, config.actionSize) as MailRowNode;
+    node.__actionG = node.addComponent(Graphics);
     node.addChild(
       UiHelper.createLabel(
-        `mail_action_label_${row.id}`,
-        busy ? texts.claim : row.claimed ? texts.claimed : texts.claim,
-        row.claimed ? config.lockedTextColor : config.actionTextColor,
-        config.actionFontSize,
-        new Vec2(),
-        config.actionSize,
+        ROW_CHILD.actionLabel, "", config.actionTextColor, config.actionFontSize,
+        new Vec2(), config.actionSize,
       ),
     );
-    if (!row.claimed && !busy) {
-      node.on(Node.EventType.TOUCH_END, () => void this.onClaim(row.id), this);
-      SoundManager.bindClick(node);
-      blockClickThrough(node);
-    }
-    return node;
+    node.on(Node.EventType.TOUCH_END, () => {
+      const row = node.parent as MailRowNode | null;
+      if (!row || row.__mailBusy || !row.__mailRow || row.__mailRow.claimed) return;
+      void this.onClaim(row.__mailRow.id);
+    }, this);
+    SoundManager.bindClick(node);
+    blockClickThrough(node);
+    return node as Node;
   }
 
-  /** 删除按钮：附件没领画灰（点了给一句提示，不静默失败） */
-  private createRemove(row: MailView, busy: boolean) {
+  /** 删除按钮骨架：回调现取当前行的邮件与可删态（绑一次） */
+  private createRemove() {
     const config = layout.row;
-    const removable = row.claimed || this.hasNoAttachment(row);
-    const node = UiHelper.createNode(`mail_remove_${row.id}`, config.removePosition, config.removeSize);
-    const size = config.removeSize;
-    const graphics = node.addComponent(Graphics);
-    graphics.roundRect(-size.width / 2, -size.height / 2, size.width, size.height, config.removeRadius);
-    graphics.fillColor = removable ? config.removeFill : config.removeDisabledFill;
-    graphics.fill();
+    const node = UiHelper.createNode(ROW_CHILD.remove, config.removePosition, config.removeSize) as MailRowNode;
+    node.__removeG = node.addComponent(Graphics);
     node.addChild(
       UiHelper.createLabel(
-        `mail_remove_label_${row.id}`,
-        texts.remove,
-        removable ? config.removeTextColor : config.removeDisabledTextColor,
-        config.removeFontSize,
-        new Vec2(),
-        config.removeSize,
+        ROW_CHILD.removeLabel, texts.remove, config.removeTextColor, config.removeFontSize,
+        new Vec2(), config.removeSize,
       ),
     );
-    if (!busy) {
-      node.on(Node.EventType.TOUCH_END, () => void this.onRemove(row, removable), this);
-      SoundManager.bindClick(node);
-      blockClickThrough(node);
-    }
-    return node;
+    node.on(Node.EventType.TOUCH_END, () => {
+      const row = node.parent as MailRowNode | null;
+      if (!row || row.__mailBusy || !row.__mailRow) return;
+      this.onRemove(row.__mailRow, Boolean(row.__removable));
+    }, this);
+    SoundManager.bindClick(node);
+    blockClickThrough(node);
+    return node as Node;
   }
 
   /**
@@ -828,5 +1070,16 @@ export default class MailDialog {
     this.body = null;
     this.view = null;
     this.tabBar = null;
+    // 分页 / 行池引用（场景切换后节点失效，下次 open 全量重建时重新填）
+    this.page = 0;
+    this.pageCount = 1;
+    this.rows = [];
+    this.rowHost = null;
+    this.pageIndicator = null;
+    this.firstPageButton = null;
+    this.prevPageButton = null;
+    this.nextPageButton = null;
+    this.lastPageButton = null;
+    this.emptyTip = null;
   }
 }
