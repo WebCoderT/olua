@@ -32,6 +32,15 @@ export default class Slot extends Component {
   @property
   public dashLength: number = 6;
 
+  /**
+   * 节点重新激活时重画（#2204）：Graphics 在原生 JSB 下 active=false→true 只换材质、不补几何，
+   * 缓存复用弹窗（retainDialogOnClose）重开后底板/描边会整块消失。onLoad + 尺寸变化 update 都不覆盖
+   * 这条路径，这里补一次幂等 repaint（clear + 重画，与首次同口径）。
+   */
+  protected onEnable() {
+    this.repaint();
+  }
+
   protected onLoad() {
     // 图片底是正式外观：有 Sprite 时绝不补 Graphics，否则 Cocos 报
     // “Can't add component 'cc.Graphics' ... conflicts with the existing 'cc.Sprite' derived component”。

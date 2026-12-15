@@ -900,6 +900,24 @@ node client/tools/migrate-static-font.cjs
   `library/<xx>/<uuid>.json` 的 `_native`（uuid 保持，引用才不断）。
 - 验证只能靠编辑器预览 + 样张渲染 —— 类型检查和单测都看不出「这行字是什么字体」。
 
+### 原生重激活：Graphics 绘制组件必须在 `onEnable` 重画（#2204）
+
+**缓存复用弹窗第一次有背景、之后再开背景消失**的根因（个人信息 / 背包 / 商城这类
+`retainDialogOnClose = true` 的窗口；技能 / 好友等 `false` 的每次销毁重建，所以始终正常）：
+关闭只 `dialog.active = false`、重开只 `active = true`，不重新 `instantiate`。底板由
+`VectorPlate`/格子 `Slot`/按钮 `ToneButton` 等用 `Graphics` 现画，而它们原本只在 `onLoad`
+和「尺寸变化时的 `update`」里 `repaint()`。节点 `active=false→true` 时 `onLoad` 不重跑、
+尺寸没变 `update` 也不触发；**原生 JSB 的 `Graphics.onEnable` 只换材质、不重建几何渲染数据**
+（编辑器 / web 不暴露），于是底板 / 描边整块消失 —— 和 #1907 字体一样是原生时序坑。
+
+- 修复：所有 Graphics 绘制组件（`VectorPlate` / `FillRect` / `VerticalRule` / `FillCircle` /
+  `RoundRect` / `GlassPanel` / `Card` / `Badge` / `Dot` / `Slot` / `ListRow` / `ToneButton` /
+  `GuideBubbleBg` / `HudBackdrop`）统一加 `protected onEnable() { this.repaint(); }`。
+  `repaint()` 本身先 `clear()` 再按当前尺寸 / 配色重画，幂等，首次 `onLoad` + `onEnable`
+  各画一次不冲突。**新增 Graphics 绘制组件必须照此加 onEnable**，否则缓存弹窗复用后丢外观。
+- 守点：`tools/test-graphics-repaint-on-enable.cjs` 扫这 14 个组件都保留该重绘路径。
+- 这类 bug 类型检查 / 单测都看不出（逻辑没错、只是原生渲染数据没重建），只能靠真机原生包目检。
+
 ## 五之十三、自动战斗（挂机）的出手技能：按冷却 / 蓝量轮转（#2049）
 
 挂机的候选技能 = **本职业视图**（`oeccupationSkills.get(role.occupation)`）+ 已学 + `can_auto`

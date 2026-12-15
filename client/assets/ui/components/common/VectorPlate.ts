@@ -71,6 +71,15 @@ export default class VectorPlate extends Component {
   private lastSize: Size = new Size(0, 0);
   private graphics: Graphics | null = null;
 
+  /**
+   * 节点重新激活时重画（#2204）：Graphics 在原生 JSB 下 active=false→true 只换材质、不补几何，
+   * 缓存复用弹窗（retainDialogOnClose）重开后底板/描边会整块消失。onLoad + 尺寸变化 update 都不覆盖
+   * 这条路径，这里补一次幂等 repaint（clear + 重画，与首次同口径）。
+   */
+  protected onEnable() {
+    this.repaint();
+  }
+
   protected onLoad() {
     this.graphics = this.getComponent(Graphics) ?? this.addComponent(Graphics);
     this.repaint();
