@@ -2,7 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } fro
 import { ConfigService } from "@nestjs/config";
 import { GuildRepository } from "../../database/repositories/guild.repository";
 import { RolePositionRepository } from "../../database/repositories/role-position.repository";
-import { roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
+import { roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
 import { MapService } from "../map/map.service";
 import { RoleStatusService } from "../roles/role-status.service";
 import { RolesService } from "../roles/roles.service";
@@ -353,7 +353,11 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       const registered = this.roles.mapAtOfOnlineRole(accountId);
       if (registered ? registered !== mapId : mapId !== this.maps.startMapId()) return;
       const role = this.roles.online(accountId);
-      const summary = role ? summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data)) : null;
+      // 互见血条分母要吃状态倍率（2026-12-15）：A 挂 +20% 血，本人 HUD / 出伤都按 120，
+      // 别人看 A 也必须是 120 —— 否则 hp=120 / maxHp=100 让血条溢出。与本人同口径。
+      const summary = role
+        ? summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), this.roles.statusModifiersOf(accountId).ratios)
+        : null;
       const maxHp = summary && summary.maxHp > 0 ? summary.maxHp : Math.max(1, hp);
       // 等级三件套（#2131）：与 maxHp 同一份来源、同一个刷新时机
       const levels = this.levelOfRole(role);
@@ -453,7 +457,10 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
   private refreshAppearance(accountId: string, entry: PresenceEntry): void {
     const role = this.roles.online(accountId);
     entry.appearance = this.readAppearance(role, role?.id ?? entry.roleId);
-    const summary = role ? summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data)) : null;
+    // 与首见同一口径（状态倍率）：换装 / 升级 / 挂掉状态后重算分母，别人看到的血条不溢出（2026-12-15）
+    const summary = role
+      ? summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), this.roles.statusModifiersOf(accountId).ratios)
+      : null;
     entry.maxHp = summary && summary.maxHp > 0 ? summary.maxHp : Math.max(1, entry.hp);
     // 等级（#2131）搭同一趟车：升级 / 转生都会改它，而它只在首见时算过一次 ——
     // 不同步的话「别人看你还是 20 级」（点人面板显示的就是旧等级）
