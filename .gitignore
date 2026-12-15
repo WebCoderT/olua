@@ -108,3 +108,10 @@ server/*.db-wal
 server/*.db-shm
 
 /整理后的所有数据/
+#//////////////////////////
+# 本地开发环境工具与日志（阶段二B，2026-12-16）
+#//////////////////////////
+# 本地免安装 Redis 5（Streams 用），脚本 scripts/dev.sh / test-split.sh 自动下载/使用
+.tools/
+# 本地拆分测试的多进程日志
+server/logs/local-*.log

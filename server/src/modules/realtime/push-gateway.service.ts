@@ -133,6 +133,14 @@ export class PushGatewayService implements OnApplicationBootstrap, OnModuleDestr
     if (previous) previous.close(REALTIME_CLOSE.REPLACED, "已在别处建立新的连接");
     this.sockets.set(accountId, socket);
     void this.transport.publishCommand({ op: "join", instanceId: this.instanceId, accountId, channel: this.channel, zoneId });
+    // welcome 由推送进程直接发（客户端靠它启动心跳、标记 Connected、补发 worldJoin）。
+    // 核心进程只负责计算，不参与握手 —— 这是推送层该做的事。
+    socket.send(
+      JSON.stringify({
+        type: "welcome",
+        data: { userId: accountId, heartbeatMs: this.config.get<number>("realtimeHeartbeatMs") ?? 30_000, serverTime: Date.now() },
+      }),
+    );
     this.logger.debug(`账号 ${accountId} 接入（当前 ${this.sockets.size} 条）`);
 
     socket.on("message", (raw) => {

@@ -70,6 +70,10 @@ function main() {
   check(/new Logger\(`Push:\$\{zoneTag\}\/\$\{this\.channel\}`\)/.test(gateway), "日志上下文带区+频道（分开看日志）");
   check(/zoneTag.*\$\{this\.zoneId\}/.test(gateway) && /instanceId.*zoneTag.*this\.channel/.test(gateway), "instanceId 带区+频道");
   check(/zoneId: number/.test(gateway) && /zoneId,/.test(gateway), "上行命令带 zoneId");
+  // 本地真跑发现的两个 bug：push 进程必须自己发 welcome；PushModule 必须自带 ConfigModule
+  check(/type: "welcome"/.test(gateway) && /heartbeatMs/.test(gateway), "push 进程自己发 welcome（否则客户端卡在 Connecting）");
+  const pushModule = read("src/modules/realtime/push.module.ts");
+  check(/ConfigModule\.forRoot/.test(pushModule) && /isGlobal: true/.test(pushModule), "PushModule 自带 ConfigModule（独立 Nest app 不继承 AppModule）");
 
   console.log("— D. 核心虚拟 socket —");
   const pump = methodBody(svc, "private startCommandPump(");

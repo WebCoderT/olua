@@ -92,6 +92,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/ws": "^8.18.2",
     "jscpd": "^5.4.2",
+    "nodemon": "^3.1.14",
     "ts-node": "^10.9.2",
     "ts-prune": "^0.10.3",
     "typescript": "~5.9.3"
