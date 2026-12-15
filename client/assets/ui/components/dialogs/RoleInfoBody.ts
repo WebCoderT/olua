@@ -9,7 +9,6 @@ import { goodShowAttributesLabel } from "../../../configs/good";
 import type { BattleAttributes } from "../../../types/common";
 import { getText } from "../../../configs/texts";
 import { formatAttributeValue } from "../../helpers/parts/item-parts";
-import { createAttrAllocRow } from "../../helpers/parts/role-parts";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import ToneButton from "../common/ToneButton";
@@ -118,8 +117,10 @@ export const roleInfoDialogPrefab = {
     /** 属性加点段的段头标题与可用点数（#1851） */
     allocTitle: "role_alloc_title",
     allocPoints: "role_alloc_points",
-    /** 加点四行的容器（行是数据驱动的，运行时挂） */
+    /** 加点四行的容器（静态四行已在 prefab 里，运行时只填数据/绑点击，不再动态建行） */
     allocRows: "role_alloc_rows",
+    /** 加点段的静态行容器：四行铺在这里，顺序 = ATTR_POINT_KEYS（#1851 静态化） */
+    allocStaticGrid: "role_alloc_static_grid",
   },
 };
 
@@ -261,12 +262,15 @@ export default class RoleInfoBody extends Component {
     if (key === this.lastAllocKey) return;
     this.lastAllocKey = key;
     if (this.allocPoints) this.allocPoints.string = getText("label_role_alloc_points", { points: role.attrPoints ?? 0 });
-    this.allocRows.removeAllChildren();
-    ATTR_POINT_KEYS.forEach((k) => {
-      this.allocRows.addChild(
-        createAttrAllocRow(role, k, () => this.allocateOf?.(k)),
-      );
-    });
+    // 静态四行只写两个文本（名称防漂移 + 已分配点数），样式与点击在 prefab / bind 里定死。
+    if (this.allocStaticRows) {
+      ATTR_POINT_KEYS.forEach((k, i) => {
+        const row = this.allocStaticRows![i];
+        if (!row) return;
+        if (row.name) row.name.string = getText(`label_attr_${k}`);
+        if (row.value) row.value.string = String(role.attrs?.[k] ?? 0);
+      });
+    }
   }
 
   /** 上次 updateAlloc 渲染的数据指纹（#1856 dirty check；undefined = 首帧必渲染） */
@@ -282,6 +286,23 @@ export default class RoleInfoBody extends Component {
   /** 洗点键 + 「＋」回调接线（由 bind 注入，业务在 RoleInfoDialog） */
   private bindAlloc(alloc: RoleInfoAllocHandlers): void {
     this.allocateOf = alloc.allocate;
+    // 静态四行：按 prefab 里的固定顺序取（row_1..4 ↔ ATTR_POINT_KEYS），整行点击 = 加一点。
+    // 只在这里解析 / 绑定一次，updateAlloc 只填文本（缓存复用不重复绑）。
+    const grid = this.allocRows?.getChildByName(roleInfoDialogPrefab.nodes.allocStaticGrid);
+    this.allocStaticRows = null;
+    if (grid && grid.children.length >= ATTR_POINT_KEYS.length) {
+      const rows: Array<{ name: Label | null; value: Label | null }> = [];
+      // 每行固定三个子进程：[0] 底板 plate、[1] 名称 name、[2] 数值 value（prefab 烘死的顺序）
+      grid.children.slice(0, ATTR_POINT_KEYS.length).forEach((rowNode, i) => {
+        const key = ATTR_POINT_KEYS[i];
+        rows.push({
+          name: rowNode.children[1]?.getComponent(Label) ?? null,
+          value: rowNode.children[2]?.getComponent(Label) ?? null,
+        });
+        bindPointerAction(rowNode, () => this.allocateOf?.(key), this);
+      });
+      this.allocStaticRows = rows;
+    }
     const tone = this.resetButton?.getComponent(ToneButton);
     if (tone) {
       tone.onTap(alloc.reset, this);
@@ -294,8 +315,17 @@ export default class RoleInfoBody extends Component {
     bindPointerAction(node, () => alloc.reset(), this);
   }
 
-  /** 由 bind 注入的「＋」回调（updateAlloc 建行时要用） */
+  /** 由 bind 注入的「＋」回调（静态加点行点击时要用） */
   private allocateOf: ((key: AttrPointKey) => void) | null = null;
+
+  /**
+   * prefab 里静态的加点四行（`role_alloc_static_grid_row_1..4`，顺序 = ATTR_POINT_KEYS）。
+   * 行样式（大圆角卡片 / 金边 / 白字名 / 金色数值）全在 prefab，运行时只填 name/value
+   * 两个 Label 的文本 + 整行点击加点 —— 不再 removeAllChildren + createAttrAllocRow
+   * （那是另一套窄行样式，与 prefab 里看到的不一致，#静态化）。
+   * bind 时按子节点顺序解析一次；缺件返回 null，updateAlloc 跳过不崩。
+   */
+  private allocStaticRows: Array<{ name: Label | null; value: Label | null }> | null = null;
 
   /** 绑定三个分组的槽位（子节点名 = EQUIPMENT_TYPE；缺的槽位不补，prefab 是唯一来源） */
   private bindSlots(role: Role, handlers: RoleInfoSlotHandlers): void {

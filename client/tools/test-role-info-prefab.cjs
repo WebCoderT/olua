@@ -226,7 +226,34 @@ check("洗点键 text = 洗 点", toneOverrides.some((o) => o.propertyPath[0] ==
 const bodyHosts = nodes.filter((n) => compsOf(n).some((c) => c.__type__ === bodyType));
 check("RoleInfoBody 挂在根节点上", bodyHosts.length === 1 && bodyHosts[0]._name === "RoleInfoDialog");
 
+console.log("\n— B2. 加点四行静态化（prefab 里就是显示样式，运行时不许另建一套）—");
+const allocGrid = byName("role_alloc_static_grid");
+check("加点静态行容器 role_alloc_static_grid 在位", !!allocGrid);
+const staticRowNames = [1, 2, 3, 4].map((n) => `role_alloc_static_grid_row_${n}`);
+check("four 加点静态行都在 prefab", staticRowNames.every((n) => !!byName(n)), staticRowNames.filter((n) => !byName(n)).join(","));
+// 每行子进程顺序固定：[0] plate、[1] name、[2] value（TS 按索引取 Label）
+for (const n of staticRowNames) {
+  const row = byName(n);
+  const kids = (row?._children ?? []).map((r) => objs[r.__id__]);
+  check(`${n} 有 plate/name/value 三个子进程`, kids.length >= 3 && kids.every(Boolean));
+}
+// 运行时只填文本 + 绑点击，不许 removeAllChildren + createAttrAllocRow 重建另一套窄行样式
+const allocBody = bodySource.slice(bodySource.indexOf("public updateAlloc("), bodySource.indexOf("public refreshHints("));
+check("updateAlloc 不动态删行", !/removeAllChildren\s*\(/.test(allocBody));
+check("updateAlloc 不动态建行", !/createAttrAllocRow\s*\(/.test(allocBody));
+check("updateAlloc 写静态行 name/value", /allocStaticRows!\[i\]/.test(allocBody) && /row\.name/.test(allocBody) && /row\.value/.test(allocBody));
+check("role-parts 无残留 createAttrAllocRow 定义", !/export function createAttrAllocRow/.test(read("assets/ui/helpers/parts/role-parts.ts")));
+
 console.log("\n— C. 反证 —");
+// 反证：若 updateAlloc 改回动态重建（旧写法），B2 必须判红
+{
+  const badBody = bodySource.replace(
+    "public updateAlloc(role: Role): void {",
+    "public updateAlloc(role: Role): void {\n    this.allocRows?.removeAllChildren();\n    ATTR_POINT_KEYS.forEach((k) => this.allocRows?.addChild(createAttrAllocRow(role, k, () => this.allocateOf?.(k))));",
+  );
+  const badAlloc = badBody.slice(badBody.indexOf("public updateAlloc("), badBody.indexOf("public refreshHints("));
+  check("反证：动态重建加点行 → 判红", /removeAllChildren\s*\(/.test(badAlloc) && /createAttrAllocRow\s*\(/.test(badAlloc));
+}
 // 把全部槽位 `_name` override 改坏（模拟生成器漏写这条 override 时引擎把名字覆盖成根名
 // "SpriteSlot" 的运行时形态），用同一套 slotNameOverrides 判定必须抓得住 —— 否则 A 的断言是摆设
 const broken = JSON.parse(JSON.stringify(rawObjs));

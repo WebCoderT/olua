@@ -6,14 +6,13 @@
  */
 
 
-import { Animation, Button, Color, Graphics, instantiate, isValid, Label, Node, ProgressBar, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
+import { Animation, Color, Graphics, instantiate, isValid, Label, Node, ProgressBar, Size, Sprite, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import VectorBarBridge from "../../components/common/VectorBarBridge";
 import { getText } from "../../../configs/texts";
 import { BottomNavItem } from "../../../configs/bottomNav";
 import { Role } from "../../../entities/Role";
-import type { AttrPointKey } from "../../../types/role";
 import { SpeedRate } from "../../../types/animation";
 import { BattleAttributes } from "../../../types/common";
 import { goodShowAttributesLabel } from "../../../configs/good";
@@ -23,7 +22,6 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { getRankLevel } from "../../../configs/game-config";
 import { createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, T } from "../../../configs/hudLayout";
 import { roleSelectorLayout } from "../../../configs/scenes";
-import { roleInfoDialogLayout } from "../../../configs/character";
 import { roleBody } from "../../../configs/role";
 
 /** 角色名称样式（#1861 内联，原 configs/layout/hud.roleShowLayout.name）：头顶动态标签，无 prefab 载体 */
@@ -36,7 +34,6 @@ export const ROLE_NAME_STYLE = {
 
 /** 军衔红字样式（#1861 内联，原 roleShowLayout.rank） */
 const RANK_STYLE = { fontSize: T.fontSize.f10, size: new Size(100, 12), color: T.ember[3] };
-import { createToneButton } from "./dialog-builder";
 import GlassPanel from "../../components/common/GlassPanel";
 
 const ROLE_PREVIEW_EFFECT_SUFFIX = "_select_effect";
@@ -392,90 +389,4 @@ export function createRoleWeaponNode() {
     const weapon = UiHelper.createSprite("weapon", "");
     weapon.getComponent(Sprite).sizeMode = Sprite.SizeMode.RAW;
     return weapon;
-  }
-
-  /**
-   * 创建四维加点的一行（#1851，06 稿 .arow：名称 / 作用说明 / 已分配点数 / 「＋」）
-   *
-   * 角色信息弹窗右栏的内联加点行（186 宽窄行）。作用说明只写短语（「物理攻击」），
-   * **不写百分比**：系数在服务端（`growth_scalars.attrPointRatio`，运营随时改），
-   * 界面上写死「每点 +0.5%」就是第二个真相 —— 改配置那天它会开始骗人。
-   *
-   * 「＋」按钮点了就发一次「加 1 点」的请求（服务端判够不够）。剩余点数为 0 时
-   * 「＋」置灰不可点（即时反馈；服务端校验仍是权威，置灰只是省一次必拒的请求）。
-   *
-   * 行由调用方挂进 prefab 的 role_alloc_rows 容器（纵向 Layout 自动排，不手摆坐标）。
-   */
-export function createAttrAllocRow(role: Role, key: AttrPointKey, onAdd: () => void): Node {
-    const cfg = roleInfoDialogLayout.alloc.row;
-    const node = UiHelper.createNode(`attr_alloc_row_${key}`, new Vec2(), new Size(cfg.width, cfg.height));
-    // 行卡片底（稿 .arow：rgba(0,0,0,.2) + line-1 描边 + r1 圆角）：GlassPanel lib 实例垫底，
-    // 未注入（单测 / 场景未绑）时裸行 —— 外观缺底不算错，GlassPanel 是绘制组件自己会重画
-    const platePrefab = GlassPanel.getPrefab();
-    if (platePrefab && isValid(platePrefab)) {
-      const plate = instantiate(platePrefab);
-      const glass = plate.getComponent(GlassPanel);
-      if (glass) {
-        // 稿 .arow 底 = rgba(0,0,0,.2)：从 surface.input（.34 黑）派生，alpha 51 = .2
-        glass.fill = T.surface.input.clone();
-        glass.fill.a = 51;
-        glass.border = T.line[1].clone();
-        glass.radius = T.radius.r1;
-        glass.repaint();
-      }
-      plate.getComponent(UITransform)?.setContentSize(cfg.width, cfg.height);
-      node.insertChild(plate, 0);
-    }
-    const left = -cfg.width / 2;
-    // 名称（左对齐）：力量 / 敏捷 / 体质 / 精神
-    const name = UiHelper.createLabel(
-      `${key}_name`,
-      getText(`label_attr_${key}`),
-      Color.WHITE,
-      cfg.nameFontSize,
-      new Vec2(left + 8 + cfg.nameWidth / 2, 0),
-      new Size(cfg.nameWidth, cfg.height),
-    );
-    name.getComponent(Label).horizontalAlign = Label.HorizontalAlign.LEFT;
-    node.addChild(name);
-    // 作用说明（左对齐、小字）：物理攻击 / 暴击率 / 生命上限 / 物防 / 法攻 / 法力
-    const desc = UiHelper.createLabel(
-      `${key}_desc`,
-      getText(`label_attr_${key}_desc`),
-      T.text[3],
-      cfg.descFontSize,
-      new Vec2(left + 8 + cfg.nameWidth + cfg.descWidth / 2, 0),
-      new Size(cfg.descWidth, cfg.height),
-    );
-    desc.getComponent(Label).horizontalAlign = Label.HorizontalAlign.LEFT;
-    node.addChild(desc);
-    // 已分配点数：固定一格右对齐，数字从 1 位涨到 3 位也不会把说明挤走
-    const addCfg = cfg.add;
-    const value = UiHelper.createLabel(
-      `${key}_value`,
-      String(role.attrs?.[key] ?? 0),
-      Color.WHITE,
-      cfg.valueFontSize,
-      new Vec2(-addCfg.size.width / 2 - 12 - cfg.valueWidth / 2, 0),
-      new Size(cfg.valueWidth, cfg.height),
-    );
-    value.getComponent(Label).horizontalAlign = Label.HorizontalAlign.RIGHT;
-    node.addChild(value);
-    // 「＋」按钮：贴行右缘
-    const addButton = createToneButton(
-      `${key}_add_button`,
-      "+",
-      new Vec2(cfg.width / 2 - addCfg.size.width / 2 - 4, 0),
-      new Size(addCfg.size.width, addCfg.size.height),
-      addCfg.fontSize,
-      "normal",
-    );
-    addButton.on(Node.EventType.TOUCH_END, onAdd);
-    // 剩余点数为 0：「＋」置灰不可点（服务端校验仍是权威，置灰只是省一次必拒的请求）
-    if ((role.attrPoints ?? 0) <= 0) {
-      addButton.getComponent(Button).interactable = false;
-      addButton.addComponent(UIOpacity).opacity = 110;
-    }
-    node.addChild(addButton);
-    return node;
   }
