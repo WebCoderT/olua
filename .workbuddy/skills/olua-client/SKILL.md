@@ -881,9 +881,19 @@ cp 新字体.ttf client/assets/resources/font/global.ttf
 # 2) 同步 prefab 里的字体 uuid（换字体若换了 meta uuid 才需要；同名覆盖可跳过）
 node client/tools/migrate-static-font.cjs
 # 3) 查缺字（字符串字面量、注释不算；见下面的补字说明）
-# 4) 编辑器「刷新」一次，预览 + 原生包都目检
+# 4) 【原生 Windows 必做】把字体内部 face name 改成文件名 global：
+node client/tools/migrate-font-facename.cjs
+# 5) 编辑器「刷新」一次，预览 + 原生包都目检
 ```
 
+- **原生 Windows 字体的 face name 必须等于文件名 `global`（#2211，最容易漏）**：
+  Cocos 3.8 原生 `CanvasRenderingContext2DDelegate::updateFont()` 把
+  `LOGFONT.lfFaceName` 设成「字体文件名去掉扩展名」= `global`，再 `AddFontResource`
+  + `CreateFontIndirectA`。字体内部 nameID 1/4 若不是 `global`（比如「荆南麦圆体」），
+  GDI 找不到 → 静默回退系统字体。**编辑器 / Web 走 `@font-face` 别名，不看内部名，
+  所以预览正常、只有原生包错**。换字体后必须跑 `migrate-font-facename.cjs`（幂等，
+  用 fontTools 重建 name table 的 nameID 1/4，字形 / cmap 不动）；守点
+  `tools/test-native-font-facename.cjs` 校验 nameID 1/4 全是 `global` 且中文未丢。
 - 路径 `font/global` 是**角色名不是文件名**：同名覆盖时 meta uuid（`621fa594-…`）不变、
   prefab 引用不断。**只有真换 uuid**（删了旧文件重新导入）才需要跑迁移脚本改 prefab 的 `_font`。
 - `.gitignore` 对 `client/assets/resources/*` 只放行 `font/` 目录（#1641）：字体**随仓库入库**，
