@@ -16,6 +16,7 @@ import ToneButton from "../common/ToneButton";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import CursorManager from "../../core/CursorManager";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
+import { computeLocalCombat } from "../../../configs/combat-power";
 
 const { ccclass, property } = _decorator;
 
@@ -72,7 +73,8 @@ function attributeValueOf(role: Role, key: keyof Role): string {
   if (key === "critRate") {
     return getText("skill_detail_value_percent", { value: +((role.critRate ?? 0) * 100).toFixed(2) });
   }
-  if (key === "combat") return String(role.combat ?? 0);
+  // 战斗力本地现算（2026-12-15）：服务端不再推 combat，按 11 项属性 + 快照权重表算
+  if (key === "combat") return String(computeLocalCombat(role));
   return formatAttributeValue(role[key] as readonly number[] | number);
 }
 

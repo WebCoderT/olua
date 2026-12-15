@@ -108,6 +108,13 @@ export class Role implements BattleAttributes {
    * 下发），客户端只显示（角色信息右栏「暴击率」行）。本地不重算 —— 写它就是第二个真相。
    */
   critRate: number = 0;
+  /**
+   * 角色基础暴击倍率（> 1，出厂 1.5）：本地算战力的第 11 项输入。
+   *
+   * 2026-12-15 起服务端不再推 combat，但把 critRate / critDamage 随帧下发作为算力输入；
+   * 老服务端不带这一项时保持默认 1.5（= growth_scalars.critDamage 出厂值）。客户端只显示 / 只算，不写它。
+   */
+  critDamage: number = 1.5;
   /** 战魂等级（0 = 未激活；升级消耗绑定元宝，见 configs/soul；属性加成由服务端重算（roleUpdate 帧下发），也是地图 soulOfWar 进入条件） */
   soulOfWar: number = 0;
   /** 战魂外显开关（勾选后在主角右上角挂当前等级的战魂动画，见 RoleDisplay.updateSoulShow） */

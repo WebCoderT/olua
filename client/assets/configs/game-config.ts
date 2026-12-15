@@ -1045,14 +1045,15 @@ export function getCurrentLevelExpRate(level: number, exp: number): number {
  * （不崩，但等于该功能失效），所以表缺行属配置问题，不该再在本地兜底一份倍率。
  *
  * 2026-12-04 Q2 起所有属性全部计入（11 项）：生命 / 回血 / 魔法 / 六项攻防 / 暴击率 /
- * 暴击倍率。客户端只消费其中**装备身上有的那几项**（`Equipment extends BattleAttributes`：
- * maxHp + hpRecover + 六项攻防）；maxMp / critRate / critDamage 装备不提供，权重表里
- * 有这些键时 `equipmentCombatValue` 直接跳过（装备不带这些属性，贡献恒 0）。
+ * 暴击倍率。装备对比（`equipmentCombatValue`）只消费装备身上有的那 8 项；maxMp /
+ * critRate / critDamage 装备不提供，权重表里有这些键时直接跳过（贡献恒 0）。
+ * 2026-12-15 起客户端也用这张表**本地自算整角色战力**（`configs/combat-power`），
+ * 那时 11 项全用上 —— 所以类型覆盖 11 项，不再只是 `keyof BattleAttributes` 的 8 项。
  */
-export type CombatCalcAttribute = keyof BattleAttributes;
+export type CombatCalcAttribute = keyof BattleAttributes | "maxMp" | "critRate" | "critDamage";
 
 /** 战斗力计算权重（属性名 → 倍率；区间型属性取上下限之和）—— 数值由快照 `combatWeights` 填 */
-export const combatCalc = new Map<CombatCalcAttribute, number>();
+export const combatCalc = new Map<string, number>();
 
 /**
  * 用快照下发的权重整表重建（`configs/apply-snapshot` 调用）

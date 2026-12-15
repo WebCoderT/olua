@@ -231,7 +231,7 @@ export default class StorageManager {
     if (typeof data.maxHp === "number") role.maxHp = data.maxHp;
     if (typeof data.maxMp === "number") role.maxMp = data.maxMp;
     if (typeof data.hpRecover === "number") role.hpRecover = data.hpRecover;
-    if (typeof data.combat === "number") role.combat = data.combat;
+    // combat 不再随应答下发（2026-12-15）：客户端本地自算，不照搬
     if (Array.isArray(data.physicalAttack)) role.physicalAttack = [Number(data.physicalAttack[0]), Number(data.physicalAttack[1])];
     if (Array.isArray(data.magicAttack)) role.magicAttack = [Number(data.magicAttack[0]), Number(data.magicAttack[1])];
     if (Array.isArray(data.taoistAttack)) role.taoistAttack = [Number(data.taoistAttack[0]), Number(data.taoistAttack[1])];

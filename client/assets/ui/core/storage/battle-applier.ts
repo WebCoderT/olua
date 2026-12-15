@@ -120,9 +120,10 @@ export default class BattleApplier {
     // 判的卷轴区间会整段错位）。老服务端不带时保持原值（`role-cache` 已兜成「累计 = 当前」）
     if (typeof update.totalLevel === "number") role.totalLevel = update.totalLevel;
     role.exp = Math.max(0, Math.floor(update.exp));
-    role.combat = update.combat;
-    // 角色基础暴击率（#1851，06 稿「暴击率」行）：与战斗力同一帧汇合；老服务端不带时保持本地值
+    // 战斗力不再照搬（2026-12-15）：服务端不推 combat，客户端按本帧属性 + 快照权重表本地自算。
+    // 角色基础暴击率 / 倍率是本地算战力的输入，与属性同一帧汇合；老服务端不带时保持本地值
     if (typeof update.critRate === "number") role.critRate = update.critRate;
+    if (typeof update.critDamage === "number" && Number.isFinite(update.critDamage) && update.critDamage > 1) role.critDamage = update.critDamage;
     role.bindGold = update.bindGold;
     // 累计充值额度（#1798）：与绑定元宝同一帧汇合（红包使用在存档进程结算，
     // 实时进程的贵族进度靠这一帧刷）；老服务端不带时保持本地值

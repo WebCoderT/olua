@@ -141,7 +141,7 @@ export default class BagService {
     if (typeof data.maxHp === "number") role.maxHp = data.maxHp;
     if (typeof data.maxMp === "number") role.maxMp = data.maxMp;
     if (typeof data.hpRecover === "number") role.hpRecover = data.hpRecover;
-    if (typeof data.combat === "number") role.combat = data.combat;
+    // combat 不再随应答下发（2026-12-15）：客户端本地自算，不照搬
     if (typeof data.bindGold === "number") role.bindGold = data.bindGold;
     // #2033 红包批内会累进充值额度（贵族档位判据）：与 bindGold 同为账本字段，只认服务端那份
     if (typeof data.rechargeTotal === "number") role.rechargeTotal = data.rechargeTotal;
@@ -230,7 +230,7 @@ export default class BagService {
       role.equipments = data.equipments as typeof role.equipments;
     }
     // 穿脱会改属性，服务端当场重算过 —— 这里照搬，不必等下一个 roleUpdate 帧
-    if (typeof data.combat === "number") role.combat = data.combat;
+    // combat 不再随应答下发（2026-12-15）：客户端本地自算，不照搬
     if (typeof data.maxHp === "number") role.maxHp = data.maxHp;
     if (typeof data.maxMp === "number") role.maxMp = data.maxMp;
     if (typeof data.hpRecover === "number") role.hpRecover = data.hpRecover;
@@ -946,7 +946,7 @@ export default class BagService {
     if (typeof data.maxHp === "number") role.maxHp = data.maxHp;
     if (typeof data.maxMp === "number") role.maxMp = data.maxMp;
     if (typeof data.hpRecover === "number") role.hpRecover = data.hpRecover;
-    if (typeof data.combat === "number") role.combat = data.combat;
+    // combat 不再随应答下发（2026-12-15）：客户端本地自算，不照搬
     if (typeof data.hp === "number") role.hp = data.hp;
     if (typeof data.mp === "number") role.mp = data.mp;
     // 服务端已扣减格子：以服务端那份为准整体替换（格子只存 key + 数量，无引用关系）

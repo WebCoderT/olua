@@ -93,7 +93,7 @@ export default class GrowthService {
     if (typeof data.maxHp === "number") role.maxHp = data.maxHp;
     if (typeof data.maxMp === "number") role.maxMp = data.maxMp;
     if (typeof data.hpRecover === "number") role.hpRecover = data.hpRecover;
-    if (typeof data.combat === "number") role.combat = data.combat;
+    // combat 不再随应答下发（2026-12-15）：客户端本地自算，不照搬
     if (typeof data.hp === "number") role.hp = data.hp;
     if (typeof data.mp === "number") role.mp = data.mp;
     // revision 已由 withRevision 壳对齐（下一次落盘不会撞乐观锁）

@@ -802,13 +802,16 @@ export interface RoleAuthorityUpdate {
    * 帧带它是因为红包结算在存档进程，实时进程的 HUD / 贵族进度要跟着刷
    */
   rechargeTotal?: number;
-  combat: number;
   /**
-   * 角色基础暴击率（0~1，#1851；06 稿角色信息右栏「暴击率」行）
-   *
-   * 可选（老服务端不带）：缺键时保持本地值 —— Role.critRate 出厂 0。
+   * 战斗力**不再由服务端推送**（2026-12-15）：客户端按本帧属性 + 快照权重表本地自算。
+   * 服务端那份只供排行榜 / 成就，与本帧无关。
+   */
+  /**
+   * 角色基础暴击率（0~1，#1851）与暴击倍率（>1，2026-12-15）：本地算战力的输入。
+   * 可选（老服务端不带）：缺键时保持本地值 —— Role 出厂 critRate=0 / critDamage=1.5。
    */
   critRate?: number;
+  critDamage?: number;
   /** 成长线阶位（#551）：称号 / 战魂 / 军衔 —— 后台改完不重进也能看到 */
   title?: number;
   soulOfWar?: number;
@@ -1372,7 +1375,8 @@ export default class CombatChannel {
   static dispatchRoleUpdate(data: unknown): void {
     const update = data as RoleAuthorityUpdate | null;
     if (!update || typeof update !== "object") return;
-    if (typeof update.revision !== "number" || typeof update.combat !== "number" || typeof update.level !== "number") return;
+    // combat 已从帧移除（2026-12-15）：帧合法性改看 revision + level 两个必需字段
+    if (typeof update.revision !== "number" || typeof update.level !== "number") return;
     if (!this.onRoleUpdate) return;
     this.onRoleUpdate(update);
   }

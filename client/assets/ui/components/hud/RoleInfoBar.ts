@@ -12,6 +12,7 @@ import { bindPointerAction } from "../../utils/input/Pointer";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import { roleInfoBarPrefab } from "../../../configs/hud";
 import { roleLevelText } from "../../core/role-level-text";
+import { computeLocalCombat } from "../../../configs/combat-power";
 
 /** 实时通道状态 → 指示文字的文案 key（#1324；四态颜色见 roleInfoBarPrefab.realtimeColors） */
 const REALTIME_STATUS_TEXTS: Record<RealtimeStatus, string> = {
@@ -65,7 +66,8 @@ export default class RoleInfoBar extends Node {
   constructor(role: Role, barNode: Node) {
     super("role_info_bar");
     this.isSelf = role.relationShip === RELATION_SHIP.SELF;
-    this.shownCombat = role.combat;
+    // 战力本地现算（2026-12-15）：服务端不再推 combat；构造时先算好做飘字基准
+    this.shownCombat = computeLocalCombat(role);
 
     if (!barNode) {
       console.warn("[role-info-bar] 场景节点未注入：请确认 Game 场景的 roleInfoBarNode 字段已绑定");
@@ -110,7 +112,7 @@ export default class RoleInfoBar extends Node {
     this.nameLabel.string = role.name;
     this.levelLabel.string = roleLevelText(role);
     this.bindGoldCountLabel.string = role.bindGold.toString();
-    this.combatLabel.string = role.combat.toString();
+    this.combatLabel.string = computeLocalCombat(role).toString();
     this.applyAvatar(role);
 
     // 实时通道状态指示（#1324：仅本人信息栏带；#1359 口径——代码只切文案，点色/字色固定为 prefab 设计）
@@ -155,7 +157,7 @@ export default class RoleInfoBar extends Node {
     this.nameLabel.string = role.name;
     this.levelLabel.string = roleLevelText(role);
     this.bindGoldCountLabel.string = role.bindGold.toString();
-    this.updateCombat(role.combat);
+    this.updateCombat(computeLocalCombat(role));
     this.applyAvatar(role);
     this.updateNobleInfo(role);
   }
