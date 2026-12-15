@@ -943,10 +943,10 @@
     "summaryNode": {
       "__id__": 10
     },
-    "claimAll": {
+    "claimAllNode": {
       "__id__": 29
     },
-    "announcement": {
+    "announcementNode": {
       "__id__": 42
     },
     "tabBarNode": {

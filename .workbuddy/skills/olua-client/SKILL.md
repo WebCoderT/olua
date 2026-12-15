@@ -512,6 +512,12 @@ close() {
 
 - 组件：`private static prefab` + `setPrefab/getPrefab`（**场景 start 注入，不走 resources.load**）+
   `@property` 引用 + `isComplete()`（缺一件就退回旧路径，不许半残 prefab 打开后缺件）。
+  **改 `@property` 字段名必须同步 prefab 序列化字段**（#2202 回归）：Cocos 反序列化按字段名匹配，
+  TS 把 `claimAll` 改成 `claimAllNode` 而 prefab 还是老名 → `isComplete()` 恒 false → 退手拼 →
+  手拼节点没有内嵌 DialogFrame → `bindNestedShell()` 抛「本体 prefab 未内嵌 DialogFrame」。
+  编辑器预览必现、旧打包不复现（打包早于改动）。守点 `tools/test-dialog-body-props.cjs`
+  全仓比对 `*Body.ts` 的 `@property public x:` 与对应 prefab 组件字段；改名前先改 prefab 或用
+  `migrate-mailbody-props.cjs` 同款幂等迁移。Getter（`get claimAll()`）不算 `@property`，别写反。
 - **注入点是「谁会开这个弹窗」的场景**，不是一律 `Game`：游戏内弹窗挂 `Game.scene`；
   登录页的公告提醒挂 `Login.scene`、选角页的删角色确认框挂 `RoleSelector.scene`
   （`Game` 在这两个场景里根本不在场）。场景里那个 `@property` 没绑也不会崩 —— 退回旧路径。
