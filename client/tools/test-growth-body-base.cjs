@@ -39,7 +39,7 @@ const compressUuid = (uuid) => {
 const DIR = "assets/ui/components/dialogs/";
 const base = read(`${DIR}GrowthBodyBase.ts`);
 const upgradeBase = read(`${DIR}GrowthUpgradeBodyBase.ts`);
-const COMMON = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline"];
+const COMMON = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot"];
 const UPGRADE = ["costValueNode", "balanceValueNode", "upgradeButtonNode"];
 /** #2178：动画槽与卡片样例上收总览公共基类，两窗各自一份 prefab */
 const OVERVIEW = ["tabBarNode", "wearButtonNode", "effectiveButtonNode", "animationNode", "cardSampleNode"];
@@ -86,7 +86,7 @@ for (const { name, overview } of BODY_SPECS) {
   const baseName = overview ? "GrowthWardrobeBody" : "GrowthUpgradeBodyBase";
   check(`${name}: 继承 ${baseName}`, new RegExp(`extends ${baseName}`).test(src));
   check(`${name}: 静态 prefab 留在子类`, /private static prefab: Prefab \| null = null;/.test(src) && /static setPrefab\(prefab: Prefab \| null\): void/.test(src) && /static getPrefab\(\): Prefab \| null/.test(src));
-  check(`${name}: 不再各自重写 onLoad / showline getter`, !/protected onLoad\(/.test(src) && !/public get showlineView\(/.test(src));
+  check(`${name}: 不再各自重写 onLoad`, !/protected onLoad\(/.test(src));
   if (!overview) check(`${name}: 不再各自重写 isComplete`, !/public isComplete\(/.test(src));
   for (const field of VISUAL_BY_BODY[name] ?? []) check(`${name}: 专有可视化字段 ${field} 已声明`, fieldDeclared(src, field));
 }
@@ -118,13 +118,9 @@ for (const { name, prefab, overview } of BODY_SPECS) {
   const actual = Object.keys(comp).filter((k) => !BUILTIN.has(k)).sort();
   const visual = VISUAL_BY_BODY[name] ? [...VISUAL_COMMON, ...VISUAL_BY_BODY[name]] : VISUAL_COMMON;
   const expected = [...COMMON, ...(overview ? OVERVIEW : UPGRADE), ...visual].sort();
-  // showline 是可选装饰（#1857）：用户可以在 prefab 里整块删掉，Cocos 会序列化成 null。
-  // rank/title 允许缺这个字段，其余窗仍按完整契约校验。
-  const expectedNoShowline = expected.filter((f) => f !== "showline");
-  const optionalShowline = VISUAL_BY_BODY[name] !== undefined;
   check(
     `${name}: prefab 字段与 TS 声明一一对应`,
-    JSON.stringify(actual) === JSON.stringify(expected) || (optionalShowline && JSON.stringify(actual) === JSON.stringify(expectedNoShowline)),
+    JSON.stringify(actual) === JSON.stringify(expected),
     `实际 ${actual.join(",")} / 期望 ${expected.join(",")}`,
   );
 }

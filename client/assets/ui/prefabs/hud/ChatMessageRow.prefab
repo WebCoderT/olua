@@ -304,7 +304,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "01:37"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -502,7 +502,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "苍狼"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -700,7 +700,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "大家好，我在这片沙城等你们！"
   },
   {
     "__type__": "cc.TargetInfo",

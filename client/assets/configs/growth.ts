@@ -2,7 +2,7 @@
  * 成长线弹窗布局（战魂 / 称号 / 军衔 / 转生升级四窗 + 称号 / 元神总览两窗）
  *
  * 三栏同源（左列表 + 中展示 + 右属性列），growthCardList / growthCenter / growthAttribute /
- * growthCost / growthUpgradeButton / growthShowline 一处改四窗同变；总览两窗另有一套
+ * growthCost / growthUpgradeButton 一处改四窗同变；总览两窗另有一套
  * wardrobe* 助手。#1887 起（#1889）自 configs/layout/dialogs/growth.ts 整体迁入业务配置域 ——
  * 六个组件共享同一份几何，按用量内联只会复制六份，统一住这里。
  *
@@ -95,25 +95,6 @@ const growthUpgradeButton = {
   position: new Vec2(0, -203),
 };
 
-/**
- * 按钮下的提示行（稿 `.showline`：半透明底 + line-1 边 + r2 的框，金勾 + 小字两行内）
- * 高度按「2 行 11 号字 + 上下 8 内边距」定，文字块在框内垂直居中（1 行也居中）
- */
-
-const growthShowline = {
-  position: new Vec2(0, -150),
-  size: new Size(400, 44),
-  radius: T.radius.r2,
-  fill: T.surface.input,
-  border: T.line[1],
-  padding: 8,
-  gap: 8,
-  fontSize: T.fontSize.f11,
-  color: T.text[3],
-  checkColor: T.gold[3],
-  checkSize: 15,
-};
-
 /** 中栏名称下的描述文字块高度：固定 2 行（稿 `.gdesc` line-height 1.8），1 行也按 2 行占位保证纵向节奏 */
 
 const growthDescHeight = 34;
@@ -150,8 +131,6 @@ export const warSoulDialogLayout = {
   bindGold: { fontSize: T.fontSize.f11 },
   /** 右：升级按钮（满级 / 当前阶不在成长链上时都置灰，文案分别走 maxedText、lockedText） */
   upgradeButton: { ...growthUpgradeButton, text: "升 级", maxedText: "已满级", lockedText: "不可续升", tone: "gold" },
-  /** 按钮下提示行文案（稿 .showline） */
-  showline: { ...growthShowline, text: "勾选「外显」后，当前战魂挂在主角右上角" },
 };
 
 //#endregion
@@ -187,7 +166,6 @@ export const titleUpgradeDialogLayout = {
   /** 右：升级按钮（满级 / 当前称号不在成长链上时都置灰，文案分别走 maxedText、lockedText） */
   upgradeButton: { ...growthUpgradeButton, text: "升 级", maxedText: "已满级", lockedText: "不可续升", tone: "gold" },
   /** 按钮下提示行文案 */
-  showline: { ...growthShowline, text: "称号解锁后常显头顶，全服可见" },
 };
 
 //#endregion
@@ -238,8 +216,6 @@ export const rankUpgradeDialogLayout = {
   bindGold: { fontSize: T.fontSize.f11 },
   /** 右：晋升按钮（满衔时文案与置灰） */
   upgradeButton: { ...growthUpgradeButton, text: "晋 升", maxedText: "已满衔", lockedText: "不可进阶", tone: "gold" },
-  /** 按钮下提示行（文案含当前预览的军衔名，见 texts 的 hint_rank_show） */
-  showline: { ...growthShowline, text: "" },
 };
 
 //#endregion
@@ -298,11 +274,6 @@ export const rebirthDialogLayout = {
   bindGold: { fontSize: T.fontSize.f11 },
   /** 右：转生按钮（转到头 / 还没配这一转时都置灰，文案分别走 maxedText、lockedText） */
   upgradeButton: { ...growthUpgradeButton, text: "转 生", maxedText: "已到最后转", lockedText: "暂未开放", tone: "gold" },
-  /**
-   * 按钮下提示行：稿 29 没有这枚框，prefab 里保留供 isComplete 但静态 inactive；
-   * 文案留作契约快照，运行时不再写。真正给玩家看的是确认框里的同一句口径。
-   */
-  showline: { ...growthShowline, text: "转生后等级扣掉门槛重练，累计等级与已加点数不变" },
 };
 
 //#endregion
@@ -393,7 +364,7 @@ const wardrobeAttribute = {
   diffFlat: T.text[4],
 };
 
-/** 右栏动作区（稿 .wact：顶部 1px 分隔线 + 并排两颗按钮 109×38 + showline） */
+/** 右栏动作区（稿 .wact：顶部 1px 分隔线 + 并排两颗按钮 109×38） */
 
 const wardrobeActions = {
   /** 动作区顶部分隔线（稿 .wact border-top；leftX/rightX 与升级弹窗消耗区同列，中心 310） */
@@ -423,7 +394,6 @@ export const titleWardrobeLayout = {
   info: wardrobeInfo,
   attribute: wardrobeAttribute,
   actions: wardrobeActions,
-  showline: { ...growthShowline, text: "佩戴只管外显，属性按生效档计算" },
   /** 「不佩戴」空卡（稿 .witem.none：圆徽「空」+ 隐藏说明；佩戴后名牌隐藏、属性仍按生效档） */
   noneCard: { stepText: "空", label: "不佩戴（隐藏名牌）" },
 };
@@ -448,7 +418,6 @@ export const soulWardrobeLayout: typeof titleWardrobeLayout = {
   },
   attribute: wardrobeAttribute,
   actions: { ...wardrobeActions, wear: { ...wardrobeActions.wear, hideText: "隐藏灵体" } },
-  showline: { ...growthShowline, text: "佩戴只管头顶灵体，属性按生效档计算" },
   noneCard: { stepText: "空", label: "不佩戴（隐藏灵体）" },
 };
 

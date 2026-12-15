@@ -456,7 +456,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "玄铁剑"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -673,7 +673,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "等级 20 · 战士"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -890,7 +890,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "×1"
   },
   {
     "__type__": "cc.TargetInfo",

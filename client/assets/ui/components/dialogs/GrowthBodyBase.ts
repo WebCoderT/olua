@@ -1,5 +1,4 @@
 import { _decorator, Component, Label, Node } from "cc";
-import ShowLine from "../common/ShowLine";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
@@ -8,7 +7,7 @@ const { ccclass, property } = _decorator;
 /**
  * 成长线弹窗 Body 的公共骨架（#1857 批 1）
  *
- * 五个成长窗（战魂 / 称号 / 军衔 / 转生 / 总览）共有的静态件槽位、提示行接线、
+ * 五个成长窗（战魂 / 称号 / 军衔 / 转生 / 总览）共有的静态件槽位、
  * 滚动区穿透拦截与默认字体补全全收在这里。改造前四个「升级类」Body 逐字复制
  * 同一段（约 86 行），改一处得改四遍；子类现在只留自己的 prefab 注入与专有槽位。
  *
@@ -57,45 +56,14 @@ export class GrowthBodyBase extends Component {
   /** 属性八行（每行 name/value/diff 三个 TextLabel 实例；行序与 configs 的 *AttributeLabels 一致） */
   @property({ type: [Node] })
   public attributeRows: Node[] = [];
-  /** 按钮下提示行（框 + 金勾槽位 + 文本） */
-  @property({ type: Node })
-  public showline: Node | null = null;
-  /**
-   * 提示行组件（`lib/ShowLine.prefab` 实例，#1689）
-   *
-   * 框 / 金勾 / 文字三件都在库件里：金勾由 `ShowLine.onLoad` 现画，文案由 `setText()` 写。
-   * 五个成长窗共用同一份，不再各抄一遍「槽位 + Graphics + Label」。
-   */
-  public get showlineView(): ShowLine | null {
-    return this.showline?.getComponent(ShowLine) ?? null;
-  }
-  /** `showline` 的 Label（文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get showlineText(): Label | null {
-    return this.showlineView?.label ?? null;
-  }
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
-    // 金勾由 `lib/ShowLine.prefab` 的 ShowLine.onLoad 现画（#1689：五个成长窗共用一份）
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** 公共槽位自检；子类在此之上追加自己的专有字段（#1857 批 1） */
   protected baseComplete(): boolean {
-    return !!(
-      this.scroll &&
-      this.content &&
-      this.stageSlot &&
-      this.infoSlot &&
-      this.attributeSlot &&
-      // 提示行只是按钮下方的装饰：节点可以在 prefab 里删掉（Body.showline 为 null），
-      // 弹窗其余部分照样要能开。节点还在时必须挂得住 ShowLine，否则仍算坏 prefab。
-      (!this.showline || this.showlineView)
-    );
-  }
-
-  /** 写提示行文案（各窗文案在 layout.showline.text） */
-  public setShowline(text: string): void {
-    this.showlineView?.setText(text);
+    return !!(this.scroll && this.content && this.stageSlot && this.infoSlot && this.attributeSlot);
   }
 }

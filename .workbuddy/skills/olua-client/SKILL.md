@@ -447,7 +447,7 @@ close() {
 
 - **绝对禁令**：`client/assets/**/*.ts` 里不出现任何改变 UI 定义的代码 —— `setContentSize` / `setPosition` / `setScale` / `setAnchor` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =`（状态压暗也算）/ `fillColor` / `Graphics.roundRect|rect|circle` / `new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)` / `instantiate` 非 prefab 模板的 UI 节点。改样式一律改 prefab 或生成器。
 - **TS 只做四件事**：写文本（`label.string`）、切状态（`node.active` / 组件的 `setSelected`、`setInteractable` 这类数据接口）、播动画/换帧、绑事件（`onTap` / `bindPointerAction`）。调用组件接口时传的是**业务数据**，不是几何/颜色。
-- **白名单仅限 prefab 绘制组件画自己**：`LIB_DRAWERS`（`Card` / `WardrobeCard` / `ToneButton` / `RatioBar` / `VectorPlate` / `ShowLine` / `DialogFrame` 等）在 `repaint()` 里按 prefab 序列化的 `@property` 绘制自身，不算「TS 改 UI」；但**不许在 `repaint()` 里写死颜色/字号常量**，所有值必须来自 prefab 的 `@property`。新增这类组件要先登记白名单并说明为什么不能烘成静态节点。
+- **白名单仅限 prefab 绘制组件画自己**：`LIB_DRAWERS`（`Card` / `WardrobeCard` / `ToneButton` / `RatioBar` / `VectorPlate` / `DialogFrame` 等）在 `repaint()` 里按 prefab 序列化的 `@property` 绘制自身，不算「TS 改 UI」；但**不许在 `repaint()` 里写死颜色/字号常量**，所有值必须来自 prefab 的 `@property`。新增这类组件要先登记白名单并说明为什么不能烘成静态节点。
 - **素材适配也烘进 prefab**：帧图与原图尺寸不一致时用 `Sprite._sizeMode = SCALE_TO_FIT(3)`（或 prefab 内固定 scale），**不许**在动画回调里 `node.setScale(...)`。本机已踩过：战魂立绘曾靠 TS 等比缩放，现在改为 `addSpriteSlot({ sizeMode: 3 })`。
 - **状态样式靠 prefab 多套节点 + active 切换**，不是靠 TS 改 Label.color / UIOpacity。选中 / 已获得 / 未获得三态各烘一份，运行时只切 `active`。
 - **跨 prefab 拿组件**：宿主 `@property({type: Node}) xxxNode` + getter `get xxx() { return xxxNode.getComponent(Xxx) }`；`@property({type: 组件类})` 指不到实例内部组件。
@@ -467,6 +467,12 @@ close() {
   严禁 `Label.color` / `UIOpacity` / `setContentSize` 在 TS 里算状态。
 - **事件只绑一次**：开窗时给静态行绑 `TOUCH_END`，用 `WeakSet<Node>` 去重；`refresh()` 里绝不 `clearChildren(container)` 再重建。
 - **真·变长列表的静态首屏**：运行时按数据重建的列表允许 `clearChildren` 后重建，但 prefab 里必须留一枚可见样例（`*_static_*`）；如果容器运行时**不清空**（商城卡片/页签、区服行、仓库格、自动回收/用药、世界地图、角色展示、队伍小结），开窗时调 `utils/node/NodeTree.hideStaticPreview(container)` 把样例 `active=false`，避免样例与真实内容叠两份。样例名字统一含 `_static_`，由 `tools/gen-static-previews.cjs` 烘入、`tools/test-static-previews.cjs` 守点。
+- **样板行/固定展示位的文本位不许留空串（#2180）**：打开 prefab 看不到「这一行长什么样」同样是缺陷。
+  `name/level/meta/info_*` 这类固定信息位、聊天/榜单/列表的样板行、引导/地图的展示位，prefab 里要烘示例文本，
+  运行时照旧 `Label.string` 覆盖。**样例值必须跟运行出口同口径**（`roleLevelText` / 文案模板 / 同族已烘样例）——
+  贵族 `noble_tier_value` 曾因运行时写「贵族1级」而 prefab 写「0」被要求统一，先对口径再填。
+  批量填充走 `tools/migrate-empty-label-samples.cjs`（映射表 SPECS + 按 `节点._prefab → PrefabInfo → PrefabInstance.propertyOverrides` 链路定位节点名，
+  因为嵌套 TextLabel 实例的 `targetInfo.localID` 全都相同，按数组顺序猜会填错）；守点 `tools/test-empty-label-samples.cjs`。
 - **删掉运行时装饰件时要斩草除根**：删 prefab 槽位 + `@property` + 契约项 + `makeBadge()` + 布局配置 + 文案 key + 单测断言，
   不能只删节点留一堆死代码（贵族「贵」字框就是这么清的）。
 
@@ -519,7 +525,7 @@ close() {
   prefab 里**一个 `DialogFrame` 实例都不许有**。改了 `DialogFrame` 的外观不会影响任何弹窗 prefab ——
   因为它们根本不含外壳。**#1673 起页脚整体退役**（`DialogFoot.*` 在 #1669 已删，`Foot` 子树 /
   `foot*` 字段 / `footTexts` / `footTextWidth` 在 #1673 一并删掉）：要提示就写进 layout 的说明行
-  （`hint` / `showline` 那些），**别再层层加回一个页脚**。
+  （`hint` 那些），**别再层层加回一个页脚**。
 - **列表区只留静态视口，滚动框里放一枚行实例**（#1667 → #1689）：`ScrollView.content` 里要么空
   （行 prefab 还没建，登在 `client/tools/lib/prefab-content.cjs` 的 `CONTENT_SAMPLES` 或直接留空），
   要么**恰好一枚**行 prefab 实例 —— 运行时先 `destroyAllChildren` 再按数据重建。放第二枚就是第二份
@@ -651,7 +657,7 @@ close() {
 - **页脚已整体退役**（#1673 定稿，取代 #1669 的「并进外壳」）：底部那两行操作提示连节点带 1px 分隔线都不要。
   `DialogFrame` 只剩头部五件（拖拽柄 / 眉题 / 关闭键 / 标题 / 短金线），组件上不再有 `foot*` 字段与
   `setFootTexts()`；`createDialog` 回到 5 参，`openFrame` 只认 `name/title/eyebrow/size`。
-  **别再以「统一管理」为名加回来** —— 操作提示属于各窗自己的说明行（`hint` / `showline`），
+  **别再以「统一管理」为名加回来** —— 操作提示属于各窗自己的说明行（`hint`），
   外壳不该知道业务文案。守点是反向的：`DialogFrame.prefab` 不许有 `Foot*` 节点、`DialogFrame.ts`
   不许出现 `foot`、外壳实例上不许有孤儿 override、根下不许有实体 `*_foot`。
 - **滚动内容必须挂在 `content` 上，不是视口**（#1593 仓库）：`ScrollView` 只滚 `_content`，挂在视口上的
@@ -693,14 +699,14 @@ close() {
   `ButtonLabel`，只能 `tone.setText(...)`）；手拼路径是旧工厂（label 子件叫 `<按钮名>_label`）。
   两套子件名不一样，别用一个「按名字找子件」的 helper 混着用 —— 抽一个 `setXxxText(text)`
   在内部按 `prefabTone` 是否存在分流。
-- **没有组件载体的小装饰（矢量图标）→ 空槽位 + Body.onLoad 用原 helper 补画**（#1603 成长线三窗的
-  提示行金勾）：`drawVectorIcon` 也是 Graphics 现画，prefab 里既烘不进去、也没有对应组件。
-  做法是 prefab 留一个同尺寸的空节点（`soul_showline_check` 15×15），Body 从 layout 取尺寸/颜色
-  （`layout.showline.checkSize / checkColor`）在 `onLoad` 里画一遍 —— 运行时与旧工厂一字不差，
-  代价只是编辑器里看不见那枚小勾。#1689 起这类「勾 + 一行字」收成了 `lib/ShowLine.prefab`（金勾由
-  `ShowLine.onLoad` 现画，文字是内部 `TextLabel` 实例），成长线四窗直接挂实例，不再各自留空槽位。
+- **小装饰走 prefab 静态件，不在 TS 里补画**：`drawVectorIcon` 是 Graphics 现画，prefab 烘不进去，
+  所以这类「勾 + 一行字」的提示行连同载体组件在 #2181 整条线删除（`lib/ShowLine.prefab` /
+  `common/ShowLine.ts` / 各窗实例与 `Body.showline` / `layout.showline` 文案全部清掉）。
+  现在的口径：要给别人看的说明行就烘成 prefab 里的静态 `TextLabel`，运行时只写文本、不画几何；
+  **不许再以「统一管理」为名把这类装饰做成公共组件实例挂回各窗**。历史做法（`soul_showline_check`
+  空槽 + `Body.onLoad` 补画、或 `ShowLine.onLoad` 现画金勾）已作废，别照着旧记录加回来。
 - **同构多窗：一份生成器 + 一张差异表 + 每窗一份 Body / 契约**（#1603 战魂 / 称号 / 军衔）：
-  三窗的容器、消耗行、提示行、按钮几何全部同源（`growth.ts` 的私有常量），生成器只写一张 `KINDS`
+  三窗的容器、消耗行、按钮几何全部同源（`growth.ts` 的私有常量），生成器只写一张 `KINDS`
   （节点名前缀 / 中栏槽位 / 文案），几何常量 `GEOM` 共用。契约仍**每窗一份** `export const`
   （守点按导出名正则解析，别为了省行写成「工厂 + 赋值」）；Body 也每窗一份（静态 `prefab` 槽
   一个类只有一个，共用类就没法分别注入）。差异只在「中栏槽位」这类名字上时，守点要反证

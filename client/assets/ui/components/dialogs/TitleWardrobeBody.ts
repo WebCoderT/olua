@@ -23,7 +23,6 @@ export const titleWardrobeDialogPrefab = {
     actionDivider: "title_wardrobe_action_divider",
     wearButton: "title_wardrobe_wear_button",
     effectiveButton: "title_wardrobe_effective_button",
-    showline: "title_wardrobe_showline",
   },
 };
 

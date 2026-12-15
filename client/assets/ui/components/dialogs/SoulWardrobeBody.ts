@@ -23,7 +23,6 @@ export const soulWardrobeDialogPrefab = {
     actionDivider: "soul_wardrobe_action_divider",
     wearButton: "soul_wardrobe_wear_button",
     effectiveButton: "soul_wardrobe_effective_button",
-    showline: "soul_wardrobe_showline",
   },
 };
 

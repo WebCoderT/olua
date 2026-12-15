@@ -9377,7 +9377,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "9 折"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -10902,7 +10902,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "3000 元"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -11350,7 +11350,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "4135 元"
   },
   {
     "__type__": "cc.TargetInfo",

@@ -637,7 +637,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "欢迎来到沙城，祝你好运！"
   },
   {
     "__type__": "cc.TargetInfo",

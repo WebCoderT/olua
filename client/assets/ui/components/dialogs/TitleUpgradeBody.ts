@@ -41,8 +41,6 @@ export const titleUpgradeDialogPrefab = {
     costValue: "title_cost_value",
     balance: "title_balance",
     balanceValue: "title_balance_value",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
-    showline: "title_showline",
     /** 升级 / 晋升按钮 */
     upgradeButton: "title_upgrade_button",
   },

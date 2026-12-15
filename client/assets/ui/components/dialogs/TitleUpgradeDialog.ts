@@ -218,7 +218,6 @@ export default class TitleUpgradeDialog extends BaseDialog {
 
     // 按钮状态与消耗/余额
     const step = nextTitleUpgrade(role.title);
-    view.setShowline(layout.showline.text);
     view.upgradeButton?.setText(
       step.kind === "next" ? layout.upgradeButton.text : step.kind === "maxed" ? layout.upgradeButton.maxedText : layout.upgradeButton.lockedText,
     );

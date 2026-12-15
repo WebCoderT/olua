@@ -36,7 +36,6 @@ const BASE = [
   "Slot",
   "Badge",
   "Dot",
-  "ShowLine",
   "Card",
   // #2178：总览左栏卡片（佩戴 / 生效 / 圆点三态烘在 prefab，运行时只切 active）
   "WardrobeCard",

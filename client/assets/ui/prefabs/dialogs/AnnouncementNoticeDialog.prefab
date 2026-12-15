@@ -758,7 +758,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "版本更新公告"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1021,7 +1021,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "公告 · 12月15日 10:00"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1284,7 +1284,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "亲爱的玩家，全新版本已上线。"
   },
   {
     "__type__": "cc.TargetInfo",

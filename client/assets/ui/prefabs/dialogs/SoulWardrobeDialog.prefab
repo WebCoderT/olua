@@ -1593,7 +1593,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "战魂·壹阶"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -2566,7 +2566,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "战魂·壹阶"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -2774,7 +2774,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "战魂初醒，附体增援。"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -2995,7 +2995,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "当前战魂：壹阶 · 战魂·壹阶"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -9039,7 +9039,6 @@
         "__id__": 598
       }
     ],
-    "showline": null,
     "tabBarNode": {
       "__id__": 23
     },

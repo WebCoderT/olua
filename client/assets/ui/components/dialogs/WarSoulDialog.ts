@@ -228,7 +228,6 @@ export default class WarSoulDialog extends BaseDialog {
 
     // 按钮状态与消耗/余额
     const step = nextSoulUpgrade(role.soulOfWar);
-    view.setShowline(layout.showline.text);
     view.upgradeButton?.setText(
       step.kind === "next" ? layout.upgradeButton.text : step.kind === "maxed" ? layout.upgradeButton.maxedText : layout.upgradeButton.lockedText,
     );

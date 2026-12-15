@@ -678,7 +678,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "移动与探索"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -912,7 +912,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "点击地面移动，熟悉沙城的操作吧。"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1189,7 +1189,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "1/5"
   },
   {
     "__type__": "cc.TargetInfo",

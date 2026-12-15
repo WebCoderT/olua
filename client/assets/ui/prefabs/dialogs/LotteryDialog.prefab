@@ -2163,7 +2163,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "1/3页 · 共24件"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -2540,7 +2540,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "今日已抽 3 次"
   },
   {
     "__type__": "cc.TargetInfo",

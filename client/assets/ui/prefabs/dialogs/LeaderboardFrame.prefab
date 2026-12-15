@@ -568,7 +568,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "战力榜 · 你的排名 128"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -747,7 +747,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "名次"
   },
   {
     "__type__": "cc.TargetInfo",

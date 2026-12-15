@@ -231,13 +231,6 @@ function buildDialog(kind) {
     label.cost, "绑定元宝",
   );
 
-  // 提示行（ShowLine 实例；rank 用户曾手工删，重烘恢复但运行时保持可选）
-  b.instance(root, {
-    rel: "ui/prefabs/lib/ShowLine.prefab",
-    name: `${prefix}_showline`,
-    overrides: [{ node: "ShowLine", path: ["_lpos"], value: { __type__: "cc.Vec3", x: 0, y: -150, z: 0 } }],
-  });
-
   // 升级按钮（PrimaryButton 实例）
   const button = b.toneButton(`${prefix}_upgrade_button`, root, {
     x: 0, y: -203, w: 220, h: 36, fontSize: T.fontSize.f16, text: label.button,
@@ -259,19 +252,17 @@ function buildDialog(kind) {
     infoCurrentNode: ref(info.current),
     attributeTitleNode: ref(attribute.title),
     attributeRows: attribute.rows.map((r) => ref(r.row)),
-    showline: null, // ShowLine 实例占位
     costValueNode: ref(kv.costValue),
     balanceValueNode: ref(kv.balanceValue),
     upgradeButtonNode: ref(button.node),
   };
-  // center / showline 是实例占位节点，按名字在 objs 里找
+  // center 是实例占位节点，按名字在 objs 里找
   const findInstance = (n) => {
     const idx = b.objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._name === n);
     if (idx < 1) throw new Error(`${name}: 找不到实例占位节点 ${n}`);
     return idx;
   };
   props.center = ref(findInstance(`${prefix}_center`));
-  props.showline = ref(findInstance(`${prefix}_showline`));
 
   if (rank) {
     props.badgeGlyphNode = ref(stage.glyph);

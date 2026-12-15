@@ -21,7 +21,7 @@ const { ccclass, property } = _decorator;
  * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。（#1889 自 configs/layout/dialogs/growth.ts 迁入）
  * 左侧卡片、中栏展示物、右栏属性行都是数据驱动的（升级链 / 角色快照），不在契约里。
  *
- * 三窗同源（growthCardList / growthCenter / growthCost / growthShowline 一处改三窗同变），契约结构也一致，
+ * 三窗同源（growthCardList / growthCenter / growthCost 一处改三窗同变），契约结构也一致，
  * 只有节点名前缀与中栏槽位不同（军衔是徽记 `rank_badge_slot`）。
  */
 export const rankUpgradeDialogPrefab = {
@@ -45,8 +45,6 @@ export const rankUpgradeDialogPrefab = {
     costValue: "rank_cost_value",
     balance: "rank_balance",
     balanceValue: "rank_balance_value",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本；可选装饰，节点删掉后 Body.showline = null 不拦开窗） */
-    showline: "rank_showline",
     /** 升级 / 晋升按钮 */
     upgradeButton: "rank_upgrade_button",
   },

@@ -151,21 +151,21 @@ function buildList(b, root, prefix, cardKind, withTabBar) {
 const KINDS = {
   title: {
     prefix: "title_wardrobe", name: "TitleWardrobeDialog", title: "称号总览",
-    bodyMeta: "ui/components/dialogs/TitleWardrobeBody.ts.meta", tabBar: true, showline: "佩戴只管外显，属性按生效档计算",
+    bodyMeta: "ui/components/dialogs/TitleWardrobeBody.ts.meta", tabBar: true,
     info: { name: [-11, -12], desc: [-11, -36], third: [-11, -89], size: [340, 24] },
     sprite: { name: "title_wardrobe_animation", size: [300, 110] },
     cardClass: "WardrobeCard", attrRows: ATTR_ROWS, buttons: true,
   },
   soul: {
     prefix: "soul_wardrobe", name: "SoulWardrobeDialog", title: "元神总览",
-    bodyMeta: "ui/components/dialogs/SoulWardrobeBody.ts.meta", tabBar: true, showline: "佩戴只管头顶灵体，属性按生效档计算",
+    bodyMeta: "ui/components/dialogs/SoulWardrobeBody.ts.meta", tabBar: true,
     info: { name: [-11, -74], desc: [-11, -98], third: [-11, -151], size: [340, 24] },
     sprite: { name: "soul_wardrobe_animation", size: [300, 224], sizeMode: 3 },
     cardClass: "WardrobeCard", attrRows: ATTR_ROWS, buttons: true,
   },
   rebirth: {
     prefix: "rebirth", name: "RebirthDialog", title: "转生",
-    bodyMeta: "ui/components/dialogs/RebirthBody.ts.meta", tabBar: false, showline: "转生后等级扣掉门槛重练，累计等级与已加点数不变",
+    bodyMeta: "ui/components/dialogs/RebirthBody.ts.meta", tabBar: false,
     info: {
       name: [-11, -38], desc: [-11, -63], third: [-11, -116], size: [340, 26],
       styles: {
@@ -232,17 +232,6 @@ function buildDialog(kind) {
     ],
   });
 
-  // 提示行
-  const showline = b.instance(root, {
-    rel: "ui/prefabs/lib/ShowLine.prefab",
-    name: `${p}_showline`,
-    overrides: [
-      { node: "ShowLine", path: ["_lpos"], value: { __type__: "cc.Vec3", x: 0, y: -150, z: 0 } },
-      // 稿 29 转生没有这枚提示框：保留实例供 isComplete，但静态隐藏（TS 不写 visible）
-      ...(kind === "rebirth" ? [{ node: "ShowLine", path: ["_active"], value: false }] : []),
-    ],
-  });
-
   // Body 组件引用
   const ref = (id) => ({ __id__: id });
   const findInstance = (n) => {
@@ -262,7 +251,6 @@ function buildDialog(kind) {
     infoCurrentNode: ref(info.current),
     attributeTitleNode: ref(attribute.title),
     attributeRows: attribute.rows.map((r) => ref(r)),
-    showline: ref(showline),
   };
 
   if (spec.buttons) {

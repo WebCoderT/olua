@@ -362,7 +362,6 @@ export class GrowthWardrobeDialog extends BaseDialog {
       view.effectiveButton.setInteractable(selectedOwned);
       view.effectiveButton.setText(this.selected > 0 && this.selected === effective ? this.config.layout.actions.effective.onText : this.config.layout.actions.effective.text);
     }
-    view.setShowline(this.config.layout.showline.text);
   }
 
   /** 中栏来源行文案（沿用原判据） */

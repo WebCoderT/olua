@@ -41,8 +41,6 @@ export const wardrobeOverviewDialogPrefab = {
     actionDivider: "wardrobe_action_divider",
     wearButton: "wardrobe_wear_button",
     effectiveButton: "wardrobe_effective_button",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
-    showline: "wardrobe_showline",
   },
 };
 

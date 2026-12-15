@@ -2141,7 +2141,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "第 1 阶"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -9657,7 +9657,6 @@
         "__id__": 600
       }
     ],
-    "showline": null,
     "costValueNode": {
       "__id__": 687
     },

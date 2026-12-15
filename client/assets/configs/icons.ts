@@ -18,8 +18,4 @@ export const icons = {
   headChevron: {
     paths: ["M6 9l6 6 6-6"],
   },
-  /** 成长线右栏提示行的对勾（稿 .showline 的内联 svg） */
-  growthCheck: {
-    paths: ["M5 12l5 5L20 7"],
-  },
 } satisfies Record<string, VectorIconShape>;

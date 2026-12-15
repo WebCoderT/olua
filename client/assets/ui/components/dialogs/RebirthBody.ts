@@ -44,8 +44,6 @@ export const rebirthDialogPrefab = {
     costValue: "rebirth_cost_value",
     balance: "rebirth_balance",
     balanceValue: "rebirth_balance_value",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
-    showline: "rebirth_showline",
     /** 转生按钮 */
     upgradeButton: "rebirth_button",
   },

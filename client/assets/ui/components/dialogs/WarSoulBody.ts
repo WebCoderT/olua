@@ -41,8 +41,6 @@ export const warSoulDialogPrefab = {
     costValue: "soul_cost_value",
     balance: "soul_balance",
     balanceValue: "soul_balance_value",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
-    showline: "soul_showline",
     /** 升级 / 晋升按钮 */
     upgradeButton: "soul_upgrade_button",
   },

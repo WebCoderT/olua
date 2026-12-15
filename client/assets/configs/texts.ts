@@ -467,8 +467,6 @@ export const uiTexts = {
   label_growth_cost_value: "{value} 绑定元宝",
   /** 无法续升（满级 / 断链）时的消耗值占位 */
   label_growth_cost_none: "—",
-  /** 军衔弹窗按钮下的提示行（{label} = 当前预览的军衔名，稿 .showline 的文案） */
-  hint_rank_show: "头顶将显示【{label}】红字，全服可见",
   /** 性别文案（校验提示用） */
   label_sex_boy: "男性",
   label_sex_girl: "女性",

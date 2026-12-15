@@ -833,7 +833,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "999999"
   },
   {
     "__type__": "cc.TargetInfo",

@@ -54,7 +54,7 @@ function checkRuntime() {
     );
     check(`${dialog}: 刷新写静态节点文本而非重建`, /view\.infoNameNode|view\.infoDescNode/.test(src) && /view\.attributeRows\.forEach/.test(src));
     check(`${dialog}: 不再 clearChildren(信息槽/属性槽)`, !/clearChildren\(this\.infoSlot\)/.test(src) && !/clearChildren\(this\.attributeSlot\)/.test(src));
-    check(`${dialog}: 静态件从 Body 读（不 getChildByName 槽位）`, /view\.content/.test(src) && new RegExp(`view\\.setShowline\\(`).test(src));
+    check(`${dialog}: 静态件从 Body 读（不 getChildByName 槽位）`, /view\.content/.test(src));
     check(`${dialog}: 只填选中目标属性，不再写 diff / 算增量`, !/getChildByName\(["']diff["']\)/.test(src) && !/formatSoulAttributeDiff/.test(src));
     check(`${dialog}: 属性标题走 texts 的「属性」`, /setText\(view\.attributeTitleNode, getText\(["']label_growth_attributes["']\)\)/.test(src));
   }

@@ -409,7 +409,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "烈火剑法"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -634,7 +634,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": ""
+    "value": "当前等级：1 / 3"
   },
   {
     "__type__": "cc.TargetInfo",

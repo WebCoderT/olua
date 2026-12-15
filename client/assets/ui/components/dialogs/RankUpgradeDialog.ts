@@ -206,8 +206,6 @@ export default class RankUpgradeDialog extends BaseDialog {
       if (name) name.string = spec.label;
       if (value) value.string = GameUiHelper.formatSoulAttributeValue(config.attributes[spec.key]);
     });
-    // 按钮下提示行（文案含当前预览的军衔名）
-    view.setShowline(getText("hint_rank_show", { label: config.label }));
     // 晋升按钮状态与消耗/余额
     const step = nextRankUpgrade(role.rank);
     view.upgradeButton?.setText(
