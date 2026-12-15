@@ -1,25 +1,22 @@
-import { _decorator, Color, Component, Label, Node, UITransform, Vec2 } from "cc";
-import { T } from "../../../configs/hudLayout";
-import GameUiHelper from "../../helpers/GameUiHelper";
+import { _decorator, Component, Label, Node, Sprite } from "cc";
 
-const { ccclass, property, executeInEditMode } = _decorator;
+const { ccclass, property } = _decorator;
 
 /**
- * 血球 / 蓝球的固定外观（#1813：两颗球是 BottomBar.prefab 里的嵌套实例）
+ * 血球 / 蓝球（#2201：球体外观全部烘进 RoleOrb.prefab）
  *
- * 一份 prefab `ui/prefabs/hud/RoleOrb.prefab` 两处用（血 = 朱红液面「生命」/ 蓝 = frost 液面「法力」），
- * 差别只有 **液面两端色** 与 **小标题文案**，都在调用处给。
- * 结构：根（本组件）+ 球槽 `OrbSlot` + 数值文字 `OrbValue` + 球下小标题 `OrbCaption`。
+ * 一份 prefab 两处用（血 = 生命 / 蓝 = 法力，小标题区分）：`OrbSlot` 下静态摆好两张图 ——
+ *   OrbFrame  Sprite(hp_mp_frame)             空球 / 底框
+ *   OrbFill   Sprite(hp_mp, FILLED/VERTICAL)  液面，自下而上按 fillRange 显示
+ * 本组件**只写数据**：数值文本 + 液面比例；不创建节点、不设尺寸 / 颜色、不画 Graphics。
  *
- * 为什么球体是代码画的：球 = 金环 + 球腔 + 三层柔光 + 圆形遮罩里的竖向渐变液面，全是 Graphics 几何
- * （Graphics 绘制指令不进 prefab，#1572），与矢量图标同一口径 —— prefab 给同尺寸空槽位，
- * `onLoad` 用原工厂 `createRoundOrb` 补画（`executeInEditMode`：编辑器里也看得见）。
- * 球直径取自 prefab 里的 `OrbSlot` 尺寸；文字位置 / 字号 / 小标题字距都在 prefab。
+ * 旧实现 onLoad 里 createRoundOrb 现画金环 + 球腔 + 柔光 + 圆形遮罩渐变液面（Graphics
+ * 绘制指令不进 prefab），编辑器里球槽是空节点，也越过「TS 不得改 UI 样式绘制」的边界 ——
+ * 已整条删除，prefab 即所见即所得。
  */
 @ccclass("RoleOrbView")
-@executeInEditMode
 export default class RoleOrbView extends Component {
-  /** 球槽位（尺寸 = 球直径，球体画在它下面） */
+  /** 球槽位（两张图片挂在它下面；缺件判据之一） */
   @property(Node)
   public orb: Node | null = null;
   /** 球心数值文字（`120 / 120`） */
@@ -36,61 +33,37 @@ export default class RoleOrbView extends Component {
   public get caption(): Label | null {
     return this.captionNode?.getComponent(Label) ?? null;
   }
-  /** 液面亮端（血 = hpHi / 法力 = mpHi） */
-  @property(Color)
-  public fillTop: Color = T.hpHi.clone();
-  /** 液面深端（血 = ember1 / 法力 = frostDeep） */
-  @property(Color)
-  public fillBottom: Color = T.ember[1].clone();
+  /** 液面图片（RoleOrb.prefab 的 OrbFill，Sprite.Type.FILLED / FillType.VERTICAL） */
+  @property({ type: Sprite })
+  public fillSprite: Sprite | null = null;
 
-  /** 液面重画入口（球没画出来时是 null） */
-  private setProgress: ((p: number) => void) | null = null;
   /**
-   * 最近一次的液面高度（缺省满格）
+   * 最近一次的液面比例（缺省满格）
    *
-   * 门面在构造函数里就会 `setValues` 一次，那时节点还没进场景、`onLoad` 还没跑、球也还没画出来
-   * —— 如果只把进度喂给 `setProgress`，这一帧会丢（球停在满格直到下次掉血）。先记下来，画完补上。
+   * 门面在构造函数里就会 `setValues` 一次，那时节点还没进场景、`onLoad` 还没跑、
+   * 图片可能还没绑定 —— 先记下来，加载完补写，否则这一帧会丢（球停在满格直到下次掉血）。
    */
   private pendingRate = 1;
 
   protected onLoad() {
-    this.paint();
+    if (this.fillSprite) this.fillSprite.fillRange = this.pendingRate;
   }
 
   /** 缺件判据：任一零件没绑就退回旧路径（不许半残 prefab 打开后缺件） */
   public isComplete(): boolean {
-    return Boolean(this.orb && this.valueLabel && this.caption);
+    return Boolean(this.orb && this.valueLabel && this.caption && this.fillSprite);
   }
 
-  /**
-   * 液面两端色（挂载前给；血/蓝共用一份 prefab，颜色不能烘死在里面）
-   *
-   * 必须在节点进场景（onLoad 画球）之前调用 —— 画完再改这里不会重画。
-   */
-  public setColors(fillTop: Color, fillBottom: Color): void {
-    this.fillTop = fillTop.clone();
-    this.fillBottom = fillBottom.clone();
-  }
-
-  /** 球下小标题文案（生命 / 法力） */
+  /** 球下小标题文案（生命 / 法力；文案是数据，不走样式） */
   public setCaption(text: string): void {
     if (this.caption) this.caption.string = text;
   }
 
-  /** 数据变更后刷新数值文字与液面高度 */
+  /** 数据变更后刷新数值文字与液面高度（只写数据，不碰几何 / 颜色 / 节点） */
   public setValues(text: string, rate: number): void {
     if (this.valueLabel) this.valueLabel.string = text;
-    this.pendingRate = rate;
-    this.setProgress?.(rate);
-  }
-
-  /** 按槽位尺寸画球（环 / 球腔 / 柔光 / 遮罩液面 / 内圈黑边都由 createRoundOrb 现画） */
-  private paint(): void {
-    if (this.setProgress || !this.orb) return;
-    const contentSize = this.orb.getComponent(UITransform)?.contentSize;
-    if (!contentSize || contentSize.width <= 0) return;
-    const orb = GameUiHelper.createRoundOrb(this.pendingRate, new Vec2(), contentSize, this.fillTop, this.fillBottom);
-    this.orb.addChild(orb.node);
-    this.setProgress = orb.setProgress;
+    const progress = Math.max(0, Math.min(1, rate));
+    this.pendingRate = progress;
+    if (this.fillSprite) this.fillSprite.fillRange = progress;
   }
 }

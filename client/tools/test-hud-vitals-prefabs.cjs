@@ -4,11 +4,12 @@
  *
  * A. 两份 prefab 的结构：根排第一 / data 与 PrefabInfo.root 指向真实根 / 每条 Info 恰好一个宿主 /
  *    无 dangling / 契约节点在位 / 组件 @property 全绑且类型正确
- * B. 槽位口径：经验条槽 / 球槽只有 UITransform（矢量条与球是 Graphics 现画，prefab 里不该有 Graphics）
+ * B. 槽位口径：经验条槽只有 UITransform（矢量条是 Graphics 现画）；球槽静态挂两张 Sprite 图片
+ *    （#2201：hp_mp_frame 底框 + hp_mp 液面烘进 prefab，prefab 里不该有 Graphics）
  * C. 接线：Game 两个 @property + start 两处注入 + import；Game.scene 两个 uuid == prefab meta
  * D. 门面：经验条 / 血蓝球由 BottomBar 按 prefab 实例装配（薄适配层已并入 BottomBar），
- *    缺件只 console.warn；血蓝共用一份 prefab 且液面色必须在节点进场景（onLoad 画球）**之前**
- *    给 —— 否则蓝球会画成血球的色
+ *    缺件只 console.warn；血蓝共用一份 prefab，外观（图片 / 配色 / 几何）全归 prefab，
+ *    TS 只写数值与液面比例数据，门面不再传绘制色
  *
  * 说明：**不锁**精确像素与配色值（外观归 prefab），只锁结构与绑定。
  *
@@ -126,7 +127,10 @@ try {
   const orbCaption = orb.byName("OrbCaption");
   check("RoleOrb：球槽 / 数值 / 小标题三件都在", Boolean(orbSlot && orbValue && orbCaption));
   check("RoleOrb：根 90×90（与 hpOrb / mpOrb 配置一致）", orb.sizeOf(orb.root)?.width === 90 && orb.sizeOf(orb.root)?.height === 90);
-  check("RoleOrb：球槽只有 UITransform（球体是 Graphics 现画）", Boolean(orb.compOf(orbSlot, "cc.UITransform")) && !orb.compOf(orbSlot, "cc.Graphics"));
+  const orbFrame = orb.byName("OrbFrame");
+  const orbFill = orb.byName("OrbFill");
+  check("RoleOrb：球槽静态挂 OrbFrame / OrbFill 两张图片（不再运行时画球）",
+    Boolean(orbFrame && orbFill && orb.compOf(orbFrame, "cc.Sprite") && orb.compOf(orbFill, "cc.Sprite")) && !orb.compOf(orbSlot, "cc.Graphics"));
   check("RoleOrb：球槽 90×90（直径取自 prefab）", orb.sizeOf(orbSlot)?.width === 90 && orb.sizeOf(orbSlot)?.height === 90);
   // 数值压在液面上：没有 2px 深色描边会糊成一片（口径同 createHpText）
   check("RoleOrb：数值文字带 2px 描边", orb.compOf(orbValue, "cc.Label")?._enableOutline === true && orb.compOf(orbValue, "cc.Label")?._outlineWidth === 2);
@@ -138,7 +142,7 @@ try {
     const target = orb.objs[orbView?.[key]?.__id__];
     check(`RoleOrb：@property ${key} 已绑且类型正确`, Boolean(target) && target.__type__ === type, key);
   }
-  check("RoleOrb：液面两端色是 @property（血蓝共用一份 prefab，色不能烘死）", orbView?.fillTop?.__type__ === "cc.Color" && orbView?.fillBottom?.__type__ === "cc.Color");
+  check("RoleOrb：液面图片 @property 绑定到 Sprite（TS 只写 fillRange）", orb.objs[orbView?.fillSprite?.__id__]?.__type__ === "cc.Sprite");
 
   //#endregion
 
@@ -157,13 +161,17 @@ try {
   check("RoleExpBar：刷新分流到视图组件（进度现算）", /this\.expBar\?\.setValues\(role\.level, getCurrentLevelExpRate\(role\.level, role\.exp\)\)/.test(barSource));
   check("RoleExpBarView：静态注入口已删", !/static setPrefab/.test(expViewSource));
 
-  check("血球：外观取自传入的 prefab 实例节点并给血球液面色", /node\.getComponent\(RoleOrbView\)/.test(barSource) && /bindOrb\(view\.hpOrb!, T\.hpHi, T\.ember\[1\]/.test(barSource));
-  check("蓝球：外观取自传入的 prefab 实例节点并给蓝球液面色", /bindOrb\(view\.mpOrb!, T\.mpHi, T\.frostDeep/.test(barSource));
+  check("血球：外观取自 prefab 实例节点，门面不再传绘制色", /node\.getComponent\(RoleOrbView\)/.test(barSource) && /bindOrb\(view\.hpOrb!, "role_orb_hp_caption"/.test(barSource));
+  check("蓝球：外观取自 prefab 实例节点，门面不再传绘制色", /bindOrb\(view\.mpOrb!, "role_orb_mp_caption"/.test(barSource));
   check("血球：小标题「生命」在构造期给（画球前，文案走 texts）", /"role_orb_hp_caption"/.test(barSource) && /view\.setCaption\(getText\(captionKey\)\)/.test(barSource));
   check("蓝球：小标题「法力」在构造期给（画球前，文案走 texts）", /"role_orb_mp_caption"/.test(barSource) && /view\.setCaption\(getText\(captionKey\)\)/.test(barSource));
   check("血球 / 蓝球：不再走 mount 挂载", !/mountRoleOrb/.test(barSource) && !/mountRoleOrb/.test(orbViewSource));
   check("RoleOrbView：静态注入口已删", !/static setPrefab/.test(orbViewSource));
-  check("RoleOrbView：构造期进度不丢（pendingRate 记下再补）", /this\.pendingRate = rate/.test(orbViewSource));
+  check("RoleOrbView：构造期进度不丢（pendingRate 记下再补）", /this\.pendingRate = progress/.test(orbViewSource));
+  const orbViewCode = orbViewSource.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  check("RoleOrbView：球体外观不再由 TS 绘制（无 createRoundOrb / addChild / Graphics）", !/createRoundOrb|addChild|Graphics/.test(orbViewCode));
+  check("RoleOrbView：进度只写 Sprite.fillRange（数据接口）", /fillSprite\.fillRange\s*=/.test(orbViewSource));
+  check("role-parts：createRoundOrb 运行时画球入口已删", !/export function createRoundOrb/.test(read("assets/ui/helpers/parts/role-parts.ts")));
   check("RoleExpBarView：构造期进度不丢（pendingRate 记下再补）", /this\.pendingRate = rate/.test(expViewSource));
 
   //#endregion

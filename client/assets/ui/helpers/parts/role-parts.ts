@@ -6,7 +6,7 @@
  */
 
 
-import { Animation, Button, Color, Graphics, instantiate, isValid, Label, Mask, Node, ProgressBar, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
+import { Animation, Button, Color, Graphics, instantiate, isValid, Label, Node, ProgressBar, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import VectorBarBridge from "../../components/common/VectorBarBridge";
@@ -42,35 +42,6 @@ import GlassPanel from "../../components/common/GlassPanel";
 const ROLE_PREVIEW_EFFECT_SUFFIX = "_select_effect";
 
 const ROLE_PREVIEW_SHOW_SUFFIX = "_show_animation";
-
-/**
- * 球体皮肤（原 configs/layout/hud.bottomBarLayout.orb，#1859 内联）：
- * 稿 `.orb` 四层结构的绘制参数 —— Graphics 没有径向渐变，球腔用「深底 + 几层偏心柔光圆」
- * 近似（圆心抬 sheenCenterY，最大半径恰好落在金环内沿，不溢出球外）。
- * 这些是 Graphics 绘制指令（不进 prefab，#1572），唯一去处就是代码；球的尺寸 / 液面颜色
- * 仍以 RoleOrb.prefab 的槽位与 @property 为准。
- */
-const ORB_SKIN = {
-  /** 外环宽（稿 border 2px） */
-  rim: T.border.widthStrong,
-  /** 柔光圆心抬高（px，稿 radial 圆心在 50% 34%） */
-  sheenCenterY: 6,
-  /** 柔光层：scale 是相对「环内半径 − 抬高量」的比例 */
-  sheen: [
-    { scale: 1, color: T.surface[2], alpha: 255 },
-    { scale: 0.62, color: T.surface[3], alpha: 190 },
-    { scale: 0.3, color: T.surface[4], alpha: 130 },
-  ],
-  /** 液面内缩（稿 `.orb-fill{inset:5px}`） */
-  liquidInset: 5,
-  /** 液面上沿黑圈（稿 `.orb::after{inset:6px}`，2px 描边才渲染得出来） */
-  ringInset: 6,
-  ringWidth: 2,
-  /** 液面竖向渐变的切条数（同一个 Graphics，DrawCall 不变） */
-  gradientSteps: 16,
-  /** 渐变深端停靠位置（稿 70% 之后不再变暗） */
-  gradientStop: 0.7,
-};
 
 /**
  * 角色预览容器下的三个子节点名后缀（都由预览名派生）：
@@ -403,107 +374,6 @@ export function useRoleAnimation(name: string, node: Node, dirSrc: string, speed
 export function useMonsterAnimation(name: string, node: Node, dirSrc: string, speedRate: SpeedRate) {
     return AnimationHelper.useMonsterAnimation(name, node, dirSrc, speedRate);
   }
-
-  /**
-   * 创建圆形血量/魔法值显示零件（矢量球，见 createRoundOrb）
-   */
-  /**
-   * 矢量圆形球（逐值对齐 design/olua-ui 的 `.orb`）：血球 / 魔法球不再用贴图
-   *
-   * 稿的球体是四层叠出来的，这里用同一个 Graphics 顺序画：
-   *   1. 2px 古铜金外环（`border: 2px solid gold-2`）—— 先填金、再内缩 2px 填球腔
-   *      （1px Stroke 在实机整条不渲染，见 drawGlassPlate 的引擎坑注释）
-   *   2. 球腔：`radial-gradient(circle at 50% 34%, #2A1D12, #0C0805 72%)` —— Graphics 没有径向渐变，
-   *      用「深底 + 偏上三层柔光圆」近似（圆心抬 6px，最大半径恰好落在环内，不溢出）
-   *   3. 液面：内缩 5px 的圆形遮罩 + **竖向渐变**（亮端在上、深端在下，稿 `.orb--hp .orb-fill i`）
-   *   4. 液面上沿 1px 黑圈（稿 `.orb::after{inset:6px}`，画在液面之上）
-   *
-   * @param progress 初始进度（0~1）
-   * @param position 位置
-   * @param size 球尺寸（宽高相等）
-   * @param fillTop 液面亮端（血 = hpHi / 法力 = mpHi）
-   * @param fillBottom 液面深端（血 = ember1 / 法力 = frostDeep）
-   * @returns 球节点与进度刷新（节点含球体与液面，数值文字由调用方另挂）
-   */
-export function createRoundOrb(
-    progress: number,
-    position: Vec2,
-    size: Size,
-    fillTop: Color,
-    fillBottom: Color,
-  ): { node: Node; setProgress: (p: number) => void } {
-    const skin = ORB_SKIN;
-    const radius = size.width / 2;
-    const node = UiHelper.createNode("orb", position, size);
-    const rim = skin.rim;
-    const base = node.addComponent(Graphics);
-    // 1) 外金环 + 球腔深底
-    base.fillColor = T.gold[2];
-    base.circle(0, 0, radius);
-    base.fill();
-    base.fillColor = T.surface[1];
-    base.circle(0, 0, radius - rim);
-    base.fill();
-    // 2) 球腔柔光（圆心上移，半径加起来不超过 rim 内沿，正好不外溢）
-    const cavity = radius - rim;
-    for (const layer of skin.sheen) {
-      const tint = layer.color.clone();
-      tint.a = layer.alpha;
-      base.fillColor = tint;
-      base.circle(0, skin.sheenCenterY, Math.round((cavity - skin.sheenCenterY) * layer.scale));
-      base.fill();
-    }
-    // 3) 液面：圆形遮罩（GRAPHICS_STENCIL）+ 底部对齐的竖向渐变条
-    //
-    // **顺序不能反**：Mask 的 stencil 图形取的是「节点上已有的 Graphics」（引擎 Mask._createGraphics
-    // 里 `getComponent(Graphics) ?? addComponent(Graphics)`）。所以必须先把 Graphics 挂上、再设 type，
-    // 否则设 type 时引擎会自建一个空白 Graphics 当 stencil，而我们的圆画在第二个 Graphics 上 ——
-    // 模板里什么都没有，液面矩形就整块露出来（2026-11-16 浏览器实测：血球/魔法球渲染成纯色方块）
-    const innerRadius = radius - skin.liquidInset;
-    const maskNode = UiHelper.createNode("orb_mask", new Vec2(), new Size(innerRadius * 2, innerRadius * 2));
-    const stencil = maskNode.addComponent(Graphics);
-    const mask = maskNode.addComponent(Mask);
-    mask.type = Mask.Type.GRAPHICS_STENCIL;
-    stencil.clear();
-    stencil.circle(0, 0, innerRadius);
-    stencil.fill();
-    node.addChild(maskNode);
-    const liquidNode = UiHelper.createNode("orb_liquid", new Vec2(0, -innerRadius), new Size(innerRadius * 2, innerRadius * 2));
-    const liquid = liquidNode.addComponent(Graphics);
-    maskNode.addChild(liquidNode);
-    // 渐变条数：横条越多越平滑（同一个 Graphics，DrawCall 不变）
-    const gradientSteps = skin.gradientSteps;
-    /** 液面颜色插值：t = 0 顶部（亮端）→ 1 底部（深端）；稿的深端停在 70% 处不再变暗 */
-    const colorAt = (t: number) => {
-      const k = Math.min(1, t / skin.gradientStop);
-      const mix = (a: number, b: number) => Math.round(a + (b - a) * k);
-      return new Color(mix(fillTop.r, fillBottom.r), mix(fillTop.g, fillBottom.g), mix(fillTop.b, fillBottom.b), 255);
-    };
-    const drawLiquid = (p: number) => {
-      liquid.clear();
-      if (p <= 0) return;
-      const height = Math.max(innerRadius * 2 * p, 1);
-      const strip = height / gradientSteps;
-      for (let i = 0; i < gradientSteps; i++) {
-        // node 坐标 y 向上：i = 0 是**最下面**那条 → 颜色取「离顶部最远」
-        liquid.fillColor = colorAt(1 - (i + 0.5) / gradientSteps);
-        liquid.rect(-innerRadius, i * strip, innerRadius * 2, strip + 0.5);
-        liquid.fill();
-      }
-    };
-    drawLiquid(progress);
-    // 4) 液面上沿的黑圈（稿 .orb::after：inset 6px、1px 黑）——2px 描边才渲染得出来
-    //    （同一节点不能挂两个 Graphics，单独开一个子节点，排在液面之后即压在液面上）
-    const ringNode = UiHelper.createNode("orb_ring", new Vec2(), size);
-    const ring = ringNode.addComponent(Graphics);
-    ring.lineWidth = skin.ringWidth;
-    ring.strokeColor = T.surface.scrim;
-    ring.circle(0, 0, radius - skin.ringInset);
-    ring.stroke();
-    node.addChild(ringNode);
-    return { node, setProgress: drawLiquid };
-  }
-
 
 
   /** 创建主角衣服展示节点 */

@@ -1,9 +1,8 @@
-import { Color, Node, Prefab } from "cc";
+import { Node, Prefab } from "cc";
 import { Role } from "../../../entities/Role";
 import { SkillId } from "../../../types/skill";
 import { ShortcutKeys } from "../../../types/role";
 import { getCurrentLevelExpRate } from "../../../configs/game-config";
-import { T } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import GameUiHelper, { BottomNavButtonConfig } from "../../helpers/GameUiHelper";
 import { bottomNavItems } from "../../../configs/bottomNav";
@@ -140,8 +139,8 @@ export default class BottomBar extends Node {
       new BottomNavButton(view.settingsButton, settingsItem);
     }
     this.expBar = this.bindExpBar(view.expBar!);
-    this.hpOrb = this.bindOrb(view.hpOrb!, T.hpHi, T.ember[1], "role_orb_hp_caption", "[bottom-bar] 血球");
-    this.mpOrb = this.bindOrb(view.mpOrb!, T.mpHi, T.frostDeep, "role_orb_mp_caption", "[bottom-bar] 蓝球");
+    this.hpOrb = this.bindOrb(view.hpOrb!, "role_orb_hp_caption", "[bottom-bar] 血球");
+    this.mpOrb = this.bindOrb(view.mpOrb!, "role_orb_mp_caption", "[bottom-bar] 蓝球");
     this.shortcutKeyBar = new ShortcutKeyBar(view.shortcutSlots, role);
     this.shortcutAnchor = view.shortcutBar;
     // 自动挂机开关（图标随挂机状态切换，状态由 AutoBattle 回调同步；清理自挂 NODE_DESTROYED）
@@ -206,14 +205,13 @@ export default class BottomBar extends Node {
   }
 
   /**
-   * 血球 / 蓝球：同一份 RoleOrb.prefab 两处用，差别只有液面两端色与小标题
+   * 血球 / 蓝球：同一份 RoleOrb.prefab 两处用，球体两张图已烘进 prefab（#2201）
    *
-   * 颜色必须在节点进场景（onLoad 画球）之前给 —— 画完再改不会重画（#1632 批 2 的挂载前赋值口径）。
+   * 这里只把小标题文案交给视图（文案是数据）；液面颜色 / 几何全归 prefab，门面不再碰。
    */
-  private bindOrb(node: Node, fillTop: Color, fillBottom: Color, captionKey: string, warnName: string): RoleOrbView | null {
+  private bindOrb(node: Node, captionKey: string, warnName: string): RoleOrbView | null {
     const view = node.getComponent(RoleOrbView);
     if (view && view.isComplete()) {
-      view.setColors(fillTop, fillBottom);
       view.setCaption(getText(captionKey));
       return view;
     }
