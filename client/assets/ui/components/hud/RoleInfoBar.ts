@@ -161,13 +161,17 @@ export default class RoleInfoBar extends Node {
   }
 
   /**
-   * 贵族档名（#1837 稿）：只给 prefab 传数据，不碰任何样式。
-   * 有档位写档名（`nobles` 配置的 label，如「贵族1」），无档位显「0」（prefab 默认值，弱化色）
+   * 贵族档位数字（设计稿 04-hud：第三行「贵族 <b>0</b>」）：只给 prefab 传数据，不碰任何样式。
+   * 左侧静态标已写「贵族」，这里只写档位 id 的数字（1/2/…），不写完整档名 label ——
+   * 否则会显示成「贵族贵族1级」，且 prefab 静态预览的「0」与运行时值格式不一致。
+   * 无档位显「0」（prefab 默认值，弱化色）。
    */
   private updateNobleInfo(role: Role): void {
     if (!this.isSelf) return;
     const progress = nobleProgress(role.rechargeTotal);
-    if (this.nobleTierValueLabel) this.nobleTierValueLabel.string = progress.current ? progress.current.label : "0";
+    if (this.nobleTierValueLabel) {
+      this.nobleTierValueLabel.string = progress.current ? String(progress.current.id) : "0";
+    }
   }
 
   /** 职业/性别头像：spriteFrame 从 resources 动态加载（素材随包走，不固化进 prefab） */

@@ -208,14 +208,14 @@ try {
   near(p.ratio, 1, "空表：ratio = 1（由文案区分「贵族暂未开放」，不是一条假满条）");
   checkEqual(p.current, null, "空表：当前档 null");
 
-  console.log("— 五、HUD 贵族行（#1837 稿：纯文字「贵族 + 档名」，徽记圆已删）—");
+  console.log("— 五、HUD 贵族行（设计稿 04-hud：纯文字「贵族 + 档位数字」，徽记圆已删）—");
   check(!fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/panel/NobleInfoPanel.ts")), "代码手拼的 NobleInfoPanel 已删除");
   check(!fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/hud/NobleHudBadge.ts")), "代码手拼的 NobleHudBadge 已删除");
   const body = read("assets/ui/components/dialogs/RoleInfoBody.ts");
   check(!/noble/.test(body), "角色信息弹窗不再有贵族区（新稿没有，入口走 NPC）");
   const hud = read("assets/ui/components/hud/RoleInfoBar.ts");
   check(/bindPointerAction\(this\.nobleTierNode/.test(hud) && /new RoleInfoDialog\(\)\.open\(\)/.test(hud), "点贵族行开角色信息弹窗（原徽记入口职责接管）");
-  check(/progress\.current \? progress\.current\.label : "0"/.test(hud), "有档位写档名、无档位显「0」");
+  check(/progress\.current \? String\(progress\.current\.id\) : "0"/.test(hud), "有档位写档位数字、无档位显「0」（与 prefab 静态预览同口径）");
   check(/updateNobleInfo\(role\)/.test(hud), "updateRole 时刷贵族行");
   const hudNoble = hud.slice(hud.indexOf("private updateNobleInfo"), hud.indexOf("private applyAvatar"));
   check(!/setContentSize|setPosition|UiHelper\.create|addComponent\(/.test(hudNoble), "HUD 贵族段零手拼 / 零样式修改");

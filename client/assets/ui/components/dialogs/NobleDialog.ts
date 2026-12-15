@@ -1,4 +1,4 @@
-import { instantiate, isValid, Label, Node, Size, Sprite, SpriteFrame, Vec2 } from "cc";
+import { instantiate, isValid, Label, Node, Sprite, SpriteFrame, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import RoleUIManager from "../../core/RoleUIManager";

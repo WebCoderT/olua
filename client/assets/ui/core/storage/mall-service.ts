@@ -6,6 +6,7 @@ import { getMallPrice } from "../../../configs/game-config";
 import { withRevision } from "./with-revision";
 import RoleCache from "./role-cache";
 import { getGoodDisplayName } from "./shared";
+import RoleUIManager from "../RoleUIManager";
 import { updateRoleUi } from "./ui-bridge";
 
 /**
@@ -52,13 +53,17 @@ export default class MallService {
     const data = result.data as Record<string, unknown>;
     role.bindGold = Number(data.bindGold ?? role.bindGold);
     // 服务端已把物品放进背包网格：以服务端那份为准整体替换（格子只存 key + 数量，无引用关系）
-    if (Array.isArray(data.bag)) role.bag = data.bag as typeof role.bag;
+    // 买时装时回执不带 bag，只改拥有清单 —— 那种情况不刷背包，免得白跑一轮自动回收扫描
+    const bagChanged = Array.isArray(data.bag);
+    if (bagChanged) role.bag = data.bag as typeof role.bag;
     // #2088：买的是时装时服务端写的是拥有清单（fashionsOwned）而不是背包 —— 同样照服务端那份整体替换，
     // 否则玩家买完回时装弹窗看不到新买的这件（清单是服务端独占字段，本地造不出来）
     if (Array.isArray(data.fashionsOwned)) role.fashionsOwned = data.fashionsOwned as typeof role.fashionsOwned;
     // revision 已由 withRevision 壳对齐
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
+    // 与抽奖 / 背包操作同一收尾：updateRoleUi 不刷背包弹窗，开着时少这一拍就得关掉重开才看见新买的东西
+    if (bagChanged) RoleUIManager.refreshBag();
     GameUiHelper.createTip("mall_buy_success_tip", { name: getGoodDisplayName(good), price: result.consumed });
     // 回执里带着买完之后的「今日已购 / 已售 / 库存」：调用方就地更新卡片，不用再拉一次 mall-limits
     return {

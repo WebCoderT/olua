@@ -8,6 +8,7 @@ import { getGoodDisplayName } from "../../core/storage/shared";
 import LotteryService from "../../core/storage/lottery-service";
 import RoleCache from "../../core/storage/role-cache";
 import { updateRoleUi } from "../../core/storage/ui-bridge";
+import RoleUIManager from "../../core/RoleUIManager";
 import UiHelper from "../../helpers/UiHelper";
 import type { LotteryPoolView } from "../../utils/net/ApiModels";
 import BaseDialog from "./dialog-kit";
@@ -342,9 +343,16 @@ export default class LotteryDialog extends BaseDialog {
     if (!result) return;
     // 回执为准：余额 / 背包 / 修订号整体对齐（背包是服务端放好货的那份网格）
     role.bindGold = result.bindGold;
-    if (Array.isArray(result.bag)) role.bag = result.bag as typeof role.bag;
+    let bagChanged = false;
+    if (Array.isArray(result.bag)) {
+      role.bag = result.bag as typeof role.bag;
+      bagChanged = true;
+    }
+    // 落缓存 → 刷信息栏 → 刷背包：updateRoleUi 只刷信息栏 / 底栏 / 血条，
+    // 不刷背包弹窗；少了最后这一拍，开着的背包要关掉重开才看得见抽到的东西。
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
+    if (bagChanged) RoleUIManager.refreshBag();
     // 抽完的次数就地 +count（重开弹窗 / 下次 info 才会从服务端拿权威值）
     const pool = this.poolOf(this.activePoolId);
     if (pool) pool.drawnToday += count;
