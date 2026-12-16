@@ -107,6 +107,17 @@ try {
   check("render 不再 removeAllChildren 全动态建行", !/view\.content\.removeAllChildren\(\)/.test(detailDialog));
   check("运行时只切 active / 填 string，不 setPosition 摆静态行", /resetStatic\(\)/.test(detailDialog) && /row\.active = true/.test(detailDialog));
   check("静态框架生成器登记", require("fs").existsSync("client/tools/gen-skill-detail-static.cjs"));
+
+  // 2026-12-17 #2155：字段值位烘占位符 + 动态行复用 prefab 模板（编辑器改模板即生效）
+  const addFieldTo = methodBody(detailDialog, "private addFieldTo(");
+  const resetStatic = methodBody(detailDialog, "private resetStatic()");
+  check("值位烘了可视化占位符（编辑器可见，运行时会被快照重写）", (detailPrefab.match(/"value": "示例值"/g) ?? []).length >= 20);
+  check("三个动态容器各有 sd_tpl 模板行", ["cooldown", "mp", "damage"].every((k) => detailPrefab.includes(`sd_dyn_${k}`)) && (detailPrefab.match(/"_name": "sd_tpl"/g) ?? []).length === 3);
+  check("模板行有 field_label / field_value 两个文本子件", detailPrefab.includes('"field_label"') && detailPrefab.includes('"field_value"'));
+  check("addFieldTo 走 instantiate(sd_tpl) 复用模板，不再 createNode 拼行", /instantiate\(tpl\)/.test(addFieldTo) && /getChildByName\("sd_tpl"\)/.test(addFieldTo) && !/createNode\(/.test(addFieldTo));
+  check("addFieldTo 只换两个 Label 的 string，不摆位", /getChildByName\("field_label"\)\?\.getComponent\(Label\)/.test(addFieldTo) && /getChildByName\("field_value"\)\?\.getComponent\(Label\)/.test(addFieldTo) && /\.string = value/.test(addFieldTo) && !/setPosition\(/.test(addFieldTo));
+  check("resetStatic 保留 sd_tpl、只回收 detail_field_* 克隆行", /row\.name === "sd_tpl"/.test(resetStatic) && /row\.destroy\(\)/.test(resetStatic) && !/removeAllChildren\(\)/.test(resetStatic));
+  check("可视化样例补丁脚本登记", require("fs").existsSync("client/tools/patch-skill-detail-samples.cjs"));
   //#endregion
 
   if (failures === 0) {

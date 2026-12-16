@@ -59,28 +59,8 @@ const layout = {
   /** 底部：稿 `.panel-foot` 53 高（升级钮在左 76×36、剩余技能点在其右），脚中心 y −232 */
   points: { name: "skill_detail_points", position: new Vec2(47, -232), size: new Size(240, 24), fontSize: T.fontSize.f12, color: T.text[3] },
   upgrade: { name: "skill_detail_upgrade_button", position: new Vec2(-45, -232), size: new Size(76, 36), label: "升 级" },
-  /**
-   * 动态行几何：左列字段名 + 右列值，段标题独占整行。
-   * 行高给两段文字留 20，段间额外 gap；说明文字按 descWidth 换行最多 descMaxLines 行。
-   */
-  row: {
-    width: 558,
-    labelWidth: 132,
-    valueWidth: 426,
-    height: 22,
-    gap: 4,
-    fontSize: T.fontSize.f11,
-    sectionFontSize: T.fontSize.f12,
-    /** 字段列 / 值列 / 段标题 / 描述正文配色（运行时建行用，颜色不写在组件里） */
-    labelColor: T.text[3],
-    valueColor: T.text[1],
-    sectionColor: T.gold[4],
-    descColor: T.text[2],
-    sectionGap: 12,
-    descWidth: 558,
-    descLineHeight: 16,
-    descMaxLines: 12,
-  },
+  // 动态档数 / 字段行的几何、字号、配色已全烘进 prefab 的 `sd_tpl` / `sd_f_*` 行（#2155）：
+  // 编辑器里改模板即改运行时每一行，TS 只换文本、不摆位、不造节点。
 };
 
 
@@ -151,11 +131,6 @@ export default class SkillDetailDialog extends BaseDialog {
     };
   }
 
-  /** 建一枚代码拼的 Label 节点（UiHelper 内部已注入全局字体） */
-  private labelNode(name: string, text: string, color: Label["color"], fontSize: number, size: Size, align = Label.HorizontalAlign.LEFT): Node {
-    return UiHelper.createLabel(name, text, color, fontSize, new Vec2(), size, align);
-  }
-
   /** 重绘：头部 + 四段详情 + 底部升级区，全部按当前快照与在线角色 */
   private render(): void {
     const id = this.skillId;
@@ -204,19 +179,29 @@ export default class SkillDetailDialog extends BaseDialog {
 
   /**
    * 重置静态框架（每次 render 先走一遍）：隐藏所有字段行 / 文本行、清空动态档数容器。
-   * 不 removeAllChildren —— prefab 里的静态行是唯一结构，删了就再也填不回去。
+   * 不 removeAllChildren 整棵 content —— prefab 里的静态行与模板行 sd_tpl 是唯一结构，删了就再也填不回去。
+   *
+   * 动态容器 sd_dyn_* 里常驻一枚 `sd_tpl` 模板行（#2155：烘在 prefab，编辑器里改样式即生效）。
+   * 每轮只 destroy 上一轮 clone 出来的 `detail_field_*` 行，模板行保留并收起，供 addFieldTo 再次 instantiate。
    */
   private resetStatic(): void {
     const content = this.view?.content;
     if (!content || !isValid(content)) return;
     for (const child of content.children) {
       if (!isValid(child)) continue;
-      // 字段行 sd_f_* 与文本行 sd_desc / sd_effect_* / sd_tier_current 默认收起，
-      // renderDetail 按当前技能逐条点亮；动态容器 sd_dyn_* 清空上一轮的档数行。
       if (child.name.startsWith("sd_dyn_")) {
-        child.removeAllChildren();
+        for (const row of Array.from(child.children)) {
+          if (!isValid(row)) continue;
+          if (row.name === "sd_tpl") {
+            row.active = false; // 模板常驻但隐藏，只当克隆源
+          } else {
+            row.destroy(); // 上一轮 clone 的档数行，回收
+          }
+        }
         continue;
       }
+      // 字段行 sd_f_* 与文本行 sd_desc / sd_effect_* / sd_tier_current 默认收起，
+      // renderDetail 按当前技能逐条点亮。
       if (child.name.startsWith("sd_f_") || child.name === "sd_desc" || child.name === "sd_effect_main" || child.name === "sd_effect_extra" || child.name === "sd_tier_current") {
         child.active = false;
       }
@@ -358,16 +343,23 @@ export default class SkillDetailDialog extends BaseDialog {
     });
   }
 
-  /** 动态档数行：建一枚字段行并挂到指定动态容器（不碰静态框架） */
+  /**
+   * 动态档数行：instantiate 动态容器里的 `sd_tpl` 模板行（#2155），只改两个 Label 的 string。
+   * 模板行的几何 / 字号 / 配色全在 prefab —— 编辑器里改模板即改运行时的每一行，TS 不摆位、不造节点。
+   * 右列值来自后端快照（由调用方 renderDetail 传入），此处不写死任何数值。
+   */
   private addFieldTo(containerName: string, labelKey: TextKey, value: string): void {
     const container = this.view?.content?.getChildByName(containerName);
     if (!container) return;
-    const cfg = layout.row;
-    const row = UiHelper.createNode(`detail_field_${labelKey}_${this.childCount()}`, new Vec2(), new Size(cfg.width, cfg.height));
-    row.addChild(this.labelNode("field_label", getText(labelKey), cfg.labelColor, cfg.fontSize, new Size(cfg.labelWidth, cfg.height)));
-    const right = this.labelNode("field_value", value, cfg.valueColor, cfg.fontSize, new Size(cfg.valueWidth, cfg.height));
-    right.setPosition(-cfg.width / 2 + cfg.labelWidth + cfg.valueWidth / 2, 0, 0);
-    row.addChild(right);
+    const tpl = container.getChildByName("sd_tpl");
+    if (!tpl) return;
+    const row = instantiate(tpl);
+    row.name = `detail_field_${labelKey}_${this.childCount()}`;
+    row.active = true;
+    const label = row.getChildByName("field_label")?.getComponent(Label);
+    if (label) label.string = getText(labelKey);
+    const val = row.getChildByName("field_value")?.getComponent(Label);
+    if (val) val.string = value;
     container.addChild(row);
   }
 
