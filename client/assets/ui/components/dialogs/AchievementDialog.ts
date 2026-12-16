@@ -87,18 +87,18 @@ export default class AchievementDialog extends BaseDialog {
     const view = node.getComponent(AchievementBody);
     if (!view || !view.isComplete()) {
       node.destroy();
-      throw new Error("[achievement] AchievementBody @property 引用不全（tabBar / summary / scroll / content），fail fast");
+      throw new Error("[achievement] AchievementBody incomplete @property refs (tabBar / summary / scroll / content), fail fast");
     }
     if (!view.rowPrefab) {
       node.destroy();
-      throw new Error("[achievement] AchievementRow.prefab 未注入（AchievementBody.rowPrefab 未绑定），fail fast");
+      throw new Error("[achievement] AchievementRow.prefab not injected (AchievementBody.rowPrefab unbound), fail fast");
     }
     this.view = view;
     // 页签名与顺序烘在 AchievementDialog.prefab 的 TabStrip.keys；不再由 TS 传 texts 覆盖
     const tabBar = view.tabBar;
     if (!tabBar) {
       node.destroy();
-      throw new Error("[achievement] AchievementDialog.prefab 缺 tabs（AchievementBody.tabBarNode 未绑定），fail fast");
+      throw new Error("[achievement] AchievementDialog.prefab missing tabs (AchievementBody.tabBarNode unbound), fail fast");
     }
     tabBar.bindStatic({
       active: this.category,
@@ -176,7 +176,7 @@ export default class AchievementDialog extends BaseDialog {
       const rowView = node.getComponent(AchievementRow);
       if (!rowView || !rowView.isComplete()) {
         node.destroy();
-        throw new Error("[achievement] AchievementRow.prefab @property 引用不全，fail fast");
+        throw new Error("[achievement] AchievementRow.prefab incomplete @property refs, fail fast");
       }
       const canClaim = row.achieved && !row.claimed;
       const state: AchievementRowState =
