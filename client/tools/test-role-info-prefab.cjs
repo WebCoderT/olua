@@ -7,9 +7,9 @@
  *    cocos/serialization/instantiate.ts 实证），RoleInfoBody.bindSlots 按 `slot.name` 认槽位，
  *    少一条 override 运行时就静默丢槽（#1851 线上 bug 的根因，反证见 C）。
  * B. 结构：10 行基础属性键序 = RoleInfoBody.ROLE_ATTRIBUTE_ROWS（从源码现读，不留第二真相）；
- *    RoleInfoBody 的 @property 引用全部落到实体节点；TS 字段名集合 ⊆ prefab 字段集合
- *    （prefab 里加点段节点随功能删除成为历史遗留，允许残留，但 TS 侧不许再用）。
- *    2026-12-16：属性加点/洗点功能已删除，加点段相关断言一并移除。
+ *    RoleInfoBody 的 @property 引用全部落到实体节点；TS 字段名集合 ⊆ prefab 字段集合。
+ *    2026-12-16：属性加点/洗点功能已删除，加点段节点与其断言全部移除
+ *    （prefab 里即便残留历史节点也不再守；TS 侧不许再用）。
  * C. 反证：把全部 `_name` override 改坏后，按同一套判定逻辑槽位集合必须为空。
  *
  * 用法：node client/tools/test-role-info-prefab.cjs
@@ -17,7 +17,7 @@
 const fs = require("fs");
 const path = require("path");
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
-const { expandInstances, isInstanceOf, isToneButtonInstance, overrideValue } = require("./lib/prefab-instance-assert.cjs");
+const { expandInstances, isInstanceOf, overrideValue } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -107,7 +107,7 @@ for (const gname of groupNames) {
   }
 }
 
-console.log("\n— B. 结构（属性行 / 加点段 / @property）—");
+console.log("\n— B. 结构（属性行 / @property）—");
 const attrList = byName("role_attributes");
 check("属性列表容器在位", !!attrList);
 const attrChildren = (attrList?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
@@ -138,90 +138,13 @@ for (const [field, nodeName] of [
   ["rightSlots", "equipment_slots_right"],
   ["bottomSlots", "equipment_slots_bottom"],
   ["attributeList", "role_attributes"],
-  ["allocRows", "role_alloc_rows"],
 ]) {
   const ref = bodyComp?.[field]?.__id__;
   const target = typeof ref === "number" ? rawObjs[ref] : null;
   check(`@property ${field} → ${nodeName}`, !!target && target.__type__ === "cc.Node" && target._name === nodeName, target?._name);
 }
-// stub 名解析（#1927）：编辑器保存会清实例 stub 的 `_name` 字段，名字只活在 `_name` override 里
-const rawNameOf = (srcObjs, node) => {
-  if (!node) return "";
-  if (node._name) return node._name;
-  const info = node._prefab ? srcObjs[node._prefab.__id__] : null;
-  const inst = info?.instance ? srcObjs[info.instance.__id__] : null;
-  for (const ref of inst?.propertyOverrides ?? []) {
-    const ov = srcObjs[ref.__id__];
-    if ((ov?.propertyPath ?? []).join(".") === "_name") return ov.value;
-  }
-  return "";
-};
-const rawByName = (n) => rawObjs.find((o) => o?.__type__ === "cc.Node" && rawNameOf(rawObjs, o) === n);
-const allocPointsStub = rawByName("role_alloc_points");
-check("@property allocPointsNode → role_alloc_points 占位", !!allocPointsStub && bodyComp?.allocPointsNode?.__id__ === rawObjs.indexOf(allocPointsStub));
-const resetStub = rawByName("role_alloc_reset");
-check("@property resetButton → role_alloc_reset 占位", !!resetStub && bodyComp?.resetButton?.__id__ === rawObjs.indexOf(resetStub));
-check("role_alloc_title 在位", !!byName("role_alloc_title"));
-check("role_alloc_rows 有纵向 Layout", compOf(byName("role_alloc_rows"), "cc.Layout")?._layoutType === 2);
-
-// — B2. 加点段几何关系（#1925）：段头在行区上方、行区不超弹窗底、分隔线在段头上方。
-// 只锁「关系」不锁具体数值（数值是设计稿口径，config/生成器/prefab 三处同源改起来不动断言）。
-// 旧几何 rows 顶(-141) 压在段头(-153±9)上 → 首行「力量」与段头重叠；行底(-301) 超弹窗底(-285) → 末行截断。
-const geom = JSON.parse(JSON.stringify(rawObjs));
-const gNode = (n) => geom.find((o) => o?.__type__ === "cc.Node" && rawNameOf(geom, o) === n);
-const gLposOf = (nodeName) => {
-  const node = gNode(nodeName);
-  if (node?._lpos) return node._lpos.y;
-  const info = node?._prefab ? geom[node._prefab.__id__] : null;
-  const inst = info?.instance ? geom[info.instance.__id__] : null;
-  for (const ref of inst?.propertyOverrides ?? []) {
-    const ov = geom[ref.__id__];
-    if ((ov?.propertyPath ?? []).join(".") === "_lpos") return ov.value.y;
-  }
-  return undefined;
-};
-const gSizeOf = (nodeName) => {
-  const node = gNode(nodeName);
-  const info = node?._prefab ? geom[node._prefab.__id__] : null;
-  const inst = info?.instance ? geom[info.instance.__id__] : null;
-  for (const ref of inst?.propertyOverrides ?? []) {
-    const ov = geom[ref.__id__];
-    if ((ov?.propertyPath ?? []).join(".") === "_contentSize") return ov.value.height;
-  }
-  const ut = (node?._components ?? []).map((r) => geom[r.__id__]).find((c) => c?.__type__ === "cc.UITransform");
-  return ut?._contentSize?.height;
-};
-const dialogH = (() => {
-  const root = geom.find((o) => o?.__type__ === "cc.Node" && o._parent === null);
-  const ut = (root?._components ?? []).map((r) => geom[r.__id__]).find((c) => c?.__type__ === "cc.UITransform");
-  return ut?._contentSize?.height;
-})();
-const rowsY = gLposOf("role_alloc_rows");
-const rowsH = gSizeOf("role_alloc_rows");
-const headY = gLposOf("role_alloc_title");
-const headH = gSizeOf("role_alloc_title") ?? 18;
-const dividerY = gLposOf("role_alloc_divider");
-// 属性列表 10 行后比 8 行多 44px：列表底边必须仍在加点段分隔线上方，否则末行压住「属性加点」
-const attrY = gLposOf("role_attributes");
-const attrH = gSizeOf("role_attributes");
-check("几何：属性列表底边在分隔线上方（末行不与加点段重叠）", typeof attrY === "number" && typeof attrH === "number" && typeof dividerY === "number" && attrY - attrH > dividerY + 8, `列表底 ${attrY - attrH} / 分隔线 ${dividerY}`);
-check("几何：段头底在行区顶上方（首行不与段头重叠）", typeof headY === "number" && typeof rowsY === "number" && headY - headH / 2 >= rowsY, `段头底 ${headY - headH / 2} / 行区顶 ${rowsY}`);
-check("几何：行区底在弹窗底内（末行不被截断）", typeof rowsY === "number" && typeof rowsH === "number" && typeof dialogH === "number" && rowsY - rowsH > -dialogH / 2, `行区底 ${rowsY - rowsH} / 弹窗半高 ${-dialogH / 2}`);
-check("几何：分隔线在段头上方", typeof dividerY === "number" && dividerY > headY, `分隔线 ${dividerY} / 段头 ${headY}`);
-check(
-  "反证：旧几何（段头 -153 / 行区顶 -141）会让重叠判据变红",
-  (() => {
-    const badHeadY = -153, badRowsY = -141;
-    return !(badHeadY - 18 / 2 >= badRowsY);
-  })(),
-);
-check("role_alloc_divider 是 Divider 实例", isInstanceOf(rawObjs, objs.indexOf(byName("role_alloc_divider")), "Divider"));
-const reset = byName("role_alloc_reset");
-check("洗点键是档位按钮实例", isToneButtonInstance(rawObjs, objs.indexOf(reset)));
-// ToneButton 的组件级 override：propertyPath 单段 + TargetInfo.localID 带 `/` 前缀（组件寻址约定）
-const toneOverrides = rawObjs.filter((o) => o?.__type__ === "CCPropertyOverrideInfo" && o.propertyPath?.length === 1 && o.value !== undefined);
-check("洗点键无 tone override（统一 PrimaryButton，外观由 prefab 源写死）", !toneOverrides.some((o) => o.propertyPath[0] === "tone"));
-check("洗点键 text = 洗 点", toneOverrides.some((o) => o.propertyPath[0] === "text" && o.value === "洗 点"));
+// 2026-12-16：属性加点/洗点功能已删除，加点段节点（role_alloc_*）随用户 prefab 清理移除，
+// 对应 @property 引用、几何与按钮断言全部退役，只守仍然有效的结构。
 const bodyHosts = nodes.filter((n) => compsOf(n).some((c) => c.__type__ === bodyType));
 check("RoleInfoBody 挂在根节点上", bodyHosts.length === 1 && bodyHosts[0]._name === "RoleInfoDialog");
 
