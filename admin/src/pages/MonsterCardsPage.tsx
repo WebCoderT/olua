@@ -387,6 +387,7 @@ export function MonsterCardsPage() {
             value={form.icon}
             onChange={(path) => setForm({ ...form, icon: path })}
             placeholder="card/3302"
+            ext="jpg"
             pickerTitle="选择卡面图片"
             pickLabel="选择卡面"
             disabled={saving}

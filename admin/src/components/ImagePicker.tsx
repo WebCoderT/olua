@@ -188,6 +188,7 @@ function ImagePickerList({
   max = 240,
   values,
   tileSize = 44,
+  ext = "png",
 }: {
   images: string[];
   /** 清单索引（文件集 / 目录集），由 `loadImageCatalog` 一并建好 */
@@ -203,6 +204,8 @@ function ImagePickerList({
   values?: string[];
   /** 每格缩略图边长（默认 44；名牌 / 立绘那种大素材看不清字时可以放大） */
   tileSize?: number;
+  /** 缩略图扩展名（默认 png；resources/card 那批卡面是 jpg） */
+  ext?: "png" | "jpg";
 }) {
   const [keyword, setKeyword] = useState("");
   const [group, setGroup] = useState<string | null>(null);
@@ -351,7 +354,7 @@ function ImagePickerList({
                   ) : mode === "atlas" ? (
                     <FrameAnimation atlas={value} alt={name} size={tileSize} zoomable={false} lazy />
                   ) : (
-                    <GameIcon path={value} alt={name} size={tileSize} zoomable={false} />
+                    <GameIcon path={value} alt={name} size={tileSize} ext={ext} zoomable={false} />
                   )}
                   <span className="w-full truncate text-center text-[10px] text-ink-4">{name}</span>
                   {!thumb ? <span className="text-[9px] text-warn-hi/70">{files} 个文件</span> : null}
@@ -455,6 +458,7 @@ export function ImagePicker({
   value,
   atlasKeys,
   tileSize,
+  ext = "png",
   onSelect,
   onClose,
 }: {
@@ -471,6 +475,8 @@ export function ImagePicker({
   atlasKeys?: string[];
   /** 每格缩略图边长（默认 44） */
   tileSize?: number;
+  /** 缩略图扩展名（默认 png；jpg 卡面目录传 jpg） */
+  ext?: "png" | "jpg";
   onSelect: (path: string) => void;
   onClose: () => void;
 }) {
@@ -559,6 +565,7 @@ export function ImagePicker({
           current={value}
           values={fixedValues}
           tileSize={tileSize}
+          ext={ext}
           onPick={(path) => {
             onSelect(path);
             onClose();
@@ -584,6 +591,7 @@ export function ImagePicker({
           mode={mode}
           current={value}
           tileSize={tileSize}
+          ext={ext}
           onPick={(path) => {
             onSelect(path);
             onClose();
@@ -619,6 +627,7 @@ export function IconField({
   pickLabel,
   atlasKeys,
   tileSize,
+  ext = "png",
   disabled = false,
 }: {
   label: string;
@@ -638,6 +647,8 @@ export function IconField({
   atlasKeys?: string[];
   /** 每格缩略图边长（默认 44） */
   tileSize?: number;
+  /** 缩略图扩展名（默认 png；jpg 卡面目录传 jpg） */
+  ext?: "png" | "jpg";
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -657,7 +668,7 @@ export function IconField({
           ) : mode === "atlas" ? (
             <FrameAnimation atlas={value} alt={label} size={36} zoomable={false} />
           ) : (
-            <GameIcon path={value} alt={label} size={36} zoomable={false} />
+            <GameIcon path={value} alt={label} size={36} ext={ext} zoomable={false} />
           )}
           <Input
             className="flex-1"
@@ -680,6 +691,7 @@ export function IconField({
           value={value}
           atlasKeys={atlasKeys}
           tileSize={tileSize}
+          ext={ext}
           onSelect={onChange}
           onClose={() => setOpen(false)}
         />
