@@ -21,6 +21,7 @@ import { NobleDto } from "./noble.dto";
 import { NpcDto } from "./npc.dto";
 import { RankDto } from "./rank.dto";
 import { RebirthDto } from "./rebirth.dto";
+import { SamsaraPathDto } from "./samsara.dto";
 import { SkillDto } from "./skill.dto";
 import { StatusDto } from "./status.dto";
 import { QuestDto } from "./quest.dto";
@@ -63,6 +64,15 @@ export class GameConfigSnapshotDto {
   })
   @Type(() => RebirthDto)
   rebirths!: RebirthDto[];
+
+  @ApiProperty({
+    description:
+      "六道轮回配置（#2148：一行一道，按 sortOrder 升序；加成只生效当前道，costs 是晋升下一道的材料）。" +
+      "客户端本批不消费这段 —— 配置先按库 + 管理端 + 快照三件套补齐，玩家晋升接口后续再读同一份配置",
+    type: [SamsaraPathDto],
+  })
+  @Type(() => SamsaraPathDto)
+  samsaraPaths!: SamsaraPathDto[];
 
   @ApiProperty({
     description:

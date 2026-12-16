@@ -4381,6 +4381,7 @@
                 "noble",
                 "exchangeRate",
                 "lotteryPool",
+                "samsaraPath",
                 "teleport",
                 "world_map",
                 "config"
@@ -4694,6 +4695,7 @@
                 "noble",
                 "exchangeRate",
                 "lotteryPool",
+                "samsaraPath",
                 "teleport",
                 "world_map",
                 "config"
@@ -6947,6 +6949,349 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/LotteryPoolDetailDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/samsara-paths": {
+      "get": {
+        "description": "`keyword` 模糊匹配 id / 名称。每行带 `bonuses` 与晋升下一道的 `costs`（材料不另开详情接口）。\n\n**排序**：`sort` 取 `id` / `label` / `sortOrder` / `updatedAt`，`order` 取 asc / desc（默认按晋升顺序升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminSamsara.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配 id / 名称",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SamsaraPathPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "六道列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SamsaraPathPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/SamsaraPathQueryDto"
+        }
+      },
+      "post": {
+        "description": "- `id` 由服务端 `max(id)+1` 分配（删后不复用），入参没有这个字段；顺序默认排在链尾；\n- `bonuses` 只收白名单键，0 / 缺省 = 这一项不参与；\n- `costs` 可空 = 先建行再配材料；`goodId` 必须是 items 表里的 MATERIAL / OTHER，重复 → 400。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminSamsara.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSamsaraPathDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的六道配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SamsaraPathDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建一道",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SamsaraPathDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/samsara-paths/order": {
+      "put": {
+        "description": "**整链提交**：`ids` 按新顺序给出当前全部行（不多、不少、不重复），否则 400 —— 不提供「单独改某一行顺序」的口子，避免两个位置撞同一个序号。材料挂在行上，跟着行一起走。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminSamsara.reorder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderSamsaraDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "重排后的列表（与列表接口同形状）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SamsaraPathPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "六道整链重排",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SamsaraPathPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/samsara-paths/{id}": {
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段；`id` / `sortOrder` 不在这里改（排序走 `PUT order`）。\n\n- 传 `bonuses` = **整份替换**（传空对象即清空加成）；\n- 传 `costs` = **整份替换**（删一行 = 不再需要这种材料，空数组 = 清空）；\n- `id` 不存在 → 404（`40400`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminSamsara.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "六道行 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSamsaraPathDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的六道配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SamsaraPathDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑一道",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SamsaraPathDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "连删该道的全部晋升材料行。删中间道后链上会自动接到后继行（需要时再用整链重排整理顺序）。\n\n玩家状态本批还没接 —— 后续接玩家晋升时补「有人停在这一道时拒删」校验。`id` 不存在 → 404（`40400`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminSamsara.remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "六道行 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉的行数与材料行数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveSamsaraPathResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除一道",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveSamsaraPathResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -30591,6 +30936,352 @@
           "items"
         ]
       },
+      "ConfigAttributeRangeDto": {
+        "type": "object",
+        "properties": {
+          "min": {
+            "type": "number",
+            "description": "下限",
+            "minimum": 0
+          },
+          "max": {
+            "type": "number",
+            "description": "上限",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "min",
+          "max"
+        ]
+      },
+      "SamsaraBonusesDto": {
+        "type": "object",
+        "properties": {
+          "critRate": {
+            "type": "number",
+            "description": "暴击率加成（0~1；0 = 不参与，本批只配置不接线）",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "critDamage": {
+            "type": "number",
+            "description": "暴击倍率加成（0.2 = 暴击倍率 +0.2；不是相乘）",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "defIgnore": {
+            "type": "number",
+            "description": "破甲率加成（0~1；0.1 = 10%，本批只配置不接伤害公式）",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "maxHp": {
+            "type": "number",
+            "description": "生命上限加成（0 = 不参与）",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "maxMp": {
+            "type": "number",
+            "description": "魔法上限加成（0 = 不参与）",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "hpRecover": {
+            "type": "number",
+            "description": "每 5 秒回血加成（0 = 不参与）",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "physicalAttack": {
+            "description": "物理攻击区间加成",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigAttributeRangeDto"
+              }
+            ]
+          },
+          "magicAttack": {
+            "description": "魔法攻击区间加成",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigAttributeRangeDto"
+              }
+            ]
+          },
+          "taoistAttack": {
+            "description": "道术攻击区间加成",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigAttributeRangeDto"
+              }
+            ]
+          },
+          "physicalDefense": {
+            "description": "物理防御区间加成",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigAttributeRangeDto"
+              }
+            ]
+          },
+          "magicDefense": {
+            "description": "魔法防御区间加成",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigAttributeRangeDto"
+              }
+            ]
+          },
+          "taoistDefense": {
+            "description": "道术防御区间加成",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigAttributeRangeDto"
+              }
+            ]
+          }
+        }
+      },
+      "SamsaraCostDto": {
+        "type": "object",
+        "properties": {
+          "goodId": {
+            "type": "string",
+            "description": "物品 id（items 表里的 MATERIAL / OTHER）"
+          },
+          "count": {
+            "type": "number",
+            "description": "晋升到下一道所需数量"
+          },
+          "sortOrder": {
+            "type": "number",
+            "description": "展示顺序（0 起；等于提交数组下标）"
+          }
+        },
+        "required": [
+          "goodId",
+          "count",
+          "sortOrder"
+        ]
+      },
+      "SamsaraPathDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "行 id（服务端 max(id)+1 分配，删后不复用）"
+          },
+          "label": {
+            "type": "string",
+            "description": "展示名，如「畜生道」"
+          },
+          "sortOrder": {
+            "type": "number",
+            "description": "晋升链顺序（0 起；唯一）"
+          },
+          "description": {
+            "type": "string",
+            "description": "页面说明文案"
+          },
+          "icon": {
+            "type": "string",
+            "description": "预留图标路径（可空）"
+          },
+          "bonuses": {
+            "description": "本道的固定加成（只生效当前道，不叠低阶）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SamsaraBonusesDto"
+              }
+            ]
+          },
+          "costs": {
+            "description": "晋升下一道所需材料（最后一道可为空）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SamsaraCostDto"
+            }
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "sortOrder",
+          "description",
+          "icon",
+          "bonuses",
+          "costs",
+          "updatedAt"
+        ]
+      },
+      "SamsaraPathPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的六道配置（按 sortOrder 升序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SamsaraPathDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "ReorderSamsaraDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "description": "按新顺序排列的全部行 id（不多、不少、不重复）",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "SamsaraCostInputDto": {
+        "type": "object",
+        "properties": {
+          "goodId": {
+            "type": "string",
+            "description": "物品 id（必须存在于 items 表且为 MATERIAL / OTHER）",
+            "maxLength": 64
+          },
+          "count": {
+            "type": "number",
+            "description": "所需数量",
+            "minimum": 1,
+            "maximum": 999999
+          }
+        },
+        "required": [
+          "goodId",
+          "count"
+        ]
+      },
+      "CreateSamsaraPathDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "展示名",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "description": {
+            "type": "string",
+            "description": "页面说明文案（缺省空串）"
+          },
+          "icon": {
+            "type": "string",
+            "description": "预留图标路径（缺省空串）"
+          },
+          "bonuses": {
+            "description": "本道固定加成（缺省全 0）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SamsaraBonusesDto"
+              }
+            ]
+          },
+          "costs": {
+            "description": "晋升下一道的材料（可空；最多 20 种，同 goodId 不得重复）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SamsaraCostInputDto"
+            }
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "UpdateSamsaraPathDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "展示名（不传则不改）",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "description": {
+            "type": "string",
+            "description": "页面说明文案（不传则不改）"
+          },
+          "icon": {
+            "type": "string",
+            "description": "预留图标路径（不传则不改）"
+          },
+          "bonuses": {
+            "description": "本道固定加成（整份替换；传空对象 = 清空加成）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SamsaraBonusesDto"
+              }
+            ]
+          },
+          "costs": {
+            "description": "晋升材料（传了就整份替换：删一行 = 不要这种材料；空数组 = 清空）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SamsaraCostInputDto"
+            }
+          }
+        }
+      },
+      "RemoveSamsaraPathResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "被删掉的行 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的道行数（正常为 1）"
+          },
+          "removedCosts": {
+            "type": "number",
+            "description": "连带删除的材料行数"
+          }
+        },
+        "required": [
+          "id",
+          "removed",
+          "removedCosts"
+        ]
+      },
       "AchievementConditionDto": {
         "type": "object",
         "properties": {
@@ -30905,25 +31596,6 @@
         },
         "required": [
           "id"
-        ]
-      },
-      "ConfigAttributeRangeDto": {
-        "type": "object",
-        "properties": {
-          "min": {
-            "type": "number",
-            "description": "下限",
-            "minimum": 0
-          },
-          "max": {
-            "type": "number",
-            "description": "上限",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "min",
-          "max"
         ]
       },
       "ConfigAttributesDto": {
@@ -39602,6 +40274,13 @@
               "$ref": "#/components/schemas/RebirthDto"
             }
           },
+          "samsaraPaths": {
+            "description": "六道轮回配置（#2148：一行一道，按 sortOrder 升序；加成只生效当前道，costs 是晋升下一道的材料）。客户端本批不消费这段 —— 配置先按库 + 管理端 + 快照三件套补齐，玩家晋升接口后续再读同一份配置",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SamsaraPathDto"
+            }
+          },
           "nobles": {
             "description": "贵族档位（一行 = 一档，按 threshold 升序）。客户端按角色的 `rechargeTotal` 用它画档名 / 图标 / 充值进度；**特权状态的激活在服务端**（`NobleRepository.highestAtOrBelow`，读时现算），客户端只陈列不参与判定",
             "type": "array",
@@ -39849,6 +40528,7 @@
           "souls",
           "ranks",
           "rebirths",
+          "samsaraPaths",
           "nobles",
           "equipments",
           "drugs",
@@ -45983,6 +46663,44 @@
           }
         }
       },
+      "SamsaraPathQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配 id / 名称"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          }
+        }
+      },
       "TeleportQueryDto": {
         "type": "object",
         "properties": {
@@ -46148,6 +46866,7 @@
               "noble",
               "exchangeRate",
               "lotteryPool",
+              "samsaraPath",
               "teleport",
               "world_map",
               "config"

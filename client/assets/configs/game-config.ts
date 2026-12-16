@@ -179,6 +179,8 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "souls", label: "战魂配置", kind: "array" },
   { key: "ranks", label: "军衔配置", kind: "array" },
   { key: "rebirths", label: "转生配置", kind: "array" },
+  // 六道轮回（#2148）：客户端本批不消费，但照样列进契约 —— 少发这段说明 snapshot() 被人动过
+  { key: "samsaraPaths", label: "六道轮回配置", kind: "array" },
   { key: "nobles", label: "贵族档位", kind: "array" },
   { key: "equipments", label: "装备基础件", kind: "array" },
   { key: "drugs", label: "药品配置", kind: "array" },

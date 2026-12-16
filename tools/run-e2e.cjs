@@ -94,6 +94,8 @@ const WEIGHT = {
   "test:e2e:position-restore": 1,
   "test:e2e:presence-appearance": 1,
   "test:e2e:lottery": 1,
+  // 六道轮回（#2148）：文件内存库起服一次 + HTTP 配置 CRUD / 排序 / 快照断言，无等待窗
+  "test:e2e:samsara": 1,
   // 快捷键设键（#2019）：文件库起服一次 + 五段纯 HTTP 断言（无等待窗），验设键落库与服务端权威边界
   "test:e2e:shortcut-key": 1,
 };

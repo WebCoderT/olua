@@ -4219,6 +4219,216 @@ export type SaveLotteryItems = {
   items: LotteryItemInput[];
 };
 
+export type ConfigAttributeRange = {
+  /**
+   * 下限
+   */
+  min: number;
+  /**
+   * 上限
+   */
+  max: number;
+};
+
+export type SamsaraBonuses = {
+  /**
+   * 暴击率加成（0~1；0 = 不参与，本批只配置不接线）
+   */
+  critRate?: number;
+  /**
+   * 暴击倍率加成（0.2 = 暴击倍率 +0.2；不是相乘）
+   */
+  critDamage?: number;
+  /**
+   * 破甲率加成（0~1；0.1 = 10%，本批只配置不接伤害公式）
+   */
+  defIgnore?: number;
+  /**
+   * 生命上限加成（0 = 不参与）
+   */
+  maxHp?: number;
+  /**
+   * 魔法上限加成（0 = 不参与）
+   */
+  maxMp?: number;
+  /**
+   * 每 5 秒回血加成（0 = 不参与）
+   */
+  hpRecover?: number;
+  /**
+   * 物理攻击区间加成
+   */
+  physicalAttack?: ConfigAttributeRange;
+  /**
+   * 魔法攻击区间加成
+   */
+  magicAttack?: ConfigAttributeRange;
+  /**
+   * 道术攻击区间加成
+   */
+  taoistAttack?: ConfigAttributeRange;
+  /**
+   * 物理防御区间加成
+   */
+  physicalDefense?: ConfigAttributeRange;
+  /**
+   * 魔法防御区间加成
+   */
+  magicDefense?: ConfigAttributeRange;
+  /**
+   * 道术防御区间加成
+   */
+  taoistDefense?: ConfigAttributeRange;
+};
+
+export type SamsaraCost = {
+  /**
+   * 物品 id（items 表里的 MATERIAL / OTHER）
+   */
+  goodId: string;
+  /**
+   * 晋升到下一道所需数量
+   */
+  count: number;
+  /**
+   * 展示顺序（0 起；等于提交数组下标）
+   */
+  sortOrder: number;
+};
+
+export type SamsaraPath = {
+  /**
+   * 行 id（服务端 max(id)+1 分配，删后不复用）
+   */
+  id: number;
+  /**
+   * 展示名，如「畜生道」
+   */
+  label: string;
+  /**
+   * 晋升链顺序（0 起；唯一）
+   */
+  sortOrder: number;
+  /**
+   * 页面说明文案
+   */
+  description: string;
+  /**
+   * 预留图标路径（可空）
+   */
+  icon: string;
+  /**
+   * 本道的固定加成（只生效当前道，不叠低阶）
+   */
+  bonuses: SamsaraBonuses;
+  /**
+   * 晋升下一道所需材料（最后一道可为空）
+   */
+  costs: SamsaraCost[];
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type SamsaraPathPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的六道配置（按 sortOrder 升序）
+   */
+  list: SamsaraPath[];
+};
+
+export type ReorderSamsara = {
+  /**
+   * 按新顺序排列的全部行 id（不多、不少、不重复）
+   */
+  ids: number[];
+};
+
+export type SamsaraCostInput = {
+  /**
+   * 物品 id（必须存在于 items 表且为 MATERIAL / OTHER）
+   */
+  goodId: string;
+  /**
+   * 所需数量
+   */
+  count: number;
+};
+
+export type CreateSamsaraPath = {
+  /**
+   * 展示名
+   */
+  label: string;
+  /**
+   * 页面说明文案（缺省空串）
+   */
+  description?: string;
+  /**
+   * 预留图标路径（缺省空串）
+   */
+  icon?: string;
+  /**
+   * 本道固定加成（缺省全 0）
+   */
+  bonuses?: SamsaraBonuses;
+  /**
+   * 晋升下一道的材料（可空；最多 20 种，同 goodId 不得重复）
+   */
+  costs?: SamsaraCostInput[];
+};
+
+export type UpdateSamsaraPath = {
+  /**
+   * 展示名（不传则不改）
+   */
+  label?: string;
+  /**
+   * 页面说明文案（不传则不改）
+   */
+  description?: string;
+  /**
+   * 预留图标路径（不传则不改）
+   */
+  icon?: string;
+  /**
+   * 本道固定加成（整份替换；传空对象 = 清空加成）
+   */
+  bonuses?: SamsaraBonuses;
+  /**
+   * 晋升材料（传了就整份替换：删一行 = 不要这种材料；空数组 = 清空）
+   */
+  costs?: SamsaraCostInput[];
+};
+
+export type RemoveSamsaraPathResult = {
+  /**
+   * 被删掉的行 id
+   */
+  id: number;
+  /**
+   * 实际删除的道行数（正常为 1）
+   */
+  removed: number;
+  /**
+   * 连带删除的材料行数
+   */
+  removedCosts: number;
+};
+
 export type AchievementCondition = {
   /**
    * 类型：kill 累计击杀 / quest 累计交付任务（累计型，进度落库）；level 等级 / combat 战力 / collect 持有物品（状态型，查询现算）
@@ -4416,17 +4626,6 @@ export type CreateAchievement = {
    * 成就 id（唯一；语义串，如 ach_kill_10）
    */
   id: string;
-};
-
-export type ConfigAttributeRange = {
-  /**
-   * 下限
-   */
-  min: number;
-  /**
-   * 上限
-   */
-  max: number;
 };
 
 export type ConfigAttributes = {
@@ -9954,6 +10153,10 @@ export type GameConfigSnapshot = {
    */
   rebirths: Rebirth[];
   /**
+   * 六道轮回配置（#2148：一行一道，按 sortOrder 升序；加成只生效当前道，costs 是晋升下一道的材料）。客户端本批不消费这段 —— 配置先按库 + 管理端 + 快照三件套补齐，玩家晋升接口后续再读同一份配置
+   */
+  samsaraPaths: SamsaraPath[];
+  /**
    * 贵族档位（一行 = 一档，按 threshold 升序）。客户端按角色的 `rechargeTotal` 用它画档名 / 图标 / 充值进度；**特权状态的激活在服务端**（`NobleRepository.highestAtOrBelow`，读时现算），客户端只陈列不参与判定
    */
   nobles: Noble[];
@@ -14060,6 +14263,29 @@ export type LotteryPoolQuery = {
   order?: "asc" | "desc";
 };
 
+export type SamsaraPathQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配 id / 名称
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+};
+
 export type TeleportQuery = {
   /**
    * 页码，从 1 开始
@@ -14133,7 +14359,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "effect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "effect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

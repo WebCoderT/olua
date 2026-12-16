@@ -1579,6 +1579,39 @@ export const routes = {
      */
     getRecommended: "/admin/runtime-params/recommended",
   },
+  /** adminSamsara 模块（5 个接口） */
+  adminSamsara: {
+    /**
+     * 六道列表（GET /admin/samsara-paths）
+     *
+     * `keyword` 模糊匹配 id / 名称。每行带 `bonuses` 与晋升下一道的 `costs`（材料不另开详情接口）。
+     */
+    list: "/admin/samsara-paths",
+    /**
+     * 新建一道（POST /admin/samsara-paths）
+     *
+     * - `id` 由服务端 `max(id)+1` 分配（删后不复用），入参没有这个字段；顺序默认排在链尾；
+     */
+    create: "/admin/samsara-paths",
+    /**
+     * 删除一道（DELETE /admin/samsara-paths/{id}）
+     *
+     * 连删该道的全部晋升材料行。删中间道后链上会自动接到后继行（需要时再用整链重排整理顺序）。
+     */
+    remove: (id: string) => `/admin/samsara-paths/${encodeURIComponent(id)}`,
+    /**
+     * 编辑一道（PATCH /admin/samsara-paths/{id}）
+     *
+     * **部分更新**：只改请求体里出现的字段；`id` / `sortOrder` 不在这里改（排序走 `PUT order`）。
+     */
+    update: (id: string) => `/admin/samsara-paths/${encodeURIComponent(id)}`,
+    /**
+     * 六道整链重排（PUT /admin/samsara-paths/order）
+     *
+     * **整链提交**：`ids` 按新顺序给出当前全部行（不多、不少、不重复），否则 400 —— 不提供「单独改某一行顺序」的口子，避免两个位置撞同一个序号。材料挂在行上，跟着行一起走。
+     */
+    reorder: "/admin/samsara-paths/order",
+  },
   /** adminSkill 模块（4 个接口） */
   adminSkill: {
     /**

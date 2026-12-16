@@ -370,6 +370,8 @@ const REPO_EDGES = {
   "database/repositories/red-packet.repository.ts": ["modules/game-config", "modules/roles"],
   // 抽奖（#1818）：池子 CRUD 在 game-config（管理端），抽奖结算在 roles（玩家侧）—— 同一张表两个域
   "database/repositories/lottery.repository.ts": ["modules/game-config", "modules/roles"],
+  // 六道轮回（#2148）：配置 CRUD 与快照编排都在 game-config；玩家晋升接口后续也读同一份配置
+  "database/repositories/samsara.repository.ts": ["modules/game-config"],
   // 兑换比例（#1798）：全服单行设置。game-config 读写（管理端页）；roles 使用红包时现读
   // —— 资金路径不进运行时缓存（改完下一发红包就按新比例算）
   "database/repositories/exchange-rate.repository.ts": ["modules/game-config", "modules/roles"],
