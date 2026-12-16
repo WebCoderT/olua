@@ -91,7 +91,14 @@ export const worldMapLayout = {
           fontSize: T.fontSize.f11, color: T.text[2], nameColor: T.gold[4],
           goText: "步行前往", goSize: new Size(90, 26), goFontSize: 10 },
 
-  /** 节点详情（点节点后显示在底部详情横条） */
+  /**
+   * 节点详情（点节点后显示在底部详情横条）
+   *
+   * #worldmap-static：带参提示的运行真相已迁到 `texts.ts`（`getText` 模板，
+   * world_map_here_current / world_map_node_locked / world_map_node_detail /
+   * world_map_preview_go），TS 不再拼中文；这里保留同文字段供 prefab 生成器与
+   * 守点对齐（改文案时两处必须一致）。
+   */
   texts: {
     herePrefix: "你在",
     /** {level} 是**累计**等级门槛（`judgeLevelOf`，#2047/#2103），不是角色当前等级 */

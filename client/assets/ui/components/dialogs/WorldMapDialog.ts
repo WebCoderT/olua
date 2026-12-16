@@ -8,8 +8,15 @@
  * 底部一条横贯详情条显示「你在 X」/ 点节点详情。摆位与颜色全部来自 `worldMapLayout`
  * + 快照，本组件不写坐标字面量。
  *
+ * ## 静态件（#worldmap-static）
+ * 连线层与选中高亮圈是 `WorldMapDialog.prefab` 的常驻节点：线色/线宽/圈半径/描边色烘在
+ * prefab（生成器 gen-worldmap-static.cjs），这里只按数据画几何、切 active + setPosition，
+ * 不再运行时 new Node / 写 Graphics 样式。固定图例（主城 / 野外 / 高段 55+ / 步行链路）
+ * 同样烘在 prefab，本组件不 createLabel 写死文案；带参提示走 texts.ts 的 getText 模板。
+ *
  * ## 绘制分层（一节点一渲染组件，#1394 教训）
- * area 下每层 Graphics 各占独立节点：route → glow → dots，叠放顺序即 addChild 顺序。
+ * area 下每层 Graphics 各占独立节点：route（prefab 常驻）→ glow → dots，
+ * 叠放顺序即 addChild 顺序（prefab 里的静态首屏样例由 hideStaticPreview 隐藏）。
  *
  * ## 交互
  * - 入口：小地图弹窗「世界地图」按钮 / M 键（Game 全局监听）；重复触发即关闭（BaseDialog toggle）
@@ -19,6 +26,7 @@
  * - 刻意不做弹窗内直达传送（#1423 拍板「先全部靠走路」，重开条件：用户开口）
  */
 import { Color, Graphics, instantiate, Node, Size, UITransform, Vec2, Vec3 } from "cc";
+import { getText } from "../../../configs/texts";
 import { toAreaPoint, worldMapLayout } from "../../../configs/worldMap";
 import { dashSegments, edgeControlPoint, sampleQuadratic } from "../../utils/layout/worldMapCurve";
 import { mapLabelOf, mapLevelLocked, maps, worldMapEdges, worldMapNodes } from "../../../configs/game-config";
@@ -34,10 +42,6 @@ import { hideStaticPreview } from "../../utils/node/NodeTree";
 export default class WorldMapDialog extends BaseDialog {
   /** 点节点时转开该图预览（SmallMap 注入，避免与本弹窗互持） */
   private openPreview: ((mapId: string) => void) | null = null;
-  /** 选中标记（金色描边圈；换选中即挪动） */
-  private selectedMarker: Node | null = null;
-  /** 地图区容器（选中标记挂在它下面，坐标系与节点一致） */
-  private areaNode: Node | null = null;
   /** prefab 本体（唯一内容来源；标题 / 图例 / 底部详情条都在它里面） */
   private bodyView: WorldMapBody | null = null;
 
@@ -58,8 +62,7 @@ export default class WorldMapDialog extends BaseDialog {
   }
 
   protected onClose(): void {
-    this.selectedMarker = null;
-    this.areaNode = null;
+    this.bodyView?.hideSelected();
     this.bodyView = null;
   }
 
@@ -99,9 +102,8 @@ export default class WorldMapDialog extends BaseDialog {
     }
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     this.bodyView = view;
-    this.areaNode = mapArea;
     hideStaticPreview(mapArea);
-    this.paintRoute(mapArea);
+    this.paintRoute();
     this.paintNodes(mapArea);
     this.showHereCurrent();
   }
@@ -109,14 +111,13 @@ export default class WorldMapDialog extends BaseDialog {
   /** 连线（#1470）：快照 worldMapEdges —— 实线照画、虚线按 dash/gap 断续（层名沿用 route 分层）。
    *  #1495：`curve` 非 0 时走二次贝塞尔（控制点 = 中点 + 法线 × curve，公式在 worldMapCurve），
    *  虚线沿曲线按弧长切段（以前按两点直线距离切，曲线上会跨过弧顶）。 */
-  private paintRoute(area: Node) {
-    const { color, width, dash, gap } = worldMapLayout.route;
+  private paintRoute() {
+    const { dash, gap } = worldMapLayout.route;
     const { sampleStep } = worldMapLayout.curve;
-    const layer = new Node("world_map_route");
-    layer.addComponent(UITransform);
-    const g = layer.addComponent(Graphics);
-    g.strokeColor = color;
-    g.lineWidth = width;
+    // 连线层是 prefab 常驻节点（#worldmap-static）：线色/线宽烘在 prefab 的 Graphics 上，
+    // 这里只按快照画几何，绝不写 strokeColor / lineWidth。
+    const g = this.bodyView!.routeGraphics;
+    if (!g) throw new Error("[world-map] WorldMapDialog.prefab route Graphics missing (#worldmap-static fail fast)");
     const positionOf = new Map(worldMapNodes.map((n) => [n.mapId, n]));
     const centerOf = (mapId: string) => {
       const node = positionOf.get(mapId);
@@ -148,7 +149,6 @@ export default class WorldMapDialog extends BaseDialog {
         continue;
       }
     }
-    area.addChild(layer);
   }
 
   /** 图节点（#1470）：快照 worldMapNodes —— 样式按 maps 的图类型派生：
@@ -225,10 +225,10 @@ export default class WorldMapDialog extends BaseDialog {
     }
   }
 
-  /** 底部详情横条默认态：当前位置 */
+  /** 底部详情横条默认态：当前位置（带参文案走 texts.ts 模板，不在 TS 里拼中文） */
   private showHereCurrent() {
     const currentMapId = StorageManager.findOnlineRole()?.onMap ?? "";
-    this.setHere(`${worldMapLayout.texts.herePrefix} ${mapLabelOf(currentMapId)}`, T.text[2], "");
+    this.setHere(getText("world_map_here_current", { map: mapLabelOf(currentMapId) }), T.text[2], "");
   }
 
   /** 底部详情横条详情态：点节点后显示名称 / 等级 / 锁定提示或步行提示 */
@@ -248,28 +248,20 @@ export default class WorldMapDialog extends BaseDialog {
     const level = maps.get(mapId)?.level ?? 0;
     const roleLevel = WorldMapDialog.openedRoleLevel();
     if (mapLevelLocked(level, roleLevel)) {
-      this.setHere(`${mapLabelOf(mapId)} · ${worldMapLayout.texts.lockedTip.replace("{level}", String(level))}`, T.amber, "");
+      this.setHere(getText("world_map_node_locked", { map: mapLabelOf(mapId), level }), T.amber, "");
       return;
     }
-    this.setHere(`${mapLabelOf(mapId)} · Lv.${level}`, T.gold[4], worldMapLayout.texts.previewText);
+    this.setHere(getText("world_map_node_detail", { map: mapLabelOf(mapId), level }), T.gold[4], getText("world_map_preview_go"));
     this.openPreview?.(mapId);
   }
 
-  /** 选中标记：金色描边圈套在节点上（换选中即挪动，销毁随弹窗） */
+  /** 选中标记（#worldmap-static）：高亮圈是 prefab 常驻节点，只切显隐 + 摆位，样式不碰 */
   private paintSelected(mapId: string) {
     const entry = worldMapNodes.find((n) => n.mapId === mapId);
-    if (!entry) return;
-    if (this.selectedMarker && this.selectedMarker.isValid) this.selectedMarker.destroy();
-    const marker = new Node(`${mapId}_selected`);
-    marker.addComponent(UITransform);
-    const local = toAreaPoint(entry.x, entry.y);
-    marker.setPosition(new Vec3(local.x, local.y, 1));
-    const g = marker.addComponent(Graphics);
-    g.circle(0, 0, worldMapLayout.node.fieldRadius + 4);
-    g.strokeColor = worldMapLayout.node.selectedColor;
-    g.lineWidth = 1.4;
-    g.stroke();
-    this.areaNode?.addChild(marker);
-    this.selectedMarker = marker;
+    if (!entry) {
+      this.bodyView?.hideSelected();
+      return;
+    }
+    this.bodyView?.showSelectedAt(toAreaPoint(entry.x, entry.y));
   }
 }
