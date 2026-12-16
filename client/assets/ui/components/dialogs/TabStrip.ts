@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, UITransform } from "cc";
+import { _decorator, Component, EventTouch, Node, UITransform, instantiate } from "cc";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import Dot from "../common/Dot";
@@ -61,6 +61,12 @@ export default class TabStrip extends Component {
   private activeTab = "";
   /** 本次 setup 的选中回调（槽位只登记一次稳定的转发闭包，见 `wireSlot`） */
   private selectHandler: ((key: string) => void) | null = null;
+  /** 动态增槽后的横向滚动：视口宽 / 当前偏移 / 槽位基准 x */
+  private viewportWidth = 0;
+  private scrollOffset = 0;
+  private scrollable = false;
+  private slotX: number[] = [];
+  private scrollWired = false;
 
   /**
    * 按给定页签刷新条内容（可重复调用；只写已有静态页签，不建节点）
@@ -85,6 +91,8 @@ export default class TabStrip extends Component {
     itemWidth?: number;
     itemHeight?: number;
     gap?: number;
+    /** 后端条目多于 prefab 静态槽时，是否按首颗页签的样式运行时克隆 */
+    grow?: boolean;
   }): void {
     const { keys, texts } = opt;
     if (keys.length !== texts.length) {
@@ -92,18 +100,27 @@ export default class TabStrip extends Component {
     }
     if (!keys.length) throw new Error("TabStrip.setup: 页签数为 0（至少要一颗）");
     if (keys.length > this.slots.length) {
-      throw new Error(`TabStrip.setup: 需要 ${keys.length} 颗页签，prefab 只有 ${this.slots.length} 颗静态页签（请先在 prefab 里补）`);
+      if (!opt.grow) {
+        throw new Error(`TabStrip.setup: 需要 ${keys.length} 颗页签，prefab 只有 ${this.slots.length} 颗静态页签（请先在 prefab 里补）`);
+      }
+      this.growSlots(keys.length);
     }
     const width = opt.itemWidth ?? this.itemWidth;
     const height = opt.itemHeight ?? this.itemHeight;
     const gap = opt.gap ?? this.gap;
     if (width <= 0 || height <= 0) throw new Error(`TabStrip.setup: 页签尺寸非法 ${width}x${height}`);
+    const selfTransform = this.getComponent(UITransform);
+    if (!this.viewportWidth) this.viewportWidth = selfTransform?.contentSize.width ?? 0;
     this.selectHandler = opt.onSelect as (key: string) => void;
     this.order = keys.slice() as string[];
     this.activeTab = opt.active ?? keys[0];
+    this.scrollOffset = 0;
 
     const columns = opt.columns;
     const total = keys.length * width + (keys.length - 1) * gap;
+    const maxScroll = Math.max(0, total - this.viewportWidth);
+    this.scrollable = !!opt.grow && maxScroll > 0;
+    this.slotX = [];
     for (let i = 0; i < this.slots.length; i += 1) {
       const node = this.slots[i];
       if (!node || !node.isValid) continue;
@@ -118,14 +135,14 @@ export default class TabStrip extends Component {
       item.setText(texts[i]);
       item.setDot(null);
       item.fontSize = opt.fontSize ?? this.fontSize;
-      const x = columns && columns[i] != null ? columns[i] : -total / 2 + width / 2 + i * (width + gap);
-      node.setPosition(x, 0, 0);
+      this.slotX[i] = columns && columns[i] != null ? columns[i] : -total / 2 + width / 2 + i * (width + gap);
       const transform = node.getComponent(UITransform);
       if (transform) transform.setContentSize(width, height);
       this.wireSlot(i, node);
     }
-    const self = this.getComponent(UITransform);
-    if (self) self.setContentSize(total, height);
+    if (selfTransform) selfTransform.setContentSize(this.scrollable ? this.viewportWidth : total, height);
+    this.wireScroll();
+    this.applyScroll();
     this.paint(this.activeTab as T);
   }
 
@@ -223,6 +240,47 @@ export default class TabStrip extends Component {
   /** 页签数（= 当前 keys 长度） */
   public get count(): number {
     return this.order.length;
+  }
+
+  /** 数据比 prefab 静态槽多时，按第一颗页签克隆同款槽位（不改 prefab、不改样式） */
+  private growSlots(count: number): void {
+    const template = this.slots.find((node) => node && node.isValid);
+    const parent = template?.parent;
+    if (!template || !parent) throw new Error("TabStrip.growSlots: 没有可用的静态页签模板");
+    while (this.slots.length < count) {
+      const clone = instantiate(template);
+      clone.name = `${template.name}_clone_${this.slots.length}`;
+      clone.active = true;
+      const wired = clone as Node & { __tabStripWired?: boolean };
+      wired.__tabStripWired = false;
+      parent.addChild(clone);
+      clone.setSiblingIndex(this.slots.length);
+      this.slots.push(clone);
+    }
+  }
+
+  /** 横向滚动只在动态增长溢出时挂一次；拖拽改偏移，不改页签样式与点击语义 */
+  private wireScroll(): void {
+    if (this.scrollWired) return;
+    this.scrollWired = true;
+    this.node.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => {
+      if (!this.scrollable) return;
+      const total = this.slotX.length > 0
+        ? Math.max(...this.slotX) - Math.min(...this.slotX) + (this.itemWidth || 0)
+        : 0;
+      const maxScroll = Math.max(0, total - this.viewportWidth);
+      this.scrollOffset = Math.max(0, Math.min(maxScroll, this.scrollOffset - event.getDelta().x));
+      this.applyScroll();
+    }, this);
+  }
+
+  /** 把缓存的槽位 x 减去滚动偏移后写回；静态页签（scrollable=false）偏移恒为 0 */
+  private applyScroll(): void {
+    for (let i = 0; i < this.slots.length; i += 1) {
+      const node = this.slots[i];
+      if (!node || !node.isValid || !node.active || this.slotX[i] == null) continue;
+      node.setPosition(this.slotX[i] - this.scrollOffset, 0, 0);
+    }
   }
 
   /** 取（并缓存）槽位上的页签组件；缺组件 = prefab 配错，立刻抛错暴露 */

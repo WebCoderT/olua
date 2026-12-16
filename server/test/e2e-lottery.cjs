@@ -391,14 +391,16 @@ async function startApp() {
 
     //#region 三、玩家 info：只下发能抽的池，drawnToday 从 0 起
 
-    group("三、玩家 info：空池不下发、drawnToday = 0");
+    group("三、玩家 info：空池也下发但不可抽、drawnToday = 0");
 
     const info = await api("GET", `roles/${roleId}/lottery`, { token: playerToken });
     check(info.code === 0, "拉奖池清单", info.message);
     const pools = (info.data && info.data.pools) || [];
     const poolIds = pools.map((pool) => pool.id);
     check(poolIds.includes(poolA) && poolIds.includes(poolB.data.id), "两个配了奖品的启用池都在", JSON.stringify(poolIds));
-    check(!poolIds.includes(emptyPool.data.id), "空池不下发（玩家看不到点不动还报错的池子）", JSON.stringify(poolIds));
+    check(poolIds.includes(emptyPool.data.id), "空池也下发（页签按后端数据动态生成）", JSON.stringify(poolIds));
+    const viewEmpty = pools.find((pool) => pool.id === emptyPool.data.id);
+    checkEqual(viewEmpty && viewEmpty.available, false, "空池 available=false（客户端置灰抽奖键）");
     const viewA = pools.find((pool) => pool.id === poolA);
     checkEqual(viewA && viewA.costBindGold, 100, "玩家侧看到每抽消耗");
     checkEqual(viewA && viewA.drawnToday, 0, "今天还没抽（drawnToday = 0）");

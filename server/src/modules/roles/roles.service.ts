@@ -1882,7 +1882,7 @@ export class RolesService {
   //#region 抽奖（#1818）
 
   /**
-   * 奖池清单（玩家侧）：只回**启用中且有物品**的池，概率与今日已抽都由服务端算好
+   * 奖池清单（玩家侧）：回全部**启用中**的池（空池也下发，available=false），概率与今日已抽都由服务端算好
    *
    * 现读库不进快照：限抽计数是运行时数据，配置快照永远到不了它；消耗 / 权重也是
    * 「点一下就到账」的资金路径，打开弹窗现拉一次最稳（#739 的判据反过来用）。
@@ -1900,7 +1900,6 @@ export class RolesService {
     const views: LotteryPoolViewDto[] = [];
     for (const pool of pools) {
       const items = itemsByPool.get(pool.id) ?? [];
-      if (items.length === 0) continue; // 空池不下发：玩家看不到一个点不动还报错的池子
       const totalWeight = items.reduce((sum, item) => sum + Math.max(1, item.weight), 0);
       views.push({
         id: pool.id,
@@ -1908,6 +1907,7 @@ export class RolesService {
         costBindGold: pool.cost_bind_gold,
         dailyLimit: pool.daily_limit,
         drawnToday: this.lottery.dailyCountOf(existing.id, pool.id, day),
+        available: items.length > 0,
         items: items.map((item) => ({
           goodId: item.good_id,
           count: item.count,

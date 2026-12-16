@@ -262,6 +262,8 @@ export const uiTexts = {
   lottery_dialog_title: "抽奖",
   /** 还没建奖池 / 奖池全停用时的空提示（服务端只下发启用且有奖品的池） */
   lottery_empty_tip: "暂无可用奖池",
+  /** 启用了但还没配奖品的池：页签可见，但抽奖键置灰 */
+  lottery_pool_empty_tip: "该奖池暂无奖品",
   /** 顶部小结：奖池名 + 每抽消耗（{name} = 奖池名，{value} = cost_bind_gold） */
   lottery_pool_summary: "{name} · 每次消耗 {value} 绑定元宝",
   /** #2031 翻页行页码：当前页/总页数 + 奖池总件数（概率仍按全量算，分页只切展示范围） */

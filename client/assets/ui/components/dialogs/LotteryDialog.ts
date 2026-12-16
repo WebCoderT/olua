@@ -147,18 +147,15 @@ export default class LotteryDialog extends BaseDialog {
     if (seq !== this.refreshSeq || !this.frame || !isValid(this.frame.node)) return;
     this.pools = info?.pools ?? [];
     this.activePoolId = this.pools[0]?.id ?? 0;
-    // 静态页签数由 prefab 决定：后台新增池时需重烘 prefab；这里先按槽位数截断，别让 setup 抛错
-    const poolSlots = this.tabStrip?.slots.length ?? 0;
-    const pools = poolSlots > 0 && this.pools.length > poolSlots ? this.pools.slice(0, poolSlots) : this.pools;
-    if (pools.length !== this.pools.length) {
-      console.warn(`[LotteryDialog] 后台奖池 ${this.pools.length} 个，prefab 只有 ${poolSlots} 颗页签；请重新生成 LotteryDialog.prefab`);
-    }
+    // 页签完全按后端返回的池生成；槽位不足时由 TabStrip 按同款样式克隆并横向滚动
+    const pools = this.pools;
     if (pools.length > 0) {
       this.tabStrip?.setup({
         keys: pools.map((pool) => `${pool.id}`),
         texts: pools.map((pool) => pool.name),
         active: pools.some((pool) => pool.id === this.activePoolId) ? `${this.activePoolId}` : `${pools[0].id}`,
         namePrefix: LOTTERY_FRAME.name,
+        grow: true,
         onSelect: (key) => this.selectPool(Number(key)),
         itemWidth: LOTTERY_TABS.itemWidth,
         itemHeight: LOTTERY_TABS.itemHeight,
@@ -254,7 +251,9 @@ export default class LotteryDialog extends BaseDialog {
     const frame = this.frame;
     if (!frame) return;
     if (frame.pageIndicator) {
-      frame.pageIndicator.string = getText("lottery_page_indicator", { page: this.page + 1, count: pageCount, total });
+      frame.pageIndicator.string = total === 0
+        ? getText("lottery_pool_empty_tip")
+        : getText("lottery_page_indicator", { page: this.page + 1, count: pageCount, total });
     }
     frame.prevPageButton?.setInteractable(this.page > 0);
     frame.nextPageButton?.setInteractable(this.page < pageCount - 1);
@@ -310,9 +309,10 @@ export default class LotteryDialog extends BaseDialog {
     // 原窗永远停在池视图：只展示单抽 / 十连；结果另开独立弹窗（#1989）
     if (frame.drawOneButtonNode) frame.drawOneButtonNode.active = !isEmpty;
     if (frame.drawTenButtonNode) frame.drawTenButtonNode.active = !isEmpty;
+    const unavailable = !pool || pool.available === false;
     const dailyFull = !!pool && pool.dailyLimit > 0 && pool.drawnToday >= pool.dailyLimit;
-    frame.drawOneButton?.setInteractable(!dailyFull);
-    frame.drawTenButton?.setInteractable(!dailyFull);
+    frame.drawOneButton?.setInteractable(!unavailable && !dailyFull);
+    frame.drawTenButton?.setInteractable(!unavailable && !dailyFull);
   }
 
   /** 余额胶囊（打开 / 开奖回执后刷新；抽奖只花绑定元宝，服务端权威） */

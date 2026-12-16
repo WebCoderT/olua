@@ -609,6 +609,10 @@ export type LotteryPoolView = {
    */
   drawnToday: number;
   /**
+   * 是否可抽（启用且已配奖品；空池只展示，抽奖会被服务端拒绝）
+   */
+  available: boolean;
+  /**
    * 物品清单（按运营配置的展示顺序；概率是服务端按当前清单算好的）
    */
   items: LotteryItemView[];
@@ -616,7 +620,7 @@ export type LotteryPoolView = {
 
 export type LotteryInfo = {
   /**
-   * 启用中的奖池（按展示顺序；空池不下发）
+   * 启用中的奖池（按展示顺序；空池也下发，available=false）
    */
   pools: LotteryPoolView[];
 };

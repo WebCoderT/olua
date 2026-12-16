@@ -38,6 +38,9 @@ export class LotteryPoolViewDto {
   @ApiProperty({ description: "今天已抽次数（不限抽时也回传，客户端不用特判）" })
   drawnToday: number;
 
+  @ApiProperty({ description: "是否可抽（启用且已配奖品；空池只展示，抽奖会被服务端拒绝）" })
+  available: boolean;
+
   @ApiProperty({ description: "物品清单（按运营配置的展示顺序；概率是服务端按当前清单算好的）", type: [LotteryItemViewDto] })
   items: LotteryItemViewDto[];
 }
@@ -45,7 +48,7 @@ export class LotteryPoolViewDto {
 
 /** `GET /roles/:id/lottery` 的回包 */
 export class LotteryInfoDto {
-  @ApiProperty({ description: "启用中的奖池（按展示顺序；空池不下发）", type: [LotteryPoolViewDto] })
+  @ApiProperty({ description: "启用中的奖池（按展示顺序；空池也下发，available=false）", type: [LotteryPoolViewDto] })
   pools: LotteryPoolViewDto[];
 }
 
