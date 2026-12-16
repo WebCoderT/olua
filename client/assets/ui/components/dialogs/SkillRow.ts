@@ -79,6 +79,15 @@ export default class SkillRow extends Component {
   public get upgradeButton(): ToneButton | null {
     return this.upgradeButtonNode?.getComponent(ToneButton) ?? null;
   }
+  /**
+   * 详情按钮（2026-12-16）：点开技能详情弹窗，替代悬停图标。
+   * 位置 / 尺寸 / 文本全烘在 prefab（生成器 lib/skill-row-parts），这里只绑事件、不碰样式。
+   */
+  @property({ type: Node })
+  public infoButtonNode: Node | null = null;
+  public get infoButton(): ToneButton | null {
+    return this.infoButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   // ── 拖拽设键（#1837）：状态只在本行内，落点命中走 ShortcutKeyBar.dropTargets ──
   /**
@@ -205,7 +214,7 @@ export default class SkillRow extends Component {
 
   /** `@property` 引用是否齐全（缺一个就别用这份 prefab，让调用方退回） */
   public isComplete(): boolean {
-    return !!(this.iconNode && this.nameLabel && this.descLabel && this.shortcutLabel && this.upgradeButton);
+    return !!(this.iconNode && this.nameLabel && this.descLabel && this.shortcutLabel && this.upgradeButton && this.infoButton);
   }
 
   /**
@@ -342,6 +351,13 @@ export default class SkillRow extends Component {
         node.targetOff(this);
         this.upgradeButton.onTap(onUpgrade, this);
       }
+    }
+
+    // ── 详情按钮（2026-12-16）：位置 / 尺寸 / 文本全在 prefab，这里只绑事件、切显隐 ──
+    // 所有技能行都显示（含未学 / 基础攻击）—— 看后台配置与「能不能升级」无关。
+    if (this.infoButton) {
+      this.infoButton.node.targetOff(this);
+      this.infoButton.onTap(onOpenDetail, this);
     }
   }
 

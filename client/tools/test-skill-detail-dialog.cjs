@@ -68,16 +68,14 @@ try {
   check("详情入口重绑前先摘旧监听（行实例会复用）", /node\.targetOff\(this\)/.test(row));
   check("详情弹窗关闭清状态", /this\.skillId = null/.test(detailDialog));
 
-  // #1718：悬停图标开详情，移出即关；两条入口的收尾互不串台
+  // 2026-12-16：详情入口从「悬停图标」改为行尾「详情」按钮；图标只剩拖拽设键
   const createRow = methodBody(listDialog, "private createRow(");
-  check("图标 MOUSE_ENTER 打开详情并先收轻量 hover 提示", /MOUSE_ENTER[\s\S]{0,200}HoverTipManager\.hide\(\)[\s\S]{0,200}this\.skillDetailDialog\.show\(skillId, \(\) => this\.rebuild\(\)\)/.test(createRow));
-  check("图标 MOUSE_LEAVE 只收悬停打开的那一份", /MOUSE_LEAVE, \(\) => this\.skillDetailDialog\.closeIfHovered\(\)/.test(createRow));
-  check("行被销毁时也收悬停详情（不留孤儿窗）", /NODE_DESTROYED, \(\) => this\.skillDetailDialog\.closeIfHovered\(\)/.test(createRow));
-  check("图标上不再挂轻量 showSkill（避免两份浮层叠加）", !/HoverTipManager\.showSkill/.test(createRow));
-  check("悬停入口走独立 show，不复用「再点即关」的 open", /show\(skillId: SkillId, onUpgraded\?: \(\) => void\): void/.test(detailDialog));
-  check("closeIfHovered 只认悬停来源", /closeIfHovered\(\): void \{\s*\n\s*if \(!this\.hovered\) return;/.test(detailDialog));
-  check("悬停窗开窗后挪到列表右侧落点", /if \(hovered && this\.dialog[\s\S]{0,240}setPosition\(cfg\.hoverPosition\.x, cfg\.hoverPosition\.y, 0\)/.test(detailDialog));
-  check("关闭时清 hovered 来源标记", /this\.hovered = false/.test(methodBody(detailDialog, "protected onClose()")));
+  check("createRow 不再绑 MOUSE_ENTER / MOUSE_LEAVE / NODE_DESTROYED", !/MOUSE_ENTER|MOUSE_LEAVE|NODE_DESTROYED/.test(createRow));
+  check("列表不再 import HoverTipManager", !/HoverTipManager/.test(listDialog));
+  check("详情弹窗无悬停 show / closeIfHovered / hovered", !/closeIfHovered\(\)|hoverPosition|private hovered|\bshow\(skillId: SkillId, onUpgraded\?:/.test(detailDialog.replace(/^\s*\*[\s\S]*?$/gm, "")));
+  check("SkillRow 有 infoButton 引用", /infoButtonNode: Node \| null = null/.test(row) && /get infoButton\(\): ToneButton/.test(row));
+  check("SkillRow.apply 绑详情按钮事件（只绑事件不改样式）", /this\.infoButton\.onTap\(onOpenDetail, this\)/.test(row));
+  check("prefab 生成器含 skill_info 按钮", /skill_info/.test(require("fs").readFileSync("client/tools/lib/skill-row-parts.cjs", "utf8")));
   //#endregion
 
   //#region C. 数据口径
@@ -95,6 +93,20 @@ try {
   }
   check("详情表整表重建（后台删行不残留）", /skillDetails\.clear\(\)/.test(detailData));
   check("详情表只读：玩法代码不许 import", !/import .*skill-detail/.test(read("assets/configs/skill.ts")) && !/import .*skill-detail/.test(read("assets/ui/core/SkillManager.ts")));
+  //#endregion
+
+  //#region D. 静态字段框架（2026-12-16：固定框架 + 字段名烘进 prefab，运行时只填值）
+  console.log("\n— D. 静态字段框架 —");
+  const detailPrefab = read("assets/ui/prefabs/dialogs/SkillDetailDialog.prefab");
+  const prefabFields = [...detailPrefab.matchAll(/"_name": "sd_f_(\w+)"/g)].map((m) => m[1]);
+  const codeFields = [...detailDialog.matchAll(/setField\(\s*"skill_detail_field_(\w+)"/g)].map((m) => m[1]);
+  check("四段标题烘进 prefab", ["basic", "growth", "combat", "effects"].every((k) => detailPrefab.includes(`sd_sec_${k}`)));
+  check("三个动态档数容器在 prefab", ["cooldown", "mp", "damage"].every((k) => detailPrefab.includes(`sd_dyn_${k}`)));
+  check("代码用到的字段行全部在 prefab", [...new Set(codeFields)].every((k) => prefabFields.includes(k)), [...new Set(codeFields)].filter((k) => !prefabFields.includes(k)).join(","));
+  check("字段行的 value 节点有 sd_v_ 命名", prefabFields.every((k) => detailPrefab.includes(`sd_v_${k}`)));
+  check("render 不再 removeAllChildren 全动态建行", !/view\.content\.removeAllChildren\(\)/.test(detailDialog));
+  check("运行时只切 active / 填 string，不 setPosition 摆静态行", /resetStatic\(\)/.test(detailDialog) && /row\.active = true/.test(detailDialog));
+  check("静态框架生成器登记", require("fs").existsSync("client/tools/gen-skill-detail-static.cjs"));
   //#endregion
 
   if (failures === 0) {

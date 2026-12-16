@@ -72,8 +72,8 @@ export const skillListDialogLayout = {
     /** 行右内距（稿：升级按钮右缘距行右缘 11） */
     insetRight: 11,
     desc: {
-      /** 说明列宽（名称行要扣掉右侧快捷键列 90，见 SkillRow.apply） */
-      width: 340,
+      /** 说明列宽（名称行要扣掉右侧快捷键列 90，见 SkillRow.apply；右侧让位给升级+详情两枚按钮） */
+      width: 310,
       /** 名称行与说明之间的间距 */
       gap: 3,
       nameHeight: 20,
@@ -91,6 +91,11 @@ export const skillListDialogLayout = {
      * **不显示花费** —— `当前等级` 这条公式只在服务端，写到这里就是第二个真相。
      */
     upgrade: { width: 56, height: 24, gap: 10, label: "升 级" },
+    /**
+     * 详情按钮（2026-12-16）：紧跟升级按钮左侧，点开技能详情弹窗（#1711 入口从「悬停图标」
+     * 改为这枚显式按钮）。所有技能行都显示（含未学 / 基础攻击——看配置与能不能升级无关）。
+     */
+    info: { width: 32, height: 24, gap: 6, label: "详 情" },
     /** 名称行右端的快捷键标注（07 稿 `.key`：右对齐、f10、暗字；没绑键位时不画） */
     shortcut: { width: 90, fontSize: T.fontSize.f10 },
   },

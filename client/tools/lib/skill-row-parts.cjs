@@ -28,8 +28,9 @@ const SKILL_ROW = {
   iconInsetLeft: 11,
   gap: 10,
   insetRight: 11,
-  desc: { width: 340, nameHeight: 20, gap: 3, fontSize: 10, lineHeight: 14, paddingY: 3 },
+  desc: { width: 310, nameHeight: 20, gap: 3, fontSize: 10, lineHeight: 14, paddingY: 3 },
   upgrade: { width: 56, height: 24, label: "升 级", fontSize: 10 },
+  info: { width: 32, height: 24, gap: 6, label: "详 情", fontSize: 10 },
   shortcut: { width: 90, fontSize: 10 },
   nameFontSize: 12,
 };
@@ -103,14 +104,26 @@ function addSkillRow(b, parentId, opt = {}) {
   });
 
   // 升级按钮：`lib/ToneButton.prefab` 的实例（#1689：只传 props，外形归 lib）
+  const upgradeX = W / 2 - R.insetRight - R.upgrade.width / 2;
   const upgrade = b.toneButton("skill_upgrade", root, {
-    x: W / 2 - R.insetRight - R.upgrade.width / 2,
+    x: upgradeX,
     y: iconCenterY,
     w: R.upgrade.width,
     h: R.upgrade.height,
     text: R.upgrade.label,
     fontSize: R.upgrade.fontSize,
     tone: "gold",
+  });
+
+  // 详情按钮（2026-12-16）：紧跟升级按钮左侧，点开技能详情。所有行都显示。
+  const info = b.toneButton("skill_info", root, {
+    x: upgradeX - R.upgrade.width / 2 - R.info.gap - R.info.width / 2,
+    y: iconCenterY,
+    w: R.info.width,
+    h: R.info.height,
+    text: R.info.label,
+    fontSize: R.info.fontSize,
+    tone: "quiet",
   });
 
   const component = b.custom(scriptType("ui/components/dialogs/SkillRow.ts.meta"), root, {
@@ -120,9 +133,10 @@ function addSkillRow(b, parentId, opt = {}) {
     descLabelNode: { __id__: desc },
     shortcutLabelNode: { __id__: shortcut },
     upgradeButtonNode: { __id__: upgrade.node },
+    infoButtonNode: { __id__: info.node },
   });
 
-  return { root, icon, name, desc, shortcut, upgrade, component };
+  return { root, icon, name, desc, shortcut, upgrade, info, component };
 }
 
 module.exports = { addSkillRow, SKILL_ROW };

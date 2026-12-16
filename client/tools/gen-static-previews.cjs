@@ -212,28 +212,6 @@ const SPECS = [
     }),
   },
   {
-    prefab: "ui/prefabs/dialogs/SkillDetailDialog.prefab",
-    container: "skill_detail_content",
-    sample: "skill_detail_static",
-    build: (b, parent) => {
-      card(b, parent, {
-        name: "skill_detail_static", y: 130, w: 554, h: 90,
-        texts: [
-          { key: "title", text: "烈火剑法", y: 22, size: 16, align: 0, x: -180, w: 180, color: C.gold },
-          { key: "meta", text: "战士 · 主动 · 35 级", y: -12, size: 12, align: 0, x: -180, w: 240 },
-        ],
-      });
-      card(b, parent, {
-        name: "skill_detail_body", y: -20, w: 554, h: 160,
-        texts: [
-          { key: "desc", text: "调用烈火之力斩击目标，造成高额物理伤害。", y: 50, size: 13, align: 0, x: -250, w: 500, wrap: true },
-          { key: "level", text: "当前等级：1 / 3", y: 0, size: 12, align: 0, x: -250, w: 300 },
-          { key: "cost", text: "消耗：魔法 20", y: -34, size: 12, align: 0, x: -250, w: 300, color: C.dim },
-        ],
-      });
-    },
-  },
-  {
     prefab: "ui/prefabs/dialogs/QuestDetailDialog.prefab",
     container: "quest_detail_list_content",
     sample: "quest_detail_static",
@@ -295,20 +273,6 @@ const SPECS = [
         [{ key: "name", text: "头饰", y: 10, size: 12 }],
         [{ key: "name", text: "武器外观", y: 10, size: 12 }],
         [{ key: "name", text: "翅膀", y: 10, size: 12 }],
-      ],
-    }),
-  },
-  {
-    prefab: "ui/prefabs/dialogs/RoleInfoDialog.prefab",
-    container: "role_alloc_rows",
-    sample: "role_alloc_static_grid",
-    build: (b, parent) => rows(b, parent, {
-      name: "role_alloc_static_grid", w: 182, h: 240, rowH: 56,
-      samples: [
-        [{ key: "name", text: "力量", y: 10, size: 12, align: 0, x: -50, w: 60 }, { key: "value", text: "10", y: 10, size: 12, align: 2, x: 65, w: 40, color: C.gold }],
-        [{ key: "name", text: "敏捷", y: 10, size: 12, align: 0, x: -50, w: 60 }, { key: "value", text: "10", y: 10, size: 12, align: 2, x: 65, w: 40, color: C.gold }],
-        [{ key: "name", text: "体力", y: 10, size: 12, align: 0, x: -50, w: 60 }, { key: "value", text: "10", y: 10, size: 12, align: 2, x: 65, w: 40, color: C.gold }],
-        [{ key: "name", text: "智力", y: 10, size: 12, align: 0, x: -50, w: 60 }, { key: "value", text: "10", y: 10, size: 12, align: 2, x: 65, w: 40, color: C.gold }],
       ],
     }),
   },

@@ -1,5 +1,4 @@
 import { instantiate, isValid, Label, Node, Prefab } from "cc";
-import HoverTipManager from "../../core/HoverTipManager";
 import StorageManager from "../../core/StorageManager";
 import { oeccupationSkills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
@@ -17,8 +16,8 @@ import { GUIDE_EVENT } from "../../../types/guide";
  * 技能列表弹窗
  * 只负责开关与技能数据读取：技能行（未学习置灰、已学习可点击）由 GameUiHelper 零件生成，
  * 技能图标**拖到底部快捷栏**即设键（#1837：键位弹窗已删，拖拽在 SkillRow 内实现）；
- * 鼠标悬停技能图标弹出技能详情弹窗（SkillDetailDialog.show，#1718），移出图标即收；
- * 点击名称 / 说明仍按 #1711 开关详情，两条入口互不干扰
+ * 详情入口（2026-12-16）：技能行尾的「详情」按钮 + 点名称 / 说明，均开技能详情弹窗
+ * （SkillDetailDialog.open，#1711）；不再有「悬停图标弹详情」（#1718 那条已废）。
  *
  * 开关语义与背包 / 商城 / 任务一致（#738）：**再点一次底栏技能按钮是关闭**，不是再叠一个。
  * 为此必须持有弹窗节点 —— 关闭按钮销毁节点后引用会失效，下次 open 时按 isValid 清理。
@@ -41,7 +40,7 @@ import { GUIDE_EVENT } from "../../../types/guide";
  * 就能看到「技能行 Prefab」并跳过去（`TabStrip.tabItemPrefab` 同款）。
  */
 export default class SkillListDialog extends BaseDialog {
-  /** 技能详情弹窗（#1711 点名称 / 说明；#1718 悬停图标；本弹窗关闭时一并收掉） */
+  /** 技能详情弹窗（点行尾「详情」按钮 / 名称 / 说明打开；本弹窗关闭时一并收掉） */
   private skillDetailDialog = new SkillDetailDialog();
   /** 技能点标签（升级成功后改数字用） */
   private pointsLabel: Label | null = null;
@@ -131,12 +130,10 @@ export default class SkillListDialog extends BaseDialog {
    *
    * prefab 来自本体 prefab 的 `SkillListBody.rowPrefab`（#1655：编辑器里可见、可跳转）。
    * 行的结构 / 行高 / 图标置灰都在 `SkillRow` 里，这里只给数据与两个回调。
-   * 悬停详情绑在图标上：点图标是「设快捷键」、悬停是「看详情」，两件事共用同一个节点
-   * （改前绑在 `item.getChildByName(skillId)` 上，靠「图标节点名 = 技能 id」找它，
-   * 现在由 `SkillRow.apply()` 保证节点名，本方法直接用 `row.iconNode`）。
    *
-   * #1718：图标上只出 620×560 的详情，不再叠 240×40 的轻量 hover 提示；
-   * 移出图标（或行被销毁）只收「悬停打开的那一份」—— 点名称打开的窗照常留着。
+   * 详情入口（2026-12-16 改）：不再是「悬停图标」，改为技能行尾的显式「详情」按钮
+   * （`SkillRow.infoButton`）与点名称 / 说明两处，统一走 `onOpenDetail` 回调 `open()`。
+   * 图标现在只负责拖拽设键，不再绑任何详情事件。
    */
   private createRow(role: Role, skillId: SkillId, shortcutText: string): Node {
     const prefab = this.rowPrefab;
@@ -161,16 +158,6 @@ export default class SkillListDialog extends BaseDialog {
       () => void this.upgrade(skillId),
       () => this.skillDetailDialog.open(skillId, () => this.rebuild()),
     );
-    const icon = row.iconNode;
-    if (icon) {
-      // 悬停 = 看详情（#1718）：点开的那一份不受 MOUSE_LEAVE 影响，所以走 closeIfHovered
-      icon.on(Node.EventType.MOUSE_ENTER, () => {
-        HoverTipManager.hide();
-        this.skillDetailDialog.show(skillId, () => this.rebuild());
-      }, this);
-      icon.on(Node.EventType.MOUSE_LEAVE, () => this.skillDetailDialog.closeIfHovered(), this);
-      icon.once(Node.EventType.NODE_DESTROYED, () => this.skillDetailDialog.closeIfHovered(), this);
-    }
     return node;
   }
 
@@ -196,10 +183,9 @@ export default class SkillListDialog extends BaseDialog {
     }
   }
 
-  /** 关闭弹窗（销毁与清引用在 BaseDialog.close）：悬停提示不随列表销毁，要显式收 */
+  /** 关闭弹窗（销毁与清引用在 BaseDialog.close）：详情弹窗不随列表销毁，要显式收 */
   protected onClose() {
     this.skillDetailDialog.close();
-    HoverTipManager.hide();
     this.pointsLabel = null;
     this.listContent = null;
     this.rowPrefab = null;

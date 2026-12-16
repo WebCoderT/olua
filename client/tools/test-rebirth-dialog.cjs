@@ -190,8 +190,9 @@ function main() {
   const roleInfo = read("assets/ui/components/dialogs/RoleInfoDialog.ts");
   // #1837：角色信息弹窗里的「转 生」入口随新稿删除 —— 弹窗不得再引 RebirthDialog，唯一入口在 NPC
   check(!/RebirthDialog/.test(roleInfo), "角色信息弹窗不再引 RebirthDialog（新稿无转生入口，走 NPC）");
-  // #1851：洗点走公用 ConfirmDialog 两步确认（禁的是自己拼第二份确认框）
-  check(/ConfirmDialog/.test(roleInfo) && !/openRebirthConfirm|createConfirmDialog|drawConfirm/.test(roleInfo), "角色信息弹窗洗点走公用 ConfirmDialog（不自己拼确认框）");
+  // 2026-12-16：属性加点 / 洗点功能已删，角色弹窗不再有洗点确认框（注释里说明「已删」不算）
+  const roleInfoCode = roleInfo.split("\n").filter((line) => !line.trimStart().startsWith("*") && !line.trimStart().startsWith("//")).join("\n");
+  check(!/resetAttrs|confirmReset|洗点/.test(roleInfoCode), "角色信息弹窗已无洗点入口（功能删除）");
 
   console.log("— 五、全部 prefab + 确认框才算转生 —");
 

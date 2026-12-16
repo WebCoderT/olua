@@ -6,7 +6,6 @@ import { getText, type uiTexts } from "../../../configs/texts";
 import type { SkillId } from "../../../types/skill";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
-import { wrappedHeight } from "../../helpers/TextLayout";
 import ToneButton from "../common/ToneButton";
 import BaseDialog from "./dialog-kit";
 import SkillDetailBody from "./SkillDetailBody";
@@ -26,16 +25,13 @@ interface DetailView {
 /**
  * 技能详情弹窗（#1711）
  *
- * 两条入口：技能列表点技能名称 / 说明打开（开关语义，#1711）；
- * 鼠标停在技能行图标上打开（#1718，`show()`），移出图标即关（`closeIfHovered()`）。
- * 悬停入口不与轻量 hover 提示叠在一起 —— 图标上只出这一份详情。
+ * 入口（2026-12-16 改）：技能列表行尾「详情」按钮 / 点技能名称 / 说明打开。
+ * 不再有「悬停图标弹详情」（原 #1718 的 `show()` / `closeIfHovered()` 已废）。
  * 这里只做展示：四段字段（基础 / 成长 / 战斗特效 / 特效槽位）全部来自
  * `configs/skill-detail` 的只读快照，升级走服务端 `upgradeSkillOnServer` ——
  * 客户端不按后台字段算任何战斗数值（#670 / 服务端权威）。
  *
  * 开关语义：同一技能再点一次 = 关；点另一个技能 = 收起旧的再开新的（不叠窗）。
- * 悬停语义相反：再次进入同一个图标仍要显示（不能被「再点即关」当成关窗），
- * 由 `hovered` 单独记来源，只让 `closeIfHovered()` 收悬停打开的那一份。
  * 升级成功后就地重绘本窗并回调列表重建（技能行上的等级 / 技能点要跟着变）。
  */
 /**
@@ -54,13 +50,6 @@ const layout = {
   name: "skill_detail_dialog",
   title: "技能详情",
   size: new Size(600, 520),
-  /**
-   * #1718 悬停图标开详情时的落点：挪到技能列表右侧，不盖住图标 —— 指针停在图标上，
-   * `MOUSE_LEAVE` 才会按「移出即关」触发（若压在图标上，开窗当场就 leave，会闪一下就关）。
-   * 列表中心 x=0 / 宽 520 → 右缘 260；间隔 20 + 本窗半宽 300 = 580（设计分辨率 1920×1080，
-   * 右缘 880 仍在 ±960 内）。点名称 / 说明打开的窗保持居中，不走这个偏移。
-   */
-  hoverPosition: new Vec2(580, 0),
   /** 头部三件：图标 + 技能名 + 熟练等级（稿 `.sd-head` 558×56 中心 y 176，分隔线 y 140） */
   icon: { name: "skill_detail_icon", position: new Vec2(-251, 176), size: new Size(56, 56) },
   titleLabel: { name: "skill_detail_title", position: new Vec2(-18, 186), size: new Size(380, 31), fontSize: T.fontSize.f16, color: T.text[1] },
@@ -98,8 +87,6 @@ const layout = {
 export default class SkillDetailDialog extends BaseDialog {
   /** 当前展示的技能（关闭时清掉，用于「同技能再点即关」） */
   private skillId: SkillId | null = null;
-  /** 本次是否由「悬停图标」打开（只由 closeIfHovered 收，点开的窗不受移出影响） */
-  private hovered = false;
   /** 升级成功后的外部刷新（技能列表就地重建，不重开列表弹窗） */
   private onUpgraded: (() => void) | null = null;
   /** 两条路径共用的视图引用 */
@@ -119,25 +106,14 @@ export default class SkillDetailDialog extends BaseDialog {
       this.close();
       return;
     }
-    this.showDetail(skillId, onUpgraded, false);
+    this.showDetail(skillId, onUpgraded);
   }
 
-  /**
-   * 悬停入口（#1718）：移出图标由 `closeIfHovered()` 收，不参与「再点即关」
-   *
-   * 再次进入同一个图标时 `open()` 的判据会把窗关掉，所以这里走独立的 show ——
-   * 悬停是「指到哪看哪」，不是开关。
-   */
-  show(skillId: SkillId, onUpgraded?: () => void): void {
-    this.showDetail(skillId, onUpgraded, true);
-  }
-
-  /** 两种入口共用的开窗路径（先收旧窗，避免两个详情叠在一起） */
-  private showDetail(skillId: SkillId, onUpgraded: (() => void) | undefined, hovered: boolean): void {
+  /** 开窗（先收旧窗，避免两个详情叠在一起） */
+  private showDetail(skillId: SkillId, onUpgraded: (() => void) | undefined): void {
     this.close();
     this.skillId = skillId;
     this.onUpgraded = onUpgraded ?? null;
-    this.hovered = hovered;
     const cfg = layout;
     this.openFrame(
       { name: cfg.name, title: cfg.title, size: cfg.size },
@@ -148,16 +124,6 @@ export default class SkillDetailDialog extends BaseDialog {
         this.render();
       },
     );
-    // 悬停窗挪到技能列表右侧：盖住图标的话开窗当场就 MOUSE_LEAVE，会闪一下就关（#1718）
-    if (hovered && this.dialog && isValid(this.dialog)) {
-      this.dialog.setPosition(cfg.hoverPosition.x, cfg.hoverPosition.y, 0);
-    }
-  }
-
-  /** 鼠标移出图标（#1718）：只收悬停打开的那一份，点名称打开的窗不受影响 */
-  closeIfHovered(): void {
-    if (!this.hovered) return;
-    this.close();
   }
 
   /** prefab 路径：实例化本体；缺注入 / 缺件返回 null，由手拼路径兜底 */
@@ -226,42 +192,64 @@ export default class SkillDetailDialog extends BaseDialog {
       }
     }
 
-    view.content.removeAllChildren();
+    // 2026-12-16：content 里四段标题 + 固定字段行已烘进 prefab（生成器 gen-skill-detail-static），
+    // 运行时不再 removeAllChildren 全动态建行 —— 只重置静态行的显隐 / 值，再填档数动态容器。
+    this.resetStatic();
     if (!detail) {
-      this.addTextRow(getText("skill_detail_empty"));
+      this.setTextRow("sd_desc", getText("skill_detail_empty"));
       return;
     }
     this.renderDetail(detail, level);
   }
 
-  /** 四段内容（段数取决于后台配置，特效槽位有几条就显示几条） */
+  /**
+   * 重置静态框架（每次 render 先走一遍）：隐藏所有字段行 / 文本行、清空动态档数容器。
+   * 不 removeAllChildren —— prefab 里的静态行是唯一结构，删了就再也填不回去。
+   */
+  private resetStatic(): void {
+    const content = this.view?.content;
+    if (!content || !isValid(content)) return;
+    for (const child of content.children) {
+      if (!isValid(child)) continue;
+      // 字段行 sd_f_* 与文本行 sd_desc / sd_effect_* / sd_tier_current 默认收起，
+      // renderDetail 按当前技能逐条点亮；动态容器 sd_dyn_* 清空上一轮的档数行。
+      if (child.name.startsWith("sd_dyn_")) {
+        child.removeAllChildren();
+        continue;
+      }
+      if (child.name.startsWith("sd_f_") || child.name === "sd_desc" || child.name === "sd_effect_main" || child.name === "sd_effect_extra" || child.name === "sd_tier_current") {
+        child.active = false;
+      }
+    }
+  }
+
+  /** 四段内容：固定字段填 prefab 静态行，随配置变化的档数行仍动态建到对应容器 */
   private renderDetail(detail: SkillDetailData, level: number): void {
-    this.addSection(getText("skill_detail_section_basic"));
-    if (detail.description) this.addDescription(detail.description);
-    this.addField("skill_detail_field_type", this.enumText(skillTypeLabels as Record<string, string>, detail.category));
-    this.addField("skill_detail_field_target", this.enumText(skillTargetTypeLabels as Record<string, string>, detail.targetType));
-    this.addField("skill_detail_field_occupation", this.occupationText(detail.occupation));
-    this.addField("skill_detail_field_level_req", `${detail.levelReq}`);
-    this.addField("skill_detail_field_distance", detail.distance > 0 ? getText("skill_detail_value_px", { value: detail.distance }) : getText("skill_detail_value_unlimited"));
+    // 段标题已烘死在 prefab（四段固定），不再动态建
+    if (detail.description) this.setTextRow("sd_desc", detail.description);
+    this.setField("skill_detail_field_type", this.enumText(skillTypeLabels as Record<string, string>, detail.category));
+    this.setField("skill_detail_field_target", this.enumText(skillTargetTypeLabels as Record<string, string>, detail.targetType));
+    this.setField("skill_detail_field_occupation", this.occupationText(detail.occupation));
+    this.setField("skill_detail_field_level_req", `${detail.levelReq}`);
+    this.setField("skill_detail_field_distance", detail.distance > 0 ? getText("skill_detail_value_px", { value: detail.distance }) : getText("skill_detail_value_unlimited"));
     // #2216：伤害半径 / 最大目标数只对区域(0)/群体(2)技能有意义，其余不展示；
-    // 0 = 沿用旧口径（半径=施法距离、上限=8）
+    // 0 = 沿用旧口径（半径=施法距离、上限=8）。静态行在 prefab 里默认 inactive，按条件点亮。
     if (detail.targetType === "0" || detail.targetType === "2") {
       const radiusText = detail.aoeRadius > 0
         ? getText("skill_detail_value_px", { value: detail.aoeRadius })
         : getText("skill_detail_value_inherit_distance");
-      this.addField("skill_detail_field_aoe_radius", radiusText);
-      const targetsText = detail.maxTargets > 0 ? `${detail.maxTargets}` : "8";
-      this.addField("skill_detail_field_max_targets", targetsText);
+      this.setField("skill_detail_field_aoe_radius", radiusText);
+      this.setField("skill_detail_field_max_targets", detail.maxTargets > 0 ? `${detail.maxTargets}` : "8");
     }
-    this.addField("skill_detail_field_behavior", this.enumText({
+    this.setField("skill_detail_field_behavior", this.enumText({
       attack: getText("skill_detail_behavior_attack"),
       status: getText("skill_detail_behavior_status"),
       dash: getText("skill_detail_behavior_dash"),
     }, detail.behavior));
-    this.addField("skill_detail_field_action", detail.action || getText("skill_detail_value_none"));
+    this.setField("skill_detail_field_action", detail.action || getText("skill_detail_value_none"));
 
-    this.addSection(getText("skill_detail_section_growth"));
-    this.addField(
+    // 成长段：熟练等级是静态行；冷却 / 魔法 / 伤害系数档数随后台配置变，仍动态建到专用容器
+    this.setField(
       "skill_detail_field_level",
       detail.isBasicAttack
         ? getText("skill_basic_level_note")
@@ -269,39 +257,38 @@ export default class SkillDetailDialog extends BaseDialog {
           ? getText("skill_detail_value_level", { level })
           : getText("label_skill_unlearned"),
     );
-    this.addTiers("skill_detail_field_cooldown", detail.cooldowns, (v) => `${v}`);
-    this.addTiers("skill_detail_field_mp", detail.mpCosts, (v) => `${v}`);
+    this.addTiers("sd_dyn_cooldown", "skill_detail_field_cooldown", detail.cooldowns, (v) => `${v}`);
+    this.addTiers("sd_dyn_mp", "skill_detail_field_mp", detail.mpCosts, (v) => `${v}`);
     detail.damageCoefficients.forEach((entry, i) => {
-      this.addField("skill_detail_field_damage", getText("skill_detail_tier", {
+      this.addFieldTo("sd_dyn_damage", "skill_detail_field_damage", getText("skill_detail_tier", {
         label: entry.baseType || getText("skill_detail_value_none"),
         level: i + 1,
         value: getText("skill_detail_value_x", { value: entry.baseTypeRate }),
       }));
     });
 
-    this.addSection(getText("skill_detail_section_combat"));
-    this.addField("skill_detail_field_crit_rate", detail.critRate > 0 ? getText("skill_detail_value_percent", { value: +(detail.critRate * 100).toFixed(2) }) : getText("skill_detail_value_none"));
-    this.addField("skill_detail_field_crit_damage", detail.critDamage > 1 ? getText("skill_detail_value_x", { value: detail.critDamage }) : getText("skill_detail_value_none"));
-    this.addField("skill_detail_field_def_ignore", detail.defIgnore > 0 ? getText("skill_detail_value_percent", { value: +(detail.defIgnore * 100).toFixed(2) }) : getText("skill_detail_value_none"));
-    this.addField("skill_detail_field_second_hit", detail.secondHitRatio > 0 ? getText("skill_detail_value_x", { value: detail.secondHitRatio }) : getText("skill_detail_value_none"));
-    this.addField("skill_detail_field_push", detail.pushDistance > 0 ? getText("skill_detail_value_px", { value: detail.pushDistance }) : getText("skill_detail_value_none"));
-    this.addField("skill_detail_field_push_chance", detail.pushChance > 0 ? getText("skill_detail_value_percent", { value: +(detail.pushChance * 100).toFixed(2) }) : getText("skill_detail_value_none"));
-    this.addField("skill_detail_field_pull", detail.pullDistance > 0 ? getText("skill_detail_value_px", { value: detail.pullDistance }) : getText("skill_detail_value_none"));
-    this.addField("skill_detail_field_status", detail.statusId || getText("skill_detail_status_none"));
-    this.addField("skill_detail_field_require_target", detail.requireTarget ? getText("skill_detail_value_yes") : getText("skill_detail_value_no"));
-    this.addField("skill_detail_field_can_auto", detail.canAuto ? getText("skill_detail_value_yes") : getText("skill_detail_value_no"));
+    // 战斗段：全部静态行填值
+    this.setField("skill_detail_field_crit_rate", detail.critRate > 0 ? getText("skill_detail_value_percent", { value: +(detail.critRate * 100).toFixed(2) }) : getText("skill_detail_value_none"));
+    this.setField("skill_detail_field_crit_damage", detail.critDamage > 1 ? getText("skill_detail_value_x", { value: detail.critDamage }) : getText("skill_detail_value_none"));
+    this.setField("skill_detail_field_def_ignore", detail.defIgnore > 0 ? getText("skill_detail_value_percent", { value: +(detail.defIgnore * 100).toFixed(2) }) : getText("skill_detail_value_none"));
+    this.setField("skill_detail_field_second_hit", detail.secondHitRatio > 0 ? getText("skill_detail_value_x", { value: detail.secondHitRatio }) : getText("skill_detail_value_none"));
+    this.setField("skill_detail_field_push", detail.pushDistance > 0 ? getText("skill_detail_value_px", { value: detail.pushDistance }) : getText("skill_detail_value_none"));
+    this.setField("skill_detail_field_push_chance", detail.pushChance > 0 ? getText("skill_detail_value_percent", { value: +(detail.pushChance * 100).toFixed(2) }) : getText("skill_detail_value_none"));
+    this.setField("skill_detail_field_pull", detail.pullDistance > 0 ? getText("skill_detail_value_px", { value: detail.pullDistance }) : getText("skill_detail_value_none"));
+    this.setField("skill_detail_field_status", detail.statusId || getText("skill_detail_status_none"));
+    this.setField("skill_detail_field_require_target", detail.requireTarget ? getText("skill_detail_value_yes") : getText("skill_detail_value_no"));
+    this.setField("skill_detail_field_can_auto", detail.canAuto ? getText("skill_detail_value_yes") : getText("skill_detail_value_no"));
 
-    this.addSection(getText("skill_detail_section_effects"));
-    // 动作伴随特效（#1742）：只有一条，没有「槽位」这一维
+    // 特效段：静态文本行填值（#1742：动作伴随特效只有一条，没有槽位维）
     const effect = detail.effect;
     if (!effect) {
-      this.addTextRow(getText("skill_detail_value_none"));
+      this.setTextRow("sd_effect_main", getText("skill_detail_value_none"));
     } else {
-      this.addTextRow(getText("skill_detail_effect_main", {
+      this.setTextRow("sd_effect_main", getText("skill_detail_effect_main", {
         name: effect.name || getText("skill_detail_value_none"),
         resource: effect.resource,
       }));
-      this.addTextRow(getText("skill_detail_effect_extra", {
+      this.setTextRow("sd_effect_extra", getText("skill_detail_effect_extra", {
         mode: this.enumText({
           once: getText("skill_detail_mode_once"),
           loop: getText("skill_detail_mode_loop"),
@@ -319,21 +306,51 @@ export default class SkillDetailDialog extends BaseDialog {
     // 当前等级下的实际冷却 / 耗蓝（按等级取档的规则在 configs/skill，与服务端同一套）
     const skill = skills.get(detail.id);
     if (skill && level > 0) {
-      this.addTextRow(getText("skill_detail_row", {
+      this.setTextRow("sd_tier_current", getText("skill_detail_row", {
         label: getText("hover_skill_cooldown", { seconds: cooldownSecondsOf(skill, level) }),
         value: getText("hover_skill_mp", { cost: mpCostOf(skill, level) }),
       }));
     }
   }
 
-  /** 按等级表逐档列；空数组 = 0（不限制），不在这条分支上写「回落第一档」 */
-  private addTiers(labelKey: TextKey, tiers: number[], format: (value: number) => string): void {
+  /** UI 文案 key → prefab 节点短名（skill_detail_field_xxx → xxx） */
+  private static shortKey(labelKey: TextKey): string {
+    return labelKey.replace(/^skill_detail_field_/, "");
+  }
+
+  /** 给 prefab 里一枚静态字段行填值并点亮（key = skill_detail_field_xxx） */
+  private setField(labelKey: TextKey, value: string): void {
+    const content = this.view?.content;
+    if (!content) return;
+    const short = SkillDetailDialog.shortKey(labelKey);
+    const row = content.getChildByName(`sd_f_${short}`);
+    if (!row) return;
+    row.active = true;
+    const valueNode = row.getChildByName(`sd_v_${short}`) ?? row.getChildByName("value");
+    const label = valueNode?.getComponent(Label);
+    if (label) label.string = value;
+  }
+
+  /** 给一枚静态文本行填值（描述 / 特效 / 当前档） */
+  private setTextRow(name: string, value: string): void {
+    const node = this.view?.content?.getChildByName(name);
+    if (!node) return;
+    node.active = true;
+    const label = node.getComponent(Label) ?? node.getChildByName("label")?.getComponent(Label);
+    if (label) label.string = value;
+  }
+
+  /**
+   * 按等级表逐档列到动态容器；空数组 = 0（不限制），不在这条分支上写「回落第一档」。
+   * 档数随后台配置变 —— 这几行是 DYNAMIC_CONTENT，运行时建到 prefab 预留的 sd_dyn_* 容器。
+   */
+  private addTiers(containerName: string, labelKey: TextKey, tiers: number[], format: (value: number) => string): void {
     if (tiers.length === 0) {
-      this.addField(labelKey, getText("skill_detail_value_none"));
+      this.addFieldTo(containerName, labelKey, getText("skill_detail_value_none"));
       return;
     }
     tiers.forEach((value, i) => {
-      this.addField(labelKey, getText("skill_detail_tier", {
+      this.addFieldTo(containerName, labelKey, getText("skill_detail_tier", {
         label: getText(labelKey),
         level: i + 1,
         value: format(value),
@@ -341,48 +358,26 @@ export default class SkillDetailDialog extends BaseDialog {
     });
   }
 
-  /** 段标题（独行，金色） */
-  private addSection(text: string): void {
-    const cfg = layout.row;
-    const row = UiHelper.createNode(`detail_section_${this.childCount()}`, new Vec2(), new Size(cfg.width, cfg.height));
-    const label = this.labelNode("section_title", text, cfg.sectionColor, cfg.sectionFontSize, new Size(cfg.width, cfg.height));
-    row.addChild(label);
-    this.view?.content?.addChild(row);
-  }
-
-  /** 字段名 / 值两列（名字与数值各自对齐，长名字不会把值挤跑） */
-  private addField(labelKey: TextKey, value: string): void {
+  /** 动态档数行：建一枚字段行并挂到指定动态容器（不碰静态框架） */
+  private addFieldTo(containerName: string, labelKey: TextKey, value: string): void {
+    const container = this.view?.content?.getChildByName(containerName);
+    if (!container) return;
     const cfg = layout.row;
     const row = UiHelper.createNode(`detail_field_${labelKey}_${this.childCount()}`, new Vec2(), new Size(cfg.width, cfg.height));
     row.addChild(this.labelNode("field_label", getText(labelKey), cfg.labelColor, cfg.fontSize, new Size(cfg.labelWidth, cfg.height)));
     const right = this.labelNode("field_value", value, cfg.valueColor, cfg.fontSize, new Size(cfg.valueWidth, cfg.height));
     right.setPosition(-cfg.width / 2 + cfg.labelWidth + cfg.valueWidth / 2, 0, 0);
     row.addChild(right);
-    this.view?.content?.addChild(row);
+    container.addChild(row);
   }
 
-  /** 整行文字（描述 / 特效明细 / 空态） */
-  private addTextRow(text: string): void {
-    const cfg = layout.row;
-    const height = wrappedHeight(text, cfg.descWidth, cfg.fontSize, cfg.descLineHeight, cfg.descMaxLines);
-    const node = this.labelNode("detail_row", text, cfg.descColor, cfg.fontSize, new Size(cfg.descWidth, height));
-    const label = node.getComponent(Label);
-    if (label) {
-      label.overflow = Label.Overflow.RESIZE_HEIGHT;
-      label.enableWrapText = true;
-      label.lineHeight = cfg.descLineHeight;
-    }
-    this.view?.content?.addChild(node);
-  }
-
-  /** 技能描述：与详情行同款换行策略，按宽度估算高度（最多 descMaxLines 行） */
-  private addDescription(text: string): void {
-    this.addTextRow(text);
-  }
-
-  /** 当前内容行数（只用于给动态节点起唯一名字，不参与布局） */
+  /** 当前动态行数（只用于给动态节点起唯一名字，不参与布局） */
   private childCount(): number {
-    return this.view?.content?.children.length ?? 0;
+    let n = 0;
+    for (const name of ["sd_dyn_cooldown", "sd_dyn_mp", "sd_dyn_damage"]) {
+      n += this.view?.content?.getChildByName(name)?.children.length ?? 0;
+    }
+    return n;
   }
 
   /** 枚举值翻译：后台存的是码，表里没有就显示原值，不造一个「未知」 */
@@ -420,12 +415,11 @@ export default class SkillDetailDialog extends BaseDialog {
     }
   }
 
-  /** 关闭时清引用：悬停提示 / 子弹窗都不挂在自己身上，这里只收自己的状态 */
+  /** 关闭时清引用 */
   protected onClose(): void {
     this.view = null;
     this.skillId = null;
     this.onUpgraded = null;
-    this.hovered = false;
   }
 }
 
