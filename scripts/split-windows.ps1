@@ -34,13 +34,16 @@ $tabs = @(
   @{ Title = "PUSH z1/combat"; Cmd = "run-push-combat.cmd" }
 )
 
-# Windows Terminal 多标签语法：标签之间必须用 `;` 分隔，后续标签以 `new-tab` 开头。
-# 少了分号，wt 会把所有 --title/cmd 当成**同一个标签**的命令参数（症状：0x80070002 找不到文件）。
+# Windows Terminal 多标签语法：标签之间用 `;` 分隔，后续标签以 `new-tab` 开头。
+# 关键：整条命令 `"cmd /c <path>"` 必须作为**一个**参数传给 wt，否则 wt 会把 cmd 后面的
+# token 拆开、连同 --title 一起丢给 cmd.exe（症状：0x80070002 / 'xxx' 不是内部命令）。
+$q = [char]34
 $wtArgs = @("--window")
 for ($i = 0; $i -lt $tabs.Count; $i++) {
   $cmdPath = Join-Path $PSScriptRoot $tabs[$i].Cmd
+  $oneCmd = "cmd /c " + $q + $cmdPath + $q   # 整条命令单参数
   if ($i -gt 0) { $wtArgs += @(";", "new-tab") }
-  $wtArgs += @("--title", $tabs[$i].Title, "cmd", "/c", $cmdPath)
+  $wtArgs += @("--title", $tabs[$i].Title, $oneCmd)
 }
 Write-Host "[wt] 打开 $($tabs.Count) 个标签（Redis/代理/存档/核心/三推送）" -ForegroundColor Green
 & wt @wtArgs

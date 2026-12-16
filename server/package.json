@@ -12,7 +12,7 @@
     "prune": "ts-prune -p tsconfig.json --ignore \"generated|node_modules\"",
     "dup": "jscpd src ../admin/src ../client/assets/ui ../client/assets/configs ../tools --min-tokens 120 --reporters consoleFull --silent",
     "start": "node --disable-warning=ExperimentalWarning dist/main.js",
-    "dev": "node --disable-warning=ExperimentalWarning -r ts-node/register src/main.ts",
+    "dev": "nodemon --watch src --ext ts --delay 1s --exec \"node --disable-warning=ExperimentalWarning -r ts-node/register\" src/main.ts",
     "test:e2e": "node --disable-warning=ExperimentalWarning test/e2e.cjs",
     "test:e2e:soak": "node --disable-warning=ExperimentalWarning test/e2e-soak.cjs",
     "test:e2e:guard": "node --disable-warning=ExperimentalWarning test/e2e-guard.cjs",

@@ -12,12 +12,14 @@ $tabs = @(
   @{ Title = "DEV 实时 :3101";  Cmd = "run-dev-realtime.cmd" }
 )
 
-# 标签之间用 `;` 分隔 + `new-tab` 开头（否则 wt 把全部参数当成一个标签的命令）
+# 标签间用 `;` + `new-tab` 分隔；整条命令 `"cmd /c <path>"` 作为一个参数传给 wt
+$q = [char]34
 $wtArgs = @("--window")
 for ($i = 0; $i -lt $tabs.Count; $i++) {
   $cmdPath = Join-Path $PSScriptRoot $tabs[$i].Cmd
+  $oneCmd = "cmd /c " + $q + $cmdPath + $q
   if ($i -gt 0) { $wtArgs += @(";", "new-tab") }
-  $wtArgs += @("--title", $tabs[$i].Title, "cmd", "/c", $cmdPath)
+  $wtArgs += @("--title", $tabs[$i].Title, $oneCmd)
 }
 Write-Host "[wt] 打开 $($tabs.Count) 个标签（开发模式：存档+实时）" -ForegroundColor Green
 & wt @wtArgs
