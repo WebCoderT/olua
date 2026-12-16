@@ -127,9 +127,9 @@ export default class MapTeleportBody extends Component {
   /**
    * 按数据刷新内容
    *
-   * 只写「哪个组件显示哪份数据」：分组名交给 `MapTeleportGroupTitle`，整组格子交给
-   * `MapTeleportGrid`（它自己复用 / 隐藏静态子节点）。节点全部从 prefab 里按
-   * `<容器名>_<type>` 取回，不在运行时实例化分组或格子。
+ * 只写「哪个组件显示哪份数据」：分组名交给 `MapTeleportGroupTitle`，整组格子交给
+ * `MapTeleportGrid`（它按样板格复用 / 克隆 / 隐藏格子）。分组节点从 prefab 按
+ * `<容器名>_<type>` 取回；格数变化由网格组件按服务端数据补齐。
    *
    * 开头先把 prefab 里铺过的组**整组收掉**，再按数据开：数据里没有的分组（运营删光了某类图 /
    * 老 prefab 多铺了一组）不该顶着预置的格子留在屏幕上 —— 下面只对「数据里有的组」赋 active，

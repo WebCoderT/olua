@@ -6,8 +6,8 @@
  * 所以得有一份「当前库里有什么」的快照 —— `server/data/config-sync.sql` 正是这份快照
  * （`audit-config-snapshot` 守点保证它与库同源）。
  *
- * 运营改完库 → `config-export` 重导快照 → 按快照把新增分组/地图手工补进
- * `MapTeleportDialog.prefab`（生成器已下线，运行时不再补 UI）。
+ * 运营改完库 → `config-export` 重导快照。格数变化由 `MapTeleportGrid` 按 prefab 样板格
+ * 运行时克隆补齐，不再需要手工把每张新地图烘进 `MapTeleportDialog.prefab`。
  *
  * 只取 `maps` 的四列：`map_id` / `label` / `level` / `type` —— 其余列（图层 JSON、像素尺寸、
  * 复活点…）与这个弹窗无关。

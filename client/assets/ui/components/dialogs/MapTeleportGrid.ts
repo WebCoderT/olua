@@ -1,4 +1,4 @@
-import { _decorator, Component, Node } from "cc";
+import { _decorator, Component, Node, instantiate } from "cc";
 import ToneButton from "../common/ToneButton";
 import MapTeleportCell from "./MapTeleportCell";
 
@@ -36,14 +36,14 @@ export interface MapGroupData {
  * `MapTeleportDialog.prefab`。把「按数据对齐格子」的逻辑放在这里，弹窗就只剩
  * 「拿到网格 → 交一组数据」，不再持有格子模板、不在运行时补 UI。
  *
- * ## 格子是静态实例（不是代码拼出来的）
+ * ## 格子样式来自 prefab，数量跟服务端数据走
  *
- * prefab 里已经按配置快照摆好了全部格子实例：`children[0]` 是网格自带的样板格
- * （承担第 1 张图），其余是挂载的格子。这里只按**下标**复用，多出来的隐藏（Layout 会重排）；
- * 缺格直接报错 —— 不在运行时实例化，避免生成出编辑器里看不到、也没有静态契约的 UI。
+ * prefab 里至少烘一颗样板格（`map_cell_sample`）：它决定格子的全部样式与子件结构。
+ * 服务端后来新增地图 / 传送点导致格数超过静态值时，直接克隆这颗样板格补到网格节点下，
+ * 由 Layout 重排；数据变少则把多余格子隐藏。这样运营怎么改地图都不用重烘 prefab。
  *
- * 不写位置、不写尺寸、不画图、不改配色 —— 全在 prefab 里（`tools/audit-dialog-static.cjs`
- * 的 `TELEPORT_STYLE_FREE` 守点会拦住写回去的代码）。
+ * 运行时只 `instantiate(样板格)` + `addChild`，不写位置、不写尺寸、不画图、不改配色 ——
+ * 所有表现仍来自 prefab。
  */
 @ccclass("MapTeleportGrid")
 export default class MapTeleportGrid extends Component {
@@ -54,24 +54,18 @@ export default class MapTeleportGrid extends Component {
   private tapped = new Set<Node>();
 
   /**
-   * prefab 里已经摆好的格子（**样板格也算第 1 格**）
+   * 当前格子节点（首颗是 prefab 里的样板格，其余是静态格 / 运行时克隆格）
    *
-   * 网格 prefab 自带一颗样板格（`map_cell_sample`），生成器只额外挂 `slice(1)` 的格子 ——
-   * 所以 `children[0]` 就是本组第 1 张图，`setCells` 从下标 0 起写，不多不少。
-   *
-   * 不能把样板排除在外：一排除就从第 2 格开始填，样板留着它的样板文案（「地图 / Lv.1」）
-   * 顶在最前面，再给第 1 张图补一颗新格 —— 弹窗里就多出一格假数据。
+   * 样板格必须参与填充，否则第一张图会落到第 2 格，顶上留一颗「地图 / Lv.1」的假格。
    */
-  private get presetCells(): Node[] {
+  private get cellNodes(): Node[] {
     return this.node.children;
   }
 
-  /** 按数据刷新静态格子：多的隐藏；prefab 少铺了格子直接报错，不运行时生成 */
+  /** 按数据刷新格子：不足时克隆样板格，多出来的隐藏（Layout 负责重排） */
   public setCells(data: MapCellData[]): void {
-    const preset = this.presetCells;
-    if (preset.length < data.length) {
-      throw new Error(`[map-teleport] 静态格子不足（${preset.length} < ${data.length}），请先补齐 MapTeleportDialog.prefab（禁止运行时生成格子）`);
-    }
+    this.ensureCells(data.length);
+    const preset = this.cellNodes;
     for (let index = 0; index < data.length; index += 1) {
       const cell = preset[index];
       cell.active = true;
@@ -80,6 +74,18 @@ export default class MapTeleportGrid extends Component {
     // prefab 里铺的格子比数据多（运营删了图）：多余的隐藏，Layout 会重排
     for (let index = data.length; index < preset.length; index += 1) {
       preset[index].active = false;
+    }
+  }
+
+  /** 格数不足时按 prefab 样板格克隆；样式 / 几何全部继承，不改任何表现字段 */
+  private ensureCells(count: number): void {
+    const nodes = this.cellNodes;
+    const template = nodes.find((node) => node && node.isValid && node.getComponent(MapTeleportCell));
+    if (!template) throw new Error("[map-teleport] 网格里没有样板格（MapTeleportGrid.prefab 被改坏了？）");
+    while (this.node.children.length < count) {
+      const cell = instantiate(template);
+      cell.active = true;
+      this.node.addChild(cell);
     }
   }
 
