@@ -233,22 +233,9 @@ const SPECS = [
       });
     },
   },
-  {
-    prefab: "ui/prefabs/dialogs/WorldMapDialog.prefab",
-    container: "world_map_area",
-    sample: "world_map_static",
-    build: (b, parent) => rows(b, parent, {
-      name: "world_map_static", w: 300, h: 480, rowH: 96, columns: 3, x: -300,
-      samples: [
-        [{ key: "name", text: "比奇省", y: 10, size: 14 }],
-        [{ key: "name", text: "沃玛森林", y: 10, size: 14 }],
-        [{ key: "name", text: "毒蛇山谷", y: 10, size: 14 }],
-        [{ key: "name", text: "盟重省", y: 10, size: 14 }],
-        [{ key: "name", text: "石墓阵", y: 10, size: 14 }],
-        [{ key: "name", text: "沙巴克", y: 10, size: 14 }],
-      ],
-    }),
-  },
+  // #2159：worldMap 的 6 行静态预览（比奇省/盟重省…）已按用户要求移除。
+  // 该弹窗走 gen-worldmap-nodes.cjs 烘图节点模板 + hideStaticPreview 隐藏机制，
+  // 不再需要这块编辑器样例；保留 spec 会在全量重跑时把它烘回来，故删除。
   {
     prefab: "ui/prefabs/dialogs/LeaderboardFrame.prefab",
     container: "list_slot",
