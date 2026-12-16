@@ -13,8 +13,8 @@ import { DropTableRow, MonsterDropRow } from "../../../database/rows";
  * 越界细节由 service 抛 40000（与 assertAttributeRanges 同一分工模式）。
  */
 
-/** 表 id 的取值形态（小写字母数字下划线；具名表可动态增删，id 是运营自起的） */
-export const DROP_TABLE_ID_PATTERN = /^[a-z][a-z0-9_]{0,49}$/;
+/** 表 id 的取值形态（字母 / 汉字 / 数字开头，可接字母、汉字、数字、下划线与【】；≤50 字符） */
+export const DROP_TABLE_ID_PATTERN = /^(?:[a-z]|\p{Script=Han}|[0-9])(?:[a-z]|\p{Script=Han}|[0-9_【】]){0,49}$/u;
 /** 单表条目数上限（防御性；现有表最多几十条） */
 export const DROP_ENTRIES_MAX = 200;
 
@@ -57,9 +57,9 @@ export class DropTableBodyDto {
 
 /** 创建具名掉落表入参（**只有创建**才带 id —— id 是主键，更新接口不带） */
 export class CreateDropTableDto extends DropTableBodyDto {
-  @ApiProperty({ description: "表 id（小写字母开头的字母/数字/下划线，≤50 字符）", pattern: DROP_TABLE_ID_PATTERN.source })
+  @ApiProperty({ description: "表 id（字母/汉字/数字开头，可含字母、汉字、数字、下划线与【】，≤50 字符）", pattern: DROP_TABLE_ID_PATTERN.source })
   @IsString({ message: "表 id 必须是字符串" })
-  @Matches(DROP_TABLE_ID_PATTERN, { message: "表 id 只能是小写字母开头的字母/数字/下划线（≤50 字符）" })
+  @Matches(DROP_TABLE_ID_PATTERN, { message: "表 id 只能是字母/汉字/数字开头，可含字母、汉字、数字、下划线与【】（≤50 字符）" })
   id: string;
 }
 

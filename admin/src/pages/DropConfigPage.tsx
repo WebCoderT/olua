@@ -53,7 +53,7 @@ function DropTableDialog({
 
   if (!open) return null;
 
-  const idValid = creating ? /^[a-z][a-z0-9_]{0,49}$/.test(id.trim()) : true;
+  const idValid = creating ? /^(?:[a-z]|\p{Script=Han}|[0-9])(?:[a-z]|\p{Script=Han}|[0-9_【】]){0,49}$/u.test(id.trim()) : true;
   const picksValue = picksFrom(picks);
   const errors = entryErrors(drafts);
   const canSubmit = idValid && picksValue !== undefined && drafts.length > 0 && errors.length === 0 && drafts.every((d) => d.goodId.trim()) && !submitting;
@@ -86,12 +86,12 @@ function DropTableDialog({
     >
       <div className="flex items-end gap-4">
         <Field label="表 id">
-          <Input value={id} disabled={!creating} className="font-mono text-xs" placeholder="如 event_bind_gold" onChange={(event) => setId(event.target.value)} />
+          <Input value={id} disabled={!creating} className="font-mono text-xs" placeholder="如 1转BOSS掉落表【装备】" onChange={(event) => setId(event.target.value)} />
         </Field>
         <PicksEditor draft={picks} onChange={setPicks} />
       </div>
       <EntriesEditor drafts={drafts} onChange={setDrafts} />
-      {!idValid ? <p className="rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">表 id 只能是小写字母开头的字母 / 数字 / 下划线（≤50 字符）。</p> : null}
+      {!idValid ? <p className="rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">表 id 只能由字母 / 汉字 / 数字 / 下划线 / 【】组成（≤50 字符）。</p> : null}
       {picksValue === undefined ? <p className="rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">抽取件数需为 ≥1 的整数（或 1 ≤ 下限 ≤ 上限）。</p> : null}
       {errors.length > 0 ? <p className="rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">{errors.join("；")}。</p> : null}
     </Modal>

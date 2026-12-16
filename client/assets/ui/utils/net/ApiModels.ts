@@ -9319,7 +9319,7 @@ export type CreateDropTable = {
    */
   entries: DropEntry[];
   /**
-   * 表 id（小写字母开头的字母/数字/下划线，≤50 字符）
+   * 表 id（字母/汉字/数字开头，可含字母、汉字、数字、下划线与【】，≤50 字符）
    */
   id: string;
 };

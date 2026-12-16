@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="74" height="82" tilewidth="48" tileheight="32" infinite="0" nextlayerid="5" nextobjectid="1">
+ <imagelayer id="1" name="ground" offsetx="0" offsety="0"><image source="27_p00.jpg" width="2048" height="2048"/></imagelayer>
+ <imagelayer id="2" name="ground_p01" offsetx="2048" offsety="0"><image source="27_p01.jpg" width="1504" height="2048"/></imagelayer>
+ <imagelayer id="3" name="ground_p02" offsetx="0" offsety="2048"><image source="27_p02.jpg" width="2048" height="576"/></imagelayer>
+ <imagelayer id="4" name="ground_p03" offsetx="2048" offsety="2048"><image source="27_p03.jpg" width="1504" height="576"/></imagelayer>
+</map>

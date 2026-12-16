@@ -39172,8 +39172,8 @@
           },
           "id": {
             "type": "string",
-            "description": "表 id（小写字母开头的字母/数字/下划线，≤50 字符）",
-            "pattern": "^[a-z][a-z0-9_]{0,49}$"
+            "description": "表 id（字母/汉字/数字开头，可含字母、汉字、数字、下划线与【】，≤50 字符）",
+            "pattern": "^(?:[a-z]|\\p{Script=Han}|[0-9])(?:[a-z]|\\p{Script=Han}|[0-9_【】]){0,49}$"
           }
         },
         "required": [
