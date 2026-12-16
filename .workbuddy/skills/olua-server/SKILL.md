@@ -612,6 +612,16 @@ e2e 写法（原 `e2e-map-monitor` 的「二·五」段，套件已随 #1529 删
 调 `applyPush()`，方向 = 施法者 → 怪，时长取 `runtime_params.monster_ai.pushDuration`，
 `stepMonster` 里击退优先于施法硬直，落点走普通位置广播（**不需要新协议帧**）。
 
+**区域技能三字段（#2216）**：`skills.distance` 只管施法距离（施法者→落点，**超出直接
+`rejected: out_of_range` 不夹取**，够不着就走近再放）；伤害半径 = `aoe_radius`（0 = 沿用
+distance，两者都 0 = 默认 200 + warn）；命中上限 = `max_targets`（0 = 沿用 8，硬顶 32）。
+三列都进 `SKILL_COLUMNS` + `SkillRow` + `SkillDto` + `skillOf` 驼峰映射（`aoeRadius/maxTargets`），
+漏一处就是「PATCH 200 但库不变 / 结算读 undefined」。上限常量 `AOE_MAX_TARGETS` /
+`AOE_TARGETS_HARD_CAP` / `AOE_DEFAULT_RADIUS` 在 `common/constants/game-config`，DTO 的 @Max
+与结算的 `Math.min` 共用同一份；怪+人合并后只切一次名额。客户端不夹取落点、上报真实坐标，
+超距经 `SkillContext.groundOutOfRange` 信号在 `SkillManager` 提示后中止（不播动作/音效/特效、
+不上报 cast）。守点 `client/tools/test-area-skill-fields.cjs` + `test-player-pvp.cjs`。
+
 **键名陷阱**：`skillOf()` 返回 `applySkillOverrides` 归一化后的**驼峰**对象
 （`damageCoefficients / castLockMs / pushDistance`），写 `skill.push_distance` 拿到 `undefined`
 → 击退静默失效、不报错。加技能字段的顺序：`SkillSource` 补列 → 缓存里映射成驼峰 → 消费方读驼峰。

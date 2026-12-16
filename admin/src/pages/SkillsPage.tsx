@@ -112,6 +112,10 @@ interface SkillForm {
    */
   tiers: Array<{ cooldown: string; mpCost: string }>;
   distance: string;
+  /** 伤害半径（#2216；0 = 沿用施法距离，存量技能口径不变） */
+  aoeRadius: string;
+  /** 命中目标上限（#2216；0 = 沿用默认 8） */
+  maxTargets: string;
   levelReq: string;
   requireTarget: boolean;
   canAuto: boolean;
@@ -191,6 +195,8 @@ function toForm(item: Skill): SkillForm {
     castAudio: item.castAudio ?? "",
     tiers: mergeSkillTiers(item.cooldowns ?? [], item.mpCosts ?? []),
     distance: String(item.distance),
+    aoeRadius: String(item.aoeRadius ?? 0),
+    maxTargets: String(item.maxTargets ?? 0),
     levelReq: String(item.levelReq),
     requireTarget: item.requireTarget,
     canAuto: item.canAuto,
@@ -235,6 +241,8 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     category: "0",
     targetType: "1",
     behavior: "attack",
+    aoeRadius: "0",
+    maxTargets: "0",
     levelReq: "1",
     requireTarget: true,
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
@@ -502,6 +510,8 @@ function SkillEditDialog({
   // 「这个技能做了什么」，归下面的特殊效果组，勾中才校验
   const numberChecks: (string | null)[] = [
     checkNumber(form.distance, { name: "施法距离", min: 0, max: 100_000 }),
+    checkNumber(form.aoeRadius, { name: "伤害半径", min: 0, max: 100_000 }),
+    checkNumber(form.maxTargets, { name: "最大目标数", min: 0, max: 32, int: true }),
     checkNumber(form.levelReq, { name: "等级需求", min: 1, max: 200, int: true }),
   ];
   // 特殊效果（#1691）：状态技能整段不渲染、未勾选的组不渲染 —— 这两种都**不校验**，
@@ -614,6 +624,8 @@ function SkillEditDialog({
       cooldowns: tierRows.map((row) => Number(row.cooldown)),
       mpCosts: tierRows.map((row) => Number(row.mpCost)),
       distance: Number(form.distance),
+      aoeRadius: Number(form.aoeRadius),
+      maxTargets: Number(form.maxTargets),
       levelReq: Number(form.levelReq),
       requireTarget: form.requireTarget,
       canAuto: form.canAuto,
@@ -789,8 +801,14 @@ function SkillEditDialog({
           释放限制（动作锁一律跟随动画，出手期间锁移动与再次出手）
         </span>
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-2">
-          <Field label="施法距离" hint="0 = 不限">
+          <Field label="施法距离" hint="角色到落点的最大距离，超出无法释放；0 = 不限">
             <Input type="number" min={0} value={form.distance} onChange={(event) => set("distance", event.target.value)} />
+          </Field>
+          <Field label="伤害半径" hint="落点周围多大一圈，0 = 沿用施法距离">
+            <Input type="number" min={0} value={form.aoeRadius} onChange={(event) => set("aoeRadius", event.target.value)} />
+          </Field>
+          <Field label="最大目标数" hint="一次最多打几个，0 = 沿用默认 8；上限 32">
+            <Input type="number" min={0} max={32} value={form.maxTargets} onChange={(event) => set("maxTargets", event.target.value)} />
           </Field>
           <Field label="等级需求" hint={locked ? "基础攻击固定为 1" : undefined}>
             <Input type="number" min={1} value={form.levelReq} disabled={locked} onChange={(event) => set("levelReq", event.target.value)} />
@@ -1112,6 +1130,8 @@ function emptyCreateForm() {
     castAudio: "",
     cooldown: "8",
     distance: "80",
+    aoeRadius: "0",
+    maxTargets: "0",
     statusId: "",
     rate: "1.5",
   };
@@ -1244,6 +1264,8 @@ function SkillCreateDialog({
       cooldowns: [form.isBasicAttack ? 1 : Number(form.cooldown)],
       mpCosts: [0],
       distance: Number(form.distance),
+      aoeRadius: Number(form.aoeRadius),
+      maxTargets: Number(form.maxTargets),
       levelReq: form.isBasicAttack ? 1 : undefined,
       statusId: form.isBasicAttack ? "" : form.statusId,
       requireTarget: form.isBasicAttack ? true : !stateful,
