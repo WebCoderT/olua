@@ -37,17 +37,17 @@ export class MonsterCardStarRepository {
 
   insert(row: MonsterCardStarRow): void {
     this.db.run(
-      `INSERT INTO monster_card_stars (card_id, target_star, materials, attr_bonus, updated_at)
+      `INSERT INTO monster_card_stars (card_id, target_star, materials, attr_value, updated_at)
        VALUES (?, ?, ?, ?, ?)`,
-      [row.card_id, row.target_star, row.materials, row.attr_bonus, row.updated_at],
+      [row.card_id, row.target_star, row.materials, row.attr_value, row.updated_at],
     );
   }
 
   update(row: MonsterCardStarRow): { changes: number } {
     return this.db.execute(
-      `UPDATE monster_card_stars SET materials = ?, attr_bonus = ?, updated_at = ?
+      `UPDATE monster_card_stars SET materials = ?, attr_value = ?, updated_at = ?
        WHERE card_id = ? AND target_star = ?`,
-      [row.materials, row.attr_bonus, row.updated_at, row.card_id, row.target_star],
+      [row.materials, row.attr_value, row.updated_at, row.card_id, row.target_star],
     );
   }
 

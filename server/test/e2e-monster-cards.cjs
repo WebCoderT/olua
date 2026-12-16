@@ -95,6 +95,11 @@ async function api(baseUrl, method, route, options = {}) {
     const created = await req("POST", "admin/monster-cards", { monsterId: "monster_1001", quality: 3, maxStar: 5 });
     check(created.code === 0 && created.data.id === "card_monster_1001", "缺省 id 派生", JSON.stringify(created));
     check(created.data.label === "卡片·monster_1001", "缺省名称派生");
+    check(created.data.attrKey === "maxHp", "缺省属性是血量 maxHp", String(created.data.attrKey));
+    const customAttr = await req("POST", "admin/monster-cards", { monsterId: "monster_2002", attrKey: "physicalAttack", maxStar: 3 });
+    check(customAttr.code === 0 && customAttr.data.attrKey === "physicalAttack", "属性可改成物攻", JSON.stringify(customAttr.data));
+    const badAttrKey = await req("POST", "admin/monster-cards", { monsterId: "x_bad", attrKey: "notAnAttr" });
+    check(badAttrKey.code === 40000, "属性键不在白名单被拒", String(badAttrKey.code));
     const dup = await req("POST", "admin/monster-cards", { monsterId: "x", id: "card_monster_1001" });
     check(dup.code === 50171, "重复 id → 50171", String(dup.code));
     const edited = await req("PATCH", "admin/monster-cards/card_monster_1001", { label: "烈火卡", quality: 4 });
@@ -104,30 +109,30 @@ async function api(baseUrl, method, route, options = {}) {
 
     group("二、星级规则 CRUD");
     const mat = [{ star: 1, count: 5 }];
-    const bonus = { physicalAttack: 10 };
-    const s2 = await req("POST", "admin/monster-card-stars/card_monster_1001/2", { materials: mat, attrBonus: bonus });
-    check(s2.code === 0 && s2.data.targetStar === 2, "建 2 星规则");
+    const s2 = await req("POST", "admin/monster-card-stars/card_monster_1001/2", { materials: mat });
+    check(s2.code === 0 && s2.data.targetStar === 2, "建 2 星规则（缺省 attrValue=1）");
+    check(s2.data.attrValue === 1, "星级缺省加成数是 1", String(s2.data.attrValue));
     check(JSON.stringify(s2.data.materials) === JSON.stringify(mat), "材料清单回读一致");
     const s3 = await req("POST", "admin/monster-card-stars/card_monster_1001/3", {
-      materials: [{ star: 2, count: 1 }, { star: 1, count: 20 }], attrBonus: { maxHp: 50 },
+      materials: [{ star: 2, count: 1 }, { star: 1, count: 20 }], attrValue: 5,
     });
-    check(s3.code === 0 && s3.data.materials.length === 2, "通用材料清单（多材料）");
+    check(s3.code === 0 && s3.data.materials.length === 2 && s3.data.attrValue === 5, "通用材料清单 + 自定义加成值");
     const list = await req("GET", "admin/monster-card-stars?cardId=card_monster_1001");
     check(list.data.total === 2 && list.data.list[0].targetStar === 2, "按卡片列规则、目标星升序");
-    const badStar = await req("POST", "admin/monster-card-stars/card_monster_1001/6", { materials: mat, attrBonus: bonus });
+    const badStar = await req("POST", "admin/monster-card-stars/card_monster_1001/6", { materials: mat, attrValue: 1 });
     check(badStar.code === 50173, "目标星超过 max_star → 50173", String(badStar.code));
     const editedStar = await req("PATCH", "admin/monster-card-stars/card_monster_1001/2", {
-      materials: [{ star: 1, count: 6 }], attrBonus: { physicalAttack: 12 },
+      materials: [{ star: 1, count: 6 }], attrValue: 9,
     });
-    check(editedStar.data.materials[0].count === 6, "规则编辑生效");
+    check(editedStar.data.materials[0].count === 6 && editedStar.data.attrValue === 9, "规则编辑生效（材料 + 加成值）");
 
     group("三、形状校验");
-    const emptyMat = await req("POST", "admin/monster-card-stars/card_monster_1001/4", { materials: [], attrBonus: {} });
+    const emptyMat = await req("POST", "admin/monster-card-stars/card_monster_1001/4", { materials: [], attrValue: 1 });
     check(emptyMat.code === 40000 || emptyMat.code === 50173, "空材料被拒", String(emptyMat.code));
     const badAttr = await req("POST", "admin/monster-card-stars/card_monster_1001/4", {
-      materials: mat, attrBonus: { physicalAttack: "not-a-number" },
+      materials: mat, attrValue: "not-a-number",
     });
-    check(badAttr.code === 40000 || badAttr.code === 50173, "非数值属性被拒", String(badAttr.code));
+    check(badAttr.code === 40000 || badAttr.code === 50173, "非数值加成被拒", String(badAttr.code));
 
     group("四、删卡级联");
     const removed = await req("DELETE", "admin/monster-cards/card_monster_1001");

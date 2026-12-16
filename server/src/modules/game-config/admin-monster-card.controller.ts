@@ -22,7 +22,8 @@ import {
  * 管理端 · 怪物卡片定义（#2147）
  *
  * 一行 = 一种怪物卡片。品质 / 最高星级 / 来源怪物全在这里配；
- * 每星的合成材料与属性加成在 `AdminMonsterCardStarController` 配。
+ * 这张卡选定的属性 `attrKey` 也在这里配（缺省 maxHp，随星级成长的加成数在星级规则里）。
+ * 每星的合成材料与加成数值在 `AdminMonsterCardStarController` 配。
  *
  * 卡片 id 一旦发出去就会被玩家的持有数据引用，**不可改**；删除卡片会级联删掉
  * 它的全部星级规则（返回值带删了几条）。本期客户端不接入，玩家持有数据不在本模块。
@@ -55,6 +56,7 @@ export class AdminMonsterCardController {
     description:
       "只填来源怪物 id 就能建：`id` 缺省 `card_<怪物 id>`、名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。\n\n" +
       "- `id` 撞已有行 → 409（`50171`）。\n" +
+      "- `attrKey` 是这张卡选定的属性（缺省 maxHp，可选物攻/魔防/暴击等，白名单见 samsara.ts）。\n" +
       "- 建完记得到「星级规则」为它配 2~10 星的合成材料 —— 缺行 = 那一星无法合成。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

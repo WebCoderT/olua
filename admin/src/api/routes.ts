@@ -1155,7 +1155,7 @@ export const routes = {
     /**
      * 编辑一条星级规则（部分更新）（PATCH /admin/monster-card-stars/{cardId}/{targetStar}）
      *
-     * 按 `(cardId, targetStar)` 定位，整份替换 `materials` / `attrBonus`。
+     * 按 `(cardId, targetStar)` 定位，整份替换 `materials` / `attrValue`。
      */
     update: (cardId: string, targetStar: string) => `/admin/monster-card-stars/${encodeURIComponent(cardId)}/${encodeURIComponent(targetStar)}`,
     /**

@@ -69,18 +69,18 @@ export class MonsterCardRepository {
 
   insert(row: MonsterCardRow): void {
     this.db.run(
-      `INSERT INTO monster_cards (id, monster_id, label, icon, quality, max_star, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [row.id, row.monster_id, row.label, row.icon, row.quality, row.max_star, row.updated_at],
+      `INSERT INTO monster_cards (id, monster_id, label, icon, quality, max_star, attr_key, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.monster_id, row.label, row.icon, row.quality, row.max_star, row.attr_key, row.updated_at],
     );
   }
 
   update(row: MonsterCardRow): { changes: number } {
     return this.db.execute(
       `UPDATE monster_cards SET
-         monster_id = ?, label = ?, icon = ?, quality = ?, max_star = ?, updated_at = ?
+         monster_id = ?, label = ?, icon = ?, quality = ?, max_star = ?, attr_key = ?, updated_at = ?
        WHERE id = ?`,
-      [row.monster_id, row.label, row.icon, row.quality, row.max_star, row.updated_at, row.id],
+      [row.monster_id, row.label, row.icon, row.quality, row.max_star, row.attr_key, row.updated_at, row.id],
     );
   }
 

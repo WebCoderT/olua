@@ -2,8 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import {
   IsArray,
+  IsIn,
   IsInt,
-  IsObject,
   IsOptional,
   IsString,
   ArrayMaxSize,
@@ -14,6 +14,9 @@ import {
 } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import {
+  CARD_ATTR_KEYS,
+  CARD_DEFAULT_ATTR,
+  CARD_DEFAULT_STAR_VALUE,
   CARD_ATTR_VALUE_MAX,
   CARD_ATTR_VALUE_MIN,
   CARD_ICON_MAX,
@@ -41,6 +44,8 @@ export class MonsterCardDto {
   quality: number;
   @ApiProperty({ description: "最高星级（1~10）" })
   maxStar: number;
+  @ApiProperty({ description: "这张卡选定的属性键（全星共用，缺省 maxHp）" })
+  attrKey: string;
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -52,6 +57,7 @@ export class MonsterCardDto {
     dto.icon = row.icon;
     dto.quality = row.quality;
     dto.maxStar = row.max_star;
+    dto.attrKey = row.attr_key;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -102,8 +108,8 @@ export class MonsterCardStarDto {
   targetStar: number;
   @ApiProperty({ description: "材料清单（星级 + 数量）", type: [CardMaterialDto] })
   materials: CardMaterialDto[];
-  @ApiProperty({ description: "属性加成包（键名后台自由填）", additionalProperties: { type: "number" } })
-  attrBonus: Record<string, number>;
+  @ApiProperty({ description: "这一星的属性加成数（属性键由卡片定义指定，缺省 1）" })
+  attrValue: number;
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -112,7 +118,7 @@ export class MonsterCardStarDto {
     dto.cardId = row.card_id;
     dto.targetStar = row.target_star;
     dto.materials = JSON.parse(row.materials) as CardMaterialDto[];
-    dto.attrBonus = JSON.parse(row.attr_bonus) as Record<string, number>;
+    dto.attrValue = row.attr_value;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -171,6 +177,12 @@ export class CreateMonsterCardDto {
   @Min(CARD_STAR_MIN, { message: `最高星级至少为 ${CARD_STAR_MIN}` })
   @Max(CARD_STAR_MAX, { message: `最高星级不能超过 ${CARD_STAR_MAX}` })
   maxStar?: number;
+
+  @ApiPropertyOptional({ description: `卡片属性键（缺省 ${CARD_DEFAULT_ATTR}，可选：${CARD_ATTR_KEYS.join("/")}）`, enum: CARD_ATTR_KEYS })
+  @IsOptional()
+  @IsString({ message: "属性键必须是字符串" })
+  @IsIn(CARD_ATTR_KEYS, { message: `属性键必须是 ${CARD_ATTR_KEYS.join(" / ")} 之一` })
+  attrKey?: string;
 }
 
 /** 编辑卡片（部分更新，id 不可改） */
@@ -207,6 +219,12 @@ export class UpdateMonsterCardDto {
   @Min(CARD_STAR_MIN, { message: `最高星级至少为 ${CARD_STAR_MIN}` })
   @Max(CARD_STAR_MAX, { message: `最高星级不能超过 ${CARD_STAR_MAX}` })
   maxStar?: number;
+
+  @ApiPropertyOptional({ description: `卡片属性键（缺省 ${CARD_DEFAULT_ATTR}，可选：${CARD_ATTR_KEYS.join("/")}）`, enum: CARD_ATTR_KEYS })
+  @IsOptional()
+  @IsString({ message: "属性键必须是字符串" })
+  @IsIn(CARD_ATTR_KEYS, { message: `属性键必须是 ${CARD_ATTR_KEYS.join(" / ")} 之一` })
+  attrKey?: string;
 }
 
 /** 删除卡片的结果（级联删掉几星级规则） */
@@ -227,11 +245,16 @@ export class MonsterCardStarBodyDto {
   materials: CardMaterialDto[];
 
   @ApiProperty({
-    description: "属性加成包（键名自由填，值为数值）",
-    additionalProperties: { type: "number", minimum: CARD_ATTR_VALUE_MIN, maximum: CARD_ATTR_VALUE_MAX },
+    description: `这一星的属性加成数（缺省 ${CARD_DEFAULT_STAR_VALUE}；属性键由卡片定义指定）`,
+    minimum: CARD_ATTR_VALUE_MIN,
+    maximum: CARD_ATTR_VALUE_MAX,
   })
-  @IsObject({ message: "属性加成包必须是对象" })
-  attrBonus: Record<string, number>;
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: "属性加成数必须是整数" })
+  @Min(CARD_ATTR_VALUE_MIN, { message: `属性加成数不能小于 ${CARD_ATTR_VALUE_MIN}` })
+  @Max(CARD_ATTR_VALUE_MAX, { message: `属性加成数不能超过 ${CARD_ATTR_VALUE_MAX}` })
+  attrValue: number;
 }
 
 /** 删除一条星级规则的结果 */

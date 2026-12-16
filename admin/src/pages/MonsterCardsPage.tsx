@@ -9,7 +9,6 @@ import type {
   MonsterCardStar,
   UpdateMonsterCard,
 } from "../api";
-import { RANGE_FIELDS, SCALAR_ROWS } from "../components/AttributesEditor";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FilterBar } from "../components/FilterBar";
 import { GameIcon } from "../components/GameImage";
@@ -25,29 +24,21 @@ import { toastSuccess } from "../store/toast";
 const STAR_MIN = 1;
 const STAR_MAX = 10;
 
-type CardForm = { monsterId: string; label: string; icon: string; quality: number; maxStar: number };
-type AttrRow = { key: string; value: number };
-type StarForm = { materials: CardMaterial[]; attrRows: AttrRow[] };
+type CardAttrKey = NonNullable<CreateMonsterCard["attrKey"]>;
+type CardForm = { monsterId: string; label: string; icon: string; quality: number; maxStar: number; attrKey: CardAttrKey };
+type StarForm = { materials: CardMaterial[]; attrValue: number };
 
-/** 可选属性与 AttributesEditor 同源；卡片属性加成按每个 key 单值存，区间属性填基准值。 */
+/** 可选属性白名单（与服务端 monster-cards.ts / samsara.ts 同源，生成类型的联合类型也一致）。 */
 const ATTRIBUTE_OPTIONS = [
-  ...SCALAR_ROWS.map((item) => ({ key: item.key as string, label: item.short })),
-  ...RANGE_FIELDS.map((item) => ({ key: item.key as string, label: item.label })),
-];
+  { key: "maxHp", label: "生命" }, { key: "maxMp", label: "魔法" }, { key: "hpRecover", label: "生命恢复" },
+  { key: "physicalAttack", label: "物理攻击" }, { key: "magicAttack", label: "魔法攻击" }, { key: "taoistAttack", label: "道术攻击" },
+  { key: "physicalDefense", label: "物理防御" }, { key: "magicDefense", label: "魔法防御" }, { key: "taoistDefense", label: "道术防御" },
+  { key: "critRate", label: "暴击率" }, { key: "critDamage", label: "暴击伤害" }, { key: "defIgnore", label: "破甲" },
+] as const;
 const attrLabel = (key: string) => ATTRIBUTE_OPTIONS.find((item) => item.key === key)?.label ?? key;
 
-const emptyCardForm = (): CardForm => ({ monsterId: "", label: "", icon: "", quality: 1, maxStar: STAR_MAX });
-const emptyStarForm = (): StarForm => ({ materials: [{ star: 1, count: 5 }], attrRows: [{ key: "maxHp", value: 10 }] });
-
-/** attrBonus 自由字典 → 可编辑行；未知 key 照实显示，不悄悄丢掉运营已写的值。 */
-const attrRowsOf = (bonus: Record<string, number>): AttrRow[] => {
-  const rows = Object.entries(bonus).map(([key, value]) => ({ key, value: Number(value) || 0 }));
-  return rows.length ? rows : [{ key: "maxHp", value: 10 }];
-};
-/** 编辑行 → attrBonus：同名 key 后者覆盖前者，不改服务端自由字典的契约。 */
-const attrBonusOf = (rows: AttrRow[]): Record<string, number> => Object.fromEntries(
-  rows.filter((row) => row.key && Number.isFinite(row.value)).map((row) => [row.key, row.value]),
-);
+const emptyCardForm = (): CardForm => ({ monsterId: "", label: "", icon: "", quality: 1, maxStar: STAR_MAX, attrKey: "maxHp" });
+const emptyStarForm = (): StarForm => ({ materials: [{ star: 1, count: 5 }], attrValue: 1 });
 
 /** 卡片品质：唯一来源，界面只选名字不手填数字（存储值仍是整数，由服务端裁决） */
 const CARD_QUALITIES = [
@@ -67,23 +58,14 @@ function materialText(materials: CardMaterial[]): string {
   return materials.map((m) => `${m.count}×${m.star}星`).join(" + ");
 }
 
-/** 属性加成包的短展示：生命 +10 / 物攻 +5；空包显示 — */
-function attributeText(bonus: Record<string, number>): string {
-  const parts = Object.entries(bonus).filter(([, value]) => Number.isFinite(value) && value !== 0)
-    .map(([key, value]) => `${attrLabel(key)} +${value}`);
-  return parts.length ? parts.join(" / ") : "—";
+/** 这一星的属性加成短展示：生命 +1 */
+function attributeText(attrKey: string, value: number): string {
+  return Number.isFinite(value) && value !== 0 ? `${attrLabel(attrKey)} +${value}` : "—";
 }
 
-/** 升到 targetStar 的累计属性：把 2..targetStar 每一星的 attrBonus 逐项相加。 */
-function cumulativeBonus(rules: MonsterCardStar[], targetStar: number): Record<string, number> {
-  const total: Record<string, number> = {};
-  for (const rule of rules) {
-    if (rule.targetStar > targetStar) continue;
-    for (const [key, value] of Object.entries(rule.attrBonus)) {
-      total[key] = (total[key] ?? 0) + Number(value || 0);
-    }
-  }
-  return total;
+/** 升到 targetStar 的累计加成：把 2..targetStar 每一星的 attrValue 相加。 */
+function cumulativeValue(rules: MonsterCardStar[], targetStar: number): number {
+  return rules.reduce((sum, rule) => rule.targetStar <= targetStar ? sum + (Number(rule.attrValue) || 0) : sum, 0);
 }
 
 /**
@@ -157,7 +139,7 @@ export function MonsterCardsPage() {
       for (const targetStar of missing) {
         await monsterCardStarsApi.create(card.id, String(targetStar), {
           materials: [{ star: targetStar - 1, count: 5 }],
-          attrBonus: {},
+          attrValue: 1,
         });
       }
       toastSuccess(`已补齐 ${missing.length} 条星级规则`);
@@ -181,7 +163,7 @@ export function MonsterCardsPage() {
   const openEdit = (item: MonsterCard) => {
     setCreating(false);
     setEditing(item);
-    setForm({ monsterId: item.monsterId, label: item.label, icon: item.icon, quality: item.quality, maxStar: item.maxStar });
+    setForm({ monsterId: item.monsterId, label: item.label, icon: item.icon, quality: item.quality, maxStar: item.maxStar, attrKey: item.attrKey as CardAttrKey });
   };
   const closeDialog = () => { setCreating(false); setEditing(null); };
 
@@ -190,7 +172,7 @@ export function MonsterCardsPage() {
     try {
       const body: CreateMonsterCard & UpdateMonsterCard = {
         monsterId: form.monsterId.trim(), label: form.label.trim(), icon: form.icon.trim(),
-        quality: form.quality, maxStar: form.maxStar,
+        quality: form.quality, maxStar: form.maxStar, attrKey: form.attrKey,
       };
       if (creating) await monsterCardsApi.create(body);
       else if (editing) await monsterCardsApi.update(editing.id, body);
@@ -230,22 +212,19 @@ export function MonsterCardsPage() {
     setStarEditing({ targetStar: star.targetStar, creating: false });
     setStarForm({
       materials: star.materials.map((m) => ({ star: m.star, count: m.count })),
-      attrRows: attrRowsOf(star.attrBonus),
+      attrValue: star.attrValue,
     });
   };
 
-  const attrBonus = attrBonusOf(starForm.attrRows);
   const starValid = starForm.materials.length > 0 && starForm.materials.every((m) =>
     Number.isInteger(m.star) && m.star >= STAR_MIN && m.star <= STAR_MAX && Number.isInteger(m.count) && m.count >= 1)
-    && starForm.attrRows.length > 0
-    && starForm.attrRows.every((row) => row.key && Number.isFinite(row.value))
-    && Object.keys(attrBonus).length === starForm.attrRows.length;
+    && Number.isInteger(starForm.attrValue);
 
   const submitStar = async () => {
     if (!expanded || !starEditing || !starValid) return;
     setStarSaving(true);
     try {
-      const body = { materials: starForm.materials, attrBonus };
+      const body = { materials: starForm.materials, attrValue: starForm.attrValue };
       if (starEditing.creating) {
         await monsterCardStarsApi.create(expanded, String(starEditing.targetStar), body);
       } else {
@@ -323,6 +302,7 @@ export function MonsterCardsPage() {
                   <p className="truncate font-mono text-ink-5">{item.id}</p>
                   <p>来源：<span className="font-mono">{item.monsterId || "—"}</span></p>
                   <p>最高 <span className="legend-num text-ink-2">{item.maxStar}</span> 星</p>
+                  <p>属性：<span className="legend-num text-ink-2">{attrLabel(item.attrKey)}</span>（{item.attrKey}）</p>
                   <p>{formatTime(item.updatedAt)}</p>
                 </div>
               </div>
@@ -378,6 +358,11 @@ export function MonsterCardsPage() {
             pickLabel="选择卡面"
             disabled={saving}
           />
+          <Field label="卡片属性" hint="这张卡随星级成长的属性；缺省生命，可选物攻/魔防/暴击等。改这里全星生效">
+            <Select value={form.attrKey} onChange={(e) => setForm({ ...form, attrKey: e.target.value as CardAttrKey })}>
+              {ATTRIBUTE_OPTIONS.map((opt) => <option key={opt.key} value={opt.key}>{opt.label}（{opt.key}）</option>)}
+            </Select>
+          </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="品质">
               <Select value={String(form.quality)} onChange={(e) => setForm({ ...form, quality: Number(e.target.value) })}>
@@ -396,7 +381,7 @@ export function MonsterCardsPage() {
         <Modal
           open
           title={<>合成链 · {data.list.find((c) => c.id === expanded)?.label}</>}
-          hint="每星的属性加成只对这张卡生效；累计列是把 2 星到该星的属性逐项相加。"
+          hint="每升一星按这张卡选定的属性增加对应数值；累计列是把 2 星到该星的加成相加。"
           size="lg"
           onClose={() => { setExpanded(null); setStars([]); }}
         >
@@ -421,8 +406,8 @@ export function MonsterCardsPage() {
                       <tr>
                         <th className={thClass}>目标星</th>
                         <th className={thClass}>材料清单</th>
-                        <th className={thClass}>本星属性</th>
-                        <th className={thClass}>累计属性</th>
+                        <th className={thClass}>本星加成</th>
+                        <th className={thClass}>累计加成</th>
                         <th className={thClass}>更新时间</th>
                         <th className={`${thClass} text-right`}>操作</th>
                       </tr>
@@ -434,8 +419,8 @@ export function MonsterCardsPage() {
                           <tr key={star} className="transition hover:bg-surface-4/30">
                             <td className={tdClass}><Badge tone="gold">升 {star} 星</Badge></td>
                             <td className={`${tdClass} text-xs text-ink-3`}>{rule ? materialText(rule.materials) : "—"}</td>
-                            <td className={`${tdClass} text-xs text-ink-2`}>{rule ? attributeText(rule.attrBonus) : "—"}</td>
-                            <td className={`${tdClass} text-xs text-ink-2`}>{rule ? attributeText(cumulativeBonus(stars, star)) : "—"}</td>
+                            <td className={`${tdClass} text-xs text-ink-2`}>{rule ? attributeText(card.attrKey, rule.attrValue) : "—"}</td>
+                            <td className={`${tdClass} text-xs text-ink-2`}>{rule ? attributeText(card.attrKey, cumulativeValue(stars, star)) : "—"}</td>
                             <td className={`${tdClass} text-xs text-ink-4`}>{rule ? formatTime(rule.updatedAt) : "—"}</td>
                             <td className={`${tdClass} text-right`}>
                               {canWrite ? (
@@ -469,7 +454,7 @@ export function MonsterCardsPage() {
         <Modal
           open
           title={`${starEditing.creating ? "新建" : "编辑"} 升 ${starEditing.targetStar} 星规则`}
-          hint="材料清单是任意组合；属性按这张卡单独配，每升一级都会增加所选属性。"
+          hint="材料清单是任意组合；每升一星按这张卡选定的属性增加下方填写的数值。"
           size="md"
           onClose={() => setStarEditing(null)}
           footer={
@@ -507,42 +492,14 @@ export function MonsterCardsPage() {
                 onClick={() => setStarForm({ ...starForm, materials: [...starForm.materials, { star: 1, count: 1 }] })}>+ 加一种材料</Button>
             </div>
           </Field>
-          <Field label="本星属性提升" hint="每个卡片单独设置；选哪个属性就给哪个属性加值，区间属性填基准值">
-            <div className="space-y-2">
-              {starForm.attrRows.map((row, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <div className="w-40">
-                    <Select
-                      value={row.key}
-                      onChange={(e) => {
-                        const next = [...starForm.attrRows];
-                        next[i] = { ...row, key: e.target.value };
-                        setStarForm({ ...starForm, attrRows: next });
-                      }}
-                    >
-                      {ATTRIBUTE_OPTIONS.map((opt) => (
-                        <option key={opt.key} value={opt.key} disabled={opt.key !== row.key && starForm.attrRows.some((r, j) => j !== i && r.key === opt.key)}>
-                          {opt.label}（{opt.key}）
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <Input type="number" value={String(row.value)}
-                    onChange={(e) => {
-                      const next = [...starForm.attrRows];
-                      next[i] = { ...row, value: Number(e.target.value) || 0 };
-                      setStarForm({ ...starForm, attrRows: next });
-                    }} />
-                  <span className="text-xs text-ink-4">加成值</span>
-                  <Button variant="danger" className="px-2 py-1 text-xs" disabled={starForm.attrRows.length <= 1}
-                    onClick={() => setStarForm({ ...starForm, attrRows: starForm.attrRows.filter((_, j) => j !== i) })}>删</Button>
-                </div>
-              ))}
-              <Button variant="outline" className="px-2 py-1 text-xs"
-                onClick={() => {
-                  const unused = ATTRIBUTE_OPTIONS.find((opt) => !starForm.attrRows.some((row) => row.key === opt.key));
-                  if (unused) setStarForm({ ...starForm, attrRows: [...starForm.attrRows, { key: unused.key, value: 10 }] });
-                }}>+ 加一个属性</Button>
+          <Field
+            label="本星加成值"
+            hint={`属性由这张卡统一指定（${attrLabel(data?.list.find((c) => c.id === expanded)?.attrKey ?? "maxHp")}），这里只填这一星加多少；缺省 1`}
+          >
+            <div className="flex items-center gap-2">
+              <Input type="number" value={String(starForm.attrValue)}
+                onChange={(e) => setStarForm({ ...starForm, attrValue: Math.floor(Number(e.target.value) || 0) })} />
+              <span className="text-xs text-ink-4">点 / 星</span>
             </div>
           </Field>
         </Modal>

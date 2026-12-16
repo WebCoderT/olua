@@ -7384,6 +7384,10 @@ export type MonsterCard = {
    */
   maxStar: number;
   /**
+   * 这张卡选定的属性键（全星共用，缺省 maxHp）
+   */
+  attrKey: string;
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
@@ -7433,6 +7437,10 @@ export type CreateMonsterCard = {
    * 最高星级（1~10，缺省 10）
    */
   maxStar?: number;
+  /**
+   * 卡片属性键（缺省 maxHp，可选：maxHp/maxMp/hpRecover/physicalAttack/magicAttack/taoistAttack/physicalDefense/magicDefense/taoistDefense/critRate/critDamage/defIgnore）
+   */
+  attrKey?: "maxHp" | "maxMp" | "hpRecover" | "physicalAttack" | "magicAttack" | "taoistAttack" | "physicalDefense" | "magicDefense" | "taoistDefense" | "critRate" | "critDamage" | "defIgnore";
 };
 
 export type UpdateMonsterCard = {
@@ -7456,6 +7464,10 @@ export type UpdateMonsterCard = {
    * 最高星级
    */
   maxStar?: number;
+  /**
+   * 卡片属性键（缺省 maxHp，可选：maxHp/maxMp/hpRecover/physicalAttack/magicAttack/taoistAttack/physicalDefense/magicDefense/taoistDefense/critRate/critDamage/defIgnore）
+   */
+  attrKey?: "maxHp" | "maxMp" | "hpRecover" | "physicalAttack" | "magicAttack" | "taoistAttack" | "physicalDefense" | "magicDefense" | "taoistDefense" | "critRate" | "critDamage" | "defIgnore";
 };
 
 export type RemoveMonsterCardResult = {
@@ -7494,9 +7506,9 @@ export type MonsterCardStar = {
    */
   materials: CardMaterial[];
   /**
-   * 属性加成包（键名后台自由填）
+   * 这一星的属性加成数（属性键由卡片定义指定，缺省 1）
    */
-  attrBonus: Record<string, number>;
+  attrValue: number;
   /**
    * 最近更新时间（毫秒）
    */
@@ -7528,9 +7540,9 @@ export type MonsterCardStarBody = {
    */
   materials: CardMaterial[];
   /**
-   * 属性加成包（键名自由填，值为数值）
+   * 这一星的属性加成数（缺省 1；属性键由卡片定义指定）
    */
-  attrBonus: Record<string, number>;
+  attrValue: number;
 };
 
 export type RemoveMonsterCardStarResult = {
