@@ -18,7 +18,7 @@ import { roleLevelText } from "../../core/role-level-text";
 /** 两个页签（成员 / 邀请） */
 type PartyTab = "members" | "invite";
 
-/** 页签顺序（与 layout.tabs.columns / partyTexts.tabs 一一对应） */
+/** 页签顺序（与 PartyDialog.prefab 的 TabStrip.keys 烘值一一对应；partyTexts.tabs 只服务手拼兜底） */
 const TABS: PartyTab[] = ["members", "invite"];
 
 /**
@@ -211,12 +211,11 @@ export default class PartyDialog extends BaseDialog {
     this.tabItems = new Map();
     const tabBar = view.tabBar;
     if (tabBar) {
-      tabBar.setup({
-        keys: TABS,
-        texts: texts.tabs,
+      // 页签名与顺序烘在 PartyDialog.prefab 的 TabStrip.keys；角标只拼数字，静态中文读 prefab 原文
+      tabBar.bindStatic({
         active: this.tab,
         namePrefix: layout.name,
-        onSelect: (tab) => this.select(tab),
+        onSelect: (tab: PartyTab) => this.select(tab),
       });
       TABS.forEach((tab) => {
         const item = view.tabOf(tab);
@@ -262,7 +261,7 @@ export default class PartyDialog extends BaseDialog {
       invite: this.invitable().length,
     };
     TABS.forEach((tab, index) => {
-      const base = texts.tabs[index];
+      const base = this.view?.tabBar?.bakedText(tab) ?? texts.tabs[index];
       const count = counts[tab];
       const text = count > 0 ? `${base}·${count}` : base;
       const item = this.tabItems.get(tab);

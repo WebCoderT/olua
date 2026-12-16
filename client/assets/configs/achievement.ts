@@ -29,8 +29,6 @@ export const achievementTexts = {
   claimMail: "背包已满，奖励已发至邮箱",
   claimBagFull: "背包放不下，先清出格子再来领",
   claimFailed: "领取失败，稍后再试",
-  /** 分类页签名（顺序与 achievementCategories 一致） */
-  tabs: ["战斗", "成长", "探索"],
   /** 未达成且 hidden 的成就，描述被这句替换（不剧透条件） */
   hiddenHint: "达成后揭晓",
 };

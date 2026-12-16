@@ -116,7 +116,7 @@ const tabs = tabsAnchorErrors({ objs: frameObjs }, {
 });
 check("排行榜页签 = 锚点 + 3 颗静态页签", tabs.ok, tabs.errors.join("；"));
 const dialogSrc = fs.readFileSync(path.join(ROOT, "assets/ui/components/dialogs/LeaderboardDialog.ts"), "utf8");
-check("排行榜页签改用静态锚点 setup，不再 instantiate TabBar", /tabsAnchor/.test(dialogSrc) && /tabStrip\.setup</.test(dialogSrc) && !/TabStrip\.getPrefab/.test(dialogSrc));
+check("排行榜页签文案与顺序只读 prefab（bindStatic），不再传 texts 覆盖", /tabsAnchor/.test(dialogSrc) && /tabStrip\.bindStatic</.test(dialogSrc) && !/tabStrip\.setup</.test(dialogSrc) && !/TabStrip\.getPrefab/.test(dialogSrc));
 
 if (failures === 0) {
   console.log("\nPASS：排行榜行三列绑定 + 静态页签锚点全部通过。");

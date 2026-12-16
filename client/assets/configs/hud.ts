@@ -151,7 +151,7 @@ export const chatBoxPrefab = {
     tabsAnchor: "TabsAnchor",
     /** 消息区挂点（#2164：其下的 Body / 两个 ScrollView / 空态全是 prefab 静态件） */
     messageAnchor: "MessageAnchor",
-    /** 四个页签节点（顺序与 configs/social.ts 的 chatTexts.tabs 一致） */
+    /** 四个页签节点（文案烘在 ChatBox.prefab，这里只留节点名） */
     tabs: ["TabWorld", "TabMap", "TabGuild", "TabPrivate"],
     chip: "Chip",
     inputFrame: "InputFrame",

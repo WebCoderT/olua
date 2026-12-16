@@ -248,7 +248,6 @@ export const guildTexts = {
  * 文案按 #1883 guild 块口径住业务配置域，键不进 texts.ts）
  */
 export const socialTexts = {
-    tabs: ["帮 会", "好 友", "敌 人", "附 近", "黑名单"],
     friendsTitle: "我的好友",
     friendsEmpty: "（还没有好友：在「附近」点「加好友」，或按名字申请）",
     incomingTitle: "别人加我",
@@ -310,12 +309,10 @@ export const reportTexts = {
     reasonPlaceholder: "补充说明（可留空）",
     submit: "提交举报",
     cancel: "取消",
-    categories: ["骚扰辱骂", "外挂刷资源", "名字违规", "其他"],
-  
 };
 
 /**
- * 举报类别（顺序与 `reportDialogLayout.texts.categories` 一一对应）
+ * 举报类别（业务 key，顺序与 ReportDialog.prefab 的 TabStrip.keys 烘值一一对应）
  *
  * 值必须与服务端 `REPORT_CATEGORIES` 同集 —— 服务端按这几个字符串校验，客户端只做透传。
  * #1586 起从 `ReportDialog.ts` 挪到这里：prefab 的四个类别按钮按这个顺序对应，
@@ -330,7 +327,6 @@ export const reportCategories = ["abuse", "cheat", "name", "other"];
  * 两处共用同一口径 —— 面板行和气泡里名字长得不一样就是 bug。
  */
 export const chatTexts = {
-    tabs: ["世界", "同图", "帮会", "私聊"],
     /** 空态一律不显示缺省文案：消息列表为空时保持空白，不提示“还没有人发消息”之类的话 */
     worldEmpty: "",
     mapEmpty: "",
@@ -365,6 +361,7 @@ export const chatTexts = {
  * 只在组合根发，面板里读不到就说明两份文案分了家。
  */
 export const partyTexts = {
+    /** 仅代码手拼兜底路径使用；正常路径页签名烘在 PartyDialog.prefab 的 TabStrip.keys */
     tabs: ["队 员", "邀 请"],
     /** 顶部小结：{count} / {limit} 人 · 同图 {sameMap} 人 */
     summary: "{count} / {limit} 人 · 同图 {sameMap} 人",

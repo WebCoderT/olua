@@ -17,7 +17,7 @@ import SocialRow, { type SocialRowButton, type SocialRowData } from "./SocialRow
 import TabItem from "./TabItem";
 import { roleLevelText } from "../../core/role-level-text";
 
-/** 页签顺序（与生成器 TAB.columns / socialTexts.tabs 一一对应，改这里就三处一起改） */
+/** 页签顺序（与 SocialDialog.prefab 的 TabStrip.keys 烘值一一对应，改这里就同步重烘 prefab） */
 const TABS: SocialTab[] = ["guild", "friends", "enemies", "nearby", "blocks"];
 
 /**
@@ -97,12 +97,11 @@ export default class SocialDialog extends BaseDialog {
     this.view = view;
     // 页签：一条 TabsAnchor 实例装五颗页签，文案 / 选中 / 回调一次交全
     this.tabItems = new Map();
-    view.tabBar?.setup({
-      keys: TABS,
-      texts: socialTexts.tabs,
+    // 页签名与顺序烘在 SocialDialog.prefab 的 TabStrip.keys；角标只拼数字，静态中文读 prefab 原文
+    view.tabBar?.bindStatic({
       active: this.tab,
       namePrefix: "social_dialog",
-      onSelect: (tab) => this.select(tab),
+      onSelect: (tab: SocialTab) => this.select(tab),
     });
     TABS.forEach((tab) => {
       const item = view.tabOf(tab);
@@ -145,8 +144,8 @@ export default class SocialDialog extends BaseDialog {
   /** 页签上的角标（「好友」页签带待处理数：不打开面板也知道有人加你） */
   private refreshTabCaptions() {
     const incoming = SocialStore.incomingCount();
-    TABS.forEach((tab, index) => {
-      const base = socialTexts.tabs[index];
+    TABS.forEach((tab) => {
+      const base = this.view?.tabBar?.bakedText(tab) ?? "";
       const text = tab === "friends" && incoming > 0 ? `${base}·${incoming}` : base;
       this.tabItems.get(tab)?.setText(text);
     });

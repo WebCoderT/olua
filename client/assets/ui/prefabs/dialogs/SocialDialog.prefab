@@ -6894,7 +6894,14 @@
     ],
     "__prefab": {
       "__id__": 522
-    }
+    },
+    "keys": [
+      "guild",
+      "friends",
+      "enemies",
+      "nearby",
+      "blocks"
+    ]
   },
   {
     "__type__": "cc.PrefabInfo",

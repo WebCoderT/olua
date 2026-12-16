@@ -171,12 +171,11 @@ export default class ReportDialogBody extends Component {
       this.reasonBox = reason.getComponent(EditBox);
     }
     // 类别页签（#1681）：一条 静态页签条，文案 / 选中 / 回调一次交全
-    this.tabBar?.setup({
-      keys: reportCategories,
-      texts: reportTexts.categories,
+    // 页签名与顺序烘在 ReportDialog.prefab 的 TabStrip.keys；reportCategories 只作业务映射
+    this.tabBar?.bindStatic({
       active: reportCategories[this.selected],
       namePrefix: "report_dialog",
-      onSelect: (key) => this.selectCategory(reportCategories.indexOf(key)),
+      onSelect: (key: string) => this.selectCategory(reportCategories.indexOf(key)),
     });
     if (this.submitButton) {
       this.submitButton.setText(reportTexts.submit);

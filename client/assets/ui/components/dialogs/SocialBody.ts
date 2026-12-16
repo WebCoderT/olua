@@ -52,7 +52,7 @@ export const socialDialogPrefab = {
   },
 };
 
-/** 社交窗的五个页签（顺序与 `socialDialogLayout.tabs.columns` / `texts.tabs` 一一对应） */
+/** 社交窗的五个页签（顺序与 SocialDialog.prefab 的 TabStrip.keys 烘值一一对应） */
 export type SocialTab = "guild" | "friends" | "enemies" | "nearby" | "blocks";
 
 /** 六块列表：好友页三段（别人加我 / 我的好友 / 我发出的）+ 敌人 / 附近 / 黑名单 */

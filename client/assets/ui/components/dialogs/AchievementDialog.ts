@@ -167,12 +167,11 @@ export default class AchievementDialog extends BaseDialog {
     this.tabItems = new Map();
     const tabBar = view.tabBar;
     if (tabBar) {
-      tabBar.setup({
-        keys: achievementCategories,
-        texts: texts.tabs,
+      // 页签名与顺序烘在 AchievementDialog.prefab 的 TabStrip.keys；不再由 TS 传 texts 覆盖
+      tabBar.bindStatic({
         active: this.category,
         namePrefix: layout.name,
-        onSelect: (category) => this.select(category),
+        onSelect: (category: AchievementCategory) => this.select(category),
       });
       achievementCategories.forEach((category) => {
         const item = view.tabOf(category);

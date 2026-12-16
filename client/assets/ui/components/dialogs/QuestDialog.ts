@@ -202,12 +202,11 @@ export default class QuestDialog extends BaseDialog {
     const tabBar = view.tabBar;
     this.tabItems = new Map();
     if (tabBar) {
-      tabBar.setup({
-        keys: TABS,
-        texts: layout.texts.tabs,
+      // 页签名与顺序烘在 QuestDialog.prefab 的 TabStrip.keys；角标只拼数字，静态中文读 prefab 原文
+      tabBar.bindStatic({
         active: this.tab,
         namePrefix: layout.name,
-        onSelect: (tab) => this.select(tab),
+        onSelect: (tab: QuestTab) => this.select(tab),
       });
       TABS.forEach((tab) => {
         const item = view.tabOf(tab);
@@ -249,7 +248,7 @@ export default class QuestDialog extends BaseDialog {
     const availableCount = QuestStore.available().length;
     const counts: Record<QuestTab, number> = { active: readyCount, available: availableCount };
     TABS.forEach((tab, index) => {
-      const base = layout.texts.tabs[index];
+      const base = this.view?.tabBar?.bakedText(tab) ?? layout.texts.tabs[index];
       const count = counts[tab];
       const text = count > 0 ? `${base}·${count}` : base;
       const item = this.tabItems.get(tab);

@@ -14,12 +14,6 @@ import { clearChildren } from "../../utils/node/NodeTree";
 import type { LeaderboardEntry } from "../../utils/net/ApiModels";
 import BaseDialog, { createListEmpty } from "./dialog-kit";
 
-/** 页签顺序（与 layout.texts.tabs 一一对应） */
-const TABS: LeaderboardBoard[] = [LEADERBOARD_BOARD.LEVEL, LEADERBOARD_BOARD.COMBAT, LEADERBOARD_BOARD.KILLS];
-
-/** 页签几何（与 LeaderboardFrame.prefab 静态页签一致，TS 只写文案与选中态） */
-const LEADERBOARD_TABS = { itemWidth: 105, itemHeight: 24, fontSize: 12, gap: 6 };
-
 /**
  * 排行榜弹窗（#400：等级 / 战力 / 击杀；#1474 起整个 UI 全部 prefab 化）
  *
@@ -55,14 +49,7 @@ const layout = {
   name: "leaderboard_dialog",
   title: "排 行 榜",
   size: new Size(600, 460),
-  /**
-   * 页签条：条根摆位（columns 首尾中点）与三颗静态页签都烘在 LeaderboardFrame.prefab，
-   * 这里只留条内 x 坐标表（与 prefab 静态位置一致）供 TabStrip.setup 首绘。
-   */
-  tabs: {
-    y: 158,
-    columns: [-102, 0, 102],
-  },
+  /** 页签条整体与三颗页签的摆位 / 文案全烘在 LeaderboardFrame.prefab，代码只接业务键 */
   /** 顶部小结（共几人上榜 + 快照时刻；稿 `.rsum` 在页签下居中）——#1474 起摆位与样式在 LeaderboardFrame.prefab，这里只留「刚刚更新」的界线 */
   summary: {
     /** 「刚刚更新」的界线（毫秒）：快照比这个还新就不写时分 */
@@ -102,7 +89,6 @@ const layout = {
   },
   /** 文案 */
   texts: {
-    tabs: ["等 级", "战 力", "击 杀"],
     /** 顶部小结：共 {total} 人上榜 · {updated} 更新 */
     summary: "共 {total} 人上榜 · {updated} 更新",
     /** 我的名次：第 {rank} 名 */
@@ -187,15 +173,11 @@ export default class LeaderboardDialog extends BaseDialog {
     if (!this.tabStrip) {
       throw new Error("LeaderboardDialog: tabsAnchor 上缺 TabStrip 组件（prefab 被改坏了？）");
     }
-    // setup 自带首绘；文案 / 几何与 prefab 静态画面一致，编辑器所见即运行时所见
-    this.tabStrip.setup<LeaderboardBoard>({
-      keys: TABS,
-      texts: layout.texts.tabs,
+    // 页签名 / 顺序 / 摆位烘在 LeaderboardFrame.prefab；bindStatic 只接业务键与选中态
+    this.tabStrip.bindStatic<LeaderboardBoard>({
       active: this.tab,
       namePrefix: "leaderboard_dialog",
-      columns: layout.tabs.columns,
       onSelect: (tab) => this.select(tab),
-      ...LEADERBOARD_TABS,
     });
   }
 

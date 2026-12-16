@@ -2497,7 +2497,11 @@
     ],
     "__prefab": {
       "__id__": 186
-    }
+    },
+    "keys": [
+      "members",
+      "invite"
+    ]
   },
   {
     "__type__": "cc.PrefabInfo",

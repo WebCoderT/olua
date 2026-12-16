@@ -53,6 +53,8 @@ export default class TabStrip extends Component {
 
   /** 槽位 → 页签组件（按槽位缓存，setup 可重复调用） */
   private items = new Map<Node, TabItem>();
+  /** 静态页签的 prefab 原文案（bindStatic 时抓一次，动态角标据此拼接，不再读 configs 里的静态中文） */
+  private bakedTexts = new Map<string, string>();
   /** 当前页签键顺序（下标 = 槽位下标） */
   private order: string[] = [];
   /** 当前选中键 */
@@ -178,7 +180,9 @@ export default class TabStrip extends Component {
       if (!node || !node.isValid) continue;
       node.active = true;
       if (opt.namePrefix) node.name = `${opt.namePrefix}_tab_${keys[i]}`;
-      this.itemOf(node).setDot(null);
+      const item = this.itemOf(node);
+      this.bakedTexts.set(keys[i], item.label?.string ?? "");
+      item.setDot(null);
       this.wireSlot(i, node);
     }
     this.paint(opt.active);
@@ -187,6 +191,16 @@ export default class TabStrip extends Component {
   /** prefab 上烘好的静态键顺序（顺序即槽位下标） */
   public get boundKeys(): readonly string[] {
     return this.keys;
+  }
+
+  /**
+   * 取静态页签在 prefab 烘好的原文案
+   *
+   * 聊天 / 社交 / 任务 / 队伍这类页签会带「·N」角标：运行时只该拿 prefab 原文案去拼数字，
+   * 不该再读一遍 configs 里的静态中文（那是第二真相，编辑器改 prefab 不生效）。
+   */
+  public bakedText(key: string): string {
+    return this.bakedTexts.get(key) ?? "";
   }
 
   /** 按 key 写未读红点（`null` / 空串 = 没有未读，整块藏起来） */

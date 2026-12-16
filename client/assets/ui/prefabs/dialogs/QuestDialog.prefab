@@ -1866,7 +1866,11 @@
     ],
     "__prefab": {
       "__id__": 132
-    }
+    },
+    "keys": [
+      "active",
+      "available"
+    ]
   },
   {
     "__type__": "cc.PrefabInfo",

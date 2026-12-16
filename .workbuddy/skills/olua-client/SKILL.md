@@ -659,9 +659,14 @@ close() {
     `lib/TabBar.prefab` 已于 2026-12-15 **全站删除**：原先动态建条的 `LotteryDialog`
     （5 池）/ `LeaderboardDialog`（3 榜）也改成静态锚点，TS 不再 `instantiate` 任何页签。
     后台奖池数量增加时要重新烘 `LotteryDialog.prefab`（`migrate-dynamic-tabs-to-static.cjs`）。
-  - 运行时仍由 `bar.setup({keys,texts,active?,onSelect,...})` 写文案 / 选中态 / 角标；静态文案与运行时
-    文案必须一致（两处都从 configs 抄本取，改 configs 要同步生成器的 `texts`）。`paint(key)` 重画选中态，
-    `setDot(key,text|null)` / `clearDots()` 管角标，`itemAt(i)` 按条内顺序取。
+  - **固定页签一律 `bar.bindStatic({active,onSelect})`（2026-12-16 全局静态化第二批）**：业务键烘在 prefab 的
+    `TabStrip.keys`（迁移脚本 `client/tools/migrate-static-tab-keys.cjs`，守点 `client/tools/audit-static-tab-keys.cjs`），
+    文案 / 顺序 / 摆位只读 prefab。带「·N」角标时用 `TabStrip.bakedText(key)` 取 prefab 原文案再拼数字，
+    **不许再读 `configs` 里的静态中文**（`socialTexts.tabs` / `chatTexts.tabs` / `achievementTexts.tabs` /
+    `reportTexts.categories` 已删）。`paint(key)` 重画选中态，`setDot(key,text|null)` / `clearDots()` 管角标，
+    `itemAt(i)` 按条内顺序取。
+  - 只有**真·动态页签**（抽奖奖池名来自服务端、衣柜「全部 N / 已拥有 M」随数据变）才保留
+    `bar.setup({keys,texts,...})`；这类 `texts` 是带数据插值的动态内容，不属于静态文案第二真相。
   - 槽位点击由 `TabStrip.wireSlot()` 每人只登记**一次**转发闭包（`__tabStripWired`），
     **绝不 `off(TOUCH_END)`** —— 那会把 `SoundManager.bindClick` 的去重集合搞坏，点击音再也绑不回来。
   - 断言走 `client/tools/lib/tab-bar-assert.cjs` 的 `tabsAnchorErrors(prefab,{name,x,y,itemWidth,

@@ -2875,7 +2875,13 @@
     ],
     "__prefab": {
       "__id__": 212
-    }
+    },
+    "keys": [
+      "abuse",
+      "cheat",
+      "name",
+      "other"
+    ]
   },
   {
     "__type__": "cc.PrefabInfo",

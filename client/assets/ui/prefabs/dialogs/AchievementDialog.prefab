@@ -2108,7 +2108,12 @@
     ],
     "__prefab": {
       "__id__": 141
-    }
+    },
+    "keys": [
+      "battle",
+      "growth",
+      "explore"
+    ]
   },
   {
     "__type__": "cc.PrefabInfo",

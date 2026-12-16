@@ -2138,7 +2138,12 @@
     ],
     "__prefab": {
       "__id__": 147
-    }
+    },
+    "keys": [
+      "level",
+      "combat",
+      "kills"
+    ]
   },
   {
     "__type__": "cc.PrefabInfo",

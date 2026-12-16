@@ -24,7 +24,7 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 /** 聊天弹窗的四个页签（与协议频道同名，切换零映射） */
 type ChatTab = ChatChannel;
 
-/** 页签顺序（prefab 里的 TabWorld/TabMap/TabGuild/TabPrivate 与 chatTexts.tabs 一一对应） */
+/** 页签顺序（prefab 里的 TabWorld/TabMap/TabGuild/TabPrivate 烘死，这里只保留业务 key） */
 const TABS: ChatTab[] = ["world", "map", "guild", "private"];
 
 /** 各频道的输入框占位（private 走会话模板；其余按这里查） */
@@ -79,6 +79,8 @@ export default class ChatDialog extends BaseDialog {
   private sendPeer: ChatPeer | null = null;
   /** 页签（TabsAnchor 下四颗 TabItem，单选器） */
   private tabItems = new Map<ChatTab, TabItem>();
+  /** 页签 prefab 原文案（角标 / chip 只拼数字，不再读 configs/chatTexts.tabs 这份静态中文） */
+  private tabBaseTexts = new Map<ChatTab, string>();
   /** 频道菜单的四项（同样各挂 TabItem） */
   private menuItems = new Map<ChatTab, TabItem>();
   /** 输入框视图零件（只读写数据） */
@@ -214,6 +216,7 @@ export default class ChatDialog extends BaseDialog {
         console.warn(`[chat] prefab 缺页签或缺 TabItem: ${path}`);
         return;
       }
+      this.tabBaseTexts.set(tab, item.label?.string ?? "");
       item.onTap(() => this.select(tab));
       SoundManager.bindClick(item.node);
       this.tabItems.set(tab, item);
@@ -276,7 +279,7 @@ export default class ChatDialog extends BaseDialog {
     const item = this.tabItems.get("private");
     if (!item) return;
     const unread = ChatStore.unreadOf("private");
-    const base = texts.tabs[TABS.indexOf("private")];
+    const base = this.tabBaseTexts.get("private") ?? "";
     item.setText(unread > 0 ? `${base}·${unread}` : base);
   }
 
@@ -340,8 +343,7 @@ export default class ChatDialog extends BaseDialog {
   /** 左下 chip 文案：显示发送频道，和上方查看频道各管各的 */
   private paintChip() {
     if (!this.chipLabel) return;
-    const index = Math.max(0, TABS.indexOf(this.sendTab));
-    this.chipLabel.string = `${texts.tabs[index]} ▾`;
+    this.chipLabel.string = `${this.tabBaseTexts.get(this.sendTab) ?? ""} ▾`;
   }
 
   //#endregion
@@ -484,6 +486,7 @@ export default class ChatDialog extends BaseDialog {
 
   /** 释放当场状态；静态件引用留着（常驻实例下次 open 还要用） */
   protected reset() {
+    this.tabBaseTexts.clear();
     this.tab = "world";
     this.sendTab = "world";
     this.privatePeer = null;
