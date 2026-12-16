@@ -563,12 +563,12 @@ export function createRebirthAttributeList(
    */
 export function activateGrowthButtonState(states: Record<string, Node | null>, active: string, tag: string): void {
     if (!(active in states)) {
-      throw new Error(`[${tag}] 三态按钮未知态：${active}（fail fast）`);
+      throw new Error(`[${tag}] unknown three-state button state: ${active} (fail fast)`);
     }
     for (const key of Object.keys(states)) {
       const node = states[key];
       if (!node || !isValid(node)) {
-        throw new Error(`[${tag}] prefab 缺三态按钮 ${key}（fail fast）`);
+        throw new Error(`[${tag}] prefab missing three-state button ${key} (fail fast)`);
       }
       node.active = key === active;
     }
