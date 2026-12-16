@@ -41,6 +41,11 @@ export class LotteryRepository {
     return this.db.all<LotteryPoolRow>("SELECT * FROM lottery_pools ORDER BY sort_order ASC, id ASC");
   }
 
+  /** 当前启用池数（#2161：上限校验 + 管理端「已启用 X / 5」展示，实时读库） */
+  countEnabled(): number {
+    return this.db.count("SELECT COUNT(1) AS total FROM lottery_pools WHERE enabled = 1");
+  }
+
   /** 新池子的 id：`max(id)+1`，删后不复用（#1727 称号同口径）；空表从 1 起 */
   maxId(): number {
     const row = this.db.get<{ value: number | null }>("SELECT MAX(id) AS value FROM lottery_pools");

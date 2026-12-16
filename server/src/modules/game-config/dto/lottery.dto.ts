@@ -96,6 +96,9 @@ export class LotteryItemDto {
 export class LotteryPoolPageDto extends PageMetaDto {
   @ApiProperty({ description: "当前页的奖池（不含物品清单，物品走详情接口）", type: [LotteryPoolDto] })
   list: LotteryPoolDto[];
+
+  @ApiProperty({ description: "全部奖池中当前启用数（不受分页 / 关键字影响；创建 / 改启用时上限 5）" })
+  enabledCount: number;
 }
 
 /** 管理端看到的奖池详情（池 + 物品清单） */

@@ -11,7 +11,7 @@ import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { EntityPicker } from "../components/entity/EntityPicker";
 import { useDropItemOptions } from "../components/entity/catalog";
 import { hasPermission } from "../store/session";
-import { toastSuccess } from "../store/toast";
+import { toastError, toastSuccess } from "../store/toast";
 
 /** 与服务端常量对齐的输入上限（只做输入框提示与夹取，权威校验在服务端） */
 const COST_MAX = 100_000_000;
@@ -19,6 +19,8 @@ const DAILY_LIMIT_MAX = 100_000;
 const WEIGHT_MAX = 1_000_000;
 const COUNT_MAX = 999;
 const ITEMS_PER_POOL_MAX = 100;
+/** 同时启用的奖池上限（与服务端 LOTTERY_ENABLED_POOL_MAX 同口径；这里只做提示，权威在服务端） */
+const ENABLED_POOL_MAX = 5;
 
 /** 池子弹窗里编辑的字段（新建 / 编辑共用；物品清单走独立的「物品」弹窗整份替换） */
 type PoolForm = {
@@ -148,6 +150,13 @@ export function LotteryPoolsPage() {
   const submitPool = async () => {
     const name = form.name.trim();
     if (!name) return;
+    // 前端预警（仅体验）：新建勾启用 / 停用改启用且名额已满时先拦一下。
+    // 计数来自列表快照，可能不是最新；并发 / 过期时仍由服务端 409 兜底（权威在服务端）。
+    const enabling = form.enabled && (creating || editing?.enabled !== true);
+    if (enabling && (data?.enabledCount ?? 0) >= ENABLED_POOL_MAX) {
+      toastError(`同时最多启用 ${ENABLED_POOL_MAX} 个奖池（当前已启用 ${data?.enabledCount ?? 0} 个），请先停用其它奖池`);
+      return;
+    }
     setSaving(true);
     try {
       if (creating) {
@@ -311,6 +320,7 @@ export function LotteryPoolsPage() {
             一个奖池 = 一组「从已有物品里挑出来的奖品 + 权重」。概率由服务端按权重算（这里只配权重，不配概率），
             玩家消耗绑定元宝单抽 / 十连，结果与扣费全在服务端。消耗 / 限抽 / 权重改完立刻生效
             （抽奖结算现读库）；删除只删配置行，玩家限抽计数随天号自然作废。
+            <span className="text-gold-3">同时最多启用 {ENABLED_POOL_MAX} 个奖池</span>，停用池不占名额。
           </>
         }
         actions={
@@ -341,7 +351,14 @@ export function LotteryPoolsPage() {
 
       <Card
         title="奖池列表"
-        actions={loading ? <Spinner /> : null}
+        actions={
+          <div className="flex items-center gap-2">
+            <Badge tone={(data?.enabledCount ?? 0) >= ENABLED_POOL_MAX ? "ember" : "jade"}>
+              已启用 {data?.enabledCount ?? 0} / {ENABLED_POOL_MAX}
+            </Badge>
+            {loading ? <Spinner /> : null}
+          </div>
+        }
         description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
       >
         <div className="overflow-x-auto">
@@ -450,7 +467,7 @@ export function LotteryPoolsPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="启用" hint="停用后玩家侧立刻不可见、不可抽">
+            <Field label="启用" hint={`停用后玩家侧立刻不可见、不可抽；同时最多启用 ${ENABLED_POOL_MAX} 个（当前 ${data?.enabledCount ?? 0} 个）`}>
               <Select value={form.enabled ? "true" : "false"} onChange={(event) => setForm({ ...form, enabled: event.target.value === "true" })}>
                 <option value="true">启用</option>
                 <option value="false">停用</option>

@@ -4067,6 +4067,10 @@ export type LotteryPoolPage = {
    * 当前页的奖池（不含物品清单，物品走详情接口）
    */
   list: LotteryPool[];
+  /**
+   * 全部奖池中当前启用数（不受分页 / 关键字影响；创建 / 改启用时上限 5）
+   */
+  enabledCount: number;
 };
 
 export type LotteryItem = {

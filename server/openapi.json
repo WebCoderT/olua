@@ -6718,7 +6718,7 @@
         }
       },
       "post": {
-        "description": "- `id` 由服务端按 `max(id)+1` 分配、**删后不复用**（称号 #1727 同口径），入参里没有这个字段；\n- `items` 可空 = 建一个还没配奖品的池（玩家侧不下发空池）；\n- 物品 `goodId` 必须是已有物品（物品总表口径；装备可配基础件，抽奖结算时按掉落权重抽变体），重复 → 409（`50166`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "- `id` 由服务端按 `max(id)+1` 分配、**删后不复用**（称号 #1727 同口径），入参里没有这个字段；\n- **同时最多启用 5 个奖池**（#2161）：勾 `enabled=true`（缺省即启用）时已满 → 409（`50174`）；停用池不占名额；\n- `items` 可空 = 建一个还没配奖品的池（玩家侧不下发空池）；\n- 物品 `goodId` 必须是已有物品（物品总表口径；装备可配基础件，抽奖结算时按掉落权重抽变体），重复 → 409（`50166`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminLottery.createPool",
         "parameters": [],
         "requestBody": {
@@ -6830,7 +6830,7 @@
         ]
       },
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。消耗 / 限抽改完立刻生效（抽奖结算现读库）。\n\n- **`id` 不可改**（路径参数就是主键）；\n- 物品清单不在这里改 —— 走 `PUT /admin/lottery/pools/:id/items` 整份替换；\n- `id` 不存在 → 404（`50165`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。消耗 / 限抽改完立刻生效（抽奖结算现读库）。\n\n- **`id` 不可改**（路径参数就是主键）；\n- 只有「停用 → 启用」才占名额；同时最多 5 个启用池，满了改启用 → 409（`50174`）；本就启用 / 改成停用不受限（#2161）；\n- 物品清单不在这里改 —— 走 `PUT /admin/lottery/pools/:id/items` 整份替换；\n- `id` 不存在 → 404（`50165`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminLottery.updatePool",
         "parameters": [
           {
@@ -30953,13 +30953,18 @@
             "items": {
               "$ref": "#/components/schemas/LotteryPoolDto"
             }
+          },
+          "enabledCount": {
+            "type": "number",
+            "description": "全部奖池中当前启用数（不受分页 / 关键字影响；创建 / 改启用时上限 5）"
           }
         },
         "required": [
           "total",
           "page",
           "size",
-          "list"
+          "list",
+          "enabledCount"
         ]
       },
       "LotteryItemDto": {
