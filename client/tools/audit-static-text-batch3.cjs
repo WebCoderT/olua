@@ -8,6 +8,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -28,6 +29,17 @@ check("scenes.hero 不再存占位文案", !/placeholder\s*:\s*["']选择角色[
 
 const noble = read("assets/configs/noble-display.ts");
 check("贵族兜底字不再写死在配置", !/["']贵["']/.test(noble));
+
+const guide = read("assets/configs/guide.ts");
+check("guide.texts 不再存跳过/下一步/完成", !/\b(skip|next|finish)\s*:\s*["']/.test(guide.slice(guide.indexOf("export const guideConfig"))));
+const overlay = read("assets/ui/components/GuideOverlay.ts");
+check("引导按钮不再运行时setText", !/import ToneButton|button\.setText\(/.test(overlay));
+try {
+  execFileSync(process.execPath, [path.join(__dirname, "migrate-guide-static-buttons.cjs"), "--check"], { cwd: ROOT, stdio: "pipe" });
+  check("GuideOverlay.prefab 烘死完成按钮", true);
+} catch (err) {
+  check("GuideOverlay.prefab 烘死完成按钮", false);
+}
 
 if (failures.length) {
   console.error(`静态文案第三批守点失败 ${failures.length} 条：`);

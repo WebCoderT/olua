@@ -107,8 +107,8 @@ export const guideOverlayStyle = {
     progress: "guide_progress",
     skip: "guide_skip",
     next: "guide_next",
-    /** 下一步按钮上的文字节点（`GameUiHelper.createMiddleButton` 按 `${name}_label` 生成，这里是那个契约） */
-    nextLabel: "guide_next_label",
+    /** 最后一步的静态按钮（与 next 同位，prefab 默认隐藏；TS 只切两枚 active） */
+    finish: "guide_finish",
   },
   colors: {
     /** 遮罩：黑，透明度见 layout.maskOpacity */
@@ -180,12 +180,7 @@ export const guideConfig = {
   texts: {
     /** 左上角的进度，如「新手引导 2/6」 */
     progress: "新手引导 {index}/{total}",
-    /** 跳过按钮 */
-    skip: "跳过引导",
-    /** 下一步按钮（非最后一步） */
-    next: "下一步",
-    /** 最后一步的按钮文案（点下去就是走完） */
-    finish: "完成",
+    /** 按钮文案已烘进 GuideOverlay.prefab（跳过 / 下一步 / 完成三枚静态件），这里只留动态文案 */
     /** 全部走完的飘字 */
     finished: "引导结束，去玩吧！",
     /** 主动跳过的飘字 */

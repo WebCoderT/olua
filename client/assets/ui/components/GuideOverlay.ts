@@ -4,7 +4,6 @@ import GameUiHelper from "../helpers/GameUiHelper";
 import { guideConfig, guideOverlayStyle, guideStepCount } from "../../configs/guide";
 import type { GuideSpot } from "../../types/guide";
 import GuideStore from "../core/GuideStore";
-import ToneButton from "./common/ToneButton";
 
 /** 屏幕上的矩形（本层局部坐标，原点在屏幕中心） */
 interface SpotRect {
@@ -24,11 +23,11 @@ interface SpotRect {
  *
  * ## #1943：静态骨架在 `GuideOverlay.prefab`
  *
- * 气泡（底板 `GuideBubbleBg` 自绘 + 三枚 TextLabel + 两枚 ToneButton）与遮罩/描边的
+ * 气泡（底板 `GuideBubbleBg` 自绘 + 三枚 TextLabel + 三枚 ToneButton）与遮罩/描边的
  * Graphics 载体全部烘在 prefab（几何/配色/字号全来自 `configs/guide.ts`，生成器镜像），
  * 本类收养子件后**按节点名绑定**（名字契约 = `guideOverlayStyle.names`，改一处两处一起坏）。
  * 代码只留三类事：
- * 1. **数据**：`label.string` / `ToneButton.setText`（步骤文案、进度、按钮文案）；
+ * 1. **数据**：`label.string`（步骤文案、进度；按钮文案全在 prefab，代码只切 active）；
  * 2. **动态绘制**：挖洞遮罩与高亮描边（洞位随步骤变化，rect/fill 指令运行时画）；
  * 3. **功能定位**：气泡跟随洞位、按钮贴气泡右缘（`setPosition` 是定位不是样式）。
  *
@@ -64,6 +63,7 @@ export default class GuideOverlay extends Node {
   private progressLabel: Label;
   private skipButton: Node;
   private nextButton: Node;
+  private finishButton: Node;
   private unsubscribe: (() => void) | null = null;
 
   constructor() {
@@ -113,9 +113,11 @@ export default class GuideOverlay extends Node {
     this.progressLabel = labelOf(guideOverlayStyle.names.progress);
     this.skipButton = required(guideOverlayStyle.names.skip);
     this.nextButton = required(guideOverlayStyle.names.next);
-    // 按钮接线（外观/文案在 prefab；这里只绑事件）
+    this.finishButton = required(guideOverlayStyle.names.finish);
+    // 按钮接线（外观/文案在 prefab；这里只绑事件与切 active）
     this.skipButton.on(Node.EventType.TOUCH_END, () => this.onSkip(), this);
     this.nextButton.on(Node.EventType.TOUCH_END, () => this.onNext(), this);
+    this.finishButton.on(Node.EventType.TOUCH_END, () => this.onNext(), this);
     this.active = false;
   }
 
@@ -261,25 +263,27 @@ export default class GuideOverlay extends Node {
     const nextHeight = nextTransform ? nextTransform.height : 0;
     const right = bubble.width / 2 - layout.bubblePadding;
     const y = -bubble.height / 2 + layout.bubblePadding + nextHeight / 2;
-    this.nextButton.setPosition(right - nextWidth / 2, y, 0);
+    const nextX = right - nextWidth / 2;
+    this.nextButton.setPosition(nextX, y, 0);
+    // 完成态按钮与下一步同位（两枚都是 prefab 静态件，靠 active 二选一）
+    this.finishButton.setPosition(nextX, y, 0);
     const skipTransform = this.skipButton.getComponent(UITransform);
     const skipWidth = skipTransform ? skipTransform.width : 0;
     this.skipButton.setPosition(right - nextWidth - layout.buttonGap - skipWidth / 2, y, 0);
-    this.paintNextLabel();
+    this.paintNextButton();
   }
 
   /**
-   * 下一步按钮的文案：最后一步写「完成」
+   * 下一步 / 完成两态切换：文案都烘在 GuideOverlay.prefab，代码只按步数切 active
    *
-   * 走完那一步之后点它就该结束，写「下一步」会让人以为后面还有内容；
-   * 文案只在配置里（`texts.next` / `texts.finish`），这里只负责按步数选一个。
-   * 走 `ToneButton.setText`（#1943：按钮是 prefab 实例，文案落组件再进 Label）。
+   * 走完那一步之后点它就该结束，写「下一步」会让人以为后面还有内容。
    */
-  private paintNextLabel(): void {
-    const button = this.nextButton.getComponent(ToneButton);
+  private paintNextButton(): void {
     const progress = GuideStore.current();
-    if (!button || !progress) return;
-    button.setText(progress.step >= guideStepCount() - 1 ? guideConfig.texts.finish : guideConfig.texts.next);
+    if (!progress) return;
+    const finished = progress.step >= guideStepCount() - 1;
+    this.nextButton.active = !finished;
+    this.finishButton.active = finished;
   }
 
   /** 点跳过：落存档 + 飘一句（跳过与走完是两条不同的路，提示分开） */
