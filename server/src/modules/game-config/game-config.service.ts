@@ -23,6 +23,8 @@ import { TeleportRepository, TeleportListOptions } from "../../database/reposito
 import { WorldMapRepository } from "../../database/repositories/world-map.repository";
 import { LevelScrollRepository, LevelScrollListOptions } from "../../database/repositories/level-scroll.repository";
 import { RebirthRepository, RebirthListOptions } from "../../database/repositories/rebirth.repository";
+import { MonsterCardRepository, MonsterCardListOptions } from "../../database/repositories/monster-card.repository";
+import { MonsterCardStarRepository } from "../../database/repositories/monster-card-star.repository";
 import { RoleRepository } from "../../database/repositories/role.repository";
 import { ReturnStoneRepository, ReturnStoneListOptions } from "../../database/repositories/return-stone.repository";
 // 红包 / 贵族 / 兑换比例（#1798）
@@ -70,6 +72,10 @@ import { serializeCooldowns } from "../../common/constants/skill-cooldown";
 import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
 import { LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
+import {
+  CARD_STAR_MIN, CARD_STAR_MAX, CARD_MATERIAL_COUNT_MAX, CARD_ATTR_KEYS_MAX, CARD_ATTR_VALUE_MIN, CARD_ATTR_VALUE_MAX,
+  defaultCardId,
+} from "../../common/constants/monster-cards";
 import { RuntimeConfigService } from "./runtime-config.service";
 import {
   DrugRow,
@@ -79,6 +85,8 @@ import {
   ItemRow,
   LevelScrollRow,
   RebirthRow,
+  MonsterCardRow,
+  MonsterCardStarRow,
   MoneyItemRow,
   MapRow,
   MonsterRow,
@@ -149,6 +157,11 @@ import {
   RemoveRebirthResultDto,
   UpdateRebirthDto,
 } from "./dto/rebirth.dto";
+import {
+  MonsterCardDto, MonsterCardQueryDto, CreateMonsterCardDto, UpdateMonsterCardDto,
+  RemoveMonsterCardResultDto, MonsterCardStarDto, MonsterCardStarQueryDto,
+  MonsterCardStarBodyDto,
+} from "./dto/monster-card.dto";
 import {
   CreateReturnStoneDto,
   RemoveReturnStoneResultDto,
@@ -319,6 +332,9 @@ export class GameConfigService {
     private readonly levelScrolls: LevelScrollRepository,
     /** 转生配置（#1781）：删行前要查「有没有玩家转到这个次数」 */
     private readonly rebirthsRepo: RebirthRepository,
+    /** 怪物卡片（#2147）：卡片定义 + 星级合成规则，删卡时级联删规则 */
+    private readonly monsterCards: MonsterCardRepository,
+    private readonly monsterCardStars: MonsterCardStarRepository,
     private readonly rolesRepo: RoleRepository,
     /** 回城石（#1780）：目标图必须是安全地图，保存时要读 maps 判类型 */
     private readonly returnStones: ReturnStoneRepository,
@@ -1597,6 +1613,199 @@ export class GameConfigService {
   }
 
   // —— 转生配置（#1781：一行 = 一转；次数连续、门槛严格递增、删行看引用）——
+
+  // ── 怪物卡片（#2147）─────────────────────────────────────────────────────────
+
+  listMonsterCards(query: MonsterCardQueryDto): PageResult<MonsterCardDto> {
+    const options: MonsterCardListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      quality: query.quality,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.monsterCards.list(options);
+    const total = this.monsterCards.count(options);
+    return { list: rows.map(MonsterCardDto.from), total, page: options.page, size: options.size };
+  }
+
+  /** 配置快照用：全部卡片定义（id 升序） */
+  listMonsterCardRows(): MonsterCardRow[] {
+    return this.monsterCards.listAll();
+  }
+
+  createMonsterCard(dto: CreateMonsterCardDto): MonsterCardDto {
+    const monsterId = dto.monsterId.trim();
+    if (!monsterId) throw new BizException(BizCode.PARAM_INVALID, "来源怪物 id 不能为空");
+    const id = (dto.id ?? "").trim() || defaultCardId(monsterId);
+    if (this.monsterCards.findById(id)) {
+      throw BizException.conflict(BizCode.MONSTER_CARD_ALREADY_EXISTS, `卡片 id ${id} 已存在`);
+    }
+    const row: MonsterCardRow = {
+      id,
+      monster_id: monsterId,
+      label: (dto.label ?? "").trim() || `卡片·${monsterId}`,
+      icon: (dto.icon ?? "").trim(),
+      quality: dto.quality ?? 1,
+      max_star: dto.maxStar ?? CARD_STAR_MAX,
+      updated_at: Date.now(),
+    };
+    this.monsterCards.insert(row);
+    this.touchRuntime();
+    return MonsterCardDto.from(this.requireMonsterCard(id));
+  }
+
+  updateMonsterCard(id: string, dto: UpdateMonsterCardDto): MonsterCardDto {
+    const existing = this.requireMonsterCard(id);
+    const next: MonsterCardRow = {
+      ...existing,
+      monster_id: dto.monsterId?.trim() ?? existing.monster_id,
+      label: (dto.label ?? existing.label).trim() || existing.label,
+      icon: dto.icon?.trim() ?? existing.icon,
+      quality: dto.quality ?? existing.quality,
+      max_star: dto.maxStar ?? existing.max_star,
+      updated_at: Date.now(),
+    };
+    if (!next.monster_id) throw new BizException(BizCode.PARAM_INVALID, "来源怪物 id 不能为空");
+    this.monsterCards.update(next);
+    this.touchRuntime();
+    return MonsterCardDto.from(this.requireMonsterCard(id));
+  }
+
+  /** 删卡：级联删掉它的全部星级规则；玩家已持有卡片是运行时数据，本期不在这里处理 */
+  removeMonsterCard(id: string): RemoveMonsterCardResultDto {
+    this.requireMonsterCard(id);
+    const starsRemoved = this.monsterCardStars.removeByCard(id).changes;
+    this.monsterCards.remove(id);
+    this.touchRuntime();
+    return { id, starsRemoved };
+  }
+
+  private requireMonsterCard(id: string): MonsterCardRow {
+    const row = this.monsterCards.findById(id);
+    if (!row) throw BizException.notFound(BizCode.MONSTER_CARD_NOT_FOUND, `卡片 ${id} 不存在`);
+    return row;
+  }
+
+  // ── 卡片星级合成规则（#2147）────────────────────────────────────────────────
+
+  listMonsterCardStars(query: MonsterCardStarQueryDto): PageResult<MonsterCardStarDto> {
+    // 规则表是配置快照的小表（一张卡最多 9 条），管理端按卡片展开陈列 —— 不分页，
+    // 但保留 query 的 page/size 形状以与其它配置列表接口一致。
+    const rows = query.cardId
+      ? this.monsterCardStars.listByCard(query.cardId)
+      : this.monsterCardStars.listAll();
+    return {
+      list: rows.map(MonsterCardStarDto.from),
+      total: rows.length,
+      page: query.page ?? 1,
+      size: rows.length,
+    };
+  }
+
+  /** 配置快照用：全部星级规则 */
+  listMonsterCardStarRows(): MonsterCardStarRow[] {
+    return this.monsterCardStars.listAll();
+  }
+
+  createMonsterCardStar(cardId: string, targetStar: number, dto: MonsterCardStarBodyDto): MonsterCardStarDto {
+    const card = this.requireMonsterCard(cardId);
+    this.assertStarRange(targetStar, card.max_star);
+    if (this.monsterCardStars.find(cardId, targetStar)) {
+      throw new BizException(BizCode.PARAM_INVALID, `卡片 ${cardId} 的 ${targetStar} 星规则已存在，请用编辑`);
+    }
+    const { materials, attrBonus } = this.parseStarConfig(dto);
+    const row: MonsterCardStarRow = {
+      card_id: cardId,
+      target_star: targetStar,
+      materials,
+      attr_bonus: attrBonus,
+      updated_at: Date.now(),
+    };
+    this.monsterCardStars.insert(row);
+    this.touchRuntime();
+    return MonsterCardStarDto.from(row);
+  }
+
+  updateMonsterCardStar(cardId: string, targetStar: number, dto: MonsterCardStarBodyDto): MonsterCardStarDto {
+    const card = this.requireMonsterCard(cardId);
+    this.assertStarRange(targetStar, card.max_star);
+    const existing = this.monsterCardStars.find(cardId, targetStar);
+    if (!existing) {
+      throw BizException.notFound(BizCode.MONSTER_CARD_STAR_NOT_FOUND, `卡片 ${cardId} 的 ${targetStar} 星规则不存在`);
+    }
+    const { materials, attrBonus } = this.parseStarConfig(dto);
+    const next: MonsterCardStarRow = {
+      ...existing,
+      materials,
+      attr_bonus: attrBonus,
+      updated_at: Date.now(),
+    };
+    this.monsterCardStars.update(next);
+    this.touchRuntime();
+    return MonsterCardStarDto.from(next);
+  }
+
+  removeMonsterCardStar(cardId: string, targetStar: number): { cardId: string; targetStar: number } {
+    this.requireMonsterCard(cardId);
+    if (!this.monsterCardStars.find(cardId, targetStar)) {
+      throw BizException.notFound(BizCode.MONSTER_CARD_STAR_NOT_FOUND, `卡片 ${cardId} 的 ${targetStar} 星规则不存在`);
+    }
+    this.monsterCardStars.remove(cardId, targetStar);
+    this.touchRuntime();
+    return { cardId, targetStar };
+  }
+
+  /** 星级必须落在 [2, max_star]：1 星是初始态，没有「合成到 1 星」 */
+  private assertStarRange(targetStar: number, maxStar: number): void {
+    if (!Number.isInteger(targetStar) || targetStar < 2 || targetStar > maxStar) {
+      throw new BizException(
+        BizCode.MONSTER_CARD_CONFIG_INVALID,
+        `目标星级必须是 2 ~ ${maxStar} 的整数（1 星是初始态，没有合成规则）`,
+      );
+    }
+  }
+
+  /**
+   * 把 DTO 里的材料 / 属性包规整成入库 JSON 字符串。
+   *
+   * DTO 的 class-validator 只认键和基本类型；这一层补「语义形状」校验：
+   * 材料非空、star/count 在取值域、属性值是有限数值。校验失败 50173（请求形状错，400）。
+   */
+  private parseStarConfig(dto: MonsterCardStarBodyDto): { materials: string; attrBonus: string } {
+    const materials = dto.materials;
+    if (!Array.isArray(materials) || materials.length === 0) {
+      throw new BizException(BizCode.MONSTER_CARD_CONFIG_INVALID, "材料清单不能为空");
+    }
+    for (const m of materials) {
+      if (!Number.isInteger(m.star) || m.star < CARD_STAR_MIN || m.star > CARD_STAR_MAX) {
+        throw new BizException(BizCode.MONSTER_CARD_CONFIG_INVALID, `材料星级必须是 ${CARD_STAR_MIN}~${CARD_STAR_MAX} 的整数`);
+      }
+      if (!Number.isInteger(m.count) || m.count < 1 || m.count > CARD_MATERIAL_COUNT_MAX) {
+        throw new BizException(BizCode.MONSTER_CARD_CONFIG_INVALID, `材料数量必须是 1~${CARD_MATERIAL_COUNT_MAX} 的整数`);
+      }
+    }
+    const entries = Object.entries(dto.attrBonus ?? {});
+    if (entries.length > CARD_ATTR_KEYS_MAX) {
+      throw new BizException(BizCode.MONSTER_CARD_CONFIG_INVALID, `属性加成包最多 ${CARD_ATTR_KEYS_MAX} 个键`);
+    }
+    const attrBonus: Record<string, number> = {};
+    for (const [key, value] of entries) {
+      if (typeof value !== "number" || !Number.isFinite(value) || value < CARD_ATTR_VALUE_MIN || value > CARD_ATTR_VALUE_MAX) {
+        throw new BizException(
+          BizCode.MONSTER_CARD_CONFIG_INVALID,
+          `属性 ${key} 的值必须是 ${CARD_ATTR_VALUE_MIN}~${CARD_ATTR_VALUE_MAX} 的有限数值`,
+        );
+      }
+      attrBonus[key] = value;
+    }
+    // 入参的 CardMaterialDto 可能带别的键（whitelist 会剥，这里再显式投影一次，保证入库只有 star/count）
+    return {
+      materials: JSON.stringify(materials.map((m) => ({ star: m.star, count: m.count }))),
+      attrBonus: JSON.stringify(attrBonus),
+    };
+  }
 
   listRebirths(query: RebirthQueryDto): PageResult<RebirthDto> {
     const options: RebirthListOptions = {

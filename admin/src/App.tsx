@@ -33,6 +33,7 @@ import { LotteryPoolsPage } from "./pages/LotteryPoolsPage";
 import { NoblesPage } from "./pages/NoblesPage";
 import { ExchangeRatePage } from "./pages/ExchangeRatePage";
 import { RebirthsPage } from "./pages/RebirthsPage";
+import { MonsterCardsPage } from "./pages/MonsterCardsPage";
 import { ReturnStonesPage } from "./pages/ReturnStonesPage";
 import { ItemsPage } from "./pages/ItemsPage";
 import { MonstersPage } from "./pages/MonstersPage";
@@ -359,6 +360,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <RebirthsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="monster-cards"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <MonsterCardsPage />
               </RequirePermission>
             }
           />

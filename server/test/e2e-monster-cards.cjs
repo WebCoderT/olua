@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+/**
+ * 服务端 e2e：怪物卡片配置（#2147）
+ *
+ * 钉的是「配置模型」这件事，不碰战斗结算（本期客户端未接入）：
+ * 一、卡片 CRUD：缺省派生 id / 名称，id 唯一（50171），部分更新，列表筛选
+ * 二、星级规则 CRUD：(cardId, targetStar) 定位，targetStar 只能 2~maxStar
+ * 三、材料清单 / 属性包形状校验：空材料、越界星级、非数值属性 → 50173
+ * 四、删卡级联删规则（返回值带 starsRemoved）
+ * 五、删卡后再删规则 → 404（50170 先于 50172）
+ *
+ * 走 dist/，前置 npm run build。用法：npm run test:e2e:monster-cards
+ */
+const { spawn } = require("node:child_process");
+const os = require("node:os");
+const path = require("node:path");
+
+const SERVER_DIR = path.join(__dirname, "..");
+const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
+const ADMIN_CODE = "monster-card-admin";
+const ADMIN_ZONE = 1;
+
+let passed = 0;
+let failed = 0;
+function check(ok, name, detail) {
+  if (ok) { passed++; return; }
+  failed++;
+  console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
+}
+function group(title) { console.log(`\n— ${title} —`); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function freePort() {
+  const net = require("node:net");
+  return new Promise((resolve) => {
+    const s = net.createServer();
+    s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); });
+  });
+}
+
+async function startServer(dbPath) {
+  const port = await freePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", ENTRY], {
+    cwd: SERVER_DIR,
+    env: {
+      ...process.env, NODE_ENV: "test", PORT: String(port), API_PREFIX: "api", DB_PATH: dbPath,
+      JWT_SECRET: "e2e-monster-card-secret", JWT_EXPIRES_IN: "1h", LOG_REQUESTS: "false",
+      ADMIN_REGISTER_CODE: ADMIN_CODE,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const chunks = [];
+  child.stdout.on("data", (c) => chunks.push(String(c)));
+  child.stderr.on("data", (c) => chunks.push(String(c)));
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error(`服务提前退出：${chunks.join("")}`);
+    try { if ((await fetch(`${baseUrl}/api/health`)).ok) return { baseUrl, child }; } catch { /* 未起来 */ }
+    await sleep(100);
+  }
+  throw new Error("启动超时");
+}
+async function stopServer(server) {
+  if (server && server.child.exitCode === null && !server.child.signalCode) {
+    server.child.kill("SIGTERM");
+    await sleep(300);
+    if (server.child.exitCode === null && !server.child.signalCode) server.child.kill("SIGKILL");
+  }
+}
+async function api(baseUrl, method, route, options = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  if (options.zoneId !== undefined) headers["X-Zone-Id"] = String(options.zoneId);
+  const response = await fetch(`${baseUrl}/api/${route}`, {
+    method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  try { return await response.json(); } catch { return null; }
+}
+
+(async () => {
+  const dbPath = path.join(os.tmpdir(), `olua-e2e-monster-cards-${Date.now()}.db`);
+  const server = await startServer(dbPath);
+  const baseUrl = server.baseUrl;
+  try {
+    group("准备：注册管理员");
+    const reg = await api(baseUrl, "POST", "admin/auth/register", {
+      body: { username: "card_admin", password: "super-pass-1", registerCode: ADMIN_CODE },
+    });
+    const token = reg.data && reg.data.token;
+    check(!!token, "管理员注册成功");
+    const req = (method, route, body) => api(baseUrl, method, route, { token, zoneId: ADMIN_ZONE, body });
+
+    group("一、卡片 CRUD");
+    const created = await req("POST", "admin/monster-cards", { monsterId: "monster_1001", quality: 3, maxStar: 5 });
+    check(created.code === 0 && created.data.id === "card_monster_1001", "缺省 id 派生", JSON.stringify(created));
+    check(created.data.label === "卡片·monster_1001", "缺省名称派生");
+    const dup = await req("POST", "admin/monster-cards", { monsterId: "x", id: "card_monster_1001" });
+    check(dup.code === 50171, "重复 id → 50171", String(dup.code));
+    const edited = await req("PATCH", "admin/monster-cards/card_monster_1001", { label: "烈火卡", quality: 4 });
+    check(edited.data.label === "烈火卡" && edited.data.quality === 4, "部分更新生效");
+    const page = await req("GET", "admin/monster-cards?quality=4&keyword=烈火");
+    check(page.data.total === 1 && page.data.list[0].id === "card_monster_1001", "列表筛选");
+
+    group("二、星级规则 CRUD");
+    const mat = [{ star: 1, count: 5 }];
+    const bonus = { physicalAttack: 10 };
+    const s2 = await req("POST", "admin/monster-card-stars/card_monster_1001/2", { materials: mat, attrBonus: bonus });
+    check(s2.code === 0 && s2.data.targetStar === 2, "建 2 星规则");
+    check(JSON.stringify(s2.data.materials) === JSON.stringify(mat), "材料清单回读一致");
+    const s3 = await req("POST", "admin/monster-card-stars/card_monster_1001/3", {
+      materials: [{ star: 2, count: 1 }, { star: 1, count: 20 }], attrBonus: { maxHp: 50 },
+    });
+    check(s3.code === 0 && s3.data.materials.length === 2, "通用材料清单（多材料）");
+    const list = await req("GET", "admin/monster-card-stars?cardId=card_monster_1001");
+    check(list.data.total === 2 && list.data.list[0].targetStar === 2, "按卡片列规则、目标星升序");
+    const badStar = await req("POST", "admin/monster-card-stars/card_monster_1001/6", { materials: mat, attrBonus: bonus });
+    check(badStar.code === 50173, "目标星超过 max_star → 50173", String(badStar.code));
+    const editedStar = await req("PATCH", "admin/monster-card-stars/card_monster_1001/2", {
+      materials: [{ star: 1, count: 6 }], attrBonus: { physicalAttack: 12 },
+    });
+    check(editedStar.data.materials[0].count === 6, "规则编辑生效");
+
+    group("三、形状校验");
+    const emptyMat = await req("POST", "admin/monster-card-stars/card_monster_1001/4", { materials: [], attrBonus: {} });
+    check(emptyMat.code === 40000 || emptyMat.code === 50173, "空材料被拒", String(emptyMat.code));
+    const badAttr = await req("POST", "admin/monster-card-stars/card_monster_1001/4", {
+      materials: mat, attrBonus: { physicalAttack: "not-a-number" },
+    });
+    check(badAttr.code === 40000 || badAttr.code === 50173, "非数值属性被拒", String(badAttr.code));
+
+    group("四、删卡级联");
+    const removed = await req("DELETE", "admin/monster-cards/card_monster_1001");
+    check(removed.code === 0 && removed.data.starsRemoved === 2, "删卡级联删 2 条规则", JSON.stringify(removed.data));
+    const afterList = await req("GET", "admin/monster-card-stars?cardId=card_monster_1001");
+    check(afterList.data.total === 0, "规则随卡清空");
+    const orphan = await req("DELETE", "admin/monster-card-stars/card_monster_1001/2");
+    check(orphan.code === 50170, "卡不存在时删规则 → 50170", String(orphan.code));
+
+    console.log(`\n结果：${passed} 通过 / ${failed} 失败`);
+    if (failed) process.exitCode = 1;
+  } finally {
+    await stopServer(server);
+  }
+})().catch((e) => { console.error("e2e 异常：", e); process.exitCode = 1; });

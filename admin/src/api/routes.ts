@@ -1138,6 +1138,60 @@ export const routes = {
      */
     update: (id: string) => `/admin/money-items/${encodeURIComponent(id)}`,
   },
+  /** adminMonsterCardStar 模块（4 个接口） */
+  adminMonsterCardStar: {
+    /**
+     * 星级规则列表（GET /admin/monster-card-stars）
+     *
+     * 传 `cardId` 只看一张卡的合成链（按目标星升序），不传则列全部。规则是小表，一次返回全量不分页。
+     */
+    list: "/admin/monster-card-stars",
+    /**
+     * 删除一条星级规则（DELETE /admin/monster-card-stars/{cardId}/{targetStar}）
+     *
+     * 删掉后那一星无法合成（空表不回落出厂配方）。规则不存在 → 404（`50172`）。
+     */
+    delete: (cardId: string, targetStar: string) => `/admin/monster-card-stars/${encodeURIComponent(cardId)}/${encodeURIComponent(targetStar)}`,
+    /**
+     * 编辑一条星级规则（部分更新）（PATCH /admin/monster-card-stars/{cardId}/{targetStar}）
+     *
+     * 按 `(cardId, targetStar)` 定位，整份替换 `materials` / `attrBonus`。
+     */
+    update: (cardId: string, targetStar: string) => `/admin/monster-card-stars/${encodeURIComponent(cardId)}/${encodeURIComponent(targetStar)}`,
+    /**
+     * 新建一条星级规则（POST /admin/monster-card-stars/{cardId}/{targetStar}）
+     *
+     * `targetStar` 由路径给出，必须落在 2 ~ 该卡 maxStar；1 星是初始态没有规则。
+     */
+    create: (cardId: string, targetStar: string) => `/admin/monster-card-stars/${encodeURIComponent(cardId)}/${encodeURIComponent(targetStar)}`,
+  },
+  /** adminMonsterCard 模块（4 个接口） */
+  adminMonsterCard: {
+    /**
+     * 怪物卡片列表（GET /admin/monster-cards）
+     *
+     * `keyword` 模糊匹配 id / 名称 / 来源怪物 id，`quality` 只看某一品质。
+     */
+    list: "/admin/monster-cards",
+    /**
+     * 新建怪物卡片（POST /admin/monster-cards）
+     *
+     * 只填来源怪物 id 就能建：`id` 缺省 `card_<怪物 id>`、名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。
+     */
+    create: "/admin/monster-cards",
+    /**
+     * 删除怪物卡片（级联删星级规则）（DELETE /admin/monster-cards/{id}）
+     *
+     * 删掉这张卡片定义，并级联删掉它的全部星级规则（返回值 `starsRemoved` 是删掉的规则条数）。
+     */
+    delete: (id: string) => `/admin/monster-cards/${encodeURIComponent(id)}`,
+    /**
+     * 编辑怪物卡片（部分更新）（PATCH /admin/monster-cards/{id}）
+     *
+     * 只改请求体里出现的字段。**`id` 不可改**（路径参数就是主键）。
+     */
+    update: (id: string) => `/admin/monster-cards/${encodeURIComponent(id)}`,
+  },
   /** adminMonster 模块（7 个接口） */
   adminMonster: {
     /**

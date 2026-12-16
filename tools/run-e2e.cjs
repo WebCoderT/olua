@@ -57,6 +57,7 @@ const WEIGHT = {
   // 一次完整启动 + 定时指令靠真实时间到点（三个巡检周期 × 3 段等待，#1955）
   "test:e2e:announcement-playback": 2,
   // 两次完整启动（夹具写曲线 / 验重启后索引列不缩水）+ 三轮管理端配置改写（无等待窗）
+  "test:e2e:monster-cards": 2,
   "test:e2e:rebirth": 2,
   // 一次完整启动 + 两个区 / 三枚令牌的准备 + 六段可见性断言（无等待窗，纯 HTTP）
   "test:e2e:zone-announcement": 1,

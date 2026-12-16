@@ -1021,5 +1021,22 @@ export const BizCode = {
    * 先去称号页把获取方式改成「贵族等级赠送」再关联。
    */
   NOBLE_TITLE_CHANNEL_INVALID: 50169,
+  /**
+   * 怪物卡片不存在（#2147）
+   *
+   * 管理端改 / 删一张没有的卡，或在卡片不存在的 id 下建星级规则。
+   */
+  MONSTER_CARD_NOT_FOUND: 50170,
+  /** 卡片 id 已被占用（#2147） */
+  MONSTER_CARD_ALREADY_EXISTS: 50171,
+  /** 卡片星级规则不存在（#2147）：改 / 删一条没配过的 (card_id, target_star) */
+  MONSTER_CARD_STAR_NOT_FOUND: 50172,
+  /**
+   * 卡片 JSON 配置不合法（#2147）
+   *
+   * materials 不是 `[{star,count}]`、attr_bonus 不是数值字典、星级越界等。
+   * 400 而不是 409：这是请求体形状错，不是存档版本过期。
+   */
+  MONSTER_CARD_CONFIG_INVALID: 50173,
   //#endregion
 } as const;

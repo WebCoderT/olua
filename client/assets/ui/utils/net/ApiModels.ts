@@ -7159,6 +7159,192 @@ export type RemoveReturnStoneResult = {
   removed: number;
 };
 
+export type MonsterCard = {
+  /**
+   * 卡片 id
+   */
+  id: string;
+  /**
+   * 来源怪物 id（仅展示用，无外键）
+   */
+  monsterId: string;
+  /**
+   * 卡片名称
+   */
+  label: string;
+  /**
+   * 卡面图标资源路径（空 = 不显示）
+   */
+  icon: string;
+  /**
+   * 品质等级（数值越大越高）
+   */
+  quality: number;
+  /**
+   * 最高星级（1~10）
+   */
+  maxStar: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type MonsterCardPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的卡片定义
+   */
+  list: MonsterCard[];
+};
+
+export type CreateMonsterCard = {
+  /**
+   * 卡片 id（缺省 card_<怪物 id>）
+   */
+  id?: string;
+  /**
+   * 来源怪物 id
+   */
+  monsterId: string;
+  /**
+   * 卡片名称（缺省由服务端派生）
+   */
+  label?: string;
+  /**
+   * 卡面图标资源路径
+   */
+  icon?: string;
+  /**
+   * 品质等级（1~100，缺省 1）
+   */
+  quality?: number;
+  /**
+   * 最高星级（1~10，缺省 10）
+   */
+  maxStar?: number;
+};
+
+export type UpdateMonsterCard = {
+  /**
+   * 来源怪物 id
+   */
+  monsterId?: string;
+  /**
+   * 卡片名称
+   */
+  label?: string;
+  /**
+   * 卡面图标资源路径
+   */
+  icon?: string;
+  /**
+   * 品质等级
+   */
+  quality?: number;
+  /**
+   * 最高星级
+   */
+  maxStar?: number;
+};
+
+export type RemoveMonsterCardResult = {
+  /**
+   * 被删的卡片 id
+   */
+  id: string;
+  /**
+   * 一并删掉的星级规则条数
+   */
+  starsRemoved: number;
+};
+
+export type CardMaterial = {
+  /**
+   * 材料星级
+   */
+  star: number;
+  /**
+   * 需要的张数
+   */
+  count: number;
+};
+
+export type MonsterCardStar = {
+  /**
+   * 卡片 id
+   */
+  cardId: string;
+  /**
+   * 目标星级（2~10）
+   */
+  targetStar: number;
+  /**
+   * 材料清单（星级 + 数量）
+   */
+  materials: CardMaterial[];
+  /**
+   * 属性加成包（键名后台自由填）
+   */
+  attrBonus: Record<string, number>;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type MonsterCardStarPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的星级规则
+   */
+  list: MonsterCardStar[];
+};
+
+export type MonsterCardStarBody = {
+  /**
+   * 材料清单（星级 + 数量，非空）
+   */
+  materials: CardMaterial[];
+  /**
+   * 属性加成包（键名自由填，值为数值）
+   */
+  attrBonus: Record<string, number>;
+};
+
+export type RemoveMonsterCardStarResult = {
+  /**
+   * 卡片 id
+   */
+  cardId: string;
+  /**
+   * 被删的目标星级
+   */
+  targetStar: number;
+};
+
 export type RedPacket = {
   /**
    * 物品 id（如 red_packet_6；背包按它引用）
@@ -13701,6 +13887,60 @@ export type LevelScrollQuery = {
   order?: "asc" | "desc";
 };
 
+export type MonsterCardQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配 id / 名称 / 来源怪物 id
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+  /**
+   * 只看某一品质等级
+   */
+  quality?: number;
+};
+
+export type MonsterCardStarQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字（不同接口含义见其说明）
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+  /**
+   * 只看某一张卡的星级规则
+   */
+  cardId?: string;
+};
+
 export type RebirthQuery = {
   /**
    * 页码，从 1 开始
@@ -13893,7 +14133,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "effect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "effect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */
