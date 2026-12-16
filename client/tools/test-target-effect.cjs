@@ -155,12 +155,13 @@ function main() {
   const areaPoint = methodBody(warrior, "function areaPointOf(");
   check("areaPointOf 存在（落点换算只此一处）", !!areaPoint);
   check(
-    "夹取上限用 skills.distance（服务端 radius 就是它，两端同一份数学）",
-    /config\.distance/.test(areaPoint) && /Math\.min\(distance, limit\)/.test(areaPoint),
+    "#2216 起落点不夹取：上报真实鼠标世界坐标（施法距离改由 skillArea 硬闸判定）",
+    /screenToWorld/.test(areaPoint) && /return new Vec3\(pointerWorld\.x, pointerWorld\.y/.test(areaPoint) &&
+      !/Math\.min\(distance/.test(areaPoint),
   );
   check(
     "distance 配 0 / 没有鼠标时退回脚下（与服务端兜底口径一致，不赌「不限距离」）",
-    /!\(limit > 0\) \|\| !HAS_MOUSE/.test(areaPoint),
+    /!\(config\.distance > 0\) \|\| !HAS_MOUSE/.test(areaPoint),
   );
   //#endregion
 

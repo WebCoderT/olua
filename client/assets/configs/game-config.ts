@@ -1878,7 +1878,12 @@ export interface SkillSeedLike {
   cooldowns?: number[];
   /** 按等级的蓝耗（点法力；#1684。旧快照缺这一项时按空数组兜底 = 0，不消耗） */
   mpCosts?: number[];
+  /** 施法距离：角色到落点的最大距离，超出无法释放（0 = 不限）。不是伤害半径 */
   distance: number;
+  /** 伤害半径（区域/群体技能，以落点为中心；0 = 沿用施法距离，旧快照按 0 兜底） */
+  aoeRadius?: number;
+  /** 一次最多命中几个目标（0 = 沿用默认 8，旧快照按 0 兜底） */
+  maxTargets?: number;
   /** 学习 / 开启等级（客户端字段名是 level） */
   levelReq: number;
   description: string;
@@ -2066,6 +2071,9 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
       }),
     ),
     distance: Number(row.distance) || 0,
+    // #2216：伤害半径 / 命中上限（0 = 旧口径，由服务端判回退；客户端只用于详情展示）
+    aoeRadius: Number(row.aoeRadius) || 0,
+    maxTargets: Number(row.maxTargets) || 0,
     action: row.action as ACTION,
     // 击退（row.pushDistance）**不在客户端**：#670 起位移由服务端模拟并广播，
     // 客户端连字段都不需要 —— 留着它就等于给本地再开一条推动怪物的路

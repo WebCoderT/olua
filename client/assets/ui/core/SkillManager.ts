@@ -228,6 +228,12 @@ export default class SkillManager {
     // 特效会退回到「没有位置、不播」
     const castContext: SkillContext = { ...context, target, config, level };
     config.onClick(castContext);
+    // 区域技能落点超出施法距离（#2216）：技能实现已中止（没播动作 / 没上报），
+    // 这里只补提示并退出，绝不能接着播音效与特效 —— 否则「没放出」却看着放出了
+    if (castContext.groundOutOfRange) {
+      if (!fromAutoBattle) GameUiHelper.createErrorTip("skill_distance_tip");
+      return false;
+    }
     // 释放音效（#1767）：跟着技能行走的一条路径（`skills.cast_audio`，空串 = 不播）。
     // 放在技能实现之后：动作已经起播，声音与画面同一拍；也保证「这次真的放出去了」
     // （前面所有校验都过了）才响 —— 与音效配置那些固定项「响在确认之后」同一口径。

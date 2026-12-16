@@ -327,10 +327,14 @@ function audit(sources) {
   else {
     if (!areaBody.includes("this.aoePlayerCandidatesOf(")) problems.push("castAreaSkill 没把玩家并进候选池");
     // 名额只切一次，且在合并之后 —— 分开切会出现「怪占满 8 个、人一个打不到」
-    const sliceCount = (areaBody.match(/slice\(0,\s*AOE_MAX_TARGETS\)/g) || []).length;
-    if (sliceCount !== 1) problems.push(`AOE_MAX_TARGETS 切了 ${sliceCount} 次（必须是怪与人合并后只切一次）`);
+    // #2216：上限改为技能可配的 maxTargets（0 = 沿用 AOE_MAX_TARGETS），仍只切一次
+    const sliceCount = (areaBody.match(/slice\(0,\s*maxTargets\)/g) || []).length;
+    if (sliceCount !== 1) problems.push(`maxTargets 切了 ${sliceCount} 次（必须是怪与人合并后只切一次）`);
+    if (!/const maxTargets = [\s\S]*?Math\.min\(configuredMax, AOE_TARGETS_HARD_CAP\)/.test(areaBody)) {
+      problems.push("maxTargets 没压到 AOE_TARGETS_HARD_CAP 硬顶（改包帧可能打中几百只拖垮进程）");
+    }
     const mergedAt = areaBody.indexOf("const merged");
-    if (mergedAt < 0 || areaBody.indexOf("slice(0, AOE_MAX_TARGETS)") < mergedAt) {
+    if (mergedAt < 0 || areaBody.indexOf("slice(0, maxTargets)") < mergedAt) {
       problems.push("AOE 名额不是切在合并后的列表上（怪与人各切各的 = 名额不共用）");
     }
     if (!/const victims = merged\.flatMap\(/.test(areaBody)) problems.push("受害者不是从合并列表里取的（不算共用名额）");

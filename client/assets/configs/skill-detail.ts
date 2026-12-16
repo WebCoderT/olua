@@ -47,6 +47,9 @@ export interface SkillDetailSeedLike {
   occupation?: string;
   levelReq?: number;
   distance?: number;
+  /** 伤害半径 / 最大目标数（#2216；0 = 沿用施法距离 / 默认 8） */
+  aoeRadius?: number;
+  maxTargets?: number;
   cooldowns?: number[];
   mpCosts?: number[];
   damageCoefficients?: Array<{ baseType: string; baseTypeRate: number }>;
@@ -90,6 +93,9 @@ export interface SkillDetailData {
   occupation: string;
   levelReq: number;
   distance: number;
+  /** 伤害半径 / 最大目标数（#2216；0 = 沿用施法距离 / 默认 8） */
+  aoeRadius: number;
+  maxTargets: number;
   cooldowns: number[];
   mpCosts: number[];
   damageCoefficients: Array<{ baseType: string; baseTypeRate: number }>;
@@ -153,6 +159,8 @@ export function applySkillDetailRows(rows: SkillDetailSeedLike[]): void {
       occupation: String(row.occupation ?? ""),
       levelReq: finite(row.levelReq, 1) || 1,
       distance: finite(row.distance),
+      aoeRadius: finite(row.aoeRadius),
+      maxTargets: finite(row.maxTargets),
       cooldowns: Array.isArray(row.cooldowns) ? row.cooldowns.map((v) => finite(v)) : [],
       mpCosts: Array.isArray(row.mpCosts) ? row.mpCosts.map((v) => finite(v)) : [],
       damageCoefficients: Array.isArray(row.damageCoefficients)

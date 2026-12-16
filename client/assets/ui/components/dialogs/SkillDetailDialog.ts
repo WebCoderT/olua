@@ -243,6 +243,16 @@ export default class SkillDetailDialog extends BaseDialog {
     this.addField("skill_detail_field_occupation", this.occupationText(detail.occupation));
     this.addField("skill_detail_field_level_req", `${detail.levelReq}`);
     this.addField("skill_detail_field_distance", detail.distance > 0 ? getText("skill_detail_value_px", { value: detail.distance }) : getText("skill_detail_value_unlimited"));
+    // #2216：伤害半径 / 最大目标数只对区域(0)/群体(2)技能有意义，其余不展示；
+    // 0 = 沿用旧口径（半径=施法距离、上限=8）
+    if (detail.targetType === "0" || detail.targetType === "2") {
+      const radiusText = detail.aoeRadius > 0
+        ? getText("skill_detail_value_px", { value: detail.aoeRadius })
+        : getText("skill_detail_value_inherit_distance");
+      this.addField("skill_detail_field_aoe_radius", radiusText);
+      const targetsText = detail.maxTargets > 0 ? `${detail.maxTargets}` : "8";
+      this.addField("skill_detail_field_max_targets", targetsText);
+    }
     this.addField("skill_detail_field_behavior", this.enumText({
       attack: getText("skill_detail_behavior_attack"),
       status: getText("skill_detail_behavior_status"),

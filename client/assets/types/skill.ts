@@ -116,6 +116,14 @@ export interface SkillContext {
    * 单体 / 自身 / 突进不写它（没有「一块地」的概念）。
    */
   groundPoint?: Vec3;
+  /**
+   * 区域技能落点超出施法距离（#2216）：由 `skillArea` 算完落点后标记，
+   * `SkillManager` 据此给「距离太远」提示并中止本次释放（不播动作 / 音效 / 特效、不上报 cast）。
+   *
+   * 落点计算依赖鼠标位置、只能在技能实现里算，所以不能提前到 `SkillManager` 的距离校验段；
+   * 用一个信号回传而不是让 `onClick` 返回值，保持三种行为的签名一致。
+   */
+  groundOutOfRange?: boolean;
 }
 
 /** 技能触发输入（由 RoleDisplay 组装，config/level 由 SkillManager 补全） */
@@ -210,8 +218,12 @@ export interface SkillConfig {
   isBasicAttack?: boolean;
   /** 技能等级与伤害系数 */
   damageCoefficients: DamageCoefficient[];
-  /** 使用距离 */
+  /** 施法距离：角色到落点的最大距离，超出无法释放（0 = 不限）。不是伤害半径 */
   distance: number;
+  /** 伤害半径（区域/群体技能，0 = 沿用施法距离；#2216） */
+  aoeRadius: number;
+  /** 最大命中目标数（区域/群体技能，0 = 沿用默认 8；#2216） */
+  maxTargets: number;
   /** 对应动画 */
   action: ACTION;
   /** 释放技能方法（入参为技能上下文） */

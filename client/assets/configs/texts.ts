@@ -801,6 +801,10 @@ export const uiTexts = {
   skill_detail_field_occupation: "职业",
   skill_detail_field_level_req: "开启等级",
   skill_detail_field_distance: "施法距离",
+  skill_detail_field_aoe_radius: "伤害半径",
+  skill_detail_field_max_targets: "最大目标数",
+  /** 伤害半径 0 = 沿用施法距离 */
+  skill_detail_value_inherit_distance: "同施法距离",
   skill_detail_field_behavior: "释放行为",
   skill_detail_field_action: "施法动作",
   skill_detail_field_level: "熟练等级",

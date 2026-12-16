@@ -62,26 +62,25 @@ export function skillAttack(context: SkillContext) {
 }
 
 /**
- * 区域 / 群体释放（#1752）：朝落点播动作 + 上报落点，伤害由服务端按半径结算
+ * 区域 / 群体释放（#1752 / #2216）：朝落点播动作 + 上报落点，伤害由服务端按半径结算
  *
- * 落点 = 鼠标悬停位置夹到 `config.distance` 内（与 `skillDash` 同一套换算，服务端
- * `areaSpotOf` 用的也是这份数学）。**夹取的原点不同**：客户端用本地位置（移动本来就是
- * 客户端演算 + 4Hz 上报，见架构不变量里那条例外），服务端用最后一次上报的位置。所以
- * - 落点在半径内（绝大多数情况）：两端都原样采用同一个坐标，**完全重合**；
- * - 落点被夹到半径上：各自沿同一条方向截到自己那侧的半径处，可能差几像素。
+ * 落点 = 鼠标悬停的**真实世界坐标**（#2216 起不再夹到施法距离内）—— 施法距离是硬闸：
+ * 够不着就提示玩家走近再放，而不是悄悄把落点拉回来。服务端 `areaSpotOf` 用同一条判据
+ * 复验（改包帧也过不了）；两端都用最后一次上报的施法者位置作参照，正常情况完全重合。
  *
- * 伤害圈以服务端那个点为准；特效只要「演在圈里」就够 —— 为几像素改协议（回执带落点）
- * 不值。没有悬停点（触屏 / 开局没动过鼠标）或 `distance` 配 0 时退回以施法者为中心：
- * 客户端送的落点就是脚下，服务端距离为 0 会原样采用，位置照样重合。
- *
- * 落点写回 `context.groundPoint`：目标伴随特效就从这里取位置，与上报出去的
- * `cast.x/y` 是**同一份**，特效不会演到伤害圈外面去。
+ * 没有悬停点（触屏 / 开局没动过鼠标）时退回脚下（没有落点可判超距，就近释放）。
+ * 落点写回 `context.groundPoint`：目标伴随特效与上报的 `cast.x/y` 是同一份。
  */
 function skillArea(context: SkillContext) {
   const { config, caster } = context;
   if (!isValid(caster)) return;
   const origin = caster.getWorldPosition();
   const point = areaPointOf(config, origin);
+  // #2216：施法距离是硬闸 —— 落点超出就不放（下面 SkillManager 收到信号后提示「距离太远」）
+  if (config.distance > 0 && Math.hypot(point.x - origin.x, point.y - origin.y) > config.distance) {
+    context.groundOutOfRange = true;
+    return;
+  }
   // 先转向落点再播动作：动作与特效同一拍，玩家看到的是「朝那儿放」
   const facing =
     point.x === origin.x && point.y === origin.y
@@ -89,33 +88,24 @@ function skillArea(context: SkillContext) {
       : getDirectionByVector(new Vec2(point.x - origin.x, point.y - origin.y));
   caster.playSkillAttack(config.action, facing);
   context.groundPoint = point;
-  // 落点一并上报：服务端会按施法距离再夹一次（与上面 travel 的截断同一口径）
   CombatChannel.sendCast(config.id, "", "", { x: point.x, y: point.y });
 }
 
 /**
- * AOE 落点（#1752）
+ * AOE 落点（#1752 / #2216）：鼠标悬停的真实世界坐标，不再按施法距离夹取。
  *
- * `skills.distance` 在区域 / 群体技能上同时是「半径」和「可达距离」（服务端
- * `areaSpotOf` 的 `radius` 就是它），所以夹取上限也只用它。配 0 的语义是「不限距离」，
- * 对一块地不成立 —— 两端都退回以施法者为中心（服务端按默认半径兜底，客户端特效
- * 演在脚下），位置照样重合。
+ * 配 `distance = 0` 或没有悬停点（触屏 / 开局没动过鼠标）→ 退回施法者脚下，
+ * 与服务端「距离为 0 不限、落点原样采用」的口径一致。超距判定交给 `skillArea`
+ * （它需要施法者位置，两端都用同一份权威坐标）。
  */
 function areaPointOf(config: SkillConfig, origin: Vec3): Vec3 {
   const standing = new Vec3(origin.x, origin.y, 0);
-  const limit = config.distance;
-  if (!(limit > 0) || !HAS_MOUSE) return standing;
+  if (!(config.distance > 0) || !HAS_MOUSE) return standing;
   const screenPoint = CursorManager.getMouseScreenPoint();
   const camera = LayerManager.camera;
   if (!screenPoint || !camera) return standing;
   const pointerWorld = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
-  const dx = pointerWorld.x - origin.x;
-  const dy = pointerWorld.y - origin.y;
-  const distance = Math.hypot(dx, dy);
-  // 鼠标踩在角色身上：没有方向可讲，落点就是脚下
-  if (distance <= 0.001) return standing;
-  const travel = Math.min(distance, limit);
-  return new Vec3(origin.x + (dx / distance) * travel, origin.y + (dy / distance) * travel, 0);
+  return new Vec3(pointerWorld.x, pointerWorld.y, 0);
 }
 
 /**
