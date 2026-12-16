@@ -63,9 +63,10 @@ export function mountShellBody(body: Node, hostDialog: Node = body): Node | null
  *
  * 整窗行为（关闭 / 拖拽 / 置顶）由 DialogFrame.bindDialogRoot 改挂到宿主根。
  *
- * ⚠️ 2026-12-16 最终口径：标题与尺寸属于静态外观，必须烘在本体 prefab 的 DialogFrame override 里。
- * 这里的 setTitle / setSize 是旧 openFrame 路径的遗留写入，新代码不要再用；优先走
- * createStaticDialogHost + mountShellBody（样板：MailDialog，提交 aee3233f）。
+ * ⚠️ 2026-12-16 全局静态化口径：标题与尺寸是静态外观，唯一真相在本体 prefab 内嵌壳的
+ * override（编辑器所见即运行时所得）。`bindDialogRoot` 内部已按壳自身 contentSize
+ * （prefab 烘值）重排头部四件，因此这里**不再写** config.title / config.size——那两个字段
+ * 属历史遗留，只是宿主行为容器的尺寸仍在 createDialog 里用（宿主无视觉像素，不算样式）。
  */
 export function bindNestedShell(dialog: Node, config: DialogFrameConfig): void {
   const frame = dialog.getComponentInChildren(DialogFrame);
@@ -73,8 +74,6 @@ export function bindNestedShell(dialog: Node, config: DialogFrameConfig): void {
     throw new Error(`[${config.name}] 本体 prefab 未内嵌 DialogFrame（#2202：标准弹窗统一内嵌壳）`);
   }
   frame.bindDialogRoot(dialog);
-  frame.setTitle(config.title);
-  frame.setSize(config.size);
 }
 
 /** 弹窗骨架入参：name/title/size 必给（#1673 页脚已整体退役；眉题按铁律 2 已删） */

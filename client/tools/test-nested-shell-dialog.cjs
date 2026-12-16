@@ -112,7 +112,9 @@ try {
   check("mountShellBody 找壳 + bindDialogRoot（绑宿主 dialog）", /getComponentInChildren\(DialogFrame\)/.test(kitSrc) && /frame\.bindDialogRoot\(hostDialog\)/.test(kitSrc));
   check("mountShellBody 无壳返回 null（走兜底）", /return null/.test(kitSrc));
   check("dialog-kit 导出 bindNestedShell", /export function bindNestedShell\(dialog: Node, config: DialogFrameConfig\): void/.test(kitSrc));
-  check("bindNestedShell 把内嵌壳绑到整窗根并写标题 / 尺寸", /frame\.bindDialogRoot\(dialog\)/.test(kitSrc) && /frame\.setTitle\(config\.title\)/.test(kitSrc) && /frame\.setSize\(config\.size\)/.test(kitSrc));
+  check("bindNestedShell 只把内嵌壳绑到整窗根，标题 / 尺寸只读 prefab 烘值（2026-12-16 全局静态化）",
+    /frame\.bindDialogRoot\(dialog\)/.test(kitSrc) &&
+    !/frame\.setTitle\(/.test(kitSrc) && !/frame\.setSize\(/.test(kitSrc));
   check("bindNestedShell 缺壳 fail-fast（不许静默无壳打开）", /未内嵌 DialogFrame/.test(kitSrc) && /throw new Error/.test(kitSrc));
   check("已删除双壳拆除逻辑", !/adoptNestedShell|outer\.enabled|plate\.destroy\(\)/.test(kitSrc));
   check("openFrame 在 build 后调 bindNestedShell", /build\(this\.dialog, this\.body\);[\s\S]{0,200}bindNestedShell\(this\.dialog, config\)/.test(kitSrc));
