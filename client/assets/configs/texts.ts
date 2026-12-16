@@ -343,7 +343,7 @@ export const uiTexts = {
   /** 传送弹窗的本体 prefab 没注入 / 引用不全（#1788：不再有代码手拼的降级路径） */
   map_teleport_prefab_missing_tip: "界面资源未就绪，请重新登录后再试",
 
-  //#region 世界地图总览弹窗（#worldmap-static：带参提示唯一来源，TS 不拼中文）
+  /** 世界地图总览弹窗（#worldmap-static：带参提示唯一来源，TS 不拼中文） */
   /** 底部详情横条默认态：{map} = 当前地图名（mapLabelOf） */
   world_map_here_current: "你在 {map}",
   /** 点锁定节点的提示：{map} = 地图名，{level} = 累计等级门槛（judgeLevelOf） */
