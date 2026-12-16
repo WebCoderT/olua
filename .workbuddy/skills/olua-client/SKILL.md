@@ -15,11 +15,13 @@ Cocos 工程在 **`client/`**（用它打开这个目录；资源在 `client/ass
 >
 > 这是凌驾于本技能其它所有条款之上的第一规则。`client/assets/**/*.ts` 里**不得**出现任何改变 UI 定义/外观的代码：
 > `new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)` / `setContentSize` / `setPosition` / `setScale` / `setAnchor` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =` / `fillColor` / `Graphics.roundRect|rect|circle|arc` / 非 prefab 模板的 `instantiate`。
-> 一切常驻 UI 必须是场景 / prefab 里的**静态节点**，TS 只做四件事：写文本（`label.string`）、切状态（`node.active` / `setSelected` 这类数据接口）、播动画/换帧、绑事件。调用组件接口传业务数据，不传几何/颜色。
+> 一切常驻 UI 必须是场景 / prefab 里的**静态节点**。**静态文案也必须在 prefab / scene 里烘死**：标题、页签、固定按钮、提示行、空态、状态字、图例、固定键值一律不作为运行时 `getText()` / `label.string` 写入。`texts.ts` 只放随数据变化的模板与一次性提示；`configs/` 只放玩法数据 / key / 动态模板，不放静态界面文字或几何真相。TS 只做四件事：**写动态文本**（带数据插值的 `label.string` / `ToneButton.setText`）、切状态（`node.active` / `setSelected` 这类数据接口）、播动画/换帧、绑事件。调用组件接口传业务数据，不传几何/颜色。
 >
 > 这条规则覆盖**所有场景**：`Game` / `Login` / `RoleSelector` / `Loading` 一视同仁，不再有「过渡场景可以代码拼」的例外（#2142 起 Loading 也静态化）。场景级 UI 直接建进 `*.scene`（打开即所见即所得）；可复用件拆 `ui/prefabs/lib/*`，用 `@property({type: Node})` 引用需操作数据的节点，实例内部组件按节点 `getComponent` 现取。
 > 随数据连续变化的绘制（进度弧 / 血条 / 齿轮）走带绘制的组件载体（LIB_DRAWERS 白名单），TS 只调数据接口（如 `setRatio`），**不许**在 TS 里 clear + 重画 Graphics。
-> 白名单与守点见下文「五之十 A / 五之十一」与 `node tools/audit-ui-prefab-only.cjs`。
+> 白名单与守点见下文「五之十 A / 五之十 C / 五之十一」与 `node tools/audit-ui-prefab-only.cjs`。
+>
+> **弹窗壳同样适用**：标准弹窗走 `createStaticDialogHost()` + `mountShellBody()`，标题 / 尺寸烘在本体 prefab 内嵌的 `DialogFrame` override 里。`openFrame()` / `createDialog(name, title, ..., size)` / `bindNestedShell()` 仍把标题与尺寸当参数写入，是待迁移的旧路径；样板是 #静态文字烘进 prefab 后的 `MailDialog`（提交 `aee3233f`）。
 
 ## 一、三条必须记住的边界
 
@@ -250,8 +252,7 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
   是完全可避免的；单封领取用邮件 id 占位，判据只有 `if (this.state.busyId) return`。
 - **领取结果用返回值覆盖整份 `MailBox`**（`toBox(result)`），失败只清 `busyId`；
   `claimAll` 返回 `claimedCount` + `stoppedByBag`，飘字据此分「全部领完 / 背包满停下」两句。
-- 文案与几何全在 `configs/mail.ts`（`mailTexts` + `mailDialogLayout`，节点名 `mail_*`）——
-  面板里不许出现字面量。
+- **最终口径（2026-12-16 重做，提交 `aee3233f`）**：标题、页签顺序与文案、抬头键、行内按钮、空态、翻页条与 4 行两态骨架全部烘进 `MailDialog.prefab`；`configs/mail.ts` 只剩数据插值字段与 `kind` 映射，`MailDialog.ts` 不再写静态文字 / 几何。下面是 #429 时期按「configs 唯一真相」写的历史说明，只保留玩法语义（筛选 / 红点 / 缓存），**文案与几何那几句已作废**。
 
 ### 五之六·补：频道页签只筛不请求（#436）
 
@@ -266,34 +267,26 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 - **一键领取跟着页签走**：`MailStore.claimAll()` 把当前频道带给 `GameMailApi.claimAll({ channel })`，
   「全部」页签才是不带参数；可点判据也换成当前栏的 `unclaimedIn(channel)`（别拿全量数字点亮它）；
 - **两种空态分开写**：整箱为空 `emptyList`，这一栏为空 `emptyChannel`（后者切到「全部」还有别的邮件）；
-- 页签几何在 `mailDialogLayout.tabs`（宽度 / 间距 / 选中态 / 角标偏移），整行居中按 `mailChannels.length` 算 ——
-  加第六个页签不用手调坐标。
+- 页签几何与数量现在都在 `MailDialog.prefab` 的 `TabsAnchor`（`TabStrip.keys` 烘死顺序）；
+  加第六个页签要重烘 prefab，不再改 `mailChannels` / `mailDialogLayout.tabs`。
 
 ### 五之六·补二：分页 + 行池，治开窗卡顿（#2214）
 
 消息中心**不再按全量邮件逐封 `createRow`**（一封约 8 节点，邮件一多开窗卡很久）。
 改用背包 / 商城那套「静态一次 + 运行时只填数据 + 缓存复用」：
 
-- **分页**：每页 `layout.pagination.pageSize = 4`（视口 324 / 行高 68 ≈ 4 行），翻页条五件
-  （首 / 上 / 页码 / 下 / 末）与商城同款，文案在 `configs/mail.ts`（`firstPage`…`pageIndicator`），
-  组件里不写死中文。`renderPage` 里 `pageCount = max(1, ceil(visible.length / size))`，
-  `page` 夹进 `[0, pageCount-1]`（切频道后页数变小也夹回合法页）；
-- **行池只建一次**：`ensureRowPool` 有「rowHost 有效且 rows.length === pageSize 就直接 return」守卫，
-  一次建满 4 行骨架 + 翻页条 + 空态；翻页 / 切频道只 `fillRow` 填数据 + 切 `active`，
-  **绝不 `clearChildren(content)` 全量重建**（prefab 里的静态预览样例先 `hideStaticPreview` 隐藏）；
-- **事件闭包绑一次、防串页**：行 / 领取 / 删除的事件在建骨架时绑一次，回调按行上现取的
-  `__mailRow` / `__mailBusy` / `__removable` 取当前邮件（同商城 `goodOnCard`），
-  不带旧邮件 id 闭包 —— 翻页后同一行显示的是另一封，id 闭包会点到上一页的邮件；
-- **Graphics 必须重绘**：复用行时 `fillRow` 对底板 / 未读点 / 领取 / 删除四个 `Graphics`
-  先 `clear()` 再按当前两态重画（原生 JSB 复用节点 active false→true 不重建几何，#2204 同坑）；
+- **分页**：每页 4 行，翻页条五件与 4 行行池**全部烘进 `MailDialog.prefab`**；`renderPage` 里
+  `pageCount = max(1, ceil(visible.length / size))`，`page` 夹进 `[0, pageCount-1]`，运行时只写页码数字；
+- **行池复用**：`ensureRowPool` 见 prefab 行已在位就直接返回；翻页 / 切频道只 `fillRow` 写动态数据 + 切两态 `active`，
+  **不 `createRow` / 不 `clearChildren` / 不 `Graphics` 重绘**。这两态底板与字色都是 prefab 里的实体节点；
+- **事件只绑一次、防串页**：行 / 领取 / 删除的事件按行上现取的 `__mailRow` / `__mailBusy` / `__removable` 取当前邮件，
+  不带旧邮件 id 闭包；
 - **关闭缓存复用**：`close()` 只 `dialog.active = false` + 退订 + 收删除确认框，**不 destroy**；
-  `open()` 见节点仍 `isValid` 就走复用分支（重挂 UI 层 + 重订阅 + 重拉 + 刷数据），
-  不再 `instantiate` 整窗。场景切换销毁节点后 `reset()` 清引用、下次全量重建。
+  `open()` 见节点仍 `isValid` 就走复用分支（重挂 UI 层 + 重订阅 + 重拉 + 刷数据）。
 
-零 prefab 结构改动：`MailDialog` 属 `audit-ui-prefab-only` 的 `DYNAMIC_CONTENT` 豁免
-（「按数据生成列表行 / 卡」），翻页条与行池运行时建到现有容器即可，不必烘进 prefab、不必改
-`MailBody` 契约（避开嵌套实例 `propertyOverrides` 风险）。守点 `test-mail-pagination.cjs`
-只做逻辑结构断言（分页 / 行池守卫 / 事件现取 / 缓存 / 文案来源），不读 prefab JSON。
+**样板意义**：`MailDialog` 是 #静态文字烘进 prefab 的参考实现——生成器 `gen-mail-static-text.cjs` 是唯一来源，
+`test-mail-static-text.cjs` 读 prefab 反证固定文案在位，`test-mail-pagination.cjs` 只守分页 / 行池 / 事件 / 缓存逻辑。
+旧版「DYNAMIC_CONTENT 豁免、翻页条与行池运行时建」的说法已作废，不要照着改回去。
 
 ## 五之七、音效：唯一可覆写的资源路径（#683 / #685）
 
@@ -472,7 +465,8 @@ close() {
 这条优先于下面所有「怎么拼 UI」的历史做法。**TS 只允许逻辑，不允许改 UI。**
 
 - **绝对禁令**：`client/assets/**/*.ts` 里不出现任何改变 UI 定义的代码 —— `setContentSize` / `setPosition` / `setScale` / `setAnchor` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =`（状态压暗也算）/ `fillColor` / `Graphics.roundRect|rect|circle` / `new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)` / `instantiate` 非 prefab 模板的 UI 节点。改样式一律改 prefab 或生成器。
-- **TS 只做四件事**：写文本（`label.string`）、切状态（`node.active` / 组件的 `setSelected`、`setInteractable` 这类数据接口）、播动画/换帧、绑事件（`onTap` / `bindPointerAction`）。调用组件接口时传的是**业务数据**，不是几何/颜色。
+- **TS 只做四件事**：写**动态**文本（带数据插值的 `label.string` / `setText`）、切状态（`node.active` / 组件的 `setSelected`、`setInteractable` 这类数据接口）、播动画/换帧、绑事件（`onTap` / `bindPointerAction`）。调用组件接口时传的是**业务数据**，不是几何/颜色。
+- 固定存在的 `getText("label_*")` / `texts.xxx` 写入同样违规：它不是「数据」，是 prefab 应该烘死的界面文字。判据见「五之十 C」。
 - **白名单仅限 prefab 绘制组件画自己**：`LIB_DRAWERS`（`Card` / `WardrobeCard` / `ToneButton` / `RatioBar` / `VectorPlate` / `DialogFrame` 等）在 `repaint()` 里按 prefab 序列化的 `@property` 绘制自身，不算「TS 改 UI」；但**不许在 `repaint()` 里写死颜色/字号常量**，所有值必须来自 prefab 的 `@property`。新增这类组件要先登记白名单并说明为什么不能烘成静态节点。
 - **素材适配也烘进 prefab**：帧图与原图尺寸不一致时用 `Sprite._sizeMode = SCALE_TO_FIT(3)`（或 prefab 内固定 scale），**不许**在动画回调里 `node.setScale(...)`。本机已踩过：战魂立绘曾靠 TS 等比缩放，现在改为 `addSpriteSlot({ sizeMode: 3 })`。
 - **状态样式靠 prefab 多套节点 + active 切换**，不是靠 TS 改 Label.color / UIOpacity。选中 / 已获得 / 未获得三态各烘一份，运行时只切 `active`。
@@ -511,6 +505,40 @@ close() {
    新占位节点必须同时写进父 `_children` 与**根** PrefabInfo 的 `nestedPrefabInstanceRoots`；纯节点模板的 `PrefabInfo.root` 要改指新节点；
 5. 守点必须反证：静态节点名 / 示例文案在位、旧槽位与 `makeXxx` 零命中、运行时无 `clearChildren(container)`；
    再跑 `test-prefab-no-dup-children.cjs` 与 `test-prefab-overrides.cjs` 确认没有 dangling / 重复子节点。
+
+## 五之十 C、静态文案的唯一真相在 prefab / scene（2026-12-16 用户最终口径）
+
+这条是对「五之十 A/B」的收口，优先于下文所有「配置化」历史做法。用户判据：**「如果是静态元素，文字什么的全部放在 prefab 就行了，不要动态写入；除了必须是动态的文字，那就运行时写入。」**
+
+### 1. 什么叫静态 / 动态
+
+| 类别 | 判定 | 唯一真相 | 运行时 |
+|---|---|---|---|
+| 静态文字 | 界面上固定存在、不随服务端数据或玩家操作变化：窗口标题、页签名与顺序、按钮文字、提示行、空态文案、状态字（领取 / 已领取 / 未达成）、图例、固定键值（是 / 否 / 无） | prefab / scene 的 `TextLabel` / `ToneButton` / `TabItem` 序列化值 | **零写入**；改样式只改 prefab |
+| 动态文字 | 带 `{变量}` 插值、或一次性由操作结果产生：未读 N、页码、结果飘字、删除 / 退出确认正文、服务端 message 兜底 | `configs/texts.ts` 的 key + 模板 | 允许 `getText(key, params)` → `label.string` / `createTip` |
+| 固定枚举 / 多态 | 档位、页签、已领 / 未领、选中 / 未选中 | prefab 里**各烘一套节点** | 只切 `active` / 调 `setActive`，不改 `Label.color` / `fontSize` / `opacity` |
+| 静态几何 / 颜色 | 窗口尺寸、栏位坐标、间距、字号、配色 | prefab / scene 的 `UITransform` / 组件 `@property` | 零 `setContentSize` / `setPosition` / `color=`（动态数据与受控绘制按五之十 A 白名单） |
+
+**关键反例**：把静态中文从 `configs/mail.ts` 挪到 `configs/texts.ts` 仍然是错的——运行时照样覆盖 prefab，编辑器改了不生效，等于两套真相。邮件窗的最终形态是 `MailDialog.prefab` 烘死全部固定文字与 4 行两态行池，`MailDialog.ts` 只写数据（提交 `aee3233f`）。
+
+### 2. `configs/` 与 `texts.ts` 的剩余职责
+
+- `configs/texts.ts`：**只允许**动态模板与一次性提示（含 `{param}` 的模板、飘字、确认正文、网络兜底）。`label_*`、`*_title`、`*_tab`、`skill_detail_field_*`、`noble_dialog_*`、`login_*` 这类常驻标签属于 prefab，不应继续当运行时真相；存量清单见 `docs/38-配置样式可视化违规清单.md`。
+- `configs/*.ts`：只放玩法数据、行为 key、服务端快照映射、动态模板。static UI 文案 / 页签顺序 / 档位文字 / 几何 / 颜色不得作为 TS 运行时写入源。
+- 生成器（`.cjs`）可以读 `configs` 或从服务端快照抄一份常量来烘 prefab，但这是**生成期快照**：生成后 prefab 是唯一真相，TS 不得再读同一份配置去覆盖节点。旧段落里「configs 是唯一真相、组件读它 set 到节点」的说法一律作废。
+
+### 3. 弹窗壳：不要再传 title / size
+
+- 标准弹窗用 `createStaticDialogHost(name)` 建零像素空宿主 + 实例化本体 prefab + `mountShellBody(node, host)`。标题、尺寸、眉题、关闭键全在**本体 prefab 内嵌的 `DialogFrame` 实例 override** 里。
+- `openFrame(config)` / `GameUiHelper.createDialog(name, title, pos, size)` / `bindNestedShell(config)` 仍会 `setTitle` / `setSize` / `setContentSize`，属于待迁移旧路径；新代码禁止使用，存量按 `docs/38-配置样式可视化违规清单.md` 逐窗迁移。
+- 全屏自绘弹窗（确认 / 死亡 / 举报等）没有外壳，标题与按钮文字同样烘进自己的 prefab，不走工厂传参。
+
+### 4. 排查口径
+
+1. 打开 prefab / scene 看：标题、页签、按钮、状态字、空态是否都看得见；容器是否只有空槽。
+2. `grep -R 'getText("label_\\|openFrame\\|createDialog(' client/assets/ui` 找运行时写静态文案 / 壳尺寸。
+3. `grep -R 'setContentSize\\|setPosition\\|\\.color =\\|\\.fontSize =\\|\\.opacity =' client/assets/ui` 只作候选，逐项按五之十 A 白名单判定；`audit-ui-prefab-only.cjs` PASS 只表示 ratchet 没回潮，**不等于**符合本节口径（109 个动态内容豁免里仍有固定文案）。
+4. 单测只守逻辑，不读 prefab JSON 断言节点 / 坐标 / 文案；本节靠编辑器可视验收 + 文档清单推进。
 
 ## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586 / #1593 / #1599 / #1603）
 

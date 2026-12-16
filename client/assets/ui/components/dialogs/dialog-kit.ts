@@ -61,8 +61,11 @@ export function mountShellBody(body: Node, hostDialog: Node = body): Node | null
  * （DialogHost.prefab）只承载与置顶，不画任何像素 —— 不再出现「先建外层壳、再拆外层壳」
  * 的双壳时序，也不会出现内层实例没展开时壳整块消失。
  *
- * 整窗行为（关闭 / 拖拽 / 置顶）由 DialogFrame.bindDialogRoot 改挂到宿主根；
- * 标题与尺寸仍由窗口配置写入（数据，不是样式），prefab 里的静态外观零覆写。
+ * 整窗行为（关闭 / 拖拽 / 置顶）由 DialogFrame.bindDialogRoot 改挂到宿主根。
+ *
+ * ⚠️ 2026-12-16 最终口径：标题与尺寸属于静态外观，必须烘在本体 prefab 的 DialogFrame override 里。
+ * 这里的 setTitle / setSize 是旧 openFrame 路径的遗留写入，新代码不要再用；优先走
+ * createStaticDialogHost + mountShellBody（样板：MailDialog，提交 aee3233f）。
  */
 export function bindNestedShell(dialog: Node, config: DialogFrameConfig): void {
   const frame = dialog.getComponentInChildren(DialogFrame);
@@ -95,7 +98,12 @@ export default abstract class BaseDialog {
    */
   protected retainDialogOnClose = false;
 
-  /** 打开（重复点即关闭）。返回 true = 本次打开了（少数调用方要据此刷新） */
+  /**
+   * 打开（重复点即关闭）。返回 true = 本次打开了（少数调用方要据此刷新）。
+   *
+   * ⚠️ 旧路径：仍把 config.title / config.size 写进壳；新弹窗按五之十 C 走
+   * createStaticDialogHost + mountShellBody，标题与尺寸只读 prefab。
+   */
   protected openFrame(
     config: DialogFrameConfig,
     build: (dialog: Node, body: Node) => void,
