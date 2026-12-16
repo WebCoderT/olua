@@ -190,7 +190,7 @@ export default class SkillDetailDialog extends BaseDialog {
     for (const child of content.children) {
       if (!isValid(child)) continue;
       if (child.name.startsWith("sd_dyn_")) {
-        for (const row of [...child.children]) {
+        for (const row of Array.from(child.children)) {
           if (!isValid(row)) continue;
           if (row.name === "sd_tpl") {
             row.active = false; // 模板常驻但隐藏，只当克隆源
