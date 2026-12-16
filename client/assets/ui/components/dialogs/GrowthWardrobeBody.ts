@@ -72,6 +72,16 @@ export default class GrowthWardrobeBody extends GrowthBodyBase {
   public get effectiveButton(): ToneButton | null {
     return this.effectiveButtonNode?.getComponent(ToneButton) ?? null;
   }
+  /** 佩戴按钮的「已佩戴」态（prefab 静态按钮，默认 active=false） */
+  @property({ type: Node })
+  public wearButtonWornNode: Node | null = null;
+  /** 佩戴按钮的「隐藏名牌 / 灵体」态（prefab 静态按钮，默认 active=false） */
+  @property({ type: Node })
+  public wearButtonHideNode: Node | null = null;
+  /** 生效按钮的「生效中」态（prefab 静态按钮，默认 active=false） */
+  @property({ type: Node })
+  public effectiveButtonOnNode: Node | null = null;
+
   /**
    * 中栏展示槽里的动画节点（#2178 两窗拆分后上收公共）：prefab 烘位置 / 尺寸 / Sprite，
    * 运行时只在这枚节点上换帧或清尾帧，不新建、不写几何。

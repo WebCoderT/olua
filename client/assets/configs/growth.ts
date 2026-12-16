@@ -9,6 +9,12 @@
  * prefab 节点契约在各自 Body 组件（WarSoulBody / TitleUpgradeBody / RankUpgradeBody /
  * RebirthBody / GrowthWardrobeBody 的 `xxxPrefab` 导出）；生成器镜像常量在
  * gen-growth-dialog-prefabs.cjs / gen-wardrobe-attr-achievement-prefabs.cjs。
+ *
+ * ⚠️ 三态按钮（升级 / 已满 / 锁定、佩戴 / 已佩戴 / 隐藏、生效 / 生效中）的静态文案
+ * 已烘进各弹窗 prefab 的常驻按钮节点（gen-growth-button-states.cjs 生成），运行时只切
+ * active。这里只保留几何（size / fontSize / position）作生成期快照；文案字段已移除，
+ * 唯一例外是 warSoulDialogLayout.upgradeButton 的 text/maxedText/lockedText —— WarSoulDialog
+ * 不在本次迁移的独占文件范围，仍读该快照，待其窗口单独迁移后一并删除。
  */
 import { Size, Vec2 } from "cc";
 import { T } from "./tokens";
@@ -129,7 +135,7 @@ export const warSoulDialogLayout = {
   cost: growthCost,
   /** 右：绑定元宝余额 */
   bindGold: { fontSize: T.fontSize.f11 },
-  /** 右：升级按钮（满级 / 当前阶不在成长链上时都置灰，文案分别走 maxedText、lockedText） */
+  /** 右：升级按钮；WarSoulDialog 不在本批独占范围，仍读 text/maxedText/lockedText 快照 */
   upgradeButton: { ...growthUpgradeButton, text: "升 级", maxedText: "已满级", lockedText: "不可续升", tone: "gold" },
 };
 
@@ -163,8 +169,8 @@ export const titleUpgradeDialogLayout = {
   /** 右：消耗 / 余额两行 */
   cost: growthCost,
   bindGold: { fontSize: T.fontSize.f11 },
-  /** 右：升级按钮（满级 / 当前称号不在成长链上时都置灰，文案分别走 maxedText、lockedText） */
-  upgradeButton: { ...growthUpgradeButton, text: "升 级", maxedText: "已满级", lockedText: "不可续升", tone: "gold" },
+  /** 右：升级按钮；三态文案已烘进 TitleUpgradeDialog.prefab，运行时只切 active */
+  upgradeButton: { ...growthUpgradeButton, tone: "gold" },
   /** 按钮下提示行文案 */
 };
 
@@ -214,8 +220,8 @@ export const rankUpgradeDialogLayout = {
   /** 右：消耗 / 余额两行 */
   cost: growthCost,
   bindGold: { fontSize: T.fontSize.f11 },
-  /** 右：晋升按钮（满衔时文案与置灰） */
-  upgradeButton: { ...growthUpgradeButton, text: "晋 升", maxedText: "已满衔", lockedText: "不可进阶", tone: "gold" },
+  /** 右：晋升按钮；三态文案已烘进 RankUpgradeDialog.prefab，运行时只切 active */
+  upgradeButton: { ...growthUpgradeButton, tone: "gold" },
 };
 
 //#endregion
@@ -272,8 +278,8 @@ export const rebirthDialogLayout = {
   /** 右：消耗等级 / 当前等级两行 */
   cost: growthCost,
   bindGold: { fontSize: T.fontSize.f11 },
-  /** 右：转生按钮（转到头 / 还没配这一转时都置灰，文案分别走 maxedText、lockedText） */
-  upgradeButton: { ...growthUpgradeButton, text: "转 生", maxedText: "已到最后转", lockedText: "暂未开放", tone: "gold" },
+  /** 右：转生按钮；三态文案已烘进 RebirthDialog.prefab，运行时只切 active */
+  upgradeButton: { ...growthUpgradeButton, tone: "gold" },
 };
 
 //#endregion
@@ -370,8 +376,9 @@ const wardrobeActions = {
   /** 动作区顶部分隔线（稿 .wact border-top；leftX/rightX 与升级弹窗消耗区同列，中心 310） */
   divider: { y: -63, width: 176, color: T.line[1], leftX: 203, rightX: 379 },
   /** 双按钮进脚部（稿 25 `.panel-foot`：两颗 220×36 @(−113/113, −203)） */
-  wear: { position: new Vec2(-113, -203), size: new Size(220, 36), fontSize: T.fontSize.f14, text: "佩戴外显", wornText: "已佩戴", hideText: "隐藏名牌" },
-  effective: { position: new Vec2(113, -203), size: new Size(220, 36), fontSize: T.fontSize.f14, text: "属性生效", onText: "生效中" },
+  /** 双按钮三态文案已烘进 Title/SoulWardrobeDialog.prefab，运行时只切 active */
+  wear: { position: new Vec2(-113, -203), size: new Size(220, 36), fontSize: T.fontSize.f14 },
+  effective: { position: new Vec2(113, -203), size: new Size(220, 36), fontSize: T.fontSize.f14 },
 };
 
 /**
@@ -417,7 +424,8 @@ export const soulWardrobeLayout: typeof titleWardrobeLayout = {
     source: { position: new Vec2(-11, -151), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
   },
   attribute: wardrobeAttribute,
-  actions: { ...wardrobeActions, wear: { ...wardrobeActions.wear, hideText: "隐藏灵体" } },
+  // 「隐藏灵体」文案已烘进 SoulWardrobeDialog.prefab
+  actions: wardrobeActions,
   noneCard: { stepText: "空", label: "不佩戴（隐藏灵体）" },
 };
 

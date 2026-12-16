@@ -42,14 +42,14 @@ const upgradeBase = read(`${DIR}GrowthUpgradeBodyBase.ts`);
 const COMMON = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot"];
 const UPGRADE = ["costValueNode", "balanceValueNode", "upgradeButtonNode"];
 /** #2178：动画槽与卡片样例上收总览公共基类，两窗各自一份 prefab */
-const OVERVIEW = ["tabBarNode", "wearButtonNode", "effectiveButtonNode", "animationNode", "cardSampleNode"];
+const OVERVIEW = ["tabBarNode", "wearButtonNode", "effectiveButtonNode", "wearButtonWornNode", "wearButtonHideNode", "effectiveButtonOnNode", "animationNode", "cardSampleNode"];
 /** #2164/#2178 静态节点入 prefab：信息 / 属性 / 卡片样式的 @property 逐一登记 */
 const VISUAL_COMMON = ["infoNameNode", "infoDescNode", "infoCurrentNode", "attributeTitleNode", "attributeRows"];
 const VISUAL_BY_BODY = {
-  RankUpgradeBody: ["badgeGlyphNode", "badgeTierNode", "cardSampleNode"],
-  TitleUpgradeBody: ["animationNode", "cardSampleNode"],
+  RankUpgradeBody: ["badgeGlyphNode", "badgeTierNode", "cardSampleNode", "upgradeButtonMaxedNode", "upgradeButtonLockedNode"],
+  TitleUpgradeBody: ["animationNode", "cardSampleNode", "upgradeButtonMaxedNode", "upgradeButtonLockedNode"],
   WarSoulBody: ["animationNode", "cardSampleNode"],
-  RebirthBody: ["badgeGlyphNode", "badgeTierNode", "cardSampleNode"],
+  RebirthBody: ["badgeGlyphNode", "badgeTierNode", "cardSampleNode", "upgradeButtonMaxedNode", "upgradeButtonLockedNode"],
 };
 const BODY_SPECS = [
   { name: "WarSoulBody", prefab: "WarSoulDialog", overview: false },

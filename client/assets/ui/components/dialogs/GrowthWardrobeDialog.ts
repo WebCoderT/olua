@@ -354,14 +354,19 @@ export class GrowthWardrobeDialog extends BaseDialog {
 
     // 双按钮状态（文案随状态换；置灰走组件 setInteractable，不改 UI 样式）
     const selectedOwned = this.selected === 0 || (!!config && this.isOwned(role, config));
-    if (view.wearButton) {
-      view.wearButton.setInteractable(selectedOwned);
-      view.wearButton.setText(this.selected === 0 ? this.config.layout.actions.wear.hideText : this.selected === worn ? this.config.layout.actions.wear.wornText : this.config.layout.actions.wear.text);
-    }
-    if (view.effectiveButton) {
-      view.effectiveButton.setInteractable(selectedOwned);
-      view.effectiveButton.setText(this.selected > 0 && this.selected === effective ? this.config.layout.actions.effective.onText : this.config.layout.actions.effective.text);
-    }
+    // 双按钮三态烘在 prefab：这里只按状态切 active（文案全来自 prefab），置灰走组件数据接口
+    if (view.wearButton) view.wearButton.setInteractable(selectedOwned);
+    if (view.effectiveButton) view.effectiveButton.setInteractable(selectedOwned);
+    GameUiHelper.activateGrowthButtonState(
+      { normal: view.wearButtonNode, worn: view.wearButtonWornNode, hide: view.wearButtonHideNode },
+      this.selected === 0 ? "hide" : this.selected === worn ? "worn" : "normal",
+      this.config.kind + "-wardrobe-wear",
+    );
+    GameUiHelper.activateGrowthButtonState(
+      { normal: view.effectiveButtonNode, on: view.effectiveButtonOnNode },
+      this.selected > 0 && this.selected === effective ? "on" : "normal",
+      this.config.kind + "-wardrobe-effective",
+    );
   }
 
   /** 中栏来源行文案（沿用原判据） */
