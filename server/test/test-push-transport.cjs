@@ -107,18 +107,14 @@ function main() {
   const proxy = read("../scripts/ws-proxy.cjs");
   check(/\/api\/realtime\/admin/.test(proxy) && /3101/.test(proxy), "本地代理把 admin 路径直转核心 3101");
   check(fs.existsSync(path.join(ROOT, "../scripts/verify-admin-split.cjs")), "admin 拆分端到端验证脚本存在");
-  // PowerShell 5.1 按 GBK 读无 BOM 的 UTF-8；中文注释会破坏解析（症状：编译成功却误报「编译失败」）
-  for (const ps1 of ["dev-windows.ps1", "split-windows.ps1"]) {
-    const buf = fs.readFileSync(path.join(ROOT, "../scripts", ps1));
-    check(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf, `${ps1} 带 UTF-8 BOM（PowerShell 5.1 中文不乱码）`);
-  }
-  // PATH 里的 npm.ps1 包装在脚本内 `& npm` 会把参数吃错（"Unknown command: pm"），必须显式 npm.cmd
-  const splitPs1 = read("../scripts/split-windows.ps1");
-  check(/& npm\.cmd run build/.test(splitPs1) && !/& npm run build/.test(splitPs1), "build 用 npm.cmd（绕开 npm.ps1 参数 bug）");
-  // wt 多标签必须用 `;` + `new-tab` 分隔，否则所有参数被当成一个标签的命令（0x80070002）
-  check(/@\(";", "new-tab"\)/.test(splitPs1), "wt 标签用分号 + new-tab 分隔");
-  const devPs1 = read("../scripts/dev-windows.ps1");
-  check(/@\(";", "new-tab"\)/.test(devPs1), "dev-windows 标签同样分隔");
+  // 统一跨平台启动器：无 Windows 专用脚本，一个 dev-run.cjs 覆盖全部角色
+  const devRunner = read("../scripts/dev-run.cjs");
+  check(/const ROLES = \{/.test(devRunner) && /redis:/.test(devRunner) && /combat:/.test(devRunner), "dev-run.cjs 覆盖全部 7 个角色");
+  check(/stdio: role \? "inherit"/.test(devRunner), "单角色模式日志原样输出（终端各自看）");
+  check(/delete env\.NODE_OPTIONS/.test(devRunner), "启动器清 NODE_OPTIONS shim");
+  const scriptsDir = path.join(ROOT, "../scripts");
+  const winScripts = ["dev-windows.ps1", "split-windows.ps1", "open-windows.bat", "lib-win.cmd", "run-redis.cmd"];
+  check(!winScripts.some((f) => fs.existsSync(path.join(scriptsDir, f))), "无 Windows 专用脚本残留");
 
   console.log("— D2. 第二批：kick 断连 + 实例分组 + 心跳 —");
   const t2 = strip(read("src/modules/realtime/push-transport.service.ts"));

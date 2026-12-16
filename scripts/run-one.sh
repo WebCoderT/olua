@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 单进程前台启动器（供 Windows Terminal 每个标签页调用）
+# 单进程前台启动器（供 make split-* 测试模式调用）
 # 用法：bash scripts/run-one.sh <role>
-#   role ∈ redis | proxy | server | core | push-self | push-map | push-combat | dev-server | dev-realtime
+#   role ∈ redis | proxy | server | core | push-self | push-map | push-combat
 #
 # 日志直接打到当前终端窗口（不重定向到文件），窗口标题带区/频道，多窗口互不干扰。
 set -u
@@ -33,20 +33,6 @@ case "$ROLE" in
     title "OLUA · 存档 :3200"
     echo "=== 存档进程 :3200（登录/取票等 HTTP）==="
     exec env PORT=3200 node --disable-warning=ExperimentalWarning dist/main.js
-    ;;
-
-  dev-server)
-    title "OLUA · 开发 存档 :3100"
-    echo "=== 开发模式 存档 :3100（改 src 自动重启）==="
-    exec ./node_modules/.bin/nodemon --watch src --ext ts --delay 1.5s --legacy-watch \
-      --exec "node --disable-warning=ExperimentalWarning -r ts-node/register" src/main.ts
-    ;;
-
-  dev-realtime)
-    title "OLUA · 开发 实时 :3101"
-    echo "=== 开发模式 实时 :3101（SPLIT=false，改 src 自动重启）==="
-    exec env REALTIME_SPLIT=false ./node_modules/.bin/nodemon --watch src --ext ts --delay 1.5s --legacy-watch \
-      --exec "node --disable-warning=ExperimentalWarning -r ts-node/register" src/main.realtime.ts
     ;;
 
   core)

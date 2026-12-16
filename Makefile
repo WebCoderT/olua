@@ -56,19 +56,20 @@ INSTALL ?= install-ci
 # 用编辑器打开客户端工程时的 App 名（macOS）
 CREATOR ?= CocosCreator
 
-.PHONY: help info install install-ci deps-guard deps-link env dev dev-server dev-admin check test verify ci ci-static \
+.PHONY: help info install install-ci deps-guard deps-link env dev dev-admin check test verify ci ci-static \
         e2e-all server-e2e-shard server-install-ci audit audit-generated audit-hardcode \
         audit-config audit-click audit-deploy test-changed audit-shared-data \
         audit-equip-align-catalog audit-docs-toc audit-count-claims docker-build docker-up \
         docker-down docker-logs client-check client-test client-test-one client-gen-monster \
         client-gen-drops client-clean-frames client-clean-frames-apply client-open \
         client-gen-declarations client-run client-installer \
-        server-dev server-build server-start server-e2e server-e2e-guard \
+        server-build server-start server-e2e server-e2e-guard \
         server-e2e-monster-resource server-e2e-monster-drop server-e2e-spawn-refresh server-e2e-equipment-slots server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
         server-verify gen-api image-manifest optimize-resources admin-dev \
         admin-build admin-typecheck admin-test admin-preview icons clean \
         split-redis split-proxy split-api split-core split-self split-map split-combat \
-        split-windows split-windows-bat split-tmux verify-split verify-admin-split
+        dev-redis dev-proxy dev-api dev-core dev-self dev-map dev-combat \
+        verify-split verify-admin-split
 
 # ==============================================================================
 #  总览
@@ -187,9 +188,24 @@ dev: ## 同时启动服务端与管理端开发服务器（Ctrl-C 一起退出�
 	trap 'trap - INT TERM; kill -TERM -$$srv -$$adm 2>/dev/null' INT TERM; \
 	wait
 
-dev-server: server-dev ## dev 的别名：只起服务端
-
 dev-admin: admin-dev ## dev 的别名：只起管理端
+
+# 开发模式·单区拆分：每个服务一条命令，你在多个终端各跑一条，日志各看各的。
+# 与 make dev（单进程内嵌 3100）互补：这里验证拆分拓扑，用 ts-node 跑源码、改码即生效。
+dev-redis: ## 开发·Redis5 :6380（Streams 总线）
+	@cd server && $(NPM) run dev:redis
+dev-proxy: ## 开发·本地代理 :3100（三条 WS 分流到 push，取票回存档）
+	@cd server && $(NPM) run dev:proxy
+dev-api: ## 开发·存档 :3200（登录/取票）
+	@cd server && $(NPM) run dev:api
+dev-core: ## 开发·计算核心 :3101（SPLIT=true）
+	@cd server && $(NPM) run dev:core
+dev-self: ## 开发·推送 z1/self :3111
+	@cd server && $(NPM) run dev:self
+dev-map: ## 开发·推送 z1/map :3112
+	@cd server && $(NPM) run dev:map
+dev-combat: ## 开发·推送 z1/combat :3113
+	@cd server && $(NPM) run dev:combat
 
 # ==============================================================================
 #  客户端（client/）
@@ -284,9 +300,6 @@ client-installer: ## 打 Windows 安装包（Inno Setup，产出 client/build/in
 #  服务端（server/）
 # ==============================================================================
 
-server-dev: ## 服务端开发模式（ts-node 直接跑源码，端口 3100）
-	@cd server && $(NPM) run dev
-
 server-build: ## 编译服务端到 server/dist
 	@cd server && $(NPM) run build
 
@@ -294,17 +307,12 @@ server-start: ## 跑服务端已构建产物（需先 make server-build）
 	@cd server && $(NPM) run start
 
 # ------------------------------------------------------------------------------
-#  拆分模式本地运行（模拟线上：1 计算核心 + 3 无状态推送进程 + Redis，2026-12-16）
+#  拆分拓扑本地运行（单区：Redis + 代理 + 存档 + 计算核心 + 3 push）
 #
-#  开发模式不在这里 —— 它就是 `make dev` / `npm run dev`：单进程内嵌 HTTP+WS，
-#  nodemon 改代码自动重启（见 server/package.json 的 dev 脚本）。
-#
-#  拆分模式（REALTIME_SPLIT=true）用下面的 targets，每个终端窗口跑一条，日志各看各的：
-#    make split-redis   Redis5 :6380   make split-proxy    代理 :3100
-#    make split-api     存档 :3200     make split-core     计算核心 :3101
-#    make split-self    推送区1/self :3111   make split-map   推送区1/map :3112
-#    make split-combat  推送区1/combat :3113
-#  一键多窗口：split-windows / split-windows-bat（Windows）、split-tmux（mac/Linux）。
+#  两套命令各对应 7 个服务，每个终端跑一条、日志各看各的（都由 make 调 npm，跨平台）：
+#    make dev-*    （开发）ts-node 跑源码，改码即时生效 —— 见上面的 dev-redis/dev-proxy/...
+#    make split-*  （测试）跑编译产物（自动 server-build），模拟线上 docker 部署 —— 见下
+#  两者端口一致：redis 6380 / proxy 3100 / api 3200 / core 3101 / self 3111 / map 3112 / combat 3113
 # ------------------------------------------------------------------------------
 
 split-redis: ## 拆分模式：Redis5 :6380（Streams 总线；本窗口看日志）
@@ -328,17 +336,7 @@ split-map: server-build ## 拆分模式：推送区1/map :3112（先编译；本
 split-combat: server-build ## 拆分模式：推送区1/combat :3113（先编译；本窗口看 Push:z1/combat 日志）
 	@bash scripts/run-one.sh push-combat
 
-# 一键多窗口（每个窗口/标签一个进程，标题带区/频道）
-split-windows: ## Windows：一键开拆分模式多标签（Redis+代理+存档+核心+三推送）
-	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/split-windows.ps1
-
-split-windows-bat: ## Windows 兜底：用 start 开 7 个独立窗口（不依赖 WT 语法，最稳）
-	@cmd.exe /c scripts\open-windows.bat
-
-split-tmux: ## macOS/Linux：一键开拆分模式多窗口（tmux）
-	@bash scripts/split-tmux.sh
-
-verify-split: ## 拆分模式端到端验证（先起 split，再跑这条）
+verify-split: ## 拆分模式端到端验证（先起拆分服务，再跑这条）
 	@node scripts/verify-split.cjs
 
 verify-admin-split: ## 拆分模式管理端监控验证（先起 split，再跑这条）
