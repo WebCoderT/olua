@@ -356,7 +356,7 @@ export function createEquipmentLight(lightKey: string, config: UiEffectConfig) {
    *   只传给需要对比的调用方（背包格子）：身上装备槽、商城等悬停不做对比
    * @param options.meta 这一格的绑定与溯源（#789，背包格子传存档里的值）：
    *   详情弹窗据此显示「已绑定 · 不可交易」与掉落溯源；不传 = 都不显示
-   *   （身上装备槽只存 id、没有元数据，传不出来也是如实反映）
+   *   （身上装备槽从 #816 起是 WornItem、也带元数据，#2220 起同样传入）
    */
 export function createGood(cell: Node, good: Goods, count?: number, options?: { compareWornProvider?: () => Equipment | null; meta?: BagCellMeta }) {
     const sprite = UiHelper.createSprite(`good_${good.label}`, good.icon, new Vec2(), new Size(40, 40));

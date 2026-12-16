@@ -1,8 +1,8 @@
 import { _decorator, Component, Label, Node, Prefab, Sprite } from "cc";
 import type { Role } from "../../../entities/Role";
-import { Equipment, EQUIPMENT_TYPE } from "../../../types/good";
+import { Equipment, EQUIPMENT_TYPE, WornItem } from "../../../types/good";
 import { equipmentSlots } from "../../../configs/equipments";
-import { getEquipment, wornIdOf } from "../../../configs/items";
+import { bagMetaOf, getEquipment, wornIdOf } from "../../../configs/items";
 import { goodShowAttributesLabel } from "../../../configs/good";
 import type { BattleAttributes } from "../../../types/common";
 import { getText } from "../../../configs/texts";
@@ -177,7 +177,7 @@ export default class RoleInfoBody extends Component {
   public updateEquipment(type: EQUIPMENT_TYPE, role: Role): void {
     const slot = this.slots.get(type);
     if (!slot) return;
-    this.fillSlot(type, slot, getEquipment(wornIdOf(role.equipments[type])));
+    this.fillSlot(type, slot, role.equipments[type]);
   }
 
   /** 基础属性刷新（装备变化 / roleUpdate 快照到达）；节点名见本文件的 roleInfoDialogPrefab 契约 */
@@ -223,7 +223,7 @@ export default class RoleInfoBody extends Component {
           },
           this,
         );
-        this.fillSlot(type, slot, getEquipment(wornIdOf(role.equipments[type])));
+        this.fillSlot(type, slot, role.equipments[type]);
       }
     }
   }
@@ -235,10 +235,17 @@ export default class RoleInfoBody extends Component {
    * 旧实现与「常驻子节点只切显隐」的通用策略不一致且更绕（#1856 统一成常驻切显隐）；
    * 角标的点击接线也只在首建时做一次。
    */
-  private fillSlot(type: EQUIPMENT_TYPE, slot: Node, equipment: Equipment | null): void {
-    // 幂等：装备（含图标配置）没变就整槽跳过。首次 / 换装才走下面的重建。
+  private fillSlot(type: EQUIPMENT_TYPE, slot: Node, worn: WornItem | null): void {
+    // #2220：穿戴件从 #816 起就是 WornItem（带 bound / from），详情弹窗的「已绑定」与
+    // 掉落溯源全靠这份 meta —— 背包格子传了、这里此前只取裸 id 没传，于是「穿上就没了」。
+    const equipment: Equipment | null = getEquipment(wornIdOf(worn));
+    const meta = bagMetaOf(worn);
+    // 指纹纳入绑定与溯源：同 id/icon 但来源不同的两件装备互换，也要重建图标并重绑详情。
+    const origin = meta.from;
+    const metaKey = `${meta.bound === true ? "b" : ""}|${origin?.role ?? ""}|${origin?.monster ?? ""}|${origin?.at ?? ""}`;
+    // 幂等：装备（含图标配置 + 元数据）没变就整槽跳过。首次 / 换装才走下面的重建。
     // 指纹带 id + icon（图标由配置实时解析，运营换图后重开即生效）。
-    const fingerprint = equipment ? `${equipment.id}|${equipment.icon ?? ""}` : "";
+    const fingerprint = equipment ? `${equipment.id}|${equipment.icon ?? ""}|${metaKey}` : metaKey;
     if (this.slotRendered.get(type) === fingerprint) return;
     this.slotRendered.set(type, fingerprint);
     const hint = this.hints.get(type) ?? null;
@@ -254,7 +261,8 @@ export default class RoleInfoBody extends Component {
     }
     CursorManager.unregisterHover(slot);
     if (equipment) {
-      GameUiHelper.createGood(slot, equipment);
+      // 传 meta（#2220）：穿戴件的绑定与掉落溯源与背包格子同源，详情弹窗据此显示。
+      GameUiHelper.createGood(slot, equipment, undefined, { meta });
       CursorManager.registerHover(slot, cursorConfig.priority.ui, () => getGoodCursorStyle(equipment.type));
     }
     if (!hint) {

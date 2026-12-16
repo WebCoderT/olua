@@ -7,6 +7,8 @@
  *    reopen 只刷数据不 instantiate。2026-12-16：加点/洗点功能已删，确认框相关断言移除。
  * B. RoleInfoBody 提供 refreshAll（不重绑事件），fillSlot 带装备指纹幂等短路，
  *    装备没变就整槽跳过 clearChildren + createGood。
+ *    另守穿戴件详情（#2220）：fillSlot 从 WornItem 派生 meta 传给 createGood，
+ *    穿戴装备的详情弹窗要能显示「已绑定」与掉落溯源（穿上后不该丢）。
  * C. RoleInShowView.updateCloth / updateWeapon 带指纹判重，几何/装备没变就不 destroy 重建；
  *    但 #527 的「开弹窗拉一次内观几何」语义仍在（syncInAlign 保留 refreshInAlign）。
  * D. 共享的 SpriteSlot.prefab 没有被改（16 处引用，改它波及其他界面）。
@@ -46,6 +48,25 @@ check("fillSlot 有装备指纹短路", /slotRendered\.get\(type\)/.test(body) &
 const fillSlotBody = body.slice(body.indexOf("private fillSlot("), body.indexOf("/** 由 bind 注入的一键换装回调"));
 check("指纹短路在清子节点之前", /const fingerprint[\s\S]*?if \(this\.slotRendered\.get\(type\) === fingerprint\) return;[\s\S]*?removeFromParent/.test(fillSlotBody));
 check("换装会更新指纹", /slotRendered\.set\(type, fingerprint\)/.test(body));
+
+// B2. 穿戴件详情带元数据（#2220）：穿上后详情弹窗仍能显示绑定与掉落溯源
+check(
+  "fillSlot 接 WornItem（不是裸 Equipment）",
+  /private fillSlot\([^)]*worn: WornItem/.test(body),
+);
+check("fillSlot 从 WornItem 派生 meta", /bagMetaOf\(worn\)/.test(body));
+check(
+  "createGood 传入 meta（穿戴详情保留溯源）",
+  /createGood\(slot, equipment, undefined, \{ meta \}\)/.test(body),
+);
+check(
+  "meta 纳入指纹（同 id 不同来源互换会重建）",
+  /fingerprint[\s\S]*?metaKey/.test(fillSlotBody) && /\$\{metaKey\}/.test(fillSlotBody),
+);
+check(
+  "两处调用点都传整个穿戴件",
+  (body.match(/this\.fillSlot\(type, slot, role\.equipments\[type\]\)/g) || []).length === 2,
+);
 
 // C. 内观指纹判重 + 保留几何刷新语义
 check("updateCloth 指纹判重", /private clothKey/.test(inShow) && /key === this\.clothKey/.test(inShow));
