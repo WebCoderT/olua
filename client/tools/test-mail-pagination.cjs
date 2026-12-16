@@ -11,7 +11,7 @@
  * B. 行池：ensureRowPool 只建满一次（守卫条件）、fillRow 填数据、渲染路径不再 clearChildren(content) 全量重建；
  * C. 事件不串页：行 / 领取 / 删除闭包按行上现取的 __mailRow / __mailBusy 判，不带旧 id 闭包；
  * D. 缓存复用：close 只 active=false 且退订、open 复用分支不再 instantiate 整窗；
- * E. 翻页条五件 + 文案唯一来源在 configs/mail.ts（组件里不写死中文）。
+ * E. 翻页条五件 + 文案唯一来源在 configs/texts.ts（mail.ts 只按字段 getText 引用，组件不写死中文）。
  *
  * 用法：node client/tools/test-mail-pagination.cjs
  */
@@ -23,6 +23,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 const dialog = read("assets/ui/components/dialogs/MailDialog.ts");
 const mailConfig = read("assets/configs/mail.ts");
+const textsConfig = read("assets/configs/texts.ts");
 
 let failures = 0;
 const check = (name, ok, detail) => {
@@ -80,9 +81,21 @@ check("复用分支不 instantiate 整窗（createDialog 只在全量路径）",
 });
 check("翻页条五件在 buildPager 里建", /private buildPager\(/.test(dialog) && /createPageButton/.test(dialog));
 check("页码用 configs 文案模板（运行时填 page/total）", /texts\.pageIndicator\.split\("\{page\}"\)/.test(dialog) && /split\("\{total\}"\)/.test(dialog));
+// 文案唯一真相在 configs/texts.ts，mail.ts 只按字段 getText 引用（#配置样式可视化）
 ["firstPage", "prevPage", "nextPage", "lastPage", "pageIndicator"].forEach((k) => {
-  check(`文案 key ${k} 定义在 configs/mail.ts`, new RegExp(`${k}:\\s*"[^"]+"`).test(mailConfig));
+  check(`mail.ts 字段 ${k} 走 getText 引用`, new RegExp(`${k}:\\s*getText\\("mail_`).test(mailConfig));
 });
+[
+  ["mail_first_page", "首 页"],
+  ["mail_prev_page", "上一页"],
+  ["mail_next_page", "下一页"],
+  ["mail_last_page", "末 页"],
+  ["mail_page_indicator", "第 {page} / {total} 页"],
+].forEach(([key, zh]) => {
+  check(`文案 ${key} 定义在 configs/texts.ts`, new RegExp(`${key}:\\s*"${zh.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`).test(textsConfig));
+});
+check("mail.ts 不自带中文文案值", !/:\s*"[^"]*[\u4e00-\u9fff]/.test(mailConfig));
+check("mail.ts 从 texts.ts 引入 getText", /import\s*\{\s*getText\s*\}\s*from\s*"\.\/texts"/.test(mailConfig));
 const codeLines = dialog.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
 check("组件代码里不写死翻页中文", !/首\s*页|上一页|下一页|末\s*页/.test(codeLines));
 
