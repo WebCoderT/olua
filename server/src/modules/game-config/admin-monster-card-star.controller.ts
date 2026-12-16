@@ -21,8 +21,8 @@ import {
  * 管理端 · 卡片星级合成规则（#2147）
  *
  * 一行 = 某张卡升到某一星的规则。`(cardId, targetStar)` 联合主键；`targetStar` 从 2 起，
- * 1 星是卡片初始态。材料清单与属性包都是后台可配的 JSON，服务端只校验形状 ——
- * **属性键名不会被解释成任何战斗含义**，本期客户端未接入、不参与结算。
+ * 1 星是卡片初始态。材料清单是后台可配的 JSON，`attrValue` 是这一星给角色属性的加成数
+ * （属性键由卡片定义 `attrKey` 统一指定）—— 服务端只校验形状，**加成不参与任何战斗结算**，本期只做配置 + 管理端。
  */
 @ApiAudience("admin")
 @Controller("admin/monster-card-stars")
@@ -53,7 +53,7 @@ export class AdminMonsterCardStarController {
       "`targetStar` 由路径给出，必须落在 2 ~ 该卡 maxStar；1 星是初始态没有规则。\n\n" +
       "- 材料清单非空，每项 `{star, count}`：star 在 1~10、count ≥1，任意组合 —— " +
       "例如 `5×1星→2星`、`1×2星 + 20×1星→3星`。\n" +
-      "- `attrBonus` 是数值字典（键名自由填，如 `{physicalAttack:10,maxHp:50}`），" +
+      "- `attrValue` 是这一星的加成数（整数，缺省 1）：升到 N 星时按这张卡的 `attrKey` 属性 +N 份。" +
       "本期只是配置留档，**不参与任何结算**。\n" +
       "- 目标星规则已存在 → 400（`50173` 语境的提示），请用编辑。",
     permissions: [Permission.GAME_CONFIG_WRITE],
@@ -75,7 +75,7 @@ export class AdminMonsterCardStarController {
     operationId: "adminMonsterCardStar.update",
     summary: "编辑一条星级规则（部分更新）",
     description:
-      "按 `(cardId, targetStar)` 定位，整份替换 `materials` / `attrBonus`。\n\n" +
+      "按 `(cardId, targetStar)` 定位，整份替换 `materials` / `attrValue`。\n\n" +
       "规则不存在 → 404（`50172`）。卡片不存在 → 404（`50170`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

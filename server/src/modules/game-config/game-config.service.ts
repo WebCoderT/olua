@@ -73,7 +73,8 @@ import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
 import { LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
 import {
-  CARD_STAR_MIN, CARD_STAR_MAX, CARD_MATERIAL_COUNT_MAX, CARD_ATTR_KEYS_MAX, CARD_ATTR_VALUE_MIN, CARD_ATTR_VALUE_MAX,
+  CARD_STAR_MIN, CARD_STAR_MAX, CARD_MATERIAL_COUNT_MAX, CARD_ATTR_KEYS, CARD_DEFAULT_ATTR,
+  CARD_DEFAULT_STAR_VALUE, CARD_ATTR_VALUE_MIN, CARD_ATTR_VALUE_MAX,
   defaultCardId,
 } from "../../common/constants/monster-cards";
 import { RuntimeConfigService } from "./runtime-config.service";
@@ -1642,6 +1643,8 @@ export class GameConfigService {
     if (this.monsterCards.findById(id)) {
       throw BizException.conflict(BizCode.MONSTER_CARD_ALREADY_EXISTS, `卡片 id ${id} 已存在`);
     }
+    const attrKey = dto.attrKey ?? CARD_DEFAULT_ATTR;
+    this.assertCardAttrKey(attrKey);
     const row: MonsterCardRow = {
       id,
       monster_id: monsterId,
@@ -1649,6 +1652,7 @@ export class GameConfigService {
       icon: (dto.icon ?? "").trim(),
       quality: dto.quality ?? 1,
       max_star: dto.maxStar ?? CARD_STAR_MAX,
+      attr_key: attrKey,
       updated_at: Date.now(),
     };
     this.monsterCards.insert(row);
@@ -1665,9 +1669,11 @@ export class GameConfigService {
       icon: dto.icon?.trim() ?? existing.icon,
       quality: dto.quality ?? existing.quality,
       max_star: dto.maxStar ?? existing.max_star,
+      attr_key: dto.attrKey ?? existing.attr_key,
       updated_at: Date.now(),
     };
     if (!next.monster_id) throw new BizException(BizCode.PARAM_INVALID, "来源怪物 id 不能为空");
+    this.assertCardAttrKey(next.attr_key);
     this.monsterCards.update(next);
     this.touchRuntime();
     return MonsterCardDto.from(this.requireMonsterCard(id));
@@ -1715,12 +1721,12 @@ export class GameConfigService {
     if (this.monsterCardStars.find(cardId, targetStar)) {
       throw new BizException(BizCode.PARAM_INVALID, `卡片 ${cardId} 的 ${targetStar} 星规则已存在，请用编辑`);
     }
-    const { materials, attrBonus } = this.parseStarConfig(dto);
+    const { materials, attrValue } = this.parseStarConfig(dto);
     const row: MonsterCardStarRow = {
       card_id: cardId,
       target_star: targetStar,
       materials,
-      attr_bonus: attrBonus,
+      attr_value: attrValue,
       updated_at: Date.now(),
     };
     this.monsterCardStars.insert(row);
@@ -1735,11 +1741,11 @@ export class GameConfigService {
     if (!existing) {
       throw BizException.notFound(BizCode.MONSTER_CARD_STAR_NOT_FOUND, `卡片 ${cardId} 的 ${targetStar} 星规则不存在`);
     }
-    const { materials, attrBonus } = this.parseStarConfig(dto);
+    const { materials, attrValue } = this.parseStarConfig(dto);
     const next: MonsterCardStarRow = {
       ...existing,
       materials,
-      attr_bonus: attrBonus,
+      attr_value: attrValue,
       updated_at: Date.now(),
     };
     this.monsterCardStars.update(next);
@@ -1768,12 +1774,12 @@ export class GameConfigService {
   }
 
   /**
-   * 把 DTO 里的材料 / 属性包规整成入库 JSON 字符串。
+   * 把 DTO 里的材料 / 属性加成数规整成入库形状（#2151）。
    *
    * DTO 的 class-validator 只认键和基本类型；这一层补「语义形状」校验：
-   * 材料非空、star/count 在取值域、属性值是有限数值。校验失败 50173（请求形状错，400）。
+   * 材料非空、star/count 在取值域、attrValue 是有限整数。校验失败 50173（请求形状错，400）。
    */
-  private parseStarConfig(dto: MonsterCardStarBodyDto): { materials: string; attrBonus: string } {
+  private parseStarConfig(dto: MonsterCardStarBodyDto): { materials: string; attrValue: number } {
     const materials = dto.materials;
     if (!Array.isArray(materials) || materials.length === 0) {
       throw new BizException(BizCode.MONSTER_CARD_CONFIG_INVALID, "材料清单不能为空");
@@ -1786,25 +1792,28 @@ export class GameConfigService {
         throw new BizException(BizCode.MONSTER_CARD_CONFIG_INVALID, `材料数量必须是 1~${CARD_MATERIAL_COUNT_MAX} 的整数`);
       }
     }
-    const entries = Object.entries(dto.attrBonus ?? {});
-    if (entries.length > CARD_ATTR_KEYS_MAX) {
-      throw new BizException(BizCode.MONSTER_CARD_CONFIG_INVALID, `属性加成包最多 ${CARD_ATTR_KEYS_MAX} 个键`);
-    }
-    const attrBonus: Record<string, number> = {};
-    for (const [key, value] of entries) {
-      if (typeof value !== "number" || !Number.isFinite(value) || value < CARD_ATTR_VALUE_MIN || value > CARD_ATTR_VALUE_MAX) {
-        throw new BizException(
-          BizCode.MONSTER_CARD_CONFIG_INVALID,
-          `属性 ${key} 的值必须是 ${CARD_ATTR_VALUE_MIN}~${CARD_ATTR_VALUE_MAX} 的有限数值`,
-        );
-      }
-      attrBonus[key] = value;
+    const attrValue = dto.attrValue ?? CARD_DEFAULT_STAR_VALUE;
+    if (!Number.isInteger(attrValue) || attrValue < CARD_ATTR_VALUE_MIN || attrValue > CARD_ATTR_VALUE_MAX) {
+      throw new BizException(
+        BizCode.MONSTER_CARD_CONFIG_INVALID,
+        `属性加成数必须是 ${CARD_ATTR_VALUE_MIN}~${CARD_ATTR_VALUE_MAX} 的整数`,
+      );
     }
     // 入参的 CardMaterialDto 可能带别的键（whitelist 会剥，这里再显式投影一次，保证入库只有 star/count）
     return {
       materials: JSON.stringify(materials.map((m) => ({ star: m.star, count: m.count }))),
-      attrBonus: JSON.stringify(attrBonus),
+      attrValue,
     };
+  }
+
+  /** 卡片属性键白名单兜底（DTO 的 @IsIn 已拦；这里守住 service 直调路径，如配置导入） */
+  private assertCardAttrKey(key: string): void {
+    if (!CARD_ATTR_KEYS.includes(key)) {
+      throw new BizException(
+        BizCode.MONSTER_CARD_CONFIG_INVALID,
+        `属性键 ${key} 不在白名单（可选：${CARD_ATTR_KEYS.join(" / ")}）`,
+      );
+    }
   }
 
   listRebirths(query: RebirthQueryDto): PageResult<RebirthDto> {

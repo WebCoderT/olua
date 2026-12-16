@@ -1526,18 +1526,21 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         icon        TEXT    NOT NULL DEFAULT '',
         quality     INTEGER NOT NULL DEFAULT 1,
         max_star    INTEGER NOT NULL DEFAULT 10,
+        -- 这张卡选定的属性键（#2151）：缺省 maxHp，白名单见 monster-cards.ts；全星共用这一个属性
+        attr_key    TEXT    NOT NULL DEFAULT 'maxHp',
         updated_at  INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 卡片星级合成规则（#2147）：(card_id, target_star) 联合主键，一行 = 升到某一星的规则。
-      -- materials 是通用材料清单 JSON（[{star,count}]），attr_bonus 是属性加成包 JSON（键名后台自由填）——
-      -- 两张都是后台可配的字符串，服务端只校验形状，不解释属性含义、不参与任何战斗结算。
+      -- 卡片星级合成规则（#2147 / #2151）：(card_id, target_star) 联合主键，一行 = 升到某一星的规则。
+      -- materials 是通用材料清单 JSON（[{star,count}]）；attr_value 是**这一星**给角色属性的加成数
+      -- （#2151 从自由 JSON attr_bonus 改为单数值，属性由卡片表的 attr_key 统一指定，缺省 1）。
+      -- 服务端只校验形状、不参与任何战斗结算（本期只做配置 + 管理端）。
       -- target_star 从 2 起（1 星是初始态，没有「合成到 1 星」）；删卡时级联删规则。
       CREATE TABLE IF NOT EXISTS monster_card_stars (
         card_id      TEXT    NOT NULL,
         target_star  INTEGER NOT NULL,
         materials    TEXT    NOT NULL DEFAULT '[]',
-        attr_bonus   TEXT    NOT NULL DEFAULT '{}',
+        attr_value   INTEGER NOT NULL DEFAULT 1,
         updated_at   INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (card_id, target_star)
       );
@@ -2539,6 +2542,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     `);
     this.db.exec("INSERT OR IGNORE INTO config_version (id, version, updated_at, updated_by) VALUES (1, 0, 0, '');");
     this.migrateLegacyMallPricing();
+    // 卡片属性成长（#2151）：卡片表补属性键（缺省 maxHp）；星级规则表的自由 JSON
+    // attr_bonus 收口成单数值 attr_value（取 maxHp 值，没有就取第一个数值键，都没有用 1）
+    this.migrateCardAttrs();
     // 冷却 / 蓝耗收口到「按等级」（#1684）：旧的单值 cooldown / mp_cost 搬进第 1 档后删列
     this.migrateSkillLevelTiers();
     // 旧版单特效下线（#1680）：技能特效只剩 `effects` 一套记录口径。
@@ -2829,6 +2835,53 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    * - 删列前先把「等级表空且单值 > 0」的行数量化 —— 理论上为 0（上面刚搬完），
    *   非 0 说明有行没搬走，删列就等于静默丢掉一次配置。
    */
+  /**
+   * 卡片属性成长迁移（#2151）
+   *
+   * - `monster_cards` 补 `attr_key`（缺省 maxHp）—— 新卡走建表默认值，存量库补列即可。
+   * - `monster_card_stars` 的 `attr_bonus`（自由 JSON）换成 `attr_value`（单数值）：
+   *   旧配置里挑 maxHp 的值，没有就取第一个有限数值，都没有就留 1（每星 +1）。
+   *   属性键由卡片表统一指定，所以每星只搬一个数，不搬整包。
+   */
+  private migrateCardAttrs(): void {
+    if (!this.hasTable("monster_cards")) return;
+    if (!this.hasColumn("monster_cards", "attr_key")) {
+      this.ensureColumn("monster_cards", "attr_key", "TEXT NOT NULL DEFAULT 'maxHp'");
+      this.logger.log("monster_cards.attr_key 已加列（缺省 maxHp，#2151）");
+    }
+    if (!this.hasTable("monster_card_stars")) return;
+    if (this.hasColumn("monster_card_stars", "attr_value")) {
+      // 新形状已就位（新库或迁移跑过）：只清可能残留的旧列
+      this.dropColumnIfExists("monster_card_stars", "attr_bonus");
+      return;
+    }
+    this.ensureColumn("monster_card_stars", "attr_value", "INTEGER NOT NULL DEFAULT 1");
+    if (this.hasColumn("monster_card_stars", "attr_bonus")) {
+      let moved = 0;
+      const legacyRows = this.db.prepare("SELECT card_id, target_star, attr_bonus FROM monster_card_stars").all() as Array<{
+        card_id: string; target_star: number; attr_bonus: string;
+      }>;
+      for (const row of legacyRows) {
+        let value = 1;
+        try {
+          const bonus = JSON.parse(row.attr_bonus || "{}") as Record<string, unknown>;
+          const pick = bonus.maxHp ?? Object.values(bonus).find((v) => typeof v === "number");
+          const num = Number(pick);
+          if (Number.isFinite(num)) value = Math.round(num);
+        } catch {
+          /* 坏 JSON 当缺省 1 */
+        }
+        this.execute(
+          "UPDATE monster_card_stars SET attr_value = ? WHERE card_id = ? AND target_star = ?",
+          [value, row.card_id, row.target_star],
+        );
+        moved += 1;
+      }
+      this.dropColumnIfExists("monster_card_stars", "attr_bonus");
+      this.logger.log(`卡片星级规则：${moved} 行的 attr_bonus 已折成 attr_value（#2151）`);
+    }
+  }
+
   private migrateSkillLevelTiers(): void {
     let movedCooldowns = 0;
     let movedMpCosts = 0;

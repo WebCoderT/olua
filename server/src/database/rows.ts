@@ -1911,12 +1911,15 @@ export interface MonsterCardRow {
   quality: number;
   /** 最高星级（1~10） */
   max_star: number;
+  /** 这张卡选定的属性键（#2151，缺省 maxHp；全星共用），白名单见 monster-cards.ts */
+  attr_key: string;
   updated_at: number;
 }
 
 /**
- * 卡片星级合成规则（#2147）：(card_id, target_star) 联合主键。
- * materials / attr_bonus 都是 JSON 字符串，服务端只校验形状、不解释属性含义。
+ * 卡片星级合成规则（#2147 / #2151）：(card_id, target_star) 联合主键。
+ * materials 是 JSON 字符串（服务端只校验形状）；attr_value 是这一星的属性加成数，
+ * 属性键由卡片表的 attr_key 统一指定。
  */
 export interface MonsterCardStarRow {
   card_id: string;
@@ -1924,8 +1927,8 @@ export interface MonsterCardStarRow {
   target_star: number;
   /** 材料清单 JSON：`[{star:number,count:number}]` */
   materials: string;
-  /** 属性加成包 JSON：`{[key:string]:number}`，键名后台自由填 */
-  attr_bonus: string;
+  /** 这一星给角色属性的加成数（缺省 1） */
+  attr_value: number;
   updated_at: number;
 }
 

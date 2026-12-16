@@ -12474,7 +12474,7 @@
         }
       },
       "post": {
-        "description": "只填来源怪物 id 就能建：`id` 缺省 `card_<怪物 id>`、名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。\n\n- `id` 撞已有行 → 409（`50171`）。\n- 建完记得到「星级规则」为它配 2~10 星的合成材料 —— 缺行 = 那一星无法合成。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "只填来源怪物 id 就能建：`id` 缺省 `card_<怪物 id>`、名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。\n\n- `id` 撞已有行 → 409（`50171`）。\n- `attrKey` 是这张卡选定的属性（缺省 maxHp，可选物攻/魔防/暴击等，白名单见 samsara.ts）。\n- 建完记得到「星级规则」为它配 2~10 星的合成材料 —— 缺行 = 那一星无法合成。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMonsterCard.create",
         "parameters": [],
         "requestBody": {
@@ -12771,7 +12771,7 @@
     },
     "/admin/monster-card-stars/{cardId}/{targetStar}": {
       "post": {
-        "description": "`targetStar` 由路径给出，必须落在 2 ~ 该卡 maxStar；1 星是初始态没有规则。\n\n- 材料清单非空，每项 `{star, count}`：star 在 1~10、count ≥1，任意组合 —— 例如 `5×1星→2星`、`1×2星 + 20×1星→3星`。\n- `attrBonus` 是数值字典（键名自由填，如 `{physicalAttack:10,maxHp:50}`），本期只是配置留档，**不参与任何结算**。\n- 目标星规则已存在 → 400（`50173` 语境的提示），请用编辑。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`targetStar` 由路径给出，必须落在 2 ~ 该卡 maxStar；1 星是初始态没有规则。\n\n- 材料清单非空，每项 `{star, count}`：star 在 1~10、count ≥1，任意组合 —— 例如 `5×1星→2星`、`1×2星 + 20×1星→3星`。\n- `attrValue` 是这一星的加成数（整数，缺省 1）：升到 N 星时按这张卡的 `attrKey` 属性 +N 份。本期只是配置留档，**不参与任何结算**。\n- 目标星规则已存在 → 400（`50173` 语境的提示），请用编辑。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMonsterCardStar.create",
         "parameters": [
           {
@@ -12845,7 +12845,7 @@
         ]
       },
       "patch": {
-        "description": "按 `(cardId, targetStar)` 定位，整份替换 `materials` / `attrBonus`。\n\n规则不存在 → 404（`50172`）。卡片不存在 → 404（`50170`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "按 `(cardId, targetStar)` 定位，整份替换 `materials` / `attrValue`。\n\n规则不存在 → 404（`50172`）。卡片不存在 → 404（`50170`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMonsterCardStar.update",
         "parameters": [
           {
@@ -35805,6 +35805,10 @@
             "type": "number",
             "description": "最高星级（1~10）"
           },
+          "attrKey": {
+            "type": "string",
+            "description": "这张卡选定的属性键（全星共用，缺省 maxHp）"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -35817,6 +35821,7 @@
           "icon",
           "quality",
           "maxStar",
+          "attrKey",
           "updatedAt"
         ]
       },
@@ -35882,6 +35887,24 @@
             "description": "最高星级（1~10，缺省 10）",
             "minimum": 1,
             "maximum": 10
+          },
+          "attrKey": {
+            "type": "string",
+            "description": "卡片属性键（缺省 maxHp，可选：maxHp/maxMp/hpRecover/physicalAttack/magicAttack/taoistAttack/physicalDefense/magicDefense/taoistDefense/critRate/critDamage/defIgnore）",
+            "enum": [
+              "maxHp",
+              "maxMp",
+              "hpRecover",
+              "physicalAttack",
+              "magicAttack",
+              "taoistAttack",
+              "physicalDefense",
+              "magicDefense",
+              "taoistDefense",
+              "critRate",
+              "critDamage",
+              "defIgnore"
+            ]
           }
         },
         "required": [
@@ -35914,6 +35937,24 @@
             "description": "最高星级",
             "minimum": 1,
             "maximum": 10
+          },
+          "attrKey": {
+            "type": "string",
+            "description": "卡片属性键（缺省 maxHp，可选：maxHp/maxMp/hpRecover/physicalAttack/magicAttack/taoistAttack/physicalDefense/magicDefense/taoistDefense/critRate/critDamage/defIgnore）",
+            "enum": [
+              "maxHp",
+              "maxMp",
+              "hpRecover",
+              "physicalAttack",
+              "magicAttack",
+              "taoistAttack",
+              "physicalDefense",
+              "magicDefense",
+              "taoistDefense",
+              "critRate",
+              "critDamage",
+              "defIgnore"
+            ]
           }
         }
       },
@@ -35973,12 +36014,9 @@
               "$ref": "#/components/schemas/CardMaterialDto"
             }
           },
-          "attrBonus": {
-            "type": "object",
-            "description": "属性加成包（键名后台自由填）",
-            "additionalProperties": {
-              "type": "number"
-            }
+          "attrValue": {
+            "type": "number",
+            "description": "这一星的属性加成数（属性键由卡片定义指定，缺省 1）"
           },
           "updatedAt": {
             "type": "number",
@@ -35989,7 +36027,7 @@
           "cardId",
           "targetStar",
           "materials",
-          "attrBonus",
+          "attrValue",
           "updatedAt"
         ]
       },
@@ -36036,19 +36074,16 @@
               "$ref": "#/components/schemas/CardMaterialDto"
             }
           },
-          "attrBonus": {
-            "type": "object",
-            "description": "属性加成包（键名自由填，值为数值）",
-            "additionalProperties": {
-              "type": "number",
-              "minimum": -1000000,
-              "maximum": 1000000
-            }
+          "attrValue": {
+            "type": "number",
+            "description": "这一星的属性加成数（缺省 1；属性键由卡片定义指定）",
+            "minimum": -1000000,
+            "maximum": 1000000
           }
         },
         "required": [
           "materials",
-          "attrBonus"
+          "attrValue"
         ]
       },
       "RemoveMonsterCardStarResultDto": {

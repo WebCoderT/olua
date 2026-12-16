@@ -20,9 +20,23 @@ export const CARD_ICON_MAX = 200;
 export const CARD_MATERIAL_KINDS_MAX = 10;
 /** 单项材料数量上限 */
 export const CARD_MATERIAL_COUNT_MAX = 10000;
-/** 属性包最多几个键（键名自由填，但别填成字典） */
-export const CARD_ATTR_KEYS_MAX = 30;
-/** 属性数值区间（加成值，负的也算「降低」但运营一般用正的） */
+/**
+ * 卡片属性白名单（#2151）：与六道轮回 samsara.ts 同一套键，口径统一。
+ * 每张卡**只选一个**属性，随星级成长；这里不解释数值，只限定能选哪些键。
+ */
+export const CARD_SCALAR_KEYS = ["maxHp", "maxMp", "hpRecover"] as const;
+export const CARD_RANGE_KEYS = [
+  "physicalAttack", "magicAttack", "taoistAttack",
+  "physicalDefense", "magicDefense", "taoistDefense",
+] as const;
+export const CARD_RATE_KEYS = ["critRate", "critDamage", "defIgnore"] as const;
+/** 管理端属性下拉的全部可选项 */
+export const CARD_ATTR_KEYS: readonly string[] = [...CARD_SCALAR_KEYS, ...CARD_RANGE_KEYS, ...CARD_RATE_KEYS];
+/** 缺省属性：用户口径「默认给所有卡片血量 +1」 */
+export const CARD_DEFAULT_ATTR = "maxHp";
+/** 每星缺省加成值：1 星 +1、10 星 +10 */
+export const CARD_DEFAULT_STAR_VALUE = 1;
+/** 属性数值上限（加成值，负的算「降低」但不常见） */
 export const CARD_ATTR_VALUE_MIN = -1_000_000;
 export const CARD_ATTR_VALUE_MAX = 1_000_000;
 
