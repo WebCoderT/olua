@@ -6,7 +6,7 @@
  * → body 容器 → build 回调 → onOpen 钩子；关闭统一 onClose 钩子 → 销毁 → 清引用。
  * 子类只写差异：自己的 layout、body 里建什么、订阅与定时器放 onOpen/onClose。
  */
-import { Color, Node, Size, Vec2, isValid } from "cc";
+import { Color, Node, Size, Vec2, instantiate, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import DialogFrame from "./DialogFrame";
 import LayerManager from "../../core/LayerManager";
@@ -15,6 +15,22 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
 import ConfirmDialog from "./ConfirmDialog";
 import { getText } from "../../../configs/texts";
+
+/**
+ * 建一枚不带任何文案 / 尺寸覆写的空宿主（#2202 静壳体）
+ *
+ * 标题与尺寸都由本体 prefab 内嵌的 DialogFrame 烘死 —— 调用方只给节点名，
+ * 不再把静态文案当数据传进来覆盖（邮件窗 #静态文字烘进 prefab）。
+ */
+export function createStaticDialogHost(name: string): Node {
+  const prefab = DialogFrame.getHostPrefab();
+  if (!prefab) {
+    throw new Error("DialogHost.prefab is not injected (Game.dialogHostPrefab unbound, #2202)");
+  }
+  const host = instantiate(prefab);
+  host.name = name;
+  return host;
+}
 
 /**
  * 把「带壳实例」的本体节点装配成可直接入 UI 层的 dialog（#1717 嵌套真壳）

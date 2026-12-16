@@ -74,11 +74,19 @@ function checkMailDialog() {
 
   const need = {
     summaryNode: "mail_summary",
+    summaryUnreadNode: "mail_summary_unread",
+    summaryUnclaimedNode: "mail_summary_unclaimed",
     claimAllNode: "mail_claim_all",
     announcementNode: "mail_announcement",
     tabBarNode: "mail_tabs",
     list: "mail_list",
     listContent: "mail_list_content",
+    pagerFirst: "mail_first_page_button",
+    pagerPrev: "mail_prev_page_button",
+    pagerNext: "mail_next_page_button",
+    pagerLast: "mail_last_page_button",
+    pageNumberNode: "mail_page_number",
+    pageTotalNode: "mail_page_total",
   };
   for (const [field, nodeName] of Object.entries(need)) {
     check(`代码 @property 声明 ${field}`, new RegExp(`@property[^\\n]*\\n\\s*public\\s+${field}\\s*:`).test(ts));

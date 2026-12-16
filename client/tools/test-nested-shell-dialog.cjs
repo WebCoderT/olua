@@ -150,7 +150,7 @@ try {
     const isBase = /extends BaseDialog/.test(src);
     const explicit = /bindNestedShell\(|mountShellBody\(/.test(src);
     check(`${name} 运行时接线到位（BASE 或显式绑定）`, isBase || explicit, "既非 BaseDialog 子类、也没显式绑定 = prefab 里的壳运行时没被复用");
-    check(`${name} 使用统一创建入口`, isBase || /createDialog\(/.test(src), "DIRECT 窗口必须走 createDialog 建空宿主");
+    check(`${name} 使用统一创建入口`, isBase || /createDialog\(|createStaticDialogHost\(/.test(src), "DIRECT 窗口必须走 createDialog / createStaticDialogHost 建空宿主");
     if (!isBase && /bindNestedShell\(/.test(src)) {
       check(
         `${name} 先挂本体再绑壳`,

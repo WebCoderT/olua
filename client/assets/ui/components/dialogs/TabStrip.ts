@@ -42,6 +42,14 @@ export default class TabStrip extends Component {
   /** prefab 里烘好的静态页签（从左到右；数量 = 该窗页签数） */
   @property({ type: [Node] })
   public slots: Node[] = [];
+  /**
+   * 页签业务键（顺序 = `slots` 顺序，烘在 prefab 上）
+   *
+   * 邮件窗用 `bindStatic()` 走这条：文案、顺序、摆位全来自 prefab，代码只按 key 接逻辑。
+   * 其他仍由后台数据决定页签的窗沿用 `setup({keys, texts})`，两套入口互不覆盖。
+   */
+  @property
+  public keys: string[] = [];
 
   /** 槽位 → 页签组件（按槽位缓存，setup 可重复调用） */
   private items = new Map<Node, TabItem>();
@@ -144,6 +152,41 @@ export default class TabStrip extends Component {
   /** 第 i 颗页签当前的键（越界 → null） */
   public keyAt(index: number): string | null {
     return this.order[index] ?? null;
+  }
+
+  /**
+   * 静态页签绑定（文案 / 顺序 / 摆位全在 prefab；代码只接业务键与回调）
+   *
+   * 邮件窗五枚页签永远不随数据增减，文案与顺序属于界面静态内容 —— 不再由
+   * `configs/mail.ts` 传进来覆盖。槽位上的 TabItem 与 TextLabel 保持 prefab 原值。
+   */
+  public bindStatic<T extends string>(opt: {
+    active: T;
+    onSelect: (key: T) => void;
+    namePrefix?: string;
+  }): void {
+    const keys = this.keys as T[];
+    if (!keys.length) throw new Error("TabStrip.bindStatic: prefab has no baked keys");
+    if (keys.length > this.slots.length) {
+      throw new Error(`TabStrip.bindStatic: ${keys.length} keys but ${this.slots.length} static slots`);
+    }
+    this.selectHandler = opt.onSelect as (key: string) => void;
+    this.order = keys.slice() as string[];
+    this.activeTab = opt.active;
+    for (let i = 0; i < keys.length; i += 1) {
+      const node = this.slots[i];
+      if (!node || !node.isValid) continue;
+      node.active = true;
+      if (opt.namePrefix) node.name = `${opt.namePrefix}_tab_${keys[i]}`;
+      this.itemOf(node).setDot(null);
+      this.wireSlot(i, node);
+    }
+    this.paint(opt.active);
+  }
+
+  /** prefab 上烘好的静态键顺序（顺序即槽位下标） */
+  public get boundKeys(): readonly string[] {
+    return this.keys;
   }
 
   /** 按 key 写未读红点（`null` / 空串 = 没有未读，整块藏起来） */

@@ -1067,27 +1067,13 @@ export const uiTexts = {
   label_announcement_load_failed: "公告加载失败，请稍后再试",
   /** 公告板：还没选公告时的提示 */
   label_announcement_pick: "请从左侧选择一条公告",
-  //#region 消息中心（#429，mail.ts 文案收编）
-  mail_title: "消息中心",
-  /** {unread} 未读 / {unclaimed} 未领（永远全量，与入口红点同口径） */
-  mail_summary: "未读 {unread} · 待领 {unclaimed}",
-  mail_channel_all: "全部",
-  mail_channel_system: "系统",
-  mail_channel_reward: "奖励",
-  mail_channel_social: "社交",
-  mail_channel_combat: "战斗",
-  mail_claim: "领取",
-  mail_claimed: "已领取",
-  mail_remove: "删除",
-  mail_claim_all: "一键领取",
-  mail_announcement: "公告",
-  mail_loading: "正在取邮件…",
-  mail_failed: "没取到，稍后再试",
-  mail_empty_list: "收件箱是空的",
-  mail_empty_channel: "这个频道还没有消息",
+  //#region 消息中心（#429）
+  // 固定界面文字（标题 / 页签 / 按钮 / 空态 / 翻页条）已烘进 MailDialog.prefab，
+  // 这里只留运行时按数据插值的文本；新增静态字请先改 prefab，不要再往这里加。
   mail_dot_overflow: "9+",
   mail_claim_success: "附件已领取",
   mail_claim_bag_full: "背包放不下，先清出格子",
+  mail_already_claimed: "这封邮件已经领过了",
   mail_claim_all_done: "已领取 {count} 封",
   mail_claim_all_partial: "领了 {ok} 封，{fail} 封没领到",
   mail_claim_all_stopped: "背包满了，先清出格子再领",
@@ -1100,13 +1086,7 @@ export const uiTexts = {
   mail_exp: "经验 {count}",
   mail_item: "{name}×{count}",
   mail_separator: "　",
-  mail_no_attachment: "无附件",
-  mail_first_page: "首 页",
-  mail_prev_page: "上一页",
-  mail_next_page: "下一页",
-  mail_last_page: "末 页",
-  mail_page_indicator: "第 {page} / {total} 页",
-  /** 邮件来源标签（MailView.kind → 行右侧中文） */
+  /** 邮件来源标签（MailView.kind → 行右侧中文，数据驱动） */
   mail_kind_system: "系统",
   mail_kind_achievement: "成就",
   mail_kind_reward: "奖励",

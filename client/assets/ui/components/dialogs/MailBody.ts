@@ -11,24 +11,29 @@ const { ccclass, property } = _decorator;
  * 邮件窗本体 prefab 的运行时契约（#1627 批 4d；#1879 迁自 configs/layout/dialogs/mail.ts，
  * 本文件即单一真相）
  *
- * 静态件（小结 / 两枚抬头键 / 五枚频道页签 + 未读角标 / 列表视口）在
- * `ui/prefabs/dialogs/MailDialog.prefab`，组件引用走本组件的 @property；
- * 本契约是**单测断言 prefab 结构的单一真相**（`test-mail-mall-prefabs` 按它解析，
- * 不手抄节点名；prefab 改层级/重命名要同步这里）。
+ * 固定件（标题 / 小结四段 / 两枚抬头键 / 五枚频道页签 + 未读角标 / 四行行池 /
+ * 四种空态 / 翻页条五件）**全部烘在** `ui/prefabs/dialogs/MailDialog.prefab`，
+ * 组件引用走本组件的 @property；本契约是单测断言 prefab 结构的单一真相。
  *
- * ⚠️ 邮件行**不在** prefab 里（行数随数据变），所以这里没有 row 相关键。
+ * 运行时只写数据：未读/待领数字、邮件标题与附件摘要、来源与时间、未读角标、
+ * 页码数字。其他文案一律读 prefab 的静态值，代码不再覆盖。
  */
 export const mailDialogPrefab = {
   name: "MailDialog",
   nodes: {
     summary: "mail_summary",
+    unread: "mail_summary_unread",
+    unclaimed: "mail_summary_unclaimed",
     claimAll: "mail_claim_all",
     announcement: "mail_announcement",
-    // #1681：五枚页签 + 十枚未读角标收成一枚 `TabsAnchor` 静态锚点
-    // （文案 / 选中态 / 角标全走 `TabStrip.setup() / paint() / setDot()`）
+    // 页签文案与顺序烘在 TabStrip.keys / 五枚静态 TabItem 上；代码只绑回调与角标
     tabBar: "mail_tabs",
     list: "mail_list",
     listContent: "mail_list_content",
+    // 固定 4 行行池 + 四种空态 + 翻页条五件，全部在 prefab 里
+    rows: "mail_row_*",
+    emptyTips: "mail_empty_*",
+    pager: "mail_*_page_button + mail_page_*",
   },
 };
 
@@ -65,12 +70,27 @@ export default class MailBody extends Component {
     return MailBody.prefab;
   }
 
-  /** 顶部小结（「未读 N · 待领 N」；居中于靠左的 240 宽块，与 createLabel 缺省一致） */
+  /** 旧整句小结样例节点（prefab 里保留作编辑期样式参考，运行时隐藏；代码不再写它） */
   @property({ type: Node })
   public summaryNode: Node | null = null;
-  /** `summary` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  /** `summary` 的 Label（保留 getter 兼容旧守点；不再参与渲染） */
   public get summary(): Label | null {
     return this.summaryNode?.getComponent(Label) ?? null;
+  }
+  /**
+   * 小结里的两枚动态数字（「未读 [N] · 待领 [N]」）
+   *
+   * 前后的「未读」「· 待领」是 prefab 里的静态 TextLabel，运行时只写这两个数字。
+   */
+  @property({ type: Node })
+  public summaryUnreadNode: Node | null = null;
+  public get summaryUnread(): Label | null {
+    return this.summaryUnreadNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public summaryUnclaimedNode: Node | null = null;
+  public get summaryUnclaimed(): Label | null {
+    return this.summaryUnclaimedNode?.getComponent(Label) ?? null;
   }
   /**
    * 一键领取（只领当前频道）
@@ -109,9 +129,35 @@ export default class MailBody extends Component {
   /** 邮件列表视口（Mask + ScrollView） */
   @property({ type: Node })
   public list: Node | null = null;
-  /** 列表内容容器（顶对齐 + 纵向 Layout，邮件行挂这里） */
+  /** 列表内容容器（顶对齐 + 纵向 Layout，四行行池挂这里） */
   @property({ type: Node })
   public listContent: Node | null = null;
+
+  /** 固定 4 行行池（prefab 里的实体节点；翻页只换数据，不建不销毁） */
+  @property({ type: [Node] })
+  public rows: Node[] = [];
+  /** 四种空态固定文案（loading / failed / channel / list），运行时只切 active */
+  @property({ type: [Node] })
+  public emptyTips: Node[] = [];
+  /** 翻页条四枚固定文案按钮 + 页码数字（静态字在 ToneButton / TextLabel 本体里） */
+  @property({ type: Node })
+  public pagerFirst: Node | null = null;
+  @property({ type: Node })
+  public pagerPrev: Node | null = null;
+  @property({ type: Node })
+  public pagerNext: Node | null = null;
+  @property({ type: Node })
+  public pagerLast: Node | null = null;
+  @property({ type: Node })
+  public pageNumberNode: Node | null = null;
+  public get pageNumber(): Label | null {
+    return this.pageNumberNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public pageTotalNode: Node | null = null;
+  public get pageTotal(): Label | null {
+    return this.pageTotalNode?.getComponent(Label) ?? null;
+  }
 
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
@@ -120,19 +166,26 @@ export default class MailBody extends Component {
   }
 
   /**
-   * @property 引用是否齐全（缺一个就退回旧路径：半套 prefab 比没有更难查）
+   * @property 引用是否齐全（缺一件就 fail fast：半套 prefab 比没有更难查）
    *
-   * 四枚固定件 + 列表两件。
+   * 两枚小结数字 + 两枚抬头键 + 页签条 + 列表两件 + 四行 + 四种空态 + 翻页六件。
    */
   public isComplete(): boolean {
     return [
-      this.summary,
+      this.summaryUnread,
+      this.summaryUnclaimed,
       this.claimAll,
       this.announcement,
       this.tabBar,
       this.list,
       this.listContent,
-    ].every((field) => !!field);
+      this.pagerFirst,
+      this.pagerPrev,
+      this.pagerNext,
+      this.pagerLast,
+      this.pageNumber,
+      this.pageTotal,
+    ].every((field) => !!field) && this.rows.length === 4 && this.emptyTips.length === 4;
   }
 
   /**
