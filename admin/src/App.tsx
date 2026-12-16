@@ -30,6 +30,7 @@ import { WorldMapPage } from "./pages/WorldMapPage";
 import { LevelScrollsPage } from "./pages/LevelScrollsPage";
 import { RedPacketsPage } from "./pages/RedPacketsPage";
 import { LotteryPoolsPage } from "./pages/LotteryPoolsPage";
+import { SamsaraPathsPage } from "./pages/SamsaraPathsPage";
 import { NoblesPage } from "./pages/NoblesPage";
 import { ExchangeRatePage } from "./pages/ExchangeRatePage";
 import { RebirthsPage } from "./pages/RebirthsPage";
@@ -335,6 +336,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <LotteryPoolsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="samsara-paths"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <SamsaraPathsPage />
               </RequirePermission>
             }
           />

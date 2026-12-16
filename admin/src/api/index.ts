@@ -37,6 +37,7 @@ export {
   levelScrollsApi,
   redPacketsApi,
   lotteryApi,
+  samsaraPathsApi,
   noblesApi,
   exchangeRateApi,
   rebirthsApi,
