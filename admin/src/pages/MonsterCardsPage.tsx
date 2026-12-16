@@ -5,14 +5,18 @@ import type {
   CreateMonsterCard,
   MonsterCard,
   MonsterCardPage,
+  MonsterCardQuery,
   MonsterCardStar,
   UpdateMonsterCard,
 } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { FilterBar } from "../components/FilterBar";
+import { GameIcon } from "../components/GameImage";
+import { IconField } from "../components/ImagePicker";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
-import { Badge, Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -42,10 +46,22 @@ function materialText(materials: CardMaterial[]): string {
   return materials.map((m) => `${m.count}×${m.star}星`).join(" + ");
 }
 
+/**
+ * 怪物卡片配置：卡面缩略图、品质筛选、星级规则表格与一键补齐。
+ *
+ * __UI_CAPTURE__（截图清单 —— 截图工具按 id 逐状态出图，供人眼审）
+ *   loading   初始加载：Spinner 可见
+ *   empty     空数据：EmptyState 完整
+ *   filled    有数据：卡面缩略图、品质徽章、星级表格与分页齐全
+ *   filtered  按关键字 + 品质过滤后的结果
+ *   starEdit  星级规则编辑弹窗
+ */
 export function MonsterCardsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
   const [draftKeyword, setDraftKeyword] = useState("");
   const [keyword, setKeyword] = useState("");
+  const [draftQuality, setDraftQuality] = useState("");
+  const [quality, setQuality] = useState<MonsterCardQuery["quality"]>(undefined);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(50);
   const [data, setData] = useState<MonsterCardPage | null>(null);
@@ -61,6 +77,8 @@ export function MonsterCardsPage() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [stars, setStars] = useState<MonsterCardStar[]>([]);
   const [starLoading, setStarLoading] = useState(false);
+  const [starFilling, setStarFilling] = useState(false);
+  const [starApplying, setStarApplying] = useState(false);
   const [starEditing, setStarEditing] = useState<{ targetStar: number; creating: boolean } | null>(null);
   const [starForm, setStarForm] = useState<StarForm>(emptyStarForm());
   const [starSaving, setStarSaving] = useState(false);
@@ -69,12 +87,12 @@ export function MonsterCardsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await monsterCardsApi.list({ page, size, keyword });
+      const res = await monsterCardsApi.list({ page, size, keyword, quality });
       setData(res);
     } finally {
       setLoading(false);
     }
-  }, [page, size, keyword]);
+  }, [page, size, keyword, quality]);
 
   const loadStars = useCallback(async (cardId: string) => {
     setStarLoading(true);
@@ -88,8 +106,75 @@ export function MonsterCardsPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const submitSearch = () => { setPage(1); setKeyword(draftKeyword.trim()); };
-  const resetSearch = () => { setDraftKeyword(""); setPage(1); setKeyword(""); };
+  /** 拉全量卡片（接口一页最多 100；「应用到全部」不能只看当前页）。 */
+  const listAllCards = async (): Promise<MonsterCard[]> => {
+    const first = await monsterCardsApi.list({ page: 1, size: 100 });
+    const all = [...first.list];
+    for (let pageNo = 2; pageNo <= Math.ceil(first.total / 100); pageNo++) {
+      const next = await monsterCardsApi.list({ page: pageNo, size: 100 });
+      all.push(...next.list);
+    }
+    return all;
+  };
+
+  /** 一键补齐：只创建缺失的 2..maxStar 规则，已配的星不动（运营手改过的配方不会被覆盖）。 */
+  const fillMissingStars = async (card: MonsterCard) => {
+    if (!canWrite || !expanded) return;
+    const existing = new Set(stars.map((s) => s.targetStar));
+    const missing = Array.from({ length: Math.max(0, card.maxStar - 1) }, (_, i) => i + 2)
+      .filter((star) => !existing.has(star));
+    if (!missing.length) return;
+    setStarFilling(true);
+    try {
+      for (const targetStar of missing) {
+        await monsterCardStarsApi.create(card.id, String(targetStar), {
+          materials: [{ star: targetStar - 1, count: 5 }],
+          attrBonus: {},
+        });
+      }
+      toastSuccess(`已补齐 ${missing.length} 条星级规则`);
+      await loadStars(card.id);
+    } finally {
+      setStarFilling(false);
+    }
+  };
+
+  /** 以当前卡片为模板，把它的星级规则同步到所有卡片（一张卡一批并发，卡与卡之间串行）。 */
+  const applyRuleToAll = async (card: MonsterCard) => {
+    if (!canWrite || !stars.length) return;
+    setStarApplying(true);
+    try {
+      const cards = await listAllCards();
+      let changed = 0;
+      for (const target of cards) {
+        if (target.id === card.id) continue;
+        const existing = await monsterCardStarsApi.list({ cardId: target.id });
+        const byStar = new Map(existing.list.map((s) => [s.targetStar, s]));
+        await Promise.all(stars.map((rule) => {
+          const body = { materials: rule.materials, attrBonus: rule.attrBonus };
+          const old = byStar.get(rule.targetStar);
+          if (old && JSON.stringify(old.materials) === JSON.stringify(rule.materials)
+            && JSON.stringify(old.attrBonus) === JSON.stringify(rule.attrBonus)) return Promise.resolve();
+          changed++;
+          return old
+            ? monsterCardStarsApi.update(target.id, String(rule.targetStar), body)
+            : monsterCardStarsApi.create(target.id, String(rule.targetStar), body);
+        }));
+      }
+      toastSuccess(`已统一 ${cards.length} 张卡片，更新 ${changed} 条规则`);
+    } finally {
+      setStarApplying(false);
+    }
+  };
+
+  const submitSearch = () => {
+    setPage(1);
+    setKeyword(draftKeyword.trim());
+    setQuality(draftQuality ? (Number(draftQuality) as MonsterCardQuery["quality"]) : undefined);
+  };
+  const resetSearch = () => {
+    setDraftKeyword(""); setDraftQuality(""); setPage(1); setKeyword(""); setQuality(undefined);
+  };
   const handleSizeChange = (next: number) => { setSize(next); setPage(1); };
 
   const openCreate = () => { setCreating(true); setEditing(null); setForm(emptyCardForm()); };
@@ -204,26 +289,27 @@ export function MonsterCardsPage() {
         description="卡片定义、品质与每星合成规则都在这里配。客户端暂未接入，材料清单与属性包只是配置留档。"
       />
 
-      <Card
-        title="筛选"
-        actions={loading ? <Spinner /> : null}
+      <FilterBar
+        loading={loading}
+        onSearch={submitSearch}
+        onReset={resetSearch}
+        extra={<Button disabled={!canWrite} onClick={openCreate}>新建卡片</Button>}
       >
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label="关键字" hint="匹配卡片 id / 名称 / 来源怪物 id">
-            <Input
-              value={draftKeyword}
-              placeholder="如 card_monster_1001 或 烈火"
-              onChange={(e) => setDraftKeyword(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") submitSearch(); }}
-            />
-          </Field>
-          <Button onClick={submitSearch}>搜索</Button>
-          <Button variant="outline" onClick={resetSearch}>重置</Button>
-          <div className="ml-auto">
-            <Button disabled={!canWrite} onClick={openCreate}>新建卡片</Button>
-          </div>
-        </div>
-      </Card>
+        <Field label="关键字" hint="匹配卡片 id / 名称 / 来源怪物 id" width="w-56">
+          <Input
+            value={draftKeyword}
+            placeholder="如 card_3302 或 卡片"
+            onChange={(e) => setDraftKeyword(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") submitSearch(); }}
+          />
+        </Field>
+        <Field label="品质" width="w-24">
+          <Select value={draftQuality} onChange={(e) => setDraftQuality(e.target.value)}>
+            <option value="">全部</option>
+            {[1, 2, 3, 4, 5].map((q) => <option key={q} value={String(q)}>{q} 档</option>)}
+          </Select>
+        </Field>
+      </FilterBar>
 
       <Card
         title="卡片列表"
@@ -234,6 +320,7 @@ export function MonsterCardsPage() {
             <thead className={theadClass}>
               <tr>
                 <th className={thClass}>卡片</th>
+                <th className={thClass}>卡面</th>
                 <th className={thClass}>来源怪物</th>
                 <th className={thClass}>品质</th>
                 <th className={thClass}>最高星</th>
@@ -247,6 +334,13 @@ export function MonsterCardsPage() {
                   <td className={tdClass}>
                     <span className="block font-medium text-ink-1">{item.label}</span>
                     <span className="font-mono text-xs text-ink-5">{item.id}</span>
+                  </td>
+                  <td className={tdClass}>
+                    {item.icon ? (
+                      <GameIcon path={item.icon} ext="jpg" size={44} alt={item.label} zoomable />
+                    ) : (
+                      <span className="text-xs text-ink-6">未配置</span>
+                    )}
                   </td>
                   <td className={`${tdClass} font-mono text-xs`}>{item.monsterId || "—"}</td>
                   <td className={tdClass}><Badge tone={qualityTone(item.quality)}>{item.quality} 档</Badge></td>
@@ -265,40 +359,85 @@ export function MonsterCardsPage() {
               ))}
               {expanded && data?.list.some((c) => c.id === expanded) ? (
                 <tr key={`${expanded}-stars`}>
-                  <td colSpan={6} className="bg-surface-3/40 px-4 py-4">
-                    <div className="mb-3 flex items-center justify-between">
-                      <span className="font-medium text-ink-2">合成链（2 星 ~ {data.list.find((c) => c.id === expanded)?.maxStar ?? STAR_MAX} 星）</span>
-                      {starLoading ? <Spinner /> : null}
+                  <td colSpan={7} className="bg-surface-3/40 px-4 py-4">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <span className="font-medium text-ink-2">
+                        合成链（2 星 ~ {data.list.find((c) => c.id === expanded)?.maxStar ?? STAR_MAX} 星）
+                        <span className="ml-2 text-xs text-ink-5">已配 {stars.length} 条</span>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {canWrite ? (
+                          <>
+                            <Button
+                              variant="outline"
+                              className="px-2.5 py-1 text-xs"
+                              loading={starFilling}
+                              disabled={starLoading || starFilling || starApplying}
+                              onClick={() => {
+                                const card = data.list.find((c) => c.id === expanded);
+                                if (card) void fillMissingStars(card);
+                              }}
+                            >
+                              一键补齐缺失规则
+                            </Button>
+                            <Button
+                              variant="outline"
+                              className="px-2.5 py-1 text-xs"
+                              loading={starApplying}
+                              disabled={starLoading || starFilling || starApplying || stars.length === 0}
+                              onClick={() => {
+                                const card = data.list.find((c) => c.id === expanded);
+                                if (card) void applyRuleToAll(card);
+                              }}
+                            >
+                              以此卡规则统一全部
+                            </Button>
+                          </>
+                        ) : null}
+                        {starLoading ? <Spinner /> : null}
+                      </div>
                     </div>
-                    <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
-                      {Array.from({ length: Math.max(0, (data.list.find((c) => c.id === expanded)?.maxStar ?? 1) - 1) }, (_, i) => i + 2).map((star) => {
-                        const rule = stars.find((s) => s.targetStar === star);
-                        return (
-                          <div key={star} className="rounded border border-surface-5/40 bg-surface-2/60 p-3">
-                            <div className="mb-1 flex items-center justify-between">
-                              <Badge tone="gold">升 {star} 星</Badge>
-                              {canWrite ? (
-                                rule ? (
-                                  <div className="flex gap-1">
-                                    <Button variant="outline" className="px-2 py-0.5 text-xs" onClick={() => openStarEdit(rule)}>编辑</Button>
-                                    <Button variant="danger" className="px-2 py-0.5 text-xs" onClick={() => setRemovingStar(rule)}>删</Button>
-                                  </div>
-                                ) : (
-                                  <Button variant="outline" className="px-2 py-0.5 text-xs" onClick={() => openStarCreate(star)}>配一条</Button>
-                                )
-                              ) : null}
-                            </div>
-                            {rule ? (
-                              <>
-                                <p className="text-xs text-ink-3">材料：{materialText(rule.materials)}</p>
-                                <p className="font-mono text-xs text-ink-5">{JSON.stringify(rule.attrBonus)}</p>
-                              </>
-                            ) : (
-                              <p className="text-xs text-ink-5">未配置 —— 这一星无法合成</p>
-                            )}
-                          </div>
-                        );
-                      })}
+                    <div className="overflow-x-auto">
+                      <table className={tableClass}>
+                        <thead className={theadClass}>
+                          <tr>
+                            <th className={thClass}>目标星</th>
+                            <th className={thClass}>材料清单</th>
+                            <th className={thClass}>属性加成包</th>
+                            <th className={thClass}>更新时间</th>
+                            <th className={`${thClass} text-right`}>操作</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {Array.from({ length: Math.max(0, (data.list.find((c) => c.id === expanded)?.maxStar ?? 1) - 1) }, (_, i) => i + 2).map((star) => {
+                            const rule = stars.find((s) => s.targetStar === star);
+                            return (
+                              <tr key={star} className="transition hover:bg-surface-4/30">
+                                <td className={tdClass}><Badge tone="gold">升 {star} 星</Badge></td>
+                                <td className={`${tdClass} text-xs text-ink-3`}>{rule ? materialText(rule.materials) : "—"}</td>
+                                <td className={`${tdClass} font-mono text-xs text-ink-5`}>{rule ? JSON.stringify(rule.attrBonus) : "—"}</td>
+                                <td className={`${tdClass} text-xs text-ink-4`}>{rule ? formatTime(rule.updatedAt) : "—"}</td>
+                                <td className={`${tdClass} text-right`}>
+                                  {canWrite ? (
+                                    <div className="flex justify-end gap-1">
+                                      {rule ? (
+                                        <>
+                                          <Button variant="outline" className="px-2 py-0.5 text-xs" onClick={() => openStarEdit(rule)}>编辑</Button>
+                                          <Button variant="danger" className="px-2 py-0.5 text-xs" onClick={() => setRemovingStar(rule)}>删除</Button>
+                                        </>
+                                      ) : (
+                                        <Button variant="outline" className="px-2 py-0.5 text-xs" onClick={() => openStarCreate(star)}>配置</Button>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-ink-5">{rule ? "只读" : "未配置"}</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   </td>
                 </tr>
@@ -335,9 +474,18 @@ export function MonsterCardsPage() {
           <Field label="卡片名称" hint="留空将派生为「卡片·<怪物 id>」">
             <Input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
           </Field>
-          <Field label="卡面图标资源路径" hint="留空 = 不显示图标">
-            <Input value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} placeholder="如 ui/cards/fire" />
-          </Field>
+          <IconField
+            label="卡面图标"
+            hint="从 resources/card 挑一张；选完可直接在这里看到缩略图。留空 = 不显示图标"
+            rootDir="card"
+            mode="image"
+            value={form.icon}
+            onChange={(path) => setForm({ ...form, icon: path })}
+            placeholder="card/3302"
+            pickerTitle="选择卡面图片"
+            pickLabel="选择卡面"
+            disabled={saving}
+          />
           <div className="grid grid-cols-2 gap-3">
             <Field label={`品质等级（${QUALITY_MIN}~${QUALITY_MAX}）`}>
               <Input type="number" min={QUALITY_MIN} max={QUALITY_MAX} value={String(form.quality)}
