@@ -94,7 +94,6 @@ export default class StorageManager {
     selection: Parameters<typeof BagService.recycleBySelection>[0],
     opts?: Parameters<typeof BagService.recycleBySelection>[1],
   ) { return BagService.recycleBySelection(selection, opts); }
-  static addGood(good: Parameters<typeof BagService.addGood>[0], count?: number, meta?: Parameters<typeof BagService.addGood>[2]): boolean { return BagService.addGood(good, count, meta); }
   static consumeBagGood(row: number, col: number, role?: Role) { BagService.consumeBagGood(row, col, role); }
   static async useDrug(row: number, col: number): Promise<boolean> { return BagService.useDrug(row, col); }
   static async useMoneyItem(row: number, col: number): Promise<boolean> { return BagService.useMoneyItem(row, col); }

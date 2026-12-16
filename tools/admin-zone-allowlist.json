@@ -54,6 +54,11 @@
       "file": "modules/mail/admin-mail.controller.ts",
       "issue": "#960",
       "reason": "邮件按**账号**投递（发到账号下的所有角色），单区上下文对它没有意义；按区群发见 game-mail 的 /broadcasts"
+    },
+    {
+      "file": "modules/realtime/realtime.controller.ts",
+      "issue": "#2147",
+      "reason": "实时通道 HTTP 半边：POST /ticket 是**玩家侧**建连鉴权（一次性票据绑账号、30 秒过期、与区无关，WS 握手没有 Authorization 头才走 HTTP 换票）。不是管理端写操作，刻意不挂 ZoneContextGuard"
     }
   ],
   "dirs": [

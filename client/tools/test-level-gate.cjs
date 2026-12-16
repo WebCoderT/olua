@@ -221,7 +221,8 @@ try {
   check(!/const level = judgeLevelOf\(role\)/.test(bagLegacy) && /const level = judgeLevelOf\(role\)/.test(bagSrc), "反证：换回 role.level 会被卷轴接线判据判红");
 
   // 5.3 帧：删掉 totalLevel 那一行
-  const realtimeNoTotal = realtimeSrc.replace("totalLevel: totalLevelOf(row.level, row.reborn_offset),", "");
+  // roleUpdate 帧里有两处同款 totalLevel（1101 / 1304 行），反证要把两处都摘掉才算「帧不带」
+  const realtimeNoTotal = realtimeSrc.replace(/totalLevel: totalLevelOf\(row\.level, row\.reborn_offset\),?/g, "");
   check(!/totalLevel: totalLevelOf\(row\.level, row\.reborn_offset\)/.test(realtimeNoTotal), "反证：帧不带 totalLevel 会被服务端同源判据判红");
   check(/totalLevel: totalLevelOf\(row\.level, row\.reborn_offset\)/.test(realtimeSrc), "反证对照：真实源码里那一行在");
 

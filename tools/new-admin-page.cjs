@@ -182,4 +182,4 @@ console.log("  还差三步：");
 console.log("  1. api/ 里补接口与行类型（数据形状不放页面里）");
 console.log("  2. App.tsx 挂路由（详情页记得带 back）");
 console.log("  3. Layout.tsx 的 NAV 挂导航（带 permission，服务端会独立校验）");
-console.log("  完成后跑：node tools/audit-admin-ui.cjs");
+console.log("  完成后跑：node tools/audit-admin-list-size.cjs");

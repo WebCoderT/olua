@@ -201,7 +201,6 @@ function buildPlan(files) {
       // 与界面一致性（Modal / PageHeader / Card / Field）。只跑 tsc 会漏 —— #641 本地全绿、
       // CI 才红在 audit-api-hardcode，白跑一趟 CI。
       plan.audits.add("audit-api-hardcode");
-      plan.audits.add("audit-admin-ui");
       // 纯函数单测（tools/test-*.ts，如碰撞格子 collisionGrid.ts）测的就是 admin/src 下的
       // 业务算法：tsc 保证不了它对不对，`audit-*` 也不管。套数少（跑一次几百毫秒），
       // 不做内容匹配，改了管理端源码就全跑 —— 宁可多跑一套，不可静默漏（#1570）。

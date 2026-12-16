@@ -57,9 +57,11 @@ function methodBody(src, signature) {
     !!onRemove && /onConfirm:[\s\S]*doRemove\(/.test(onRemove),
     "删除调用跑到了确认前",
   );
+  // 文案已收口到 texts（#1711 统一文案口径）：mail.ts 引用 key，key 的正文带 {title}
   check(
     "邮件删除确认框：正文带邮件标题占位 {title}",
-    /removeConfirmText: "[^"]*\{title\}/.test(read("assets/configs/mail.ts")),
+    /removeConfirmText: getText\("mail_remove_confirm_text"\)/.test(read("assets/configs/mail.ts")) &&
+      /mail_remove_confirm_text: "[^"]*\{title\}/.test(read("assets/configs/texts.ts")),
   );
 }
 

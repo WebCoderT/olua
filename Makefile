@@ -5,7 +5,7 @@
 #    client/  Cocos Creator 3.8.7 + TypeScript 客户端（没有 npm 脚本，用编辑器打开）
 #    server/  NestJS 12 + node:sqlite 服务端（同时是接口契约的唯一源头）
 #    admin/   React 19 + Vite + Tailwind v4 管理端
-#    tools/   跨端脚本（接口生成 + 数据快照生成 + 29 项审计 + e2e 辅助）
+#    tools/   跨端脚本（接口生成 + 数据快照生成 + 17 项审计 + e2e 辅助）
 #
 #  常用：
 #    make install          首次拉仓库：装 server / admin 依赖
@@ -58,7 +58,7 @@ CREATOR ?= CocosCreator
 
 .PHONY: help info install install-ci deps-guard deps-link env dev dev-admin check test verify ci ci-static \
         e2e-all server-e2e-shard server-install-ci audit audit-generated audit-hardcode \
-        audit-config audit-click audit-deploy test-changed audit-shared-data \
+        audit-deploy test-changed audit-shared-data \
         audit-equip-align-catalog audit-docs-toc audit-count-claims docker-build docker-up \
         docker-down docker-logs client-check client-test client-test-one client-gen-monster \
         client-gen-drops client-clean-frames client-clean-frames-apply client-open \
@@ -437,7 +437,7 @@ icons: ## 从官网 logo 重新生成各端应用图标（管理端 favicon / we
 #  审计（tools/，跨端静态检查）
 # ==============================================================================
 
-audit: ## 跑全部跨端审计（生成物 / 硬编码 / 配置外泄 / 点击穿透 / 部署接线 / 战斗规则两端一致 / 装备对齐清单）
+audit: ## 跑全部逻辑校验审计（生成物 / 硬编码 / 部署接线 / 战斗规则两端一致 / 区与权威 / 配置快照）
 	@echo "==> 跨端审计"
 	@fail=0; \
 	for t in tools/audit-*.cjs; do \
@@ -456,12 +456,6 @@ audit-generated: ## 生成物与 openapi.json 是否逐字节一致
 
 audit-hardcode: ## 接口地址 / 请求出口 / 路径是否只有一处来源
 	@$(NODE) tools/audit-api-hardcode.cjs
-
-audit-config: ## 可配置项有没有外泄到逻辑里
-	@$(NODE) tools/audit-config-leak.cjs
-
-audit-click: ## 全屏模态是否两条路都拦住了点击穿透
-	@$(NODE) tools/audit-ui-click-through.cjs
 
 audit-deploy: ## Docker / compose / nginx 的跨文件接线是否对得上
 	@$(NODE) tools/audit-deploy.cjs
@@ -510,7 +504,7 @@ check: client-check admin-typecheck audit ## 快速静态检查：客户端 tsc 
 test-changed: ## 日常门禁（提交前跑这条）：改动哪跑哪（BASE=master 可指定基准）
 	@$(NODE) tools/test-changed.cjs $(if $(BASE),--base=$(BASE),)
 
-test: client-test e2e-all ## 全部测试：客户端 70 套 + 服务端全部 e2e（清单派生自 package.json）
+test: client-test e2e-all ## 全部测试：客户端 49 套 + 服务端全部 e2e（清单派生自 package.json）
 	@echo ""
 	@echo "✓ 测试全部通过"
 

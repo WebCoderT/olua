@@ -193,7 +193,9 @@ if (fs.existsSync(ALLOWLIST_FILE)) {
 }
 
 function allowKey(rule, relFile, key) {
-  return `${rule}|${relFile}|${key}`;
+  // Windows 下 path.relative 给反斜杠，白名单 JSON 用正斜杠 —— 不归一会让所有豁免静默失效，
+  // 表现为「违规照报 + 白名单条目又被判为已失效」两侧同时红。
+  return `${rule}|${String(relFile).replace(/\\/g, "/")}|${key}`;
 }
 
 function allowlisted(rule, file, key) {
