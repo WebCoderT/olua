@@ -5,8 +5,8 @@
  * 摆的）—— 没摆的图不进世界地图，两段全空就是空画布。地图铺满弹窗（稿 27 删右侧
  * 列表）：连线（实线 / 虚线）→ 图节点（样式按 maps 的图类型派生：安全图金点 + 光环、
  * 野外骨白点、Boss 朱红；名字取快照 `mapLabelOf`、锁定态按 `mapLevelLocked` 置灰）；
- * 底部一条横贯详情条显示「你在 X」/ 点节点详情。摆位与颜色全部来自 `worldMapLayout`
- * + 快照，本组件不写坐标字面量。
+ * 底部一条横贯详情条显示「你在 X」/ 点节点详情。外观全烘在 prefab 模板，本组件
+ * 只按快照数据摆位、填文字、切状态，不写颜色/字号/静态坐标。
  *
  * ## 静态件（#worldmap-static）
  * 连线层与选中高亮圈是 `WorldMapDialog.prefab` 的常驻节点：线色/线宽/圈半径/描边色烘在
@@ -25,18 +25,16 @@
  * - 点**锁定**节点：只在底部详情横条显示「名称 · 需 N 级进入」，不关窗、不打开预览
  * - 刻意不做弹窗内直达传送（#1423 拍板「先全部靠走路」，重开条件：用户开口）
  */
-import { Color, Graphics, instantiate, Node, Size, UITransform, Vec2, Vec3 } from "cc";
+import { Color, instantiate, Node, Size } from "cc";
 import { getText } from "../../../configs/texts";
-import { toAreaPoint, worldMapLayout } from "../../../configs/worldMap";
+import { toAreaPoint, WORLD_MAP_DIALOG, WORLD_MAP_ROUTE, WORLD_MAP_HIGH_LEVEL, MAP_NAME_SUFFIXES } from "../../../configs/worldMap";
 import { dashSegments, edgeControlPoint, sampleQuadratic } from "../../utils/layout/worldMapCurve";
 import { mapLabelOf, mapLevelLocked, maps, worldMapEdges, worldMapNodes } from "../../../configs/game-config";
 import StorageManager from "../../core/StorageManager";
 import { judgeLevelOf } from "../../core/level-gate";
 import { T } from "../../../configs/tokens";
-import { bindPointerAction } from "../../utils/input/Pointer";
-import UiHelper from "../../helpers/UiHelper";
 import BaseDialog from "./dialog-kit";
-import WorldMapBody from "./WorldMapBody";
+import WorldMapBody, { WorldMapNodeData } from "./WorldMapBody";
 import { hideStaticPreview } from "../../utils/node/NodeTree";
 
 export default class WorldMapDialog extends BaseDialog {
@@ -53,9 +51,10 @@ export default class WorldMapDialog extends BaseDialog {
   open() {
     this.openFrame(
       {
-        name: worldMapLayout.name,
-        title: worldMapLayout.title,
-        size: worldMapLayout.size,
+        name: WORLD_MAP_DIALOG.name,
+        title: WORLD_MAP_DIALOG.title,
+        // 宿主容器尺寸（dialog-kit 旧路径接口要求，非视觉像素）；标题外观已在 prefab 内烘死
+        size: new Size(WORLD_MAP_DIALOG.width, WORLD_MAP_DIALOG.height),
       },
       (dialog) => this.mount(dialog),
     );
@@ -104,7 +103,7 @@ export default class WorldMapDialog extends BaseDialog {
     this.bodyView = view;
     hideStaticPreview(mapArea);
     this.paintRoute();
-    this.paintNodes(mapArea);
+    this.paintNodes();
     this.showHereCurrent();
   }
 
@@ -112,8 +111,7 @@ export default class WorldMapDialog extends BaseDialog {
    *  #1495：`curve` 非 0 时走二次贝塞尔（控制点 = 中点 + 法线 × curve，公式在 worldMapCurve），
    *  虚线沿曲线按弧长切段（以前按两点直线距离切，曲线上会跨过弧顶）。 */
   private paintRoute() {
-    const { dash, gap } = worldMapLayout.route;
-    const { sampleStep } = worldMapLayout.curve;
+    const { dash, gap, sampleStep } = WORLD_MAP_ROUTE;
     // 连线层是 prefab 常驻节点（#worldmap-static）：线色/线宽烘在 prefab 的 Graphics 上，
     // 这里只按快照画几何，绝不写 strokeColor / lineWidth。
     const g = this.bodyView!.routeGraphics;
@@ -151,77 +149,36 @@ export default class WorldMapDialog extends BaseDialog {
     }
   }
 
-  /** 图节点（#1470）：快照 worldMapNodes —— 样式按 maps 的图类型派生：
-   *  安全图 = 主城金点 + 光环 + 大字名，野外骨白点（Boss 朱红），名字用快照 label */
-  private paintNodes(area: Node) {
-    const node = worldMapLayout.node;
+  /**
+   * 图节点（#1470 数据 / #2157 外观）：快照 worldMapNodes 决定「画哪些、画在哪、叫什么、几级」；
+   * 视觉分支（主城金点+光环 / 野外骨白 / Boss 高段朱红 / 锁定压暗）由 bodyView.renderNode
+   * 按 prefab 模板切 active —— 本方法只组装后端数据，不写任何颜色 / 字号 / 半径 / 静态偏移。
+   */
+  private paintNodes() {
     const roleLevel = WorldMapDialog.openedRoleLevel();
     for (const entry of worldMapNodes) {
       const info = maps.get(entry.mapId);
       const mapType = info?.type ?? "";
-      // 主城样式 = 安全图（type "0"，#1177 起类型码的字面量口径）；Boss（"2"）走高段朱红
-      const isAnchor = mapType === "0";
-      const isBoss = mapType === "2";
-      // 快照画布坐标（原点左上、y 轴向上）→ 弹窗画域（平移半格，不翻转 —— toAreaPoint）
-      const local = toAreaPoint(entry.x, entry.y);
-      const x = local.x;
-      const y = local.y;
+      // 主城 = 安全图（type "0"）；Boss（"2"）或等级达标 → 高段（阈值是业务数据，来自快照 level）
+      const isCity = mapType === "0";
+      const isHigh = mapType === "2" || (info?.level ?? 0) >= WORLD_MAP_HIGH_LEVEL;
       const level = info?.level ?? 0;
       const locked = mapLevelLocked(level, roleLevel);
 
-      // 主城光环（低透明大圆，独立节点画在最底层之上）
-      if (isAnchor) {
-        const glow = new Node(`${entry.mapId}_glow`);
-        glow.addComponent(UITransform);
-        const gg = glow.addComponent(Graphics);
-        gg.circle(x, y, node.glowRadius);
-        gg.fillColor = node.glowColor;
-        gg.fill();
-        area.addChild(glow);
-      }
+      // 名字 = 快照 label 剥掉类型后缀（后缀清单是纯数据，label 真相在快照）
+      let name = mapLabelOf(entry.mapId);
+      for (const suffix of MAP_NAME_SUFFIXES) name = name.split(suffix).join("");
 
-      // 节点本体
-      const dot = new Node(`${entry.mapId}_dot`);
-      dot.addComponent(UITransform).setContentSize(new Size(node.glowRadius * 2, node.glowRadius * 2));
-      dot.setPosition(new Vec3(x, y, 0));
-      const g = dot.addComponent(Graphics);
-      if (isAnchor) {
-        g.circle(0, 0, node.cityRadius);
-        g.fillColor = node.cityDotColor;
-        g.fill();
-        g.strokeColor = node.cityStroke;
-        g.lineWidth = 1.4;
-        g.stroke();
-      } else {
-        g.circle(0, 0, node.fieldRadius);
-        g.fillColor = locked ? node.fieldLowColor : isBoss || level >= node.highLevel ? node.fieldHighColor : node.fieldColor;
-        g.fill();
-      }
-      area.addChild(dot);
-
-      // 名字（主城大字在点上方 + 等级行在点下方；野外小字在点下方；锁定态压暗）
-      // 节点大字 = 快照 label 剥掉类型后缀（后缀清单在配置，label 真相在快照）
-      let title = mapLabelOf(entry.mapId);
-      for (const suffix of worldMapLayout.texts.stripSuffixes) title = title.split(suffix).join("");
-      if (isAnchor) {
-        area.addChild(UiHelper.createLabel(`${entry.mapId}_name`, title, locked ? T.text[4] : node.cityColor,
-          node.cityFontSize, new Vec2(x, y + node.cityRadius + 14), node.cityLabelSize));
-        // 等级行只有 `Lv.N`（#1503）：原先还拼了「主城 / 中立区」的类型后缀，那是配置里写死的词、
-        // 不是数据 —— 用户看图时既对不上自己的地图名，也分不清它从哪来，直接不要。
-        area.addChild(UiHelper.createLabel(`${entry.mapId}_lv`, `Lv.${level}`,
-          node.cityLvColor, node.cityLvFontSize, new Vec2(x, y - node.cityRadius - 6), node.cityLvLabelSize));
-      } else {
-        area.addChild(UiHelper.createLabel(`${entry.mapId}_name`, title, locked ? T.text[4] : node.nameColor,
-          node.nameFontSize, new Vec2(x, y - node.fieldRadius - 7), node.nameLabelSize));
-      }
-
-      // 点击热区（盖住圆 + 名字；主城用大热区）
-      const hit = new Node(`${entry.mapId}_hit`);
-      const hot = isAnchor ? node.glowRadius * 2 : 26;
-      hit.addComponent(UITransform).setContentSize(new Size(hot, isAnchor ? hot : 20));
-      hit.setPosition(new Vec3(x, y + (isAnchor ? 0 : -4), 0));
-      area.addChild(hit);
-      bindPointerAction(hit, () => this.selectNode(entry.mapId), this);
+      const data: WorldMapNodeData = {
+        // 快照画布坐标（原点左上、y 向上）→ 弹窗画域（平移半格，不翻转 —— toAreaPoint）
+        point: toAreaPoint(entry.x, entry.y),
+        name,
+        level,
+        kind: isCity ? "city" : isHigh ? "high" : "field",
+        locked,
+        onClick: () => this.selectNode(entry.mapId),
+      };
+      this.bodyView!.renderNode(data);
     }
   }
 
