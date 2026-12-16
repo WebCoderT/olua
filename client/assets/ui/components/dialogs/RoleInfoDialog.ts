@@ -5,9 +5,7 @@ import { EQUIPMENT_TYPE } from "../../../types/good";
 import RoleInShowView from "../panel/RoleInShowView";
 import { refreshInAlign } from "../../utils/net/ConfigLoader";
 import { roleInfoDialogLayout } from "../../../configs/character";
-import { getText } from "../../../configs/texts";
 import BaseDialog from "./dialog-kit";
-import LayerManager from "../../core/LayerManager";
 import RoleInfoBody from "./RoleInfoBody";
 import { hideStaticPreview } from "../../utils/node/NodeTree";
 
