@@ -71,7 +71,7 @@ import { audioPathProblem } from "../../common/constants/audio";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
 import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
-import { LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
+import { LOTTERY_ENABLED_POOL_MAX, LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
 import {
   CARD_STAR_MIN, CARD_STAR_MAX, CARD_MATERIAL_COUNT_MAX, CARD_ATTR_KEYS, CARD_DEFAULT_ATTR,
   CARD_DEFAULT_STAR_VALUE, CARD_ATTR_VALUE_MIN, CARD_ATTR_VALUE_MAX,
@@ -188,6 +188,7 @@ import {
   CreateLotteryPoolDto,
   LotteryPoolDto,
   LotteryPoolDetailDto,
+  LotteryPoolPageDto,
   LotteryPoolQueryDto,
   LotteryItemDto,
   RemoveLotteryPoolResultDto,
@@ -3899,7 +3900,7 @@ export class GameConfigService {
 
   //#region 抽奖奖池（#1818）
 
-  listLotteryPools(query: LotteryPoolQueryDto): PageResult<LotteryPoolDto> {
+  listLotteryPools(query: LotteryPoolQueryDto): LotteryPoolPageDto {
     const options: LotteryPoolListOptions = {
       page: query.page ?? 1,
       size: query.size ?? DEFAULT_PAGE_SIZE,
@@ -3915,6 +3916,8 @@ export class GameConfigService {
       total,
       page: options.page,
       size: options.size,
+      // 全库启用数（不受本页关键字筛选影响）——管理端据此显示「已启用 X / 5」（#2161）
+      enabledCount: this.lottery.countEnabled(),
     };
   }
 
@@ -3926,33 +3929,44 @@ export class GameConfigService {
   createLotteryPool(dto: CreateLotteryPoolDto): LotteryPoolDetailDto {
     const items = dto.items ?? [];
     this.assertLotteryItems(items);
-    const row: LotteryPoolRow = {
-      id: this.lottery.maxId(),
-      name: dto.name,
-      cost_bind_gold: dto.costBindGold,
-      daily_limit: dto.dailyLimit ?? 0,
-      enabled: dto.enabled === undefined ? 1 : dto.enabled ? 1 : 0,
-      // 缺省排最后：取现有最大序号 + 1（空表从 0 起），运营不用手填
-      sort_order: dto.sortOrder ?? this.maxLotterySortOrder(),
-      updated_at: Date.now(),
-    };
-    this.lottery.insert(row);
-    this.lottery.replaceItems(row.id, items);
-    return this.getLotteryPool(row.id);
+    const enabled = dto.enabled === undefined ? 1 : dto.enabled ? 1 : 0;
+    // 名额校验与落库同事务：并发建池时不会一起挤过上限（#2161）
+    const id = this.lottery.transaction(() => {
+      this.assertLotteryEnabledCapacity(enabled);
+      const row: LotteryPoolRow = {
+        id: this.lottery.maxId(),
+        name: dto.name,
+        cost_bind_gold: dto.costBindGold,
+        daily_limit: dto.dailyLimit ?? 0,
+        enabled,
+        // 缺省排最后：取现有最大序号 + 1（空表从 0 起），运营不用手填
+        sort_order: dto.sortOrder ?? this.maxLotterySortOrder(),
+        updated_at: Date.now(),
+      };
+      this.lottery.insert(row);
+      this.lottery.replaceItems(row.id, items);
+      return row.id;
+    });
+    return this.getLotteryPool(id);
   }
 
   updateLotteryPool(id: number, dto: UpdateLotteryPoolDto): LotteryPoolDetailDto {
-    const existing = this.requireLotteryPool(id);
-    const next: LotteryPoolRow = {
-      ...existing,
-      name: dto.name ?? existing.name,
-      cost_bind_gold: dto.costBindGold ?? existing.cost_bind_gold,
-      daily_limit: dto.dailyLimit ?? existing.daily_limit,
-      enabled: dto.enabled === undefined ? existing.enabled : dto.enabled ? 1 : 0,
-      sort_order: dto.sortOrder ?? existing.sort_order,
-      updated_at: Date.now(),
-    };
-    this.lottery.update(next);
+    this.lottery.transaction(() => {
+      const existing = this.requireLotteryPool(id);
+      const enabled = dto.enabled === undefined ? existing.enabled : dto.enabled ? 1 : 0;
+      // 只有「从停用改成启用」才占新名额；本就启用 / 改成停用都不该被拦（#2161）
+      if (enabled === 1 && existing.enabled !== 1) this.assertLotteryEnabledCapacity(enabled);
+      const row: LotteryPoolRow = {
+        ...existing,
+        name: dto.name ?? existing.name,
+        cost_bind_gold: dto.costBindGold ?? existing.cost_bind_gold,
+        daily_limit: dto.dailyLimit ?? existing.daily_limit,
+        enabled,
+        sort_order: dto.sortOrder ?? existing.sort_order,
+        updated_at: Date.now(),
+      };
+      this.lottery.update(row);
+    });
     return this.getLotteryPool(id);
   }
 
@@ -3976,6 +3990,24 @@ export class GameConfigService {
     const row = this.lottery.findByKey(id);
     if (!row) throw BizException.notFound(BizCode.LOTTERY_POOL_NOT_FOUND, `奖池 ${id} 不存在`);
     return row;
+  }
+
+  /**
+   * 启用池名额校验（#2161）：同时最多 `LOTTERY_ENABLED_POOL_MAX` 个启用池。
+   *
+   * 调用方只在「本次写入会新增一个启用池」时调它（新建勾启用 / 停用改启用）。
+   * 校验必须在 `lottery.transaction` 里、与落库同事务，否则并发能一起挤过上限。
+   * 超限抛 409 + `LOTTERY_ENABLED_POOL_LIMIT`；失败请求不写任何行。
+   */
+  private assertLotteryEnabledCapacity(enabled: number): void {
+    if (enabled !== 1) return;
+    const used = this.lottery.countEnabled();
+    if (used >= LOTTERY_ENABLED_POOL_MAX) {
+      throw BizException.conflict(
+        BizCode.LOTTERY_ENABLED_POOL_LIMIT,
+        `最多同时启用 ${LOTTERY_ENABLED_POOL_MAX} 个奖池（当前已启用 ${used} 个）；请先停用其它奖池`,
+      );
+    }
   }
 
   private lotteryPoolDetailOf(row: LotteryPoolRow): LotteryPoolDetailDto {

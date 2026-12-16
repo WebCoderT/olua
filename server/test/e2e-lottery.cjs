@@ -18,6 +18,8 @@
  * 七、**限抽 20047**：daily_limit 配了限抽且抽满 → 拒；不扣钱；改配置立刻生效（现读库）
  * 八、**背包满 20012 整单拒绝**：一格都放不下 → 不扣钱、revision 不动（存档一个字节不动）
  * 九、**停用 / 删池 → 20046**：玩家侧立刻不可见、不可抽
+ * 〇·五、**启用上限 5 个**（#2161）：建满 5 个启用池 → 第 6 个启用 409（50174）；停用池不占名额、
+ *     停用改启用满额也 409；满额改已启用池的其它字段不受影响；测完清回空库，不干扰后续组
  * 十、**装备基础件抽变体**（#1286 同口径）：配基础件，roll 出的必是合法变体 id（含 p0s0 光板）
  * 十一、**行为流水**：每次成功抽奖在 event_logs 里留下 source=lottery 的 GAIN 记录
  *
@@ -226,6 +228,93 @@ async function startApp() {
     const bagAfterFunding = await api("GET", `roles/${roleId}`, { token: playerToken });
     const bagBase = bagAfterFunding.data && bagAfterFunding.data.data && bagAfterFunding.data.data.bag;
     checkEqual(cellText(bagBase, 0, 0), "空", "红包已用掉（那一格空了，给抽奖留出空格）");
+
+    //#endregion
+
+    //#region 〇·五、启用上限 5 个（#2161）：空库起步，测完清回空库
+
+    group("〇·五、启用上限：满 5 个后第 6 个 409（50174）；停用池不占名额、改其它字段不受限");
+
+    // 连建 5 个启用池（默认是启用，空 items 即可 —— 名额只数 enabled，不数奖品）
+    const capPools = [];
+    for (let i = 1; i <= 5; i++) {
+      const built = await api("POST", "admin/lottery/pools", {
+        token: adminToken,
+        zoneId: ADMIN_ZONE,
+        body: { name: `上限池 ${i}`, costBindGold: 1 },
+      });
+      check(built.code === 0, `建第 ${i} 个启用池`, built.message);
+      capPools.push(built.data && built.data.id);
+    }
+    checkEqual(new Set(capPools).size, 5, "5 个池 id 各不相同");
+
+    // 第 6 个：默认启用 → 409 50174，且不落库（列表 total 仍是 5）
+    const overCap = await api("POST", "admin/lottery/pools", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { name: "第 6 个池", costBindGold: 1 },
+    });
+    checkEqual(overCap.status, 409, "满 5 个后再建启用池 → 409");
+    checkEqual(overCap.code, 50174, "码是 50174（启用奖池已达上限）");
+    checkEqual(overCap.data, null, "失败回执 data 恒 null");
+    const capList1 = await api("GET", "admin/lottery/pools?page=1&size=50", { token: adminToken, zoneId: ADMIN_ZONE });
+    checkEqual(capList1.data && capList1.data.total, 5, "被拒的请求没落库（仍是 5 个池）");
+    checkEqual(capList1.data && capList1.data.enabledCount, 5, "列表回执 enabledCount = 5（全库口径，非本页）");
+
+    // 停用池不占名额：显式 enabled:false 能建第 6 个
+    const sixth = await api("POST", "admin/lottery/pools", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { name: "备胎池", costBindGold: 1, enabled: false },
+    });
+    check(sixth.code === 0, "满额后建停用池（enabled:false）成功 —— 停用不占名额", sixth.message);
+    const sixthId = sixth.data && sixth.data.id;
+    checkEqual(sixth.data && sixth.data.enabled, false, "建出来是停用态");
+
+    // 停用 → 启用：满额也要拒
+    const turnOn = await api("PATCH", `admin/lottery/pools/${sixthId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { enabled: true },
+    });
+    checkEqual(turnOn.status, 409, "满额时把停用池改成启用 → 409");
+    checkEqual(turnOn.code, 50174, "码是 50174");
+    const sixthAfter = await api("GET", `admin/lottery/pools/${sixthId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    checkEqual(sixthAfter.data && sixthAfter.data.enabled, false, "被拒的改启用没落库（仍是停用）");
+
+    // 满额时改已启用池的其它字段：不受限
+    const renameAtCap = await api("PATCH", `admin/lottery/pools/${capPools[0]}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { name: "上限池 1（改过名）", costBindGold: 2 },
+    });
+    check(renameAtCap.code === 0, "满额时改已启用池的名称 / 消耗不受限", renameAtCap.message);
+    checkEqual(renameAtCap.data && renameAtCap.data.enabled, true, "改名不影响启用态");
+
+    // 腾一个名额：停用其中一个，再把备胎改启用 —— 成功
+    const freeOne = await api("PATCH", `admin/lottery/pools/${capPools[4]}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { enabled: false },
+    });
+    check(freeOne.code === 0, "停用第 5 个池腾出名额", freeOne.message);
+    const turnOnAfterFree = await api("PATCH", `admin/lottery/pools/${sixthId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { enabled: true },
+    });
+    check(turnOnAfterFree.code === 0, "腾出名额后备胎改启用成功", turnOnAfterFree.message);
+    const capList2 = await api("GET", "admin/lottery/pools?page=1&size=50", { token: adminToken, zoneId: ADMIN_ZONE });
+    checkEqual(capList2.data && capList2.data.enabledCount, 5, "腾挪后启用数回到 5");
+
+    // 清理：删掉这 6 个池，回到空库（后续组用干净库；id 不复用不影响断言）
+    for (const poolId of [...capPools, sixthId]) {
+      const removed = await api("DELETE", `admin/lottery/pools/${poolId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+      check(removed.code === 0, `清理上限测试池 ${poolId}`, removed.message);
+    }
+    const capList3 = await api("GET", "admin/lottery/pools?page=1&size=50", { token: adminToken, zoneId: ADMIN_ZONE });
+    checkEqual(capList3.data && capList3.data.total, 0, "清回空库，后续组不受影响");
+    checkEqual(capList3.data && capList3.data.enabledCount, 0, "空库启用数 = 0");
 
     //#endregion
 

@@ -6,13 +6,11 @@ import { ApiAudience } from "../../common/decorators/audience.decorator";
 import { ApiQueryModel } from "../../common/decorators/api-query-model.decorator";
 import { AuditTarget } from "../../common/decorators/audit-target.decorator";
 import { Permission } from "../../common/constants/permission";
-import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { LOTTERY_POOL_SORT, sortFieldNames } from "../../database/sort-specs";
 import { GameConfigService } from "./game-config.service";
 import {
   CreateLotteryPoolDto,
   LotteryPoolDetailDto,
-  LotteryPoolDto,
   LotteryPoolPageDto,
   LotteryPoolQueryDto,
   RemoveLotteryPoolResultDto,
@@ -45,7 +43,7 @@ export class AdminLotteryController {
   })
   @ApiQueryModel(LotteryPoolQueryDto)
   @ApiDataResponse(LotteryPoolPageDto, { description: "分页结果（list/total/page/size）" })
-  listPools(@Query() query: LotteryPoolQueryDto): PageResult<LotteryPoolDto> {
+  listPools(@Query() query: LotteryPoolQueryDto): LotteryPoolPageDto {
     return this.gameConfigService.listLotteryPools(query);
   }
 
@@ -71,6 +69,7 @@ export class AdminLotteryController {
     summary: "新建奖池",
     description:
       "- `id` 由服务端按 `max(id)+1` 分配、**删后不复用**（称号 #1727 同口径），入参里没有这个字段；\n" +
+      "- **同时最多启用 5 个奖池**（#2161）：勾 `enabled=true`（缺省即启用）时已满 → 409（`50174`）；停用池不占名额；\n" +
       "- `items` 可空 = 建一个还没配奖品的池（玩家侧不下发空池）；\n" +
       "- 物品 `goodId` 必须是已有物品（物品总表口径；装备可配基础件，抽奖结算时按掉落权重抽变体），重复 → 409（`50166`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
@@ -88,6 +87,7 @@ export class AdminLotteryController {
     description:
       "**部分更新**：只改请求体里出现的字段。消耗 / 限抽改完立刻生效（抽奖结算现读库）。\n\n" +
       "- **`id` 不可改**（路径参数就是主键）；\n" +
+      "- 只有「停用 → 启用」才占名额；同时最多 5 个启用池，满了改启用 → 409（`50174`）；本就启用 / 改成停用不受限（#2161）；\n" +
       "- 物品清单不在这里改 —— 走 `PUT /admin/lottery/pools/:id/items` 整份替换；\n" +
       "- `id` 不存在 → 404（`50165`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],

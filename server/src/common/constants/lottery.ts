@@ -26,3 +26,11 @@ export const LOTTERY_ITEM_COUNT_MAX = 999;
 /** 一次请求允许的抽数（单抽 / 十连；十连逐次独立 roll、可重复） */
 export const LOTTERY_DRAW_COUNTS = [1, 10] as const;
 export type LotteryDrawCount = (typeof LOTTERY_DRAW_COUNTS)[number];
+
+/**
+ * 同时处于启用态的奖池数上限（#2161）
+ *
+ * 只约束 `enabled = 1` 的行；停用池不占名额，可随便建。校验在服务端
+ * create / update 两处（改停用池为启用也算占名额），管理端只是展示这个数。
+ */
+export const LOTTERY_ENABLED_POOL_MAX = 5;
