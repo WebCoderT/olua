@@ -68,7 +68,7 @@ CREATOR ?= CocosCreator
         server-verify gen-api image-manifest optimize-resources admin-dev \
         admin-build admin-typecheck admin-test admin-preview icons clean \
         split-redis split-proxy split-api split-core split-self split-map split-combat \
-        dev-redis dev-proxy dev-api dev-core dev-self dev-map dev-combat \
+        dev-split \
         verify-split verify-admin-split
 
 # ==============================================================================
@@ -190,22 +190,11 @@ dev: ## 同时启动服务端与管理端开发服务器（Ctrl-C 一起退出�
 
 dev-admin: admin-dev ## dev 的别名：只起管理端
 
-# 开发模式·单区拆分：每个服务一条命令，你在多个终端各跑一条，日志各看各的。
-# 与 make dev（单进程内嵌 3100）互补：这里验证拆分拓扑，用 ts-node 跑源码、改码即生效。
-dev-redis: ## 开发·Redis5 :6380（Streams 总线）
-	@cd server && $(NPM) run dev:redis
-dev-proxy: ## 开发·本地代理 :3100（三条 WS 分流到 push，取票回存档）
-	@cd server && $(NPM) run dev:proxy
-dev-api: ## 开发·存档 :3200（登录/取票）
-	@cd server && $(NPM) run dev:api
-dev-core: ## 开发·计算核心 :3101（SPLIT=true）
-	@cd server && $(NPM) run dev:core
-dev-self: ## 开发·推送 z1/self :3111
-	@cd server && $(NPM) run dev:self
-dev-map: ## 开发·推送 z1/map :3112
-	@cd server && $(NPM) run dev:map
-dev-combat: ## 开发·推送 z1/combat :3113
-	@cd server && $(NPM) run dev:combat
+# 开发模式·单区拆分（一条命令起全部）：Redis + 代理 + 存档 + 核心 + 3 push，
+# 用 ts-node 跑源码、改码即生效；日志按进程带前缀汇总，Ctrl+C 全停。
+# 与 make dev（单进程内嵌 3100）互补：这里验证拆分拓扑。
+dev-split: ## 开发·单区拆分一键（7 进程，日志带前缀；Ctrl-C 全停）
+	@cd server && $(NPM) run dev:split
 
 # ==============================================================================
 #  客户端（client/）
@@ -309,9 +298,9 @@ server-start: ## 跑服务端已构建产物（需先 make server-build）
 # ------------------------------------------------------------------------------
 #  拆分拓扑本地运行（单区：Redis + 代理 + 存档 + 计算核心 + 3 push）
 #
-#  两套命令各对应 7 个服务，每个终端跑一条、日志各看各的（都由 make 调 npm，跨平台）：
-#    make dev-*    （开发）ts-node 跑源码，改码即时生效 —— 见上面的 dev-redis/dev-proxy/...
-#    make split-*  （测试）跑编译产物（自动 server-build），模拟线上 docker 部署 —— 见下
+#  两套命令各起同一组 7 个服务（都由 make 调 npm，跨平台）：
+#    make dev-split（开发）一条起全部，ts-node 跑源码、改码即时生效
+#    make split-*  （测试）逐个起、跑编译产物（自动 server-build），模拟线上 docker 部署
 #  两者端口一致：redis 6380 / proxy 3100 / api 3200 / core 3101 / self 3111 / map 3112 / combat 3113
 # ------------------------------------------------------------------------------
 
