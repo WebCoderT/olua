@@ -113,53 +113,26 @@ export class DropConfigService {
   }
 
   /**
-   * 整份替换一只怪的掉落配置（三选一）：
-   * tableId 非空 → 引用具名表（picks 可覆盖件数，entries 必须不传）；
-   * tableId 为 null 且 entries 非空 → 内联条目池（picks 必填）；
-   * tableId 为 null 且 entries 为 null → 清空（走兜底表）。
+   * 整份替换一只怪的掉落引用：只认 `tableId`。
    *
-   * 怪物没有掉落行时**插入**（`upsert`，#1551）—— 新建的怪第一次保存走的就是这条路径，
-   * 「一一对应」由这次写入建立，存量库不需要 backfill。
+   * 旧配置里的怪物级 picks / entries / bind_drops 都不再是有效覆盖：保存一次就清掉，
+   * 读取与结算也一律忽略它们 —— 「怎么掉」只在掉落表里配。
    */
   updateMonsterDrop(monsterKey: string, dto: UpdateMonsterDropDto): MonsterDropDto {
     const existing = this.monsterDropOf(monsterKey);
-
-    const tableId = dto.tableId === undefined ? null : dto.tableId;
-    const hasEntries = dto.entries !== undefined && dto.entries !== null;
-    if (tableId !== null && tableId !== undefined && hasEntries) {
-      throw new BizException(BizCode.PARAM_INVALID, "tableId 与 entries 只能二选一：引用具名表时不要传 entries");
-    }
-
-    let source: MonsterDropRow["source"];
-    let picksJson: string | null = null;
-    let entriesJson: string | null = null;
-
-    if (tableId !== null && tableId !== undefined) {
-      const table = this.dropTablesRepo.findByKey(tableId);
-      if (!table) throw BizException.notFound(BizCode.DROP_TABLE_NOT_FOUND, `掉落表 ${tableId} 不存在`);
-      source = "table";
-      if (dto.picks !== undefined) picksJson = JSON.stringify(this.assertPicks(dto.picks, "抽取次数"));
-    } else if (hasEntries) {
-      const picks = this.assertPicks(dto.picks, "内联条目的抽取次数");
-      source = "entries";
-      picksJson = JSON.stringify(picks);
-      entriesJson = JSON.stringify(this.assertEntries(dto.entries!));
-    } else {
-      if (dto.picks !== undefined) {
-        throw new BizException(BizCode.PARAM_INVALID, "清空掉落配置时不带抽取次数（picks 只在引用具名表或内联条目时有意义）");
+    const tableId = dto.tableId ?? null;
+    if (tableId) {
+      if (!this.dropTablesRepo.findByKey(tableId)) {
+        throw BizException.notFound(BizCode.DROP_TABLE_NOT_FOUND, `掉落表 ${tableId} 不存在`);
       }
-      source = "none";
     }
-
     const next: MonsterDropRow = {
       monster_key: existing.monster_key,
-      source,
-      table_id: source === "table" ? (tableId as string) : null,
-      picks: picksJson,
-      entries: entriesJson,
-      // 掉落强制绑定（#789）：这个开关**与「怎么掉」无关**，所以三态切换时不影响它；
-      // 缺省保持原值（老管理端页面不传这个字段，不该把它悄悄关掉）
-      bind_drops: dto.bindDrops === undefined ? existing.bind_drops : dto.bindDrops ? 1 : 0,
+      source: tableId ? "table" : "none",
+      table_id: tableId,
+      picks: null,
+      entries: null,
+      bind_drops: 0,
       updated_at: Date.now(),
     };
     this.monsterDropsRepo.upsert(next);
@@ -201,12 +174,12 @@ export class DropConfigService {
    * 抽取次数校验：数字（≥1 整数）或 [min, max]（1 ≤ min ≤ max 整数）
    * DTO 里是 unknown（联合类型声明式校验很拧巴），在这里统一判。
    */
-  private assertPicks(picks: unknown, label: string): number | [number, number] {
+  private assertPicks(picks: unknown, label: string): [number, number] {
     if (typeof picks === "number") {
       if (!Number.isInteger(picks) || picks < 1) {
         throw new BizException(BizCode.PARAM_INVALID, `${label}必须是 ≥1 的整数（或 [最小, 最大] 区间）`);
       }
-      return picks;
+      return [picks, picks];
     }
     if (Array.isArray(picks) && picks.length === 2) {
       const [min, max] = picks;
@@ -223,7 +196,7 @@ export class DropConfigService {
    * 五张表之一，`itemExists` 统一认），count 区间 0 ≤ min ≤ max。weight / chance 的单字段
    * 范围已由 DTO 挡过。
    */
-  private assertEntries(entries: Array<{ kind?: "item" | "card"; goodId: string; weight?: number; chance?: number; count?: number[] }>): Array<{ kind: "item" | "card"; goodId: string; weight: number; chance: number; count: [number, number] }> {
+  private assertEntries(entries: Array<{ kind?: "item" | "card"; goodId: string; weight?: number }>): Array<{ kind: "item" | "card"; goodId: string; weight: number }> {
     if (!Array.isArray(entries) || entries.length === 0) {
       throw new BizException(BizCode.PARAM_INVALID, "条目池不能为空（掉不出东西的表不如不建）");
     }
@@ -237,19 +210,11 @@ export class DropConfigService {
       } else if (!itemExists(entry.goodId)) {
         throw new BizException(BizCode.PARAM_INVALID, `${where} 的物品 ${entry.goodId} 不在物品总表里`);
       }
-      if (entry.count !== undefined) {
-        const [min, max] = entry.count;
-        if (min > max) {
-          throw new BizException(BizCode.PARAM_INVALID, `${where} 的数量下限不能大于上限`);
-        }
+      const weight = entry.weight ?? 1;
+      if (!Number.isFinite(weight) || weight < 0) {
+        throw new BizException(BizCode.PARAM_INVALID, `${where} 的权重必须是非负数字`);
       }
-      return {
-        kind,
-        goodId: entry.goodId,
-        weight: entry.weight ?? 1,
-        chance: entry.chance ?? 1,
-        count: entry.count ? [entry.count[0], entry.count[1]] : [1, 1],
-      };
+      return { kind, goodId: entry.goodId, weight };
     });
   }
 

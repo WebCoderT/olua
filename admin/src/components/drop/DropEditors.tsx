@@ -22,7 +22,7 @@ import { Button, Field, Input, Select } from "../ui";
  * 列头与每一行共用同一串类名 —— 两处各写一份 `grid-cols-[…]`，改宽度时必定漏一处，
  * 列头就会和下面的输入框错半格。
  */
-const ENTRY_GRID = "grid grid-cols-[1.75rem_minmax(0,1fr)_4.5rem_5.5rem_7.5rem_1.75rem] items-center gap-2";
+const ENTRY_GRID = "grid grid-cols-[1.75rem_minmax(0,1fr)_5rem_1.75rem] items-center gap-2";
 
 /** 来源中文名（语义标注：引用具名表 / 内联条目 / 未配置走兜底） */
 export const DROP_SOURCE_LABELS: Record<string, string> = { table: "具名表", entries: "内联", none: "兜底" };
@@ -62,53 +62,37 @@ export function picksText(picks: unknown): string {
  * 概率那一格是**百分比**（`chancePct`，0~100），不是服务端存的 0~1 —— 后台是给运营看的，
  * 「5%」比「0.05」少一次心算；落库时除以 100（见 `entriesFrom`）。
  */
-export type EntryDraft = { kind: "item" | "card"; goodId: string; weight: string; chancePct: string; countMin: string; countMax: string };
-
-/** 概率 0~1 → 百分比输入值（去掉尾随零：`1 → 100`、`0.5 → 50`、`0.0333 → 3.33`） */
-function pctOfChance(chance: number): string {
-  const pct = Math.round(chance * 1_000_000) / 10_000;
-  return Number.isFinite(pct) ? String(pct) : "100";
-}
+export type EntryDraft = { kind: "item" | "card"; goodId: string; weight: string };
 
 export function entriesOf(entries: DropEntry[] | null): EntryDraft[] {
   return (entries ?? []).map((entry) => ({
     kind: entry.kind ?? "item",
     goodId: entry.goodId,
     weight: String(entry.weight ?? 1),
-    chancePct: pctOfChance(entry.chance ?? 1),
-    countMin: String(entry.count?.[0] ?? 1),
-    countMax: String(entry.count?.[1] ?? 1),
   }));
 }
 
 export function entriesFrom(drafts: EntryDraft[]): DropEntry[] {
-  return drafts.map((draft) => {
-    // 概率留空 = 必掉（服务端 `chance ?? 1` 的同一口径）；写 0 才是「永不掉落」
-    const pct = Number(draft.chancePct);
-    return {
-      kind: draft.kind,
-      goodId: draft.goodId.trim(),
-      weight: Number(draft.weight) || 0,
-      chance: Number.isFinite(pct) && draft.chancePct.trim() !== "" ? pct / 100 : 1,
-      count: [Number(draft.countMin) || 1, Number(draft.countMax) || 1],
-    };
-  });
+  return drafts.map((draft) => ({
+    kind: draft.kind,
+    goodId: draft.goodId.trim(),
+    weight: Number(draft.weight) || 0,
+  }));
 }
 
-/** 空行（新建条目 / 内联模式初值） */
+/** 空行（新建条目） */
 export function emptyEntryDraft(): EntryDraft {
-  return { kind: "item", goodId: "", weight: "1", chancePct: "100", countMin: "1", countMax: "1" };
+  return { kind: "item", goodId: "", weight: "1" };
 }
 
-/** 条目草稿的即时校验（显示层拦截；权威在服务端：goodId 存在性 / count min ≤ max） */
+/** 条目草稿的即时校验（显示层拦截；权威在服务端：goodId 存在性 / 权重非负） */
 export function entryErrors(drafts: EntryDraft[]): string[] {
   const errors: string[] = [];
   drafts.forEach((draft, index) => {
     const where = `条目 ${index + 1}`;
     if (!draft.goodId.trim()) errors.push(`${where} 还没挑${draft.kind === "card" ? "卡片" : "物品"}`);
-    const pct = Number(draft.chancePct);
-    if (!Number.isFinite(pct) || pct < 0 || pct > 100) errors.push(`${where} 的概率要在 0~100 之间`);
-    if (Number(draft.countMin) > Number(draft.countMax)) errors.push(`${where} 的数量下限大于上限`);
+    const weight = Number(draft.weight);
+    if (!Number.isFinite(weight) || weight < 0) errors.push(`${where} 的权重要是非负数`);
   });
   return errors;
 }
@@ -230,12 +214,6 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
           <span className="text-center" title="抽到哪一条的相对占比（同一池内归一化；0 = 永不抽到）">
             权重
           </span>
-          <span className="text-center" title="抽中之后实际掉出来的几率，按百分比填">
-            概率
-          </span>
-          <span className="text-center" title="掉出来的件数区间（相等即固定）">
-            数量
-          </span>
           <span aria-hidden="true" />
         </div>
 
@@ -293,40 +271,6 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
                     value={draft.weight}
                     onChange={(event) => update(index, { weight: event.target.value })}
                   />
-                  {/* `%` 放在输入框外面：塞进框里要 `pr-*`，而 `Input` 自带的 `px-2.5` 不保证被覆盖 */}
-                  <div className="flex items-center gap-1">
-                    <Input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step={0.1}
-                      className="text-center"
-                      aria-label={`条目 ${index + 1} 概率（百分比）`}
-                      title="抽中之后实际掉出来的几率"
-                      value={draft.chancePct}
-                      onChange={(event) => update(index, { chancePct: event.target.value })}
-                    />
-                    <span className="shrink-0 text-[10px] text-ink-5">%</span>
-                  </div>
-                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
-                    <Input
-                      type="number"
-                      min={0}
-                      className="text-center"
-                      aria-label={`条目 ${index + 1} 数量下限`}
-                      value={draft.countMin}
-                      onChange={(event) => update(index, { countMin: event.target.value })}
-                    />
-                    <span className="text-[10px] text-ink-6">~</span>
-                    <Input
-                      type="number"
-                      min={0}
-                      className="text-center"
-                      aria-label={`条目 ${index + 1} 数量上限`}
-                      value={draft.countMax}
-                      onChange={(event) => update(index, { countMax: event.target.value })}
-                    />
-                  </div>
                   {/*
                     删除用原生按钮而不是 `Button`：这一格只有 1.75rem 宽，`Button` 自带的
                     `px-3` 会把 28px 撑成 40px，栅格右边的列就错位了（类名覆盖在 Tailwind 里
@@ -350,7 +294,7 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
       </div>
 
       <p className="mt-1.5 text-[11px] text-ink-5">
-        抽取顺序：按权重决定抽到哪一条 → 过概率 → 取件数；权重为 0 的条目永远不会被抽到。
+        抽取顺序：按权重决定抽到哪一条，抽中即掉 1 个；权重为 0 的条目永远不会被抽到。
       </p>
 
       {bulkOpen ? (
@@ -358,7 +302,7 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
           open
           multiple
           title="批量添加掉落物品"
-          hint="勾选若干项后点「加入」—— 每条按权重 1 / 概率 100% / 数量 1~1 追加，之后逐行改数值即可。"
+          hint="勾选若干项后点「加入」—— 每条按权重 1 追加，之后逐行改权重即可。"
           options={itemOptions}
           emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（管理端导入配置快照）"
           onSelectMany={addMany}
@@ -399,16 +343,15 @@ export function EntriesPreview({ entries, max = 12 }: { entries: DropEntry[]; ma
     <div className="flex flex-wrap items-center gap-1.5">
       {shown.map((entry, index) => {
         const label = entityLabel("item", entry.goodId) || entry.goodId;
-        const [low, high] = entry.count ?? [1, 1];
         return (
           <span
             key={`${entry.goodId}-${index}`}
-            title={`${label}（${entry.goodId}）· 权重 ${entry.weight} · 概率 ${pctOfChance(entry.chance ?? 1)}%`}
+            title={`${label}（${entry.goodId}）· 权重 ${entry.weight}`}
             className="flex items-center gap-1 rounded-lg border border-line bg-surface-2/60 py-0.5 pl-0.5 pr-1.5"
           >
             <EntityImage image={entityImage("item", entry.goodId)} alt={label} size={20} />
             <span className="max-w-[120px] truncate text-[11px] text-ink-3">{label}</span>
-            <span className="font-mono text-[10px] text-ink-5">×{low === high ? low : `${low}~${high}`}</span>
+            <span className="font-mono text-[10px] text-ink-5">w{entry.weight}</span>
           </span>
         );
       })}
@@ -429,11 +372,8 @@ export function EntriesPreview({ entries, max = 12 }: { entries: DropEntry[]; ma
  */
 export function dropSummaryText(drop: MonsterDropSummary | null, tablesById: Map<string, DropTable>): string {
   if (!drop || drop.source === "none") return "default";
-  if (drop.source === "table") {
-    const table = drop.tableId ? tablesById.get(drop.tableId) : undefined;
-    const picks = picksText(drop.picks) || picksText(table?.picks);
-    const count = table ? `${table.entries.length} 条` : "表缺失";
-    return `${drop.tableId ?? "（未选表）"}${picks ? ` · ${picks} 件` : ""} · ${count}`;
-  }
-  return `${drop.entryCount} 条${drop.picks === null ? "" : ` · 抽 ${picksText(drop.picks)}`}`;
+  const table = drop.tableId ? tablesById.get(drop.tableId) : undefined;
+  const picks = picksText(table?.picks);
+  const count = table ? `${table.entries.length} 条` : "表缺失";
+  return `${drop.tableId ?? "（未选表）"}${picks ? ` · ${picks} 件` : ""} · ${count}`;
 }

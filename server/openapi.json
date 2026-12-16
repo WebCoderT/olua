@@ -30200,44 +30200,19 @@
           },
           "source": {
             "type": "string",
-            "description": "条目来源：`entries`（这只怪内联）/ `table`（引用具名表）",
+            "description": "条目来源：引用具名表",
             "enum": [
-              "entries",
               "table"
             ]
           },
           "tableId": {
             "type": "string",
-            "description": "引用的具名表 id（`source=entries` 时为 null）",
+            "description": "引用的具名表 id",
             "nullable": true
           },
           "weight": {
             "type": "number",
             "description": "抽取权重（同一池内相对值，缺省 1）"
-          },
-          "chance": {
-            "type": "number",
-            "description": "掉落概率 0~1（抽中后再生效，缺省 1 = 必掉）"
-          },
-          "minCount": {
-            "type": "number",
-            "description": "件数下限（count 区间的第一位）"
-          },
-          "maxCount": {
-            "type": "number",
-            "description": "件数上限（count 区间的第二位）"
-          },
-          "bindDrops": {
-            "type": "boolean",
-            "description": "这只怪的掉落是否整体强制绑定（`monster_drops.bind_drops`）"
-          },
-          "bindOnDrop": {
-            "type": "boolean",
-            "description": "物品自身是否「掉出即绑定」（五张配置表的 `bind_on_drop`）"
-          },
-          "bound": {
-            "type": "boolean",
-            "description": "合成结论：两者取「或」—— 任一为真，掉出来就是绑定的（与掉落结算的判定同一口径）"
           }
         },
         "required": [
@@ -30247,13 +30222,7 @@
           "goodLabel",
           "source",
           "tableId",
-          "weight",
-          "chance",
-          "minCount",
-          "maxCount",
-          "bindDrops",
-          "bindOnDrop",
-          "bound"
+          "weight"
         ]
       },
       "MonsterDropIndexPageDto": {
@@ -37378,48 +37347,21 @@
         "properties": {
           "source": {
             "type": "string",
-            "description": "来源：table（引用具名表）/ entries（内联条目池）/ none（未配置走兜底）",
+            "description": "来源：table（引用具名表）/ none（未配置走兜底）",
             "enum": [
               "table",
-              "entries",
               "none"
             ]
           },
           "tableId": {
             "type": "string",
-            "description": "引用的具名表 id（source = table 时非空）",
+            "description": "引用的具名表 id（null = 走兜底）",
             "nullable": true
-          },
-          "picks": {
-            "description": "抽取次数（null = 用表自己的件数）",
-            "nullable": true,
-            "oneOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                }
-              }
-            ]
-          },
-          "entryCount": {
-            "type": "number",
-            "description": "内联条目数（source = entries 时有意义；引用具名表时条目数在 /admin/drop-tables）"
-          },
-          "bindDrops": {
-            "type": "boolean",
-            "description": "掉落整体强制绑定（#789）：true = 这只怪掉出来的东西一律绑定角色。与物品自身的「掉落强制绑定」是「或」的关系"
           }
         },
         "required": [
           "source",
-          "tableId",
-          "picks",
-          "entryCount",
-          "bindDrops"
+          "tableId"
         ]
       },
       "OutOffsetDto": {
@@ -39133,19 +39075,6 @@
             "type": "number",
             "description": "抽取权重（同一表内相对值，缺省 1）",
             "minimum": 0
-          },
-          "chance": {
-            "type": "number",
-            "description": "掉落概率 0~1（抽中后再判定，缺省 1 必掉）",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "count": {
-            "description": "数量区间 [最小, 最大]（缺省 [1,1]）",
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
           }
         },
         "required": [
@@ -39160,21 +39089,16 @@
             "description": "表 id（如 \"common\"）"
           },
           "picks": {
-            "description": "抽取次数：数字（固定件数）或 [最小, 最大]（件数区间）",
-            "oneOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                }
-              }
-            ]
+            "description": "抽取次数区间 [最小, 最大]",
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maxLength": 2,
+              "minLength": 2
+            }
           },
           "entries": {
-            "description": "条目池（全显式形状）",
+            "description": "条目池（kind / goodId / weight）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DropEntryDto"
@@ -39282,44 +39206,16 @@
           },
           "source": {
             "type": "string",
-            "description": "来源：table（引用具名表）/ entries（内联条目池）/ none（未配置走兜底）",
+            "description": "来源：table（引用具名表）/ none（未配置走兜底）",
             "enum": [
               "table",
-              "entries",
               "none"
             ]
           },
           "tableId": {
             "type": "string",
-            "description": "引用的具名表 id（source = table 时非空）",
+            "description": "引用的具名表 id（null = 走兜底）",
             "nullable": true
-          },
-          "picks": {
-            "description": "抽取次数 JSON（内联时必填；表引用时可覆盖件数，null = 用表自己的）",
-            "nullable": true,
-            "oneOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                }
-              }
-            ]
-          },
-          "entries": {
-            "description": "内联条目池（source = entries 时非空）",
-            "nullable": true,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DropEntryDto"
-            }
-          },
-          "bindDrops": {
-            "type": "boolean",
-            "description": "掉落整体强制绑定（#789）：true = 这只怪掉出来的东西一律绑定角色。与物品自身的「掉落强制绑定」是「或」的关系；两个都不为真时按掉落参数里的概率掷一次"
           },
           "updatedAt": {
             "type": "number",
@@ -39330,9 +39226,6 @@
           "monsterKey",
           "source",
           "tableId",
-          "picks",
-          "entries",
-          "bindDrops",
           "updatedAt"
         ]
       },
@@ -39374,33 +39267,8 @@
         "properties": {
           "tableId": {
             "type": "string",
-            "description": "引用的具名表 id（null = 不引用具名表）",
+            "description": "引用的具名表 id（null = 不引用，走兜底表）",
             "nullable": true
-          },
-          "picks": {
-            "description": "抽取次数：数字（固定件数）或 [最小, 最大]（件数区间）",
-            "oneOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                }
-              }
-            ]
-          },
-          "entries": {
-            "description": "内联条目池（**整份替换**）",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DropEntryDto"
-            }
-          },
-          "bindDrops": {
-            "type": "boolean",
-            "description": "掉落整体强制绑定（#789；不传则不改）。与「引用表 / 内联条目 / 清空」三态互不影响"
           }
         }
       },

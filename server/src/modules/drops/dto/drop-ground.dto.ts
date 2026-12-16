@@ -275,37 +275,14 @@ export class MonsterDropIndexItemDto {
   @ApiProperty({ description: "物品显示名（按当前配置现查；查不到回落成 id）" })
   goodLabel: string;
 
-  @ApiProperty({
-    description: "条目来源：`entries`（这只怪内联）/ `table`（引用具名表）",
-    enum: ["entries", "table"],
-  })
-  source: string;
+  @ApiProperty({ description: "条目来源：引用具名表", enum: ["table"] })
+  source: "table";
 
-  @ApiProperty({ description: "引用的具名表 id（`source=entries` 时为 null）", type: "string", nullable: true })
+  @ApiProperty({ description: "引用的具名表 id", type: "string", nullable: true })
   tableId: string | null;
 
   @ApiProperty({ description: "抽取权重（同一池内相对值，缺省 1）" })
   weight: number;
-
-  @ApiProperty({ description: "掉落概率 0~1（抽中后再生效，缺省 1 = 必掉）" })
-  chance: number;
-
-  @ApiProperty({ description: "件数下限（count 区间的第一位）" })
-  minCount: number;
-
-  @ApiProperty({ description: "件数上限（count 区间的第二位）" })
-  maxCount: number;
-
-  @ApiProperty({ description: "这只怪的掉落是否整体强制绑定（`monster_drops.bind_drops`）" })
-  bindDrops: boolean;
-
-  @ApiProperty({ description: "物品自身是否「掉出即绑定」（五张配置表的 `bind_on_drop`）" })
-  bindOnDrop: boolean;
-
-  @ApiProperty({
-    description: "合成结论：两者取「或」—— 任一为真，掉出来就是绑定的（与掉落结算的判定同一口径）",
-  })
-  bound: boolean;
 }
 
 /** 怪物掉落反查的查询入参 */

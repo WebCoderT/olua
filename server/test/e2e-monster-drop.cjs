@@ -237,9 +237,15 @@ const ZERO_ATTRIBUTES = {
     const newTable = await call("POST", "/api/admin/drop-tables", {
       token,
       zoneId: ADMIN_ZONE,
-      body: { id: "common", picks: 1, entries: [{ goodId: "material_hide", weight: 1, chance: 1 }] },
+      body: { id: "common", picks: [1, 1], entries: [{ goodId: "material_hide", weight: 1 }] },
     });
     checkEqual(newTable.status, 201, "建一张具名表 common");
+    const newTable2 = await call("POST", "/api/admin/drop-tables", {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { id: "elite", picks: [2, 3], entries: [{ goodId: "material_hide", weight: 3 }] },
+    });
+    checkEqual(newTable2.status, 201, "建第二张具名表 elite（用于验证怪物层只切引用）");
 
     // 「已经创建好的表」必须能被列出来 —— 下拉的数据源就是它（用户报的那半截）
     const tableList = await call("GET", "/api/admin/drop-tables", { token, zoneId: ADMIN_ZONE });
@@ -258,8 +264,8 @@ const ZERO_ATTRIBUTES = {
     const zero = first.body?.data ?? {};
     checkEqual(zero.source, "none", "source = none（走兜底）");
     checkEqual(zero.tableId, null, "tableId 为 null");
-    checkEqual(zero.picks, null, "picks 为 null");
-    checkEqual(zero.entries, null, "entries 为 null");
+    checkEqual(zero.picks, undefined, "怪物层不再暴露 picks");
+    checkEqual(zero.entries, undefined, "怪物层不再暴露 entries");
     checkEqual(zero.updatedAt, 0, "updatedAt = 0（从未配置过，不是「刚改过」）");
 
     //#endregion
@@ -270,7 +276,7 @@ const ZERO_ATTRIBUTES = {
     const bindTable = await call("PATCH", `/api/admin/monster-drops/${encodeURIComponent(key)}`, {
       token,
       zoneId: ADMIN_ZONE,
-      body: { tableId: "common", bindDrops: false },
+      body: { tableId: "common" },
     });
     checkEqual(bindTable.status, 200, "PATCH 引用具名表 200");
     checkEqual(bindTable.body?.data?.source, "table", "返回 source = table");
@@ -281,23 +287,22 @@ const ZERO_ATTRIBUTES = {
     const readBack = await call("GET", `/api/admin/monster-drops/${encodeURIComponent(key)}`, { token, zoneId: ADMIN_ZONE });
     checkEqual(readBack.body?.data?.source, "table", "再读回填一致（source = table）");
     checkEqual(readBack.body?.data?.tableId, "common", "再读回填一致（tableId = common）");
-    checkEqual(readBack.body?.data?.picks, null, "picks 留空 = 用表自己的件数");
+    checkEqual(readBack.body?.data?.picks, undefined, "怪物层不再暴露覆盖件数（只读表自己的）");
 
     //#endregion
 
     //#region 三、后续保存 = 改写同一行（upsert 的 conflict 分支）
 
-    group("三、再保存：换内联条目池 → 仍是一行（conflict 分支）");
-    const bindInline = await call("PATCH", `/api/admin/monster-drops/${encodeURIComponent(key)}`, {
+    group("三、再保存：换引用表 → 仍是一行（conflict 分支）");
+    const switchTable = await call("PATCH", `/api/admin/monster-drops/${encodeURIComponent(key)}`, {
       token,
       zoneId: ADMIN_ZONE,
-      body: { tableId: null, picks: 2, entries: [{ goodId: "material_hide", weight: 3, chance: 0.5 }], bindDrops: false },
+      body: { tableId: "elite" },
     });
-    checkEqual(bindInline.status, 200, "PATCH 换内联 200");
-    checkEqual(bindInline.body?.data?.source, "entries", "返回 source = entries");
-    checkEqual(bindInline.body?.data?.tableId, null, "tableId 清空");
-    checkEqual(bindInline.body?.data?.picks, 2, "picks 为 2");
-    checkEqual((bindInline.body?.data?.entries ?? []).length, 1, "entries 一条");
+    checkEqual(switchTable.status, 200, "PATCH 换引用表 200");
+    checkEqual(switchTable.body?.data?.source, "table", "返回 source = table");
+    checkEqual(switchTable.body?.data?.tableId, "elite", "tableId 改成 elite");
+    checkEqual(switchTable.body?.data?.picks, undefined, "怪物层不返回覆盖件数");
     checkEqual(countDropRows(dbPath, key), 1, "行数仍是 1（改写而非新增）");
 
     //#endregion
@@ -308,7 +313,7 @@ const ZERO_ATTRIBUTES = {
     const cleared = await call("PATCH", `/api/admin/monster-drops/${encodeURIComponent(key)}`, {
       token,
       zoneId: ADMIN_ZONE,
-      body: { tableId: null, bindDrops: false },
+      body: { tableId: null },
     });
     checkEqual(cleared.status, 200, "PATCH 清空 200");
     checkEqual(cleared.body?.data?.source, "none", "返回 source = none");
@@ -338,13 +343,6 @@ const ZERO_ATTRIBUTES = {
     });
     checkEqual(ghostTable.status, 404, "引用不存在的表 → 404");
     checkEqual(ghostTable.body?.code, 50023, "错误码 50023（DROP_TABLE_NOT_FOUND）");
-
-    const both = await call("PATCH", `/api/admin/monster-drops/${encodeURIComponent(key)}`, {
-      token,
-      zoneId: ADMIN_ZONE,
-      body: { tableId: "common", entries: [{ goodId: "material_hide" }] },
-    });
-    checkEqual(both.status, 400, "表与条目同传 → 400（三选一）");
 
     //#endregion
 

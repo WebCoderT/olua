@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Min, ValidateNested } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { DropTableRow, MonsterDropRow } from "../../../database/rows";
 
@@ -39,21 +39,6 @@ export class DropEntryDto {
   @Min(0, { message: "weight 不能为负" })
   weight?: number;
 
-  @ApiPropertyOptional({ description: "掉落概率 0~1（抽中后再判定，缺省 1 必掉）", minimum: 0, maximum: 1 })
-  @IsOptional()
-  @IsNumber({}, { message: "chance 必须是数字" })
-  @Min(0, { message: "chance 不能小于 0" })
-  @Max(1, { message: "chance 不能大于 1" })
-  chance?: number;
-
-  @ApiPropertyOptional({ description: "数量区间 [最小, 最大]（缺省 [1,1]）", type: [Number] })
-  @IsOptional()
-  @IsArray({ message: "count 必须是数组" })
-  @ArrayMinSize(2, { message: "count 必须是 [最小, 最大] 两位" })
-  @ArrayMaxSize(2, { message: "count 必须是 [最小, 最大] 两位" })
-  @IsInt({ each: true, message: "count 里必须是整数" })
-  @Min(0, { each: true, message: "count 不能为负" })
-  count?: number[];
 }
 
 /** 掉落表内容（创建 / 更新共用的 body 形状；picks 结构校验在 service） */
@@ -98,10 +83,10 @@ export class DropTableDto {
   @ApiProperty({ description: "表 id（如 \"common\"）" })
   id: string;
 
-  @ApiProperty({ description: "抽取次数：数字（固定件数）或 [最小, 最大]（件数区间）", oneOf: [{ type: "number" }, { type: "array", items: { type: "number" } }] })
-  picks: number | [number, number];
+  @ApiProperty({ description: "抽取次数区间 [最小, 最大]", type: [Number], minLength: 2, maxLength: 2 })
+  picks: [number, number];
 
-  @ApiProperty({ description: "条目池（全显式形状）", type: [DropEntryDto] })
+  @ApiProperty({ description: "条目池（kind / goodId / weight）", type: [DropEntryDto] })
   entries: DropEntryDto[];
 
   @ApiProperty({ description: "最近更新时间（毫秒）" })
@@ -110,7 +95,8 @@ export class DropTableDto {
   static from(row: DropTableRow): DropTableDto {
     const dto = new DropTableDto();
     dto.id = row.id;
-    dto.picks = JSON.parse(row.picks);
+    const picks = JSON.parse(row.picks) as number | [number, number];
+    dto.picks = Array.isArray(picks) ? [picks[0], picks[1]] : [picks, picks];
     dto.entries = JSON.parse(row.entries);
     dto.updatedAt = row.updated_at;
     return dto;
@@ -140,30 +126,16 @@ export class MonsterDropQueryDto extends PageQueryDto {
   source?: string;
 }
 
-/** 管理端看到的一条每怪掉落配置 */
+/** 管理端看到的一条每怪掉落配置（怪物层只做引用） */
 export class MonsterDropDto {
   @ApiProperty({ description: "怪物 key（= monsters.id，与怪物配置页同一键）" })
   monsterKey: string;
 
-  @ApiProperty({ description: "来源：table（引用具名表）/ entries（内联条目池）/ none（未配置走兜底）", enum: [...MONSTER_DROP_SOURCES] })
-  source: string;
+  @ApiProperty({ description: "来源：table（引用具名表）/ none（未配置走兜底）", enum: ["table", "none"] })
+  source: "table" | "none";
 
-  @ApiProperty({ description: "引用的具名表 id（source = table 时非空）", nullable: true, type: String })
+  @ApiProperty({ description: "引用的具名表 id（null = 走兜底）", nullable: true, type: String })
   tableId: string | null;
-
-  @ApiProperty({ description: "抽取次数 JSON（内联时必填；表引用时可覆盖件数，null = 用表自己的）", nullable: true, oneOf: [{ type: "number" }, { type: "array", items: { type: "number" } }] })
-  picks: number | [number, number] | null;
-
-  @ApiProperty({ description: "内联条目池（source = entries 时非空）", nullable: true, type: [DropEntryDto] })
-  entries: DropEntryDto[] | null;
-
-  @ApiProperty({
-    description:
-      "掉落整体强制绑定（#789）：true = 这只怪掉出来的东西一律绑定角色。" +
-      "与物品自身的「掉落强制绑定」是「或」的关系；两个都不为真时按掉落参数里的概率掷一次",
-  })
-  @IsBoolean()
-  bindDrops: boolean;
 
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
@@ -171,11 +143,8 @@ export class MonsterDropDto {
   static from(row: MonsterDropRow): MonsterDropDto {
     const dto = new MonsterDropDto();
     dto.monsterKey = row.monster_key;
-    dto.source = row.source;
+    dto.source = row.table_id ? "table" : "none";
     dto.tableId = row.table_id;
-    dto.picks = row.picks === null ? null : JSON.parse(row.picks);
-    dto.entries = row.entries === null ? null : JSON.parse(row.entries);
-    dto.bindDrops = row.bind_drops === 1;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -195,29 +164,16 @@ export class MonsterDropPageDto extends PageMetaDto {
  * **玩家侧快照不带它** —— 掉落由服务端结算，客户端拿到也没有用（见 `AdminMonsterDto`）。
  */
 export class MonsterDropSummaryDto {
-  @ApiProperty({ description: "来源：table（引用具名表）/ entries（内联条目池）/ none（未配置走兜底）", enum: [...MONSTER_DROP_SOURCES] })
-  source: string;
+  @ApiProperty({ description: "来源：table（引用具名表）/ none（未配置走兜底）", enum: ["table", "none"] })
+  source: "table" | "none";
 
-  @ApiProperty({ description: "引用的具名表 id（source = table 时非空）", nullable: true, type: String })
+  @ApiProperty({ description: "引用的具名表 id（null = 走兜底）", nullable: true, type: String })
   tableId: string | null;
-
-  @ApiProperty({ description: "抽取次数（null = 用表自己的件数）", nullable: true, oneOf: [{ type: "number" }, { type: "array", items: { type: "number" } }] })
-  picks: number | [number, number] | null;
-
-  @ApiProperty({ description: "内联条目数（source = entries 时有意义；引用具名表时条目数在 /admin/drop-tables）" })
-  entryCount: number;
-
-  @ApiProperty({ description: "掉落整体强制绑定（#789）：true = 这只怪掉出来的东西一律绑定角色。与物品自身的「掉落强制绑定」是「或」的关系" })
-  @IsBoolean()
-  bindDrops: boolean;
 
   static from(row: MonsterDropRow): MonsterDropSummaryDto {
     const dto = new MonsterDropSummaryDto();
-    dto.source = row.source;
+    dto.source = row.table_id ? "table" : "none";
     dto.tableId = row.table_id;
-    dto.picks = row.picks === null ? null : JSON.parse(row.picks);
-    dto.entryCount = row.entries === null ? 0 : (JSON.parse(row.entries) as unknown[]).length;
-    dto.bindDrops = row.bind_drops === 1;
     return dto;
   }
 }
@@ -232,27 +188,8 @@ export class MonsterDropSummaryDto {
  * 怪物还没有掉落行时插入一行（新建的怪第一次保存走这条路径，#1551）。
  */
 export class UpdateMonsterDropDto {
-  @ApiPropertyOptional({ description: "引用的具名表 id（null = 不引用具名表）", nullable: true, type: String })
+  @ApiPropertyOptional({ description: "引用的具名表 id（null = 不引用，走兜底表）", nullable: true, type: String })
   @IsOptional()
   @IsString({ message: "tableId 必须是字符串" })
   tableId?: string | null;
-
-  @ApiPropertyOptional({ description: "抽取次数：数字（固定件数）或 [最小, 最大]（件数区间）", oneOf: [{ type: "number" }, { type: "array", items: { type: "number" } }] })
-  @IsOptional()
-  picks?: unknown;
-
-  @ApiPropertyOptional({ description: "内联条目池（**整份替换**）", type: [DropEntryDto] })
-  @IsOptional()
-  @IsArray({ message: "entries 必须是数组" })
-  @ArrayMaxSize(DROP_ENTRIES_MAX, { message: `条目数不能超过 ${DROP_ENTRIES_MAX}` })
-  @ValidateNested({ each: true })
-  @Type(() => DropEntryDto)
-  entries?: DropEntryDto[];
-
-  @ApiPropertyOptional({
-    description: "掉落整体强制绑定（#789；不传则不改）。与「引用表 / 内联条目 / 清空」三态互不影响",
-  })
-  @IsOptional()
-  @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
-  bindDrops?: boolean;
 }

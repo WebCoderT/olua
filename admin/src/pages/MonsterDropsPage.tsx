@@ -16,7 +16,7 @@ import { hasPermission } from "../store/session";
  * 编辑它的池子，这边从物品出发看它散落在哪些怪身上。所以本页**只读**，
  * 改配置一律去怪物页（点行会带着 `?drop=<monsterKey>` 跳过去，那边直接开这只怪的弹窗）。
  *
- * 两种配置写法都摊平：内联条目池（`source=entries`）与引用具名表（`source=table`）。
+ * 只摊平引用具名表（`source=table`）的条目；旧的内联条目已经退场。
  * 走兜底表（`source=none`）的怪**不产生行** —— 「走兜底」不是一个能跟别的条目比权重的条目。
  *
  * 反查是**配置**查询，不分区：配置全区共用一份。但管理端没有「无区」会话，
@@ -196,9 +196,6 @@ export function MonsterDropsPage() {
                     <th className={thClass}>物品</th>
                     <th className={thClass}>来源</th>
                     <th className={`${thClass} text-right`}>权重</th>
-                    <th className={`${thClass} text-right`}>概率</th>
-                    <th className={`${thClass} text-right`}>件数</th>
-                    <th className={thClass}>绑定</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -223,8 +220,7 @@ export function MonsterDropsPage() {
       </Card>
 
       <p className="text-xs text-ink-5">
-        名字按**当前**配置查（查不到回落成 id）；权重是同一池内的相对值，概率是「抽中这一条之后再生效」。
-        「绑定」= 这只怪强制绑定 **或** 这件物品掉出即绑定，与掉落结算的判定同一口径。
+        名字按**当前**配置查（查不到回落成 id）；权重是同一张掉落表内的相对值，抽中即掉 1 个。
       </p>
     </div>
   );
@@ -265,39 +261,13 @@ function IndexRow({
         </span>
       </td>
       <td className={tdClass}>
-        {row.source === "table" ? (
-          <span className="flex flex-col">
-            <Badge tone="gold">引用具名表</Badge>
-            <span className="mt-1 font-mono text-xs text-ink-5">{row.tableId}</span>
-          </span>
-        ) : (
-          <Badge tone="muted">内联条目</Badge>
-        )}
+        <span className="flex flex-col">
+          <Badge tone="gold">引用具名表</Badge>
+          <span className="mt-1 font-mono text-xs text-ink-5">{row.tableId}</span>
+        </span>
       </td>
       <td className={`${tdClass} legend-num text-right text-ink-3`}>{row.weight}</td>
-      <td className={`${tdClass} legend-num text-right`}>
-        {row.chance >= 1 ? <span className="text-jade">必掉</span> : <span className="text-ink-2">{Math.round(row.chance * 100)}%</span>}
-      </td>
-      <td className={`${tdClass} legend-num text-right text-ink-3`}>
-        {row.minCount === row.maxCount ? row.minCount : `${row.minCount}~${row.maxCount}`}
-      </td>
-      <td className={tdClass}>
-        {row.bound ? (
-          <span className="flex flex-col items-start gap-1">
-            <Badge tone="warn">绑定</Badge>
-            <span className="text-xs text-ink-5">{bindSourceText(row)}</span>
-          </span>
-        ) : (
-          <span className="text-ink-5">不绑</span>
-        )}
-      </td>
     </tr>
   );
 }
 
-/** 绑定是从哪来的：两个开关各自都会导致「掉出来就是绑定的」，分开说清楚才好排查 */
-function bindSourceText(row: MonsterDropIndexItem): string {
-  if (row.bindDrops && row.bindOnDrop) return "怪物绑定 + 物品绑定";
-  if (row.bindDrops) return "怪物掉落强制绑定";
-  return "物品掉出即绑定";
-}

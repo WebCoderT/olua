@@ -92,8 +92,6 @@ export class CombatSettlementService {
    */
   private readonly dropTablePicksCache = new Map<string, { raw: string; value: number | [number, number] }>();
   private readonly dropTableEntriesCache = new Map<string, { raw: string; value: DropEntryRow[] }>();
-  private readonly monsterPicksCache = new Map<string, { raw: string; value: number | [number, number] }>();
-  private readonly monsterEntriesCache = new Map<string, { raw: string; value: DropEntryRow[] }>();
   private readonly dropBindCache = new Map<string, { raw: string; value: Record<string, unknown> }>();
 
   /** 按「原始字符串相等」记忆化的 JSON.parse（见上方字段注释） */
@@ -1434,37 +1432,20 @@ export class CombatSettlementService {
     // 世界侧因此不会生成实体，客户端也不会收到 `dropSpawn`，表现上就是「地上什么都没有」
     if (!rules.allowDrop) return [];
     const row = this.monsterDrops.findByKey(monsterKey);
-    let table: { picks: number | [number, number]; entries: DropEntryRow[] } | null = null;
-    if (row && row.source === "table" && row.table_id) {
-      const referenced = this.dropTables.findByKey(row.table_id);
-      if (referenced) {
-        table = {
-          picks: row.picks
-            ? this.parseJsonCached(this.monsterPicksCache, row.monster_key, row.picks)
-            : this.parseJsonCached(this.dropTablePicksCache, referenced.id, referenced.picks),
+    // 怪物层只做引用：旧配置里的 overrides 一律忽略，直接读表自己的 picks / entries。
+    const tableId = row?.table_id || "default";
+    const referenced = this.dropTables.findByKey(tableId);
+    const table = referenced
+      ? {
+          picks: this.parseJsonCached(this.dropTablePicksCache, referenced.id, referenced.picks),
           entries: this.parseJsonCached(this.dropTableEntriesCache, referenced.id, referenced.entries),
-        };
-      }
-    } else if (row && row.source === "entries" && row.entries) {
-      table = {
-        picks: row.picks ? this.parseJsonCached(this.monsterPicksCache, row.monster_key, row.picks) : 1,
-        entries: this.parseJsonCached(this.monsterEntriesCache, row.monster_key, row.entries),
-      };
-    } else {
-      const fallback = this.dropTables.findByKey("default");
-      table = fallback
-        ? {
-            picks: this.parseJsonCached(this.dropTablePicksCache, fallback.id, fallback.picks),
-            entries: this.parseJsonCached(this.dropTableEntriesCache, fallback.id, fallback.entries),
-          }
-        : null;
-    }
+        }
+      : null;
     if (!table) return [];
-    const monsterBind = row?.bind_drops === 1;
     const bindChance = this.dropBindChance();
     const dropWeights = this.equipmentDropWeights();
     const result: Array<{ kind: "item" | "card"; goodId: string; count: number; bound: boolean }> = [];
-    for (const drop of rollDropTable(table, rules.dropRate)) {
+    for (const drop of rollDropTable(table)) {
       // 掉落表是管理端可改的数据：卡 / 物品都必须存在，旧粒度配置不允许静默落地。
       if (drop.kind === "card") {
         if (!this.gameConfig.monsterCardExists(drop.goodId)) {
@@ -1486,7 +1467,7 @@ export class CombatSettlementService {
       }
       result.push({
         ...drop,
-        bound: drop.kind === "card" ? false : (monsterBind || bindOnDropOf(drop.goodId) || Math.random() * 100 < bindChance),
+        bound: drop.kind === "card" ? false : (bindOnDropOf(drop.goodId) || Math.random() * 100 < bindChance),
       });
     }
     return result;
@@ -1831,8 +1812,6 @@ interface DropEntryRow {
   kind?: "item" | "card";
   goodId: string;
   weight?: number;
-  chance?: number;
-  count?: [number, number];
 }
 
 /** 在 [min, max] 区间随机取整数（含两端、自动纠正颠倒；与客户端 DropRoller.randomInt 同口径） */
@@ -1855,33 +1834,13 @@ export function scaleExp(base: number, rate: number): number {
 }
 
 /**
- * 掉落概率乘地图倍率（#812）：`min(1, chance × rate)`
- *
- * **乘在 `chance` 而不是 `picks` 上**（2026-11-15 拍板）：掉落表是「先定抽取次数 → 每次按权重
- * 抽一条 → 过 chance 闸」的模型，乘 `picks` 会让 `rate = 2` 变成「抽两次」= 掉落真的翻倍，
- * 与运营对「这张图掉率翻倍」的直觉一致但会把事件次数也翻倍（掉落流水、消耗品产出都翻倍）；
- * 乘 `chance` 只改「抽到的那条落不落地」，事件次数不变。
- *
- * 封顶 1：`rate = 3` 时 `chance = 1` 的条目仍然是必掉（不是概率 3.0）——
- * 这也是「不掉率」口径 `P' = min(1, P × rate)` 的等价写法。
- */
-export function scaleDropChance(chance: number, rate: number): number {
-  const base = Number.isFinite(chance) ? chance : 0;
-  const factor = Number.isFinite(rate) && rate > 0 ? rate : 0;
-  return Math.max(0, Math.min(1, base * factor));
-}
-
-/**
  * 结算一次掉落表（与客户端 utils/drop/DropRoller.rollDropTable 同一口径）：
  * 先定抽取次数（数字 = 固定，[min, max] = 区间随机），再按权重独立抽取该次数
- * （可重复命中同一条目），每次命中后过概率、数量取区间随机，同一物品合并数量。
- *
- * `dropRate` = 地图的掉率倍率（#812）：只作用在 `chance` 闸上，见 `scaleDropChance`。
- * **抽取次数不乘** —— 乘了就等于「同一只怪掉两次」，流水与产出都会翻倍。
+ * （可重复命中同一条目），命中即掉 1 个，同一条目重复命中合并数量。
+ * 稀有度只由 weight 表达：没有 chance、没有单条数量区间、没有地图掉率倍率。
  */
 function rollDropTable(
   table: { picks: number | [number, number]; entries: DropEntryRow[] },
-  dropRate = 1,
 ): Array<{ kind: "item" | "card"; goodId: string; count: number }> {
   const picks = Array.isArray(table.picks)
     ? Math.max(0, dropRandomInt(table.picks[0], table.picks[1]))
@@ -1901,14 +1860,10 @@ function rollDropTable(
         break;
       }
     }
-    // 概率判定（默认必掉；地图掉率在这里乘，封顶 1）与数量（默认 1）
-    if (Math.random() > scaleDropChance(entry.chance ?? 1, dropRate)) continue;
-    const count = dropRandomInt(entry.count?.[0] ?? 1, entry.count?.[1] ?? 1);
-    if (count <= 0) continue;
     const kind = entry.kind ?? "item";
     const existed = results.find((result) => result.kind === kind && result.goodId === entry.goodId);
-    if (existed) existed.count += count;
-    else results.push({ kind, goodId: entry.goodId, count });
+    if (existed) existed.count += 1;
+    else results.push({ kind, goodId: entry.goodId, count: 1 });
   }
   return results;
 }

@@ -3,7 +3,7 @@ import { BizCode } from "../../common/constants/biz-code";
 import { DROP_MAX_PER_MAP_DEFAULT, DROP_RESULT_LABELS, DROP_RESULTS } from "../../common/constants/drop";
 import { BizException } from "../../common/errors/biz.exception";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
-import { itemLabelOf, bindOnDropOf } from "../../common/runtime-config-cache";
+import { itemLabelOf } from "../../common/runtime-config-cache";
 import { normalizePage } from "../../common/utils/page.util";
 import { DropClearRequestRepository } from "../../database/repositories/drop-clear-request.repository";
 import { DropRecordListOptions, DropRecordRepository } from "../../database/repositories/drop-record.repository";
@@ -253,7 +253,7 @@ export class DropsService {
       for (const entry of entriesOf(row, tables)) {
         if (goodId && entry.goodId !== goodId) continue;
         if (keyword && !entry.goodId.toLowerCase().includes(keyword)) continue;
-        rows.push({ row, tableId: row.source === "table" ? row.table_id : null, entry });
+        rows.push({ row, tableId: row.table_id, entry });
       }
     }
 
@@ -268,25 +268,15 @@ export class DropsService {
     // 名字只给当前页补（整表查一遍 label 没有意义）；解析不到的回落成 key / id
     const labels = this.monsters.labelsByKeys([...new Set(currentPage.map((item) => item.row.monster_key))]);
     return {
-      list: currentPage.map(({ row, tableId, entry }) => {
-        const bindDrops = row.bind_drops === 1;
-        const bindOnDrop = bindOnDropOf(entry.goodId);
-        return {
-          monsterKey: row.monster_key,
-          monsterLabel: labels.get(row.monster_key) ?? row.monster_key,
-          goodId: entry.goodId,
-          goodLabel: itemLabelOf(entry.goodId) ?? entry.goodId,
-          source: row.source,
-          tableId,
-          weight: numberOr(entry.weight, 1),
-          chance: numberOr(entry.chance, 1),
-          minCount: countRangeOf(entry).min,
-          maxCount: countRangeOf(entry).max,
-          bindDrops,
-          bindOnDrop,
-          bound: bindDrops || bindOnDrop,
-        } satisfies MonsterDropIndexItemDto;
-      }),
+      list: currentPage.map(({ row, tableId, entry }) => ({
+        monsterKey: row.monster_key,
+        monsterLabel: labels.get(row.monster_key) ?? row.monster_key,
+        goodId: entry.goodId,
+        goodLabel: itemLabelOf(entry.goodId) ?? entry.goodId,
+        source: "table" as const,
+        tableId,
+        weight: numberOr(entry.weight, 1),
+      })),
       total: rows.length,
       page,
       size,
@@ -310,17 +300,15 @@ const DROP_CLEAR_HISTORY_LIMIT = 20;
 /** 监控与反查的默认每页条数（比配置页的 20 大：这两页都是「扫一眼」的重表格） */
 const GROUND_DEFAULT_SIZE = 50;
 
-/** 一个掉落条目（配置 JSON 摊平后的形状；`weight/chance/count` 缺省按 1 / 1 / [1,1]） */
+/** 一个掉落条目（只认权重，坏配置一律按 1） */
 interface MonsterDropEntry {
   goodId: string;
   weight?: number;
-  chance?: number;
-  count?: number[];
 }
 
-/** 把一只怪的配置摊平成条目数组（坏 JSON / 空池一律返回空数组，不让一条脏数据拖垮整页） */
+/** 按怪物引用的表摊平条目（旧的内联配置一律忽略；坏 JSON / 空池返回空数组） */
 function entriesOf(row: MonsterDropRow, tables: Map<string, DropTableRow>): MonsterDropEntry[] {
-  const raw = row.source === "table" ? (row.table_id ? tables.get(row.table_id)?.entries : null) : row.entries;
+  const raw = row.table_id ? tables.get(row.table_id)?.entries : null;
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -332,13 +320,6 @@ function entriesOf(row: MonsterDropRow, tables: Map<string, DropTableRow>): Mons
   } catch {
     return [];
   }
-}
-
-function countRangeOf(entry: MonsterDropEntry): { min: number; max: number } {
-  const raw = Array.isArray(entry.count) ? entry.count : [];
-  const min = numberOr(raw[0], 1);
-  const max = numberOr(raw[1], min);
-  return { min, max };
 }
 
 function numberOr(value: unknown, fallback: number): number {

@@ -3591,41 +3591,17 @@ export type MonsterDropIndexItem = {
    */
   goodLabel: string;
   /**
-   * 条目来源：`entries`（这只怪内联）/ `table`（引用具名表）
+   * 条目来源：引用具名表
    */
-  source: "entries" | "table";
+  source: "table";
   /**
-   * 引用的具名表 id（`source=entries` 时为 null）
+   * 引用的具名表 id
    */
   tableId: string | null;
   /**
    * 抽取权重（同一池内相对值，缺省 1）
    */
   weight: number;
-  /**
-   * 掉落概率 0~1（抽中后再生效，缺省 1 = 必掉）
-   */
-  chance: number;
-  /**
-   * 件数下限（count 区间的第一位）
-   */
-  minCount: number;
-  /**
-   * 件数上限（count 区间的第二位）
-   */
-  maxCount: number;
-  /**
-   * 这只怪的掉落是否整体强制绑定（`monster_drops.bind_drops`）
-   */
-  bindDrops: boolean;
-  /**
-   * 物品自身是否「掉出即绑定」（五张配置表的 `bind_on_drop`）
-   */
-  bindOnDrop: boolean;
-  /**
-   * 合成结论：两者取「或」—— 任一为真，掉出来就是绑定的（与掉落结算的判定同一口径）
-   */
-  bound: boolean;
 };
 
 export type MonsterDropIndexPage = {
@@ -8215,25 +8191,13 @@ export type MonsterAttributes = {
 
 export type MonsterDropSummary = {
   /**
-   * 来源：table（引用具名表）/ entries（内联条目池）/ none（未配置走兜底）
+   * 来源：table（引用具名表）/ none（未配置走兜底）
    */
-  source: "table" | "entries" | "none";
+  source: "table" | "none";
   /**
-   * 引用的具名表 id（source = table 时非空）
+   * 引用的具名表 id（null = 走兜底）
    */
   tableId: string | null;
-  /**
-   * 抽取次数（null = 用表自己的件数）
-   */
-  picks: unknown | null;
-  /**
-   * 内联条目数（source = entries 时有意义；引用具名表时条目数在 /admin/drop-tables）
-   */
-  entryCount: number;
-  /**
-   * 掉落整体强制绑定（#789）：true = 这只怪掉出来的东西一律绑定角色。与物品自身的「掉落强制绑定」是「或」的关系
-   */
-  bindDrops: boolean;
 };
 
 export type OutOffset = {
@@ -9305,14 +9269,6 @@ export type DropEntry = {
    * 抽取权重（同一表内相对值，缺省 1）
    */
   weight?: number;
-  /**
-   * 掉落概率 0~1（抽中后再判定，缺省 1 必掉）
-   */
-  chance?: number;
-  /**
-   * 数量区间 [最小, 最大]（缺省 [1,1]）
-   */
-  count?: number[];
 };
 
 export type DropTable = {
@@ -9321,11 +9277,11 @@ export type DropTable = {
    */
   id: string;
   /**
-   * 抽取次数：数字（固定件数）或 [最小, 最大]（件数区间）
+   * 抽取次数区间 [最小, 最大]
    */
-  picks: unknown;
+  picks: number[];
   /**
-   * 条目池（全显式形状）
+   * 条目池（kind / goodId / weight）
    */
   entries: DropEntry[];
   /**
@@ -9377,25 +9333,13 @@ export type MonsterDrop = {
    */
   monsterKey: string;
   /**
-   * 来源：table（引用具名表）/ entries（内联条目池）/ none（未配置走兜底）
+   * 来源：table（引用具名表）/ none（未配置走兜底）
    */
-  source: "table" | "entries" | "none";
+  source: "table" | "none";
   /**
-   * 引用的具名表 id（source = table 时非空）
+   * 引用的具名表 id（null = 走兜底）
    */
   tableId: string | null;
-  /**
-   * 抽取次数 JSON（内联时必填；表引用时可覆盖件数，null = 用表自己的）
-   */
-  picks: unknown | null;
-  /**
-   * 内联条目池（source = entries 时非空）
-   */
-  entries: DropEntry[] | null;
-  /**
-   * 掉落整体强制绑定（#789）：true = 这只怪掉出来的东西一律绑定角色。与物品自身的「掉落强制绑定」是「或」的关系；两个都不为真时按掉落参数里的概率掷一次
-   */
-  bindDrops: boolean;
   /**
    * 最近更新时间（毫秒）
    */
@@ -9423,21 +9367,9 @@ export type MonsterDropPage = {
 
 export type UpdateMonsterDrop = {
   /**
-   * 引用的具名表 id（null = 不引用具名表）
+   * 引用的具名表 id（null = 不引用，走兜底表）
    */
   tableId?: string | null;
-  /**
-   * 抽取次数：数字（固定件数）或 [最小, 最大]（件数区间）
-   */
-  picks?: unknown;
-  /**
-   * 内联条目池（**整份替换**）
-   */
-  entries?: DropEntry[];
-  /**
-   * 掉落整体强制绑定（#789；不传则不改）。与「引用表 / 内联条目 / 清空」三态互不影响
-   */
-  bindDrops?: boolean;
 };
 
 export type LevelCurve = {
