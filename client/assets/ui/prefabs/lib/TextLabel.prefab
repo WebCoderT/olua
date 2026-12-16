@@ -73,8 +73,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 5.969766375189522,
-      "height": 16.380000000000003
+      "width": 171.40795194185696,
+      "height": 22.680000000000003
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -107,15 +107,15 @@
       "r": 237,
       "g": 226,
       "b": 204,
-      "a": 148
+      "a": 255
     },
-    "_string": "0",
-    "_horizontalAlign": 2,
+    "_string": "欢迎来到沙城，祝你好运！",
+    "_horizontalAlign": 0,
     "_verticalAlign": 1,
-    "_actualFontSize": 11.33611111111111,
-    "_fontSize": 11,
+    "_actualFontSize": 19.06666666666667,
+    "_fontSize": 18,
     "_fontFamily": "Arial",
-    "_lineHeight": 13,
+    "_lineHeight": 18,
     "_overflow": 0,
     "_enableWrapText": false,
     "_font": {

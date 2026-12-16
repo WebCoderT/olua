@@ -10,6 +10,16 @@ const path = require("path");
 const { SPECS, locateEmptyStrings } = require("./migrate-empty-label-samples.cjs");
 
 const ROOT = path.resolve(__dirname, "..", "assets", "ui", "prefabs");
+
+// 兼容：编辑器 Apply to Prefab 后，样例文字可能烘进 TextLabel 库件本体，实例不再
+// override _string（所见即所得仍成立）。直接读库件本体，不抄字符串，避免两处口径分叉。
+const TEXT_LABEL_UUID = "70823957-027c-42f2-958d-83924292f050";
+const LIB_TEXT = (() => {
+  const j = JSON.parse(fs.readFileSync(path.join(ROOT, "lib", "TextLabel.prefab"), "utf8"));
+  for (const o of j) if (o && o.__type__ === "cc.Label" && typeof o._string === "string" && o._string) return o._string;
+  return "";
+})();
+
 let failed = 0;
 function check(ok, msg) {
   if (!ok) { failed++; console.error(`✗ ${msg}`); }
@@ -26,13 +36,17 @@ for (const [prefab, samples] of Object.entries(SPECS)) {
     const inst = pi && pi.instance ? j[pi.instance.__id__] : null;
     if (!inst) continue;
     let cur = n._name || "(root)";
+    let hasString = false;
     for (const r of inst.propertyOverrides || []) {
       const o = j[r.__id__];
       if (!o) continue;
       const p = (o.propertyPath || []).join(".");
       if (p === "_name") cur = o.value;
-      if (p === "_string") filled.set(cur, o.value);
+      if (p === "_string") { filled.set(cur, o.value); hasString = true; }
     }
+    // 没有实例级 _string override 时，若来自 TextLabel 库件，则样例文字来自库件本体
+    const asset = pi && pi.asset && typeof pi.asset.__uuid__ === "string" ? pi.asset.__uuid__ : "";
+    if (!hasString && asset.indexOf(TEXT_LABEL_UUID) === 0 && LIB_TEXT) filled.set(cur, LIB_TEXT);
   }
   for (let idx = 0; idx < j.length; idx++) {
     const o = j[idx];
