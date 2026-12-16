@@ -92,7 +92,7 @@ function cumulativeBonus(rules: MonsterCardStar[], targetStar: number): Record<s
  * __UI_CAPTURE__（截图清单 —— 截图工具按 id 逐状态出图，供人眼审）
  *   loading   初始加载：Spinner 可见
  *   empty     空数据：EmptyState 完整
- *   filled    有数据：卡面缩略图、品质徽章、星级表格与分页齐全
+ *   filled    有数据：卡片网格（卡面缩略图 / 品质徽章 / 操作）、合成链弹窗与分页齐全
  *   filtered  按关键字 + 品质过滤后的结果
  *   starEdit  星级规则编辑弹窗
  */
@@ -301,61 +301,47 @@ export function MonsterCardsPage() {
         </Field>
       </FilterBar>
 
-      <Card
-        title="卡片列表"
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
-      >
-        <div className="overflow-x-auto">
-          <table className={tableClass}>
-            <thead className={theadClass}>
-              <tr>
-                <th className={thClass}>卡片</th>
-                <th className={thClass}>卡面</th>
-                <th className={thClass}>来源怪物</th>
-                <th className={thClass}>品质</th>
-                <th className={thClass}>最高星</th>
-                <th className={thClass}>更新时间</th>
-                <th className={`${thClass} text-right`}>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.list.map((item) => (
-                <tr key={item.id} className="transition hover:bg-surface-4/30">
-                  <td className={tdClass}>
-                    <span className="block font-medium text-ink-1">{item.label}</span>
-                    <span className="font-mono text-xs text-ink-5">{item.id}</span>
-                  </td>
-                  <td className={tdClass}>
-                    {item.icon ? (
-                      <GameIcon path={item.icon} ext="jpg" size={44} alt={item.label} zoomable />
-                    ) : (
-                      <span className="text-xs text-ink-6">未配置</span>
-                    )}
-                  </td>
-                  <td className={`${tdClass} font-mono text-xs`}>{item.monsterId || "—"}</td>
-                  <td className={tdClass}><Badge tone={qualityOf(item.quality).tone as QualityTone}>{qualityOf(item.quality).label}</Badge></td>
-                  <td className={tdClass}>{item.maxStar} 星</td>
-                  <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
-                  <td className={`${tdClass} text-right`}>
-                    <div className="flex justify-end gap-2">
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => toggleExpand(item)}>
-                        合成链
-                      </Button>
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>编辑</Button>
-                      <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setRemoving(item)}>删除</Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="flex flex-col gap-3">
+        {canWrite ? null : (
+          <p className="text-xs text-ink-5">当前角色没有「修改养成配置」权限，卡片只读。</p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {data?.list.map((item) => (
+            <Card
+              key={item.id}
+              dense
+              title={item.label}
+              actions={<Badge tone={qualityOf(item.quality).tone as QualityTone}>{qualityOf(item.quality).label}</Badge>}
+            >
+              <div className="flex items-start gap-3">
+                {item.icon ? (
+                  <GameIcon path={item.icon} ext="jpg" size={68} alt={item.label} zoomable />
+                ) : (
+                  <span className="text-xs text-ink-6">未配置卡面</span>
+                )}
+                <div className="min-w-0 flex-1 space-y-1 text-xs text-ink-4">
+                  <p className="truncate font-mono text-ink-5">{item.id}</p>
+                  <p>来源：<span className="font-mono">{item.monsterId || "—"}</span></p>
+                  <p>最高 <span className="legend-num text-ink-2">{item.maxStar}</span> 星</p>
+                  <p>{formatTime(item.updatedAt)}</p>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => toggleExpand(item)}>合成链</Button>
+                <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>编辑</Button>
+                <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setRemoving(item)}>删除</Button>
+              </div>
+            </Card>
+          ))}
         </div>
 
         {!loading && data && data.list.length === 0 ? (
           <EmptyState title="还没有配置任何卡片" description="空表 = 没有可收集的卡。点右上角「新建卡片」开始，填来源怪物 id 就能建。" />
         ) : null}
-        <Pagination page={page} size={size} total={data?.total ?? 0} onChange={setPage} onSizeChange={handleSizeChange} />
-      </Card>
+        <Card dense>
+          <Pagination page={page} size={size} total={data?.total ?? 0} onChange={setPage} onSizeChange={handleSizeChange} />
+        </Card>
+      </div>
 
       {creating || editing ? (
         <Modal
