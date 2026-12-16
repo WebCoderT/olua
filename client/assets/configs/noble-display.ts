@@ -10,7 +10,7 @@ import { getText } from "./texts";
  * 数据来自快照 `nobles` 段与角色快照（服务端权威），这里只负责拼字符串。
  */
 export interface NobleDisplayText {
-  /** 徽记首字（没档位时「贵」） */
+  /** 徽记首字（没档位时留空，prefab 里已有静态「贵」底字） */
   badge: string;
   /** 档名行 */
   tier: string;
@@ -34,7 +34,7 @@ export function nobleDisplayTextOf(role: Role): NobleDisplayText {
     progressText = getText("noble_progress_none", { value: progress.value });
   }
   return {
-    badge: progress.current ? Array.from(tier)[0] ?? "贵" : "贵",
+    badge: progress.current ? Array.from(tier)[0] ?? "" : "",
     tier,
     progress: progressText,
     rebirth:

@@ -7,8 +7,9 @@
  *
  * **入口不分等级**：功能没有等级限制，按钮不置灰、不做「N 级开放」拦截。
  *
- * 外观是新稿（04-hud）的**矢量底板按钮**（玻璃底板 + 功能名 + 快捷键字母），
- * 不再使用带烙字的图标图（原 `ui/nav/*.png` 已删）。
+ * 外观是新稿（04-hud）的**矢量底板按钮**（玻璃底板 + 功能名 + 快捷键字样），
+ * 不再使用带烙字的图标图（原 `ui/nav/*.png` 已删）。功能名与字样烘在
+ * `BottomNavButton.prefab` 的实例里；这里只留业务 key 与快捷键码（2026-12-16 静态化收口）。
  * #1991 起五颗功能入口**恢复字母快捷键**（用户口径：角色 C / 背包 B / 技能 K / 组队 Z /
  * 好友 F，#1949 的清空作废）：字母键由 BottomNavButton 全局监听，走与点击同一条路径。
  * 与全局键分工不打架 —— M / Tab / // 仍归 Game 决策，Alt+Z 归
@@ -19,15 +20,12 @@
  * 点了给「正在开发中」提示，不静默）。
  *
  * 新增入口：这里加一条 + 在 BottomBar 的回调表里补一条同名 key（未补则点击无反应，不会报错）；
- * 快捷键字样是**镜像**（真相源 = `tools/gen-bottom-bar-prefab.cjs` 烘进 prefab 的序列化值），
- * 改字样要两处同步后重烘。
+ * 快捷键字样不再在这里存镜像——真相源是 prefab 烘值，这里只存键盘监听所需的键码名。
  */
 export interface BottomNavItem {
   /** 入口标识（组件按它关联点击回调，同时用于节点命名） */
   key: string;
-  /** 功能名称（按钮文字与占位提示使用） */
-  label: string;
-  /** 按钮上的快捷键字样（#1991：字母键 = BottomNavButton 的全局监听键；设置保留 "ESC" 只显示） */
+  /** 按钮上的快捷键码（#1991：字母键 = BottomNavButton 的全局监听键；设置保留 "ESC" 只显示但不监听） */
   shortcutKey: string;
   /**
    * 功能是否还没做（入口先放出来占位）
@@ -40,15 +38,15 @@ export interface BottomNavItem {
 }
 
 export const bottomNavItems: BottomNavItem[] = [
-  { key: "role", label: "角色", shortcutKey: "C", comingSoon: false },
-  { key: "bag", label: "背包", shortcutKey: "B", comingSoon: false },
-  { key: "skill", label: "技能", shortcutKey: "K", comingSoon: false },
-  { key: "group", label: "组队", shortcutKey: "Z", comingSoon: false },
-  { key: "friend", label: "好友", shortcutKey: "F", comingSoon: false },
-  { key: "mall", label: "商城", shortcutKey: "", comingSoon: false },
+  { key: "role", shortcutKey: "C", comingSoon: false },
+  { key: "bag", shortcutKey: "B", comingSoon: false },
+  { key: "skill", shortcutKey: "K", comingSoon: false },
+  { key: "group", shortcutKey: "Z", comingSoon: false },
+  { key: "friend", shortcutKey: "F", comingSoon: false },
+  { key: "mall", shortcutKey: "", comingSoon: false },
   /**
    * 稿的「设置」：独立一颗（第二条竖分隔线之后）；打开设置弹窗（选择角色 / 退出登录，稿 21-settings）。
    * 「抽奖」不在导航里：#1837 稿把它挪进小地图上方的活动条（SmallMap 接 LotteryDialog）
    */
-  { key: "settings", label: "设置", shortcutKey: "ESC", comingSoon: false },
+  { key: "settings", shortcutKey: "ESC", comingSoon: false },
 ];

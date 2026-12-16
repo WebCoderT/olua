@@ -128,6 +128,8 @@ export const smallMapEntries = {
 export const bottomBarPrefab = {
   nodes: {
     navBar: "NavBar",
+    /** BottomNavButton 实例里的功能名文字节点（功能名只读这里烘值，避免第二份静态中文） */
+    navLabel: "Label",
     settingsButton: "SettingsButton",
     expBar: "ExpBar",
     hpOrb: "HpOrb",

@@ -124,6 +124,9 @@ export class RoleSelector extends Component {
   private get stagePlateLevel(): Label | null { return this.stagePlateLevelNode?.getComponent(Label) ?? null; }
 
   private createView: RoleSelectorCreateView | null = null;
+  /** 场景烘死的主角占位文案（清空选中态时恢复，不再从 configs/scenes 读） */
+  private heroNameBase = "";
+  private heroSubBase = "";
   private ownerRoleSelectedId: string | null = null;
   /** 角色卡：角色 id → prefab 实例（节点 + RoleCard 数据接口 + 卡内立绘；列表重建时整表换新） */
   private cards: Map<string, RoleCardEntry> = new Map<string, RoleCardEntry>();
@@ -162,6 +165,8 @@ export class RoleSelector extends Component {
   private bindStaticView(): void {
     const zoneName = ZoneStore.get()?.name ?? "";
     const account = Session.account?.username ?? "";
+    this.heroNameBase = this.heroName?.string ?? "";
+    this.heroSubBase = this.heroSub?.string ?? "";
     if (this.whoLabel) this.whoLabel.string = getText("role_select_who", { zone: zoneName, account });
     // 退出登录（两处：顶栏 + 左栏返回，先吊销令牌再回登录 —— 同一条终点）
     this.logoutButtonNode?.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
@@ -473,9 +478,8 @@ export class RoleSelector extends Component {
   clearSelectedRole() {
     if (this.ownerRoleSelectedId) this.setRoleSelected(this.ownerRoleSelectedId, false);
     this.ownerRoleSelectedId = null;
-    const hero = roleSelectorLayout.hero;
-    if (this.heroName) this.heroName.string = hero.name.placeholder;
-    if (this.heroSub) this.heroSub.string = getText(hero.sub.placeholderKey);
+    if (this.heroName) this.heroName.string = this.heroNameBase;
+    if (this.heroSub) this.heroSub.string = this.heroSubBase;
     this.renderChips(null);
     this.renderStageChar(null);
     this.cards.forEach((entry) => {

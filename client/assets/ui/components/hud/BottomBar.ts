@@ -1,4 +1,4 @@
-import { Node, Prefab } from "cc";
+import { Label, Node, Prefab } from "cc";
 import { Role } from "../../../entities/Role";
 import { SkillId } from "../../../types/skill";
 import { ShortcutKeys } from "../../../types/role";
@@ -6,6 +6,7 @@ import { getCurrentLevelExpRate } from "../../../configs/game-config";
 import { getText } from "../../../configs/texts";
 import GameUiHelper, { BottomNavButtonConfig } from "../../helpers/GameUiHelper";
 import { bottomNavItems } from "../../../configs/bottomNav";
+import { bottomBarPrefab } from "../../../configs/hud";
 import RoleUIManager from "../../core/RoleUIManager";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -98,6 +99,8 @@ export default class BottomBar extends Node {
    * Game.resolveGuideSpot 的 `nav:bag` / `nav:skill`）。
    */
   private navNodes = new Map<string, Node>();
+  /** 入口名称的 prefab 烘值（未开发提示只拼它，不再从 configs/bottomNav 读静态中文） */
+  private navLabels = new Map<string, string>();
   /** 经验条（缺件时 null：数值不再刷新） */
   private expBar: RoleExpBarView | null = null;
   /** 血量显示（血球 + 血量文字） */
@@ -173,6 +176,7 @@ export default class BottomBar extends Node {
         return;
       }
       this.navNodes.set(item.key, node);
+      this.navLabels.set(item.key, node.getChildByName(bottomBarPrefab.nodes.navLabel)?.getComponent(Label)?.string ?? item.key);
       new BottomNavButton(node, item);
     });
   }
@@ -237,7 +241,7 @@ export default class BottomBar extends Node {
       settings: () => this.settingsDialog.open(),
     };
     return bottomNavItems.map((item) => {
-      const comingSoon = () => this.comingSoonTip(item.label);
+      const comingSoon = () => this.comingSoonTip(this.navLabels.get(item.key) ?? item.key);
       return { ...item, onClick: item.comingSoon ? comingSoon : (handlers[item.key] ?? comingSoon) };
     });
   }

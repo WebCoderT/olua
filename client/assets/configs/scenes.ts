@@ -346,10 +346,10 @@ export const roleSelectorLayout = {
     /** 眉题 SELECT YOUR HERO */
     cap: { textKey: "role_select_cap", position: new Vec2(-716, 145), size: new Size(376, 20), fontSize: T.fontSize.f11 },
     /** 角色名（稿件 64px 品牌字 → 取令牌 f56；未选中时显示占位） */
-    name: { position: new Vec2(-716, 86), size: new Size(376, 72), fontSize: T.fontSize.f56, placeholder: "选择角色" },
+    name: { position: new Vec2(-716, 86), size: new Size(376, 72), fontSize: T.fontSize.f56 },
     /** 一句话说明（选角色后按等级填；未选中时是空列表文案） */
     /** 说明用的是「顶对齐 + 自动撑高」的 wrapped label：y 是文字块上边缘，往下长（配置里别再按中心算） */
-    sub: { textKey: "role_select_sub", position: new Vec2(-716, 30), size: new Size(376, 56), width: 376, fontSize: T.fontSize.f13, lineHeight: 26, placeholderKey: "role_select_sub_empty" },
+    sub: { textKey: "role_select_sub", position: new Vec2(-716, 30), size: new Size(376, 56), width: 376, fontSize: T.fontSize.f13, lineHeight: 26 },
     /** 属性 chips：从左边缘依次横排（职业带色点 / 性别 / 等级） */
     chips: {
       positionY: -30,
