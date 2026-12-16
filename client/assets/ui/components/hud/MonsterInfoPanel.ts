@@ -3,6 +3,7 @@ import MonsterManager from "../../core/MonsterManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
 import { roleLevelText } from "../../core/role-level-text";
 import { isSelectableTargetAlive } from "../../core/target-validity";
+import { getText } from "../../../configs/texts";
 import MonsterInfoPanelView from "./MonsterInfoPanelView";
 
 /**
@@ -66,7 +67,7 @@ export default class MonsterInfoPanel extends Node {
     const monster = MonsterManager.getMonsterData(target);
     if (monster) {
       const hp = MonsterInfoPanel.hpDisplay(monster.hp, monster.maxHp);
-      this.view.setMonster(monster.label, `${monster.level} 级`, hp.text, hp.rate);
+      this.view.setMonster(monster.label, getText("label_level_value", { level: monster.level }), hp.text, hp.rate);
       // 头像帧随怪物变（几何/描边在 prefab，运行时只换 spriteFrame）
       this.view.setAvatar(monster.icon);
       return;

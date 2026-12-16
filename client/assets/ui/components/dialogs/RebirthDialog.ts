@@ -213,7 +213,7 @@ export default class RebirthDialog extends BaseDialog {
     const enabled = !!step && !!config;
     view.upgradeButton?.setInteractable(enabled);
     view.upgradeButton?.setText(!config ? layout.upgradeButton.lockedText : step ? layout.upgradeButton.text : layout.upgradeButton.maxedText);
-    if (view.costValue) view.costValue.string = config ? `${config.levelNeed} 级` : getText("label_growth_cost_none");
+    if (view.costValue) view.costValue.string = config ? getText("label_level_value", { level: config.levelNeed }) : getText("label_growth_cost_none");
     if (view.balanceValue) view.balanceValue.string = `${role.level}`;
   }
 }

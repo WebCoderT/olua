@@ -1,5 +1,6 @@
 import { _decorator, Color, Component, Label, Node, Size, UITransform, Vec2 } from "cc";
 import { T } from "../../../configs/hudLayout";
+import { getText } from "../../../configs/texts";
 import GameUiHelper from "../../helpers/GameUiHelper";
 
 const { ccclass, property, executeInEditMode } = _decorator;
@@ -72,7 +73,7 @@ export default class RoleExpBarView extends Component {
 
   /** 数据变更后刷新等级、百分比与液面进度 */
   public setValues(level: number, rate: number): void {
-    if (this.levelLabel) this.levelLabel.string = `${level} 级`;
+    if (this.levelLabel) this.levelLabel.string = getText("label_level_value", { level });
     if (this.percentLabel) this.percentLabel.string = `${Math.round(rate * 100)}%`;
     this.pendingRate = rate;
     this.setProgress?.(rate);

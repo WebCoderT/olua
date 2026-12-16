@@ -467,6 +467,8 @@ export const uiTexts = {
   label_growth_cost_value: "{value} 绑定元宝",
   /** 无法续升（满级 / 断链）时的消耗值占位 */
   label_growth_cost_none: "—",
+  /** 通用等级行（{level} = 数字）：怪物等级 / 角色等级 / 转生门槛共用同一个模板 */
+  label_level_value: "{level} 级",
   /** 性别文案（校验提示用） */
   label_sex_boy: "男性",
   label_sex_girl: "女性",

@@ -30,6 +30,16 @@ check("scenes.hero 不再存占位文案", !/placeholder\s*:\s*["']选择角色[
 const noble = read("assets/configs/noble-display.ts");
 check("贵族兜底字不再写死在配置", !/["']贵["']/.test(noble));
 
+const levelSources = [
+  "assets/ui/components/hud/MonsterInfoPanel.ts",
+  "assets/ui/components/hud/RoleExpBarView.ts",
+  "assets/ui/components/dialogs/RebirthDialog.ts",
+];
+for (const rel of levelSources) {
+  check(`${rel} 等级行读统一模板`, /getText\("label_level_value"/.test(read(rel)));
+}
+check("texts.ts 注册通用等级模板", /label_level_value:\s*["']\{level\} 级["']/.test(read("assets/configs/texts.ts")));
+
 const guide = read("assets/configs/guide.ts");
 check("guide.texts 不再存跳过/下一步/完成", !/\b(skip|next|finish)\s*:\s*["']/.test(guide.slice(guide.indexOf("export const guideConfig"))));
 const overlay = read("assets/ui/components/GuideOverlay.ts");
