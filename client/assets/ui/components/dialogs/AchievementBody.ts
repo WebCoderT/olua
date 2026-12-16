@@ -16,8 +16,10 @@ const { ccclass, property } = _decorator;
  * - 顶部小结（`achievement_summary`，一行灰字）；
  * - 成就滚动列表（`achievement_list` / `achievement_list_content`）。
  *
- * 成就行本身是**数据驱动**的（`AchievementStore` 的 `achievements` 按分类过滤），
- * 由 `AchievementDialog` 运行时生成到 `content`（进度 / 状态按钮 / 已领标记都随快照变），不进 prefab。
+ * 成就行是**prefab 行实例**（#batch5）：`rowPrefab` 指向 `AchievementRow.prefab`（静态行骨架：
+ * 行底 / 三列文字 / 隐藏提示 / 四态按钮全烘在 prefab），由 `AchievementDialog` 按分类数据
+ * instantiate N 份填动态数据 —— 运行时不再手拼整行。空态三节点（空 / 加载 / 失败）也烘在
+ * prefab，运行时只切 active。
  * `editor_preview` 里画了三行示意，只为在编辑器里看得出「这是个成就墙」，运行时整块隐藏。
  */
 /**
@@ -79,6 +81,22 @@ export default class AchievementBody extends Component {
   @property({ type: Node })
   public content: Node | null = null;
 
+  /**
+   * 成就行 prefab（`AchievementRow.prefab`，本体 prefab 字段引用）
+   *
+   * 缺它 = fail-fast（TS 直接抛错，不留手拼兜底）；编辑器里选中本体根节点即可看到这条引用。
+   */
+  @property({ type: Prefab })
+  public rowPrefab: Prefab | null = null;
+
+  /** 列表空态三节点（空 / 加载 / 失败，文案烘在 prefab），运行时只切 active */
+  @property({ type: Node })
+  public emptyNode: Node | null = null;
+  @property({ type: Node })
+  public loadingNode: Node | null = null;
+  @property({ type: Node })
+  public failedNode: Node | null = null;
+
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
@@ -99,5 +117,12 @@ export default class AchievementBody extends Component {
   /** 写顶部小结（只写 string，样式归 prefab） */
   public setSummary(text: string): void {
     if (this.summary) this.summary.string = text;
+  }
+
+  /** 切列表空态：三节点互斥，只有命中的那枚 active（none = 全关） */
+  public setListState(kind: "none" | "empty" | "loading" | "failed"): void {
+    if (this.emptyNode) this.emptyNode.active = kind === "empty";
+    if (this.loadingNode) this.loadingNode.active = kind === "loading";
+    if (this.failedNode) this.failedNode.active = kind === "failed";
   }
 }

@@ -1,101 +1,32 @@
-import {Graphics, instantiate, Label, isValid, Node, Size, Vec2} from "cc";
+import { instantiate, isValid, Node, Size } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AchievementStore from "../../core/AchievementStore";
-import SoundManager from "../../core/SoundManager";
-import UiHelper from "../../helpers/UiHelper";
-import { T } from "../../../configs/tokens";
 import {
   achievementCategories,
-  achievementTexts as texts,
+  achievementTexts,
+  formatAchievementProgress,
+  formatAchievementSummary,
 } from "../../../configs/achievement";
 import type { AchievementCategory } from "../../../configs/achievement";
-import { blockClickThrough } from "../../utils/input/UiHit";
 import BaseDialog from "./dialog-kit";
 import AchievementBody from "./AchievementBody";
+import AchievementRow from "./AchievementRow";
+import type { AchievementRowState } from "./AchievementRow";
 import TabItem from "./TabItem";
 import { clearChildren } from "../../utils/node/NodeTree";
 import type { AchievementView } from "../../utils/net/ApiModels";
-import {createRoundedPanel, paintTabStrip} from "./tab-kit";
 
 /** 背包满的业务码（与 `common/constants/biz-code` 的 MALL_BAG_FULL 同值） */
 const CODE_BAG_FULL = 20012;
 
 /**
- * 成就弹窗布局（16-achievement 稿，面板 580×440；#1895 自 configs/layout/dialogs/achievement.ts 内联 ——
- * 运行时读者只有本组件一个，几何暂放组件常量，configs/layout 清零队列收尾）。
- * 文案与分类仍在 configs/achievement.ts（texts / categories）。
+ * 成就弹窗外壳（#401）。静态几何 / 文案烘在 prefab（本体 `AchievementDialog.prefab`、行
+ * `AchievementRow.prefab`），这里只保留建壳必须的名称 / 标题 / 尺寸与业务逻辑。
  */
 const layout = {
   name: "achievement_dialog",
   title: "成就",
   size: new Size(600, 460),
-  /** 顶部页签（三枚 96 宽 + 6 间距，整行居中；头部下沿 175 − 半行高 16 = 159） */
-  tabs: {
-    y: 158,
-    size: new Size(96, 32),
-    radius: T.radius.r2,
-    /** 三个页签的横坐标（与 achievementCategories 一一对应） */
-    columns: [-102, 0, 102],
-    fontSize: T.fontSize.f14,
-    idleFill: T.surface[2],
-    activeFill: T.gold[4],
-    idleBorder: T.surface[3],
-    idleText: T.text[1],
-    activeText: T.surface[3],
-  },
-  /** 顶部小结（页签下方一行，居中；稿 `.asum`） */
-  summary: {
-    position: new Vec2(0, 122),
-    size: new Size(558, 20),
-    fontSize: T.fontSize.f11,
-    color: T.text[4],
-  },
-  /** 成就列表（顶 112，底 -220：视口 352 高，内容超出在框内滚动） */
-  list: {
-    name: "achievement_list",
-    position: new Vec2(0, -44),
-    size: new Size(558, 352),
-  },
-  /** 一行成就 */
-  row: {
-    size: new Size(554, 60),
-    gap: T.spacing.sp3,
-    radius: T.radius.r2,
-    fill: T.surface[1],
-    border: T.surface[3],
-    /** 已达成（未领）的行：底色偏暖，与未达成一眼分得开 */
-    achievedFill: T.surface[3],
-    achievedBorder: T.gold[2],
-    nameFontSize: T.fontSize.f13,
-    nameColor: T.text[1],
-    descFontSize: T.fontSize.f11,
-    descColor: T.text[3],
-    /**
-     * 名称 / 描述 / 进度 / 按钮各自的横向位置。
-     *
-     * 名称与描述都是**左对齐**的 label —— 文字从文本框左缘起排，而这里给的是文本框中心 x：
-     * 行宽 532（半宽 266），`nameSize` 宽 280 → 中心 x 必须 ≥ −250 + 140 = −110 才不越出左缘。
-     * 现在：名称/描述 bbox −250..30，进度 80..160，按钮 160..232（行内留白 34）。
-     */
-    namePosition: new Vec2(-121, 12),
-    nameSize: new Size(280, 20),
-    descPosition: new Vec2(-121, -12),
-    descSize: new Size(280, 18),
-    progressPosition: new Vec2(131, 0),
-    progressSize: new Size(80, 20),
-    progressFontSize: T.fontSize.f13,
-    progressColor: T.text[2],
-    /** 状态按钮（领取 / 已领取 / 未达成） */
-    actionPosition: new Vec2(207, 0),
-    actionSize: new Size(72, 24),
-    actionRadius: T.radius.r1,
-    claimFill: T.jadeDeep,
-    claimedFill: T.surface[4],
-    lockedFill: T.surface[2],
-    actionTextColor: T.text.onEmber,
-    lockedTextColor: T.text[4],
-    actionFontSize: T.fontSize.f11,
-  },
 };
 
 /**
@@ -114,22 +45,20 @@ const layout = {
  * 未达成（灰、不可点）/ 可领（绿、可点）/ 已领（灰、不可点）。
  * 点领取失败时**不把整份列表清空**：背包满（20012）时玩家清完格子直接再点一次就行。
  *
- * #1607 批 3d 起内容层优先来自 `ui/prefabs/dialogs/AchievementDialog.prefab`（`AchievementBody`）：
- * 三颗页签 / 顶部小结 / 滚动区是 prefab 里的实体节点，本类只写小结、重建 `content` 里的行；
- * prefab 未注入或引用不全时直接抛错（fail fast，#1857 批 2）。
+ * ## 行是 prefab 实例（batch5）
+ * 本体 prefab 提供三颗页签 / 顶部小结 / 滚动区 + `rowPrefab`（`AchievementRow.prefab`）+
+ * 空态三节点。本类只写小结、按分类 instantiate 行实例并填动态数据、切四态 / 空态 active、
+ * 绑领取点击。prefab 未注入或引用不全是**失败即抛**（fail-fast，#1857），不留手拼兜底：
+ * 改行内间距 / 字号 / 配色在编辑器里改 `AchievementRow.prefab`，运行时不覆写静态件。
  */
 export default class AchievementDialog extends BaseDialog {
   /** 当前分类 */
   private category: AchievementCategory = achievementCategories[0];
-  private tabNodes = new Map<AchievementCategory, Node>();
-  private tabLabels = new Map<AchievementCategory, Node>();
-  /** prefab 路径的三颗实体页签（prefab 化后优先；paint 走 TabItem.setActive） */
+  /** prefab 路径的三颗实体页签（paint 走 TabItem.setActive） */
   private tabItems: Map<AchievementCategory, TabItem> | null = null;
-  /** 顶部小结标签（prefab / 手拼两条路径共用） */
-  private summaryLabel: Label | null = null;
-  /** 列表内容容器（render 只重建它里面的行） */
+  /** 列表内容容器（render 只重建它里面的行实例） */
   private listContent: Node | null = null;
-  /** prefab 路径的本体组件（null = 手拼路径） */
+  /** prefab 路径的本体组件（null = 未挂载） */
   private view: AchievementBody | null = null;
   /** AchievementStore 订阅（打开期间有效） */
   private unsubscribe: (() => void) | null = null;
@@ -137,7 +66,7 @@ export default class AchievementDialog extends BaseDialog {
   /** 打开 / 关闭（重复点即关闭） */
   open() {
     this.openFrame(layout, () => {
-      if (!this.mountPrefab()) throw new Error("[achievement] AchievementDialog.prefab not injected: Game.scene achievementDialogPrefab unbound (#1857 fail fast)");
+      this.mountPrefab();
       this.unsubscribe = AchievementStore.onChange(() => this.render());
       // 默认停在「战斗」：它是玩家最先接触的一类（打怪就有）
       this.select(achievementCategories[0]);
@@ -145,43 +74,44 @@ export default class AchievementDialog extends BaseDialog {
   }
 
   /**
-   * prefab 路径：实例化本体，接三颗页签与小结 / 列表引用
+   * prefab 路径：实例化本体，接三颗页签与小结 / 列表 / 行 prefab 引用。
    *
-   * @returns 成功 true；prefab 未注入 / 引用不全时 false（调用方退回手拼）
+   * 任一必需引用缺失直接抛错（fail-fast）—— 静态件只有 prefab 一份真相，不再退回代码手拼。
    */
-  private mountPrefab(): boolean {
+  private mountPrefab(): void {
     const prefab = AchievementBody.getPrefab();
     if (!prefab) {
-      console.warn("AchievementDialog: achievementDialogPrefab 未注入（Game.achievementDialogPrefab），退回代码手拼（#1607）");
-      return false;
+      throw new Error("[achievement] AchievementDialog.prefab not injected: Game.scene achievementDialogPrefab unbound (#1857 fail fast)");
     }
     const node = instantiate(prefab);
     const view = node.getComponent(AchievementBody);
     if (!view || !view.isComplete()) {
-      console.warn("AchievementDialog: prefab @property 引用不全，退回代码手拼（#1607）");
       node.destroy();
-      return false;
+      throw new Error("[achievement] AchievementBody incomplete @property refs (tabBar / summary / scroll / content), fail fast");
+    }
+    if (!view.rowPrefab) {
+      node.destroy();
+      throw new Error("[achievement] AchievementRow.prefab not injected (AchievementBody.rowPrefab unbound), fail fast");
     }
     this.view = view;
-    // 页签（#1681）：一条 TabsAnchor 实例装三颗页签，文案 / 选中 / 回调一次交全
-    this.tabItems = new Map();
+    // 页签名与顺序烘在 AchievementDialog.prefab 的 TabStrip.keys；不再由 TS 传 texts 覆盖
     const tabBar = view.tabBar;
-    if (tabBar) {
-      // 页签名与顺序烘在 AchievementDialog.prefab 的 TabStrip.keys；不再由 TS 传 texts 覆盖
-      tabBar.bindStatic({
-        active: this.category,
-        namePrefix: layout.name,
-        onSelect: (category: AchievementCategory) => this.select(category),
-      });
-      achievementCategories.forEach((category) => {
-        const item = view.tabOf(category);
-        if (item) this.tabItems!.set(category, item);
-      });
+    if (!tabBar) {
+      node.destroy();
+      throw new Error("[achievement] AchievementDialog.prefab missing tabs (AchievementBody.tabBarNode unbound), fail fast");
     }
-    this.summaryLabel = view.summary;
+    tabBar.bindStatic({
+      active: this.category,
+      namePrefix: layout.name,
+      onSelect: (category: AchievementCategory) => this.select(category),
+    });
+    this.tabItems = new Map();
+    achievementCategories.forEach((category) => {
+      const item = view.tabOf(category);
+      if (item) this.tabItems!.set(category, item);
+    });
     this.listContent = view.content;
     this.dialog!.addChild(node);
-    return true;
   }
 
   /** 关闭（订阅退掉） */
@@ -191,7 +121,6 @@ export default class AchievementDialog extends BaseDialog {
       this.unsubscribe = null;
     }
   }
-
 
   isOpen(): boolean {
     return !!this.dialog && isValid(this.dialog) && this.dialog.active;
@@ -208,11 +137,7 @@ export default class AchievementDialog extends BaseDialog {
   }
 
   private paintTabs() {
-    if (this.tabItems) {
-      achievementCategories.forEach((category) => this.tabItems?.get(category)?.setActive(category === this.category));
-      return;
-    }
-    paintTabStrip(this.tabNodes, this.tabLabels, achievementCategories, this.category, layout.tabs);
+    achievementCategories.forEach((category) => this.tabItems?.get(category)?.setActive(category === this.category));
   }
 
   //#endregion
@@ -220,146 +145,79 @@ export default class AchievementDialog extends BaseDialog {
   //#region 渲染
 
   private render() {
+    const view = this.view;
     const content = this.listContent;
-    if (!content || !isValid(content)) return;
+    if (!view || !content || !isValid(content)) return;
     const state = AchievementStore.get();
-    this.renderSummary(state.data ? state.data.summary : null);
+    view.setSummary(state.data ? formatAchievementSummary(state.data.summary) : "");
     clearChildren(content);
     const rows = state.data ? state.data.achievements.filter((row) => row.category === this.category) : [];
-    this.renderRows(content, rows, state.loading, state.failed, state.busyId);
+    this.renderRows(view, content, rows, state.loading, state.failed, state.busyId);
   }
 
-  /** 顶部小结：已达成 / 总数 / 已领 */
-  private renderSummary(summary: { total: number; achieved: number; claimed: number } | null) {
-    const text = summary
-      ? texts.summary
-          .split("{achieved}")
-          .join(`${summary.achieved}`)
-          .split("{total}")
-          .join(`${summary.total}`)
-          .split("{claimed}")
-          .join(`${summary.claimed}`)
-      : "";
-    // prefab 路径走 Body 的写入口（手拼路径直接改 Label）
-    if (this.view) this.view.setSummary(text);
-    else if (this.summaryLabel) this.summaryLabel.string = text;
-  }
-
-  /** 一行列表（空 / 加载中 / 失败各有各的文案，不都显示成「空」） */
-  private renderRows(content: Node, rows: AchievementView[], loading: boolean, failed: boolean, busyId: string) {
+  /** 按数据 instantiate 行 prefab 填动态字段；空 / 加载 / 失败只切 prefab 里烘好的空态节点 */
+  private renderRows(
+    view: AchievementBody,
+    content: Node,
+    rows: AchievementView[],
+    loading: boolean,
+    failed: boolean,
+    busyId: string,
+  ) {
     if (rows.length === 0) {
-      const text = loading ? texts.loading : failed ? texts.failed : texts.emptyList;
-      content.addChild(this.createEmpty(text));
+      view.setListState(loading ? "loading" : failed ? "failed" : "empty");
       return;
     }
-    rows.forEach((row) => content.addChild(this.createRow(row, busyId === row.id)));
+    view.setListState("none");
+    const prefab = view.rowPrefab!;
+    rows.forEach((row) => {
+      const node = instantiate(prefab);
+      node.name = `achievement_row_${row.id}`;
+      const rowView = node.getComponent(AchievementRow);
+      if (!rowView || !rowView.isComplete()) {
+        node.destroy();
+        throw new Error("[achievement] AchievementRow.prefab incomplete @property refs, fail fast");
+      }
+      const canClaim = row.achieved && !row.claimed;
+      const state: AchievementRowState =
+        busyId === row.id && canClaim
+          ? "busy"
+          : row.claimed
+            ? "claimed"
+            : row.achieved
+              ? "claimable"
+              : "locked";
+      rowView.apply(
+        {
+          name: row.label,
+          desc: row.description,
+          progress: formatAchievementProgress(row.progress, row.target),
+          state,
+          hiddenHint: row.hidden && !row.achieved,
+        },
+        () => void this.onClaim(row.id),
+      );
+      content.addChild(node);
+    });
   }
 
-  /** 一条成就：名称 + 描述 + 进度 + 状态按钮 */
-  private createRow(row: AchievementView, busy: boolean) {
-    const config = layout.row;
-    const node = createRoundedPanel(
-      `achievement_row_${row.id}`,
-      config.size,
-      row.achieved && !row.claimed ? config.achievedFill : config.fill,
-      row.achieved && !row.claimed ? config.achievedBorder : config.border,
-      config.radius,
-    );
-    node.addChild(
-      UiHelper.createLabel(
-        `achievement_name_${row.id}`,
-        row.label,
-        config.nameColor,
-        config.nameFontSize,
-        config.namePosition,
-        config.nameSize,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
-    node.addChild(
-      UiHelper.createLabel(
-        `achievement_desc_${row.id}`,
-        // 隐藏成就没达成时不剧透条件（描述换成一句提示）
-        row.hidden && !row.achieved ? texts.hiddenHint : row.description,
-        config.descColor,
-        config.descFontSize,
-        config.descPosition,
-        config.descSize,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
-    node.addChild(
-      UiHelper.createLabel(
-        `achievement_progress_${row.id}`,
-        texts.progress.split("{progress}").join(`${row.progress}`).split("{target}").join(`${row.target}`),
-        config.progressColor,
-        config.progressFontSize,
-        config.progressPosition,
-        config.progressSize,
-      ),
-    );
-    node.addChild(this.createAction(row, busy));
-    return node;
-  }
-
-  /** 状态按钮：可领（绿）/ 已领（灰）/ 未达成（灰，不可点） */
-  private createAction(row: AchievementView, busy: boolean) {
-    const config = layout.row;
-    const claimable = row.achieved && !row.claimed;
-    const node = UiHelper.createNode(`achievement_action_${row.id}`, config.actionPosition, config.actionSize);
-    const graphics = node.addComponent(Graphics);
-    const size = config.actionSize;
-    graphics.roundRect(-size.width / 2, -size.height / 2, size.width, size.height, config.actionRadius);
-    graphics.fillColor = claimable ? config.claimFill : row.claimed ? config.claimedFill : config.lockedFill;
-    graphics.fill();
-    const text = busy ? texts.claim : row.claimed ? texts.claimed : claimable ? texts.claim : texts.locked;
-    node.addChild(
-      UiHelper.createLabel(
-        `achievement_action_label_${row.id}`,
-        text,
-        claimable ? config.actionTextColor : config.lockedTextColor,
-        config.actionFontSize,
-        new Vec2(),
-        config.actionSize,
-      ),
-    );
-    if (claimable && !busy) {
-      node.on(Node.EventType.TOUCH_END, () => void this.onClaim(row.id), this);
-      // 点击音（#685）：只有「可领取」这一格是真的按钮（不可领的那些不绑，点了也不该响）
-      SoundManager.bindClick(node);
-      blockClickThrough(node);
-    }
-    return node;
-  }
-
+  /** 点领取（业务只在这里：走服务端 + 结果飘字；行组件只回调，不认识业务） */
   private async onClaim(achievementId: string) {
     const result = await AchievementStore.claim(achievementId);
     if (!this.isOpen()) return;
     if (result.ok) {
-      // 背包满时奖励进了邮箱（服务端把整份转成邮件），提示要指路，不然玩家以为没拿到
-      GameUiHelper.createTipText(result.mailId ? texts.claimMail : texts.claimSuccess);
+      // 背包满时服务端把整份奖励转成邮件（#429），只负责告诉玩家去哪儿拿
+      GameUiHelper.createTipText(result.mailId ? achievementTexts.claimMail : achievementTexts.claimSuccess);
       return;
     }
-    GameUiHelper.createTipText(result.code === CODE_BAG_FULL ? texts.claimBagFull : texts.claimFailed);
+    GameUiHelper.createTipText(result.code === CODE_BAG_FULL ? achievementTexts.claimBagFull : achievementTexts.claimFailed);
   }
-
-  private createEmpty(text: string) {
-    const node = UiHelper.createNode("achievement_empty", new Vec2(), layout.list.size);
-    node.addChild(
-      UiHelper.createLabel("achievement_empty_text", text, layout.row.descColor, layout.row.nameFontSize, new Vec2(), layout.list.size),
-    );
-    return node;
-  }
-
 
   //#endregion
 
   protected reset() {
     this.category = achievementCategories[0];
-    this.tabNodes.clear();
-    this.tabLabels.clear();
     this.tabItems = null;
-    this.summaryLabel = null;
     this.listContent = null;
     this.view = null;
   }
