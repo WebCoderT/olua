@@ -149,6 +149,10 @@ export class PushGatewayService implements OnApplicationBootstrap, OnModuleDestr
         const parsed = JSON.parse(text) as { type?: string };
         if (parsed?.type === "ping") {
           socket.send(JSON.stringify({ type: "pong", data: { serverTime: Date.now() } }));
+          // 客户端走的是 JSON ping（浏览器拿不到协议层 pong 帧），核心 sweep 靠虚拟 socket
+          // 的 isAlive 判活、只认命令泵里的 pong 命令。这里必须把 ping 转成 pong 命令上送，
+          // 否则核心每两个探测周期就误判心跳超时并 kick（日志里每 60s 一次的「心跳超时」）。
+          void this.transport.publishCommand({ op: "pong", instanceId: this.instanceId, accountId, channel: this.channel, zoneId });
           return;
         }
       } catch {

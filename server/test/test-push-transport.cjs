@@ -74,6 +74,10 @@ function main() {
   check(/zoneId: number/.test(gateway) && /zoneId,/.test(gateway), "上行命令带 zoneId");
   // 本地真跑发现的两个 bug：push 进程必须自己发 welcome；PushModule 必须自带 ConfigModule
   check(/type: "welcome"/.test(gateway) && /heartbeatMs/.test(gateway), "push 进程自己发 welcome（否则客户端卡在 Connecting）");
+  // 心跳断线根因：客户端走 JSON ping（浏览器拿不到协议层 pong 帧），核心 sweep 只认命令泵的 pong。
+  // push 收到 ping 必须转发 op:"pong" 给核心，否则核心每两个探测周期误判超时并 kick。
+  const pingBranch = gateway.slice(gateway.indexOf('parsed?.type === "ping"'), gateway.indexOf('parsed?.type === "ping"') + 500);
+  check(/publishCommand\(\{ op: "pong"/.test(pingBranch), "push 收到 JSON ping 转发 pong 命令给核心（否则周期性 kick）");
   const pushModule = read("src/modules/realtime/push.module.ts");
   check(/ConfigModule\.forRoot/.test(pushModule) && /isGlobal: true/.test(pushModule), "PushModule 自带 ConfigModule（独立 Nest app 不继承 AppModule）");
 
