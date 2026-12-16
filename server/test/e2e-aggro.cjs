@@ -78,7 +78,20 @@ function group(title) {
 }
 
 function finish(message) {
-  for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(`${DB_PATH_FILE}${suffix}`, { force: true });
+  // Windows 上 app.close() 后 WAL 的锁可能晚一拍才释放；删不掉就重试（CI Linux 一次即成）
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try {
+      for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(`${DB_PATH_FILE}${suffix}`, { force: true });
+      break;
+    } catch (error) {
+      if (attempt === 19) {
+        // 临时库删不掉不影响测试结论（OS 会在进程退出后回收）；别让清理垃圾反过来把绿测判红
+        console.warn(`  · 临时 db 清理未成功（${error.code ?? "EBUSY"}），已忽略`);
+        break;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
   console.log("");
   if (failures.length === 0) {
     console.log(`${message}（共 ${passed} 条断言）`);
@@ -218,6 +231,9 @@ function presenceEntryOf(presence, accountId, roleId, x, y) {
     group("零、准备：起服 → 玩家建号（落在夹具图）→ 进图铺怪");
 
     app = await NestFactory.create(AppModule.register({ realtime: true }), { logger: false });
+    // DatabaseService 的 onApplicationShutdown 只在启用 shutdown hooks 后被 Nest 调用 ——
+    // 少了这行 DB 连接不关，Windows 上临时 db 会被锁住删不掉（EBUSY）
+    app.enableShutdownHooks();
     app.setGlobalPrefix("api");
     app.useGlobalPipes(httpValidationPipe());
     app.useGlobalFilters(new AllExceptionsFilter());

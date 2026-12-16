@@ -1060,7 +1060,9 @@ async function runSystemSuite(server, tokens) {
   }
 
   // —— 第三支：两个开关都用默认值（没注册码、没开开放注册）→ 管理端注册直接关死 ——
-  const closed = await startServer({ ADMIN_REGISTER_CODE: "" });
+  // 必须显式传 false 覆盖仓库 server/.env 里的 ADMIN_REGISTER_OPEN=true —— 否则「两个开关
+  // 都默认」这一支实际读到 .env 的 true，空注册码也能注册（测试夹具漏屏蔽，不是产品 bug）
+  const closed = await startServer({ ADMIN_REGISTER_CODE: "", ADMIN_REGISTER_OPEN: "false" });
   try {
     const denied = await api(closed.baseUrl, "POST", "/api/admin/auth/register", {
       body: { username: "closed_super", password: "closed-mpvk-7" },

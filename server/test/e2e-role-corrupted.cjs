@@ -283,6 +283,18 @@ function writeData(dbPath, roleId, data) {
     process.exitCode = 1;
   } finally {
     if (server) server.child.kill("SIGTERM");
-    for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(`${dbPath}${suffix}`, { force: true });
+    // Windows 上 SIGTERM 后 WAL 的锁可能晚一拍才释放；删不掉就重试（CI Linux 一次即成）
+    for (let attempt = 0; attempt < 20; attempt++) {
+      try {
+        for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(`${dbPath}${suffix}`, { force: true });
+        break;
+      } catch (error) {
+        if (attempt === 19) {
+          console.warn(`  · 临时 db 清理未成功（${error.code ?? "EBUSY"}），已忽略`);
+          break;
+        }
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+      }
+    }
   }
 })();
