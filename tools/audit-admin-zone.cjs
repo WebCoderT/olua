@@ -125,7 +125,7 @@ const seenRoutes = new Set();
 
 for (const ctrl of controllers) {
   const rel = path.relative(ROOT, ctrl.file);
-  const relFromServer = path.relative(SERVER, ctrl.file);
+  const relFromServer = path.relative(SERVER, ctrl.file).replace(/\\/g, "/");
 
   const fileEntry = allow.file.find((e) => e.file === relFromServer);
   const dirEntry = allow.dir.find((e) => relFromServer.startsWith(`${e.dir.replace(/\/+$/, "")}/`));

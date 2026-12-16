@@ -153,6 +153,7 @@ const NAV_GROUPS: NavBranch[] = [
           { to: "/growth", label: "成长参数", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/rebirths", label: "转生配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/samsara-paths", label: "六道轮回", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/monster-cards", label: "怪物卡片", permission: PERMISSION.GAME_CONFIG_READ },
           // 贵族等级是角色成长线（每档挂状态 / 称号 / 特效 / 折扣），不放在物品表里
           { to: "/nobles", label: "贵族等级", permission: PERMISSION.GAME_CONFIG_READ },
         ],

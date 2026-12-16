@@ -138,6 +138,9 @@ const MODULES = {
   adminTeleport: { target: "admin", export: "teleportsApi" },
   // 转生（#1781）：一行 = 一转（门槛 + 等级属性倍率，可增删改；只能从最后一转删）
   adminRebirth: { target: "admin", export: "rebirthsApi" },
+  // 怪物卡片（#2147）：卡片定义 + 每星合成规则（材料清单 / 属性包）
+  adminMonsterCard: { target: "admin", export: "monsterCardsApi" },
+  adminMonsterCardStar: { target: "admin", export: "monsterCardStarsApi" },
   // 世界地图（#1470）：画布节点 + 连线编辑（全量 GET，单节点 / 单边 CRUD）
   adminWorldMap: { target: "admin", export: "worldMapApi" },
   adminMonster: { target: "admin", export: "monstersApi" },

@@ -2,7 +2,6 @@ import GameUiHelper from "../helpers/GameUiHelper";
 import RoleUIManager from "./RoleUIManager";
 import { skills } from "../../configs/skill";
 import { alignShortcutKeys } from "../../configs/role";
-import { getText } from "../../configs/texts";
 import { RoleApi } from "../utils/net/Api";
 import { SkillId } from "../../types/skill";
 import { Role } from "../../entities/Role";

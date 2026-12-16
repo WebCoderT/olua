@@ -201,6 +201,8 @@ const REPO_EDGES = {
   // 转生配置（#1781）：一行 = 一转，管理端页 / 玩家转生动作的口径都在 game-config + roles 域；
   // 运行时倍率由 `runtime-config-cache` 现查，所以 game-config 自己读、自己写
   "database/repositories/rebirth.repository.ts": ["modules/game-config"],
+  "database/repositories/monster-card.repository.ts": ["modules/game-config"],
+  "database/repositories/monster-card-star.repository.ts": ["modules/game-config"],
   "database/repositories/account.repository.ts": [
     "modules/auth",
     "modules/roles",

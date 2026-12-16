@@ -38,6 +38,11 @@ import { MoneyUseDto, MoneyUseResultDto } from "../modules/roles/dto/money-use.d
 import { CreateMoneyItemDto, MoneyItemDto, MoneyItemPageDto, MoneyItemQueryDto, RemoveMoneyItemResultDto, UpdateMoneyItemDto } from "../modules/game-config/dto/money-item.dto";
 import { CreateLevelScrollDto, LevelScrollDto, LevelScrollPageDto, LevelScrollQueryDto, RemoveLevelScrollResultDto, UpdateLevelScrollDto } from "../modules/game-config/dto/level-scroll.dto";
 import { CreateRebirthDto, RebirthDto, RebirthPageDto, RebirthQueryDto, RemoveRebirthResultDto, UpdateRebirthDto } from "../modules/game-config/dto/rebirth.dto";
+import {
+  MonsterCardDto, MonsterCardPageDto, MonsterCardQueryDto, CreateMonsterCardDto, UpdateMonsterCardDto,
+  RemoveMonsterCardResultDto, CardMaterialDto, MonsterCardStarDto, MonsterCardStarPageDto,
+  MonsterCardStarQueryDto, MonsterCardStarBodyDto, RemoveMonsterCardStarResultDto,
+} from "../modules/game-config/dto/monster-card.dto";
 import { RebirthRequestDto, RebirthResultDto } from "../modules/roles/dto/rebirth.dto";
 import { CreateReturnStoneDto, RemoveReturnStoneResultDto, ReturnStoneDto, ReturnStonePageDto, ReturnStoneQueryDto, UpdateReturnStoneDto } from "../modules/game-config/dto/return-stone.dto";
 // 红包 / 贵族 / 兑换比例（#1798）
@@ -336,6 +341,19 @@ export const SWAGGER_MODELS = [
   CreateLevelScrollDto,
   UpdateLevelScrollDto,
   RemoveLevelScrollResultDto,
+  // 怪物卡片（#2147）：卡片定义 + 每星合成规则（材料清单 / 属性包）
+  MonsterCardDto,
+  MonsterCardPageDto,
+  MonsterCardQueryDto,
+  CreateMonsterCardDto,
+  UpdateMonsterCardDto,
+  RemoveMonsterCardResultDto,
+  CardMaterialDto,
+  MonsterCardStarDto,
+  MonsterCardStarPageDto,
+  MonsterCardStarQueryDto,
+  MonsterCardStarBodyDto,
+  RemoveMonsterCardStarResultDto,
   // 转生（#1781）：一行 = 一转（门槛 + 等级属性倍率）
   RebirthDto,
   RebirthPageDto,

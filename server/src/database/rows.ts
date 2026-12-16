@@ -1898,6 +1898,37 @@ export interface DropTableRow {
  * seed 自生成物 MONSTER_DROPS（220 只全内联）；后台 PATCH **整份替换**，改表即时生效
  * （将来的服务端掉落结算直读本表，与 monsters 表同一读法）。
  */
+/**
+ * 怪物卡片定义（#2147）：一行 = 一种怪物卡片。
+ * `monster_id` 只用于展示来源，无外键（怪物删了不级联）；quality 是品质等级数值。
+ */
+export interface MonsterCardRow {
+  id: string;
+  monster_id: string;
+  label: string;
+  icon: string;
+  /** 品质等级（1 起，越大越高；代码不当枚举解释） */
+  quality: number;
+  /** 最高星级（1~10） */
+  max_star: number;
+  updated_at: number;
+}
+
+/**
+ * 卡片星级合成规则（#2147）：(card_id, target_star) 联合主键。
+ * materials / attr_bonus 都是 JSON 字符串，服务端只校验形状、不解释属性含义。
+ */
+export interface MonsterCardStarRow {
+  card_id: string;
+  /** 目标星级（2~10；1 星是初始态，无规则） */
+  target_star: number;
+  /** 材料清单 JSON：`[{star:number,count:number}]` */
+  materials: string;
+  /** 属性加成包 JSON：`{[key:string]:number}`，键名后台自由填 */
+  attr_bonus: string;
+  updated_at: number;
+}
+
 export interface MonsterDropRow {
   /** 怪物 key（= monsters.id；主键，不可增删行） */
   monster_key: string;

@@ -498,3 +498,27 @@ export const EFFECT_SORT: SortSpec<"id" | "name" | "updatedAt"> = {
   default: "updatedAt",
   defaultOrder: "desc",
 };
+
+/** 怪物卡片定义（#2147）：默认按 id 升序，与后台陈列的「按 monster_id 找卡」直觉一致 */
+export const MONSTER_CARD_SORT: SortSpec<"id" | "monsterId" | "quality" | "maxStar" | "updatedAt"> = {
+  columns: {
+    id: "id",
+    monsterId: "monster_id",
+    quality: "quality",
+    maxStar: "max_star",
+    updatedAt: "updated_at",
+  },
+  default: "id",
+  defaultOrder: "asc",
+};
+
+/** 卡片星级规则（#2147）：默认按 card_id + target_star 升序（合成链从 2 星往上排） */
+export const MONSTER_CARD_STAR_SORT: SortSpec<"cardId" | "targetStar" | "updatedAt"> = {
+  columns: {
+    cardId: "card_id",
+    targetStar: "target_star",
+    updatedAt: "updated_at",
+  },
+  default: "targetStar",
+  defaultOrder: "asc",
+};

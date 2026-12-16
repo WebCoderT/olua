@@ -4351,6 +4351,8 @@
                 "fashion",
                 "dropTable",
                 "monsterDrop",
+                "monsterCard",
+                "monsterCardStar",
                 "drop",
                 "levelCurve",
                 "equipmentVariant",
@@ -4663,6 +4665,8 @@
                 "fashion",
                 "dropTable",
                 "monsterDrop",
+                "monsterCard",
+                "monsterCardStar",
                 "drop",
                 "levelCurve",
                 "equipmentVariant",
@@ -12345,6 +12349,634 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/RemoveReturnStoneResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/monster-cards": {
+      "get": {
+        "description": "`keyword` 模糊匹配 id / 名称 / 来源怪物 id，`quality` 只看某一品质。\n\n**排序**：`sort` 取 `id` / `monsterId` / `quality` / `maxStar` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminMonsterCard.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配 id / 名称 / 来源怪物 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "quality",
+            "required": false,
+            "in": "query",
+            "description": "只看某一品质等级",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MonsterCardPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "怪物卡片列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MonsterCardPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/MonsterCardQueryDto"
+        }
+      },
+      "post": {
+        "description": "只填来源怪物 id 就能建：`id` 缺省 `card_<怪物 id>`、名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。\n\n- `id` 撞已有行 → 409（`50171`）。\n- 建完记得到「星级规则」为它配 2~10 星的合成材料 —— 缺行 = 那一星无法合成。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMonsterCard.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMonsterCardDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的卡片",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MonsterCardDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建怪物卡片",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MonsterCardDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/monster-cards/{id}": {
+      "patch": {
+        "description": "只改请求体里出现的字段。**`id` 不可改**（路径参数就是主键）。\n\n- `maxStar` 调小不会自动删掉更高的星级规则 —— 那些规则留着但用不到；要清就到星级规则页删。\n- `id` 不存在 → 404（`50170`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMonsterCard.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "卡片 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMonsterCardDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的卡片",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MonsterCardDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑怪物卡片（部分更新）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MonsterCardDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "删掉这张卡片定义，并级联删掉它的全部星级规则（返回值 `starsRemoved` 是删掉的规则条数）。\n\n本期客户端未接入，玩家持有数据不在这里处理。卡片 id 不存在 → 404（`50170`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMonsterCard.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "卡片 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除结果（含级联删掉的规则数）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveMonsterCardResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除怪物卡片（级联删星级规则）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveMonsterCardResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/monster-card-stars": {
+      "get": {
+        "description": "传 `cardId` 只看一张卡的合成链（按目标星升序），不传则列全部。规则是小表，一次返回全量不分页。\n\n**缺行 = 那一星无法合成**（不回落出厂配方）。建卡后要给 2~maxStar 每星各配一条。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminMonsterCardStar.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字（不同接口含义见其说明）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "cardId",
+            "required": false,
+            "in": "query",
+            "description": "只看某一张卡的星级规则",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "规则列表（list 为全量）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MonsterCardStarPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "星级规则列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MonsterCardStarPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/MonsterCardStarQueryDto"
+        }
+      }
+    },
+    "/admin/monster-card-stars/{cardId}/{targetStar}": {
+      "post": {
+        "description": "`targetStar` 由路径给出，必须落在 2 ~ 该卡 maxStar；1 星是初始态没有规则。\n\n- 材料清单非空，每项 `{star, count}`：star 在 1~10、count ≥1，任意组合 —— 例如 `5×1星→2星`、`1×2星 + 20×1星→3星`。\n- `attrBonus` 是数值字典（键名自由填，如 `{physicalAttack:10,maxHp:50}`），本期只是配置留档，**不参与任何结算**。\n- 目标星规则已存在 → 400（`50173` 语境的提示），请用编辑。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMonsterCardStar.create",
+        "parameters": [
+          {
+            "name": "cardId",
+            "required": true,
+            "in": "path",
+            "description": "卡片 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetStar",
+            "required": true,
+            "in": "path",
+            "description": "目标星级（2~10）",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonsterCardStarBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的星级规则",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MonsterCardStarDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建一条星级规则",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MonsterCardStarDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "patch": {
+        "description": "按 `(cardId, targetStar)` 定位，整份替换 `materials` / `attrBonus`。\n\n规则不存在 → 404（`50172`）。卡片不存在 → 404（`50170`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMonsterCardStar.update",
+        "parameters": [
+          {
+            "name": "cardId",
+            "required": true,
+            "in": "path",
+            "description": "卡片 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetStar",
+            "required": true,
+            "in": "path",
+            "description": "目标星级",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonsterCardStarBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的星级规则",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MonsterCardStarDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑一条星级规则（部分更新）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MonsterCardStarDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "删掉后那一星无法合成（空表不回落出厂配方）。规则不存在 → 404（`50172`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMonsterCardStar.delete",
+        "parameters": [
+          {
+            "name": "cardId",
+            "required": true,
+            "in": "path",
+            "description": "卡片 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetStar",
+            "required": true,
+            "in": "path",
+            "description": "目标星级",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveMonsterCardStarResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除一条星级规则",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveMonsterCardStarResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -35146,6 +35778,296 @@
           "removed"
         ]
       },
+      "MonsterCardDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "卡片 id"
+          },
+          "monsterId": {
+            "type": "string",
+            "description": "来源怪物 id（仅展示用，无外键）"
+          },
+          "label": {
+            "type": "string",
+            "description": "卡片名称"
+          },
+          "icon": {
+            "type": "string",
+            "description": "卡面图标资源路径（空 = 不显示）"
+          },
+          "quality": {
+            "type": "number",
+            "description": "品质等级（数值越大越高）"
+          },
+          "maxStar": {
+            "type": "number",
+            "description": "最高星级（1~10）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "monsterId",
+          "label",
+          "icon",
+          "quality",
+          "maxStar",
+          "updatedAt"
+        ]
+      },
+      "MonsterCardPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的卡片定义",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonsterCardDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "CreateMonsterCardDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "卡片 id（缺省 card_<怪物 id>）"
+          },
+          "monsterId": {
+            "type": "string",
+            "description": "来源怪物 id"
+          },
+          "label": {
+            "type": "string",
+            "description": "卡片名称（缺省由服务端派生）"
+          },
+          "icon": {
+            "type": "string",
+            "description": "卡面图标资源路径"
+          },
+          "quality": {
+            "type": "number",
+            "description": "品质等级（1~100，缺省 1）",
+            "minimum": 1
+          },
+          "maxStar": {
+            "type": "number",
+            "description": "最高星级（1~10，缺省 10）",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "monsterId"
+        ]
+      },
+      "UpdateMonsterCardDto": {
+        "type": "object",
+        "properties": {
+          "monsterId": {
+            "type": "string",
+            "description": "来源怪物 id"
+          },
+          "label": {
+            "type": "string",
+            "description": "卡片名称"
+          },
+          "icon": {
+            "type": "string",
+            "description": "卡面图标资源路径"
+          },
+          "quality": {
+            "type": "number",
+            "description": "品质等级",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "maxStar": {
+            "type": "number",
+            "description": "最高星级",
+            "minimum": 1,
+            "maximum": 10
+          }
+        }
+      },
+      "RemoveMonsterCardResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "被删的卡片 id"
+          },
+          "starsRemoved": {
+            "type": "number",
+            "description": "一并删掉的星级规则条数"
+          }
+        },
+        "required": [
+          "id",
+          "starsRemoved"
+        ]
+      },
+      "CardMaterialDto": {
+        "type": "object",
+        "properties": {
+          "star": {
+            "type": "number",
+            "description": "材料星级",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "count": {
+            "type": "number",
+            "description": "需要的张数",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "star",
+          "count"
+        ]
+      },
+      "MonsterCardStarDto": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string",
+            "description": "卡片 id"
+          },
+          "targetStar": {
+            "type": "number",
+            "description": "目标星级（2~10）"
+          },
+          "materials": {
+            "description": "材料清单（星级 + 数量）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardMaterialDto"
+            }
+          },
+          "attrBonus": {
+            "type": "object",
+            "description": "属性加成包（键名后台自由填）",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "cardId",
+          "targetStar",
+          "materials",
+          "attrBonus",
+          "updatedAt"
+        ]
+      },
+      "MonsterCardStarPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的星级规则",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonsterCardStarDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "MonsterCardStarBodyDto": {
+        "type": "object",
+        "properties": {
+          "materials": {
+            "description": "材料清单（星级 + 数量，非空）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardMaterialDto"
+            }
+          },
+          "attrBonus": {
+            "type": "object",
+            "description": "属性加成包（键名自由填，值为数值）",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            }
+          }
+        },
+        "required": [
+          "materials",
+          "attrBonus"
+        ]
+      },
+      "RemoveMonsterCardStarResultDto": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string",
+            "description": "卡片 id"
+          },
+          "targetStar": {
+            "type": "number",
+            "description": "被删的目标星级"
+          }
+        },
+        "required": [
+          "cardId",
+          "targetStar"
+        ]
+      },
       "RedPacketDto": {
         "type": "object",
         "properties": {
@@ -45462,6 +46384,91 @@
           }
         }
       },
+      "MonsterCardQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配 id / 名称 / 来源怪物 id"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          },
+          "quality": {
+            "type": "number",
+            "description": "只看某一品质等级",
+            "minimum": 1
+          }
+        }
+      },
+      "MonsterCardStarQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字（不同接口含义见其说明）"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          },
+          "cardId": {
+            "type": "string",
+            "description": "只看某一张卡的星级规则"
+          }
+        }
+      },
       "RebirthQueryDto": {
         "type": "object",
         "properties": {
@@ -45829,6 +46836,8 @@
               "fashion",
               "dropTable",
               "monsterDrop",
+              "monsterCard",
+              "monsterCardStar",
               "drop",
               "levelCurve",
               "equipmentVariant",

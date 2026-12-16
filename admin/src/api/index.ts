@@ -41,6 +41,8 @@ export {
   noblesApi,
   exchangeRateApi,
   rebirthsApi,
+  monsterCardsApi,
+  monsterCardStarsApi,
   returnStonesApi,
   teleportsApi,
   worldMapApi,
