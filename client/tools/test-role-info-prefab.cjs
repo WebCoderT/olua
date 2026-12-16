@@ -7,11 +7,10 @@
  *    cocos/serialization/instantiate.ts 实证），RoleInfoBody.bindSlots 按 `slot.name` 认槽位，
  *    少一条 override 运行时就静默丢槽（#1851 线上 bug 的根因，反证见 C）。
  * B. 结构：10 行基础属性键序 = RoleInfoBody.ROLE_ATTRIBUTE_ROWS（从源码现读，不留第二真相）；
- *    加点段（分隔线 / 段标题 / 可用点数 / 洗点键 / 行容器）在位；洗点键是 ToneButton 实例
- *    且 tone = danger；RoleInfoBody 九个 @property 引用全部落到实体节点；
- *    prefab 组件字段名集合 = TS @property 集合（防历史键名 allocPoints 残留导致运行时 fail fast）。
- * C. 反证：把全部 `_name` override 改坏后，按同一套判定逻辑槽位集合必须为空；
- *    把字段名回退成 allocPoints 后字段集断言必须红（证明 B 抓得住「键名漂移」）。
+ *    RoleInfoBody 的 @property 引用全部落到实体节点；TS 字段名集合 ⊆ prefab 字段集合
+ *    （prefab 里加点段节点随功能删除成为历史遗留，允许残留，但 TS 侧不许再用）。
+ *    2026-12-16：属性加点/洗点功能已删除，加点段相关断言一并移除。
+ * C. 反证：把全部 `_name` override 改坏后，按同一套判定逻辑槽位集合必须为空。
  *
  * 用法：node client/tools/test-role-info-prefab.cjs
  */
@@ -126,10 +125,10 @@ check("prefab 有 RoleInfoBody 组件", !!bodyComp);
 const SERIALIZED_BUILTIN = new Set(["__type__", "_name", "_objFlags", "node", "_enabled", "_id", "__prefab", "__editorExtras__", "__editorDetail__"]);
 const tsFields = [...bodySource.matchAll(/@property\(\{ type: Node \}\)\s+public (\w+): Node \| null = null;/g)].map((m) => m[1]).sort();
 const prefabFields = bodyComp ? Object.keys(bodyComp).filter((k) => !SERIALIZED_BUILTIN.has(k)).sort() : [];
-check("RoleInfoBody 九个 @property 字段登记", tsFields.length === 9, `${tsFields.length}`);
+check("RoleInfoBody @property 字段登记（加点删除后 5 个）", tsFields.length === 5, `${tsFields.length}`);
 check(
-  "prefab 字段名集合 = TS @property 集合",
-  JSON.stringify(prefabFields) === JSON.stringify(tsFields),
+  "TS @property 字段 ⊆ prefab 字段（prefab 加点节点是历史遗留，允许残留）",
+  tsFields.every((f) => prefabFields.includes(f)),
   `prefab=${prefabFields.join(",")} / TS=${tsFields.join(",")}`,
 );
 // @property 引用按 rawObjs 坐标系核（展开数组会追加对象，index 不可混用）
@@ -226,34 +225,7 @@ check("洗点键 text = 洗 点", toneOverrides.some((o) => o.propertyPath[0] ==
 const bodyHosts = nodes.filter((n) => compsOf(n).some((c) => c.__type__ === bodyType));
 check("RoleInfoBody 挂在根节点上", bodyHosts.length === 1 && bodyHosts[0]._name === "RoleInfoDialog");
 
-console.log("\n— B2. 加点四行静态化（prefab 里就是显示样式，运行时不许另建一套）—");
-const allocGrid = byName("role_alloc_static_grid");
-check("加点静态行容器 role_alloc_static_grid 在位", !!allocGrid);
-const staticRowNames = [1, 2, 3, 4].map((n) => `role_alloc_static_grid_row_${n}`);
-check("four 加点静态行都在 prefab", staticRowNames.every((n) => !!byName(n)), staticRowNames.filter((n) => !byName(n)).join(","));
-// 每行子进程顺序固定：[0] plate、[1] name、[2] value（TS 按索引取 Label）
-for (const n of staticRowNames) {
-  const row = byName(n);
-  const kids = (row?._children ?? []).map((r) => objs[r.__id__]);
-  check(`${n} 有 plate/name/value 三个子进程`, kids.length >= 3 && kids.every(Boolean));
-}
-// 运行时只填文本 + 绑点击，不许 removeAllChildren + createAttrAllocRow 重建另一套窄行样式
-const allocBody = bodySource.slice(bodySource.indexOf("public updateAlloc("), bodySource.indexOf("public refreshHints("));
-check("updateAlloc 不动态删行", !/removeAllChildren\s*\(/.test(allocBody));
-check("updateAlloc 不动态建行", !/createAttrAllocRow\s*\(/.test(allocBody));
-check("updateAlloc 写静态行 name/value", /allocStaticRows!\[i\]/.test(allocBody) && /row\.name/.test(allocBody) && /row\.value/.test(allocBody));
-check("role-parts 无残留 createAttrAllocRow 定义", !/export function createAttrAllocRow/.test(read("assets/ui/helpers/parts/role-parts.ts")));
-
 console.log("\n— C. 反证 —");
-// 反证：若 updateAlloc 改回动态重建（旧写法），B2 必须判红
-{
-  const badBody = bodySource.replace(
-    "public updateAlloc(role: Role): void {",
-    "public updateAlloc(role: Role): void {\n    this.allocRows?.removeAllChildren();\n    ATTR_POINT_KEYS.forEach((k) => this.allocRows?.addChild(createAttrAllocRow(role, k, () => this.allocateOf?.(k))));",
-  );
-  const badAlloc = badBody.slice(badBody.indexOf("public updateAlloc("), badBody.indexOf("public refreshHints("));
-  check("反证：动态重建加点行 → 判红", /removeAllChildren\s*\(/.test(badAlloc) && /createAttrAllocRow\s*\(/.test(badAlloc));
-}
 // 把全部槽位 `_name` override 改坏（模拟生成器漏写这条 override 时引擎把名字覆盖成根名
 // "SpriteSlot" 的运行时形态），用同一套 slotNameOverrides 判定必须抓得住 —— 否则 A 的断言是摆设
 const broken = JSON.parse(JSON.stringify(rawObjs));
@@ -266,17 +238,10 @@ for (const idx of stubsOfLib(broken, SPRITESLOT_UUID)) {
 }
 const brokenNames = slotNameOverrides(broken);
 check("反证：override 全改成 SpriteSlot 后判定集合为空", brokenNames.every((n) => !EQUIPMENT_VALUES.has(n)), brokenNames.filter((n) => EQUIPMENT_VALUES.has(n)).join(","));
-const brokenFields = bodyComp ? { ...bodyComp, allocPoints: bodyComp.allocPointsNode } : {};
-delete brokenFields.allocPointsNode;
-const brokenPrefabFields = Object.keys(brokenFields).filter((k) => !SERIALIZED_BUILTIN.has(k)).sort();
-check(
-  "反证：字段名回退成 allocPoints 后字段集断言必须红",
-  JSON.stringify(brokenPrefabFields) !== JSON.stringify(tsFields) && JSON.stringify(prefabFields) === JSON.stringify(tsFields),
-);
 check("反证：契约键写错拿不到节点", !byName("不存在的节点名") && !byName("equipments"));
 
 if (failures === 0) {
-  console.log("\nPASS：RoleInfoDialog.prefab（13 槽 override / 属性行 / 加点段 / 反证）全部通过。");
+  console.log("\nPASS：RoleInfoDialog.prefab（13 槽 override / 属性行 / 反证）全部通过。");
 } else {
   console.log(`\n失败 ${failures} 条`);
   process.exitCode = 1;

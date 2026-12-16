@@ -22,45 +22,6 @@ export const roleInfoDialogLayout = {
   // 立绘区（稿 .preview）已整体移除（#1231）：不裁剪、不盖框、不要背景板，
   // 内观（role_in_show：衣服 + 武器）作为原点包装节点直接挂在弹窗上原样全显；
   // #1089 的层级修复保留（内观最先挂，装备槽等兄弟画在它之上）。
-  /**
-   * 属性加点内联段（#1851，稿 .ri-add：贴右栏底部；几何与生成器 gen-role-info-prefab.cjs
-   * 的 ALLOC 快照同源）。分隔线 + 段头（属性加点 / 可用点数 / 洗点）在 prefab；
-   * 四行是数据驱动的（力量 / 敏捷 / 体质 / 精神），运行时挂进 rows 容器。
-   *
-   * 「属 性」入口按钮已随稿删除（#1851）：加点就在本弹窗右栏，独立的属性弹窗
-   * （AttrAllocateDialog）整体退役，NPC「属性」功能改开本弹窗（configs/npcClicks）。
-   */
-  alloc: {
-    /**
-     * 分隔线（稿 .ri-add > .divider；186 = 右栏列宽，T.line[1]）。
-     * #1925 重排（贴右栏底部）：divider -104 / 段头 -128 / rows 顶 -111，
-     * 行区 -111..-271（160 = 4×34 + 3×8），弹窗底 -285 留 14 —— 旧几何 rows 顶(-141)
-     * 压在段头(-144..-162)上、行底(-301)超出弹窗底，首行与段头重叠、末行被截断。
-     */
-    divider: { name: "role_alloc_divider", x: 264, y: -25.685, width: 186 },
-    /** 段头：属性加点（金，左对齐）/ 可用点数（jade，运行时写数字）/ 洗点按钮（danger，右贴列缘） */
-    title: { name: "role_alloc_title", x: 171, y: -49.685, width: 64, height: 18, fontSize: T.fontSize.f13 },
-    points: { name: "role_alloc_points", x: 237, y: -49.685, width: 62, height: 16, fontSize: T.fontSize.f12 },
-    reset: { name: "role_alloc_reset", x: 328, y: -49.685, size: new Size(58, 24), fontSize: T.fontSize.f12 },
-    /** 四行容器（顶锚 + 纵向 Layout，spacing 8；行 186×34 运行时挂，稿 .arow 34 高） */
-    rows: { name: "role_alloc_rows", x: 264, y: -66.685, width: 186, height: 160, gap: 8 },
-    /** 单行（稿 .arow：34 高圆角行卡片，名称 / 作用说明 / 已分配点数 / 「＋」） */
-    row: {
-      width: 186,
-      height: 34,
-      /** 名称列（左对齐）：力量 / 敏捷 / 体质 / 精神（稿 .arow b = fs-12） */
-      nameWidth: 34,
-      nameFontSize: T.fontSize.f12,
-      /** 作用说明（左对齐、小字）：物理攻击 / 暴击率 / 生命上限 / 物防 / 法攻 / 法力 */
-      descWidth: 76,
-      descFontSize: T.fontSize.f10,
-      /** 已分配点数（右对齐，固定一格；稿 .arow .val = fs-12） */
-      valueWidth: 28,
-      valueFontSize: T.fontSize.f12,
-      /** 「＋」按钮：贴行右缘（稿 .btn-plus 26×22） */
-      add: { size: new Size(26, 22), fontSize: T.fontSize.f12 },
-    },
-  },
 };
 
 /**

@@ -1,8 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab, Sprite } from "cc";
 import type { Role } from "../../../entities/Role";
 import { Equipment, EQUIPMENT_TYPE } from "../../../types/good";
-import type { AttrPointKey } from "../../../types/role";
-import { ATTR_POINT_KEYS } from "../../../types/role";
 import { equipmentSlots } from "../../../configs/equipments";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { goodShowAttributesLabel } from "../../../configs/good";
@@ -23,12 +21,6 @@ const { ccclass, property } = _decorator;
 export interface RoleInfoSlotHandlers {
   unequip: (type: EQUIPMENT_TYPE) => void;
   equipBetter: (type: EQUIPMENT_TYPE) => void;
-}
-
-/** 属性加点段的回调（「＋」加一点 / 洗点，业务在 RoleInfoDialog；#1851 起加点内联进本弹窗） */
-export interface RoleInfoAllocHandlers {
-  allocate: (key: AttrPointKey) => void;
-  reset: () => void;
 }
 
 /**
@@ -78,6 +70,20 @@ function attributeValueOf(role: Role, key: keyof Role): string {
 }
 
 /**
+ * 角色信息弹窗**本体** prefab 的运行时契约（#1517）
+ * prefab 里固定节点名登记在此，是单测断言 prefab 结构的单一真相。
+ * 组件引用走 prefab 序列化的 @property；这里只登记填数据时得按名字找的那几处。
+ */
+export const roleInfoDialogPrefab = {
+  nodes: {
+    inShowSlot: "in_show_slot",
+    attributeTitle: "role_basic_attributes",
+    attributeName: "name",
+    attributeValue: "value",
+  },
+};
+
+/**
  * 角色信息弹窗**本体**组件（#1512 后续：弹窗内容层 prefab 化）
  *
  * 本体是 `ui/prefabs/dialogs/RoleInfoDialog.prefab`，由 Game 场景的
@@ -96,33 +102,6 @@ function attributeValueOf(role: Role, key: keyof Role): string {
  * `RoleInfoDialog` 直接 fail fast，不再静默画出第二套样式的弹窗。
  * 装备槽的右键脱装 / 角标一键换装、属性与加点刷新、洗点确认都走同一套数据层。
  */
-/**
- * 角色信息弹窗**本体** prefab 的运行时契约（#1517）
- *
- * 与 `DialogFrame.ts` 的 dialogFramePrefab 同一套做法：prefab 里的固定节点名登记在这里，
- * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
- *
- * 组件引用（13 个装备槽分组、属性列表、属性加点段）**不走名字查找**，而是 prefab 序列化的
- * @property；这里只登记 RoleInfoBody 填数据时不得不按名字找的那几处。
- */
-export const roleInfoDialogPrefab = {
-  nodes: {
-    /** 内观容器（RoleInShowView 挂进来；prefab 里自带一块只在编辑器可见的占位） */
-    inShowSlot: "in_show_slot",
-    /** 属性列表的分组标题（文案见 texts.label_attributes_base） */
-    attributeTitle: "role_basic_attributes",
-    /** 属性行内的名称与数值（行节点名 = 运行时快照的 key，值是运行时快照） */
-    attributeName: "name",
-    attributeValue: "value",
-    /** 属性加点段的段头标题与可用点数（#1851） */
-    allocTitle: "role_alloc_title",
-    allocPoints: "role_alloc_points",
-    /** 加点四行的容器（静态四行已在 prefab 里，运行时只填数据/绑点击，不再动态建行） */
-    allocRows: "role_alloc_rows",
-    /** 加点段的静态行容器：四行铺在这里，顺序 = ATTR_POINT_KEYS（#1851 静态化） */
-    allocStaticGrid: "role_alloc_static_grid",
-  },
-};
 
 @ccclass("RoleInfoBody")
 export default class RoleInfoBody extends Component {
@@ -149,18 +128,6 @@ export default class RoleInfoBody extends Component {
   /** 基础属性列表容器（标题 + 10 行；行节点名 = 运行时快照的 key） */
   @property({ type: Node })
   public attributeList: Node | null = null;
-  /** 属性加点段的段标题（#1856 改 @property 引用：getChildByName 层级假设太脆） */
-  @property({ type: Node })
-  public allocTitleNode: Node | null = null;
-  /** 属性加点段：可用点数（`alloc_points` 的 Label 现取） */
-  @property({ type: Node })
-  public allocPointsNode: Node | null = null;
-  /** 加点四行的容器（行是数据驱动的，运行时挂） */
-  @property({ type: Node })
-  public allocRows: Node | null = null;
-  /** 「洗 点」按钮（ToneButton 实例，danger 档；点击走 ConfirmDialog 两步确认） */
-  @property({ type: Node })
-  public resetButton: Node | null = null;
 
   /** 槽位节点（按装备槽类型索引） */
   private slots = new Map<EQUIPMENT_TYPE, Node>();
@@ -173,10 +140,6 @@ export default class RoleInfoBody extends Component {
    */
   private slotRendered = new Map<EQUIPMENT_TYPE, string>();
 
-  /** 可用点数（右对齐；加完点 / 洗点只改这一处） */
-  public get allocPoints(): Label | null {
-    return this.allocPointsNode?.getComponent(Label) ?? null;
-  }
 
   protected onLoad() {
     // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板/假标题
@@ -189,32 +152,25 @@ export default class RoleInfoBody extends Component {
       this.leftSlots &&
       this.rightSlots &&
       this.bottomSlots &&
-      this.attributeList &&
-      this.allocTitleNode &&
-      this.allocPoints &&
-      this.allocRows &&
-      this.resetButton
+      this.attributeList
     );
   }
 
-  /** 绑定角色数据：槽位交互、加点段、属性初值（只在弹窗首次打开时调一次） */
-  public bind(role: Role, slots: RoleInfoSlotHandlers, alloc: RoleInfoAllocHandlers): void {
+  /** 绑定角色数据：槽位交互、属性初值（只在弹窗首次打开时调一次） */
+  public bind(role: Role, slots: RoleInfoSlotHandlers): void {
     this.bindSlots(role, slots);
-    this.bindAlloc(alloc);
     this.updateAttributes(role);
-    this.updateAlloc(role);
   }
 
   /**
-   * 缓存复用弹窗时重刷全部数据：不重建节点、不重绑事件（事件在 bindSlots/bindAlloc 里只挂一次）。
-   * 13 槽的图标/边框按装备幂等刷新，属性与加点走各自的 dirty check，代价远低于整窗 instantiate。
+   * 缓存复用弹窗时重刷全部数据：不重建节点、不重绑事件（事件在 bindSlots 里只挂一次）。
+   * 13 槽的图标/边框按装备幂等刷新，代价远低于整窗 instantiate。
    */
   public refreshAll(role: Role): void {
     for (const [type] of this.slots) {
       this.updateEquipment(type, role);
     }
     this.updateAttributes(role);
-    this.updateAlloc(role);
   }
 
   /** 单个槽位刷新（换装后由 RoleInfoDialog.updateDialog 调用） */
@@ -241,91 +197,12 @@ export default class RoleInfoBody extends Component {
     });
   }
 
-  /**
-   * 属性加点段刷新（#1851）：可用点数 + 段标题防漂移重写 + 四行就地重建
-   *
-   * 加点 / 洗点回执与 roleUpdate 快照（另一台设备加点）都走这里：数据每次现读
-   * 角色快照，重建出来就是最新状态（不在本地加一 —— 那是第二个真相）。
-   * 四行挂在 prefab 的 role_alloc_rows 容器（纵向 Layout 自动排），重开弹窗不丢滚动位
-   * —— 根本没有滚动，四行一屏放得下。
-   */
-  public updateAlloc(role: Role): void {
-    if (!this.allocRows) return;
-    // 段标题的文案唯一来源仍是 texts（prefab 里烘的是同一份，运行时再写一次防漂移）；
-    // #1856 起段标题走 @property 引用，不再 `attributeList.parent.getChildByName` ——
-    // 那是「标题与列表同挂 root」的层级假设，prefab 层级一动就静默拿 null
-    const allocTitle = this.allocTitleNode?.getComponent(Label);
-    if (allocTitle) allocTitle.string = getText("label_role_alloc_title");
-    // #1856 dirty check：roleUpdate 快照在战斗中高频到达（hp/mp 每次变化都触发
-    // updateAttributes → updateAlloc），四行与点数没变就别拆了重建
-    const key = JSON.stringify({ points: role.attrPoints ?? 0, attrs: ATTR_POINT_KEYS.map((k) => role.attrs?.[k] ?? 0) });
-    if (key === this.lastAllocKey) return;
-    this.lastAllocKey = key;
-    if (this.allocPoints) this.allocPoints.string = getText("label_role_alloc_points", { points: role.attrPoints ?? 0 });
-    // 静态四行只写两个文本（名称防漂移 + 已分配点数），样式与点击在 prefab / bind 里定死。
-    if (this.allocStaticRows) {
-      ATTR_POINT_KEYS.forEach((k, i) => {
-        const row = this.allocStaticRows![i];
-        if (!row) return;
-        if (row.name) row.name.string = getText(`label_attr_${k}`);
-        if (row.value) row.value.string = String(role.attrs?.[k] ?? 0);
-      });
-    }
-  }
-
-  /** 上次 updateAlloc 渲染的数据指纹（#1856 dirty check；undefined = 首帧必渲染） */
-  private lastAllocKey: string | undefined;
-
   /** 按当前背包刷新所有槽位的「更好装备」角标（RoleInfoDialog.refreshHints 转交） */
   public refreshHints(hasBetter: (type: EQUIPMENT_TYPE) => boolean): void {
     this.hints.forEach((hint, type) => {
       hint.active = hasBetter(type);
     });
   }
-
-  /** 洗点键 + 「＋」回调接线（由 bind 注入，业务在 RoleInfoDialog） */
-  private bindAlloc(alloc: RoleInfoAllocHandlers): void {
-    this.allocateOf = alloc.allocate;
-    // 静态四行：按 prefab 里的固定顺序取（row_1..4 ↔ ATTR_POINT_KEYS），整行点击 = 加一点。
-    // 只在这里解析 / 绑定一次，updateAlloc 只填文本（缓存复用不重复绑）。
-    const grid = this.allocRows?.getChildByName(roleInfoDialogPrefab.nodes.allocStaticGrid);
-    this.allocStaticRows = null;
-    if (grid && grid.children.length >= ATTR_POINT_KEYS.length) {
-      const rows: Array<{ name: Label | null; value: Label | null }> = [];
-      // 每行固定三个子进程：[0] 底板 plate、[1] 名称 name、[2] 数值 value（prefab 烘死的顺序）
-      grid.children.slice(0, ATTR_POINT_KEYS.length).forEach((rowNode, i) => {
-        const key = ATTR_POINT_KEYS[i];
-        rows.push({
-          name: rowNode.children[1]?.getComponent(Label) ?? null,
-          value: rowNode.children[2]?.getComponent(Label) ?? null,
-        });
-        bindPointerAction(rowNode, () => this.allocateOf?.(key), this);
-      });
-      this.allocStaticRows = rows;
-    }
-    const tone = this.resetButton?.getComponent(ToneButton);
-    if (tone) {
-      tone.onTap(alloc.reset, this);
-      return;
-    }
-    // ToneButton 组件缺失时仍保证按钮可点（prefab 半残不让弹窗打不开的那条纪律）；
-    // 走 bindPointerAction 而不是裸 node.on —— 鼠标通道的命中登记（trackUiPress）在它里面
-    const node = this.resetButton;
-    if (!node) return;
-    bindPointerAction(node, () => alloc.reset(), this);
-  }
-
-  /** 由 bind 注入的「＋」回调（静态加点行点击时要用） */
-  private allocateOf: ((key: AttrPointKey) => void) | null = null;
-
-  /**
-   * prefab 里静态的加点四行（`role_alloc_static_grid_row_1..4`，顺序 = ATTR_POINT_KEYS）。
-   * 行样式（大圆角卡片 / 金边 / 白字名 / 金色数值）全在 prefab，运行时只填 name/value
-   * 两个 Label 的文本 + 整行点击加点 —— 不再 removeAllChildren + createAttrAllocRow
-   * （那是另一套窄行样式，与 prefab 里看到的不一致，#静态化）。
-   * bind 时按子节点顺序解析一次；缺件返回 null，updateAlloc 跳过不崩。
-   */
-  private allocStaticRows: Array<{ name: Label | null; value: Label | null }> | null = null;
 
   /** 绑定三个分组的槽位（子节点名 = EQUIPMENT_TYPE；缺的槽位不补，prefab 是唯一来源） */
   private bindSlots(role: Role, handlers: RoleInfoSlotHandlers): void {

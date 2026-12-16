@@ -4,10 +4,7 @@ import { skills } from "../../configs/skill";
 import { alignShortcutKeys } from "../../configs/role";
 import { getText } from "../../configs/texts";
 import { RoleApi } from "../utils/net/Api";
-import type { AttrChangeResult } from "../utils/net/ApiModels";
-import { AttrPointKey } from "../../types/role";
 import { SkillId } from "../../types/skill";
-import { attrAllocationFrom } from "./storage/shared";
 import { Role } from "../../entities/Role";
 import RoleCache from "./storage/role-cache";
 import GrowthService from "./storage/growth-service";
@@ -171,79 +168,6 @@ export default class StorageManager {
       remain: result.remainPoints,
     });
     return true;
-  }
-
-  /**
-   * 属性加点（#833）：四维只能由服务端推进
-   *
-   * 一次加**一项 1 点**（界面就是四个「+」按钮，点一下加一点）：报增量而不是
-   * 「加完是多少」—— 报绝对值就等于让改包直接改面板。够不够、能不能加，
-   * 全由服务端的业务码回答（20037 点数不足 / 20038 一个都没加 / 20006 存档过期），
-   * 请求层按码弹提示。
-   *
-   * 成功后照搬服务端那份 `attrs` / `attrPoints`，**并立刻刷一次面板**：
-   * 四维是攻防血蓝的乘数，服务端已经在同一次写档里重算过，客户端只负责把新数字画出来。
-   */
-  static async allocateAttrsOnServer(key: AttrPointKey): Promise<boolean> {
-    const role = RoleCache.findOnlineRole();
-    if (!role) return false;
-    const result = await withRevision(role, (revision) => RoleApi.attrsAllocate(role.id, { [key]: 1, revision }));
-    if (!result) return false; // 失败提示已由请求层弹过（非 silent 请求）
-    this.applyAttrChangeResult(role, result);
-    GameUiHelper.createTip("label_attr_allocate_tip", {
-      attr: getText(`label_attr_${key}`),
-      points: result.attrPoints,
-    });
-    return true;
-  }
-
-  /**
-   * 洗点（#1851 按 06 稿接回；#1113 曾移除入口，服务端接口与客户端 Api 封装一直在）
-   *
-   * 四维归零、点数全退、扣一笔绑定元宝（`growth_scalars.attrResetCost`，金额只有
-   * 服务端知道）—— 全部归服务端，客户端只发请求与照搬回执。调用方（角色信息弹窗）
-   * 先走 ConfirmDialog 两步确认，这里不再拦第二次。
-   */
-  static async resetAttrsOnServer(): Promise<boolean> {
-    const role = RoleCache.findOnlineRole();
-    if (!role) return false;
-    const result = await withRevision(role, (revision) => RoleApi.attrsReset(role.id, { revision }));
-    if (!result) return false; // 失败提示已由请求层弹过（非 silent 请求）
-    this.applyAttrChangeResult(role, result);
-    GameUiHelper.createTip("label_attr_reset_done", { points: result.attrPoints });
-    return true;
-  }
-
-  /**
-   * 加点回执的统一收尾（见 `AttrChangeResultDto`；加点与洗点 #1851 起共用，回执形状不变）
-   *
-   * 三条都要做，缺一条就是「数值变了但界面没变」：
-   * 1. 照搬四维 / 余点 / 绑定元宝（**不本地算**：扣减明细只有服务端知道）；
-   * 2. 属性面板重算后的数值一起刷（`refreshRoleAttributes`）；
-   * 3. 落盘 + 对齐 revision（否则下一次保存必撞 20006）。
-   */
-  private static applyAttrChangeResult(role: Role, result: AttrChangeResult) {
-    role.attrs = attrAllocationFrom(result.attrs);
-    role.attrPoints = Math.max(0, Math.floor(Number(result.attrPoints) || 0));
-    const data = (result.data ?? {}) as Record<string, unknown>;
-    if (typeof data.bindGold === "number") role.bindGold = Math.max(0, Math.floor(data.bindGold));
-    // 面板数值（攻防 / 上限 / 战斗力 / 回血）由服务端重算，回执里在 data 上 —— 整份抄回来
-    if (typeof data.maxHp === "number") role.maxHp = data.maxHp;
-    if (typeof data.maxMp === "number") role.maxMp = data.maxMp;
-    if (typeof data.hpRecover === "number") role.hpRecover = data.hpRecover;
-    // combat 不再随应答下发（2026-12-15）：客户端本地自算，不照搬
-    if (Array.isArray(data.physicalAttack)) role.physicalAttack = [Number(data.physicalAttack[0]), Number(data.physicalAttack[1])];
-    if (Array.isArray(data.magicAttack)) role.magicAttack = [Number(data.magicAttack[0]), Number(data.magicAttack[1])];
-    if (Array.isArray(data.taoistAttack)) role.taoistAttack = [Number(data.taoistAttack[0]), Number(data.taoistAttack[1])];
-    if (Array.isArray(data.physicalDefense)) role.physicalDefense = [Number(data.physicalDefense[0]), Number(data.physicalDefense[1])];
-    if (Array.isArray(data.magicDefense)) role.magicDefense = [Number(data.magicDefense[0]), Number(data.magicDefense[1])];
-    if (Array.isArray(data.taoistDefense)) role.taoistDefense = [Number(data.taoistDefense[0]), Number(data.taoistDefense[1])];
-    // 上限降低时服务端已经夹过血蓝，这里跟着收一次，免得血条显示超过上限
-    role.hp = Math.min(role.hp, role.maxHp);
-    // revision 已由 withRevision 壳对齐
-    RoleCache.updateOnlineRole(role);
-    this.updateUi(role);
-    RoleUIManager.refreshRoleAttributes();
   }
 
   /**

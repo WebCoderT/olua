@@ -4,7 +4,7 @@
  *
  * 守四点：
  * A. RoleInfoDialog 开整窗缓存（retainDialogOnClose），首次 build / 重开 reopen 分离，
- *    reopen 只刷数据不 instantiate；洗点确认框在 onClose 收掉。
+ *    reopen 只刷数据不 instantiate。2026-12-16：加点/洗点功能已删，确认框相关断言移除。
  * B. RoleInfoBody 提供 refreshAll（不重绑事件），fillSlot 带装备指纹幂等短路，
  *    装备没变就整槽跳过 clearChildren + createGood。
  * C. RoleInShowView.updateCloth / updateWeapon 带指纹判重，几何/装备没变就不 destroy 重建；
@@ -37,7 +37,7 @@ check("openFrame 传了 reopen 回调", /openFrame\([\s\S]*?\n\s*\);/.test(dialo
 check("首次 build 独立方法", /private build\(dialog: Node\)/.test(dialog));
 check("重开 reopen 只刷数据不 instantiate", /private reopen\(\)/.test(dialog) && !/instantiate/.test(dialog.slice(dialog.indexOf("private reopen("), dialog.indexOf("private createInShow("))));
 check("reopen 调 bodyView.refreshAll", /this\.bodyView\?\.refreshAll\(role\)/.test(dialog));
-check("洗点确认框在 onClose 收掉", /protected onClose\(\)[\s\S]*?confirmDialog\?\.destroy\(\)/.test(dialog));
+check("加点/洗点确认框已随功能删除", !/confirmDialog|allocPending|resetAttrs/.test(dialog));
 
 // B. 槽内幂等
 check("RoleInfoBody 提供 refreshAll", /public refreshAll\(role: Role\)/.test(body));

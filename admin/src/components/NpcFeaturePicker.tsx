@@ -52,7 +52,7 @@ export const NPC_FEATURE_META: Record<Npc["feature"], NpcFeatureMeta> = {
   soul: { label: "战魂升级", screen: "战魂", note: "升级链 + 升级按钮；外显由「战魂总览」的佩戴槽管（界面标题「战魂」）", group: "成长线" },
   rank: { label: "军衔晋升", screen: "军衔", note: "100 阶连续晋升；无动画，中栏是军衔徽记（界面标题「军衔」）", group: "成长线" },
   rebirth: { label: "转生", screen: "转生", note: "各转门槛与倍率 + 当前等级/累计等级；点「转 生」再弹确认框（转后掉级、经验清零，不可撤销）", group: "成长线" },
-  attr: { label: "属性加点", screen: "属性", note: "加点后战力的即时变化在这里看", group: "成长线" },
+  attr: { label: "属性面板", screen: "属性", note: "打开角色信息看基础属性（加点/洗点功能已删除，2026-12-16）", group: "成长线" },
   skill: { label: "技能", screen: "技能", note: "技能列表 / 升级；点数来自等级与任务", group: "成长线" },
   fashion: { label: "时装", screen: "衣柜", note: "时装衣柜；换装外观即时生效", group: "成长线" },
   titleWardrobe: { label: "称号总览（衣柜）", screen: "称号总览", note: "已获得 / 全部两页签，佩戴槽与属性生效槽分开", group: "总览（衣柜）" },

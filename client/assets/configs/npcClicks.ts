@@ -63,7 +63,7 @@ const HANDLERS: Record<NpcFeatureKey, () => void> = {
   // 两个现成形态分别是称号总览与战魂总览（#1406 / #1428）
   titleWardrobe: () => new TitleWardrobeDialog().open(),
   soulWardrobe: () => new SoulWardrobeDialog().open(),
-  // 属性加点（#1851）：独立属性弹窗已删，NPC 功能入口直接开角色弹窗（右栏内联加点）
+  // 属性面板：NPC 功能入口开角色弹窗看基础属性（加点/洗点已删，2026-12-16）
   attr: () => new RoleInfoDialog().open(),
   skill: () => new SkillListDialog().open(),
   announcement: () => new AnnouncementBoardDialog().open(),
