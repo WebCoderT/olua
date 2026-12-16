@@ -4,6 +4,7 @@ import { MapService } from "../map/map.service";
 import { UiEffectService } from "../ui-effect/ui-effect.service";
 import { MonsterPresentationRepository } from "../../database/repositories/monster-presentation.repository";
 import { GameConfigService } from "./game-config.service";
+import { SamsaraConfigService } from "./samsara.service";
 import { GrowthConfigService } from "./growth-config.service";
 import { MallPricingService } from "./mall-pricing.service";
 import { DropConfigService } from "./drop-config.service";
@@ -38,6 +39,7 @@ export class ClientConfigService {
 
   constructor(
     private readonly gameConfig: GameConfigService,
+    private readonly samsara: SamsaraConfigService,
     private readonly growth: GrowthConfigService,
     private readonly mall: MallPricingService,
     private readonly drop: DropConfigService,
@@ -80,6 +82,8 @@ export class ClientConfigService {
       // #1781 / #1787：转生（一行 = 一转，按 times 升序）。客户端只用它画转生弹窗的
       // 阶段列表与「这一转要几级 / 乘多少」；能不能转、转完掉到几级仍由服务端算
       rebirths: this.gameConfig.listRebirthRows().map((row) => RebirthDto.from(row)),
+      // #2148：六道轮回（配置三件套的快照段）。客户端本批不消费，形状与管理端列表逐字段一致。
+      samsaraPaths: this.samsara.listForSnapshot(),
       // #1803：贵族档位（按 threshold 升序）。客户端拿它画「当前档 / 下一档 / 充值进度」；
       // 特权激活仍由服务端读时现算（NobleRepository.highestAtOrBelow），快照只用于陈列
       nobles: this.gameConfig.listNobles({ ...ALL }).list,

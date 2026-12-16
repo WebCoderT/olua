@@ -291,6 +291,18 @@ export const LOTTERY_POOL_SORT: SortSpec<
   defaultOrder: "asc",
 };
 
+/** 六道轮回（#2148）：默认按晋升链顺序升序，与快照 / 管理端拖拽结果同序 */
+export const SAMSARA_PATH_SORT: SortSpec<"id" | "label" | "sortOrder" | "updatedAt"> = {
+  columns: {
+    id: "id",
+    label: "label",
+    sortOrder: "sort_order",
+    updatedAt: "updated_at",
+  },
+  default: "sortOrder",
+  defaultOrder: "asc",
+};
+
 
 /** 贵族等级列表（#1798）：默认按阈值升序（低档在前，高档在后） */
 export const NOBLE_SORT: SortSpec<"id" | "label" | "threshold" | "updatedAt"> = {

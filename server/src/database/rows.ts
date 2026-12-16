@@ -2692,3 +2692,33 @@ export interface RoleFilter {
 }
 
 //#endregion
+
+//#region 六道轮回（#2148）
+
+/**
+ * 六道的一行（配置表 `samsara_paths`）
+ *
+ * 一行 = 一道。`id` 服务端 `max(id)+1` 分配、删后不复用；`sort_order` 是晋升链顺序（唯一）。
+ * `bonuses` 是白名单加成的 JSON（0 / 缺省 = 不参与），**只生效当前道**，不叠加低阶道。
+ */
+export interface SamsaraPathRow {
+  id: number;
+  label: string;
+  /** 晋升链顺序（0 起，唯一索引） */
+  sort_order: number;
+  description: string;
+  icon: string;
+  bonuses: string;
+  updated_at: number;
+}
+
+/** 从本道晋升到下一道所需的一种材料（配置表 `samsara_costs`） */
+export interface SamsaraCostRow {
+  path_id: number;
+  /** `items.id`，限定 MATERIAL / OTHER 大类 */
+  good_id: string;
+  count: number;
+  sort_order: number;
+}
+
+//#endregion

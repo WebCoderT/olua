@@ -29,6 +29,8 @@ import { NobleRepository } from "./repositories/noble.repository";
 import { ExchangeRateRepository } from "./repositories/exchange-rate.repository";
 // 抽奖（#1818）
 import { LotteryRepository } from "./repositories/lottery.repository";
+// 六道轮回（#2148）
+import { SamsaraRepository } from "./repositories/samsara.repository";
 import { TeleportRepository } from "./repositories/teleport.repository";
 import { MapTeleportRepository } from "./repositories/map-teleport.repository";
 import { WorldMapRepository } from "./repositories/world-map.repository";
@@ -135,6 +137,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     NobleRepository,
     ExchangeRateRepository,
     LotteryRepository,
+    SamsaraRepository,
     TeleportRepository,
     MapTeleportRepository,
     WorldMapRepository,
@@ -212,6 +215,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     NobleRepository,
     ExchangeRateRepository,
     LotteryRepository,
+    SamsaraRepository,
     TeleportRepository,
     MapTeleportRepository,
     WorldMapRepository,

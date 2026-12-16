@@ -130,6 +130,8 @@ const MODULES = {
   // 红包 / 贵族 / 兑换比例（#1798）：独立道具品类 + 充值额度驱动的贵族档 + 全服单行比例
   adminRedPacket: { target: "admin", export: "redPacketsApi" },
   adminLottery: { target: "admin", export: "lotteryApi" },
+  // 六道轮回（#2148）：一道一行的加成 + 晋升材料（管理端可增删改，整链重排）
+  adminSamsara: { target: "admin", export: "samsaraPathsApi" },
   adminNoble: { target: "admin", export: "noblesApi" },
   adminExchangeRate: { target: "admin", export: "exchangeRateApi" },
   // 传送点（#1434）：表演配置 —— 哪张图的哪个位置传去哪张图哪个落点（可增删改）

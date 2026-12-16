@@ -12,6 +12,7 @@ import { PUBLIC_SLOT, instanceIdOf } from "../common/utils/room-key.util";
 import { TELEPORT_STAND_OFFSET } from "../common/constants/teleport";
 import { EFFECT_DIRECTION_COUNT, serializeEffectOffsets } from "../common/constants/effect";
 import { RUNTIME_PARAM_KEYS } from "../common/constants/runtime-params";
+import { SAMSARA_DEFAULT_LABELS, SAMSARA_SEED_MARKER } from "../common/constants/samsara";
 
 /** 可绑定的参数值（node:sqlite 支持的类型） */
 export type SqlParam = string | number | bigint | null | Uint8Array;
@@ -1251,6 +1252,29 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         PRIMARY KEY (pool_id, good_id)
       );
 
+      -- 六道轮回（#2148）：一行 = 一道。id 由服务端 max(id)+1 分配、删后不复用；
+      -- sort_order 是晋升链顺序（唯一索引，整链重排）；bonuses 是白名单加成的 JSON。
+      -- 一次性出厂 6 行由 config_meta 标记控制（seedDefaultSamsaraPaths），运营随后可增删改。
+      CREATE TABLE IF NOT EXISTS samsara_paths (
+        id          INTEGER PRIMARY KEY,
+        label       TEXT    NOT NULL DEFAULT '',
+        sort_order  INTEGER NOT NULL DEFAULT 0,
+        description TEXT    NOT NULL DEFAULT '',
+        icon        TEXT    NOT NULL DEFAULT '',
+        bonuses     TEXT    NOT NULL DEFAULT '{}',
+        updated_at  INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_samsara_paths_order ON samsara_paths(sort_order);
+
+      -- 晋升材料：一行 = 「本道晋升下一道要这一种材料」。同道同材料唯一（改数量不新增行），
+      -- good_id 引 items 表（只收 MATERIAL / OTHER，无外键 —— 快照整表替换时顺序无关）。
+      CREATE TABLE IF NOT EXISTS samsara_costs (
+        path_id    INTEGER NOT NULL,
+        good_id    TEXT    NOT NULL,
+        count      INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (path_id, good_id)
+      );
 
       -- 传送点模板（#1472）：可复用的「传送门外观」= 名字 + 素材 + 附加光效 + 缩放/偏移。
       -- **不含所在图 / 目标图** —— 那是「地图上的放置」，见 map_teleports。
@@ -2457,6 +2481,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         value TEXT NOT NULL DEFAULT ''
       );
     `);
+    // 六道轮回（#2148）：只在**从来没有初始化过**时灌 6 行出厂道。
+    // 标记在 config_meta 里：运营删到空表也不会在重启后被灌回来（空表是合法状态）。
+    this.seedDefaultSamsaraPaths();
     // 把运营误按「百分比整数」填进来的等级值还原成小数（#1713，跑一次）
     this.restoreStatusLevelRatios();
     // 配置版本链（#881 / #882）：两张**运行时**表
@@ -2655,6 +2682,32 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.db.exec(
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_account_zone_name ON roles(account_id, zone_id, name)",
     );
+  }
+
+  /**
+   * 六道轮回（#2148）一次性出厂行
+   *
+   * 与「启动一行都不写」的普通配置不同，这一批是用户确认过的默认 6 道（地狱 / 饿鬼 /
+   * 畜生 / 阿修罗 / 人 / 天）。只跑一次：标记落 config_meta，运营改过的名字、顺序、
+   * 加成与材料从此不再被启动覆盖；删空表也不会复活（空表是合法配置）。
+   */
+  private seedDefaultSamsaraPaths(): void {
+    const marker = this.get<{ value: string }>("SELECT value FROM config_meta WHERE key = ?", [SAMSARA_SEED_MARKER]);
+    if (marker) return;
+    this.transaction(() => {
+      const total = this.count("SELECT COUNT(1) AS total FROM samsara_paths");
+      if (total === 0) {
+        SAMSARA_DEFAULT_LABELS.forEach((label, index) => {
+          this.run(
+            `INSERT INTO samsara_paths (id, label, sort_order, description, icon, bonuses, updated_at)
+             VALUES (?, ?, ?, '', '', '{}', 0)`,
+            [index + 1, label, index],
+          );
+        });
+        this.logger.log(`六道轮回已灌入 ${SAMSARA_DEFAULT_LABELS.length} 行出厂配置（#2148）`);
+      }
+      this.run("INSERT OR IGNORE INTO config_meta (key, value) VALUES (?, '1')", [SAMSARA_SEED_MARKER]);
+    });
   }
 
   /**
