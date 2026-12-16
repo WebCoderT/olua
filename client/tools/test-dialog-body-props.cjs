@@ -117,7 +117,12 @@ function checkAllBodyPrefabs() {
   // animationNode/cardSampleNode 由 TitleWardrobeBody / SoulWardrobeBody 子类 prefab 提供
   // （见 GrowthWardrobeDialog.mountPrefab 按 bodyKind 分支）。基类 prefab 不含这两件属预期。
   const KNOWN_OPTIONAL = {
-    WardrobeOverviewDialog: ["animationNode", "cardSampleNode"],
+    // 旧版衣橱总览 prefab 只作设计稿索引，运行时走 Title/SoulWardrobeDialog 两份；
+    // 基类新增的三态按钮节点也不在这份 legacy prefab 中。
+    WardrobeOverviewDialog: [
+      "animationNode", "cardSampleNode",
+      "wearButtonWornNode", "wearButtonHideNode", "effectiveButtonOnNode",
+    ],
   };
   let checked = 0;
   for (const pf of fs.readdirSync(pfDir).filter((f) => f.endsWith(".prefab"))) {
