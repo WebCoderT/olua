@@ -16,6 +16,7 @@ import type { CreateSkill, DamageCoefficient, PageResult, Skill, Status, UpdateS
 import { GameIcon } from "../components/GameImage";
 import { AudioField } from "../components/AudioField";
 import { effectAssociationLoader, resolveEffectById } from "../components/effect-library";
+import { AreaSkillPreview } from "../components/AreaSkillPreview";
 import { AssociationField } from "../components/entity/AssociationPicker";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
@@ -813,6 +814,15 @@ function SkillEditDialog({
           <Field label="等级需求" hint={locked ? "基础攻击固定为 1" : undefined}>
             <Input type="number" min={1} value={form.levelReq} disabled={locked} onChange={(event) => set("levelReq", event.target.value)} />
           </Field>
+        </div>
+        {/* 区域落点预览（#2216 续）：目标伴随特效与伤害圈同画布、同缩放叠放比对覆盖范围 */}
+        <div className="mt-3">
+          <AreaSkillPreview
+            effectId={form.targetEffectId}
+            aoeRadius={form.aoeRadius}
+            distance={form.distance}
+            maxTargets={form.maxTargets}
+          />
         </div>
       </div>
       <div>

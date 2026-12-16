@@ -117,3 +117,14 @@ export async function resolveEffectById(id: string): Promise<AssociationCandidat
   const row = rows.find((item) => String(item.id) === id);
   return row ? effectCandidateOf(row) : null;
 }
+
+/**
+ * 按 id 取完整特效记录（#2216 续区域落点预览）：候选 `AssociationCandidate` 只带
+ * 图 / 名字 / action，不带 `scale` / `offsets` / `resource` 之外的几何，预览要按客户端
+ * 口径摆放特效必须用这一份原始记录。同样走页面级缓存，查不到返回 null。
+ */
+export async function findEffectById(id: string): Promise<Effect | null> {
+  if (!id || id === "0") return null;
+  const rows = await loadEffects();
+  return rows.find((item) => String(item.id) === id) ?? null;
+}
