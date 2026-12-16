@@ -18,6 +18,7 @@ import {
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { parseCoefficientsJson } from "../../../common/config-json";
 import {
+  AOE_TARGETS_HARD_CAP,
   DAMAGE_BASE_TYPES,
   SKILL_BEHAVIOR_VALUES,
   SKILL_CATEGORY_VALUES,
@@ -148,8 +149,22 @@ export class SkillDto {
   })
   mpCosts: number[];
 
-  @ApiProperty({ description: "施法距离（0 = 不限距离）" })
+  @ApiProperty({ description: "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。注意不是伤害半径" })
   distance: number;
+
+  @ApiProperty({
+    description:
+      "区域 / 群体技能的伤害半径（以落点为中心，0 = 沿用施法距离 distance —— 存量技能的旧口径）。" +
+      "与 distance 分开：distance 管能不能放，aoeRadius 管落点周围打多大一圈。",
+  })
+  aoeRadius: number;
+
+  @ApiProperty({
+    description:
+      "区域 / 群体技能一次最多命中几个目标（0 = 沿用默认上限 8 —— 存量技能的旧口径）。" +
+      "命中集合按距落点由近及远取，怪物与玩家共用同一份名额。",
+  })
+  maxTargets: number;
 
   @ApiProperty({ description: "学习 / 开启等级" })
   levelReq: number;
@@ -252,6 +267,8 @@ export class SkillDto {
     dto.cooldowns = parseCooldownsJson(row.cooldowns);
     dto.mpCosts = parseMpCostsJson(row.mp_costs);
     dto.distance = row.distance;
+    dto.aoeRadius = row.aoe_radius;
+    dto.maxTargets = row.max_targets;
     dto.levelReq = row.level_req;
     dto.description = row.description;
     dto.damageCoefficients = parseDamageCoefficients(row.damage_coefficients);
@@ -407,12 +424,38 @@ export class UpdateSkillDto {
   @Max(SKILL_MP_COST_LIMIT, { each: true, message: `mpCosts 单档不能大于 ${SKILL_MP_COST_LIMIT}` })
   mpCosts?: number[];
 
-  @ApiPropertyOptional({ description: "施法距离（0 = 不限距离）", minimum: 0, maximum: 100000 })
+  @ApiPropertyOptional({
+    description: "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。不是伤害半径",
+    minimum: 0,
+    maximum: 100000,
+  })
   @IsOptional()
   @IsNumber({}, { message: "distance 必须是数字" })
   @Min(0, { message: "distance 不能小于 0" })
   @Max(100000, { message: "distance 不能大于 100000" })
   distance?: number;
+
+  @ApiPropertyOptional({
+    description: "伤害半径（区域 / 群体技能，以落点为中心；0 = 沿用施法距离 distance）",
+    minimum: 0,
+    maximum: 100000,
+  })
+  @IsOptional()
+  @IsNumber({}, { message: "aoeRadius 必须是数字" })
+  @Min(0, { message: "aoeRadius 不能小于 0" })
+  @Max(100000, { message: "aoeRadius 不能大于 100000" })
+  aoeRadius?: number;
+
+  @ApiPropertyOptional({
+    description: `最大命中目标数（区域 / 群体技能；0 = 沿用默认 8，上限 ${AOE_TARGETS_HARD_CAP}）`,
+    minimum: 0,
+    maximum: AOE_TARGETS_HARD_CAP,
+  })
+  @IsOptional()
+  @IsInt({ message: "maxTargets 必须是整数" })
+  @Min(0, { message: "maxTargets 不能小于 0" })
+  @Max(AOE_TARGETS_HARD_CAP, { message: `maxTargets 不能大于 ${AOE_TARGETS_HARD_CAP}` })
+  maxTargets?: number;
 
   @ApiPropertyOptional({ description: "学习 / 开启等级", minimum: 1, maximum: 200 })
   @IsOptional()

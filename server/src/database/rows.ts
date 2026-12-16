@@ -1999,8 +1999,12 @@ export interface SkillRow {
   target_type: string;
   /** 施法动作（客户端动画动作键，如 attack_near） */
   action: string;
-  /** 施法距离（0 = 不限距离） */
+  /** 施法距离：施法者到落点的最大距离，超出不能释放（0 = 不限距离）。区域技能专用；不作为伤害半径 */
   distance: number;
+  /** 区域 / 群体技能的伤害半径（0 = 沿用施法距离 distance，存量技能口径不变；#2216） */
+  aoe_radius: number;
+  /** 区域 / 群体技能一次最多命中几个目标（0 = 沿用默认上限 8，存量技能口径不变；#2216） */
+  max_targets: number;
   /** 学习 / 开启等级 */
   level_req: number;
   /** 描述文案（后台可改） */

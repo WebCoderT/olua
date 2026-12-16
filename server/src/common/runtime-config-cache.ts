@@ -124,6 +124,10 @@ export interface SkillSource {
   target_type: string;
   action: string;
   distance: number;
+  /** 伤害半径（0 = 沿用 distance；#2216） */
+  aoe_radius: number;
+  /** 命中上限（0 = 沿用 8；#2216） */
+  max_targets: number;
   level_req: number;
   description: string;
   damage_coefficients: string;
@@ -487,6 +491,9 @@ export function applySkillOverrides(rows: SkillSource[]): void {
       targetType: row.target_type,
       action: row.action,
       distance: numberOr(row.distance),
+      // #2216：0 = 回退旧口径（半径=施法距离、上限=8），由结算侧判回退
+      aoeRadius: numberOr(row.aoe_radius),
+      maxTargets: numberOr(row.max_targets),
       levelReq: numberOr(row.level_req),
       description: row.description,
       damageCoefficients: parseDamageCoefficients(row.damage_coefficients),

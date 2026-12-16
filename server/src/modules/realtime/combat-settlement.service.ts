@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { bindOnDropOf, growthScalarOf, itemTypeOf, skillOf } from "../../common/runtime-config-cache";
 import { ATTACK_ATTRIBUTES, DEFENSE_BY_ATTACK, MONSTER_STAT_COLUMN, type AttackAttribute } from "../../common/constants/game-enums";
+import { AOE_DEFAULT_RADIUS, AOE_MAX_TARGETS, AOE_TARGETS_HARD_CAP } from "../../common/constants/game-config";
 import { PARTY_EXP_SHARE_DISTANCE_DEFAULT } from "../../common/constants/social";
 import { DropTableRepository } from "../../database/repositories/drop-table.repository";
 import { GrowthRepository } from "../../database/repositories/growth.repository";
@@ -442,14 +443,14 @@ export class CombatSettlementService {
    * 本来就是空的。原来那条路第一句就是「没有目标 → bad_request」，于是这类技能
    * 一次也放不出来（1008 十步一杀因此等于不存在）。
    *
-   * 命中集合**由服务端算**：以作用点为中心、`skills.distance` 为半径，扫服务端自己持有的
-   * 怪物实例（同区同图、存活、按距离排序、取最近的 `AOE_MAX_TARGETS` 只）。客户端只发意图
-   * 与落点，打中谁、打多少都不由它决定。
+   * 命中集合**由服务端算**：以作用点为中心、`skills.aoeRadius`（0 = 沿用 distance）为半径，
+   * 扫服务端自己持有的怪物实例（同区同图、存活、按距离排序、取最近的 `maxTargets` 只，
+   * 0 = 沿用默认 8、硬顶 32）。客户端只发意图与落点，打中谁、打多少都不由它决定。
    *
-   * **落点不信客户端**：先按施法者当前坐标（`presence.positionOf`，4Hz 自报 + 最小仲裁）
-   * 把落点夹到 `distance` 半径内 —— 与客户端 `skill_1008` 自己那段
-   * `Math.min(travel, config.distance)` 同一口径，所以正常玩家两边界算出的落点一致。
-   * 拿不到施法者坐标就**拒绝**而不是「信落点」：没有参照点就没法判断落点是不是在半个地图外。
+   * **落点与施法距离都验服务端**：先按施法者当前坐标（`presence.positionOf`，4Hz 自报 + 最小仲裁）
+   * 核对落点到施法者的距离 —— `skills.distance`（施法距离）是硬闸，**超出直接拒绝**而不是把
+   * 落点夹回来（#2216：够不着就跑过去再放，改包帧同样过不了）。拿不到施法者坐标就**拒绝**，
+   * 没有参照点就没法判断落点是不是在半个地图外。
    *
    * ===========================================================================
    * 三种「没有伤害」的情形
@@ -476,7 +477,7 @@ export class CombatSettlementService {
     if (!skillLevel) return fail("skill_not_learned", `技能 ${cast.skillId} 尚未学习`);
 
     // 六道闸：**不传 target** —— 中心是一块地，不存在「跨图打」与「隔图打」这回事
-    // （落点已经被夹到施法者周围了）。存活 / 冷却 / 耗蓝 / 频率四道照走。
+    // （后面 areaSpotOf 会按施法距离验落点）。存活 / 冷却 / 耗蓝 / 频率四道照走。
     const verdict = this.guard.guard({ accountId, skill, skillId: cast.skillId, roleData: role.data ?? {} });
     if (!verdict.ok) {
       return {
@@ -520,7 +521,10 @@ export class CombatSettlementService {
     }
 
     const spot = this.areaSpotOf(accountId, cast, skill);
-    if (!spot) {
+    if ("rejected" in spot) {
+      if (spot.rejected === "out_of_range") {
+        return fail("out_of_range", "目标区域超出施法距离，走近一点再释放");
+      }
       return fail("bad_request", "服务端还没收到你的位置，无法验证区域技能的作用点（先移动一下再放）");
     }
 
@@ -556,13 +560,20 @@ export class CombatSettlementService {
       .sort((a, b) => a.distance - b.distance);
     const victimCandidates = this.aoePlayerCandidatesOf(accountId, spot);
 
+    // 命中上限（#2216）：技能配了 maxTargets 就用它，0 = 沿用默认 8；
+    // 无论配多少都压到硬顶，防一条改包帧打中几百只把进程拖住（与 DTO 的 @Max 同一份常量）
+    const configuredMax = Number(skill.maxTargets);
+    const maxTargets = Number.isFinite(configuredMax) && configuredMax > 0
+      ? Math.min(configuredMax, AOE_TARGETS_HARD_CAP)
+      : AOE_MAX_TARGETS;
+
     // 合并后切名额，再按分支拆回两种形状（`hits` 只装怪物：协议形状不变，老客户端不受影响）
     const merged = [
       ...monsterCandidates.map((entry) => ({ kind: "monster" as const, entry, distance: entry.distance })),
       ...victimCandidates.map((entry) => ({ kind: "player" as const, entry, distance: entry.distance })),
     ]
       .sort((a, b) => a.distance - b.distance)
-      .slice(0, AOE_MAX_TARGETS);
+      .slice(0, maxTargets);
     const candidates = merged.flatMap((item) => (item.kind === "monster" ? [item.entry] : []));
     const victims = merged.flatMap((item) => (item.kind === "player" ? [item.entry] : []));
 
@@ -778,32 +789,37 @@ export class CombatSettlementService {
   }
 
   /**
-   * 区域技能的作用点与半径（#824）
+   * 区域技能的作用点、施法距离闸与伤害半径（#2216）
    *
-   * 落点来自客户端（`cast.x / cast.y`），但**只当意图**：
-   * - 半径与可达距离共用 `skills.distance`（配 0 → `AOE_DEFAULT_RADIUS` 并 warn 一次）；
-   * - 落点按施法者坐标夹到可达距离内，方向保留 —— 与客户端 `skill_1008` 的截断口径一致；
-   * - 客户端没给落点（自身周围 AOE / 老客户端）→ 以施法者脚下为中心；
-   * - 拿不到施法者坐标 → null，调用方拒绝（没有参照点就没法判断落点是否合法）。
+   * 三件配置现在各管各的（原来 distance 一个字段身兼「半径 + 可达距离」）：
+   * - `distance`（施法距离）= 施法者到**落点**的最大距离。**超出直接拒绝**，不再把落点拉回圈内 ——
+   *   0 = 不限距离（与单体口径一致）；这是「够不着就跑过去再放」的权威判据（改包帧也过不了）；
+   * - `aoeRadius`（伤害半径）= 以落点为中心扫怪的半径。0 = 沿用旧口径（= distance）；
+   *   distance 与 aoeRadius 都为 0 → `AOE_DEFAULT_RADIUS` 并 warn 一次（防全图 AOE）；
+   * - 客户端没给落点（自身周围 AOE / 老客户端）→ 以施法者脚下为中心，距离闸自然通过。
+   *
+   * 拿不到施法者坐标 → `rejected: no_position`，调用方拒绝（没有参照点就没法判断落点是否合法）。
    */
   private areaSpotOf(
     accountId: string,
     cast: ParsedCast,
     skill: Record<string, unknown>,
-  ): { roomId: string; zoneId: number; mapId: string; x: number; y: number; radius: number } | null {
+  ): { roomId: string; zoneId: number; mapId: string; x: number; y: number; radius: number } | { rejected: "no_position" | "out_of_range" } {
     const position = this.presence.positionOf(accountId);
-    if (!position) return null;
+    if (!position) return { rejected: "no_position" };
 
-    const configured = Number(skill.distance);
-    let radius = Number.isFinite(configured) && configured > 0 ? configured : 0;
+    const castRange = Number(skill.distance);
+    const configuredRadius = Number(skill.aoeRadius);
+
+    // 伤害半径：优先独立配置；0 → 沿用施法距离（存量技能口径）；再为 0 → 默认半径 + warn
+    let radius = Number.isFinite(configuredRadius) && configuredRadius > 0 ? configuredRadius : 0;
+    if (radius <= 0 && Number.isFinite(castRange) && castRange > 0) radius = castRange;
     if (radius <= 0) {
-      // 群体技能配 0 = 不限施法距离，那个语义对「一块地」是灾难（等于全图 AOE），
-      // 所以退回默认半径并报一次配置问题 —— 静默按无限大会让运营永远不知道自己配错了
       radius = AOE_DEFAULT_RADIUS;
       const ticket = `${cast.skillId}`;
       if (!this.warnedNoRadius.has(ticket)) {
         this.warnedNoRadius.add(ticket);
-        this.logger.warn(`技能 ${cast.skillId} 是区域 / 群体技能，但 skills.distance 配成 0（不限距离）—— 已按默认半径 ${AOE_DEFAULT_RADIUS} 处理，请在管理端配上作用半径`);
+        this.logger.warn(`技能 ${cast.skillId} 是区域 / 群体技能，但施法距离与伤害半径都配成 0 —— 已按默认半径 ${AOE_DEFAULT_RADIUS} 处理，请在管理端配上伤害半径`);
       }
     }
 
@@ -813,13 +829,12 @@ export class CombatSettlementService {
       const dx = cast.x - position.x;
       const dy = cast.y - position.y;
       const distance = Math.hypot(dx, dy);
-      if (distance > radius) {
-        x = position.x + (dx / distance) * radius;
-        y = position.y + (dy / distance) * radius;
-      } else {
-        x = cast.x;
-        y = cast.y;
+      // #2216：施法距离是硬闸而非夹取上限 —— 落点超出就拒绝，逼玩家走进范围再放
+      if (Number.isFinite(castRange) && castRange > 0 && distance > castRange) {
+        return { rejected: "out_of_range" };
       }
+      x = cast.x;
+      y = cast.y;
     }
 
     // roomId 一并带上（#809）：群体技能的候选池从「一张图」收窄到「一间房」，
@@ -1592,25 +1607,9 @@ const CAST_DEDUPE_TTL_MS = 120_000;
  */
 const CAST_DEDUPE_CAPACITY = 1024;
 
-/**
- * 一次区域 / 群体施放最多命中几只（#824）
- *
- * 不是「玩法上限」而是**防爆量**：一份 cast 帧打中几百只怪 = 一次结算写几百行日志、
- * 几百次 AI 记恨、几百条掉落记账，一条改包帧就能把进程拖住。8 只盖住当前所有近战横扫
- * 的合理范围（刷怪区密度下，半径 200 内很少超过 5 只）。
- * 要按技能调这个数时再给 `skills` 加列 —— 现在全表零个群体技能，加一列没人填的字段
- * 只会多一处「配了没生效」的怀疑对象。
- */
-const AOE_MAX_TARGETS = 8;
-
-/**
- * 区域技能配了 `distance = 0`（不限距离）时退回的作用半径（#824）
- *
- * 「不限施法距离」对单体技能是合理的（擒龙手就是全图抓），对「一块地」则是全图 AOE。
- * 所以配 0 时按这个半径算并 warn 一次：静默按无限大处理，运营永远不知道自己配错了。
- * 取 200 是因为十步一杀的突进距离就是 200，近战横扫的量级一致。
- */
-const AOE_DEFAULT_RADIUS = 200;
+// AOE_MAX_TARGETS / AOE_TARGETS_HARD_CAP / AOE_DEFAULT_RADIUS 见
+// common/constants/game-config —— DTO 侧 @Max 与这里的 Math.min 共用同一份上限，
+// 缺一处就是「配了没生效」或「防爆失效」（#2216）。
 
 /**
  * 这个技能要不要点一只怪当目标（#824）

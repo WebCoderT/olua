@@ -1505,6 +1505,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         target_type         TEXT    NOT NULL DEFAULT 'single',
         action              TEXT    NOT NULL DEFAULT '',
         distance            REAL    NOT NULL DEFAULT 0,
+        -- 区域 / 群体技能的伤害半径与命中上限（#2216）：与施法距离 distance 分开。
+        -- distance 只管「施法者到落点最多多远、超出不放」；aoe_radius 管「落点周围多大一圈」。
+        -- 两者都填 0 时保持老行为：半径沿用 distance、上限沿用 AOE_MAX_TARGETS(8)，存量技能零变化。
+        aoe_radius          REAL    NOT NULL DEFAULT 0,
+        max_targets         INTEGER NOT NULL DEFAULT 0,
         level_req           INTEGER NOT NULL DEFAULT 1,
         description         TEXT    NOT NULL DEFAULT '',
         damage_coefficients TEXT    NOT NULL DEFAULT '[]',
@@ -2092,6 +2097,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 两段连击 / 拉人（#826 第三批）：默认 0 = 都没有，存量行行为不变
     this.ensureColumn("skills", "second_hit_ratio", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "pull_distance", "REAL NOT NULL DEFAULT 0");
+    // 伤害半径 / 命中上限（#2216）：补列默认 0 = 沿用旧口径（半径=施法距离、上限=8），
+    // 存量技能行为完全不变；管理端填了新值才改用独立配置。
+    this.ensureColumn("skills", "aoe_radius", "REAL NOT NULL DEFAULT 0");
+    this.ensureColumn("skills", "max_targets", "INTEGER NOT NULL DEFAULT 0");
     // 释放行为（#1166）：attack / status / dash。补列默认 attack（= 所有单体技能的老行为）；
     // 紧接着把「历史行为正确」的两类行回填到位 —— 1008 十步一杀一直是突进、
     // category=2 的行一直是自身状态。条件限定 behavior 还是默认值：

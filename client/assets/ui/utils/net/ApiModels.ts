@@ -5077,9 +5077,17 @@ export type Skill = {
    */
   mpCosts: number[];
   /**
-   * 施法距离（0 = 不限距离）
+   * 施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。注意不是伤害半径
    */
   distance: number;
+  /**
+   * 区域 / 群体技能的伤害半径（以落点为中心，0 = 沿用施法距离 distance —— 存量技能的旧口径）。与 distance 分开：distance 管能不能放，aoeRadius 管落点周围打多大一圈。
+   */
+  aoeRadius: number;
+  /**
+   * 区域 / 群体技能一次最多命中几个目标（0 = 沿用默认上限 8 —— 存量技能的旧口径）。命中集合按距落点由近及远取，怪物与玩家共用同一份名额。
+   */
+  maxTargets: number;
   /**
    * 学习 / 开启等级
    */
@@ -5219,9 +5227,17 @@ export type UpdateSkill = {
    */
   mpCosts?: number[];
   /**
-   * 施法距离（0 = 不限距离）
+   * 施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。不是伤害半径
    */
   distance?: number;
+  /**
+   * 伤害半径（区域 / 群体技能，以落点为中心；0 = 沿用施法距离 distance）
+   */
+  aoeRadius?: number;
+  /**
+   * 最大命中目标数（区域 / 群体技能；0 = 沿用默认 8，上限 32）
+   */
+  maxTargets?: number;
   /**
    * 学习 / 开启等级
    */
@@ -5338,9 +5354,17 @@ export type CreateSkill = {
    */
   mpCosts?: number[];
   /**
-   * 施法距离（0 = 不限距离）
+   * 施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。不是伤害半径
    */
   distance?: number;
+  /**
+   * 伤害半径（区域 / 群体技能，以落点为中心；0 = 沿用施法距离 distance）
+   */
+  aoeRadius?: number;
+  /**
+   * 最大命中目标数（区域 / 群体技能；0 = 沿用默认 8，上限 32）
+   */
+  maxTargets?: number;
   /**
    * 学习 / 开启等级
    */

@@ -2400,6 +2400,9 @@ export class GameConfigService {
     if (dto.cooldowns !== undefined) next.cooldowns = serializeCooldowns(dto.cooldowns);
     if (dto.mpCosts !== undefined) next.mp_costs = serializeMpCosts(dto.mpCosts);
     if (dto.distance !== undefined) next.distance = dto.distance;
+    // #2216：伤害半径 / 命中上限与施法距离分开存；0 = 沿用旧口径（结算侧判回退）
+    if (dto.aoeRadius !== undefined) next.aoe_radius = dto.aoeRadius;
+    if (dto.maxTargets !== undefined) next.max_targets = dto.maxTargets;
     if (dto.levelReq !== undefined) next.level_req = dto.levelReq;
     if (dto.description !== undefined) next.description = dto.description;
     if (dto.damageCoefficients !== undefined) {
@@ -2501,6 +2504,9 @@ export class GameConfigService {
       cooldowns: serializeCooldowns(dto.cooldowns),
       mp_costs: serializeMpCosts(dto.mpCosts),
       distance: dto.distance ?? 0,
+      // #2216：默认 0 = 沿用旧口径（半径=施法距离、上限=8），配了才用独立值
+      aoe_radius: dto.aoeRadius ?? 0,
+      max_targets: dto.maxTargets ?? 0,
       level_req: dto.levelReq ?? 1,
       description: dto.description ?? "",
       damage_coefficients: JSON.stringify(

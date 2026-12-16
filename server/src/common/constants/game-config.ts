@@ -181,3 +181,21 @@ export const STATUS_SOURCE_LABELS: Record<string, string> = {
  * 客户端加一个属性这里自动跟上。
  */
 export const DAMAGE_BASE_TYPES: string[] = [...COMBAT_SINGLE_KEYS, ...COMBAT_RANGE_KEYS];
+
+/** 区域 / 群体技能：一次施放的默认命中上限（`max_targets = 0` 时沿用，#2216） */
+export const AOE_MAX_TARGETS = 8;
+
+/**
+ * 区域 / 群体技能命中上限的硬顶（#2216）。
+ *
+ * `max_targets` 允许运营按技能配，但绝不允许配成几百 —— 一条改包帧打中几百只怪 =
+ * 几百行结算日志 + 几百次记恨 + 几百笔掉落账，能把实时进程拖住。
+ * DTO 的 @Max 与结算侧的 Math.min 都必须用这一份，缺一处就是「配了没生效」或「防爆失效」。
+ */
+export const AOE_TARGETS_HARD_CAP = 32;
+
+/**
+ * 区域技能 `distance = 0`（不限施法距离）时退回的伤害半径（#2216，原 #824）。
+ * 「不限距离」对一块地是灾难（全图 AOE），按这个半径兜底并 warn 一次。
+ */
+export const AOE_DEFAULT_RADIUS = 200;

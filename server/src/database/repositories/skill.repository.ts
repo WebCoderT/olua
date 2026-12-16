@@ -32,6 +32,9 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["target_type", (row) => row.target_type],
   ["action", (row) => row.action],
   ["distance", (row) => row.distance],
+  // 伤害半径 / 命中上限（#2216）：漏登记 = 管理端保存成功但库里不变（PATCH 200 的静默漂移）
+  ["aoe_radius", (row) => row.aoe_radius],
+  ["max_targets", (row) => row.max_targets],
   ["level_req", (row) => row.level_req],
   ["description", (row) => row.description],
   ["damage_coefficients", (row) => row.damage_coefficients],
