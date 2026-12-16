@@ -26,6 +26,8 @@ import { FashionBuyDto, FashionBuyResultDto, FashionWearDto, FashionWearResultDt
 import { ReviveResultDto } from "./dto/revive.dto";
 import { SellGoodsDto, SellGoodsResultDto } from "./dto/sell-goods.dto";
 import { RolesService } from "./roles.service";
+import { CardLevelService } from "../game-config/card-level.service";
+import { RoleCardViewDto } from "../game-config/dto/card-level.dto";
 
 /**
  * 客户端 · 角色接口
@@ -36,7 +38,10 @@ import { RolesService } from "./roles.service";
  */
 @Controller("roles")
 export class RolesController {
-  constructor(private readonly rolesService: RolesService) {}
+  constructor(
+    private readonly rolesService: RolesService,
+    private readonly cardLevels: CardLevelService,
+  ) {}
 
   @Get()
   @ApiPlayerDoc({ operationId: "role.list", summary: "角色列表", description: "按创建时间升序；不含 data（选角列表用）。" })
@@ -69,6 +74,20 @@ export class RolesController {
   @ApiDataResponse(RoleDto, { description: "角色完整数据" })
   detail(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string): RoleDto {
     return this.rolesService.detail(user.id, id);
+  }
+
+  @Get(":id/cards")
+  @ApiPlayerDoc({
+    operationId: "role.cardList",
+    summary: "角色卡片收集",
+    description: "只查自己账号下的角色；返回每张卡持有数量、当前星级与下一级需求。星级由数量按全服门槛现算。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(RoleCardViewDto, { isArray: true, description: "卡片收集列表" })
+  cards(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string): RoleCardViewDto[] {
+    // detail 内部做账号归属校验（别人的角色 403），复用它避免第二套权限判断
+    this.rolesService.detail(user.id, id);
+    return this.cardLevels.listRoleCards(id);
   }
 
   @Put(":id")

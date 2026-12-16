@@ -285,6 +285,29 @@ export type CreateRole = {
   sex: string;
 };
 
+export type RoleCardView = {
+  /**
+   * 卡片 id
+   */
+  cardId: string;
+  /**
+   * 持有数量
+   */
+  count: number;
+  /**
+   * 当前星级（0 = 还不到 1 星）
+   */
+  star: number;
+  /**
+   * 下一星级；已满级为 0
+   */
+  nextStar: number;
+  /**
+   * 下一级总需求张数；已满级为 0
+   */
+  nextRequired: number;
+};
+
 export type SaveRole = {
   /**
    * 角色完整数据（全量覆盖）
@@ -7536,9 +7559,9 @@ export type MonsterCardStarPage = {
 
 export type MonsterCardStarBody = {
   /**
-   * 材料清单（星级 + 数量，非空）
+   * 旧合成材料留档字段（已不参与升级判定，可省略）
    */
-  materials: CardMaterial[];
+  materials?: CardMaterial[];
   /**
    * 这一星的属性加成数（缺省 1；属性键由卡片定义指定）
    */
@@ -7554,6 +7577,28 @@ export type RemoveMonsterCardStarResult = {
    * 被删的目标星级
    */
   targetStar: number;
+};
+
+export type CardLevelThreshold = {
+  /**
+   * 星级（1~10）
+   */
+  star: number;
+  /**
+   * 升到该星需要的持有张数
+   */
+  requiredCount: number;
+};
+
+export type CardLevelThresholdBody = {
+  rows: CardLevelThreshold[];
+};
+
+export type RoleCardCountBody = {
+  /**
+   * 持有数量
+   */
+  count: number;
 };
 
 export type RedPacket = {
@@ -9249,7 +9294,11 @@ export type UpdateFashion = {
 
 export type DropEntry = {
   /**
-   * 物品 id（物品总表 configs/items 的键，含装备前后缀变体）
+   * 掉落类型：item = 进背包；card = 直接计入卡片收集进度（缺省 item）
+   */
+  kind?: "item" | "card";
+  /**
+   * 物品 id（kind=item 时是物品总表的键；kind=card 时是卡片 id，如 card_3302）
    */
   goodId: string;
   /**
@@ -10204,6 +10253,18 @@ export type GameConfigSnapshot = {
    * 怪物基础数据（名称 / 等级 / 战斗数值）
    */
   monsters: Monster[];
+  /**
+   * 怪物卡片配置
+   */
+  monsterCards: MonsterCard[];
+  /**
+   * 卡片星级合成规则
+   */
+  monsterCardStars: MonsterCardStar[];
+  /**
+   * 卡片升级门槛
+   */
+  cardLevels: CardLevelThreshold[];
   /**
    * 怪物资源与表现（#588：icon / out / 几何 / 移动 / AI 参数）。**客户端没有怪物数据文件** —— 数值在本快照的 monsters 段（monsters 表），资源与表现在这段，客户端运行时两段合体
    */
@@ -14371,7 +14432,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "effect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "effect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

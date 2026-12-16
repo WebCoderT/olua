@@ -101,6 +101,9 @@ const ALLOWED_EDGES = [
   // 限购 / 库存视图（#846）：购买回执与 GET mall-limits 返回的是 game-config 定义的同一个形状，
   // 在 roles 里重新声明一份就等于有了两个会漂移的「限购视图」
   { from: "modules/roles", to: "modules/game-config/dto/mall.dto.ts", why: "商城限购 / 库存视图形状复用（#846）" },
+  // 卡片收集：玩家持有数量由 roles 域持有，星级门槛与现算口径由 game-config 域统一提供（#2152）
+  { from: "modules/roles", to: "modules/game-config/card-level.service.ts", why: "角色卡片收集读统一门槛现算星级" },
+  { from: "modules/roles", to: "modules/game-config/dto/card-level.dto.ts", why: "角色卡片收集接口复用 DTO 形状" },
   // 区服（#295）：管理端开区/合并区直接复用 ZoneService 的一份实现（admin 控制器只做鉴权与审计）
   { from: "modules/admin", to: "modules/zone/", why: "区服管理复用 ZoneService 的开区/合并实现" },
   // 后台看榜（#959）：与玩家侧读**同一份**物化快照（LeaderboardService.adminPage）。
@@ -134,6 +137,7 @@ const ALLOWED_EDGES = [
   // 变体随机掉落（#1286）：击杀抽档要现读前后缀掉落权重，走 game-config 的只读公开口，
   // 与 runtime-config.service 同性质（管理端改完下一刀生效）；结算不直连装备仓储
   { from: "modules/realtime", to: "modules/game-config/game-config.service.ts", why: "掉落抽档现读装备规则的前后缀权重" },
+  { from: "modules/realtime", to: "modules/game-config/card-level.service.ts", why: "卡片掉落拾取直接计入角色卡片数量（#2152）" },
   { from: "modules/roles", to: "modules/game-config/game-config.service.ts", why: "抽奖抽装备变体复用同一份前后缀权重（#1818，与掉落同口径）" },
   // 社交（#388/#389）：所有帮会 / 好友动作都落在「账号的在线角色」上，
   // 而哪个角色在线只有存档域知道（accounts.online_role_id）—— 不让社交域自己摸账号表
@@ -203,6 +207,9 @@ const REPO_EDGES = {
   "database/repositories/rebirth.repository.ts": ["modules/game-config"],
   "database/repositories/monster-card.repository.ts": ["modules/game-config"],
   "database/repositories/monster-card-star.repository.ts": ["modules/game-config"],
+  // 卡片数量升级门槛与玩家持有数量（#2152）：规则归 game-config 域读写
+  "database/repositories/card-level-threshold.repository.ts": ["modules/game-config"],
+  "database/repositories/role-card.repository.ts": ["modules/game-config"],
   "database/repositories/account.repository.ts": [
     "modules/auth",
     "modules/roles",

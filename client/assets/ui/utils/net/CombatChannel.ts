@@ -184,6 +184,8 @@ export interface WorldMonsterSnapshot {
  */
 export interface DropSnapshot {
   dropId: string;
+  /** item = 进背包；card = 计入卡片收集进度 */
+  kind?: "item" | "card";
   goodId: string;
   count: number;
   /** 绑定角色（不可交易，只影响背包格子的展示） */

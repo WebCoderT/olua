@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { formatTime, monsterCardStarsApi, monsterCardsApi, PERMISSION } from "../api";
+import { cardLevelsApi, formatTime, monsterCardStarsApi, monsterCardsApi, PERMISSION } from "../api";
 import type {
-  CardMaterial,
+  CardLevelThreshold,
   CreateMonsterCard,
   MonsterCard,
   MonsterCardPage,
@@ -26,7 +26,7 @@ const STAR_MAX = 10;
 
 type CardAttrKey = NonNullable<CreateMonsterCard["attrKey"]>;
 type CardForm = { monsterId: string; label: string; icon: string; quality: number; maxStar: number; attrKey: CardAttrKey };
-type StarForm = { materials: CardMaterial[]; attrValue: number };
+type StarForm = { attrValue: number };
 
 /** 可选属性白名单（与服务端 monster-cards.ts / samsara.ts 同源，生成类型的联合类型也一致）。 */
 const ATTRIBUTE_OPTIONS = [
@@ -38,7 +38,7 @@ const ATTRIBUTE_OPTIONS = [
 const attrLabel = (key: string) => ATTRIBUTE_OPTIONS.find((item) => item.key === key)?.label ?? key;
 
 const emptyCardForm = (): CardForm => ({ monsterId: "", label: "", icon: "", quality: 1, maxStar: STAR_MAX, attrKey: "maxHp" });
-const emptyStarForm = (): StarForm => ({ materials: [{ star: 1, count: 5 }], attrValue: 1 });
+const emptyStarForm = (): StarForm => ({ attrValue: 1 });
 
 /** 卡片品质：唯一来源，界面只选名字不手填数字（存储值仍是整数，由服务端裁决） */
 const CARD_QUALITIES = [
@@ -51,12 +51,6 @@ const CARD_QUALITIES = [
 
 type QualityTone = (typeof CARD_QUALITIES)[number]["tone"];
 const qualityOf = (quality: number) => CARD_QUALITIES.find((item) => item.value === quality) ?? CARD_QUALITIES[0];
-
-/** 材料清单的简短展示：5×1星、1×2星 + 20×1星 */
-function materialText(materials: CardMaterial[]): string {
-  if (!materials.length) return "—";
-  return materials.map((m) => `${m.count}×${m.star}星`).join(" + ");
-}
 
 /** 这一星的属性加成短展示：生命 +1 */
 function attributeText(attrKey: string, value: number): string {
@@ -102,6 +96,9 @@ export function MonsterCardsPage() {
   const [starFilling, setStarFilling] = useState(false);
   const [starEditing, setStarEditing] = useState<{ targetStar: number; creating: boolean } | null>(null);
   const [starForm, setStarForm] = useState<StarForm>(emptyStarForm());
+  const [levelOpen, setLevelOpen] = useState(false);
+  const [levelRows, setLevelRows] = useState<CardLevelThreshold[]>([]);
+  const [levelSaving, setLevelSaving] = useState(false);
   const [starSaving, setStarSaving] = useState(false);
   const [removingStar, setRemovingStar] = useState<MonsterCardStar | null>(null);
 
@@ -137,10 +134,7 @@ export function MonsterCardsPage() {
     setStarFilling(true);
     try {
       for (const targetStar of missing) {
-        await monsterCardStarsApi.create(card.id, String(targetStar), {
-          materials: [{ star: targetStar - 1, count: 5 }],
-          attrValue: 1,
-        });
+        await monsterCardStarsApi.create(card.id, String(targetStar), { attrValue: 1 });
       }
       toastSuccess(`已补齐 ${missing.length} 条星级规则`);
       await loadStars(card.id);
@@ -210,21 +204,16 @@ export function MonsterCardsPage() {
   };
   const openStarEdit = (star: MonsterCardStar) => {
     setStarEditing({ targetStar: star.targetStar, creating: false });
-    setStarForm({
-      materials: star.materials.map((m) => ({ star: m.star, count: m.count })),
-      attrValue: star.attrValue,
-    });
+    setStarForm({ attrValue: star.attrValue });
   };
 
-  const starValid = starForm.materials.length > 0 && starForm.materials.every((m) =>
-    Number.isInteger(m.star) && m.star >= STAR_MIN && m.star <= STAR_MAX && Number.isInteger(m.count) && m.count >= 1)
-    && Number.isInteger(starForm.attrValue);
+  const starValid = Number.isInteger(starForm.attrValue) && starForm.attrValue >= 1;
 
   const submitStar = async () => {
     if (!expanded || !starEditing || !starValid) return;
     setStarSaving(true);
     try {
-      const body = { materials: starForm.materials, attrValue: starForm.attrValue };
+      const body = { attrValue: starForm.attrValue };
       if (starEditing.creating) {
         await monsterCardStarsApi.create(expanded, String(starEditing.targetStar), body);
       } else {
@@ -251,11 +240,32 @@ export function MonsterCardsPage() {
     }
   };
 
+  const openLevelConfig = async () => {
+    setLevelOpen(true);
+    setLevelRows(await cardLevelsApi.list());
+  };
+
+  const saveLevelConfig = async () => {
+    setLevelSaving(true);
+    try {
+      setLevelRows(await cardLevelsApi.update({ rows: levelRows }));
+      toastSuccess("卡片升级门槛已保存");
+      setLevelOpen(false);
+    } finally {
+      setLevelSaving(false);
+    }
+  };
+
   return (
     <>
       <PageHeader
         title="怪物卡片"
-        description="卡片定义、品质与每星合成规则都在这里配。客户端暂未接入，材料清单与属性包只是配置留档。"
+        description="卡片定义、品质与每星合成规则都在这里配；升级数量用全服统一门槛，玩家持有数量由服务端按门槛自动算星。"
+        actions={
+          <Button variant="outline" disabled={!canWrite} onClick={() => void openLevelConfig()}>
+            统一升级门槛
+          </Button>
+        }
       />
 
       <FilterBar
@@ -307,7 +317,7 @@ export function MonsterCardsPage() {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => toggleExpand(item)}>合成链</Button>
+                <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => toggleExpand(item)}>属性成长</Button>
                 <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>编辑</Button>
                 <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setRemoving(item)}>删除</Button>
               </div>
@@ -322,6 +332,49 @@ export function MonsterCardsPage() {
           <Pagination page={page} size={size} total={data?.total ?? 0} onChange={setPage} onSizeChange={handleSizeChange} />
         </Card>
       </div>
+
+      {levelOpen ? (
+        <Modal
+          open
+          title="卡片统一升级门槛"
+          hint="1 张 = 1 星；从 2 星起按这里配置的数量自动升级。保存后玩家星级立即按新门槛现算。"
+          size="md"
+          onClose={() => setLevelOpen(false)}
+          footer={
+            <>
+              <Button variant="outline" disabled={levelSaving} onClick={() => setLevelOpen(false)}>取消</Button>
+              <Button loading={levelSaving} disabled={levelSaving || levelRows.length !== STAR_MAX} onClick={() => void saveLevelConfig()}>保存</Button>
+            </>
+          }
+        >
+          <table className={tableClass}>
+            <thead className={theadClass}>
+              <tr>
+                <th className={thClass}>星级</th>
+                <th className={thClass}>需要持有张数</th>
+              </tr>
+            </thead>
+            <tbody>
+              {levelRows.map((row) => (
+                <tr key={row.star}>
+                  <td className={tdClass}>{row.star} 星</td>
+                  <td className={tdClass}>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={String(row.requiredCount)}
+                      disabled={!canWrite}
+                      onChange={(e) => setLevelRows(levelRows.map((item) => item.star === row.star
+                        ? { ...item, requiredCount: Math.max(1, Math.floor(Number(e.target.value) || 1)) }
+                        : item))}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Modal>
+      ) : null}
 
       {creating || editing ? (
         <Modal
@@ -380,8 +433,8 @@ export function MonsterCardsPage() {
       {expanded && !starEditing && data?.list.some((c) => c.id === expanded) ? (
         <Modal
           open
-          title={<>合成链 · {data.list.find((c) => c.id === expanded)?.label}</>}
-          hint="每升一星按这张卡选定的属性增加对应数值；累计列是把 2 星到该星的加成相加。"
+          title={<>属性成长 · {data.list.find((c) => c.id === expanded)?.label}</>}
+          hint="升级张数由「统一升级门槛」决定；这里只配每升一星这张卡加多少属性。"
           size="lg"
           onClose={() => { setExpanded(null); setStars([]); }}
         >
@@ -405,7 +458,6 @@ export function MonsterCardsPage() {
                     <thead className={theadClass}>
                       <tr>
                         <th className={thClass}>目标星</th>
-                        <th className={thClass}>材料清单</th>
                         <th className={thClass}>本星加成</th>
                         <th className={thClass}>累计加成</th>
                         <th className={thClass}>更新时间</th>
@@ -418,7 +470,6 @@ export function MonsterCardsPage() {
                         return (
                           <tr key={star} className="transition hover:bg-surface-4/30">
                             <td className={tdClass}><Badge tone="gold">升 {star} 星</Badge></td>
-                            <td className={`${tdClass} text-xs text-ink-3`}>{rule ? materialText(rule.materials) : "—"}</td>
                             <td className={`${tdClass} text-xs text-ink-2`}>{rule ? attributeText(card.attrKey, rule.attrValue) : "—"}</td>
                             <td className={`${tdClass} text-xs text-ink-2`}>{rule ? attributeText(card.attrKey, cumulativeValue(stars, star)) : "—"}</td>
                             <td className={`${tdClass} text-xs text-ink-4`}>{rule ? formatTime(rule.updatedAt) : "—"}</td>
@@ -453,8 +504,8 @@ export function MonsterCardsPage() {
       {starEditing && expanded ? (
         <Modal
           open
-          title={`${starEditing.creating ? "新建" : "编辑"} 升 ${starEditing.targetStar} 星规则`}
-          hint="材料清单是任意组合；每升一星按这张卡选定的属性增加下方填写的数值。"
+          title={`${starEditing.creating ? "新建" : "编辑"} 升 ${starEditing.targetStar} 星属性成长`}
+          hint="升级所需张数由全服统一门槛决定；这里只配这一星给这张卡加多少属性。"
           size="md"
           onClose={() => setStarEditing(null)}
           footer={
@@ -466,32 +517,6 @@ export function MonsterCardsPage() {
             </>
           }
         >
-          <Field label="材料清单" hint="例如 5×1星→2星；1×2星 + 20×1星→3星">
-            <div className="space-y-2">
-              {starForm.materials.map((m, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <Input type="number" min={STAR_MIN} max={STAR_MAX} value={String(m.star)}
-                    onChange={(e) => {
-                      const next = [...starForm.materials];
-                      next[i] = { ...m, star: Math.floor(Number(e.target.value) || STAR_MIN) };
-                      setStarForm({ ...starForm, materials: next });
-                    }} />
-                  <span className="text-xs text-ink-4">星 ×</span>
-                  <Input type="number" min={1} value={String(m.count)}
-                    onChange={(e) => {
-                      const next = [...starForm.materials];
-                      next[i] = { ...m, count: Math.floor(Number(e.target.value) || 1) };
-                      setStarForm({ ...starForm, materials: next });
-                    }} />
-                  <span className="text-xs text-ink-4">张</span>
-                  <Button variant="danger" className="px-2 py-1 text-xs" disabled={starForm.materials.length <= 1}
-                    onClick={() => setStarForm({ ...starForm, materials: starForm.materials.filter((_, j) => j !== i) })}>删</Button>
-                </div>
-              ))}
-              <Button variant="outline" className="px-2 py-1 text-xs"
-                onClick={() => setStarForm({ ...starForm, materials: [...starForm.materials, { star: 1, count: 1 }] })}>+ 加一种材料</Button>
-            </div>
-          </Field>
           <Field
             label="本星加成值"
             hint={`属性由这张卡统一指定（${attrLabel(data?.list.find((c) => c.id === expanded)?.attrKey ?? "maxHp")}），这里只填这一星加多少；缺省 1`}
@@ -517,7 +542,7 @@ export function MonsterCardsPage() {
       <ConfirmDialog
         open={!!removingStar}
         title="删除星级规则"
-        description={removingStar ? `确定删除升 ${removingStar.targetStar} 星的规则？删掉后这一星无法合成。` : undefined}
+        description={removingStar ? `确定删除升 ${removingStar.targetStar} 星的属性成长规则？删掉后这一星不再加属性。` : undefined}
         confirmText="删除"
         loading={starSaving}
         onCancel={() => setRemovingStar(null)}

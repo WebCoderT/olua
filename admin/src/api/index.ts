@@ -43,6 +43,7 @@ export {
   rebirthsApi,
   monsterCardsApi,
   monsterCardStarsApi,
+  cardLevelsApi,
   returnStonesApi,
   teleportsApi,
   worldMapApi,

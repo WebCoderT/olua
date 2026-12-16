@@ -50,6 +50,6 @@ export default class BottomBarView extends Component {
   /** 缺件判据：任一必需零件没绑就不许半残打开 */
   public isComplete(): boolean {
     return this.navButtons.length === 6 && Boolean(this.settingsButton && this.expBar && this.hpOrb && this.mpOrb && this.autoFight && this.shortcutBar)
-      && this.shortcutSlots.length === 10 && this.growthEntries.length === 6;
+      && this.shortcutSlots.length === 10 && this.growthEntries.length === 7;
   }
 }

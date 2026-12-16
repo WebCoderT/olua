@@ -23,7 +23,12 @@ export const MONSTER_DROP_SOURCES = ["table", "entries", "none"] as const;
 
 /** 掉落条目入参（服务端 DTO；生成物快照里已是全显式形状） */
 export class DropEntryDto {
-  @ApiProperty({ description: "物品 id（物品总表 configs/items 的键，含装备前后缀变体）" })
+  @ApiPropertyOptional({ description: "掉落类型：item = 进背包；card = 直接计入卡片收集进度（缺省 item）", enum: ["item", "card"] })
+  @IsOptional()
+  @IsIn(["item", "card"], { message: "kind 只能是 item 或 card" })
+  kind?: "item" | "card";
+
+  @ApiProperty({ description: "物品 id（kind=item 时是物品总表的键；kind=card 时是卡片 id，如 card_3302）" })
   @IsString({ message: "goodId 必须是字符串" })
   @IsNotEmpty({ message: "goodId 不能为空" })
   goodId: string;

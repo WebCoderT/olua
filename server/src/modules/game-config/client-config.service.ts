@@ -22,6 +22,7 @@ import { RebirthDto } from "./dto/rebirth.dto";
 import { LevelCurveDto } from "./dto/growth.dto";
 import { MonsterPresentationDto } from "./dto/monster.dto";
 import { ConfigVersionService } from "./config-version.service";
+import { CardLevelService } from "./card-level.service";
 
 /** 快照全量拉取的分页参数：service 层调用不经过 ValidationPipe，size 不受 HTTP 边界 100 的限制 */
 const ALL = { page: 1, size: 1_000_000 };
@@ -52,6 +53,7 @@ export class ClientConfigService {
     private readonly uiEffect: UiEffectService,
     private readonly monsterPresentations: MonsterPresentationRepository,
     private readonly versions: ConfigVersionService,
+    private readonly cardLevels: CardLevelService,
   ) {}
 
   /** 当前配置版本（快照 ETag 与 `GET /game-config/version` 都用它） */
@@ -103,6 +105,10 @@ export class ClientConfigService {
       redPackets: this.gameConfig.listRedPacketRows().map((row) => RedPacketDto.from(row)),
       items: this.gameConfig.listItems({ ...ALL }).list,
       monsters: this.gameConfig.listMonsters({ ...ALL }).list,
+      // #2147：怪物卡片与星级规则随快照下发，客户端卡片收集只陈列，不持有第二份数据
+      monsterCards: this.gameConfig.listMonsterCards({ ...ALL }).list,
+      monsterCardStars: this.gameConfig.listMonsterCardStars({ ...ALL }).list,
+      cardLevels: this.cardLevels.listThresholds(),
       // #588 / #655：怪物资源与表现读 `monster_presentation` 表（生成器直接写库），
       // 客户端不再持有怪物数据文件
       monsterPresentations: this.monsterPresentations.listAll().map((row) => MonsterPresentationDto.from(row)),

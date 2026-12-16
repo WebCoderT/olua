@@ -237,12 +237,13 @@ export class RemoveMonsterCardResultDto {
 
 /** 建 / 改星级规则共用的 body（形状校验在 service：JSON 数值区间等） */
 export class MonsterCardStarBodyDto {
-  @ApiProperty({ description: "材料清单（星级 + 数量，非空）", type: [CardMaterialDto] })
+  @ApiProperty({ description: "旧合成材料留档字段（已不参与升级判定，可省略）", type: [CardMaterialDto], required: false })
+  @IsOptional()
   @IsArray({ message: "材料清单必须是数组" })
   @ArrayMaxSize(CARD_MATERIAL_KINDS_MAX, { message: `材料种类不能超过 ${CARD_MATERIAL_KINDS_MAX}` })
   @ValidateNested({ each: true })
   @Type(() => CardMaterialDto)
-  materials: CardMaterialDto[];
+  materials?: CardMaterialDto[];
 
   @ApiProperty({
     description: `这一星的属性加成数（缺省 ${CARD_DEFAULT_STAR_VALUE}；属性键由卡片定义指定）`,

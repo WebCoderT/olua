@@ -5,6 +5,7 @@ import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { DropTableRepository } from "../../database/repositories/drop-table.repository";
 import { MonsterDropRepository, MonsterDropListOptions } from "../../database/repositories/monster-drop.repository";
 import { MonsterRepository } from "../../database/repositories/monster.repository";
+import { MonsterCardRepository } from "../../database/repositories/monster-card.repository";
 import { DropTableRow, MonsterDropRow } from "../../database/rows";
 import { itemExists } from "../../common/runtime-config-cache";
 import {
@@ -43,6 +44,7 @@ export class DropConfigService {
     private readonly dropTablesRepo: DropTableRepository,
     private readonly monsterDropsRepo: MonsterDropRepository,
     private readonly monstersRepo: MonsterRepository,
+    private readonly monsterCardsRepo: MonsterCardRepository,
   ) {}
 
   // —— 具名掉落表（CRUD）——
@@ -221,13 +223,18 @@ export class DropConfigService {
    * 五张表之一，`itemExists` 统一认），count 区间 0 ≤ min ≤ max。weight / chance 的单字段
    * 范围已由 DTO 挡过。
    */
-  private assertEntries(entries: Array<{ goodId: string; weight?: number; chance?: number; count?: number[] }>): Array<{ goodId: string; weight: number; chance: number; count: [number, number] }> {
+  private assertEntries(entries: Array<{ kind?: "item" | "card"; goodId: string; weight?: number; chance?: number; count?: number[] }>): Array<{ kind: "item" | "card"; goodId: string; weight: number; chance: number; count: [number, number] }> {
     if (!Array.isArray(entries) || entries.length === 0) {
       throw new BizException(BizCode.PARAM_INVALID, "条目池不能为空（掉不出东西的表不如不建）");
     }
     return entries.map((entry, index) => {
       const where = `条目[${index}]`;
-      if (!itemExists(entry.goodId)) {
+      const kind = entry.kind ?? "item";
+      if (kind === "card") {
+        if (!this.monsterCardsRepo.findById(entry.goodId)) {
+          throw new BizException(BizCode.PARAM_INVALID, `${where} 的卡片 ${entry.goodId} 不存在`);
+        }
+      } else if (!itemExists(entry.goodId)) {
         throw new BizException(BizCode.PARAM_INVALID, `${where} 的物品 ${entry.goodId} 不在物品总表里`);
       }
       if (entry.count !== undefined) {
@@ -237,6 +244,7 @@ export class DropConfigService {
         }
       }
       return {
+        kind,
         goodId: entry.goodId,
         weight: entry.weight ?? 1,
         chance: entry.chance ?? 1,

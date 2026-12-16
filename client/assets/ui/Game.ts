@@ -47,6 +47,7 @@ import AnnouncementBoardBody from "./components/dialogs/AnnouncementBoardBody";
 import SocialBody from "./components/dialogs/SocialBody";
 import GuildBody from "./components/dialogs/GuildBody";
 import MailBody from "./components/dialogs/MailBody";
+import CardCollectionBody from "./components/dialogs/CardCollectionBody";
 import MallBody from "./components/dialogs/MallBody";
 import LotteryFrame from "./components/dialogs/LotteryFrame";
 import LotteryResultFrame from "./components/dialogs/LotteryResultFrame";
@@ -490,6 +491,10 @@ export class Game extends Component {
   @property({ type: Prefab })
   mailDialogPrefab: Prefab | null = null;
 
+  /** 卡片收集弹窗本体 prefab（分类 / 10 张卡槽 / 翻页条全在 prefab，start 注入 Body） */
+  @property({ type: Prefab })
+  cardCollectionDialogPrefab: Prefab | null = null;
+
   /**
    * 商城弹窗**本体** prefab（#1627 批 4d）：绑定元宝胶囊 + 分类页签容器 + 卡片区 +
    * 空态提示 + 分页五件。分类页签与商品卡片仍运行时生成。start 时注入给 MallBody。
@@ -674,6 +679,7 @@ export class Game extends Component {
     GuildBody.setPrefab(this.guildPanelPrefab);
     // 邮件 + 商城（#1627 批 4d）：静态件在 prefab，邮件行 / 分类页签 / 商品卡片仍运行时生成
     MailBody.setPrefab(this.mailDialogPrefab);
+    CardCollectionBody.setPrefab(this.cardCollectionDialogPrefab);
     MallBody.setPrefab(this.mallDialogPrefab);
     // 抽奖（#1818）：静态件在 prefab，奖池页签 / 奖品行仍运行时生成
     LotteryFrame.setPrefab(this.lotteryDialogPrefab);

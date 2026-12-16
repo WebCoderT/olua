@@ -5,6 +5,7 @@
 
 ## 纪律
 - **第一硬规则（#2142）**：TS 只写逻辑/数据，不改 UI 样式。常驻 UI 全部烘进 scene/prefab；TS 只写文本、切 `active`、播动画、绑事件，禁 `new Node`/`addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)`/`setContentSize`/`setPosition`/`.color=`/`fontSize=`/`fillColor`/`Graphics.*`/非 prefab `instantiate`。
+- **数据来源（用户口径 2026-12-17）**：所有数据/数值/配置从后端（快照/服务端）读，客户端 TS 不许写死数据。报错（如 #1857 fail-fast）不许用「客户端写死数据 / 代码手拼兜底」来消——prefab 未注入要修绑定/注入时机，不是退回硬编码。
 - UI 静态件只在 prefab，生成器唯一来源；新 prefab 登记 `prefab-catalog.cjs`，引用只走 `lib-parts.cjs`。
 - issue → 分支 → PR（写「关联 #n」不写 Closes）→ 门禁绿 → squash → 手动关 issue；gh 一律 `--body-file`。
 - 主仓只停 master；改动在 `~/worktrees/olua-<issue>`。worktree 必 `make deps-link` + 从主仓 `cp client/temp/declarations/*.d.ts`。多会话先 `git status`，只 `git add <明确路径>`；合并后 `--ff-only`、删 worktree/分支、推 Gitee+GitHub。

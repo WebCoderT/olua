@@ -38,6 +38,8 @@ export const AUDIT_TARGET_TYPES = [
   "monsterDrop",
   // 怪物卡片（#2147）：卡片定义与每星合成规则，改品质 / 材料 / 属性包要能单独筛出来
   "monsterCard",
+  // 卡片数量的全服升级门槛（#2152）
+  "cardLevel",
   "monsterCardStar",
   // 清空某张图的地面掉落（#805）：一次删掉玩家还没捡的东西，必须能单独筛出来
   "drop",

@@ -235,6 +235,27 @@ export const routes = {
      */
     zones: "/admin/auth/zones",
   },
+  /** adminCardLevel 模块（3 个接口） */
+  adminCardLevel: {
+    /**
+     * 卡片升级门槛列表（GET /admin/card-levels）
+     *
+     * 按星级升序返回 1~10 星所需持有张数；这是全服统一口径。
+     */
+    list: "/admin/card-levels",
+    /**
+     * 保存卡片升级门槛（整表替换）（PUT /admin/card-levels）
+     *
+     * 一次提交 1~10 星全部门槛，数量必须严格递增；保存后玩家星级立即按新门槛现算。
+     */
+    update: "/admin/card-levels",
+    /**
+     * 设定角色持有卡片数量（验收 / 补发）（PUT /admin/card-levels/role/{roleId}/card/{cardId}）
+     *
+     * 只写数量，不写星级；星级和下一级进度由全服门槛现算。
+     */
+    setCount: (roleId: string, cardId: string) => `/admin/card-levels/role/${encodeURIComponent(roleId)}/card/${encodeURIComponent(cardId)}`,
+  },
   /** adminCombatWeights 模块（2 个接口） */
   adminCombatWeights: {
     /**

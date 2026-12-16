@@ -3,9 +3,11 @@ import { dropRuntime, FULL_SCREEN_PICKUP_RADIUS } from "../../configs/drop";
 import { getGoodCursorStyle, cursorConfig } from "../../configs/cursor";
 import { getItem, isBagFull } from "../../configs/items";
 import { mapLabelOf } from "../../configs/game-config";
+import { cardCollectionEntries } from "../../configs/cardCollection";
 import { getText, TextParams } from "../../configs/texts";
 import type { DropOwner } from "../../types/drop";
 import type { MapId } from "../../types/map";
+import { GOOD_TYPE } from "../../types/good";
 import type { Goods } from "../../types/good";
 import { canPickLocally, protectSecondsLeft, timelineOf, type LocalPickVerdict } from "../utils/drop/DropRule";
 import type {
@@ -257,10 +259,26 @@ export default class DropManager {
     // 同一件被铺两遍（进图全量与增量广播重叠）：以先到的为准，位置 / 时间都不重置，
     // 否则玩家会看到它「跳一下」并把保护期重新算一遍
     if (this.items.has(snapshot.dropId)) return;
-    const good = getItem(snapshot.goodId);
+    const card = snapshot.kind === "card"
+      ? cardCollectionEntries.find((entry) => `card_${entry.id}` === snapshot.goodId)
+      : undefined;
+    // 卡片不是背包物品：这里只借 Goods 的形状把地面图标画出来，拾取走服务端的卡片计数，
+    // 绝不进 StorageManager 的背包格子。
+    const good: Goods | null = card
+      ? {
+          id: snapshot.goodId,
+          type: GOOD_TYPE.OTHER,
+          label: card.name,
+          icon: card.icon || `card/${card.id}`,
+          level: 1,
+          description: "卡片收集进度 +1",
+          sellPirce: 0,
+          count: snapshot.count,
+        } as unknown as Goods
+      : getItem(snapshot.goodId);
     if (!good) {
       // 物品被运营下架：地面上不画（画了也只是个问号图标）；服务端那边它照样会到点过期
-      console.warn(`[drop] 未知物品 ${snapshot.goodId}（dropId=${snapshot.dropId}），跳过铺地`);
+      console.warn(`[drop] 未知掉落 ${snapshot.goodId}（dropId=${snapshot.dropId}），跳过铺地`);
       return;
     }
     const me = RealtimeClient.onlineUserId ?? "";

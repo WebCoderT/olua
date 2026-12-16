@@ -23,6 +23,8 @@ import { MoneyItemRepository } from "./repositories/money-item.repository";
 import { LevelScrollRepository } from "./repositories/level-scroll.repository";
 import { RebirthRepository } from "./repositories/rebirth.repository";
 import { MonsterCardRepository } from "./repositories/monster-card.repository";
+import { CardLevelThresholdRepository } from "./repositories/card-level-threshold.repository";
+import { RoleCardRepository } from "./repositories/role-card.repository";
 import { MonsterCardStarRepository } from "./repositories/monster-card-star.repository";
 import { ReturnStoneRepository } from "./repositories/return-stone.repository";
 // 红包 / 贵族 / 兑换比例（#1798）
@@ -136,6 +138,8 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     RebirthRepository,
     MonsterCardRepository,
     MonsterCardStarRepository,
+    CardLevelThresholdRepository,
+    RoleCardRepository,
     ReturnStoneRepository,
     RedPacketRepository,
     NobleRepository,
@@ -216,6 +220,8 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     RebirthRepository,
     MonsterCardRepository,
     MonsterCardStarRepository,
+    CardLevelThresholdRepository,
+    RoleCardRepository,
     ReturnStoneRepository,
     RedPacketRepository,
     NobleRepository,

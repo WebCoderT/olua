@@ -45,19 +45,19 @@ try {
   if (view && growth && rootInfo) {
     const nodes = view.growthEntries.map((r) => objs[r.__id__]);
     const names = nodes.map(nameOf);
-    const expected = ["growth_entry_title", "growth_entry_soul", "growth_entry_rank", "growth_entry_rebirth", "growth_entry_fashion", "growth_entry_noble"];
-    check(JSON.stringify(names) === JSON.stringify(expected), "六颗入口齐且军阶在元神之后", names.join(","));
-    check(nodes.length === 6 && growth._children.length === 6, "View 数组与父 children 都是 6 项");
+    const expected = ["growth_entry_title", "growth_entry_soul", "growth_entry_rank", "growth_entry_rebirth", "growth_entry_fashion", "growth_entry_noble", "growth_entry_cards"];
+    check(JSON.stringify(names) === JSON.stringify(expected), "七颗入口齐且军阶在元神之后", names.join(","));
+    check(nodes.length === 7 && growth._children.length === 7, "View 数组与父 children 都是 7 项");
     const xs = nodes.map((n) => valOf(n, "_lpos").x);
-    check(JSON.stringify(xs) === JSON.stringify([-190, -114, -38, 38, 114, 190]), "六颗按 76 间距居中", xs.join(","));
+    check(JSON.stringify(xs) === JSON.stringify([-228, -152, -76, 0, 76, 152, 228]), "七颗按 76 间距居中", xs.join(","));
     const rank = nodes[2];
     check(valOf(rank, "_string") === "军阶", "军阶文案烘在 prefab（不是 TS 写）");
     const sf = valOf(rank, "_spriteFrame");
     check(!!sf && sf.__uuid__ === "e293704f-eb93-4926-97ae-49a7bd6e8292@f9941", "军阶图标指向 growth-rank");
     const nested = rootInfo.nestedPrefabInstanceRoots.map((r) => r.__id__);
-    check(view.growthEntries.every((r) => nested.includes(r.__id__)), "六颗入口都在根 nestedPrefabInstanceRoots 登记");
+    check(view.growthEntries.every((r) => nested.includes(r.__id__)), "七颗入口都在根 nestedPrefabInstanceRoots 登记");
     const ui = (growth._components || []).map((r) => objs[r.__id__]).find((c) => c && c.__type__ === "cc.UITransform");
-    check(!!ui && ui._contentSize.width === 450, "GrowthEntries 容器宽 450（六颗居中）");
+    check(!!ui && ui._contentSize.width === 526, "GrowthEntries 容器宽 526（七颗居中）");
     check(!!objs.find((o) => o && o.__type__ === "cc.PrefabInstance" && o.fileId === "RnkEntryRank0000000001"), "军阶实例 fileId 唯一");
   }
   //#endregion
@@ -71,10 +71,10 @@ try {
   check(!!handlerBlock, "bindGrowthEntries 接线块存在");
   if (handlerBlock) {
     const keys = [...handlerBlock[1].matchAll(/^\s*(\w+):\s*\(/gm)].map((m) => m[1]);
-    check(JSON.stringify(keys) === JSON.stringify(["title", "soul", "rank", "rebirth", "fashion", "noble"]), "handler 键序与 prefab 节点序一致", keys.join(","));
+    check(JSON.stringify(keys) === JSON.stringify(["title", "soul", "rank", "rebirth", "fashion", "noble", "cards"]), "handler 键序与 prefab 节点序一致", keys.join(","));
     check(/rank:\s*\(\)\s*=>\s*this\.rankUpgradeDialog\.open\(\)/.test(handlerBlock[1]), "军阶入口直接开军阶提升弹窗");
   }
-  check(/this\.growthEntries\.length === 6/.test(viewSrc), "isComplete 要求六颗入口");
+  check(/this\.growthEntries\.length === 7/.test(viewSrc), "isComplete 要求七颗入口");
   check(!/setContentSize|setPosition|\.color\s*=|\.fontSize\s*=|addComponent\(/.test(bar), "BottomBar TS 不写 UI 定义代码");
   //#endregion
 } catch (error) {

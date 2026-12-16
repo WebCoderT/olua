@@ -336,6 +336,8 @@ export interface RealtimeSettleOk {
  * 在飘落与地面上做展示；真正的绑定写在背包格子上，拾取时随 `picked` 帧回来。
  */
 export interface RealtimeDropEntry {
+  /** item = 进背包；card = 计入卡片收集进度 */
+  kind?: "item" | "card";
   goodId: string;
   count: number;
   /** 是否绑定角色（不可交易） */
@@ -361,6 +363,8 @@ export interface RealtimeDropEntry {
  */
 export interface RealtimeDropSnapshot {
   dropId: string;
+  /** item = 进背包；card = 直接计入卡片收集进度 */
+  kind?: "item" | "card";
   goodId: string;
   count: number;
   bound: boolean;
@@ -1342,6 +1346,7 @@ export interface RealtimePickedOk {
   /** true = 该掉落此前已拾取过（重复拾取的幂等应答，未重复入包） */
   alreadyPicked: boolean;
   /** 这次拾取的是什么东西（客户端飘字用，不再从地面节点上取） */
+  kind?: "item" | "card";
   goodId: string;
   count: number;
 }

@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { monsterCardsApi } from "../../api";
 import type { DropEntry, DropTable, MonsterDropSummary } from "../../api";
+import type { EntityOption } from "../entity/catalog";
 import { EntityImage } from "../entity/EntityImage";
 import { EntityPickButton } from "../entity/EntityPickButton";
 import { EntityPicker } from "../entity/EntityPicker";
 import { entityImage, entityLabel, useDropItemOptions } from "../entity/catalog";
-import { Button, Field, Input } from "../ui";
+import { Button, Field, Input, Select } from "../ui";
 
 /**
  * 掉落编辑的共用零件（具名表弹窗与每怪掉落弹窗共用一份）
@@ -60,7 +62,7 @@ export function picksText(picks: unknown): string {
  * 概率那一格是**百分比**（`chancePct`，0~100），不是服务端存的 0~1 —— 后台是给运营看的，
  * 「5%」比「0.05」少一次心算；落库时除以 100（见 `entriesFrom`）。
  */
-export type EntryDraft = { goodId: string; weight: string; chancePct: string; countMin: string; countMax: string };
+export type EntryDraft = { kind: "item" | "card"; goodId: string; weight: string; chancePct: string; countMin: string; countMax: string };
 
 /** 概率 0~1 → 百分比输入值（去掉尾随零：`1 → 100`、`0.5 → 50`、`0.0333 → 3.33`） */
 function pctOfChance(chance: number): string {
@@ -70,6 +72,7 @@ function pctOfChance(chance: number): string {
 
 export function entriesOf(entries: DropEntry[] | null): EntryDraft[] {
   return (entries ?? []).map((entry) => ({
+    kind: entry.kind ?? "item",
     goodId: entry.goodId,
     weight: String(entry.weight ?? 1),
     chancePct: pctOfChance(entry.chance ?? 1),
@@ -83,6 +86,7 @@ export function entriesFrom(drafts: EntryDraft[]): DropEntry[] {
     // 概率留空 = 必掉（服务端 `chance ?? 1` 的同一口径）；写 0 才是「永不掉落」
     const pct = Number(draft.chancePct);
     return {
+      kind: draft.kind,
       goodId: draft.goodId.trim(),
       weight: Number(draft.weight) || 0,
       chance: Number.isFinite(pct) && draft.chancePct.trim() !== "" ? pct / 100 : 1,
@@ -93,7 +97,7 @@ export function entriesFrom(drafts: EntryDraft[]): DropEntry[] {
 
 /** 空行（新建条目 / 内联模式初值） */
 export function emptyEntryDraft(): EntryDraft {
-  return { goodId: "", weight: "1", chancePct: "100", countMin: "1", countMax: "1" };
+  return { kind: "item", goodId: "", weight: "1", chancePct: "100", countMin: "1", countMax: "1" };
 }
 
 /** 条目草稿的即时校验（显示层拦截；权威在服务端：goodId 存在性 / count min ≤ max） */
@@ -101,7 +105,7 @@ export function entryErrors(drafts: EntryDraft[]): string[] {
   const errors: string[] = [];
   drafts.forEach((draft, index) => {
     const where = `条目 ${index + 1}`;
-    if (!draft.goodId.trim()) errors.push(`${where} 还没挑物品`);
+    if (!draft.goodId.trim()) errors.push(`${where} 还没挑${draft.kind === "card" ? "卡片" : "物品"}`);
     const pct = Number(draft.chancePct);
     if (!Number.isFinite(pct) || pct < 0 || pct > 100) errors.push(`${where} 的概率要在 0~100 之间`);
     if (Number(draft.countMin) > Number(draft.countMax)) errors.push(`${where} 的数量下限大于上限`);
@@ -137,7 +141,37 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
   // 2200 多条的清单由 catalog 缓存（按字典版本作废）；这里订阅版本号，
   // 别用 `useMemo(..., [])` 把首渲时的空清单锁死（#1555）
   const itemOptions = useDropItemOptions();
+  const [cardOptions, setCardOptions] = useState<EntityOption[]>([]);
   const [bulkOpen, setBulkOpen] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    // 管理端列表 size 上限 100；卡片数可能过百，按页拉完，不让候选集悄悄少一截
+    (async () => {
+      try {
+        const all: EntityOption[] = [];
+        for (let page = 1; ; page++) {
+          const result = await monsterCardsApi.list({ page, size: 100 });
+          all.push(...result.list.map((card) => {
+            const note = `品质 ${card.quality} · 最高 ${card.maxStar} 星`;
+            return {
+              id: card.id,
+              label: card.label,
+              note,
+              group: "卡片",
+              image: card.icon ? { icon: card.icon, ext: "jpg" as const } : {},
+              search: `${card.id} ${card.label} ${note} 卡片`.toLowerCase(),
+            };
+          }));
+          if (all.length >= result.total || result.list.length === 0) break;
+        }
+        if (alive) setCardOptions(all);
+      } catch {
+        if (alive) setCardOptions([]);
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
 
   const update = (index: number, patch: Partial<EntryDraft>) => {
     onChange(drafts.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)));
@@ -217,15 +251,38 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
               return (
                 <div key={index} className={`${ENTRY_GRID} px-2 py-1.5 transition hover:bg-surface-2/50`}>
                   <span className="text-center font-mono text-[11px] text-ink-5">{index + 1}</span>
-                  <EntityPickButton
-                    value={draft.goodId}
-                    options={itemOptions}
-                    kind="item"
-                    pickerTitle={`选择条目 ${index + 1} 的物品`}
-                    hint="装备只列基础件（掉出来是哪一档前后缀由变体表决定）/ 药品 / 材料 / 回城石 / 红包；挑中即存它的 id。"
-                    emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（管理端导入配置快照）"
-                    onChange={(goodId) => update(index, { goodId })}
-                  />
+                  <div className="flex flex-col gap-1">
+                    <Select
+                      value={draft.kind}
+                      aria-label={`条目 ${index + 1} 类型`}
+                      onChange={(event) => update(index, { kind: event.target.value as "item" | "card", goodId: "" })}
+                    >
+                      <option value="item">物品</option>
+                      <option value="card">卡片</option>
+                    </Select>
+                    {draft.kind === "card" ? (
+                      <EntityPickButton
+                        value={draft.goodId}
+                        options={cardOptions}
+                        kind="item"
+                        pickerTitle={`选择条目 ${index + 1} 的卡片`}
+                        placeholder="点这里挑卡片"
+                        hint="卡片掉落不会进背包，捡起来直接给这张卡的收集数量 +1。"
+                        emptyHint="还没有卡片配置 —— 先在「怪物卡片」页建卡"
+                        onChange={(goodId) => update(index, { goodId })}
+                      />
+                    ) : (
+                      <EntityPickButton
+                        value={draft.goodId}
+                        options={itemOptions}
+                        kind="item"
+                        pickerTitle={`选择条目 ${index + 1} 的物品`}
+                        hint="装备只列基础件（掉出来是哪一档前后缀由变体表决定）/ 药品 / 材料 / 回城石 / 红包；挑中即存它的 id。"
+                        emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（管理端导入配置快照）"
+                        onChange={(goodId) => update(index, { goodId })}
+                      />
+                    )}
+                  </div>
                   <Input
                     type="number"
                     min={0}

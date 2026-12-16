@@ -580,7 +580,7 @@ export class CombatSettlementService {
     const killerName = this.roleNameOf(role);
     const hits: RealtimeSettleHit[] = [];
     /** 这一发打出来的所有掉落（#802 起只是给日志 / 事件用的汇总，实体化在每只怪的击杀分支里做） */
-    const drops: Array<{ goodId: string; count: number; bound: boolean; monsterKey: string; mapId: string; x: number; y: number }> = [];
+    const drops: Array<{ kind: "item" | "card"; goodId: string; count: number; bound: boolean; monsterKey: string; mapId: string; x: number; y: number }> = [];
 
     for (const entry of candidates) {
       const stats = this.monsterConfigs.findByKey(entry.monster.monsterKey);
@@ -641,7 +641,7 @@ export class CombatSettlementService {
           },
         });
         for (const drop of reward.drops) {
-          drops.push({ ...drop, monsterKey: entry.monster.monsterKey, mapId: spot.mapId, x: entry.x, y: entry.y });
+          drops.push({ kind: drop.kind ?? "item", ...drop, monsterKey: entry.monster.monsterKey, mapId: spot.mapId, x: entry.x, y: entry.y });
         }
         this.events.emit("monster:killed", {
           accountId,
@@ -1292,7 +1292,7 @@ export class CombatSettlementService {
       // 空串 = 没队伍（`partyIdOfRole` 无队返回 ""）；统一成 null 让实体只有一个「无队」表示
       partyId: this.party.partyIdOfRole(spot.ownerRoleId) || null,
       source: spot.source,
-      drops: reward.drops.map((drop) => ({ goodId: drop.goodId, count: drop.count, bound: drop.bound })),
+      drops: reward.drops.map((drop) => ({ kind: drop.kind, goodId: drop.goodId, count: drop.count, bound: drop.bound })),
     });
     // spawn 按输入顺序返回，下标一一对应（数量为 0 的条目已在抽取阶段被过滤掉）
     created.forEach((entity, index) => {
@@ -1429,7 +1429,7 @@ export class CombatSettlementService {
    * 判定放在抽取这一侧而不是拾取那一侧：同一次击杀的同一份掉落，掉落账本与
    * 客户端拿到的 reward 必须说同一件事，拾取时再算一次就可能前后不一致。
    */
-  private rollDrops(monsterKey: string, rules: MapRules): Array<{ goodId: string; count: number; bound: boolean }> {
+  private rollDrops(monsterKey: string, rules: MapRules): Array<{ kind: "item" | "card"; goodId: string; count: number; bound: boolean }> {
     // 这张图不掉东西（活动图 / 剧情图的常态）：**一件都不抽**，而不是抽完再丢 ——
     // 世界侧因此不会生成实体，客户端也不会收到 `dropSpawn`，表现上就是「地上什么都没有」
     if (!rules.allowDrop) return [];
@@ -1463,24 +1463,30 @@ export class CombatSettlementService {
     const monsterBind = row?.bind_drops === 1;
     const bindChance = this.dropBindChance();
     const dropWeights = this.equipmentDropWeights();
-    const result: Array<{ goodId: string; count: number; bound: boolean }> = [];
+    const result: Array<{ kind: "item" | "card"; goodId: string; count: number; bound: boolean }> = [];
     for (const drop of rollDropTable(table, rules.dropRate)) {
-      // 掉落表是管理端可改的数据：配了不存在的物品 id 就在这里拦下（#802）。
-      // 以前是等拾取时才报错 —— 那件东西会永远躺在地上，谁都捡不起来，也没有任何提示。
-      if (!itemTypeOf(drop.goodId)) {
-        this.logger.warn(`掉落表里配了不存在的物品 ${drop.goodId}（来源怪物 ${monsterKey}）：这一件不生成`);
-        continue;
-      }
-      // #1286：装备基础件在掉落这一刻按前后缀权重抽档；药品 / 材料 / 手写变体原样走
-      const rolled = this.rollEquipmentVariant(drop.goodId, dropWeights);
-      if (!itemTypeOf(rolled)) {
-        this.logger.warn(`变体掉落抽到了不存在的装备 ${rolled}（来源怪物 ${monsterKey}）：回落基础件 ${drop.goodId}`);
+      // 掉落表是管理端可改的数据：卡 / 物品都必须存在，旧粒度配置不允许静默落地。
+      if (drop.kind === "card") {
+        if (!this.gameConfig.monsterCardExists(drop.goodId)) {
+          this.logger.warn(`掉落表里配了不存在的卡片 ${drop.goodId}（来源怪物 ${monsterKey}）：这一件不生成`);
+          continue;
+        }
       } else {
-        drop.goodId = rolled;
+        if (!itemTypeOf(drop.goodId)) {
+          this.logger.warn(`掉落表里配了不存在的物品 ${drop.goodId}（来源怪物 ${monsterKey}）：这一件不生成`);
+          continue;
+        }
+        // #1286：装备基础件按前后缀权重抽档；卡片没有变体，不能走这一路
+        const rolled = this.rollEquipmentVariant(drop.goodId, dropWeights);
+        if (!itemTypeOf(rolled)) {
+          this.logger.warn(`变体掉落抽到了不存在的装备 ${rolled}（来源怪物 ${monsterKey}）：回落基础件 ${drop.goodId}`);
+        } else {
+          drop.goodId = rolled;
+        }
       }
       result.push({
         ...drop,
-        bound: monsterBind || bindOnDropOf(drop.goodId) || Math.random() * 100 < bindChance,
+        bound: drop.kind === "card" ? false : (monsterBind || bindOnDropOf(drop.goodId) || Math.random() * 100 < bindChance),
       });
     }
     return result;
@@ -1822,6 +1828,7 @@ function rollCastDamage(input: {
 
 /** 掉落条目（drop_tables.entries / monster_drops.entries JSON 解析后的形状；库内已全显式，缺省只为容错） */
 interface DropEntryRow {
+  kind?: "item" | "card";
   goodId: string;
   weight?: number;
   chance?: number;
@@ -1875,7 +1882,7 @@ export function scaleDropChance(chance: number, rate: number): number {
 function rollDropTable(
   table: { picks: number | [number, number]; entries: DropEntryRow[] },
   dropRate = 1,
-): Array<{ goodId: string; count: number }> {
+): Array<{ kind: "item" | "card"; goodId: string; count: number }> {
   const picks = Array.isArray(table.picks)
     ? Math.max(0, dropRandomInt(table.picks[0], table.picks[1]))
     : Math.max(0, Math.floor(table.picks ?? 1));
@@ -1883,7 +1890,7 @@ function rollDropTable(
 
   const weighted = table.entries.filter((entry) => (entry.weight ?? 1) > 0);
   const total = weighted.reduce((sum, entry) => sum + (entry.weight ?? 1), 0);
-  const results: Array<{ goodId: string; count: number }> = [];
+  const results: Array<{ kind: "item" | "card"; goodId: string; count: number }> = [];
   for (let index = 0; index < picks && weighted.length > 0 && total > 0; index++) {
     let roll = Math.random() * total;
     let entry = weighted[weighted.length - 1];
@@ -1898,9 +1905,10 @@ function rollDropTable(
     if (Math.random() > scaleDropChance(entry.chance ?? 1, dropRate)) continue;
     const count = dropRandomInt(entry.count?.[0] ?? 1, entry.count?.[1] ?? 1);
     if (count <= 0) continue;
-    const existed = results.find((result) => result.goodId === entry.goodId);
+    const kind = entry.kind ?? "item";
+    const existed = results.find((result) => result.kind === kind && result.goodId === entry.goodId);
     if (existed) existed.count += count;
-    else results.push({ goodId: entry.goodId, count });
+    else results.push({ kind, goodId: entry.goodId, count });
   }
   return results;
 }

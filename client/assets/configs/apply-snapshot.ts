@@ -7,6 +7,8 @@ import type {
   GameConfigSnapshot,
   GrowthScalar,
   MallCategory,
+  MonsterCard,
+  CardLevelThreshold,
 } from "../ui/utils/net/ApiModels";
 import type { BattleAttributes } from "../types/common";
 import { GOOD_TYPE } from "../types/good";
@@ -46,6 +48,8 @@ import {
   snapshotContractMessage,
 } from "./game-config";
 import { items, rebuildItemIndex } from "./items";
+import { cardCollectionEntries, cardCollectionLevels } from "./cardCollection";
+import type { CardCollectionEntry } from "./cardCollection";
 import { applyEquipmentData, applyEquipmentQualityLabels, applyEquipmentSlots, getEquipmentBaseKey } from "./equipments";
 import { roleDefaultCloths, setMpRecoverPerSecond } from "./role";
 import { applyDropRuntime } from "./drop";
@@ -223,6 +227,39 @@ export function applySkillSnapshot(snapshot: GameConfigSnapshot): void {
   applyStatusRows(snapshot.statuses);
 }
 
+/** 品质值 → 卡片收集分类键（与服务端 quality 1~5 同源；0/未知值归「全部」之外的第一档不展示） */
+const CARD_QUALITY_CATEGORY = {
+  1: "common",
+  2: "rare",
+  3: "legend",
+  4: "collectible",
+  5: "special",
+} as const;
+
+/** 卡片收集数据源来自快照的 monster_cards，不在客户端写死任何卡片行 */
+function applyCardCollection(rows: readonly MonsterCard[]): void {
+  const next = rows
+    .map((row): CardCollectionEntry | null => {
+      const id = Number(String(row.id).replace(/^card_/, ""));
+      const category = CARD_QUALITY_CATEGORY[row.quality as 1 | 2 | 3 | 4 | 5];
+      if (!Number.isFinite(id) || !id || !category) return null;
+      return {
+        id,
+        name: row.label,
+        category,
+        icon: row.icon,
+      };
+    })
+    .filter((entry): entry is CardCollectionEntry => !!entry);
+  cardCollectionEntries.splice(0, cardCollectionEntries.length, ...next);
+}
+
+/** 卡片数量升级门槛从快照落库，运营改门槛不用重打客户端包 */
+function applyCardLevels(rows: readonly CardLevelThreshold[]): void {
+  const next = rows.map((row) => ({ star: row.star, requiredCount: row.requiredCount }));
+  cardCollectionLevels.splice(0, cardCollectionLevels.length, ...next);
+}
+
 /** 内容表的覆写总入口（#363）：逐段整表重建；段的存在性由契约保证（#604） */
 export function applyContentSnapshot(snapshot: GameConfigSnapshot): void {
   applyEquipments(snapshot.equipments);
@@ -245,6 +282,8 @@ export function applyContentSnapshot(snapshot: GameConfigSnapshot): void {
   applyMonsterRows(snapshot.monsters);
   // #588：怪物资源与表现（icon / out / 几何 / 移动 / AI 参数）—— 客户端没有本地怪物数据文件
   applyMonsterPresentations(snapshot.monsterPresentations);
+  applyCardCollection(snapshot.monsterCards);
+  applyCardLevels(snapshot.cardLevels);
   applyNpcRows(snapshot.npcs);
   applyQuestRows(snapshot.quests);
   applyFashionRows(snapshot.fashions);

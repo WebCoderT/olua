@@ -42,6 +42,8 @@
 const CONFIG_TABLES = Object.freeze([
   "achievements",
   "audio_settings",
+  // 卡片数量升级门槛（#2152）：全服统一配置，跟 git 走
+  "card_level_thresholds",
   "combat_weights",
   "drop_tables",
   "drugs",
@@ -188,6 +190,8 @@ const RUNTIME_TABLES = Object.freeze([
   "role_positions",
   "role_status",
   "roles",
+  // 玩家持有的卡片数量（#2152）：运行时数据，不进配置快照文件
+  "role_cards",
   "world_meta",
   "world_monsters",
   // 单图热重载请求（#809）：管理端写 pending、实时进程轮询执行的**跨进程待办** ——

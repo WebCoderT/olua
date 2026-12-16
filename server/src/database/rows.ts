@@ -1932,6 +1932,21 @@ export interface MonsterCardStarRow {
   updated_at: number;
 }
 
+/** 卡片数量升级门槛（#2152）：全服统一，一行 = 一个星级所需持有张数 */
+export interface CardLevelThresholdRow {
+  star: number;
+  required_count: number;
+  updated_at: number;
+}
+
+/** 角色持有的卡片数量（#2152）：星级与进度从 count + 门槛表现算，不存冗余 star */
+export interface RoleCardRow {
+  role_id: string;
+  card_id: string;
+  count: number;
+  updated_at: number;
+}
+
 export interface MonsterDropRow {
   /** 怪物 key（= monsters.id；主键，不可增删行） */
   monster_key: string;

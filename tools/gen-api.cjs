@@ -141,6 +141,7 @@ const MODULES = {
   // 怪物卡片（#2147）：卡片定义 + 每星合成规则（材料清单 / 属性包）
   adminMonsterCard: { target: "admin", export: "monsterCardsApi" },
   adminMonsterCardStar: { target: "admin", export: "monsterCardStarsApi" },
+  adminCardLevel: { target: "admin", export: "cardLevelsApi" },
   // 世界地图（#1470）：画布节点 + 连线编辑（全量 GET，单节点 / 单边 CRUD）
   adminWorldMap: { target: "admin", export: "worldMapApi" },
   adminMonster: { target: "admin", export: "monstersApi" },

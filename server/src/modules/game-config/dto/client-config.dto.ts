@@ -17,6 +17,8 @@ import { MapConfigDto, MapTypeGroupDto } from "../../map/dto/map.dto";
 import { WorldMapEdgeDto, WorldMapNodeDto } from "./world-map.dto";
 import { UiEffectConfigDto } from "../../ui-effect/dto/ui-effect.dto";
 import { MonsterDto, MonsterPresentationDto } from "./monster.dto";
+import { MonsterCardDto, MonsterCardStarDto } from "./monster-card.dto";
+import { CardLevelThresholdDto } from "./card-level.dto";
 import { NobleDto } from "./noble.dto";
 import { NpcDto } from "./npc.dto";
 import { RankDto } from "./rank.dto";
@@ -138,6 +140,21 @@ export class GameConfigSnapshotDto {
   @ApiProperty({ description: "怪物基础数据（名称 / 等级 / 战斗数值）", type: [MonsterDto] })
   @Type(() => MonsterDto)
   monsters!: MonsterDto[];
+
+  /** 怪物卡片配置（卡面路径 / 名称 / 品质 / 最高星）；客户端卡片收集弹窗只陈列 */
+  @ApiProperty({ description: "怪物卡片配置", type: [MonsterCardDto] })
+  @Type(() => MonsterCardDto)
+  monsterCards!: MonsterCardDto[];
+
+  /** 卡片星级合成规则（逐卡存储保留特例能力，运营口径为通用一套） */
+  @ApiProperty({ description: "卡片星级合成规则", type: [MonsterCardStarDto] })
+  @Type(() => MonsterCardStarDto)
+  monsterCardStars!: MonsterCardStarDto[];
+
+  /** 卡片数量升级门槛（全服统一，1~10 星所需张数） */
+  @ApiProperty({ description: "卡片升级门槛", type: [CardLevelThresholdDto] })
+  @Type(() => CardLevelThresholdDto)
+  cardLevels!: CardLevelThresholdDto[];
 
   @ApiProperty({
     description:

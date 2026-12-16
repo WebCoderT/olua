@@ -1636,6 +1636,16 @@ export class GameConfigService {
     return this.monsterCards.listAll();
   }
 
+  /** 掉落校验用：卡片 id 是否还存在（卡片删除后旧掉落条目不再生成） */
+  monsterCardExists(id: string): boolean {
+    return !!this.monsterCards.findById(id);
+  }
+
+  /** 掉落展示用：卡片 id → 名称；缺失时回落 id，不让地面出现空名字 */
+  monsterCardLabel(id: string): string {
+    return this.monsterCards.findById(id)?.label ?? id;
+  }
+
   createMonsterCard(dto: CreateMonsterCardDto): MonsterCardDto {
     const monsterId = dto.monsterId.trim();
     if (!monsterId) throw new BizException(BizCode.PARAM_INVALID, "来源怪物 id 不能为空");
@@ -1780,10 +1790,9 @@ export class GameConfigService {
    * 材料非空、star/count 在取值域、attrValue 是有限整数。校验失败 50173（请求形状错，400）。
    */
   private parseStarConfig(dto: MonsterCardStarBodyDto): { materials: string; attrValue: number } {
-    const materials = dto.materials;
-    if (!Array.isArray(materials) || materials.length === 0) {
-      throw new BizException(BizCode.MONSTER_CARD_CONFIG_INVALID, "材料清单不能为空");
-    }
+    // #2152：升级张数已统一到 card_level_thresholds，materials 只留作旧配置留档；
+    // 新提交可以不带，服务端存空数组，不再拿它做升级判定。
+    const materials = dto.materials ?? [];
     for (const m of materials) {
       if (!Number.isInteger(m.star) || m.star < CARD_STAR_MIN || m.star > CARD_STAR_MAX) {
         throw new BizException(BizCode.MONSTER_CARD_CONFIG_INVALID, `材料星级必须是 ${CARD_STAR_MIN}~${CARD_STAR_MAX} 的整数`);

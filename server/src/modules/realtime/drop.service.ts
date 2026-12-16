@@ -18,6 +18,8 @@ import { DropRecordInsert, DropRecordRepository } from "../../database/repositor
 import { WorldDropRepository } from "../../database/repositories/world-drop.repository";
 import type { DropClearRequestRow, WorldDropRow } from "../../database/rows";
 import { RuntimeParamsRepository } from "../../database/repositories/runtime-params.repository";
+import { GameConfigService } from "../game-config/game-config.service";
+import { CardLevelService } from "../game-config/card-level.service";
 import { RolesService } from "../roles/roles.service";
 import { PartyService } from "../party/party.service";
 import { PlayerPresenceService } from "./player-presence.service";
@@ -135,6 +137,8 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
     private readonly party: PartyService,
     private readonly runtimeParams: RuntimeParamsRepository,
     private readonly config: ConfigService,
+    private readonly gameConfig: GameConfigService,
+    private readonly cardLevels: CardLevelService,
   ) {}
 
   //#region 生命周期
@@ -209,7 +213,7 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
    * 那个人所在的区，这件事由服务端定，不接受调用方传一个"看上去对"的区进来 ——
    * 传错只会让两套经济串味（docs/39 §2.4）。
    */
-  spawn(input: DropSpawnInput): Array<{ dropId: string; goodId: string; count: number; bound: boolean }> {
+  spawn(input: DropSpawnInput): Array<{ dropId: string; kind: "item" | "card"; goodId: string; count: number; bound: boolean }> {
     // 只过滤「数量为 0」这种抽取阶段不该产出的形状；**物品是否存在由抽取侧过滤**（docs/18 §5.8），
     // 这里不再二次筛 —— 返回数组与输入严格一一对应，调用方才能按下标回填 dropId
     const drops = input.drops.filter((drop) => drop.count > 0);
@@ -233,7 +237,7 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
     // 客户端退化为「只显示『XX的』前缀」（docs/18 §6.7）。
     const ownerRole = this.roles.online(input.owner.accountId);
 
-    const result: Array<{ dropId: string; goodId: string; count: number; bound: boolean }> = [];
+    const result: Array<{ dropId: string; kind: "item" | "card"; goodId: string; count: number; bound: boolean }> = [];
     for (let index = 0; index < drops.length; index += 1) {
       const drop = drops[index];
       const offset = offsets[index] ?? { x: 0, y: 0 };
@@ -249,11 +253,14 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
         mapId: input.mapId,
         x: spot.x,
         y: spot.y,
+        kind: drop.kind ?? "item",
         goodId: drop.goodId,
-        goodLabel: itemLabelOf(drop.goodId) ?? drop.goodId,
+        goodLabel: (drop.kind ?? "item") === "card"
+          ? this.gameConfig.monsterCardLabel(drop.goodId)
+          : (itemLabelOf(drop.goodId) ?? drop.goodId),
         count: drop.count,
-        bound: drop.bound,
-        from: itemTypeOf(drop.goodId) === "equipment"
+        bound: drop.kind === "card" ? false : drop.bound,
+        from: (drop.kind ?? "item") === "item" && itemTypeOf(drop.goodId) === "equipment"
           ? { role: input.owner.name, monster: input.source.monsterKey, at: now }
           : undefined,
         owner: {
@@ -278,7 +285,7 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
       this.byId.set(dropId, entity);
       this.dirty.add(entity);
       this.queueSpawn(entity);
-      result.push({ dropId, goodId: entity.goodId, count: entity.count, bound: entity.bound });
+      result.push({ dropId, kind: entity.kind, goodId: entity.goodId, count: entity.count, bound: entity.bound });
     }
     this.logger.debug(`掉落生成：${key} ${result.map((item) => `${item.goodId}×${item.count}`).join(" / ")}（归属 ${input.owner.name}）`);
     this.maybeAnnounce(input, result);
@@ -342,6 +349,7 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
           revision,
           placed: [],
           alreadyPicked: true,
+          kind: entity.kind,
           goodId: entity.goodId,
           count: entity.count,
         };
@@ -388,12 +396,17 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
     const onlineRole = this.roles.online(accountId);
     if (!onlineRole) return fail("no_role", "当前没有在线角色，无法拾取");
 
-    // 8. 入包（背包满 / 物品被删都在这里）
+    // 8. 卡片直接改收集进度（不进背包、不占格）；物品才走原来的入包路径
     try {
-      const placed = this.roles.pickDrop(accountId, entity.goodId, entity.count, {
-        bound: entity.bound,
-        from: entity.from,
-      });
+      const placed = entity.kind === "card"
+        ? (() => {
+            this.cardLevels.grant(onlineRole.id, entity.goodId, entity.count);
+            return { revision: this.roles.onlineRevision(accountId) ?? 0, placed: [] };
+          })()
+        : this.roles.pickDrop(accountId, entity.goodId, entity.count, {
+            bound: entity.bound,
+            from: entity.from,
+          });
       // 9. 成功：状态迁移 + 广播 + 记录
       entity.status = "picked";
       entity.pickedBy = { accountId, roleId: onlineRole.id, name: this.nameOfRole(onlineRole), at: now };
@@ -404,6 +417,7 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
         revision: placed.revision,
         placed: placed.placed,
         alreadyPicked: false,
+        kind: entity.kind,
         goodId: entity.goodId,
         count: entity.count,
       };
@@ -780,6 +794,7 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
   private snapshotOfEntity(entity: DropEntity, now: number): RealtimeDropSnapshot {
     return {
       dropId: entity.dropId,
+      kind: entity.kind,
       goodId: entity.goodId,
       count: entity.count,
       bound: entity.bound,
@@ -834,10 +849,10 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
    * 只对 `tier='boss'` 的怪生效，且本次掉落里**至少有一件非货币物品**（掉一堆金币不该
    * 上全服公告）。抑制按进程内时间戳做 —— 实时进程持有全部 WS 连接，不需要跨进程。
    */
-  private maybeAnnounce(input: DropSpawnInput, result: Array<{ dropId: string; goodId: string; count: number }>): void {
+  private maybeAnnounce(input: DropSpawnInput, result: Array<{ dropId: string; kind?: "item" | "card"; goodId: string; count: number }>): void {
     if (!this.announceBoss()) return;
     if (String(input.source.tier) !== "boss") return;
-    const items = result.filter((item) => itemTypeOf(item.goodId) !== "money").slice(0, 3);
+    const items = result.filter((item) => item.kind === "card" || itemTypeOf(item.goodId) !== "money").slice(0, 3);
     if (items.length === 0) return;
     const now = Date.now();
     if (now - this.announcedAt < ANNOUNCE_MIN_INTERVAL_MS) {
@@ -851,7 +866,11 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
         killerName: input.owner.name,
         monsterLabel: input.source.label,
         mapId: input.mapId,
-        items: items.map((item) => ({ goodId: item.goodId, label: itemLabelOf(item.goodId) ?? item.goodId, count: item.count })),
+        items: items.map((item) => ({
+          goodId: item.goodId,
+          label: item.kind === "card" ? this.gameConfig.monsterCardLabel(item.goodId) : (itemLabelOf(item.goodId) ?? item.goodId),
+          count: item.count,
+        })),
       },
     });
   }
@@ -974,8 +993,10 @@ export interface DropEntity {
   /** 落点（世界坐标，服务端算好） */
   x: number;
   y: number;
+  /** item = 进背包；card = 更新卡片收集进度 */
+  kind: "item" | "card";
   goodId: string;
-  /** 物品显示名（写进流水时冗余存一份：物品日后被删，记录仍要能看懂） */
+  /** 显示名（写进流水时冗余存一份：配置日后被删，记录仍要能看懂） */
   goodLabel: string;
   count: number;
   bound: boolean;
@@ -1024,7 +1045,7 @@ export interface DropSpawnInput {
   /** 掉落那一刻的队伍（保护期内队友可捡）；没队伍给 null */
   partyId: string | null;
   source: { instanceId: string; monsterKey: string; label: string; tier?: string };
-  drops: Array<{ goodId: string; count: number; bound: boolean }>;
+  drops: Array<{ kind?: "item" | "card"; goodId: string; count: number; bound: boolean }>;
 }
 
 /** 落库频率（代码常量，不进运行时参数：改它要发版，且没人会去调它） */

@@ -538,6 +538,66 @@
         "x-olua-data-nullable": true
       }
     },
+    "/roles/{id}/cards": {
+      "get": {
+        "description": "只查自己账号下的角色；返回每张卡持有数量、当前星级与下一级需求。星级由数量按全服门槛现算。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.cardList",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "卡片收集列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/RoleCardViewDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "角色卡片收集",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RoleCardViewDto"
+          }
+        }
+      }
+    },
     "/roles/{id}/select": {
       "post": {
         "description": "把该角色设为账号的在线角色。**进入游戏即存档版本闸**：老版本存档当场迁到当前版本并落库（迁移不推进修订号）；存档版本比服务端新、或迁移链缺环时拒登（20028，提示联系客服），此时在线标记不变、存档一个字节都不动。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
@@ -4352,6 +4412,7 @@
                 "dropTable",
                 "monsterDrop",
                 "monsterCard",
+                "cardLevel",
                 "monsterCardStar",
                 "drop",
                 "levelCurve",
@@ -4666,6 +4727,7 @@
                 "dropTable",
                 "monsterDrop",
                 "monsterCard",
+                "cardLevel",
                 "monsterCardStar",
                 "drop",
                 "levelCurve",
@@ -12978,6 +13040,195 @@
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/RemoveMonsterCardStarResultDto"
         },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/card-levels": {
+      "get": {
+        "description": "按星级升序返回 1~10 星所需持有张数；这是全服统一口径。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminCardLevel.list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "门槛列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CardLevelThresholdDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "卡片升级门槛列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CardLevelThresholdDto"
+          }
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      },
+      "put": {
+        "description": "一次提交 1~10 星全部门槛，数量必须严格递增；保存后玩家星级立即按新门槛现算。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminCardLevel.update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardLevelThresholdBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "保存后的门槛列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CardLevelThresholdDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "保存卡片升级门槛（整表替换）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CardLevelThresholdDto"
+          }
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/card-levels/role/{roleId}/card/{cardId}": {
+      "put": {
+        "description": "只写数量，不写星级；星级和下一级进度由全服门槛现算。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminCardLevel.setCount",
+        "parameters": [
+          {
+            "name": "roleId",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cardId",
+            "required": true,
+            "in": "path",
+            "description": "卡片 id（如 card_3302）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleCardCountBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "设置成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "nullable": true,
+                          "additionalProperties": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "设定角色持有卡片数量（验收 / 补发）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": true,
         "x-olua-permissions": [
           "gameConfig:write"
         ]
@@ -24780,6 +25031,38 @@
           "sex"
         ]
       },
+      "RoleCardViewDto": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string",
+            "description": "卡片 id"
+          },
+          "count": {
+            "type": "number",
+            "description": "持有数量"
+          },
+          "star": {
+            "type": "number",
+            "description": "当前星级（0 = 还不到 1 星）"
+          },
+          "nextStar": {
+            "type": "number",
+            "description": "下一星级；已满级为 0"
+          },
+          "nextRequired": {
+            "type": "number",
+            "description": "下一级总需求张数；已满级为 0"
+          }
+        },
+        "required": [
+          "cardId",
+          "count",
+          "star",
+          "nextStar",
+          "nextRequired"
+        ]
+      },
       "SaveRoleDto": {
         "type": "object",
         "properties": {
@@ -36068,7 +36351,7 @@
         "type": "object",
         "properties": {
           "materials": {
-            "description": "材料清单（星级 + 数量，非空）",
+            "description": "旧合成材料留档字段（已不参与升级判定，可省略）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CardMaterialDto"
@@ -36082,7 +36365,6 @@
           }
         },
         "required": [
-          "materials",
           "attrValue"
         ]
       },
@@ -36101,6 +36383,53 @@
         "required": [
           "cardId",
           "targetStar"
+        ]
+      },
+      "CardLevelThresholdDto": {
+        "type": "object",
+        "properties": {
+          "star": {
+            "type": "number",
+            "description": "星级（1~10）",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "requiredCount": {
+            "type": "number",
+            "description": "升到该星需要的持有张数",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "star",
+          "requiredCount"
+        ]
+      },
+      "CardLevelThresholdBodyDto": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardLevelThresholdDto"
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ]
+      },
+      "RoleCardCountBodyDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "持有数量",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "RedPacketDto": {
@@ -38788,9 +39117,17 @@
       "DropEntryDto": {
         "type": "object",
         "properties": {
+          "kind": {
+            "type": "string",
+            "description": "掉落类型：item = 进背包；card = 直接计入卡片收集进度（缺省 item）",
+            "enum": [
+              "item",
+              "card"
+            ]
+          },
           "goodId": {
             "type": "string",
-            "description": "物品 id（物品总表 configs/items 的键，含装备前后缀变体）"
+            "description": "物品 id（kind=item 时是物品总表的键；kind=card 时是卡片 id，如 card_3302）"
           },
           "weight": {
             "type": "number",
@@ -40379,6 +40716,27 @@
               "$ref": "#/components/schemas/MonsterDto"
             }
           },
+          "monsterCards": {
+            "description": "怪物卡片配置",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonsterCardDto"
+            }
+          },
+          "monsterCardStars": {
+            "description": "卡片星级合成规则",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonsterCardStarDto"
+            }
+          },
+          "cardLevels": {
+            "description": "卡片升级门槛",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardLevelThresholdDto"
+            }
+          },
           "monsterPresentations": {
             "description": "怪物资源与表现（#588：icon / out / 几何 / 移动 / AI 参数）。**客户端没有怪物数据文件** —— 数值在本快照的 monsters 段（monsters 表），资源与表现在这段，客户端运行时两段合体",
             "type": "array",
@@ -40573,6 +40931,9 @@
           "redPackets",
           "items",
           "monsters",
+          "monsterCards",
+          "monsterCardStars",
+          "cardLevels",
           "monsterPresentations",
           "npcs",
           "fashions",
@@ -46872,6 +47233,7 @@
               "dropTable",
               "monsterDrop",
               "monsterCard",
+              "cardLevel",
               "monsterCardStar",
               "drop",
               "levelCurve",

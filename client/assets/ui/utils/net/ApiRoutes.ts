@@ -286,7 +286,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（28 个接口） */
+  /** role 模块（29 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -330,6 +330,12 @@ export const ApiRoutes = {
      * 自动使用的热路径：一次请求用掉若干格物品，**规则与 drug-use / money-use / level-scroll-use 完全同一份**（服务端把三条单条路径的判定抽成同一批私有助手），区别只在「一次解码、一次落库、revision 只 +1」。
      */
     bagUseBatch: (id: string) => `/roles/${encodeURIComponent(id)}/bag-use-batch`,
+    /**
+     * 角色卡片收集（GET /roles/{id}/cards）
+     *
+     * 只查自己账号下的角色；返回每张卡持有数量、当前星级与下一级需求。星级由数量按全服门槛现算。
+     */
+    cardList: (id: string) => `/roles/${encodeURIComponent(id)}/cards`,
     /**
      * 药品使用（回复结算与扣减都在服务端）（POST /roles/{id}/drug-use）
      *

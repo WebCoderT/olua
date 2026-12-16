@@ -13,6 +13,7 @@ import { TELEPORT_STAND_OFFSET } from "../common/constants/teleport";
 import { EFFECT_DIRECTION_COUNT, serializeEffectOffsets } from "../common/constants/effect";
 import { RUNTIME_PARAM_KEYS } from "../common/constants/runtime-params";
 import { SAMSARA_DEFAULT_LABELS, SAMSARA_SEED_MARKER } from "../common/constants/samsara";
+import { CARD_LEVEL_MAX, DEFAULT_CARD_LEVEL_THRESHOLDS } from "../common/constants/card-levels";
 
 /** 可绑定的参数值（node:sqlite 支持的类型） */
 export type SqlParam = string | number | bigint | null | Uint8Array;
@@ -1545,6 +1546,24 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         PRIMARY KEY (card_id, target_star)
       );
 
+      -- 卡片数量升级门槛（#2152）：全服统一，一行 = 一个星级需要的持有张数。
+      -- 这是唯一的升级口径；monster_card_stars.materials 只留作旧配置留档，不再参与升级判定。
+      CREATE TABLE IF NOT EXISTS card_level_thresholds (
+        star           INTEGER PRIMARY KEY,
+        required_count INTEGER NOT NULL DEFAULT 1,
+        updated_at     INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- 玩家持有的每张卡数量（#2152）：一行 = 一个角色一种卡。
+      -- 星级与升级进度都从 count + card_level_thresholds 现算，表里不存冗余 star。
+      CREATE TABLE IF NOT EXISTS role_cards (
+        role_id    TEXT    NOT NULL,
+        card_id    TEXT    NOT NULL,
+        count      INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (role_id, card_id)
+      );
+
       -- 技能（#367）：owner 区分角色 / 怪物，同一张表 —— 技能对两边完全同构，
       -- 拆两张表只会让「同一个技能既给人又给怪」变成复制。
       -- 角色行 seed 自生成物 SKILLS（id 被技能栏 / 快捷键 / 角色存档引用，不可增删）；
@@ -2545,6 +2564,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 卡片属性成长（#2151）：卡片表补属性键（缺省 maxHp）；星级规则表的自由 JSON
     // attr_bonus 收口成单数值 attr_value（取 maxHp 值，没有就取第一个数值键，都没有用 1）
     this.migrateCardAttrs();
+    // 卡片数量升级门槛（#2152）：新库塞默认 10 档；老库缺档补齐，已改过的值不覆盖
+    this.seedCardLevelThresholds();
     // 冷却 / 蓝耗收口到「按等级」（#1684）：旧的单值 cooldown / mp_cost 搬进第 1 档后删列
     this.migrateSkillLevelTiers();
     // 旧版单特效下线（#1680）：技能特效只剩 `effects` 一套记录口径。
@@ -2843,6 +2864,17 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    *   旧配置里挑 maxHp 的值，没有就取第一个有限数值，都没有就留 1（每星 +1）。
    *   属性键由卡片表统一指定，所以每星只搬一个数，不搬整包。
    */
+  /** 卡片数量升级门槛种子（#2152）：只补缺档，不覆盖运营在管理端改过的值 */
+  private seedCardLevelThresholds(): void {
+    const now = Date.now();
+    for (let star = 1; star <= CARD_LEVEL_MAX; star++) {
+      this.run(
+        "INSERT OR IGNORE INTO card_level_thresholds (star, required_count, updated_at) VALUES (?, ?, ?)",
+        [star, DEFAULT_CARD_LEVEL_THRESHOLDS[star - 1], now],
+      );
+    }
+  }
+
   private migrateCardAttrs(): void {
     if (!this.hasTable("monster_cards")) return;
     if (!this.hasColumn("monster_cards", "attr_key")) {

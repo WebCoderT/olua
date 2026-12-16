@@ -52,6 +52,7 @@ const NESTED_SHELL_PREFABS = [
   "AutoRecycleDialog",
   "AutoUseDialog",
   "BagDialog",
+  "CardCollectionDialog",
   "FashionDialog",
   "MailDialog",
   "MallDialog",

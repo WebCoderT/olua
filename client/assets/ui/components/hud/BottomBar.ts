@@ -26,6 +26,7 @@ import RankUpgradeDialog from "../dialogs/RankUpgradeDialog";
 import RebirthDialog from "../dialogs/RebirthDialog";
 import NobleDialog from "../dialogs/NobleDialog";
 import FashionDialog from "../dialogs/FashionDialog";
+import CardCollectionDialog from "../dialogs/CardCollectionDialog";
 import BottomNavButton from "./BottomNavButton";
 import RoleExpBarView from "./RoleExpBarView";
 import RoleOrbView from "./RoleOrbView";
@@ -92,6 +93,8 @@ export default class BottomBar extends Node {
   private fashionDialog = new FashionDialog();
   /** 贵族等级弹窗（#1951 设计稿 34，成长入口第五颗） */
   private nobleDialog = new NobleDialog();
+  /** 卡片收集弹窗（GrowthEntries 第七颗） */
+  private cardCollectionDialog: CardCollectionDialog | null = null;
   /**
    * 入口 key → 按钮实例节点（六颗主按钮，settings 不在内）
    *
@@ -111,9 +114,12 @@ export default class BottomBar extends Node {
   private shortcutKeyBar: ShortcutKeyBar | null = null;
   /** 快捷键栏锚点（引导「打怪」那一步指这里） */
   private shortcutAnchor: Node | null = null;
+  /** 当前角色 id（卡片收集弹窗拉持有数量用） */
+  private roleId: string;
 
   constructor(role: Role, barNode: Node, chatNode: Node | null, chatRowPrefab: Prefab | null = null, chatPickRowPrefab: Prefab | null = null) {
     super("bottom_bar");
+    this.roleId = role.id;
     // 注册弹窗，供数据层刷新：装备穿脱后的槽位/内观（StorageManager 装备变更流程）、背包显示（拾取/使用物品）
     RoleUIManager.registerRoleInfoDialog(this.roleInfoDialog);
     RoleUIManager.registerBagDialog(this.bagDialog);
@@ -122,6 +128,7 @@ export default class BottomBar extends Node {
     RoleUIManager.registerSkillList(this.skillListDialog);
     // 聊天窗的场景实例由 Game 一并注入（#2162：ChatBox.prefab 的常驻实例，ChatDialog 收养）
     this.chatDialog = new ChatDialog(chatNode, chatRowPrefab, chatPickRowPrefab);
+    this.cardCollectionDialog = new CardCollectionDialog(this.roleId);
     if (!barNode) {
       console.warn("[bottom-bar] 场景节点未注入：请确认 Game 场景的 bottomBarNode 字段已绑定");
       return;
@@ -160,6 +167,7 @@ export default class BottomBar extends Node {
         rebirth: () => this.rebirthDialog.open(),
         fashion: () => this.fashionDialog.open(),
         noble: () => this.nobleDialog.open(),
+        cards: () => this.cardCollectionDialog?.open(),
       });
     }
   }
@@ -316,6 +324,10 @@ export default class BottomBar extends Node {
 
   /** 数据变更后刷新血量、魔法值与经验显示 */
   update(role: Role) {
+    if (role.id !== this.roleId) {
+      this.roleId = role.id;
+      this.cardCollectionDialog = new CardCollectionDialog(this.roleId);
+    }
     this.hpOrb?.setValues(`${role.hp} / ${role.maxHp}`, role.hp / role.maxHp);
     this.mpOrb?.setValues(`${role.mp} / ${role.maxMp}`, role.mp / role.maxMp);
     this.expBar?.setValues(role.level, getCurrentLevelExpRate(role.level, role.exp));
