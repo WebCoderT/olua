@@ -1,6 +1,23 @@
-import { _decorator, Color, Component, Graphics, Label, Node, Prefab, Vec2 } from "cc";
+import { _decorator, Color, Component, Graphics, instantiate, Label, Node, Prefab } from "cc";
+import { bindPointerAction } from "../../utils/input/Pointer";
 
 const { ccclass, property } = _decorator;
+
+/** 图节点运行时数据 —— 全部来自后端快照，客户端不写死数值/名字/坐标 */
+export interface WorldMapNodeData {
+  /** 快照画布坐标换算后的弹窗局部落点（toAreaPoint；纯数字，不构造 cc.Vec2） */
+  point: { x: number; y: number };
+  /** 图名（快照 mapLabelOf，已剥类型后缀） */
+  name: string;
+  /** 图等级（快照 maps.level） */
+  level: number;
+  /** 视觉分支：主城（安全图）/ 野外 / 高段（Boss 或等级达标） */
+  kind: "city" | "field" | "high";
+  /** 是否锁定（累计等级未达门槛） */
+  locked: boolean;
+  /** 点节点回调（弹窗注入，本组件不认识业务） */
+  onClick: () => void;
+}
 
 /**
  * 世界地图弹窗**本体**组件（#1572：与 RoleInfoBody / MapPreviewBody 同一套 prefab 化做法）
@@ -54,6 +71,15 @@ export default class WorldMapBody extends Component {
   @property
   public selectedRadius: number = 7;
 
+  /**
+   * 图节点模板（prefab 克隆源，#2157；gen-worldmap-nodes.cjs 烘入）
+   *
+   * 光环 / 三色圆点 / 三态名字 / 等级行的颜色、直径、字号、相对偏移全烘在模板子件里；
+   * renderNode 只 instantiate + 切 active + 填文字 + 摆快照落点，不写任何样式与静态位置。
+   */
+  @property({ type: Node })
+  public nodeTemplate: Node | null = null;
+
   /** 底部详情横条（贯穿地图宽度） */
   @property({ type: Node })
   public hereBar: Node | null = null;
@@ -76,15 +102,60 @@ export default class WorldMapBody extends Component {
   public isComplete(): boolean {
     return !!(
       this.mapArea && this.hereBar && this.hereLabel && this.hereGo &&
-      this.routeNode && this.routeGraphics && this.selectedNode && this.selectedRadius > 0
+      this.routeNode && this.routeGraphics && this.selectedNode && this.selectedRadius > 0 &&
+      this.nodeTemplate
     );
+  }
+
+  /**
+   * 按后端快照数据渲染一枚图节点（#2157：View 数据接口，样式全在 prefab 模板）
+   *
+   * 切 active 组合出四种视觉状态（主城 / 野外 / 高段 / 锁定），只填名字与等级文字、
+   * 摆快照落点 —— 颜色 / 半径 / 字号 / 相对偏移一律不碰，改样式请改 prefab 模板。
+   * 模板子件用 `getChildByName`，与静态字段行 `sd_v_*` 同构（TextLabel 实例 stub）。
+   */
+  public renderNode(data: WorldMapNodeData): Node | null {
+    if (!this.nodeTemplate || !this.mapArea) return null;
+    const node = instantiate(this.nodeTemplate);
+    node.active = true;
+    const active = (name: string, on: boolean) => {
+      const child = node.getChildByName(name);
+      if (child) child.active = on;
+    };
+    const setText = (name: string, value: string) => {
+      const label = node.getChildByName(name)?.getComponent(Label);
+      if (label) label.string = value;
+    };
+
+    const isCity = data.kind === "city";
+    // 圆点：主城金点（外圈+内圈）/ 高段朱红 / 野外骨白 / 锁定低透明
+    active("wm_glow", isCity);
+    active("wm_dot_city_out", isCity && !data.locked);
+    active("wm_dot_city", isCity && !data.locked);
+    active("wm_dot_field", !isCity && !data.locked && data.kind === "field");
+    active("wm_dot_high", !isCity && !data.locked && data.kind === "high");
+    active("wm_dot_locked", data.locked);
+    // 名字：锁定统一压暗字；主城用大字（上方），野外/高段用小字（下方）
+    setText("wm_name_city", data.name);
+    setText("wm_name_field", data.name);
+    setText("wm_name_locked", data.name);
+    active("wm_name_city", isCity && !data.locked);
+    active("wm_name_field", !isCity && !data.locked);
+    active("wm_name_locked", data.locked);
+    if (isCity) setText("wm_lv", `Lv.${data.level}`);
+    active("wm_lv", isCity);
+
+    node.setPosition(data.point.x, data.point.y, 0);
+    this.mapArea.addChild(node);
+    bindPointerAction(node, data.onClick, this);
+    return node;
   }
 
   /**
    * 选中高亮圈：切显隐 + 摆位（#2204 坑：原生 JSB 下 active=false→true 只换材质、不补几何，
    * 所以每次显示时按 prefab 样式重画一次圈；描边色 / 线宽只读 prefab 的 Graphics，不写）
    */
-  public showSelectedAt(point: Vec2): void {
+  public showSelectedAt(point: { x: number; y: number }): void {
     if (!this.selectedNode) return;
     const g = this.selectedNode.getComponent(Graphics);
     if (g) {
