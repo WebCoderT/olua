@@ -73,6 +73,10 @@ const CONFIG_TABLES = Object.freeze([
   "map_teleports",
   "maps",
   "money_items",
+  // 怪物卡片（#2147）：卡片定义 + 每星合成规则。配置表 —— 运营维护的材料清单 / 属性包
+  // 要跟着 git 走，各机器一致。规则表引用 cards.id（无外键，删卡时 service 层级联删规则）
+  "monster_card_stars",
+  "monster_cards",
   "monster_drops",
   "monster_presentation",
   "monster_skills",

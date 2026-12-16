@@ -9,7 +9,6 @@ import { getText } from "../../../configs/texts";
 import { formatAttributeValue } from "../../helpers/parts/item-parts";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
-import ToneButton from "../common/ToneButton";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import CursorManager from "../../core/CursorManager";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";

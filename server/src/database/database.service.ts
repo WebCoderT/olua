@@ -1492,6 +1492,32 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         bind_drops  INTEGER NOT NULL DEFAULT 0
       );
 
+      -- 怪物卡片（#2147）：一行 = 一种怪物卡片。来源怪物只存 id（无外键，删怪不级联）；
+      -- quality 是品质等级（数值越大越高，代码不当枚举）；max_star 是这张卡能合成到的最高星。
+      -- 本期只有配置模型，玩家持有卡片是运行时数据，后续单独设计。
+      CREATE TABLE IF NOT EXISTS monster_cards (
+        id          TEXT    PRIMARY KEY,
+        monster_id  TEXT    NOT NULL DEFAULT '',
+        label       TEXT    NOT NULL DEFAULT '',
+        icon        TEXT    NOT NULL DEFAULT '',
+        quality     INTEGER NOT NULL DEFAULT 1,
+        max_star    INTEGER NOT NULL DEFAULT 10,
+        updated_at  INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- 卡片星级合成规则（#2147）：(card_id, target_star) 联合主键，一行 = 升到某一星的规则。
+      -- materials 是通用材料清单 JSON（[{star,count}]），attr_bonus 是属性加成包 JSON（键名后台自由填）——
+      -- 两张都是后台可配的字符串，服务端只校验形状，不解释属性含义、不参与任何战斗结算。
+      -- target_star 从 2 起（1 星是初始态，没有「合成到 1 星」）；删卡时级联删规则。
+      CREATE TABLE IF NOT EXISTS monster_card_stars (
+        card_id      TEXT    NOT NULL,
+        target_star  INTEGER NOT NULL,
+        materials    TEXT    NOT NULL DEFAULT '[]',
+        attr_bonus   TEXT    NOT NULL DEFAULT '{}',
+        updated_at   INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (card_id, target_star)
+      );
+
       -- 技能（#367）：owner 区分角色 / 怪物，同一张表 —— 技能对两边完全同构，
       -- 拆两张表只会让「同一个技能既给人又给怪」变成复制。
       -- 角色行 seed 自生成物 SKILLS（id 被技能栏 / 快捷键 / 角色存档引用，不可增删）；

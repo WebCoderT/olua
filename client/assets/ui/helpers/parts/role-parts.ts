@@ -6,7 +6,7 @@
  */
 
 
-import { Animation, Color, Graphics, instantiate, isValid, Label, Node, ProgressBar, Size, Sprite, UITransform, Vec2 } from "cc";
+import { Animation, Color, Graphics, isValid, Label, Node, ProgressBar, Size, Sprite, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import VectorBarBridge from "../../components/common/VectorBarBridge";
@@ -34,7 +34,6 @@ export const ROLE_NAME_STYLE = {
 
 /** 军衔红字样式（#1861 内联，原 roleShowLayout.rank） */
 const RANK_STYLE = { fontSize: T.fontSize.f10, size: new Size(100, 12), color: T.ember[3] };
-import GlassPanel from "../../components/common/GlassPanel";
 
 const ROLE_PREVIEW_EFFECT_SUFFIX = "_select_effect";
 
