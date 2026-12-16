@@ -1,4 +1,4 @@
-import { instantiate, isValid, Label, Layout, Node, ScrollView, Sprite, Vec2 } from "cc";
+import { instantiate, isValid, Label, Layout, Node, ScrollView, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import { getRankLevel, nextRankUpgrade, rankLevels, rankAttributeLabels, rankMaxLevel } from "../../../configs/game-config";
@@ -208,14 +208,12 @@ export default class RankUpgradeDialog extends BaseDialog {
     });
     // 晋升按钮状态与消耗/余额
     const step = nextRankUpgrade(role.rank);
-    view.upgradeButton?.setText(
-      step.kind === "next" ? layout.upgradeButton.text : step.kind === "maxed" ? layout.upgradeButton.maxedText : layout.upgradeButton.lockedText,
+    // 三态按钮烘在 prefab：这里只按状态切 active（文案 / 灰底全来自 prefab）
+    GameUiHelper.activateGrowthButtonState(
+      { next: view.upgradeButtonNode, maxed: view.upgradeButtonMaxedNode, locked: view.upgradeButtonLockedNode },
+      step.kind,
+      "rank-upgrade",
     );
-    const buttonNode = view.upgradeButton?.node;
-    if (buttonNode) {
-      const sprite = buttonNode.getComponent(Sprite);
-      if (sprite) sprite.grayscale = step.kind !== "next";
-    }
     const costValue = view.costValue;
     if (costValue) {
       costValue.string = step.kind === "next" ? getText("label_growth_cost_value", { value: step.config.bindGold }) : getText("label_growth_cost_none");

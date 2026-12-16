@@ -47,6 +47,12 @@
       },
       {
         "__id__": 757
+      },
+      {
+        "__id__": 862
+      },
+      {
+        "__id__": 875
       }
     ],
     "_active": true,
@@ -9675,7 +9681,13 @@
     "cardSampleNode": {
       "__id__": 24
     },
-    "_id": ""
+    "_id": "",
+    "upgradeButtonMaxedNode": {
+      "__id__": 862
+    },
+    "upgradeButtonLockedNode": {
+      "__id__": 875
+    }
   },
   {
     "__type__": "cc.CompPrefabInfo",
@@ -9794,6 +9806,12 @@
       },
       {
         "__id__": 2
+      },
+      {
+        "__id__": 862
+      },
+      {
+        "__id__": 875
       }
     ]
   },
@@ -10484,5 +10502,367 @@
         "__id__": 848
       }
     ]
+  },
+  {
+    "__type__": "cc.PrefabInstance",
+    "fileId": "kU+gDB05eHmmAfMp25RMZY",
+    "prefabRootNode": {
+      "__id__": 1
+    },
+    "mountedChildren": [],
+    "mountedComponents": [],
+    "propertyOverrides": [
+      {
+        "__id__": 851
+      },
+      {
+        "__id__": 852
+      },
+      {
+        "__id__": 853
+      },
+      {
+        "__id__": 854
+      },
+      {
+        "__id__": 855
+      },
+      {
+        "__id__": 856
+      },
+      {
+        "__id__": 857
+      },
+      {
+        "__id__": 858
+      },
+      {
+        "__id__": 860
+      }
+    ],
+    "removedComponents": []
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 761
+    },
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "rank_upgrade_button_maxed"
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 763
+    },
+    "propertyPath": [
+      "_lpos"
+    ],
+    "value": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": -203,
+      "z": 0
+    }
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 765
+    },
+    "propertyPath": [
+      "_contentSize"
+    ],
+    "value": {
+      "__type__": "cc.Size",
+      "width": 220,
+      "height": 36
+    }
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 767
+    },
+    "propertyPath": [
+      "fontSize"
+    ],
+    "value": 16
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 769
+    },
+    "propertyPath": [
+      "text"
+    ],
+    "value": "已满衔"
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 771
+    },
+    "propertyPath": [
+      "_string"
+    ],
+    "value": "已满衔"
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 773
+    },
+    "propertyPath": [
+      "_contentSize"
+    ],
+    "value": {
+      "__type__": "cc.Size",
+      "width": 30.38357881201567,
+      "height": 20.16
+    }
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 761
+    },
+    "propertyPath": [
+      "_active"
+    ],
+    "value": false
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "dfCZSqt9FAYZXnWtFKDlJT"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 859
+    },
+    "propertyPath": [
+      "_color"
+    ],
+    "value": {
+      "__type__": "cc.Color",
+      "r": 112,
+      "g": 108,
+      "b": 100,
+      "a": 255
+    }
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 862
+    },
+    "asset": {
+      "__uuid__": "86f5e5ce-e290-44bb-b7c3-93cc9d33ab5c",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fileId": "xH9M/oTLce1feQeBd76ima",
+    "instance": {
+      "__id__": 850
+    },
+    "targetOverrides": null
+  },
+  {
+    "__type__": "cc.Node",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 1
+    },
+    "_prefab": {
+      "__id__": 861
+    },
+    "__editorExtras__": {},
+    "_name": "rank_upgrade_button_maxed"
+  },
+  {
+    "__type__": "cc.PrefabInstance",
+    "fileId": "kU+gDB05eHmmAfMp25RMZY",
+    "prefabRootNode": {
+      "__id__": 1
+    },
+    "mountedChildren": [],
+    "mountedComponents": [],
+    "propertyOverrides": [
+      {
+        "__id__": 864
+      },
+      {
+        "__id__": 865
+      },
+      {
+        "__id__": 866
+      },
+      {
+        "__id__": 867
+      },
+      {
+        "__id__": 868
+      },
+      {
+        "__id__": 869
+      },
+      {
+        "__id__": 870
+      },
+      {
+        "__id__": 871
+      },
+      {
+        "__id__": 873
+      }
+    ],
+    "removedComponents": []
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 761
+    },
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "rank_upgrade_button_locked"
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 763
+    },
+    "propertyPath": [
+      "_lpos"
+    ],
+    "value": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": -203,
+      "z": 0
+    }
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 765
+    },
+    "propertyPath": [
+      "_contentSize"
+    ],
+    "value": {
+      "__type__": "cc.Size",
+      "width": 220,
+      "height": 36
+    }
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 767
+    },
+    "propertyPath": [
+      "fontSize"
+    ],
+    "value": 16
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 769
+    },
+    "propertyPath": [
+      "text"
+    ],
+    "value": "不可进阶"
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 771
+    },
+    "propertyPath": [
+      "_string"
+    ],
+    "value": "不可进阶"
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 773
+    },
+    "propertyPath": [
+      "_contentSize"
+    ],
+    "value": {
+      "__type__": "cc.Size",
+      "width": 30.38357881201567,
+      "height": 20.16
+    }
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 761
+    },
+    "propertyPath": [
+      "_active"
+    ],
+    "value": false
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "dfCZSqt9FAYZXnWtFKDlJT"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 872
+    },
+    "propertyPath": [
+      "_color"
+    ],
+    "value": {
+      "__type__": "cc.Color",
+      "r": 112,
+      "g": 108,
+      "b": 100,
+      "a": 255
+    }
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 875
+    },
+    "asset": {
+      "__uuid__": "86f5e5ce-e290-44bb-b7c3-93cc9d33ab5c",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fileId": "xH9M/oTLce1feQeBd76ima",
+    "instance": {
+      "__id__": 863
+    },
+    "targetOverrides": null
+  },
+  {
+    "__type__": "cc.Node",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 1
+    },
+    "_prefab": {
+      "__id__": 874
+    },
+    "__editorExtras__": {},
+    "_name": "rank_upgrade_button_locked"
   }
 ]

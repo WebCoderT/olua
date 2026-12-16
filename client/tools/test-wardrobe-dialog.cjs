@@ -256,7 +256,7 @@ try {
   check("场景绑定两个组件库 prefab（uuid == meta）", new RegExp(`"toneButtonPrefab": \\{\\s*"__uuid__": "${toneMeta.uuid}"`).test(sceneText) && new RegExp(`"glassPanelPrefab": \\{\\s*"__uuid__": "${glassMeta.uuid}"`).test(sceneText));
   // 引擎接线：两颗按钮走 ToneButton、中栏底走 GlassPanel、文案刷新走 setText
   check("引擎双按钮由 Body 的实体 ToneButton 接线（#1857 批 2）", /view\.wearButton\?\.onTap\(/.test(engine) && /view\.effectiveButton\?\.onTap\(/.test(engine) && !/makeToneButton\(|makeGlassPanel\(/.test(engine));
-  check("按钮文案刷新走 ToneButton.setText", /view\.wearButton\.setText\(/.test(engine) && /view\.effectiveButton\.setText\(/.test(engine));
+  check("双按钮三态烘在 prefab，运行时只切 active（不再 setText）", /activateGrowthButtonState\(/.test(engine) && !/view\.wearButton\.setText\(/.test(engine) && !/view\.effectiveButton\.setText\(/.test(engine));
   check("引擎缺 prefab 时 fail fast 暴露（#1857 批 2）", /throw new Error\([\s\S]*fail fast/.test(engine));
 
   // ── F. 反证法：名字写错必须拿到空匹配 ────────────────────────────

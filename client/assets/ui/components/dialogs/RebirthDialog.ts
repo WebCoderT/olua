@@ -5,6 +5,7 @@ import { getRebirthStage, nextRebirthStage, rebirthStages } from "../../../confi
 import type { RebirthStageConfig } from "../../../types/rebirth";
 import { rebirthDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
+import GameUiHelper from "../../helpers/GameUiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import Card from "../common/Card";
 import RebirthBody from "./RebirthBody";
@@ -212,7 +213,12 @@ export default class RebirthDialog extends BaseDialog {
     const step = role.nextRebirth ?? null;
     const enabled = !!step && !!config;
     view.upgradeButton?.setInteractable(enabled);
-    view.upgradeButton?.setText(!config ? layout.upgradeButton.lockedText : step ? layout.upgradeButton.text : layout.upgradeButton.maxedText);
+    // 三态按钮烘在 prefab：这里只按状态切 active（文案 / 灰底全来自 prefab）
+    GameUiHelper.activateGrowthButtonState(
+      { next: view.upgradeButtonNode, maxed: view.upgradeButtonMaxedNode, locked: view.upgradeButtonLockedNode },
+      !config ? "locked" : step ? "next" : "maxed",
+      "rebirth",
+    );
     if (view.costValue) view.costValue.string = config ? getText("label_level_value", { level: config.levelNeed }) : getText("label_growth_cost_none");
     if (view.balanceValue) view.balanceValue.string = `${role.level}`;
   }

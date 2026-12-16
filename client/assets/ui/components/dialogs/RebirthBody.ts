@@ -60,6 +60,16 @@ export default class RebirthBody extends GrowthUpgradeBodyBase {
     return RebirthBody.prefab;
   }
 
+  /**
+   * 升级按钮的另外两态（prefab 烘死的静态按钮，文案 / 灰底 / 几何全在 prefab）。
+   * `upgradeButtonNode`（基类）= 正常态；这两枚默认 active=false，
+   * 运行时按状态只切 active，不再 setText。
+   */
+  @property({ type: Node })
+  public upgradeButtonMaxedNode: Node | null = null;
+  @property({ type: Node })
+  public upgradeButtonLockedNode: Node | null = null;
+
   /** 转生徽记：环内大字「转」/ 下方「第 N 转」（prefab 烘样式，运行时只写文本） */
   @property({ type: Node })
   public badgeGlyphNode: Node | null = null;

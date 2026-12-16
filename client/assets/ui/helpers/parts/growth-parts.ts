@@ -555,6 +555,25 @@ export function createRebirthAttributeList(
 
   //#endregion
 
+  /**
+   * 切「烘进 prefab 的三态按钮」：每态是一枚完整的静态按钮节点（文案 / 灰底 / 几何全在 prefab），
+   * 运行时只切 active —— 不再对同一节点 setText 覆盖静态词。
+   *
+   * 缺任一态引用直接 fail-fast（不留手拼兜底）；key 集合必须与 prefab 烘的态一一对应。
+   */
+export function activateGrowthButtonState(states: Record<string, Node | null>, active: string, tag: string): void {
+    if (!(active in states)) {
+      throw new Error(`[${tag}] unknown three-state button state: ${active} (fail fast)`);
+    }
+    for (const key of Object.keys(states)) {
+      const node = states[key];
+      if (!node || !isValid(node)) {
+        throw new Error(`[${tag}] prefab missing three-state button ${key} (fail fast)`);
+      }
+      node.active = key === active;
+    }
+  }
+
   //#region 总览弹窗零件（#1406 双槽位：称号总览 / 元神总览）
 
   /** 总览卡片右缘徽标形态：佩戴 pill / 生效 pill / 已获得圆点 / 无（未获得与空卡） */

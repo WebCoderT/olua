@@ -70,6 +70,16 @@ export default class RankUpgradeBody extends GrowthUpgradeBodyBase {
   @property({ type: Node })
   public cardSampleNode: Node | null = null;
 
+  /**
+   * 晋升按钮的另外两态（prefab 烘死的静态按钮，文案 / 灰底 / 几何全在 prefab）。
+   * `upgradeButtonNode`（基类）= 正常态「晋 升」；这两枚默认 active=false，
+   * 运行时按 GrowthStep 只切 active，不再 setText。
+   */
+  @property({ type: Node })
+  public upgradeButtonMaxedNode: Node | null = null;
+  @property({ type: Node })
+  public upgradeButtonLockedNode: Node | null = null;
+
   /** 徽记大字 / 段名（运行时只写文本，节点样式归 prefab） */
   public setBadge(glyph: string, tier: string) {
     const g = this.badgeGlyphNode?.getComponent(Label);
