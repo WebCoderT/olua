@@ -475,6 +475,73 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
     );
 
     //#endregion
+
+    //#region 六、写操作应答带在线上限，存档仍存基数（#2163）
+
+    group("六、写操作应答带在线上限（#2163：升级时血上限先降后升的根因）");
+
+    /**
+     * #2163：roleUpdate 帧带状态倍率（在线值），但写操作应答此前直接 decode 存档基数 ——
+     * 客户端照搬应答的 maxHp 就把上限压回基数，下一帧又弹回来，表现为「升一级血上限抖一下」。
+     * 修法后：应答里的三项上限与帧同口径（含状态倍率），存档里仍是基数。
+     *
+     * 观测点选 bagOp(tidy)：它返回整份角色 DTO，且客户端在换装 / 整理应答里照搬 maxHp；
+     * 空背包 + cells:[] 满足守恒，无需额外物品配置。
+     */
+    const tidyWithStatus = async (statusId, skillLevel) => {
+      // 只挂状态、不置死（bagOp 对死亡角色也放行，但保持存活更贴近真实写操作场景）
+      withDb(dbPath, (db) => {
+        db.prepare("DELETE FROM role_status WHERE role_id = ?").run(roleId);
+        if (statusId) {
+          db.prepare(
+            "INSERT INTO role_status (role_id, status_id, stacks, expire_at, source_skill, ticked_at, skill_level)" +
+              " VALUES (?, ?, 1, ?, ?, ?, ?)",
+          ).run(roleId, statusId, Date.now() + 60_000, SKILL_ID, Date.now(), skillLevel);
+        }
+        const row = db.prepare("SELECT data FROM roles WHERE id = ?").get(roleId);
+        const doc = JSON.parse(row.data);
+        doc.hp = Math.max(1, Math.floor(Number(doc.hp) || base));
+        doc.vitalsSettledAt = Date.now();
+        db.prepare("UPDATE roles SET data = ? WHERE id = ?").run(JSON.stringify(doc), roleId);
+      });
+      const detail = await api("GET", `roles/${roleId}`, { token: playerToken });
+      const resp = await api("POST", `roles/${roleId}/bag-op`, {
+        token: playerToken,
+        body: { action: "tidy", cells: [], revision: detail.data && detail.data.revision },
+      });
+      return { resp, stored: await roleDoc() };
+    };
+
+    const neutral = await tidyWithStatus(null, 0);
+    check(neutral.resp.code === 0, "无状态：bagOp 整理成功", `${neutral.resp.status}/${neutral.resp.message}`);
+    check(
+      neutral.resp.data && neutral.resp.data.data && neutral.resp.data.data.maxHp === base,
+      "无状态：应答 maxHp == 基数（online == base，天然 no-op）",
+      JSON.stringify(neutral.resp.data && neutral.resp.data.data && neutral.resp.data.data.maxHp),
+    );
+
+    const shielded = await tidyWithStatus(SHIELD, 3);
+    check(shielded.resp.code === 0, "挂 3 级 ×1.3 状态：bagOp 整理成功", `${shielded.resp.status}/${shielded.resp.message}`);
+    check(
+      shielded.resp.data && shielded.resp.data.data && shielded.resp.data.data.maxHp === Math.round(base * 1.3),
+      "应答 maxHp == 在线值（带 ×1.3 状态倍率，与 roleUpdate 帧同源）",
+      `${shielded.resp.data && shielded.resp.data.data && shielded.resp.data.data.maxHp} vs ${Math.round(base * 1.3)}`,
+    );
+    check(
+      !!shielded.stored && shielded.stored.maxHp === base,
+      "存档 maxHp 仍是基数（应答带倍率不污染落库，掉状态后能降回来）",
+      JSON.stringify(shielded.stored && shielded.stored.maxHp),
+    );
+
+    // 清掉状态，确认下一次写操作应答也跟着回到基数（调整是实时的，不留残影）
+    const tidyCleared = await tidyWithStatus(null, 0);
+    check(
+      tidyCleared.resp.data && tidyCleared.resp.data.data && tidyCleared.resp.data.data.maxHp === base,
+      "摘掉状态后应答 maxHp 回到基数（无残影）",
+      JSON.stringify(tidyCleared.resp.data && tidyCleared.resp.data.data && tidyCleared.resp.data.data.maxHp),
+    );
+
+    //#endregion
   } finally {
     await stopServer(server);
     fs.rmSync(dbDir, { recursive: true, force: true });

@@ -11,6 +11,7 @@ import { nobleDiscountActive } from "../../common/constants/nobles";
 import { bindOnDropOf, nobleTierOf, nobleTiersAtOrBelow } from "../../common/runtime-config-cache";
 import { isEquipmentVariantId, rollVariantOfBase, type EquipmentDropWeights } from "../../common/utils/roll-equipment-variant";
 import { roleAttributeSourceOf, summarizeRoleAttributes, summarizeOnlineAttributes, applyAttributeSummary } from "../combat/role-attributes";
+import { isNeutralRatios } from "../../common/constants/status-level-ratio";
 import { MallPricingService } from "../game-config/mall-pricing.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RuntimeParamsService } from "../game-config/runtime-params.service";
@@ -677,7 +678,9 @@ export class RolesService {
       updated_at: Date.now(),
     };
     this.persistOrConflict(row, existing.revision, "成长线升级");
-    return GrowthUpgradeResultDto.fromRow(row, account.online_role_id, target.bind_gold, target.key, target.label);
+    const result = GrowthUpgradeResultDto.fromRow(row, account.online_role_id, target.bind_gold, target.key, target.label);
+    this.strokeOnlineVitals(result, roleId);
+    return result;
   }
 
   /**
@@ -726,7 +729,9 @@ export class RolesService {
       updated_at: Date.now(),
     };
     this.persistOrConflict(row, existing.revision, "成长线佩戴");
-    return RoleDto.from(row, account.online_role_id);
+    const result = RoleDto.from(row, account.online_role_id);
+    this.strokeOnlineVitals(result, roleId);
+    return result;
   }
 
   /**
@@ -1555,13 +1560,15 @@ export class RolesService {
       amount: 1,
       detail: { reason: "drug", hp: outcome.recoveredHp, mp: outcome.recoveredMp },
     });
-    return DrugUseResultDto.fromRow(
+    const result = DrugUseResultDto.fromRow(
       row,
       account.online_role_id,
       outcome.drugId,
       outcome.recoveredHp,
       outcome.recoveredMp,
     );
+    this.strokeOnlineVitals(result, roleId);
+    return result;
   }
 
   /**
@@ -1638,7 +1645,7 @@ export class RolesService {
       updated_at: Date.now(),
     };
     this.persistOrConflictGuarded(row, existing.revision, "使用升级卷轴", cooldownKey);
-    return LevelScrollUseResultDto.fromRow(
+    const result = LevelScrollUseResultDto.fromRow(
       row,
       account.online_role_id,
       outcome.scrollId,
@@ -1646,6 +1653,8 @@ export class RolesService {
       outcome.exp,
       this.expNeedOf(outcome.toLevel),
     );
+    this.strokeOnlineVitals(result, roleId);
+    return result;
   }
 
   /**
@@ -2215,13 +2224,15 @@ export class RolesService {
         detail: { reason: "red-packet", amountYuan: log.amountYuan, bindGoldPerYuan: log.bindGoldPerYuan, bindGoldGranted: log.bindGoldGranted, rechargeTotal: Math.floor(Number(data.rechargeTotal) || 0) },
       });
     }
-    return BagUseBatchResultDto.fromRow(row, account.online_role_id, uses, {
+    const result = BagUseBatchResultDto.fromRow(row, account.online_role_id, uses, {
       usedCount,
       recoveredHp,
       recoveredMp,
       bindGoldGained,
       levelsGained,
     });
+    this.strokeOnlineVitals(result, roleId);
+    return result;
   }
 
   /**
@@ -2423,7 +2434,9 @@ export class RolesService {
       updated_at: Date.now(),
     };
     this.persistOrConflict(row, existing.revision, "转生");
-    return RebirthResultDto.fromRow(row, account.online_role_id, { levelBefore: level, levelSpent: next.level_need });
+    const result = RebirthResultDto.fromRow(row, account.online_role_id, { levelBefore: level, levelSpent: next.level_need });
+    this.strokeOnlineVitals(result, roleId);
+    return result;
   }
 
   /**
@@ -2573,7 +2586,9 @@ export class RolesService {
         detail: { reason: "discard" },
       });
     }
-    return BagOpResultDto.fromRow(row, account.online_role_id, dto.action, slot);
+    const result = BagOpResultDto.fromRow(row, account.online_role_id, dto.action, slot);
+    this.strokeOnlineVitals(result, roleId);
+    return result;
   }
 
   /**
@@ -2757,6 +2772,29 @@ export class RolesService {
       return;
     }
     cells[col] = { ...(cell as Record<string, unknown>), count: remaining };
+  }
+
+  /**
+   * 把玩家侧写操作应答里的三项资源上限覆成「在线值」（含状态倍率），与 roleUpdate 帧同源（#2163）
+   *
+   * 存档 `data.maxHp/maxMp/hpRecover` 永远是 `summarizeRoleAttributes` 算出的**基数**（不带状态倍率），
+   * `RoleDto.from` 直接 decode 它，于是写操作应答带的是基数；而 roleUpdate 帧走
+   * `summarizeOnlineAttributes`，带状态倍率。客户端在升级 / 转生 / 换装应答里照搬 `data.maxHp`，
+   * 就把面板上限先压到基数、下一帧又被带状态的值顶回来 —— 表现为「升一级血上限降一下又弹回」。
+   *
+   * 这里只改应答 DTO 那份 `data`（`RoleDto.from` 里 decode 出的新对象，**不碰落库的基数**），
+   * 把三项上限换成在线值；`hp/mp` 当前值不动（帧里也取存档那一份，两路本来就同口径）。
+   * `revive` 已经是这个口径（走 `resolveResourceLimits`），这里把其余写操作补齐，保证
+   * 「应答」与「帧」同一把尺子。无状态时 ratios 全 1 → 在线值 == 基数，天然 no-op。
+   */
+  private strokeOnlineVitals(dto: RoleDto, roleId: string): void {
+    const ratios = this.statuses.modifiersOf(roleId).ratios;
+    if (isNeutralRatios(ratios)) return;
+    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(dto.level, dto.data), ratios);
+    if (!summary) return;
+    dto.data.maxHp = summary.maxHp;
+    dto.data.maxMp = summary.maxMp;
+    dto.data.hpRecover = summary.hpRecover;
   }
 
   /**
