@@ -140,6 +140,19 @@ function stateOf(snapshot, questId) {
     seedQuest(db, "q8099", "链外任务", "npc_not_exist", 1);
     check(db.count("SELECT COUNT(1) AS total FROM quests") === 4, "任务夹具 4 条已落库");
 
+    // #2199：传送落点夹具。q8001 单区；q8002 两区且小地图 id 在前，验服务端定序。
+    const seedSpawnArea = (mapId, monsterKey, cx, cy) =>
+      db.run(
+        `INSERT INTO map_spawn_areas
+           (map_id, name, monster_key, min, max, refresh_sec, cx, cy, w, h, updated_at)
+         VALUES (?, ?, ?, 1, 1, 30, ?, ?, 100, 100, ?)`,
+        [mapId, `area_${mapId}_${monsterKey}`, monsterKey, cx, cy, Date.now()],
+      );
+    seedSpawnArea("7", "monster_q8001", 321, -456);
+    seedSpawnArea("9", "monster_q8002", 911, -922);
+    seedSpawnArea("2", "monster_q8002", 222, -333);
+    check(db.count("SELECT COUNT(1) AS total FROM map_spawn_areas") === 3, "刷怪区夹具 3 条已落库");
+
     const admin = (method, route, body) => api(method, route, { token: adminToken, zoneId: ADMIN_ZONE, body });
     const me = () => api("GET", "quests/me", { token: playerToken });
 
@@ -192,6 +205,12 @@ function stateOf(snapshot, questId) {
     const crossChain = await admin("PUT", "admin/quest-chains/daily-chain/nodes", { questIds: ["q8001"] });
     check(crossChain.status === 400 && crossChain.message.includes("已挂在链"), "任务已挂别的链 → 400", crossChain.message);
 
+    // #2199：任务类型取链，不取 quests.kind —— 故意把 q8003 行上的旧值改歪
+    db.run("UPDATE quests SET kind = 'weekly' WHERE id = 'q8003'");
+    const snapshot = await api("GET", "game-config", { token: playerToken });
+    const snapshotQuest = (snapshot.data?.quests ?? []).find((row) => row.id === "q8003");
+    checkEqual(snapshotQuest?.kind, "main", "玩家快照的任务类型来自任务链 kind");
+
     //#endregion
 
     //#region 三、自动接链首（惰性补接，幂等）
@@ -209,6 +228,25 @@ function stateOf(snapshot, questId) {
 
     //#endregion
 
+    //#region 三之二、HUD 任务目标传送落点（#2199）
+
+    group("三之二、任务目标传送落点");
+
+    const teleportOne = await api("POST", "quests/teleport-target", { token: playerToken, body: { questId: "q8001" } });
+    check(teleportOne.code === 0, "进行中 kill 任务能取到传送落点", `${teleportOne.status}/${teleportOne.message}`);
+    checkEqual(teleportOne.data?.mapId, "7", "落点取刷怪区所在地图");
+    checkEqual(teleportOne.data?.x, 321, "落点 x 取刷怪区中心");
+    checkEqual(teleportOne.data?.y, -456, "落点 y 取刷怪区中心");
+    checkEqual(teleportOne.data?.monsterKey, "monster_q8001", "落点回显目标怪 key");
+
+    const teleportNotAccepted = await api("POST", "quests/teleport-target", {
+      token: playerToken,
+      body: { questId: "q8002" },
+    });
+    check(teleportNotAccepted.code === 20015, "未接取的任务不能当坐标查询器", teleportNotAccepted.message);
+
+    //#endregion
+
     //#region 四、交完自动接下一环
 
     group("四、交付后自动接下一环");
@@ -220,6 +258,9 @@ function stateOf(snapshot, questId) {
     checkEqual(stateOf(submitted.data, "q8001")?.status, "claimed", "链首标记已领奖");
     checkEqual(stateOf(submitted.data, "q8002")?.status, "accepted", "同一响应带回自动接上的第二环 q8002");
 
+    const teleportTwo = await api("POST", "quests/teleport-target", { token: playerToken, body: { questId: "q8002" } });
+    checkEqual(teleportTwo.data?.mapId, "2", "同怪多区时服务端按地图数值序稳定选第一区");
+
     //#endregion
 
     //#region 五、免 NPC 接取
@@ -230,6 +271,12 @@ function stateOf(snapshot, questId) {
     const accepted = await api("POST", "quests/accept", { token: playerToken, body: { questId: "q8099" } });
     check(accepted.code === 0, "未挂链、NPC 不存在的任务也能接（无距离闸）", `${accepted.status}/${accepted.message}`);
     checkEqual(stateOf(accepted.data, "q8099")?.status, "accepted", "接取后进度行 accepted");
+
+    const teleportNoArea = await api("POST", "quests/teleport-target", {
+      token: playerToken,
+      body: { questId: "q8099" },
+    });
+    check(teleportNoArea.status === 404 && teleportNoArea.code === 50039, "目标怪没有刷怪区 → 50039", teleportNoArea.message);
 
     //#endregion
 

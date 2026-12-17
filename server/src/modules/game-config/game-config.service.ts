@@ -3158,7 +3158,26 @@ export class GameConfigService {
     };
     const rows = this.questsRepo.list(options);
     const total = this.questsRepo.count(options);
-    return { list: rows.map(QuestDto.from), total, page: options.page, size: options.size };
+    return { list: rows.map((row) => this.questDtoWithChainKind(row)), total, page: options.page, size: options.size };
+  }
+
+  /**
+   * 玩家快照里的任务表（#2199）
+   *
+   * 任务类型只从任务链取，不再让每条 `quests` 自己配置 kind：
+   * 运营在链上选 main / daily / weekly，链上的每一环都继承；链外遗留任务才回落行上的旧值。
+   * 管理端列表仍走 `listQuests`（保留历史列便于排查），玩家侧只认这一份派生结果。
+   */
+  listQuestSnapshot(): QuestDto[] {
+    return this.questsRepo.listAll().map((row) => this.questDtoWithChainKind(row));
+  }
+
+  /** 任务 DTO 的类型唯一来自所在启用链；链外老任务才回落行上的历史值 */
+  private questDtoWithChainKind(row: QuestRow): QuestDto {
+    const dto = QuestDto.from(row);
+    const kind = this.questChains.chainOfQuest(row.id)?.kind;
+    if (kind === "main" || kind === "daily" || kind === "weekly") dto.kind = kind;
+    return dto;
   }
 
   updateQuest(id: string, dto: UpdateQuestDto): QuestDto {

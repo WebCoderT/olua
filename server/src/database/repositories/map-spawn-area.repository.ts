@@ -126,6 +126,22 @@ export class MapSpawnAreaRepository {
   }
 
   /**
+   * 某只怪的第一个刷怪区（任务传送落点用）
+   *
+   * 同一只怪可能分布在多张图 / 多个区：传送取「地图数值序 + 建区序」的第一条。
+   * 顺序必须在服务端定死，客户端不参与选择 —— 否则同一任务在两个端会传送到不同点。
+   */
+  firstByMonster(monsterKey: string): MapSpawnAreaRow | null {
+    return (
+      this.db.get<MapSpawnAreaRow>(
+        `SELECT * FROM map_spawn_areas WHERE monster_key = ?
+          ORDER BY CAST(map_id AS INTEGER) ASC, map_id ASC, id ASC LIMIT 1`,
+        [monsterKey],
+      ) ?? null
+    );
+  }
+
+  /**
    * 每张图的刷怪区行数（管理端地图列表用一次 GROUP BY）
    *
    * 列表要显示「这张图服务端整理出了几个刷怪区」，11 张图逐图 `listByMap` 就是 11 次查询；

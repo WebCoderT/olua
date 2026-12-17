@@ -9,6 +9,7 @@ import {
   NpcTalkResultDto,
   QuestIdDto,
   QuestSubmitResultDto,
+  QuestTeleportTargetDto,
 } from "./dto/quest-state.dto";
 import { QuestService } from "./quest.service";
 
@@ -83,6 +84,21 @@ export class QuestController {
   @ApiDataResponse(QuestSubmitResultDto, { description: "交付结果（快照 + 奖励结算）" })
   submit(@CurrentUser() user: AuthenticatedUser, @Body() dto: QuestIdDto): QuestSubmitResultDto {
     return this.questService.submit(user.id, dto.questId);
+  }
+
+  @Post("teleport-target")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "quest.teleportTarget",
+    summary: "任务目标传送落点",
+    description:
+      "HUD 传送按钮用：服务端按当前角色的一条进行中 kill 任务解析目标怪的刷怪区中心，" +
+      "返回地图 id 与世界坐标。只认进行中 / 可交付的 kill 任务；收集任务或没有刷怪区的目标返回错误。" +
+      "客户端拿结果走既有切图流程，目标图进入门槛仍由实时通道复核。",
+  })
+  @ApiDataResponse(QuestTeleportTargetDto, { description: "目标怪刷怪区落点" })
+  teleportTarget(@CurrentUser() user: AuthenticatedUser, @Body() dto: QuestIdDto): QuestTeleportTargetDto {
+    return this.questService.teleportTarget(user.id, dto.questId);
   }
 
   @Post("npc-talk")
