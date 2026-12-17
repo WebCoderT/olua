@@ -1,4 +1,7 @@
 import { instantiate, isValid, Node } from "cc";
+import FashionDialog from "./FashionDialog";
+import SoundManager from "../../core/SoundManager";
+import { blockClickThrough } from "../../utils/input/UiHit";
 import StorageManager from "../../core/StorageManager";
 
 import { EQUIPMENT_TYPE } from "../../../types/good";
@@ -34,6 +37,8 @@ export default class RoleInfoDialog extends BaseDialog {
   private inShowView: RoleInShowView | null = null;
   /** prefab 本体 */
   private bodyView: RoleInfoBody | null = null;
+  /** 时装弹窗（角色信息弹窗的「时装」入口按钮打开） */
+  private fashionDialog = new FashionDialog();
 
   /** 打开/关闭弹窗 */
   open() {
@@ -122,6 +127,8 @@ export default class RoleInfoDialog extends BaseDialog {
     }
     dialog.addChild(root);
     this.bodyView = view;
+    // 时装入口按钮（#2179）：prefab 里 entries/fashion 节点，按名字取件接线（不动 prefab 组件序列化）
+    this.bindFashionEntry(view);
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     view.bind(
       role!,
@@ -134,6 +141,19 @@ export default class RoleInfoDialog extends BaseDialog {
         },
       },
     );
+  }
+
+  /**
+   * 时装入口按钮接线（#2179）：prefab 里 `entries/fashion`（含 cc.Button + 时装图标），
+   * 按节点名取件 —— 不改 prefab 的组件引用。点击 = 打开时装弹窗，
+   * 接线口径与底栏成长入口一致（blockClickThrough + 点击音 + TOUCH_END）。
+   */
+  private bindFashionEntry(view: RoleInfoBody): void {
+    const entry = view.node.getChildByName("entries")?.getChildByName("fashion");
+    if (!entry) return;
+    blockClickThrough(entry);
+    SoundManager.bindClick(entry);
+    entry.on(Node.EventType.TOUCH_END, () => this.fashionDialog.open(), this);
   }
 
   /**
