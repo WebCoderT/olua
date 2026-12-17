@@ -1626,6 +1626,11 @@ export interface RealtimeRoleUpdateMessage {
      */
     critRate?: number;
     /**
+     * 角色破甲率（0~1，#2202）：卡片累积 defIgnore，汇总现算。
+     * 与暴击率同帧下发供角色信息弹窗显示；可缺省，老服务端不带时客户端保持默认 0。
+     */
+    defIgnore?: number;
+    /**
      * 剩余技能点（#828）
      *
      * 技能点是「每升 1 级 +1」产出的，而升级发生在**这个进程**（击杀 / 泡点结算）——

@@ -1339,6 +1339,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
               maxMp: summary.maxMp,
               // 角色基础暴击率（#1851，06 稿「暴击率」行）：与攻防同源现算
               critRate: summary.critRate,
+              // 角色破甲率（#2202）：卡片累积，与暴击率同帧下发供属性弹窗显示
+              defIgnore: summary.defIgnore,
               // 暴击倍率（2026-12-15）：客户端本地算战力的第 11 项输入，别只给 critRate
               critDamage: summary.critDamage,
               physicalAttack: summary.physicalAttack,

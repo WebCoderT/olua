@@ -814,6 +814,8 @@ export interface RoleAuthorityUpdate {
    */
   critRate?: number;
   critDamage?: number;
+  /** 角色破甲率（0~1，#2202）：卡片累积，服务端现算随帧下发；缺省时保持本地默认 0 */
+  defIgnore?: number;
   /** 成长线阶位（#551）：称号 / 战魂 / 军衔 —— 后台改完不重进也能看到 */
   title?: number;
   soulOfWar?: number;

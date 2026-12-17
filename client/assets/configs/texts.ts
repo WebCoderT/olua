@@ -768,6 +768,9 @@ export const uiTexts = {
   label_attr_combat_power: "战斗力",
   /** 角色信息右栏的「暴击率」行（#1851，06 稿；数值 = 角色基础暴击率 × 100，保留两位小数） */
   label_attr_crit_rate: "暴击率",
+  /** 角色信息右栏的「暴击伤害 / 破甲」行（#2202；与暴击率同帧下发，百分比显示） */
+  label_attr_crit_damage: "暴击伤害",
+  label_attr_def_ignore: "破甲",
 
   //#region 悬停详情行模板
   hover_skill_type: "类型：{type}（{target}）",

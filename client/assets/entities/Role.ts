@@ -100,8 +100,8 @@ export class Role implements BattleAttributes {
   /**
    * 角色基础暴击率（0~1，#826；#1851 起由 roleUpdate 帧带回）
    *
-   * 归服务端：`growth_scalars.critRate` + 四维敏捷加成，服务端现算（roleUpdate 帧
-   * 下发），客户端只显示（角色信息右栏「暴击率」行）。本地不重算 —— 写它就是第二个真相。
+   * 归服务端：成长标量 + 卡片累积 + 贵族倍率，服务端现算（roleUpdate 帧下发），
+   * 客户端只显示（角色信息右栏「暴击率」行）。本地不重算 —— 写它就是第二个真相。
    */
   critRate: number = 0;
   /**
@@ -111,6 +111,11 @@ export class Role implements BattleAttributes {
    * 老服务端不带这一项时保持默认 1.5（= growth_scalars.critDamage 出厂值）。客户端只显示 / 只算，不写它。
    */
   critDamage: number = 1.5;
+  /**
+   * 角色破甲率（0~1，#2202）：卡片累积 defIgnore，服务端现算随 roleUpdate 帧下发，
+   * 客户端只显示（角色信息右栏「破甲」行）。老服务端不带时保持默认 0。
+   */
+  defIgnore: number = 0;
   /** 战魂等级（0 = 未激活；升级消耗绑定元宝，见 configs/soul；属性加成由服务端重算（roleUpdate 帧下发），也是地图 soulOfWar 进入条件） */
   soulOfWar: number = 0;
   /** 战魂外显开关（勾选后在主角右上角挂当前等级的战魂动画，见 RoleDisplay.updateSoulShow） */
