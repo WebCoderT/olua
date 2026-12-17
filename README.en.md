@@ -13,13 +13,16 @@ For a stable, full-speed experience, run it locally or deploy your own server an
 | **Browser trial (demo only, no official game)** | <https://game.yimw.cn/> (Chrome recommended; allow 30–60 seconds for the first map load) |
 | **21-step beginner guide** | [Official guide](https://yimw.cn/guide.html), kept in sync with `游戏攻略.txt` at the repo root |
 | Run your own copy | "Run your own copy" below — Docker two commands; game assets are version-controlled with the code, no download needed |
-| Chat, feedback, play together | QQ group **1124215785** (chat only — no installers or assets in the group) |
+| Get the client installer, chat & feedback | QQ group **1124215785** (client installers distributed here — you're welcome to join!) |
 
 > **The browser build is a trial only — there is no official live game.** Open <https://game.yimw.cn/> (Chrome
 > recommended; allow 30–60 seconds for the first map load); the 21-step guide is on the [guide page](https://yimw.cn/guide.html).
 > **To really enjoy it**: [deploy your own copy](https://yimw.cn/deploy.html) and connect with the client.
-> **QQ group 1124215785** is for chat, feedback and finding people to play with — installers and assets are
-> no longer distributed through group files (assets are version-controlled with the code).
+> **QQ group 1124215785** distributes the client installer — you're welcome to join! Chat, feedback and
+> finding people to play with are welcome too. The browser build is a trial only — there is no official live
+> game; assets are version-controlled with the code, no need to request them from the group.
+>
+> <img src="website/assets/img/QQ群.jpg" alt="QQ group QR code (client installer distribution, welcome to join)" width="300" />
 
 > Code is hosted on both [GitHub](https://github.com/WebCoderT/olua) and [Gitee](https://gitee.com/putiwan/olua), kept in sync.
 > If you find it interesting, a **Star ⭐** is appreciated.
@@ -234,21 +237,3 @@ Further reading:
 [MIT](LICENSE): fork it, modify it, distribute it, use it commercially — just keep the copyright notice.
 Everything commercial deployment requires (ops, scaling, compliance, support) is on you; the author provides
 no free technical support. Issues are welcome, with no response-time guarantee.
-
-## Assets
-
-Game assets are **version-controlled together with the code**: images, atlases, frame animations and map
-assets under `client/assets/resources/` are all in the repo — cloning is enough, no separate asset pack to
-find or request from the group. The manifest `resources.manifest.json` and sync script
-`client/tools/resources_sync.py` remain for local verification and packing:
-
-```bash
-python3 client/tools/resources_sync.py verify   # check local assets against the manifest
-```
-
-## Contact
-
-QQ group **1124215785** — for chat, feedback and finding people to play with. Installers and assets are no
-longer distributed through group files; follow the deployment instructions above instead.
-
-![QQ group](website/assets/img/QQ群.jpg)
