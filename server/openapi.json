@@ -17453,6 +17453,151 @@
         ]
       }
     },
+    "/admin/drop-tables/page": {
+      "get": {
+        "description": "管理端掉落配置页用：分页 + 多条件筛选（keyword 匹配表 id / 条目物品 id、goodId 精确、referenced 引用状态、kind 条目类型）。\n每行带 refCount（引用怪物数）/ totalWeight（权重合计）/ cardEntryCount。\n客户端快照仍走 listTables（全量），不要拿本接口喂客户端。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminDrop.listAdminTables",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配表 id 或条目物品 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "goodId",
+            "required": false,
+            "in": "query",
+            "description": "精确筛条目物品 id（反查哪些表会掉这件东西）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "referenced",
+            "required": false,
+            "in": "query",
+            "description": "按引用状态筛（不落 schema 以免枚举键进两端生成物）",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "referenced",
+                "unreferenced"
+              ]
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "description": "按条目类型筛（不落 schema 以免枚举键进两端生成物）",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "item",
+                "card"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DropTablePageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "具名掉落表分页检索（管理端）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/DropTablePageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/DropTableQueryDto"
+        }
+      }
+    },
     "/admin/drop-tables/{id}": {
       "patch": {
         "description": "**部分更新**：只改请求体里出现的字段（picks / entries）。\n- `id` 不存在 → 404（`50023`）。\n- `entries` 整份替换，goodId 必须在物品总表里。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
@@ -40391,6 +40536,89 @@
           "total"
         ]
       },
+      "AdminDropTableDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "表 id（如 \"common\"）"
+          },
+          "picks": {
+            "description": "抽取次数区间 [最小, 最大]",
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maxLength": 2,
+              "minLength": 2
+            }
+          },
+          "entries": {
+            "description": "条目池（kind / goodId / weight）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DropEntryDto"
+            }
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "refCount": {
+            "type": "number",
+            "description": "引用这张表的怪物数（0 = 可删）"
+          },
+          "totalWeight": {
+            "type": "number",
+            "description": "条目权重合计（用于展示每件的大致概率）"
+          },
+          "cardEntryCount": {
+            "type": "number",
+            "description": "card 类型条目数（直接计入卡片收集，不进背包）"
+          }
+        },
+        "required": [
+          "id",
+          "picks",
+          "entries",
+          "updatedAt",
+          "refCount",
+          "totalWeight",
+          "cardEntryCount"
+        ]
+      },
+      "DropTablePageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的具名掉落表",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminDropTableDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
       "CreateDropTableDto": {
         "type": "object",
         "properties": {
@@ -49704,6 +49932,65 @@
               "table",
               "entries",
               "none"
+            ]
+          }
+        }
+      },
+      "DropTableQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配表 id 或条目物品 id"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          },
+          "goodId": {
+            "type": "string",
+            "description": "精确筛条目物品 id（反查哪些表会掉这件东西）"
+          },
+          "referenced": {
+            "type": "string",
+            "description": "按引用状态筛（不落 schema 以免枚举键进两端生成物）",
+            "enum": [
+              "all",
+              "referenced",
+              "unreferenced"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "按条目类型筛（不落 schema 以免枚举键进两端生成物）",
+            "enum": [
+              "item",
+              "card"
             ]
           }
         }

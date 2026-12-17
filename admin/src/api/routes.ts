@@ -298,7 +298,7 @@ export const routes = {
      */
     version: "/admin/config/version",
   },
-  /** adminDrop 模块（13 个接口） */
+  /** adminDrop 模块（14 个接口） */
   adminDrop: {
     /**
      * 具名掉落表列表（GET /admin/drop-tables）
@@ -324,6 +324,12 @@ export const routes = {
      * **部分更新**：只改请求体里出现的字段（picks / entries）。
      */
     updateTable: (id: string) => `/admin/drop-tables/${encodeURIComponent(id)}`,
+    /**
+     * 具名掉落表分页检索（管理端）（GET /admin/drop-tables/page）
+     *
+     * 管理端掉落配置页用：分页 + 多条件筛选（keyword 匹配表 id / 条目物品 id、goodId 精确、referenced 引用状态、kind 条目类型）。
+     */
+    listAdminTables: "/admin/drop-tables/page",
     /**
      * 清空某张图的地面掉落（跨进程指令）（POST /admin/drops/clear）
      *

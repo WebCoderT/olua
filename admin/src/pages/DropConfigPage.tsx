@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { dropApi, formatTime, PERMISSION } from "../api";
-import type { DropEntry, DropTable } from "../api";
+import { cardIcon, cardText, dropApi, formatTime, itemIconOf, itemText, PERMISSION } from "../api";
+import type { AdminDropTable, DropEntry, DropTable, DropTableQuery, PageResult } from "../api";
 import { Modal } from "../components/Modal";
-import { Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { FilterBar } from "../components/FilterBar";
+import { Pagination } from "../components/Pagination";
+import { GameIcon } from "../components/GameImage";
+import { Badge, Button, Card, EmptyState, Field, Input, Select, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { anyPickerOpen } from "../components/pickerStack";
 import {
   EntriesEditor,
@@ -20,6 +23,24 @@ import {
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+
+/** 分页大小（与服务端默认一致：具名表量小，20/页够用） */
+const PAGE_SIZE = 20;
+/** 查询表单初值（表单与已应用查询分离：点查询才生效） */
+const EMPTY_QUERY: DropTableQuery = { keyword: "", goodId: "", referenced: "all" };
+
+/** 抽取件数的可读解读（picks 是 [min,max]，min==max 就是固定件数） */
+function picksLabel(picks: number[]): string {
+  const [min, max] = picks;
+  return min === max ? `固定 ${min} 件` : `随机 ${min}~${max} 件`;
+}
+
+/** 单件物品的权重解读（总权重已知，换算成百分比；权重 0 / 总权重 0 时显示「必掉」） */
+function weightLabel(weight: number, total: number, count: number): string {
+  if (count <= 1 || total <= 0) return "必掉";
+  return `约 ${((weight / total) * 100).toFixed(0)}%`;
+}
+
 
 /**
  * 具名表编辑弹窗（新建 / 编辑共用；id 只在创建时可填）
@@ -111,8 +132,14 @@ function DropTableDialog({
  */
 export function DropConfigPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
-  const [tables, setTables] = useState<DropTable[] | null>(null);
+  const [tables, setTables] = useState<AdminDropTable[] | null>(null);
+  const [pageResult, setPageResult] = useState<PageResult<AdminDropTable> | null>(null);
   const [tablesLoading, setTablesLoading] = useState(true);
+  /** 筛选表单（可改）与已应用查询（applied）—— 点查询才生效，符合项目筛选分离口径 */
+  const [draft, setDraft] = useState<DropTableQuery>({ ...EMPTY_QUERY });
+  const [applied, setApplied] = useState<DropTableQuery>({ ...EMPTY_QUERY });
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(PAGE_SIZE);
   const [tableDialogOpen, setTableDialogOpen] = useState(false);
   const [tableCreating, setTableCreating] = useState(false);
   const [editingTable, setEditingTable] = useState<DropTable | null>(null);
@@ -120,17 +147,36 @@ export function DropConfigPage() {
   const loadTables = useCallback(async () => {
     setTablesLoading(true);
     try {
-      setTables((await dropApi.listTables()).list);
+      const result = await dropApi.listAdminTables({ page, size, ...applied });
+      setPageResult(result);
+      setTables(result.list);
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
       setTablesLoading(false);
     }
-  }, []);
+  }, [page, size, applied]);
 
   useEffect(() => {
     void loadTables();
   }, [loadTables]);
+
+  /** 点查询：应用筛选条件并回第一页 */
+  const submitSearch = () => {
+    setApplied({ ...draft });
+    setPage(1);
+  };
+  /** 重置：清空条件回第一页 */
+  const resetSearch = () => {
+    setDraft({ ...EMPTY_QUERY });
+    setApplied({ ...EMPTY_QUERY });
+    setPage(1);
+  };
+  /** 改每页条数：回第一页 */
+  const changeSize = (next: number) => {
+    setSize(next);
+    setPage(1);
+  };
 
   /** 具名表：创建 / 更新（弹窗双用） */
   const submitTable = async (value: { id: string; picks: number | [number, number]; entries: DropEntry[] }): Promise<boolean> => {
@@ -171,33 +217,47 @@ export function DropConfigPage() {
             改完即时生效（服务端掉落结算直读表，无需客户端更新）。</>}
       />
 
+      <FilterBar
+        loading={tablesLoading}
+        onSearch={submitSearch}
+        onReset={resetSearch}
+        hint="筛选按表 id / 条目物品 id 匹配；点「查询」才生效。物品名由游戏数据查表解析。"
+      >
+        <Field label="关键字（表 id / 物品 id）" width="w-52">
+          <Input value={draft.keyword ?? ""} placeholder="如 common / drug_hp_1" onChange={(e) => setDraft({ ...draft, keyword: e.target.value })} />
+        </Field>
+        <Field label="掉落物品 id" width="w-48">
+          <Input value={draft.goodId ?? ""} placeholder="精确匹配条目物品" onChange={(e) => setDraft({ ...draft, goodId: e.target.value })} />
+        </Field>
+        <Field label="引用状态" width="w-32">
+          <Select value={draft.referenced ?? "all"} onChange={(e) => setDraft({ ...draft, referenced: e.target.value as DropTableQuery["referenced"] })}>
+            <option value="all">全部</option>
+            <option value="referenced">被引用</option>
+            <option value="unreferenced">未引用</option>
+          </Select>
+        </Field>
+        <Field label="条目类型" width="w-28">
+          <Select value={draft.kind ?? ""} onChange={(e) => setDraft({ ...draft, kind: (e.target.value || undefined) as DropTableQuery["kind"] })}>
+            <option value="">全部</option>
+            <option value="item">进背包</option>
+            <option value="card">卡片收集</option>
+          </Select>
+        </Field>
+      </FilterBar>
+
       <Card
         title="具名掉落表"
-        actions={
-          <div className="flex items-center gap-2">
-            {tablesLoading ? <Spinner /> : null}
-            <Button
-              className="px-2.5 py-1 text-xs"
-              disabled={!canWrite}
-              onClick={() => {
-                setTableCreating(true);
-                setEditingTable(null);
-                setTableDialogOpen(true);
-              }}
-            >
-              新建表
-            </Button>
-          </div>
-        }
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={canWrite ? `共 ${pageResult?.total ?? 0} 张表 · 点条目看物品名与权重，删除前看「引用」列` : "当前角色没有「修改养成配置」权限，列表只读。"}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead className={theadClass}>
               <tr>
-                <th className={thClass}>id</th>
+                <th className={thClass}>表 id</th>
                 <th className={thClass}>抽取件数</th>
-                <th className={thClass}>条目数</th>
+                <th className={thClass}>条目预览（物品 · 权重 / 概率）</th>
+                <th className={thClass}>权重合计</th>
+                <th className={thClass}>引用怪物</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
@@ -206,8 +266,37 @@ export function DropConfigPage() {
               {tables?.map((table) => (
                 <tr key={table.id} className="transition hover:bg-surface-4/30">
                   <td className={`${tdClass} font-mono text-xs text-ink-3`}>{table.id}</td>
-                  <td className={`${tdClass} font-mono text-xs`}>{picksText(table.picks)}</td>
-                  <td className={tdClass}>{table.entries.length}</td>
+                  <td className={`${tdClass} font-mono text-xs`}>
+                    {picksText(table.picks)}
+                    <span className="ml-1 text-ink-5">（{picksLabel(table.picks)}）</span>
+                  </td>
+                  <td className={tdClass}>
+                    <div className="flex max-w-md flex-wrap gap-1.5">
+                      {table.entries.slice(0, 6).map((entry, i) => {
+                        // #2183：card 条目的 goodId 是卡片 id（card_xxxx），必须走卡片表解析，
+                        // 否则 itemText 查不到会显示「未知物品 card_3402」。
+                        const isCard = entry.kind === "card";
+                        const label = isCard ? cardText(entry.goodId) : itemText(entry.goodId);
+                        const icon = isCard ? cardIcon(entry.goodId) : itemIconOf(entry.goodId);
+                        return (
+                          <span key={`${entry.goodId}-${i}`} className="inline-flex items-center gap-1 rounded bg-surface-4/60 px-1.5 py-0.5 text-[11px]" title={`${entry.goodId} · 权重 ${entry.weight ?? 1}`}>
+                            <GameIcon path={icon} alt={label} size={20} zoomable={false} ext={isCard ? "jpg" : "png"} />
+                            <span className="max-w-[120px] truncate text-ink-2">{label || entry.goodId}</span>
+                            <span className="font-mono text-ink-5">{weightLabel(entry.weight ?? 1, table.totalWeight, table.entries.length)}</span>
+                            {isCard ? <span className="text-gold-3">卡</span> : null}
+                          </span>
+                        );
+                      })}
+                      {table.entries.length > 6 ? <span className="text-[11px] text-ink-5">+{table.entries.length - 6} 项</span> : null}
+                    </div>
+                  </td>
+                  <td className={`${tdClass} font-mono text-xs`}>{table.totalWeight}</td>
+                  <td className={tdClass}>
+                    {table.refCount > 0
+                      ? <Badge tone="gold">{table.refCount} 只</Badge>
+                      : <Badge tone="muted">0 · 可删</Badge>}
+                    {table.cardEntryCount > 0 ? <span className="ml-1.5 text-[11px] text-ink-5">卡 {table.cardEntryCount}</span> : null}
+                  </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(table.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-1.5">
@@ -233,7 +322,16 @@ export function DropConfigPage() {
             </tbody>
           </table>
         </div>
-        {!tablesLoading && tables && tables.length === 0 ? <EmptyState title="还没有具名掉落表" description="点「新建表」建一张" /> : null}
+        {!tablesLoading && tables && tables.length === 0 ? <EmptyState title="没有匹配的掉落表" description="调整筛选条件，或点上方「新建表」建一张" /> : null}
+        {pageResult ? (
+          <Pagination
+            page={page}
+            size={size}
+            total={pageResult.total}
+            onChange={setPage}
+            onSizeChange={changeSize}
+          />
+        ) : null}
       </Card>
 
       <DropTableDialog

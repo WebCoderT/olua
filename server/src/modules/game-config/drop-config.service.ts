@@ -9,9 +9,11 @@ import { MonsterCardRepository } from "../../database/repositories/monster-card.
 import { DropTableRow, MonsterDropRow } from "../../database/rows";
 import { itemExists } from "../../common/runtime-config-cache";
 import {
+  AdminDropTableDto,
   CreateDropTableDto,
   DropTableDto,
   DropTableListDto,
+  DropTableQueryDto,
   MonsterDropDto,
   MonsterDropQueryDto,
   UpdateDropTableDto,
@@ -52,6 +54,42 @@ export class DropConfigService {
   listTables(): DropTableListDto {
     const rows = this.dropTablesRepo.list();
     return { list: rows.map(DropTableDto.from), total: rows.length };
+  }
+
+  /**
+   * 管理端「掉落配置」页的分页检索（#2181）
+   *
+   * `listTables` 保持全量给客户端快照直读，这里单独做管理端分页 —— 两处口径不能混：
+   * 快照要全部表，列表要分页 + 筛选 + 展示派生统计。具名表量小（几十张），先全量取再内存
+   * 筛选/切片即可；引用数用 repo 现成的 countMonsterReferences（删表校验同一口径）。
+   */
+  listAdminTables(query: DropTableQueryDto): PageResult<AdminDropTableDto> {
+    const page = query.page ?? 1;
+    const size = query.size ?? DEFAULT_PAGE_SIZE;
+    const keyword = query.keyword?.trim().toLowerCase();
+
+    let rows = this.dropTablesRepo.list().map((row) => {
+      const table = DropTableDto.from(row);
+      return AdminDropTableDto.fromTable(table, this.dropTablesRepo.countMonsterReferences(table.id));
+    });
+
+    if (keyword) {
+      rows = rows.filter(
+        (table) =>
+          table.id.toLowerCase().includes(keyword) ||
+          table.entries.some((entry) => entry.goodId.toLowerCase().includes(keyword)),
+      );
+    }
+    if (query.goodId) {
+      rows = rows.filter((table) => table.entries.some((entry) => entry.goodId === query.goodId));
+    }
+    if (query.referenced === "referenced") rows = rows.filter((table) => table.refCount > 0);
+    if (query.referenced === "unreferenced") rows = rows.filter((table) => table.refCount === 0);
+    if (query.kind) rows = rows.filter((table) => table.entries.some((entry) => (entry.kind ?? "item") === query.kind));
+
+    const total = rows.length;
+    const start = (page - 1) * size;
+    return { list: rows.slice(start, start + size), total, page, size };
   }
 
   createTable(dto: CreateDropTableDto): DropTableDto {
