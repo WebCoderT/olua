@@ -14,7 +14,7 @@ import MapEntryRail from "./components/hud/MapEntryRail";
 import AnnouncementMarquee from "./components/hud/AnnouncementMarquee";
 import QuestTracker from "./components/hud/QuestTracker";
 import RoleDisplay from "./components/role/RoleDisplay";
-import { setRolePartsPrefab } from "./components/role/RoleParts";
+import RoleParts, { setRolePartsPrefab } from "./components/role/RoleParts";
 import ScreenClickInput from "./components/input/ScreenClickInput";
 import CursorInput from "./components/input/CursorInput";
 import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
@@ -163,11 +163,11 @@ export class Game extends Component {
   @property({ type: Prefab })
   teleportEntityPrefab: Prefab | null = null;
   /**
-   * 角色静态子件模板（#2171）：名字条 / 头顶栏 / 衣服武器图层烘在 prefab，
-   * start 注入给 RoleDisplay / RoleAppearance（instantiate 模板 + 填数据），不代码拼样式
+   * 完整角色 prefab（#2174）：裸模 / 名字 / 头顶栏 / 外观图层烘在 prefab，
+   * 主角与远端玩家共用这一份（RoleParts.spawnCharacter），不代码拼样式
    */
   @property({ type: Prefab })
-  basicRolePartsPrefab: Prefab | null = null;
+  basicRolePrefab: Prefab | null = null;
   /**
    * 角色信息栏（#1353 HUD prefab 化样板）：静态外观在 prefab（#1829 起实例直接住在
    * Game.scene），start 时把场景节点交给 RoleInfoBar（收养子件），不再运行时实例化。
@@ -644,7 +644,7 @@ export class Game extends Component {
     // 地图实体 prefab 静态注入（#2166）：NPC / 传送点 instantiate + 填快照数据，不再代码拼控件
     GameUiHelper.setMapEntityPrefabs(this.npcEntityPrefab, this.teleportEntityPrefab);
     // 角色静态子件模板静态注入（#2171）：名字条 / 头顶栏 / 外观图层 instantiate + 填数据
-    setRolePartsPrefab(this.basicRolePartsPrefab);
+    setRolePartsPrefab(this.basicRolePrefab);
     // 弹窗骨架 prefab 静态注入（#1386）：createDialog 实例化它
     DialogFrame.setPrefab(this.dialogFramePrefab);
     DialogFrame.setHostPrefab(this.dialogHostPrefab);
@@ -882,7 +882,7 @@ export class Game extends Component {
     MonsterManager.onPlayerServerHit = (hit) => {
       StorageManager.applyMonsterHit({ hp: hit.hp, maxHp: hit.m });
       if (!this.roleDisplay) return;
-      GameUiHelper.showDamageText(this.roleDisplay, hit.d);
+      GameUiHelper.showDamageText(this.roleDisplay.node, hit.d);
       this.roleDisplay.playInjured();
     };
     // 别人挨打的演出（#1981）：同一批 hits 里的别人那一份路由给互见视图（播一次性受击动画）
@@ -892,7 +892,7 @@ export class Game extends Component {
     MonsterManager.onPlayerPvpHit = (hit) => {
       StorageManager.applyMonsterHit({ hp: hit.hp, maxHp: hit.m });
       if (!this.roleDisplay) return;
-      GameUiHelper.showDamageText(this.roleDisplay, hit.d);
+      GameUiHelper.showDamageText(this.roleDisplay.node, hit.d);
       this.roleDisplay.playInjured();
     };
     MonsterManager.onOtherPlayerPvpHit = (hit) => OtherPlayerManager.playPvpHit(hit);
@@ -951,7 +951,10 @@ export class Game extends Component {
     await preloading;
     // 预加载是异步的，期间场景可能已被切换/销毁（组件失效）——此时不再创建其它节点
     if (!isValid(this)) return;
-    this.roleDisplay = new RoleDisplay(role);
+    const spawned = RoleParts.spawnCharacter();
+    this.roleDisplay = spawned.display;
+    LayerManager.addToGameLayer(spawned.node);
+    this.roleDisplay.bind(role);
     // 复活点定位：每次进入地图（含大陆传送）都在该地图 npc 对象组的 revive 点位出生
     // 地图是异步加载的、主角在其后创建，故以回调注册，地图先就绪时会立刻回调一次
     this.gameMap.setReviveHandler((worldPosition) => this.roleDisplay.setWorldPositionByTransfer(worldPosition));
@@ -1031,8 +1034,6 @@ export class Game extends Component {
       LayerManager.addToEffectLayer(indicator);
       return indicator;
     });
-    // 初始化主角外观动画与键盘操控
-    this.roleDisplay.init();
     // 战魂外显（上次勾选过则进图直接挂上，见 RoleDisplay.updateSoulShow）
     this.roleDisplay.updateSoulShow();
     // 称号外显（已激活称号则进图直接挂上，见 RoleDisplay.updateTitleShow）
@@ -1046,7 +1047,7 @@ export class Game extends Component {
     // 技能触发上下文（施法者/选中目标/怪物容器由主角组件提供）
     SkillManager.setContextProvider(() => this.roleDisplay.buildSkillContext());
     // 状态归属主角（状态特效跟随主角移动，见 core/StatusManager）
-    StatusManager.setOwner(this.roleDisplay);
+    StatusManager.setOwner(this.roleDisplay.node);
     // 状态特效的 8 方向偏移按主角当前朝向取（#1685，与技能特效同一套记录）
     StatusManager.setFacingProvider(() => getDirectionIndex(this.roleDisplay.facing));
     // 贵族常驻特效（#1957 自动生效）：读档带回的记录进图就挂上（之后只有升档 / 降档的帧会重建）
@@ -1232,7 +1233,7 @@ export class Game extends Component {
     // 先于主角 update：本帧写入的自动移动方向当帧即生效
     AutoBattle.tick(this.roleDisplay?.isManualMoving() ?? false);
     // 主角每帧驱动（选中目标失效校验 + 位移）
-    this.roleDisplay?.update();
+    this.roleDisplay?.tick();
     // 移动脚步音（#685：点地面走一步 = 播一声，长按持续移动 = 循环，停下即停）
     this.tickMoveSound();
     // 血蓝自然回复归服务端（#1136 批次 1）：服务端 status-tick 每秒结算全体在线角色

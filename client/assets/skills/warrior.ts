@@ -41,7 +41,7 @@ export function skillAttack(context: SkillContext) {
   // 音效跟着技能行走：运营在技能管理里给哪条技能选文件，释放它就播哪一声。
   // 本文件是全职业共用的三种释放实现，不该再有任何「哪个 id / 哪个职业特殊」的声音分支
   // 面向目标播放技能配置的动作动画（config.action）——表现立刻走，不等服务端的往返
-  caster.playSkillAttack(config.action, getDirectionToTarget(target, caster));
+  caster.playSkillAttack(config.action, getDirectionToTarget(target, caster.node));
   // 玩家目标（#2119 PVP）：目标不是怪物，服务端按「打人」结算 —— `targetId` 传账号、
   // `monsterKey` 传空串、带 `pk` 标记。能不能打（地图 PK 开关 / 距离 / 队友）全在服务端判，
   // 这里只负责诚实地报「我打的是谁」。

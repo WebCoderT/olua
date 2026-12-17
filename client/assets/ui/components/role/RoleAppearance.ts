@@ -7,7 +7,6 @@ import { getEquipment, wornIdOf } from "../../../configs/items";
 import { getFashion, getFashionOut } from "../../../configs/game-config";
 import { getRoleDefaultCloth } from "../../../configs/role";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import { roleParts } from "./RoleParts";
 import AnimationHelper from "../../helpers/AnimationHelper";
 
 /**
@@ -71,16 +70,14 @@ export default class RoleAppearance {
   /** 死亡标记：死亡动画播完停最后一帧，期间不再响应任何动作切换与播完续播，直到复活 */
   private dead = false;
 
-  constructor(host: Node, onAttackFinished: () => void) {
+  /**
+   * #2174：cloth / weapon 节点由 BasicRole.prefab 烘好并传入（不再本类代码建），
+   * 本类只持有引用、按装备数据加载动画帧。固定层级「衣服在下、武器在上」由 prefab 的节点顺序保证。
+   */
+  constructor(cloth: Node, weapon: Node, onAttackFinished: () => void) {
     this.onAttackFinished = onAttackFinished;
-    // 衣服/武器节点（样式由 GameUiHelper 零件生成，本类只负责挂到宿主并持有引用）
-    // 固定层级：衣服在下、武器永远在衣服上方（#541，不再按朝向动态调换）
-    // #2171：外观图层节点从 BasicRoleParts.prefab 模板克隆（RAW 尺寸模式烘在 prefab，
-    // 动画帧仍按装备数据运行时加载 —— RoleAppearance 的职责不变，只是不再代码拼节点）
-    this.cloth = roleParts().createCloth();
-    host.addChild(this.cloth);
-    this.weapon = roleParts().createWeapon();
-    host.addChild(this.weapon);
+    this.cloth = cloth;
+    this.weapon = weapon;
   }
 
   /** 更新外观（换装后调用）：按当前装备重新加载衣服与武器动画 */

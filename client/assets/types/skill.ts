@@ -47,8 +47,13 @@ export interface DamageCoefficient {
  * 同图其他人看到的怪还在原地，那正是 #670 要消灭的不一致。
  */
 
-/** 施法者能力（由 RoleDisplay 实现） */
-export interface SkillCaster extends Node {
+/**
+ * 施法者能力（由 RoleDisplay 实现）
+ *
+ * #2174：不再 extends Node —— RoleDisplay 改成 Component 挂在 BasicRole.prefab 根上，
+ * 施法者只暴露技能真正用到的 Node 能力（getWorldPosition），其余逻辑方法与位置无关。
+ */
+export interface SkillCaster {
   /** 是否正在攻击/施法（动作动画未播放完成期间为 true，期间释放技能无反应） */
   isAttacking(): boolean;
   /**
@@ -74,6 +79,10 @@ export interface SkillCaster extends Node {
    * 那时 `playSkillAttack` 已经把朝向改成出手方向，与画面上的动作一致。
    */
   readonly facing: DIRECTION;
+  /** 施法者世界坐标（代理到 RoleDisplay.node，技能特效/寻敌按它取原点） */
+  getWorldPosition(): Vec3;
+  /** 施法者节点（#2174 RoleDisplay 变 Component 后，按节点取包围盒/播特效的地方走它） */
+  readonly node: Node;
 }
 
 /** 怪物管理器为技能提供的能力（由 MonsterManager 实现；#670 起只剩「查目标」两件，没有位移） */

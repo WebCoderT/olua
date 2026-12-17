@@ -1,4 +1,4 @@
-import { CircleCollider2D, isValid, Label, Node, ProgressBar, RigidBody2D, Size, UITransform, Vec2, Vec3 } from "cc";
+import { _decorator, CircleCollider2D, Component, isValid, Label, Node, ProgressBar, RigidBody2D, Size, Vec2, Vec3 } from "cc";
 import StorageManager from "../../core/StorageManager";
 import { Role } from "../../../entities/Role";
 import { ACTION, DIRECTION } from "../../../types/animation";
@@ -12,6 +12,8 @@ import { getDirectionByVector } from "../../utils/battle/BattleMath";
 import { getSoulLevel } from "../../../configs/game-config";
 import { resolveBlockedVelocity } from "../../utils/physics/MoveBlocking";
 
+const { ccclass, property } = _decorator;
+
 /** 战魂外显样式（#1861 内联，原 hud.roleShow 的 soul 段；角色锚点 (0.5,0)、内容 40×70，(26,62) 约为右上角肩侧） */
 const SOUL_SHOW = { position: new Vec2(26, 62), size: new Size(72, 72), scale: 0.1 };
 
@@ -20,7 +22,6 @@ import OtherPlayerManager from "../../core/OtherPlayerManager";
 import RoleUIManager from "../../core/RoleUIManager";
 import { isSelectableTargetAlive } from "../../core/target-validity";
 import RoleAppearance from "./RoleAppearance";
-import { roleParts } from "./RoleParts";
 import RoleKeyboardInput from "../input/RoleKeyboardInput";
 import RolePointerInput from "../input/RolePointerInput";
 
@@ -50,7 +51,8 @@ const SERVER_CORRECTION_RATIO = 0.34;
  * 怪物推不动角色、角色也推不动怪物（怪物的碰撞盒是传感器，见 addMonsterCollider），
  * 角色不会穿过怪物这一条由位移前的阻挡预测保证：撞上只取消这一步，不把怪物挤开（见 MoveBlocking）
  */
-export default class RoleDisplay extends Node {
+@ccclass("RoleDisplay")
+export default class RoleDisplay extends Component {
   /** 外观（衣服/武器节点与动画） */
   private appearance: RoleAppearance;
   /** 键盘操控输入（init 时创建） */
@@ -77,12 +79,11 @@ export default class RoleDisplay extends Node {
 
   /** 当前角色数据 */
   private role: Role;
-  /**
-   * 头顶信息栏节点（军衔红字与血量实时刷新，见 updateHead）
-   * 结构由 GameUiHelper.createHead 固定，称号名牌动画会插进同一个容器的最上方（见 updateTitleShow），
-   * 所以取件按名字（role_hp_bar / role_hp_text）而不是按下标；角色名称不在这个容器里（见 createBody）
-   */
-  private head: Node;
+  /** 外观子件引用（#2174）：全烘在 BasicRole.prefab，组件 @property 直接绑，运行时不建节点 */
+  @property({ type: Node }) public nameLabel: Node | null = null;
+  @property({ type: Node }) public head: Node | null = null;
+  @property({ type: Node }) public clothNode: Node | null = null;
+  @property({ type: Node }) public weaponNode: Node | null = null;
   /** 战魂外显节点（右上角循环播放当前等级战魂动画，见 updateSoulShow；未勾选外显时为 null） */
   private soulShowNode: Node | null = null;
   /** 攻击/技能锁：动作动画播放完成前为 true */
@@ -102,45 +103,33 @@ export default class RoleDisplay extends Node {
    */
   private controlLocked = false;
 
-  constructor(role: Role) {
-    super("basic_role");
+  /**
+   * 绑定角色数据并初始化（#2174 从 constructor 改为显式 bind：Component 由 prefab 实例化，
+   * 不能自定义构造参数；节点/刚体/碰撞/外观几何全烘在 BasicRole.prefab，这里只接数据与逻辑）
+   */
+  bind(role: Role) {
     this.role = role;
-    this.createBody();
-    this.addRigid();
-    LayerManager.addToGameLayer(this);
-  }
-
-  /** 初始化（外观动画、键盘操控与鼠标操控） */
-  init() {
-    this.updateOutShow(this.role);
-    this.keyboardInput = new RoleKeyboardInput(this as Node, () => this.refreshMotion());
-    this.pointerInput = new RolePointerInput(this as Node, () => this.refreshMotion());
-  }
-
-  /** 构建角色身体（尺寸/锚点 + 外观节点 + 名称 + 头部信息栏） */
-  private createBody() {
-    const uiTransform = this.addComponent(UITransform);
-    uiTransform.setContentSize(roleBody.size);
-    uiTransform.setAnchorPoint(0.5, 0);
-    /** 角色外观（衣服与武器节点由 RoleAppearance 从 prefab 模板克隆后挂到自身，#2171） */
-    this.appearance = new RoleAppearance(this as Node, () => this.onAttackFinished());
-    /** 角色名称（人物区域正中间，与怪物名称同一套口径；#2171 从 BasicRoleParts.prefab 克隆模板 + 填数据） */
-    const nameNode = roleParts().createName();
-    const nameLabel = nameNode.getComponent(Label);
+    if (!this.head || !this.clothNode || !this.weaponNode || !this.nameLabel) {
+      throw new Error("[RoleDisplay] BasicRole.prefab 子件引用没绑齐（nameLabel/head/clothNode/weaponNode）");
+    }
+    const nameLabel = this.nameLabel.getComponent(Label);
     if (nameLabel) nameLabel.string = this.role.name;
-    this.addChild(nameNode);
-    /** 头顶栏（#2171 prefab 模板：军衔红字 / 血条槽 / 血量文字都烘好，血条仍运行时绘制） */
-    this.head = this.buildHead();
-    this.addChild(this.head);
+    this.buildHead();
+    this.addRigid();
+    // 外观图层节点来自 prefab，RoleAppearance 只填装备数据 + 播动画（不再建节点）
+    this.appearance = new RoleAppearance(this.clothNode, this.weaponNode, () => this.onAttackFinished());
+    this.updateOutShow(this.role);
+    this.keyboardInput = new RoleKeyboardInput(this.node, () => this.refreshMotion());
+    this.pointerInput = new RolePointerInput(this.node, () => this.refreshMotion());
   }
 
   /**
-   * 构建头顶栏（#2171）：从 prefab 模板克隆容器 + 军衔/血量文字模板，填初始值；
+   * 填头顶栏（#2174）：容器/军衔/血量文字全在 BasicRole.prefab，这里只写 string + 插血条。
    * 血条保持运行时绘制（Graphics / ProgressBar / VectorBarBridge 是数据驱动，不进 prefab），
-   * 插到模板里的 `hp_bar_slot` 占位处，再摘掉占位 —— 保持 Top→Bottom 的 rank/hp/hpText 顺序。
+   * 插到 prefab 的 `hp_bar_slot` 占位处，再摘掉占位 —— 保持 Top→Bottom 的 rank/hp/hpText 顺序。
    */
-  private buildHead(): Node {
-    const head = roleParts().createHead();
+  private buildHead(): void {
+    const head = this.head!;
     const rank = head.getChildByName("role_rank")?.getComponent(Label);
     if (rank) rank.string = GameUiHelper.getRankHeadText(this.role.rank);
     const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
@@ -156,19 +145,21 @@ export default class RoleDisplay extends Node {
     } else {
       head.addChild(hpBar);
     }
-    return head;
   }
 
-  /** 增加碰撞（#1583：圆，形状理由见 `roleBody` 的注释） */
-  private addRigid() {
-    const rigidBody = this.addComponent(RigidBody2D);
+  /**
+   * 物理组件（#2174）：刚体/碰撞圆是运行时的**逻辑配置**（权威值在 configs/role），
+   * 不烘进 prefab —— 这里 addComponent，值仍从 roleBody / roleRigid 读，不写字面量。
+   */
+  private addRigid(): void {
+    if (this.node.getComponent(RigidBody2D)) return; // 幂等：远端禁用 display 时可能已由别处加过
+    const rigidBody = this.node.addComponent(RigidBody2D);
     rigidBody.gravityScale = roleRigid.gravityScale;
     rigidBody.fixedRotation = roleRigid.fixedRotation;
-    const collider = this.addComponent(CircleCollider2D);
+    const collider = this.node.addComponent(CircleCollider2D);
     collider.radius = roleBody.colliderRadius;
     collider.offset = roleBody.colliderOffset;
-    // 碰撞范围显示（调试用，全部碰撞体共用一套开关；角色自身用另一种配色区分于静态障碍）
-    GameUiHelper.showColliderRange(this as Node, this.role.name, "role");
+    GameUiHelper.showColliderRange(this.node, this.role.name, "role");
   }
 
   //#region 动作与朝向状态机
@@ -234,7 +225,7 @@ export default class RoleDisplay extends Node {
    * 该状态下再去操作动画组件只会报错，且动画已无意义
    */
   private updateAnimationPlay() {
-    if (!isValid(this) || !this.appearance || this.dead) return;
+    if (!isValid(this.node) || !this.appearance || this.dead) return;
     this.appearance.play(this.action, this.direction);
   }
 
@@ -242,8 +233,14 @@ export default class RoleDisplay extends Node {
 
   //#region 位置更新
 
-  /** 每帧驱动：选中目标已死亡/移除/离开可视范围则取消选中（面板与选中光圈随之销毁），并更新角色位移 */
-  update() {
+  /**
+   * 每帧驱动：选中目标已死亡/移除/离开可视范围则取消选中，并更新角色位移
+   *
+   * #2174：方法名从 update 改为 tick —— Component 的 update 会被 Cocos 自动每帧调用，
+   * 而主角的帧驱动由 Game.lateUpdate 统一按固定顺序调（相机/自动战斗/状态/etc.），
+   * 保留 update 会被双驱动（一帧走两次位移 + 状态错乱）。改名后只由 Game 显式 tick。
+   */
+  tick() {
     // 选中只由三种方式结束：ESC、目标死亡/移除、目标走出相机视野。
     // 点击地面移动不再清选中（左右键都不清）——移动本身不改变"当前盯着谁"。
     if (this.target && (this.isTargetGone(this.target) || !LayerManager.isWorldPointVisible(this.target.getWorldPosition()))) {
@@ -271,7 +268,7 @@ export default class RoleDisplay extends Node {
   updateWorldPosition() {
     // 服务端在纠偏（#811）：插值期间不接管移动，免得刚体速度与插值互相拉扯
     if (this.advanceServerCorrection()) return;
-    const rigidBody = this.getComponent(RigidBody2D);
+    const rigidBody = this.node.getComponent(RigidBody2D);
     // 死亡期间原地躺尸：速度清零，不接受任何位移
     if (this.dead) {
       rigidBody.linearVelocity = Vec2.ZERO;
@@ -315,14 +312,14 @@ export default class RoleDisplay extends Node {
       (moveVector.x * speedPx) / PHYSICS_PTM_RATIO,
       (moveVector.y * speedPx) / PHYSICS_PTM_RATIO,
     );
-    rigidBody.linearVelocity = resolveBlockedVelocity(this as Node, velocity, MonsterManager.getBlockingRects());
-    LayerManager.move(this.getWorldPosition());
+    rigidBody.linearVelocity = resolveBlockedVelocity(this.node, velocity, MonsterManager.getBlockingRects());
+    LayerManager.move(this.node.getWorldPosition());
   }
 
   /** 设置角色世界坐标（如传送到复活点） */
   setWorldPositionByTransfer(worldPosition: Vec3) {
-    this.setWorldPosition(worldPosition);
-    LayerManager.move(this.getWorldPosition());
+    this.node.setWorldPosition(worldPosition);
+    LayerManager.move(this.node.getWorldPosition());
   }
 
   /**
@@ -333,9 +330,9 @@ export default class RoleDisplay extends Node {
    * 残余速度会把人往老方向再带一段，吸附就白做了。
    */
   snapToWorldPosition(x: number, y: number): void {
-    if (!isValid(this)) return;
+    if (!isValid(this.node)) return;
     this.stopRigidBody();
-    this.setWorldPositionByTransfer(new Vec3(x, y, this.getWorldPosition().z));
+    this.setWorldPositionByTransfer(new Vec3(x, y, this.node.getWorldPosition().z));
   }
 
   /**
@@ -351,8 +348,8 @@ export default class RoleDisplay extends Node {
    * 不归零的话下一次物理步进会把人往老方向再带一段（表现为「修正完又飘回去半格」）。
    */
   applyServerCorrection(x: number, y: number): void {
-    if (!isValid(this)) return;
-    const current = this.getWorldPosition();
+    if (!isValid(this.node)) return;
+    const current = this.node.getWorldPosition();
     const distance = Math.hypot(x - current.x, y - current.y);
     if (distance < SERVER_CORRECTION_SNAP) {
       this.serverCorrectionTarget = new Vec3(x, y, current.z);
@@ -370,7 +367,7 @@ export default class RoleDisplay extends Node {
 
   /** 把刚体速度清零（瞬移 / 死亡 / 修正时都要，否则物理步进会把人带走一段） */
   private stopRigidBody(): void {
-    const rigidBody = this.getComponent(RigidBody2D);
+    const rigidBody = this.node.getComponent(RigidBody2D);
     if (rigidBody) rigidBody.linearVelocity = Vec2.ZERO;
   }
 
@@ -382,7 +379,7 @@ export default class RoleDisplay extends Node {
   private advanceServerCorrection(): boolean {
     const target = this.serverCorrectionTarget;
     if (!target) return false;
-    const current = this.getWorldPosition();
+    const current = this.node.getWorldPosition();
     const dx = target.x - current.x;
     const dy = target.y - current.y;
     if (Math.hypot(dx, dy) <= 1) {
@@ -390,8 +387,8 @@ export default class RoleDisplay extends Node {
       return false;
     }
     this.stopRigidBody();
-    this.setWorldPosition(current.x + dx * SERVER_CORRECTION_RATIO, current.y + dy * SERVER_CORRECTION_RATIO, current.z);
-    LayerManager.move(this.getWorldPosition());
+    this.node.setWorldPosition(current.x + dx * SERVER_CORRECTION_RATIO, current.y + dy * SERVER_CORRECTION_RATIO, current.z);
+    LayerManager.move(this.node.getWorldPosition());
     return true;
   }
 
@@ -405,14 +402,14 @@ export default class RoleDisplay extends Node {
    * 军衔红字（军衔的唯一外显）也在这里刷 —— 晋升走 StorageManager.upgradeRank → updateUi → 本方法
    */
   updateHead(role: Role) {
-    if (!isValid(this) || !this.head) return;
+    if (!isValid(this.node) || !this.head) return;
     // 按名字取件：头部容器里除了军衔红字/血条/血量文字，还会插进称号名牌动画（未激活时摘除），下标不稳定
     // （角色名称不在容器里 —— 它显示在人物区域正中间且创建后不变，见 GameUiHelper.createRoleName）
-    const hpBar = this.head.getChildByName("role_hp_bar")?.getComponent(ProgressBar);
+    const hpBar = this.head!.getChildByName("role_hp_bar")?.getComponent(ProgressBar);
     if (hpBar) hpBar.progress = role.maxHp > 0 ? Math.max(0, Math.min(1, role.hp / role.maxHp)) : 0;
-    const hpText = this.head.getChildByName("role_hp_text")?.getComponent(Label);
+    const hpText = this.head!.getChildByName("role_hp_text")?.getComponent(Label);
     if (hpText) hpText.string = `${Math.max(0, Math.floor(role.hp))} / ${role.maxHp}`;
-    const rankText = this.head.getChildByName("role_rank")?.getComponent(Label);
+    const rankText = this.head!.getChildByName("role_rank")?.getComponent(Label);
     if (rankText) rankText.string = GameUiHelper.getRankHeadText(role.rank);
   }
 
@@ -420,7 +417,7 @@ export default class RoleDisplay extends Node {
   updateOutShow(role: Role) {
     this.role = role;
     // 衣服与武器外观（节点已销毁/外观未就绪时跳过，同 updateAnimationPlay）
-    if (!isValid(this) || !this.appearance) return;
+    if (!isValid(this.node) || !this.appearance) return;
     this.appearance.updateOutShow(role, this.action, this.direction);
   }
 
@@ -433,7 +430,7 @@ export default class RoleDisplay extends Node {
    *   弹窗改的是另一份实例并落盘，故这里必须用前重读最新数据，否则佩戴后要重进游戏才生效
    */
   updateSoulShow() {
-    if (!isValid(this)) return;
+    if (!isValid(this.node)) return;
     const role = StorageManager.findOnlineRole() ?? this.role;
     if (this.soulShowNode && isValid(this.soulShowNode)) this.soulShowNode.destroy();
     this.soulShowNode = null;
@@ -445,7 +442,7 @@ export default class RoleDisplay extends Node {
     node.name = "soul_show";
     node.setScale(SOUL_SHOW.scale, SOUL_SHOW.scale);
     node.setPosition(SOUL_SHOW.position.x, SOUL_SHOW.position.y);
-    this.addChild(node);
+    this.node.addChild(node);
     this.soulShowNode = node;
   }
 
@@ -458,7 +455,7 @@ export default class RoleDisplay extends Node {
    * 与 updateSoulShow 同一套「用前重读最新角色数据」的口径（见上）
    */
   updateTitleShow() {
-    if (!isValid(this) || !this.head || !isValid(this.head)) return;
+    if (!isValid(this.node) || !this.head || !isValid(this.head)) return;
     const role = StorageManager.findOnlineRole() ?? this.role;
     // 装配走共享件（#1978）：与远端玩家的名牌同一份代码（先摘旧再挂新都在里面，
     // 节点引用由共享件内部管理，宿主不再持有）
@@ -551,7 +548,7 @@ export default class RoleDisplay extends Node {
     this.attackComplete = null;
     this.autoMove = null;
     this.setTarget(null);
-    const rigidBody = this.getComponent(RigidBody2D);
+    const rigidBody = this.node.getComponent(RigidBody2D);
     if (rigidBody) rigidBody.linearVelocity = Vec2.ZERO;
     this.appearance?.die(this.direction);
   }
@@ -636,6 +633,11 @@ export default class RoleDisplay extends Node {
   //#endregion
 
   //#region 技能释放
+
+  /** 施法者世界坐标（#2174 代理到节点，SkillCaster 接口只要求这个方法，技能实现不改） */
+  getWorldPosition(): Vec3 {
+    return this.node.getWorldPosition();
+  }
 
   /** 组装技能释放上下文（由组合根注入 SkillManager，作为统一触发来源） */
   buildSkillContext(): SkillContextInput {

@@ -25,47 +25,56 @@ const check = (name, ok, detail) => {
 function main() {
   const display = read("assets/ui/components/role/RoleDisplay.ts");
   const appearance = read("assets/ui/components/role/RoleAppearance.ts");
+  const parts = read("assets/ui/components/role/RoleParts.ts");
+  const other = read("assets/ui/core/OtherPlayerManager.ts");
   const game = read("assets/ui/Game.ts");
   const scene = read("assets/scenes/Game.scene");
 
-  console.log("\n— 角色子件从 prefab 模板克隆 —");
-  check(display.includes("roleParts()") && display.includes("createName()") && display.includes("createHead()"),
-    "RoleDisplay 从 roleParts 模板克隆名字条 / 头顶栏");
-  check(appearance.includes("roleParts()") && appearance.includes("createCloth()") && appearance.includes("createWeapon()"),
-    "RoleAppearance 从 roleParts 模板克隆衣服 / 武器图层");
-  check(!/createRoleName\(|createHead\(|createRoleClothNode\(|createRoleWeaponNode\(/.test(display + appearance),
-    "RoleDisplay / RoleAppearance 不再调用旧的代码拼零件");
-  check(display.includes("createHpBar(") && display.includes("hp_bar_slot") && display.includes("insertChild"),
-    "血条仍运行时绘制，插到 hp_bar_slot 占位处（没被误烘进 prefab）");
+  console.log("\n— 整个角色是 prefab，TS 只管逻辑与数据 —");
+  check(/class RoleDisplay extends Component/.test(display), "RoleDisplay 是 Component（挂在 BasicRole.prefab 根上）");
+  check(display.includes("bind(role") && !display.includes("constructor(role"), "RoleDisplay 用 bind(role) 接数据，不自定义构造参数");
+  check(!/createRoleName\(|createHead\(|createRoleClothNode\(|createRoleWeaponNode\(/.test(display + appearance + other),
+    "主角与远端都不再代码拼 UI 子件");
+  check(display.includes("createHpBar(") && display.includes("hp_bar_slot"), "血条仍运行时绘制，不烘进 prefab");
+  check(display.includes("getWorldPosition(): Vec3"), "RoleDisplay 代理 getWorldPosition（技能/寻路/小地图消费方不改）");
 
-  console.log("\n— BasicRoleParts.prefab 结构 —");
-  const tplPath = "assets/ui/prefabs/role/BasicRoleParts.prefab";
-  check(fs.existsSync(path.join(CLIENT_ROOT, tplPath)), "模板 prefab 存在");
+  console.log("\n— 主角与远端共用同一份 prefab —");
+  check(parts.includes("spawnCharacter()") && parts.includes("instantiate(RoleParts.prefab)"),
+    "RoleParts.spawnCharacter 是唯一入口");
+  check(game.includes("RoleParts.spawnCharacter()") && other.includes("RoleParts.spawnCharacter()"),
+    "主角 Game 与远端 OtherPlayerManager 都走 spawnCharacter");
+  check(other.includes("display.enabled = false"), "远端禁用 RoleDisplay 逻辑（只借 prefab 外观）");
+
+  console.log("\n— BasicRole.prefab 结构（完整可见角色）—");
+  const tplPath = "assets/ui/prefabs/role/BasicRole.prefab";
+  check(fs.existsSync(path.join(CLIENT_ROOT, tplPath)), "BasicRole.prefab 存在");
   if (fs.existsSync(path.join(CLIENT_ROOT, tplPath))) {
     const j = JSON.parse(read(tplPath));
     const nodes = j.filter((o) => o && o.__type__ === "cc.Node").map((o) => o._name);
-    for (const name of ["role_name", "role_head", "cloth", "weapon"]) {
-      check(nodes.includes(name), `模板 ${name} 在位`);
+    for (const name of ["cloth", "weapon", "role_name", "role_head", "role_rank", "role_hp_text"]) {
+      check(nodes.includes(name), `节点 ${name} 在位`);
     }
-    const comp = j.find((o) => o && o.nameTpl !== undefined && o.headTpl !== undefined);
-    check(!!comp && j[comp.nameTpl.__id__]._name === "role_name" && j[comp.clothTpl.__id__]._name === "cloth",
-      "RoleParts 组件的 4 个模板引用齐全");
-    const layout = j.find((o) => o && o.__type__ === "cc.Layout");
-    check(!!layout && layout._isAlign === true && layout._resizeMode === 0 && layout._spacingY === 3,
-      "头顶栏 Layout 与 applyFlexColStyle 同口径（对齐/CONTAINER/间距 3）");
+    const cloth = j.find((o) => o && o.__type__ === "cc.Sprite" && nodes[j.findIndex((n) => n === "cloth")] !== undefined);
+    const spriteFrames = j.filter((o) => o && o.__type__ === "cc.Sprite").map((o) => o._spriteFrame && o._spriteFrame.__uuid__);
+    check(spriteFrames[0] && spriteFrames[0].includes("@"), "cloth 有默认裸模帧（打开 prefab 能看到人物）");
+    const comp = j.find((o) => o && o.nameLabel !== undefined && o.clothNode !== undefined);
+    check(!!comp && j[comp.head.__id__]._name === "role_head" && j[comp.weaponNode.__id__]._name === "weapon",
+      "RoleDisplay 组件 4 个子件引用齐全");
+    // 刚体/碰撞不烘进 prefab（运行时逻辑配置）
+    check(!j.some((o) => o && (o.__type__ === "cc.RigidBody2D" || o.__type__ === "cc.CircleCollider2D")),
+      "刚体/碰撞圆不在 prefab（运行时配置，权威在 configs/role）");
   }
 
   console.log("\n— 静态注入 —");
-  check(game.includes("setRolePartsPrefab(") && game.includes("basicRolePartsPrefab"),
-    "Game.ts 注入 basicRolePartsPrefab");
-  check(scene.includes("basicRolePartsPrefab") && !game.includes("resources.load"),
+  check(game.includes("setRolePartsPrefab(") && game.includes("basicRolePrefab"), "Game.ts 注入 basicRolePrefab");
+  check(scene.includes("basicRolePrefab") && !game.includes("resources.load"),
     "Game.scene 静态绑定，不走 resources.load");
 
   if (failures) {
     console.log(`\n失败 ${failures} 项`);
     process.exit(1);
   }
-  console.log("\n✅ 角色静态子件 prefab 化：模板克隆 + 血条仍运行时绘制 + 静态注入，全部通过");
+  console.log("\n✅ 完整角色 prefab：默认裸模可见 + 主角远端共用 + TS 只管逻辑数据，全部通过");
 }
 
 main();
