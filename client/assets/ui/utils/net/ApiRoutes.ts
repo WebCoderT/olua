@@ -286,7 +286,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（29 个接口） */
+  /** role 模块（30 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -444,6 +444,12 @@ export const ApiRoutes = {
      * 整份对齐后的快捷键槽位数组由服务端读改写存档、revision+1 立即落库；客户端不再本地预写 + 防抖推送，从根上消除「设键未落库就被切图/重连的基线帧覆盖」的竞态。
      */
     setShortcutKey: (id: string) => `/roles/${encodeURIComponent(id)}/shortcut-key`,
+    /**
+     * 使用技能书（学会对应技能，1 级）（POST /roles/{id}/skill-book-use）
+     *
+     * **新角色只有基础攻击**，其他技能要先学会才能升级。技能书教会哪个技能由服务端 `skill_books` 表决定，客户端只报「用哪一格」；改包也改不了学到的技能。
+     */
+    skillBookUse: (id: string) => `/roles/${encodeURIComponent(id)}/skill-book-use`,
     /**
      * 技能升级（技能点与技能等级都在服务端结算）（POST /roles/{id}/skill-upgrade）
      *

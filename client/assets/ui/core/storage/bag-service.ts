@@ -17,6 +17,7 @@ import {
   isMoneyItem,
   isRedPacket,
   isReturnStone,
+  isSkillBook,
   MoneyCurrency,
 } from "../../../types/good";
 import {
@@ -95,6 +96,7 @@ export default class BagService {
     if (isDrug(good)) return await BagService.useDrug(row, col, opts);
     if (isMoneyItem(good)) return await BagService.useMoneyItem(row, col, opts);
     if (isLevelScroll(good)) return await BagService.useLevelScroll(row, col, opts);
+    if (isSkillBook(good)) return await BagService.useSkillBook(row, col, opts);
     if (isReturnStone(good)) return await BagService.useReturnStone(row, col, opts);
     if (isRedPacket(good)) return await BagService.useRedPacket(row, col, opts);
     if (!opts.quiet) GameUiHelper.createTip("good_unsupported_tip");
@@ -967,6 +969,39 @@ export default class BagService {
     });
     // 升级卷轴冷却（#2062）：只锁卷轴这一类
     ItemCooldowns.noteKind("scroll");
+    return true;
+  }
+
+  /**
+   * 使用技能书（#2164）：只报「用哪一格」，学会哪个技能由服务端 `skill_books` 决定
+   *
+   * 成功后整份抄回服务端给的 `bag` / `skills`，revision 由 `withRevision` 对齐。
+   * 已学会时服务端不扣书，客户端只弹提示（不改本地）。
+   */
+  static async useSkillBook(row: number, col: number, opts: UseOptions = {}): Promise<boolean> {
+    const role = RoleCache.findOnlineRole();
+    const cell = role?.bag[row]?.[col];
+    if (!role || !cell) return false;
+    const good = getItem(cell.id);
+    if (!good || !isSkillBook(good)) {
+      if (!opts.quiet) GameUiHelper.createTip("skill_book_use_invalid_tip");
+      return false;
+    }
+    const result = await withRevision(role, (revision) => RoleApi.skillBookUse(role.id, { row, col, revision }));
+    if (!result) return false;
+    const data = (result.data ?? {}) as Record<string, unknown>;
+    if (Array.isArray(data.bag)) role.bag = data.bag as typeof role.bag;
+    if (data.skills && typeof data.skills === "object") role.skills = data.skills as typeof role.skills;
+    RoleCache.updateOnlineRole(role);
+    updateRoleUi(role);
+    RoleUIManager.refreshBag();
+    RoleUIManager.refreshSkillList();
+    if (!opts.quiet) {
+      GameUiHelper.createTip("skill_book_use_success_tip", {
+        name: getGoodDisplayName(good),
+        skill: String(result.skillId ?? good.skillId ?? ""),
+      });
+    }
     return true;
   }
 }

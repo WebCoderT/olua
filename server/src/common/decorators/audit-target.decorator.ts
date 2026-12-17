@@ -47,6 +47,8 @@ export const AUDIT_TARGET_TYPES = [
   "equipmentVariant",
   "growthScalar",
   "skill",
+  // 技能书配置（#2164）：书本映射哪个技能，改错会让玩家学错技能
+  "skillBook",
   // 技能特效库（#1656）：独立记录、可增删；调挂点要能按它单独筛出来
   "effect",
   "status",

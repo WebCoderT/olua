@@ -295,10 +295,64 @@ export class SkillQueryDto extends PageQueryDto {
   @IsIn(SKILL_OWNER_VALUES, { message: `owner 必须是 ${SKILL_OWNER_VALUES.join(" / ")} 之一` })
   declare owner?: string;
 
-  @ApiPropertyOptional({ description: "关键字：模糊匹配 id 与技能名" })
+  @ApiPropertyOptional({ description: "关键字：模糊匹配 id、技能名、动作、描述" })
   @IsOptional()
   @IsString({ message: "关键字必须是字符串" })
   declare keyword?: string;
+
+  @ApiPropertyOptional({ description: `分类筛选：${SKILL_CATEGORY_VALUES.join(" / ")}`, enum: SKILL_CATEGORY_VALUES })
+  @IsOptional()
+  @IsIn(SKILL_CATEGORY_VALUES, { message: `category 必须是 ${SKILL_CATEGORY_VALUES.join(" / ")} 之一` })
+  category?: string;
+
+  @ApiPropertyOptional({ description: `职业筛选：${ROLE_OCCUPATION_CODES.join(" / ")}`, enum: ROLE_OCCUPATION_CODES })
+  @IsOptional()
+  @IsIn(ROLE_OCCUPATION_CODES, { message: `occupation 必须是 ${ROLE_OCCUPATION_CODES.join(" / ")} 之一` })
+  occupation?: string;
+
+  @ApiPropertyOptional({ description: `释放行为筛选：${SKILL_BEHAVIOR_VALUES.join(" / ")}`, enum: SKILL_BEHAVIOR_VALUES })
+  @IsOptional()
+  @IsIn(SKILL_BEHAVIOR_VALUES, { message: `behavior 必须是 ${SKILL_BEHAVIOR_VALUES.join(" / ")} 之一` })
+  behavior?: string;
+
+  @ApiPropertyOptional({ description: `目标类型筛选：${SKILL_TARGET_TYPE_VALUES.join(" / ")}`, enum: SKILL_TARGET_TYPE_VALUES })
+  @IsOptional()
+  @IsIn(SKILL_TARGET_TYPE_VALUES, { message: `targetType 必须是 ${SKILL_TARGET_TYPE_VALUES.join(" / ")} 之一` })
+  targetType?: string;
+
+  @ApiPropertyOptional({ description: "是否可自动释放：0 否 / 1 是（不传 = 不限）", enum: ["0", "1"] })
+  @IsOptional()
+  @IsIn(["0", "1"], { message: "canAuto 只能是 0 或 1" })
+  canAuto?: string;
+
+  @ApiPropertyOptional({ description: "是否基础攻击：0 否 / 1 是（不传 = 不限）", enum: ["0", "1"] })
+  @IsOptional()
+  @IsIn(["0", "1"], { message: "basic 只能是 0 或 1" })
+  basic?: string;
+
+  @ApiPropertyOptional({ description: "是否挂载状态：0 否 / 1 是（不传 = 不限）", enum: ["0", "1"] })
+  @IsOptional()
+  @IsIn(["0", "1"], { message: "hasStatus 只能是 0 或 1" })
+  hasStatus?: string;
+
+  @ApiPropertyOptional({ description: "是否配置任一特效：0 否 / 1 是（不传 = 不限）", enum: ["0", "1"] })
+  @IsOptional()
+  @IsIn(["0", "1"], { message: "hasEffect 只能是 0 或 1" })
+  hasEffect?: string;
+
+  @ApiPropertyOptional({ description: "最低学习等级（含）", minimum: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: "minLevelReq 必须是整数" })
+  @Min(0, { message: "minLevelReq 不能为负" })
+  minLevelReq?: number;
+
+  @ApiPropertyOptional({ description: "最高学习等级（含）", minimum: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: "maxLevelReq 必须是整数" })
+  @Min(0, { message: "maxLevelReq 不能为负" })
+  maxLevelReq?: number;
 }
 
 /** 技能分页结果 */

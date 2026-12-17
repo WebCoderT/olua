@@ -15,6 +15,7 @@ export enum GOOD_TYPE {
   MATERIAL = "material", // 材料
   MONEY = "money", // 货币道具（使用后直接给账本入账：绑定元宝，唯一货币）
   SCROLL = "scroll", // 升级卷轴（使用后硬性 +1 级，带等级区间；#787）
+  SKILL_BOOK = "skill_book", // 技能书（使用后学会对应技能；#2164）
   RETURN_STONE = "return_stone", // 回城石（使用后回到目标安全地图的复活点；#1780）
   RED_PACKET = "red_packet", // 红包（使用后按兑换比例换算绑定元宝 + 累计充值额度；#1798）
   OTHER = "other", // 其他
@@ -259,6 +260,19 @@ export interface LevelScroll extends Good {
 }
 
 /**
+ * 技能书（#2164）：使用后学会对应技能（1 级）
+ *
+ * `skillId` 只用于详情陈列 —— 真正教会哪一个技能由服务端 `skill_books` 表现判。
+ */
+export interface SkillBook extends Good {
+  type: GOOD_TYPE.SKILL_BOOK;
+  /** 教会哪个技能（服务端权威，客户端只展示） */
+  skillId: string;
+  /** 使用职业限制：1/2/3 指定职业、4 全职业；真正能否使用由服务端裁决 */
+  occupation: string;
+}
+
+/**
  * 回城石（#1780）：使用后回到**某一张安全地图**的复活点
  *
  * 与升级卷轴同属「可使用的消耗品」，但走的是**换图**链路（`role.returnStoneUse`）。
@@ -289,7 +303,7 @@ export interface Material extends Good {
   type: GOOD_TYPE.MATERIAL;
 }
 
-export type Goods = Equipment | Drug | Material | MoneyItem | LevelScroll | ReturnStone | RedPacket;
+export type Goods = Equipment | Drug | Material | MoneyItem | LevelScroll | SkillBook | ReturnStone | RedPacket;
 
 /**
  * 背包格子：只存物品 key 与数量，物品数据经 configs/items 实时解析
@@ -371,6 +385,11 @@ export function isMoneyItem(good: Goods): good is MoneyItem {
 /** 是否为升级卷轴（#787：使用后硬性 +1 级） */
 export function isLevelScroll(good: Goods): good is LevelScroll {
   return good.type === GOOD_TYPE.SCROLL;
+}
+
+/** 是否为技能书（#2164：使用后学会对应技能） */
+export function isSkillBook(good: Goods): good is SkillBook {
+  return good.type === GOOD_TYPE.SKILL_BOOK;
 }
 
 /** 是否为回城石（#1780：使用后回到目标安全地图的复活点） */

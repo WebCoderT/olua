@@ -14,13 +14,15 @@
  */
 
 /** 冷却类型（与服务端 `ItemUseKind` 一一对应；服务端权威定义在 common/constants/runtime-params.ts） */
-export type ItemUseKind = "drug" | "money" | "scroll" | "returnStone" | "redPacket" | "equipment" | "fashion" | "bagOp";
+export type ItemUseKind = "drug" | "money" | "scroll" | "skillBook" | "returnStone" | "redPacket" | "equipment" | "fashion" | "bagOp";
 
 /** 快照里 `itemUse` 段的形状（八类毫秒值） */
 export interface ItemUseSnapshot {
   drugMs: number;
   moneyMs: number;
   scrollMs: number;
+  /** 技能书（#2164）：客户端本地占位，服务端没有这项冷却，恒 0 */
+  skillBookMs: number;
   returnStoneMs: number;
   redPacketMs: number;
   equipmentMs: number;
@@ -33,6 +35,7 @@ const PARAM_KEY: Record<ItemUseKind, keyof ItemUseSnapshot> = {
   drug: "drugMs",
   money: "moneyMs",
   scroll: "scrollMs",
+  skillBook: "skillBookMs",
   returnStone: "returnStoneMs",
   redPacket: "redPacketMs",
   equipment: "equipmentMs",
@@ -50,6 +53,7 @@ const GOOD_TYPE_TO_KIND: Record<string, ItemUseKind> = {
   drug: "drug",
   money: "money",
   scroll: "scroll",
+  skill_book: "skillBook",
   // 注意：键是 GOOD_TYPE 的字面值（带下划线），值是冷却类型（驼峰）—— 两套命名不要混
   return_stone: "returnStone",
   red_packet: "redPacket",
@@ -67,6 +71,7 @@ const cooldowns: Record<ItemUseKind, number> = {
   drug: 0,
   money: 0,
   scroll: 0,
+  skillBook: 0,
   returnStone: 0,
   redPacket: 0,
   equipment: 0,

@@ -232,6 +232,18 @@ export const LEVEL_SCROLL_SORT: SortSpec<
   defaultOrder: "asc",
 };
 
+/** 技能书列表（#2164）：默认按物品 id 升序，运营按书查找 */
+export const SKILL_BOOK_SORT: SortSpec<"id" | "label" | "skillId" | "updatedAt"> = {
+  columns: {
+    id: "id",
+    label: "label",
+    skillId: "skill_id",
+    updatedAt: "updated_at",
+  },
+  default: "id",
+  defaultOrder: "asc",
+};
+
 /** 转生配置列表（#1781）：默认按**第几转**升序 —— 「第 1 转 → 第 2 转」就是它的顺序 */
 export const REBIRTH_SORT: SortSpec<"times" | "levelNeed" | "label" | "updatedAt"> = {
   columns: {

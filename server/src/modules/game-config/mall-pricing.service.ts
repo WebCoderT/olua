@@ -1,8 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { BizCode } from "../../common/constants/biz-code";
 import { BizException } from "../../common/errors/biz.exception";
-import { equipmentLevelOf, equipmentSlotOf, itemLabelOf, sellPriceOf } from "../../common/runtime-config-cache";
+import { equipmentLevelOf, equipmentSlotOf, itemLabelOf, sellPriceOf, skillOf } from "../../common/runtime-config-cache";
 import { DrugRepository } from "../../database/repositories/drug.repository";
+import { SkillBookRepository } from "../../database/repositories/skill-book.repository";
 import { EquipmentRepository } from "../../database/repositories/equipment.repository";
 import { FashionRepository } from "../../database/repositories/fashion.repository";
 import { EquipmentVariantRepository } from "../../database/repositories/equipment-variant.repository";
@@ -23,6 +24,7 @@ import {
   MallStockResetDto,
   MALL_CATEGORY_DRUG,
   MALL_CATEGORY_FASHION,
+  MALL_CATEGORY_SKILL_BOOK,
   MALL_DAILY_LIMIT_MAX,
   MALL_PRICE_MIN,
   MALL_RECYCLE_RATIO_MAX,
@@ -34,13 +36,13 @@ import {
 import { todayResetDay } from "../../common/utils/daily-clock";
 
 /**
- * 商品目录里的一行（商品本体 = 装备变体 / 药品，来自各自的表；上架校验与展示共用）
+ * 商品目录里的一行（商品本体 = 装备变体 / 药品 / 技能书 / 时装，来自各自的表；上架校验与展示共用）
  *
- * 品类（`kind`）决定展示字段怎么读：装备有部位与前后缀，药品都没有（`slot` 空、两位 0）。
+ * 品类（`kind`）决定展示字段怎么读：装备有部位与前后缀，其余都没有（`slot` 空、两位 0）。
  */
 interface CatalogEntry {
   id: string;
-  /** equipment（装备变体）/ drug（药品）/ fashion（时装） */
+  /** equipment（装备变体）/ drug（药品）/ skill_book（技能书）/ fashion（时装） */
   kind: string;
   label: string;
   /** resources 相对路径（装备取基础件图标，药品取 drugs.icon，时装取 fashions.icon） */
@@ -80,6 +82,7 @@ export class MallPricingService {
     private readonly variants: EquipmentVariantRepository,
     private readonly equipments: EquipmentRepository,
     private readonly drugs: DrugRepository,
+    private readonly skillBooks: SkillBookRepository,
     private readonly fashions: FashionRepository,
   ) {}
 
@@ -171,7 +174,7 @@ export class MallPricingService {
   }
 
   /**
-   * 上架弹窗的候选物品目录（#763）：装备变体 + 药品，按 **分类（部位 / 药品）与等级** 筛
+   * 上架弹窗的候选物品目录（#763）：装备变体 + 药品 + 技能书 + 时装，按 **分类（部位 / 品类）与等级** 筛
    *
    * 弹窗不再自己拼 `equipmentVariantsApi` —— 两类物品的字段口径不同（药品没有部位与前后缀），
    * 统一在这里拼成同一形状，管理端只认 `kind / slot / level` 三个筛选键。
@@ -186,7 +189,13 @@ export class MallPricingService {
     const keywordLower = keyword ? keyword.toLowerCase() : "";
     const inCategory = (entry: CatalogEntry) => {
       if (!query.category) return true;
-      if (query.category === MALL_CATEGORY_DRUG || query.category === MALL_CATEGORY_FASHION) return entry.kind === query.category;
+      if (
+        query.category === MALL_CATEGORY_DRUG ||
+        query.category === MALL_CATEGORY_SKILL_BOOK ||
+        query.category === MALL_CATEGORY_FASHION
+      ) {
+        return entry.kind === query.category;
+      }
       return entry.slot === query.category;
     };
 
@@ -431,6 +440,21 @@ export class MallPricingService {
         suffix: 0,
       };
     }
+    // 技能书（#2164）：本体是运营自建的 skill_books 行，等级取教会技能的等级需求 ——
+    // 上架弹窗按等级筛时，书和它教会的技能在同一档，不会出现「书能买但等级不够学」的错配。
+    const book = this.skillBooks.findByKey(id);
+    if (book) {
+      return {
+        id,
+        kind: "skill_book",
+        label: book.label,
+        icon: book.icon,
+        slot: "",
+        level: Number(skillOf(book.skill_id)?.levelReq) || 0,
+        prefix: 0,
+        suffix: 0,
+      };
+    }
     const fashion = this.fashions.findByKey(id);
     if (fashion) {
       return {
@@ -444,7 +468,7 @@ export class MallPricingService {
         suffix: 0,
       };
     }
-    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 时装）`);
+    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 技能书 / 时装）`);
   }
 
   /** 上架行 + 目录 → 展示视图（孤儿行 label 退回 id，照实显示便于运营清理） */
@@ -494,10 +518,10 @@ export class MallPricingService {
   }
 
   /**
-   * 商城目录（= 全部装备变体 + 全部药品 + 全部时装 + 名称 / 图标 / 部位 / 等级 / 前后缀序号），每次现查库
+   * 商城目录（= 全部装备变体 + 全部药品 + 全部技能书 + 全部时装 + 名称 / 图标 / 部位 / 等级 / 前后缀序号），每次现查库
    *
    * 排序：装备在前（部位序 `equipment_slots.sort_order` → 等级 → id），药品在后（等级 → id），
-   * 时装最后（id 升序）。三类不能混着排 —— 药品与时装都没有部位，混排会让「武器」和「金创药」交替出现。
+   * 技能书按等级 → id，时装最后（id 升序）。非装备都没有部位，混排会让「武器」和「金创药」交替出现。
    */
   private catalogEntries(): CatalogEntry[] {
     const slotOrder = new Map(this.equipments.listSlots().map((row) => [row.key, Number(row.sort_order) || 0]));
@@ -531,6 +555,17 @@ export class MallPricingService {
       suffix: 0,
     }));
     drugs.sort((a, b) => a.level - b.level || (a.id < b.id ? -1 : 1));
+    const books: CatalogEntry[] = this.skillBooks.listAll().map((row) => ({
+      id: row.id,
+      kind: "skill_book",
+      label: row.label,
+      icon: row.icon,
+      slot: "",
+      level: Number(skillOf(row.skill_id)?.levelReq) || 0,
+      prefix: 0,
+      suffix: 0,
+    }));
+    books.sort((a, b) => a.level - b.level || (a.id < b.id ? -1 : 1));
     const fashions: CatalogEntry[] = this.fashions.list({ ...ALL }).map((row) => ({
       id: row.id,
       kind: "fashion",
@@ -542,7 +577,7 @@ export class MallPricingService {
       suffix: 0,
     }));
     fashions.sort((a, b) => (a.id < b.id ? -1 : 1));
-    return equipments.concat(drugs, fashions);
+    return equipments.concat(drugs, books, fashions);
   }
 
   /** 基础件的图标路径（上架响应里给一件装备时用；查不到返回空串，管理端显示占位图） */

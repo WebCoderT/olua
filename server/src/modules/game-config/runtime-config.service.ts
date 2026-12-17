@@ -15,6 +15,7 @@ import {
   applyRebirthOverrides,
   applyReturnStoneOverrides,
   applyRoleLevelCurves,
+  applySkillBookOverrides,
   applySkillOverrides,
   applySoulOverrides,
   applyStatusOverrides,
@@ -30,6 +31,7 @@ import { ReturnStoneRepository } from "../../database/repositories/return-stone.
 import { RedPacketRepository } from "../../database/repositories/red-packet.repository";
 import { EffectRepository } from "../../database/repositories/effect.repository";
 import { LevelScrollRepository } from "../../database/repositories/level-scroll.repository";
+import { SkillBookRepository } from "../../database/repositories/skill-book.repository";
 import { NobleRepository } from "../../database/repositories/noble.repository";
 import { MoneyItemRepository } from "../../database/repositories/money-item.repository";
 import { RankRepository } from "../../database/repositories/rank.repository";
@@ -80,6 +82,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     private readonly items: ItemRepository,
     private readonly moneyItems: MoneyItemRepository,
     private readonly levelScrolls: LevelScrollRepository,
+    private readonly skillBooks: SkillBookRepository,
     private readonly returnStones: ReturnStoneRepository,
     private readonly redPackets: RedPacketRepository,
     private readonly growth: GrowthRepository,
@@ -117,6 +120,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     const items = this.items.list({ ...ALL });
     const moneyItems = this.moneyItems.listAll();
     const levelScrolls = this.levelScrolls.listAll();
+    const skillBooks = this.skillBooks.listAll();
     const returnStones = this.returnStones.listAll();
     const redPackets = this.redPackets.listAll();
     const scalars = this.growth.listScalars({ ...ALL });
@@ -138,6 +142,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     applyItemOverrides(items);
     applyMoneyItemOverrides(moneyItems);
     applyLevelScrollOverrides(levelScrolls);
+    applySkillBookOverrides(skillBooks);
     applyReturnStoneOverrides(returnStones);
     applyRedPacketOverrides(redPackets);
     applyGrowthScalars(scalars);

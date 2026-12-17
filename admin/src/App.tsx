@@ -28,6 +28,7 @@ import { MoneyItemsPage } from "./pages/MoneyItemsPage";
 import { TeleportsPage } from "./pages/TeleportsPage";
 import { WorldMapPage } from "./pages/WorldMapPage";
 import { LevelScrollsPage } from "./pages/LevelScrollsPage";
+import { SkillBooksPage } from "./pages/SkillBooksPage";
 import { RedPacketsPage } from "./pages/RedPacketsPage";
 import { LotteryPoolsPage } from "./pages/LotteryPoolsPage";
 import { SamsaraPathsPage } from "./pages/SamsaraPathsPage";
@@ -321,6 +322,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <LevelScrollsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="skill-books"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <SkillBooksPage />
               </RequirePermission>
             }
           />

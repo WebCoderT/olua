@@ -1633,6 +1633,33 @@ export const routes = {
      */
     reorder: "/admin/samsara-paths/order",
   },
+  /** adminSkillBook 模块（4 个接口） */
+  adminSkillBook: {
+    /**
+     * 技能书列表（GET /admin/skill-books）
+     *
+     * `keyword` 模糊匹配 id / 名称 / 描述 / 教会技能 id。
+     */
+    list: "/admin/skill-books",
+    /**
+     * 新建技能书（POST /admin/skill-books）
+     *
+     * 手填物品 id（小写字母开头）+ 名称 + 要教会的技能 id。技能 id 必须真实存在且不能是基础攻击，否则 400。
+     */
+    create: "/admin/skill-books",
+    /**
+     * 删除技能书（DELETE /admin/skill-books/{id}）
+     *
+     * 只删配置。背包里已经持有这本书的格子会变成「认不出的道具」（用不了，不吞不崩）；已经通过它学会的技能不会退回。书不存在 → 404（`50177`）。
+     */
+    delete: (id: string) => `/admin/skill-books/${encodeURIComponent(id)}`,
+    /**
+     * 编辑技能书（PATCH /admin/skill-books/{id}）
+     *
+     * 整份更新一本书的展示信息与教会技能。**id 不可改**（路径参数就是主键）。
+     */
+    update: (id: string) => `/admin/skill-books/${encodeURIComponent(id)}`,
+  },
   /** adminSkill 模块（4 个接口） */
   adminSkill: {
     /**

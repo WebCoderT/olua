@@ -6,7 +6,7 @@ import type { RankAttributes, RankLevelConfig } from "../types/rank";
 import type { RebirthStageConfig } from "../types/rebirth";
 import type { NobleEffectRecord, NobleProgress, NobleTitleBrief, NobleTierConfig } from "../types/noble";
 import type { StatusConfig, StatusId, StatusSource } from "../types/status";
-import type { Drug, DrugEffect, Goods, LevelScroll, Material, MoneyCurrency, MoneyItem, RedPacket, ReturnStone } from "../types/good";
+import type { Drug, DrugEffect, Goods, LevelScroll, Material, MoneyCurrency, MoneyItem, RedPacket, ReturnStone, SkillBook as SkillBookGood } from "../types/good";
 import { GOOD_TYPE } from "../types/good";
 import type { MapConfig, MapId, NpcData } from "../types/map";
 import { OECCUPATION } from "../types/role";
@@ -27,6 +27,7 @@ import type {
   MapConfig as MapConfigRow,
   MapTypeGroup as MapTypeGroupRow,
   LevelScroll as LevelScrollRow,
+  SkillBook as SkillBookRow,
   MoneyItem as MoneyItemRow,
   ReturnStone as ReturnStoneRow,
   RedPacket as RedPacketRow,
@@ -186,6 +187,7 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "drugs", label: "药品配置", kind: "array" },
   { key: "moneyItems", label: "货币道具", kind: "array" },
   { key: "levelScrolls", label: "升级卷轴", kind: "array" },
+  { key: "skillBooks", label: "技能书", kind: "array" },
   { key: "returnStones", label: "回城石", kind: "array" },
   { key: "redPackets", label: "红包", kind: "array" },
   { key: "items", label: "物品与材料", kind: "array" },
@@ -1428,6 +1430,34 @@ export function applyLevelScrollData(rows: LevelScrollSeedLike[]): void {
 /** 覆写升级卷轴（快照段落库入口；整表重建，理由与药品 / 货币道具相同） */
 export function applyLevelScrollRows(rows: LevelScrollRow[]): void {
   applyLevelScrollData(rows);
+}
+
+//#endregion
+
+//#region 8c2 · 技能书（#2164）
+
+/** 技能书运行时表（内容全部来自服务端；加载期为空） */
+export const skillBooks: SkillBookGood[] = [];
+
+/** 整表重建技能书：教会哪个技能由服务端使用接口权威判，这里只做背包陈列与使用分发 */
+export function applySkillBookRows(rows: SkillBookRow[]): void {
+  skillBooks.length = 0;
+  for (const row of rows) {
+    if (!row || typeof row.id !== "string" || !row.id) continue;
+    skillBooks.push({
+      id: row.id,
+      type: GOOD_TYPE.SKILL_BOOK,
+      label: String(row.label ?? ""),
+      description: String(row.description ?? ""),
+      icon: String(row.icon ?? ""),
+      skillId: String(row.skillId ?? ""),
+      occupation: String(row.occupation ?? "4"),
+      level: 1,
+      sellPirce: Number(row.sellPrice) || 0,
+      stackable: true,
+      maxStack: Number(row.maxStack) || 999,
+    });
+  }
 }
 
 //#endregion

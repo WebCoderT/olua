@@ -495,6 +495,11 @@ export function skillOwner(id: string): string {
   return skills.get(id)?.owner ?? "";
 }
 
+/** 技能 id → 适用职业（1/2/3 指定职业，4 全职业）；技能书列表用来核对书的限制是否冲突 */
+export function skillOccupation(id: string): string {
+  return skills.get(id)?.occupation ?? "";
+}
+
 /** 技能 id → 图标 */
 export function skillIcon(id: string): string {
   return skills.get(id)?.icon ?? "";

@@ -34,7 +34,8 @@ try {
   const dto = readRepo("server/src/modules/game-config/dto/mall.dto.ts");
   check(/MALL_GOOD_KINDS\s*=\s*\[[^\]]*"fashion"/.test(dto), "服务端可上架品类含 fashion");
   check(/MALL_CATEGORY_FASHION\s*=\s*"fashion"/.test(dto), "服务端上架分类含 fashion");
-  check(/MALL_CATEGORY_DRUG,\s*MALL_CATEGORY_FASHION/.test(dto), "目录查询 category 放行 fashion");
+  // 技能书插在药品与时装之间（#2164），这里只要求两个常量仍在同一个白名单表达式里
+  check(/MALL_CATEGORY_DRUG,[\s\S]{0,120}MALL_CATEGORY_FASHION/.test(dto), "目录查询 category 放行 fashion");
 
   const pricing = readRepo("server/src/modules/game-config/mall-pricing.service.ts");
   check(/private readonly fashions: FashionRepository/.test(pricing), "商城服务注入 FashionRepository");
@@ -46,7 +47,8 @@ try {
     "目录分类筛选按 kind 匹配药品与时装",
   );
   function queryCheck(src) {
-    return /query\.category === MALL_CATEGORY_DRUG \|\| query\.category === MALL_CATEGORY_FASHION/.test(src);
+    // 中间多了技能书那一档，但「药品 / 时装都按 kind 匹配」的接线仍必须成立
+    return /query\.category === MALL_CATEGORY_DRUG[\s\S]{0,200}query\.category === MALL_CATEGORY_FASHION/.test(src);
   }
 
   // ── 2. 服务端购买发货 ──
@@ -78,7 +80,8 @@ try {
   check(/mallFashion:\s*true/.test(items), "时装包装对象带判定标记");
 
   const mallDialog = readClient("assets/ui/components/dialogs/MallDialog.ts");
-  check(/isMallFashion\(good\).*mall_good_kind_fashion/.test(mallDialog), "商城卡片类别行按时装显示");
+  // 技能书分支排在时装前面（#2164），两者都还走同一条 getText 类别行
+  check(/isMallFashion\(good\)[\s\S]{0,100}mall_good_kind_fashion/.test(mallDialog), "商城卡片类别行按时装显示");
 
   const mallService = readClient("assets/ui/core/storage/mall-service.ts");
   check(/getItem\(id\) \?\? getSellableGoods\(\)\.find/.test(mallService), "购买本地预检放行时装（不只查物品总表）");
@@ -125,7 +128,7 @@ try {
 
   // ── 7. 生成物 ──
   const models = readRepo("admin/src/api/models.ts");
-  check(/品类：equipment（装备）\/ drug（药品）\/ fashion（时装）/.test(models), "管理端生成类型含 fashion 品类");
+  check(/品类：equipment（装备）\/ drug（药品）\/[\s\S]{0,100}fashion（时装）/.test(models), "管理端生成类型含 fashion 品类");
   const openapi = readRepo("server/openapi.json");
   check(/默认 sellPrice 升序，同价按 id 升序/.test(openapi), "OpenAPI 契约描述跟随价格升序");
 

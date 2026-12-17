@@ -20,6 +20,7 @@ import { AreaSkillPreview } from "../components/AreaSkillPreview";
 import { AssociationField } from "../components/entity/AssociationPicker";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
+import { FilterBar } from "../components/FilterBar";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { DescriptionField, FormFooter, ProblemList } from "../components/form-bits";
@@ -56,6 +57,36 @@ const DAMAGE_BASE_OPTIONS = [
 /** 基数 key → 中文名（配置里可能存了没登记过的 key，原样显示） */
 function damageBaseLabel(key: string): string {
   return DAMAGE_BASE_OPTIONS.find((item) => item.value === key)?.label ?? key;
+}
+
+/** 筛选用的「是 / 否」下拉；空串 = 不限 */
+const YES_NO_OPTIONS = [
+  { value: "", label: "全部" },
+  { value: "1", label: "是" },
+  { value: "0", label: "否" },
+] as const;
+
+/** 技能特殊效果的简短摘要（只显示真正配了值的项） */
+function specialSummary(item: Skill): string {
+  const parts: string[] = [];
+  if ((Number(item.pushDistance) || 0) > 0) parts.push(`击退 ${item.pushDistance}`);
+  if ((Number(item.pullDistance) || 0) > 0) parts.push(`拉人 ${item.pullDistance}`);
+  if ((Number(item.critRate) || 0) > 0 || (Number(item.critDamage) || 0) > 0) {
+    parts.push(`暴击 ${((Number(item.critRate) || 0) * 100).toFixed(0)}% / ×${item.critDamage || 1.5}`);
+  }
+  if ((Number(item.defIgnore) || 0) > 0) parts.push(`破防 ${((Number(item.defIgnore) || 0) * 100).toFixed(0)}%`);
+  if ((Number(item.secondHitRatio) || 0) > 0) parts.push(`二段 ×${item.secondHitRatio}`);
+  return parts.join(" · ") || "—";
+}
+
+/** 倍率阶梯摘要：首档 → 末档 + 档数，避免一行塞满 20 档 */
+function coefficientSummary(item: Skill): string {
+  const list = item.damageCoefficients;
+  if (!list.length) return "—";
+  const first = list[0];
+  const last = list[list.length - 1];
+  const head = `${damageBaseLabel(first.baseType)} ×${first.baseTypeRate}`;
+  return list.length === 1 ? head : `${head} → ×${last.baseTypeRate}（${list.length} 级）`;
 }
 
 /** 伤害系数最多 20 级（下标 = 技能等级 - 1，与服务端 `ArrayMaxSize(20)` 对齐） */
@@ -1468,8 +1499,21 @@ function SkillCreateDialog({
  */
 export function SkillsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
-  const [draft, setDraft] = useState({ keyword: "", owner: "" });
-  const [query, setQuery] = useState({ keyword: "", owner: "" });
+  const [draft, setDraft] = useState({
+    keyword: "",
+    owner: "",
+    category: "",
+    occupation: "",
+    behavior: "",
+    targetType: "",
+    canAuto: "",
+    basic: "",
+    hasStatus: "",
+    hasEffect: "",
+    minLevelReq: "",
+    maxLevelReq: "",
+  });
+  const [query, setQuery] = useState(draft);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
   const [data, setData] = useState<PageResult<Skill> | null>(null);
@@ -1496,7 +1540,22 @@ export function SkillsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await skillsApi.list({ page, size, keyword: query.keyword || undefined, owner: (query.owner || undefined) as "role" | "monster" | undefined }));
+      setData(await skillsApi.list({
+        page,
+        size,
+        keyword: query.keyword || undefined,
+        owner: (query.owner || undefined) as "role" | "monster" | undefined,
+        category: (query.category || undefined) as "0" | "1" | "2" | "3" | undefined,
+        occupation: (query.occupation || undefined) as "1" | "2" | "3" | "4" | undefined,
+        behavior: (query.behavior || undefined) as "attack" | "status" | "dash" | undefined,
+        targetType: (query.targetType || undefined) as "0" | "1" | "2" | "3" | undefined,
+        canAuto: (query.canAuto || undefined) as "0" | "1" | undefined,
+        basic: (query.basic || undefined) as "0" | "1" | undefined,
+        hasStatus: (query.hasStatus || undefined) as "0" | "1" | undefined,
+        hasEffect: (query.hasEffect || undefined) as "0" | "1" | undefined,
+        minLevelReq: query.minLevelReq ? Number(query.minLevelReq) : undefined,
+        maxLevelReq: query.maxLevelReq ? Number(query.maxLevelReq) : undefined,
+      }));
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
@@ -1516,13 +1575,27 @@ export function SkillsPage() {
 
   const submitSearch = () => {
     setPage(1);
-    setQuery({ keyword: draft.keyword.trim(), owner: draft.owner });
+    setQuery({ ...draft, keyword: draft.keyword.trim() });
   };
 
   const resetSearch = () => {
-    setDraft({ keyword: "", owner: "" });
+    const empty = {
+      keyword: "",
+      owner: "",
+      category: "",
+      occupation: "",
+      behavior: "",
+      targetType: "",
+      canAuto: "",
+      basic: "",
+      hasStatus: "",
+      hasEffect: "",
+      minLevelReq: "",
+      maxLevelReq: "",
+    };
+    setDraft(empty);
     setPage(1);
-    setQuery({ keyword: "", owner: "" });
+    setQuery(empty);
   };
 
   /** 每页条数变化：回第一页再拉（条数变了页码语义也变了） */
@@ -1600,34 +1673,76 @@ export function SkillsPage() {
             「基础攻击」是该职业的普通攻击（客户端左键点怪放的那一发）：字段全锁、永远 1 级。</>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
-          <Field width="w-56" label="id / 技能名">
-              <Input
-                value={draft.keyword}
-                placeholder="支持模糊匹配"
-                onChange={(event) => setDraft({ ...draft, keyword: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") submitSearch();
-                }}
-              />
-            </Field>
-          <Field width="w-36" label="归属">
-              <Select value={draft.owner} onChange={(event) => setDraft({ ...draft, owner: event.target.value })}>
-                <option value="">全部</option>
-                {SKILL_OWNER_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      <FilterBar loading={loading} onSearch={submitSearch} onReset={resetSearch}>
+        <Field width="w-48" label="id / 技能名 / 描述">
+          <Input
+            value={draft.keyword}
+            placeholder="模糊匹配"
+            onChange={(event) => setDraft({ ...draft, keyword: event.target.value })}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") submitSearch();
+            }}
+          />
+        </Field>
+        <Field width="w-24" label="归属">
+          <Select value={draft.owner} onChange={(event) => setDraft({ ...draft, owner: event.target.value })}>
+            <option value="">全部</option>
+            {SKILL_OWNER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field width="w-24" label="分类">
+          <Select value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })}>
+            <option value="">全部</option>
+            {Object.entries(SKILL_CATEGORY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+        </Field>
+        <Field width="w-24" label="职业">
+          <Select value={draft.occupation} onChange={(event) => setDraft({ ...draft, occupation: event.target.value })}>
+            <option value="">全部</option>
+            {Object.entries(OCCUPATION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+        </Field>
+        <Field width="w-28" label="行为">
+          <Select value={draft.behavior} onChange={(event) => setDraft({ ...draft, behavior: event.target.value })}>
+            <option value="">全部</option>
+            {Object.entries(SKILL_BEHAVIOR_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+        </Field>
+        <Field width="w-24" label="目标">
+          <Select value={draft.targetType} onChange={(event) => setDraft({ ...draft, targetType: event.target.value })}>
+            <option value="">全部</option>
+            {Object.entries(SKILL_TARGET_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+        </Field>
+        <Field width="w-20" label="自动">
+          <Select value={draft.canAuto} onChange={(event) => setDraft({ ...draft, canAuto: event.target.value })}>
+            {YES_NO_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </Select>
+        </Field>
+        <Field width="w-20" label="基础攻击">
+          <Select value={draft.basic} onChange={(event) => setDraft({ ...draft, basic: event.target.value })}>
+            {YES_NO_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </Select>
+        </Field>
+        <Field width="w-24" label="挂状态">
+          <Select value={draft.hasStatus} onChange={(event) => setDraft({ ...draft, hasStatus: event.target.value })}>
+            {YES_NO_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </Select>
+        </Field>
+        <Field width="w-24" label="有特效">
+          <Select value={draft.hasEffect} onChange={(event) => setDraft({ ...draft, hasEffect: event.target.value })}>
+            {YES_NO_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </Select>
+        </Field>
+        <Field width="w-24" label="最低等级">
+          <Input type="number" min={0} value={draft.minLevelReq} onChange={(event) => setDraft({ ...draft, minLevelReq: event.target.value })} />
+        </Field>
+        <Field width="w-24" label="最高等级">
+          <Input type="number" min={0} value={draft.maxLevelReq} onChange={(event) => setDraft({ ...draft, maxLevelReq: event.target.value })} />
+        </Field>
+      </FilterBar>
 
       <Card
         title="技能列表"
@@ -1654,9 +1769,12 @@ export function SkillsPage() {
                 <th className={thClass}>等级</th>
                 <th className={thClass}>目标</th>
                 <th className={thClass}>行为</th>
+                <th className={thClass}>动作</th>
+                <th className={thClass}>范围</th>
                 <th className={thClass}>消耗</th>
                 <th className={thClass}>倍率</th>
-                <th className={thClass}>特效</th>
+                <th className={thClass}>特效 / 音效</th>
+                <th className={thClass}>特殊效果</th>
                 <th className={thClass}>自动</th>
                 <th className={thClass}>挂载状态</th>
                 <th className={thClass}>更新时间</th>
@@ -1665,7 +1783,7 @@ export function SkillsPage() {
             </thead>
             <tbody>
               {data?.list.map((item) => {
-                const first = item.damageCoefficients[0];
+                const status = item.statusId ? statusOptions.find((row) => row.id === item.statusId) : null;
                 return (
                   <tr key={item.id} className="transition hover:bg-surface-4/30">
                     <td className={tdClass}>
@@ -1687,41 +1805,32 @@ export function SkillsPage() {
                     <td className={`${tdClass} text-xs text-ink-4`}>{item.levelReq > 0 ? `Lv.${item.levelReq}` : "—"}</td>
                     <td className={tdClass}>{SKILL_TARGET_TYPE_LABELS[item.targetType] ?? item.targetType}</td>
                     <td className={tdClass}>{SKILL_BEHAVIOR_LABELS[item.behavior] ?? item.behavior}</td>
+                    <td className={`${tdClass} text-xs text-ink-4`}>{item.action || <span className="text-ink-6">（不播）</span>}</td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
-                      Lv.1 冷却 {item.cooldowns[0] ?? 0}s · 蓝 {item.mpCosts[0] ?? 0}
-                      {Math.max(item.cooldowns.length, item.mpCosts.length) > 1
-                        ? ` · 逐级 ${Math.max(item.cooldowns.length, item.mpCosts.length)} 档 ${
-                            item.cooldowns[0] ?? 0
-                          }→${item.cooldowns[item.cooldowns.length - 1] ?? 0}s / 蓝 ${
-                            item.mpCosts[0] ?? 0
-                          }→${item.mpCosts[item.mpCosts.length - 1] ?? 0}`
-                        : ""}
-                      {item.distance > 0 ? ` · 距离 ${item.distance}` : ""}
-                      {item.pushDistance > 0 ? ` · 击退 ${item.pushDistance}` : ""}
-                      {item.pullDistance > 0 ? ` · 拉人 ${item.pullDistance}` : ""}
-                      {item.secondHitRatio > 0 ? ` · 两段 ×${item.secondHitRatio}` : ""}
+                      <div>距离 {item.distance || "不限"}</div>
+                      <div className="mt-0.5 text-ink-5">半径 {item.aoeRadius || item.distance || 0} · 上限 {item.maxTargets || 8}</div>
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
-                      {first ? `${damageBaseLabel(first.baseType)}×${first.baseTypeRate}（共 ${item.damageCoefficients.length} 级）` : "—"}
+                      <div>Lv.1 冷却 {item.cooldowns[0] ?? 0}s · 蓝 {item.mpCosts[0] ?? 0}</div>
+                      <div className="mt-0.5 text-ink-5">
+                        {Math.max(item.cooldowns.length, item.mpCosts.length) > 1
+                          ? `${Math.max(item.cooldowns.length, item.mpCosts.length)} 档：${item.cooldowns[0] ?? 0}→${item.cooldowns[item.cooldowns.length - 1] ?? 0}s / 蓝 ${item.mpCosts[0] ?? 0}→${item.mpCosts[item.mpCosts.length - 1] ?? 0}`
+                          : "单档"}
+                      </div>
                     </td>
+                    <td className={`${tdClass} text-xs text-ink-4`}>{coefficientSummary(item)}</td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
-                      {/* 两栏分开显示（#1752）：只显示动作那栏会让人以为目标那栏没配 */}
-                      {item.effect || item.targetEffect ? (
-                        <span className="space-x-2">
-                          <span>动作：{item.effect ? item.effect.name : "（无）"}</span>
-                          <span className={item.targetEffect ? "" : "text-ink-6"}>
-                            目标：{item.targetEffect ? item.targetEffect.name : "（无）"}
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="text-ink-6">（无）</span>
-                      )}
+                      <div>动作：{item.effect ? item.effect.name : "（无）"}</div>
+                      <div className="mt-0.5 text-ink-5">目标：{item.targetEffect ? item.targetEffect.name : "（无）"}</div>
+                      <div className="mt-0.5 text-ink-5">音效：{item.castAudio || "（无）"}</div>
                     </td>
+                    <td className={`${tdClass} text-xs text-ink-4`}>{specialSummary(item)}</td>
                     <td className={tdClass}>
                       <Badge tone={item.canAuto ? "jade" : "muted"}>{item.canAuto ? "可自动" : "手动"}</Badge>
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
-                      {item.statusId ? item.statusId : <span className="text-ink-6">（不挂）</span>}
+                      <div>{status ? status.label : item.statusId || <span className="text-ink-6">（不挂）</span>}</div>
+                      {status && item.statusId ? <div className="mt-0.5 text-ink-5 font-mono">{item.statusId}</div> : null}
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                     <td className={`${tdClass} text-right`}>

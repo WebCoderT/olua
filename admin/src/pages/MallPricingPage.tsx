@@ -18,11 +18,13 @@ const MALL_STOCK_MAX = 100_000_000;
 const MALL_STOCK_UNLIMITED = -1;
 /** 上架弹窗「物品分类」下拉里表示药品的那一项（服务端同一取值，见 MALL_CATEGORY_DRUG） */
 const DRUG_CATEGORY = "drug";
+/** 上架弹窗「物品分类」下拉里表示技能书的那一项（服务端同一取值，见 MALL_CATEGORY_SKILL_BOOK；#2164） */
+const SKILL_BOOK_CATEGORY = "skill_book";
 /** 上架弹窗「物品分类」下拉里表示时装的那一项（服务端同一取值，见 MALL_CATEGORY_FASHION；#2088） */
 const FASHION_CATEGORY = "fashion";
-/** 非装备商品（药品 / 时装）没有部位与前后缀 —— 表格里这两列统一显示「—」 */
-const isNonEquipment = (kind: string) => kind === DRUG_CATEGORY || kind === FASHION_CATEGORY;
-/** 上架弹窗候选列表每页条数（566 件装备 + 11 种药 + 时装，必须分页） */
+/** 非装备商品（药品 / 技能书 / 时装）没有部位与前后缀 —— 表格里这两列统一显示「—」 */
+const isNonEquipment = (kind: string) => kind === DRUG_CATEGORY || kind === SKILL_BOOK_CATEGORY || kind === FASHION_CATEGORY;
+/** 上架弹窗候选列表每页条数（566 件装备 + 11 种药 + 技能书 + 时装，必须分页） */
 const CATALOG_PAGE_SIZE = 8;
 /** 新建分类缺省排序值的哨兵（>= 这个值就是「排到最后」，服务端建行时同一个口径） */
 const AUTO_SORT = 900_000_000;
@@ -69,7 +71,7 @@ const stockOf = (text: string): number => {
  * 两件事分开管：
  * - **分类**是商城的**陈列分组**（与物品自己的分类 —— 武器 / 衣服 / 药品 —— 无关），
  *   在「管理分类」弹窗里增删改：改名、调排序（值小者在先）、删空分类（非空 409 `50028`）。
- * - **商品**是**关联数据**：从可上架目录（装备变体 + 药品 + 时装）里挑一件挂到某个商城分类下，
+ * - **商品**是**关联数据**：从可上架目录（装备变体 + 药品 + 技能书 + 时装）里挑一件挂到某个商城分类下，
  *   之后只许改商城自己的字段 —— 所属分类 / 售价 / 购买等级 / 每日限购 / 库存；名称 / 图标 / 部位 / 等级
  *   归各自的配置页管。下架 = 删行，本体不受影响。
  *
@@ -430,8 +432,8 @@ export function MallPricingPage() {
         description={
           <>
             分类是<strong>商城自己的陈列分组</strong>（与物品的武器/衣服/药品/时装分类无关），在「管理分类」里增删改；
-            商品从<strong>装备变体 / 药品 / 时装</strong>目录里挑一件上架，只能改<strong>所属分类 / 售价 / 购买等级</strong>
-            （名称、图标、部位、等级归各自的配置页管）。时装买进玩家的拥有清单、不进背包。购买等级不足的玩家，客户端按钮置灰、服务端拒绝成交。
+            商品从<strong>装备变体 / 药品 / 技能书 / 时装</strong>目录里挑一件上架，只能改<strong>所属分类 / 售价 / 购买等级</strong>
+            （名称、图标、部位、等级归各自的配置页管）。技能书买进背包，用完学会对应技能、职业限制由技能书配置页决定；时装买进玩家的拥有清单、不进背包。购买等级不足的玩家，客户端按钮置灰、服务端拒绝成交。
           </>
         }
       />
@@ -439,7 +441,7 @@ export function MallPricingPage() {
       <Card
         title="商品"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? "按商城分类 / 物品等级 / 名称检索；「上架」把装备、药品或时装挂到选定的分类下。" : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={canWrite ? "按商城分类 / 物品等级 / 名称检索；「上架」把装备、药品、技能书或时装挂到选定的分类下。" : "当前角色没有「修改养成配置」权限，列表只读。"}
       >
         <div className="mb-3 flex flex-wrap items-end gap-2">
           <Field width="w-40" label="商城分类">
@@ -540,6 +542,8 @@ export function MallPricingPage() {
                       <td className={tdClass}>
                         {item.kind === DRUG_CATEGORY ? (
                           <Badge tone="warn">药品</Badge>
+                        ) : item.kind === SKILL_BOOK_CATEGORY ? (
+                          <Badge tone="jade">技能书</Badge>
                         ) : item.kind === FASHION_CATEGORY ? (
                           <Badge tone="gold">时装</Badge>
                         ) : (
@@ -599,7 +603,7 @@ export function MallPricingPage() {
             {!loading && goods && goods.list.length === 0 ? (
               <EmptyState
                 title={filtering ? "没有符合条件的商品" : "商城还没有商品"}
-                description={filtering ? "换个分类 / 等级，或清空关键字再试" : "点「上架商品」从装备、药品与时装里挑一件"}
+                description={filtering ? "换个分类 / 等级，或清空关键字再试" : "点「上架商品」从装备、药品、技能书与时装里挑一件"}
               />
             ) : null}
 
@@ -731,6 +735,7 @@ export function MallPricingPage() {
                 <Select value={catalogCategory} onChange={(event) => switchCatalogCategory(event.target.value)}>
                   <option value="">全部分类</option>
                   <option value={DRUG_CATEGORY}>药品</option>
+                  <option value={SKILL_BOOK_CATEGORY}>技能书</option>
                   <option value={FASHION_CATEGORY}>时装</option>
                   {equipmentSlotKeys().map((slot) => (
                     <option key={slot} value={slot}>
@@ -783,7 +788,7 @@ export function MallPricingPage() {
 
             <Field
               label="候选物品（点选一件）"
-              hint="同一件装备有 15 个变体（名称相同），认准「部位 + 前后缀」；带「已上架」的不能再挂第二行。"
+              hint="同一件装备有 15 个变体（名称相同），认准「部位 + 前后缀」；技能书先在「技能书配置」页添加。带「已上架」的不能再挂第二行。"
             >
               <div className="max-h-56 overflow-y-auto rounded-lg border border-line">
                 {catalogLoading ? (
@@ -806,6 +811,8 @@ export function MallPricingPage() {
                       <span className="ml-auto flex shrink-0 items-center gap-1">
                         {item.kind === DRUG_CATEGORY ? (
                           <Badge tone="warn">药品</Badge>
+                        ) : item.kind === SKILL_BOOK_CATEGORY ? (
+                          <Badge tone="jade">技能书</Badge>
                         ) : item.kind === FASHION_CATEGORY ? (
                           <Badge tone="gold">时装</Badge>
                         ) : (

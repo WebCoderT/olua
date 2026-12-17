@@ -627,6 +627,7 @@ export const AUDIT_TARGET_LABELS: Record<string, string> = {
   drug: "药品配置",
   moneyItem: "货币物品",
   levelScroll: "升级卷轴",
+  skillBook: "技能书",
   item: "物品配置",
   monster: "怪物配置",
   npc: "NPC 配置",

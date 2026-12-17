@@ -200,6 +200,18 @@ export const CONTEXT_MENU_AVAILABILITY: Record<GOOD_TYPE, Record<ContextMenuActi
     consign: false,
     trade: false,
   },
+  [GOOD_TYPE.SKILL_BOOK]: {
+    use: true,
+    useAll: false,
+    equip: false,
+    unequip: false,
+    sell: true,
+    discard: true,
+    split: false,
+    lock: false,
+    consign: false,
+    trade: false,
+  },
   [GOOD_TYPE.RETURN_STONE]: {
     use: true,
     useAll: true,

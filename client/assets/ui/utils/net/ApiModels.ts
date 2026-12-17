@@ -1182,6 +1182,96 @@ export type LevelScrollUse = {
   revision: number;
 };
 
+export type SkillBookUseResult = {
+  /**
+   * 角色 id
+   */
+  id: string;
+  /**
+   * 所属账号 id
+   */
+  accountId: string;
+  /**
+   * 所属区 id（展示用；服务端按它判归属，客户端不要回传）
+   */
+  zoneId: number;
+  /**
+   * 角色名
+   */
+  name: string;
+  /**
+   * 职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业
+   */
+  occupation: string;
+  /**
+   * 性别：1 男 / 2 女 / 3 全性别
+   */
+  sex: string;
+  /**
+   * 等级
+   */
+  level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
+  /**
+   * 是否当前选中（在线）角色
+   */
+  online: boolean;
+  /**
+   * 修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）
+   */
+  revision: number;
+  /**
+   * 创建时间（毫秒）
+   */
+  createdAt: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）
+   */
+  data: Record<string, unknown>;
+  /**
+   * 使用的技能书 id
+   */
+  itemId: string;
+  /**
+   * 本次学会的技能 id
+   */
+  skillId: string;
+};
+
+export type SkillBookUse = {
+  /**
+   * 背包行
+   */
+  row: number;
+  /**
+   * 背包列
+   */
+  col: number;
+  /**
+   * 修订号（乐观锁，必填）
+   */
+  revision: number;
+};
+
 export type ReturnStoneUseResult = {
   /**
    * 角色 id
@@ -7159,6 +7249,142 @@ export type RemoveLevelScrollResult = {
   removed: number;
 };
 
+export type SkillBook = {
+  /**
+   * 物品 id（背包按它引用）
+   */
+  id: string;
+  /**
+   * 技能书名称
+   */
+  label: string;
+  /**
+   * 描述
+   */
+  description: string;
+  /**
+   * 图标资源路径（resources 相对路径）
+   */
+  icon: string;
+  /**
+   * 使用后教会的技能 id（指向 skills.id）
+   */
+  skillId: string;
+  /**
+   * 使用职业限制（1 战士 / 2 魔法师 / 3 道士 / 4 全职业；4 = 全职业都能用）
+   */
+  occupation: string;
+  /**
+   * 最大叠加数量
+   */
+  maxStack: number;
+  /**
+   * 售卖价（0 = 不可出售）
+   */
+  sellPrice: number;
+  /**
+   * 掉落时强制绑定
+   */
+  bindOnDrop: boolean;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type SkillBookPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的技能书
+   */
+  list: SkillBook[];
+};
+
+export type CreateSkillBook = {
+  /**
+   * 物品 id（小写字母开头、字母数字下划线）
+   */
+  id: string;
+  /**
+   * 技能书名称
+   */
+  label: string;
+  /**
+   * 描述
+   */
+  description?: string;
+  /**
+   * 图标资源路径（resources 相对路径）
+   */
+  icon?: string;
+  /**
+   * 使用后教会的技能 id（指向 skills.id）
+   */
+  skillId: string;
+  /**
+   * 使用职业限制（1 战士 / 2 魔法师 / 3 道士 / 4 全职业；缺省 4 = 全职业）
+   */
+  occupation?: string;
+  /**
+   * 最大叠加数量（缺省 999）
+   */
+  maxStack?: number;
+  /**
+   * 售卖价（缺省 0）
+   */
+  sellPrice?: number;
+  /**
+   * 掉落时强制绑定（缺省 false）
+   */
+  bindOnDrop?: boolean;
+};
+
+export type UpdateSkillBook = {
+  /**
+   * 技能书名称
+   */
+  label: string;
+  /**
+   * 描述
+   */
+  description: string;
+  /**
+   * 图标资源路径
+   */
+  icon: string;
+  /**
+   * 使用后教会的技能 id
+   */
+  skillId: string;
+  /**
+   * 使用职业限制（1 战士 / 2 魔法师 / 3 道士 / 4 全职业）
+   */
+  occupation: string;
+  /**
+   * 最大叠加数量
+   */
+  maxStack: number;
+  /**
+   * 售卖价
+   */
+  sellPrice: number;
+  /**
+   * 掉落时强制绑定
+   */
+  bindOnDrop: boolean;
+};
+
 export type Rebirth = {
   /**
    * 第几转（1 起连续；就是这个配置行的身份）
@@ -8945,7 +9171,7 @@ export type MallCategoryRemove = {
 
 export type MallGoodItem = {
   /**
-   * 商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；时装为其 fashions.id）
+   * 商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；技能书为其 skill_books.id；时装为其 fashions.id）
    */
   id: string;
   /**
@@ -8953,19 +9179,19 @@ export type MallGoodItem = {
    */
   categoryId: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）/ fashion（时装）
+   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）
    */
   kind: string;
   /**
-   * 显示名（装备取变体名，药品取 drugs.label，时装取 fashions.label）
+   * 显示名（装备取变体名，药品取 drugs.label，技能书取 skill_books.label，时装取 fashions.label）
    */
   label: string;
   /**
-   * 图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon，时装取 fashions.icon）
+   * 图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon，技能书取 skill_books.icon，时装取 fashions.icon）
    */
   icon: string;
   /**
-   * 部位（EQUIPMENT_TYPE 的枚举值；药品为空串）
+   * 部位（EQUIPMENT_TYPE 的枚举值；药品 / 技能书 / 时装为空串）
    */
   slot: string;
   /**
@@ -9031,11 +9257,11 @@ export type MallGoodPage = {
 
 export type MallCatalogItem = {
   /**
-   * 物品 id（装备变体 id / 药品 id / 时装 id）
+   * 物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id）
    */
   id: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）/ fashion（时装）
+   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）
    */
   kind: string;
   /**
@@ -10177,6 +10403,10 @@ export type GameConfigSnapshot = {
    * 升级卷轴（#787：使用后硬性 +1 级，带等级区间 minLevel ~ maxLevel）。区间与 +1 的判定读服务端表，客户端只用区间做本地预检与陈列
    */
   levelScrolls: LevelScroll[];
+  /**
+   * 技能书（#2164：背包物品 id → 教会的技能 id）。新号只认基础攻击，其他技能要用对应的书学会；学会哪个技能由服务端使用接口权威判定，客户端只用这段做陈列与「用哪一格」
+   */
+  skillBooks: SkillBook[];
   /**
    * 回城石（#1780：使用后回到某一张安全地图的复活点）。一颗石头 = 一张目标图；目标图与使用结算读服务端表，客户端只负责陈列与「用哪一格」
    */
@@ -14103,6 +14333,33 @@ export type LevelScrollQuery = {
   order?: "asc" | "desc";
 };
 
+export type SkillBookQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配 id / 名称 / 描述 / 教会技能 id
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+  /**
+   * 使用职业限制（1 战士 / 2 魔法师 / 3 道士 / 4 全职业）
+   */
+  occupation?: string;
+};
+
 export type MonsterCardQuery = {
   /**
    * 页码，从 1 开始
@@ -14372,7 +14629,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "effect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */
@@ -14885,7 +15142,7 @@ export type SkillQuery = {
    */
   size?: number;
   /**
-   * 关键字：模糊匹配 id 与技能名
+   * 关键字：模糊匹配 id、技能名、动作、描述
    */
   keyword?: string;
   /**
@@ -14900,6 +15157,46 @@ export type SkillQuery = {
    * 归属筛选：role / monster（不传 = 两边都要）
    */
   owner?: "role" | "monster";
+  /**
+   * 分类筛选：0 / 1 / 2 / 3
+   */
+  category?: "0" | "1" | "2" | "3";
+  /**
+   * 职业筛选：1 / 2 / 3 / 4
+   */
+  occupation?: "1" | "2" | "3" | "4";
+  /**
+   * 释放行为筛选：attack / status / dash
+   */
+  behavior?: "attack" | "status" | "dash";
+  /**
+   * 目标类型筛选：0 / 1 / 2 / 3
+   */
+  targetType?: "0" | "1" | "2" | "3";
+  /**
+   * 是否可自动释放：0 否 / 1 是（不传 = 不限）
+   */
+  canAuto?: "0" | "1";
+  /**
+   * 是否基础攻击：0 否 / 1 是（不传 = 不限）
+   */
+  basic?: "0" | "1";
+  /**
+   * 是否挂载状态：0 否 / 1 是（不传 = 不限）
+   */
+  hasStatus?: "0" | "1";
+  /**
+   * 是否配置任一特效：0 否 / 1 是（不传 = 不限）
+   */
+  hasEffect?: "0" | "1";
+  /**
+   * 最低学习等级（含）
+   */
+  minLevelReq?: number;
+  /**
+   * 最高学习等级（含）
+   */
+  maxLevelReq?: number;
 };
 
 export type StatusQuery = {
@@ -15001,7 +15298,7 @@ export type MallCatalogQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ fashion（时装）；留空 = 全部
+   * 物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部
    */
   category?: string;
   /**
@@ -15040,7 +15337,7 @@ export type MallGoodQuery = {
    */
   slot?: string;
   /**
-   * 按品类筛：equipment（装备）/ drug（药品）/ fashion（时装）
+   * 按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）
    */
   kind?: string;
   /**

@@ -19,6 +19,7 @@ import {
   applyCombatWeights,
   applyDrugRows,
   applyLevelScrollRows,
+  applySkillBookRows,
   applyReturnStoneRows,
   applyRedPacketRows,
   applyMoneyItemRows,
@@ -270,6 +271,8 @@ export function applyContentSnapshot(snapshot: GameConfigSnapshot): void {
   // #787：升级卷轴（硬性 +1 级，带等级区间）—— 同样必须在 rebuildItemIndex 之前落库，
   // 否则背包格里解析不出名字与图标（能存 id、却点不动）
   applyLevelScrollRows(snapshot.levelScrolls);
+  // #2164：技能书 —— 同样必须在 rebuildItemIndex 之前落库，否则背包里只显示裸 id
+  applySkillBookRows(snapshot.skillBooks);
   // #1780：回城石（回某一张安全地图的复活点）—— 同样必须在 rebuildItemIndex 之前落库，
   // 否则背包格里解析不出名字与图标（能存 id、却点不动）
   applyReturnStoneRows(snapshot.returnStones);

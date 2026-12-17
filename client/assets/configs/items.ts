@@ -1,5 +1,5 @@
 import { BagCell, BagCellPos, BagOrigin, DrugEffect, Equipment, EQUIPMENT_TYPE, GOOD_TYPE, Goods, isEquipment, MoneyCurrency, WornItem } from "../types/good";
-import { drugs, fashionData, levelScrolls, moneyItems, redPackets, returnStones } from "./game-config";
+import { drugs, fashionData, levelScrolls, skillBooks, moneyItems, redPackets, returnStones } from "./game-config";
 import { equipmentCombatValue, equipmentSlotOrder, getAllEquipmentVariants, getMallGoods, getRecyclePrice } from "./equipments";
 import { materials } from "./game-config";
 import { bagCol, bagRow } from "./role";
@@ -53,6 +53,8 @@ export function rebuildItemIndex(): void {
   // #787：升级卷轴（硬性 +1 级，带等级区间）—— 也是「可使用的消耗品」，
   // 走的是等级链路（useLevelScroll），不是血蓝也不是账本
   registerItems(levelScrolls, "level_scroll");
+  // #2164：技能书（使用后学会技能）—— 同样是「可使用的消耗品」
+  registerItems(skillBooks, "skill_book");
   // #1780：回城石（回某一张安全地图的复活点）—— 也是「可使用的消耗品」，
   // 走的是换图链路（useReturnStone），不是血蓝 / 账本 / 等级
   registerItems(returnStones, "return_stone");
@@ -92,6 +94,13 @@ export function getSellableGoods(): Goods[] {
       return left < right ? -1 : left > right ? 1 : 0;
     })
     .forEach((drug) => result.push(drug));
+  // 技能书（#2164 / 商城上架）：本体在 skill_books 快照里、已注册进物品总表，可以直接陈列；
+  // 买进背包后走技能书自己的使用链路（服务端按书的职业限制裁决，这里只管展示）。
+  // 放在药品之后、时装之前：sortFashionGoodsByPrice 从第一个时装起按价格重排，别把书卷进去。
+  skillBooks
+    .slice()
+    .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
+    .forEach((book) => result.push(book));
   fashionData
     .slice()
     .sort((a, b) => {
@@ -183,6 +192,7 @@ const bagTidyTypeOrderData: GOOD_TYPE[] = [
   GOOD_TYPE.DRUG,
   GOOD_TYPE.MONEY,
   GOOD_TYPE.SCROLL,
+  GOOD_TYPE.SKILL_BOOK,
   GOOD_TYPE.MATERIAL,
   GOOD_TYPE.OTHER,
 ];

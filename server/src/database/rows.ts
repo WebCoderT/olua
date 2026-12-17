@@ -1303,6 +1303,23 @@ export interface LevelScrollRow {
   bind_on_drop: number;
 }
 
+/** 技能书一行（`skill_books` 表；#2164）：背包物品 id → 教会的技能 id */
+export interface SkillBookRow {
+  /** 背包物品 id */
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+  /** 使用后教会玩家哪个技能（指向 `skills.id`） */
+  skill_id: string;
+  /** 使用职业限制：与角色 occupation 同码（1/2/3），`4` = 全职业都能用 */
+  occupation: string;
+  max_stack: number;
+  sell_price: number;
+  updated_at: number;
+  bind_on_drop: number;
+}
+
 /**
  * 转生配置（#1781 / #2073）：第 N 转要多少**累计等级**
  *

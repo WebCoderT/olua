@@ -16,6 +16,7 @@ import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-u
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
 import { BagUseBatchDto, BagUseBatchResultDto } from "./dto/bag-use-batch.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "./dto/skill-upgrade.dto";
+import { SkillBookUseDto, SkillBookUseResultDto } from "./dto/skill-book-use.dto";
 import { RebirthRequestDto, RebirthResultDto } from "./dto/rebirth.dto";
 import { GrowthUpgradeDto } from "./dto/growth-upgrade.dto";
 import { GrowthWearDto } from "./dto/growth-wear.dto";
@@ -314,6 +315,27 @@ export class RolesController {
     @Body() dto: LevelScrollUseDto,
   ): LevelScrollUseResultDto {
     return this.rolesService.useLevelScroll(user.id, id, dto);
+  }
+
+  @Post(":id/skill-book-use")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.skillBookUse",
+    summary: "使用技能书（学会对应技能，1 级）",
+    description:
+      "**新角色只有基础攻击**，其他技能要先学会才能升级。技能书教会哪个技能由服务端 `skill_books` 表决定，" +
+      "客户端只报「用哪一格」；改包也改不了学到的技能。\n\n" +
+      "已经学会 / 格子不是技能书 / 书指向不存在的技能 → 拒且**不扣书**（20038 / 20037）。" +
+      "成功后 `data.skills[skillId] = 1`、扣一格、revision 原子 +1。学会之后才允许走 `skill-upgrade`。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(SkillBookUseResultDto, { description: "使用后的角色（含本次学会的技能 id）" })
+  skillBookUse(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: SkillBookUseDto,
+  ): SkillBookUseResultDto {
+    return this.rolesService.useSkillBook(user.id, id, dto);
   }
 
   @Post(":id/return-stone-use")

@@ -244,6 +244,17 @@ export interface LevelScrollSource {
   bind_on_drop?: number;
 }
 
+/** 技能书（#2164）：背包识别 / 显示名 / 堆叠 / 回收价；教会谁不进缓存，使用时直读库 */
+export interface SkillBookSource {
+  id: string;
+  label: string;
+  description: string;
+  skill_id: string;
+  max_stack: number;
+  sell_price: number;
+  bind_on_drop?: number;
+}
+
 /**
  * 回城石（#1780）：显示名 / 回收价 / 堆叠 / 「这个 id 认不认得」
  *
@@ -324,6 +335,8 @@ let drugRows: Map<string, Record<string, unknown>> | null = null;
 let moneyRows: Map<string, Record<string, unknown>> | null = null;
 /** 升级卷轴（#787）：同上；区间也留一份给「道具详情」这类查询用 */
 let levelScrollRows: Map<string, Record<string, unknown>> | null = null;
+/** 技能书（#2164）：背包认得出 / 显示名 / 堆叠；教会谁不缓存（使用路径现读 `skill_books` 表） */
+let skillBookRows: Map<string, Record<string, unknown>> | null = null;
 /** 回城石（#1780）：同上；目标图不缓存（使用路径现读 `return_stones` 表） */
 let returnStoneRows: Map<string, Record<string, unknown>> | null = null;
 /** 红包（#1798）：同上；额度换算不缓存（使用路径按当下兑换比例现算） */
@@ -621,6 +634,25 @@ export function applyLevelScrollOverrides(rows: LevelScrollSource[]): void {
   levelScrollRows = map;
 }
 
+/** 装进技能书（#2164）：显示名 / 堆叠 / 回收价 / 「这个 id 认不认得」；教会谁现读库 */
+export function applySkillBookOverrides(rows: SkillBookSource[]): void {
+  if (!rows.length) {
+    skillBookRows = null;
+    return;
+  }
+  const map = new Map<string, Record<string, unknown>>();
+  for (const row of rows) {
+    map.set(row.id, {
+      label: row.label,
+      description: row.description,
+      maxStack: numberOr(row.max_stack),
+      sellPrice: numberOr(row.sell_price),
+      bindOnDrop: numberOr(row.bind_on_drop) === 1,
+    });
+  }
+  skillBookRows = map;
+}
+
 /**
  * 装进回城石（#1780）：显示名 / 回收价 / 堆叠上限 / 「这个 id 认不认得」
  *
@@ -892,6 +924,21 @@ export function playerSkillIds(): string[] {
   return ids.sort();
 }
 
+/**
+ * 新角色默认会的技能：只给基础攻击（#2164）
+ *
+ * 其他技能必须由技能书学会（`skill_books` → `role.skillBookUse`），
+ * 学会后才进 `data.skills`、才允许 `skill-upgrade`。
+ */
+export function basicAttackSkillIds(): string[] {
+  if (!skillRows) return [];
+  const ids: string[] = [];
+  for (const [id, row] of skillRows) {
+    if (row.owner === "role" && row.isBasicAttack === 1) ids.push(id);
+  }
+  return ids.sort();
+}
+
 /** 某个技能的当前配置；没配返回 null（结算会报缺配置，而不是按 0 冷却放技能） */
 export function skillOf(id: string): Record<string, unknown> | null {
   return skillRows?.get(id) ?? null;
@@ -919,6 +966,11 @@ export function moneyItemOf(id: string): Record<string, unknown> | null {
 /** 某个升级卷轴的当前配置（含 minLevel / maxLevel）；不是卷轴返回 null */
 export function levelScrollOf(id: string): Record<string, unknown> | null {
   return levelScrollRows?.get(id) ?? null;
+}
+
+/** 某本技能书的当前配置；不是技能书返回 null */
+export function skillBookOf(id: string): Record<string, unknown> | null {
+  return skillBookRows?.get(id) ?? null;
 }
 
 /** 某颗回城石的当前配置（不含目标图 —— 那个由使用路径现读库）；不是回城石返回 null */
@@ -949,6 +1001,8 @@ export function itemTypeOf(id: string): string | null {
   if (moneyRows?.has(id)) return "money";
   // 升级卷轴（#787）：`scroll` 同上 —— 两端同名，客户端靠它分到「使用」分支
   if (levelScrollRows?.has(id)) return "scroll";
+  // 技能书（#2164）：与客户端 GOOD_TYPE.SKILL_BOOK 同名 —— 背包靠它分到「使用」分支
+  if (skillBookRows?.has(id)) return "skill_book";
   // 回城石（#1780）：`return_stone` 与客户端 GOOD_TYPE.RETURN_STONE 同名 —— 背包靠它分到「使用」分支
   if (returnStoneRows?.has(id)) return "return_stone";
   // 红包（#1798）：`red_packet` 与客户端 GOOD_TYPE.RED_PACKET 同名 —— 背包靠它分到「使用」分支
@@ -974,6 +1028,8 @@ export function itemLabelOf(id: string): string | null {
   if (typeof money === "string") return money;
   const scroll = levelScrollRows?.get(id)?.label;
   if (typeof scroll === "string") return scroll;
+  const book = skillBookRows?.get(id)?.label;
+  if (typeof book === "string") return book;
   const stone = returnStoneRows?.get(id)?.label;
   if (typeof stone === "string") return stone;
   const packet = redPacketRows?.get(id)?.label;
@@ -1000,6 +1056,8 @@ export function bindOnDropOf(id: string): boolean {
   if (money !== undefined) return money === true;
   const scroll = levelScrollRows?.get(id)?.bindOnDrop;
   if (scroll !== undefined) return scroll === true;
+  const book = skillBookRows?.get(id)?.bindOnDrop;
+  if (book !== undefined) return book === true;
   const stone = returnStoneRows?.get(id)?.bindOnDrop;
   if (stone !== undefined) return stone === true;
   const packet = redPacketRows?.get(id)?.bindOnDrop;
@@ -1027,6 +1085,8 @@ export function sellPriceOf(id: string): number | null {
   // 升级卷轴（#787）：出厂 0 = 不可回收（点一下就升一级的东西，别让它变成印钞机）
   const scroll = levelScrollRows?.get(id)?.sellPrice;
   if (scroll !== undefined) return numberOr(scroll);
+  const book = skillBookRows?.get(id)?.sellPrice;
+  if (book !== undefined) return numberOr(book);
   // 回城石（#1780）：出厂 0 = 不可回收（回城石是逃命道具，别让它变成印钞机）
   const stone = returnStoneRows?.get(id)?.sellPrice;
   if (stone !== undefined) return numberOr(stone);
@@ -1059,6 +1119,7 @@ export function resolveMaxStack(id: string): number {
   const row = (drugOf(id) ??
     moneyItemOf(id) ??
     levelScrollOf(id) ??
+    skillBookOf(id) ??
     returnStoneOf(id) ??
     redPacketOf(id) ??
     itemBaseOf(id)) as Record<string, unknown> | null;

@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { BizCode } from "../../common/constants/biz-code";
+import { OCCUPATION_LABELS } from "../../common/constants/game-enums";
 import { NO_STATUS_RATIOS } from "../../common/constants/status-level-ratio";
 import { cooldownLevelCountOf } from "../../common/constants/skill-cooldown";
 import { mpCostLevelCountOf } from "../../common/constants/skill-mp-cost";
@@ -38,6 +39,7 @@ import { DrugRepository } from "../../database/repositories/drug.repository";
 import { MoneyItemRepository } from "../../database/repositories/money-item.repository";
 import { MapType } from "../../common/constants/map-config";
 import { LevelScrollRepository } from "../../database/repositories/level-scroll.repository";
+import { SkillBookRepository } from "../../database/repositories/skill-book.repository";
 import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
 import { RedPacketRepository } from "../../database/repositories/red-packet.repository";
 import { LotteryRepository } from "../../database/repositories/lottery.repository";
@@ -73,6 +75,7 @@ import {
   BagUseBatchResultDto,
 } from "./dto/bag-use-batch.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "./dto/skill-upgrade.dto";
+import { SkillBookUseDto, SkillBookUseResultDto } from "./dto/skill-book-use.dto";
 import { RebirthRequestDto, RebirthResultDto } from "./dto/rebirth.dto";
 import { GrowthUpgradeDto, GrowthKind } from "./dto/growth-upgrade.dto";
 import { GrowthWearDto } from "./dto/growth-wear.dto";
@@ -217,6 +220,8 @@ export class RolesService {
     private readonly moneyItems: MoneyItemRepository,
     /** 升级卷轴（#787）：使用结算读库里的等级区间 —— 运营改完立刻生效 */
     private readonly levelScrolls: LevelScrollRepository,
+    /** 技能书（#2164）：使用后教会哪个技能读库 —— 运营改书立刻生效 */
+    private readonly skillBooks: SkillBookRepository,
     /** 回城石（#1780）：目标图读库 —— 运营把石头改指别的城，下一次使用就按新目标走 */
     private readonly returnStones: ReturnStoneRepository,
     /** 红包（#1798）：额度读库 —— 运营改完立刻生效 */
@@ -815,7 +820,7 @@ export class RolesService {
    * 商城购买（玩家侧 #304）：扣费与入包都在服务端
    *
    * 价格与商城定价管理端**同源**（mall_prices 特殊价优先，未定价走 mall_settings 统一价）——
-   * 后台改价立即对购买生效。商品只卖装备变体（MallPricingService 目录即生成物装备全量），
+   * 后台改价立即对购买生效。商品由 MallPricingService 目录决定（装备 / 药品 / 技能书 / 时装），
    * 非装备 id 一律 404（没有「玩家能买到别的东西」的口子）。
    *
    * 入包：存档 `data.bag` 是客户端按配置重塑的**固定尺寸网格**（Array<Array<{id,count}|null>>，
@@ -906,7 +911,8 @@ export class RolesService {
       } else {
         // #840：购买与拾取/发奖共用同一个入包算子（placeGoodsIntoBag）—— 之前这里是
         // putGoodIntoBag（只查 drugs、查不到按 1、不经过绑定判定），两套实现已经漂了。
-        // 商品是装备变体或药品（MallPricingService 目录），itemType 认不出按脏行拒绝；
+        // 商品是装备变体 / 药品 / 技能书（MallPricingService 目录），itemType 认不出按脏行拒绝；
+        // 技能书的职业限制只在使用时判（书不绑定，可以买给对应职业的小号），这里只管入包；
         // 装备一格一件（#837 口径），入包语义与拾取完全一致
         const itemType = itemTypeOf(dto.goodId);
         if (!itemType) {
@@ -1655,6 +1661,68 @@ export class RolesService {
     );
     this.strokeOnlineVitals(result, roleId);
     return result;
+  }
+
+  /**
+   * 技能书使用（#2164）：扣一格 + 把教会技能写进 `data.skills`
+   *
+   * 服务端权威：`skill_books` 表决定这本书教什么技能，客户端只报「用哪一格」。
+   * 已学会时**不扣书**地拒掉 —— 扣了只会让玩家手里少一本没用的书；
+   * 配置里技能不存在 / 指向基础攻击也拒用（那种书学不到东西）；
+   * 书的 occupation 限定职业时，非该职业的角色同样不扣书地拒用（4 = 全职业）。
+   * 成功后只写 `data.skills` 与格子数量，revision 原子 +1；不重算属性、不动技能点。
+   */
+  useSkillBook(accountId: string, roleId: string, dto: SkillBookUseDto): SkillBookUseResultDto {
+    const { account, existing, data } = this.beginUseWrite(accountId, roleId, dto.revision);
+    const cell = this.readBagCell(
+      data,
+      dto.row,
+      dto.col,
+      BizCode.SKILL_BOOK_USE_TARGET_INVALID,
+      "该格子为空，没有可使用的技能书",
+    );
+    const book = this.skillBooks.findByKey(cell.id);
+    const skillId = String(book?.skill_id ?? "");
+    const skill = skillId ? skillOf(skillId) : null;
+    if (!book || !skill || skill.isBasicAttack === true) {
+      throw BizException.conflict(BizCode.SKILL_BOOK_USE_TARGET_INVALID, "该格子不是可使用的技能书");
+    }
+    // 职业限制（#2164）：4 = 全职业；其余必须与角色职业同码。职业不符**不扣书** ——
+    // 这本书可以给对应职业的小号用，别让玩家白白损失一份道具。
+    const bookOccupation = String(book.occupation ?? "4");
+    if (bookOccupation !== "4" && bookOccupation !== existing.occupation) {
+      const label = OCCUPATION_LABELS[bookOccupation] ?? `职业 ${bookOccupation}`;
+      throw BizException.conflict(
+        BizCode.SKILL_BOOK_OCCUPATION_MISMATCH,
+        `这本书仅限${label}使用，当前角色用不了`,
+      );
+    }
+    const levels = skillLevelsOf(data.skills);
+    if (levels[skillId] !== undefined) {
+      throw BizException.conflict(BizCode.SKILL_ALREADY_LEARNED, `已经学会「${skill.label ?? skillId}」了，不用再用这本书`);
+    }
+    levels[skillId] = 1;
+    data.skills = levels;
+    this.writeBagCount(data, dto.row, dto.col, Math.max(1, cell.count) - 1);
+
+    const row: RoleRow = {
+      ...existing,
+      data: JSON.stringify(data),
+      revision: existing.revision + 1,
+      updated_at: Date.now(),
+    };
+    this.persistOrConflict(row, existing.revision, "使用技能书");
+    this.eventLogs.record({
+      type: EVENT_TYPE.CONSUME,
+      accountId,
+      roleId,
+      roleName: existing.name,
+      mapId: this.mapAtOf(data),
+      target: book.id,
+      amount: 1,
+      detail: { reason: "skillBook", skillId },
+    });
+    return SkillBookUseResultDto.fromRow(row, account.online_role_id, book.id, skillId);
   }
 
   /**

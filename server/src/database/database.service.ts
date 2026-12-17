@@ -1156,6 +1156,23 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         bind_on_drop INTEGER NOT NULL DEFAULT 0
       );
 
+      -- 技能书（#2164）：一行 = 一本书。id 是背包里的物品 id，skill_id 指向它教会玩家哪个技能。
+      -- 空表是合法状态：新角色只认基础攻击，其他技能要靠运营在这里配书、发给玩家后使用学习。
+      CREATE TABLE IF NOT EXISTS skill_books (
+        id          TEXT    PRIMARY KEY,
+        label       TEXT    NOT NULL DEFAULT '',
+        description TEXT    NOT NULL DEFAULT '',
+        icon        TEXT    NOT NULL DEFAULT '',
+        skill_id    TEXT    NOT NULL DEFAULT '',
+        max_stack   INTEGER NOT NULL DEFAULT 999,
+        sell_price  INTEGER NOT NULL DEFAULT 0,
+        updated_at  INTEGER NOT NULL DEFAULT 0,
+        bind_on_drop INTEGER NOT NULL DEFAULT 0,
+        -- 使用职业限制：与角色 occupation 同码（1/2/3），4 = 全职业。
+        -- 写在表尾：存量库是 ensureColumn 追加的（也是表尾），两边列序一致
+        occupation  TEXT    NOT NULL DEFAULT '4'
+      );
+
       -- 转生配置（#1781 / #2073）：一行 = 一转。times 必须从 1 起连续，
       -- 「第 2 转不存在」时下一转为 null = 转不了了（不跳号）。
       -- level_need 是**累计等级**门槛（第 N 转 = 60 × N）；#2073 起没有 attr_rate 倍率列。
@@ -2053,6 +2070,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 回落「权重降序」，老池子的展示顺序与改动前逐行一致；运营保存一次清单后顺序才由配置接管
     this.ensureColumn("lottery_items", "sort_order", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("lottery_items", "is_grand", "INTEGER NOT NULL DEFAULT 0");
+    // 技能书使用职业限制（#2164）：存量行补 '4' —— 老书保持「全职业都能用」的旧行为
+    this.ensureColumn("skill_books", "occupation", "TEXT NOT NULL DEFAULT '4'");
     // 上次作业区（#960）：管理端不绑区，但下拉框要记住上次的选择。存量管理员留 NULL，
     // 登录页会回退到第一个可选区（不写死 1：一区可能已经被合并了）
     this.ensureColumn("admins", "last_zone_id", "INTEGER");

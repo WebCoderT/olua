@@ -37,6 +37,7 @@ import { DrugUseDto, DrugUseResultDto } from "../modules/roles/dto/drug-use.dto"
 import { MoneyUseDto, MoneyUseResultDto } from "../modules/roles/dto/money-use.dto";
 import { CreateMoneyItemDto, MoneyItemDto, MoneyItemPageDto, MoneyItemQueryDto, RemoveMoneyItemResultDto, UpdateMoneyItemDto } from "../modules/game-config/dto/money-item.dto";
 import { CreateLevelScrollDto, LevelScrollDto, LevelScrollPageDto, LevelScrollQueryDto, RemoveLevelScrollResultDto, UpdateLevelScrollDto } from "../modules/game-config/dto/level-scroll.dto";
+import { CreateSkillBookDto, SkillBookDto, SkillBookPageDto, SkillBookQueryDto, UpdateSkillBookDto } from "../modules/game-config/dto/skill-book.dto";
 import { CreateRebirthDto, RebirthDto, RebirthPageDto, RebirthQueryDto, RemoveRebirthResultDto, UpdateRebirthDto } from "../modules/game-config/dto/rebirth.dto";
 import {
   MonsterCardDto, MonsterCardPageDto, MonsterCardQueryDto, CreateMonsterCardDto, UpdateMonsterCardDto,
@@ -58,6 +59,7 @@ import { CreateWorldMapEdgeDto, RemoveWorldMapEdgeResultDto, RemoveWorldMapNodeR
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "../modules/roles/dto/level-scroll-use.dto";
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "../modules/roles/dto/return-stone-use.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "../modules/roles/dto/skill-upgrade.dto";
+import { SkillBookUseDto, SkillBookUseResultDto } from "../modules/roles/dto/skill-book-use.dto";
 import { ReviveResultDto } from "../modules/roles/dto/revive.dto";
 import { FashionBuyResultDto, FashionWearResultDto } from "../modules/roles/dto/fashion.dto";
 import { BagOpCellDto, BagOpDto, BagOpResultDto } from "../modules/roles/dto/bag-op.dto";
@@ -341,6 +343,12 @@ export const SWAGGER_MODELS = [
   CreateLevelScrollDto,
   UpdateLevelScrollDto,
   RemoveLevelScrollResultDto,
+  // 技能书（#2164）：运营自建，使用后学会对应技能
+  SkillBookDto,
+  SkillBookPageDto,
+  SkillBookQueryDto,
+  CreateSkillBookDto,
+  UpdateSkillBookDto,
   // 怪物卡片（#2147）：卡片定义 + 每星合成规则（材料清单 / 属性包）
   MonsterCardDto,
   MonsterCardPageDto,
@@ -440,6 +448,9 @@ export const SWAGGER_MODELS = [
   // 技能升级（#828；技能点 = 每级 +1，花费 = 当前等级）
   SkillUpgradeDto,
   SkillUpgradeResultDto,
+  // 技能书使用（#2164；学会后洞察技能才可升级）
+  SkillBookUseDto,
+  SkillBookUseResultDto,
   // 区服（#295 阶段二）
   ZoneDto,
   AdminZoneDto,

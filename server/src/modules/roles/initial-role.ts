@@ -1,4 +1,4 @@
-import { playerSkillIds } from "../../common/runtime-config-cache";
+import { basicAttackSkillIds } from "../../common/runtime-config-cache";
 import { createWarehouseGrid } from "./role-inventory";
 import { ROLE_DATA_VERSION } from "./role-migration";
 
@@ -10,8 +10,8 @@ import { ROLE_DATA_VERSION } from "./role-migration";
  *
  * - **背包、装备、货币全空，不赠送任何物品** —— 此前客户端 `new Role(...)` 会塞一套
  *   新手装备与初始绑定元宝，整体废除；要给某个号发东西走管理端（`PATCH /admin/roles/:id`）。
- * - **技能保持「全部解锁 1 级」**：技能等级是玩法数据不是物品，全 0 会让新角色无法战斗。
- *   玩家技能 = `skills` 表里 `owner = role` 的行（怪物技能不发给玩家）。
+ * - **技能只给基础攻击**：其他技能都是「未学习」，必须靠技能书学会后才能升级（#2164）。
+ *   基础攻击 = `skills` 表里 `owner = role && is_basic_attack = 1` 的行；怪物技能不发给玩家。
  * - **技能点给 1 点**（#828）：同样不是物品 —— 1 级时手上正好有「把某一个技能升到 2 级」
  *   的钱，开局就能看见技能面板里的升级按钮是活的；之后每升 1 级角色再 +1 点
  *   （`RolesService.settleLevelUp`）。给 0 的话新手第一眼看到的永远是「点数不足」。
@@ -33,10 +33,10 @@ export const ROLE_INITIAL_SKILL_POINTS = 1;
  */
 export const ROLE_INITIAL_ATTR_POINTS = 1;
 
-/** 初始技能等级表：`skills` 表里 owner=role 的技能全部 1 级（怪物技能不发给玩家） */
+/** 初始技能等级表：只有基础攻击是 1 级，其他技能要等技能书学会 */
 function buildInitialSkills(): Record<string, number> {
   const skills: Record<string, number> = {};
-  for (const id of playerSkillIds()) skills[id] = 1;
+  for (const id of basicAttackSkillIds()) skills[id] = 1;
   return skills;
 }
 

@@ -37,17 +37,20 @@ export const MALL_STOCK_UNLIMITED = -1;
 export const MALL_STOCK_MAX = 100_000_000;
 
 /**
- * 商城可上架的品类（#763 / #2088）
+ * 商城可上架的品类（#763 / #2088 / #2164）
  *
- * 商品是**关联数据**，所以「能卖什么」由目录决定而不是运营手输：三类 ——
- * 装备变体（`equipment_variants`，每件基础件 15 行）、药品（`drugs`，11 行）与时装
+ * 商品是**关联数据**，所以「能卖什么」由目录决定而不是运营手输：四类 ——
+ * 装备变体（`equipment_variants`，每件基础件 15 行）、药品（`drugs`，11 行）、技能书
+ * （`skill_books`，买进背包、用书学会对应技能；职业限制由书自己配）与时装
  * （`fashions`，外观-only，买进 `fashionsOwned` 而非背包；#2088）。
  * 材料（`items`）暂不上架：它们没有可用的图标/等级口径，卖了玩家也不知道是干什么的。
  */
-export const MALL_GOOD_KINDS = ["equipment", "drug", "fashion"] as const;
+export const MALL_GOOD_KINDS = ["equipment", "drug", "skill_book", "fashion"] as const;
 
 /** 上架弹窗「分类」下拉里表示药品的那一项（其余取值 = 装备部位 key） */
 export const MALL_CATEGORY_DRUG = "drug";
+/** 上架弹窗「分类」下拉里表示技能书的那一项（#2164；与 GOOD_TYPE.SKILL_BOOK 同名） */
+export const MALL_CATEGORY_SKILL_BOOK = "skill_book";
 /** 上架弹窗「分类」下拉里表示时装的那一项（时装不是装备部位，单列一档；#2088） */
 export const MALL_CATEGORY_FASHION = "fashion";
 
@@ -127,22 +130,22 @@ export class MallCategoryRemoveDto {
  * 一处改动全场跟着变，管理端按序号查表显示。药品没有部位与前后缀（`slot` 空、两位 0）。
  */
 export class MallGoodItemDto {
-  @ApiProperty({ description: "商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；时装为其 fashions.id）" })
+  @ApiProperty({ description: "商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；技能书为其 skill_books.id；时装为其 fashions.id）" })
   id: string;
 
   @ApiProperty({ description: "所属分类 id" })
   categoryId: string;
 
-  @ApiProperty({ description: "品类：equipment（装备）/ drug（药品）/ fashion（时装）" })
+  @ApiProperty({ description: "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）" })
   kind: string;
 
-  @ApiProperty({ description: "显示名（装备取变体名，药品取 drugs.label，时装取 fashions.label）" })
+  @ApiProperty({ description: "显示名（装备取变体名，药品取 drugs.label，技能书取 skill_books.label，时装取 fashions.label）" })
   label: string;
 
-  @ApiProperty({ description: "图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon，时装取 fashions.icon）" })
+  @ApiProperty({ description: "图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon，技能书取 skill_books.icon，时装取 fashions.icon）" })
   icon: string;
 
-  @ApiProperty({ description: "部位（EQUIPMENT_TYPE 的枚举值；药品为空串）" })
+  @ApiProperty({ description: "部位（EQUIPMENT_TYPE 的枚举值；药品 / 技能书 / 时装为空串）" })
   slot: string;
 
   @ApiProperty({ description: "装备的等级需求（装备数据，只读展示）" })
@@ -193,7 +196,7 @@ export class MallGoodQueryDto extends PageQueryDto {
   @IsIn(EQUIPMENT_SLOT_KEYS, { message: "部位取值不合法" })
   slot?: string;
 
-  @ApiPropertyOptional({ description: "按品类筛：equipment（装备）/ drug（药品）/ fashion（时装）" })
+  @ApiPropertyOptional({ description: "按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）" })
   @IsOptional()
   @IsString({ message: "品类必须是字符串" })
   @IsIn(MALL_GOOD_KINDS, { message: "品类取值不合法" })
@@ -211,16 +214,19 @@ export class MallGoodQueryDto extends PageQueryDto {
  * 上架弹窗的「可上架目录」查询（#763）
  *
  * `category` 是**物品自己的分类**，不是商城的陈列分类：装备填部位 key（weapon / cloth …），
- * 药品填 `drug`，时装填 `fashion`，留空 = 全部。`level` 是精确等级（装备等级需求 / 药品等级），
- * 时装恒 0，留空 = 全部。
+ * 药品填 `drug`，技能书填 `skill_book`，时装填 `fashion`，留空 = 全部。`level` 是精确等级
+ * （装备等级需求 / 药品等级 / 技能书取教会技能的等级需求），时装恒 0，留空 = 全部。
  */
 export class MallCatalogQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
-    description: "物品分类：部位 key（" + EQUIPMENT_SLOT_KEYS.join(" / ") + "）或 drug（药品）/ fashion（时装）；留空 = 全部",
+    description:
+      "物品分类：部位 key（" + EQUIPMENT_SLOT_KEYS.join(" / ") + "）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部",
   })
   @IsOptional()
   @IsString({ message: "分类必须是字符串" })
-  @IsIn([...EQUIPMENT_SLOT_KEYS, MALL_CATEGORY_DRUG, MALL_CATEGORY_FASHION], { message: "分类取值不合法" })
+  @IsIn([...EQUIPMENT_SLOT_KEYS, MALL_CATEGORY_DRUG, MALL_CATEGORY_SKILL_BOOK, MALL_CATEGORY_FASHION], {
+    message: "分类取值不合法",
+  })
   category?: string;
 
   @ApiPropertyOptional({ description: "精确等级（留空 = 全部等级）", minimum: 0 })
@@ -238,10 +244,10 @@ export class MallCatalogQueryDto extends PageQueryDto {
 
 /** 上架弹窗里的一条候选物品（`listed` 已在商城上架的行也照实列出，好让运营知道别再点） */
 export class MallCatalogItemDto {
-  @ApiProperty({ description: "物品 id（装备变体 id / 药品 id / 时装 id）" })
+  @ApiProperty({ description: "物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id）" })
   id: string;
 
-  @ApiProperty({ description: "品类：equipment（装备）/ drug（药品）/ fashion（时装）" })
+  @ApiProperty({ description: "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）" })
   kind: string;
 
   @ApiProperty({ description: "显示名" })

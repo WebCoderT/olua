@@ -111,6 +111,8 @@ const CONFIG_TABLES = Object.freeze([
   // 技能特效库（#1656）：一条记录 = 一套特效 + 类别 + 8 方向偏移。运营调的挂点要跟着 git 走；
   // 技能行按五个槽位引用它，所以它必须排在 skills 前面导出（导入时技能引用才查得到记录）
   "effects",
+  // 技能书（#2164）：运营自建的书 → 技能映射，跟着配置快照走；排在 skills 后也只是导出顺序
+  "skill_books",
   "skills",
   "souls",
   "statuses",

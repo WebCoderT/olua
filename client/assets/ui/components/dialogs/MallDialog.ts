@@ -14,7 +14,7 @@ import { formatGameAmount, getMallCategories, getMallDailyLimit, getMallPrice, g
 import { getEquipmentNameParts } from "../../../configs/equipments";
 import { getSellableGoods, isMallFashion } from "../../../configs/items";
 import { getText } from "../../../configs/texts";
-import { Goods, isEquipment } from "../../../types/good";
+import { Goods, isEquipment, isSkillBook } from "../../../types/good";
 import ToneButton from "../common/ToneButton";
 import type { MallLimit } from "../../utils/net/ApiModels";
 import { judgeLevelOf } from "../../core/level-gate";
@@ -376,16 +376,21 @@ export default class MallDialog extends BaseDialog {
    *
    * · 装备：三段名（前缀 + 本体 + 后缀），名称与品质行都用**前缀色** —— 与详情弹窗、地面掉落名同源，
    *   不在这里另写色表；
-   * · 药品：没有前后缀，名称单段用 `name.plainColor`，类别行写「药品」（`kind.kindColor`）。
-   *   那一行不能空着 —— 空着和「品质配置异常」看起来一样。
+   * · 非装备（药品 / 技能书 / 时装）：没有前后缀，名称单段用 `name.plainColor`，类别行按品类写
+   *   「药品」/「技能书」/「时装」（`kind.kindColor`）。那一行不能空着 —— 空着和「品质配置异常」看起来一样。
    */
   private nameOf(good: Goods): { label: string; color: Color; extra: string; extraColor: Color } {
     if (!isEquipment(good)) {
+      // 技能书与药品都能用（书是消耗品），但类别必须分开写：买书的人得先看清楚这不是药（#2164）
+      const kindKey = isSkillBook(good)
+        ? "mall_good_kind_skill_book"
+        : isMallFashion(good)
+          ? "mall_good_kind_fashion"
+          : "mall_good_kind_drug";
       return {
         label: good.label,
         color: layout.card.name.plainColor,
-        // 时装在商城里包装成 Material 形状复用卡片，类别行按时装显示（#2088），不能写成「药品」
-        extra: getText(isMallFashion(good) ? "mall_good_kind_fashion" : "mall_good_kind_drug"),
+        extra: getText(kindKey),
         extraColor: layout.card.kind.kindColor,
       };
     }

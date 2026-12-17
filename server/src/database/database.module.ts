@@ -21,6 +21,7 @@ import { DrugRepository } from "./repositories/drug.repository";
 import { ItemRepository } from "./repositories/item.repository";
 import { MoneyItemRepository } from "./repositories/money-item.repository";
 import { LevelScrollRepository } from "./repositories/level-scroll.repository";
+import { SkillBookRepository } from "./repositories/skill-book.repository";
 import { RebirthRepository } from "./repositories/rebirth.repository";
 import { MonsterCardRepository } from "./repositories/monster-card.repository";
 import { CardLevelThresholdRepository } from "./repositories/card-level-threshold.repository";
@@ -135,6 +136,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     ItemRepository,
     MoneyItemRepository,
     LevelScrollRepository,
+    SkillBookRepository,
     RebirthRepository,
     MonsterCardRepository,
     MonsterCardStarRepository,
@@ -217,6 +219,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     ItemRepository,
     MoneyItemRepository,
     LevelScrollRepository,
+    SkillBookRepository,
     RebirthRepository,
     MonsterCardRepository,
     MonsterCardStarRepository,

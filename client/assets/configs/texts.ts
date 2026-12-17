@@ -127,6 +127,9 @@ export const uiTexts = {
   red_packet_use_invalid_tip: "该道具暂时用不了",
   /** 该道具暂时用不了（不是升级卷轴 / 服务端卷轴表里没有这一行） */
   level_scroll_use_invalid_tip: "该道具暂时用不了",
+  /** 使用技能书（#2164：{name} 道具名 · {skill} 教会技能 id）；已学会时服务端拒且不退书 */
+  skill_book_use_success_tip: "使用「{name}」：学会技能 {skill}",
+  skill_book_use_invalid_tip: "该道具暂时用不了",
   /** 等级不在这一卷的区间里（{name} 道具名 · {min} 下限 · {max} 上限 · {level} 当前等级） */
   level_scroll_level_out_of_range_tip: "「{name}」只能在 {min} ~ {max} 级使用（当前 {level} 级）",
   /**
@@ -224,6 +227,12 @@ export const uiTexts = {
    * 时装在商城是可上架商品但不进背包（买进 fashionsOwned），类别行同样不能空着。
    */
   mall_good_kind_fashion: "时装",
+  /**
+   * 卡片品质行里表示「技能书」的那三个字（#2164：商城可上架技能书）
+   *
+   * 技能书不是药品也不是时装，类别行不能跟着写「药品」——买了用不了的书要看清楚。
+   */
+  mall_good_kind_skill_book: "技能书",
   /**
    * 商城卡片上的价格（{value} = configs/mall.getMallPrice 的结果）
    *
@@ -838,6 +847,8 @@ export const uiTexts = {
   skill_detail_effect_extra: "{mode} · {layer} · {duration} 秒 · ×{scale} · {offsets}",
   /** 底部：剩余技能点与升级按钮；快照未到 / 后台没这条时的空态 */
   skill_detail_points: "剩余技能点：{points}",
+  /** 未学技能：明确告诉玩家「要先学会才能升级」，别让人盯着灰按钮猜（#2164） */
+  skill_detail_need_book: "未学习：需要对应技能书",
   skill_detail_upgrade: "升级",
   skill_detail_empty: "暂无这条技能的后台配置",
 

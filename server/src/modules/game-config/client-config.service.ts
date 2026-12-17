@@ -16,6 +16,7 @@ import { AudioSettingService } from "../audio-setting/audio-setting.service";
 import { GameConfigSnapshotDto } from "./dto/client-config.dto";
 import { MoneyItemDto } from "./dto/money-item.dto";
 import { LevelScrollDto } from "./dto/level-scroll.dto";
+import { SkillBookDto } from "./dto/skill-book.dto";
 import { ReturnStoneDto } from "./dto/return-stone.dto";
 import { RedPacketDto } from "./dto/red-packet.dto";
 import { RebirthDto } from "./dto/rebirth.dto";
@@ -23,6 +24,7 @@ import { LevelCurveDto } from "./dto/growth.dto";
 import { MonsterPresentationDto } from "./dto/monster.dto";
 import { ConfigVersionService } from "./config-version.service";
 import { CardLevelService } from "./card-level.service";
+import { SkillBookConfigService } from "./skill-book.service";
 
 /** 快照全量拉取的分页参数：service 层调用不经过 ValidationPipe，size 不受 HTTP 边界 100 的限制 */
 const ALL = { page: 1, size: 1_000_000 };
@@ -54,6 +56,7 @@ export class ClientConfigService {
     private readonly monsterPresentations: MonsterPresentationRepository,
     private readonly versions: ConfigVersionService,
     private readonly cardLevels: CardLevelService,
+    private readonly skillBooks: SkillBookConfigService,
   ) {}
 
   /** 当前配置版本（快照 ETag 与 `GET /game-config/version` 都用它） */
@@ -97,6 +100,8 @@ export class ClientConfigService {
       // #787：升级卷轴（硬性 +1 级，带等级区间）。客户端用区间做本地预检，
       // 真正的 +1 与区间判定在服务端（读库，改完不用重打客户端包）
       levelScrolls: this.gameConfig.listLevelScrollRows().map((row) => LevelScrollDto.from(row)),
+      // #2164：技能书。客户端按这段认背包里的书并陈列；学什么由服务端使用接口权威判
+      skillBooks: this.skillBooks.listRows().map((row) => SkillBookDto.from(row)),
       // #1780：回城石（回某一张安全地图的复活点）。客户端按这段陈列与判「用了会去哪」，
       // 目标图 / 扣减 / mapAt 全在服务端（读库，改完不用重打客户端包）
       returnStones: this.gameConfig.listReturnStoneRows().map((row) => ReturnStoneDto.from(row)),

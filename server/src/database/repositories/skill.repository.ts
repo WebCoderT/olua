@@ -10,8 +10,18 @@ export interface SkillListOptions {
   size: number;
   /** 归属筛选：role | monster（不传 = 两边都要） */
   owner?: string;
-  /** 关键字：模糊匹配 id / 名称 */
+  /** 关键字：模糊匹配 id / 名称 / 动作 / 描述 */
   keyword?: string;
+  category?: string;
+  occupation?: string;
+  behavior?: string;
+  targetType?: string;
+  canAuto?: boolean;
+  basicAttack?: boolean;
+  hasStatus?: boolean;
+  hasEffect?: boolean;
+  minLevelReq?: number;
+  maxLevelReq?: number;
   sort?: string;
   order?: string;
 }
@@ -162,8 +172,46 @@ export class SkillRepository {
     if (options.keyword) {
       // LIKE 的通配符要转义（与其他配置表同一手法）
       const like = `%${options.keyword.replace(/[\\%_]/g, "\\$&")}%`;
-      where.push("(id LIKE ? ESCAPE '\\' OR label LIKE ? ESCAPE '\\')");
-      params.push(like, like);
+      where.push("(id LIKE ? ESCAPE '\\' OR label LIKE ? ESCAPE '\\' OR action LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\')");
+      params.push(like, like, like, like);
+    }
+    if (options.category) {
+      where.push("category = ?");
+      params.push(options.category);
+    }
+    if (options.occupation) {
+      where.push("occupation = ?");
+      params.push(options.occupation);
+    }
+    if (options.behavior) {
+      where.push("behavior = ?");
+      params.push(options.behavior);
+    }
+    if (options.targetType) {
+      where.push("target_type = ?");
+      params.push(options.targetType);
+    }
+    if (options.canAuto !== undefined) {
+      where.push("can_auto = ?");
+      params.push(options.canAuto ? 1 : 0);
+    }
+    if (options.basicAttack !== undefined) {
+      where.push("is_basic_attack = ?");
+      params.push(options.basicAttack ? 1 : 0);
+    }
+    if (options.hasStatus !== undefined) {
+      where.push(options.hasStatus ? "(status_id IS NOT NULL AND status_id <> '')" : "(status_id IS NULL OR status_id = '')");
+    }
+    if (options.hasEffect !== undefined) {
+      where.push(options.hasEffect ? "(effect_id > 0 OR target_effect_id > 0)" : "(effect_id <= 0 AND target_effect_id <= 0)");
+    }
+    if (options.minLevelReq !== undefined) {
+      where.push("level_req >= ?");
+      params.push(options.minLevelReq);
+    }
+    if (options.maxLevelReq !== undefined) {
+      where.push("level_req <= ?");
+      params.push(options.maxLevelReq);
     }
     return { clause: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
   }

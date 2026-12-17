@@ -1336,6 +1336,70 @@
         }
       }
     },
+    "/roles/{id}/skill-book-use": {
+      "post": {
+        "description": "**新角色只有基础攻击**，其他技能要先学会才能升级。技能书教会哪个技能由服务端 `skill_books` 表决定，客户端只报「用哪一格」；改包也改不了学到的技能。\n\n已经学会 / 格子不是技能书 / 书指向不存在的技能 → 拒且**不扣书**（20038 / 20037）。成功后 `data.skills[skillId] = 1`、扣一格、revision 原子 +1。学会之后才允许走 `skill-upgrade`。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.skillBookUse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillBookUseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "使用后的角色（含本次学会的技能 id）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SkillBookUseResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "使用技能书（学会对应技能，1 级）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SkillBookUseResultDto"
+        }
+      }
+    },
     "/roles/{id}/return-stone-use": {
       "post": {
         "description": "背包里的一颗回城石换一次回城：目标图是石头上配的**安全地图**（`return_stones.target_map_id`），落点是该图的**复活点**。\n使用成功后服务端把 `mapAt` 写成目标图并扣 1 个 —— 客户端拿回执里的 `mapId / landingX / landingY` 调既有的切图流程（`mapEnter` → `worldJoin`）；因为位置已经是目标图，进图门槛直接放行、不收传送费也不吃传送冷却。\n**不受「战斗中禁止传送」限制**：回城石是逃命道具。\n**不扣数量就拒**的三种情形：目标图不再是安全图、目标图关了「允许被拉人 / 回城」、目标图没设复活点；已经站在目标图上同样拒（20033）且不扣。\n\n失败路径：20032 格子为空 / 不是回城石；20035 目标图不可用（不存在 / 非安全图 / 禁止回城 / 无复活点）；20033 已经在该图；带上 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
@@ -4419,6 +4483,7 @@
                 "equipmentVariant",
                 "growthScalar",
                 "skill",
+                "skillBook",
                 "effect",
                 "status",
                 "zone",
@@ -4734,6 +4799,7 @@
                 "equipmentVariant",
                 "growthScalar",
                 "skill",
+                "skillBook",
                 "effect",
                 "status",
                 "zone",
@@ -8786,7 +8852,7 @@
             "name": "keyword",
             "required": false,
             "in": "query",
-            "description": "关键字：模糊匹配 id 与技能名",
+            "description": "关键字：模糊匹配 id、技能名、动作、描述",
             "schema": {
               "type": "string"
             }
@@ -8826,6 +8892,137 @@
                 "role",
                 "monster"
               ]
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "description": "分类筛选：0 / 1 / 2 / 3",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "2",
+                "3"
+              ]
+            }
+          },
+          {
+            "name": "occupation",
+            "required": false,
+            "in": "query",
+            "description": "职业筛选：1 / 2 / 3 / 4",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "2",
+                "3",
+                "4"
+              ]
+            }
+          },
+          {
+            "name": "behavior",
+            "required": false,
+            "in": "query",
+            "description": "释放行为筛选：attack / status / dash",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "attack",
+                "status",
+                "dash"
+              ]
+            }
+          },
+          {
+            "name": "targetType",
+            "required": false,
+            "in": "query",
+            "description": "目标类型筛选：0 / 1 / 2 / 3",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "2",
+                "3"
+              ]
+            }
+          },
+          {
+            "name": "canAuto",
+            "required": false,
+            "in": "query",
+            "description": "是否可自动释放：0 否 / 1 是（不传 = 不限）",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "basic",
+            "required": false,
+            "in": "query",
+            "description": "是否基础攻击：0 否 / 1 是（不传 = 不限）",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "hasStatus",
+            "required": false,
+            "in": "query",
+            "description": "是否挂载状态：0 否 / 1 是（不传 = 不限）",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "hasEffect",
+            "required": false,
+            "in": "query",
+            "description": "是否配置任一特效：0 否 / 1 是（不传 = 不限）",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "minLevelReq",
+            "required": false,
+            "in": "query",
+            "description": "最低学习等级（含）",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxLevelReq",
+            "required": false,
+            "in": "query",
+            "description": "最高学习等级（含）",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
             }
           }
         ],
@@ -11829,6 +12026,300 @@
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/RemoveLevelScrollResultDto"
         },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/skill-books": {
+      "get": {
+        "description": "`keyword` 模糊匹配 id / 名称 / 描述 / 教会技能 id。\n\n**排序**：`sort` 取 `id` / `label` / `skillId` / `updatedAt`，`order` 取 asc / desc（默认按 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminSkillBook.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配 id / 名称 / 描述 / 教会技能 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "occupation",
+            "required": false,
+            "in": "query",
+            "description": "使用职业限制（1 战士 / 2 魔法师 / 3 道士 / 4 全职业）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SkillBookPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "技能书列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SkillBookPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/SkillBookQueryDto"
+        }
+      },
+      "post": {
+        "description": "手填物品 id（小写字母开头）+ 名称 + 要教会的技能 id。技能 id 必须真实存在且不能是基础攻击，否则 400。\n\nid 已存在或被其它物品表占用 → 409（`50176`）。**不预置任何书**，全由运营添加。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminSkillBook.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSkillBookDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的技能书",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SkillBookDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建技能书",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SkillBookDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/skill-books/{id}": {
+      "patch": {
+        "description": "整份更新一本书的展示信息与教会技能。**id 不可改**（路径参数就是主键）。\n\n改完下次使用按新配置生效；已经学会的技能不会因改书退回未学。目标技能不存在 → 400，书不存在 → 404（`50177`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminSkillBook.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "技能书物品 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSkillBookDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的技能书",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SkillBookDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑技能书",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SkillBookDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "只删配置。背包里已经持有这本书的格子会变成「认不出的道具」（用不了，不吞不崩）；已经通过它学会的技能不会退回。书不存在 → 404（`50177`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminSkillBook.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "技能书物品 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功（data 为 null）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "nullable": true,
+                          "additionalProperties": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除技能书",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": true,
         "x-olua-permissions": [
           "gameConfig:write"
         ]
@@ -15948,7 +16439,7 @@
             "name": "kind",
             "required": false,
             "in": "query",
-            "description": "按品类筛：equipment（装备）/ drug（药品）/ fashion（时装）",
+            "description": "按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）",
             "schema": {
               "type": "string"
             }
@@ -16131,7 +16622,7 @@
             "name": "category",
             "required": false,
             "in": "query",
-            "description": "物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ fashion（时装）；留空 = 全部",
+            "description": "物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部",
             "schema": {
               "type": "string"
             }
@@ -26376,6 +26867,140 @@
           "revision"
         ]
       },
+      "SkillBookUseResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色 id"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "所属账号 id"
+          },
+          "zoneId": {
+            "type": "number",
+            "description": "所属区 id（展示用；服务端按它判归属，客户端不要回传）",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业"
+          },
+          "sex": {
+            "type": "string",
+            "description": "性别：1 男 / 2 女 / 3 全性别"
+          },
+          "level": {
+            "type": "number",
+            "description": "等级"
+          },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
+          "online": {
+            "type": "boolean",
+            "description": "是否当前选中（在线）角色"
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）"
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "创建时间（毫秒）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "data": {
+            "type": "object",
+            "description": "角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）",
+            "additionalProperties": true
+          },
+          "itemId": {
+            "type": "string",
+            "description": "使用的技能书 id"
+          },
+          "skillId": {
+            "type": "string",
+            "description": "本次学会的技能 id"
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "zoneId",
+          "name",
+          "occupation",
+          "sex",
+          "level",
+          "rechargeTotal",
+          "reborn",
+          "totalLevel",
+          "nextRebirth",
+          "online",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "data",
+          "itemId",
+          "skillId"
+        ]
+      },
+      "SkillBookUseDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number",
+            "description": "背包行",
+            "minimum": 0,
+            "maximum": 99,
+            "example": 0
+          },
+          "col": {
+            "type": "number",
+            "description": "背包列",
+            "minimum": 0,
+            "maximum": 99,
+            "example": 0
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（乐观锁，必填）",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "row",
+          "col",
+          "revision"
+        ]
+      },
       "ReturnStoneUseResultDto": {
         "type": "object",
         "properties": {
@@ -35738,6 +36363,194 @@
           "removed"
         ]
       },
+      "SkillBookDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "物品 id（背包按它引用）"
+          },
+          "label": {
+            "type": "string",
+            "description": "技能书名称"
+          },
+          "description": {
+            "type": "string",
+            "description": "描述"
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（resources 相对路径）"
+          },
+          "skillId": {
+            "type": "string",
+            "description": "使用后教会的技能 id（指向 skills.id）"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "使用职业限制（1 战士 / 2 魔法师 / 3 道士 / 4 全职业；4 = 全职业都能用）"
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量"
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（0 = 不可出售）"
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "icon",
+          "skillId",
+          "occupation",
+          "maxStack",
+          "sellPrice",
+          "bindOnDrop",
+          "updatedAt"
+        ]
+      },
+      "SkillBookPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的技能书",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillBookDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "CreateSkillBookDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "物品 id（小写字母开头、字母数字下划线）",
+            "maxLength": 64
+          },
+          "label": {
+            "type": "string",
+            "description": "技能书名称"
+          },
+          "description": {
+            "type": "string",
+            "description": "描述"
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（resources 相对路径）"
+          },
+          "skillId": {
+            "type": "string",
+            "description": "使用后教会的技能 id（指向 skills.id）"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "使用职业限制（1 战士 / 2 魔法师 / 3 道士 / 4 全职业；缺省 4 = 全职业）"
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量（缺省 999）",
+            "minimum": 1
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（缺省 0）",
+            "minimum": 0
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定（缺省 false）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "skillId"
+        ]
+      },
+      "UpdateSkillBookDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "技能书名称"
+          },
+          "description": {
+            "type": "string",
+            "description": "描述"
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径"
+          },
+          "skillId": {
+            "type": "string",
+            "description": "使用后教会的技能 id"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "使用职业限制（1 战士 / 2 魔法师 / 3 道士 / 4 全职业）"
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量",
+            "minimum": 1
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价",
+            "minimum": 0
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定"
+          }
+        },
+        "required": [
+          "label",
+          "description",
+          "icon",
+          "skillId",
+          "occupation",
+          "maxStack",
+          "sellPrice",
+          "bindOnDrop"
+        ]
+      },
       "RebirthDto": {
         "type": "object",
         "properties": {
@@ -38588,7 +39401,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；时装为其 fashions.id）"
+            "description": "商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；技能书为其 skill_books.id；时装为其 fashions.id）"
           },
           "categoryId": {
             "type": "string",
@@ -38596,19 +39409,19 @@
           },
           "kind": {
             "type": "string",
-            "description": "品类：equipment（装备）/ drug（药品）/ fashion（时装）"
+            "description": "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）"
           },
           "label": {
             "type": "string",
-            "description": "显示名（装备取变体名，药品取 drugs.label，时装取 fashions.label）"
+            "description": "显示名（装备取变体名，药品取 drugs.label，技能书取 skill_books.label，时装取 fashions.label）"
           },
           "icon": {
             "type": "string",
-            "description": "图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon，时装取 fashions.icon）"
+            "description": "图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon，技能书取 skill_books.icon，时装取 fashions.icon）"
           },
           "slot": {
             "type": "string",
-            "description": "部位（EQUIPMENT_TYPE 的枚举值；药品为空串）"
+            "description": "部位（EQUIPMENT_TYPE 的枚举值；药品 / 技能书 / 时装为空串）"
           },
           "level": {
             "type": "number",
@@ -38711,11 +39524,11 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "物品 id（装备变体 id / 药品 id / 时装 id）"
+            "description": "物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id）"
           },
           "kind": {
             "type": "string",
-            "description": "品类：equipment（装备）/ drug（药品）/ fashion（时装）"
+            "description": "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）"
           },
           "label": {
             "type": "string",
@@ -40566,6 +41379,13 @@
               "$ref": "#/components/schemas/LevelScrollDto"
             }
           },
+          "skillBooks": {
+            "description": "技能书（#2164：背包物品 id → 教会的技能 id）。新号只认基础攻击，其他技能要用对应的书学会；学会哪个技能由服务端使用接口权威判定，客户端只用这段做陈列与「用哪一格」",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillBookDto"
+            }
+          },
           "returnStones": {
             "description": "回城石（#1780：使用后回到某一张安全地图的复活点）。一颗石头 = 一张目标图；目标图与使用结算读服务端表，客户端只负责陈列与「用哪一格」",
             "type": "array",
@@ -40805,6 +41625,7 @@
           "drugs",
           "moneyItems",
           "levelScrolls",
+          "skillBooks",
           "returnStones",
           "redPackets",
           "items",
@@ -46658,6 +47479,48 @@
           }
         }
       },
+      "SkillBookQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配 id / 名称 / 描述 / 教会技能 id"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "使用职业限制（1 战士 / 2 魔法师 / 3 道士 / 4 全职业）"
+          }
+        }
+      },
       "MonsterCardQueryDto": {
         "type": "object",
         "properties": {
@@ -47118,6 +47981,7 @@
               "equipmentVariant",
               "growthScalar",
               "skill",
+              "skillBook",
               "effect",
               "status",
               "zone",
@@ -47981,7 +48845,7 @@
           },
           "keyword": {
             "type": "string",
-            "description": "关键字：模糊匹配 id 与技能名"
+            "description": "关键字：模糊匹配 id、技能名、动作、描述"
           },
           "sort": {
             "type": "string",
@@ -48004,6 +48868,87 @@
               "role",
               "monster"
             ]
+          },
+          "category": {
+            "type": "string",
+            "description": "分类筛选：0 / 1 / 2 / 3",
+            "enum": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "occupation": {
+            "type": "string",
+            "description": "职业筛选：1 / 2 / 3 / 4",
+            "enum": [
+              "1",
+              "2",
+              "3",
+              "4"
+            ]
+          },
+          "behavior": {
+            "type": "string",
+            "description": "释放行为筛选：attack / status / dash",
+            "enum": [
+              "attack",
+              "status",
+              "dash"
+            ]
+          },
+          "targetType": {
+            "type": "string",
+            "description": "目标类型筛选：0 / 1 / 2 / 3",
+            "enum": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "canAuto": {
+            "type": "string",
+            "description": "是否可自动释放：0 否 / 1 是（不传 = 不限）",
+            "enum": [
+              "0",
+              "1"
+            ]
+          },
+          "basic": {
+            "type": "string",
+            "description": "是否基础攻击：0 否 / 1 是（不传 = 不限）",
+            "enum": [
+              "0",
+              "1"
+            ]
+          },
+          "hasStatus": {
+            "type": "string",
+            "description": "是否挂载状态：0 否 / 1 是（不传 = 不限）",
+            "enum": [
+              "0",
+              "1"
+            ]
+          },
+          "hasEffect": {
+            "type": "string",
+            "description": "是否配置任一特效：0 否 / 1 是（不传 = 不限）",
+            "enum": [
+              "0",
+              "1"
+            ]
+          },
+          "minLevelReq": {
+            "type": "number",
+            "description": "最低学习等级（含）",
+            "minimum": 0
+          },
+          "maxLevelReq": {
+            "type": "number",
+            "description": "最高学习等级（含）",
+            "minimum": 0
           }
         }
       },
@@ -48171,7 +49116,7 @@
           },
           "category": {
             "type": "string",
-            "description": "物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ fashion（时装）；留空 = 全部"
+            "description": "物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部"
           },
           "level": {
             "type": "number",
@@ -48226,7 +49171,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "按品类筛：equipment（装备）/ drug（药品）/ fashion（时装）"
+            "description": "按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）"
           },
           "level": {
             "type": "number",

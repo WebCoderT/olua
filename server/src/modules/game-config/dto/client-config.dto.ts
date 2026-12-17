@@ -4,6 +4,7 @@ import { ValidateNested } from "class-validator";
 import { DrugDto } from "./drug.dto";
 import { MoneyItemDto } from "./money-item.dto";
 import { LevelScrollDto } from "./level-scroll.dto";
+import { SkillBookDto } from "./skill-book.dto";
 import { ReturnStoneDto } from "./return-stone.dto";
 import { RedPacketDto } from "./red-packet.dto";
 import { RuntimeParamsDto } from "./runtime-params.dto";
@@ -114,6 +115,15 @@ export class GameConfigSnapshotDto {
   })
   @Type(() => LevelScrollDto)
   levelScrolls!: LevelScrollDto[];
+
+  @ApiProperty({
+    description:
+      "技能书（#2164：背包物品 id → 教会的技能 id）。新号只认基础攻击，其他技能要用对应的书学会；" +
+      "学会哪个技能由服务端使用接口权威判定，客户端只用这段做陈列与「用哪一格」",
+    type: [SkillBookDto],
+  })
+  @Type(() => SkillBookDto)
+  skillBooks!: SkillBookDto[];
 
   @ApiProperty({
     description:

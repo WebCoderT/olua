@@ -368,6 +368,8 @@ const REPO_EDGES = {
   // 升级卷轴（#787）：同货币道具 —— game-config 读写 + 快照下发；使用收权后 roles 也读区间
   // （客户端报「用哪一格」，能不能用由服务端按等级判）
   "database/repositories/level-scroll.repository.ts": ["modules/game-config", "modules/roles"],
+  // 技能书（#2164）：game-config 读写 + 快照下发；roles 使用结算现读书教会哪个技能
+  "database/repositories/skill-book.repository.ts": ["modules/game-config", "modules/roles"],
   // 回城石（#1780）：同货币道具的形态 —— game-config 读写 + 快照下发；使用收权后 roles
   // 只读目标图（客户端报「用哪一格」，回哪张图由服务端定）。地图域那条边是**反查**：
   // 把安全图改成非安全图 / 删图之前要问一句「还有没有石头指着它」（countByTargetMap，只读）
