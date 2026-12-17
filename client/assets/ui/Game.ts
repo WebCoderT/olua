@@ -154,6 +154,14 @@ export class Game extends Component {
   @property({ type: Prefab })
   npcDialogPrefab: Prefab | null = null;
   /**
+   * 地图实体 prefab（#2166）：NPC / 传送点本体外观全烘在 prefab，
+   * start 注入给 GameUiHelper.createNpcNode / createTeleportNode（instantiate + 填后端数据）
+   */
+  @property({ type: Prefab })
+  npcEntityPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  teleportEntityPrefab: Prefab | null = null;
+  /**
    * 角色信息栏（#1353 HUD prefab 化样板）：静态外观在 prefab（#1829 起实例直接住在
    * Game.scene），start 时把场景节点交给 RoleInfoBar（收养子件），不再运行时实例化。
    */
@@ -626,6 +634,8 @@ export class Game extends Component {
   async start() {
     // 通用 NPC 对话框 prefab 静态注入（#1348）：编辑器里把 ui/prefabs/NpcDialog 拖到本组件字段
     NpcDialog.setPrefab(this.npcDialogPrefab);
+    // 地图实体 prefab 静态注入（#2166）：NPC / 传送点 instantiate + 填快照数据，不再代码拼控件
+    GameUiHelper.setMapEntityPrefabs(this.npcEntityPrefab, this.teleportEntityPrefab);
     // 弹窗骨架 prefab 静态注入（#1386）：createDialog 实例化它
     DialogFrame.setPrefab(this.dialogFramePrefab);
     DialogFrame.setHostPrefab(this.dialogHostPrefab);

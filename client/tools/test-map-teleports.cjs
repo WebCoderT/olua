@@ -350,31 +350,28 @@ function main() {
   check(teleportNode.includes("playLoopWithDir(") && teleportNode.includes("point.src"), "素材走整包循环动画（point.src）");
   check(teleportNode.includes("playLoopAtlasWithDuration(") && teleportNode.includes("point.effect"), "光效也播（point.effect 非空时）");
 
-  // —— 与 NPC 同构（#1535）：容器 / 名字条 / 精灵区 / 光效挂载位置，任一项改了这条链路就与 NPC 走偏 ——
+  // —— prefab 实例化（#2166）：几何全烘进 prefab，TS 只 instantiate + 填后端快照数据 ——
   const npcNode = bodyOf(partsSrc, "export function createNpcNode(");
-  check(
-    teleportNode.includes('createFlexCol("teleport_node", 0, new Vec2(), new Size(100, 170))'),
-    "容器 = flexCol 100×170（与 createNpcNode 同一个骨架）",
-  );
-  check(
-    teleportNode.includes('createLabel("teleport_label", point.label') && teleportNode.includes("new Size(100, 20)"),
-    "头顶名字条 100×20，画放置行的 label（与 NPC 头顶那行字同口径）",
-  );
-  check(
-    teleportNode.includes('createSprite("teleport_sprite_node", "", new Vec2(), new Size(100, 150))'),
-    "精灵区 100×150（偏移以它的中心为原点）",
-  );
-  check(teleportNode.includes("artArea.addChild(art)"), "素材挂在精灵区里（不是直接挂容器）");
-  check(
-    teleportNode.includes("artArea.addChild(effect)") && !teleportNode.includes("teleportNode.addChild(effect)"),
-    "光效也挂精灵区（挂容器会占掉竖排的一格，门就被挤歪了）",
-  );
-  check(
-    npcNode.includes("new Size(100, 170)") && npcNode.includes("new Size(100, 20)") && npcNode.includes("new Size(100, 150)"),
-    "三个尺寸字面量在 createNpcNode 里也还是这些值（两边同构的前提）",
-  );
-  check(teleportNode.includes("setAnchorPoint(0.5, 0)"), "锚点在脚底（与 NPC / 角色同口径）");
-  check(teleportNode.includes("setScale(point.scaleX, point.scaleY"), "模板缩放生效");
+  check(teleportNode.includes("instantiateEntity(") && npcNode.includes("instantiateEntity("),
+    "两类实体都走 prefab 实例化（不再代码拼控件）");
+  check(!/new Node\(|createFlexCol\(|createSprite\(|createLabel\(|new Size\(|setAnchorPoint\(/.test(teleportNode + npcNode),
+    "createXxxNode 里没有 new Node / createXxx / setAnchorPoint 等样式代码（#2142 硬规则）");
+  check(teleportNode.includes("view.setName(point.label)") && teleportNode.includes("view.setArtScale(point.scaleX, point.scaleY)"),
+    "名字 / 缩放是后端快照数据，走 MapEntity setter 填写");
+  check(teleportNode.includes("point.effect") && teleportNode.includes("view.effectNode.active = true"),
+    "光效按快照 effect 数据开关（挂哪个节点在 prefab 里定）");
+  check(npcNode.includes("view.setName(npc.label)") && npcNode.includes("npc.src"),
+    "NPC 名字 / 素材同样来自快照");
+  // prefab 几何单一来源：容器 100×170 锚点 0.5/0、名字条 100×20、精灵区 100×150
+  for (const rel of ["assets/ui/prefabs/map/NpcEntity.prefab", "assets/ui/prefabs/map/TeleportEntity.prefab"]) {
+    const tpl = read(path.join(PROJECT_ROOT, rel));
+    check(tpl.includes('"_name": "entity_label"') && tpl.includes('"_name": "entity_art_area"'),
+      `${path.basename(rel)} 有名字条 / 精灵区两个静态子件`);
+    check(tpl.includes('"__type__": "cc.Sprite"'), `${path.basename(rel)} 外观挂 cc.Sprite（动画目标）`);
+  }
+  const tpTpl = read(path.join(PROJECT_ROOT, "assets/ui/prefabs/map/TeleportEntity.prefab"));
+  check(tpTpl.includes('"_name": "entity_effect"') && !read(path.join(PROJECT_ROOT, "assets/ui/prefabs/map/NpcEntity.prefab")).includes('"_name": "entity_effect"'),
+    "光效节点只在传送点 prefab 里（NPC 没有）");
 
   const preload = bodyOf(read(path.join(PROJECT_ROOT, "assets/ui/core/PreloadManager.ts")), "private static getMapAnimationTasks(");
   check(preload.includes("config.teleports"), "进图预载会扫传送点（不预载会先看到空地）");
