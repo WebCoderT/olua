@@ -30,6 +30,7 @@ const path = require("node:path");
 const ROOT = path.resolve(__dirname, "..");
 const MANAGER = path.join(ROOT, "assets/ui/core/OtherPlayerManager.ts");
 const ROLE_DISPLAY = path.join(ROOT, "assets/ui/components/role/RoleDisplay.ts");
+const GAME = path.join(ROOT, "assets/ui/Game.ts");
 
 /** 入场景 / 装载外观两个锚点（改这两行文案时同步这里） */
 const MARK_SCENE = "LayerManager.addToGameLayer(node)";
@@ -69,7 +70,7 @@ function bodyOf(source, signature) {
  * 顺序与职责（反证复用同一份判断）
  * @returns 问题清单：空数组 = 通过
  */
-function audit(source, roleDisplaySource) {
+function audit(source, roleDisplaySource, gameSource) {
   const problems = [];
   const body = bodyOf(source, "static create(");
   if (!body) return ["找不到 OtherPlayerManager.create 方法体（改签名了？同步本守点）"];
@@ -86,22 +87,28 @@ function audit(source, roleDisplaySource) {
     if (count > 1) problems.push(`create 里 updateOutShow 出现 ${count} 次（只需一次，重复装载会重复切片段）`);
   }
 
-  // 主角口径交叉验证：两条装配路径必须同一个顺序
-  if (typeof roleDisplaySource === "string") {
-    const scene = roleDisplaySource.indexOf("LayerManager.addToGameLayer(this)");
-    const show = roleDisplaySource.indexOf("updateOutShow(this.role)");
-    if (scene < 0) problems.push("RoleDisplay 里找不到 addToGameLayer(this)（主角口径变了？）");
-    else if (show < 0) problems.push("RoleDisplay 里找不到 updateOutShow(this.role)（主角口径变了？）");
-    else if (show < scene) problems.push("RoleDisplay 里 updateOutShow 排在 addToGameLayer 之前（主角也踩同一个坑？）");
+  // 主角口径交叉验证（#2174 角色改 prefab 后装配顺序移到 Game.start）：
+  // Game.start 里 addToGameLayer(spawned.node) 必须早于 display.bind(role)（bind 里才 updateOutShow）
+  if (typeof gameSource === "string") {
+    const scene = gameSource.indexOf("LayerManager.addToGameLayer(spawned.node)");
+    const bind = gameSource.indexOf("this.roleDisplay.bind(role)");
+    if (scene < 0) problems.push("Game.start 里找不到 addToGameLayer(spawned.node)（主角口径变了？）");
+    else if (bind < 0) problems.push("Game.start 里找不到 roleDisplay.bind(role)（主角口径变了？）");
+    else if (bind < scene) problems.push("主角 bind(role) 排在 addToGameLayer 之前（入场景前 play 动画不会恢复，同 #588 坑）");
+  }
+  // bind 里确实会 updateOutShow（外观装载没被漏掉）
+  if (typeof roleDisplaySource === "string" && !roleDisplaySource.includes("updateOutShow(this.role)")) {
+    problems.push("RoleDisplay 里找不到 updateOutShow(this.role)（主角外观从不装载？）");
   }
   return problems;
 }
 
 const source = fs.readFileSync(MANAGER, "utf8");
 const roleDisplaySource = fs.readFileSync(ROLE_DISPLAY, "utf8");
+const gameSource = fs.readFileSync(GAME, "utf8");
 
 console.log("— 一、远端玩家：先入场景再装载 —");
-const problems = audit(source, roleDisplaySource);
+const problems = audit(source, roleDisplaySource, gameSource);
 check(problems.length === 0, "create() 里 addToGameLayer 早于 updateOutShow，且主角同序", problems.join("；"));
 
 console.log("— 二、反证（守点自身必须会红） —");
@@ -113,7 +120,7 @@ if (block) {
   // 反证 A：把装载块挪回入场景之前（= 修复前的写法）
   const swappedBody = body.replace(SHOW_BLOCK, "").replace(MARK_SCENE + ";", block[0] + MARK_SCENE + ";");
   const swappedSource = source.replace(body, swappedBody);
-  const swappedProblems = audit(swappedSource, roleDisplaySource);
+  const swappedProblems = audit(swappedSource, roleDisplaySource, gameSource);
   check(
     swappedProblems.some((item) => item.includes("updateOutShow 排在 addToGameLayer 之前")),
     "反向：装载块挪回入场景之前 → 判红（修复前写法）",

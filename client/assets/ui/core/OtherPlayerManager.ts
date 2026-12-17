@@ -1,4 +1,4 @@
-import { CircleCollider2D, isValid, Label, Node, ProgressBar, UITransform, Vec2, Vec3 } from "cc";
+import { CircleCollider2D, isValid, Label, Node, ProgressBar, Size, UITransform, Vec2, Vec3 } from "cc";
 import { networkConfig } from "../../configs/network";
 import { defaultRoleSpeedRate, roleBody } from "../../configs/role";
 import { RELATION, RelationKind, getRelationColor, resolveRelation } from "../../configs/social";
@@ -8,12 +8,11 @@ import { SkillTargetType } from "../../types/skill";
 import { findSkillConfig } from "../../configs/skill";
 import { statuses, toSkillEffect } from "../../configs/game-config";
 import RoleAppearance, { RoleOutSource } from "../components/role/RoleAppearance";
+import RoleParts from "../components/role/RoleParts";
 import EffectManager, { EffectPlayableConfig } from "./EffectManager";
 import LayerManager from "./LayerManager";
 import MonsterManager from "./MonsterManager";
 import GameUiHelper from "../helpers/GameUiHelper";
-import UiHelper from "../helpers/UiHelper";
-import { ROLE_NAME_STYLE } from "../helpers/parts/role-parts";
 import { getDirectionByVector } from "../utils/battle/BattleMath";
 import { getHitWindowId } from "../utils/input/Pointer";
 import { getDirectionIndex } from "../../configs/animation";
@@ -729,30 +728,41 @@ export default class OtherPlayerManager {
   }
 
   private static create(entry: PlayerEntry, t: number): OtherPlayerView {
-    /** 宿主节点（几何与主角一致：锚点 (0.5, 0)、roleBody 同尺寸，原点在脚底 —— 互见的坐标才有可比性） */
-    const node = new Node(`other_player_${entry.a}`);
-    const transform = node.addComponent(UITransform);
-    transform.setContentSize(roleBody.size);
-    transform.setAnchorPoint(0.5, 0);
+    // #2174：远端玩家与主角**共用同一份 BasicRole.prefab**（裸模/名字/头顶栏/衣服武器/刚体/
+    // 碰撞圆全烘在 prefab）。远端只填互见数据，不跑主角逻辑 —— 禁用取回的 RoleDisplay 组件。
+    const { node, display } = RoleParts.spawnCharacter();
+    node.name = `other_player_${entry.a}`;
+    display.enabled = false;
     node.setPosition(entry.x, entry.y);
-    // PVP 命中盒（#2119）：没有它 `canAttackTarget` 恒 false（`BattleMath` 取的是 `Collider2D.worldAABB`），
-    // 点到人身上什么都不会发生。半径 / 圆心偏移与主角同一份 `roleBody` 配置，不写字面量 ——
-    // 只用于命中判定，**不参与 MoveBlocking 阻挡**（玩家之间不互相卡位，见 #2119 的「暂时放置」）。
+    // PVP 命中盒（#2119）：远端不跑刚体/移动逻辑（display 已禁用），但保留 CircleCollider2D
+    // 供 canAttackTarget 取 worldAABB —— 半径/偏移与主角同一份 roleBody 配置。
     const collider = node.addComponent(CircleCollider2D);
     collider.radius = roleBody.colliderRadius;
     collider.offset = roleBody.colliderOffset;
     const appearance = entry.ap ?? DEFAULT_APPEARANCE;
-    // 外观装配与主角同一份代码（#383）：衣服 / 武器两个子节点由它在构造函数里挂到宿主上。
-    // 攻击完成的回调给空实现 —— 远端玩家的攻击锁在逻辑层不存在（#693 起动作动画照播，
-    // 但那只是演出，FINISHED 续播走 / 站由外观自己完成，宿主不需要解锁回调）。
-    const roleAppearance = new RoleAppearance(node, () => {});
-    /** 角色名称（颜色由关系决定，先按「同地图」建，随后 refreshRelation 上色） */
-    const nameLabel = UiHelper.createLabel("role_name", entry.n, ROLE_NAME_STYLE.color, ROLE_NAME_STYLE.fontSize, ROLE_NAME_STYLE.position, ROLE_NAME_STYLE.size);
-    node.addChild(nameLabel);
-    /** 头顶信息栏（军衔红字按外观带下来的阶数建，#1978；名牌动画由 applyAppearance 挂） */
-    node.addChild(GameUiHelper.createHead("other_head", 1, 1, appearance.rk ?? 0));
+    // prefab 里的子件引用（不重建节点，只填数据）
+    const nameLabel = display.nameLabel!;
+    const head = display.head!;
+    // 角色名称（颜色由关系决定，先按「同地图」建，随后 refreshRelation 上色）
+    const nameComp = nameLabel.getComponent(Label);
+    if (nameComp) nameComp.string = entry.n;
+    // 头顶栏：军衔红字按外观带下来的阶数填；血条插到 prefab 的 hp_bar_slot 占位处
+    const rankComp = head.getChildByName("role_rank")?.getComponent(Label);
+    if (rankComp) rankComp.string = GameUiHelper.getRankHeadText(appearance.rk ?? 0);
+    const slot = head.getChildByName("hp_bar_slot");
+    const hpBar = GameUiHelper.createHpBar("role_hp_bar", 1, new Vec2(), new Size(80, 4));
+    if (slot) {
+      const idx = head.children.indexOf(slot);
+      slot.removeFromParent();
+      slot.destroy();
+      head.insertChild(hpBar, idx);
+    } else {
+      head.addChild(hpBar);
+    }
+    // 外观装配：衣服/武器节点来自 prefab，攻击完成回调空实现（远端无攻击锁）
+    const roleAppearance = new RoleAppearance(display.clothNode!, display.weaponNode!, () => {});
     /** 名牌与身上特效（#1978）：与主角同一份装配代码（mountTitleShow / StatusEffectLayer） */
-    GameUiHelper.mountTitleShow(node.getChildByName("other_head")!, appearance.ti ?? 0);
+    GameUiHelper.mountTitleShow(head, appearance.ti ?? 0);
     LayerManager.addToGameLayer(node);
     // 外观动画**入场景之后**再装载（#588 同一个 Cocos 3.8.7 坑，见 MonsterManager.spawn 注释）：
     // 在「还没挂进场景」的节点上 play，state 建得出来，但节点启用后不会自动恢复 ——
@@ -815,7 +825,7 @@ export default class OtherPlayerManager {
   private static applyAppearance(view: OtherPlayerView, appearance: PlayerAppearance): void {
     view.source = toOutSource(appearance);
     view.appearance.updateOutShow(view.source, view.action, view.direction);
-    const head = view.node.getChildByName("other_head");
+    const head = view.node.getChildByName("role_head");
     if (head && isValid(head)) {
       const rankLabel = head.getChildByName("role_rank")?.getComponent(Label);
       if (rankLabel) rankLabel.string = GameUiHelper.getRankHeadText(appearance.rk ?? 0);
@@ -873,7 +883,7 @@ export default class OtherPlayerManager {
 
   /** 刷新头顶血条（取件口径与 RoleDisplay.updateHead 成对：role_hp_bar / role_hp_text） */
   private static refreshHead(view: OtherPlayerView): void {
-    const head = view.node.getChildByName("other_head");
+    const head = view.node.getChildByName("role_head");
     if (!head) return;
     const ratio = view.maxHp > 0 ? Math.max(0, Math.min(1, view.hp / view.maxHp)) : 0;
     const hpBar = head.getChildByName("role_hp_bar")?.getComponent(ProgressBar);

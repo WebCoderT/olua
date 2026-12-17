@@ -58,7 +58,7 @@ const awaitAt = startBody.indexOf("await preloading;");
 check("Game.start 起了预加载", preloadAt >= 0);
 check("建图在预加载之后启动", mapAt > preloadAt, `preload@${preloadAt}, map@${mapAt}`);
 check("等待完整预加载在建图之后", awaitAt > mapAt, `map@${mapAt}, await@${awaitAt}`);
-check("等待后仍校验组件有效", has(between(startBody, "await preloading;", "this.roleDisplay = new RoleDisplay"), "if (!isValid(this)) return;"));
+check("等待后仍校验组件有效", has(between(startBody, "await preloading;", "RoleParts.spawnCharacter()"), "if (!isValid(this)) return;"));
 
 if (failures) {
   console.error(`\n[map-preload-handoff] ${failures} 项断言未通过`);
