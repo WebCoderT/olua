@@ -22401,6 +22401,60 @@
         }
       }
     },
+    "/quests/teleport-target": {
+      "post": {
+        "description": "HUD 传送按钮用：服务端按当前角色的一条进行中 kill 任务解析目标怪的刷怪区中心，返回地图 id 与世界坐标。只认进行中 / 可交付的 kill 任务；收集任务或没有刷怪区的目标返回错误。客户端拿结果走既有切图流程，目标图进入门槛仍由实时通道复核。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "quest.teleportTarget",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestIdDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "目标怪刷怪区落点",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/QuestTeleportTargetDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "任务目标传送落点",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/QuestTeleportTargetDto"
+        }
+      }
+    },
     "/quests/npc-talk": {
       "post": {
         "description": "#2183 起 talk 目标已删除，对话**不再推进任何任务进度**，只带回对话文案与该 NPC 名下任务状态。**必须先站到 NPC 旁边**（位置快照超过 10 秒没更新、NPC 不在本图、距离超过 120 像素都返 20032 `not_near_npc`）；带回该 NPC 名下全部任务的状态（含可接但未接的 `available`）与管理端配置的对话文案。NPC 不存在返回 50020。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
@@ -44772,6 +44826,33 @@
         "required": [
           "quests",
           "reward"
+        ]
+      },
+      "QuestTeleportTargetDto": {
+        "type": "object",
+        "properties": {
+          "mapId": {
+            "type": "string",
+            "description": "目标怪所在地图 id"
+          },
+          "x": {
+            "type": "number",
+            "description": "刷怪区中心 x（世界坐标）"
+          },
+          "y": {
+            "type": "number",
+            "description": "刷怪区中心 y（世界坐标）"
+          },
+          "monsterKey": {
+            "type": "string",
+            "description": "目标怪 key（回显，便于界面核对）"
+          }
+        },
+        "required": [
+          "mapId",
+          "x",
+          "y",
+          "monsterKey"
         ]
       },
       "NpcTalkResultDto": {

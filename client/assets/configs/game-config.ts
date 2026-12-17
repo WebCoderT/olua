@@ -1762,6 +1762,13 @@ export interface QuestData {
   rewards: QuestRewards;
 }
 
+/** 任务类型首字（#2199：kind 来自任务链快照，不另配 quest.kind —— 这里只做展示映射） */
+export const QUEST_KIND_CHARS: Record<QuestData["kind"], string> = {
+  main: "主",
+  daily: "日",
+  weekly: "周",
+};
+
 /**
  * 任务运行时表（空数组起步，内容全部来自服务端快照）
  *

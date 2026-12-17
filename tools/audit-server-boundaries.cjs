@@ -291,6 +291,9 @@ const REPO_EDGES = {
     // 删怪物前的引用检查（#1522）：与「删 NPC 查 map_npcs」同一范式 —— 配置域删一行之前
     // 问一次「地图域还有没有引用」，只读计数（countByMonster），不写刷怪区
     "modules/game-config",
+    // 任务目标传送（#2199）：HUD 按钮按 kill 目标解析刷怪区中心，只读 firstByMonster，
+    // 不写刷怪区；与删怪引用检查同一条「配置表只读引用」边
+    "modules/quest",
   ],
   // 地图玩法规则（#809）：**两个域各占一半** —— 地图域读写（管理端 `/admin/maps/:id/rules`），
   // 世界域只读（`RoomManager.capacityOf` 每次现读单房间人数上限；改完即生效，不必重载）

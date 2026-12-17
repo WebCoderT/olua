@@ -20,6 +20,10 @@ export interface QuestRowSlot {
   plate: Graphics | null;
   name: Label | null;
   progress: Label | null;
+  /** 行首任务类型徽章（主 / 日 / 周，文案烘在 prefab，运行时按链类型只写动态字） */
+  kind: Label | null;
+  /** 传送按钮（prefab 静态件；收集任务隐藏） */
+  teleport: Node | null;
 }
 
 /**
@@ -65,6 +69,10 @@ export default class QuestTrackerView extends Component {
   @property({ type: [Node] })
   public rows: Node[] = [];
 
+  /** 3 行里的传送按钮（prefab 静态件；点击回调由门面接一次） */
+  @property({ type: [Node] })
+  public teleports: Node[] = [];
+
   /** 每行底板的常态色（onLoad 从 prefab 缓存；hover 结束复位用，不在代码里写死色值） */
   private rowPlateBase: Color[] = [];
 
@@ -79,7 +87,15 @@ export default class QuestTrackerView extends Component {
 
   /** 缺件判据：任一零件没绑就整块不显示（样式全归 prefab，不再有代码绘制兜底） */
   public isComplete(): boolean {
-    return Boolean(this.titleLabel && this.countLabel && this.rule && this.detail && this.rows.length >= 3);
+    return Boolean(
+      this.titleLabel &&
+        this.countLabel &&
+        this.rule &&
+        this.detail &&
+        this.rows.length >= 3 &&
+        this.teleports.length >= 3 &&
+        this.rows.every((_, i) => this.rowSlot(i)?.kind && this.rowSlot(i)?.teleport),
+    );
   }
 
   /** 计数文案（`可接/进行中 / 全部`） */
@@ -95,11 +111,15 @@ export default class QuestTrackerView extends Component {
     const nameNode = root.getChildByName(`quest_tracker_static_row_${suffix}_name`);
     const progressNode = root.getChildByName(`quest_tracker_static_row_${suffix}_progress`);
     const plateNode = root.getChildByName(`quest_tracker_static_row_${suffix}_plate`);
+    const kindNode = root.getChildByName(`quest_tracker_static_row_${suffix}_kind`);
+    const teleportNode = this.teleports[index] ?? root.getChildByName(`quest_tracker_static_row_${suffix}_teleport`);
     return {
       root,
       plate: plateNode?.getComponent(Graphics) ?? null,
       name: nameNode?.getComponent(Label) ?? null,
       progress: progressNode?.getComponent(Label) ?? null,
+      kind: kindNode?.getComponent(Label) ?? null,
+      teleport: teleportNode ?? null,
     };
   }
 
@@ -115,6 +135,8 @@ export default class QuestTrackerView extends Component {
     progress: string,
     nameColor: Color,
     progressColor: Color,
+    kindChar: string,
+    teleportVisible: boolean,
   ): void {
     const slot = this.rowSlot(index);
     if (!slot) return;
@@ -127,6 +149,9 @@ export default class QuestTrackerView extends Component {
       slot.progress.string = progress;
       slot.progress.color = progressColor;
     }
+    // 徽章是 prefab 静态件，这里只写类型首字这一个动态值
+    if (slot.kind) slot.kind.string = kindChar;
+    if (slot.teleport) slot.teleport.active = teleportVisible;
   }
 
   /** 空行：隐藏（不销毁，下一次有任务时再显示） */

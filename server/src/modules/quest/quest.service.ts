@@ -5,6 +5,7 @@ import { BizException } from "../../common/errors/biz.exception";
 import { GameEventsService, MonsterKilledEvent } from "../../common/events/game-events.service";
 import { resetDayOf } from "../../common/utils/daily-clock";
 import { MapNpcRepository } from "../../database/repositories/map-npc.repository";
+import { MapSpawnAreaRepository } from "../../database/repositories/map-spawn-area.repository";
 import { NpcRepository } from "../../database/repositories/npc.repository";
 import { QuestChainRepository } from "../../database/repositories/quest-chain.repository";
 import { QuestProgressRepository } from "../../database/repositories/quest-progress.repository";
@@ -19,6 +20,7 @@ import {
   QuestRewardResultDto,
   QuestStateDto,
   QuestSubmitResultDto,
+  QuestTeleportTargetDto,
 } from "./dto/quest-state.dto";
 
 /**
@@ -69,6 +71,7 @@ export class QuestService implements OnModuleInit {
     private readonly npcsRepo: NpcRepository,
     private readonly mapNpcsRepo: MapNpcRepository,
     private readonly positionsRepo: RolePositionRepository,
+    private readonly spawnAreas: MapSpawnAreaRepository,
     private readonly events: GameEventsService,
   ) {}
 
@@ -253,7 +256,13 @@ export class QuestService implements OnModuleInit {
     this.ensureChainProgress(accountId);
 
     // 交付成功 → 广播（成就的「累计交付 N 个任务」由此记账；订阅方失败不影响本次交付）
-    this.events.emit("quest:claimed", { accountId, roleId: role.id, roleName: role.name, questId, kind: quest.kind });
+    this.events.emit("quest:claimed", {
+      accountId,
+      roleId: role.id,
+      roleName: role.name,
+      questId,
+      kind: this.kindOfQuest(quest),
+    });
 
     const reward: QuestRewardResultDto = {
       bindGold: rewards.bindGold,
@@ -355,9 +364,21 @@ export class QuestService implements OnModuleInit {
     return this.isPeriodic(quest) && row.reset_day < this.periodDayOf(quest);
   }
 
+  /**
+   * 任务类型只认任务链（#2199）
+   *
+   * `quests.kind` 是历史列：老库里三种值都可能有，但运营口径已经收归 `quest_chains.kind`。
+   * 链上的任务取链类型；链外任务（老数据 / 临时任务）才回落行上的旧值，保证不把存量玩死。
+   */
+  private kindOfQuest(quest: QuestRow): "main" | "daily" | "weekly" {
+    const kind = this.chains.chainOfQuest(quest.id)?.kind ?? quest.kind;
+    return kind === "daily" || kind === "weekly" ? kind : "main";
+  }
+
   /** 有时效的任务（日常按天、周常按周）；主线一次性，不参与轮次计算 */
   private isPeriodic(quest: QuestRow): boolean {
-    return quest.kind === "daily" || quest.kind === "weekly";
+    const kind = this.kindOfQuest(quest);
+    return kind === "daily" || kind === "weekly";
   }
 
   /**
@@ -367,19 +388,19 @@ export class QuestService implements OnModuleInit {
    * 两把尺子都在 `common/constants/quest.ts` 与 `daily-clock.ts` 里，别在别处再算一遍。
    */
   private periodDayOf(quest: QuestRow, now: number = Date.now()): number {
-    return quest.kind === "weekly" ? weekStartDayOf(now) : resetDayOf(now);
+    return this.kindOfQuest(quest) === "weekly" ? weekStartDayOf(now) : resetDayOf(now);
   }
 
   /** 「这一轮已经完成」的文案（日常 / 周常的下一轮时点不同，别让玩家猜） */
   private periodDoneMessage(quest: QuestRow): string {
-    return quest.kind === "weekly"
+    return this.kindOfQuest(quest) === "weekly"
       ? `本周的「${quest.label}」已经完成过了，下周一 05:00 之后再来`
       : `今天的「${quest.label}」已经完成过了，明天 05:00 之后再来`;
   }
 
   /** 「这一行已经过期」的文案（#865：跨轮之后不许交付） */
   private periodExpiredMessage(quest: QuestRow): string {
-    return quest.kind === "weekly"
+    return this.kindOfQuest(quest) === "weekly"
       ? `「${quest.label}」是上一周的周常，已经过期了，重新接取本周的吧`
       : `「${quest.label}」是昨天（或更早）的日常，已经过期了，重新接取今天的吧`;
   }
@@ -448,6 +469,36 @@ export class QuestService implements OnModuleInit {
     } catch (error) {
       this.logger.warn(`任务进度帧发送失败：${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+
+  /**
+   * HUD 传送按钮的落点（#2199）
+   *
+   * 服务端口径：
+   * - 任务必须是**当前角色的进行中 / 可交付**行，不能拿别的任务 id 让服务端当坐标查询器；
+   * - 只支持 kill 目标，collect 任务没有「怪物位置」；
+   * - 落点取目标怪的第一个刷怪区中心（服务端定序，客户端不猜地图）。
+   *
+   * 跨地图由客户端拿这份结果走既有 `changeOnMap` 流程，进入门槛仍在实时通道复核。
+   */
+  teleportTarget(accountId: string, questId: string): QuestTeleportTargetDto {
+    const role = this.onlineRole(accountId);
+    const quest = this.requireQuest(questId);
+    const progress = this.progressRepo.findByKey(role.id, questId);
+    if (!progress || (progress.status !== "accepted" && progress.status !== "ready")) {
+      throw new BizException(BizCode.QUEST_STATE_INVALID, "这条任务当前不在进行中，不能传送");
+    }
+    if (quest.objective_type !== "kill") {
+      throw new BizException(BizCode.QUEST_STATE_INVALID, "这条任务没有可传送的怪物目标");
+    }
+    const area = this.spawnAreas.firstByMonster(quest.objective_target);
+    if (!area) {
+      throw BizException.notFound(
+        BizCode.QUEST_TARGET_SPAWN_MISSING,
+        `目标怪 ${quest.objective_target} 还没有配置刷怪区，暂时无法传送`,
+      );
+    }
+    return { mapId: area.map_id, x: area.cx, y: area.cy, monsterKey: quest.objective_target };
   }
 
   private requireQuest(id: string): QuestRow {

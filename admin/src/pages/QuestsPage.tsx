@@ -35,7 +35,6 @@ const REWARD_ITEMS_MAX = 20;
 
 /** 弹窗表单值：数字字段一律以字符串承载（空串 / 非法输入不静默变 0），提交前统一校验 */
 interface QuestForm {
-  kind: string;
   label: string;
   description: string;
   prevQuestId: string;
@@ -52,7 +51,6 @@ interface QuestForm {
 /** 由一条任务配置展开成表单 */
 function toForm(item: Quest): QuestForm {
   return {
-    kind: item.kind,
     label: item.label,
     description: item.description,
     prevQuestId: item.prevQuestId,
@@ -70,7 +68,6 @@ function toForm(item: Quest): QuestForm {
 /** 新建表单的初值（主线链默认挂在 8000 段；具体 id 自己填） */
 function emptyForm(): QuestForm {
   return {
-    kind: "main",
     label: "",
     description: "",
     prevQuestId: "",
@@ -192,7 +189,6 @@ function QuestDialog({
   const submit = async () => {
     setSubmitting(true);
     const payload: UpdateQuest = {
-      kind: form.kind as UpdateQuest["kind"],
       label: form.label.trim(),
       description: form.description.trim(),
       prevQuestId: form.prevQuestId,
@@ -219,7 +215,7 @@ function QuestDialog({
       title={creating ? "新增任务" : `编辑任务 · ${initial?.id ?? ""}`}
       hint={
         creating
-          ? "id 建议主线用 8000 段、日常用 8100 段（与生成物里的既有任务同一动线）。建成后随配置快照下发客户端。"
+          ? "任务不再单独配置类型：建成后挂到任务链，类型取链上的 main / daily / weekly，随快照下发客户端。"
           : "id 是行身份，不可改。保存后随配置快照下发客户端；正在进行的玩家进度不受影响（进度记的是 quest id）。"
       }
       size="lg"
@@ -247,15 +243,6 @@ function QuestDialog({
             <Input value={id} disabled />
           </Field>
         )}
-        <Field label="类型">
-          <Select value={form.kind} onChange={(event) => set("kind", event.target.value)}>
-            {Object.entries(QUEST_KIND_LABELS).map(([value, text]) => (
-              <option key={value} value={value}>
-                {text}
-              </option>
-            ))}
-          </Select>
-        </Field>
         <Field label="名称" hint="≤50 字">
           <Input value={form.label} onChange={(event) => set("label", event.target.value)} maxLength={50} />
         </Field>
@@ -405,8 +392,8 @@ function QuestDialog({
  */
 export function QuestsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
-  const [draft, setDraft] = useState({ keyword: "", kind: "" });
-  const [query, setQuery] = useState({ keyword: "", kind: "" });
+  const [draft, setDraft] = useState({ keyword: "" });
+  const [query, setQuery] = useState({ keyword: "" });
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
   const [data, setData] = useState<PageResult<Quest> | null>(null);
@@ -426,7 +413,7 @@ export function QuestsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await questsApi.list({ page, size, keyword: query.keyword || undefined, kind: (query.kind || undefined) as "main" | "daily" | undefined }));
+      setData(await questsApi.list({ page, size, keyword: query.keyword || undefined }));
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
@@ -456,13 +443,13 @@ export function QuestsPage() {
 
   const submitSearch = () => {
     setPage(1);
-    setQuery({ keyword: draft.keyword.trim(), kind: draft.kind });
+    setQuery({ keyword: draft.keyword.trim() });
   };
 
   const resetSearch = () => {
-    setDraft({ keyword: "", kind: "" });
+    setDraft({ keyword: "" });
     setPage(1);
-    setQuery({ keyword: "", kind: "" });
+    setQuery({ keyword: "" });
   };
 
   /** 每页条数变化：回第一页再拉（条数变了页码语义也变了） */
@@ -535,16 +522,6 @@ export function QuestsPage() {
                   if (event.key === "Enter") submitSearch();
                 }}
               />
-            </Field>
-          <Field width="w-36" label="类型">
-              <Select value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value })}>
-                <option value="">全部</option>
-                {Object.entries(QUEST_KIND_LABELS).map(([value, text]) => (
-                  <option key={value} value={value}>
-                    {text}
-                  </option>
-                ))}
-              </Select>
             </Field>
           <Button onClick={submitSearch}>查询</Button>
           <Button variant="outline" onClick={resetSearch}>

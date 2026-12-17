@@ -659,6 +659,13 @@ export const BizCode = {
    * （20027）分开：那边是「这一轮做完了」，这边是「这一轮早过去了，重新接」。
    */
   QUEST_EXPIRED: 20033,
+  /**
+   * 任务目标怪没有可传送的刷怪区（#2199）
+   *
+   * HUD 传送按钮按任务的 kill 目标找 `map_spawn_areas.monster_key`；找不到说明配置缺口
+   * （怪被删了区 / 任务是收集型 / id 写错），不能让客户端猜一张图硬跳。
+   */
+  QUEST_TARGET_SPAWN_MISSING: 50039,
   //#endregion
 
   //#region 经济：出售 / 回收（#397）

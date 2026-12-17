@@ -1,9 +1,14 @@
-import { Node, UITransform, isValid } from "cc";
+import { EventTouch, Node, UITransform, isValid } from "cc";
 import QuestStore from "../../core/QuestStore";
 import SoundManager from "../../core/SoundManager";
 import { HAS_MOUSE, trackUiPress } from "../../utils/input/Pointer";
 import { T } from "../../../configs/hudLayout";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { QuestApi } from "../../utils/net/Api";
+import type { QuestView } from "../../core/QuestStore";
+import StorageManager from "../../core/StorageManager";
+import type { MapId } from "../../../types/map";
+import { QUEST_KIND_CHARS } from "../../../configs/game-config";
 import QuestTrackerView from "./QuestTrackerView";
 
 /** 追踪栏最大行数（与 prefab 的 3 行静态槽位 quest_tracker_static_row_1..3 一一对应） */
@@ -45,6 +50,8 @@ export default class QuestTracker extends Node {
   private unsubscribe: (() => void) | null = null;
   /** prefab 视图（标题行 + 3 行槽位，缺注入时是 null） */
   private view: QuestTrackerView | null = null;
+  /** 传送防连点（一次只发一个落点请求，回来后统一走切图） */
+  private teleporting = false;
 
   constructor(onOpen: () => void, trackerNode: Node) {
     super("quest_tracker");
@@ -60,7 +67,7 @@ export default class QuestTracker extends Node {
     // 点击音（#685）：整块追踪栏是「开任务面板」的按钮
     SoundManager.bindClick(this);
     // 场景里的 prefab 实例：位置由它决定，本壳收养它并对齐
-    this.view = QuestTracker.mount(this, this.onOpen, trackerNode);
+    this.view = QuestTracker.mount(this, this.onOpen, (index) => this.teleportRow(index), trackerNode);
     this.unsubscribe = QuestStore.onChange(() => this.render());
     this.render();
   }
@@ -80,7 +87,12 @@ export default class QuestTracker extends Node {
    * `_lpos (-758,148)` 叠加 → HUD 偏离 prefab。现在壳读取实例位置并对齐，
    * 实例归零后作为子节点，其内部相对坐标原样生效，位置只算一次。
    */
-  private static mount(host: Node, onOpen: () => void, trackerNode: Node): QuestTrackerView | null {
+  private static mount(
+    host: Node,
+    onOpen: () => void,
+    onTeleport: (index: number) => void,
+    trackerNode: Node,
+  ): QuestTrackerView | null {
     if (!trackerNode) {
       console.warn("[quest-tracker] 场景节点未注入：请确认 Game 场景的 questTrackerNode 字段已绑定");
       return null;
@@ -97,6 +109,15 @@ export default class QuestTracker extends Node {
     host.addChild(trackerNode);
     // 「详」按钮自己吃点击（ToneButton 自带拦穿透与点击音），落点仍是任务面板
     view.detail!.on(Node.EventType.TOUCH_END, () => onOpen(), host);
+    // 传送按钮是 prefab 静态件：事件在挂载时绑一次，render 只切显隐（不重建、不重复注册）
+    view.teleports.forEach((node, index) => {
+      blockClickThrough(node);
+      node.on(Node.EventType.TOUCH_END, (event: EventTouch) => {
+        event.propagationStopped = true; // 不吃掉会冒泡到追踪栏整块点击，顺手打开任务面板
+        onTeleport(index);
+      }, host);
+      SoundManager.bindClick(node);
+    });
     // hover 只在 prefab 静态行上接一次监听（触屏环境跳过，不随重画重复注册）
     if (HAS_MOUSE) {
       view.rows.forEach((_row, i) => {
@@ -128,8 +149,42 @@ export default class QuestTracker extends Node {
         : TEXTS.progress.split("{done}").join(`${row.progress}`).split("{total}").join(`${row.target}`);
       const nameColor = ready ? COLORS.ready : COLORS.name;
       const progressColor = ready ? COLORS.ready : COLORS.progress;
-      view.setRow(i, row.quest.label, progress, nameColor, progressColor);
+      view.setRow(
+        i,
+        row.quest.label,
+        progress,
+        nameColor,
+        progressColor,
+        QUEST_KIND_CHARS[row.quest.kind] ?? QUEST_KIND_CHARS.main,
+        row.quest.objective.type === "kill",
+      );
     });
     for (let i = rows.length; i < MAX_ROWS; i++) view.hideRow(i);
+  }
+
+  /** 行内传送按钮：按当前渲染顺序取那一行任务（行可能因可交付排序变化，不能缓存旧 id） */
+  private teleportRow(index: number): void {
+    if (this.teleporting) return;
+    const row = QuestStore.active()[index];
+    if (!row || row.quest.objective.type !== "kill") return;
+    void this.teleportTo(row);
+  }
+
+  /**
+   * 任务目标传送（#2199）
+   *
+   * 服务端按当前任务的 kill 目标解析刷怪区中心；客户端只拿结果走既有 `changeOnMap`，
+   * 目标图的进入门槛仍由实时通道复核（不在本地跳过）。
+   */
+  private async teleportTo(row: QuestView): Promise<void> {
+    this.teleporting = true;
+    try {
+      const target = await QuestApi.teleportTarget({ questId: row.quest.id });
+      StorageManager.changeOnMap(target.mapId as MapId, { x: target.x, y: target.y });
+    } catch {
+      /* 错误文案由请求层统一弹出；这里不改写服务端判定 */
+    } finally {
+      this.teleporting = false;
+    }
   }
 }

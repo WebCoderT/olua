@@ -136,7 +136,8 @@ export class ClientConfigService {
       skills: this.gameConfig.listSkills({ ...ALL }).list,
       statuses: this.gameConfig.listStatuses({ ...ALL }).list,
       // #396：任务配置（主线链 / 日常 / 单目标 / 奖励）
-      quests: this.gameConfig.listQuests({ ...ALL }).list,
+      // #2199：任务类型从任务链派生，链上的每一环都继承链的 kind
+      quests: this.gameConfig.listQuestSnapshot(),
       // #401：成就配置（条件 / 门槛 / 奖励）；进度与达成状态走 /achievements/me，不在配置快照里
       achievements: this.gameConfig.listAchievements({ ...ALL }).list,
       // #573：地图玩法配置（名称 / 类型 / 进入条件）+ 类型分组顺序。
