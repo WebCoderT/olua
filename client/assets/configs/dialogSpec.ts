@@ -73,7 +73,6 @@ export const uiPageSpec: readonly UiPageSpec[] = [
   { page: "10", screen: "10-announcement", name: "公告板", form: "modal", size: [600, 480], asset: "dialogs/AnnouncementBoardDialog.prefab" },
   { page: "10", screen: "10-announcement", name: "进服强提示", form: "modal", size: [600, 460], panelNode: "announcement_notice_panel", asset: "dialogs/AnnouncementNoticeDialog.prefab" },
   { page: "11", screen: "11-quest", name: "任务", form: "modal", size: [600, 480], asset: "dialogs/QuestDialog.prefab" },
-  { page: "11", screen: "11-quest", name: "任务详情", form: "modal", size: [480, 520], asset: "dialogs/QuestDetailDialog.prefab" },
   { page: "12", screen: "12-party", name: "队伍", form: "modal", size: [600, 460], asset: "dialogs/PartyDialog.prefab" },
   { page: "13", screen: "13-social", name: "社交与帮会", form: "modal", size: [600, 460], asset: "dialogs/SocialDialog.prefab" },
   { page: "15", screen: "15-rank", name: "排行榜", form: "modal", size: [600, 460], asset: "dialogs/LeaderboardFrame.prefab" },

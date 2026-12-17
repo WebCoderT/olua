@@ -14,7 +14,6 @@ import MallDialog from "../dialogs/MallDialog";
 import SkillListDialog from "../dialogs/SkillListDialog";
 import ChatDialog from "../dialogs/ChatDialog";
 import QuestDialog from "../dialogs/QuestDialog";
-import QuestDetailDialog from "../dialogs/QuestDetailDialog";
 import PartyDialog from "../dialogs/PartyDialog";
 import SocialDialog from "../dialogs/SocialDialog";
 import SettingsDialog from "../dialogs/SettingsDialog";
@@ -60,8 +59,6 @@ export default class BottomBar extends Node {
   private chatDialog: ChatDialog;
   /** 任务弹窗（#396：进行中 / 可接，接取与交付都在这里） */
   private questDialog = new QuestDialog();
-  /** 任务详情弹窗（#1191：描述 / 进度条 / 奖励 / 交付 NPC；入口是任务追踪栏的「详」） */
-  private questDetailDialog = new QuestDetailDialog();
   /** 队伍弹窗（#399：成员 / 邀请 / 退出 / 解散；底部「组队」入口与邀请提示都落到它） */
   private partyDialog = new PartyDialog();
   /**
@@ -216,11 +213,6 @@ export default class BottomBar extends Node {
   /** 打开商城（#1947：/ 快捷键走这里，与底栏商城入口同一条路） */
   openMall() {
     this.mallDialog.open();
-  }
-
-  /** 打开任务详情弹窗（#1191：任务追踪栏标题行的「详」走这里） */
-  openQuestDetail() {
-    this.questDetailDialog.open();
   }
 
   /**

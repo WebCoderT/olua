@@ -60,7 +60,6 @@ const NESTED_SHELL_PREFABS = [
   "MapTeleportDialog",
   "NpcShopDialog",
   "PartyDialog",
-  "QuestDetailDialog",
   "QuestDialog",
   "RankUpgradeDialog",
   "RebirthDialog",

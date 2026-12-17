@@ -47,11 +47,10 @@ import QuestTrackerView from "./QuestTrackerView";
  * 任务系统最怕「接了但不知道去哪看进度」——面板要主动点开，而进度是在打怪时变化的。
  * 追踪栏把「现在做的事」摆在常驻 HUD 上：最多三条（可交付排最前），点一下就开面板。
  *
- * ## 两个入口（#1191，稿 04-hud）
- * - **整块点击** = 任务面板（接 / 交付都在那里）——原有行为；
- * - **标题行「详」按钮** = 任务详情弹窗（描述 / 进度条 / 奖励 / 交付 NPC 展开）——
- *   面板管「接交付」、详情管「看得懂」，两个入口并存。
- * 按钮注册了自己的 TOUCH_END 并挡穿透，不会冒泡成「整块点击」。
+ * ## 两个入口（#1191 起按钮保留，#2190 起并入任务面板）
+ * - **整块点击** = 任务面板（接 / 交付都在那里）；
+ * - **标题行「详」按钮** = 任务面板（#2190 详情弹窗删除，「详」改向面板）。
+ * 按钮注册了自己的 TOUCH_END 并挡穿透，不会冒泡成「整块点击」，但落到同一处。
  *
  * ## 数据
  * 全部来自 `QuestStore`（订阅 onChange 就地重画）。这里**不发请求、不存状态**，
@@ -62,19 +61,16 @@ import QuestTrackerView from "./QuestTrackerView";
  * 本文件 LAYOUT 常量注释。
  */
 export default class QuestTracker extends Node {
-  /** 打开任务面板（由 BottomBar 持有的那个弹窗提供） */
+  /** 打开任务面板（由 BottomBar 持有；「详」按钮与整块点击都走这里，#2190） */
   private readonly onOpen: () => void;
-  /** 打开任务详情弹窗（#1191，BottomBar 持有的 QuestDetailDialog） */
-  private readonly onOpenDetail: () => void;
   /** QuestStore 订阅（销毁时退订） */
   private unsubscribe: (() => void) | null = null;
   /** prefab 路径的标题行零件（缺注入时是 null） */
   private view: QuestTrackerView | null = null;
 
-  constructor(onOpen: () => void, onOpenDetail: () => void, trackerNode: Node) {
+  constructor(onOpen: () => void, trackerNode: Node) {
     super("quest_tracker");
     this.onOpen = onOpen;
-    this.onOpenDetail = onOpenDetail;
     this.setPosition(LAYOUT.position.x, LAYOUT.position.y);
     // 命中区：**必须先有 UITransform，再注册任何指针事件**。
     // 追踪栏是自己代码拼出来的 HUD（没有走 UiHelper.createNode），这个节点原本光秃秃的 —— 没有 UITransform，
@@ -93,7 +89,7 @@ export default class QuestTracker extends Node {
     SoundManager.bindClick(this);
     // 标题行（标题 / 计数 / 渐隐细线 / 「详」按钮）只有一份在 prefab（#1632 批 4）；
     // #1829 起实例直接住在 Game.scene（不再运行时 instantiate）
-    this.view = QuestTracker.mount(this, this.onOpenDetail, trackerNode);
+    this.view = QuestTracker.mount(this, this.onOpen, trackerNode);
     this.unsubscribe = QuestStore.onChange(() => this.render());
     this.render();
   }
@@ -107,7 +103,7 @@ export default class QuestTracker extends Node {
   }
 
   /** 挂场景里的 prefab 实例（优先）：标题行来自 prefab，「详」按钮的点击在这里接一次（不随重画重复注册） */
-  private static mount(host: Node, onOpenDetail: () => void, trackerNode: Node): QuestTrackerView | null {
+  private static mount(host: Node, onOpen: () => void, trackerNode: Node): QuestTrackerView | null {
     if (!trackerNode) {
       console.warn("[quest-tracker] 场景节点未注入：请确认 Game 场景的 questTrackerNode 字段已绑定");
       return null;
@@ -119,8 +115,8 @@ export default class QuestTracker extends Node {
       return null;
     }
     host.addChild(trackerNode);
-    // 「详」按钮自己吃点击（ToneButton 自带拦穿透与点击音），不冒泡成整块的「开面板」
-    view.detail!.on(Node.EventType.TOUCH_END, () => onOpenDetail(), host);
+    // 「详」按钮自己吃点击（ToneButton 自带拦穿透与点击音），落点仍是任务面板（#2190）
+    view.detail!.on(Node.EventType.TOUCH_END, () => onOpen(), host);
     return view;
   }
 
@@ -165,7 +161,7 @@ export default class QuestTracker extends Node {
 
   /**
    * 标题行（稿 `.quests .head`）：`任务` 13px 金-4 + `进行中 / 全部` 10px text-4 + 一条向右渐隐的细线
-   * + 右端「详」按钮（#1191：直达任务详情弹窗，与整块点击开面板并存）
+   * + 右端「详」按钮（#2190：与整块点击一样开任务面板）
    * @param total 进行中的任务总数（计数左半）；分母取任务总表
    */
   private addHead(total: number) {
@@ -227,7 +223,7 @@ export default class QuestTracker extends Node {
       "gold",
     );
     blockClickThrough(detail);
-    detail.on(Node.EventType.TOUCH_END, () => this.onOpenDetail(), this);
+    detail.on(Node.EventType.TOUCH_END, () => this.onOpen(), this);
     this.addChild(detail);
   }
 
