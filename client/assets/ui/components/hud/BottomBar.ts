@@ -25,7 +25,6 @@ import SoulWardrobeDialog from "../dialogs/SoulWardrobeDialog";
 import RankUpgradeDialog from "../dialogs/RankUpgradeDialog";
 import RebirthDialog from "../dialogs/RebirthDialog";
 import NobleDialog from "../dialogs/NobleDialog";
-import FashionDialog from "../dialogs/FashionDialog";
 import CardCollectionDialog from "../dialogs/CardCollectionDialog";
 import BottomNavButton from "./BottomNavButton";
 import RoleExpBarView from "./RoleExpBarView";
@@ -89,8 +88,6 @@ export default class BottomBar extends Node {
   private rankUpgradeDialog = new RankUpgradeDialog();
   /** 转生弹窗（#1839 稿 .nav-sub 第三颗；转生口径与门槛见 utils/rebirth 相关链路） */
   private rebirthDialog = new RebirthDialog();
-  /** 时装衣柜（#1839 稿 .nav-sub 第四颗） */
-  private fashionDialog = new FashionDialog();
   /** 贵族等级弹窗（#1951 设计稿 34，成长入口第五颗） */
   private nobleDialog = new NobleDialog();
   /** 卡片收集弹窗（GrowthEntries 第七颗） */
@@ -155,7 +152,7 @@ export default class BottomBar extends Node {
     this.shortcutAnchor = view.shortcutBar;
     // 自动挂机开关（图标随挂机状态切换，状态由 AutoBattle 回调同步；清理自挂 NODE_DESTROYED）
     new AutoFightButton(view.autoFight!);
-    // 成长线入口（#1387 → #1839 稿 .nav-sub + 军阶，共六颗）：称号 / 元神 / 军阶 / 转生 / 时装 / 贵族各接对应弹窗
+    // 成长线入口（#1387 → #1839 稿 .nav-sub + 军阶）：称号 / 元神 / 军阶 / 转生 / 贵族 / 卡片各接对应弹窗（时装入口已移入角色信息弹窗）
     // 键序 = prefab 里 growthEntries 的节点顺序（bindGrowthEntries 按对象键序取节点，中栏军阶插在元神之后）
     // 贵族等级弹窗（#1951 设计稿 34）：底部「前往商城」复用本类 openMall 同一条路
     this.nobleDialog.setGoMallHandler(() => this.openMall());
@@ -165,7 +162,6 @@ export default class BottomBar extends Node {
         soul: () => this.warSoulDialog.open(),
         rank: () => this.rankUpgradeDialog.open(),
         rebirth: () => this.rebirthDialog.open(),
-        fashion: () => this.fashionDialog.open(),
         noble: () => this.nobleDialog.open(),
         cards: () => this.cardCollectionDialog?.open(),
       });
