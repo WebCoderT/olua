@@ -1854,6 +1854,18 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     // world 帧走 map 频道（阶段二）：客户端须在三条连接都 welcome 后才发 worldJoin，
     // 保证这里 map 连接已登记。worldJoin 本身走 self（上行只在 self）。
     this.sendToAccount(accountId, frame);
+    // 进图补状态基线（#2165）：切图重载时客户端会 StatusManager.reset() 清空本地状态，
+    // 而新场景幂等复用 socket、不走 welcome → 拿不到 pushRoleUpdate 的建连 statuses 帧；
+    // syncRoles 的 statusSyncSignature 只看状态集合，切图没改状态也不会补推。
+    // 这里随进图补一帧整份快照，与建连基线同款（客户端整表重建，天然幂等）；签名一并同步，
+    // 免得下一轮 syncRoles 再推一次。roleSyncSignature 刻意不动 —— 属性帧仍要按 updated_at
+    // 的变化重推，不能被这帧吞掉。
+    const statusSignature = this.roles.statusStateSignatureOf(accountId);
+    socket.statusSyncSignature = statusSignature;
+    this.send(socket, {
+      type: "statuses",
+      data: { statuses: this.roles.statusSnapshotOf(accountId) },
+    } satisfies RealtimeStatusMessage);
     // 玩家互见（#324）：随 world 应答发一份同图全量快照（增量帮不上「刚进图的人」）
     this.presence.join(accountId, dest.roomId);
     // AOI 基线（#810）：进图这一刻还不知道他在哪（pos 帧随后才到），所以上面给的是

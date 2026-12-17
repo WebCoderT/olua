@@ -8,6 +8,8 @@
  * 三、**三连接同握手**：三条连接各连 /realtime、/realtime/map、/realtime/combat，都收到 welcome；
  * 四、**路径与票频道一致校验**：拿 map 票连 /realtime/combat 被拒（401）；
  * 五、**worldJoin 后 world 帧到 map 连接**：self 发 worldJoin，world 帧落在 map 连接、不落 self。
+ * 六、**worldJoin 补推状态基线**（#2165）：进图时 self 连接收到一帧 statuses 快照（切图重载靠它重建
+ *    图标栏），map/combat 连接不收；签名同步后，无状态变化时轮询不重复推。
  *
  * 走 dist/，前置 npm run build。用法：npm run test:e2e:realtime-channels
  */
@@ -158,6 +160,8 @@ function connectWs(url) {
     check(!wrong.welcome, "拿 map 票连 combat 路径被拒（无 welcome）", `closeCode=${wrong.closeCode}`);
 
     group("四、worldJoin 后 world 帧到 map 连接");
+    // 建连基线那一帧 statuses 已在 welcome 之后送达（pushRoleUpdate），记下此刻数量作为对比基准
+    const selfStatusesBeforeJoin = selfCon.frames.filter((f) => f.type === "statuses").length;
     // self 连接发 worldJoin
     selfCon.socket.send(JSON.stringify({ type: "worldJoin", data: { mapId: "0" } }));
     await new Promise((r) => setTimeout(r, 1200));
@@ -166,7 +170,28 @@ function connectWs(url) {
     check(worldOnMap, "world 帧到达 map 连接");
     check(!worldOnSelf, "world 帧不落在 self 连接（职责纯粹）");
 
-    if (failed === 0) console.log(`\nPASS：三通道实时连接（三票/解票/三握手/频道校验/world 路由）全部通过（${passed} 项）。`);
+    group("五、worldJoin 补推状态基线（#2165）");
+    // 进图（attachToRoom）补一帧整份 statuses —— 切图重载复用 socket 时客户端靠它重建图标栏
+    const selfStatuses = selfCon.frames.filter((f) => f.type === "statuses");
+    check(
+      selfStatuses.length > selfStatusesBeforeJoin,
+      "worldJoin 后 self 连接收到补推的 statuses 帧",
+      `before=${selfStatusesBeforeJoin} after=${selfStatuses.length}`,
+    );
+    check(
+      selfStatuses.length >= 2 && selfStatuses.slice(1).every((f) => Array.isArray(f.data && f.data.statuses)),
+      "补推的 statuses 帧带数组快照",
+    );
+    check(!mapCon.frames.some((f) => f.type === "statuses"), "statuses 帧不落在 map 连接");
+    check(!combatCon.frames.some((f) => f.type === "statuses"), "statuses 帧不落在 combat 连接");
+
+    // 签名同步：补推后 socket.statusSyncSignature 已更新，状态集合没变时下一轮 syncRoles 不重复推
+    const countBeforeIdle = selfCon.frames.filter((f) => f.type === "statuses").length;
+    await new Promise((r) => setTimeout(r, 400));
+    const countAfterIdle = selfCon.frames.filter((f) => f.type === "statuses").length;
+    check(countAfterIdle === countBeforeIdle, "状态未变时轮询不重复推 statuses（签名已同步）", `${countBeforeIdle} -> ${countAfterIdle}`);
+
+    if (failed === 0) console.log(`\nPASS：三通道实时连接（三票/解票/三握手/频道校验/world 路由/worldJoin 状态基线）全部通过（${passed} 项）。`);
     else console.log(`\n失败 ${failed} 项 / 通过 ${passed} 项`);
   } catch (error) {
     failed += 1;
