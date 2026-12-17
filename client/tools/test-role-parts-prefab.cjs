@@ -65,6 +65,15 @@ function main() {
       "刚体/碰撞圆不在 prefab（运行时配置，权威在 configs/role）");
   }
 
+  console.log("\n— 头顶栏重排（#2175）—");
+  const growth = read("assets/ui/helpers/parts/growth-parts.ts");
+  const displaySrc = read("assets/ui/components/role/RoleDisplay.ts");
+  const managerSrc = read("assets/ui/core/OtherPlayerManager.ts");
+  check(growth.includes("reflowHead") && growth.includes("updateLayout(true)"),
+    "mountTitleShow 挂/摘称号后强制 Layout 重排");
+  check(displaySrc.includes("GameUiHelper.reflowHead(head)") && managerSrc.includes("GameUiHelper.reflowHead(head)"),
+    "主角/远端插血条后强制 Layout 重排（否则子件堆在旧位置）");
+
   console.log("\n— 静态注入 —");
   check(game.includes("setRolePartsPrefab(") && game.includes("basicRolePrefab"), "Game.ts 注入 basicRolePrefab");
   check(scene.includes("basicRolePrefab") && !game.includes("resources.load"),

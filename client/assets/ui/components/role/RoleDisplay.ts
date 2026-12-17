@@ -145,6 +145,8 @@ export default class RoleDisplay extends Component {
     } else {
       head.addChild(hpBar);
     }
+    // 血条替换占位后强制重排（#2175）：Layout 默认下一帧才更新，否则子件堆在旧位置
+    GameUiHelper.reflowHead(head);
   }
 
   /**
