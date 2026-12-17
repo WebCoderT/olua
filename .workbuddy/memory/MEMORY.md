@@ -13,7 +13,8 @@
 
 ## 测试与门禁
 - 门禁 = `ci-static` + `e2e-all` + `client-test`；用户没说「自己测试」只到 `make client-check`。
-- 只校验代码不校验数据；改守点必反证，反证基于 `stripComments` 后同一份文本。
+- 只校验代码不校验数据；改守点必反证，反证基于 `stripComments` 后同一份文本。**守点只保留逻辑校验（读源码断言行为/协议/接线）；读素材 plist/png、prefab/scene/meta 外观结构的守点按整文件删（用户口径 2026-12-17，#2176）。现存 15 审计 / 50 e2e / 38 客户端单测，数量声明用 `audit-count-claims --write` 同步。**
+- **Windows 守点两坑**：① `new URL(import.meta.url).pathname` 在 Windows 拼出 `C:\C:\...` → 用 `fileURLToPath(import.meta.url)`；② CRLF 下正则末尾 `.*$` 遇 `\r` 失配 → 本机假绿/CI(LF)真红。凡按行正则判定的守点，read/source 一律 `.replace(/\r\n/g,"\n")`。
 - `make ci-static` 前置三次 `npm ci`；`make e2e-all` 先 `make server-build`；改 src 先 `make server-build`，红时读服务端日志。
 - node:sqlite `db.exec(sql, params)` 不绑定参数 → 带参一律 `db.prepare(sql).run(...args)`。
 - 加协议字段两端同批（`e2e-protocol-slim`）；下线旧字段 = 建表 + DTO/仓储/缓存 + 客户端回落同批删。
