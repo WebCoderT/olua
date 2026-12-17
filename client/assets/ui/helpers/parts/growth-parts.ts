@@ -6,7 +6,7 @@
  */
 
 
-import { Button, Color, Graphics, instantiate, isValid, Label, Node, Prefab, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
+import { Button, Color, Graphics, instantiate, isValid, Label, Layout, Node, Prefab, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
 import Card from "../../components/common/Card";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
@@ -356,18 +356,41 @@ export function createTitleAnimation(config: TitleLevelConfig, size: Size = titl
    */
   export function mountTitleShow(head: Node, tier: number): Node | null {
     const existing = head.getChildByName("title_show");
+    let changed = false;
     if (existing) {
       // 先摘下再销毁：destroy 当帧内节点仍挂在父节点上，会与新建的名牌同时参与一次布局
       existing.removeFromParent();
       existing.destroy();
+      changed = true;
     }
-    if (!Number.isFinite(tier) || tier <= 0) return null;
+    if (!Number.isFinite(tier) || tier <= 0) {
+      // #2175：摘掉称号后也必须重排 —— Layout 的更新在下一帧才来，
+      // 期间军衔/血条仍停在旧位置（prefab 反序列化的 head 尤其明显，全部挤在一起）
+      if (changed) reflowHead(head);
+      return null;
+    }
     const config = getTitleLevel(tier);
-    if (!config) return null;
+    if (!config) {
+      if (changed) reflowHead(head);
+      return null;
+    }
     const node = createTitleAnimation(config, TITLE_SHOW.size);
     node.name = "title_show";
     head.insertChild(node, TITLE_SHOW.siblingIndex);
+    reflowHead(head);
     return node;
+  }
+
+  /**
+   * 头顶栏内容变更后强制重排（#2175）
+   *
+   * Cocos Layout 的排布结果默认下一帧才更新（引擎注释：除非手动 updateLayout）。
+   * 旧版 head 是代码 new 出来的，addChild 时引擎即时排；prefab 化后 head 的 Layout
+   * 在反序列化时已按初始子件排好，运行时插入称号/血条若不手动重排，新子件堆在旧位置
+   * —— 截图里称号、军衔、血条全挤在角色身上就是这个原因。
+   */
+  export function reflowHead(head: Node): void {
+    head.getComponent(Layout)?.updateLayout(true);
   }
 
 

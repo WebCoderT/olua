@@ -759,6 +759,7 @@ export default class OtherPlayerManager {
     } else {
       head.addChild(hpBar);
     }
+    GameUiHelper.reflowHead(head);
     // 外观装配：衣服/武器节点来自 prefab，攻击完成回调空实现（远端无攻击锁）
     const roleAppearance = new RoleAppearance(display.clothNode!, display.weaponNode!, () => {});
     /** 名牌与身上特效（#1978）：与主角同一份装配代码（mountTitleShow / StatusEffectLayer） */
