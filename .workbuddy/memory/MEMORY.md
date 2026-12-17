@@ -42,10 +42,11 @@
 - `TargetInfo.localID` 只有一段；编辑器回写易物化孤儿副本。改序列化必须 ↔ TS `@property` 一一对应。
 - HUD 样板 = BottomBar：子件烘 prefab，根 `@property(Node)` 集中引用，控制器只调 View 数据接口。
 - prefab 旧键名 = 绑定等于没绑：迁移残留键 TS 不认识会静默丢弃。
+- `@property` 声明类型必须与 prefab 引用对象真实 `__type__` 一致（#2170）：生成器 `b.label()` 返回**节点** id，若组件声明 `Label` 会静默强转 → 写 `.string` 落空、全显示样板值；要么 `@property(Node)` + 运行时 `getComponent(Label)`，要么生成器改塞组件 id。诊断先看 prefab 里该字段指向对象的 `__type__`。
 
 ## 仓库 / 远端
 - `git fetch origin` 卡 → `git fetch <URL> master` → `--ff-only`（URL fetch 不更新 remote refs）。
-- 推 GitHub 用 https（SSH 22 不通）；Gitee 用 SSH；`gh pr create --head WebCoderT:<branch>`。
+- 推 GitHub：**优先 SSH-over-443**（`ssh://git@ssh.github.com:443/WebCoderT/olua.git`，配 `GIT_SSH_COMMAND="ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new"`）；github.com:443 直连常不通、环境代理 502，但 ssh.github.com:443 与 api.github.com（gh api）通。Gitee 用 origin SSH；`gh pr create --head WebCoderT:<branch>`。
 - filter-repo 会删 origin，重写后必须重建。死分支判据 = PR `mergeCommit` 在不在 master 历史。
 
 ## 素材 / 部署 / admin
