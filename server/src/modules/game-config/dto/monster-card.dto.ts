@@ -104,7 +104,7 @@ export class CardMaterialDto {
 export class MonsterCardStarDto {
   @ApiProperty({ description: "卡片 id" })
   cardId: string;
-  @ApiProperty({ description: "目标星级（2~10）" })
+  @ApiProperty({ description: "目标星级（1~10；1 星是持有即享的基础加成，无需合成材料）" })
   targetStar: number;
   @ApiProperty({ description: "材料清单（星级 + 数量）", type: [CardMaterialDto] })
   materials: CardMaterialDto[];

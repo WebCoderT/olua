@@ -173,6 +173,22 @@ ok("新建卡按品质选默认属性、星级规则按属性类型选缺省值"
   assert.match(gameConfigService, /dto\.attrKey \?\? defaultAttrKeyOfQuality\(quality\)/);
   assert.match(gameConfigService, /dto\.attrValue \?\? defaultStarValueOfAttrKey\(attrKey\)/);
 });
+console.log("\n管理端 1 星属性成长（#2199）");
+ok("服务端放开 1 星规则创建/编辑（assertStarRange 下限 1）", () => {
+  assert.match(gameConfigService, /targetStar < 1 \|\| targetStar > maxStar/);
+  assert.match(gameConfigService, /目标星级必须是 1 ~ \$\{maxStar\}/);
+});
+ok("管理端表格与一键补齐从 1 星起（而非 2 星）", () => {
+  const targets = [...adminCardsPage.matchAll(/Math\.max\(0, card\.maxStar\)/g)];
+  assert.ok(targets.length >= 2, `表格与 fillMissingStars 两处都从 1 星起，实际 ${targets.length} 处`);
+  assert.match(adminCardsPage, /持有即享 · 1 星/);
+  assert.match(adminCardsPage, /删掉后只持有 1 张卡的玩家将不再获得这份属性/);
+});
+ok("累计加成注释含 1 星、一键补齐缺省按属性类型", () => {
+  assert.match(adminCardsPage, /1\.\.targetStar 每一星的 attrValue 相加（含 1 星持有即享）/);
+  assert.match(adminCardsPage, /isRate \? 1 : 100/);
+});
+
 ok("1 星规则迁移脚本：补 target_star=1、按属性类型定值、重算老号并提示在线号需 API 刷新", () => {
   assert.match(star1Script, /target_star = 1/);
   assert.match(star1Script, /RATE_KEYS\.has\(card\.attr_key\) \? RATE_STAR_VALUE : INT_STAR_VALUE/);

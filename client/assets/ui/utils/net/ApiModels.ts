@@ -7731,7 +7731,7 @@ export type MonsterCardStar = {
    */
   cardId: string;
   /**
-   * 目标星级（2~10）
+   * 目标星级（1~10；1 星是持有即享的基础加成，无需合成材料）
    */
   targetStar: number;
   /**
