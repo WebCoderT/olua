@@ -74,9 +74,8 @@ import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
 import { LOTTERY_ENABLED_POOL_MAX, LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
 import {
-  CARD_STAR_MIN, CARD_STAR_MAX, CARD_MATERIAL_COUNT_MAX, CARD_ATTR_KEYS, CARD_DEFAULT_ATTR,
-  CARD_DEFAULT_STAR_VALUE, CARD_ATTR_VALUE_MIN, CARD_ATTR_VALUE_MAX,
-  defaultCardId,
+  CARD_STAR_MIN, CARD_STAR_MAX, CARD_MATERIAL_COUNT_MAX, CARD_ATTR_KEYS, CARD_ATTR_VALUE_MIN, CARD_ATTR_VALUE_MAX,
+  defaultCardId, defaultAttrKeyOfQuality, defaultStarValueOfAttrKey,
 } from "../../common/constants/monster-cards";
 import { RuntimeConfigService } from "./runtime-config.service";
 import {
@@ -1663,14 +1662,17 @@ export class GameConfigService {
     if (this.monsterCards.findById(id)) {
       throw BizException.conflict(BizCode.MONSTER_CARD_ALREADY_EXISTS, `卡片 id ${id} 已存在`);
     }
-    const attrKey = dto.attrKey ?? CARD_DEFAULT_ATTR;
+    const quality = dto.quality ?? 1;
+    // #2195：新建卡按品质自动选属性（普通生命/稀有一生命回复/传说暴击/珍藏暴伤/特殊破甲），
+    // 运营显式传 attrKey 时仍以传入为准
+    const attrKey = dto.attrKey ?? defaultAttrKeyOfQuality(quality);
     this.assertCardAttrKey(attrKey);
     const row: MonsterCardRow = {
       id,
       monster_id: monsterId,
       label: (dto.label ?? "").trim() || `卡片·${monsterId}`,
       icon: (dto.icon ?? "").trim(),
-      quality: dto.quality ?? 1,
+      quality,
       max_star: dto.maxStar ?? CARD_STAR_MAX,
       attr_key: attrKey,
       updated_at: Date.now(),
@@ -1741,7 +1743,7 @@ export class GameConfigService {
     if (this.monsterCardStars.find(cardId, targetStar)) {
       throw new BizException(BizCode.PARAM_INVALID, `卡片 ${cardId} 的 ${targetStar} 星规则已存在，请用编辑`);
     }
-    const { materials, attrValue } = this.parseStarConfig(dto);
+    const { materials, attrValue } = this.parseStarConfig(dto, card.attr_key);
     const row: MonsterCardStarRow = {
       card_id: cardId,
       target_star: targetStar,
@@ -1761,7 +1763,7 @@ export class GameConfigService {
     if (!existing) {
       throw BizException.notFound(BizCode.MONSTER_CARD_STAR_NOT_FOUND, `卡片 ${cardId} 的 ${targetStar} 星规则不存在`);
     }
-    const { materials, attrValue } = this.parseStarConfig(dto);
+    const { materials, attrValue } = this.parseStarConfig(dto, card.attr_key);
     const next: MonsterCardStarRow = {
       ...existing,
       materials,
@@ -1799,7 +1801,7 @@ export class GameConfigService {
    * DTO 的 class-validator 只认键和基本类型；这一层补「语义形状」校验：
    * 材料非空、star/count 在取值域、attrValue 是有限整数。校验失败 50173（请求形状错，400）。
    */
-  private parseStarConfig(dto: MonsterCardStarBodyDto): { materials: string; attrValue: number } {
+  private parseStarConfig(dto: MonsterCardStarBodyDto, attrKey: string): { materials: string; attrValue: number } {
     // #2152：升级张数已统一到 card_level_thresholds，materials 只留作旧配置留档；
     // 新提交可以不带，服务端存空数组，不再拿它做升级判定。
     const materials = dto.materials ?? [];
@@ -1811,7 +1813,8 @@ export class GameConfigService {
         throw new BizException(BizCode.MONSTER_CARD_CONFIG_INVALID, `材料数量必须是 1~${CARD_MATERIAL_COUNT_MAX} 的整数`);
       }
     }
-    const attrValue = dto.attrValue ?? CARD_DEFAULT_STAR_VALUE;
+    // #2195：整数键（生命/回复）缺省 100、rate 键（暴击/暴伤/破甲）缺省 1（=0.1%）
+    const attrValue = dto.attrValue ?? defaultStarValueOfAttrKey(attrKey);
     if (!Number.isInteger(attrValue) || attrValue < CARD_ATTR_VALUE_MIN || attrValue > CARD_ATTR_VALUE_MAX) {
       throw new BizException(
         BizCode.MONSTER_CARD_CONFIG_INVALID,

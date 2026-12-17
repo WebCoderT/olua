@@ -37,6 +37,11 @@ const ATTRIBUTE_OPTIONS = [
 ] as const;
 const attrLabel = (key: string) => ATTRIBUTE_OPTIONS.find((item) => item.key === key)?.label ?? key;
 
+/** 品质 → 默认属性（#2195）：与服务端 CARD_QUALITY_ATTR 同源，新建卡切换品质时自动带出 */
+const QUALITY_ATTR: Record<number, CardAttrKey> = {
+  1: "maxHp", 2: "hpRecover", 3: "critRate", 4: "critDamage", 5: "defIgnore",
+};
+
 const emptyCardForm = (): CardForm => ({ monsterId: "", label: "", icon: "", quality: 1, maxStar: STAR_MAX, attrKey: "maxHp" });
 const emptyStarForm = (): StarForm => ({ attrValue: 1 });
 
@@ -418,7 +423,12 @@ export function MonsterCardsPage() {
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="品质">
-              <Select value={String(form.quality)} onChange={(e) => setForm({ ...form, quality: Number(e.target.value) })}>
+              <Select value={String(form.quality)} onChange={(e) => {
+                const quality = Number(e.target.value);
+                // 新建时按品质自动带出默认属性（用户仍可在上面「卡片属性」手动改）；
+                // 编辑已有卡时只改品质，不推翻运营已选定的属性。
+                setForm({ ...form, quality, ...(creating ? { attrKey: QUALITY_ATTR[quality] ?? "maxHp" } : {}) });
+              }}>
                 {CARD_QUALITIES.map((item) => <option key={item.value} value={String(item.value)}>{item.label}</option>)}
               </Select>
             </Field>
@@ -519,7 +529,7 @@ export function MonsterCardsPage() {
         >
           <Field
             label="本星加成值"
-            hint={`属性由这张卡统一指定（${attrLabel(data?.list.find((c) => c.id === expanded)?.attrKey ?? "maxHp")}），这里只填这一星加多少；缺省 1`}
+            hint={`属性由这张卡统一指定（${attrLabel(data?.list.find((c) => c.id === expanded)?.attrKey ?? "maxHp")}），这里只填这一星加多少；生命/回复缺省 100、暴击/暴伤/破甲缺省 1（=0.1%）`}
           >
             <div className="flex items-center gap-2">
               <Input type="number" value={String(starForm.attrValue)}
