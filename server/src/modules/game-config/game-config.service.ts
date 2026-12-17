@@ -1785,12 +1785,18 @@ export class GameConfigService {
     return { cardId, targetStar };
   }
 
-  /** 星级必须落在 [2, max_star]：1 星是初始态，没有「合成到 1 星」 */
+  /**
+   * 星级必须落在 [1, max_star]（#2199 放开 1 星）。
+   *
+   * 1 星规则是「持有即享」的基础加成：门槛表里 1 星=持 1 张，玩家一拿到卡就吃这份加成，
+   * 不需要合成材料。它和普通星级走同一条规则表，只是 materials 恒为空 —— 运营可在管理端
+   * 像其他星级一样配置它的 attrValue，管理端会标注「持有即享·无需合成」。
+   */
   private assertStarRange(targetStar: number, maxStar: number): void {
-    if (!Number.isInteger(targetStar) || targetStar < 2 || targetStar > maxStar) {
+    if (!Number.isInteger(targetStar) || targetStar < 1 || targetStar > maxStar) {
       throw new BizException(
         BizCode.MONSTER_CARD_CONFIG_INVALID,
-        `目标星级必须是 2 ~ ${maxStar} 的整数（1 星是初始态，没有合成规则）`,
+        `目标星级必须是 1 ~ ${maxStar} 的整数`,
       );
     }
   }

@@ -62,7 +62,7 @@ function attributeText(attrKey: string, value: number): string {
   return Number.isFinite(value) && value !== 0 ? `${attrLabel(attrKey)} +${value}` : "—";
 }
 
-/** 升到 targetStar 的累计加成：把 2..targetStar 每一星的 attrValue 相加。 */
+/** 升到 targetStar 的累计加成：把 1..targetStar 每一星的 attrValue 相加（含 1 星持有即享）。 */
 function cumulativeValue(rules: MonsterCardStar[], targetStar: number): number {
   return rules.reduce((sum, rule) => rule.targetStar <= targetStar ? sum + (Number(rule.attrValue) || 0) : sum, 0);
 }
@@ -129,17 +129,19 @@ export function MonsterCardsPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  /** 一键补齐：只创建缺失的 2..maxStar 规则，已配的星不动（运营手改过的配方不会被覆盖）。 */
+  /** 一键补齐：创建缺失的 1..maxStar 规则（含 1 星持有即享），已配的不动（手改过的配方不覆盖）。 */
   const fillMissingStars = async (card: MonsterCard) => {
     if (!canWrite || !expanded) return;
     const existing = new Set(stars.map((s) => s.targetStar));
-    const missing = Array.from({ length: Math.max(0, card.maxStar - 1) }, (_, i) => i + 2)
+    const missing = Array.from({ length: Math.max(0, card.maxStar) }, (_, i) => i + 1)
       .filter((star) => !existing.has(star));
     if (!missing.length) return;
     setStarFilling(true);
     try {
       for (const targetStar of missing) {
-        await monsterCardStarsApi.create(card.id, String(targetStar), { attrValue: 1 });
+        // 按卡片属性类型给缺省：整数键 100、rate 键 1（=1%），与服务端 defaultStarValueOfAttrKey 同源
+        const isRate = ["critRate", "critDamage", "defIgnore"].includes(card.attrKey);
+        await monsterCardStarsApi.create(card.id, String(targetStar), { attrValue: isRate ? 1 : 100 });
       }
       toastSuccess(`已补齐 ${missing.length} 条星级规则`);
       await loadStars(card.id);
@@ -450,7 +452,8 @@ export function MonsterCardsPage() {
         >
           {(() => {
             const card = data.list.find((c) => c.id === expanded)!;
-            const targets = Array.from({ length: Math.max(0, card.maxStar - 1) }, (_, i) => i + 2);
+            // #2199：1 星规则放开配置（持有即享的基础加成），表格从 1 星起显示
+            const targets = Array.from({ length: Math.max(0, card.maxStar) }, (_, i) => i + 1);
             return (
               <>
                 <div className="mb-3 flex items-center justify-between gap-3">
@@ -479,7 +482,11 @@ export function MonsterCardsPage() {
                         const rule = stars.find((s) => s.targetStar === star);
                         return (
                           <tr key={star} className="transition hover:bg-surface-4/30">
-                            <td className={tdClass}><Badge tone="gold">升 {star} 星</Badge></td>
+                            <td className={tdClass}>
+                              {star === 1
+                                ? <Badge tone="jade">持有即享 · 1 星</Badge>
+                                : <Badge tone="gold">升 {star} 星</Badge>}
+                            </td>
                             <td className={`${tdClass} text-xs text-ink-2`}>{rule ? attributeText(card.attrKey, rule.attrValue) : "—"}</td>
                             <td className={`${tdClass} text-xs text-ink-2`}>{rule ? attributeText(card.attrKey, cumulativeValue(stars, star)) : "—"}</td>
                             <td className={`${tdClass} text-xs text-ink-4`}>{rule ? formatTime(rule.updatedAt) : "—"}</td>
@@ -529,7 +536,7 @@ export function MonsterCardsPage() {
         >
           <Field
             label="本星加成值"
-            hint={`属性由这张卡统一指定（${attrLabel(data?.list.find((c) => c.id === expanded)?.attrKey ?? "maxHp")}），这里只填这一星加多少；生命/回复缺省 100、暴击/暴伤/破甲缺省 1（=0.1%）`}
+            hint={`属性由这张卡统一指定（${attrLabel(data?.list.find((c) => c.id === expanded)?.attrKey ?? "maxHp")}），这里只填这一星加多少；生命/回复缺省 100、暴击/暴伤/破甲缺省 1（=1%）`}
           >
             <div className="flex items-center gap-2">
               <Input type="number" value={String(starForm.attrValue)}
@@ -552,7 +559,11 @@ export function MonsterCardsPage() {
       <ConfirmDialog
         open={!!removingStar}
         title="删除星级规则"
-        description={removingStar ? `确定删除升 ${removingStar.targetStar} 星的属性成长规则？删掉后这一星不再加属性。` : undefined}
+        description={removingStar
+          ? (removingStar.targetStar === 1
+              ? "确定删除 1 星的「持有即享」基础加成？删掉后只持有 1 张卡的玩家将不再获得这份属性。"
+              : `确定删除升 ${removingStar.targetStar} 星的属性成长规则？删掉后这一星不再加属性。`)
+          : undefined}
         confirmText="删除"
         loading={starSaving}
         onCancel={() => setRemovingStar(null)}
