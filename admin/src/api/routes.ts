@@ -1318,6 +1318,39 @@ export const routes = {
      */
     update: (id: string) => `/admin/npcs/${encodeURIComponent(id)}`,
   },
+  /** adminQuestChain 模块（5 个接口） */
+  adminQuestChain: {
+    /**
+     * 任务链列表（GET /admin/quest-chains）
+     *
+     * 全部链（按 sort_order 升序），每条带完整节点顺序。管理端据此画「一个连着一个」。
+     */
+    list: "/admin/quest-chains",
+    /**
+     * 新建任务链（POST /admin/quest-chains）
+     *
+     * id 唯一（重复 → 40000）。新建后是空链，用 `PUT :id/nodes` 往里加任务。
+     */
+    create: "/admin/quest-chains",
+    /**
+     * 删除任务链（DELETE /admin/quest-chains/{id}）
+     *
+     * 删链 + 清节点，并把链上任务的 `prev_quest_id` 清空（否则它们还挂着旧前置）。链上仍有玩家进度时拒删（40000）—— 先让玩家清进度或停用链。
+     */
+    remove: (id: string) => `/admin/quest-chains/${encodeURIComponent(id)}`,
+    /**
+     * 编辑任务链属性（PATCH /admin/quest-chains/{id}）
+     *
+     * 部分更新：名称 / 类型 / 启用 / 排序。节点顺序走 `PUT :id/nodes`。id 不存在 → 40000。
+     */
+    update: (id: string) => `/admin/quest-chains/${encodeURIComponent(id)}`,
+    /**
+     * 整链重排（增删节点 / 一个连一个）（PUT /admin/quest-chains/{id}/nodes）
+     *
+     * `questIds` 是**完整顺序**：服务端删旧节点后按数组重建，并把每个任务的 `prev_quest_id` 回写成上一节点（链首清空）。任务必须存在、数组内无重复、任务不能同时挂两条链（40000）。空数组 = 清空链节点。
+     */
+    reorder: (id: string) => `/admin/quest-chains/${encodeURIComponent(id)}/nodes`,
+  },
   /** adminQuest 模块（4 个接口） */
   adminQuest: {
     /**

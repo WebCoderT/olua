@@ -2494,6 +2494,26 @@ export interface QuestRow {
   updated_at: number;
 }
 
+/** 一条任务链（`quest_chains` 表；#2183 运营编排的「一个连一个」） */
+export interface QuestChainRow {
+  id: string;
+  label: string;
+  /** main / daily / weekly（与任务 kind 同口径，决定链首任务怎么接） */
+  kind: string;
+  /** 0 = 停用（不自动接链首、不自动接下一环） */
+  enabled: number;
+  sort_order: number;
+  updated_at: number;
+}
+
+/** 链里的一个节点（`quest_chain_nodes` 表；(chain_id, quest_id) 主键） */
+export interface QuestChainNodeRow {
+  chain_id: string;
+  quest_id: string;
+  /** 链内顺序，0 起 */
+  seq: number;
+}
+
 /**
  * 任务进度一行（`quest_progress` 表；(role_id, quest_id) 主键）
  *

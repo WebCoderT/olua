@@ -8,7 +8,6 @@ import UiHelper from "../../helpers/UiHelper";
 import { QuestApi } from "../../utils/net/Api";
 import { QUEST_OBJECTIVE_LABELS } from "../../../configs/game-config";
 import { monsterLabelOf } from "../../../configs/game-config";
-import { npcs } from "../../../configs/game-config";
 import { items } from "../../../configs/items";
 import type { ToneKey } from "../../../configs/sizes";
 import { clearChildren } from "../../utils/node/NodeTree";
@@ -431,12 +430,10 @@ export default class QuestDialog extends BaseDialog {
 
   //#region 零件
 
-  /** 目标键 → 可读名字（怪物 / NPC / 物品三张表轮流查；查不到原样显示键） */
+  /** 目标键 → 可读名字（kill 查怪物 / collect 查物品；查不到原样显示键；talk #2183 起删除） */
   private targetName(view: QuestView): string {
     const key = view.quest.objective.target;
-    const type = view.quest.objective.type;
-    if (type === "kill") return monsterLabelOf(key);
-    if (type === "talk") return npcs.get(key)?.label ?? key;
+    if (view.quest.objective.type === "kill") return monsterLabelOf(key);
     return items.get(key)?.label ?? key;
   }
 

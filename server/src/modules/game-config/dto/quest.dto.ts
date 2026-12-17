@@ -18,10 +18,10 @@ import { QuestRow } from "../../../database/rows";
 
 /** 管理端看到的一条任务目标 */
 export class QuestObjectiveDto {
-  @ApiProperty({ description: "目标类型：kill 击杀怪物 / talk 与 NPC 对话 / collect 收集物品", enum: ["kill", "talk", "collect"] })
-  type: "kill" | "talk" | "collect";
+  @ApiProperty({ description: "目标类型：kill 击杀怪物 / collect 收集物品（#2183 起 talk 已删除）", enum: ["kill", "collect"] })
+  type: "kill" | "collect";
 
-  @ApiProperty({ description: "目标键：kill = 怪物 key / talk = NPC id / collect = 物品 id" })
+  @ApiProperty({ description: "目标键：kill = 怪物 key / collect = 物品 id" })
   target: string;
 
   @ApiProperty({ description: "目标数量" })
@@ -147,10 +147,10 @@ export class QuestPageDto extends PageMetaDto {
 
 /** 任务目标编辑入参 */
 export class UpdateQuestObjectiveDto {
-  @ApiPropertyOptional({ description: "目标类型", enum: ["kill", "talk", "collect"] })
+  @ApiPropertyOptional({ description: "目标类型（#2183 起 talk 已删除）", enum: ["kill", "collect"] })
   @IsOptional()
-  @IsIn(["kill", "talk", "collect"], { message: "目标类型只能是 kill / talk / collect" })
-  type?: "kill" | "talk" | "collect";
+  @IsIn(["kill", "collect"], { message: "目标类型只能是 kill / collect（talk 已删除）" })
+  type?: "kill" | "collect";
 
   @ApiPropertyOptional({ description: "目标键（非空）" })
   @IsOptional()

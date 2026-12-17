@@ -180,6 +180,8 @@ const MODULES = {
   adminLeaderboard: { target: "admin", export: "leaderboardsApi" },
   adminGuild: { target: "admin", export: "guildsApi" },
   adminQuest: { target: "admin", export: "questsApi" },
+  // 任务链（#2183）：管理端建链/调序。与 adminQuest（单条任务配置）两张表两套操作
+  adminQuestChain: { target: "admin", export: "questChainsApi" },
   adminReport: { target: "admin", export: "reportsApi" },
   adminAchievement: { target: "admin", export: "achievementsApi" },
   // 游戏数据字典（#655）：管理端查表用的只读快照（与 GET /game-config 同形），

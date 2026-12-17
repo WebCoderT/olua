@@ -76,6 +76,7 @@ import { MonsterSkillRepository } from "./repositories/monster-skill.repository"
 import { GuildRepository } from "./repositories/guild.repository";
 import { SocialRepository } from "./repositories/social.repository";
 import { QuestRepository } from "./repositories/quest.repository";
+import { QuestChainRepository } from "./repositories/quest-chain.repository";
 import { QuestProgressRepository } from "./repositories/quest-progress.repository";
 import { ReportRepository } from "./repositories/report.repository";
 import { PartyRepository } from "./repositories/party.repository";
@@ -170,6 +171,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     GuildRepository,
     SocialRepository,
     QuestRepository,
+    QuestChainRepository,
     QuestProgressRepository,
     ReportRepository,
     PartyRepository,
@@ -253,6 +255,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     GuildRepository,
     SocialRepository,
     QuestRepository,
+    QuestChainRepository,
     QuestProgressRepository,
     ReportRepository,
     PartyRepository,

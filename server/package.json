@@ -69,6 +69,7 @@
     "test:e2e:player-pvp": "node --disable-warning=ExperimentalWarning test/e2e-player-pvp.cjs",
     "test:e2e:lottery": "node --disable-warning=ExperimentalWarning test/e2e-lottery.cjs",
     "test:e2e:samsara": "node --disable-warning=ExperimentalWarning test/e2e-samsara.cjs",
+    "test:e2e:quest-chain": "node --disable-warning=ExperimentalWarning test/e2e-quest-chain.cjs",
     "test:e2e:announcement-playback": "node --disable-warning=ExperimentalWarning test/e2e-announcement-playback.cjs",
     "dev:split": "node ../scripts/dev-run.cjs",
     "test:e2e:monster-cards": "node --disable-warning=ExperimentalWarning test/e2e-monster-cards.cjs"
