@@ -123,6 +123,7 @@ const FEATURES = {
 
   // 任务与排行
   QuestDialog: "quest",
+  QuestRow: "quest",
   LeaderboardRow: "quest",
 
   // 地图

@@ -1,20 +1,17 @@
-import { Color, Graphics, Label, Node, Prefab, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
+import { Label, Node, Prefab, Size, Vec2, instantiate, isValid } from "cc";
 import { T } from "../../../configs/tokens";
-import ListRow from "../../components/common/ListRow";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import QuestStore from "../../core/QuestStore";
 import type { QuestView } from "../../core/QuestStore";
-import UiHelper from "../../helpers/UiHelper";
 import { QuestApi } from "../../utils/net/Api";
 import { QUEST_OBJECTIVE_LABELS } from "../../../configs/game-config";
-import { monsterLabelOf, QUEST_KIND_CHARS } from "../../../configs/game-config";
-import type { QuestData } from "../../../configs/game-config";
-import { badgeTone, type BadgeTone } from "../common/Badge";
-import ToneButton from "../common/ToneButton";
+import { monsterLabelOf } from "../../../configs/game-config";
 import { items } from "../../../configs/items";
 import { clearChildren } from "../../utils/node/NodeTree";
 import BaseDialog from "./dialog-kit";
 import QuestBody from "./QuestBody";
+import QuestRow from "./QuestRow";
+import type { QuestRowData, QuestRowKind, QuestRowState } from "./QuestRow";
 import TabItem from "./TabItem";
 import { createTabStrip, paintTabStrip } from "./tab-kit";
 
@@ -23,18 +20,6 @@ type QuestTab = "active" | "available";
 
 /** 页签顺序（与 layout.tabs.columns / layout.texts.tabs 一一对应） */
 const TABS: QuestTab[] = ["active", "available"];
-
-/**
- * 任务类型 → 行首徽章（#2190）
- *
- * 首字取 snapshot 下发的 `QuestData.kind`（main/daily/weekly），客户端不写死任务配置；
- * 配色走 `T.badge` 六档 token：主线金 / 日常玉 / 周常琥珀。
- */
-const QUEST_KIND_BADGE: Record<QuestData["kind"], { char: string; tone: BadgeTone }> = {
-  main: { char: QUEST_KIND_CHARS.main, tone: "gold" },
-  daily: { char: QUEST_KIND_CHARS.daily, tone: "jade" },
-  weekly: { char: QUEST_KIND_CHARS.weekly, tone: "amber" },
-};
 
 /**
  * 任务弹窗（#396：进行中 / 可接，接取与交付都在这里）
@@ -74,66 +59,12 @@ const layout = {
     idleBorder: T.surface[3],
     fontSize: T.fontSize.f14,
   },
-  /** 任务列表（框体主体；稿 `.list` 366 高，中心 -43） */
+  /** 任务列表（旧路径兜底用；prefab 路径走本体里的实体视口） */
   list: { name: "quest_list", position: new Vec2(0, -43), size: new Size(558, 366) },
-  /** 任务行（#2203：以 QuestDialog.prefab 下方三行静态样例为唯一外观口径） */
-  row: {
-    size: new Size(542, 70),
-    fill: new Color(34, 26, 17),
-    border: new Color(110, 82, 40),
-    radius: 6,
-    /** 可交付行的描边与底（jade 45% 描边 + 10% 淡染底，与详情卡同值） */
-    readyBorder: new Color(111, 191, 142, 115),
-    readyFill: new Color(111, 191, 142, 26),
-    nameFontSize: T.fontSize.f14,
-    textFontSize: T.fontSize.f11,
-    nameColor: new Color(237, 226, 204),
-    metaColor: new Color(237, 226, 204),
-    readyColor: new Color(111, 191, 142),
-    /**
-     * 名称/meta 左缘 -207（静态三行口径），行首徽章占 -262~-242，中间留空不压字。
-     * ListRow 文字锚点 0.5 + 左对齐，所以 x = 左缘 + 半宽 = -207 + 150 = -57；
-     * metaY 从 -12 收到 -14，与静态三行一致。
-     */
-    nameX: -57,
-    nameY: 16,
-    nameSize: new Size(300, 20),
-    metaX: -57,
-    metaY: -14,
-    metaSize: new Size(300, 18),
-    /** 行首任务类型徽章（#2190）：主线「主」/ 日常「日」/ 周常「周」，配色走 T.badge */
-    kindBadge: {
-      x: -252,
-      y: 0,
-      width: 20,
-      height: 20,
-      radius: T.radius.r2,
-      fontSize: T.fontSize.f11,
-    },
-    /**
-     * 奖励右缘 186：静态三行原本摆到 240，但运行时的行内按钮占 198~262，
-     * 往左收 54 才不会和按钮叠在一起；字号 12 与静态三行一致。
-     */
-    rewardX: 121,
-    rewardSize: new Size(130, 34),
-    rewardFontSize: T.fontSize.f12,
-    rewardColor: new Color(232, 200, 135),
-    readyRewardColor: new Color(111, 191, 142),
-    /** 行内动作键（64×24）：走 lib/PrimaryButton.prefab 实例，外观由 prefab 唯一决定 */
-    actionSize: new Size(64, 24),
-    actionFontSize: T.fontSize.f11,
-    /** 动作区中心 x：行右缘 271 − 内距 6 − 半键宽 32 ≈ 230 */
-    buttonX: 230,
-  },
-  /** 行内状态角标（稿 `.badge--muted`：走 `T.badge.muted` 配色，只用于「进行中」行） */
-  badge: {
-    height: 18,
-    fontSize: T.fontSize.f10,
-    activeFill: T.surface[3],
-    activeText: T.text[3],
-    text: "进行中",
-  },
-  /** 文案 */
+  /**
+   * 文案模板（只放随数据变化的动态模板与一次性飘字；静态文案 / 行外观全烘在
+   * `QuestRow.prefab` / `QuestDialog.prefab`，运行时不写死界面文字，#2209）
+   */
   texts: {
     tabs: ["进行中", "可 接"],
     activeEmpty: "（没有进行中的任务：去「可接」看一眼）",
@@ -290,49 +221,41 @@ export default class QuestDialog extends BaseDialog {
   //#region 渲染
 
   private render() {
-    const content = this.listContent();
-    if (!content) return;
-    const views = this.tab === "active" ? QuestStore.active() : QuestStore.available();
-    if (views.length === 0) {
-      const emptyText = this.tab === "active" ? layout.texts.activeEmpty : layout.texts.availableEmpty;
-      content.addChild(UiHelper.createLabel("quest_empty", emptyText, layout.row.metaColor, layout.row.textFontSize, new Vec2(), new Size(layout.row.size.width, 32)));
+    const view = this.view;
+    if (!view || !view.rowPrefab || !view.content) {
+      console.warn("QuestDialog: rowPrefab / content 未绑，任务行无法显示 —— 在 QuestDialog.prefab 的 QuestBody 上绑 QuestRow.prefab（#2209）");
       return;
     }
-    views.forEach((view) => content.addChild(this.createRow(view)));
+    const content = view.content;
+    const views = this.tab === "active" ? QuestStore.active() : QuestStore.available();
+
+    // 空态与行列表互斥：静态空态文案烘在 prefab（与 content 平级），运行时只切 active（#2209）
+    if (view.activeEmptyNode) view.activeEmptyNode.active = views.length === 0 && this.tab === "active";
+    if (view.availableEmptyNode) view.availableEmptyNode.active = views.length === 0 && this.tab === "available";
+
+    clearChildren(content);
+    for (const row of views) content.addChild(this.createRow(row, view.rowPrefab));
   }
 
   /**
-   * 内容容器：prefab 路径用实体视口（只清行，滚动位置与视口本身都不重建）；
-   * 旧路径留在 body 里现建一块 —— 两条路都只把行挂到 content 上。
-   */
-  private listContent(): Node | null {
-    if (this.view) {
-      clearChildren(this.view.content!);
-      return this.view.content;
-    }
-    const body = this.body;
-    if (!body || !isValid(body)) return null;
-    clearChildren(body);
-    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
-    body.addChild(list);
-    return list.getComponent(ScrollView)?.content ?? null;
-  }
-
-  /**
-   * 一行任务（稿 `.qrow2`）：名称 + 状态/进度（左）+ 奖励列（右二）+ 动作（右一）
+   * 建一行任务：instantiate `QuestRow.prefab` + 填数据（#2209）
    *
-   * 可交付行整行换玉色描边与淡染底（稿 `.qrow2.ready`，配色与详情卡同值）。
+   * 行的底板 / 三列文字 / 徽章 / 按钮 / 角标全烘在 `QuestRow.prefab`，这里只把动态文本与
+   * 三态数据交给 `QuestRow.apply()` —— 不 new 节点、不画 Graphics、不写坐标 / 尺寸 / 颜色。
    */
-  private createRow(view: QuestView) {
-    const row = layout.row;
-    const ready = view.status === "ready";
+  private createRow(view: QuestView, prefab: Prefab): Node {
+    const node = instantiate(prefab);
+    node.name = `quest_row_${view.quest.id}`;
+    const row = node.getComponent(QuestRow);
+    if (!row || !row.isComplete()) {
+      node.destroy();
+      throw new Error("QuestRow.prefab @property 引用不全：两态行底 / 三列文字 / 三档徽章 / 接取交付按钮 / 角标都要绑（#2209）");
+    }
 
-    // 第二行：进行中看进度，可交付看「可交付」，可接看目标
-    let meta = "";
-    let metaColor = row.metaColor;
+    // 第二行动态说明：进行中看进度，可交付看「可交付」，可接看目标
+    let meta: string;
     if (view.status === "ready") {
       meta = layout.texts.ready;
-      metaColor = row.readyColor;
     } else if (view.status === "accepted") {
       meta = layout.texts.progress.split("{done}").join(`${view.progress}`).split("{total}").join(`${view.target}`);
     } else {
@@ -344,105 +267,22 @@ export default class QuestDialog extends BaseDialog {
         .split("{count}")
         .join(`${view.quest.objective.count}`);
     }
-    // 奖励列（稿 `.qrow2 .reward`：右对齐两行，经验 + 绑元，零值不显示整块）
+    // 奖励两行（经验 + 绑元，零值不显示整块）
     const rewardLines: string[] = [];
     if (view.quest.rewards.exp > 0) rewardLines.push(layout.texts.rewardExp.split("{value}").join(`${view.quest.rewards.exp}`));
     if (view.quest.rewards.bindGold > 0) rewardLines.push(layout.texts.rewardBindGold.split("{value}").join(`${view.quest.rewards.bindGold}`));
 
-    // #1436 批次二：优先 ListRow.prefab（底板 + 三列文字），缺省回退旧工厂。
-    //  动作区（接取/交付按钮、进行中角标）是动态按钮+回调，两种路径都在下面统一 addChild。
-    const prefab: Prefab | null = ListRow.getPrefab();
-    // 可交付行奖励列走玉色（静态三行第 3 行的口径），其余走金色
-    const spec = { ...row, rewardColor: ready ? row.readyRewardColor : row.rewardColor };
-    let node: Node;
-    if (prefab && isValid(prefab)) {
-      node = instantiate(prefab);
-      node.name = `quest_row_${view.quest.id}`;
-      node.getComponent(UITransform)?.setContentSize(row.size.width, row.size.height);
-      node.getComponent(ListRow)?.apply(spec, view.quest.label, meta, rewardLines.join("\n"), ready, metaColor);
-    } else {
-      node = UiHelper.createNode(`quest_row_${view.quest.id}`, new Vec2(), row.size);
-      const graphics = node.addComponent(Graphics);
-      UiHelper.paintRoundedPanel(graphics, row.size, row.radius, ready ? row.readyFill : row.fill, ready ? row.readyBorder : row.border);
-      node.addChild(UiHelper.createLabel(`quest_row_name_${view.quest.id}`, view.quest.label, row.nameColor, row.nameFontSize, new Vec2(row.nameX, row.nameY), row.nameSize, Label.HorizontalAlign.LEFT));
-      node.addChild(UiHelper.createLabel(`quest_row_meta_${view.quest.id}`, meta, metaColor, row.textFontSize, new Vec2(row.metaX, row.metaY), row.metaSize, Label.HorizontalAlign.LEFT));
-      if (rewardLines.length > 0) {
-        node.addChild(UiHelper.createLabel(`quest_row_reward_${view.quest.id}`, rewardLines.join("\n"), spec.rewardColor, row.rewardFontSize, new Vec2(row.rewardX, 0), row.rewardSize, Label.HorizontalAlign.RIGHT, Label.VerticalAlign.CENTER));
-      }
-    }
-
-    // 行首任务类型徽章（#2190）：两种渲染路径都加，独立于 ListRow 的文字列
-    node.addChild(this.createKindBadge(view));
-
-    // 动作区（右一）：可接 / 可交付都走 PrimaryButton；进行中 = 灰角标（只示意状态，不可点）
-    if (view.status === "available") {
-      node.addChild(this.createAction(`quest_accept_${view.quest.id}`, layout.texts.accept, new Vec2(row.buttonX, 0), () => this.accept(view)));
-    } else if (view.status === "ready") {
-      node.addChild(this.createAction(`quest_submit_${view.quest.id}`, layout.texts.submit, new Vec2(row.buttonX, 0), () => this.submit(view)));
-    } else {
-      node.addChild(this.createStateBadge(view));
-    }
-    return node;
-  }
-
-  /**
-   * 行内动作按钮（#2203）
-   *
-   * 优先实例化 `Game.toneButtonPrefab` 注入的 `lib/PrimaryButton.prefab`：交付 / 接取按钮
-   * 与全站库件同一张图片底、同一套文字实例，不再走纯代码 `ToneButton.create()` 的那套矢量底。
-   * 场景未注入时退回纯代码工厂，但固定用 primary 档，保证观感不漂移。
-   */
-  private createAction(name: string, text: string, position: Vec2, onTap: () => void) {
-    const prefab: Prefab | null = ToneButton.getPrefab();
-    let button: Node;
-    let tone: ToneButton | null = null;
-    if (prefab && isValid(prefab)) {
-      button = instantiate(prefab);
-      button.name = name;
-      button.setPosition(position.x, position.y);
-      button.getComponent(UITransform)?.setContentSize(layout.row.actionSize);
-      tone = button.getComponent(ToneButton);
-      if (tone) {
-        tone.fontSize = layout.row.actionFontSize;
-        tone.setText(text);
-      }
-    } else {
-      button = GameUiHelper.createToneButton(name, text, position, layout.row.actionSize, layout.row.actionFontSize, "primary");
-    }
-    if (tone) tone.onTap(onTap, this);
-    else button.on(Node.EventType.TOUCH_END, onTap, this);
-    return button;
-  }
-
-  /**
-   * 行首任务类型徽章（#2190）：主线「主」/ 日常「日」/ 周常「周」
-   *
-   * 配色取 `T.badge` 六档 token（主线 gold / 日常 jade / 周常 amber），底板画法同
-   * `createStateBadge`（1px 描边用填充代替）。类型读 snapshot 下发的 `kind`，认不出的
-   * 由 `questRowToConfig` 归一成 main，这里再兜底一次，保证每行必有一个徽章。
-   */
-  private createKindBadge(view: QuestView) {
-    const badge = layout.row.kindBadge;
-    const kind = QUEST_KIND_BADGE[view.quest.kind] ?? QUEST_KIND_BADGE.main;
-    const palette = badgeTone[kind.tone];
-    const size = new Size(badge.width, badge.height);
-    const node = UiHelper.createNode(`quest_row_kind_${view.quest.id}`, new Vec2(badge.x, badge.y), size);
-    const graphics = node.addComponent(Graphics);
-    UiHelper.paintRoundedPanel(graphics, size, badge.radius, palette.fill, palette.border);
-    node.addChild(UiHelper.createLabel(`${node.name}_text`, kind.char, palette.text, badge.fontSize, new Vec2(), size));
-    return node;
-  }
-
-  /** 「进行中」灰角标（稿 `.badge--muted`：与详情弹窗角标同配色，纯示意不可点） */
-  private createStateBadge(view: QuestView) {
-    const badge = layout.badge;
-    const width = badge.text.length * badge.fontSize + 16;
-    const size = new Size(width, badge.height);
-    const node = UiHelper.createNode(`quest_row_badge_${view.quest.id}`, new Vec2(layout.row.buttonX, 0), size);
-    const graphics = node.addComponent(Graphics);
-    // 徽标无独立描边：fill 与 border 同色，paintRoundedPanel 画出来就是一块均匀淡染
-    UiHelper.paintRoundedPanel(graphics, size, 2, badge.activeFill, badge.activeFill);
-    node.addChild(UiHelper.createLabel(`${node.name}_text`, badge.text, badge.activeText, badge.fontSize, new Vec2(), size));
+    const kind: QuestRowKind =
+      view.quest.kind === "daily" || view.quest.kind === "weekly" ? view.quest.kind : "main";
+    const state: QuestRowState = view.status === "ready" ? "ready" : view.status === "accepted" ? "accepted" : "available";
+    const data: QuestRowData = {
+      name: view.quest.label,
+      meta,
+      reward: rewardLines.join("\n"),
+      kind,
+      state,
+    };
+    row.apply(data, () => this.accept(view), () => this.submit(view));
     return node;
   }
 
