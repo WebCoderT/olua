@@ -51,12 +51,12 @@ function main() {
   if (fs.existsSync(path.join(CLIENT_ROOT, tplPath))) {
     const j = JSON.parse(read(tplPath));
     const nodes = j.filter((o) => o && o.__type__ === "cc.Node").map((o) => o._name);
-    for (const name of ["cloth", "weapon", "role_name", "role_head", "role_rank", "role_hp_text"]) {
+    for (const name of ["cloth", "weapon", "role_name", "role_head", "title_show", "role_rank", "role_hp_text"]) {
       check(nodes.includes(name), `节点 ${name} 在位`);
     }
-    const cloth = j.find((o) => o && o.__type__ === "cc.Sprite" && nodes[j.findIndex((n) => n === "cloth")] !== undefined);
     const spriteFrames = j.filter((o) => o && o.__type__ === "cc.Sprite").map((o) => o._spriteFrame && o._spriteFrame.__uuid__);
     check(spriteFrames[0] && spriteFrames[0].includes("@"), "cloth 有默认裸模帧（打开 prefab 能看到人物）");
+    check(spriteFrames[2] && spriteFrames[2].includes("@"), "title_show 有默认称号帧（打开 prefab 能看到称号，运行时被真实佩戴档替换）");
     const comp = j.find((o) => o && o.nameLabel !== undefined && o.clothNode !== undefined);
     check(!!comp && j[comp.head.__id__]._name === "role_head" && j[comp.weaponNode.__id__]._name === "weapon",
       "RoleDisplay 组件 4 个子件引用齐全");
