@@ -72,6 +72,21 @@ export default class QuestBody extends Component {
   @property({ type: Node })
   public content: Node | null = null;
 
+  /**
+   * 任务行的 prefab（#2209，本体 prefab 字段引用，编辑器里可见可跳转）
+   *
+   * 行结构 / 徽章 / 按钮 / 行底都烘在 `QuestRow.prefab`（与 `SkillListBody.rowPrefab` 同款），
+   * `QuestDialog.render()` 按数据 instantiate；漏绑直接 fail-fast，不留 TS 手拼兜底。
+   */
+  @property({ type: Prefab })
+  public rowPrefab: Prefab | null = null;
+
+  /** 两个空态文案（烘在 prefab，运行时按页签只切 active，不写文字） */
+  @property({ type: Node })
+  public activeEmptyNode: Node | null = null;
+  @property({ type: Node })
+  public availableEmptyNode: Node | null = null;
+
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);

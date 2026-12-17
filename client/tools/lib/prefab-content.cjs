@@ -136,8 +136,17 @@ function listRowOverrides(opt) {
  * 还没有行 prefab 的列表**不登记**（`content` 留空）—— 空着是登记待办，不是画第二份复制。
  */
 const CONTENT_SAMPLES = [
-  // #2203：QuestDialog 不再放 quest_row_sample，编辑器里以 quest_static_grid_row_1/2/3
-  // 三行静态样例为唯一所见；运行时仍按 ListRow.prefab 实例化变长列表。
+  // #2209：QuestDialog 的 quest_list_content 里放一枚 QuestRow 样例行（编辑器所见即所得），
+  // 运行时按 QuestBody.rowPrefab instantiate 变长列表；行结构全烘在 QuestRow.prefab。
+  {
+    prefab: "QuestDialog.prefab",
+    content: "quest_list_content",
+    rel: "ui/prefabs/dialogs/QuestRow.prefab",
+    comp: scriptType("ui/components/dialogs/QuestRow.ts.meta"),
+    sample: "quest_row_sample",
+    requiredProps: [],
+    distinctProps: [],
+  },
   {
     prefab: "PartyDialog.prefab",
     content: "party_member_list_content",
