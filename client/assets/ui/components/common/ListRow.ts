@@ -16,6 +16,8 @@ export interface RowSpec {
   nameColor: Color;
   metaColor: Color;
   readyColor: Color;
+  /** 可交付行奖励列配色（静态三行里第 3 行的玉色） */
+  readyRewardColor?: Color;
   rewardFontSize?: number;
   rewardColor?: Color;
   nameX?: number;
@@ -62,25 +64,27 @@ export default class ListRow extends Component {
   @property
   public rewardText: string = "";
 
-  // ── 绘制规格（token 缺省；apply 时被 QuestDialog 内联 layout 的 row 覆写） ──
+  // ── 绘制规格（缺省值 = QuestDialog.prefab 下方三行静态样例；apply 时仍由调用方覆写） ──
   @property
-  public fill: Color = T.surface[1].clone();
+  public fill: Color = new Color(34, 26, 17);
   @property
-  public border: Color = T.surface[3].clone();
+  public border: Color = new Color(110, 82, 40);
   @property
-  public readyFill: Color = T.jadeFill.clone();
+  public readyFill: Color = new Color(111, 191, 142, 26);
   @property
-  public readyBorder: Color = T.jadeBorder.clone();
+  public readyBorder: Color = new Color(111, 191, 142, 115);
   @property
-  public nameColor: Color = T.gold[5].clone();
+  public nameColor: Color = new Color(237, 226, 204);
   @property
-  public metaColor: Color = T.text[3].clone();
+  public metaColor: Color = new Color(237, 226, 204);
   @property
-  public readyColor: Color = T.jade.clone();
+  public readyColor: Color = new Color(111, 191, 142);
   @property
-  public rewardColor: Color = T.text[3].clone();
+  public rewardColor: Color = new Color(232, 200, 135);
   @property
-  public radius: number = T.radius.r2;
+  public readyRewardColor: Color = new Color(111, 191, 142);
+  @property
+  public radius: number = 6;
   @property
   public nameFontSize: number = T.fontSize.f14;
   @property
@@ -88,13 +92,15 @@ export default class ListRow extends Component {
   @property
   public rewardFontSize: number = T.fontSize.f12;
 
-  // ── 列几何（token 缺省；apply 覆写） ──
+  // ── 列几何（缺省值 = 静态三行；左缘 -207、奖励右缘 186 避开行内按钮） ──
   @property
-  public   nameX: number = -110;
+  public nameX: number = -57;
   @property
-  public nameY: number = 12;
+  public nameY: number = 16;
   @property
-  public metaY: number = -12;
+  public metaX: number = -57;
+  @property
+  public metaY: number = -14;
   @property
   public rewardX: number = 121;
   @property
@@ -153,9 +159,10 @@ export default class ListRow extends Component {
     this.readyColor = spec.readyColor;
     if (spec.rewardFontSize !== undefined) this.rewardFontSize = spec.rewardFontSize;
     if (spec.rewardColor) this.rewardColor = spec.rewardColor;
+    if (spec.readyRewardColor) this.readyRewardColor = spec.readyRewardColor;
     if (spec.nameX !== undefined) this.nameX = spec.nameX;
     if (spec.nameY !== undefined) this.nameY = spec.nameY;
-    if (spec.metaX !== undefined) this.nameX = spec.metaX;
+    if (spec.metaX !== undefined) this.metaX = spec.metaX;
     if (spec.metaY !== undefined) this.metaY = spec.metaY;
     if (spec.rewardX !== undefined) this.rewardX = spec.rewardX;
     if (spec.nameSize) this.nameWidth = spec.nameSize.width;
@@ -195,12 +202,12 @@ export default class ListRow extends Component {
       this.metaLabel.string = this.metaText;
       this.metaLabel.color = this.ready ? this.readyColor : this.metaColor;
       this.metaLabel.fontSize = this.textFontSize;
-      this.metaLabel.node.setPosition(this.nameX, this.metaY);
+      this.metaLabel.node.setPosition(this.metaX, this.metaY);
       this.metaLabel.node.getComponent(UITransform)?.setContentSize(this.metaWidth, 18);
     }
     if (this.rewardLabel) {
       this.rewardLabel.string = this.rewardText;
-      this.rewardLabel.color = this.rewardColor;
+      this.rewardLabel.color = this.ready ? this.readyRewardColor : this.rewardColor;
       this.rewardLabel.fontSize = this.rewardFontSize;
       this.rewardLabel.node.setPosition(this.rewardX, 0);
       this.rewardLabel.node.getComponent(UITransform)?.setContentSize(this.rewardWidth, this.rewardHeight);

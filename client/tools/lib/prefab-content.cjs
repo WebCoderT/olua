@@ -102,9 +102,9 @@ function baseOverrides(rel, { name, x, y, w, h }) {
  * 列表行（`lib/ListRow.prefab`）的 override
  *
  * `text` 是行数据（`nameText` / `metaText` / `rewardText` / `ready`），`geom` 是**来自
- * configs** 的那几个数（`nameX` / `rewardX` / 字号…）。目标 prefab 自带的缺省值就是
- * QuestDialog 内联 layout 的 `row` 的镜像，但 `rewardX`（84 vs 121）与 `rewardFontSize`（12 vs 10）
- * 与配置不一致 —— 这种漂移只有 override 写全了才不会被暴露成「奖励列压在人名上」。
+ * configs** 的那几个数（`nameX` / `rewardX` / 字号…）。#2203 起 ListRow.prefab 的缺省值
+ * 已烘成任务弹窗下方三行静态样例的外观（542×70 / 圆角 6 / 左缘 -207 / 奖励右缘 186），
+ * 与 QuestDialog 内联 layout 的 `row` 同口径；仍写全 override 是为了不让后续漂移悄悄发生。
  */
 function listRowOverrides(opt) {
   const root = rootNameOf(LIST_ROW_REL);
@@ -136,15 +136,8 @@ function listRowOverrides(opt) {
  * 还没有行 prefab 的列表**不登记**（`content` 留空）—— 空着是登记待办，不是画第二份复制。
  */
 const CONTENT_SAMPLES = [
-  {
-    prefab: "QuestDialog.prefab",
-    content: "quest_list_content",
-    rel: LIST_ROW_REL,
-    comp: LIST_ROW_COMP,
-    sample: "quest_row_sample",
-    requiredProps: ["nameText", "metaText", "rewardText", "ready", "rewardX"],
-    distinctProps: ["nameText", "metaText", "rewardText", "rewardX"],
-  },
+  // #2203：QuestDialog 不再放 quest_row_sample，编辑器里以 quest_static_grid_row_1/2/3
+  // 三行静态样例为唯一所见；运行时仍按 ListRow.prefab 实例化变长列表。
   {
     prefab: "PartyDialog.prefab",
     content: "party_member_list_content",
