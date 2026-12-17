@@ -16,7 +16,8 @@ import { fileURLToPath } from "node:url";
 
 // Windows 下 import.meta.url.pathname 带前导斜杠会拼出 C:\C:\...，用 fileURLToPath 才是本机真实路径
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+// 统一行尾（CRLF 下断言里的 \n 匹配 0 次会误红）
+const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 
 let passed = 0;
 function ok(name: string, fn: () => void) {
@@ -35,6 +36,8 @@ const service = read("server/src/modules/game-config/drop-config.service.ts");
 const controller = read("server/src/modules/game-config/admin-drop.controller.ts");
 const swagger = read("server/src/swagger/models.ts");
 const page = read("admin/src/pages/DropConfigPage.tsx");
+const gameData = read("admin/src/api/gameData.ts");
+const apiBarrel = read("admin/src/api/index.ts");
 const endpoints = read("admin/src/api/endpoints.ts");
 const clientSnapshot = read("server/src/modules/game-config/client-config.service.ts");
 
@@ -99,6 +102,19 @@ ok("展示更多信息：条目预览 / 权重概率 / 引用数 / 抽取解读"
   assert.match(page, /weightLabel\(/);
   assert.match(page, /picksLabel\(/);
   assert.match(page, /table\.refCount/);
+});
+ok("条目预览按 kind 分流：card 走 cardText/cardIcon（#2183 不能显示「未知物品 card_xxxx」）", () => {
+  assert.match(page, /const isCard = entry\.kind === "card"/);
+  assert.match(page, /isCard \? cardText\(entry\.goodId\) : itemText\(entry\.goodId\)/);
+  assert.match(page, /isCard \? cardIcon\(entry\.goodId\) : itemIconOf\(entry\.goodId\)/);
+});
+ok("gameData 索引快照里的 monsterCards 并提供查表函数（回落 id 不回落「未知物品」）", () => {
+  assert.match(gameData, /monsterCards = new Map\(data\.monsterCards/);
+  assert.match(gameData, /export function cardText\(id: string\): string/);
+  assert.match(gameData, /export function cardIcon\(id: string\): string/);
+  assert.match(gameData, /monsterCards\.get\(id\)\?\.label \?\? id/);
+  assert.match(apiBarrel, /\bcardText,\n/);
+  assert.match(apiBarrel, /\bcardIcon,\n/);
 });
 ok("分页控件接上（onSizeChange 回第一页）", () => {
   assert.match(page, /<Pagination[\s\S]*?onSizeChange=\{changeSize\}/);
