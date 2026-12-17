@@ -80,16 +80,46 @@ ok("暴击率 / 破甲 / 暴伤都按百分比显示", () => {
   assert.match(body, /value \* 100\)\.toFixed\(2\)/);
 });
 
-console.log("新行节点 · 运行时克隆（prefab 不动）");
-ok("从 critRate 行克隆三行、幂等、插在其下方", () => {
-  assert.match(body, /const EXTRA_ATTRIBUTE_ROWS: Array<keyof Role> = \["critDamage", "defIgnore", "hpRecover"\]/);
-  assert.match(body, /list\.getChildByName\("critRate"\)/);
-  assert.match(body, /instantiate\(template\) as Node/);
-  assert.match(body, /const existing = list\.getChildByName\(key\)/);
-  assert.match(body, /row\.setSiblingIndex\(Math\.max\(0, idx \+ 1\)\)/);
+console.log("新行节点 · prefab 里做好，TS 只填值");
+ok("prefab 的 role_attributes 里有三行节点，紧跟暴击率", () => {
+  const prefab = JSON.parse(read("client/assets/ui/prefabs/dialogs/RoleInfoDialog.prefab"));
+  const c = prefab.find((o: any) => o && o.__type__ === "cc.Node" && o._name === "role_attributes");
+  assert.ok(c, "role_attributes 容器存在");
+  const names = c._children.map((x: any) => prefab[x.__id__] && prefab[x.__id__]._name);
+  const crit = names.indexOf("critRate");
+  assert.ok(crit >= 0, "暴击率行存在");
+  for (const key of ["critDamage", "defIgnore", "hpRecover"]) {
+    const at = names.indexOf(key);
+    assert.ok(at > crit, `${key} 应在暴击率行之后`);
+  }
+  assert.ok(names.indexOf("combat") > names.indexOf("hpRecover"), "战斗力仍在末行");
 });
-ok("updateAttributes 先补行再填值", () => {
-  assert.match(body, /this\.ensureExtraAttributeRows\(list\);\s*\n\s*ROLE_ATTRIBUTE_ROWS\.forEach/);
+ok("prefab 里三行的文案 override 正确（暴击伤害/破甲/每秒回血）", () => {
+  const raw = read("client/assets/ui/prefabs/dialogs/RoleInfoDialog.prefab");
+  for (const label of ["暴击伤害", "破甲", "每秒回血"]) {
+    assert.ok(raw.includes(`"value": "${label}"`), `${label} 文案在 prefab 里`);
+  }
+});
+ok("三行各有独立的子节点 PrefabInfo（不是全指向同一对象）", () => {
+  const prefab = JSON.parse(read("client/assets/ui/prefabs/dialogs/RoleInfoDialog.prefab"));
+  const c = prefab.find((o: any) => o && o.__type__ === "cc.Node" && o._name === "role_attributes");
+  for (const key of ["critDamage", "defIgnore", "hpRecover"]) {
+    const node = prefab[c._children.find((x: any) => prefab[x.__id__]._name === key).__id__];
+    assert.equal(node._children.length, 2, `${key} 应有 name/value 两个子节点`);
+    const ids = node._children.map((x: any) => prefab[x.__id__]._prefab.__id__);
+    assert.notEqual(ids[0], ids[1], `${key} 两个子节点 PrefabInfo 不能相同`);
+  }
+});
+ok("TS 只按节点名读节点填文字，不在运行时建 UI", () => {
+  assert.match(body, /const row = list\.getChildByName\(key\);/);
+  assert.doesNotMatch(body, /instantiate\(template\)/);
+  assert.doesNotMatch(body, /setSiblingIndex/);
+  assert.doesNotMatch(body, /ensureExtraAttributeRows/);
+});
+ok("补行脚本存在且幂等（已有同名行跳过）", () => {
+  const script = read("client/tools/patch-role-attr-rows.cjs");
+  assert.match(script, /ROWS\.filter\(\(r\) => !existingNames\.has\(r\.name\)\)/);
+  assert.match(script, /_parent \/ root \/ asset \/ prefabRootNode/);
 });
 
 console.log(`\n✅ 属性弹窗新增行：${passed} 项全部通过`);
