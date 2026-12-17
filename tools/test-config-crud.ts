@@ -48,7 +48,8 @@ function check(condition: boolean, label: string, extra?: unknown): void {
 function read(relative: string): string {
   const file = path.join(process.cwd(), relative);
   assert.ok(fs.existsSync(file), `源文件不存在：${relative}`);
-  return fs.readFileSync(file, "utf8");
+  // 统一行尾（#2177）：SkillsPage 等是 CRLF，切片终点的 "\n/**" 会匹配 0 次导致误红。
+  return fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 }
 
 /** 切出一段（含起点、不含终点）—— 组件 / 页面区块用，不依赖大括号配对 */

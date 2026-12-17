@@ -190,10 +190,11 @@ try {
   check(/private static openedRoleLevel\(\): number \{[\s\S]{0,160}?judgeLevelOf\(role\)/.test(worldMapSrc), "openedRoleLevel 内部比累计等级");
   check(!/findOnlineRole\(\)\?\.level/.test(worldMapSrc), "世界地图不再读 role.level");
 
-  // 文案点明「累计」（用户口径，#2103）：门槛判累计，提示也写累计，才对得上面板
-  const worldCfgSrc = readClient("assets/configs/worldMap.ts");
+  // 文案点明「累计」（用户口径，#2103）：门槛判累计，提示也写累计，才对得上面板。
+  // #2177：世界地图锁定提示已从 configs/worldMap.ts 迁到 configs/texts.ts 的
+  // world_map_node_locked 键（文字统一收口），守点跟着读新位置。
   check(/map_teleport_locked_tip: "需要累计 \{level\} 级/.test(textsSrc), "传送弹窗锁定提示写「累计」");
-  check(/lockedTip: "需累计 \{level\} 级进入"/.test(worldCfgSrc), "世界地图锁定提示写「累计」");
+  check(/world_map_node_locked: "\{map\} · 需累计 \{level\} 级进入"/.test(textsSrc), "世界地图锁定提示写「累计」（texts.ts）");
 
   // 回填：帧字段 + 协议类型
   check(/if \(typeof update\.totalLevel === "number"\) role\.totalLevel = update\.totalLevel/.test(applierSrc), "权威帧把 totalLevel 照搬进缓存");

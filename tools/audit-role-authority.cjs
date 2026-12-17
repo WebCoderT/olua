@@ -52,7 +52,9 @@ function rel(p) {
 }
 
 function read(p) {
-  return fs.readFileSync(p, "utf8");
+  // 统一行尾（#2177）：CRLF 下正则末尾的 .*$ 会漏匹配（\r 不被 . 匹配），
+  // 导致本机假绿、CI（LF）真红 —— 这里规范化后两边判据一致。
+  return fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 }
 
 /**
@@ -159,6 +161,75 @@ function collectTs(dir, out = []) {
  * 例外清单允许存在，允许变旧就等于允许它悄悄盖住新的违规。
  */
 const ASSIGNMENT_EXCEPTIONS = [
+  {
+    // #1115 批次 6：StorageManager 拆分后，本地赋值收进 ui/core/storage/ 各子模块
+    file: "ui/core/storage/role-cache.ts",
+    field: "bag",
+    match: "role.bag = (Array.isArray(role.bag)",
+    why: "旧存档迁移：把物品快照对象收敛成 { id, count }（服务端下发的就是这份文档）",
+  },
+  {
+    file: "ui/core/storage/role-cache.ts",
+    field: "bag",
+    match: "role.bag = normalizeBagGrid(role.bag",
+    why: "网格尺寸对齐当前配置（尺寸归客户端，服务端 reconcileBag 就按这个形状存）",
+  },
+  {
+    // #1410 建、#1830 起尺寸归服务端（固定 28×11 = 308 格）：客户端这行只剩「按本地配置重塑」的
+    // 防御性对齐 —— 服务端下发本来就是 308 格，内容与形状都以服务端为准
+    file: "ui/core/storage/role-cache.ts",
+    field: "warehouse",
+    match: "role.warehouse = normalizeBagGrid(role.warehouse",
+    why: "本地按配置重塑仓库网格（服务端固定 308 格，#1830；内容守恒由 warehouse-op 把关）",
+  },
+  {
+    file: "ui/core/storage/bag-service.ts",
+    field: "bag",
+    match: "role.bag = previous;",
+    why: "拖动被服务端拒绝后回滚乐观 UI（不留「看着动了其实没动」的网格）",
+  },
+  {
+    file: "ui/core/storage/role-cache.ts",
+    field: "fashionCloth",
+    match: 'role.fashionCloth = typeof fashion === "string"',
+    why: "老档清洗（#377 存量）：历史存档里 fashionCloth 是数字 / 未知 id 时收敛成 null —— 不是「换穿着」，穿着态仍只走 fashion-wear",
+  },
+  {
+    // #2019：快捷键设键已改服务端权威（POST /roles/:id/shortcut-key），但读档 / 实时帧
+    // 拿到的整份数组可能只有 6 格（老档）或 0 格（建号）—— 本地按 initialShortcutKeys
+    // 对齐成 10 格只是**结构补齐**，不是本地造绑定；绑定值仍来自服务端那份数组。
+    // 与服务端 enforceServerAuthority 的「库里没有按空值回填」同一取向。
+    file: "ui/core/storage/role-cache.ts",
+    field: "shortcutKeys",
+    match: "role.shortcutKeys = alignShortcutKeys(role.shortcutKeys)",
+    why: "读档结构补齐（老档 6 格 / 建号 0 格 → 10 格），绑定值仍来自服务端存档；设键写只走 shortcut-key 接口",
+  },
+  {
+    // #1406 双槽位读档兜底：老档没有槽位键时回落（title 系回落升级进度、soulWorn 回落旧 soulShow 勾选语义）
+    // 与服务端 emptyServerValueOf 的回落口径一字不差（缺键读档 = 迁移，不是本地造数据）
+    file: "ui/core/storage/role-cache.ts",
+    field: "titleWorn",
+    match: "role.titleWorn = role.title;",
+    why: "老档缺键回落：佩戴槽回落升级进度（服务端 emptyServerValueOf 同口径）",
+  },
+  {
+    file: "ui/core/storage/role-cache.ts",
+    field: "titleEffective",
+    match: "role.titleEffective = role.title;",
+    why: "老档缺键回落：生效槽回落升级进度（服务端 emptyServerValueOf 同口径）",
+  },
+  {
+    file: "ui/core/storage/role-cache.ts",
+    field: "soulWorn",
+    match: "role.soulWorn = role.soulShow ? role.soulOfWar : 0;",
+    why: "老档缺键回落：佩戴槽回落旧 soulShow 勾选语义（服务端 emptyServerValueOf 同口径）",
+  },
+  {
+    file: "ui/core/storage/role-cache.ts",
+    field: "soulEffective",
+    match: "role.soulEffective = role.soulOfWar;",
+    why: "老档缺键回落：生效槽回落升级进度（服务端 emptyServerValueOf 同口径）",
+  },
 ];
 
 /** 判据 3：客户端对账本 / 阶位 / 进度的赋值只能来自服务端 */

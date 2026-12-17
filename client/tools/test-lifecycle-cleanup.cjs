@@ -90,7 +90,8 @@ try {
   check("WeakSet 短路 / 打标 / 读路径仍补齐", cacheOk(cache));
 
   console.log("— D. 反证 —");
-  const brokenGame = game.replace("    MonsterManager.reset();\n    DropManager.reset();\n", "");
+  // CRLF/LF 两种行尾都要能删（源码是 CRLF，硬编码 \n 会匹配 0 次导致反证失效，#2177）
+  const brokenGame = game.replace(/ {4}MonsterManager\.reset\(\);\r?\n {4}DropManager\.reset\(\);\r?\n?/, "");
   check("反证：删掉 onDestroy 的 reset 后判定必须红", brokenGame !== game && !gameOk(brokenGame));
   const mail = read("assets/ui/core/MailStore.ts");
   // 源码有 CRLF/LF 两种换行，反证用正则替换避开行尾差异
