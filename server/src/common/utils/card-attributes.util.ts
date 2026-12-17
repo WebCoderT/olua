@@ -16,7 +16,16 @@
  * 单测能直接对着表断言，写档路径与发卡路径也只能用同一份口径。
  */
 
-import { CARD_ATTR_KEYS, CARD_DEFAULT_ATTR } from "../constants/monster-cards";
+// 唯一真相在 common/constants/monster-cards.ts；这里内联一份零依赖镜像，让本纯函数
+// 能被 node --experimental-strip-types 直接 import 做单测（服务端 import 不写扩展名）。
+// 守点 tools/test-card-attributes.ts 会比对两份常量，漂移即红。
+export const CARD_ATTRIBUTE_KEYS = [
+  "maxHp", "maxMp", "hpRecover",
+  "physicalAttack", "magicAttack", "taoistAttack",
+  "physicalDefense", "magicDefense", "taoistDefense",
+  "critRate", "critDamage", "defIgnore",
+] as const;
+export const CARD_ATTRIBUTE_DEFAULT = "maxHp";
 
 /** 星级门槛（按 star 升序由调用方保证；这里只认 requiredCount） */
 export interface CardThreshold {
@@ -44,7 +53,7 @@ export interface CardStarRule {
 }
 
 /** 12 键加成的形状（未出现的键不落，avoid 存档里塞一堆 0） */
-export type CardAttributes = Partial<Record<(typeof CARD_ATTR_KEYS)[number], number>>;
+export type CardAttributes = Partial<Record<(typeof CARD_ATTRIBUTE_KEYS)[number], number>>;
 
 /** 数量 → 星级：门槛表里最后一个 count 够得着的 star；0 张 = 0 星 */
 export function cardStarOf(count: number, thresholds: CardThreshold[]): number {
@@ -72,7 +81,7 @@ export function cumulativeCardValue(cardId: string, star: number, rules: CardSta
  * 汇总全部持有卡的加成。
  *
  * -held 里有、但配置表查不到的卡：跳过（配置被删了，不能凭空给属性）。
- * -attrKey 不在白名单：回落 CARD_DEFAULT_ATTR（与建卡口径一致）。
+ * -attrKey 不在白名单：回落 CARD_ATTRIBUTE_DEFAULT（与建卡口径一致）。
  * - 同名键跨卡相加；值为 0 的键也写入（运营配了 0 就是 0，不代表没配）。
  */
 export function computeCardAttributes(
@@ -86,10 +95,10 @@ export function computeCardAttributes(
   for (const card of held) {
     const attrKey = configOf.get(card.cardId);
     if (attrKey === undefined) continue;
-    const key = (CARD_ATTR_KEYS as readonly string[]).includes(attrKey) ? attrKey : CARD_DEFAULT_ATTR;
+    const key = (CARD_ATTRIBUTE_KEYS as readonly string[]).includes(attrKey) ? attrKey : CARD_ATTRIBUTE_DEFAULT;
     const star = cardStarOf(card.count, thresholds);
     const value = cumulativeCardValue(card.cardId, star, rules);
-    const typed = key as (typeof CARD_ATTR_KEYS)[number];
+    const typed = key as (typeof CARD_ATTRIBUTE_KEYS)[number];
     result[typed] = (result[typed] ?? 0) + value;
   }
   return result;

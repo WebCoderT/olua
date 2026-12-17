@@ -15,13 +15,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
 
-// 服务端源码用无扩展名 import（tsc 口径），node strip-types 直接引会失败；
-// 与 e2e 一致改吃 dist 编译产物（跑本测前先 npm run build）。
-const require = createRequire(import.meta.url);
-const { cardStarOf, cumulativeCardValue, computeCardAttributes } = require("../server/dist/common/utils/card-attributes.util.js");
-const { CARD_ATTR_KEYS } = require("../server/dist/common/constants/monster-cards.js");
+// 纯函数零依赖（12 键常量内联），node --experimental-strip-types 可直接 import .ts 源码，
+// 不依赖 dist —— CI 的 admin-test 跑在 server-build 之前。
+import { cardStarOf, cumulativeCardValue, computeCardAttributes, CARD_ATTRIBUTE_KEYS, CARD_ATTRIBUTE_DEFAULT } from "../server/src/common/utils/card-attributes.util.ts";
+import { CARD_ATTR_KEYS, CARD_DEFAULT_ATTR } from "../server/src/common/constants/monster-cards.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
@@ -118,8 +116,10 @@ ok("非法 attrKey 回落 CARD_DEFAULT_ATTR", () => {
   assert.equal(bad.maxHp, 7);
   assert.equal(bad.not_a_key === undefined, true);
 });
-ok("12 键白名单齐全（键集合来自 monster-cards.ts）", () => {
-  assert.equal(CARD_ATTR_KEYS.length, 12);
+ok("12 键白名单齐全，且纯函数镜像与怪物卡片常量一致（防漂移）", () => {
+  assert.equal(CARD_ATTRIBUTE_KEYS.length, 12);
+  assert.deepEqual([...CARD_ATTRIBUTE_KEYS], [...CARD_ATTR_KEYS]);
+  assert.equal(CARD_ATTRIBUTE_DEFAULT, CARD_DEFAULT_ATTR);
 });
 
 console.log("接线：存档字段 → 汇总 → 伤害");
