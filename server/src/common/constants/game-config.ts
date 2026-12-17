@@ -65,10 +65,6 @@ export const GROWTH_SCALAR_SPECS: Record<string, GrowthScalarSpec> = {
   // 暴击（#826）：两个都是角色基础值，技能自带的暴击在 skills.crit_rate / crit_damage 上
   "critRate": { min: 0, max: 1, integer: false },
   "critDamage": { min: 0, max: 10, integer: false },
-  // 属性点（#833）：每点加成系数与洗点花费。系数四项共用一个键（见 attr-points.util 的文件头），
-  // 上限 5 是防手滑 —— 写个 100 就让「堆一项」直接顶满面板
-  "attrPointRatio": { min: 0, max: 5, integer: false },
-  "attrResetCost": { min: 0, max: 1000000, integer: true },
   // 等级差（#834）：每越 1 级压掉多少伤害。1 = 越 1 级就打不动（上下限都是合法语义词，
   // 但 1 是极端配置 —— 出厂 0.05，越 20 级归零）
   "levelGapSuppress": { min: 0, max: 1, integer: false },

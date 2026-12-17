@@ -70,14 +70,10 @@ export class Role implements BattleAttributes {
    */
   skillPoints: number = 0;
   /**
-   * 四维加点（#833）：力量 / 敏捷 / 体质 / 精神，已分配的点数
-   *
-   * 归服务端：只能由 `POST /roles/:id/attrs/allocate` 推进，洗点走 `attrs/reset`。
-   * 客户端只显示与发起请求 —— 四维直接乘进面板（物攻 / 生命 / 物防 / 法力），
-   * 本地加一格就等于改面板，加点的意义就没了。
+   * 四维加点 / 剩余属性点（#833）：加点功能 2026-12-16 已删除，这两个字段是**存档历史遗留**，
+   * 不再参与任何面板计算；服务端仍把它们列为独占字段（防客户端写脏存档），这里保留仅为形状一致。
    */
   attrs: Record<AttrPointKey, number> = { str: 0, agi: 0, vit: 0, spi: 0 };
-  /** 剩余未分配属性点（#833）：与技能点同一条尺子，建号 1 点、每级 +1，总点数恒等于等级 */
   attrPoints: number = 0;
   exp: number = 0;
   maxHp: number;

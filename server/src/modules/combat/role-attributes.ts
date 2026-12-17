@@ -30,7 +30,6 @@
  */
 
 import { COMBAT_RANGE_KEYS } from "../../common/constants/game-enums";
-import { type AttrAllocation, type AttrKey, attrAllocationOf, attrPointRatio } from "../../common/utils/attr-points.util";
 import { applyStatusRatios, isNeutralRatios, StatusRatios } from "../../common/constants/status-level-ratio";
 import { computeCombatPower } from "../../common/utils/combat-power.util";
 import { rebornLevelOffsetOf, totalLevelOf } from "../../common/utils/rebirth.util";
@@ -69,13 +68,6 @@ export interface RoleAttributeSource {
   /** 军衔阶数（0 = 未授衔） */
   rank?: number;
   /**
-   * 四维加点（#833；已分配的点数，缺省 = 全 0）
-   *
-   * 与 `equipments` 一样是**数值的输入**：改它就是改面板，所以它在
-   * `role-authority.ts` 的 `SERVER_INVENTORY_FIELDS` 里（客户端不能自己写）。
-   */
-  attrs?: AttrAllocation | null;
-  /**
    * 当前穿着的时装 id（2026-12-04：时装属性计入面板 / 战力）
    *
    * 按**穿着**而非拥有清单（`fashionCloth`，与外观同源）取属性包；未穿 / 空串 = 不加成。
@@ -110,7 +102,6 @@ export function roleAttributeSourceOf(level: number, data: Record<string, unknow
     soulOfWar: soulEffective,
     title: titleEffective,
     rank: typeof data.rank === "number" ? data.rank : undefined,
-    attrs: attrAllocationOf(data.attrs),
     // 时装属性按穿着算（fashionCloth 归服务端，穿脱接口当场重算）
     fashionCloth: typeof data.fashionCloth === "string" && data.fashionCloth ? data.fashionCloth : null,
   };
@@ -274,38 +265,26 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
     fashionAttributesOf(source.fashionCloth),
   ].filter((bundle): bundle is GeneratedBundle => bundle !== null);
 
-  // 四维（#833）：只放大**等级曲线**那一份，不放大装备 / 战魂 / 称号 / 军衔 ——
-  // 「装备越好加点越值」是滚雪球，而且会让面板数字随换装跳得看不懂。
-  // 系数与映射的唯一说明在 `common/utils/attr-points.util.ts`
-  const attrs = attrAllocationOf(source.attrs);
-  const ratio = attrPointRatio();
-  const strFactor = 1 + ratio * attrs.str;
-  const vitFactor = 1 + ratio * attrs.vit;
-  const spiFactor = 1 + ratio * attrs.spi;
-  // 乘出来的小数按 round 收口：面板与伤害都吃整数，留 100.4999 只会让两处显示不一致
-  const scaled = (value: number, factor: number) => Math.round(value * factor);
+  // 属性点 / 四维加成已于 2026-12-16 整体删除：存档里的 attrs / attrPoints 只是历史遗留，
+  // 不再参与任何面板计算。曲线值按 round 收口（面板与伤害都吃整数）。
+  const scaled = (value: number) => Math.round(value);
 
   // maxHp / hpRecover 是单值，六项攻防是 [下限, 上限] 元组 —— 两条路径，别合并着写
-  let maxHp = scaled(levelScalar("maxHp", 0), vitFactor);
-  // 回血是「生命上限的 1%」（`ROLE_LEVEL_RATIOS.hpRecoverOfHp`），体质放大上限就必须同步放大回血：
-  // 只放大血不放大回血，等于越加体质越「虚」
-  let hpRecover = scaled(levelScalar("hpRecover", 0), vitFactor);
+  let maxHp = scaled(levelScalar("maxHp", 0));
+  // 回血是「生命上限的 1%」（`ROLE_LEVEL_RATIOS.hpRecoverOfHp`）
+  let hpRecover = scaled(levelScalar("hpRecover", 0));
   for (const bundle of [...equipmentBundles, ...extras]) {
     maxHp += singleOf(bundle, "maxHp", 0);
     hpRecover += singleOf(bundle, "hpRecover", 0);
   }
-  // 魔法值只跟等级走（客户端注释：「装备暂不影响魔法值」）；精神放大的就是这一份
-  const maxMp = scaled(levelScalar("maxMp", 0), spiFactor);
+  // 魔法值只跟等级走（客户端注释：「装备暂不影响魔法值」）
+  const maxMp = scaled(levelScalar("maxMp", 0));
 
   const ranges: Record<string, [number, number]> = {};
-  const factorOf: Record<AttrKey, number> = { str: strFactor, agi: 1, vit: vitFactor, spi: spiFactor };
   for (const key of COMBAT_RANGE_KEYS) {
-    // 只有等级曲线那一份吃四维系数（见上面「不放大装备」）；没登记的键按 1 算
     const base = levelRange(key);
-    const attrKey = ATTR_RANGE_KEY_OF[key];
-    const factor = attrKey ? factorOf[attrKey] : 1;
-    let low = base ? scaled(base[0], factor) : 0;
-    let high = base ? scaled(base[1], factor) : 0;
+    let low = base ? scaled(base[0]) : 0;
+    let high = base ? scaled(base[1]) : 0;
     for (const bundle of [...equipmentBundles, ...extras]) {
       const value = rangeOf(bundle, key);
       if (!value) continue;
@@ -317,8 +296,8 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
 
   // 暴击两项（#826）：来自成长标量，与技能自带的暴击相加 / 取技能倍率。
   // 缺行时给 0 / 1.5 —— 「新号不暴击」是 22 篇定的默认，不是兜底巧合。
-  // 四维里的敏捷（#833）加的是**绝对百分点**（0.005 = +0.5%），不是百分比放大
-  const critRate = clamp01((growthScalarOf("critRate") ?? 0) + ratio * attrs.agi);
+  // 属性点删除后暴击率只剩成长标量这一条来源（技能那份在结算时相加，见 critProfileOf）。
+  const critRate = clamp01(growthScalarOf("critRate") ?? 0);
   const critDamage = positiveOr(growthScalarOf("critDamage"), DEFAULT_CRIT_DAMAGE);
 
   // 战斗力 = 完整属性快照的加权和（2026-12-04 统一到纯函数 combat-power.util）：
@@ -347,26 +326,6 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
     notes,
   };
 }
-
-/**
- * 四维 → 面板属性的**放大关系**（#833）
- *
- * | 四维 | 放大的属性 | 依据 |
- * |---|---|---|
- * | 力量 | 物攻 | `docs/23` §9.1 |
- * | 体质 | 生命上限 + 物防（回血随之） | 同上 |
- * | 精神 | 法攻 + 道攻 + 法力上限 | 同上；三系攻同值，所以一项覆盖法 / 道两家职业 |
- * | 敏捷 | **不加面板属性**，只加暴击率 | 移速那一半按用户口径暂时放置（服务端无移速属性） |
- *
- * 没登记的键（法防 / 道防）不受四维影响 —— 它们没有对应的「点」，硬塞一项会让
- * 「堆哪一项」变成猜谜。
- */
-const ATTR_RANGE_KEY_OF: Record<string, AttrKey> = {
-  physicalAttack: "str",
-  magicAttack: "spi",
-  taoistAttack: "spi",
-  physicalDefense: "vit",
-};
 
 /** 暴击倍率的出厂值（`growth_scalars.critDamage` 缺行 / 非法时用它） */
 export const DEFAULT_CRIT_DAMAGE = 1.5;

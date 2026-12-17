@@ -106,7 +106,6 @@ import {
   skillPointsOf,
   skillUpgradeCost,
 } from "../../common/utils/skill-upgrade.util";
-import { ATTR_POINTS_PER_LEVEL, attrPointsOf } from "../../common/utils/attr-points.util";
 import { rebirthsOf, totalLevelOf } from "../../common/utils/rebirth.util";
 import {
   BagGrid,
@@ -3652,9 +3651,6 @@ export class RolesService {
     // 循环里逐级加容易和「绕过这一层的其它升级路径」（卷轴 #787 是硬性 +1 级）漏对
     const gained = Math.max(0, outcome.level - currentLevel);
     if (gained > 0) data.skillPoints = skillPointsOf(data.skillPoints) + gained * SKILL_POINTS_PER_LEVEL;
-    // 属性点（#833）：与技能点同一条尺子 —— 每升 1 级 +1，总点数恒等于等级。
-    // 两条升级路径（经验 / 升级卷轴）都会经过这里，所以放在这个共用入口而不是各自的调用点
-    if (gained > 0) data.attrPoints = attrPointsOf(data.attrPoints) + gained * ATTR_POINTS_PER_LEVEL;
     // 等级变了属性就变：服务端重算并写回存档（权威值，客户端那份只是演）
     this.applyAuthoritativeAttributes(outcome.level, data);
     if (outcome.leveledUp) {

@@ -8,7 +8,6 @@ import { BagOrigin, BAG_ORIGIN_TEXT_MAX } from "../../../types/good";
 import type { NeedSetShortcutKeyConfig } from "../../../types/role";
 import { withBagMeta } from "../../../configs/items";
 import { alignShortcutKeys } from "../../../configs/role";
-import { attrAllocationFrom } from "./shared";
 import RoleCache from "./role-cache";
 import { playLevelUpShow } from "./level-up-show";
 import FashionService from "./fashion-service";
@@ -173,10 +172,6 @@ export default class BattleApplier {
     // 技能点（#828）：升级在实时进程结算，帧带回的就是最新余额。技能**等级**不在帧里 ——
     // 它只会被 HTTP 的升级接口改（应答里整份 data 带回来），帧再带一份就是两个来源
     if (typeof update.skillPoints === "number") role.skillPoints = Math.max(0, Math.floor(update.skillPoints));
-    // 属性点与四维（#833）：同上 —— 升级给的点、另一台设备加的点，都要在这里落到本地档。
-    // 四维变了面板数值会变，但**不用**在这里重算：服务端已经把重算后的攻防血蓝一起下发
-    if (typeof update.attrPoints === "number") role.attrPoints = Math.max(0, Math.floor(update.attrPoints));
-    if (update.attrs && typeof update.attrs === "object") role.attrs = attrAllocationFrom(update.attrs);
     // 快捷键（#2019 改为服务端权威）：设键走 POST /roles/:id/shortcut-key 落库，
     // 帧带回的就是服务端那份 —— 本地镜像照搬、不再有「本地预写被帧覆盖」的竞态。
     // #2017：帧里是整份数组，必须与读档走同一套对齐 —— 老档/空档只有 6 格甚至 0 格，

@@ -40,7 +40,6 @@ export interface AdminRoleRealtime {
   maxMp: number;
   bindGold: number;
   skillPoints: number;
-  attrPoints: number;
   attributes: {
     maxHp: number;
     hpRecover: number;
