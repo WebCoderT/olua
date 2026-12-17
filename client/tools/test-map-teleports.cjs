@@ -374,6 +374,12 @@ function main() {
   }
   check(partsSrc.includes("setName") && partsSrc.includes("playLoopWithDir"),
     "样板值在运行时被 setName / 播帧覆盖（数据仍只来自后端快照）");
+  // #2170：nameLabel 必须声明为 Node（prefab 里引用的是节点），setName 现取 Label —— 
+  // 声明成 Label 时 Cocos 把 Node 强转，写 .string 落在 Node 上被静默丢弃 → 所有实体显示同一个样板名
+  const entitySrc = read(path.join(PROJECT_ROOT, "assets/ui/components/map/MapEntity.ts"));
+  check(entitySrc.includes("@property({ type: Node })") && entitySrc.includes("public nameLabel: Node") &&
+    entitySrc.includes("getComponent(Label)") && !entitySrc.includes("getComponent(Label)?.string ="),
+    "nameLabel 声明为 Node，setName 现取 Label（否则名字写不进，全显示样板名）");
   const tpTpl = read(path.join(PROJECT_ROOT, "assets/ui/prefabs/map/TeleportEntity.prefab"));
   check(tpTpl.includes('"_name": "entity_effect"') && !read(path.join(PROJECT_ROOT, "assets/ui/prefabs/map/NpcEntity.prefab")).includes('"_name": "entity_effect"'),
     "光效节点只在传送点 prefab 里（NPC 没有）");

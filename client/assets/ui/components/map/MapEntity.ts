@@ -24,9 +24,16 @@ const { ccclass, property } = _decorator;
  */
 @ccclass("MapEntity")
 export default class MapEntity extends Component {
-  /** 名字条上的 Label（运行时只写 string） */
-  @property({ type: Label })
-  public nameLabel: Label | null = null;
+  /**
+   * 名字条节点（prefab 里 @property 引用的是**节点**，不是 Label 组件）
+   *
+   * #2170：生成器把 `b.label()` 返回的节点 id 塞进这个字段，编辑器回写后也一样 ——
+   * 声明成 `Label` 时 Cocos 反序列化把 Node 强转给 Label，`setName` 写 `.string`
+   * 落在 Node 上被静默丢弃，所有实体都显示 prefab 样板名（不是后端各自的名字）。
+   * 这里改成 Node，`setName` 里现取组件，与 prefab 实际形状对齐。
+   */
+  @property({ type: Node })
+  public nameLabel: Node | null = null;
 
   /** 外观精灵节点（AnimationHelper 播帧动画的目标；调用方设 scale / position） */
   @property({ type: Node })
@@ -38,7 +45,8 @@ export default class MapEntity extends Component {
 
   /** 填名字（唯一写入：Label.string，不改样式） */
   public setName(text: string): void {
-    if (this.nameLabel) this.nameLabel.string = text;
+    const label = this.nameLabel?.getComponent(Label);
+    if (label) label.string = text;
   }
 
   /** 外观缩放（snapshot 的 scale / scaleX+scaleY 由调用方传） */
