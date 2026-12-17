@@ -131,7 +131,10 @@ check(growthParts.includes("export function mountTitleShow"), "mountTitleShow �
 check(growthParts.includes("export const TITLE_SHOW"), "TITLE_SHOW 常量随共享件走");
 
 const roleDisplay = read("client/assets/ui/components/role/RoleDisplay.ts");
-check(roleDisplay.includes("GameUiHelper.mountTitleShow(this.head, role.titleWorn)"), "主角名牌也走共享件（与远端同一份代码）");
+// #2178：主角经 headHost() 取宿主（兼容 role_head 容器/平铺根节点两种 prefab 结构），
+// 仍走同一份共享件 mountTitleShow —— 断言改为「调用共享件 + 经 headHost 适配」，不钉死变量名。
+check(/GameUiHelper\.mountTitleShow\(head, role\.titleWorn\)/.test(roleDisplay) && roleDisplay.includes("this.headHost()"),
+  "主角名牌也走共享件（与远端同一份代码，#2178 经 headHost 适配）");
 check(!roleDisplay.includes("const TITLE_SHOW"), "RoleDisplay 本地副本已删（共享件是唯一来源）");
 
 //#endregion

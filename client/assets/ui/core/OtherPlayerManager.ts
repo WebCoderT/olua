@@ -9,6 +9,7 @@ import { findSkillConfig } from "../../configs/skill";
 import { statuses, toSkillEffect } from "../../configs/game-config";
 import RoleAppearance, { RoleOutSource } from "../components/role/RoleAppearance";
 import RoleParts from "../components/role/RoleParts";
+import RoleDisplay from "../components/role/RoleDisplay";
 import EffectManager, { EffectPlayableConfig } from "./EffectManager";
 import LayerManager from "./LayerManager";
 import MonsterManager from "./MonsterManager";
@@ -742,7 +743,8 @@ export default class OtherPlayerManager {
     const appearance = entry.ap ?? DEFAULT_APPEARANCE;
     // prefab 里的子件引用（不重建节点，只填数据）
     const nameLabel = display.nameLabel!;
-    const head = display.head!;
+    // #2178：headHost() 兼容 prefab 的两种结构（role_head 容器 / 子件平铺根节点），不碰任何 UI 节点
+    const head = display.headHost();
     // 角色名称（颜色由关系决定，先按「同地图」建，随后 refreshRelation 上色）
     const nameComp = nameLabel.getComponent(Label);
     if (nameComp) nameComp.string = entry.n;
@@ -751,14 +753,8 @@ export default class OtherPlayerManager {
     if (rankComp) rankComp.string = GameUiHelper.getRankHeadText(appearance.rk ?? 0);
     const slot = head.getChildByName("hp_bar_slot");
     const hpBar = GameUiHelper.createHpBar("role_hp_bar", 1, new Vec2(), new Size(80, 4));
-    if (slot) {
-      const idx = head.children.indexOf(slot);
-      slot.removeFromParent();
-      slot.destroy();
-      head.insertChild(hpBar, idx);
-    } else {
-      head.addChild(hpBar);
-    }
+    // #2178：血条挂到 prefab 摆好的 slot 下（位置继承用户摆位，代码不 setPosition / 不删占位）
+    (slot ?? head).addChild(hpBar);
     GameUiHelper.reflowHead(head);
     // 外观装配：衣服/武器节点来自 prefab，攻击完成回调空实现（远端无攻击锁）
     const roleAppearance = new RoleAppearance(display.clothNode!, display.weaponNode!, () => {});
@@ -826,7 +822,8 @@ export default class OtherPlayerManager {
   private static applyAppearance(view: OtherPlayerView, appearance: PlayerAppearance): void {
     view.source = toOutSource(appearance);
     view.appearance.updateOutShow(view.source, view.action, view.direction);
-    const head = view.node.getChildByName("role_head");
+    // #2178：优先取 role_head 容器（老 prefab），没有就用节点自身（新 prefab 子件平铺）
+    const head = view.node.getComponent(RoleDisplay)?.headHost() ?? view.node.getChildByName("role_head");
     if (head && isValid(head)) {
       const rankLabel = head.getChildByName("role_rank")?.getComponent(Label);
       if (rankLabel) rankLabel.string = GameUiHelper.getRankHeadText(appearance.rk ?? 0);
@@ -884,10 +881,11 @@ export default class OtherPlayerManager {
 
   /** 刷新头顶血条（取件口径与 RoleDisplay.updateHead 成对：role_hp_bar / role_hp_text） */
   private static refreshHead(view: OtherPlayerView): void {
-    const head = view.node.getChildByName("role_head");
+    // #2178：兼容两种结构；血条挂在 hp_bar_slot 下，getChildByName 不递归，先从 slot 取
+    const head = view.node.getComponent(RoleDisplay)?.headHost() ?? view.node.getChildByName("role_head");
     if (!head) return;
     const ratio = view.maxHp > 0 ? Math.max(0, Math.min(1, view.hp / view.maxHp)) : 0;
-    const hpBar = head.getChildByName("role_hp_bar")?.getComponent(ProgressBar);
+    const hpBar = (head.getChildByName("hp_bar_slot")?.getChildByName("role_hp_bar") ?? head.getChildByName("role_hp_bar"))?.getComponent(ProgressBar);
     if (hpBar) hpBar.progress = ratio;
     const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
     if (hpText) hpText.string = `${view.hp} / ${view.maxHp}`;

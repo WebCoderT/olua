@@ -354,26 +354,36 @@ export function createTitleAnimation(config: TitleLevelConfig, size: Size = titl
    * 0 / 坏档 = 摘掉。节点挂在头部信息栏容器里，位置交给纵向布局、按素材原始尺寸显示。
    * 调用方持节点引用只是优化：重复调用自身就会「先摘旧再挂新」。
    */
+  /**
+   * 挂载/更新称号名牌（#2178 改为**复用节点、只更新数据**）
+   *
+   * 用户手改 BasicRole.prefab 后，title_show 节点的位置/尺寸/锚点/默认帧都是摆好的 UI，
+   * 代码绝不能摘下来重建（旧实现 removeFromParent + destroy + 新建插到 siblingIndex 0，
+   * 会把用户摆好的称号挪回 (0,0)、盖到角色身上）。这里：
+   * - 有现成 title_show → 只在它身上重播对应档位的动画帧（addClip 同名覆盖，见 AnimationHelper.play），
+   *   tier<=0 时只 active=false 隐藏，不销毁节点；
+   * - 没有现成节点（老结构/其它宿主）→ 回退到原新建流程，行为不变。
+   */
   export function mountTitleShow(head: Node, tier: number): Node | null {
     const existing = head.getChildByName("title_show");
-    let changed = false;
+    const hidden = !Number.isFinite(tier) || tier <= 0;
+    const config = hidden ? null : getTitleLevel(tier);
+
     if (existing) {
-      // 先摘下再销毁：destroy 当帧内节点仍挂在父节点上，会与新建的名牌同时参与一次布局
-      existing.removeFromParent();
-      existing.destroy();
-      changed = true;
+      // 只更新显示状态与动画数据，位置/尺寸/锚点全由 prefab 决定，代码一个都不碰
+      existing.active = !hidden && !!config;
+      if (config) {
+        AnimationHelper.loadLoopFrames(config.animation).then((frames) => {
+          if (!isValid(existing, true) || !frames.length) return;
+          AnimationHelper.playLoopWithFrames("title_loop", existing, frames, config.animationFrameRate);
+        });
+      }
+      return existing.active ? existing : null;
     }
-    if (!Number.isFinite(tier) || tier <= 0) {
-      // #2175：摘掉称号后也必须重排 —— Layout 的更新在下一帧才来，
-      // 期间军衔/血条仍停在旧位置（prefab 反序列化的 head 尤其明显，全部挤在一起）
-      if (changed) reflowHead(head);
-      return null;
-    }
-    const config = getTitleLevel(tier);
-    if (!config) {
-      if (changed) reflowHead(head);
-      return null;
-    }
+
+    // 回退：宿主下没有 prefab 摆好的 title_show（老结构），保持原新建逻辑
+    if (hidden) return null;
+    if (!config) return null;
     const node = createTitleAnimation(config, TITLE_SHOW.size);
     node.name = "title_show";
     head.insertChild(node, TITLE_SHOW.siblingIndex);
