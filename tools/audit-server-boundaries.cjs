@@ -79,6 +79,10 @@ const ALLOWED_EDGES = [
   { from: "modules/roles", to: "modules/event-log/event-log.service.ts", why: "拾取 / 获得 / 消耗写流水（#886）" },
   // roles 的属性汇总口径来自 combat 纯函数（存档返回值要带战斗力）
   { from: "modules/roles", to: "modules/combat/role-attributes.ts", why: "属性汇总纯函数" },
+  // 卡片累积属性（#2189）：管理端设定角色卡片数量后要当场重算写档 —— 与 admin 改档同构，
+  // 复用存档域的数据解码口径与 combat 的属性汇总/写回纯函数，避免抄出第二套算法。
+  { from: "modules/game-config", to: "modules/roles/role-data.util.ts", why: "改卡片数量后解码存档复用存档域口径（#2189）" },
+  { from: "modules/game-config", to: "modules/combat/role-attributes.ts", why: "卡片属性写档的属性汇总/写回纯函数（#2189）" },
   // 状态数值口径（#822）：角色状态的汇总与格挡公式是纯函数，结算侧与存档侧各用一半 ——
   // 放在 combat 里是因为它是「三端同源的一份公式」（客户端 BattleMath 是同一套向量的规格），
   // 任何一侧复制一份都会走成两套数字
@@ -387,6 +391,13 @@ const REPO_EDGES = {
   // 贵族等级（#1798）：game-config 读写（管理端页）；roles 状态层读时现算「额度够哪一档」
   // —— 贵族状态是永久虚拟条目，不写 role_status 表
   "database/repositories/noble.repository.ts": ["modules/game-config", "modules/roles"],
+  // 卡片持有与配置（#2189）：配置 CRUD 在 game-config；持有量发放（realtime）与写档重算（roles）
+  // 都直读同一份表 —— 卡片累积属性必须在同一套数据上算，否则「发卡时加了、重算又没了」。
+  "database/repositories/role-card.repository.ts": ["modules/game-config", "modules/roles"],
+  "database/repositories/monster-card.repository.ts": ["modules/game-config", "modules/roles"],
+  "database/repositories/monster-card-star.repository.ts": ["modules/game-config", "modules/roles"],
+  "database/repositories/card-level-threshold.repository.ts": ["modules/game-config", "modules/roles"],
+
   // 物品与材料（#255）：同上，只在 game-config 模块内读写
   "database/repositories/item.repository.ts": ["modules/game-config"],
   // 怪物基础数据（#258）：game-config 读写之外，世界播种（world）与伤害结算（realtime）

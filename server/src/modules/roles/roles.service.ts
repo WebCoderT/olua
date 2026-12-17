@@ -50,6 +50,11 @@ import { AcquireChannel } from "../../common/constants/game-config";
 import { MONEY_KINDS, MoneyKind } from "../../common/constants/money-items";
 import { GrowthRepository } from "../../database/repositories/growth.repository";
 import { RankRepository } from "../../database/repositories/rank.repository";
+import { RoleCardRepository } from "../../database/repositories/role-card.repository";
+import { MonsterCardRepository } from "../../database/repositories/monster-card.repository";
+import { MonsterCardStarRepository } from "../../database/repositories/monster-card-star.repository";
+import { CardLevelThresholdRepository } from "../../database/repositories/card-level-threshold.repository";
+import { computeCardAttributes } from "../../common/utils/card-attributes.util";
 import { RoleRepository } from "../../database/repositories/role.repository";
 import { RoleStatusService } from "./role-status.service";
 import { UseCooldown } from "./use-cooldown";
@@ -229,6 +234,11 @@ export class RolesService {
     private readonly exchangeRates: ExchangeRateRepository,
     /** 角色状态（#822）：结算读数值，死亡 / 下线清空 —— 都在这个域里，不跨域 */
     private readonly statuses: RoleStatusService,
+    /** 卡片累积属性（#2189）：发卡 / 重算时读持有量与配置，算好写进存档 */
+    private readonly roleCards: RoleCardRepository,
+    private readonly monsterCards: MonsterCardRepository,
+    private readonly monsterCardStars: MonsterCardStarRepository,
+    private readonly cardThresholds: CardLevelThresholdRepository,
     /** 配置（#878 起用它读 `ROLE_MAX_PER_ACCOUNT`：上限进配置，e2e 才压得小） */
     private readonly config: ConfigService,
     /** 玩家行为流水（#886）：拾取 / 获得 / 消耗在各自的写入口记一条 */
@@ -440,7 +450,7 @@ export class RolesService {
     // 落地地图读管理端配置（#1449）：没配过就是 0 号青溪村，与准入闸同一个值
     const data = buildInitialRoleData(id, name, occupation, sex, this.maps.startMapId());
     // 战斗属性与战斗力在落库前由服务端重算（权威值），血蓝按满值起
-    this.applyAuthoritativeAttributes(1, data);
+    this.applyAuthoritativeAttributes(1, data, id);
     data.hp = data.maxHp;
     data.mp = data.maxMp;
     data.hpRecoverAccumulator = 0;
@@ -564,7 +574,7 @@ export class RolesService {
     }
     data.equipments = cleanedWorn.equipments;
     // 落库的一定是服务端重算的：客户端那份自 #541 起只是演，谁强由这里的公式说了算
-    this.applyAuthoritativeAttributes(level, data);
+    this.applyAuthoritativeAttributes(level, data, existing.id);
     // 成长线双槽位（#1406）：落库前把 4 个槽位键写实并夹回链序合法域 ——
     // 老档缺键按回落规则补（见 role-growth-wear.ts），管理端把进度改小后的脏槽位在这里被夹回
     this.materializeWearSlots(data, existing);
@@ -673,7 +683,7 @@ export class RolesService {
       }
     }
     // 阶位变了，属性与战斗力跟着变 —— 同样由服务端重算落库
-    this.applyAuthoritativeAttributes(existing.level, data);
+    this.applyAuthoritativeAttributes(existing.level, data, existing.id);
 
     const row: RoleRow = {
       ...existing,
@@ -724,7 +734,7 @@ export class RolesService {
 
     data[GROWTH_WEAR_FIELD[kind][dto.slot]] = dto.level;
     // 生效档变了属性就变；佩戴档不变时重算是无谓功，但输入没变输出也不变，统一走一次
-    this.applyAuthoritativeAttributes(existing.level, data);
+    this.applyAuthoritativeAttributes(existing.level, data, existing.id);
 
     const row: RoleRow = {
       ...existing,
@@ -1460,6 +1470,7 @@ export class RolesService {
    * 失败抛 20024 / 20025 / 20026。
    */
   private applyLevelScroll(
+    roleId: string,
     data: Record<string, unknown>,
     fromLevel: number,
     /** 累计等级的门槛和（#1781）：区间按「累计等级」判，不按当前等级 —— 转生后当前 10 级，
@@ -1510,7 +1521,7 @@ export class RolesService {
     data.level = toLevel;
     // 硬性 +1 级也是「升一级」：技能点照 +1（#828 的「每级 +1」一把尺子）
     data.skillPoints = skillPointsOf(data.skillPoints) + SKILL_POINTS_PER_LEVEL;
-    this.applyAuthoritativeAttributes(toLevel, data);
+    this.applyAuthoritativeAttributes(toLevel, data, roleId);
     data.hp = typeof data.maxHp === "number" ? data.maxHp : data.hp;
     data.mp = typeof data.maxMp === "number" ? data.maxMp : data.mp;
 
@@ -1634,6 +1645,7 @@ export class RolesService {
     const { account, existing, data } = this.beginUseWrite(accountId, roleId, dto.revision);
     // 区间 / 上限 / 属性重算 / 扣格都在助手里面（与批量接口同一份规则）
     const outcome = this.applyLevelScroll(
+      roleId,
       data,
       Math.max(1, Math.floor(existing.level)),
       Math.max(0, Math.floor(Number(existing.reborn_offset) || 0)),
@@ -2190,6 +2202,7 @@ export class RolesService {
           } else if (this.levelScrolls.findByKey(cellId)) {
             kind = "levelScroll";
             const outcome = this.applyLevelScroll(
+                roleId,
                 data,
                 level,
                 Math.max(0, Math.floor(Number(existing.reborn_offset) || 0)),
@@ -2485,7 +2498,7 @@ export class RolesService {
     // 经验清零（见方法注释：不清会一次连升几百级）
     data.exp = 0;
     // 属性按「新等级 + 新倍率」重算（内部读的是刚写进去的 data.rebirths），血蓝按升级惯例补满
-    this.applyAuthoritativeAttributes(levelAfter, data);
+    this.applyAuthoritativeAttributes(levelAfter, data, existing.id);
     data.hp = typeof data.maxHp === "number" ? data.maxHp : data.hp;
     data.mp = typeof data.maxMp === "number" ? data.maxMp : data.mp;
 
@@ -2629,7 +2642,7 @@ export class RolesService {
     );
     // 穿戴 / 卸下改了 `equipments` —— 它是属性重算的输入，必须当场重算（血蓝上限跟着变）
     if (dto.action === "equip" || dto.action === "unequip") {
-      this.applyAuthoritativeAttributes(existing.level, data);
+      this.applyAuthoritativeAttributes(existing.level, data, existing.id);
       clampVitals(data);
     }
 
@@ -3284,7 +3297,7 @@ export class RolesService {
     data.fashionCloth = target;
     // 时装属性计入面板（2026-12-04 Q1）：穿脱当场重算八项属性并夹血蓝上限 ——
     // 脱掉加血时装后 maxHp 要跟着降，否则血条停在超上限的位置（与换装同一口径）
-    this.applyAuthoritativeAttributes(existing.level, data);
+    this.applyAuthoritativeAttributes(existing.level, data, existing.id);
     clampVitals(data);
     const cooldownKey = this.takeItemCooldown(roleId, "fashion");
 
@@ -3346,7 +3359,7 @@ export class RolesService {
     if (!account || !existing || existing.account_id !== accountId || account.online_role_id !== roleId) return null;
 
     const data = decodeStoredRoleData(existing.data);
-    const outcome = this.settleLevelUp(existing.level, data.exp, exp, data);
+    const outcome = this.settleLevelUp(roleId, existing.level, data.exp, exp, data);
 
     const row: RoleRow = {
       ...existing,
@@ -3495,7 +3508,7 @@ export class RolesService {
 
     // 4) 经验 + 升级：与击杀 / 泡点共用 `settleLevelUp`（等级曲线判定、上限封顶、
     //    `data.level` 同步、升级回满血蓝）
-    const outcome = this.settleLevelUp(existing.level, data.exp, Math.max(0, Math.floor(rewards.exp ?? 0)), data);
+    const outcome = this.settleLevelUp(roleId, existing.level, data.exp, Math.max(0, Math.floor(rewards.exp ?? 0)), data);
 
     const row: RoleRow = {
       ...existing,
@@ -3636,7 +3649,7 @@ export class RolesService {
    * @param gain         本次入账的经验
    * @param data         就地写的存档文档（`data.level` / `data.exp` / 属性 / 血蓝）
    */
-  private settleLevelUp(currentLevel: number, currentExp: unknown, gain: number, data: Record<string, unknown>): LevelUpOutcome {
+  private settleLevelUp(roleId: string, currentLevel: number, currentExp: unknown, gain: number, data: Record<string, unknown>): LevelUpOutcome {
     const outcome = resolveLevelUp({
       level: currentLevel,
       exp: Number(currentExp) || 0,
@@ -3652,7 +3665,7 @@ export class RolesService {
     const gained = Math.max(0, outcome.level - currentLevel);
     if (gained > 0) data.skillPoints = skillPointsOf(data.skillPoints) + gained * SKILL_POINTS_PER_LEVEL;
     // 等级变了属性就变：服务端重算并写回存档（权威值，客户端那份只是演）
-    this.applyAuthoritativeAttributes(outcome.level, data);
+    this.applyAuthoritativeAttributes(outcome.level, data, roleId);
     if (outcome.leveledUp) {
       // 上限由上面那步算出；算不出来（等级在曲线外）时保持原值，不把血写成 undefined
       if (typeof data.maxHp === "number") data.hp = data.maxHp;
@@ -3736,7 +3749,44 @@ export class RolesService {
    * 但脏数据照样会让这里静默 —— 属性从此不再重算，而界面上看不出任何异常。
    * 所以打一条 warn 把「没算」说出口。
    */
-  private applyAuthoritativeAttributes(level: number, data: Record<string, unknown>): void {
+  /**
+   * 把角色卡片持有量折算成 12 键属性加成，写进存档 `cardAttributes`（#2189）
+   *
+   * 发卡（采集掉落）、写档重算（升级 / 换装 / 管理端改档）都调这里 ——
+   * 只有一处算法，避免「发卡时加了、升级重算又没了」的分裂。
+   * 纯计算 + 只改传入的 data，落库由调用方负责。
+   */
+  refreshCardAttributes(roleId: string, data: Record<string, unknown>): void {
+    const held = this.roleCards.listByRole(roleId).map((row) => ({ cardId: row.card_id, count: row.count }));
+    const configs = this.monsterCards.listAll().map((row) => ({ id: row.id, attrKey: row.attr_key }));
+    const rules = this.monsterCardStars.listAll().map((row) => ({
+      cardId: row.card_id, targetStar: row.target_star, attrValue: row.attr_value,
+    }));
+    const thresholds = this.cardThresholds.listAll().map((row) => ({ star: row.star, requiredCount: row.required_count }));
+    data.cardAttributes = computeCardAttributes(held, configs, rules, thresholds);
+  }
+
+  /**
+   * 发卡后重算角色的卡片属性并落库（#2189）
+   *
+   * 必须在 cardLevels.grant 之后调（role_cards 已更新），否则读到旧持有量。
+   * 与经验入账同纪律：被踢下线的角色不再推进度；revision 冲突时记 warn 放弃
+   * （丢一笔属性刷新远比覆盖别人整份存档便宜）。
+   */
+  applyCardGrant(accountId: string, roleId: string): void {
+    const account = this.accounts.findById(accountId);
+    const existing = account ? this.roles.findById(account.active_zone_id, roleId) : undefined;
+    if (!account || !existing || existing.account_id !== accountId || account.online_role_id !== roleId) return;
+    const data = decodeStoredRoleData(existing.data);
+    this.applyAuthoritativeAttributes(existing.level, data, roleId);
+    const row: RoleRow = { ...existing, data: JSON.stringify(data), revision: existing.revision + 1, updated_at: Date.now() };
+    if (!this.roles.replace(row, existing.revision)) {
+      this.logger.warn(`角色 ${roleId} 发卡后属性重算时修订号已被改动（基线 ${existing.revision}），本次放弃`);
+    }
+  }
+
+  private applyAuthoritativeAttributes(level: number, data: Record<string, unknown>, roleId?: string): void {
+    if (roleId) this.refreshCardAttributes(roleId, data);
     const summary = summarizeRoleAttributes(roleAttributeSourceOf(level, data));
     if (!summary) {
       this.logger.warn(`[roles] 等级 ${level} 不在成长曲线内（当前上限 ${this.roleMaxLevel()}），战斗属性未重算`);

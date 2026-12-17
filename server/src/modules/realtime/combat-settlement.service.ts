@@ -363,7 +363,7 @@ export class CombatSettlementService {
       defenseRange: targetSummary
         ? readRange(targetSummary, (DEFENSE_BY_ATTACK[coefficient.baseType] ?? "physicalDefense") as AttackAttribute)
         : [0, 0],
-      defIgnore: readNumber(skill, "defIgnore"),
+      defIgnore: defIgnoreOf(attackerSummary, skill),
       crit: critProfileOf(attackerSummary, skill),
       // 等级压制只看双方等级：对人也是「越 20 级打不动」，与打怪同一口径。
       // **两边都用累计等级**（#2123）：转生后当前等级归 1，实力仍是 `totalLevel` ——
@@ -591,7 +591,7 @@ export class CombatSettlementService {
         attackRange: readRange(summary, coefficient.baseType),
         rate: coefficient.baseTypeRate,
         defenseRange: monsterDefenseRange(stats, coefficient.baseType),
-        defIgnore: readNumber(skill, "defIgnore"),
+        defIgnore: defIgnoreOf(summary, skill),
         crit: critProfileOf(summary, skill),
         // 等级压制逐只算（#826 第三批）：一片怪里等级可能不同，拿主目标那一份套全片会算错
         // 等级差压制按**累计等级**（#1781）：转生后当前等级掉到 10，但实力仍是 1010 级
@@ -732,7 +732,7 @@ export class CombatSettlementService {
         defenseRange: targetSummary
           ? readRange(targetSummary, (DEFENSE_BY_ATTACK[coefficient.baseType] ?? "physicalDefense") as AttackAttribute)
           : [0, 0],
-        defIgnore: readNumber(skill, "defIgnore"),
+        defIgnore: defIgnoreOf(summary, skill),
         crit: critProfileOf(summary, skill),
         // 压制与同函数里打怪那一支同一把尺子（累计等级，见上面 #1781 的注释）——
         // 一发 AOE 里人和怪不能各算一个口径
@@ -976,7 +976,7 @@ export class CombatSettlementService {
       attackRange: readRange(summary, coefficient.baseType),
       rate: coefficient.baseTypeRate,
       defenseRange: monsterDefenseRange(stats, coefficient.baseType),
-      defIgnore: readNumber(skill, "defIgnore"),
+      defIgnore: defIgnoreOf(summary, skill),
       crit: critProfileOf(summary, skill),
       // 等级压制（#826 第三批）：单体只算这一只，与区域路径的逐只算法是同一个函数。
       // **攻击者侧用累计等级**（#2123）：四条伤害路径共用一把尺子 ——
@@ -1721,6 +1721,15 @@ interface CritProfile {
  * - 倍率**技能优先、不相乘**：技能配了 > 1 就用自己的，否则用角色那 1.5。
  *   相乘会让「技能倍率」变成角色倍率的放大器 —— 调角色一个数，所有技能的暴击一起变。
  */
+/**
+ * 破防比例（#2189）：角色级（卡片累积）与技能自带**相加**，裁到 [0,1]。
+ * 技能破防是「这一发额外无视多少」，角色破防是「常驻无视多少」——相加而非取大，
+ * 两者都是比例，1 = 完全无视防御。
+ */
+function defIgnoreOf(summary: object, skill: object): number {
+  return Math.min(1, Math.max(0, readNumber(summary, "defIgnore") + readNumber(skill, "defIgnore")));
+}
+
 function critProfileOf(summary: object, skill: object): CritProfile {
   const rate = readNumber(summary, "critRate") + readNumber(skill, "critRate");
   const skillDamage = readNumber(skill, "critDamage");

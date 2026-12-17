@@ -39,9 +39,9 @@ const realtimeMonitor = read("admin/src/api/realtimeMonitor.ts");
 const apiModels = read("admin/src/api/models.ts");
 
 console.log("服务端 · 属性汇总不再碰四维");
-ok("暴击率只剩成长标量（没有 ratio × agi）", () => {
-  assert.match(roleAttributes, /const critRate = clamp01\(growthScalarOf\("critRate"\) \?\? 0\);/);
+ok("暴击率没有 ratio × agi（卡片来源由 #2189 接入）", () => {
   assert.doesNotMatch(roleAttributes, /ratio \* attrs\.agi/);
+  assert.match(roleAttributes, /const critRate = clamp01\(/);
 });
 ok("六项攻防不再被四维放大（ATTR_RANGE_KEY_OF / factorOf 已删）", () => {
   assert.doesNotMatch(roleAttributes, /ATTR_RANGE_KEY_OF/);

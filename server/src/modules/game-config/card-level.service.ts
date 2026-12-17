@@ -2,6 +2,12 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { CARD_LEVEL_MAX } from "../../common/constants/card-levels";
 import { CardLevelThresholdRepository } from "../../database/repositories/card-level-threshold.repository";
 import { RoleCardRepository } from "../../database/repositories/role-card.repository";
+import { RoleRepository } from "../../database/repositories/role.repository";
+import { MonsterCardRepository } from "../../database/repositories/monster-card.repository";
+import { MonsterCardStarRepository } from "../../database/repositories/monster-card-star.repository";
+import { decodeStoredRoleData } from "../roles/role-data.util";
+import { computeCardAttributes } from "../../common/utils/card-attributes.util";
+import { summarizeRoleAttributes, applyAttributeSummary, roleAttributeSourceOf } from "../combat/role-attributes";
 import { CardLevelThresholdDto, RoleCardViewDto } from "./dto/card-level.dto";
 
 /**
@@ -15,6 +21,9 @@ export class CardLevelService {
   constructor(
     private readonly thresholds: CardLevelThresholdRepository,
     private readonly roleCards: RoleCardRepository,
+    private readonly roles: RoleRepository,
+    private readonly monsterCards: MonsterCardRepository,
+    private readonly monsterCardStars: MonsterCardStarRepository,
   ) {}
 
   listThresholds(): CardLevelThresholdDto[] {
@@ -83,6 +92,21 @@ export class CardLevelService {
       throw new BadRequestException("持有数量必须是非负整数");
     }
     this.roleCards.setCount(roleId, cardId, count);
+    this.refreshRoleCardAttributes(roleId);
+  }
+
+  /** 设定数量 / 发放后把卡片累积属性重算进角色存档（#2189） */
+  private refreshRoleCardAttributes(roleId: string): void {
+    const row = this.roles.findByIdAnyZone(roleId);
+    if (!row) return;
+    const data = decodeStoredRoleData(row.data);
+    const held = this.roleCards.listByRole(roleId).map((r) => ({ cardId: r.card_id, count: r.count }));
+    const configs = this.monsterCards.listAll().map((r) => ({ id: r.id, attrKey: r.attr_key }));
+    const rules = this.monsterCardStars.listAll().map((r) => ({ cardId: r.card_id, targetStar: r.target_star, attrValue: r.attr_value }));
+    data.cardAttributes = computeCardAttributes(held, configs, rules, this.listThresholds());
+    const summary = summarizeRoleAttributes(roleAttributeSourceOf(row.level, data));
+    if (summary) applyAttributeSummary(data, summary);
+    this.roles.updateDataKeepRevision(row.id, JSON.stringify(data), Date.now());
   }
 
   /** 发放 / 扣减卡片数量：负数由调用方负责判业务，仓储保证 count 不小于 0 */
