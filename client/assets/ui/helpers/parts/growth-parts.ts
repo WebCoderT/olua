@@ -345,6 +345,24 @@ export function createTitleAnimation(config: TitleLevelConfig, size: Size = titl
   }
 
   /** 名牌外显参数：siblingIndex = 头部容器插入位；size 仅加载首帧前的占位（RAW 模式帧到达后按素材覆盖） */
+  /**
+   * 在**已摆好的战魂节点**上更新动画数据（#2179）
+   *
+   * 战魂节点 soul_show 由 BasicRole.prefab 摆好（位置/尺寸/缩放/锚点全是用户调好的 UI），
+   * 这里只按佩戴档加载并循环播放帧数据 —— 不 setScale / setPosition / setContentSize，
+   * 一个 UI 属性都不碰。换档时 addClip 同名覆盖（见 AnimationHelper.play），可重复调用。
+   *
+   * @param node prefab 里摆好的 soul_show 节点
+   * @param config 当前佩戴档配置（含动画路径与帧率）
+   */
+  export function applySoulShow(node: Node, config: SoulLevelConfig): void {
+    if (!isValid(node, true)) return;
+    AnimationHelper.loadLoopFrames(config.animation).then((frames) => {
+      if (!isValid(node, true) || !frames.length) return;
+      AnimationHelper.playLoopWithFrames("soul_stand", node, frames, config.animationFrameRate);
+    });
+  }
+
   export const TITLE_SHOW = { siblingIndex: 0, size: new Size(260, 140) };
 
   /**

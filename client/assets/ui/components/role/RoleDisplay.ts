@@ -444,11 +444,22 @@ export default class RoleDisplay extends Component {
   updateSoulShow() {
     if (!isValid(this.node)) return;
     const role = StorageManager.findOnlineRole() ?? this.role;
+    const worn = !!role.soulWorn;
+    const config = worn ? getSoulLevel(role.soulWorn) : null;
+
+    // #2179：优先复用 BasicRole.prefab 里摆好的 soul_show 节点 —— 位置/尺寸/缩放/锚点
+    // 全是用户在编辑器里调好的 UI，代码只切 active 显隐 + 更新动画帧数据，一个 UI 属性都不碰。
+    const prefabNode = this.node.getChildByName("soul_show");
+    if (prefabNode) {
+      prefabNode.active = !!config;
+      if (config) GameUiHelper.applySoulShow(prefabNode, config);
+      this.soulShowNode = prefabNode;
+      return;
+    }
+
+    // 回退：老 prefab 没有摆好的 soul_show 节点时，维持原动态挂载（新 prefab 不会走到这）
     if (this.soulShowNode && isValid(this.soulShowNode)) this.soulShowNode.destroy();
     this.soulShowNode = null;
-    // 佩戴槽（老档读档时已按回落规则兜底，见 role-cache.ensureDefaults）
-    if (!role.soulWorn) return;
-    const config = getSoulLevel(role.soulWorn);
     if (!config) return;
     const node = GameUiHelper.createSoulAnimation(config, SOUL_SHOW.size);
     node.name = "soul_show";
