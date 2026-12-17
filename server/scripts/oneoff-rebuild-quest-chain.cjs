@@ -13,9 +13,10 @@
  *
  * 把任务改成「一个连着一个的击杀链」：
  * 一、清空 quest_progress / quests / quest_chain_nodes / quest_chains 四张表（老 28 条含 talk 全清）；
- * 二、按 monsters 表**等级升序**取全部怪（normal + boss），每只怪一个 kill 环：
- *     - normal 每环杀 10 只、boss 每环 1 只；
- *     - min_level = 该怪等级（接取即可打）；npc_id 留空（#2183 免 NPC 接取）；
+ * 二、按 monsters 表**等级升序**取 60 级以下（含 60）的怪，每只怪一个 kill 环：
+ *     - 每环统一杀 100 只（不再区分 normal/boss 数量）；本库下正好是 60 只普通怪（1–60 级），61 级起的 boss 不编入；
+ *     - min_level = 该怪等级；链首是 1 级怪，服务端 mine() 对在线角色惰性补接，人人自动接到第一环；
+ *     - npc_id 留空（#2183 免 NPC 接取）；
  *     - 经验现算（读 role_level_curves，≈ 40% 该级升级需求，boss 60%），逐环显式写值；
  *     - 绑金 = (min_level+1)×100（boss ×3），物品奖励留空（v1 边界，与 docs/31 §9.4 同口径）。
  * 三、建一条链 `main_kill`（label「试炼之路」），按上面顺序把所有环挂进去，
@@ -39,8 +40,8 @@ const { resolveDbPath } = require("./lib/db-tooling.cjs");
 const CHAIN_ID = "main_kill";
 const CHAIN_LABEL = "试炼之路";
 const QUEST_ID_START = 8001;
-const KILL_COUNT = 10;
-const BOSS_KILL_COUNT = 1;
+const KILL_COUNT = 100;
+const MAX_LEVEL = 60; // 60 级以下（含 60）的怪才编入；本库下正好是全部 60 只普通怪
 const EXP_PCT = { kill: 0.4, boss: 0.6 };
 
 /** 升级经验需求（与 oneoff-rebuild-quest-line.cjs / runtime-config-cache 同式） */
@@ -58,11 +59,13 @@ function buildExpNeed(db) {
   };
 }
 
-/** 按等级升序的全部怪（同等级按数字 id 稳定排序） */
+/** 60 级以下（含 60）的怪，按等级升序（同等级按数字 id 稳定排序） */
 function monstersInOrder(db) {
   return db
-    .prepare("SELECT id, label, level, tier FROM monsters ORDER BY level ASC, CAST(id AS INTEGER) ASC")
-    .all();
+    .prepare(
+      "SELECT id, label, level, tier FROM monsters WHERE level <= ? ORDER BY level ASC, CAST(id AS INTEGER) ASC",
+    )
+    .all(MAX_LEVEL);
 }
 
 function plan(db) {
@@ -75,13 +78,13 @@ function plan(db) {
       id: String(QUEST_ID_START + index),
       kind: "main",
       label: `讨伐·${monster.label}`,
-      description: `击败 ${monster.label} ${isBoss ? BOSS_KILL_COUNT : KILL_COUNT} 只，完成试炼的一环。`,
+      description: `击败 ${monster.label} ${KILL_COUNT} 只，完成试炼的一环。`,
       prev_quest_id: "",
       min_level: level,
       npc_id: "",
       objective_type: "kill",
       objective_target: monster.id,
-      objective_count: isBoss ? BOSS_KILL_COUNT : KILL_COUNT,
+      objective_count: KILL_COUNT,
       reward_bind_gold: (level + 1) * 100 * (isBoss ? 3 : 1),
       reward_exp: Math.round(expNeed(level) * (isBoss ? EXP_PCT.boss : EXP_PCT.kill)),
       reward_items: "[]",
