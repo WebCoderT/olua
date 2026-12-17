@@ -401,6 +401,8 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
       const placed = entity.kind === "card"
         ? (() => {
             this.cardLevels.grant(onlineRole.id, entity.goodId, entity.count);
+            // #2189：卡片属性按持有量现算进存档（创角快照重算与发卡两条路径同一算法）
+            this.roles.applyCardGrant(accountId, onlineRole.id);
             return { revision: this.roles.onlineRevision(accountId) ?? 0, placed: [] };
           })()
         : this.roles.pickDrop(accountId, entity.goodId, entity.count, {

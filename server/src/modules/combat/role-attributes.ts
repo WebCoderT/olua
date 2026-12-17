@@ -30,6 +30,8 @@
  */
 
 import { COMBAT_RANGE_KEYS } from "../../common/constants/game-enums";
+import { CARD_RANGE_KEYS, CARD_SCALAR_KEYS } from "../../common/constants/monster-cards";
+import type { CardAttributes } from "../../common/utils/card-attributes.util";
 import { applyStatusRatios, isNeutralRatios, StatusRatios } from "../../common/constants/status-level-ratio";
 import { computeCombatPower } from "../../common/utils/combat-power.util";
 import { rebornLevelOffsetOf, totalLevelOf } from "../../common/utils/rebirth.util";
@@ -74,6 +76,11 @@ export interface RoleAttributeSource {
    * 穿脱走 `POST /roles/:id/fashion-wear`，服务端当场重算属性。
    */
   fashionCloth?: string | null;
+  /**
+   * 卡片累积加成（#2189）：发卡 / 存档重算时算好写进存档，这里只读。
+   * 12 键（血量/蓝/回血/六项攻防/暴击/暴伤/破防）由 card-attributes.util 统一算。
+   */
+  cardAttributes?: CardAttributes | null;
 }
 
 /**
@@ -104,6 +111,10 @@ export function roleAttributeSourceOf(level: number, data: Record<string, unknow
     rank: typeof data.rank === "number" ? data.rank : undefined,
     // 时装属性按穿着算（fashionCloth 归服务端，穿脱接口当场重算）
     fashionCloth: typeof data.fashionCloth === "string" && data.fashionCloth ? data.fashionCloth : null,
+    // 卡片加成（#2189）：存档字段，形状归一在 card-attributes.util；这里只做最小容错
+    cardAttributes: data.cardAttributes && typeof data.cardAttributes === "object" && !Array.isArray(data.cardAttributes)
+      ? (data.cardAttributes as CardAttributes)
+      : null,
   };
 }
 
@@ -145,6 +156,8 @@ export interface RoleAttributeSummary {
   critRate: number;
   /** 角色基础暴击倍率（#826；`growth_scalars.critDamage`，缺行/非法 → 1.5） */
   critDamage: number;
+  /** 角色级破防比例（#2189：卡片 defIgnore 累积，0~1；技能破防在结算时与之相加） */
+  defIgnore: number;
 }
 
 /**
@@ -263,6 +276,8 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
     titleAttributesOf(source.title),
     rankAttributesOf(source.rank),
     fashionAttributesOf(source.fashionCloth),
+    // 卡片累积属性（#2189）：单值直接给，区间键给 [v,v]（上下限同加），倍率/概率键由汇总单独读
+    cardBundleOf(source.cardAttributes),
   ].filter((bundle): bundle is GeneratedBundle => bundle !== null);
 
   // 属性点 / 四维加成已于 2026-12-16 整体删除：存档里的 attrs / attrPoints 只是历史遗留，
@@ -297,8 +312,10 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
   // 暴击两项（#826）：来自成长标量，与技能自带的暴击相加 / 取技能倍率。
   // 缺行时给 0 / 1.5 —— 「新号不暴击」是 22 篇定的默认，不是兜底巧合。
   // 属性点删除后暴击率只剩成长标量这一条来源（技能那份在结算时相加，见 critProfileOf）。
-  const critRate = clamp01(growthScalarOf("critRate") ?? 0);
-  const critDamage = positiveOr(growthScalarOf("critDamage"), DEFAULT_CRIT_DAMAGE);
+  // rate 三键是配置层的百分点整数（管理端 @IsInt，5 = 5%），这里统一 /100 转成比例（#2189）
+  const cardRate = source.cardAttributes ?? {};
+  const critRate = clamp01((growthScalarOf("critRate") ?? 0) + (cardRate.critRate ?? 0) / 100);
+  const critDamage = Math.max(1, positiveOr(growthScalarOf("critDamage"), DEFAULT_CRIT_DAMAGE) + (cardRate.critDamage ?? 0) / 100);
 
   // 战斗力 = 完整属性快照的加权和（2026-12-04 统一到纯函数 combat-power.util）：
   //   ① 区间属性取**两端之和**；② 单值属性（含 hpRecover/maxMp/critRate/critDamage）
@@ -322,6 +339,7 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
       combat,
       critRate,
       critDamage,
+      defIgnore: Math.min(1, Math.max(0, (cardRate.defIgnore ?? 0) / 100)),
     },
     notes,
   };
@@ -345,6 +363,20 @@ function positiveOr(value: number | null, fallback: number): number {
 
 /** 生成物里一份「属性包」的最小可访问形状 */
 type GeneratedBundle = Record<string, unknown>;
+
+/** 卡片 12 键加成 → 汇总用的 bundle（区间键展开成 [v,v]，倍率/概率键不进 bundle 由汇总单独读） */
+function cardBundleOf(card: CardAttributes | null | undefined): GeneratedBundle | null {
+  if (!card) return null;
+  const bundle: GeneratedBundle = {};
+  for (const key of CARD_SCALAR_KEYS) {
+    if (Number.isFinite(card[key])) bundle[key] = card[key];
+  }
+  for (const key of CARD_RANGE_KEYS) {
+    const value = card[key];
+    if (Number.isFinite(value)) bundle[key] = [value, value];
+  }
+  return bundle;
+}
 
 /** 取单值属性（取不到用兜底值） */
 function singleOf(bundle: GeneratedBundle, key: string, fallback: number): number {
