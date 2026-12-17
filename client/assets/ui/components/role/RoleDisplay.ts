@@ -20,6 +20,7 @@ import OtherPlayerManager from "../../core/OtherPlayerManager";
 import RoleUIManager from "../../core/RoleUIManager";
 import { isSelectableTargetAlive } from "../../core/target-validity";
 import RoleAppearance from "./RoleAppearance";
+import { roleParts } from "./RoleParts";
 import RoleKeyboardInput from "../input/RoleKeyboardInput";
 import RolePointerInput from "../input/RolePointerInput";
 
@@ -121,13 +122,41 @@ export default class RoleDisplay extends Node {
     const uiTransform = this.addComponent(UITransform);
     uiTransform.setContentSize(roleBody.size);
     uiTransform.setAnchorPoint(0.5, 0);
-    /** 角色外观（衣服与武器节点由 RoleAppearance 自建并挂到自身） */
+    /** 角色外观（衣服与武器节点由 RoleAppearance 从 prefab 模板克隆后挂到自身，#2171） */
     this.appearance = new RoleAppearance(this as Node, () => this.onAttackFinished());
-    /** 角色名称（人物区域正中间，与怪物名称同一套口径；在 appearance 之后添加 → 绘制在角色之上） */
-    this.addChild(GameUiHelper.createRoleName(this.role));
-    /** 角色头部信息栏父节点（最后添加，绘制在角色之上；军衔红字由 createHead 一并建好，见 updateHead） */
-    this.head = GameUiHelper.createHead("role_head", this.role.hp, this.role.maxHp, this.role.rank);
+    /** 角色名称（人物区域正中间，与怪物名称同一套口径；#2171 从 BasicRoleParts.prefab 克隆模板 + 填数据） */
+    const nameNode = roleParts().createName();
+    const nameLabel = nameNode.getComponent(Label);
+    if (nameLabel) nameLabel.string = this.role.name;
+    this.addChild(nameNode);
+    /** 头顶栏（#2171 prefab 模板：军衔红字 / 血条槽 / 血量文字都烘好，血条仍运行时绘制） */
+    this.head = this.buildHead();
     this.addChild(this.head);
+  }
+
+  /**
+   * 构建头顶栏（#2171）：从 prefab 模板克隆容器 + 军衔/血量文字模板，填初始值；
+   * 血条保持运行时绘制（Graphics / ProgressBar / VectorBarBridge 是数据驱动，不进 prefab），
+   * 插到模板里的 `hp_bar_slot` 占位处，再摘掉占位 —— 保持 Top→Bottom 的 rank/hp/hpText 顺序。
+   */
+  private buildHead(): Node {
+    const head = roleParts().createHead();
+    const rank = head.getChildByName("role_rank")?.getComponent(Label);
+    if (rank) rank.string = GameUiHelper.getRankHeadText(this.role.rank);
+    const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
+    if (hpText) hpText.string = `${this.role.hp} / ${this.role.maxHp}`;
+    // 血条：运行时绘制，插到占位槽位置
+    const slot = head.getChildByName("hp_bar_slot");
+    const hpBar = GameUiHelper.createHpBar("role_hp_bar", this.role.maxHp > 0 ? this.role.hp / this.role.maxHp : 0, new Vec2(), new Size(80, 4));
+    if (slot) {
+      const index = head.children.indexOf(slot);
+      slot.removeFromParent();
+      slot.destroy();
+      head.insertChild(hpBar, index);
+    } else {
+      head.addChild(hpBar);
+    }
+    return head;
   }
 
   /** 增加碰撞（#1583：圆，形状理由见 `roleBody` 的注释） */

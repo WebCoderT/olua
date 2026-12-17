@@ -14,6 +14,7 @@ import MapEntryRail from "./components/hud/MapEntryRail";
 import AnnouncementMarquee from "./components/hud/AnnouncementMarquee";
 import QuestTracker from "./components/hud/QuestTracker";
 import RoleDisplay from "./components/role/RoleDisplay";
+import { setRolePartsPrefab } from "./components/role/RoleParts";
 import ScreenClickInput from "./components/input/ScreenClickInput";
 import CursorInput from "./components/input/CursorInput";
 import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
@@ -161,6 +162,12 @@ export class Game extends Component {
   npcEntityPrefab: Prefab | null = null;
   @property({ type: Prefab })
   teleportEntityPrefab: Prefab | null = null;
+  /**
+   * 角色静态子件模板（#2171）：名字条 / 头顶栏 / 衣服武器图层烘在 prefab，
+   * start 注入给 RoleDisplay / RoleAppearance（instantiate 模板 + 填数据），不代码拼样式
+   */
+  @property({ type: Prefab })
+  basicRolePartsPrefab: Prefab | null = null;
   /**
    * 角色信息栏（#1353 HUD prefab 化样板）：静态外观在 prefab（#1829 起实例直接住在
    * Game.scene），start 时把场景节点交给 RoleInfoBar（收养子件），不再运行时实例化。
@@ -636,6 +643,8 @@ export class Game extends Component {
     NpcDialog.setPrefab(this.npcDialogPrefab);
     // 地图实体 prefab 静态注入（#2166）：NPC / 传送点 instantiate + 填快照数据，不再代码拼控件
     GameUiHelper.setMapEntityPrefabs(this.npcEntityPrefab, this.teleportEntityPrefab);
+    // 角色静态子件模板静态注入（#2171）：名字条 / 头顶栏 / 外观图层 instantiate + 填数据
+    setRolePartsPrefab(this.basicRolePartsPrefab);
     // 弹窗骨架 prefab 静态注入（#1386）：createDialog 实例化它
     DialogFrame.setPrefab(this.dialogFramePrefab);
     DialogFrame.setHostPrefab(this.dialogHostPrefab);

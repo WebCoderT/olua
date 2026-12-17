@@ -7,6 +7,7 @@ import { getEquipment, wornIdOf } from "../../../configs/items";
 import { getFashion, getFashionOut } from "../../../configs/game-config";
 import { getRoleDefaultCloth } from "../../../configs/role";
 import GameUiHelper from "../../helpers/GameUiHelper";
+import { roleParts } from "./RoleParts";
 import AnimationHelper from "../../helpers/AnimationHelper";
 
 /**
@@ -74,9 +75,11 @@ export default class RoleAppearance {
     this.onAttackFinished = onAttackFinished;
     // 衣服/武器节点（样式由 GameUiHelper 零件生成，本类只负责挂到宿主并持有引用）
     // 固定层级：衣服在下、武器永远在衣服上方（#541，不再按朝向动态调换）
-    this.cloth = GameUiHelper.createRoleClothNode();
+    // #2171：外观图层节点从 BasicRoleParts.prefab 模板克隆（RAW 尺寸模式烘在 prefab，
+    // 动画帧仍按装备数据运行时加载 —— RoleAppearance 的职责不变，只是不再代码拼节点）
+    this.cloth = roleParts().createCloth();
     host.addChild(this.cloth);
-    this.weapon = GameUiHelper.createRoleWeaponNode();
+    this.weapon = roleParts().createWeapon();
     host.addChild(this.weapon);
   }
 
