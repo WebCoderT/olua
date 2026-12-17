@@ -10,14 +10,29 @@ const { ccclass, property, executeInEditMode } = _decorator;
 const RULE_STEPS = 12;
 
 /**
- * 任务追踪栏的固定外观（#1632 批 4）
+ * 一行任务槽位（prefab 静态件，#2194 起复用不重建）
+ *
+ * 一行 = 行根（位置由 prefab 定）+ 底板 plate（Graphics，常驻深色底 / hover 改色）+
+ * name / progress 两个 TextLabel 嵌套实例（取根节点的 Label 改 string + color）。
+ */
+export interface QuestRowSlot {
+  root: Node;
+  plate: Graphics | null;
+  name: Label | null;
+  progress: Label | null;
+}
+
+/**
+ * 任务追踪栏的固定外观（#1632 批 4，#2194 按 prefab 收敛）
  *
  * 结构只有一份在 `ui/prefabs/hud/QuestTracker.prefab`：
  * 根（本组件）+ 标题 `QuestHeadTitle` + 计数 `QuestHeadCount` + 渐隐细线 `QuestHeadRule` +
- * 「详」按钮 `QuestDetailButton`（#2190：点击改向任务面板，节点名沿用）。**任务行与溢出提示仍运行时生成**（行数随任务变，见 QuestTracker.render）。
+ * 「详」按钮 `QuestDetailButton`（#2190：点击改向任务面板，节点名沿用）
+ * + 3 行任务槽位 `quest_tracker_static_row_1..3`（#2194：原是静态预览样例，现作为真实行复用）。
  *
- * 细线是逐条 alpha 递减的矢量几何（没有组件载体）→ prefab 给同尺寸槽位，`onLoad` 用原算法补画
- * （`executeInEditMode`：编辑器里也看得见）。计数文字随任务数变，走 `setCount`。
+ * **样式全在 prefab**：行的位置、底板配色、文字字号/颜色都由 prefab 定，本组件与宿主都
+ * 不写坐标/尺寸/色值。运行时只做差量：填文字、按状态切颜色/底板、空行隐藏（#2194）。
+ * 细线是矢量几何（没有组件载体）→ prefab 给同尺寸槽位，`onLoad` 补画（executeInEditMode）。
  */
 @ccclass("QuestTrackerView")
 @executeInEditMode
@@ -43,18 +58,101 @@ export default class QuestTrackerView extends Component {
   @property(Node)
   public detail: Node | null = null;
 
+  /**
+   * 3 行任务槽位的行根节点（prefab 里的 `quest_tracker_static_row_1..3`）
+   * 每行内 plate / name / progress 由 `rowSlot` 按固定子节点名解析（避免给每行开 4 个 @property）。
+   */
+  @property({ type: [Node] })
+  public rows: Node[] = [];
+
+  /** 每行底板的常态色（onLoad 从 prefab 缓存；hover 结束复位用，不在代码里写死色值） */
+  private rowPlateBase: Color[] = [];
+
   protected onLoad() {
     this.paintRule();
+    // 缓存 prefab 里每行的底板常态色作为 hover 复位基准
+    this.rowPlateBase = this.rows.map((_, i) => {
+      const plate = this.rowSlot(i)?.plate;
+      return plate ? plate.fillColor.clone() : new Color();
+    });
   }
 
-  /** 缺件判据：任一零件没绑就退回旧路径（不许半残 prefab 打开后缺件） */
+  /** 缺件判据：任一零件没绑就整块不显示（样式全归 prefab，不再有代码绘制兜底） */
   public isComplete(): boolean {
-    return Boolean(this.titleLabel && this.countLabel && this.rule && this.detail);
+    return Boolean(this.titleLabel && this.countLabel && this.rule && this.detail && this.rows.length >= 3);
   }
 
   /** 计数文案（`可接/进行中 / 全部`） */
   public setCount(text: string): void {
     if (this.countLabel) this.countLabel.string = text;
+  }
+
+  /** 取第 index 行的槽位（按 prefab 固定子节点名解析） */
+  public rowSlot(index: number): QuestRowSlot | null {
+    const root = this.rows[index];
+    if (!root) return null;
+    const suffix = index + 1;
+    const nameNode = root.getChildByName(`quest_tracker_static_row_${suffix}_name`);
+    const progressNode = root.getChildByName(`quest_tracker_static_row_${suffix}_progress`);
+    const plateNode = root.getChildByName(`quest_tracker_static_row_${suffix}_plate`);
+    return {
+      root,
+      plate: plateNode?.getComponent(Graphics) ?? null,
+      name: nameNode?.getComponent(Label) ?? null,
+      progress: progressNode?.getComponent(Label) ?? null,
+    };
+  }
+
+  /**
+   * 差量填一行：只改文字 / 颜色 / 显隐，不创建也不销毁节点（#2194）。
+   * 底板保留 prefab 的常驻深色底，hover 由宿主调 `setRowHover` 改 plate 颜色。
+   * @param nameColor 任务名颜色（可交付整行转绿由宿主决定传值，色值走 token）
+   * @param progressColor 进度文字颜色
+   */
+  public setRow(
+    index: number,
+    name: string,
+    progress: string,
+    nameColor: Color,
+    progressColor: Color,
+  ): void {
+    const slot = this.rowSlot(index);
+    if (!slot) return;
+    slot.root.active = true;
+    if (slot.name) {
+      slot.name.string = name;
+      slot.name.color = nameColor;
+    }
+    if (slot.progress) {
+      slot.progress.string = progress;
+      slot.progress.color = progressColor;
+    }
+  }
+
+  /** 空行：隐藏（不销毁，下一次有任务时再显示） */
+  public hideRow(index: number): void {
+    const root = this.rows[index];
+    if (root) root.active = false;
+  }
+
+  /**
+   * hover 高亮：只改底板 fillColor（on/off 各一次填色，不重建 Graphics）。
+   * 常态色取 onLoad 缓存的 prefab 原值；高亮在常态深底上按 T.amber token 提亮
+   * （不透明叠加，避免把 prefab 深底换成半透明导致行「消失」）。
+   */
+  public setRowHover(index: number, on: boolean): void {
+    const slot = this.rowSlot(index);
+    if (!slot?.plate) return;
+    const base = this.rowPlateBase[index];
+    if (!on || !base) {
+      if (base) slot.plate.fillColor = base;
+      return;
+    }
+    const blend = base.clone();
+    blend.r = Math.min(255, Math.round((base.r + T.amber.r) / 2));
+    blend.g = Math.min(255, Math.round((base.g + T.amber.g) / 2));
+    blend.b = Math.min(255, Math.round((base.b + T.amber.b) / 2));
+    slot.plate.fillColor = blend;
   }
 
   /** 按槽位宽度画渐隐细线（右缘 alpha 递减到 0） */
