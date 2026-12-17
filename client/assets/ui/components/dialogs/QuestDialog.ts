@@ -10,8 +10,8 @@ import { QUEST_OBJECTIVE_LABELS } from "../../../configs/game-config";
 import { monsterLabelOf, QUEST_KIND_CHARS } from "../../../configs/game-config";
 import type { QuestData } from "../../../configs/game-config";
 import { badgeTone, type BadgeTone } from "../common/Badge";
+import ToneButton from "../common/ToneButton";
 import { items } from "../../../configs/items";
-import type { ToneKey } from "../../../configs/sizes";
 import { clearChildren } from "../../utils/node/NodeTree";
 import BaseDialog from "./dialog-kit";
 import QuestBody from "./QuestBody";
@@ -76,34 +76,31 @@ const layout = {
   },
   /** 任务列表（框体主体；稿 `.list` 366 高，中心 -43） */
   list: { name: "quest_list", position: new Vec2(0, -43), size: new Size(558, 366) },
-  /** 任务行（稿 `.qrow2`）：名称+进度（左）+ 奖励列（右二）+ 动作（右一） */
+  /** 任务行（#2203：以 QuestDialog.prefab 下方三行静态样例为唯一外观口径） */
   row: {
-    size: new Size(552, 64),
-    fill: T.surface[1],
-    border: T.surface[3],
-    radius: T.radius.r2,
-    /** 可交付行的描边与底（稿 `.qrow2.ready`：jade 45% 描边 + 10% 淡染底，与详情卡同值） */
+    size: new Size(542, 70),
+    fill: new Color(34, 26, 17),
+    border: new Color(110, 82, 40),
+    radius: 6,
+    /** 可交付行的描边与底（jade 45% 描边 + 10% 淡染底，与详情卡同值） */
     readyBorder: new Color(111, 191, 142, 115),
     readyFill: new Color(111, 191, 142, 26),
     nameFontSize: T.fontSize.f14,
     textFontSize: T.fontSize.f11,
-    nameColor: T.gold[5],
-    metaColor: T.text[3],
-    readyColor: T.jade,
+    nameColor: new Color(237, 226, 204),
+    metaColor: new Color(237, 226, 204),
+    readyColor: new Color(111, 191, 142),
     /**
-     * 两行文字的 x 是**文本框中心**，且 `UiHelper.createLabel` 是 CLAMP + 左对齐 → 文字从
-     * 文本框左缘（nameX − 宽/2）起排。行宽 552（半宽 276）→ 行左缘 −276。
-     * #2190 行首让出任务类型徽章（中心 −252、宽 20 → 占 −262~−242）：文字左缘 −230，
-     * 宽 260 时 x = −100（右缘 30，仍在奖励列左缘 56 之前，不压列）。
-     * 曾经写 −180（左缘 −360，跑出行外 84px），被 ScrollView 遮罩裁掉，任务名整行看不见（#477）。
+     * 名称/meta 左缘 -207（静态三行口径），行首徽章占 -262~-242，中间留空不压字。
+     * ListRow 文字锚点 0.5 + 左对齐，所以 x = 左缘 + 半宽 = -207 + 150 = -57；
+     * metaY 从 -12 收到 -14，与静态三行一致。
      */
-    nameX: -100,
-    /** 名称行中心 y（#1115 批次 3 收编组件内联的 12） */
-    nameY: 12,
-    /** 宽从 360 收到 300 再收到 260（#2190）：行首给类型徽章让位 */
-    nameSize: new Size(260, 20),
-    metaX: -100,
-    metaSize: new Size(260, 18),
+    nameX: -57,
+    nameY: 16,
+    nameSize: new Size(300, 20),
+    metaX: -57,
+    metaY: -14,
+    metaSize: new Size(300, 18),
     /** 行首任务类型徽章（#2190）：主线「主」/ 日常「日」/ 周常「周」，配色走 T.badge */
     kindBadge: {
       x: -252,
@@ -114,17 +111,18 @@ const layout = {
       fontSize: T.fontSize.f11,
     },
     /**
-     * 奖励列（稿 `.qrow2 .reward`：右对齐数字块，f10 text-4 行高 1.7 ≈ 17）。
-     * 盒宽 130，右缘 186 = 行右缘 262 − 按钮 64 − 间距 12；中心 x = 186 − 65 = 121。
+     * 奖励右缘 186：静态三行原本摆到 240，但运行时的行内按钮占 198~262，
+     * 往左收 54 才不会和按钮叠在一起；字号 12 与静态三行一致。
      */
     rewardX: 121,
     rewardSize: new Size(130, 34),
-    rewardFontSize: T.fontSize.f10,
-    rewardColor: T.text[4],
-    /** 行内动作键（稿 `.btn--xs` 64×24 行内档，与详情弹窗「前往」同款） */
+    rewardFontSize: T.fontSize.f12,
+    rewardColor: new Color(232, 200, 135),
+    readyRewardColor: new Color(111, 191, 142),
+    /** 行内动作键（64×24）：走 lib/PrimaryButton.prefab 实例，外观由 prefab 唯一决定 */
     actionSize: new Size(64, 24),
     actionFontSize: T.fontSize.f11,
-    /** 动作区中心 x：行右缘 276 − 内距 14 = 内容右缘 262，再往左半键宽 32 → 230 */
+    /** 动作区中心 x：行右缘 271 − 内距 6 − 半键宽 32 ≈ 230 */
     buttonX: 230,
   },
   /** 行内状态角标（稿 `.badge--muted`：走 `T.badge.muted` 配色，只用于「进行中」行） */
@@ -354,41 +352,65 @@ export default class QuestDialog extends BaseDialog {
     // #1436 批次二：优先 ListRow.prefab（底板 + 三列文字），缺省回退旧工厂。
     //  动作区（接取/交付按钮、进行中角标）是动态按钮+回调，两种路径都在下面统一 addChild。
     const prefab: Prefab | null = ListRow.getPrefab();
+    // 可交付行奖励列走玉色（静态三行第 3 行的口径），其余走金色
+    const spec = { ...row, rewardColor: ready ? row.readyRewardColor : row.rewardColor };
     let node: Node;
     if (prefab && isValid(prefab)) {
       node = instantiate(prefab);
       node.name = `quest_row_${view.quest.id}`;
       node.getComponent(UITransform)?.setContentSize(row.size.width, row.size.height);
-      node.getComponent(ListRow)?.apply(row, view.quest.label, meta, rewardLines.join("\n"), ready, metaColor);
+      node.getComponent(ListRow)?.apply(spec, view.quest.label, meta, rewardLines.join("\n"), ready, metaColor);
     } else {
       node = UiHelper.createNode(`quest_row_${view.quest.id}`, new Vec2(), row.size);
       const graphics = node.addComponent(Graphics);
       UiHelper.paintRoundedPanel(graphics, row.size, row.radius, ready ? row.readyFill : row.fill, ready ? row.readyBorder : row.border);
       node.addChild(UiHelper.createLabel(`quest_row_name_${view.quest.id}`, view.quest.label, row.nameColor, row.nameFontSize, new Vec2(row.nameX, row.nameY), row.nameSize, Label.HorizontalAlign.LEFT));
-      node.addChild(UiHelper.createLabel(`quest_row_meta_${view.quest.id}`, meta, metaColor, row.textFontSize, new Vec2(row.metaX, -12), row.metaSize, Label.HorizontalAlign.LEFT));
+      node.addChild(UiHelper.createLabel(`quest_row_meta_${view.quest.id}`, meta, metaColor, row.textFontSize, new Vec2(row.metaX, row.metaY), row.metaSize, Label.HorizontalAlign.LEFT));
       if (rewardLines.length > 0) {
-        node.addChild(UiHelper.createLabel(`quest_row_reward_${view.quest.id}`, rewardLines.join("\n"), row.rewardColor, row.rewardFontSize, new Vec2(row.rewardX, 0), row.rewardSize, Label.HorizontalAlign.RIGHT, Label.VerticalAlign.CENTER));
+        node.addChild(UiHelper.createLabel(`quest_row_reward_${view.quest.id}`, rewardLines.join("\n"), spec.rewardColor, row.rewardFontSize, new Vec2(row.rewardX, 0), row.rewardSize, Label.HorizontalAlign.RIGHT, Label.VerticalAlign.CENTER));
       }
     }
 
     // 行首任务类型徽章（#2190）：两种渲染路径都加，独立于 ListRow 的文字列
     node.addChild(this.createKindBadge(view));
 
-    // 动作区（右一）：可接 = ghost 接取；可交付 = 金键交付；进行中 = 灰角标（只示意状态，不可点）
+    // 动作区（右一）：可接 / 可交付都走 PrimaryButton；进行中 = 灰角标（只示意状态，不可点）
     if (view.status === "available") {
-      node.addChild(this.createAction(`quest_accept_${view.quest.id}`, layout.texts.accept, new Vec2(row.buttonX, 0), () => this.accept(view), "ghost"));
+      node.addChild(this.createAction(`quest_accept_${view.quest.id}`, layout.texts.accept, new Vec2(row.buttonX, 0), () => this.accept(view)));
     } else if (view.status === "ready") {
-      node.addChild(this.createAction(`quest_submit_${view.quest.id}`, layout.texts.submit, new Vec2(row.buttonX, 0), () => this.submit(view), "gold"));
+      node.addChild(this.createAction(`quest_submit_${view.quest.id}`, layout.texts.submit, new Vec2(row.buttonX, 0), () => this.submit(view)));
     } else {
       node.addChild(this.createStateBadge(view));
     }
     return node;
   }
 
-  /** 行内动作按钮（稿 `.btn--xs` 64×24 行内档，色调由状态决定：金=交付 / ghost=接取） */
-  private createAction(name: string, text: string, position: Vec2, onTap: () => void, tone: ToneKey) {
-    const button = GameUiHelper.createToneButton(name, text, position, layout.row.actionSize, layout.row.actionFontSize, tone);
-    button.on(Node.EventType.TOUCH_END, onTap, this);
+  /**
+   * 行内动作按钮（#2203）
+   *
+   * 优先实例化 `Game.toneButtonPrefab` 注入的 `lib/PrimaryButton.prefab`：交付 / 接取按钮
+   * 与全站库件同一张图片底、同一套文字实例，不再走纯代码 `ToneButton.create()` 的那套矢量底。
+   * 场景未注入时退回纯代码工厂，但固定用 primary 档，保证观感不漂移。
+   */
+  private createAction(name: string, text: string, position: Vec2, onTap: () => void) {
+    const prefab: Prefab | null = ToneButton.getPrefab();
+    let button: Node;
+    let tone: ToneButton | null = null;
+    if (prefab && isValid(prefab)) {
+      button = instantiate(prefab);
+      button.name = name;
+      button.setPosition(position.x, position.y);
+      button.getComponent(UITransform)?.setContentSize(layout.row.actionSize);
+      tone = button.getComponent(ToneButton);
+      if (tone) {
+        tone.fontSize = layout.row.actionFontSize;
+        tone.setText(text);
+      }
+    } else {
+      button = GameUiHelper.createToneButton(name, text, position, layout.row.actionSize, layout.row.actionFontSize, "primary");
+    }
+    if (tone) tone.onTap(onTap, this);
+    else button.on(Node.EventType.TOUCH_END, onTap, this);
     return button;
   }
 
