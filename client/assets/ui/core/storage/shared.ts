@@ -1,4 +1,3 @@
-import { AttrPointKey } from "../../../types/role";
 import { Goods, isEquipment } from "../../../types/good";
 import { getEquipmentNameParts } from "../../../configs/equipments";
 
@@ -15,24 +14,6 @@ import { getEquipmentNameParts } from "../../../configs/equipments";
  */
 const USE_GUARD_MS = 1000;
 const useGuardUntil = new Map<string, number>();
-
-/**
- * 服务端下发的四维 → 本地那份（#833）
- *
- * 只做「收口成非负整数、只留四个键」，**不补任何策略**：四维怎么算都在服务端
- * （`common/utils/attr-points.util.ts`），客户端在这里做一次清洗只是为了让面板
- * 不出现 `undefined` / `NaN`。抽成函数是因为 `roleUpdate` 帧与加点回执两处都要用，
- * 抄两遍就会有一处漏掉某个键。
- */
-export function attrAllocationFrom(value: unknown): Record<AttrPointKey, number> {
-  const source = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-  return {
-    str: Math.max(0, Math.floor(Number(source.str) || 0)),
-    agi: Math.max(0, Math.floor(Number(source.agi) || 0)),
-    vit: Math.max(0, Math.floor(Number(source.vit) || 0)),
-    spi: Math.max(0, Math.floor(Number(source.spi) || 0)),
-  };
-}
 
 /** 一秒内重复点同一个道具 → false（不发请求，也不弹提示） */
 export function guardRepeatedUse(key: string): boolean {

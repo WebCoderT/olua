@@ -9,10 +9,10 @@ import { Size, Vec2 } from "cc";
 import { T } from "./tokens";
 
 /**
- * 角色信息弹窗（含内联属性加点段，#1851 起独立属性弹窗退役、NPC「属性」改开本窗）
+ * 角色信息弹窗（NPC「属性」开本窗；加点段是 prefab 里的历史遗留，代码已不引用）
  *
- * 两处读者：RoleInfoDialog（openFrame 的 name/title/size）与 role-parts（加点行几何
- * alloc.row）。#1891 自 configs/layout/dialogs/character.ts 迁入业务配置域。
+ * 读者：RoleInfoDialog（openFrame 的 name/title/size）。
+ * #1891 自 configs/layout/dialogs/character.ts 迁入业务配置域。
  */
 export const roleInfoDialogLayout = {
   name: "role_info_dialog",

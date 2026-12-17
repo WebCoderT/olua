@@ -26,11 +26,7 @@ import { ROLE_DATA_VERSION } from "./role-migration";
 /** 建号时的技能点（#828，用户 2026-11-12 定「给 1 点」） */
 export const ROLE_INITIAL_SKILL_POINTS = 1;
 
-/**
- * 建号时的属性点（#833）：与技能点同一条口径 —— 1 级给 1 点，之后每升 1 级 +1
- *
- * 总点数因此恒等于「等级」。存量老号由 `DatabaseService.seedAttrPointsOnce` 按等级补发。
- */
+/** 建号时的属性点数（#833）：加点功能已删除，此值仅用于给存档写全 0 的那份历史字段 */
 export const ROLE_INITIAL_ATTR_POINTS = 1;
 
 /** 初始技能等级表：只有基础攻击是 1 级，其他技能要等技能书学会 */
@@ -89,7 +85,7 @@ export function buildInitialRoleData(
     skills: buildInitialSkills(),
     // 技能点（#828）：技能全是 1 级，这 1 点让开局就能升一级看见效果
     skillPoints: ROLE_INITIAL_SKILL_POINTS,
-    // 属性点（#833）：四维从全 0 起，这 1 点让新号一进游戏就能在加点界面点一下
+    // 属性点（#833）：历史遗留字段，加点功能已删除、不再参与面板计算；建号仍写全 0 保持存档形状一致
     attrs: { str: 0, agi: 0, vit: 0, spi: 0 },
     attrPoints: ROLE_INITIAL_ATTR_POINTS,
     // 转生历史（#1781）：建号就写空数组 —— 这个键进了服务端独占清单，

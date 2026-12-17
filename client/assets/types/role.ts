@@ -1,3 +1,6 @@
+/** 四维键（存档历史字段，加点功能已删除；仅为兼容 Role 实体字段形状保留） */
+export type AttrPointKey = "str" | "agi" | "vit" | "spi";
+
 import { Size } from "cc";
 import type { SkillId } from "./skill";
 
@@ -50,10 +53,8 @@ export type ShortcutKeys = 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 48;
  * 顺序即加点界面的行序：力量 / 敏捷 / 体质 / 精神。与存档里 `data.attrs` 的键、
  * 服务端 `ATTR_KEYS` 逐项一致 —— 三处任一处改名，加点回执就对不上面板。
  */
-export type AttrPointKey = "str" | "agi" | "vit" | "spi";
 
 /** 四维加点界面的行序（渲染顺序的唯一来源） */
-export const ATTR_POINT_KEYS: AttrPointKey[] = ["str", "agi", "vit", "spi"];
 
 /** 需要配置的快捷键接口 */
 export interface NeedSetShortcutKeyConfig {
