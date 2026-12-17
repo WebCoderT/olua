@@ -1,4 +1,4 @@
-import { _decorator, Component, Label, Node, Prefab, Sprite, instantiate } from "cc";
+import { _decorator, Component, Label, Node, Prefab, Sprite } from "cc";
 import type { Role } from "../../../entities/Role";
 import { Equipment, EQUIPMENT_TYPE, WornItem } from "../../../types/good";
 import { equipmentSlots } from "../../../configs/equipments";
@@ -53,13 +53,6 @@ const ROLE_ATTRIBUTE_ROWS: Array<keyof Role> = [
   "hpRecover",
   "combat",
 ];
-
-/**
- * #2202：属性弹窗新增的三行（暴伤 / 破甲 / 回血）在旧 prefab 里没有节点。
- * 运行时从 critRate 行克隆补齐 —— 样式完全继承该行（运营 / 你在编辑器里调 critRate 行即可），
- * prefab 文件保持不动。放在 critRate 下方、combat 上方。
- */
-const EXTRA_ATTRIBUTE_ROWS: Array<keyof Role> = ["critDamage", "defIgnore", "hpRecover"];
 
 /** 行名称：BattleAttributes 六键走显示名表，maxMp / critRate / combat 走专属文案键 */
 function attributeLabelOf(key: keyof Role): string {
@@ -196,31 +189,6 @@ export default class RoleInfoBody extends Component {
     this.fillSlot(type, slot, role.equipments[type]);
   }
 
-  /**
-   * 从 critRate 行克隆出新增的三行（#2202），已存在则跳过（幂等）。
-   * 克隆体是完整节点（含嵌套 prefab 的 name/value Label），改节点名后按名填值即可。
-   * 插在 critRate 之后，保持「暴击率 → 暴伤 → 破甲 → 回血 → 战斗力」的顺序。
-   */
-  private ensureExtraAttributeRows(list: Node): void {
-    const template = list.getChildByName("critRate");
-    if (!template) return;
-    let anchor = template;
-    for (const key of EXTRA_ATTRIBUTE_ROWS) {
-      const existing = list.getChildByName(key);
-      if (existing) { anchor = existing; continue; }
-      const row = instantiate(template) as Node;
-      row.name = key;
-      // 插到 anchor 之后：Cocos 的 children 顺序决定 Layout 排列
-      const parent = template.parent;
-      if (parent) {
-        const idx = parent.children.indexOf(anchor);
-        row.setParent(parent);
-        row.setSiblingIndex(Math.max(0, idx + 1));
-      }
-      anchor = row;
-    }
-  }
-
   /** 基础属性刷新（装备变化 / roleUpdate 快照到达）；节点名见本文件的 roleInfoDialogPrefab 契约 */
   public updateAttributes(role: Role): void {
     const list = this.attributeList;
@@ -228,7 +196,6 @@ export default class RoleInfoBody extends Component {
     const nodes = roleInfoDialogPrefab.nodes;
     const title = list.getChildByName(nodes.attributeTitle)?.getComponent(Label);
     if (title) title.string = getText("label_attributes_base");
-    this.ensureExtraAttributeRows(list);
     ROLE_ATTRIBUTE_ROWS.forEach((key) => {
       const row = list.getChildByName(key);
       if (!row) return;
