@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 // 纯函数零依赖（12 键常量内联），node --experimental-strip-types 可直接 import .ts 源码，
 // 不依赖 dist —— CI 的 admin-test 跑在 server-build 之前。
 import { cardStarOf, cumulativeCardValue, computeCardAttributes, CARD_ATTRIBUTE_KEYS, CARD_ATTRIBUTE_DEFAULT } from "../server/src/common/utils/card-attributes.util.ts";
-import { CARD_ATTR_KEYS, CARD_DEFAULT_ATTR } from "../server/src/common/constants/monster-cards.ts";
+import { CARD_ATTR_KEYS, CARD_DEFAULT_ATTR, CARD_QUALITY_ATTR, defaultAttrKeyOfQuality, defaultStarValueOfAttrKey } from "../server/src/common/constants/monster-cards.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
@@ -128,6 +128,9 @@ const settlement = read("server/src/modules/realtime/combat-settlement.service.t
 const rolesService = read("server/src/modules/roles/roles.service.ts");
 const dropService = read("server/src/modules/realtime/drop.service.ts");
 const cardLevelService = read("server/src/modules/game-config/card-level.service.ts");
+const gameConfigService = read("server/src/modules/game-config/game-config.service.ts");
+const migrateScript = read("server/scripts/oneoff-card-attrs-by-quality.cjs");
+const adminCardsPage = read("admin/src/pages/MonsterCardsPage.tsx");
 ok("汇总从存档读 cardAttributes，区间键展开成 [v,v]", () => {
   assert.match(roleAttributes, /cardAttributes: data\.cardAttributes/);
   assert.match(roleAttributes, /bundle\[key\] = \[value, value\]/);
@@ -145,6 +148,39 @@ ok("写档重算与发卡两条路径都刷新卡片属性", () => {
   assert.match(rolesService, /applyCardGrant\(accountId: string, roleId: string\)/);
   assert.match(dropService, /this\.roles\.applyCardGrant\(/);
   assert.match(cardLevelService, /this\.refreshRoleCardAttributes\(roleId\)/);
+});
+
+console.log("\n品质 → 属性映射（#2195）");
+ok("五档品质映射：普通生命/稀有回复/传说暴击/珍藏暴伤/特殊破甲", () => {
+  assert.equal(CARD_QUALITY_ATTR[1], "maxHp");
+  assert.equal(CARD_QUALITY_ATTR[2], "hpRecover");
+  assert.equal(CARD_QUALITY_ATTR[3], "critRate");
+  assert.equal(CARD_QUALITY_ATTR[4], "critDamage");
+  assert.equal(CARD_QUALITY_ATTR[5], "defIgnore");
+  assert.equal(defaultAttrKeyOfQuality(1), "maxHp");
+  assert.equal(defaultAttrKeyOfQuality(5), "defIgnore");
+  assert.equal(defaultAttrKeyOfQuality(99), CARD_DEFAULT_ATTR, "未登记品质回落默认属性");
+});
+ok("整数键每星缺省 100、rate 键保持 1", () => {
+  assert.equal(defaultStarValueOfAttrKey("maxHp"), 100);
+  assert.equal(defaultStarValueOfAttrKey("hpRecover"), 100);
+  assert.equal(defaultStarValueOfAttrKey("critRate"), 1);
+  assert.equal(defaultStarValueOfAttrKey("critDamage"), 1);
+  assert.equal(defaultStarValueOfAttrKey("defIgnore"), 1);
+});
+ok("新建卡按品质选默认属性、星级规则按属性类型选缺省值", () => {
+  assert.match(gameConfigService, /dto\.attrKey \?\? defaultAttrKeyOfQuality\(quality\)/);
+  assert.match(gameConfigService, /dto\.attrValue \?\? defaultStarValueOfAttrKey\(attrKey\)/);
+});
+ok("管理端品质映射与服务端同源（防前端漂移）", () => {
+  assert.match(adminCardsPage, /1: "maxHp", 2: "hpRecover", 3: "critRate", 4: "critDamage", 5: "defIgnore"/);
+  assert.match(adminCardsPage, /QUALITY_ATTR\[quality\] \?\? "maxHp"/);
+});
+ok("迁移脚本三件事：改 attr_key / 改 attr_value / 重算持卡角色存档", () => {
+  assert.match(migrateScript, /QUALITY_ATTR = \{ 1: "maxHp"/);
+  assert.match(migrateScript, /INT_STAR_VALUE = 100/);
+  assert.match(migrateScript, /computeCardAttributes\(held, cfgForFn, rulesForFn, thForFn\)/);
+  assert.match(migrateScript, /UPDATE roles SET data/);
 });
 
 console.log(`\n✅ 卡片累积属性：${passed} 项全部通过`);

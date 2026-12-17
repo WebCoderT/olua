@@ -95,7 +95,10 @@ async function api(baseUrl, method, route, options = {}) {
     const created = await req("POST", "admin/monster-cards", { monsterId: "monster_1001", quality: 3, maxStar: 5 });
     check(created.code === 0 && created.data.id === "card_monster_1001", "缺省 id 派生", JSON.stringify(created));
     check(created.data.label === "卡片·monster_1001", "缺省名称派生");
-    check(created.data.attrKey === "maxHp", "缺省属性是血量 maxHp", String(created.data.attrKey));
+    // #2195：缺省属性按品质自动选（quality=3 传说 → critRate），不再是写死 maxHp
+    check(created.data.attrKey === "critRate", "缺省属性按品质选（传说→暴击率）", String(created.data.attrKey));
+    const normalCard = await req("POST", "admin/monster-cards", { monsterId: "monster_1002", quality: 1, maxStar: 5 });
+    check(normalCard.data.attrKey === "maxHp", "普通品质→生命", String(normalCard.data.attrKey));
     const customAttr = await req("POST", "admin/monster-cards", { monsterId: "monster_2002", attrKey: "physicalAttack", maxStar: 3 });
     check(customAttr.code === 0 && customAttr.data.attrKey === "physicalAttack", "属性可改成物攻", JSON.stringify(customAttr.data));
     const badAttrKey = await req("POST", "admin/monster-cards", { monsterId: "x_bad", attrKey: "notAnAttr" });
