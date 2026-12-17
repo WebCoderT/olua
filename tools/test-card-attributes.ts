@@ -130,6 +130,7 @@ const dropService = read("server/src/modules/realtime/drop.service.ts");
 const cardLevelService = read("server/src/modules/game-config/card-level.service.ts");
 const gameConfigService = read("server/src/modules/game-config/game-config.service.ts");
 const migrateScript = read("server/scripts/oneoff-card-attrs-by-quality.cjs");
+const star1Script = read("server/scripts/oneoff-card-star1-rules.cjs");
 const adminCardsPage = read("admin/src/pages/MonsterCardsPage.tsx");
 ok("汇总从存档读 cardAttributes，区间键展开成 [v,v]", () => {
   assert.match(roleAttributes, /cardAttributes: data\.cardAttributes/);
@@ -171,6 +172,12 @@ ok("整数键每星缺省 100、rate 键保持 1", () => {
 ok("新建卡按品质选默认属性、星级规则按属性类型选缺省值", () => {
   assert.match(gameConfigService, /dto\.attrKey \?\? defaultAttrKeyOfQuality\(quality\)/);
   assert.match(gameConfigService, /dto\.attrValue \?\? defaultStarValueOfAttrKey\(attrKey\)/);
+});
+ok("1 星规则迁移脚本：补 target_star=1、按属性类型定值、重算老号并提示在线号需 API 刷新", () => {
+  assert.match(star1Script, /target_star = 1/);
+  assert.match(star1Script, /RATE_KEYS\.has\(card\.attr_key\) \? RATE_STAR_VALUE : INT_STAR_VALUE/);
+  assert.match(star1Script, /computeCardAttributes\(held, configs, rules, thresholds\)/);
+  assert.match(star1Script, /在线角色的内存快照会定期把旧 cardAttributes 写回/);
 });
 ok("管理端品质映射与服务端同源（防前端漂移）", () => {
   assert.match(adminCardsPage, /1: "maxHp", 2: "hpRecover", 3: "critRate", 4: "critDamage", 5: "defIgnore"/);
