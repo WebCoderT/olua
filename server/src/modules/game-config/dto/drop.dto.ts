@@ -103,13 +103,75 @@ export class DropTableDto {
   }
 }
 
-/** 具名掉落表列表结果（一张表一行，量小不分页） */
+/** 具名掉落表列表结果（客户端快照用：一张表一行，量小不分页；管理端分页另走 listAdminTables） */
 export class DropTableListDto {
   @ApiProperty({ description: "具名掉落表", type: [DropTableDto] })
   list: DropTableDto[];
 
   @ApiProperty({ description: "总张数" })
   total: number;
+}
+
+/**
+ * 管理端「掉落配置」页查询条件（#2181）
+ *
+ * `listTables` 保持全量（客户端快照直读，不能分页）；这里是管理端专用的分页检索：
+ * - keyword：匹配表 id 或条目物品 id（物品名在管理端由 gameData 解析，不在这里拼）；
+ * - goodId：精确筛「掉了这件东西」的表；
+ * - referenced：按是否被怪物引用筛（影响删表判断）；
+ * - kind：按条目类型筛（item = 进背包 / card = 卡片收集）。
+ * 枚举值用 string + IsIn（不落 schema，免得枚举键进两端生成物）。
+ */
+export const DROP_TABLE_REFERENCE_FILTERS = ["all", "referenced", "unreferenced"] as const;
+export const DROP_ENTRY_KIND_FILTERS = ["item", "card"] as const;
+
+export class DropTableQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ description: "关键字：模糊匹配表 id 或条目物品 id" })
+  @IsOptional()
+  @IsString({ message: "关键字必须是字符串" })
+  declare keyword?: string;
+
+  @ApiPropertyOptional({ description: "精确筛条目物品 id（反查哪些表会掉这件东西）" })
+  @IsOptional()
+  @IsString({ message: "goodId 必须是字符串" })
+  goodId?: string;
+
+  @ApiPropertyOptional({ description: "按引用状态筛（不落 schema 以免枚举键进两端生成物）", enum: [...DROP_TABLE_REFERENCE_FILTERS] })
+  @IsOptional()
+  @IsIn([...DROP_TABLE_REFERENCE_FILTERS], { message: "引用状态取值不合法" })
+  referenced?: string;
+
+  @ApiPropertyOptional({ description: "按条目类型筛（不落 schema 以免枚举键进两端生成物）", enum: [...DROP_ENTRY_KIND_FILTERS] })
+  @IsOptional()
+  @IsIn([...DROP_ENTRY_KIND_FILTERS], { message: "条目类型取值不合法" })
+  kind?: string;
+}
+
+/** 管理端一行具名掉落表：基础字段 + 列表展示用的派生统计（不塞整份条目进怪物列表那种胖 DTO） */
+export class AdminDropTableDto extends DropTableDto {
+  @ApiProperty({ description: "引用这张表的怪物数（0 = 可删）" })
+  refCount: number;
+
+  @ApiProperty({ description: "条目权重合计（用于展示每件的大致概率）" })
+  totalWeight: number;
+
+  @ApiProperty({ description: "card 类型条目数（直接计入卡片收集，不进背包）" })
+  cardEntryCount: number;
+
+  static fromTable(table: DropTableDto, refCount: number): AdminDropTableDto {
+    const dto = new AdminDropTableDto();
+    Object.assign(dto, table);
+    dto.refCount = refCount;
+    dto.totalWeight = table.entries.reduce((sum, entry) => sum + Math.max(0, entry.weight ?? 1), 0);
+    dto.cardEntryCount = table.entries.filter((entry) => entry.kind === "card").length;
+    return dto;
+  }
+}
+
+/** 管理端具名掉落表分页结果 */
+export class DropTablePageDto extends PageMetaDto {
+  @ApiProperty({ description: "当前页的具名掉落表", type: [AdminDropTableDto] })
+  list: AdminDropTableDto[];
 }
 
 /** 每怪掉落列表查询入参 */

@@ -143,7 +143,7 @@ import {
   MallStockResetDto,
 } from "../modules/game-config/dto/mall.dto";
 import { FashionDto, FashionPageDto, FashionQueryDto, UpdateFashionDto } from "../modules/game-config/dto/fashion.dto";
-import { CreateDropTableDto, DropEntryDto, DropTableDto, DropTableListDto, MonsterDropDto, MonsterDropPageDto, MonsterDropQueryDto, UpdateDropTableDto, UpdateMonsterDropDto } from "../modules/game-config/dto/drop.dto";
+import { AdminDropTableDto, CreateDropTableDto, DropEntryDto, DropTableDto, DropTableListDto, DropTablePageDto, DropTableQueryDto, MonsterDropDto, MonsterDropPageDto, MonsterDropQueryDto, UpdateDropTableDto, UpdateMonsterDropDto } from "../modules/game-config/dto/drop.dto";
 import { GameConfigSnapshotDto } from "../modules/game-config/dto/client-config.dto";
 import {
   GrowthScalarDto,
@@ -701,6 +701,10 @@ export const SWAGGER_MODELS = [
   MonsterDropDto,
   MonsterDropPageDto,
   MonsterDropQueryDto,
+  // 掉落表分页检索（#2181）
+  DropTableQueryDto,
+  AdminDropTableDto,
+  DropTablePageDto,
   GameConfigSnapshotDto,
   UpdateDropTableDto,
   UpdateMonsterDropDto,
