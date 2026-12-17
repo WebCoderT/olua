@@ -1,24 +1,25 @@
-# OLUA
+# Olua
 
 > [简体中文](README.md) | English
 
 **A 2D role-playing game you can run locally or host yourself.** Create a character, explore maps, fight monsters,
 loot equipment, level up, join a guild — the whole loop works end to end; this is not a tech demo.
 The project is **free and open source**. **The website only offers a browser trial — there is no official live game.**
-For a stable, full-speed experience, run it locally or deploy your own server and connect with the release client.
+For a stable, full-speed experience, run it locally or deploy your own server and connect with the client.
 
 | What you want | Where to go |
 | --- | --- |
 | Gameplay, screenshots and the full illustrated tutorial | <https://yimw.cn> (official site) |
 | **Browser trial (demo only, no official game)** | <https://game.yimw.cn/> (Chrome recommended; allow 30–60 seconds for the first map load) |
 | **21-step beginner guide** | [Official guide](https://yimw.cn/guide.html), kept in sync with `游戏攻略.txt` at the repo root |
-| **Download the release client (v1.0.0)** | Official [download page](https://yimw.cn/download.html): join QQ group **1124215785** and grab the installer from the group files (Windows / macOS) |
-| Run your own copy | "Run your own copy" below — two Docker commands |
+| Run your own copy | "Run your own copy" below — Docker two commands; game assets are version-controlled with the code, no download needed |
+| Chat, feedback, play together | QQ group **1124215785** (chat only — no installers or assets in the group) |
 
 > **The browser build is a trial only — there is no official live game.** Open <https://game.yimw.cn/> (Chrome
 > recommended; allow 30–60 seconds for the first map load); the 21-step guide is on the [guide page](https://yimw.cn/guide.html).
-> **To really enjoy it**: download the **v1.0.0 release client** (2026-11-27, join QQ group **1124215785**
-> for the installer) and connect to your own server, or [deploy your own copy](https://yimw.cn/deploy.html).
+> **To really enjoy it**: [deploy your own copy](https://yimw.cn/deploy.html) and connect with the client.
+> **QQ group 1124215785** is for chat, feedback and finding people to play with — installers and assets are
+> no longer distributed through group files (assets are version-controlled with the code).
 
 > Code is hosted on both [GitHub](https://github.com/WebCoderT/olua) and [Gitee](https://gitee.com/putiwan/olua), kept in sync.
 > If you find it interesting, a **Star ⭐** is appreciated.
@@ -28,19 +29,25 @@ For a stable, full-speed experience, run it locally or deploy your own server an
 A top-down 2D world in the style of classic oriental MMORPGs: keyboard to move, mouse to fight.
 The tedious parts of the genre are deliberately gone — no crafting trees, no pay walls, no forced grouping.
 
-You create a character, spawn in the starter map, and a 6-step tutorial teaches you to walk, fight, loot and open
-your bag. A 28-step main storyline then walks you through map after map — or go wherever you like:
+You create a character, spawn in the starter map, and a 6-step tutorial teaches you to walk, fight, loot, open
+your bag, check skills and chat. A 60-step main quest chain then pushes forward automatically, ring by ring —
+or go wherever you like:
 
-- **Get stronger**: kill monsters for experience; leveling refills your bars and unlocks harder maps. Every main-story
-  step pays experience and bound currency. Equipment drops from monsters, or buy it outright in the mall.
+- **Get stronger**: kill monsters for experience; leveling refills your bars and unlocks harder maps. Every main
+  quest pays experience and bound currency. Equipment drops from monsters, or is sold in the mall (operators
+  list equipment, drugs, skill books and fashion items). A new character only knows basic attacks — other skills
+  must be learned from a skill book before they can be upgraded. Books can drop or be bought, and carry an
+  occupation restriction (warrior / mage / taoist / all classes); a mismatch never consumes the book.
 - **Look better**: every piece of equipment rolls a prefix and a suffix. The same sword becomes a different quality
-  item — with a glowing frame on its bag slot and an animated background in its detail panel.
-- **Collect**: three growth tracks — Soul (37 ranks), Title (34 ranks), Military Rank (100 ranks) — each adds stats
-  and shows above your character.
+  item — with a glowing frame on its bag slot and an animated background in its detail panel. Soul, title and
+  fashion looks are shown above your character; 10 fashion items change appearance only, not stats.
+- **Collect**: three growth tracks — Soul (35 ranks), Title (34 ranks), Military Rank (100 ranks) — each adds stats
+  and shows above your character. There are also 106 monster cards: each has its own stat that grows per star,
+  and collected cards contribute their stats to your character.
 - **Be social**: you see other players on the same map; add friends, block trolls, report abuse, found a guild,
   recruit members, post announcements, team up and split experience.
 - **Take it easy**: auto-battle with pathfinding — click a monster and your character walks over and fights.
-  The bag has one-click sorting and one-click recycling.
+  Quests chain automatically with no NPC turn-in; the bag has one-click sorting and one-click recycling.
 
 Death is cheap: revive where you fell, or teleport back to town at full health.
 
@@ -61,7 +68,7 @@ lives on the website: <https://yimw.cn/tutorial.html>.
 </p>
 <p align="center">
   <img src="website/assets/img/物品掉落.jpg" width="32%" alt="Loot beams on the ground" />
-  <img src="website/assets/img/战魂.jpg" width="32%" alt="War soul: 37 tiers" />
+  <img src="website/assets/img/战魂.jpg" width="32%" alt="War soul: 35 tiers" />
   <img src="website/assets/img/商城.jpg" width="32%" alt="Mall: equipment and items" />
 </p>
 
@@ -92,14 +99,15 @@ The admin console (browser-based, for operators editing game data):
 
 ### Quests
 
-- A 28-step main storyline: take quests from NPCs, read the story as you go, clear the kill objectives and turn in
-  for experience and bound currency.
-- Steps chain strictly one after another with level gates — following the storyline walks you through the early
-  maps and systems.
+- A 60-step main quest chain: auto-accepted, one after another with no NPC turn-in; every step is a kill objective
+  that pays experience and bound currency on completion.
+- Steps have level gates — following the chain walks you through the early maps and systems. The quest list shows
+  type badges (main / daily / weekly), and the HUD quest badge teleports you to the target map.
 
 ### Combat
 
-- 220 monster species spread across the 62 maps, roaming in packs by species; drops differ between them.
+- 85 monster species spread across the 62 maps, roaming in packs by species; drops differ between them. Rebirth
+  boss maps have their own drops and card bosses.
 - WASD to move, left-click to walk, right-click to run, click a monster to attack; an on-screen joystick works in
   mobile browsers too.
 - Skills have cooldowns and mana costs, with effects and floating numbers; monsters have skills of their own.
@@ -110,7 +118,10 @@ The admin console (browser-based, for operators editing game data):
 
 - Experience from kills; higher level means stronger stats. Monsters too far below you give nothing, so no
   farming newbie maps forever.
-- Soul (37), Title (34), Rank (100): three tracks upgraded with in-game currency, all counted into combat power.
+- Soul (35), Title (34), Rank (100): three tracks upgraded with in-game currency, all counted into combat power.
+- Other skills must be learned before upgrading: a new character only knows basic attacks; skill books teach skills
+  and carry occupation restrictions. 106 monster cards can also be collected and upgraded — each grants a stat
+  that grows per star, applied to your character just by holding it.
 - Combat power is one number — and also the gate to advanced maps.
 
 ### Equipment and items
@@ -122,7 +133,8 @@ The admin console (browser-based, for operators editing game data):
   to pick up.
 - The bag sorts, drags, recycles into currency with one click, or destroys unwanted stacks; toggles for auto-recycle
   (a full bag frees space then re-picks), auto-use and auto-equip make idle play easier.
-- The mall auto-lists every equipment variant, browsable by page; 20 fashion outfits change looks but not stats.
+- The mall is stocked by operators, browsable by category and page; it sells equipment, drugs, skill books and
+  fashion items. 10 fashion outfits change looks but not stats, and are owned once bought.
 
 ### Social
 
@@ -167,8 +179,8 @@ cd admin  && npm install && cp .env.example .env.development && npm run dev   # 
 Once the server is up, <http://localhost:3100/api-docs> lists every API; the first admin account registered
 becomes the super admin.
 
-> The game assets (2.4 GB) are not in the repository — download them per the "Assets" section at the end of this
-> file before opening the Cocos project.
+> Game assets are version-controlled with the code — just clone the repo and open `client/` in Cocos Creator
+> 3.8.7; there is no separate asset pack to download.
 
 ## How this project was written
 
@@ -225,16 +237,18 @@ no free technical support. Issues are welcome, with no response-time guarantee.
 
 ## Assets
 
-Game assets total 2.4 GB and are **intentionally kept out of the repository**. The former
-"manifest + GitHub Release volumes" distribution channel has been retired (asset packs are kept
-by the maintainers; there is no public download source anymore). The manifest `resources.manifest.json`
-and the sync script `client/tools/resources_sync.py` remain in the repo, for local verification and
-packing only:
+Game assets are **version-controlled together with the code**: images, atlases, frame animations and map
+assets under `client/assets/resources/` are all in the repo — cloning is enough, no separate asset pack to
+find or request from the group. The manifest `resources.manifest.json` and sync script
+`client/tools/resources_sync.py` remain for local verification and packing:
 
 ```bash
 python3 client/tools/resources_sync.py verify   # check local assets against the manifest
 ```
 
 ## Contact
+
+QQ group **1124215785** — for chat, feedback and finding people to play with. Installers and assets are no
+longer distributed through group files; follow the deployment instructions above instead.
 
 ![QQ group](website/assets/img/QQ群.jpg)
