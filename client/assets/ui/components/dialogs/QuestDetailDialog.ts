@@ -572,12 +572,10 @@ export default class QuestDetailDialog extends BaseDialog {
 
   //#region 零件
 
-  /** 目标键 → 可读名字（与 QuestDialog 同一套三表轮查；查不到原样显示键） */
+  /** 目标键 → 可读名字（kill 查怪物 / collect 查物品；查不到原样显示键；talk #2183 起删除） */
   private targetName(view: QuestView): string {
     const key = view.quest.objective.target;
-    const type = view.quest.objective.type;
-    if (type === "kill") return monsterLabelOf(key);
-    if (type === "talk") return npcs.get(key)?.label ?? key;
+    if (view.quest.objective.type === "kill") return monsterLabelOf(key);
     return items.get(key)?.label ?? key;
   }
 
