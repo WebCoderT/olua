@@ -2454,6 +2454,14 @@
       "__uuid__": "a641f30c-8daf-40aa-9045-d8e5eb27a148",
       "__expectedType__": "cc.Prefab"
     },
+    "npcEntityPrefab": {
+      "__uuid__": "9f3a1c72-5e84-4b0d-8a61-2c7e4f9b3d15",
+      "__expectedType__": "cc.Prefab"
+    },
+    "teleportEntityPrefab": {
+      "__uuid__": "b6d2e884-7a13-4c9f-a50e-3d81f6c2b947",
+      "__expectedType__": "cc.Prefab"
+    },
     "roleInfoBarNode": {
       "__id__": 11
     },

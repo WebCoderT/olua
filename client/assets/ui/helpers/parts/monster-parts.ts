@@ -6,7 +6,9 @@
  */
 
 
-import { Animation, BoxCollider2D, CircleCollider2D, Color, Graphics, Node, PolygonCollider2D, Size, Sprite, UITransform, Vec2 } from "cc";
+import { Animation, BoxCollider2D, CircleCollider2D, Color, Graphics, isValid, Node, PolygonCollider2D, Prefab, Size, Sprite, UITransform, Vec2 } from "cc";
+import { instantiate } from "cc";
+import MapEntity from "../../components/map/MapEntity";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import { debugConfig } from "../../../configs/debug";
@@ -79,21 +81,37 @@ export function createMonsterName(monster: Monster) {
     return UiHelper.createLabel("monster_name", monster.label, color, 12, new Vec2(0, monsterBodyLift(monster)), new Size(120, 14));
   }
 
+/**
+ * 地图实体 prefab 注入（#2166）：Game 场景把两份 prefab 静态注入，缺注入时创建实体直接抛错
+ *
+ * 不放 resources.load —— 与 npcDialogPrefab / mapTeleportDialogPrefab 同款静态注入口径；
+ * 也不在缺注入时退回代码拼（#2142 硬规则，fail-fast 才不会被静默降级蒙混过关）。
+ */
+const entityPrefabs: { npc: Prefab | null; teleport: Prefab | null } = { npc: null, teleport: null };
+export function setMapEntityPrefabs(npc: Prefab | null, teleport: Prefab | null): void {
+  entityPrefabs.npc = npc;
+  entityPrefabs.teleport = teleport;
+}
+
+/** 实例化一份地图实体 prefab，取回根组件（缺 prefab / 缺组件都 fail-fast） */
+function instantiateEntity(prefab: Prefab | null, kind: string): { root: Node; view: MapEntity } {
+  if (!prefab) throw new Error(`[map-entity] ${kind} prefab 未注入：请确认 Game 场景的 npcEntityPrefab / teleportEntityPrefab 已绑定`);
+  const root = instantiate(prefab) as Node;
+  const view = root.getComponent(MapEntity);
+  if (!view) throw new Error(`[map-entity] ${kind} prefab 根上缺 MapEntity 组件`);
+  return { root, view };
+}
+
   /** 创建NPC节点主体（名字 + 外观动画），位置与点击事件由调用方处理 */
 export function createNpcNode(npc: NPC) {
-    const npcNode = UiHelper.createFlexCol("npc_node", 0, new Vec2(), new Size(100, 170));
-    // 锚点在脚下：地图点位 = NPC 脚底（与角色节点「锚点在脚底」同口径，见 configs/game-config 挂点注释），
-    // 碰撞盒底边、头顶任务标记、交互测距、A* 占位盒都以脚下为基准
-    npcNode.getComponent(UITransform).setAnchorPoint(0.5, 0);
-    npcNode.addChild(UiHelper.createLabel("npc_label", npc.label, Color.WHITE, 12, new Vec2(), new Size(100, 20)));
-    const npcSpriteNode = UiHelper.createSprite("npc_sprite_node", "", new Vec2(), new Size(100, 150));
-    const npcSprite = UiHelper.createSprite("npc_sprite", "");
-    npc.scale && npcSprite.setScale(npc.scale);
-    npc.position && npcSprite.setPosition(npc.position);
-    AnimationHelper.playLoopWithDir("npc", npcSprite, npc.src);
-    npcSpriteNode.addChild(npcSprite);
-    npcNode.addChild(npcSpriteNode);
-    return npcNode;
+    const { root, view } = instantiateEntity(entityPrefabs.npc, "NPC");
+    root.name = "npc_node"; // 层级里保持旧名（调用方不按名取，仅便于定位）
+    // 名字 / 缩放 / 偏移都是后端快照数据；外观几何（100×170 / 名字条 100×20 / 精灵区 100×150）全在 prefab
+    view.setName(npc.label);
+    if (npc.scale) view.setArtScale(npc.scale.x, npc.scale.y);
+    if (npc.position) view.setArtPosition(npc.position.x, npc.position.y);
+    if (view.artNode && isValid(view.artNode, true)) AnimationHelper.playLoopWithDir("npc", view.artNode, npc.src);
+    return root;
   }
 
   /**
@@ -114,25 +132,19 @@ export function createNpcNode(npc: NPC) {
    * 光效挂在精灵区里（不是容器的直接子节点），不参与竖排布局，门不会因此被挤歪。
    */
   export function createTeleportNode(point: MapTeleportPoint) {
-    const teleportNode = UiHelper.createFlexCol("teleport_node", 0, new Vec2(), new Size(100, 170));
-    // 锚点在脚下：容器底边中心 = 地图点位（与 NPC 逐字同口径，别单独改一边）
-    teleportNode.getComponent(UITransform).setAnchorPoint(0.5, 0);
-    teleportNode.addChild(UiHelper.createLabel("teleport_label", point.label, Color.WHITE, 12, new Vec2(), new Size(100, 20)));
-    const artArea = UiHelper.createSprite("teleport_sprite_node", "", new Vec2(), new Size(100, 150));
-    const art = UiHelper.createSprite("teleport_sprite", "");
-    art.setScale(point.scaleX, point.scaleY, 1);
-    art.setPosition(point.posX, point.posY);
-    AnimationHelper.playLoopWithDir("teleport", art, point.src);
-    artArea.addChild(art);
-    if (point.effect) {
-      // 光效跟着门一起挪（同一套 posX / posY），挂在精灵区里所以不占竖排位
-      const effect = UiHelper.createSprite("teleport_effect", "");
-      effect.setPosition(point.posX, point.posY);
-      AnimationHelper.playLoopAtlasWithDuration("teleport_effect", effect, point.effect);
-      artArea.addChild(effect);
+    const { root, view } = instantiateEntity(entityPrefabs.teleport, "传送点");
+    root.name = "teleport_node";
+    // 名字 / 缩放 / 偏移 / 光效都是后端快照数据；几何全在 prefab（与 NPC 逐项同构）
+    view.setName(point.label);
+    view.setArtScale(point.scaleX, point.scaleY);
+    view.setArtPosition(point.posX, point.posY);
+    if (view.artNode && isValid(view.artNode, true)) AnimationHelper.playLoopWithDir("teleport", view.artNode, point.src);
+    if (point.effect && view.effectNode && isValid(view.effectNode, true)) {
+      view.effectNode.active = true;
+      view.setEffectPosition(point.posX, point.posY);
+      AnimationHelper.playLoopAtlasWithDuration("teleport_effect", view.effectNode, point.effect);
     }
-    teleportNode.addChild(artArea);
-    return teleportNode;
+    return root;
   }
 
 
