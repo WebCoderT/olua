@@ -33,8 +33,11 @@ const ASSETS = path.resolve(__dirname, "../assets");
 const OUT = "ui/prefabs/role";
 const DISPLAY_COMP = scriptType("ui/components/role/RoleDisplay.ts.meta");
 const PREFAB_UUID = "d5f1a842-3e90-4c7b-8a26-6f4e9c1b7d30";
-/** 男裸模站姿图集（首帧作为编辑器样板，运行时动画覆盖） */
+/** 男裸模站姿图集（d0_00 = down 方向站姿首帧，编辑器样板；运行时动画覆盖） */
 const CLOTH_ATLAS = "role/boy/stand/stand.plist.meta";
+const CLOTH_FRAME = "d0_00";
+/** 称号图集（编辑器样板帧，运行时由 mountTitleShow 按佩戴档替换） */
+const TITLE_ATLAS = "title/13009.plist.meta";
 
 function ensureMeta(file, uuid) {
   if (fs.existsSync(file)) return;
@@ -45,19 +48,21 @@ function ensureMeta(file, uuid) {
 }
 
 /** 从图集 meta 现读第一帧 spriteFrame uuid（素材改了不硬编码别人的 uuid） */
-function firstClothFrame() {
-  const metaFile = path.join(ASSETS, "resources", CLOTH_ATLAS);
+/** 从图集 meta 按帧名读 spriteFrame uuid（不硬编码别人的 uuid） */
+function frameUuidOf(atlasRel, frameName) {
+  const metaFile = path.join(ASSETS, "resources", atlasRel);
   if (!fs.existsSync(metaFile)) {
-    console.warn(`  · 裸模图集 ${CLOTH_ATLAS} 不存在，cloth spriteFrame 留空`);
+    console.warn(`  · 图集 ${atlasRel} 不存在，spriteFrame 留空`);
     return null;
   }
   try {
     const meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
-    const frame = Object.values(meta.subMetas ?? {}).find((m) => m && m.importer === "sprite-frame" && m.uuid);
-    if (!frame) throw new Error("图集里没有 sprite-frame 子资源");
+    const frames = Object.values(meta.subMetas ?? {}).filter((m) => m && m.importer === "sprite-frame" && m.uuid);
+    const frame = frameName ? frames.find((m) => m.name === frameName) : frames[0];
+    if (!frame) throw new Error(`图集里没有 sprite-frame${frameName ? " " + frameName : ""}`);
     return frame.uuid;
   } catch (error) {
-    console.warn(`  · 裸模图集读帧失败（${error.message}），留空`);
+    console.warn(`  · 图集 ${atlasRel} 读帧失败（${error.message}），留空`);
     return null;
   }
 }
@@ -84,7 +89,8 @@ function spriteProps(frameUuid) {
 
 function main() {
   fs.mkdirSync(path.join(ASSETS, OUT), { recursive: true });
-  const clothFrame = firstClothFrame();
+  const clothFrame = frameUuidOf(CLOTH_ATLAS, CLOTH_FRAME);
+  const titleFrame = frameUuidOf(TITLE_ATLAS, null);
   const b = new PrefabBuilder("BasicRole");
   const root = b.group("BasicRole", null, { w: 40, h: 70, anchor: [0.5, 0] });
 
@@ -103,6 +109,9 @@ function main() {
   // 头顶栏（FlexCol：对齐/CONTAINER/间距3，锚点 0.5/0，y=100）
   const head = b.group("role_head", root, { x: 0, y: 100, w: 100, h: 0, anchor: [0.5, 0] });
   b.layout(head, { type: "vertical", resizeMode: 0, spacingY: 3, align: true });
+  // 称号名牌样板（运行时 mountTitleShow 会先摘掉这个再挂真实佩戴档；编辑器里打开能看到完整效果）
+  const titleShow = b.group("title_show", head, { w: 260, h: 140 });
+  b.component("cc.Sprite", titleShow, { ...spriteProps(titleFrame), _trim: false });
   b.label("role_rank", head, {
     w: 100, h: 12, text: "军衔", fontSize: 10, color: color(224, 86, 47), hAlign: 1, vAlign: 1,
   });
@@ -121,7 +130,7 @@ function main() {
 
   b.finish(OUT);
   ensureMeta(path.join(ASSETS, OUT, "BasicRole.prefab.meta"), PREFAB_UUID);
-  console.log(`BasicRole.prefab generated (cloth frame: ${clothFrame ?? "空"})`);
+  console.log(`BasicRole.prefab generated (cloth: ${clothFrame ?? "空"}, title: ${titleFrame ?? "空"})`);
 }
 
 main();
