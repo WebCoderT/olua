@@ -2462,6 +2462,10 @@
       "__uuid__": "b6d2e884-7a13-4c9f-a50e-3d81f6c2b947",
       "__expectedType__": "cc.Prefab"
     },
+    "basicRolePartsPrefab": {
+      "__uuid__": "c8e1f473-92b5-4a60-9d18-7b3e5f0a2c64",
+      "__expectedType__": "cc.Prefab"
+    },
     "roleInfoBarNode": {
       "__id__": 11
     },
