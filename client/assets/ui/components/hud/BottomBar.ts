@@ -8,8 +8,6 @@ import GameUiHelper, { BottomNavButtonConfig } from "../../helpers/GameUiHelper"
 import { bottomNavItems } from "../../../configs/bottomNav";
 import { bottomBarPrefab } from "../../../configs/hud";
 import RoleUIManager from "../../core/RoleUIManager";
-import SoundManager from "../../core/SoundManager";
-import { blockClickThrough } from "../../utils/input/UiHit";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import BagDialog from "../dialogs/BagDialog";
 import MallDialog from "../dialogs/MallDialog";
@@ -20,12 +18,7 @@ import QuestDetailDialog from "../dialogs/QuestDetailDialog";
 import PartyDialog from "../dialogs/PartyDialog";
 import SocialDialog from "../dialogs/SocialDialog";
 import SettingsDialog from "../dialogs/SettingsDialog";
-import TitleWardrobeDialog from "../dialogs/TitleWardrobeDialog";
-import SoulWardrobeDialog from "../dialogs/SoulWardrobeDialog";
-import RankUpgradeDialog from "../dialogs/RankUpgradeDialog";
-import RebirthDialog from "../dialogs/RebirthDialog";
 import NobleDialog from "../dialogs/NobleDialog";
-import CardCollectionDialog from "../dialogs/CardCollectionDialog";
 import BottomNavButton from "./BottomNavButton";
 import RoleExpBarView from "./RoleExpBarView";
 import RoleOrbView from "./RoleOrbView";
@@ -80,18 +73,8 @@ export default class BottomBar extends Node {
   private socialDialog = new SocialDialog();
   /** 设置弹窗（稿 21-settings：选择角色 / 退出登录） */
   private settingsDialog = new SettingsDialog();
-  /** 称号总览弹窗（#1406 双槽位：底部成长线入口的正式落点，升级仍在角色信息的称号升级弹窗） */
-  private titleDialog = new TitleWardrobeDialog();
-  /** 元神总览弹窗（#1406 双槽位：外显改由佩戴槽统一管理，原 WarSoulDialog 勾选框废弃） */
-  private warSoulDialog = new SoulWardrobeDialog();
-  /** 军阶提升弹窗（底栏成长入口第三颗，直接开 RankUpgradeDialog） */
-  private rankUpgradeDialog = new RankUpgradeDialog();
-  /** 转生弹窗（#1839 稿 .nav-sub 第三颗；转生口径与门槛见 utils/rebirth 相关链路） */
-  private rebirthDialog = new RebirthDialog();
-  /** 贵族等级弹窗（#1951 设计稿 34，成长入口第五颗） */
+  /** 贵族等级弹窗（#2230 起底栏成长入口已移除，本实例仅保留给「前往商城」复用） */
   private nobleDialog = new NobleDialog();
-  /** 卡片收集弹窗（GrowthEntries 第七颗） */
-  private cardCollectionDialog: CardCollectionDialog | null = null;
   /**
    * 入口 key → 按钮实例节点（六颗主按钮，settings 不在内）
    *
@@ -111,12 +94,8 @@ export default class BottomBar extends Node {
   private shortcutKeyBar: ShortcutKeyBar | null = null;
   /** 快捷键栏锚点（引导「打怪」那一步指这里） */
   private shortcutAnchor: Node | null = null;
-  /** 当前角色 id（卡片收集弹窗拉持有数量用） */
-  private roleId: string;
-
   constructor(role: Role, barNode: Node, chatNode: Node | null, chatRowPrefab: Prefab | null = null, chatPickRowPrefab: Prefab | null = null) {
     super("bottom_bar");
-    this.roleId = role.id;
     // 注册弹窗，供数据层刷新：装备穿脱后的槽位/内观（StorageManager 装备变更流程）、背包显示（拾取/使用物品）
     RoleUIManager.registerRoleInfoDialog(this.roleInfoDialog);
     RoleUIManager.registerBagDialog(this.bagDialog);
@@ -125,7 +104,6 @@ export default class BottomBar extends Node {
     RoleUIManager.registerSkillList(this.skillListDialog);
     // 聊天窗的场景实例由 Game 一并注入（#2162：ChatBox.prefab 的常驻实例，ChatDialog 收养）
     this.chatDialog = new ChatDialog(chatNode, chatRowPrefab, chatPickRowPrefab);
-    this.cardCollectionDialog = new CardCollectionDialog(this.roleId);
     if (!barNode) {
       console.warn("[bottom-bar] 场景节点未注入：请确认 Game 场景的 bottomBarNode 字段已绑定");
       return;
@@ -152,20 +130,9 @@ export default class BottomBar extends Node {
     this.shortcutAnchor = view.shortcutBar;
     // 自动挂机开关（图标随挂机状态切换，状态由 AutoBattle 回调同步；清理自挂 NODE_DESTROYED）
     new AutoFightButton(view.autoFight!);
-    // 成长线入口（#1387 → #1839 稿 .nav-sub + 军阶）：称号 / 元神 / 军阶 / 转生 / 贵族 / 卡片各接对应弹窗（时装入口已移入角色信息弹窗）
-    // 键序 = prefab 里 growthEntries 的节点顺序（bindGrowthEntries 按对象键序取节点，中栏军阶插在元神之后）
-    // 贵族等级弹窗（#1951 设计稿 34）：底部「前往商城」复用本类 openMall 同一条路
+    // #2230：底栏六颗成长入口整体移入角色信息弹窗的 entries 容器（由 Layout 自动排列），
+    // prefab 里 GrowthEntries 已隐藏、不再接线；本类只保留 nobleDialog 给「前往商城」复用。
     this.nobleDialog.setGoMallHandler(() => this.openMall());
-    if (view.growthEntries.length) {
-      this.bindGrowthEntries(view.growthEntries, {
-        title: () => this.titleDialog.open(),
-        soul: () => this.warSoulDialog.open(),
-        rank: () => this.rankUpgradeDialog.open(),
-        rebirth: () => this.rebirthDialog.open(),
-        noble: () => this.nobleDialog.open(),
-        cards: () => this.cardCollectionDialog?.open(),
-      });
-    }
   }
 
   /**
@@ -182,25 +149,6 @@ export default class BottomBar extends Node {
       this.navNodes.set(item.key, node);
       this.navLabels.set(item.key, node.getChildByName(bottomBarPrefab.nodes.navLabel)?.getComponent(Label)?.string ?? item.key);
       new BottomNavButton(node, item);
-    });
-  }
-
-  /**
-   * 成长线入口（稿 04-hud `.nav-sub` 六颗，含军阶）：kind 与文字都烘在 prefab（真相源 = prefab 序列化，
-   * #1911 起运行时不再覆写），这里只按 handlers 键序绑事件与鼠标通道 ——
-   * 键序 = 生成器 GROWTH_ENTRIES 快照 = 本方法字面量键序，缺回调只告警不让整块 HUD 崩（#1357）。
-   */
-  private bindGrowthEntries(nodes: Node[], handlers: Record<string, () => void>) {
-    Object.keys(handlers).forEach((key, i) => {
-      const btn = nodes[i];
-      if (!btn) {
-        console.warn(`[bottom-bar] prefab 缺成长入口实例: growth_entry_${key}`);
-        return;
-      }
-      // 鼠标通道登记（点击不穿透到世界）+ 点击音 + 回调
-      blockClickThrough(btn);
-      SoundManager.bindClick(btn);
-      btn.on(Node.EventType.TOUCH_END, handlers[key], this);
     });
   }
 
@@ -320,10 +268,6 @@ export default class BottomBar extends Node {
 
   /** 数据变更后刷新血量、魔法值与经验显示 */
   update(role: Role) {
-    if (role.id !== this.roleId) {
-      this.roleId = role.id;
-      this.cardCollectionDialog = new CardCollectionDialog(this.roleId);
-    }
     this.hpOrb?.setValues(`${role.hp} / ${role.maxHp}`, role.hp / role.maxHp);
     this.mpOrb?.setValues(`${role.mp} / ${role.maxMp}`, role.mp / role.maxMp);
     this.expBar?.setValues(role.level, getCurrentLevelExpRate(role.level, role.exp));

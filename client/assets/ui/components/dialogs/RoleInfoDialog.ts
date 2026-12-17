@@ -1,5 +1,11 @@
 import { instantiate, isValid, Node } from "cc";
 import FashionDialog from "./FashionDialog";
+import TitleWardrobeDialog from "./TitleWardrobeDialog";
+import SoulWardrobeDialog from "./SoulWardrobeDialog";
+import RankUpgradeDialog from "./RankUpgradeDialog";
+import RebirthDialog from "./RebirthDialog";
+import NobleDialog from "./NobleDialog";
+import CardCollectionDialog from "./CardCollectionDialog";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import StorageManager from "../../core/StorageManager";
@@ -37,8 +43,17 @@ export default class RoleInfoDialog extends BaseDialog {
   private inShowView: RoleInShowView | null = null;
   /** prefab 本体 */
   private bodyView: RoleInfoBody | null = null;
-  /** 时装弹窗（角色信息弹窗的「时装」入口按钮打开） */
-  private fashionDialog = new FashionDialog();
+  /** 角色弹窗内的成长线入口弹窗（原底栏六颗 + 时装，统一收进 entries 容器，#2230） */
+  private entryDialogs: Record<string, { open: () => void }> = {
+    fashion: new FashionDialog(),
+    title: new TitleWardrobeDialog(),
+    warsoul: new SoulWardrobeDialog(),
+    rank: new RankUpgradeDialog(),
+    rebirth: new RebirthDialog(),
+    noble: new NobleDialog(),
+  };
+  /** 卡片总览需要角色 id（构造时注入，缓存复用弹窗随用随建） */
+  private cardDialog: CardCollectionDialog | null = null;
 
   /** 打开/关闭弹窗 */
   open() {
@@ -127,8 +142,9 @@ export default class RoleInfoDialog extends BaseDialog {
     }
     dialog.addChild(root);
     this.bodyView = view;
-    // 时装入口按钮（#2179）：prefab 里 entries/fashion 节点，按名字取件接线（不动 prefab 组件序列化）
-    this.bindFashionEntry(view);
+    // 成长线入口按钮（#2179 → #2230）：prefab 里 entries/<key> 节点，按名字取件接线（不动 prefab 组件序列化）
+    this.cardDialog = new CardCollectionDialog(role.id);
+    this.bindEntries(view);
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     view.bind(
       role!,
@@ -144,16 +160,31 @@ export default class RoleInfoDialog extends BaseDialog {
   }
 
   /**
-   * 时装入口按钮接线（#2179）：prefab 里 `entries/fashion`（含 cc.Button + 时装图标），
-   * 按节点名取件 —— 不改 prefab 的组件引用。点击 = 打开时装弹窗，
-   * 接线口径与底栏成长入口一致（blockClickThrough + 点击音 + TOUCH_END）。
+   * 成长线入口按钮接线（#2179 → #2230）：prefab 里 `entries/<key>`（含 cc.Button + 图标），
+   * 按节点名取件 —— 不改 prefab 的组件引用。七个同级按钮由 entries 的 Layout 自动排列，
+   * 点击 = 开对应弹窗；接线口径与底栏成长入口一致（blockClickThrough + 点击音 + TOUCH_END）。
    */
-  private bindFashionEntry(view: RoleInfoBody): void {
-    const entry = view.node.getChildByName("entries")?.getChildByName("fashion");
-    if (!entry) return;
-    blockClickThrough(entry);
-    SoundManager.bindClick(entry);
-    entry.on(Node.EventType.TOUCH_END, () => this.fashionDialog.open(), this);
+  private bindEntries(view: RoleInfoBody): void {
+    const entries = view.node.getChildByName("entries");
+    if (!entries) return;
+    // 弹窗对象是 { open }，这里要的是「点击回调」本身 —— 不能直接把对象塞进 .on()，
+    // 否则 Cocos 派发时对对象调 callback.call 就报 "callback.call is not a function"。
+    const openers: Record<string, () => void> = { card: () => this.cardDialog?.open() };
+    for (const key of Object.keys(this.entryDialogs)) {
+      const dialog = this.entryDialogs[key];
+      openers[key] = () => dialog.open();
+    }
+    for (const key of Object.keys(openers)) {
+      const open = openers[key];
+      const entry = entries.getChildByName(key);
+      if (!entry) {
+        console.warn(`[role-info] 缺成长入口实例: entries/${key}`);
+        continue;
+      }
+      blockClickThrough(entry);
+      SoundManager.bindClick(entry);
+      entry.on(Node.EventType.TOUCH_END, open, this);
+    }
   }
 
   /**

@@ -43,13 +43,17 @@ export default class BottomBarView extends Component {
   /** 挂机开关 */
   @property({ type: Node })
   public autoFight: Node | null = null;
-  /** 成长线入口（顺序 = prefab 序列化快照 = BottomBar handlers 键序；时装入口已移入角色信息弹窗） */
+  /**
+   * 成长线入口（#2230 起整体移入角色信息弹窗 entries 容器，底栏不再绑定）。
+   * prefab 里的 GrowthEntries 容器保留但 `_active = false`，引用字段留着兼容既有序列化，
+   * isComplete / 代码接线都不再依赖它。
+   */
   @property({ type: [Node] })
   public growthEntries: Node[] = [];
 
   /** 缺件判据：任一必需零件没绑就不许半残打开 */
   public isComplete(): boolean {
     return this.navButtons.length === 6 && Boolean(this.settingsButton && this.expBar && this.hpOrb && this.mpOrb && this.autoFight && this.shortcutBar)
-      && this.shortcutSlots.length === 10 && this.growthEntries.length === 6;
+      && this.shortcutSlots.length === 10;
   }
 }
