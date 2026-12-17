@@ -184,7 +184,7 @@
       "b": 255,
       "a": 255
     },
-    "_string": "",
+    "_string": "NPC",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 12,
@@ -395,7 +395,10 @@
       "b": 255,
       "a": 255
     },
-    "_spriteFrame": null,
+    "_spriteFrame": {
+      "__uuid__": "c946926d-122e-4853-b0a9-93bc6074a9bc@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "_type": 0,
     "_fillType": 0,
     "_sizeMode": 0,

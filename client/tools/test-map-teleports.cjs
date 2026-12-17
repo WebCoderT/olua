@@ -368,7 +368,12 @@ function main() {
     check(tpl.includes('"_name": "entity_label"') && tpl.includes('"_name": "entity_art_area"'),
       `${path.basename(rel)} 有名字条 / 精灵区两个静态子件`);
     check(tpl.includes('"__type__": "cc.Sprite"'), `${path.basename(rel)} 外观挂 cc.Sprite（动画目标）`);
+    // 编辑器样板值：打开 prefab 能看到字与图；运行时由 setName / 播帧覆盖（后端数据才是唯一来源）
+    check(/"_string": "(NPC|传送点)"/.test(tpl) && tpl.includes('"__expectedType__": "cc.SpriteFrame"'),
+      `${path.basename(rel)} 有编辑器可见的样板文案与占位图`);
   }
+  check(partsSrc.includes("setName") && partsSrc.includes("playLoopWithDir"),
+    "样板值在运行时被 setName / 播帧覆盖（数据仍只来自后端快照）");
   const tpTpl = read(path.join(PROJECT_ROOT, "assets/ui/prefabs/map/TeleportEntity.prefab"));
   check(tpTpl.includes('"_name": "entity_effect"') && !read(path.join(PROJECT_ROOT, "assets/ui/prefabs/map/NpcEntity.prefab")).includes('"_name": "entity_effect"'),
     "光效节点只在传送点 prefab 里（NPC 没有）");
