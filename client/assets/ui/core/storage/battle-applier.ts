@@ -122,6 +122,8 @@ export default class BattleApplier {
     // 战斗力不再照搬（2026-12-15）：服务端不推 combat，客户端按本帧属性 + 快照权重表本地自算。
     // 角色基础暴击率 / 倍率是本地算战力的输入，与属性同一帧汇合；老服务端不带时保持本地值
     if (typeof update.critRate === "number") role.critRate = update.critRate;
+    // 破甲率（#2202）：角色破甲随帧下发，老服务端不带时保持本地默认 0
+    if (typeof update.defIgnore === "number" && Number.isFinite(update.defIgnore)) role.defIgnore = update.defIgnore;
     if (typeof update.critDamage === "number" && Number.isFinite(update.critDamage) && update.critDamage > 1) role.critDamage = update.critDamage;
     role.bindGold = update.bindGold;
     // 累计充值额度（#1798）：与绑定元宝同一帧汇合（红包使用在存档进程结算，
