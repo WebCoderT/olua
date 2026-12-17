@@ -81,6 +81,12 @@ export default class RoleDisplay extends Component {
   private role: Role;
   /** 外观子件引用（#2174）：全烘在 BasicRole.prefab，组件 @property 直接绑，运行时不建节点 */
   @property({ type: Node }) public nameLabel: Node | null = null;
+  /**
+   * 头顶栏容器（#2178 兼容两种 prefab 结构）：
+   * - 老结构：`role_head` FlexCol 容器，子件在容器里；
+   * - 新结构（用户手改 BasicRole.prefab）：容器已删，军衔/血条槽/血量文字/称号全平铺在根节点。
+   * 为 null 时走 headHost() 回落到根节点，运行时只按名字填数据，不新建/移动任何 UI 节点。
+   */
   @property({ type: Node }) public head: Node | null = null;
   @property({ type: Node }) public clothNode: Node | null = null;
   @property({ type: Node }) public weaponNode: Node | null = null;
@@ -107,10 +113,19 @@ export default class RoleDisplay extends Component {
    * 绑定角色数据并初始化（#2174 从 constructor 改为显式 bind：Component 由 prefab 实例化，
    * 不能自定义构造参数；节点/刚体/碰撞/外观几何全烘在 BasicRole.prefab，这里只接数据与逻辑）
    */
+  /**
+   * 头顶栏宿主节点（#2178）：优先用 `role_head` 容器（老 prefab），容器引用为空时回落根节点
+   * （新 prefab 子件平铺）。纯逻辑适配 —— 不改任何节点的位置/尺寸/结构，UI 一律以 prefab 为准。
+   */
+  headHost(): Node {
+    return this.head && isValid(this.head) ? this.head : this.node;
+  }
+
   bind(role: Role) {
     this.role = role;
-    if (!this.head || !this.clothNode || !this.weaponNode || !this.nameLabel) {
-      throw new Error("[RoleDisplay] BasicRole.prefab 子件引用没绑齐（nameLabel/head/clothNode/weaponNode）");
+    // head 允许为 null（#2178 新 prefab 把子件平铺到根节点，容器引用自然为空；headHost() 回落到根节点）
+    if (!this.clothNode || !this.weaponNode || !this.nameLabel) {
+      throw new Error("[RoleDisplay] BasicRole.prefab 子件引用没绑齐（nameLabel/clothNode/weaponNode）");
     }
     const nameLabel = this.nameLabel.getComponent(Label);
     if (nameLabel) nameLabel.string = this.role.name;
@@ -129,23 +144,17 @@ export default class RoleDisplay extends Component {
    * 插到 prefab 的 `hp_bar_slot` 占位处，再摘掉占位 —— 保持 Top→Bottom 的 rank/hp/hpText 顺序。
    */
   private buildHead(): void {
-    const head = this.head!;
+    const head = this.headHost();
     const rank = head.getChildByName("role_rank")?.getComponent(Label);
     if (rank) rank.string = GameUiHelper.getRankHeadText(this.role.rank);
     const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
     if (hpText) hpText.string = `${this.role.hp} / ${this.role.maxHp}`;
-    // 血条：运行时绘制，插到占位槽位置
+    // 血条：运行时绘制的数据节点，挂到 prefab 摆好的 hp_bar_slot 下（位置完全继承用户摆位，
+    // 代码不 setPosition / 不 setContentSize / 不删占位节点 —— UI 一律以 prefab 为准，#2178）
     const slot = head.getChildByName("hp_bar_slot");
     const hpBar = GameUiHelper.createHpBar("role_hp_bar", this.role.maxHp > 0 ? this.role.hp / this.role.maxHp : 0, new Vec2(), new Size(80, 4));
-    if (slot) {
-      const index = head.children.indexOf(slot);
-      slot.removeFromParent();
-      slot.destroy();
-      head.insertChild(hpBar, index);
-    } else {
-      head.addChild(hpBar);
-    }
-    // 血条替换占位后强制重排（#2175）：Layout 默认下一帧才更新，否则子件堆在旧位置
+    (slot ?? head).addChild(hpBar);
+    // 内容变更后强制重排（#2175）：有 Layout 的容器需要 updateLayout；平铺结构无 Layout 时是 no-op
     GameUiHelper.reflowHead(head);
   }
 
@@ -404,14 +413,15 @@ export default class RoleDisplay extends Component {
    * 军衔红字（军衔的唯一外显）也在这里刷 —— 晋升走 StorageManager.upgradeRank → updateUi → 本方法
    */
   updateHead(role: Role) {
-    if (!isValid(this.node) || !this.head) return;
-    // 按名字取件：头部容器里除了军衔红字/血条/血量文字，还会插进称号名牌动画（未激活时摘除），下标不稳定
-    // （角色名称不在容器里 —— 它显示在人物区域正中间且创建后不变，见 GameUiHelper.createRoleName）
-    const hpBar = this.head!.getChildByName("role_hp_bar")?.getComponent(ProgressBar);
+    if (!isValid(this.node)) return;
+    const head = this.headHost();
+    // 按名字取件：宿主下除了军衔红字/血量文字/称号，还会插进称号名牌，下标不稳定。
+    // 血条 #2178 起挂在 hp_bar_slot 下（getChildByName 不递归），先从 slot 取、再兼容直接子节点。
+    const hpBar = (head.getChildByName("hp_bar_slot")?.getChildByName("role_hp_bar") ?? head.getChildByName("role_hp_bar"))?.getComponent(ProgressBar);
     if (hpBar) hpBar.progress = role.maxHp > 0 ? Math.max(0, Math.min(1, role.hp / role.maxHp)) : 0;
-    const hpText = this.head!.getChildByName("role_hp_text")?.getComponent(Label);
+    const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
     if (hpText) hpText.string = `${Math.max(0, Math.floor(role.hp))} / ${role.maxHp}`;
-    const rankText = this.head!.getChildByName("role_rank")?.getComponent(Label);
+    const rankText = head.getChildByName("role_rank")?.getComponent(Label);
     if (rankText) rankText.string = GameUiHelper.getRankHeadText(role.rank);
   }
 
@@ -457,11 +467,13 @@ export default class RoleDisplay extends Component {
    * 与 updateSoulShow 同一套「用前重读最新角色数据」的口径（见上）
    */
   updateTitleShow() {
-    if (!isValid(this.node) || !this.head || !isValid(this.head)) return;
+    if (!isValid(this.node)) return;
+    const head = this.headHost();
+    if (!isValid(head)) return;
     const role = StorageManager.findOnlineRole() ?? this.role;
-    // 装配走共享件（#1978）：与远端玩家的名牌同一份代码（先摘旧再挂新都在里面，
-    // 节点引用由共享件内部管理，宿主不再持有）
-    GameUiHelper.mountTitleShow(this.head, role.titleWorn);
+    // 装配走共享件（#1978/#2178）：与远端玩家的名牌同一份代码。共享件复用 prefab 里摆好的
+    // title_show 节点、只更新动画数据，不新建/不移动 —— UI 以用户改后的 prefab 为准。
+    GameUiHelper.mountTitleShow(head, role.titleWorn);
   }
 
   //#endregion
