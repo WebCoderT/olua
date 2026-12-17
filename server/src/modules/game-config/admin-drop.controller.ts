@@ -7,11 +7,15 @@ import { ApiAudience } from "../../common/decorators/audience.decorator";
 import { AuditTarget } from "../../common/decorators/audit-target.decorator";
 import { Permission } from "../../common/constants/permission";
 import { MONSTER_DROP_SORT, sortFieldNames } from "../../database/sort-specs";
+import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { DropConfigService } from "./drop-config.service";
 import {
+  AdminDropTableDto,
   CreateDropTableDto,
   DropTableDto,
   DropTableListDto,
+  DropTablePageDto,
+  DropTableQueryDto,
   MonsterDropDto,
   MonsterDropPageDto,
   MonsterDropQueryDto,
@@ -48,6 +52,23 @@ export class AdminDropController {
   @ApiDataResponse(DropTableListDto, { description: "具名掉落表列表（list/total）" })
   listTables(): DropTableListDto {
     return this.dropConfigService.listTables();
+  }
+
+  /** 管理端「掉落配置」页：具名掉落表分页检索（#2181）；listTables 保持全量给客户端快照 */
+  @Get("drop-tables/page")
+  @ApiAdminDoc({
+    operationId: "adminDrop.listAdminTables",
+    summary: "具名掉落表分页检索（管理端）",
+    description:
+      "管理端掉落配置页用：分页 + 多条件筛选（keyword 匹配表 id / 条目物品 id、goodId 精确、referenced 引用状态、kind 条目类型）。\n" +
+      "每行带 refCount（引用怪物数）/ totalWeight（权重合计）/ cardEntryCount。\n" +
+      "客户端快照仍走 listTables（全量），不要拿本接口喂客户端。",
+    permissions: [Permission.GAME_CONFIG_READ],
+  })
+  @ApiQueryModel(DropTableQueryDto)
+  @ApiDataResponse(DropTablePageDto, { description: "分页结果（list/total/page/size）" })
+  listAdminTables(@Query() query: DropTableQueryDto): PageResult<AdminDropTableDto> {
+    return this.dropConfigService.listAdminTables(query);
   }
 
   @Post("drop-tables")

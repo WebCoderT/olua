@@ -9535,6 +9535,56 @@ export type DropTableList = {
   total: number;
 };
 
+export type AdminDropTable = {
+  /**
+   * 表 id（如 "common"）
+   */
+  id: string;
+  /**
+   * 抽取次数区间 [最小, 最大]
+   */
+  picks: number[];
+  /**
+   * 条目池（kind / goodId / weight）
+   */
+  entries: DropEntry[];
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 引用这张表的怪物数（0 = 可删）
+   */
+  refCount: number;
+  /**
+   * 条目权重合计（用于展示每件的大致概率）
+   */
+  totalWeight: number;
+  /**
+   * card 类型条目数（直接计入卡片收集，不进背包）
+   */
+  cardEntryCount: number;
+};
+
+export type DropTablePage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的具名掉落表
+   */
+  list: AdminDropTable[];
+};
+
 export type CreateDropTable = {
   /**
    * 抽取次数：数字（固定件数）或 [最小, 最大]（件数区间）
@@ -15398,6 +15448,41 @@ export type MonsterDropQuery = {
    * 按来源筛（不落 schema 以免枚举键进两端生成物）
    */
   source?: "table" | "entries" | "none";
+};
+
+export type DropTableQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配表 id 或条目物品 id
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+  /**
+   * 精确筛条目物品 id（反查哪些表会掉这件东西）
+   */
+  goodId?: string;
+  /**
+   * 按引用状态筛（不落 schema 以免枚举键进两端生成物）
+   */
+  referenced?: "all" | "referenced" | "unreferenced";
+  /**
+   * 按条目类型筛（不落 schema 以免枚举键进两端生成物）
+   */
+  kind?: "item" | "card";
 };
 
 export type ReportQuery = {
