@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { dropApi, formatTime, itemIconOf, itemText, PERMISSION } from "../api";
+import { cardIcon, cardText, dropApi, formatTime, itemIconOf, itemText, PERMISSION } from "../api";
 import type { AdminDropTable, DropEntry, DropTable, DropTableQuery, PageResult } from "../api";
 import { Modal } from "../components/Modal";
 import { FilterBar } from "../components/FilterBar";
@@ -272,14 +272,21 @@ export function DropConfigPage() {
                   </td>
                   <td className={tdClass}>
                     <div className="flex max-w-md flex-wrap gap-1.5">
-                      {table.entries.slice(0, 6).map((entry, i) => (
-                        <span key={`${entry.goodId}-${i}`} className="inline-flex items-center gap-1 rounded bg-surface-4/60 px-1.5 py-0.5 text-[11px]" title={`${entry.goodId} · 权重 ${entry.weight ?? 1}`}>
-                          <GameIcon path={itemIconOf(entry.goodId)} alt={itemText(entry.goodId)} size={20} zoomable={false} />
-                          <span className="max-w-[120px] truncate text-ink-2">{itemText(entry.goodId) || entry.goodId}</span>
-                          <span className="font-mono text-ink-5">{weightLabel(entry.weight ?? 1, table.totalWeight, table.entries.length)}</span>
-                          {entry.kind === "card" ? <span className="text-gold-3">卡</span> : null}
-                        </span>
-                      ))}
+                      {table.entries.slice(0, 6).map((entry, i) => {
+                        // #2183：card 条目的 goodId 是卡片 id（card_xxxx），必须走卡片表解析，
+                        // 否则 itemText 查不到会显示「未知物品 card_3402」。
+                        const isCard = entry.kind === "card";
+                        const label = isCard ? cardText(entry.goodId) : itemText(entry.goodId);
+                        const icon = isCard ? cardIcon(entry.goodId) : itemIconOf(entry.goodId);
+                        return (
+                          <span key={`${entry.goodId}-${i}`} className="inline-flex items-center gap-1 rounded bg-surface-4/60 px-1.5 py-0.5 text-[11px]" title={`${entry.goodId} · 权重 ${entry.weight ?? 1}`}>
+                            <GameIcon path={icon} alt={label} size={20} zoomable={false} ext={isCard ? "jpg" : "png"} />
+                            <span className="max-w-[120px] truncate text-ink-2">{label || entry.goodId}</span>
+                            <span className="font-mono text-ink-5">{weightLabel(entry.weight ?? 1, table.totalWeight, table.entries.length)}</span>
+                            {isCard ? <span className="text-gold-3">卡</span> : null}
+                          </span>
+                        );
+                      })}
                       {table.entries.length > 6 ? <span className="text-[11px] text-ink-5">+{table.entries.length - 6} 项</span> : null}
                     </div>
                   </td>

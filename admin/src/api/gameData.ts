@@ -36,6 +36,7 @@ import type {
   GameConfigSnapshot,
   Item,
   LevelScroll,
+  MonsterCard,
   RedPacket,
   ReturnStone,
   MoneyItem,
@@ -137,6 +138,8 @@ let levelScrolls = new Map<string, LevelScroll>();
 let returnStones = new Map<string, ReturnStone>();
 // 红包（#1802）：怪物掉落可掉红包 —— 与回城石同口径进物品总表，供掉落编辑器选 / 反查显示
 let redPackets = new Map<string, RedPacket>();
+// 怪物卡片（掉落条目 kind=card 时 goodId 是卡片 id，不是物品 id —— #2183）
+let monsterCards = new Map<string, MonsterCard>();
 let skills = new Map<string, Skill>();
 let statuses = new Map<string, Status>();
 let fashions = new Map<string, Fashion>();
@@ -208,6 +211,7 @@ function index(data: GameConfigSnapshot): void {
   levelScrolls = new Map(data.levelScrolls.map((row) => [row.id, row]));
   returnStones = new Map(data.returnStones.map((row) => [row.id, row]));
   redPackets = new Map(data.redPackets.map((row) => [row.id, row]));
+  monsterCards = new Map(data.monsterCards.map((row) => [row.id, row]));
   skills = new Map(data.skills.map((row) => [row.id, row]));
   statuses = new Map(data.statuses.map((row) => [row.id, row]));
   fashions = new Map(data.fashions.map((row) => [row.id, row]));
@@ -383,6 +387,22 @@ export function itemType(id: string): string {
 /** 物品（材料 / 其他）id → 图标 */
 export function itemIcon(id: string): string {
   return items.get(id)?.icon ?? "";
+}
+
+/**
+ * 卡片名（#2183）：掉落条目 kind=card 时 goodId 是卡片 id（card_xxxx），
+ * 不能走 itemText（物品总表查不到会回落「未知物品 card_xxxx」）。
+ * 与 itemText 同口径：查不到回落 id 本身，不假装知道名字。
+ */
+export function cardText(id: string): string {
+  if (!id) return "";
+  return monsterCards.get(id)?.label ?? id;
+}
+
+/** 卡片图标（卡面图标来自 monster_cards.icon；空串 = 未配图，由 GameIcon 显示无图占位） */
+export function cardIcon(id: string): string {
+  if (!id) return "";
+  return monsterCards.get(id)?.icon ?? "";
 }
 
 /** 药品 id → 名（不在药品表返回空串，让调用方去试别的表） */
