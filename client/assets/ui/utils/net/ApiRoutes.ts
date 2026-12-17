@@ -238,7 +238,7 @@ export const ApiRoutes = {
      */
     mine: "/mails/me",
   },
-  /** quest 模块（5 个接口） */
+  /** quest 模块（6 个接口） */
   quest: {
     /**
      * 放弃任务（#865）（POST /quests/abandon）
@@ -270,6 +270,12 @@ export const ApiRoutes = {
      * kill 要先到 ready（进度满）；collect 直接查背包 —— 材料不足 20017、奖励物品放不下背包 20012（进度行保持原状，补齐后可再来）。
      */
     submit: "/quests/submit",
+    /**
+     * 任务目标传送落点（POST /quests/teleport-target）
+     *
+     * HUD 传送按钮用：服务端按当前角色的一条进行中 kill 任务解析目标怪的刷怪区中心，返回地图 id 与世界坐标。只认进行中 / 可交付的 kill 任务；收集任务或没有刷怪区的目标返回错误。客户端拿结果走既有切图流程，目标图进入门槛仍由实时通道复核。
+     */
+    teleportTarget: "/quests/teleport-target",
   },
   /** realtime 模块（2 个接口） */
   realtime: {

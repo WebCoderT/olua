@@ -12253,6 +12253,25 @@ export type QuestSubmitResult = {
   reward: QuestRewardResult;
 };
 
+export type QuestTeleportTarget = {
+  /**
+   * 目标怪所在地图 id
+   */
+  mapId: string;
+  /**
+   * 刷怪区中心 x（世界坐标）
+   */
+  x: number;
+  /**
+   * 刷怪区中心 y（世界坐标）
+   */
+  y: number;
+  /**
+   * 目标怪 key（回显，便于界面核对）
+   */
+  monsterKey: string;
+};
+
 export type NpcTalkResult = {
   /**
    * 对话文案（管理端 npcs 表的 dialog 列，空串 = 未配置）
