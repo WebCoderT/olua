@@ -61,6 +61,21 @@ export class QuestSubmitResultDto {
   reward: QuestRewardResultDto;
 }
 
+/** HUD 传送按钮的落点（服务端解析，客户端只拿结果切图） */
+export class QuestTeleportTargetDto {
+  @ApiProperty({ description: "目标怪所在地图 id" })
+  mapId: string;
+
+  @ApiProperty({ description: "刷怪区中心 x（世界坐标）" })
+  x: number;
+
+  @ApiProperty({ description: "刷怪区中心 y（世界坐标）" })
+  y: number;
+
+  @ApiProperty({ description: "目标怪 key（回显，便于界面核对）" })
+  monsterKey: string;
+}
+
 /** NPC 对话结果 */
 export class NpcTalkResultDto {
   @ApiProperty({ description: "对话文案（管理端 npcs 表的 dialog 列，空串 = 未配置）" })

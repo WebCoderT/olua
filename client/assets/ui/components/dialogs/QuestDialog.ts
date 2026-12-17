@@ -7,7 +7,7 @@ import type { QuestView } from "../../core/QuestStore";
 import UiHelper from "../../helpers/UiHelper";
 import { QuestApi } from "../../utils/net/Api";
 import { QUEST_OBJECTIVE_LABELS } from "../../../configs/game-config";
-import { monsterLabelOf } from "../../../configs/game-config";
+import { monsterLabelOf, QUEST_KIND_CHARS } from "../../../configs/game-config";
 import type { QuestData } from "../../../configs/game-config";
 import { badgeTone, type BadgeTone } from "../common/Badge";
 import { items } from "../../../configs/items";
@@ -31,9 +31,9 @@ const TABS: QuestTab[] = ["active", "available"];
  * 配色走 `T.badge` 六档 token：主线金 / 日常玉 / 周常琥珀。
  */
 const QUEST_KIND_BADGE: Record<QuestData["kind"], { char: string; tone: BadgeTone }> = {
-  main: { char: "主", tone: "gold" },
-  daily: { char: "日", tone: "jade" },
-  weekly: { char: "周", tone: "amber" },
+  main: { char: QUEST_KIND_CHARS.main, tone: "gold" },
+  daily: { char: QUEST_KIND_CHARS.daily, tone: "jade" },
+  weekly: { char: QUEST_KIND_CHARS.weekly, tone: "amber" },
 };
 
 /**
