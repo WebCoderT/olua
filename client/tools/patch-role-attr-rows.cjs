@@ -34,6 +34,9 @@ function main() {
   const container = j.find((o) => o && o.__type__ === "cc.Node" && o._name === "role_attributes");
   if (!container) throw new Error("找不到 role_attributes 容器");
   const containerIdx = j.indexOf(container);
+  const rootNestedRootsInfo = j.find((o) => o && o.__type__ === "cc.PrefabInfo" && o.nestedPrefabInstanceRoots);
+  if (!rootNestedRootsInfo) throw new Error("找不到根 PrefabInfo.nestedPrefabInstanceRoots");
+  const rootNestedRoots = rootNestedRootsInfo.nestedPrefabInstanceRoots;
   const templateIdx = container._children.findIndex((c) => j[c.__id__] && j[c.__id__]._name === "critRate");
   if (templateIdx < 0) throw new Error("找不到模板行 critRate");
   const existingNames = new Set(container._children.map((c) => j[c.__id__] && j[c.__id__]._name));
@@ -78,6 +81,10 @@ function main() {
 
     j.push(...clones);
     container._children.splice(insertAt + k, 0, { __id__: map.get(TEMPLATE) });
+    // 两个子节点是嵌套 prefab 实例，必须登记到根 PrefabInfo 的 nestedPrefabInstanceRoots，
+    // 否则 Cocos 编辑器不认实例、显示源 prefab 默认的 "New Node" 且无文字（#2209）
+    const newChildIds = clones[0]._children.map(ref => ref.__id__);
+    for (const childId of newChildIds) rootNestedRoots.push({ __id__: childId });
   });
 
   // 校验：所有 __id__ 在界内 + 三行都在容器里

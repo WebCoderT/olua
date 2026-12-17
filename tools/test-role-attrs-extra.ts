@@ -110,6 +110,19 @@ ok("三行各有独立的子节点 PrefabInfo（不是全指向同一对象）",
     assert.notEqual(ids[0], ids[1], `${key} 两个子节点 PrefabInfo 不能相同`);
   }
 });
+ok("三行子节点登记在根 nestedPrefabInstanceRoots（否则编辑器显示 New Node 无文字）", () => {
+  const prefab = JSON.parse(read("client/assets/ui/prefabs/dialogs/RoleInfoDialog.prefab"));
+  const c = prefab.find((o: any) => o && o.__type__ === "cc.Node" && o._name === "role_attributes");
+  const rootsInfo = prefab.find((o: any) => o && o.__type__ === "cc.PrefabInfo" && o.nestedPrefabInstanceRoots);
+  assert.ok(rootsInfo, "根 PrefabInfo 存在");
+  const registered = new Set(rootsInfo.nestedPrefabInstanceRoots.map((r: any) => r.__id__));
+  for (const key of ["critDamage", "defIgnore", "hpRecover"]) {
+    const node = prefab[c._children.find((x: any) => prefab[x.__id__]._name === key).__id__];
+    for (const child of node._children) {
+      assert.ok(registered.has(child.__id__), `${key} 的子节点 ${child.__id__} 必须登记在 nestedRoots`);
+    }
+  }
+});
 ok("TS 只按节点名读节点填文字，不在运行时建 UI", () => {
   assert.match(body, /const row = list\.getChildByName\(key\);/);
   assert.doesNotMatch(body, /instantiate\(template\)/);
