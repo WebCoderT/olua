@@ -39,7 +39,8 @@ function check(condition: boolean, label: string, extra?: unknown): void {
 function read(relative: string): string {
   const file = path.join(process.cwd(), relative);
   assert.ok(fs.existsSync(file), `源文件不存在：${relative}`);
-  return fs.readFileSync(file, "utf8");
+  // 统一行尾（#2177）：SkillsPage.tsx 等是 CRLF，断言里的 "\n}\n" 切片会匹配 0 次导致误红。
+  return fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 }
 
 /**
@@ -413,7 +414,8 @@ check(
 for (const [token, label] of [
   ['<th className={thClass}>归属</th>', "归属"],
   ['<th className={thClass}>等级</th>', "等级需求"],
-  ['<th className={thClass}>特效</th>', "动作伴随特效"],
+  // #2177：特效列已与音效合并显示为「特效 / 音效」，仍是同一条 effect_id 口径。
+  ['<th className={thClass}>特效 / 音效</th>', "动作伴随特效（含音效）"],
   ['<th className={thClass}>自动</th>', "自动释放"],
 ] as const) {
   check(skillsPage.includes(token), `技能表格有「${label}」列`);

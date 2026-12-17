@@ -127,8 +127,11 @@ async function api(baseUrl, method, route, options = {}) {
     check(editedStar.data.materials[0].count === 6 && editedStar.data.attrValue === 9, "规则编辑生效（材料 + 加成值）");
 
     group("三、形状校验");
+    // #2152 起 materials 只是旧配置留档、不参与升级判定，空数组合法（服务端存空数组）。
+    // 这条请求会真的建出 star=4 规则，所以后面删卡级联数是 3（2、3、4）而不是 2。
     const emptyMat = await req("POST", "admin/monster-card-stars/card_monster_1001/4", { materials: [], attrValue: 1 });
-    check(emptyMat.code === 40000 || emptyMat.code === 50173, "空材料被拒", String(emptyMat.code));
+    check(emptyMat.code === 0 && Array.isArray(emptyMat.data.materials) && emptyMat.data.materials.length === 0,
+      "空材料可接受（留档字段，不参与升级判定，#2152）", JSON.stringify(emptyMat).slice(0, 120));
     const badAttr = await req("POST", "admin/monster-card-stars/card_monster_1001/4", {
       materials: mat, attrValue: "not-a-number",
     });
@@ -136,7 +139,8 @@ async function api(baseUrl, method, route, options = {}) {
 
     group("四、删卡级联");
     const removed = await req("DELETE", "admin/monster-cards/card_monster_1001");
-    check(removed.code === 0 && removed.data.starsRemoved === 2, "删卡级联删 2 条规则", JSON.stringify(removed.data));
+    // 2、3 星规则 + 上面空材料建出的 4 星规则 = 3 条级联删除
+    check(removed.code === 0 && removed.data.starsRemoved === 3, "删卡级联删 3 条规则（含空材料的 4 星）", JSON.stringify(removed.data));
     const afterList = await req("GET", "admin/monster-card-stars?cardId=card_monster_1001");
     check(afterList.data.total === 0, "规则随卡清空");
     const orphan = await req("DELETE", "admin/monster-card-stars/card_monster_1001/2");

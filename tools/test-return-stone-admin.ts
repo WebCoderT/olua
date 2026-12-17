@@ -40,7 +40,8 @@ function ok(name: string, fn: () => void) {
 function source(relative: string): string {
   const file = path.join(process.cwd(), relative);
   assert.ok(fs.existsSync(file), `源文件不存在：${relative}`);
-  return fs.readFileSync(file, "utf8");
+  // 统一行尾（#2177）：catalog.ts 等是 CRLF，切片起点的 "\n" 会匹配 0 次导致误红。
+  return fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 }
 
 /** 按「起始标记 → 结束标记」切一段（结束标记不含在结果里；找不到结束标记就取到末尾） */

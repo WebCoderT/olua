@@ -37,7 +37,8 @@ function ok(name: string, fn: () => void) {
 function source(relative: string): string {
   const file = path.join(process.cwd(), relative);
   assert.ok(fs.existsSync(file), `源文件不存在：${relative}`);
-  return fs.readFileSync(file, "utf8");
+  // 统一行尾（#2177）：catalog.ts 等文件是 CRLF，断言里的 "\n" 切片会匹配 0 次导致误红。
+  return fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 }
 
 function slice(text: string, from: string, to: string): string {
@@ -54,6 +55,7 @@ const apiIndex = source("admin/src/api/index.ts");
 const runtimeCache = source("server/src/common/runtime-config-cache.ts");
 const dropConfig = source("server/src/modules/game-config/drop-config.service.ts");
 const dropsService = source("server/src/modules/drops/drops.service.ts");
+const settlementService = source("server/src/modules/realtime/combat-settlement.service.ts");
 
 //#region 1. 字典接入
 
@@ -126,7 +128,9 @@ ok("掉落条目校验用的 itemExists 已认红包", () => {
 });
 
 ok("掉落绑定判定走 bindOnDropOf，红包已接进该出口", () => {
-  assert.match(dropsService, /bindOnDropOf\(entry\.goodId\)/, "掉落绑定没走 bindOnDropOf");
+  // #2177：掉落绑定判定已从 drops.service.ts 迁到 combat-settlement.service.ts 的 rollDrops，
+  // 变量名也从 entry.goodId 变成 drop.goodId —— 守点跟着读新出口（两处任一命中即可）。
+  assert.match(dropsService + settlementService, /bindOnDropOf\((?:entry|drop)\.goodId\)/, "掉落绑定没走 bindOnDropOf");
   const bindFn = slice(runtimeCache, "export function bindOnDropOf(", "\n}");
   assert.match(bindFn, /redPacketRows/, "bindOnDropOf 没认红包（红包的掉出即绑定不生效）");
 });

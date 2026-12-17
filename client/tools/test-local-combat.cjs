@@ -128,7 +128,8 @@ function main() {
   console.log("— 五、反证：关键路径删掉必须判红 —");
   // 反证 A：区间两端和改单值（区间键从 RANGE 移除 → 求和里识别不到）
   {
-    const bad = formulaSrc.replace('"physicalAttack",\n  "magicAttack",', '"__disabled_physical",\n  "__disabled_magic",');
+    // CRLF/LF 兼容（#2177）：硬编码 \n 在 CRLF 源码上匹配 0 次，反证会失效
+    const bad = formulaSrc.replace(/"physicalAttack",\r?\n  "magicAttack",/, '"__disabled_physical",\r\n  "__disabled_magic",');
     const { computeWithWeights: cw } = compileFormula(bad, "bad-range");
     check(cw(attrs, w) !== 258, "反证 A：区间键改坏 → 战力变 → 判红");
   }

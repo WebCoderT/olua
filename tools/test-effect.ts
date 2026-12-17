@@ -19,6 +19,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   countConfiguredEffectDirections,
@@ -57,7 +58,8 @@ function ok(name: string, fn: () => void) {
   }
 }
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+// Windows 下 import.meta.url.pathname 带前导斜杠会拼出 C://C://...，用 fileURLToPath 才是本机真实路径
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** DIRECTION 枚举成员 → 中文方向（客户端 `types/animation.ts` 的取值顺序） */
 const DIRECTION_LABELS: Record<string, string> = {

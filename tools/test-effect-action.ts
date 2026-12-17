@@ -21,10 +21,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { actionOfFrame, atlasActionsOf, framesOfAction } from "../admin/src/components/effectAction.ts";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+// Windows 下 import.meta.url.pathname 带前导斜杠会拼出 C://C://...，用 fileURLToPath 才是本机真实路径
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 let passed = 0;
 function ok(name: string, fn: () => void) {
