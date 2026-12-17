@@ -14,7 +14,7 @@ const RULE_STEPS = 12;
  *
  * 结构只有一份在 `ui/prefabs/hud/QuestTracker.prefab`：
  * 根（本组件）+ 标题 `QuestHeadTitle` + 计数 `QuestHeadCount` + 渐隐细线 `QuestHeadRule` +
- * 「详」按钮 `QuestDetailButton`。**任务行与溢出提示仍运行时生成**（行数随任务变，见 QuestTracker.render）。
+ * 「详」按钮 `QuestDetailButton`（#2190：点击改向任务面板，节点名沿用）。**任务行与溢出提示仍运行时生成**（行数随任务变，见 QuestTracker.render）。
  *
  * 细线是逐条 alpha 递减的矢量几何（没有组件载体）→ prefab 给同尺寸槽位，`onLoad` 用原算法补画
  * （`executeInEditMode`：编辑器里也看得见）。计数文字随任务数变，走 `setCount`。

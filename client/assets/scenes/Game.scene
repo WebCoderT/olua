@@ -2634,10 +2634,6 @@
       "__uuid__": "5fdc5454-cb7a-476a-8db0-1eea5822158b",
       "__expectedType__": "cc.Prefab"
     },
-    "questDetailDialogPrefab": {
-      "__uuid__": "cd3e7b28-99f6-4003-9d79-1327148156a1",
-      "__expectedType__": "cc.Prefab"
-    },
     "partyDialogPrefab": {
       "__uuid__": "43230adc-6918-4d12-a3c4-7ee2b984f680",
       "__expectedType__": "cc.Prefab"

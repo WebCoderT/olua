@@ -211,28 +211,7 @@ const SPECS = [
       ],
     }),
   },
-  {
-    prefab: "ui/prefabs/dialogs/QuestDetailDialog.prefab",
-    container: "quest_detail_list_content",
-    sample: "quest_detail_static",
-    build: (b, parent) => {
-      card(b, parent, {
-        name: "quest_detail_static", w: 440, h: 120, y: 130,
-        texts: [
-          { key: "title", text: "初入江湖", y: 26, size: 16, align: 0, x: -180, w: 220, color: C.gold },
-          { key: "meta", text: "主线 · 等级 5", y: -8, size: 12, align: 0, x: -180, w: 220 },
-          { key: "state", text: "进行中", y: -38, size: 12, align: 0, x: -180, w: 220, color: C.jade },
-        ],
-      });
-      card(b, parent, {
-        name: "quest_detail_goal", w: 440, h: 90, y: -20,
-        texts: [
-          { key: "goal", text: "击败怪物 0/10", y: 16, size: 13, align: 0, x: -180, w: 260 },
-          { key: "reward", text: "奖励：经验 500 · 银两 200", y: -18, size: 12, align: 0, x: -180, w: 300, color: C.gold },
-        ],
-      });
-    },
-  },
+  // #2190：任务详情弹窗删除，原 quest_detail 静态预览一并移除（保留 spec 会在全量重跑时烘回不存在的 prefab）。
   // #2159：worldMap 的 6 行静态预览（比奇省/盟重省…）已按用户要求移除。
   // 该弹窗走 gen-worldmap-nodes.cjs 烘图节点模板 + hideStaticPreview 隐藏机制，
   // 不再需要这块编辑器样例；保留 spec 会在全量重跑时把它烘回来，故删除。

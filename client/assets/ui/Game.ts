@@ -42,7 +42,6 @@ import TitleWardrobeBody from "./components/dialogs/TitleWardrobeBody";
 import SoulWardrobeBody from "./components/dialogs/SoulWardrobeBody";
 import AchievementBody from "./components/dialogs/AchievementBody";
 import QuestBody from "./components/dialogs/QuestBody";
-import QuestDetailBody from "./components/dialogs/QuestDetailBody";
 import PartyBody from "./components/dialogs/PartyBody";
 import AnnouncementBoardBody from "./components/dialogs/AnnouncementBoardBody";
 import SocialBody from "./components/dialogs/SocialBody";
@@ -464,13 +463,6 @@ export class Game extends Component {
   questDialogPrefab: Prefab | null = null;
 
   /**
-   * 任务详情弹窗**本体** prefab（#1613 批 4a）：任务卡滚动列表。
-   * 卡高按描述行数现算，卡本身仍运行时生成。start 时注入给 QuestDetailBody。
-   */
-  @property({ type: Prefab })
-  questDetailDialogPrefab: Prefab | null = null;
-
-  /**
    * 队伍弹窗**本体** prefab（#1617 批 4b）：两页签 + 顶部小结 + 成员/候选列表 + 底部三枚动作键。
    * 成员行仍运行时生成（`PartyStore`）。start 时注入给 PartyBody。
    */
@@ -687,9 +679,8 @@ export class Game extends Component {
     TitleWardrobeBody.setPrefab(this.titleWardrobeDialogPrefab);
     SoulWardrobeBody.setPrefab(this.soulWardrobeDialogPrefab);
     AchievementBody.setPrefab(this.achievementDialogPrefab);
-    // 任务两窗（#1613 批 4a）：页签 / 列表视口在 prefab，行与卡仍运行时生成
+    // 任务弹窗（#1613 批 4a）：页签 / 列表视口在 prefab，行仍运行时生成
     QuestBody.setPrefab(this.questDialogPrefab);
-    QuestDetailBody.setPrefab(this.questDetailDialogPrefab);
     // 队伍 + 公告板（#1617 批 4b）：页签 / 小结 / 底部三键 / 右栏详情在 prefab，行与条目仍运行时生成
     PartyBody.setPrefab(this.partyDialogPrefab);
     AnnouncementBoardBody.setPrefab(this.announcementBoardDialogPrefab);
@@ -970,10 +961,9 @@ export class Game extends Component {
     this.roleInfoBar = new RoleInfoBar(role, this.roleInfoBarNode!);
     LayerManager.addToUILayer(this.roleInfoBar);
     RoleUIManager.registerRoleInfoBar(this.roleInfoBar);
-    /** 任务追踪栏（左侧常驻；整块点击开任务面板、标题行「详」开任务详情——两个弹窗都归底部栏持有） */
+    /** 任务追踪栏（左侧常驻；整块点击与标题行「详」都开任务面板——#2190 起详情弹窗删除） */
     this.questTracker = new QuestTracker(
       () => this.bottomBar?.openQuests(),
-      () => this.bottomBar?.openQuestDetail(),
       this.questTrackerNode!,
     );
     LayerManager.addToUILayer(this.questTracker);

@@ -8,6 +8,8 @@ import UiHelper from "../../helpers/UiHelper";
 import { QuestApi } from "../../utils/net/Api";
 import { QUEST_OBJECTIVE_LABELS } from "../../../configs/game-config";
 import { monsterLabelOf } from "../../../configs/game-config";
+import type { QuestData } from "../../../configs/game-config";
+import { badgeTone, type BadgeTone } from "../common/Badge";
 import { items } from "../../../configs/items";
 import type { ToneKey } from "../../../configs/sizes";
 import { clearChildren } from "../../utils/node/NodeTree";
@@ -21,6 +23,18 @@ type QuestTab = "active" | "available";
 
 /** 页签顺序（与 layout.tabs.columns / layout.texts.tabs 一一对应） */
 const TABS: QuestTab[] = ["active", "available"];
+
+/**
+ * 任务类型 → 行首徽章（#2190）
+ *
+ * 首字取 snapshot 下发的 `QuestData.kind`（main/daily/weekly），客户端不写死任务配置；
+ * 配色走 `T.badge` 六档 token：主线金 / 日常玉 / 周常琥珀。
+ */
+const QUEST_KIND_BADGE: Record<QuestData["kind"], { char: string; tone: BadgeTone }> = {
+  main: { char: "主", tone: "gold" },
+  daily: { char: "日", tone: "jade" },
+  weekly: { char: "周", tone: "amber" },
+};
 
 /**
  * 任务弹窗（#396：进行中 / 可接，接取与交付都在这里）
@@ -78,17 +92,27 @@ const layout = {
     readyColor: T.jade,
     /**
      * 两行文字的 x 是**文本框中心**，且 `UiHelper.createLabel` 是 CLAMP + 左对齐 → 文字从
-     * 文本框左缘（nameX − 宽/2）起排。所以 x 必须让「左缘 = 行左缘 + 14」：
-     * 行宽 552（半宽 276）→ 左缘 −260 → 宽 300 时 x = −110。
+     * 文本框左缘（nameX − 宽/2）起排。行宽 552（半宽 276）→ 行左缘 −276。
+     * #2190 行首让出任务类型徽章（中心 −252、宽 20 → 占 −262~−242）：文字左缘 −230，
+     * 宽 260 时 x = −100（右缘 30，仍在奖励列左缘 56 之前，不压列）。
      * 曾经写 −180（左缘 −360，跑出行外 84px），被 ScrollView 遮罩裁掉，任务名整行看不见（#477）。
      */
-    nameX: -110,
+    nameX: -100,
     /** 名称行中心 y（#1115 批次 3 收编组件内联的 12） */
     nameY: 12,
-    /** 宽从 360 收到 300：右半给奖励列（稿 `.mid{flex:1}`，中间列不压奖励块） */
-    nameSize: new Size(300, 20),
-    metaX: -110,
-    metaSize: new Size(300, 18),
+    /** 宽从 360 收到 300 再收到 260（#2190）：行首给类型徽章让位 */
+    nameSize: new Size(260, 20),
+    metaX: -100,
+    metaSize: new Size(260, 18),
+    /** 行首任务类型徽章（#2190）：主线「主」/ 日常「日」/ 周常「周」，配色走 T.badge */
+    kindBadge: {
+      x: -252,
+      y: 0,
+      width: 20,
+      height: 20,
+      radius: T.radius.r2,
+      fontSize: T.fontSize.f11,
+    },
     /**
      * 奖励列（稿 `.qrow2 .reward`：右对齐数字块，f10 text-4 行高 1.7 ≈ 17）。
      * 盒宽 130，右缘 186 = 行右缘 262 − 按钮 64 − 间距 12；中心 x = 186 − 65 = 121。
@@ -103,7 +127,7 @@ const layout = {
     /** 动作区中心 x：行右缘 276 − 内距 14 = 内容右缘 262，再往左半键宽 32 → 230 */
     buttonX: 230,
   },
-  /** 行内状态角标（稿 `.badge--muted`：与任务详情弹窗 badge 同配色，只用于「进行中」行） */
+  /** 行内状态角标（稿 `.badge--muted`：走 `T.badge.muted` 配色，只用于「进行中」行） */
   badge: {
     height: 18,
     fontSize: T.fontSize.f10,
@@ -347,6 +371,9 @@ export default class QuestDialog extends BaseDialog {
       }
     }
 
+    // 行首任务类型徽章（#2190）：两种渲染路径都加，独立于 ListRow 的文字列
+    node.addChild(this.createKindBadge(view));
+
     // 动作区（右一）：可接 = ghost 接取；可交付 = 金键交付；进行中 = 灰角标（只示意状态，不可点）
     if (view.status === "available") {
       node.addChild(this.createAction(`quest_accept_${view.quest.id}`, layout.texts.accept, new Vec2(row.buttonX, 0), () => this.accept(view), "ghost"));
@@ -363,6 +390,25 @@ export default class QuestDialog extends BaseDialog {
     const button = GameUiHelper.createToneButton(name, text, position, layout.row.actionSize, layout.row.actionFontSize, tone);
     button.on(Node.EventType.TOUCH_END, onTap, this);
     return button;
+  }
+
+  /**
+   * 行首任务类型徽章（#2190）：主线「主」/ 日常「日」/ 周常「周」
+   *
+   * 配色取 `T.badge` 六档 token（主线 gold / 日常 jade / 周常 amber），底板画法同
+   * `createStateBadge`（1px 描边用填充代替）。类型读 snapshot 下发的 `kind`，认不出的
+   * 由 `questRowToConfig` 归一成 main，这里再兜底一次，保证每行必有一个徽章。
+   */
+  private createKindBadge(view: QuestView) {
+    const badge = layout.row.kindBadge;
+    const kind = QUEST_KIND_BADGE[view.quest.kind] ?? QUEST_KIND_BADGE.main;
+    const palette = badgeTone[kind.tone];
+    const size = new Size(badge.width, badge.height);
+    const node = UiHelper.createNode(`quest_row_kind_${view.quest.id}`, new Vec2(badge.x, badge.y), size);
+    const graphics = node.addComponent(Graphics);
+    UiHelper.paintRoundedPanel(graphics, size, badge.radius, palette.fill, palette.border);
+    node.addChild(UiHelper.createLabel(`${node.name}_text`, kind.char, palette.text, badge.fontSize, new Vec2(), size));
+    return node;
   }
 
   /** 「进行中」灰角标（稿 `.badge--muted`：与详情弹窗角标同配色，纯示意不可点） */

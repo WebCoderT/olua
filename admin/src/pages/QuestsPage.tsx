@@ -385,7 +385,7 @@ function QuestDialog({
           ))}
         </div>
       </div>
-      <DescriptionField value={form.description} onChange={(value) => set("description", value)} hint="客户端任务详情里显示；≤500 字" />
+      <DescriptionField value={form.description} onChange={(value) => set("description", value)} hint="随配置下发，当前客户端任务列表不展示描述；≤500 字" />
       <ProblemList problems={problems} />
     </Modal>
   );
