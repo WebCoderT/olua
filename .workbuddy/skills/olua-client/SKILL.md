@@ -21,6 +21,13 @@ Cocos 工程在 **`client/`**（用它打开这个目录；资源在 `client/ass
 > 随数据连续变化的绘制（进度弧 / 血条 / 齿轮）走带绘制的组件载体（LIB_DRAWERS 白名单），TS 只调数据接口（如 `setRatio`），**不许**在 TS 里 clear + 重画 Graphics。
 > 白名单与守点见下文「五之十 A / 五之十 C / 五之十一」与 `node tools/audit-ui-prefab-only.cjs`。
 >
+> **要在已有列表/表格里加同款行**（属性行、列表项）：必须在 prefab 里把行节点做成静态节点，
+> 名字 = 数据键（如 `critDamage`），TS 只 `getChildByName(key)` 读节点填文字。
+> 绝不在 TS 里 `instantiate` 模板行补 UI —— 编辑器里看不到、用户改不了样式。
+> 现有行是**嵌套 prefab 实例**时，克隆脚本要过四道坑（闭包跳过反向引用、`__id__` 递增重映射、
+> 嵌套实例登记 `nestedPrefabInstanceRoots`、文案 override 逐份改），完整手册见
+> `cocos-render` 技能的 `references/prefab-nested-instance-edit.md`。
+>
 > **弹窗壳同样适用**：标准弹窗走 `createStaticDialogHost()` + `mountShellBody()`，标题 / 尺寸烘在本体 prefab 内嵌的 `DialogFrame` override 里。`openFrame()` / `createDialog(name, title, ..., size)` / `bindNestedShell()` 仍把标题与尺寸当参数写入，是待迁移的旧路径；样板是 #静态文字烘进 prefab 后的 `MailDialog`（提交 `aee3233f`）。
 
 ## 一、三条必须记住的边界
