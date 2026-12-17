@@ -59,6 +59,7 @@ export {
   effectsApi,
   statusesApi,
   questsApi,
+  questChainsApi,
   achievementsApi,
   reportsApi,
   mallApi,

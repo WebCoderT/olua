@@ -55,6 +55,8 @@ export const AUDIT_TARGET_TYPES = [
   "zone",
   "guild",
   "quest",
+  // 任务链（#2183）：链的顺序决定玩家「一个连一个」接到哪一环，改了要能审计
+  "questChain",
   "achievement",
   "equipAlign",
   "equipInAlign",

@@ -48,6 +48,7 @@ import { SkillsPage } from "./pages/SkillsPage";
 import { EffectsPage } from "./pages/EffectsPage";
 import { StatusesPage } from "./pages/StatusesPage";
 import { QuestsPage } from "./pages/QuestsPage";
+import { QuestChainsPage } from "./pages/QuestChainsPage";
 import { AchievementsPage } from "./pages/AchievementsPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { MallPricingPage } from "./pages/MallPricingPage";
@@ -442,6 +443,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <QuestsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="quest-chains"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <QuestChainsPage />
               </RequirePermission>
             }
           />

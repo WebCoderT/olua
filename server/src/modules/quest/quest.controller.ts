@@ -17,7 +17,8 @@ import { QuestService } from "./quest.service";
  *
  * 全部以**令牌里的账号**为准，落到该账号的在线角色上。**结算权威在服务端**：
  * 这里只有「接 / 交 / 对话 / 查」四个动作，没有任何「上报进度」的口子 ——
- * kill 由 realtime 击杀结算推进、talk 由 npc-talk 推进、collect 交付时查背包。
+ * kill 由 realtime 击杀结算推进、collect 交付时查背包；talk 目标 #2183 起删除。
+ * 任务按「任务链」自动一个连着一个：进游戏自动接链首、交完自动接下一环，接取不再要求站 NPC。
  */
 @Controller("quests")
 export class QuestController {
@@ -42,8 +43,8 @@ export class QuestController {
     operationId: "quest.accept",
     summary: "接取任务",
     description:
-      "等级（20016）、**站在发布 NPC 旁边**（20032，接取与对话都校验位置）、主线链前置（20015）" +
-      "都在服务端复核；重复接取（含已完成的主线）返回 20015。\n\n" +
+      "#2183 起**免 NPC 接取**：任务按链自动接取，不再要求站到发布 NPC 旁边。" +
+      "等级（20016）、主线链前置（20015）仍在服务端复核；重复接取（含已完成的主线）返回 20015。\n\n" +
       "日常按**每日 05:00 切日**、周常按**周一 05:00 切周**：本轮已领过返回 20027，" +
       "行属于更早的轮次则原地覆盖重置（进度清零、回进行中）。接取成功返回最新快照。",
   })
@@ -73,7 +74,7 @@ export class QuestController {
     operationId: "quest.submit",
     summary: "交付任务并领奖",
     description:
-      "kill/talk 要先到 ready（进度满）；collect 直接查背包 —— 材料不足 20017、" +
+      "kill 要先到 ready（进度满）；collect 直接查背包 —— 材料不足 20017、" +
       "奖励物品放不下背包 20012（进度行保持原状，补齐后可再来）。\n\n" +
       "**过期的行不能交付**（20033）：日常 / 周常跨轮之后，旧行不再发奖（以前会白给一轮）。" +
       "发奖（绑定元宝 / 经验 / 物品）与扣材料**一次落库**；daily / weekly / main 领奖后都" +
@@ -90,9 +91,9 @@ export class QuestController {
     operationId: "quest.npcTalk",
     summary: "与 NPC 对话",
     description:
-      "talk 型目标的进度入口：**必须先站到 NPC 旁边**（位置快照超过 10 秒没更新、NPC 不在本图、" +
-      "距离超过 120 像素都返 20032 `not_near_npc`），再推进进行中的对话任务（到量转 ready）；" +
-      "同时带回该 NPC 名下全部任务的状态（含可接但未接的 `available`）与管理端配置的对话文案。" +
+      "#2183 起 talk 目标已删除，对话**不再推进任何任务进度**，只带回对话文案与该 NPC 名下任务状态。" +
+      "**必须先站到 NPC 旁边**（位置快照超过 10 秒没更新、NPC 不在本图、距离超过 120 像素都返 20032 " +
+      "`not_near_npc`）；带回该 NPC 名下全部任务的状态（含可接但未接的 `available`）与管理端配置的对话文案。" +
       "NPC 不存在返回 50020。",
   })
   @ApiDataResponse(NpcTalkResultDto, { description: "对话结果（文案 + 任务状态）" })

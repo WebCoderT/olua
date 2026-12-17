@@ -16,8 +16,8 @@ import { PageHeader } from "../components/PageHeader";
 /** 任务类型（与服务端口径一致：main 一次性 / daily 每日 05:00 后可重接 / weekly 周一 05:00 后可重接） */
 const QUEST_KIND_LABELS: Record<string, string> = { main: "主线", daily: "日常", weekly: "周常" };
 
-/** 目标类型 → 中文（决定「目标」下拉框用哪张表） */
-const OBJECTIVE_TYPE_LABELS: Record<string, string> = { kill: "击杀怪物", talk: "与 NPC 对话", collect: "收集物品" };
+/** 目标类型 → 中文（决定「目标」下拉框用哪张表）；talk 已删除（#2183 任务免 NPC 接取） */
+const OBJECTIVE_TYPE_LABELS: Record<string, string> = { kill: "击杀怪物", collect: "收集物品" };
 
 /**
  * 目标类型 → 目标键取自哪张实体表（选择器候选来源）
@@ -27,7 +27,6 @@ const OBJECTIVE_TYPE_LABELS: Record<string, string> = { kill: "击杀怪物", ta
  */
 const OBJECTIVE_TARGET_SOURCE: Record<string, EntityKind> = {
   kill: "monster",
-  talk: "npc",
   collect: "item",
 };
 
@@ -200,7 +199,7 @@ function QuestDialog({
       minLevel: Number(form.minLevel),
       npcId: form.npcId,
       objective: {
-        type: form.objectiveType as "kill" | "talk" | "collect",
+        type: form.objectiveType as "kill" | "collect",
         target: form.objectiveTarget.trim(),
         count: Number(form.objectiveCount),
       },
@@ -324,8 +323,8 @@ function QuestDialog({
           </Field>
         </div>
         <p className="mt-1.5 text-xs text-ink-6">
-          kill 的进度在服务端击杀结算时推进（实时进程直写库）；talk 在玩家与 NPC 对话时推进；
-          collect 在交付时按背包实有数量判定，不需要额外钩子。
+          kill 的进度在服务端击杀结算时推进（实时进程直写库）；collect 在交付时按背包实有数量判定，不需要额外钩子。
+          任务已免 NPC 接取、按任务链自动流转（见「任务链」页），talk 目标已删除。
         </p>
       </div>
       <div>
@@ -521,8 +520,8 @@ export function QuestsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="任务配置"
-        description={<>主线（一次性）与日常（领奖后可重接）。每个任务一个目标：击杀怪物 / 与 NPC 对话 / 收集物品。
-            进度与发奖都在服务端结算，客户端只显示；改完随配置快照下发，NPC 头顶标记也跟着变。</>}
+        description={<>主线（一次性）与日常（领奖后可重接）。每个任务一个目标：击杀怪物 / 收集物品。
+            任务免 NPC 接取、按「任务链」自动一个连着一个；进度与发奖都在服务端结算，客户端只显示。</>}
       />
 
       <Card>

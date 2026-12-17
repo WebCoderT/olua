@@ -6,6 +6,7 @@ import { GameEventsService, MonsterKilledEvent } from "../../common/events/game-
 import { resetDayOf } from "../../common/utils/daily-clock";
 import { MapNpcRepository } from "../../database/repositories/map-npc.repository";
 import { NpcRepository } from "../../database/repositories/npc.repository";
+import { QuestChainRepository } from "../../database/repositories/quest-chain.repository";
 import { QuestProgressRepository } from "../../database/repositories/quest-progress.repository";
 import { QuestRepository } from "../../database/repositories/quest.repository";
 import { RolePositionRepository } from "../../database/repositories/role-position.repository";
@@ -31,12 +32,13 @@ export type QuestKillEvent = MonsterKilledEvent;
  *
  * **结算权威在服务端**：客户端只能「接 / 交 / 对话 / 放弃」，永远不能上报「我完成了」——
  * 击杀进度由 realtime 结算发 `monster:killed` 事件递进来（#401 起走总线，任务与成就
- * 共享同一个采集点），对话进度由 npc-talk 递进来，collect 在交付时查背包。
- * 三处写入口都收敛在本 service。
+ * 共享同一个采集点），collect 在交付时查背包；talk 目标 #2183 起删除。
+ * 写入口都收敛在本 service。任务按链自动流转：进游戏自动接链首、交完自动接下一环，
+ * 接取不再要求站 NPC。
  *
- * 交互的**距离门槛**（#862/#863）：`accept` 与 `npcTalk` 都要求「角色此刻在发布 NPC 旁边」。
- * 位置从 `role_positions` 读 —— 那是实时进程每秒写的快照（两个进程只有 SQLite 一条路），
- * 带新鲜度窗口：查不到位置 / 快照太旧一律拒绝，绝不因为「不知道他在哪」就放行。
+ * 交互的**距离门槛**（#862/#863）：只剩 `npcTalk`（对话玩法本身）要求「角色此刻在发布 NPC 旁边」，
+ * 与任务进度无关。位置从 `role_positions` 读 —— 那是实时进程每秒写的快照（两个进程只有 SQLite
+ * 一条路），带新鲜度窗口：查不到位置 / 快照太旧一律拒绝，绝不因为「不知道他在哪」就放行。
  *
  * **周期**（#864）：main 一次性 / daily 按每日 05:00 切 / weekly 按周一 05:00 切。
  * 三者共用 `quest_progress.reset_day` 一列：存的是**本轮的起点天号**（日常 = 今天、
@@ -62,6 +64,7 @@ export class QuestService implements OnModuleInit {
   constructor(
     private readonly questsRepo: QuestRepository,
     private readonly progressRepo: QuestProgressRepository,
+    private readonly chains: QuestChainRepository,
     private readonly roles: RolesService,
     private readonly npcsRepo: NpcRepository,
     private readonly mapNpcsRepo: MapNpcRepository,
@@ -74,17 +77,66 @@ export class QuestService implements OnModuleInit {
     this.events.on("monster:killed", (event) => this.onMonsterKilled(event));
   }
 
-  /** 我的任务快照（可接任务不在内：客户端按快照配置与 claimed 行自己算） */
+  /**
+   * 我的任务快照（可接任务不在内：客户端按快照配置与 claimed 行自己算）
+   *
+   * #2183 惰性补接：进游戏拉这一帧时，对每条启用链补接「当前该进行的那一环」。
+   * 放在读接口里是因为任务数据由配置快照导入、建号那一刻 quests 表可能是空的 ——
+   * 写死在 create 流程里会在空表时接了个寂寞，之后导入快照也补不上。
+   * 补接幂等：本环已有进度行 / 等级不够 / 链走完都直接跳过，重复拉快照不会重复写。
+   */
   mine(accountId: string): MyQuestsDto {
+    this.ensureChainProgress(accountId);
     return { quests: this.statesOf(accountId) };
   }
 
   /**
-   * 接取（等级 / 前置 / 周期闸门 / **站到发布 NPC 旁边**都在服务端复核）
+   * 给每条启用链补接当前环（#2183）
    *
-   * 客户端的判断只是提前灰按钮：任意 `questId` 直接打过来，服务端会按下面的顺序拒：
-   * 1. 任务不存在（50031）→ 2. 等级不够（20016）→ 3. 不在 NPC 旁边（20032，#863）；
-   * 4. 周期闸门（见下）→ 5. 主线链前置没完成（20015）。
+   * 链的语义是「一个连着一个」，所以服务端保证：任何时刻每条链上最多一个 accepted/ready
+   * 行，前一环 claimed 后下一环自动接上。补接只认链顺序，不越过未完成的环。
+   *
+   * 等级不够不接（不绕过 min_level 门槛），留待升级后的下一次 mine 补上；日常 / 周常
+   * 的周期闸门（reset_day）不在链里，仍走 accept 的原有分支。
+   */
+  private ensureChainProgress(accountId: string): void {
+    const role = this.roles.online(accountId);
+    if (!role) return;
+    const isClaimed = (questId: string): boolean => {
+      const row = this.progressRepo.findByKey(role.id, questId);
+      return !!row && row.status === "claimed";
+    };
+    for (const chain of this.chains.enabledChains()) {
+      const currentId = this.chains.currentNodeOf(chain.id, role.id, isClaimed);
+      if (!currentId) continue;
+      const quest = this.questsRepo.findByKey(currentId);
+      if (!quest) continue; // 链节点指向已下架任务：跳过，不阻塞后续
+      const existing = this.progressRepo.findByKey(role.id, currentId);
+      if (existing) continue; // 已 accepted/ready（isClaimed 为 false 的行），不重复接
+      if (role.level < quest.min_level) continue; // 等级不够：留待升级后补
+      const now = Date.now();
+      this.progressRepo.insert({
+        role_id: role.id,
+        quest_id: currentId,
+        status: "accepted",
+        progress: 0,
+        claimed_at: null,
+        reset_day: this.periodDayOf(quest, now),
+        created_at: now,
+        updated_at: now,
+      });
+      this.emitProgress(accountId, currentId, "accepted", 0, quest.objective_count);
+    }
+  }
+
+  /**
+   * 接取（#2183 起不再要求站 NPC 旁边）
+   *
+   * 任务链改成「进游戏自动接当前环、交完自动接下一环」（见 ensureChainProgress / submit），
+   * 玩家侧不再需要走到发布 NPC 面前点接取 —— 距离闸从 accept 移除（npc-talk 仍保留，
+   * 因为那是对话玩法本身）。这里保留的是与「站在哪」无关的权威校验：
+   * 1. 任务不存在（50031）→ 2. 等级不够（20016）；
+   * 3. 周期闸门（见下）→ 4. 主线链前置没完成（20015）。
    *
    * **周期闸门**（#815 日常 / #864 周常）：行还在就不再是「可接」，要看它属于哪一轮 ——
    * - 本轮的行已领奖 → `already_done`（这一轮到此为止，下一轮自然可再接）；
@@ -100,8 +152,6 @@ export class QuestService implements OnModuleInit {
     if (role.level < quest.min_level) {
       throw BizException.conflict(BizCode.QUEST_LEVEL_LOW, `等级达到 ${quest.min_level} 级才能接取「${quest.label}」`);
     }
-    // #863：接取也要人在 NPC 旁边（以前任意 id 直接接，跑图任务等于白送）
-    this.requireNearNpc(role.id, quest.npc_id, quest.label);
     const periodDay = this.periodDayOf(quest);
     const existing = this.progressRepo.findByKey(role.id, questId);
     if (existing) {
@@ -159,7 +209,7 @@ export class QuestService implements OnModuleInit {
   }
 
   /**
-   * 交付（可交付 = kill/talk 已到 ready；collect 直接查背包）
+   * 交付（可交付 = kill 已到 ready；collect 直接查背包；talk 目标 #2183 起删除）
    *
    * **过期不可交付**（#865）：日常 / 周常的行如果属于更早的一轮（`reset_day` 落后），
    * 一律 `quest_expired`（20033）—— 以前这种行会照常发奖，「昨天接了没交，今天补交」
@@ -198,6 +248,10 @@ export class QuestService implements OnModuleInit {
     // 于是 accept 无从判断，一条日常能被刷上千次。日切靠 reset_day，跨天由 accept 覆盖重置。
     this.progressRepo.markClaimed(role.id, questId);
 
+    // #2183 一个连着一个：本环 claimed 后立刻补接链的下一环，同一次响应就带回新快照。
+    // ensureChainProgress 按启用链顺序找「第一个未 claimed 的环」，等级不够则不接（不绕门槛）。
+    this.ensureChainProgress(accountId);
+
     // 交付成功 → 广播（成就的「累计交付 N 个任务」由此记账；订阅方失败不影响本次交付）
     this.events.emit("quest:claimed", { accountId, roleId: role.id, roleName: role.name, questId, kind: quest.kind });
 
@@ -212,14 +266,13 @@ export class QuestService implements OnModuleInit {
   }
 
   /**
-   * NPC 对话（#396 的 talk 目标入口）
+   * NPC 对话（#2183 起 talk 目标已删除，这里只保留「对话文案 + 该 NPC 名下任务状态」）
    *
-   * 一次对话做三件事：推进进行中的 talk 任务（+1，到量转 ready）、
-   * 带回该 NPC 名下全部任务在当前角色上的状态（含可接但未接的 —— 客户端据此
-   * 在对话后打开任务界面）、带回管理端配置的对话文案。
+   * 以前一次对话做三件事：推进 talk 任务、带回任务状态、带回对话文案。talk 目标全删后
+   * 不再推进度（击杀链的进度由 monster:killed 事件走），只剩后两件 —— 对话是纯体验，
+   * 任务在管理端的任务链里一个连着一个自动流转，不靠「跟谁说过话」推进。
    *
-   * **先过距离门槛再推进度**（#862）：以前只凭请求里的 `npcId` 就算完成，
-   * 连点两次请求就能把「走过去找人」的跑图任务刷完。
+   * 距离闸仍保留：对话本身要求玩家走到 NPC 面前（#862 的口径没变，只是不再挂任务进度）。
    */
   npcTalk(accountId: string, npcId: string): NpcTalkResultDto {
     const npc = this.npcsRepo.findByKey(npcId);
@@ -227,16 +280,6 @@ export class QuestService implements OnModuleInit {
     const role = this.onlineRole(accountId);
     // 不存在 / 不同图 / 太远都在这道闸里（返 20032 not_near_npc）
     this.requireNearNpc(role.id, npcId, npc.label);
-
-    // 推进进行中的 talk 目标：只看 accepted 行，配置对得上才 +1
-    for (const row of this.progressRepo.listByStatus(role.id, "accepted")) {
-      const quest = this.questsRepo.findByKey(row.quest_id);
-      if (!quest || quest.objective_type !== "talk" || quest.objective_target !== npcId) continue;
-      // 过期的行不推进（#865）：日常 / 周常跨轮之后，那一行已经不是「这一轮的任务」了
-      if (this.isStale(quest, row)) continue;
-      const bumped = this.progressRepo.bumpProgress(role.id, quest.id, quest.objective_count);
-      if (bumped) this.emitProgress(accountId, quest.id, bumped.status, bumped.progress, quest.objective_count);
-    }
 
     // NPC 名下全部任务的状态（#1365：与 accept 同一口径 —— 等级够且前置已领奖才标 available，
     // 否则不下发。亮出「接取」按钮却必然被 20015 拒，等于 UI 说谎）

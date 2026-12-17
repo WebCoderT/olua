@@ -123,6 +123,7 @@ import {
   UpdateEffectDto,
 } from "../modules/game-config/dto/effect.dto";
 import { CreateQuestDto, QuestDto, QuestObjectiveDto, QuestPageDto, QuestQueryDto, QuestRewardItemDto, QuestRewardsDto, UpdateQuestDto } from "../modules/game-config/dto/quest.dto";
+import { CreateQuestChainDto, QuestChainDto, QuestChainNodeDto, ReorderQuestChainDto, SaveQuestChainDto } from "../modules/game-config/dto/quest-chain.dto";
 import { MyQuestsDto, NpcTalkDto, NpcTalkResultDto, QuestIdDto, QuestRewardResultDto, QuestStateDto, QuestSubmitResultDto } from "../modules/quest/dto/quest-state.dto";
 import { AchievementConditionDto, AchievementDto, AchievementPageDto, AchievementQueryDto, AchievementRewardItemDto, AchievementRewardsDto, CreateAchievementDto, UpdateAchievementDto } from "../modules/game-config/dto/achievement.dto";
 import { AchievementClaimResultDto, AchievementIdDto, AchievementSummaryDto, AchievementViewDto, MyAchievementsDto } from "../modules/achievement/dto/achievement.dto";
@@ -668,6 +669,12 @@ export const SWAGGER_MODELS = [
   QuestQueryDto,
   UpdateQuestDto,
   CreateQuestDto,
+  // 任务链（#2183 管理端编排）
+  QuestChainDto,
+  QuestChainNodeDto,
+  CreateQuestChainDto,
+  SaveQuestChainDto,
+  ReorderQuestChainDto,
   // 任务（#396 玩家侧）
   MyQuestsDto,
   QuestStateDto,

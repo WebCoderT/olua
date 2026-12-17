@@ -8908,11 +8908,11 @@ export type UpdateNpc = {
 
 export type QuestObjective = {
   /**
-   * 目标类型：kill 击杀怪物 / talk 与 NPC 对话 / collect 收集物品
+   * 目标类型：kill 击杀怪物 / collect 收集物品（#2183 起 talk 已删除）
    */
-  type: "kill" | "talk" | "collect";
+  type: "kill" | "collect";
   /**
-   * 目标键：kill = 怪物 key / talk = NPC id / collect = 物品 id
+   * 目标键：kill = 怪物 key / collect = 物品 id
    */
   target: string;
   /**
@@ -9011,9 +9011,9 @@ export type QuestPage = {
 
 export type UpdateQuestObjective = {
   /**
-   * 目标类型
+   * 目标类型（#2183 起 talk 已删除）
    */
-  type?: "kill" | "talk" | "collect";
+  type?: "kill" | "collect";
   /**
    * 目标键（非空）
    */
@@ -9111,6 +9111,93 @@ export type CreateQuest = {
    * 任务 id（唯一；建议主线 8000 段 / 日常 8100 段）
    */
   id: string;
+};
+
+export type QuestChainNode = {
+  /**
+   * 任务 id
+   */
+  questId: string;
+  /**
+   * 链内顺序（0 起）
+   */
+  seq: number;
+};
+
+export type QuestChain = {
+  /**
+   * 链 id
+   */
+  id: string;
+  /**
+   * 链名称
+   */
+  label: string;
+  /**
+   * 类型：main 主线 / daily 日常 / weekly 周常
+   */
+  kind: "main" | "daily" | "weekly";
+  /**
+   * 是否启用（0 = 停用：不自动接链首、不自动接下一环）
+   */
+  enabled: number;
+  /**
+   * 排序（升序）
+   */
+  sortOrder: number;
+  /**
+   * 链内任务，按 seq 升序
+   */
+  nodes: QuestChainNode[];
+};
+
+export type CreateQuestChain = {
+  /**
+   * 链名称（≤50 字）
+   */
+  label?: string;
+  /**
+   * 类型
+   */
+  kind?: "main" | "daily" | "weekly";
+  /**
+   * 是否启用（0/1）
+   */
+  enabled?: number;
+  /**
+   * 排序
+   */
+  sortOrder?: number;
+  /**
+   * 链 id（唯一，重复 → 40000）
+   */
+  id: string;
+};
+
+export type SaveQuestChain = {
+  /**
+   * 链名称（≤50 字）
+   */
+  label?: string;
+  /**
+   * 类型
+   */
+  kind?: "main" | "daily" | "weekly";
+  /**
+   * 是否启用（0/1）
+   */
+  enabled?: number;
+  /**
+   * 排序
+   */
+  sortOrder?: number;
+};
+
+export type ReorderQuestChain = {
+  /**
+   * 按链内顺序排列的任务 id（≤200，无重复，任务须存在）
+   */
+  questIds: string[];
 };
 
 export type MallCategory = {
@@ -14629,7 +14716,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "questChain" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

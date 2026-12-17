@@ -49,6 +49,7 @@ import {
   AchievementListOptions,
 } from "../../database/repositories/achievement.repository";
 import { RoleAchievementRepository } from "../../database/repositories/role-achievement.repository";
+import { QuestChainRepository } from "../../database/repositories/quest-chain.repository";
 import { QuestProgressRepository } from "../../database/repositories/quest-progress.repository";
 import { SoulRepository, SoulListOptions } from "../../database/repositories/soul.repository";
 import { TitleRepository, TitleListOptions } from "../../database/repositories/title.repository";
@@ -97,6 +98,7 @@ import {
   MonsterSkillRow,
   NpcRow,
   QuestRow,
+  QuestChainRow,
   AchievementRow,
   RankRow,
   ReturnStoneRow,
@@ -238,6 +240,12 @@ import {
 import { CreateNpcDto, NpcDto, NpcQueryDto, UpdateNpcDto } from "./dto/npc.dto";
 import { CreateQuestDto, parseRewardItems, QuestDto, QuestQueryDto, UpdateQuestDto } from "./dto/quest.dto";
 import {
+  CreateQuestChainDto,
+  QuestChainDto,
+  ReorderQuestChainDto,
+  SaveQuestChainDto,
+} from "./dto/quest-chain.dto";
+import {
   AchievementDto,
   AchievementQueryDto,
   CreateAchievementDto,
@@ -363,6 +371,7 @@ export class GameConfigService {
     private readonly monsterSkillsRepo: MonsterSkillRepository,
     private readonly questsRepo: QuestRepository,
     private readonly questProgressRepo: QuestProgressRepository,
+    private readonly questChains: QuestChainRepository,
     private readonly achievementsRepo: AchievementRepository,
     private readonly roleAchievementsRepo: RoleAchievementRepository,
     private readonly runtime: RuntimeConfigService,
@@ -3225,8 +3234,100 @@ export class GameConfigService {
     if (followers.length > 0) {
       throw new BizException(BizCode.PARAM_INVALID, `任务 ${id} 是 ${followers.map((row) => row.id).join("、")} 的主线链前置，先解除引用再删`);
     }
+    if (this.questChains.isQuestInAnyChain(id)) {
+      throw new BizException(BizCode.PARAM_INVALID, `任务 ${id} 挂在任务链上，先从链里移除再删`);
+    }
     this.questsRepo.remove(id);
     return { deleted: true };
+  }
+
+  // —— 任务链（#2183：运营编排「一个连一个」；节点顺序 + prev 回写同一事务）——
+
+  listQuestChains(): QuestChainDto[] {
+    return this.questChains.listChains().map((row) => QuestChainDto.from(row, this.questChains.nodesOf(row.id)));
+  }
+
+  createQuestChain(dto: CreateQuestChainDto): QuestChainDto {
+    if (this.questChains.findChain(dto.id)) {
+      throw new BizException(BizCode.PARAM_INVALID, `任务链 ${dto.id} 已存在`);
+    }
+    const row: QuestChainRow = {
+      id: dto.id,
+      label: dto.label ?? `任务链 ${dto.id}`,
+      kind: dto.kind ?? "main",
+      enabled: dto.enabled ?? 1,
+      sort_order: dto.sortOrder ?? this.questChains.listChains().length,
+      updated_at: Date.now(),
+    };
+    this.questChains.insertChain(row);
+    return QuestChainDto.from(this.questChains.findChain(row.id)!, []);
+  }
+
+  updateQuestChain(id: string, dto: SaveQuestChainDto): QuestChainDto {
+    const existing = this.requireQuestChain(id);
+    const row: QuestChainRow = {
+      ...existing,
+      label: dto.label ?? existing.label,
+      kind: dto.kind ?? existing.kind,
+      enabled: dto.enabled ?? existing.enabled,
+      sort_order: dto.sortOrder ?? existing.sort_order,
+      updated_at: Date.now(),
+    };
+    this.questChains.updateChain(row);
+    return QuestChainDto.from(this.requireQuestChain(id), this.questChains.nodesOf(id));
+  }
+
+  /**
+   * 整链重排：数组 = 完整顺序。校验任务存在、无重复、无跨链占用，再落库 + 回写 prev。
+   *
+   * 一条任务不能同时挂两条链 —— 否则两条链都会试图接它，「当前环」判据会互相打架。
+   */
+  reorderQuestChain(id: string, dto: ReorderQuestChainDto): QuestChainDto {
+    this.requireQuestChain(id);
+    const ids = dto.questIds;
+    if (new Set(ids).size !== ids.length) {
+      throw new BizException(BizCode.PARAM_INVALID, "链内任务 id 不能重复");
+    }
+    for (const questId of ids) {
+      if (!this.questsRepo.findByKey(questId)) {
+        throw new BizException(BizCode.PARAM_INVALID, `任务 ${questId} 不存在`);
+      }
+      const owner = this.dbChainOwning(questId);
+      if (owner && owner !== id) {
+        throw new BizException(BizCode.PARAM_INVALID, `任务 ${questId} 已挂在链 ${owner} 上，先从那条链移除`);
+      }
+    }
+    // 被本链移出的节点要清 prev，否则它还挂着旧前置，永远接不了
+    const before = new Set(this.questChains.nodesOf(id).map((node) => node.quest_id));
+    const after = new Set(ids);
+    for (const removed of before) {
+      if (!after.has(removed)) this.questChains.clearPrevOf(removed);
+    }
+    this.questChains.reorderNodes(id, ids);
+    return QuestChainDto.from(this.requireQuestChain(id), this.questChains.nodesOf(id));
+  }
+
+  /** 删除链（有玩家进度引用时拒删，避免玩家卡在链上） */
+  deleteQuestChain(id: string): { deleted: boolean } {
+    this.requireQuestChain(id);
+    if (this.questChains.chainHasProgress(id)) {
+      throw new BizException(BizCode.PARAM_INVALID, `任务链 ${id} 上仍有玩家进度，先让玩家清进度或停用链`);
+    }
+    const nodes = this.questChains.nodesOf(id);
+    this.questChains.removeChain(id);
+    for (const node of nodes) this.questChains.clearPrevOf(node.quest_id);
+    return { deleted: true };
+  }
+
+  private requireQuestChain(id: string): QuestChainRow {
+    const row = this.questChains.findChain(id);
+    if (!row) throw new BizException(BizCode.PARAM_INVALID, `任务链 ${id} 不存在`);
+    return row;
+  }
+
+  /** 任务当前挂在哪条链（任意链，含停用） */
+  private dbChainOwning(questId: string): string | undefined {
+    return this.questChains.listChains().find((chain) => this.questChains.nodesOf(chain.id).some((node) => node.quest_id === questId))?.id;
   }
 
   // —— 成就配置（#401：允许动态增删；被玩家成就记录引用中的行拒删）——
@@ -3634,13 +3735,10 @@ export class GameConfigService {
    * - 奖励物品不存在 → 交付时才炸，玩家看着「可交付」按钮点不出结果。
    */
   private assertQuestConsistency(row: QuestRow): void {
+    // #2183：talk 目标已删除，只认 kill / collect；存量 talk 行由一次性脚本清掉。
     if (row.objective_type === "kill") {
       if (!this.monstersRepo.findByKey(String(row.objective_target))) {
         throw new BizException(BizCode.PARAM_INVALID, `任务 ${row.id} 的击杀目标 ${row.objective_target} 不是已配置的怪物`);
-      }
-    } else if (row.objective_type === "talk") {
-      if (!this.npcsRepo.findByKey(String(row.objective_target))) {
-        throw new BizException(BizCode.PARAM_INVALID, `任务 ${row.id} 的对话目标 ${row.objective_target} 不是已配置的 NPC`);
       }
     } else if (!itemExists(row.objective_target)) {
       throw new BizException(BizCode.PARAM_INVALID, `任务 ${row.id} 的收集目标 ${row.objective_target} 不是已配置的物品`);

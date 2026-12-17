@@ -1854,6 +1854,27 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       );
       CREATE INDEX IF NOT EXISTS idx_quest_progress_quest ON quest_progress(quest_id);
 
+      -- 任务链（#2183）：一条链 = 一组有序任务，玩家进游戏自动接链首、交完自动接下一环。
+      -- 链是「运营编排」，quests 是「单条任务配置」：链节点引用 quest_id，不复制任务内容。
+      -- 建链/调序时同步回写 quests.prev_quest_id = 上一节点 id，让客户端 QuestStore.eligible
+      -- 与服务端 prevClaimed 沿用同一判据（不新增第二套可接口径）。
+      CREATE TABLE IF NOT EXISTS quest_chains (
+        id          TEXT    PRIMARY KEY,
+        label       TEXT    NOT NULL DEFAULT '',
+        kind        TEXT    NOT NULL DEFAULT 'main',
+        enabled     INTEGER NOT NULL DEFAULT 1,
+        sort_order  INTEGER NOT NULL DEFAULT 0,
+        updated_at  INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS quest_chain_nodes (
+        chain_id    TEXT NOT NULL,
+        quest_id    TEXT NOT NULL,
+        seq         INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (chain_id, quest_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_quest_chain_nodes_chain ON quest_chain_nodes(chain_id, seq);
+
       -- 成就配置（#401，epic #394）：achievements 表是管理端「成就配置」的可改层，
       -- seed 来自共享快照 ACHIEVEMENTS（INSERT OR IGNORE，运营改过的行不会被重启覆盖）；
       -- 允许动态增删，被 role_achievements 引用中的行在业务层拒删

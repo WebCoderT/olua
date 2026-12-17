@@ -431,6 +431,9 @@ const REPO_EDGES = {
   // 击杀推进度（realtime 的 QuestService）与删除守卫（game-config 的 deleteQuest）是两条只读例外
   "database/repositories/quest.repository.ts": ["modules/game-config", "modules/quest"],
   "database/repositories/quest-progress.repository.ts": ["modules/quest", "modules/game-config"],
+  // 任务链（#2183）：链配置读写归 game-config（管理端建链/调序），quest 域只读链做
+  // 「自动接当前环 / 交完接下一环」；两边都不写对方的进度表。
+  "database/repositories/quest-chain.repository.ts": ["modules/game-config", "modules/quest"],
   // 角色位置快照（#862/#863）：实时进程是**唯一写者**（在场表按 1 秒节流落一份），
   // 任务域只读它判「有没有站在 NPC 旁边」。开这条边的正当性就在这里 ——
   // 存档进程要是也能写它，客户端改个包就能让自己瞬移到 NPC 面前。

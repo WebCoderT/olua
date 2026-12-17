@@ -1727,16 +1727,16 @@ export function applyNpcRows(rows: NpcRow[]): void {
  * - `kind`：main = 主线（一次性，`prevQuestId` 线性链门控）；daily = 日常（**每日 05:00 后可重接**）；
  *   weekly = 周常（**周一 05:00 后可重接**）。轮次判定全在服务端（`reset_day`），客户端只按返回的状态显示；
  * - `npcId`：发布 NPC（客户端头顶 `!` 标记与对话入口的依据）；
- * - `objective`：**单目标**（v1 边界）——kill = 击杀怪物 key、talk = 与 NPC key 对话、
- *   collect = 交付时背包持有物品 id ×count（会扣走）；
+ * - `objective`：**单目标**（v1 边界）——kill = 击杀怪物 key、
+ *   collect = 交付时背包持有物品 id ×count（会扣走）；talk 目标 #2183 起删除；
  * - `rewards.items`：奖励物品（goodId 必须存在于物品总表）。
  *
  * 新增 / 改任务走管理端「任务配置」页；要让别人也有这些行，
  * 改完库在管理端「系统信息」页导出配置快照、对方同页导入（#1520 起仓库里不存快照）。
  */
 export interface QuestObjective {
-  /** kill = 击杀怪物（target = monster key）/ talk = 与 NPC 对话（target = npc id）/ collect = 收集物品（target = 物品 id） */
-  type: "kill" | "talk" | "collect";
+  /** kill = 击杀怪物（target = monster key）/ collect = 收集物品（target = 物品 id）；talk #2183 起删除 */
+  type: "kill" | "collect";
   target: string;
   count: number;
 }
@@ -1773,7 +1773,8 @@ export const questData: QuestData[] = [];
 /** 任务行（服务端快照）→ 客户端任务配置（奖励物品只认 goodId / count） */
 function questRowToConfig(row: QuestRow): QuestData {
   const objective = row.objective ?? { type: "kill", target: "", count: 1 };
-  const type = objective.type === "talk" || objective.type === "collect" ? objective.type : "kill";
+  // #2183 talk 目标已删除：只认 kill / collect，其余（含历史 talk 快照）一律归 kill
+  const type = objective.type === "collect" ? "collect" : "kill";
   return {
     id: row.id,
     // 认不出的 kind 一律按主线处理：宁可少一个「日常」分类，也不要让任务在面板里消失
@@ -1844,10 +1845,9 @@ export function allQuests(): QuestData[] {
   return Array.from(quests.values());
 }
 
-/** 目标的中文名（客户端只显示三种；配置里出现未知类型时原样显示） */
+/** 目标的中文名（talk #2183 起删除；配置里出现未知类型时原样显示） */
 export const QUEST_OBJECTIVE_LABELS: Record<string, string> = {
   kill: "击杀怪物",
-  talk: "与 NPC 对话",
   collect: "收集物品",
 };
 
