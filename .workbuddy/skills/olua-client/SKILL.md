@@ -9,26 +9,23 @@ agent_created: true
 Cocos 工程在 **`client/`**（用它打开这个目录；资源在 `client/assets/`），没有 npm 脚本；用 Cocos Creator 3.8.7 打开 `client/` 运行。
 `server/`（NestJS）与 `admin/`（React）是另外两个**平级**子工程；仓库根只放总 README / FAQ、跨端 `tools/` 与官网等。
 
-## 零、最高优先级硬规则（用户硬口径，#2142 复核）
+## 零、最高优先级硬规则（用户强制口径，#2293 起零豁免）
 
 > **TS 文件只允许编写逻辑和数据等，不允许参与 UI 样式更改绘制。**（用户原话）
->
-> 这是凌驾于本技能其它所有条款之上的第一规则。`client/assets/**/*.ts` 里**不得**出现任何改变 UI 定义/外观的代码：
-> `new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)` / `setContentSize` / `setPosition` / `setScale` / `setAnchor` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =` / `fillColor` / `Graphics.roundRect|rect|circle|arc` / 非 prefab 模板的 `instantiate`。
-> 一切常驻 UI 必须是场景 / prefab 里的**静态节点**。**静态文案也必须在 prefab / scene 里烘死**：标题、页签、固定按钮、提示行、空态、状态字、图例、固定键值一律不作为运行时 `getText()` / `label.string` 写入。`texts.ts` 只放随数据变化的模板与一次性提示；`configs/` 只放玩法数据 / key / 动态模板，不放静态界面文字或几何真相。TS 只做四件事：**写动态文本**（带数据插值的 `label.string` / `ToneButton.setText`）、切状态（`node.active` / `setSelected` 这类数据接口）、播动画/换帧、绑事件。调用组件接口传业务数据，不传几何/颜色。
->
-> 这条规则覆盖**所有场景**：`Game` / `Login` / `RoleSelector` / `Loading` 一视同仁，不再有「过渡场景可以代码拼」的例外（#2142 起 Loading 也静态化）。场景级 UI 直接建进 `*.scene`（打开即所见即所得）；可复用件拆 `ui/prefabs/lib/*`，用 `@property({type: Node})` 引用需操作数据的节点，实例内部组件按节点 `getComponent` 现取。
-> 随数据连续变化的绘制（进度弧 / 血条 / 齿轮）走带绘制的组件载体（LIB_DRAWERS 白名单），TS 只调数据接口（如 `setRatio`），**不许**在 TS 里 clear + 重画 Graphics。
-> 白名单与守点见下文「五之十 A / 五之十 C / 五之十一」与 `node tools/audit-ui-prefab-only.cjs`。
->
-> **要在已有列表/表格里加同款行**（属性行、列表项）：必须在 prefab 里把行节点做成静态节点，
-> 名字 = 数据键（如 `critDamage`），TS 只 `getChildByName(key)` 读节点填文字。
-> 绝不在 TS 里 `instantiate` 模板行补 UI —— 编辑器里看不到、用户改不了样式。
-> 现有行是**嵌套 prefab 实例**时，克隆脚本要过四道坑（闭包跳过反向引用、`__id__` 递增重映射、
-> 嵌套实例登记 `nestedPrefabInstanceRoots`、文案 override 逐份改），完整手册见
-> `cocos-render` 技能的 `references/prefab-nested-instance-edit.md`。
->
-> **弹窗壳同样适用**：标准弹窗走 `createStaticDialogHost()` + `mountShellBody()`，标题 / 尺寸烘在本体 prefab 内嵌的 `DialogFrame` override 里。`openFrame()` / `createDialog(name, title, ..., size)` / `bindNestedShell()` 仍把标题与尺寸当参数写入，是待迁移的旧路径；样板是 #静态文字烘进 prefab 后的 `MailDialog`（提交 `aee3233f`）。
+> **整个客户端，不允许有任何豁免。**（用户强制补充，2026-12-19）
+
+这是凌驾于本技能其它所有条款之上的第一规则，且**没有任何白名单 / 例外 / 动态判据**：
+
+- 范围：整个客户端的 TS 文件 —— `client/assets/**/*.ts`、`client/configs/**/*.ts`、`client/types/**/*.ts`、`client/tools/**/*.ts` 一视同仁；不因「调试层 / EditBox / 运行时实体容器 / 数据驱动 / 生成器快照 / 历史遗留 / 低收益」而豁免。**要新增例外必须由用户明确书面同意并先改本段，否则一律按违规处理。**
+- 禁止：`new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask|UITransform)` / `setContentSize` / `setPosition` / `setScale` / `setAnchorPoint` / `setSiblingIndex` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =` / `.layer =` / `fillColor` / `strokeColor` / `lineWidth` / `Graphics.roundRect|rect|circle|arc|fill|clear` / `spriteFrame` / `sizeMode` / `horizontalAlign` / `verticalAlign` / `enableWrapText` / `overflow` / `cellSize` / `spacing` / `padding` / 运行时 `new Size|Vec2|Vec3|Color` 用于 UI 几何或配色 / 非 prefab 模板的 `instantiate`。
+- `configs/` **同样不豁免**：静态 UI 几何 / 字号 / 颜色 / 对齐 / 文案不得留在 TS 配置里；生成器若需要快照，必须明确标为「生成期只读镜像」且不得成为运行时真相。`skillListDialogLayout.points/list/row` 这类字段属于违规残留（#2293）。
+- 一切常驻 UI 必须是场景 / prefab 里的**静态节点**。**静态文案也必须在 prefab / scene 里烘死**：标题、页签、固定按钮、提示行、空态、状态字、图例、固定键值一律不作为运行时 `getText()` / `label.string` 写入。`texts.ts` 只放随数据变化的模板与一次性提示。
+- TS 只做四件事：**写动态文本**（带数据插值的 `label.string` / `ToneButton.setText`）、切状态（`node.active` / `setSelected` 这类纯数据接口）、播动画/换帧、绑事件。调用组件接口传业务数据，不传几何/颜色/字号。
+- 随数据连续变化的绘制（进度弧 / 血条 / 齿轮）必须由 prefab 上的组件载体按 `@property` 绘制，TS 只调数据接口（如 `setRatio`）；**不许**在 TS 里 `clear` + 重画 Graphics，也不许 `setContentSize` 改填充宽度。
+- 场景级 UI 直接建进 `*.scene`；可复用件拆 `ui/prefabs/lib/*`，用 `@property({type: Node})` 引用需操作数据的节点，实例内部组件按节点 `getComponent` 现取。
+- **弹窗壳同样适用**：`openFrame()` / `createDialog(name, title, ..., size)` / `bindNestedShell()` 把标题与尺寸当参数写入，属于待清零的违规路径；尺寸必须烘进本体 prefab 的 `DialogFrame` override。
+- **要在已有列表/表格里加同款行**：必须在 prefab 里把行节点做成静态节点，名字 = 数据键（如 `critDamage`），TS 只 `getChildByName(key)` 读节点填文字。绝不在 TS 里 `instantiate` 模板行补 UI。
+- 现有行是**嵌套 prefab 实例**时，克隆脚本要过四道坑（闭包跳过反向引用、`__id__` 递增重映射、嵌套实例登记 `nestedPrefabInstanceRoots`、文案 override 逐份改），完整手册见 `cocos-render` 技能的 `references/prefab-nested-instance-edit.md`。
 
 ## 一、三条必须记住的边界
 
@@ -474,13 +471,13 @@ close() {
 - **绝对禁令**：`client/assets/**/*.ts` 里不出现任何改变 UI 定义的代码 —— `setContentSize` / `setPosition` / `setScale` / `setAnchor` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =`（状态压暗也算）/ `fillColor` / `Graphics.roundRect|rect|circle` / `new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask)` / `instantiate` 非 prefab 模板的 UI 节点。改样式一律改 prefab 或生成器。
 - **TS 只做四件事**：写**动态**文本（带数据插值的 `label.string` / `setText`）、切状态（`node.active` / 组件的 `setSelected`、`setInteractable` 这类数据接口）、播动画/换帧、绑事件（`onTap` / `bindPointerAction`）。调用组件接口时传的是**业务数据**，不是几何/颜色。
 - 固定存在的 `getText("label_*")` / `texts.xxx` 写入同样违规：它不是「数据」，是 prefab 应该烘死的界面文字。判据见「五之十 C」。
-- **白名单仅限 prefab 绘制组件画自己**：`LIB_DRAWERS`（`Card` / `WardrobeCard` / `ToneButton` / `RatioBar` / `VectorPlate` / `DialogFrame` 等）在 `repaint()` 里按 prefab 序列化的 `@property` 绘制自身，不算「TS 改 UI」；但**不许在 `repaint()` 里写死颜色/字号常量**，所有值必须来自 prefab 的 `@property`。新增这类组件要先登记白名单并说明为什么不能烘成静态节点。
+- **白名单作废**：`LIB_DRAWERS` / `repaint()` 里按 `@property` 画自己同样属于「TS 改 UI」，按 #2293 用户强制口径零豁免。圆角底板、描边、圆点、图标、进度填充等必须烘成 prefab 静态件（或由 prefab 静态图片 + 数据着色实现），组件不持有 Graphics 绘制指令。历史白名单段落全部作废，不得再引用。
 - **素材适配也烘进 prefab**：帧图与原图尺寸不一致时用 `Sprite._sizeMode = SCALE_TO_FIT(3)`（或 prefab 内固定 scale），**不许**在动画回调里 `node.setScale(...)`。本机已踩过：战魂立绘曾靠 TS 等比缩放，现在改为 `addSpriteSlot({ sizeMode: 3 })`。
 - **状态样式靠 prefab 多套节点 + active 切换**，不是靠 TS 改 Label.color / UIOpacity。选中 / 已获得 / 未获得三态各烘一份，运行时只切 `active`。
 - **跨 prefab 拿组件**：宿主 `@property({type: Node}) xxxNode` + getter `get xxx() { return xxxNode.getComponent(Xxx) }`；`@property({type: 组件类})` 指不到实例内部组件。
 - **进度条**：做一枚 `lib/RatioBar.prefab`（烘 Graphics + 组件），外部实例只 override 几何/颜色，代码只调 `setRatio`。不要运行时 `setContentSize` 收窄填充条。
 - **生成器是唯一来源**：`gen-role-info-prefab.cjs` / `gen-growth-dialog-prefabs.cjs` 等重生成会换嵌套实例 fileId（大 diff 是既有现象，不是回归）；手写 prefab 的（如 `RoleInfoBar.prefab`）用 lib 实例追加，结构由单测锁定。
-- **守点**：`node tools/audit-ui-prefab-only.cjs`。`client/tools/lib/ui-prefab-baseline.json` 记存量手拼计数（ratchet，只降不升），新文件零容忍；`LIB_DRAWERS` 白名单只给「prefab 上的绘制组件画自己」（FillRect / RatioBar / ToneButton 等）。清干净一个文件后跑 `--write`。
+- **守点**：`audit-ui-prefab-only.cjs` 的 ratchet 只作历史回潮信号，**不构成合规证据**。按 #2293 口径，全量扫描所有客户端 TS 的样式 API 命中，目标为零；任何白名单文件、ratchet 基线、动态判据都不再是豁免理由。
 
 ## 五之十 B、prefab「打开即所见即所得」：固定内容必须烘进去（#2179）
 
@@ -524,7 +521,7 @@ close() {
 | 静态文字 | 界面上固定存在、不随服务端数据或玩家操作变化：窗口标题、页签名与顺序、按钮文字、提示行、空态文案、状态字（领取 / 已领取 / 未达成）、图例、固定键值（是 / 否 / 无） | prefab / scene 的 `TextLabel` / `ToneButton` / `TabItem` 序列化值 | **零写入**；改样式只改 prefab |
 | 动态文字 | 带 `{变量}` 插值、或一次性由操作结果产生：未读 N、页码、结果飘字、删除 / 退出确认正文、服务端 message 兜底 | `configs/texts.ts` 的 key + 模板 | 允许 `getText(key, params)` → `label.string` / `createTip` |
 | 固定枚举 / 多态 | 档位、页签、已领 / 未领、选中 / 未选中 | prefab 里**各烘一套节点** | 只切 `active` / 调 `setActive`，不改 `Label.color` / `fontSize` / `opacity` |
-| 静态几何 / 颜色 | 窗口尺寸、栏位坐标、间距、字号、配色 | prefab / scene 的 `UITransform` / 组件 `@property` | 零 `setContentSize` / `setPosition` / `color=`（动态数据与受控绘制按五之十 A 白名单） |
+| 静态几何 / 颜色 | 窗口尺寸、栏位坐标、间距、字号、配色 | prefab / scene 的 `UITransform` / 组件 `@property` | 零 `setContentSize` / `setPosition` / `color=` 等全部样式 API；**无任何白名单或动态判据豁免** |
 
 **关键反例**：把静态中文从 `configs/mail.ts` 挪到 `configs/texts.ts` 仍然是错的——运行时照样覆盖 prefab，编辑器改了不生效，等于两套真相。邮件窗的最终形态是 `MailDialog.prefab` 烘死全部固定文字与 4 行两态行池，`MailDialog.ts` 只写数据（提交 `aee3233f`）。
 
@@ -544,7 +541,7 @@ close() {
 
 1. 打开 prefab / scene 看：标题、页签、按钮、状态字、空态是否都看得见；容器是否只有空槽。
 2. `grep -R 'getText("label_\\|openFrame\\|createDialog(' client/assets/ui` 找运行时写静态文案 / 壳尺寸。
-3. `grep -R 'setContentSize\\|setPosition\\|\\.color =\\|\\.fontSize =\\|\\.opacity =' client/assets/ui` 只作候选，逐项按五之十 A 白名单判定；`audit-ui-prefab-only.cjs` PASS 只表示 ratchet 没回潮，**不等于**符合本节口径（109 个动态内容豁免里仍有固定文案）。
+3. 全量扫描 `client/**/*.ts`（含 assets/configs/types/tools）的样式 API；命中即违规，逐项清零。**不再按白名单判定，也不再有动态内容豁免。**`audit-ui-prefab-only.cjs` PASS 仅表示 ratchet 没回潮，不等于合规。
 4. 单测只守逻辑，不读 prefab JSON 断言节点 / 坐标 / 文案；本节靠编辑器可视验收 + 文档清单推进。
 
 ## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586 / #1593 / #1599 / #1603）
@@ -714,8 +711,8 @@ close() {
   `client/tools/migrate-text-instances.cjs`（逐字段比对，值不一致就不落盘）。
   配套的 `@property` 一律写 `xxxNode: Node` + `get xxx(): Label` —— 嵌套实例里的组件**引用不到**，
   能存的只有节点。守点 `tools/audit-text-label.cjs`：裸 `cc.Label`、实例缺 `_string` / `_fontSize`
-  override、本体 `_font` 不指向 global.ttf 全红；唯一豁免是 `DialogFrame` 的 `Title` / `Eyebrow`
-  （`DialogFrame.prefab` 自己的 `Title` / `Eyebrow` 还是裸 `cc.Label`：它的标题由运行时 `createDialog` 写）。
+  override、本体 `_font` 不指向 global.ttf 全红。`DialogFrame` 的 `Title` / `Eyebrow` 由运行时 `createDialog` 写，
+  属于零豁免口径下的待清零违规，不再作为守点豁免；标题必须烘进本体 prefab 的 override。
   单测读文字一律走 `lib/prefab-text-assert.cjs` 的 `flattenText()`（做运行时那件事：把实例展开成
   实体节点 + Label，读的就是盘上 override），**别在单测里手写过滤规则**。
 - 按钮一律用 `ToneButton` 组件 + `button.onTap(handler, target)`：`onTap` 里显式
@@ -879,13 +876,10 @@ close() {
 
 三条与弹窗不同的地方：
 
-- **没有 `editor_preview`、也没有 DialogFrame**：这些件本来就是完整的一小块，根就是全部；
-  例外是 `RouteLine` —— 它只有「节点 + Graphics」，路线点线每帧现算，**静态部分没有可烘的东西**，
-  prefab 只承载节点/图层（别把点线画进 prefab，进不去）。
-- **矢量图标 / 进度填充**这类没有组件载体的仍留**空槽位 + 组件 `onLoad` 现画**（挂机按钮的刀剑图标），
-  `executeInEditMode` 让编辑器里也看得见；能换成 `GlassPanel` / `FillCircle` / `RoundRect` 的一律换。
+- **没有 `editor_preview`、也没有 DialogFrame**：这些件本来就是完整的一小块，根就是全部；路线点线这类每帧变化的数据绘制也必须由 prefab 上的组件载体按 `@property` 绘制，TS 只喂点线数据，不在 TS 里 clear + 画 Graphics。
+- **矢量图标 / 进度填充**一律烘成 prefab 静态件或 prefab 静态图片 + 数据着色，不留「空槽位 + 组件 onLoad 现画」；`executeInEditMode` 现画也不构成豁免。
 - **控制器是门面（`extends Node` 的 `AutoFightButton`）或静态单例（`AutoBattleTips` / `RouteIndicator`）**：
-  `setPrefab` 由 `Game.start` 注入（`Game.scene` 绑 uuid），缺注入 / 缺件 `console.warn` 后走旧工厂，
+  `setPrefab` 由 `Game.start` 注入（`Game.scene` 绑 uuid），缺注入 / 缺件直接 fail-fast，不再走旧工厂兜底，
   点击仍由门面接（`blockClickThrough` 两条路都要登记）。
 
 守点 `client/tools/test-hud-auto-battle-prefabs.cjs`：结构七件套 + 契约节点 + @property 全绑 +
