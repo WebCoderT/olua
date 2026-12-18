@@ -11,7 +11,7 @@ import LayerManager from "./LayerManager";
  * 起点取角色当前世界坐标，之后依次是 A* 的剩余路点，终点是实时目标点（追怪时目标在移动，故终点现取）；
  * 路线数据来自 AutoBattle.getRoutePoints（无路径时为空数组，例如已进入范围内原地出手）
  * 绘制载体是挂在地图节点下的一个 Graphics（`ui/prefabs/hud/RouteLine.prefab`，#1632 批 1；
- * 缺失时退回 `GameUiHelper.createRouteLineLayer`）：点线每帧现算，prefab 只承载节点与图层，
+ * #2270 起缺 prefab 直接 fail-fast，不再走旧节点工厂）：点线每帧现算，prefab 只承载节点与图层，
  * 静态部分没有可烘的东西 —— 别指望把路线画进 prefab。
  * 世界坐标经地图节点的 UITransform 换算到地图本地坐标后作画，因此与地图几何严格对齐；
  * 地图层的渲染顺序在怪物层/特效层之前，所以线贴地显示、不会盖住角色与怪物，换图后旧节点随旧地图销毁、下一帧自动重建
@@ -28,7 +28,7 @@ export default class RouteIndicator {
   /** 绘制层当前是否为空（为空时不必重复 clear） */
   private static empty = true;
 
-  /** 由 Game 场景在 start 时注入（缺注入时退回旧的节点工厂） */
+  /** 由 Game 场景在 start 时注入（缺注入时 fail-fast，见 ensureGraphics） */
   static setPrefab(prefab: Prefab | null) {
     this.prefab = prefab;
   }
@@ -74,21 +74,22 @@ export default class RouteIndicator {
   private static ensureGraphics(map: Node): Graphics {
     const existed = this.graphics;
     if (existed && isValid(existed.node) && existed.node.parent === map) return existed;
-    const graphics = this.prefab ? this.mountPrefab(map) : GameUiHelper.createRouteLineLayer(map);
+    const graphics = this.mountPrefab(map);
     this.graphics = graphics;
     this.empty = true;
     return graphics;
   }
 
   /**
-   * 从 prefab 起绘制层：节点名与图层跟旧工厂一致（换图时按 `route_line` 找得到、
-   * 且地图节点的图层对齐后才可见），Graphics 由 prefab 序列化，缺了才补一个
+   * 从 prefab 起绘制层：节点名 `route_line` 与图层对齐（换图时找得到、地图节点图层对齐后才可见），
+   * Graphics 由 prefab 序列化，缺了才补一个；prefab 未注入直接 fail-fast（不再走旧节点工厂）
    */
   private static mountPrefab(map: Node): Graphics {
-    const node = instantiate(this.prefab!) as Node;
+    if (!this.prefab) throw new Error("[route-indicator] RouteLine.prefab 未注入（Game.scene routeLinePrefab 未绑定），缺件 fail-fast");
+    const node = instantiate(this.prefab) as Node;
     node.name = "route_line";
     map.addChild(node);
-    // 地图节点挂在 MAP 层，动态新增的子节点要对齐图层才可见（与旧工厂同一句）
+    // 地图节点挂在 MAP 层，动态新增的子节点要对齐图层才可见
     LayerManager.setNodeToLayer(node, map.layer);
     return node.getComponent(Graphics) ?? node.addComponent(Graphics);
   }
