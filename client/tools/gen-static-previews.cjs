@@ -251,21 +251,8 @@ const SPECS = [
       texts: [{ key: "label", text: "特权", size: 11, color: C.gold }],
     }),
   },
-  {
-    prefab: "ui/prefabs/dialogs/MallDialog.prefab",
-    container: "mall_tabs",
-    sample: "mall_static_tabs",
-    build: (b, parent) => rows(b, parent, {
-      name: "mall_static_tabs", w: 540, h: 40, rowH: 40, columns: 5,
-      samples: [
-        [{ key: "label", text: "热卖", size: 13, color: C.gold }],
-        [{ key: "label", text: "装备", size: 13 }],
-        [{ key: "label", text: "消耗", size: 13 }],
-        [{ key: "label", text: "礼包", size: 13 }],
-        [{ key: "label", text: "兑换", size: 13 }],
-      ],
-    }),
-  },
+  // #2220：商城页签 / 卡片的静态样例改由 gen-mall-row-prefabs.cjs 烘成
+  // MallTab / MallCard 的嵌套实例，本生成器不再往 MallDialog 追加内联样例。
   {
     prefab: "ui/prefabs/dialogs/PartyDialog.prefab",
     container: "party_summary",
@@ -422,18 +409,6 @@ const SPECS = [
         });
       });
     },
-  },
-  {
-    prefab: "ui/prefabs/dialogs/MallDialog.prefab",
-    container: "mall_list",
-    sample: "mall_static_grid",
-    build: (b, parent) => rows(b, parent, {
-      name: "mall_static_grid", w: 548, h: 270, rowH: 126, columns: 4, y: -20,
-      samples: Array.from({ length: 8 }, (_, i) => [
-        { key: "name", text: i === 0 ? "玄铁剑" : "商城物品", y: 18, size: 12 },
-        { key: "price", text: i === 0 ? "100 元宝" : "—", y: -18, size: 11, color: C.gold },
-      ]),
-    }),
   },
   {
     prefab: "ui/prefabs/dialogs/NobleDialog.prefab",

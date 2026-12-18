@@ -11,8 +11,8 @@ const { ccclass, property } = _decorator;
  * `ui/prefabs/dialogs/MallDialog.prefab`，组件引用走本组件的 @property；
  * 本契约是**单测断言 prefab 结构的单一真相**。弹窗布局已内联进 MallDialog（#1873）。
  *
- * ⚠️ 分类页签与商品卡片**不在** prefab 里（分类数由运营配、卡片每页整批重建），
- * 所以这里只有两个容器键（`tabsRoot` / `list`），没有具体页签或卡片节点。
+ * 分类页签与商品卡片由运营配置 / 分页数据驱动，数量不定，所以本体只持有两枚 prefab 引用
+ * （`MallTab` / `MallCard`）与容器节点；页签 / 卡片的骨架全在各自 prefab 里，运行时只实例化。
  */
 export const mallDialogPrefab = {
   name: "MallDialog",
@@ -20,6 +20,7 @@ export const mallDialogPrefab = {
     bindGold: "mall_bind_gold",
     tabsRoot: "mall_tabs",
     list: "mall_list",
+    cardGrid: "mall_card_grid",
     emptyTip: "mall_empty_tip",
     firstPageButton: "mall_first_page_button",
     prevPageButton: "mall_prev_page_button",
@@ -39,15 +40,15 @@ export const mallDialogPrefab = {
  * 承载壳内的固定件：绑定元宝胶囊（金点 + 数字）、分类页签容器、卡片区容器、空态提示、
  * 分页五件（首 / 上 / 页码 / 下 / 末）。
  *
- * ## 为什么页签与卡片只有容器
+ * ## 页签 / 卡片的数量与外观分开
  *
- * · 分类个数由运营在管理端增删（`getMallCategories()` 随快照下发）—— 页签数量不定，
- *   烘不进 prefab，`MallDialog.buildTabs` 仍运行时建到 `tabsRoot` 下；
- * · 商品卡片按页整批销毁重建（分页的意义，任何时刻只有一页的节点），同样运行时建到 `list` 下。
+ * · 分类个数由运营在管理端增删（`getMallCategories()` 随快照下发）、卡片按页显示若干张 ——
+ *   数量不定，所以本体只持有 `MallTab` / `MallCard` 两枚 prefab 引用；
+ * · 页签与卡片长什么样全在各自 prefab 里，运行时只实例化、填动态文本、切 active。
  *
- * 容器进 prefab 的作用是**固定层级与 z 序**：页签挂在 `mall_tabs`（在余额胶囊之后、
- * 卡片区之前），卡片与分页五件挂在 `mall_list`。旧代码是 `dialog.addChild` / `area.addChild`，
- * 这里换成同名容器，父子关系与相对坐标都不用换算。
+ * 容器进 prefab 固定层级与 z 序：页签挂在 `mall_tabs`（余额胶囊之后、卡片区之前），
+ * 卡片挂在 `mall_list` 下的 `mall_card_grid`（Layout 自动排布，TS 不写坐标），
+ * 分页五件仍是 `mall_list` 的直属子节点。
  */
 @ccclass("MallBody")
 export default class MallBody extends Component {
@@ -68,12 +69,21 @@ export default class MallBody extends Component {
     return this.bindGoldNode?.getComponent(Label) ?? null;
   }
 
-  /** 分类页签容器（页签运行时建到这里；位置取 MallDialog.ts 的 layout.tabs.position（#1873 内联）） */
+  /** 分类页签容器（横向 Layout 自动排布，TS 不写坐标） */
   @property({ type: Node })
   public tabsRoot: Node | null = null;
-  /** 卡片区（卡片与分页五件都挂在它下面；坐标以它为原点） */
+  /** 卡片区（分页五件挂在它下面；坐标以它为原点） */
   @property({ type: Node })
   public list: Node | null = null;
+  /** 卡片网格容器（Grid Layout 自动排布，实例化的 MallCard 挂到这里） */
+  @property({ type: Node })
+  public cardGridNode: Node | null = null;
+  /** 商品卡 prefab（一张卡的骨架两态全烘在 prefab） */
+  @property({ type: Prefab })
+  public cardPrefab: Prefab | null = null;
+  /** 分类页签 prefab（两态底板 / 两档字色全烘在 prefab） */
+  @property({ type: Prefab })
+  public tabPrefab: Prefab | null = null;
   /** 空态提示（当前分类没有上架商品 / 还没建分类时显示） */
   @property({ type: Node })
   public emptyTipNode: Node | null = null;
@@ -122,12 +132,15 @@ export default class MallBody extends Component {
     // `getComponentsInChildren` 的遍历，字体得单独补一次，否则它一亮起来就是系统字体
   }
 
-  /** @property 引用是否齐全（缺一个就退回旧路径） */
+  /** @property 引用是否齐全（缺一个就 fail-fast，不退回手拼） */
   public isComplete(): boolean {
     return [
       this.bindGold,
       this.tabsRoot,
       this.list,
+      this.cardGridNode,
+      this.cardPrefab,
+      this.tabPrefab,
       this.emptyTip,
       this.firstPageButton,
       this.prevPageButton,

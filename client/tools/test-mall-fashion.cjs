@@ -120,11 +120,14 @@ try {
   check(/function sortFashionGoodsByPrice/.test(mallDialog) && /getMallPrice\(a, 0\) - getMallPrice\(b, 0\)/.test(mallDialog), "商城卡片按实际展示价升序");
   check(/this\.goods = sortFashionGoodsByPrice\(/.test(mallDialog), "商城取完上架清单后重排时装段");
 
-  // ── 6. 列表池化：商城卡片切页签 / 翻页不重建节点 ──
+  // ── 6. 卡片 / 页签 prefab 化 + 池化（#2220）──
   check(/retainDialogOnClose = true/.test(mallDialog), "商城整窗关闭只隐藏、重开复用");
   check(/=> this\.reopen\(\)/.test(mallDialog), "重开走数据刷新回调，不重建骨架");
-  check(/private buildCard\(/.test(mallDialog) && /private applyCard\(/.test(mallDialog), "卡片骨架与数据填充分离，按槽位复用");
+  check(/instantiate\(prefab\)[\s\S]{0,240}getComponent\(MallCard\)/.test(mallDialog), "卡片由 MallCard.prefab 实例化");
+  check(/private createCard\(/.test(mallDialog) && /private cardDataOf\(/.test(mallDialog), "卡片骨架与动态数据分离");
+  check(/card\.apply\(data, \{/.test(mallDialog) && /tab\.apply\(category\.label/.test(mallDialog), "卡片 / 页签只调 apply 填数据");
   check(/this\.cards\.forEach\(\(card, index\)/.test(mallDialog) && !/card\.destroy\(\)/.test(mallDialog), "翻页只换数据与显隐，不再销毁卡片");
+  check(!/private buildCard\(|private applyCard\(|UiHelper\.createNode|UiHelper\.createLabel/.test(mallDialog), "MallDialog 不再运行时拼 UI");
 
   // ── 7. 生成物 ──
   const models = readRepo("admin/src/api/models.ts");

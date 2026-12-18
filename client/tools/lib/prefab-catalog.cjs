@@ -100,6 +100,9 @@ const FEATURES = {
   BagDialog: "item",
   WarehouseDialog: "item",
   MallDialog: "item",
+  // #2220：商城可变长骨架（卡片 / 分类页签），运行时只实例化 + 填数据
+  MallCard: "item",
+  MallTab: "item",
   NpcShopDialog: "item",
   NpcShopCard: "item",
   NpcShopCardRow: "item",
