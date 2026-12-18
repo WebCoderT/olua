@@ -93,6 +93,10 @@ const FEATURES = {
   // 角色
   RoleInfoDialog: "role",
   RoleCard: "role",
+  // #2213 P0 压轴：选角页三件（创角弹窗 / 属性 chip / 管理提示条）全烘进 prefab，运行时只例化 + apply
+  CreateRoleDialog: "role",
+  RoleChip: "role",
+  ManageHint: "role",
   FashionDialog: "role",
   FashionCard: "role",
   WardrobeOverviewDialog: "role",
