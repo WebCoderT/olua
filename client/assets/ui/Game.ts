@@ -220,6 +220,15 @@ export class Game extends Component {
   @property({ type: Prefab })
   chatPickRowPrefab: Prefab | null = null;
 
+  /**
+   * 聊天气泡 prefab（#2229）：底板两态 / 边框 / Label / 截断口径全烘在 ChatBubble.prefab；
+   * ChatBubbleStack.prefab 是 Game 层的 Layout 容器，位置 / 间距 / 槽位数烘死。
+   */
+  @property({ type: Prefab })
+  chatBubbleStackPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  chatBubblePrefab: Prefab | null = null;
+
   /** 「自动战斗中 / 自动寻路中」提示胶囊 prefab（#1632 批 1：一份样式，运行时实例化两份只传文字与强调色） */
   @property({ type: Prefab })
   autoBattleTipPrefab: Prefab | null = null;
@@ -695,6 +704,8 @@ export class Game extends Component {
     LotteryResultFrame.setPrefab(this.lotteryResultDialogPrefab);
     // NPC 商店（#1820 设计稿）：静态件在 prefab，货单 / 购买链路等数据源接入后由调用方 setGoods
     NpcShopBody.setPrefab(this.npcShopDialogPrefab);
+    // 聊天气泡（#2229）：容器与单枚气泡 prefab 由组合根注入，缺件 fail-fast，不再手拼 UI
+    ChatBubbles.setPrefab(this.chatBubbleStackPrefab, this.chatBubblePrefab);
     // HUD 固定件（#1632 批 1）：两条自动战斗提示 / 路线绘制层
     // （挂机开关 / 底栏按钮 / 快捷键格 / 经验条 / 血蓝球 #1813 起烘进 BottomBar.prefab，不再单独注入）
     AutoBattleTips.setPrefab(this.autoBattleTipPrefab);

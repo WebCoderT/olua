@@ -69,6 +69,8 @@
   "hud/BottomBar.prefab": 0,
   "hud/BottomNavButton.prefab": 0,
   "hud/ChatBox.prefab": 7,
+  "hud/ChatBubble.prefab": 0,
+  "hud/ChatBubbleStack.prefab": 0,
   "hud/ChatMessageRow.prefab": 0,
   "hud/GrowthEntryButton.prefab": 0,
   "hud/MapEntryButton.prefab": 0,
