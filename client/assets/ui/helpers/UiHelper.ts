@@ -13,8 +13,9 @@
  * 新增 UI 一律走「prefab 实例化 + View 数据接口」，不在 TS 里画静态像素
  * （#1787 / #1810 / #2213 / #2291 / #2295 口径）。
  */
-import { EditBox, Node, SpriteFrame, resources } from "cc";
+import { EditBox, Node, SpriteFrame } from "cc";
 import { designResolution } from "../utils/layout/ScreenLayout";
+import { loadSpriteFrame } from "../components/common/SpriteResourceOps";
 
 export default class UiHelper {
   /**
@@ -23,14 +24,7 @@ export default class UiHelper {
    * 动态资源加载（换图是数据），不创建节点、不写静态样式。
    */
   static loadSprite(src: string, onLoad: (frame: SpriteFrame) => void) {
-    resources.load(src + "/spriteFrame", SpriteFrame, (err, loaded) => {
-      if (err) {
-        console.error(err.message);
-        return;
-      }
-      if (!loaded) return;
-      onLoad(loaded);
-    });
+    loadSpriteFrame(src, onLoad);
   }
 
   /** 屏幕尺寸：单分辨率下就是设计分辨率（唯一来源见 ScreenLayout.designResolution） */

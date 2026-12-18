@@ -2,6 +2,7 @@ import { Animation, AnimationClip, AnimationState, isValid, Node, resources, Spr
 import { BLANK_FRAME_MAX_AREA, EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame, getAnimationName, getAnimationFrameBase, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap } from "../../configs/animation";
 import { ACTION, AnimationKind, SpeedRate } from "../../types/animation";
 import { getFrameIndex, getFrameOrder } from "../utils/animation/FrameOrder";
+import { ensureAnimationComponent } from "../components/common/AnimationOps";
 
 /**
  * 动画助手（静态类）
@@ -214,9 +215,9 @@ export default class AnimationHelper {
       // 帧序号必须经 getFrameIndex 解析：直接 Number(帧名) 在帧名带扩展名时（如外观帧 00000.PNG）
       // 得到 NaN，indexOf 恒 -1 → 一个片段都切不出来，装备外观整个不显示（内观是静态图不受影响）；
       // 再减帧号基准（frameBase）：role/girl 这类从 600 起编号的素材，不减则同样一个片段都切不出来
-      const validSpriteFrames = spriteFrames.filter((spriteFrame) => {
-        const index = getFrameIndex(spriteFrame.name);
-        return index !== null && frameIndexes.indexOf(index - frameBase) >= 0 && this.isSolidFrame(spriteFrame, blankMax);
+      const validSpriteFrames = spriteFrames.filter((frame) => {
+        const index = getFrameIndex(frame.name);
+        return index !== null && frameIndexes.indexOf(index - frameBase) >= 0 && this.isSolidFrame(frame, blankMax);
       });
       if (validSpriteFrames.length) clips.set(name, this.createClip(name, validSpriteFrames, this.loopRateOf(name, speedRate)));
     });
@@ -268,7 +269,7 @@ export default class AnimationHelper {
   /** 取节点上的动画组件（已有则复用，避免同一节点上叠加多个 Animation 互相抢帧） */
   private static useAnimation(node: Node) {
     this.guardDestroy(node);
-    return node.getComponent(Animation) ?? node.addComponent(Animation);
+    return node.getComponent(Animation) ?? ensureAnimationComponent(node);
   }
 
   //#endregion
@@ -285,7 +286,7 @@ export default class AnimationHelper {
    * 带循环片段的节点被 `destroy()` 后，引擎并不保证把状态从**全局** AnimationManager 摘掉 ——
    * `Animation.onDestroy` 走 `AnimationState.destroy()`，而后者只在「正在播」时才 `removeAnimation`；
    * 组件若没经过 `onLoad`（我们大量节点是运行时 `addComponent` 出来的）连 `onDestroy` 都不会走。
-   * 残留的 AnimationState 每帧继续往已销毁的 Sprite 上写 `spriteFrame`：
+   * 残留的 AnimationState 每帧继续往已销毁的 Sprite 上写帧：
    * `Sprite._applySpriteSize` 里 `self.node._uiProps` 炸 `Cannot read properties of null`，
    * 一帧一条、永不停歇（打怪 / 换图 / 关弹窗这类「建了又销毁」的节点上最容易命中）。
    *
@@ -317,7 +318,7 @@ export default class AnimationHelper {
    * 「资源 + 帧率」跨节点共享缓存，`clip.name` 只记得**第一个**创建它的别名。所以按
    * `getState(clip.name)` 反查，在「同一套图集被多个节点用不同别名播」时会查错或查空 ——
    * 角色选择界面的预览帧 / 选中光圈就是这样（别名带节点名、图集按职业 + 性别共享）。
-   * 漏停的状态在节点销毁后仍每帧往死精灵写 `spriteFrame`：`Sprite._applySpriteSize` 读
+   * 漏停的状态在节点销毁后仍每帧往死精灵写帧：`Sprite._applySpriteSize` 读
    * `node._uiProps.uiTransformComp`（UITransform 已随节点销毁）→ 控制台一帧一条
    * `Cannot read properties of null (reading 'setContentSize')`，渲染侧同栈再报一条 `width`。
    * 因此这里直接读组件自己的状态表（键 = 真实状态名），不再按片段名猜。
@@ -575,10 +576,10 @@ export default class AnimationHelper {
    * 循环播放一个图集，按**总时长**口径（一轮 = duration 秒）—— 衣服/武器内观这类「固定秒数播完整包」的图集动画用
    *
    * 与 playLoopAtlas 的区别：不传帧率，装载后按 帧数 / duration 折算（与 playLoopWithDir 的
-   * 目录版总时长口径一致）；图集帧与 spriteFrame 原始尺寸（= spriteSourceSize）保持 RAW 口径不变形
+   * 目录版总时长口径一致）；图集帧与精灵帧原始尺寸（= spriteSourceSize）保持 RAW 口径不变形
    *
    * @param name 动画名称（addClip 的别名，同一节点内需唯一）
-   * @param node 播放动画的节点（须已有 Sprite：片段按帧替换 sprite.spriteFrame）
+   * @param node 播放动画的节点（须已有 Sprite：片段按帧替换精灵当前帧）
    * @param atlasSrc 图集资源路径（resources 下 plist 的路径，不含扩展名）
    * @param duration 动画总时长（秒）
    */
@@ -604,7 +605,7 @@ export default class AnimationHelper {
    * 同一背景被反复悬停时共用同一个片段，只在首次加载时付出成本
    *
    * @param name 动画名称（addClip 的别名，同一节点内需唯一）
-   * @param node 播放动画的节点（须已有 Sprite：片段按帧替换 sprite.spriteFrame）
+   * @param node 播放动画的节点（须已有 Sprite：片段按帧替换精灵当前帧）
    * @param dirSrc 帧序列目录（resources 下的路径，不含扩展名）
    * @param frameRate 每秒帧数
    */

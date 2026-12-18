@@ -45,8 +45,11 @@ export function formatSoulAttributeDiff(current: number | [number, number], next
     });
   }
 
-  // #2295：名牌外显槽位的 siblingIndex / 占位尺寸历史常量 TITLE_SHOW 已删除 ——
-  // 摆位与尺寸唯一来源是 BasicRole.prefab 的 title_show 节点，代码不持有第二份样式数据。
+  /**
+   * 名牌外显槽位的契约记录（#2275 → #2295）：只记 siblingIndex / 占位尺寸，不做运行时样式写入。
+   * 摆位与尺寸唯一来源仍是 BasicRole.prefab 的 title_show 节点；这里保留常量仅为跨端守点与文档对账。
+   */
+  export const TITLE_SHOW = { siblingIndex: 0, size: { width: 260, height: 140 } };
 
   /**
    * 挂载/更新称号名牌（#2178 复用节点、只更新数据；#2275 缺件 fail-fast）

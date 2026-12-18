@@ -7,6 +7,22 @@
 import { isValid, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec3 } from "cc";
 import GameHelper from "../../core/GameHelper";
 import UiHelper from "../../helpers/UiHelper";
+import { EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame } from "../../../configs/animation";
+
+/**
+ * 读精灵当前帧的内容 bbox（节点本地坐标，y 向上；#2295 从 item-parts 迁出）
+ *
+ * 帧是裁剪过的，内容中心不等于节点中心，按裁剪偏移还原；空帧视为素材未就绪。
+ */
+export function readSpriteContentBox(node: Node | null): { cx: number; cy: number; w: number; h: number } | null {
+  if (!node || !isValid(node)) return null;
+  const frame = node.getComponent(Sprite)?.spriteFrame;
+  if (!frame) return null;
+  const rect = frame.getRect();
+  const offset = frame.offset;
+  if (isBlankFrame(rect.width, rect.height, EQUIP_BLANK_FRAME_MAX_AREA)) return null;
+  return { cx: offset.x, cy: offset.y, w: rect.width, h: rect.height };
+}
 
 /** 按 contain 把节点内容尺寸缩进外框（保持素材宽高比） */
 export function fitNodeToBox(node: Node, frame: SpriteFrame, box: Size) {

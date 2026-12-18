@@ -8,9 +8,9 @@
  * 本文件只保留不依赖节点生命周期的数据：布局常量、格式化、包围盒计算、静态格收集 —— 它们不是静态几何，按 #2213 P1 第二批要求原样保留。
  */
 
-import { Color, isValid, Node, Sprite } from "cc";
+import { Color, Node } from "cc";
 import { getText } from "../../../configs/texts";
-import { EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame } from "../../../configs/animation";
+import { readSpriteContentBox } from "../../components/common/NodeVisualOps";
 import { bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
 import type { Equipment } from "../../../types/good";
 import type { BagCellMeta } from "../../../configs/items";
@@ -100,15 +100,10 @@ export function formatOriginTime(at: number): string {
  *
  * 帧是裁剪过的（TexturePacker 的 spriteOffset → 引擎 SpriteFrame.offset，两者同号同值），
  * 所以「内容中心」不等于节点中心：要按裁剪偏移还原。空帧按「素材未就绪」处理（返回 null）。
+ * #2295：读帧实现迁到 components/common/NodeVisualOps，本文件只做数据转发。
  */
 export function spriteContentBox(node: Node | null): { cx: number; cy: number; w: number; h: number } | null {
-  if (!node || !isValid(node)) return null;
-  const frame = node.getComponent(Sprite)?.spriteFrame;
-  if (!frame) return null;
-  const rect = frame.getRect();
-  const offset = frame.offset;
-  if (isBlankFrame(rect.width, rect.height, EQUIP_BLANK_FRAME_MAX_AREA)) return null;
-  return { cx: offset.x, cy: offset.y, w: rect.width, h: rect.height };
+  return readSpriteContentBox(node);
 }
 
 /**

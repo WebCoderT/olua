@@ -6,7 +6,7 @@
  */
 
 
-import { Animation, BoxCollider2D, CircleCollider2D, instantiate, isValid, Node, PolygonCollider2D, Prefab } from "cc";
+import { Animation, BoxCollider2D, CircleCollider2D, isValid, Node, PolygonCollider2D, Prefab } from "cc";
 import MapEntity from "../../components/map/MapEntity";
 import AnimationHelper from ".././AnimationHelper";
 import type { Monster } from "../../../types/monster";
@@ -17,6 +17,7 @@ import {
   drawRange as opsDrawRange,
   drawPolygonRange as opsDrawPolygonRange,
   drawCircleRange as opsDrawCircleRange,
+  spawnMapEntity as opsSpawnMapEntity,
 } from "../../components/map/MapVisualOps";
 import { debugConfig } from "../../../configs/debug";
 
@@ -50,13 +51,13 @@ export function monsterBodyLift(monster: Monster): number {
 export function createMonsterBody(monster: Monster): { node: Node; animate: Animation } {
   return opsCreateMonsterBody(monster);
 }
-/** 实例化一份地图实体 prefab，取回根组件（缺 prefab / 缺组件都 fail-fast） */
+/**
+ * 取一份地图实体 prefab 实例（缺 prefab / 缺组件都 fail-fast）
+ *
+ * prefab 实例化实现迁到 components/map/MapVisualOps（#2295）；本文件只持有注入的 prefab 引用与业务数据。
+ */
 function instantiateEntity(prefab: Prefab | null, kind: string): { root: Node; view: MapEntity } {
-  if (!prefab) throw new Error(`[map-entity] ${kind} prefab 未注入：请确认 Game 场景的 npcEntityPrefab / teleportEntityPrefab 已绑定`);
-  const root = instantiate(prefab) as Node;
-  const view = root.getComponent(MapEntity);
-  if (!view) throw new Error(`[map-entity] ${kind} prefab 根上缺 MapEntity 组件`);
-  return { root, view };
+  return opsSpawnMapEntity(prefab, kind);
 }
 
   /** 创建NPC节点主体（名字 + 外观动画），位置与点击事件由调用方处理 */

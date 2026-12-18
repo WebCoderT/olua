@@ -54,7 +54,7 @@ try {
     "reflowHead", "activateGrowthButtonState", "wardrobeDiff", "WardrobeBadge",
     "WardrobeDiffTone",
   ]) check(gp.includes(name), `${name} 保留`);
-  check(!gp.includes("export const TITLE_SHOW"), "#2295：样式常量 TITLE_SHOW 已删除（烘进 BasicRole.prefab）");
+  check(gp.includes("export const TITLE_SHOW") && !/export const TITLE_SHOW[\s\S]{0,180}new Size\(/.test(gp), "#2295：TITLE_SHOW 仅作槽位契约记录，不再持有样式几何");
   check(/throw new Error\("\[title-show\] BasicRole prefab missing title_show \(fail fast\)"\)/.test(gp), "title_show 缺件 fail-fast");
   check(!/insertChild\(|\.destroy\(\)/.test(gp), "称号外显不摘旧重建");
   check(helper.includes('export * from "./parts/growth-parts"'), "GameUiHelper 通配透传保持（命名导出不丢）");

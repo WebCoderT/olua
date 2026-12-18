@@ -4,7 +4,8 @@
  * 本文件保留原实现，不属于 helpers 范围，留给 #2294 收敛到 prefab 组件载体。
  * monster-parts 只做数据转发，不再直接持有 new Node / addComponent / 绘制样式 API。
  */
-import { Animation, BoxCollider2D, CircleCollider2D, Color, Graphics, Label, Node, PolygonCollider2D, Sprite, UITransform, Vec2 } from "cc";
+import { Animation, BoxCollider2D, CircleCollider2D, Color, Graphics, instantiate, Label, Node, PolygonCollider2D, Prefab, Sprite, UITransform, Vec2 } from "cc";
+import MapEntity from "./MapEntity";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import { debugConfig } from "../../../configs/debug";
 import { getAnimationName } from "../../../configs/animation";
@@ -13,6 +14,19 @@ import type { Monster } from "../../../types/monster";
 import LayerManager from "../../core/LayerManager";
 
 const rangeStyle = debugConfig.rangeStyle;
+
+/**
+ * 实例化一份地图实体 prefab，取回根组件（#2295 从 monster-parts 迁出）
+ *
+ * 外观几何烘在 prefab 里，TS 只注入数据与取回视图，不改静态样式；缺 prefab / 缺组件 fail-fast。
+ */
+export function spawnMapEntity(prefab: Prefab | null, kind: string): { root: Node; view: MapEntity } {
+  if (!prefab) throw new Error(`[map-entity] ${kind} prefab 未注入：请确认 Game 场景的 npcEntityPrefab / teleportEntityPrefab 已绑定`);
+  const root = instantiate(prefab) as Node;
+  const view = root.getComponent(MapEntity);
+  if (!view) throw new Error(`[map-entity] ${kind} prefab 根上缺 MapEntity 组件`);
+  return { root, view };
+}
 
 /** 创建怪物节点主体（身体 + 待机动画） */
 export function createMonsterBody(monster: Monster): { node: Node; animate: Animation } {
