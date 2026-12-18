@@ -53,12 +53,12 @@ try {
   check(/this\.summaryLabelNode[\s\S]{0,160}this\.listSlot[\s\S]{0,80}this\.listContent/.test(frame), "Frame.isComplete 覆盖小结 / 页签 / 视口 / 内容");
   check(/blockClickThrough\(this\.listSlot\)/.test(frame), "视口在 Frame.onLoad 拦穿透（原 createScrollView 同款）");
 
-  // 4. 保留 LeaderboardRow / TabStrip / Store 口径；createListEmpty 本轮保留
+  // 4. 保留 LeaderboardRow / TabStrip / Store 口径；空态灰字已随 #2213 收尾烘进 prefab
   check(/instantiate\(prefab\)[\s\S]{0,200}getComponent\(LeaderboardRow\)/.test(dialog), "行仍走 LeaderboardRow.prefab instantiate + apply");
   check(/LeaderboardRow\.getPrefab\(\)/.test(dialog) && /\.apply\(layout\.row/.test(dialog), "行外观仍由 layout.row 覆写");
   check(/tabStrip\.bindStatic</.test(dialog) && /TabStrip/.test(dialog), "页签仍走静态 TabStrip.bindStatic");
   check(/LeaderboardStore\.onChange\(/.test(dialog) && /LeaderboardStore\.reload\(/.test(dialog), "Store 订阅 / reload 口径不变");
-  check(/createListEmpty\(/.test(dialog), "createListEmpty 空态本轮保留");
+  check(!/createListEmpty\(/.test(dialog) && /this\.frame\?\.setEmpty\(/.test(dialog), "空态改走 Frame.setEmpty（prefab 静态件）");
 
   // 5. 登记：分类 / 组合基线 / 内容样例 / 生成器
   check(/LeaderboardFrame: "shell"/.test(catalog), "prefab 分类登记（LeaderboardFrame shell）");
