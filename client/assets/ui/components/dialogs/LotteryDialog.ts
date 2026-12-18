@@ -1,4 +1,5 @@
-import { instantiate, isValid, Node, Size } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Node, Size } from "cc";
 import TabStrip from "./TabStrip";
 import LotteryFrame from "./LotteryFrame";
 import LotteryItemCell from "./LotteryItemCell";
@@ -107,7 +108,7 @@ export default class LotteryDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("LotteryFrame.prefab 未注入：请确认 Game 场景 Game 组件的 lotteryDialogPrefab 字段已绑定（#1818）");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const frame = node.getComponent(LotteryFrame);
     if (!frame || !frame.isComplete()) {
       throw new Error("LotteryDialog: prefab @property 引用不全（LotteryFrame.prefab 被改坏了？#1818）");
@@ -258,7 +259,7 @@ export default class LotteryDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("LotteryItemCell.prefab 未注入：LotteryFrame.cellPrefab 字段未绑定（#1818）");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     node.name = `lottery_cell_slot_${this.cells.length}`;
     return node;
   }

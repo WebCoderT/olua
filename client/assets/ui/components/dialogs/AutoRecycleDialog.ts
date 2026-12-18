@@ -1,4 +1,5 @@
-import {instantiate, Label, Node, Prefab, Size} from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Label, Node, Prefab, Size } from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import ToneButton from "../common/ToneButton";
@@ -111,7 +112,7 @@ export default class AutoRecycleDialog extends BaseDialog {
       console.warn("AutoRecycleDialog: autoRecycleDialogPrefab 未注入（Game.autoRecycleDialogPrefab），退回代码手拼（#1599）");
       return null;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(AutoRecycleBody);
     if (!view || !view.isComplete()) {
       console.warn("AutoRecycleDialog: prefab @property 引用不全，退回代码手拼（#1599）");

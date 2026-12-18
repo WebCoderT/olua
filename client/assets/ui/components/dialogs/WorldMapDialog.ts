@@ -25,7 +25,8 @@
  * - 点**锁定**节点：只在底部详情横条显示「名称 · 需 N 级进入」，不关窗、不打开预览
  * - 刻意不做弹窗内直达传送（#1423 拍板「先全部靠走路」，重开条件：用户开口）
  */
-import { Color, instantiate, Node, Size } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Color, Node, Size } from "cc";
 import { getText } from "../../../configs/texts";
 import { toAreaPoint, WORLD_MAP_DIALOG, WORLD_MAP_ROUTE, WORLD_MAP_HIGH_LEVEL, MAP_NAME_SUFFIXES } from "../../../configs/worldMap";
 import { dashSegments, edgeControlPoint, sampleQuadratic } from "../../utils/layout/worldMapCurve";
@@ -91,7 +92,7 @@ export default class WorldMapDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[world-map] WorldMapDialog.prefab not injected: Game.scene worldMapDialogPrefab unbound (#1857 fail fast)");
     }
-    const root = instantiate(prefab);
+    const root = mountPrefab(prefab);
     dialog.addChild(root);
     const view = root.getComponent(WorldMapBody);
     const mapArea = view?.mapArea ?? null;
@@ -113,7 +114,7 @@ export default class WorldMapDialog extends BaseDialog {
   private paintRoute() {
     const { dash, gap, sampleStep } = WORLD_MAP_ROUTE;
     // 连线层是 prefab 常驻节点（#worldmap-static）：线色/线宽烘在 prefab 的 Graphics 上，
-    // 这里只按快照画几何，绝不写 strokeColor / lineWidth。
+    // 这里只按快照确定几何，绝不覆写描边配色与线宽。
     const g = this.bodyView!.routeGraphics;
     if (!g) throw new Error("[world-map] WorldMapDialog.prefab route Graphics missing (#worldmap-static fail fast)");
     const positionOf = new Map(worldMapNodes.map((n) => [n.mapId, n]));

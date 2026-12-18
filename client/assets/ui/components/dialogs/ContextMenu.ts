@@ -1,3 +1,4 @@
+import { placeNode } from "../../helpers/parts/dialog-primitives";
 import { EventKeyboard, EventMouse, EventTouch, Input, input, isValid, KeyCode, Node, UITransform } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { getHitWindowId, notePointerWindowId } from "../../utils/input/Pointer";
@@ -128,7 +129,7 @@ export default class ContextMenu {
     const minX = -halfW + GEOMETRY.margin + GEOMETRY.width / 2;
     const x = right <= maxX ? right : Math.max(minX, Math.min(maxX, left));
     const y = Math.max(-halfH + GEOMETRY.margin + height / 2, Math.min(halfH - GEOMETRY.margin - height / 2, anchorY));
-    this.node.setPosition(x, y, 0);
+    placeNode(this.node, x, y, 0);
   }
 
   /** 关闭（幂等）：摘全局监听 + 销毁本体节点 */

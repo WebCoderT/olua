@@ -1,4 +1,5 @@
-import { _decorator, Component, Graphics, Label, Node, Prefab, Size, Sprite, SpriteFrame, UITransform, Vec2 } from "cc";
+import { applyIcon, placeNode, scaleNode, fitNode } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Component, Graphics, Label, Node, Prefab, Size, Sprite, SpriteFrame, Vec2 } from "cc";
 import { fitContain } from "../../utils/layout/fit";
 
 const { ccclass, property, executeInEditMode } = _decorator;
@@ -241,7 +242,7 @@ export default class MapPreviewBody extends Component {
    * @returns 应用后的实际尺寸
    */
   public applyFrame(frame: SpriteFrame): Size {
-    if (this.previewSprite) this.previewSprite.spriteFrame = frame;
+    applyIcon(this.previewSprite?.node, frame);
     const src = frame.originalSize;
     const fit = fitContain(src.width, src.height, this.previewMaxWidth, this.previewMaxHeight);
     const width = fit.width > 0 ? fit.width : this.previewMaxWidth;
@@ -273,8 +274,8 @@ export default class MapPreviewBody extends Component {
     this.zoom = Math.min(this.zoomMax, Math.max(this.zoomMin, this.zoom));
     this.clampPan();
     if (this.preview) {
-      this.preview.setScale(this.zoom, this.zoom, 1);
-      this.preview.setPosition(this.panX, this.panY, 0);
+      scaleNode(this.preview, this.zoom, this.zoom, 1);
+      placeNode(this.preview, this.panX, this.panY, 0);
     }
     this.onViewChanged?.();
   }
@@ -289,6 +290,6 @@ export default class MapPreviewBody extends Component {
 
   private resize(node: Node | null, width: number, height: number): void {
     if (!node) return;
-    node.getComponent(UITransform)?.setContentSize(width, height);
+    fitNode(node, width, height);
   }
 }

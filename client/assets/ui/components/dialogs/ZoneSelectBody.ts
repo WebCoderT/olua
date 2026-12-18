@@ -1,4 +1,5 @@
-import { _decorator, Component, instantiate, Label, Node, Prefab, Size } from "cc";
+import { mountPrefab, placeNode, tintLabel } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Component, Label, Node, Prefab, Size } from "cc";
 import GlassPanel from "../common/GlassPanel";
 import ToneButton from "../common/ToneButton";
 
@@ -179,7 +180,7 @@ export default class ZoneSelectBody extends Component {
       node,
       setName: (text, disabled) => {
         nameLabel.string = text;
-        nameLabel.color = disabled ? row.disabledNameColor : row.nameColor;
+        tintLabel(nameLabel, disabled ? row.disabledNameColor : row.nameColor);
       },
       setMeta: (text) => {
         metaLabel.string = text;
@@ -195,7 +196,7 @@ export default class ZoneSelectBody extends Component {
         if (label) label.string = text;
         // 从右往左摆：第一枚贴 tagRightX，之后各往左挪「宽 + 间距」
         const x = row.tagRightX - row.tagSize.width / 2 - tagCount * (row.tagSize.width + row.tagGap);
-        tag.setPosition(x, 0, 0);
+        placeNode(tag, x, 0, 0);
         node.addChild(tag);
         tagCount += 1;
       },
@@ -212,7 +213,7 @@ export default class ZoneSelectBody extends Component {
   /** 克隆模板并置显形（模板本身在 prefab 里是 inactive，克隆体不会自动激活） */
   private cloneTemplate(template: Node | null): Node | null {
     if (!template) return null;
-    const node = instantiate(template);
+    const node = mountPrefab(template);
     node.active = true;
     return node;
   }

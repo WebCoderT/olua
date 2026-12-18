@@ -1,4 +1,5 @@
-import { instantiate, isValid, Node, Size } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Node, Size } from "cc";
 import SceneManager from "../../core/SceneManager";
 import StorageManager from "../../core/StorageManager";
 import LayerManager from "../../core/LayerManager";
@@ -50,7 +51,7 @@ export default class SettingsDialog extends BaseDialog {
   private mountPrefab(dialog: Node): void {
     const prefab = SettingsDialogBody.getPrefab();
     if (!prefab) throw new Error("[settings-dialog] SettingsDialogBody.prefab 未注入（Game.settingsDialogPrefab）");
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(SettingsDialogBody);
     if (!view || !view.isComplete()) {
       node.destroy();

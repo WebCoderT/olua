@@ -1,4 +1,5 @@
-import { instantiate, isValid, Node } from "cc";
+import { mountPrefab, placeNode } from "../../helpers/parts/dialog-primitives";
+import { isValid, Node } from "cc";
 import FashionDialog from "./FashionDialog";
 import TitleWardrobeDialog from "./TitleWardrobeDialog";
 import SoulWardrobeDialog from "./SoulWardrobeDialog";
@@ -91,7 +92,7 @@ export default class RoleInfoDialog extends BaseDialog {
   /** 建内观并挂进 prefab 的 in_show_slot（位置由 prefab 承载，层级修复 #1089 保留） */
   private createInShow(role: ReturnType<typeof StorageManager.findOnlineRole>) {
     this.inShowView = new RoleInShowView(role);
-    this.inShowView.setPosition(0, 0, 0);
+    placeNode(this.inShowView, 0, 0, 0);
     hideStaticPreview(this.bodyView?.inShowSlot);
     (this.bodyView?.inShowSlot ?? this.dialog)?.addChild(this.inShowView);
   }
@@ -134,7 +135,7 @@ export default class RoleInfoDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[role-info] RoleInfoDialog.prefab not injected: Game.scene roleInfoDialogPrefab unbound (#1856 fail fast)");
     }
-    const root = instantiate(prefab);
+    const root = mountPrefab(prefab);
     const view = root.getComponent(RoleInfoBody);
     if (!view || !view.isComplete()) {
       root.destroy();

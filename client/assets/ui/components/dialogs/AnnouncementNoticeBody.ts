@@ -1,4 +1,5 @@
-import { _decorator, Component, instantiate, Label, Node, Prefab } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
 
 
@@ -131,7 +132,7 @@ export default class AnnouncementNoticeBody extends Component {
    */
   public cloneItem(name: string): Node | null {
     if (!this.itemTemplate) return null;
-    const item = instantiate(this.itemTemplate);
+    const item = mountPrefab(this.itemTemplate);
     item.name = name;
     item.active = true;
     return item;

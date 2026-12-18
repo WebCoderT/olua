@@ -1,11 +1,10 @@
-import {instantiate, isValid, Label, Node, Size, Sprite, Vec2} from "cc";
+import { mountPrefab, bindIcon } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Node, Size, Sprite, Vec2 } from "cc";
 import { skillDetailOf, type SkillDetailData } from "../../../configs/skill-detail";
-import { T } from "../../../configs/tokens";
 import { cooldownSecondsOf, mpCostOf, skillTargetTypeLabels, skillTypeLabels, skills } from "../../../configs/skill";
 import { getText, type uiTexts } from "../../../configs/texts";
 import type { SkillId } from "../../../types/skill";
 import StorageManager from "../../core/StorageManager";
-import UiHelper from "../../helpers/UiHelper";
 import ToneButton from "../common/ToneButton";
 import BaseDialog from "./dialog-kit";
 import SkillDetailBody from "./SkillDetailBody";
@@ -54,8 +53,7 @@ const layout = {
   icon: { name: "skill_detail_icon", position: Vec2.ZERO.clone().set(-251, 176), size: Size.ZERO.clone().set(56, 56) },
   /** 详情滚动区（分隔线 140 → 脚部上沿 -206） */
   list: { name: "skill_detail_scroll", position: Vec2.ZERO.clone().set(0, -33), size: Size.ZERO.clone().set(558, 346) },
-  /** 底部：稿 `.panel-foot` 53 高（升级钮在左 76×36、剩余技能点在其右），脚中心 y −232 */
-  points: { name: "skill_detail_points", position: Vec2.ZERO.clone().set(47, -232), size: Size.ZERO.clone().set(240, 24), fontSize: T.fontSize.f12, color: T.text[3] },
+  /** 底部三件（升级钮 / 剩余技能点）的摆位与样式已烘进 SkillDetailDialog.prefab */
   // 动态档数 / 字段行的几何、字号、配色已全烘进 prefab 的 `sd_tpl` / `sd_f_*` 行（#2155）：
   // 编辑器里改模板即改运行时每一行，TS 只换文本、不摆位、不造节点。
 };
@@ -110,7 +108,7 @@ export default class SkillDetailDialog extends BaseDialog {
       console.warn("SkillDetailDialog: skillDetailDialogPrefab 未注入（Game.skillDetailDialogPrefab），退回代码手拼");
       return null;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const body = node.getComponent(SkillDetailBody);
     if (!body || !body.isComplete()) {
       console.warn("SkillDetailDialog: prefab @property 引用不全，退回代码手拼");
@@ -156,9 +154,7 @@ export default class SkillDetailDialog extends BaseDialog {
         : getText("skill_detail_points", { points: role?.skillPoints ?? 0 });
     }
     const iconPath = detail?.icon || skill?.icon;
-    if (view.icon && iconPath) UiHelper.loadSprite(iconPath, (frame) => {
-      if (view.icon && isValid(view.icon.node)) view.icon.spriteFrame = frame;
-    });
+    if (view.icon && iconPath) bindIcon(view.icon.node, iconPath);
 
     if (view.upgradeButton) {
       // 基础攻击没有升级这回事：按钮整个收掉（服务端也会拒），不是置灰让人点
@@ -356,7 +352,7 @@ export default class SkillDetailDialog extends BaseDialog {
     if (!container) return;
     const tpl = container.getChildByName("sd_tpl");
     if (!tpl) return;
-    const row = instantiate(tpl);
+    const row = mountPrefab(tpl);
     row.name = `detail_field_${labelKey}_${this.childCount()}`;
     row.active = true;
     const label = row.getChildByName("field_label")?.getComponent(Label);

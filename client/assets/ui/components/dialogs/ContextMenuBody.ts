@@ -1,4 +1,5 @@
-import { _decorator, Component, instantiate, Label, Node, Prefab } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Component, Label, Node, Prefab } from "cc";
 import MenuRow from "../common/MenuRow";
 import { CONTEXT_MENU_ACTIONS } from "../../../configs/context-menu";
 import type { ContextMenuItem } from "../../../configs/context-menu";
@@ -71,7 +72,7 @@ export default class ContextMenuBody extends Component {
   ): { node: Node; body: ContextMenuBody } | null {
     const prefab = ContextMenuBody.prefab;
     if (!prefab) return null;
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const body = node.getComponent(ContextMenuBody);
     if (!body || !body.isComplete()) {
       node.destroy();

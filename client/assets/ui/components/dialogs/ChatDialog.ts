@@ -1,4 +1,5 @@
-import { instantiate, isValid, Label, Node, Prefab, ScrollView } from "cc";
+import { mountPrefab, tintLabel } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Node, Prefab, ScrollView } from "cc";
 import LayerManager from "../../core/LayerManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
 import type { ChatPeer } from "../../core/ChatStore";
@@ -395,9 +396,9 @@ export default class ChatDialog extends BaseDialog {
   private createMessageRow(entry: ChatEntry): Node {
     if (!this.messageRowPrefab) {
       console.warn("[chat] messageRowPrefab 未注入：请在 Game 场景绑定 ChatMessageRow.prefab");
-      return new Node(`chat_msg_${entry.ts}_${entry.from.roleId}`);
+      throw new Error("[chat] ChatMessageRow.prefab 未注入，消息行无法创建（#2300 fail fast）");
     }
-    const node = instantiate(this.messageRowPrefab) as Node;
+    const node = mountPrefab(this.messageRowPrefab) as Node;
     node.name = `chat_msg_${entry.ts}_${entry.from.roleId}`;
     let name = entry.from.username;
     if (entry.from.guildName) name = texts.guildPrefix.split("{guild}").join(entry.from.guildName) + name;
@@ -409,7 +410,7 @@ export default class ChatDialog extends BaseDialog {
     if (timeLabel) timeLabel.string = formatClock(entry.ts);
     if (nameLabel) {
       nameLabel.string = name;
-      nameLabel.color = relation ? getRelationColor(relation) : T.text[3];
+      tintLabel(nameLabel, relation ? getRelationColor(relation) : T.text[3]);
     }
     if (textLabel) textLabel.string = entry.text;
     return node;
@@ -435,7 +436,7 @@ export default class ChatDialog extends BaseDialog {
       return;
     }
     for (const peer of candidates.values()) {
-      const node = instantiate(this.pickRowPrefab) as Node;
+      const node = mountPrefab(this.pickRowPrefab) as Node;
       const row = node.getComponent(ChatPickRow);
       if (!row) continue;
       row.setName(peer.username);

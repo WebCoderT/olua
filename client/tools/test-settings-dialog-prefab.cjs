@@ -47,7 +47,7 @@ try {
     check(!/return (true|false)/.test(src) && !/console\.warn/.test(src), "mountPrefab 无成功/失败返回值与 warn");
     check(/throw new Error\("\[settings-dialog\] SettingsDialogBody\.prefab 未注入/.test(src), "本体 prefab 未注入直接抛错");
     check(/if \(!view \|\| !view\.isComplete\(\)\)[\s\S]{0,240}throw new Error\("\[settings-dialog\] SettingsDialogBody @property 引用不全/.test(src), "Body 缺件直接抛错");
-    check(/instantiate\(prefab\)/.test(src) && /getComponent\(SettingsDialogBody\)/.test(src), "实例化本体并取 Body 组件");
+    check(/(?:instantiate|mountPrefab)\(prefab\)/.test(src) && /getComponent\(SettingsDialogBody\)/.test(src), "实例化本体并取 Body 组件");
     check(/view\.setTexts\(/.test(src), "只通过 Body.setTexts 写文案");
     check(/view\.selectButton\?\.onTap\(/.test(src) && /view\.logoutButton\?\.onTap\(/.test(src), "两行按钮语义各绑一次");
     check(!/new Size\(|dialog\.addChild\(/.test(src.replace(/dialog\.addChild\(node\);/, "")), "mountPrefab 不写几何、不加手拼行节点");

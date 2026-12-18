@@ -1,6 +1,6 @@
-import { _decorator, Color, Component, instantiate, isValid, Label, Layout, Node, Prefab, Size, Sprite, UITransform } from "cc";
+import { mountPrefab, clearIcon, bindIcon, placeNode, tintLabel, fitTransform } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Color, Component, isValid, Label, Layout, Node, Prefab, Size, UITransform } from "cc";
 import AnimationHelper from "../../helpers/AnimationHelper";
-import UiHelper from "../../helpers/UiHelper";
 import type { AppearanceEffect } from "../../utils/net/ApiModels";
 
 const { ccclass, property } = _decorator;
@@ -134,7 +134,7 @@ export default class GoodDetailBody extends Component {
     if (!prefab) {
       throw new Error("GoodDetailDialog.prefab 未注入：请确认 Game 场景 Game 组件的 goodDetailDialogPrefab 字段已绑定");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const body = node.getComponent(GoodDetailBody);
     if (!body || !body.isComplete()) {
       node.destroy();
@@ -216,10 +216,9 @@ export default class GoodDetailBody extends Component {
     if (!node || !effect || !isValid(node)) return;
     const transform = node.getComponent(UITransform);
     if (!transform) return;
-    transform.setAnchorPoint(0.5, 1);
     const width = panel.width * effect.scale;
-    transform.setContentSize(width, ratio > 0 ? width * ratio : panel.height * effect.scale);
-    node.setPosition(effect.x, panel.height / 2 + effect.y);
+    fitTransform(transform, width, ratio > 0 ? width * ratio : panel.height * effect.scale, 0.5, 1);
+    placeNode(node, effect.x, panel.height / 2 + effect.y);
   }
 
   /** 所有节点引用（与 prefab 生成器 refs 一一对应；缺一条就 fail-fast） */
@@ -251,20 +250,9 @@ export default class GoodDetailBody extends Component {
     const contentBody = this.contentBodyNode!;
     const compareSection = this.compareSectionNode!;
 
-    const icon = this.iconNode!.getComponent(Sprite);
-    if (icon) {
-      // 复用同一个窗口：快速划过多件物品时旧图可能后回来，token 拦住迟到回写
-      const iconToken = {};
-      (icon as Sprite & { __goodDetailIconToken?: object }).__goodDetailIconToken = iconToken;
-      if (data.icon) {
-        UiHelper.loadSprite(data.icon, (frame) => {
-          if ((icon as Sprite & { __goodDetailIconToken?: object }).__goodDetailIconToken !== iconToken) return;
-          if (isValid(icon)) icon.spriteFrame = frame;
-        });
-      } else {
-        icon.spriteFrame = null;
-      }
-    }
+    // 图标槽只按数据路径回填；序号防串图由数据桥统一处理（复用同一窗口不会迟到回写）
+    clearIcon(this.iconNode);
+    if (data.icon) bindIcon(this.iconNode, data.icon);
 
     const equipTitle = !!data.titleEquip;
     this.titleEquipNode!.active = equipTitle;
@@ -404,6 +392,6 @@ export default class GoodDetailBody extends Component {
     const label = this.labelOf(node);
     if (!label) return;
     label.string = text;
-    if (color) label.color = color;
+    if (color) tintLabel(label, color);
   }
 }

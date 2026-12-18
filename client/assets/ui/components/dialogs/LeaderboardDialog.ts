@@ -1,4 +1,5 @@
-import { Node, Size, instantiate, isValid } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Node, Size, isValid } from "cc";
 import LeaderboardStore, { LEADERBOARD_BOARD } from "../../core/LeaderboardStore";
 import type { LeaderboardBoard } from "../../core/LeaderboardStore";
 import ZoneStore from "../../core/ZoneStore";
@@ -119,7 +120,7 @@ export default class LeaderboardDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("LeaderboardFrame.prefab 未注入：请确认 Game 场景 Game 组件的 leaderboardFramePrefab 字段已绑定（#1474）");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const frame = node.getComponent(LeaderboardFrame);
     if (!frame || !frame.isComplete()) {
       throw new Error("LeaderboardDialog: LeaderboardFrame.prefab @property 引用不全（缺 listContent / 滚动区？prefab 被改坏了）");
@@ -206,7 +207,7 @@ export default class LeaderboardDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("LeaderboardRow.prefab 未注入：请确认 Game 场景 Game 组件的 leaderboardRowPrefab 字段已绑定（#1474）");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     node.name = `leaderboard_row_${entry.roleId}`;
     node.getComponent(LeaderboardRow)!.apply(`${entry.rank}`, entry.name, this.metaText(entry), isMe);
     return node;
