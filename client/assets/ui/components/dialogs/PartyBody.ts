@@ -83,6 +83,14 @@ export default class PartyBody extends Component {
   /** 列表内容容器（顶对齐 + 纵向 Layout，行挂这里） */
   @property({ type: Node })
   public content: Node | null = null;
+  /**
+   * 数据行的 prefab（#2218，本体 prefab 字段引用，编辑器里可见可跳转）
+   *
+   * 三种行（成员 / 候选 / 邀请）的骨架 / 底板 / 文字 / 按钮全烘在 `PartyRow.prefab`，
+   * `PartyDialog.render()` 按数据 instantiate；漏绑直接 fail-fast，不留 TS 手拼兜底。
+   */
+  @property({ type: Prefab })
+  public rowPrefab: Prefab | null = null;
   /** 底部「邀 请」（恒在：没队伍时也要能把人拉起来） */
   @property({ type: Node })
   public footInviteNode: Node | null = null;
@@ -117,6 +125,7 @@ export default class PartyBody extends Component {
       this.summary &&
       this.scroll &&
       this.content &&
+      this.rowPrefab &&
       this.footInvite &&
       this.footLeave &&
       this.footDisband

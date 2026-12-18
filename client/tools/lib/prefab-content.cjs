@@ -120,8 +120,18 @@ const CONTENT_SAMPLES = [
     requiredProps: [],
     distinctProps: [],
   },
-  // #2214：PartyDialog 的 party_member_row_sample（ListRow 实例）已随 ListRow 死代码链路下线；
-  // 成员行是 #2213 P0 待整改项，届时需重建行 prefab 并在此重新登记。
+  // #2218：PartyDialog 的 party_member_list_content 里放一枚 PartyRow 样例行（编辑器所见即所得），
+  // 运行时按 PartyBody.rowPrefab instantiate 变长列表；三态行结构全烘在 PartyRow.prefab。
+  // （#2214 曾随 ListRow 死代码下线，本次以 PartyRow 重建登记。）
+  {
+    prefab: "PartyDialog.prefab",
+    content: "party_member_list_content",
+    rel: "ui/prefabs/dialogs/PartyRow.prefab",
+    comp: scriptType("ui/components/dialogs/PartyRow.ts.meta"),
+    sample: "party_row_sample",
+    requiredProps: [],
+    distinctProps: [],
+  },
   {
     prefab: "SkillListDialog.prefab",
     // #1795：滚动区是 `lib/ScrollArea.prefab` 的实例，内容容器在 prefab 内部 ——

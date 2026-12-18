@@ -483,7 +483,11 @@
     "_parent": {
       "__id__": 29
     },
-    "_children": [],
+    "_children": [
+      {
+        "__id__": 216
+      }
+    ],
     "_active": true,
     "_components": [
       {
@@ -1109,6 +1113,10 @@
     },
     "__prefab": {
       "__id__": 85
+    },
+    "rowPrefab": {
+      "__uuid__": "b1c7e430-6a58-4f29-9d03-8e5f1a2c7d64",
+      "__expectedType__": "cc.Prefab"
     }
   },
   {
@@ -1152,6 +1160,9 @@
       },
       {
         "__id__": 156
+      },
+      {
+        "__id__": 216
       }
     ]
   },
@@ -3006,5 +3017,87 @@
   {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "fgf+Oxo1kRdC9gK9VX/TuE"
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "party_row_sample",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 31
+    },
+    "__editorExtras__": {},
+    "_prefab": {
+      "__id__": 218
+    }
+  },
+  {
+    "__type__": "cc.PrefabInstance",
+    "fileId": "zj0nh+GbOCxAqcxFunJ698",
+    "prefabRootNode": {
+      "__id__": 1
+    },
+    "mountedChildren": [],
+    "mountedComponents": [],
+    "propertyOverrides": [
+      {
+        "__id__": 220
+      },
+      {
+        "__id__": 222
+      }
+    ],
+    "removedComponents": []
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 216
+    },
+    "asset": {
+      "__uuid__": "b1c7e430-6a58-4f29-9d03-8e5f1a2c7d64",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fileId": "A77g8sSVfxGJ9xA9ls4Okx",
+    "instance": {
+      "__id__": 217
+    },
+    "targetOverrides": null
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "A77g8sSVfxGJ9xA9ls4Okx"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 219
+    },
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "party_row_sample"
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "A77g8sSVfxGJ9xA9ls4Okx"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 221
+    },
+    "propertyPath": [
+      "_lpos"
+    ],
+    "value": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    }
   }
 ]
