@@ -1,104 +1,18 @@
 /**
- * 通用零件薄代理（转发 UiHelper 的基础工厂）与无样式节点工具（贴点/对齐/透明度/换图标）
+ * 无样式节点工具：尺寸适配 / 贴点 / 对齐 / 透明度 / 换图标
  *
  * 由 GameUiHelper.ts 按域拆出（epic #1115 批次 1，机械搬移零行为变化）：
  * 原类 static 方法改为模块函数；调用方仍经 GameUiHelper 默认导出使用，本文件不直接消费。
+ *
+ * #2277：静态 UI 工厂（createImage / createText / createRow / createColumn /
+ * createGrid / createScrollView / applyRowStyle / applyColumnStyle /
+ * createTexturedButton / createToggleGroup 等）已全部清理；静态几何/字号/颜色
+ * 一律烘在 prefab 里，这里只留依赖运行时数据的节点工具。
  */
 
-
-import { Color, isValid, Label, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
+import { isValid, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec3 } from "cc";
 import UiHelper from ".././UiHelper";
 import GameHelper from "../../core/GameHelper";
-
-/** 创建一张带资源图的节点 */
-export function createImage(name: string, src: string, position: Vec2 = new Vec2(), size: Size = new Size()) {
-    return UiHelper.createSprite(name, src, position, size);
-  }
-
-  /** 创建铺满全屏的资源图 */
-export function createFullScreenImage(name: string, src: string) {
-    return UiHelper.createFullScreenNode(name, src);
-  }
-
-  /**
-   * 创建「等比铺满」的背景图（cover：只缩放不拉伸，溢出部分由画布裁掉）
-   *
-   * 用于**构图可裁**的底图（选角背景：一整幅天空+地面，没有必须完整可见的 logo/文字）。
-   * 登录与加载背景不在此列 —— 那两张的构图里有 logo 与合规文字，裁掉就是内容缺失。
-   * @param name 元素名称
-   * @param src 图片资源路径
-   * @param onTextureLoaded 素材原始尺寸回调（加载完拿它算铺满尺寸，见 fitCover）
-   */
-export function createCoverImage(name: string, src: string, onTextureLoaded?: (textureSize: Size) => void) {
-    return UiHelper.createCoverNode(name, src, onTextureLoaded);
-  }
-
-  /** 按屏幕尺寸给背景算铺满尺寸（cover）：等比缩放，永远铺满且不变形 */
-export function fitCover(node: Node, textureSize: Size) {
-    UiHelper.fitCoverNode(node, textureSize);
-  }
-
-  /** 创建文本 */
-export function createText(
-    name: string,
-    text: string,
-    fontSize: number,
-    position: Vec2 = new Vec2(),
-    size: Size = new Size(),
-    color: Color = Color.WHITE,
-    horizontalAlign: Label["horizontalAlign"] = Label.HorizontalAlign.CENTER,
-    verticalAlign: Label["verticalAlign"] = Label.VerticalAlign.CENTER,
-  ) {
-    return UiHelper.createLabel(name, text, color, fontSize, position, size, horizontalAlign, verticalAlign);
-  }
-
-  /** 创建横向排列容器 */
-export function createRow(name: string, spacing: number, position: Vec2 = new Vec2(), size: Size = new Size()) {
-    return UiHelper.createFlexRow(name, spacing, position, size);
-  }
-
-  /** 创建纵向排列容器 */
-export function createColumn(name: string, spacing: number, position: Vec2 = new Vec2(), size: Size = new Size()) {
-    return UiHelper.createFlexCol(name, spacing, position, size);
-  }
-
-  /** 创建网格排列容器（从左到右排满换行、从上到下；高度为 0 时按内容自适应且锚点顶对齐） */
-export function createGrid(name: string, spacingX: number, spacingY: number, position: Vec2 = new Vec2(), size: Size = new Size()) {
-    return UiHelper.createGrid(name, spacingX, spacingY, position, size);
-  }
-
-  /** 创建滚动视图（内容纵向排列、可上下滑动） */
-export function createScrollView(name: string, position: Vec2, size: Size, spacing: number = 3, padding: number = 0) {
-    return UiHelper.createScrollView(name, position, size, spacing, padding);
-  }
-
-  /**
-   * 为已有节点施加"横向排列容器"样式（组件自身即容器时使用，避免多包一层节点）
-   * @returns 该节点的 Layout 组件
-   */
-export function applyRowStyle(node: Node, spacing: number, position: Vec2 = new Vec2(), size: Size = new Size()) {
-    return UiHelper.applyFlexRowStyle(node, spacing, position, size);
-  }
-
-  /**
-   * 为已有节点施加"纵向排列容器"样式（组件自身即容器时使用，避免多包一层节点）
-   * @returns 该节点的 Layout 组件
-   */
-export function applyColumnStyle(node: Node, spacing: number, position: Vec2 = new Vec2(), size: Size = new Size()) {
-    return UiHelper.applyFlexColStyle(node, spacing, position, size);
-  }
-
-  /** 创建带资源图的按钮（可选文字） */
-export function createTexturedButton(name: string, src: string, text: string = "", position: Vec2 = new Vec2(), size: Size = new Size(129, 54), textColor: Color = Color.WHITE, fontSize: number = 20) {
-    const button = UiHelper.createButton(name, src, position, size);
-    if (text) button.addChild(UiHelper.createLabel(`${name}_label`, text, textColor, fontSize, new Vec2(), size));
-    return button;
-  }
-
-  /** 创建开关组 */
-export function createToggleGroup(name: string, toggles: Node[], spacing: number, position: Vec2 = new Vec2()) {
-    return UiHelper.createToggleGroup(name, toggles, spacing, position);
-  }
 
   /**
    * 把节点的内容尺寸按 contain 缩进外框（保持素材宽高比，最长的边贴到外框）
