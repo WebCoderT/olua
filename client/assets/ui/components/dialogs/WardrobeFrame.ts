@@ -15,7 +15,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 由 Game 场景的 `Game.wardrobeFramePrefab` 静态注入（与 DialogFrame / NpcDialog 同款，
  * 不走 resources.load）。两个总览弹窗（称号 / 元神）共用这一份骨架，**代码只写文案与动态内容**。
  *
- * 几何重排 / 尺寸 / 编辑器摆位继承 `DialogFrameBase`（两骨架同一套公式）；这里只留
+ * 头部几何 / 尺寸唯一真相 = 本 prefab 的静态摆位（#2263），运行时零覆写；这里只留
  * 总览特有的三栏锚点、`Node` + getter 形态的标题，以及关闭键直销毁的老行为路径。
  * 与通用骨架的 `bindDialogRoot` / DIALOG_CLOSE_EVENT（#1717）刻意保持原样 —— 总览的嵌套壳
  * 由 `dialog-kit.adoptNestedShell` 收养，改关闭口径会碰两处，暂不动。
@@ -52,11 +52,6 @@ export default class WardrobeFrame extends DialogFrameBase {
   /** 右栏底部双按钮排锚点（佩戴外显 / 属性生效，224×46） */
   @property({ type: Node })
   public buttonRowSlot: Node | null = null;
-
-  /** 标题节点（基类重排用；本骨架是 Node 直引） */
-  protected titleTarget(): Node | null {
-    return this.titleLabelNode;
-  }
 
   protected start() {
     // 行为接线只在运行时（start 不进编辑器执行路径）
