@@ -2,6 +2,7 @@ import { _decorator, Button, Component, Label, Node, Prefab, Sprite } from "cc";
 import { buttonTone, type ToneKey } from "../../../configs/sizes";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { setTint } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -9,8 +10,8 @@ const { ccclass, property } = _decorator;
  * 按钮 View（#2283）
  *
  * 底板 / 亮带 / 1px 描边已烘进 `lib/PrimaryButton.prefab` 的图片底（Sprite）与静态节点；
- * 本组件不再运行时 `Graphics.roundRect + fill`，也没有 `create()` 手拼路径 —— 缺 prefab
- * 或缺 Label 一律 fail-fast。只写动态文案、按钮色调文字色（状态色白名单）、可用态与事件。
+ * 静态几何 / 配色由 prefab 决定，缺 prefab 或缺 Label 一律 fail-fast。
+ * 只写动态文案、按按钮色调数据着色、可用态与事件。
  * 文案由 props 落到 Label：嵌套实例改不到第二层子件，与 MenuRow 同一套。
  */
 @ccclass("ToneButton")
@@ -74,9 +75,9 @@ export default class ToneButton extends Component {
 
   public isInteractable(): boolean { return this.interactable; }
 
-  /** 动态状态色白名单：色调 / 可用态来自数据，色值只在 configs/sizes.buttonTone */
+  /** 色调 / 可用态来自业务数据，色值只在 configs/sizes.buttonTone */
   private applyLabelColor(): void {
     const tone = this.interactable ? buttonTone[this.tone] : buttonTone.disabled;
-    this.label!.color = tone.text;
+    setTint(this.label!, tone.text);
   }
 }

@@ -64,8 +64,6 @@ const TIP_MERGE_MAX_GROUPS = 3;
 const TIP_SUM_PARAMS = ["count", "amount", "granted", "price", "used"];
 /** 入账类提示合并后不再带道具名与余额，统一说合计（见 renderActiveTip） */
 const TIP_BIND_GOLD_NAMES = new Set(["money_use_success_tip", "red_packet_use_success_tip"]);
-/** 合并后超过这个字数就交给 Label 自动缩字号，避免 480 宽的飘字被裁掉 */
-const TIP_SHRINK_LENGTH = 28;
 
 interface TipGroup {
   /** 合并判据：固定文案用 key，直接给的文案用文本本身 */
@@ -151,7 +149,7 @@ function pushNormalTip(name: string, text: string, params?: TextParams) {
   ) {
     mergeTipIntoActive(activeTip.groups, name, text, params);
     const merged = renderActiveTip(activeTip.groups);
-    activeTip.view.setText(merged, merged.length > TIP_SHRINK_LENGTH ? Label.Overflow.SHRINK : Label.Overflow.CLAMP);
+    activeTip.view.setText(merged);
     restartActiveTip(activeTip);
     return;
   }

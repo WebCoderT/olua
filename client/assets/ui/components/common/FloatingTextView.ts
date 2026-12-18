@@ -1,5 +1,6 @@
-import { _decorator, Canvas, Component, director, instantiate, isValid, Label, Node, Prefab, UIOpacity } from "cc";
+import { _decorator, Canvas, Component, director, isValid, Label, Node, Prefab, UIOpacity } from "cc";
 import LayerManager from "../../core/LayerManager";
+import { inheritLayer, spawnFromPrefab } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -10,7 +11,7 @@ const { ccclass, property } = _decorator;
  * 伤害 / 格挡 / MISS、战力升降、技能、经验）；本组件只按数据切一个槽 active、写动态文案、
  * 摆位 / 计时 / 播上浮淡出。缺 prefab 或缺槽一律 fail-fast，不留代码手拼兜底。
  *
- * 九种样式不再由代码注入 fontSize / color —— 全部在 prefab 里定版，运行时零样式赋值。
+ * 九种样式的字号与配色全部在 prefab 里定版，运行时零样式赋值。
  */
 export type FloatingTextKind =
   | "tip_message" | "tip_error"
@@ -50,7 +51,7 @@ export default class FloatingTextView extends Component {
   public static spawn(kind: FloatingTextKind, text: string): FloatingTextView {
     const prefab = FloatingTextView.prefab;
     if (!prefab || !isValid(prefab)) throw new Error("[tip-fx] FloatingText.prefab 未注入：请确认场景 floatingTextPrefab 已绑定（#2287 fail-fast）");
-    const node = instantiate(prefab);
+    const node = spawnFromPrefab(prefab);
     const view = node.getComponent(FloatingTextView);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -74,7 +75,7 @@ export default class FloatingTextView extends Component {
     const scene = director.getScene();
     if (!scene || !isValid(scene)) return;
     const host = scene.children.find((child) => !!child.getComponent(Canvas)) ?? scene;
-    node.layer = host.layer;
+    inheritLayer(node, host);
     host.addChild(node);
   }
 
@@ -113,15 +114,13 @@ export default class FloatingTextView extends Component {
     }
     const label = this[SLOT_OF[kind]]!.getComponent(Label)!;
     label.string = text;
-    label.overflow = Label.Overflow.CLAMP;
     this.current = label;
   }
 
-  /** 合并飘字：只写动态文案与缩字策略，不碰字号 / 颜色（都烘在 prefab） */
-  public setText(text: string, overflow?: Label["overflow"]): void {
+  /** 合并飘字：只写动态文案，排版策略烘在 prefab */
+  public setText(text: string): void {
     if (!this.current) throw new Error("[tip-fx] FloatingTextView 未 apply，不能 setText");
     this.current.string = text;
-    if (overflow !== undefined) this.current.overflow = overflow;
   }
 
   /** 上浮淡出用的透明度组件（烘在 prefab 根节点，运行时只改 opacity 数值） */

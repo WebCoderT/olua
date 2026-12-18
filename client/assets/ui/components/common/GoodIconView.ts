@@ -1,4 +1,4 @@
-import { _decorator, Animation, Component, instantiate, isValid, Label, Node, Prefab, Size, Sprite, UITransform } from "cc";
+import { _decorator, Animation, Component, isValid, Label, Node, Prefab, Size, Sprite, UITransform } from "cc";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import UiHelper from "../../helpers/UiHelper";
 import { GoodDetailSlotOptions } from "../../helpers/parts/item-parts";
@@ -12,6 +12,7 @@ import type { Goods } from "../../../types/good";
 import { getStackBadge, StackBadge } from "../../../configs/items";
 import type { AppearanceEffect } from "../../utils/net/ApiModels";
 import Badge from "./Badge";
+import { fitSlot, placeAt, setImage, setTint, spawnFromPrefab } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -54,7 +55,7 @@ export default class GoodIconView extends Component {
   public static spawn(good: Goods, count?: number, options?: GoodDetailSlotOptions): Node {
     const prefab = GoodIconView.prefab;
     if (!prefab || !isValid(prefab)) throw new Error("[good-icon] GoodIcon.prefab 未注入：请确认 Game 场景 goodIconPrefab 已绑定（#2281 fail-fast）");
-    const node = instantiate(prefab);
+    const node = spawnFromPrefab(prefab);
     const view = node.getComponent(GoodIconView);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -84,14 +85,14 @@ export default class GoodIconView extends Component {
     const icon = this.iconNode!;
     const sprite = icon.getComponent(Sprite)!;
     icon.active = true;
-    sprite.spriteFrame = null;
+    setImage(sprite, null);
     sprite.grayscale = false;
     const token = {};
     (icon as Node & { __bagIconToken?: object }).__bagIconToken = token;
     UiHelper.loadSprite(good.icon, (frame) => {
       if ((icon as Node & { __bagIconToken?: object }).__bagIconToken !== token) return;
       if (!isValid(icon) || !isValid(sprite)) return;
-      sprite.spriteFrame = frame;
+      setImage(sprite, frame);
     });
 
     GoodIconView.applyBorder(this.borderNode!, good);
@@ -135,10 +136,10 @@ export default class GoodIconView extends Component {
 
   /** 显示效果（偏移 × 尺寸倍率）：只按数据摆位，不写死几何 */
   private static applyEffect(node: Node, effect: AppearanceEffect): void {
-    if (effect.x || effect.y) node.setPosition(effect.x, effect.y);
+    if (effect.x || effect.y) placeAt(node, effect.x, effect.y);
     if (effect.scale !== 1) {
       const transform = node.getComponent(UITransform);
-      if (transform) transform.setContentSize(transform.contentSize.width * effect.scale, transform.contentSize.height * effect.scale);
+      if (transform) fitSlot(transform, transform.contentSize.width * effect.scale, transform.contentSize.height * effect.scale);
     }
   }
 
@@ -155,7 +156,7 @@ export default class GoodIconView extends Component {
       label.setFull(badge.full);
     } else if (label) {
       label.string = badge.text;
-      label.color = badge.full ? bagGridLayout.badge.fullColor : bagGridLayout.badge.color;
+      setTint(label, badge.full ? bagGridLayout.badge.fullColor : bagGridLayout.badge.color);
     }
   }
 

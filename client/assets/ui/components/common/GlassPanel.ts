@@ -1,5 +1,6 @@
 import { _decorator, Color, Component, Node, Prefab, Sprite, isValid } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { setTint } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -7,11 +8,10 @@ const { ccclass, property } = _decorator;
  * 玻璃底板的 View（#2283）
  *
  * 圆角填充与 1px 内缩边已烘成两枚 `cc.Sprite` 静态子件（白形状 PNG + `_color`），
- * 由 `gen-common-control-baked.cjs` 生成；不再运行时 `roundRect + fill`，也不再
- * `addComponent(Graphics)`。缺 `bakedNodes` 一律 fail-fast，不留手拼兜底。
+ * 由 `gen-common-control-baked.cjs` 生成。缺 `bakedNodes` 一律 fail-fast，不留手拼兜底。
  *
- * `setPalette()` 是**动态状态色白名单**的唯一出口：调用方按数据（区服可进入 / 当前选中、
- * 状态提示强调色等）给色，只改已烘 Sprite 的 `_color`，不改几何 / 字号 / 层级。
+ * `setPalette()` / `setBorder()` 只给已烘静态图片着数据色（区服可进入 / 当前选中、
+ * 状态提示强调色等），不改几何 / 字号 / 层级。
  */
 @ccclass("GlassPanel")
 export default class GlassPanel extends Component {
@@ -47,12 +47,12 @@ export default class GlassPanel extends Component {
 
   /** 数据驱动的状态色：只给已烘两层着色，不重画几何 */
   public setPalette(fill: Color, border: Color): void {
-    this.spriteAt(1).color = fill;
-    this.spriteAt(0).color = border;
+    setTint(this.spriteAt(1), fill);
+    setTint(this.spriteAt(0), border);
   }
 
   /** 兼容旧调用：只给边框换强调色，填充沿用 prefab 烘焙色 */
   public setBorder(border: Color): void {
-    this.spriteAt(0).color = border;
+    setTint(this.spriteAt(0), border);
   }
 }

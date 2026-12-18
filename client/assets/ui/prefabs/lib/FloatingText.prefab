@@ -230,7 +230,7 @@
     "_fontSize": 16,
     "_fontFamily": "Arial",
     "_lineHeight": 24,
-    "_overflow": 1,
+    "_overflow": 2,
     "_enableWrapText": false,
     "_font": {
       "__uuid__": "621fa594-849f-483b-b60c-702eb27c17e2",

@@ -5,7 +5,7 @@
  * `ui/components/common/` 下仍被业务调用的控件，把圆角底板 / 描边 / 圆点 / 竖线 / 玻璃面板 /
  * 弹窗矢量底等**静态几何**烘成 prefab 里的静态 `cc.Sprite` 子件：PNG 掩码 + `_color` 着色，
  * 绘制指令不再依赖运行时 `Graphics`。组件退化为 View：只写动态文本、切 active、绑事件。
- * 状态色（选中 / 危险 / hover / 关系 / 血量类数据色）走白掩码着色白名单，见各 View 注释。
+ * 状态色（选中 / 危险 / hover / 关系 / 血量类数据色）走白掩码 + 数据着色，见各 View 注释。
  *
  * 幂等：形状 PNG 内容 hash → 文件名 / uuid；已烘组件写 `__bakedCommon: true`，重跑跳过。
  * 写盘前 CRLF→LF 规范化，`node gen-common-control-baked.cjs` 连跑两次 hash 一致。

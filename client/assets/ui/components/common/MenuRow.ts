@@ -2,6 +2,7 @@ import { _decorator, Component, Label, Node } from "cc";
 import { T } from "../../../configs/tokens";
 import { HAS_MOUSE, trackUiPress } from "../../utils/input/Pointer";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { setTint } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -10,7 +11,7 @@ const { ccclass, property } = _decorator;
  *
  * 悬停底色（普通 / 危险）已烘成两枚静态 `cc.Sprite` 子件，行高 / 圆角 / 字号都在 prefab；
  * 组件只写动态文案、按 danger × hover 切 active、绑点击与悬停事件。
- * 文本色随 danger/hover 走 `configs/tokens`（动态状态色白名单），不在代码里写色值常量。
+ * 文本色随 danger/hover 走 `configs/tokens` 的档位数据，不在代码里写色值常量。
  */
 @ccclass("MenuRow")
 export default class MenuRow extends Component {
@@ -103,9 +104,9 @@ export default class MenuRow extends Component {
     const hover = this.hovering && this.interactable;
     this.bakedNodes[0].active = hover && !this.danger;
     this.bakedNodes[1].active = hover && this.danger;
-    // 动态状态色白名单：danger / hover 是数据或交互状态，色值只在 configs/tokens
-    this.icon!.color = this.danger ? T.ember[3] : T.gold[3];
-    this.label!.color = this.danger ? T.ember[4] : this.hovering ? T.text[1] : T.text[2];
-    this.hint!.color = T.text[4];
+    // danger / hover 是业务与交互状态，色值只在 configs/tokens
+    setTint(this.icon!, this.danger ? T.ember[3] : T.gold[3]);
+    setTint(this.label!, this.danger ? T.ember[4] : this.hovering ? T.text[1] : T.text[2]);
+    setTint(this.hint!, T.text[4]);
   }
 }

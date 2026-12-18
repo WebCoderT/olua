@@ -1,15 +1,16 @@
 import { _decorator, Color, Component, Label, Node, Prefab, Sprite } from "cc";
 import { T } from "../../../configs/tokens";
 import { markClickThrough } from "../../utils/input/UiHit";
+import { setTint } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
 /**
  * 角标 View（#2283）
  *
- * 胶囊底板 / 1px 内缩边烘成两枚静态 `cc.Sprite`（白形状 PNG + `_color`），不再运行时
- * `roundRect + fill`；字号烘在 prefab 的 Label 上。组件只写文案与状态色：
- * `full` / `tone` 是数据驱动的状态色白名单，只改已烘 Sprite / Label 的 `_color`。
+ * 胶囊底板 / 1px 内缩边烘成两枚静态 `cc.Sprite`（白形状 PNG + 静态着色），
+ * 字号烘在 prefab 的 Label 上。组件只写文案与数据色：`full` / `tone` 是业务数据，
+ * 只给已烘 Sprite / Label 着数据色，不改几何 / 字号。
  */
 @ccclass("Badge")
 export default class Badge extends Component {
@@ -63,12 +64,12 @@ export default class Badge extends Component {
     const border = this.bakedNodes[0].getComponent(Sprite);
     const fill = this.bakedNodes[1].getComponent(Sprite);
     if (!border || !fill) throw new Error("[badge] 烘焙底板缺 cc.Sprite（#2283 fail-fast）");
-    border.color = palette.border;
-    fill.color = palette.fill;
+    setTint(border, palette.border);
+    setTint(fill, palette.fill);
     this.bakedNodes[0].active = this.showPlate;
     this.bakedNodes[1].active = this.showPlate;
-    // 动态状态色白名单：满叠 / tone 来自数据，色值只在 configs/tokens.badge
-    this.label!.color = !this.showPlate && this.full ? T.ember[4] : palette.text;
+    // 满叠 / tone 来自业务数据，配色只在 prefab 与 configs/tokens 的档位
+    setTint(this.label!, !this.showPlate && this.full ? T.ember[4] : palette.text);
   }
 }
 
