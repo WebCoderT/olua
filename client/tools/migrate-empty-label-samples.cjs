@@ -75,11 +75,6 @@ const SPECS = {
   "hud/ChatPickRow.prefab": {
     "Name[inline]": "苍狼",
   },
-  "lib/ListRow.prefab": {
-    ListRow_name: "玄铁剑",
-    ListRow_meta: "等级 20 · 战士",
-    ListRow_reward: "×1",
-  },
 
   // ── C 类：数据位样例（用户拍板全修）──
   "GuideOverlay.prefab": {

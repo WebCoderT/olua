@@ -61,8 +61,6 @@ function toneDefault() {
   return toneDefaultCache;
 }
 
-const LIST_ROW_REL = "ui/prefabs/lib/ListRow.prefab";
-const LIST_ROW_COMP = scriptType("ui/components/common/ListRow.ts.meta");
 const SKILL_ROW_REL = "ui/prefabs/dialogs/SkillRow.prefab";
 
 /** 目标 prefab 的根节点名 = 文件名（嵌套实例的 `_name` / `_lpos` override 走这个 key） */
@@ -99,31 +97,6 @@ function baseOverrides(rel, { name, x, y, w, h }) {
 }
 
 /**
- * 列表行（`lib/ListRow.prefab`）的 override
- *
- * `text` 是行数据（`nameText` / `metaText` / `rewardText` / `ready`），`geom` 是**来自
- * configs** 的那几个数（`nameX` / `rewardX` / 字号…）。#2203 起 ListRow.prefab 的缺省值
- * 已烘成任务弹窗下方三行静态样例的外观（542×70 / 圆角 6 / 左缘 -207 / 奖励右缘 186），
- * 与 QuestDialog 内联 layout 的 `row` 同口径；仍写全 override 是为了不让后续漂移悄悄发生。
- */
-function listRowOverrides(opt) {
-  const root = rootNameOf(LIST_ROW_REL);
-  const out = baseOverrides(LIST_ROW_REL, opt);
-  const props = {
-    nameText: opt.nameText ?? "",
-    metaText: opt.metaText ?? "",
-    rewardText: opt.rewardText ?? "",
-    ready: !!opt.ready,
-    ...(opt.geom ?? {}),
-    ...(opt.colors ?? {}),
-  };
-  for (const [key, value] of Object.entries(props)) {
-    out.push({ comp: `${root}|${LIST_ROW_COMP}`, path: [key], value });
-  }
-  return out;
-}
-
-/**
  * 有行 prefab 的列表清单（**加一份就加一行**）
  *
  * - `content`：滚动框的内容容器节点名（`ScrollView._content` 指的那个）
@@ -147,15 +120,8 @@ const CONTENT_SAMPLES = [
     requiredProps: [],
     distinctProps: [],
   },
-  {
-    prefab: "PartyDialog.prefab",
-    content: "party_member_list_content",
-    rel: LIST_ROW_REL,
-    comp: LIST_ROW_COMP,
-    sample: "party_member_row_sample",
-    requiredProps: ["nameText", "metaText", "ready", "nameX"],
-    distinctProps: ["nameText", "metaText", "nameX"],
-  },
+  // #2214：PartyDialog 的 party_member_row_sample（ListRow 实例）已随 ListRow 死代码链路下线；
+  // 成员行是 #2213 P0 待整改项，届时需重建行 prefab 并在此重新登记。
   {
     prefab: "SkillListDialog.prefab",
     // #1795：滚动区是 `lib/ScrollArea.prefab` 的实例，内容容器在 prefab 内部 ——
@@ -651,14 +617,11 @@ function groupedContentErrors(objs, spec) {
 }
 
 module.exports = {
-  LIST_ROW_REL,
-  LIST_ROW_COMP,
   SKILL_ROW_REL,
   TONE_BUTTON_REL,
   TONE_BUTTON_RELS,
   CONTENT_SAMPLES,
   GROUPED_CONTENTS,
-  listRowOverrides,
   baseOverrides,
   contentSampleErrors,
   groupedContentErrors,

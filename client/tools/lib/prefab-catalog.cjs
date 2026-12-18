@@ -39,7 +39,6 @@ const BASE = [
   "Card",
   // #2178：总览左栏卡片（佩戴 / 生效 / 圆点三态烘在 prefab，运行时只切 active）
   "WardrobeCard",
-  "ListRow",
   "ScrollArea",
   // 第二批（#1795 收尾）：Graphics / Sprite 三种载体
   "RoundPlate",
@@ -55,9 +54,8 @@ const BASE = [
 ];
 
 /** 公用组合件（由基础件拼成；名字留在这里，后续新增就加一行） */
-const PARTS = [
-  "ListRow", // 与 base 重叠：它同时是「行」的公共件，保留在 base 里由 audit 兜
-];
+// #2214：ListRow 死代码链路已下线，PARTS 暂时为空（保留空数组，tierOf 结构不变）
+const PARTS = [];
 
 /** 功能件 → 功能域 */
 const FEATURES = {
