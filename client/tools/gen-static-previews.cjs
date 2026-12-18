@@ -148,6 +148,9 @@ const SPECS = [
       ]),
     }),
   },
+  // #2229：屏幕聊天气泡不是静态预览项 —— 底板两态 / 边框 / Label / 截断口径烘在
+  // ChatBubble.prefab，ChatBubbleStack.prefab 烘 Layout 槽位；由 gen-chat-bubble-prefabs.cjs 生成，
+  // 运行时 hideStaticPreview + instantiate。本清单不加气泡样例（加回会在预览里冒出假气泡）。
   // #2223：公告板的两条内联样例（board_static_grid / board_static_body）已移除 ——
   // 列表样例与正文 Label 由 gen-announcement-row-prefabs.cjs 烘成嵌套 prefab / 实体 Label。
   // #2190：任务详情弹窗删除，原 quest_detail 静态预览一并移除（保留 spec 会在全量重跑时烘回不存在的 prefab）。

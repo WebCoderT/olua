@@ -2745,6 +2745,14 @@
       "__uuid__": "c31f5e07-64b0-4a41-8db7-6e5a3d90b127",
       "__expectedType__": "cc.Prefab"
     },
+    "chatBubbleStackPrefab": {
+      "__uuid__": "2feea68f-6dfc-4443-bf69-03635abb705d",
+      "__expectedType__": "cc.Prefab"
+    },
+    "chatBubblePrefab": {
+      "__uuid__": "ac1c251d-f32f-4e5a-9acf-42bf3e3aba5d",
+      "__expectedType__": "cc.Prefab"
+    },
     "autoBattleTipPrefab": {
       "__uuid__": "d1ad9b7d-e8cb-4f46-a23c-2dba9c095155",
       "__expectedType__": "cc.Prefab"
