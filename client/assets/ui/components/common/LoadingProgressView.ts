@@ -1,10 +1,14 @@
 import { _decorator, Color, Component, Graphics, Label, Node, tween } from "cc";
-import { loadingLayout } from "../../configs/scenes";
+import { loadingLayout } from "../../../configs/scenes";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
 /**
- * Loading 场景「随进度连续变化」的绘制载体（#2142）
+ * Loading 场景「随进度连续变化」的绘制载体（#2142；#2303 起归入 common/）
+ *
+ * #2303 口径：组件载体是 prefab / 场景上的静态件，按 @property 绘制自己；本文件从
+ * `ui/components/` 根级移到 `ui/components/common/`，与 VectorBarFill / NobleProgressView
+ * 等绘制载体同目录。宿主 `Loading.ts` 只调 `setProgress(ratio)` 数据接口，不碰样式 API。
  *
  * Loading 的常驻元素已全部烘进 `Loading.scene`（背景 / 环 / 文字 / 底部条 / 四阶段 / 失败面板），
  * 只剩这几样是**随加载进度连续变化**、场景烘不出来的矢量绘制：
