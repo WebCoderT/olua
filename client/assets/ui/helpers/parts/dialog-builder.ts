@@ -142,7 +142,7 @@ export function drawGlassPlate(graphics: Graphics, size: Size, radius: number, b
 
 /**
  * 通用弹窗缺省尺寸（#1863 内联，原 configs dialogFrame.size = ui.css --dlg-w-md/--dlg-h-md）；
- * 不传尺寸的弹窗用它，prefab 骨架随后被 setSize 撑到目标尺寸。
+ * 不传尺寸的弹窗用它；宿主行为容器随后被 setContentSize 撑到目标尺寸（宿主无视觉像素）。
  */
 export const DIALOG_FRAME_SIZE = new Size(T.stage.dlgWidthMd, T.stage.dlgHeightMd);
 
@@ -174,8 +174,8 @@ export { bindDialogRaiseOnPress } from "../../utils/input/DialogBehavior";
    * 骨架对齐 `design/olua-ui` 的 `.panel--rivet` + `.panel-head`：
    * 底板（VectorPlate）→ 标题栏拖拽柄 → 居中标题 + 44×1 短金线 → 右上关闭键。
    * prefab 由 Game 场景的 `Game.dialogFramePrefab` 注入（NpcDialog 同款静态引用）；
-   * 代码只写**文案与尺寸**（frame.setTitle / setSize），摆位与样式全部归 prefab
-   * —— 组件 onLoad 自动接线 blockClickThrough / 置顶提层 / 拖拽 / 关闭键销毁（原 createDialogBg 行为）。
+   * 代码只写宿主节点名与尺寸（宿主无视觉像素）；标题与头部几何全由本体 prefab 内嵌壳烘死
+   * （#2263），组件 onLoad/start 自动接线 blockClickThrough / 置顶提层 / 拖拽 / 关闭键销毁。
    * 签名不变，调用点零改动；prefab 未注入 = 场景配置错误，直接抛错暴露（不留代码兜底路径）。
    *
    *

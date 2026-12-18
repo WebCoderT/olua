@@ -64,9 +64,9 @@ export function mountShellBody(body: Node, hostDialog: Node = body): Node | null
  * 整窗行为（关闭 / 拖拽 / 置顶）由 DialogFrame.bindDialogRoot 改挂到宿主根。
  *
  * ⚠️ 2026-12-16 全局静态化口径：标题与尺寸是静态外观，唯一真相在本体 prefab 内嵌壳的
- * override（编辑器所见即运行时所得）。`bindDialogRoot` 内部已按壳自身 contentSize
- * （prefab 烘值）重排头部四件，因此这里**不再写** config.title / config.size——那两个字段
- * 属历史遗留，只是宿主行为容器的尺寸仍在 createDialog 里用（宿主无视觉像素，不算样式）。
+ * override（编辑器所见即运行时所得）。#2263 起头部四件的摆位/尺寸也全烘在 prefab，
+ * `bindDialogRoot` 只改行为宿主，不再重排；这里**不写** config.title / config.size——
+ * 那两个字段属历史遗留，只是宿主行为容器的尺寸仍在 createDialog 里用（宿主无视觉像素，不算样式）。
  */
 export function bindNestedShell(dialog: Node, config: DialogFrameConfig): void {
   const frame = dialog.getComponentInChildren(DialogFrame);
