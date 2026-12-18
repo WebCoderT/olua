@@ -1,5 +1,4 @@
 import { _decorator, Component, Graphics, Label, Node, Prefab, Size, Sprite, SpriteFrame, UITransform, Vec2 } from "cc";
-import { T } from "../../../configs/tokens";
 import { fitContain } from "../../utils/layout/fit";
 
 const { ccclass, property, executeInEditMode } = _decorator;
@@ -30,11 +29,11 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 缩放本身由弹窗驱动（滚轮 / 拖拽手势在 MapPreviewDialog，因为要区分「点击寻路」与「拖拽平移」），
  * 这里只提供状态与几何约束；`onViewChanged` 供弹窗在视图变化后重排 NPC 名字、立即重绘点位。
  *
- * 提示行不写死 y：`hintInset` 是「画布底边到提示行顶边的距离」，每次定尺寸都重算 ——
- * 提示行永远贴在画布下沿外面那条固定带上（稿 19-map 的 `.notice-row`），不跟实际图高走
- * （图按比例缩小时画布仍占满，跟着图算就会浮在半空）。
+ * 提示行的位置 / 尺寸 / 字号 / 颜色全烘在 prefab（#2252）：容器 y 已烘死为 -150.5，
+ * 运行时不再按常量算位置，也不写任何静态样式 —— prefab 是唯一真相。
  *
- * 几何默认值内联在本类（#1863）；prefab 里改 @property 即生效（executeInEditMode：所见即所得）。
+ * 缩放约束 / 预览框上限的缺省值内联在本类（#1863）；prefab 里改 @property 即生效
+ * （executeInEditMode：所见即所得）。静态外观只读 prefab（#2252）。
  */
 @ccclass("MapPreviewBody")
 @executeInEditMode
@@ -83,8 +82,8 @@ export default class MapPreviewBody extends Component {
   /**
    * 提示行容器（稿 19-map 的 `.notice-row`：画布**下方**一行，左对齐）
    *
-   * 容器只负责定位（`placeHint` 按画布底边算 y），里面两个子件：行首小圆 i（图标槽）
-   * 与说明文字。位置不跟实际图高走 —— 等比缩放后图可能比画布矮，跟着图就会浮在半空。
+   * 位置 / 尺寸全烘在 prefab（#2252），运行时只读不写。里面两个子件：行首小圆 i（图标槽）
+   * 与说明文字，文案由弹窗按 configs 写入。
    */
   @property({ type: Node })
   public hintNode: Node | null = null;
@@ -141,29 +140,14 @@ export default class MapPreviewBody extends Component {
     );
   }
 
-  //#region 几何（prefab 为准；缺省值 = 旧配置读数，#1863 内联零行为变化）
+  //#region 几何约束（fitContain / clampPan 用；静态外观已烘进 prefab，#2252）
 
-  /** 预览区（= 视口）中心（相对弹窗中心；稿 19-map：画布 266 高贴头放 → 中心 y = -9） */
-  @property
-  public previewY: number = -9;
   /** 预览区最大宽（图片按比例 contain 进这块框；同时是视口宽） */
   @property
   public previewMaxWidth: number = 558;
   /** 预览区最大高（同时是视口高） */
   @property
   public previewMaxHeight: number = 266;
-  /** 提示行中心离预览图底边的距离（图高随比例变，位置每次定尺寸重算；稿实测 0 = 紧挨画布底） */
-  @property
-  public hintInset: number = 0;
-  /** 提示行文本框宽 */
-  @property
-  public hintWidth: number = 558;
-  /** 提示行文本框高 */
-  @property
-  public hintHeight: number = 17;
-  /** 提示行字号 */
-  @property
-  public hintFontSize: number = 11;
 
   //#endregion
 
@@ -194,8 +178,6 @@ export default class MapPreviewBody extends Component {
   private panY = 0;
 
   protected onLoad() {
-    // 摆位编辑器里也跑（executeInEditMode）
-    this.relayout();
     this.setPreviewSize(this.currentWidth, this.currentHeight);
   }
 
@@ -283,37 +265,7 @@ export default class MapPreviewBody extends Component {
     this.resize(this.routeLayer ? this.routeLayer.node : null, width, height);
     this.resize(this.dotsLayer ? this.dotsLayer.node : null, width, height);
     this.resize(this.markerLayer, width, height);
-    this.placeHint();
     this.applyView();
-  }
-
-  /**
-   * 提示行贴在**画布下沿外面**（稿 19-map 的 `.notice-row` 是画布下方独立一行）
-   *
-   * 画布底 = previewY - previewMaxHeight / 2；提示行顶边再往下让 `hintInset`，
-   * 中心 = 顶边 - 半行高。用 `previewMaxHeight` 而不是实际图高：等比缩放后图可能比
-   * 画布矮，提示行若跟着图走就会浮在半空、和画布底脱开。
-   */
-  private placeHint(): void {
-    const node = this.hintNode ?? this.hintLabelNode;
-    if (!node) return;
-    const canvasBottom = this.previewY - this.previewMaxHeight / 2;
-    node.setPosition(0, canvasBottom - this.hintInset - this.hintHeight / 2, 0);
-  }
-
-  /** 按 configs 摆好视口与提示行（预览图尺寸复原成最大框，装图后由 applyFrame 覆盖） */
-  public relayout(): void {
-    if (this.viewport) {
-      this.viewport.getComponent(UITransform)?.setContentSize(this.previewMaxWidth, this.previewMaxHeight);
-      this.viewport.setPosition(0, this.previewY, 0);
-    }
-    if (this.preview) this.preview.setPosition(this.panX, this.panY, 0);
-    if (this.hintNode) this.hintNode.getComponent(UITransform)?.setContentSize(this.hintWidth, this.hintHeight);
-    if (this.hintLabel) {
-      this.hintLabel.fontSize = this.hintFontSize;
-      this.hintLabel.color = T.text[3].clone();
-    }
-    this.placeHint();
   }
 
   /** 把缩放/平移落到预览图（并夹住越界），最后通知弹窗视图变了 */
