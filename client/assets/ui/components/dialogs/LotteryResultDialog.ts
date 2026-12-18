@@ -14,7 +14,7 @@ import ToneButton from "../common/ToneButton";
 const RESULT_FRAME = {
   name: "lottery_result_dialog",
   title: getText("lottery_result_heading"),
-  size: new Size(640, 210),
+  size: Size.ZERO.clone().set(640, 210),
 };
 
 /**

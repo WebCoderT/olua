@@ -23,7 +23,7 @@ import { judgeLevelOf } from "../../core/level-gate";
 const layout = {
   name: "mall_dialog",
   title: getText("mall_dialog_title"),
-  size: new Size(600, 480),
+  size: Size.ZERO.clone().set(600, 480),
   card: { columns: 3 },
   pagination: { rowsPerPage: 2 },
 };

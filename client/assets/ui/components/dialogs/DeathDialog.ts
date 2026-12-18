@@ -31,8 +31,8 @@ const layout = {
   /** 主面板（稿 `.death`：560 宽，内容 44/40 内距；这里给固定外框） */
   panel: {
     name: "death_panel",
-    position: new Vec2(0, 0),
-    size: new Size(560, 260),
+    position: Vec2.ZERO.clone().set(0, 0),
+    size: Size.ZERO.clone().set(560, 260),
     fill: T.surface[0],
     fillTop: T.ember[1],
     fillTopRatio: 0.5,
@@ -40,21 +40,19 @@ const layout = {
     radius: T.radius.r3,
   },
   /** 标题「您已死亡」（稿 38px → 收敛到令牌 f40，不为单屏造新档） */
-  title: { text: "您已死亡", position: new Vec2(0, 64), size: new Size(520, 48), fontSize: T.fontSize.f40, color: T.ember[4] },
+  title: { text: "您已死亡", position: Vec2.ZERO.clone().set(0, 64), size: Size.ZERO.clone().set(520, 48), fontSize: T.fontSize.f40, color: T.ember[4] },
   /** 标题下的一句说明（复活代价与去处） */
   subtitle: {
     text: "可原地复活（消耗一枚还魂丹），或回到城内安全复活",
-    position: new Vec2(0, 20),
-    size: new Size(500, 20),
+    position: Vec2.ZERO.clone().set(0, 20),
+    size: Size.ZERO.clone().set(500, 20),
     fontSize: T.fontSize.f12,
     color: T.text[3],
   },
   /** 两个复活按钮（稿 `.acts`：196×46、间距 16、居中 → 中心 ±106） */
-  buttonSize: new Size(196, 46),
-  buttonFontSize: T.fontSize.f16,
-  reviveInPlaceButton: { name: "revive_in_place_button", text: "原地复活", position: new Vec2(-106, -62) },
-  reviveSafeButton: { name: "revive_safe_button", text: "安全复活", position: new Vec2(106, -62) },
-};
+  buttonSize: Size.ZERO.clone().set(196, 46),
+  reviveInPlaceButton: { name: "revive_in_place_button", text: "原地复活", position: Vec2.ZERO.clone().set(-106, -62) },
+  reviveSafeButton: { name: "revive_safe_button", text: "安全复活", position: Vec2.ZERO.clone().set(106, -62) }};
 
 
 export default class DeathDialog extends Node {

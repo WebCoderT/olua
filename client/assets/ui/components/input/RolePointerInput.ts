@@ -55,9 +55,9 @@ export default class RolePointerInput {
   /** 是否跑动（右键按下） */
   private run = false;
   /** 移动方向（八方向之一的单位向量；零向量表示不移动）= 当前步的方向 */
-  private direction: Vec2 = new Vec2();
+  private direction: Vec2 = Vec2.ZERO.clone();
   /** 按住期间指针的最新方向（只在步边界采用，步中途不转向） */
-  private pendingDirection: Vec2 = new Vec2();
+  private pendingDirection: Vec2 = Vec2.ZERO.clone();
   /** 当前是否有一步在走（按下未定出方向时为 false，等 MOUSE_MOVE 出死区再起第一步） */
   private stepping = false;
   /** 当前步还剩多少像素（按实际位移扣减） */
@@ -172,7 +172,7 @@ export default class RolePointerInput {
       this.startStep(direction);
     } else {
       // 死区内按下：只记状态，等 MOUSE_MOVE 出死区起第一步
-      this.direction = new Vec2();
+      this.direction = Vec2.ZERO.clone();
       this.onStateChanged();
     }
   }
@@ -240,8 +240,8 @@ export default class RolePointerInput {
     this.finishing = false;
     this.pressed = false;
     this.run = false;
-    this.direction = new Vec2();
-    this.pendingDirection = new Vec2();
+    this.direction = Vec2.ZERO.clone();
+    this.pendingDirection = Vec2.ZERO.clone();
     this.lastTickPos = null;
     this.blockedSince = 0;
     if (wasMoving) this.onStateChanged();
@@ -256,7 +256,7 @@ export default class RolePointerInput {
     const wasMoving = this.direction.lengthSqr() > 0;
     this.pressed = false;
     this.run = false;
-    this.direction = new Vec2();
+    this.direction = Vec2.ZERO.clone();
     // 死区内按下又原地松开（压根没走过）不必惊动宿主
     if (wasMoving) this.onStateChanged();
   }
@@ -276,13 +276,13 @@ export default class RolePointerInput {
    */
   private getDirectionByScreenPoint(screenPoint: Vec2): Vec2 {
     const camera = LayerManager.camera;
-    if (!camera || !isValid(camera.node) || !isValid(this.host)) return new Vec2();
-    const worldPoint = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
+    if (!camera || !isValid(camera.node) || !isValid(this.host)) return Vec2.ZERO.clone();
+    const worldPoint = camera.screenToWorld(Vec3.ZERO.clone().set(screenPoint.x, screenPoint.y, 0), Vec3.ZERO.clone());
     const rolePosition = this.host.getWorldPosition();
     const bodyOffset = this.host.getComponent(Collider2D)?.offset;
-    const offset = new Vec2(worldPoint.x - rolePosition.x - (bodyOffset?.x ?? 0), worldPoint.y - rolePosition.y - (bodyOffset?.y ?? 0));
+    const offset = Vec2.ZERO.clone().set(worldPoint.x - rolePosition.x - (bodyOffset?.x ?? 0), worldPoint.y - rolePosition.y - (bodyOffset?.y ?? 0));
     // 死区：指针几乎踩在角色身上时不定方向（按住期间落在死区里则保持上一次方向，见 onMouseMove）
-    if (offset.length() < pointerMove.deadZone) return new Vec2();
+    if (offset.length() < pointerMove.deadZone) return Vec2.ZERO.clone();
     return getVectorByDirection(getDirectionByVector(offset));
   }
 }

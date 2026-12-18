@@ -312,10 +312,8 @@ export default class RoleDisplay extends Component {
     // 位移前先做阻挡预测：撞上怪物只取消这一步（怪物不会因此被推动，角色也不会被怪物挤开）。
     // 传的是物理单位（÷ PTM，与 #1564 之前传 2 / 4 完全一致）：MoveBlocking 内部把速度
     // 乘 deltaTime 当像素用，两边口径本来就不一致，改它会让「贴怪停步」的位置整体前移 —— 不在本次范围
-    const velocity = new Vec2(
-      (moveVector.x * speedPx) / PHYSICS_PTM_RATIO,
-      (moveVector.y * speedPx) / PHYSICS_PTM_RATIO,
-    );
+    const velocity = Vec2.ZERO.clone().set((moveVector.x * speedPx) / PHYSICS_PTM_RATIO,
+      (moveVector.y * speedPx) / PHYSICS_PTM_RATIO,);
     rigidBody.linearVelocity = resolveBlockedVelocity(this.node, velocity, MonsterManager.getBlockingRects());
     LayerManager.move(this.node.getWorldPosition());
   }
@@ -336,7 +334,7 @@ export default class RoleDisplay extends Component {
   snapToWorldPosition(x: number, y: number): void {
     if (!isValid(this.node)) return;
     this.stopRigidBody();
-    this.setWorldPositionByTransfer(new Vec3(x, y, this.node.getWorldPosition().z));
+    this.setWorldPositionByTransfer(Vec3.ZERO.clone().set(x, y, this.node.getWorldPosition().z));
   }
 
   /**
@@ -356,12 +354,12 @@ export default class RoleDisplay extends Component {
     const current = this.node.getWorldPosition();
     const distance = Math.hypot(x - current.x, y - current.y);
     if (distance < SERVER_CORRECTION_SNAP) {
-      this.serverCorrectionTarget = new Vec3(x, y, current.z);
+      this.serverCorrectionTarget = Vec3.ZERO.clone().set(x, y, current.z);
       return;
     }
     this.serverCorrectionTarget = null;
     this.stopRigidBody();
-    this.setWorldPositionByTransfer(new Vec3(x, y, current.z));
+    this.setWorldPositionByTransfer(Vec3.ZERO.clone().set(x, y, current.z));
   }
 
   /** 当前有没有待走完的修正（组合根据此决定要不要拦一帧输入） */

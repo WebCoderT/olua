@@ -50,17 +50,15 @@ const layout = {
   /** 遮罩颜色（黑色半透明，盖住整个屏幕并挡住下层点击；与死亡遮罩同色） */
   maskColor: T.surface.scrim,
   /** 居中面板：尺寸（矢量底板 + 四角铆钉，见 createDialogPanel） */
-  panel: { name: "confirm_panel", size: new Size(420, 210) },
+  panel: { name: "confirm_panel", size: Size.ZERO.clone().set(420, 210) },
   /** 标题（稿 20-overlay .panel-title：亮字居中 + 44×1 金下划线；字号随 2026-11-18 拍板统一 12 号） */
-  title: { name: "confirm_title", position: new Vec2(0, 72), size: new Size(360, 26), fontSize: T.fontSize.f12, color: T.text[1] },
-  titleUnderline: { position: new Vec2(0, 47), size: new Size(44, 1) },
+  title: { name: "confirm_title", position: Vec2.ZERO.clone().set(0, 72), size: Size.ZERO.clone().set(360, 26), fontSize: T.fontSize.f12, color: T.text[1] },
   /** 右上角关闭按钮（稿 .panel-close：30×30，右缘 12 / 顶缘 10；点它 = 取消） */
-  closeButton: { name: "confirm_close_button", position: new Vec2(183, 80), size: new Size(30, 30), fontSize: T.fontSize.f18 },
+  closeButton: { name: "confirm_close_button", position: Vec2.ZERO.clone().set(183, 80), size: Size.ZERO.clone().set(30, 30), fontSize: T.fontSize.f18 },
   /** 正文：宽度固定、高度按内容自适应（稿 .body p：f14 居中、行高 26 ≈ 1.9） */
-  message: { name: "confirm_message", position: new Vec2(0, 6), width: 336, fontSize: T.fontSize.f14, lineHeight: 26, color: T.text[2] },
+  message: { name: "confirm_message", position: Vec2.ZERO.clone().set(0, 6), width: 336, fontSize: T.fontSize.f14, lineHeight: 26, color: T.text[2] },
   /** 双按钮（稿 .acts：各宽 110 高 40、间隙 14、整体距底缘约 21；确定 = 危险朱红，取消 = ghost） */
-  confirmButton: { name: "confirm_ok_button", position: new Vec2(-62, -64), size: new Size(110, 40), fontSize: T.fontSize.f14 },
-  cancelButton: { name: "confirm_cancel_button", position: new Vec2(62, -64), size: new Size(110, 40), fontSize: T.fontSize.f14 },
+  confirmButton: { name: "confirm_ok_button", position: Vec2.ZERO.clone().set(-62, -64), size: Size.ZERO.clone().set(110, 40), fontSize: T.fontSize.f14 },
 };
 
 

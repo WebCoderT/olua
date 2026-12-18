@@ -19,7 +19,7 @@ import { hideStaticPreview } from "../../utils/node/NodeTree";
 const AUTO_USE_FRAME = {
   name: "auto_use_dialog",
   title: getText("auto_use_title"),
-  size: new Size(520, 420),
+  size: Size.ZERO.clone().set(520, 420),
 };
 
 /**

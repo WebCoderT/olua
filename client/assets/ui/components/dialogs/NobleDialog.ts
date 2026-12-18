@@ -56,7 +56,7 @@ export default class NobleDialog {
     // 上一份订阅先退订（重复点开 = 新开一份窗；旧窗由玩家手动关，不在这里代销）
     this.unobserve?.();
     this.unobserve = null;
-    const dialog = GameUiHelper.createDialog(layout.name, getText("noble_dialog_title"), new Vec2(), layout.size);
+    const dialog = GameUiHelper.createDialog(layout.name, getText("noble_dialog_title"), Vec2.ZERO.clone(), layout.size);
     this.dialogNode = dialog;
     this.view = this.mountPrefab(dialog);
     if (!this.view) {

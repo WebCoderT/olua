@@ -19,7 +19,7 @@ import { getText } from "../../../configs/texts";
 const WAREHOUSE_FRAME = {
   name: "warehouse_dialog",
   title: getText("warehouse_dialog_title"),
-  size: new Size(600, 460),
+  size: Size.ZERO.clone().set(600, 460),
 };
 
 /**

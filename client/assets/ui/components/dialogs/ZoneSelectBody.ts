@@ -31,7 +31,7 @@ const ROW_PAINT = {
   /** 角标：从 tagRightX 起往左一个个摆（最多两个：「上次在」「推荐」） */
   tagRightX: 226,
   tagGap: 6,
-  tagSize: new Size(56, 20),
+  tagSize: Size.ZERO.clone().set(56, 20),
 };
 
 /**
