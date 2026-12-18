@@ -157,19 +157,9 @@ const SPECS = [
   // #2159：worldMap 的 6 行静态预览（比奇省/盟重省…）已按用户要求移除。
   // 该弹窗走 gen-worldmap-nodes.cjs 烘图节点模板 + hideStaticPreview 隐藏机制，
   // 不再需要这块编辑器样例；保留 spec 会在全量重跑时把它烘回来，故删除。
-  {
-    prefab: "ui/prefabs/dialogs/LeaderboardFrame.prefab",
-    container: "list_slot",
-    sample: "leaderboard_static_grid",
-    build: (b, parent) => rows(b, parent, {
-      name: "leaderboard_static_grid", w: 554, h: 246, rowH: 58,
-      samples: [
-        [{ key: "rank", text: "1", y: 0, size: 14, align: 0, x: -240, w: 30, color: C.gold }, { key: "name", text: "榜首玩家", y: 0, size: 13, align: 0, x: -150, w: 180 }, { key: "value", text: "999999", y: 0, size: 13, align: 2, x: 230, w: 100, color: C.gold }],
-        [{ key: "rank", text: "2", y: 0, size: 14, align: 0, x: -240, w: 30 }, { key: "name", text: "第二名玩家", y: 0, size: 13, align: 0, x: -150, w: 180 }, { key: "value", text: "888888", y: 0, size: 13, align: 2, x: 230, w: 100 }],
-        [{ key: "rank", text: "3", y: 0, size: 14, align: 0, x: -240, w: 30 }, { key: "name", text: "第三名玩家", y: 0, size: 13, align: 0, x: -150, w: 180 }, { key: "value", text: "777777", y: 0, size: 13, align: 2, x: 230, w: 100 }],
-      ],
-    }),
-  },
+  // #2243：排行榜的 list_slot 已改造成真正的滚动视口（Mask/ScrollView）+ 内容容器 Layout，
+  // 旧的 leaderboard_static_grid 内联样例由 gen-leaderboard-frame-scroll.cjs 摘除，
+  // 列表样例改走内容容器下一枚 LeaderboardRow 嵌套实例；本生成器不再烘回内联网格。
   {
     prefab: "ui/prefabs/dialogs/WardrobeOverviewDialog.prefab",
     container: "wardrobe_list_content",

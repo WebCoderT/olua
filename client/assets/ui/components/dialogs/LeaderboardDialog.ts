@@ -1,6 +1,5 @@
-import { Node, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
+import { Node, Size, instantiate, isValid } from "cc";
 import { T } from "../../../configs/tokens";
-import GameUiHelper from "../../helpers/GameUiHelper";
 import LeaderboardStore, { LEADERBOARD_BOARD } from "../../core/LeaderboardStore";
 import type { LeaderboardBoard } from "../../core/LeaderboardStore";
 import ZoneStore from "../../core/ZoneStore";
@@ -33,9 +32,9 @@ import BaseDialog, { createListEmpty } from "./dialog-kit";
  *
  * ## UI 拆成四层 prefab（#1474，该拆的拆）
  * - 弹窗外框：`DialogFrame.prefab`（#1386，openFrame 统一走；页脚 #1673 已整体退役）；
- * - 静态骨架：`LeaderboardFrame.prefab`（顶部小结 + 底部「我的名次」条 + 列表锚点，
- *   摆位在 prefab，代码只写文案；滚动容器是 Mask/ScrollView/Layout 引擎组件，代码建 ——
- *   手写其序列化无先例、有编辑器崩溃风险，挂进 prefab 的列表锚点）；
+ * - 静态骨架：`LeaderboardFrame.prefab`（顶部小结 + 底部「我的名次」条 + 滚动列表，
+ *   摆位在 prefab，代码只写文案；滚动视口 Mask/ScrollView + 内容容器 Layout 全烘进 prefab，
+ *   代码只往 `frame.listContent` 铺行）；
  * - 页签条：静态锚点烘进 `LeaderboardFrame.prefab`（三颗页签，编辑器可直接改）；
  * - 榜单行：`LeaderboardRow.prefab`（一行一份样式，运行时按 entries 实例化 N 份，
  *   外观规格由 configs 的 `layout.row` 走 `apply()` 覆写 —— configs 是唯一来源）。
@@ -55,7 +54,7 @@ const layout = {
     /** 「刚刚更新」的界线（毫秒）：快照比这个还新就不写时分 */
     freshMs: 60_000,
   },
-  /** 榜单列表：滚动区挂 LeaderboardFrame.prefab 的 list_slot 锚点（摆位/尺寸在 prefab，#1474） */
+  /** 榜单列表：滚动区（视口 + 内容容器）已烘进 LeaderboardFrame.prefab，这里只留空态文案的宽高 */
   list: { name: "leaderboard_list", size: new Size(556, 250) },
   /** 一条名次：名次（左）+ 名字 + 关键数值（右）；稿 `.rrow` 46 高 */
   row: {
@@ -145,23 +144,21 @@ export default class LeaderboardDialog extends BaseDialog {
 
   //#region 静态骨架与页签
 
-  /** 实例化静态骨架：顶部小结 / 我的名次条 / 列表锚点（prefab 未注入 = 场景配置错误，抛错暴露） */
+  /** 实例化静态骨架：顶部小结 / 我的名次条 / 滚动列表（prefab 未注入或缺件 = 场景配置错误，抛错暴露） */
   private createFrame() {
     const prefab = LeaderboardFrame.getPrefab();
     if (!prefab) {
       throw new Error("LeaderboardFrame.prefab 未注入：请确认 Game 场景 Game 组件的 leaderboardFramePrefab 字段已绑定（#1474）");
     }
     const node = instantiate(prefab);
-    this.frame = node.getComponent(LeaderboardFrame)!;
+    const frame = node.getComponent(LeaderboardFrame);
+    if (!frame || !frame.isComplete()) {
+      throw new Error("LeaderboardDialog: LeaderboardFrame.prefab @property 引用不全（缺 listContent / 滚动区？prefab 被改坏了）");
+    }
+    this.frame = frame;
     this.body!.addChild(node);
-    // prefab 里的 Label 是系统字体：运行时注入默认字体才与全站一致（#1407 同款）
-    // 滚动区：引擎组件（Mask/ScrollView/Layout）代码建，摆位与尺寸归 prefab 的列表锚点
-    const slot = this.frame.listSlot;
-    const size = (slot ? slot.getComponent(UITransform)?.contentSize : null) ?? layout.list.size;
-    const list = GameUiHelper.createScrollView(layout.list.name, new Vec2(), size);
-    if (slot) slot.addChild(list);
-    else this.body!.addChild(list);
-    this.listContent = list.getComponent(ScrollView)?.content ?? null;
+    // 滚动区（Mask/ScrollView/Layout）与内容容器已烘进 prefab，运行时只往内容容器铺行，不再代码建
+    this.listContent = frame.listContent;
   }
 
   private createTabs() {
