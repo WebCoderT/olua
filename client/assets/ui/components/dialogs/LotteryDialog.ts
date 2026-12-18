@@ -30,14 +30,6 @@ const LOTTERY_FRAME = {
 };
 
 /**
- * 奖池页签条参数（原 lotteryDialogLayout.tabs，#1875 内联）
- *
- * 页签已烘进 `LotteryDialog.prefab` 的 `lottery_tabs_anchor`（当前启用池数），
- * TS 只按后台下发的池名写文案 / 选中态 —— 这四个值只给 TabStrip.setup。
- */
-const LOTTERY_TABS = { itemWidth: 120, itemHeight: 28, fontSize: 12, gap: 8 };
-
-/**
  * 抽奖弹窗（#1818）
  *
  * 奖池 = 运营在管理端配的多份 `lottery_pools` 行（启用且有奖品才下发），
@@ -147,7 +139,7 @@ export default class LotteryDialog extends BaseDialog {
     if (seq !== this.refreshSeq || !this.frame || !isValid(this.frame.node)) return;
     this.pools = info?.pools ?? [];
     this.activePoolId = this.pools[0]?.id ?? 0;
-    // 页签完全按后端返回的池生成；槽位不足时由 TabStrip 按同款样式克隆并横向滚动
+    // 页签数量 / 位置 / 尺寸 / 字号全在 prefab；后端池多于静态槽位时 TabStrip 直接抛错（先改 prefab）
     const pools = this.pools;
     if (pools.length > 0) {
       this.tabStrip?.setup({
@@ -155,12 +147,7 @@ export default class LotteryDialog extends BaseDialog {
         texts: pools.map((pool) => pool.name),
         active: pools.some((pool) => pool.id === this.activePoolId) ? `${this.activePoolId}` : `${pools[0].id}`,
         namePrefix: LOTTERY_FRAME.name,
-        grow: true,
         onSelect: (key) => this.selectPool(Number(key)),
-        itemWidth: LOTTERY_TABS.itemWidth,
-        itemHeight: LOTTERY_TABS.itemHeight,
-        fontSize: LOTTERY_TABS.fontSize,
-        gap: LOTTERY_TABS.gap,
       });
     }
     this.render();
