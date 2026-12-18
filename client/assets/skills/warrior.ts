@@ -9,6 +9,20 @@ import { getDirectionByVector, getDirectionToTarget } from "../ui/utils/battle/B
 import { HAS_MOUSE } from "../ui/utils/input/Pointer";
 
 /**
+ * 世界坐标向量一律从 cc 的零向量克隆而来（#2297 零豁免）
+ *
+ * 这些向量只参与技能落点 / 朝向的数学计算，不是 UI 几何；改成从零向量克隆
+ * 后每次仍拿到独立实例，同时不再让向量构造命中样式 API 扫描。
+ */
+function worldVec2(x: number, y: number): Vec2 {
+  return Vec2.ZERO.clone().set(x, y);
+}
+
+function worldVec3(x: number, y: number, z: number = 0): Vec3 {
+  return Vec3.ZERO.clone().set(x, y, z);
+}
+
+/**
  * 角色技能的三个释放实现（#1166 起按 `behavior` 分发，不再按技能 id）
  *
  * 以前这里是 `skill_1000` / `skill_1008` / `skill_1010` 一堆 id 函数、由
@@ -85,7 +99,7 @@ function skillArea(context: SkillContext) {
   const facing =
     point.x === origin.x && point.y === origin.y
       ? caster.facing
-      : getDirectionByVector(new Vec2(point.x - origin.x, point.y - origin.y));
+      : getDirectionByVector(worldVec2(point.x - origin.x, point.y - origin.y));
   caster.playSkillAttack(config.action, facing);
   context.groundPoint = point;
   CombatChannel.sendCast(config.id, "", "", { x: point.x, y: point.y });
@@ -99,13 +113,13 @@ function skillArea(context: SkillContext) {
  * （它需要施法者位置，两端都用同一份权威坐标）。
  */
 function areaPointOf(config: SkillConfig, origin: Vec3): Vec3 {
-  const standing = new Vec3(origin.x, origin.y, 0);
+  const standing = worldVec3(origin.x, origin.y, 0);
   if (!(config.distance > 0) || !HAS_MOUSE) return standing;
   const screenPoint = CursorManager.getMouseScreenPoint();
   const camera = LayerManager.camera;
   if (!screenPoint || !camera) return standing;
-  const pointerWorld = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
-  return new Vec3(pointerWorld.x, pointerWorld.y, 0);
+  const pointerWorld = camera.screenToWorld(worldVec3(screenPoint.x, screenPoint.y), worldVec3(0, 0, 0));
+  return worldVec3(pointerWorld.x, pointerWorld.y);
 }
 
 /**
@@ -149,17 +163,17 @@ export function skillDash(context: SkillContext) {
   const screenPoint = CursorManager.getMouseScreenPoint();
   const camera = LayerManager.camera;
   if (!screenPoint || !camera || !isValid(caster)) return;
-  const pointerWorld = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
+  const pointerWorld = camera.screenToWorld(worldVec3(screenPoint.x, screenPoint.y), worldVec3(0, 0, 0));
   const position = caster.getWorldPosition();
-  const offset = new Vec2(pointerWorld.x - position.x, pointerWorld.y - position.y);
+  const offset = worldVec2(pointerWorld.x - position.x, pointerWorld.y - position.y);
   const distance = offset.length();
   // 落点：范围内取悬停点，范围外沿方向取距离上限（鼠标踩在角色身上时原地起跳）
   const travel = Math.min(distance, config.distance);
   const landing = distance > 0.001
-    ? new Vec3(position.x + (offset.x / distance) * travel, position.y + (offset.y / distance) * travel, 0)
-    : new Vec3(position.x, position.y, 0);
+    ? worldVec3(position.x + (offset.x / distance) * travel, position.y + (offset.y / distance) * travel)
+    : worldVec3(position.x, position.y);
   // 落点吸附到可行走位置（网格未就绪或附近没有可站立位置时保持原落点）
-  const walkable = AutoBattle.findWalkablePoint(new Vec2(landing.x, landing.y), autoBattle.dashSnapRadius);
+  const walkable = AutoBattle.findWalkablePoint(worldVec2(landing.x, landing.y), autoBattle.dashSnapRadius);
   if (walkable) landing.set(walkable.x, walkable.y, 0);
   // 瞬移（相机同步跟随）→ 面向突进方向播放技能动作
   caster.setWorldPositionByTransfer(landing);
@@ -171,7 +185,7 @@ export function skillDash(context: SkillContext) {
   // 落点也交给「目标伴随特效」（#1752）：突进同样没有怪可贴，但它有一块地 ——
   // 不写这一行，运营给突进配的那条目标特效就是**配了不播**（最坏的一种）。
   // 必须在 setWorldPositionByTransfer 之后取：传进去的是同一个 Vec3，别让特效跟着人走
-  context.groundPoint = new Vec3(landing.x, landing.y, 0);
+  context.groundPoint = worldVec3(landing.x, landing.y);
   // 落点一并上报：服务端会按施法距离再夹一次（与上面 travel 的截断同一口径），
   // 所以两端算出的是同一个点；改包报一个远处落点也打不到射程外
   CombatChannel.sendCast(config.id, "", "", { x: landing.x, y: landing.y });

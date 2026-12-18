@@ -100,7 +100,8 @@ check("名额合并后只切一次", (areaBody.match(/slice\(0,\s*maxTargets\)/g
 const gc = stripComments(read("client/assets/configs/game-config.ts"));
 check("toSkillData 收两字段", /aoeRadius:\s*Number\(row\.aoeRadius\)/.test(gc) && /maxTargets:\s*Number\(row\.maxTargets\)/.test(gc));
 const warrior = stripComments(read("client/assets/skills/warrior.ts"));
-check("areaPointOf 返回真实鼠标落点", /screenToWorld[\s\S]*return new Vec3\(pointerWorld\.x, pointerWorld\.y/.test(funcBody(warrior, "function areaPointOf(")));
+// #2297 起向量构造统一走 worldVec3()（clone().set()），判据只认「落点由 pointerWorld 现算」
+check("areaPointOf 返回真实鼠标落点", /screenToWorld[\s\S]*return worldVec3\(pointerWorld\.x, pointerWorld\.y/.test(funcBody(warrior, "function areaPointOf(")));
 check("areaPointOf 不夹取", !/Math\.min\(distance/.test(funcBody(warrior, "function areaPointOf(")));
 const skillAreaBody = funcBody(warrior, "function skillArea(");
 check("skillArea 超距标记不上报", /groundOutOfRange = true/.test(skillAreaBody) && skillAreaBody.indexOf("groundOutOfRange = true") < skillAreaBody.indexOf("sendCast"));

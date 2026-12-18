@@ -156,7 +156,7 @@ function main() {
   check("areaPointOf 存在（落点换算只此一处）", !!areaPoint);
   check(
     "#2216 起落点不夹取：上报真实鼠标世界坐标（施法距离改由 skillArea 硬闸判定）",
-    /screenToWorld/.test(areaPoint) && /return new Vec3\(pointerWorld\.x, pointerWorld\.y/.test(areaPoint) &&
+    /screenToWorld/.test(areaPoint) && /return worldVec3\(pointerWorld\.x, pointerWorld\.y/.test(areaPoint) &&
       !/Math\.min\(distance/.test(areaPoint),
   );
   check(
@@ -174,7 +174,11 @@ function main() {
   );
   check(
     "取的是落地点的副本（landing 被 setWorldPositionByTransfer 传过，共用会让特效跟着人走）",
-    /context\.groundPoint = new Vec3\(landing\.x, landing\.y, 0\)/.test(skillDash),
+    /context\.groundPoint = worldVec3\(landing\.x, landing\.y\)/.test(skillDash),
+  );
+  check(
+    "worldVec3 每次返回独立实例（clone().set()，不是共享暂存向量）",
+    /function worldVec3\([\s\S]*?return Vec3\.ZERO\.clone\(\)\.set\(/.test(warrior),
   );
   //#endregion
 
