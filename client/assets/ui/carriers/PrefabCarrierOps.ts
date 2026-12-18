@@ -143,7 +143,7 @@ export function paintProgressRing(g: Graphics, d: ProgressRingData, ratio: numbe
 export interface ProgressBarData {
   width: number;
   height: number;
-  fillColor: Color;
+  fillTint: Color;
   knobSize: number;
   stepDot: number;
 }
@@ -152,7 +152,7 @@ export interface ProgressBarData {
 export function paintProgressBar(
   g: Graphics,
   dotGraphics: Graphics[],
-  d: ProgressBarData & { fillColor: Color },
+  d: ProgressBarData,
   ratio: number,
   knob: Color,
   dotColors: Color[],
@@ -160,7 +160,7 @@ export function paintProgressBar(
   const clamped = Math.max(0, Math.min(1, ratio / 100));
   const filledWidth = Math.max(1, d.width * clamped);
   g.clear();
-  g.fillColor = d.fillColor;
+  g.fillColor = d.fillTint;
   g.rect(0, -d.height / 2, filledWidth, d.height);
   g.fill();
   g.fillColor = knob;

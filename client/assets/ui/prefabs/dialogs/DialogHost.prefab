@@ -17,7 +17,11 @@
     "_name": "DialogHost",
     "_objFlags": 0,
     "_parent": null,
-    "_children": [],
+    "_children": [
+      {
+        "__id__": 3
+      }
+    ],
     "_active": true,
     "_components": [
       {
@@ -52,7 +56,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 3
+      "__id__": 5
     }
   },
   {
@@ -77,7 +81,77 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 4
+      "__id__": 7
+    }
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "dialog_body",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 1
+    },
+    "_children": [],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 4
+      }
+    ],
+    "_lpos": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_lrot": {
+      "__type__": "cc.Quat",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+    },
+    "_lscale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "_layer": 33554432,
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_id": "",
+    "_prefab": {
+      "__id__": 6
+    }
+  },
+  {
+    "__type__": "cc.UITransform",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 3
+    },
+    "_enabled": true,
+    "_id": "",
+    "_priority": 0,
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 0,
+      "height": 0
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "__prefab": {
+      "__id__": 8
     }
   },
   {
@@ -93,7 +167,23 @@
     "targetOverrides": null
   },
   {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 1
+    },
+    "asset": {
+      "__id__": 0
+    },
+    "fileId": "M4fEtQB7icS8PdHlFXgooK",
+    "instance": null,
+    "targetOverrides": null
+  },
+  {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "sPDApLONwP7BqmzUDJD7Q7"
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "hKVGlR1LPr3DJSCdauDR7j"
   }
 ]

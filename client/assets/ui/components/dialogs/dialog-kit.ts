@@ -167,8 +167,9 @@ export default abstract class BaseDialog {
     blockClickThrough(this.dialog);
     LayerManager.addDialogToUILayer(this.dialog);
     this.dialog.on(DIALOG_CLOSE_EVENT, () => this.close());
-    this.body = new Node(`${name}_body`);
-    this.dialog.addChild(this.body);
+    const body = this.dialog.getChildByName("dialog_body");
+    if (!body) throw new Error(`[${name}] DialogHost.prefab 缺静态 dialog_body 槽（#2298 fail-fast）`);
+    this.body = body;
     build(this.dialog, this.body);
     this.onOpen();
     return true;

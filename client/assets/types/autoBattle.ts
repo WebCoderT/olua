@@ -94,7 +94,7 @@ export interface AutoBattleTuning {
   runStepLength: number;
   walkSpeed: number;
   runSpeed: number;
-  cellSize: number;
+  gridCellPx: number;
   clearance: number;
   repathInterval: number;
   stuckInterval: number;
@@ -135,7 +135,7 @@ export function applyAutoBattleParams(params: Partial<AutoBattleTuning> | undefi
   autoBattle.walkSpeed = rate(params.walkSpeed, autoBattle.walkSpeed);
   autoBattle.runSpeed = rate(params.runSpeed, autoBattle.runSpeed);
   // 网格边长与重试次数必须 ≥ 1（0 会让寻路 / 放弃逻辑失去意义）
-  autoBattle.gridCellPx = rate(params.cellSize, autoBattle.gridCellPx);
+  autoBattle.gridCellPx = rate(params.gridCellPx, autoBattle.gridCellPx);
   autoBattle.clearance = num(params.clearance, autoBattle.clearance);
   autoBattle.repathInterval = num(params.repathInterval, autoBattle.repathInterval);
   autoBattle.stuckInterval = num(params.stuckInterval, autoBattle.stuckInterval);

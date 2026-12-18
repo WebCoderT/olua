@@ -91,7 +91,7 @@ export default class LoadingProgressView extends Component {
       paintProgressBar(
         this.fillGraphics,
         this.dotGraphics,
-        { ...bar, fillColor: bar.fillTint },
+        bar,
         ratio,
         indexColor(bar, nowIndex),
         dotColors,

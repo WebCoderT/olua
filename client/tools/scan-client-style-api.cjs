@@ -49,7 +49,7 @@ const CATEGORY_PATTERNS = [
   { category: "变换", pattern: /\b(?:setContentSize|setPosition|setScale|setAnchorPoint|setSiblingIndex)\s*\(/g },
   // spriteFrame 是换帧数据（技能第零节允许），不计入样式 API；sizeMode 是静态图片适配，计入。
   { category: "图片", pattern: /\bsizeMode\b/g },
-  { category: "直接属性赋值", pattern: /\.(?:color|opacity|layer|width|height|anchor)\s*=/g },
+  { category: "直接属性赋值", pattern: /\.(?:color|opacity|layer|width|height|anchor)\s*=(?!=)/g },
   { category: "布局", pattern: /\b(?:cellSize|spacing|padding)\b/g },
 ];
 

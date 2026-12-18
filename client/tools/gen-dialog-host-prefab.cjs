@@ -16,7 +16,9 @@ const ASSETS = path.resolve(__dirname, "../assets");
 const PREFAB_REL = "ui/prefabs/dialogs/DialogHost.prefab";
 
 const b = new PrefabBuilder(NAME);
-b.group(NAME, null, { w: 600, h: 460 });
+const root = b.group(NAME, null, { w: 600, h: 460 });
+// 静态 body 槽（#2298）：运行时只取此节点并往里挂内容，不再 new Node 拼节点树。
+b.group("dialog_body", root, { w: 0, h: 0 });
 b.finish(path.dirname(PREFAB_REL));
 
 const metaPath = path.join(ASSETS, `${PREFAB_REL}.meta`);
