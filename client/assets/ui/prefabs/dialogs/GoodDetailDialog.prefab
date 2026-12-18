@@ -6005,6 +6005,9 @@
       },
       {
         "__id__": 487
+      },
+      {
+        "__id__": 1583
       }
     ],
     "removedComponents": []
@@ -6229,6 +6232,9 @@
       },
       {
         "__id__": 508
+      },
+      {
+        "__id__": 1584
       }
     ],
     "removedComponents": []
@@ -6453,6 +6459,9 @@
       },
       {
         "__id__": 529
+      },
+      {
+        "__id__": 1585
       }
     ],
     "removedComponents": []
@@ -21096,5 +21105,35 @@
         "__id__": 23
       }
     ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 472
+    },
+    "propertyPath": [
+      "_overflow"
+    ],
+    "value": 4
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 493
+    },
+    "propertyPath": [
+      "_overflow"
+    ],
+    "value": 4
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 514
+    },
+    "propertyPath": [
+      "_overflow"
+    ],
+    "value": 4
   }
 ]

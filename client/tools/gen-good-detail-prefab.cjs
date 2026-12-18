@@ -155,12 +155,12 @@ const originRole = infoRow(content, "good_detail_origin_role", "掉落者", "张
 const originMonster = infoRow(content, "good_detail_origin_monster", "怪物", "红蛇", null, 40, 170);
 const originTime = infoRow(content, "good_detail_origin_time", "掉落于", "12月14日 01:37", null, 44, 166);
 
-// 标签行：3 条槽，均写死节点、运行时只填文本与按字数算宽
+// 标签行：3 条槽，均写死节点；宽度由横向 Layout + TextLabel 的 RESIZE_WIDTH 自适应，运行时只填文本与显隐
 const tagRow = b.group("good_detail_tag_row", content, { w: 220, h: 18 });
 b.layout(tagRow, { type: "horizontal", resizeMode: 0, spacingX: 6, align: true });
-const tag0 = b.text("good_detail_tag_0", tagRow, { w: 60, h: 18, fontSize: 11, text: "玄冰寒魄", color: T.gold[4], hAlign: 0, vAlign: 1 });
-const tag1 = b.text("good_detail_tag_1", tagRow, { w: 60, h: 18, fontSize: 11, text: "", color: T.gold[4], hAlign: 0, vAlign: 1 });
-const tag2 = b.text("good_detail_tag_2", tagRow, { w: 60, h: 18, fontSize: 11, text: "", color: T.gold[4], hAlign: 0, vAlign: 1 });
+const tag0 = b.text("good_detail_tag_0", tagRow, { w: 60, h: 18, fontSize: 11, overflow: 4, text: "玄冰寒魄", color: T.gold[4], hAlign: 0, vAlign: 1 });
+const tag1 = b.text("good_detail_tag_1", tagRow, { w: 60, h: 18, fontSize: 11, overflow: 4, text: "", color: T.gold[4], hAlign: 0, vAlign: 1 });
+const tag2 = b.text("good_detail_tag_2", tagRow, { w: 60, h: 18, fontSize: 11, overflow: 4, text: "", color: T.gold[4], hAlign: 0, vAlign: 1 });
 
 const description = b.text("good_detail_description", content, {
   w: 220, h: 50, fontSize: 12, lineHeight: 16, overflow: 3, wrap: true,

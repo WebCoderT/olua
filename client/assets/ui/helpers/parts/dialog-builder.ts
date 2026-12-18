@@ -23,10 +23,9 @@ import type { ToneKey } from "../../../configs/sizes";
 import ToneButton from "../../components/common/ToneButton";
 import { BagCellMeta } from "../../../configs/items";
 import { createRow } from "./ui-parts";
-import { GOOD_DETAIL } from "./item-parts";
 import { HOVER_TIP } from "../../components/dialogs/HoverTipBody";
 import GoodDetailBody, { GoodDetailAttributeKey, GoodDetailAttributeValue, GoodDetailData } from "../../components/dialogs/GoodDetailBody";
-import { applyEquipmentBorderTo, formatAttributeValue, formatOriginTime } from "./item-parts";
+import { GOOD_DETAIL, applyBackgroundEffect, applyEquipmentBorderTo, formatAttributeValue, formatOriginTime } from "./item-parts";
 import { isCtrlPressed, onCtrlChange } from "../../utils/input/ModifierKeys";
 import { trackUiPress } from "../../utils/input/Pointer";
 import { markClickThrough } from "../../utils/input/UiHit";
@@ -258,7 +257,7 @@ export function createToneButton(name: string, text: string, position: Vec2, siz
  * 都写死在 prefab 节点上，编辑器改完即生效；这里不再拼任何整行文案。
  */
 function buildGoodDetailData(good: Goods, compare: Equipment | "hint" | null, meta?: BagCellMeta): GoodDetailData {
-    const data: GoodDetailData = { icon: good.icon, tagMinWidth: GOOD_DETAIL.tag.minWidth, tagPaddingX: GOOD_DETAIL.tag.paddingX };
+    const data: GoodDetailData = { icon: good.icon };
 
     // 标题（装备 = 前缀 + 名称 + 后缀三段着色；其他物品单行白字自动换行）
     if (isEquipment(good)) {
@@ -371,7 +370,7 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
       dialogTransform.setContentSize(contentTransform.contentSize);
       // 背景效果乘在最终面板宽度上（内容撑开后才是真实面板），顶边贴齐；
       // ratio 传 0 = 帧未量到比例前先按面板高度铺满过渡，帧加载完成后 Body 已按真实比例重设
-      if (background && data.background) applyEffectToBackground(background, dialogTransform.contentSize, data.background.effect, 0);
+      if (background && data.background) applyBackgroundEffect(background, data.background.effect, dialogTransform.contentSize, 0);
     };
     if (content) content.on(Node.EventType.SIZE_CHANGED, syncDialogSize);
     syncDialogSize();
@@ -390,17 +389,6 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
       },
     );
     return dialog;
-  }
-
-  /** 背景按最终面板尺寸贴顶缩放（ratio 初始 0 = 铺满过渡，帧加载完成后 Body 已按真实比例重设） */
-  function applyEffectToBackground(node: Node, panel: Size, effect: { scale: number; x: number; y: number }, ratio: number) {
-    const transform = node.getComponent(UITransform);
-    if (!transform) return;
-    transform.setAnchorPoint(0.5, 1);
-    const width = panel.width * effect.scale;
-    const height = ratio > 0 ? width * ratio : panel.height * effect.scale;
-    transform.setContentSize(width, height);
-    node.setPosition(effect.x, panel.height / 2 + effect.y);
   }
 
 /**
@@ -459,7 +447,7 @@ function ensureHoverDetailView(): HoverDetailView {
         if (!isValid(node) || !contentTransform) return;
         dialogTransform.setContentSize(contentTransform.contentSize);
         if (view.data?.background && body.backgroundNode) {
-          applyEffectToBackground(body.backgroundNode, dialogTransform.contentSize, view.data.background.effect, 0);
+          applyBackgroundEffect(body.backgroundNode, view.data.background.effect, dialogTransform.contentSize, 0);
         }
       },
     };
