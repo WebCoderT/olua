@@ -185,10 +185,8 @@ export default class ZoneSelectBody extends Component {
         metaLabel.string = text;
       },
       paint: (playable, current) => {
-        // 与旧工厂 createRoundedPanel 同源：GlassPanel 就是「先填边框色、再内缩 1px 填底」
-        panel.fill = playable ? row.fill : row.disabledFill;
-        panel.border = current ? row.currentBorder : row.border;
-        panel.repaint();
+        // #2283：几何已烘在 prefab，动态状态色只给已烘两层着色（GlassPanel.setPalette）
+        panel.setPalette(playable ? row.fill : row.disabledFill, current ? row.currentBorder : row.border);
       },
       addTag: (text) => {
         const tag = this.cloneTemplate(this.tagTemplate);

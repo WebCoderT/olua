@@ -1,98 +1,58 @@
-import { _decorator, Color, Component, Graphics, Prefab, UITransform } from "cc";
-import { T } from "../../../configs/tokens";
+import { _decorator, Color, Component, Node, Prefab, Sprite, isValid } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
-const { ccclass, property, executeInEditMode } = _decorator;
+const { ccclass, property } = _decorator;
 
 /**
- * 玻璃底板组件（#1422 组件库批次一，createGlassPlate / createRoundedPanel /
- * createGrowthCenter 三族「圆角填充 + 1px 内缩边」的组件化合并）
+ * 玻璃底板的 View（#2283）
  *
- * 骨架本体是 `ui/prefabs/lib/GlassPanel.prefab`：root（本组件 + UITransform + Graphics）。
- * 配色（fill / border / radius）全是 @property（token 缺省），尺寸**随 UITransform
- * 内容尺寸重画**（VectorPlate 同款 update 重画）——编辑器里拖尺寸框即所见即所得。
- * `executeInEditMode` 让 prefab 预览与运行时同一份绘制。
+ * 圆角填充与 1px 内缩边已烘成两枚 `cc.Sprite` 静态子件（白形状 PNG + `_color`），
+ * 由 `gen-common-control-baked.cjs` 生成；不再运行时 `roundRect + fill`，也不再
+ * `addComponent(Graphics)`。缺 `bakedNodes` 一律 fail-fast，不留手拼兜底。
  *
- * 与旧工厂的对应关系：
- * - createGrowthCenter（总览/升级弹窗的中栏底）：fill = surface.sunken、border = line[1]（即本缺省）
- * - createRoundedPanel（行底/面板）：调用方按需改 fill/border，swallowClick 开拦穿透
- * - createGlassPlate（玻璃小块）：同上
- *
- * 摆位与尺寸归调用方；prefab 由 Game 场景的 `Game.glassPanelPrefab` 静态注入
- * （DialogFrame 同款，不走 resources.load）。推广完成后删除三个旧工厂（「换完就删」）。
+ * `setPalette()` 是**动态状态色白名单**的唯一出口：调用方按数据（区服可进入 / 当前选中、
+ * 状态提示强调色等）给色，只改已烘 Sprite 的 `_color`，不改几何 / 字号 / 层级。
  */
 @ccclass("GlassPanel")
-@executeInEditMode
 export default class GlassPanel extends Component {
-  /** 由 Game 场景在 start 时把 prefab 注入进来（DialogFrame 同款静态引用） */
   private static prefab: Prefab | null = null;
-  public static setPrefab(prefab: Prefab | null): void {
-    GlassPanel.prefab = prefab;
-  }
-  public static getPrefab(): Prefab | null {
-    return GlassPanel.prefab;
-  }
+  public static setPrefab(prefab: Prefab | null): void { GlassPanel.prefab = prefab; }
+  public static getPrefab(): Prefab | null { return GlassPanel.prefab; }
 
-  /** 底色（缺省 = 总览/升级弹窗中栏的沉底） */
-  @property
-  public fill: Color = T.surface.sunken.clone();
-  /** 边框色（缺省 = 总览/升级弹窗中栏的极弱发丝线） */
-  @property
-  public border: Color = T.line[1].clone();
-  /** 圆角半径 */
-  @property
-  public radius: number = T.radius.r2;
-  /** 是否拦截点击穿透（createRoundedPanel 有拦、createGlassPlate 不拦，按用途开） */
+  /** 烘好的两枚静态层：[0] 边框圆角、[1] 内缩填充圆角 */
+  @property({ type: [Node] })
+  public bakedNodes: Node[] = [];
+  /** 是否拦截点击穿透（createRoundedPanel 用途；运行时行为，非样式） */
   @property
   public swallowClick: boolean = false;
 
-  /** 上次重画时的尺寸（未变化不重画） */
-  private lastWidth = 0;
-  private lastHeight = 0;
-
-  /**
-   * 节点重新激活时重画（#2204）：Graphics 在原生 JSB 下 active=false→true 只换材质、不补几何，
-   * 缓存复用弹窗（retainDialogOnClose）重开后底板/描边会整块消失。onLoad + 尺寸变化 update 都不覆盖
-   * 这条路径，这里补一次幂等 repaint（clear + 重画，与首次同口径）。
-   */
-  protected onEnable() {
-    this.repaint();
+  public isComplete(): boolean {
+    return this.bakedNodes.length >= 2 && this.bakedNodes.every(Boolean);
   }
 
-  protected onLoad() {
-    if (!this.node.getComponent(Graphics)) this.node.addComponent(Graphics);
-    this.repaint();
+  protected onLoad(): void {
+    if (!this.isComplete()) throw new Error("[glass-panel] 缺烘焙底板两层（bakedNodes）—— 请重跑 gen-common-control-baked.cjs（#2283 fail-fast）");
   }
 
-  protected start() {
-    // 拦穿透只在运行时接（编辑器里拦截会挡住预览交互）
+  protected start(): void {
     if (this.swallowClick) blockClickThrough(this.node);
   }
 
-  protected update() {
-    const transform = this.getComponent(UITransform);
-    if (!transform) return;
-    const { width, height } = transform.contentSize;
-    if (width === this.lastWidth && height === this.lastHeight) return;
-    this.repaint();
+  private spriteAt(index: number): Sprite {
+    if (!this.isComplete()) throw new Error("[glass-panel] 缺烘焙底板两层，不能改色（#2283 fail-fast）");
+    const sprite = this.bakedNodes[index].getComponent(Sprite);
+    if (!sprite || !isValid(sprite)) throw new Error(`[glass-panel] bakedNodes[${index}] 缺 cc.Sprite（#2283 fail-fast）`);
+    return sprite;
   }
 
-  /** 圆角填充 + 1px 内缩边（**不用 stroke**——1px 描边在实机整条不渲染，引擎坑） */
-  public repaint() {
-    const transform = this.getComponent(UITransform);
-    if (!transform) return;
-    const { width, height } = transform.contentSize;
-    if (width <= 0 || height <= 0) return;
-    this.lastWidth = width;
-    this.lastHeight = height;
-    const graphics = this.node.getComponent(Graphics);
-    if (!graphics) return;
-    graphics.clear();
-    graphics.fillColor = this.border;
-    graphics.roundRect(-width / 2, -height / 2, width, height, this.radius);
-    graphics.fill();
-    graphics.fillColor = this.fill;
-    graphics.roundRect(-width / 2 + 1, -height / 2 + 1, width - 2, height - 2, Math.max(0, this.radius - 1));
-    graphics.fill();
+  /** 数据驱动的状态色：只给已烘两层着色，不重画几何 */
+  public setPalette(fill: Color, border: Color): void {
+    this.spriteAt(1).color = fill;
+    this.spriteAt(0).color = border;
+  }
+
+  /** 兼容旧调用：只给边框换强调色，填充沿用 prefab 烘焙色 */
+  public setBorder(border: Color): void {
+    this.spriteAt(0).color = border;
   }
 }

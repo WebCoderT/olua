@@ -61,13 +61,10 @@ export default class AutoBattleTipView extends Component {
   public setAccent(accent: Color): void {
     if (!this.isComplete()) return;
     const plate = this.plate!;
-    plate.border = accent;
-    plate.repaint();
+    // #2283：几何烘在 prefab，状态色只改已烘 Sprite / Label 的着色
+    plate.setBorder(accent);
     this.label!.color = accent;
-    this.dot!.fillColor = accent;
-    this.dot!.repaint();
-    const glow = this.dotGlow!;
-    glow.fillColor = new Color(accent.r, accent.g, accent.b, TIPS.autoTipDotGlowAlpha);
-    glow.repaint();
+    this.dot!.setColor(accent);
+    this.dotGlow!.setColor(new Color(accent.r, accent.g, accent.b, TIPS.autoTipDotGlowAlpha));
   }
 }

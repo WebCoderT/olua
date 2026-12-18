@@ -12,12 +12,12 @@ const { PrefabBuilder, stableFileId } = require("./prefab-builder.cjs");
 
 const ASSETS = path.resolve(__dirname, "../../assets");
 
-function load(rel) {
+function load(rel, allowSceneRoot = false) {
   const file = path.join(ASSETS, rel);
   const objs = JSON.parse(fs.readFileSync(file, "utf8"));
   const name = path.basename(rel, ".prefab");
-  const rootIdx = objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
-  if (rootIdx < 1) throw new Error(`${rel}: 找不到根节点`);
+  const rootIdx = objs.findIndex((o) => o && (o.__type__ === "cc.Node" || (allowSceneRoot && o.__type__ === "cc.Scene")) && o._parent === null);
+  if (rootIdx < (allowSceneRoot ? 0 : 1)) throw new Error(`${rel}: 找不到根节点`);
   const rootInfoId = objs[rootIdx]._prefab && objs[rootIdx]._prefab.__id__;
   const rootInfo = rootInfoId != null ? objs[rootInfoId] : null;
 
@@ -59,11 +59,16 @@ function load(rel) {
   };
   objs.forEach((o, i) => { if (o && o.__type__ === "cc.Node") pathOf(i); });
   b.nestedRoots = (rootInfo?.nestedPrefabInstanceRoots ?? []).map((r) => r.__id__);
-  return { b, rootIdx, rootInfo, rel, name };
+  const count = (t) => objs.filter((o) => o && o.__type__ === t).length;
+  const initialNodes = count("cc.Node");
+  const initialInfos = count("cc.PrefabInfo");
+  const initialComps = objs.filter((o) => o && o.node).length;
+  const initialCinos = count("cc.CompPrefabInfo");
+  return { b, rootIdx, rootInfo, rel, name, initialNodes, initialInfos, initialComps, initialCinos };
 }
 
 function commit(ctx) {
-  const { b, rootIdx, rootInfo, rel, name } = ctx;
+  const { b, rootIdx, rootInfo, rel, name, initialNodes, initialInfos, initialComps, initialCinos } = ctx;
   const objs = b.objs;
   for (const slot of b.nodeSlots) {
     const pid = b.add({
@@ -100,8 +105,8 @@ function commit(ctx) {
   const comps = objs.filter((o) => o && o.node).length;
   const cinos = objs.filter((o) => o && o.__type__ === "cc.CompPrefabInfo").length;
   if (bad.length) throw new Error(`${name}: dangling ${bad.slice(0, 8).join(",")}`);
-  if (nodes !== infos) throw new Error(`${name}: PrefabInfo ${infos} != nodes ${nodes}`);
-  if (comps !== cinos) throw new Error(`${name}: CompPrefabInfo ${cinos} != comps ${comps}`);
+  if (nodes - initialNodes !== infos - initialInfos) throw new Error(`${name}: 新增 PrefabInfo ${infos - initialInfos} != 新增节点 ${nodes - initialNodes}`);
+  if (comps - initialComps !== cinos - initialCinos) throw new Error(`${name}: 新增 CompPrefabInfo ${cinos - initialCinos} != 新增组件 ${comps - initialComps}`);
   fs.writeFileSync(path.join(ASSETS, rel), JSON.stringify(objs, null, 2) + "\n");
   return { nodes: b.nodeSlots.length, comps: b.compSlots.length };
 }

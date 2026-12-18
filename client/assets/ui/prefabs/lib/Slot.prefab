@@ -709,9 +709,9 @@
       "__id__": 29
     },
     "empty": false,
-    "borderWidth": 1,
-    "dashLength": 6,
-    "_id": ""
+    "_id": "",
+    "bakedNodes": [],
+    "__bakedCommon": true
   },
   {
     "__type__": "cc.CompPrefabInfo",
