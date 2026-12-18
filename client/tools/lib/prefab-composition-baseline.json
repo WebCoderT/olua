@@ -122,5 +122,9 @@
   "hud/Joystick.prefab": 0,
   "lib/RatioBar.prefab": 0,
   "scenes/LoginView.prefab": 0,
-  "hud/ChatPickRow.prefab": 3
+  "hud/ChatPickRow.prefab": 3,
+  "lib/DropItem.prefab": 0,
+  "lib/GoodIcon.prefab": 0,
+  "lib/ItemFxVisual.prefab": 0,
+  "lib/WarehouseGrid.prefab": 0
 }

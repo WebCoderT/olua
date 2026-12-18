@@ -1,11 +1,11 @@
-import { EventTouch, Node, Size, Vec2 } from "cc";
+import { EventTouch, instantiate, isValid, Node, Prefab, Vec2 } from "cc";
 import { Role } from "../../../entities/Role";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
 import { getItem } from "../../../configs/items";
 import { BagCell } from "../../../types/good";
 import CursorManager from "../../core/CursorManager";
-import GameUiHelper from "../../helpers/GameUiHelper";
-import UiHelper from "../../helpers/UiHelper";
+import GoodIconView from "../common/GoodIconView";
+import { collectStaticWarehouseCells } from "../../helpers/parts/item-parts";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import { clearChildren } from "../../utils/node/NodeTree";
 import { warehouseGridLayout } from "../../../configs/role";
@@ -27,6 +27,15 @@ import { warehouseGridLayout } from "../../../configs/role";
  * bindDialogRaiseOnPress（背包网格收住了触摸才需要补挂一次）。
  */
 export default class WarehouseGridView extends Node {
+  /** 28×11 静态格子骨架（#2281：仓库格子不再运行时生成） */
+  private static prefab: Prefab | null = null;
+  public static setPrefab(prefab: Prefab | null): void {
+    WarehouseGridView.prefab = prefab;
+  }
+  public static getPrefab(): Prefab | null {
+    return WarehouseGridView.prefab;
+  }
+
   /** 格子节点（[行][列]） */
   private cells: Node[][] = [];
   /** 每格的渲染签名（`id / count / bound / from` 拼一起，空格为 null；增量刷新依据，同 #1300） */
@@ -41,14 +50,12 @@ export default class WarehouseGridView extends Node {
   constructor(onCellAction: (row: number, col: number) => void) {
     super(warehouseGridLayout.name);
     this.handleCellAction = onCellAction;
-    // 行容器为格子的 flex row；**高度传 0** = 按内容自适应（28 行撑开真实高度，滚动视图靠它出滚动量）
-    UiHelper.applyFlexColStyle(
-      this,
-      warehouseGridLayout.rowSpacing,
-      new Vec2(0, 0),
-      new Size(warehouseGridLayout.size.width, 0),
-    );
-    this.cells = GameUiHelper.createWarehouseCellRow(this);
+    // 行容器 / 28×11 格子全烘在 WarehouseGrid.prefab；缺注入直接抛错（不留手拼兜底）
+    const prefab = WarehouseGridView.prefab;
+    if (!prefab || !isValid(prefab)) throw new Error("[warehouse] WarehouseGrid.prefab 未注入：请确认 Game 场景 warehouseGridPrefab 已绑定（#2281 fail-fast）");
+    const grid = instantiate(prefab);
+    this.addChild(grid);
+    this.cells = collectStaticWarehouseCells(grid);
     this.rendered = this.cells.map((row) => row.map(() => null));
   }
 
@@ -85,9 +92,9 @@ export default class WarehouseGridView extends Node {
     const good = getItem(cellData.id);
     if (!good) return;
     // meta → 这一格的绑定与掉落溯源（#789，详情弹窗据此显示「已绑定」与掉落来源）
-    GameUiHelper.createGood(cell, good, cellData.count, {
+    cell.addChild(GoodIconView.spawn(good, cellData.count, {
       meta: { bound: cellData.bound, from: cellData.from },
-    });
+    }));
     // 点击与滚动共用 touch 通道（见类注释）：这里只记「这次按压滚动过了没有」，不拦冒泡
     cell.on(Node.EventType.TOUCH_START, (event: EventTouch) => this.onCellTouchStart(event), this);
     cell.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => this.onCellTouchMove(event), this);

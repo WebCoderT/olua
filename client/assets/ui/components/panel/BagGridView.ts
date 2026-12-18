@@ -11,6 +11,8 @@ import ItemCooldowns from "../../core/storage/item-cooldown";
 import { bindPointerAction, getHitWindowId, getPointerButton, notePointerWindowId, PointerButton } from "../../utils/input/Pointer";
 import { markClickThrough } from "../../utils/input/UiHit";
 import { bagGridLayout } from "../../../configs/role";
+import GoodIconView from "../common/GoodIconView";
+import ItemFxView from "../common/ItemFxView";
 
 /**
  * 背包格子的操作动作
@@ -235,7 +237,7 @@ export default class BagGridView extends Node {
     // 格子只存物品 key，显示数据实时解析（id 失效的格子跳过不渲染）
     const good = bagCell ? getItem(bagCell.id) : null;
     if (!bagCell || !good) {
-      GameUiHelper.clearBagSlotGood(cell);
+      GoodIconView.clearSlot(cell);
       return;
     }
     // 传格子数量 → 可叠加物右下角画数量角标（画不画、画多少由 configs/items.getStackBadge 决定）
@@ -243,7 +245,7 @@ export default class BagGridView extends Node {
     // meta → 这一格的绑定与掉落溯源（#789，详情弹窗据此显示「已绑定」与掉落来源）
     this.hoverCleanups.set(
       cell,
-      GameUiHelper.fillBagSlotGood(cell, good, bagCell.count, {
+      GoodIconView.fillSlot(cell, good, bagCell.count, {
         compareWornProvider: () => (isEquipment(good) ? StorageManager.getWornEquipment(good.slot) : null),
         meta: { bound: bagCell.bound, from: bagCell.from },
       }),
@@ -418,8 +420,8 @@ export default class BagGridView extends Node {
     // 所以这里取宿主的 parent，而不是 this.parent。
     const layer = this.host.parent;
     if (!layer || !isValid(layer)) return;
-    drag.ghost = GameUiHelper.createBagDragGhost(drag.icon);
-    drag.highlight = GameUiHelper.createBagDragHighlight();
+    drag.ghost = ItemFxView.spawnDragGhost(drag.icon);
+    drag.highlight = ItemFxView.spawnDragHighlight();
     drag.highlight.active = false;
     layer.addChild(drag.ghost);
     layer.addChild(drag.highlight);

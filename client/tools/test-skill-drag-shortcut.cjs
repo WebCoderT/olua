@@ -125,8 +125,8 @@ function main() {
   const move = stripComments(methodBody(row, "private onIconDragMove("));
   check("越过阈值后进入拖动并建视觉", /this\.beginDragVisual\(\)/.test(move));
   check("拖动中持续更新幽灵与高亮", /this\.updateDragVisual\(point\)/.test(move));
-  check("建出跟随指针的幽灵图标", /createBagDragGhost\(this\.dragIcon\)/.test(row));
-  check("建出落点高亮框", /createBagDragHighlight\(\)/.test(row));
+  check("建出跟随指针的幽灵图标（prefab + View）", /ItemFxView\.spawnDragGhost\(this\.dragIcon\)/.test(row));
+  check("建出落点高亮框（prefab + View）", /ItemFxView\.spawnDragHighlight\(\)/.test(row));
   check("幽灵挂弹窗根（dragHost）而非随 ScrollView 滚动的容器", /private dragHost\(/.test(row));
   check("运行时幽灵显式挂 UI 层（否则 layer 恒 DEFAULT 渲染不出来）", /setNodeToLayer\(this\.dragGhost, Layer\.UI\)/.test(row));
   check("幽灵跟随屏幕指针", /followScreenPoint\(this\.dragGhost/.test(row));

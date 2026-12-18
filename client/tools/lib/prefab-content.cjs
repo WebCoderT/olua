@@ -258,6 +258,11 @@ const STATIC_SAMPLES = [
     prefab: "role/RolePreview.prefab",
     texts: [],
   },
+  // #2281：四份公共件全是 Sprite / Graphics / 动态文案槽，静态样例登记为空
+  { prefab: "lib/DropItem.prefab", texts: [] },
+  { prefab: "lib/GoodIcon.prefab", texts: [] },
+  { prefab: "lib/ItemFxVisual.prefab", texts: [] },
+  { prefab: "lib/WarehouseGrid.prefab", texts: [] },
 ];
 
 /** 节点 → 它挂的嵌套实例 `{ uuid, inst, info, infoId }`；不是实例返回 null */

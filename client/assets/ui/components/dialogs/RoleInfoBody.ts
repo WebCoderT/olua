@@ -7,7 +7,7 @@ import { goodShowAttributesLabel } from "../../../configs/good";
 import type { BattleAttributes } from "../../../types/common";
 import { getText } from "../../../configs/texts";
 import { formatAttributeValue } from "../../helpers/parts/item-parts";
-import GameUiHelper from "../../helpers/GameUiHelper";
+import GoodIconView from "../common/GoodIconView";
 import UiHelper from "../../helpers/UiHelper";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import CursorManager from "../../core/CursorManager";
@@ -277,7 +277,7 @@ export default class RoleInfoBody extends Component {
     CursorManager.unregisterHover(slot);
     if (equipment) {
       // 传 meta（#2220）：穿戴件的绑定与掉落溯源与背包格子同源，详情弹窗据此显示。
-      GameUiHelper.createGood(slot, equipment, undefined, { meta });
+      slot.addChild(GoodIconView.spawn(equipment, undefined, { meta }));
       CursorManager.registerHover(slot, cursorConfig.priority.ui, () => getGoodCursorStyle(equipment.type));
     }
     if (!this.boundHints.has(hint)) {
