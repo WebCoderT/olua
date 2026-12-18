@@ -132,6 +132,17 @@ const CONTENT_SAMPLES = [
     requiredProps: [],
     distinctProps: [],
   },
+  // #2222：FashionDialog 的 fashion_list_content 里放一枚 FashionCard 样例（编辑器所见即所得），
+  // 运行时按 FashionBody.cardPrefab 实例化卡片池；三态底板 / 图标 / 状态字全烘在 FashionCard.prefab。
+  {
+    prefab: "FashionDialog.prefab",
+    content: "fashion_list_content",
+    rel: "ui/prefabs/dialogs/FashionCard.prefab",
+    comp: scriptType("ui/components/dialogs/FashionCard.ts.meta"),
+    sample: "fashion_static_card_sample",
+    requiredProps: [],
+    distinctProps: [],
+  },
   {
     prefab: "SkillListDialog.prefab",
     // #1795：滚动区是 `lib/ScrollArea.prefab` 的实例，内容容器在 prefab 内部 ——

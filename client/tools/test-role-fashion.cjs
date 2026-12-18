@@ -79,6 +79,37 @@ check(
 );
 check(applyFashion.includes("for (const row of ordered)"), "排序后才推入 fashionData（保持同一数组引用）");
 
+console.log("— 时装网格 prefab 化（#2222）—");
+const cardSource = fs.readFileSync(path.join(root, "assets/ui/components/dialogs/FashionCard.ts"), "utf8");
+const bodySource = fs.readFileSync(path.join(root, "assets/ui/components/dialogs/FashionBody.ts"), "utf8");
+const catalog = fs.readFileSync(path.join(root, "tools/lib/prefab-catalog.cjs"), "utf8");
+const baseline = fs.readFileSync(path.join(root, "tools/lib/prefab-composition-baseline.json"), "utf8");
+const generator = fs.readFileSync(path.join(root, "tools/gen-fashion-row-prefabs.cjs"), "utf8");
+/** 基于剥注释后的源码判断，避免历史说明里的旧写法命中误报 */
+const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+const dialogCode = code(dialogSource);
+const cardCode = code(cardSource);
+const buildPattern = /UiHelper\.createNode|UiHelper\.createLabel|UiHelper\.createSprite|GameUiHelper\.createImage|paintRoundedPanel|addComponent\(Graphics\)|setContentSize\(|setAnchorPoint\(|setPosition\(|\.fontSize\s*=/;
+
+check(/instantiate\(prefab\)/.test(dialogCode) && /getComponent\(FashionBody\)/.test(dialogCode), "本体走 instantiate(prefab) + 取 Body");
+check(/instantiate\(prefab\)/.test(dialogCode) && /getComponent\(FashionCard\)/.test(dialogCode), "卡片走 instantiate(prefab) + 取 FashionCard");
+check(/card\.apply\(data, \{ onTap:/.test(dialogCode), "卡片只调 apply 写动态数据");
+check(!buildPattern.test(dialogCode), "FashionDialog 无运行时拼 UI / 改几何");
+check(!buildPattern.test(cardCode), "FashionCard 无运行时拼 UI / 改几何");
+check(!/private createCard\(fashion:/.test(dialogSource), "旧逐卡手拼分支已删");
+check(/throw new Error\("FashionDialog: fashionDialogPrefab 未注入/.test(dialogCode) && /throw new Error\("FashionDialog: FashionBody @property 引用不全/.test(dialogCode), "本体 prefab 未注入 / 缺件直接抛错");
+check(/throw new Error\("FashionDialog: cardPrefab 未绑定/.test(dialogCode) && /throw new Error\("FashionDialog: FashionCard @property 引用不全/.test(dialogCode), "卡片 prefab 未绑定 / 缺件直接抛错");
+check(!/console\.warn\([\s\S]{0,120}退回/.test(dialogCode), "没有退回手拼的 warn 分支");
+check(/hideStaticPreview\(view\.cardGridNode\)/.test(dialogCode), "网格静态样例运行时隐藏");
+check(/this\.bgNode\.active/.test(cardCode) && /this\.bgEquippedNode\.active/.test(cardCode) && /this\.bgLockedNode\.active/.test(cardCode), "三态底板只切 active");
+check(!/opacity\s*=/.test(dialogCode + cardCode), "运行时不写 opacity");
+check(/stateText\.buyable[\s\S]{0,180}formatGameAmount/.test(dialogCode), "可购买状态字仍按渠道分流拼价格");
+check(/stateText\.locked/.test(dialogCode) && /stateText\.wearable/.test(dialogCode) && /stateText\.equipped/.test(dialogCode), "穿戴 / 未开放 / 已穿戴状态字仍在");
+check(/public cardGridNode:/.test(bodySource) && /public cardPrefab:/.test(bodySource) && /this\.cardGridNode && this\.cardPrefab/.test(code(bodySource)), "FashionBody 声明并校验两个新 @property");
+check(/FashionCard: "role"/.test(catalog), "prefab 分类登记 FashionCard: role");
+check(/"dialogs\/FashionCard\.prefab": 0/.test(baseline), "prefab 组合基线登记 FashionCard");
+check(/buildCardPrefab\(\)/.test(generator) && /patchDialogPrefab\(\)/.test(generator), "生成器一次生成卡片并 patch 本体");
+
 console.log("");
 if (failures.length === 0) {
   console.log(`PASS：时装收权客户端接线（共 ${passed} 条断言）`);
