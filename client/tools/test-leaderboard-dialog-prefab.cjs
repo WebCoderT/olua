@@ -55,7 +55,8 @@ try {
 
   // 4. 保留 LeaderboardRow / TabStrip / Store 口径；空态灰字已随 #2213 收尾烘进 prefab
   check(/instantiate\(prefab\)[\s\S]{0,200}getComponent\(LeaderboardRow\)/.test(dialog), "行仍走 LeaderboardRow.prefab instantiate + apply");
-  check(/LeaderboardRow\.getPrefab\(\)/.test(dialog) && /\.apply\(layout\.row/.test(dialog), "行外观仍由 layout.row 覆写");
+  check(/LeaderboardRow\.getPrefab\(\)/.test(dialog) && /\.apply\(`\$\{entry\.rank\}`, entry\.name, this\.metaText\(entry\), isMe\)/.test(dialog), "行仍 instantiate + apply 只写行数据");
+  check(!/layout\.row/.test(dialog), "Dialog 不再有 layout.row 外观规格（prefab 唯一真相）");
   check(/tabStrip\.bindStatic</.test(dialog) && /TabStrip/.test(dialog), "页签仍走静态 TabStrip.bindStatic");
   check(/LeaderboardStore\.onChange\(/.test(dialog) && /LeaderboardStore\.reload\(/.test(dialog), "Store 订阅 / reload 口径不变");
   check(!/createListEmpty\(/.test(dialog) && /this\.frame\?\.setEmpty\(/.test(dialog), "空态改走 Frame.setEmpty（prefab 静态件）");
