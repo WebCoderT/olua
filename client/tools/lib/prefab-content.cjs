@@ -109,6 +109,17 @@ function baseOverrides(rel, { name, x, y, w, h }) {
  * 还没有行 prefab 的列表**不登记**（`content` 留空）—— 空着是登记待办，不是画第二份复制。
  */
 const CONTENT_SAMPLES = [
+  // #2223：AnnouncementBoardDialog 的 announcement_list_content 里放一枚 AnnouncementItem 样例行，
+  // 运行时按 AnnouncementBoardBody.itemPrefab instantiate 变长列表；卡片结构全烘在 AnnouncementItem.prefab。
+  {
+    prefab: "AnnouncementBoardDialog.prefab",
+    content: "announcement_list_content",
+    rel: "ui/prefabs/dialogs/AnnouncementItem.prefab",
+    comp: scriptType("ui/components/dialogs/AnnouncementItem.ts.meta"),
+    sample: "announcement_item_static_sample",
+    requiredProps: [],
+    distinctProps: [],
+  },
   // #2209：QuestDialog 的 quest_list_content 里放一枚 QuestRow 样例行（编辑器所见即所得），
   // 运行时按 QuestBody.rowPrefab instantiate 变长列表；行结构全烘在 QuestRow.prefab。
   {

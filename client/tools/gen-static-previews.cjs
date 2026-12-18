@@ -198,19 +198,8 @@ const SPECS = [
       ]),
     }),
   },
-  {
-    prefab: "ui/prefabs/dialogs/AnnouncementBoardDialog.prefab",
-    container: "announcement_list_content",
-    sample: "board_static_grid",
-    build: (b, parent) => rows(b, parent, {
-      name: "board_static_grid", w: 196, h: 300, rowH: 56,
-      samples: [
-        [{ key: "title", text: "版本更新", y: 0, size: 12 }],
-        [{ key: "title", text: "双倍经验", y: 0, size: 12 }],
-        [{ key: "title", text: "维护通知", y: 0, size: 12 }],
-      ],
-    }),
-  },
+  // #2223：公告板的两条内联样例（board_static_grid / board_static_body）已移除 ——
+  // 列表样例与正文 Label 由 gen-announcement-row-prefabs.cjs 烘成嵌套 prefab / 实体 Label。
   // #2190：任务详情弹窗删除，原 quest_detail 静态预览一并移除（保留 spec 会在全量重跑时烘回不存在的 prefab）。
   // #2159：worldMap 的 6 行静态预览（比奇省/盟重省…）已按用户要求移除。
   // 该弹窗走 gen-worldmap-nodes.cjs 烘图节点模板 + hideStaticPreview 隐藏机制，
@@ -263,19 +252,6 @@ const SPECS = [
       texts: [
         { key: "label", text: "我的队伍", x: -220, y: 0, size: 13, align: 0, w: 160 },
         { key: "value", text: "队长 · 3/5 人", x: 190, y: 0, size: 12, align: 2, w: 160, color: C.jade },
-      ],
-    }),
-  },
-  {
-    prefab: "ui/prefabs/dialogs/AnnouncementBoardDialog.prefab",
-    container: "announcement_body_scroll_content",
-    sample: "board_static_body",
-    build: (b, parent) => card(b, parent, {
-      name: "board_static_body", w: 338, h: 280,
-      texts: [
-        { key: "title", text: "版本更新公告", y: 112, size: 15, align: 0, x: -154, w: 300, color: C.gold },
-        { key: "p1", text: "本次更新新增时装衣柜、称号衣柜与跨服区服选择。", y: 48, size: 13, align: 0, x: -154, w: 300, wrap: true, h: 60 },
-        { key: "p2", text: "优化了贵族弹窗的展示与背包物品详情层级。", y: -40, size: 13, align: 0, x: -154, w: 300, wrap: true, h: 60 },
       ],
     }),
   },

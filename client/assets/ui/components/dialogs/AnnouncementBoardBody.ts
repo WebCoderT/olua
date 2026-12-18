@@ -5,36 +5,35 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 const { ccclass, property } = _decorator;
 
 /**
- * 游戏内公告板**本体**组件（#1617 批 4b）
+ * 游戏内公告板**本体**组件（#1617 批 4b / #2223 prefab 化）
  *
  * 本体是 `ui/prefabs/dialogs/AnnouncementBoardDialog.prefab`，由 Game 场景的
- * `Game.announcementBoardDialogPrefab` 静态注入。外壳仍由 `GameUiHelper.createDialog`
- * 实例化的 `DialogFrame.prefab` 提供 —— 这里承载外壳里的静态件：
+ * `Game.announcementBoardDialogPrefab` 静态注入。外壳仍由 `DialogFrame` 提供 —— 这里
+ * 承载外壳里的静态件：
  * - 左栏公告列表视口与内容容器（`announcement_list` / `announcement_list_content`）；
  * - 右栏详情：标题 / 级别·时间窗（`announcement_detail_title` / `_meta`）；
- * - 正文滚动区（`announcement_body_scroll` / `announcement_body_scroll_content`）。
+ * - 右栏正文滚动区（`announcement_body_scroll` / `announcement_body_scroll_content`），
+ *   里面烘一枚 Wrap/CLAMP 的正文 Label（`bodyLabelNode`）。
  *
- * 右栏外框与标题下的 1px 分隔线也是 prefab 静态件（`GlassPanel` + `FillRect`）。
- * 公告条目与正文段落是**数据驱动**的（`AnnouncementApi.mine` + 本地已读记录），
- * 由 `AnnouncementBoardDialog` 运行时生成。
+ * 公告条目与正文文本是数据驱动的（`AnnouncementApi.mine` + 本地已读记录）：
+ * 条目 prefab 由 `itemPrefab` 引用，运行时只实例化 / 填数据 / 切 active；正文只写 `.string`。
  */
 /**
- * 公告板**本体** prefab 的节点契约（#1617 批 4b）
+ * 公告板**本体** prefab 的节点契约（#1617 批 4b / #2223）
  *
  * 结构在 `ui/prefabs/dialogs/AnnouncementBoardDialog.prefab`（`AnnouncementBoardBody` 承载引用）。
- * 右栏外框 / 标题 / 元信息 / 分隔线都是静态件；公告条目与正文段落是数据驱动的，不在契约里。
+ * 右栏外框 / 标题 / 元信息 / 分隔线 / 正文 Label 都是静态件；公告条目由行 prefab 提供。
  */
 export const announcementBoardDialogPrefab = {
   name: "AnnouncementBoardDialog",
   nodes: {
-    /** 仅编辑器可见的外壳 + 三条公告 + 右栏示意（运行时 Body.onLoad 整块隐藏） */
     /** 左栏列表视口与顶对齐内容容器 */
     list: "announcement_list",
     listContent: "announcement_list_content",
     /** 右栏标题 / 级别·时间窗（实体 Label） */
     detailTitle: "announcement_detail_title",
     detailMeta: "announcement_detail_meta",
-    /** 右栏正文视口与内容容器 */
+    /** 右栏正文视口与内容容器（里面是烘好的正文 Label） */
     bodyScroll: "announcement_body_scroll",
     bodyContent: "announcement_body_scroll_content",
   },
@@ -77,6 +76,16 @@ export default class AnnouncementBoardBody extends Component {
   /** 右栏正文内容容器（顶对齐 + 纵向 Layout） */
   @property({ type: Node })
   public bodyContent: Node | null = null;
+  /** 公告条目 prefab（生成器烘在组件字段上，编辑器属性面板可直接点开） */
+  @property({ type: Prefab })
+  public itemPrefab: Prefab | null = null;
+  /** 本体 prefab 内烘好的正文 Label（Wrap/CLAMP；嵌套 TextLabel 实例，Label 现取） */
+  @property({ type: Node })
+  public bodyLabelNode: Node | null = null;
+  /** `bodyLabelNode` 的 Label（文本变化只写 `.string`） */
+  public get bodyLabel(): Label | null {
+    return this.bodyLabelNode?.getComponent(Label) ?? null;
+  }
 
   protected onLoad() {
     // 两块滚动区都要拦鼠标穿透（Mask 只裁剪不拦事件）
@@ -84,14 +93,29 @@ export default class AnnouncementBoardBody extends Component {
     if (this.bodyScroll) blockClickThrough(this.bodyScroll);
   }
 
-  /** @property 引用是否齐全 */
+  /** @property 引用是否齐全（缺一件就 fail-fast，不留手拼兜底） */
   public isComplete(): boolean {
-    return !!(this.list && this.listContent && this.detailTitle && this.detailMeta && this.bodyScroll && this.bodyContent);
+    return !!(
+      this.list &&
+      this.listContent &&
+      this.detailTitle &&
+      this.detailMeta &&
+      this.bodyScroll &&
+      this.bodyContent &&
+      this.itemPrefab &&
+      this.bodyLabelNode &&
+      this.bodyLabel
+    );
   }
 
   /** 写右栏上半部分（标题与元信息；没内容时元信息位兼作空态/失败提示） */
   public setDetail(title: string, meta: string): void {
     if (this.detailTitle) this.detailTitle.string = title;
     if (this.detailMeta) this.detailMeta.string = meta;
+  }
+
+  /** 写正文（只改动态文本；几何 / 字号 / 字色全在 prefab） */
+  public setBody(text: string): void {
+    if (this.bodyLabel) this.bodyLabel.string = text;
   }
 }
