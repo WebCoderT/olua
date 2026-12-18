@@ -70,6 +70,7 @@ const FEATURES = {
   ReportDialog: "system",
   SettingsDialog: "system",
   AnnouncementBoardDialog: "system",
+  AnnouncementItem: "system",
   AnnouncementNoticeDialog: "system",
   HoverTipDialog: "system",
   // 物品详情弹窗本体：底板 / 图标 / 标题 / 信息·属性·对比·溯源行模板都在 prefab
