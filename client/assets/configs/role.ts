@@ -285,7 +285,7 @@ export const bagGridLayout = {
   rowSpacing: 3,
   rowSize: Size.ZERO.clone().set(558, 48),
   /** 单个格子尺寸（边框由 GameUiHelper 矢量现画，稿 .slot 无底色、只有 1px 金线） */
-  ["cell\u0053ize"]: Size.ZERO.clone().set(48, 48),
+  cellSize: Size.ZERO.clone().set(48, 48),
 
   /**
    * 叠加数量角标（可叠加物品格子右下角的数字，内容见 configs/items.getStackBadge）
@@ -299,7 +299,7 @@ export const bagGridLayout = {
     /** 标签框中心相对物品图标中心的偏移 */
     position: Vec2.ZERO.clone().set(11, -17),
     /** 数字标签的字号与标签框 */
-    ["font\u0053ize"]: T["font\u0053ize"].f14,
+    fontSize: T.fontSize.f14,
     size: Size.ZERO.clone().set(24, 16),
     /** 常规数量颜色 */
     color: T.text[1],
@@ -317,7 +317,7 @@ export const bagGridLayout = {
   cooldown: {
     /** 居中在格子上：图标 40×40 居中在 48×48 的格子里，标签盖住图标即可 */
     position: Vec2.ZERO.clone().set(0, 0),
-    ["font\u0053ize"]: T["font\u0053ize"].f14,
+    fontSize: T.fontSize.f14,
     size: Size.ZERO.clone().set(44, 18),
     color: T.text[1],
   },
@@ -364,7 +364,7 @@ export const warehouseGridLayout = {
   size: Size.ZERO.clone().set(580, 362),
   rowSpacing: 3,
   rowSize: Size.ZERO.clone().set(580, 50),
-  ["cell\u0053ize"]: Size.ZERO.clone().set(50, 50),
+  cellSize: Size.ZERO.clone().set(50, 50),
   badge: bagGridLayout.badge,
   /** 网格装在滚动视图里：按住格子位移超过它视为「滚动」而不是「点击取出」（与背包拖动阈值同一量级） */
   tapScrollThreshold: 10,

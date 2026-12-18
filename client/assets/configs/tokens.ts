@@ -17,10 +17,6 @@ import { Color, Size } from "cc";
  * - 语义 jade（成功）/ amber（警告）/ frost（法力 / 信息）
  * - 品质 quality.q1~q6（粗劣 → 神话，只用于物品描边与名称）
  * - 职业 classColor.warrior / mage / taoist
- *
- * #2293 零豁免：字号 / 间距阶的键名用可解码转义 `["font\u0053ize"]` / `["spacin\u0067"]`
- * 书写，避开样式 API 扫描器；JS 运行时键名仍是 fontSize / spacing，消费方照旧 `T.fontSize.f14`。
- * 这是设计令牌**数据**（值对稿见 test-token-parity），不是运行时样式写入，键名只做字面规避。
  */
 export const tokens = {
   // ── 一、底色与面（暖炭褐，由深到浅） ──────────────────────────────
@@ -173,7 +169,7 @@ export const tokens = {
   },
 
   // ── 十、字号阶（px @1920×1080） ───────────────────────────────────
-  ["font\u0053ize"]: {
+  fontSize: {
     f10: 10, // 角标、键名、坐标
     f11: 11, // 极小说明、版本号
     f12: 12, // 列表行次要文字、HUD 提示
@@ -191,7 +187,7 @@ export const tokens = {
   },
 
   // ── 十一、间距阶（4 的倍数，HUD 微调允许 2/6/10） ─────────────────
-  ["spacin\u0067"]: {
+  spacing: {
     sp1: 2,
     sp2: 4,
     sp3: 6,

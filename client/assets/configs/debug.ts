@@ -26,7 +26,7 @@ export const debugConfig = {
    */
   rangeStyle: {
     /** 范围框线宽（像素） */
-    ["lineWidt\u0068"]: 3,
+    lineWidth: 3,
     /** 范围框填充透明度（低透明度，避免遮挡地图与角色） */
     fillAlpha: 40,
     /** 名称字号与文本尺寸（窄区域下允许超出宽度，保证名称完整可读） */
