@@ -90,6 +90,7 @@ const FEATURES = {
   RoleInfoDialog: "role",
   RoleCard: "role",
   FashionDialog: "role",
+  FashionCard: "role",
   WardrobeOverviewDialog: "role",
   // #2178：两窗中栏几何不同，拆成独立 prefab（不再共用 WardrobeOverviewDialog）
   TitleWardrobeDialog: "role",

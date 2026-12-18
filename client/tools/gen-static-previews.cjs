@@ -58,20 +58,6 @@ function rows(b, parent, opt) {
 
 const SPECS = [
   {
-    prefab: "ui/prefabs/dialogs/FashionDialog.prefab",
-    container: "fashion_list_content",
-    sample: "fashion_static_grid",
-    build: (b, parent) => rows(b, parent, {
-      name: "fashion_static_grid", w: 554, h: 362, rowH: 158, columns: 4,
-      samples: [
-        [{ key: "label", text: "粗布衣", y: -24, size: 13 }, { key: "state", text: "已穿戴", y: -56, size: 10, color: C.jade }],
-        [{ key: "label", text: "青云袍", y: -24, size: 13 }, { key: "state", text: "可穿戴", y: -56, size: 10, color: C.dim }],
-        [{ key: "label", text: "玄铁甲", y: -24, size: 13 }, { key: "state", text: "未拥有", y: -56, size: 10, color: C.dim }],
-        [{ key: "label", text: "霓裳羽衣", y: -24, size: 13 }, { key: "state", text: "未拥有", y: -56, size: 10, color: C.dim }],
-      ],
-    }),
-  },
-  {
     prefab: "ui/prefabs/dialogs/MailDialog.prefab",
     container: "mail_list_content",
     sample: "mail_static_grid",
