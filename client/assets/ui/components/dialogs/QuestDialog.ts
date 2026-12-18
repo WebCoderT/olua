@@ -1,5 +1,4 @@
-import { Label, Node, Prefab, Size, Vec2, instantiate, isValid } from "cc";
-import { T } from "../../../configs/tokens";
+import { Node, Prefab, Size, Vec2, instantiate } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import QuestStore from "../../core/QuestStore";
 import type { QuestView } from "../../core/QuestStore";
@@ -13,12 +12,11 @@ import QuestBody from "./QuestBody";
 import QuestRow from "./QuestRow";
 import type { QuestRowData, QuestRowKind, QuestRowState } from "./QuestRow";
 import TabItem from "./TabItem";
-import { createTabStrip, paintTabStrip } from "./tab-kit";
 
 /** 两个页签（进行中 / 可接） */
 type QuestTab = "active" | "available";
 
-/** 页签顺序（与 layout.tabs.columns / layout.texts.tabs 一一对应） */
+/** 页签顺序（与 prefab 内 TabStrip.keys / layout.texts.tabs 一一对应） */
 const TABS: QuestTab[] = ["active", "available"];
 
 /**
@@ -45,21 +43,7 @@ const layout = {
   name: "quest_dialog",
   title: "任 务",
   size: new Size(600, 480),
-  /** 页签（两枚，与聊天弹窗同款式；角标直接在页签文案后追加「·N」，不另设小字样式） */
-  tabs: {
-    /** 头部下沿 196 − 半行高 16 = 180（稿 .tabs 中心 168，下边距之后是列表顶 140） */
-    y: 168,
-    size: new Size(96, 32),
-    columns: [-51, 51],
-    radius: T.radius.r2,
-    activeFill: T.gold[4],
-    activeText: T.surface[3],
-    idleFill: T.surface[2],
-    idleText: T.text[1],
-    idleBorder: T.surface[3],
-    fontSize: T.fontSize.f14,
-  },
-  /** 任务列表（旧路径兜底用；prefab 路径走本体里的实体视口） */
+  /** 任务列表几何（标题栏尺寸；行与视口全烘在 QuestDialog.prefab / QuestRow.prefab） */
   list: { name: "quest_list", position: new Vec2(0, -43), size: new Size(558, 366) },
   /**
    * 文案模板（只放随数据变化的动态模板与一次性飘字；静态文案 / 行外观全烘在
@@ -93,12 +77,9 @@ const layout = {
 export default class QuestDialog extends BaseDialog {
   /** 当前页签 */
   private tab: QuestTab = "active";
-  /** 页签底图与文字（选中态重画；旧路径 = tab-kit 手拼） */
-  private tabNodes = new Map<QuestTab, Node>();
-  private tabLabels = new Map<QuestTab, Node>();
-  /** prefab 路径的实体页签（与 tabNodes 二选一，两者不会同时有值） */
+  /** prefab 的实体页签（选中态 / 角标都走它，#2216 起为唯一路径） */
   private tabItems = new Map<QuestTab, TabItem>();
-  /** 本体（prefab 注入成功时非空；缺件时保持 null 走旧路径） */
+  /** 本体（prefab 注入失败即 fail-fast，#1857；不再有 nil 降级路径） */
   private view: QuestBody | null = null;
   /** QuestStore 订阅（打开期间有效；关闭时退订） */
   private unsubscribe: (() => void) | null = null;
@@ -108,7 +89,7 @@ export default class QuestDialog extends BaseDialog {
   /** 打开 / 关闭弹窗（重复点即关闭） */
   open() {
     this.openFrame(layout, () => {
-      if (!this.mountPrefab()) this.createTabs();
+      this.mountPrefab();
       this.unsubscribe = QuestStore.onChange(() => {
         this.refreshTabCaptions();
         this.render();
@@ -130,27 +111,24 @@ export default class QuestDialog extends BaseDialog {
   //#region 页签
 
   /**
-   * 挂本体 prefab（#1613 批 4a）
+   * 挂本体 prefab（#1613 批 4a；#2216 起 fail-fast）
    *
-   * prefab 里页签 / 列表视口都是**实体节点**，这里只接线不做几何；缺件（场景没绑 /
-   * @property 没连）一律退回旧路径 —— 弹窗不能因为 prefab 打不开。
+   * prefab 里页签 / 列表视口都是**实体节点**，这里只接线不做几何。缺件（场景没绑 /
+   * @property 没连）按 #1857 直接抛错 —— 修绑定，不再退回 tab-kit 手拼。
    */
-  private mountPrefab(): boolean {
+  private mountPrefab(): void {
     const prefab = QuestBody.getPrefab();
     if (!prefab) {
-      console.warn("QuestDialog: questDialogPrefab 未注入（Game.questDialogPrefab），退回代码手拼（#1613）");
-      return false;
+      throw new Error("[quest] QuestDialog.prefab not injected: Game.scene questDialogPrefab unbound (#1857 fail fast)");
     }
     const node = instantiate(prefab);
     const view = node.getComponent(QuestBody);
     if (!view || !view.isComplete()) {
-      console.warn("QuestDialog: prefab @property 引用不全，退回代码手拼（#1613）");
       node.destroy();
-      return false;
+      throw new Error("[quest] QuestDialog.prefab incomplete @property refs (tabBar / scroll / content), fail fast (#1857)");
     }
     this.view = view;
-    // 页签（#1681）：一条 TabsAnchor 实例装两颗页签，文案 / 选中 / 回调一次交全；
-    // 仍留 tabItems 这张表 —— paintTabs() 与 tab-kit 旧路径共用同一套重画口径。
+    // 页签（#1681）：一条 TabsAnchor 实例装两颗页签，文案 / 选中 / 回调一次交全
     const tabBar = view.tabBar;
     this.tabItems = new Map();
     if (tabBar) {
@@ -166,15 +144,6 @@ export default class QuestDialog extends BaseDialog {
       });
     }
     this.dialog!.addChild(node);
-    return true;
-  }
-
-  private createTabs() {
-    const dialog = this.dialog;
-    if (!dialog) return;
-    const { nodes, labels } = createTabStrip(dialog, layout.name, TABS, layout.texts.tabs, layout.tabs, (tab) => this.select(tab));
-    this.tabNodes = nodes;
-    this.tabLabels = labels;
   }
 
   /** 切换页签（清空内容区重画） */
@@ -186,12 +155,8 @@ export default class QuestDialog extends BaseDialog {
   }
 
   private paintTabs() {
-    // prefab 路径：两态的底与字色由 TabItem 自己画（#1613）；旧路径仍重画手拼页签
-    if (this.view) {
-      TABS.forEach((tab) => this.tabItems.get(tab)?.setActive(tab === this.tab));
-      return;
-    }
-    paintTabStrip(this.tabNodes, this.tabLabels, TABS, this.tab, layout.tabs);
+    // 两态的底与字色由 TabItem 自己画（#1613），这里只切 active
+    TABS.forEach((tab) => this.tabItems.get(tab)?.setActive(tab === this.tab));
   }
 
   /** 页签角标：可交付数 / 可接数（数字才值得提醒，进行中不算） */
@@ -203,16 +168,7 @@ export default class QuestDialog extends BaseDialog {
       const base = this.view?.tabBar?.bakedText(tab) ?? layout.texts.tabs[index];
       const count = counts[tab];
       const text = count > 0 ? `${base}·${count}` : base;
-      const item = this.tabItems.get(tab);
-      if (item) {
-        item.setText(text);
-        return;
-      }
-      const labelNode = this.tabLabels.get(tab);
-      if (!labelNode || !isValid(labelNode)) return;
-      const label = labelNode.getComponent(Label);
-      if (!label) return;
-      label.string = text;
+      this.tabItems.get(tab)?.setText(text);
     });
   }
 
@@ -351,8 +307,6 @@ export default class QuestDialog extends BaseDialog {
   protected reset() {
     this.tab = "active";
     this.busyQuestId = "";
-    this.tabNodes.clear();
-    this.tabLabels.clear();
     this.tabItems.clear();
     this.view = null;
   }

@@ -1,4 +1,4 @@
-import { instantiate, isValid, Label, Node, ScrollView, Size, Vec2 } from "cc";
+import { instantiate, isValid, Label, Node, Size, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import PartyStore from "../../core/PartyStore";
 import SocialStore from "../../core/SocialStore";
@@ -12,44 +12,26 @@ import { clearChildren, hideStaticPreview } from "../../utils/node/NodeTree";
 import BaseDialog, { ConfirmHost, createListEmpty } from "./dialog-kit";
 import PartyBody from "./PartyBody";
 import TabItem from "./TabItem";
-import { createRoundedPanel, createTabStrip, paintTabStrip } from "./tab-kit";
+import { createRoundedPanel } from "./tab-kit";
 import { roleLevelText } from "../../core/role-level-text";
 
 /** 两个页签（成员 / 邀请） */
 type PartyTab = "members" | "invite";
 
-/** 页签顺序（与 PartyDialog.prefab 的 TabStrip.keys 烘值一一对应；partyTexts.tabs 只服务手拼兜底） */
+/** 页签顺序（与 PartyDialog.prefab 的 TabStrip.keys 烘值一一对应） */
 const TABS: PartyTab[] = ["members", "invite"];
 
 /**
  * 队伍弹窗几何（#1887 自 configs/layout/dialogs/social.ts 的 partyDialogLayout 内联）
  *
- * 手拼兜底路径仍在役（prefab 缺件时整窗按这里的几何现建，#1617），几何必须跟着代码走；
- * 配色走 tokens 直取。文案住 configs/social.ts 的 partyTexts（与 Game.ts 组合根的组队
- * 飘字共用一份）。prefab 路径（PartyDialog.prefab + PartyBody）的静态件摆位由
- * gen-party-board-prefabs.cjs 的镜像常量烘进 prefab，两边同改。
+ * 静态件摆位烘在 PartyDialog.prefab（由 gen-party-board-prefabs.cjs 的镜像常量生成，两边同改）；
+ * 这里只留**数据行**的几何与配色（成员 / 候选 / 邀请行仍按数据在运行时填文本、切 active）。
+ * prefab 未注入即 fail-fast（#1857），无手拼兜底路径。文案住 configs/social.ts 的 partyTexts。
  */
 const layout = {
   name: "party_dialog",
   title: "队 伍",
   size: new Size(600, 460),
-  /** 页签（两枚 96 宽，与任务弹窗同款；头部下沿 225 − 小结 30 − 半行高 16 = 179） */
-  tabs: {
-    y: 158,
-    size: new Size(96, 32),
-    columns: [-51, 51],
-    radius: T.radius.r2,
-    activeFill: T.gold[4],
-    activeText: T.surface[3],
-    idleFill: T.surface[2],
-    idleText: T.text[1],
-    idleBorder: T.surface[3],
-    fontSize: T.fontSize.f14,
-  },
-  /** 顶部小结（「3 / 4 人 · 同图 2 人」；没队伍时显示一句引导）—— 稿 `.psum` 在页签上方 */
-  summary: { position: new Vec2(0, 122), size: new Size(556, 20), fontSize: T.fontSize.f12, color: T.text[3] },
-  /** 成员 / 候选列表（稿 `.plist` 360 高，中心 -27） */
-  list: { name: "party_member_list", position: new Vec2(0, -51), size: new Size(558, 320) },
   /** 成员行：名字 + 等级/状态（左）+ 动作按钮（右，最多两枚） */
   row: {
     size: new Size(552, 56),
@@ -92,12 +74,6 @@ const layout = {
     nameSize: new Size(320, 20),
     textFontSize: T.fontSize.f12,
   },
-  /** 底部按钮（邀请 / 退出 / 解散；不是队长的「解散」不画）—— 列表底 -207 − 12 − 半高 15 = -234 */
-  footer: {
-    invite: new Vec2(-150, -206),
-    leave: new Vec2(0, -206),
-    disband: new Vec2(150, -206),
-  },
 };
 
 /**
@@ -118,15 +94,11 @@ const layout = {
  * 但反过来（该有的按钮没画）玩家会以为功能不存在 —— 所以宁可多画。
  */
 export default class PartyDialog extends BaseDialog {
-  /** 底部按钮容器（身份变化时整份重画：队长多一枚「解散」） */
-  private footer: Node | null = null;
   /** 当前页签 */
   private tab: PartyTab = "members";
-  private tabNodes = new Map<PartyTab, Node>();
-  private tabLabels = new Map<PartyTab, Node>();
-  /** prefab 路径的实体页签（与 tabNodes 二选一） */
+  /** prefab 的实体页签（选中态 / 角标都走它，#2216 起为唯一路径） */
   private tabItems = new Map<PartyTab, TabItem>();
-  /** 本体（prefab 注入成功时非空；缺件时保持 null 走旧路径） */
+  /** 本体（prefab 注入失败即 fail-fast，#1857；不再有 nil 降级路径） */
   private view: PartyBody | null = null;
   /** PartyStore 订阅（打开期间有效） */
   private unsubscribe: (() => void) | null = null;
@@ -154,11 +126,8 @@ export default class PartyDialog extends BaseDialog {
   /** 打开 / 关闭弹窗（重复点即关闭） */
   open() {
     this.openFrame(layout, () => {
-      // prefab 路径：页签与底部三键都是实体节点，只接线；缺件才退回手拼
-      if (!this.mountPrefab()) {
-        this.createTabs();
-        this.paintFooter();
-      }
+      // 页签与底部三键都是实体节点，只接线；缺件即 fail-fast（#1857）
+      this.mountPrefab();
       this.unsubscribe = PartyStore.onChange(() => {
         // 顺序有意义：先确认在途邀请（可能要飘一句「已邀请」），再按最新数据重画
         this.confirmPendingInvite();
@@ -186,28 +155,25 @@ export default class PartyDialog extends BaseDialog {
   //#region 页签
 
   /**
-   * 挂本体 prefab（#1617 批 4b）
+   * 挂本体 prefab（#1617 批 4b；#2216 起 fail-fast）
    *
-   * prefab 里页签 / 小结 / 列表视口 / 底部三键都是**实体节点**，这里只接线与摆位无关的
-   * 那部分（文案、点击、显隐）；缺件一律退回旧路径 —— 弹窗不能因为 prefab 打不开。
+   * prefab 里页签 / 小结 / 列表视口 / 底部三键都是**实体节点**，这里只接线（文案、点击、显隐）。
+   * 缺件（场景没绑 / @property 没连）按 #1857 直接抛错 —— 修绑定，不再退回 tab-kit 手拼。
    */
-  private mountPrefab(): boolean {
+  private mountPrefab(): void {
     const prefab = PartyBody.getPrefab();
     if (!prefab) {
-      console.warn("PartyDialog: partyDialogPrefab 未注入（Game.partyDialogPrefab），退回代码手拼（#1617）");
-      return false;
+      throw new Error("[party] PartyDialog.prefab not injected: Game.scene partyDialogPrefab unbound (#1857 fail fast)");
     }
     const node = instantiate(prefab);
     const view = node.getComponent(PartyBody);
     if (!view || !view.isComplete()) {
-      console.warn("PartyDialog: prefab @property 引用不全，退回代码手拼（#1617）");
       node.destroy();
-      return false;
+      throw new Error("[party] PartyDialog.prefab incomplete @property refs (tabBar / summary / scroll / content / footer), fail fast (#1857)");
     }
     this.view = view;
     hideStaticPreview(view.summaryNode);
-    // 页签（#1681）：一条 TabsAnchor 实例装两颗页签，文案 / 选中 / 回调一次交全；
-    // 仍留 tabItems 这张表 —— paintTabs() 与 tab-kit 旧路径共用同一套重画口径。
+    // 页签（#1681）：一条 TabsAnchor 实例装两颗页签，文案 / 选中 / 回调一次交全
     this.tabItems = new Map();
     const tabBar = view.tabBar;
     if (tabBar) {
@@ -222,20 +188,11 @@ export default class PartyDialog extends BaseDialog {
         if (item) this.tabItems.set(tab, item);
       });
     }
-    // 底部三键：位置归 layout.footer，显隐归 paintFooter（身份变了只切 active）
+    // 底部三键：位置烘在 prefab，显隐归 paintFooter（身份变了只切 active）
     view.footInvite?.onTap(() => this.select("invite"), this);
     view.footLeave?.onTap(() => this.leave(), this);
     view.footDisband?.onTap(() => this.disband(), this);
     this.dialog!.addChild(node);
-    return true;
-  }
-
-  private createTabs() {
-    const dialog = this.dialog;
-    if (!dialog) return;
-    const { nodes, labels } = createTabStrip(dialog, layout.name, TABS, texts.tabs, layout.tabs, (tab) => this.select(tab));
-    this.tabNodes = nodes;
-    this.tabLabels = labels;
   }
 
   private select(tab: PartyTab) {
@@ -246,12 +203,8 @@ export default class PartyDialog extends BaseDialog {
   }
 
   private paintTabs() {
-    // prefab 路径：两态的底与字色由 TabItem 自己画（#1617）；旧路径仍重画手拼页签
-    if (this.view) {
-      TABS.forEach((tab) => this.tabItems.get(tab)?.setActive(tab === this.tab));
-      return;
-    }
-    paintTabStrip(this.tabNodes, this.tabLabels, TABS, this.tab, layout.tabs);
+    // 两态的底与字色由 TabItem 自己画（#1617），这里只切 active
+    TABS.forEach((tab) => this.tabItems.get(tab)?.setActive(tab === this.tab));
   }
 
   /** 页签角标：待处理邀请数 / 附近可邀请的人数（数字才值得提醒） */
@@ -264,16 +217,7 @@ export default class PartyDialog extends BaseDialog {
       const base = this.view?.tabBar?.bakedText(tab) ?? texts.tabs[index];
       const count = counts[tab];
       const text = count > 0 ? `${base}·${count}` : base;
-      const item = this.tabItems.get(tab);
-      if (item) {
-        item.setText(text);
-        return;
-      }
-      const labelNode = this.tabLabels.get(tab);
-      if (!labelNode || !isValid(labelNode)) return;
-      const label = labelNode.getComponent(Label);
-      if (!label) return;
-      label.string = text;
+      this.tabItems.get(tab)?.setText(text);
     });
   }
 
@@ -282,32 +226,21 @@ export default class PartyDialog extends BaseDialog {
   //#region 渲染
 
   private render() {
-    const body = this.body;
-    if (!body || !isValid(body)) return;
-    // 旧路径每次整块重画（摘要 + 列表）；prefab 路径 body 是空容器，静态件都在 dialog 上
-    if (!this.view) clearChildren(body);
-    this.renderSummary();
-    this.paintFooter();
+    // 静态件都在 dialog/prefab 上，body 只是运行时挂行的容器；这里只清行、填数据
     const content = this.prepareContent();
     if (!content) return;
+    this.renderSummary();
+    this.paintFooter();
     if (this.tab === "members") this.renderMembers(content);
     else this.renderCandidates(content);
   }
 
-  /**
-   * 内容容器：prefab 路径用实体视口（只清行，滚动位置与视口本身都不重建）；
-   * 旧路径留在 body 里现建一块 —— 两条路都只把行挂到 content 上。
-   */
+  /** 内容容器：用 prefab 的实体视口（只清行，滚动位置与视口本身都不重建） */
   private prepareContent(): Node | null {
-    if (this.view) {
-      clearChildren(this.view.content!);
-      return this.view.content;
-    }
-    const body = this.body;
-    if (!body || !isValid(body)) return null;
-    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
-    body.addChild(list);
-    return list.getComponent(ScrollView)?.content ?? null;
+    const view = this.view;
+    if (!view || !view.content) return null;
+    clearChildren(view.content);
+    return view.content;
   }
 
   /** 顶部小结：在队伍里显示人数 / 同图人数，没队伍显示一句引导 */
@@ -322,15 +255,7 @@ export default class PartyDialog extends BaseDialog {
           .split("{sameMap}")
           .join(`${PartyStore.sameMapCount()}`)
       : texts.solo;
-    if (this.view) {
-      this.view.setSummary(text);
-      return;
-    }
-    const body = this.body;
-    if (!body) return;
-    body.addChild(
-      UiHelper.createLabel("party_summary", text, layout.summary.color, layout.summary.fontSize, layout.summary.position, layout.summary.size),
-    );
+    this.view?.setSummary(text);
   }
 
   /** 成员页：待处理邀请在前（有时效，先处理），然后是成员名单 */
@@ -477,31 +402,14 @@ export default class PartyDialog extends BaseDialog {
   //#region 底部按钮
 
   /**
-   * 底部按钮的绘制（身份变化时重画）
+   * 底部按钮显隐（身份变化时切 active）
    *
    * 「解散」只在我是队长时出现 —— 队员点解散一定是 50124，画出来只会让人以为功能坏了。
-   * prefab 路径三枚键是实体节点：只切 `active`，**位置不动**（与旧实现的固定三点一致），
-   * 也不重建节点（旧路径每帧 destroy + 重建，切身份时列表外的三颗键会闪一下）。
+   * 三枚键是 prefab 的实体节点：只切 `active`，位置不动、不重建。
    */
   private paintFooter() {
-    if (this.view) {
-      const inParty = PartyStore.inParty();
-      this.view.setFooterVisible(inParty, inParty && PartyStore.isLeader());
-      return;
-    }
-    const dialog = this.dialog;
-    if (!dialog || !isValid(dialog)) return;
-    if (this.footer && isValid(this.footer)) this.footer.destroy();
-    const footer = UiHelper.createGroupNode("party_footer", new Vec2());
-    this.footer = footer;
-    footer.addChild(this.createAction("party_footer_invite", texts.invite, layout.footer.invite, () => this.select("invite")));
-    if (PartyStore.inParty()) {
-      footer.addChild(this.createAction("party_footer_leave", texts.leave, layout.footer.leave, () => this.leave()));
-      if (PartyStore.isLeader()) {
-        footer.addChild(this.createAction("party_footer_disband", texts.disband, layout.footer.disband, () => this.disband()));
-      }
-    }
-    dialog.addChild(footer);
+    const inParty = PartyStore.inParty();
+    this.view?.setFooterVisible(inParty, inParty && PartyStore.isLeader());
   }
 
   //#endregion
@@ -643,13 +551,10 @@ export default class PartyDialog extends BaseDialog {
   protected reset() {
     // 关窗时把还挂着的确认框一起收掉（否则它留在屏幕上，对着已经关掉的弹窗做决定）
     this.closeConfirm();
-    this.footer = null;
     this.tab = "members";
     this.invited.clear();
     // 在途邀请也一并作废：面板关掉之后快照才到，不该再飘一句「已邀请」（玩家已经不在这个上下文里）
     this.pendingInvite = null;
-    this.tabNodes.clear();
-    this.tabLabels.clear();
     this.tabItems.clear();
     this.view = null;
   }
