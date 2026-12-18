@@ -1,4 +1,4 @@
-import { _decorator, CircleCollider2D, Component, isValid, Label, Node, RigidBody2D, Size, Vec2, Vec3 } from "cc";
+import { _decorator, CircleCollider2D, Component, isValid, Label, Node, RigidBody2D, Vec2, Vec3 } from "cc";
 import StorageManager from "../../core/StorageManager";
 import { Role } from "../../../entities/Role";
 import { ACTION, DIRECTION } from "../../../types/animation";
@@ -14,9 +14,6 @@ import { getSoulLevel } from "../../../configs/game-config";
 import { resolveBlockedVelocity } from "../../utils/physics/MoveBlocking";
 
 const { ccclass, property } = _decorator;
-
-/** 战魂外显样式（#1861 内联，原 hud.roleShow 的 soul 段；角色锚点 (0.5,0)、内容 40×70，(26,62) 约为右上角肩侧） */
-const SOUL_SHOW = { position: new Vec2(26, 62), size: new Size(72, 72), scale: 0.1 };
 
 import MonsterManager from "../../core/MonsterManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
@@ -97,8 +94,6 @@ export default class RoleDisplay extends Component {
   public get hpFill(): VectorBarFill | null {
     return this.hpFillNode?.getComponent(VectorBarFill) ?? null;
   }
-  /** 战魂外显节点（右上角循环播放当前等级战魂动画，见 updateSoulShow；未勾选外显时为 null） */
-  private soulShowNode: Node | null = null;
   /** 攻击/技能锁：动作动画播放完成前为 true */
   private attacking = false;
   /** 攻击锁期间待执行的完成回调（动画完整播放后调用） */
@@ -431,9 +426,9 @@ export default class RoleDisplay extends Component {
 
   /**
    * 战魂外显（由元神总览佩戴后、升级后、以及进图时调用）
-   * 按角色数据 role.soulWorn 重建右上角的战魂动画节点（#1406 双槽位：外显读**佩戴槽**，
+   * 按角色数据 role.soulWorn 切换右上角 prefab 摆好的战魂动画节点显隐（#1406 双槽位：外显读**佩戴槽**，
    * 不再读旧的 soulShow 勾选 —— 佩戴槽归服务端 `growth-wear` 接口，0 = 不佩戴隐藏灵体）：
-   * 佩戴且该档在配置表里时挂载，否则摘除；挂载的节点随主角移动（作为子节点跟随）
+   * 佩戴且该档在配置表里时显示并更新帧数据，否则隐藏；节点随主角移动（作为子节点跟随）
    * 注意：StorageManager 每次读取都是新 JSON.parse 出来的对象（见 getRoles），this.role 只是进图时的快照，
    *   弹窗改的是另一份实例并落盘，故这里必须用前重读最新数据，否则佩戴后要重进游戏才生效
    */
@@ -443,34 +438,23 @@ export default class RoleDisplay extends Component {
     const worn = !!role.soulWorn;
     const config = worn ? getSoulLevel(role.soulWorn) : null;
 
-    // #2179：优先复用 BasicRole.prefab 里摆好的 soul_show 节点 —— 位置/尺寸/缩放/锚点
+    // #2179/#2275：soul_show 由 BasicRole.prefab 摆好 —— 位置/尺寸/缩放/锚点
     // 全是用户在编辑器里调好的 UI，代码只切 active 显隐 + 更新动画帧数据，一个 UI 属性都不碰。
+    // prefab 缺这枚节点直接 fail-fast，不再代码新建 / 摆位 / 缩放（无手拼兜底）。
     const prefabNode = this.node.getChildByName("soul_show");
-    if (prefabNode) {
-      prefabNode.active = !!config;
-      if (config) GameUiHelper.applySoulShow(prefabNode, config);
-      this.soulShowNode = prefabNode;
-      return;
+    if (!prefabNode || !isValid(prefabNode)) {
+      throw new Error("[RoleDisplay] BasicRole prefab missing soul_show (fail fast)");
     }
-
-    // 回退：老 prefab 没有摆好的 soul_show 节点时，维持原动态挂载（新 prefab 不会走到这）
-    if (this.soulShowNode && isValid(this.soulShowNode)) this.soulShowNode.destroy();
-    this.soulShowNode = null;
-    if (!config) return;
-    const node = GameUiHelper.createSoulAnimation(config, SOUL_SHOW.size);
-    node.name = "soul_show";
-    node.setScale(SOUL_SHOW.scale, SOUL_SHOW.scale);
-    node.setPosition(SOUL_SHOW.position.x, SOUL_SHOW.position.y);
-    this.node.addChild(node);
-    this.soulShowNode = node;
+    prefabNode.active = !!config;
+    if (config) GameUiHelper.applySoulShow(prefabNode, config);
   }
 
   /**
    * 称号外显（由称号总览佩戴后、升级后、以及进图时调用）
-   * 按角色数据 role.titleWorn 重建名牌动画（#1406 双槽位：外显读**佩戴槽**，
+   * 按角色数据 role.titleWorn 切换名牌动画显隐（#1406 双槽位：外显读**佩戴槽**，
    * 0 = 不佩戴隐藏名牌，不再是「解锁后常显」）；该档在配置表里时常显。
-   * 节点挂在**头部信息栏容器**里（与角色名称/血条同一个 FlexCol），位置交给该容器的纵向布局、
-   * 不手动定位也**不缩放**（按素材原始尺寸显示）；插入位置见 TITLE_SHOW.siblingIndex
+   * title_show 节点挂在 **BasicRole.prefab 的头部信息栏容器**里，位置/尺寸/缩放全由 prefab 决定，
+   * 代码不手动定位也不缩放（TITLE_SHOW 仅作槽位契约记录）
    * 与 updateSoulShow 同一套「用前重读最新角色数据」的口径（见上）
    */
   updateTitleShow() {

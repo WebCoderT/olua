@@ -180,7 +180,8 @@ export const titleUpgradeDialogLayout = {
 
 /**
  * 军衔进阶弹窗布局（三栏结构与称号/战魂弹窗一致，几何坐标直接沿用；入口在角色信息弹窗的「军衔」按钮）
- * 差异：军衔**没有素材动画**，中间那栏是一枚「军衔徽记」（文字牌，见 GameUiHelper.createRankBadge）；
+ * 差异：军衔**没有素材动画**，中间那栏是一枚「军衔徽记」（文字牌，几何/配色烘在
+ * RankUpgradeDialog.prefab，运行时只由 RankUpgradeBody.setBadge 写两行文字）；
  * 阶数是三条成长线里最多的（100 阶 = 10 大段 × 10 阶），左列表仍用同一套卡片滚动列表。
  */
 
@@ -236,7 +237,8 @@ export const rankUpgradeDialogLayout = {
  *
  * 与另三窗的差异（都在「这一行是什么」上）：
  * - 左列表一行 = **一转**（`rebirths.times`），不是等级号 / 阶数；
- * - 中栏是**转生徽记**（转生没有素材动画，与军衔同为文字牌，见 GameUiHelper.createRebirthBadge）；
+ * - 中栏是**转生徽记**（转生没有素材动画，与军衔同为文字牌，几何烘在 RebirthDialog.prefab，
+ *   运行时只由 RebirthBody.setBadge 写两行文字）；
  * - 右栏「属性」是**倍率与门槛**：转生不改具体属性数值，只乘等级曲线那一份；
  * - 消耗区两行是「消耗等级 / 当前等级」—— 转生不花绑定元宝，代价是等级（与经验清零）。
  */

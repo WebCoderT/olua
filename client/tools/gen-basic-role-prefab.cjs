@@ -52,6 +52,8 @@ const CLOTH_ATLAS = "role/boy/stand/stand.plist.meta";
 const CLOTH_FRAME = "d0_00";
 /** 称号图集（编辑器样板帧，运行时由 mountTitleShow 按佩戴档替换） */
 const TITLE_ATLAS = "title/13009.plist.meta";
+/** 战魂图集（编辑器样板帧，运行时由 applySoulShow 按佩戴档替换） */
+const SOUL_ATLAS = "soul/13001.plist.meta";
 
 function ensureMeta(file, uuid) {
   if (fs.existsSync(file)) return;
@@ -105,6 +107,7 @@ function main() {
   fs.mkdirSync(path.join(ASSETS, OUT), { recursive: true });
   const clothFrame = frameUuidOf(CLOTH_ATLAS, CLOTH_FRAME);
   const titleFrame = frameUuidOf(TITLE_ATLAS, null);
+  const soulFrame = frameUuidOf(SOUL_ATLAS, null);
   const b = new PrefabBuilder("BasicRole");
   const root = b.group("BasicRole", null, { w: 40, h: 70, anchor: [0.5, 0] });
 
@@ -113,6 +116,11 @@ function main() {
   b.component("cc.Sprite", cloth, spriteProps(clothFrame));
   const weapon = b.group("weapon", root);
   b.component("cc.Sprite", weapon, spriteProps(null));
+
+  // 战魂外显槽（#2179 用户摆位，旧值 69.098 / 78.638 / 72×72；#2275 缺件 fail-fast 的前提）
+  // 挂根节点而非头顶栏：坐标是用户调好的绝对局部位置，尺寸模式沿用旧版 0（按素材原始尺寸）
+  const soulShow = b.group("soul_show", root, { x: 69.098, y: 78.638, w: 72, h: 72 });
+  b.component("cc.Sprite", soulShow, { ...spriteProps(soulFrame), _sizeMode: 0 });
 
   // 名字条（人物区域正中间：roleBody 高 70 / 2 = 35）
   const nameLabel = b.label("role_name", root, {
