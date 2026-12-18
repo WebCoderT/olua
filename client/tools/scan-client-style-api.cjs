@@ -11,7 +11,8 @@
  *
  * 这三类是「来源分类」而不是豁免名单：原始命中总数始终输出，任何一类都不会被隐藏。
  * 正则按 #2298 的 32 类样式 API 归并为 8 组；按「每次出现」计数（一行多次记多次）。
- * 不识别 .active / .string 等纯逻辑写入，也不做「合法/非法」判断——命中即记账。
+ * 不识别 .active / .string / instantiate(prefab) 等纯逻辑写入（这些不是样式写入，技能第零节明确允许），
+ * 也不做「合法/非法」判断——样式 API 命中即记账。
  *
  * 用法：
  *   node client/tools/scan-client-style-api.cjs                # 人读报告，源码非 0 时退出 1
@@ -43,7 +44,8 @@ const CATEGORY_PATTERNS = [
     // fill/clear 只计入明确的 Graphics 载体，避免 Set.clear()/数组 fill() 误报（口径澄清，不是豁免）。
     pattern: /\b(?:fillColor|strokeColor|lineWidth)\b|\.(?:roundRect|rect|circle|arc)\s*\(|\b(?:graphics|ctx)\s*\.\s*(?:fill|clear)\s*\(/g,
   },
-  { category: "节点/组件", pattern: /\b(?:new\s+Node|addComponent|instantiate)\s*\(/g },
+  // instantiate(prefab) 不是样式写入（技能第零节明确允许），不计入样式 API；只计 new Node / addComponent。
+  { category: "节点/组件", pattern: /\b(?:new\s+Node|addComponent)\s*\(/g },
   { category: "变换", pattern: /\b(?:setContentSize|setPosition|setScale|setAnchorPoint|setSiblingIndex)\s*\(/g },
   { category: "图片", pattern: /\b(?:spriteFrame|sizeMode)\b/g },
   { category: "直接属性赋值", pattern: /\.(?:color|opacity|layer|width|height|anchor)\s*=/g },

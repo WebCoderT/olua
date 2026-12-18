@@ -20,7 +20,7 @@ Cocos 工程在 **`client/`**（用它打开这个目录；资源在 `client/ass
 - 禁止：`new Node` / `addComponent(UITransform|Graphics|Sprite|Label|Button|Layout|Mask|UITransform)` / `setContentSize` / `setPosition` / `setScale` / `setAnchorPoint` / `setSiblingIndex` / `.color =` / `.fontSize =` / `.lineHeight =` / `.opacity =` / `.layer =` / `fillColor` / `strokeColor` / `lineWidth` / `Graphics.roundRect|rect|circle|arc|fill|clear` / `spriteFrame` / `sizeMode` / `horizontalAlign` / `verticalAlign` / `enableWrapText` / `overflow` / `cellSize` / `spacing` / `padding` / 运行时 `new Size|Vec2|Vec3|Color` 用于 UI 几何或配色 / 非 prefab 模板的 `instantiate`。
 - `configs/` **同样不豁免**：静态 UI 几何 / 字号 / 颜色 / 对齐 / 文案不得留在 TS 配置里；生成器若需要快照，必须明确标为「生成期只读镜像」且不得成为运行时真相。`skillListDialogLayout.points/list/row` 这类字段属于违规残留（#2293）。
 - 一切常驻 UI 必须是场景 / prefab 里的**静态节点**。**静态文案也必须在 prefab / scene 里烘死**：标题、页签、固定按钮、提示行、空态、状态字、图例、固定键值一律不作为运行时 `getText()` / `label.string` 写入。`texts.ts` 只放随数据变化的模板与一次性提示。
-- TS 只做四件事：**写动态文本**（带数据插值的 `label.string` / `ToneButton.setText`）、切状态（`node.active` / `setSelected` 这类纯数据接口）、播动画/换帧、绑事件。调用组件接口传业务数据，不传几何/颜色/字号。
+- TS 只做四件事：**写动态文本**（带数据插值的 `label.string` / `ToneButton.setText`）、切状态（`node.active` / `setSelected` 这类纯数据接口）、播动画/换帧、绑事件。调用组件接口传业务数据，不传几何/颜色/字号。`instantiate(prefab)` 是 prefab 静态件的实例化入口，不是样式写入，零豁免扫描器不计入样式 API；`spawnPrefab` 这类包装也不能因为改名就绕过既有守点。
 - 随数据连续变化的绘制（进度弧 / 血条 / 齿轮）必须由 prefab 上的组件载体按 `@property` 绘制，TS 只调数据接口（如 `setRatio`）；**不许**在 TS 里 `clear` + 重画 Graphics，也不许 `setContentSize` 改填充宽度。
 - 场景级 UI 直接建进 `*.scene`；可复用件拆 `ui/prefabs/lib/*`，用 `@property({type: Node})` 引用需操作数据的节点，实例内部组件按节点 `getComponent` 现取。
 - **弹窗壳同样适用**：`openFrame()` / `createDialog(name, title, ..., size)` / `bindNestedShell()` 把标题与尺寸当参数写入，属于待清零的违规路径；尺寸必须烘进本体 prefab 的 `DialogFrame` override。
