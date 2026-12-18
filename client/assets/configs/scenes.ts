@@ -523,7 +523,7 @@ export const roleSelectorLayout = {
     /** 文字选项行：胶囊尺寸 + 行 y + 间距（性别 2 颗 / 职业 3 颗，横排居中） */
     genderOptions: { positionY: 92, pillSize: new Size(96, 36), spacing: 12 },
     occupationOptions: { positionY: 10, pillSize: new Size(86, 36), spacing: 10 },
-    /** 名称分组小字 + 输入框（44 高与登录页输入框一致；视觉走 UiHelper.createVectorInputField） */
+    /** 名称分组小字 + 输入框（44 高与登录页输入框一致；视觉走 lib/InputField.prefab） */
     nameInputLabel: { textKey: "role_create_name_label", position: new Vec2(-137, -30), size: new Size(110, 20), fontSize: T.fontSize.f14 },
     nameInput: { placeholder: "输入角色名称", position: new Vec2(0, -68), size: new Size(320, 44) },
     /** 底部双按钮：创建（矢量朱红主按钮，默认置灰）/ 取消（ghost，关闭弹窗） */

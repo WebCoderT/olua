@@ -73,7 +73,7 @@ export default class MonsterInfoPanelView extends Component {
     this.setHp(rate, hpText);
   }
 
-  /** 换头像帧（资源路径同 `UiHelper.createSprite` 的口径；换图是数据，静态槽位不重建） */
+  /** 换头像帧（资源路径同 `UiHelper.loadSprite` 的口径；换图是数据，静态槽位不重建） */
   public setAvatar(icon: string): void {
     if (!this.avatarPic) return;
     UiHelper.loadSprite(icon, (spriteFrame) => {

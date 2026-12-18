@@ -26,7 +26,7 @@ const SOUND_ENABLED_KEY = "sound_enabled";
  * | key | 调用点 |
  * |---|---|
  * | `login_bgm` | `ui/Login.start` 起播、`ui/core/SceneManager.loadScene` 停 |
- * | `ui_click` | **所有按钮**：`bindClick(node)`（`UiHelper.createButton` / `createToggle` 自动挂，其余手写按钮各自贴一行） |
+ * | `ui_click` | **所有按钮**：各按钮组件 / 构造处显式 `bindClick(node)`（prefab 实例的 `ToneButton` / `CheckToggle` / `TabStrip` 在 onLoad 里挂，其余手写按钮各自贴一行） |
  * | `monster_attack` | `ui/core/MonsterManager.playServerAttack` / `playServerCast`（怪物普攻与施法，所有怪物共用） |
  * | `monster_die` | `ui/core/MonsterManager.applyDamage` 死亡分支（各类击杀清场的唯一汇点） |
  * | `role_die_man` / `role_die_woman` | `ui/Game.checkRoleDeath`（按 `role.sex` 选一个） |
@@ -45,10 +45,11 @@ const SOUND_ENABLED_KEY = "sound_enabled";
  *
  * ## 为什么点击音不走「逐个按钮写一行」
  *
- * 按钮散在三十多个文件里，靠人记着挂必然漏。所以口径是：**能走 `UiHelper.createButton` /
- * `createToggle` 的自动带上**（登录、选角、弹窗按钮、底部面板…绝大多数都在这里），
- * 手写的（`Node` 子类、卡片、开关）在构造那里贴一行 `SoundManager.bindClick(this)`。
- * 漏了的表现是「这个按钮不响」而不是报错，所以加新按钮时**顺手看一眼用了哪个创建器**。
+ * 按钮散在三十多个文件里，靠人记着挂必然漏。所以口径是：**共用按钮组件**（`ToneButton` /
+ * `CheckToggle` / `MallTab` / 各类卡片 View 等 prefab 实例）在自己的 `onLoad` 里贴一行
+ * `SoundManager.bindClick(this.node)`，手写的按钮在构造处贴一行。
+ * 漏了的表现是「这个按钮不响」而不是报错，所以加新按钮时**顺手看一眼用了哪个组件 / 构造入口**。
+ * （#2291 起 `UiHelper.createButton` / `createToggle` 工厂已删除，不再有「工厂自动挂」这条路径。）
  *
  * 不响的三类（有意为之，不是漏）：
  * - **技能快捷栏**（`ShortcutKeySlot`）：战斗中高频连点，点击音会盖住战斗音效；
