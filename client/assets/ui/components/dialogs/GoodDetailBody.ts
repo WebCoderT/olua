@@ -1,6 +1,7 @@
 import { _decorator, Color, Component, instantiate, isValid, Label, Layout, Node, Prefab, Sprite, UITransform } from "cc";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import UiHelper from "../../helpers/UiHelper";
+import { applyBackgroundEffect } from "../../helpers/parts/item-parts";
 import type { AppearanceEffect } from "../../utils/net/ApiModels";
 
 const { ccclass, property } = _decorator;
@@ -101,9 +102,6 @@ export interface GoodDetailData {
   };
   /** 装备详情背景动画（非装备不传） */
   background?: { dir: string; effect: AppearanceEffect; frameRate: number };
-  /** 标签宽度参数（tagMinWidth / tagPaddingX，按字数算宽，来自 GOOD_DETAIL.tag） */
-  tagMinWidth: number;
-  tagPaddingX: number;
 }
 
 /** 挂载结果：根节点 + 背景 + 装备边框节点（装帧 / 摆位在 dialog-builder 做） */
@@ -278,7 +276,7 @@ export default class GoodDetailBody extends Component {
     this.fillOrigin(this.originMonsterNode!, this.originMonsterValueNode!, data.origins?.monster);
     this.fillOrigin(this.originTimeNode!, this.originTimeValueNode!, data.origins?.time);
 
-    // 标签行：3 条静态槽，按字数给宽（空槽隐藏，不留空白）
+    // 标签行：3 条静态槽，宽度交给 prefab 的横向 Layout + TextLabel 自适应；空槽隐藏
     const tags = data.tags ?? [];
     this.tagRowNode!.active = tags.length > 0;
     const tagNodes = [this.tag0Node!, this.tag1Node!, this.tag2Node!];
@@ -287,12 +285,7 @@ export default class GoodDetailBody extends Component {
       node.active = !!text;
       if (!text) return;
       const label = this.labelOf(node);
-      if (label) {
-        label.string = text;
-        const transform = label.node.getComponent(UITransform);
-        const height = transform?.contentSize.height ?? 18;
-        transform?.setContentSize(Math.max(data.tagMinWidth, text.length * label.fontSize + data.tagPaddingX), height);
-      }
+      if (label) label.string = text;
     });
 
     this.descriptionNode!.active = !!data.description;
@@ -325,7 +318,7 @@ export default class GoodDetailBody extends Component {
         if (!isValid(bgNode, true) || !frames.length) return;
         const ratio = frames[0].originalSize.width > 0 ? frames[0].originalSize.height / frames[0].originalSize.width : 0;
         const panel = this.node.getComponent(UITransform)?.contentSize;
-        if (panel) this.applyBackground(bgNode, data.background!.effect, panel, ratio);
+        if (panel) applyBackgroundEffect(bgNode, data.background!.effect, panel, ratio);
         AnimationHelper.playLoopDir(bgNode.name, bgNode, data.background!.dir, data.background!.frameRate);
       });
     } else if (this.backgroundNode) {
@@ -336,17 +329,6 @@ export default class GoodDetailBody extends Component {
     contentBody.getComponent(Layout)?.updateLayout(true);
     compareSection.getComponent(Layout)?.updateLayout(true);
     content.getComponent(Layout)?.updateLayout(true);
-  }
-
-  /** 背景贴顶缩放（口径与 item-parts.applyBackgroundEffect 一致） */
-  private applyBackground(node: Node, effect: { scale: number; x: number; y: number }, panel: { width: number; height: number }, ratio: number) {
-    const transform = node.getComponent(UITransform);
-    if (!transform) return;
-    transform.setAnchorPoint(0.5, 1);
-    const width = panel.width * effect.scale;
-    const height = ratio > 0 ? width * ratio : panel.height * effect.scale;
-    transform.setContentSize(width, height);
-    node.setPosition(effect.x, panel.height / 2 + effect.y);
   }
 
   /** 溯源行：标签在 prefab，这里只写值；没值整行隐藏 */

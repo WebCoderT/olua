@@ -147,7 +147,7 @@ export const GOOD_DETAIL = {
   },
   /** 标题（装备为三段着色，其他物品单行可换行） */
   title: { fontSize: T.fontSize.f14, size: new Size(170, 40), lineHeight: 20 },
-  /** 装备标签行（占名称下方一整行；标签按字数给宽，避免被截断） */
+  /** 装备标签行（占名称下方一整行；宽度由 prefab 的横向 Layout + Label 自适应，间距留给 Layout） */
   tag: {
     rowSize: new Size(220, 18),
     /** 标签文字颜色（与白色正文区分，突出标签） */
@@ -155,9 +155,6 @@ export const GOOD_DETAIL = {
     fontSize: T.fontSize.f11,
     /** 标签之间的横向间距 */
     spacing: 6,
-    /** 单条标签的最小宽度与左右留白 */
-    minWidth: 24,
-    paddingX: 8,
   },
   /**
    * 摆放（鼠标悬停在物品上时弹窗的位置，规则见 ui/utils/layout/ScreenLayout.getPopupPosition）
@@ -172,7 +169,7 @@ export const GOOD_DETAIL = {
   },
 };
 
-/** 详情弹窗内的标签行样式（标签行尺寸/颜色/字号/间距与左右留白） */
+/** 详情弹窗内的标签行样式（标签行尺寸/颜色/字号/间距） */
 const goodTag = GOOD_DETAIL.tag;
 
 /**
@@ -687,7 +684,7 @@ export function createGoodTagRow(tags: string[], size: Size = goodTag.rowSize) {
     const row = UiHelper.createFlexRow("good_tags", goodTag.spacing, new Vec2(), size);
     tags.forEach((tag, index) => {
       // 每条标签按字数给宽（中文字宽≈字号），避免长标签被 CLAMP 截断
-      const width = Math.max(goodTag.minWidth, tag.length * goodTag.fontSize + goodTag.paddingX);
+      const width = tag.length * goodTag.fontSize;
       row.addChild(UiHelper.createLabel(`good_tag_${index}`, tag, goodTag.color, goodTag.fontSize, new Vec2(), new Size(width, size.height)));
     });
     return row;
