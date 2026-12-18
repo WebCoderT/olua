@@ -1,29 +1,21 @@
-import { instantiate, isValid, Label, Node, Sprite, SpriteFrame, Vec2 } from "cc";
+import { instantiate, isValid, Label, Node, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import RoleUIManager from "../../core/RoleUIManager";
 import StorageManager from "../../core/StorageManager";
-import UiHelper from "../../helpers/UiHelper";
 import HoverTipManager from "../../core/HoverTipManager";
-import AnimationHelper from "../../helpers/AnimationHelper";
 import { nobleProgress, nobleTiers, statuses, getTitleLevel } from "../../../configs/game-config";
-import type { NobleEffectRecord, NobleTierConfig, NobleTitleBrief } from "../../../types/noble";
+import type { NobleTierConfig } from "../../../types/noble";
 import { nobleDiscountLabel } from "../../../types/noble";
-import type { StatusBadge, StatusId } from "../../../types/status";
-import { nobleDialogLayout, noblePrivilegeLayout } from "../../../configs/noble";
+import type { StatusId } from "../../../types/status";
+import { nobleDialogLayout } from "../../../configs/noble";
 import { getText } from "../../../configs/texts";
-import { T } from "../../../configs/tokens";
-import { clearChildren } from "../../utils/node/NodeTree";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { trackUiPress } from "../../utils/input/Pointer";
 import SoundManager from "../../core/SoundManager";
 import { bindNestedShell } from "./dialog-kit";
 import NobleBody from "./NobleBody";
 
 const layout = nobleDialogLayout;
-
-/** 预览动画缺省帧率（状态特效的同一缺省；称号按自己配置的 animationFrameRate） */
-const EFFECT_PREVIEW_FPS = 12;
 
 /**
  * 贵族等级弹窗（#1951 设计稿 34）
@@ -37,8 +29,8 @@ const EFFECT_PREVIEW_FPS = 12;
  * - 当前档 / 进度 / 累计额度 = `nobleProgress(role.rechargeTotal)`（现算纯函数，服务端权威）；
  * - 「专属状态」卡从 `statusIds` 关联真实 `statuses` 快照取数（客户端零判定）。
  *
- * 静态件全在 `NobleDialog.prefab`（#1810 prefab-only）；左列 6 行档位卡片 / 中栏文字都在
- * prefab 里可见，运行时只改 Label.string 与选中底板 active；特权图标仍按数据重建。
+ * 静态件全在 `NobleDialog.prefab`（#1810 prefab-only）；左列 6 行档位卡片 / 中栏文字 /
+ * 右栏三张特权卡都在 prefab 里可见，运行时只改 Label.string 与两态 active。
  * 缺 prefab 注入 / 引用不全时只告警不出窗（无手拼兜底，免得露空壳）。
  */
 export default class NobleDialog {
@@ -205,151 +197,67 @@ export default class NobleDialog {
     return getText("noble_progress_none", { value: progress.value });
   }
 
-  /** 右栏四项特权 + 门槛/累计 kv */
+  /** 右栏四项特权 + 门槛/累计 kv（三张卡都在 prefab，运行时只 apply） */
   private renderPrivileges(view: NobleBody, tier: NobleTierConfig | null, value: number) {
     // 折扣展示由数字现算（#1957：数字唯一真相在库，「9 折」不再是第二份文案）
     if (view.discountLabel) {
       view.discountLabel.string = nobleDiscountLabel(tier?.discount ?? 0) || getText("noble_dialog_no_discount");
     }
     this.renderStatusCard(view, tier);
-    this.renderTitleCard(view, view.titleSlot, tier?.title);
-    this.renderEffectCard(view, view.effectSlot, tier?.effect);
+    this.renderTitleCard(view, tier?.title);
+    this.renderEffectCard(view, tier?.effect);
     if (view.thresholdLabel) {
       view.thresholdLabel.string = `${tier ? tier.threshold : nobleTiers[0]?.threshold ?? 0} 元`;
     }
     if (view.rechargeLabel) view.rechargeLabel.string = `${value} 元`;
   }
 
-  /** 专属状态：取该档第一个挂的真实 status，物品格 + 悬停详情 */
+  /** 专属状态：取该档第一个挂的真实 status（服务端权威快照），卡片两态与悬停数据都来自它 */
   private renderStatusCard(view: NobleBody, tier: NobleTierConfig | null) {
-    clearChildren(view.statusSlot);
     const statusId = tier?.statusIds?.[0] as StatusId | undefined;
     const status = statusId ? statuses.get(statusId) : undefined;
-    if (status && statusId) {
-      const badge: StatusBadge = { id: statusId, label: status.label, icon: status.icon };
-      const icon = GameUiHelper.createStatusIcon(badge);
-      bindPrivilegeHover(icon, {
-        title: status.label,
-        icon: status.icon,
-        rows: [getText("noble_dialog_status_tag"), `${getText("noble_dialog_status_effect")}：${status.description || "—"}`],
-        description: getText("noble_dialog_status_tip"),
-      });
-      view.statusSlot.addChild(icon);
-    } else {
-      view.statusSlot.addChild(this.inactiveLabel("noble_status_inactive"));
-    }
+    view.statusCard?.apply({
+      active: !!status,
+      glyph: Array.from(status?.label ?? "")[0] ?? "贵",
+      title: status?.label ?? "",
+      description: status?.description ?? "",
+      icon: status?.icon,
+      hoverIcon: status?.icon,
+      hoverRows: [
+        getText("noble_dialog_status_tag"),
+        `${getText("noble_dialog_status_effect")}：${status?.description || "—"}`,
+      ],
+      hoverDescription: getText("noble_dialog_status_tip"),
+    });
   }
 
-  /**
-   * 称号 / 特效展示卡（#1957 起由真实关联自动生成，管理端不再手配文案；#1972 起直接播真效果）
-   *
-   * 称号卡播称号自己的名牌动画（`NobleTitleBrief.animation`），特效卡循环播特效帧
-   * （`loadFramesForEffect`，action 空串 = 整包），都按特权卡 `iconSize` scale-to-fit。
-   * 悬停详情保留；没关联（或动画资源缺失）回落「首字 glyph」/「未激活」，不再露空壳。
-   */
-  private renderTitleCard(view: NobleBody, slot: Node | null, title: NobleTitleBrief | null | undefined) {
-    if (!slot) return;
-    clearChildren(slot);
-    if (!title || !title.label) {
-      slot.addChild(this.inactiveLabel("noble_priv_inactive"));
-      return;
-    }
-    const hover = {
-      title: title.label,
-      rows: [getText("noble_dialog_title_tag"), title.description || "—"],
-      description: getText("noble_dialog_title_tip"),
-    };
-    if (title.animation) {
-      const node = this.makeAnimationPreview("noble_title_preview");
-      const frameRate = getTitleLevel(title.id)?.animationFrameRate ?? 0;
-      void AnimationHelper.loadLoopFrames(title.animation).then((frames) => {
-        // 弹窗可能已关（节点销毁）：装载回来先验存活，别对死节点播动画
-        if (!isValid(node) || !frames.length) return;
-        this.fitPreviewToSlot(node, frames[0]);
-        AnimationHelper.playLoopWithFrames("noble_title_preview", node, frames, frameRate > 0 ? frameRate : 12);
-      });
-      bindPrivilegeHover(node, hover);
-      slot.addChild(node);
-      return;
-    }
-    slot.addChild(this.makePrivilegeIcon(title.label, hover));
-  }
-
-  private renderEffectCard(view: NobleBody, slot: Node | null, effect: NobleEffectRecord | null | undefined) {
-    if (!slot) return;
-    clearChildren(slot);
-    const name = effect?.name || effect?.resource;
-    if (!effect || !name) {
-      slot.addChild(this.inactiveLabel("noble_priv_inactive"));
-      return;
-    }
-    const hover = {
+  /** 称号卡：名牌动画由卡片组件播在 prefab 的图标槽上，没关联就切未激活态 */
+  private renderTitleCard(view: NobleBody, title: NobleTierConfig["title"]) {
+    const name = title?.label ?? "";
+    view.titleCard?.apply({
+      active: !!name,
+      glyph: Array.from(name)[0] ?? "贵",
       title: name,
-      rows: [getText("noble_dialog_effect_tag"), effect.resource],
-      description: getText("noble_dialog_effect_tip"),
-    };
-    if (effect.resource) {
-      const node = this.makeAnimationPreview("noble_effect_preview");
-      void AnimationHelper.loadFramesForEffect(effect.resource, effect.action).then((frames) => {
-        if (!isValid(node) || !frames.length) return;
-        this.fitPreviewToSlot(node, frames[0]);
-        // 预览是循环常驻（lifeSeconds 0）：弹窗关闭随节点销毁，帧率沿用状态特效的缺省 12
-        AnimationHelper.playFramesWithMode("noble_effect_preview", node, frames, "loop", frames.length / EFFECT_PREVIEW_FPS, 0);
-      });
-      bindPrivilegeHover(node, hover);
-      slot.addChild(node);
-      return;
-    }
-    slot.addChild(this.makePrivilegeIcon(name, hover));
+      description: title?.description ?? "",
+      animation: title?.animation,
+      frameRate: title && name ? getTitleLevel(title.id)?.animationFrameRate ?? 0 : 0,
+      hoverRows: [getText("noble_dialog_title_tag"), title?.description || "—"],
+      hoverDescription: getText("noble_dialog_title_tip"),
+    });
   }
 
-  /**
-   * 真效果预览节点（#1972）：34×34 特权格里放一个 Sprite 载体，帧装载后按首帧尺寸缩放
-   *
-   * 缩放挂在节点 scale 上（不是塞 contentSize）：名牌/特效帧是原始分辨率素材，
-   * 拉伸会变形，等比缩到格里才与「贵族等级图标」同观感。
-   */
-  private makeAnimationPreview(name: string): Node {
-    const node = UiHelper.createNode(name, new Vec2(), noblePrivilegeLayout.card.iconSize);
-    const sprite = node.addComponent(Sprite);
-    sprite.sizeMode = Sprite.SizeMode.RAW;
-    sprite.trim = false;
-    return node;
+  /** 特效卡：循环特效帧由卡片组件播在 prefab 的图标槽上，没关联就切未激活态 */
+  private renderEffectCard(view: NobleBody, effect: NobleTierConfig["effect"]) {
+    const name = effect?.name || effect?.resource || "";
+    view.effectCard?.apply({
+      active: !!effect && !!name,
+      glyph: Array.from(name)[0] ?? "贵",
+      title: name,
+      description: effect?.resource ?? "",
+      effect: effect?.resource,
+      action: effect?.action,
+      hoverRows: [getText("noble_dialog_effect_tag"), effect?.resource ?? ""],
+      hoverDescription: getText("noble_dialog_effect_tip"),
+    });
   }
-
-  /** 按首帧原始尺寸把预览等比缩进特权格里（素材比格子小则原大，不放大失真） */
-  private fitPreviewToSlot(node: Node, frame: SpriteFrame) {
-    const rect = frame.rect;
-    const slot = noblePrivilegeLayout.card.iconSize;
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const scale = Math.min(slot.width / rect.width, slot.height / rect.height, 1);
-    node.setScale(scale, scale, 1);
-  }
-
-  /** 特权卡图标（圆牌 + 名称首字 glyph + 悬停详情）；称号 / 特效两张卡共用 */
-  private makePrivilegeIcon(name: string, hover: { title: string; rows: string[]; description?: string }): Node {
-    const glyph = Array.from(name)[0] ?? "贵";
-    const node = UiHelper.createNode("noble_priv_icon", new Vec2(), noblePrivilegeLayout.card.iconSize);
-    node.addChild(
-      GameUiHelper.createGlassPlate("noble_priv_plate", noblePrivilegeLayout.card.iconSize, noblePrivilegeLayout.card.radius),
-    );
-    node.addChild(
-      UiHelper.createLabel("noble_priv_glyph", glyph, noblePrivilegeLayout.card.glyphColor, noblePrivilegeLayout.card.glyphFontSize, new Vec2(), noblePrivilegeLayout.card.glyphSize),
-    );
-    bindPrivilegeHover(node, hover);
-    return node;
-  }
-
-  private inactiveLabel(name: string): Node {
-    return UiHelper.createLabel(name, getText("noble_dialog_inactive"), T.text[4], noblePrivilegeLayout.card.fontSize, new Vec2(), noblePrivilegeLayout.card.labelSize);
-  }
-}
-
-/** 给特权物品格绑定悬停详情（MOUSE_ENTER / LEAVE / NODE_DESTROYED 三件套） */
-function bindPrivilegeHover(node: Node, data: { title: string; icon?: string; rows: string[]; description?: string }) {
-  // 格子只注册悬停事件，这条链上没有别处记按压起点 —— 自己登记一次（同 StatusIconBar）
-  trackUiPress(node);
-  node.on(Node.EventType.MOUSE_ENTER, () => HoverTipManager.showCustom(data, node), node);
-  node.on(Node.EventType.MOUSE_LEAVE, () => HoverTipManager.hide(), node);
-  node.once(Node.EventType.NODE_DESTROYED, () => HoverTipManager.hide(), node);
 }

@@ -12,18 +12,15 @@ export interface AnnouncementItemTexts {
 }
 
 /**
- * 登录页公告提醒**本体**组件（#1578）
+ * 登录页公告提醒**本体**组件（#1578 → #2213）
  *
  * 本体是 `ui/prefabs/dialogs/AnnouncementNoticeDialog.prefab`，由 `Login.announcementNoticePrefab`
  * 静态注入（这个弹窗只挂在登录场景，`Game` 不在场）。
  *
- * prefab 里能看到完整一张「公告」：遮罩 / 600×460 底板 / 眉题 / 标题 / 列表槽位 / 「知道了」。
- * **列表条目是模板**（`announcement_notice_item`，inactive）：标题 / 级别·时间窗 / 正文三段
- * 是可编辑的实体 Label，纵向 `cc.Layout` 按内容撑高 —— 运行时按公告条数克隆模板并写文案，
- * 条目数量与内容属于数据，不烘进 prefab（与 #1572 的世界地图城卡同一口径）。
- *
- * 滚动区（`Mask` + `ScrollView` + 内容容器）仍由 `UiHelper.createScrollView` 在运行时建进
- * `listSlot` —— 现有三个弹窗 prefab 都不含滚动区，且这层是纯机制、没有可调的视觉。
+ * prefab 里能看到完整一张「公告」：遮罩 / 600×460 底板 / 眉题 / 标题 / 滚动列表 / 「知道了」。
+ * 滚动区（`Mask` + `ScrollView`）与内容容器（纵向 `Layout`，条目间距烘死）都在 prefab 里；
+ * 条目模板（inactive）的三段文字与一枚 `_static_` 样例也在 prefab 里。运行时只隐藏样例、
+ * 按模板克隆条目写动态文案，不建滚动区、不算间距。
  */
 /**
  * 三个「全屏遮罩 + 居中面板」弹窗的本体 prefab 契约（#1578）
@@ -71,6 +68,7 @@ export const overlayDialogPrefabs = {
       panel: "announcement_notice_panel",
       title: "announcement_notice_title",
       list: "announcement_notice_list",
+      listContent: "announcement_notice_list_content",
       item: "announcement_notice_item",
       itemTitle: "item_title",
       itemMeta: "item_meta",
@@ -97,8 +95,6 @@ export default class AnnouncementNoticeBody extends Component {
   /** 居中面板（600×460 矢量底板） */
   @property({ type: Node })
   public panel: Node | null = null;
-  /** 左上角眉题 */
-  @property({ type: Node })
   /** 面板标题「公告」 */
   @property({ type: Node })
   public titleNode: Node | null = null;
@@ -106,9 +102,12 @@ export default class AnnouncementNoticeBody extends Component {
   public get title(): Label | null {
     return this.titleNode?.getComponent(Label) ?? null;
   }
-  /** 列表槽位（576×350，运行时把滚动区挂进来） */
+  /** 列表滚动视口（Mask + ScrollView 已烘进 prefab） */
   @property({ type: Node })
-  public listSlot: Node | null = null;
+  public list: Node | null = null;
+  /** 滚动内容容器（纵向 Layout 与条目间距已烘进 prefab） */
+  @property({ type: Node })
+  public listContent: Node | null = null;
   /** 条目模板（inactive：标题 / 级别·时间窗 / 正文三段 Label + 纵向 Layout） */
   @property({ type: Node })
   public itemTemplate: Node | null = null;
@@ -120,13 +119,9 @@ export default class AnnouncementNoticeBody extends Component {
     return this.confirmButtonNode?.getComponent(ToneButton) ?? null;
   }
 
-  protected onLoad() {
-    // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
-  }
-
-  /** @property 引用是否齐全（缺一个就退回旧路径） */
+  /** @property 引用是否齐全（缺一个就抛错，不走手拼） */
   public isComplete(): boolean {
-    return !!(this.mask && this.panel && this.title && this.listSlot && this.itemTemplate && this.confirmButton);
+    return !!(this.mask && this.panel && this.title && this.list && this.listContent && this.itemTemplate && this.confirmButton);
   }
 
   /**
@@ -139,9 +134,6 @@ export default class AnnouncementNoticeBody extends Component {
     const item = instantiate(this.itemTemplate);
     item.name = name;
     item.active = true;
-    // 模板在 prefab 里摆在列表示意位置（编辑器可见）；克隆体先归零，交给内容容器的
-    // 纵向 Layout 排位 —— 否则首帧会停在模板那个坐标上闪一下
-    item.setPosition(0, 0, 0);
     return item;
   }
 

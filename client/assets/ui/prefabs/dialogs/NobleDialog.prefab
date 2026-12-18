@@ -9705,7 +9705,7 @@
     },
     "_children": [
       {
-        "__id__": 956
+        "__id__": 1055
       }
     ],
     "_active": true,
@@ -10021,7 +10021,7 @@
     },
     "_children": [
       {
-        "__id__": 989
+        "__id__": 1062
       }
     ],
     "_active": true,
@@ -10337,7 +10337,7 @@
     },
     "_children": [
       {
-        "__id__": 1022
+        "__id__": 1069
       }
     ],
     "_active": true,
@@ -11712,7 +11712,16 @@
     "mallButtonNode": {
       "__id__": 934
     },
-    "_id": ""
+    "_id": "",
+    "statusCardNode": {
+      "__id__": 1055
+    },
+    "titleCardNode": {
+      "__id__": 1062
+    },
+    "effectCardNode": {
+      "__id__": 1069
+    }
   },
   {
     "__type__": "cc.CompPrefabInfo",
@@ -11872,13 +11881,13 @@
         "__id__": 2
       },
       {
-        "__id__": 962
+        "__id__": 1055
       },
       {
-        "__id__": 995
+        "__id__": 1062
       },
       {
-        "__id__": 1028
+        "__id__": 1069
       }
     ]
   },
@@ -11897,7 +11906,7 @@
         "__id__": 962
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 957
@@ -12384,7 +12393,7 @@
         "__id__": 995
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 990
@@ -12871,7 +12880,7 @@
         "__id__": 1028
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 1023
@@ -13342,5 +13351,251 @@
   {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "+w/w56aUDJMVnbJeemckv0"
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "noble_status_card",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 785
+    },
+    "__editorExtras__": {},
+    "_prefab": {
+      "__id__": 1057
+    }
+  },
+  {
+    "__type__": "cc.PrefabInstance",
+    "fileId": "OGCs4DX3tijRI5Z8C7SfWK",
+    "prefabRootNode": {
+      "__id__": 1
+    },
+    "mountedChildren": [],
+    "mountedComponents": [],
+    "propertyOverrides": [
+      {
+        "__id__": 1059
+      },
+      {
+        "__id__": 1061
+      }
+    ],
+    "removedComponents": []
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 1055
+    },
+    "asset": {
+      "__uuid__": "d4c8b6f1-2a93-4e75-8c60-3f1d9a7b2e44",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fileId": "GxyFicUNs/B4KZOg932T8g",
+    "instance": {
+      "__id__": 1056
+    },
+    "targetOverrides": null
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "GxyFicUNs/B4KZOg932T8g"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 1058
+    },
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "noble_status_card"
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "GxyFicUNs/B4KZOg932T8g"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 1060
+    },
+    "propertyPath": [
+      "_lpos"
+    ],
+    "value": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    }
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "noble_title_card",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 810
+    },
+    "__editorExtras__": {},
+    "_prefab": {
+      "__id__": 1064
+    }
+  },
+  {
+    "__type__": "cc.PrefabInstance",
+    "fileId": "+eT1bQzDJJTDw6GDttRZNF",
+    "prefabRootNode": {
+      "__id__": 1
+    },
+    "mountedChildren": [],
+    "mountedComponents": [],
+    "propertyOverrides": [
+      {
+        "__id__": 1066
+      },
+      {
+        "__id__": 1068
+      }
+    ],
+    "removedComponents": []
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 1062
+    },
+    "asset": {
+      "__uuid__": "d4c8b6f1-2a93-4e75-8c60-3f1d9a7b2e44",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fileId": "GxyFicUNs/B4KZOg932T8g",
+    "instance": {
+      "__id__": 1063
+    },
+    "targetOverrides": null
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "GxyFicUNs/B4KZOg932T8g"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 1065
+    },
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "noble_title_card"
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "GxyFicUNs/B4KZOg932T8g"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 1067
+    },
+    "propertyPath": [
+      "_lpos"
+    ],
+    "value": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    }
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "noble_effect_card",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 835
+    },
+    "__editorExtras__": {},
+    "_prefab": {
+      "__id__": 1071
+    }
+  },
+  {
+    "__type__": "cc.PrefabInstance",
+    "fileId": "Fiyjum0GBegqOtn0970INU",
+    "prefabRootNode": {
+      "__id__": 1
+    },
+    "mountedChildren": [],
+    "mountedComponents": [],
+    "propertyOverrides": [
+      {
+        "__id__": 1073
+      },
+      {
+        "__id__": 1075
+      }
+    ],
+    "removedComponents": []
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 1069
+    },
+    "asset": {
+      "__uuid__": "d4c8b6f1-2a93-4e75-8c60-3f1d9a7b2e44",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fileId": "GxyFicUNs/B4KZOg932T8g",
+    "instance": {
+      "__id__": 1070
+    },
+    "targetOverrides": null
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "GxyFicUNs/B4KZOg932T8g"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 1072
+    },
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "noble_effect_card"
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "GxyFicUNs/B4KZOg932T8g"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 1074
+    },
+    "propertyPath": [
+      "_lpos"
+    ],
+    "value": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    }
   }
 ]

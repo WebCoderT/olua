@@ -63,6 +63,9 @@ export default class AutoUseBody extends Component {
   /** 空态提示（没有可勾选物品时显示） */
   @property({ type: Node })
   public emptyTip: Node | null = null;
+  /** 清单勾选行 prefab（数据驱动实例化；缺件直接 fail-fast） */
+  @property({ type: Prefab })
+  public checkRowPrefab: Prefab | null = null;
 
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
@@ -71,7 +74,7 @@ export default class AutoUseBody extends Component {
 
   /** @property 引用是否齐全 */
   public isComplete(): boolean {
-    return !!(this.hint && this.scroll && this.content && this.emptyTip);
+    return !!(this.hint && this.scroll && this.content && this.emptyTip && this.checkRowPrefab);
   }
 
   /** 写说明行 */

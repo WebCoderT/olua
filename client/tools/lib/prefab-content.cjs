@@ -112,6 +112,28 @@ const CONTENT_SAMPLES = [
   // #2213 P0 压轴：选角页三件（CreateRoleDialog / RoleChip / ManageHint）都是 `instantiate(prefab)`
   // 后直接挂节点的动态件 —— 弹窗与提示条是 Scene/根节点直接子级，chips 走 Horizontal Layout
   // 而非 ScrollView.content，三者都**不是**滚动列表样板行，故不进本清单（登记在此备查）。
+  // #2213：AutoUseDialog 的 auto_use_list_content 里放一枚 CheckRow 样例行（编辑器所见即所得），
+  // 运行时按 AutoUseBody.checkRowPrefab instantiate 变长三列网格；整行结构烘在 CheckRow.prefab。
+  {
+    prefab: "AutoUseDialog.prefab",
+    content: "auto_use_list_content",
+    rel: "ui/prefabs/dialogs/CheckRow.prefab",
+    comp: scriptType("ui/components/panel/CheckRow.ts.meta"),
+    sample: "check_row_static_sample",
+    requiredProps: [],
+    distinctProps: [],
+  },
+  // #2235：NobleDialog 的 noble_status_slot 里放三枚 NoblePrivilegeCard 样例（编辑器所见即所得），
+  // 运行时按 NobleBody.privilegeCards instantiate 特权卡；底板 / 图标 / 两态文字全烘在 NoblePrivilegeCard.prefab。
+  {
+    prefab: "NobleDialog.prefab",
+    content: "noble_status_slot",
+    rel: "ui/prefabs/dialogs/NoblePrivilegeCard.prefab",
+    comp: scriptType("ui/components/dialogs/NoblePrivilegeCard.ts.meta"),
+    sample: "noble_status_card",
+    requiredProps: [],
+    distinctProps: [],
+  },
   // #2223：AnnouncementBoardDialog 的 announcement_list_content 里放一枚 AnnouncementItem 样例行，
   // 运行时按 AnnouncementBoardBody.itemPrefab instantiate 变长列表；卡片结构全烘在 AnnouncementItem.prefab。
   {

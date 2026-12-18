@@ -73,6 +73,8 @@ const FEATURES = {
   AnnouncementItem: "system",
   AnnouncementNoticeDialog: "system",
   HoverTipDialog: "system",
+  // #2213：勾选行的底板 / 两态勾选图 / 行文字 / 点击区全烘进 prefab，两个自动弹窗共用
+  CheckRow: "system",
   // 物品详情弹窗本体：底板 / 图标 / 标题 / 信息·属性·对比·溯源行模板都在 prefab
   GoodDetailDialog: "item",
   // 背包物品通用右键菜单（#2058，设计稿 38 号）：9 项固定骨架，按 configs/context-menu 亮灰
@@ -81,8 +83,9 @@ const FEATURES = {
   TitleUpgradeDialog: "system",
   RebirthDialog: "system",
   WarSoulDialog: "system",
-  // 贵族等级弹窗（#1951 设计稿 34）
+  // 贵族等级弹窗（#1951 设计稿 34）与右栏特权卡（#2213 子项）
   NobleDialog: "system",
+  NoblePrivilegeCard: "role",
   NpcDialog: "system",
   // 新手引导遮罩层（#1943：气泡静态骨架进 prefab；mask/frame Graphics 载体 + 气泡 + 两按钮）
   GuideOverlay: "system",
@@ -166,6 +169,8 @@ const FEATURES = {
   MapEntryRail: "hud",
   MonsterInfoPanel: "hud",
   MonsterSelectIndicator: "hud",
+  /** #2230：NPC 头顶金 `!` / 玉 `?` 两态烘死的标记，地图层实例化后只摆位与切 active */
+  QuestNpcMark: "hud",
   QuestTracker: "hud",
   RoleExpBar: "hud",
   RoleInfoBar: "hud",
