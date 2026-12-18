@@ -1,5 +1,5 @@
 import { isValid, Vec2, Vec3 } from "cc";
-import { autoBattle } from "../configs/autoBattle";
+import { autoBattle } from "../types/autoBattle";
 import { SkillConfig, SkillContext, SkillTargetType } from "../types/skill";
 import AutoBattle from "../ui/core/AutoBattle";
 import CursorManager from "../ui/core/CursorManager";

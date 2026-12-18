@@ -58,7 +58,7 @@ import { applyItemUseParams } from "./itemUse";
 import { applyGuideSteps } from "./guide";
 import { applyEquipmentAppearance } from "./border";
 import { applyEquipmentDetailBackgrounds } from "./background";
-import { applyAutoBattleParams } from "./autoBattle";
+import { applyAutoBattleParams } from "../types/autoBattle";
 import { applyGuildRules } from "./social";
 import { SEX } from "../types/role";
 

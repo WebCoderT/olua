@@ -12,6 +12,7 @@
  * 字号 / 间距 / 圆角 / 描边 / 层级 / 时长 / HUD 尺寸。改样式时一端改了另一端没跟，就必须红。
  *
  * 反证：把任一映射的值改错、把 rPill 去掉，同一判定必须红。
+ * #2293：字号/间距组的真相迁到 tools/config-snapshots/tokens.cjs，守点随迁，判据不变。
  */
 const fs = require("fs");
 const path = require("path");
@@ -19,6 +20,8 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "../..");
 const cssText = fs.readFileSync(path.join(ROOT, "design/olua-ui/tokens.css"), "utf8");
 const tsText = fs.readFileSync(path.join(ROOT, "client/assets/configs/tokens.ts"), "utf8");
+/** #2293：字号阶 / 间距阶已迁到生成期只读快照，对稿守点读这份快照（判据不变） */
+const scaleSnapshot = require(path.join(ROOT, "client/tools/config-snapshots/tokens.cjs"));
 
 let failures = 0;
 function check(name, ok, detail) {
@@ -51,6 +54,10 @@ function cssColor(v) {
 
 /** 取 TS tokens.ts 里某个对象块的源码（从 `group: {` 到配对 `}`），避免数字键跨块撞车 */
 function tsBlock(group) {
+  // 字号/间距组来自生成期快照：转成与 TS 源码块相同的 `key: value` 文本，判据不变
+  if (group === "fontSize" || group === "spacing") {
+    return Object.entries(scaleSnapshot[group]).map(([k, v]) => `${k}: ${v}`).join("\n");
+  }
   if (group === "") return tsText; // 顶层字段（jade/amber/frost 等）
   const at = tsText.indexOf(`\n  ${group}: {`);
   if (at < 0) return "";

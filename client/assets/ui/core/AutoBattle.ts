@@ -1,5 +1,5 @@
 import { isValid, Node, Rect, Vec3 } from "cc";
-import { autoBattle } from "../../configs/autoBattle";
+import { autoBattle } from "../../types/autoBattle";
 import { maps } from "../../configs/game-config";
 import { skills } from "../../configs/skill";
 import { SkillId, SkillTargetType } from "../../types/skill";
@@ -470,7 +470,7 @@ export default class AutoBattle {
    * 最后卡住放弃误报「走不到」。
    */
   private static pointArriveTolerance(): number {
-    return Math.max(autoBattle.arriveTolerance, (autoBattle["cell\u0053ize"] * Math.SQRT2) / 2);
+    return Math.max(autoBattle.arriveTolerance, (autoBattle.gridCellPx * Math.SQRT2) / 2);
   }
 
   /** 朝目标点走位（追怪与点击寻路共用）：卡住检测 → 按需重算路径 → 朝当前路点移动 */
@@ -699,7 +699,7 @@ export default class AutoBattle {
     // [原点.x, 原点.x + W] × [原点.y - H, 原点.y]，不再拼「中心 ± 半图」
     const bounds = getMapWorldRect(map);
     const obstacles = this.readStaticObstacles();
-    this.grid = new PathGrid(bounds, autoBattle["cell\u0053ize"], autoBattle.clearance, obstacles.rects, obstacles.polys);
+    this.grid = new PathGrid(bounds, autoBattle.gridCellPx, autoBattle.clearance, obstacles.rects, obstacles.polys);
     return this.grid;
   }
 

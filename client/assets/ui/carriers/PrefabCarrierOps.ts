@@ -313,7 +313,7 @@ export function paintRouteDots(graphics: Graphics, points: Vec2[], color: Color,
 
 /** 碰撞范围标注样式（来自 debugConfig.rangeStyle 快照） */
 export interface RangeStyleData {
-  lineWidth: number;
+  strokeWidth: number;
   fillAlpha: number;
   nameSize: { width: number; height: number };
 }
@@ -340,7 +340,7 @@ function rangeView(host: Node, offset: { x: number; y: number }, label: string, 
 /** 矩形碰撞范围：节点尺寸来自碰撞体数据，配色来自调试快照 */
 export function paintRangeBox(host: Node, size: { width: number; height: number }, offset: { x: number; y: number }, color: Color, label: string, style: RangeStyleData): Node {
   const graphics = host.addComponent(Graphics);
-  graphics.lineWidth = style.lineWidth;
+  graphics.lineWidth = style.strokeWidth;
   graphics.strokeColor = color;
   graphics.fillColor = new Color(color.r, color.g, color.b, style.fillAlpha);
   graphics.rect(offset.x - size.width / 2, offset.y - size.height / 2, size.width, size.height);
@@ -353,7 +353,7 @@ export function paintRangeBox(host: Node, size: { width: number; height: number 
 export function paintRangePolygon(host: Node, points: Vec2[], color: Color, label: string, style: RangeStyleData): Node | null {
   if (points.length < 3) return null;
   const graphics = host.addComponent(Graphics);
-  graphics.lineWidth = style.lineWidth;
+  graphics.lineWidth = style.strokeWidth;
   graphics.strokeColor = color;
   graphics.fillColor = new Color(color.r, color.g, color.b, style.fillAlpha);
   graphics.moveTo(points[0].x, points[0].y);
@@ -375,7 +375,7 @@ export function paintRangePolygon(host: Node, points: Vec2[], color: Color, labe
 export function paintRangeCircle(host: Node, radius: number, offset: Vec2, color: Color, label: string, style: RangeStyleData): Node | null {
   if (radius <= 0) return null;
   const graphics = host.addComponent(Graphics);
-  graphics.lineWidth = style.lineWidth;
+  graphics.lineWidth = style.strokeWidth;
   graphics.strokeColor = color;
   graphics.fillColor = new Color(color.r, color.g, color.b, style.fillAlpha);
   graphics.circle(offset.x, offset.y, radius);

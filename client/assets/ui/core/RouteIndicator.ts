@@ -3,7 +3,7 @@ import { instantiate, isValid, Node, Prefab, UITransform } from "cc";
 
 /** prefab 绘制组件的最小数据面（只取节点与清屏，绘制参数由 prefab 序列化） */
 interface RoutePlate { node: Node; clear(): void; }
-import { autoBattle } from "../../configs/autoBattle";
+import { autoBattle } from "../../types/autoBattle";
 import type RoleDisplay from "../components/role/RoleDisplay";
 import GameUiHelper from "../helpers/GameUiHelper";
 import AutoBattle from "./AutoBattle";

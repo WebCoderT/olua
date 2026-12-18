@@ -123,7 +123,7 @@ function main() {
 
   //#region 四、客户端：配置形状与覆写
   {
-    const cfg = read("assets/configs/autoBattle.ts");
+    const cfg = read("assets/types/autoBattle.ts");
     const tuning = /export interface AutoBattleTuning \{[\s\S]*?\n\}/.exec(cfg)?.[0] ?? "";
     for (const key of ["walkStepLength", "runStepLength", "walkSpeed", "runSpeed"]) {
       check(`AutoBattleTuning 声明 ${key}`, new RegExp(`${key}:\\s*number;`).test(tuning));
