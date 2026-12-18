@@ -62,10 +62,27 @@ function checkAnchoredBeforeAsset() {
   const src = read(GAME_MAP, "client/assets/ui/components/map/GameMap.ts");
   if (!src) return;
   const lines = src.split("\n");
-  const anchorAt = lines.findIndex((line) => /setAnchorPoint\(0,\s*1\)/.test(line));
+  // #2294：样式 API 收进 prefab 组件载体 PrefabCarrierOps（view-bindings 只做零样式转发），GameMap 只能看到 prepareTiledRoot(this) 这次调用。
+  // 不能只认调用名 —— 还要反证数据接口真的把锚点设成 (0,1)，否则就是「改名绕过守点」。
+  const viaBinding = /prepareTiledRoot\(this\)/.test(src);
+  const anchorAt = lines.findIndex((line) => /setAnchorPoint\(0,\s*1\)|prepareTiledRoot\(this\)/.test(line));
   const assetAt = lines.findIndex((line) => /\.tmxAsset\s*=/.test(line));
+  if (viaBinding) {
+    const binding = read(
+      path.join(REPO, "client/assets/ui/carriers/PrefabCarrierOps.ts"),
+      "client/assets/ui/carriers/PrefabCarrierOps.ts",
+    );
+    const body = /export function prepareTiledRoot[\s\S]*?\{([\s\S]*?)\n\}/.exec(binding);
+    if (!body || !/setAnchorPoint\(0,\s*1\)/.test(body[1])) {
+      problem(
+        "client/assets/ui/carriers/PrefabCarrierOps.ts",
+        0,
+        "prepareTiledRoot 必须真的 setAnchorPoint(0, 1)：GameMap 已把锚点写入收给这个数据接口，改名不算落地",
+      );
+    }
+  }
   if (anchorAt < 0) {
-    problem("client/assets/ui/components/map/GameMap.ts", 0, "地图节点必须 setAnchorPoint(0, 1)：原点在左上角，Tiled 坐标才只差一次 y 取反");
+    problem("client/assets/ui/components/map/GameMap.ts", 0, "地图节点必须在 tmxAsset 之前走 setAnchorPoint(0, 1)（或 view-bindings 的 prepareTiledRoot）：原点在左上角，Tiled 坐标才只差一次 y 取反");
     return;
   }
   if (assetAt < 0) {

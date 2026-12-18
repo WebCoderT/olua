@@ -1,6 +1,6 @@
-import { _decorator, Color, Component, isValid, Label, Node, Sprite } from "cc";
+import { clearIcon, bindIcon, tintLabel } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Color, Component, Label, Node, Sprite } from "cc";
 import ToneButton from "../common/ToneButton";
-import UiHelper from "../../helpers/UiHelper";
 import { trackUiPress } from "../../utils/input/Pointer";
 
 const { ccclass, property } = _decorator;
@@ -45,7 +45,7 @@ export interface MallCardHandlers {
  * 现在底板两态 / 图标槽 / 名称 / 类别 / 限购 / 价格 / 购买键全烘进 prefab：
  * `apply()` 只写动态文本、切两态 `active`、绑一次点击 / 悬停，不碰几何 / 字号 / 静态配色。
  *
- * 唯一保留的 `.color =` 是装备前缀 / 类别色：颜色值来自服务端配置快照（品质档位可由运营改），
+ * 唯一按数据着色的是装备前缀 / 类别文字：颜色值来自服务端配置快照（品质档位可由运营改），
  * 属于「数据驱动的状态色」，不是界面静态样式；其余颜色一律走 prefab 与 ToneButton 的档位。
  */
 @ccclass("MallCard")
@@ -116,29 +116,20 @@ export default class MallCard extends Component {
     if (this.bgLockedNode) this.bgLockedNode.active = data.locked;
 
     // 图标只在路径真的变了时才重新加载；同一次翻页切回来不再走资源加载
-    const sprite = this.iconSprite;
-    if (sprite && this.iconPath !== data.icon) {
+    if (this.iconSprite && this.iconPath !== data.icon) {
       this.iconPath = data.icon;
-      if (!data.icon) {
-        sprite.spriteFrame = null;
-      } else {
-        const path = data.icon;
-        UiHelper.loadSprite(path, (frame) => {
-          if (!isValid(this.node) || !isValid(sprite)) return;
-          if (this.iconPath !== path) return;
-          sprite.spriteFrame = frame;
-        });
-      }
+      clearIcon(this.iconNode);
+      if (data.icon) bindIcon(this.iconNode, data.icon);
     }
 
     if (this.nameLabel) {
       this.nameLabel.string = data.name;
       // 装备品质色来自快照，不是静态 UI 样式（见类注释）；非装备沿用 prefab 字色
-      if (data.nameColor) this.nameLabel.color = data.nameColor;
+      if (data.nameColor) tintLabel(this.nameLabel, data.nameColor);
     }
     if (this.kindLabel) {
       this.kindLabel.string = data.kind;
-      if (data.kindColor) this.kindLabel.color = data.kindColor;
+      if (data.kindColor) tintLabel(this.kindLabel, data.kindColor);
     }
     if (this.statsNode) {
       this.statsNode.active = Boolean(data.stats);

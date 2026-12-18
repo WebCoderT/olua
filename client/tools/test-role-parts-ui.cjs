@@ -151,24 +151,16 @@ try {
     check(r.status === 0 && before.every((h, i) => h === after[i]), `${path.basename(gen)} 二次运行幂等`);
   }
 
-  // 组件行为：setFill 只改比例，不改 prefab 序列化的颜色 / 圆角 / 内缩
+  // 组件行为：setFill 只按业务比例切 prefab 静态段 active，不写任何外观
   const Fill = compileFill();
-  const rects = [];
-  let clears = 0;
-  const graphics = { clear() { clears += 1; }, fill() {}, roundRect(...args) { rects.push(args); }, fillColor: null };
+  const segments = Array.from({ length: 24 }, () => ({ active: true }));
   const fill = Object.create(Fill.prototype);
-  fill.insetX = 0;
-  fill.insetY = 0;
-  fill.radius = 6;
+  fill.segments = segments;
   fill.ratio = 1;
-  fill.fillColor = { r: 194, g: 146, b: 69, a: 255 };
-  fill.graphics = graphics;
-  fill.getComponent = (type) => (type && type.name === "UITransform" ? { contentSize: { width: 100, height: 10 } } : graphics);
   fill.setFill(0.5);
-  check(rects.length === 1 && rects[0][0] === -50 && rects[0][2] === 50 && rects[0][3] === 10, "50% 从内缘起、宽度按内宽折算");
-  check(fill.fillColor.r === 194 && fill.radius === 6 && fill.insetX === 0, "setFill 不改 prefab 的颜色 / 圆角 / 内缩");
+  check(segments.filter((seg) => seg.active).length === 12, "50% 亮 12 节静态段");
   fill.setFill(0);
-  check(rects.length === 1 && clears >= 2, "0 比例清空不画");
+  check(segments.every((seg) => !seg.active), "0 比例全灭不画");
 
   if (failures === 0) console.log("PASS：role-parts UI 收敛守点（工厂清零 / prefab 接线 / 幂等 / 组件行为）全部通过。");
   else {

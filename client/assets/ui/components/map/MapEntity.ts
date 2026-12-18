@@ -1,4 +1,5 @@
 import { _decorator, Component, Label, Node } from "cc";
+import { placeAt, scaleTo } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -51,16 +52,16 @@ export default class MapEntity extends Component {
 
   /** 外观缩放（snapshot 的 scale / scaleX+scaleY 由调用方传） */
   public setArtScale(x: number, y: number): void {
-    this.artNode?.setScale(x, y, 1);
+    if (this.artNode) scaleTo(this.artNode, x, y, 1);
   }
 
   /** 外观偏移（snapshot 的 position / posX+posY 由调用方传，相对精灵区中心） */
   public setArtPosition(x: number, y: number): void {
-    this.artNode?.setPosition(x, y);
+    if (this.artNode) placeAt(this.artNode, x, y);
   }
 
   /** 光效偏移（传送点专用；effectNode 为空时静默） */
   public setEffectPosition(x: number, y: number): void {
-    this.effectNode?.setPosition(x, y);
+    if (this.effectNode) placeAt(this.effectNode, x, y);
   }
 }

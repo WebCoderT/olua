@@ -1,6 +1,7 @@
-import { _decorator, Component, instantiate, isValid, Node, Prefab, Sprite } from "cc";
+import { _decorator, Component, isValid, Node, Prefab, Sprite } from "cc";
 import UiHelper from "../../helpers/UiHelper";
 import { StatusBadge } from "../../../types/status";
+import { setImage, spawnFromPrefab } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -23,7 +24,7 @@ export default class StatusIconView extends Component {
   public static spawn(badge: StatusBadge): Node {
     const prefab = StatusIconView.prefab;
     if (!prefab || !isValid(prefab)) throw new Error("[status] StatusIcon.prefab 未注入：请确认 Game 场景 statusIconPrefab 已绑定（#2287 fail-fast）");
-    const node = instantiate(prefab);
+    const node = spawnFromPrefab(prefab);
     const view = node.getComponent(StatusIconView);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -43,9 +44,9 @@ export default class StatusIconView extends Component {
   public apply(badge: StatusBadge): Node {
     this.node.name = `status_icon_${badge.id}`;
     const sprite = this.artNode!.getComponent(Sprite)!;
-    sprite.spriteFrame = null;
+    setImage(sprite, null);
     UiHelper.loadSprite(badge.icon, (frame) => {
-      if (isValid(sprite)) sprite.spriteFrame = frame;
+      if (isValid(sprite)) setImage(sprite, frame);
     });
     return this.node;
   }

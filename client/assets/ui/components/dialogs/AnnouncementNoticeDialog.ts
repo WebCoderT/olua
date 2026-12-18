@@ -1,4 +1,5 @@
-import { EventTouch, instantiate, isValid, Node } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { EventTouch, isValid, Node } from "cc";
 import { AnnouncementApi } from "../../utils/net/Api";
 import type { AnnouncementView } from "../../../configs/announcement";
 import { buildAnnouncementViews, pickNoticeAnnouncements } from "../../../configs/announcement";
@@ -62,7 +63,7 @@ export default class AnnouncementNoticeDialog {
   private create(views: AnnouncementView[]): Node {
     const prefab = AnnouncementNoticeBody.getPrefab();
     if (!prefab) throw new Error("[announcement-notice] AnnouncementNoticeDialog.prefab 未注入（Login.announcementNoticePrefab）");
-    const root = instantiate(prefab);
+    const root = mountPrefab(prefab);
     const view = root.getComponent(AnnouncementNoticeBody);
     if (!view || !view.isComplete()) {
       root.destroy();

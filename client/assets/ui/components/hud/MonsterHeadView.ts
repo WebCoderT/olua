@@ -1,4 +1,5 @@
 import { _decorator, Component, isValid, Label, Node } from "cc";
+import GameUiHelper from "../../helpers/GameUiHelper";
 import MonsterHpBar from "./MonsterHpBar";
 
 const { ccclass, property } = _decorator;
@@ -68,8 +69,7 @@ export default class MonsterHeadView extends Component {
    */
   public place(headY: number, nameY: number): void {
     if (!this.isComplete()) return;
-    this.headAnchorNode.setPosition(0, headY);
-    this.nameAnchorNode.setPosition(0, nameY);
+    GameUiHelper.placeMonsterHeadAnchors(this.headAnchorNode, this.nameAnchorNode, headY, nameY);
   }
 
   /** 名字是业务数据；颜色两态烘在 prefab，运行时只切 active */

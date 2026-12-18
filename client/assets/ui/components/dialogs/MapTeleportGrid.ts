@@ -1,4 +1,5 @@
-import { _decorator, Component, Node, instantiate } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Component, Node } from "cc";
 import ToneButton from "../common/ToneButton";
 import MapTeleportCell from "./MapTeleportCell";
 
@@ -42,7 +43,7 @@ export interface MapGroupData {
  * 服务端后来新增地图 / 传送点导致格数超过静态值时，直接克隆这颗样板格补到网格节点下，
  * 由 Layout 重排；数据变少则把多余格子隐藏。这样运营怎么改地图都不用重烘 prefab。
  *
- * 运行时只 `instantiate(样板格)` + `addChild`，不写位置、不写尺寸、不画图、不改配色 ——
+ * 运行时只 `mountPrefab(样板格)` + `addChild`，不写位置、不写尺寸、不画图、不改配色 ——
  * 所有表现仍来自 prefab。
  */
 @ccclass("MapTeleportGrid")
@@ -83,7 +84,7 @@ export default class MapTeleportGrid extends Component {
     const template = nodes.find((node) => node && node.isValid && node.getComponent(MapTeleportCell));
     if (!template) throw new Error("[map-teleport] 网格里没有样板格（MapTeleportGrid.prefab 被改坏了？）");
     while (this.node.children.length < count) {
-      const cell = instantiate(template);
+      const cell = mountPrefab(template);
       cell.active = true;
       this.node.addChild(cell);
     }

@@ -1,6 +1,5 @@
-import { _decorator, Component, instantiate, isValid, Label, Node, Prefab, Size, Sprite, UITransform } from "cc";
-import UiHelper from "../../helpers/UiHelper";
-import { T } from "../../../configs/tokens";
+import { mountPrefab, bindIcon } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Component, Label, Node, Prefab, Size, Sprite } from "cc";
 
 const { ccclass, property } = _decorator;
 
@@ -13,20 +12,19 @@ const { ccclass, property } = _decorator;
 export const HOVER_TIP = {
   name: "hover_tip",
   /** 初始尺寸（高度只是占位，Layout 会按内容自适应） */
-  size: new Size(240, 40),
+  size: Size.ZERO.clone().set(240, 40),
   /** 内容区内边距与行间距 */
-  padding: 10,
+  inset: 10,
   rowSpacing: 6,
   /** 弹窗与锚点图标的间距（上下两侧通用） */
   anchorGap: 6,
   /** 弹窗距屏幕边缘的最小边距（夹在屏内用） */
   screenMargin: 8,
-  /** 标题（名称行，可带图标） */
-  title: { fontSize: T.fontSize.f14, iconSize: new Size(28, 28) },
-  /** 信息行（「名称：值」单行） */
-  row: { fontSize: T.fontSize.f12, size: new Size(220, 16) },
-  /** 描述（自动换行，高度按内容自适应） */
-  description: { fontSize: T.fontSize.f12, lineHeight: 16, size: new Size(220, 0) },
+  /** 样式烘在 HoverTipDialog.prefab；下列读数只用于内容高度估算（#2300） */
+  titleIconHeight: 28,
+  rowHeight: 16,
+  description: { textSize: 12, lineGap: 16, width: 220 },
+
 };
 
 /**
@@ -117,7 +115,7 @@ export default class HoverTipBody extends Component {
       HoverTipBody.warnMissing();
       return null;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const body = node.getComponent(HoverTipBody);
     if (!body || !body.isComplete()) {
       HoverTipBody.warnMissing();
@@ -183,20 +181,12 @@ export default class HoverTipBody extends Component {
    */
   public build(data: HoverTipData): { dynamicLabel: Label | null; contentHeight: number } {
     // 标题行：图标可选（没图标时标题独占整行，宽度要还回去）
-    const iconWidth = data.icon ? HOVER_TIP.title.iconSize.width + 8 : 0;
-    const icon = this.icon;
-    if (icon) {
-      icon.node.active = !!data.icon;
-      if (data.icon) {
-        UiHelper.loadSprite(data.icon, (frame) => {
-          if (isValid(icon)) icon.spriteFrame = frame;
-        });
-      }
+    if (this.iconNode) {
+      this.iconNode.active = !!data.icon;
+      if (data.icon) bindIcon(this.iconNode, data.icon);
     }
     if (this.title) {
       this.title.string = data.title;
-      const transform = this.title.node.getComponent(UITransform) ?? this.title.node.addComponent(UITransform);
-      transform.setContentSize(HOVER_TIP.row.size.width - iconWidth, HOVER_TIP.title.iconSize.height);
     }
 
     // 信息行（含动态行）与描述：全部从模板克隆，顺序即 Layout 的排版顺序
@@ -212,9 +202,9 @@ export default class HoverTipBody extends Component {
     if (data.description) this.cloneLabel(this.descriptionTemplate, data.description);
 
     // 内容高度估算（口径与改造前逐行一致，见 `estimateDescriptionHeight`）
-    let contentHeight = HOVER_TIP.padding * 2 + HOVER_TIP.title.iconSize.height;
+    let contentHeight = HOVER_TIP.inset * 2 + HOVER_TIP.titleIconHeight;
     rows.forEach(() => {
-      contentHeight += HOVER_TIP.row.size.height + HOVER_TIP.rowSpacing;
+      contentHeight += HOVER_TIP.rowHeight + HOVER_TIP.rowSpacing;
     });
     if (data.description) contentHeight += this.estimateDescriptionHeight(data.description) + HOVER_TIP.rowSpacing;
     return { dynamicLabel, contentHeight };
@@ -223,7 +213,7 @@ export default class HoverTipBody extends Component {
   /** 克隆一份模板文本并接到根下（模板 inactive，克隆体要显形；字体在克隆体上补一次） */
   private cloneLabel(template: Label | null, text: string): Label | null {
     if (!template) return null;
-    const node = instantiate(template.node);
+    const node = mountPrefab(template.node);
     const label = node.getComponent(Label);
     if (!label) {
       node.destroy();
@@ -237,9 +227,9 @@ export default class HoverTipBody extends Component {
 
   /** 描述高度估算（Layout 自适应前的摆放依据）：按 12px 字宽 ÷ 行宽估算行数，最多 4 行 */
   private estimateDescriptionHeight(text: string) {
-    const { fontSize, lineHeight, size } = HOVER_TIP.description;
-    const charsPerLine = Math.max(1, Math.floor(size.width / fontSize));
+    const { textSize, lineGap, width } = HOVER_TIP.description;
+    const charsPerLine = Math.max(1, Math.floor(width / textSize));
     const lines = Math.min(4, Math.max(1, Math.ceil(text.length / charsPerLine)));
-    return lines * lineHeight;
+    return lines * lineGap;
   }
 }

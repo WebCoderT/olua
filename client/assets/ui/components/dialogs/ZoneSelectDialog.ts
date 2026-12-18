@@ -1,4 +1,5 @@
-import { EventTouch, instantiate, Node, isValid } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { EventTouch, Node, isValid } from "cc";
 import { ZoneApi } from "../../utils/net/Api";
 import type { Zone } from "../../utils/net/ApiModels";
 import { describeError } from "../../utils/net/ApiError";
@@ -85,7 +86,7 @@ export default class ZoneSelectDialog {
       console.warn("ZoneSelectDialog: zoneSelectDialogPrefab 未注入（Login.zoneSelectDialogPrefab），放弃打开（#1865）");
       return null;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(ZoneSelectBody);
     if (!view || !view.isComplete() || !view.content) {
       console.warn("ZoneSelectDialog: prefab @property 引用不全，放弃打开（#1865）");

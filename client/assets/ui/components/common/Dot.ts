@@ -1,15 +1,16 @@
 import { _decorator, Color, Component, Label, Node, Prefab, Sprite } from "cc";
 import { T } from "../../../configs/tokens";
 import { markClickThrough } from "../../utils/input/UiHit";
+import { setTint } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
 /**
  * 提示红点 View（#2283）
  *
- * 圆点 / 描边烘成静态 `cc.Sprite`，数字字号烘在 prefab 的 Label 上；本组件不再
- * `circle + fill`，也不写 `fontSize`。`setText` 只写数字 + 切 Label active，
- * `setTone` 是状态色白名单：改已烘 Sprite / Label 的 `_color`，色值来自 configs/tokens。
+ * 圆点 / 描边烘成静态 `cc.Sprite`，数字字号烘在 prefab 的 Label 上；几何与字号
+ * 全部由 prefab 决定。`setText` 只写数字 + 切 Label active，`setTone` 只按业务数据
+ * 给已烘 Sprite / Label 着数据色，色值来自 configs/tokens。
  */
 @ccclass("Dot")
 export default class Dot extends Component {
@@ -51,9 +52,9 @@ export default class Dot extends Component {
 
   private applyState(text: string): void {
     const palette = dotTone[this.tone];
-    this.bakedNodes[0].getComponent(Sprite)!.color = palette.fill;
+    setTint(this.bakedNodes[0].getComponent(Sprite)!, palette.fill);
     this.label!.string = text;
-    this.label!.color = palette.text;
+    setTint(this.label!, palette.text);
     this.labelNode!.active = !!text;
   }
 }

@@ -70,8 +70,8 @@ export default class CollisionAreaSpawner {
     const maxY = Math.max(...ys);
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
-    const node = GameUiHelper.createCollisionAreaNode("collision", new Size(maxX - minX, maxY - minY));
-    addPolygonObstacleCollider(node, points.map(([x, y]) => new Vec2(x - centerX, y - centerY)));
+    const node = GameUiHelper.createCollisionAreaNode("collision", Size.ZERO.clone().set(maxX - minX, maxY - minY));
+    addPolygonObstacleCollider(node, points.map(([x, y]) => Vec2.ZERO.clone().set(x - centerX, y - centerY)));
     // 碰撞范围显示（调试用，全部碰撞体共用一套开关）
     GameUiHelper.showColliderRange(node, "collision");
     // 先入层再定位（无父节点时写的其实是本地坐标），与 NPC 生成器同一顺序

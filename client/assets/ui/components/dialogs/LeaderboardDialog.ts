@@ -1,4 +1,5 @@
-import { Node, Size, instantiate, isValid } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Node, Size, isValid } from "cc";
 import LeaderboardStore, { LEADERBOARD_BOARD } from "../../core/LeaderboardStore";
 import type { LeaderboardBoard } from "../../core/LeaderboardStore";
 import ZoneStore from "../../core/ZoneStore";
@@ -46,7 +47,7 @@ import BaseDialog from "./dialog-kit";
 const layout = {
   name: "leaderboard_dialog",
   title: "排 行 榜",
-  size: new Size(600, 460),
+  size: Size.ZERO.clone().set(600, 460),
   /** 页签条整体与三颗页签的摆位 / 文案全烘在 LeaderboardFrame.prefab，代码只接业务键 */
   /** 顶部小结（共几人上榜 + 快照时刻；稿 `.rsum` 在页签下居中）——#1474 起摆位与样式在 LeaderboardFrame.prefab，这里只留「刚刚更新」的界线 */
   summary: {
@@ -54,7 +55,7 @@ const layout = {
     freshMs: 60_000,
   },
   /** 榜单列表：滚动区（视口 + 内容容器）已烘进 LeaderboardFrame.prefab，这里只留空态文案的宽高 */
-  list: { name: "leaderboard_list", size: new Size(556, 250) },
+  list: { name: "leaderboard_list", size: Size.ZERO.clone().set(556, 250) },
   /** 文案 */
   texts: {
     /** 顶部小结：共 {total} 人上榜 · {updated} 更新 */
@@ -119,7 +120,7 @@ export default class LeaderboardDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("LeaderboardFrame.prefab 未注入：请确认 Game 场景 Game 组件的 leaderboardFramePrefab 字段已绑定（#1474）");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const frame = node.getComponent(LeaderboardFrame);
     if (!frame || !frame.isComplete()) {
       throw new Error("LeaderboardDialog: LeaderboardFrame.prefab @property 引用不全（缺 listContent / 滚动区？prefab 被改坏了）");
@@ -206,7 +207,7 @@ export default class LeaderboardDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("LeaderboardRow.prefab 未注入：请确认 Game 场景 Game 组件的 leaderboardRowPrefab 字段已绑定（#1474）");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     node.name = `leaderboard_row_${entry.roleId}`;
     node.getComponent(LeaderboardRow)!.apply(`${entry.rank}`, entry.name, this.metaText(entry), isMe);
     return node;

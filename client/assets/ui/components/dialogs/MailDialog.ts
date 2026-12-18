@@ -1,4 +1,5 @@
-import { Button, Label, Node, instantiate, isValid } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Button, Label, Node, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import MailStore from "../../core/MailStore";
@@ -195,7 +196,7 @@ export default class MailDialog {
   private mountPrefab(host: Node) {
     const prefab = MailBody.getPrefab();
     if (!prefab) throw new Error("MailDialog: Game.mailDialogPrefab is not injected");
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(MailBody);
     if (!view || !view.isComplete()) {
       node.destroy();

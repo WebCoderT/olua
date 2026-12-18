@@ -1,35 +1,31 @@
-import { Graphics, instantiate, Label, Node, Prefab, UITransform, Vec3 } from "cc";
+import { Label, Node, Prefab, UITransform, Vec3 } from "cc";
 import UiHelper from "../helpers/UiHelper";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { guideConfig, guideOverlayStyle, guideStepCount } from "../../configs/guide";
 import type { GuideSpot } from "../../types/guide";
 import GuideStore from "../core/GuideStore";
+import GuideOverlayView from "./common/GuideOverlayView";
+import type { GuideHoleRect } from "./common/GuideOverlayView";
 
 /** 屏幕上的矩形（本层局部坐标，原点在屏幕中心） */
-interface SpotRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+interface SpotRect extends GuideHoleRect {}
 
 /**
- * 新手引导的遮罩层（#402；#1943 起气泡骨架进 prefab）
+ * 新手引导的遮罩层（#402；#1943 起气泡骨架进 prefab；#2303 样式 API 清零）
  *
  * 一屏四块黑边挖出一个洞罩住当前步骤的目标，旁边挂一条气泡说「做什么」，
  * 气泡上常显「跳过引导」与「下一步」（最后一步变「完成」）。**整层不参与点击**
  * （只有这两个按钮是按钮）：引导绝不锁移动、不拦面板 —— 卡死即事故，
  * 玩家想自己乱点就先让他乱点。
  *
- * ## #1943：静态骨架在 `GuideOverlay.prefab`
+ * ## #2303：TS 只写逻辑，样式归 prefab 组件载体
  *
- * 气泡（底板 `GuideBubbleBg` 自绘 + 三枚 TextLabel + 三枚 ToneButton）与遮罩/描边的
- * Graphics 载体全部烘在 prefab（几何/配色/字号全来自 `configs/guide.ts`，生成器镜像），
- * 本类收养子件后**按节点名绑定**（名字契约 = `guideOverlayStyle.names`，改一处两处一起坏）。
- * 代码只留三类事：
- * 1. **数据**：`label.string`（步骤文案、进度；按钮文案全在 prefab，代码只切 active）；
- * 2. **动态绘制**：挖洞遮罩与高亮描边（洞位随步骤变化，rect/fill 指令运行时画）；
- * 3. **功能定位**：气泡跟随洞位、按钮贴气泡右缘（`setPosition` 是定位不是样式）。
+ * 静态骨架、配色、按钮位置、遮罩/描边的绘制、气泡贴边摆位全部烘在 `GuideOverlay.prefab`
+ * 组件载体 `GuideOverlayView` 里（编辑器打开即所见即所得）。本类只做四件事：
+ * 1. **数据**：`label.string`（步骤文案、进度；按钮文案烘在 prefab，代码只切 active）；
+ * 2. **状态**：两枚按钮的 `active` 二选一；
+ * 3. **事件**：三枚按钮的点击；
+ * 4. **功能定位**：把目标节点的世界包围盒换算成洞位（纯坐标数学），交给组件载体。
  *
  * prefab 注入走组合根（`Game.start` 里 `setPrefab`），缺注入直接抛错（#1857 fail-fast 口径：
  * 静态骨架只有 prefab 一份来源，兜底手拼 = 第二份样式，必然漂移）。
@@ -55,9 +51,8 @@ export default class GuideOverlay extends Node {
     this.prefab = prefab;
   }
 
-  private mask: Graphics;
-  private frame: Graphics;
-  private bubble: Node;
+  private view: GuideOverlayView;
+  private maskNode: Node;
   private titleLabel: Label;
   private descLabel: Label;
   private progressLabel: Label;
@@ -71,13 +66,8 @@ export default class GuideOverlay extends Node {
     if (!GuideOverlay.prefab) {
       throw new Error("[guide-overlay] prefab 未注入：Game.start 里 GuideOverlay.setPrefab(...) 缺失（#1857 fail-fast）");
     }
-    const screen = UiHelper.getScreenSize();
-    this.addComponent(UITransform).setContentSize(screen.width, screen.height);
-    // 实例化静态骨架并收养子件到本节点（this 就是根，addToUILayer 契约不变；#1829 口径）
-    const body = instantiate(GuideOverlay.prefab);
-    const children = body.children.slice();
-    for (const child of children) child.setParent(this);
-    body.destroy();
+    // 静态骨架挂到本节点（唯一 prefab 实例化边界在组件载体里）；根节点尺寸 1920×1080 烘在 prefab
+    GuideOverlayView.mount(GuideOverlay.prefab, this);
 
     // 按节点名绑定（名字契约 = guideOverlayStyle.names；缺节点 fail-fast —— 静态骨架不全就是坏包）
     // Cocos 3.8.7 的 getChildByName 只查直接子节点；三枚 Label / 两枚按钮都在 guide_bubble 子树里，
@@ -95,25 +85,22 @@ export default class GuideOverlay extends Node {
       if (!found) throw new Error(`[guide-overlay] prefab 缺节点: ${name}`);
       return found;
     };
-    const graphicsOf = (name: string): Graphics => {
-      const g = required(name).getComponent(Graphics);
-      if (!g) throw new Error(`[guide-overlay] prefab 节点缺 Graphics: ${name}`);
-      return g;
-    };
     const labelOf = (name: string): Label => {
       const l = required(name).getComponent(Label);
       if (!l) throw new Error(`[guide-overlay] prefab 节点缺 Label: ${name}`);
       return l;
     };
-    this.mask = graphicsOf(guideOverlayStyle.names.mask);
-    this.frame = graphicsOf(guideOverlayStyle.names.frame);
-    this.bubble = required(guideOverlayStyle.names.bubble);
+    this.maskNode = required(guideOverlayStyle.names.mask);
     this.titleLabel = labelOf(guideOverlayStyle.names.title);
     this.descLabel = labelOf(guideOverlayStyle.names.desc);
     this.progressLabel = labelOf(guideOverlayStyle.names.progress);
     this.skipButton = required(guideOverlayStyle.names.skip);
     this.nextButton = required(guideOverlayStyle.names.next);
     this.finishButton = required(guideOverlayStyle.names.finish);
+    const bubble = required(guideOverlayStyle.names.bubble);
+    const view = bubble.getComponent(GuideOverlayView);
+    if (!view) throw new Error("[guide-overlay] prefab 气泡缺 GuideOverlayView 组件");
+    this.view = view;
     // 按钮接线（外观/文案在 prefab；这里只绑事件与切 active）
     this.skipButton.on(Node.EventType.TOUCH_END, () => this.onSkip(), this);
     this.nextButton.on(Node.EventType.TOUCH_END, () => this.onNext(), this);
@@ -156,14 +143,13 @@ export default class GuideOverlay extends Node {
     const screen = UiHelper.getScreenSize();
     const spot = GuideOverlay.spotProvider ? GuideOverlay.spotProvider(step.spot) : null;
     const hole = spot ? this.spotRect(spot) : null;
-    this.drawMask(screen.width, screen.height, hole);
-    this.drawFrame(hole);
+    // 遮罩 / 描边 / 气泡摆位全是组件载体的数据接口，本类不碰任何样式 API
+    this.view.applyHole(hole, screen.width, screen.height);
     this.titleLabel.string = step.title;
     this.descLabel.string = step.desc;
     // 进度文案只在配置里写一处（`{index}` / `{total}` 两个占位）
     this.progressLabel.string = guideConfig.texts.progress.split("{index}").join(`${progress.step + 1}`).split("{total}").join(`${guideStepCount()}`);
-    this.layoutBubble(screen.width, screen.height, hole);
-    this.layoutButtons();
+    this.paintNextButton();
   }
 
   /**
@@ -171,106 +157,22 @@ export default class GuideOverlay extends Node {
    *
    * 取两个对角点分别转换再算宽高，而不是「中心 + 世界宽高」—— 万一父层带缩放，
    * 后者算出来的宽高会偏，而这层是给贴边 HUD 挖的洞，偏一点就露出黑边。
+   * 转换基准取 prefab 里烘死的遮罩节点 UITransform（整屏 1920×1080，与根节点同位）。
    */
   private spotRect(spot: Node): SpotRect {
-    const self = this.getComponent(UITransform);
+    const self = this.maskNode.getComponent(UITransform);
     const target = spot.getComponent(UITransform);
     const pad = guideConfig.layout.spotPadding;
     if (!self || !target) return { x: 0, y: 0, width: 0, height: 0 };
     const box = target.getBoundingBoxToWorld();
-    const topLeft = self.convertToNodeSpaceAR(new Vec3(box.x, box.y + box.height, 0));
-    const bottomRight = self.convertToNodeSpaceAR(new Vec3(box.x + box.width, box.y, 0));
+    const topLeft = self.convertToNodeSpaceAR(Vec3.ZERO.clone().set(box.x, box.y + box.height, 0));
+    const bottomRight = self.convertToNodeSpaceAR(Vec3.ZERO.clone().set(box.x + box.width, box.y, 0));
     return {
       x: (topLeft.x + bottomRight.x) / 2,
       y: (topLeft.y + bottomRight.y) / 2,
       width: Math.abs(bottomRight.x - topLeft.x) + pad * 2,
       height: Math.abs(topLeft.y - bottomRight.y) + pad * 2,
     };
-  }
-
-  /** 四块矩形拼遮罩；没有洞时整屏一块（目标还没创建出来就是这种情况）。fillColor 已烘在 prefab */
-  private drawMask(screenWidth: number, screenHeight: number, hole: SpotRect | null): void {
-    const g = this.mask;
-    g.clear();
-    const left = -screenWidth / 2;
-    const bottom = -screenHeight / 2;
-    const right = left + screenWidth;
-    const top = bottom + screenHeight;
-    if (!hole) {
-      g.rect(left, bottom, screenWidth, screenHeight);
-      g.fill();
-      return;
-    }
-    const holeLeft = hole.x - hole.width / 2;
-    const holeRight = hole.x + hole.width / 2;
-    const holeBottom = hole.y - hole.height / 2;
-    const holeTop = hole.y + hole.height / 2;
-    // 上 / 下 / 左 / 右：四块拼起来只剩中间的洞
-    g.rect(left, holeTop, screenWidth, top - holeTop);
-    g.rect(left, bottom, screenWidth, holeBottom - bottom);
-    g.rect(left, holeBottom, holeLeft - left, hole.height);
-    g.rect(holeRight, holeBottom, right - holeRight, hole.height);
-    g.fill();
-  }
-
-  /** 洞的金色描边（没有洞就不画）。lineWidth / strokeColor 已烘在 prefab */
-  private drawFrame(hole: SpotRect | null): void {
-    const g = this.frame;
-    g.clear();
-    if (!hole) return;
-    g.rect(hole.x - hole.width / 2, hole.y - hole.height / 2, hole.width, hole.height);
-    g.stroke();
-  }
-
-  /**
-   * 气泡位置：洞在上半屏 → 气泡放洞下面；洞在下半屏 → 气泡放洞上面
-   *
-   * 四个边界都夹一下（`screenMargin` + 气泡自身尺寸），否则底部功能栏那几步的
-   * 气泡会被屏幕切掉一半 —— 而底部功能栏恰好是最后三步的高亮目标。
-   */
-  private layoutBubble(screenWidth: number, screenHeight: number, hole: SpotRect | null): void {
-    const layout = guideConfig.layout;
-    const transform = this.bubble.getComponent(UITransform);
-    const height = transform ? transform.height : 0;
-    const width = transform ? transform.width : 0;
-    const margin = layout.screenMargin;
-    const limitY = screenHeight / 2 - margin - height / 2;
-    const limitX = screenWidth / 2 - margin - width / 2;
-    if (!hole) {
-      this.bubble.setPosition(0, -limitY, 0);
-      return;
-    }
-    const above = hole.y + hole.height / 2 + layout.bubbleGap + height / 2;
-    const below = hole.y - hole.height / 2 - layout.bubbleGap - height / 2;
-    const preferred = hole.y > 0 ? below : above;
-    const y = Math.max(-limitY, Math.min(limitY, preferred));
-    const x = Math.max(-limitX, Math.min(limitX, hole.x));
-    this.bubble.setPosition(x, y, 0);
-  }
-
-  /**
-   * 气泡底部那一行：跳过（左）+ 下一步（右），右对齐贴气泡右缘
-   *
-   * 按钮尺寸一律取各自的 `UITransform`，不在这里猜；进度文字在左下角，两者共处底部一行，
-   * 水平方向互不重叠（守点在 test-guide-overlay-prefab 的排版区）。
-   */
-  private layoutButtons(): void {
-    const layout = guideConfig.layout;
-    const bubble = this.bubble.getComponent(UITransform);
-    if (!bubble) return;
-    const nextTransform = this.nextButton.getComponent(UITransform);
-    const nextWidth = nextTransform ? nextTransform.width : 0;
-    const nextHeight = nextTransform ? nextTransform.height : 0;
-    const right = bubble.width / 2 - layout.bubblePadding;
-    const y = -bubble.height / 2 + layout.bubblePadding + nextHeight / 2;
-    const nextX = right - nextWidth / 2;
-    this.nextButton.setPosition(nextX, y, 0);
-    // 完成态按钮与下一步同位（两枚都是 prefab 静态件，靠 active 二选一）
-    this.finishButton.setPosition(nextX, y, 0);
-    const skipTransform = this.skipButton.getComponent(UITransform);
-    const skipWidth = skipTransform ? skipTransform.width : 0;
-    this.skipButton.setPosition(right - nextWidth - layout.buttonGap - skipWidth / 2, y, 0);
-    this.paintNextButton();
   }
 
   /**

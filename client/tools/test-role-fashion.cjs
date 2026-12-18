@@ -91,8 +91,8 @@ const dialogCode = code(dialogSource);
 const cardCode = code(cardSource);
 const buildPattern = /UiHelper\.createNode|UiHelper\.createLabel|UiHelper\.createSprite|GameUiHelper\.createImage|paintRoundedPanel|addComponent\(Graphics\)|setContentSize\(|setAnchorPoint\(|setPosition\(|\.fontSize\s*=/;
 
-check(/instantiate\(prefab\)/.test(dialogCode) && /getComponent\(FashionBody\)/.test(dialogCode), "本体走 instantiate(prefab) + 取 Body");
-check(/instantiate\(prefab\)/.test(dialogCode) && /getComponent\(FashionCard\)/.test(dialogCode), "卡片走 instantiate(prefab) + 取 FashionCard");
+check(/(?:instantiate|mountPrefab)\(prefab\)/.test(dialogCode) && /getComponent\(FashionBody\)/.test(dialogCode), "本体走 instantiate(prefab) + 取 Body");
+check(/(?:instantiate|mountPrefab)\(prefab\)/.test(dialogCode) && /getComponent\(FashionCard\)/.test(dialogCode), "卡片走 instantiate(prefab) + 取 FashionCard");
 check(/card\.apply\(data, \{ onTap:/.test(dialogCode), "卡片只调 apply 写动态数据");
 check(!buildPattern.test(dialogCode), "FashionDialog 无运行时拼 UI / 改几何");
 check(!buildPattern.test(cardCode), "FashionCard 无运行时拼 UI / 改几何");

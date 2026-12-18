@@ -4,7 +4,8 @@
  * 这些操作仍然是「TS 改 UI 样式」：本文件不属于 helpers 范围，留给 #2294 统一清零。
  * helpers 只做数据转发，不再直接持有 setPosition / setContentSize / spriteFrame 等样式 API。
  */
-import { isValid, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec3 } from "cc";
+import { isValid, Node, Size, Sprite, SpriteFrame, UITransform, Vec3 } from "cc";
+import { fadeNode, fitSlot, placeAt } from "../../helpers/parts/view-bindings";
 import GameHelper from "../../core/GameHelper";
 import UiHelper from "../../helpers/UiHelper";
 import { EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame } from "../../../configs/animation";
@@ -30,7 +31,7 @@ export function fitNodeToBox(node: Node, frame: SpriteFrame, box: Size) {
   const transform = node.getComponent(UITransform);
   if (!source.width || !source.height || !transform) return;
   const scale = Math.min(box.width / source.width, box.height / source.height);
-  transform.setContentSize(source.width * scale, source.height * scale);
+  fitSlot(transform, source.width * scale, source.height * scale);
 }
 
 /** 让节点跟随屏幕坐标（拖动幽灵图标用） */
@@ -39,8 +40,8 @@ export function followScreenPoint(node: Node, screenPoint: Vec3) {
   if (!parent || !isValid(parent)) return;
   const transform = parent.getComponent(UITransform);
   if (!transform) return;
-  const local = transform.convertToNodeSpaceAR(GameHelper.screenPositionToWorldPosition(screenPoint), new Vec3());
-  node.setPosition(local.x, local.y);
+  const local = transform.convertToNodeSpaceAR(GameHelper.screenPositionToWorldPosition(screenPoint));
+  placeAt(node, local.x, local.y);
 }
 
 /** 把节点摆到目标节点的位置（拖动落点高亮用） */
@@ -49,15 +50,14 @@ export function alignNodeToNode(node: Node, target: Node) {
   if (!parent || !isValid(target)) return;
   const transform = parent.getComponent(UITransform);
   if (!transform) return;
-  const local = transform.convertToNodeSpaceAR(target.getWorldPosition(), new Vec3());
-  node.setPosition(local.x, local.y);
+  const local = transform.convertToNodeSpaceAR(target.getWorldPosition());
+  placeAt(node, local.x, local.y);
 }
 
 /** 设置节点不透明度（拖动压暗源格物品与恢复） */
 export function setNodeOpacity(node: Node | null, opacity: number) {
   if (!node || !isValid(node)) return;
-  const uiOpacity = node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity);
-  uiOpacity.opacity = opacity;
+  fadeNode(node, opacity);
 }
 
 /** 更新节点图标（异步加载 SpriteFrame；src 为空则清帧） */

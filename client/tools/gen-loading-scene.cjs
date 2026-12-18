@@ -18,7 +18,8 @@
  * - 背景图、中央环的百分比与单位、阶段标题/明细、底部进度条底轨、四阶段文字与圆点
  *   → 全烘进场景（TextLabel 实例 / FillRect 实例 / Graphics 空载体）；
  * - 随进度连续变化的绘制（进度弧 / 条填充 / 亮点 / 三态色 / 刻度慢转）→ 收进
- *   `LoadingProgressView.ts`（LIB_DRAWERS 白名单，读 loadingLayout，只暴露 setProgress）；
+ *   `ui/components/common/LoadingProgressView.ts`（#2303 起归入 common/ 绘制载体目录，
+ *   挂在本体节点上按 @property 绘制，`Loading.ts` 只调 setProgress 数据接口；无白名单）；
  * - 失败面板（#2213 配置拉取失败才显示）→ 底板 + 标题 + 明细 TextLabel + PrimaryButton 重试
  *   全部烘进 loading_ui 并默认隐藏；Loading.ts 只切 active / 写明细 string / 绑一次事件。
  *
@@ -310,7 +311,7 @@ const failureRetry = b.toneButton(`${failure.panel.name}_retry`, failurePanel, {
 //#region 组件接线：Loading（纯逻辑）+ LoadingProgressView（绘制载体）挂根节点
 
 const LOADING_COMP = scriptType("ui/Loading.ts.meta");
-const PROGRESS_VIEW_COMP = scriptType("ui/components/LoadingProgressView.ts.meta");
+const PROGRESS_VIEW_COMP = scriptType("ui/components/common/LoadingProgressView.ts.meta");
 
 // 绘制载体组件：只接动态绘制需要的节点（弧 / ticks / 填充 / 圆点 / 文字）
 b.custom(PROGRESS_VIEW_COMP, root, {
@@ -355,7 +356,7 @@ const scene = JSON.parse(fs.readFileSync(SCENE_PATH, "utf8"));
 // --- 1. 幂等清理：Canvas 下除 Camera 外整棵删掉 + Canvas 直属的旧逻辑组件 ---
 const removedObjs = new Set();
 // 老形态：Loading 组件曾直接挂 Canvas（#2142 前），实例根重建时把它一并删掉，避免双份组件
-const OLD_COMP_TYPES = [scriptType("ui/Loading.ts.meta"), scriptType("ui/components/LoadingProgressView.ts.meta")];
+const OLD_COMP_TYPES = [scriptType("ui/Loading.ts.meta"), scriptType("ui/components/common/LoadingProgressView.ts.meta")];
 scene.forEach((obj, i) => {
   if (obj && OLD_COMP_TYPES.includes(obj.__type__)) removedObjs.add(i);
 });

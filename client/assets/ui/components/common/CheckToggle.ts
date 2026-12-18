@@ -3,6 +3,7 @@ import UiHelper from "../../helpers/UiHelper";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { uiImages } from "../../../configs/images";
+import { setImage } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
@@ -68,7 +69,7 @@ export default class CheckToggle extends Component {
   private applySprite() {
     if (!this.checkSprite) return;
     const frame = this.checked ? this.checkedFrame : this.uncheckedFrame;
-    if (frame) this.checkSprite.spriteFrame = frame;
+    if (frame) setImage(this.checkSprite, frame);
   }
 
   private onTap() {

@@ -1,5 +1,6 @@
 import { _decorator, Component, EventTouch, Node } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { placeAt } from "../../helpers/parts/view-bindings";
 const { ccclass } = _decorator;
 
 /**
@@ -50,7 +51,7 @@ export class Draggable extends Component {
     if (!this.pressed) return;
     const target = this.dragTarget ?? this.node;
     const delta = event.getUIDelta();
-    target.setPosition(target.position.x + delta.x, target.position.y + delta.y, 0);
+    placeAt(target, target.position.x + delta.x, target.position.y + delta.y, 0);
   }
 
   /** 结束拖拽 */

@@ -1,9 +1,9 @@
+import { bindIcon } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Component, EventTouch, isValid, Label, Node, Sprite, Vec2, Vec3 } from "cc";
 import { skills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
 import { SkillId } from "../../../types/skill";
-import UiHelper from "../../helpers/UiHelper";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import LayerManager, { Layer } from "../../core/LayerManager";
@@ -145,7 +145,7 @@ export default class SkillRow extends Component {
   /** 拖动中：幽灵跟随指针，高亮摆到指针命中的快捷栏格上（没命中就隐藏） */
   private updateDragVisual(point: Vec2) {
     if (this.dragGhost && isValid(this.dragGhost)) {
-      GameUiHelper.followScreenPoint(this.dragGhost, new Vec3(point.x, point.y, 0));
+      GameUiHelper.followScreenPoint(this.dragGhost, Vec3.ZERO.clone().set(point.x, point.y, 0));
     }
     if (!this.dragHighlight || !isValid(this.dragHighlight)) return;
     const slot = ShortcutKeyBar.hitSlot(point);
@@ -244,11 +244,7 @@ export default class SkillRow extends Component {
       if (sprite) {
         // 未学习置灰（改前：`skillIcon.getComponent(Sprite).grayscale = true`）
         sprite.grayscale = !learned;
-        UiHelper.loadSprite(skillConfig.icon, (frame) => {
-          if (!this.isValid || !this.iconNode) return;
-          const target = this.iconNode.getComponent(Sprite);
-          if (target) target.spriteFrame = frame;
-        });
+        bindIcon(this.iconNode, skillConfig.icon);
       }
       // 重绑前先解掉上一次的（同一行实例会被 rebuild 复用；不摘会叠监听）
       this.iconNode.targetOff(this);

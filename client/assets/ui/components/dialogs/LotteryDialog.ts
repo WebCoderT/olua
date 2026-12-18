@@ -1,4 +1,5 @@
-import { instantiate, isValid, Node, Size } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Node, Size } from "cc";
 import TabStrip from "./TabStrip";
 import LotteryFrame from "./LotteryFrame";
 import LotteryItemCell from "./LotteryItemCell";
@@ -24,7 +25,7 @@ import LotteryResultDialog from "./LotteryResultDialog";
 const LOTTERY_FRAME = {
   name: "lottery_dialog",
   title: getText("lottery_dialog_title"),
-  size: new Size(760, 460),
+  size: Size.ZERO.clone().set(760, 460),
   /** 每页陈列的奖品数（#2031 分页：100 条的池分 5 页，全部可达；概率仍按全量算） */
   pageSize: 20,
 };
@@ -107,7 +108,7 @@ export default class LotteryDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("LotteryFrame.prefab 未注入：请确认 Game 场景 Game 组件的 lotteryDialogPrefab 字段已绑定（#1818）");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const frame = node.getComponent(LotteryFrame);
     if (!frame || !frame.isComplete()) {
       throw new Error("LotteryDialog: prefab @property 引用不全（LotteryFrame.prefab 被改坏了？#1818）");
@@ -258,7 +259,7 @@ export default class LotteryDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("LotteryItemCell.prefab 未注入：LotteryFrame.cellPrefab 字段未绑定（#1818）");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     node.name = `lottery_cell_slot_${this.cells.length}`;
     return node;
   }

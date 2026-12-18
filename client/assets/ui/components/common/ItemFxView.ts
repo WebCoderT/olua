@@ -1,4 +1,4 @@
-import { _decorator, Component, instantiate, isValid, Node, Prefab, Sprite } from "cc";
+import { _decorator, Component, isValid, Node, Prefab, Sprite } from "cc";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import UiHelper from "../../helpers/UiHelper";
 import { markClickThrough } from "../../utils/input/UiHit";
@@ -6,6 +6,7 @@ import { upgradeEffectConfig } from "../../../configs/game-config";
 import { uiImages } from "../../../configs/hudLayout";
 import type { ClothInShowSource } from "../../helpers/parts/item-parts";
 import type { Equipment } from "../../../types/good";
+import { placeAt, scaleTo, setImage, spawnFromPrefab } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -29,7 +30,7 @@ export default class ItemFxView extends Component {
   private static take(name: keyof Pick<ItemFxView, "ghostNode" | "highlightNode" | "clothNode" | "weaponNode" | "upgradeNode">): Node {
     const prefab = ItemFxView.prefab;
     if (!prefab || !isValid(prefab)) throw new Error("[item-fx] ItemFxVisual.prefab 未注入：请确认 Game 场景 itemFxVisualPrefab 已绑定（#2281 fail-fast）");
-    const root = instantiate(prefab);
+    const root = spawnFromPrefab(prefab);
     const view = root.getComponent(ItemFxView);
     if (!view || !view[name] || !view.isComplete()) {
       root.destroy();
@@ -45,13 +46,13 @@ export default class ItemFxView extends Component {
     const node = ItemFxView.take("ghostNode");
     const sprite = node.getComponent(Sprite);
     if (!sprite) throw new Error("[item-fx] ItemFxVisual.prefab 的 bag_drag_ghost 缺 Sprite");
-    sprite.spriteFrame = null;
+    setImage(sprite, null);
     // 幽灵图标与格子里的物品同源：异步加载，迟到帧按 token 作废（半透明度烘在 prefab）
     const token = {};
     (sprite as Sprite & { __ghostToken?: object }).__ghostToken = token;
     UiHelper.loadSprite(icon, (frame) => {
       if ((sprite as Sprite & { __ghostToken?: object }).__ghostToken !== token) return;
-      if (isValid(sprite)) sprite.spriteFrame = frame;
+      if (isValid(sprite)) setImage(sprite, frame);
     });
     markClickThrough(node);
     return node;
@@ -70,9 +71,9 @@ export default class ItemFxView extends Component {
     const node = ItemFxView.take(kind === "cloth" ? "clothNode" : "weaponNode");
     const sprite = node.getComponent(Sprite);
     if (!sprite) throw new Error(`[item-fx] ItemFxVisual.prefab 的 ${kind}_in_show 缺 Sprite`);
-    node.setScale(source.inScaleX ?? 1, source.inScaleY ?? 1, 1);
+    scaleTo(node, source.inScaleX ?? 1, source.inScaleY ?? 1, 1);
     node.angle = source.inRotate ?? 0;
-    if (source.inPosition) node.setPosition(source.inPosition.x, source.inPosition.y, 0);
+    if (source.inPosition) placeAt(node, source.inPosition.x, source.inPosition.y, 0);
     void AnimationHelper.playLoopAtlasWithDuration(`${kind}_in_show`, node, source.in, 1).then(() => onReady?.());
     return node;
   }
@@ -82,9 +83,9 @@ export default class ItemFxView extends Component {
     const config = upgradeEffectConfig();
     if (!config || !config.enabled) return null;
     const node = ItemFxView.take("upgradeNode");
-    node.setScale(config.scaleX, config.scaleY, 1);
+    scaleTo(node, config.scaleX, config.scaleY, 1);
     node.angle = config.rotate;
-    node.setPosition(config.offsetX, config.offsetY, 0);
+    placeAt(node, config.offsetX, config.offsetY, 0);
     markClickThrough(node);
     AnimationHelper.playOnceWithDir("upgrade", node, uiImages.upgradeEffect, Math.max(0.1, config.durationMs / 1000));
     return node;

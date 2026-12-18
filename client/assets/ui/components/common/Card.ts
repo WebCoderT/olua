@@ -1,5 +1,6 @@
 import { _decorator, Color, Component, Label, Node, Prefab } from "cc";
 import { T } from "../../../configs/tokens";
+import { setTint } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -31,7 +32,7 @@ export interface CardSpec {
  *
  * 底板 / 描边 / 阶号圆徽的两种状态已由 `gen-common-control-baked.cjs` 合成静态 PNG 烘进
  * `Card.prefab`；组件只写动态文案、按 activated/selected 切烘焙节点 active、绑事件。
- * 文本色随状态走 `configs/tokens` 的档位（动态状态色白名单），字号在 prefab 里烘死。
+ * 文本色随状态走 `configs/tokens` 的档位数据，字号在 prefab 里烘死。
  * 缺 prefab 烘焙件或缺 Label 一律 fail-fast。
  */
 @ccclass("Card")
@@ -100,9 +101,9 @@ export default class Card extends Component {
     this.stepLabel!.string = `${this.step}`;
     this.nameLabel!.string = this.label;
     this.stateLabel!.string = this.stateText;
-    // 动态状态色白名单：值来自 activated / selected 数据，色值只在 configs/tokens
-    this.stepLabel!.color = sel ? T.text.onGold : T.text[3];
-    this.nameLabel!.color = sel ? T.gold[4] : this.activated ? Color.WHITE : T.text[4];
-    this.stateLabel!.color = this.activated ? T.jade : T.text[4];
+    // 档位来自 activated / selected 业务数据，色值只在 configs/tokens
+    setTint(this.stepLabel!, sel ? T.text.onGold : T.text[3]);
+    setTint(this.nameLabel!, sel ? T.gold[4] : this.activated ? Color.WHITE : T.text[4]);
+    setTint(this.stateLabel!, this.activated ? T.jade : T.text[4]);
   }
 }

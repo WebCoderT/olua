@@ -51,7 +51,7 @@ try {
   check(!/loadSprite/.test(row), "勾选图不再运行时加载");
 
   // 3. appendCheckGrid：instantiate + 填数据，摆位交给 prefab 的 Grid Layout
-  check(/instantiate\(prefab\)/.test(row), "勾选行走 instantiate(prefab)");
+  check(/(?:instantiate|mountPrefab)\(prefab\)/.test(row), "勾选行走 instantiate(prefab)");
   check(/node\.getComponent\(CheckRow\)/.test(row) && /row\.apply\(item\.text, item\.checked/.test(row), "实例化后只调 apply 填数据");
   check(/node\.name = `\$\{namePrefix\}\$\{item\.key\}`/.test(row), "行节点名保留 key 供回收偏好读取");
   check(/content\.addChild\(node\)/.test(row), "Grid 容器只 addChild，不设坐标");

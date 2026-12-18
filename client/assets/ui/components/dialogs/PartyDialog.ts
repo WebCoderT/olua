@@ -1,4 +1,5 @@
-import { instantiate, isValid, Node, Prefab, Size } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Node, Prefab, Size } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import PartyStore from "../../core/PartyStore";
 import SocialStore from "../../core/SocialStore";
@@ -31,7 +32,7 @@ const TABS: PartyTab[] = ["members", "invite"];
 const layout = {
   name: "party_dialog",
   title: "队 伍",
-  size: new Size(600, 460),
+  size: Size.ZERO.clone().set(600, 460),
 };
 
 /**
@@ -123,7 +124,7 @@ export default class PartyDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[party] PartyDialog.prefab not injected: Game.scene partyDialogPrefab unbound (#1857 fail fast)");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(PartyBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -206,7 +207,7 @@ export default class PartyDialog extends BaseDialog {
    * 状态交给 `PartyRow.apply()` —— 不 new 节点、不画 Graphics、不写坐标 / 尺寸 / 颜色。
    */
   private createRow(prefab: Prefab, name: string, data: PartyRowData, handlers: PartyRowHandlers): Node {
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     node.name = name;
     const row = node.getComponent(PartyRow);
     if (!row || !row.isComplete()) {

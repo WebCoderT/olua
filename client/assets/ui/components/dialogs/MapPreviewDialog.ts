@@ -1,4 +1,5 @@
-import { Color, EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Prefab, Rect, Size, SpriteFrame, TiledMapAsset, UITransform, Vec2, Vec3 } from "cc";
+import { mountPrefab, loadFrameAsync, placeNode, scaleNode, clearGraphics, npcLabelStyle } from "../../helpers/parts/dialog-primitives";
+import { Color, EventMouse, EventTouch, Graphics, isValid, Label, Node, Prefab, Rect, Size, TiledMapAsset, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, mapSrcOf, maps, monsterLabelOf, monsterResource, monsterRuntime } from "../../../configs/game-config";
 import { mapPixelSizeFromTmx } from "../../utils/map/tmxPixelSize";
 import { previewOpenDecision } from "../../utils/map/previewOpen";
@@ -33,7 +34,7 @@ const DRAG_THRESHOLD = 6;
  */
 /** 弹窗节点名与尺寸（稿 19-map：600×360，地图画布 558×266 + 画布下方一行说明；头部 56） */
 const DIALOG_NAME = "map_preview_dialog";
-const DIALOG_SIZE = new Size(600, 360);
+const DIALOG_SIZE = Size.ZERO.clone().set(600, 360);
 /** 路线指示线样式（白点状线，单位 = 预览区像素） */
 const ROUTE_STYLE = { color: T.text[1], dotRadius: 2.5, dotGap: 12, endDotRadius: 7 };
 /** 预览图上的标记样式（NPC 白点 / 传送点 / 刷怪区名称与角标） */
@@ -41,7 +42,7 @@ const MARKER_STYLE = {
   /** NPC 名称模板（{name} 换成 npcs 表的 label，#1489 用户拍板显示真名） */
   npcLabelFormat: "{name}",
   /** 名称文字框尺寸上限（宽按字数收窄 ——「BOSS地图1号」9 字 × 12 ≈ 108） */
-  labelSize: new Size(160, 18),
+  labelSize: Size.ZERO.clone().set(160, 18),
   /** NPC / 传送点白点半径（屏幕上恒定 —— 随 zoom 逆缩放） */
   npcDotRadius: 3,
   npcDotColor: Color.WHITE,
@@ -194,7 +195,7 @@ export default class MapPreviewDialog {
     // 标题取被预览的那张图（configs/game-config 的运行时表），没读到数据时退回兜底文案
     const titleMapId = this.previewMapId || currentMapId;
     const title = titleMapId ? mapLabelOf(titleMapId) : getText("map_preview_title");
-    const dialog = GameUiHelper.createDialog(DIALOG_NAME, title, new Vec2(), DIALOG_SIZE);
+    const dialog = GameUiHelper.createDialog(DIALOG_NAME, title, Vec2.ZERO.clone(), DIALOG_SIZE);
     this.dialog = dialog;
     // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：唯一来源是 prefab（#2213），缺件直接抛错
     const mount = this.mountBody(dialog);
@@ -249,7 +250,7 @@ export default class MapPreviewDialog {
     if (!prefab) {
       throw new Error("MapPreviewDialog.prefab 未注入：请确认 Game 场景的 mapPreviewDialogPrefab 字段已绑定（#1490/#2213）");
     }
-    const body = instantiate(prefab);
+    const body = mountPrefab(prefab);
     dialog.addChild(body);
     const view = body.getComponent(MapPreviewBody);
     if (!view || !view.isComplete()) {
@@ -307,7 +308,7 @@ export default class MapPreviewDialog {
     if (route.length === 0) {
       // 无路线（到达/被打断/已进入范围）：立刻清空，避免残线留在图上
       if (this.routeDrawn) {
-        graphics.clear();
+        clearGraphics(graphics);
         this.routeDrawn = false;
       }
       return;
@@ -348,7 +349,7 @@ export default class MapPreviewDialog {
       at: (worldX: number, worldY: number): Vec2 => {
         const ratioX = Math.min(1, Math.max(0, (worldX - bounds.x) / bounds.width));
         const ratioY = Math.min(1, Math.max(0, (worldY - bounds.y) / bounds.height));
-        return new Vec2((ratioX - 0.5) * size.width, (ratioY - 0.5) * size.height);
+        return Vec2.ZERO.clone().set((ratioX - 0.5) * size.width, (ratioY - 0.5) * size.height);
       },
       scaleX: bounds.width > 0 ? size.width / bounds.width : 0,
       scaleY: bounds.height > 0 ? size.height / bounds.height : 0,
@@ -378,7 +379,7 @@ export default class MapPreviewDialog {
    *
    * **逆缩放（#1506）**：预览图被放大 zoom 倍，白点半径要除以 zoom、名称节点要 `scale = 1/zoom`，
    * 屏幕上才是配置里那个大小 —— 放大地图只拉开点距，字不会跟着吹大（否则放大等于没放大）。
-   * 名称节点世界缩放正好抵消成 1，所以它的 fontSize 与 UITransform 直接用屏幕口径的配置值。
+   * 名称节点世界缩放正好抵消成 1，所以它的文字尺寸与节点尺寸直接用屏幕口径的配置值。
    *
    * 传送点的白点坐标同时存进 `teleportMarks`（点击命中查这份，#1541）—— 与画出来的是同一份坐标。
    */
@@ -387,14 +388,14 @@ export default class MapPreviewDialog {
    * 字号 / 颜色 / 描边 / 行高全在对应 prefab，运行时不再 createText 现拼。
    */
   private addMarkerLabel(prefab: Prefab, text: string, x: number, y: number, zoom: number, key: string): Node {
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     node.name = key;
     const label = node.getComponent(Label);
     if (!label) throw new Error(`[map-preview] 标记文字 prefab 没有 Label 组件：${prefab.name}`);
     label.string = text;
-    node.setPosition(x, y, 0);
+    placeNode(node, x, y, 0);
     // 父层被放大 zoom 倍，标签缩回 1/zoom → 屏幕上字号恒定（几何是数据驱动，不是静态样式）
-    node.setScale(1 / zoom, 1 / zoom, 1);
+    scaleNode(node, 1 / zoom, 1 / zoom, 1);
     return node;
   }
 
@@ -451,19 +452,19 @@ export default class MapPreviewDialog {
      */
     const view = this.body;
     if (!view) throw new Error("[map-preview] MapPreviewBody 未挂载，标记无法重建（#2213）");
-    const drawNames = (items: MarkerItem[], prefab: Prefab, fontSize: number) => {
+    const drawNames = (items: MarkerItem[], prefab: Prefab, textSize: number) => {
       const placements: NpcLabelPlacement[] = layoutNpcLabels(
         items.map((item) => ({ x: item.x, y: item.y, label: item.label })),
         marker.npcLabelFormat,
-        {
-          fontSize,
+        npcLabelStyle({
+          textSize,
           boxWidth: marker.labelSize.width,
           boxHeight: marker.labelSize.height,
           dotRadius: marker.npcDotRadius,
           gap: marker.npcLabelGap,
           outlineWidth: marker.npcLabelOutline.width,
           zoom,
-        },
+        }),
       );
       placements.forEach((placement, index) => {
         markerLayer.addChild(this.addMarkerLabel(prefab, placement.text, placement.x, placement.y, zoom, items[index].key));
@@ -511,7 +512,7 @@ export default class MapPreviewDialog {
   }
 
   /**
-   * 装载预览图（`map/<资源目录>/preview/spriteFrame`；失败只提示，弹窗仍可正常使用）
+   * 装载预览图（`map/<资源目录>/preview/` 下的图片帧；失败只提示，弹窗仍可正常使用）
    *
    * 资源目录取快照 `src`（`mapSrcOf`，#1401）：派生图的 id 不是目录名（id `00001` / 目录 `40`）。
    *
@@ -521,11 +522,11 @@ export default class MapPreviewDialog {
    */
   private loadPreviewImage(mapId: string, mount: BodyMount) {
     if (!mapId) return;
-    loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapSrcOf(mapId))}/spriteFrame`, SpriteFrame)
-      .then((spriteFrame) => {
+    loadFrameAsync(mapPreviewImage(mapSrcOf(mapId)))
+      .then((frame) => {
         // 弹窗可能已被关闭甚至重开过：预览图已不是当初发起加载的那个节点就不再贴图（严格模式判据：当帧销毁也拦得住）
         if (this.preview !== mount.preview || !isValid(mount.preview, true)) return;
-        mount.view.applyFrame(spriteFrame);
+        mount.view.applyFrame(frame);
       })
       .catch(() => GameUiHelper.createErrorTip("map_preview_load_error_tip"));
   }
@@ -536,7 +537,7 @@ export default class MapPreviewDialog {
     if (!layer || !isValid(layer, true)) return;
     layer.destroyAllChildren();
     const graphics = layer.getComponent(Graphics);
-    if (graphics) graphics.clear();
+    clearGraphics(graphics);
     // 先清命中表：`buildMarkers` 中途 return（地图还没就绪）时不至于留着上一次的坐标
     this.teleportMarks = [];
     this.buildMarkers(layer);
@@ -668,9 +669,9 @@ export default class MapPreviewDialog {
     const camera = LayerManager.camera;
     const transform = viewport.getComponent(UITransform);
     if (!camera || !isValid(camera.node) || !transform) return null;
-    const worldPoint = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
-    const local = transform.convertToNodeSpaceAR(worldPoint, new Vec3());
-    return new Vec2(local.x, local.y);
+    const worldPoint = camera.screenToWorld(Vec3.ZERO.clone().set(screenPoint.x, screenPoint.y, 0), Vec3.ZERO.clone());
+    const local = transform.convertToNodeSpaceAR(worldPoint, Vec3.ZERO.clone());
+    return Vec2.ZERO.clone().set(local.x, local.y);
   }
 
   /**
@@ -685,9 +686,9 @@ export default class MapPreviewDialog {
     const camera = LayerManager.camera;
     const transform = this.preview ? this.preview.getComponent(UITransform) : null;
     if (!camera || !isValid(camera.node) || !transform) return null;
-    const worldPoint = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
-    const local = transform.convertToNodeSpaceAR(worldPoint, new Vec3());
-    return new Vec2(local.x, local.y);
+    const worldPoint = camera.screenToWorld(Vec3.ZERO.clone().set(screenPoint.x, screenPoint.y, 0), Vec3.ZERO.clone());
+    const local = transform.convertToNodeSpaceAR(worldPoint, Vec3.ZERO.clone());
+    return Vec2.ZERO.clone().set(local.x, local.y);
   }
 
   /**
@@ -711,7 +712,7 @@ export default class MapPreviewDialog {
     const ratioY = local.y / size.height + 0.5;
     if (ratioX < 0 || ratioX > 1 || ratioY < 0 || ratioY > 1) return null;
     const bounds = getMapWorldRect(map);
-    return new Vec2(bounds.x + ratioX * bounds.width, bounds.y + ratioY * bounds.height);
+    return Vec2.ZERO.clone().set(bounds.x + ratioX * bounds.width, bounds.y + ratioY * bounds.height);
   }
 
   /**
@@ -754,6 +755,6 @@ export default class MapPreviewDialog {
     }
     const snapped = AutoBattle.findWalkablePoint(worldPoint) ?? worldPoint;
     AutoBattle.cancel();
-    this.roleDisplay.setWorldPositionByTransfer(new Vec3(snapped.x, snapped.y, 0));
+    this.roleDisplay.setWorldPositionByTransfer(Vec3.ZERO.clone().set(snapped.x, snapped.y, 0));
   }
 }

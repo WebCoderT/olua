@@ -1,4 +1,5 @@
-import { _decorator, Component, Label, Node, Prefab, Sprite } from "cc";
+import { bindIcon } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Component, Label, Node, Prefab } from "cc";
 import type { Role } from "../../../entities/Role";
 import { Equipment, EQUIPMENT_TYPE, WornItem } from "../../../types/good";
 import { equipmentSlots } from "../../../configs/equipments";
@@ -8,7 +9,6 @@ import type { BattleAttributes } from "../../../types/common";
 import { getText } from "../../../configs/texts";
 import { formatAttributeValue } from "../../helpers/parts/item-parts";
 import GoodIconView from "../common/GoodIconView";
-import UiHelper from "../../helpers/UiHelper";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import CursorManager from "../../core/CursorManager";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
@@ -292,12 +292,7 @@ export default class RoleInfoBody extends Component {
     }
     // 槽位底图以服务端下发为准（prefab 里的图只是编辑器预览；运营换图后重开即生效）
     const config = equipmentSlots.get(type);
-    const sprite = slot.getComponent(Sprite);
-    if (config && sprite) {
-      UiHelper.loadSprite(config.imageSrc, (frame) => {
-        if (sprite.isValid) sprite.spriteFrame = frame;
-      });
-    }
+    if (config) bindIcon(slot, config.imageSrc);
   }
 
   /** 由 bind 注入的一键换装回调（fillSlot 里的角标点击要用） */

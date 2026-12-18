@@ -1,6 +1,6 @@
-import { _decorator, Component, isValid, Label, Node, Sprite } from "cc";
+import { clearIcon, bindIcon } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Component, Label, Node, Sprite } from "cc";
 import SoundManager from "../../core/SoundManager";
-import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
@@ -117,22 +117,13 @@ export default class FashionCard extends Component {
     this.bgLockedNode.active = data.locked;
 
     // 图标：路径只在真的变了时才重新加载（同一次刷新切状态不再走资源加载）
-    const sprite = this.iconSprite;
-    if (sprite && this.iconPath !== data.icon) {
+    if (this.iconSprite && this.iconPath !== data.icon) {
       this.iconPath = data.icon;
-      if (!data.icon) {
-        sprite.spriteFrame = null;
-        const lockedSprite = this.iconLockedSprite;
-        if (lockedSprite) lockedSprite.spriteFrame = null;
-      } else {
-        const path = data.icon;
-        UiHelper.loadSprite(path, (frame) => {
-          if (!isValid(this.node) || !isValid(sprite)) return;
-          if (this.iconPath !== path) return;
-          sprite.spriteFrame = frame;
-          const lockedSprite = this.iconLockedSprite;
-          if (lockedSprite && isValid(lockedSprite)) lockedSprite.spriteFrame = frame;
-        });
+      clearIcon(this.iconNode);
+      clearIcon(this.iconLockedNode);
+      if (data.icon) {
+        bindIcon(this.iconNode, data.icon);
+        bindIcon(this.iconLockedNode, data.icon);
       }
     }
     this.iconNode.active = !data.locked;

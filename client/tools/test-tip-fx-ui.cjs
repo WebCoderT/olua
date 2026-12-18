@@ -100,6 +100,9 @@ try {
   ["tip_message", "tip_error", "damage", "damage_blocked", "damage_miss", "combat_up", "combat_down", "skill", "exp"]
     .forEach((name) => check(floating.some((o) => o && o.__type__ === "cc.Node" && o._name === name), `FloatingText 烘死 ${name}`));
   check(floating.some((o) => o && o.__type__ === "cc.UIOpacity"), "FloatingText 烘死 UIOpacity");
+  const tipMessageId = floating.findIndex((o) => o && o.__type__ === "cc.Node" && o._name === "tip_message");
+  const tipMessageLabel = floating.find((o) => o && o.__type__ === "cc.Label" && o.node?.__id__ === tipMessageId);
+  check(tipMessageLabel?._overflow === 2, "tip_message 缩字策略烘死在 prefab（SHRINK）");
   const status = json("assets/ui/prefabs/lib/StatusIcon.prefab");
   ["status_plate", "status_art"].forEach((name) => check(status.some((o) => o && o.__type__ === "cc.Node" && o._name === name), `StatusIcon 烘死 ${name}`));
 

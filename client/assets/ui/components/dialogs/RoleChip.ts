@@ -7,7 +7,7 @@ const { ccclass, property } = _decorator;
  *
  * 底板两态（普通 / 空态）、三枚职业色点、文字的几何 / 配色 / 字号全烘在 prefab 里。
  * `apply()` 只写动态文本并按数据切底板 / 色点 active —— 不 new 节点、不画 Graphics、
- * 不写 `.color` / `fontSize` / 几何（#1810 用户硬规则）。
+ * 不写文字颜色 / 字号 / 几何（#1810 用户硬规则）。
  */
 @ccclass("RoleChip")
 export default class RoleChip extends Component {

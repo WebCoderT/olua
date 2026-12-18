@@ -71,7 +71,7 @@ function buildFloatingText() {
   const variant = (name, w, h, fontSize, col, outline) =>
     b.label(name, root, { w, h, fontSize, color: col, font: GLOBAL_FONT, overflow: 1, active: false, outline });
   const slots = {
-    tipMessageNode: variant("tip_message", 480, 24, T.fontSize.f16, color(0, 255, 0), tipOutline),
+    tipMessageNode: b.label("tip_message", root, { w: 480, h: 24, fontSize: T.fontSize.f16, color: color(0, 255, 0), font: GLOBAL_FONT, overflow: 2, active: false, outline: tipOutline }),
     tipErrorNode: variant("tip_error", 480, 24, T.fontSize.f16, color(255, 0, 0), tipOutline),
     damageNode: variant("damage", 80, 24, T.fontSize.f18, COMBAT.damage),
     damageBlockedNode: variant("damage_blocked", 80, 24, T.fontSize.f18, COMBAT.blocked),

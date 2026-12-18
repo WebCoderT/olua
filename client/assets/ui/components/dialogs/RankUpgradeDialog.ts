@@ -1,4 +1,5 @@
-import { instantiate, isValid, Label, Layout, Node, ScrollView, Vec2 } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Layout, Node, ScrollView, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import { getRankLevel, nextRankUpgrade, rankLevels, rankAttributeLabels, rankMaxLevel } from "../../../configs/game-config";
@@ -79,7 +80,7 @@ export default class RankUpgradeDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[rank-upgrade] RankUpgradeDialog.prefab not injected: Game.scene rankUpgradeDialogPrefab unbound (#1857 fail fast)");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(RankUpgradeBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -113,7 +114,7 @@ export default class RankUpgradeDialog extends BaseDialog {
     }
     // 先克隆模板再清空：clearChildren 会销毁 card_sample 本身，之后再读引用就拿不到
     // prefab 里编辑器调好的卡片样式（宽度 / 配色 / 子节点几何）。
-    const template = instantiate(sample);
+    const template = mountPrefab(sample);
     clearChildren(this.listContent);
     const currentLevel = StorageManager.findOnlineRole()?.rank ?? 0;
     this.listCards = rankLevels.map((config) => {
@@ -129,7 +130,7 @@ export default class RankUpgradeDialog extends BaseDialog {
 
   /** 从 prefab 卡片样例克隆一张并按数据刷状态（只写业务数据，不碰 UI 几何 / 配色 / 字号） */
   private cloneCard(sample: Node, config: RankLevelConfig, granted: boolean, selected: boolean, onClick: () => void) {
-    const card = instantiate(sample);
+    const card = mountPrefab(sample);
     card.name = `rank_card_${config.level}`;
     const cardView = card.getComponent(Card);
     if (!cardView) {
@@ -176,7 +177,7 @@ export default class RankUpgradeDialog extends BaseDialog {
     const card = this.listCards[this.selectedLevel - 1];
     if (!this.listView || !this.listContent || !card || !isValid(card)) return;
     this.listContent.getComponent(Layout)?.updateLayout(true);
-    this.listView.scrollToOffset(new Vec2(0, -card.position.y - layout.list.size.height / 2));
+    this.listView.scrollToOffset(Vec2.ZERO.clone().set(0, -card.position.y - layout.list.size.height / 2));
   }
 
   /** 中/右两栏刷新：静态节点只写文本，不 clearChildren / createLabel */

@@ -5,6 +5,7 @@ import { getFashion, getFashionIn } from "../../../configs/game-config";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import ItemFxView from "../common/ItemFxView";
 import { EQUIP_ALIGN, placeInShowWeapon } from "../../../configs/game-config";
+import { placeAt, scaleTo } from "../../helpers/parts/view-bindings";
 
 /**
  * 角色内观组件（角色信息弹窗中的衣服 + 武器内观）
@@ -167,8 +168,8 @@ export default class RoleInShowView extends Node {
       h: clothBox.h * clothScale,
     };
     const placed = placeInShowWeapon(body, weaponBox);
-    this.weaponInShow.setScale(placed.scale, placed.scale, 1);
-    this.weaponInShow.setPosition(placed.x, placed.y, 0);
+    scaleTo(this.weaponInShow, placed.scale, placed.scale, 1);
+    placeAt(this.weaponInShow, placed.x, placed.y, 0);
   }
 
   /** 素材还没落到 Sprite 上：隔一会儿再算（上限与间隔见 configs/equipAlign.EQUIP_ALIGN） */

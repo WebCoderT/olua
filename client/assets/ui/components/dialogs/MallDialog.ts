@@ -1,4 +1,5 @@
-import { Color, isValid, Label, Node, Size, instantiate } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Color, isValid, Label, Node, Size } from "cc";
 import StorageManager from "../../core/StorageManager";
 import BaseDialog from "./dialog-kit";
 import MallBody from "./MallBody";
@@ -23,7 +24,7 @@ import { judgeLevelOf } from "../../core/level-gate";
 const layout = {
   name: "mall_dialog",
   title: getText("mall_dialog_title"),
-  size: new Size(600, 480),
+  size: Size.ZERO.clone().set(600, 480),
   card: { columns: 3 },
   pagination: { rowsPerPage: 2 },
 };
@@ -168,7 +169,7 @@ export default class MallDialog extends BaseDialog {
   private mountPrefab(dialog: Node): void {
     const prefab = MallBody.getPrefab();
     if (!prefab) throw new Error("MallDialog: mallDialogPrefab 未注入（Game.mallDialogPrefab）");
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(MallBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -253,7 +254,7 @@ export default class MallDialog extends BaseDialog {
   private createCard(): MallCard {
     const prefab = this.view?.cardPrefab;
     if (!prefab) throw new Error("MallDialog: cardPrefab 未绑定");
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const card = node.getComponent(MallCard);
     if (!card || !card.isComplete()) {
       node.destroy();
@@ -313,7 +314,7 @@ export default class MallDialog extends BaseDialog {
     this.tabs = this.categories.map((category) => {
       const prefab = this.view?.tabPrefab;
       if (!prefab) throw new Error("MallDialog: tabPrefab 未绑定");
-      const node = instantiate(prefab);
+      const node = mountPrefab(prefab);
       const tab = node.getComponent(MallTab);
       if (!tab || !tab.isComplete()) {
         node.destroy();

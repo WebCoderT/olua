@@ -1,6 +1,7 @@
 import { _decorator, Component, Label, Node } from "cc";
 import { getRelationColor, type RelationKind } from "../../../configs/social";
 import { T } from "../../../configs/tokens";
+import { setTint } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -8,13 +9,12 @@ const { ccclass, property } = _decorator;
  * 关系色文字（名字颜色跟着「我与他」的关系走）
  *
  * 为什么要有这个组件：**名字颜色是数据**（敌人红 / 黑名单灰 / 好友绿），不是版式。
- * #2283 把静态字号 / 几何收进 prefab 后，这里是**动态状态色白名单**的一处：
+ * #2283 把静态字号 / 几何收进 prefab 后，这里只做一次数据着色：
  * - 配色表只在 `configs/social.getRelationColor`（判定优先级也在那一份注释里）；
  * - 消费方（列表行 / 聊天行）只调 `setRelation(kind)`，传的是**数据**；
  * - 未给关系（帮会成员、申请人这类「无所谓关系」的行）用 `text-1` 主文字色。
  *
- * 只改已烘在 prefab 里的 Label 的 `_color`，不建节点、不改字号 / 几何；
- * 这条与血条按百分比变色同性质，见 #2283 白名单清单。
+ * 只给已烘在 prefab 里的 Label 着数据色，不建节点、不改字号 / 几何。
  */
 @ccclass("RelationLabel")
 export default class RelationLabel extends Component {
@@ -47,6 +47,6 @@ export default class RelationLabel extends Component {
   private paint(): void {
     const label = this.label;
     if (!label) return;
-    label.color = this.relation ? getRelationColor(this.relation) : T.text[1];
+    setTint(label, this.relation ? getRelationColor(this.relation) : T.text[1]);
   }
 }

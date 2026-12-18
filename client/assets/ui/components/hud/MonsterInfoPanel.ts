@@ -1,4 +1,5 @@
-import { instantiate, isValid, Node, Prefab } from "cc";
+import { isValid, Node, Prefab } from "cc";
+import GameUiHelper from "../../helpers/GameUiHelper";
 import MonsterManager from "../../core/MonsterManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
 import { roleLevelText } from "../../core/role-level-text";
@@ -49,7 +50,8 @@ export default class MonsterInfoPanel extends Node {
       console.warn("[monster-info] prefab 未注入：请确认 Game 场景的 monsterInfoPanelPrefab 字段已绑定");
       return null;
     }
-    const instance = instantiate(prefab) as Node;
+    const instance = GameUiHelper.mountPrefabRoot(prefab);
+    if (!instance) return null;
     const view = instance.getComponent(MonsterInfoPanelView);
     if (!view || !view.isComplete()) {
       console.warn("[monster-info] prefab 缺 MonsterInfoPanelView 或零件未绑，面板保持空置");
@@ -68,7 +70,7 @@ export default class MonsterInfoPanel extends Node {
     if (monster) {
       const hp = MonsterInfoPanel.hpDisplay(monster.hp, monster.maxHp);
       this.view.setMonster(monster.label, getText("label_level_value", { level: monster.level }), hp.text, hp.rate);
-      // 头像帧随怪物变（几何/描边在 prefab，运行时只换 spriteFrame）
+      // 头像按目标资源 key 换图（几何/描边在 prefab，运行时只传数据）
       this.view.setAvatar(monster.icon);
       return;
     }

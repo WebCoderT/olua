@@ -1,4 +1,5 @@
-import { instantiate, isValid, Size } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Size } from "cc";
 import { getText } from "../../../configs/texts";
 import { getItem } from "../../../configs/items";
 import { getGoodDisplayName } from "../../core/storage/shared";
@@ -14,7 +15,7 @@ import ToneButton from "../common/ToneButton";
 const RESULT_FRAME = {
   name: "lottery_result_dialog",
   title: getText("lottery_result_heading"),
-  size: new Size(640, 210),
+  size: Size.ZERO.clone().set(640, 210),
 };
 
 /**
@@ -62,7 +63,7 @@ export default class LotteryResultDialog extends BaseDialog {
   private build() {
     const prefab = LotteryResultFrame.getPrefab();
     if (!prefab) throw new Error("LotteryResultDialog.prefab 未注入（#1989）");
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const frame = node.getComponent(LotteryResultFrame);
     if (!frame || !frame.isComplete()) {
       throw new Error("LotteryResultDialog: prefab @property 引用不全（#1989）");
@@ -82,7 +83,7 @@ export default class LotteryResultDialog extends BaseDialog {
     clearChildren(grid);
     for (const prize of this.results) {
       const good = getItem(prize.goodId);
-      const cell = instantiate(cellPrefab);
+      const cell = mountPrefab(cellPrefab);
       cell.name = `lottery_result_cell_${prize.goodId}`;
       cell.getComponent(LotteryItemCell)!.apply(
         good?.icon ?? "",
