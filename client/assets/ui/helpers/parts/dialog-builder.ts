@@ -22,7 +22,6 @@ import { T, uiSize } from "../../../configs/hudLayout";
 import type { ToneKey } from "../../../configs/sizes";
 import ToneButton from "../../components/common/ToneButton";
 import { BagCellMeta } from "../../../configs/items";
-import { createRow } from "./ui-parts";
 import { HOVER_TIP } from "../../components/dialogs/HoverTipBody";
 import GoodDetailBody, { GoodDetailAttributeKey, GoodDetailAttributeValue, GoodDetailData } from "../../components/dialogs/GoodDetailBody";
 import { GOOD_DETAIL, applyBackgroundEffect, applyEquipmentBorderTo, formatAttributeValue, formatOriginTime } from "./item-parts";
@@ -49,7 +48,7 @@ export function applyHoverTipBodyStyle(node: Node) {
   /** 创建悬停详情标题行（左图标 + 加粗标题；无图标时标题独占整行） */
 export function createHoverTipTitle(text: string, icon?: string): Node {
     const layout = HOVER_TIP.title;
-    const header = createRow("hover_tip_header", 8, new Vec2(), new Size(HOVER_TIP.row.size.width, layout.iconSize.height));
+    const header = UiHelper.createFlexRow("hover_tip_header", 8, new Vec2(), new Size(HOVER_TIP.row.size.width, layout.iconSize.height));
     if (icon) header.addChild(UiHelper.createSprite("hover_tip_icon", icon, new Vec2(), layout.iconSize));
     const iconWidth = icon ? layout.iconSize.width + 8 : 0;
     const title = UiHelper.createLabel("hover_tip_title", text, Color.WHITE, layout.fontSize, new Vec2(), new Size(HOVER_TIP.row.size.width - iconWidth, layout.iconSize.height), Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER);

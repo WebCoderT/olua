@@ -5,6 +5,7 @@ import { getItem } from "../../../configs/items";
 import { BagCell } from "../../../types/good";
 import CursorManager from "../../core/CursorManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
+import UiHelper from "../../helpers/UiHelper";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import { clearChildren } from "../../utils/node/NodeTree";
 import { warehouseGridLayout } from "../../../configs/role";
@@ -41,7 +42,7 @@ export default class WarehouseGridView extends Node {
     super(warehouseGridLayout.name);
     this.handleCellAction = onCellAction;
     // 行容器为格子的 flex row；**高度传 0** = 按内容自适应（28 行撑开真实高度，滚动视图靠它出滚动量）
-    GameUiHelper.applyColumnStyle(
+    UiHelper.applyFlexColStyle(
       this,
       warehouseGridLayout.rowSpacing,
       new Vec2(0, 0),
