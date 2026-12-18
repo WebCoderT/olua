@@ -1,5 +1,4 @@
 import { Node, Size, instantiate, isValid } from "cc";
-import { T } from "../../../configs/tokens";
 import LeaderboardStore, { LEADERBOARD_BOARD } from "../../core/LeaderboardStore";
 import type { LeaderboardBoard } from "../../core/LeaderboardStore";
 import ZoneStore from "../../core/ZoneStore";
@@ -36,8 +35,8 @@ import BaseDialog from "./dialog-kit";
  *   摆位在 prefab，代码只写文案；滚动视口 Mask/ScrollView + 内容容器 Layout 全烘进 prefab，
  *   代码只往 `frame.listContent` 铺行）；
  * - 页签条：静态锚点烘进 `LeaderboardFrame.prefab`（三颗页签，编辑器可直接改）；
- * - 榜单行：`LeaderboardRow.prefab`（一行一份样式，运行时按 entries 实例化 N 份，
- *   外观规格由 configs 的 `layout.row` 走 `apply()` 覆写 —— configs 是唯一来源）。
+ * - 榜单行：`LeaderboardRow.prefab`（一行一份静态件，尺寸 / 列几何 / 字号 / 颜色全烘死，
+ *   运行时按 entries 实例化 N 份，`apply()` 只写 string 与 active 切换）。
  *
  * ## 谁是我
  * 用 `me` 返回的 `entry.roleId` 判断，而不是本地存档里的角色 id：
@@ -56,36 +55,6 @@ const layout = {
   },
   /** 榜单列表：滚动区（视口 + 内容容器）已烘进 LeaderboardFrame.prefab，这里只留空态文案的宽高 */
   list: { name: "leaderboard_list", size: new Size(556, 250) },
-  /** 一条名次：名次（左）+ 名字 + 关键数值（右）；稿 `.rrow` 46 高 */
-  row: {
-    size: new Size(552, 46),
-    fill: T.surface[1],
-    border: T.surface[3],
-    radius: T.radius.r2,
-    rankX: -252,
-    rankSize: new Size(44, 20),
-    rankFontSize: 14,
-    rankColor: T.text[3],
-    /** 前三名的名次数字用金色（一眼看出榜头） */
-    topRankColor: T.gold[4],
-    /** 金色名次的界线：名次 ≤ 这个数就用金色（第 4 名开始是普通灰） */
-    topRankThreshold: 3,
-    /**
-     * 名次列（−274~−230）之后接名字列：名字 bbox 从 −222 起（留 8px 间隙），宽 220 → x = −112；
-     * 再往右是数值列（14~254）。原来写 −186（bbox 左缘 −296，跑出行外 20px，被遮罩裁掉，见 #477）
-     */
-    nameX: -112,
-    nameSize: new Size(220, 20),
-    nameFontSize: 13,
-    nameColor: T.text[1],
-    metaX: 134,
-    metaSize: new Size(240, 18),
-    metaFontSize: 11,
-    metaColor: T.text[3],
-    /** 我自己那一行的底色与边框（滚到哪都认得出来） */
-    selfFill: T.surface[3],
-    selfBorder: T.gold[4],
-  },
   /** 文案 */
   texts: {
     /** 顶部小结：共 {total} 人上榜 · {updated} 更新 */
@@ -231,7 +200,7 @@ export default class LeaderboardDialog extends BaseDialog {
     entries.forEach((entry) => content.addChild(this.createRow(entry, !!self && entry.roleId === self.roleId)));
   }
 
-  /** 一行名次：instantiate LeaderboardRow.prefab + configs 覆写外观（外观规格唯一来源在 layout.row） */
+  /** 一行名次：instantiate LeaderboardRow.prefab 后只写行数据（外观全在 prefab，apply 不再覆写样式） */
   private createRow(entry: LeaderboardEntry, isMe: boolean) {
     const prefab = LeaderboardRow.getPrefab();
     if (!prefab) {
@@ -239,8 +208,7 @@ export default class LeaderboardDialog extends BaseDialog {
     }
     const node = instantiate(prefab);
     node.name = `leaderboard_row_${entry.roleId}`;
-    node.getComponent(LeaderboardRow)!.apply(layout.row, `${entry.rank}`, entry.name, this.metaText(entry), isMe);
-    // prefab 的 Label 是系统字体：注入默认字体（#1407 同款）
+    node.getComponent(LeaderboardRow)!.apply(`${entry.rank}`, entry.name, this.metaText(entry), isMe);
     return node;
   }
 
