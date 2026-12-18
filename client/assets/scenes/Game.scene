@@ -2761,6 +2761,10 @@
       "__uuid__": "b0b45ec1-b01d-4593-a28e-d51131c42d9d",
       "__expectedType__": "cc.Prefab"
     },
+    "questNpcMarkPrefab": {
+      "__uuid__": "7da748d8-a6ca-4d2c-9b99-95998c3b2dec",
+      "__expectedType__": "cc.Prefab"
+    },
     "monsterInfoPanelPrefab": {
       "__uuid__": "98ff8dbd-231f-43fc-9966-45d58eaf44da",
       "__expectedType__": "cc.Prefab"

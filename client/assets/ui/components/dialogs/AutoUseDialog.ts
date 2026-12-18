@@ -5,7 +5,6 @@ import { appendCheckGrid } from "../panel/CheckRow";
 import { items } from "../../../configs/items";
 import { isDrug, isEquipment, isLevelScroll, isMoneyItem, isRedPacket } from "../../../types/good";
 import { getText } from "../../../configs/texts";
-import { T } from "../../../configs/tokens";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 import AutoUseBody from "./AutoUseBody";
 import { hideStaticPreview } from "../../utils/node/NodeTree";
@@ -13,16 +12,14 @@ import { hideStaticPreview } from "../../utils/node/NodeTree";
 /**
  * 弹窗骨架与清单几何（原 configs/layout/dialogs/economy.ts 的 autoUseDialogLayout，#1871 内联）
  *
- * 静态件（说明行 / 清单滚动区 / 空态）已全部烘进 `AutoUseDialog.prefab`
- * （几何真相在 gen-simple-list-dialog-prefabs.cjs 的快照常量），运行时只剩：
- * openFrame 外壳三样 + 勾选网格几何（`appendCheckGrid` 生成，一行三列 #1304）。
+ * 静态件（说明行 / 清单滚动区 / 空态 / 勾选行骨架）已全部烘进 prefab：
+ * `AutoUseDialog.prefab` 的内容容器是三列 GRID Layout，`CheckRow.prefab` 烘死整行样式；
+ * 运行时只剩 openFrame 外壳三样 + `appendCheckGrid` 实例化并填数据（#2213）。
  */
 const AUTO_USE_FRAME = {
   name: "auto_use_dialog",
   title: getText("auto_use_title"),
   size: new Size(520, 420),
-  /** 勾选清单（内容宽 = width − padding×2）；name 同时是勾选行节点名前缀，与 prefab 的滚动区节点同名 */
-  list: { name: "auto_use_list", width: 478, padding: 3, columns: 3, columnGap: 6, rowHeight: 24, fontSize: T.fontSize.f12, color: T.text[1] },
 };
 
 /**
@@ -39,8 +36,8 @@ const AUTO_USE_FRAME = {
  * 剩下的等下一轮扫描 —— 与手动连点同一安全边界）。
  * 勾选偏好存本机、按角色分键（auto-bag-prefs），改动即落盘。
  *
- * #1593 批 3a 起内容层优先来自 `ui/prefabs/dialogs/AutoUseDialog.prefab`（`AutoUseBody`）：
- * 说明行 / 滚动区 / 空态在 prefab 里，本类只填勾选网格；prefab 未注入或引用不全时退回手拼。
+ * #1593 批 3a 起内容层来自 `ui/prefabs/dialogs/AutoUseDialog.prefab`（`AutoUseBody`）：
+ * 说明行 / 滚动区 / 空态 / 勾选行骨架都在 prefab 里，本类只填数据；缺 prefab 或缺件直接抛错。
  */
 export default class AutoUseDialog extends BaseDialog {
 
@@ -68,20 +65,13 @@ export default class AutoUseDialog extends BaseDialog {
     if (!view) throw new Error("[auto-use] AutoUseDialog.prefab not injected: Game.scene autoUseDialogPrefab unbound (#1857 fail fast)");
     const content = view.content;
     if (!content || !usable.length) return;
+    if (!view.checkRowPrefab) throw new Error("[auto-use] CheckRow.prefab 未注入（AutoUseBody.checkRowPrefab）");
     hideStaticPreview(content);
-    // 一行三列（#1304）：物品一多，单列要滚很久；勾选行本身仍是整行可点的 CheckRow
+    // 内容容器已在 prefab 里排成三列 GRID；这里只实例化行 + 填数据（#2213）
     appendCheckGrid(content, {
-      namePrefix: `${AUTO_USE_FRAME.list.name}_`,
-      rowPrefix: `${AUTO_USE_FRAME.list.name}_grid`,
+      namePrefix: "auto_use_list_",
+      prefab: view.checkRowPrefab,
       items: usable.map((good) => ({ key: good.id as string, text: good.label, checked: useIds.has(good.id as string) })),
-      spec: {
-        width: AUTO_USE_FRAME.list.width - AUTO_USE_FRAME.list.padding * 2,
-        columns: AUTO_USE_FRAME.list.columns,
-        columnGap: AUTO_USE_FRAME.list.columnGap,
-        rowHeight: AUTO_USE_FRAME.list.rowHeight,
-        fontSize: AUTO_USE_FRAME.list.fontSize,
-        color: AUTO_USE_FRAME.list.color,
-      },
       onToggle: (id, checked) => {
         const ids = AutoBagPrefs.getUseIds(role.id);
         if (checked) ids.add(id);
@@ -94,7 +84,7 @@ export default class AutoUseDialog extends BaseDialog {
   /**
    * prefab 路径：实例化本体、写说明行与空态
    *
-   * @returns 成功时返回 Body（内容容器从 `view.content` 取）；未注入 / 引用不全返回 null
+   * @returns 成功时返回 Body（内容容器从 `view.content` 取）；缺件由调用方 fail-fast
    */
   private mountPrefab(dialog: Node, empty: boolean): AutoUseBody | null {
     const prefab = AutoUseBody.getPrefab();
