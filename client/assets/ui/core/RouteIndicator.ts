@@ -82,7 +82,7 @@ export default class RouteIndicator {
 
   /**
    * 从 prefab 起绘制层：节点名 `route_line` 与图层对齐（换图时找得到、地图节点图层对齐后才可见），
-   * Graphics 由 prefab 序列化，缺了才补一个；prefab 未注入直接 fail-fast（不再走旧节点工厂）
+   * Graphics 由 prefab 序列化；prefab 未注入或缺 Graphics 组件都直接 fail-fast，不再补建组件
    */
   private static mountPrefab(map: Node): Graphics {
     if (!this.prefab) throw new Error("[route-indicator] RouteLine.prefab 未注入（Game.scene routeLinePrefab 未绑定），缺件 fail-fast");
@@ -91,7 +91,9 @@ export default class RouteIndicator {
     map.addChild(node);
     // 地图节点挂在 MAP 层，动态新增的子节点要对齐图层才可见
     LayerManager.setNodeToLayer(node, map.layer);
-    return node.getComponent(Graphics) ?? node.addComponent(Graphics);
+    const graphics = node.getComponent(Graphics);
+    if (!graphics) throw new Error("[route-indicator] RouteLine.prefab 缺 Graphics 组件（缺件 fail-fast，不在运行时补挂）");
+    return graphics;
   }
 
   /** 清空路线（没有路线可画时调用；绘制层已失效则只置空标记，等下次重建） */
