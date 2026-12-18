@@ -1,4 +1,4 @@
-import { _decorator, Component, EditBox, instantiate, Label, Node, Prefab, Vec2 } from "cc";
+import { _decorator, Component, EditBox, instantiate, Label, Node, Prefab } from "cc";
 import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
@@ -34,8 +34,6 @@ export const reportDialogPrefab = {
 };
 
 /** 补充说明输入框（#1863 内联，原 reportDialogLayout.reason：单行，200 字上限在服务端 DTO 里） */
-const REASON_NAME = "report_reason";
-const REASON_SIZE = new Vec2(400, 30);
 
 /** 举报弹窗要回调给门面的两件事（门面负责发请求与销毁自己） */
 export interface ReportHooks {
@@ -166,9 +164,12 @@ export default class ReportDialogBody extends Component {
     if (this.title) this.title.string = reportTexts.title.split("{name}").join(targetName);
     if (this.hint) this.hint.string = reportTexts.hint;
     if (this.reasonSlot) {
-      const reason = UiHelper.createInputBox(REASON_NAME, reportTexts.reasonPlaceholder, new Vec2(), REASON_SIZE);
-      this.reasonSlot.addChild(reason);
+      // #2295：输入框改为 prefab 静态件，运行时只取 EditBox 并写动态占位文案。
+      const reason = this.reasonSlot.getChildByName("report_reason");
+      if (!reason) throw new Error("[report-dialog] prefab missing report_reason (fail fast)");
+      UiHelper.keepLabelVisibleWhileEditing(reason, reason.getComponent(EditBox)!);
       this.reasonBox = reason.getComponent(EditBox);
+      if (this.reasonBox) this.reasonBox.placeholderLabel.string = reportTexts.reasonPlaceholder;
     }
     // 类别页签（#1681）：一条 静态页签条，文案 / 选中 / 回调一次交全
     // 页签名与顺序烘在 ReportDialog.prefab 的 TabStrip.keys；reportCategories 只作业务映射

@@ -10,16 +10,16 @@
  * 不再 createNode / createLabel / createSprite / addComponent / setContentSize / 注入字号配色。
  */
 
-import { Color, isValid, Label, Node, Size, tween, Tween, UIOpacity, Vec3 } from "cc";
+import { isValid, Label, Node, UIOpacity } from "cc";
 import { getText, TextParams } from "../../../configs/texts";
 import { StatusBadge } from "../../../types/status";
 import { markClickThrough } from "../../utils/input/UiHit";
 import LayerManager from "../../core/LayerManager";
-import { T } from "../../../configs/hudLayout";
 import { uiTheme } from "../../../configs/theme";
 import FloatingTextView from "../../components/common/FloatingTextView";
 import SkillEffectView from "../../components/common/SkillEffectView";
 import StatusIconView from "../../components/common/StatusIconView";
+import { floatUpFade as opsFloatUpFade, restartTipVisual, placeNode } from "../../components/common/TipFxViewOps";
 
 /**
  * 浮动提示样式（#1861 内联，原 configs/layout/hud.tipsLayout）：
@@ -27,23 +27,16 @@ import StatusIconView from "../../components/common/StatusIconView";
  * 自动战斗提示点光参数给 Login / RoleSelector / AutoBattleTipView 复用 —— 飘字的动效账只有一份。
  */
 export const TIPS = {
-  size: new Size(480, 24),
-  fontSize: T.fontSize.f16,
-  outline: { width: 2, color: T.surface[0] },
-  positionY: 396,
-  risePositionY: 430,
   messageMoveDuration: 0.5,
   errorMoveDuration: 0.3,
   messageFadeDuration: 3,
   errorFadeDuration: 1.5,
-  messageColor: Color.GREEN,
-  errorColor: Color.RED,
-  autoTipSize: new Size(140, 30),
-  autoTipRadius: 15,
-  autoTipFontSize: 14,
-  autoTipDotGlowSize: new Size(22, 22),
   autoTipDotGlowAlpha: 110,
 };
+
+/** 飘字落点 / 上浮目标（数据常量，供 View 层数据接口使用） */
+const TIP_START_Y = 396;
+const TIP_RISE_Y = 430;
 
 /**
  * 飘字上浮 + 淡出 + 淡出完自毁（#1115 批次 4）：五处飘字共用这一段。
@@ -51,17 +44,8 @@ export const TIPS = {
  * @param riseY 上浮的目标 y（局部坐标；调用方按「当前 y + riseDistance」或固定落点算好传入）
  */
 function floatUpFade(node: Node, opacity: UIOpacity, riseDuration: number, riseY: number, fadeDuration: number) {
-  tween(node)
-    .to(riseDuration, { position: new Vec3(node.position.x, riseY, 0) })
-    .start();
-  tween(opacity)
-    .to(fadeDuration, { opacity: 0 })
-    .call(() => {
-      node.destroy();
-    })
-    .start();
+  opsFloatUpFade(node, opacity, riseDuration, riseY, fadeDuration);
 }
-
 /** 伤害飘字的错峰轮转序号（全局累计，见 showDamageText 与 uiTheme.floatingText.damage.offsetXs） */
 let damageTextSeq = 0;
 
@@ -96,7 +80,7 @@ interface TipGroup {
 interface ActiveTip {
   view: FloatingTextView;
   groups: TipGroup[];
-  color: Color;
+  tone: "message" | "error";
   startedAt: number;
 }
 
@@ -150,22 +134,10 @@ function renderActiveTip(groups: TipGroup[]): string {
 function restartActiveTip(tip: ActiveTip) {
   const node = tip.view.node;
   const opacity = tip.view.getOpacity();
-  Tween.stopAllByTarget(node);
-  Tween.stopAllByTarget(opacity);
-  node.setPosition(0, TIPS.positionY, 0);
-  opacity.opacity = 255;
-  tween(node)
-    .to(TIPS.messageMoveDuration, { position: new Vec3(0, TIPS.risePositionY, 0) })
-    .start();
-  tween(opacity)
-    .to(TIPS.messageFadeDuration, { opacity: 0 })
-    .call(() => {
-      if (activeTip === tip) activeTip = null;
-      if (isValid(node)) node.destroy();
-    })
-    .start();
+  restartTipVisual(node, opacity, TIP_START_Y, TIP_RISE_Y, TIPS.messageMoveDuration, TIPS.messageFadeDuration, () => {
+    if (activeTip === tip) activeTip = null;
+  });
 }
-
 /** 普通提示入口：同窗口内的提示合并到同一条；拾取成功不提示 */
 function pushNormalTip(name: string, text: string, params?: TextParams) {
   // 防御性拦截：调用方已删 pickup_tip，这里再兜一层，免得以后有人把拾取飘字加回来
@@ -174,7 +146,7 @@ function pushNormalTip(name: string, text: string, params?: TextParams) {
   if (
     activeTip &&
     isValid(activeTip.view.node) &&
-    activeTip.color === TIPS.messageColor &&
+    activeTip.tone === "message" &&
     now - activeTip.startedAt <= TIP_MERGE_WINDOW_MS
   ) {
     mergeTipIntoActive(activeTip.groups, name, text, params);
@@ -184,13 +156,13 @@ function pushNormalTip(name: string, text: string, params?: TextParams) {
     return;
   }
   const view = FloatingTextView.spawn("tip_message", text);
-  view.node.setPosition(0, TIPS.positionY, 0);
+  placeNode(view.node, 0, TIP_START_Y);
   markClickThrough(view.node);
   mountFloatingTip(view.node);
   activeTip = {
     view,
     groups: [{ key: tipGroupKey(name, text), name, text, params: params ? { ...params } : undefined, repeat: 1 }],
-    color: TIPS.messageColor,
+    tone: "message" as const,
     startedAt: now,
   };
   restartActiveTip(activeTip);
@@ -202,12 +174,12 @@ function pushNormalTip(name: string, text: string, params?: TextParams) {
  * @param params 模板参数（文案里写 {key}，这里给值）
  */
 export function createErrorTip(name: string, params?: TextParams) {
-  createFloatingTip(name, getText(name, params), TIPS.errorColor, TIPS.errorMoveDuration, TIPS.errorFadeDuration);
+  createFloatingTip(name, getText(name, params), "error", TIPS.errorMoveDuration, TIPS.errorFadeDuration);
 }
 
 /** 错误提示（文案直接给定：服务端返回的提示语属于「数据」，不是界面固定文案） */
 export function createErrorTipText(text: string) {
-  createFloatingTip("error_tip", text, TIPS.errorColor, TIPS.errorMoveDuration, TIPS.errorFadeDuration);
+  createFloatingTip("error_tip", text, "error", TIPS.errorMoveDuration, TIPS.errorFadeDuration);
 }
 
 /**
@@ -236,17 +208,17 @@ export function createTipText(text: string, _category?: unknown) {
 export function createFloatingTip(
     name: string,
     text: string,
-    color: Color,
+    tone: "message" | "error",
     moveDuration: number,
     fadeDuration: number,
   ) {
-    const view = FloatingTextView.spawn(color === TIPS.errorColor ? "tip_error" : "tip_message", text);
+    const view = FloatingTextView.spawn(tone === "error" ? "tip_error" : "tip_message", text);
     // 落点：屏幕正上方（目标面板正下方，间隙账见本文件 TIPS 注释，#1370）
-    view.node.setPosition(0, TIPS.positionY, 0);
+    placeNode(view.node, 0, TIP_START_Y);
     // 描边烘在 prefab 的两个 tip 槽里（见 TIPS.outline / #457）：运行时不再加描边组件
     // 飘字是临时装饰（屏幕上方上浮 1~3 秒，拾取/提示时高频出现），标为点击穿透：不遮挡世界点击
     markClickThrough(view.node);
-    floatUpFade(view.node, view.getOpacity(), moveDuration, TIPS.risePositionY, fadeDuration);
+    floatUpFade(view.node, view.getOpacity(), moveDuration, TIP_RISE_Y, fadeDuration);
     mountFloatingTip(view.node);
   }
 
@@ -318,7 +290,7 @@ export function showCombatDelta(anchor: Node, delta: number) {
     const up = delta > 0;
     const text = `${up ? "+" : "-"}${Math.abs(delta)}`;
     const view = FloatingTextView.spawn(up ? "combat_up" : "combat_down", text);
-    view.node.setPosition(style.spawnOffsetX, style.spawnOffsetY, 0);
+    placeNode(view.node, style.spawnOffsetX, style.spawnOffsetY);
     anchor.addChild(view.node);
     floatUpFade(view.node, view.getOpacity(), style.riseDuration, view.node.position.y + style.riseDistance, style.fadeDuration);
   }

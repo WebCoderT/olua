@@ -9,7 +9,7 @@
  * 本文件只留数据驱动逻辑；缺 prefab 节点一律 fail-fast，不再手拼兜底。
  */
 
-import { isValid, Layout, Node, Size, type Color } from "cc";
+import { isValid, Layout, Node } from "cc";
 import AnimationHelper from ".././AnimationHelper";
 import { getTitleLevel } from "../../../configs/game-config";
 import type { SoulLevelConfig } from "../../../types/soul";
@@ -45,8 +45,8 @@ export function formatSoulAttributeDiff(current: number | [number, number], next
     });
   }
 
-  /** 名牌外显槽位契约：siblingIndex / 占位尺寸只作记录，摆位与尺寸唯一来源仍是 BasicRole.prefab */
-  export const TITLE_SHOW = { siblingIndex: 0, size: new Size(260, 140) };
+  // #2295：名牌外显槽位的 siblingIndex / 占位尺寸历史常量 TITLE_SHOW 已删除 ——
+  // 摆位与尺寸唯一来源是 BasicRole.prefab 的 title_show 节点，代码不持有第二份样式数据。
 
   /**
    * 挂载/更新称号名牌（#2178 复用节点、只更新数据；#2275 缺件 fail-fast）
@@ -109,39 +109,8 @@ export function activateGrowthButtonState(states: Record<string, Node | null>, a
   /** 总览卡片右缘徽标形态：佩戴 pill / 生效 pill / 已获得圆点 / 无（未获得与空卡） */
 export type WardrobeBadge = "wear" | "effective" | "dot" | null;
 
-  /**
-   * 总览左列表卡片样式契约（configs growth.ts 的 wardrobeCardList 同形状，两窗共用一份）
-   *
-   * #2275 起样式唯一来源是 WardrobeCard.prefab，本接口只作历史数据形状记录，
-   * 运行时不再按它建节点 / 绘制；新增字段请先改 prefab。
-   */
-export interface WardrobeCardSpec {
-    cardSize: Size;
-    radius: number;
-    stepSize: number;
-    stepFontSize: number;
-    cardFontSize: number;
-    pillFontSize: number;
-    pillSize: Size;
-    dotSize: number;
-    fill: Color;
-    fillSelected: Color;
-    borderColor: Color;
-    borderSelected: Color;
-    selectedColor: Color;
-    lockedColor: Color;
-    noneColor: Color;
-    stepRing: Color;
-    stepFill: Color;
-    stepText: Color;
-    stepFillSelected: Color;
-    stepTextSelected: Color;
-    wearPillFill: Color;
-    wearPillText: Color;
-    effPillBorder: Color;
-    effPillText: Color;
-    dotColor: Color;
-  }
+  // #2295：总览卡片的尺寸 / 字号 / 配色历史契约 WardrobeCardSpec 已删除（无调用方）——
+  // 样式唯一来源是 WardrobeCard.prefab，新增字段请先改 prefab，本文件不再持有样式数据。
 
   /** 差值方向：升（jade）/ 降（朱红）/ 持平（text-4）—— 总览属性对比按方向三色（稿 .diff.up/.down/.flat） */
 export type WardrobeDiffTone = "up" | "down" | "flat";

@@ -8,7 +8,7 @@
  * 本文件只保留不依赖节点生命周期的数据：布局常量、格式化、包围盒计算、静态格收集 —— 它们不是静态几何，按 #2213 P1 第二批要求原样保留。
  */
 
-import { Color, isValid, Node, Size, Sprite, Vec2 } from "cc";
+import { Color, isValid, Node, Sprite } from "cc";
 import { getText } from "../../../configs/texts";
 import { EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame } from "../../../configs/animation";
 import { bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
@@ -18,47 +18,33 @@ import { GOOD_COOLDOWN_NODE_NAME } from "../../core/storage/item-cooldown";
 import { T } from "../../../configs/hudLayout";
 
 /**
- * 掉落物样式（#1861 内联，原 configs/layout/hud.dropItemLayout）：
- * 掉落物是挂在世界掉落点上的动态节点，视图骨架烘在 `ui/prefabs/lib/DropItem.prefab`。
- * 导出给 DropManager / 生成器复用 iconSize。
+ * 掉落物的数据常量（#1861 内联；#2295 零豁免清理）
+ *
+ * 视图骨架与所有几何 / 字号 / 配色都烘在 `ui/prefabs/lib/DropItem.prefab`，
+ * 这里只留调用方真正读取的数据：颜色 token（由 View 从 prefab 读实际色值）与图标偏移。
+ * 旧版 iconSize / name / owner 等样式字段已删除（无调用方）。
  */
 export const DROP_ITEM = {
-  iconSize: new Size(40, 40),
-  nodeExtraHeight: 14,
   iconOffsetY: 7,
-  name: { offsetY: 3, fontSize: T.fontSize.f10, lineHeight: 12, spacing: 2 },
   nameColor: Color.WHITE,
   countColor: Color.WHITE,
-  owner: { avatarSize: new Size(32, 32), avatarGap: 2, prefixColor: T.text[2] },
 };
 
 /**
- * 物品详情弹窗样式（原 configs/layout/dialogs/economy.ts 的 goodDetailLayout，#1867 内联）
+ * 物品详情弹窗的数据常量（原 configs/layout/dialogs/economy.ts 的 goodDetailLayout）
  *
  * 悬停背包格 / 商城卡 / NPC 商店卡时的详情弹窗（dialog-builder 的悬停复用窗口）。
- * 这里只留数据口径：节点几何 / 字号 / 配色已烘进 `ui/prefabs/dialogs/GoodDetailDialog.prefab`。
+ * 节点几何 / 字号 / 配色已烘进 `ui/prefabs/dialogs/GoodDetailDialog.prefab`（#2295 零豁免），
+ * 这里只留业务调用方真正读取的数据：对比方向的色 token 与摆位参数。
  */
 export const GOOD_DETAIL = {
   name: "good_detail",
-  size: new Size(240, 200),
-  padding: 10,
-  rowSpacing: 8,
-  headerSpacing: 10,
-  info: { fontSize: T.fontSize.f12, size: new Size(220, 18), color: T.text[3] },
-  recycle: { fontSize: T.fontSize.f12, size: new Size(220, 18), color: T.amber },
-  bound: { fontSize: T.fontSize.f12, size: new Size(220, 18), color: T.gold[4] },
-  origin: { fontSize: T.fontSize.f11, lineHeight: 15, size: new Size(220, 15), color: T.text[4] },
-  description: { fontSize: T.fontSize.f12, size: new Size(220, 50), lineHeight: 16 },
+  size: { width: 240, height: 200 },
   compare: {
-    titleColor: T.gold[4],
     gainColor: T.jade,
     lossColor: T.ember[4],
     sameColor: T.text[3],
-    hintColor: T.text[4],
-    hintFontSize: 11,
   },
-  title: { fontSize: T.fontSize.f14, size: new Size(170, 40), lineHeight: 20 },
-  tag: { rowSize: new Size(220, 18), color: T.gold[4], fontSize: T.fontSize.f11, spacing: 6 },
   placement: { gap: 8, screenMargin: 8 },
 };
 
@@ -78,7 +64,7 @@ export const BAG_SLOT_CONTENT = {
  */
 export type ClothInShowSource = {
   in?: string;
-  inPosition?: Vec2;
+  inPosition?: { x: number; y: number };
   inScaleX?: number;
   inScaleY?: number;
   inRotate?: number;

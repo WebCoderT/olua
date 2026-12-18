@@ -6,22 +6,15 @@
  * 文案、常量与类型 —— 它们不是静态几何，按 #2213 P1 第二批要求原样保留。
  */
 
-import { Animation, isValid, Node, Size, Vec2 } from "cc";
+import { Animation, isValid, Node } from "cc";
 import AnimationHelper from ".././AnimationHelper";
 import { getText } from "../../../configs/texts";
 import { BottomNavItem } from "../../../configs/bottomNav";
 import { SpeedRate } from "../../../types/animation";
 import { getRankLevel } from "../../../configs/game-config";
-import { T } from "../../../configs/hudLayout";
-import { roleBody } from "../../../configs/role";
 
-/** 角色名称样式（历史数据常量；静态标签已烘进 BasicRole.prefab） */
-export const ROLE_NAME_STYLE = {
-  position: new Vec2(0, roleBody.size.height / 2),
-  size: new Size(100, 12),
-  fontSize: T.fontSize.f10,
-  color: T.text[1],
-};
+// #2295：角色名称的位置 / 尺寸 / 字号 / 配色历史常量 ROLE_NAME_STYLE 已删除 ——
+// 静态标签连同这些几何烘进 BasicRole.prefab，本文件不再持有任何样式数据。
 
 /** 底部功能按钮（数据见 configs/bottomNav.bottomNavItems，这里补上点击回调——回调是代码不是配置） */
 export interface BottomNavButtonConfig extends BottomNavItem {
