@@ -49,8 +49,9 @@ try {
   check(!/imageOpacity|\.opacity\s*=/.test(hud), "不在代码里写底图 opacity 等静态外观");
 
   // 3. 保留的动态逻辑（数据驱动，不是静态外观）
-  check(/getMapWorldRect\(map\)/.test(hud) && /GameUiHelper\.applyMapBase\(/.test(hud) && /-\(rolePosition\.x - centerX\) \* scale/.test(hud), "底图按世界矩形走数据接口刷新尺寸/缩放/位置");
-  check(/GameUiHelper\.drawRouteLine\(/.test(hud) && /GameUiHelper\.drawSmallMapDots\(/.test(hud) && /GameUiHelper\.clearRouteLayer\(/.test(hud), "路线 / 点位走数据绘制接口");
+  // #2294：底图接口已收进 map/MapDrawOps 数据桥，路线 / 点位仍由 GameUiHelper 转发
+  check(/getMapWorldRect\(map\)/.test(hud) && /(?:GameUiHelper\.)?applyMapBase\(/.test(hud) && /-\(rolePosition\.x - centerX\) \* scale/.test(hud), "底图按世界矩形走数据接口刷新尺寸/缩放/位置");
+  check(/(?:GameUiHelper\.)?drawRouteLine\(/.test(hud) && /(?:GameUiHelper\.)?drawSmallMapDots\(/.test(hud) && /(?:GameUiHelper\.)?clearRouteLayer\(/.test(hud), "路线 / 点位走数据绘制接口");
   check(/smallMapConfig\.refreshInterval/.test(hud) && /mapPreviewDialog\.open\(\)/.test(hud), "文本节流刷新 / 点击开弹窗保留");
 
   // 4. 契约路径表

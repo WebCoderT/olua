@@ -2,8 +2,7 @@ import { isValid, Label, Node, tween, UITransform, Vec3 } from "cc";
 import { _decorator, Component } from "cc";
 import { marqueeTextWidth, planAnnouncementMarquee } from "../../../configs/announcement";
 import { announcementMarqueePrefab } from "../../../configs/hud";
-import { labelFontSize } from "../../helpers/parts/ui-parts";
-
+import { textFontSize } from "../../helpers/parts/view-bindings";
 const { ccclass } = _decorator;
 
 /**
@@ -67,7 +66,7 @@ export default class AnnouncementMarquee extends Component {
     if (!label || !viewport || !this.textNode) return;
     const viewWidth = viewport.contentSize.width;
     // 文字宽度按字数现算（服务端拼好的单行中文串）；Label 的不换行设置烘在 prefab，无需改尺寸
-    const textWidth = marqueeTextWidth(text, labelFontSize(label));
+    const textWidth = marqueeTextWidth(text, textFontSize(label));
     const plan = planAnnouncementMarquee(viewWidth, textWidth);
     if (!plan) return;
 

@@ -8,6 +8,7 @@ import { getFashion, getFashionOut } from "../../../configs/game-config";
 import { getRoleDefaultCloth } from "../../../configs/role";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
+import { placeAt, scaleTo } from "../../helpers/parts/view-bindings";
 
 /**
  * 装配一套角色外观所需的最小数据（#383）
@@ -225,8 +226,8 @@ export default class RoleAppearance {
     const scale = transform?.outScale ?? 1;
     const positions = transform?.outPositions;
     const offset = positions?.[getDirectionIndex(this.direction)] ?? positions?.[0] ?? Vec2.ZERO;
-    node.setScale(scale, scale, 1);
-    node.setPosition(offset.x, offset.y, 0);
+    scaleTo(node, scale, scale, 1);
+    placeAt(node, offset.x, offset.y, 0);
   }
 
   /**

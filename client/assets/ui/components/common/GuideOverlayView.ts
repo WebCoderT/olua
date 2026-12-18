@@ -1,4 +1,5 @@
-import { _decorator, Color, Component, Graphics, instantiate, Node, Prefab, UITransform } from "cc";
+import { _decorator, Color, Component, Graphics, Node, Prefab, UITransform } from "cc";
+import { mountPrefabChildren, paintGuideMask, placeAt } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -52,9 +53,7 @@ export default class GuideOverlayView extends Component {
    * 宿主是 `GuideOverlay` 自己（Node 子类，addToUILayer 契约不变），prefab 根只做搬运。
    */
   static mount(prefab: Prefab, host: Node): void {
-    const body = instantiate(prefab);
-    for (const child of body.children.slice()) child.setParent(host);
-    body.destroy();
+    mountPrefabChildren(prefab, host);
   }
 
   private get maskG(): Graphics | null {
@@ -68,46 +67,21 @@ export default class GuideOverlayView extends Component {
   /** 数据接口：洞位（null = 目标还没创建出来）+ 屏幕尺寸 → 画遮罩/描边、摆气泡 */
   public applyHole(hole: GuideHoleRect | null, screenWidth: number, screenHeight: number): void {
     this.paintMask(screenWidth, screenHeight, hole);
-    this.paintFrame(hole);
     this.placeBubble(screenWidth, screenHeight, hole);
   }
 
-  /** 四块矩形拼遮罩；没有洞时整屏一块 */
+  /** 四块矩形拼遮罩 + 高亮描边：样式取自 prefab @property，洞位与屏幕尺寸是动态数据 */
   private paintMask(screenWidth: number, screenHeight: number, hole: GuideHoleRect | null): void {
-    const g = this.maskG;
-    if (!g) return;
-    g.clear();
-    const left = -screenWidth / 2;
-    const bottom = -screenHeight / 2;
-    const right = left + screenWidth;
-    const top = bottom + screenHeight;
-    g.fillColor = this.maskColor;
-    if (!hole) {
-      g.rect(left, bottom, screenWidth, screenHeight);
-      g.fill();
-      return;
-    }
-    const holeLeft = hole.x - hole.width / 2;
-    const holeRight = hole.x + hole.width / 2;
-    const holeBottom = hole.y - hole.height / 2;
-    const holeTop = hole.y + hole.height / 2;
-    g.rect(left, holeTop, screenWidth, top - holeTop);
-    g.rect(left, bottom, screenWidth, holeBottom - bottom);
-    g.rect(left, holeBottom, holeLeft - left, hole.height);
-    g.rect(holeRight, holeBottom, right - holeRight, hole.height);
-    g.fill();
-  }
-
-  /** 高亮框描边（没有洞就不画） */
-  private paintFrame(hole: GuideHoleRect | null): void {
-    const g = this.frameG;
-    if (!g) return;
-    g.clear();
-    if (!hole) return;
-    g.lineWidth = this.frameWidth;
-    g.strokeColor = this.frameColor;
-    g.rect(hole.x - hole.width / 2, hole.y - hole.height / 2, hole.width, hole.height);
-    g.stroke();
+    paintGuideMask(
+      this.maskG,
+      this.frameG,
+      screenWidth,
+      screenHeight,
+      hole,
+      this.maskColor,
+      this.frameColor,
+      this.frameWidth,
+    );
   }
 
   /** 气泡贴边夹取：洞在上半屏放下面，反之放上面；四向夹保证不出屏 */
@@ -120,7 +94,7 @@ export default class GuideOverlayView extends Component {
     const limitY = screenHeight / 2 - this.screenMargin - height / 2;
     const limitX = screenWidth / 2 - this.screenMargin - width / 2;
     if (!hole) {
-      bubble.setPosition(0, -limitY, 0);
+      placeAt(bubble, 0, -limitY, 0);
       return;
     }
     const above = hole.y + hole.height / 2 + this.bubbleGap + height / 2;
@@ -128,6 +102,6 @@ export default class GuideOverlayView extends Component {
     const preferred = hole.y > 0 ? below : above;
     const y = Math.max(-limitY, Math.min(limitY, preferred));
     const x = Math.max(-limitX, Math.min(limitX, hole.x));
-    bubble.setPosition(x, y, 0);
+    placeAt(bubble, x, y, 0);
   }
 }
