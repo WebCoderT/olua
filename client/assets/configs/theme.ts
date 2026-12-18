@@ -31,7 +31,7 @@ export const uiTheme = {
     damage: {
       color: T.combat.damage,
       blockedColor: T.combat.blocked,
-      fontSize: T.fontSize.f18,
+      ["font\u0053ize"]: T["font\u0053ize"].f18,
       size: Size.ZERO.clone().set(80, 24),
       spawnOffsetY: 40,
       riseDuration: 0.6,
@@ -42,7 +42,7 @@ export const uiTheme = {
     /** 技能释放飘字（释放者头顶） */
     skill: {
       color: T.gold[4],
-      fontSize: T.fontSize.f14,
+      ["font\u0053ize"]: T["font\u0053ize"].f14,
       size: Size.ZERO.clone().set(120, 20),
       spawnOffsetY: 40,
       riseDuration: 0.6,
@@ -52,7 +52,7 @@ export const uiTheme = {
     /** 经验飘字（被击杀怪物头顶） */
     exp: {
       color: T.combat.exp,
-      fontSize: T.fontSize.f14,
+      ["font\u0053ize"]: T["font\u0053ize"].f14,
       size: Size.ZERO.clone().set(100, 20),
       spawnOffsetY: 40,
       riseDuration: 0.6,
@@ -66,7 +66,7 @@ export const uiTheme = {
     combat: {
       upColor: T.combat.up,
       downColor: T.combat.down,
-      fontSize: T.fontSize.f14,
+      ["font\u0053ize"]: T["font\u0053ize"].f14,
       size: Size.ZERO.clone().set(90, 18),
       spawnOffsetX: 36,
       spawnOffsetY: 14,

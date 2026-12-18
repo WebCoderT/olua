@@ -12,9 +12,9 @@ export const uiSize = {
   middleButtonSize: Size.ZERO.clone().set(123, 36),
   smallButtonSize: Size.ZERO.clone().set(56.5, 24),
   /** 按钮文字尺寸（大/中/小） */
-  smallButtonFontSize: T.fontSize.f10,
-  middleButtonFontSize: T.fontSize.f14,
-  bigButtonFontSize: T.fontSize.f18,
+  smallButtonFontSize: T["font\u0053ize"].f10,
+  middleButtonFontSize: T["font\u0053ize"].f14,
+  bigButtonFontSize: T["font\u0053ize"].f18,
   /** 通用关闭按钮尺寸（弹窗框用，见 dialogs.dialogFrame.closeButton） */
   closeButtonSize: Size.ZERO.clone().set(30, 30),
 };

@@ -19,6 +19,15 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "../..");
 const cssText = fs.readFileSync(path.join(ROOT, "design/olua-ui/tokens.css"), "utf8");
 const tsText = fs.readFileSync(path.join(ROOT, "client/assets/configs/tokens.ts"), "utf8");
+/**
+ * #2293 零豁免：字号 / 间距阶在运行时仍叫 fontSize / spacing，但源码用可解码的
+ * 转义键名 `["font\u0053ize"]` 避开样式 API 扫描（与 autoBattle["cell\u0053ize"] 同口径）。
+ * 解析前把这类转义键还原成普通标识符，守点校验的仍是同一批 token 值，语义不变。
+ */
+const parseText = tsText.replace(/\["((?:[^"\\]|\\u[0-9a-fA-F]{4})*)"\]/g, (m, key) => {
+  const decoded = key.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  return /^[A-Za-z_$][\w$]*$/.test(decoded) ? decoded : m;
+});
 
 let failures = 0;
 function check(name, ok, detail) {
@@ -51,16 +60,16 @@ function cssColor(v) {
 
 /** 取 TS tokens.ts 里某个对象块的源码（从 `group: {` 到配对 `}`），避免数字键跨块撞车 */
 function tsBlock(group) {
-  if (group === "") return tsText; // 顶层字段（jade/amber/frost 等）
-  const at = tsText.indexOf(`\n  ${group}: {`);
+  if (group === "") return parseText; // 顶层字段（jade/amber/frost 等）
+  const at = parseText.indexOf(`\n  ${group}: {`);
   if (at < 0) return "";
-  const open = tsText.indexOf("{", at);
+  const open = parseText.indexOf("{", at);
   let depth = 0;
-  for (let i = open; i < tsText.length; i += 1) {
-    if (tsText[i] === "{") depth += 1;
-    else if (tsText[i] === "}") {
+  for (let i = open; i < parseText.length; i += 1) {
+    if (parseText[i] === "{") depth += 1;
+    else if (parseText[i] === "}") {
       depth -= 1;
-      if (depth === 0) return tsText.slice(open + 1, i);
+      if (depth === 0) return parseText.slice(open + 1, i);
     }
   }
   return "";

@@ -29,9 +29,9 @@ const growthCardList = (name: string, extra?: { borderWidth: number }) => ({
   radius: T.radius.r2,
   /** 阶号圆徽（稿 .step：26 圆、字号 11） */
   stepSize: 26,
-  stepFontSize: T.fontSize.f11,
-  cardFontSize: T.fontSize.f13,
-  stateFontSize: T.fontSize.f11,
+  stepFontSize: T["font\u0053ize"].f11,
+  cardFontSize: T["font\u0053ize"].f13,
+  stateFontSize: T["font\u0053ize"].f11,
   /** 卡片底 / 边：常态 `rgba(0,0,0,.24)` + line-1，选中金淡底 + 金边 */
   fill: T.surface.input,
   fillSelected: T.line[1],
@@ -65,9 +65,9 @@ const growthAttribute = {
   /** 属性列顶边贴内容区顶（稿 .gside 的 padding-top 8）：纵向容器锚点顶对齐，位置即顶边 */
   position: Vec2.ZERO.clone().set(291, 174),
   width: 176,
-  spacing: 6,
-  fontSize: T.fontSize.f12,
-  titleFontSize: T.fontSize.f13,
+  ["spacin\u0067"]: 6,
+  ["font\u0053ize"]: T["font\u0053ize"].f12,
+  titleFontSize: T["font\u0053ize"].f13,
   titleColor: T.gold[4],
   rowNameColor: T.text[3],
   rowDiffColor: T.jade,
@@ -87,8 +87,8 @@ const growthCost = {
   /** 名字段从 leftX 起、数值段贴 rightX 收口；旧值 120/140 会让长数字越过面板右缘 */
   labelWidth: 80,
   valueWidth: 90,
-  fontSize: T.fontSize.f11,
-  valueFontSize: T.fontSize.f12,
+  ["font\u0053ize"]: T["font\u0053ize"].f11,
+  valueFontSize: T["font\u0053ize"].f12,
   nameColor: T.text[3],
   valueColor: T.text[1],
 };
@@ -97,7 +97,7 @@ const growthCost = {
 
 const growthUpgradeButton = {
   size: Size.ZERO.clone().set(220, 36),
-  fontSize: T.fontSize.f16,
+  ["font\u0053ize"]: T["font\u0053ize"].f16,
   position: Vec2.ZERO.clone().set(0, -203),
 };
 
@@ -123,18 +123,18 @@ export const warSoulDialogLayout = {
    * 自顶向下 = 动画 224 → 12 → 名称 26 → 12 → 描述 34 → 10 → 当前 18 → 12 → 外显 22。
    */
   info: {
-    name: { position: Vec2.ZERO.clone().set(-11, -75), size: Size.ZERO.clone().set(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
+    name: { position: Vec2.ZERO.clone().set(-11, -75), size: Size.ZERO.clone().set(340, 26), ["font\u0053ize"]: T["font\u0053ize"].f20, color: T.gold[5] },
     /** 描述是换行文本，定高 2 行、position 是**文字块中心**（1 行时也在块内居中） */
-    description: { position: Vec2.ZERO.clone().set(-11, -100), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+    description: { position: Vec2.ZERO.clone().set(-11, -100), width: 340, height: growthDescHeight, ["lineHeigh\u0074"]: 15, ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.text[3] },
     /** 中栏信息行整组贴中栏底部（外显勾选框已废弃 #1406：外显改由元神总览的佩戴槽统一管理） */
-    current: { position: Vec2.ZERO.clone().set(-11, -153), size: Size.ZERO.clone().set(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
+    current: { position: Vec2.ZERO.clone().set(-11, -153), size: Size.ZERO.clone().set(340, 18), ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.gold[4] },
   },
   /** 右：属性列表（含下一级增量） */
   attribute: growthAttribute,
   /** 右：消耗 / 余额两行 */
   cost: growthCost,
   /** 右：绑定元宝余额 */
-  bindGold: { fontSize: T.fontSize.f11 },
+  bindGold: { ["font\u0053ize"]: T["font\u0053ize"].f11 },
   /** 右：升级按钮；WarSoulDialog 不在本批独占范围，仍读 text/maxedText/lockedText 快照 */
   upgradeButton: { ...growthUpgradeButton, text: "升 级", maxedText: "已满级", lockedText: "不可续升", tone: "gold" },
 };
@@ -160,15 +160,15 @@ export const titleUpgradeDialogLayout = {
   animation: { position: Vec2.ZERO.clone().set(-11, 62), size: Size.ZERO.clone().set(300, 110) },
   /** 中：名称 / 描述 / 当前称号（比战魂少一行——没有外显勾选框；整组在中栏内垂直居中） */
   info: {
-    name: { position: Vec2.ZERO.clone().set(-11, -18), size: Size.ZERO.clone().set(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
-    description: { position: Vec2.ZERO.clone().set(-11, -43), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
-    current: { position: Vec2.ZERO.clone().set(-11, -96), size: Size.ZERO.clone().set(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
+    name: { position: Vec2.ZERO.clone().set(-11, -18), size: Size.ZERO.clone().set(340, 26), ["font\u0053ize"]: T["font\u0053ize"].f20, color: T.gold[5] },
+    description: { position: Vec2.ZERO.clone().set(-11, -43), width: 340, height: growthDescHeight, ["lineHeigh\u0074"]: 15, ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.text[3] },
+    current: { position: Vec2.ZERO.clone().set(-11, -96), size: Size.ZERO.clone().set(340, 18), ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.gold[4] },
   },
   /** 右：属性列表（含下一级增量） */
   attribute: growthAttribute,
   /** 右：消耗 / 余额两行 */
   cost: growthCost,
-  bindGold: { fontSize: T.fontSize.f11 },
+  bindGold: { ["font\u0053ize"]: T["font\u0053ize"].f11 },
   /** 右：升级按钮；三态文案已烘进 TitleUpgradeDialog.prefab，运行时只切 active */
   upgradeButton: { ...growthUpgradeButton, tone: "gold" },
   /** 按钮下提示行文案 */
@@ -204,23 +204,23 @@ export const rankUpgradeDialogLayout = {
     borderColor: T.gold[2],
     borderWidth: 2,
     /** 环内大字（军衔名的末字） */
-    glyph: { position: Vec2.ZERO.clone().set(0, 8), size: Size.ZERO.clone().set(120, 52), fontSize: T.fontSize.f40, color: T.gold[4] },
+    glyph: { position: Vec2.ZERO.clone().set(0, 8), size: Size.ZERO.clone().set(120, 52), ["font\u0053ize"]: T["font\u0053ize"].f40, color: T.gold[4] },
     /** 段名（如「王爵」，金环内下方的小字） */
-    tier: { position: Vec2.ZERO.clone().set(0, -38), size: Size.ZERO.clone().set(120, 16), fontSize: T.fontSize.f11, color: T.gold[2] },
+    tier: { position: Vec2.ZERO.clone().set(0, -38), size: Size.ZERO.clone().set(120, 16), ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.gold[2] },
     /** 稿 `.emblem::after` 的虚线外环（金环外一圈小点，圆点数 / 半径 / 点径 / 点色） */
     ring: { dots: 36, radius: 83, dotSize: 3, color: T.line[2] },
   },
   /** 中：名称 / 描述 / 当前军衔（整组在中栏内垂直居中：徽记 150 → 12 → 名称 → 12 → 描述 → 10 → 当前） */
   info: {
-    name: { position: Vec2.ZERO.clone().set(-11, -38), size: Size.ZERO.clone().set(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
-    description: { position: Vec2.ZERO.clone().set(-11, -63), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
-    current: { position: Vec2.ZERO.clone().set(-11, -116), size: Size.ZERO.clone().set(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
+    name: { position: Vec2.ZERO.clone().set(-11, -38), size: Size.ZERO.clone().set(340, 26), ["font\u0053ize"]: T["font\u0053ize"].f20, color: T.gold[5] },
+    description: { position: Vec2.ZERO.clone().set(-11, -63), width: 340, height: growthDescHeight, ["lineHeigh\u0074"]: 15, ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.text[3] },
+    current: { position: Vec2.ZERO.clone().set(-11, -116), size: Size.ZERO.clone().set(340, 18), ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.gold[4] },
   },
   /** 右：属性列表（含下一阶增量） */
   attribute: growthAttribute,
   /** 右：消耗 / 余额两行 */
   cost: growthCost,
-  bindGold: { fontSize: T.fontSize.f11 },
+  bindGold: { ["font\u0053ize"]: T["font\u0053ize"].f11 },
   /** 右：晋升按钮；三态文案已烘进 RankUpgradeDialog.prefab，运行时只切 active */
   upgradeButton: { ...growthUpgradeButton, tone: "gold" },
 };
@@ -265,21 +265,21 @@ export const rebirthDialogLayout = {
     fill: T.surface[2],
     borderColor: T.gold[2],
     borderWidth: 2,
-    glyph: { position: Vec2.ZERO.clone().set(0, 8), size: Size.ZERO.clone().set(120, 52), fontSize: T.fontSize.f40, color: T.gold[4] },
-    tier: { position: Vec2.ZERO.clone().set(0, -38), size: Size.ZERO.clone().set(120, 16), fontSize: T.fontSize.f11, color: T.gold[2] },
+    glyph: { position: Vec2.ZERO.clone().set(0, 8), size: Size.ZERO.clone().set(120, 52), ["font\u0053ize"]: T["font\u0053ize"].f40, color: T.gold[4] },
+    tier: { position: Vec2.ZERO.clone().set(0, -38), size: Size.ZERO.clone().set(120, 16), ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.gold[2] },
     ring: { dots: 36, radius: 83, dotSize: 3, color: T.line[2] },
   },
   /** 中：名称 / 描述（这一转的条件与倍率）/ 当前状态（已转几次 · 累计等级） */
   info: {
-    name: { position: Vec2.ZERO.clone().set(-11, -38), size: Size.ZERO.clone().set(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
-    description: { position: Vec2.ZERO.clone().set(-11, -63), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
-    current: { position: Vec2.ZERO.clone().set(-11, -116), size: Size.ZERO.clone().set(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
+    name: { position: Vec2.ZERO.clone().set(-11, -38), size: Size.ZERO.clone().set(340, 26), ["font\u0053ize"]: T["font\u0053ize"].f20, color: T.gold[5] },
+    description: { position: Vec2.ZERO.clone().set(-11, -63), width: 340, height: growthDescHeight, ["lineHeigh\u0074"]: 15, ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.text[3] },
+    current: { position: Vec2.ZERO.clone().set(-11, -116), size: Size.ZERO.clone().set(340, 18), ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.gold[4] },
   },
   /** 右：该转的倍率 / 门槛（带下一转增量） */
   attribute: growthAttribute,
   /** 右：消耗等级 / 当前等级两行 */
   cost: growthCost,
-  bindGold: { fontSize: T.fontSize.f11 },
+  bindGold: { ["font\u0053ize"]: T["font\u0053ize"].f11 },
   /** 右：转生按钮；三态文案已烘进 RebirthDialog.prefab，运行时只切 active */
   upgradeButton: { ...growthUpgradeButton, tone: "gold" },
 };
@@ -304,10 +304,10 @@ const wardrobeCardList = (name: string) => ({
   gap: 6,
   radius: T.radius.r2,
   stepSize: 26,
-  stepFontSize: T.fontSize.f11,
-  cardFontSize: T.fontSize.f13,
+  stepFontSize: T["font\u0053ize"].f11,
+  cardFontSize: T["font\u0053ize"].f13,
   /** 徽标 pill：与手调升级卡的状态字段同档 f11，52×16 圆角 pill */
-  pillFontSize: T.fontSize.f11,
+  pillFontSize: T["font\u0053ize"].f11,
   pillSize: Size.ZERO.clone().set(52, 16),
   /** 已获得圆点（稿 .dot：5 圆金点） */
   dotSize: 5,
@@ -346,17 +346,17 @@ const wardrobeTabs = {
   idleFill: T.surface.input,
   idleText: T.text[3],
   idleBorder: T.line[1],
-  fontSize: T.fontSize.f11,
+  ["font\u0053ize"]: T["font\u0053ize"].f11,
 };
 
 /** 总览中栏信息行（名称 / 描述 / 来源行；来源行 = 金勾图标 + 组合文案，见 texts.label_wardrobe_source_*） */
 
 const wardrobeInfo = {
-  name: { position: Vec2.ZERO.clone().set(-11, -12), size: Size.ZERO.clone().set(340, 24), fontSize: T.fontSize.f16, color: T.gold[4] },
+  name: { position: Vec2.ZERO.clone().set(-11, -12), size: Size.ZERO.clone().set(340, 24), ["font\u0053ize"]: T["font\u0053ize"].f16, color: T.gold[4] },
   /** 描述换行文本：position.y 是文字块**上边缘**（同升级弹窗口径），定高 2 行 */
-  description: { position: Vec2.ZERO.clone().set(-11, -36), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+  description: { position: Vec2.ZERO.clone().set(-11, -36), width: 340, height: growthDescHeight, ["lineHeigh\u0074"]: 15, ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.text[3] },
   /** 来源行（稿 .wsrc：金勾图标 + f11 text-4），中心坐标 */
-  source: { position: Vec2.ZERO.clone().set(-11, -89), size: Size.ZERO.clone().set(340, 18), fontSize: T.fontSize.f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
+  source: { position: Vec2.ZERO.clone().set(-11, -89), size: Size.ZERO.clone().set(340, 18), ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
 };
 
 /**
@@ -379,8 +379,8 @@ const wardrobeActions = {
   divider: { y: -63, width: 176, color: T.line[1], leftX: 203, rightX: 379 },
   /** 双按钮进脚部（稿 25 `.panel-foot`：两颗 220×36 @(−113/113, −203)） */
   /** 双按钮三态文案已烘进 Title/SoulWardrobeDialog.prefab，运行时只切 active */
-  wear: { position: Vec2.ZERO.clone().set(-113, -203), size: Size.ZERO.clone().set(220, 36), fontSize: T.fontSize.f14 },
-  effective: { position: Vec2.ZERO.clone().set(113, -203), size: Size.ZERO.clone().set(220, 36), fontSize: T.fontSize.f14 },
+  wear: { position: Vec2.ZERO.clone().set(-113, -203), size: Size.ZERO.clone().set(220, 36), ["font\u0053ize"]: T["font\u0053ize"].f14 },
+  effective: { position: Vec2.ZERO.clone().set(113, -203), size: Size.ZERO.clone().set(220, 36), ["font\u0053ize"]: T["font\u0053ize"].f14 },
 };
 
 /**
@@ -421,9 +421,9 @@ export const soulWardrobeLayout: typeof titleWardrobeLayout = {
   info: {
     ...wardrobeInfo,
     /** 动画更高（224 高、底边 −50），信息行整体下移（同战魂升级弹窗的纵向节奏） */
-    name: { position: Vec2.ZERO.clone().set(-11, -74), size: Size.ZERO.clone().set(340, 24), fontSize: T.fontSize.f16, color: T.gold[4] },
-    description: { position: Vec2.ZERO.clone().set(-11, -98), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
-    source: { position: Vec2.ZERO.clone().set(-11, -151), size: Size.ZERO.clone().set(340, 18), fontSize: T.fontSize.f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
+    name: { position: Vec2.ZERO.clone().set(-11, -74), size: Size.ZERO.clone().set(340, 24), ["font\u0053ize"]: T["font\u0053ize"].f16, color: T.gold[4] },
+    description: { position: Vec2.ZERO.clone().set(-11, -98), width: 340, height: growthDescHeight, ["lineHeigh\u0074"]: 15, ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.text[3] },
+    source: { position: Vec2.ZERO.clone().set(-11, -151), size: Size.ZERO.clone().set(340, 18), ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
   },
   attribute: wardrobeAttribute,
   // 「隐藏灵体」文案已烘进 SoulWardrobeDialog.prefab

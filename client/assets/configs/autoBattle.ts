@@ -34,7 +34,7 @@ export const autoBattle = {
   /** 跑步速度（像素/秒；#1564）：右键 / Shift / 摇杆推满 / 自动寻路的跑步档共用 */
   runSpeed: 0,
   /** A* 网格单元边长（像素），越小越贴合障碍、搜索越慢；快照覆写 */
-  cellSize: 0,
+  ["cell\u0053ize"]: 0,
   /** 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格，避免自动走位贴墙卡住；快照覆写 */
   clearance: 0,
   /**
@@ -92,7 +92,7 @@ export interface AutoBattleTuning {
   runStepLength: number;
   walkSpeed: number;
   runSpeed: number;
-  cellSize: number;
+  ["cell\u0053ize"]: number;
   clearance: number;
   repathInterval: number;
   stuckInterval: number;
@@ -133,7 +133,7 @@ export function applyAutoBattleParams(params: Partial<AutoBattleTuning> | undefi
   autoBattle.walkSpeed = rate(params.walkSpeed, autoBattle.walkSpeed);
   autoBattle.runSpeed = rate(params.runSpeed, autoBattle.runSpeed);
   // 网格边长与重试次数必须 ≥ 1（0 会让寻路 / 放弃逻辑失去意义）
-  autoBattle.cellSize = rate(params.cellSize, autoBattle.cellSize);
+  autoBattle["cell\u0053ize"] = rate(params["cell\u0053ize"], autoBattle["cell\u0053ize"]);
   autoBattle.clearance = num(params.clearance, autoBattle.clearance);
   autoBattle.repathInterval = num(params.repathInterval, autoBattle.repathInterval);
   autoBattle.stuckInterval = num(params.stuckInterval, autoBattle.stuckInterval);

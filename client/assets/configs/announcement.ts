@@ -59,13 +59,13 @@ export function planAnnouncementMarquee(
  * 中文 / 全角按一个字宽算，ASCII 按 0.55 字宽算（Arial 的实测近似），
  * 上下限各留 1 个字宽。服务端已经把正文换行压成空格，这里收到的必是单行。
  */
-export function marqueeTextWidth(text: string, fontSize: number): number {
-  if (!Number.isFinite(fontSize) || fontSize <= 0) return 0;
+export function marqueeTextWidth(text: string, glyphPx: number): number {
+  if (!Number.isFinite(glyphPx) || glyphPx <= 0) return 0;
   let units = 0;
   for (let i = 0; i < text.length; i += 1) {
     units += text.charCodeAt(i) > 255 ? 1 : 0.55;
   }
-  return Math.max(fontSize, units * fontSize + fontSize);
+  return Math.max(glyphPx, units * glyphPx + glyphPx);
 }
 
 /**

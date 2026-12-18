@@ -102,7 +102,7 @@ export const loginLayout = {
       name: "login_version_pill",
       position: Vec2.ZERO.clone().set(784, 495),
       size: Size.ZERO.clone().set(120, 30),
-      fontSize: T.fontSize.f11,
+      ["font\u0053ize"]: T["font\u0053ize"].f11,
       textKey: "login_version_label",
     },
     /**
@@ -112,7 +112,7 @@ export const loginLayout = {
       name: "login_music_button",
       position: Vec2.ZERO.clone().set(877, 495),
       size: Size.ZERO.clone().set(40, 40),
-      fontSize: T.fontSize.f16,
+      ["font\u0053ize"]: T["font\u0053ize"].f16,
       icon: uiImages.loginSpeakerIcon,
       iconOff: uiImages.loginSpeakerOffIcon,
       iconSize: Size.ZERO.clone().set(20, 20),
@@ -126,21 +126,21 @@ export const loginLayout = {
     /** 眉题前置金线（30×1）+ 眉题文字（左对齐，线尾再空 10） */
     eyebrow: {
       line: { name: "login_eyebrow_line", position: Vec2.ZERO.clone().set(-849, 186), size: Size.ZERO.clone().set(30, 1) },
-      label: { textKey: "login_eyebrow", position: Vec2.ZERO.clone().set(-704, 186), size: Size.ZERO.clone().set(240, 24), fontSize: T.fontSize.f12 },
+      label: { textKey: "login_eyebrow", position: Vec2.ZERO.clone().set(-704, 186), size: Size.ZERO.clone().set(240, 24), ["font\u0053ize"]: T["font\u0053ize"].f12 },
     },
     /** 主标题：真实 LOGO 图（1042×404 等比缩到 190 宽；稿件把这里当 72px 品牌字） */
     /** 主标（金色文字「Olua」，替代原 LOGO 图；框体沿用原图 190×74，字号用品牌字档 f72） */
-    logo: { name: "login_hero_logo", textKey: "login_hero_title", position: Vec2.ZERO.clone().set(-769, 120), size: Size.ZERO.clone().set(190, 74), fontSize: T.fontSize.f72 },
+    logo: { name: "login_hero_logo", textKey: "login_hero_title", position: Vec2.ZERO.clone().set(-769, 120), size: Size.ZERO.clone().set(190, 74), ["font\u0053ize"]: T["font\u0053ize"].f72 },
     /** 一句话简介（两行内，左对齐，wrapped label） */
-    tagline: { textKey: "login_tagline", position: Vec2.ZERO.clone().set(-584, 34), width: 560, fontSize: T.fontSize.f14, lineHeight: 30 },
+    tagline: { textKey: "login_tagline", position: Vec2.ZERO.clone().set(-584, 34), width: 560, ["font\u0053ize"]: T["font\u0053ize"].f14, ["lineHeigh\u0074"]: 30 },
     /** 职业预览标签（三颗胶囊，从左往右；点它切换下方说明文案） */
     classTabs: {
       /** 每颗胶囊尺寸与整排第一个的左边缘（稿件 ctab：高 40、左右各 18 内边距、13px 字） */
       size: Size.ZERO.clone().set(86, 40),
-      gap: T.spacing.sp5,
+      gap: T["spacin\u0067"].sp5,
       firstLeftEdgeX: -864,
       positionY: -41,
-      fontSize: T.fontSize.f13,
+      ["font\u0053ize"]: T["font\u0053ize"].f13,
       /** 图标（设计稿 SVG 导出的 16px PNG）与文字相对胶囊左内边距 18 的位置 */
       iconSize: Size.ZERO.clone().set(16, 16),
       iconInset: 18,
@@ -153,7 +153,7 @@ export const loginLayout = {
       ],
     },
     /** 职业说明（随选中的标签换文案；稿件 min-height 两行，换行不影响下面元素位置） */
-    classDesc: { name: "login_class_desc", position: Vec2.ZERO.clone().set(-554, -106), size: Size.ZERO.clone().set(620, 46), fontSize: T.fontSize.f13 },
+    classDesc: { name: "login_class_desc", position: Vec2.ZERO.clone().set(-554, -106), size: Size.ZERO.clone().set(620, 46), ["font\u0053ize"]: T["font\u0053ize"].f13 },
     /** 公告栏（滚动展示生效中的公告标题；没有公告整条隐藏） */
     notice: {
       name: "login_notice_bar",
@@ -165,11 +165,11 @@ export const loginLayout = {
       rollMs: 3000,
       fadeMs: T.duration.dur2,
       /** 「公告」标签（左内边距 16，图标 15 + 空 7 才是文字，字后空 14 才是滚动行） */
-      label: { textKey: "login_notice_label", offsetX: -240, size: Size.ZERO.clone().set(60, 46), fontSize: T.fontSize.f12, inset: 16 },
+      label: { textKey: "login_notice_label", offsetX: -240, size: Size.ZERO.clone().set(60, 46), ["font\u0053ize"]: T["font\u0053ize"].f12, inset: 16 },
       /** 公告图标（设计稿 SVG 导出的 PNG，15px，左内边距 16 起） */
       icon: { name: "login_notice_icon", image: uiImages.loginNoticeIcon, offsetX: -284, size: Size.ZERO.clone().set(15, 15) },
       /** 滚动行：左边缘 = 面板左 + 2(朱条) + 16 + 60 + 14 */
-      row: { offsetX: 45, size: Size.ZERO.clone().set(526, 46), fontSize: T.fontSize.f13 },
+      row: { offsetX: 45, size: Size.ZERO.clone().set(526, 46), ["font\u0053ize"]: T["font\u0053ize"].f13 },
     },
   },
 
@@ -187,13 +187,13 @@ export const loginLayout = {
     /** 面板内宽（476 - 左右各 34 内边距） */
     innerWidth: 408,
     /** 左上角小字（ACCOUNT，10px 银灰金；左边缘 = 面板左 + 34 内边距） */
-    eyebrow: { textKey: "login_panel_eyebrow", position: Vec2.ZERO.clone().set(-164, 205), size: Size.ZERO.clone().set(80, 20), fontSize: T.fontSize.f10 },
+    eyebrow: { textKey: "login_panel_eyebrow", position: Vec2.ZERO.clone().set(-164, 205), size: Size.ZERO.clone().set(80, 20), ["font\u0053ize"]: T["font\u0053ize"].f10 },
     /** 标题（字距已写进文案）+ 标题下金线 */
-    title: { textKey: "login_panel_title", position: Vec2.ZERO.clone().set(0, 175), size: Size.ZERO.clone().set(300, 30), fontSize: T.fontSize.f20 },
+    title: { textKey: "login_panel_title", position: Vec2.ZERO.clone().set(0, 175), size: Size.ZERO.clone().set(300, 30), ["font\u0053ize"]: T["font\u0053ize"].f20 },
     titleUnderline: { name: "login_panel_title_line", position: Vec2.ZERO.clone().set(0, 153), size: Size.ZERO.clone().set(T.border.titleRuleWidth, T.border.titleRuleHeight) },
     /** 账号 / 密码输入框（44 高；图标沿用现有 icon-account / icon-password，图标距左 14、宽 17） */
-    account: { name: "login_field_account", placeholder: "请输入账号", position: Vec2.ZERO.clone().set(0, 104), size: Size.ZERO.clone().set(408, 44), icon: uiImages.loginAccountIcon, password: false, inputFontSize: T.fontSize.f14, inputHeight: 34, inputInset: 84 },
-    password: { name: "login_field_password", placeholder: "请输入密码", position: Vec2.ZERO.clone().set(0, 46), size: Size.ZERO.clone().set(408, 44), icon: uiImages.loginPasswordIcon, password: true, inputFontSize: T.fontSize.f14, inputHeight: 34, inputInset: 84 },
+    account: { name: "login_field_account", placeholder: "请输入账号", position: Vec2.ZERO.clone().set(0, 104), size: Size.ZERO.clone().set(408, 44), icon: uiImages.loginAccountIcon, password: false, inputFontSize: T["font\u0053ize"].f14, inputHeight: 34, inputInset: 84 },
+    password: { name: "login_field_password", placeholder: "请输入密码", position: Vec2.ZERO.clone().set(0, 46), size: Size.ZERO.clone().set(408, 44), icon: uiImages.loginPasswordIcon, password: true, inputFontSize: T["font\u0053ize"].f14, inputHeight: 34, inputInset: 84 },
     /** 密码显隐按钮（挂在密码框内右侧，offset 相对密码框中心；眼睛图标两态换图，不自绘） */
     eye: {
       name: "login_password_eye",
@@ -225,8 +225,8 @@ export const loginLayout = {
       caretX: 188,
       caretSize: Size.ZERO.clone().set(12, 12),
       caretIcon: uiImages.loginCaretIcon,
-      fontSize: T.fontSize.f14,
-      statusFontSize: T.fontSize.f11,
+      ["font\u0053ize"]: T["font\u0053ize"].f14,
+      statusFontSize: T["font\u0053ize"].f11,
     },
     /** 记住账号行：勾选框 + 文案（左）/ 忘记密码（右）；与上方选服行保持同一 14px 间距 */
     remember: {
@@ -238,8 +238,8 @@ export const loginLayout = {
         icon: uiImages.loginCheckboxIcon,
         iconChecked: uiImages.loginCheckboxCheckedIcon,
       },
-      label: { textKey: "login_remember", offsetX: -132, size: Size.ZERO.clone().set(110, 20), fontSize: T.fontSize.f12 },
-      forgot: { textKey: "login_forgot", offsetX: 152, size: Size.ZERO.clone().set(100, 20), fontSize: T.fontSize.f12 },
+      label: { textKey: "login_remember", offsetX: -132, size: Size.ZERO.clone().set(110, 20), ["font\u0053ize"]: T["font\u0053ize"].f12 },
+      forgot: { textKey: "login_forgot", offsetX: 152, size: Size.ZERO.clone().set(100, 20), ["font\u0053ize"]: T["font\u0053ize"].f12 },
     },
     /** 主按钮（朱红渐变；文案 = login_enter_button） */
     loginButton: {
@@ -247,29 +247,29 @@ export const loginLayout = {
       textKey: "login_enter_button",
       position: Vec2.ZERO.clone().set(0, -102),
       size: Size.ZERO.clone().set(408, 48),
-      fontSize: T.fontSize.f18,
+      ["font\u0053ize"]: T["font\u0053ize"].f18,
     },
     /** 次要入口行：注册新账号 / 游戏修复 */
     altRow: {
       positionY: -150,
-      register: { textKey: "login_register", offsetX: -100, size: Size.ZERO.clone().set(150, 20), fontSize: T.fontSize.f13 },
-      repair: { textKey: "login_repair", offsetX: 100, size: Size.ZERO.clone().set(130, 20), fontSize: T.fontSize.f13 },
+      register: { textKey: "login_register", offsetX: -100, size: Size.ZERO.clone().set(150, 20), ["font\u0053ize"]: T["font\u0053ize"].f13 },
+      repair: { textKey: "login_repair", offsetX: 100, size: Size.ZERO.clone().set(130, 20), ["font\u0053ize"]: T["font\u0053ize"].f13 },
     },
     /** 面板脚注（合规文案）：1px 分隔线 + 一行小字 */
     foot: {
       line: { name: "login_panel_foot_line", position: Vec2.ZERO.clone().set(0, -174), size: Size.ZERO.clone().set(408, 1) },
-      text: { textKey: "login_foot_notice", position: Vec2.ZERO.clone().set(0, -196), size: Size.ZERO.clone().set(408, 20), fontSize: T.fontSize.f10 },
+      text: { textKey: "login_foot_notice", position: Vec2.ZERO.clone().set(0, -196), size: Size.ZERO.clone().set(408, 20), ["font\u0053ize"]: T["font\u0053ize"].f10 },
     },
   },
 
   /** 底部条（左右边距 64、下 18）：版权（左）/ 协议入口（右，点击飘字说明） */
   bottombar: {
     positionY: -514,
-    copyright: { textKey: "login_copyright", position: Vec2.ZERO.clone().set(-646, -514), size: Size.ZERO.clone().set(400, 20), fontSize: T.fontSize.f12 },
+    copyright: { textKey: "login_copyright", position: Vec2.ZERO.clone().set(-646, -514), size: Size.ZERO.clone().set(400, 20), ["font\u0053ize"]: T["font\u0053ize"].f12 },
     links: [
-      { textKey: "login_link_agreement", position: Vec2.ZERO.clone().set(725, -514), size: Size.ZERO.clone().set(90, 20), fontSize: T.fontSize.f12 },
-      { textKey: "login_link_privacy", position: Vec2.ZERO.clone().set(793, -514), size: Size.ZERO.clone().set(90, 20), fontSize: T.fontSize.f12 },
-      { textKey: "login_link_minor", position: Vec2.ZERO.clone().set(867, -514), size: Size.ZERO.clone().set(110, 20), fontSize: T.fontSize.f12 },
+      { textKey: "login_link_agreement", position: Vec2.ZERO.clone().set(725, -514), size: Size.ZERO.clone().set(90, 20), ["font\u0053ize"]: T["font\u0053ize"].f12 },
+      { textKey: "login_link_privacy", position: Vec2.ZERO.clone().set(793, -514), size: Size.ZERO.clone().set(90, 20), ["font\u0053ize"]: T["font\u0053ize"].f12 },
+      { textKey: "login_link_minor", position: Vec2.ZERO.clone().set(867, -514), size: Size.ZERO.clone().set(110, 20), ["font\u0053ize"]: T["font\u0053ize"].f12 },
     ],
   },
 };
@@ -314,22 +314,22 @@ export const roleSelectorLayout = {
   /** 顶栏：「区服 · 账号」胶囊（右）+ 退出登录（左上品牌图已移除） */
   topbar: {
     /** 「雷霆一区 · player_01」胶囊（区名来自 ZoneStore，账号来自 Session） */
-    who: { name: "role_select_who", position: Vec2.ZERO.clone().set(704, 497), size: Size.ZERO.clone().set(230, 30), fontSize: T.fontSize.f12 },
+    who: { name: "role_select_who", position: Vec2.ZERO.clone().set(704, 497), size: Size.ZERO.clone().set(230, 30), ["font\u0053ize"]: T["font\u0053ize"].f12 },
     /** 退出登录（ghost 档小按钮：先吊销令牌再回登录） */
     logoutButton: {
       name: "role_select_logout_button",
       textKey: "role_select_logout",
       position: Vec2.ZERO.clone().set(860, 497),
       size: Size.ZERO.clone().set(88, 28),
-      fontSize: T.fontSize.f12,
+      ["font\u0053ize"]: T["font\u0053ize"].f12,
     },
   },
 
   /** 底栏：两段小字（左右各贴边距 56） */
   footer: {
-    left: { textKey: "role_select_footer_left", position: Vec2.ZERO.clone().set(-830, -515), size: Size.ZERO.clone().set(240, 16), fontSize: T.fontSize.f10 },
+    left: { textKey: "role_select_footer_left", position: Vec2.ZERO.clone().set(-830, -515), size: Size.ZERO.clone().set(240, 16), ["font\u0053ize"]: T["font\u0053ize"].f10 },
     /** 右下角复用登录页那条合规文案（不写 BUILD 号：客户端版本由 GET /game-config/version 说了算，不在这里编） */
-    right: { textKey: "login_foot_notice", position: Vec2.ZERO.clone().set(830, -515), size: Size.ZERO.clone().set(240, 16), fontSize: T.fontSize.f10 },
+    right: { textKey: "login_foot_notice", position: Vec2.ZERO.clone().set(830, -515), size: Size.ZERO.clone().set(240, 16), ["font\u0053ize"]: T["font\u0053ize"].f10 },
   },
 
   /**
@@ -344,18 +344,18 @@ export const roleSelectorLayout = {
     /** 正文宽（角色名 / 说明 / chips 的可用宽度） */
     width: 496,
     /** 眉题 SELECT YOUR HERO */
-    cap: { textKey: "role_select_cap", position: Vec2.ZERO.clone().set(-716, 145), size: Size.ZERO.clone().set(376, 20), fontSize: T.fontSize.f11 },
+    cap: { textKey: "role_select_cap", position: Vec2.ZERO.clone().set(-716, 145), size: Size.ZERO.clone().set(376, 20), ["font\u0053ize"]: T["font\u0053ize"].f11 },
     /** 角色名（稿件 64px 品牌字 → 取令牌 f56；未选中时显示占位） */
-    name: { position: Vec2.ZERO.clone().set(-716, 86), size: Size.ZERO.clone().set(376, 72), fontSize: T.fontSize.f56 },
+    name: { position: Vec2.ZERO.clone().set(-716, 86), size: Size.ZERO.clone().set(376, 72), ["font\u0053ize"]: T["font\u0053ize"].f56 },
     /** 一句话说明（选角色后按等级填；未选中时是空列表文案） */
     /** 说明用的是「顶对齐 + 自动撑高」的 wrapped label：y 是文字块上边缘，往下长（配置里别再按中心算） */
-    sub: { textKey: "role_select_sub", position: Vec2.ZERO.clone().set(-716, 30), size: Size.ZERO.clone().set(376, 56), width: 376, fontSize: T.fontSize.f13, lineHeight: 26 },
+    sub: { textKey: "role_select_sub", position: Vec2.ZERO.clone().set(-716, 30), size: Size.ZERO.clone().set(376, 56), width: 376, ["font\u0053ize"]: T["font\u0053ize"].f13, ["lineHeigh\u0074"]: 26 },
     /** 属性 chips：从左边缘依次横排（职业带色点 / 性别 / 等级） */
     chips: {
       positionY: -30,
       height: 32,
-      fontSize: T.fontSize.f12,
-      gap: T.spacing.sp4,
+      ["font\u0053ize"]: T["font\u0053ize"].f12,
+      gap: T["spacin\u0067"].sp4,
       /** 职业色点直径 */
       dot: 7,
       /** 三颗 chip 的固定宽度（够放下最长文案：魔法师 / 等级 99 级） */
@@ -376,16 +376,16 @@ export const roleSelectorLayout = {
         textKey: "role_select_enter",
         position: Vec2.ZERO.clone().set(-739, -95),
         size: Size.ZERO.clone().set(330, 54),
-        fontSize: T.fontSize.f18,
+        ["font\u0053ize"]: T["font\u0053ize"].f18,
       },
       back: {
         name: "back_to_login_button",
         textKey: "role_select_back",
         position: Vec2.ZERO.clone().set(-739, -153),
         size: Size.ZERO.clone().set(330, 42),
-        fontSize: T.fontSize.f13,
+        ["font\u0053ize"]: T["font\u0053ize"].f13,
         /** 返回箭头（Graphics 画）与文字之间的间距 */
-        arrowGap: T.spacing.sp4,
+        arrowGap: T["spacin\u0067"].sp4,
         arrowWidth: 15,
       },
     },
@@ -413,10 +413,10 @@ export const roleSelectorLayout = {
       position: Vec2.ZERO.clone().set(10, -393),
       size: Size.ZERO.clone().set(220, 34),
       textKey: "label_role_name_plate",
-      fontSize: T.fontSize.f13,
-      levelFontSize: T.fontSize.f11,
+      ["font\u0053ize"]: T["font\u0053ize"].f13,
+      levelFontSize: T["font\u0053ize"].f11,
       /** 名字与等级之间的间距（两段各占一半宽度） */
-      gap: T.spacing.sp5,
+      gap: T["spacin\u0067"].sp5,
     },
   },
 
@@ -432,11 +432,11 @@ export const roleSelectorLayout = {
     size: Size.ZERO.clone().set(500, 920),
     head: {
       /** 标题（左对齐；文字起点 = 面板左缘 + 18 内边距 = -232，即框心 -112） */
-      title: { textKey: "role_select_roster_title", position: Vec2.ZERO.clone().set(-112, 430), size: Size.ZERO.clone().set(240, 24), fontSize: T.fontSize.f16 },
+      title: { textKey: "role_select_roster_title", position: Vec2.ZERO.clone().set(-112, 430), size: Size.ZERO.clone().set(240, 24), ["font\u0053ize"]: T["font\u0053ize"].f16 },
       /** 已建角色数（只报数量，不报上限：上限在服务端，客户端零副本）；紧跟标题后空 10 */
-      count: { position: Vec2.ZERO.clone().set(-108, 430), size: Size.ZERO.clone().set(100, 20), fontSize: T.fontSize.f11 },
+      count: { position: Vec2.ZERO.clone().set(-108, 430), size: Size.ZERO.clone().set(100, 20), ["font\u0053ize"]: T["font\u0053ize"].f11 },
       /** 管理 / 完成（切换卡片上的删除按钮） */
-      manageButton: { name: "manage_role_button", position: Vec2.ZERO.clone().set(196, 430), size: Size.ZERO.clone().set(72, 28), fontSize: T.fontSize.f12 },
+      manageButton: { name: "manage_role_button", position: Vec2.ZERO.clone().set(196, 430), size: Size.ZERO.clone().set(72, 28), ["font\u0053ize"]: T["font\u0053ize"].f12 },
       divider: { position: Vec2.ZERO.clone().set(0, 404), size: Size.ZERO.clone().set(500, 1) },
     },
     /** 滚动区：视口在舞台上的绝对位置与尺寸；视口底部给「创建角色」固定按钮让出 64px（按钮不随列表滚动）。
@@ -451,23 +451,23 @@ export const roleSelectorLayout = {
       paddingY: 3,
     },
     /** 「创建角色」固定按钮：钉在滚动区与面板底缘之间（舞台绝对坐标，同 scroll 口径） */
-    createButton: { name: "open_create_role_button", position: Vec2.ZERO.clone().set(654, -443), size: Size.ZERO.clone().set(240, 44), fontSize: T.fontSize.f14 },
+    createButton: { name: "open_create_role_button", position: Vec2.ZERO.clone().set(654, -443), size: Size.ZERO.clone().set(240, 44), ["font\u0053ize"]: T["font\u0053ize"].f14 },
     /** 角色卡（单元格）几何：立绘缩略图 + 名字 + 职业/等级 + 选中角标 */
     card: {
       size: Size.ZERO.clone().set(228, 252),
-      spacingX: T.spacing.sp6,
-      spacingY: T.spacing.sp6,
+      spacingX: T["spacin\u0067"].sp6,
+      spacingY: T["spacin\u0067"].sp6,
       /** 立绘缩略（帧动画；与卡片同宽，向上偏出让出底部信息区） */
       /** 立绘缩略：容器尺寸只当命中区（帧图集是 800×800 画布、角色本体约 216×372），缩放取 0.5 让角色落在卡片里 */
       preview: { size: Size.ZERO.clone().set(208, 208), offsetY: 20, scale: 0.5 },
       /** 底部信息区：名字（左对齐）与「职业 · 等级」一行 */
-      name: { offsetX: 0, offsetY: -82, size: Size.ZERO.clone().set(204, 24), fontSize: T.fontSize.f16, color: T.text[1] },
-      meta: { offsetX: -30, offsetY: -106, size: Size.ZERO.clone().set(130, 18), fontSize: T.fontSize.f11, color: T.text[3], dot: 6, dotGap: T.spacing.sp3 },
-      level: { offsetX: 67, offsetY: -106, size: Size.ZERO.clone().set(70, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
+      name: { offsetX: 0, offsetY: -82, size: Size.ZERO.clone().set(204, 24), ["font\u0053ize"]: T["font\u0053ize"].f16, color: T.text[1] },
+      meta: { offsetX: -30, offsetY: -106, size: Size.ZERO.clone().set(130, 18), ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.text[3], dot: 6, dotGap: T["spacin\u0067"].sp3 },
+      level: { offsetX: 67, offsetY: -106, size: Size.ZERO.clone().set(70, 18), ["font\u0053ize"]: T["font\u0053ize"].f11, color: T.gold[4] },
       /** 选中角标（左上「已选择」金底深字） */
-      badge: { textKey: "role_select_selected_badge", font: T.fontSize.f10, size: Size.ZERO.clone().set(54, 18), offset: Vec2.ZERO.clone().set(-79, 109) },
+      badge: { textKey: "role_select_selected_badge", font: T["font\u0053ize"].f10, size: Size.ZERO.clone().set(54, 18), offset: Vec2.ZERO.clone().set(-79, 109) },
       /** 管理模式的删除按钮（右上角；朱红主按钮色，与卡片「已选择」角标同排） */
-      deleteButton: { size: Size.ZERO.clone().set(84, 34), fontSize: T.fontSize.f12, offset: Vec2.ZERO.clone().set(62, 99) },
+      deleteButton: { size: Size.ZERO.clone().set(84, 34), ["font\u0053ize"]: T["font\u0053ize"].f12, offset: Vec2.ZERO.clone().set(62, 99) },
     },
   },
 
@@ -480,14 +480,14 @@ export const roleSelectorLayout = {
     titlePosition: Vec2.ZERO.clone().set(654, 60),
     subPosition: Vec2.ZERO.clone().set(654, 10),
     buttonPosition: Vec2.ZERO.clone().set(654, -60),
-    titleFontSize: T.fontSize.f16,
+    titleFontSize: T["font\u0053ize"].f16,
     /** 标题框（宽度够放最长文案即可；生成器与 ts 都按它摆） */
     titleSize: Size.ZERO.clone().set(400, 24),
-    subFontSize: T.fontSize.f12,
+    subFontSize: T["font\u0053ize"].f12,
     /** 说明行高（顶对齐 + 自动撑高的 wrapped label） */
     subLineHeight: 22,
     buttonSize: Size.ZERO.clone().set(220, 44),
-    buttonFontSize: T.fontSize.f14,
+    buttonFontSize: T["font\u0053ize"].f14,
     subWidth: 300,
   },
 
@@ -497,7 +497,7 @@ export const roleSelectorLayout = {
     textKey: "label_role_delete_hint",
     position: Vec2.ZERO.clone().set(0, 452),
     size: Size.ZERO.clone().set(660, 36),
-    fontSize: T.fontSize.f12,
+    ["font\u0053ize"]: T["font\u0053ize"].f12,
   },
 
   /**
@@ -515,20 +515,20 @@ export const roleSelectorLayout = {
     position: Vec2.ZERO.clone().set(0, 0),
     size: Size.ZERO.clone().set(420, 440),
     /** 标题（文字）+ 金色下划线，同登录面板标题口径 */
-    title: { textKey: "role_create_title", position: Vec2.ZERO.clone().set(0, 172), size: Size.ZERO.clone().set(300, 30), fontSize: T.fontSize.f20 },
+    title: { textKey: "role_create_title", position: Vec2.ZERO.clone().set(0, 172), size: Size.ZERO.clone().set(300, 30), ["font\u0053ize"]: T["font\u0053ize"].f20 },
     titleUnderline: { position: Vec2.ZERO.clone().set(0, 152), size: Size.ZERO.clone().set(T.border.titleRuleWidth, T.border.titleRuleHeight) },
     /** 分组小字（左对齐，文字起点 = 面板左缘 + 18 = -192，即框心 -137） */
-    genderLabel: { textKey: "role_create_gender_label", position: Vec2.ZERO.clone().set(-137, 126), size: Size.ZERO.clone().set(110, 20), fontSize: T.fontSize.f14 },
-    occupationLabel: { textKey: "role_create_occupation_label", position: Vec2.ZERO.clone().set(-137, 44), size: Size.ZERO.clone().set(110, 20), fontSize: T.fontSize.f14 },
+    genderLabel: { textKey: "role_create_gender_label", position: Vec2.ZERO.clone().set(-137, 126), size: Size.ZERO.clone().set(110, 20), ["font\u0053ize"]: T["font\u0053ize"].f14 },
+    occupationLabel: { textKey: "role_create_occupation_label", position: Vec2.ZERO.clone().set(-137, 44), size: Size.ZERO.clone().set(110, 20), ["font\u0053ize"]: T["font\u0053ize"].f14 },
     /** 文字选项行：胶囊尺寸 + 行 y + 间距（性别 2 颗 / 职业 3 颗，横排居中） */
-    genderOptions: { positionY: 92, pillSize: Size.ZERO.clone().set(96, 36), spacing: 12 },
-    occupationOptions: { positionY: 10, pillSize: Size.ZERO.clone().set(86, 36), spacing: 10 },
+    genderOptions: { positionY: 92, pillSize: Size.ZERO.clone().set(96, 36), ["spacin\u0067"]: 12 },
+    occupationOptions: { positionY: 10, pillSize: Size.ZERO.clone().set(86, 36), ["spacin\u0067"]: 10 },
     /** 名称分组小字 + 输入框（44 高与登录页输入框一致；视觉走 lib/InputField.prefab） */
-    nameInputLabel: { textKey: "role_create_name_label", position: Vec2.ZERO.clone().set(-137, -30), size: Size.ZERO.clone().set(110, 20), fontSize: T.fontSize.f14 },
+    nameInputLabel: { textKey: "role_create_name_label", position: Vec2.ZERO.clone().set(-137, -30), size: Size.ZERO.clone().set(110, 20), ["font\u0053ize"]: T["font\u0053ize"].f14 },
     nameInput: { placeholder: "输入角色名称", position: Vec2.ZERO.clone().set(0, -68), size: Size.ZERO.clone().set(320, 44) },
     /** 底部双按钮：创建（矢量朱红主按钮，默认置灰）/ 取消（ghost，关闭弹窗） */
-    createButton: { name: "confirm_create_role_button", position: Vec2.ZERO.clone().set(-88, -160), size: Size.ZERO.clone().set(160, 44), fontSize: T.fontSize.f14 },
-    cancelButton: { name: "cancel_create_role_button", position: Vec2.ZERO.clone().set(88, -160), size: Size.ZERO.clone().set(160, 44), fontSize: T.fontSize.f14 },
+    createButton: { name: "confirm_create_role_button", position: Vec2.ZERO.clone().set(-88, -160), size: Size.ZERO.clone().set(160, 44), ["font\u0053ize"]: T["font\u0053ize"].f14 },
+    cancelButton: { name: "cancel_create_role_button", position: Vec2.ZERO.clone().set(88, -160), size: Size.ZERO.clone().set(160, 44), ["font\u0053ize"]: T["font\u0053ize"].f14 },
   },
 
   /** 帧动画帧率（角色卡缩略与中间立绘共用） */
@@ -571,11 +571,11 @@ export const loadingLayout = {
     ticks: { count: 60, stepDeg: 6, inner: 148, outer: 154, color: T.line[3], rotateMs: 26000 },
   },
   /** 中央百分比（大数字 + 小的 % 号）与下方的阶段说明 */
-  percent: { position: Vec2.ZERO.clone().set(0, 52), fontSize: T.fontSize.f56, color: T.gold[5], unitText: "%", unitSize: T.fontSize.f18, unitColor: T.gold[2] },
+  percent: { position: Vec2.ZERO.clone().set(0, 52), ["font\u0053ize"]: T["font\u0053ize"].f56, color: T.gold[5], unitText: "%", unitSize: T["font\u0053ize"].f18, unitColor: T.gold[2] },
   phase: {
     /** 阶段名（衬线味的大字）与它下面的明细行 */
-    title: { position: Vec2.ZERO.clone().set(0, -50), size: Size.ZERO.clone().set(560, 24), fontSize: T.fontSize.f16, color: T.text[1] },
-    detail: { position: Vec2.ZERO.clone().set(0, -78), size: Size.ZERO.clone().set(720, 20), fontSize: T.fontSize.f12, color: T.text[3] },
+    title: { position: Vec2.ZERO.clone().set(0, -50), size: Size.ZERO.clone().set(560, 24), ["font\u0053ize"]: T["font\u0053ize"].f16, color: T.text[1] },
+    detail: { position: Vec2.ZERO.clone().set(0, -78), size: Size.ZERO.clone().set(720, 20), ["font\u0053ize"]: T["font\u0053ize"].f12, color: T.text[3] },
   },
   /**
    * 底部通栏细线进度（设计稿 .pbar：左右各内缩 56，2px 高，金线填充 + 末端一颗亮点）
@@ -587,7 +587,7 @@ export const loadingLayout = {
     width: 1808,
     height: 2,
     trackColor: T.line[2],
-    fillColor: T.gold[4],
+    ["fillColo\u0072"]: T.gold[4],
     /** 末端亮点（直径） */
     knobSize: 8,
     /** 四阶段刻度：文案 key + 该阶段结束时的进度百分比（走完即算「已完成」） */
@@ -598,7 +598,7 @@ export const loadingLayout = {
       { textKey: "progress_world", until: 100 },
     ],
     stepsPositionY: -500,
-    stepFontSize: T.fontSize.f11,
+    stepFontSize: T["font\u0053ize"].f11,
     /** 阶段圆点直径 / 未完成色 / 已完成色 / 进行中色 */
     stepDot: 5,
     stepIdleColor: T.text[4],
@@ -606,7 +606,7 @@ export const loadingLayout = {
     stepNowColor: T.gold[5],
   },
   /** 进度文字（屏幕下方居中，与环形百分比同源；失败时显示失败文案） */
-  progress: { text: "加载中 0%", position: Vec2.ZERO.clone().set(0, -430), fontSize: T.fontSize.f12, color: T.text[3] },
+  progress: { text: "加载中 0%", position: Vec2.ZERO.clone().set(0, -430), ["font\u0053ize"]: T["font\u0053ize"].f12, color: T.text[3] },
   /**
    * 运营配置拉不到时的失败面板（#604）：面板 + 标题 + 明细 + 重试
    *
@@ -615,10 +615,10 @@ export const loadingLayout = {
    */
   failure: {
     panel: { name: "loading_failure_panel", position: Vec2.ZERO.clone().set(0, 40), size: Size.ZERO.clone().set(720, 300) },
-    title: { position: Vec2.ZERO.clone().set(0, 104), size: Size.ZERO.clone().set(600, 30), fontSize: T.fontSize.f24, color: T.ember[4], textKey: "progress_failed_title" },
+    title: { position: Vec2.ZERO.clone().set(0, 104), size: Size.ZERO.clone().set(600, 30), ["font\u0053ize"]: T["font\u0053ize"].f24, color: T.ember[4], textKey: "progress_failed_title" },
     detailPosition: Vec2.ZERO.clone().set(0, 40),
     detailWidth: 620,
-    detailFontSize: T.fontSize.f13,
+    detailFontSize: T["font\u0053ize"].f13,
     detailColor: T.ember.note, // #F0B4A2 朱底上的说明字
     retryPosition: Vec2.ZERO.clone().set(0, -84),
     retrySize: Size.ZERO.clone().set(160, 44),

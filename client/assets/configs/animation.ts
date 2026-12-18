@@ -66,7 +66,7 @@ const roleSpriteFrameLength: AnimationLength = {
 
 /**
  * 怪物动作帧规格（resources/monster/out/<id> 素材包实测布局，各包统一）：
- * 帧号公式 = start + 方向下标 × spacing + 帧内下标（方向内连续、方向之间按 spacing 跳开）
+ * 帧号公式 = start + 方向下标 × frameStride + 帧内下标（方向内连续、方向之间按 spacing 跳开）
  * - stand: 每方向 4 帧，方向间隔 10（0-79 段，如 0-3 / 10-13 / ...）
  * - walk / attack: 每方向 6 帧，方向间隔 10（80-155 / 160-235 段）
  *   ⚠️ 攻击段原目录名叫 run（#1244 确认画面是攻击、#1247 起目录/动作名已改 attack）：
@@ -86,16 +86,16 @@ export interface MonsterActionSpec {
   /** 每方向帧数 */
   frames: number;
   /** 方向之间的帧号间隔 */
-  spacing: number;
+  frameStride: number;
 }
 
 export const monsterActionSpecs: MonsterActionSpec[] = [
-  { action: ACTION.STAND, start: 0, frames: 4, spacing: 10 },
-  { action: ACTION.WALK, start: 80, frames: 6, spacing: 10 },
+  { action: ACTION.STAND, start: 0, frames: 4, frameStride: 10 },
+  { action: ACTION.WALK, start: 80, frames: 6, frameStride: 10 },
   // #1247 由 run 改名 attack：怪物没有奔跑，这段帧号（160-235）画面实际是攻击动作
-  { action: ACTION.ATTACK, start: 160, frames: 6, spacing: 10 },
-  { action: ACTION.INJURED, start: 240, frames: 2, spacing: 2 },
-  { action: ACTION.DIE, start: 260, frames: 10, spacing: 10 },
+  { action: ACTION.ATTACK, start: 160, frames: 6, frameStride: 10 },
+  { action: ACTION.INJURED, start: 240, frames: 2, frameStride: 2 },
+  { action: ACTION.DIE, start: 260, frames: 10, frameStride: 10 },
 ];
 
 /**
@@ -141,7 +141,7 @@ fillAnimationMap(roleAnimationMap, roleActions, (action) => roleSpriteFrameLengt
 export const monsterAnimation = new Map<string, number[]>();
 monsterActionSpecs.forEach((spec) => {
   directions.forEach((direction, directionIndex) => {
-    const directionStart = spec.start + directionIndex * spec.spacing;
+    const directionStart = spec.start + directionIndex * spec.frameStride;
     monsterAnimation.set(
       getAnimationName(spec.action, direction),
       Array.from({ length: spec.frames }, (_, frameIndex) => directionStart + frameIndex),
@@ -182,7 +182,7 @@ export interface ActionAtlasSpec {
   frames: number;
 }
 
-/** 怪物：帧号表切出动作（帧号 = start + 方向下标 × spacing + 帧内下标，帧号表在 monsterActionSpecs） */
+/** 怪物：帧号表切出动作（帧号 = start + 方向下标 × frameStride + 帧内下标，帧号表在 monsterActionSpecs） */
 export const monsterActionAtlas: ActionAtlasSpec[] = monsterActionSpecs.map((spec) => ({ action: spec.action, frames: spec.frames }));
 
 /**
