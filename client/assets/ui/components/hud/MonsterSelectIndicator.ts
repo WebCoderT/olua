@@ -1,4 +1,4 @@
-import { instantiate, isValid, Node, Prefab } from "cc";
+import { isValid, Node, Prefab } from "cc";
 import { selectIndicator } from "../../../configs/game-config";
 import { isSelectableTargetAlive } from "../../core/target-validity";
 import AnimationHelper from "../../helpers/AnimationHelper";
@@ -49,7 +49,8 @@ export default class MonsterSelectIndicator extends Node {
       console.warn("[monster-select] prefab 未注入：请确认 Game 场景的 monsterSelectIndicatorPrefab 字段已绑定");
       return null;
     }
-    const instance = instantiate(prefab) as Node;
+    const instance = GameUiHelper.mountPrefabRoot(prefab);
+    if (!instance) return null;
     const view = instance.getComponent(MonsterSelectIndicatorView);
     if (!view || !view.isComplete()) {
       console.warn("[monster-select] prefab 缺 MonsterSelectIndicatorView 或光圈未绑，退回代码绘制");

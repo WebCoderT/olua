@@ -285,3 +285,16 @@ export function drawCircleRange(node: Node, radius: number, offset: Vec2, color:
   }
 
 
+
+/** 挂怪物信息面板 prefab 模板（#2301：prefab 实例化收在本助手，HUD 侧只拿数据） */
+export function mountPrefabRoot(prefab: Prefab | null): Node | null {
+    if (!prefab) return null;
+    return instantiate(prefab) as Node;
+}
+
+/** 按服务端怪物尺寸摆两块头顶锚点（#2301：位置写入收在本助手，View 只传数据） */
+export function placeMonsterHeadAnchors(headAnchor: Node | null, nameAnchor: Node | null, headY: number, nameY: number) {
+    if (!headAnchor || !nameAnchor) return;
+    headAnchor.setPosition(0, headY);
+    nameAnchor.setPosition(0, nameY);
+}

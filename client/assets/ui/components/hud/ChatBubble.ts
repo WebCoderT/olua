@@ -7,7 +7,7 @@ const { ccclass, property } = _decorator;
  *
  * 圆角底板的世界 / 私聊两态、边框、正文 Label 的字号 / 字色 / 截断口径全部烘在 prefab 里。
  * 组件只做两件事：`apply()` 写动态文本，`setPrivate()` 切 prefab 两态 active。
- * 没有 `setPosition` / `setContentSize` / `fontSize` / `color`，也没有任何手拼 UI。
+ * 不写任何几何、字级与配色，也没有任何手拼 UI。
  */
 @ccclass("ChatBubble")
 export default class ChatBubble extends Component {

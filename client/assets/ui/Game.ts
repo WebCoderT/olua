@@ -1025,16 +1025,17 @@ export class Game extends Component {
     this.bottomBar = new BottomBar(role, this.bottomBarNode!, this.chatBoxNode, this.chatMessageRowPrefab, this.chatPickRowPrefab);
     LayerManager.addToUILayer(this.bottomBar);
     RoleUIManager.registerBottomBar(this.bottomBar);
-    /** 将角色信息栏加入游戏UI */
-    this.roleInfoBar = new RoleInfoBar(role, this.roleInfoBarNode!);
-    LayerManager.addToUILayer(this.roleInfoBar);
+    /** 将角色信息栏加入游戏UI（#2301：逻辑挂 prefab 实例根，根尺寸/位置全归 prefab） */
+    if (!this.roleInfoBarNode) throw new Error("[Game] Game.scene 未绑定 roleInfoBarNode（RoleInfoBar.prefab 实例）");
+    this.roleInfoBar = this.roleInfoBarNode.addComponent(RoleInfoBar);
+    this.roleInfoBar.bind(role);
+    LayerManager.addToUILayer(this.roleInfoBarNode);
     RoleUIManager.registerRoleInfoBar(this.roleInfoBar);
     /** 任务追踪栏（左侧常驻；整块点击与标题行「详」都开任务面板——#2190 起详情弹窗删除） */
-    this.questTracker = new QuestTracker(
-      () => this.bottomBar?.openQuests(),
-      this.questTrackerNode!,
-    );
-    LayerManager.addToUILayer(this.questTracker);
+    if (!this.questTrackerNode) throw new Error("[Game] Game.scene 未绑定 questTrackerNode（QuestTracker.prefab 实例）");
+    this.questTracker = this.questTrackerNode.addComponent(QuestTracker);
+    this.questTracker.bind(() => this.bottomBar?.openQuests());
+    LayerManager.addToUILayer(this.questTrackerNode);
     /** 小地图（右上角常驻，依赖主角组件取世界坐标；功能入口条已独立成 MapEntryRail） */
     // #2264：静态件全烘在 SmallMap.prefab（Game.scene 里的 smallMapNode 实例），逻辑组件直接挂 prefab 根，
     // 根尺寸/位置以 prefab 为准；LayerManager.addToUILayer 收养 prefab 根（局部坐标保持 prefab 原值）
@@ -1043,15 +1044,21 @@ export class Game extends Component {
     this.smallMap.bind(this.roleDisplay);
     LayerManager.addToUILayer(this.smallMapNode);
     /** 功能入口条（#2160：小地图下方一行，独立 HUD 实例，五颗按钮与红点全在 prefab） */
-    this.mapEntryRail = new MapEntryRail(this.mapEntryRailNode!);
-    LayerManager.addToUILayer(this.mapEntryRail);
+    if (!this.mapEntryRailNode) throw new Error("[Game] Game.scene 未绑定 mapEntryRailNode（MapEntryRail.prefab 实例）");
+    this.mapEntryRail = this.mapEntryRailNode.addComponent(MapEntryRail);
+    this.mapEntryRail.bind();
+    LayerManager.addToUILayer(this.mapEntryRailNode);
     /** 活动入口条（#1958：小地图上方一行，独立 HUD 实例；第一砖开抽奖、锁定砖弹提示） */
-    this.activityStrip = new ActivityStrip(this.actStripNode!);
-    LayerManager.addToUILayer(this.activityStrip);
+    if (!this.actStripNode) throw new Error("[Game] Game.scene 未绑定 actStripNode（ActStrip.prefab 实例）");
+    this.activityStrip = this.actStripNode.addComponent(ActivityStrip);
+    this.activityStrip.bind();
+    LayerManager.addToUILayer(this.actStripNode);
     // 公告跑马灯（#1955）：顶部满宽常驻实例，默认隐藏；收到播放帧才滚一遍，客户端零存储。
     // 首帧可能在实例创建前到达（sink 已先接好）——那种帧被可选链丢弃，属正常（重连也不补播）。
-    this.announcementMarquee = new AnnouncementMarquee(this.announcementMarqueeNode!);
-    LayerManager.addToUILayer(this.announcementMarquee);
+    if (!this.announcementMarqueeNode) throw new Error("[Game] Game.scene 未绑定 announcementMarqueeNode（AnnouncementMarquee.prefab 实例）");
+    this.announcementMarquee = this.announcementMarqueeNode.addComponent(AnnouncementMarquee);
+    this.announcementMarquee.bind();
+    LayerManager.addToUILayer(this.announcementMarqueeNode);
     // 新手引导（#402）：遮罩最后加 → 盖在 HUD 之上；进度从存档读（老档补成「已完成」，不会弹）。
     // 位置解析交给本类（底部按钮都在这里持有），所以先注册 provider 再 open
     GuideStore.start(role);

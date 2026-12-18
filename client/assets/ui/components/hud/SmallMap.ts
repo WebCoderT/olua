@@ -1,4 +1,4 @@
-import { _decorator, Component, Graphics, isValid, Label, Mask, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
+import { _decorator, Component, Graphics, isValid, Label, Mask, Node, Size, Sprite, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, mapSrcOf } from "../../../configs/game-config";
 import { getSmallMapScale, smallMapConfig } from "../../../configs/smallMap";
 import { mapPreviewImage, smallMapPrefab } from "../../../configs/hudLayout";
@@ -7,7 +7,6 @@ import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
 const { ccclass } = _decorator;
-import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import { getMapWorldRect } from "../../utils/map/MapPointMath";
 import MapPreviewDialog from "../dialogs/MapPreviewDialog";
@@ -56,6 +55,8 @@ export default class SmallMap extends Component {
   private mapImage: Sprite | null = null;
   /** 底图已装载的地图 id（与当前地图不一致时重新装载，避免换图后仍显示旧地图） */
   private loadedMapId = "";
+  /** 当前底图资源 key（路径由 mapSrcOf 派生，交给数据接口装载） */
+  private loadedMapSrc = "";
   /** 主角组件（世界坐标与附近怪物判定的基准） */
   private roleDisplay: RoleDisplay;
   /** 小地图弹窗（整图预览：左键点击寻路 / 右键点击传送；由本组件驱动点位刷新） */
@@ -71,7 +72,7 @@ export default class SmallMap extends Component {
    * #2160：功能入口条（排行榜 / 成就 / 消息中心 / 设置 / 声音）已拆成独立 HUD
    * （`EntryRail.prefab` + `MapEntryRail` 组件），不再住小地图下、也不在运行时拼网格。
    *
-   * Component 形态下由 Game 组合根：`smallMapNode.addComponent(SmallMap)` 后调本方法注入依赖；
+   * Component 形态下由 Game 组合根：给 `smallMapNode` 挂上 SmallMap 后调本方法注入依赖；
    * `this.node` 就是 prefab 实例根，子件全部从 prefab 现成的层级里按路径取（不再收养壳体）。
    */
   bind(roleDisplay: RoleDisplay) {
@@ -130,8 +131,8 @@ export default class SmallMap extends Component {
    * #2264：静态件全部来自 prefab，缺件直接 throw ——
    * 视口（Mask）/ 底图（Sprite + UIOpacity，opacity 烘在 prefab）/ 网格 / 路线层 / 点位层
    * （后两者各挂 Graphics）都烘在 `SmallMap.prefab`，模板路径见 `smallMapPrefab.nodes`。
-   * 代码只读引用：不再 addComponent 补 Mask/UIOpacity/Graphics、不再走 GameUiHelper 旧工厂重建，
-   * 也不写底图 opacity 这类静态外观。动态数据照旧由 tick 系列逐帧写入：底图 spriteFrame /
+   * 代码只读引用：不再补挂 Mask/UIOpacity/Graphics、不再走 GameUiHelper 旧工厂重建，
+   * 也不写底图 opacity 这类静态外观。动态数据照旧由 tick 系列逐帧写入：底图资源 key /
    * 尺寸 / 缩放 / 位置、坐标点、路线指示线 —— 它们是运行时状态，不是可烘焙的静态外观。
    */
   private createMapArea() {
@@ -202,39 +203,31 @@ export default class SmallMap extends Component {
     if (!image || !map || !role) return;
     const transform = image.node.getComponent(UITransform);
     if (!transform) return;
-    // 换图才重新装载（异步；装载完成前保持上一张底图，首张未就绪时露出占位底图）
+    // 换图才换资源 key（异步装载完成前保持上一张底图，首张未就绪时露出占位底图）
     if (this.loadedMapId !== role.onMap) {
       this.loadedMapId = role.onMap;
-      this.loadMapImage(role.onMap, image);
+      this.loadedMapSrc = mapPreviewImage(mapSrcOf(role.onMap));
     }
     // 地图在世界里的矩形（#566：原点在左上角，左下角 = 原点 - H）
     const bounds = getMapWorldRect(map);
     if (bounds.width <= 0 || bounds.height <= 0) return;
     // 比例由固定的内容区宽度反推（与 updateDots 同一入口，底图与点位不会各算一套）
     const scale = getSmallMapScale(this.contentArea.width);
-    // 底图节点尺寸 = 地图像素尺寸（1 像素对 1 单位），再整体乘缩放 → 与坐标点换算同一个比例
-    transform.setContentSize(bounds.width, bounds.height);
-    image.node.setScale(scale, scale, 1);
     // 角色相对地图中心的世界偏移 × 缩放 = 角色在底图上的本地坐标，反向平移使角色落在视口中心
     const centerX = bounds.x + bounds.width / 2;
     const centerY = bounds.y + bounds.height / 2;
-    image.node.setPosition(-(rolePosition.x - centerX) * scale, -(rolePosition.y - centerY) * scale, 0);
-  }
-
-  /**
-   * 装载指定地图的小地图底图（`map/<资源目录>/preview`；失败只提示，小地图退化为占位底图）
-   *
-   * 路径走 `mapSrcOf(mapId)`（#1401）：派生图的 id 没有同名目录，资源目录由快照 `src` 给。
-   */
-  private loadMapImage(mapId: string, image: Sprite) {
-    if (!mapId) return;
-    loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapSrcOf(mapId))}/spriteFrame`, SpriteFrame)
-      .then((spriteFrame) => {
-        // 装载期间可能已换图或组件已销毁：底图不是当初那张 / 已切到别的地图时丢弃
-        if (this.mapImage !== image || this.loadedMapId !== mapId || !isValid(image, true)) return;
-        image.spriteFrame = spriteFrame;
-      })
-      .catch(() => console.warn(`[SmallMap] 小地图底图加载失败：${mapId}`));
+    const mapId = this.loadedMapId;
+    const src = this.loadedMapSrc;
+    GameUiHelper.applyMapBase(
+      image.node,
+      src,
+      bounds.width,
+      bounds.height,
+      scale,
+      -(rolePosition.x - centerX) * scale,
+      -(rolePosition.y - centerY) * scale,
+      () => this.mapImage === image && this.loadedMapId === mapId && isValid(image, true),
+    );
   }
 
   /**
@@ -249,7 +242,7 @@ export default class SmallMap extends Component {
     if (route.length === 0) {
       // 无路线（到达/被打断/已进入范围）：立刻清空，避免残线留在地图上
       if (this.routeDrawn) {
-        graphics.clear();
+        GameUiHelper.clearRouteLayer(graphics);
         this.routeDrawn = false;
       }
       return;

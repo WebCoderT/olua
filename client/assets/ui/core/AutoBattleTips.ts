@@ -1,5 +1,4 @@
-import { Color, instantiate, isValid, Node, Prefab } from "cc";
-import { T } from "../../configs/hudLayout";
+import { instantiate, isValid, Node, Prefab } from "cc";
 import { getText } from "../../configs/texts";
 import AutoBattleTipView from "../components/hud/AutoBattleTipView";
 import type RoleDisplay from "../components/role/RoleDisplay";
@@ -69,16 +68,16 @@ export default class AutoBattleTips {
       this.attackTip = null;
       this.pathTip = null;
     }
-    // 战斗 = 金（挂机的主动状态）；寻路 = 灰（战斗的伴随状态，弱一档）
-    this.attackTip = { node: this.createTip("auto_battle_attack_tip", getText("auto_battle_status_attack"), T.gold[3]) };
-    this.pathTip = { node: this.createTip("auto_battle_path_tip", getText("auto_battle_status_path"), T.text[2]) };
+    // 战斗 / 寻路两态外观都烘在 prefab，这里只传业务 mode
+    this.attackTip = { node: this.createTip("auto_battle_attack_tip", getText("auto_battle_status_attack"), "attack") };
+    this.pathTip = { node: this.createTip("auto_battle_path_tip", getText("auto_battle_status_path"), "path") };
     LayerManager.addToEffectLayer(this.attackTip.node);
     LayerManager.addToEffectLayer(this.pathTip.node);
     return true;
   }
 
   /** 建一条提示：版式唯一来源 `ui/prefabs/hud/AutoBattleTip.prefab`，缺注入 / 缺件直接抛错 */
-  private static createTip(name: string, text: string, accent: Color): Node {
+  private static createTip(name: string, text: string, mode: "attack" | "path"): Node {
     const prefab = this.prefab;
     if (!prefab) throw new Error("[auto-battle-tips] AutoBattleTip.prefab 未注入");
     const node = instantiate(prefab) as Node;
@@ -89,7 +88,7 @@ export default class AutoBattleTips {
     }
     node.name = name;
     view.setText(text);
-    view.setAccent(accent);
+    view.setMode(mode);
     node.active = false;
     return node;
   }

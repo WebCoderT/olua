@@ -144,10 +144,22 @@ function main() {
     border: TOKENS.line[1], radius: 2,
   });
   const hpFill = b.group("role_hp_bar_fill", hpBar, { w: 76, h: 2 });
-  b.graphics(hpFill);
+  // 填充烘成 24 节静态小段（#2301）：组件只按血量比例切 active，不写几何 / 配色
+  const segCount = 24;
+  const segW = 76 / segCount;
+  const segments = [];
+  for (let i = 0; i < segCount; i += 1) {
+    segments.push(b.fillRect(`bar_segment_${String(i + 1).padStart(2, "0")}`, hpFill, {
+      x: -38 + segW * (i + 0.5),
+      y: 0,
+      w: segW,
+      h: 2,
+      fill: TOKENS.ember[3],
+    }));
+  }
   b.custom(FILL_COMP, hpFill, {
-    fillColor: TOKENS.ember[3],
-    radius: 1, insetX: 0, insetY: 0, ratio: 1,
+    segments: segments.map((id) => ({ __id__: id })),
+    ratio: 1,
   });
   b.label("role_hp_text", head, {
     w: 100, h: 8, text: "100 / 100", fontSize: 8, color: color(255, 255, 255), hAlign: 1, vAlign: 1,

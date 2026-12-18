@@ -8,7 +8,8 @@
  * 本文件只保留 draw* 纯绘制与类型，不再提供创建静态节点的工厂。
  */
 
-import { Color, Graphics, Vec2 } from "cc";
+import { Color, Graphics, Node, Sprite, UITransform, Vec2 } from "cc";
+import UiHelper from "../UiHelper";
 import type { SpawnAreaSegment } from "../../utils/layout/spawnAreaMarks";
 
 /**
@@ -128,3 +129,39 @@ export function drawRouteLine(graphics: Graphics, points: Vec2[], style: RouteLi
     graphics.circle(end.x, end.y, style.endDotRadius);
     graphics.fill();
   }
+
+/** 清空地图路线绘制层（#2301：绘制指令收在本助手，View 只传数据接口） */
+export function clearRouteLayer(graphics: Graphics | null): void {
+    if (!graphics) return;
+    graphics.clear();
+}
+
+/**
+ * 按地图数据刷新小地图底图（#2301）
+ *
+ * 尺寸 / 缩放 / 平移与资源 key 全是业务数据；静态展示节点与几何仍归 prefab。
+ * `stillCurrent` 由调用方判断换图 / 销毁，避免异步回调盖回旧图。
+ */
+export function applyMapBase(
+    node: Node | null,
+    src: string,
+    width: number,
+    height: number,
+    scale: number,
+    x: number,
+    y: number,
+    stillCurrent: () => boolean,
+): void {
+    if (!node) return;
+    const transform = node.getComponent(UITransform);
+    if (!transform) return;
+    transform.setContentSize(width, height);
+    node.setScale(scale, scale, 1);
+    node.setPosition(x, y, 0);
+    if (!src) return;
+    UiHelper.loadSprite(src, (frame) => {
+        if (!stillCurrent() || !node.isValid) return;
+        const sprite = node.getComponent(Sprite);
+        if (sprite && sprite.isValid) sprite.spriteFrame = frame;
+    });
+}

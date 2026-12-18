@@ -10,7 +10,7 @@
  * 一律烘在 prefab 里，这里只留依赖运行时数据的节点工具。
  */
 
-import { isValid, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec3 } from "cc";
+import { isValid, Label, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec3 } from "cc";
 import UiHelper from ".././UiHelper";
 import GameHelper from "../../core/GameHelper";
 
@@ -60,6 +60,11 @@ export function setNodeOpacity(node: Node | null, opacity: number) {
 
   /** 换图序号：异步回调只认最后一次，防止旧帧盖回已清空的槽（换位 / 移除后的源槽） */
 const iconLoadSeq = new WeakMap<Node, number>();
+
+/** 读 prefab 烘好的 Label 字号给纯计算用（调用方不写样式，只读数据） */
+export function labelFontSize(label: Label | null): number {
+    return label?.fontSize ?? 0;
+}
 
   /** 更新节点图标（异步加载 SpriteFrame；src 为空则清帧） */
 export function updateNodeIcon(node: Node, src?: string) {
