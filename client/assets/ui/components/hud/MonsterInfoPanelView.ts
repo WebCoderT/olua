@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Graphics, Label, Node, Size, Sprite, UITransform, Vec2 } from "cc";
+import { _decorator, Color, Component, Label, Node, Size, Sprite, UITransform, Vec2 } from "cc";
 import { T } from "../../../configs/hudLayout";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import GlassPanel from "../common/GlassPanel";
@@ -15,9 +15,9 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 头像框 `MonsterAvatarFrame`（内嵌贴图槽 `MonsterAvatarPic`）。
  *
  * 换目标时面板复用、只改文案与液面（旧代码是「清空重建」，现在静态件留在 prefab 不重建）；
- * 头像**帧随怪物变**（`setAvatar` 只换 spriteFrame），头像框几何与描边色烘在 prefab、
- * 框底由本组件 `onLoad` 现画（Graphics 指令不进 prefab，口径同血条）。
- * 血条是矢量几何（填充宽度随血量变）→ prefab 只给同尺寸槽位，`onLoad` 现画，口径同经验条。
+ * 头像**帧随怪物变**（`setAvatar` 只换 spriteFrame），头像框几何 / 圆角 / 描边色 / 内缩底
+ * 全部烘在 prefab（`MonsterAvatarFrame` 下的 `GlassPanel` 实例），运行时不再画框。
+ * 只有血条是矢量几何（填充宽度随血量变）→ prefab 给同尺寸槽位，`onLoad` 现画，口径同经验条。
  */
 @ccclass("MonsterInfoPanelView")
 @executeInEditMode
@@ -53,7 +53,7 @@ export default class MonsterInfoPanelView extends Component {
   public get hpText(): Label | null {
     return this.hpTextNode?.getComponent(Label) ?? null;
   }
-  /** 头像框（几何与描边色在 prefab；框底 Graphics 由本组件现画） */
+  /** 头像框（几何 / 圆角 / 描边色 / 内缩底全在 prefab 的 GlassPanel 实例里） */
   @property({ type: Node })
   public avatarFrameNode: Node | null = null;
   /** 头像贴图槽（帧随怪物变，运行时只换 spriteFrame） */
@@ -63,12 +63,9 @@ export default class MonsterInfoPanelView extends Component {
   public get avatarPic(): Sprite | null {
     return this.avatarPicNode?.getComponent(Sprite) ?? null;
   }
-  /** 血条填充色（敌人 = 朱红） */
+  /** 血条填充色（敌人 = 朱红；动态数据绘制，静态描边色归 prefab） */
   @property(Color)
   public hpFill: Color = T.ember[2].clone();
-  /** 头像框描边色（敌人 = 半透明朱红；真相源是 prefab 里序列化的同名属性） */
-  @property(Color)
-  public avatarBorder: Color = T.ember[2].clone();
 
   /** 矢量条的重画入口（槽位没配好时是 null） */
   private setProgress: ((p: number) => void) | null = null;
@@ -107,7 +104,7 @@ export default class MonsterInfoPanelView extends Component {
     this.setProgress?.(rate);
   }
 
-  /** 按槽位尺寸建一条矢量血条 + 画头像框底（底 + 填充/描边都现画） */
+  /** 按槽位尺寸建一条矢量血条（填充宽随血量变，唯一保留的动态绘制） */
   private paint(): void {
     if (this.hpBar && !this.setProgress) {
       const contentSize = this.hpBar.getComponent(UITransform)?.contentSize;
@@ -117,22 +114,5 @@ export default class MonsterInfoPanelView extends Component {
         this.setProgress = bar.setProgress;
       }
     }
-    this.paintAvatarFrame();
-  }
-
-  /** 头像框底：整块描边色圆角矩形 + 内缩 1px 深褐底（稿 `.monster .face`，1px 描边用填两块画） */
-  private paintAvatarFrame(): void {
-    const frame = this.avatarFrameNode;
-    if (!frame || frame.getComponent(Graphics)) return;
-    const size = frame.getComponent(UITransform)?.contentSize;
-    if (!size || size.width <= 0 || size.height <= 0) return;
-    const graphics = frame.addComponent(Graphics);
-    const radius = T.radius.r2;
-    graphics.fillColor = this.avatarBorder;
-    graphics.roundRect(-size.width / 2, -size.height / 2, size.width, size.height, radius);
-    graphics.fill();
-    graphics.fillColor = T.surface[2];
-    graphics.roundRect(-size.width / 2 + 1, -size.height / 2 + 1, size.width - 2, size.height - 2, Math.max(0, radius - 1));
-    graphics.fill();
   }
 }

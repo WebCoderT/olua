@@ -109,6 +109,17 @@ function baseOverrides(rel, { name, x, y, w, h }) {
  * 还没有行 prefab 的列表**不登记**（`content` 留空）—— 空着是登记待办，不是画第二份复制。
  */
 const CONTENT_SAMPLES = [
+  // #2213：NobleDialog 右栏三格（status/title/effect）各烘一枚 NoblePrivilegeCard 实例，
+  // 三格共用同一枚卡片 prefab；这里以 status 格为代表登记卡片引用，运行时只 apply 不重建。
+  {
+    prefab: "NobleDialog.prefab",
+    content: "noble_status_slot",
+    rel: "ui/prefabs/dialogs/NoblePrivilegeCard.prefab",
+    comp: scriptType("ui/components/dialogs/NoblePrivilegeCard.ts.meta"),
+    sample: "noble_status_card",
+    requiredProps: [],
+    distinctProps: [],
+  },
   // #2223：AnnouncementBoardDialog 的 announcement_list_content 里放一枚 AnnouncementItem 样例行，
   // 运行时按 AnnouncementBoardBody.itemPrefab instantiate 变长列表；卡片结构全烘在 AnnouncementItem.prefab。
   {
