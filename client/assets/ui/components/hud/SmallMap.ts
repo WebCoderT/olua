@@ -1,16 +1,12 @@
-import { Graphics, isValid, Label, Mask, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
+import { _decorator, Component, Graphics, isValid, Label, Mask, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, mapSrcOf } from "../../../configs/game-config";
 import { getSmallMapScale, smallMapConfig } from "../../../configs/smallMap";
-import { T, mapPreviewImage, smallMapPrefab } from "../../../configs/hudLayout";
+import { mapPreviewImage, smallMapPrefab } from "../../../configs/hudLayout";
 import AutoBattle from "../../core/AutoBattle";
 import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
-
-/** 底图透明度与网格（#1861 内联，原 smallMapLayout.mapView）：动态绘制参数 */
-const MAP_VIEW = { imageOpacity: 128, grid: { step: 22, color: T.gold[3], alpha: 26 } };
-/** 兜底内容区尺寸（#1861 内联，原 smallMapLayout.contentSize）：主路径读 prefab 的 MapViewAnchor 节点 */
-const FALLBACK_CONTENT = new Size(278, 170);
+const { ccclass } = _decorator;
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import { getMapWorldRect } from "../../utils/map/MapPointMath";
@@ -19,35 +15,43 @@ import WorldMapDialog from "../dialogs/WorldMapDialog";
 import type RoleDisplay from "../role/RoleDisplay";
 
 /**
- * 小地图组件（右上角常驻 HUD，自身即容器节点）
+ * 小地图组件（右上角常驻 HUD，挂在 Game.scene 里的 SmallMap.prefab 实例根节点上）
+ *
+ * #2264：静态件唯一真相 = prefab —— 根 UITransform / 视口 Mask / 底图 UIOpacity /
+ * 网格 / 路线层 / 点位层 Graphics 全烘在 `ui/prefabs/hud/SmallMap.prefab`，本类**只读引用**，
+ * 缺件直接 throw，不再 addComponent 补静态件、不再从场景壳体复制根尺寸/位置、不再走旧工厂兜底。
+ * 本类从 `extends Node` 改为 `extends Component`（#2174 RoleDisplay 同款：逻辑挂 prefab 根）：
+ * 根的尺寸与位置由 prefab / Game.scene 决定，代码不写；`update` 改名 `tick` 避免被 Component 双驱动。
+ *
  * 结构（逐值对照 design/olua-ui/screens/04-hud.html 的 .map 段；子件坐标以面板中心为原点）：
  * - 活动入口条已拆成独立 prefab（#1958：`ActStrip.prefab` + `ActivityStrip` 组件，单独挂 HUD）
  * - 面板底板：304×256 的玻璃面板（HUD 常驻窗不带铆钉）
  * - 标题条（.map-head）：只留图名（gold-5；#1837 稿删线号副文字与下拉箭头，游戏不分线）
  * - 功能入口 rail（.map-rail）：**已拆成独立 HUD**（#2160：`MapEntryRail.prefab` +
  *   `MapEntryRail` 组件，独立实例挂 Game.scene，不在本节点下；五颗按钮与红点全在 prefab）
- * - 地图区域（.map-view）：278×170 视口 —— 真实底图 preview.jpg（opacity .5）
+ * - 地图区域（.map-view）：278×170 视口 —— 真实底图 preview.jpg（prefab 烘 opacity .5）
  *   按「内容区 ↔ 世界视野」等比缩放后随角色平移（缩放见 configs/smallMap.getSmallMapScale）
  * - 底部（.map-foot）：只剩右下角世界坐标 `X 128 Y 96`
- * 位置、尺寸与配色全部来自 configs/hudLayout.smallMap
+ * 位置、尺寸与配色全部来自 prefab（实例在 Game.scene，模板在 SmallMap.prefab）
  * 地图区域上实时绘制坐标点：角色白点（带外环）固定在内容区中心（底图随之平移，故点位下方永远是角色真实所在位置），
  * 怪物红点 = 怪物世界坐标与角色的差值 × 缩放，因此红点落在底图上的位置即怪物真实位置，
  * 视野（内容区覆盖的世界范围）之外的怪物不显示；底图与点位共用同一个缩放比例，换图/调视野都不会错位
  * 自动寻路期间（点击寻路/追怪）还会画上路线指示线（起点为中心的角色黑点，与大地图同一处路线、同一缩放口径）
  * 地图名称与世界坐标文本同样按 smallMapConfig.refreshInterval 节流刷新
+ *
+ * 允许保留的动态逻辑（数据驱动，非静态外观）：底图按 `getMapWorldRect(map)` 算 setContentSize /
+ * setScale / setPosition 并随角色平移，点位 / 路线走 Graphics 逐帧重绘，文本节流刷新，点击开弹窗。
  */
-/** 小地图：地图可视层（入口条已拆出，本类只管底图 / 网格 / 点位 / 路线） */
-export default class SmallMap extends Node {
+@ccclass("SmallMap")
+export default class SmallMap extends Component {
   /** 地图名称文本 */
   private mapNameLabel: Label;
   /** 世界坐标文本 */
   private positionLabel: Label;
-  /** 坐标点绘制层 */
+  /** 坐标点绘制层（prefab 烘 Graphics） */
   private dotsGraphics: Graphics;
   /** 路线指示线绘制层（自动寻路期间画在小地图上；在视口内，超出内容区的部分被 Mask 裁掉） */
   private routeGraphics: Graphics | null = null;
-  /** 底图视口（内容区大小的裁剪容器；底图按视野缩放并在其内平移，底图未就绪时露出下面的占位图） */
-  private mapView: Node | null = null;
   /** 小地图底图（当前地图 preview.jpg；真实位置对应关系由它的缩放 + 位置决定） */
   private mapImage: Sprite | null = null;
   /** 底图已装载的地图 id（与当前地图不一致时重新装载，避免换图后仍显示旧地图） */
@@ -66,9 +70,11 @@ export default class SmallMap extends Node {
   /**
    * #2160：功能入口条（排行榜 / 成就 / 消息中心 / 设置 / 声音）已拆成独立 HUD
    * （`EntryRail.prefab` + `MapEntryRail` 组件），不再住小地图下、也不在运行时拼网格。
+   *
+   * Component 形态下由 Game 组合根：`smallMapNode.addComponent(SmallMap)` 后调本方法注入依赖；
+   * `this.node` 就是 prefab 实例根，子件全部从 prefab 现成的层级里按路径取（不再收养壳体）。
    */
-  constructor(roleDisplay: RoleDisplay, mapNode: Node) {
-    super("small_map");
+  bind(roleDisplay: RoleDisplay) {
     this.roleDisplay = roleDisplay;
     // 小地图弹窗里「世界地图」按钮的回调：开世界地图总览（#1845；#1947 起 M 键改开小地图弹窗）
     this.mapPreviewDialog = new MapPreviewDialog(roleDisplay, () => this.openWorldMapDialog());
@@ -81,32 +87,20 @@ export default class SmallMap extends Node {
       this.mapPreviewDialog.close();
       this.mapPreviewDialog.open(mapId);
     });
-    if (!mapNode) {
-      console.warn("[small-map] 场景节点未注入：请确认 Game 场景的 smallMapNode 字段已绑定");
-      return;
-    }
-    // 场景里的 prefab 实例（gen-game-scene.cjs 烘进 Game.scene，#1829）：收养子件到本节点
-    //（#1361：面板/标题/摆位锚点都在 prefab，编辑器可视化改），壳体收养完即销毁
-    this.addComponent(UITransform).setContentSize(mapNode.getComponent(UITransform)!.contentSize);
-    const children = mapNode.children.slice();
-    for (const child of children) child.setParent(this);
-    // 根位置以 prefab 为准（#1359 口径）
-    this.setPosition(mapNode.position.x, mapNode.position.y, 0);
-    mapNode.destroy();
     const paths = smallMapPrefab.nodes;
-    const nodeOf = (path: string): Node | null => {
-      const found = this.getChildByPath(path);
-      if (!found) console.warn(`[small-map] prefab 缺节点: ${path}`);
+    const nodeOf = (path: string): Node => {
+      const found = this.node.getChildByPath(path);
+      if (!found) throw new Error(`[small-map] prefab 缺节点: ${path}（SmallMap.prefab 与 configs/hudLayout.smallMapPrefab.nodes 不同步）`);
       return found;
     };
-    const labelOf = (path: string): Label | null => {
-      const comp = nodeOf(path)?.getComponent(Label) ?? null;
-      if (!comp) console.warn(`[small-map] 节点缺 Label 组件: ${path}`);
+    const labelOf = (path: string): Label => {
+      const comp = nodeOf(path).getComponent(Label);
+      if (!comp) throw new Error(`[small-map] 节点缺 Label 组件: ${path}（标签应烘在 SmallMap.prefab）`);
       return comp;
     };
-    this.mapNameLabel = labelOf(paths.mapName)!;
-    this.positionLabel = labelOf(paths.positionText)!;
-    this.createMapArea(nodeOf(paths.mapView)!);
+    this.mapNameLabel = labelOf(paths.mapName);
+    this.positionLabel = labelOf(paths.positionText);
+    this.createMapArea();
   }
 
   /** 打开世界地图总览（#1423：全图总览；点节点后由上面的回调进入那张图的地图预览） */
@@ -120,65 +114,49 @@ export default class SmallMap extends Node {
     else this.mapPreviewDialog.open();
   }
 
-  /** 内容区尺寸（真相源 = prefab 的 MapViewAnchor 节点；缺节点时退兜底常量） */
+  /** 内容区尺寸（真相源 = prefab 的 MapViewAnchor 节点 UITransform；缺件 fail-fast） */
   private get contentArea(): Size {
-    const anchor = this.getChildByPath(smallMapPrefab.nodes.mapView);
+    const anchor = this.node.getChildByPath(smallMapPrefab.nodes.mapView);
     const size = anchor?.getComponent(UITransform)?.contentSize;
-    return size && size.width > 0 ? size : FALLBACK_CONTENT;
+    if (!size || size.width <= 0 || size.height <= 0) {
+      throw new Error("[small-map] MapViewAnchor 缺 UITransform 或内容区尺寸非法（应烘在 SmallMap.prefab）");
+    }
+    return size;
   }
 
   /**
    * 中部：地图内容区（稿 .map-view：底图视口 + 网格 + 坐标点）
    *
-   * #1471：静态视觉层烘进 prefab；#1475 起按用户编辑后的版本接线 ——
-   * 视口 / 底图 / 网格 / 路线层 / 坐标点层在 prefab 里（底图默认绑 smallmap-placeholder.jpg，
-   * 运行时按当前地图换图），占位径向底 / 薄纱 / 视口发丝框 / 内暗角四层已删。
-   * 这里只做「接线 + 兜底」（#1436 降级范式）：按 smallMapPrefab.nodes 查节点复用，
-   * 查不到（旧 prefab / 缺件）才走旧工厂重建；**prefab 为唯一来源，用户删掉的层不在运行时加回来**。
-   * 动态数据照旧由 update 系列逐帧写入：底图 spriteFrame / 尺寸 / 缩放 / 位置、坐标点、路线。
+   * #2264：静态件全部来自 prefab，缺件直接 throw ——
+   * 视口（Mask）/ 底图（Sprite + UIOpacity，opacity 烘在 prefab）/ 网格 / 路线层 / 点位层
+   * （后两者各挂 Graphics）都烘在 `SmallMap.prefab`，模板路径见 `smallMapPrefab.nodes`。
+   * 代码只读引用：不再 addComponent 补 Mask/UIOpacity/Graphics、不再走 GameUiHelper 旧工厂重建，
+   * 也不写底图 opacity 这类静态外观。动态数据照旧由 tick 系列逐帧写入：底图 spriteFrame /
+   * 尺寸 / 缩放 / 位置、坐标点、路线指示线 —— 它们是运行时状态，不是可烘焙的静态外观。
    */
-  private createMapArea(anchor: Node) {
+  private createMapArea() {
     const paths = smallMapPrefab.nodes;
-    const of = (path: string): Node | null => {
-      const found = this.getChildByPath(path);
-      if (!found) console.warn(`[small-map] prefab 缺节点: ${path}（走旧工厂兜底）`);
+    const of = (path: string): Node => {
+      const found = this.node.getChildByPath(path);
+      if (!found) throw new Error(`[small-map] prefab 缺节点: ${path}（应烘在 SmallMap.prefab）`);
       return found;
     };
-    // 真实小地图：内容区大小的视口（Mask 裁剪）+ 底图（尺寸/缩放/位置由 updateMapImage 逐帧按真实坐标设置）。
-    // Mask 组件仍由代码补挂：prefab 只烘节点，不猜引擎的 Mask 默认类型枚举
-    const viewNode = of(paths.view);
-    if (viewNode) {
-      this.mapView = viewNode;
-    } else {
-      this.mapView = GameUiHelper.createSmallMapMapView(new Vec2(), FALLBACK_CONTENT);
-      anchor.addChild(this.mapView);
-    }
-    if (!this.mapView.getComponent(Mask)) this.mapView.addComponent(Mask);
-    const imageNode = of(paths.image);
-    if (imageNode) {
-      this.mapImage = imageNode.getComponent(Sprite);
-      // 底图压暗到稿的水平（`.map-view .terrain{opacity:.5}`）：prefab 已带 UIOpacity，缺才补
-      const opacity = imageNode.getComponent(UIOpacity) ?? imageNode.addComponent(UIOpacity);
-      opacity.opacity = MAP_VIEW.imageOpacity;
-    } else {
-      const mapImage = GameUiHelper.createSmallMapMapImage(FALLBACK_CONTENT);
-      this.mapImage = mapImage.getComponent(Sprite);
-      mapImage.addComponent(UIOpacity).opacity = MAP_VIEW.imageOpacity;
-      this.mapView.addChild(mapImage);
-    }
-    // 22px 网格：画在底图之上（见 createSmallMapGrid 注释）
-    if (!of(paths.grid)) {
-      this.mapView.addChild(GameUiHelper.createSmallMapGrid("small_map_grid", new Vec2(), FALLBACK_CONTENT, MAP_VIEW.grid));
-    }
-    // 路线指示线层：放在视口内 → 超出内容区的路线被 Mask 裁掉；在底图之上、坐标点之下
-    const routeNode = of(paths.route);
-    this.routeGraphics = routeNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapRouteLayer(new Vec2(), FALLBACK_CONTENT);
-    if (!routeNode) this.mapView.addChild(this.routeGraphics.node);
+    const requireComponent = <T extends Component>(path: string, ctor: new (...args: any[]) => T, name: string): T => {
+      const comp = of(path).getComponent(ctor);
+      if (!comp) throw new Error(`[small-map] 节点缺 ${name} 组件: ${path}（应烘在 SmallMap.prefab）`);
+      return comp;
+    };
+    // 真实小地图：内容区大小的视口（Mask 裁剪已烘在 prefab 的 small_map_view 节点上）
+    requireComponent(paths.view, Mask, "Mask");
+    // 底图（尺寸/缩放/位置由 updateMapImage 逐帧按真实坐标设置）；opacity 已烘在 prefab，代码不覆写
+    this.mapImage = requireComponent(paths.image, Sprite, "Sprite");
+    requireComponent(paths.image, UIOpacity, "UIOpacity");
+    // 网格层是 prefab 的静态件（缺节点即抛，代码不再补画）
+    of(paths.grid);
+    // 路线指示线层放在视口内 → 超出内容区的路线被 Mask 裁掉；在底图之上、坐标点之下
+    this.routeGraphics = requireComponent(paths.route, Graphics, "Graphics");
     // 坐标点绘制层（角色白点/怪物红点画在内容区尺寸的矩形内，中心与地图中心一致；在视口之上，故点位永远盖在底图上）
-    const dotsNode = of(paths.dots);
-    this.dotsGraphics = dotsNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapDotLayer(new Vec2(), FALLBACK_CONTENT);
-    if (!dotsNode) anchor.addChild(this.dotsGraphics.node);
-    else if (!dotsNode.getComponent(Graphics)) dotsNode.addComponent(Graphics);
+    this.dotsGraphics = requireComponent(paths.dots, Graphics, "Graphics");
     // 点击地图区域打开小地图弹窗（#1845 用户口径：整图预览直达，左键寻路 / 右键传送；
     // 世界地图总览 = 弹窗内「世界地图」按钮 / rail「世界」入口 —— #1837 稿的「点地图面板开总览」被本轮推翻）
     bindPointerAction(this.dotsGraphics.node, () => this.mapPreviewDialog.open(), this);
@@ -189,7 +167,7 @@ export default class SmallMap extends Node {
   //#region 实时刷新
 
   /** 每帧驱动（由组合根调用）：内部按 refreshInterval 节流，只定期重绘文本与坐标点；并带动小地图弹窗的点位刷新 */
-  update() {
+  tick() {
     const now = Date.now();
     if (now - this.lastRefreshAt < smallMapConfig.refreshInterval) return;
     this.lastRefreshAt = now;

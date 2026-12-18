@@ -982,8 +982,12 @@ export class Game extends Component {
     );
     LayerManager.addToUILayer(this.questTracker);
     /** 小地图（右上角常驻，依赖主角组件取世界坐标；功能入口条已独立成 MapEntryRail） */
-    this.smallMap = new SmallMap(this.roleDisplay, this.smallMapNode!);
-    LayerManager.addToUILayer(this.smallMap);
+    // #2264：静态件全烘在 SmallMap.prefab（Game.scene 里的 smallMapNode 实例），逻辑组件直接挂 prefab 根，
+    // 根尺寸/位置以 prefab 为准；LayerManager.addToUILayer 收养 prefab 根（局部坐标保持 prefab 原值）
+    if (!this.smallMapNode) throw new Error("[Game] Game.scene 未绑定 smallMapNode（SmallMap.prefab 实例）");
+    this.smallMap = this.smallMapNode.addComponent(SmallMap);
+    this.smallMap.bind(this.roleDisplay);
+    LayerManager.addToUILayer(this.smallMapNode);
     /** 功能入口条（#2160：小地图下方一行，独立 HUD 实例，五颗按钮与红点全在 prefab） */
     this.mapEntryRail = new MapEntryRail(this.mapEntryRailNode!);
     LayerManager.addToUILayer(this.mapEntryRail);
@@ -1260,7 +1264,7 @@ export class Game extends Component {
     // 自身位置上报（服务端 AI 的目标检测输入 + 互见数据源；通道没连上时是空操作）
     this.reportPosition(deltaTime);
     // 小地图每帧驱动（内部按刷新间隔节流：地图名称/世界坐标文本与角色黑点/怪物红点重绘）
-    this.smallMap?.update();
+    this.smallMap?.tick();
     // 掉落物自动拾取（角色走到掉落物上即收入背包，用位移后的最新位置判定）
     const rolePosition = this.roleDisplay?.getWorldPosition();
     if (rolePosition) DropManager.autoPickup(rolePosition);
