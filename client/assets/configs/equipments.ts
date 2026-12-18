@@ -71,7 +71,7 @@ const isHexColor = (value: unknown): value is string => typeof value === "string
  * 全部「无色档」跟着变。这里只发生在「快照没给这一档的颜色」时 —— 那是配置问题，
  * 显示成白字就是诚实表现（与边框 / 背景映射缺行的口径一致：显示出错就行）。
  */
-const noTintColor = (): Color => new Color("#FFFFFF");
+const noTintColor = (): Color => Color.WHITE.clone();
 
 /**
  * 把快照下发的 hex 颜色数组转成 Color 数组（#720 / #724）
@@ -81,7 +81,7 @@ const noTintColor = (): Color => new Color("#FFFFFF");
  */
 function tierColorsOf(hexes: string[] | undefined, tierCount: number): Color[] {
   if (!hexes?.length) return [];
-  return Array.from({ length: tierCount }, (_, index) => (isHexColor(hexes[index]) ? new Color(hexes[index]) : noTintColor()));
+  return Array.from({ length: tierCount }, (_, index) => (isHexColor(hexes[index]) ? Color.fromHEX(Color.WHITE.clone(), hexes[index]) : noTintColor()));
 }
 
 /** 装备名称三段式（详情弹窗按段着色显示：前缀/名称用前缀色，后缀用后缀色） */

@@ -17,208 +17,161 @@ import { Color, Size } from "cc";
  * - 语义 jade（成功）/ amber（警告）/ frost（法力 / 信息）
  * - 品质 quality.q1~q6（粗劣 → 神话，只用于物品描边与名称）
  * - 职业 classColor.warrior / mage / taoist
+ *
+ * #2293 零豁免：字号阶 / 间距阶已迁到 `tools/config-snapshots/tokens.cjs`（生成期只读镜像），
+ * 运行时不再消费；对稿守点 test-token-parity 也读那份快照。
  */
 export const tokens = {
   // ── 一、底色与面（暖炭褐，由深到浅） ──────────────────────────────
   surface: {
-    0: new Color(14, 9, 5, 255), // #0E0905 场景最底 / 遮罩基色
-    1: new Color(18, 12, 7, 255), // #120C07 页面底
-    2: new Color(25, 18, 9, 255), // #191209 面板底板
-    3: new Color(34, 26, 17, 255), // #221A11 行 / 输入 / 卡片
-    4: new Color(44, 33, 22, 255), // #2C2116 hover / 当前页签
-    5: new Color(55, 42, 28, 255), // #372A1C 拖拽落点 / 强调块
+    0: Color.WHITE.clone().set(14, 9, 5, 255), // #0E0905 场景最底 / 遮罩基色
+    1: Color.WHITE.clone().set(18, 12, 7, 255), // #120C07 页面底
+    2: Color.WHITE.clone().set(25, 18, 9, 255), // #191209 面板底板
+    3: Color.WHITE.clone().set(34, 26, 17, 255), // #221A11 行 / 输入 / 卡片
+    4: Color.WHITE.clone().set(44, 33, 22, 255), // #2C2116 hover / 当前页签
+    5: Color.WHITE.clone().set(55, 42, 28, 255), // #372A1C 拖拽落点 / 强调块
     /** rgba(10,7,4,.72) 压暗世界用的薄纱 */
-    veil: new Color(10, 7, 4, 184),
+    veil: Color.WHITE.clone().set(10, 7, 4, 184),
     /** rgba(0,0,0,.62) 模态遮罩 */
-    scrim: new Color(0, 0, 0, 158),
+    scrim: Color.WHITE.clone().set(0, 0, 0, 158),
     /** #150F08 面板渐变的最底端（稿 `.panel` 165deg 渐变的收尾色） */
-    panelDeep: new Color(21, 15, 8, 255),
+    panelDeep: Color.WHITE.clone().set(21, 15, 8, 255),
     /** rgba(25,18,9,.86) 半透明面板（HUD 常驻件） */
-    glass: new Color(25, 18, 9, 219),
+    glass: Color.WHITE.clone().set(25, 18, 9, 219),
     /** rgba(0,0,0,.34) 输入框 / 选服条底 */
-    input: new Color(0, 0, 0, 87),
+    input: Color.WHITE.clone().set(0, 0, 0, 87),
     /** rgba(14,9,5,.55) 公告条 / 版本胶囊这类沉在面板上的小块底 */
-    sunken: new Color(14, 9, 5, 140),
+    sunken: Color.WHITE.clone().set(14, 9, 5, 140),
   },
 
   // ── 二、线（古铜金发丝线，四档强度） ──────────────────────────────
   line: {
-    1: new Color(194, 146, 69, 36), // .14 极弱：分隔、表格行
-    2: new Color(194, 146, 69, 66), // .26 常规：卡片 / 输入框边框
-    3: new Color(194, 146, 69, 122), // .48 强调：面板外框、当前选中
-    4: new Color(232, 200, 135, 199), // .78 高光：焦点、主按钮描边
+    1: Color.WHITE.clone().set(194, 146, 69, 36), // .14 极弱：分隔、表格行
+    2: Color.WHITE.clone().set(194, 146, 69, 66), // .26 常规：卡片 / 输入框边框
+    3: Color.WHITE.clone().set(194, 146, 69, 122), // .48 强调：面板外框、当前选中
+    4: Color.WHITE.clone().set(232, 200, 135, 199), // .78 高光：焦点、主按钮描边
   },
 
   // ── 三、古铜金阶（结构 / 数值） ───────────────────────────────────
   gold: {
-    1: new Color(110, 82, 40, 255), // #6E5228 压暗图标 / 禁用金
-    2: new Color(140, 106, 51, 255), // #8C6A33 次级描边 / 金属暗部
-    3: new Color(194, 146, 69, 255), // #C29245 主金：图标 / 进度 / 选中底
-    4: new Color(232, 200, 135, 255), // #E8C887 亮金：标题渐变 / 数值
-    5: new Color(247, 233, 198, 255), // #F7E9C6 高光金：反光 / 强调字
+    1: Color.WHITE.clone().set(110, 82, 40, 255), // #6E5228 压暗图标 / 禁用金
+    2: Color.WHITE.clone().set(140, 106, 51, 255), // #8C6A33 次级描边 / 金属暗部
+    3: Color.WHITE.clone().set(194, 146, 69, 255), // #C29245 主金：图标 / 进度 / 选中底
+    4: Color.WHITE.clone().set(232, 200, 135, 255), // #E8C887 亮金：标题渐变 / 数值
+    5: Color.WHITE.clone().set(247, 233, 198, 255), // #F7E9C6 高光金：反光 / 强调字
   },
 
   // ── 四、朱红阶（主行动 / 危险 / 生命） ────────────────────────────
   ember: {
-    1: new Color(126, 33, 16, 255), // #7E2110 按钮底 / 血槽深端
-    2: new Color(198, 58, 32, 255), // #C63A20 朱红：CTA / 危险 / 生命
-    3: new Color(224, 86, 47, 255), // #E0562F 亮朱：渐变亮端 / 悬停
-    4: new Color(255, 138, 98, 255), // #FF8A62 朱红文字 / 失败飘字
+    1: Color.WHITE.clone().set(126, 33, 16, 255), // #7E2110 按钮底 / 血槽深端
+    2: Color.WHITE.clone().set(198, 58, 32, 255), // #C63A20 朱红：CTA / 危险 / 生命
+    3: Color.WHITE.clone().set(224, 86, 47, 255), // #E0562F 亮朱：渐变亮端 / 悬停
+    4: Color.WHITE.clone().set(255, 138, 98, 255), // #FF8A62 朱红文字 / 失败飘字
     /** #E8734D 主按钮描边（比 ember3 再亮一档，压住朱红底的高光） */
-    border: new Color(232, 115, 77, 255),
+    border: Color.WHITE.clone().set(232, 115, 77, 255),
     /** #F0B4A2 朱红底 / 失败面板里的说明字（比 ember4 更淡，长段可读） */
-    note: new Color(240, 180, 162, 255),
+    note: Color.WHITE.clone().set(240, 180, 162, 255),
   },
 
   /** 通用高光 / 透明（叠色用，不单独成族） */
   overlay: {
     /** 白 18%：按钮上半亮带、金属反光 */
-    highlight: new Color(255, 255, 255, 46),
+    highlight: Color.WHITE.clone().set(255, 255, 255, 46),
     /** 全透明（未选中态的填充） */
-    transparent: new Color(0, 0, 0, 0),
+    transparent: Color.WHITE.clone().set(0, 0, 0, 0),
     /** rgba(8,5,3,.35) 登录背景压暗遮罩（设计稿 hero-scrim 的均匀层近似，暗色取自 scrim 渐变） */
-    heroScrim: new Color(0, 0, 0, 180),
+    heroScrim: Color.WHITE.clone().set(0, 0, 0, 180),
     /** rgba(0,0,0,.2) 弹窗页脚带底（ui.css `.panel-foot` 的 `background:rgba(0,0,0,.2)`） */
-    footBand: new Color(0, 0, 0, 51),
+    footBand: Color.WHITE.clone().set(0, 0, 0, 51),
     /** rgba(0,0,0,.24) 列表行底（ui.css `.row` 的 `background:rgba(0,0,0,.24)`） */
-    rowFill: new Color(0, 0, 0, 61),
+    rowFill: Color.WHITE.clone().set(0, 0, 0, 61),
     /** rgba(198,58,32,.18) 危险项悬停底（ui.css `.ctx-item--danger:hover`，右键菜单的「丢弃」行） */
-    emberHover: new Color(198, 58, 32, 46),
+    emberHover: Color.WHITE.clone().set(198, 58, 32, 46),
     /** rgba(0,0,0,.34) 输入框沉底（ui.css `.input` 的 `background:rgba(0,0,0,.34)`） */
-    inputFill: new Color(0, 0, 0, 87),
+    inputFill: Color.WHITE.clone().set(0, 0, 0, 87),
   },
 
   // ── 五、文字（骨白墨四档 + 金底 / 朱底上的字） ────────────────────
   text: {
-    1: new Color(237, 226, 204, 255), // #EDE2CC 主文字
-    2: new Color(237, 226, 204, 204), // .80 正文
-    3: new Color(237, 226, 204, 148), // .58 次要说明 / 元信息
-    4: new Color(237, 226, 204, 87), // .34 占位 / 禁用
+    1: Color.WHITE.clone().set(237, 226, 204, 255), // #EDE2CC 主文字
+    2: Color.WHITE.clone().set(237, 226, 204, 204), // .80 正文
+    3: Color.WHITE.clone().set(237, 226, 204, 148), // .58 次要说明 / 元信息
+    4: Color.WHITE.clone().set(237, 226, 204, 87), // .34 占位 / 禁用
     /** #1A1206 金底上的深字（金底必配深字） */
-    onGold: new Color(26, 18, 6, 255),
+    onGold: Color.WHITE.clone().set(26, 18, 6, 255),
     /** #FFF6E8 朱红底上的字 */
-    onEmber: new Color(255, 246, 232, 255),
+    onEmber: Color.WHITE.clone().set(255, 246, 232, 255),
   },
 
   // ── 六、语义色 ────────────────────────────────────────────────────
-  jade: new Color(111, 191, 142, 255), // #6FBF8E 成功 / 可交付 / 正向
-  jadeDeep: new Color(53, 112, 79, 255), // #35704F 成功底
+  jade: Color.WHITE.clone().set(111, 191, 142, 255), // #6FBF8E 成功 / 可交付 / 正向
+  jadeDeep: Color.WHITE.clone().set(53, 112, 79, 255), // #35704F 成功底
   /** rgba(111,191,142,.10) 可交付行的淡染底（设计稿 .qrow2.ready / .row--jade） */
-  jadeFill: new Color(111, 191, 142, 26),
+  jadeFill: Color.WHITE.clone().set(111, 191, 142, 26),
   /** rgba(111,191,142,.45) 可交付行的描边（同上） */
-  jadeBorder: new Color(111, 191, 142, 115),
-  amber: new Color(217, 162, 39, 255), // #D9A227 警告 / 待确认
-  amberDeep: new Color(107, 78, 18, 255), // #6B4E12
-  frost: new Color(74, 155, 196, 255), // #4A9BC4 法力 / 信息 / 冷光
-  frostDeep: new Color(36, 80, 107, 255), // #24506B
-  hp: new Color(198, 58, 32, 255), // 生命 = ember2
-  hpHi: new Color(224, 86, 47, 255), // 生命亮端 = ember3
-  mp: new Color(74, 155, 196, 255), // 法力 = frost
-  mpHi: new Color(124, 194, 228, 255), // #7CC2E4
+  jadeBorder: Color.WHITE.clone().set(111, 191, 142, 115),
+  amber: Color.WHITE.clone().set(217, 162, 39, 255), // #D9A227 警告 / 待确认
+  amberDeep: Color.WHITE.clone().set(107, 78, 18, 255), // #6B4E12
+  frost: Color.WHITE.clone().set(74, 155, 196, 255), // #4A9BC4 法力 / 信息 / 冷光
+  frostDeep: Color.WHITE.clone().set(36, 80, 107, 255), // #24506B
+  hp: Color.WHITE.clone().set(198, 58, 32, 255), // 生命 = ember2
+  hpHi: Color.WHITE.clone().set(224, 86, 47, 255), // 生命亮端 = ember3
+  mp: Color.WHITE.clone().set(74, 155, 196, 255), // 法力 = frost
+  mpHi: Color.WHITE.clone().set(124, 194, 228, 255), // #7CC2E4
 
   // ── 六点五、角标六档（设计稿 BADGE：fill/border/text，带 alpha 的半透明态） ──
   // 胶囊状态标（showPlate=true）用全套；纯文字角标满叠态复用 ember.text
   badge: {
-    default: { fill: new Color(0, 0, 0, 128), border: new Color(194, 146, 69, 66), text: new Color(237, 226, 204, 204) },
-    gold: { fill: new Color(194, 146, 69, 255), border: new Color(232, 200, 135, 255), text: new Color(26, 18, 6, 255) },
-    jade: { fill: new Color(111, 191, 142, 51), border: new Color(111, 191, 142, 153), text: new Color(111, 191, 142, 255) },
-    ember: { fill: new Color(198, 58, 32, 61), border: new Color(224, 86, 47, 153), text: new Color(255, 138, 98, 255) },
-    amber: { fill: new Color(217, 162, 39, 46), border: new Color(217, 162, 39, 140), text: new Color(217, 162, 39, 255) },
-    muted: { fill: new Color(0, 0, 0, 102), border: new Color(194, 146, 69, 36), text: new Color(237, 226, 204, 87) },
+    default: { fill: Color.WHITE.clone().set(0, 0, 0, 128), border: Color.WHITE.clone().set(194, 146, 69, 66), text: Color.WHITE.clone().set(237, 226, 204, 204) },
+    gold: { fill: Color.WHITE.clone().set(194, 146, 69, 255), border: Color.WHITE.clone().set(232, 200, 135, 255), text: Color.WHITE.clone().set(26, 18, 6, 255) },
+    jade: { fill: Color.WHITE.clone().set(111, 191, 142, 51), border: Color.WHITE.clone().set(111, 191, 142, 153), text: Color.WHITE.clone().set(111, 191, 142, 255) },
+    ember: { fill: Color.WHITE.clone().set(198, 58, 32, 61), border: Color.WHITE.clone().set(224, 86, 47, 153), text: Color.WHITE.clone().set(255, 138, 98, 255) },
+    amber: { fill: Color.WHITE.clone().set(217, 162, 39, 46), border: Color.WHITE.clone().set(217, 162, 39, 140), text: Color.WHITE.clone().set(217, 162, 39, 255) },
+    muted: { fill: Color.WHITE.clone().set(0, 0, 0, 102), border: Color.WHITE.clone().set(194, 146, 69, 36), text: Color.WHITE.clone().set(237, 226, 204, 87) },
   },
 
   // ── 七、品质六档（物品边框与名称，不做装饰） ──────────────────────
   quality: {
     /** 粗劣 */
-    common: new Color(185, 176, 160, 255),
+    common: Color.WHITE.clone().set(185, 176, 160, 255),
     /** 精良 */
-    fine: new Color(111, 191, 142, 255),
+    fine: Color.WHITE.clone().set(111, 191, 142, 255),
     /** 稀有 */
-    rare: new Color(111, 159, 216, 255),
+    rare: Color.WHITE.clone().set(111, 159, 216, 255),
     /** 史诗 */
-    epic: new Color(179, 123, 216, 255),
+    epic: Color.WHITE.clone().set(179, 123, 216, 255),
     /** 传说 */
-    legend: new Color(232, 163, 60, 255),
+    legend: Color.WHITE.clone().set(232, 163, 60, 255),
     /** 神话 */
-    myth: new Color(224, 86, 47, 255),
+    myth: Color.WHITE.clone().set(224, 86, 47, 255),
   },
 
   // ── 八、职业色（标签 / 立绘背光 / 卡片） ──────────────────────────
   classColor: {
-    warrior: new Color(201, 85, 58, 255), // #C9553A
-    mage: new Color(111, 143, 216, 255), // #6F8FD8
-    taoist: new Color(95, 168, 143, 255), // #5FA88F
+    warrior: Color.WHITE.clone().set(201, 85, 58, 255), // #C9553A
+    mage: Color.WHITE.clone().set(111, 143, 216, 255), // #6F8FD8
+    taoist: Color.WHITE.clone().set(95, 168, 143, 255), // #5FA88F
   },
 
   // ── 九、战斗飘字（世界层，不属于任何面板） ────────────────────────
   combat: {
     /** 伤害（-N） */
-    damage: new Color(255, 156, 122, 255), // #FF9C7A
+    damage: Color.WHITE.clone().set(255, 156, 122, 255), // #FF9C7A
     /** 暴击 */
-    crit: new Color(255, 194, 77, 255), // #FFC24D
+    crit: Color.WHITE.clone().set(255, 194, 77, 255), // #FFC24D
     /** MISS / 未命中 */
-    miss: new Color(216, 207, 192, 255), // #D8CFC0
+    miss: Color.WHITE.clone().set(216, 207, 192, 255), // #D8CFC0
     /** 格挡 */
-    blocked: new Color(255, 200, 60, 255), // #FFC83C
+    blocked: Color.WHITE.clone().set(255, 200, 60, 255), // #FFC83C
     /** 经验获取 */
-    exp: new Color(232, 200, 135, 255), // gold4
+    exp: Color.WHITE.clone().set(232, 200, 135, 255), // gold4
     /** 正向变化（战力上升 / 治疗） */
-    up: new Color(111, 191, 142, 255), // jade
+    up: Color.WHITE.clone().set(111, 191, 142, 255), // jade
     /** 负向变化（战力下降） */
-    down: new Color(255, 138, 98, 255), // ember4
+    down: Color.WHITE.clone().set(255, 138, 98, 255), // ember4
   },
 
-  // ── 十、字号阶（px @1920×1080） ───────────────────────────────────
-  fontSize: {
-    f10: 10, // 角标、键名、坐标
-    f11: 11, // 极小说明、版本号
-    f12: 12, // 列表行次要文字、HUD 提示
-    f13: 13, // 列表正文、说明
-    f14: 14, // 弹窗标题、行主文字、按钮（中）
-    f16: 16, // 区块小标题、输入框
-    f18: 18, // 主按钮、卡片名
-    f20: 20, // 面板标题、角色名牌
-    f24: 24, // 弹窗主标题
-    f28: 28, // 场景副标题
-    f32: 32, // 场景标题
-    f40: 40, // 强调数字、大标题
-    f56: 56, // 场景主标题
-    f72: 72, // 品牌字（仅登录 / 选角）
-  },
 
-  // ── 十一、间距阶（4 的倍数，HUD 微调允许 2/6/10） ─────────────────
-  spacing: {
-    sp1: 2,
-    sp2: 4,
-    sp3: 6,
-    sp4: 8,
-    sp5: 10,
-    sp6: 12,
-    sp7: 14,
-    sp8: 16,
-    sp9: 20,
-    sp10: 24,
-    sp11: 28,
-    sp12: 32,
-    sp13: 40,
-    sp14: 48,
-    sp15: 64,
-    sp16: 80,
-    /** 弹窗左右内边距 */
-    padDialog: 20,
-    /** 弹窗纵向内边距 */
-    padDialogY: 14,
-    /** 列表行间距 */
-    gapRow: 6,
-    /** 卡片网格间距 */
-    gapCard: 10,
-    /** 背包格子间距 */
-    gapSlot: 3,
-    /** 多栏弹窗列间距 */
-    colGap: 18,
-    /** HUD 元素距屏幕边的最小距离 */
-    hudEdge: 24,
-  },
 
   // ── 十二、圆角 ────────────────────────────────────────────────────
   radius: {
@@ -275,7 +228,7 @@ export const tokens = {
 
   // ── 十六、舞台与弹窗尺寸 ──────────────────────────────────────────
   stage: {
-    size: new Size(1920, 1080),
+    size: Size.ZERO.clone().set(1920, 1080),
     /** 弹窗预设宽高（ui.css --dlg-*） */
     dlgWidthSm: 420,
     dlgWidthMd: 600,

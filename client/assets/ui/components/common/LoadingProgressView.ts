@@ -15,7 +15,8 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 只剩这几样是**随加载进度连续变化**、场景烘不出来的矢量绘制：
  * ① 进度弧（底轨恒在 + 金色弧随 ratio 增长）；② 底部条填充宽度与末端亮点；
  * ③ 四阶段圆点与文字的三态色。它们按「绘制组件画自己」的口径收在本组件里，
- * 几何 / 配色全部读 `configs/scenes.loadingLayout`（唯一来源，组件不写死样式值），
+ * 几何 / 配色的**数据接口**读 `configs/scenes.loadingLayout` 的 ring/bar（静态外观唯一真相在
+ * Loading.scene，生成期只读镜像在 `tools/config-snapshots/scenes.cjs`），组件不写死样式值；
  * `Loading.ts` 只调 `setProgress(ratio)` 一个数据接口 —— 与 RatioBar / MonsterInfoPanelView 同性质。
  *
  * `executeInEditMode` 让编辑器里打开场景就能看到静态底轨 / 刻度（所见即所得）；
@@ -90,7 +91,7 @@ export default class LoadingProgressView extends Component {
       paintProgressBar(
         this.fillGraphics,
         this.dotGraphics,
-        bar,
+        { ...bar, fillColor: bar.fillTint },
         ratio,
         indexColor(bar, nowIndex),
         dotColors,

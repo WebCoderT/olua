@@ -38,15 +38,22 @@ const readServer = (rel) => fs.readFileSync(path.join(SERVER_ROOT, rel), "utf8")
 //#region 编译 game-config（cc 垫片；配置层没有引擎行为）
 
 const CC_SHIM = `/** cc 垫片：configs 只用这四个类做数据构造 */
-class Vec2 { constructor(x = 0, y = 0) { this.x = x; this.y = y; } }
-class Vec3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } }
-class Size { constructor(width = 0, height = 0) { this.width = width; this.height = height; } }
+class Vec2 { constructor(x = 0, y = 0) { this.x = x; this.y = y; } clone() { return new Vec2(this.x, this.y); } set(x = 0, y = 0) { this.x = x; this.y = y; return this; } }
+Vec2.ZERO = new Vec2(0, 0);
+class Vec3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } clone() { return new Vec3(this.x, this.y, this.z); } set(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; return this; } }
+Vec3.ZERO = new Vec3(0, 0, 0);
+class Size { constructor(width = 0, height = 0) { this.width = width; this.height = height; } clone() { return new Size(this.width, this.height); } set(width = 0, height = 0) { this.width = width; this.height = height; return this; } }
+Size.ZERO = new Size(0, 0);
 class Color {
   constructor(r = 255, g = 255, b = 255, a = 255) {
     if (typeof r === "string") { this.hex = r; this.r = 0; this.g = 0; this.b = 0; this.a = 255; return; }
     this.r = r; this.g = g; this.b = b; this.a = a;
   }
+  clone() { return new Color(this.r, this.g, this.b, this.a); }
+  set(r = 255, g = 255, b = 255, a = 255) { this.r = r; this.g = g; this.b = b; this.a = a; return this; }
+  setFromString(hex) { this.hex = hex; this.r = 0; this.g = 0; this.b = 0; this.a = 255; return this; }
 }
+Color.fromHEX = (out, hex) => out.setFromString(hex);
 Color.WHITE = new Color(255, 255, 255, 255);
 Color.BLACK = new Color(0, 0, 0, 255);
 module.exports = { Vec2, Vec3, Size, Color };

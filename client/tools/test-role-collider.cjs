@@ -44,7 +44,7 @@ function main() {
   //#region 一、配置：圆半径 + 圆心贴地
   const cfg = read("assets/configs/role.ts");
   const radiusMatch = /colliderRadius:\s*([\d.]+)/.exec(cfg);
-  const offsetMatch = /colliderOffset:\s*new Vec2\((-?[\d.]+),\s*(-?[\d.]+)\)/.exec(cfg);
+  const offsetMatch = /colliderOffset:\s*(?:new Vec2|Vec2\.ZERO\.clone\(\)\.set)\((-?[\d.]+),\s*(-?[\d.]+)\)/.exec(cfg);
 
   check("roleBody 用 colliderRadius（圆），不再有 colliderSize", !!radiusMatch && !/colliderSize/.test(stripComments(cfg)));
   check("colliderOffset 存在且为 Vec2", !!offsetMatch);

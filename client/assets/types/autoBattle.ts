@@ -14,6 +14,8 @@ import { Color, Size } from "cc";
  *
  * **样式与几何不在下发范围**（`routeLine` / `npcObstacleSize` 的颜色 / 半径 / 间距都没有运营含义，
  * 属于表现层常量）：它们既不该进 JSON 配置，也不该让运营在后台改出「看不见的路线」。
+ *
+ * #2293：本文件是**玩法数据 + 服务端快照映射**，不是 UI 样式配置，故从 configs/ 迁到 types/。
  */
 export const autoBattle = {
   /** 自动选目标的最大距离（像素，0 = 不限，全图取最近）；快照 runtimeParams.autoBattle 覆写 */
@@ -34,7 +36,7 @@ export const autoBattle = {
   /** 跑步速度（像素/秒；#1564）：右键 / Shift / 摇杆推满 / 自动寻路的跑步档共用 */
   runSpeed: 0,
   /** A* 网格单元边长（像素），越小越贴合障碍、搜索越慢；快照覆写 */
-  cellSize: 0,
+  gridCellPx: 0,
   /** 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格，避免自动走位贴墙卡住；快照覆写 */
   clearance: 0,
   /**
@@ -43,7 +45,7 @@ export const autoBattle = {
    * 这里的摊开中心 = 点位 + (0, `npcObstacleOffsetY`)，两边必须一致 —— 否则调试显示的碰撞框
    * 与 A* 占位是两个形状，「比对」比对出矛盾。键名带 npc 是历史（#1339 先给 NPC 用），别再改回只服务 NPC。
    */
-  npcObstacleSize: new Size(100, 60),
+  npcObstacleSize: Size.ZERO.clone().set(100, 60),
   /** NPC 占位盒中心相对点位（脚下）的纵向偏移（引擎 y 向上，正 = 脚下上方，盒占立绘最下面） */
   npcObstacleOffsetY: 30,
   /** 重新寻路间隔（毫秒）：目标会移动（游走/被击退），路径要定期重算；快照覆写 */
@@ -72,7 +74,7 @@ export const autoBattle = {
    */
   routeLine: {
     /** 点与终点圆点的颜色（白色半透明，压在地面上不遮挡地形） */
-    color: new Color(255, 255, 255, 220),
+    color: Color.WHITE.clone().set(255, 255, 255, 220),
     /** 单个点半径（世界像素） */
     dotRadius: 3,
     /** 相邻点间距（世界像素）：点状线的疏密 */
@@ -133,7 +135,7 @@ export function applyAutoBattleParams(params: Partial<AutoBattleTuning> | undefi
   autoBattle.walkSpeed = rate(params.walkSpeed, autoBattle.walkSpeed);
   autoBattle.runSpeed = rate(params.runSpeed, autoBattle.runSpeed);
   // 网格边长与重试次数必须 ≥ 1（0 会让寻路 / 放弃逻辑失去意义）
-  autoBattle.cellSize = rate(params.cellSize, autoBattle.cellSize);
+  autoBattle.gridCellPx = rate(params.cellSize, autoBattle.gridCellPx);
   autoBattle.clearance = num(params.clearance, autoBattle.clearance);
   autoBattle.repathInterval = num(params.repathInterval, autoBattle.repathInterval);
   autoBattle.stuckInterval = num(params.stuckInterval, autoBattle.stuckInterval);

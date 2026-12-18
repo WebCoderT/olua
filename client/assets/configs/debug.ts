@@ -25,18 +25,18 @@ export const debugConfig = {
    * 配色口径：静态障碍红、角色自身绿、刷怪区域黄（三者常同屏出现，用颜色区分来源）
    */
   rangeStyle: {
-    /** 范围框线宽（像素） */
-    lineWidth: 3,
+    /** 范围框线宽（像素）—— 绘制载体的描边宽度数据 */
+    strokeWidth: 3,
     /** 范围框填充透明度（低透明度，避免遮挡地图与角色） */
     fillAlpha: 40,
     /** 名称字号与文本尺寸（窄区域下允许超出宽度，保证名称完整可读） */
     nameFontSize: 14,
-    nameSize: new Size(260, 18),
+    nameSize: Size.ZERO.clone().set(260, 18),
     /** 静态障碍（Tiled 碰撞区 / NPC / 怪物） */
-    obstacleColor: new Color(255, 64, 64),
+    obstacleColor: Color.WHITE.clone().set(255, 64, 64),
     /** 角色自身 */
-    roleColor: new Color(64, 255, 128),
+    roleColor: Color.WHITE.clone().set(64, 255, 128),
     /** 怪物刷怪区域（无碰撞体，与碰撞体区分） */
-    areaColor: new Color(255, 208, 64),
+    areaColor: Color.WHITE.clone().set(255, 208, 64),
   },
 };

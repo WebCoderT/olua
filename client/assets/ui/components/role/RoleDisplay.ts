@@ -5,7 +5,7 @@ import { ACTION, DIRECTION } from "../../../types/animation";
 import { actionFinishTimeoutMarginSeconds } from "../../../configs/animation";
 import { PHYSICS_PTM_RATIO, roleBody, roleRigid } from "../../../configs/role";
 import { SkillContextInput } from "../../../types/skill";
-import { autoBattle } from "../../../configs/autoBattle";
+import { autoBattle } from "../../../types/autoBattle";
 import LayerManager from "../../core/LayerManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import VectorBarFill from "../hud/VectorBarFill";

@@ -9,8 +9,9 @@
  * 为什么必须共用：两处各写一遍的话，改个间距就会漂 —— 那就又回到 #1651 要修的那个问题上
  * （改前弹窗里画的三行示意带底板，而真实行没有底板，预览与真实本来就不一致）。
  *
- * 几何抄 `configs/character.ts` 的 `skillListDialogLayout.row`（#1891 迁入；本文件是 .cjs，
- * 读不了 TS，只能常量快照）：改版面改 configs 再同步这里。
+ * 这份几何是 `SkillRow.prefab` 的**生成期只读镜像**（#2293 零豁免）：真相是本 prefab
+ * 与这份常量，运行时 TS 不读也不覆写。configs/character.ts 的 skillListDialogLayout.row
+ * 已随 #2293 删除，改版面直接改这里再重跑生成器。
  *
  * 行高 85 是**固定契约**（#2260）：按最多 4 行说明烘死 —— 20(name) + 3(gap) +
  * 4×14(desc) + 2×3(paddingY) = 85。运行时不再按字数重算行高、不再重摆子件：
@@ -21,7 +22,7 @@ const { addSpriteSlot } = require("./lib-parts.cjs");
 
 const T = TOKENS;
 
-/** 技能行几何（= skillListDialogLayout.row 的快照） */
+/** 技能行几何（SkillRow.prefab 的生成期只读镜像；#2293 起不再对应任何 TS 配置） */
 const SKILL_ROW = {
   width: 478,
   /** 固定行高：20 + 3 + 4×14 + 2×3 = 85（说明列按最多 4 行烘死） */

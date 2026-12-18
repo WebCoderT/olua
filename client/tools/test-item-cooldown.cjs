@@ -229,8 +229,12 @@ try {
   check(slotPrefabText.includes('"_active": false'), "冷却标签在 prefab 里默认隐藏", "");
   const iconView = read("assets/ui/components/common/GoodIconView.ts");
   check(/markClickThrough\(this\.cooldownNode\)/.test(iconView), "冷却标签点击穿透（纯展示不拦命中）", "");
+  // #2293：冷却标签样式已烘进 Slot.prefab（上面已守），生成期只读镜像供改版面；
+  // configs/role.ts 不再持有 cooldown 样式（零豁免），只留运行时数据接口。
+  const cooldownSnapshot = read("tools/config-snapshots/role.cjs");
+  check(/"cooldown":\s*\{/.test(cooldownSnapshot), "冷却标签样式在生成期只读镜像（不在 configs）", "");
   const roleConfig = read("assets/configs/role.ts");
-  check(/cooldown:\s*\{/.test(roleConfig), "bagGridLayout.cooldown 样式配置存在（样式进配置）", "");
+  check(!/cooldown:\s*\{/.test(roleConfig), "configs/role.ts 不再持有 cooldown 样式（#2293 零豁免）", "");
   //#endregion
 
   //#region 五、驱动链（源级）

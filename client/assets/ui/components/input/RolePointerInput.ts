@@ -1,5 +1,5 @@
 import { Collider2D, EventMouse, Input, input, isValid, Node, Vec2, Vec3 } from "cc";
-import { autoBattle } from "../../../configs/autoBattle";
+import { autoBattle } from "../../../types/autoBattle";
 import { pointerMove } from "../../../configs/role";
 import LayerManager from "../../core/LayerManager";
 import MonsterManager from "../../core/MonsterManager";

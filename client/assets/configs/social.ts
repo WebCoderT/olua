@@ -51,16 +51,16 @@ export type RelationKind = (typeof RELATION)[keyof typeof RELATION];
  * 只把「有关系的」染出来 —— 满屏花花绿绿反而看不清谁是谁。
  */
 export const relationColors: Record<RelationKind, Color> = {
-  [RELATION.SELF]: new Color(255, 255, 255, 255),
+  [RELATION.SELF]: Color.WHITE.clone().set(255, 255, 255, 255),
   // 拉黑用暗灰：正常情况下根本看不到这个人（服务端已过滤），这个颜色只用在名单里
-  [RELATION.BLOCK]: new Color(120, 126, 138, 255),
-  [RELATION.ENEMY]: new Color(255, 91, 91, 255),
+  [RELATION.BLOCK]: Color.WHITE.clone().set(120, 126, 138, 255),
+  [RELATION.ENEMY]: Color.WHITE.clone().set(255, 91, 91, 255),
   // 同队用金色（#399）：比同帮的蓝更暖、比好友的绿更亮，满屏里一眼能挑出「自己人」
-  [RELATION.PARTY]: new Color(255, 209, 102, 255),
-  [RELATION.GUILD]: new Color(110, 168, 255, 255),
-  [RELATION.FRIEND]: new Color(123, 224, 123, 255),
-  [RELATION.MAP]: new Color(255, 255, 255, 255),
-  [RELATION.NORMAL]: new Color(200, 200, 200, 255),
+  [RELATION.PARTY]: Color.WHITE.clone().set(255, 209, 102, 255),
+  [RELATION.GUILD]: Color.WHITE.clone().set(110, 168, 255, 255),
+  [RELATION.FRIEND]: Color.WHITE.clone().set(123, 224, 123, 255),
+  [RELATION.MAP]: Color.WHITE.clone().set(255, 255, 255, 255),
+  [RELATION.NORMAL]: Color.WHITE.clone().set(200, 200, 200, 255),
 };
 
 /** 关系中文名（社交面板每行右侧的标签） */

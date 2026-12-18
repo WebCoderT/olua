@@ -139,6 +139,41 @@ export default abstract class BaseDialog {
     return true;
   }
 
+  /**
+   * 静态壳打开（#2293 零豁免）：标题与尺寸只读本体 prefab 内嵌的 DialogFrame override。
+   *
+   * 与 openFrame 的生命周期完全一致，只是宿主改为 createStaticDialogHost（零像素空壳），
+   * 不再把 name/title/size 当参数传进来覆盖节点。子类在 build 回调里实例化本体 prefab 并
+   * 调 mountShellBody(node, dialog) 把内嵌壳绑成整窗行为宿主。
+   */
+  protected openStatic(
+    name: string,
+    build: (dialog: Node, body: Node) => void,
+    reopen?: (dialog: Node, body: Node) => void,
+  ): boolean {
+    if (this.dialog && isValid(this.dialog)) {
+      if (this.dialog.active) {
+        this.close();
+        return false;
+      }
+      this.dialog.active = true;
+      LayerManager.addDialogToUILayer(this.dialog);
+      if (reopen) reopen(this.dialog, this.body!);
+      this.onOpen();
+      return true;
+    }
+    this.reset();
+    this.dialog = createStaticDialogHost(name);
+    blockClickThrough(this.dialog);
+    LayerManager.addDialogToUILayer(this.dialog);
+    this.dialog.on(DIALOG_CLOSE_EVENT, () => this.close());
+    this.body = new Node(`${name}_body`);
+    this.dialog.addChild(this.body);
+    build(this.dialog, this.body);
+    this.onOpen();
+    return true;
+  }
+
   /** 关闭：钩子先行（退订 / 清定时器），再销毁并清引用；保留型弹窗只隐藏，不销毁 */
   close() {
     this.onClose();
