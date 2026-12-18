@@ -8,15 +8,15 @@ import { T } from "./tokens";
  */
 export const uiSize = {
   /** 按钮尺寸（大/中/小）：48 主行动 / 36 常规 / 24 行内（ui.css .btn 三档） */
-  bigButtonSize: new Size(183, 48),
-  middleButtonSize: new Size(123, 36),
-  smallButtonSize: new Size(56.5, 24),
+  bigButtonSize: Size.ZERO.clone().set(183, 48),
+  middleButtonSize: Size.ZERO.clone().set(123, 36),
+  smallButtonSize: Size.ZERO.clone().set(56.5, 24),
   /** 按钮文字尺寸（大/中/小） */
   smallButtonFontSize: T.fontSize.f10,
   middleButtonFontSize: T.fontSize.f14,
   bigButtonFontSize: T.fontSize.f18,
   /** 通用关闭按钮尺寸（弹窗框用，见 dialogs.dialogFrame.closeButton） */
-  closeButtonSize: new Size(30, 30),
+  closeButtonSize: Size.ZERO.clone().set(30, 30),
 };
 
 /**
@@ -53,24 +53,24 @@ export const buttonTone = {
   },
   /** 金键（整理 / 回收这类次要主动作） */
   gold: {
-    fill: new Color(36, 26, 16, 255), // #241A10
-    fillTop: new Color(58, 44, 26, 255), // #3A2C1A
+    fill: Color.WHITE.clone().set(36, 26, 16, 255), // #241A10
+    fillTop: Color.WHITE.clone().set(58, 44, 26, 255), // #3A2C1A
     border: T.gold[2],
     text: T.gold[5],
     fillTopRatio: 0.55,
   },
   /** 危险（删除 / 丢弃）：暗朱底 + 朱红字，不做高饱和填充 */
   danger: {
-    fill: new Color(36, 16, 10, 255), // #24100A
-    fillTop: new Color(58, 23, 14, 255), // #3A170E
-    border: new Color(198, 58, 32, 153),
+    fill: Color.WHITE.clone().set(36, 16, 10, 255), // #24100A
+    fillTop: Color.WHITE.clone().set(58, 23, 14, 255), // #3A170E
+    border: Color.WHITE.clone().set(198, 58, 32, 153),
     text: T.ember[4],
     fillTopRatio: 0.55,
   },
   /** 次要（只有一圈弱线，点上去才亮） */
   ghost: {
-    fill: new Color(0, 0, 0, 0),
-    fillTop: new Color(0, 0, 0, 0),
+    fill: Color.WHITE.clone().set(0, 0, 0, 0),
+    fillTop: Color.WHITE.clone().set(0, 0, 0, 0),
     border: T.line[2],
     text: T.text[2],
     fillTopRatio: 0,
@@ -96,9 +96,9 @@ export const buttonTone = {
    */
   solidJade: {
     fill: T.jadeDeep,
-    fillTop: new Color(89, 158, 116, 255), // #599E74 jadeDeep → jade 之间的中间档
+    fillTop: Color.WHITE.clone().set(89, 158, 116, 255), // #599E74 jadeDeep → jade 之间的中间档
     border: T.jade,
-    text: new Color(234, 247, 239, 255), // #EAF7EF 浅玉字
+    text: Color.WHITE.clone().set(234, 247, 239, 255), // #EAF7EF 浅玉字
     fillTopRatio: 0.35,
   },
   /** 红（删除 / 危险 / 扣除）：深朱底 + 朱红亮带 + 暖白字 */

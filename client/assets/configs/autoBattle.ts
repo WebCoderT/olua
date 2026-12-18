@@ -43,7 +43,7 @@ export const autoBattle = {
    * 这里的摊开中心 = 点位 + (0, `npcObstacleOffsetY`)，两边必须一致 —— 否则调试显示的碰撞框
    * 与 A* 占位是两个形状，「比对」比对出矛盾。键名带 npc 是历史（#1339 先给 NPC 用），别再改回只服务 NPC。
    */
-  npcObstacleSize: new Size(100, 60),
+  npcObstacleSize: Size.ZERO.clone().set(100, 60),
   /** NPC 占位盒中心相对点位（脚下）的纵向偏移（引擎 y 向上，正 = 脚下上方，盒占立绘最下面） */
   npcObstacleOffsetY: 30,
   /** 重新寻路间隔（毫秒）：目标会移动（游走/被击退），路径要定期重算；快照覆写 */
@@ -72,7 +72,7 @@ export const autoBattle = {
    */
   routeLine: {
     /** 点与终点圆点的颜色（白色半透明，压在地面上不遮挡地形） */
-    color: new Color(255, 255, 255, 220),
+    color: Color.WHITE.clone().set(255, 255, 255, 220),
     /** 单个点半径（世界像素） */
     dotRadius: 3,
     /** 相邻点间距（世界像素）：点状线的疏密 */

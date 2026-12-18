@@ -14,7 +14,7 @@ import { T } from "./tokens";
 export const nobleDialogLayout = {
   name: "noble_dialog",
   title: "贵族等级",
-  size: new Size(800, 460),
+  size: Size.ZERO.clone().set(800, 460),
 };
 
 /**
@@ -26,7 +26,7 @@ export const nobleDialogLayout = {
 export const noblePrivilegeLayout = {
   /** 左列档位卡片 */
   card: {
-    size: new Size(172, 44),
+    size: Size.ZERO.clone().set(172, 44),
     radius: T.radius.r2,
     fill: T.surface[3],
     fillSelected: T.line[1],
@@ -58,12 +58,12 @@ export const noblePrivilegeLayout = {
     thresholdColor: T.text[3],
     /** 特权物品格（未激活时沿用字号 / 文案框） */
     fontSize: T.fontSize.f11,
-    labelSize: new Size(120, 18),
-    iconSize: new Size(34, 34),
+    labelSize: Size.ZERO.clone().set(120, 18),
+    iconSize: Size.ZERO.clone().set(34, 34),
     radius2: T.radius.r1,
     glyphColor: T.gold[3],
     glyphFontSize: T.fontSize.f18,
-    glyphSize: new Size(30, 30),
+    glyphSize: Size.ZERO.clone().set(30, 30),
   },
   /** 右栏特权卡图标色调（称号 = 史诗金紫 / 特效 = 传说金；仅展示，无判档语义） */
   titleTone: T.gold[3],

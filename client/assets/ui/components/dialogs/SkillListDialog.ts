@@ -4,11 +4,10 @@ import { oeccupationSkills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
 import type { SkillId } from "../../../types/skill";
-import BaseDialog from "./dialog-kit";
+import BaseDialog, { mountShellBody } from "./dialog-kit";
 import SkillDetailDialog from "./SkillDetailDialog";
 import SkillListBody from "./SkillListBody";
 import SkillRow from "./SkillRow";
-import { skillListDialogLayout } from "../../../configs/character";
 import GuideStore from "../../core/GuideStore";
 import { GUIDE_EVENT } from "../../../types/guide";
 
@@ -53,9 +52,10 @@ export default class SkillListDialog extends BaseDialog {
 
   /** 打开/关闭技能列表弹窗（开关：已开则关） */
   open() {
-    const cfg = skillListDialogLayout;
-    const opened = this.openFrame(
-      { name: cfg.name, title: cfg.title, size: cfg.size },
+    // #2293 零豁免：标题「技能」与 520×380 尺寸烘在本体 prefab 内嵌的 DialogFrame override，
+    // 运行时只读，不再经 createDialog 传 name/title/size（见 configs/character.ts 注释）。
+    const opened = this.openStatic(
+      "skill_list_dialog",
       (dialog) => {
         this.mountPrefab(dialog);
         this.rebuild();
@@ -85,6 +85,8 @@ export default class SkillListDialog extends BaseDialog {
     this.listContent = view.listContent;
     this.rowPrefab = view.rowPrefab;
     dialog.addChild(node);
+    // 内嵌壳接整窗行为（关闭 / 拖拽 / 置顶）；标题与尺寸只读 prefab，TS 不覆写
+    mountShellBody(node, dialog);
   }
 
   /**

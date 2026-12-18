@@ -56,7 +56,7 @@ export const roleInfoBarPrefab = {
  * 代码不在运行时加回来）。#2264 起静态件口径收严：根 UITransform / 视口 Mask / 底图
  * UIOpacity / 网格 / 路线层 / 点位层 Graphics 全部由 prefab 烘好，运行时**只读引用**，
  * 缺节点/缺组件直接 fail-fast，不再 addComponent 补挂、不再走旧工厂兜底重建。
- * 动态数据（底图 spriteFrame/尺寸/缩放/位置、坐标点、路线指示线）仍由代码逐帧写入 ——
+ * 动态数据（底图帧图/尺寸/缩放/位置、坐标点、路线指示线）仍由代码逐帧写入 ——
  * 它们是每帧变化的运行时状态，不是可烘焙的静态外观。
  */
 export const smallMapPrefab = {

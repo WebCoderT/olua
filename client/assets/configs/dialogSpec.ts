@@ -15,7 +15,7 @@
  * - 尺寸只写设计稿 `.panel` 上真实声明的 `width:NNNpx;height:NNNpx`（脚本会去稿里核对，
  *   写了稿上没有的尺寸 = 审计红）。场景页没有弹窗尺寸，`size` 写 null。
  * - `asset` 相对 `client/assets/ui/prefabs/`（场景页相对 `client/assets/scenes/`，form = scene）。
- * - `config` 相对 `client/assets/configs/`（#1905 本表自 configs/layout/dialogSpec.ts 迁入 configs/ 顶层，口径随迁）；审计要求该文件里存在 `new Size(W, H)`。
+ * - `config` 相对 `client/assets/configs/`（#1905 本表自 configs/layout/dialogSpec.ts 迁入 configs/ 顶层，口径随迁）；审计要求该文件里存在 `Size.ZERO.clone().set(W, H)`。
  * - 同一屏有多个窗（07 列表 + 详情、10 公告板 + 强提示、11 任务 + 详情）就写多行，page 相同。
  */
 

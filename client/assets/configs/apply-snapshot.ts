@@ -197,12 +197,12 @@ function rowToEquipmentData(row: EquipmentRow): EquipmentData {
     in: row.inAtlas,
     out: row.outAtlas,
     tags: row.tags,
-    inPosition: new Vec2(row.inPosX, row.inPosY),
+    inPosition: Vec2.ZERO.clone().set(row.inPosX, row.inPosY),
     inScaleX: row.inScaleX,
     inScaleY: row.inScaleY,
     inRotate: row.inRotate,
     outScale: row.outScale,
-    outPositions: (row.outPositions ?? []).map((point) => new Vec2(point.x, point.y)),
+    outPositions: (row.outPositions ?? []).map((point) => Vec2.ZERO.clone().set(point.x, point.y)),
     prefix: variant.prefix as EquipmentData["prefix"],
     suffix: variant.suffix as EquipmentData["suffix"],
     recyclePrice: row.sellPrice,
@@ -430,7 +430,7 @@ function rememberBaseline(target: OutTransform): void {
     target,
     outScale: target.outScale,
     // 深拷贝：覆写是整份换掉 outPositions，但以后若有人改成就地写，浅拷贝的基线会跟着一起变
-    outPositions: (target.outPositions ?? []).map((point) => new Vec2(point.x, point.y)),
+    outPositions: (target.outPositions ?? []).map((point) => Vec2.ZERO.clone().set(point.x, point.y)),
     outManual: target.outManual === true,
   });
 }
@@ -439,7 +439,7 @@ function rememberBaseline(target: OutTransform): void {
 export function resetEquipAlignRows(): void {
   for (const entry of alignBaselines) {
     entry.target.outScale = entry.outScale;
-    entry.target.outPositions = entry.outPositions.map((point) => new Vec2(point.x, point.y));
+    entry.target.outPositions = entry.outPositions.map((point) => Vec2.ZERO.clone().set(point.x, point.y));
     entry.target.outManual = entry.outManual;
   }
   alignBaselines.length = 0;
@@ -467,7 +467,7 @@ function applyEquipAlignRow(row: EquipAlign): void {
 function applyOutGeometry(target: OutTransform, row: EquipAlign): void {
   rememberBaseline(target);
   target.outScale = row.outScale > 0 ? row.outScale : 1;
-  target.outPositions = row.outPositions.map((point) => new Vec2(point.x, point.y));
+  target.outPositions = row.outPositions.map((point) => Vec2.ZERO.clone().set(point.x, point.y));
   target.outManual = row.outManual;
 }
 
@@ -519,13 +519,13 @@ const inAlignBaselines: Array<{
 
 function rememberInBaseline(target: InTransform): void {
   if (inAlignBaselines.some((entry) => entry.target === target)) return;
-  const position = target.inPosition ?? new Vec2();
+  const position = target.inPosition ?? Vec2.ZERO.clone().set();
   inAlignBaselines.push({
     target,
     inScaleX: target.inScaleX ?? 1,
     inScaleY: target.inScaleY ?? 1,
     // 深拷贝：覆写是整份换掉 inPosition，但基线不能共享同一个 Vec2 引用
-    inPosition: new Vec2(position.x, position.y),
+    inPosition: Vec2.ZERO.clone().set(position.x, position.y),
     inManual: target.inManual === true,
   });
 }
@@ -535,7 +535,7 @@ export function resetEquipInAlignRows(): void {
   for (const entry of inAlignBaselines) {
     entry.target.inScaleX = entry.inScaleX;
     entry.target.inScaleY = entry.inScaleY;
-    entry.target.inPosition = new Vec2(entry.inPosition.x, entry.inPosition.y);
+    entry.target.inPosition = Vec2.ZERO.clone().set(entry.inPosition.x, entry.inPosition.y);
     entry.target.inManual = entry.inManual;
   }
   inAlignBaselines.length = 0;
@@ -560,7 +560,7 @@ function applyInGeometry(target: InTransform, row: EquipInAlign): void {
   // 0 / 负数缩放在客户端等于「这个节点消失」，所以坏值一律回 1
   target.inScaleX = row.inScaleX > 0 ? row.inScaleX : 1;
   target.inScaleY = row.inScaleY > 0 ? row.inScaleY : 1;
-  target.inPosition = new Vec2(row.inPosition.x, row.inPosition.y);
+  target.inPosition = Vec2.ZERO.clone().set(row.inPosition.x, row.inPosition.y);
   target.inManual = row.inManual === true;
 }
 
@@ -601,7 +601,7 @@ export function applyFashionAlignRows(rows: EquipAlign[]): void {
     if (!target) continue;
     rememberFashionOutBaseline(target);
     target.outScale = row.outScale > 0 ? row.outScale : 1;
-    target.outPositions = row.outPositions.map((point) => new Vec2(point.x, point.y));
+    target.outPositions = row.outPositions.map((point) => Vec2.ZERO.clone().set(point.x, point.y));
     target.outManual = row.outManual;
   }
 }
@@ -613,7 +613,7 @@ function rememberFashionOutBaseline(target: FashionOutTarget): void {
   fashionOutBaselines.push({
     target,
     outScale: target.outScale,
-    outPositions: target.outPositions?.map((point) => new Vec2(point.x, point.y)),
+    outPositions: target.outPositions?.map((point) => Vec2.ZERO.clone().set(point.x, point.y)),
     outManual: target.outManual,
   });
 }
@@ -622,7 +622,7 @@ function rememberFashionOutBaseline(target: FashionOutTarget): void {
 export function resetFashionAlignRows(): void {
   for (const entry of fashionOutBaselines) {
     entry.target.outScale = entry.outScale;
-    entry.target.outPositions = entry.outPositions?.map((point) => new Vec2(point.x, point.y));
+    entry.target.outPositions = entry.outPositions?.map((point) => Vec2.ZERO.clone().set(point.x, point.y));
     entry.target.outManual = entry.outManual;
   }
   fashionOutBaselines.length = 0;
@@ -639,7 +639,7 @@ export function applyFashionInAlignRows(rows: EquipInAlign[]): void {
     rememberFashionInBaseline(target);
     target.inScaleX = row.inScaleX > 0 ? row.inScaleX : 1;
     target.inScaleY = row.inScaleY > 0 ? row.inScaleY : 1;
-    target.inPosition = new Vec2(row.inPosition.x, row.inPosition.y);
+    target.inPosition = Vec2.ZERO.clone().set(row.inPosition.x, row.inPosition.y);
     target.inManual = row.inManual === true;
   }
 }
@@ -653,7 +653,7 @@ function rememberFashionInBaseline(target: FashionInTarget): void {
     target,
     inScaleX: target.inScaleX,
     inScaleY: target.inScaleY,
-    inPosition: position ? new Vec2(position.x, position.y) : undefined,
+    inPosition: position ? Vec2.ZERO.clone().set(position.x, position.y) : undefined,
     inManual: target.inManual,
   });
 }
@@ -663,7 +663,7 @@ export function resetFashionInAlignRows(): void {
   for (const entry of fashionInBaselines) {
     entry.target.inScaleX = entry.inScaleX;
     entry.target.inScaleY = entry.inScaleY;
-    entry.target.inPosition = entry.inPosition ? new Vec2(entry.inPosition.x, entry.inPosition.y) : undefined;
+    entry.target.inPosition = entry.inPosition ? Vec2.ZERO.clone().set(entry.inPosition.x, entry.inPosition.y) : undefined;
     entry.target.inManual = entry.inManual;
   }
   fashionInBaselines.length = 0;

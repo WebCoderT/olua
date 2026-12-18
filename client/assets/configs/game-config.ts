@@ -1688,7 +1688,7 @@ export const npcFeatureHandlers: Partial<Record<NpcFeatureKey, () => void>> = {}
  *
  * 整表重建而不是「覆写已有行」：客户端已经没有兜底数据，覆写等于「快照缺行就静默少一个 NPC」。
  * 缩放 / 偏移在库里是 NOT NULL（默认 1 / 0），所以这里无条件赋值 —— 与原先把
- * `scale` / `position` 当可选字段时渲染结果一致（setScale(1,1) / setPosition(0,0) 就是原样）。
+ * `scale` / `position` 当可选字段时渲染结果一致（等比缩放 1 / 位移 0 就是原样）。
  */
 export function applyNpcRows(rows: NpcRow[]): void {
   npcs.clear();
@@ -1698,8 +1698,8 @@ export function applyNpcRows(rows: NpcRow[]): void {
       label: row.label,
       src: row.src,
       feature: row.feature ?? "",
-      scale: new Vec3(row.scaleX, row.scaleY),
-      position: new Vec3(row.posX, row.posY),
+      scale: Vec3.ZERO.clone().set(row.scaleX, row.scaleY),
+      position: Vec3.ZERO.clone().set(row.posX, row.posY),
       // 延迟解析：行为在 npcClicks 里，那个文件可能比快照晚加载；
       // #1454 起**只按 feature 路由**（没配功能 = 默认对话，由 QuestTalk 负责，
       // 原来 0002 / 9002 的 id 硬编码一并退场）
@@ -2074,12 +2074,13 @@ export function toSkillEffect(row: SkillEffectSeedLike | null | undefined): Skil
     return { x: Number(item?.x) || 0, y: Number(item?.y) || 0 };
   });
   const scale = Number(row?.scale);
+  const depth = row?.layer !== "under" ? "over" : "under";
   return {
     resource,
     action: String(row?.action ?? "").trim(),
     playMode: row?.playMode === "loop" || row?.playMode === "hold_last" ? row.playMode : "once",
     duration: Math.max(0, Number(row?.duration) || 0),
-    layer: row?.layer === "under" ? "under" : "over",
+    layer: depth,
     offsets,
     scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
   };
@@ -2477,8 +2478,8 @@ export function applyMonsterPresentation(
   monsterResource.set(key, {
     icon: row.icon,
     out: row.out,
-    outOffset: new Vec2(row.outOffset.x, row.outOffset.y),
-    contentSize: new Size(row.contentSize.width, row.contentSize.height),
+    outOffset: Vec2.ZERO.clone().set(row.outOffset.x, row.outOffset.y),
+    contentSize: Size.ZERO.clone().set(row.contentSize.width, row.contentSize.height),
     // 快照只带「要改的动作」，其余动作走客户端默认（素材帧规格统一，见上面的怪物手感参数区）
     speedRate: { ...monsterDefaultSpeedRate, ...(row.speedRate ?? {}) },
     moveSpeed: row.moveSpeed,
@@ -2950,7 +2951,7 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
  */
 export const skillEffect = {
   /** 挂在释放者身上时的世界坐标偏移（角色 / 怪物锚点都在脚底，#1758，正数向上/向右） */
-  selfOffset: new Vec2(0, 0),
+  selfOffset: Vec2.ZERO.clone().set(0, 0),
 };
 
 /**
@@ -2962,7 +2963,7 @@ export const skillEffect = {
  */
 export const statusEffect = {
   /** 相对锚点（脚底；角色与怪物同口径，#1758）的世界坐标偏移 */
-  offset: new Vec2(0, 0),
+  offset: Vec2.ZERO.clone().set(0, 0),
   /** 循环播放帧率（每秒帧数） */
   frameRate: 12,
 };
@@ -2981,7 +2982,7 @@ export const selectIndicator = {
    * 不随体型补偿。此前的 `-40` 是「锚点在身体中心」时按 80 高的怪凑出来的数 ——
    * 矮怪会漏到地下、高怪会浮到半腰，换素材还要重对。
    */
-  offset: new Vec2(0, 0),
+  offset: Vec2.ZERO.clone().set(0, 0),
   /** 循环播放帧率（每秒帧数） */
   frameRate: 10,
 };

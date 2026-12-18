@@ -37,11 +37,11 @@ export const PHYSICS_PTM_RATIO = 32;
  */
 export const roleBody = {
   /** 角色显示尺寸（宽 × 高，世界单位） */
-  size: new Size(40, 70),
+  size: Size.ZERO.clone().set(40, 70),
   /** 碰撞圆半径（#1583：18，见上面为什么不是方盒、也不是六边形） */
   colliderRadius: 18,
   /** 圆心相对脚下原点的偏移：让圆**贴地**（圆心抬到半径高度，圆底边正好落在脚下 y=0） */
-  colliderOffset: new Vec2(0, 18),
+  colliderOffset: Vec2.ZERO.clone().set(0, 18),
 };
 
 /**
@@ -141,7 +141,7 @@ export interface RoleDefaultCloth {
 function roleGroundPositions(points: Array<[number, number]>): Vec2[] {
   // 长度必须与 directions 对齐：少了方向会在 RoleAppearance 里回落到第 0 项（整件歪掉）
   if (points.length !== directions.length) throw new Error(`裸模默认外观需要 ${directions.length} 个方向的位置`);
-  return points.map(([x, y]) => new Vec2(x, y));
+  return points.map(([x, y]) => Vec2.ZERO.clone().set(x, y));
 }
 
 /**
@@ -205,14 +205,14 @@ function occupationIntro(name: string, code: OECCUPATION, descriptionSize: Size)
 /** 职业介绍信息MAP */
 export const occupations = new Map<OECCUPATION, RoleOccupationInfo>();
 
-occupations.set(OECCUPATION.ZHAN, occupationIntro("战士", OECCUPATION.ZHAN, new Size(245, 51)));
-occupations.set(OECCUPATION.FA, occupationIntro("魔法师", OECCUPATION.FA, new Size(249, 69)));
-occupations.set(OECCUPATION.DAO, occupationIntro("道士", OECCUPATION.DAO, new Size(249, 69)));
+occupations.set(OECCUPATION.ZHAN, occupationIntro("战士", OECCUPATION.ZHAN, Size.ZERO.clone().set(245, 51)));
+occupations.set(OECCUPATION.FA, occupationIntro("魔法师", OECCUPATION.FA, Size.ZERO.clone().set(249, 69)));
+occupations.set(OECCUPATION.DAO, occupationIntro("道士", OECCUPATION.DAO, Size.ZERO.clone().set(249, 69)));
 
 /** 关系的角色信息显示位置关系map */
 export const roleInfoPositions = new Map<RELATION_SHIP, Vec2>();
-roleInfoPositions.set(RELATION_SHIP.SELF, new Vec2(-648, 324));
-roleInfoPositions.set(RELATION_SHIP.BROTHER, new Vec2());
+roleInfoPositions.set(RELATION_SHIP.SELF, Vec2.ZERO.clone().set(-648, 324));
+roleInfoPositions.set(RELATION_SHIP.BROTHER, Vec2.ZERO.clone().set());
 
 // 背包插槽行数和列数
 export const bagRow = 6; // 6行（稿 05：11×6 = 66 格）
@@ -278,14 +278,14 @@ export const defaultRoleSpeedRate: SpeedRate = {
 export const bagGridLayout = {
   name: "bag_grid",
   /** 网格中心（稿 05-bag：网格 578×303 居中，中心 -3） */
-  position: new Vec2(0, -3),
+  position: Vec2.ZERO.clone().set(0, -3),
   /** 558×303 = 11×48 + 10×3 宽、6×48 + 5×3 高（与稿的 slot 尺寸/间距一致） */
-  size: new Size(558, 303),
+  size: Size.ZERO.clone().set(558, 303),
   /** 行间距与单行尺寸（行宽 ÷ 格子宽决定每行格子数；稿 gap = 3） */
   rowSpacing: 3,
-  rowSize: new Size(558, 48),
+  rowSize: Size.ZERO.clone().set(558, 48),
   /** 单个格子尺寸（边框由 GameUiHelper 矢量现画，稿 .slot 无底色、只有 1px 金线） */
-  cellSize: new Size(48, 48),
+  cellSize: Size.ZERO.clone().set(48, 48),
 
   /**
    * 叠加数量角标（可叠加物品格子右下角的数字，内容见 configs/items.getStackBadge）
@@ -297,10 +297,10 @@ export const bagGridLayout = {
    */
   badge: {
     /** 标签框中心相对物品图标中心的偏移 */
-    position: new Vec2(11, -17),
+    position: Vec2.ZERO.clone().set(11, -17),
     /** 数字标签的字号与标签框 */
     fontSize: T.fontSize.f14,
-    size: new Size(24, 16),
+    size: Size.ZERO.clone().set(24, 16),
     /** 常规数量颜色 */
     color: T.text[1],
     /** 满叠（数量达到 maxStack）时的颜色 */
@@ -316,9 +316,9 @@ export const bagGridLayout = {
    */
   cooldown: {
     /** 居中在格子上：图标 40×40 居中在 48×48 的格子里，标签盖住图标即可 */
-    position: new Vec2(0, 0),
+    position: Vec2.ZERO.clone().set(0, 0),
     fontSize: T.fontSize.f14,
-    size: new Size(44, 18),
+    size: Size.ZERO.clone().set(44, 18),
     color: T.text[1],
   },
 
@@ -336,13 +336,13 @@ export const bagGridLayout = {
     /** 触发拖动的位移阈值（屏幕像素；小于它仍按点击处理） */
     threshold: 10,
     /** 跟随指针的幽灵图标：尺寸与不透明度（半透明＝这是个提起来的影子） */
-    ghostSize: new Size(50, 50),
+    ghostSize: Size.ZERO.clone().set(50, 50),
     ghostOpacity: 180,
     /** 拖动中源格物品压暗到的不透明度，以及松手/取消后恢复的值 */
     sourceOpacity: 70,
     restoreOpacity: 255,
     /** 落点高亮框：尺寸、描边宽度、相对尺寸的内缩与描边颜色 */
-    highlightSize: new Size(50, 50),
+    highlightSize: Size.ZERO.clone().set(50, 50),
     highlightLineWidth: 2,
     highlightInset: 3,
     highlightColor: T.gold[4],
@@ -359,12 +359,12 @@ export const bagGridLayout = {
 export const warehouseGridLayout = {
   name: "warehouse_grid",
   /** 可视区中心（视口在 WarehouseDialog.prefab 里摆，这里只给网格自己用的缺省） */
-  position: new Vec2(0, 6),
+  position: Vec2.ZERO.clone().set(0, 6),
   /** 可视区 580×362 = 11 列 × 7 行（稿 31：11×50 + 10×3 = 580，比背包的 48 格宽 2px、间距大 1px） */
-  size: new Size(580, 362),
+  size: Size.ZERO.clone().set(580, 362),
   rowSpacing: 3,
-  rowSize: new Size(580, 50),
-  cellSize: new Size(50, 50),
+  rowSize: Size.ZERO.clone().set(580, 50),
+  cellSize: Size.ZERO.clone().set(50, 50),
   badge: bagGridLayout.badge,
   /** 网格装在滚动视图里：按住格子位移超过它视为「滚动」而不是「点击取出」（与背包拖动阈值同一量级） */
   tapScrollThreshold: 10,

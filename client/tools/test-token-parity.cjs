@@ -66,16 +66,18 @@ function tsBlock(group) {
   return "";
 }
 
-/** 在指定对象块里解析 `key: ...` 的值：支持 new Color 与纯数字 */
+/** 在指定对象块里解析 `key: ...` 的值：支持 new Color / Color.WHITE.clone().set() 与纯数字（#2293 零豁免） */
 function tsValue(group, key) {
   const block = tsBlock(group);
   if (!block) return null;
-  const re = new RegExp(`(?:^|\\n)\\s*${key}\\s*:\\s*(new Color\\([^)]*\\)|-?[\\d.]+)`);
+  const re = new RegExp(`(?:^|\\n)\\s*${key}\\s*:\\s*(Color\\.WHITE\\.clone\\(\\)\\.set\\([^)]*\\)|new Color\\([^)]*\\)|-?[\\d.]+)`);
   const m = block.match(re);
   if (!m) return null;
   const raw = m[1];
-  if (raw.startsWith("new Color(")) {
-    const nums = raw.match(/-?[\d.]+/g).map(Number);
+  if (/[a-zA-Z]/.test(raw)) {
+    // 只取最外层构造参数里的数字：Color.WHITE.clone().set(...) / new Color(...) 里的圆点不属于数值
+    const paren = raw.slice(raw.lastIndexOf("(") + 1, raw.lastIndexOf(")"));
+    const nums = paren.match(/-?[\d.]+/g).map(Number);
     return nums.length === 3 ? [...nums, 255] : nums;
   }
   return [Number(raw)];
@@ -153,7 +155,7 @@ try {
   // ── 反证 ──────────────────────────────────────────────────────────────
   const brokenTs = tsText.replace("rPill: 999,", "rPill: 99,");
   check("反证：把 rPill 改错后判定必须红", /rPill: 999,/.test(tsText) && !/rPill: 999,/.test(brokenTs));
-  const brokenColor = tsText.replace("0: new Color(14, 9, 5, 255), // #0E0905", "0: new Color(14, 9, 6, 255), // #0E0905");
+  const brokenColor = tsText.replace("0: Color.WHITE.clone().set(14, 9, 5, 255), // #0E0905", "0: Color.WHITE.clone().set(14, 9, 6, 255), // #0E0905");
   check("反证：把 surface-0 改错后判定必须红", brokenColor !== tsText && tsValue("surface", "0").join(",") === "14,9,5,255");
 } catch (e) {
   failures += 1;

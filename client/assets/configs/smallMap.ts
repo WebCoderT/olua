@@ -28,7 +28,7 @@ export const smallMapConfig = {
   /** 怪物点颜色（稿 var(--ember-3)） */
   monsterDotColor: T.ember[3],
   /** 路线指示线颜色（白色点状线：自动寻路期间画在小地图上的路线；与大地图的 routeLine 同一处路线） */
-  routeColor: new Color(255, 255, 255, 235),
+  routeColor: Color.WHITE.clone().set(255, 255, 255, 235),
   /** 路线单个点半径（像素） */
   routeDotRadius: 1.6,
   /** 路线相邻点间距（像素） */

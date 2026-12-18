@@ -112,17 +112,17 @@ export const guideOverlayStyle = {
   },
   colors: {
     /** 遮罩：黑，透明度见 layout.maskOpacity */
-    mask: new Color(0, 0, 0, 150),
+    mask: Color.WHITE.clone().set(0, 0, 0, 150),
     /** 高亮描边（金色） */
-    frame: new Color(255, 214, 102, 255),
+    frame: Color.WHITE.clone().set(255, 214, 102, 255),
     /** 气泡底板（深蓝黑，半透明） */
-    bubble: new Color(16, 20, 32, 235),
+    bubble: Color.WHITE.clone().set(16, 20, 32, 235),
     /** 气泡描边（与高亮框同色） */
-    bubbleBorder: new Color(255, 214, 102, 255),
+    bubbleBorder: Color.WHITE.clone().set(255, 214, 102, 255),
     /** 标题 / 正文 / 进度三段文字 */
-    title: new Color(255, 214, 102, 255),
-    desc: new Color(226, 232, 240, 255),
-    progress: new Color(148, 163, 184, 255),
+    title: Color.WHITE.clone().set(255, 214, 102, 255),
+    desc: Color.WHITE.clone().set(226, 232, 240, 255),
+    progress: Color.WHITE.clone().set(148, 163, 184, 255),
   },
   /** 气泡圆角半径 */
   bubbleRadius: 12,
@@ -152,7 +152,7 @@ export const guideConfig = {
     /**
      * 气泡宽度 / 高度 / 内边距 / 与高亮框的间距 / 离屏幕边缘的安全边距
      *
-     * 宽度按**最长一句正文能一行放下**定：正文可用宽 = bubbleWidth − padding×2 = 520，
+     * 宽度按**最长一句正文能一行放下**定：正文可用宽 = bubbleWidth − 内边距×2 = 520，
      * 最长那句 24 个汉字 × 20 号 ≈ 480 —— 原来 520 宽（可用 480）配 22 号放不下，
      * 末行只剩「手。」（#466）。
      */
