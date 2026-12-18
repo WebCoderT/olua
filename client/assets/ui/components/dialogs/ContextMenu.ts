@@ -3,7 +3,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { getHitWindowId, notePointerWindowId } from "../../utils/input/Pointer";
 import LayerManager from "../../core/LayerManager";
 import { designResolution } from "../../utils/layout/ScreenLayout";
-import { buildContextMenu, CONTEXT_MENU_GEOMETRY } from "../../../configs/context-menu";
+import { buildContextMenu, CONTEXT_MENU_GEOMETRY, contextMenuHeight } from "../../../configs/context-menu";
 import type { ContextMenuAction, ContextMenuItem } from "../../../configs/context-menu";
 import type { Goods } from "../../../types/good";
 import ContextMenuBody from "./ContextMenuBody";
@@ -109,7 +109,8 @@ export default class ContextMenu {
    * 坐标是 UI 层中心系 —— 锚点世界坐标减 UI 层世界坐标（与 HoverTipDialog 同口径）。
    * 注意这里只做「摆位」（功能定位），不创建/不改任何样式节点（#1810）。
    *
-   * 高度取实例当前尺寸（Body 已按行数算好），不再用固定的菜单高度。
+   * 高度按可见行数从 configs 现算（与 prefab 的 Layout 同一组常量）：Layout 要到下一帧
+   * 才会把 root UITransform 收拢，摆位不能等它，否则 2 行菜单仍按 10 行夹屏。
    */
   placeByAnchor(anchor: Node): void {
     if (!isValid(anchor) || !isValid(this.node)) return;
@@ -120,7 +121,7 @@ export default class ContextMenu {
     const halfW = designResolution.width / 2;
     const halfH = designResolution.height / 2;
     const anchorHalf = (anchor.getComponent(UITransform)?.contentSize.width ?? 40) / 2;
-    const height = this.node.getComponent(UITransform)?.contentSize.height ?? GEOMETRY.headHeight;
+    const height = contextMenuHeight(this.visibleItems.length);
     const right = anchorX + anchorHalf + GEOMETRY.gap + GEOMETRY.width / 2;
     const left = anchorX - anchorHalf - GEOMETRY.gap - GEOMETRY.width / 2;
     const maxX = halfW - GEOMETRY.margin - GEOMETRY.width / 2;
