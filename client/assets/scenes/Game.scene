@@ -2712,6 +2712,10 @@
       "__uuid__": "b6d2e884-7a13-4c9f-a50e-3d81f6c2b947",
       "__expectedType__": "cc.Prefab"
     },
+    "monsterHeadPrefab": {
+      "__uuid__": "3f7c1d94-67b0-4a35-9c2e-8d4a6f1b0e27",
+      "__expectedType__": "cc.Prefab"
+    },
     "basicRolePrefab": {
       "__uuid__": "d5f1a842-3e90-4c7b-8a26-6f4e9c1b7d30",
       "__expectedType__": "cc.Prefab"

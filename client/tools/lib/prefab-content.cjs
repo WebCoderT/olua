@@ -23,7 +23,7 @@ const path = require("path");
 const { scriptType, vec3, size } = require("./prefab-builder.cjs");
 const { MAP_GROUPS } = require("./config-seed.cjs");
 const { MAP_TELEPORT_SAMPLE } = require("./map-teleport-parts.cjs");
-const { isTextNode } = require("./prefab-text-assert.cjs");
+const { isTextNode, flattenText } = require("./prefab-text-assert.cjs");
 
 const ASSETS = path.resolve(__dirname, "../../assets");
 
@@ -238,6 +238,23 @@ const CONTENT_SAMPLES = [
   },
 ];
 
+/**
+ * 独立 prefab 的「打开即所见」样例文字（非滚动列表；#2271）
+ *
+ * `CONTENT_SAMPLES` 只管滚动框里的样板行；像怪物头顶这种直接实例化的 prefab 也要在
+ * 编辑器里看到字的样子。这里登记每个文字节点的样例值，运行时一律由 View 覆盖。
+ */
+const STATIC_SAMPLES = [
+  {
+    prefab: "hud/MonsterHead.prefab",
+    texts: [
+      { name: "monster_hp_text", string: "10 / 20", fontSize: 8 },
+      { name: "monster_name_aggressive", string: "示例怪物", fontSize: 12 },
+      { name: "monster_name_passive", string: "示例怪物", fontSize: 12 },
+    ],
+  },
+];
+
 /** 节点 → 它挂的嵌套实例 `{ uuid, inst, info, infoId }`；不是实例返回 null */
 function instanceInfoOf(objs, id) {
   const node = objs[id];
@@ -446,6 +463,33 @@ function contentSampleErrors(objs, spec) {
   }
 
   return errors.map((message) => `${spec.prefab}: ${message}`);
+}
+
+/**
+ * 断言独立 prefab 里烘好的样例文字（展开 TextLabel 实例后读真实 override）
+ *
+ * @param objs prefab 的 JSON 数组
+ * @param spec `STATIC_SAMPLES` 里的一行
+ * @returns 错误文案数组（空 = 通过）
+ */
+function staticSampleErrors(objs, spec) {
+  const errors = [];
+  const flat = flattenText(objs);
+  for (const want of spec.texts) {
+    const nodeId = flat.findIndex((o) => o && o.__type__ === "cc.Node" && o._name === want.name);
+    if (nodeId < 0) {
+      errors.push(`${spec.prefab}: 找不到样例文字节点 ${want.name}`);
+      continue;
+    }
+    const label = flat.find((o) => o && o.__type__ === "cc.Label" && o.node?.__id__ === nodeId);
+    if (!label) {
+      errors.push(`${spec.prefab}: ${want.name} 不是 TextLabel 实例（读不到 cc.Label）`);
+      continue;
+    }
+    if (label._string !== want.string) errors.push(`${spec.prefab}: ${want.name} 样例文案 ${JSON.stringify(label._string)}，应为 ${JSON.stringify(want.string)}`);
+    if (label._fontSize !== want.fontSize) errors.push(`${spec.prefab}: ${want.name} 字号 ${label._fontSize}，应为 ${want.fontSize}`);
+  }
+  return errors;
 }
 
 /**
@@ -713,6 +757,8 @@ module.exports = {
   TONE_BUTTON_REL,
   TONE_BUTTON_RELS,
   CONTENT_SAMPLES,
+  STATIC_SAMPLES,
+  staticSampleErrors,
   GROUPED_CONTENTS,
   baseOverrides,
   contentSampleErrors,
