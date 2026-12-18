@@ -1,5 +1,5 @@
 /**
- * 怪物与 NPC 零件：怪物身体/头顶/NPC 节点/碰撞与刷怪区调试
+ * 怪物与 NPC 零件：怪物身体/NPC 节点/碰撞与刷怪区调试（头顶 UI 见 MonsterHead.prefab，#2271）
  *
  * 由 GameUiHelper.ts 按域拆出（epic #1115 批次 1，机械搬移零行为变化）：
  * 原类 static 方法改为模块函数；调用方仍经 GameUiHelper 默认导出使用，本文件不直接消费。
@@ -17,8 +17,6 @@ import { ACTION, DIRECTION } from "../../../types/animation";
 import { Monster } from "../../../types/monster";
 import { NPC, MapTeleportPoint } from "../../../types/map";
 import LayerManager from "../../core/LayerManager";
-
-import { createHpBar } from "./role-parts";
 
 /** 范围标注样式（线宽/填充透明度/名称字号与尺寸 + 三套配色，见 configs/debug 的 rangeStyle） */
 const rangeStyle = debugConfig.rangeStyle;
@@ -54,31 +52,6 @@ export function createMonsterBody(monster: Monster): { node: Node; animate: Anim
     const animate = AnimationHelper.useMonsterAnimationPartial(getAnimationName(ACTION.STAND, DIRECTION.DOWN), animationNode, monster.out, monster.speedRate);
     node.addChild(animationNode);
     return { node, animate };
-  }
-
-  /**
-   * 创建怪物头顶信息栏（只有血条与血量文字；名称单独显示在身体正中心，见 createMonsterName）
-   * 位置在怪物上缘之外一点：锚点在脚下（#1758），所以按**整高** + 间距上移
-   * （原来是「锚点居中 + 半高」，锚点改到脚下时一并改，别拿半高去凑）
-   * 结构固定：children[0]=血条 children[1]=血量文字（MonsterManager.updateHead 按此刷新）
-   */
-export function createMonsterHead(monster: Monster) {
-    const head = UiHelper.createFlexCol("monster_head", 3, new Vec2(0, monster.contentSize.height + 14), new Size(100, 0));
-    head.getComponent(UITransform).setAnchorPoint(0.5, 0);
-    const hpBar = createHpBar("monster_hp_bar", monster.hp / monster.maxHp, new Vec2(), new Size(80, 4));
-    head.addChild(hpBar);
-    const hpText = UiHelper.createLabel("monster_hp_text", `${monster.hp} / ${monster.maxHp}`, Color.WHITE, 8, new Vec2(), new Size(100, 8));
-    head.addChild(hpText);
-    return head;
-  }
-
-  /**
-   * 创建怪物名称（显示在怪物正中心：锚点在脚底（#1758），所以名称要抬半高）
-   * 主动攻击的怪物红色、不主动攻击的黄色（aggressive，见 types/monster）
-   */
-export function createMonsterName(monster: Monster) {
-    const color = monster.aggressive ? Color.RED : Color.YELLOW;
-    return UiHelper.createLabel("monster_name", monster.label, color, 12, new Vec2(0, monsterBodyLift(monster)), new Size(120, 14));
   }
 
 /**

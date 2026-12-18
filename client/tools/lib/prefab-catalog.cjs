@@ -175,6 +175,8 @@ const FEATURES = {
   /** #2160：功能入口条（五颗 MapEntryButton 实例 + 红点），从小地图拆出的独立常驻 HUD */
   MapEntryRail: "hud",
   MonsterInfoPanel: "hud",
+  /** #2271：怪物头顶血条 / 血量文字 / 名字两态全烘进 prefab，运行时只填快照数据 */
+  MonsterHead: "hud",
   MonsterSelectIndicator: "hud",
   /** #2230：NPC 头顶金 `!` / 玉 `?` 两态烘死的标记，地图层实例化后只摆位与切 active */
   QuestNpcMark: "hud",
