@@ -1,5 +1,4 @@
-import { _decorator, Component, EventTouch, isValid, Label, Node, Sprite, UITransform, Vec2, Vec3 } from "cc";
-import { skillListDialogLayout } from "../../../configs/character";
+import { _decorator, Component, EventTouch, isValid, Label, Node, Sprite, Vec2, Vec3 } from "cc";
 import { skills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
@@ -9,7 +8,6 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import LayerManager, { Layer } from "../../core/LayerManager";
 import ShortcutKeyBar from "../hud/ShortcutKeyBar";
-import { wrappedHeight } from "../../helpers/TextLayout";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { notePointerWindowId } from "../../utils/input/Pointer";
 import ToneButton from "../common/ToneButton";
@@ -30,16 +28,11 @@ const { ccclass, property } = _decorator;
  * 真实行**没有底板** —— 预览与真实已经不一致。做成 prefab 以后，打开弹窗 prefab 看到的
  * 就是真实结构，改行内间距 / 字号在编辑器里直接看得到。
  *
- * ## 几何仍归 configs
+ * ## 静态几何全在 prefab（#2260）
  *
- * `@property` 的缺省值只是「编辑器里摆得对不对」的参考，运行时 `apply()` 一律按
- * `skillListDialogLayout.row` 整套覆写 —— 与 `LeaderboardRow` 同一条口径（configs 是
- * 唯一来源，别在这里维护第二份几何）。
- *
- * ## 行高不是固定的
- *
- * 说明文字普遍 40~73 字，按 `row.desc` 的宽度换行后 2~4 行（`wrappedHeight` 估算），
- * 所以 `apply()` 会改自己的 `UITransform` 高度再把子件重摆一遍 —— prefab 里编不出来。
+ * 行尺寸固定 478×85（说明列按最多 4 行烘死），图标 / 名称 / 说明 / 快捷键 / 按钮的
+ * 位置与尺寸都在 prefab 里摆好；`apply()` 只写动态文本、显隐与事件，不碰几何。
+ * 改行内间距 / 行高改生成器 `lib/skill-row-parts.cjs` 并重跑 `gen-skill-row-prefab.cjs`。
  *
  * 图标是异步加载的（`UiHelper.loadSprite`），第一帧是空槽，与改前 `createSprite` 一致。
  *
@@ -232,8 +225,6 @@ export default class SkillRow extends Component {
   ): void {
     // 行实例会被 rebuild 复用：上一轮没落子的拖拽视觉先收干净，别跟着数据漂到下一行
     this.endDragVisual();
-    const cfg = skillListDialogLayout.row;
-    const descCfg = cfg.desc;
     const skillConfig = skills.get(skillId);
     const level = role.skills[skillId];
     const learned = !!level;
@@ -244,21 +235,8 @@ export default class SkillRow extends Component {
     // 节点名 = 技能 id：列表按名字取行 / 排查时一眼看出是哪一条（改前 createSkillItem 同名）
     this.node.name = skillId;
 
-    // 行高：图标与「名称 + 间距 + 说明」谁高取谁（说明换行后会比图标高）
-    const descHeight = wrappedHeight(descText, descCfg.width, descCfg.fontSize, descCfg.lineHeight, descCfg.maxLines);
-    const rowHeight = Math.max(cfg.iconSize, descCfg.nameHeight + descCfg.gap + descHeight + descCfg.paddingY * 2);
-    this.getComponent(UITransform)?.setContentSize(cfg.width, rowHeight);
-
-    const left = -cfg.width / 2;
-    const top = rowHeight / 2;
-    const iconCenterY = top - descCfg.paddingY - cfg.iconSize / 2;
-    const descLeft = left + cfg.iconInsetLeft + cfg.iconSize + cfg.gap;
-
-    // ── 图标 ──
+    // ── 图标（位置 / 尺寸在 prefab，这里只换图 / 置灰 / 绑拖拽） ──
     if (this.iconNode) {
-      const transform = this.iconNode.getComponent(UITransform);
-      transform?.setContentSize(cfg.iconSize, cfg.iconSize);
-      this.iconNode.setPosition(left + cfg.iconInsetLeft + cfg.iconSize / 2, iconCenterY, 0);
       // 名字换成技能 id：列表按 `getChildByName(skillId)` 取图标的地方（悬停提示）仍能用
       this.iconNode.name = skillId;
       const sprite = this.iconNode.getComponent(Sprite);
@@ -287,12 +265,7 @@ export default class SkillRow extends Component {
       }
     }
 
-    // ── 名称 / 说明 / 快捷键 ──
-    const nameCenterY = top - descCfg.paddingY - descCfg.nameHeight / 2;
-    // 名称可用宽度要扣掉右侧快捷键列，**中心点也按可用宽度算**（#1771）：
-    // 只缩宽度不改 x，左缘会从说明列左缘右移半个快捷键宽（45px），长名字会压到快捷键上
-    const shortcutCfg = cfg.shortcut;
-    const nameWidth = shortcutText ? descCfg.width - shortcutCfg.width : descCfg.width;
+    // ── 名称 / 说明 / 快捷键（几何与名称让位在 prefab 烘焙，这里只写文本与显隐） ──
     if (this.nameLabel) {
       // 基础攻击不显示「N 级」：它永远 1 级，写个等级只会让人以为还能升（#1743）
       const suffix = !learned
@@ -301,31 +274,14 @@ export default class SkillRow extends Component {
           ? getText("skill_basic_level_note")
           : getText("label_skill_level", { level });
       this.nameLabel.string = `${skillConfig.label} (${suffix})`;
-      this.placeLabel(this.nameLabel, descLeft + nameWidth / 2, nameCenterY, nameWidth, descCfg.nameHeight);
     }
     if (this.descLabel) {
       this.descLabel.string = descText;
-      this.placeLabel(
-        this.descLabel,
-        descLeft + descCfg.width / 2,
-        top - descCfg.paddingY - descCfg.nameHeight - descCfg.gap - descHeight / 2,
-        descCfg.width,
-        descHeight,
-      );
     }
     if (this.shortcutLabel) {
       // 没绑键位就不占位（改前：`shortcutLabel` 为空时根本不建这个节点）
       this.shortcutLabel.node.active = !!shortcutText;
-      if (shortcutText) {
-        this.shortcutLabel.string = shortcutText;
-        this.placeLabel(
-          this.shortcutLabel,
-          descLeft + descCfg.width - shortcutCfg.width / 2,
-          nameCenterY,
-          shortcutCfg.width,
-          descCfg.nameHeight,
-        );
-      }
+      if (shortcutText) this.shortcutLabel.string = shortcutText;
     }
 
     // ── 详情入口（#1711）：名称与说明都能点，未学技能也给看后台配置 ──
@@ -340,14 +296,9 @@ export default class SkillRow extends Component {
     // ── 升级按钮（只有学过的技能才有；到顶的也留着 —— 点了服务端回 20036 比少个按钮好懂） ──
     // 基础攻击技能例外（#1743）：永远 1 级，服务端直接拒，客户端连按钮都不出
     if (this.upgradeButton) {
-      const upgradeCfg = cfg.upgrade;
       const node = this.upgradeButton.node;
       node.active = learned && !basicAttack;
       if (learned && !basicAttack) {
-        const transform = node.getComponent(UITransform);
-        transform?.setContentSize(upgradeCfg.width, upgradeCfg.height);
-        node.setPosition(cfg.width / 2 - cfg.insetRight - upgradeCfg.width / 2, iconCenterY, 0);
-        this.upgradeButton.setText(upgradeCfg.label);
         node.targetOff(this);
         this.upgradeButton.onTap(onUpgrade, this);
       }
@@ -364,11 +315,5 @@ export default class SkillRow extends Component {
   protected onDestroy() {
     // 弹窗关闭 / 切场景会销毁行，幽灵与高亮挂在弹窗根上不会随行自动收走
     this.endDragVisual();
-  }
-
-  /** 摆一个 Label：位置给中心点、尺寸给文本框（三个 Label 都是 0.5 / 0.5 锚点） */
-  private placeLabel(label: Label, x: number, y: number, width: number, height: number) {
-    label.node.setPosition(x, y, 0);
-    label.node.getComponent(UITransform)?.setContentSize(width, height);
   }
 }
