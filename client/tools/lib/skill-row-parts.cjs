@@ -12,8 +12,9 @@
  * 几何抄 `configs/character.ts` 的 `skillListDialogLayout.row`（#1891 迁入；本文件是 .cjs，
  * 读不了 TS，只能常量快照）：改版面改 configs 再同步这里。
  *
- * 行高 `previewHeight = 60` 是编的（代表两行说明）；真实行高由 `SkillRow.apply()` 按
- * `wrappedHeight(说明, 198, 10, 14, 4)` 现算，prefab 里编不出来。
+ * 行高 85 是**固定契约**（#2260）：按最多 4 行说明烘死 —— 20(name) + 3(gap) +
+ * 4×14(desc) + 2×3(paddingY) = 85。运行时不再按字数重算行高、不再重摆子件：
+ * `SkillRow.apply()` 只写动态文本 / 显隐 / 事件。
  */
 const { scriptType, TOKENS } = require("./prefab-builder.cjs");
 const { addSpriteSlot } = require("./lib-parts.cjs");
@@ -23,7 +24,8 @@ const T = TOKENS;
 /** 技能行几何（= skillListDialogLayout.row 的快照） */
 const SKILL_ROW = {
   width: 478,
-  previewHeight: 60,
+  /** 固定行高：20 + 3 + 4×14 + 2×3 = 85（说明列按最多 4 行烘死） */
+  height: 85,
   iconSize: 38,
   iconInsetLeft: 11,
   gap: 10,
@@ -45,7 +47,7 @@ const SKILL_ROW = {
 function addSkillRow(b, parentId, opt = {}) {
   const R = SKILL_ROW;
   const W = R.width;
-  const H = R.previewHeight;
+  const H = R.height;
 
   const root = b.group(opt.name ?? "skill_row", parentId, { x: opt.x, y: opt.y, w: W, h: H });
 
@@ -54,9 +56,9 @@ function addSkillRow(b, parentId, opt = {}) {
   const iconCenterY = top - R.desc.paddingY - R.iconSize / 2;
   const descLeft = left + R.iconInsetLeft + R.iconSize + R.gap;
   const nameCenterY = top - R.desc.paddingY - R.desc.nameHeight / 2;
-  // 预览按两行说明摆（真实位置由 apply 按实测行高重算）
-  const previewDescHeight = R.desc.lineHeight * 2;
-  const descCenterY = top - R.desc.paddingY - R.desc.nameHeight - R.desc.gap - previewDescHeight / 2;
+  // 说明按最多 4 行烘死，位置一次摆好（运行时不再重摆）
+  const descHeight = R.desc.lineHeight * 4;
+  const descCenterY = top - R.desc.paddingY - R.desc.nameHeight - R.desc.gap - descHeight / 2;
 
   // 图标：lib/SpriteSlot.prefab 实例（运行时按技能加载 spriteFrame；未学习置灰）
   const icon = addSpriteSlot(b, root, {
@@ -70,7 +72,7 @@ function addSkillRow(b, parentId, opt = {}) {
   // 名称（左对齐，宽度让出快捷键那一列）+ 说明（换行）+ 快捷键（右对齐）
   const name = b.text("skill_name", root, {
     // 宽度要让出快捷键列，中心点也按**可用宽度**算（#1771）：
-    // 只缩宽度不改 x 会让左缘从说明列左缘右移半个快捷键宽，与运行时口径不一致
+    // 只缩宽度不改 x 会让左缘从说明列左缘右移半个快捷键宽；烘焙期一次摆好，运行时不再算
     x: descLeft + (R.desc.width - R.shortcut.width) / 2,
     y: nameCenterY,
     w: R.desc.width - R.shortcut.width,
@@ -84,8 +86,8 @@ function addSkillRow(b, parentId, opt = {}) {
     x: descLeft + R.desc.width / 2,
     y: descCenterY,
     w: R.desc.width,
-    h: previewDescHeight,
-    text: opt.previewDesc ?? "向前方挥出一道火焰剑气，对命中的目标造成伤害（示例两行；运行时按字数重算行高）",
+    h: descHeight,
+    text: opt.previewDesc ?? "向前方挥出一道火焰剑气，对命中的目标造成伤害（示例；说明最多显示四行）",
     fontSize: R.desc.fontSize,
     lineHeight: R.desc.lineHeight,
     color: T.text[3],
