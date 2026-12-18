@@ -109,6 +109,9 @@ function baseOverrides(rel, { name, x, y, w, h }) {
  * 还没有行 prefab 的列表**不登记**（`content` 留空）—— 空着是登记待办，不是画第二份复制。
  */
 const CONTENT_SAMPLES = [
+  // #2213 P0 压轴：选角页三件（CreateRoleDialog / RoleChip / ManageHint）都是 `instantiate(prefab)`
+  // 后直接挂节点的动态件 —— 弹窗与提示条是 Scene/根节点直接子级，chips 走 Horizontal Layout
+  // 而非 ScrollView.content，三者都**不是**滚动列表样板行，故不进本清单（登记在此备查）。
   // #2223：AnnouncementBoardDialog 的 announcement_list_content 里放一枚 AnnouncementItem 样例行，
   // 运行时按 AnnouncementBoardBody.itemPrefab instantiate 变长列表；卡片结构全烘在 AnnouncementItem.prefab。
   {
