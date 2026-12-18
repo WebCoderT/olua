@@ -209,6 +209,18 @@ const CONTENT_SAMPLES = [
     requiredProps: [],
     distinctProps: [],
   },
+  // #2243：排行榜滚动区（Mask/ScrollView/Layout）烘进 LeaderboardFrame.prefab，
+  // leaderboard_list_content 里放一枚 LeaderboardRow 样例行（编辑器所见即所得），
+  // 运行时按 LeaderboardRow.getPrefab() instantiate 变长列表；Frame.listContent 引用该容器。
+  {
+    prefab: "LeaderboardFrame.prefab",
+    content: "leaderboard_list_content",
+    rel: "ui/prefabs/dialogs/LeaderboardRow.prefab",
+    comp: scriptType("ui/components/dialogs/LeaderboardRow.ts.meta"),
+    sample: "leaderboard_row_static_sample",
+    requiredProps: [],
+    distinctProps: [],
+  },
 ];
 
 /** 节点 → 它挂的嵌套实例 `{ uuid, inst, info, infoId }`；不是实例返回 null */

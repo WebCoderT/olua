@@ -1,4 +1,5 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
+import { blockClickThrough } from "../../utils/input/UiHit";
 import LeaderboardSelfRow from "./LeaderboardSelfRow";
 
 const { ccclass, property } = _decorator;
@@ -10,9 +11,10 @@ const { ccclass, property } = _decorator;
  * 收纳排行榜弹窗里**不随数据变化的静态件**：
  * - 顶部小结 Label（「共 N 人上榜 · HH:mm 更新」，摆位/字号/颜色在 prefab）；
  * - 底部固定的「我的名次」条（子节点挂 LeaderboardSelfRow 组件画底板）；
- * - 列表锚点（滚动区由 LeaderboardDialog 用 UiHelper.createScrollView 代码建，
- *   **摆位与尺寸读本锚点的 UITransform** —— Mask/ScrollView/Layout 的手写序列化无先例、
- *   有编辑器崩溃风险（#1391 两次教训），滚动容器保留代码建，摆位归 prefab）。
+ * - 滚动列表（`list_slot` 视口 = Mask + ScrollView，`leaderboard_list_content` = 顶对齐的
+ *   纵向 Layout；全部烘进本 prefab，编辑器打开即完整列表）；`listContent` 引用内容容器，
+ *   LeaderboardDialog 运行时只 clearChildren 后铺行（#1391 两次教训后已按引擎实际落盘
+ *   样本把 Mask/ScrollView 烘进 prefab，不再代码建）。
  *
  * 由 Game 场景的 `Game.leaderboardFramePrefab` 静态注入（DialogFrame 同款，不走 resources.load）；
  * 页签条已作为静态锚点烘进本 prefab（等级 / 战力 / 击杀），TS 只写选中态；
@@ -44,12 +46,26 @@ export default class LeaderboardFrame extends Component {
   /** 页签锚点：三颗静态页签 + TabStrip 组件都烘在本 prefab 里（编辑器可直接改） */
   @property({ type: Node })
   public tabsAnchor: Node | null = null;
-  /** 列表锚点：滚动区挂这里，摆位与尺寸归本节点的 UITransform */
+  /** 列表视口（Mask + ScrollView 已烘在本节点，摆位与尺寸归本节点的 UITransform） */
   @property({ type: Node })
   public listSlot: Node | null = null;
+  /** 滚动列表的内容容器（Layout 顶对齐，LeaderboardDialog 往里铺行；缺件即拒开） */
+  @property({ type: Node })
+  public listContent: Node | null = null;
+
+  protected onLoad() {
+    // 滚动视口在运行时拦鼠标穿透（Mask 只裁剪不拦事件；prefab 里放不了代码，
+    // 原 GameUiHelper.createScrollView 同款，滚动区内的点击不穿透到世界）
+    if (this.listSlot) blockClickThrough(this.listSlot);
+  }
 
   /** 写顶部小结文案（只写 string，不碰样式） */
   public setSummaryText(text: string) {
     if (this.summaryLabel) this.summaryLabel.string = text;
+  }
+
+  /** @property 引用是否齐全（缺一件 LeaderboardDialog 就拒开并抛错暴露 prefab 配置错误） */
+  public isComplete(): boolean {
+    return !!(this.summaryLabelNode && this.selfRow && this.tabsAnchor && this.listSlot && this.listContent);
   }
 }
