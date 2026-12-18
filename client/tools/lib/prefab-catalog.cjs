@@ -157,6 +157,9 @@ const FEATURES = {
   BottomBar: "hud",
   BottomNavButton: "hud",
   ChatBox: "hud",
+  // #2229：屏幕气泡与 Layout 容器；底板两态 / Label / 截断口径烘在气泡 prefab
+  ChatBubble: "system",
+  ChatBubbleStack: "system",
   ChatMessageRow: "hud",
   ChatPickRow: "hud",
   GrowthEntryButton: "hud",
