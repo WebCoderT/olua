@@ -250,6 +250,10 @@ export class Game extends Component {
   @property({ type: Prefab })
   routeLinePrefab: Prefab | null = null;
 
+  /** 网络诊断文本 prefab（#2284：坐标/字号/行高/字色烘在 prefab，运行时只写动态诊断字符串） */
+  @property({ type: Prefab })
+  netDiagnosticsPrefab: Prefab | null = null;
+
   /** NPC 头顶任务标记 prefab（#2230 / #2213：金 `!` / 玉 `?` 两态、字号与文本框全烘进 prefab） */
   @property({ type: Prefab })
   questNpcMarkPrefab: Prefab | null = null;
@@ -753,6 +757,8 @@ export class Game extends Component {
     // （挂机开关 / 底栏按钮 / 快捷键格 / 经验条 / 血蓝球 #1813 起烘进 BottomBar.prefab，不再单独注入）
     AutoBattleTips.setPrefab(this.autoBattleTipPrefab);
     RouteIndicator.setPrefab(this.routeLinePrefab);
+    // 网络诊断文本（#2284）：prefab 注入，缺件 fail-fast（默认关，开着才 instantiate）
+    NetDiagnostics.setPrefab(this.netDiagnosticsPrefab);
     // NPC 头顶任务标记（#2230 / #2213）：两态文字与配色烘在 prefab，attach 只实例化与摆位
     QuestNpcMarks.setPrefab(this.questNpcMarkPrefab);
     // HUD 固定件（#1632 批 3）：怪物信息面板 / 选中光圈（状态图标条 #1760 起直接住 RoleInfoBar）
@@ -989,7 +995,7 @@ export class Game extends Component {
       .catch(() => undefined);
     // 初始化图层（含掉落物层/怪物层）
     LayerManager.initLayer(this.node, this.camera);
-    // 网络诊断层（#767）：默认关 —— 关着时 mount 是空操作（不建节点）；开着才挂左上角的诊断文本
+    // 网络诊断层（#767 / #2284）：默认关 —— 关着时 mount 空操作；开着才从 prefab 实例化左上角的诊断文本
     NetDiagnostics.mount(LayerManager.UILayer);
     // 预加载：地图信息 → 地图内 NPC/怪物帧动画 → 当前角色穿戴的帧动画（见 core/PreloadManager）
     // **不在这里 await 完整预加载**（#黑屏 A 方案）：先起任务，接着立刻建图 ——
