@@ -60,7 +60,8 @@ export const skillListDialogLayout = {
    *
    * 说明必须**换行**：说明列 223.5 宽 × 10 号字一行只放得下 ~20 字，而 `configs/skill-data.ts`
    * 里的说明普遍 40~73 字 —— 单行 CLAMP 会把后半句直接切掉（#481，真机上看就是「说到一半」）。
-   * 行高按估算行数自适应（`TextLayout.wrappedHeight`），最多 `maxLines` 行（实测最长 73 字 → 4 行）。
+   * `maxLines = 4` 只用于生成期快照 / 数据约定（最长 73 字 → 4 行）：行高按 4 行烘死在
+   * `SkillRow.prefab`（478×85），运行时不再按字数改行高（#2260）。
    */
   row: {
     /** 行宽 478 = 图标 38 + 间距 + 说明列 340 + 升级按钮（右内距 11，稿 `.row`） */
@@ -72,7 +73,7 @@ export const skillListDialogLayout = {
     /** 行右内距（稿：升级按钮右缘距行右缘 11） */
     insetRight: 11,
     desc: {
-      /** 说明列宽（名称行要扣掉右侧快捷键列 90，见 SkillRow.apply；右侧让位给升级+详情两枚按钮） */
+      /** 说明列宽（名称行要扣掉右侧快捷键列 90，烘焙期让位；右侧让位给升级+详情两枚按钮） */
       width: 310,
       /** 名称行与说明之间的间距 */
       gap: 3,
@@ -81,7 +82,7 @@ export const skillListDialogLayout = {
       fontSize: T.fontSize.f10,
       lineHeight: 14,
       maxLines: 4,
-      /** 行上下内边距（行高 = 名称 + 间距 + 说明高度 + 2×padding，且不小于图标边长） */
+      /** 行上下内边距（固定行高 = 20 + 3 + 4×14 + 2×3 = 85，见生成器快照） */
       paddingY: 3,
     },
     /**
