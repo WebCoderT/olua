@@ -109,6 +109,18 @@ function baseOverrides(rel, { name, x, y, w, h }) {
  * 还没有行 prefab 的列表**不登记**（`content` 留空）—— 空着是登记待办，不是画第二份复制。
  */
 const CONTENT_SAMPLES = [
+  // #2229：ChatBubbleStack.prefab 的 Layout 容器烘三枚 ChatBubble 样例槽位（运行时 hideStaticPreview 隐藏），
+  // 最大数量与间距都由 prefab 决定，ChatBubbles 只实例化气泡、写文案、交给 Layout 排布。
+  {
+    prefab: "ChatBubbleStack.prefab",
+    stack: "ChatBubbleStack",
+    sample: "chat_bubble_static_sample",
+    sampleCount: 3,
+    rel: "ui/prefabs/hud/ChatBubble.prefab",
+    comp: scriptType("ui/components/hud/ChatBubble.ts.meta"),
+    requiredProps: [],
+    distinctProps: [],
+  },
   // #2213：AutoUseDialog 的 auto_use_list_content 里放一枚 CheckRow 样例行（编辑器所见即所得），
   // 运行时按 AutoUseBody.checkRowPrefab instantiate 变长三列网格；整行结构烘在 CheckRow.prefab。
   {
@@ -346,7 +358,15 @@ function contentSampleErrors(objs, spec) {
   // - `lib/ScrollArea.prefab` 的实例（#1795）：内容容器在 prefab 内部，样板行在
   //   `mountedChildren` 里（两段 localID：实例根 → `ScrollAreaContent`）。
   let itemIds;
-  if (spec.scrollArea) {
+  if (spec.stack) {
+    // 气泡栈：Layout 容器本身烘 N 枚静态样例槽位（不是 ScrollView），
+    // 运行时只 hideStaticPreview + instantiate，槽位数 = 最大气泡数。
+    const hostId = effectiveNameOf(objs, rootIdx) === spec.stack
+      ? rootIdx
+      : objs.findIndex((_, id) => effectiveNameOf(objs, id) === spec.stack);
+    if (hostId < 0) return [`${spec.prefab}: 找不到 Layout 容器 ${spec.stack} —— 节点改名了？同步本清单`];
+    itemIds = (objs[hostId]._children ?? []).map((r) => r.__id__);
+  } else if (spec.scrollArea) {
     const hostId = objs.findIndex((_, id) => effectiveNameOf(objs, id) === spec.scroll);
     const info = hostId >= 0 ? instanceInfoOf(objs, hostId) : null;
     if (!info) return [`${spec.prefab}: ${spec.scroll} 不是嵌套实例 —— 滚动区应当是 lib/ScrollArea.prefab 的实例`];
@@ -369,9 +389,11 @@ function contentSampleErrors(objs, spec) {
     if (info && info.uuid === relMeta.uuid) found.push({ id, ...info });
   }
 
-  if (found.length !== 1) {
+  const expected = spec.sampleCount ?? 1;
+  if (found.length !== expected) {
+    const where = spec.stack ?? spec.content ?? spec.scroll;
     errors.push(
-      `${spec.content ?? spec.scroll} 里应有且只有 1 枚 ${path.basename(spec.rel)} 实例，实际 ${found.length} 枚 —— ` +
+      `${where} 里应有 ${expected} 枚 ${path.basename(spec.rel)} 实例，实际 ${found.length} 枚 —— ` +
         `重跑对应生成器（样板行必须是引用，不能退回节点复制）`,
     );
     return errors.map((message) => `${spec.prefab}: ${message}`);
@@ -394,8 +416,9 @@ function contentSampleErrors(objs, spec) {
   // #1795：名字在占位节点上（`_name` propertyOverride 会被编辑器保存时丢掉）；
   // 旧的两种写法兼容：override 优先，其次读节点名。
   const name = ovs.find((ov) => ov.path === "_name")?.value ?? stub._name;
-  if (name !== spec.sample) {
-    errors.push(`样板行的 _name override 是 ${JSON.stringify(name)}，应为 ${spec.sample} —— 层级里分不清是哪一块`);
+  const nameOk = spec.stack ? typeof name === "string" && name.startsWith(`${spec.sample}_`) : name === spec.sample;
+  if (!nameOk) {
+    errors.push(`样板行的 _name override 是 ${JSON.stringify(name)}，应为 ${spec.sample}${spec.stack ? "_N" : ""} —— 层级里分不清是哪一块`);
   }
   if (!ovs.some((ov) => ov.path === "_lpos")) {
     errors.push(`${spec.sample}: 没有 _lpos override —— 样板行会摆在内容区中线而不是首行`);
