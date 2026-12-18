@@ -84,6 +84,9 @@ export default class AutoRecycleBody extends Component {
   public get autoWearToggle(): CheckToggle | null {
     return this.autoWearToggleNode?.getComponent(CheckToggle) ?? null;
   }
+  /** 部位勾选行 prefab（数据驱动实例化；缺件直接 fail-fast） */
+  @property({ type: Prefab })
+  public checkRowPrefab: Prefab | null = null;
 
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
@@ -92,6 +95,14 @@ export default class AutoRecycleBody extends Component {
 
   /** @property 引用是否齐全 */
   public isComplete(): boolean {
-    return !!(this.hint && this.scroll && this.content && this.recycleButton && this.autoRecycleToggle && this.autoWearToggle);
+    return !!(
+      this.hint &&
+      this.scroll &&
+      this.content &&
+      this.recycleButton &&
+      this.autoRecycleToggle &&
+      this.autoWearToggle &&
+      this.checkRowPrefab
+    );
   }
 }
