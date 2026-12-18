@@ -40,6 +40,7 @@
 
 ## UI / prefab
 - 同步帧动画必须在入场景后 `play`，否则 `spriteFrame` 恒 null。
+- Cocos 编辑器回写可能**删除嵌套实例**（如 MonsterAvatarFramePlate），不是只重排 `__id__`；提交编辑器回写前必须跑 prefab 结构守点，0 dangling / 节点数增加不能证明安全。Windows 下按文件 hash 判幂等一律先 `.replace(/\r\n/g,"\n")`（编辑器 CRLF、生成器 LF）。
 - `TargetInfo.localID` 只有一段；编辑器回写易物化孤儿副本。改序列化必须 ↔ TS `@property` 一一对应。
 - HUD 样板 = BottomBar：子件烘 prefab，根 `@property(Node)` 集中引用，控制器只调 View 数据接口。
 - prefab 旧键名 = 绑定等于没绑：迁移残留键 TS 不认识会静默丢弃。
