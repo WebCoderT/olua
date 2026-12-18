@@ -6071,6 +6071,10 @@
     "manageHintPrefab": {
       "__uuid__": "b6e41c08-3d57-4a92-8e1f-7c2d5b9a0f63",
       "__expectedType__": "cc.Prefab"
+    },
+    "rolePreviewPrefab": {
+      "__uuid__": "e93b7c51-4a2d-4d18-9f60-2a5c8d7b1e34",
+      "__expectedType__": "cc.Prefab"
     }
   },
   {

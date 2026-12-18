@@ -97,6 +97,8 @@ const FEATURES = {
   CreateRoleDialog: "role",
   RoleChip: "role",
   ManageHint: "role",
+  // #2276：选角立绘三态（站立 / 展示 / 脚下特效）烘进 prefab，运行时只播动画与切 active
+  RolePreview: "role",
   FashionDialog: "role",
   FashionCard: "role",
   WardrobeOverviewDialog: "role",

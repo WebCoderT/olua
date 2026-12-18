@@ -3,7 +3,6 @@ import { T } from "../../configs/hudLayout";
 import { getText } from "../../configs/texts";
 import AutoBattleTipView from "../components/hud/AutoBattleTipView";
 import type RoleDisplay from "../components/role/RoleDisplay";
-import GameUiHelper from "../helpers/GameUiHelper";
 import AutoBattle from "./AutoBattle";
 import LayerManager from "./LayerManager";
 
@@ -31,7 +30,7 @@ export default class AutoBattleTips {
   /** 自动寻路中提示 */
   private static pathTip: TipView | null = null;
 
-  /** 由 Game 场景在 start 时注入（缺注入时退回旧的矢量工厂） */
+  /** 由 Game 场景在 start 时注入（缺注入 / 缺件一律 fail-fast，不留手拼兜底） */
   static setPrefab(prefab: Prefab | null) {
     this.prefab = prefab;
     // 换注入源时旧节点作废：下一次 update 用新来源重建（节点随特效层销毁，不必在这里 destroy）
@@ -78,26 +77,21 @@ export default class AutoBattleTips {
     return true;
   }
 
-  /**
-   * 建一条提示：prefab 优先（版式在 `ui/prefabs/hud/AutoBattleTip.prefab`），
-   * 缺注入 / 缺件时退回 `GameUiHelper.createAutoBattleTip` 的矢量工厂
-   */
+  /** 建一条提示：版式唯一来源 `ui/prefabs/hud/AutoBattleTip.prefab`，缺注入 / 缺件直接抛错 */
   private static createTip(name: string, text: string, accent: Color): Node {
     const prefab = this.prefab;
-    if (prefab) {
-      const node = instantiate(prefab) as Node;
-      const view = node.getComponent(AutoBattleTipView);
-      if (view && view.isComplete()) {
-        node.name = name;
-        view.setText(text);
-        view.setAccent(accent);
-        node.active = false;
-        return node;
-      }
-      console.warn("[auto-battle-tips] prefab 缺 AutoBattleTipView 或零件未绑，退回代码绘制");
+    if (!prefab) throw new Error("[auto-battle-tips] AutoBattleTip.prefab 未注入");
+    const node = instantiate(prefab) as Node;
+    const view = node.getComponent(AutoBattleTipView);
+    if (!view || !view.isComplete()) {
       node.destroy();
+      throw new Error("[auto-battle-tips] AutoBattleTipView 或零件未绑");
     }
-    return GameUiHelper.createAutoBattleTip(name, text, accent);
+    node.name = name;
+    view.setText(text);
+    view.setAccent(accent);
+    node.active = false;
+    return node;
   }
 
   /** 显隐一个提示（引用无效时静默跳过，下一帧 ensureTips 会重建） */

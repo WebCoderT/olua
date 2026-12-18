@@ -1,4 +1,4 @@
-import { CircleCollider2D, isValid, Label, Node, ProgressBar, Size, UITransform, Vec2, Vec3 } from "cc";
+import { CircleCollider2D, isValid, Label, Node, UITransform, Vec2, Vec3 } from "cc";
 import { networkConfig } from "../../configs/network";
 import { defaultRoleSpeedRate, roleBody } from "../../configs/role";
 import { RELATION, RelationKind, getRelationColor, resolveRelation } from "../../configs/social";
@@ -748,13 +748,11 @@ export default class OtherPlayerManager {
     // 角色名称（颜色由关系决定，先按「同地图」建，随后 refreshRelation 上色）
     const nameComp = nameLabel.getComponent(Label);
     if (nameComp) nameComp.string = entry.n;
-    // 头顶栏：军衔红字按外观带下来的阶数填；血条插到 prefab 的 hp_bar_slot 占位处
+    // 头顶栏：军衔红字按外观带下来的阶数填；血条底槽与填充已烘在 BasicRole.prefab
     const rankComp = head.getChildByName("role_rank")?.getComponent(Label);
     if (rankComp) rankComp.string = GameUiHelper.getRankHeadText(appearance.rk ?? 0);
-    const slot = head.getChildByName("hp_bar_slot");
-    const hpBar = GameUiHelper.createHpBar("role_hp_bar", 1, new Vec2(), new Size(80, 4));
-    // #2178：血条挂到 prefab 摆好的 slot 下（位置继承用户摆位，代码不 setPosition / 不删占位）
-    (slot ?? head).addChild(hpBar);
+    if (!display.hpFill) throw new Error("[other-player] BasicRole.prefab 缺 role_hp_bar_fill（VectorBarFill）");
+    display.hpFill.setFill(1);
     GameUiHelper.reflowHead(head);
     // 外观装配：衣服/武器节点来自 prefab，攻击完成回调空实现（远端无攻击锁）
     const roleAppearance = new RoleAppearance(display.clothNode!, display.weaponNode!, () => {});
@@ -882,11 +880,11 @@ export default class OtherPlayerManager {
   /** 刷新头顶血条（取件口径与 RoleDisplay.updateHead 成对：role_hp_bar / role_hp_text） */
   private static refreshHead(view: OtherPlayerView): void {
     // #2178：兼容两种结构；血条挂在 hp_bar_slot 下，getChildByName 不递归，先从 slot 取
-    const head = view.node.getComponent(RoleDisplay)?.headHost() ?? view.node.getChildByName("role_head");
+    const display = view.node.getComponent(RoleDisplay);
+    const head = display?.headHost() ?? view.node.getChildByName("role_head");
     if (!head) return;
     const ratio = view.maxHp > 0 ? Math.max(0, Math.min(1, view.hp / view.maxHp)) : 0;
-    const hpBar = (head.getChildByName("hp_bar_slot")?.getChildByName("role_hp_bar") ?? head.getChildByName("role_hp_bar"))?.getComponent(ProgressBar);
-    if (hpBar) hpBar.progress = ratio;
+    display?.hpFill?.setFill(ratio);
     const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
     if (hpText) hpText.string = `${view.hp} / ${view.maxHp}`;
   }

@@ -40,7 +40,6 @@ export const TIPS = {
   autoTipDotGlowAlpha: 110,
 };
 import { createGlassPlate } from "./dialog-builder";
-import { createVectorDot } from "./role-parts";
 
 /**
  * 飘字动效收口（#1115 批次 4）：上浮 + 淡出 + 淡出完自毁，五处飘字共用这一段。
@@ -304,33 +303,6 @@ export function mountFloatingTip(tip: Node) {
    * 逐帧内容位置与缩放比稳定不抖动（若裁剪，各帧裁剪矩形不同会被拉伸成不同缩放比而抖动）
    * 节点默认隐藏，帧动画由调用方通过 AnimationHelper.playLoopWithFrames 装载
    */
-  /**
-   * 创建自动战斗状态提示（跟随主角的矢量胶囊：暗底 + 描边 + 状态文字，替代原帧动画图集）
-   * @param name 元素名称
-   * @param text 状态文字（自动战斗中 / 自动寻路中）
-   * @param accent 描边与文字的强调色（战斗 = 金、寻路 = 灰）
-   */
-export function createAutoBattleTip(name: string, text: string, accent: Color): Node {
-    const node = UiHelper.createNode(name, new Vec2(), TIPS.autoTipSize);
-    node.addChild(createGlassPlate(`${name}_plate`, TIPS.autoTipSize, TIPS.autoTipRadius, accent));
-    // 状态点光晕垫在点下面（稿 `.autoflag .dot` 的 box-shadow 0 0 10px：Graphics 无模糊，大圆低透明近似）
-    const dotPosition = new Vec2(-TIPS.autoTipSize.width / 2 + 16, 0);
-    node.addChild(
-      createVectorDot(
-        `${name}_dot_glow`,
-        new Color(accent.r, accent.g, accent.b, TIPS.autoTipDotGlowAlpha),
-        dotPosition,
-        TIPS.autoTipDotGlowSize,
-      ),
-    );
-    node.addChild(createVectorDot(`${name}_dot`, accent, dotPosition, new Size(8, 8)));
-    node.addChild(UiHelper.createLabel(`${name}_label`, text, accent, TIPS.autoTipFontSize, new Vec2(6, 0), new Size(TIPS.autoTipSize.width - 28, TIPS.autoTipSize.height)));
-    node.active = false;
-    return node;
-  }
-
-
-
   /**
    * 创建技能特效节点（图集帧动画，挂在特效层由 core/EffectManager 播放，播完自动销毁）
    * 与角色外观同一套口径：原始尺寸（RAW）+ 不裁剪，因此特效与角色美术天然对齐、逐帧不抖动

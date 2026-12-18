@@ -253,6 +253,11 @@ const STATIC_SAMPLES = [
       { name: "monster_name_passive", string: "示例怪物", fontSize: 12 },
     ],
   },
+  // #2276：立绘三态都是 Sprite 节点，没有静态字，登记空样例以固定「注册表齐全」契约
+  {
+    prefab: "role/RolePreview.prefab",
+    texts: [],
+  },
 ];
 
 /** 节点 → 它挂的嵌套实例 `{ uuid, inst, info, infoId }`；不是实例返回 null */

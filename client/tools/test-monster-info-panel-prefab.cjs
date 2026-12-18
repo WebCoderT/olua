@@ -4,7 +4,7 @@
  *
  * 头像框几何 / 圆角 / 描边色 / 内缩底是静态件，必须烘进 prefab 的 GlassPanel 实例；
  * TS 只写动态文本 / 切 active / 绑数据，不 addComponent(Graphics) 现画框。
- * 血条填充宽随血量变，仍保留 GameUiHelper.createVectorBar 动态绘制（本守点反证它没被一起删掉）。
+ * 血条填充宽随血量变，改由 prefab 上的 VectorBarFill 组件载体按 View 喂的比例重画（本守点反证它没被一起删掉）。
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -34,9 +34,9 @@ try {
   check(!/avatarBorder/.test(ts), "avatarBorder 字段已从组件删除（真相源在 prefab）");
   check(!/roundRect\(|\.fillColor\s*=|\.color\s*=|setContentSize\(|setAnchor|fontSize\s*=/.test(ts), "TS 不写静态几何 / 颜色 / 字号");
 
-  // 2. 动态血条绘制仍保留（白名单：填充宽随血量变）
-  check(/GameUiHelper\.createVectorBar\("monster_hp"/.test(ts), "血条仍走 createVectorBar 动态绘制");
-  check(/setProgress\?\.\(rate\)/.test(ts) && /this\.pendingRate = rate/.test(ts), "setHp 仍驱动血条液面");
+  // 2. 动态血条绘制仍保留（白名单：填充宽随血量变，但几何/配色来自 prefab）
+  check(!/createVectorBar|createHpBar/.test(ts), "血条不再走运行时拼装工厂");
+  check(/VectorBarFill/.test(ts) && /this\.hpFill\?\.setFill\(rate\)/.test(ts) && /this\.pendingRate = rate/.test(ts), "setHp 仍驱动 VectorBarFill 液面");
 
   // 3. 业务接口与 @property 不变
   check(/public avatarFrameNode: Node \| null/.test(ts), "avatarFrameNode @property 保留");

@@ -1,4 +1,4 @@
-import { _decorator, CircleCollider2D, Component, isValid, Label, Node, ProgressBar, RigidBody2D, Size, Vec2, Vec3 } from "cc";
+import { _decorator, CircleCollider2D, Component, isValid, Label, Node, RigidBody2D, Size, Vec2, Vec3 } from "cc";
 import StorageManager from "../../core/StorageManager";
 import { Role } from "../../../entities/Role";
 import { ACTION, DIRECTION } from "../../../types/animation";
@@ -8,6 +8,7 @@ import { SkillContextInput } from "../../../types/skill";
 import { autoBattle } from "../../../configs/autoBattle";
 import LayerManager from "../../core/LayerManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
+import VectorBarFill from "../hud/VectorBarFill";
 import { getDirectionByVector } from "../../utils/battle/BattleMath";
 import { getSoulLevel } from "../../../configs/game-config";
 import { resolveBlockedVelocity } from "../../utils/physics/MoveBlocking";
@@ -90,6 +91,12 @@ export default class RoleDisplay extends Component {
   @property({ type: Node }) public head: Node | null = null;
   @property({ type: Node }) public clothNode: Node | null = null;
   @property({ type: Node }) public weaponNode: Node | null = null;
+  /** 头顶血条填充节点（BasicRole.prefab 烘死底槽与填充，运行时只 setFill） */
+  @property({ type: Node }) public hpFillNode: Node | null = null;
+  /** 血条填充组件（缺件即 fail-fast） */
+  public get hpFill(): VectorBarFill | null {
+    return this.hpFillNode?.getComponent(VectorBarFill) ?? null;
+  }
   /** 战魂外显节点（右上角循环播放当前等级战魂动画，见 updateSoulShow；未勾选外显时为 null） */
   private soulShowNode: Node | null = null;
   /** 攻击/技能锁：动作动画播放完成前为 true */
@@ -139,23 +146,14 @@ export default class RoleDisplay extends Component {
   }
 
   /**
-   * 填头顶栏（#2174）：容器/军衔/血量文字全在 BasicRole.prefab，这里只写 string + 插血条。
-   * 血条保持运行时绘制（Graphics / ProgressBar / VectorBarBridge 是数据驱动，不进 prefab），
-   * 插到 prefab 的 `hp_bar_slot` 占位处，再摘掉占位 —— 保持 Top→Bottom 的 rank/hp/hpText 顺序。
+   * 填头顶栏（#2174 / #2276）：容器/军衔/血条/血量文字全在 BasicRole.prefab，这里只喂数据。
+   * 血条底槽与填充已烘进 prefab，运行时只按快照比例调 VectorBarFill.setFill。
    */
   private buildHead(): void {
-    const head = this.headHost();
-    const rank = head.getChildByName("role_rank")?.getComponent(Label);
-    if (rank) rank.string = GameUiHelper.getRankHeadText(this.role.rank);
-    const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
-    if (hpText) hpText.string = `${this.role.hp} / ${this.role.maxHp}`;
-    // 血条：运行时绘制的数据节点，挂到 prefab 摆好的 hp_bar_slot 下（位置完全继承用户摆位，
-    // 代码不 setPosition / 不 setContentSize / 不删占位节点 —— UI 一律以 prefab 为准，#2178）
-    const slot = head.getChildByName("hp_bar_slot");
-    const hpBar = GameUiHelper.createHpBar("role_hp_bar", this.role.maxHp > 0 ? this.role.hp / this.role.maxHp : 0, new Vec2(), new Size(80, 4));
-    (slot ?? head).addChild(hpBar);
+    if (!this.hpFill) throw new Error("[RoleDisplay] BasicRole.prefab 缺 role_hp_bar_fill（VectorBarFill）");
+    this.updateHead(this.role);
     // 内容变更后强制重排（#2175）：有 Layout 的容器需要 updateLayout；平铺结构无 Layout 时是 no-op
-    GameUiHelper.reflowHead(head);
+    GameUiHelper.reflowHead(this.headHost());
   }
 
   /**
@@ -416,9 +414,7 @@ export default class RoleDisplay extends Component {
     if (!isValid(this.node)) return;
     const head = this.headHost();
     // 按名字取件：宿主下除了军衔红字/血量文字/称号，还会插进称号名牌，下标不稳定。
-    // 血条 #2178 起挂在 hp_bar_slot 下（getChildByName 不递归），先从 slot 取、再兼容直接子节点。
-    const hpBar = (head.getChildByName("hp_bar_slot")?.getChildByName("role_hp_bar") ?? head.getChildByName("role_hp_bar"))?.getComponent(ProgressBar);
-    if (hpBar) hpBar.progress = role.maxHp > 0 ? Math.max(0, Math.min(1, role.hp / role.maxHp)) : 0;
+    this.hpFill?.setFill(role.maxHp > 0 ? Math.max(0, Math.min(1, role.hp / role.maxHp)) : 0);
     const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
     if (hpText) hpText.string = `${Math.max(0, Math.floor(role.hp))} / ${role.maxHp}`;
     const rankText = head.getChildByName("role_rank")?.getComponent(Label);
