@@ -228,6 +228,10 @@ export class Game extends Component {
   @property({ type: Prefab })
   routeLinePrefab: Prefab | null = null;
 
+  /** NPC 头顶任务标记 prefab（#2230 / #2213：金 `!` / 玉 `?` 两态、字号与文本框全烘进 prefab） */
+  @property({ type: Prefab })
+  questNpcMarkPrefab: Prefab | null = null;
+
   /** 怪物信息面板 prefab（#1632 批 3：底板 / 名称 / 等级 / 血条槽 / 血量文字在 prefab，头像与技能行仍运行时生成） */
   @property({ type: Prefab })
   monsterInfoPanelPrefab: Prefab | null = null;
@@ -699,6 +703,8 @@ export class Game extends Component {
     // （挂机开关 / 底栏按钮 / 快捷键格 / 经验条 / 血蓝球 #1813 起烘进 BottomBar.prefab，不再单独注入）
     AutoBattleTips.setPrefab(this.autoBattleTipPrefab);
     RouteIndicator.setPrefab(this.routeLinePrefab);
+    // NPC 头顶任务标记（#2230 / #2213）：两态文字与配色烘在 prefab，attach 只实例化与摆位
+    QuestNpcMarks.setPrefab(this.questNpcMarkPrefab);
     // HUD 固定件（#1632 批 3）：怪物信息面板 / 选中光圈（状态图标条 #1760 起直接住 RoleInfoBar）
     MonsterInfoPanel.setPrefab(this.monsterInfoPanelPrefab);
     MonsterSelectIndicator.setPrefab(this.monsterSelectIndicatorPrefab);

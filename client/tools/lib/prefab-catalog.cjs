@@ -162,6 +162,8 @@ const FEATURES = {
   MapEntryRail: "hud",
   MonsterInfoPanel: "hud",
   MonsterSelectIndicator: "hud",
+  /** #2230：NPC 头顶金 `!` / 玉 `?` 两态烘死的标记，地图层实例化后只摆位与切 active */
+  QuestNpcMark: "hud",
   QuestTracker: "hud",
   RoleExpBar: "hud",
   RoleInfoBar: "hud",
