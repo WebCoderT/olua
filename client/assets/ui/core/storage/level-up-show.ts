@@ -1,4 +1,4 @@
-import GameUiHelper from "../../helpers/GameUiHelper";
+import ItemFxView from "../../components/common/ItemFxView";
 import LayerManager from "../LayerManager";
 import SoundManager from "../SoundManager";
 
@@ -21,7 +21,7 @@ import SoundManager from "../SoundManager";
  *   不是「升级没声音了」。要静音走音量设置，别在这里加判断。
  */
 export function playLevelUpShow(): void {
-  const upgradeEffect = GameUiHelper.createUpgradeEffect();
+  const upgradeEffect = ItemFxView.spawnUpgradeEffect();
   if (upgradeEffect) LayerManager.addToUILayer(upgradeEffect);
   void SoundManager.play("level_up");
 }

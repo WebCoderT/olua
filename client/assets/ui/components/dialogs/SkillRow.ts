@@ -11,6 +11,7 @@ import ShortcutKeyBar from "../hud/ShortcutKeyBar";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { notePointerWindowId } from "../../utils/input/Pointer";
 import ToneButton from "../common/ToneButton";
+import ItemFxView from "../common/ItemFxView";
 
 const { ccclass, property } = _decorator;
 
@@ -132,8 +133,8 @@ export default class SkillRow extends Component {
   private beginDragVisual() {
     const host = this.dragHost();
     if (!host) return;
-    this.dragGhost = GameUiHelper.createBagDragGhost(this.dragIcon);
-    this.dragHighlight = GameUiHelper.createBagDragHighlight();
+    this.dragGhost = ItemFxView.spawnDragGhost(this.dragIcon);
+    this.dragHighlight = ItemFxView.spawnDragHighlight();
     this.dragHighlight.active = false;
     host.addChild(this.dragGhost);
     host.addChild(this.dragHighlight);

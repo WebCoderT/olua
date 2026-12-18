@@ -1,5 +1,6 @@
 import { Node, Vec2, Vec3, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
+import ItemFxView from "../../components/common/ItemFxView";
 import LayerManager, { Layer } from "../../core/LayerManager";
 
 /**
@@ -21,8 +22,8 @@ export default class ShortcutSlotDragVisual {
   /** 进入拖动：建幽灵 + 高亮（先收上一次，避免复用残留） */
   public begin(host: Node, icon: string): void {
     this.end();
-    this.ghost = GameUiHelper.createBagDragGhost(icon);
-    this.highlight = GameUiHelper.createBagDragHighlight();
+    this.ghost = ItemFxView.spawnDragGhost(icon);
+    this.highlight = ItemFxView.spawnDragHighlight();
     this.highlight.active = false;
     host.addChild(this.ghost);
     host.addChild(this.highlight);

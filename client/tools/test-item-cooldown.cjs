@@ -222,9 +222,13 @@ try {
   check(updateBlock && /if \(remaining > 0[\s\S]{0,400}grayscale = true/.test(updateBlock[0]), "置灰只在冷却中（remaining > 0 分支内）", "");
   check(updateBlock && /remaining > 0[\s\S]{0,400}else/.test(updateBlock[0]), "非冷却走恢复分支（else）", "");
   const parts = read("assets/ui/helpers/parts/item-parts.ts");
-  check(parts.includes("node.active = false"), "冷却标签默认隐藏", "");
-  check(parts.includes("markClickThrough(node)"), "冷却标签点击穿透（纯展示不拦命中）", "");
   check(parts.includes("GOOD_COOLDOWN_NODE_NAME"), "标签节点名与冷却钟模块同一常量", "");
+  // #2281：冷却标签烘进 Slot / GoodIcon prefab，View 只切 active 与点击穿透
+  const slotPrefabText = read("assets/ui/prefabs/lib/Slot.prefab");
+  check(slotPrefabText.includes('"_name": "good_cooldown"'), "冷却标签烘进 Slot.prefab", "");
+  check(slotPrefabText.includes('"_active": false'), "冷却标签在 prefab 里默认隐藏", "");
+  const iconView = read("assets/ui/components/common/GoodIconView.ts");
+  check(/markClickThrough\(this\.cooldownNode\)/.test(iconView), "冷却标签点击穿透（纯展示不拦命中）", "");
   const roleConfig = read("assets/configs/role.ts");
   check(/cooldown:\s*\{/.test(roleConfig), "bagGridLayout.cooldown 样式配置存在（样式进配置）", "");
   //#endregion

@@ -64,6 +64,10 @@ import ToneButton from "./components/common/ToneButton";
 import GlassPanel from "./components/common/GlassPanel";
 import Badge from "./components/common/Badge";
 import Card from "./components/common/Card";
+import DropItemView from "./components/common/DropItemView";
+import GoodIconView from "./components/common/GoodIconView";
+import ItemFxView from "./components/common/ItemFxView";
+import WarehouseGridView from "./components/panel/WarehouseGridView";
 import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
@@ -406,6 +410,19 @@ export class Game extends Component {
   bagDialogPrefab: Prefab | null = null;
 
   /**
+   * #2281 运行时 UI 收敛的四份公共件：掉落物 / 物品图标 / 动态特效 / 仓库静态格子。
+   * 全部由场景静态注入，缺注入在取用时 fail-fast（不留手拼兜底）。
+   */
+  @property({ type: Prefab })
+  dropItemPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  goodIconPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  itemFxVisualPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  warehouseGridPrefab: Prefab | null = null;
+
+  /**
    * 时装弹窗**本体** prefab（#1599 批 3b）：外壳走 DialogFrame，当前穿戴行与
    * 卡片滚动区在 prefab（20 套卡片仍按 configs + 拥有状态运行时生成）。start 时注入给 FashionBody。
    */
@@ -736,6 +753,11 @@ export class Game extends Component {
     GlassPanel.setPrefab(this.glassPanelPrefab);
     Badge.setPrefab(this.badgePrefab);
     Card.setPrefab(this.cardPrefab);
+    // #2281：物品 / 掉落 / 动态特效 / 仓库格子的 prefab 静态注入
+    DropItemView.setPrefab(this.dropItemPrefab);
+    GoodIconView.setPrefab(this.goodIconPrefab);
+    ItemFxView.setPrefab(this.itemFxVisualPrefab);
+    WarehouseGridView.setPrefab(this.warehouseGridPrefab);
     // 网络层接线（幂等，登录场景已调过一次）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 角色进度同步的失败出口：同步请求是静默的（不弹通用提示），

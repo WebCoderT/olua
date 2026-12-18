@@ -7,7 +7,7 @@
  */
 
 
-import { Animation, Canvas, Color, director, isValid, Label, Node, Size, Sprite, tween, Tween, UIOpacity, Vec2, Vec3 } from "cc";
+import { Animation, Canvas, Color, director, instantiate, isValid, Label, Node, Size, Sprite, tween, Tween, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
 import UiHelper from ".././UiHelper";
 import { getText, TextParams } from "../../../configs/texts";
 import { StatusBadge } from "../../../types/status";
@@ -39,7 +39,25 @@ export const TIPS = {
   autoTipDotGlowSize: new Size(22, 22),
   autoTipDotGlowAlpha: 110,
 };
-import { createGlassPlate } from "./dialog-builder";
+import GlassPanel from "../../components/common/GlassPanel";
+
+/**
+ * 状态图标底板：直接实例化 GlassPanel.prefab（#2281）
+ * 几何烘在 prefab，运行时只按状态配色注入 @property 与尺寸；缺注入 fail-fast。
+ */
+function createStatusPlate(size: Size): Node {
+  const prefab = GlassPanel.getPrefab();
+  if (!prefab || !isValid(prefab)) throw new Error("[status] GlassPanel.prefab 未注入：请确认 Game 场景 glassPanelPrefab 已绑定（#2281 fail-fast）");
+  const node = instantiate(prefab);
+  node.name = "status_plate";
+  const plate = node.getComponent(GlassPanel);
+  if (!plate) throw new Error("[status] GlassPanel.prefab 根上缺 GlassPanel 组件");
+  plate.radius = T.radius.r1;
+  plate.border = T.line[3].clone();
+  plate.fill = T.surface[2].clone();
+  node.getComponent(UITransform)?.setContentSize(size.width, size.height);
+  return node;
+}
 
 /**
  * 飘字动效收口（#1115 批次 4）：上浮 + 淡出 + 淡出完自毁，五处飘字共用这一段。
@@ -332,7 +350,7 @@ export function createSkillEffect(name: string): Node {
 export function createStatusIcon(badge: StatusBadge): Node {
     const size = STATUS_ICON_SIZE;
     const node = UiHelper.createNode(`status_icon_${badge.id}`, new Vec2(), size);
-    node.addChild(createGlassPlate("status_plate", size, T.radius.r1, T.line[3], T.surface[2]));
+    node.addChild(createStatusPlate(size));
     node.addChild(UiHelper.createSprite("status_art", badge.icon, new Vec2(), new Size(size.width - 6, size.height - 6)));
     return node;
   }

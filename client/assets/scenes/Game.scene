@@ -2968,7 +2968,23 @@
       "__uuid__": "5762dd83-121c-4d0a-836c-71ccebfd1c52",
       "__expectedType__": "cc.Prefab"
     },
-    "_id": "baQOg77ZRIe7zEZZ6eNDYe"
+    "_id": "baQOg77ZRIe7zEZZ6eNDYe",
+    "dropItemPrefab": {
+      "__uuid__": "5a9c1d74-2e18-4b30-9f6a-8c0d7e4b1a21",
+      "__expectedType__": "cc.Prefab"
+    },
+    "goodIconPrefab": {
+      "__uuid__": "6b8d2e85-3f29-4c41-8a7b-9d1e8f5c2b32",
+      "__expectedType__": "cc.Prefab"
+    },
+    "itemFxVisualPrefab": {
+      "__uuid__": "7c9e3f96-403a-4d52-9b8c-ae2f906d3c43",
+      "__expectedType__": "cc.Prefab"
+    },
+    "warehouseGridPrefab": {
+      "__uuid__": "8daf4097-514b-4e63-8c9d-bf3a017e4d54",
+      "__expectedType__": "cc.Prefab"
+    }
   },
   {
     "__type__": "cc.PrefabInfo",

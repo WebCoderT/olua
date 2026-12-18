@@ -31,7 +31,7 @@ import GuideStore from "./GuideStore";
 import SoundManager from "./SoundManager";
 import { GUIDE_EVENT } from "../../types/guide";
 import { getHitWindowId } from "../utils/input/Pointer";
-import { DROP_ITEM } from "../helpers/parts/item-parts";
+import DropItemView from "../components/common/DropItemView";
 
 /**
  * 地面上的一个掉落物（#804 起按 **dropId** 索引，不再按节点）
@@ -288,7 +288,7 @@ export default class DropManager {
       ? null
       : { name: snapshot.ownerName, occupation: snapshot.ownerClass, sex: snapshot.ownerSex };
     const timeline = timelineOf(Date.now(), snapshot.expireInMs, snapshot.protectInMs);
-    const { node, ownerMark } = GameUiHelper.createDropItem(good, snapshot.count, DROP_ITEM.iconSize, owner);
+    const { node, ownerMark } = DropItemView.spawn(good, snapshot.count, owner);
     LayerManager.addToDropLayer(node);
     node.setWorldPosition(snapshot.x, snapshot.y, 0);
     // 悬停显示该物品大类对应的指针颜色（拾取 / 收掉时注销）

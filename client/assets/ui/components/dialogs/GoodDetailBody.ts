@@ -1,7 +1,6 @@
-import { _decorator, Color, Component, instantiate, isValid, Label, Layout, Node, Prefab, Sprite, UITransform } from "cc";
+import { _decorator, Color, Component, instantiate, isValid, Label, Layout, Node, Prefab, Size, Sprite, UITransform } from "cc";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import UiHelper from "../../helpers/UiHelper";
-import { applyBackgroundEffect } from "../../helpers/parts/item-parts";
 import type { AppearanceEffect } from "../../utils/net/ApiModels";
 
 const { ccclass, property } = _decorator;
@@ -204,6 +203,25 @@ export default class GoodDetailBody extends Component {
   protected onLoad() {
   }
 
+  /** 当前背景显示效果（fill 时记录，供宿主尺寸变化后重算；帧比例未知时 ratio 传 0） */
+  private backgroundEffect: AppearanceEffect | null = null;
+
+  /**
+   * 按最终面板尺寸摆背景（数据驱动：顶边贴面板顶、宽度 × scale、高度按帧比例）
+   * 节点几何烘在 GoodDetailDialog.prefab，这里只按本次数据算位置 / 尺寸。
+   */
+  public applyBackground(panel: Size, ratio: number): void {
+    const node = this.backgroundNode;
+    const effect = this.backgroundEffect;
+    if (!node || !effect || !isValid(node)) return;
+    const transform = node.getComponent(UITransform);
+    if (!transform) return;
+    transform.setAnchorPoint(0.5, 1);
+    const width = panel.width * effect.scale;
+    transform.setContentSize(width, ratio > 0 ? width * ratio : panel.height * effect.scale);
+    node.setPosition(effect.x, panel.height / 2 + effect.y);
+  }
+
   /** 所有节点引用（与 prefab 生成器 refs 一一对应；缺一条就 fail-fast） */
   private references(): (Node | null)[] {
     return [
@@ -306,7 +324,8 @@ export default class GoodDetailBody extends Component {
       if (valueNode) this.setLabel(valueNode, data.compare.combat.value, data.compare.combat.color);
     }
 
-    // 装备背景：数据给了就异步装载图集动画（效果 / 比例与 item-parts 同口径）
+    // 装备背景：数据给了就异步装载图集动画（效果 / 比例由本组件按数据算）
+    this.backgroundEffect = data.background?.effect ?? null;
     if (data.background && this.backgroundNode) {
       const bgNode = this.backgroundNode;
       const bgToken = {};
@@ -318,7 +337,7 @@ export default class GoodDetailBody extends Component {
         if (!isValid(bgNode, true) || !frames.length) return;
         const ratio = frames[0].originalSize.width > 0 ? frames[0].originalSize.height / frames[0].originalSize.width : 0;
         const panel = this.node.getComponent(UITransform)?.contentSize;
-        if (panel) applyBackgroundEffect(bgNode, data.background!.effect, panel, ratio);
+        if (panel) this.applyBackground(panel, ratio);
         AnimationHelper.playLoopDir(bgNode.name, bgNode, data.background!.dir, data.background!.frameRate);
       });
     } else if (this.backgroundNode) {

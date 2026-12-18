@@ -1,15 +1,10 @@
-import { Node, Size } from "cc";
+import { Node } from "cc";
 import { Role } from "../../../entities/Role";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { getFashion, getFashionIn } from "../../../configs/game-config";
 import GameUiHelper from "../../helpers/GameUiHelper";
+import ItemFxView from "../common/ItemFxView";
 import { EQUIP_ALIGN, placeInShowWeapon } from "../../../configs/game-config";
-
-/** 内观尺寸（衣服与武器共用；内观节点保持弹窗坐标系下的原有位置，见装备配置 in/inPosition） */
-const roleInShowLayout = {
-  name: "role_in_show",
-  size: new Size(400, 400),
-};
 
 /**
  * 角色内观组件（角色信息弹窗中的衣服 + 武器内观）
@@ -110,7 +105,7 @@ export default class RoleInShowView extends Node {
     if (this.clothInShow) this.clothInShow.destroy();
     this.clothKey = key;
     // 身体帧换了 → 握持点跟着变（素材就绪后再算一次）
-    this.clothInShow = GameUiHelper.createRoleClothInShow(source, roleInShowLayout.size, () => this.alignWeapon());
+    this.clothInShow = ItemFxView.spawnRoleShow("cloth", source, () => this.alignWeapon());
     this.addChild(this.clothInShow);
   }
 
@@ -140,7 +135,7 @@ export default class RoleInShowView extends Node {
     this.weaponKey = key;
     // 手调过的武器：位置与缩放由 createRoleWeaponInshow 按配置落好，这里只记标志
     this.weaponManual = weapon.inManual === true;
-    this.weaponInShow = GameUiHelper.createRoleWeaponInshow(weapon, roleInShowLayout.size, () => this.alignWeapon());
+    this.weaponInShow = ItemFxView.spawnRoleShow("weapon", weapon, () => this.alignWeapon());
     this.addChild(this.weaponInShow);
   }
 

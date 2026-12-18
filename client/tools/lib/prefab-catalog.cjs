@@ -51,6 +51,11 @@ const BASE = [
   "MenuRow",
   // 自动回收弹窗的静态勾选开关（两态贴图 + 文字 + 整行点击）
   "CheckToggle",
+  // #2281：物品 / 掉落 / 动态特效 / 仓库静态格子的公共视觉骨架
+  "DropItem",
+  "GoodIcon",
+  "ItemFxVisual",
+  "WarehouseGrid",
 ];
 
 /** 公用组合件（由基础件拼成；名字留在这里，后续新增就加一行） */

@@ -113,7 +113,7 @@ function audit(src) {
   if (/import ShortcutKeyBar/.test(slot)) p.push("槽位 import 了 bar（循环依赖）");
   if (!/resolveDrop/.test(bar) || !/new ShortcutKeySlot\(/.test(bar)) p.push("bar 没给槽位注入落点解析");
   const visual = stripComments(src.visual);
-  if (!/createBagDragGhost\(/.test(visual) || !/createBagDragHighlight\(/.test(visual)) p.push("视觉类没建幽灵/高亮");
+  if (!/ItemFxView\.spawnDragGhost\(/.test(visual) || !/ItemFxView\.spawnDragHighlight\(/.test(visual)) p.push("视觉类没走 ItemFxView prefab 幽灵/高亮");
   const visualEnd = methodBody(visual, "public end()");
   if (!/this\.ghost\.destroy\(\)/.test(visualEnd) || !/this\.highlight\.destroy\(\)/.test(visualEnd)) {
     p.push("视觉类松手没销毁幽灵与高亮两个临时节点");
