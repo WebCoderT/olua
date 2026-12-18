@@ -7,16 +7,14 @@ const { ccclass, property } = _decorator;
 /**
  * 关系色文字（名字颜色跟着「我与他」的关系走）
  *
- * 为什么要有这个组件：**名字颜色是数据**（敌人红 / 黑名单灰 / 好友绿），不是版式 ——
- * prefab 只能烘一个静态色，运行时按关系换色就得写 `label.color = …`，而那条调用在
- * `audit-ui-prefab-only` 里与「手拼样式」同罪（新文件零容忍，一处都不许有）。
- *
- * 把这件**唯一**的换色动作收进一个绘制组件里，等于给「关系色」开一个明确的出口：
+ * 为什么要有这个组件：**名字颜色是数据**（敌人红 / 黑名单灰 / 好友绿），不是版式。
+ * #2283 把静态字号 / 几何收进 prefab 后，这里是**动态状态色白名单**的一处：
  * - 配色表只在 `configs/social.getRelationColor`（判定优先级也在那一份注释里）；
  * - 消费方（列表行 / 聊天行）只调 `setRelation(kind)`，传的是**数据**；
  * - 未给关系（帮会成员、申请人这类「无所谓关系」的行）用 `text-1` 主文字色。
  *
- * 与 `TabItem` / `FillRect` 同性质：组件按自身数据画自己的文字色，不是替别人拼第二份 UI。
+ * 只改已烘在 prefab 里的 Label 的 `_color`，不建节点、不改字号 / 几何；
+ * 这条与血条按百分比变色同性质，见 #2283 白名单清单。
  */
 @ccclass("RelationLabel")
 export default class RelationLabel extends Component {

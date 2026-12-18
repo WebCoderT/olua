@@ -2044,7 +2044,9 @@
     "deleteButtonNode": {
       "__id__": 147
     },
-    "_id": ""
+    "_id": "",
+    "bakedNodes": [],
+    "__bakedCommon": true
   },
   {
     "__type__": "cc.CompPrefabInfo",

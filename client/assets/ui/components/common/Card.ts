@@ -1,221 +1,108 @@
-import { _decorator, Color, Component, Graphics, Label, Node, Prefab, Size, UITransform, UIOpacity } from "cc";
+import { _decorator, Color, Component, Label, Node, Prefab } from "cc";
 import { T } from "../../../configs/tokens";
 
-const { ccclass, property, executeInEditMode } = _decorator;
+const { ccclass, property } = _decorator;
 
-/** 成长卡绘制规格（对应 configs/hudLayout 各成长线 .list；字段与 paintGrowthCard 一一对应） */
+/** 历史调用签名里的规格占位（#2283 起样式唯一来源是 prefab，不再读这些字段） */
 export interface CardSpec {
-  cardSize: Size;
-  radius: number;
-  stepSize: number;
-  stepFontSize: number;
-  cardFontSize: number;
-  stateFontSize: number;
-  fill: Color;
-  fillSelected: Color;
-  borderColor: Color;
-  borderSelected: Color;
-  selectedColor: Color;
-  activeColor: Color;
-  lockedColor: Color;
-  stepRing: Color;
-  stepFill: Color;
-  stepText: Color;
-  stepFillSelected: Color;
-  stepTextSelected: Color;
+  cardSize?: unknown;
+  radius?: number;
+  stepSize?: number;
+  stepFontSize?: number;
+  cardFontSize?: number;
+  stateFontSize?: number;
+  fill?: Color;
+  fillSelected?: Color;
+  borderColor?: Color;
+  borderSelected?: Color;
+  selectedColor?: Color;
+  activeColor?: Color;
+  lockedColor?: Color;
+  stepRing?: Color;
+  stepFill?: Color;
+  stepText?: Color;
+  stepFillSelected?: Color;
+  stepTextSelected?: Color;
   borderWidth?: number;
 }
 
 /**
- * 通用成长卡（#1436 组件库批次二，createGrowthCard / paintGrowthCard 的组件化）
+ * 通用成长卡的 View（#2283）
  *
- * 骨架本体是 `ui/prefabs/lib/Card.prefab`：root（本组件 + UITransform）+ bg（Graphics）
- * + step 圆徽子节点（Graphics + Label）+ name / state 两个 Label。三态（选中 / 已激活 /
- * 未激活）由 `apply(spec, ...)` 传入，`repaint()` 的绘制与旧工厂 paintGrowthCard **逐行一致**：
- * - 底 + 边：半透明底先填、再压 1px 边（不能走 paintRoundedPanel，半透明主体盖不住外框色）；
- * - 阶号圆徽：外圆填环色 → 内圆填底色（1px stroke 实机不渲染的引擎坑）；
- * - 名称/状态配色 + 未激活整体压暗（UIOpacity 153，选中项恒全亮）。
- *
- * prefab 里的 @property / UITransform 是样式的唯一来源（编辑器里所见即所得）；运行时
- * apply/applyData 只写 step / label / stateText / 激活 / 选中这些数据，不再回写尺寸、
- * 颜色、字号或圆角。子节点用 @property 直接引用（不靠 getChildByName 动态名，prefab
- * 实例化后重命名根节点不失配）。
- * 点击音 / 命中拦截 / TOUCH_END 由调用方在实例节点上接（与旧工厂同）。
+ * 底板 / 描边 / 阶号圆徽的两种状态已由 `gen-common-control-baked.cjs` 合成静态 PNG 烘进
+ * `Card.prefab`；组件只写动态文案、按 activated/selected 切烘焙节点 active、绑事件。
+ * 文本色随状态走 `configs/tokens` 的档位（动态状态色白名单），字号在 prefab 里烘死。
+ * 缺 prefab 烘焙件或缺 Label 一律 fail-fast。
  */
 @ccclass("Card")
-@executeInEditMode
 export default class Card extends Component {
-  /** 由 Game 场景在 start 时把 prefab 注入进来（Badge 同款静态引用） */
   private static prefab: Prefab | null = null;
-  public static setPrefab(prefab: Prefab | null): void {
-    Card.prefab = prefab;
-  }
-  public static getPrefab(): Prefab | null {
-    return Card.prefab;
+  public static setPrefab(prefab: Prefab | null): void { Card.prefab = prefab; }
+  public static getPrefab(): Prefab | null { return Card.prefab; }
+
+  @property public step: number = 0;
+  @property public label: string = "";
+  @property public stateText: string = "";
+  @property public activated: boolean = true;
+  @property public selected: boolean = false;
+
+  /** [0] 普通底板 [1] 选中底板 [2] 普通阶环 [3] 普通阶底 [4] 选中阶环 [5] 选中阶底 */
+  @property({ type: [Node] })
+  public bakedNodes: Node[] = [];
+
+  @property({ type: Node }) public stepLabelNode: Node | null = null;
+  @property({ type: Node }) public nameLabelNode: Node | null = null;
+  @property({ type: Node }) public stateLabelNode: Node | null = null;
+
+  public get stepLabel(): Label | null { return this.stepLabelNode?.getComponent(Label) ?? null; }
+  public get nameLabel(): Label | null { return this.nameLabelNode?.getComponent(Label) ?? null; }
+  public get stateLabel(): Label | null { return this.stateLabelNode?.getComponent(Label) ?? null; }
+
+  public isComplete(): boolean {
+    return this.bakedNodes.length >= 6 && !!this.stepLabel && !!this.nameLabel && !!this.stateLabel;
   }
 
-  // ── 数据（编辑器可改） ──
-  @property
-  public step: number = 0;
-  @property
-  public label: string = "";
-  @property
-  public stateText: string = "";
-  @property
-  public activated: boolean = true;
-  @property
-  public selected: boolean = false;
-
-  // ── 绘制规格（token 缺省；apply 时被成长线 spec 覆写） ──
-  @property
-  public fill: Color = T.surface.input.clone();
-  @property
-  public fillSelected: Color = T.line[1].clone();
-  @property
-  public borderColor: Color = T.line[1].clone();
-  @property
-  public borderSelected: Color = T.gold[3].clone();
-  @property
-  public selectedColor: Color = T.gold[4].clone();
-  @property
-  public activeColor: Color = T.jade.clone();
-  @property
-  public lockedColor: Color = T.text[4].clone();
-  @property
-  public stepRing: Color = T.line[2].clone();
-  @property
-  public stepFill: Color = T.surface[3].clone();
-  @property
-  public stepText: Color = T.text[3].clone();
-  @property
-  public stepFillSelected: Color = T.gold[3].clone();
-  @property
-  public stepTextSelected: Color = T.text.onGold.clone();
-  @property
-  public radius: number = T.radius.r2;
-  @property
-  public stepSize: number = 26;
-  @property
-  public stepFontSize: number = T.fontSize.f11;
-  @property
-  public cardFontSize: number = T.fontSize.f13;
-  @property
-  public stateFontSize: number = T.fontSize.f11;
-  @property
-  public borderWidth: number = 1;
-
-  // ── 子件（@property 直接引用） ──
-  @property({ type: Graphics })
-  public bgGfx: Graphics | null = null;
-  @property({ type: Node })
-  public stepNode: Node | null = null;
-  @property({ type: Node })
-  public stepLabelNode: Node | null = null;
-  /** `stepLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get stepLabel(): Label | null {
-    return this.stepLabelNode?.getComponent(Label) ?? null;
-  }
-  @property({ type: Node })
-  public nameLabelNode: Node | null = null;
-  /** `nameLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get nameLabel(): Label | null {
-    return this.nameLabelNode?.getComponent(Label) ?? null;
-  }
-  @property({ type: Node })
-  public stateLabelNode: Node | null = null;
-  /** `stateLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get stateLabel(): Label | null {
-    return this.stateLabelNode?.getComponent(Label) ?? null;
+  protected onLoad(): void {
+    if (!this.isComplete()) throw new Error("[card] 缺烘焙底板 / 阶徽或三个 Label（#2283 fail-fast）");
+    this.applyState();
   }
 
-  /**
-   * 节点重新激活时重画（#2204）：Graphics 在原生 JSB 下 active=false→true 只换材质、不补几何，
-   * 缓存复用弹窗（retainDialogOnClose）重开后底板/描边会整块消失。onLoad + 尺寸变化 update 都不覆盖
-   * 这条路径，这里补一次幂等 repaint（clear + 重画，与首次同口径）。
-   */
-  protected onEnable() {
-    this.repaint();
-  }
-
-  protected onLoad() {
-    this.repaint();
-  }
-
-  /**
-   * 兼容旧调用签名：`spec` 仅占位，样式一律以 Card.prefab 为准。
-   * 新增代码请直接用 applyData()，语义更清楚。
-   */
-  public apply(_spec: CardSpec, step: number, label: string, stateText: string, activated: boolean, selected: boolean) {
+  /** 兼容旧调用签名：`spec` 仅占位（样式以 prefab 为准） */
+  public apply(_spec: CardSpec, step: number, label: string, stateText: string, activated: boolean, selected: boolean): void {
     this.applyData(step, label, stateText, activated, selected);
   }
 
-  /** 只写业务数据，不碰任何几何 / 颜色 / 字号；这些全部来自 prefab 的 UITransform 与 @property。 */
-  public applyData(step: number, label: string, stateText: string, activated: boolean, selected: boolean) {
+  public applyData(step: number, label: string, stateText: string, activated: boolean, selected: boolean): void {
     this.step = step;
     this.label = label;
     this.stateText = stateText;
     this.activated = activated;
     this.selected = selected;
-    this.repaint();
+    if (!this.isComplete()) throw new Error("[card] 缺烘焙底板 / 阶徽或三个 Label（#2283 fail-fast）");
+    this.applyState();
   }
 
-  /** 只切状态重画（updateRankCard 用：step/label 不变，仅激活/选中/状态文案变） */
-  public setState(activated: boolean, selected: boolean, stateText: string) {
+  /** 只切状态（step / 名称不变，状态文案与选中态变） */
+  public setState(activated: boolean, selected: boolean, stateText: string): void {
     this.activated = activated;
     this.selected = selected;
     this.stateText = stateText;
-    this.repaint();
+    if (!this.isComplete()) throw new Error("[card] 缺烘焙底板 / 阶徽或三个 Label（#2283 fail-fast）");
+    this.applyState();
   }
 
-  /** 重画（与 paintGrowthCard 逐行一致） */
-  public repaint() {
-    const transform = this.getComponent(UITransform);
-    if (!transform) return;
-    const cardSize = transform.contentSize;
-    // 底 + 边：先填半透明底、再压 1px 边（半透明主体盖不住外框色）
-    if (this.bgGfx) {
-      this.bgGfx.clear();
-      this.bgGfx.fillColor = this.selected ? this.fillSelected : this.fill;
-      this.bgGfx.roundRect(-cardSize.width / 2, -cardSize.height / 2, cardSize.width, cardSize.height, this.radius);
-      this.bgGfx.fill();
-      this.bgGfx.fillColor = this.selected ? this.borderSelected : this.borderColor;
-      const halfW = cardSize.width / 2;
-      const halfH = cardSize.height / 2;
-      const w = this.selected ? this.borderWidth : 1;
-      this.bgGfx.rect(-halfW, halfH - w, cardSize.width, w);
-      this.bgGfx.rect(-halfW, -halfH, cardSize.width, w);
-      this.bgGfx.rect(-halfW, -halfH + w, w, cardSize.height - w * 2);
-      this.bgGfx.rect(halfW - w, -halfH + w, w, cardSize.height - w * 2);
-      this.bgGfx.fill();
+  private applyState(): void {
+    const sel = this.selected;
+    for (let i = 0; i < 6; i++) {
+      const node = this.bakedNodes[i];
+      node.active = i < 2 ? (i === 1 ? sel : !sel) : i < 4 ? !sel : sel;
     }
-    // 阶号圆徽：外圆填环色 → 内圆填底色
-    const stepGfx = this.stepNode?.getComponent(Graphics);
-    if (stepGfx) {
-      stepGfx.clear();
-      const r = this.stepSize / 2;
-      stepGfx.fillColor = this.selected ? this.stepFillSelected : this.stepRing;
-      stepGfx.circle(0, 0, r);
-      stepGfx.fill();
-      stepGfx.fillColor = this.selected ? this.stepFillSelected : this.stepFill;
-      stepGfx.circle(0, 0, r - 1);
-      stepGfx.fill();
-    }
-    if (this.stepLabel) {
-      this.stepLabel.string = `${this.step}`;
-      this.stepLabel.fontSize = this.stepFontSize;
-      this.stepLabel.color = this.selected ? this.stepTextSelected : this.stepText;
-    }
-    if (this.nameLabel) {
-      this.nameLabel.string = this.label;
-      this.nameLabel.fontSize = this.cardFontSize;
-      this.nameLabel.color = this.selected ? this.selectedColor : this.activated ? Color.WHITE : this.lockedColor;
-    }
-    if (this.stateLabel) {
-      this.stateLabel.string = this.stateText;
-      this.stateLabel.fontSize = this.stateFontSize;
-      this.stateLabel.color = this.activated ? this.activeColor : this.lockedColor;
-    }
-    const opacity = this.node.getComponent(UIOpacity) ?? this.node.addComponent(UIOpacity);
-    opacity.opacity = this.activated || this.selected ? 255 : 153;
+    this.stepLabel!.string = `${this.step}`;
+    this.nameLabel!.string = this.label;
+    this.stateLabel!.string = this.stateText;
+    // 动态状态色白名单：值来自 activated / selected 数据，色值只在 configs/tokens
+    this.stepLabel!.color = sel ? T.text.onGold : T.text[3];
+    this.nameLabel!.color = sel ? T.gold[4] : this.activated ? Color.WHITE : T.text[4];
+    this.stateLabel!.color = this.activated ? T.jade : T.text[4];
   }
 }

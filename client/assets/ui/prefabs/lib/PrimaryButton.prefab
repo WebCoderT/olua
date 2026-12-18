@@ -392,14 +392,13 @@
       "__id__": 28
     },
     "tone": "primary",
-    "radius": 4,
-    "borderWidth": 1,
-    "fontSize": 14,
     "text": "",
     "labelNode": {
       "__id__": 2
     },
-    "_id": ""
+    "_id": "",
+    "bakedNodes": [],
+    "__bakedCommon": true
   },
   {
     "__type__": "cc.CompPrefabInfo",

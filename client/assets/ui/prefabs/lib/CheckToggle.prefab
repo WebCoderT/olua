@@ -440,7 +440,9 @@
     "checked": false,
     "__prefab": {
       "__id__": 36
-    }
+    },
+    "bakedNodes": [],
+    "__bakedCommon": true
   },
   {
     "__type__": "cc.PrefabInfo",

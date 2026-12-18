@@ -1,64 +1,32 @@
-import { _decorator, Color, Component, Graphics, UITransform } from "cc";
-import { T } from "../../../configs/tokens";
+import { _decorator, Color, Component, Node, Sprite } from "cc";
 
-const { ccclass, property, executeInEditMode } = _decorator;
+const { ccclass, property } = _decorator;
 
 /**
- * 满色圆形填充组件（#1517 角色信息弹窗 prefab 化的属性行金点、及其它「一个小圆」的载体）
+ * 满色圆点的 View（#2283）
  *
- * 与 `FillRect` 同一个存在理由：**Graphics 的绘制指令不进 prefab**。代码拼的节点里
- * `graphics.circle(...) + fill()` 是运行期现画的，一旦把那个节点烘进 prefab（或改成
- * 「prefab 为准、运行期只填数据」），圆就消失了 —— 编辑器里看是个空节点。所以把
- * 「按自身 UITransform 画一个满色圆」做成组件，由 prefab 序列化颜色，`executeInEditMode`
- * 让编辑器里也执行绘制（prefab 所见即运行时所得）。
- *
- * 直径取 UITransform 的**短边**（圆永远不变形）；旧工厂 `createVectorDot` 建的是
- * 边长 = 直径的方形框里内切圆，两者在正方形框下逐像素一致。
+ * 圆形的尺寸 / 底色已经烘成 prefab 里的 `cc.Sprite` 静态子件（形状 PNG + `_color`），
+ * 不再运行时 `circle + fill`。`setColor()` 只服务**数据驱动的职业 / 状态点色**（#2283 白名单）：
+ * 颜色由调用方按服务端数据给出，只改已有 Sprite 的 `_color`，不建节点、不重画几何。
  */
 @ccclass("FillCircle")
-@executeInEditMode
 export default class FillCircle extends Component {
-  /** 填充色 */
-  @property
-  public fillColor: Color = T.gold[3].clone();
+  @property({ type: [Node] })
+  public bakedNodes: Node[] = [];
 
-  /** 上次画板时的直径（未变化不重画） */
-  private lastDiameter = 0;
-  private graphics: Graphics | null = null;
-
-  /**
-   * 节点重新激活时重画（#2204）：Graphics 在原生 JSB 下 active=false→true 只换材质、不补几何，
-   * 缓存复用弹窗（retainDialogOnClose）重开后底板/描边会整块消失。onLoad + 尺寸变化 update 都不覆盖
-   * 这条路径，这里补一次幂等 repaint（clear + 重画，与首次同口径）。
-   */
-  protected onEnable() {
-    this.repaint();
+  public isComplete(): boolean {
+    return this.bakedNodes.length >= 1 && this.bakedNodes.every(Boolean);
   }
 
-  protected onLoad() {
-    this.graphics = this.getComponent(Graphics) ?? this.addComponent(Graphics);
-    this.repaint();
+  protected onLoad(): void {
+    if (!this.isComplete()) throw new Error("[fill-circle] 缺烘焙静态圆点（bakedNodes）—— 请重跑 gen-common-control-baked.cjs（#2283 fail-fast）");
   }
 
-  protected update() {
-    const transform = this.getComponent(UITransform);
-    if (!transform || !this.graphics) return;
-    const diameter = Math.min(transform.contentSize.width, transform.contentSize.height);
-    if (diameter === this.lastDiameter) return;
-    this.repaint();
-  }
-
-  /** 按当前内容尺寸重画（尺寸变化后下一帧自动触发，也可手动调用立即刷新） */
-  public repaint(): void {
-    const transform = this.getComponent(UITransform);
-    if (!transform || !this.graphics) return;
-    const diameter = Math.min(transform.contentSize.width, transform.contentSize.height);
-    if (diameter <= 0) return;
-    this.lastDiameter = diameter;
-    const g = this.graphics;
-    g.clear();
-    g.fillColor = this.fillColor;
-    g.circle(0, 0, diameter / 2);
-    g.fill();
+  /** 状态色白名单：按职业 / 状态给色，仅改已烘 Sprite 的着色 */
+  public setColor(value: Color): void {
+    if (!this.isComplete()) throw new Error("[fill-circle] 缺烘焙静态圆点，不能着色（#2283 fail-fast）");
+    const sprite = this.bakedNodes[0].getComponent(Sprite);
+    if (!sprite) throw new Error("[fill-circle] 烘焙节点缺 cc.Sprite（#2283 fail-fast）");
+    sprite.color = value;
   }
 }
