@@ -133,21 +133,9 @@ const SPECS = [
       ],
     }),
   },
-  {
-    prefab: "ui/prefabs/dialogs/AnnouncementNoticeDialog.prefab",
-    container: "announcement_notice_list",
-    sample: "notice_static_grid",
-    build: (b, parent) => rows(b, parent, {
-      name: "notice_static_grid", w: 548, h: 255, rowH: 68,
-      samples: [
-        [{ key: "title", text: "版本更新公告", y: 16, size: 14, align: 0, x: -170, w: 260 }, { key: "meta", text: "2026-12-15", y: -14, size: 11, align: 0, x: -170, w: 260, color: C.dim }],
-        [{ key: "title", text: "双倍经验活动", y: 16, size: 14, align: 0, x: -170, w: 260 }, { key: "meta", text: "2026-12-14", y: -14, size: 11, align: 0, x: -170, w: 260, color: C.dim }],
-        [{ key: "title", text: "服务器维护通知", y: 16, size: 14, align: 0, x: -170, w: 260 }, { key: "meta", text: "2026-12-12", y: -14, size: 11, align: 0, x: -170, w: 260, color: C.dim }],
-      ],
-    }),
-  },
   // #2213：自动回收 / 自动使用的旧内联勾选样例已移除 —— 内容区改为 GRID Layout +
   // 一枚 CheckRow.prefab 嵌套样例（由 gen-check-row-prefab.cjs 烘入），运行时只实例化同款行。
+  // #2232：登录页公告提醒的旧内联列表样例也已移除，改由 notice item prefab 烘入。
   {
     prefab: "ui/prefabs/dialogs/LotteryResultDialog.prefab",
     container: "lottery_result_grid",
@@ -193,15 +181,7 @@ const SPECS = [
       ],
     }),
   },
-  {
-    prefab: "ui/prefabs/dialogs/NobleDialog.prefab",
-    container: "noble_status_slot",
-    sample: "noble_static_privilege",
-    build: (b, parent) => card(b, parent, {
-      name: "noble_static_privilege", w: 84, h: 26,
-      texts: [{ key: "label", text: "特权", size: 11, color: C.gold }],
-    }),
-  },
+  // #2213：NobleDialog 右栏三格改由 gen-noble-privilege-card.cjs 烘真卡片实例，旧内联样例已移除。
   // #2220：商城页签 / 卡片的静态样例改由 gen-mall-row-prefabs.cjs 烘成
   // MallTab / MallCard 的嵌套实例，本生成器不再往 MallDialog 追加内联样例。
   {
@@ -347,24 +327,6 @@ const SPECS = [
         });
       });
     },
-  },
-  {
-    prefab: "ui/prefabs/dialogs/NobleDialog.prefab",
-    container: "noble_title_slot",
-    sample: "noble_static_title",
-    build: (b, parent) => card(b, parent, {
-      name: "noble_static_title", w: 84, h: 26,
-      texts: [{ key: "label", text: "专属称号", size: 11, color: C.gold }],
-    }),
-  },
-  {
-    prefab: "ui/prefabs/dialogs/NobleDialog.prefab",
-    container: "noble_effect_slot",
-    sample: "noble_static_effect",
-    build: (b, parent) => card(b, parent, {
-      name: "noble_static_effect", w: 84, h: 26,
-      texts: [{ key: "label", text: "专属特效", size: 11, color: C.gold }],
-    }),
   },
   {
     prefab: "ui/prefabs/dialogs/AchievementDialog.prefab",

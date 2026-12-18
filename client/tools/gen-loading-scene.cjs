@@ -19,10 +19,12 @@
  *   → 全烘进场景（TextLabel 实例 / FillRect 实例 / Graphics 空载体）；
  * - 随进度连续变化的绘制（进度弧 / 条填充 / 亮点 / 三态色 / 刻度慢转）→ 收进
  *   `LoadingProgressView.ts`（LIB_DRAWERS 白名单，读 loadingLayout，只暴露 setProgress）；
- * - 失败面板（配置拉取失败才出现，可销毁重建）→ 动态内容，仍由 Loading.ts 运行时建。
+ * - 失败面板（#2213 配置拉取失败才显示）→ 底板 + 标题 + 明细 TextLabel + PrimaryButton 重试
+ *   全部烘进 loading_ui 并默认隐藏；Loading.ts 只切 active / 写明细 string / 绑一次事件。
  *
  * 场景嵌入形态照 gen-login-scene：builder pre-finish 对象数组整体平移并入场景，
- * 普通节点补随机 _id、PrefabInstance.prefabRootNode 置 null、Scene._prefab 登记实例根。
+ * 普通节点按稳定路径补 _id（同输入重跑逐字幂等）、PrefabInstance.prefabRootNode 置 null、
+ * Scene._prefab 登记实例根。
  *
  * 用法：node client/tools/gen-loading-scene.cjs
  */
@@ -255,6 +257,50 @@ bar.steps.forEach((step, index) => {
 
 //#endregion
 
+//#region 配置失败面板（#2213：隐藏烘进场景，TS 只切 active / 写 string / 绑一次事件）
+
+const failure = L.failure;
+// 底板 = 旧 createDialogPanel 同款 VectorPlate（配色走组件缺省，几何取 loadingLayout.failure）
+const failurePanel = b.vectorPlate(failure.panel.name, root, {
+  x: failure.panel.position.x,
+  y: failure.panel.position.y,
+  w: failure.panel.size.width,
+  h: failure.panel.size.height,
+  active: false,
+});
+// 标题是静态文案，烘死在场景里；明细是动态位，留一段同口径样例给编辑器可见
+b.text(`${failure.panel.name}_title`, failurePanel, {
+  x: failure.title.position.x,
+  y: failure.title.position.y,
+  w: failure.title.size.width,
+  h: failure.title.size.height,
+  text: getText(failure.title.textKey),
+  fontSize: failure.title.fontSize,
+  color: failure.title.color,
+});
+const failureDetail = b.text(`${failure.panel.name}_detail`, failurePanel, {
+  x: failure.detailPosition.x,
+  y: failure.detailPosition.y,
+  w: failure.detailWidth,
+  h: failure.detailFontSize * 3,
+  text: getText("progress_config_failed"),
+  fontSize: failure.detailFontSize,
+  color: failure.detailColor,
+  overflow: 3, // RESIZE_HEIGHT（旧运行时 overflow 口径）
+  wrap: true,
+});
+// 重试按钮走 lib/PrimaryButton.prefab 实例（静态文案烘进实例 override，组件只绑 onTap）
+const failureRetry = b.toneButton(`${failure.panel.name}_retry`, failurePanel, {
+  x: failure.retryPosition.x,
+  y: failure.retryPosition.y,
+  w: failure.retrySize.width,
+  h: failure.retrySize.height,
+  text: getText("progress_config_retry"),
+  fontSize: T.fontSize.f16,
+}).node;
+
+//#endregion
+
 //#region 组件接线：Loading（纯逻辑）+ LoadingProgressView（绘制载体）挂根节点
 
 const LOADING_COMP = scriptType("ui/Loading.ts.meta");
@@ -269,12 +315,15 @@ b.custom(PROGRESS_VIEW_COMP, root, {
   stepLabelNodes: stepLabels.map((id) => ({ __id__: id })),
 });
 
-// Loading 逻辑组件：静态文字节点 + view 节点（失败面板运行时建，动态内容）
+// Loading 逻辑组件：静态文字节点 + view 节点 + 烘进场景的失败面板三件引用
 b.custom(LOADING_COMP, root, {
   percentLabelNode: { __id__: percent },
   phaseTitleNode: { __id__: phaseTitle },
   phaseDetailNode: { __id__: phaseDetail },
   progressViewNode: { __id__: root },
+  failurePanelNode: { __id__: failurePanel },
+  failureDetailNode: { __id__: failureDetail },
+  failureRetryNode: { __id__: failureRetry },
 });
 
 //#endregion
@@ -282,7 +331,18 @@ b.custom(LOADING_COMP, root, {
 //#region 合并进场景（保留骨架 + 背景图 + 界面树直接进场景）
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-const sceneId = () => Array.from({ length: 22 }, () => B64[crypto.randomInt(64)]).join("");
+/**
+ * #2213：_id 必须按「节点路径 / 组件键」稳定派生 —— 旧版 randomInt 每跑一次就刷掉近千行
+ * diff，看不出这次到底改了什么；同一份输入重跑生成器要逐字一致（幂等守点）。
+ */
+const sceneId = (key) => {
+  const digest = crypto.createHash("sha256").update(key).digest();
+  let id = "";
+  for (let i = 0; i < 22; i++) id += B64[digest[i] & 63];
+  return id;
+};
+/** builder 对象 id → 稳定键（节点用层级路径，组件用 compSlots 的键） */
+const builderKey = (id) => b.nodePaths.get(id) ?? b.compSlots.find((slot) => slot.id === id)?.key ?? `obj:${id}`;
 
 const scene = JSON.parse(fs.readFileSync(SCENE_PATH, "utf8"));
 
@@ -355,7 +415,7 @@ const bgNode = {
   _mobility: 0,
   _layer: 33554432,
   _euler: { __type__: "cc.Vec3", x: 0, y: 0, z: 0 },
-  _id: sceneId(),
+  _id: sceneId("loading_background"),
 };
 const bgId = objs.push(bgNode) - 1;
 const bgUtId = objs.push({
@@ -368,7 +428,7 @@ const bgUtId = objs.push({
   __prefab: null,
   _contentSize: size(3025.104, 1285.6691999999998),
   _anchorPoint: vec2(0.5, 0.5),
-  _id: sceneId(),
+  _id: sceneId("loading_background|UITransform"),
 }) - 1;
 const bgSpriteId = objs.push({
   __type__: "cc.Sprite",
@@ -392,7 +452,7 @@ const bgSpriteId = objs.push({
   _isTrimmedMode: true,
   _useGrayscale: false,
   _atlas: null,
-  _id: sceneId(),
+  _id: sceneId("loading_background|cc.Sprite"),
 }) - 1;
 bgNode._components.push({ __id__: bgUtId }, { __id__: bgSpriteId });
 objs[newId.canvas]._children.push({ __id__: bgId });
@@ -416,13 +476,13 @@ for (let i = 1; i < b.objs.length; i++) {
   if (!o) continue;
   const copy = shiftIds(JSON.parse(JSON.stringify(o)));
   if (o.__type__ === "cc.Node") {
-    if (!o._prefab) copy._id = sceneId();
+    if (!o._prefab) copy._id = sceneId(builderKey(i));
     if (o._parent === null) {
       copy._parent = { __id__: newId.canvas };
       treeRootId = objs.length;
     }
   } else if (o.node && o.__prefab === null) {
-    copy._id = sceneId();
+    copy._id = sceneId(builderKey(i));
   }
   if (o.__type__ === "cc.PrefabInstance") copy.prefabRootNode = null;
   objs.push(copy);

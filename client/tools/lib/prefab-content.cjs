@@ -120,6 +120,17 @@ const CONTENT_SAMPLES = [
     requiredProps: [],
     distinctProps: [],
   },
+  // #2235：NobleDialog 的 noble_status_slot 里放三枚 NoblePrivilegeCard 样例（编辑器所见即所得），
+  // 运行时按 NobleBody.privilegeCards instantiate 特权卡；底板 / 图标 / 两态文字全烘在 NoblePrivilegeCard.prefab。
+  {
+    prefab: "NobleDialog.prefab",
+    content: "noble_status_slot",
+    rel: "ui/prefabs/dialogs/NoblePrivilegeCard.prefab",
+    comp: scriptType("ui/components/dialogs/NoblePrivilegeCard.ts.meta"),
+    sample: "noble_status_card",
+    requiredProps: [],
+    distinctProps: [],
+  },
   // #2223：AnnouncementBoardDialog 的 announcement_list_content 里放一枚 AnnouncementItem 样例行，
   // 运行时按 AnnouncementBoardBody.itemPrefab instantiate 变长列表；卡片结构全烘在 AnnouncementItem.prefab。
   {
