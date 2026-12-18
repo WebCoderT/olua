@@ -1,14 +1,14 @@
 /**
- * 小地图与路线：点层/网格/晕影/路线指示线
+ * 小地图与路线：数据驱动绘制（点位 / 刷怪区角标 / 路线指示线）
  *
  * 由 GameUiHelper.ts 按域拆出（epic #1115 批次 1，机械搬移零行为变化）：
  * 原类 static 方法改为模块函数；调用方仍经 GameUiHelper 默认导出使用，本文件不直接消费。
+ *
+ * 静态层（底图 / 视口 / 网格 / 点位层 / 路线层 / 标记层）已烘进 prefab（#2264 / #2270），
+ * 本文件只保留 draw* 纯绘制与类型，不再提供创建静态节点的工厂。
  */
 
-
-import { Color, Graphics, Mask, Node, Size, Vec2 } from "cc";
-import UiHelper from ".././UiHelper";
-import LayerManager from "../../core/LayerManager";
+import { Color, Graphics, Vec2 } from "cc";
 import type { SpawnAreaSegment } from "../../utils/layout/spawnAreaMarks";
 
 /**
@@ -43,17 +43,6 @@ export interface SmallMapDot {
    */
   ringRadius?: number;
 }
-
-
-
-  /**
-   * 创建小地图坐标点绘制层（单个 Graphics 节点，占满内容区）
-   * 点位由 drawSmallMapDots 整体重绘，避免按怪物增删节点
-   */
-export function createSmallMapDotLayer(position: Vec2, size: Size) {
-    const node = UiHelper.createNode("small_map_dots", position, size);
-    return node.addComponent(Graphics);
-  }
 
   /** 在绘制层上重绘全部坐标点（先清空再画，重绘频率由调用方节流） */
 export function drawSmallMapDots(graphics: Graphics, dots: SmallMapDot[]) {
@@ -91,40 +80,6 @@ export function drawSpawnAreaCorners(graphics: Graphics, segments: SpawnAreaSegm
       graphics.lineTo(segment.x2, segment.y2);
     });
     graphics.stroke();
-  }
-
-  /**
-   * 小地图内容区的 22px 网格（稿 `.map-view .grid`）
-   *
-   * 单独一层、**画在底图之上**：稿里网格在 .terrain 之下（地形只是稀疏折线），客户端底图是满幅
-   * 不透明贴图，网格压在图下就完全看不见了
-   */
-export function createSmallMapGrid(name: string, position: Vec2, size: Size, spec: { step: number; color: Color; alpha: number }) {
-    const node = UiHelper.createNode(name, position, size);
-    const g = node.addComponent(Graphics);
-    const color = spec.color.clone();
-    color.a = spec.alpha;
-    g.lineWidth = 1;
-    g.strokeColor = color;
-    for (let x = -size.width / 2 + spec.step; x < size.width / 2; x += spec.step) {
-      g.moveTo(x, -size.height / 2);
-      g.lineTo(x, size.height / 2);
-    }
-    for (let y = -size.height / 2 + spec.step; y < size.height / 2; y += spec.step) {
-      g.moveTo(-size.width / 2, y);
-      g.lineTo(size.width / 2, y);
-    }
-    g.stroke();
-    return node;
-  }
-
-  /**
-   * 创建路线指示线绘制层（自动寻路时的路线；小地图与预览弹窗共用，坐标为相对内容区中心）
-   * 与坐标点层分开：路线每帧变（角色在移动），点位有各自的刷新节奏，两者互不干扰
-   */
-export function createSmallMapRouteLayer(position: Vec2, size: Size) {
-    const node = UiHelper.createNode("small_map_route", position, size);
-    return node.addComponent(Graphics);
   }
 
   /**
@@ -172,50 +127,4 @@ export function drawRouteLine(graphics: Graphics, points: Vec2[], style: RouteLi
     const end = points[points.length - 1];
     graphics.circle(end.x, end.y, style.endDotRadius);
     graphics.fill();
-  }
-
-
-  /**
-   * 创建小地图静态标记层（占满内容区的空节点，作为预览图的子节点）
-   * 与坐标点层分开：标记（NPC 白点 + 名称、刷怪区名称）只随地图变化建一次，
-   * 坐标点（角色/怪物）每帧节流重绘，互不干扰；标记永远盖在动态点上
-   */
-export function createSmallMapMarkerLayer(position: Vec2, size: Size) {
-    return UiHelper.createNode("small_map_markers", position, size);
-  }
-
-  /**
-   * 创建小地图底图视口（内容区大小的裁剪容器，常驻 HUD 用）
-   * Mask 的裁剪范围即本节点内容尺寸：底图可远大于内容区（整张地图预览图），
-   * 但只露出角色周围一块，不会溢出到名称条/功能按钮上
-   */
-export function createSmallMapMapView(position: Vec2, size: Size) {
-    const node = UiHelper.createNode("small_map_view", position, size);
-    node.addComponent(Mask);
-    return node;
-  }
-
-  /**
-   * 创建小地图底图（真实地图预览图）
-   * 节点尺寸先按传入值建立，实际显示尺寸由组件按「地图像素尺寸 × 小地图缩放」实时设置，
-   * 因此节点自带 UITransform 且 sprite 为 CUSTOM 尺寸模式，方便逐帧改尺寸与缩放
-   */
-export function createSmallMapMapImage(size: Size) {
-    return UiHelper.createSprite("small_map_image", "", new Vec2(), size);
-  }
-
-
-
-  /**
-   * 创建大地图上的路线指示线绘制层（自动寻路时画在地面之上的路线）
-   * 挂在地图节点下：本地坐标即地图节点坐标系（见 core/RouteIndicator 的坐标换算），
-   * 画出的线贴在地面上、位于角色与怪物之下（地图层的渲染顺序先于怪物层/特效层），换图时随旧地图节点一起销毁
-   * @param map 地图节点（挂载的宿主）
-   */
-export function createRouteLineLayer(map: Node) {
-    const node = UiHelper.createNode("route_line", new Vec2(), new Size(1, 1));
-    map.addChild(node);
-    // 地图节点挂在 MAP 层，动态新增的子节点要对齐图层才可见（LayerManager 的监听之外再显式一次，避免依赖时序）
-    LayerManager.setNodeToLayer(node, map.layer);
-    return node.addComponent(Graphics);
   }
