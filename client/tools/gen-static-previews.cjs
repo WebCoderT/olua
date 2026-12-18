@@ -133,32 +133,9 @@ const SPECS = [
       ],
     }),
   },
-  {
-    prefab: "ui/prefabs/dialogs/AutoRecycleDialog.prefab",
-    container: "auto_recycle_list_content",
-    sample: "recycle_static_grid",
-    build: (b, parent) => rows(b, parent, {
-      name: "recycle_static_grid", w: 474, h: 260, rowH: 64,
-      samples: [
-        [{ key: "name", text: "白色装备", y: 12, size: 13, align: 0, x: -160, w: 240 }, { key: "state", text: "已开启", y: -14, size: 11, align: 0, x: -160, w: 240, color: C.jade }],
-        [{ key: "name", text: "低级药水", y: 12, size: 13, align: 0, x: -160, w: 240 }, { key: "state", text: "已开启", y: -14, size: 11, align: 0, x: -160, w: 240, color: C.jade }],
-        [{ key: "name", text: "蓝色装备", y: 12, size: 13, align: 0, x: -160, w: 240 }, { key: "state", text: "关闭", y: -14, size: 11, align: 0, x: -160, w: 240, color: C.dim }],
-      ],
-    }),
-  },
-  {
-    prefab: "ui/prefabs/dialogs/AutoUseDialog.prefab",
-    container: "auto_use_list_content",
-    sample: "autouse_static_grid",
-    build: (b, parent) => rows(b, parent, {
-      name: "autouse_static_grid", w: 474, h: 260, rowH: 64,
-      samples: [
-        [{ key: "name", text: "金创药", y: 12, size: 13, align: 0, x: -160, w: 240 }, { key: "state", text: "生命低于 60%", y: -14, size: 11, align: 0, x: -160, w: 240, color: C.jade }],
-        [{ key: "name", text: "魔法药", y: 12, size: 13, align: 0, x: -160, w: 240 }, { key: "state", text: "魔法低于 50%", y: -14, size: 11, align: 0, x: -160, w: 240, color: C.jade }],
-        [{ key: "name", text: "疗伤药", y: 12, size: 13, align: 0, x: -160, w: 240 }, { key: "state", text: "关闭", y: -14, size: 11, align: 0, x: -160, w: 240, color: C.dim }],
-      ],
-    }),
-  },
+  // #2213：自动回收 / 自动使用的旧内联勾选样例已移除 —— 内容区改为 GRID Layout +
+  // 一枚 CheckRow.prefab 嵌套样例（由 gen-check-row-prefab.cjs 烘入），运行时只实例化同款行。
+  // #2232：登录页公告提醒的旧内联列表样例也已移除，改由 notice item prefab 烘入。
   {
     prefab: "ui/prefabs/dialogs/LotteryResultDialog.prefab",
     container: "lottery_result_grid",
