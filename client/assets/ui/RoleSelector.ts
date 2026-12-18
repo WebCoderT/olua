@@ -1,6 +1,5 @@
-import { _decorator, Color, Component, EditBox, Graphics, isValid, Label, Node, Prefab, ScrollView, Size, UIOpacity, UITransform, Vec2, instantiate } from "cc";
+import { _decorator, Color, Component, isValid, Label, Node, Prefab, ScrollView, UIOpacity, Vec2, instantiate } from "cc";
 import GameUiHelper from "./helpers/GameUiHelper";
-import UiHelper from "./helpers/UiHelper";
 import { occupations } from "../configs/role";
 import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
@@ -18,11 +17,12 @@ import ZoneStore from "./core/ZoneStore";
 import { blockClickThrough } from "./utils/input/UiHit";
 import { roleLevelText } from "./core/role-level-text";
 import { T } from "../configs/tokens";
-import { createRoundedPanel } from "./components/dialogs/tab-kit";
 import ConfirmDialog from "./components/dialogs/ConfirmDialog";
 import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
 import ToneButton from "./components/common/ToneButton";
 import RoleCard from "./components/common/RoleCard";
+import CreateRoleDialog from "./components/dialogs/CreateRoleDialog";
+import RoleChip from "./components/dialogs/RoleChip";
 const { ccclass, property } = _decorator;
 
 /** 角色卡节点名前缀（prefab 实例按角色改名，便于排查） */
@@ -38,14 +38,15 @@ const STAGE_CHAR_PREFIX = "role_stage_preview_";
  * 选角场景（登录后的角色列表 + 创建角色弹窗）
  *
  * **静态界面在场景里，不在代码里**：顶栏 / 底栏 / 左栏 / 中间舞台（底光 / 脚下环 /
- * 名牌）/ 右侧角色面板 / 滚动区网格 / 空状态壳全部由 `tools/gen-role-selector-scene.cjs`
- * 建进 `scenes/RoleSelector.scene`（打开场景即所见即所得，几何 / 配色 / 文案全部来自
- * `configs/scenes.ts`（#1901 自 layout/ 迁入）的 roleSelectorLayout）。本组件用 `@property(Node)` 引用
- * 场景静态件，只做**接线与回填**（文案、显隐、事件），不拼装任何静态节点。
+ * 名牌）/ 右侧角色面板 / 滚动区网格 / 空状态壳全部烘进 `scenes/RoleSelector.scene`
+ * （打开场景即所见即所得，几何 / 配色 / 文案全部来自 `configs/scenes.ts`（#1901 自 layout/ 迁入）
+ * 的 roleSelectorLayout）。返回登录箭头也烘成场景静态件（原 drawBackArrow 的 Graphics 现画已删）。
+ * 本组件用 `@property(Node)` 引用场景静态件，只做**接线与回填**（文案、显隐、事件），不拼装任何静态节点。
  *
- * 动态件仍归本组件（数据驱动 / 开关式的内容，场景里只有它们的静态容器）：
- * 角色卡（按服务端列表实例化 `RoleCard.prefab` 喂数据）、左栏属性 chips、中间立绘
- * （帧动画）、管理模式提示条、创建角色弹窗（点「创建」才拼出来）。
+ * 动态件均由 prefab 实例化（数据驱动 / 开关式内容；#2213 P0 压轴后不再运行时拼装）：
+ * 角色卡（`RoleCard.prefab`）、左栏属性 chips（`RoleChip.prefab`）、中间立绘（帧动画，按选中
+ * 角色重建）、管理模式提示条（`ManageHint.prefab`）、创建角色弹窗（`CreateRoleDialog.prefab`，
+ * 点「创建」才 instantiate）。三枚新 prefab 与场景箭头由 `tools/gen-role-selector-prefabs.cjs` 生成。
  *
  * 角色数据**以服务端为准**：进场景拉一次角色列表（概要），选角色时才拉完整数据写进本地缓存
  * （游戏内各处读角色是同步的，所以必须有一份本地完整数据，见 StorageManager.cacheRole）。
@@ -69,7 +70,23 @@ export class RoleSelector extends Component {
   @property({ type: Prefab })
   roleCardPrefab: Prefab | null = null;
 
-  //#region 场景静态件引用（场景形态见 gen-role-selector-scene.cjs；生成器按字段名接线）
+  /**
+   * 创建角色弹窗 prefab（`ui/prefabs/dialogs/CreateRoleDialog.prefab`，gen-role-selector-prefabs.cjs 生成）：
+   * 面板 / 标题 / 分组小字 / 两行选项胶囊（两态烘死）/ 输入框 / 双按钮全在 prefab，
+   * 点「创建角色」才 `instantiate` 一份，调 CreateRoleDialog.apply 接线 —— 不再运行时拼装。
+   */
+  @property({ type: Prefab })
+  createRoleDialogPrefab: Prefab | null = null;
+
+  /** 左栏属性 chip prefab（`RoleChip.prefab`）：两态底板 / 三档职业色点 / 文字烘死，实例化后只 apply 文本与显隐 */
+  @property({ type: Prefab })
+  roleChipPrefab: Prefab | null = null;
+
+  /** 管理模式提示条 prefab（`ManageHint.prefab`）：琥珀胶囊几何 / 配色 / 文案全烘死，实例化即显示 */
+  @property({ type: Prefab })
+  manageHintPrefab: Prefab | null = null;
+
+  //#region 场景静态件引用（场景形态见 gen-role-selector-prefabs.cjs；生成器按字段名接线）
 
   /** 顶栏「区服 · 账号」标签（运行时按 ZoneStore / Session 回填） */
   @property({ type: Node })
@@ -123,7 +140,8 @@ export class RoleSelector extends Component {
   private get stagePlateName(): Label | null { return this.stagePlateNameNode?.getComponent(Label) ?? null; }
   private get stagePlateLevel(): Label | null { return this.stagePlateLevelNode?.getComponent(Label) ?? null; }
 
-  private createView: RoleSelectorCreateView | null = null;
+  /** 创建角色弹窗：prefab 实例化后的组件句柄（点「创建」才建，取消 / 建号成功即销毁） */
+  private createView: CreateRoleDialog | null = null;
   /** 场景烘死的主角占位文案（清空选中态时恢复，不再从 configs/scenes 读） */
   private heroNameBase = "";
   private heroSubBase = "";
@@ -171,7 +189,6 @@ export class RoleSelector extends Component {
     // 退出登录（两处：顶栏 + 左栏返回，先吊销令牌再回登录 —— 同一条终点）
     this.logoutButtonNode?.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
     this.backToLoginButtonNode?.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
-    this.drawBackArrow();
     this.beginGameButtonNode?.on(Node.EventType.TOUCH_END, () => this.beginGame(), this);
     this.setBeginGameEnabled(false);
     this.manageButtonNode?.on(Node.EventType.TOUCH_END, () => this.toggleManageRole(), this);
@@ -326,25 +343,6 @@ export class RoleSelector extends Component {
     return T.classColor.warrior;
   }
 
-  /** 返回登录按钮上的左向箭头（贴在文字左侧；没有直线 / 折线 lib 零件，唯一豁免的运行时自绘） */
-  private drawBackArrow(): void {
-    const button = this.backToLoginButtonNode;
-    if (!button) return;
-    const width = roleSelectorLayout.hero.cta.back.arrowWidth;
-    const arrow = UiHelper.createNode(`${button.name}_arrow`, new Vec2(-width * 2 - 12, 0), new Size(width, width));
-    const graphics = arrow.addComponent(Graphics);
-    graphics.lineWidth = 1.5;
-    graphics.strokeColor = T.text[3];
-    const half = width / 2;
-    graphics.moveTo(-half, 0);
-    graphics.lineTo(half, 0);
-    graphics.moveTo(-half + 4, 4);
-    graphics.lineTo(-half, 0);
-    graphics.lineTo(-half + 4, -4);
-    graphics.stroke();
-    button.addChild(arrow);
-  }
-
   /** 进游戏按钮可用 / 置灰（矢量按钮没有 Sprite，用半透明表达不可用） */
   private setBeginGameEnabled(enabled: boolean): void {
     const button = this.beginGameButtonNode;
@@ -406,43 +404,36 @@ export class RoleSelector extends Component {
     this.setBeginGameEnabled(true);
   }
 
-  /** 左栏属性 chips：职业（带色点）/ 性别 / 等级（按配置的顺序横排） */
+  /** 左栏属性 chips：职业（带色点）/ 性别 / 等级，实例化 RoleChip.prefab 后只写文本与切显隐 */
   private renderChips(role: RoleSummary | null): void {
-    const chipsLayout = roleSelectorLayout.hero.chips;
     const container = this.chipsNode;
     if (!container) return;
     container.removeAllChildren();
-    const items: Array<{ text: string; color?: Color; dot?: Color }> = [];
+    const prefab = this.roleChipPrefab;
+    if (!prefab) throw new Error("[role-selector] RoleChip.prefab 未注入");
+    const items: Array<{ text: string; dotKey?: string; empty?: boolean }> = [];
     if (!role) {
-      items.push({ text: getText(chipsLayout.emptyKey) });
+      items.push({ text: getText(roleSelectorLayout.hero.chips.emptyKey), empty: true });
     } else {
-      items.push({ text: occupations.get(role.occupation as OECCUPATION)?.name ?? "", dot: this.classColor(role.occupation) });
+      items.push({ text: occupations.get(role.occupation as OECCUPATION)?.name ?? "", dotKey: this.classDotKey(role.occupation) });
       items.push({ text: getText("role_select_chip_sex", { sex: getText(role.sex === SEX.GRIL ? "label_sex_girl" : "label_sex_boy") }) });
       items.push({ text: getText("role_select_chip_level", { level: role.level }) });
     }
-    // chips 容器以「左栏正文中心」为原点，所以从左边缘的局部坐标 = -hero.width / 2
-    let cursor = -roleSelectorLayout.hero.width / 2;
-    items.forEach((item, index) => {
-      const itemLayout = chipsLayout.items[index];
-      const size = itemLayout?.size ?? new Size(140, chipsLayout.height);
-      const centerX = cursor + size.width / 2;
-      const chip = UiHelper.createNode(`role_chip_${itemLayout?.key ?? "empty"}`, new Vec2(centerX, 0), size);
-      const graphics = chip.addComponent(Graphics);
-      // 1px 级 stroke 实机不渲染：走「填外框 → 内缩填主体」
-      UiHelper.paintRoundedPanel(graphics, size, T.radius.r2, T.surface.sunken, role ? T.line[2] : T.line[1]);
-      let textX = 0;
-      if (item.dot) {
-        const dotSize = chipsLayout.dot;
-        graphics.fillColor = item.dot;
-        graphics.circle(-size.width / 2 + T.spacing.sp7 + dotSize / 2, 0, dotSize / 2);
-        graphics.fill();
-        textX = (dotSize + T.spacing.sp3) / 2;
-      }
-      const label = UiHelper.createLabel(`role_chip_${itemLayout?.key ?? "empty"}_label`, item.text, role ? T.text[2] : T.text[4], chipsLayout.fontSize, new Vec2(textX, 0), new Size(size.width - 28, size.height));
-      chip.addChild(label);
-      container.addChild(chip);
-      cursor += size.width + chipsLayout.gap;
+    // 容器挂了 Horizontal Layout（gen-role-selector-prefabs.cjs 烘进场景），实例按 prefab 尺寸自动入列
+    items.forEach((item) => {
+      const node = instantiate(prefab);
+      const chip = node.getComponent(RoleChip);
+      if (!chip || !chip.isComplete()) throw new Error("[role-selector] RoleChip @property 引用不全（底板 / 色点 / 文字）");
+      chip.apply(item.text, item.dotKey ?? "", item.empty ?? false);
+      container.addChild(node);
     });
+  }
+
+  /** chip 的三档职业色点 key（与 RoleChip.prefab 烘死的三颗同口径） */
+  private classDotKey(occupation: string): string {
+    if (occupation === OECCUPATION.FA) return "mage";
+    if (occupation === OECCUPATION.DAO) return "taoist";
+    return "warrior";
   }
 
   /** 中间立绘：按选中角色重建（脚下特效随展示帧一起播） */
@@ -505,16 +496,13 @@ export class RoleSelector extends Component {
     this.refreshManageControls();
   }
 
-  /** 按当前角色列表重建管理模式的提示条并点亮各卡的删除按钮（进入管理模式、删除角色后刷新列表时调用） */
+  /** 按当前角色列表挂一次管理模式提示条（prefab 实例）并点亮各卡的删除按钮（进入管理模式、删除角色后刷新列表时调用） */
   private refreshManageControls() {
     this.clearManageNodes();
     if (!this.manageMode) return;
-    const hintLayout = roleSelectorLayout.manageHint;
-    const hint = UiHelper.createNode(hintLayout.name, hintLayout.position, hintLayout.size);
-    const hintGraphics = hint.addComponent(Graphics);
-    // 琥珀提示胶囊：填外框 → 内缩填主体（1px 级 stroke 实机不渲染）
-    UiHelper.paintRoundedPanel(hintGraphics, hintLayout.size, hintLayout.size.height / 2, T.surface[3], T.amber, T.border.width);
-    hint.addChild(UiHelper.createLabel(`${hintLayout.name}_label`, getText(hintLayout.textKey), T.amber, hintLayout.fontSize, new Vec2(), hintLayout.size));
+    const prefab = this.manageHintPrefab;
+    if (!prefab) throw new Error("[role-selector] ManageHint.prefab 未注入");
+    const hint = instantiate(prefab);
     this.node.addChild(hint);
     this.manageNodes.push(hint);
     // 删除按钮是每张卡 prefab 自带的（缺省隐藏）：这里只按当前列表点亮；点击在 createRoleCard 里已绑
@@ -590,135 +578,22 @@ export class RoleSelector extends Component {
 
   //#endregion
 
+  /** 点「创建角色」实例化弹窗 prefab（点一次才建，重开先收旧的）；缺 prefab / 缺件 fail-fast，不留手拼兜底 */
   createRoleUI() {
     if (this.createView) return;
-    this.createView = this.createCreateRoleView();
-  }
-
-  /** 拼装创建角色弹窗视图（动态弹窗：点「创建角色」才建；几何见 roleSelectorLayout.createDialog） */
-  private createCreateRoleView(): RoleSelectorCreateView {
-    const layout = roleSelectorLayout.createDialog;
-    // 弹窗主体：矢量面板（与右侧角色面板同一套底板，不再用整图背景）
-    const dialog = GameUiHelper.createDialogPanel(layout.name, layout.size);
-    dialog.setPosition(layout.position.x, layout.position.y, 0);
-    this.node.addChild(dialog);
-    // 标题（文字）+ 金色下划线
-    dialog.addChild(UiHelper.createLabel(`${layout.name}_title`, getText(layout.title.textKey), T.text[1], layout.title.fontSize, layout.title.position, layout.title.size));
-    const underline = UiHelper.createNode(`${layout.name}_title_line`, layout.titleUnderline.position, layout.titleUnderline.size);
-    const underlineGraphics = underline.addComponent(Graphics);
-    underlineGraphics.fillColor = T.gold[3];
-    underlineGraphics.rect(-layout.titleUnderline.size.width / 2, -layout.titleUnderline.size.height / 2, layout.titleUnderline.size.width, layout.titleUnderline.size.height);
-    underlineGraphics.fill();
-    dialog.addChild(underline);
-    // 分组小字：性别 / 职业（左对齐，起点 = 面板左缘 + 18）
-    dialog.addChild(UiHelper.createLabel(`${layout.name}_gender_label`, getText(layout.genderLabel.textKey), T.text[3], layout.genderLabel.fontSize, layout.genderLabel.position, layout.genderLabel.size, Label.HorizontalAlign.LEFT));
-    dialog.addChild(UiHelper.createLabel(`${layout.name}_occupation_label`, getText(layout.occupationLabel.textKey), T.text[3], layout.occupationLabel.fontSize, layout.occupationLabel.position, layout.occupationLabel.size, Label.HorizontalAlign.LEFT));
-    // 性别文字胶囊（node.name = SEX 枚举值；显示名复用 label_sex_boy / label_sex_girl）
-    const sexKeys = [SEX.BOY, SEX.GRIL];
-    const sexOptionNodes = this.createTextOptionRow(
-      `${layout.name}_sex`,
-      sexKeys,
-      (key) => getText(key === SEX.BOY ? "label_sex_boy" : "label_sex_girl"),
-      layout.genderOptions,
-    );
-    dialog.addChild(sexOptionNodes.row);
-    // 职业文字胶囊（显示名取 configs/role.occupations 的 name：战士 / 魔法师 / 道士）
-    const occupationKeys = [OECCUPATION.ZHAN, OECCUPATION.FA, OECCUPATION.DAO];
-    const occupationOptionNodes = this.createTextOptionRow(
-      `${layout.name}_occupation`,
-      occupationKeys,
-      (key) => occupations.get(key as OECCUPATION)!.name,
-      layout.occupationOptions,
-    );
-    dialog.addChild(occupationOptionNodes.row);
-    // 名称分组小字 + 输入框（与登录页账号 / 密码同一套矢量底，UiHelper.createVectorInputField）
-    dialog.addChild(UiHelper.createLabel(`${layout.name}_name_label`, getText(layout.nameInputLabel.textKey), T.text[3], layout.nameInputLabel.fontSize, layout.nameInputLabel.position, layout.nameInputLabel.size, Label.HorizontalAlign.LEFT));
-    const nameInput = UiHelper.createVectorInputField(layout.nameInput.placeholder, layout.nameInput.position, layout.nameInput.size);
-    dialog.addChild(nameInput.node);
-    // 创建按钮（矢量朱红主按钮；默认压暗，输入名称后恢复）+ 取消按钮（ghost，关闭弹窗）
-    const createLayout = layout.createButton;
-    const createButton = GameUiHelper.createToneButton(createLayout.name, getText("label_role_create"), createLayout.position, createLayout.size, createLayout.fontSize, "primary");
-    createButton.on(Node.EventType.TOUCH_END, () => void this.createRole());
-    dialog.addChild(createButton);
-    const cancelLayout = layout.cancelButton;
-    const cancelButton = GameUiHelper.createToneButton(cancelLayout.name, getText("label_confirm_cancel"), cancelLayout.position, cancelLayout.size, cancelLayout.fontSize, "ghost");
-    cancelButton.on(Node.EventType.TOUCH_END, () => this.cancelCreateRoleUI());
-    dialog.addChild(cancelButton);
-
-    const view: RoleSelectorCreateView = {
-      dialog,
-      nameInput: nameInput.input,
-      sexOptionNodes: sexOptionNodes.pills,
-      occupationOptionNodes: occupationOptionNodes.pills,
-      selectedSex: SEX.BOY,
-      selectedOccupation: OECCUPATION.ZHAN,
-      createButton,
-      cancelButton,
-    };
-    // 点胶囊换选中值并重画两态（不弹说明图、不播预览动画）
-    sexOptionNodes.pills.forEach((pill) => {
-      pill.on(Node.EventType.TOUCH_END, () => {
-        view.selectedSex = pill.name;
-        this.refreshTextOptions(sexOptionNodes.pills, view.selectedSex);
-      }, this);
-    });
-    occupationOptionNodes.pills.forEach((pill) => {
-      pill.on(Node.EventType.TOUCH_END, () => {
-        view.selectedOccupation = pill.name;
-        this.refreshTextOptions(occupationOptionNodes.pills, view.selectedOccupation);
-      }, this);
-    });
-    // 默认选中第一颗（男 / 战士）：显式刷一遍两态
-    this.refreshTextOptions(view.sexOptionNodes, view.selectedSex);
-    this.refreshTextOptions(view.occupationOptionNodes, view.selectedOccupation);
-    return view;
-  }
-
-  /**
-   * 一行文字选项胶囊：横排居中，node.name = 枚举 key（点选后由 refreshTextOptions 重画）
-   *
-   * 胶囊名**必须是纯枚举值**：refreshTextOptions 按它比对选中态，createRole() 也直接拿它当
-   * SEX / OECCUPATION 提交（曾错带 baseName 前缀，默认「男 / 战士」因此永远匹配不上）。
-   * 胶囊底是 createRoundedPanel 的 Graphics，两态重画直接清了重画（与登录页职业标签同一套视觉：
-   * 选中 = 面板底 + 金描边 + 亮字，未选中 = 透明底 + 弱线 + 灰字）。
-   */
-  private createTextOptionRow(
-    baseName: string,
-    keys: string[],
-    labelFor: (key: string) => string,
-    options: { positionY: number; pillSize: Size; spacing: number },
-  ): { row: Node; pills: Node[] } {
-    const row = new Node(`${baseName}_options`);
-    row.setPosition(0, options.positionY, 0);
-    const pills = keys.map((key, index) => {
-      const pill = createRoundedPanel(key, options.pillSize, T.overlay.transparent, T.line[2], options.pillSize.height / 2);
-      pill.setPosition((index - (keys.length - 1) / 2) * (options.pillSize.width + options.spacing), 0, 0);
-      pill.addChild(UiHelper.createLabel(`${key}_label`, labelFor(key), T.text[3], T.fontSize.f14, new Vec2(), options.pillSize));
-      SoundManager.bindClick(pill);
-      blockClickThrough(pill);
-      row.addChild(pill);
-      return pill;
-    });
-    return { row, pills };
-  }
-
-  /** 整行选项的两态重画：选中 = 面板底 + 金描边 + 亮字，未选中 = 透明底 + 弱线 + 灰字 */
-  private refreshTextOptions(pills: Node[], selectedKey: string): void {
-    pills.forEach((pill) => {
-      const active = pill.name === selectedKey;
-      const size = pill.getComponent(UITransform)!.contentSize;
-      const graphics = pill.getComponent(Graphics)!;
-      graphics.clear();
-      // 未选中补暗底（稿的胶囊是暗底描边；纯透明底会让 1px 描边无处落、实机也不渲染）
-      UiHelper.paintRoundedPanel(graphics, size, size.height / 2, active ? T.surface[3] : T.surface[2], active ? T.gold[3] : T.line[2]);
-      const label = pill.getChildByName(`${pill.name}_label`)!.getComponent(Label)!;
-      label.color = active ? T.text[1] : T.text[3];
-    });
+    const prefab = this.createRoleDialogPrefab;
+    if (!prefab) throw new Error("[role-selector] CreateRoleDialog.prefab 未注入");
+    const node = instantiate(prefab);
+    const view = node.getComponent(CreateRoleDialog);
+    if (!view || !view.isComplete()) throw new Error("[role-selector] CreateRoleDialog @property 引用不全（胶囊 / 输入框 / 按钮）");
+    this.createView = view;
+    this.node.addChild(node);
+    view.apply(() => void this.createRole(), () => this.cancelCreateRoleUI());
   }
 
   cancelCreateRoleUI() {
     if (!this.createView) return;
-    this.createView.dialog.destroy();
+    this.createView.node.destroy();
     this.createView = null;
   }
 
@@ -731,10 +606,10 @@ export class RoleSelector extends Component {
    */
   async createRole() {
     if (!this.createView || this.busy) return;
-    // 读取表单（名字来自输入框；职业与性别是视图上记着的选中枚举值）
+    // 读取表单（名字来自 prefab 输入框组件；职业与性别是组件切好的选中枚举值）
     const occupation = (this.createView.selectedOccupation || OECCUPATION.ZHAN) as OECCUPATION;
     const sex = (this.createView.selectedSex || SEX.BOY) as SEX;
-    const name = this.createView.nameInput.getComponent(EditBox).string.trim();
+    const name = this.createView.nameInput?.string.trim() ?? "";
     if (!name) return;
     this.busy = true;
     try {
@@ -755,8 +630,10 @@ export class RoleSelector extends Component {
   update() {
     // 名称输入同步创建按钮可用状态（矢量按钮没有 Sprite，用半透明表达不可用）
     if (!this.createView) return;
-    const hasName = Boolean(this.createView.nameInput.getComponent(EditBox).string.trim());
-    const opacity = this.createView.createButton.getComponent(UIOpacity) ?? this.createView.createButton.addComponent(UIOpacity);
+    const hasName = Boolean(this.createView.nameInput?.string.trim());
+    const button = this.createView.createButton;
+    if (!button) return;
+    const opacity = button.getComponent(UIOpacity) ?? button.addComponent(UIOpacity);
     opacity.opacity = hasName ? 255 : 140;
   }
 }
@@ -766,18 +643,4 @@ interface RoleCardEntry {
   node: Node;
   card: RoleCard;
   preview: Node | null;
-}
-
-/** 创建角色弹窗视图引用（本组件拼装并持有；选项为文字胶囊，选中值记在视图上） */
-interface RoleSelectorCreateView {
-  dialog: Node;
-  nameInput: Node;
-  /** 性别 / 职业文字胶囊节点（node.name = SEX / OECCUPATION 枚举值） */
-  sexOptionNodes: Node[];
-  occupationOptionNodes: Node[];
-  /** 当前选中的性别 / 职业（枚举值；默认男 / 战士） */
-  selectedSex: string;
-  selectedOccupation: string;
-  createButton: Node;
-  cancelButton: Node;
 }
