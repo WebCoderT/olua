@@ -749,7 +749,7 @@ export default class MonsterManager {
     // 所以放在死亡分支里、而不是「拿到经验」的地方
     GuideStore.notify(GUIDE_EVENT.KILL);
     // 头顶血条隐藏（死亡后血量已无意义，留着会一直显示 0 / maxHp）；名字仍留在身体上
-    target.getComponent(MonsterHeadView)?.setHeadVisible(false);
+    target.getComponentInChildren(MonsterHeadView)?.setHeadVisible(false);
     // 通用怪物死亡音：死亡清场的唯一汇点就在这一条分支（自己的击杀 / 别人的击杀 /
     // 快照兜底清场），所以声音也只在这里发一次；缺死亡帧资源的怪同样响（声音不依赖帧图）
     void SoundManager.play("monster_die", MonsterManager.MONSTER_SOUND_MIN_GAP_MS);
@@ -758,7 +758,7 @@ export default class MonsterManager {
 
   /** 刷新怪物头顶血条与血量文字（只走 prefab View 的数据接口，不按 children 下标翻子件） */
   private static updateHead(node: Node, monster: Monster) {
-    const view = node.getComponent(MonsterHeadView);
+    const view = node.getComponentInChildren(MonsterHeadView);
     if (!view || !view.isComplete()) return;
     view.apply(`${monster.hp} / ${monster.maxHp}`, monster.hp / monster.maxHp);
   }
