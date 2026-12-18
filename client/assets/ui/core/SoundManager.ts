@@ -195,31 +195,28 @@ export default class SoundManager {
   }
 
   /**
-   * 建常驻节点（幂等，第一次调用时生效）
+   * 挂常驻节点（幂等，第一次调用时生效）
    *
-   * 登录场景与游戏场景各调一次即可 —— 第二次进来时节点还在（常驻），直接返回。
+   * #2296 零豁免：四份场景都烘了同名静态节点与三枚 AudioSource
+   * （生成器 `gen-sound-manager-nodes.cjs`），这里只取现成件 + `addPersistRootNode`，
+   * 不再运行时 `new Node` / `addComponent`；缺件直接 fail-fast。
    * `director.getScene()` 为空（进程刚起、场景还没挂）时什么都不做：下一次调用会补上。
    */
   static init(): void {
     if (this.node && this.node.isValid) return;
     const scene = director.getScene();
     if (!scene) return;
-    const node = new Node("sound_manager");
-    scene.addChild(node);
+    const node = scene.getChildByName("sound_manager");
+    if (!node) throw new Error("[sound] 场景缺 sound_manager 静态节点（请先跑 gen-sound-manager-nodes.cjs）");
+    const sources = node.getComponents(AudioSource);
+    if (sources.length < 3) throw new Error("[sound] sound_manager 缺三枚 AudioSource（music/loop/sfx）");
     // 常驻：场景切换时引擎不销毁它，音效才能跨「登录 → 选角 → 游戏」连续播
     director.addPersistRootNode(node);
-    this.music = node.addComponent(AudioSource);
-    this.music.loop = true;
-    this.music.playOnAwake = false;
-    this.music.volume = 1;
-    this.loop = node.addComponent(AudioSource);
-    this.loop.loop = true;
-    this.loop.playOnAwake = false;
-    this.loop.volume = 1;
-    this.sfx = node.addComponent(AudioSource);
-    this.sfx.loop = false;
-    this.sfx.playOnAwake = false;
-    this.sfx.volume = 1;
+    [this.music, this.loop, this.sfx] = sources;
+    sources.forEach((source) => {
+      source.playOnAwake = false;
+      source.volume = 1;
+    });
     this.node = node;
   }
 

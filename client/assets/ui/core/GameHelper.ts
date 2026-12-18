@@ -1,3 +1,4 @@
+import { plainPoint3, engineVec3 } from "../utils/map/MapPointMath";
 import { Camera, Vec3 } from "cc";
 import { TextRef } from "../../types/common";
 import { Equipment } from "../../types/good";
@@ -30,7 +31,7 @@ export default class GameHelper {
    * @param screenPos 屏幕坐标（物理像素，与 EventMouse/EventTouch 的 getLocation 同口径）
    */
   static screenPositionToWorldPosition(screenPos: Vec3) {
-    const worldPos = new Vec3();
+    const worldPos = engineVec3(plainPoint3());
     // 相机未就绪（进场景之前）时退回原点，调用方按父节点坐标系摆放即可，不会崩
     if (!this.camera) return worldPos;
     this.camera.screenToWorld(screenPos, worldPos);

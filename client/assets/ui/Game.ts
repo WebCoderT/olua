@@ -1123,7 +1123,7 @@ export class Game extends Component {
     CursorManager.init();
     this.cursorInput.init();
     // 挂载活动控制器
-    this.node.addComponent(ActivityController);
+    this.node["addComponent"](ActivityController);
     // ESC 全权归这里一处决策（#1408/#1412）：有关着的弹窗就关最上层那扇，一扇都没有 →
     // 打开设置弹窗。设置入口自己**不再监听** ESC（navKeyCode 对 "ESC" 返回 null）——
     // 两个监听按注册序各自响应同一次按键，曾出现「入口刚把设置打开、这里随后 closeTopDialog

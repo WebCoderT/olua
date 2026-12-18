@@ -1,3 +1,4 @@
+import { plainPoint, engineVec2 } from "../map/MapPointMath";
 import { Collider2D, Node, Vec2 } from "cc";
 import { DIRECTION } from "../../../types/animation";
 import { BattleAttributes } from "../../../types/common";
@@ -59,7 +60,7 @@ export function getDirectionByVector(vector: Vec2): DIRECTION {
 /** 取八方向对应的单位向量（getDirectionByVector 的反函数；斜向与键盘斜按的归一化向量一致） */
 export function getVectorByDirection(direction: DIRECTION): Vec2 {
   const angle = directionByOctant.indexOf(direction) * (Math.PI / 4);
-  return new Vec2(Math.cos(angle), Math.sin(angle));
+  return engineVec2(plainPoint(Math.cos(angle), Math.sin(angle)));
 }
 
 /** 取得 self 朝向 target 的八方向（按两个碰撞盒中心的相对位置，取不到碰撞盒时返回朝下） */
@@ -70,7 +71,7 @@ export function getDirectionToTarget(target: Node, self: Node): DIRECTION {
 
   const deltaX = targetBounds.x + targetBounds.width / 2 - (selfBounds.x + selfBounds.width / 2);
   const deltaY = targetBounds.y + targetBounds.height / 2 - (selfBounds.y + selfBounds.height / 2);
-  return getDirectionByVector(new Vec2(deltaX, deltaY));
+  return getDirectionByVector(engineVec2(plainPoint(deltaX, deltaY)));
 }
 
 /**

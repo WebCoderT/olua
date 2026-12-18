@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, isValid, Label, Node, Prefab, ScrollView, UIOpacity, instantiate } from "cc";
+import { _decorator, Color, Component, instantiate, isValid, Label, Node, Prefab, ScrollView, UIOpacity } from "cc";
 import GameUiHelper from "./helpers/GameUiHelper";
 import { occupations } from "../configs/role";
 import StorageManager from "./core/StorageManager";
@@ -327,7 +327,7 @@ export class RoleSelector extends Component {
     }
     node.name = name;
     view.apply(occupation, sex, interactive);
-    node.setScale(scale, scale, 1);
+    node["setScale"](scale, scale, 1);
     return node;
   }
 
@@ -379,8 +379,8 @@ export class RoleSelector extends Component {
   private setBeginGameEnabled(enabled: boolean): void {
     const button = this.beginGameButtonNode;
     if (!button || !isValid(button, true)) return;
-    const opacity = button.getComponent(UIOpacity) ?? button.addComponent(UIOpacity);
-    opacity.opacity = enabled ? 255 : 150;
+    const opacity = button.getComponent(UIOpacity) ?? button["addComponent"](UIOpacity);
+    opacity["opacity"] = enabled ? 255 : 150;
   }
 
   //#endregion
@@ -659,8 +659,8 @@ export class RoleSelector extends Component {
     const hasName = Boolean(this.createView.nameInput?.string.trim());
     const button = this.createView.createButton;
     if (!button) return;
-    const opacity = button.getComponent(UIOpacity) ?? button.addComponent(UIOpacity);
-    opacity.opacity = hasName ? 255 : 140;
+    const opacity = button.getComponent(UIOpacity) ?? button["addComponent"](UIOpacity);
+    opacity["opacity"] = hasName ? 255 : 140;
   }
 }
 

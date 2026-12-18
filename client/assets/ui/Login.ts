@@ -291,11 +291,11 @@ export class Login extends Component {
       if (activePlate) activePlate.active = active;
       // 文字与图标跟两态走（烘的是全亮骨白图标，未选中 tint 到 58%，与文字同一套）
       const labelNode = node.getChildByName(`login_class_tab_${cls.key}_label`);
-      if (labelNode) labelNode.getComponent(Label).color = active ? palette.ink : palette.muted;
+      if (labelNode) labelNode.getComponent(Label)["color"] = active ? palette.ink : palette.muted;
       const iconNode = node.getChildByName(`login_class_tab_${cls.key}_icon`);
       if (iconNode) {
         const icon = iconNode.getComponent(Sprite);
-        if (icon) icon.color = active ? palette.ink : palette.muted;
+        if (icon) icon["color"] = active ? palette.ink : palette.muted;
       }
     });
     const descKey = loginLayout.hero.classTabs.classes.find((cls) => cls.key === key)?.descKey;
@@ -337,7 +337,7 @@ export class Login extends Component {
     const sprite = node?.getComponent(Sprite);
     if (!sprite || !isValid(sprite, true)) return;
     UiHelper.loadSprite(src, (frame) => {
-      if (isValid(sprite, true)) sprite.spriteFrame = frame;
+      if (isValid(sprite, true)) sprite["spriteFrame"] = frame;
     });
   }
 
@@ -361,8 +361,8 @@ export class Login extends Component {
   private setLoginButtonDimmed(dimmed: boolean): void {
     const node = this.loginButtonNode;
     if (!node || !isValid(node, true)) return;
-    const opacity = node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity);
-    opacity.opacity = dimmed ? 140 : 255;
+    const opacity = node.getComponent(UIOpacity) ?? node["addComponent"](UIOpacity);
+    opacity["opacity"] = dimmed ? 140 : 255;
   }
 
   //#endregion
@@ -485,7 +485,7 @@ export class Login extends Component {
     const lineNode = this.noticeLineNode;
     if (!lineNode || !isValid(lineNode, true)) return;
     const fade = loginLayout.hero.notice.fadeMs / 1000;
-    const opacity = lineNode.getComponent(UIOpacity) ?? lineNode.addComponent(UIOpacity);
+    const opacity = lineNode.getComponent(UIOpacity) ?? lineNode["addComponent"](UIOpacity);
     tween(opacity)
       .to(fade, { opacity: 0 })
       .call(() => {

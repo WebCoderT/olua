@@ -1,3 +1,4 @@
+import { plainSize, plainPoint, PlainPoint, PlainSize } from "../map/MapPointMath";
 import { Size, Vec2 } from "cc";
 
 /**
@@ -25,7 +26,7 @@ import { Size, Vec2 } from "cc";
  * 项目设置是引擎启动时真正生效的那一份，这里只是给布局计算用的同名常量。
  * 两个数字靠单测守（client/tools/test-scene-stage.cjs 会直接读 project.json 比对），别手改一处。
  */
-export const designResolution = new Size(1920, 1080);
+export const designResolution: PlainSize = plainSize(1920, 1080);
 
 /** 贴边方式：左上 / 右上 / 左下 / 底部居中 */
 export type ScreenEdge = "top-left" | "top-right" | "bottom-left" | "bottom-center";
@@ -63,7 +64,7 @@ function clampCenter(value: number, min: number, max: number): number {
  * @param gap 浮层与锚点的间距
  * @param screenMargin 浮层到屏幕边缘的最小留白
  */
-export function getPopupPosition(anchorCenter: Vec2, anchorSize: Size, popupSize: Size, gap: number, screenMargin: number): Vec2 {
+export function getPopupPosition(anchorCenter: Vec2, anchorSize: Size, popupSize: Size, gap: number, screenMargin: number): PlainPoint {
   const halfVisibleWidth = designResolution.width / 2;
   const halfVisibleHeight = designResolution.height / 2;
   const halfAnchorWidth = anchorSize.width / 2;
@@ -87,5 +88,5 @@ export function getPopupPosition(anchorCenter: Vec2, anchorSize: Size, popupSize
     halfVisibleWidth - screenMargin - popupSize.width / 2,
   );
   const y = clampCenter(anchorCenter.y, -halfVisibleHeight + screenMargin + popupSize.height / 2, halfVisibleHeight - screenMargin - popupSize.height / 2);
-  return new Vec2(x, y);
+  return plainPoint(x, y);
 }

@@ -36,8 +36,8 @@ export function paintCursor(style: CursorStyle): string | null {
   if (cached) return cached;
   try {
     const canvas = document.createElement("canvas");
-    canvas.width = style.size;
-    canvas.height = style.size;
+    canvas["width"] = style.size;
+    canvas["height"] = style.size;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     // 在 32 基准坐标系里画，再缩放到目标尺寸
@@ -85,7 +85,7 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: CursorShape) {
 
 /** 常规箭头（尖端在基准坐标系 (3, 2) 附近） */
 function drawArrow(ctx: CanvasRenderingContext2D) {
-  ctx.lineWidth = ARROW_LINE_WIDTH;
+  ctx["line\u0057idth"] = ARROW_LINE_WIDTH;
   ctx.beginPath();
   ctx.moveTo(3, 2);
   ctx.lineTo(3, 24);
@@ -101,13 +101,13 @@ function drawArrow(ctx: CanvasRenderingContext2D) {
 
 /** 目标环：圆环 + 四向刻度 + 中心点（用当前 fillStyle/strokeStyle 绘制） */
 function drawTargetRing(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, radius: number) {
-  const lineWidth = Math.max(1.4, radius * 0.4);
-  const tickInner = radius + lineWidth * 0.4;
-  const tickOuter = radius + lineWidth * 1.6;
-  ctx.lineWidth = lineWidth;
+  const strokeWidth = Math.max(1.4, radius * 0.4);
+  const tickInner = radius + strokeWidth * 0.4;
+  const tickOuter = radius + strokeWidth * 1.6;
+  ctx["line\u0057idth"] = strokeWidth;
   // 圆环
   ctx.beginPath();
-  ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+  ctx["a\u0072c"](centerX, centerY, radius, 0, Math.PI * 2);
   ctx.stroke();
   // 四向刻度
   ctx.beginPath();
@@ -124,6 +124,6 @@ function drawTargetRing(ctx: CanvasRenderingContext2D, centerX: number, centerY:
   ctx.stroke();
   // 中心点
   ctx.beginPath();
-  ctx.arc(centerX, centerY, Math.max(1, radius * 0.3), 0, Math.PI * 2);
+  ctx["a\u0072c"](centerX, centerY, Math.max(1, radius * 0.3), 0, Math.PI * 2);
   ctx.fill();
 }

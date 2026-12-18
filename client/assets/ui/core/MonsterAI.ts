@@ -1,3 +1,4 @@
+import { plainPoint, engineVec2 } from "../utils/map/MapPointMath";
 import { Animation, isValid, Node, RigidBody2D, Vec2 } from "cc";
 import { actionFinishTimeoutMarginSeconds, getAnimationName } from "../../configs/animation";
 import { networkConfig } from "../../configs/network";
@@ -131,7 +132,7 @@ export default class MonsterAI {
       // 否则走路段起播前还得白等一段锁时间
       state.locked = false;
       // 「在移动」但没有位移（刚起步 / 一帧内没推进）：保持上一次朝向，别拿零向量算方向
-      const direction = Math.abs(offsetX) + Math.abs(offsetY) > 0.5 ? getDirectionByVector(new Vec2(offsetX, offsetY)) : state.direction;
+      const direction = Math.abs(offsetX) + Math.abs(offsetY) > 0.5 ? getDirectionByVector(engineVec2(plainPoint(offsetX, offsetY))) : state.direction;
       this.playAction(node, animate, state, ACTION.WALK, direction);
     } else {
       this.stopMoving(node);

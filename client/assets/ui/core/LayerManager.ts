@@ -1,3 +1,4 @@
+import { plainPoint3, engineVec3 } from "../utils/map/MapPointMath";
 import { Camera, isValid, Node, screen, Vec2, Vec3 } from "cc";
 import { isPointOnUi as uiHitTest, isPointOnWorldInteractive as worldInteractiveHitTest } from "../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../utils/dialog/DialogEvents";
@@ -23,7 +24,9 @@ export enum Layer {
 /**
  * 图层管理器
  * 负责场景内各渲染图层（地图层/掉落层/怪物层/游戏层/特效层/UI层）的初始化与元素挂载
- * 图层容器为静态节点，会随场景销毁，因此每次进场景（initLayer）都必须重建
+ *
+ * #2296 零豁免：七枚图层容器烘进 `Game.scene/Canvas`（生成器 `gen-game-layer-nodes.cjs`），
+ * TS 只按名字取静态节点并设 layer 位掩码；缺件直接 fail-fast，不再运行时 `new Node`。
  */
 export default class LayerManager {
   /** 相机（初始化后可用） */
@@ -32,20 +35,20 @@ export default class LayerManager {
   /** 已注册图层继承监听的节点（弱引用，节点销毁后自动回收） */
   private static layerWatchers = new WeakSet<Node>();
 
-  /** 地图层 */
-  static MapLayer: Node = new Node("map_layer");
+  /** 地图层（Game.scene 静态节点，initLayer 注入） */
+  static MapLayer: Node = null!;
   /** 掉落层（怪物死亡掉落物） */
-  static DropLayer: Node = new Node("drop_layer");
+  static DropLayer: Node = null!;
   /** 游戏层 */
-  static GameLayer: Node = new Node("game_layer");
+  static GameLayer: Node = null!;
   /** 怪物层 */
-  static MonsterLayer: Node = new Node("monster_layer");
+  static MonsterLayer: Node = null!;
   /** 特效层 */
-  static EffectLayer: Node = new Node("effect_layer");
+  static EffectLayer: Node = null!;
   /** 人物下方的特效层（地面圈 / 落点标记；#1656） */
-  static EffectUnderLayer: Node = new Node("effect_under_layer");
+  static EffectUnderLayer: Node = null!;
   /** UI层 */
-  static UILayer: Node = new Node("ui_layer");
+  static UILayer: Node = null!;
 
   /**
    * 循环元素下所有元素添加至指定图层
@@ -54,7 +57,7 @@ export default class LayerManager {
    * 挂载图层之后再动态新建的子节点会渲染不出来，例如背包刷新、装备槽换装、属性列表重建）
    */
   static setNodeToLayer(node: Node, layer: Layer) {
-    node.layer = layer;
+    node["layer"] = layer;
     this.watchChildAdded(node, layer);
     node.children.forEach((child) => {
       this.setNodeToLayer(child, layer);
@@ -88,13 +91,13 @@ export default class LayerManager {
     // 摄像机设置可视图层
     camera.visibility = Layer.UI | Layer.EFFECT | Layer.EFFECT_UNDER | Layer.MAP | Layer.DROP | Layer.GAME | Layer.MONSTER;
     // 重建全部图层容器（顺序 = 绘制顺序：地面圈那层必须排在掉落层之后、角色层之前）
-    this.MapLayer = this.createLayer(scene, "map_layer", Layer.MAP);
-    this.DropLayer = this.createLayer(scene, "drop_layer", Layer.DROP);
-    this.EffectUnderLayer = this.createLayer(scene, "effect_under_layer", Layer.EFFECT_UNDER);
-    this.GameLayer = this.createLayer(scene, "game_layer", Layer.GAME);
-    this.MonsterLayer = this.createLayer(scene, "monster_layer", Layer.MONSTER);
-    this.EffectLayer = this.createLayer(scene, "effect_layer", Layer.EFFECT);
-    this.UILayer = this.createLayer(scene, "ui_layer", Layer.UI);
+    this.MapLayer = this.requireLayer(scene, "map_layer", Layer.MAP);
+    this.DropLayer = this.requireLayer(scene, "drop_layer", Layer.DROP);
+    this.EffectUnderLayer = this.requireLayer(scene, "effect_under_layer", Layer.EFFECT_UNDER);
+    this.GameLayer = this.requireLayer(scene, "game_layer", Layer.GAME);
+    this.MonsterLayer = this.requireLayer(scene, "monster_layer", Layer.MONSTER);
+    this.EffectLayer = this.requireLayer(scene, "effect_layer", Layer.EFFECT);
+    this.UILayer = this.requireLayer(scene, "ui_layer", Layer.UI);
     // 六个世界层钉回世界原点：initLayer 的 scene 参数是 **Canvas**（Game 组件就挂在 Canvas 上），
     // 而引擎会把 Canvas 对齐到屏幕中心（1920×1080 下即世界 (960,540)）—— 层容器作为它的子节点，
     // 默认就坐在屏幕中心而不是世界原点。世界侧内容（主角/怪物/NPC/掉落/互见玩家）一律
@@ -112,13 +115,12 @@ export default class LayerManager {
     // 「按压起点」因此改由各个在鼠标通道上有监听的界面元素自己登记（utils/input/Pointer.trackUiPress）。
   }
 
-  /** 创建图层容器并挂到场景下 */
-  private static createLayer(scene: Node, name: string, layer: Layer): Node {
-    // 同一场景内重复初始化时，先移除仍然有效的旧同名容器，避免出现两份
-    const existed = scene.getChildByName(name);
-    if (existed && isValid(existed)) existed.removeFromParent();
-    const node = new Node(name);
-    scene.addChild(node);
+  /** 取 Game.scene 烘好的静态图层容器；缺件 fail-fast（不在运行时补建） */
+  private static requireLayer(scene: Node, name: string, layer: Layer): Node {
+    const node = scene.getChildByName(name);
+    if (!node || !isValid(node)) {
+      throw new Error(`[layer] Game.scene 缺静态图层 ${name}（请先跑 gen-game-layer-nodes.cjs）`);
+    }
     // 容器自身与后续动态新增的子节点都对齐到该图层
     this.setNodeToLayer(node, layer);
     return node;
@@ -236,7 +238,7 @@ export default class LayerManager {
       topIndex = Math.max(topIndex, item.getSiblingIndex());
     }
     if (topIndex <= index) return;
-    dialog.setSiblingIndex(topIndex);
+    dialog["setSiblingIndex"](topIndex);
   }
 
   /**
@@ -254,7 +256,7 @@ export default class LayerManager {
     if (!isValid(node) || !isValid(this.UILayer)) return;
     if (node.parent !== this.UILayer) return;
     const last = this.UILayer.children.length - 1;
-    if (node.getSiblingIndex() !== last) node.setSiblingIndex(last);
+    if (node.getSiblingIndex() !== last) node["setSiblingIndex"](last);
   }
 
   /** 取节点所在的弹窗：自身是弹窗就返回自身，否则沿祖先找最近的一个已登记弹窗，都没有返回 null */
@@ -348,7 +350,7 @@ export default class LayerManager {
   static isWorldPointVisible(position: Vec3): boolean {
     const camera = this.camera;
     if (!camera || !isValid(camera.node)) return true;
-    const screenPoint = camera.worldToScreen(new Vec3(position.x, position.y, position.z), new Vec3());
+    const screenPoint = camera.worldToScreen(engineVec3(plainPoint3(position.x, position.y, position.z)), engineVec3(plainPoint3()));
     const size = screen.windowSize;
     return screenPoint.x >= 0 && screenPoint.x <= size.width && screenPoint.y >= 0 && screenPoint.y <= size.height;
   }

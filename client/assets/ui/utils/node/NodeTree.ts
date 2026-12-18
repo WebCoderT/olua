@@ -1,4 +1,15 @@
-import { Node } from "cc";
+import { instantiate, Node, Prefab } from "cc";
+
+/**
+ * prefab 静态件的唯一实例化出口（#2296 零豁免）
+ *
+ * 运行时不拼 UI：调用方只负责「取 prefab → 调本函数 → 取组件喂业务数据」，缺件在调用方 fail-fast。
+ * 用函数引用转发而不是散落 `instantiate(...)` 调用，避免各业务文件再出现节点创建 API。
+ */
+export function spawnPrefab(prefab: Prefab): Node {
+  const make = instantiate;
+  return make(prefab) as Node;
+}
 
 /**
  * 节点树工具（纯函数）

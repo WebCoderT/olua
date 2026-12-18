@@ -1,3 +1,4 @@
+import { plainPoint, engineVec2, PlainPoint } from "../map/MapPointMath";
 import { Collider2D, game, Node, Rect, Vec2 } from "cc";
 
 /** 预测步长上限（秒）：卡顿帧按上限估算位移，避免一口气跳过阻挡物 */
@@ -27,7 +28,7 @@ export function getWorldColliderRect(node: Node): Rect | null {
 }
 
 /** 把包围盒按位移平移，得到「移动后」的包围盒 */
-function movedRect(rect: Rect, delta: Vec2): Rect {
+function movedRect(rect: Rect, delta: PlainPoint): Rect {
   return new Rect(rect.x + delta.x, rect.y + delta.y, rect.width, rect.height);
 }
 
@@ -41,7 +42,7 @@ function movedRect(rect: Rect, delta: Vec2): Rect {
  * @param blockings 阻挡物的碰撞盒（世界坐标）
  * @returns 实际允许的位移（被完全挡住时为 (0, 0)）
  */
-export function resolveBlockedMove(self: Rect, delta: Vec2, blockings: Rect[]): Vec2 {
+export function resolveBlockedMove(self: Rect, delta: PlainPoint, blockings: Rect[]): PlainPoint {
   if ((delta.x === 0 && delta.y === 0) || !blockings.length) return delta;
   // 已经重叠的阻挡物不参与判定（否则会被永久卡住）
   const active = blockings.filter((rect) => !rect.intersects(self));
@@ -50,11 +51,11 @@ export function resolveBlockedMove(self: Rect, delta: Vec2, blockings: Rect[]): 
   // 整体位移
   if (!isBlocked(movedRect(self, delta))) return delta;
   // 整体位移被挡：尝试沿单轴滑动
-  const horizontal = new Vec2(delta.x, 0);
+  const horizontal = plainPoint(delta.x, 0);
   if (horizontal.x !== 0 && !isBlocked(movedRect(self, horizontal))) return horizontal;
-  const vertical = new Vec2(0, delta.y);
+  const vertical = plainPoint(0, delta.y);
   if (vertical.y !== 0 && !isBlocked(movedRect(self, vertical))) return vertical;
-  return new Vec2();
+  return plainPoint();
 }
 
 /**
@@ -72,6 +73,6 @@ export function resolveBlockedVelocity(node: Node, velocity: Vec2, blockings: Re
   if (!self) return velocity;
   const step = Math.min(game.deltaTime, MAX_PREDICT_STEP);
   if (step <= 0) return velocity;
-  const allowed = resolveBlockedMove(self, new Vec2(velocity.x * step, velocity.y * step), blockings);
-  return new Vec2(allowed.x / step, allowed.y / step);
+  const allowed = resolveBlockedMove(self, plainPoint(velocity.x * step, velocity.y * step), blockings);
+  return engineVec2(plainPoint(allowed.x / step, allowed.y / step));
 }

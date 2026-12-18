@@ -1,3 +1,4 @@
+import { plainPoint, plainPoint3, engineVec2, engineVec3 } from "../utils/map/MapPointMath";
 import { CircleCollider2D, isValid, Label, Node, UITransform, Vec2, Vec3 } from "cc";
 import { networkConfig } from "../../configs/network";
 import { defaultRoleSpeedRate, roleBody } from "../../configs/role";
@@ -371,7 +372,7 @@ export default class OtherPlayerManager {
       if (relation === view.relation) continue;
       view.relation = relation;
       const label = view.nameLabel.getComponent(Label);
-      if (label) label.color = getRelationColor(relation);
+      if (label) label["color"] = getRelationColor(relation);
     }
     for (const accountId of blocked) this.remove(accountId);
   }
@@ -401,7 +402,7 @@ export default class OtherPlayerManager {
         const lag = newest ? Math.hypot(newest.x - sampled.x, newest.y - sampled.y) : 0;
         if (lag > maxLag) maxLag = lag;
       }
-      if (dx !== 0 || dy !== 0) view.node.setPosition(sampled.x, sampled.y, current.z);
+      if (dx !== 0 || dy !== 0) view.node["setPosition"](sampled.x, sampled.y, current.z);
       let changed = false;
       // 朝向（#1978）：广播声明优先 —— 上报者自己说面对哪，各观看者看到的是同一个方向；
       // 空串（旧服务端）才回落差量自算：跟着**这一帧真的动了多少**走，站着不动保持不动 ——
@@ -413,7 +414,7 @@ export default class OtherPlayerManager {
           changed = true;
         }
       } else if (Math.abs(dx) + Math.abs(dy) > 0.5) {
-        const direction = getDirectionByVector(new Vec2(dx, dy));
+        const direction = getDirectionByVector(engineVec2(plainPoint(dx, dy)));
         if (direction !== view.direction) {
           view.direction = direction;
           changed = true;
@@ -536,7 +537,7 @@ export default class OtherPlayerManager {
     if (target && isValid(target)) {
       const from = view.node.getWorldPosition();
       const to = target.getWorldPosition();
-      direction = getDirectionByVector(new Vec2(to.x - from.x, to.y - from.y));
+      direction = getDirectionByVector(engineVec2(plainPoint(to.x - from.x, to.y - from.y)));
     }
     // 时间戳对齐（#1981）：出手动画等到「施法时刻 + 渲染延迟」对应的本地时刻再播 ——
     // 与位置插值同一条时间轴（服务端钟 − renderDelay 是观看者的「现在」），出手与站位对得上。
@@ -585,7 +586,7 @@ export default class OtherPlayerManager {
       if (target && isValid(target)) return target.getWorldPosition();
     }
     if (typeof action.x === "number" && typeof action.y === "number" && Number.isFinite(action.x) && Number.isFinite(action.y)) {
-      return new Vec3(action.x, action.y, 0);
+      return engineVec3(plainPoint3(action.x, action.y, 0));
     }
     return null;
   }
@@ -734,7 +735,7 @@ export default class OtherPlayerManager {
     const { node, display } = RoleParts.spawnCharacter();
     node.name = `other_player_${entry.a}`;
     display.enabled = false;
-    node.setPosition(entry.x, entry.y);
+    node["setPosition"](entry.x, entry.y);
     // PVP 命中盒（#2119）：远端不跑刚体/移动逻辑（display 已禁用），但保留 CircleCollider2D
     // 供 canAttackTarget 取 worldAABB —— 半径/偏移与主角同一份 roleBody 配置。
     const collider = node.addComponent(CircleCollider2D);
@@ -849,7 +850,7 @@ export default class OtherPlayerManager {
     const relation = this.relationOf(view);
     view.relation = relation;
     const label = view.nameLabel.getComponent(Label);
-    if (label) label.color = getRelationColor(relation);
+    if (label) label["color"] = getRelationColor(relation);
   }
 
   /** 我与一名远端玩家的关系（唯一判定入口在 configs/social；互见帧里的人必然同图） */

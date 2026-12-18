@@ -1,3 +1,4 @@
+import { engineVec2, plainPoint } from "../utils/map/MapPointMath";
 import { isValid, Node, UITransform, Vec2 } from "cc";
 import { CursorStyle, cursorConfig } from "../../configs/cursor";
 import { buildCursorCss, canPaintCursor } from "../utils/cursor/CursorPainter";
@@ -30,7 +31,7 @@ export default class CursorManager {
   /** 注册序号自增计数 */
   private static order = 0;
   /** 上次鼠标位置（屏幕坐标，命中检测与 UITransform.hitTest 同一口径，见 utils/input/Pointer.getHitScreenPoint） */
-  private static location = new Vec2();
+  private static location = engineVec2(plainPoint());
   /** 是否已收到过鼠标位置（getMouseScreenPoint 的有效性判据） */
   private static located = false;
   /** 是否需要重新判定（鼠标移动或悬停目标变化时置位） */
@@ -77,7 +78,7 @@ export default class CursorManager {
 
   /** 上报鼠标位置（由 input 组件在鼠标移动时调用，只记录不判定；坐标为屏幕坐标） */
   static setLocation(screenPoint: Vec2) {
-    this.location.set(screenPoint);
+    this.location.set(engineVec2(screenPoint));
     this.located = true;
     this.dirty = true;
   }

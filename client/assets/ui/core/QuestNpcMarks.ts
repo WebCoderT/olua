@@ -1,4 +1,5 @@
-import { instantiate, isValid, Node, Prefab, Vec2, Vec3 } from "cc";
+import { plainPoint, plainPoint3, engineVec3 } from "../utils/map/MapPointMath";
+import { instantiate, isValid, Node, Prefab } from "cc";
 import QuestStore from "./QuestStore";
 import LayerManager from "./LayerManager";
 import QuestNpcMark from "./QuestNpcMark";
@@ -6,7 +7,7 @@ import QuestNpcMark from "./QuestNpcMark";
 const MARK = {
   name: "quest_npc_mark",
   /** 相对 NPC 世界坐标的头顶偏移（地图层逻辑位移，唯一保留的运行时位置写入） */
-  offset: new Vec2(0, 181),
+  offset: plainPoint(0, 181),
 };
 
 /**
@@ -48,7 +49,7 @@ export default class QuestNpcMarks {
     }
     // 与 NPC 同一个世界坐标，再按配置抬到头顶
     const origin = npcNode.getWorldPosition();
-    node.setWorldPosition(new Vec3(origin.x + MARK.offset.x, origin.y + MARK.offset.y, origin.z));
+    node.setWorldPosition(engineVec3(plainPoint3(origin.x + MARK.offset.x, origin.y + MARK.offset.y, origin.z)));
     LayerManager.addToMapLayer(node);
     const unsubscribe = QuestStore.onChange(() => this.paint(npcId));
     this.marks.set(npcId, { node, view, unsubscribe });

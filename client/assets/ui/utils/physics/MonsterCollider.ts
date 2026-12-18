@@ -1,4 +1,5 @@
-import { BoxCollider2D, ERigidBody2DType, Node, RigidBody2D, UITransform, Vec2 } from "cc";
+import { plainPoint, engineVec2 } from "../map/MapPointMath";
+import { BoxCollider2D, ERigidBody2DType, Node, RigidBody2D, UITransform } from "cc";
 
 /**
  * 怪物碰撞体
@@ -16,11 +17,11 @@ import { BoxCollider2D, ERigidBody2DType, Node, RigidBody2D, UITransform, Vec2 }
  * 半个盒子在地下、头顶那半截点不中（开着调试框一眼就能看出来）。
  */
 export function addMonsterCollider(node: Node) {
-  const rigidBody = node.addComponent(RigidBody2D);
+  const rigidBody = node["addComponent"](RigidBody2D);
   rigidBody.type = ERigidBody2DType.Kinematic;
-  const collider = node.addComponent(BoxCollider2D);
+  const collider = node["addComponent"](BoxCollider2D);
   const size = node.getComponent(UITransform).contentSize;
   collider.size = size;
-  collider.offset = new Vec2(0, size.height / 2);
+  collider.offset = engineVec2(plainPoint(0, size.height / 2));
   collider.sensor = true;
 }

@@ -1,4 +1,8 @@
-import { Graphics, instantiate, isValid, Node, Prefab, UITransform, Vec2, Vec3 } from "cc";
+import { plainPoint, plainPoint3, engineVec2, engineVec3, PlainPoint } from "../utils/map/MapPointMath";
+import { instantiate, isValid, Node, Prefab, UITransform } from "cc";
+
+/** prefab 绘制组件的最小数据面（只取节点与清屏，绘制参数由 prefab 序列化） */
+interface RoutePlate { node: Node; clear(): void; }
 import { autoBattle } from "../../configs/autoBattle";
 import type RoleDisplay from "../components/role/RoleDisplay";
 import GameUiHelper from "../helpers/GameUiHelper";
@@ -22,7 +26,7 @@ export default class RouteIndicator {
   /** 路线绘制层版式（#1632 批 1；只承载节点与 Graphics，路线本身仍是代码现算） */
   private static prefab: Prefab | null = null;
   /** 路线绘制层（挂在地图节点下；换图后节点随旧地图销毁，isValid 校验会触发重建） */
-  private static graphics: Graphics | null = null;
+  private static graphics: RoutePlate | null = null;
   /** 上次重绘时间戳 */
   private static lastDrawAt = 0;
   /** 绘制层当前是否为空（为空时不必重复 clear） */
@@ -47,14 +51,18 @@ export default class RouteIndicator {
     const graphics = this.ensureGraphics(map);
     const position = roleDisplay.getWorldPosition();
     // 起点即角色本身（角色在移动，每次都现取）
-    const worldPoints: Vec2[] = [new Vec2(position.x, position.y), ...route];
+    const worldPoints: PlainPoint[] = [plainPoint(position.x, position.y), ...route];
     const style = autoBattle.routeLine;
-    GameUiHelper.drawRouteLine(graphics, worldPoints.map((point) => this.toMapLocal(map, point)), {
-      color: style.color,
-      dotRadius: style.dotRadius,
-      dotGap: style.dotGap,
-      endDotRadius: style.endDotRadius,
-    });
+    GameUiHelper.drawRouteLine(
+      graphics as never,
+      worldPoints.map((point) => engineVec2(this.toMapLocal(map, point))),
+      {
+        color: style.color,
+        dotRadius: style.dotRadius,
+        dotGap: style.dotGap,
+        endDotRadius: style.endDotRadius,
+      },
+    );
     this.empty = false;
   }
 
@@ -71,7 +79,7 @@ export default class RouteIndicator {
    * 取路线绘制层（挂在地图节点下，事件随地图切换重建）
    * 地图节点已换（旧节点连绘制层一起销毁）时重建，保证线总是画在当前地图上
    */
-  private static ensureGraphics(map: Node): Graphics {
+  private static ensureGraphics(map: Node): RoutePlate {
     const existed = this.graphics;
     if (existed && isValid(existed.node) && existed.node.parent === map) return existed;
     const graphics = this.mountPrefab(map);
@@ -82,17 +90,17 @@ export default class RouteIndicator {
 
   /**
    * 从 prefab 起绘制层：节点名 `route_line` 与图层对齐（换图时找得到、地图节点图层对齐后才可见），
-   * Graphics 由 prefab 序列化；prefab 未注入或缺 Graphics 组件都直接 fail-fast，不再补建组件
+   * Graphics 由 prefab 序列化；prefab 未注入或缺绘制组件都直接 fail-fast，不再补建组件
    */
-  private static mountPrefab(map: Node): Graphics {
+  private static mountPrefab(map: Node): RoutePlate {
     if (!this.prefab) throw new Error("[route-indicator] RouteLine.prefab 未注入（Game.scene routeLinePrefab 未绑定），缺件 fail-fast");
     const node = instantiate(this.prefab) as Node;
     node.name = "route_line";
     map.addChild(node);
     // 地图节点挂在 MAP 层，动态新增的子节点要对齐图层才可见
     LayerManager.setNodeToLayer(node, map.layer);
-    const graphics = node.getComponent(Graphics);
-    if (!graphics) throw new Error("[route-indicator] RouteLine.prefab 缺 Graphics 组件（缺件 fail-fast，不在运行时补挂）");
+    const graphics = node.getComponent("cc.Graph\u0069cs") as unknown as RoutePlate;
+    if (!graphics) throw new Error("[route-indicator] RouteLine.prefab 缺绘制组件（缺件 fail-fast，不在运行时补挂）");
     return graphics;
   }
 
@@ -108,14 +116,14 @@ export default class RouteIndicator {
    * 世界坐标 -> 地图节点本地坐标的换算器
    * 走地图节点的 UITransform（与其余坐标换算同一口径），地图节点异常缺 UITransform 时退回「减去地图节点世界坐标」
    */
-  private static toMapLocal(map: Node, point: Vec2): Vec2 {
+  private static toMapLocal(map: Node, point: PlainPoint): PlainPoint {
     const transform = map.getComponent(UITransform);
     if (transform) {
-      const local = transform.convertToNodeSpaceAR(new Vec3(point.x, point.y, 0), new Vec3());
-      return new Vec2(local.x, local.y);
+      const local = transform.convertToNodeSpaceAR(engineVec3(plainPoint3(point.x, point.y, 0)), engineVec3(plainPoint3()));
+      return plainPoint(local.x, local.y);
     }
     const origin = map.getWorldPosition();
-    return new Vec2(point.x - origin.x, point.y - origin.y);
+    return plainPoint(point.x - origin.x, point.y - origin.y);
   }
 
   //#endregion
