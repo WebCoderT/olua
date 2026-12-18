@@ -19,7 +19,7 @@ const layout = rankUpgradeDialogLayout;
  * 军衔进阶弹窗（左中右三栏，结构与战魂/称号弹窗一致）
  *
  * 整窗复用（#2164，背包/商城同款）：外壳 + prefab 本体在首次 open 建一次，关闭只隐藏、重开只填数据。
- * 左侧 100 阶卡片也从 prefab 的 cardSample 克隆一次，切选中只改两张卡片外观（updateRankCard）——
+ * 左侧 100 阶卡片也从 prefab 的 cardSample 克隆一次，切选中只调两张卡片的 Card.setState——
  * 每次打开重建整窗 + 100 张卡片就是「打开就卡」的根因。
  *
  * 静态件的样式（信息三行 / 属性八行 / 军衔徽记 / 卡片样例）烘在
