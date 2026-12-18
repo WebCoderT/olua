@@ -1,70 +1,74 @@
-import { _decorator, Color, Component, Label, Node } from "cc";
-import { TIPS } from "../../helpers/parts/tip-fx";
-import FillCircle from "../common/FillCircle";
-import GlassPanel from "../common/GlassPanel";
+import { _decorator, Component, Label, Node } from "cc";
 
-const { ccclass, property, executeInEditMode } = _decorator;
+const { ccclass, property } = _decorator;
+
+/** 提示态（战斗 = 金，寻路 = 灰）；两态外观烘在 prefab，运行时只传业务态 */
+export type AutoBattleTipMode = "attack" | "path";
 
 /**
- * 「自动战斗中 / 自动寻路中」提示胶囊的固定外观（#1632 批 1）
+ * 「自动战斗中 / 自动寻路中」提示胶囊的固定外观（#1632 批 1，#2301 两态全烘）
  *
- * 结构只有一份在 `ui/prefabs/hud/AutoBattleTip.prefab`：
- * 根（本组件）+ 底板 `TipPlate`（GlassPanel）+ 光晕 `TipDotGlow`（FillCircle，大圆低透明）
- * + 状态点 `TipDot`（FillCircle）+ 文字 `Label`。
- *
- * 两条提示（战斗 = 金 / 寻路 = 灰）共用这一份 prefab，运行时由 `AutoBattleTips` 实例化两份、
- * 分别 `setText` + `setAccent`：文字与强调色的差异在调用处，版式在 prefab。互斥显隐仍由控制器管。
+ * 结构只有一份在 `ui/prefabs/hud/AutoBattleTip.prefab`：战斗（金）与寻路（灰）两套
+ * 底板 / 光晕 / 状态点 / 文字都在 prefab，组件只写动态文本并按 mode 切两态 active。
  */
 @ccclass("AutoBattleTipView")
-@executeInEditMode
 export default class AutoBattleTipView extends Component {
-  /** 胶囊底板节点（#1795：GlassPanel 实例，组件从节点上取） */
+  /** 战斗态底板节点 */
   @property({ type: Node })
   public plateNode: Node | null = null;
-  /** 底板 GlassPanel 组件（边框色 = 强调色） */
-  public get plate(): GlassPanel | null {
-    return this.plateNode?.getComponent(GlassPanel) ?? null;
-  }
-  /** 状态点外圈光晕节点（#1795：FillCircle 实例，组件从节点上取） */
+  /** 战斗态光晕节点 */
   @property({ type: Node })
   public dotGlowNode: Node | null = null;
-  /** 状态点外圈光晕组件（Graphics 无模糊，用大圆低透明近似 box-shadow） */
-  public get dotGlow(): FillCircle | null {
-    return this.dotGlowNode?.getComponent(FillCircle) ?? null;
-  }
-  /** 状态点节点（#1795：FillCircle 实例，组件从节点上取） */
+  /** 战斗态状态点节点 */
   @property({ type: Node })
   public dotNode: Node | null = null;
-  /** 状态点组件 */
-  public get dot(): FillCircle | null {
-    return this.dotNode?.getComponent(FillCircle) ?? null;
-  }
-  /** 状态文字 */
+  /** 战斗态文字节点 */
   @property({ type: Node })
   public labelNode: Node | null = null;
-  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
-  public get label(): Label | null {
-    return this.labelNode?.getComponent(Label) ?? null;
+
+  /** 寻路态底板节点 */
+  @property({ type: Node })
+  public platePathNode: Node | null = null;
+  /** 寻路态光晕节点 */
+  @property({ type: Node })
+  public dotGlowPathNode: Node | null = null;
+  /** 寻路态状态点节点 */
+  @property({ type: Node })
+  public dotPathNode: Node | null = null;
+  /** 寻路态文字节点 */
+  @property({ type: Node })
+  public labelPathNode: Node | null = null;
+
+  private get labels(): Label[] {
+    return [this.labelNode, this.labelPathNode]
+      .map((node) => node?.getComponent(Label) ?? null)
+      .filter((label): label is Label => !!label);
   }
 
-  /** 缺件判据：任一零件没绑就退回旧路径（不许半残 prefab 打开后缺件） */
+  /** 两态四件齐全才做事 */
   public isComplete(): boolean {
-    return Boolean(this.plate && this.dotGlow && this.dot && this.label);
+    return Boolean(
+      this.plateNode && this.dotGlowNode && this.dotNode && this.labelNode &&
+      this.platePathNode && this.dotGlowPathNode && this.dotPathNode && this.labelPathNode,
+    );
   }
 
   /** 状态文字（调用处从 configs/texts 取，代码里不写中文） */
   public setText(text: string): void {
-    if (this.label) this.label.string = text;
+    this.labels.forEach((label) => { label.string = text; });
   }
 
-  /** 强调色：底板描边 + 状态点 + 文字同一色（战斗 = 金、寻路 = 灰） */
-  public setAccent(accent: Color): void {
+  /** 只切 prefab 两态 active；颜色与版式全由 prefab 决定 */
+  public setMode(mode: AutoBattleTipMode): void {
     if (!this.isComplete()) return;
-    const plate = this.plate!;
-    // #2283：几何烘在 prefab，状态色只改已烘 Sprite / Label 的着色
-    plate.setBorder(accent);
-    this.label!.color = accent;
-    this.dot!.setColor(accent);
-    this.dotGlow!.setColor(Color.WHITE.clone().set(accent.r, accent.g, accent.b, TIPS.autoTipDotGlowAlpha));
+    const attack = mode !== "path";
+    this.plateNode!.active = attack;
+    this.dotGlowNode!.active = attack;
+    this.dotNode!.active = attack;
+    this.labelNode!.active = attack;
+    this.platePathNode!.active = !attack;
+    this.dotGlowPathNode!.active = !attack;
+    this.dotPathNode!.active = !attack;
+    this.labelPathNode!.active = !attack;
   }
 }

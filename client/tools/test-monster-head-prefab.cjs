@@ -144,6 +144,7 @@ try {
   const scene = read("assets/scenes/Game.scene");
   const viewSrc = read("assets/ui/components/hud/MonsterHeadView.ts");
   const barSrc = read("assets/ui/components/hud/MonsterHpBar.ts");
+  const helperStub = `export default { placeMonsterHeadAnchors(head: any, name: any, headY: number, nameY: number) { head.setPosition(0, headY); name.setPosition(0, nameY); } };`;
   const view = code(viewSrc);
   const bar = code(barSrc);
   const generator = read("tools/gen-monster-head-prefab.cjs");
@@ -179,7 +180,7 @@ try {
   check(/public apply\(hpText: string, ratio: number\)/.test(view) && /this\.hpBar\?\.setRatio\(ratio\)/.test(view), "apply 只写血量文字与比例");
   check(/@property\(\{ type: Node \}\)/.test(view) && /getComponent\(Label\)/.test(view), "@property 节点引用 + 现取 Label");
   check(/public place\(headY: number, nameY: number\)/.test(view) && /contentSize\.height \+ 14|headY/.test(manager), "头顶 = 整高 + 14 由数据摆位");
-  check(/MonsterHpBar/.test(bar) && /public setRatio\(value: number\)/.test(bar) && /@property/.test(bar), "血条绘制组件只读 @property 与比例");
+  check(/MonsterHpBar/.test(bar) && /public setRatio\(value: number\)/.test(bar) && /segments/.test(bar), "血条组件只读 prefab 静态段与比例");
 
   // 3. prefab 结构 / 样例 / 登记
   check(danglingOf(objs).length === 0, `prefab 序列化 0 dangling（实际 ${danglingOf(objs).join(",")}）`);
@@ -202,7 +203,8 @@ try {
   check(rerun.status === 0 && sha(prefabFile) === before, "生成器二次运行结果不变（幂等）");
 
   // 5. 真行为：驱动组件
-  const [View, Bar] = compileComponents({ "MonsterHeadView.ts": viewSrc, "MonsterHpBar.ts": barSrc });
+  const compileViewSrc = viewSrc.replace("../../helpers/GameUiHelper", "./GameUiHelper");
+  const [View, Bar] = compileComponents({ "MonsterHeadView.ts": compileViewSrc, "MonsterHpBar.ts": barSrc, "GameUiHelper.ts": helperStub });
   check(typeof View === "function" && typeof Bar === "function" && !!Bar.prototype, "两个组件编译导出可构造");
   const label = (text) => ({ string: text });
   const fakeNode = (comp) => ({ active: true, getComponent: () => comp, setPosition(x, y) { this.pos = [x, y]; } });
@@ -231,20 +233,14 @@ try {
   v.setHeadVisible(false);
   check(!headAnchor.active && nameAnchor.active, "死亡只藏头顶条，名字保留");
 
-  const rects = [];
-  let cleared = 0;
-  const graphics = { clear() { cleared += 1; }, fill() {}, roundRect(...args) { rects.push(args); }, fillColor: null };
+  const segments = Array.from({ length: 24 }, () => ({ active: true }));
   const barView = Object.create(Bar.prototype);
-  barView.insetX = 2;
-  barView.insetY = 1;
-  barView.radius = 1;
+  barView.segments = segments;
   barView.ratio = 1;
-  barView.graphics = graphics;
-  barView.getComponent = (type) => (type && type.name === "UITransform" ? { contentSize: { width: 80, height: 4 } } : graphics);
   barView.setRatio(0.5);
-  check(rects.length === 1 && rects[0][0] === -38 && rects[0][2] === 38 && rects[0][3] === 2, "50% 血条从左内缘起、宽度按内宽折算");
+  check(segments.filter((seg) => seg.active).length === 12, "50% 血条亮 12 节静态段");
   barView.setRatio(0);
-  check(rects.length === 1 && cleared >= 2, "0 血清空不画");
+  check(segments.every((seg) => !seg.active), "0 血全部静态段熄灭");
 
   if (failures === 0) console.log("PASS：怪物头顶 UI prefab 化守点（拼装清零 / 注入 / 样例 / 幂等 / 组件行为）全部通过。");
   else {

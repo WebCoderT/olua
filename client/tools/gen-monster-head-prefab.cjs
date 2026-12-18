@@ -4,7 +4,7 @@
  *
  * 产出 `ui/prefabs/hud/MonsterHead.prefab`：旧 `createMonsterHead` / `createMonsterName`
  * 在运行时 `createFlexCol` + `createHpBar` + `createLabel` 拼出来的东西，全部烘进这一份：
- * - `monster_head` 锚点：外槽（lib/GlassPanel 实例 80×4）+ 填充（MonsterHpBar 组件载体）
+ * - `monster_head` 锚点：外槽（lib/GlassPanel 实例 80×4）+ 填充（24 节静态小段 + 组件载体）
  *   + 血量文字（TextLabel 实例 100×8 / 8 号 / 白）；相对 y = +13 / +4
  * - `monster_name_anchor` 锚点：主动红 / 被动黄两态名字（TextLabel 实例 120×14 / 12 号）
  *
@@ -84,13 +84,23 @@ function main() {
       { comp: GLASS_COMP, path: ["radius"], value: BAR.radius },
     ],
   });
-  // 填充是组件载体：生成器不写 cc.Graphics（绘制指令不进 prefab），颜色 / 内缩 / 样例比例序列化
+  // 填充烘成 24 节静态小段（旧内缩 2/1 → 76×2），组件只按业务比例切段 active
   const fill = b.group("monster_hp_bar_fill", head, { x: 0, y: BAR.y, w: BAR.w, h: BAR.h });
+  const segCount = 24;
+  const segW = (BAR.w - 4) / segCount;
+  const segments = [];
+  for (let i = 0; i < segCount; i += 1) {
+    segments.push(b.fillRect(`bar_segment_${String(i + 1).padStart(2, "0")}`, fill, {
+      x: -(BAR.w - 4) / 2 + segW * (i + 0.5),
+      y: 0,
+      w: segW,
+      h: BAR.h - 2,
+      fill: BAR.fillColor,
+      active: (i + 1) / segCount <= BAR.sampleRatio + 1e-6,
+    }));
+  }
   b.custom(BAR_TYPE, fill, {
-    fillColor: BAR.fillColor,
-    radius: 1,
-    insetX: 2,
-    insetY: 1,
+    segments: segments.map((id) => ({ __id__: id })),
     ratio: BAR.sampleRatio,
   });
   const hpText = b.text("monster_hp_text", head, {

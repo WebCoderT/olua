@@ -4,8 +4,8 @@
  *
  * 旧 `createVectorBar` 在 onLoad 里 addComponent(Graphics) + 现画底槽/填充，编辑器打开
  * RoleExpBar / MonsterInfoPanel / NobleDialog 只看到空槽或重复样板。现在静态几何 / 配色
- * 全部烘进 prefab：填充节点挂 VectorBarFill 组件载体（Graphics + 序列化 @property），
- * View 只按业务比例调 setFill。
+ * 全部烘进 prefab：填充节点挂 VectorBarFill 组件载体（静态小段由 gen-segment-bar-fills.cjs
+ * 烘入），View 只按业务比例调 setFill。
  *
  * 可重复执行：已有组件只更新固定属性，重复的旧样板条置灰，不再追加第二份。
  * 用法：node client/tools/gen-vector-bar-fills.cjs
@@ -76,7 +76,7 @@ function patchRoleExpBar() {
   if (fillId === undefined) fillId = ctx.b.group("exp_bar_fill", barId, { w: width - 4, h: height - 2 });
   centerFill(objs, fillId, width - 4, height - 2);
   if (!compOf(objs, fillId, "cc.Graphics")) ctx.b.graphics(fillId);
-  setFill(ctx, fillId, { fillColor: TOKENS.gold[3], radius: (height - 2) / 2, insetX: 0, insetY: 0, ratio: 1 });
+  setFill(ctx, fillId, { ratio: 1 });
   const view = objs.find((o) => o && "bar" in o && "levelLabelNode" in o);
   if (!view) throw new Error(`${rel}: 找不到 RoleExpBarView 组件`);
   view.barFillNode = { __id__: fillId };
@@ -96,7 +96,7 @@ function patchMonsterInfoPanel() {
   const ui = compOf(objs, fills[0], "cc.UITransform");
   const { width, height } = ui._contentSize;
   centerFill(objs, fills[0], width, height);
-  setFill(ctx, fills[0], { fillColor: TOKENS.ember[2], radius: height / 2, insetX: 0, insetY: 0, ratio: 1 });
+  setFill(ctx, fills[0], { ratio: 1 });
   const view = objs.find((o) => o && "avatarFrameNode" in o && "hpFill" in o);
   if (!view) throw new Error(`${rel}: 找不到 MonsterInfoPanelView 组件`);
   view.hpFillNode = { __id__: fills[0] };
@@ -116,8 +116,8 @@ function patchNobleDialog() {
   const ui = compOf(objs, fills[0], "cc.UITransform");
   const { width, height } = ui._contentSize;
   centerFill(objs, fills[0], width, height);
-  setFill(ctx, fills[0], { fillColor: TOKENS.gold[3], radius: height / 2, insetX: 0, insetY: 0, ratio: 1 });
-  const view = objs.find((o) => o && "bar" in o && "fillColor" in o && !("levelLabelNode" in o));
+  setFill(ctx, fills[0], { ratio: 1 });
+  const view = objs.find((o) => o && "bar" in o && "barFillNode" in o && !("levelLabelNode" in o));
   if (!view) throw new Error(`${rel}: 找不到 NobleProgressView 组件`);
   view.barFillNode = { __id__: fills[0] };
   patch.commit(ctx);

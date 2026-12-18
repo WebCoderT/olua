@@ -112,7 +112,7 @@ function main() {
   //#region 功能入口条（MapEntryRail）的声音按钮接线
   // #2160：入口条从小地图拆成独立 HUD，五颗按钮全在 MapEntryRail.prefab，代码只按 key 接线
   check("MapEntryRail import 了 SoundManager", /import SoundManager from "..\/..\/core\/SoundManager";/.test(rail));
-  const bindEntry = bodyOf(rail, "private bind(key: string, node: Node)");
+  const bindEntry = bodyOf(rail, "private bindEntry(key: string, node: Node)");
   const toggleSound = bodyOf(rail, "private toggleSound()");
   check("rail 接线：sound 按钮绑到 toggleSound", /key === "sound"/.test(bindEntry) && /bindPointerAction\(node, \(\) => this\.toggleSound\(\)/.test(bindEntry));
   check("toggleSound 走全局 toggleEnabled（没有第二份状态）", codeOnly(toggleSound).includes("SoundManager.toggleEnabled()"));
@@ -161,7 +161,7 @@ function main() {
         return entriesOk && setC.includes("this.stopMusic()") && setC.includes("this.stopLoop()");
       }
       if (src === rail) {
-        const c = bodyOf(src, "private bind(key: string, node: Node)");
+        const c = bodyOf(src, "private bindEntry(key: string, node: Node)");
         return /key === "sound"/.test(c) && /bindPointerAction\(node, \(\) => this\.toggleSound\(\)/.test(c);
       }
       const c = codeOnly(bodyOf(src, "private toggleMusic(): void"));

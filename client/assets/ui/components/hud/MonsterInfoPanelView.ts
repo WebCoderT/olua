@@ -1,6 +1,6 @@
-import { _decorator, Component, Label, Node, Sprite } from "cc";
+import { _decorator, Component, Label, Node } from "cc";
 import GlassPanel from "../common/GlassPanel";
-import UiHelper from "../../helpers/UiHelper";
+import GameUiHelper from "../../helpers/GameUiHelper";
 import VectorBarFill from "./VectorBarFill";
 
 const { ccclass, property, executeInEditMode } = _decorator;
@@ -10,7 +10,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  *
  * 结构只有一份在 `ui/prefabs/hud/MonsterInfoPanel.prefab`：根（本组件）+ 底板 `MonsterInfoBg` +
  * 名称 / 等级 / 血条槽 / 血量文字 / 头像框。底槽、填充色、圆角、头像框几何全烘在 prefab；
- * 代码只写文案、换 spriteFrame 与血量比例。
+ * 代码只写文案、按资源 key 换图与喂血量比例。
  */
 @ccclass("MonsterInfoPanelView")
 @executeInEditMode
@@ -44,9 +44,6 @@ export default class MonsterInfoPanelView extends Component {
   public avatarFrameNode: Node | null = null;
   @property({ type: Node })
   public avatarPicNode: Node | null = null;
-  public get avatarPic(): Sprite | null {
-    return this.avatarPicNode?.getComponent(Sprite) ?? null;
-  }
 
   private get hpFill(): VectorBarFill | null {
     return this.hpFillNode?.getComponent(VectorBarFill) ?? null;
@@ -73,13 +70,10 @@ export default class MonsterInfoPanelView extends Component {
     this.setHp(rate, hpText);
   }
 
-  /** 换头像帧（资源路径同 `UiHelper.loadSprite` 的口径；换图是数据，静态槽位不重建） */
+  /** 按资源 key 换头像（换图是数据，静态槽位不重建） */
   public setAvatar(icon: string): void {
-    if (!this.avatarPic) return;
-    UiHelper.loadSprite(icon, (spriteFrame) => {
-      if (!this.avatarPic) return;
-      this.avatarPic.spriteFrame = spriteFrame;
-    });
+    if (!this.avatarPicNode) return;
+    GameUiHelper.updateNodeIcon(this.avatarPicNode, icon);
   }
 
   /** 只刷血量（每帧 update 走这里） */
