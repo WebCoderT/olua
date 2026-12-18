@@ -1,4 +1,5 @@
-import { Vec2 } from "cc";
+import { plainPoint } from "./MapPointMath";
+
 import StorageManager from "../../core/StorageManager";
 import AutoBattle from "../../core/AutoBattle";
 import { isNearTeleport } from "./teleportHit";
@@ -57,6 +58,6 @@ export function useTeleport(target: TeleportTarget, nearRadius: number): Telepor
   }
   // 走过去：目标点 = 门脚下（格子被门的挡位占住时 A* 会吸附到门边可走格，进范围即触发）；
   // 玩家手动移动 / 新寻路都会取消它
-  const accepted = AutoBattle.requestMoveToNear(new Vec2(target.wx, target.wy), new Vec2(target.wx, target.wy), nearRadius, fire);
+  const accepted = AutoBattle.requestMoveToNear(plainPoint(target.wx, target.wy), plainPoint(target.wx, target.wy), nearRadius, fire);
   return accepted ? "walking" : "refused";
 }

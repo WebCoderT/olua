@@ -1,4 +1,5 @@
-import { Node, Vec2, Vec3, isValid } from "cc";
+import { plainPoint3, engineVec3 } from "../map/MapPointMath";
+import { Node, Vec2, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import ItemFxView from "../../components/common/ItemFxView";
 import LayerManager, { Layer } from "../../core/LayerManager";
@@ -35,7 +36,7 @@ export default class ShortcutSlotDragVisual {
   /** 拖动中：幽灵跟随屏幕指针，高亮对齐命中的槽（target=null 隐藏 = 落在栏外） */
   public move(point: Vec2, target: Node | null): void {
     if (this.ghost && isValid(this.ghost)) {
-      GameUiHelper.followScreenPoint(this.ghost, new Vec3(point.x, point.y, 0));
+      GameUiHelper.followScreenPoint(this.ghost, engineVec3(plainPoint3(point.x, point.y, 0)));
     }
     if (!this.highlight || !isValid(this.highlight)) return;
     if (target && isValid(target)) {

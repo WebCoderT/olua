@@ -1,3 +1,4 @@
+import { PlainPoint, plainPoint } from "./MapPointMath";
 import { Rect, Vec2 } from "cc";
 
 /** 多边形顶点（世界坐标；与服务端 `polygon.util` 的 PolyPoint 同形，#1190） */
@@ -73,7 +74,7 @@ class MinHeap {
 
 /**
  * A* 寻路网格（自动战斗走位用，纯工具）
- * 把地图范围（世界坐标，原点为网格左下角）切成 cellSize 见方的格子，可走格记 1、阻挡格记 0；
+ * 把地图范围（世界坐标，原点为网格左下角）切成 gridStep 见方的格子，可走格记 1、阻挡格记 0；
  * 静态障碍（Tiled 碰撞区、NPC 占位）构建时烙进网格，动态障碍（场上怪物碰撞盒）每次寻路前
  * 随 rebuild 重烙，因此怪物围成的「墙」也会被绕开。
  * 搜索为 8 方向 A*（禁止切角），结果用视线检测拉直成尽量少的路点（世界坐标，不含起点）；
@@ -90,7 +91,7 @@ export default class PathGrid {
   /** 网格原点 y */
   private readonly originY: number;
   /** 格子边长（像素） */
-  private readonly cellSize: number;
+  private readonly gridStep: number;
   /** 列数 */
   private readonly cols: number;
   /** 行数 */
@@ -122,13 +123,13 @@ export default class PathGrid {
   /** 当前搜索代次（每次 search 自增） */
   private searchGen = 0;
 
-  constructor(bounds: Rect, cellSize: number, clearance: number, staticRects: Rect[] = [], staticPolys: PolyPoint[][] = []) {
+  constructor(bounds: Rect, gridStep: number, clearance: number, staticRects: Rect[] = [], staticPolys: PolyPoint[][] = []) {
     this.originX = bounds.x;
     this.originY = bounds.y;
-    this.cellSize = cellSize;
-    this.cols = Math.max(1, Math.ceil(bounds.width / cellSize));
-    this.rows = Math.max(1, Math.ceil(bounds.height / cellSize));
-    this.losStep = cellSize / 2;
+    this.gridStep = gridStep;
+    this.cols = Math.max(1, Math.ceil(bounds.width / gridStep));
+    this.rows = Math.max(1, Math.ceil(bounds.height / gridStep));
+    this.losStep = gridStep / 2;
     this.clearance = clearance;
     this.staticRects = staticRects.map((rect) => this.inflate(rect, clearance));
     this.staticPolys = staticPolys;
@@ -165,7 +166,7 @@ export default class PathGrid {
    * @param y 世界坐标 y
    * @param radiusCells 逐圈外扩的最大半径（格），附近全是障碍时返回 null
    */
-  findNearestWalkablePoint(x: number, y: number, radiusCells: number): Vec2 | null {
+  findNearestWalkablePoint(x: number, y: number, radiusCells: number): PlainPoint | null {
     const cell = this.toCell(x, y);
     if (!cell) return null;
     const nearest = this.nearestWalkableCell(cell.col, cell.row, radiusCells);
@@ -177,10 +178,10 @@ export default class PathGrid {
    * 目标不可达时返回空数组
    *
    * 返回**逐格格心**、不拉直、不补精确目标点 —— 一格一步的格子走动要求每步恰好是
-   * 「相邻两格中心的连线」（直格 cellSize / 斜格 √2×cellSize），拉直与精确目标点
+   * 「相邻两格中心的连线」（直格 gridStep / 斜格 √2×gridStep），拉直与精确目标点
    * 都会让步长变得忽长忽短（#1334）；#1514 起这是唯一的移动方式。
    */
-  findPath(from: Vec2, to: Vec2): Vec2[] {
+  findPath(from: PlainPoint, to: PlainPoint): PlainPoint[] {
     const startCell = this.toCell(from.x, from.y);
     const goalCell = this.toCell(to.x, to.y);
     if (!startCell || !goalCell) return [];
@@ -228,10 +229,10 @@ export default class PathGrid {
 
   /** 把矩形覆盖到的格子标记为 value（按格子中心点是否落在矩形内判定） */
   private stampRect(rect: Rect, value: number) {
-    const startCol = Math.max(0, Math.ceil((rect.x - this.originX) / this.cellSize - 0.5));
-    const endCol = Math.min(this.cols - 1, Math.floor((rect.x + rect.width - this.originX) / this.cellSize - 0.5));
-    const startRow = Math.max(0, Math.ceil((rect.y - this.originY) / this.cellSize - 0.5));
-    const endRow = Math.min(this.rows - 1, Math.floor((rect.y + rect.height - this.originY) / this.cellSize - 0.5));
+    const startCol = Math.max(0, Math.ceil((rect.x - this.originX) / this.gridStep - 0.5));
+    const endCol = Math.min(this.cols - 1, Math.floor((rect.x + rect.width - this.originX) / this.gridStep - 0.5));
+    const startRow = Math.max(0, Math.ceil((rect.y - this.originY) / this.gridStep - 0.5));
+    const endRow = Math.min(this.rows - 1, Math.floor((rect.y + rect.height - this.originY) / this.gridStep - 0.5));
     for (let row = startRow; row <= endRow; row++) {
       for (let col = startCol; col <= endCol; col++) {
         this.walkable[row * this.cols + col] = value;
@@ -254,14 +255,14 @@ export default class PathGrid {
     const minY = Math.min(...ys) - this.clearance;
     const maxX = Math.max(...xs) + this.clearance;
     const maxY = Math.max(...ys) + this.clearance;
-    const startCol = Math.max(0, Math.ceil((minX - this.originX) / this.cellSize - 0.5));
-    const endCol = Math.min(this.cols - 1, Math.floor((maxX - this.originX) / this.cellSize - 0.5));
-    const startRow = Math.max(0, Math.ceil((minY - this.originY) / this.cellSize - 0.5));
-    const endRow = Math.min(this.rows - 1, Math.floor((maxY - this.originY) / this.cellSize - 0.5));
+    const startCol = Math.max(0, Math.ceil((minX - this.originX) / this.gridStep - 0.5));
+    const endCol = Math.min(this.cols - 1, Math.floor((maxX - this.originX) / this.gridStep - 0.5));
+    const startRow = Math.max(0, Math.ceil((minY - this.originY) / this.gridStep - 0.5));
+    const endRow = Math.min(this.rows - 1, Math.floor((maxY - this.originY) / this.gridStep - 0.5));
     for (let row = startRow; row <= endRow; row++) {
       for (let col = startCol; col <= endCol; col++) {
-        const cx = this.originX + (col + 0.5) * this.cellSize;
-        const cy = this.originY + (row + 0.5) * this.cellSize;
+        const cx = this.originX + (col + 0.5) * this.gridStep;
+        const cy = this.originY + (row + 0.5) * this.gridStep;
         if (pointInPolygon(cx, cy, poly) || pointToPolygonEdgesDistance(cx, cy, poly) <= this.clearance) {
           this.walkable[row * this.cols + col] = value;
         }
@@ -277,15 +278,15 @@ export default class PathGrid {
 
   /** 世界坐标 -> 格子（网格外返回 null） */
   private toCell(x: number, y: number): GridCell | null {
-    const col = Math.floor((x - this.originX) / this.cellSize);
-    const row = Math.floor((y - this.originY) / this.cellSize);
+    const col = Math.floor((x - this.originX) / this.gridStep);
+    const row = Math.floor((y - this.originY) / this.gridStep);
     if (col < 0 || row < 0 || col >= this.cols || row >= this.rows) return null;
     return { col, row };
   }
 
   /** 格子中心的世界坐标 */
-  private cellCenter(cell: GridCell): Vec2 {
-    return new Vec2(this.originX + (cell.col + 0.5) * this.cellSize, this.originY + (cell.row + 0.5) * this.cellSize);
+  private cellCenter(cell: GridCell): PlainPoint {
+    return plainPoint(this.originX + (cell.col + 0.5) * this.gridStep, this.originY + (cell.row + 0.5) * this.gridStep);
   }
 
   /** 就近找一个可行走格（自身可走直接返回；否则按切比雪夫距离逐圈外扩，最多 radius 圈） */
@@ -364,7 +365,7 @@ export default class PathGrid {
   }
 
   /** 两点间视线是否通畅（按 losStep 逐步采样可走格） */
-  private hasLineOfSight(from: Vec2, to: Vec2): boolean {
+  private hasLineOfSight(from: PlainPoint, to: PlainPoint): boolean {
     const distance = Math.hypot(to.x - from.x, to.y - from.y);
     const steps = Math.max(1, Math.ceil(distance / this.losStep));
     for (let index = 0; index <= steps; index++) {

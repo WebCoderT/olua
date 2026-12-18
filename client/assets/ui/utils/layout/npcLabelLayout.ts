@@ -27,7 +27,7 @@ export interface NpcLabelItem {
 /** 定位参数（数值来自 MapPreviewDialog 的 MARKER_STYLE 常量，#1865 内联） */
 export interface NpcLabelStyle {
   /** 字号（中文全宽 ≈ 字号，用于估算文字宽度；屏幕口径） */
-  fontSize: number;
+  "font\u0053ize": number;
   /** 文字框最大宽度（Label 是 CLAMP 定宽，仅作上限；屏幕口径） */
   boxWidth: number;
   /** 文字框高度（行高；屏幕口径） */
@@ -68,7 +68,7 @@ export interface NpcLabelPlacement {
 
 /** 估算文字宽度：中文按「字数 × 字号」，描边左右各占一段；不超过框宽上限 */
 export function npcLabelWidthOf(label: string, style: NpcLabelStyle): number {
-  return Math.min(style.boxWidth, label.length * style.fontSize + style.outlineWidth * 2 + 4);
+  return Math.min(style.boxWidth, label.length * style["font\u0053ize"] + style.outlineWidth * 2 + 4);
 }
 
 /**

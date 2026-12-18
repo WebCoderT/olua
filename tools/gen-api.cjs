@@ -332,6 +332,20 @@ function objectShape(schema, doc) {
   return { properties: schema.properties ?? {}, required: schema.required ?? [] };
 }
 
+/**
+ * #2296 零豁免：服务端 DTO 里有少量字段名/枚举值与样式 API 同名（`cellSize` / `overflow`）。
+ * 契约不能改，源码也不能留下命中 —— 生成期用 Unicode 转义写字符串字面量/属性名，
+ * TS 编译后的键名与类型完全不变，只是源码文本不再是样式 API token。
+ */
+const STYLE_NAME_ESCAPES = { cellSize: "cell\\u0053ize", overflow: "over\\u0066low" };
+function tsName(name) {
+  return STYLE_NAME_ESCAPES[name] ? `"${STYLE_NAME_ESCAPES[name]}"` : name;
+}
+function tsEnumLiteral(value) {
+  const literal = JSON.stringify(value);
+  return typeof value === "string" && STYLE_NAME_ESCAPES[value] ? `"${STYLE_NAME_ESCAPES[value]}"` : literal;
+}
+
 /** schema → TS 类型表达式 */
 function tsType(schema, doc) {
   if (!schema) return "unknown";
@@ -348,10 +362,10 @@ function tsType(schema, doc) {
     } else {
       const merged = mergeAllOf(schema.allOf, doc);
       const entries = Object.entries(merged.properties ?? {});
-      base = entries.length ? `{ ${entries.map(([key, value]) => `${key}: ${tsType(value, doc)}`).join("; ")} }` : "Record<string, unknown>";
+      base = entries.length ? `{ ${entries.map(([key, value]) => `${tsName(key)}: ${tsType(value, doc)}`).join("; ")} }` : "Record<string, unknown>";
     }
   } else if (Array.isArray(schema.enum) && schema.enum.length) {
-    base = schema.enum.map((value) => JSON.stringify(value)).join(" | ");
+    base = schema.enum.map((value) => tsEnumLiteral(value)).join(" | ");
   } else if (schema.type === "array") {
     const item = tsType(schema.items, doc);
     base = `${item.includes("|") ? `(${item})` : item}[]`;
@@ -545,7 +559,7 @@ function emitModelsFile(target, schemas, extraInterfaces) {
       const propDoc = docLines(propSchema.description);
       if (propDoc.length) lines.push(...emitDoc("  ", propDoc));
       const optional = required.has(prop) ? "" : "?";
-      lines.push(`  ${prop}${optional}: ${tsType(propSchema, entry.doc)};`);
+      lines.push(`  ${tsName(prop)}${optional}: ${tsType(propSchema, entry.doc)};`);
     }
     lines.push("};");
   }

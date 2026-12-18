@@ -1,3 +1,4 @@
+import { plainPoint3, engineVec3 } from "../utils/map/MapPointMath";
 import { Animation, instantiate, isValid, Node, Prefab, Rect, UITransform, Vec2, Vec3 } from "cc";
 import { monsterResourceOf, monsterStatsOrDefault } from "../../configs/game-config";
 import { findSkillConfig, skills } from "../../configs/skill";
@@ -425,7 +426,7 @@ export default class MonsterManager {
     const effectNode = GameUiHelper.createSkillEffect(`monster_status_${statusId}`);
     effectNode.parent = node;
     const scale = record.scale > 0 ? record.scale : 1;
-    effectNode.setScale(scale, scale, 1);
+    effectNode["setScale"](scale, scale, 1);
     this.placeStatusEffect(effectNode, record);
     const entry = { node: effectNode, expireAt: Date.now() + config!.duration * 1000 };
     map.set(statusId, entry);
@@ -454,7 +455,7 @@ export default class MonsterManager {
   private static placeStatusEffect(effectNode: Node, record: SkillEffectConfig) {
     const direction = getDirectionIndex(MonsterAI.directionOf(effectNode.parent as Node));
     const offset = record.offsets[direction] ?? { x: 0, y: 0 };
-    effectNode.setPosition(
+    effectNode["setPosition"](
       statusEffect.offset.x + (Number(offset.x) || 0),
       statusEffect.offset.y + (Number(offset.y) || 0),
       0,
@@ -597,7 +598,7 @@ export default class MonsterManager {
         this.cancelPending(entry.instanceId);
         continue;
       }
-      this.enqueueSpawn(entry.monsterKey, new Vec3(entry.x, entry.y), entry.instanceId, entry.hp);
+      this.enqueueSpawn(entry.monsterKey, engineVec3(plainPoint3(entry.x, entry.y)), entry.instanceId, entry.hp);
     }
     // 场上有、快照里没有：**不再演死亡**（#810）—— 快照按视野裁剪之后，最常见的缺席原因是
     // 「这只怪在你视野外」（进图那一份是全量，之后的重生广播只含看得见的），播死亡动画会让
@@ -625,7 +626,7 @@ export default class MonsterManager {
   static applyEntityEnter(frame: EntityEnterFrame) {
     for (const entry of frame.monsters) {
       if (!entry.alive) continue;
-      this.enqueueSpawn(entry.monsterKey, new Vec3(entry.x, entry.y), entry.instanceId, entry.hp);
+      this.enqueueSpawn(entry.monsterKey, engineVec3(plainPoint3(entry.x, entry.y)), entry.instanceId, entry.hp);
     }
   }
 

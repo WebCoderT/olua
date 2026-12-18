@@ -1,3 +1,4 @@
+import { plainPoint, engineVec2 } from "../map/MapPointMath";
 import { BoxCollider2D, ERigidBody2DType, Node, PolygonCollider2D, RigidBody2D, UITransform, Vec2, Size } from "cc";
 
 /**
@@ -10,11 +11,11 @@ import { BoxCollider2D, ERigidBody2DType, Node, PolygonCollider2D, RigidBody2D, 
  * 立绘上半身不算挡位，玩家可以站到 NPC 脸前。
  */
 export function addObstacleCollider(node: Node, size?: Size, offset?: Vec2) {
-  const rigidBody = node.addComponent(RigidBody2D);
+  const rigidBody = node["addComponent"](RigidBody2D);
   rigidBody.type = ERigidBody2DType.Static;
-  const collider = node.addComponent(BoxCollider2D);
+  const collider = node["addComponent"](BoxCollider2D);
   collider.size = size ?? node.getComponent(UITransform).contentSize;
-  collider.offset = offset ?? new Vec2();
+  collider.offset = offset ?? engineVec2(plainPoint());
 }
 
 /**
@@ -26,8 +27,8 @@ export function addObstacleCollider(node: Node, size?: Size, offset?: Vec2) {
  * 存的是世界坐标，两边「中心怎么取」必须用同一个公式（包围盒中心）。
  */
 export function addPolygonObstacleCollider(node: Node, points: Vec2[]) {
-  const rigidBody = node.addComponent(RigidBody2D);
+  const rigidBody = node["addComponent"](RigidBody2D);
   rigidBody.type = ERigidBody2DType.Static;
-  const collider = node.addComponent(PolygonCollider2D);
+  const collider = node["addComponent"](PolygonCollider2D);
   collider.points = points;
 }

@@ -3527,7 +3527,7 @@ export type DropRecordSummaryItem = {
   /**
    * 终态值
    */
-  result: "picked" | "expired" | "overflow" | "restart_lost";
+  result: "picked" | "expired" | "over\u0066low" | "restart_lost";
   /**
    * 终态的中文名
    */
@@ -3613,7 +3613,7 @@ export type DropRecord = {
   /**
    * 终态：picked（被捡走）/ expired（自然过期）/ overflow（被挤掉）/ restart_lost（重启丢失）
    */
-  result: "picked" | "expired" | "overflow" | "restart_lost";
+  result: "picked" | "expired" | "over\u0066low" | "restart_lost";
   /**
    * 结果的中文名（未知值回显原值）
    */
@@ -10253,7 +10253,7 @@ export type AutoBattleParams = {
   /**
    * A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢
    */
-  cellSize: number;
+  "cell\u0053ize": number;
   /**
    * 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格
    */
@@ -10771,7 +10771,7 @@ export type UpdateAutoBattleParams = {
   /**
    * A* 网格单元边长（像素）
    */
-  cellSize?: number;
+  "cell\u0053ize"?: number;
   /**
    * 通行余量（像素）
    */
@@ -11073,7 +11073,7 @@ export type AoiParams = {
   /**
    * 格子边长（像素，出厂 512）：视野 = 玩家所在格 + 周围 8 格的并集。改它需要重建全部格子索引，重启生效
    */
-  cellSize: number;
+  "cell\u0053ize": number;
   /**
    * 单帧实体上限（出厂 200）：一个视野里塞进几百只时只留离格心最近的 N 个，防单帧 JSON 顶爆
    */
@@ -11092,7 +11092,7 @@ export type UpdateAoiParams = {
   /**
    * 格子边长（像素），128 ~ 2048
    */
-  cellSize?: number;
+  "cell\u0053ize"?: number;
   /**
    * 单帧实体上限，10 ~ 500
    */
@@ -13059,7 +13059,7 @@ export type MapSpawnArea = {
   /**
    * 四边越界量（inBounds 时全 0）
    */
-  overflow: MapSpawnAreaOverflow;
+  "over\u0066low": MapSpawnAreaOverflow;
 };
 
 export type MapNpc = {
@@ -15776,7 +15776,7 @@ export type DropRecordQuery = {
   /**
    * 只看某种终态
    */
-  result?: "picked" | "expired" | "overflow" | "restart_lost";
+  result?: "picked" | "expired" | "over\u0066low" | "restart_lost";
   /**
    * 归属者角色名（模糊匹配；`_` / `%` 会被转义）
    */

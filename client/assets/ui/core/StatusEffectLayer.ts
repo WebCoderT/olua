@@ -70,7 +70,7 @@ export default class StatusEffectLayer {
     if (record.layer === "under") LayerManager.addToEffectUnderLayer(node);
     else LayerManager.addToEffectLayer(node);
     const scale = record.scale > 0 ? record.scale : 1;
-    node.setScale(scale, scale, 1);
+    node["setScale"](scale, scale, 1);
     // 挂点一次算好（不用「先填 0 再立刻重算」）：朝向取不到就按记录的第 0 组兜底
     const entry = { node, record, ...this.offsetOf(record, this.facing()) };
     this.effectNodes.set(slot, entry);

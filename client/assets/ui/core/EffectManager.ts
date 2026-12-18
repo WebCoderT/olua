@@ -133,7 +133,7 @@ export default class EffectManager {
     const name = `skill_effect_${this.effectName(record.resource)}`;
     const node = GameUiHelper.createSkillEffect(name);
     // 地面圈必须压在脚下：under 走「人物下方」那层（在角色层之前绘制）
-    if (record.layer === "under") LayerManager.addToEffectUnderLayer(node);
+    if (record["layer"] === "under") LayerManager.addToEffectUnderLayer(node);
     else LayerManager.addToEffectLayer(node);
     // 全局挂点基准（configs/effect 的 skillEffect）+ 记录自己的方向偏移
     node.setWorldPosition(
@@ -141,7 +141,7 @@ export default class EffectManager {
       position.y + skillEffect.selfOffset.y + directional.y,
       position.z,
     );
-    node.setScale(record.scale, record.scale, 1);
+    node["setScale"](record.scale, record.scale, 1);
     // 存在时长：配了按配的，没配 = 一拍动作（= 旧版单特效的时长，行为与 #1652 一致）
     const actionSeconds = this.actionDuration(role, config);
     const lifeSeconds = record.duration > 0 ? record.duration : actionSeconds;

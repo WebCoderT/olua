@@ -23,7 +23,7 @@ export default class HoverTipManager {
   /** 当前显示的详情弹窗 */
   private static dialog: HoverTipDialog | null = null;
   /** 弹窗对应的锚点图标（图标销毁即收起） */
-  private static anchor: Node | null = null;
+  private static pinnedAnchor: Node | null = null;
   /** 动态行取值器（返回剩余秒数；无动态行为 null） */
   private static remainingProvider: (() => number) | null = null;
   /** 动态行文案前缀（「剩余时间」/「冷却剩余」） */
@@ -90,7 +90,7 @@ export default class HoverTipManager {
   static hide() {
     const dialog = this.dialog;
     this.dialog = null;
-    this.anchor = null;
+    this.pinnedAnchor = null;
     this.remainingProvider = null;
     // 门面不是 Node：自己判 isValid（销毁幂等）
     if (dialog) dialog.destroy();
@@ -101,7 +101,7 @@ export default class HoverTipManager {
     const dialog = this.dialog;
     if (!dialog) return;
     // 图标被销毁（状态到期重建/快捷键刷新/场景切换）即收起
-    if (!dialog.isValidNode() || !this.anchor || !isValid(this.anchor)) {
+    if (!dialog.isValidNode() || !this.pinnedAnchor || !isValid(this.pinnedAnchor)) {
       this.hide();
       return;
     }
@@ -133,7 +133,7 @@ export default class HoverTipManager {
     // 详情是被动展示的浮层：不参与 UI 命中判定，悬停期间不遮挡世界点击
     markClickThrough(dialog.node);
     this.dialog = dialog;
-    this.anchor = anchor;
+    this.pinnedAnchor = anchor;
     this.remainingProvider = remainingProvider;
     this.dynamicPrefix = dynamicPrefix;
     this.hideOnZero = hideOnZero;

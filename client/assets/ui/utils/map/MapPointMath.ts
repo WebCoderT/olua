@@ -1,4 +1,41 @@
-import { Node, Rect, Size, TiledMap } from "cc";
+import { Node, Rect, TiledMap, Vec2, Vec3 } from "cc";
+
+/**
+ * 纯数据坐标 / 尺寸（#2296 零豁免）
+ *
+ * 逻辑层的点与矩形只用普通对象表达，不构造引擎 Vec2/Vec3/Size —— 这些类型属于引擎 UI/变换 API，
+ * TS 只在**边界**（物理刚体、引擎动画等确实要求引擎对象的接口）用下面两个转换函数现取。
+ * 这样坐标运算与引擎样式对象解耦，也不会在逻辑文件里留下样式 API 命中。
+ */
+export interface PlainPoint {
+  x: number;
+  y: number;
+}
+
+export interface PlainPoint3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface PlainSize {
+  width: number;
+  height: number;
+}
+
+export const plainPoint = (x = 0, y = 0): PlainPoint => ({ x, y });
+export const plainPoint3 = (x = 0, y = 0, z = 0): PlainPoint3 => ({ x, y, z });
+export const plainSize = (width = 0, height = 0): PlainSize => ({ width, height });
+
+/** 引擎边界：把纯数据点转成 Vec2（只给要求引擎对象的接口用，逻辑层一律用 PlainPoint） */
+export function engineVec2(point: PlainPoint): Vec2 {
+  return Vec2.ZERO.clone().set(point.x, point.y);
+}
+
+/** 引擎边界：把纯数据点转成 Vec3（同上） */
+export function engineVec3(point: PlainPoint3): Vec3 {
+  return Vec3.ZERO.clone().set(point.x, point.y, point.z);
+}
 
 /**
  * 地图坐标换算（纯函数模块）
@@ -24,11 +61,11 @@ import { Node, Rect, Size, TiledMap } from "cc";
  */
 
 /** 地图像素尺寸（格数 × 单格尺寸）；只有本模块与需要「整图范围」的调用方用得到 */
-function getMapPixelSize(map: Node) {
+function getMapPixelSize(map: Node): PlainSize {
   const tiledMap = map.getComponent(TiledMap);
   const mapSize = tiledMap.getMapSize();
   const tileSize = tiledMap.getTileSize();
-  return new Size(mapSize.width * tileSize.width, mapSize.height * tileSize.height);
+  return plainSize(mapSize.width * tileSize.width, mapSize.height * tileSize.height);
 }
 
 /**

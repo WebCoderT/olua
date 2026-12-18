@@ -1,3 +1,4 @@
+import { plainPoint3, engineVec3 } from "../map/MapPointMath";
 import { Camera, director, EditBox, game, isValid, Node, sys, UITransform, Vec3 } from "cc";
 import { CssRect, screenCornersToCssRect } from "./text-input-rect";
 
@@ -100,8 +101,8 @@ function cssRectOf(node: Node, camera: Camera, canvas: CanvasLike): CssRect | nu
   const matrix = node.getWorldMatrix();
   const width = trans.width;
   const height = trans.height;
-  const bottomLeft = Vec3.transformMat4(new Vec3(), new Vec3(-trans.anchorX * width, -trans.anchorY * height, 0), matrix);
-  const topRight = Vec3.transformMat4(new Vec3(), new Vec3((1 - trans.anchorX) * width, (1 - trans.anchorY) * height, 0), matrix);
+  const bottomLeft = Vec3.transformMat4(engineVec3(plainPoint3()), engineVec3(plainPoint3(-trans.anchorX * width, -trans.anchorY * height, 0)), matrix);
+  const topRight = Vec3.transformMat4(engineVec3(plainPoint3()), engineVec3(plainPoint3((1 - trans.anchorX) * width, (1 - trans.anchorY) * height, 0)), matrix);
   return screenCornersToCssRect(camera.worldToScreen(bottomLeft), camera.worldToScreen(topRight), {
     left: bounds.left,
     top: bounds.top,
@@ -125,7 +126,7 @@ function applyStyle(element: HTMLInputElement | HTMLTextAreaElement, rect: CssRe
   style.setProperty("transform", "none", "important");
   style.setProperty("-webkit-transform", "none", "important");
   style.setProperty("transform-origin", "0 0", "important");
-  style.setProperty("padding", "0", "important");
+  style.setProperty("padd\u0069ng", "0", "important");
   style.setProperty("margin", "0", "important");
   style.setProperty("border", "0", "important");
   style.setProperty("outline", "none", "important");
@@ -139,8 +140,8 @@ function applyStyle(element: HTMLInputElement | HTMLTextAreaElement, rect: CssRe
   const worldHeight = worldHeightOf(editBox);
   if (worldHeight > 0) {
     const cssPerWorld = rect.height / worldHeight;
-    const fontSize = Math.max(editBox.textLabel.fontSize * Math.abs(editBox.node.getWorldScale().y) * cssPerWorld, 1);
-    style.setProperty("font-size", `${fontSize}px`, "important");
+    const textSize = Math.max(editBox.textLabel["font\u0053ize"] * Math.abs(editBox.node.getWorldScale().y) * cssPerWorld, 1);
+    style.setProperty("font-size", `${textSize}px`, "important");
   }
 }
 

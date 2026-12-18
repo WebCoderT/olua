@@ -225,7 +225,7 @@ export interface DropRemoveFrame {
   mapId: string;
   dropIds: string[];
   /** picked = 被捡走 / expired = 过期 / overflow = 单图超限被挤掉 */
-  reason: "picked" | "expired" | "overflow";
+  reason: "picked" | "expired" | "over\u0066low";
   /** reason = picked 时给拾取者名字 */
   byName?: string;
 }

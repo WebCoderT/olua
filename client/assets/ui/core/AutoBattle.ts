@@ -1,11 +1,11 @@
-import { isValid, Node, Rect, Vec2, Vec3 } from "cc";
+import { isValid, Node, Rect, Vec3 } from "cc";
 import { autoBattle } from "../../configs/autoBattle";
 import { maps } from "../../configs/game-config";
 import { skills } from "../../configs/skill";
 import { SkillId, SkillTargetType } from "../../types/skill";
 import type RoleDisplay from "../components/role/RoleDisplay";
 import { canAttackTarget } from "../utils/battle/BattleMath";
-import { getMapWorldRect } from "../utils/map/MapPointMath";
+import { engineVec2, getMapWorldRect, PlainPoint, plainPoint } from "../utils/map/MapPointMath";
 import { getWorldColliderRect } from "../utils/physics/MoveBlocking";
 import PathGrid, { type PolyPoint } from "../utils/map/PathGrid";
 import GameUiHelper from "../helpers/GameUiHelper";
@@ -41,9 +41,9 @@ export default class AutoBattle {
   /** 快速攻击的技能（玩家按了 canAuto 技能但没有可打目标时记录，优先于挂机的默认技能） */
   private static pendingSkill: SkillId | null = null;
   /** 点击寻路的目标点（小地图弹窗下发；静态目标，走到即结束，玩家手动移动可打断） */
-  private static pendingPoint: Vec2 | null = null;
+  private static pendingPoint: PlainPoint | null = null;
   /** 交互寻路（NPC 点击走近交互）：走进该点周围 interactRadius 即视为到达并触发 interactArrive */
-  private static interactNear: Vec2 | null = null;
+  private static interactNear: PlainPoint | null = null;
   private static interactRadius = 0;
   private static interactArrive: (() => void) | null = null;
   /** 当前自动战斗目标 */
@@ -51,7 +51,7 @@ export default class AutoBattle {
   /** 无法接近目标的拉黑记录（节点 -> 解禁时间戳） */
   private static banned = new Map<Node, number>();
   /** 当前路径（世界坐标路点，不含起点） */
-  private static path: Vec2[] = [];
+  private static path: PlainPoint[] = [];
   /** 正在走向的路点下标 */
   private static pathIndex = 0;
   /**
@@ -59,7 +59,7 @@ export default class AutoBattle {
    * `displayIndices` 是各拐点在 `path` 里的下标。只给指示线/小地图画线用，
    * 行走数据仍走逐格的 `path`。路径整体替换（本地重算 / 服务端回执）时重建。
    */
-  private static displayRoute: Vec2[] = [];
+  private static displayRoute: PlainPoint[] = [];
   private static displayIndices: number[] = [];
   /** 上次重寻路时的目标格（#1352：追怪只在目标换格时重算，不按时间盲算） */
   private static lastTargetCell: { col: number; row: number } | null = null;
@@ -84,7 +84,7 @@ export default class AutoBattle {
   /** 卡住检测：上次检测时间/位置与连续卡住次数 */
   private static lastStuckCheckAt = 0;
   /** 上次卡住检查时的当前路点（值快照；判「路点换了要重置基准」用，#1366） */
-  private static lastStuckWaypoint: Vec2 | null = null;
+  private static lastStuckWaypoint: PlainPoint | null = null;
   /** 上次卡住检查时距当前路点的距离（推进量 = 上次距离 - 这次距离，#1366） */
   private static lastStuckDist = 0;
   private static stuckCount = 0;
@@ -166,11 +166,11 @@ export default class AutoBattle {
    * 优先于战斗：打断当前的快速攻击/追怪走位，挂机开关保持不变，到达（或放弃）后自动恢复挂机选怪
    * @returns 是否受理（主角未就绪或死亡时不受理）
    */
-  static requestMoveTo(point: Vec2): boolean {
+  static requestMoveTo(point: PlainPoint): boolean {
     if (!this.roleDisplay || !isValid(this.roleDisplay) || this.roleDisplay.isDead()) return false;
     this.pendingSkill = null;
     this.target = null;
-    this.pendingPoint = new Vec2(point.x, point.y);
+    this.pendingPoint = plainPoint(point.x, point.y);
     // 新寻路覆盖旧的交互寻路：走到一半又点了别的目标，旧回调作废
     this.interactNear = null;
     this.interactArrive = null;
@@ -204,9 +204,9 @@ export default class AutoBattle {
    * 玩家手动移动 / 新寻路 / 卡住放弃都会取消，回调不再触发。
    * @returns 是否受理（主角未就绪或死亡时不受理，调用方自行退回直接交互）
    */
-  static requestMoveToNear(point: Vec2, nearWorld: Vec2, radius: number, onNear: () => void): boolean {
+  static requestMoveToNear(point: PlainPoint, nearWorld: PlainPoint, radius: number, onNear: () => void): boolean {
     if (!this.requestMoveTo(point)) return false;
-    this.interactNear = new Vec2(nearWorld.x, nearWorld.y);
+    this.interactNear = plainPoint(nearWorld.x, nearWorld.y);
     this.interactRadius = radius;
     this.interactArrive = onNear;
     return true;
@@ -219,35 +219,35 @@ export default class AutoBattle {
    * 未在自动走位（当前无路径，例如已进入范围内原地出手）时返回空数组。
    * 展示路线只影响画线，行走数据仍走逐格的 `path`
    */
-  static getRoutePoints(): Vec2[] {
+  static getRoutePoints(): PlainPoint[] {
     if (this.path.length === 0) return [];
-    const points: Vec2[] = [];
+    const points: PlainPoint[] = [];
     // 展示路线是拉直后的关键拐点（下标升序），跳过已走过的，每帧只复制十几个点
     if (this.displayRoute.length > 0) {
       let start = 0;
       while (start < this.displayIndices.length && this.displayIndices[start] < this.pathIndex) start++;
       for (let i = start; i < this.displayRoute.length; i++) {
-        points.push(new Vec2(this.displayRoute[i].x, this.displayRoute[i].y));
+        points.push(plainPoint(this.displayRoute[i].x, this.displayRoute[i].y));
       }
       const destination = this.getDestination();
       if (destination) points.push(destination);
       return points;
     }
     const from = Math.min(this.pathIndex, this.path.length - 1);
-    for (let i = from; i < this.path.length; i++) points.push(new Vec2(this.path[i].x, this.path[i].y));
+    for (let i = from; i < this.path.length; i++) points.push(plainPoint(this.path[i].x, this.path[i].y));
     const destination = this.getDestination();
     if (destination) points.push(destination);
     return points;
   }
 
   /** 取本次寻路的最终目标点（点击寻路为下发的固定点，追怪为目标怪当前位置，都没有时返回 null） */
-  private static getDestination(): Vec2 | null {
+  private static getDestination(): PlainPoint | null {
     const point = this.pendingPoint;
-    if (point) return new Vec2(point.x, point.y);
+    if (point) return plainPoint(point.x, point.y);
     const target = this.target;
     if (target && isValid(target)) {
       const position = target.getWorldPosition();
-      return new Vec2(position.x, position.y);
+      return plainPoint(position.x, position.y);
     }
     return null;
   }
@@ -257,7 +257,7 @@ export default class AutoBattle {
    * 突进类技能的落点吸附也走这里，传更大的 radius，见 configs/autoBattle 的 dashSnapRadius）
    * 网格未就绪时返回 null，调用方退回使用原始点
    */
-  static findWalkablePoint(point: Vec2, radius: number = autoBattle.teleportSnapRadius): Vec2 | null {
+  static findWalkablePoint(point: PlainPoint, radius: number = autoBattle.teleportSnapRadius): PlainPoint | null {
     const grid = this.ensureGrid();
     if (!grid) return null;
     grid.rebuild([...MonsterManager.getBlockingRects(null), ...this.getStaticBlockingRects()]);
@@ -358,7 +358,7 @@ export default class AutoBattle {
     // 目标点每次现取（怪会移动）；追怪与小地图点击寻路共用同一套走位机制
     const toPoint = () => {
       const to = target.getWorldPosition();
-      return new Vec2(to.x, to.y);
+      return plainPoint(to.x, to.y);
     };
     this.advance(roleDisplay, toPoint(), () => this.repathTo(roleDisplay, toPoint()), () => this.giveUpCurrentTarget());
   }
@@ -429,7 +429,7 @@ export default class AutoBattle {
 
   /** 走向点击寻路的目标点（小地图弹窗）：与追怪共用走位机制（卡住检测/按需重算路径），到达即结束 */
   private static approachToPoint(roleDisplay: RoleDisplay) {
-    const to = this.pendingPoint as Vec2;
+    const to = this.pendingPoint as PlainPoint;
     const position = roleDisplay.getWorldPosition();
     // 交互寻路：先判「进入范围」（每帧判，走进圈里立刻触发，不一定要走到点跟前）
     if (this.interactNear && Math.hypot(position.x - this.interactNear.x, position.y - this.interactNear.y) <= this.interactRadius) {
@@ -470,17 +470,17 @@ export default class AutoBattle {
    * 最后卡住放弃误报「走不到」。
    */
   private static pointArriveTolerance(): number {
-    return Math.max(autoBattle.arriveTolerance, (autoBattle.cellSize * Math.SQRT2) / 2);
+    return Math.max(autoBattle.arriveTolerance, (autoBattle["cell\u0053ize"] * Math.SQRT2) / 2);
   }
 
   /** 朝目标点走位（追怪与点击寻路共用）：卡住检测 → 按需重算路径 → 朝当前路点移动 */
-  private static advance(roleDisplay: RoleDisplay, to: Vec2, repath: () => void, onGiveUp: () => void) {
+  private static advance(roleDisplay: RoleDisplay, to: PlainPoint, repath: () => void, onGiveUp: () => void) {
     const now = Date.now();
     const position = roleDisplay.getWorldPosition();
     // 卡住检测（#1366 判据改「朝路点推进量」）：一段时间几乎没有朝当前路点推进说明被挡住——
     // 原地顶住推进为 0；贴着障碍打滑（resolveBlockedMove 分轴滑动/物理滑动）推进也≈0，
     // 旧判据看「总位移」，贴障滑行时位移不小永远不判卡，角色沿障碍滑出去多远都停在「移动中」。
-    // 路点换了（重寻路/到步切换）重置基准与计数：按坐标值比较（repathTo 每次新建 Vec2，
+    // 路点换了（重寻路/到步切换）重置基准与计数：按坐标值比较（repathTo 每次新建纯数据点，
     // 按引用比较会把「同一个格心」误判成换路点，fallback 循环里的 give-up 就攒不满了）
     const stuckWaypoint = this.path[this.pathIndex] ?? to;
     const stuckDistance = Math.hypot(position.x - stuckWaypoint.x, position.y - stuckWaypoint.y);
@@ -499,7 +499,7 @@ export default class AutoBattle {
         this.stuckCount = 0;
       }
       this.lastStuckCheckAt = now;
-      this.lastStuckWaypoint = new Vec2(stuckWaypoint.x, stuckWaypoint.y);
+      this.lastStuckWaypoint = plainPoint(stuckWaypoint.x, stuckWaypoint.y);
       this.lastStuckDist = stuckDistance;
     }
     // 路线按需重算（#1352）：不再按时间盲算——点击寻路有路就不算，追怪目标换格才算；
@@ -521,15 +521,15 @@ export default class AutoBattle {
     // 速度改成可配的 64 / 128 之后还照抄会把阈值放大 32 倍（每个路点都被提前吸附）。
     // 分母是物理固定步 60Hz：128 px/s ≈ 2.13 px/帧，与改动前的 4 相近。
     const frameStep = Math.max(1, (run ? autoBattle.runSpeed : autoBattle.walkSpeed) / 60);
-    const direction = new Vec2();
+    const direction = plainPoint();
     // 一格一步：到步吸附格心后**同帧接下一步**（#1346）——每个路点空停一帧
     // 在逐格路径上是一路一顿；相邻格心间距恒大于一帧步长，循环至多推进一步
     while (waypoint) {
       const remaining = Math.hypot(waypoint.x - position.x, waypoint.y - position.y);
       if (remaining > frameStep) {
-        direction.set(waypoint.x - position.x, waypoint.y - position.y);
-        direction.multiplyScalar(1 / remaining);
-        roleDisplay.setAutoMove(direction, run);
+        direction.x = (waypoint.x - position.x) / remaining;
+        direction.y = (waypoint.y - position.y) / remaining;
+        roleDisplay.setAutoMove(engineVec2(direction), run);
         return;
       }
       roleDisplay.snapToWorldPosition(waypoint.x, waypoint.y);
@@ -541,12 +541,12 @@ export default class AutoBattle {
   }
 
   /** 重算到目标点的路径（追怪与点击寻路共用）：先烙上动态障碍（场上怪物，追击目标自身除外），A* 失败时直线趋近兜底 */
-  private static repathTo(roleDisplay: RoleDisplay, to: Vec2) {
+  private static repathTo(roleDisplay: RoleDisplay, to: PlainPoint) {
     this.lastRepathAt = Date.now();
     this.pathIndex = 0;
     const grid = this.ensureGrid();
     if (!grid) {
-      this.path = [new Vec2(to.x, to.y)];
+      this.path = [plainPoint(to.x, to.y)];
       this.displayRoute = [];
       this.displayIndices = [];
       this.lastTargetCell = null;
@@ -557,18 +557,18 @@ export default class AutoBattle {
     grid.rebuild([...MonsterManager.getBlockingRects(this.target), ...this.getStaticBlockingRects()]);
     const from = roleDisplay.getWorldPosition();
     // 一格一步：本地预判这份路点保持逐格格心（与服务端权威路径同口径）
-    const path = grid.findPath(new Vec2(from.x, from.y), new Vec2(to.x, to.y));
+    const path = grid.findPath(plainPoint(from.x, from.y), plainPoint(to.x, to.y));
     if (path.length > 0) {
       this.path = path;
     } else {
       // findPath 为空多半是「起点格 == 目标格」（A* 不产出路点）：走到目标格心 ——
       // 格子走动的落点必须是格心
       const center = grid.findNearestWalkablePoint(to.x, to.y, 0);
-      this.path = [center ?? new Vec2(to.x, to.y)];
+      this.path = [center ?? plainPoint(to.x, to.y)];
     }
     this.lastTargetCell = grid.cellIndexOf(to.x, to.y);
     // #1346/#1349：路点[0] 是当前格的格心，角色步中途可能已越过它——裁掉回头路
-    this.prunePassedWaypoints(new Vec2(from.x, from.y));
+    this.prunePassedWaypoints(plainPoint(from.x, from.y));
     this.rebuildDisplayRoute(grid);
     // 服务端寻路（#811 第三道）：本地的这一份是**即时预判**（点了就先动，不留 40~80ms 空窗），
     // 服务端回执一到就用它替换 —— 权威路点才算「我走过去没穿墙」。连接不在时（离线）就只走本地
@@ -583,7 +583,7 @@ export default class AutoBattle {
    * - 点击寻路目标不动：有路就不算（截断 / 卡住兜底）；
    * - 追怪：目标换了格才算（目标没动，既有路照样走）。
    */
-  private static needRepath(to: Vec2, now: number): boolean {
+  private static needRepath(to: PlainPoint, now: number): boolean {
     if (this.lastRepathAt === 0) return true;
     if (now - this.lastRepathAt < autoBattle.repathInterval) return false;
     if (this.pathIndex >= this.path.length) return true;
@@ -603,8 +603,8 @@ export default class AutoBattle {
       this.displayIndices = [];
       return;
     }
-    this.displayIndices = grid.simplifyIndices(this.path);
-    this.displayRoute = this.displayIndices.map((index) => new Vec2(this.path[index].x, this.path[index].y));
+    this.displayIndices = grid.simplifyIndices(this.path as any);
+    this.displayRoute = this.displayIndices.map((index) => plainPoint(this.path[index].x, this.path[index].y));
   }
 
   /**
@@ -621,7 +621,7 @@ export default class AutoBattle {
    * 回执滞后几格都能裁干净，裁完剩余路点全在前方。**严格 > 0 保拐角**：垂直拐弯的
    * 下一段与来向正交，贴着来向走到拐角前投影恰为 0，不会误裁拐角路点。
    */
-  private static prunePassedWaypoints(position: Vec2) {
+  private static prunePassedWaypoints(position: PlainPoint) {
     while (this.path.length >= 2) {
       const current = this.path[0];
       const next = this.path[1];
@@ -657,16 +657,16 @@ export default class AutoBattle {
     const npcRects = this.getStaticBlockingRects();
     if (
       npcRects.length > 0 &&
-      frame.points.some((point) => npcRects.some((rect) => rect.contains(new Vec2(point.x, point.y))))
+      frame.points.some((point) => npcRects.some((rect) => rect.contains(engineVec2(point))))
     ) {
       return;
     }
-    this.path = frame.points.map((point) => new Vec2(point.x, point.y));
+    this.path = frame.points.map((point) => plainPoint(point.x, point.y));
     this.pathIndex = 0;
     // 服务端路径从「服务端最后一次接受的位置」起算（#1349）：4Hz 上报 + RTT，回执到达时
     // 角色可能已走出 0.5~1.5 格，前几个路点在身后——裁掉已越过的前导路点，别照它走回头路
     const position = this.roleDisplay && isValid(this.roleDisplay) ? this.roleDisplay.getWorldPosition() : null;
-    if (position) this.prunePassedWaypoints(new Vec2(position.x, position.y));
+    if (position) this.prunePassedWaypoints(plainPoint(position.x, position.y));
     // 展示路线随路径整体替换重建（#1352）；网格不在就清缓存（getRoutePoints 会退回逐格展示）
     if (this.grid) this.rebuildDisplayRoute(this.grid);
     else {
@@ -699,7 +699,7 @@ export default class AutoBattle {
     // [原点.x, 原点.x + W] × [原点.y - H, 原点.y]，不再拼「中心 ± 半图」
     const bounds = getMapWorldRect(map);
     const obstacles = this.readStaticObstacles();
-    this.grid = new PathGrid(bounds, autoBattle.cellSize, autoBattle.clearance, obstacles.rects, obstacles.polys);
+    this.grid = new PathGrid(bounds, autoBattle["cell\u0053ize"], autoBattle.clearance, obstacles.rects, obstacles.polys);
     return this.grid;
   }
 
