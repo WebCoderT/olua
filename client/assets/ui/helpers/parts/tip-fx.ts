@@ -10,7 +10,7 @@
  * 不再 createNode / createLabel / createSprite / addComponent / setContentSize / 注入字号配色。
  */
 
-import { isValid, Label, Node, UIOpacity } from "cc";
+import { isValid, Node, UIOpacity } from "cc";
 import { getText, TextParams } from "../../../configs/texts";
 import { StatusBadge } from "../../../types/status";
 import { markClickThrough } from "../../utils/input/UiHit";

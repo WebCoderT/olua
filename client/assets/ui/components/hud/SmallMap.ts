@@ -6,6 +6,7 @@ import AutoBattle from "../../core/AutoBattle";
 import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
+import { applyMapBase, clearRouteLayer } from "../map/MapDrawOps";
 const { ccclass } = _decorator;
 import { bindPointerAction } from "../../utils/input/Pointer";
 import { getMapWorldRect } from "../../utils/map/MapPointMath";
@@ -218,7 +219,7 @@ export default class SmallMap extends Component {
     const centerY = bounds.y + bounds.height / 2;
     const mapId = this.loadedMapId;
     const src = this.loadedMapSrc;
-    GameUiHelper.applyMapBase(
+    applyMapBase(
       image.node,
       src,
       bounds.width,
@@ -242,7 +243,7 @@ export default class SmallMap extends Component {
     if (route.length === 0) {
       // 无路线（到达/被打断/已进入范围）：立刻清空，避免残线留在地图上
       if (this.routeDrawn) {
-        GameUiHelper.clearRouteLayer(graphics);
+        clearRouteLayer(graphics);
         this.routeDrawn = false;
       }
       return;

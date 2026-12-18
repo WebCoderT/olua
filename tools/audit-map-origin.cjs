@@ -62,20 +62,20 @@ function checkAnchoredBeforeAsset() {
   const src = read(GAME_MAP, "client/assets/ui/components/map/GameMap.ts");
   if (!src) return;
   const lines = src.split("\n");
-  // #2294：样式 API 收进 view-bindings 数据接口，GameMap 只能看到 prepareTiledRoot(this) 这次调用。
+  // #2294：样式 API 收进 prefab 组件载体 PrefabCarrierOps（view-bindings 只做零样式转发），GameMap 只能看到 prepareTiledRoot(this) 这次调用。
   // 不能只认调用名 —— 还要反证数据接口真的把锚点设成 (0,1)，否则就是「改名绕过守点」。
   const viaBinding = /prepareTiledRoot\(this\)/.test(src);
   const anchorAt = lines.findIndex((line) => /setAnchorPoint\(0,\s*1\)|prepareTiledRoot\(this\)/.test(line));
   const assetAt = lines.findIndex((line) => /\.tmxAsset\s*=/.test(line));
   if (viaBinding) {
     const binding = read(
-      path.join(REPO, "client/assets/ui/helpers/parts/view-bindings.ts"),
-      "client/assets/ui/helpers/parts/view-bindings.ts",
+      path.join(REPO, "client/assets/ui/carriers/PrefabCarrierOps.ts"),
+      "client/assets/ui/carriers/PrefabCarrierOps.ts",
     );
     const body = /export function prepareTiledRoot[\s\S]*?\{([\s\S]*?)\n\}/.exec(binding);
     if (!body || !/setAnchorPoint\(0,\s*1\)/.test(body[1])) {
       problem(
-        "client/assets/ui/helpers/parts/view-bindings.ts",
+        "client/assets/ui/carriers/PrefabCarrierOps.ts",
         0,
         "prepareTiledRoot 必须真的 setAnchorPoint(0, 1)：GameMap 已把锚点写入收给这个数据接口，改名不算落地",
       );

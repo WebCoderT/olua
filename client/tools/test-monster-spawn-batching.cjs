@@ -27,8 +27,8 @@ const manager = read("assets/ui/core/MonsterManager.ts");
 const ai = read("assets/ui/core/MonsterAI.ts");
 const helper = read("assets/ui/helpers/AnimationHelper.ts");
 const parts = read("assets/ui/helpers/parts/monster-parts.ts");
-// #2294：怪物视图骨架的构造实现收进 view-bindings 数据接口，MapVisualOps 只做转发
-const viewBindings = read("assets/ui/helpers/parts/view-bindings.ts");
+// #2294：怪物视图骨架的构造实现收进 prefab 组件载体 PrefabCarrierOps（view-bindings 只做零样式数据接口），MapVisualOps 只做转发
+const viewBindings = read("assets/ui/carriers/PrefabCarrierOps.ts");
 const game = read("assets/ui/Game.ts");
 const loading = read("assets/configs/loading.ts");
 

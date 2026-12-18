@@ -197,8 +197,8 @@ const areaLabel = areaLabelPrefab.find((o) => o && o.__type__ === "cc.Label");
 check(!!areaLabel && areaLabel._lineHeight === 14 && areaLabel._fontSize === 12, "两行文本框行高 / 字号烘进 MapSpawnAreaLabel.prefab");
 check(!/label\.lineHeight\s*=/.test(buildMarkers), "行高不再运行时回填");
 
-// #2294：绘制实现收进 view-bindings 数据接口，MapDrawOps 只保留业务转发
-const corners = bodyOf(read("assets/ui/helpers/parts/view-bindings.ts"), "export function paintSpawnCorners");
+// #2294：绘制实现收进 prefab 组件载体 PrefabCarrierOps（view-bindings 只做零样式数据接口），MapDrawOps 只保留业务转发
+const corners = bodyOf(read("assets/ui/carriers/PrefabCarrierOps.ts"), "export function paintSpawnCorners");
 check(!!corners, "能切到 drawSpawnAreaCorners 方法体");
 check(!corners.includes(".clear()"), "补画角标时不许 clear（同一张 Graphics 上还有白点）");
 check(corners.includes("graphics.stroke()"), "角标是描线（stroke）而不是填充");

@@ -6,7 +6,7 @@
  */
 
 
-import { Animation, BoxCollider2D, CircleCollider2D, isValid, Node, PolygonCollider2D, Prefab } from "cc";
+import { Animation, BoxCollider2D, CircleCollider2D, instantiate, isValid, Node, PolygonCollider2D, Prefab } from "cc";
 import MapEntity from "../../components/map/MapEntity";
 import AnimationHelper from ".././AnimationHelper";
 import type { Monster } from "../../../types/monster";
@@ -20,6 +20,8 @@ import {
   spawnMapEntity as opsSpawnMapEntity,
 } from "../../components/map/MapVisualOps";
 import { debugConfig } from "../../../configs/debug";
+// #2294 零豁免：头顶锚点摆位实现归 prefab 组件载体，本文件只做零样式转发。
+export { placeMonsterHeadAnchors } from "../../carriers/PrefabCarrierOps";
 
 /** 范围标注配色（由 configs/debug 的快照数据提供，本文件只按类别选 token） */
 const rangeStyle = debugConfig.rangeStyle;
@@ -199,9 +201,4 @@ export function mountPrefabRoot(prefab: Prefab | null): Node | null {
     return instantiate(prefab) as Node;
 }
 
-/** 按服务端怪物尺寸摆两块头顶锚点（#2301：位置写入收在本助手，View 只传数据） */
-export function placeMonsterHeadAnchors(headAnchor: Node | null, nameAnchor: Node | null, headY: number, nameY: number) {
-    if (!headAnchor || !nameAnchor) return;
-    headAnchor.setPosition(0, headY);
-    nameAnchor.setPosition(0, nameY);
-}
+// placeMonsterHeadAnchors 的实现已迁到 ui/carriers/PrefabCarrierOps（#2294 零豁免），此处从上方 re-export。
