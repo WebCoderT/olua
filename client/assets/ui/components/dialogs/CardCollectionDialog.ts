@@ -1,4 +1,5 @@
-import { Node, instantiate, isValid } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Node, isValid } from "cc";
 import { CARD_COLLECTION_PAGE_SIZE, cardCollectionEntries, cardCollectionLevels, roleCards } from "../../../configs/cardCollection";
 import type { CardCollectionCategory, CardCollectionEntry } from "../../../configs/cardCollection";
 import LayerManager from "../../core/LayerManager";
@@ -59,7 +60,7 @@ export default class CardCollectionDialog {
     const host = createStaticDialogHost(DIALOG_NAME);
     blockClickThrough(host);
     LayerManager.addDialogToUILayer(host);
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(CardCollectionBody);
     if (!view || !view.isComplete()) {
       node.destroy();

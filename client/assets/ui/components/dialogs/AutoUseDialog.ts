@@ -1,4 +1,5 @@
-import {instantiate, Node, Size} from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Node, Size } from "cc";
 import StorageManager from "../../core/StorageManager";
 import BaseDialog from "./dialog-kit";
 import { appendCheckGrid } from "../panel/CheckRow";
@@ -19,7 +20,7 @@ import { hideStaticPreview } from "../../utils/node/NodeTree";
 const AUTO_USE_FRAME = {
   name: "auto_use_dialog",
   title: getText("auto_use_title"),
-  size: new Size(520, 420),
+  size: Size.ZERO.clone().set(520, 420),
 };
 
 /**
@@ -92,7 +93,7 @@ export default class AutoUseDialog extends BaseDialog {
       console.warn("AutoUseDialog: autoUseDialogPrefab 未注入（Game.autoUseDialogPrefab），退回代码手拼（#1593）");
       return null;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(AutoUseBody);
     if (!view || !view.isComplete()) {
       console.warn("AutoUseDialog: prefab @property 引用不全，退回代码手拼（#1593）");

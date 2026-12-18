@@ -1,4 +1,5 @@
-import { _decorator, Color, Component, Graphics, instantiate, Label, Node, Prefab } from "cc";
+import { mountPrefab, placeNode, tintLabel } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Color, Component, Graphics, Label, Node, Prefab } from "cc";
 import { bindPointerAction } from "../../utils/input/Pointer";
 
 const { ccclass, property } = _decorator;
@@ -63,13 +64,14 @@ export default class WorldMapBody extends Component {
   /**
    * 选中高亮圈（prefab 常驻节点，#worldmap-static）
    *
-   * 描边色 / 线宽烘在 prefab 的 Graphics 上，半径烘在 selectedRadius；
-   * 本组件只按 prefab 样式画一次圈、按数据切 active + 摆位，不写任何样式值。
+   * 描边色 / 线宽 / 半径烘在 prefab 的静态圈图上；
+   * 本组件只按数据切 active + 摆位，不写任何样式值。
    */
   @property({ type: Node })
   public selectedNode: Node | null = null;
-  @property
-  public selectedRadius: number = 7;
+  /** prefab 烘好的静态高亮圈（切 active 即可，不再运行时画圆） */
+  @property({ type: Node })
+  public selectedVisualNode: Node | null = null;
 
   /**
    * 图节点模板（prefab 克隆源，#2157；gen-worldmap-nodes.cjs 烘入）
@@ -102,7 +104,7 @@ export default class WorldMapBody extends Component {
   public isComplete(): boolean {
     return !!(
       this.mapArea && this.hereBar && this.hereLabel && this.hereGo &&
-      this.routeNode && this.routeGraphics && this.selectedNode && this.selectedRadius > 0 &&
+      this.routeNode && this.routeGraphics && this.selectedNode && this.selectedVisualNode &&
       this.nodeTemplate
     );
   }
@@ -116,7 +118,7 @@ export default class WorldMapBody extends Component {
    */
   public renderNode(data: WorldMapNodeData): Node | null {
     if (!this.nodeTemplate || !this.mapArea) return null;
-    const node = instantiate(this.nodeTemplate);
+    const node = mountPrefab(this.nodeTemplate);
     node.active = true;
     const active = (name: string, on: boolean) => {
       const child = node.getChildByName(name);
@@ -145,26 +147,20 @@ export default class WorldMapBody extends Component {
     if (isCity) setText("wm_lv", `Lv.${data.level}`);
     active("wm_lv", isCity);
 
-    node.setPosition(data.point.x, data.point.y, 0);
+    placeNode(node, data.point.x, data.point.y, 0);
     this.mapArea.addChild(node);
     bindPointerAction(node, data.onClick, this);
     return node;
   }
 
   /**
-   * 选中高亮圈：切显隐 + 摆位（#2204 坑：原生 JSB 下 active=false→true 只换材质、不补几何，
-   * 所以每次显示时按 prefab 样式重画一次圈；描边色 / 线宽只读 prefab 的 Graphics，不写）
+   * 选中高亮圈：切显隐 + 摆位（圈图烘在 prefab，原生 JSB 下 active 切换不丢几何）
    */
   public showSelectedAt(point: { x: number; y: number }): void {
     if (!this.selectedNode) return;
-    const g = this.selectedNode.getComponent(Graphics);
-    if (g) {
-      g.clear();
-      g.circle(0, 0, this.selectedRadius);
-      g.stroke();
-    }
+    if (this.selectedVisualNode) this.selectedVisualNode.active = true;
     this.selectedNode.active = true;
-    this.selectedNode.setPosition(point.x, point.y, 1);
+    placeNode(this.selectedNode, point.x, point.y, 1);
   }
 
   /** 隐藏高亮圈（关窗 / 无数据时） */
@@ -176,7 +172,7 @@ export default class WorldMapBody extends Component {
   public setHere(text: string, color: Color, goText: string): void {
     if (this.hereLabel) {
       this.hereLabel.string = text;
-      this.hereLabel.color = color;
+      tintLabel(this.hereLabel, color);
     }
     if (this.hereGo) this.hereGo.string = goText;
   }

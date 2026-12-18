@@ -1,4 +1,5 @@
-import { Label, Node, instantiate, isValid } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Label, Node, isValid } from "cc";
 import StorageManager from "../../core/StorageManager";
 import SoundManager from "../../core/SoundManager";
 import { getRebirthStage, nextRebirthStage, rebirthStages } from "../../../configs/game-config";
@@ -97,7 +98,7 @@ export default class RebirthDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[rebirth] RebirthDialog.prefab 未注入：Game.scene rebirthDialogPrefab 未绑定（fail fast）");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(RebirthBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -117,10 +118,10 @@ export default class RebirthDialog extends BaseDialog {
       throw new Error("[rebirth] RebirthDialog.prefab 引用不全：card_sample / list_content 未绑定");
     }
     // 先克隆模板再清空：清空会销毁 card_sample 本身，之后再读引用就拿不到编辑器调好的样式
-    const template = instantiate(sample);
+    const template = mountPrefab(sample);
     // card_sample 在 prefab 里是隐藏样例（_active=false），克隆体必须显式点亮，否则左栏整列不可见
     const nodes = rebirthStages.map(() => {
-      const node = instantiate(template);
+      const node = mountPrefab(template);
       node.active = true;
       return node;
     });

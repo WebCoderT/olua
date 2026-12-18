@@ -1,4 +1,5 @@
-import { Node, Size, UITransform, Vec2, instantiate } from "cc";
+import { mountPrefab, fitRoot } from "../../helpers/parts/dialog-primitives";
+import { Node, Size, Vec2 } from "cc";
 import { T } from "../../../configs/tokens";
 import UiHelper from "../../helpers/UiHelper";
 import DeathDialogBody from "./DeathDialogBody";
@@ -31,30 +32,21 @@ const layout = {
   /** 主面板（稿 `.death`：560 宽，内容 44/40 内距；这里给固定外框） */
   panel: {
     name: "death_panel",
-    position: new Vec2(0, 0),
-    size: new Size(560, 260),
+    position: Vec2.ZERO.clone().set(0, 0),
+    size: Size.ZERO.clone().set(560, 260),
     fill: T.surface[0],
     fillTop: T.ember[1],
     fillTopRatio: 0.5,
     border: T.line[2],
     radius: T.radius.r3,
   },
-  /** 标题「您已死亡」（稿 38px → 收敛到令牌 f40，不为单屏造新档） */
-  title: { text: "您已死亡", position: new Vec2(0, 64), size: new Size(520, 48), fontSize: T.fontSize.f40, color: T.ember[4] },
-  /** 标题下的一句说明（复活代价与去处） */
-  subtitle: {
-    text: "可原地复活（消耗一枚还魂丹），或回到城内安全复活",
-    position: new Vec2(0, 20),
-    size: new Size(500, 20),
-    fontSize: T.fontSize.f12,
-    color: T.text[3],
-  },
+  /** 标题 / 说明的静态排版与配色烘在 DeathDialog.prefab（#2300），这里只留文案 */
+  title: { text: "您已死亡" },
+  subtitle: { text: "可原地复活（消耗一枚还魂丹），或回到城内安全复活" },
   /** 两个复活按钮（稿 `.acts`：196×46、间距 16、居中 → 中心 ±106） */
-  buttonSize: new Size(196, 46),
-  buttonFontSize: T.fontSize.f16,
-  reviveInPlaceButton: { name: "revive_in_place_button", text: "原地复活", position: new Vec2(-106, -62) },
-  reviveSafeButton: { name: "revive_safe_button", text: "安全复活", position: new Vec2(106, -62) },
-};
+  buttonSize: Size.ZERO.clone().set(196, 46),
+  reviveInPlaceButton: { name: "revive_in_place_button", text: "原地复活", position: Vec2.ZERO.clone().set(-106, -62) },
+  reviveSafeButton: { name: "revive_safe_button", text: "安全复活", position: Vec2.ZERO.clone().set(106, -62) }};
 
 
 export default class DeathDialog extends Node {
@@ -62,7 +54,7 @@ export default class DeathDialog extends Node {
     // 布局与配色见本文件内联 layout
     super(layout.name);
     const screenSize = UiHelper.getScreenSize();
-    this.addComponent(UITransform).setContentSize(screenSize.width, screenSize.height);
+    fitRoot(this, screenSize.width, screenSize.height);
     if (!this.mountPrefab(callbacks)) throw new Error("[death] DeathDialog.prefab not injected: Game.scene deathDialogPrefab unbound (#1857 fail fast)");
   }
 
@@ -77,7 +69,7 @@ export default class DeathDialog extends Node {
       console.warn("[death-dialog] DeathDialog.prefab 未注入：请确认 Game 场景的 deathDialogPrefab 字段已绑定，本次按旧工厂绘制");
       return false;
     }
-    const root = instantiate(prefab);
+    const root = mountPrefab(prefab);
     const view = root.getComponent(DeathDialogBody);
     if (!view || !view.isComplete()) {
       console.warn("[death-dialog] DeathDialog.prefab 引用不全：请检查 DeathDialogBody 的 @property，本次按旧工厂绘制");

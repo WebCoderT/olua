@@ -1,4 +1,5 @@
-import { instantiate, isValid, Label, Node, Prefab } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Node, Prefab } from "cc";
 import StorageManager from "../../core/StorageManager";
 import { oeccupationSkills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
@@ -75,7 +76,7 @@ export default class SkillListDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[skill-list] skillListDialogPrefab not injected: Game.scene skillListDialogPrefab unbound (#1857 fail fast)");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(SkillListBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -142,7 +143,7 @@ export default class SkillListDialog extends BaseDialog {
         "SkillListDialog: rowPrefab 为空 —— 在 SkillListDialog.prefab 里给根节点 SkillListBody 的 rowPrefab 绑 SkillRow.prefab（#1655）",
       );
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const row = node.getComponent(SkillRow);
     if (!row || !row.isComplete()) {
       // 半残 prefab 打开就是一行空白，不如当场报出来（与 LeaderboardRow 同口径）

@@ -1,4 +1,4 @@
-import { isValid, Node, TiledMap, TiledMapAsset, UITransform, Vec3 } from "cc";
+import { isValid, Node, TiledMap, TiledMapAsset, Vec3 } from "cc";
 import LayerManager from "../../core/LayerManager";
 import PreloadManager from "../../core/PreloadManager";
 import DropManager from "../../core/DropManager";
@@ -9,6 +9,7 @@ import StorageManager from "../../core/StorageManager";
 import MapObjectSpawner from "./MapObjectSpawner";
 import CollisionAreaSpawner from "./CollisionAreaSpawner";
 import CombatChannel from "../../utils/net/CombatChannel";
+import { prepareTiledRoot } from "../../helpers/parts/view-bindings";
 
 /**
  * 地图组件（自身即地图节点）
@@ -67,8 +68,7 @@ export default class GameMap extends Node {
     // **必须在 tmxAsset 赋值之前设**：引擎在赋值那一刻同步 `_buildLayerAndGroup()` → `_syncAnchorPoint()`，
     // 按当时的锚点算好每个图层节点的锚点与 leftDownToCenter（瓦片顶点的平移量）；
     // 赋值之后再改，只会改到本节点，图层仍按旧锚点绘制 —— 表现是「地图整体偏移半张图」。
-    const transform = this.getComponent(UITransform) ?? this.addComponent(UITransform);
-    transform.setAnchorPoint(0, 1);
+    prepareTiledRoot(this);
     const tiledMap = this.addComponent(TiledMap);
     tiledMap.tmxAsset = mapAsset;
     // 建完图必须让每个图层补算一次自己的锚点偏移（TiledLayer.leftDownToCenter）——漏了就是**整屏黑**：
@@ -109,7 +109,7 @@ export default class GameMap extends Node {
     const landing = StorageManager.consumeMapLanding();
     const restored = this.restoredPosition();
     this.goToRevivePoint(
-      landing ? new Vec3(landing.x, landing.y, 0) : (restored ?? objectSpawner.getRevivePoint()),
+      landing ? Vec3.ZERO.clone().set(landing.x, landing.y, 0) : (restored ?? objectSpawner.getRevivePoint()),
     );
   }
 
@@ -145,7 +145,7 @@ export default class GameMap extends Node {
     const last = StorageManager.findOnlineRole()?.lastPosition;
     if (!last || last.mapId !== this.onMapId) return null;
     if (!Number.isFinite(last.x) || !Number.isFinite(last.y)) return null;
-    return new Vec3(last.x, last.y, 0);
+    return Vec3.ZERO.clone().set(last.x, last.y, 0);
   }
 
   /**

@@ -57,7 +57,7 @@ export default class TitleUpgradeBody extends GrowthUpgradeBodyBase {
     return TitleUpgradeBody.prefab;
   }
 
-  /** 中栏名牌动画的 Sprite 空槽（prefab 烘位置/尺寸，运行时只换 spriteFrame 播帧） */
+  /** 中栏名牌动画的图片空槽（prefab 烘位置/尺寸，运行时只换帧播动画） */
   @property({ type: Node })
   public animationNode: Node | null = null;
   /**

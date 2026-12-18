@@ -1,4 +1,4 @@
-import { _decorator, Component, instantiate, isValid, Label, Node, Prefab, Sprite } from "cc";
+import { _decorator, Component, isValid, Label, Node, Prefab, Sprite } from "cc";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import UiHelper from "../../helpers/UiHelper";
 import { getText } from "../../../configs/texts";
@@ -9,6 +9,7 @@ import { getEquipmentNameParts } from "../../../configs/equipments";
 import { Goods, isEquipment } from "../../../types/good";
 import type { DropOwner } from "../../../types/drop";
 import { DROP_ITEM } from "../../helpers/parts/item-parts";
+import { setImage, setTint, spawnFromPrefab } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -35,7 +36,7 @@ export default class DropItemView extends Component {
   public static spawn(good: Goods, count = 1, owner: DropOwner | null = null): { node: Node; nameLabel: Label | null; ownerMark: Node | null } {
     const prefab = DropItemView.prefab;
     if (!prefab || !isValid(prefab)) throw new Error("[drop] DropItem.prefab 未注入：请确认 Game 场景 dropItemPrefab 已绑定（#2281 fail-fast）");
-    const node = instantiate(prefab);
+    const node = spawnFromPrefab(prefab);
     const view = node.getComponent(DropItemView);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -60,9 +61,9 @@ export default class DropItemView extends Component {
   public apply(good: Goods, count: number, owner: DropOwner | null): { node: Node; nameLabel: Label | null; ownerMark: Node | null } {
     this.assertComplete();
     const icon = this.iconNode!.getComponent(Sprite)!;
-    icon.spriteFrame = null;
+    setImage(icon, null);
     UiHelper.loadSprite(good.icon, (frame) => {
-      if (isValid(icon)) icon.spriteFrame = frame;
+      if (isValid(icon)) setImage(icon, frame);
     });
     this.applyLight(good);
     const nameLabel = this.applyName(good, count);
@@ -104,7 +105,7 @@ export default class DropItemView extends Component {
       if (!node.active) return;
       const label = node.getComponent(Label)!;
       label.string = parts[index].text;
-      label.color = parts[index].color;
+      setTint(label, parts[index].color);
       if (!first) first = label;
     });
     return first;
@@ -119,9 +120,9 @@ export default class DropItemView extends Component {
     this.avatarNode!.active = hasAvatar;
     if (hasAvatar) {
       const pic = this.avatarPicNode!.getComponent(Sprite)!;
-      pic.spriteFrame = null;
+      setImage(pic, null);
       UiHelper.loadSprite(avatarImage(owner.occupation!, owner.sex!), (frame) => {
-        if (isValid(pic)) pic.spriteFrame = frame;
+        if (isValid(pic)) setImage(pic, frame);
       });
     }
     const label = this.ownerNameNode!.getComponent(Label)!;

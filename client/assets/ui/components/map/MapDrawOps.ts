@@ -10,8 +10,10 @@
  * 本文件只保留 draw* 纯绘制与类型，不再提供创建静态节点的工厂。
  */
 
-import { Color, Graphics, Vec2 } from "cc";
+import { Color, Graphics, Node, Sprite, UITransform, Vec2 } from "cc";
+import { fitSlot, paintMapDots, paintRouteDots, paintSpawnCorners, placeAt, setImage } from "../../helpers/parts/view-bindings";
 import type { SpawnAreaSegment } from "../../utils/layout/spawnAreaMarks";
+import { loadSpriteFrame } from "../common/SpriteResourceOps";
 
 /**
  * 路线指示线样式（点状线）
@@ -48,22 +50,7 @@ export interface SmallMapDot {
 
   /** 在绘制层上重绘全部坐标点（先清空再画，重绘频率由调用方节流） */
 export function drawSmallMapDots(graphics: Graphics, dots: SmallMapDot[]) {
-    graphics.clear();
-    dots.forEach((dot) => {
-      if (dot.ringRadius) {
-        graphics.lineWidth = 1;
-        graphics.strokeColor = (() => {
-          const ring = dot.color.clone();
-          ring.a = Math.round(ring.a * 0.5);
-          return ring;
-        })();
-        graphics.circle(dot.x, dot.y, dot.ringRadius);
-        graphics.stroke();
-      }
-      graphics.fillColor = dot.color;
-      graphics.circle(dot.x, dot.y, dot.radius);
-      graphics.fill();
-    });
+    paintMapDots(graphics, dots);
   }
 
   /**
@@ -73,15 +60,8 @@ export function drawSmallMapDots(graphics: Graphics, dots: SmallMapDot[]) {
    * 几何全在纯函数 `spawnAreaCornerSegments` 里（线段已经算好、也做过窄框夹取），
    * 这里只负责描一条折线，不含任何判断。
    */
-export function drawSpawnAreaCorners(graphics: Graphics, segments: SpawnAreaSegment[], color: Color, lineWidth: number) {
-    if (segments.length === 0) return;
-    graphics.lineWidth = lineWidth;
-    graphics.strokeColor = color;
-    segments.forEach((segment) => {
-      graphics.moveTo(segment.x1, segment.y1);
-      graphics.lineTo(segment.x2, segment.y2);
-    });
-    graphics.stroke();
+export function drawSpawnAreaCorners(graphics: Graphics, segments: SpawnAreaSegment[], color: Color, strokeWidth: number) {
+    paintSpawnCorners(graphics, segments, color, strokeWidth);
   }
 
   /**
@@ -93,40 +73,32 @@ export function drawSpawnAreaCorners(graphics: Graphics, segments: SpawnAreaSegm
    * @param style 样式（颜色 / 点半径 / 点间距 / 终点半径）
    */
 export function drawRouteLine(graphics: Graphics, points: Vec2[], style: RouteLineStyle) {
-    graphics.clear();
-    if (points.length === 0) return;
-    const radius = Math.max(0.5, style.dotRadius);
-    // 间距至少为点直径 + 1，避免配置写小了把点状线画成一条实线
-    const gap = Math.max(style.dotGap, radius * 2 + 1);
-    graphics.fillColor = style.color;
-    if (points.length > 1) {
-      /** 本段第一个点距段首的距离（跨段结转，保证折点两侧的点间距均匀） */
-      let carried = 0;
-      for (let i = 1; i < points.length; i++) {
-        const from = points[i - 1];
-        const to = points[i];
-        const dx = to.x - from.x;
-        const dy = to.y - from.y;
-        const length = Math.sqrt(dx * dx + dy * dy);
-        if (length <= 0) continue;
-        // 本段比待走的距离还短：一个点都放不下，把待走距离扣掉后直接进下一段
-        if (carried > length) {
-          carried -= length;
-          continue;
-        }
-        for (let offset = carried; offset <= length; offset += gap) {
-          const ratio = offset / length;
-          graphics.circle(from.x + dx * ratio, from.y + dy * ratio, radius);
-        }
-        // 段末距本段最后一个点的余量 → 折算成下一段从段首起多远放点
-        carried = gap - ((length - carried) % gap);
-      }
-      // #1352：所有圆点一次 fill（圆点各自带 moveTo 不会连成多边形）——
-      // 大图整幅路线 270+ 个点逐点 fill 是 30 次重绘/秒 × 270 次提交，批量后一次提交
-      graphics.fill();
-    }
-    // 终点圆点：比途中的点大一圈，标出目的地
-    const end = points[points.length - 1];
-    graphics.circle(end.x, end.y, style.endDotRadius);
-    graphics.fill();
+    paintRouteDots(graphics, points, style.color, style.dotRadius, style.dotGap, style.endDotRadius);
   }
+
+/** 小地图底图：尺寸与位移来自地图 bounds / 角色坐标（数据），静态槽位由 prefab 持有 */
+export function applyMapBase(
+  node: Node,
+  src: string,
+  width: number,
+  height: number,
+  scale: number,
+  x: number,
+  y: number,
+  stillCurrent: () => boolean,
+): void {
+  const transform = node.getComponent(UITransform);
+  if (!transform) return;
+  fitSlot(transform, width * scale, height * scale);
+  placeAt(node, x, y, 0);
+  loadSpriteFrame(src, (frame) => {
+    if (!stillCurrent()) return;
+    const sprite = node.getComponent(Sprite);
+    if (sprite) setImage(sprite, frame);
+  });
+}
+
+/** 清空路线层（数据驱动绘制，静态 Graphics 槽位来自 prefab） */
+export function clearRouteLayer(graphics: Graphics): void {
+  graphics.clear();
+}

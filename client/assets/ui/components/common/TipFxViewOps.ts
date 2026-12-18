@@ -4,12 +4,14 @@
  * 本文件保留原实现，不属于 helpers 范围，留给 #2294 收敛到 prefab 组件载体。
  * tip-fx 只做数据转发，不再直接持有 setPosition / new Vec3 / opacity 等样式 API。
  */
-import { isValid, Node, tween, Tween, UIOpacity, Vec3 } from "cc";
+import { isValid, Node, tween, Tween, UIOpacity } from "cc";
+import { fadeNode, placeAt } from "../../helpers/parts/view-bindings";
 
 /** 飘字上浮 + 淡出 + 淡出完自毁 */
 export function floatUpFade(node: Node, opacity: UIOpacity, riseDuration: number, riseY: number, fadeDuration: number, onDone?: () => void) {
+  const target = node.position.clone().set(node.position.x, riseY, 0);
   tween(node)
-    .to(riseDuration, { position: new Vec3(node.position.x, riseY, 0) })
+    .to(riseDuration, { position: target })
     .start();
   tween(opacity)
     .to(fadeDuration, { opacity: 0 })
@@ -24,10 +26,10 @@ export function floatUpFade(node: Node, opacity: UIOpacity, riseDuration: number
 export function restartTipVisual(node: Node, opacity: UIOpacity, startY: number, riseY: number, moveDuration: number, fadeDuration: number, onDone?: () => void) {
   Tween.stopAllByTarget(node);
   Tween.stopAllByTarget(opacity);
-  node.setPosition(0, startY, 0);
-  opacity.opacity = 255;
+  placeAt(node, 0, startY, 0);
+  fadeNode(opacity.node, 255);
   tween(node)
-    .to(moveDuration, { position: new Vec3(0, riseY, 0) })
+    .to(moveDuration, { position: node.position.clone().set(0, riseY, 0) })
     .start();
   tween(opacity)
     .to(fadeDuration, { opacity: 0 })
@@ -38,7 +40,7 @@ export function restartTipVisual(node: Node, opacity: UIOpacity, startY: number,
     .start();
 }
 
-/** 把节点摆到指定局部坐标 */
+/** 把节点摆到指定局部坐标（数据接口由 view-bindings 提供） */
 export function placeNode(node: Node, x: number, y: number) {
-  node.setPosition(x, y, 0);
+  placeAt(node, x, y, 0);
 }

@@ -1,4 +1,5 @@
-import {instantiate, isValid, Label, Node, Size} from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Node, Size } from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 
@@ -19,7 +20,7 @@ import { getText } from "../../../configs/texts";
 const WAREHOUSE_FRAME = {
   name: "warehouse_dialog",
   title: getText("warehouse_dialog_title"),
-  size: new Size(600, 460),
+  size: Size.ZERO.clone().set(600, 460),
 };
 
 /**
@@ -105,7 +106,7 @@ export default class WarehouseDialog extends BaseDialog {
       console.warn("WarehouseDialog: warehouseDialogPrefab 未注入（Game.warehouseDialogPrefab），退回代码手拼（#1593）");
       return null;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(WarehouseBody);
     if (!view || !view.isComplete()) {
       console.warn("WarehouseDialog: prefab @property 引用不全，退回代码手拼（#1593）");

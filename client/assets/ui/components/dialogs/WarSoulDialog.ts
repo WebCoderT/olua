@@ -1,4 +1,5 @@
-import { Button, instantiate, isValid, Label, Node, Sprite } from "cc";
+import { mountPrefab, scaleNode, bindButton } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Node, Sprite } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import StorageManager from "../../core/StorageManager";
@@ -78,7 +79,7 @@ export default class WarSoulDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[war-soul] WarSoulDialog.prefab not injected: Game.scene warSoulDialogPrefab unbound (#1857 fail fast)");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(WarSoulBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -110,7 +111,7 @@ export default class WarSoulDialog extends BaseDialog {
     }
     // 先克隆模板再清空：clearChildren 会销毁 card_sample 本身，之后再读引用就拿不到
     // prefab 里编辑器调好的卡片样式。
-    const template = instantiate(sample);
+    const template = mountPrefab(sample);
     clearChildren(this.listContent);
     const role = StorageManager.findOnlineRole();
     const currentIndex = soulUpgradeChain.findIndex((item) => item.level === role?.soulOfWar);
@@ -128,15 +129,14 @@ export default class WarSoulDialog extends BaseDialog {
 
   /** 从 prefab 卡片样例克隆一张并按数据刷状态（只写业务数据，不碰 UI 几何 / 配色 / 字号） */
   private cloneCard(sample: Node, config: SoulLevelConfig, step: number, activated: boolean, selected: boolean, onClick: () => void) {
-    const card = instantiate(sample);
+    const card = mountPrefab(sample);
     card.name = `soul_card_${config.level}`;
     const cardView = card.getComponent(Card);
     if (!cardView) {
       throw new Error("[war-soul] WarSoulDialog.prefab incomplete: card_sample 缺少 Card 组件");
     }
     cardView.applyData(step, config.label, activated ? getText("label_soul_active") : getText("label_soul_locked"), activated, selected);
-    const button = card.addComponent(Button);
-    button.transition = Button.Transition.SCALE;
+    bindButton(card);
     card.on(Node.EventType.TOUCH_END, onClick);
     SoundManager.bindClick(card);
     blockClickThrough(card);
@@ -199,7 +199,7 @@ export default class WarSoulDialog extends BaseDialog {
         const raw = frames[0]?.originalSize ?? frames[0]?.rect?.size;
         if (raw && raw.width > 0 && raw.height > 0) {
           const scale = Math.min(layout.animation.size.width / raw.width, layout.animation.size.height / raw.height);
-          node.setScale(scale, scale, 1);
+          scaleNode(node, scale, scale, 1);
         }
         AnimationHelper.playLoopWithFrames("soul_stand", node, frames, config.animationFrameRate);
       });

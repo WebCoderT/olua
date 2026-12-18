@@ -1,10 +1,15 @@
 import { _decorator, Color, Component, Graphics, Label, Node, tween } from "cc";
-import { loadingLayout } from "../../configs/scenes";
+import { paintProgressBar, paintProgressRing, paintRingTicks, setTint } from "../../helpers/parts/view-bindings";
+import { loadingLayout } from "../../../configs/scenes";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
 /**
- * Loading 场景「随进度连续变化」的绘制载体（#2142）
+ * Loading 场景「随进度连续变化」的绘制载体（#2142；#2303 起归入 common/）
+ *
+ * #2303 口径：组件载体是 prefab / 场景上的静态件，按 @property 绘制自己；本文件从
+ * `ui/components/` 根级移到 `ui/components/common/`，与 VectorBarFill / NobleProgressView
+ * 等绘制载体同目录。宿主 `Loading.ts` 只调 `setProgress(ratio)` 数据接口，不碰样式 API。
  *
  * Loading 的常驻元素已全部烘进 `Loading.scene`（背景 / 环 / 文字 / 底部条 / 四阶段 / 失败面板），
  * 只剩这几样是**随加载进度连续变化**、场景烘不出来的矢量绘制：
@@ -59,16 +64,7 @@ export default class LoadingProgressView extends Component {
   private paintTicks() {
     const g = this.ticksGraphics;
     if (!g) return;
-    const ticks = loadingLayout.ring.ticks;
-    g.clear();
-    g.lineWidth = 2;
-    g.strokeColor = ticks.color;
-    for (let i = 0; i < ticks.count; i++) {
-      const angle = (i * ticks.stepDeg * Math.PI) / 180;
-      g.moveTo(Math.cos(angle) * ticks.inner, Math.sin(angle) * ticks.inner);
-      g.lineTo(Math.cos(angle) * ticks.outer, Math.sin(angle) * ticks.outer);
-    }
-    g.stroke();
+    paintRingTicks(g, { ...loadingLayout.ring.ticks, strokeWidth: 2 });
   }
 
   /** 数据接口：进度 0~100，重画弧 / 条 / 亮点 / 四阶段三态色 */
@@ -81,52 +77,26 @@ export default class LoadingProgressView extends Component {
   private paintRing(ratio: number) {
     const g = this.ringGraphics;
     if (!g) return;
-    const ring = loadingLayout.ring;
-    g.clear();
-    g.lineWidth = ring.trackWidth;
-    g.strokeColor = ring.trackColor;
-    g.circle(0, 0, ring.radius);
-    g.stroke();
-    if (ratio <= 0) return;
-    g.lineWidth = ring.barWidth;
-    g.strokeColor = ring.barColor;
-    g.arc(0, 0, ring.radius, -Math.PI / 2, progressArcEndAngle(ratio), false);
-    g.stroke();
+    paintProgressRing(g, loadingLayout.ring, ratio, progressArcEndAngle(ratio));
   }
 
   private paintBar(ratio: number) {
     const bar = loadingLayout.bar;
-    const clamped = Math.max(0, Math.min(1, ratio / 100));
-    const filledWidth = Math.max(1, bar.width * clamped);
-    const g = this.fillGraphics;
-    if (g) {
-      g.clear();
-      // 填充：节点 anchor 左中、原点在条左端，矩形从原点向右长
-      g.fillColor = bar.fillColor;
-      g.rect(0, -bar.height / 2, filledWidth, bar.height);
-      g.fill();
-      // 末端亮点：同一个 Graphics 上叠加画圆（颜色 = 当前阶段色）
-      const steps = bar.steps;
-      let nowIndex = steps.findIndex((step) => ratio < step.until);
-      if (nowIndex < 0) nowIndex = steps.length - 1;
-      const knobColor = indexColor(bar, nowIndex);
-      g.fillColor = knobColor;
-      g.circle(filledWidth, 0, bar.knobSize / 2);
-      g.fill();
-    }
-
     const steps = bar.steps;
     let nowIndex = steps.findIndex((step) => ratio < step.until);
     if (nowIndex < 0) nowIndex = steps.length - 1;
-    this.dotGraphics.forEach((dot, index) => {
-      dot.clear();
-      dot.fillColor = indexColor(bar, index, nowIndex);
-      dot.circle(0, 0, bar.stepDot / 2);
-      dot.fill();
-    });
-    this.labels.forEach((label, index) => {
-      label.color = indexColor(bar, index, nowIndex);
-    });
+    const dotColors = this.dotGraphics.map((_dot, index) => indexColor(bar, index, nowIndex));
+    if (this.fillGraphics) {
+      paintProgressBar(
+        this.fillGraphics,
+        this.dotGraphics,
+        bar,
+        ratio,
+        indexColor(bar, nowIndex),
+        dotColors,
+      );
+    }
+    this.labels.forEach((label, index) => setTint(label, indexColor(bar, index, nowIndex)));
   }
 }
 

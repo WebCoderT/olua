@@ -1,4 +1,5 @@
-import { instantiate, isValid, Node, Size } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Node, Size } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
 import type { NearbyPlayer } from "../../core/OtherPlayerManager";
@@ -57,7 +58,7 @@ export default class SocialDialog extends BaseDialog {
   private confirmHost = new ConfirmHost();
 
   /** openFrame 外壳三样（#1885 内联：name 是页签/节点的 namePrefix，尺寸=生成器 buildSocialDialog 的 W/H） */
-  private static readonly FRAME = { name: "social_dialog", title: "社 交", size: new Size(600, 460) };
+  private static readonly FRAME = { name: "social_dialog", title: "社 交", size: Size.ZERO.clone().set(600, 460) };
 
   /** 打开/关闭弹窗 */
   open() {
@@ -87,7 +88,7 @@ export default class SocialDialog extends BaseDialog {
       console.error("SocialDialog: socialDialogPrefab 未注入（Game 场景 socialDialogPrefab 字段），社交窗打不开");
       return false;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(SocialBody);
     if (!view || !view.isComplete()) {
       console.error("SocialDialog: SocialDialog.prefab 的 @property 引用不全，社交窗打不开");
@@ -204,7 +205,7 @@ export default class SocialDialog extends BaseDialog {
       console.error("SocialDialog: SocialRow.prefab 未注入（SocialBody.rowPrefab），列表画不出来");
       return null;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     node.getComponent(SocialRow)?.apply(data);
     return node;
   }

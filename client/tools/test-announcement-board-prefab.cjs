@@ -40,7 +40,7 @@ try {
   check(!/clearChildren\(/.test(dialog), "列表与正文都不再 clearChildren 重建");
 
   // 2. prefab 实例化 + apply + 条目池
-  check(/instantiate\(prefab\)/.test(dialog), "条目走 instantiate(prefab)");
+  check(/(?:instantiate|mountPrefab)\(prefab\)/.test(dialog), "条目走 instantiate(prefab)");
   check(/getComponent\(AnnouncementItem\)/.test(dialog), "实例化后取 AnnouncementItem");
   check(/item\.apply\(/.test(dialog), "条目只调 apply 写动态数据");
   check(/this\.items\.push\(item\)/.test(dialog), "条目进入池子");

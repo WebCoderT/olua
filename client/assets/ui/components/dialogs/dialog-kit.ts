@@ -7,6 +7,7 @@
  * 子类只写差异：自己的 layout、body 里建什么、订阅与定时器放 onOpen/onClose。
  */
 import { Node,  Vec2,  instantiate,  isValid  } from "cc";
+import { containerNode } from "../../helpers/parts/view-bindings";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import DialogFrame from "./DialogFrame";
 import LayerManager from "../../core/LayerManager";
@@ -121,7 +122,7 @@ export default abstract class BaseDialog {
     }
     // 弹窗已在场景切换中被销毁时清残留状态（与各弹窗原 reset 语义一致）
     this.reset();
-    this.dialog = GameUiHelper.createDialog(config.name, config.title, new Vec2(), config.size);
+    this.dialog = GameUiHelper.createDialog(config.name, config.title, Vec2.ZERO.clone(), config.size);
     // 弹窗整体吃掉点击：否则点在卡片之间的空隙会穿透到下层 UI（见 audit-ui-click-through）
     blockClickThrough(this.dialog);
     LayerManager.addDialogToUILayer(this.dialog);
@@ -129,8 +130,7 @@ export default abstract class BaseDialog {
     // close()，保证 onClose 钩子（退订/清定时器）不被跳过 —— 直 destroy 会漏掉它们。
     // 监听随节点销毁自动回收，close() 里再 destroy 一次由 isValid 挡住，不会双销毁。
     this.dialog.on(DIALOG_CLOSE_EVENT, () => this.close());
-    this.body = new Node();
-    this.body.name = `${config.name}_body`;
+    this.body = containerNode(`${config.name}_body`);
     this.dialog.addChild(this.body);
     build(this.dialog, this.body);
     // #2202：唯一的内嵌壳接管整窗行为；宿主根不画像素，也不再拆第二层壳

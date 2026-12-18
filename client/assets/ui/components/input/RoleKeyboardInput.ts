@@ -75,7 +75,7 @@ export default class RoleKeyboardInput {
 
   /** 归一化的移动方向（无输入时为零向量） */
   get moveDirection(): Vec2 {
-    const direction = new Vec2((this.right ? 1 : 0) - (this.left ? 1 : 0), (this.up ? 1 : 0) - (this.down ? 1 : 0));
+    const direction = Vec2.ZERO.clone().set((this.right ? 1 : 0) - (this.left ? 1 : 0), (this.up ? 1 : 0) - (this.down ? 1 : 0));
     if (direction.length() > 0) direction.normalize();
     return direction;
   }

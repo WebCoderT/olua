@@ -5,6 +5,7 @@
  * dialog-builder 只做数据转发，不再直接持有 setPosition / setContentSize 等样式 API。
  */
 import { instantiate, Node, UITransform } from "cc";
+import { fitSlot, placeAt } from "../../helpers/parts/view-bindings";
 import DialogFrame from "./DialogFrame";
 import { getPopupPosition } from "../../utils/layout/ScreenLayout";
 import { GOOD_DETAIL } from "../../helpers/parts/item-parts";
@@ -17,8 +18,8 @@ export function createDialog(name: string, title: string, position: { x: number;
   }
   const dialog = instantiate(prefab) as Node;
   dialog.name = name;
-  dialog.setPosition(position.x, position.y, 0);
-  dialog.getComponent(UITransform)!.setContentSize(size.width, size.height);
+  placeAt(dialog, position.x, position.y, 0);
+  fitSlot(dialog.getComponent(UITransform)!, size.width, size.height);
   return dialog;
 }
 
@@ -33,7 +34,7 @@ export function placeGoodDetailDialog(dialog: Node, anchorCenter: { x: number; y
     GOOD_DETAIL.placement.gap,
     GOOD_DETAIL.placement.screenMargin,
   );
-  dialog.setPosition(position.x, position.y, 0);
+  placeAt(dialog, position.x, position.y, 0);
 }
 
 /** 同步详情弹窗尺寸（内容变更后） */
@@ -41,6 +42,6 @@ export function syncDialogSize(dialog: Node, content: Node | null, applyBackgrou
   const contentTransform = content?.getComponent(UITransform) ?? null;
   const dialogTransform = dialog.getComponent(UITransform)!;
   if (!content || !contentTransform) return;
-  dialogTransform.setContentSize(contentTransform.contentSize);
+  fitSlot(dialogTransform, contentTransform.contentSize.width, contentTransform.contentSize.height);
   applyBackground(dialogTransform.contentSize, 0);
 }

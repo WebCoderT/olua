@@ -1,4 +1,5 @@
-import { instantiate, isValid, Label, Node, Vec2 } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Node, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import RoleUIManager from "../../core/RoleUIManager";
@@ -56,7 +57,7 @@ export default class NobleDialog {
     // 上一份订阅先退订（重复点开 = 新开一份窗；旧窗由玩家手动关，不在这里代销）
     this.unobserve?.();
     this.unobserve = null;
-    const dialog = GameUiHelper.createDialog(layout.name, getText("noble_dialog_title"), new Vec2(), layout.size);
+    const dialog = GameUiHelper.createDialog(layout.name, getText("noble_dialog_title"), Vec2.ZERO.clone(), layout.size);
     this.dialogNode = dialog;
     this.view = this.mountPrefab(dialog);
     if (!this.view) {
@@ -105,7 +106,7 @@ export default class NobleDialog {
       console.warn("NobleDialog: nobleDialogPrefab 未注入（Game.nobleDialogPrefab），本次不出窗");
       return null;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(NobleBody);
     if (!view || !view.isComplete()) {
       console.warn("NobleDialog: prefab @property 引用不全，本次不出窗");

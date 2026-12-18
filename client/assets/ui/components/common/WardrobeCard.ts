@@ -1,5 +1,6 @@
 import { _decorator, Color, Component, Label, Node } from "cc";
 import { T } from "../../../configs/tokens";
+import { setTint } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -8,7 +9,7 @@ const { ccclass, property } = _decorator;
  *
  * 底板 / 阶徽两态已烘成静态 PNG 子件，三种徽标（佩戴 / 生效 / 圆点）也仍在 prefab 里按
  * active 切换；本组件只写 step / 名称 / 徽标 / 拥有 / 选中数据。
- * 文本色按状态取 `configs/tokens`（动态状态色白名单），字号 / 几何 / 底板配色全在 prefab。
+ * 文本色按状态取 `configs/tokens` 的档位数据，字号 / 几何 / 底板配色全在 prefab。
  */
 @ccclass("WardrobeCard")
 export default class WardrobeCard extends Component {
@@ -66,8 +67,8 @@ export default class WardrobeCard extends Component {
     }
     this.stepLabel!.string = this.stepText;
     this.nameLabel!.string = this.label;
-    this.stepLabel!.color = sel ? T.text.onGold : T.text[3];
-    this.nameLabel!.color = sel ? T.gold[4] : this.none ? T.text[3] : this.owned ? Color.WHITE : T.text[4];
+    setTint(this.stepLabel!, sel ? T.text.onGold : T.text[3]);
+    setTint(this.nameLabel!, sel ? T.gold[4] : this.none ? T.text[3] : this.owned ? Color.WHITE : T.text[4]);
     this.wearPillNode!.active = this.badge === "wear";
     this.effectivePillNode!.active = this.badge === "effective";
     this.dotNode!.active = this.badge === "dot";

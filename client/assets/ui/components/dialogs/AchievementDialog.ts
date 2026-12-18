@@ -1,4 +1,5 @@
-import { instantiate, isValid, Node, Size } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Node, Size } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AchievementStore from "../../core/AchievementStore";
 import {
@@ -26,7 +27,7 @@ const CODE_BAG_FULL = 20012;
 const layout = {
   name: "achievement_dialog",
   title: "成就",
-  size: new Size(600, 460),
+  size: Size.ZERO.clone().set(600, 460),
 };
 
 /**
@@ -83,7 +84,7 @@ export default class AchievementDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[achievement] AchievementDialog.prefab not injected: Game.scene achievementDialogPrefab unbound (#1857 fail fast)");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(AchievementBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -171,7 +172,7 @@ export default class AchievementDialog extends BaseDialog {
     view.setListState("none");
     const prefab = view.rowPrefab!;
     rows.forEach((row) => {
-      const node = instantiate(prefab);
+      const node = mountPrefab(prefab);
       node.name = `achievement_row_${row.id}`;
       const rowView = node.getComponent(AchievementRow);
       if (!rowView || !rowView.isComplete()) {

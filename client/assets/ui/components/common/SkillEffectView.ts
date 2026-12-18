@@ -1,4 +1,5 @@
-import { _decorator, Component, instantiate, isValid, Node, Prefab, Sprite } from "cc";
+import { _decorator, Component, isValid, Node, Prefab, Sprite } from "cc";
+import { spawnFromPrefab } from "../../helpers/parts/view-bindings";
 
 const { ccclass } = _decorator;
 
@@ -23,7 +24,7 @@ export default class SkillEffectView extends Component {
   public static spawn(name: string): Node {
     const prefab = SkillEffectView.prefab;
     if (!prefab || !isValid(prefab)) throw new Error("[skill-fx] SkillEffect.prefab 未注入：请确认 Game 场景 skillEffectPrefab 已绑定（#2287 fail-fast）");
-    const node = instantiate(prefab);
+    const node = spawnFromPrefab(prefab);
     const view = node.getComponent(SkillEffectView);
     if (!view || !view.isComplete()) {
       node.destroy();

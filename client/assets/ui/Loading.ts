@@ -2,7 +2,7 @@ import { _decorator, Component, Label, Node, Prefab, director } from "cc";
 import SceneManager from "./core/SceneManager";
 import PreloadManager from "./core/PreloadManager";
 import StorageManager from "./core/StorageManager";
-import LoadingProgressView from "./components/LoadingProgressView";
+import LoadingProgressView from "./components/common/LoadingProgressView";
 import ToneButton from "./components/common/ToneButton";
 import FloatingTextView from "./components/common/FloatingTextView";
 import { getText } from "../configs/texts";

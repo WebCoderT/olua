@@ -1,4 +1,5 @@
 import { _decorator, Color, Component, Label, Node, Sprite } from "cc";
+import { setTint } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -6,8 +7,7 @@ const { ccclass, property } = _decorator;
  * 角色卡 View（#2283）
  *
  * `RoleCard.prefab` 里的两态底板（GlassPanel 的烘焙层）、角标、按钮、文字都是静态件；
- * 本组件只按服务端角色数据写文本、显隐、选中态。职业色点按职业变色属动态状态色白名单：
- * 只给已烘圆点 Sprite 着色，不再 `FillCircle.repaint()`。
+ * 本组件只按服务端角色数据写文本、显隐、选中态。职业色点按职业数据给已烘静态图片着色。
  */
 @ccclass("RoleCard")
 export default class RoleCard extends Component {
@@ -42,12 +42,12 @@ export default class RoleCard extends Component {
   public setClassName(value: string): void { if (this.classLabel) this.classLabel.string = value; }
   public setLevel(value: string): void { if (this.levelLabel) this.levelLabel.string = value; }
 
-  /** 动态状态色白名单：职业色来自 configs/social 的职业表，只改已烘圆点的 Sprite 着色 */
+  /** 职业色来自 configs/social 的职业表，只给已烘圆点着数据色 */
   public setDotColor(value: Color): void {
     if (!this.isComplete()) throw new Error("[role-card] prefab 缺烘焙职业色点（#2283 fail-fast）");
     const sprite = this.bakedDotNode!.getComponent(Sprite);
     if (!sprite) throw new Error("[role-card] 烘焙职业色点缺 cc.Sprite（#2283 fail-fast）");
-    sprite.color = value;
+    setTint(sprite, value);
   }
 
   public setSelected(selected: boolean): void {

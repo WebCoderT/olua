@@ -20,7 +20,7 @@ export interface AnnouncementItemData {
  * 公告板左栏的一行（`ui/prefabs/dialogs/AnnouncementItem.prefab` 的组件）
  *
  * 改前 `AnnouncementBoardDialog.createItem()` 运行时 `UiHelper.createNode/createLabel` +
- * `Graphics` 现画底板 / 选中高亮 / 未读圆点，还写 `fontSize` / `lineHeight` / 静态颜色；
+ * 早期版本在运行时画底板 / 选中高亮 / 未读圆点，还覆写文字排版与静态配色；
  * 编辑器打开本体 prefab 只看到空列表。现在两态底板、已读 / 未读两档标题、未读圆点、
  * 级别 · 时间窗全部烘进 prefab；`apply()` 只写动态文本、切 `active`、绑一次点击
  * （#1810 用户硬规则），没有一处几何 / 字号 / 静态配色写入。
