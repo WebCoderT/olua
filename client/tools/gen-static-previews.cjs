@@ -134,19 +134,6 @@ const SPECS = [
     }),
   },
   {
-    prefab: "ui/prefabs/dialogs/AnnouncementNoticeDialog.prefab",
-    container: "announcement_notice_list",
-    sample: "notice_static_grid",
-    build: (b, parent) => rows(b, parent, {
-      name: "notice_static_grid", w: 548, h: 255, rowH: 68,
-      samples: [
-        [{ key: "title", text: "版本更新公告", y: 16, size: 14, align: 0, x: -170, w: 260 }, { key: "meta", text: "2026-12-15", y: -14, size: 11, align: 0, x: -170, w: 260, color: C.dim }],
-        [{ key: "title", text: "双倍经验活动", y: 16, size: 14, align: 0, x: -170, w: 260 }, { key: "meta", text: "2026-12-14", y: -14, size: 11, align: 0, x: -170, w: 260, color: C.dim }],
-        [{ key: "title", text: "服务器维护通知", y: 16, size: 14, align: 0, x: -170, w: 260 }, { key: "meta", text: "2026-12-12", y: -14, size: 11, align: 0, x: -170, w: 260, color: C.dim }],
-      ],
-    }),
-  },
-  {
     prefab: "ui/prefabs/dialogs/AutoRecycleDialog.prefab",
     container: "auto_recycle_list_content",
     sample: "recycle_static_grid",
