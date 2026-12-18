@@ -1,4 +1,4 @@
-import { _decorator, Component, Graphics, isValid, Label, Mask, Node, Prefab, Size, Sprite, SpriteFrame, UITransform, Vec2 } from "cc";
+import { _decorator, Component, Graphics, Label, Node, Prefab, Size, Sprite, SpriteFrame, UITransform, Vec2 } from "cc";
 import { T } from "../../../configs/tokens";
 import { fitContain } from "../../utils/layout/fit";
 
@@ -22,8 +22,8 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 的 createPreviewMapper），尺寸一变自然对齐。
  *
  * ## 视口与缩放（#1506）
- * `viewport` 是固定尺寸的裁剪窗（Mask 由 `ensureClip` 在运行时补挂 —— prefab 只烘节点，
- * 不猜引擎的 Mask 默认类型枚举，与 SmallMap 同一约定）；`preview` 是它的子节点，缩放/平移
+ * `viewport` 是固定尺寸的裁剪窗（cc.Mask 烘进 prefab，运行时零补挂，#2213）；
+ * `preview` 是它的子节点，缩放/平移
  * 直接改 preview 的 `scale` / `position`：
  * - 放大后图溢出视口的部分被 Mask 裁掉，不会盖到标题栏；
  * - 平移夹取（`clampPan`）：图比视口小的方向居中不动，比视口大的方向最多拖到图边贴住视口边。
@@ -48,7 +48,7 @@ export default class MapPreviewBody extends Component {
     return MapPreviewBody.prefab;
   }
 
-  /** 裁剪视口（固定尺寸；预览图的父节点，Mask 由 ensureClip 运行时补挂） */
+  /** 裁剪视口（固定尺寸；预览图的父节点，cc.Mask 已烘进 prefab） */
   @property({ type: Node })
   public viewport: Node | null = null;
   /** 预览图节点（Sprite，CUSTOM 尺寸；点击换算与三层绘制都以它为准，缩放/平移也作用在它身上） */
@@ -70,6 +70,16 @@ export default class MapPreviewBody extends Component {
   /** 静态标记层（NPC 白点 + 名称、刷怪区怪物名称；尺寸或缩放变化后由弹窗重建） */
   @property({ type: Node })
   public markerLayer: Node | null = null;
+  /**
+   * 静态标记文字的三枚模板（#2213）：NPC 朱红 / 传送点绿 / 刷怪区两行金。
+   * 字号、颜色、描边、行高全烘在各自 prefab，运行时只 instantiate + 写 string。
+   */
+  @property({ type: Prefab })
+  public npcLabelPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  public teleportLabelPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  public spawnAreaLabelPrefab: Prefab | null = null;
   /**
    * 提示行容器（稿 19-map 的 `.notice-row`：画布**下方**一行，左对齐）
    *
@@ -105,7 +115,7 @@ export default class MapPreviewBody extends Component {
 
   /** 契约节点名单（告警文案用，与生成器 refKeys 同源） */
   public static get contractNames(): string {
-    return "viewport / preview / previewSpriteNode / routeLayer / dotsLayer / markerLayer / hintNode / hintIconNode / hintLabelNode / worldMapButton";
+    return "viewport / preview / previewSpriteNode / routeLayer / dotsLayer / markerLayer / npcLabelPrefab / teleportLabelPrefab / spawnAreaLabelPrefab / hintNode / hintIconNode / hintLabelNode / worldMapButton";
   }
 
   /**
@@ -121,6 +131,9 @@ export default class MapPreviewBody extends Component {
       this.routeLayer &&
       this.dotsLayer &&
       this.markerLayer &&
+      this.npcLabelPrefab &&
+      this.teleportLabelPrefab &&
+      this.spawnAreaLabelPrefab &&
       this.hintNode &&
       this.hintIconNode &&
       this.hintLabelNode &&
@@ -189,18 +202,6 @@ export default class MapPreviewBody extends Component {
   /** 提示行文案（业务文案在 configs/texts 或布局配置，本组件只写 string） */
   public setHint(text: string): void {
     if (this.hintLabel) this.hintLabel.string = text;
-  }
-
-  /**
-   * 确保视口有裁剪（运行时调；Mask 由代码补挂，prefab 里不烘）
-   *
-   * 与 SmallMap 的 `createSmallMapMapView` 同一约定：prefab 只烘节点，不猜引擎的 Mask
-   * 默认类型枚举（枚举值随引擎版本变，写死进 prefab 反而是隐患）。幂等，重复调用无害。
-   */
-  public ensureClip(): void {
-    const viewport = this.viewport;
-    if (!viewport || !isValid(viewport, true)) return;
-    if (!viewport.getComponent(Mask)) viewport.addComponent(Mask);
   }
 
   /** 当前缩放倍数（1 = 初始视图） */

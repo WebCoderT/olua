@@ -191,7 +191,11 @@ check(buildMarkers.includes("spawnAreaLabelLines("), "两行文案走纯函数")
 check(buildMarkers.includes("projection.scaleX") && buildMarkers.includes("projection.scaleY"), "区域宽高按投影比例换成预览区像素");
 check(buildMarkers.includes("marker.spawnCornerArm") && buildMarkers.includes("marker.spawnCornerWidth"), "手臂长度 / 线宽来自 MARKER_STYLE 常量");
 check(/marker\.spawnCornerArm\s*\/\s*zoom/.test(buildMarkers), "角标按 1/zoom 逆缩放（放大地图不吹大角标）");
-check(buildMarkers.includes("label.lineHeight = lineHeight"), "两行文本框的行高被回填（否则两行挤成一行高）");
+// #2213：行高 / 字号 / 配色烘进 MapSpawnAreaLabel.prefab，运行时不再回填
+const areaLabelPrefab = JSON.parse(read("assets/ui/prefabs/dialogs/MapSpawnAreaLabel.prefab"));
+const areaLabel = areaLabelPrefab.find((o) => o && o.__type__ === "cc.Label");
+check(!!areaLabel && areaLabel._lineHeight === 14 && areaLabel._fontSize === 12, "两行文本框行高 / 字号烘进 MapSpawnAreaLabel.prefab");
+check(!/label\.lineHeight\s*=/.test(buildMarkers), "行高不再运行时回填");
 
 const corners = bodyOf(read("assets/ui/helpers/parts/minimap-parts.ts"), "export function drawSpawnAreaCorners");
 check(!!corners, "能切到 drawSpawnAreaCorners 方法体");

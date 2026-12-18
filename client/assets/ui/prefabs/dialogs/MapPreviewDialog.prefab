@@ -111,6 +111,9 @@
     "_components": [
       {
         "__id__": 4
+      },
+      {
+        "__id__": 100
       }
     ],
     "_lpos": {
@@ -1096,6 +1099,18 @@
     "zoomStep": 0.15,
     "__prefab": {
       "__id__": 76
+    },
+    "npcLabelPrefab": {
+      "__uuid__": "0c0f6a24-9b0e-4a51-8c3f-71a8a2f4e901",
+      "__expectedType__": "cc.Prefab"
+    },
+    "teleportLabelPrefab": {
+      "__uuid__": "1d1a7b35-ac1f-4b62-9d40-82b9b3f5fa12",
+      "__expectedType__": "cc.Prefab"
+    },
+    "spawnAreaLabelPrefab": {
+      "__uuid__": "2e2b8c46-bd20-4c73-ae51-93caf406ab23",
+      "__expectedType__": "cc.Prefab"
     }
   },
   {
@@ -1572,5 +1587,37 @@
       "_string"
     ],
     "value": "世界地图"
+  },
+  {
+    "__type__": "cc.Mask",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 3
+    },
+    "_enabled": true,
+    "_id": "",
+    "_materials": [],
+    "_visFlags": 0,
+    "_srcBlendFactor": 2,
+    "_dstBlendFactor": 4,
+    "_color": {
+      "__type__": "cc.Color",
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "_type": 0,
+    "_inverted": false,
+    "_segments": 64,
+    "__prefab": {
+      "__id__": 101
+    }
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "pjrff1r8bd9OeUkwOU2fq8"
   }
 ]
