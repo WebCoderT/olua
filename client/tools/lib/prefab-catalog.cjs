@@ -136,6 +136,10 @@ const FEATURES = {
   // 地图
   WorldMapDialog: "world",
   MapPreviewDialog: "world",
+  // #2213：地图预览的动态标记文字模板（NPC / 传送点 / 刷怪区），样式全烘在 prefab
+  MapNpcLabel: "world",
+  MapTeleportLabel: "world",
+  MapSpawnAreaLabel: "world",
   MapTeleportDialog: "world",
   MapTeleportGrid: "world",
   MapTeleportCell: "world",

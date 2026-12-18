@@ -1,4 +1,4 @@
-import { Color, EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Rect, Size, Sprite, SpriteFrame, TiledMapAsset, UITransform, Vec2, Vec3 } from "cc";
+import { Color, EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Prefab, Rect, Size, SpriteFrame, TiledMapAsset, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, mapSrcOf, maps, monsterLabelOf, monsterResource, monsterRuntime } from "../../../configs/game-config";
 import { mapPixelSizeFromTmx } from "../../utils/map/tmxPixelSize";
 import { previewOpenDecision } from "../../utils/map/previewOpen";
@@ -34,10 +34,6 @@ const DRAG_THRESHOLD = 6;
 /** 弹窗节点名与尺寸（稿 19-map：600×360，地图画布 558×266 + 画布下方一行说明；头部 56） */
 const DIALOG_NAME = "map_preview_dialog";
 const DIALOG_SIZE = new Size(600, 360);
-/** 预览区（= 视口）：中心 y = -9（画布 266 高贴头放）、最大框 558×266 */
-const PREVIEW = { name: "map_preview", position: new Vec2(0, -9), maxSize: new Size(558, 266) };
-/** 提示行（文案在 texts.ts 的 map_preview_hint）：inset 是画布底边到提示行顶边的距离（稿实测 0） */
-const HINT = { inset: 0, size: new Size(558, 17), fontSize: 11, color: T.text[3] };
 /** 路线指示线样式（白点状线，单位 = 预览区像素） */
 const ROUTE_STYLE = { color: T.text[1], dotRadius: 2.5, dotGap: 12, endDotRadius: 7 };
 /** 预览图上的标记样式（NPC 白点 / 传送点 / 刷怪区名称与角标） */
@@ -105,9 +101,9 @@ const MARKER_STYLE = {
  *
  * 弹窗由 SmallMap 持有并驱动 update（内部按刷新间隔节流）；关闭按钮销毁节点，引用失效自动清理，可反复打开
  */
-/** 本体挂载结果：prefab 路径与降级路径都交同一份句柄（view 为空 = 降级，尺寸不按图比例算、也不支持缩放） */
+/** 本体挂载结果（#2213：prefab 唯一来源，缺件直接 fail-fast，无降级句柄） */
 type BodyMount = {
-  view: MapPreviewBody | null;
+  view: MapPreviewBody;
   /** 裁剪视口（预览图的父节点；点击/滚轮/拖拽都绑它） */
   viewport: Node;
   preview: Node;
@@ -200,7 +196,7 @@ export default class MapPreviewDialog {
     const title = titleMapId ? mapLabelOf(titleMapId) : getText("map_preview_title");
     const dialog = GameUiHelper.createDialog(DIALOG_NAME, title, new Vec2(), DIALOG_SIZE);
     this.dialog = dialog;
-    // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：prefab 化（#1490）；prefab 未注入或引用残缺时按旧工厂降级
+    // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：唯一来源是 prefab（#2213），缺件直接抛错
     const mount = this.mountBody(dialog);
     this.body = mount.view;
     this.preview = mount.preview;
@@ -216,7 +212,7 @@ export default class MapPreviewDialog {
     LayerManager.addDialogToUILayer(dialog);
     // 「世界地图」入口（#1845）：prefab 烘的 ToneButton，回调由 SmallMap 注入（M 键同一条路）；
     // 降级路径（prefab 不可用）没有这枚按钮，静默跳过
-    const worldButton = mount.view?.worldMapButton?.getComponent(ToneButton);
+    const worldButton = mount.view.worldMapButton?.getComponent(ToneButton);
     if (worldButton) worldButton.onTap(() => this.onOpenWorldMap?.(), this);
     // 装载预览图：加载完按图比例定尺寸（层跟着走），再按新尺寸重建静态标记
     this.loadPreviewImage(titleMapId, mount);
@@ -243,66 +239,33 @@ export default class MapPreviewDialog {
   }
 
   /**
-   * 挂载弹窗本体（#1490）：优先实例化 `ui/prefabs/dialogs/MapPreviewDialog.prefab`
+   * 挂载弹窗本体（#2213）：只走 prefab 一条路径
    *
    * prefab 由 Game 场景静态注入（`Game.mapPreviewDialogPrefab` → `MapPreviewBody.setPrefab`）。
-   * 没注入、或 prefab 里七个 @property 引用有缺（改坏了）时退回工厂绘制 —— 与改造前表现一致，
-   * 不至于因为一份 prefab 没绑就让小地图弹窗打不开（外壳 DialogFrame 的抛错口径不适用于业务弹窗）。
-   *
-   * 缩放与拖拽只有 prefab 路径支持（`view` 非空）：降级路径连图比例都不算，再叠缩放没有意义。
+   * 未注入或 `@property` 引用残缺直接抛错 —— 半套 prefab 比没有更难查，不再保留旧工厂降级。
    */
   private mountBody(dialog: Node): BodyMount {
     const prefab = MapPreviewBody.getPrefab();
-    if (prefab) {
-      const body = instantiate(prefab);
-      dialog.addChild(body);
-      const view = body.getComponent(MapPreviewBody);
-      // #1857：统一走 Body.isComplete() —— 此前只检 5 个，提示行三件与世界地图按钮缺引用时
-      // 仍半残渲染（提示行静默空白、世界地图按钮无反应）且不告警；契约字段与生成器 refKeys 同源。
-      if (view && view.isComplete()) {
-        view.setHint(getText(this.previewMapId ? "map_preview_readonly_hint" : "map_preview_hint"));
-        // 裁剪视口：Mask 由代码补挂（prefab 只烘节点，不猜引擎的 Mask 枚举 —— 同 SmallMap）
-        view.ensureClip();
-        // 视图变了（缩放/平移/首次装图）：标记按新缩放重建、动态点位下一帧立即重绘
-        view.onViewChanged = () => this.onViewChanged();
-        return {
-          view,
-          viewport: view.viewport,
-          preview: view.preview,
-          route: view.routeLayer,
-          dots: view.dotsLayer,
-          markers: view.markerLayer,
-        };
-      }
-      console.warn(`[map-preview] MapPreviewDialog.prefab 引用不全：请检查 MapPreviewBody 的 @property（${MapPreviewBody.contractNames}），本次按旧工厂降级绘制`);
-      body.destroy();
-    } else {
-      console.warn("[map-preview] prefab 未注入：请确认 Game 场景的 mapPreviewDialogPrefab 字段已绑定（#1490），本次按旧工厂降级绘制");
+    if (!prefab) {
+      throw new Error("MapPreviewDialog.prefab 未注入：请确认 Game 场景的 mapPreviewDialogPrefab 字段已绑定（#1490/#2213）");
     }
-    return this.mountBodyFallback(dialog);
-  }
-
-  /** 旧工厂降级路径（prefab 不可用时）：铺满最大框、不按图比例缩放、不支持缩放拖拽 —— 与 #1490 之前的观感一致 */
-  private mountBodyFallback(dialog: Node): BodyMount {
-    // 视口仍然建（点击与绘制都绑它，坐标口径与 prefab 路径一致），只是图固定铺满、没有缩放。
-    // 直接用常驻小地图的视口工厂（自带 Mask，命名改成弹窗口径便于排查）
-    const viewport = GameUiHelper.createSmallMapMapView(PREVIEW.position, PREVIEW.maxSize);
-    viewport.name = `${PREVIEW.name}_viewport`;
-    dialog.addChild(viewport);
-    const preview = GameUiHelper.createImage(PREVIEW.name, "", new Vec2(), PREVIEW.maxSize);
-    viewport.addChild(preview);
-    const route = GameUiHelper.createSmallMapRouteLayer(new Vec2(), PREVIEW.maxSize);
-    preview.addChild(route.node);
-    const dots = GameUiHelper.createSmallMapDotLayer(new Vec2(), PREVIEW.maxSize);
-    preview.addChild(dots.node);
-    const markers = GameUiHelper.createSmallMapMarkerLayer(new Vec2(), PREVIEW.maxSize);
-    preview.addChild(markers);
-    // 提示行贴图底边内侧（降级路径不按比例缩图，图就是最大框，底边 = 中心 y - 半高）
-    const hintY = PREVIEW.position.y - PREVIEW.maxSize.height / 2 + HINT.inset;
-    dialog.addChild(
-      GameUiHelper.createText("map_preview_hint", getText(this.previewMapId ? "map_preview_readonly_hint" : "map_preview_hint"), HINT.fontSize, new Vec2(0, hintY), HINT.size, HINT.color),
-    );
-    return { view: null, viewport, preview, route, dots, markers };
+    const body = instantiate(prefab);
+    dialog.addChild(body);
+    const view = body.getComponent(MapPreviewBody);
+    if (!view || !view.isComplete()) {
+      throw new Error(`MapPreviewDialog.prefab 引用不全：请检查 MapPreviewBody 的 @property（${MapPreviewBody.contractNames}）`);
+    }
+    view.setHint(getText(this.previewMapId ? "map_preview_readonly_hint" : "map_preview_hint"));
+    // 视图变了（缩放/平移/首次装图）：标记按新缩放重建、动态点位下一帧立即重绘
+    view.onViewChanged = () => this.onViewChanged();
+    return {
+      view,
+      viewport: view.viewport!,
+      preview: view.preview!,
+      route: view.routeLayer!,
+      dots: view.dotsLayer!,
+      markers: view.markerLayer!,
+    };
   }
 
   /** 每帧驱动（由 SmallMap.update 带动，内部按刷新间隔节流）：重绘预览图上的角色黑点与全图怪物红点 */
@@ -419,6 +382,22 @@ export default class MapPreviewDialog {
    *
    * 传送点的白点坐标同时存进 `teleportMarks`（点击命中查这份，#1541）—— 与画出来的是同一份坐标。
    */
+  /**
+   * 实例化一枚烘好的标记文字（#2213）：只写 string、摆位与逆缩放；
+   * 字号 / 颜色 / 描边 / 行高全在对应 prefab，运行时不再 createText 现拼。
+   */
+  private addMarkerLabel(prefab: Prefab, text: string, x: number, y: number, zoom: number, key: string): Node {
+    const node = instantiate(prefab);
+    node.name = key;
+    const label = node.getComponent(Label);
+    if (!label) throw new Error(`[map-preview] 标记文字 prefab 没有 Label 组件：${prefab.name}`);
+    label.string = text;
+    node.setPosition(x, y, 0);
+    // 父层被放大 zoom 倍，标签缩回 1/zoom → 屏幕上字号恒定（几何是数据驱动，不是静态样式）
+    node.setScale(1 / zoom, 1 / zoom, 1);
+    return node;
+  }
+
   private buildMarkers(markerLayer: Node) {
     const projection = this.createPreviewProjection(markerLayer);
     if (!projection) return;
@@ -470,7 +449,9 @@ export default class MapPreviewDialog {
      * 定位（#1506）：一个点一个名字、居中贴白点正上方，**不做避让** —— 挤不挤交给缩放解决。
      * 几何口径与单测共用一份纯函数，见 ui/utils/layout/npcLabelLayout.ts
      */
-    const drawNames = (items: MarkerItem[], color: Color, fontSize: number) => {
+    const view = this.body;
+    if (!view) throw new Error("[map-preview] MapPreviewBody 未挂载，标记无法重建（#2213）");
+    const drawNames = (items: MarkerItem[], prefab: Prefab, fontSize: number) => {
       const placements: NpcLabelPlacement[] = layoutNpcLabels(
         items.map((item) => ({ x: item.x, y: item.y, label: item.label })),
         marker.npcLabelFormat,
@@ -485,22 +466,15 @@ export default class MapPreviewDialog {
         },
       );
       placements.forEach((placement, index) => {
-        const labelNode = GameUiHelper.createText(items[index].key, placement.text, fontSize, new Vec2(placement.x, placement.y), new Size(placement.width, placement.height), color);
-        // 逆缩放：父层被放大 zoom 倍，标签自己缩回 1/zoom → 屏幕上字号恒定
-        labelNode.setScale(1 / zoom, 1 / zoom, 1);
-        // 深色描边：彩字在任何底图（亮石板/暗地）上都读得清
-        const labelComp = labelNode.getComponent(Label)!;
-        labelComp.enableOutline = true;
-        labelComp.outlineWidth = marker.npcLabelOutline.width;
-        labelComp.outlineColor = marker.npcLabelOutline.color;
-        markerLayer.addChild(labelNode);
+        markerLayer.addChild(this.addMarkerLabel(prefab, placement.text, placement.x, placement.y, zoom, items[index].key));
       });
     };
     // 一次画完所有点：`drawSmallMapDots` 内部会 clear，分两次调会把 NPC 白点擦掉
-    const markerGraphics = markerLayer.getComponent(Graphics) ?? markerLayer.addComponent(Graphics);
+    const markerGraphics = markerLayer.getComponent(Graphics);
+    if (!markerGraphics) throw new Error("[map-preview] small_map_markers 缺少 Graphics（应由 prefab 烘入，#2213）");
     GameUiHelper.drawSmallMapDots(markerGraphics, dots);
-    drawNames(npcMarkers, marker.npcLabelColor, marker.npcLabelFontSize);
-    drawNames(teleportMarkers, marker.teleportLabelColor, marker.teleportLabelFontSize);
+    drawNames(npcMarkers, view.npcLabelPrefab!, marker.npcLabelFontSize);
+    drawNames(teleportMarkers, view.teleportLabelPrefab!, marker.teleportLabelFontSize);
     /**
      * 刷怪区（#1778）：四个 L 形角标 + 中心两行字（区域名 / 怪物等级）
      *
@@ -528,20 +502,10 @@ export default class MapPreviewDialog {
         getText(MARKER_STYLE.monsterLevelKey),
       );
       if (lines.length === 0) return;
-      // 两行共用一个文本框：`createText` 会把 Label 行高设成文本框高度，所以高度按行数算、行高事后回填
-      const lineHeight = marker.monsterLabelLineHeight;
-      const areaLabel = GameUiHelper.createText(
-        `monster_area_name_${area.monsterKey}_${index}`,
-        lines.join("\n"),
-        marker.monsterLabelFontSize,
-        local,
-        new Size(marker.labelSize.width, lineHeight * lines.length),
-        marker.monsterLabelColor,
+      // 两行共用一个 prefab：行高 / 颜色 / 字号已烘进 MapSpawnAreaLabel.prefab，这里只写文案与摆位
+      markerLayer.addChild(
+        this.addMarkerLabel(view.spawnAreaLabelPrefab!, lines.join("\n"), local.x, local.y, zoom, `monster_area_name_${area.monsterKey}_${index}`),
       );
-      const label = areaLabel.getComponent(Label);
-      if (label) label.lineHeight = lineHeight;
-      areaLabel.setScale(1 / zoom, 1 / zoom, 1);
-      markerLayer.addChild(areaLabel);
     });
     GameUiHelper.drawSpawnAreaCorners(markerGraphics, cornerSegments, marker.spawnCornerColor, marker.spawnCornerWidth / zoom);
   }
@@ -561,12 +525,7 @@ export default class MapPreviewDialog {
       .then((spriteFrame) => {
         // 弹窗可能已被关闭甚至重开过：预览图已不是当初发起加载的那个节点就不再贴图（严格模式判据：当帧销毁也拦得住）
         if (this.preview !== mount.preview || !isValid(mount.preview, true)) return;
-        if (mount.view && isValid(mount.view.node, true)) {
-          mount.view.applyFrame(spriteFrame);
-          return;
-        }
-        const sprite = mount.preview.getComponent(Sprite);
-        if (sprite) sprite.spriteFrame = spriteFrame;
+        mount.view.applyFrame(spriteFrame);
       })
       .catch(() => GameUiHelper.createErrorTip("map_preview_load_error_tip"));
   }
