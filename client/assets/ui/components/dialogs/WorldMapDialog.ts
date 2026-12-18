@@ -54,7 +54,7 @@ export default class WorldMapDialog extends BaseDialog {
         name: WORLD_MAP_DIALOG.name,
         title: WORLD_MAP_DIALOG.title,
         // 宿主容器尺寸（dialog-kit 旧路径接口要求，非视觉像素）；标题外观已在 prefab 内烘死
-        size: new Size(WORLD_MAP_DIALOG.width, WORLD_MAP_DIALOG.height),
+        size: Size.ZERO.clone().set(WORLD_MAP_DIALOG.width, WORLD_MAP_DIALOG.height),
       },
       (dialog) => this.mount(dialog),
     );

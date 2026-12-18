@@ -41,7 +41,7 @@ import { bindNestedShell } from "./dialog-kit";
 export default class MapTeleportDialog {
   /** 打开弹窗 */
   open() {
-    const dialog = GameUiHelper.createDialog("map_teleport_dialog", getText("map_teleport_title"), new Vec2(), DIALOG_FRAME_SIZE);
+    const dialog = GameUiHelper.createDialog("map_teleport_dialog", getText("map_teleport_title"), Vec2.ZERO.clone(), DIALOG_FRAME_SIZE);
     // 配置还没到（快照失败 / 刚启动）：不渲染空弹窗，给一句能看懂的提示
     if (maps.size === 0) {
       // 已经建出来的弹窗不能留成孤儿（没进 UI 层，既不显示也不会被场景销毁）

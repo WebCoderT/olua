@@ -255,8 +255,8 @@ export default class SmallMap extends Component {
       return;
     }
     const scale = getSmallMapScale(this.contentArea.width);
-    const points: Vec2[] = [new Vec2()];
-    route.forEach((point) => points.push(new Vec2((point.x - rolePosition.x) * scale, (point.y - rolePosition.y) * scale)));
+    const points: Vec2[] = [Vec2.ZERO.clone()];
+    route.forEach((point) => points.push(Vec2.ZERO.clone().set((point.x - rolePosition.x) * scale, (point.y - rolePosition.y) * scale)));
     GameUiHelper.drawRouteLine(graphics, points, {
       color: smallMapConfig.routeColor,
       dotRadius: smallMapConfig.routeDotRadius,

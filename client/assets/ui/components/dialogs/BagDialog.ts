@@ -28,7 +28,7 @@ import { GUIDE_EVENT } from "../../../types/guide";
 const BAG_FRAME = {
   name: "bag_dialog",
   title: getText("bag_dialog_title"),
-  size: new Size(600, 460),
+  size: Size.ZERO.clone().set(600, 460),
 };
 
 /**

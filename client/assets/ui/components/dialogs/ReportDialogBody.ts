@@ -35,7 +35,7 @@ export const reportDialogPrefab = {
 
 /** 补充说明输入框（#1863 内联，原 reportDialogLayout.reason：单行，200 字上限在服务端 DTO 里） */
 const REASON_NAME = "report_reason";
-const REASON_SIZE = new Vec2(400, 30);
+const REASON_SIZE = Vec2.ZERO.clone().set(400, 30);
 
 /** 举报弹窗要回调给门面的两件事（门面负责发请求与销毁自己） */
 export interface ReportHooks {
@@ -166,7 +166,7 @@ export default class ReportDialogBody extends Component {
     if (this.title) this.title.string = reportTexts.title.split("{name}").join(targetName);
     if (this.hint) this.hint.string = reportTexts.hint;
     if (this.reasonSlot) {
-      const reason = UiHelper.createInputBox(REASON_NAME, reportTexts.reasonPlaceholder, new Vec2(), REASON_SIZE);
+      const reason = UiHelper.createInputBox(REASON_NAME, reportTexts.reasonPlaceholder, Vec2.ZERO.clone(), REASON_SIZE);
       this.reasonSlot.addChild(reason);
       this.reasonBox = reason.getComponent(EditBox);
     }

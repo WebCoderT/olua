@@ -16,8 +16,7 @@ import { FashionDataEntry, formatGameAmount } from "../../../configs/game-config
 const layout = {
   name: "fashion_dialog",
   title: "时装",
-  size: new Size(600, 460),
-  card: { columns: 4 },
+  size: Size.ZERO.clone().set(600, 460),
   /** 卡片上的状态文案（#596：未拥有的按获取渠道分流 —— 可购买的显示价格，其余置灰） */
   stateText: {
     equipped: "已穿戴 · 脱下",
@@ -31,8 +30,7 @@ const layout = {
   /** 顶部提示文案（{label} 替换为时装名） */
   currentText: { worn: "当前穿戴：{label}", none: "当前没有穿时装" },
   /** 历史配色快照登记：lockedTint 已烘进 FashionCard.prefab 的锁定态图标 / 名称，运行时不写色 */
-  lockedTint: T.text[4],
-};
+  lockedTint: T.text[4]};
 
 /**
  * 时装弹窗（#377 陈列与穿脱；#596 拥有清单与购买）

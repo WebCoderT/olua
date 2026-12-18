@@ -33,7 +33,7 @@ const DRAG_THRESHOLD = 6;
  */
 /** 弹窗节点名与尺寸（稿 19-map：600×360，地图画布 558×266 + 画布下方一行说明；头部 56） */
 const DIALOG_NAME = "map_preview_dialog";
-const DIALOG_SIZE = new Size(600, 360);
+const DIALOG_SIZE = Size.ZERO.clone().set(600, 360);
 /** 路线指示线样式（白点状线，单位 = 预览区像素） */
 const ROUTE_STYLE = { color: T.text[1], dotRadius: 2.5, dotGap: 12, endDotRadius: 7 };
 /** 预览图上的标记样式（NPC 白点 / 传送点 / 刷怪区名称与角标） */
@@ -41,7 +41,7 @@ const MARKER_STYLE = {
   /** NPC 名称模板（{name} 换成 npcs 表的 label，#1489 用户拍板显示真名） */
   npcLabelFormat: "{name}",
   /** 名称文字框尺寸上限（宽按字数收窄 ——「BOSS地图1号」9 字 × 12 ≈ 108） */
-  labelSize: new Size(160, 18),
+  labelSize: Size.ZERO.clone().set(160, 18),
   /** NPC / 传送点白点半径（屏幕上恒定 —— 随 zoom 逆缩放） */
   npcDotRadius: 3,
   npcDotColor: Color.WHITE,
@@ -194,7 +194,7 @@ export default class MapPreviewDialog {
     // 标题取被预览的那张图（configs/game-config 的运行时表），没读到数据时退回兜底文案
     const titleMapId = this.previewMapId || currentMapId;
     const title = titleMapId ? mapLabelOf(titleMapId) : getText("map_preview_title");
-    const dialog = GameUiHelper.createDialog(DIALOG_NAME, title, new Vec2(), DIALOG_SIZE);
+    const dialog = GameUiHelper.createDialog(DIALOG_NAME, title, Vec2.ZERO.clone(), DIALOG_SIZE);
     this.dialog = dialog;
     // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：唯一来源是 prefab（#2213），缺件直接抛错
     const mount = this.mountBody(dialog);
@@ -348,7 +348,7 @@ export default class MapPreviewDialog {
       at: (worldX: number, worldY: number): Vec2 => {
         const ratioX = Math.min(1, Math.max(0, (worldX - bounds.x) / bounds.width));
         const ratioY = Math.min(1, Math.max(0, (worldY - bounds.y) / bounds.height));
-        return new Vec2((ratioX - 0.5) * size.width, (ratioY - 0.5) * size.height);
+        return Vec2.ZERO.clone().set((ratioX - 0.5) * size.width, (ratioY - 0.5) * size.height);
       },
       scaleX: bounds.width > 0 ? size.width / bounds.width : 0,
       scaleY: bounds.height > 0 ? size.height / bounds.height : 0,
@@ -668,9 +668,9 @@ export default class MapPreviewDialog {
     const camera = LayerManager.camera;
     const transform = viewport.getComponent(UITransform);
     if (!camera || !isValid(camera.node) || !transform) return null;
-    const worldPoint = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
-    const local = transform.convertToNodeSpaceAR(worldPoint, new Vec3());
-    return new Vec2(local.x, local.y);
+    const worldPoint = camera.screenToWorld(Vec3.ZERO.clone().set(screenPoint.x, screenPoint.y, 0), Vec3.ZERO.clone());
+    const local = transform.convertToNodeSpaceAR(worldPoint, Vec3.ZERO.clone());
+    return Vec2.ZERO.clone().set(local.x, local.y);
   }
 
   /**
@@ -685,9 +685,9 @@ export default class MapPreviewDialog {
     const camera = LayerManager.camera;
     const transform = this.preview ? this.preview.getComponent(UITransform) : null;
     if (!camera || !isValid(camera.node) || !transform) return null;
-    const worldPoint = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
-    const local = transform.convertToNodeSpaceAR(worldPoint, new Vec3());
-    return new Vec2(local.x, local.y);
+    const worldPoint = camera.screenToWorld(Vec3.ZERO.clone().set(screenPoint.x, screenPoint.y, 0), Vec3.ZERO.clone());
+    const local = transform.convertToNodeSpaceAR(worldPoint, Vec3.ZERO.clone());
+    return Vec2.ZERO.clone().set(local.x, local.y);
   }
 
   /**
@@ -711,7 +711,7 @@ export default class MapPreviewDialog {
     const ratioY = local.y / size.height + 0.5;
     if (ratioX < 0 || ratioX > 1 || ratioY < 0 || ratioY > 1) return null;
     const bounds = getMapWorldRect(map);
-    return new Vec2(bounds.x + ratioX * bounds.width, bounds.y + ratioY * bounds.height);
+    return Vec2.ZERO.clone().set(bounds.x + ratioX * bounds.width, bounds.y + ratioY * bounds.height);
   }
 
   /**
@@ -754,6 +754,6 @@ export default class MapPreviewDialog {
     }
     const snapped = AutoBattle.findWalkablePoint(worldPoint) ?? worldPoint;
     AutoBattle.cancel();
-    this.roleDisplay.setWorldPositionByTransfer(new Vec3(snapped.x, snapped.y, 0));
+    this.roleDisplay.setWorldPositionByTransfer(Vec3.ZERO.clone().set(snapped.x, snapped.y, 0));
   }
 }

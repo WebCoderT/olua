@@ -16,7 +16,7 @@ import Badge from "./Badge";
 const { ccclass, property } = _decorator;
 
 const BORDER_NAME_PREFIX = "equipment_border_";
-const BORDER_BOX = new Size(56, 56);
+const BORDER_BOX = Size.ZERO.clone().set(56, 56);
 const BORDER_FRAME_RATE = 10;
 
 /**

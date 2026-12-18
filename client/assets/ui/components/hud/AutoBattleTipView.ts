@@ -65,6 +65,6 @@ export default class AutoBattleTipView extends Component {
     plate.setBorder(accent);
     this.label!.color = accent;
     this.dot!.setColor(accent);
-    this.dotGlow!.setColor(new Color(accent.r, accent.g, accent.b, TIPS.autoTipDotGlowAlpha));
+    this.dotGlow!.setColor(Color.WHITE.clone().set(accent.r, accent.g, accent.b, TIPS.autoTipDotGlowAlpha));
   }
 }

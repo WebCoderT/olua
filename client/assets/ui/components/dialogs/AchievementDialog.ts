@@ -26,7 +26,7 @@ const CODE_BAG_FULL = 20012;
 const layout = {
   name: "achievement_dialog",
   title: "成就",
-  size: new Size(600, 460),
+  size: Size.ZERO.clone().set(600, 460),
 };
 
 /**

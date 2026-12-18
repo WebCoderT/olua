@@ -17,7 +17,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
 export default class MonsterHpBar extends Component {
   /** 填充色（prefab 烘成旧 T.ember[3] = #E0562F） */
   @property
-  public fillColor: Color = new Color(224, 86, 47, 255);
+  public fillColor: Color = Color.WHITE.clone().set(224, 86, 47, 255);
 
   /** 填充圆角 */
   @property

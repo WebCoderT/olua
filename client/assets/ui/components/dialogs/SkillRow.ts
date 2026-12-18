@@ -145,7 +145,7 @@ export default class SkillRow extends Component {
   /** 拖动中：幽灵跟随指针，高亮摆到指针命中的快捷栏格上（没命中就隐藏） */
   private updateDragVisual(point: Vec2) {
     if (this.dragGhost && isValid(this.dragGhost)) {
-      GameUiHelper.followScreenPoint(this.dragGhost, new Vec3(point.x, point.y, 0));
+      GameUiHelper.followScreenPoint(this.dragGhost, Vec3.ZERO.clone().set(point.x, point.y, 0));
     }
     if (!this.dragHighlight || !isValid(this.dragHighlight)) return;
     const slot = ShortcutKeyBar.hitSlot(point);

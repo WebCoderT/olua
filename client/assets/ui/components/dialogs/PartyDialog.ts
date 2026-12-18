@@ -31,7 +31,7 @@ const TABS: PartyTab[] = ["members", "invite"];
 const layout = {
   name: "party_dialog",
   title: "队 伍",
-  size: new Size(600, 460),
+  size: Size.ZERO.clone().set(600, 460),
 };
 
 /**

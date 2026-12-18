@@ -87,7 +87,7 @@ export default class AnnouncementMarquee extends Node {
     this.textNode.setPosition(plan.startX, 0, 0);
     this.active = true;
     tween(this.textNode)
-      .to(plan.durationSec, { position: new Vec3(plan.endX, 0, 0) })
+      .to(plan.durationSec, { position: Vec3.ZERO.clone().set(plan.endX, 0, 0) })
       .call(() => {
         // 滚一遍就停：整条隐藏，内存里的文字清掉（不写任何存储）
         if (!isValid(this)) return;

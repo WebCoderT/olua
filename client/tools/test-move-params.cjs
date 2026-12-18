@@ -197,7 +197,7 @@ function main() {
     );
     check(
       "Ctrl + 左键点地面直接 A* 寻路",
-      /isCtrlPressed\(\)[\s\S]*screenToWorld[\s\S]*AutoBattle\.requestMoveTo\(new Vec2/.test(click),
+      /isCtrlPressed\(\)[\s\S]*screenToWorld[\s\S]*AutoBattle\.requestMoveTo\(Vec2\.ZERO\.clone\(\)\.set\(/.test(click),
     );
     const pointer = compact(read("assets/ui/components/input/RolePointerInput.ts"));
     check("Ctrl + 左键不启动按住步进（避免同一次点击既走一步又寻路）", /BUTTON_LEFT && isCtrlPressed\(\)\) return;/.test(pointer));

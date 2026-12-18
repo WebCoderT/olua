@@ -74,7 +74,7 @@ export default class MapEntryRail extends Node {
     }
     // 场景里的 prefab 实例（gen-game-scene.cjs 烘进 Game.scene）：收养子件到本节点，壳体收养完即销毁
     const shellTransform = railNode.getComponent(UITransform);
-    this.addComponent(UITransform).setContentSize(shellTransform ? shellTransform.contentSize : new Size());
+    this.addComponent(UITransform).setContentSize(shellTransform ? shellTransform.contentSize : Size.ZERO.clone());
     const children = railNode.children.slice();
     for (const child of children) child.setParent(this);
     this.setPosition(railNode.position.x, railNode.position.y, 0);

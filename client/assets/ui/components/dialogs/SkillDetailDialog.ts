@@ -49,16 +49,13 @@ interface DetailView {
 const layout = {
   name: "skill_detail_dialog",
   title: "技能详情",
-  size: new Size(600, 520),
+  size: Size.ZERO.clone().set(600, 520),
   /** 头部三件：图标 + 技能名 + 熟练等级（稿 `.sd-head` 558×56 中心 y 176，分隔线 y 140） */
-  icon: { name: "skill_detail_icon", position: new Vec2(-251, 176), size: new Size(56, 56) },
-  titleLabel: { name: "skill_detail_title", position: new Vec2(-18, 186), size: new Size(380, 31), fontSize: T.fontSize.f16, color: T.text[1] },
-  level: { name: "skill_detail_level", position: new Vec2(-18, 160), size: new Size(380, 17), fontSize: T.fontSize.f12, color: T.gold[4] },
+  icon: { name: "skill_detail_icon", position: Vec2.ZERO.clone().set(-251, 176), size: Size.ZERO.clone().set(56, 56) },
   /** 详情滚动区（分隔线 140 → 脚部上沿 -206） */
-  list: { name: "skill_detail_scroll", position: new Vec2(0, -33), size: new Size(558, 346) },
+  list: { name: "skill_detail_scroll", position: Vec2.ZERO.clone().set(0, -33), size: Size.ZERO.clone().set(558, 346) },
   /** 底部：稿 `.panel-foot` 53 高（升级钮在左 76×36、剩余技能点在其右），脚中心 y −232 */
-  points: { name: "skill_detail_points", position: new Vec2(47, -232), size: new Size(240, 24), fontSize: T.fontSize.f12, color: T.text[3] },
-  upgrade: { name: "skill_detail_upgrade_button", position: new Vec2(-45, -232), size: new Size(76, 36), label: "升 级" },
+  points: { name: "skill_detail_points", position: Vec2.ZERO.clone().set(47, -232), size: Size.ZERO.clone().set(240, 24), fontSize: T.fontSize.f12, color: T.text[3] },
   // 动态档数 / 字段行的几何、字号、配色已全烘进 prefab 的 `sd_tpl` / `sd_f_*` 行（#2155）：
   // 编辑器里改模板即改运行时每一行，TS 只换文本、不摆位、不造节点。
 };

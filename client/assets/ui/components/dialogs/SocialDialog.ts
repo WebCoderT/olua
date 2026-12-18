@@ -57,7 +57,7 @@ export default class SocialDialog extends BaseDialog {
   private confirmHost = new ConfirmHost();
 
   /** openFrame 外壳三样（#1885 内联：name 是页签/节点的 namePrefix，尺寸=生成器 buildSocialDialog 的 W/H） */
-  private static readonly FRAME = { name: "social_dialog", title: "社 交", size: new Size(600, 460) };
+  private static readonly FRAME = { name: "social_dialog", title: "社 交", size: Size.ZERO.clone().set(600, 460) };
 
   /** 打开/关闭弹窗 */
   open() {

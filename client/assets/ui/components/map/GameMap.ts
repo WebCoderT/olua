@@ -109,7 +109,7 @@ export default class GameMap extends Node {
     const landing = StorageManager.consumeMapLanding();
     const restored = this.restoredPosition();
     this.goToRevivePoint(
-      landing ? new Vec3(landing.x, landing.y, 0) : (restored ?? objectSpawner.getRevivePoint()),
+      landing ? Vec3.ZERO.clone().set(landing.x, landing.y, 0) : (restored ?? objectSpawner.getRevivePoint()),
     );
   }
 
@@ -145,7 +145,7 @@ export default class GameMap extends Node {
     const last = StorageManager.findOnlineRole()?.lastPosition;
     if (!last || last.mapId !== this.onMapId) return null;
     if (!Number.isFinite(last.x) || !Number.isFinite(last.y)) return null;
-    return new Vec3(last.x, last.y, 0);
+    return Vec3.ZERO.clone().set(last.x, last.y, 0);
   }
 
   /**

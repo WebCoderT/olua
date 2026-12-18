@@ -81,7 +81,7 @@ export default class QuestTrackerView extends Component {
     // 缓存 prefab 里每行的底板常态色作为 hover 复位基准
     this.rowPlateBase = this.rows.map((_, i) => {
       const plate = this.rowSlot(i)?.plate;
-      return plate ? plate.fillColor.clone() : new Color();
+      return plate ? plate.fillColor.clone() : Color.WHITE.clone();
     });
   }
 
