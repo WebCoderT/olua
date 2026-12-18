@@ -91,6 +91,15 @@ export default class PartyBody extends Component {
    */
   @property({ type: Prefab })
   public rowPrefab: Prefab | null = null;
+  /**
+   * 空列表的一句灰字（#2213）：三个页签共用同一枚，挂在列表视口下、与 content 同级，
+   * 所以 `clearChildren(content)` 不会把它清掉。样式 / 几何烘在 prefab，运行时只写文案、切 active。
+   */
+  @property({ type: Node })
+  public emptyNode: Node | null = null;
+  public get emptyLabel(): Label | null {
+    return this.emptyNode?.getComponent(Label) ?? null;
+  }
   /** 底部「邀 请」（恒在：没队伍时也要能把人拉起来） */
   @property({ type: Node })
   public footInviteNode: Node | null = null;
@@ -118,7 +127,14 @@ export default class PartyBody extends Component {
     if (this.scroll) blockClickThrough(this.scroll);
   }
 
-  /** @property 引用是否齐全（缺一个就退回旧路径：半套 prefab 比没有更难查） */
+  /** 空态：只写 string、切 active（几何 / 字号 / 颜色全在 prefab） */
+  public setEmpty(text: string, visible: boolean): void {
+    if (!this.emptyNode || !this.emptyLabel) return;
+    this.emptyNode.active = visible;
+    if (visible) this.emptyLabel.string = text;
+  }
+
+  /** @property 引用是否齐全（缺一个就 fail-fast：半套 prefab 比没有更难查） */
   public isComplete(): boolean {
     return !!(
       this.tabBar &&
@@ -126,6 +142,8 @@ export default class PartyBody extends Component {
       this.scroll &&
       this.content &&
       this.rowPrefab &&
+      this.emptyNode &&
+      this.emptyLabel &&
       this.footInvite &&
       this.footLeave &&
       this.footDisband

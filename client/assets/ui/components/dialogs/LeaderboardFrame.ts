@@ -52,6 +52,17 @@ export default class LeaderboardFrame extends Component {
   /** 滚动列表的内容容器（Layout 顶对齐，LeaderboardDialog 往里铺行；缺件即拒开） */
   @property({ type: Node })
   public listContent: Node | null = null;
+  /**
+   * 空榜 / 加载中 / 失败共用的空态文字（#2213）
+   *
+   * 它是 `list_slot` 的直接子节点、与 `listContent` 同级 —— `clearChildren(listContent)`
+   * 只清数据行，不会把这枚静态件删掉。样式与几何烘在 prefab，这里只写文案、切 active。
+   */
+  @property({ type: Node })
+  public emptyNode: Node | null = null;
+  public get emptyLabel(): Label | null {
+    return this.emptyNode?.getComponent(Label) ?? null;
+  }
 
   protected onLoad() {
     // 滚动视口在运行时拦鼠标穿透（Mask 只裁剪不拦事件；prefab 里放不了代码，
@@ -64,8 +75,15 @@ export default class LeaderboardFrame extends Component {
     if (this.summaryLabel) this.summaryLabel.string = text;
   }
 
+  /** 空态：只写 string、切 active（几何 / 字号 / 颜色全在 prefab） */
+  public setEmpty(text: string, visible: boolean): void {
+    if (!this.emptyNode || !this.emptyLabel) return;
+    this.emptyNode.active = visible;
+    if (visible) this.emptyLabel.string = text;
+  }
+
   /** @property 引用是否齐全（缺一件 LeaderboardDialog 就拒开并抛错暴露 prefab 配置错误） */
   public isComplete(): boolean {
-    return !!(this.summaryLabelNode && this.selfRow && this.tabsAnchor && this.listSlot && this.listContent);
+    return !!(this.summaryLabelNode && this.selfRow && this.tabsAnchor && this.listSlot && this.listContent && this.emptyNode && this.emptyLabel);
   }
 }
