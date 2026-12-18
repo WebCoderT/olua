@@ -2765,6 +2765,10 @@
       "__uuid__": "b0b45ec1-b01d-4593-a28e-d51131c42d9d",
       "__expectedType__": "cc.Prefab"
     },
+    "netDiagnosticsPrefab": {
+      "__uuid__": "d3f8c210-4a6b-4c8e-9f21-7b0e5a4d6c31",
+      "__expectedType__": "cc.Prefab"
+    },
     "questNpcMarkPrefab": {
       "__uuid__": "7da748d8-a6ca-4d2c-9b99-95998c3b2dec",
       "__expectedType__": "cc.Prefab"

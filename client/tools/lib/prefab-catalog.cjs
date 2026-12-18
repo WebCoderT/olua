@@ -189,6 +189,8 @@ const FEATURES = {
   /** #2271：怪物头顶血条 / 血量文字 / 名字两态全烘进 prefab，运行时只填快照数据 */
   MonsterHead: "hud",
   MonsterSelectIndicator: "hud",
+  /** #2284：网络诊断文本（坐标/字号/行高/字色烘死，运行时只写动态诊断字符串） */
+  NetDiagnostics: "hud",
   /** #2230：NPC 头顶金 `!` / 玉 `?` 两态烘死的标记，地图层实例化后只摆位与切 active */
   QuestNpcMark: "hud",
   QuestTracker: "hud",

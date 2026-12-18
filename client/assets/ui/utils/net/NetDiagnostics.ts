@@ -1,7 +1,6 @@
-import { Color, Label, Node, UITransform, Vec2 } from "cc";
+import { instantiate, Node, Prefab } from "cc";
 import { networkConfig } from "../../../configs/network";
-import UiHelper from "../../helpers/UiHelper";
-import { designResolution } from "../layout/ScreenLayout";
+import NetDiagnosticsView from "../../components/hud/NetDiagnosticsView";
 
 /**
  * 网络诊断层（#767：同步延迟测量基线 —— 先有数字，再决定砍哪一段）
@@ -23,6 +22,12 @@ import { designResolution } from "../layout/ScreenLayout";
  * - 开着也**不改任何同步行为**：只读「帧到没到、追没追上」，不碰上报节拍与插值系数；
  * - 诊断文本是排查工具，**不进正式 HUD** —— 发布前必须确认开关是 false
  *   （client 单测有断言守着默认值）。
+ *
+ * ## 样式唯一真相（#2284）
+ *
+ * 文本节点的坐标 / 字号 / 行高 / 字色 / 文本框烘在 `ui/prefabs/hud/NetDiagnostics.prefab`，
+ * 由 Game 场景在 start 注入；本类只实例化 + 缺件 fail-fast，运行时只写**动态**诊断字符串
+ * （`summary()` 随帧变），不再 `new Node` / `addComponent` / 写静态几何与颜色（#2213 硬规则）。
  */
 export default class NetDiagnostics {
   /** 总开关（configs/network.diagnostics.enabled；只读一次，运行期不改） */
@@ -37,11 +42,22 @@ export default class NetDiagnostics {
   /** 互见插值的最大落后距离（px；OtherPlayerManager.tick 每帧报一次全场最大值） */
   private static interpolationPx = 0;
 
-  /** 诊断文本节点（mount 建一次；enabled=false 时恒 null，不占任何内存） */
+  /** 诊断文本 prefab（Game 场景注入；缺注入 mount 时 fail-fast） */
+  private static prefab: Prefab | null = null;
+  /** 诊断文本节点实例（mount 建一次；enabled=false 时恒 null，不占任何内存） */
   private static hudNode: Node | null = null;
-  private static hudLabel: Label | null = null;
+  /** 诊断文本视图（从实例现取，缺件 fail-fast） */
+  private static hudView: NetDiagnosticsView | null = null;
   /** 文本刷新节流（每 0.5s 重写一次，不必每帧） */
   private static hudTimer = 0;
+
+  /** 由 Game 场景在 start 注入（缺注入 / 缺件 fail-fast，不留手拼兜底） */
+  static setPrefab(prefab: Prefab | null): void {
+    this.prefab = prefab;
+    // 换注入源时旧实例作废：下一次 mount 用新来源重建（节点随场景走，不必在这里 destroy）
+    this.hudNode = null;
+    this.hudView = null;
+  }
 
   /** 记一次 RTT 采样（RealtimeClient 在收到 pong 时调；关着时是空操作） */
   static noteRtt(ms: number): void {
@@ -77,45 +93,38 @@ export default class NetDiagnostics {
   /**
    * 挂诊断文本（Game.start 调一次；关着时**什么都不建** —— 这就是「默认零开销」的守门）
    *
-   * 位置：屏幕左上角，只读小字，不挡操作（不拦点击 —— 诊断不该改变交互）。
+   * 坐标 / 字号 / 行高 / 字色全在 prefab，这里只 instantiate + 缺件 fail-fast，
+   * 再写一次动态文本；不拦点击（诊断不该改变交互）。
    */
   static mount(parent: Node): void {
     if (!this.enabled || this.hudNode) return;
-    const node = new Node("net_diagnostics");
-    const screen = designResolution;
-    const at = this.hudPosition(screen.width, screen.height);
-    node.setPosition(at.x, at.y, 0);
-    node.addComponent(UITransform);
-    const label = node.addComponent(Label);
-    const font = UiHelper.getGlobalFont();
-    if (font) label.font = font;
-    label.fontSize = 18;
-    label.lineHeight = 22;
-    label.color = new Color(120, 200, 255, 230);
-    label.string = this.summary();
+    const prefab = this.prefab;
+    if (!prefab) throw new Error("[net-diagnostics] NetDiagnostics.prefab 未注入（Game.scene 未绑定），缺件 fail-fast");
+    const node = instantiate(prefab) as Node;
+    const view = node.getComponent(NetDiagnosticsView);
+    if (!view || !view.isComplete()) {
+      node.destroy();
+      throw new Error("[net-diagnostics] NetDiagnosticsView 或 labelNode 引用不全，缺件 fail-fast");
+    }
     parent.addChild(node);
+    view.setText(this.summary());
     this.hudNode = node;
-    this.hudLabel = label;
+    this.hudView = view;
   }
 
   /** 每帧驱动（Game.update 调；内部按 0.5s 节流重写文本；关着时第一行就返回） */
   static tick(deltaTime: number): void {
-    if (!this.enabled || !this.hudLabel) return;
+    if (!this.enabled || !this.hudView) return;
     this.hudTimer += deltaTime;
     if (this.hudTimer < 0.5) return;
     this.hudTimer = 0;
-    this.hudLabel.string = this.summary();
+    this.hudView.setText(this.summary());
   }
 
   /** 场景销毁时摘掉节点引用（Game.onDestroy 调；节点本身随场景走） */
   static unmount(): void {
     this.hudNode = null;
-    this.hudLabel = null;
+    this.hudView = null;
     this.hudTimer = 0;
-  }
-
-  /** 左上角坐标（UI 层以屏幕中心为原点） */
-  private static hudPosition(width: number, height: number): Vec2 {
-    return new Vec2(-width / 2 + 12, height / 2 - 16);
   }
 }
