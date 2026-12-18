@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, isValid, Label, Node, Prefab, ScrollView, UIOpacity, Vec2, instantiate } from "cc";
+import { _decorator, Color, Component, isValid, Label, Node, Prefab, ScrollView, UIOpacity, instantiate } from "cc";
 import GameUiHelper from "./helpers/GameUiHelper";
 import { occupations } from "../configs/role";
 import StorageManager from "./core/StorageManager";
@@ -21,6 +21,7 @@ import ConfirmDialog from "./components/dialogs/ConfirmDialog";
 import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
 import ToneButton from "./components/common/ToneButton";
 import RoleCard from "./components/common/RoleCard";
+import RolePreviewView from "./components/role/RolePreviewView";
 import CreateRoleDialog from "./components/dialogs/CreateRoleDialog";
 import RoleChip from "./components/dialogs/RoleChip";
 const { ccclass, property } = _decorator;
@@ -85,6 +86,13 @@ export class RoleSelector extends Component {
   /** 管理模式提示条 prefab（`ManageHint.prefab`）：琥珀胶囊几何 / 配色 / 文案全烘死，实例化即显示 */
   @property({ type: Prefab })
   manageHintPrefab: Prefab | null = null;
+
+  /**
+   * 角色立绘 prefab（`ui/prefabs/role/RolePreview.prefab`）：站立 / 展示 / 脚下特效三态烘死，
+   * 这里只实例化并调 RolePreviewView 的动画与选中态接口（#2276）。
+   */
+  @property({ type: Prefab })
+  rolePreviewPrefab: Prefab | null = null;
 
   //#region 场景静态件引用（场景形态见 gen-role-selector-prefabs.cjs；生成器按字段名接线）
 
@@ -298,6 +306,21 @@ export class RoleSelector extends Component {
     else this.clearSelectedRole();
   }
 
+  /** 实例化一份立绘（三态与几何都在 prefab；缺 prefab / 缺 View 子件直接 fail-fast） */
+  private instantiateRolePreview(name: string, occupation: string, sex: string, interactive: boolean, scale: number): Node {
+    const prefab = this.rolePreviewPrefab;
+    if (!prefab) throw new Error("[role-selector] RolePreview.prefab 未注入");
+    const node = instantiate(prefab);
+    const view = node.getComponent(RolePreviewView);
+    if (!view || !view.isComplete() || !view.hasSprites()) {
+      throw new Error("[role-selector] RolePreviewView @property 引用不全（站立 / 展示 / 特效 / Sprite）");
+    }
+    node.name = name;
+    view.apply(occupation, sex, interactive);
+    node.setScale(scale, scale, 1);
+    return node;
+  }
+
   /**
    * 实例化一张角色卡（`RoleCard.prefab`）并喂数据：立绘缩略（帧动画）+ 名字 + 职业/等级
    *
@@ -316,11 +339,10 @@ export class RoleSelector extends Component {
     card.setLevel(roleLevelText(role));
     card.setSelected(false);
     card.setDeleteVisible(false);
-    // 立绘缩略（帧动画；槽位在 prefab 里，偏移已由槽位节点承担，这里传零位）
+    // 立绘缩略（帧动画；槽位在 prefab 里，偏移已由槽位节点承担）
     let preview: Node | null = null;
     if (card.previewSlot) {
-      preview = GameUiHelper.createRolePreview(`${ROLE_PREVIEW_PREFIX}${role.id}`, 1, role.occupation, role.sex, new Vec2(), cardLayout.preview.size);
-      preview.setScale(cardLayout.preview.scale, cardLayout.preview.scale, 1);
+      preview = this.instantiateRolePreview(`${ROLE_PREVIEW_PREFIX}${role.id}`, role.occupation, role.sex, true, cardLayout.preview.scale);
       card.previewSlot.addChild(preview);
     }
     SoundManager.bindClick(node);
@@ -363,7 +385,9 @@ export class RoleSelector extends Component {
     const summary = this.roleSummaries.find((item) => item.id === roleId);
     const preview = this.rolePreview(roleId);
     if (!summary || !preview) return;
-    GameUiHelper.setRolePreviewSelected(preview, selected, summary.occupation, summary.sex);
+    const view = preview.getComponent(RolePreviewView);
+    if (!view || !view.isComplete()) throw new Error("[role-selector] 角色立绘缺 RolePreviewView 子件引用");
+    view.setSelected(selected, summary.occupation, summary.sex);
   }
 
   /** 按角色 id 取卡片里的立绘节点（选中态切换用） */
@@ -448,18 +472,10 @@ export class RoleSelector extends Component {
     }
     // 舞台大立绘是纯展示（选角在右侧卡片上点）：不绑点击命中，否则放大后的透明命中区
     // 会独占左栏按钮右半边的 TOUCH_START，进游戏按钮点不动也没有缩放反馈
-    const preview = GameUiHelper.createRolePreview(
-      `${STAGE_CHAR_PREFIX}${role.id}`,
-      1,
-      role.occupation,
-      role.sex,
-      new Vec2(),
-      layout.size,
-      false,
-    );
-    preview.setScale(layout.scale, layout.scale, 1);
+    const preview = this.instantiateRolePreview(`${STAGE_CHAR_PREFIX}${role.id}`, role.occupation, role.sex, false, layout.scale);
     container.addChild(preview);
-    GameUiHelper.setRolePreviewSelected(preview, true, role.occupation, role.sex);
+    const view = preview.getComponent(RolePreviewView)!;
+    view.setSelected(true, role.occupation, role.sex);
     if (this.stagePlateNode) this.stagePlateNode.active = true;
     if (this.stagePlateName) this.stagePlateName.string = role.name;
     if (this.stagePlateLevel) this.stagePlateLevel.string = roleLevelText(role);

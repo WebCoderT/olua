@@ -140,8 +140,10 @@ export default class RoleInfoBody extends Component {
 
   /** 槽位节点（按装备槽类型索引） */
   private slots = new Map<EQUIPMENT_TYPE, Node>();
-  /** 「更好装备」提示角标（按槽位类型索引；updateSlot 清格子后重挂） */
+  /** 「更好装备」提示角标（按槽位类型索引；prefab 常驻，updateSlot 清格子后复用） */
   private hints = new Map<EQUIPMENT_TYPE, Node>();
+  /** 已绑过一键换装事件的角标（避免装备变化后重复 bindPointerAction） */
+  private boundHints = new Set<Node>();
   /**
    * 每个槽位上次渲染的装备指纹（id|icon）。缓存复用弹窗时装备没变就整槽跳过，
    * 不再 clearChildren + createGood 重建图标 / 边框 / hover（那是开弹窗卡顿的来源）。
@@ -217,6 +219,7 @@ export default class RoleInfoBody extends Component {
   private bindSlots(role: Role, handlers: RoleInfoSlotHandlers): void {
     this.slots.clear();
     this.hints.clear();
+    this.boundHints.clear();
     this.slotRendered.clear();
     this.equipBetterOf = handlers.equipBetter;
     for (const group of [this.leftSlots, this.rightSlots, this.bottomSlots]) {
@@ -257,7 +260,10 @@ export default class RoleInfoBody extends Component {
     const fingerprint = equipment ? `${equipment.id}|${equipment.icon ?? ""}|${metaKey}` : metaKey;
     if (this.slotRendered.get(type) === fingerprint) return;
     this.slotRendered.set(type, fingerprint);
-    const hint = this.hints.get(type) ?? null;
+    // 「更好装备」角标已烘进 RoleInfoDialog.prefab 的每枚槽位，运行时只复用，不再 createNode + Graphics 现画
+    let hint = this.hints.get(type) ?? slot.getChildByName("equipment_upgrade_hint") ?? null;
+    if (!hint) throw new Error(`[role-info] ${type} 槽位缺 equipment_upgrade_hint（prefab 配置错误）`);
+    this.hints.set(type, hint);
     for (const child of Array.from(slot.children)) {
       if (child !== hint) child.removeFromParent();
     }
@@ -274,17 +280,15 @@ export default class RoleInfoBody extends Component {
       GameUiHelper.createGood(slot, equipment, undefined, { meta });
       CursorManager.registerHover(slot, cursorConfig.priority.ui, () => getGoodCursorStyle(equipment.type));
     }
-    if (!hint) {
-      const created = GameUiHelper.createEquipmentUpgradeHint();
+    if (!this.boundHints.has(hint)) {
+      this.boundHints.add(hint);
       bindPointerAction(
-        created,
+        hint,
         (button) => {
           if (button === "left") this.equipBetterOf?.(type);
         },
         this,
       );
-      slot.addChild(created);
-      this.hints.set(type, created);
     }
     // 槽位底图以服务端下发为准（prefab 里的图只是编辑器预览；运营换图后重开即生效）
     const config = equipmentSlots.get(type);

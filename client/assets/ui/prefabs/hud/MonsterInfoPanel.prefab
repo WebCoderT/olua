@@ -865,6 +865,9 @@
       },
       {
         "__id__": 66
+      },
+      {
+        "__id__": 145
       }
     ],
     "_prefab": {
@@ -872,7 +875,7 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -95,
+      "x": 0,
       "y": 0,
       "z": 0
     },
@@ -918,7 +921,7 @@
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
-      "x": 0,
+      "x": 0.5,
       "y": 0.5
     },
     "_id": ""
@@ -1127,7 +1130,7 @@
         "__id__": 79
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 85
@@ -1928,7 +1931,10 @@
       "b": 32,
       "a": 255
     },
-    "_id": ""
+    "_id": "",
+    "hpFillNode": {
+      "__id__": 63
+    }
   },
   {
     "__type__": "cc.CompPrefabInfo",
@@ -2115,5 +2121,34 @@
       "_name"
     ],
     "value": "MonsterAvatarFramePlate"
+  },
+  {
+    "__type__": "7a31cbSnoRLUKP3LG2B4LSp",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 63
+    },
+    "_enabled": true,
+    "_id": "",
+    "fillColor": {
+      "__type__": "cc.Color",
+      "r": 198,
+      "g": 58,
+      "b": 32,
+      "a": 255
+    },
+    "radius": 6,
+    "insetX": 0,
+    "insetY": 0,
+    "ratio": 1,
+    "__prefab": {
+      "__id__": 146
+    }
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "/9hUt1fVSsrdxgLr3hg+Jb"
   }
 ]
