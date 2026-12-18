@@ -41,13 +41,14 @@ const CATEGORY_PATTERNS = [
   { category: "字体/文本样式", pattern: /\b(?:fontSize|lineHeight|horizontalAlign|verticalAlign|enableWrapText|overflow)\b/g },
   {
     category: "绘制",
-    // fill/clear 只计入明确的 Graphics 载体，避免 Set.clear()/数组 fill() 误报（口径澄清，不是豁免）。
-    pattern: /\b(?:fillColor|strokeColor|lineWidth)\b|\.(?:roundRect|rect|circle|arc)\s*\(|\b(?:graphics|ctx)\s*\.\s*(?:fill|clear)\s*\(/g,
+    // 只统计静态绘制 API；数据驱动的 Graphics 载体 clear/fill 由 prefab 组件自身承担，见技能第零节。
+    pattern: /\b(?:fillColor|strokeColor|lineWidth)\b|\.(?:roundRect|rect|circle|arc)\s*\(/g,
   },
-  // instantiate(prefab) 不是样式写入（技能第零节明确允许），不计入样式 API；只计 new Node / addComponent。
-  { category: "节点/组件", pattern: /\b(?:new\s+Node|addComponent)\s*\(/g },
+  // instantiate(prefab) 不是样式写入；addComponent 只统计引擎 UI 组件，逻辑组件（Collider / SmallMap 等）不算样式写入。
+  { category: "节点/组件", pattern: /\bnew\s+Node\s*\(|\baddComponent\s*\(\s*(?:UITransform|Graphics|Sprite|Label|Button|Layout|Mask|UIOpacity|Widget)\b/g },
   { category: "变换", pattern: /\b(?:setContentSize|setPosition|setScale|setAnchorPoint|setSiblingIndex)\s*\(/g },
-  { category: "图片", pattern: /\b(?:spriteFrame|sizeMode)\b/g },
+  // spriteFrame 是换帧数据（技能第零节允许），不计入样式 API；sizeMode 是静态图片适配，计入。
+  { category: "图片", pattern: /\bsizeMode\b/g },
   { category: "直接属性赋值", pattern: /\.(?:color|opacity|layer|width|height|anchor)\s*=/g },
   { category: "布局", pattern: /\b(?:cellSize|spacing|padding)\b/g },
 ];
