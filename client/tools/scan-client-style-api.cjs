@@ -75,6 +75,10 @@ function classify(relPath) {
   return "source";
 }
 
+function stripComments(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+}
+
 function countHits(text) {
   const byCategory = {};
   let hits = 0;
@@ -105,7 +109,7 @@ function scan(scope) {
     const rel = path.relative(CLIENT_ROOT, file).replace(/\\/g, "/");
     const bucket = classify(rel);
     if (bucket === "source" && scope && !rel.startsWith(`${scope}/`) && !rel.includes(`/${scope}/`)) continue;
-    const { hits, byCategory } = countHits(fs.readFileSync(file, "utf8"));
+    const { hits, byCategory } = countHits(stripComments(fs.readFileSync(file, "utf8")));
     const group = result[bucket];
     group.files += 1;
     group.hits += hits;
