@@ -1,7 +1,7 @@
 /**
  * 背包物品右键菜单的**唯一内容来源**（#2058 建，#2061 改为只渲染可用项）
  *
- * 一张表看全「每种物品右键菜单里有什么」——菜单 prefab 只烘 9 行的骨架，
+ * 一张表看全「每种物品右键菜单里有什么」——菜单 prefab 烘 10 行的骨架，
  * 本表决定**哪几行出现**（可用才渲染，不适用与未上线一律不出现），
  * 控制器只把结果交给 Body 写文案。
  *
@@ -73,8 +73,8 @@ export interface ContextMenuItem {
  * 菜单摆位几何（#2061）：只用于「相对格子摆放 + 夹屏 + 按行数算高度」。
  * 样式不在这里（全在 prefab）；放配置表是为了让可调数值单一来源（audit-config-leak）。
  *
- * 高度必须与 `gen-context-menu-prefab.cjs` 的摆法一致 —— 两边都调 `contextMenuHeight()`，
- * 改行高 / 内边距只改这里。
+ * 高度必须与 `gen-context-menu-static-layout.cjs` 烘的 Layout / 运行时夹屏一致 ——
+ * 两边都读这里同一组常量，改行高 / 内边距只改这里。
  */
 export const CONTEXT_MENU_GEOMETRY = {
   /** 菜单宽（设计稿 .ctx-menu 176） */
