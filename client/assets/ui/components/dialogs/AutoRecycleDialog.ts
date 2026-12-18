@@ -1,4 +1,4 @@
-import {instantiate, Label, Node, Size} from "cc";
+import {instantiate, Label, Node, Prefab, Size} from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import ToneButton from "../common/ToneButton";
@@ -13,24 +13,20 @@ import {
 } from "../../../configs/equipments";
 import type { EQUIPMENT_TYPE } from "../../../types/good";
 import { getText } from "../../../configs/texts";
-import { T } from "../../../configs/tokens";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 import { hideStaticPreview } from "../../utils/node/NodeTree";
 
 /**
  * 弹窗骨架与运行时几何（原 configs/layout/dialogs/economy.ts 的 autoRecycleDialogLayout，#1871 内联）
  *
- * 静态件（说明行 / 清单滚动区 / 一键回收键 / 底部两枚开关）全部烘进 `AutoRecycleDialog.prefab`，
- * 这里只剩两类运行时值：
- * - openFrame 外壳三样 + 两步确认超时（行为数值）；
- * - 清单几何：部位勾选行由 `CheckRow` 运行时生成（一行三列），宽 / 行高照旧。
+ * 静态件（说明行 / 清单滚动区 / 底部两枚开关 / 勾选行骨架）全部烘进 prefab：
+ * `AutoRecycleDialog.prefab` 的内容容器是三列 GRID Layout，`CheckRow.prefab` 烘死整行样式；
+ * 这里只剩 openFrame 外壳三样 + 两步确认超时（行为数值）与清单数据。
  */
 const AUTO_RECYCLE_FRAME = {
   name: "auto_recycle_dialog",
   title: getText("auto_recycle_title"),
   size: new Size(520, 460),
-  /** 部位勾选清单（内容宽 = width − padding×2；一行三列，勾选即回收该部位全部等级；滚动区四边留 padding 防首行贴裁剪线） */
-  list: { width: 478, padding: 3, columns: 3, columnGap: 6, rowHeight: 26, fontSize: T.fontSize.f12, color: T.text[1] },
   /** 「一键回收」两步确认超时（毫秒） */
   confirmTimeout: 3000,
 };
@@ -100,7 +96,8 @@ export default class AutoRecycleDialog extends BaseDialog {
     if (!content) return;
     hideStaticPreview(content);
     this.listContent = content;
-    this.buildList(content, role.id, selection);
+    if (!this.view.checkRowPrefab) throw new Error("[auto-recycle] CheckRow.prefab 未注入（AutoRecycleBody.checkRowPrefab）");
+    this.buildList(content, role.id, selection, this.view.checkRowPrefab);
   }
 
   /**
@@ -131,27 +128,19 @@ export default class AutoRecycleDialog extends BaseDialog {
    * 部位按管理端槽位排序，没有装备数据的部位不出现。某部位初始勾选 = 它在偏好部位列表里；
    * 勾选态切换时只改部位列表，没有等级输入。
    */
-  private buildList(content: Node, roleId: string, selection: BagRecycleSelection) {
+  private buildList(content: Node, roleId: string, selection: BagRecycleSelection, prefab: Prefab) {
     const slots = Array.from(equipmentSlotOrder.keys())
       .sort((a, b) => (equipmentSlotOrder.get(a) ?? 0) - (equipmentSlotOrder.get(b) ?? 0))
       .filter((slot) => (equipmentBySlot.get(slot as EQUIPMENT_TYPE)?.size ?? 0) > 0);
-    // 一行三列（与自动使用弹窗同款）：部位一多，单列要滚很久；勾选行本身仍是整行可点的 CheckRow
+    // 内容容器已在 prefab 里排成三列 GRID；这里只实例化行 + 填数据（#2213）
     appendCheckGrid(content, {
       namePrefix: AutoRecycleDialog.ROW_PREFIX,
-      rowPrefix: "auto_recycle_part_grid",
+      prefab,
       items: slots.map((slot) => ({
         key: slot,
         text: equipmentSlots.get(slot as EQUIPMENT_TYPE)?.label ?? slot,
         checked: selection.slots.indexOf(slot) !== -1,
       })),
-      spec: {
-        width: AUTO_RECYCLE_FRAME.list.width - AUTO_RECYCLE_FRAME.list.padding * 2,
-        columns: AUTO_RECYCLE_FRAME.list.columns,
-        columnGap: AUTO_RECYCLE_FRAME.list.columnGap,
-        rowHeight: AUTO_RECYCLE_FRAME.list.rowHeight,
-        fontSize: AUTO_RECYCLE_FRAME.list.fontSize,
-        color: AUTO_RECYCLE_FRAME.list.color,
-      },
       onToggle: () => this.persist(roleId, this.currentSelection()),
     });
   }
@@ -165,19 +154,21 @@ export default class AutoRecycleDialog extends BaseDialog {
     const slots: string[] = [];
     this.collectRows().forEach((row) => {
       if (!row.isChecked()) return;
-      const slot = row.name.slice(AutoRecycleDialog.ROW_PREFIX.length);
+      const slot = row.node.name.slice(AutoRecycleDialog.ROW_PREFIX.length);
       if (!slot) return;
       slots.push(slot);
     });
     return { slots };
   }
 
-  /** 收集清单里所有部位勾选行（content 的直接子节点就是 CheckRow） */
+  /** 收集清单里所有部位勾选行（行 = CheckRow.prefab 实例，组件现取；静态样例 inactive 不参与） */
   private collectRows(): CheckRow[] {
     const rows: CheckRow[] = [];
     const collect = (node: Node) => {
       node.children.forEach((child) => {
-        if (child instanceof CheckRow) rows.push(child);
+        if (!child.active) return;
+        const row = child.getComponent(CheckRow);
+        if (row) rows.push(row);
         else collect(child);
       });
     };
