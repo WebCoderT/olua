@@ -1,4 +1,5 @@
 import { _decorator, Color, Component, Node, Sprite } from "cc";
+import { setTint } from "../../helpers/parts/view-bindings";
 
 const { ccclass, property } = _decorator;
 
@@ -6,8 +7,8 @@ const { ccclass, property } = _decorator;
  * 满色圆点的 View（#2283）
  *
  * 圆形的尺寸 / 底色已经烘成 prefab 里的 `cc.Sprite` 静态子件（形状 PNG + `_color`），
- * 不再运行时 `circle + fill`。`setColor()` 只服务**数据驱动的职业 / 状态点色**（#2283 白名单）：
- * 颜色由调用方按服务端数据给出，只改已有 Sprite 的 `_color`，不建节点、不重画几何。
+ * 圆形几何由 prefab 决定。`setColor()` 只服务数据驱动的职业 / 状态点色：
+ * 颜色由调用方按服务端数据给出，只给已有静态图片着数据色，不建节点、不重画几何。
  */
 @ccclass("FillCircle")
 export default class FillCircle extends Component {
@@ -22,11 +23,11 @@ export default class FillCircle extends Component {
     if (!this.isComplete()) throw new Error("[fill-circle] 缺烘焙静态圆点（bakedNodes）—— 请重跑 gen-common-control-baked.cjs（#2283 fail-fast）");
   }
 
-  /** 状态色白名单：按职业 / 状态给色，仅改已烘 Sprite 的着色 */
+  /** 按职业 / 状态数据给已烘静态图片着色 */
   public setColor(value: Color): void {
     if (!this.isComplete()) throw new Error("[fill-circle] 缺烘焙静态圆点，不能着色（#2283 fail-fast）");
     const sprite = this.bakedNodes[0].getComponent(Sprite);
     if (!sprite) throw new Error("[fill-circle] 烘焙节点缺 cc.Sprite（#2283 fail-fast）");
-    sprite.color = value;
+    setTint(sprite, value);
   }
 }

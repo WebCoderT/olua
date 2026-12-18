@@ -7,7 +7,7 @@ const { ccclass, property } = _decorator;
  *
  * 44×1 金线 / 分隔线这类**静态矩形**已经烘成 `cc.Sprite` 静态子件（形状 PNG + `_color`），
  * 见 `client/tools/gen-common-control-baked.cjs`。这里只做完整性 fail-fast：缺烘焙件直接抛错，
- * 不再运行时 `addComponent(Graphics)` / `rect + fill`。
+ * 几何与配色全部由 prefab 决定，组件只保留完整性 fail-fast。
  */
 @ccclass("FillRect")
 export default class FillRect extends Component {
