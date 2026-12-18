@@ -6,9 +6,8 @@ import OtherPlayerManager from "../../core/OtherPlayerManager";
 import CombatChannel, { PARTY_ACTION } from "../../utils/net/CombatChannel";
 import type { PartyAction, PartyInvite, PartyMemberEntry } from "../../utils/net/CombatChannel";
 import { relationLabels, partyTexts as texts } from "../../../configs/social";
-import { T } from "../../../configs/tokens";
 import { clearChildren, hideStaticPreview } from "../../utils/node/NodeTree";
-import BaseDialog, { ConfirmHost, createListEmpty } from "./dialog-kit";
+import BaseDialog, { ConfirmHost } from "./dialog-kit";
 import PartyBody from "./PartyBody";
 import PartyRow, { PartyCandidateAction, PartyRowData, PartyRowHandlers } from "./PartyRow";
 import TabItem from "./TabItem";
@@ -25,22 +24,14 @@ const TABS: PartyTab[] = ["members", "invite"];
  *
  * 静态件（页签 / 小结 / 视口 / 底部三键 / 三种数据行）全烘在 PartyDialog.prefab 与
  * PartyRow.prefab（由 gen-party-board-prefabs.cjs / gen-party-row-prefab.cjs 的镜像常量生成）。
- * 数据行的几何 / 配色 / 字号已随 #2218 迁入 PartyRow.prefab，这里只留外壳必需的 name/title/size
- * 与空态文案的样式（空态走 dialog-kit.createListEmpty，属 #2213 P1 子项，本刀不动）。
+ * 数据行的几何 / 配色 / 字号已随 #2218 迁入 PartyRow.prefab，空态灰字随本刀烘进
+ * PartyDialog.prefab，这里只留外壳必需的 name/title/size。
  * prefab 未注入即 fail-fast（#1857），无手拼兜底路径。文案住 configs/social.ts 的 partyTexts。
  */
 const layout = {
   name: "party_dialog",
   title: "队 伍",
   size: new Size(600, 460),
-};
-
-/** 空列表的一句灰字样式（dialog-kit.createListEmpty 入参；样式归它，本刀不碰） */
-const emptyStyle = {
-  color: T.text[3],
-  fontSize: T.fontSize.f11,
-  width: 552,
-  height: 32,
 };
 
 /**
@@ -200,6 +191,8 @@ export default class PartyDialog extends BaseDialog {
     }
     const content = view.content;
     clearChildren(content);
+    // 空态是 prefab 里的静态件（与 content 同级），这里只先隐藏，再按数据决定是否写文案并显示
+    view.setEmpty("", false);
     this.renderSummary();
     this.paintFooter();
     if (this.tab === "members") this.renderMembers(content, view.rowPrefab);
@@ -265,7 +258,7 @@ export default class PartyDialog extends BaseDialog {
       if (invites.length === 0) {
         // 没队伍时用 noPartyEmpty（中性占位）：memberEmpty 说的是「队伍里只有你一个人」，
         // 和顶部 solo 的「你还没有队伍」同屏就是两句互相打脸（#491）
-        content.addChild(this.createEmpty(layout.name, texts.noPartyEmpty));
+        this.view?.setEmpty(texts.noPartyEmpty, true);
       }
       return;
     }
@@ -296,14 +289,14 @@ export default class PartyDialog extends BaseDialog {
         ),
       );
     });
-    if (others === 0) content.addChild(this.createEmpty(layout.name, texts.memberEmpty));
+    if (others === 0) this.view?.setEmpty(texts.memberEmpty, true);
   }
 
   /** 邀请页：附近的人（同图才拉得到 —— 跨图邀请没有意义，服务端也只看得到在线的） */
   private renderCandidates(content: Node, prefab: Prefab) {
     const list = this.invitable();
     if (list.length === 0) {
-      content.addChild(this.createEmpty(layout.name, texts.inviteEmpty));
+      this.view?.setEmpty(texts.inviteEmpty, true);
       return;
     }
     list.forEach((player) => {
@@ -457,11 +450,6 @@ export default class PartyDialog extends BaseDialog {
     return OtherPlayerManager.nearby()
       .filter((player) => player.roleId && player.roleId !== myRoleId && !PartyStore.has(player.roleId))
       .map((player) => ({ roleId: player.roleId, name: player.name, relation: player.relation }));
-  }
-
-  /** 空列表/空页的一句灰字 */
-  private createEmpty(name: string, text: string) {
-    return createListEmpty(`${name}_empty`, text, emptyStyle);
   }
 
   //#endregion

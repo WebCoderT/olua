@@ -6,7 +6,7 @@
  * → body 容器 → build 回调 → onOpen 钩子；关闭统一 onClose 钩子 → 销毁 → 清引用。
  * 子类只写差异：自己的 layout、body 里建什么、订阅与定时器放 onOpen/onClose。
  */
-import { Color, Node, Size, Vec2, instantiate, isValid } from "cc";
+import { Node, Size, Vec2, instantiate, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import DialogFrame from "./DialogFrame";
 import LayerManager from "../../core/LayerManager";
@@ -162,19 +162,10 @@ export default abstract class BaseDialog {
   protected reset(): void {}
 }
 
-/** 列表空态样式：灰字配色与字号 + 行宽（给足高度，否则纵向 Layout 量出来是 0） */
-export interface ListEmptyStyle {
-  color: Color;
-  fontSize: number;
-  width: number;
-  height: number;
-}
-
-/** 列表空态：一行灰字（六个弹窗的同款实现收编，#1115 批次 4） */
-export function createListEmpty(name: string, text: string, style: ListEmptyStyle): Node {
-  return UiHelper.createLabel(name, text, style.color, style.fontSize, new Vec2(), new Size(style.width, style.height));
-}
-
+/**
+ * #2213：原 `createListEmpty` / `ListEmptyStyle` 已下线 —— 空态文字烘进本体 prefab
+ * （`leaderboard_empty` / `party_empty`），运行时只写 string、切 active。
+ */
 
 /**
  * 二次确认框宿主（#1857 批 6）：社交三件（好友 / 队伍 / 帮会）「同一时刻只留一个确认框」的同构段。

@@ -11,7 +11,7 @@ import { getText } from "../../../configs/texts";
 import { roleLevelText } from "../../core/role-level-text";
 import { clearChildren } from "../../utils/node/NodeTree";
 import type { LeaderboardEntry } from "../../utils/net/ApiModels";
-import BaseDialog, { createListEmpty } from "./dialog-kit";
+import BaseDialog from "./dialog-kit";
 
 /**
  * 排行榜弹窗（#400：等级 / 战力 / 击杀；#1474 起整个 UI 全部 prefab 化）
@@ -223,9 +223,11 @@ export default class LeaderboardDialog extends BaseDialog {
     const state = LeaderboardStore.state(this.tab);
     if (entries.length === 0) {
       const text = state.loading ? layout.texts.loading : state.failed ? layout.texts.failed : layout.texts.emptyList;
-      content.addChild(createListEmpty("leaderboard_empty", text, { color: layout.row.metaColor, fontSize: layout.row.nameFontSize, width: layout.list.size.width, height: layout.list.size.height }));
+      // 空态文字烘在 Frame prefab 的 list_slot 下，和 content 同级，不被 clearChildren 销毁
+      this.frame?.setEmpty(text, true);
       return;
     }
+    this.frame?.setEmpty("", false);
     entries.forEach((entry) => content.addChild(this.createRow(entry, !!self && entry.roleId === self.roleId)));
   }
 
