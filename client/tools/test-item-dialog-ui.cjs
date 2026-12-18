@@ -83,7 +83,8 @@ try {
     "assets/ui/utils/input/ShortcutSlotDragVisual.ts": ["ItemFxView.spawnDragGhost"],
     "assets/ui/components/dialogs/SkillRow.ts": ["ItemFxView.spawnDragHighlight"],
     "assets/ui/components/dialogs/GoodDetailBody.ts": ["applyBackground"],
-    "assets/ui/helpers/parts/tip-fx.ts": ["GlassPanel.getPrefab"],
+    // #2287：状态底板随 createStatusIcon 收敛进 StatusIcon.prefab，经 StatusIconView 实例化
+    "assets/ui/helpers/parts/tip-fx.ts": ["StatusIconView.spawn"],
   };
   Object.entries(callers).forEach(([rel, names]) => {
     const src = read(rel);

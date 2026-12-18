@@ -263,6 +263,10 @@ const STATIC_SAMPLES = [
   { prefab: "lib/GoodIcon.prefab", texts: [] },
   { prefab: "lib/ItemFxVisual.prefab", texts: [] },
   { prefab: "lib/WarehouseGrid.prefab", texts: [] },
+  // #2287：飘字 / 技能·状态特效 / 状态图标；文案运行时写，静态样例登记为空
+  { prefab: "lib/FloatingText.prefab", texts: [] },
+  { prefab: "lib/SkillEffect.prefab", texts: [] },
+  { prefab: "lib/StatusIcon.prefab", texts: [] },
 ];
 
 /** 节点 → 它挂的嵌套实例 `{ uuid, inst, info, infoId }`；不是实例返回 null */

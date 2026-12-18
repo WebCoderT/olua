@@ -592,6 +592,7 @@ class PrefabBuilder {
    * @param opt.overflow 0=NONE 1=CLAMP 2=SHRINK 3=RESIZE_HEIGHT
    * @param opt.wrap 是否换行（RESIZE_HEIGHT 的段落必须 true）
    * @param opt.font 字体资源 uuid；给了就写 `_font` 且关掉系统字体（#1676 起 `TextLabel` 本体用）
+   * @param opt.outline 飘字描边 `{color, width}`（#2287 起烘进 prefab；缺省不描边）
    */
   label(name, parentId, opt = {}) {
     const id = this.group(name, parentId, { x: opt.x, y: opt.y, w: opt.w ?? 0, h: opt.h ?? 0, anchor: opt.anchor, active: opt.active });
@@ -626,9 +627,10 @@ class PrefabBuilder {
       _isUnderline: false,
       _underlineHeight: 2,
       _cacheMode: 0,
-      _enableOutline: false,
-      _outlineColor: color(0, 0, 0),
-      _outlineWidth: 2,
+      // #2287：飘字描边也烘进 prefab —— opt.outline={color,width} 时打开，缺省与旧行为一致（关）
+      _enableOutline: opt.outline ? true : false,
+      _outlineColor: opt.outline?.color ?? color(0, 0, 0),
+      _outlineWidth: opt.outline?.width ?? 2,
       _enableShadow: false,
       _shadowColor: color(0, 0, 0),
       _shadowOffset: vec2(2, 2),

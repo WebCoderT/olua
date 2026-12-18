@@ -6075,6 +6075,10 @@
     "rolePreviewPrefab": {
       "__uuid__": "e93b7c51-4a2d-4d18-9f60-2a5c8d7b1e34",
       "__expectedType__": "cc.Prefab"
+    },
+    "floatingTextPrefab": {
+      "__uuid__": "9e1b2c3d-4f50-4a61-8b7c-1d2e3f4a5b61",
+      "__expectedType__": "cc.Prefab"
     }
   },
   {

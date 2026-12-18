@@ -15,6 +15,7 @@ import { installNetwork, logoutToLogin, returnToLogin } from "./utils/net/Networ
 import Session from "./utils/net/Session";
 import ZoneStore from "./core/ZoneStore";
 import { blockClickThrough } from "./utils/input/UiHit";
+import FloatingTextView from "./components/common/FloatingTextView";
 import { roleLevelText } from "./core/role-level-text";
 import { T } from "../configs/tokens";
 import ConfirmDialog from "./components/dialogs/ConfirmDialog";
@@ -94,6 +95,13 @@ export class RoleSelector extends Component {
   @property({ type: Prefab })
   rolePreviewPrefab: Prefab | null = null;
 
+  /**
+   * 飘字 prefab（#2287）：选角页没有 Game 组件，createTip 的 prefab 注入点只能在本组件。
+   * 未绑定时飘字工厂 fail-fast（不留手拼兜底）。
+   */
+  @property({ type: Prefab })
+  floatingTextPrefab: Prefab | null = null;
+
   //#region 场景静态件引用（场景形态见 gen-role-selector-prefabs.cjs；生成器按字段名接线）
 
   /** 顶栏「区服 · 账号」标签（运行时按 ZoneStore / Session 回填） */
@@ -172,6 +180,8 @@ export class RoleSelector extends Component {
   start() {
     // 确认框本体 prefab（#1578）：删角色的二次确认在选角页，本场景自己注入（Game 不在场）
     ConfirmDialogBody.setPrefab(this.confirmDialogPrefab);
+    // 飘字 prefab（#2287）：本场景自己注入，createTip 走 prefab + View
+    FloatingTextView.setPrefab(this.floatingTextPrefab);
     // 全局接线（幂等）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     this.bindStaticView();
