@@ -1,20 +1,18 @@
-import { _decorator, Color, Component, Graphics, Label, Node, Prefab, UITransform } from "cc";
-import { T } from "../../../configs/tokens";
+import { _decorator, Component, Label, Node, Prefab } from "cc";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
 /**
  * 排行榜的一行名次（#1474，#1436 ListRow「底板 + 三列文字」范式的排行榜版）
  *
- * 骨架本体是 `ui/prefabs/dialogs/LeaderboardRow.prefab`：root（本组件 + UITransform + Graphics）
- * + 五枚 TextLabel 嵌套实例（rank / rank_top / name / name_self / meta）。
+ * 骨架本体是 `ui/prefabs/dialogs/LeaderboardRow.prefab`：root（本组件 + UITransform）
+ * + 两态静态底板 + 五枚 TextLabel 嵌套实例（rank / rank_top / name / name_self / meta）。
  *
  * **静态外观唯一来源 = prefab（#2257）**：行尺寸、三列几何、字号、颜色全烘在 prefab 的
  * TextLabel override 与 root @property，运行时 `apply()` 只写 string 与 active 切换，
- * 不再从 `LeaderboardDialog` 收 layout 规格覆写样式。底板 draw 仍由本组件 Graphics
- * 按 prefab @property（fill / border / selfFill / selfBorder / radius）自绘，
- * 「我自己那一行」只切 selfFill/selfBorder；「前三名金色名次」「我自己金色名字」
- * 由 prefab 两套 Label 的 _color override 烘死，代码只切 active。
+ * 不再从 `LeaderboardDialog` 收 layout 规格覆写样式。底板两态（普通 / 我自己）烘在
+ * prefab 的静态 Sprite 上，运行时只切 active；「前三名金色名次」「我自己金色名字」
+ * 同样由 prefab 两套 Label 的 _color override 烘死，代码只切 active。
  */
 @ccclass("LeaderboardRow")
 @executeInEditMode
@@ -41,20 +39,14 @@ export default class LeaderboardRow extends Component {
   @property
   public isMe: boolean = false;
 
-  // ── 绘制规格（prefab @property = 底板自绘的唯一来源） ──
-  @property
-  public fill: Color = T.surface[1].clone();
-  @property
-  public border: Color = T.surface[3].clone();
-  @property
-  public selfFill: Color = T.surface[3].clone();
-  @property
-  public selfBorder: Color = T.gold[4].clone();
+  // ── 底板两态（prefab 烘好的静态 Sprite，运行时只切 active） ──
+  @property({ type: Node })
+  public bakedNormalNode: Node | null = null;
+  @property({ type: Node })
+  public bakedSelfNode: Node | null = null;
   /** 金色名次的界线：名次 ≤ 这个数就用金色（第 4 名开始是普通灰） */
   @property
   public topRankThreshold: number = 3;
-  @property
-  public radius: number = T.radius.r2;
 
   // ── 子件（prefab 引用；两套文字态的颜色/字号/几何全烘在实例 override） ──
   @property({ type: Node })
@@ -88,24 +80,6 @@ export default class LeaderboardRow extends Component {
     return this.metaLabelNode?.getComponent(Label) ?? null;
   }
 
-  /** 上次画板时的尺寸（未变化不重画） */
-  private lastWidth = 0;
-  private lastHeight = 0;
-  private graphics: Graphics | null = null;
-
-  protected onLoad() {
-    this.graphics = this.getComponent(Graphics) ?? this.addComponent(Graphics);
-    this.repaint();
-  }
-
-  protected update() {
-    const transform = this.getComponent(UITransform);
-    if (!transform || !this.graphics) return;
-    const { width, height } = transform.contentSize;
-    if (width === this.lastWidth && height === this.lastHeight) return;
-    this.repaint();
-  }
-
   /** 套用行数据：三列只写 string，两对文字态只切 active（外观全部来自 prefab） */
   public apply(rankText: string, nameText: string, metaText: string, isMe: boolean) {
     this.rankText = rankText;
@@ -129,23 +103,7 @@ export default class LeaderboardRow extends Component {
     if (this.nameLabelNode) this.nameLabelNode.active = !isMe;
     if (this.nameSelfLabelNode) this.nameSelfLabelNode.active = isMe;
 
-    this.repaint();
-  }
-
-  /** 底板自绘（与 createRoundedPanel 逐行一致；1px 描边实机不渲染 → 先描边色铺满再内缩填底色） */
-  public repaint() {
-    const transform = this.getComponent(UITransform);
-    if (!transform || !this.graphics) return;
-    const { width, height } = transform.contentSize;
-    if (width <= 0 || height <= 0) return;
-    this.lastWidth = width;
-    this.lastHeight = height;
-    this.graphics.clear();
-    this.graphics.fillColor = this.isMe ? this.selfBorder : this.border;
-    this.graphics.roundRect(-width / 2, -height / 2, width, height, this.radius);
-    this.graphics.fill();
-    this.graphics.fillColor = this.isMe ? this.selfFill : this.fill;
-    this.graphics.roundRect(-width / 2 + 1, -height / 2 + 1, width - 2, height - 2, Math.max(0, this.radius - 1));
-    this.graphics.fill();
+    if (this.bakedNormalNode) this.bakedNormalNode.active = !isMe;
+    if (this.bakedSelfNode) this.bakedSelfNode.active = isMe;
   }
 }

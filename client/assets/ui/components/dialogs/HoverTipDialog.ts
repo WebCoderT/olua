@@ -1,3 +1,4 @@
+import { placeNode } from "../../helpers/parts/dialog-primitives";
 import { isValid, Label, Node, UITransform } from "cc";
 import LayerManager from "../../core/LayerManager";
 import { designResolution } from "../../utils/layout/ScreenLayout";
@@ -111,6 +112,6 @@ export default class HoverTipDialog {
       y = halfHeight - screenMargin - height / 2; // 上下都放不下：贴屏幕上沿（先保证顶部能看见）
     }
     const x = Math.min(Math.max(centerX, -halfWidth + screenMargin + width / 2), halfWidth - screenMargin - width / 2);
-    this.node.setPosition(x, y, 0);
+    placeNode(this.node, x, y, 0);
   }
 }

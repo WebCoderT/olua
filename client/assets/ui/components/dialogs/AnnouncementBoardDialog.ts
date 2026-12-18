@@ -1,4 +1,5 @@
-import { Layout, Node, ScrollView, instantiate, isValid } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Layout, Node, ScrollView, isValid } from "cc";
 import { AnnouncementApi } from "../../utils/net/Api";
 import type { AnnouncementView } from "../../../configs/announcement";
 import { buildAnnouncementViews } from "../../../configs/announcement";
@@ -82,7 +83,7 @@ export default class AnnouncementBoardDialog {
   private mountPrefab(host: Node): void {
     const prefab = AnnouncementBoardBody.getPrefab();
     if (!prefab) throw new Error("[announcement-board] AnnouncementBoardDialog.prefab 未注入（Game.announcementBoardDialogPrefab）");
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(AnnouncementBoardBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -169,7 +170,7 @@ export default class AnnouncementBoardDialog {
   private ensureItemPool(count: number, prefab: AnnouncementBoardBody["itemPrefab"]): void {
     if (!this.listContent || !prefab) return;
     while (this.items.length < count) {
-      const node = instantiate(prefab);
+      const node = mountPrefab(prefab);
       const item = node.getComponent(AnnouncementItem);
       if (!item || !item.isComplete()) {
         node.destroy();

@@ -6,7 +6,8 @@
  * → body 容器 → build 回调 → onOpen 钩子；关闭统一 onClose 钩子 → 销毁 → 清引用。
  * 子类只写差异：自己的 layout、body 里建什么、订阅与定时器放 onOpen/onClose。
  */
-import { Node, Size, Vec2, instantiate, isValid } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Node, Size, Vec2, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import DialogFrame from "./DialogFrame";
 import LayerManager from "../../core/LayerManager";
@@ -27,7 +28,7 @@ export function createStaticDialogHost(name: string): Node {
   if (!prefab) {
     throw new Error("DialogHost.prefab is not injected (Game.dialogHostPrefab unbound, #2202)");
   }
-  const host = instantiate(prefab);
+  const host = mountPrefab(prefab);
   host.name = name;
   return host;
 }

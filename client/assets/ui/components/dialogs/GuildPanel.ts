@@ -1,4 +1,5 @@
-import { instantiate, isValid, Node } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Node } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import SocialStore from "../../core/SocialStore";
 import ZoneStore from "../../core/ZoneStore";
@@ -96,7 +97,7 @@ export default class GuildPanel {
       console.error("GuildPanel: guildPanelPrefab 未注入（Game 场景 guildPanelPrefab 字段），帮会页打不开");
       return false;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(GuildBody);
     if (!view || !view.isComplete()) {
       console.error("GuildPanel: GuildPanel.prefab 的 @property 引用不全，帮会页打不开");
@@ -158,7 +159,7 @@ export default class GuildPanel {
       console.error("GuildPanel: SocialRow.prefab 未注入（GuildBody.rowPrefab），列表画不出来");
       return null;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     node.getComponent(SocialRow)?.apply(data);
     return node;
   }

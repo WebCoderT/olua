@@ -1,5 +1,5 @@
+import { bindIcon } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Component, Label, Node, Sprite } from "cc";
-import UiHelper from "../../helpers/UiHelper";
 import type { CardCollectionEntry } from "../../../configs/cardCollection";
 
 const { ccclass, property } = _decorator;
@@ -47,9 +47,6 @@ export default class CardCollectionCard extends Component {
       const need = data.upgradeNeed && data.upgradeNeed > 0 ? data.upgradeNeed : Math.max(1, current);
       this.upgradeCurrentLabel.string = `${current}/${need}`;
     }
-    const sprite = this.image;
-    if (sprite) UiHelper.loadSprite(data.icon || `card/${data.id}`, (frame) => {
-      if (sprite.node?.isValid) sprite.spriteFrame = frame;
-    });
+    bindIcon(this.imageNode, data.icon || `card/${data.id}`);
   }
 }

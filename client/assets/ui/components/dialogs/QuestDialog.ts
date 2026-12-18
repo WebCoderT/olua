@@ -1,4 +1,5 @@
-import { Node, Prefab, Size, Vec2, instantiate } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Node, Prefab, Size, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import QuestStore from "../../core/QuestStore";
 import type { QuestView } from "../../core/QuestStore";
@@ -121,7 +122,7 @@ export default class QuestDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[quest] QuestDialog.prefab not injected: Game.scene questDialogPrefab unbound (#1857 fail fast)");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(QuestBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -200,7 +201,7 @@ export default class QuestDialog extends BaseDialog {
    * 三态数据交给 `QuestRow.apply()` —— 不 new 节点、不画 Graphics、不写坐标 / 尺寸 / 颜色。
    */
   private createRow(view: QuestView, prefab: Prefab): Node {
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     node.name = `quest_row_${view.quest.id}`;
     const row = node.getComponent(QuestRow);
     if (!row || !row.isComplete()) {

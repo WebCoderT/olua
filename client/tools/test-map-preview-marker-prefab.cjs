@@ -45,7 +45,7 @@ try {
 
   // 2. 组件只 instantiate + 写 string + 摆位 / 逆缩放
   check(/private addMarkerLabel\(prefab: Prefab/.test(dialog), "Dialog 有统一的标记模板实例化出口");
-  check(/label\.string = text/.test(dialog) && /node\.setPosition\(x, y, 0\)/.test(dialog) && /node\.setScale\(1 \/ zoom/.test(dialog), "addMarkerLabel 只写文本 / 摆位 / 逆缩放");
+  check(/label\.string = text/.test(dialog) && /placeNode\(node, x, y, 0\)/.test(dialog) && /scaleNode\(node, 1 \/ zoom/.test(dialog), "addMarkerLabel 只写文本 / 摆位 / 逆缩放");
   check(!/fontSize\s*=|\.color\s*=|outlineWidth\s*=/.test((dialog.split("private addMarkerLabel")[1] ?? "").split("private buildMarkers")[0]), "addMarkerLabel 不写静态样式");
 
   // 3. Body 增三枚 Prefab 引用并纳入 isComplete

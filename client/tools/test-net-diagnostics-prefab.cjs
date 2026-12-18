@@ -97,7 +97,7 @@ try {
   // 2. prefab 注入 + 实例化 + 缺件 fail-fast + 只写动态文本
   check(/private static prefab: Prefab \| null = null/.test(diag), "静态 prefab 槽位存在");
   check(/static setPrefab\(prefab: Prefab \| null\): void/.test(diag), "提供 setPrefab 供 Game 注入");
-  check(/instantiate\(prefab\)/.test(diag), "mount 走 instantiate(prefab)");
+  check(/(?:instantiate|mountPrefab)\(prefab\)/.test(diag), "mount 走 instantiate(prefab)");
   check(/NetDiagnostics\.prefab 未注入/.test(diag) && /引用不全/.test(diag), "缺 prefab / 缺件 fail-fast");
   check(/view\.setText\(this\.summary\(\)\)/.test(diag), "mount / tick 只把 summary() 交给视图 setText");
   check(/@property\(\{ type: Prefab \}\)\s*netDiagnosticsPrefab: Prefab \| null = null/.test(game), "Game 声明 netDiagnosticsPrefab");

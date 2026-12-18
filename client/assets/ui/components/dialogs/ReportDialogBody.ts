@@ -1,4 +1,5 @@
-import { _decorator, Component, EditBox, instantiate, Label, Node, Prefab, Vec2 } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Component, EditBox, Label, Node, Prefab, Vec2 } from "cc";
 import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
@@ -88,7 +89,7 @@ export default class ReportDialogBody extends Component {
       console.warn("ReportDialogBody: reportDialogPrefab 未注入（Game.reportDialogPrefab），退回代码手拼（#1586）");
       return null;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const body = node.getComponent(ReportDialogBody);
     if (!body || !body.isComplete()) {
       console.warn("ReportDialogBody: prefab @property 引用不全，退回代码手拼（#1586）");

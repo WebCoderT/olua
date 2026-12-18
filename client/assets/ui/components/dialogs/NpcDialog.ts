@@ -1,4 +1,5 @@
-import { Button, EventKeyboard, Input, isValid, KeyCode, Label, Node, Prefab, UITransform, input, instantiate } from "cc";
+import { mountPrefab, placeNode, frontNode } from "../../helpers/parts/dialog-primitives";
+import { Button, EventKeyboard, Input, isValid, KeyCode, Label, Node, Prefab, UITransform, input } from "cc";
 import { npcs } from "../../../configs/game-config";
 import { getText } from "../../../configs/texts";
 import { designResolution } from "../../utils/layout/ScreenLayout";
@@ -112,7 +113,7 @@ export default class NpcDialog {
 
     if (NpcDialog.node && isValid(NpcDialog.node) && NpcDialog.node.active) {
       NpcDialog.render();
-      NpcDialog.node.setSiblingIndex(NpcDialog.node.parent ? NpcDialog.node.parent.children.length : 0);
+      frontNode(NpcDialog.node);
       return;
     }
     NpcDialog.node = null;
@@ -141,12 +142,12 @@ export default class NpcDialog {
   }
 
   private static mount(prefab: Prefab): Node {
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const transform = node.getComponent(UITransform);
     const height = transform ? transform.contentSize.height : PREFAB_HEIGHT_FALLBACK;
     // UILayer 以屏幕中心为原点（见 LayerManager.initLayer）；面板锚点 0.5/0.5，
     // 因此 y = -设计半屏 + 面板半高，正好贴底边。宽度沿用 prefab，代码不覆写。
-    node.setPosition(0, -designResolution.height / 2 + height / 2, 0);
+    placeNode(node, 0, -designResolution.height / 2 + height / 2, 0);
     // 登记进弹窗清单（#1408）：参与「ESC 关最上层弹窗」的排序（不再自己监听 ESC，
     // 与其它弹窗同一条关闭路径 —— 有更上层弹窗开着时先关那个，再按一次才轮到对话条）
     LayerManager.addDialogToUILayer(node);

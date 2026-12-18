@@ -1,7 +1,7 @@
+import { clearIcon, bindIcon } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Component, isValid, Label, Node, Sprite } from "cc";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import HoverTipManager from "../../core/HoverTipManager";
-import UiHelper from "../../helpers/UiHelper";
 import { trackUiPress } from "../../utils/input/Pointer";
 
 const { ccclass, property } = _decorator;
@@ -41,7 +41,7 @@ export interface NoblePrivilegeCardData {
  * 贵族右栏的一张特权卡（`ui/prefabs/dialogs/NoblePrivilegeCard.prefab` 的组件）
  *
  * 改前由 `NobleDialog.makeAnimationPreview` / `makePrivilegeIcon` / `inactiveLabel`
- * 在运行时 new Node / createGlassPlate / createLabel / addComponent(Sprite) / setScale 拼出来。
+ * 在运行时手工拼装节点、底板、文本与图片并逐个摆位。
  * 现在底板、图标 / 动画槽、glyph、未激活态、标题 / 描述两态与悬停命中全烘进 prefab；
  * `apply()` 只写动态文本、切两态 active、绑一次悬停（#1810 用户硬规则），
  * 异步帧只写 prefab 槽位上的 SpriteFrame，不触碰几何 / 字号 / 静态配色。
@@ -91,7 +91,7 @@ export default class NoblePrivilegeCard extends Component {
     this.ensureHoverBound();
   }
 
-  /** 图标 / 动画槽的内容替换：几何与 sizeMode 全在 prefab，这里只塞资源 */
+  /** 图标 / 动画槽的内容替换：几何与图片适配模式全在 prefab，这里只塞资源 */
   private showPreview(data: NoblePrivilegeCardData): void {
     const sprite = this.iconSprite;
     if (!sprite) return;
@@ -121,13 +121,11 @@ export default class NoblePrivilegeCard extends Component {
     }
     if (data.icon) {
       if (!useSlot()) return;
-      UiHelper.loadSprite(data.icon, (frame) => {
-        if (isValid(sprite.node)) sprite.spriteFrame = frame;
-      });
+      bindIcon(this.iconSlotNode, data.icon);
       return;
     }
     // 没有可用资源就回到 prefab 里烘好的 glyph（同样只切 active）
-    sprite.spriteFrame = null;
+    clearIcon(this.iconSlotNode);
     if (this.iconSlotNode) this.iconSlotNode.active = false;
     if (this.glyphNode) this.glyphNode.active = true;
   }

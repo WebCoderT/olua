@@ -1,4 +1,5 @@
-import { instantiate, Node, Vec2 } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Node, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
@@ -35,7 +36,7 @@ import { bindNestedShell } from "./dialog-kit";
  * 把快照整理成数据（`buildGroups`）、交给 `MapTeleportBody.render` 写进去。
  *
  * 没有「代码手拼」的降级路径了 —— 以前那条 `mountLegacy` 是同一张界面的第二份实现
- * （自己算 `cellSize / buttonY / levelY`、自己建按钮），改 prefab 时它不会跟着变。
+ * （自己算格子尺寸 / 按钮与等级行坐标、自己建按钮），改 prefab 时它不会跟着变。
  * prefab 没注入或引用不全时只提示并放弃打开，不再悄悄换一套画法。
  */
 export default class MapTeleportDialog {
@@ -70,7 +71,7 @@ export default class MapTeleportDialog {
       console.warn("MapTeleportDialog: mapTeleportDialogPrefab 未注入（Game.mapTeleportDialogPrefab）");
       return false;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(MapTeleportBody);
     if (!view || !view.isComplete()) {
       console.warn("MapTeleportDialog: prefab @property 引用不全（scroll / content）");

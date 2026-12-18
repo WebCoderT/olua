@@ -1,4 +1,5 @@
-import { instantiate, isValid, Label, Node } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Node } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import StorageManager from "../../core/StorageManager";
@@ -78,7 +79,7 @@ export default class TitleUpgradeDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[title-upgrade] TitleUpgradeDialog.prefab not injected: Game.scene titleUpgradeDialogPrefab unbound (#1857 fail fast)");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(TitleUpgradeBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -110,7 +111,7 @@ export default class TitleUpgradeDialog extends BaseDialog {
     }
     // 先克隆模板再清空：clearChildren 会销毁 card_sample 本身，之后再读引用就拿不到
     // prefab 里编辑器调好的卡片样式（宽度 / 配色 / 子节点几何）。
-    const template = instantiate(sample);
+    const template = mountPrefab(sample);
     clearChildren(this.listContent);
     const role = StorageManager.findOnlineRole();
     const currentIndex = titleUpgradeChain.findIndex((item) => item.id === (role?.title ?? 0));
@@ -128,7 +129,7 @@ export default class TitleUpgradeDialog extends BaseDialog {
 
   /** 从 prefab 卡片样例克隆一张并按数据刷状态（只写业务数据，不碰 UI 几何 / 配色 / 字号） */
   private cloneCard(sample: Node, config: TitleLevelConfig, step: number, activated: boolean, selected: boolean, onClick: () => void) {
-    const card = instantiate(sample);
+    const card = mountPrefab(sample);
     card.name = `title_card_${config.id}`;
     const cardView = card.getComponent(Card);
     if (!cardView) {

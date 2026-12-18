@@ -1,4 +1,5 @@
-import { Animation, Label, Node, Sprite, instantiate, isValid } from "cc";
+import { mountPrefab, clearIcon } from "../../helpers/parts/dialog-primitives";
+import { Animation, Label, Node, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import StorageManager from "../../core/StorageManager";
@@ -87,8 +88,7 @@ export function clearWardrobeAnimation(node: Node) {
   writeAnimationKey(node, "");
   const animation = node.getComponent(Animation);
   if (animation) animation.stop();
-  const sprite = node.getComponent(Sprite);
-  if (sprite) sprite.spriteFrame = null;
+  clearIcon(node);
 }
 
 /**
@@ -187,7 +187,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
     if (!prefab) {
       throw new Error(`[${kindName}] prefab 未注入：Game.scene 的 ${isTitle ? "titleWardrobeDialogPrefab" : "soulWardrobeDialogPrefab"} 未绑定（fail fast）`);
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = isTitle ? node.getComponent(TitleWardrobeBody) : node.getComponent(SoulWardrobeBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -205,13 +205,13 @@ export class GrowthWardrobeDialog extends BaseDialog {
     if (!sample || !isValid(sample)) {
       throw new Error(`[${this.config.kind}-wardrobe] prefab 引用不全：card_sample 未绑定`);
     }
-    const template = instantiate(sample);
+    const template = mountPrefab(sample);
     const content = view.content;
     if (!content) return;
     // 先克隆模板再清空：clearChildren 会销毁 card_sample 本身
     const cards: Node[] = [];
     const catalog = this.config.catalog ?? this.config.chain;
-    for (let i = 0; i <= catalog.length; i++) cards.push(instantiate(template));
+    for (let i = 0; i <= catalog.length; i++) cards.push(mountPrefab(template));
     template.destroy();
     // 清空后挂池（整列建一次；切页签只切 active）
     for (const child of content.children.slice()) {

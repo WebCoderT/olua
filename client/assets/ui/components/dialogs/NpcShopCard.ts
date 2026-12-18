@@ -1,6 +1,6 @@
-import { _decorator, Component, isValid, Label, Node, Sprite } from "cc";
+import { bindIcon } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Component, Label, Node, Sprite } from "cc";
 import SoundManager from "../../core/SoundManager";
-import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { bindGoodHoverDetail } from "../../helpers/parts/dialog-builder";
 import { Goods } from "../../../types/good";
@@ -87,10 +87,7 @@ export default class NpcShopCard extends Component {
     }
     this.nameLabel!.string = data.name;
     this.priceLabel!.string = data.price;
-    UiHelper.loadSprite(data.good.icon, (spriteFrame) => {
-      if (!isValid(this.node)) return;
-      this.iconSlot!.spriteFrame = spriteFrame;
-    });
+    bindIcon(this.iconSlotNode, data.good.icon);
     // 悬停图标出物品详情（#1825 封装：背包格 / 商城卡 / 本卡三处共用一条链）；
     // 卡销毁时监听随节点一起销毁，无需手动解绑
     bindGoodHoverDetail(this.iconSlotNode!, data.good);

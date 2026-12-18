@@ -1,5 +1,5 @@
-import { EventTouch, Node, Size, UITransform, Vec2, instantiate } from "cc";
-import { T } from "../../../configs/tokens";
+import { mountPrefab, fitRoot } from "../../helpers/parts/dialog-primitives";
+import { EventTouch, Node } from "cc";
 
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -44,22 +44,8 @@ export interface ConfirmDialogOptions {
  * 本类只剩「全屏节点 + 输入归属 + 回调」，几何与配色全在 prefab（编辑器里可改）。
  * 未注入或 @property 引用不全时直接抛错（fail fast，#1857 批 2）—— 宁可暴露绑定缺失，也不画第二套确认框。
  */
-/** 弹窗布局（#1893 自 configs/layout/dialogs/system.ts 迁入），单组件独享就地内联 */
-const layout = {
-  name: "confirm_dialog",
-  /** 遮罩颜色（黑色半透明，盖住整个屏幕并挡住下层点击；与死亡遮罩同色） */
-  maskColor: T.surface.scrim,
-  /** 居中面板：尺寸（矢量底板 + 四角铆钉，见 createDialogPanel） */
-  panel: { name: "confirm_panel", size: Size.ZERO.clone().set(420, 210) },
-  /** 标题（稿 20-overlay .panel-title：亮字居中 + 44×1 金下划线；字号随 2026-11-18 拍板统一 12 号） */
-  title: { name: "confirm_title", position: Vec2.ZERO.clone().set(0, 72), size: Size.ZERO.clone().set(360, 26), fontSize: T.fontSize.f12, color: T.text[1] },
-  /** 右上角关闭按钮（稿 .panel-close：30×30，右缘 12 / 顶缘 10；点它 = 取消） */
-  closeButton: { name: "confirm_close_button", position: Vec2.ZERO.clone().set(183, 80), size: Size.ZERO.clone().set(30, 30), fontSize: T.fontSize.f18 },
-  /** 正文：宽度固定、高度按内容自适应（稿 .body p：f14 居中、行高 26 ≈ 1.9） */
-  message: { name: "confirm_message", position: Vec2.ZERO.clone().set(0, 6), width: 336, fontSize: T.fontSize.f14, lineHeight: 26, color: T.text[2] },
-  /** 双按钮（稿 .acts：各宽 110 高 40、间隙 14、整体距底缘约 21；确定 = 危险朱红，取消 = ghost） */
-  confirmButton: { name: "confirm_ok_button", position: Vec2.ZERO.clone().set(-62, -64), size: Size.ZERO.clone().set(110, 40), fontSize: T.fontSize.f14 },
-};
+/** 弹窗名称（几何 / 文案 / 配色见 ConfirmDialog.prefab，#2300） */
+const layout = { name: "confirm_dialog" };
 
 
 export default class ConfirmDialog extends Node {
@@ -75,7 +61,7 @@ export default class ConfirmDialog extends Node {
     this.handleCancel = options.onCancel;
     // 全屏尺寸 = 设计分辨率：遮罩覆盖整个屏幕，兼作下层点击的拦截层
     const screenSize = designResolution;
-    this.addComponent(UITransform).setContentSize(screenSize.width, screenSize.height);
+    fitRoot(this, screenSize.width, screenSize.height);
     if (!this.mountPrefab(options)) throw new Error("[confirm] ConfirmDialog.prefab not injected: Game.scene confirmDialogPrefab unbound (#1857 fail fast)");
     this.setupInputOwnership();
   }
@@ -91,7 +77,7 @@ export default class ConfirmDialog extends Node {
       console.warn("[confirm-dialog] ConfirmDialog.prefab 未注入：请确认场景的 confirmDialogPrefab 字段已绑定，本次按旧工厂绘制");
       return false;
     }
-    const root = instantiate(prefab);
+    const root = mountPrefab(prefab);
     const view = root.getComponent(ConfirmDialogBody);
     if (!view || !view.isComplete()) {
       console.warn("[confirm-dialog] ConfirmDialog.prefab 引用不全：请检查 ConfirmDialogBody 的 @property，本次按旧工厂绘制");

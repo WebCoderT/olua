@@ -116,7 +116,7 @@ try {
   // 2. prefab 注入 + 实例化 + 地图层摆位（唯一位移）
   check(/private static prefab: Prefab \| null = null/.test(marks), "静态 prefab 槽位存在");
   check(/static setPrefab\(prefab: Prefab \| null\): void/.test(marks), "提供 setPrefab 供 Game 注入");
-  check(/instantiate\(this\.prefab\)/.test(marks), "attach 走 instantiate(prefab)");
+  check(/(?:instantiate|mountPrefab)\(this\.prefab\)/.test(marks), "attach 走 instantiate(prefab)");
   check(/node\.setWorldPosition\(new Vec3\(origin\.x \+ MARK\.offset\.x, origin\.y \+ MARK\.offset\.y, origin\.z\)\)/.test(marks), "世界坐标 = NPC 坐标 + offset（唯一位移）");
   check(/LayerManager\.addToMapLayer\(node\)/.test(marks), "实例挂地图层");
   check(/QuestNpcMark\.prefab 未注入/.test(marks) && /QuestNpcMark @property 引用不全/.test(marks), "缺 prefab / 缺件 fail-fast");

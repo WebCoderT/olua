@@ -38,7 +38,7 @@ try {
   check(!/private buildParts\(|private buildCard\(|private applyCard\(|private buildPagination\(|private createPageButton\(/.test(dialog), "旧手拼分支整段删除");
 
   // 2. prefab 实例化 + apply 填数据
-  check(/instantiate\(prefab\)/.test(dialog), "卡片 / 页签走 instantiate(prefab)");
+  check(/(?:instantiate|mountPrefab)\(prefab\)/.test(dialog), "卡片 / 页签走 instantiate(prefab)");
   check(/getComponent\(MallCard\)/.test(dialog) && /getComponent\(MallTab\)/.test(dialog), "实例化后取组件");
   check(/card\.apply\(data, \{/.test(dialog), "卡片只调 apply 写动态数据");
   check(/tab\.apply\(category\.label/.test(dialog), "页签只调 apply 写动态数据");

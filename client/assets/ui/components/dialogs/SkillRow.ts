@@ -1,9 +1,9 @@
+import { bindIcon } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Component, EventTouch, isValid, Label, Node, Sprite, Vec2, Vec3 } from "cc";
 import { skills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
 import { SkillId } from "../../../types/skill";
-import UiHelper from "../../helpers/UiHelper";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import LayerManager, { Layer } from "../../core/LayerManager";
@@ -244,11 +244,7 @@ export default class SkillRow extends Component {
       if (sprite) {
         // 未学习置灰（改前：`skillIcon.getComponent(Sprite).grayscale = true`）
         sprite.grayscale = !learned;
-        UiHelper.loadSprite(skillConfig.icon, (frame) => {
-          if (!this.isValid || !this.iconNode) return;
-          const target = this.iconNode.getComponent(Sprite);
-          if (target) target.spriteFrame = frame;
-        });
+        bindIcon(this.iconNode, skillConfig.icon);
       }
       // 重绑前先解掉上一次的（同一行实例会被 rebuild 复用；不摘会叠监听）
       this.iconNode.targetOff(this);

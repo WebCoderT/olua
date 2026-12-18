@@ -1,4 +1,5 @@
-import { isValid, instantiate, Node, Size } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Node, Size } from "cc";
 import StorageManager from "../../core/StorageManager";
 import BaseDialog from "./dialog-kit";
 import FashionBody from "./FashionBody";
@@ -71,7 +72,7 @@ export default class FashionDialog extends BaseDialog {
   private mountPrefab(dialog: Node): void {
     const prefab = FashionBody.getPrefab();
     if (!prefab) throw new Error("FashionDialog: fashionDialogPrefab 未注入（Game.fashionDialogPrefab）");
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(FashionBody);
     if (!view || !view.isComplete()) {
       node.destroy();
@@ -88,7 +89,7 @@ export default class FashionDialog extends BaseDialog {
   private createCard(): FashionCard {
     const prefab = this.view?.cardPrefab;
     if (!prefab) throw new Error("FashionDialog: cardPrefab 未绑定");
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const card = node.getComponent(FashionCard);
     if (!card || !card.isComplete()) {
       node.destroy();

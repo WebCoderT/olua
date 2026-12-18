@@ -1,5 +1,5 @@
+import { clearIcon, bindIcon } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Component, Label, Node, Sprite } from "cc";
-import UiHelper from "../../helpers/UiHelper";
 import Badge from "../common/Badge";
 
 const { ccclass, property } = _decorator;
@@ -13,7 +13,7 @@ const { ccclass, property } = _decorator;
  * + 名称 / 概率两个 Label。网格里一格一份样式（GRID Layout 自动换列），
  * 运行时按奖池物品（或开奖结果）实例化 N 份。
  *
- * **代码只传数据**：四个字段全是「写 string / 换图（spriteFrame 是数据）」，
+ * **代码只传数据**：四个字段全是「写 string / 换图（图标资源路径是数据）」，
  * 几何与配色都在 prefab —— 结果视图的格概率留空（`chanceText` 传空串），
  * 格子样式不因视图切换而变化。
  */
@@ -59,17 +59,13 @@ export default class LotteryItemCell extends Component {
     // 结果弹窗只显示图标 / 件数 / 名称，概率行整行隐藏（#1989）
     if (this.chanceLabelNode) this.chanceLabelNode.active = chanceText.length > 0;
     if (this.badge) this.badge.setText(countText);
-    // 池化复用时新条目可能没有图标：必须清掉上一格残留的 spriteFrame，否则显示串图
+    // 池化复用时新条目可能没有图标：必须清掉上一格残留的图标帧，否则显示串图
     if (this.icon) {
       if (!icon) {
-        this.icon.spriteFrame = null;
+        clearIcon(this.iconNode);
         return;
       }
-      UiHelper.loadSprite(icon, (frame) => {
-        if (!this.isValid || !this.iconNode) return;
-        const target = this.iconNode.getComponent(Sprite);
-        if (target) target.spriteFrame = frame;
-      });
+      bindIcon(this.iconNode, icon);
     }
   }
 }

@@ -1,4 +1,5 @@
-import { Node, Size, instantiate, isValid } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { Node, Size, isValid } from "cc";
 import BaseDialog from "./dialog-kit";
 import NpcShopBody from "./NpcShopBody";
 import NpcShopCard, { NpcShopCardData } from "./NpcShopCard";
@@ -75,7 +76,7 @@ export default class NpcShopDialog extends BaseDialog {
     }
     view.emptyTip!.node.active = false;
     for (let index = 0; index < cards.length; index += NPC_SHOP_CARD_COLUMNS) {
-      const rowNode = instantiate(view.cardRowPrefab!) as Node;
+      const rowNode = mountPrefab(view.cardRowPrefab!) as Node;
       content.addChild(rowNode);
       this.rows.push(rowNode);
       rowNode.children.forEach((slot, slotIndex) => {
@@ -122,7 +123,7 @@ export default class NpcShopDialog extends BaseDialog {
       console.warn(`NpcShopDialog: npcShopDialogPrefab 未注入（Game.npcShopDialogPrefab），窗保持空态（#1820）`);
       return false;
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(NpcShopBody);
     if (!view || !view.isComplete()) {
       console.warn(`NpcShopDialog: prefab @property 引用不全（${NpcShopBody.contractNames}），窗保持空态（#1820）`);

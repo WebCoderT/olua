@@ -43,7 +43,7 @@ try {
 
   // 2. 三枚 prefab @property + instantiate + 缺件 fail-fast
   check(/createRoleDialogPrefab: Prefab \| null/.test(selector) && /roleChipPrefab: Prefab \| null/.test(selector) && /manageHintPrefab: Prefab \| null/.test(selector), "RoleSelector 声明三枚 prefab 引用");
-  check(/instantiate\(prefab\)/.test(selector), "三件动态件走 instantiate(prefab)");
+  check(/(?:instantiate|mountPrefab)\(prefab\)/.test(selector), "三件动态件走 instantiate(prefab)");
   check(/getComponent\(CreateRoleDialog\)/.test(selector) && /getComponent\(RoleChip\)/.test(selector), "实例化后取组件喂数据");
   check(/CreateRoleDialog\.prefab 未注入/.test(selector) && /RoleChip\.prefab 未注入/.test(selector) && /ManageHint\.prefab 未注入/.test(selector), "三枚 prefab 缺一件直接抛错");
   check(!/console\.warn\([\s\S]{0,160}退回/.test(selector), "没有退回手拼的 warn 分支");

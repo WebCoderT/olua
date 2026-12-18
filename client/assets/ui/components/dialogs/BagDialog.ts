@@ -1,4 +1,5 @@
-import { instantiate, isValid, Label, Node, Size } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Node, Size } from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
@@ -117,7 +118,7 @@ export default class BagDialog extends BaseDialog {
     if (!prefab) {
       throw new Error("[bag] bagDialogPrefab not injected: Game.scene bagDialogPrefab unbound (#1857 fail fast)");
     }
-    const node = instantiate(prefab);
+    const node = mountPrefab(prefab);
     const view = node.getComponent(BagBody);
     if (!view || !view.isComplete()) {
       node.destroy();

@@ -38,7 +38,7 @@ try {
   check(/throw new Error\("\[announcement-notice\] AnnouncementNoticeDialog\.prefab 未注入/.test(dialog), "本体 prefab 未注入直接抛错");
   check(/throw new Error\("\[announcement-notice\] AnnouncementNoticeBody @property 引用不全/.test(dialog), "Body 缺件直接抛错");
   check(!/console\.warn\(/.test(dialog), "没有退回手拼的 warn 分支");
-  check(/instantiate\(prefab\)/.test(dialog) && /getComponent\(AnnouncementNoticeBody\)/.test(dialog), "弹窗由本体 prefab 实例化");
+  check(/(?:instantiate|mountPrefab)\(prefab\)/.test(dialog) && /getComponent\(AnnouncementNoticeBody\)/.test(dialog), "弹窗由本体 prefab 实例化");
 
   // 3. 列表：隐藏静态样例 + 按模板克隆写三段动态文本，滚动区不再运行时创建
   check(/const content = view\.listContent!/.test(dialog) && /hideStaticPreview\(content\)/.test(dialog), "列表先隐藏静态样例");
@@ -54,7 +54,7 @@ try {
   check(/public list: Node \| null = null/.test(body) && /public listContent: Node \| null = null/.test(body), "Body 声明 list / listContent");
   check(/this\.list && this\.listContent/.test(body), "Body.isComplete 校验两个新字段");
   check(!/listSlot/.test(body), "旧 listSlot 槽位已删除");
-  check(/instantiate\(this\.itemTemplate\)/.test(body) && /item\.active = true/.test(body), "模板克隆只切 active，不写几何");
+  check(/(?:instantiate|mountPrefab)\(this\.itemTemplate\)/.test(body) && /item\.active = true/.test(body), "模板克隆只切 active，不写几何");
   check(!/setPosition\(/.test(body), "Body 不再 setPosition 归位克隆体");
 
   // 6. 生成器幂等 patch 与静态样例登记迁移
