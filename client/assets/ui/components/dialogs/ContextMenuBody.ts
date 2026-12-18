@@ -1,21 +1,19 @@
-import { _decorator, Component, instantiate, Label, Node, Prefab, UITransform } from "cc";
+import { _decorator, Component, instantiate, Label, Node, Prefab } from "cc";
 import MenuRow from "../common/MenuRow";
-import { CONTEXT_MENU_ACTIONS, CONTEXT_MENU_GEOMETRY, contextMenuHeight } from "../../../configs/context-menu";
+import { CONTEXT_MENU_ACTIONS } from "../../../configs/context-menu";
 import type { ContextMenuItem } from "../../../configs/context-menu";
 
 const { ccclass, property } = _decorator;
-
-const G = CONTEXT_MENU_GEOMETRY;
 
 /**
  * 通用右键菜单**本体**组件（#2058 建，#2061 改为「按可用项渲染 + 行式」）
  *
  * 本体是 `ui/prefabs/dialogs/ContextMenuDialog.prefab`，由场景的 `contextMenuPrefab` 字段静态注入
- * （`Game.start` 注入一次）。本组件**不建节点、不写配色**（#1810）：
- * · prefab 烘 9 行骨架（MenuRow 实例）+ 标题 / 数量 / 底部提示；
- * · 本组件只做三件事：把 `buildContextMenu` 的结果写给前 N 行（其余行隐藏）、
- *   按行数把根 / 底板高度与各行纵坐标摆好（**内容驱动尺寸**，否则只显示 2 行时会留一片空白）、
- *   报完整性（isComplete / mount）。
+ * （`Game.start` 注入一次）。本组件**不建节点、不写几何、不写配色**（#1810 / #2265）：
+ * · prefab 烘 10 行骨架（MenuRow 实例）+ 标题 / 数量 / 底部提示，底板与根节点各挂一枚
+ *   `cc.Layout`（VERTICAL + CONTAINER），行被隐藏时菜单自己收拢高度（只显示 2 行不留空白）；
+ * · 本组件只写动态数据：文案、`active`、前 N 行的 `MenuRow.setRow`，以及报完整性；
+ *   静态坐标 / 尺寸 / 字号 / 颜色全部只读 prefab。
  * 点哪项算什么语义由 `ContextMenu` 决定（它拿 itemNodes 绑回调）。
  */
 @ccclass("ContextMenuBody")
@@ -28,7 +26,7 @@ export default class ContextMenuBody extends Component {
     return ContextMenuBody.prefab;
   }
 
-  /** 底板（Panel 实例）：高度随行数 */
+  /** 底板（Panel 实例）：prefab 的 Layout 按可见行自动收拢高度 */
   @property({ type: Node })
   public panelNode: Node | null = null;
   /** 标题（物品名） */
@@ -43,7 +41,7 @@ export default class ContextMenuBody extends Component {
   public get count(): Label | null {
     return this.countNode?.getComponent(Label) ?? null;
   }
-  /** 9 行骨架（顺序 = CONTEXT_MENU_ACTIONS 的顺序） */
+  /** 10 行骨架（顺序 = CONTEXT_MENU_ACTIONS 的顺序） */
   @property({ type: [Node] })
   public itemNodes: Node[] = [];
   /** 底部提示 */
@@ -83,7 +81,7 @@ export default class ContextMenuBody extends Component {
     return { node, body };
   }
 
-  /** 按配置表写前 N 行并摆好尺寸 / 坐标（唯一改外观的出口） */
+  /** 按配置表写动态数据（文案 / active / 行内容）；几何全部由 prefab Layout 负责 */
   public apply(title: string, count: number, items: ContextMenuItem[]): void {
     if (this.title) this.title.string = title;
     if (this.count) {
@@ -100,33 +98,6 @@ export default class ContextMenuBody extends Component {
       if (!item) continue;
       node.getComponent(MenuRow)?.setRow(item.icon, item.label, item.hint, item.danger);
     }
-    this.relayout(items.length);
-  }
-
-  /**
-   * 按可见行数摆高度与纵坐标（内容驱动：行少了菜单就矮，不留空白）
-   *
-   * 这是本组件仅有的一处「写坐标 / 写尺寸」，与 HoverTipDialog 的贴边摆位同类：
-   * 几何全部取自 configs/context-menu，prefab 生成器用的是同一组常量。
-   */
-  private relayout(rowCount: number): void {
-    const height = contextMenuHeight(rowCount);
-    const width = G.width;
-    const rootTransform = this.getComponent(UITransform);
-    if (rootTransform) rootTransform.setContentSize(width, height);
-    if (this.panelNode) this.panelNode.getComponent(UITransform)?.setContentSize(width, height);
-
-    const top = height / 2;
-    const headY = top - G.padY - G.headHeight / 2;
-    if (this.titleNode) this.titleNode.setPosition(this.titleNode.position.x, headY);
-    if (this.countNode) this.countNode.setPosition(this.countNode.position.x, headY);
-
-    for (let i = 0; i < rowCount; i += 1) {
-      const node = this.itemNodes[i];
-      if (!node) continue;
-      node.setPosition(node.position.x, top - G.padY - G.headHeight - G.rowHeight / 2 - i * G.rowHeight);
-    }
-    if (this.helpNode) this.helpNode.setPosition(this.helpNode.position.x, -height / 2 + G.padY + G.helpHeight / 2);
   }
 
   /** 取某项的行组件（绑点击用） */

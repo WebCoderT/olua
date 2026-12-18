@@ -193,6 +193,9 @@
       },
       {
         "__id__": 26
+      },
+      {
+        "__id__": 450
       }
     ],
     "removedComponents": []
@@ -6032,5 +6035,25 @@
         "__id__": 2
       }
     ]
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "8TgVNv/tyv8YHBssMTTRjQ"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 449
+    },
+    "propertyPath": [
+      "_contentSize"
+    ],
+    "value": {
+      "__type__": "cc.Size",
+      "width": 44,
+      "height": 1
+    }
   }
 ]

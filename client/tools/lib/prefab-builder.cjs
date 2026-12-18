@@ -1058,16 +1058,81 @@ class PrefabBuilder {
 }
 
 /**
+ * DialogFrame 头部四件的静态几何（原 `DialogFrameBase.relayout` 的公式）
+ *
+ * #2263 起 prefab（含各本体 prefab 的壳实例 override）是唯一真相；生成器、一次性迁移
+ * 脚本和守点共用这一份公式，避免三处各抄一份导致视觉漂移。坐标以弹窗中心为原点。
+ */
+const DIALOG_FRAME_HEAD = Object.freeze({
+  titleInsetTop: 25,
+  titleHeight: 24,
+  titleWidthPadding: 60,
+  ruleWidth: 44,
+  ruleHeight: 1,
+  ruleGap: 7,
+  headDragHeight: 56,
+  closeButtonInsetX: 27,
+  closeButtonInsetY: 25,
+});
+/** `DialogFrame.prefab` 烘死的缺省尺寸；与缺省一致的几何不写 override */
+const DIALOG_FRAME_DEFAULT_SIZE = Object.freeze({ width: 600, height: 500 });
+
+function dialogFrameHeadGeometry(width, height) {
+  if (!(width > 0 && height > 0)) throw new Error(`DialogFrame 头部几何需要正尺寸，收到 ${width}×${height}`);
+  const halfW = width / 2;
+  const halfH = height / 2;
+  const titleY = halfH - DIALOG_FRAME_HEAD.titleInsetTop;
+  return {
+    headDrag: {
+      pos: vec3(0, halfH - DIALOG_FRAME_HEAD.headDragHeight / 2),
+      size: size(width, DIALOG_FRAME_HEAD.headDragHeight),
+    },
+    closeButton: {
+      pos: vec3(halfW - DIALOG_FRAME_HEAD.closeButtonInsetX, halfH - DIALOG_FRAME_HEAD.closeButtonInsetY),
+    },
+    title: {
+      pos: vec3(0, titleY),
+      size: size(width - DIALOG_FRAME_HEAD.titleWidthPadding, DIALOG_FRAME_HEAD.titleHeight),
+    },
+    titleRule: {
+      pos: vec3(0, titleY - DIALOG_FRAME_HEAD.titleHeight / 2 - DIALOG_FRAME_HEAD.ruleGap),
+      size: size(DIALOG_FRAME_HEAD.ruleWidth, DIALOG_FRAME_HEAD.ruleHeight),
+    },
+  };
+}
+
+/**
+ * 壳实例的头部几何 override：**四件的摆位/尺寸逐扇窗显式烘死**
+ *
+ * 即便某扇窗尺寸恰好等于 `DialogFrame.prefab` 缺省，也写全 7 条 override —— 每份
+ * 本体 prefab 自己就是完整真相，不依赖「缺省 + 差异」的隐含推导；生成器与迁移脚本
+ * 共用同一份清单，二次运行幂等。
+ */
+function dialogFrameHeadOverrides(width, height) {
+  const g = dialogFrameHeadGeometry(width, height);
+  return [
+    { node: "HeadDrag", path: ["_lpos"], value: g.headDrag.pos },
+    { comp: "HeadDrag|cc.UITransform", path: ["_contentSize"], value: g.headDrag.size },
+    { node: "CloseButton", path: ["_lpos"], value: g.closeButton.pos },
+    { node: "Title", path: ["_lpos"], value: g.title.pos },
+    { comp: "Title|cc.UITransform", path: ["_contentSize"], value: g.title.size },
+    { node: "TitleRule", path: ["_lpos"], value: g.titleRule.pos },
+    { comp: "TitleRule|cc.UITransform", path: ["_contentSize"], value: g.titleRule.size },
+  ];
+}
+
+/**
  * 外壳实例的 override 清单：**只给每窗不同的那几个值**
  *
- * 底板 / 关闭键 / 金线 / 摆位全部来自 `DialogFrame.prefab`，这里只有尺寸 + 标题 + 眉题。
- * 标题与眉题走 `Label._string`（属性传递）—— 文案不烘进 prefab，与运行时
- * `createDialog({title, eyebrow})` 传的是同一份值。
+ * 底板 / 关闭键 / 金线 / 摆位烘进 `DialogFrame.prefab`，这里补尺寸、标题与
+ * 「尺寸不等于缺省」时的头部几何 override（#2263）。标题走 `Label._string`（属性传递）；
+ * #2263 后不再有渲染期 geometry @property 覆写。
  */
 function shellOverrides(width, height, title) {
   return [
     { comp: "DialogFrame|cc.UITransform", path: ["_contentSize"], value: size(width, height) },
     { comp: "Title|cc.Label", path: ["_string"], value: title },
+    ...dialogFrameHeadOverrides(width, height),
   ];
 }
 
@@ -1120,6 +1185,10 @@ module.exports = {
   TOKENS,
   TEXT_LABEL_REL,
   TEXT_LABEL_ROOT,
+  DIALOG_FRAME_HEAD,
+  DIALOG_FRAME_DEFAULT_SIZE,
+  dialogFrameHeadGeometry,
+  dialogFrameHeadOverrides,
   shellOverrides,
   addNestedShell,
   shellPreview,

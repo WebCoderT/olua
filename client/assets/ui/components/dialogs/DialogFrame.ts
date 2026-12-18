@@ -1,4 +1,4 @@
-import { _decorator, isValid, Label, Node, Prefab, UITransform } from "cc";
+import { _decorator, isValid, Label, Node, Prefab } from "cc";
 import DialogFrameBase from "./DialogFrameBase";
 import { Draggable } from "../input/Draggable";
 import { bindDialogRaiseOnPress } from "../../utils/input/DialogBehavior";
@@ -12,27 +12,26 @@ const { ccclass, property, executeInEditMode } = _decorator;
  *
  * 骨架本体是 `ui/prefabs/dialogs/DialogFrame.prefab`（改版式在 Cocos 编辑器里改）：
  * 底板（VectorPlate，四角铆钉 + 金线 + 渐变）→ 标题栏拖拽柄 → 左上眉题 → 居中标题 +
- * 44×1 短金线 → 右上关闭键。由 Game 场景的 `Game.dialogFramePrefab` 静态注入
- * （NpcDialog 同款，不走 resources.load），`GameUiHelper.createDialog` 实例化后只写
- * 文案与尺寸 —— **代码对骨架零样式覆写**，摆位全部由基类的几何 @property 承载
- * （prefab 为准，编辑器里改 @property 即全弹窗生效）。
+ * 44×1 短金线 → 右上关闭键。由 Game 场景静态注入；标准弹窗统一「本体 prefab 内嵌壳实例」
+ * 后，标题与头部几何全烘在 `DialogFrame.prefab` 及各本体 prefab 的 override 里 ——
+ * **代码对骨架零样式覆写**（#2263）：运行时只写标题 string 与行为接线，不再按
+ * contentSize 重排头部四件。
  *
- * 几何重排 / 尺寸 / 编辑器摆位继承 `DialogFrameBase`；这里只留通用弹窗特有的
- * `Label` 形态标题、`bindDialogRoot`（#1717 嵌套真壳）与 DIALOG_CLOSE_EVENT 关闭广播。
+ * 这里只留通用弹窗特有的 `Label` 形态标题、`bindDialogRoot`（#1717 嵌套真壳）
+ * 与 DIALOG_CLOSE_EVENT 关闭广播。
  */
 /**
  * 骨架 prefab 固定节点名契约（#1386 弹窗 prefab 化第一期；#1895 自 configs/layout/dialogs/frame.ts 迁入）
  *
  * 静态骨架（底板/标题/关闭键/拖拽柄/短金线）与头部摆位几何固化在
- * `ui/prefabs/dialogs/DialogFrame.prefab`（DialogFrame 组件 @property 承载），
- * `GameUiHelper.createDialog` 实例化后只写文案与尺寸；这里登记 prefab 内的**固定节点名**
+ * `ui/prefabs/dialogs/DialogFrame.prefab` 及各本体 prefab 的壳实例 override 里
+ * （#2263 后 prefab 是唯一真相）；这里登记 prefab 内的**固定节点名**
  * —— 组件引用走 prefab 序列化的 @property 绑定（不走名字查找），本契约是**单测断言
- * prefab 结构的单一真相**（test-dialog-frame-prefab 按它解析，不手抄节点名；
- * prefab 改层级/重命名节点要同步这里）。
+ * prefab 结构的单一真相**（守点按它解析，不手抄节点名；prefab 改层级/重命名节点要同步这里）。
  *
  * #1863：运行时几何/配色读点已全部内联进组件
- * （面板皮肤 → VectorPlate、头部几何 → DialogFrameBase、缺省尺寸 → dialog-builder.DIALOG_FRAME_SIZE），
- * 原 `dialogFrame` 布局导出删除 —— 只剩本契约。
+ * （面板皮肤 → VectorPlate、缺省尺寸 → dialog-builder.DIALOG_FRAME_SIZE），
+ * 头部几何不再有运行时读点 —— 原 `dialogFrame` 布局导出删除，只剩本契约。
  */
 export const dialogFramePrefab = {
   nodes: {
@@ -67,14 +66,9 @@ export default class DialogFrame extends DialogFrameBase {
     return DialogFrame.hostPrefab;
   }
 
-  /** 居中标题（本骨架是 Label 直引；WardrobeFrame 是 Node + getter，见基类 titleTarget） */
+  /** 居中标题（本骨架 Label 直引；WardrobeFrame 是 Node + getter，两者都只写 string） */
   @property({ type: Label })
   public titleLabel: Label | null = null;
-
-  /** 标题节点（基类重排用，抹平两种骨架的引用形态） */
-  protected titleTarget(): Node | null {
-    return this.titleLabel?.node ?? null;
-  }
 
   /**
    * 行为接线的宿主弹窗根（#1717 嵌套真壳）
@@ -96,8 +90,7 @@ export default class DialogFrame extends DialogFrameBase {
       this.dialogRoot = null;
     }
     this.dialogRoot = root;
-    // 尺寸对齐：壳实例 override 的尺寸就是弹窗尺寸，root 应当同尺寸（prefab 已保证）
-    if (root) this.setSize(this.getComponent(UITransform)!.contentSize);
+    // #2263：头部几何与尺寸都来自 prefab（含内嵌壳 override），这里只改行为宿主，不碰样式。
   }
 
   /** 行为接线的目标节点（关闭 / 拖拽 / 置顶都作用于整窗根） */

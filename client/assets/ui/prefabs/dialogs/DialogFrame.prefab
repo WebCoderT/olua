@@ -408,7 +408,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 228.232,
+      "y": 225,
       "z": 0
     },
     "_lrot": {
@@ -829,15 +829,6 @@
     "titleRule": {
       "__id__": 22
     },
-    "titleInsetTop": 25,
-    "titleHeight": 24,
-    "titleWidthPadding": 60,
-    "ruleWidth": 44,
-    "ruleHeight": 1,
-    "ruleGap": 7,
-    "headDragHeight": 56,
-    "closeButtonInsetX": 27,
-    "closeButtonInsetY": 25,
     "titleLabel": {
       "__id__": 19
     },
