@@ -167,7 +167,7 @@ export default abstract class BaseDialog {
     blockClickThrough(this.dialog);
     LayerManager.addDialogToUILayer(this.dialog);
     this.dialog.on(DIALOG_CLOSE_EVENT, () => this.close());
-    this.body = UiHelper.createGroupNode(`${name}_body`, new Vec2());
+    this.body = new Node(`${name}_body`);
     this.dialog.addChild(this.body);
     build(this.dialog, this.body);
     this.onOpen();
