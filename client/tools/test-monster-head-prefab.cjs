@@ -131,8 +131,10 @@ function overrideValues(objs, pathKey) {
   return out;
 }
 
+/** 按规范化内容取摘要：Cocos 编辑器写 CRLF、生成器写 LF，裸字节 hash 会把换行差异误判成非幂等 */
 function sha(file) {
-  return require("node:crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+  return require("node:crypto").createHash("sha256").update(text).digest("hex");
 }
 
 try {

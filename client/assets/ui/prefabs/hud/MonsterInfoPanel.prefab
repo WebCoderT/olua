@@ -1695,6 +1695,9 @@
     },
     "_children": [
       {
+        "__id__": 132
+      },
+      {
         "__id__": 117
       }
     ],
@@ -1957,7 +1960,160 @@
       },
       {
         "__id__": 2
+      },
+      {
+        "__id__": 132
       }
     ]
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "MonsterAvatarFramePlate",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 116
+    },
+    "__editorExtras__": {},
+    "_prefab": {
+      "__id__": 134
+    }
+  },
+  {
+    "__type__": "cc.PrefabInstance",
+    "fileId": "LcWZFl1glQ1v7HMSPZZ4jg",
+    "prefabRootNode": {
+      "__id__": 1
+    },
+    "mountedChildren": [],
+    "mountedComponents": [],
+    "propertyOverrides": [
+      {
+        "__id__": 136
+      },
+      {
+        "__id__": 138
+      },
+      {
+        "__id__": 140
+      },
+      {
+        "__id__": 142
+      },
+      {
+        "__id__": 144
+      }
+    ],
+    "removedComponents": []
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 132
+    },
+    "asset": {
+      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
+    "instance": {
+      "__id__": 133
+    },
+    "targetOverrides": null
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "BrqZdwA+Nk6/vHrb5n7NF7"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 135
+    },
+    "propertyPath": [
+      "_contentSize"
+    ],
+    "value": {
+      "__type__": "cc.Size",
+      "width": 56,
+      "height": 64
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "Oztn45lVyW1h74VbiFsgUD"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 137
+    },
+    "propertyPath": [
+      "fill"
+    ],
+    "value": {
+      "__type__": "cc.Color",
+      "r": 25,
+      "g": 18,
+      "b": 9,
+      "a": 255
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "Oztn45lVyW1h74VbiFsgUD"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 139
+    },
+    "propertyPath": [
+      "border"
+    ],
+    "value": {
+      "__type__": "cc.Color",
+      "r": 198,
+      "g": 58,
+      "b": 32,
+      "a": 128
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "Oztn45lVyW1h74VbiFsgUD"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 141
+    },
+    "propertyPath": [
+      "radius"
+    ],
+    "value": 4
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "BrqZdwA+Nk6/vHrb5n7NF7"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 143
+    },
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "MonsterAvatarFramePlate"
   }
 ]

@@ -52,7 +52,17 @@ try {
   check(Boolean(view) && !("avatarBorder" in view), "prefab 组件不再序列化 avatarBorder");
 
   const frame = objs[frameId];
-  const childIdOf = (name) => (frame?._children ?? []).map((r) => r.__id__).find((id) => objs[id]?._name === name);
+  // Cocos 编辑器保存后，嵌套实例根节点的真名在 propertyOverrides 的 `_name`（节点自身 _name 缺省）
+  const nameOf = (id) => {
+    const node = objs[id];
+    if (node?._name) return node._name;
+    const info = node?._prefab && objs[node._prefab.__id__];
+    const inst = info?.instance && objs[info.instance.__id__];
+    return (inst?.propertyOverrides ?? [])
+      .map((r) => objs[r.__id__])
+      .find((o) => o?.propertyPath?.[0] === "_name")?.value;
+  };
+  const childIdOf = (name) => (frame?._children ?? []).map((r) => r.__id__).find((id) => nameOf(id) === name);
   const plateId = childIdOf("MonsterAvatarFramePlate");
   const picId = childIdOf("MonsterAvatarPic");
   check(plateId !== undefined, "头像框节点下有静态 GlassPanel 底板");
