@@ -52,9 +52,9 @@ try {
   for (const name of [
     "formatSoulAttributeValue", "formatSoulAttributeDiff", "applySoulShow", "mountTitleShow",
     "reflowHead", "activateGrowthButtonState", "wardrobeDiff", "WardrobeBadge",
-    "WardrobeCardSpec", "WardrobeDiffTone",
+    "WardrobeDiffTone",
   ]) check(gp.includes(name), `${name} 保留`);
-  check(gp.includes("export const TITLE_SHOW"), "TITLE_SHOW 常量随共享件走（与 appearance 守点一致）");
+  check(gp.includes("export const TITLE_SHOW") && !/export const TITLE_SHOW[\s\S]{0,180}new Size\(/.test(gp), "#2295：TITLE_SHOW 仅作槽位契约记录，不再持有样式几何");
   check(/throw new Error\("\[title-show\] BasicRole prefab missing title_show \(fail fast\)"\)/.test(gp), "title_show 缺件 fail-fast");
   check(!/insertChild\(|\.destroy\(\)/.test(gp), "称号外显不摘旧重建");
   check(helper.includes('export * from "./parts/growth-parts"'), "GameUiHelper 通配透传保持（命名导出不丢）");

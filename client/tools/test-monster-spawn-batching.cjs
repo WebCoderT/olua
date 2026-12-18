@@ -27,6 +27,7 @@ const manager = read("assets/ui/core/MonsterManager.ts");
 const ai = read("assets/ui/core/MonsterAI.ts");
 const helper = read("assets/ui/helpers/AnimationHelper.ts");
 const parts = read("assets/ui/helpers/parts/monster-parts.ts");
+const mapVisualOps = read("assets/ui/components/map/MapVisualOps.ts");
 const game = read("assets/ui/Game.ts");
 const loading = read("assets/configs/loading.ts");
 
@@ -62,7 +63,7 @@ check("Game.update 每帧驱动落场", /MonsterManager\.flushPendingSpawns\(/.t
 // C. 动画片段按需装
 check("AnimationHelper 提供首装待机的怪物入口", /static useMonsterAnimationPartial\(/.test(helper));
 check("AnimationHelper 提供切动作补装入口", /static ensureMonsterAction\(/.test(helper));
-check("怪物身体不再整包装片段", /useMonsterAnimationPartial\(/.test(parts) && !/useMonsterAnimation\(/.test(parts));
+check("怪物身体不再整包装片段（#2295 迁到 MapVisualOps）", /useMonsterAnimationPartial\(/.test(mapVisualOps) && !/useMonsterAnimation\(/.test(mapVisualOps));
 const playActionBlock = slice(ai, "private static playAction(", "/** 取怪物身体里的动画组件");
 check("playAction 切动作前补装片段", /this\.ensureActionClips\(node, animate, action\)/.test(playActionBlock));
 check("死亡动画第一次播前补装", /this\.ensureActionClips\(node, animate, ACTION\.DIE\)/.test(ai));

@@ -6,11 +6,10 @@
  * → body 容器 → build 回调 → onOpen 钩子；关闭统一 onClose 钩子 → 销毁 → 清引用。
  * 子类只写差异：自己的 layout、body 里建什么、订阅与定时器放 onOpen/onClose。
  */
-import { Node, Size, Vec2, instantiate, isValid } from "cc";
+import { Node,  Vec2,  instantiate,  isValid  } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import DialogFrame from "./DialogFrame";
 import LayerManager from "../../core/LayerManager";
-import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
 import ConfirmDialog from "./ConfirmDialog";
@@ -80,7 +79,7 @@ export function bindNestedShell(dialog: Node, config: DialogFrameConfig): void {
 export interface DialogFrameConfig {
   name: string;
   title: string;
-  size: Size;
+  size: { width: number; height: number };
 }
 
 export default abstract class BaseDialog {
@@ -130,7 +129,8 @@ export default abstract class BaseDialog {
     // close()，保证 onClose 钩子（退订/清定时器）不被跳过 —— 直 destroy 会漏掉它们。
     // 监听随节点销毁自动回收，close() 里再 destroy 一次由 isValid 挡住，不会双销毁。
     this.dialog.on(DIALOG_CLOSE_EVENT, () => this.close());
-    this.body = UiHelper.createGroupNode(`${config.name}_body`, new Vec2());
+    this.body = new Node();
+    this.body.name = `${config.name}_body`;
     this.dialog.addChild(this.body);
     build(this.dialog, this.body);
     // #2202：唯一的内嵌壳接管整窗行为；宿主根不画像素，也不再拆第二层壳

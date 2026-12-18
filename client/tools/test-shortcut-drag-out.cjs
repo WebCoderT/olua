@@ -30,7 +30,7 @@ const FILES = {
   slot: "assets/ui/components/hud/ShortcutKeySlot.ts",
   bar: "assets/ui/components/hud/ShortcutKeyBar.ts",
   visual: "assets/ui/utils/input/ShortcutSlotDragVisual.ts",
-  parts: "assets/ui/helpers/parts/ui-parts.ts",
+  parts: "assets/ui/components/common/NodeVisualOps.ts",
 };
 
 let failures = 0;

@@ -90,7 +90,7 @@ try {
   check(!/addComponent\(|createNode\(|createLabel\(|createSprite\(|setContentSize\(|setAnchorPoint\(/.test(parts), "role-parts 不再手拼 UI");
   check(/export function replayRoleLoop/.test(parts) && /export function getRankHeadText/.test(parts) && /export interface BottomNavButtonConfig/.test(parts), "动画 / 文案 / 类型保留");
   check(/export function useRoleAnimation/.test(parts) && /export function useMonsterAnimation/.test(parts), "两条动画入口保留");
-  check(/export const ROLE_NAME_STYLE/.test(parts), "常量 ROLE_NAME_STYLE 保留");
+  check(!/export const ROLE_NAME_STYLE/.test(parts), "#2295：样式常量 ROLE_NAME_STYLE 已删除（烘进 BasicRole.prefab）");
 
   const callers = {
     "assets/ui/components/hud/RoleExpBarView.ts": ["createVectorBar"],

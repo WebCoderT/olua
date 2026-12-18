@@ -6,8 +6,7 @@
  * 本文件只做数据组装、prefab 实例化、动态文案 / 显隐、事件绑定与摆位。
  */
 
-import { instantiate, isValid, Node, Size, UITransform, Vec2 } from "cc";
-import DialogFrame from "../../components/dialogs/DialogFrame";
+import { isValid, Node, UITransform } from "cc";
 import { getText } from "../../../configs/texts";
 import { monsterLabelOf } from "../../../configs/game-config";
 import { Equipment, Goods, isEquipment } from "../../../types/good";
@@ -15,8 +14,8 @@ import { goodShowAttributes } from "../../../configs/good";
 import { equipmentAttributeDiffs, equipmentCombatValue, equipmentSlots, formatSignedAttributeValue, getEquipmentNameParts, getRecyclePrice, splitEquipmentNameOccupation } from "../../../configs/equipments";
 import { detailBackgroundResource, resolveEquipmentDetailBackground } from "../../../configs/background";
 import LayerManager from "../../core/LayerManager";
-import { getPopupPosition } from "../../utils/layout/ScreenLayout";
 import { T } from "../../../configs/hudLayout";
+import { createDialog as opsCreateDialog, placeGoodDetailDialog as opsPlaceGoodDetailDialog, syncDialogSize } from "../../components/dialogs/DialogOps";
 import { BagCellMeta } from "../../../configs/items";
 import GoodDetailBody, { GoodDetailAttributeKey, GoodDetailAttributeValue, GoodDetailData } from "../../components/dialogs/GoodDetailBody";
 import GoodIconView from "../../components/common/GoodIconView";
@@ -26,7 +25,7 @@ import { trackUiPress } from "../../utils/input/Pointer";
 import { markClickThrough } from "../../utils/input/UiHit";
 
 /** 通用弹窗缺省尺寸（#1863 内联，原 configs dialogFrame.size = ui.css --dlg-w-md/--dlg-h-md） */
-export const DIALOG_FRAME_SIZE = new Size(T.stage.dlgWidthMd, T.stage.dlgHeightMd);
+export const DIALOG_FRAME_SIZE = { width: T.stage.dlgWidthMd, height: T.stage.dlgHeightMd };
 
 /** 「点中弹窗即浮到其它弹窗之上」：实现在 utils/input/DialogBehavior，这里 re-export 保持既有调用点 */
 export { bindDialogRaiseOnPress } from "../../utils/input/DialogBehavior";
@@ -37,18 +36,9 @@ export { bindDialogRaiseOnPress } from "../../utils/input/DialogBehavior";
  * prefab 由 Game 场景的 `Game.dialogHostPrefab` 注入；缺注入直接抛错（不留代码兜底路径）。
  * 代码只写宿主节点名、位置与数据驱动的面板尺寸；标题栏与外观烘在嵌套的 DialogFrame 本体。
  */
-export function createDialog(name: string, title: string, position: Vec2 = new Vec2(), size: Size = DIALOG_FRAME_SIZE) {
-    const prefab = DialogFrame.getHostPrefab();
-    if (!prefab) {
-      throw new Error("DialogHost.prefab 未注入：请确认 Game 场景 Game 组件的 dialogHostPrefab 字段已绑定（#2202）");
-    }
-    const dialog = instantiate(prefab);
-    dialog.name = name;
-    dialog.setPosition(position.x, position.y, 0);
-    dialog.getComponent(UITransform)!.setContentSize(size.width, size.height);
-    return dialog;
+export function createDialog(name: string, title: string, position: { x: number; y: number } = { x: 0, y: 0 }, size: { width: number; height: number } = DIALOG_FRAME_SIZE) {
+  return opsCreateDialog(name, title, position, size);
 }
-
 /**
  * 纯数据组装：物品详情要显示什么（与节点生命周期无关）
  *
@@ -132,8 +122,8 @@ interface HoverDetailView {
     border: Node | null;
     content: Node | null;
     data: GoodDetailData | null;
-    anchorCenter: Vec2;
-    anchorSize: Size;
+    anchorCenter: { x: number; y: number };
+    anchorSize: { width: number; height: number };
     placementAnchor: Node | null;
     syncSize: () => void;
 }
@@ -153,20 +143,18 @@ function ensureHoverDetailView(): HoverDetailView {
     const node = body.node;
     const content = node.getChildByName("good_detail_content");
     const contentTransform = content?.getComponent(UITransform) ?? null;
-    const dialogTransform = node.getComponent(UITransform)!;
     const view: HoverDetailView = {
       node,
       body,
       border: body.borderNode,
       content,
       data: null,
-      anchorCenter: new Vec2(),
-      anchorSize: new Size(),
+      anchorCenter: { x: 0, y: 0 },
+      anchorSize: { width: 0, height: 0 },
       placementAnchor: null,
       syncSize: () => {
         if (!isValid(node) || !contentTransform) return;
-        dialogTransform.setContentSize(contentTransform.contentSize);
-        view.body.applyBackground(dialogTransform.contentSize, 0);
+        syncDialogSize(node, content, (size, radius) => view.body.applyBackground(size, radius));
       },
     };
     if (content) content.on(Node.EventType.SIZE_CHANGED, view.syncSize);
@@ -189,7 +177,7 @@ function applyHoverDetail(view: HoverDetailView, good: Goods, anchor: Node, comp
     view.syncSize();
     const anchorWorld = anchor.getWorldPosition();
     const layerWorld = LayerManager.UILayer.getWorldPosition();
-    view.anchorCenter = new Vec2(anchorWorld.x - layerWorld.x, anchorWorld.y - layerWorld.y);
+    view.anchorCenter = { x: anchorWorld.x - layerWorld.x, y: anchorWorld.y - layerWorld.y };
     view.anchorSize = anchor.getComponent(UITransform)?.contentSize ?? GOOD_DETAIL.size;
     view.placementAnchor = anchor;
     placeGoodDetailDialog(view.node, view.anchorCenter, view.anchorSize);
@@ -292,15 +280,6 @@ export function bindGoodHoverDetail(
 }
 
 /** 把物品详情弹窗摆到物品旁（数据驱动的摆位，规则见 ScreenLayout.getPopupPosition） */
-export function placeGoodDetailDialog(dialog: Node, anchorCenter: Vec2, anchorSize: Size) {
-    const transform = dialog.getComponent(UITransform);
-    if (!transform) return;
-    const position = getPopupPosition(
-      anchorCenter,
-      anchorSize,
-      transform.contentSize,
-      GOOD_DETAIL.placement.gap,
-      GOOD_DETAIL.placement.screenMargin,
-    );
-    dialog.setPosition(position.x, position.y, 0);
+export function placeGoodDetailDialog(dialog: Node, anchorCenter: { x: number; y: number }, anchorSize: { width: number; height: number }) {
+  return opsPlaceGoodDetailDialog(dialog, anchorCenter, anchorSize);
 }

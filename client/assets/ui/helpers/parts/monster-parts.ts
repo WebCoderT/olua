@@ -6,20 +6,32 @@
  */
 
 
-import { Animation, BoxCollider2D, CircleCollider2D, Color, Graphics, isValid, Node, PolygonCollider2D, Prefab, Size, Sprite, UITransform, Vec2 } from "cc";
-import { instantiate } from "cc";
+import { Animation, BoxCollider2D, CircleCollider2D, isValid, Node, PolygonCollider2D, Prefab } from "cc";
 import MapEntity from "../../components/map/MapEntity";
-import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
+import type { Monster } from "../../../types/monster";
+import type { NPC, MapTeleportPoint } from "../../../types/map";
+import {
+  createMonsterBody as opsCreateMonsterBody,
+  createCollisionAreaNode as opsCreateCollisionAreaNode,
+  drawRange as opsDrawRange,
+  drawPolygonRange as opsDrawPolygonRange,
+  drawCircleRange as opsDrawCircleRange,
+  spawnMapEntity as opsSpawnMapEntity,
+} from "../../components/map/MapVisualOps";
 import { debugConfig } from "../../../configs/debug";
-import { getAnimationName } from "../../../configs/animation";
-import { ACTION, DIRECTION } from "../../../types/animation";
-import { Monster } from "../../../types/monster";
-import { NPC, MapTeleportPoint } from "../../../types/map";
-import LayerManager from "../../core/LayerManager";
 
-/** 范围标注样式（线宽/填充透明度/名称字号与尺寸 + 三套配色，见 configs/debug 的 rangeStyle） */
+/** 范围标注配色（由 configs/debug 的快照数据提供，本文件只按类别选 token） */
 const rangeStyle = debugConfig.rangeStyle;
+
+/**
+ * 地图实体 prefab 注入（#2166）：Game 场景把两份 prefab 静态注入，缺注入时创建实体直接抛错
+ */
+const entityPrefabs: { npc: Prefab | null; teleport: Prefab | null } = { npc: null, teleport: null };
+export function setMapEntityPrefabs(npc: Prefab | null, teleport: Prefab | null): void {
+  entityPrefabs.npc = npc;
+  entityPrefabs.teleport = teleport;
+}
 
 /** 碰撞范围显示类别（决定配色：静态障碍 / 角色自身） */
 export type ColliderRangeKind = "obstacle" | "role";
@@ -37,42 +49,15 @@ export function monsterBodyLift(monster: Monster): number {
 
   /** 创建怪物节点主体（身体 + 待机动画），碰撞体与点击事件由调用方处理 */
 export function createMonsterBody(monster: Monster): { node: Node; animate: Animation } {
-    const node = UiHelper.createNode("monster", new Vec2(), monster.contentSize);
-    // 锚点在脚下（#1758，与角色 `RoleDisplay` / NPC `createNpcNode` / 传送点逐字同口径）：
-    // 服务端下发的落点就是**地面点**，节点原点落在脚底才对得上地图与其它实体。
-    // 默认锚点（0.5/0.5）会把身体中心压在落点上 —— 越高的怪陷得越深。
-    node.getComponent(UITransform).setAnchorPoint(0.5, 0);
-    const animationNode = UiHelper.createNode("monster_animation");
-    animationNode.addComponent(Sprite);
-    // 外观偏移：画布中心默认落在外观节点原点，身体在画布里不居中 → 按 outOffset 回摆，
-    // 再把可见身体中心抬到脚下之上半高 —— 身体**底边**正好落在脚下 y=0
-    animationNode.setPosition(monster.outOffset.x, monster.outOffset.y + monsterBodyLift(monster), 0);
-    // 只装待机片段：attack/injured/die 等由 MonsterAI 切动作前按需补装，
-    // 避免进图一帧内为几百只怪各造 40 个动画状态（见 AnimationHelper.useMonsterAnimationPartial）
-    const animate = AnimationHelper.useMonsterAnimationPartial(getAnimationName(ACTION.STAND, DIRECTION.DOWN), animationNode, monster.out, monster.speedRate);
-    node.addChild(animationNode);
-    return { node, animate };
-  }
-
-/**
- * 地图实体 prefab 注入（#2166）：Game 场景把两份 prefab 静态注入，缺注入时创建实体直接抛错
- *
- * 不放 resources.load —— 与 npcDialogPrefab / mapTeleportDialogPrefab 同款静态注入口径；
- * 也不在缺注入时退回代码拼（#2142 硬规则，fail-fast 才不会被静默降级蒙混过关）。
- */
-const entityPrefabs: { npc: Prefab | null; teleport: Prefab | null } = { npc: null, teleport: null };
-export function setMapEntityPrefabs(npc: Prefab | null, teleport: Prefab | null): void {
-  entityPrefabs.npc = npc;
-  entityPrefabs.teleport = teleport;
+  return opsCreateMonsterBody(monster);
 }
-
-/** 实例化一份地图实体 prefab，取回根组件（缺 prefab / 缺组件都 fail-fast） */
+/**
+ * 取一份地图实体 prefab 实例（缺 prefab / 缺组件都 fail-fast）
+ *
+ * prefab 实例化实现迁到 components/map/MapVisualOps（#2295）；本文件只持有注入的 prefab 引用与业务数据。
+ */
 function instantiateEntity(prefab: Prefab | null, kind: string): { root: Node; view: MapEntity } {
-  if (!prefab) throw new Error(`[map-entity] ${kind} prefab 未注入：请确认 Game 场景的 npcEntityPrefab / teleportEntityPrefab 已绑定`);
-  const root = instantiate(prefab) as Node;
-  const view = root.getComponent(MapEntity);
-  if (!view) throw new Error(`[map-entity] ${kind} prefab 根上缺 MapEntity 组件`);
-  return { root, view };
+  return opsSpawnMapEntity(prefab, kind);
 }
 
   /** 创建NPC节点主体（名字 + 外观动画），位置与点击事件由调用方处理 */
@@ -129,9 +114,9 @@ export function createNpcNode(npc: NPC) {
    * @param name 对象名称（仅用于命名节点，便于在层级中定位）
    * @param size 区域尺寸
    */
-export function createCollisionAreaNode(name: string, size: Size) {
-    return UiHelper.createNode(`collision_${name}`, new Vec2(), size);
-  }
+export function createCollisionAreaNode(name: string, size: { width: number; height: number }) {
+  return opsCreateCollisionAreaNode(name, size);
+}
 
 
 
@@ -147,19 +132,18 @@ export function createCollisionAreaNode(name: string, size: Size) {
    * @param kind 类别（role 使用另一种配色，便于与静态障碍区分）
    * @return 显示节点（无碰撞体或开关关闭时为 null）
    */
-export function showColliderRange(node: Node, name?: string, kind: ColliderRangeKind = "obstacle") {
-    if (!debugConfig.colliderRange) return null;
-    const color = kind === "role" ? rangeStyle.roleColor : rangeStyle.obstacleColor;
-    // #1190：碰撞多边形（PolygonCollider2D）优先 —— 顶点是相对量，按顶点画多边形轮廓
-    const polygon = node.getComponent(PolygonCollider2D);
-    if (polygon) return drawPolygonRange(node, polygon.points, color, name ?? node.name);
-    // #1583：角色的碰撞体是圆（圆也有 offset，位置按 offset 摆）
-    const circle = node.getComponent(CircleCollider2D);
-    if (circle) return drawCircleRange(node, circle.radius, circle.offset, color, name ?? node.name);
-    const collider = node.getComponent(BoxCollider2D);
-    if (!collider) return null;
-    return drawRange(node, collider.size, collider.offset, color, name ?? node.name);
-  }
+export function showColliderRange(node: Node, name?: string, kind: "obstacle" | "role" = "obstacle") {
+  if (!debugConfig.colliderRange) return null;
+  const color = kind === "role" ? rangeStyle.roleColor : rangeStyle.obstacleColor;
+  // 碰撞多边形优先；角色是圆；其余是盒 —— 顺序不能换（圆会被当成无碰撞体跳过）
+  const polygon = node.getComponent(PolygonCollider2D);
+  if (polygon) return opsDrawPolygonRange(node, polygon.points, color, name ?? node.name);
+  const circle = node.getComponent(CircleCollider2D);
+  if (circle) return opsDrawCircleRange(node, circle.radius, circle.offset, color, name ?? node.name);
+  const collider = node.getComponent(BoxCollider2D);
+  if (!collider) return null;
+  return opsDrawRange(node, collider.size, collider.offset, color, name ?? node.name);
+}
 
   /**
    * 在节点上绘制范围框与名称尺寸（碰撞范围显示与区域范围显示共用的绘制实现）
@@ -171,34 +155,9 @@ export function showColliderRange(node: Node, name?: string, kind: ColliderRange
    * @param label 名称（空串则只画范围框）
    * @return 承载名称的显示节点
    */
-export function drawRange(node: Node, size: Size, offset: Vec2, color: Color, label: string) {
-    /** 范围框：按偏移换算矩形左下角（组件绘制在节点自身，不受子节点布局影响） */
-    const graphics = node.addComponent(Graphics);
-    graphics.lineWidth = rangeStyle.lineWidth;
-    graphics.strokeColor = color;
-    graphics.fillColor = new Color(color.r, color.g, color.b, rangeStyle.fillAlpha);
-    graphics.rect(offset.x - size.width / 2, offset.y - size.height / 2, size.width, size.height);
-    graphics.fill();
-    graphics.stroke();
-
-    /** 名称与尺寸：挂在纯分组节点上，避免目标节点是布局容器（如 NPC 节点）时子节点被 Layout 重排 */
-    const view = UiHelper.createGroupNode("collider_range_view", offset);
-    node.addChild(view);
-    // 图层挂载完成后再创建显示节点时也要跟随所在图层，否则会留在默认图层而不可见
-    LayerManager.setNodeToLayer(view, node.layer);
-    if (label)
-      view.addChild(
-        UiHelper.createLabel(
-          "collider_range_name",
-          `${label} ${Math.round(size.width)}×${Math.round(size.height)}`,
-          color,
-          rangeStyle.nameFontSize,
-          new Vec2(),
-          rangeStyle.nameSize,
-        ),
-      );
-    return view;
-  }
+export function drawRange(node: Node, size: { width: number; height: number }, offset: { x: number; y: number }, color: import("cc").Color, label: string) {
+  return opsDrawRange(node, size, offset, color, label);
+}
 
   /**
    * 绘制多边形碰撞范围（#1190：`showColliderRange` 的多边形分支用）
@@ -211,38 +170,9 @@ export function drawRange(node: Node, size: Size, offset: Vec2, color: Color, la
    * @param color 范围框与名称颜色
    * @param label 名称（空串则只画范围框）
    */
-export function drawPolygonRange(node: Node, points: Vec2[], color: Color, label: string) {
-    if (points.length < 3) return null;
-    const graphics = node.addComponent(Graphics);
-    graphics.lineWidth = rangeStyle.lineWidth;
-    graphics.strokeColor = color;
-    graphics.fillColor = new Color(color.r, color.g, color.b, rangeStyle.fillAlpha);
-    graphics.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i++) graphics.lineTo(points[i].x, points[i].y);
-    graphics.close();
-    graphics.fill();
-    graphics.stroke();
-
-    const xs = points.map((p) => p.x);
-    const ys = points.map((p) => p.y);
-    const width = Math.max(...xs) - Math.min(...xs);
-    const height = Math.max(...ys) - Math.min(...ys);
-    const view = UiHelper.createGroupNode("collider_range_view", new Vec2());
-    node.addChild(view);
-    LayerManager.setNodeToLayer(view, node.layer);
-    if (label)
-      view.addChild(
-        UiHelper.createLabel(
-          "collider_range_name",
-          `${label} ${Math.round(width)}×${Math.round(height)}`,
-          color,
-          rangeStyle.nameFontSize,
-          new Vec2(),
-          rangeStyle.nameSize,
-        ),
-      );
-    return view;
-  }
+export function drawPolygonRange(node: Node, points: { x: number; y: number }[], color: import("cc").Color, label: string) {
+  return opsDrawPolygonRange(node, points as any, color, label);
+}
 
 
 
@@ -257,31 +187,8 @@ export function drawPolygonRange(node: Node, points: Vec2[], color: Color, label
    * @param color 范围框与名称颜色
    * @param label 名称（空串则只画范围框）
    */
-export function drawCircleRange(node: Node, radius: number, offset: Vec2, color: Color, label: string) {
-    if (radius <= 0) return null;
-    const graphics = node.addComponent(Graphics);
-    graphics.lineWidth = rangeStyle.lineWidth;
-    graphics.strokeColor = color;
-    graphics.fillColor = new Color(color.r, color.g, color.b, rangeStyle.fillAlpha);
-    graphics.circle(offset.x, offset.y, radius);
-    graphics.fill();
-    graphics.stroke();
-
-    const view = UiHelper.createGroupNode("collider_range_view", offset);
-    node.addChild(view);
-    LayerManager.setNodeToLayer(view, node.layer);
-    if (label)
-      view.addChild(
-        UiHelper.createLabel(
-          "collider_range_name",
-          `${label} r=${Math.round(radius)}`,
-          color,
-          rangeStyle.nameFontSize,
-          new Vec2(),
-          rangeStyle.nameSize,
-        ),
-      );
-    return view;
-  }
+export function drawCircleRange(node: Node, radius: number, offset: { x: number; y: number }, color: import("cc").Color, label: string) {
+  return opsDrawCircleRange(node, radius, offset as any, color, label);
+}
 
 
