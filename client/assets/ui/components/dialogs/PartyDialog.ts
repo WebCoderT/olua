@@ -1,9 +1,8 @@
-import { instantiate, isValid, Label, Node, Size, Vec2 } from "cc";
+import { instantiate, isValid, Node, Prefab, Size } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import PartyStore from "../../core/PartyStore";
 import SocialStore from "../../core/SocialStore";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
-import UiHelper from "../../helpers/UiHelper";
 import CombatChannel, { PARTY_ACTION } from "../../utils/net/CombatChannel";
 import type { PartyAction, PartyInvite, PartyMemberEntry } from "../../utils/net/CombatChannel";
 import { relationLabels, partyTexts as texts } from "../../../configs/social";
@@ -11,8 +10,8 @@ import { T } from "../../../configs/tokens";
 import { clearChildren, hideStaticPreview } from "../../utils/node/NodeTree";
 import BaseDialog, { ConfirmHost, createListEmpty } from "./dialog-kit";
 import PartyBody from "./PartyBody";
+import PartyRow, { PartyCandidateAction, PartyRowData, PartyRowHandlers } from "./PartyRow";
 import TabItem from "./TabItem";
-import { createRoundedPanel } from "./tab-kit";
 import { roleLevelText } from "../../core/role-level-text";
 
 /** 两个页签（成员 / 邀请） */
@@ -22,58 +21,26 @@ type PartyTab = "members" | "invite";
 const TABS: PartyTab[] = ["members", "invite"];
 
 /**
- * 队伍弹窗几何（#1887 自 configs/layout/dialogs/social.ts 的 partyDialogLayout 内联）
+ * 队伍弹窗骨架几何（#1887 自 configs/layout/dialogs/social.ts 的 partyDialogLayout 内联）
  *
- * 静态件摆位烘在 PartyDialog.prefab（由 gen-party-board-prefabs.cjs 的镜像常量生成，两边同改）；
- * 这里只留**数据行**的几何与配色（成员 / 候选 / 邀请行仍按数据在运行时填文本、切 active）。
+ * 静态件（页签 / 小结 / 视口 / 底部三键 / 三种数据行）全烘在 PartyDialog.prefab 与
+ * PartyRow.prefab（由 gen-party-board-prefabs.cjs / gen-party-row-prefab.cjs 的镜像常量生成）。
+ * 数据行的几何 / 配色 / 字号已随 #2218 迁入 PartyRow.prefab，这里只留外壳必需的 name/title/size
+ * 与空态文案的样式（空态走 dialog-kit.createListEmpty，属 #2213 P1 子项，本刀不动）。
  * prefab 未注入即 fail-fast（#1857），无手拼兜底路径。文案住 configs/social.ts 的 partyTexts。
  */
 const layout = {
   name: "party_dialog",
   title: "队 伍",
   size: new Size(600, 460),
-  /** 成员行：名字 + 等级/状态（左）+ 动作按钮（右，最多两枚） */
-  row: {
-    size: new Size(552, 56),
-    /** 列表空态提示行高（#1115 批次 4 收编组件内联的 32） */
-    emptyHeight: 32,
-    fill: T.surface[1],
-    border: T.surface[3],
-    radius: T.radius.r2,
-    nameFontSize: T.fontSize.f13,
-    metaFontSize: T.fontSize.f11,
-    nameColor: T.text[1],
-    metaColor: T.text[3],
-    leaderColor: T.gold[4],
-    offlineColor: T.text[4],
-    /**
-     * 动作按钮的水平中心（两枚时左右各一；一枚时用 actionX）
-     * 小按钮宽 56.5：184 / 244 → 155.75~212.25 与 215.75~272.25，两枚间距 3.5、右缘留 3.75 不越行（#477）
-     */
-    actionX: 184,
-    action2X: 244,
-    /** 名字 / 次行的 x 见 quest 行的注释：文本框左缘 + 16 = 行内左缘（552 宽 → x = −100，宽 320） */
-    nameX: -100,
-    nameSize: new Size(320, 20),
-    metaX: -100,
-    metaSize: new Size(320, 18),
-  },
-  /** 邀请行（队伍页顶部的「某人邀请你」，高一点点放两枚按钮） */
-  inviteRow: {
-    size: new Size(552, 52),
-    fill: T.surface[2],
-    border: T.gold[2],
-    radius: T.radius.r2,
-    acceptX: 150,
-    declineX: 232,
-    /** 同上：文本框左缘 + 16 = 行内左缘（x = −100，宽 320），两枚小按钮落在 121.75~260.25 不越行 */
-    nameX: -100,
-    /** 标题 / 提示两行的中心 y（#1115 批次 3 收编组件内联的 10 / -12） */
-    titleY: 10,
-    hintY: -12,
-    nameSize: new Size(320, 20),
-    textFontSize: T.fontSize.f12,
-  },
+};
+
+/** 空列表的一句灰字样式（dialog-kit.createListEmpty 入参；样式归它，本刀不碰） */
+const emptyStyle = {
+  color: T.text[3],
+  fontSize: T.fontSize.f11,
+  width: 552,
+  height: 32,
 };
 
 /**
@@ -227,20 +194,34 @@ export default class PartyDialog extends BaseDialog {
 
   private render() {
     // 静态件都在 dialog/prefab 上，body 只是运行时挂行的容器；这里只清行、填数据
-    const content = this.prepareContent();
-    if (!content) return;
+    const view = this.view;
+    if (!view || !view.content || !view.rowPrefab) {
+      throw new Error("[party] PartyBody.rowPrefab / content 未绑，队伍行无法显示 —— 在 PartyDialog.prefab 的 PartyBody 上绑 PartyRow.prefab（#2218）");
+    }
+    const content = view.content;
+    clearChildren(content);
     this.renderSummary();
     this.paintFooter();
-    if (this.tab === "members") this.renderMembers(content);
-    else this.renderCandidates(content);
+    if (this.tab === "members") this.renderMembers(content, view.rowPrefab);
+    else this.renderCandidates(content, view.rowPrefab);
   }
 
-  /** 内容容器：用 prefab 的实体视口（只清行，滚动位置与视口本身都不重建） */
-  private prepareContent(): Node | null {
-    const view = this.view;
-    if (!view || !view.content) return null;
-    clearChildren(view.content);
-    return view.content;
+  /**
+   * 建一行队伍数据：instantiate `PartyRow.prefab` + 填数据（#2218）
+   *
+   * 行底 / 两列文字 / 邀请标题提示 / 动作按钮全烘在 PartyRow.prefab，这里只把动态文本与
+   * 状态交给 `PartyRow.apply()` —— 不 new 节点、不画 Graphics、不写坐标 / 尺寸 / 颜色。
+   */
+  private createRow(prefab: Prefab, name: string, data: PartyRowData, handlers: PartyRowHandlers): Node {
+    const node = instantiate(prefab);
+    node.name = name;
+    const row = node.getComponent(PartyRow);
+    if (!row || !row.isComplete()) {
+      node.destroy();
+      throw new Error("PartyRow.prefab @property 引用不全：两态行底 / 两档文字 / 邀请标题提示 / 动作按钮与灰字都要绑（#2218）");
+    }
+    row.apply(data, handlers);
+    return node;
   }
 
   /** 顶部小结：在队伍里显示人数 / 同图人数，没队伍显示一句引导 */
@@ -259,9 +240,26 @@ export default class PartyDialog extends BaseDialog {
   }
 
   /** 成员页：待处理邀请在前（有时效，先处理），然后是成员名单 */
-  private renderMembers(content: Node) {
+  private renderMembers(content: Node, prefab: Prefab) {
     const invites = PartyStore.pendingInvites();
-    invites.forEach((invite) => content.addChild(this.createInviteRow(invite)));
+    invites.forEach((invite) => {
+      const title = texts.inviteTitle
+        .split("{name}")
+        .join(invite.fromName)
+        .split("{count}")
+        .join(`${invite.memberCount}`)
+        .split("{limit}")
+        .join(`${invite.limit}`);
+      content.addChild(
+        this.createRow(
+          prefab,
+          `party_invite_${invite.fromRoleId}`,
+          // 邀请行的标题 / 提示 / 按钮文案全烘在 prefab，这里只拼标题里的动态名字与人数
+          { kind: "invite", name: "", meta: "", inviteTitle: title, leader: false, offline: false, leaderOps: false, inviteState: "invite" },
+          { onAccept: () => this.accept(invite), onDecline: () => this.decline(invite) },
+        ),
+      );
+    });
     const snapshot = PartyStore.current();
     if (!snapshot) {
       if (invites.length === 0) {
@@ -275,126 +273,56 @@ export default class PartyDialog extends BaseDialog {
     let others = 0;
     snapshot.members.forEach((member) => {
       if (member.roleId !== myRoleId) others += 1;
-      content.addChild(this.createMemberRow(member, myRoleId));
+      const isMe = !!myRoleId && member.roleId === myRoleId;
+      const name = `${member.name}${isMe ? "（我）" : ""}`;
+      // 等级统一格式（#2097）：整串「N转M级[累计T级]」
+      const meta = texts.memberMeta
+        .split("{level}")
+        .join(roleLevelText({ reborn: member.reborn, level: member.level, totalLevel: member.totalLevel }))
+        .split("{state}")
+        .join(this.stateOf(member));
+      content.addChild(
+        this.createRow(
+          prefab,
+          `party_member_${member.roleId}`,
+          {
+            kind: "member", name, meta, inviteTitle: "",
+            leader: member.leader, offline: !member.online,
+            // 队长对**别人**才有踢人 / 转让；对自己那行什么都不画（退出走底部按钮）
+            leaderOps: PartyStore.isLeader() && !isMe,
+            inviteState: "invite",
+          },
+          { onTransfer: () => this.transfer(member), onKick: () => this.kick(member) },
+        ),
+      );
     });
     if (others === 0) content.addChild(this.createEmpty(layout.name, texts.memberEmpty));
   }
 
   /** 邀请页：附近的人（同图才拉得到 —— 跨图邀请没有意义，服务端也只看得到在线的） */
-  private renderCandidates(content: Node) {
+  private renderCandidates(content: Node, prefab: Prefab) {
     const list = this.invitable();
     if (list.length === 0) {
       content.addChild(this.createEmpty(layout.name, texts.inviteEmpty));
       return;
     }
-    list.forEach((player) => content.addChild(this.createCandidateRow(player)));
-  }
-
-  /** 一条待处理邀请：谁邀请的 + 「同意 / 拒绝」 */
-  private createInviteRow(invite: PartyInvite) {
-    const row = layout.inviteRow;
-    const node = createRoundedPanel(`party_invite_${invite.fromRoleId}`, row.size, row.fill, row.border, row.radius);
-    const title = texts.inviteTitle
-      .split("{name}")
-      .join(invite.fromName)
-      .split("{count}")
-      .join(`${invite.memberCount}`)
-      .split("{limit}")
-      .join(`${invite.limit}`);
-    node.addChild(
-      UiHelper.createLabel(`party_invite_title_${invite.fromRoleId}`, title, layout.row.leaderColor, row.textFontSize, new Vec2(row.nameX, row.titleY), row.nameSize, Label.HorizontalAlign.LEFT),
-    );
-    node.addChild(
-      UiHelper.createLabel(`party_invite_hint_${invite.fromRoleId}`, texts.inviteHint, layout.row.metaColor, layout.row.metaFontSize, new Vec2(row.nameX, row.hintY), row.nameSize, Label.HorizontalAlign.LEFT),
-    );
-    node.addChild(this.createAction(`party_accept_${invite.fromRoleId}`, texts.accept, new Vec2(row.acceptX, 0), () => this.accept(invite)));
-    node.addChild(this.createAction(`party_decline_${invite.fromRoleId}`, texts.decline, new Vec2(row.declineX, 0), () => this.decline(invite)));
-    return node;
-  }
-
-  /** 一名队友：名字 + 等级/状态；队长对别人多「转让 / 踢出」 */
-  private createMemberRow(member: PartyMemberEntry, myRoleId: string) {
-    const row = layout.row;
-    const isMe = !!myRoleId && member.roleId === myRoleId;
-    const node = createRoundedPanel(`party_member_${member.roleId}`, row.size, row.fill, row.border, row.radius);
-    const name = `${member.name}${isMe ? "（我）" : ""}`;
-    node.addChild(
-      UiHelper.createLabel(
-        `party_member_name_${member.roleId}`,
-        name,
-        member.leader ? row.leaderColor : row.nameColor,
-        row.nameFontSize,
-        new Vec2(row.nameX, 12),
-        row.nameSize,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
-    const state = this.stateOf(member);
-    // 等级统一格式（#2097）：整串「N转M级[累计T级]」
-    const meta = texts.memberMeta
-      .split("{level}")
-      .join(roleLevelText({ reborn: member.reborn, level: member.level, totalLevel: member.totalLevel }))
-      .split("{state}")
-      .join(state);
-    node.addChild(
-      UiHelper.createLabel(
-        `party_member_meta_${member.roleId}`,
-        meta,
-        member.online ? row.metaColor : row.offlineColor,
-        row.metaFontSize,
-        new Vec2(row.metaX, -12),
-        row.metaSize,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
-    // 队长对**别人**才有踢人 / 转让；对自己那行什么都不画（退出走底部按钮）
-    if (PartyStore.isLeader() && !isMe) {
-      node.addChild(this.createAction(`party_transfer_${member.roleId}`, texts.transfer, new Vec2(row.action2X, 0), () => this.transfer(member)));
-      node.addChild(this.createAction(`party_kick_${member.roleId}`, texts.kick, new Vec2(row.actionX, 0), () => this.kick(member)));
-    }
-    return node;
-  }
-
-  /** 附近的一名玩家：名字 + 等级/关系 + 「邀请」 */
-  private createCandidateRow(player: { roleId: string; name: string; relation: string }) {
-    const row = layout.row;
-    const node = createRoundedPanel(`party_candidate_${player.roleId}`, row.size, row.fill, row.border, row.radius);
-    node.addChild(
-      UiHelper.createLabel(
-        `party_candidate_name_${player.roleId}`,
-        player.name,
-        row.nameColor,
-        row.nameFontSize,
-        new Vec2(row.nameX, 12),
-        row.nameSize,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
-    const meta = texts.inviteMeta.split("{relation}").join(relationLabels[player.relation as keyof typeof relationLabels] ?? "");
-    node.addChild(
-      UiHelper.createLabel(
-        `party_candidate_meta_${player.roleId}`,
-        meta,
-        row.metaColor,
-        row.metaFontSize,
-        new Vec2(row.metaX, -12),
-        row.metaSize,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
-    if (PartyStore.has(player.roleId)) {
-      node.addChild(
-        UiHelper.createLabel(`party_candidate_in_${player.roleId}`, texts.invited, row.metaColor, row.metaFontSize, new Vec2(row.actionX, 0), new Size(80, 20)),
+    list.forEach((player) => {
+      const meta = texts.inviteMeta.split("{relation}").join(relationLabels[player.relation as keyof typeof relationLabels] ?? "");
+      // 三态：已在队 / 已邀请等待回应（灰字，不绑点击）/ 可邀请（真按钮）—— 与 #498 口径一致
+      const inviteState: PartyCandidateAction = PartyStore.has(player.roleId)
+        ? "inParty"
+        : this.invited.has(player.roleId)
+          ? "wait"
+          : "invite";
+      content.addChild(
+        this.createRow(
+          prefab,
+          `party_candidate_${player.roleId}`,
+          { kind: "candidate", name: player.name, meta, inviteTitle: "", leader: false, offline: false, leaderOps: false, inviteState },
+          { onInvite: () => this.invite(player.roleId, player.name) },
+        ),
       );
-    } else if (this.invited.has(player.roleId)) {
-      // 灰字「等待回应」而不是「邀 请」：后者和旁边真按钮长得一样，玩家会以为还能再点（#498）
-      node.addChild(
-        UiHelper.createLabel(`party_candidate_wait_${player.roleId}`, texts.invitePending, row.metaColor, row.metaFontSize, new Vec2(row.actionX, 0), new Size(80, 20)),
-      );
-    } else {
-      node.addChild(this.createAction(`party_invite_${player.roleId}`, texts.invite, new Vec2(row.actionX, 0), () => this.invite(player.roleId, player.name)));
-    }
-    return node;
+    });
   }
 
   //#endregion
@@ -533,16 +461,7 @@ export default class PartyDialog extends BaseDialog {
 
   /** 空列表/空页的一句灰字 */
   private createEmpty(name: string, text: string) {
-    return createListEmpty(`${name}_empty`, text, { color: layout.row.metaColor, fontSize: layout.row.metaFontSize, width: layout.row.size.width, height: layout.row.emptyHeight });
-  }
-
-  /** 行底板（圆角 + 填充 + 描边；尺寸与配色全来自 layout） */
-
-  /** 行内小按钮（复用 HUD 小按钮的外观，位置由调用方给） */
-  private createAction(name: string, text: string, position: Vec2, onTap: () => void) {
-    const button = GameUiHelper.createSmallButtion(name, text, position);
-    button.on(Node.EventType.TOUCH_END, onTap, this);
-    return button;
+    return createListEmpty(`${name}_empty`, text, emptyStyle);
   }
 
   //#endregion

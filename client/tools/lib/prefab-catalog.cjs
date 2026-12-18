@@ -116,6 +116,7 @@ const FEATURES = {
   SocialRow: "social",
   GuildMemberTop: "social",
   PartyDialog: "social",
+  PartyRow: "social",
   GuildPanel: "social",
   MailDialog: "social",
 
