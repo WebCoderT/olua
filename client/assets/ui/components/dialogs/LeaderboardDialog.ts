@@ -46,7 +46,7 @@ import BaseDialog from "./dialog-kit";
 const layout = {
   name: "leaderboard_dialog",
   title: "排 行 榜",
-  size: new Size(600, 460),
+  size: Size.ZERO.clone().set(600, 460),
   /** 页签条整体与三颗页签的摆位 / 文案全烘在 LeaderboardFrame.prefab，代码只接业务键 */
   /** 顶部小结（共几人上榜 + 快照时刻；稿 `.rsum` 在页签下居中）——#1474 起摆位与样式在 LeaderboardFrame.prefab，这里只留「刚刚更新」的界线 */
   summary: {
@@ -54,7 +54,7 @@ const layout = {
     freshMs: 60_000,
   },
   /** 榜单列表：滚动区（视口 + 内容容器）已烘进 LeaderboardFrame.prefab，这里只留空态文案的宽高 */
-  list: { name: "leaderboard_list", size: new Size(556, 250) },
+  list: { name: "leaderboard_list", size: Size.ZERO.clone().set(556, 250) },
   /** 文案 */
   texts: {
     /** 顶部小结：共 {total} 人上榜 · {updated} 更新 */

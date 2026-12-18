@@ -250,7 +250,7 @@ export default class MapPreviewBody extends Component {
     this.panX = 0;
     this.panY = 0;
     this.setPreviewSize(width, height);
-    return new Size(width, height);
+    return Size.ZERO.clone().set(width, height);
   }
 
   /** 把预览图与三层绘制层一起设成同一尺寸（层跟随图，坐标换算才不会错位），并重算视图夹取 */

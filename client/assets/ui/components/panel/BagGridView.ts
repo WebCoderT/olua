@@ -429,7 +429,7 @@ export default class BagGridView extends Node {
 
   /** 拖动中：幽灵跟随指针，落点高亮摆到指针下的格子上 */
   private updateDrag(drag: BagDragState, point: Vec2) {
-    if (drag.ghost) GameUiHelper.followScreenPoint(drag.ghost, new Vec3(point.x, point.y, 0));
+    if (drag.ghost) GameUiHelper.followScreenPoint(drag.ghost, Vec3.ZERO.clone().set(point.x, point.y, 0));
     const target = this.hitCell(point);
     // 落点没变就不折腾高亮（拖动期间每帧都在移动，这里省掉无谓的换算）
     const current = drag.target;

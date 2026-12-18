@@ -24,7 +24,7 @@ import LotteryResultDialog from "./LotteryResultDialog";
 const LOTTERY_FRAME = {
   name: "lottery_dialog",
   title: getText("lottery_dialog_title"),
-  size: new Size(760, 460),
+  size: Size.ZERO.clone().set(760, 460),
   /** 每页陈列的奖品数（#2031 分页：100 条的池分 5 页，全部可达；概率仍按全量算） */
   pageSize: 20,
 };

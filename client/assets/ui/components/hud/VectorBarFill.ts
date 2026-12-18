@@ -16,7 +16,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
 export default class VectorBarFill extends Component {
   /** 填充色（经验 = 金 / 血 = 朱红，全部烘进各 prefab） */
   @property
-  public fillColor: Color = new Color(224, 86, 47, 255);
+  public fillColor: Color = Color.WHITE.clone().set(224, 86, 47, 255);
 
   /** 圆角 */
   @property

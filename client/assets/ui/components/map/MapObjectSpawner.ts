@@ -32,8 +32,8 @@ const POINT_INTERACT_RADIUS = 120;
  * **NPC 与传送点共用这一份**（#1545）：两类点位的容器几何本来就逐项同构（100×170 锚点 0.5/0），
  * 挡位也必须同值 —— 各写一套迟早漂。别给它改名回 NPC 专属。
  */
-const POINT_COLLIDER_SIZE = new Size(100, 60);
-const POINT_COLLIDER_OFFSET = new Vec2(0, 30);
+const POINT_COLLIDER_SIZE = Size.ZERO.clone().set(100, 60);
+const POINT_COLLIDER_OFFSET = Vec2.ZERO.clone().set(0, 30);
 
 /**
  * 地图对象生成器（NPC 点位 / 传送点 / 复活点）
@@ -81,9 +81,9 @@ export default class MapObjectSpawner {
     // 传送点先入层：它是地面上的门，NPC 站上来时应该压住它
     this.spawnTeleports(config);
     for (const point of config.npcs) {
-      this.spawnNpc(point.npcId, new Vec3(point.x, point.y));
+      this.spawnNpc(point.npcId, Vec3.ZERO.clone().set(point.x, point.y));
     }
-    this.revivePoint = config.revive ? new Vec3(config.revive.x, config.revive.y) : null;
+    this.revivePoint = config.revive ? Vec3.ZERO.clone().set(config.revive.x, config.revive.y) : null;
   }
 
   /** 地图的复活点（世界坐标；这张图没设复活点时 null） */
@@ -115,7 +115,7 @@ export default class MapObjectSpawner {
       GameUiHelper.showColliderRange(teleportNode, point.label);
       // 先入层再定位（同 spawnNpc：无父节点时 setWorldPosition 写进去的是本地坐标）
       LayerManager.addToMapLayer(teleportNode);
-      teleportNode.setWorldPosition(new Vec3(point.x, point.y));
+      teleportNode.setWorldPosition(Vec3.ZERO.clone().set(point.x, point.y));
       // 点击换图（#1552）：与 NPC 同款 —— 已在走近半径内直接换图，不在范围内先走过去、进圈再换。
       // 此前只做了显示与挡位，世界里的门点上去等于点地面（走一段就停在盒子外），只能开小地图弹窗点白点。
       teleportNode.on(Node.EventType.TOUCH_END, () => this.interactTeleport(point), this);
@@ -184,8 +184,8 @@ export default class MapObjectSpawner {
     }
     // 走过去再触发：目标点即 NPC 点位（占位是障碍，寻路会就近停在身边），进入范围圈即触发
     const accepted = AutoBattle.requestMoveToNear(
-      new Vec2(npcPos.x, npcPos.y),
-      new Vec2(npcPos.x, npcPos.y),
+      Vec2.ZERO.clone().set(npcPos.x, npcPos.y),
+      Vec2.ZERO.clone().set(npcPos.x, npcPos.y),
       POINT_INTERACT_RADIUS,
       fire,
     );

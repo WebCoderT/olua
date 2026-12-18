@@ -26,7 +26,7 @@ import { hideStaticPreview } from "../../utils/node/NodeTree";
 const AUTO_RECYCLE_FRAME = {
   name: "auto_recycle_dialog",
   title: getText("auto_recycle_title"),
-  size: new Size(520, 460),
+  size: Size.ZERO.clone().set(520, 460),
   /** 「一键回收」两步确认超时（毫秒） */
   confirmTimeout: 3000,
 };

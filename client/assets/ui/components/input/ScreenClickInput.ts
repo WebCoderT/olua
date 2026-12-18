@@ -89,8 +89,8 @@ export default class ScreenClickInput {
       if (isAttack && isCtrlPressed()) {
         const camera = LayerManager.camera;
         if (camera && isValid(camera.node)) {
-          const worldPoint = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
-          AutoBattle.requestMoveTo(new Vec2(worldPoint.x, worldPoint.y));
+          const worldPoint = camera.screenToWorld(Vec3.ZERO.clone().set(screenPoint.x, screenPoint.y, 0), Vec3.ZERO.clone());
+          AutoBattle.requestMoveTo(Vec2.ZERO.clone().set(worldPoint.x, worldPoint.y));
         }
       }
       return;
@@ -121,7 +121,7 @@ export default class ScreenClickInput {
     const distance = rolePosition
       ? Math.hypot(dropPosition.x - rolePosition.x, dropPosition.y - rolePosition.y)
       : Number.POSITIVE_INFINITY;
-    if (distance > dropRuntime.autoPickupRadius && AutoBattle.requestMoveTo(new Vec2(dropPosition.x, dropPosition.y))) return;
+    if (distance > dropRuntime.autoPickupRadius && AutoBattle.requestMoveTo(Vec2.ZERO.clone().set(dropPosition.x, dropPosition.y))) return;
     DropManager.pickup(node);
   }
 }

@@ -14,7 +14,7 @@ import { getText } from "../../../configs/texts";
 const NPC_SHOP_FRAME = {
   name: "npc_shop_dialog",
   title: getText("npc_shop_dialog_title"),
-  size: new Size(600, 460),
+  size: Size.ZERO.clone().set(600, 460),
 };
 
 /** 一行几张卡（原 layout.card.columns；4×130 + 3×12 = 556 与列表等宽，与生成器 L.columns 同源） */

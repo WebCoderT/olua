@@ -47,10 +47,10 @@ export default class TabItem extends Component {
   public backgroundSprite: Sprite | null = null;
   /** 选中时图片底的 tint（默认 = 原图不染） */
   @property
-  public activeTint: Color = new Color(255, 255, 255, 255);
+  public activeTint: Color = Color.WHITE.clone().set(255, 255, 255, 255);
   /** 未选中时图片底的 tint（置灰） */
   @property
-  public idleTint: Color = new Color(150, 150, 150, 255);
+  public idleTint: Color = Color.WHITE.clone().set(150, 150, 150, 255);
   /** 圆角半径 */
   @property
   public radius: number = T.radius.r2;

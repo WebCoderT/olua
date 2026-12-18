@@ -28,7 +28,7 @@ const layout = {
   /** 标题与眉题（眉题全中文分区词，与标题不用词重复——标题/眉题去重口径，2026-11-18） */
   title: "设置",
   /** 稿 `.settings`：520×250 */
-  size: new Size(520, 250),
+  size: Size.ZERO.clone().set(520, 250),
 };
 
 

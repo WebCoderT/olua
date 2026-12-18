@@ -178,8 +178,8 @@ export default class GuideOverlay extends Node {
     const pad = guideConfig.layout.spotPadding;
     if (!self || !target) return { x: 0, y: 0, width: 0, height: 0 };
     const box = target.getBoundingBoxToWorld();
-    const topLeft = self.convertToNodeSpaceAR(new Vec3(box.x, box.y + box.height, 0));
-    const bottomRight = self.convertToNodeSpaceAR(new Vec3(box.x + box.width, box.y, 0));
+    const topLeft = self.convertToNodeSpaceAR(Vec3.ZERO.clone().set(box.x, box.y + box.height, 0));
+    const bottomRight = self.convertToNodeSpaceAR(Vec3.ZERO.clone().set(box.x + box.width, box.y, 0));
     return {
       x: (topLeft.x + bottomRight.x) / 2,
       y: (topLeft.y + bottomRight.y) / 2,

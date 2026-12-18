@@ -176,7 +176,7 @@ export default class RankUpgradeDialog extends BaseDialog {
     const card = this.listCards[this.selectedLevel - 1];
     if (!this.listView || !this.listContent || !card || !isValid(card)) return;
     this.listContent.getComponent(Layout)?.updateLayout(true);
-    this.listView.scrollToOffset(new Vec2(0, -card.position.y - layout.list.size.height / 2));
+    this.listView.scrollToOffset(Vec2.ZERO.clone().set(0, -card.position.y - layout.list.size.height / 2));
   }
 
   /** 中/右两栏刷新：静态节点只写文本，不 clearChildren / createLabel */

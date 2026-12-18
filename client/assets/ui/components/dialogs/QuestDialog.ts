@@ -42,9 +42,9 @@ const TABS: QuestTab[] = ["active", "available"];
 const layout = {
   name: "quest_dialog",
   title: "任 务",
-  size: new Size(600, 480),
+  size: Size.ZERO.clone().set(600, 480),
   /** 任务列表几何（标题栏尺寸；行与视口全烘在 QuestDialog.prefab / QuestRow.prefab） */
-  list: { name: "quest_list", position: new Vec2(0, -43), size: new Size(558, 366) },
+  list: { name: "quest_list", position: Vec2.ZERO.clone().set(0, -43), size: Size.ZERO.clone().set(558, 366) },
   /**
    * 文案模板（只放随数据变化的动态模板与一次性飘字；静态文案 / 行外观全烘在
    * `QuestRow.prefab` / `QuestDialog.prefab`，运行时不写死界面文字，#2209）
