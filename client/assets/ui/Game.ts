@@ -67,6 +67,9 @@ import Card from "./components/common/Card";
 import DropItemView from "./components/common/DropItemView";
 import GoodIconView from "./components/common/GoodIconView";
 import ItemFxView from "./components/common/ItemFxView";
+import FloatingTextView from "./components/common/FloatingTextView";
+import SkillEffectView from "./components/common/SkillEffectView";
+import StatusIconView from "./components/common/StatusIconView";
 import WarehouseGridView from "./components/panel/WarehouseGridView";
 import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
@@ -423,6 +426,17 @@ export class Game extends Component {
   warehouseGridPrefab: Prefab | null = null;
 
   /**
+   * #2287 tip-fx 静态 UI 收敛的三份公共件：飘字 / 技能·状态特效 / 状态图标。
+   * 全部由场景静态注入，缺注入在取用时 fail-fast（不留手拼兜底）。
+   */
+  @property({ type: Prefab })
+  floatingTextPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  skillEffectPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  statusIconPrefab: Prefab | null = null;
+
+  /**
    * 时装弹窗**本体** prefab（#1599 批 3b）：外壳走 DialogFrame，当前穿戴行与
    * 卡片滚动区在 prefab（20 套卡片仍按 configs + 拥有状态运行时生成）。start 时注入给 FashionBody。
    */
@@ -758,6 +772,10 @@ export class Game extends Component {
     GoodIconView.setPrefab(this.goodIconPrefab);
     ItemFxView.setPrefab(this.itemFxVisualPrefab);
     WarehouseGridView.setPrefab(this.warehouseGridPrefab);
+    // #2287：飘字 / 技能·状态特效 / 状态图标的 prefab 静态注入
+    FloatingTextView.setPrefab(this.floatingTextPrefab);
+    SkillEffectView.setPrefab(this.skillEffectPrefab);
+    StatusIconView.setPrefab(this.statusIconPrefab);
     // 网络层接线（幂等，登录场景已调过一次）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 角色进度同步的失败出口：同步请求是静默的（不弹通用提示），

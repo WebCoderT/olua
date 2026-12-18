@@ -1,9 +1,10 @@
-import { _decorator, Component, Label, Node, director } from "cc";
+import { _decorator, Component, Label, Node, Prefab, director } from "cc";
 import SceneManager from "./core/SceneManager";
 import PreloadManager from "./core/PreloadManager";
 import StorageManager from "./core/StorageManager";
 import LoadingProgressView from "./components/LoadingProgressView";
 import ToneButton from "./components/common/ToneButton";
+import FloatingTextView from "./components/common/FloatingTextView";
 import { getText } from "../configs/texts";
 import { installNetwork } from "./utils/net/NetworkSetup";
 import { loadGameConfig } from "./utils/net/ConfigLoader";
@@ -72,6 +73,13 @@ export class Loading extends Component {
   @property({ type: Node })
   public failureRetryNode: Node | null = null;
 
+  /**
+   * 飘字 prefab（#2287）：加载场景也会 installNetwork，请求失败统一走 createErrorTipText；
+   * Loading 场景没有 Game 组件，注入点只能在本组件。未绑定时飘字工厂 fail-fast。
+   */
+  @property({ type: Prefab })
+  public floatingTextPrefab: Prefab | null = null;
+
   /** 已停在失败态（等玩家点「重试」） */
   private failed = false;
   /** 重试事件只绑一次（面板是常驻节点，不随显隐重建） */
@@ -108,6 +116,8 @@ export class Loading extends Component {
     if (!this.isComplete()) {
       throw new Error("[loading] Loading @property 引用不全：Loading.scene 的失败面板 / 文本 / 重试按钮接线缺失（#2213）");
     }
+    // 飘字 prefab（#2287）：本场景 installNetwork 的请求失败提示走 prefab + View
+    FloatingTextView.setPrefab(this.floatingTextPrefab);
     this.setProgress(0);
     this.load();
   }

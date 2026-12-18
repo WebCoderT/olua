@@ -7321,7 +7321,11 @@
         "__id__": 576
       }
     ],
-    "_id": "AWydgjx8xCesEJdsNP/UeR"
+    "_id": "AWydgjx8xCesEJdsNP/UeR",
+    "floatingTextPrefab": {
+      "__uuid__": "9e1b2c3d-4f50-4a61-8b7c-1d2e3f4a5b61",
+      "__expectedType__": "cc.Prefab"
+    }
   },
   {
     "__type__": "cc.UITransform",

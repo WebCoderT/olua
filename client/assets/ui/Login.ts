@@ -15,6 +15,7 @@ import { describeError } from "./utils/net/ApiError";
 import { installNetwork } from "./utils/net/NetworkSetup";
 import Session from "./utils/net/Session";
 import { blockClickThrough } from "./utils/input/UiHit";
+import FloatingTextView from "./components/common/FloatingTextView";
 import { InputField } from "./components/common/InputField";
 import AnnouncementNoticeDialog from "./components/dialogs/AnnouncementNoticeDialog";
 import AnnouncementNoticeBody from "./components/dialogs/AnnouncementNoticeBody";
@@ -76,6 +77,13 @@ export class Login extends Component {
    */
   @property({ type: Prefab })
   zoneSelectDialogPrefab: Prefab | null = null;
+
+  /**
+   * 飘字 prefab（#2287）：登录页没有 Game 组件，createTip 的 prefab 注入点只能在本组件。
+   * 未绑定时飘字工厂 fail-fast（不留手拼兜底）。
+   */
+  @property({ type: Prefab })
+  floatingTextPrefab: Prefab | null = null;
 
   /** 账号 / 密码输入框（节点上挂 cc.EditBox） */
   @property({ type: Node })
@@ -173,6 +181,8 @@ export class Login extends Component {
     AnnouncementNoticeBody.setPrefab(this.announcementNoticePrefab);
     // 选服弹窗本体 prefab（#1586）：同上，登录页专用
     ZoneSelectBody.setPrefab(this.zoneSelectDialogPrefab);
+    // 飘字 prefab（#2287）：本场景自己注入，createTip / createErrorTipText 走 prefab + View
+    FloatingTextView.setPrefab(this.floatingTextPrefab);
     // 全局接线（幂等）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 已有登录态（页面被误刷新 / 意外重载）→ 直接回选角，不让人重输账号密码。
@@ -208,7 +218,7 @@ export class Login extends Component {
     void this.loadNoticeLines();
     // 顶栏配置版本（公开接口）：拉不到就隐藏胶囊，不显示编造的版本号
     void this.loadVersionPill();
-    // 全局字体（#1636）：弹窗 / 飘字是运行时挂进来的，这里接管后续新增节点
+    // 全局字体（#1636）：弹窗是运行时挂进来的，这里接管后续新增节点（飘字字体已烘进 FloatingText.prefab，#2287）
   }
 
   //#region 交互接线（点击目标全在 prefab 里，这里只登记事件）

@@ -126,5 +126,8 @@
   "lib/DropItem.prefab": 0,
   "lib/GoodIcon.prefab": 0,
   "lib/ItemFxVisual.prefab": 0,
-  "lib/WarehouseGrid.prefab": 0
+  "lib/WarehouseGrid.prefab": 0,
+  "lib/FloatingText.prefab": 0,
+  "lib/SkillEffect.prefab": 0,
+  "lib/StatusIcon.prefab": 0
 }

@@ -56,6 +56,10 @@ const BASE = [
   "GoodIcon",
   "ItemFxVisual",
   "WarehouseGrid",
+  // #2287：飘字 / 技能·状态特效 / 状态图标的公共视觉骨架
+  "FloatingText",
+  "SkillEffect",
+  "StatusIcon",
 ];
 
 /** 公用组合件（由基础件拼成；名字留在这里，后续新增就加一行） */
