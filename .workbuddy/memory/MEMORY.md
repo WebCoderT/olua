@@ -41,7 +41,7 @@
 ## UI / prefab
 - 同步帧动画必须在入场景后 `play`，否则 `spriteFrame` 恒 null。
 - Cocos 编辑器回写可能**删除嵌套实例**（如 MonsterAvatarFramePlate），不是只重排 `__id__`；提交编辑器回写前必须跑 prefab 结构守点，0 dangling / 节点数增加不能证明安全。Windows 下按文件 hash 判幂等一律先 `.replace(/\r\n/g,"\n")`（编辑器 CRLF、生成器 LF）。
-- **生成器不是 build step**：`gen-*.cjs` 是首生成/一次性迁移工具。用户手改过的 prefab/scene 禁止重跑整份生成器或重烘，否则会把用户改的尺寸/位置/颜色/贴图恢复成生成值。新增静态件必须用 `prefab-patch.cjs` 最小补丁并保留既有 override；重跑前先 `git diff` + 语义对比，有手改差异就停。
+- **绝对规则（用户强制 2026-12-20）**：prefab/scene 静态 UI 必须手动在 Cocos 编辑器编辑；禁止使用生成器、禁止保留生成器代码；一次性脚本用完必须当场删除，不提交。`client/tools/gen-*.cjs` 全部删除，守点只校验静态 prefab/scene，不读/不跑生成器。
 - `TargetInfo.localID` 只有一段；编辑器回写易物化孤儿副本。改序列化必须 ↔ TS `@property` 一一对应。
 - HUD 样板 = BottomBar：子件烘 prefab，根 `@property(Node)` 集中引用，控制器只调 View 数据接口。
 - prefab 旧键名 = 绑定等于没绑：迁移残留键 TS 不认识会静默丢弃。
