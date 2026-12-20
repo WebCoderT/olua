@@ -13,6 +13,7 @@ import RoleParts from "../components/role/RoleParts";
 import RoleDisplay from "../components/role/RoleDisplay";
 import EffectManager, { EffectPlayableConfig } from "./EffectManager";
 import LayerManager from "./LayerManager";
+import ActorYSort from "./ActorYSort";
 import MonsterManager from "./MonsterManager";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { getDirectionByVector } from "../utils/battle/BattleMath";
@@ -759,7 +760,8 @@ export default class OtherPlayerManager {
     const roleAppearance = new RoleAppearance(display.clothNode!, display.weaponNode!, () => {});
     /** 名牌与身上特效（#1978）：与主角同一份装配代码（mountTitleShow / StatusEffectLayer） */
     GameUiHelper.mountTitleShow(head, appearance.ti ?? 0);
-    LayerManager.addToGameLayer(node);
+    LayerManager.addToActorSortLayer(node);
+    ActorYSort.register(node, 0, "other");
     // 外观动画**入场景之后**再装载（#588 同一个 Cocos 3.8.7 坑，见 MonsterManager.spawn 注释）：
     // 在「还没挂进场景」的节点上 play，state 建得出来，但节点启用后不会自动恢复 ——
     // Sprite.spriteFrame 一直是 null，**站着不动的远端玩家整具身体空白**（名字 / 称号 / 军衔 /

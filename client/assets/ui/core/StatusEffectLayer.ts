@@ -66,9 +66,15 @@ export default class StatusEffectLayer {
     if (same && this.effectNodes.has(slot)) return;
     this.destroyEffect(slot);
     const node = GameUiHelper.createSkillEffect(`status_effect_${slot}`);
-    // 地面圈这类必须压在脚下：记录的 layer 决定挂在哪一层（#1685 起状态也认这一列）
-    if (record.layer === "under") LayerManager.addToEffectUnderLayer(node);
-    else LayerManager.addToEffectLayer(node);
+    // 地面圈 / 脚下光环压在角色身体下方：优先挂进 BasicRole 内的 effect_under_slot，
+    // 这样它跟角色一起参与 Y 排序；旧 prefab 没槽位时才退回独立 effect_under_layer。
+    if (record.layer === "under") {
+      const slot = this.effectUnderSlot();
+      if (slot) slot.addChild(node);
+      else LayerManager.addToEffectUnderLayer(node);
+    } else {
+      LayerManager.addToEffectLayer(node);
+    }
     const scale = record.scale > 0 ? record.scale : 1;
     node["setScale"](scale, scale, 1);
     // 挂点一次算好（不用「先填 0 再立刻重算」）：朝向取不到就按记录的第 0 组兜底
@@ -147,6 +153,12 @@ export default class StatusEffectLayer {
     entry.direction = next.direction;
     entry.offsetX = next.offsetX;
     entry.offsetY = next.offsetY;
+  }
+
+  /** 脚下特效槽：BasicRole.prefab 里的空节点，渲染顺序排在身体之前 */
+  private effectUnderSlot(): Node | null {
+    if (!this.owner || !isValid(this.owner)) return null;
+    return this.owner.getChildByName("effect_under_slot") ?? this.owner;
   }
 
   private followOwner(entry: { node: Node; offsetX: number; offsetY: number }) {
