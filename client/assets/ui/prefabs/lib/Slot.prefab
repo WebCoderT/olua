@@ -711,7 +711,8 @@
     "empty": false,
     "_id": "",
     "bakedNodes": [],
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.CompPrefabInfo",

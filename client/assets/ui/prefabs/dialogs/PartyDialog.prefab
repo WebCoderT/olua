@@ -2494,7 +2494,8 @@
         "__id__": 262
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",

@@ -248,7 +248,8 @@
         "__id__": 117
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.CompPrefabInfo",
@@ -540,7 +541,8 @@
         "__id__": 121
       }
     ],
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.CompPrefabInfo",
@@ -1900,13 +1902,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 160
+      "r": 194,
+      "g": 146,
+      "b": 69,
+      "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "be328e17-c17e-447a-ac6b-8be8b75f2dba@f9941",
+      "__uuid__": "47e03347-f0ac-49e8-a1bb-070dbed7008b@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,

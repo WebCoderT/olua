@@ -1340,7 +1340,8 @@
         "__id__": 275
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -2065,7 +2066,8 @@
         "__id__": 283
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -2790,7 +2792,8 @@
         "__id__": 291
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",

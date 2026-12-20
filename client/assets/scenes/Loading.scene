@@ -2026,7 +2026,8 @@
         "__id__": 278
       }
     ],
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.Node",
@@ -4508,10 +4509,10 @@
       "r": 194,
       "g": 146,
       "b": 69,
-      "a": 66
+      "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "2e37f8f5-d34a-4c06-a9b9-96ef2aac1dc5@f9941",
+      "__uuid__": "a9003e0b-1711-4b56-a471-77f5201b587e@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,

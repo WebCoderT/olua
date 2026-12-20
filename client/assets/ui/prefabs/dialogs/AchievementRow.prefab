@@ -272,7 +272,8 @@
         "__id__": 235
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -432,7 +433,8 @@
         "__id__": 243
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -1548,7 +1550,8 @@
         "__id__": 247
       }
     ],
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.Node",
@@ -1970,7 +1973,8 @@
         "__id__": 251
       }
     ],
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.Node",
@@ -2392,7 +2396,8 @@
         "__id__": 255
       }
     ],
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.Node",
@@ -2814,7 +2819,8 @@
         "__id__": 259
       }
     ],
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.Node",
@@ -4013,7 +4019,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "7bb985be-668d-4cd2-aed5-e837db204d11@f9941",
+      "__uuid__": "d29eb336-d800-4110-a731-3241311e01f9@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -4162,7 +4168,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "7bb985be-668d-4cd2-aed5-e837db204d11@f9941",
+      "__uuid__": "d29eb336-d800-4110-a731-3241311e01f9@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -4311,7 +4317,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "2e195a6d-4264-455c-ac05-273c532e25c4@f9941",
+      "__uuid__": "d29eb336-d800-4110-a731-3241311e01f9@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -4460,7 +4466,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "9d2d6c45-aa40-45da-aca5-fb4f14bb861c@f9941",
+      "__uuid__": "d29eb336-d800-4110-a731-3241311e01f9@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,

@@ -825,7 +825,8 @@
     "danger": {
       "__id__": 74
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -959,7 +960,7 @@
       "a": 36
     },
     "_spriteFrame": {
-      "__uuid__": "4bcbe47e-7dbe-4003-aeed-84cb6132b96c@f9941",
+      "__uuid__": "547f4cf1-c68e-4655-a908-3c690b443591@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -1108,7 +1109,7 @@
       "a": 46
     },
     "_spriteFrame": {
-      "__uuid__": "4bcbe47e-7dbe-4003-aeed-84cb6132b96c@f9941",
+      "__uuid__": "547f4cf1-c68e-4655-a908-3c690b443591@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,

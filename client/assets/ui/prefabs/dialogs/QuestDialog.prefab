@@ -1526,7 +1526,8 @@
         "__id__": 414
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.CompPrefabInfo",
@@ -2575,7 +2576,8 @@
         "__id__": 422
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.CompPrefabInfo",
@@ -3624,7 +3626,8 @@
         "__id__": 430
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.CompPrefabInfo",

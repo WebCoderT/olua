@@ -147,7 +147,8 @@
         "__id__": 9
       }
     ],
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -270,7 +271,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "418c2370-d467-46a9-a4b8-db9447d23612@f9941",
+      "__uuid__": "9a28a825-935a-4d05-ae98-e2430bbb9833@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,

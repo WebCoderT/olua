@@ -275,7 +275,8 @@
         "__id__": 508
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -620,7 +621,8 @@
         "__id__": 592
       }
     ],
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.Node",
@@ -1755,7 +1757,8 @@
         "__id__": 516
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -2198,7 +2201,8 @@
         "__id__": 524
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -2718,7 +2722,8 @@
         "__id__": 532
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -3161,7 +3166,8 @@
         "__id__": 540
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -3761,7 +3767,8 @@
         "__id__": 548
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -4204,7 +4211,8 @@
         "__id__": 556
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -4724,7 +4732,8 @@
         "__id__": 564
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -5167,7 +5176,8 @@
         "__id__": 572
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -5687,7 +5697,8 @@
         "__id__": 580
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -6130,7 +6141,8 @@
         "__id__": 588
       }
     ],
-    "__bakedGlassV2": true
+    "__bakedGlassV2": true,
+    "__bakedGlassV3": true
   },
   {
     "__type__": "cc.Node",
@@ -10997,7 +11009,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "418c2370-d467-46a9-a4b8-db9447d23612@f9941",
+      "__uuid__": "9a28a825-935a-4d05-ae98-e2430bbb9833@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,

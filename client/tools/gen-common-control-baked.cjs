@@ -239,8 +239,13 @@ function addBaked(ctx, hostId, name, spec, tint, active = true, reuseId = -1) {
   const shape = writeShape(rasterSpec);
   const { w, h } = spec;
   const sliced = Boolean(rasterSpec.slice);
-  const id = reuseId >= 0 && ctx.b.objs[reuseId] ? reuseId : ctx.b.group(name, hostId, { w, h, anchor: [0.5, 0.5], active });
-  if (reuseId >= 0 && ctx.b.objs[reuseId]) {
+  // v2 迁移：按名字复用已烘节点，避免旧 __bakedCommon 组件重烘时重复叠层。
+  const existing = (ctx.b.objs[hostId]?._children ?? [])
+    .map((r) => r.__id__)
+    .find((id) => ctx.b.objs[id]?._name === name) ?? -1;
+  const targetId = reuseId >= 0 ? reuseId : existing;
+  const id = targetId >= 0 && ctx.b.objs[targetId] ? targetId : ctx.b.group(name, hostId, { w, h, anchor: [0.5, 0.5], active });
+  if (targetId >= 0 && ctx.b.objs[targetId]) {
     // v1 → v2 迁移：保留节点与 fileId，只换 SpriteFrame 并切 SLICED，避免重复底板。
     const sprite = ctx.b.objs.find((o) => o && o.__type__ === "cc.Sprite" && o.node?.__id__ === id);
     const transform = ctx.b.objs.find((o) => o && o.__type__ === "cc.UITransform" && o.node?.__id__ === id);
@@ -412,7 +417,7 @@ function bakeBadge(ctx, nodeId, comp, size) {
   const r = Math.min(comp.radius ?? T.radius.rPill, h / 2);
   const borderNode = addBaked(ctx, nodeId, "baked_badge_border", mask("round", w, h, { r }), cval(p.border), comp.showPlate === true);
   const fillNode = addBaked(ctx, nodeId, "baked_badge_fill", mask("round", Math.max(1, w - 2), Math.max(1, h - 2), { r: Math.max(0, r - 1) }), cval(p.fill), comp.showPlate === true);
-  return { borderNode, fillNode };
+  return { bakedNodes: [borderNode, fillNode], borderNode, fillNode };
 }
 
 function bakeRoundRect(ctx, nodeId, comp, size) {
@@ -515,8 +520,8 @@ function bakeFile(rel) {
       if (!comp || comp.__type__ !== type) continue;
       // VectorPlate 从 v1 整图拉伸迁到 v2 九宫格：只在已标记 v2 时跳过，复用旧节点改 SpriteFrame。
       const marker = name === "VectorPlate" ? "__bakedPlateV4"
-        : name === "GlassPanel" ? "__bakedGlassV2"
-          : name === "RoleCard" ? "__bakedRoleCardV2" : "__bakedCommon";
+        : name === "GlassPanel" ? "__bakedGlassV3"
+          : name === "RoleCard" ? "__bakedRoleCardV2" : "__bakedCommonV2";
       if (comp[marker] === true) continue;
       const nodeId = comp.node?.__id__;
       if (!Number.isInteger(nodeId) || !objs[nodeId]) continue;

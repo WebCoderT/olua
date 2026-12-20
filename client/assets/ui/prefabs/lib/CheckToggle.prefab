@@ -442,7 +442,8 @@
       "__id__": 36
     },
     "bakedNodes": [],
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "__bakedCommonV2": true
   },
   {
     "__type__": "cc.PrefabInfo",
