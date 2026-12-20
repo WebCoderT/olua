@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsBoolean, IsDefined, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDefined, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { MonsterDropRow, MonsterRow } from "../../../database/rows";
 import type { MonsterPresentationRow } from "../../../database/rows";
@@ -49,6 +49,17 @@ export const MONSTER_DEFAULT_DETECT_RANGE = 150;
  * 命中不了就 400，所以路径穿越（`../` / 绝对路径）在两道防线上都过不去。
  */
 export const MONSTER_RESOURCE_DIR_MAX = 64;
+
+/** 可选中节点尺寸 / 8 向偏移的防御性上限（像素） */
+export const MONSTER_SELECT_SIZE_MAX = 2000;
+export const MONSTER_OFFSET_LIMIT = 2000;
+
+/** 动画缩放区间（与人物外观同口径；0.1 / 10 已远超肉眼可辨两端） */
+export const MONSTER_SCALE_MIN = 0.1;
+export const MONSTER_SCALE_MAX = 10;
+
+/** 怪物 8 向偏移固定长度（与人物外观 / 装备 outPositions 同口径） */
+export const MONSTER_DIRECTIONS = 8;
 
 /** 素材目录 / 图标名只填名字，不带路径分隔符（是否真实存在由 service 对照清单校验） */
 const RESOURCE_NAME_PATTERN = /^[^/\\]+$/;
@@ -127,11 +138,32 @@ export class OutOffsetDto {
   y: number;
 }
 
+/** 8 向动画偏移单点（顺序同客户端 configs/animation.directions） */
+export class MonsterPointDto {
+  @ApiProperty({ description: "x（向右为正）", minimum: -MONSTER_OFFSET_LIMIT, maximum: MONSTER_OFFSET_LIMIT })
+  @IsNumber({}, { message: "x 必须是数字" })
+  @Min(-MONSTER_OFFSET_LIMIT)
+  @Max(MONSTER_OFFSET_LIMIT)
+  x: number;
+
+  @ApiProperty({ description: "y（向上为正）", minimum: -MONSTER_OFFSET_LIMIT, maximum: MONSTER_OFFSET_LIMIT })
+  @IsNumber({}, { message: "y 必须是数字" })
+  @Min(-MONSTER_OFFSET_LIMIT)
+  @Max(MONSTER_OFFSET_LIMIT)
+  y: number;
+}
+
 /** 可见身体尺寸（像素；碰撞盒 / 点击选中 / 头顶血条位置都由它决定） */
 export class ContentSizeDto {
-  @ApiProperty({ description: "宽（像素）" })
+  @ApiProperty({ description: "宽（像素）", minimum: 0, maximum: MONSTER_SELECT_SIZE_MAX })
+  @IsNumber({}, { message: "尺寸必须是数字" })
+  @Min(0)
+  @Max(MONSTER_SELECT_SIZE_MAX)
   width: number;
-  @ApiProperty({ description: "高（像素）" })
+  @ApiProperty({ description: "高（像素）", minimum: 0, maximum: MONSTER_SELECT_SIZE_MAX })
+  @IsNumber({}, { message: "尺寸必须是数字" })
+  @Min(0)
+  @Max(MONSTER_SELECT_SIZE_MAX)
   height: number;
 }
 
@@ -158,6 +190,14 @@ export class MonsterPresentationDto {
   outOffset: OutOffsetDto;
   @ApiProperty({ description: "可见身体尺寸（碰撞盒 / 点击选中 / 头顶血条位置都由它决定）", type: ContentSizeDto })
   contentSize: ContentSizeDto;
+  @ApiProperty({ description: "可选中节点尺寸（prefab 根节点，动画 / 头部都挂在它内部）", type: ContentSizeDto })
+  selectSize: ContentSizeDto;
+  @ApiProperty({ description: "动画横/纵缩放（与人物外观同口径）" })
+  scaleX: number;
+  @ApiProperty({ description: "动画纵缩放（与人物外观同口径）" })
+  scaleY: number;
+  @ApiProperty({ description: "8 向动画偏移（顺序 up → left_up）", type: [MonsterPointDto] })
+  positions: MonsterPointDto[];
   @ApiProperty({ description: "移动速度（刚体线速度单位）" })
   moveSpeed: number;
   @ApiProperty({ description: "是否主动攻击玩家（服务端权威 AI 读它决定要不要扑人；关掉后只游走、被打才记恨）" })
@@ -185,6 +225,10 @@ export class MonsterPresentationDto {
     dto.out = row.out;
     dto.outOffset = { x: Number(row.out_offset_x) || 0, y: Number(row.out_offset_y) || 0 };
     dto.contentSize = { width: Number(row.content_width) || 0, height: Number(row.content_height) || 0 };
+    dto.selectSize = { width: Number(row.select_width) || 0, height: Number(row.select_height) || 0 };
+    dto.scaleX = Number(row.scale_x) || 1;
+    dto.scaleY = Number(row.scale_y) || 1;
+    dto.positions = parseMonsterPositions(row.positions);
     dto.moveSpeed = Number(row.move_speed) || 0;
     dto.aggressive = Number(row.aggressive) === 1;
     dto.detectRange = Number(row.detect_range) || 0;
@@ -208,6 +252,29 @@ function parseSpeedRate(text: string | undefined): Record<string, number> | unde
   } catch {
     return undefined;
   }
+}
+
+/** 落库的 8 向偏移 JSON → 定长 8 项，缺项按 0（与装备 outPositions 同口径） */
+export function parseMonsterPositions(text: string | undefined): MonsterPointDto[] {
+  let parsed: unknown = [];
+  try { parsed = text ? JSON.parse(text) : []; } catch { parsed = []; }
+  const list = Array.isArray(parsed) ? parsed : [];
+  return Array.from({ length: MONSTER_DIRECTIONS }, (_, index) => {
+    const item = list[index] as { x?: unknown; y?: unknown } | undefined;
+    const x = Number(item?.x);
+    const y = Number(item?.y);
+    return { x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0 };
+  });
+}
+
+/** 8 向偏移 → 落库 JSON（定长 8 项） */
+export function serializeMonsterPositions(points: MonsterPointDto[]): string {
+  return JSON.stringify(parseMonsterPositions(JSON.stringify(points)));
+}
+
+/** 8 向偏移全 0 的落库值 */
+export function zeroMonsterPositions(): string {
+  return JSON.stringify(Array.from({ length: MONSTER_DIRECTIONS }, () => ({ x: 0, y: 0 })));
 }
 
 /** 一条怪物基础数据（玩家侧快照下发这一个） */
@@ -384,6 +451,38 @@ export class UpdateMonsterPresentationDto {
   @Length(1, MONSTER_RESOURCE_DIR_MAX, { message: `图标名不能超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符` })
   @Matches(RESOURCE_NAME_PATTERN, { message: "图标只填名字，不要带路径分隔符" })
   icon?: string;
+
+  @ApiPropertyOptional({ description: "可选中节点尺寸（不传则不改）", type: ContentSizeDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ContentSizeDto)
+  selectSize?: ContentSizeDto;
+
+  @ApiPropertyOptional({ description: "动画横向缩放（不传则不改）", minimum: MONSTER_SCALE_MIN, maximum: MONSTER_SCALE_MAX })
+  @IsOptional()
+  @IsNumber({}, { message: "缩放必须是数字" })
+  @Min(MONSTER_SCALE_MIN)
+  @Max(MONSTER_SCALE_MAX)
+  scaleX?: number;
+
+  @ApiPropertyOptional({ description: "动画纵向缩放（不传则不改）", minimum: MONSTER_SCALE_MIN, maximum: MONSTER_SCALE_MAX })
+  @IsOptional()
+  @IsNumber({}, { message: "缩放必须是数字" })
+  @Min(MONSTER_SCALE_MIN)
+  @Max(MONSTER_SCALE_MAX)
+  scaleY?: number;
+
+  @ApiPropertyOptional({
+    description: "8 向动画偏移（整份替换，必须正好 8 项，顺序 up → left_up）",
+    type: [MonsterPointDto],
+  })
+  @IsOptional()
+  @IsArray({ message: "8 向偏移必须是数组" })
+  @ArrayMinSize(MONSTER_DIRECTIONS, { message: `8 向偏移必须正好 ${MONSTER_DIRECTIONS} 项` })
+  @ArrayMaxSize(MONSTER_DIRECTIONS, { message: `8 向偏移必须正好 ${MONSTER_DIRECTIONS} 项` })
+  @ValidateNested({ each: true })
+  @Type(() => MonsterPointDto)
+  positions?: MonsterPointDto[];
 }
 
 /**

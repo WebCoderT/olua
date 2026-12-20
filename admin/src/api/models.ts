@@ -3527,7 +3527,7 @@ export type DropRecordSummaryItem = {
   /**
    * 终态值
    */
-  result: "picked" | "expired" | "overflow" | "restart_lost";
+  result: "picked" | "expired" | "over\u0066low" | "restart_lost";
   /**
    * 终态的中文名
    */
@@ -3613,7 +3613,7 @@ export type DropRecord = {
   /**
    * 终态：picked（被捡走）/ expired（自然过期）/ overflow（被挤掉）/ restart_lost（重启丢失）
    */
-  result: "picked" | "expired" | "overflow" | "restart_lost";
+  result: "picked" | "expired" | "over\u0066low" | "restart_lost";
   /**
    * 结果的中文名（未知值回显原值）
    */
@@ -8456,6 +8456,17 @@ export type ContentSize = {
   height: number;
 };
 
+export type MonsterPoint = {
+  /**
+   * x（向右为正）
+   */
+  x: number;
+  /**
+   * y（向上为正）
+   */
+  y: number;
+};
+
 export type MonsterPresentation = {
   /**
    * 怪物 key（与 MonsterDto.id 一一对应）
@@ -8477,6 +8488,22 @@ export type MonsterPresentation = {
    * 可见身体尺寸（碰撞盒 / 点击选中 / 头顶血条位置都由它决定）
    */
   contentSize: ContentSize;
+  /**
+   * 可选中节点尺寸（prefab 根节点，动画 / 头部都挂在它内部）
+   */
+  selectSize: ContentSize;
+  /**
+   * 动画横/纵缩放（与人物外观同口径）
+   */
+  scaleX: number;
+  /**
+   * 动画纵缩放（与人物外观同口径）
+   */
+  scaleY: number;
+  /**
+   * 8 向动画偏移（顺序 up → left_up）
+   */
+  positions: MonsterPoint[];
   /**
    * 移动速度（刚体线速度单位）
    */
@@ -8681,6 +8708,22 @@ export type UpdateMonsterPresentation = {
    * 图标名（`monster/icon/<名>` 单图去扩展名，从清单 icons 里选）。不传 = 跟随 `resourceDir` 同名图标；只传它不改目录时，几何不受影响
    */
   icon?: string;
+  /**
+   * 可选中节点尺寸（不传则不改）
+   */
+  selectSize?: ContentSize;
+  /**
+   * 动画横向缩放（不传则不改）
+   */
+  scaleX?: number;
+  /**
+   * 动画纵向缩放（不传则不改）
+   */
+  scaleY?: number;
+  /**
+   * 8 向动画偏移（整份替换，必须正好 8 项，顺序 up → left_up）
+   */
+  positions?: MonsterPoint[];
 };
 
 export type UpdateMonster = {
@@ -10253,7 +10296,7 @@ export type AutoBattleParams = {
   /**
    * A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢
    */
-  cellSize: number;
+  "cell\u0053ize": number;
   /**
    * 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格
    */
@@ -10771,7 +10814,7 @@ export type UpdateAutoBattleParams = {
   /**
    * A* 网格单元边长（像素）
    */
-  cellSize?: number;
+  "cell\u0053ize"?: number;
   /**
    * 通行余量（像素）
    */
@@ -11073,7 +11116,7 @@ export type AoiParams = {
   /**
    * 格子边长（像素，出厂 512）：视野 = 玩家所在格 + 周围 8 格的并集。改它需要重建全部格子索引，重启生效
    */
-  cellSize: number;
+  "cell\u0053ize": number;
   /**
    * 单帧实体上限（出厂 200）：一个视野里塞进几百只时只留离格心最近的 N 个，防单帧 JSON 顶爆
    */
@@ -11092,7 +11135,7 @@ export type UpdateAoiParams = {
   /**
    * 格子边长（像素），128 ~ 2048
    */
-  cellSize?: number;
+  "cell\u0053ize"?: number;
   /**
    * 单帧实体上限，10 ~ 500
    */
@@ -13059,7 +13102,7 @@ export type MapSpawnArea = {
   /**
    * 四边越界量（inBounds 时全 0）
    */
-  overflow: MapSpawnAreaOverflow;
+  "over\u0066low": MapSpawnAreaOverflow;
 };
 
 export type MapNpc = {
@@ -15776,7 +15819,7 @@ export type DropRecordQuery = {
   /**
    * 只看某种终态
    */
-  result?: "picked" | "expired" | "overflow" | "restart_lost";
+  result?: "picked" | "expired" | "over\u0066low" | "restart_lost";
   /**
    * 归属者角色名（模糊匹配；`_` / `%` 会被转义）
    */

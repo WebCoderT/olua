@@ -6,7 +6,7 @@ import { statuses } from "../../configs/game-config";
 import { statusEffect } from "../../configs/game-config";
 import { Monster } from "../../types/monster";
 import { SkillId, type SkillEffectConfig } from "../../types/skill";
-import { ACTION } from "../../types/animation";
+import { ACTION, DIRECTION } from "../../types/animation";
 import { getDirectionIndex } from "../../configs/animation";
 import { skillDamageBand } from "../utils/battle/BattleMath";
 import { cursorConfig } from "../../configs/cursor";
@@ -25,6 +25,7 @@ import { GUIDE_EVENT } from "../../types/guide";
 import { addMonsterCollider } from "../utils/physics/MonsterCollider";
 import { getWorldColliderRect } from "../utils/physics/MoveBlocking";
 import MonsterHeadView from "../components/hud/MonsterHeadView";
+import MonsterBodyView from "../components/map/MonsterBodyView";
 import { getHitWindowId } from "../utils/input/Pointer";
 import CombatChannel, { CombatKillReward, CombatSettleHit, EntityEnterFrame, EntityLeaveFrame, MonsterAiFrame, MonsterCastEntry, MonsterHitEntry, MonsterKillEntry, PlayerHitEntry, WorldSnapshot } from "../utils/net/CombatChannel";
 import RealtimeClient from "../utils/net/RealtimeClient";
@@ -83,9 +84,17 @@ export default class MonsterManager {
    */
   private static monsterHeadPrefab: Prefab | null = null;
 
+  /** 怪物本体 prefab（#2339）：根节点 = 可选中节点，动画 / 头顶信息都在根内 */
+  private static monsterPrefab: Prefab | null = null;
+
   /** Game.start 注入头顶 prefab（缺注入时 spawn 直接抛错，不退回代码拼 UI） */
   static setMonsterHeadPrefab(prefab: Prefab | null): void {
     this.monsterHeadPrefab = prefab;
+  }
+
+  /** Game.start 注入怪物本体 prefab */
+  static setMonsterPrefab(prefab: Prefab | null): void {
+    this.monsterPrefab = prefab;
   }
 
   /** 已生成怪物：怪物节点 -> 怪物运行时数据 */
@@ -193,18 +202,23 @@ export default class MonsterManager {
     CursorManager.registerHover(monsterNode, cursorConfig.priority.monster, cursorConfig.attack);
   }
 
-  /** 创建怪物节点（身体仍是逻辑层零件；头顶 UI 走 MonsterHead.prefab） */
+  /** 创建怪物节点（本体与头顶都来自 prefab；代码只填快照数据） */
   private static createMonsterNode(monster: Monster) {
-    const { node, animate } = GameUiHelper.createMonsterBody(monster);
+    if (!this.monsterPrefab) throw new Error("[monster] Monster prefab 未注入：请确认 Game 场景的 monsterPrefab 已绑定");
+    const node = instantiate(this.monsterPrefab) as Node;
+    const view = node.getComponent(MonsterBodyView);
+    if (!view || !view.animation || !view.headSlot) throw new Error("[monster] Monster.prefab 缺 MonsterBodyView / 动画槽 / 头顶槽");
+    view.applyData(monster, getDirectionIndex(DIRECTION.DOWN));
+    const animate = view.animation;
     // 动作动画播完续播当前动作（当前动作由 MonsterAI 维护，它同时负责追击/待机时切动作）
     animate.on(Animation.EventType.FINISHED, () => MonsterAI.replayCurrent(node), node);
     addMonsterCollider(node);
     // 碰撞范围显示（调试用，全部碰撞体共用一套开关）
     GameUiHelper.showColliderRange(node, monster.label);
     const head = this.instantiateMonsterHead();
-    node.addChild(head.node);
-    // 位置是服务端怪物尺寸算出来的快照数据；prefab 内部相对几何一概不碰
-    head.place(monster.contentSize.height + 14, GameUiHelper.monsterBodyLift(monster));
+    view.headSlot.addChild(head.node);
+    // 头顶信息挂在可选中节点内部：上缘之外 +14，名字在可选中节点中线
+    head.place(monster.selectSize.height + 14, monster.selectSize.height / 2);
     head.setName(monster.label, monster.aggressive);
     head.apply(`${monster.hp} / ${monster.maxHp}`, monster.hp / monster.maxHp);
     return node;

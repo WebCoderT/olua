@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
-import { MonsterBehaviorRow, MonsterGeometry, MonsterPresentationRow, MonsterResourceRow } from "../rows";
+import { MonsterAppearanceRow, MonsterBehaviorRow, MonsterGeometry, MonsterPresentationRow, MonsterResourceRow } from "../rows";
 
 /**
  * 怪物表现 / 资源（`monster_presentation` 表，#655）
@@ -41,6 +41,20 @@ export class MonsterPresentationRepository {
          SET aggressive = ?, detect_range = ?, move_speed = ?, speed_rate = ?, updated_at = ?
        WHERE id = ?`,
       [row.aggressive, row.detect_range, row.move_speed, row.speed_rate, row.updated_at, row.id],
+    );
+  }
+
+  /**
+   * 写运营表现参数（#2339）：可选中节点尺寸 / 缩放 / 8 向偏移。
+   *
+   * 只碰这五列 + `updated_at`，几何列仍由 `updateResource` 独占。
+   */
+  updateAppearance(row: MonsterAppearanceRow): { changes: number } {
+    return this.db.execute(
+      `UPDATE monster_presentation
+         SET select_width = ?, select_height = ?, scale_x = ?, scale_y = ?, positions = ?, updated_at = ?
+       WHERE id = ?`,
+      [row.select_width, row.select_height, row.scale_x, row.scale_y, row.positions, row.updated_at, row.id],
     );
   }
 
@@ -130,8 +144,9 @@ export class MonsterPresentationRepository {
     this.db.run(
       `INSERT INTO monster_presentation
         (id, icon, out, out_offset_x, out_offset_y, content_width, content_height,
+         select_width, select_height, scale_x, scale_y, positions,
          move_speed, aggressive, detect_range, speed_rate, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.icon,
@@ -140,6 +155,11 @@ export class MonsterPresentationRepository {
         row.out_offset_y,
         row.content_width,
         row.content_height,
+        row.select_width,
+        row.select_height,
+        row.scale_x,
+        row.scale_y,
+        row.positions,
         row.move_speed,
         row.aggressive,
         row.detect_range,

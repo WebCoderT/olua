@@ -2477,13 +2477,33 @@ function warnMissingOnce(key: string, what: string): void {
 /** 落表：资源与表现行（快照 DTO → 运行时形状；speedRate 在这里与默认表合成，消费方直接用） */
 export function applyMonsterPresentation(
   key: string,
-  row: { icon: string; out: string; outOffset: { x: number; y: number }; contentSize: { width: number; height: number }; moveSpeed: number; aggressive: boolean; detectRange: number; speedRate?: Record<string, number> | null },
+  row: {
+    icon: string;
+    out: string;
+    outOffset: { x: number; y: number };
+    contentSize: { width: number; height: number };
+    selectSize?: { width: number; height: number };
+    scaleX?: number;
+    scaleY?: number;
+    positions?: Array<{ x: number; y: number }>;
+    moveSpeed: number;
+    aggressive: boolean;
+    detectRange: number;
+    speedRate?: Record<string, number> | null;
+  },
 ): void {
   monsterResource.set(key, {
     icon: row.icon,
     out: row.out,
     outOffset: Vec2.ZERO.clone().set(row.outOffset.x, row.outOffset.y),
     contentSize: Size.ZERO.clone().set(row.contentSize.width, row.contentSize.height),
+    selectSize: Size.ZERO.clone().set(row.selectSize?.width ?? row.contentSize.width, row.selectSize?.height ?? row.contentSize.height),
+    scaleX: row.scaleX ?? 1,
+    scaleY: row.scaleY ?? 1,
+    positions: Array.from({ length: 8 }, (_, index) => {
+      const point = row.positions?.[index];
+      return Vec2.ZERO.clone().set(point?.x ?? 0, point?.y ?? 0);
+    }),
     // 快照只带「要改的动作」，其余动作走客户端默认（素材帧规格统一，见上面的怪物手感参数区）
     speedRate: { ...monsterDefaultSpeedRate, ...(row.speedRate ?? {}) },
     moveSpeed: row.moveSpeed,
