@@ -25,7 +25,6 @@ export const LOTTERY_ITEM_COUNT_MAX = 999;
 
 /** 一次请求允许的抽数（单抽 / 十连；十连逐次独立 roll、可重复） */
 export const LOTTERY_DRAW_COUNTS = [1, 10] as const;
-export type LotteryDrawCount = (typeof LOTTERY_DRAW_COUNTS)[number];
 
 /**
  * 同时处于启用态的奖池数上限（#2161）

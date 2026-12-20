@@ -21,14 +21,6 @@ export const RED_PACKET_SELL_PRICE_MAX = 100_000_000;
 /** 兑换比例上限：1 元最多换这么多绑定元宝 */
 export const EXCHANGE_RATE_MAX = 1_000_000;
 
-/**
- * 红包使用冷却（毫秒）
- *
- * 与货币道具（#847）同一个理由：兑换是「点一下就到账」的资金路径，
- * 没有间隔就能把 999 个红包在一秒内变现。键是「角色 + 红包 id」。
- */
-export const RED_PACKET_COOLDOWN_MS = 1000;
-
 /** 新建红包时 id / 名称 / 描述的缺省派生（只填额度就能开一档） */
 export function redPacketDraftOf(amountYuan: number): {
   id: string;

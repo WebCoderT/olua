@@ -909,22 +909,6 @@ export function fashionAttributesOf(id: string | null | undefined): AttributeBun
 }
 
 /**
- * 玩家技能 id 清单（`skills.owner = 'role'`）
- *
- * 给「建号时全部解锁 1 级」用：技能等级是玩法数据不是物品，全 0 会让新角色无法战斗；
- * 怪物技能（`owner = 'monster'`）不在其中。以前这份清单是生成物的 `SKILL_LABELS` 键集，
- * 现在就是 `skills` 表按 owner 筛出来 —— 管理端加一个玩家技能，新号自动带上。
- */
-export function playerSkillIds(): string[] {
-  if (!skillRows) return [];
-  const ids: string[] = [];
-  for (const [id, row] of skillRows) {
-    if (row.owner === "role") ids.push(id);
-  }
-  return ids.sort();
-}
-
-/**
  * 新角色默认会的技能：只给基础攻击（#2164）
  *
  * 其他技能必须由技能书学会（`skill_books` → `role.skillBookUse`），
