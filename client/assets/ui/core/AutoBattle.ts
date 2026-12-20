@@ -698,8 +698,12 @@ export default class AutoBattle {
     // 网格范围 = 地图像素范围。地图节点原点在左上角（#566），范围就是
     // [原点.x, 原点.x + W] × [原点.y - H, 原点.y]，不再拼「中心 ± 半图」
     const bounds = getMapWorldRect(map);
+    // 快照没到 / 配置非法时 gridCellPx 还是 0；直接建网格会算出 Infinity 格并把
+    // Uint8Array 撑爆（PreviewInEditor 里就是这个错）。这时退回直线趋近，等下一次快照。
+    const step = autoBattle.gridCellPx;
+    if (!(step >= 1) || !Number.isFinite(bounds.width) || bounds.width <= 0 || !Number.isFinite(bounds.height) || bounds.height <= 0) return null;
     const obstacles = this.readStaticObstacles();
-    this.grid = new PathGrid(bounds, autoBattle.gridCellPx, autoBattle.clearance, obstacles.rects, obstacles.polys);
+    this.grid = new PathGrid(bounds, step, autoBattle.clearance, obstacles.rects, obstacles.polys);
     return this.grid;
   }
 

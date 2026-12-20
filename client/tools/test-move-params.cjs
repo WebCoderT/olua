@@ -129,6 +129,11 @@ function main() {
       check(`AutoBattleTuning 声明 ${key}`, new RegExp(`${key}:\\s*number;`).test(tuning));
       check(`applyAutoBattleParams 覆写 ${key}`, new RegExp(`autoBattle\\.${key} = rate\\(params\\.${key}, autoBattle\\.${key}\\);`).test(cfg));
     }
+    check("AutoBattleTuning 声明快照 cellSize", /cellSize\?: number;/.test(tuning));
+    check(
+      "applyAutoBattleParams 把快照 cellSize 映到 gridCellPx",
+      /autoBattle\.gridCellPx = rate\(params\.cellSize \?\? params\.gridCellPx, autoBattle\.gridCellPx\);/.test(cfg),
+    );
     // 默认值必须存在（快照到达前是 0，不是 undefined —— 后者会让 rate() 的 fallback 变成 NaN）
     check("autoBattle 初始对象有四个键（默认 0）", ["walkStepLength", "runStepLength", "walkSpeed", "runSpeed"].every((key) => new RegExp(`${key}:\\s*0,`).test(cfg)));
   }

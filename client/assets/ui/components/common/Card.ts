@@ -30,9 +30,9 @@ export interface CardSpec {
 /**
  * 通用成长卡的 View（#2283）
  *
- * 底板 / 描边 / 阶号圆徽的两种状态已由 `gen-common-control-baked.cjs` 合成静态 PNG 烘进
- * `Card.prefab`；组件只写动态文案、按 activated/selected 切烘焙节点 active、绑事件。
- * 文本色随状态走 `configs/tokens` 的档位数据，字号在 prefab 里烘死。
+ * 底板 / 描边已烘进 `Card.prefab`；阶号圆徽节点已删除，组件只写动态文案、按
+ * selected 切两张底板 active、绑事件。文本色随状态走 `configs/tokens` 的档位数据，
+ * 字号在 prefab 里烘死。
  * 缺 prefab 烘焙件或缺 Label 一律 fail-fast。
  */
 @ccclass("Card")
@@ -47,7 +47,7 @@ export default class Card extends Component {
   @property public activated: boolean = true;
   @property public selected: boolean = false;
 
-  /** [0] 普通底板 [1] 选中底板 [2] 普通阶环 [3] 普通阶底 [4] 选中阶环 [5] 选中阶底 */
+  /** [0] 普通底板 [1] 选中底板；其余是编辑器遗留空槽，已不再使用 */
   @property({ type: [Node] })
   public bakedNodes: Node[] = [];
 
@@ -60,11 +60,12 @@ export default class Card extends Component {
   public get stateLabel(): Label | null { return this.stateLabelNode?.getComponent(Label) ?? null; }
 
   public isComplete(): boolean {
-    return this.bakedNodes.length >= 6 && !!this.stepLabel && !!this.nameLabel && !!this.stateLabel;
+    // 阶徽节点已删除：只认两张底板和三个 Label，其余 bakedNodes 空槽不再参与校验。
+    return !!this.bakedNodes[0] && !!this.bakedNodes[1] && !!this.stepLabel && !!this.nameLabel && !!this.stateLabel;
   }
 
   protected onLoad(): void {
-    if (!this.isComplete()) throw new Error("[card] 缺烘焙底板 / 阶徽或三个 Label（#2283 fail-fast）");
+    if (!this.isComplete()) throw new Error("[card] 缺烘焙底板或三个 Label（#2283 fail-fast）");
     this.applyState();
   }
 
@@ -79,7 +80,7 @@ export default class Card extends Component {
     this.stateText = stateText;
     this.activated = activated;
     this.selected = selected;
-    if (!this.isComplete()) throw new Error("[card] 缺烘焙底板 / 阶徽或三个 Label（#2283 fail-fast）");
+    if (!this.isComplete()) throw new Error("[card] 缺烘焙底板或三个 Label（#2283 fail-fast）");
     this.applyState();
   }
 
@@ -88,21 +89,22 @@ export default class Card extends Component {
     this.activated = activated;
     this.selected = selected;
     this.stateText = stateText;
-    if (!this.isComplete()) throw new Error("[card] 缺烘焙底板 / 阶徽或三个 Label（#2283 fail-fast）");
+    if (!this.isComplete()) throw new Error("[card] 缺烘焙底板或三个 Label（#2283 fail-fast）");
     this.applyState();
   }
 
   private applyState(): void {
-    const sel = this.selected;
-    for (let i = 0; i < 6; i++) {
-      const node = this.bakedNodes[i];
-      node.active = i < 2 ? (i === 1 ? sel : !sel) : i < 4 ? !sel : sel;
-    }
+    // prefab 里 selected 曾被编辑器误序列化成节点引用；只有布尔 true 才算选中。
+    const sel = this.selected === true;
+    // 阶徽节点已删除：只切两张底板，不再碰 bakedNodes 的空槽。
+    this.bakedNodes[0]!.active = !sel;
+    this.bakedNodes[1]!.active = sel;
     this.stepLabel!.string = `${this.step}`;
     this.nameLabel!.string = this.label;
     this.stateLabel!.string = this.stateText;
-    // 档位来自 activated / selected 业务数据，色值只在 configs/tokens
-    setTint(this.stepLabel!, sel ? T.text.onGold : T.text[3]);
+    // 档位来自 activated / selected 业务数据，色值只在 configs/tokens；
+    // 阶号文字固定普通色，选中态不换色（Card_step_label 的选中态已删除）。
+    setTint(this.stepLabel!, T.text[3]);
     setTint(this.nameLabel!, sel ? T.gold[4] : this.activated ? Color.WHITE : T.text[4]);
     setTint(this.stateLabel!, this.activated ? T.jade : T.text[4]);
   }
