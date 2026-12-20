@@ -1,5 +1,6 @@
 import { isValid, Node, UITransform, Vec2, Vec3 } from "cc";
 import { dropRuntime, FULL_SCREEN_PICKUP_RADIUS } from "../../configs/drop";
+import { loadingConfig } from "../../configs/loading";
 import { getGoodCursorStyle, cursorConfig } from "../../configs/cursor";
 import { getItem, isBagFull } from "../../configs/items";
 import { mapLabelOf } from "../../configs/game-config";
@@ -115,6 +116,14 @@ const AUTO_PICK_PER_FRAME = 5;
 export default class DropManager {
   /** 地面上的掉落物：dropId → 数据（插入顺序即铺地顺序，点击命中按它反过来判） */
   private static items = new Map<string, DropItem>();
+  /**
+   * 待落场的掉落（快照 / dropSpawn 先入队，由 update 分帧建节点）
+   *
+   * 服务端全量快照可达 maxGroundPerMap（1000）个，死亡一批掉落也常是十几个；
+   * 每个节点要 instantiate prefab + 异步取图标 / 光柱图集，一帧全建就是肉眼可见的卡顿。
+   * 与怪物分帧落场（MonsterManager.pendingSpawns）同一套口径：只影响出现快慢，不影响数据。
+   */
+  private static pendingSpawns = new Map<string, DropSnapshot>();
   /** 当前地图 id（帧里带的 mapId 与之不符时丢弃：换图途中的迟到广播不该铺到新图上） */
   private static currentMapId = "";
   /**
@@ -151,6 +160,7 @@ export default class DropManager {
       if (isValid(drop.node)) drop.node.destroy();
     });
     this.items.clear();
+    this.pendingSpawns.clear();
     this.pendingPicks.clear();
     this.currentMapId = "";
     LayerManager.clearDropLayer();
@@ -181,7 +191,8 @@ export default class DropManager {
     if (drops.length === 0) return;
     // 这里**不响**掉落音：进图 / 重连看到的是「本来就躺在地上」的东西，没人在这一刻掉落。
     // 掉落音只跟 `dropSpawn`（真的刚掉下来）走。
-    drops.forEach((snapshot) => this.spawnOne(snapshot));
+    // 分帧入队：全量快照可达 maxGroundPerMap（1000），一帧全建必卡（见 pendingSpawns 注释）。
+    drops.forEach((snapshot) => this.enqueueSpawn(snapshot));
   }
 
   /**
@@ -195,7 +206,7 @@ export default class DropManager {
     // 换图途中的迟到广播：不是当前图的，铺上去就是幽灵
     if (this.currentMapId && frame.mapId && frame.mapId !== this.currentMapId) return;
     if (!this.currentMapId) this.currentMapId = frame.mapId ?? "";
-    frame.drops.forEach((snapshot) => this.spawnOne(snapshot));
+    frame.drops.forEach((snapshot) => this.enqueueSpawn(snapshot));
     void SoundManager.play("item_drop");
   }
 
@@ -241,6 +252,8 @@ export default class DropManager {
    * 不该由客户端的呼吸灯制造（docs/18 已定项）。
    */
   static update(): void {
+    // 先消费待落场队列（每帧限量，把全量快照 / 死亡一批掉落的建节点尖峰摊开）
+    this.flushPendingSpawns();
     if (this.items.size === 0) return;
     const now = Date.now();
     // 先收集再动手：Map 迭代中删元素在部分 js 引擎下会跳项
@@ -250,6 +263,36 @@ export default class DropManager {
         drop.ownerMark = null;
       }
       if (drop.hasExpiry && now >= drop.fallbackHideAt) this.removeDropNode(drop.dropId);
+    }
+  }
+
+  /**
+   * 入队一条待落场掉落（已在场 / 已排队的同一 dropId 不重复）
+   *
+   * 只做去重与入队，不建节点。真正的 spawn 在 update 里按 dropSpawnPerFrame 分帧消费。
+   */
+  private static enqueueSpawn(snapshot: DropSnapshot): void {
+    if (!snapshot || !snapshot.dropId) return;
+    if (this.items.has(snapshot.dropId) || this.pendingSpawns.has(snapshot.dropId)) return;
+    this.pendingSpawns.set(snapshot.dropId, snapshot);
+  }
+
+  /**
+   * 每帧落场一批待建掉落（由 Game.update → DropManager.update 调用）
+   *
+   * 按入队顺序建，单帧上限来自 loadingConfig.dropSpawnPerFrame（只影响出现快慢，不影响数据）。
+   * 消费时再确认一次 dropId 未在别处落地（拾取 / remove 与入队并发时的兜底）。
+   */
+  private static flushPendingSpawns(): void {
+    if (this.pendingSpawns.size === 0) return;
+    const limit = Math.max(1, loadingConfig.dropSpawnPerFrame);
+    let built = 0;
+    for (const [dropId, snapshot] of this.pendingSpawns) {
+      if (built >= limit) break;
+      this.pendingSpawns.delete(dropId);
+      if (this.items.has(dropId)) continue;
+      this.spawnOne(snapshot);
+      built += 1;
     }
   }
 
@@ -544,6 +587,8 @@ export default class DropManager {
   private static removeDropNode(dropId: string): void {
     const drop = this.items.get(dropId);
     this.items.delete(dropId);
+    // 还在队列里没建的同一 id 一并撤掉：服务端说没了就别再建出来（救掉队的 remove 先于 flush）
+    this.pendingSpawns.delete(dropId);
     this.pendingPicks.delete(dropId);
     if (!drop) return;
     if (drop.ownerMark && isValid(drop.ownerMark)) drop.ownerMark.destroy();
