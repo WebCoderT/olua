@@ -197,7 +197,11 @@ if (pointBody) {
 }
 
 // 反证 C：再写一份建节点（目标特效自己 createSkillEffect，绕开 spawn）
-const duplicated = sources.effect.replace("this.spawn(record, position, role, config, DIRECTION.DOWN);", "GameUiHelper.createSkillEffect(name);");
+// 用正则容忍 spawn 的可选尾参（如内容中心对齐开关），避免签名一加参数反证就失效
+const duplicated = sources.effect.replace(
+  /this\.spawn\(record, position, role, config, DIRECTION\.DOWN(?:,[^)]*)?\);/,
+  "GameUiHelper.createSkillEffect(name);",
+);
 const problemC = audit({ ...sources, effect: duplicated });
 check(
   problemC.some((item) => item.includes("处 createSkillEffect")),

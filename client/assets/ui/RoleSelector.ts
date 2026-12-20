@@ -80,7 +80,7 @@ export class RoleSelector extends Component {
   @property({ type: Prefab })
   createRoleDialogPrefab: Prefab | null = null;
 
-  /** 左栏属性 chip prefab（`RoleChip.prefab`）：两态底板 / 三档职业色点 / 文字烘死，实例化后只 apply 文本与显隐 */
+  /** 左栏属性 chip prefab（`RoleChip.prefab`）：两态底板 / 法师道士两档色点 / 文字烘死，实例化后只 apply 文本与显隐 */
   @property({ type: Prefab })
   roleChipPrefab: Prefab | null = null;
 
@@ -457,17 +457,17 @@ export class RoleSelector extends Component {
     items.forEach((item) => {
       const node = instantiate(prefab);
       const chip = node.getComponent(RoleChip);
-      if (!chip || !chip.isComplete()) throw new Error("[role-selector] RoleChip @property 引用不全（底板 / 色点 / 文字）");
+      if (!chip || !chip.isComplete()) throw new Error("[role-selector] RoleChip @property 引用不全（底板 / 法师道士色点 / 文字）");
       chip.apply(item.text, item.dotKey ?? "", item.empty ?? false);
       container.addChild(node);
     });
   }
 
-  /** chip 的三档职业色点 key（与 RoleChip.prefab 烘死的三颗同口径） */
+  /** chip 的职业色点 key（与 RoleChip.prefab 烘死的两颗同口径；战士色点节点已删，返回空串＝不带色点） */
   private classDotKey(occupation: string): string {
     if (occupation === OECCUPATION.FA) return "mage";
     if (occupation === OECCUPATION.DAO) return "taoist";
-    return "warrior";
+    return "";
   }
 
   /** 中间立绘：按选中角色重建（脚下特效随展示帧一起播） */

@@ -5,9 +5,10 @@ const { ccclass, property } = _decorator;
 /**
  * 选角左栏的一枚属性 chip（`ui/prefabs/dialogs/RoleChip.prefab` 的组件）
  *
- * 底板两态（普通 / 空态）、三枚职业色点、文字的几何 / 配色 / 字号全烘在 prefab 里。
+ * 底板两态（普通 / 空态）、职业色点、文字的几何 / 配色 / 字号全烘在 prefab 里。
  * `apply()` 只写动态文本并按数据切底板 / 色点 active —— 不 new 节点、不画 Graphics、
  * 不写文字颜色 / 字号 / 几何（#1810 用户硬规则）。
+ * 战士色点节点已从 prefab 删除，三档改为法师 / 道士两档（战士职业不带色点）。
  */
 @ccclass("RoleChip")
 export default class RoleChip extends Component {
@@ -20,9 +21,7 @@ export default class RoleChip extends Component {
   /** 空态底板（虚化描边，与普通底板互斥） */
   @property({ type: Node })
   public emptyBgNode: Node | null = null;
-  /** 职业色点：三档烘死，运行时只切 active */
-  @property({ type: Node })
-  public warriorDotNode: Node | null = null;
+  /** 职业色点：两档烘死（战士色点节点已删），运行时只切 active */
   @property({ type: Node })
   public mageDotNode: Node | null = null;
   @property({ type: Node })
@@ -35,18 +34,17 @@ export default class RoleChip extends Component {
   /** `@property` 引用是否齐全（缺一件由调用方 fail-fast） */
   public isComplete(): boolean {
     return this.textNode != null && this.normalBgNode != null && this.emptyBgNode != null
-      && this.warriorDotNode != null && this.mageDotNode != null && this.taoistDotNode != null;
+      && this.mageDotNode != null && this.taoistDotNode != null;
   }
 
   /**
-   * 填一枚 chip：文本是唯一动态内容；`dotKey` 取职业色点 key（warrior / mage / taoist），
-   * 空串表示不带色点；`empty` 表示空态底板。全是 prefab 静态件的显隐切换。
+   * 填一枚 chip：文本是唯一动态内容；`dotKey` 取职业色点 key（mage / taoist），
+   * 空串表示不带色点（战士与空态走这一档）；`empty` 表示空态底板。全是 prefab 静态件的显隐切换。
    */
   public apply(text: string, dotKey: string = "", empty: boolean = false): void {
     if (this.label) this.label.string = text;
     if (this.normalBgNode) this.normalBgNode.active = !empty;
     if (this.emptyBgNode) this.emptyBgNode.active = empty;
-    if (this.warriorDotNode) this.warriorDotNode.active = dotKey === "warrior";
     if (this.mageDotNode) this.mageDotNode.active = dotKey === "mage";
     if (this.taoistDotNode) this.taoistDotNode.active = dotKey === "taoist";
   }

@@ -1,4 +1,4 @@
-import { isValid, Node, Vec3 } from "cc";
+import { isValid, Node, SpriteFrame, Vec3 } from "cc";
 import { getDirectionIndex } from "../../configs/animation";
 import { skillEffect } from "../../configs/game-config";
 import { DIRECTION } from "../../types/animation";
@@ -103,7 +103,7 @@ export default class EffectManager {
     if (!record) return;
     // 方向固定 down：8 方向偏移在「贴目标」这个语义下没有「朝哪」可讲 ——
     // 取第一条偏移组，与施法者朝向无关（运营在记录里配的偏移量照样生效）
-    this.spawn(record, position, role, config, DIRECTION.DOWN);
+    this.spawn(record, position, role, config, DIRECTION.DOWN, true);
   }
 
   /** 目标特效的落点（单体取目标节点、区域 / 群体取 groundPoint；都没有 → null） */
@@ -127,6 +127,7 @@ export default class EffectManager {
     role: SkillEffectActor,
     config: EffectPlayableConfig,
     direction: DIRECTION,
+    alignContentToPosition = false,
   ) {
     // 记录自带的 8 方向偏移（下标 = configs/animation.directions 的顺序）
     const directional = record.offsets[getDirectionIndex(direction)] ?? { x: 0, y: 0 };
@@ -154,8 +155,36 @@ export default class EffectManager {
         node.destroy();
         return;
       }
+      // 目标/落点特效：prefab 的 Sprite 是 sizeMode=TRIMMED，节点 UITransform = 裁剪后内容尺寸，
+      // 图集帧的 offset（内容中心相对原画布中心的偏移）不参与渲染，内容恒居中于节点。
+      // 而管理端工作台 / 区域预览是按「原画布几何」画的：内容中心 = 落点 + 配置偏移 + frame.cx × scale。
+      // 两边口径要一致，就把 frame.cx 补进节点位置（而非相减）：大画布特效（如火雨，offset 为负）
+      // 才不会整体飘到落点右上方。动作伴随特效仍走原逻辑，不受影响。
+      if (alignContentToPosition) {
+        const frameOffset = this.contentOffset(frames);
+        node.setWorldPosition(
+          position.x + skillEffect.selfOffset.x + directional.x + frameOffset.x * record.scale,
+          position.y + skillEffect.selfOffset.y + directional.y + frameOffset.y * record.scale,
+          position.z,
+        );
+      }
       AnimationHelper.playFramesWithMode(name, node, frames, record.playMode, clipSeconds, lifeSeconds);
     });
+  }
+
+  /**
+   * 取一帧的「内容中心相对原画布中心」偏移（引擎 SpriteFrame.offset，y 向上）。
+   * 动画帧几何一致时取首帧；个别帧不同取均值，避免逐帧跳位。
+   */
+  private static contentOffset(frames: SpriteFrame[]): { x: number; y: number } {
+    if (!frames.length) return { x: 0, y: 0 };
+    let x = 0;
+    let y = 0;
+    for (const frame of frames) {
+      x += frame.offset.x;
+      y += frame.offset.y;
+    }
+    return { x: x / frames.length, y: y / frames.length };
   }
 
   /** 技能动作动画的总时长（秒）：与 AnimationHelper 的片段切割同一口径（速度倍率 = 每秒循环数） */
