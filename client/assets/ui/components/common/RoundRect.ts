@@ -19,6 +19,6 @@ export default class RoundRect extends Component {
   }
 
   protected onLoad(): void {
-    if (!this.isComplete()) throw new Error("[round-rect] 缺烘焙静态圆角底板（bakedNodes）—— 请重跑 gen-common-control-baked.cjs（#2283 fail-fast）");
+    if (!this.isComplete()) throw new Error("[round-rect] prefab 缺静态烘焙圆角底板（bakedNodes）—— 手动补齐静态节点（#2316 fail-fast）");
   }
 }

@@ -31,7 +31,7 @@ export default class GlassPanel extends Component {
   }
 
   protected onLoad(): void {
-    if (!this.isComplete()) throw new Error("[glass-panel] 缺烘焙底板两层（bakedNodes）—— 请重跑 gen-common-control-baked.cjs（#2283 fail-fast）");
+    if (!this.isComplete()) throw new Error("[glass-panel] prefab 缺静态烘焙底板两层（bakedNodes）—— 手动补齐静态节点（#2316 fail-fast）");
   }
 
   protected start(): void {

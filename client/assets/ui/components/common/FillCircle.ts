@@ -20,7 +20,7 @@ export default class FillCircle extends Component {
   }
 
   protected onLoad(): void {
-    if (!this.isComplete()) throw new Error("[fill-circle] 缺烘焙静态圆点（bakedNodes）—— 请重跑 gen-common-control-baked.cjs（#2283 fail-fast）");
+    if (!this.isComplete()) throw new Error("[fill-circle] prefab 缺静态烘焙圆点（bakedNodes）—— 手动补齐静态节点（#2316 fail-fast）");
   }
 
   /** 按职业 / 状态数据给已烘静态图片着色 */
