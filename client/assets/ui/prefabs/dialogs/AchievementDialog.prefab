@@ -2537,7 +2537,16 @@
     "fillNode": {
       "__id__": 530
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 526
+      },
+      {
+        "__id__": 530
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -3499,7 +3508,16 @@
     "fillNode": {
       "__id__": 538
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 534
+      },
+      {
+        "__id__": 538
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -4461,7 +4479,16 @@
     "fillNode": {
       "__id__": 546
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 542
+      },
+      {
+        "__id__": 546
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -5556,7 +5583,16 @@
     "fillNode": {
       "__id__": 554
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 550
+      },
+      {
+        "__id__": 554
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -7017,7 +7053,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "a05256b8-cb5d-4039-a29b-db897dfe66e0@f9941",
+      "__uuid__": "23d7fb7d-b576-40de-a6a6-25728751b6af@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -7160,13 +7196,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "709e29ce-24a0-4b2f-ae80-25839596f21b@f9941",
+      "__uuid__": "a2a09351-0fef-4be8-a0a3-6b96a7140a61@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -7315,7 +7351,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "a05256b8-cb5d-4039-a29b-db897dfe66e0@f9941",
+      "__uuid__": "23d7fb7d-b576-40de-a6a6-25728751b6af@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -7458,13 +7494,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "709e29ce-24a0-4b2f-ae80-25839596f21b@f9941",
+      "__uuid__": "a2a09351-0fef-4be8-a0a3-6b96a7140a61@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -7613,7 +7649,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "a05256b8-cb5d-4039-a29b-db897dfe66e0@f9941",
+      "__uuid__": "23d7fb7d-b576-40de-a6a6-25728751b6af@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -7756,13 +7792,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "709e29ce-24a0-4b2f-ae80-25839596f21b@f9941",
+      "__uuid__": "a2a09351-0fef-4be8-a0a3-6b96a7140a61@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -7911,7 +7947,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "cc87d39e-7aa6-4c51-a280-46e03e89bc32@f9941",
+      "__uuid__": "b56852e1-2bf1-434b-a135-6d3f8b18f241@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -8054,13 +8090,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "5d51e8b6-c975-490f-ad15-23153b02d34b@f9941",
+      "__uuid__": "93062216-1421-4530-a14b-66949a0189fe@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,

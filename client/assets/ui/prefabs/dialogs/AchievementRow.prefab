@@ -263,7 +263,16 @@
     "fillNode": {
       "__id__": 235
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 231
+      },
+      {
+        "__id__": 235
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -414,7 +423,16 @@
     "fillNode": {
       "__id__": 243
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 239
+      },
+      {
+        "__id__": 243
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -3399,7 +3417,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "bf6fdda7-36c9-4774-a69e-b17395903dc1@f9941",
+      "__uuid__": "3884b237-9020-48bd-a6af-887f7b23bfe8@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -3542,13 +3560,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 18,
-      "g": 12,
-      "b": 7,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "a573e4b2-62d3-4058-afb5-89cd0382de99@f9941",
+      "__uuid__": "eb1f6efe-3d79-4307-ad55-f70c4ec2458c@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -3697,7 +3715,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "bf6fdda7-36c9-4774-a69e-b17395903dc1@f9941",
+      "__uuid__": "3884b237-9020-48bd-a6af-887f7b23bfe8@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -3840,13 +3858,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "a573e4b2-62d3-4058-afb5-89cd0382de99@f9941",
+      "__uuid__": "eb1f6efe-3d79-4307-ad55-f70c4ec2458c@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,

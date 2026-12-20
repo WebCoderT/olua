@@ -236,7 +236,16 @@
     "fillNode": {
       "__id__": 36
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 32
+      },
+      {
+        "__id__": 36
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -586,7 +595,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "115aa8ce-6892-4cd9-a0c0-a0f24fcdc10c@f9941",
+      "__uuid__": "1dea3587-eced-4bf2-a874-533692785b9d@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -729,13 +738,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "3cdc980c-149f-41a5-a7ed-94ccb276334b@f9941",
+      "__uuid__": "85ad481e-858f-410b-aea0-319da8e04a37@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,

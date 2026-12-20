@@ -1644,7 +1644,16 @@
     "fillNode": {
       "__id__": 225
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 221
+      },
+      {
+        "__id__": 225
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -2360,7 +2369,16 @@
     "fillNode": {
       "__id__": 233
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 229
+      },
+      {
+        "__id__": 233
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -3041,7 +3059,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "82055057-d150-4c85-afe2-cf52238d0b19@f9941",
+      "__uuid__": "b115cb72-8eac-4815-ace3-0a74093dbe58@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -3184,13 +3202,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "69c28a73-16f5-4760-af9f-ac4a26f1854e@f9941",
+      "__uuid__": "8374c3e8-ee47-4813-a0c1-cc359afc6770@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -3339,7 +3357,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "82055057-d150-4c85-afe2-cf52238d0b19@f9941",
+      "__uuid__": "b115cb72-8eac-4815-ace3-0a74093dbe58@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -3482,13 +3500,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "69c28a73-16f5-4760-af9f-ac4a26f1854e@f9941",
+      "__uuid__": "8374c3e8-ee47-4813-a0c1-cc359afc6770@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,

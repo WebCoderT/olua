@@ -384,14 +384,29 @@ function bakeVectorPlate(ctx, nodeId, comp, size) {
   return [addBaked(ctx, nodeId, "baked_vector_plate", { w, h, shape }, WHITE, true, reuseId)];
 }
 
+function findChildId(objs, parentId, name) {
+  return (objs[parentId]?._children ?? [])
+    .map((r) => r.__id__)
+    .find((id) => objs[id]?._name === name) ?? -1;
+}
+
+/** 角色卡职业色点：烘一枚静态圆点，View 只按职业数据着色（#2283 fail-fast 契约） */
+function bakeRoleCardDot(ctx, nodeId) {
+  const d = 10;
+  return [addBaked(ctx, nodeId, "baked_role_dot", mask("circle", d, d, { r: d / 2 }), T.gold[3])];
+}
+
 function bakeGlass(ctx, nodeId, comp, size) {
   const { w, h } = size;
   const border = cval(comp.border, T.line[1]);
   const fill = cval(comp.fill, T.surface.sunken);
   const r = comp.radius ?? T.radius.r2;
-  const borderNode = addBaked(ctx, nodeId, "baked_glass_border", mask("round", w, h, { r }), border);
-  const fillNode = addBaked(ctx, nodeId, "baked_glass_fill", mask("round", Math.max(1, w - 2), Math.max(1, h - 2), { r: Math.max(0, r - 1) }), fill);
-  return { borderNode, fillNode };
+  const borderNode = addBaked(ctx, nodeId, "baked_glass_border", mask("round", w, h, { r }), border, true,
+    findChildId(ctx.b.objs, nodeId, "baked_glass_border"));
+  const fillNode = addBaked(ctx, nodeId, "baked_glass_fill", mask("round", Math.max(1, w - 2), Math.max(1, h - 2), { r: Math.max(0, r - 1) }), fill, true,
+    findChildId(ctx.b.objs, nodeId, "baked_glass_fill"));
+  // GlassPanel.ts 现在要求 bakedNodes 两层；borderNode/fillNode 仅为旧兼容字段。
+  return { bakedNodes: [borderNode, fillNode], borderNode, fillNode };
 }
 
 function bakeBadge(ctx, nodeId, comp, size) {
@@ -495,7 +510,7 @@ function bakeFile(rel) {
     ["Slot", "Slot", () => ({ bakedNodes: [] })],
     ["RelationLabel", "RelationLabel", () => ({ bakedNodes: [] })],
     ["CheckToggle", "CheckToggle", () => ({ bakedNodes: [] })],
-    ["RoleCard", "RoleCard", () => ({ bakedNodes: [] })],
+    ["RoleCard", "RoleCard", (c, n) => ({ bakedDotNode: bakeRoleCardDot(ctx, n)[0] })],
   ];
   let changed = false;
   for (const [name, file, handler] of handlers) {
@@ -503,16 +518,17 @@ function bakeFile(rel) {
     for (const comp of objs.slice()) {
       if (!comp || comp.__type__ !== type) continue;
       // VectorPlate 从 v1 整图拉伸迁到 v2 九宫格：只在已标记 v2 时跳过，复用旧节点改 SpriteFrame。
-      const isPlate = name === "VectorPlate";
-      if (isPlate ? comp.__bakedPlateV4 === true : comp.__bakedCommon === true) continue;
+      const marker = name === "VectorPlate" ? "__bakedPlateV4"
+        : name === "GlassPanel" ? "__bakedGlassV2"
+          : name === "RoleCard" ? "__bakedRoleCardV2" : "__bakedCommon";
+      if (comp[marker] === true) continue;
       const nodeId = comp.node?.__id__;
       if (!Number.isInteger(nodeId) || !objs[nodeId]) continue;
       const size = sizeOf(objs, nodeId);
       const refs = handler(comp, nodeId, size);
       if (refs.bakedNodes) comp.bakedNodes = refs.bakedNodes.map((id) => ({ __id__: id }));
       for (const [k, v] of Object.entries(refs)) if (k !== "bakedNodes" && Number.isInteger(v)) comp[k] = { __id__: v };
-      if (isPlate) comp.__bakedPlateV4 = true;
-      else comp.__bakedCommon = true;
+      comp[marker] = true;
       for (const key of STYLE_KEYS) delete comp[key];
       detachGraphics(ctx, nodeId);
       changed = true;

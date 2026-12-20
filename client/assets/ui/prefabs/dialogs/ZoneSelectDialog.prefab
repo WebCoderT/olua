@@ -2575,7 +2575,16 @@
     "fillNode": {
       "__id__": 359
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 355
+      },
+      {
+        "__id__": 359
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -3291,7 +3300,16 @@
     "fillNode": {
       "__id__": 367
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 363
+      },
+      {
+        "__id__": 367
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -4007,7 +4025,16 @@
     "fillNode": {
       "__id__": 375
     },
-    "__bakedCommon": true
+    "__bakedCommon": true,
+    "bakedNodes": [
+      {
+        "__id__": 371
+      },
+      {
+        "__id__": 375
+      }
+    ],
+    "__bakedGlassV2": true
   },
   {
     "__type__": "cc.Node",
@@ -4728,7 +4755,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "c62c8d4e-bd32-48d0-a0b2-0f3eb4c04a8d@f9941",
+      "__uuid__": "f5b18c1b-d91a-4d72-ae1a-7697d9e90290@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -4871,13 +4898,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "f68a0989-4a8a-4c82-a473-c16acf220392@f9941",
+      "__uuid__": "d1159f9b-62ce-4a6d-a57f-f084046b8026@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -5026,7 +5053,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "c62c8d4e-bd32-48d0-a0b2-0f3eb4c04a8d@f9941",
+      "__uuid__": "f5b18c1b-d91a-4d72-ae1a-7697d9e90290@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -5169,13 +5196,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "f68a0989-4a8a-4c82-a473-c16acf220392@f9941",
+      "__uuid__": "d1159f9b-62ce-4a6d-a57f-f084046b8026@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -5324,7 +5351,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "c62c8d4e-bd32-48d0-a0b2-0f3eb4c04a8d@f9941",
+      "__uuid__": "f5b18c1b-d91a-4d72-ae1a-7697d9e90290@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -5467,13 +5494,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
+      "r": 14,
+      "g": 9,
+      "b": 5,
+      "a": 140
     },
     "_spriteFrame": {
-      "__uuid__": "f68a0989-4a8a-4c82-a473-c16acf220392@f9941",
+      "__uuid__": "d1159f9b-62ce-4a6d-a57f-f084046b8026@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
