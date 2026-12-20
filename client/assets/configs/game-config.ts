@@ -2113,6 +2113,10 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
         baseTypeRate: Number(entry.baseTypeRate) || 0,
       }),
     ),
+    // #2319：结算字段随快照下发，只用于 combat-parity 区间对账；客户端不据此结算。
+    critRate: Number(row.critRate) || 0,
+    critDamage: Number(row.critDamage) || 0,
+    defIgnore: Number(row.defIgnore) || 0,
     distance: Number(row.distance) || 0,
     // #2216：伤害半径 / 命中上限（0 = 旧口径，由服务端判回退；客户端只用于详情展示）
     aoeRadius: Number(row.aoeRadius) || 0,

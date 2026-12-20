@@ -188,6 +188,10 @@ export interface SkillEffectConfig {
 export interface SkillConfig {
   /** 技能 id（数值表条目的 key；多个技能可共用同一份实现，结算必须知道真实 id） */
   id: SkillId;
+  /** 服务端快照里的自带暴击率 / 暴击倍率 / 破防比例（仅用于 combat-parity 区间对账，不参与客户端结算） */
+  critRate?: number;
+  critDamage?: number;
+  defIgnore?: number;
   /** 技能名称 */
   label: string;
   /** 技能图标 */

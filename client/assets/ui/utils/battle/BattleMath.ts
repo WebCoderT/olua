@@ -89,17 +89,30 @@ export function calcSkillDamage(attacker: BattleAttributes, victim: BattleAttrib
  *
  * 伤害上移服务端后，两端各掷各的随机数 —— 逐次比较必然对不上（这不是 bug，是公式带随机）。
  * 能比的是「服务端算的值是否落在客户端口径允许的带内」：
- *   下限 = round(min攻 × rate − max防)，上限 = round(max攻 × rate − min防)，下限截到 0。
+ *   防御 = round(掷防 × (1 − 破防))，基础 = max(0, round(掷攻 × 压制 × rate − 防御))，
+ *   上限再乘暴击倍率。破防 / 暴击 / 压制与服务端 rollCastDamage 同口径（#2319）。
  * 服务端伤害越界说明两端的表或公式漂了，调用方要把它当**可观测的异常**记下来（见 CombatChannel）。
  */
-export function skillDamageBand(attacker: BattleAttributes, victim: BattleAttributes, attackAttribute: AttackAttribute = "physicalAttack", rate: number = 1): [number, number] {
+export function skillDamageBand(
+  attacker: BattleAttributes,
+  victim: BattleAttributes,
+  attackAttribute: AttackAttribute = "physicalAttack",
+  rate: number = 1,
+  opts: { defIgnore?: number; critMultiplier?: number; suppression?: number } = {},
+): [number, number] {
   const attack = attacker[attackAttribute];
   const defense = victim[defenseAttributeByAttack[attackAttribute]];
   const lowestAttack = Math.min(attack[0], attack[1]);
   const highestAttack = Math.max(attack[0], attack[1]);
   const lowestDefense = Math.min(defense[0], defense[1]);
   const highestDefense = Math.max(defense[0], defense[1]);
-  const low = Math.max(0, Math.round(lowestAttack * rate - highestDefense));
-  const high = Math.max(0, Math.round(highestAttack * rate - lowestDefense));
-  return [low, high];
+  // 与服务端 rollCastDamage 同口径：先破防削防御、再乘等级压制扣防，最后暴击乘在结果上。
+  const ignore = Math.max(0, Math.min(1, opts.defIgnore ?? 0));
+  const suppression = Math.max(0, Math.min(1, opts.suppression ?? 1));
+  const crit = Math.max(1, opts.critMultiplier ?? 1);
+  const lowDef = Math.round(highestDefense * (1 - ignore));
+  const highDef = Math.round(lowestDefense * (1 - ignore));
+  const low = Math.max(0, Math.round(lowestAttack * suppression * rate - lowDef));
+  const highBase = Math.max(0, Math.round(highestAttack * suppression * rate - highDef));
+  return [low, Math.round(highBase * crit)];
 }

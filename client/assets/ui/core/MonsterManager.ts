@@ -558,8 +558,19 @@ export default class MonsterManager {
     const config = skills.get(skillId);
     const skillLevel = role ? role.skills[skillId] : 0;
     if (role && config && skillLevel) {
-      const rate = config.damageCoefficients[skillLevel - 1]?.baseTypeRate ?? 0;
-      const [low, high] = skillDamageBand(role, monster, "physicalAttack", rate);
+      const coefficient = config.damageCoefficients[skillLevel - 1];
+      const rate = coefficient?.baseTypeRate ?? 0;
+      // 与服务端 rollCastDamage 对齐：破防角色级 + 技能级相加，暴击倍率取技能 > 角色 > 1.5，
+      // 等级压制按「目标每高 1 级 −5%」（出厂 growth_scalars.levelGapSuppress）。
+      const defIgnore = Math.max(0, Math.min(1, (role.defIgnore || 0) + (config.defIgnore || 0)));
+      const critMultiplier = (config.critDamage || 0) > 1 ? config.critDamage! : (role.critDamage || 0) > 1 ? role.critDamage! : 1.5;
+      const gap = Math.max(0, Math.floor(monster.level) - Math.floor(role.totalLevel));
+      const suppression = Math.max(0, 1 - 0.05 * gap);
+      const [low, high] = skillDamageBand(role, monster, (coefficient?.baseType ?? "physicalAttack") as Parameters<typeof skillDamageBand>[2], rate, {
+        defIgnore,
+        critMultiplier: (role.critRate || 0) + (config.critRate || 0) > 0 ? critMultiplier : 1,
+        suppression,
+      });
       if (data.damage < low || data.damage > high) {
         console.warn(
           `[combat-parity] server damage out of band: skill ${data.skillId} target ${data.targetId}(${monster.id}) ` +
