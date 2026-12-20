@@ -1,6 +1,6 @@
 import { plainPoint, engineVec2 } from "../utils/map/MapPointMath";
 import { Animation, isValid, Node, RigidBody2D, Vec2 } from "cc";
-import { actionFinishTimeoutMarginSeconds, getAnimationName } from "../../configs/animation";
+import { actionFinishTimeoutMarginSeconds, getAnimationName, getDirectionIndex } from "../../configs/animation";
 import { networkConfig } from "../../configs/network";
 import { ACTION, DIRECTION, SpeedRate } from "../../types/animation";
 import AnimationHelper from "../helpers/AnimationHelper";
@@ -8,6 +8,7 @@ import { Monster, MonsterAIState } from "../../types/monster";
 import { getDirectionByVector } from "../utils/battle/BattleMath";
 import ServerClock from "../utils/net/ServerClock";
 import SnapshotInterpolator from "./SnapshotInterpolator";
+import MonsterBodyView from "../components/map/MonsterBodyView";
 
 /** 怪物身体内的动画节点名（由 GameUiHelper.createMonsterBody 创建） */
 const MONSTER_ANIMATION_NODE = "monster_animation";
@@ -284,6 +285,7 @@ export default class MonsterAI {
     if (state.action === resolvedAction && state.direction === direction) return resolvedAction;
     state.action = resolvedAction;
     state.direction = direction;
+    node.getComponent(MonsterBodyView)?.applyDirection(getDirectionIndex(direction));
     animate.crossFade(getAnimationName(resolvedAction, direction), 0.2);
     return resolvedAction;
   }

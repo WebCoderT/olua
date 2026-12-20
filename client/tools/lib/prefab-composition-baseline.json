@@ -85,6 +85,7 @@
   "hud/MapEntryRail.prefab": 0,
   "hud/MonsterInfoPanel.prefab": 0,
   "hud/MonsterHead.prefab": 0,
+  "monster/Monster.prefab": 0,
   "hud/MonsterSelectIndicator.prefab": 0,
   "hud/NetDiagnostics.prefab": 0,
   "hud/QuestNpcMark.prefab": 0,

@@ -3028,6 +3028,10 @@
     "statusIconPrefab": {
       "__uuid__": "bf3d4e5f-6172-4c83-ad9e-3f4a5b6c7d83",
       "__expectedType__": "cc.Prefab"
+    },
+    "monsterPrefab": {
+      "__uuid__": "bb0a7ff1-1959-4495-8715-0df711e78103",
+      "__expectedType__": "cc.Prefab"
     }
   },
   {

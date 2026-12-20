@@ -38706,16 +38706,41 @@
         "properties": {
           "width": {
             "type": "number",
-            "description": "宽（像素）"
+            "description": "宽（像素）",
+            "minimum": 0,
+            "maximum": 2000
           },
           "height": {
             "type": "number",
-            "description": "高（像素）"
+            "description": "高（像素）",
+            "minimum": 0,
+            "maximum": 2000
           }
         },
         "required": [
           "width",
           "height"
+        ]
+      },
+      "MonsterPointDto": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "description": "x（向右为正）",
+            "minimum": -2000,
+            "maximum": 2000
+          },
+          "y": {
+            "type": "number",
+            "description": "y（向上为正）",
+            "minimum": -2000,
+            "maximum": 2000
+          }
+        },
+        "required": [
+          "x",
+          "y"
         ]
       },
       "MonsterPresentationDto": {
@@ -38749,6 +38774,29 @@
               }
             ]
           },
+          "selectSize": {
+            "description": "可选中节点尺寸（prefab 根节点，动画 / 头部都挂在它内部）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentSizeDto"
+              }
+            ]
+          },
+          "scaleX": {
+            "type": "number",
+            "description": "动画横/纵缩放（与人物外观同口径）"
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "动画纵缩放（与人物外观同口径）"
+          },
+          "positions": {
+            "description": "8 向动画偏移（顺序 up → left_up）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonsterPointDto"
+            }
+          },
           "moveSpeed": {
             "type": "number",
             "description": "移动速度（刚体线速度单位）"
@@ -38776,6 +38824,10 @@
           "out",
           "outOffset",
           "contentSize",
+          "selectSize",
+          "scaleX",
+          "scaleY",
+          "positions",
           "moveSpeed",
           "aggressive",
           "detectRange",
@@ -39093,6 +39145,33 @@
             "type": "string",
             "description": "图标名（`monster/icon/<名>` 单图去扩展名，从清单 icons 里选）。不传 = 跟随 `resourceDir` 同名图标；只传它不改目录时，几何不受影响",
             "maxLength": 64
+          },
+          "selectSize": {
+            "description": "可选中节点尺寸（不传则不改）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentSizeDto"
+              }
+            ]
+          },
+          "scaleX": {
+            "type": "number",
+            "description": "动画横向缩放（不传则不改）",
+            "minimum": 0.1,
+            "maximum": 10
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "动画纵向缩放（不传则不改）",
+            "minimum": 0.1,
+            "maximum": 10
+          },
+          "positions": {
+            "description": "8 向动画偏移（整份替换，必须正好 8 项，顺序 up → left_up）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonsterPointDto"
+            }
           }
         }
       },

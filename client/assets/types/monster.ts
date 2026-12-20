@@ -66,6 +66,13 @@ export interface MonsterPresentation {
    * 点击选中（UITransform.hitTest）、头顶血条位置都由它决定
    */
   contentSize: Size;
+  /** 可选中节点尺寸（Monster.prefab 根节点）；动画与头顶信息都挂在它内部 */
+  selectSize: Size;
+  /** 动画横/纵缩放（与人物外观同口径） */
+  scaleX: number;
+  scaleY: number;
+  /** 8 向动画偏移（顺序 up → left_up） */
+  positions: Vec2[];
   /**
    * 动作速度（值 = **每秒循环几次**，片段总时长 = `1 / 该值`，见 AnimationHelper.loopRateOf）：
    * 快照带的逐怪覆盖与 configs 的 monsterDefaultSpeedRate 在落运行时表时已合成完毕，消费方直接用

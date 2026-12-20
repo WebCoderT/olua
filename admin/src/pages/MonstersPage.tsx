@@ -27,6 +27,10 @@ import { PageHeader } from "../components/PageHeader";
 const TIER_LABELS: Record<string, string> = MONSTER_TIER_LABELS;
 const TIER_OPTIONS = Object.entries(TIER_LABELS);
 
+/** 8 向顺序与客户端 configs/animation.directions 一致（up → left_up） */
+const DIRECTION_LABELS = ["上", "右上", "右", "右下", "下", "左下", "左", "左上"];
+const EMPTY_POSITIONS = () => DIRECTION_LABELS.map(() => ({ x: "0", y: "0" }));
+
 /**
  * 列表里逐项单列的八项属性（#2067）
  *
@@ -290,6 +294,12 @@ function MonsterEditDialog({
   const [moveSpeed, setMoveSpeed] = useState("0");
   /** 动作键 → 输入框里的字符串（空串 = 不覆盖，用客户端默认） */
   const [speedRates, setSpeedRates] = useState<Record<string, string>>({});
+  /** 表现参数（#2339）：根节点尺寸 / 动画缩放 / 8 向偏移 */
+  const [selectWidth, setSelectWidth] = useState("0");
+  const [selectHeight, setSelectHeight] = useState("0");
+  const [scaleX, setScaleX] = useState("1");
+  const [scaleY, setScaleY] = useState("1");
+  const [positions, setPositions] = useState(EMPTY_POSITIONS);
   const [submitting, setSubmitting] = useState(false);
   /** 新建模式：只填基础段 + 素材目录，表现行由服务端按选中的目录建 */
   const creating = mode === "create";
@@ -332,6 +342,15 @@ function MonsterEditDialog({
       rates[key] = typeof value === "number" ? String(value) : "";
     }
     setSpeedRates(rates);
+    setSelectWidth(String(presentation?.selectSize.width ?? 0));
+    setSelectHeight(String(presentation?.selectSize.height ?? 0));
+    setScaleX(String(presentation?.scaleX ?? 1));
+    setScaleY(String(presentation?.scaleY ?? 1));
+    setPositions(
+      presentation?.positions?.length
+        ? presentation.positions.map((point) => ({ x: String(point.x), y: String(point.y) }))
+        : EMPTY_POSITIONS(),
+    );
     // 资源段初值：目录取 out 最后一段；图标与目录同名 = 「跟随」（留空），否则锁成那个图标
     const initialDir = presentation ? resourceTail(presentation.out) : "";
     const initialIcon = presentation ? resourceTail(presentation.icon) : "";
@@ -390,6 +409,9 @@ function MonsterEditDialog({
   const maxHpValid = Number.isInteger(Number(maxHp)) && Number(maxHp) >= 1;
   const detectValid = /^\d+$/.test(detectRange.trim());
   const moveValid = Number.isFinite(Number(moveSpeed)) && Number(moveSpeed) >= 0;
+  const selectValid = Number.isFinite(Number(selectWidth)) && Number(selectWidth) >= 0 && Number.isFinite(Number(selectHeight)) && Number(selectHeight) >= 0;
+  const scaleValid = Number.isFinite(Number(scaleX)) && Number(scaleX) >= 0.1 && Number(scaleX) <= 10 && Number.isFinite(Number(scaleY)) && Number(scaleY) >= 0.1 && Number(scaleY) <= 10;
+  const positionValid = positions.length === 8 && positions.every((point) => Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y)));
   const rateProblems = ACTION_SPEED_KEYS.filter(({ key }) => {
     const raw = (speedRates[key] ?? "").trim();
     if (raw === "") return false;
@@ -404,7 +426,7 @@ function MonsterEditDialog({
     crossedKeys.length === 0 &&
     // 新建必须选素材目录（#1542）：目录是必填项，没选就建不出一只能画出来的怪
     (!creating || resourceDir !== "") &&
-    (!behaviorEditable || (detectValid && moveValid && rateProblems.length === 0)) &&
+    (!behaviorEditable || (detectValid && moveValid && selectValid && scaleValid && positionValid && rateProblems.length === 0)) &&
     !submitting;
 
   /**
@@ -470,6 +492,10 @@ function MonsterEditDialog({
           detectRange: Number(detectRange),
           moveSpeed: Number(moveSpeed),
           speedRate,
+          selectSize: { width: Number(selectWidth), height: Number(selectHeight) },
+          scaleX: Number(scaleX),
+          scaleY: Number(scaleY),
+          positions: positions.map((point) => ({ x: Number(point.x), y: Number(point.y) })),
         };
         /**
          * 资源段（#1542）只在**真需要改**时才带上：
@@ -638,6 +664,54 @@ function MonsterEditDialog({
                 <code className="mx-1 text-ink-2">node client/tools/gen-monster-config.cjs</code>
                 补出来，再回来改行为。
               </Notice>
+            )}
+          </Section>
+
+          <Section title="表现参数" note="与人物外观同口径：根节点尺寸、动画缩放、8 向偏移；画面表现要重进地图">
+            {behaviorEditable ? (
+              <div className="rounded-xl border border-line bg-surface-0/40 p-3">
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <Field label="可选中宽" hint="prefab 根节点宽度">
+                    <Input type="number" min={0} step={1} value={selectWidth} onChange={(event) => setSelectWidth(event.target.value)} />
+                  </Field>
+                  <Field label="可选中高" hint="prefab 根节点高度">
+                    <Input type="number" min={0} step={1} value={selectHeight} onChange={(event) => setSelectHeight(event.target.value)} />
+                  </Field>
+                  <Field label="横向缩放" hint="0.1 ~ 10">
+                    <Input type="number" min={0.1} max={10} step={0.05} value={scaleX} onChange={(event) => setScaleX(event.target.value)} />
+                  </Field>
+                  <Field label="纵向缩放" hint="0.1 ~ 10">
+                    <Input type="number" min={0.1} max={10} step={0.05} value={scaleY} onChange={(event) => setScaleY(event.target.value)} />
+                  </Field>
+                </div>
+                <div className="mt-3">
+                  <span className="mb-1 block text-xs font-medium text-ink-4">8 向动画偏移（像素，向上为正）</span>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {DIRECTION_LABELS.map((directionLabel, index) => (
+                      <Field key={directionLabel} label={directionLabel}>
+                        <div className="flex gap-2">
+                          <Input
+                            type="number"
+                            step={1}
+                            aria-label={`${directionLabel} x`}
+                            value={positions[index]?.x ?? "0"}
+                            onChange={(event) => setPositions(positions.map((point, i) => (i === index ? { ...point, x: event.target.value } : point)))}
+                          />
+                          <Input
+                            type="number"
+                            step={1}
+                            aria-label={`${directionLabel} y`}
+                            value={positions[index]?.y ?? "0"}
+                            onChange={(event) => setPositions(positions.map((point, i) => (i === index ? { ...point, y: event.target.value } : point)))}
+                          />
+                        </div>
+                      </Field>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <Notice tone="warn" title="表现行缺失">这只怪还没有 monster_presentation 行，建完再来配置表现参数。</Notice>
             )}
           </Section>
 

@@ -1391,6 +1391,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         out_offset_y   INTEGER NOT NULL DEFAULT 0,
         content_width  INTEGER NOT NULL DEFAULT 0,
         content_height INTEGER NOT NULL DEFAULT 0,
+        select_width   REAL    NOT NULL DEFAULT 0,
+        select_height  REAL    NOT NULL DEFAULT 0,
+        scale_x        REAL    NOT NULL DEFAULT 1,
+        scale_y        REAL    NOT NULL DEFAULT 1,
+        positions      TEXT    NOT NULL DEFAULT '[]',
         move_speed     REAL    NOT NULL DEFAULT 0,
         aggressive     INTEGER NOT NULL DEFAULT 0,
         detect_range   INTEGER NOT NULL DEFAULT 0,
@@ -2191,6 +2196,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("equipments", "in_rotate", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("equipments", "out_scale", "REAL NOT NULL DEFAULT 1");
     this.ensureColumn("equipments", "out_positions", "TEXT NOT NULL DEFAULT '[]'");
+    // 怪物表现参数（#2339）：可选中节点尺寸缺省沿用素材实测身体尺寸，缩放缺省 1，8 向偏移缺省 0。
+    this.ensureColumn("monster_presentation", "select_width", "REAL NOT NULL DEFAULT 0");
+    this.ensureColumn("monster_presentation", "select_height", "REAL NOT NULL DEFAULT 0");
+    this.ensureColumn("monster_presentation", "scale_x", "REAL NOT NULL DEFAULT 1");
+    this.ensureColumn("monster_presentation", "scale_y", "REAL NOT NULL DEFAULT 1");
+    this.ensureColumn("monster_presentation", "positions", "TEXT NOT NULL DEFAULT '[]'");
+    this.db.exec(
+      "UPDATE monster_presentation SET select_width = content_width, select_height = content_height WHERE select_width = 0 AND content_width > 0 AND content_height > 0",
+    );
     // 线（#809）：存量行全落公共线 `'0'`（分线 / 副本是本刀之后的事）。补列必须在这条
     // 迁移之前 —— 它要把 slot 一起写进新的 instanceId（`m3_z1_c0_12`）
     this.ensureColumn("world_monsters", "slot", "TEXT NOT NULL DEFAULT '0'");

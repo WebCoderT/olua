@@ -104,6 +104,7 @@ import { ItemDto, ItemPageDto, ItemQueryDto, UpdateItemDto } from "../modules/ga
 import {
   MonsterDto,
   MonsterPageDto,
+  MonsterPointDto,
   MonsterPresentationDto,
   MonsterQueryDto,
   UpdateMonsterDto,
@@ -628,6 +629,7 @@ export const SWAGGER_MODELS = [
   // 养成配置（怪物 #258 / 行为参数可写 #751）
   MonsterDto,
   MonsterPageDto,
+  MonsterPointDto,
   MonsterPresentationDto,
   MonsterQueryDto,
   UpdateMonsterDto,

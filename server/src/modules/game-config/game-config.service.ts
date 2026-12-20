@@ -92,6 +92,7 @@ import {
   MapRow,
   MonsterRow,
   MonsterBehaviorRow,
+  MonsterAppearanceRow,
   MonsterGeometry,
   MonsterPresentationRow,
   MonsterSkillRow,
@@ -235,6 +236,8 @@ import {
   UpdateMonsterDto,
   UpdateMonsterPresentationDto,
   monsterAttributesFromRow,
+  serializeMonsterPositions,
+  zeroMonsterPositions,
 } from "./dto/monster.dto";
 import { CreateNpcDto, NpcDto, NpcQueryDto, UpdateNpcDto } from "./dto/npc.dto";
 import { CreateQuestDto, parseRewardItems, QuestDto, QuestQueryDto, UpdateQuestDto } from "./dto/quest.dto";
@@ -2352,6 +2355,9 @@ export class GameConfigService {
       this.monsterPresentations.updateBehavior(
         mergeMonsterBehavior(currentPresentation, dto.presentation),
       );
+      this.monsterPresentations.updateAppearance(
+        mergeMonsterAppearance(currentPresentation, dto.presentation),
+      );
       if (resource) {
         this.monsterPresentations.updateResource(
           { id, icon: resource.icon, out: resource.out, updated_at: Date.now() },
@@ -2426,6 +2432,11 @@ export class GameConfigService {
         out_offset_y: geometry.offsetY,
         content_width: geometry.width,
         content_height: geometry.height,
+        select_width: geometry.width,
+        select_height: geometry.height,
+        scale_x: 1,
+        scale_y: 1,
+        positions: zeroMonsterPositions(),
         move_speed: MONSTER_DEFAULT_MOVE_SPEED,
         aggressive: tier === "boss" ? 1 : 0,
         detect_range: MONSTER_DEFAULT_DETECT_RANGE,
@@ -4428,6 +4439,19 @@ function mergeMonsterBehavior(current: MonsterPresentationRow, patch: UpdateMons
     detect_range: patch.detectRange ?? current.detect_range,
     move_speed: patch.moveSpeed ?? current.move_speed,
     speed_rate: patch.speedRate === undefined ? current.speed_rate : JSON.stringify(patch.speedRate),
+    updated_at: Date.now(),
+  };
+}
+
+/** 运营表现参数（#2339）：不传的字段沿用库里现值，几何列不在这里出现 */
+function mergeMonsterAppearance(current: MonsterPresentationRow, patch: UpdateMonsterPresentationDto): MonsterAppearanceRow {
+  return {
+    id: current.id,
+    select_width: patch.selectSize?.width ?? current.select_width,
+    select_height: patch.selectSize?.height ?? current.select_height,
+    scale_x: patch.scaleX ?? current.scale_x,
+    scale_y: patch.scaleY ?? current.scale_y,
+    positions: patch.positions ? serializeMonsterPositions(patch.positions) : current.positions,
     updated_at: Date.now(),
   };
 }

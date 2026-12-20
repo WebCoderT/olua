@@ -8456,6 +8456,17 @@ export type ContentSize = {
   height: number;
 };
 
+export type MonsterPoint = {
+  /**
+   * x（向右为正）
+   */
+  x: number;
+  /**
+   * y（向上为正）
+   */
+  y: number;
+};
+
 export type MonsterPresentation = {
   /**
    * 怪物 key（与 MonsterDto.id 一一对应）
@@ -8477,6 +8488,22 @@ export type MonsterPresentation = {
    * 可见身体尺寸（碰撞盒 / 点击选中 / 头顶血条位置都由它决定）
    */
   contentSize: ContentSize;
+  /**
+   * 可选中节点尺寸（prefab 根节点，动画 / 头部都挂在它内部）
+   */
+  selectSize: ContentSize;
+  /**
+   * 动画横/纵缩放（与人物外观同口径）
+   */
+  scaleX: number;
+  /**
+   * 动画纵缩放（与人物外观同口径）
+   */
+  scaleY: number;
+  /**
+   * 8 向动画偏移（顺序 up → left_up）
+   */
+  positions: MonsterPoint[];
   /**
    * 移动速度（刚体线速度单位）
    */
@@ -8681,6 +8708,22 @@ export type UpdateMonsterPresentation = {
    * 图标名（`monster/icon/<名>` 单图去扩展名，从清单 icons 里选）。不传 = 跟随 `resourceDir` 同名图标；只传它不改目录时，几何不受影响
    */
   icon?: string;
+  /**
+   * 可选中节点尺寸（不传则不改）
+   */
+  selectSize?: ContentSize;
+  /**
+   * 动画横向缩放（不传则不改）
+   */
+  scaleX?: number;
+  /**
+   * 动画纵向缩放（不传则不改）
+   */
+  scaleY?: number;
+  /**
+   * 8 向动画偏移（整份替换，必须正好 8 项，顺序 up → left_up）
+   */
+  positions?: MonsterPoint[];
 };
 
 export type UpdateMonster = {
