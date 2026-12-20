@@ -1,5 +1,4 @@
-import { _decorator, Color, Component, Label, Node, Sprite } from "cc";
-import { setTint } from "../../helpers/parts/view-bindings";
+import { _decorator, Color, Component, Label, Node } from "cc";
 
 const { ccclass, property } = _decorator;
 
@@ -16,7 +15,6 @@ export default class RoleCard extends Component {
   @property({ type: Node }) public plateSelectedNode: Node | null = null;
   @property({ type: Node }) public nameLabelNode: Node | null = null;
   @property({ type: Node }) public classDotNode: Node | null = null;
-  @property({ type: Node }) public bakedDotNode: Node | null = null;
   @property({ type: Node }) public classLabelNode: Node | null = null;
   @property({ type: Node }) public levelLabelNode: Node | null = null;
   @property({ type: Node }) public badgeNode: Node | null = null;
@@ -31,7 +29,7 @@ export default class RoleCard extends Component {
 
   public isComplete(): boolean {
     return !!this.nameLabel && !!this.classLabel && !!this.levelLabel
-      && !!this.plateNormalNode && !!this.plateSelectedNode && !!this.bakedDotNode;
+      && !!this.plateNormalNode && !!this.plateSelectedNode;
   }
 
   protected onLoad(): void {
@@ -42,12 +40,12 @@ export default class RoleCard extends Component {
   public setClassName(value: string): void { if (this.classLabel) this.classLabel.string = value; }
   public setLevel(value: string): void { if (this.levelLabel) this.levelLabel.string = value; }
 
-  /** 职业色来自 configs/social 的职业表，只给已烘圆点着数据色 */
-  public setDotColor(value: Color): void {
-    if (!this.isComplete()) throw new Error("[role-card] prefab 缺烘焙职业色点（#2283 fail-fast）");
-    const sprite = this.bakedDotNode!.getComponent(Sprite);
-    if (!sprite) throw new Error("[role-card] 烘焙职业色点缺 cc.Sprite（#2283 fail-fast）");
-    setTint(sprite, value);
+  /**
+   * 职业色兼容入口（#2312）：用户已在 prefab 中删除职业色点，不再补回。
+   * 保留方法只为兼容 RoleSelector 的调用，不再要求节点、也不写任何样式。
+   */
+  public setDotColor(_value: Color): void {
+    // 色点已移除，本方法为空实现。
   }
 
   public setSelected(selected: boolean): void {

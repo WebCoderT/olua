@@ -390,11 +390,7 @@ function findChildId(objs, parentId, name) {
     .find((id) => objs[id]?._name === name) ?? -1;
 }
 
-/** 角色卡职业色点：烘一枚静态圆点，View 只按职业数据着色（#2283 fail-fast 契约） */
-function bakeRoleCardDot(ctx, nodeId) {
-  const d = 10;
-  return [addBaked(ctx, nodeId, "baked_role_dot", mask("circle", d, d, { r: d / 2 }), T.gold[3])];
-}
+// #2312：用户已删除 RoleCard 职业色点，生成器不再补烘；setDotColor 保留兼容空实现。
 
 function bakeGlass(ctx, nodeId, comp, size) {
   const { w, h } = size;
@@ -510,7 +506,7 @@ function bakeFile(rel) {
     ["Slot", "Slot", () => ({ bakedNodes: [] })],
     ["RelationLabel", "RelationLabel", () => ({ bakedNodes: [] })],
     ["CheckToggle", "CheckToggle", () => ({ bakedNodes: [] })],
-    ["RoleCard", "RoleCard", (c, n) => ({ bakedDotNode: bakeRoleCardDot(ctx, n)[0] })],
+    ["RoleCard", "RoleCard", () => ({})],
   ];
   let changed = false;
   for (const [name, file, handler] of handlers) {
