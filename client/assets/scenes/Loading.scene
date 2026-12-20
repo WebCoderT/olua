@@ -4660,7 +4660,7 @@
       "y": 0,
       "z": 0
     },
-    "_id": "sndManagerNode000000000000"
+    "_id": "sndManagerNode_Loading"
   },
   {
     "__type__": "cc.AudioSource",
@@ -4671,7 +4671,7 @@
       "__id__": 290
     },
     "_enabled": true,
-    "_id": "sndManagerMusic000000000",
+    "_id": "sndManagerMusic_Loading",
     "_clip": null,
     "_loop": true,
     "_playOnAwake": false,
@@ -4688,7 +4688,7 @@
       "__id__": 290
     },
     "_enabled": true,
-    "_id": "sndManagerLoop000000000",
+    "_id": "sndManagerLoop_Loading",
     "_clip": null,
     "_loop": true,
     "_playOnAwake": false,
@@ -4705,7 +4705,7 @@
       "__id__": 290
     },
     "_enabled": true,
-    "_id": "sndManagerSfx0000000000",
+    "_id": "sndManagerSfx_Loading",
     "_clip": null,
     "_loop": false,
     "_playOnAwake": false,
