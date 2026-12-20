@@ -11,6 +11,7 @@ import { getDirectionIndex } from "../../configs/animation";
 import { skillDamageBand } from "../utils/battle/BattleMath";
 import { cursorConfig } from "../../configs/cursor";
 import LayerManager from "./LayerManager";
+import ActorYSort from "./ActorYSort";
 import CursorManager from "./CursorManager";
 import MonsterAI from "./MonsterAI";
 import EffectManager from "./EffectManager";
@@ -174,16 +175,17 @@ export default class MonsterManager {
     // 实例 id 服务端牌优先（世界权威 #35）
     this.instanceSeq += 1;
     const monster: Monster = { ...resource, ...stats, id: monsterId, hp: hp ?? stats.maxHp, hpRecover: 0, instanceId: instanceId ?? `mon_${this.instanceSeq}` };
-    // 节点：创建并挂载到怪物层
+    // 节点：创建并挂载到统一 Y 排序层（怪物与其他实体按脚底混排）
     const monsterNode = this.createMonsterNode(monster);
     // 按需补装动画片段用：首装只有待机，其余动作由 MonsterAI 切过来时按这份来源补装
     MonsterAI.setAnimationSource(monsterNode, monster.out, monster.speedRate);
-    LayerManager.addToMonsterLayer(monsterNode);
+    LayerManager.addToActorSortLayer(monsterNode);
     // 入场景后再确认待机动画在播（Cocos 3.8.7 实测：createMonsterBody 在「还没挂进场景」的
     // 节点上 play，state 建得出来但节点启用后不会自动恢复 —— spriteFrame 一直是 null，
     // 站着不动的怪整只不显示，只有等它走起来才看得见。重播一次即稳定，见 #588 真机验证）
     MonsterAI.replayCurrent(monsterNode);
     monsterNode.setWorldPosition(position);
+    ActorYSort.register(monsterNode, 0, "monster");
     // 数据与节点建立映射（实例索引给服务端结算找落点用）
     this.monsterMap.set(monsterNode, monster);
     this.instanceIndex.set(monster.instanceId, monsterNode);

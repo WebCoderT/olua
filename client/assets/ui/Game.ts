@@ -74,6 +74,7 @@ import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
 import LayerManager from "./core/LayerManager";
+import ActorYSort from "./core/ActorYSort";
 import CursorManager from "./core/CursorManager";
 import DropManager from "./core/DropManager";
 import MonsterManager from "./core/MonsterManager";
@@ -686,6 +687,7 @@ export class Game extends Component {
     // 图层必须先初始化：ChatBubbles.setPrefab 等注入会立即实例化并 addToGameLayer（#2313），
     // 放在后段会导致 GameLayer 仍为 null，主场景预览直接抛 addChild 空指针。
     LayerManager.initLayer(this.node, this.camera);
+    ActorYSort.init(LayerManager.ActorSortLayer);
     // 通用 NPC 对话框 prefab 静态注入（#1348）：编辑器里把 ui/prefabs/NpcDialog 拖到本组件字段
     NpcDialog.setPrefab(this.npcDialogPrefab);
     // 地图实体 prefab 静态注入（#2166）：NPC / 传送点 instantiate + 填快照数据，不再代码拼控件
@@ -1013,7 +1015,8 @@ export class Game extends Component {
     if (!isValid(this)) return;
     const spawned = RoleParts.spawnCharacter();
     this.roleDisplay = spawned.display;
-    LayerManager.addToGameLayer(spawned.node);
+    LayerManager.addToActorSortLayer(spawned.node);
+    ActorYSort.register(spawned.node, 0, "player");
     this.roleDisplay.bind(role);
     // 复活点定位：每次进入地图（含大陆传送）都在该地图 npc 对象组的 revive 点位出生
     // 地图是异步加载的、主角在其后创建，故以回调注册，地图先就绪时会立刻回调一次
@@ -1321,6 +1324,8 @@ export class Game extends Component {
     MonsterAI.tick(MonsterManager.getMonsterMap());
     // 玩家互见（#324）每帧驱动：向广播位置插值 + 按位移差量定朝向/动作
     OtherPlayerManager.tick(deltaTime);
+    // 地图实体 Y 排序：本帧所有位移完成后统一刷一次绘制顺序（位置没变则不重排）
+    ActorYSort.flush();
     // 网络诊断层（#767）：每帧驱动（内部 0.5s 节流重写文本；关着时第一行就返回，零开销）
     NetDiagnostics.tick(deltaTime);
     // 自身位置上报（服务端 AI 的目标检测输入 + 互见数据源；通道没连上时是空操作）

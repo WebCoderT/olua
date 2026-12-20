@@ -37,6 +37,8 @@ export default class LayerManager {
 
   /** 地图层（Game.scene 静态节点，initLayer 注入） */
   static MapLayer: Node = null!;
+  /** 地图内动态实体排序层（MapLayer 的子节点，NPC / 主角 / 其他玩家 / 怪物混排） */
+  static ActorSortLayer: Node = null!;
   /** 掉落层（怪物死亡掉落物） */
   static DropLayer: Node = null!;
   /** 游戏层 */
@@ -92,6 +94,7 @@ export default class LayerManager {
     camera.visibility = Layer.UI | Layer.EFFECT | Layer.EFFECT_UNDER | Layer.MAP | Layer.DROP | Layer.GAME | Layer.MONSTER;
     // 重建全部图层容器（顺序 = 绘制顺序：地面圈那层必须排在掉落层之后、角色层之前）
     this.MapLayer = this.requireLayer(scene, "map_layer", Layer.MAP);
+    this.ActorSortLayer = this.requireChildLayer(this.MapLayer, "actor_sort_layer", Layer.MAP);
     this.DropLayer = this.requireLayer(scene, "drop_layer", Layer.DROP);
     this.EffectUnderLayer = this.requireLayer(scene, "effect_under_layer", Layer.EFFECT_UNDER);
     this.GameLayer = this.requireLayer(scene, "game_layer", Layer.GAME);
@@ -126,15 +129,39 @@ export default class LayerManager {
     return node;
   }
 
-  /** 清除地图层 */
-  static clearMapLayer() {
-    if (isValid(this.MapLayer)) this.MapLayer.removeAllChildren();
+  /** 取地图层下的静态子容器（ActorSortLayer 不随 clearMapLayer 销毁） */
+  private static requireChildLayer(parent: Node, name: string, layer: Layer): Node {
+    const node = parent.getChildByName(name);
+    if (!node || !isValid(node)) {
+      throw new Error(`[layer] Game.scene 的 ${parent.name} 缺子图层 ${name}`);
+    }
+    this.setNodeToLayer(node, layer);
+    return node;
   }
 
-  /** 添加元素至地图层 */
+  /** 清除地图层：保留排序容器，只清地图实体 */
+  static clearMapLayer() {
+    if (!isValid(this.MapLayer)) return;
+    for (const child of this.MapLayer.children.slice()) {
+      if (child === this.ActorSortLayer) continue;
+      child.removeFromParent();
+      child.destroy();
+    }
+    if (isValid(this.ActorSortLayer)) this.ActorSortLayer.removeAllChildren();
+  }
+
+  /** 添加元素至地图层（插在 ActorSortLayer 之前，保证地图底图不盖住实体） */
   static addToMapLayer(node: Node) {
     this.setNodeToLayer(node, Layer.MAP);
     this.MapLayer.addChild(node);
+    // 地图 / 静态点位插在 ActorSortLayer 之前，避免底图盖住动态实体
+    if (isValid(this.ActorSortLayer)) node.setSiblingIndex(this.ActorSortLayer.getSiblingIndex());
+  }
+
+  /** 添加动态实体至统一 Y 排序层 */
+  static addToActorSortLayer(node: Node) {
+    this.setNodeToLayer(node, Layer.MAP);
+    this.ActorSortLayer.addChild(node);
   }
 
   /** 添加元素至游戏层 */

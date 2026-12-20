@@ -5,6 +5,7 @@ import type { MapConfig, MapTeleportPoint } from "../../../types/map";
 import "../../../configs/npcClicks";
 import AutoBattle from "../../core/AutoBattle";
 import LayerManager from "../../core/LayerManager";
+import ActorYSort from "../../core/ActorYSort";
 import QuestNpcMarks from "../../core/QuestNpcMarks";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import QuestTalk from "../../utils/net/QuestTalk";
@@ -140,8 +141,9 @@ export default class MapObjectSpawner {
     GameUiHelper.showColliderRange(npcNode, npc.label);
     // 先入层再定位：节点无父节点时 setWorldPosition 写进去的其实是本地坐标，
     // 一旦以后地图层不再位于世界原点（或地图节点挂到别处），顺序反了就会整体偏移
-    LayerManager.addToMapLayer(npcNode);
+    LayerManager.addToActorSortLayer(npcNode);
     npcNode.setWorldPosition(position);
+    ActorYSort.register(npcNode, 0, "npc");
     // 头顶任务标记（#396：! 可接 / ? 可交付；没有任务时整块隐藏）
     QuestNpcMarks.attach(npcNode, id);
     npcNode.on(
