@@ -9,18 +9,16 @@
 import { isValid, Node, UITransform } from "cc";
 import { getText } from "../../../configs/texts";
 import { monsterLabelOf } from "../../../configs/game-config";
-import { Equipment, Goods, isEquipment } from "../../../types/good";
+import { Goods, isEquipment } from "../../../types/good";
 import { goodShowAttributes } from "../../../configs/good";
-import { equipmentAttributeDiffs, equipmentCombatValue, equipmentSlots, formatSignedAttributeValue, getEquipmentNameParts, getRecyclePrice, splitEquipmentNameOccupation } from "../../../configs/equipments";
-import { detailBackgroundResource, resolveEquipmentDetailBackground } from "../../../configs/background";
+import { equipmentSlots, getEquipmentNameParts, getRecyclePrice, splitEquipmentNameOccupation } from "../../../configs/equipments";
 import LayerManager from "../../core/LayerManager";
 import { T } from "../../../configs/hudLayout";
 import { createDialog as opsCreateDialog, placeGoodDetailDialog as opsPlaceGoodDetailDialog, syncDialogSize } from "../../components/dialogs/DialogOps";
 import { BagCellMeta } from "../../../configs/items";
-import GoodDetailBody, { GoodDetailAttributeKey, GoodDetailAttributeValue, GoodDetailData } from "../../components/dialogs/GoodDetailBody";
+import GoodDetailBody, { GoodDetailAttributeKey, GoodDetailData } from "../../components/dialogs/GoodDetailBody";
 import GoodIconView from "../../components/common/GoodIconView";
 import { GOOD_DETAIL, formatAttributeValue, formatOriginTime } from "./item-parts";
-import { isCtrlPressed, onCtrlChange } from "../../utils/input/ModifierKeys";
 import { trackUiPress } from "../../utils/input/Pointer";
 import { markClickThrough } from "../../utils/input/UiHit";
 
@@ -44,7 +42,7 @@ export function createDialog(name: string, title: string, position: { x: number;
  *
  * 所有必要标签都写死在 GoodDetailDialog.prefab 节点上，编辑器改完即生效；这里不拼整行文案。
  */
-function buildGoodDetailData(good: Goods, compare: Equipment | "hint" | null, meta?: BagCellMeta): GoodDetailData {
+function buildGoodDetailData(good: Goods, meta?: BagCellMeta): GoodDetailData {
     const data: GoodDetailData = { icon: good.icon };
     if (isEquipment(good)) {
       const parts = getEquipmentNameParts(good);
@@ -65,9 +63,7 @@ function buildGoodDetailData(good: Goods, compare: Equipment | "hint" | null, me
         key: attr as GoodDetailAttributeKey,
         value: formatAttributeValue(good[attr]),
       }));
-      const resolved = resolveEquipmentDetailBackground(good);
-      const resource = resolved ? detailBackgroundResource(resolved.key) : null;
-      if (resource && resolved) data.background = { dir: resource.dir, effect: resolved.effect, frameRate: 10 };
+      // 前后缀特殊背景的代码与素材保留，但物品详情不再使用；背景统一用 prefab 根节点九宫格底板。
     } else {
       data.titlePlain = good.label;
     }
@@ -81,37 +77,6 @@ function buildGoodDetailData(good: Goods, compare: Equipment | "hint" | null, me
       };
     }
     data.description = good.description;
-    if (compare === "hint") {
-      data.compareHint = true;
-    } else if (isEquipment(good) && compare) {
-      const style = GOOD_DETAIL.compare;
-      const rows: GoodDetailAttributeValue[] = [];
-      const diffs = equipmentAttributeDiffs(goodShowAttributes.get(good.slot) ?? [], good, compare);
-      diffs.forEach(({ key, worn: wornValue, value, delta }) => {
-        const firstDelta = typeof delta === "number" ? delta : delta[0];
-        const color = firstDelta > 0 ? style.gainColor : firstDelta < 0 ? style.lossColor : style.sameColor;
-        rows.push({
-          key: key as GoodDetailAttributeKey,
-          value: getText("label_good_detail_compare_row", {
-            worn: formatAttributeValue(wornValue),
-            value: formatAttributeValue(value),
-            delta: formatSignedAttributeValue(delta),
-          }),
-          color,
-        });
-      });
-      const wornCombat = equipmentCombatValue(compare);
-      const goodCombat = equipmentCombatValue(good as Equipment);
-      const combatDelta = goodCombat - wornCombat;
-      const combatColor = combatDelta > 0 ? style.gainColor : combatDelta < 0 ? style.lossColor : style.sameColor;
-      data.compare = {
-        rows,
-        combat: {
-          value: getText("label_good_detail_compare_row", { worn: wornCombat, value: goodCombat, delta: formatSignedAttributeValue(combatDelta) }),
-          color: combatColor,
-        },
-      };
-    }
     return data;
 }
 
@@ -133,8 +98,6 @@ let hoverView: HoverDetailView | null = null;
 let hoverOwner: Node | null = null;
 let hoverKey = "";
 let hoverHideTimer: ReturnType<typeof setTimeout> | null = null;
-let hoverCtrlUnsubscribe: (() => void) | null = null;
-let hoverReshow: (() => void) | null = null;
 
 /** 建一份复用的详情实例：一次性挂好尺寸同步与摆位监听、标点击穿透、进 UI 层 */
 function ensureHoverDetailView(): HoverDetailView {
@@ -169,8 +132,8 @@ function ensureHoverDetailView(): HoverDetailView {
 }
 
 /** 给复用窗口换一件物品的数据与摆位（不 new 节点、不重绑任何监听） */
-function applyHoverDetail(view: HoverDetailView, good: Goods, anchor: Node, compare: Equipment | "hint" | null, meta?: BagCellMeta) {
-    const data = buildGoodDetailData(good, compare, meta);
+function applyHoverDetail(view: HoverDetailView, good: Goods, anchor: Node, meta?: BagCellMeta) {
+    const data = buildGoodDetailData(good, meta);
     view.data = data;
     view.body.fill(data);
     if (view.border) GoodIconView.applyBorder(view.border, good);
@@ -184,18 +147,11 @@ function applyHoverDetail(view: HoverDetailView, good: Goods, anchor: Node, comp
     view.node.active = true;
 }
 
-/** 内容签名：同物品 / 同对比状态不重复填（换格只摆位） */
-function hoverDetailKey(good: Goods, compare: Equipment | "hint" | null, meta?: BagCellMeta): string {
+/** 内容签名：同物品 / 同溯源元信息不重复填（换格只摆位） */
+function hoverDetailKey(good: Goods, meta?: BagCellMeta): string {
     const from = meta?.from;
     const origin = from ? `${from.role ?? ""}|${from.monster ?? ""}|${from.at ?? ""}` : "";
-    const mode = compare === "hint" ? "hint" : compare ? `cmp:${compare.id}` : "none";
-    return `${good.id}|${meta?.bound ? 1 : 0}|${origin}|${mode}`;
-}
-
-/** Ctrl 切换对比：只挂一次全局监听，回调转给当前悬停锚点 */
-function ensureHoverCtrlWatch() {
-    if (hoverCtrlUnsubscribe) return;
-    hoverCtrlUnsubscribe = onCtrlChange(() => hoverReshow?.());
+    return `${good.id}|${meta?.bound ? 1 : 0}|${origin}`;
 }
 
 /** 场景卸载 / 切图：收掉复用实例，避免静态引用指向已销毁节点 */
@@ -204,9 +160,6 @@ export function resetGoodDetailHover() {
       clearTimeout(hoverHideTimer);
       hoverHideTimer = null;
     }
-    hoverCtrlUnsubscribe?.();
-    hoverCtrlUnsubscribe = null;
-    hoverReshow = null;
     hoverOwner = null;
     hoverKey = "";
     hoverView = null;
@@ -216,12 +169,12 @@ export function resetGoodDetailHover() {
  * 把「悬停物品 → 显示详情 → 移出 / 销毁收掉」编成一条链（#1825）
  *
  * 背包格 / 商城卡 / NPC 商店卡共用本入口：MOUSE_ENTER 换数据、MOUSE_LEAVE 延迟收起、
- * NODE_DESTROYED 立即收掉；Ctrl 按 / 松实时切换对比。
+ * NODE_DESTROYED 立即收掉。
  */
 export function bindGoodHoverDetail(
     anchor: Node,
     good: Goods,
-    options?: { compareWornProvider?: () => Equipment | null; meta?: BagCellMeta; detailAnchor?: Node },
+    options?: { meta?: BagCellMeta; detailAnchor?: Node },
   ): () => void {
     trackUiPress(anchor);
     let detached = false;
@@ -231,19 +184,14 @@ export function bindGoodHoverDetail(
         clearTimeout(hoverHideTimer);
         hoverHideTimer = null;
       }
-      const worn = options?.compareWornProvider?.() ?? null;
-      const comparable = isEquipment(good) && !!worn && worn.id !== good.id;
-      const compare = comparable && isCtrlPressed() ? worn : comparable ? "hint" : null;
       const view = ensureHoverDetailView();
       LayerManager.bringOverlayToFront(view.node);
       hoverOwner = anchor;
-      hoverReshow = show;
-      ensureHoverCtrlWatch();
       const placementAnchor = options?.detailAnchor ?? anchor;
-      const key = hoverDetailKey(good, compare, options?.meta);
+      const key = hoverDetailKey(good, options?.meta);
       if (hoverKey === key && view.node.active && view.placementAnchor === placementAnchor) return;
       hoverKey = key;
-      applyHoverDetail(view, good, placementAnchor, compare, options?.meta);
+      applyHoverDetail(view, good, placementAnchor, options?.meta);
     };
     const hideNow = () => {
       if (hoverHideTimer !== null) {
@@ -253,7 +201,6 @@ export function bindGoodHoverDetail(
       if (hoverOwner !== anchor) return;
       hoverOwner = null;
       hoverKey = "";
-      hoverReshow = null;
       if (hoverView && isValid(hoverView.node)) hoverView.node.active = false;
     };
     const hideSoon = () => {
@@ -271,7 +218,6 @@ export function bindGoodHoverDetail(
     anchor.on(Node.EventType.NODE_DESTROYED, onDestroyed);
     return () => {
       detached = true;
-      if (hoverReshow === show) hoverReshow = null;
       hideNow();
       anchor.off(Node.EventType.MOUSE_ENTER, onEnter);
       anchor.off(Node.EventType.MOUSE_LEAVE, onLeave);

@@ -14131,6 +14131,9 @@
       },
       {
         "__id__": 1081
+      },
+      {
+        "__id__": 1683
       }
     ],
     "removedComponents": []
@@ -14334,7 +14337,7 @@
         "__id__": 1601
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 1663
@@ -22820,21 +22823,6 @@
     "contentBodyNode": {
       "__id__": 560
     },
-    "compareHintNode": {
-      "__id__": 1062
-    },
-    "compareSectionNode": {
-      "__id__": 1083
-    },
-    "compareTitleNode": {
-      "__id__": 1084
-    },
-    "combatNode": {
-      "__id__": 1601
-    },
-    "combatValueNode": {
-      "__id__": 1637
-    },
     "attr_physicalAttackNode": {
       "__id__": 561
     },
@@ -22858,30 +22846,6 @@
     },
     "attr_hpRecoverNode": {
       "__id__": 995
-    },
-    "compare_physicalAttackNode": {
-      "__id__": 1105
-    },
-    "compare_magicAttackNode": {
-      "__id__": 1167
-    },
-    "compare_taoistAttackNode": {
-      "__id__": 1229
-    },
-    "compare_maxHpNode": {
-      "__id__": 1291
-    },
-    "compare_physicalDefenseNode": {
-      "__id__": 1353
-    },
-    "compare_magicDefenseNode": {
-      "__id__": 1415
-    },
-    "compare_taoistDefenseNode": {
-      "__id__": 1477
-    },
-    "compare_hpRecoverNode": {
-      "__id__": 1539
     },
     "_id": ""
   },
@@ -23121,5 +23085,21 @@
         "__id__": 17
       }
     ]
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "GoyGkRcvtZg44PQthWv/vt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 1682
+    },
+    "propertyPath": [
+      "_active"
+    ],
+    "value": false
   }
 ]

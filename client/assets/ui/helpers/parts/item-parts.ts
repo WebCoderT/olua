@@ -12,10 +12,8 @@ import { Color, Node } from "cc";
 import { getText } from "../../../configs/texts";
 import { readSpriteContentBox } from "../../components/common/NodeVisualOps";
 import { bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
-import type { Equipment } from "../../../types/good";
 import type { BagCellMeta } from "../../../configs/items";
 import { GOOD_COOLDOWN_NODE_NAME } from "../../core/storage/item-cooldown";
-import { T } from "../../../configs/hudLayout";
 
 /**
  * 掉落物的数据常量（#1861 内联；#2295 零豁免清理）
@@ -35,16 +33,11 @@ export const DROP_ITEM = {
  *
  * 悬停背包格 / 商城卡 / NPC 商店卡时的详情弹窗（dialog-builder 的悬停复用窗口）。
  * 节点几何 / 字号 / 配色已烘进 `ui/prefabs/dialogs/GoodDetailDialog.prefab`（#2295 零豁免），
- * 这里只留业务调用方真正读取的数据：对比方向的色 token 与摆位参数。
+ * 这里只留业务调用方真正读取的数据：摆位参数。
  */
 export const GOOD_DETAIL = {
   name: "good_detail",
   size: { width: 240, height: 200 },
-  compare: {
-    gainColor: T.jade,
-    lossColor: T.ember[4],
-    sameColor: T.text[3],
-  },
   placement: { gap: 8, screenMargin: 8 },
 };
 
@@ -70,9 +63,8 @@ export type ClothInShowSource = {
   inRotate?: number;
 };
 
-/** 物品图标 View 的可选数据（Ctrl 对比的数据源 + 绑定 / 溯源元数据） */
+/** 物品图标 View 的可选数据（绑定 / 溯源元数据） */
 export interface GoodDetailSlotOptions {
-  compareWornProvider?: () => Equipment | null;
   meta?: BagCellMeta;
 }
 

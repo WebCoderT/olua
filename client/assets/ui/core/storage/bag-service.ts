@@ -7,7 +7,6 @@ import { Role } from "../../../entities/Role";
 import {
   BagCell,
   BagOrigin,
-  Equipment,
   EQUIPMENT_TYPE,
   getGoodCount,
   Goods,
@@ -308,15 +307,6 @@ export default class BagService {
     if (!result) return false;
     BagService.applyEquipmentChange(role, slot);
     return true;
-  }
-
-  /**
-   * 取身上某槽位穿戴的装备（未穿戴/解析不出返回 null）
-   * 背包悬停详情「按住 Ctrl 对比」的数据源（见 GameUiHelper.createGood 的 compareWornProvider）
-   * @param slot 装备槽位
-   */
-  static getWornEquipment(slot: EQUIPMENT_TYPE): Equipment | null {
-    return getEquipment(wornIdOf(RoleCache.findOnlineRole()?.equipments[slot]));
   }
 
   /**
