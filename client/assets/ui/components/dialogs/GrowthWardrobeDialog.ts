@@ -13,13 +13,12 @@ import TabItem from "./TabItem";
 import GrowthWardrobeBody from "./GrowthWardrobeBody";
 import TitleWardrobeBody from "./TitleWardrobeBody";
 import SoulWardrobeBody from "./SoulWardrobeBody";
-import WardrobeCard from "../common/WardrobeCard";
+import Card from "../common/Card";
 
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
 import type { SoulLevelConfig } from "../../../types/soul";
 import type { TitleLevelConfig } from "../../../types/title";
-import type { WardrobeBadge } from "../../helpers/parts/growth-parts";
 
 /** 总览列表里的档位配置（称号 / 元神：label / description / attributes 同形） */
 type WardrobeLevelConfig = TitleLevelConfig | SoulLevelConfig;
@@ -110,7 +109,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
   private selected = 0;
   private tab: "all" | "owned" = "all";
   /** 卡片池（下标 = catalog 序，首枚 = 「不佩戴」空卡；只建一次） */
-  private listCards: Array<{ node: Node; item: WardrobeLevelConfig | null; index: number; cardView: WardrobeCard }> = [];
+  private listCards: Array<{ node: Node; item: WardrobeLevelConfig | null; index: number; cardView: Card }> = [];
   /** 当前动画键（同档重开不重复装载） */
   private animationKey = "";
   private tabStrip: TabStrip | null = null;
@@ -220,8 +219,8 @@ export class GrowthWardrobeDialog extends BaseDialog {
     }
     this.listCards = cards.map((node, i) => {
       const item = i === 0 ? null : catalog[i - 1];
-      const cardView = node.getComponent(WardrobeCard);
-      if (!cardView) throw new Error(`[${this.config.kind}-wardrobe] prefab 引用不全：card_sample 缺少 WardrobeCard 组件`);
+      const cardView = node.getComponent(Card);
+      if (!cardView) throw new Error(`[${this.config.kind}-wardrobe] prefab 引用不全：card_sample 缺少 Card 组件`);
       node.name = item ? `${this.config.layout.list.name}_${this.config.keyOf(item)}` : `${this.config.layout.list.name}_none`;
       const key = item ? this.config.keyOf(item) : 0;
       node.on(Node.EventType.TOUCH_END, () => this.select(key), this);
@@ -314,10 +313,17 @@ export class GrowthWardrobeDialog extends BaseDialog {
       if (!isValid(card.node)) continue;
       const key = card.item ? this.config.keyOf(card.item) : 0;
       const isOwned = card.item ? owned(card.item) : true;
-      const badge: WardrobeBadge = card.item ? (isOwned && key === worn ? "wear" : isOwned && key === effective ? "effective" : isOwned ? "dot" : null) : null;
-      const step = card.item ? `${card.index}` : "空";
+      const stateText = !card.item
+        ? getText("label_wardrobe_state_none")
+        : key === worn
+          ? getText("label_wardrobe_state_worn")
+          : key === effective
+            ? getText("label_wardrobe_state_effective")
+            : isOwned
+              ? getText("label_wardrobe_state_owned")
+              : getText("label_wardrobe_state_locked");
       const label = card.item ? card.item.label : this.config.layout.noneCard.label;
-      card.cardView.applyData(step, label, badge ?? "none", isOwned, key === this.selected, card.item === null);
+      card.cardView.applyData(card.item ? card.index : 0, label, stateText, isOwned, key === this.selected);
     }
     this.applyListVisibility();
 

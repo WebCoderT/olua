@@ -1,5 +1,5 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
-import { isValid, Label, Node, Vec2 } from "cc";
+import { isValid, Node, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import RoleUIManager from "../../core/RoleUIManager";
@@ -15,6 +15,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
 import { bindNestedShell } from "./dialog-kit";
 import NobleBody from "./NobleBody";
+import Card from "../common/Card";
 
 const layout = nobleDialogLayout;
 
@@ -148,29 +149,26 @@ export default class NobleDialog {
     }
   }
 
-  /** 只改静态行的数据与选中态（底板是 prefab 里的两张静态实例） */
+  /** 只改 Card 实例的数据与选中态；底板 / 文案槽位都在 Card.prefab */
   private renderList() {
     if (!this.listContent) return;
+    const value = StorageManager.findOnlineRole()?.rechargeTotal ?? 0;
     for (let i = 0; i < 6; i += 1) {
       const row = this.listContent.getChildByName(`noble_tier_${i + 1}`);
       if (!row) continue;
       const tier = nobleTiers[i];
       row.active = !!tier;
       if (!tier) continue;
-      const selected = tier.id === this.selectedId;
-      const normal = row.getChildByName(`noble_tier_plate_${i + 1}`);
-      const active = row.getChildByName(`noble_tier_plate_selected_${i + 1}`);
-      if (normal) normal.active = !selected;
-      if (active) active.active = selected;
-      this.setRowLabel(row, `noble_tier_badge_${i + 1}`, String(tier.id));
-      this.setRowLabel(row, `noble_tier_name_${i + 1}`, tier.label);
-      this.setRowLabel(row, `noble_tier_threshold_${i + 1}`, getText("noble_dialog_threshold", { value: tier.threshold }));
+      const card = row.getComponent(Card);
+      if (!card) continue;
+      card.applyData(
+        tier.id,
+        tier.label,
+        getText("noble_dialog_threshold", { value: tier.threshold }),
+        value >= tier.threshold,
+        tier.id === this.selectedId,
+      );
     }
-  }
-
-  private setRowLabel(row: Node, name: string, text: string) {
-    const label = row.getChildByName(name)?.getComponent(Label);
-    if (label) label.string = text;
   }
 
   /** 中栏：档名 + 描述 + 进度条 + 进度文案（文字与进度条都是 prefab 静态节点） */

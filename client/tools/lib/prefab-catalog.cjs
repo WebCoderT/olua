@@ -36,8 +36,6 @@ const BASE = [
   "Badge",
   "Dot",
   "Card",
-  // #2178：总览左栏卡片（佩戴 / 生效 / 圆点三态烘在 prefab，运行时只切 active）
-  "WardrobeCard",
   "ScrollArea",
   // 第二批（#1795 收尾）：Graphics / Sprite 三种载体
   "RoundPlate",
