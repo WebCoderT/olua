@@ -201,11 +201,20 @@ export default class SoundManager {
    * （生成器 `gen-sound-manager-nodes.cjs`），这里只取现成件 + `addPersistRootNode`，
    * 不再运行时 `new Node` / `addComponent`；缺件直接 fail-fast。
    * `director.getScene()` 为空（进程刚起、场景还没挂）时什么都不做：下一次调用会补上。
+   *
+   * 跨场景去重（#2329）：引擎的 persist 去重只在 `scene.uuid === node._originalSceneId`
+   * （切回常驻节点最初所属的那份场景）时生效。sound_manager 首次 init 在 Login，
+   * 之后切到 Game 时判据不成立 → Game 场景下「自带节点 + 常驻节点」两个并存。
+   * 所以每次 init（含幂等分支）都清一遍当前场景里多出来的同名节点，只留常驻那一份。
    */
   static init(): void {
-    if (this.node && this.node.isValid) return;
     const scene = director.getScene();
     if (!scene) return;
+    // 常驻节点已就绪：幂等返回前先清掉场景切换后新场景自带的那份，避免两个 sound_manager 并存
+    if (this.node && this.node.isValid) {
+      this.removeDuplicateSoundNodes(scene);
+      return;
+    }
     const node = scene.getChildByName("sound_manager");
     if (!node) throw new Error("[sound] 场景缺 sound_manager 静态节点（请先跑 gen-sound-manager-nodes.cjs）");
     const sources = node.getComponents(AudioSource);
@@ -218,6 +227,21 @@ export default class SoundManager {
       source.volume = 1;
     });
     this.node = node;
+  }
+
+  /**
+   * 销毁当前场景里除常驻节点外的同名 sound_manager（跨场景去重）
+   *
+   * 常驻节点在场景切换后会被引擎 attach 到新场景根节点，与目标场景自带的同名节点并存。
+   * `play()` 每次都调 init()，所以这里在幂等分支里把多出来的那份清掉，保证全局只有一份。
+   * 只销毁 `name === "sound_manager"` 且不是 `this.node` 的节点，不碰其它任何节点。
+   */
+  private static removeDuplicateSoundNodes(scene: Node): void {
+    for (const child of Array.from(scene.children)) {
+      if (child !== this.node && child.name === "sound_manager" && child.isValid) {
+        child.destroy();
+      }
+    }
   }
 
   /**
