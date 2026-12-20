@@ -46,7 +46,7 @@ export interface NpcShopCardData {
  * 入口）、购买是事件（点整卡，不设购买按钮 —— 与背包「点格子即操作」同口径）。
  *
  * 卡不单独实例化：`NpcShopCardRow.prefab` 里烘了 4 个卡槽（所见即所得），
- * `NpcShopDialog.setGoods` 按货单逐槽填数据，超出货单的槽隐藏。
+ * 货单接入后由调用方按货单逐槽填数据，超出货单的槽隐藏。
  */
 @ccclass("NpcShopCard")
 export default class NpcShopCard extends Component {

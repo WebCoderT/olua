@@ -748,7 +748,7 @@ export class Game extends Component {
     LotteryFrame.setPrefab(this.lotteryDialogPrefab);
     // 抽奖结果独立弹窗（#1989）：开奖后另开展示窗，原抽奖窗停在奖池页
     LotteryResultFrame.setPrefab(this.lotteryResultDialogPrefab);
-    // NPC 商店（#1820 设计稿）：静态件在 prefab，货单 / 购买链路等数据源接入后由调用方 setGoods
+    // NPC 商店（#1820 设计稿）：静态件在 prefab，货单 / 购买链路接入后由调用方填数据
     NpcShopBody.setPrefab(this.npcShopDialogPrefab);
     // 聊天气泡（#2229）：容器与单枚气泡 prefab 由组合根注入，缺件 fail-fast，不再手拼 UI
     ChatBubbles.setPrefab(this.chatBubbleStackPrefab, this.chatBubblePrefab);

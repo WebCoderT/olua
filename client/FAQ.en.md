@@ -150,8 +150,8 @@ One overall rule: **core code (`assets/ui`, `assets/skills`, `assets/entities`) 
 | Values / growth / drops / equipment / monsters / skills / maps | the matching domain config `configs/{growth,drop,equipments,monster,skill,map,…}.ts` |
 | Equipment borders (which combination uses which sheet / per-piece override) | `configs/border.ts` (`prefixSuffixBorderData` / `customEquipmentBorderData`; display rules inlined in `item-parts.ts`, #1899) |
 | Equipment detail backgrounds (which combination uses which / per-piece override) | `configs/background.ts` (`prefixSuffixDetailBackgroundData` / `customEquipmentDetailBackgroundData`; frame rate inlined in `item-parts.ts`, #1899) |
-| Any text a player reads (tips, validation reasons, labels, hover details, loading progress) | `configs/texts.ts` (templates use `{placeholder}`, read them with `getText(key, params)`) |
-| Interface position / size / images / font sizes | `configs/hudLayout` (barrel) + per-domain configs (`configs/{scenes,growth,character,role,hud,theme,worldMap,dialogSpec}.ts`, moved in #1889–#1909) |
+| Dynamic text (data-driven tips, result toasts, loading progress) | `configs/texts.ts` (templates use `{placeholder}`, read them with `getText(key, params)`; static labels must be baked into prefabs / scenes) |
+| Interface position / size / images / font sizes | prefabs / scenes are the single source of truth; edit them manually in Cocos Creator. `configs/` only holds gameplay data and server snapshot mappings, never static UI styling |
 | What shared parts look like (empty-node debug frame, input placeholder colour, tip colours and durations) | `configs/theme.ts` (`uiTheme`, moved in #1903) |
 | Collider visualization line width / opacity / colours | `rangeStyle` in `configs/debug.ts` |
 | Bottom-bar entries (name / icon / unlock level / hotkey) | `configs/bottomNav.ts` (click callbacks stay in the component, associated by `key`) |
