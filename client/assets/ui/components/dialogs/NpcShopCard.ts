@@ -12,7 +12,7 @@ const { ccclass, property } = _decorator;
  * 本文件即单一真相）
  *
  * 卡结构在 `ui/prefabs/dialogs/NpcShopCard.prefab`（本组件承载引用）：
- * 玻璃底板 + 图标槽 + 名称 + 价格；图标 / 名称 / 价格 / 悬停详情 / 购买回调由
+ * 静态底板 + 图标槽 + 名称 + 价格；图标 / 名称 / 价格 / 悬停详情 / 购买回调由
  * `setData` 运行时填。卡行容器（`NpcShopCardRow.prefab`）是纯布局件，没有组件。
  */
 export const npcShopCardPrefab = {

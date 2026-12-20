@@ -323,9 +323,6 @@
         "__id__": 23
       },
       {
-        "__id__": 50
-      },
-      {
         "__id__": 77
       }
     ],
@@ -710,45 +707,7 @@
       "__id__": 56
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 22
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 36
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 57
-    },
-    "borderNode": {
-      "__id__": 61
-    },
-    "fillNode": {
-      "__id__": 65
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 61
-      },
-      {
-        "__id__": 65
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "exp_bar_fill",

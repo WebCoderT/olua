@@ -6,7 +6,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 技能快捷键格的固定外观（#1632 批 2）
  *
  * 结构只有一份在 `ui/prefabs/hud/ShortcutKeySlot.prefab`：
- * 根（本组件）+ 底板 `SlotPlate`（GlassPanel）+ 图标 `SlotIcon`（Sprite，空帧）
+ * 根（本组件）+ 静态底板 `SlotPlate` + 图标 `SlotIcon`（Sprite，空帧）
  * + 空槽占位 `ShortcutEmpty` + 按键名 `ShortcutKeyLabel` + 冷却倒计时 `ShortcutCooldown`（常态隐藏）。
  *
  * 五格（1~5）共用这一份：图标与按键名在调用处给，冷却显隐 / 置灰仍由门面每帧刷。

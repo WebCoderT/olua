@@ -5,7 +5,7 @@ const { ccclass, property } = _decorator;
 /**
  * 角色卡 View（#2283）
  *
- * `RoleCard.prefab` 里的两态底板（GlassPanel 的烘焙层）、角标、按钮、文字都是静态件；
+ * `RoleCard.prefab` 里的两态底板、角标、按钮、文字都是静态件；
  * 本组件只按服务端角色数据写文本、显隐、选中态。职业色点按职业数据给已烘静态图片着色。
  */
 @ccclass("RoleCard")

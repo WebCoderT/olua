@@ -121,9 +121,6 @@
     "_components": [
       {
         "__id__": 4
-      },
-      {
-        "__id__": 6
       }
     ],
     "_lpos": {
@@ -224,45 +221,7 @@
       "__id__": 51
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 3
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 52
-    },
-    "borderNode": {
-      "__id__": 66
-    },
-    "fillNode": {
-      "__id__": 70
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 66
-      },
-      {
-        "__id__": 70
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "chip_bg_empty",
@@ -282,9 +241,6 @@
     "_components": [
       {
         "__id__": 8
-      },
-      {
-        "__id__": 10
       }
     ],
     "_lpos": {
@@ -385,45 +341,7 @@
       "__id__": 54
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 7
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 36
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 55
-    },
-    "borderNode": {
-      "__id__": 74
-    },
-    "fillNode": {
-      "__id__": 78
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 74
-      },
-      {
-        "__id__": 78
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "chip_dot_warrior",

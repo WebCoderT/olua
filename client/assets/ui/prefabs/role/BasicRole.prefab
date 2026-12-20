@@ -1041,9 +1041,6 @@
       },
       {
         "__id__": 28
-      },
-      {
-        "__id__": 29
       }
     ],
     "_lpos": {
@@ -1144,36 +1141,7 @@
       "__id__": 186
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 26
-    },
-    "_enabled": true,
-    "_id": "",
-    "fill": {
-      "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 158
-    },
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 36
-    },
-    "radius": 2,
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 187
-    }
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "role_hp_bar_fill",

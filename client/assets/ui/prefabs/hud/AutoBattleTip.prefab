@@ -761,9 +761,6 @@
     "_components": [
       {
         "__id__": 56
-      },
-      {
-        "__id__": 58
       }
     ],
     "_lpos": {
@@ -864,45 +861,7 @@
       "__id__": 92
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 55
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 237,
-      "g": 226,
-      "b": 204,
-      "a": 204
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 93
-    },
-    "borderNode": {
-      "__id__": 100
-    },
-    "fillNode": {
-      "__id__": 104
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 100
-      },
-      {
-        "__id__": 104
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "TipDotGlowPath",

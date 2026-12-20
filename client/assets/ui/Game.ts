@@ -61,7 +61,6 @@ import WardrobeFrame from "./components/dialogs/WardrobeFrame";
 import LeaderboardFrame from "./components/dialogs/LeaderboardFrame";
 import LeaderboardRow from "./components/dialogs/LeaderboardRow";
 import ToneButton from "./components/common/ToneButton";
-import GlassPanel from "./components/common/GlassPanel";
 import Badge from "./components/common/Badge";
 import Card from "./components/common/Card";
 import DropItemView from "./components/common/DropItemView";
@@ -336,7 +335,7 @@ export class Game extends Component {
 
   /**
    * 设置弹窗**本体** prefab（#1582 批 2b）：外壳走 DialogFrame，两行动作
-   * （玻璃底板 / 名称 / 说明 / 行内按钮）在 prefab。start 时注入给 SettingsDialogBody；
+   * （静态底板 / 名称 / 说明 / 行内按钮）在 prefab。start 时注入给 SettingsDialogBody；
    * 未注入时 SettingsDialog 退回代码手拼。
    */
   @property({ type: Prefab })
@@ -596,14 +595,11 @@ export class Game extends Component {
   leaderboardRowPrefab: Prefab | null = null;
 
   /**
-   * 组件库基础件 prefab（#1422）：矢量底板按钮（tone 五档）与玻璃底板，
-   * start 时注入给 ToneButton / GlassPanel；先在称号总览弹窗接入验证，
-   * 推广完成后删除 createToneButton / createGlassPlate / createRoundedPanel / createGrowthCenter 旧工厂。
+   * 组件库基础件 prefab（#1422）：矢量底板按钮（tone 五档）；
+   * start 时注入给 ToneButton，旧工厂已废止。
    */
   @property({ type: Prefab })
   toneButtonPrefab: Prefab | null = null;
-  @property({ type: Prefab })
-  glassPanelPrefab: Prefab | null = null;
 
   /**
    * 组件库基础件 prefab（#1436 批次二样板）：通用角标（设计稿 BADGE 六档 + 背包数量角标），
@@ -773,7 +769,6 @@ export class Game extends Component {
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
     LeaderboardRow.setPrefab(this.leaderboardRowPrefab);
     ToneButton.setPrefab(this.toneButtonPrefab);
-    GlassPanel.setPrefab(this.glassPanelPrefab);
     Badge.setPrefab(this.badgePrefab);
     Card.setPrefab(this.cardPrefab);
     // #2281：物品 / 掉落 / 动态特效 / 仓库格子的 prefab 静态注入

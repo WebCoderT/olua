@@ -26,7 +26,7 @@ export const nobleDialogPrefab = {
     /** 左列档位滚动视口与内容容器 */
     list: "noble_list",
     content: "noble_list_content",
-    /** 中栏容器（GlassPanel 实例） */
+    /** 中栏容器（静态 prefab 节点） */
     center: "noble_center",
     /** 左列 6 行静态档位卡片（示例文字在 prefab，运行时只改数据与选中态） */
     tier1: "noble_tier_1",

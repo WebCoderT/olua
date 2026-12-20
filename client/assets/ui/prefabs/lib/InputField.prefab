@@ -115,9 +115,6 @@
     "_components": [
       {
         "__id__": 4
-      },
-      {
-        "__id__": 6
       }
     ],
     "_lpos": {
@@ -218,45 +215,7 @@
       "__id__": 32
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 3
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 33
-    },
-    "borderNode": {
-      "__id__": 45
-    },
-    "fillNode": {
-      "__id__": 49
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 45
-      },
-      {
-        "__id__": 49
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "edit",

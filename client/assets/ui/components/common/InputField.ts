@@ -11,7 +11,7 @@ const { ccclass, property } = _decorator;
  * 结构（由 `tools/gen-input-field-prefab.cjs` 生成，本组件挂在根节点上）：
  * ```
  * InputField            ← 本组件（408×44 缺省）
- * ├─ plate              GlassPanel 组件载体（底板，内联画；第一个子节点 = 画在最下）
+ * ├─ plate              静态底板节点（第一个子节点 = 画在最下）
  * ├─ prefix_icon        内联 cc.Sprite（前置图标槽）
  * ├─ suffix_icon        内联 cc.Sprite（后缀图标槽；密码眼睛这类 trail 图标）
  * └─ edit               cc.EditBox 挂这（编辑区：几何避开两侧图标槽）

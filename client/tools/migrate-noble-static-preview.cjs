@@ -9,7 +9,7 @@
  * 本脚本：
  * 1. 删除 `noble_badge_slot`（连同 UITransform / CompPrefabInfo / PrefabInfo）；
  * 2. 给中栏三段 TextLabel 写示例文字，prefab 里直接可见；
- * 3. 在 `noble_list_content` 下放 6 行静态卡片（GlassPanel 实例 ×2 态 + TextLabel ×3）。
+ * 3. 在 `noble_list_content` 下放 6 行静态卡片（静态底板 ×2 态 + TextLabel ×3）。
  *    运行时只改文字 / 切换选中底板 active，不再 new Node。
  *
  * 幂等：检测到 badge 槽已删且 6 行静态卡片已在位时直接退出。

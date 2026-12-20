@@ -18,7 +18,7 @@ export interface SettingsRowTexts {
  * 本体是 `ui/prefabs/dialogs/SettingsDialog.prefab`，由 Game 场景的
  * `Game.settingsDialogPrefab` 静态注入（DialogFrame / WorldMapBody 同款，不走 resources.load）。
  * 外壳与眉题仍由 `BaseDialog.openFrame` → `DialogFrame.prefab` 提供 —— 这里只承载
- * 外壳**里面**的内容层：两行动作（每行 = 玻璃底板 + 名称 + 说明 + 行内按钮）。
+ * 外壳**里面**的内容层：两行动作（每行 = 静态底板 + 名称 + 说明 + 行内按钮）。
  *
  * ## prefab 里能看到什么
  * 打开 prefab 看到的就是运行时那张设置框：`editor_preview` 是真外壳（底板 / 标题 / 眉题 /
@@ -38,7 +38,7 @@ export const settingsDialogPrefab = {
   name: "SettingsDialog",
   nodes: {
     /** 仅编辑器可见的外壳示意（运行时 Body.onLoad 整块隐藏） */
-    /** 「选择角色」行（行容器 / 玻璃底板 / 名称 / 说明 / 行内按钮） */
+    /** 「选择角色」行（行容器 / 静态底板 / 名称 / 说明 / 行内按钮） */
     selectRow: "settings_select_row",
     selectPlate: "settings_select_row_plate",
     selectName: "settings_select_name",

@@ -2787,9 +2787,6 @@
     "_components": [
       {
         "__id__": 211
-      },
-      {
-        "__id__": 213
       }
     ],
     "_lpos": {
@@ -2890,44 +2887,7 @@
       "__id__": 322
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 210
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "r": 110,
-      "g": 82,
-      "b": 40,
-      "a": 255
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 323
-    },
-    "borderNode": {
-      "__id__": 514
-    },
-    "fillNode": {
-      "__id__": 518
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 514
-      },
-      {
-        "__id__": 518
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "guild_static_list_row_1_name",
@@ -3513,9 +3473,6 @@
     "_components": [
       {
         "__id__": 263
-      },
-      {
-        "__id__": 265
       }
     ],
     "_lpos": {
@@ -3616,44 +3573,7 @@
       "__id__": 326
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 262
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "r": 110,
-      "g": 82,
-      "b": 40,
-      "a": 255
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 327
-    },
-    "borderNode": {
-      "__id__": 522
-    },
-    "fillNode": {
-      "__id__": 526
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 522
-      },
-      {
-        "__id__": 526
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "guild_static_list_row_2_name",
@@ -4429,9 +4349,6 @@
     "_components": [
       {
         "__id__": 333
-      },
-      {
-        "__id__": 335
       }
     ],
     "_lpos": {
@@ -4532,44 +4449,7 @@
       "__id__": 444
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 332
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "r": 110,
-      "g": 82,
-      "b": 40,
-      "a": 255
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 445
-    },
-    "borderNode": {
-      "__id__": 530
-    },
-    "fillNode": {
-      "__id__": 534
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 530
-      },
-      {
-        "__id__": 534
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "guild_static_member_row_1_name",
@@ -5155,9 +5035,6 @@
     "_components": [
       {
         "__id__": 385
-      },
-      {
-        "__id__": 387
       }
     ],
     "_lpos": {
@@ -5258,44 +5135,7 @@
       "__id__": 448
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 384
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "r": 110,
-      "g": 82,
-      "b": 40,
-      "a": 255
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 449
-    },
-    "borderNode": {
-      "__id__": 538
-    },
-    "fillNode": {
-      "__id__": 542
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 538
-      },
-      {
-        "__id__": 542
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "guild_static_member_row_2_name",
@@ -6068,9 +5908,6 @@
     "_components": [
       {
         "__id__": 455
-      },
-      {
-        "__id__": 457
       }
     ],
     "_lpos": {
@@ -6171,44 +6008,7 @@
       "__id__": 512
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 454
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "r": 110,
-      "g": 82,
-      "b": 40,
-      "a": 255
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 513
-    },
-    "borderNode": {
-      "__id__": 546
-    },
-    "fillNode": {
-      "__id__": 550
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 546
-      },
-      {
-        "__id__": 550
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "guild_static_applicant_row_1_name",

@@ -96,7 +96,7 @@ function geometry(objs, nodeId) {
  * 把 prefab 里的**嵌套 lib 实例**展开成实体节点 + 组件（单测 / 审计专用）。
  *
  * `flattenText()` 只展开 `TextLabel` 实例；其它实例（SpriteSlot / RoundPlate /
- * GlassPanel / SpriteButton / Panel …）的 stub 仍没有 `_components` / `_lpos` /
+ * SpriteButton / Panel …）的 stub 仍没有 `_components` / `_lpos` /
  * `_children`，老单测里「按名找节点 → 读组件 / 摆位 / 逐段走子树」会全线崩。
  * 这里做运行时那件事：读目标 lib prefab 的本体，把 override 的值盖上去，stub 原地换成
  * 实体节点，组件追加到数组末尾（索引不变，所有 `byName` / `compOf` / `sizeOf` 照旧）。

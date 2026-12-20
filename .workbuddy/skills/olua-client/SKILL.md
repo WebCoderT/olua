@@ -503,7 +503,7 @@ close() {
   不能只删节点留一堆死代码（贵族「贵」字框就是这么清的）。
 
 **JSON 级迁移范式**（无生成器或生成器代价大时，样板 `client/tools/migrate-noble-static-preview.cjs`）：
-0. 在**既有** prefab 上追加静态首屏用 `tools/lib/prefab-patch.cjs`：它复用 `PrefabBuilder` 的 node/text/glassPanel API，但只给新增节点/组件补 PrefabInfo/CompPrefabInfo 与根 `nestedPrefabInstanceRoots`，不重烘整份 prefab；嵌套实例占位节点下的样例走 `mountChildren`。
+0. 在**既有** prefab 上追加静态首屏必须手动在 Cocos 编辑器完成；确需脚本时只做一次性最小补丁并当场删除，不得保留工具或重烘整份 prefab。
 1. 幂等入口：目标静态行已在位且旧槽位已无 → 直接退出；
 2. 先解析嵌套实例区间（stub → PrefabInfo → PrefabInstance → `propertyOverrides.length × 2`），克隆文本/底板模板；
 3. 删旧槽位时收集它的 UITransform / CompPrefabInfo / PrefabInfo，移除父 `children` 与组件字段引用，再统一重映射 `__id__`；
@@ -642,12 +642,9 @@ close() {
   `b.toneButton()` 返回 `{ node }`、`b.text()` 返回 id：给组件序列化前先归一成 id。
 - **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
   `FillRect`（矩形 / 全屏遮罩）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边；`lineWidth: 0` 只填充、
-  填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）/ `GlassPanel`
-  （「先填边框色、再内缩 1px 填主体色」）/ `TabItem`（两态页签 / 分类按钮）。默认值取 `T` token。
-- **`createRoundedPanel` / `createGlassPlate` 那一族要用 `GlassPanel`，不能用 `RoundRect`**（#1586）：
-  前者是「填边框色 + 内缩 1px 填底」（1px 描边实机不渲染），`RoundRect` 是 fill + stroke —— 换错就丢边框。
-  `GlassPanel` 的 `fill` / `border` / `radius` 都是 @property，运行时改完调 `repaint()` 即可换色
-  （列表行的「可进入 / 维护中 × 当前 / 非当前」四态就是这么做的）。
+  填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）/
+  `TabItem`（两态页签 / 分类按钮）。默认值取 `T` token。
+- 底板/描边静态件必须烘进 prefab，运行时只写动态文本、切 active、绑事件。
 - **选中 / 未选中两态的按钮用 `TabItem`**（#1586 举报的类别按钮）：`activeFill / activeText / idleFill /
   idleText / idleBorder / radius / fontSize` 全部序列化，运行时 `setActive(bool)`。它自带 `onTap`
   （同 `ToneButton.onTap`）。守点要断言**两态配色确实不同**（抄成同一份 = 选中态没有视觉反馈）。
@@ -793,7 +790,7 @@ close() {
 - 生成器：`client/tools/gen-*-prefab.cjs`，公共件在 **`client/tools/lib/prefab-builder.cjs`**
   （`PrefabBuilder` 自动接 `_children` / `_components`，并自带 dangling / 唯一宿主 / 根排第一的自检；
   新生成器直接 require 它，别再抄一份内联版）。现成的便利方法：
-  `TOKENS`（令牌镜像，**别在生成器里再抄一遍配色**）/ `shellPreview` / `glassPanel` /
+  `TOKENS`（令牌镜像，**别在生成器里再抄一遍配色**）/ `shellPreview` /
   `roundRect` / `fillRect` / `vectorPlate` / `toneButton` / `tabItem` / `layout`（含 `type: "grid"`）/
   `scrollView` / `compIdOf`（**`@property({type: Label})` 要给组件 id，给节点 id 编辑器里显示 Type Error**）。
 - 守点（`client/tools/test-*-prefab.cjs`）：根节点是数组第一个 `cc.Node`、`cc.Prefab.data` 与所有
@@ -989,7 +986,7 @@ node client/tools/migrate-font-facename.cjs
 （编辑器 / web 不暴露），于是底板 / 描边整块消失 —— 和 #1907 字体一样是原生时序坑。
 
 - 修复：所有 Graphics 绘制组件（`VectorPlate` / `FillRect` / `VerticalRule` / `FillCircle` /
-  `RoundRect` / `GlassPanel` / `Card` / `Badge` / `Dot` / `Slot` / `ListRow` / `ToneButton` /
+  `RoundRect` / `Card` / `Badge` / `Dot` / `Slot` / `ListRow` / `ToneButton` /
   `GuideBubbleBg` / `HudBackdrop`）统一加 `protected onEnable() { this.repaint(); }`。
   `repaint()` 本身先 `clear()` 再按当前尺寸 / 配色重画，幂等，首次 `onLoad` + `onEnable`
   各画一次不冲突。**新增 Graphics 绘制组件必须照此加 onEnable**，否则缓存弹窗复用后丢外观。

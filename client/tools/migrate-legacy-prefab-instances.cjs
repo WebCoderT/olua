@@ -41,7 +41,6 @@ const LIB = {
   SpriteButton: "ui/prefabs/lib/SpriteButton.prefab",
   TextLabel: "ui/prefabs/lib/TextLabel.prefab",
   VectorPlate: "ui/prefabs/lib/Panel.prefab",
-  GlassPanel: "ui/prefabs/lib/GlassPanel.prefab",
   Divider: "ui/prefabs/lib/Divider.prefab",
   Circle: "ui/prefabs/lib/Circle.prefab",
   RoundPlate: "ui/prefabs/lib/RoundPlate.prefab",
@@ -52,7 +51,6 @@ const ROOT_OF = {
   SpriteButton: "SpriteButton",
   TextLabel: "TextLabel",
   VectorPlate: "Panel",
-  GlassPanel: "GlassPanel",
   Divider: "Divider",
   Circle: "Circle",
   RoundPlate: "RoundPlate",
@@ -61,7 +59,6 @@ const ROOT_OF = {
 /** 组件 uuid（脚本类）→ 库件名 */
 const CUSTOM_LIB = {
   [scriptTypeId("VectorPlate")]: "VectorPlate",
-  [scriptTypeId("GlassPanel")]: "GlassPanel",
   [scriptTypeId("FillRect")]: "Divider",
   [scriptTypeId("FillCircle")]: "Circle",
   [scriptTypeId("RoundRect")]: "RoundPlate",

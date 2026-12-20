@@ -32,7 +32,6 @@ const LIB_PARTS = {
   panel: { rel: "ui/prefabs/lib/Panel.prefab", root: "Panel" },
   divider: { rel: "ui/prefabs/lib/Divider.prefab", root: "Divider" },
   scrollArea: { rel: "ui/prefabs/lib/ScrollArea.prefab", root: "ScrollArea", content: "ScrollAreaContent" },
-  glassPanel: { rel: "ui/prefabs/lib/GlassPanel.prefab", root: "GlassPanel" },
   /** 第二批（#1795 收尾）：Graphics / Sprite 三种载体 */
   roundPlate: { rel: "ui/prefabs/lib/RoundPlate.prefab", root: "RoundPlate" },
   circle: { rel: "ui/prefabs/lib/Circle.prefab", root: "Circle" },
@@ -105,24 +104,6 @@ function addDivider(b, parentId, opt = {}) {
   if (opt.color) {
     overrides.push({ comp: `${part.root}|${scriptType("ui/components/common/FillRect.ts.meta")}`, path: ["fillColor"], value: opt.color });
   }
-  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
-}
-
-/**
- * 玻璃底板实例（`lib/GlassPanel.prefab`）：圆角 + 1px 描边 + 主体色
- *
- * 与 `b.glassPanel()` 的区别：那个是**现场画**一份（每个弹窗各存一套 Graphics + 组件参数），
- * 这个是引用共用件 —— 改圆角 / 描边只改 prefab。颜色与圆角走 override。
- */
-function addGlassPanel(b, parentId, opt = {}) {
-  const part = LIB_PARTS.glassPanel;
-  // 与 addRoundPlate / addCircle / addSpriteSlot 同口径：几何 + active 走公共尾巴，
-  // `index` 交给 b.instance（模板行 / 角标的 inactive 态与渲染顺序都要能表达）。
-  const overrides = geometryOverrides(part.root, opt);
-  const comp = `${part.root}|${scriptType("ui/components/common/GlassPanel.ts.meta")}`;
-  if (opt.fill) overrides.push({ comp, path: ["fill"], value: opt.fill });
-  if (opt.border) overrides.push({ comp, path: ["border"], value: opt.border });
-  if (typeof opt.radius === "number") overrides.push({ comp, path: ["radius"], value: opt.radius });
   return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
 }
 
@@ -262,7 +243,7 @@ function addMenuRow(b, parentId, opt = {}) {
 }
 
 /**
- * 输入框实例（`lib/InputField.prefab`，#1819）：GlassPanel 底 + EditBox 挂根 +
+ * 输入框实例（`lib/InputField.prefab`，#1819）：静态底板 + EditBox 挂根 +
  * 引擎约定名字的 `TEXT_LABEL` / `PLACEHOLDER_LABEL` 子节点
  *
  * 本体缺省 = 登录页账号框那档（408×44 / 字号 14 / 行高 34 / 占位 "请输入" / 不掩码）。
@@ -271,7 +252,7 @@ function addMenuRow(b, parentId, opt = {}) {
  * 掩码。消费方拿到占位节点后 `getComponent(EditBox)` 直取（EditBox 挂实例根）。
  *
  * **几何必须写全**：根 / 底板 / 编辑区 / 两枚 label 四层一起改。只改根（`_contentSize`）
- * 会造出「框里有框 + 文字跑到框外」—— 底板是 GlassPanel 实例（自己 408×44 的 override），
+ * 会造出「框里有框 + 文字跑到框外」—— 底板是静态节点（自己 408×44 的 override），
  * 两枚 label 的 406×44 与 `(-202, 22)` 也是按 408×44 烘死的；输入框一旦不是缺省尺寸，
  * 这三层就与根错位（13 页页脚的 460×32 就踩了这个坑）。
  */
@@ -307,8 +288,8 @@ function addInputField(b, parentId, opt = {}) {
     overrides.push({ comp: `${labelName}|cc.UITransform`, path: ["_contentSize"], value: size(labelWidth, h) });
     overrides.push({ node: labelName, path: ["_lpos"], value: vec3(-editWidth / 2 + 2, h / 2, 0) });
   }
-  // 底板是本 prefab 内的 GlassPanel 组件载体：尺寸必须跟着根走，否则「框里还有一层框」。
-  // （底板当初若做成 GlassPanel 实例，这条 override 会落在「实例里套实例」的内部组件上，
+  // 底板是本 prefab 内的静态节点：尺寸必须跟着根走，否则「框里还有一层框」。
+  // （底板若做成嵌套实例，这条 override 会落在「实例里套实例」的内部组件上，
   //  引擎展开本件时目标还没展开、targetMap 里查不到，静默跳过 —— 所以本体改成内联。）
   overrides.push({ comp: "plate|cc.UITransform", path: ["_contentSize"], value: size(w, h) });
   if (opt.placeholder != null) {
@@ -328,7 +309,6 @@ module.exports = {
   addScrim,
   addPanel,
   addDivider,
-  addGlassPanel,
   addScrollArea,
   mountInScrollArea,
   addRoundPlate,

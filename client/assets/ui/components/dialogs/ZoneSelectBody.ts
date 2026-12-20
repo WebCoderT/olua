@@ -1,6 +1,5 @@
 import { mountPrefab, placeNode, tintLabel } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Component, Label, Node, Prefab, Size } from "cc";
-import GlassPanel from "../common/GlassPanel";
 import ToneButton from "../common/ToneButton";
 
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -52,7 +51,7 @@ export const zoneSelectDialogPrefab = {
     /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
     list: "zone_select_list",
     content: "zone_select_list_content",
-    /** 行模板（inactive）：行底 GlassPanel + 区名 + 状态 + 角标模板 */
+    /** 行模板（inactive）：静态行底 + 区名 + 状态 + 角标模板 */
     row: "zone_select_row",
     rowName: "zone_select_row_name",
     rowMeta: "zone_select_row_meta",
@@ -74,7 +73,7 @@ export interface ZoneRowView {
   setName(text: string, disabled: boolean): void;
   /** 中间那列（状态文案） */
   setMeta(text: string): void;
-  /** 行底：可进入 / 维护中 × 当前 / 非当前（GlassPanel 改色后重画） */
+  /** 行底：可进入 / 维护中 × 当前 / 非当前（prefab 静态样式） */
   paint(playable: boolean, current: boolean): void;
   /** 追加一枚角标（从右往左排，最多两枚：「上次在」「推荐」） */
   addTag(text: string): void;
@@ -92,7 +91,7 @@ export interface ZoneRowView {
  * - 遮罩（第一个子节点，尺寸 = 设计分辨率）；
  * - 面板 + 眉题 / 标题 / 说明 / 取消按钮；
  * - 滚动视口（Mask + ScrollView）+ 顶对齐的内容容器（纵向 Layout，行距 10）；
- * - 两份 inactive 模板：`zone_select_row`（行底 GlassPanel + 区名 + 状态）与 `zone_select_tag`（角标）。
+ * - 两份 inactive 模板：`zone_select_row`（静态行底 + 区名 + 状态）与 `zone_select_tag`（角标）。
  *
  * 区数据来自 `GET /zones`（登录前没有令牌），行数不定 —— 模板由数据驱动克隆。
  */
@@ -164,10 +163,9 @@ export default class ZoneSelectBody extends Component {
     const node = this.cloneTemplate(this.rowTemplate);
     if (!node) return null;
     const nodes = zoneSelectDialogPrefab.nodes;
-    const panel = node.getComponent(GlassPanel);
     const nameLabel = node.getChildByName(nodes.rowName)?.getComponent(Label) ?? null;
     const metaLabel = node.getChildByName(nodes.rowMeta)?.getComponent(Label) ?? null;
-    if (!panel || !nameLabel || !metaLabel) {
+    if (!nameLabel || !metaLabel) {
       // 模板缺件：宁可少一行也不能半边残（prefab 与契约不同步时这条会先炸）
       node.destroy();
       return null;
@@ -185,9 +183,8 @@ export default class ZoneSelectBody extends Component {
       setMeta: (text) => {
         metaLabel.string = text;
       },
-      paint: (playable, current) => {
-        // #2283：几何已烘在 prefab，动态状态色只给已烘两层着色（GlassPanel.setPalette）
-        panel.setPalette(playable ? row.fill : row.disabledFill, current ? row.currentBorder : row.border);
+      paint: (_playable, _current) => {
+        // 行底静态样式由 prefab 决定，运行时不再改色。
       },
       addTag: (text) => {
         const tag = this.cloneTemplate(this.tagTemplate);

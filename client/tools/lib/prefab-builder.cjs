@@ -682,27 +682,6 @@ class PrefabBuilder {
   }
 
   /**
-   * 玻璃底板（`GlassPanel` 组件载体，= 旧工厂 `createGlassPlate` / `createRoundedPanel`）
-   *
-   * 组件自带「先填边框色、再内缩 1px 填主体色」的画法（1px 描边在实机不渲染，见组件注释），
-   * 所以只要给 fill / border / radius 三个值就能复刻旧工厂，不必在生成器里画 Graphics。
-   *
-   * @param opt.radius 圆角（旧工厂 `createGlassPlate(name, size, radius)` 传 0 就是直角）
-   * @param opt.swallowClick 运行时是否拦截鼠标穿透（缺省 false，与旧工厂一致）
-   */
-  glassPanel(name, parentId, opt = {}) {
-    const id = this.group(name, parentId, opt);
-    this.graphics(id);
-    this.component(scriptType("ui/components/common/GlassPanel.ts.meta"), id, {
-      fill: opt.fill ?? TOKENS.surface.glass,
-      border: opt.border ?? TOKENS.line[2],
-      radius: opt.radius ?? TOKENS.radius.r2,
-      swallowClick: opt.swallowClick === true,
-    });
-    return id;
-  }
-
-  /**
    * 竖向滚动区（`cc.Mask` + `cc.ScrollView`，口径对齐 `UiHelper.createScrollView`）
    *
    * 序列化字段取自引擎实际落盘样本（`library/**` 里导入过的 prefab，别按 .d.ts 猜）：
@@ -959,7 +938,7 @@ class PrefabBuilder {
   /**
    * 取节点上某个组件的 id（回填 `@property({type: Label})` 这类**组件**引用）
    *
-   * `label()` / `glassPanel()` 返回的是**节点** id，而 Body 组件上的 `@property({type: Label})`
+   * `label()` 返回的是**节点** id，而 Body 组件上的 `@property({type: Label})`
    * 要的是 Label 组件 id —— 类型对不上时编辑器里会显示 "Type Error"，守点也会抓到。
    */
   compIdOf(nodeId, type) {

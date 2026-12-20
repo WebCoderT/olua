@@ -136,9 +136,6 @@
     "_components": [
       {
         "__id__": 4
-      },
-      {
-        "__id__": 6
       }
     ],
     "_lpos": {
@@ -239,45 +236,7 @@
       "__id__": 451
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 3
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 122
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 452
-    },
-    "borderNode": {
-      "__id__": 504
-    },
-    "fillNode": {
-      "__id__": 508
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 504
-      },
-      {
-        "__id__": 508
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "create_role_title",
@@ -1618,9 +1577,6 @@
     "_components": [
       {
         "__id__": 106
-      },
-      {
-        "__id__": 108
       }
     ],
     "_lpos": {
@@ -1721,45 +1677,7 @@
       "__id__": 460
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 105
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 255
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 461
-    },
-    "borderNode": {
-      "__id__": 512
-    },
-    "fillNode": {
-      "__id__": 516
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 512
-      },
-      {
-        "__id__": 516
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "pill_on_label",
@@ -2062,9 +1980,6 @@
     "_components": [
       {
         "__id__": 131
-      },
-      {
-        "__id__": 133
       }
     ],
     "_lpos": {
@@ -2165,45 +2080,7 @@
       "__id__": 464
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 130
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 465
-    },
-    "borderNode": {
-      "__id__": 520
-    },
-    "fillNode": {
-      "__id__": 524
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 520
-      },
-      {
-        "__id__": 524
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "pill_off_label",
@@ -2583,9 +2460,6 @@
     "_components": [
       {
         "__id__": 158
-      },
-      {
-        "__id__": 160
       }
     ],
     "_lpos": {
@@ -2686,45 +2560,7 @@
       "__id__": 469
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 157
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 255
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 470
-    },
-    "borderNode": {
-      "__id__": 528
-    },
-    "fillNode": {
-      "__id__": 532
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 528
-      },
-      {
-        "__id__": 532
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "pill_on_label",
@@ -3027,9 +2863,6 @@
     "_components": [
       {
         "__id__": 183
-      },
-      {
-        "__id__": 185
       }
     ],
     "_lpos": {
@@ -3130,45 +2963,7 @@
       "__id__": 473
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 182
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 474
-    },
-    "borderNode": {
-      "__id__": 536
-    },
-    "fillNode": {
-      "__id__": 540
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 536
-      },
-      {
-        "__id__": 540
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "pill_off_label",
@@ -3628,9 +3423,6 @@
     "_components": [
       {
         "__id__": 212
-      },
-      {
-        "__id__": 214
       }
     ],
     "_lpos": {
@@ -3731,45 +3523,7 @@
       "__id__": 479
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 211
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 255
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 480
-    },
-    "borderNode": {
-      "__id__": 544
-    },
-    "fillNode": {
-      "__id__": 548
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 544
-      },
-      {
-        "__id__": 548
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "pill_on_label",
@@ -4072,9 +3826,6 @@
     "_components": [
       {
         "__id__": 237
-      },
-      {
-        "__id__": 239
       }
     ],
     "_lpos": {
@@ -4175,45 +3926,7 @@
       "__id__": 483
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 236
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 484
-    },
-    "borderNode": {
-      "__id__": 552
-    },
-    "fillNode": {
-      "__id__": 556
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 552
-      },
-      {
-        "__id__": 556
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "pill_off_label",
@@ -4593,9 +4306,6 @@
     "_components": [
       {
         "__id__": 264
-      },
-      {
-        "__id__": 266
       }
     ],
     "_lpos": {
@@ -4696,45 +4406,7 @@
       "__id__": 488
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 263
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 255
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 489
-    },
-    "borderNode": {
-      "__id__": 560
-    },
-    "fillNode": {
-      "__id__": 564
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 560
-      },
-      {
-        "__id__": 564
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "pill_on_label",
@@ -5037,9 +4709,6 @@
     "_components": [
       {
         "__id__": 289
-      },
-      {
-        "__id__": 291
       }
     ],
     "_lpos": {
@@ -5140,45 +4809,7 @@
       "__id__": 492
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 288
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 493
-    },
-    "borderNode": {
-      "__id__": 568
-    },
-    "fillNode": {
-      "__id__": 572
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 568
-      },
-      {
-        "__id__": 572
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "pill_off_label",
@@ -5558,9 +5189,6 @@
     "_components": [
       {
         "__id__": 316
-      },
-      {
-        "__id__": 318
       }
     ],
     "_lpos": {
@@ -5661,45 +5289,7 @@
       "__id__": 497
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 315
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 255
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 498
-    },
-    "borderNode": {
-      "__id__": 576
-    },
-    "fillNode": {
-      "__id__": 580
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 576
-      },
-      {
-        "__id__": 580
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "pill_on_label",
@@ -6002,9 +5592,6 @@
     "_components": [
       {
         "__id__": 341
-      },
-      {
-        "__id__": 343
       }
     ],
     "_lpos": {
@@ -6105,45 +5692,7 @@
       "__id__": 501
     }
   },
-  {
-    "__type__": "49c64CfpnZCOLKIPOa4dgJQ",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 340
-    },
-    "_enabled": true,
-    "_id": "",
-    "border": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
-    },
-    "swallowClick": false,
-    "__prefab": {
-      "__id__": 502
-    },
-    "borderNode": {
-      "__id__": 584
-    },
-    "fillNode": {
-      "__id__": 588
-    },
-    "__bakedCommon": true,
-    "bakedNodes": [
-      {
-        "__id__": 584
-      },
-      {
-        "__id__": 588
-      }
-    ],
-    "__bakedGlassV2": true,
-    "__bakedGlassV3": true
-  },
+  null,
   {
     "__type__": "cc.Node",
     "_name": "pill_off_label",

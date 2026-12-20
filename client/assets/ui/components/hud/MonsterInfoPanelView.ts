@@ -1,5 +1,4 @@
 import { _decorator, Component, Label, Node } from "cc";
-import GlassPanel from "../common/GlassPanel";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import VectorBarFill from "./VectorBarFill";
 
@@ -15,11 +14,6 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @ccclass("MonsterInfoPanelView")
 @executeInEditMode
 export default class MonsterInfoPanelView extends Component {
-  @property({ type: Node })
-  public plateNode: Node | null = null;
-  public get plate(): GlassPanel | null {
-    return this.plateNode?.getComponent(GlassPanel) ?? null;
-  }
   @property({ type: Node })
   public nameLabelNode: Node | null = null;
   public get nameLabel(): Label | null {
@@ -58,7 +52,7 @@ export default class MonsterInfoPanelView extends Component {
 
   public isComplete(): boolean {
     return Boolean(
-      this.plate && this.nameLabel && this.levelLabel && this.hpBar && this.hpFill &&
+      this.nameLabel && this.levelLabel && this.hpBar && this.hpFill &&
       this.hpText && this.avatarFrameNode && this.avatarPicNode,
     );
   }
