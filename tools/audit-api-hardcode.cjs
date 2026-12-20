@@ -51,6 +51,8 @@ const ENDPOINT = {
   // 不碰 /api、不带令牌，因此单独放行
   adminAssets: [
     "admin/src/pages/equipAlign/assets.ts",
+    // 怪物对齐工作台（#2343）：怪物 stand 图集静态读取，同属静态素材读取
+    "admin/src/pages/monsterAlign/assets.ts",
     "admin/src/components/GameImage.tsx",
     // 帧动画播放器（#732）：同一套 /game-resources 静态直读（plist + png），不碰 /api、不带令牌
     "admin/src/components/FrameAnimation.tsx",
