@@ -151,8 +151,8 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 | 数值/成长/掉落/装备/怪物/技能/地图 | 对应域配置 `configs/{growth,drop,equipments,monster,skill,map,…}.ts` |
 | 装备边框（哪个组合用哪张 / 特殊装备自定义） | `configs/border.ts`（`prefixSuffixBorderData` / `customEquipmentBorderData`，显示口径内联在 `item-parts.ts`，#1899） |
 | 装备详情背景（哪个组合用哪个 / 特殊装备自定义） | `configs/background.ts`（`prefixSuffixDetailBackgroundData` / `customEquipmentDetailBackgroundData`，帧率内联在 `item-parts.ts`，#1899） |
-| 玩家看到的任何字（提示、校验原因、标签、悬停详情、加载进度） | `configs/texts.ts`（模板写 `{占位符}`，取值用 `getText(key, params)`） |
-| 界面位置/尺寸/图片/字号 | `configs/hudLayout`（barrel）+ 各域配置（`configs/{scenes,growth,character,role,hud,theme,worldMap,dialogSpec}.ts`，#1889–#1909 迁入） |
+| 动态文字（带数据的提示 / 结果播报 / 加载进度） | `configs/texts.ts`（模板写 `{占位符}`，取值用 `getText(key, params)`；静态字必须烘在 prefab / scene） |
+| 界面位置/尺寸/图片/字号 | prefab / scene 是唯一真相，手动在 Cocos 编辑器改；`configs/` 只放玩法数据与服务端快照映射，不再持有静态 UI 样式 |
 | 通用零件长相（空节点调试边框、输入框占位色、飘字配色与时长） | `configs/theme.ts`（`uiTheme`，#1903 迁入） |
 | 碰撞范围可视化的线宽/透明度/配色 | `configs/debug.ts` 的 `rangeStyle` |
 | 底部功能入口（名称/图标/解锁等级/快捷键） | `configs/bottomNav.ts`（点击回调留在组件里，按 `key` 关联） |

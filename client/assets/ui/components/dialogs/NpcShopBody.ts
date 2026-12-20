@@ -11,7 +11,7 @@ const { ccclass, property } = _decorator;
  * 组件引用走本组件的 @property。
  *
  * ⚠️ 卡片不在本体里（张数随货单变），滚动框里只有**一枚** `NpcShopCardRow.prefab` 实例
- * 当编辑器样板（#1667）—— 卡槽清单由 `NpcShopDialog.setGoods` 运行时按货单填 / 隐藏。
+ * 当编辑器样板（#1667）—— 货单接入后由调用方按货单逐槽填 / 隐藏。
  */
 export const npcShopDialogPrefab = {
   name: "NpcShopDialog",
@@ -35,8 +35,8 @@ export const npcShopDialogPrefab = {
  * prefab 的字段上，编辑器选中根节点就能看到并点过去）。
  *
  * 卡片行不在本体里（行数随货单变），滚动框里只有一枚 `NpcShopCardRow.prefab` 实例当
- * 编辑器样板（#1667）；运行时 `NpcShopDialog.setGoods` 先清空内容容器再按 cardRowPrefab
- * 逐枚重建。本组件自己不做任何业务 —— 数据接口全在 NpcShopDialog 上。
+ * 编辑器样板（#1667）；货单接入后由调用方按货单逐槽填数据、隐藏多余槽。
+ * 本组件只提供静态件引用与卡片行 prefab，不持有业务逻辑。
  */
 @ccclass("NpcShopBody")
 export default class NpcShopBody extends Component {
@@ -49,7 +49,7 @@ export default class NpcShopBody extends Component {
     return NpcShopBody.prefab;
   }
 
-  /** 绑定元宝数字（购买 / 打开时由 NpcShopDialog.setBalance 刷新） */
+  /** 绑定元宝数字（购买 / 打开时由调用方刷新） */
   @property({ type: Node })
   public bindGoldNode: Node | null = null;
   /** `bindGold` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */

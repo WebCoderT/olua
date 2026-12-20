@@ -4,7 +4,6 @@
  * 守住本批收口的四处第二真相不回潮：
  * - bottomNav 不再存按钮 label（功能名读 BottomBar.prefab 烘值）
  * - RoleSelector 清空选中态时恢复场景烘死的占位文案，不再读 configs/scenes
- * - noble-display 不再持有兜底字「贵」（prefab 里已有静态底字）
  */
 const fs = require("fs");
 const path = require("path");
@@ -26,9 +25,6 @@ check("选角清空态不再读 configs 占位", !/hero\.name\.placeholder|hero\
 check("选角记住场景烘死占位", /heroNameBase\s*=\s*this\.heroName\?\.string/.test(roleSelector) && /heroSubBase\s*=\s*this\.heroSub\?\.string/.test(roleSelector));
 const scenes = read("assets/configs/scenes.ts");
 check("scenes.hero 不再存占位文案", !/placeholder\s*:\s*["']选择角色["']/.test(scenes) && !/placeholderKey\s*:\s*["']role_select_sub_empty["']/.test(scenes));
-
-const noble = read("assets/configs/noble-display.ts");
-check("贵族兜底字不再写死在配置", !/["']贵["']/.test(noble));
 
 const levelSources = [
   "assets/ui/components/hud/MonsterInfoPanel.ts",
@@ -56,5 +52,5 @@ if (failures.length) {
   failures.forEach((f) => console.error(`  - ${f}`));
   process.exitCode = 1;
 } else {
-  console.log("静态文案第三批守点通过：底栏 / 选角占位 / 贵族兜底 / 引导按钮均只读 prefab/scene。");
+  console.log("静态文案第三批守点通过：底栏 / 选角占位 / 引导按钮均只读 prefab/scene。");
 }

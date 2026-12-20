@@ -15,11 +15,10 @@
  *   后者是跨界面公共尺寸；旧名字不再保留别名，避免两套名字并存。）
  */
 
-// hud.ts（#1905）与 dialogSpec.ts（#1905）已迁 configs/ 顶层：
+// hud.ts（#1905）已迁 configs/ 顶层：
 // - HUD 契约：configs/hud.ts（本 barrel 转出保旧引用兼容）
 export * from "./hud";
-// icons.ts / images.ts 已迁 configs/ 顶层（#1907）：
-// - 矢量图标数据：configs/icons.ts（无 barrel，直引）
+// images.ts 已迁 configs/ 顶层（#1907）：
 // - 取图函数与具名图片表：configs/images.ts
 export * from "./images";
 export * from "./tokens";
