@@ -63,6 +63,7 @@ export class GrowthBodyBase extends Component {
 
   /** 公共槽位自检；子类在此之上追加自己的专有字段（#1857 批 1） */
   protected baseComplete(): boolean {
-    return !!(this.scroll && this.content && this.stageSlot && this.infoSlot && this.attributeSlot);
+    // stageSlot 是旧版运行时拼装中栏的槽位，内容已烘进 prefab；编辑器删掉后不再参与完整性校验。
+    return !!(this.scroll && this.content && this.infoSlot && this.attributeSlot);
   }
 }
