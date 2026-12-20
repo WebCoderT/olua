@@ -123,6 +123,7 @@ const NAV_GROUPS: NavBranch[] = [
         children: [
           { to: "/equip-align", label: "装备对齐", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/equip-in-align", label: "内观对齐", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/monster-align", label: "怪物对齐", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },
       {

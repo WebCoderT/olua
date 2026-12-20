@@ -23,6 +23,7 @@ import { EquipmentBordersPage, EquipmentBackgroundPage } from "./pages/Equipment
 import { EquipmentTiersPage } from "./pages/EquipmentTiersPage";
 import { EquipAlignPage } from "./pages/EquipAlignPage";
 import { EquipInAlignPage } from "./pages/EquipInAlignPage";
+import { MonsterAlignPage } from "./pages/MonsterAlignPage";
 import { DrugsPage } from "./pages/DrugsPage";
 import { MoneyItemsPage } from "./pages/MoneyItemsPage";
 import { TeleportsPage } from "./pages/TeleportsPage";
@@ -275,6 +276,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <EquipInAlignPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="monster-align"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <MonsterAlignPage />
               </RequirePermission>
             }
           />
