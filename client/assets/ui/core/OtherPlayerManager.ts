@@ -753,8 +753,7 @@ export default class OtherPlayerManager {
     // 头顶栏：军衔红字按外观带下来的阶数填；血条底槽与填充已烘在 BasicRole.prefab
     const rankComp = head.getChildByName("role_rank")?.getComponent(Label);
     if (rankComp) rankComp.string = GameUiHelper.getRankHeadText(appearance.rk ?? 0);
-    if (!display.hpFill) throw new Error("[other-player] BasicRole.prefab 缺 role_hp_bar_fill（VectorBarFill）");
-    display.hpFill.setFill(1);
+    if (display.hpFill) display.hpFill.fillRange = 1;
     GameUiHelper.reflowHead(head);
     // 外观装配：衣服/武器节点来自 prefab，攻击完成回调空实现（远端无攻击锁）
     const roleAppearance = new RoleAppearance(display.clothNode!, display.weaponNode!, () => {});
@@ -887,7 +886,7 @@ export default class OtherPlayerManager {
     const head = display?.headHost() ?? view.node.getChildByName("role_head");
     if (!head) return;
     const ratio = view.maxHp > 0 ? Math.max(0, Math.min(1, view.hp / view.maxHp)) : 0;
-    display?.hpFill?.setFill(ratio);
+    if (display?.hpFill) display.hpFill.fillRange = ratio;
     const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
     if (hpText) hpText.string = `${view.hp} / ${view.maxHp}`;
   }

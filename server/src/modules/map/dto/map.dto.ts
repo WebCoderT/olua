@@ -508,6 +508,9 @@ export class MapSummaryDto {
   @ApiProperty({ description: "进入所需等级（0 = 不限）" })
   level: number;
 
+  @ApiProperty({ description: "是否出现在传送 NPC 的地图传送弹窗里（false = 运营已隐藏）" })
+  allowTeleport: boolean;
+
   @ApiProperty({ description: "客户端资源路径（如 map/0/0）" })
   src: string;
 
@@ -637,6 +640,13 @@ export class MapConfigDto {
     description: "传送花费（#812；0 = 免费）。**只进快照供客户端预判**，扣款仍以服务端为准（#1001）",
   })
   transferCostMoney: number;
+
+  @ApiProperty({
+    description:
+      "是否出现在传送 NPC 的地图传送弹窗里（运营在管理端「玩法配置」勾选；false = 弹窗不显示这张图）。" +
+      "只影响弹窗陈列，不影响世界传送点 / 直接换图",
+  })
+  allowTeleport: boolean;
 }
 
 /** 地图类型分组（顺序 = 传送弹窗的分组顺序；文案的唯一来源在服务端） */
@@ -757,6 +767,13 @@ export class SaveMapConfigDto {
   @Min(MAP_ENTER_LIMITS.level.min, { message: `进入等级不能小于 ${MAP_ENTER_LIMITS.level.min}` })
   @Max(MAP_ENTER_LIMITS.level.max, { message: `进入等级不能大于 ${MAP_ENTER_LIMITS.level.max}` })
   level: number;
+
+  @ApiPropertyOptional({
+    description: "是否出现在传送 NPC 的地图传送弹窗里（不传 = 保持原值；新建默认 true）",
+  })
+  @IsOptional()
+  @IsBoolean({ message: "传送可见必须是布尔值" })
+  allowTeleport?: boolean;
 
 }
 

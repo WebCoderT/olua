@@ -732,6 +732,12 @@ export interface MapRow {
    * 运行期回退 `DEFAULT_START_MAP_ID` —— 所以存量库与出厂快照都不用动。
    */
   is_initial: number;
+  /**
+   * 是否出现在传送 NPC 的地图传送弹窗里（1 = 显示，0 = 隐藏）
+   *
+   * 默认 1：存量图与新建图照旧显示，运营在管理端「玩法配置」取消勾选才隐藏。
+   */
+  allow_teleport: number;
   /** 最后一个改它的管理员账号名（追账用；与 audit_logs 能对上） */
   updated_by: string;
   updated_at: number;

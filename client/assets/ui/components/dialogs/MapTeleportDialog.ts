@@ -29,6 +29,10 @@ import { bindNestedShell } from "./dialog-kit";
  * 进入条件是 `maps` —— 客户端不再维护任何一张图的配置，加一张图只改服务端（+ 放 TMX 资源）。
  * 所以这份数据为空时（快照还没到 / 拉取失败）**不渲染空白弹窗**，直接告诉玩家稍后再试。
  *
+ * 运营在管理端「玩法配置」里取消勾选「传送 NPC 可传送」的图（`maps[].allowTeleport === false`）
+ * 不进弹窗 —— 只管陈列，世界里的传送点 / 直接换图不受影响。`buildGroups` 分桶时滤掉，
+ * 网格组件按数据隐藏多余格子，prefab 不用重烘。
+ *
  * ## prefab 是唯一实现（#1582 → #1788）
  *
  * 内容层来自 `ui/prefabs/dialogs/MapTeleportDialog.prefab`：**分组、网格、地图格都是 prefab
@@ -100,8 +104,11 @@ export default class MapTeleportDialog {
     // 当前所在地图（稿 35：置金 + 标「当前」；点了只提示，不再发一次传送）
     const currentMapId = role?.onMap ?? "";
     // 按地图类型分桶（保持服务端下发的注册顺序）
+    // 运营在管理端「玩法配置」取消勾选「传送 NPC 可传送」的图不进弹窗 —— 只影响这里陈列，
+    // 世界里的传送点 / 直接换图不受影响。判定口径只有 maps 快照的 allowTeleport 一项。
     const grouped = new Map<string, MapId[]>();
     maps.forEach((config, id) => {
+      if (config.allowTeleport === false) return;
       const ids = grouped.get(config.type) ?? [];
       ids.push(id);
       grouped.set(config.type, ids);

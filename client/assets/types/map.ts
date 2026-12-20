@@ -150,6 +150,8 @@ export interface MapConfig {
   typeLabel: string;
   /** 进入所需等级（0 = 不限；门槛只剩这一项，#1177 删了战斗力 / 战魂阶） */
   level: number;
+  /** 是否出现在传送 NPC 的地图传送弹窗里（运营在管理端「玩法配置」勾选；false = 弹窗不显示） */
+  allowTeleport: boolean;
   /** NPC 点位（坐标已是世界坐标，进图直接摆节点） */
   npcs: MapNpcPoint[];
   /** 复活点（null = 这张图没有：进图不定位、死亡不在这张图复活） */

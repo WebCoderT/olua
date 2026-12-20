@@ -99,11 +99,13 @@ function opLabel(op: PendingOp): string {
   }
 }
 
-/** 编辑表单的形状（= 服务端 `SaveMapConfigDto` 的三个字段；门槛只剩等级，#1177） */
+/** 编辑表单的形状（= 服务端 `SaveMapConfigDto` 的字段；门槛只剩等级，#1177） */
 interface MapForm {
   label: string;
   type: MapTypeCode;
   level: string;
+  /** 是否出现在传送 NPC 的地图传送弹窗里 */
+  allowTeleport: boolean;
 }
 
 /** 打开中的观测弹窗（页面主视图只留配置 + 地图，其余按需打开） */
@@ -234,7 +236,7 @@ export function MapDetailPage() {
     void loadDetail();
   }, [loadDetail]);
 
-  /** 保存玩法配置（整份覆盖；只提交这三个字段） */
+  /** 保存玩法配置（整份覆盖；提交这四个字段） */
   const save = async () => {
     if (!form || !detail || saving) return;
     setSaving(true);
@@ -243,6 +245,7 @@ export function MapDetailPage() {
         label: form.label.trim(),
         type: form.type,
         level: toInt(form.level),
+        allowTeleport: form.allowTeleport,
       });
       setDetail((prev) => (prev ? { ...prev, ...saved } : prev));
       setForm(formOf(saved));
@@ -661,11 +664,24 @@ export function MapDetailPage() {
                 {/* 上限与服务端 MAP_ENTER_LIMITS.level.max 同值（#2101 起 700：登月阁末层 601） */}
                 <Input type="number" min={0} max={700} value={form.level} onChange={(event) => setForm({ ...form, level: event.target.value })} />
               </FormField>
+              <FormField label="传送 NPC 可传送">
+                <label className="flex items-center gap-2 pb-1.5 text-xs text-ink-3">
+                  <input
+                    type="checkbox"
+                    checked={form.allowTeleport}
+                    onChange={(event) => setForm({ ...form, allowTeleport: event.target.checked })}
+                    className="size-3.5 accent-gold"
+                  />
+                  勾选后这张图才出现在传送弹窗
+                </label>
+              </FormField>
             </div>
             <p className="mt-2 text-[11px] text-ink-5">
               数值 <code className="text-ink-4">0</code> 表示<b>不限制</b>（安全地图就是 0）。门槛只剩等级一项（#1177 删了战斗力 / 战魂阶）；已经在图里的玩家不受影响，新门槛从下一次进游戏开始生效。
               <br />
               类型选<b>安全地图</b>的图<b>不允许配刷怪区</b>（服务端会拒）：要在这张图上刷怪，类型必须是野外 / Boss 地图；反过来，图里还有刷怪区时也改不回安全地图。
+              <br />
+              <b>传送 NPC 可传送</b>只管这张图<b>是否出现在传送弹窗里</b>；取消勾选后玩家看不到这张图，但世界里的传送点 / 直接换图不受影响。
             </p>
           </Card>
 
@@ -1120,6 +1136,7 @@ function formOf(row: MapSummary): MapForm {
     label: row.label,
     type: row.type as MapTypeCode,
     level: String(row.level),
+    allowTeleport: row.allowTeleport,
   };
 }
 
@@ -1131,7 +1148,7 @@ function toInt(value: string): number {
 
 /** 两份表单是否等价（数字按数值比：`"10"` 与 `"010"` 存进去是同一个值） */
 function sameForm(a: MapForm, b: MapForm): boolean {
-  return a.label.trim() === b.label.trim() && a.type === b.type && toInt(a.level) === toInt(b.level);
+  return a.label.trim() === b.label.trim() && a.type === b.type && toInt(a.level) === toInt(b.level) && a.allowTeleport === b.allowTeleport;
 }
 
 /** 与画布像素对齐到两位小数（拖动 / 点按算出来的 1234.5678 进库没有意义，也让 e2e 能直接对数字） */

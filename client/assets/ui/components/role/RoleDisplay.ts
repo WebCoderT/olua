@@ -1,4 +1,4 @@
-import { _decorator, CircleCollider2D, Component, isValid, Label, Node, RigidBody2D, Vec2, Vec3 } from "cc";
+import { _decorator, CircleCollider2D, Component, isValid, Label, Node, RigidBody2D, Sprite, Vec2, Vec3 } from "cc";
 import StorageManager from "../../core/StorageManager";
 import { Role } from "../../../entities/Role";
 import { ACTION, DIRECTION } from "../../../types/animation";
@@ -8,7 +8,6 @@ import { SkillContextInput } from "../../../types/skill";
 import { autoBattle } from "../../../types/autoBattle";
 import LayerManager from "../../core/LayerManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import VectorBarFill from "../hud/VectorBarFill";
 import { getDirectionByVector } from "../../utils/battle/BattleMath";
 import { getSoulLevel } from "../../../configs/game-config";
 import { resolveBlockedVelocity } from "../../utils/physics/MoveBlocking";
@@ -88,11 +87,11 @@ export default class RoleDisplay extends Component {
   @property({ type: Node }) public head: Node | null = null;
   @property({ type: Node }) public clothNode: Node | null = null;
   @property({ type: Node }) public weaponNode: Node | null = null;
-  /** 头顶血条填充节点（BasicRole.prefab 烘死底槽与填充，运行时只 setFill） */
+  /** 头顶血条填充节点（BasicRole.prefab 烘死底槽与 FILLED Sprite，运行时只写 fillRange） */
   @property({ type: Node }) public hpFillNode: Node | null = null;
-  /** 血条填充组件（缺件即 fail-fast） */
-  public get hpFill(): VectorBarFill | null {
-    return this.hpFillNode?.getComponent(VectorBarFill) ?? null;
+  /** 血条填充 Sprite（普通进度条：横向 FILLED） */
+  public get hpFill(): Sprite | null {
+    return this.hpFillNode?.getComponent(Sprite) ?? null;
   }
   /** 攻击/技能锁：动作动画播放完成前为 true */
   private attacking = false;
@@ -142,10 +141,9 @@ export default class RoleDisplay extends Component {
 
   /**
    * 填头顶栏（#2174 / #2276）：容器/军衔/血条/血量文字全在 BasicRole.prefab，这里只喂数据。
-   * 血条底槽与填充已烘进 prefab，运行时只按快照比例调 VectorBarFill.setFill。
+   * 血条底槽与填充已烘进 prefab，运行时只按快照比例写 Sprite.fillRange。
    */
   private buildHead(): void {
-    if (!this.hpFill) throw new Error("[RoleDisplay] BasicRole.prefab 缺 role_hp_bar_fill（VectorBarFill）");
     this.updateHead(this.role);
     // 内容变更后强制重排（#2175）：有 Layout 的容器需要 updateLayout；平铺结构无 Layout 时是 no-op
     GameUiHelper.reflowHead(this.headHost());
@@ -407,7 +405,7 @@ export default class RoleDisplay extends Component {
     if (!isValid(this.node)) return;
     const head = this.headHost();
     // 按名字取件：宿主下除了军衔红字/血量文字/称号，还会插进称号名牌，下标不稳定。
-    this.hpFill?.setFill(role.maxHp > 0 ? Math.max(0, Math.min(1, role.hp / role.maxHp)) : 0);
+    if (this.hpFill) this.hpFill.fillRange = role.maxHp > 0 ? Math.max(0, Math.min(1, role.hp / role.maxHp)) : 0;
     const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
     if (hpText) hpText.string = `${Math.max(0, Math.floor(role.hp))} / ${role.maxHp}`;
     const rankText = head.getChildByName("role_rank")?.getComponent(Label);
