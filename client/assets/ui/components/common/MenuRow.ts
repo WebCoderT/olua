@@ -22,19 +22,21 @@ export default class MenuRow extends Component {
   @property({ type: Node }) public iconNode: Node | null = null;
   @property({ type: Node }) public labelNode: Node | null = null;
   @property({ type: Node }) public hintNode: Node | null = null;
-  /** [0] 普通悬停底 [1] 危险悬停底 */
-  @property({ type: [Node] }) public bakedNodes: Node[] = [];
+  /** 普通 / 危险悬停底（prefab 具名字段 normal / danger，烘成静态 Sprite） */
+  @property({ type: Node }) public normal: Node | null = null;
+  @property({ type: Node }) public danger: Node | null = null;
 
   public get icon(): Label | null { return this.iconNode?.getComponent(Label) ?? null; }
   public get label(): Label | null { return this.labelNode?.getComponent(Label) ?? null; }
   public get hint(): Label | null { return this.hintNode?.getComponent(Label) ?? null; }
 
-  private danger = false;
+  /** 危险档业务状态（与 prefab 的 danger 节点字段区分开） */
+  private isDanger = false;
   private interactable = true;
   private hovering = false;
 
   public isComplete(): boolean {
-    return this.bakedNodes.length >= 2 && !!this.icon && !!this.label && !!this.hint;
+    return !!(this.normal && this.danger && this.icon && this.label && this.hint);
   }
 
   protected onLoad(): void {
@@ -64,7 +66,7 @@ export default class MenuRow extends Component {
 
   public setRow(icon: string, label: string, hint: string, danger: boolean): void {
     if (!this.isComplete()) throw new Error("[menu-row] prefab 缺三个 Label 或悬停底板（#2283 fail-fast）");
-    this.danger = danger;
+    this.isDanger = danger;
     this.icon!.string = icon;
     this.label!.string = label;
     this.hint!.string = hint;
@@ -102,11 +104,11 @@ export default class MenuRow extends Component {
 
   private applyState(): void {
     const hover = this.hovering && this.interactable;
-    this.bakedNodes[0].active = hover && !this.danger;
-    this.bakedNodes[1].active = hover && this.danger;
+    this.normal!.active = hover && !this.isDanger;
+    this.danger!.active = hover && this.isDanger;
     // danger / hover 是业务与交互状态，色值只在 configs/tokens
-    setTint(this.icon!, this.danger ? T.ember[3] : T.gold[3]);
-    setTint(this.label!, this.danger ? T.ember[4] : this.hovering ? T.text[1] : T.text[2]);
+    setTint(this.icon!, this.isDanger ? T.ember[3] : T.gold[3]);
+    setTint(this.label!, this.isDanger ? T.ember[4] : this.hovering ? T.text[1] : T.text[2]);
     setTint(this.hint!, T.text[4]);
   }
 }

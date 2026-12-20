@@ -3001,8 +3001,16 @@
       "__uuid__": "6b8d2e85-3f29-4c41-8a7b-9d1e8f5c2b32",
       "__expectedType__": "cc.Prefab"
     },
-    "itemFxVisualPrefab": {
-      "__uuid__": "7c9e3f96-403a-4d52-9b8c-ae2f906d3c43",
+    "dragGhostPrefab": {
+      "__uuid__": "d1471edf-bc3e-4c92-95e6-976c7885a590",
+      "__expectedType__": "cc.Prefab"
+    },
+    "dragHighlightPrefab": {
+      "__uuid__": "962b9688-0b82-49b3-880e-15622f78bb89",
+      "__expectedType__": "cc.Prefab"
+    },
+    "upgradeEffectPrefab": {
+      "__uuid__": "8a3c318a-a125-4600-9aad-e396ac726139",
       "__expectedType__": "cc.Prefab"
     },
     "warehouseGridPrefab": {

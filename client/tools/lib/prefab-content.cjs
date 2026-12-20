@@ -258,10 +258,13 @@ const STATIC_SAMPLES = [
     prefab: "role/RolePreview.prefab",
     texts: [],
   },
-  // #2281：四份公共件全是 Sprite / Graphics / 动态文案槽，静态样例登记为空
+  // #2281：公共件全是 Sprite / Graphics / 动态文案槽，静态样例登记为空
   { prefab: "lib/DropItem.prefab", texts: [] },
   { prefab: "lib/GoodIcon.prefab", texts: [] },
-  { prefab: "lib/ItemFxVisual.prefab", texts: [] },
+  // 动态特效三件套已从 ItemFxVisual 拆成独立 prefab
+  { prefab: "lib/DragGhost.prefab", texts: [] },
+  { prefab: "lib/DragHighlight.prefab", texts: [] },
+  { prefab: "lib/UpgradeEffect.prefab", texts: [] },
   { prefab: "lib/WarehouseGrid.prefab", texts: [] },
   // #2287：飘字 / 技能·状态特效 / 状态图标；文案运行时写，静态样例登记为空
   { prefab: "lib/FloatingText.prefab", texts: [] },
