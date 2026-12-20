@@ -469,6 +469,7 @@ export const uiTexts = {
   /** 选中「不佩戴」空卡时的来源行 */
   label_wardrobe_source_none: "不佩戴 · 名牌与灵体隐藏，属性仍按生效档计算",
   /** 卡片与来源行共用的槽位状态词 */
+  label_wardrobe_state_none: "不佩戴",
   label_wardrobe_state_worn: "佩戴中",
   label_wardrobe_state_effective: "生效中",
   label_wardrobe_state_both: "佩戴中 · 生效中",

@@ -5,7 +5,7 @@
  * 原类 static 方法改为模块函数；调用方仍经 GameUiHelper 默认导出使用，本文件不直接消费。
  *
  * #2275 静态件收敛：卡片 / 徽记 / 属性列表 / 动画槽位 / 总览卡 / 空态文字
- * 全部烘进各自 prefab（Card / WardrobeCard / *UpgradeDialog / BasicRole），
+ * 全部烘进各自 prefab（Card / *UpgradeDialog / BasicRole），
  * 本文件只留数据驱动逻辑；缺 prefab 节点一律 fail-fast，不再手拼兜底。
  */
 
@@ -113,7 +113,7 @@ export function activateGrowthButtonState(states: Record<string, Node | null>, a
 export type WardrobeBadge = "wear" | "effective" | "dot" | null;
 
   // #2295：总览卡片的尺寸 / 字号 / 配色历史契约 WardrobeCardSpec 已删除（无调用方）——
-  // 样式唯一来源是 WardrobeCard.prefab，新增字段请先改 prefab，本文件不再持有样式数据。
+  // 样式唯一来源是 Card.prefab，新增字段请先改 prefab，本文件不再持有样式数据。
 
   /** 差值方向：升（jade）/ 降（朱红）/ 持平（text-4）—— 总览属性对比按方向三色（稿 .diff.up/.down/.flat） */
 export type WardrobeDiffTone = "up" | "down" | "flat";

@@ -30,9 +30,6 @@ const SPECS = {
   "dialogs/LeaderboardRow.prefab": {
     meta: "999999", // 对照 LeaderboardFrame 榜行 value；rank="1"/name="玩家名" 已有
   },
-  "lib/WardrobeCard.prefab": {
-    name: "初出茅庐", // step="1"/佩戴中/生效中 已有；名字补同族称号样例
-  },
   "dialogs/RankUpgradeDialog.prefab": {
     badge_tier: "第 1 阶", // label_rank_progress 口径；info_* 已有样例
   },
