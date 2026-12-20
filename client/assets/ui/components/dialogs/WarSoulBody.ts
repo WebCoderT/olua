@@ -24,13 +24,9 @@ export const warSoulDialogPrefab = {
   name: "WarSoulDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
-    /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
-    center: "soul_center",
     /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
     list: "soul_list",
     content: "soul_list_content",
-    /** 中栏展示物槽位（动画 / 徽记） */
-    stageSlot: "soul_animation_slot",
     /** 中栏名称 / 描述 / 当前槽位 */
     infoSlot: "soul_info_slot",
     /** 右栏属性列表槽位 */

@@ -17,11 +17,6 @@ interface DialogShellData {
   size: Size;
 }
 
-/** 中栏动画等比缩放所需的数据（原图尺寸 → 槽位尺寸） */
-interface AnimSlotData {
-  animation: { size: Size };
-}
-
 /** 升级按钮态文案（三态：升级 / 已满 / 锁定） */
 interface UpgradeTextData {
   upgradeButton: { text: string; maxedText: string; lockedText: string };
@@ -33,20 +28,18 @@ interface ListViewportData {
 }
 
 /** 战魂弹窗运行时数据 */
-export const warSoulDialogLayout: DialogShellData & AnimSlotData & UpgradeTextData = {
+export const warSoulDialogLayout: DialogShellData & UpgradeTextData = {
   name: "war_soul_dialog",
   title: "战魂",
   size: Size.ZERO.clone().set(800, 460),
-  animation: { size: Size.ZERO.clone().set(300, 224) },
   upgradeButton: { text: "升 级", maxedText: "已满级", lockedText: "不可续升" },
 };
 
 /** 称号升级弹窗运行时数据（三态文案已烘进 TitleUpgradeDialog.prefab，运行时只切 active） */
-export const titleUpgradeDialogLayout: DialogShellData & AnimSlotData = {
+export const titleUpgradeDialogLayout: DialogShellData = {
   name: "title_upgrade_dialog",
   title: "称号",
   size: Size.ZERO.clone().set(800, 460),
-  animation: { size: Size.ZERO.clone().set(300, 110) },
 };
 
 /** 军衔进阶弹窗运行时数据（徽记几何烘在 RankUpgradeDialog.prefab） */
@@ -71,11 +64,10 @@ interface WardrobeData {
 }
 
 /** 称号总览弹窗运行时数据 */
-export const titleWardrobeLayout: DialogShellData & AnimSlotData & WardrobeData = {
+export const titleWardrobeLayout: DialogShellData & WardrobeData = {
   name: "title_wardrobe_dialog",
   title: "称号总览",
   size: Size.ZERO.clone().set(800, 460),
-  animation: { size: Size.ZERO.clone().set(300, 110) },
   list: { name: "title_wardrobe_list" },
   noneCard: { label: "不佩戴（隐藏名牌）" },
 };
@@ -85,7 +77,6 @@ export const soulWardrobeLayout: typeof titleWardrobeLayout = {
   name: "soul_wardrobe_dialog",
   title: "元神总览",
   size: Size.ZERO.clone().set(800, 460),
-  animation: { size: Size.ZERO.clone().set(300, 224) },
   list: { name: "soul_wardrobe_list" },
   noneCard: { label: "不佩戴（隐藏灵体）" },
 };

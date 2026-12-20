@@ -1,4 +1,4 @@
-import { mountPrefab, scaleNode, bindButton } from "../../helpers/parts/dialog-primitives";
+import { mountPrefab, bindButton } from "../../helpers/parts/dialog-primitives";
 import { isValid, Label, Node, Sprite } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
@@ -187,20 +187,13 @@ export default class WarSoulDialog extends BaseDialog {
     const config = getSoulLevel(this.selectedLevel);
     if (!config) return;
 
-    // 中：战魂动画（播在 prefab 固定的 Sprite 节点上；同档跳过；方图按槽位等比缩放避免溢出中栏）
+    // 中：战魂动画（播在 prefab 固定的 Sprite 节点上；同档跳过；按图集原尺寸显示，不做缩放）
     const key = `${config.animation}|${config.animationFrameRate}`;
     if (key !== this.animationKey && view.animationNode && isValid(view.animationNode)) {
       this.animationKey = key;
       const node = view.animationNode;
       void AnimationHelper.loadLoopFrames(config.animation).then((frames) => {
         if (!isValid(node) || !frames.length) return;
-        // 帧图集是整格方图：RAW 会按原始像素把节点撑到 800 见方，按 prefab 槽位等比缩放，
-        // 否则立绘溢出中栏、压住左右两栏与底部信息（#1111）。这是动画播放的尺寸适配，不是 UI 定义。
-        const raw = frames[0]?.originalSize ?? frames[0]?.rect?.size;
-        if (raw && raw.width > 0 && raw.height > 0) {
-          const scale = Math.min(layout.animation.size.width / raw.width, layout.animation.size.height / raw.height);
-          scaleNode(node, scale, scale, 1);
-        }
         AnimationHelper.playLoopWithFrames("soul_stand", node, frames, config.animationFrameRate);
       });
     }
