@@ -95,7 +95,6 @@ export default class GrowthWardrobeBody extends GrowthBodyBase {
   /** @property 引用是否齐全（公共槽位 + 总览窗专有件） */
   public isComplete(): boolean {
     return this.baseComplete() && !!(
-      this.center &&
       this.tabBar &&
       this.wearButton &&
       this.effectiveButton &&

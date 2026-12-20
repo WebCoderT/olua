@@ -25,9 +25,6 @@
         "__id__": 13
       },
       {
-        "__id__": 581
-      },
-      {
         "__id__": 596
       },
       {
@@ -409,12 +406,6 @@
     },
     "_children": [
       {
-        "__id__": 16
-      },
-      {
-        "__id__": 31
-      },
-      {
         "__id__": 46
       },
       {
@@ -463,25 +454,13 @@
     "_id": ""
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 15
-    },
-    "_prefab": {
-      "__id__": 17
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_16"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 16
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 18
@@ -636,25 +615,13 @@
     ]
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 15
-    },
-    "_prefab": {
-      "__id__": 32
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_31"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 31
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 33
@@ -1491,12 +1458,6 @@
     },
     "_children": [
       {
-        "__id__": 108
-      },
-      {
-        "__id__": 123
-      },
-      {
         "__id__": 138
       },
       {
@@ -1545,25 +1506,13 @@
     "_id": ""
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 107
-    },
-    "_prefab": {
-      "__id__": 109
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_108"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 108
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 110
@@ -1718,25 +1667,13 @@
     ]
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 107
-    },
-    "_prefab": {
-      "__id__": 124
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_123"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 123
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 125
@@ -2573,12 +2510,6 @@
     },
     "_children": [
       {
-        "__id__": 200
-      },
-      {
-        "__id__": 215
-      },
-      {
         "__id__": 230
       },
       {
@@ -2627,25 +2558,13 @@
     "_id": ""
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 199
-    },
-    "_prefab": {
-      "__id__": 201
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_200"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 200
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 202
@@ -2800,25 +2719,13 @@
     ]
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 199
-    },
-    "_prefab": {
-      "__id__": 216
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_215"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 215
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 217
@@ -3655,12 +3562,6 @@
     },
     "_children": [
       {
-        "__id__": 292
-      },
-      {
-        "__id__": 307
-      },
-      {
         "__id__": 322
       },
       {
@@ -3709,25 +3610,13 @@
     "_id": ""
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 291
-    },
-    "_prefab": {
-      "__id__": 293
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_292"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 292
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 294
@@ -3882,25 +3771,13 @@
     ]
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 291
-    },
-    "_prefab": {
-      "__id__": 308
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_307"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 307
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 309
@@ -4737,12 +4614,6 @@
     },
     "_children": [
       {
-        "__id__": 384
-      },
-      {
-        "__id__": 399
-      },
-      {
         "__id__": 414
       },
       {
@@ -4791,25 +4662,13 @@
     "_id": ""
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 383
-    },
-    "_prefab": {
-      "__id__": 385
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_384"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 384
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 386
@@ -4964,25 +4823,13 @@
     ]
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 383
-    },
-    "_prefab": {
-      "__id__": 400
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_399"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 399
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 401
@@ -5819,12 +5666,6 @@
     },
     "_children": [
       {
-        "__id__": 476
-      },
-      {
-        "__id__": 491
-      },
-      {
         "__id__": 506
       },
       {
@@ -5873,25 +5714,13 @@
     "_id": ""
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 475
-    },
-    "_prefab": {
-      "__id__": 477
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_476"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 476
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 478
@@ -6046,25 +5875,13 @@
     ]
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 475
-    },
-    "_prefab": {
-      "__id__": 492
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_491"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 491
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 493
@@ -7111,25 +6928,13 @@
     "nestedPrefabInstanceRoots": null
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 1
-    },
-    "_prefab": {
-      "__id__": 582
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_581"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 581
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 583
@@ -11776,9 +11581,6 @@
     "content": {
       "__id__": 14
     },
-    "center": {
-      "__id__": 581
-    },
     "nameNode": {
       "__id__": 596
     },
@@ -11885,9 +11687,6 @@
         "__id__": 596
       },
       {
-        "__id__": 581
-      },
-      {
         "__id__": 544
       },
       {
@@ -11895,12 +11694,6 @@
       },
       {
         "__id__": 506
-      },
-      {
-        "__id__": 491
-      },
-      {
-        "__id__": 476
       },
       {
         "__id__": 452
@@ -11912,12 +11705,6 @@
         "__id__": 414
       },
       {
-        "__id__": 399
-      },
-      {
-        "__id__": 384
-      },
-      {
         "__id__": 360
       },
       {
@@ -11925,12 +11712,6 @@
       },
       {
         "__id__": 322
-      },
-      {
-        "__id__": 307
-      },
-      {
-        "__id__": 292
       },
       {
         "__id__": 268
@@ -11942,12 +11723,6 @@
         "__id__": 230
       },
       {
-        "__id__": 215
-      },
-      {
-        "__id__": 200
-      },
-      {
         "__id__": 176
       },
       {
@@ -11957,12 +11732,6 @@
         "__id__": 138
       },
       {
-        "__id__": 123
-      },
-      {
-        "__id__": 108
-      },
-      {
         "__id__": 84
       },
       {
@@ -11970,12 +11739,6 @@
       },
       {
         "__id__": 46
-      },
-      {
-        "__id__": 31
-      },
-      {
-        "__id__": 16
       },
       {
         "__id__": 2

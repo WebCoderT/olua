@@ -33,11 +33,10 @@ export default class StatusIconView extends Component {
     return view.apply(badge);
   }
 
-  @property({ type: Node }) public plateNode: Node | null = null;
   @property({ type: Node }) public artNode: Node | null = null;
 
   public isComplete(): boolean {
-    return !!(this.plateNode && this.artNode && this.artNode.getComponent(Sprite));
+    return !!(this.artNode && this.artNode.getComponent(Sprite));
   }
 
   /** 按状态数据命名并异步填图标帧（几何 / 配色 / 圆角全在 prefab） */

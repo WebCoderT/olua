@@ -1,10 +1,10 @@
 import { placeNode } from "../../helpers/parts/dialog-primitives";
-import { EventKeyboard, EventMouse, EventTouch, Input, input, isValid, KeyCode, Node, UITransform } from "cc";
+import { EventKeyboard, EventMouse, EventTouch, Input, input, isValid, KeyCode, Layout, Node, UITransform } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { getHitWindowId, notePointerWindowId } from "../../utils/input/Pointer";
 import LayerManager from "../../core/LayerManager";
 import { designResolution } from "../../utils/layout/ScreenLayout";
-import { buildContextMenu, CONTEXT_MENU_GEOMETRY, contextMenuHeight } from "../../../configs/context-menu";
+import { buildContextMenu } from "../../../configs/context-menu";
 import type { ContextMenuAction, ContextMenuItem } from "../../../configs/context-menu";
 import type { Goods } from "../../../types/good";
 import ContextMenuBody from "./ContextMenuBody";
@@ -15,8 +15,13 @@ export interface ContextMenuHandler {
   (action: ContextMenuAction, good: Goods, row: number, col: number): void;
 }
 
-/** 几何常量来自 configs/context-menu.ts（单一来源，避免可调数值外泄到运行时代码） */
-const GEOMETRY = CONTEXT_MENU_GEOMETRY;
+/**
+ * 菜单摆位常量（2026-12-20 收敛）：菜单尺寸不再手算，直接读根节点 Layout 收拢后的
+ * UITransform.contentSize（与 hitTest 同一个真相，修「点外部关不掉」）。
+ * 这里只剩两个纯交互参数：离锚点格的间距、离屏幕边缘的最小距离。
+ */
+const ANCHOR_GAP = 8;
+const SCREEN_MARGIN = 12;
 
 /**
  * 通用右键菜单**门面**（#2058 建，#2061 改为只渲染可用项 + 行式）
@@ -108,13 +113,18 @@ export default class ContextMenu {
   /**
    * 摆在锚点（背包格）旁边：优先右侧、放不下左侧、水平夹屏；垂直夹屏。
    * 坐标是 UI 层中心系 —— 锚点世界坐标减 UI 层世界坐标（与 HoverTipDialog 同口径）。
-   * 注意这里只做「摆位」（功能定位），不创建/不改任何样式节点（#1810）。
    *
-   * 高度按可见行数从 configs 现算（与 prefab 的 Layout 同一组常量）：Layout 要到下一帧
-   * 才会把 root UITransform 收拢，摆位不能等它，否则 2 行菜单仍按 10 行夹屏。
+   * 尺寸读根节点 Layout 收拢后的真实 contentSize，不再手算：
+   * 构造当帧 Layout 还没收拢，先 `updateLayout(true)` 强制刷新一次，随后摆位与 onOutsidePress
+   * 的 hitTest 用的是同一个 UITransform 尺寸 —— 这是「点菜单外关不掉」的根因修复。
    */
   placeByAnchor(anchor: Node): void {
     if (!isValid(anchor) || !isValid(this.node)) return;
+    // 强制 Layout 按当前可见行收拢根节点（CONTAINER 模式默认下一帧才更新）
+    this.node.getComponent(Layout)?.updateLayout(true);
+    const transform = this.node.getComponent(UITransform);
+    const menuSize = transform?.contentSize;
+    if (!menuSize) return;
     const layer = LayerManager.UILayer.getWorldPosition();
     const world = anchor.getWorldPosition();
     const anchorX = world.x - layer.x;
@@ -122,13 +132,14 @@ export default class ContextMenu {
     const halfW = designResolution.width / 2;
     const halfH = designResolution.height / 2;
     const anchorHalf = (anchor.getComponent(UITransform)?.contentSize.width ?? 40) / 2;
-    const height = contextMenuHeight(this.visibleItems.length);
-    const right = anchorX + anchorHalf + GEOMETRY.gap + GEOMETRY.width / 2;
-    const left = anchorX - anchorHalf - GEOMETRY.gap - GEOMETRY.width / 2;
-    const maxX = halfW - GEOMETRY.margin - GEOMETRY.width / 2;
-    const minX = -halfW + GEOMETRY.margin + GEOMETRY.width / 2;
+    const halfMenuW = menuSize.width / 2;
+    const halfMenuH = menuSize.height / 2;
+    const right = anchorX + anchorHalf + ANCHOR_GAP + halfMenuW;
+    const left = anchorX - anchorHalf - ANCHOR_GAP - halfMenuW;
+    const maxX = halfW - SCREEN_MARGIN - halfMenuW;
+    const minX = -halfW + SCREEN_MARGIN + halfMenuW;
     const x = right <= maxX ? right : Math.max(minX, Math.min(maxX, left));
-    const y = Math.max(-halfH + GEOMETRY.margin + height / 2, Math.min(halfH - GEOMETRY.margin - height / 2, anchorY));
+    const y = Math.max(-halfH + SCREEN_MARGIN + halfMenuH, Math.min(halfH - SCREEN_MARGIN - halfMenuH, anchorY));
     placeNode(this.node, x, y, 0);
   }
 

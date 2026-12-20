@@ -5,14 +5,12 @@ const { ccclass, property } = _decorator;
 /**
  * 角色卡 View（#2283）
  *
- * `RoleCard.prefab` 里的两态底板、角标、按钮、文字都是静态件；
+ * `RoleCard.prefab` 里的角标、按钮、文字都是静态件；
  * 本组件只按服务端角色数据写文本、显隐、选中态。职业色点按职业数据给已烘静态图片着色。
  */
 @ccclass("RoleCard")
 export default class RoleCard extends Component {
   @property({ type: Node }) public previewSlotNode: Node | null = null;
-  @property({ type: Node }) public plateNormalNode: Node | null = null;
-  @property({ type: Node }) public plateSelectedNode: Node | null = null;
   @property({ type: Node }) public nameLabelNode: Node | null = null;
   @property({ type: Node }) public classDotNode: Node | null = null;
   @property({ type: Node }) public classLabelNode: Node | null = null;
@@ -28,12 +26,11 @@ export default class RoleCard extends Component {
   get deleteButton(): Node | null { return this.deleteButtonNode; }
 
   public isComplete(): boolean {
-    return !!this.nameLabel && !!this.classLabel && !!this.levelLabel
-      && !!this.plateNormalNode && !!this.plateSelectedNode;
+    return !!this.nameLabel && !!this.classLabel && !!this.levelLabel;
   }
 
   protected onLoad(): void {
-    if (!this.isComplete()) throw new Error("[role-card] prefab 缺文本 / 两态底板 / 烘焙职业色点（#2283 fail-fast）");
+    if (!this.isComplete()) throw new Error("[role-card] prefab 缺文本（#2283 fail-fast）");
   }
 
   public setName(value: string): void { if (this.nameLabel) this.nameLabel.string = value; }
@@ -49,9 +46,7 @@ export default class RoleCard extends Component {
   }
 
   public setSelected(selected: boolean): void {
-    if (!this.isComplete()) throw new Error("[role-card] prefab 两态底板不全（#2283 fail-fast）");
-    this.plateNormalNode!.active = !selected;
-    this.plateSelectedNode!.active = selected;
+    // 两态底板节点已删除，选中态只切角标（底板外观烘在 prefab 静态件里）
     if (this.badgeNode) this.badgeNode.active = selected;
   }
 

@@ -32,6 +32,9 @@
       },
       {
         "__id__": 250
+      },
+      {
+        "__id__": 256
       }
     ],
     "_lpos": {
@@ -142,6 +145,9 @@
       },
       {
         "__id__": 21
+      },
+      {
+        "__id__": 259
       }
     ],
     "removedComponents": []
@@ -3066,5 +3072,66 @@
   {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "UhEGvXnuVRwcX5RWcKSNvl"
+  },
+  {
+    "__type__": "cc.Sprite",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 1
+    },
+    "_enabled": true,
+    "__prefab": {
+      "__id__": 257
+    },
+    "_customMaterial": null,
+    "_srcBlendFactor": 2,
+    "_dstBlendFactor": 4,
+    "_color": {
+      "__type__": "cc.Color",
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "_spriteFrame": {
+      "__uuid__": "0b733b0a-d025-4a6d-aef8-eba51e1ead64@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "_type": 1,
+    "_fillType": 0,
+    "_sizeMode": 0,
+    "_fillCenter": {
+      "__type__": "cc.Vec2",
+      "x": 0,
+      "y": 0
+    },
+    "_fillStart": 0,
+    "_fillRange": 0,
+    "_isTrimmedMode": true,
+    "_useGrayscale": false,
+    "_atlas": null,
+    "_id": ""
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "ctxRootBgSprite001"
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "LW/f6K8BECZTtslIaaCPo2"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 258
+    },
+    "propertyPath": [
+      "_active"
+    ],
+    "value": false
   }
 ]

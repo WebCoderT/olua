@@ -47,8 +47,8 @@ const STAGE_CHAR_PREFIX = "role_stage_preview_";
  *
  * 动态件均由 prefab 实例化（数据驱动 / 开关式内容；#2213 P0 压轴后不再运行时拼装）：
  * 角色卡（`RoleCard.prefab`）、左栏属性 chips（`RoleChip.prefab`）、中间立绘（帧动画，按选中
- * 角色重建）、管理模式提示条（`ManageHint.prefab`）、创建角色弹窗（`CreateRoleDialog.prefab`，
- * 点「创建」才 instantiate）。三枚新 prefab 与场景箭头由 `tools/gen-role-selector-prefabs.cjs` 生成。
+ * 角色重建）、创建角色弹窗（`CreateRoleDialog.prefab`，点「创建」才 instantiate）。
+ * 三枚新 prefab 与场景箭头由 `tools/gen-role-selector-prefabs.cjs` 生成。
  *
  * 角色数据**以服务端为准**：进场景拉一次角色列表（概要），选角色时才拉完整数据写进本地缓存
  * （游戏内各处读角色是同步的，所以必须有一份本地完整数据，见 StorageManager.cacheRole）。
@@ -83,10 +83,6 @@ export class RoleSelector extends Component {
   /** 左栏属性 chip prefab（`RoleChip.prefab`）：两态底板 / 法师道士两档色点 / 文字烘死，实例化后只 apply 文本与显隐 */
   @property({ type: Prefab })
   roleChipPrefab: Prefab | null = null;
-
-  /** 管理模式提示条 prefab（`ManageHint.prefab`）：琥珀胶囊几何 / 配色 / 文案全烘死，实例化即显示 */
-  @property({ type: Prefab })
-  manageHintPrefab: Prefab | null = null;
 
   /**
    * 角色立绘 prefab（`ui/prefabs/role/RolePreview.prefab`）：站立 / 展示 / 脚下特效三态烘死，
@@ -168,8 +164,6 @@ export class RoleSelector extends Component {
   private roleScrollContent: Node | null = null;
   /** 是否处于管理模式（「管理」按钮开关，开启后各角色卡中央出现删除按钮） */
   private manageMode = false;
-  /** 管理模式的临时节点（提示条）：退出管理模式或刷新列表时统一销毁（删除按钮是卡片 prefab 自带的，只切显隐） */
-  private manageNodes: Node[] = [];
   /** 删除角色的确认弹窗（同一时刻只留一个；见 onDeleteRoleClick） */
   private deleteConfirmDialog: ConfirmDialog | null = null;
   /** 服务端返回的角色列表（本场景的展示来源；本地角色缓存只在进游戏时才写） */
@@ -310,7 +304,7 @@ export class RoleSelector extends Component {
       });
     }
     // 管理模式下列表变了（如刚删掉一个角色）→ 删除按钮按新列表重建
-    if (this.manageMode) this.refreshManageControls();
+    if (this.manageMode) this.refreshDeleteButtons();
     // 选中态挂在卡片里，重建列表时随节点一起销毁了 → 选中的角色还在列表就重新亮起来
     if (this.ownerRoleSelectedId) this.selectRole(this.ownerRoleSelectedId);
     else this.clearSelectedRole();
@@ -515,34 +509,22 @@ export class RoleSelector extends Component {
     this.manageButtonNode?.getComponent(ToneButton)?.setText(getText(this.manageMode ? "role_select_manage_done" : "role_select_manage"));
     if (!this.manageMode) {
       this.closeDeleteConfirm();
-      this.clearManageNodes();
       this.cards.forEach((entry) => entry.card.setDeleteVisible(false));
       return;
     }
-    this.refreshManageControls();
+    this.refreshDeleteButtons();
   }
 
-  /** 按当前角色列表挂一次管理模式提示条（prefab 实例）并点亮各卡的删除按钮（进入管理模式、删除角色后刷新列表时调用） */
-  private refreshManageControls() {
-    this.clearManageNodes();
+  /**
+   * 按当前角色列表点亮各卡的删除按钮（进入管理模式 / 删除角色后刷新列表时调用）
+   *
+   * 删除按钮是每张卡 prefab 自带的（缺省隐藏）：这里只按当前列表切显隐；点击在 createRoleCard 里已绑。
+   */
+  private refreshDeleteButtons() {
     if (!this.manageMode) return;
-    const prefab = this.manageHintPrefab;
-    if (!prefab) throw new Error("[role-selector] ManageHint.prefab 未注入");
-    const hint = instantiate(prefab);
-    this.node.addChild(hint);
-    this.manageNodes.push(hint);
-    // 删除按钮是每张卡 prefab 自带的（缺省隐藏）：这里只按当前列表点亮；点击在 createRoleCard 里已绑
     this.roleSummaries.forEach((role) => {
       this.cards.get(role.id)?.card.setDeleteVisible(true);
     });
-  }
-
-  /** 销毁管理模式的临时节点（提示条 + 删除按钮） */
-  private clearManageNodes() {
-    this.manageNodes.forEach((node) => {
-      if (isValid(node)) node.destroy();
-    });
-    this.manageNodes.length = 0;
   }
 
   /**
@@ -555,7 +537,7 @@ export class RoleSelector extends Component {
     const summary = this.roleSummaries.find((item) => item.id === roleId);
     if (!summary) {
       GameUiHelper.createTip("role_delete_missing_tip");
-      this.refreshManageControls();
+      this.refreshDeleteButtons();
       return;
     }
     // 保险：上一颗确认框还挂着（连点别的删除按钮）先收掉，同一时刻只留一个
@@ -592,7 +574,7 @@ export class RoleSelector extends Component {
       await RoleApi.remove(roleId);
     } catch (error) {
       console.warn(`[RoleSelector] 删除角色失败：${describeError(error)}`);
-      this.refreshManageControls();
+      this.refreshDeleteButtons();
       return;
     }
     StorageManager.deleteRole(roleId);

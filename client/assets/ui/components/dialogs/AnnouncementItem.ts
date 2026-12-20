@@ -31,11 +31,6 @@ export interface AnnouncementItemData {
 @ccclass("AnnouncementItem")
 export default class AnnouncementItem extends Component {
   @property({ type: Node })
-  public bgNode: Node | null = null;
-  /** 选中高亮（prefab 里烘好的另一套底板；与 bgNode 互斥 active） */
-  @property({ type: Node })
-  public bgSelectedNode: Node | null = null;
-  @property({ type: Node })
   public titleReadNode: Node | null = null;
   @property({ type: Node })
   public titleUnreadNode: Node | null = null;
@@ -59,14 +54,7 @@ export default class AnnouncementItem extends Component {
 
   /** `@property` 引用是否齐全（缺一件由调用方 fail-fast，不留手拼兜底） */
   public isComplete(): boolean {
-    return !!(
-      this.bgNode &&
-      this.bgSelectedNode &&
-      this.titleRead &&
-      this.titleUnread &&
-      this.meta &&
-      this.dotNode
-    );
+    return !!(this.titleRead && this.titleUnread && this.meta && this.dotNode);
   }
 
   /** 只写动态文本 / 切 prefab 两态 active / 绑一次点击 */
@@ -84,10 +72,9 @@ export default class AnnouncementItem extends Component {
     this.setSelected(data.selected);
   }
 
-  /** 选中切换只切 prefab 两态底板，不写颜色 / 几何 */
-  public setSelected(selected: boolean): void {
-    if (this.bgNode) this.bgNode.active = !selected;
-    if (this.bgSelectedNode) this.bgSelectedNode.active = selected;
+  /** 两态底板节点已删除，选中外观烘在 prefab 静态件里，无需运行时切换 */
+  public setSelected(_selected: boolean): void {
+    // 空实现，保留入口兼容调用方
   }
 
   /** 点击只绑一次；回调按当前槽位取，复用后不会指向旧公告 */

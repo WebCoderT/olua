@@ -17,8 +17,6 @@ const { ccclass, property } = _decorator;
 @ccclass("GrowthBodyBase")
 export class GrowthBodyBase extends Component {
   /** 中栏容器（深底 + 1px 边，垫在动画与文字之下） */
-  @property({ type: Node })
-  public center: Node | null = null;
   /** 左侧列表视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;

@@ -9,13 +9,13 @@ import BaseDialog from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
 import ContextMenu from "./ContextMenu";
 import { getItem } from "../../../configs/items";
-import { getGoodDisplayName } from "../../core/storage/shared";
+import { buildContextMenu } from "../../../configs/context-menu";
 import type { ContextMenuAction } from "../../../configs/context-menu";
 import AutoRecycleDialog from "./AutoRecycleDialog";
 import AutoUseDialog from "./AutoUseDialog";
 import RoleUIManager from "../../core/RoleUIManager";
 import { getText } from "../../../configs/texts";
-import { BagCellPos } from "../../../types/good";
+import { BagCellPos, isEquipment } from "../../../types/good";
 import GuideStore from "../../core/GuideStore";
 import { GUIDE_EVENT } from "../../../types/guide";
 
@@ -175,21 +175,31 @@ export default class BagDialog extends BaseDialog {
   private contextMenu: ContextMenu | null = null;
 
   /**
-   * 格子操作：左键使用；右键按「仓库是否打开」分流（#2058）
-   * - 仓库弹窗开着 → 右键背包物品 = **存入仓库**（#1410：双开存取的唯一例外，不弹菜单）；
-   * - 只开背包 → 右键 = 弹通用菜单（穿戴 / 丢弃 / 卖出都变成菜单项，见 configs/context-menu）。
+   * 格子操作（用户拍板 2026-12-20）：
+   * - **装备**：左右键都直接穿戴（useGood 内部对装备走 equipFromBag），不弹右键菜单；
+   * - **其他物品**：左键使用，右键弹菜单（仅「使用 / 批量使用」，见 configs/context-menu）。
+   * - 仓库弹窗开着时右键背包物品 = **存入仓库**（#1410 双开存取例外，优先级高于上面两条）。
    * 规则判定与提示都在数据层（本类只做模式分流）
    */
   private async onCellAction(row: number, col: number, action: BagCellAction, anchor: Node) {
-    // useGood → useDrug 已收权到服务端（#308），await 等结算完成再返回（调用方不消费返回值）
+    // 仓库双开：右键一律存仓（装备也先存，不再穿戴）
+    if (action === "menu" && RoleUIManager.isWarehouseDialogOpen()) {
+      await StorageManager.depositToWarehouse(row, col);
+      return;
+    }
+    const cell = StorageManager.findOnlineRole()?.bag[row]?.[col];
+    const good = cell ? getItem(cell.id) : null;
+    // 装备：右键也直接穿戴，不弹菜单（useGood 内部对装备走 equipFromBag）
+    if (action === "menu" && good && isEquipment(good)) {
+      await StorageManager.useGood(row, col);
+      return;
+    }
+    // 右键：弹菜单（菜单里没有可用项时 openContextMenu 自己不弹）
     if (action === "menu") {
-      if (RoleUIManager.isWarehouseDialogOpen()) {
-        await StorageManager.depositToWarehouse(row, col);
-        return;
-      }
       this.openContextMenu(row, col, anchor);
       return;
     }
+    // 左键：使用（useGood 按物品大类分发，装备走穿戴）
     await StorageManager.useGood(row, col);
   }
 
@@ -199,8 +209,10 @@ export default class BagDialog extends BaseDialog {
     if (!cell) return;
     const good = getItem(cell.id);
     if (!good) return;
-    this.closeContextMenu();
     const count = (cell as { count?: number }).count ?? 1;
+    // 没有可用项（材料等不可使用物品）不弹空菜单
+    if (buildContextMenu(good, count).length === 0) return;
+    this.closeContextMenu();
     const menu = new ContextMenu(good, count, row, col, (action) => this.handleMenuAction(action, row, col));
     menu.placeByAnchor(anchor);
     this.contextMenu = menu;
@@ -222,47 +234,10 @@ export default class BagDialog extends BaseDialog {
         // 整格用完：一次请求（服务端 bagUseBatch 逐条判，用不动的留在包里）
         void StorageManager.useBagCellAll(row, col);
         break;
-      case "equip":
-        void StorageManager.equipFromBag(row, col);
-        break;
-      case "discard":
-        this.confirmSellOrDiscard(row, col, "discard");
-        break;
-      case "sell":
-        this.confirmSellOrDiscard(row, col, "sell");
-        break;
       default:
-        // 拆分 / 锁定 / 寄售 / 交易 / 卸下：配置表恒灰，点不到（详见 configs/context-menu）
+        // 右键菜单只有 use / useAll 两项（见 configs/context-menu）
         break;
     }
-  }
-
-  /** 丢弃 / 卖出共用二次确认（不可恢复 / 资金路径都要明确二选一，确认左取消右） */
-  private confirmSellOrDiscard(row: number, col: number, kind: "discard" | "sell") {
-    const cell = StorageManager.findOnlineRole()?.bag[row]?.[col];
-    if (!cell) return;
-    const good = getItem(cell.id);
-    if (!good) return;
-    const name = getGoodDisplayName(good) || good.id || "";
-    const confirm = new ConfirmDialog({
-      title: kind === "discard" ? getText("bag_discard_confirm_title") : getText("bag_sell_confirm_title", { name }),
-      message:
-        kind === "discard"
-          ? getText("bag_discard_confirm_text", { name, count: cell.count })
-          : getText("bag_sell_confirm_text", { name, count: cell.count }),
-      confirmText: getText("label_confirm_ok"),
-      cancelText: getText("label_confirm_cancel"),
-      onConfirm: () => {
-        this.confirmDialog = null;
-        if (kind === "discard") void StorageManager.discardBagGood(row, col);
-        else void StorageManager.sellBagCell(row, col);
-      },
-      onCancel: () => {
-        this.confirmDialog = null;
-      },
-    });
-    this.confirmDialog = confirm;
-    LayerManager.addDialogToUILayer(confirm);
   }
 
   //#region 计数行

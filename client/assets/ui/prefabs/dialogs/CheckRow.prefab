@@ -19,9 +19,6 @@
     "_parent": null,
     "_children": [
       {
-        "__id__": 3
-      },
-      {
         "__id__": 16
       },
       {
@@ -97,16 +94,8 @@
     }
   },
   {
-    "__type__": "cc.Node",
-    "_name": "check_row_plate",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 1
-    },
-    "__editorExtras__": {},
-    "_prefab": {
-      "__id__": 5
-    }
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_3"
   },
   {
     "__type__": "cc.PrefabInstance",
@@ -137,13 +126,8 @@
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 3
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 4
@@ -817,9 +801,6 @@
     "instance": null,
     "targetOverrides": null,
     "nestedPrefabInstanceRoots": [
-      {
-        "__id__": 3
-      },
       {
         "__id__": 16
       },

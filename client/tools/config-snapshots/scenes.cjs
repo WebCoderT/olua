@@ -1037,19 +1037,6 @@ module.exports = {
       "buttonFontSize": 14,
       "subWidth": 300
     },
-    "manageHint": {
-      "name": "role_manage_hint",
-      "textKey": "label_role_delete_hint",
-      "position": {
-        "x": 0,
-        "y": 452
-      },
-      "size": {
-        "width": 660,
-        "height": 36
-      },
-      "fontSize": 12
-    },
     "createDialog": {
       "name": "create_role_dialog",
       "position": {

@@ -2568,9 +2568,6 @@
     },
     "_children": [
       {
-        "__id__": 197
-      },
-      {
         "__id__": 208
       },
       {
@@ -2614,25 +2611,13 @@
     "_id": "yJsAIMnq6SFnpIDxIH+h7g"
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 196
-    },
-    "_prefab": {
-      "__id__": 198
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_197"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 197
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 199
@@ -6212,10 +6197,6 @@
       "__uuid__": "4d2b9e75-1a68-4c30-8f27-5b0d3a9e6c42",
       "__expectedType__": "cc.Prefab"
     },
-    "manageHintPrefab": {
-      "__uuid__": "b6e41c08-3d57-4a92-8e1f-7c2d5b9a0f63",
-      "__expectedType__": "cc.Prefab"
-    },
     "rolePreviewPrefab": {
       "__uuid__": "e93b7c51-4a2d-4d18-9f60-2a5c8d7b1e34",
       "__expectedType__": "cc.Prefab"
@@ -6478,9 +6459,6 @@
       },
       {
         "__id__": 176
-      },
-      {
-        "__id__": 197
       },
       {
         "__id__": 208

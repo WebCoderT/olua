@@ -71,7 +71,6 @@ export default class NobleBody extends Component {
 
   @property({ type: Node }) public list: Node | null = null;
   @property({ type: Node }) public content: Node | null = null;
-  @property({ type: Node }) public center: Node | null = null;
   @property({ type: Node }) public nameNode: Node | null = null;
   @property({ type: Node }) public descNode: Node | null = null;
   @property({ type: Node }) public progressNode: Node | null = null;
@@ -106,7 +105,7 @@ export default class NobleBody extends Component {
   /** @property 引用是否齐全（缺一件就不出窗，不给半残空壳） */
   public isComplete(): boolean {
     return !!(
-      this.list && this.content && this.center &&
+      this.list && this.content &&
       this.nameLabel && this.descLabel && this.progressLabel && this.progressView &&
       this.discountLabel && this.statusSlot && this.titleSlot && this.effectSlot &&
       this.statusCard && this.statusCard.isComplete() &&

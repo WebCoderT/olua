@@ -961,9 +961,7 @@
       "__id__": 58
     },
     "__editorExtras__": {},
-    "_prefab": {
-      "__id__": 62
-    }
+    "_prefab": null
   },
   {
     "__type__": "cc.PrefabInstance",
@@ -998,13 +996,8 @@
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 60
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 61
@@ -1111,12 +1104,12 @@
     "__type__": "cc.Node",
     "_name": "zone_select_row_name",
     "_objFlags": 0,
-    "_parent": {
-      "__id__": 60
-    },
     "__editorExtras__": {},
     "_prefab": {
       "__id__": 75
+    },
+    "_parent": {
+      "__id__": 60
     }
   },
   {
@@ -1317,12 +1310,12 @@
     "__type__": "cc.Node",
     "_name": "zone_select_row_meta",
     "_objFlags": 0,
-    "_parent": {
-      "__id__": 60
-    },
     "__editorExtras__": {},
     "_prefab": {
       "__id__": 94
+    },
+    "_parent": {
+      "__id__": 60
     }
   },
   {
@@ -1547,9 +1540,7 @@
       "__id__": 58
     },
     "__editorExtras__": {},
-    "_prefab": {
-      "__id__": 115
-    }
+    "_prefab": null
   },
   {
     "__type__": "cc.PrefabInstance",
@@ -1584,13 +1575,8 @@
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 113
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 114
@@ -1697,12 +1683,12 @@
     "__type__": "cc.Node",
     "_name": "zone_select_tag_label",
     "_objFlags": 0,
-    "_parent": {
-      "__id__": 113
-    },
     "__editorExtras__": {},
     "_prefab": {
       "__id__": 128
+    },
+    "_parent": {
+      "__id__": 113
     }
   },
   {
@@ -2107,17 +2093,17 @@
     "content": {
       "__id__": 53
     },
-    "rowTemplate": {
-      "__id__": 60
-    },
-    "tagTemplate": {
-      "__id__": 113
-    },
     "closeButtonNode": {
       "__id__": 147
     },
     "__prefab": {
       "__id__": 174
+    },
+    "rowTemplate": {
+      "__id__": 60
+    },
+    "tagTemplate": {
+      "__id__": 113
     }
   },
   {
@@ -2139,16 +2125,10 @@
         "__id__": 8
       },
       {
-        "__id__": 60
-      },
-      {
         "__id__": 73
       },
       {
         "__id__": 92
-      },
-      {
-        "__id__": 113
       },
       {
         "__id__": 126
