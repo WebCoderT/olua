@@ -70,8 +70,6 @@ export const ROLE_SKILL_ENTRY_MAX = 128;
  */
 export const BAG_ROWS = 6;
 export const BAG_COLS = 11;
-/** 背包总格数（66）：DTO 稀疏格子上限、满包判据、界面计数都读它 */
-export const BAG_CELL_COUNT = BAG_ROWS * BAG_COLS;
 
 /**
  * 仓库网格尺寸（#1410 建、#1830 收归服务端）：固定 28 行 × 11 列 = 308 格

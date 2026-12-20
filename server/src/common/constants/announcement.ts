@@ -69,5 +69,3 @@ export const AnnouncementPlaySource = {
   ONCE: "once",
   DAILY: "daily",
 } as const;
-
-export type AnnouncementPlaySourceValue = (typeof AnnouncementPlaySource)[keyof typeof AnnouncementPlaySource];
