@@ -20703,7 +20703,9 @@
       }
     ],
     "__bakedCommon": true,
-    "__bakedPlateV2": true
+    "__bakedPlateV2": true,
+    "__bakedPlateV3": true,
+    "__bakedPlateV4": true
   },
   {
     "__type__": "cc.CompPrefabInfo",
@@ -21189,7 +21191,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "5d9a5bdf-4501-4667-a501-03727ac1eecf@f9941",
+      "__uuid__": "0b733b0a-d025-4a6d-aef8-eba51e1ead64@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 1,

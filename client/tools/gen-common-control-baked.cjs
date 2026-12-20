@@ -175,7 +175,8 @@ function writeShape(spec) {
   const pixels = raster(layers.map((l) => ({ ...l, color: mask ? WHITE : l.color })), w, h);
   const png = encodePng(w, h, pixels);
   const crypto = require("crypto");
-  const digest = crypto.createHash("sha256").update(png).digest("hex");
+  // 九宫格 border 只写 meta、不改 PNG 像素；digest 必须把 slice 一起算进去，否则边框变化会复用旧 meta。
+  const digest = crypto.createHash("sha256").update(png).update(JSON.stringify(spec)).digest("hex");
   const name = `shape_${digest.slice(0, 16)}`;
   const uuid = `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-a${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
   fs.mkdirSync(SHAPE_DIR, { recursive: true });
@@ -215,7 +216,8 @@ function writeShape(spec) {
     userData: { type: "sprite-frame", hasAlpha: true, fixAlphaTransparencyArtifacts: false, redirect: `${uuid}@6c48a` },
   };
   const metaFile = `${pngFile}.meta`;
-  if (!fs.existsSync(metaFile)) fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2) + "\n");
+  // 始终写 meta：同一 PNG 若九宫格 border 不同，必须刷新 SpriteFrame 的 border 字段。
+  fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2) + "\n");
   shapeCache.set(key, { frame: `${uuid}@f9941`, rel: `${SHAPE_REL}/${name}.png` });
   return shapeCache.get(key);
 }
@@ -348,8 +350,10 @@ function bakeVectorPlate(ctx, nodeId, comp, size) {
   const inset = comp.rivetInset ?? 9;
   const rivetSize = comp.rivetSize ?? T.border.rivet;
   // 九宫格边框要覆盖圆角 + 描边 + 铆钉；小图时按半宽/半高夹住，避免 border 超过尺寸。
+  // 九宫格边框必须完整包住「铆钉点 + 内移横线」：只包住铆钉点会让 trail 落在可拉伸边里被拉长（#2309）。
+  const rivetReach = inset + (comp.rivetTrailOffset ?? 14) + (comp.rivetTrailSize ?? 3) + 1;
   const b = clamp(
-    Math.max(Math.ceil(r + bw + 1), comp.showRivet === false ? 0 : Math.ceil(inset + rivetSize + 2)),
+    Math.max(Math.ceil(r + bw + 1), comp.showRivet === false ? 0 : Math.ceil(rivetReach)),
     1,
     PLATE_BASE / 2,
   );
@@ -500,14 +504,14 @@ function bakeFile(rel) {
       if (!comp || comp.__type__ !== type) continue;
       // VectorPlate 从 v1 整图拉伸迁到 v2 九宫格：只在已标记 v2 时跳过，复用旧节点改 SpriteFrame。
       const isPlate = name === "VectorPlate";
-      if (isPlate ? comp.__bakedPlateV2 === true : comp.__bakedCommon === true) continue;
+      if (isPlate ? comp.__bakedPlateV4 === true : comp.__bakedCommon === true) continue;
       const nodeId = comp.node?.__id__;
       if (!Number.isInteger(nodeId) || !objs[nodeId]) continue;
       const size = sizeOf(objs, nodeId);
       const refs = handler(comp, nodeId, size);
       if (refs.bakedNodes) comp.bakedNodes = refs.bakedNodes.map((id) => ({ __id__: id }));
       for (const [k, v] of Object.entries(refs)) if (k !== "bakedNodes" && Number.isInteger(v)) comp[k] = { __id__: v };
-      if (isPlate) comp.__bakedPlateV2 = true;
+      if (isPlate) comp.__bakedPlateV4 = true;
       else comp.__bakedCommon = true;
       for (const key of STYLE_KEYS) delete comp[key];
       detachGraphics(ctx, nodeId);

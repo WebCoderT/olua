@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "5d9a5bdf-4501-4667-a501-03727ac1eecf",
+  "uuid": "0b733b0a-d025-4a6d-aef8-eba51e1ead64",
   "files": [
     ".json",
     ".png"
@@ -10,14 +10,14 @@
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "5d9a5bdf-4501-4667-a501-03727ac1eecf@6c48a",
-      "displayName": "shape_5d9a5bdf4501f667",
+      "uuid": "0b733b0a-d025-4a6d-aef8-eba51e1ead64@6c48a",
+      "displayName": "shape_0b733b0ad0253a6d",
       "id": "6c48a",
       "name": "texture",
       "userData": {
         "wrapModeS": "clamp-to-edge",
         "wrapModeT": "clamp-to-edge",
-        "imageUuidOrDatabaseUri": "5d9a5bdf-4501-4667-a501-03727ac1eecf",
+        "imageUuidOrDatabaseUri": "0b733b0a-d025-4a6d-aef8-eba51e1ead64",
         "isUuid": true,
         "visible": false,
         "minfilter": "linear",
@@ -34,8 +34,8 @@
     },
     "f9941": {
       "importer": "sprite-frame",
-      "uuid": "5d9a5bdf-4501-4667-a501-03727ac1eecf@f9941",
-      "displayName": "shape_5d9a5bdf4501f667",
+      "uuid": "0b733b0a-d025-4a6d-aef8-eba51e1ead64@f9941",
+      "displayName": "shape_0b733b0ad0253a6d",
       "id": "f9941",
       "name": "spriteFrame",
       "userData": {
@@ -49,10 +49,10 @@
         "height": 96,
         "rawWidth": 96,
         "rawHeight": 96,
-        "borderTop": 20,
-        "borderBottom": 20,
-        "borderLeft": 20,
-        "borderRight": 20,
+        "borderTop": 27,
+        "borderBottom": 27,
+        "borderLeft": 27,
+        "borderRight": 27,
         "packable": true,
         "pixelsToUnit": 100,
         "pivotX": 0.5,
@@ -113,7 +113,7 @@
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "5d9a5bdf-4501-4667-a501-03727ac1eecf@6c48a",
+        "imageUuidOrDatabaseUri": "0b733b0a-d025-4a6d-aef8-eba51e1ead64@6c48a",
         "atlasUuid": "",
         "trimType": "auto"
       },
@@ -129,6 +129,6 @@
     "type": "sprite-frame",
     "hasAlpha": true,
     "fixAlphaTransparencyArtifacts": false,
-    "redirect": "5d9a5bdf-4501-4667-a501-03727ac1eecf@6c48a"
+    "redirect": "0b733b0a-d025-4a6d-aef8-eba51e1ead64@6c48a"
   }
 }
