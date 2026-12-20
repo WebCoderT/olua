@@ -70,6 +70,15 @@ check("playAction 切动作前补装片段", /this\.ensureActionClips\(node, ani
 check("死亡动画第一次播前补装", /this\.ensureActionClips\(node, animate, ACTION\.DIE\)/.test(ai));
 check("生成节点时登记动画来源", /MonsterAI\.setAnimationSource\(monsterNode, monster\.out, monster\.speedRate\)/.test(manager));
 check("动画来源按节点存弱引用", /animationSources = new WeakMap<Node/.test(ai));
+// #2346：prefab 化后 Animation 组件不烘在 prefab 里，createMonsterNode 必须自己补装，
+// 且 fail-fast 只能检查 prefab 静态槽，不能检查运行时才补装的 view.animation
+const createBlock = slice(manager, "private static createMonsterNode(", "return node;\n  }");
+check("prefab 缺件检查只看动画槽 + 头顶完整", /if \(!view \|\| !view\.animationNode \|\| !view\.isHeadComplete\(\)\)/.test(createBlock));
+check(
+  "createMonsterNode 在动画节点上补装 Animation 组件（首装待机）",
+  /AnimationHelper\.useMonsterAnimationPartial\(\s*getAnimationName\(ACTION\.STAND, DIRECTION\.DOWN\),\s*view\.animationNode,\s*monster\.out,\s*monster\.speedRate,\s*\)/.test(createBlock),
+  "Animation 组件由 AnimationHelper 运行时补装，prefab 里只有 Sprite，不能用 view.animation 判缺件",
+);
 
 if (failures === 0) {
   console.log("\nPASS：怪物分帧落场 + 动画片段按需装载。");

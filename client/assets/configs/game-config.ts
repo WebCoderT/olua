@@ -2483,6 +2483,7 @@ export function applyMonsterPresentation(
     outOffset: { x: number; y: number };
     contentSize: { width: number; height: number };
     selectSize?: { width: number; height: number };
+    selectSizes?: Array<{ width: number; height: number }>;
     scaleX?: number;
     scaleY?: number;
     positions?: Array<{ x: number; y: number }>;
@@ -2498,6 +2499,14 @@ export function applyMonsterPresentation(
     outOffset: Vec2.ZERO.clone().set(row.outOffset.x, row.outOffset.y),
     contentSize: Size.ZERO.clone().set(row.contentSize.width, row.contentSize.height),
     selectSize: Size.ZERO.clone().set(row.selectSize?.width ?? row.contentSize.width, row.selectSize?.height ?? row.contentSize.height),
+    // 每向尺寸：老快照没带时用单一 selectSize 铺满 8 项
+    selectSizes: Array.from({ length: 8 }, (_, index) => {
+      const size = row.selectSizes?.[index];
+      return Size.ZERO.clone().set(
+        size?.width ?? row.selectSize?.width ?? row.contentSize.width,
+        size?.height ?? row.selectSize?.height ?? row.contentSize.height,
+      );
+    }),
     scaleX: row.scaleX ?? 1,
     scaleY: row.scaleY ?? 1,
     positions: Array.from({ length: 8 }, (_, index) => {

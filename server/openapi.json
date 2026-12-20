@@ -38782,6 +38782,13 @@
               }
             ]
           },
+          "selectSizes": {
+            "description": "每方向独立的选中尺寸（定长 8 项，顺序 up → left_up；老数据回落到 selectSize）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentSizeDto"
+            }
+          },
           "scaleX": {
             "type": "number",
             "description": "动画横/纵缩放（与人物外观同口径）"
@@ -38825,6 +38832,7 @@
           "outOffset",
           "contentSize",
           "selectSize",
+          "selectSizes",
           "scaleX",
           "scaleY",
           "positions",
@@ -39153,6 +39161,13 @@
                 "$ref": "#/components/schemas/ContentSizeDto"
               }
             ]
+          },
+          "selectSizes": {
+            "description": "每方向独立的选中尺寸（整份替换，必须正好 8 项，顺序 up → left_up）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentSizeDto"
+            }
           },
           "scaleX": {
             "type": "number",

@@ -237,6 +237,7 @@ import {
   UpdateMonsterPresentationDto,
   monsterAttributesFromRow,
   serializeMonsterPositions,
+  serializeSelectSizes,
   zeroMonsterPositions,
 } from "./dto/monster.dto";
 import { CreateNpcDto, NpcDto, NpcQueryDto, UpdateNpcDto } from "./dto/npc.dto";
@@ -2434,6 +2435,7 @@ export class GameConfigService {
         content_height: geometry.height,
         select_width: geometry.width,
         select_height: geometry.height,
+        select_sizes: "[]",
         scale_x: 1,
         scale_y: 1,
         positions: zeroMonsterPositions(),
@@ -4449,6 +4451,7 @@ function mergeMonsterAppearance(current: MonsterPresentationRow, patch: UpdateMo
     id: current.id,
     select_width: patch.selectSize?.width ?? current.select_width,
     select_height: patch.selectSize?.height ?? current.select_height,
+    select_sizes: patch.selectSizes ? serializeSelectSizes(patch.selectSizes) : current.select_sizes,
     scale_x: patch.scaleX ?? current.scale_x,
     scale_y: patch.scaleY ?? current.scale_y,
     positions: patch.positions ? serializeMonsterPositions(patch.positions) : current.positions,
@@ -4470,7 +4473,7 @@ const MONSTER_STAND_BASE_FRAME = "d4_00.png";
  * 量素材目录 `stand` 图集的基准帧（#1556）
  *
  * 表里四列都是这里的纯换算，**没有一处人工判断**：
- * - `content_width` / `content_height` ← `spriteSize`（裁剪区尺寸 = 可见身体尺寸）
+ * - `content_width` / `content_height` ← `spriteSourceSize`（原始画布尺寸，含透明留白，不裁剪空白）
  * - `out_offset_x` / `out_offset_y` ← `-spriteOffset`（裁剪区中心相对画布中心的反向偏移）
  *
  * 量不出来**不抛错**：素材可以先配数值后补，缺一帧不该让人存不了目录。返回原因交给
@@ -4499,8 +4502,9 @@ function measureMonsterGeometry(outRoot: string, dir: string): { geometry: Monst
     const parts = m[1].split(",").map((v) => Number(v.trim()));
     return parts.length === 2 && parts.every((v) => Number.isFinite(v)) ? parts : null;
   };
-  const size = tuple("spriteSize");
-  if (!size) return { geometry: ZERO, note: `基准帧缺 spriteSize` };
+  // 不裁剪空白：几何取原始画布（spriteSourceSize），不用 trim 后的 spriteSize（#2347）。
+  const size = tuple("spriteSourceSize");
+  if (!size) return { geometry: ZERO, note: `基准帧缺 spriteSourceSize` };
   const offset = tuple("spriteOffset") ?? [0, 0];
   return {
     geometry: { width: size[0], height: size[1], offsetX: -offset[0], offsetY: -offset[1] },

@@ -8493,6 +8493,10 @@ export type MonsterPresentation = {
    */
   selectSize: ContentSize;
   /**
+   * 每方向独立的选中尺寸（定长 8 项，顺序 up → left_up；老数据回落到 selectSize）
+   */
+  selectSizes: ContentSize[];
+  /**
    * 动画横/纵缩放（与人物外观同口径）
    */
   scaleX: number;
@@ -8712,6 +8716,10 @@ export type UpdateMonsterPresentation = {
    * 可选中节点尺寸（不传则不改）
    */
   selectSize?: ContentSize;
+  /**
+   * 每方向独立的选中尺寸（整份替换，必须正好 8 项，顺序 up → left_up）
+   */
+  selectSizes?: ContentSize[];
   /**
    * 动画横向缩放（不传则不改）
    */

@@ -197,6 +197,42 @@ export function MonsterAlignPage() {
     });
   }, []);
 
+  /** 方向键微调当前方向的偏移，固定 0.1 游戏单位（y 向上为正，与客户端一致） */
+  const nudge = useCallback(
+    (dx: number, dy: number) => {
+      setDraft((prev) => {
+        if (!prev) return prev;
+        const positions = normalizePositions(prev.positions);
+        const cur = positions[direction] ?? [0, 0];
+        positions[direction] = [round2(cur[0] + dx), round2(cur[1] + dy)];
+        return { ...prev, positions };
+      });
+    },
+    [direction],
+  );
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (!draft) return;
+      const step = 0.1;
+      const keys: Record<string, () => void> = {
+        ArrowLeft: () => nudge(-step, 0),
+        ArrowRight: () => nudge(step, 0),
+        ArrowUp: () => nudge(0, step),
+        ArrowDown: () => nudge(0, -step),
+      };
+      const action = keys[event.key];
+      if (action) {
+        action();
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [nudge, draft]);
+
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!draft) return;
     const point = localPoint(event);
@@ -356,7 +392,7 @@ export function MonsterAlignPage() {
                   <Field label="偏移 Y" hint="向上为正（游戏单位）">
                     <Input type="number" step={0.1} value={draft.positions[direction]?.[1] ?? 0} onChange={(e) => patchPosition(1, e.target.value)} />
                   </Field>
-                  <p className="text-xs text-ink-5">也可直接在右侧画布里拖动画帧；滚轮等比调横纵缩放。</p>
+                  <p className="text-xs text-ink-5">也可在右侧画布拖动画帧；方向键微调当前方向偏移（每次 0.1），滚轮等比调横纵缩放。</p>
                 </div>
               ) : (
                 <p className="text-xs text-ink-5">先选一只怪。</p>
@@ -372,11 +408,17 @@ export function MonsterAlignPage() {
                   <Field label="缩放 Y">
                     <Input type="number" min={0.1} max={10} step={0.05} value={draft.scaleY} onChange={(e) => setDraft({ ...draft, scaleY: Number(e.target.value) || draft.scaleY })} />
                   </Field>
-                  <Field label="可选中宽" hint="prefab 根节点宽度">
-                    <Input type="number" min={0} step={1} value={draft.selectSize.width} onChange={(e) => setDraft({ ...draft, selectSize: { ...draft.selectSize, width: Number(e.target.value) || 0 } })} />
+                  <Field label={`可选中宽（${DIRECTION_LABELS[DIRECTIONS[direction]]}方向）`} hint="当前方向 prefab 根节点宽度">
+                    <Input type="number" min={0} step={1} value={draft.selectSizes[direction]?.width ?? draft.selectSize.width} onChange={(e) => {
+                      const width = Number(e.target.value) || 0;
+                      setDraft({ ...draft, selectSizes: draft.selectSizes.map((s, i) => (i === direction ? { ...s, width } : s)) });
+                    }} />
                   </Field>
-                  <Field label="可选中高" hint="prefab 根节点高度">
-                    <Input type="number" min={0} step={1} value={draft.selectSize.height} onChange={(e) => setDraft({ ...draft, selectSize: { ...draft.selectSize, height: Number(e.target.value) || 0 } })} />
+                  <Field label={`可选中高（${DIRECTION_LABELS[DIRECTIONS[direction]]}方向）`} hint="当前方向 prefab 根节点高度">
+                    <Input type="number" min={0} step={1} value={draft.selectSizes[direction]?.height ?? draft.selectSize.height} onChange={(e) => {
+                      const height = Number(e.target.value) || 0;
+                      setDraft({ ...draft, selectSizes: draft.selectSizes.map((s, i) => (i === direction ? { ...s, height } : s)) });
+                    }} />
                   </Field>
                 </div>
               </Card>
@@ -387,7 +429,7 @@ export function MonsterAlignPage() {
           <Card
             dense
             title="8 向画布"
-            description={draft ? `已调 ${adjusted}/8 个方向 · 每格金框 = 可选中节点，十字 = 根节点原点` : "—"}
+            description={draft ? `已调 ${adjusted}/8 个方向 · 金框 = 可选中节点（底边贴脚底线），横线 = 脚底锚点（客户端锚点在正下方）` : "—"}
             actions={
               draft ? (
                 <div className="flex flex-wrap gap-1.5">

@@ -187,8 +187,6 @@ const FEATURES = {
   MonsterInfoPanel: "hud",
   /** #2339：怪物本体（可选中根节点 + 动画槽 + 头顶槽） */
   Monster: "world",
-  /** #2271：怪物头顶血条 / 血量文字 / 名字两态全烘进 prefab，运行时只填快照数据 */
-  MonsterHead: "hud",
   MonsterSelectIndicator: "hud",
   /** #2284：网络诊断文本（坐标/字号/行高/字色烘死，运行时只写动态诊断字符串） */
   NetDiagnostics: "hud",

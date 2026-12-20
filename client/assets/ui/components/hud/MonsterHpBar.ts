@@ -15,7 +15,7 @@ export default class MonsterHpBar extends Component {
   @property({ type: [Node] })
   public segments: Node[] = [];
 
-  /** 编辑器样例比例（运行时由 MonsterHeadView 覆盖） */
+  /** 编辑器样例比例（运行时由宿主 View 写比例） */
   @property
   public ratio: number = 0.6;
 

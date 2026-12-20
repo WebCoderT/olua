@@ -1805,6 +1805,8 @@ export interface MonsterPresentationRow {
   /** 可选中节点尺寸（pixel）：prefab 根节点 UITransform，动画 / 头顶信息都挂在它内部 */
   select_width: number;
   select_height: number;
+  /** 每方向独立的选中尺寸 JSON（8 项 [{width,height}]，顺序同 positions；空 = 沿用单一值） */
+  select_sizes: string;
   /** 动画缩放（与人物外观同口径） */
   scale_x: number;
   scale_y: number;
@@ -1827,7 +1829,7 @@ export type MonsterBehaviorRow = Pick<
 /** `monster_presentation` 的**表现参数**可写子集（运营旋钮；几何列仍由服务端量） */
 export type MonsterAppearanceRow = Pick<
   MonsterPresentationRow,
-  "id" | "select_width" | "select_height" | "scale_x" | "scale_y" | "positions" | "updated_at"
+  "id" | "select_width" | "select_height" | "select_sizes" | "scale_x" | "scale_y" | "positions" | "updated_at"
 >;
 
 /**

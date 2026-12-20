@@ -1,5 +1,5 @@
 /**
- * 怪物与 NPC 零件：怪物身体/NPC 节点/碰撞与刷怪区调试（头顶 UI 见 MonsterHead.prefab，#2271）
+ * 怪物与 NPC 零件：怪物身体/NPC 节点/碰撞与刷怪区调试（头顶 UI 已烘进 Monster.prefab，#2347）
  *
  * 由 GameUiHelper.ts 按域拆出（epic #1115 批次 1，机械搬移零行为变化）：
  * 原类 static 方法改为模块函数；调用方仍经 GameUiHelper 默认导出使用，本文件不直接消费。

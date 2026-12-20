@@ -246,7 +246,7 @@ const CONTENT_SAMPLES = [
  */
 const STATIC_SAMPLES = [
   {
-    prefab: "hud/MonsterHead.prefab",
+    prefab: "monster/Monster.prefab",
     texts: [
       { name: "monster_hp_text", string: "10 / 20", fontSize: 8 },
       { name: "monster_name_aggressive", string: "示例怪物", fontSize: 12 },

@@ -192,6 +192,8 @@ export class MonsterPresentationDto {
   contentSize: ContentSizeDto;
   @ApiProperty({ description: "可选中节点尺寸（prefab 根节点，动画 / 头部都挂在它内部）", type: ContentSizeDto })
   selectSize: ContentSizeDto;
+  @ApiProperty({ description: "每方向独立的选中尺寸（定长 8 项，顺序 up → left_up；老数据回落到 selectSize）", type: [ContentSizeDto] })
+  selectSizes: ContentSizeDto[];
   @ApiProperty({ description: "动画横/纵缩放（与人物外观同口径）" })
   scaleX: number;
   @ApiProperty({ description: "动画纵缩放（与人物外观同口径）" })
@@ -226,6 +228,7 @@ export class MonsterPresentationDto {
     dto.outOffset = { x: Number(row.out_offset_x) || 0, y: Number(row.out_offset_y) || 0 };
     dto.contentSize = { width: Number(row.content_width) || 0, height: Number(row.content_height) || 0 };
     dto.selectSize = { width: Number(row.select_width) || 0, height: Number(row.select_height) || 0 };
+    dto.selectSizes = parseSelectSizes(row.select_sizes, dto.selectSize);
     dto.scaleX = Number(row.scale_x) || 1;
     dto.scaleY = Number(row.scale_y) || 1;
     dto.positions = parseMonsterPositions(row.positions);
@@ -275,6 +278,34 @@ export function serializeMonsterPositions(points: MonsterPointDto[]): string {
 /** 8 向偏移全 0 的落库值 */
 export function zeroMonsterPositions(): string {
   return JSON.stringify(Array.from({ length: MONSTER_DIRECTIONS }, () => ({ x: 0, y: 0 })));
+}
+
+/**
+ * 落库的每向选中尺寸 JSON → 定长 8 项。
+ * 空数组 / 缺项 / 非数字 → 用 fallback（单一 selectSize）填满，兼容老数据（没配过每向尺寸）。
+ */
+export function parseSelectSizes(text: string | undefined, fallback: ContentSizeDto): ContentSizeDto[] {
+  let parsed: unknown = [];
+  try { parsed = text ? JSON.parse(text) : []; } catch { parsed = []; }
+  const list = Array.isArray(parsed) ? parsed : [];
+  return Array.from({ length: MONSTER_DIRECTIONS }, (_, index) => {
+    const item = list[index] as { width?: unknown; height?: unknown } | undefined;
+    const width = Number(item?.width);
+    const height = Number(item?.height);
+    return {
+      width: Number.isFinite(width) ? width : fallback.width,
+      height: Number.isFinite(height) ? height : fallback.height,
+    };
+  });
+}
+
+/** 每向选中尺寸 → 落库 JSON（定长 8 项） */
+export function serializeSelectSizes(sizes: ContentSizeDto[]): string {
+  const filled = Array.from({ length: MONSTER_DIRECTIONS }, (_, index) => {
+    const item = sizes[index];
+    return { width: Number(item?.width) || 0, height: Number(item?.height) || 0 };
+  });
+  return JSON.stringify(filled);
 }
 
 /** 一条怪物基础数据（玩家侧快照下发这一个） */
@@ -457,6 +488,18 @@ export class UpdateMonsterPresentationDto {
   @ValidateNested()
   @Type(() => ContentSizeDto)
   selectSize?: ContentSizeDto;
+
+  @ApiPropertyOptional({
+    description: "每方向独立的选中尺寸（整份替换，必须正好 8 项，顺序 up → left_up）",
+    type: [ContentSizeDto],
+  })
+  @IsOptional()
+  @IsArray({ message: "每向选中尺寸必须是数组" })
+  @ArrayMinSize(MONSTER_DIRECTIONS, { message: `每向选中尺寸必须正好 ${MONSTER_DIRECTIONS} 项` })
+  @ArrayMaxSize(MONSTER_DIRECTIONS, { message: `每向选中尺寸必须正好 ${MONSTER_DIRECTIONS} 项` })
+  @ValidateNested({ each: true })
+  @Type(() => ContentSizeDto)
+  selectSizes?: ContentSizeDto[];
 
   @ApiPropertyOptional({ description: "动画横向缩放（不传则不改）", minimum: MONSTER_SCALE_MIN, maximum: MONSTER_SCALE_MAX })
   @IsOptional()

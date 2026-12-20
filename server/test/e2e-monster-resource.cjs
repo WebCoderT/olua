@@ -9,7 +9,7 @@
  * 与地图 #1446 同一范式。
  *
  * #1556 又把几何接进了同一条路：提交素材目录时服务端解析 `stand` 图集的基准帧
- * （`contentSize` = `spriteSize`、`offset` = `-spriteOffset`），不再需要单独跑生成器。
+ * （`contentSize` = `spriteSourceSize` 原始画布不裁剪、`offset` = `-spriteOffset`），不再需要单独跑生成器。
  * 这一套钉住七件事：
  *
  * 1. **清单**：`GET /admin/monsters/resources` 现扫 `monster/out/` 与 `monster/icon/`，
@@ -162,10 +162,11 @@ function standPlist(size, other = { width: 99, height: 99, offsetX: 9, offsetY: 
       "\t\t\t<array/>",
       "\t\t\t<key>spriteOffset</key>",
       `\t\t\t<string>{${s.offsetX},${s.offsetY}}</string>`,
+      // 裁剪区（trim 后）比原始画布小——几何必须取 spriteSourceSize，不裁剪空白
       "\t\t\t<key>spriteSize</key>",
-      `\t\t\t<string>{${s.width},${s.height}}</string>`,
+      `\t\t\t<string>{${s.width - 4},${s.height - 4}}</string>`,
       "\t\t\t<key>spriteSourceSize</key>",
-      "\t\t\t<string>{134,93}</string>",
+      `\t\t\t<string>{${s.width},${s.height}}</string>`,
       "\t\t\t<key>textureRect</key>",
       `\t\t\t<string>{{0,0},{${s.width},${s.height}}}</string>`,
       "\t\t\t<key>textureRotated</key>",
@@ -288,7 +289,7 @@ const ZERO_ATTRIBUTES = {
     checkEqual(orc.actions, ["attack", "stand", "walk"], "动作子目录按名字升序");
     checkEqual(orc.standReady, true, "orc_warrior 有 stand/stand.plist → standReady true");
     checkEqual(broken.standReady, false, "broken 缺 stand.plist → standReady false");
-    checkEqual(orc.geometry, ORC_GEOMETRY, "清单里带量到的几何（spriteSize 与 -spriteOffset，读的是 d4_00 不是 d0_00）");
+    checkEqual(orc.geometry, ORC_GEOMETRY, "清单里带量到的几何（spriteSourceSize 原始画布不裁剪，读的是 d4_00 不是 d0_00）");
     checkEqual(bossDir.geometry, BOSS_GEOMETRY, "另一套素材量到自己的尺寸（每目录各量各的）");
     checkEqual(broken.geometry, null, "缺 stand.plist → geometry null");
     check(String(broken.geometryNote ?? "").includes("stand.plist"), "geometryNote 说明缺 stand.plist");

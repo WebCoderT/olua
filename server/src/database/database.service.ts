@@ -1396,6 +1396,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         content_height INTEGER NOT NULL DEFAULT 0,
         select_width   REAL    NOT NULL DEFAULT 0,
         select_height  REAL    NOT NULL DEFAULT 0,
+        -- 每方向独立的选中尺寸（8 项 JSON，顺序同 positions；空数组 = 沿用 select_width/height 单一值）
+        select_sizes   TEXT    NOT NULL DEFAULT '[]',
         scale_x        REAL    NOT NULL DEFAULT 1,
         scale_y        REAL    NOT NULL DEFAULT 1,
         positions      TEXT    NOT NULL DEFAULT '[]',
@@ -2202,6 +2204,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 怪物表现参数（#2339）：可选中节点尺寸缺省沿用素材实测身体尺寸，缩放缺省 1，8 向偏移缺省 0。
     this.ensureColumn("monster_presentation", "select_width", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("monster_presentation", "select_height", "REAL NOT NULL DEFAULT 0");
+    this.ensureColumn("monster_presentation", "select_sizes", "TEXT NOT NULL DEFAULT '[]'");
     this.ensureColumn("monster_presentation", "scale_x", "REAL NOT NULL DEFAULT 1");
     this.ensureColumn("monster_presentation", "scale_y", "REAL NOT NULL DEFAULT 1");
     this.ensureColumn("monster_presentation", "positions", "TEXT NOT NULL DEFAULT '[]'");

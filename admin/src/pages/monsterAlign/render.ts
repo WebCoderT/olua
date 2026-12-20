@@ -2,10 +2,10 @@
  * 怪物对齐画布的绘制（纯 canvas，无 React）
  *
  * 每个方向一格：
- *   1. 画布框 + 十字原点（根节点中心）；
- *   2. 根节点框（selectSize，虚线金）—— 这就是游戏里的「可选中节点」；
+ *   1. 画布框 + 脚底线（根节点锚点在脚底 0.5,0，不是中心）；
+ *   2. 根节点框（selectSize，虚线金，底边贴脚底线）—— 这就是游戏里的「可选中节点」；
  *   3. 动画帧（stand 的 d<N>_00）—— 按 MonsterBodyView 的口径摆位：
- *      节点中心 = 原点 + (offset.x, offset.y + bodyHeight/2)，帧内容再叠 spriteOffset；
+ *      画布中心 = 脚底线 + (offset.x, offset.y + 画布高/2)，裁剪内容再按 spriteOffset 摆进画布；
  *   4. 当前方向高亮。
  *
  * 画布色属「数据可视化」，不是 UI token，按规范可以留字面量但要写明用途。
@@ -81,20 +81,22 @@ export function drawCell(ctx: CanvasRenderingContext2D, cell: CellSpec, directio
 
   const origin = originOfCell(rect);
 
-  // 原点十字（根节点中心）
+  // 脚底线（根节点锚点 0.5,0）：一条水平线，两端各一小竖，目视对齐的是这条线而不是格子中心
   ctx.save();
   ctx.strokeStyle = COLOR.origin;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(origin[0] - 6, origin[1]);
-  ctx.lineTo(origin[0] + 6, origin[1]);
-  ctx.moveTo(origin[0], origin[1] - 6);
-  ctx.lineTo(origin[0], origin[1] + 6);
+  ctx.moveTo(rect.x + 8, origin[1]);
+  ctx.lineTo(rect.x + rect.w - 8, origin[1]);
+  ctx.moveTo(rect.x + 8, origin[1] - 3);
+  ctx.lineTo(rect.x + 8, origin[1] + 3);
+  ctx.moveTo(rect.x + rect.w - 8, origin[1] - 3);
+  ctx.lineTo(rect.x + rect.w - 8, origin[1] + 3);
   ctx.stroke();
   ctx.restore();
 
-  // 根节点框（可选中节点）
-  strokeRect(ctx, rootRect(origin, geometry, k), COLOR.root, [4, 3], 1);
+  // 根节点框（可选中节点，取该方向独立尺寸）
+  strokeRect(ctx, rootRect(origin, geometry, k, directionIndex), COLOR.root, [4, 3], 1);
 
   // 动画帧
   const frame = frameOfDirection(atlas, directionIndex);
@@ -107,19 +109,31 @@ export function drawCell(ctx: CanvasRenderingContext2D, cell: CellSpec, directio
   }
   if (isBlankFrame(frame)) return;
 
-  drawFrame(ctx, atlas.image, frame, animationRect(origin, frame.canvas, frame.offset, geometry, directionIndex, k));
+  drawFrame(ctx, atlas.image, frame, animationRect(origin, frame.canvas, frame.offset, geometry, directionIndex, k), geometry, k);
 }
 
-/** 把 plist 的一帧画到目标矩形（图集裁剪区 → 画布；旋转帧在装备对齐里才出现，怪物 stand 不旋转） */
-function drawFrame(ctx: CanvasRenderingContext2D, image: HTMLImageElement, frame: SpriteFrameInfo, dest: ScreenRect): void {
-  const { rect } = frame;
+/**
+ * 把 plist 的一帧画到画布（不裁剪空白）
+ *
+ * dest = 原始画布（spriteSourceSize）× 缩放；裁剪区内容（textureRect）按 spriteOffset
+ * 摆进画布，**保持原尺寸不拉伸** —— trim 掉的透明留白自然还原。
+ * 这与 Cocos Sprite 的渲染口径一致：节点框 = sourceSize，内容中心 = 节点中心 + spriteOffset。
+ */
+function drawFrame(ctx: CanvasRenderingContext2D, image: HTMLImageElement, frame: SpriteFrameInfo, dest: ScreenRect, geometry: MonsterGeometry, k: number): void {
+  const unitX = geometry.scaleX * k;
+  const unitY = geometry.scaleY * k;
+  const cw = frame.rect.w * unitX;
+  const ch = frame.rect.h * unitY;
+  // 内容中心 = 画布中心 + spriteOffset（y 向上 → 屏幕 y 取反）
+  const ccx = dest.x + dest.w / 2 + frame.offset.x * unitX;
+  const ccy = dest.y + dest.h / 2 - frame.offset.y * unitY;
   ctx.save();
-  ctx.drawImage(image, rect.x, rect.y, rect.w, rect.h, dest.x, dest.y, dest.w, dest.h);
+  ctx.drawImage(image, frame.rect.x, frame.rect.y, frame.rect.w, frame.rect.h, ccx - cw / 2, ccy - ch / 2, cw, ch);
   // 内容轮廓（半透明，帮助判断身体边界）
   ctx.strokeStyle = COLOR.frame;
   ctx.globalAlpha = 0.35;
   ctx.lineWidth = 1;
-  ctx.strokeRect(dest.x, dest.y, dest.w, dest.h);
+  ctx.strokeRect(ccx - cw / 2, ccy - ch / 2, cw, ch);
   ctx.restore();
 }
 

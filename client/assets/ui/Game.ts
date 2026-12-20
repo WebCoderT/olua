@@ -167,12 +167,6 @@ export class Game extends Component {
   npcEntityPrefab: Prefab | null = null;
   @property({ type: Prefab })
   teleportEntityPrefab: Prefab | null = null;
-  /**
-   * 怪物头顶 UI prefab（#2271）：血条 / 血量文字 / 名字两态全烘在 prefab，
-   * start 注入 MonsterManager，spawn 时 instantiate + View.apply 填快照数据
-   */
-  @property({ type: Prefab })
-  monsterHeadPrefab: Prefab | null = null;
   /** 怪物本体 prefab（#2339）：根节点 = 可选中节点，动画与头顶信息都在根内 */
   @property({ type: Prefab })
   monsterPrefab: Prefab | null = null;
@@ -695,8 +689,6 @@ export class Game extends Component {
     NpcDialog.setPrefab(this.npcDialogPrefab);
     // 地图实体 prefab 静态注入（#2166）：NPC / 传送点 instantiate + 填快照数据，不再代码拼控件
     GameUiHelper.setMapEntityPrefabs(this.npcEntityPrefab, this.teleportEntityPrefab);
-    // 怪物头顶 UI prefab 静态注入（#2271）：血条 / 血量文字 / 名字不再代码拼
-    MonsterManager.setMonsterHeadPrefab(this.monsterHeadPrefab);
     MonsterManager.setMonsterPrefab(this.monsterPrefab);
     // 角色静态子件模板静态注入（#2171）：名字条 / 头顶栏 / 外观图层 instantiate + 填数据
     setRolePartsPrefab(this.basicRolePrefab);

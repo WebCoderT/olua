@@ -68,6 +68,8 @@ export interface MonsterPresentation {
   contentSize: Size;
   /** 可选中节点尺寸（Monster.prefab 根节点）；动画与头顶信息都挂在它内部 */
   selectSize: Size;
+  /** 每方向独立的选中尺寸（定长 8 项，顺序 up → left_up；老数据回落到 selectSize） */
+  selectSizes: Size[];
   /** 动画横/纵缩放（与人物外观同口径） */
   scaleX: number;
   scaleY: number;

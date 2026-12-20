@@ -7,7 +7,7 @@ import { statusEffect } from "../../configs/game-config";
 import { Monster } from "../../types/monster";
 import { SkillId, type SkillEffectConfig } from "../../types/skill";
 import { ACTION, DIRECTION } from "../../types/animation";
-import { getDirectionIndex } from "../../configs/animation";
+import { getAnimationName, getDirectionIndex } from "../../configs/animation";
 import { skillDamageBand } from "../utils/battle/BattleMath";
 import { cursorConfig } from "../../configs/cursor";
 import LayerManager from "./LayerManager";
@@ -24,7 +24,6 @@ import GuideStore from "./GuideStore";
 import { GUIDE_EVENT } from "../../types/guide";
 import { addMonsterCollider } from "../utils/physics/MonsterCollider";
 import { getWorldColliderRect } from "../utils/physics/MoveBlocking";
-import MonsterHeadView from "../components/hud/MonsterHeadView";
 import MonsterBodyView from "../components/map/MonsterBodyView";
 import { getHitWindowId } from "../utils/input/Pointer";
 import CombatChannel, { CombatKillReward, CombatSettleHit, EntityEnterFrame, EntityLeaveFrame, MonsterAiFrame, MonsterCastEntry, MonsterHitEntry, MonsterKillEntry, PlayerHitEntry, WorldSnapshot } from "../utils/net/CombatChannel";
@@ -79,18 +78,10 @@ export default class MonsterManager {
   private static readonly MONSTER_SOUND_MIN_GAP_MS = 80;
 
   /**
-   * 怪物头顶 UI prefab（#2271）：Game 场景静态注入，不在运行时 resources.load。
-   * 头顶血条 / 血量文字 / 名字两态的几何、颜色、字号全烘在 prefab；这里只实例化 + 填数据。
+   * 怪物本体 prefab（#2339 / #2347）：根节点 = 可选中节点，动画 / 头顶信息都烘在根内。
+   * 头顶血条 / 血量文字 / 名字两态的几何、颜色、字号全烘在 prefab；这里只填数据。
    */
-  private static monsterHeadPrefab: Prefab | null = null;
-
-  /** 怪物本体 prefab（#2339）：根节点 = 可选中节点，动画 / 头顶信息都在根内 */
   private static monsterPrefab: Prefab | null = null;
-
-  /** Game.start 注入头顶 prefab（缺注入时 spawn 直接抛错，不退回代码拼 UI） */
-  static setMonsterHeadPrefab(prefab: Prefab | null): void {
-    this.monsterHeadPrefab = prefab;
-  }
 
   /** Game.start 注入怪物本体 prefab */
   static setMonsterPrefab(prefab: Prefab | null): void {
@@ -207,32 +198,25 @@ export default class MonsterManager {
     if (!this.monsterPrefab) throw new Error("[monster] Monster prefab 未注入：请确认 Game 场景的 monsterPrefab 已绑定");
     const node = instantiate(this.monsterPrefab) as Node;
     const view = node.getComponent(MonsterBodyView);
-    if (!view || !view.animation || !view.headSlot) throw new Error("[monster] Monster.prefab 缺 MonsterBodyView / 动画槽 / 头顶槽");
+    if (!view || !view.animationNode || !view.isHeadComplete()) throw new Error("[monster] Monster.prefab 缺 MonsterBodyView / 动画槽 / 头顶信息");
     view.applyData(monster, getDirectionIndex(DIRECTION.DOWN));
-    const animate = view.animation;
+    // Animation 组件不烘在 prefab 里：与旧 spawnMonsterBody 一样，首装时由 AnimationHelper
+    // 在动画节点上补装并装好待机片段（prefab 化后这一步漏了，导致 view.animation 恒为 null）。
+    const animate = AnimationHelper.useMonsterAnimationPartial(
+      getAnimationName(ACTION.STAND, DIRECTION.DOWN),
+      view.animationNode,
+      monster.out,
+      monster.speedRate,
+    );
     // 动作动画播完续播当前动作（当前动作由 MonsterAI 维护，它同时负责追击/待机时切动作）
     animate.on(Animation.EventType.FINISHED, () => MonsterAI.replayCurrent(node), node);
     addMonsterCollider(node);
     // 碰撞范围显示（调试用，全部碰撞体共用一套开关）
     GameUiHelper.showColliderRange(node, monster.label);
-    const head = this.instantiateMonsterHead();
-    view.headSlot.addChild(head.node);
-    // 头顶信息挂在可选中节点内部：上缘之外 +14，名字在可选中节点中线
-    head.place(monster.selectSize.height + 14, monster.selectSize.height / 2);
-    head.setName(monster.label, monster.aggressive);
-    head.apply(`${monster.hp} / ${monster.maxHp}`, monster.hp / monster.maxHp);
+    // 头顶信息直接挂在 Monster.prefab 根下（#2347），位置完全由 prefab 决定，运行时只写数据。
+    view.setHeadName(monster.label, monster.aggressive);
+    view.applyHead(`${monster.hp} / ${monster.maxHp}`, monster.hp / monster.maxHp);
     return node;
-  }
-
-  /**
-   * 实例化一份头顶 prefab，取回 View（缺注入 / 缺件 fail-fast，不退回代码拼 —— #2142）
-   */
-  private static instantiateMonsterHead(): MonsterHeadView {
-    if (!this.monsterHeadPrefab) throw new Error("[monster-head] MonsterHead prefab 未注入：请确认 Game 场景的 monsterHeadPrefab 已绑定");
-    const root = instantiate(this.monsterHeadPrefab) as Node;
-    const view = root.getComponent(MonsterHeadView);
-    if (!view || !view.isComplete()) throw new Error("[monster-head] MonsterHead prefab 根上缺 MonsterHeadView 或子件引用不全");
-    return view;
   }
 
   /**
@@ -777,7 +761,7 @@ export default class MonsterManager {
     // 所以放在死亡分支里、而不是「拿到经验」的地方
     GuideStore.notify(GUIDE_EVENT.KILL);
     // 头顶血条隐藏（死亡后血量已无意义，留着会一直显示 0 / maxHp）；名字仍留在身体上
-    target.getComponentInChildren(MonsterHeadView)?.setHeadVisible(false);
+    target.getComponent(MonsterBodyView)?.setHeadVisible(false);
     // 通用怪物死亡音：死亡清场的唯一汇点就在这一条分支（自己的击杀 / 别人的击杀 /
     // 快照兜底清场），所以声音也只在这里发一次；缺死亡帧资源的怪同样响（声音不依赖帧图）
     void SoundManager.play("monster_die", MonsterManager.MONSTER_SOUND_MIN_GAP_MS);
@@ -786,8 +770,8 @@ export default class MonsterManager {
 
   /** 刷新怪物头顶血条与血量文字（只走 prefab View 的数据接口，不按 children 下标翻子件） */
   private static updateHead(node: Node, monster: Monster) {
-    const view = node.getComponentInChildren(MonsterHeadView);
-    if (!view || !view.isComplete()) return;
-    view.apply(`${monster.hp} / ${monster.maxHp}`, monster.hp / monster.maxHp);
+    const view = node.getComponent(MonsterBodyView);
+    if (!view || !view.isHeadComplete()) return;
+    view.applyHead(`${monster.hp} / ${monster.maxHp}`, monster.hp / monster.maxHp);
   }
 }
