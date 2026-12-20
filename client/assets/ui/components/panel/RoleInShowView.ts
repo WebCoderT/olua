@@ -1,9 +1,9 @@
-import { Node } from "cc";
+import { Node, Sprite } from "cc";
 import { Role } from "../../../entities/Role";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { getFashion, getFashionIn } from "../../../configs/game-config";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import ItemFxView from "../common/ItemFxView";
+import AnimationHelper from "../../helpers/AnimationHelper";
 import { EQUIP_ALIGN, placeInShowWeapon } from "../../../configs/game-config";
 import { placeAt, scaleTo } from "../../helpers/parts/view-bindings";
 
@@ -48,8 +48,14 @@ export default class RoleInShowView extends Node {
   /** 上次建武器内观的指纹 */
   private weaponKey: string | undefined;
 
-  constructor(role: Role) {
+  constructor(role: Role, staticCloth: Node, staticWeapon: Node) {
     super("role_in_show");
+    // 复用 prefab 里的静态节点：从 in_show_slot 移到本包装节点下（addChild 自动换父），
+    // 编辑器里能直接看到 / 摆这两个节点，运行时几何仍按装备配置算。
+    this.clothInShow = staticCloth;
+    this.weaponInShow = staticWeapon;
+    this.addChild(this.clothInShow);
+    this.addChild(this.weaponInShow);
     this.updateCloth(role);
     this.updateWeapon(role);
   }
@@ -74,9 +80,8 @@ export default class RoleInShowView extends Node {
     const cloth = getEquipment(wornIdOf(role.equipments.cloth));
     const fashionIn = getFashionIn(role.fashionCloth);
     if (!cloth && !fashionIn) {
-      // 没穿也没时装：撤掉旧节点（仅一次），并记住「空」状态
-      if (this.clothInShow) this.clothInShow.destroy();
-      this.clothInShow = null;
+      // 没穿也没时装：隐藏静态节点（不 destroy，prefab 节点要留着复用）
+      this.clothInShow.active = false;
       this.clothKey = "";
       return;
     }
@@ -101,13 +106,26 @@ export default class RoleInShowView extends Node {
       sy: source.inScaleY ?? 1,
       rot: source.inRotate ?? 0,
     });
-    // 装备与几何都没变：保留已有节点，不 destroy 重建（否则每次开弹窗都白建一遍）
-    if (this.clothInShow && key === this.clothKey) return;
-    if (this.clothInShow) this.clothInShow.destroy();
+    // 装备与几何都没变：保留已有节点，只确保显示（不重建）
+    if (key === this.clothKey) {
+      this.clothInShow.active = true;
+      return;
+    }
     this.clothKey = key;
-    // 身体帧换了 → 握持点跟着变（素材就绪后再算一次）
-    this.clothInShow = ItemFxView.spawnRoleShow("cloth", source, () => this.alignWeapon());
-    this.addChild(this.clothInShow);
+    this.placeShow(this.clothInShow, "cloth_in_show", source);
+  }
+
+  /**
+   * 在 prefab 静态节点上摆位 + 播帧（几何与帧源口径与旧动态工厂一致，只是节点由 prefab 提供、不 destroy 重建）
+   */
+  private placeShow(node: Node, clipName: string, source: { in: string; inScaleX?: number; inScaleY?: number; inRotate?: number; inPosition?: { x: number; y: number } }) {
+    node.active = true;
+    const sprite = node.getComponent(Sprite);
+    if (!sprite) return;
+    scaleTo(node, source.inScaleX ?? 1, source.inScaleY ?? 1, 1);
+    node.angle = source.inRotate ?? 0;
+    if (source.inPosition) placeAt(node, source.inPosition.x, source.inPosition.y, 0);
+    void AnimationHelper.playLoopAtlasWithDuration(clipName, node, source.in, 1).then(() => this.alignWeapon());
   }
 
   /**
@@ -116,8 +134,8 @@ export default class RoleInShowView extends Node {
   updateWeapon(role: Role) {
     const weapon = getEquipment(wornIdOf(role.equipments.weapon));
     if (role.fashionCloth || !weapon) {
-      if (this.weaponInShow) this.weaponInShow.destroy();
-      this.weaponInShow = null;
+      // 穿时装 / 没武器：隐藏静态节点（不 destroy）
+      this.weaponInShow.active = false;
       this.weaponKey = "";
       this.weaponManual = false;
       return;
@@ -131,13 +149,14 @@ export default class RoleInShowView extends Node {
       rot: weapon.inRotate ?? 0,
       manual: weapon.inManual === true,
     });
-    if (this.weaponInShow && key === this.weaponKey) return;
-    if (this.weaponInShow) this.weaponInShow.destroy();
+    if (key === this.weaponKey) {
+      this.weaponInShow.active = true;
+      return;
+    }
     this.weaponKey = key;
-    // 手调过的武器：位置与缩放由 createRoleWeaponInshow 按配置落好，这里只记标志
+    // 手调过的武器：位置与缩放由配置落好，这里只记标志
     this.weaponManual = weapon.inManual === true;
-    this.weaponInShow = ItemFxView.spawnRoleShow("weapon", weapon, () => this.alignWeapon());
-    this.addChild(this.weaponInShow);
+    this.placeShow(this.weaponInShow, "weapon_in_show", weapon);
   }
 
   /**

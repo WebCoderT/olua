@@ -51,9 +51,12 @@ const BASE = [
   // 自动回收弹窗的静态勾选开关（两态贴图 + 文字 + 整行点击）
   "CheckToggle",
   // #2281：物品 / 掉落 / 动态特效 / 仓库静态格子的公共视觉骨架
+  // 动态特效三件套（DragGhost / DragHighlight / UpgradeEffect）已拆成独立 prefab
   "DropItem",
   "GoodIcon",
-  "ItemFxVisual",
+  "DragGhost",
+  "DragHighlight",
+  "UpgradeEffect",
   "WarehouseGrid",
   // #2287：飘字 / 技能·状态特效 / 状态图标的公共视觉骨架
   "FloatingText",

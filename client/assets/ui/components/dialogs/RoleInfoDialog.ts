@@ -91,7 +91,14 @@ export default class RoleInfoDialog extends BaseDialog {
 
   /** 建内观并挂进 prefab 的 in_show_slot（位置由 prefab 承载，层级修复 #1089 保留） */
   private createInShow(role: ReturnType<typeof StorageManager.findOnlineRole>) {
-    this.inShowView = new RoleInShowView(role);
+    // 复用 prefab 里的 cloth_in_show / weapon_in_show 静态节点（编辑器可见）；
+    // 引用不全是编辑器配置错误，fail-fast（#1856 口径）。
+    const clothNode = this.bodyView?.clothInShowNode;
+    const weaponNode = this.bodyView?.weaponInShowNode;
+    if (!clothNode || !weaponNode) {
+      throw new Error("[role-info] RoleInfoDialog.prefab 缺 cloth_in_show / weapon_in_show 引用（#1856 fail-fast）");
+    }
+    this.inShowView = new RoleInShowView(role, clothNode, weaponNode);
     placeNode(this.inShowView, 0, 0, 0);
     hideStaticPreview(this.bodyView?.inShowSlot);
     (this.bodyView?.inShowSlot ?? this.dialog)?.addChild(this.inShowView);

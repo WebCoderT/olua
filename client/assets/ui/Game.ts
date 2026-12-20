@@ -424,7 +424,11 @@ export class Game extends Component {
   @property({ type: Prefab })
   goodIconPrefab: Prefab | null = null;
   @property({ type: Prefab })
-  itemFxVisualPrefab: Prefab | null = null;
+  dragGhostPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  dragHighlightPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  upgradeEffectPrefab: Prefab | null = null;
   @property({ type: Prefab })
   warehouseGridPrefab: Prefab | null = null;
 
@@ -774,7 +778,8 @@ export class Game extends Component {
     // #2281：物品 / 掉落 / 动态特效 / 仓库格子的 prefab 静态注入
     DropItemView.setPrefab(this.dropItemPrefab);
     GoodIconView.setPrefab(this.goodIconPrefab);
-    ItemFxView.setPrefab(this.itemFxVisualPrefab);
+    // 动态特效三件套拆成独立 prefab；内观节点已进 RoleInfoDialog.prefab
+    ItemFxView.setPrefabs(this.dragGhostPrefab, this.dragHighlightPrefab, this.upgradeEffectPrefab);
     WarehouseGridView.setPrefab(this.warehouseGridPrefab);
     // #2287：飘字 / 技能·状态特效 / 状态图标的 prefab 静态注入
     FloatingTextView.setPrefab(this.floatingTextPrefab);

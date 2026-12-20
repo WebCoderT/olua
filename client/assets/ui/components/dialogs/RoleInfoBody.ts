@@ -125,6 +125,11 @@ export default class RoleInfoBody extends Component {
 
   @property({ type: Node })
   public inShowSlot: Node | null = null;
+  /** 角色内观：衣服 / 武器节点（烘在 in_show_slot 下，运行时由 RoleInShowView 接管播帧） */
+  @property({ type: Node })
+  public clothInShowNode: Node | null = null;
+  @property({ type: Node })
+  public weaponInShowNode: Node | null = null;
   /** 左侧装备槽分组容器（5 格竖排） */
   @property({ type: Node })
   public leftSlots: Node | null = null;
