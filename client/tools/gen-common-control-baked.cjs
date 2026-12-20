@@ -168,7 +168,10 @@ const shapeCache = new Map();
 function writeShape(spec) {
   const key = JSON.stringify(spec);
   if (shapeCache.has(key)) return shapeCache.get(key);
-  const { w, h, layers, mask = false } = spec;
+  const { w, h, layers, mask = false, slice = 0 } = spec;
+  const border = typeof slice === "number"
+    ? { left: slice, right: slice, top: slice, bottom: slice }
+    : { left: 0, right: 0, top: 0, bottom: 0, ...slice };
   const pixels = raster(layers.map((l) => ({ ...l, color: mask ? WHITE : l.color })), w, h);
   const png = encodePng(w, h, pixels);
   const crypto = require("crypto");
@@ -195,7 +198,7 @@ function writeShape(spec) {
         userData: {
           trimThreshold: 1, rotated: false, offsetX: 0, offsetY: 0, trimX: 0, trimY: 0,
           width: w, height: h, rawWidth: w, rawHeight: h,
-          borderTop: 0, borderBottom: 0, borderLeft: 0, borderRight: 0,
+          borderTop: border.top, borderBottom: border.bottom, borderLeft: border.left, borderRight: border.right,
           packable: true, pixelsToUnit: 100, pivotX: 0.5, pivotY: 0.5, meshType: 0,
           vertices: {
             rawPosition: [-w / 2, -h / 2, 0, w / 2, -h / 2, 0, -w / 2, h / 2, 0, w / 2, h / 2, 0],
@@ -217,30 +220,45 @@ function writeShape(spec) {
   return shapeCache.get(key);
 }
 
-function spriteProps(frameUuid, tint) {
+function spriteProps(frameUuid, tint, sliced = false) {
   return {
     _customMaterial: null, _srcBlendFactor: 2, _dstBlendFactor: 4,
     _color: cocosColor(tint), _spriteFrame: { __uuid__: frameUuid, __expectedType__: "cc.SpriteFrame" },
-    _type: 0, _fillType: 0, _sizeMode: 0, _fillCenter: vec2(0, 0), _fillStart: 0, _fillRange: 0,
+    // 1 = SLICED：四角与四边按 SpriteFrame.meta 的 border 九宫格渲染，不随节点尺寸变形。
+    _type: sliced ? 1 : 0, _fillType: 0, _sizeMode: 0, _fillCenter: vec2(0, 0), _fillStart: 0, _fillRange: 0,
     _trim: false, _isFlipX: false, _isFlipY: false,
   };
 }
 
 /** 加一枚烘焙静态节点，插到宿主 children 最前（底板在文字下面） */
-function addBaked(ctx, hostId, name, spec, tint, active = true) {
-  const shape = writeShape(spec);
+function addBaked(ctx, hostId, name, spec, tint, active = true, reuseId = -1) {
+  // spec.shape 是固定基准图（九宫格），spec.w/h 才是目标节点尺寸；没有 shape 时仍按原尺寸烘一张。
+  const rasterSpec = spec.shape ?? spec;
+  const shape = writeShape(rasterSpec);
   const { w, h } = spec;
-  const id = ctx.b.group(name, hostId, { w, h, anchor: [0.5, 0.5], active });
-  ctx.b.component("cc.Sprite", id, spriteProps(shape.frame, tint));
+  const sliced = Boolean(rasterSpec.slice);
+  const id = reuseId >= 0 && ctx.b.objs[reuseId] ? reuseId : ctx.b.group(name, hostId, { w, h, anchor: [0.5, 0.5], active });
+  if (reuseId >= 0 && ctx.b.objs[reuseId]) {
+    // v1 → v2 迁移：保留节点与 fileId，只换 SpriteFrame 并切 SLICED，避免重复底板。
+    const sprite = ctx.b.objs.find((o) => o && o.__type__ === "cc.Sprite" && o.node?.__id__ === id);
+    const transform = ctx.b.objs.find((o) => o && o.__type__ === "cc.UITransform" && o.node?.__id__ === id);
+    if (sprite) Object.assign(sprite, spriteProps(shape.frame, tint, sliced));
+    if (transform) transform._contentSize = { __type__: "cc.Size", width: w, height: h };
+  } else {
+    ctx.b.component("cc.Sprite", id, spriteProps(shape.frame, tint, sliced));
+  }
   // Widget 拉伸：宿主节点被 prefab override / 调用方改尺寸时，烘焙层自动跟随父节点，
   // 不会留下「底板还是 prefab 原尺寸」的半残画面（#2283；静态行为，TS 不写几何）。
-  ctx.b.component("cc.Widget", id, {
+  const widgetProps = {
     _alignFlags: 45, _target: null, _left: 0, _right: 0, _top: 0, _bottom: 0,
     _horizontalCenter: 0, _verticalCenter: 0,
     _isAbsLeft: true, _isAbsRight: true, _isAbsTop: true, _isAbsBottom: true,
     _isAbsHorizontalCenter: true, _isAbsVerticalCenter: true,
     _originalWidth: w, _originalHeight: h, _alignMode: 2, _lockFlags: 0,
-  });
+  };
+  const widget = ctx.b.objs.find((o) => o && o.__type__ === "cc.Widget" && o.node?.__id__ === id);
+  if (widget) Object.assign(widget, widgetProps);
+  else ctx.b.component("cc.Widget", id, widgetProps);
   const children = ctx.b.objs[hostId]._children;
   const idx = children.findIndex((r) => r.__id__ === id);
   if (idx >= 0) { children.splice(idx, 1); children.unshift({ __id__: id }); }
@@ -310,6 +328,15 @@ function bakeCardLike(ctx, comp, nodeId, compName, size) {
   return { bakedNodes: [...ids, ...stepIds], normal: ids[0], selected: ids[1] };
 }
 
+/**
+ * 圆角底板九宫格（#2298 后续修正）
+ *
+ * 旧口径按目标节点尺寸各烘一张整图 + Widget 拉伸，圆角/描边会随尺寸变形。
+ * 现在只烘一张固定基准图（96×96），用 SpriteFrame.meta 的 borderLeft/Right/Top/Bottom
+ * 声明四角；渲染时 Cocos SLICED 保持四角不变、四边单向拉伸、中间填充。
+ * 同款底板所有尺寸共用这一张图，既通用也不变形。
+ */
+const PLATE_BASE = 96;
 function bakeVectorPlate(ctx, nodeId, comp, size) {
   const { w, h } = size;
   const fill = cval(comp.fillColor, T.surface[2]);
@@ -317,27 +344,40 @@ function bakeVectorPlate(ctx, nodeId, comp, size) {
   const bottom = cval(comp.gradientBottomColor, T.surface.panelDeep);
   const border = cval(comp.borderColor, T.line[3]);
   const bw = Math.max(1, comp.borderWidth ?? 1);
-  const r = comp.radius ?? T.radius.r3;
+  const r = clamp(comp.radius ?? T.radius.r3, 0, PLATE_BASE / 2);
+  const inset = comp.rivetInset ?? 9;
+  const rivetSize = comp.rivetSize ?? T.border.rivet;
+  // 九宫格边框要覆盖圆角 + 描边 + 铆钉；小图时按半宽/半高夹住，避免 border 超过尺寸。
+  const b = clamp(
+    Math.max(Math.ceil(r + bw + 1), comp.showRivet === false ? 0 : Math.ceil(inset + rivetSize + 2)),
+    1,
+    PLATE_BASE / 2,
+  );
   const blend = (fg, bg) => {
     const a = fg[3] / 255;
     return [0, 1, 2].map((i) => Math.round(fg[i] * a + bg[i] * (1 - a))).concat([255]);
   };
+  const PW = PLATE_BASE, PH = PLATE_BASE;
   const layers = [
-    { kind: "round", w, h, r, color: blend(border, fill) },
-    { kind: "round", w: w - 2 * bw, h: h - 2 * bw, r: Math.max(0, r - bw), color: fill },
-    { kind: "round", w: w - 2 * bw, h: h - 2 * bw, r: Math.max(0, r - bw), gradient: [
+    { kind: "round", w: PW, h: PH, r, color: blend(border, fill) },
+    { kind: "round", w: PW - 2 * bw, h: PH - 2 * bw, r: Math.max(0, r - bw), color: fill },
+    { kind: "round", w: PW - 2 * bw, h: PH - 2 * bw, r: Math.max(0, r - bw), gradient: [
       { t: 0, color: top }, { t: comp.fillTopRatio ?? 0.42, color: fill }, { t: 1, color: bottom },
     ], color: WHITE },
-    { kind: "rect", w: w - 2 * (bw + 1), h: 1, cy: h / 2 - bw - 2, color: T.overlay.highlight },
+    { kind: "rect", w: PW - 2 * (bw + 1), h: 1, cy: PH / 2 - bw - 2, color: T.overlay.highlight },
   ];
   if (comp.showRivet !== false) {
-    const inset = comp.rivetInset ?? 9, rr = (comp.rivetSize ?? T.border.rivet) / 2;
-    for (const [x, y, dir] of [[-w / 2 + inset, h / 2 - inset, 1], [-w / 2 + inset, -h / 2 + inset, 1], [w / 2 - inset, -h / 2 + inset, -1]]) {
+    const rr = rivetSize / 2;
+    for (const [x, y, dir] of [[-PW / 2 + inset, PH / 2 - inset, 1], [-PW / 2 + inset, -PH / 2 + inset, 1], [PW / 2 - inset, -PH / 2 + inset, -1]]) {
       layers.push({ kind: "circle", cx: x, cy: y, r: rr, color: cval(comp.rivetColor, T.gold[3]) });
       layers.push({ kind: "circle", cx: x + dir * (comp.rivetTrailOffset ?? 14), cy: y, r: (comp.rivetTrailSize ?? 3) / 2, color: cval(comp.rivetColor, T.gold[3]) });
     }
   }
-  return [addBaked(ctx, nodeId, "baked_vector_plate", { w, h, layers }, WHITE)];
+  const shape = { w: PW, h: PH, layers, slice: { left: b, right: b, top: b, bottom: b } };
+  const reuseId = (comp.bakedNodes ?? [])
+    .map((r) => r.__id__)
+    .find((id) => ctx.b.objs[id]?._name === "baked_vector_plate") ?? -1;
+  return [addBaked(ctx, nodeId, "baked_vector_plate", { w, h, shape }, WHITE, true, reuseId)];
 }
 
 function bakeGlass(ctx, nodeId, comp, size) {
@@ -457,14 +497,18 @@ function bakeFile(rel) {
   for (const [name, file, handler] of handlers) {
     const type = scriptType(`ui/components/common/${file}.ts.meta`);
     for (const comp of objs.slice()) {
-      if (!comp || comp.__type__ !== type || comp.__bakedCommon === true) continue;
+      if (!comp || comp.__type__ !== type) continue;
+      // VectorPlate 从 v1 整图拉伸迁到 v2 九宫格：只在已标记 v2 时跳过，复用旧节点改 SpriteFrame。
+      const isPlate = name === "VectorPlate";
+      if (isPlate ? comp.__bakedPlateV2 === true : comp.__bakedCommon === true) continue;
       const nodeId = comp.node?.__id__;
       if (!Number.isInteger(nodeId) || !objs[nodeId]) continue;
       const size = sizeOf(objs, nodeId);
       const refs = handler(comp, nodeId, size);
       if (refs.bakedNodes) comp.bakedNodes = refs.bakedNodes.map((id) => ({ __id__: id }));
       for (const [k, v] of Object.entries(refs)) if (k !== "bakedNodes" && Number.isInteger(v)) comp[k] = { __id__: v };
-      comp.__bakedCommon = true;
+      if (isPlate) comp.__bakedPlateV2 = true;
+      else comp.__bakedCommon = true;
       for (const key of STYLE_KEYS) delete comp[key];
       detachGraphics(ctx, nodeId);
       changed = true;
