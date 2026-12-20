@@ -13,9 +13,6 @@ export type AutoBattleTipMode = "attack" | "path";
  */
 @ccclass("AutoBattleTipView")
 export default class AutoBattleTipView extends Component {
-  /** 战斗态底板节点 */
-  @property({ type: Node })
-  public plateNode: Node | null = null;
   /** 战斗态光晕节点 */
   @property({ type: Node })
   public dotGlowNode: Node | null = null;
@@ -26,9 +23,6 @@ export default class AutoBattleTipView extends Component {
   @property({ type: Node })
   public labelNode: Node | null = null;
 
-  /** 寻路态底板节点 */
-  @property({ type: Node })
-  public platePathNode: Node | null = null;
   /** 寻路态光晕节点 */
   @property({ type: Node })
   public dotGlowPathNode: Node | null = null;
@@ -48,8 +42,8 @@ export default class AutoBattleTipView extends Component {
   /** 两态四件齐全才做事 */
   public isComplete(): boolean {
     return Boolean(
-      this.plateNode && this.dotGlowNode && this.dotNode && this.labelNode &&
-      this.platePathNode && this.dotGlowPathNode && this.dotPathNode && this.labelPathNode,
+      this.dotGlowNode && this.dotNode && this.labelNode &&
+      this.dotGlowPathNode && this.dotPathNode && this.labelPathNode,
     );
   }
 
@@ -62,11 +56,9 @@ export default class AutoBattleTipView extends Component {
   public setMode(mode: AutoBattleTipMode): void {
     if (!this.isComplete()) return;
     const attack = mode !== "path";
-    this.plateNode!.active = attack;
     this.dotGlowNode!.active = attack;
     this.dotNode!.active = attack;
     this.labelNode!.active = attack;
-    this.platePathNode!.active = !attack;
     this.dotGlowPathNode!.active = !attack;
     this.dotPathNode!.active = !attack;
     this.labelPathNode!.active = !attack;

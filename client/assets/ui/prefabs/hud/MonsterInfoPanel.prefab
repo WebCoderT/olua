@@ -19,9 +19,6 @@
     "_parent": null,
     "_children": [
       {
-        "__id__": 2
-      },
-      {
         "__id__": 15
       },
       {
@@ -79,25 +76,13 @@
     "_id": ""
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 1
-    },
-    "_prefab": {
-      "__id__": 3
-    },
-    "__editorExtras__": {}
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_2"
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 2
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 4
@@ -1771,9 +1756,6 @@
     },
     "_children": [
       {
-        "__id__": 132
-      },
-      {
         "__id__": 117
       }
     ],
@@ -1976,9 +1958,6 @@
     "__prefab": {
       "__id__": 130
     },
-    "plateNode": {
-      "__id__": 2
-    },
     "nameLabelNode": {
       "__id__": 15
     },
@@ -2036,26 +2015,12 @@
       },
       {
         "__id__": 15
-      },
-      {
-        "__id__": 2
-      },
-      {
-        "__id__": 132
       }
     ]
   },
   {
-    "__type__": "cc.Node",
-    "_name": "MonsterAvatarFramePlate",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 116
-    },
-    "__editorExtras__": {},
-    "_prefab": {
-      "__id__": 134
-    }
+    "__type__": "__deleted_glasspanel_node__",
+    "_id": "deleted_gp_132"
   },
   {
     "__type__": "cc.PrefabInstance",
@@ -2086,13 +2051,8 @@
   },
   {
     "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 132
-    },
-    "asset": {
-      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
-      "__expectedType__": "cc.Prefab"
-    },
+    "root": null,
+    "asset": null,
     "fileId": "BrqZdwA+Nk6/vHrb5n7NF7",
     "instance": {
       "__id__": 133

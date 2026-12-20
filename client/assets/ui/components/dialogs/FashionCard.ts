@@ -38,17 +38,11 @@ export interface FashionCardHandlers {
  * `GameUiHelper.createImage` 建图标，还按行列现算坐标 —— prefab 里只有空容器，编辑器看到的和
  * 运行时是两套外观（#2222）。
  *
- * 现在三态底板 / 图标槽 / 名称 / 状态字全烘进 prefab：
+ * 现在图标槽 / 名称 / 状态字全烘进 prefab：
  * `apply()` 只写动态文本、切 `active`、绑一次点击，不碰几何 / 字号 / 静态配色。
  */
 @ccclass("FashionCard")
 export default class FashionCard extends Component {
-  @property({ type: Node })
-  public bgNode: Node | null = null;
-  @property({ type: Node })
-  public bgEquippedNode: Node | null = null;
-  @property({ type: Node })
-  public bgLockedNode: Node | null = null;
   @property({ type: Node })
   public iconNode: Node | null = null;
   @property({ type: Node })
@@ -93,9 +87,6 @@ export default class FashionCard extends Component {
   /** `@property` 是否齐全（缺一件就由调用方 fail-fast，不留手拼兜底） */
   public isComplete(): boolean {
     return !!(
-      this.bgNode &&
-      this.bgEquippedNode &&
-      this.bgLockedNode &&
       this.iconSprite &&
       this.iconLockedSprite &&
       this.nameLabel &&
@@ -110,11 +101,6 @@ export default class FashionCard extends Component {
   public apply(data: FashionCardData, handlers: FashionCardHandlers): void {
     this.ensureBound();
     this.tapHandler = handlers.onTap;
-
-    // 三态底板：prefab 各烘一份，运行时只切 active
-    this.bgNode.active = !data.equipped && !data.locked;
-    this.bgEquippedNode.active = data.equipped;
-    this.bgLockedNode.active = data.locked;
 
     // 图标：路径只在真的变了时才重新加载（同一次刷新切状态不再走资源加载）
     if (this.iconSprite && this.iconPath !== data.icon) {

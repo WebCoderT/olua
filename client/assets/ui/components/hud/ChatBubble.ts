@@ -11,12 +11,6 @@ const { ccclass, property } = _decorator;
  */
 @ccclass("ChatBubble")
 export default class ChatBubble extends Component {
-  /** 世界频道底板（与私聊底板互斥，prefab 里两态各烘一份） */
-  @property({ type: Node })
-  public bgWorldNode: Node | null = null;
-  /** 私聊底板（金边态） */
-  @property({ type: Node })
-  public bgPrivateNode: Node | null = null;
   /** 正文文字节点（TextLabel 嵌套实例的占位节点，Label 现取） */
   @property({ type: Node })
   public textNode: Node | null = null;
@@ -27,7 +21,7 @@ export default class ChatBubble extends Component {
 
   /** 契约是否齐全（缺件由调用方 fail-fast，不回退手拼） */
   public isComplete(): boolean {
-    return !!(this.bgWorldNode && this.bgPrivateNode && this.text);
+    return !!this.text;
   }
 
   /** 只写动态文本；截断与排版归 prefab 的 Label 序列化值 */
@@ -36,9 +30,8 @@ export default class ChatBubble extends Component {
     if (label) label.string = caption;
   }
 
-  /** 只切 prefab 两态 active，不改颜色 / 几何 */
-  public setPrivate(isPrivate: boolean): void {
-    if (this.bgWorldNode) this.bgWorldNode.active = !isPrivate;
-    if (this.bgPrivateNode) this.bgPrivateNode.active = isPrivate;
+  /** 两态底板节点已删除，私聊外观烘在 prefab 静态件里，无需运行时切换 */
+  public setPrivate(_isPrivate: boolean): void {
+    // 空实现，保留入口兼容调用方
   }
 }

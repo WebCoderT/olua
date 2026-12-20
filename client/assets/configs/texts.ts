@@ -512,8 +512,6 @@ export const uiTexts = {
   role_create_gender_label: "性别",
   role_create_occupation_label: "职业",
   role_create_name_label: "角色名称",
-  /** 管理模式提示条 */
-  label_role_delete_hint: "点击角色上方的删除按钮移除角色",
   /** 选角界面角色名牌（脚下；{name} = 角色名，{level} = 等级） */
   label_role_name_plate: "{name} {level}级",
   /** 创建角色弹窗右上角关闭按钮（通用红底图 + 这行字，见 configs/hudLayout.roleSelectorLayout.createDialog.closeButton） */

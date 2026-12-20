@@ -1,21 +1,21 @@
 /**
- * 背包物品右键菜单的**唯一内容来源**（#2058 建，#2061 改为只渲染可用项）
+ * 背包物品右键菜单的**唯一内容来源**（#2058 建，#2061 只渲染可用项，#2331 收敛为两项）
  *
  * 一张表看全「每种物品右键菜单里有什么」——菜单 prefab 烘 10 行的骨架，
- * 本表决定**哪几行出现**（可用才渲染，不适用与未上线一律不出现），
- * 控制器只把结果交给 Body 写文案。
+ * 本表决定**哪几行出现**（可用才渲染），控制器只把结果交给 Body 写文案。
  *
- * 口径（用户拍板 2026-12-09，三次）：
- * · 有真接口才亮：使用（StorageManager.useGood）、批量使用（useBagCellAll → 服务端
- *   bagUseBatch，一次请求用完整格）、穿戴（equipFromBag）、卖出（sellGoods）、
- *   丢弃（discardBagGood，二次确认）；
- * · 卖出**只看价签**（sellPirce > 0）：服务端唯一判据也是价签，0 价物品干脆不出现；
- * · **只显示能用项**：不适用（消耗品无穿戴）与未上线（拆分/锁定/寄售/交易）**不渲染**，
- *   不再以置灰行占位 —— 用户否掉了「9 项全显示、不适用的灰着」的第一版；
- * · 装备 ↔ 其他物品：使用/穿戴互斥；卸下在背包格恒 false（穿戴中卸下走角色信息页）。
+ * 口径（用户拍板 2026-12-20，覆盖 2026-12-09 的旧口径）：
+ * · **装备没有右键菜单**：左右键都直接穿戴（useGood 内部对装备走 equipFromBag），
+ *   在 BagDialog 点击分发处拦截，不进本表；
+ * · **其他物品右键菜单只有两项**：使用（useGood）、批量使用（useBagCellAll → 服务端
+ *   bagUseBatch，一次请求用完整格，仅数量 > 1 时出现）；
+ * · 卖出 / 丢弃 / 穿戴 / 卸下 / 拆分 / 锁定 / 寄售 / 交易 **一律不进右键菜单**；
+ * · 不可使用的物品（材料等）两项都不适用 → 菜单项为空，BagDialog 不弹菜单。
  *
- * 严禁在控制器/弹窗里另写一份「什么物品能干什么」：新物品大类必须在这里补一行，
- * 否则 `test-context-menu.cjs` 的「全覆盖」断言会红。
+ * 候选全集 CONTEXT_MENU_ACTIONS 保留（prefab 骨架 10 行与字段口径依赖它），
+ * 但 buildContextMenu 只返回 use / useAll 两项。
+ *
+ * 严禁在控制器/弹窗里另写一份「什么物品能干什么」：新物品大类必须在这里补一行。
  */
 import { GOOD_TYPE } from "../types/good";
 import type { Goods } from "../types/good";
@@ -70,40 +70,6 @@ export interface ContextMenuItem {
 }
 
 /**
- * 菜单摆位几何（#2061）：只用于「相对格子摆放 + 夹屏 + 按行数算高度」。
- * 样式不在这里（全在 prefab）；放配置表是为了让可调数值单一来源（audit-config-leak）。
- *
- * 高度必须与 `gen-context-menu-static-layout.cjs` 烘的 Layout / 运行时夹屏一致 ——
- * 两边都读这里同一组常量，改行高 / 内边距只改这里。
- */
-export const CONTEXT_MENU_GEOMETRY = {
-  /** 菜单宽（设计稿 .ctx-menu 176） */
-  width: 176,
-  /** 行宽 = 菜单宽 - 两侧内缩（与 MenuRow.prefab 的 160 一致） */
-  rowInset: 8,
-  /** 与锚点格的间距 */
-  gap: 8,
-  /** 与屏幕边缘的最小距离 */
-  margin: 12,
-  /** 行高（= MenuRow.prefab 的高度） */
-  rowHeight: 32,
-  /** 上下内边距 */
-  padY: 8,
-  /** 标题行高 */
-  headHeight: 32,
-  /** 底部提示高 */
-  helpHeight: 28,
-  /** 最后一行与提示之间的间距 */
-  helpGap: 8,
-};
-
-/** 按可见行数算菜单高度（prefab 生成器与运行时摆位共用同一公式） */
-export function contextMenuHeight(rowCount: number): number {
-  const g = CONTEXT_MENU_GEOMETRY;
-  return g.padY * 2 + g.headHeight + rowCount * g.rowHeight + (rowCount > 0 ? g.helpGap : 0) + g.helpHeight;
-}
-
-/**
  * 「批量使用」的请求分块（#2064）
  *
  * `chunk` 必须与服务端 `BAG_USE_BATCH_MAX_APPLY`（64）一致：服务端一次请求最多真正
@@ -132,122 +98,26 @@ export const CONTEXT_MENU_LABELS: Record<ContextMenuAction, { icon: string; labe
 /**
  * 各大类的可用表（**一眼看全**）：true = 允许，false = 不出现。
  *
- * 未列出的大类走 `OTHER` 行；新增 GOOD_TYPE 必须在此补行（守点全覆盖断言）。
- * 装备的「使用」与消耗品的「穿戴」互斥；「卸下」在背包格恒 false。
+ * 2026-12-20 口径：右键菜单只有 use / useAll 两项，其余 action 恒 false。
+ * 装备整行 false（右键不弹菜单，在 BagDialog 直接穿戴）；材料不可使用，两项都 false。
  *
- * 两处「true 还要再过一道」的项（见 `buildContextMenu`）：
- * · `sell`：类型位只表达「这类物品允许卖」，真正出现还要**价签 > 0**；
- * · `useAll`：只表达「这类物品能批量用」，真正出现还要**这一格数量 > 1**。
+ * `useAll` 还要再过一道：只表达「这类物品能批量用」，真正出现还要**这一格数量 > 1**。
+ *
+ * 未列出的大类走 `OTHER` 行；新增 GOOD_TYPE 必须在此补行。
  */
 export const CONTEXT_MENU_AVAILABILITY: Record<GOOD_TYPE, Record<ContextMenuAction, boolean>> = {
-  [GOOD_TYPE.EQUIPMENT]: {
-    use: false,
-    useAll: false,
-    equip: true,
-    unequip: false,
-    sell: true,
-    discard: true,
-    split: false,
-    lock: false,
-    consign: false,
-    trade: false,
-  },
-  [GOOD_TYPE.DRUG]: {
-    use: true,
-    useAll: true,
-    equip: false,
-    unequip: false,
-    sell: true,
-    discard: true,
-    split: false,
-    lock: false,
-    consign: false,
-    trade: false,
-  },
-  [GOOD_TYPE.MATERIAL]: {
-    use: false,
-    useAll: false,
-    equip: false,
-    unequip: false,
-    sell: true,
-    discard: true,
-    split: false,
-    lock: false,
-    consign: false,
-    trade: false,
-  },
-  [GOOD_TYPE.MONEY]: {
-    use: true,
-    useAll: true,
-    equip: false,
-    unequip: false,
-    sell: true,
-    discard: true,
-    split: false,
-    lock: false,
-    consign: false,
-    trade: false,
-  },
-  [GOOD_TYPE.SCROLL]: {
-    use: true,
-    useAll: true,
-    equip: false,
-    unequip: false,
-    sell: true,
-    discard: true,
-    split: false,
-    lock: false,
-    consign: false,
-    trade: false,
-  },
-  [GOOD_TYPE.SKILL_BOOK]: {
-    use: true,
-    useAll: false,
-    equip: false,
-    unequip: false,
-    sell: true,
-    discard: true,
-    split: false,
-    lock: false,
-    consign: false,
-    trade: false,
-  },
-  [GOOD_TYPE.RETURN_STONE]: {
-    use: true,
-    useAll: true,
-    equip: false,
-    unequip: false,
-    sell: true,
-    discard: true,
-    split: false,
-    lock: false,
-    consign: false,
-    trade: false,
-  },
-  [GOOD_TYPE.RED_PACKET]: {
-    use: true,
-    useAll: true,
-    equip: false,
-    unequip: false,
-    sell: true,
-    discard: true,
-    split: false,
-    lock: false,
-    consign: false,
-    trade: false,
-  },
-  [GOOD_TYPE.OTHER]: {
-    use: true,
-    useAll: true,
-    equip: false,
-    unequip: false,
-    sell: true,
-    discard: true,
-    split: false,
-    lock: false,
-    consign: false,
-    trade: false,
-  },
+  // 装备无右键菜单：右键直接穿戴（BagDialog 拦截），整行 false
+  [GOOD_TYPE.EQUIPMENT]: { use: false, useAll: false, equip: false, unequip: false, sell: false, discard: false, split: false, lock: false, consign: false, trade: false },
+  [GOOD_TYPE.DRUG]: { use: true, useAll: true, equip: false, unequip: false, sell: false, discard: false, split: false, lock: false, consign: false, trade: false },
+  // 材料不可使用：两项都 false → 不弹菜单
+  [GOOD_TYPE.MATERIAL]: { use: false, useAll: false, equip: false, unequip: false, sell: false, discard: false, split: false, lock: false, consign: false, trade: false },
+  [GOOD_TYPE.MONEY]: { use: true, useAll: true, equip: false, unequip: false, sell: false, discard: false, split: false, lock: false, consign: false, trade: false },
+  [GOOD_TYPE.SCROLL]: { use: true, useAll: true, equip: false, unequip: false, sell: false, discard: false, split: false, lock: false, consign: false, trade: false },
+  // 技能书只能单本学（useAll 服务端无批量语义）
+  [GOOD_TYPE.SKILL_BOOK]: { use: true, useAll: false, equip: false, unequip: false, sell: false, discard: false, split: false, lock: false, consign: false, trade: false },
+  [GOOD_TYPE.RETURN_STONE]: { use: true, useAll: true, equip: false, unequip: false, sell: false, discard: false, split: false, lock: false, consign: false, trade: false },
+  [GOOD_TYPE.RED_PACKET]: { use: true, useAll: true, equip: false, unequip: false, sell: false, discard: false, split: false, lock: false, consign: false, trade: false },
+  [GOOD_TYPE.OTHER]: { use: true, useAll: true, equip: false, unequip: false, sell: false, discard: false, split: false, lock: false, consign: false, trade: false },
 };
 
 /**
@@ -265,15 +135,13 @@ export const CONTEXT_MENU_RESUME_WHEN: Partial<Record<ContextMenuAction, string>
 /**
  * 按物品现算菜单内容（客户端唯一入口）
  *
- * **只返回可用项**：不适用 / 未上线一律不出现（用户口径 2026-12-09）。
- * 两类项还有额外条件（用户口径 2026-12-09 第三轮）：
- * · `sell` 不看类型只看**价签**（`sellPirce > 0`）—— 服务端 `sellGoods` 的唯一判据也是
- *   `sellPriceOf > 0`，0 价物品点「卖出」只会被拒「不可出售」，干脆不出现；
- * · `useAll` 只在**这一格数量 > 1** 时出现（数量 1 与「使用」完全重复）。
- * 返回顺序保持 `CONTEXT_MENU_ACTIONS` 的顺序；Body 按此顺序填 prefab 的 10 行骨架，
- * 其余行 `active = false`。
+ * **只返回可用的「使用 / 批量使用」两项**（用户口径 2026-12-20）：
+ * · `use` 由类型可用性决定（装备整行 false，材料 false）；
+ * · `useAll` 还要**这一格数量 > 1**（数量 1 与「使用」重复）。
+ * 装备 / 材料等两项都不适用时返回空数组，调用方据此不弹菜单。
+ * Body 按 CONTEXT_MENU_ACTIONS 顺序填 prefab 的 10 行骨架，其余行 `active = false`。
  *
- * @param good 物品配置（取大类与价签）；配置表里认不出的物品走 OTHER 行
+ * @param good 物品配置（取大类）；配置表里认不出的物品走 OTHER 行
  * @param count 这一格的当前数量（决定是否出现「批量使用」；缺省 1）
  */
 export function buildContextMenu(good: Goods, count = 1): ContextMenuItem[] {
@@ -281,7 +149,6 @@ export function buildContextMenu(good: Goods, count = 1): ContextMenuItem[] {
   const availability = CONTEXT_MENU_AVAILABILITY[kind];
   return CONTEXT_MENU_ACTIONS.filter((action) => {
     if (!availability[action]) return false;
-    if (action === "sell") return Number(good.sellPirce) > 0;
     if (action === "useAll") return count > 1;
     return true;
   }).map((action) => {

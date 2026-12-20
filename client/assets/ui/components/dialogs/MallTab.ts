@@ -14,10 +14,6 @@ const { ccclass, property } = _decorator;
 @ccclass("MallTab")
 export default class MallTab extends Component {
   @property({ type: Node })
-  public bgNode: Node | null = null;
-  @property({ type: Node })
-  public bgActiveNode: Node | null = null;
-  @property({ type: Node })
   public labelNode: Node | null = null;
   @property({ type: Node })
   public labelActiveNode: Node | null = null;
@@ -33,7 +29,7 @@ export default class MallTab extends Component {
   private bound = false;
 
   public isComplete(): boolean {
-    return !!(this.bgNode && this.bgActiveNode && this.label && this.labelActive);
+    return !!(this.label && this.labelActive);
   }
 
   /** 分类名是动态数据（服务端快照），两态外观只读 prefab */
@@ -42,8 +38,6 @@ export default class MallTab extends Component {
     this.onTapHandler = onTap;
     if (this.label) this.label.string = text;
     if (this.labelActive) this.labelActive.string = text;
-    if (this.bgNode) this.bgNode.active = !active;
-    if (this.bgActiveNode) this.bgActiveNode.active = active;
     if (this.labelNode) this.labelNode.active = !active;
     if (this.labelActiveNode) this.labelActiveNode.active = active;
   }

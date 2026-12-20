@@ -51,10 +51,6 @@ export interface MallCardHandlers {
 @ccclass("MallCard")
 export default class MallCard extends Component {
   @property({ type: Node })
-  public bgNode: Node | null = null;
-  @property({ type: Node })
-  public bgLockedNode: Node | null = null;
-  @property({ type: Node })
   public iconNode: Node | null = null;
   @property({ type: Node })
   public nameNode: Node | null = null;
@@ -94,8 +90,6 @@ export default class MallCard extends Component {
   /** `@property` 是否齐全（缺一件就由调用方 fail-fast，不留手拼兜底） */
   public isComplete(): boolean {
     return !!(
-      this.bgNode &&
-      this.bgLockedNode &&
       this.iconSprite &&
       this.nameLabel &&
       this.kindLabel &&
@@ -110,10 +104,6 @@ export default class MallCard extends Component {
     this.ensureBound();
     this.buyHandler = handlers.onBuy;
     this.hoverHandler = handlers.onHover ?? null;
-
-    // 两态底板：prefab 各烘一份，运行时只切 active
-    if (this.bgNode) this.bgNode.active = !data.locked;
-    if (this.bgLockedNode) this.bgLockedNode.active = data.locked;
 
     // 图标只在路径真的变了时才重新加载；同一次翻页切回来不再走资源加载
     if (this.iconSprite && this.iconPath !== data.icon) {
