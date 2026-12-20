@@ -683,6 +683,9 @@ export class Game extends Component {
   private static readonly ROLE_SYNC_CONFLICT_WINDOW_MS = 10_000;
 
   async start() {
+    // 图层必须先初始化：ChatBubbles.setPrefab 等注入会立即实例化并 addToGameLayer（#2313），
+    // 放在后段会导致 GameLayer 仍为 null，主场景预览直接抛 addChild 空指针。
+    LayerManager.initLayer(this.node, this.camera);
     // 通用 NPC 对话框 prefab 静态注入（#1348）：编辑器里把 ui/prefabs/NpcDialog 拖到本组件字段
     NpcDialog.setPrefab(this.npcDialogPrefab);
     // 地图实体 prefab 静态注入（#2166）：NPC / 传送点 instantiate + 填快照数据，不再代码拼控件
@@ -993,8 +996,6 @@ export class Game extends Component {
     void QuestApi.mine()
       .then((snapshot) => QuestStore.applyStates(snapshot.quests))
       .catch(() => undefined);
-    // 初始化图层（含掉落物层/怪物层）
-    LayerManager.initLayer(this.node, this.camera);
     // 网络诊断层（#767 / #2284）：默认关 —— 关着时 mount 空操作；开着才从 prefab 实例化左上角的诊断文本
     NetDiagnostics.mount(LayerManager.UILayer);
     // 预加载：地图信息 → 地图内 NPC/怪物帧动画 → 当前角色穿戴的帧动画（见 core/PreloadManager）
