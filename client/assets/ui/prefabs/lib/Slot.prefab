@@ -43,11 +43,11 @@
         "__id__": 30
       },
       {
-        "__id__": 33
+        "__id__": 32
       }
     ],
     "_prefab": {
-      "__id__": 32
+      "__id__": 34
     },
     "_lpos": {
       "__type__": "cc.Vec3",
@@ -314,7 +314,7 @@
     "_spriteFrame": null,
     "_type": 0,
     "_fillType": 0,
-    "_sizeMode": 1,
+    "_sizeMode": 0,
     "_fillCenter": {
       "__type__": "cc.Vec2",
       "x": 0,
@@ -709,10 +709,8 @@
       "__id__": 29
     },
     "empty": false,
-    "_id": "",
     "bakedNodes": [],
-    "__bakedCommon": true,
-    "__bakedCommonV2": true
+    "_id": ""
   },
   {
     "__type__": "cc.CompPrefabInfo",
@@ -764,18 +762,6 @@
     "fileId": "704Scw8QZOqqQj+PMm2Fie"
   },
   {
-    "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 1
-    },
-    "asset": {
-      "__id__": 0
-    },
-    "fileId": "TI3mBPPmBqQ91uYJo44xTs",
-    "instance": null,
-    "targetOverrides": null
-  },
-  {
     "__type__": "a1b2cPUIiJKK4w9AAAAAAAC",
     "_name": "",
     "_objFlags": 0,
@@ -784,7 +770,9 @@
       "__id__": 1
     },
     "_enabled": true,
-    "_id": "",
+    "__prefab": {
+      "__id__": 33
+    },
     "iconNode": {
       "__id__": 2
     },
@@ -797,12 +785,22 @@
     "cooldownNode": {
       "__id__": 20
     },
-    "__prefab": {
-      "__id__": 34
-    }
+    "_id": ""
   },
   {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "gvGfd11XCDGorjtBF/Mu/m"
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 1
+    },
+    "asset": {
+      "__id__": 0
+    },
+    "fileId": "TI3mBPPmBqQ91uYJo44xTs",
+    "instance": null,
+    "targetOverrides": null
   }
 ]
