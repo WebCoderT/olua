@@ -592,7 +592,7 @@
     "_string": "角色名",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 12,
+    "_actualFontSize": 12.688888888888888,
     "_fontSize": 12,
     "_fontFamily": "Arial",
     "_lineHeight": 12,
@@ -887,7 +887,7 @@
     "_string": "军衔",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 10,
+    "_actualFontSize": 10.574074074074073,
     "_fontSize": 10,
     "_fontFamily": "Arial",
     "_lineHeight": 12,
@@ -9665,7 +9665,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 79.252,
+      "y": 81.153,
       "z": 0
     },
     "_lrot": {
@@ -9744,7 +9744,7 @@
     "_string": "100 / 100",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 8,
+    "_actualFontSize": 8.459259259259259,
     "_fontSize": 8,
     "_fontFamily": "Arial",
     "_lineHeight": 8,
@@ -9758,7 +9758,7 @@
     "_isUnderline": false,
     "_underlineHeight": 2,
     "_cacheMode": 0,
-    "_enableOutline": false,
+    "_enableOutline": true,
     "_outlineColor": {
       "__type__": "cc.Color",
       "r": 0,

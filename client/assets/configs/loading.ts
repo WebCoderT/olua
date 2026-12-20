@@ -26,4 +26,13 @@ export const loadingConfig = {
    * 数值只影响「怪物出现得快不快」，不影响任何数据与权威口径。
    */
   monsterSpawnPerFrame: 12,
+  /**
+   * 掉落物落场：每帧最多新建多少个地面节点
+   *
+   * 服务端 `world.drops` 全量快照不按视野裁（maxGroundPerMap 可达 1000），
+   * 怪物死亡时 `dropSpawn` 也会一次广播一批。每个掉落要 instantiate prefab +
+   * 异步加载图标 / 光柱图集，一帧全建就是「进有掉落的图 / 打死一片怪卡一下」。
+   * 分帧把尖峰摊开；数值只影响「掉落出现得快不快」，不影响任何数据与权威口径。
+   */
+  dropSpawnPerFrame: 20,
 };
