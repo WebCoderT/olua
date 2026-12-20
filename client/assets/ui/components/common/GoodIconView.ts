@@ -99,7 +99,6 @@ export default class GoodIconView extends Component {
     this.fillBadge(getStackBadge(good, count));
     return bindGoodHoverDetail(icon, good, {
       detailAnchor: this.node,
-      compareWornProvider: options?.compareWornProvider,
       meta: options?.meta,
     });
   }

@@ -1,6 +1,5 @@
 import { mountPrefab, clearIcon, bindIcon, placeNode, tintLabel, fitTransform } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Color, Component, isValid, Label, Layout, Node, Prefab, Size, UITransform } from "cc";
-import AnimationHelper from "../../helpers/AnimationHelper";
 import type { AppearanceEffect } from "../../utils/net/ApiModels";
 
 const { ccclass, property } = _decorator;
@@ -10,11 +9,11 @@ const { ccclass, property } = _decorator;
  *
  * 结构在 `ui/prefabs/dialogs/GoodDetailDialog.prefab`：矢量底板 + 图标 + 标题 +
  * 纵向 Layout 内容区。**所有必要标签（等级 / 回收价 / 掉落者 / 怪物 / 掉落于 /
- * 8 种属性名 / 对比标题 / 战斗力 / Ctrl 提示）都烘在 prefab 里**，编辑器里打开就能
- * 看到完整弹窗并直接改样式；运行时本组件只做三件事：填数值、填动态色、按数据显隐行。
+ * 8 种属性名）都烘在 prefab 里**，编辑器里打开就能看到完整弹窗并直接改样式；
+ * 运行时本组件只做三件事：填数值、填动态色、按数据显隐行。
  *
  * 属性行的固定顺序与槽位子集由下方 GOOD_DETAIL_ATTRIBUTE_ROWS 定义，prefab 里的节点
- * 名 `attr_<key>` / `compare_<key>` 与之逐字对应（改顺序要同步改生成器）。
+ * 名 `attr_<key>` 与之逐字对应（改顺序要同步改生成器）。
  * 这个弹窗没有外壳（自己画底板），由 `Game.goodDetailDialogPrefab` 静态注入。
  */
 export const goodDetailDialogPrefab = {
@@ -39,10 +38,6 @@ export const goodDetailDialogPrefab = {
     tagRow: "good_detail_tag_row",
     description: "good_detail_description",
     contentBody: "good_detail_content_body",
-    compareHint: "good_detail_compare_hint",
-    compareSection: "good_detail_compare_section",
-    compareTitle: "good_detail_compare_title",
-    combat: "compare_combat",
   },
 };
 
@@ -92,13 +87,6 @@ export interface GoodDetailData {
   description?: string;
   /** 属性列表（装备按槽位，key 决定显示哪几条静态行） */
   attributes?: GoodDetailAttributeValue[];
-  /** 按 Ctrl 提示（未按 Ctrl、身上有穿戴时为 true；文案在 prefab） */
-  compareHint?: boolean;
-  /** 对比段（按住 Ctrl）；段标题「对比 · 身上穿戴」与「战斗力」都在 prefab */
-  compare?: {
-    rows: GoodDetailAttributeValue[];
-    combat: { value: string; color: Color };
-  };
   /** 装备详情背景动画（非装备不传） */
   background?: { dir: string; effect: AppearanceEffect; frameRate: number };
 }
@@ -178,11 +166,6 @@ export default class GoodDetailBody extends Component {
   @property({ type: Node }) public tag2Node: Node | null = null;
   @property({ type: Node }) public descriptionNode: Node | null = null;
   @property({ type: Node }) public contentBodyNode: Node | null = null;
-  @property({ type: Node }) public compareHintNode: Node | null = null;
-  @property({ type: Node }) public compareSectionNode: Node | null = null;
-  @property({ type: Node }) public compareTitleNode: Node | null = null;
-  @property({ type: Node }) public combatNode: Node | null = null;
-  @property({ type: Node }) public combatValueNode: Node | null = null;
   @property({ type: Node }) public attr_physicalAttackNode: Node | null = null;
   @property({ type: Node }) public attr_magicAttackNode: Node | null = null;
   @property({ type: Node }) public attr_taoistAttackNode: Node | null = null;
@@ -191,14 +174,6 @@ export default class GoodDetailBody extends Component {
   @property({ type: Node }) public attr_magicDefenseNode: Node | null = null;
   @property({ type: Node }) public attr_taoistDefenseNode: Node | null = null;
   @property({ type: Node }) public attr_hpRecoverNode: Node | null = null;
-  @property({ type: Node }) public compare_physicalAttackNode: Node | null = null;
-  @property({ type: Node }) public compare_magicAttackNode: Node | null = null;
-  @property({ type: Node }) public compare_taoistAttackNode: Node | null = null;
-  @property({ type: Node }) public compare_maxHpNode: Node | null = null;
-  @property({ type: Node }) public compare_physicalDefenseNode: Node | null = null;
-  @property({ type: Node }) public compare_magicDefenseNode: Node | null = null;
-  @property({ type: Node }) public compare_taoistDefenseNode: Node | null = null;
-  @property({ type: Node }) public compare_hpRecoverNode: Node | null = null;
 
   protected onLoad() {
   }
@@ -231,12 +206,9 @@ export default class GoodDetailBody extends Component {
       this.originRoleNode, this.originRoleValueNode, this.originMonsterNode, this.originMonsterValueNode,
       this.originTimeNode, this.originTimeValueNode,
       this.tagRowNode, this.tag0Node, this.tag1Node, this.tag2Node, this.descriptionNode,
-      this.contentBodyNode, this.compareHintNode, this.compareSectionNode, this.compareTitleNode,
-      this.combatNode, this.combatValueNode,
+      this.contentBodyNode,
       this.attr_physicalAttackNode, this.attr_magicAttackNode, this.attr_taoistAttackNode, this.attr_maxHpNode,
       this.attr_physicalDefenseNode, this.attr_magicDefenseNode, this.attr_taoistDefenseNode, this.attr_hpRecoverNode,
-      this.compare_physicalAttackNode, this.compare_magicAttackNode, this.compare_taoistAttackNode, this.compare_maxHpNode,
-      this.compare_physicalDefenseNode, this.compare_magicDefenseNode, this.compare_taoistDefenseNode, this.compare_hpRecoverNode,
     ];
   }
 
@@ -248,7 +220,6 @@ export default class GoodDetailBody extends Component {
   public fill(data: GoodDetailData): void {
     const content = this.contentNode!;
     const contentBody = this.contentBodyNode!;
-    const compareSection = this.compareSectionNode!;
 
     // 图标槽只按数据路径回填；序号防串图由数据桥统一处理（复用同一窗口不会迟到回写）
     clearIcon(this.iconNode);
@@ -299,42 +270,14 @@ export default class GoodDetailBody extends Component {
 
     // 属性行：按 key 激活对应的静态行，值写进该行的 value 子节点
     contentBody.active = (data.attributes ?? []).length > 0;
-    this.fillAttributeRows(data.attributes, false);
+    this.fillAttributeRows(data.attributes);
 
-    // 对比段：提示行与段标题都是 prefab 静态文案，这里只控制显隐与差值色
-    this.compareHintNode!.active = !!data.compareHint;
-    compareSection.active = !!data.compare;
-    if (data.compare) {
-      this.compareTitleNode!.active = true;
-      this.fillAttributeRows(data.compare.rows, true);
-      this.combatNode!.active = true;
-      const valueNode = this.combatNode!.getChildByName("value");
-      if (valueNode) this.setLabel(valueNode, data.compare.combat.value, data.compare.combat.color);
-    }
+    // 装备背景：前后缀特殊背景的代码与素材保留，但详情不再使用；
+    // 背景统一由 prefab 根节点的九宫格 Sprite 承担，根节点尺寸跟随内容。
+    this.backgroundEffect = null;
 
-    // 装备背景：数据给了就异步装载图集动画（效果 / 比例由本组件按数据算）
-    this.backgroundEffect = data.background?.effect ?? null;
-    if (data.background && this.backgroundNode) {
-      const bgNode = this.backgroundNode;
-      const bgToken = {};
-      (bgNode as Node & { __goodDetailBgToken?: object }).__goodDetailBgToken = bgToken;
-      bgNode.active = true;
-      AnimationHelper.loadLoopFrames(data.background.dir).then((frames) => {
-        // 复用窗口换过物品：上一件的图集迟到就丢弃，不覆盖当前背景
-        if ((bgNode as Node & { __goodDetailBgToken?: object }).__goodDetailBgToken !== bgToken) return;
-        if (!isValid(bgNode, true) || !frames.length) return;
-        const ratio = frames[0].originalSize.width > 0 ? frames[0].originalSize.height / frames[0].originalSize.width : 0;
-        const panel = this.node.getComponent(UITransform)?.contentSize;
-        if (panel) this.applyBackground(panel, ratio);
-        AnimationHelper.playLoopDir(bgNode.name, bgNode, data.background!.dir, data.background!.frameRate);
-      });
-    } else if (this.backgroundNode) {
-      this.backgroundNode.active = false;
-    }
-
-    // 静态行的显隐不会触发父 Layout 重排（CONTAINER 高度还是旧值）：先排两个子容器，再排 content
+    // 静态行的显隐不会触发父 Layout 重排（CONTAINER 高度还是旧值）：先排内容子容器，再排 content
     contentBody.getComponent(Layout)?.updateLayout(true);
-    compareSection.getComponent(Layout)?.updateLayout(true);
     content.getComponent(Layout)?.updateLayout(true);
   }
 
@@ -345,10 +288,11 @@ export default class GoodDetailBody extends Component {
   }
 
   /** 属性行：按固定顺序显隐 prefab 里的 8 条静态行，名称节点一个都不碰 */
-  private fillAttributeRows(rows: GoodDetailAttributeValue[] | undefined, compare: boolean): void {
+  private fillAttributeRows(rows: GoodDetailAttributeValue[] | undefined): void {
     const byKey = new Map<string, GoodDetailAttributeValue>((rows ?? []).map((row) => [row.key, row]));
+    const nodes = this.attributeRows();
     for (const key of GOOD_DETAIL_ATTRIBUTE_ROWS) {
-      const node = compare ? this.compareRows()[key] : this.attributeRows()[key];
+      const node = nodes[key];
       const entry = byKey.get(key);
       node.active = !!entry;
       if (!entry) continue;
@@ -367,19 +311,6 @@ export default class GoodDetailBody extends Component {
       magicDefense: this.attr_magicDefenseNode!,
       taoistDefense: this.attr_taoistDefenseNode!,
       hpRecover: this.attr_hpRecoverNode!,
-    };
-  }
-
-  private compareRows(): Record<GoodDetailAttributeKey, Node> {
-    return {
-      physicalAttack: this.compare_physicalAttackNode!,
-      magicAttack: this.compare_magicAttackNode!,
-      taoistAttack: this.compare_taoistAttackNode!,
-      maxHp: this.compare_maxHpNode!,
-      physicalDefense: this.compare_physicalDefenseNode!,
-      magicDefense: this.compare_magicDefenseNode!,
-      taoistDefense: this.compare_taoistDefenseNode!,
-      hpRecover: this.compare_hpRecoverNode!,
     };
   }
 

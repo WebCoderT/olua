@@ -81,7 +81,6 @@ export default class StorageManager {
   static async useBagCellAll(row: number, col: number): Promise<boolean> { return BagService.useBagCellAll(row, col); }
   static async equipFromBag(row: number, col: number): Promise<boolean> { return BagService.equipFromBag(row, col); }
   static async unequipToBag(slot: Parameters<typeof BagService.unequipToBag>[0]): Promise<boolean> { return BagService.unequipToBag(slot); }
-  static getWornEquipment(slot: Parameters<typeof BagService.getWornEquipment>[0]) { return BagService.getWornEquipment(slot); }
   static findBetterEquipmentInBag(slot: Parameters<typeof BagService.findBetterEquipmentInBag>[0]) { return BagService.findBetterEquipmentInBag(slot); }
   static async equipBetterFromBag(slot: Parameters<typeof BagService.equipBetterFromBag>[0]): Promise<boolean> { return BagService.equipBetterFromBag(slot); }
   static getBagDiscardPreview(row: number, col: number) { return BagService.getBagDiscardPreview(row, col); }

@@ -3,7 +3,7 @@ import { Role } from "../../../entities/Role";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
 import { getItem } from "../../../configs/items";
 import { itemUseKindOfGoodType } from "../../../configs/itemUse";
-import { BagCell, BagCellPos, isEquipment } from "../../../types/good";
+import { BagCell, BagCellPos } from "../../../types/good";
 import CursorManager from "../../core/CursorManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
@@ -241,12 +241,10 @@ export default class BagGridView extends Node {
       return;
     }
     // 传格子数量 → 可叠加物右下角画数量角标（画不画、画多少由 configs/items.getStackBadge 决定）
-    // compareWornProvider → 悬停装备按住 Ctrl 时与身上同槽位穿戴对比（身上装备槽不传，不对比）
     // meta → 这一格的绑定与掉落溯源（#789，详情弹窗据此显示「已绑定」与掉落来源）
     this.hoverCleanups.set(
       cell,
       GoodIconView.fillSlot(cell, good, bagCell.count, {
-        compareWornProvider: () => (isEquipment(good) ? StorageManager.getWornEquipment(good.slot) : null),
         meta: { bound: bagCell.bound, from: bagCell.from },
       }),
     );
