@@ -10173,6 +10173,10 @@ export type MapConfig = {
    * 传送花费（#812；0 = 免费）。**只进快照供客户端预判**，扣款仍以服务端为准（#1001）
    */
   transferCostMoney: number;
+  /**
+   * 是否出现在传送 NPC 的地图传送弹窗里（运营在管理端「玩法配置」勾选；false = 弹窗不显示这张图）。只影响弹窗陈列，不影响世界传送点 / 直接换图
+   */
+  allowTeleport: boolean;
 };
 
 export type MapTypeGroup = {
@@ -12876,6 +12880,10 @@ export type MapSummary = {
    */
   level: number;
   /**
+   * 是否出现在传送 NPC 的地图传送弹窗里（false = 运营已隐藏）
+   */
+  allowTeleport: boolean;
+  /**
    * 客户端资源路径（如 map/0/0）
    */
   src: string;
@@ -13289,6 +13297,10 @@ export type MapDetail = {
    */
   level: number;
   /**
+   * 是否出现在传送 NPC 的地图传送弹窗里（false = 运营已隐藏）
+   */
+  allowTeleport: boolean;
+  /**
    * 客户端资源路径（如 map/0/0）
    */
   src: string;
@@ -13663,6 +13675,10 @@ export type MapCreated = {
    */
   level: number;
   /**
+   * 是否出现在传送 NPC 的地图传送弹窗里（false = 运营已隐藏）
+   */
+  allowTeleport: boolean;
+  /**
    * 客户端资源路径（如 map/0/0）
    */
   src: string;
@@ -13988,6 +14004,10 @@ export type SaveMapConfig = {
    * 进入所需等级（0 = 不限）
    */
   level: number;
+  /**
+   * 是否出现在传送 NPC 的地图传送弹窗里（不传 = 保持原值；新建默认 true）
+   */
+  allowTeleport?: boolean;
 };
 
 export type SaveSpawnArea = {

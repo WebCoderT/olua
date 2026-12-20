@@ -33,9 +33,11 @@ interface MapFilters {
   npc: "all" | "yes" | "no";
   revive: "all" | "yes" | "no";
   collision: "all" | "yes" | "no";
+  /** 是否出现在传送 NPC 的传送弹窗（读 MapSummary.allowTeleport） */
+  teleport: "all" | "yes" | "no";
 }
 
-const EMPTY_FILTERS: MapFilters = { keyword: "", type: "all", gate: "all", spawn: "all", npc: "all", revive: "all", collision: "all" };
+const EMPTY_FILTERS: MapFilters = { keyword: "", type: "all", gate: "all", spawn: "all", npc: "all", revive: "all", collision: "all", teleport: "all" };
 
 /** 有 / 无 两态下拉的公共选项（刷怪区 / NPC / 复活点 / 碰撞盒四列共用） */
 const HAS_OPTIONS: Array<{ value: MapFilters["spawn"]; label: string }> = [
@@ -182,6 +184,7 @@ export function MapsPage() {
     if (filters.npc !== "all" && (item.npcPointCount > 0) !== (filters.npc === "yes")) return false;
     if (filters.revive !== "all" && item.hasRevivePoint !== (filters.revive === "yes")) return false;
     if (filters.collision !== "all" && (item.collisionCount > 0) !== (filters.collision === "yes")) return false;
+    if (filters.teleport !== "all" && item.allowTeleport !== (filters.teleport === "yes")) return false;
     return true;
   });
 
@@ -191,8 +194,8 @@ export function MapsPage() {
   /** 一键回到「不筛选」 */
   const clearFilters = () => setFilters(EMPTY_FILTERS);
 
-  /** 有 / 无 三态下拉的统一 onChange（key 限定在四个 has 类字段上） */
-  const setHasFilter = (key: "spawn" | "npc" | "revive" | "collision", value: string) =>
+  /** 有 / 无 三态下拉的统一 onChange（key 限定在五个 has 类字段上） */
+  const setHasFilter = (key: "spawn" | "npc" | "revive" | "collision" | "teleport", value: string) =>
     setFilters({ ...filters, [key]: value as MapFilters["spawn"] });
 
   const visibleList = filteredList.slice(0, visibleCount);
@@ -294,6 +297,13 @@ export function MapsPage() {
               <option value="all">全部</option>
               <option value="none">无门槛</option>
               <option value="level">有等级门槛</option>
+            </Select>
+          </FormField>
+          <FormField width="w-28" label="传送展示">
+            <Select value={filters.teleport} onChange={(event) => setHasFilter("teleport", event.target.value)}>
+              <option value="all">全部</option>
+              <option value="yes">可传送</option>
+              <option value="no">不可传送</option>
             </Select>
           </FormField>
           <FormField width="w-28" label="刷怪区">
@@ -497,6 +507,8 @@ function MapCard({
             {item.spawnAreaCount > 0 ? <span className="text-[11px] text-gold/70">刷怪区</span> : null}
             {item.collisionCount > 0 ? <span className="text-[11px] text-ember-hi/70">碰撞盒</span> : null}
             {item.hasRevivePoint ? <span className="text-[11px] text-jade/70">复活点</span> : null}
+            {/* 传送弹窗可见（与上面同款小标签）；只标显示的，隐藏的不打标以免满屏灰字 */}
+            {item.allowTeleport ? <span className="text-[11px] text-ink-3/70">可传送</span> : null}
           </div>
           <div className="mt-1 text-[11px] text-ink-5">
             刷怪区 {item.spawnAreaCount} · NPC {item.npcPointCount} · 碰撞 {item.collisionCount}

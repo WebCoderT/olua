@@ -717,6 +717,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 0 或全表都没有 = 回退 DEFAULT_START_MAP_ID（"0"），与 #1449 之前的行为逐字一致 —— 所以
         -- 出厂快照不需要动，运营在管理端点了下拉才会出现第一行 1。
         is_initial  INTEGER NOT NULL DEFAULT 0,
+        -- 是否出现在「传送 NPC」的地图传送弹窗里（1 = 显示，0 = 不显示）。
+        -- 默认 1：存量图与新建图都照旧出现在弹窗，运营在管理端取消勾选才隐藏。
+        allow_teleport INTEGER NOT NULL DEFAULT 1,
         updated_by  TEXT    NOT NULL DEFAULT '',
         updated_at  INTEGER NOT NULL DEFAULT 0
       );
@@ -2282,6 +2285,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.dropColumnIfExists("maps", "soul_of_war");
       // 新角色落地地图（#1449）：存量库补列后全 0 = 「没指定」，运行期回退 DEFAULT_START_MAP_ID
       this.ensureColumn("maps", "is_initial", "INTEGER NOT NULL DEFAULT 0");
+      // 传送弹窗可见开关：存量库补列后全 1 = 照旧全部显示，运营取消勾选才隐藏某张图
+      this.ensureColumn("maps", "allow_teleport", "INTEGER NOT NULL DEFAULT 1");
     }
     // 曲线退场的收尾（#655）：老库的这两张表还留着就会让人以为「还能改」—— 每次启动顺手清掉
     // （`IF EXISTS`，新库就是两条空操作；数据早已由快照灌进 role_levels）

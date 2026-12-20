@@ -2892,6 +2892,8 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
       typeLabel: String(row.typeLabel ?? row.type ?? ""),
       // 进入门槛只剩等级一项（#1177）：战斗力 / 战魂阶已删
       level: Number(row.level) || 0,
+      // 传送弹窗可见开关：老服务端不带该字段时按 true（照旧显示），运营取消勾选才隐藏
+      allowTeleport: row.allowTeleport !== false,
       // 点位（#672）：坐标已经是世界坐标，客户端不再换算；缺段当「没有点位」而不是报错 ——
       // 老服务端配新客户端时少几个 NPC 比整个快照加载失败好
       npcs: (row.npcs ?? [])

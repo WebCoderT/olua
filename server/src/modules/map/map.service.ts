@@ -388,6 +388,8 @@ export class MapService {
         maxPlayersPerRoom: rules.maxPlayersPerRoom,
         maxChannels: rules.maxChannels,
         transferCostMoney: rules.transferCostMoney,
+        // 传送弹窗可见开关：老库补列后默认 1，运营取消勾选才隐藏
+        allowTeleport: row.allow_teleport !== 0,
       };
     });
   }
@@ -980,13 +982,15 @@ export class MapService {
       label: dto.label.trim(),
       type: dto.type,
       level: dto.level,
+      // 不传 = 保持原值（老管理端 / 只改名称的调用不会把开关悄悄复位）
+      allow_teleport: dto.allowTeleport === undefined ? before.allow_teleport : dto.allowTeleport ? 1 : 0,
       updated_by: actor.username,
       updated_at: Date.now(),
     };
     this.maps.update(row);
     this.logger.log(
       `地图 ${id} 配置已更新：${before.label} → ${row.label} / 类型 ${before.type}→${row.type} / ` +
-        `等级 ${before.level}→${row.level}`,
+        `等级 ${before.level}→${row.level} / 传送弹窗${row.allow_teleport === 1 ? "显示" : "隐藏"}`,
     );
     return this.summaryOf(
       row,
@@ -1027,6 +1031,8 @@ export class MapService {
       revive_cy: null,
       // 新地图不会是落地图（#1449）：要设落地图走 PATCH /admin/maps/initial
       is_initial: 0,
+      // 新图默认出现在传送弹窗，运营可在详情页取消勾选
+      allow_teleport: 1,
       updated_by: actor.username,
       updated_at: Date.now(),
     };
@@ -1994,6 +2000,7 @@ export class MapService {
     dto.type = row.type;
     dto.typeLabel = MAP_TYPE_LABELS[row.type as MapTypeValue] ?? row.type;
     dto.level = row.level;
+    dto.allowTeleport = row.allow_teleport !== 0;
     dto.src = this.srcOf(row);
     dto.cols = size.cols;
     dto.rows = size.rows;
