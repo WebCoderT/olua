@@ -7,11 +7,11 @@
     ".json"
   ],
   "subMetas": {
-    "cbfef": {
+    "8e375": {
       "importer": "sprite-frame",
-      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@cbfef",
+      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@8e375",
       "displayName": "",
-      "id": "cbfef",
+      "id": "8e375",
       "name": "95_0000",
       "userData": {
         "trimThreshold": 1,
@@ -53,11 +53,11 @@
       ],
       "subMetas": {}
     },
-    "ff906": {
+    "2ac22": {
       "importer": "sprite-frame",
-      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@ff906",
+      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@2ac22",
       "displayName": "",
-      "id": "ff906",
+      "id": "2ac22",
       "name": "95_0001",
       "userData": {
         "trimThreshold": 1,
@@ -99,11 +99,11 @@
       ],
       "subMetas": {}
     },
-    "9a9fb": {
+    "6ec5c": {
       "importer": "sprite-frame",
-      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@9a9fb",
+      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@6ec5c",
       "displayName": "",
-      "id": "9a9fb",
+      "id": "6ec5c",
       "name": "95_0002",
       "userData": {
         "trimThreshold": 1,
@@ -145,11 +145,11 @@
       ],
       "subMetas": {}
     },
-    "58ff4": {
+    "f3255": {
       "importer": "sprite-frame",
-      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@58ff4",
+      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@f3255",
       "displayName": "",
-      "id": "58ff4",
+      "id": "f3255",
       "name": "95_0003",
       "userData": {
         "trimThreshold": 1,
@@ -191,11 +191,11 @@
       ],
       "subMetas": {}
     },
-    "6bba9": {
+    "e8703": {
       "importer": "sprite-frame",
-      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@6bba9",
+      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@e8703",
       "displayName": "",
-      "id": "6bba9",
+      "id": "e8703",
       "name": "95_0004",
       "userData": {
         "trimThreshold": 1,
@@ -237,11 +237,11 @@
       ],
       "subMetas": {}
     },
-    "5433c": {
+    "2bea0": {
       "importer": "sprite-frame",
-      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@5433c",
+      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@2bea0",
       "displayName": "",
-      "id": "5433c",
+      "id": "2bea0",
       "name": "95_0005",
       "userData": {
         "trimThreshold": 1,
@@ -283,11 +283,11 @@
       ],
       "subMetas": {}
     },
-    "4bb44": {
+    "e9d15": {
       "importer": "sprite-frame",
-      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@4bb44",
+      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@e9d15",
       "displayName": "",
-      "id": "4bb44",
+      "id": "e9d15",
       "name": "95_0006",
       "userData": {
         "trimThreshold": 1,
@@ -329,11 +329,11 @@
       ],
       "subMetas": {}
     },
-    "09c4c": {
+    "3f14a": {
       "importer": "sprite-frame",
-      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@09c4c",
+      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@3f14a",
       "displayName": "",
-      "id": "09c4c",
+      "id": "3f14a",
       "name": "95_0007",
       "userData": {
         "trimThreshold": 1,
@@ -375,11 +375,11 @@
       ],
       "subMetas": {}
     },
-    "a7216": {
+    "d17f5": {
       "importer": "sprite-frame",
-      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@a7216",
+      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@d17f5",
       "displayName": "",
-      "id": "a7216",
+      "id": "d17f5",
       "name": "95_0008",
       "userData": {
         "trimThreshold": 1,
@@ -421,11 +421,11 @@
       ],
       "subMetas": {}
     },
-    "4af32": {
+    "84e6e": {
       "importer": "sprite-frame",
-      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@4af32",
+      "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03@84e6e",
       "displayName": "",
-      "id": "4af32",
+      "id": "84e6e",
       "name": "95_0009",
       "userData": {
         "trimThreshold": 1,
@@ -470,7 +470,7 @@
   },
   "userData": {
     "atlasTextureName": "95.png",
-    "format": 3,
+    "format": 2,
     "uuid": "852342c5-ba7a-4cfb-ac46-124c6dbfec03",
     "textureUuid": "d0ec45e6-cf7b-4db0-bbac-26db539af456@6c48a"
   }

@@ -7,11 +7,11 @@
     ".json"
   ],
   "subMetas": {
-    "419e2": {
+    "bb4d9": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@419e2",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@bb4d9",
       "displayName": "",
-      "id": "419e2",
+      "id": "bb4d9",
       "name": "67_0000",
       "userData": {
         "trimThreshold": 1,
@@ -53,11 +53,11 @@
       ],
       "subMetas": {}
     },
-    "deac9": {
+    "07850": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@deac9",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@07850",
       "displayName": "",
-      "id": "deac9",
+      "id": "07850",
       "name": "67_0001",
       "userData": {
         "trimThreshold": 1,
@@ -99,11 +99,11 @@
       ],
       "subMetas": {}
     },
-    "cfeb9": {
+    "02fdb": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@cfeb9",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@02fdb",
       "displayName": "",
-      "id": "cfeb9",
+      "id": "02fdb",
       "name": "67_0002",
       "userData": {
         "trimThreshold": 1,
@@ -145,11 +145,11 @@
       ],
       "subMetas": {}
     },
-    "648ce": {
+    "559f2": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@648ce",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@559f2",
       "displayName": "",
-      "id": "648ce",
+      "id": "559f2",
       "name": "67_0003",
       "userData": {
         "trimThreshold": 1,
@@ -191,11 +191,11 @@
       ],
       "subMetas": {}
     },
-    "5b206": {
+    "af9c6": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@5b206",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@af9c6",
       "displayName": "",
-      "id": "5b206",
+      "id": "af9c6",
       "name": "67_0004",
       "userData": {
         "trimThreshold": 1,
@@ -237,11 +237,11 @@
       ],
       "subMetas": {}
     },
-    "53203": {
+    "b39eb": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@53203",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@b39eb",
       "displayName": "",
-      "id": "53203",
+      "id": "b39eb",
       "name": "67_0005",
       "userData": {
         "trimThreshold": 1,
@@ -283,11 +283,11 @@
       ],
       "subMetas": {}
     },
-    "6424f": {
+    "3e0d6": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@6424f",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@3e0d6",
       "displayName": "",
-      "id": "6424f",
+      "id": "3e0d6",
       "name": "67_0006",
       "userData": {
         "trimThreshold": 1,
@@ -329,11 +329,11 @@
       ],
       "subMetas": {}
     },
-    "390eb": {
+    "4c896": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@390eb",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@4c896",
       "displayName": "",
-      "id": "390eb",
+      "id": "4c896",
       "name": "67_0007",
       "userData": {
         "trimThreshold": 1,
@@ -375,11 +375,11 @@
       ],
       "subMetas": {}
     },
-    "723c7": {
+    "bfc5f": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@723c7",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@bfc5f",
       "displayName": "",
-      "id": "723c7",
+      "id": "bfc5f",
       "name": "67_0008",
       "userData": {
         "trimThreshold": 1,
@@ -421,11 +421,11 @@
       ],
       "subMetas": {}
     },
-    "b8e95": {
+    "5f401": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@b8e95",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@5f401",
       "displayName": "",
-      "id": "b8e95",
+      "id": "5f401",
       "name": "67_0009",
       "userData": {
         "trimThreshold": 1,
@@ -467,11 +467,11 @@
       ],
       "subMetas": {}
     },
-    "aec05": {
+    "3b205": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@aec05",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@3b205",
       "displayName": "",
-      "id": "aec05",
+      "id": "3b205",
       "name": "67_0010",
       "userData": {
         "trimThreshold": 1,
@@ -513,11 +513,11 @@
       ],
       "subMetas": {}
     },
-    "24381": {
+    "ec2fe": {
       "importer": "sprite-frame",
-      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@24381",
+      "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925@ec2fe",
       "displayName": "",
-      "id": "24381",
+      "id": "ec2fe",
       "name": "67_0011",
       "userData": {
         "trimThreshold": 1,
@@ -562,7 +562,7 @@
   },
   "userData": {
     "atlasTextureName": "67.png",
-    "format": 3,
+    "format": 2,
     "uuid": "a41c3218-1f3a-4732-96c6-cdea8efc4925",
     "textureUuid": "de477a81-368c-4cb1-969a-ad4654d5ae37@6c48a"
   }

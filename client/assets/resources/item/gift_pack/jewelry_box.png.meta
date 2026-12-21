@@ -17,7 +17,7 @@
       "userData": {
         "wrapModeS": "clamp-to-edge",
         "wrapModeT": "clamp-to-edge",
-        "imageUuidOrDatabaseUri": "49d78d27-a2ac-4d2f-a3e6-1ff0cd2d4ada@6c48a",
+        "imageUuidOrDatabaseUri": "49d78d27-a2ac-4d2f-a3e6-1ff0cd2d4ada",
         "isUuid": true,
         "visible": false,
         "minfilter": "linear",
@@ -41,8 +41,8 @@
       "userData": {
         "trimThreshold": 1,
         "rotated": false,
-        "offsetX": 0.5,
-        "offsetY": 0.5,
+        "offsetX": 0,
+        "offsetY": 0,
         "trimX": 0,
         "trimY": 0,
         "width": 128,
@@ -93,13 +93,13 @@
           ],
           "nuv": [
             0,
-            1,
-            1,
+            0,
             1,
             0,
             0,
             1,
-            0
+            1,
+            1
           ],
           "minPos": [
             -64,
@@ -113,7 +113,7 @@
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "49d78d27-a2ac-4d2f-a3e6-1ff0cd2d4ada",
+        "imageUuidOrDatabaseUri": "49d78d27-a2ac-4d2f-a3e6-1ff0cd2d4ada@6c48a",
         "atlasUuid": "",
         "trimType": "auto"
       },
