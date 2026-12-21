@@ -10,7 +10,6 @@ import { todayResetDay } from "../../common/utils/daily-clock";
 import { BizException } from "../../common/errors/biz.exception";
 import { nobleDiscountActive } from "../../common/constants/nobles";
 import { bindOnDropOf, nobleTierOf, nobleTiersAtOrBelow } from "../../common/runtime-config-cache";
-import { isEquipmentVariantId, rollVariantOfBase, type EquipmentDropWeights } from "../../common/utils/roll-equipment-variant";
 import { roleAttributeSourceOf, summarizeRoleAttributes, summarizeOnlineAttributes, applyAttributeSummary } from "../combat/role-attributes";
 import { isNeutralRatios } from "../../common/constants/status-level-ratio";
 import { MallPricingService } from "../game-config/mall-pricing.service";
@@ -2089,13 +2088,11 @@ export class RolesService {
       throw BizException.conflict(BizCode.MALL_BIND_GOLD_NOT_ENOUGH, "绑定元宝不足，无法抽奖");
     }
 
-    // ④ roll + 试放背包（十连同 id 合并；装备基础件此刻展开成具体变体）
-    const dropWeights = this.lotteryDropWeights();
+    // ④ roll + 试放背包（十连同 id 合并；装备直接出基础件，不抽前后缀变体）
     const rolled = new Map<string, number>();
     for (let i = 0; i < dto.count; i++) {
       const item = this.rollLotteryItem(items);
-      const goodId = this.resolveLotteryGoodId(item.good_id, dropWeights);
-      rolled.set(goodId, (rolled.get(goodId) ?? 0) + Math.max(1, item.count));
+      rolled.set(item.good_id, (rolled.get(item.good_id) ?? 0) + Math.max(1, item.count));
     }
     for (const [goodId, count] of rolled) {
       const itemType = itemTypeOf(goodId);
@@ -2152,23 +2149,6 @@ export class RolesService {
       if (cursor < 0) return item;
     }
     return items[items.length - 1];
-  }
-
-  /** 只有装备基础件抽档；具体变体与非装备原样（#1286 掉落同口径） */
-  private resolveLotteryGoodId(goodId: string, weights: EquipmentDropWeights): string {
-    if (itemTypeOf(goodId) !== "equipment" || isEquipmentVariantId(goodId)) return goodId;
-    const rolled = rollVariantOfBase(goodId, weights);
-    return itemTypeOf(rolled) ? rolled : goodId;
-  }
-
-  /** 前后缀掉落权重：现读装备规则（#1286）；规则行缺失按空权重回落光板，不让配置事故打断抽奖 */
-  private lotteryDropWeights(): EquipmentDropWeights {
-    try {
-      const meta = this.gameConfig.getEquipmentMeta();
-      return { prefix: meta.prefixDropWeights, suffix: meta.suffixDropWeights };
-    } catch {
-      return { prefix: [], suffix: [] };
-    }
   }
 
   //#endregion

@@ -97,17 +97,18 @@ export interface EquipmentNameParts {
 /**
  * 拆装备名称三段（前缀文案、名称、后缀文案 + 各自颜色）
  *
- * 越界前后缀回退到第一档（普通的 / 人级）：快照还没到时 `equipmentPrefixLabels` 是空数组，
- * 这时 `undefined` 会直接落到名称里 —— 回退比显示 `undefined` 好。
- * 颜色没有本地兜底：快照没给这一档的颜色时落「不染色」（白 = Label 默认色）。
+ * 装备已不再掉落变体（服务端 `equipment_variants` 清空、掉落与快照直接是基础件），
+ * 快照里的 `prefix` / `suffix` 恒为 0；而 `equipment_meta` 仍保留历史档位文案
+ * （`prefix_labels[0] = "普通的"`、`suffix_labels[0] = "人级"`）。若继续按下标取文案，
+ * 每件装备都会被拼成「普通的XX人级」并染成灰白色，所以展示层统一返回空前后缀与不染色，
+ * 只显示装备本名（前后缀节点保持不变，仅内容留空）。所有显示出口
+ * （背包 / 详情 / 地面掉落 / 商城 / 提示）都走这里。
  */
 export function getEquipmentNameParts(equipment: Equipment): EquipmentNameParts {
-  const prefix = equipmentPrefixRates.length > equipment.prefix ? equipment.prefix : EQUIPMENT_PREFIX.NORMAL;
-  const suffix = equipmentSuffixRates.length > equipment.suffix ? equipment.suffix : EQUIPMENT_SUFFIX.MORTAL;
   return {
-    prefix: { label: equipmentPrefixLabels[prefix] ?? "", color: equipmentPrefixColors[prefix] ?? noTintColor() },
+    prefix: { label: "", color: noTintColor() },
     label: equipment.label,
-    suffix: { label: equipmentSuffixLabels[suffix] ?? "", color: equipmentSuffixColors[suffix] ?? noTintColor() },
+    suffix: { label: "", color: noTintColor() },
   };
 }
 
@@ -295,7 +296,7 @@ export function equipmentCombatValue(equipment: Equipment): number {
  * ⚠️ 这七张是**部分视图**（只有 7 个部位），不是「全部装备」。
  * 想遍历全部装备一律用 `getAllEquipmentVariants()`（读 `equipmentBySlot`，全部位）——
  * 按这七张表收集会漏掉 wristband / necklace / scapular / shinguard / accessories /
- * other1 / other2（#777 起他们都有装备了）。这七张留着是因为单测与老代码按名取用
+ * jewelry_box / other2（#777 起他们都有装备了）。这七张留着是因为单测与老代码按名取用
  * （`test-hp-recover` 取 clothes、`test-equip-align` 取 clothes+weapons）。
  */
 
@@ -434,7 +435,7 @@ export function applyEquipmentData(data: EquipmentData[]): Equipment[] {
  * 唯一来源是 `equipmentBySlot`：`applyEquipmentData` 按服务端下发的 `slot` 动态分组，
  * 槽位表里有几个部位，这里就有几个部位。**不要按 `clothes` / `weapons` / … 七张具名表收集**
  * —— 那七张只是历史遗留的「部分视图」，只覆盖 7 个部位；#777 起 wristband / necklace /
- * scapular / shinguard / accessories / other1 / other2 也都有装备了，按具名表收集会
+ * scapular / shinguard / accessories / jewelry_box / other2 也都有装备了，按具名表收集会
  * **静默漏掉这些部位的变体**（症状：物品总表查不到、商城无货、回收件数对不上，
  * 而且没有任何报错）。
  *

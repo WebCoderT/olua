@@ -35,7 +35,7 @@ export enum EQUIPMENT_TYPE {
   SHOES = "shoes", // 鞋子
   WEAPON = "weapon", // 武器
   WRISTBAND = "wristband", // 护腕
-  OTHER1 = "other1", // 其他1
+  JEWELRY_BOX = "jewelry_box", // 首饰盒
   OTHER2 = "other2", // 其他2
 }
 

@@ -20,7 +20,7 @@ goodShowAttributes.set(EQUIPMENT_TYPE.ACCESSORIES, ["physicalAttack", "magicAtta
 
 // 其他全属性
 goodShowAttributes.set(EQUIPMENT_TYPE.CLOTH, ["physicalAttack", "magicAttack", "taoistAttack", "maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
-goodShowAttributes.set(EQUIPMENT_TYPE.OTHER1, ["physicalAttack", "magicAttack", "taoistAttack", "maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
+goodShowAttributes.set(EQUIPMENT_TYPE.JEWELRY_BOX, ["physicalAttack", "magicAttack", "taoistAttack", "maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
 goodShowAttributes.set(EQUIPMENT_TYPE.OTHER2, ["physicalAttack", "magicAttack", "taoistAttack", "maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
 
 // 物品显示属性对应文字

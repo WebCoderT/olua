@@ -17,7 +17,6 @@ import { GameConfigService } from "../game-config/game-config.service";
 import { PartyService } from "../party/party.service";
 import { WorldService } from "../world/world.service";
 import { roomKey } from "../../common/utils/room-key.util";
-import { isEquipmentVariantId, rollVariantOfBase, type EquipmentDropWeights } from "../../common/utils/roll-equipment-variant";
 import { MapMonitorService } from "./map-monitor.service";
 import { MapService, type MapRules } from "../map/map.service";
 import { MonsterAiService } from "./monster-ai.service";
@@ -1443,7 +1442,6 @@ export class CombatSettlementService {
       : null;
     if (!table) return [];
     const bindChance = this.dropBindChance();
-    const dropWeights = this.equipmentDropWeights();
     const result: Array<{ kind: "item" | "card"; goodId: string; count: number; bound: boolean }> = [];
     for (const drop of rollDropTable(table)) {
       // 掉落表是管理端可改的数据：卡 / 物品都必须存在，旧粒度配置不允许静默落地。
@@ -1457,13 +1455,7 @@ export class CombatSettlementService {
           this.logger.warn(`掉落表里配了不存在的物品 ${drop.goodId}（来源怪物 ${monsterKey}）：这一件不生成`);
           continue;
         }
-        // #1286：装备基础件按前后缀权重抽档；卡片没有变体，不能走这一路
-        const rolled = this.rollEquipmentVariant(drop.goodId, dropWeights);
-        if (!itemTypeOf(rolled)) {
-          this.logger.warn(`变体掉落抽到了不存在的装备 ${rolled}（来源怪物 ${monsterKey}）：回落基础件 ${drop.goodId}`);
-        } else {
-          drop.goodId = rolled;
-        }
+        // 装备直接掉落基础件本身：不抽前后缀变体、不带任何前后缀
       }
       result.push({
         ...drop,
@@ -1471,24 +1463,6 @@ export class CombatSettlementService {
       });
     }
     return result;
-  }
-
-  /** 前后缀掉落权重（#1286）：现读装备规则的只读公开口，管理端改完下一刀生效 */
-  private equipmentDropWeights(): EquipmentDropWeights {
-    try {
-      const meta = this.gameConfig.getEquipmentMeta();
-      return { prefix: meta.prefixDropWeights, suffix: meta.suffixDropWeights };
-    } catch {
-      // 规则行缺失是配置事故，不该连带把击杀结算整条打断；空权重 = 全掉光板（p0s0）
-      this.logger.warn("装备规则行缺失，变体掉落暂按 p0s0 结算");
-      return { prefix: [], suffix: [] };
-    }
-  }
-
-  /** 只有装备基础件抽档；非装备与运营手写的变体 id 原样返回 */
-  private rollEquipmentVariant(goodId: string, weights: EquipmentDropWeights): string {
-    if (itemTypeOf(goodId) !== "equipment" || isEquipmentVariantId(goodId)) return goodId;
-    return rollVariantOfBase(goodId, weights);
   }
 
   /**

@@ -6269,7 +6269,7 @@ export type CreateEquipment = {
    */
   id?: string;
   /**
-   * 部位（EQUIPMENT_TYPE 的枚举值，取值：other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）—— 决定角色弹窗里的槽位
+   * 部位（EQUIPMENT_TYPE 的枚举值，取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）—— 决定角色弹窗里的槽位
    */
   slot: string;
   /**
@@ -6604,7 +6604,7 @@ export type String = {
 
 export type CreateEquipmentSlot = {
   /**
-   * 槽位 key（EQUIPMENT_SLOT_KEYS 之一：other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）
+   * 槽位 key（EQUIPMENT_SLOT_KEYS 之一：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）
    */
   key: string;
   /**
@@ -15545,7 +15545,7 @@ export type EquipmentQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 按部位筛（取值：other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）
+   * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）
    */
   slot?: string;
   /**
@@ -15851,7 +15851,7 @@ export type MallCatalogQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 物品分类：部位 key（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部
+   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部
    */
   category?: string;
   /**
@@ -15886,7 +15886,7 @@ export type MallGoodQuery = {
    */
   categoryId?: string;
   /**
-   * 按部位筛（取值：other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）
+   * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）
    */
   slot?: string;
   /**

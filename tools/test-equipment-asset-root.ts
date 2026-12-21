@@ -48,7 +48,7 @@ ok("衣服与其它部位共用 clothes（项链 / 戒指 / 头盔 / 护腿 / �
     "shoes",
     "accessories",
     "scapular",
-    "other1",
+    "jewelry_box",
     "other2",
   ]) {
     assert.equal(equipmentAssetRoot(slot), "equipment/clothes", `slot=${slot}`);

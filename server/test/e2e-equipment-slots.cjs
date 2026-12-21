@@ -8,10 +8,10 @@
  * 二、部位枚举接口：`GET /admin/equipment-slot-keys` = `EQUIPMENT_SLOT_KEYS`（客户端枚举的镜像）
  * 三、空表能建行：POST 新建槽位（名称 / 底图可以留空）、重复建 400、枚举外的 key 400
  * 四、空表能配档位：PATCH `equipment-meta` 从 0 档直接建出第一行（upsert，不依赖任何补行）
- * 五、配好档位后建装备：变体行数 = 1（#2346 起只落 p0s0 基础档）
+ * 五、配好档位后建装备：不生成变体（连 p0s0 最基础变体也不落，直接以基础件进入快照）
  * 六、快照同源 + PATCH 改名立刻生效
  * 七、掉落权重为空 = 只出光板：`rollVariantOfBase` 空权重返回基础件 id，不产生幽灵变体
- * 八、5×3 档规则下配置生成与重建仍只落 p0s0，掉落权重只留最基础前后缀
+ * 八、5×3 档规则下配置生成与重建都不落变体，掉落权重只留最基础前后缀
  *
  * 为什么用 `:memory:`：这套盯的正是「空库」这一个形态 —— 启动路径不许往库里写任何出厂数据。
  *
@@ -256,9 +256,9 @@ async function api(method, path, options = {}) {
 
     //#endregion
 
-    //#region 五、配好档位后建装备（当前只落 p0s0 基础行）
+    //#region 五、配好档位后建装备（不生成任何变体行）
 
-    console.log("— 五、新建装备：变体行数 = 1 × 1 —");
+    console.log("— 五、新建装备：不生成变体行 —");
 
     const created = await api("POST", "admin/equipments", {
       token: adminToken,
@@ -272,7 +272,7 @@ async function api(method, path, options = {}) {
       "缺省 id 按「部位_序号」生成（cloth_1）",
       createdEquipment && createdEquipment.id,
     );
-    check(created.data && created.data.variants === 1, "变体行数 = 前缀 1 档 × 后缀 1 档 = 1", `${created.data && created.data.variants}`);
+    check(created.data && created.data.variants === 0, "不生成变体行（连 p0s0 最基础变体也不落）", `${created.data && created.data.variants}`);
 
     const summary = await api("GET", "admin/equipments/summary", { token: adminToken, zoneId: ADMIN_ZONE });
     const summarySlots = (summary.data && summary.data.slots) || [];
@@ -333,7 +333,7 @@ async function api(method, path, options = {}) {
 
     //#region 八、多档规则下配置生成只落 p0s0（#2346）
 
-    console.log("— 八、5×3 档规则下配置仍只生成基础件（普通的 + 人级） —");
+    console.log("— 八、5×3 档规则下配置与重建都不生成变体 —");
 
     const multiMeta = await api("PATCH", "admin/equipment-meta", {
       token: adminToken,
@@ -354,7 +354,7 @@ async function api(method, path, options = {}) {
       zoneId: ADMIN_ZONE,
       body: { slot: "cloth", label: "光板衣服" },
     });
-    check(baseOnly.code === 0 && baseOnly.data && baseOnly.data.variants === 1, "5×3 档下新建装备只生成 1 个基础行", `${baseOnly.data && baseOnly.data.variants}`);
+    check(baseOnly.code === 0 && baseOnly.data && baseOnly.data.variants === 0, "5×3 档下新建装备不生成变体行", `${baseOnly.data && baseOnly.data.variants}`);
     const baseId = baseOnly.data && baseOnly.data.equipment && baseOnly.data.equipment.id;
     check(
       db.get("SELECT COUNT(*) AS total FROM equipment_variants WHERE id LIKE '%_p%s%_'").total === 0,
@@ -366,8 +366,8 @@ async function api(method, path, options = {}) {
       zoneId: ADMIN_ZONE,
     });
     check(
-      rebuilt.code === 0 && rebuilt.data && rebuilt.data.combos === 1 && rebuilt.data.variants === 2,
-      "重建变体后仍是每件基础件 1 行（2 件共 2 行）",
+      rebuilt.code === 0 && rebuilt.data && rebuilt.data.combos === 0 && rebuilt.data.variants === 0,
+      "重建变体端点只清空变体行、不重新生成（0 行）",
       JSON.stringify(rebuilt.data),
     );
 

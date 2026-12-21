@@ -55,7 +55,7 @@ export function EquipSlots({
     const options = all.filter((option) => equipmentSlot(option.id) === picking);
     if (options.length > 0) return options;
     // 只有「部位表里根本没这个槽」（脏数据）才放开全量；
-    // 合法但客户端没配装备的部位（other1 / other2）就让它空着 —— 列别人的部位只会给一个必被拒的操作
+    // 合法但客户端没配装备的部位（jewelry_box（首饰盒） / other2 保留槽位）就让它空着 —— 列别人的部位只会给一个必被拒的操作
     return knownSlots.includes(picking) ? [] : all;
   }, [all, picking, anySlot, knownSlots]);
 
@@ -145,7 +145,7 @@ export function EquipSlots({
         emptyHint={
           anySlot
             ? "客户端配置里没有这一类数据。"
-            : "该部位在客户端配置里没有可穿的装备（other1 / other2 是保留槽位）；要看全部部位请勾上右上角那个开关。"
+            : "该部位在客户端配置里没有可穿的装备（jewelry_box（首饰盒） / other2 是保留槽位）；要看全部部位请勾上右上角那个开关。"
         }
         onSelect={(id) => {
           if (!picking) return;

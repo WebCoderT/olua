@@ -40,6 +40,16 @@ export type AttributeBundle = Record<string, unknown>;
  *
  * 装备 / 称号 / 战魂 / 军衔四张表用的是同一组列（只多不少），所以一个接口够用。
  */
+const ATTRIBUTE_COLUMNS = [
+  "max_hp", "hp_recover",
+  "physical_attack_min", "physical_attack_max",
+  "magic_attack_min", "magic_attack_max",
+  "taoist_attack_min", "taoist_attack_max",
+  "physical_defense_min", "physical_defense_max",
+  "magic_defense_min", "magic_defense_max",
+  "taoist_defense_min", "taoist_defense_max",
+] as const satisfies ReadonlyArray<keyof AttributeColumns>;
+
 export interface AttributeColumns {
   max_hp: number;
   hp_recover: number;
@@ -68,12 +78,13 @@ export interface EquipmentVariantSource extends AttributeColumns {
   sell_price: number;
 }
 
-/** 装备基础件的一行（`equipments` 表；只在变体行缺失时提供部位 / 等级兜底） */
-export interface EquipmentBaseSource {
+/** 装备基础件的一行（`equipments` 表；掉落直接产出基础件，属性 / 售价 / 部位全从这里读） */
+export interface EquipmentBaseSource extends Partial<AttributeColumns> {
   id: string;
   slot: string;
   level: number;
   label: string;
+  sell_price?: number;
   /**
    * 职业限制（#838）：`1` 战士 / `2` 魔法师 / `3` 道士 / `4` 全职业
    *
@@ -311,10 +322,24 @@ export interface RedPacketSource {
  * 半截状态成为可能。
  */
 let equipmentVariantRows: Map<string, { bundle: AttributeBundle; level: number; price: number }> | null = null;
-/** 装备基础件：id → { 部位, 等级, 名称 }（变体行缺失时兜底，也是「这件东西能穿哪儿」的来源） */
+/**
+ * 装备基础件：id → { 部位, 等级, 名称, 属性包, 回收价 }
+ *
+ * 掉落直接产出基础件，所以属性 / 售价 / 部位 / 穿戴限制全以这里为准；
+ * `equipmentVariantRows` 仅作旧数据兼容。
+ */
 let equipmentBases: Map<
   string,
-  { slot: string; level: number; label: string; bindOnDrop: boolean; occupation: string; sex: string }
+  {
+    slot: string;
+    level: number;
+    label: string;
+    bindOnDrop: boolean;
+    occupation: string;
+    sex: string;
+    bundle?: AttributeBundle;
+    price?: number;
+  }
 > | null = null;
 /**
  * 角色等级曲线（#786：4 条 × 6 段，1..100 万级全靠它算）
@@ -430,7 +455,7 @@ export function applyEquipmentVariants(rows: EquipmentVariantSource[]): void {
   equipmentVariantRows = map;
 }
 
-/** 装进装备基础件（`equipments` 表；部位校验与变体兜底用） */
+/** 装进装备基础件（`equipments` 表；属性 / 售价 / 部位的唯一来源，掉落直接产出基础件） */
 export function applyEquipmentBases(rows: EquipmentBaseSource[]): void {
   if (!rows.length) {
     equipmentBases = null;
@@ -438,9 +463,19 @@ export function applyEquipmentBases(rows: EquipmentBaseSource[]): void {
   }
   const map = new Map<
     string,
-    { slot: string; level: number; label: string; bindOnDrop: boolean; occupation: string; sex: string }
+    {
+      slot: string;
+      level: number;
+      label: string;
+      bindOnDrop: boolean;
+      occupation: string;
+      sex: string;
+      bundle?: AttributeBundle;
+      price?: number;
+    }
   >();
   for (const row of rows) {
+    const hasAttributes = ATTRIBUTE_COLUMNS.some((col) => row[col] !== undefined);
     map.set(row.id, {
       slot: String(row.slot ?? ""),
       level: numberOr(row.level),
@@ -449,6 +484,9 @@ export function applyEquipmentBases(rows: EquipmentBaseSource[]): void {
       // 空串 = 没配（手改库 / 迁移漏跑），穿戴校验按「不限制」处理，见 `equipRefusalOf`
       occupation: String(row.occupation ?? "").trim(),
       sex: String(row.sex ?? "").trim(),
+      // 旧调用方只给结构列（部位 / 职业）时不出空属性包，留给 equipment_variants 兼容
+      bundle: hasAttributes ? attributeBundleOf(row as AttributeColumns) : undefined,
+      price: row.sell_price === undefined ? undefined : numberOr(row.sell_price),
     });
   }
   equipmentBases = map;
@@ -857,9 +895,9 @@ export function roleLevelCurveMaxLevel(): number | null {
 }
 
 
-/** 某件装备（含变体）的当前属性；不是装备 / 没配返回 null */
+/** 某件装备的当前属性；不是装备 / 没配返回 null（基础件优先，旧变体行仅作兼容） */
 export function equipmentAttributesOf(id: string): AttributeBundle | null {
-  return equipmentVariantRows?.get(id)?.bundle ?? null;
+  return equipmentBases?.get(baseKeyOf(id) ?? id)?.bundle ?? equipmentVariantRows?.get(id)?.bundle ?? null;
 }
 
 /**
@@ -1101,7 +1139,7 @@ export function bindOnDropOf(id: string): boolean {
  * 3. 都没有 = 不可卖（任务物 / 关键道具就靠这条拦住，`SELL_NOT_SELLABLE`）。
  */
 export function sellPriceOf(id: string): number | null {
-  const equipment = equipmentVariantRows?.get(id)?.price;
+  const equipment = equipmentBases?.get(baseKeyOf(id) ?? id)?.price ?? equipmentVariantRows?.get(id)?.price;
   if (equipment !== undefined) return equipment;
   const drug = drugRows?.get(id)?.sellPrice;
   if (drug !== undefined) return numberOr(drug);

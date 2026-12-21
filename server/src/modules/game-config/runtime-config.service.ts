@@ -3,7 +3,6 @@ import {
   applyDrugOverrides,
   applyEquipmentBases,
   applyEquipmentSlotKeys,
-  applyEquipmentVariants,
   applyFashionOverrides,
   applyGiftPackOverrides,
   applyGrowthScalars,
@@ -23,7 +22,6 @@ import {
   applyTitleOverrides,
 } from "../../common/runtime-config-cache";
 import { DrugRepository } from "../../database/repositories/drug.repository";
-import { EquipmentVariantRepository } from "../../database/repositories/equipment-variant.repository";
 import { EquipmentRepository } from "../../database/repositories/equipment.repository";
 import { FashionRepository } from "../../database/repositories/fashion.repository";
 import { GiftPackRepository } from "../../database/repositories/gift-pack.repository";
@@ -72,7 +70,6 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
 
   constructor(
     private readonly equipments: EquipmentRepository,
-    private readonly equipmentVariants: EquipmentVariantRepository,
     private readonly levelCurves: RoleLevelCurveRepository,
     private readonly titles: TitleRepository,
     private readonly souls: SoulRepository,
@@ -112,7 +109,6 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
   refreshAll(options?: { silent?: boolean }): void {
     const silent = options?.silent === true;
     const equipments = this.equipments.list({ ...ALL });
-    const variants = this.equipmentVariants.listAll();
     const levelCurves = this.levelCurves.listAll();
     const titles = this.titles.list({ ...ALL });
     const souls = this.souls.list({ ...ALL });
@@ -135,7 +131,6 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
 
     applyEquipmentBases(equipments);
     applyEquipmentSlotKeys(this.equipments.listSlots());
-    applyEquipmentVariants(variants);
     applyRoleLevelCurves(levelCurves);
     applyTitleOverrides(titles);
     applySoulOverrides(souls);
@@ -159,7 +154,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     // 只记条数不记值：出问题时第一件事就是确认「结算层里到底装没装上」（定期重装静默跳过）
     if (!silent)
       this.logger.log(
-        `运营配置已装载：装备 ${equipments.length} 件 / 变体 ${variants.length} 件 · 等级曲线 ${levelCurves.length} 段 · ` +
+        `运营配置已装载：装备 ${equipments.length} 件 · 等级曲线 ${levelCurves.length} 段 · ` +
           `称号 ${titles.length} 级 · 战魂 ${souls.length} 阶 · 军衔 ${ranks.length} 阶 · 时装 ${fashions.length} 件 · ` +
           `技能 ${skills.length} 个 · 药品 ${drugs.length} 种 · 货币道具 ${moneyItems.length} 种 · 升级卷轴 ${levelScrolls.length} 卷 · ` +
           `回城石 ${returnStones.length} 颗 · 红包 ${redPackets.length} 张 · 材料 ${items.length} 种 · 成长标量 ${scalars.length} 项 · ` +
@@ -168,7 +163,6 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     // 空表 = 配置快照还没导入（管理端「系统信息」页）。必须喊出来：
     // #655 之后没有「回落生成物」这回事了，空表就是「没配」，属性会算成 0
     this.warnIfEmpty("equipments", equipments.length);
-    this.warnIfEmpty("equipment_variants", variants.length);
     this.warnIfEmpty("role_level_curves", levelCurves.length);
     this.warnIfEmpty("growth_scalars", scalars.length);
     this.warnIfEmpty("statuses", statuses.length);

@@ -190,7 +190,7 @@ export class Role implements BattleAttributes {
     [EQUIPMENT_TYPE.SHOES]: null,
     [EQUIPMENT_TYPE.WEAPON]: null,
     [EQUIPMENT_TYPE.WRISTBAND]: null,
-    [EQUIPMENT_TYPE.OTHER1]: null,
+    [EQUIPMENT_TYPE.JEWELRY_BOX]: null,
     [EQUIPMENT_TYPE.OTHER2]: null,
   };
   /** 技能等级表（只由服务端数据水合，见 #597/#601；本类从不本地构造，#601 起客户端不再内置初始表） */

@@ -218,6 +218,15 @@ export class EquipmentVariantDto extends EquipmentDto {
   @ApiProperty({ description: "后缀序号（0 = 人级）" })
   suffix: number;
 
+  /** 基础件直接作为一条装备（不产变体：id = 基础件 id，前缀 / 后缀恒 0） */
+  static fromBase(base: EquipmentRow): EquipmentVariantDto {
+    const dto = Object.assign(new EquipmentVariantDto(), EquipmentDto.from(base));
+    dto.baseId = base.id;
+    dto.prefix = 0;
+    dto.suffix = 0;
+    return dto;
+  }
+
   /** 基础件 + 变体行 → 一条完整装备（显示字段取基础件，数值取变体） */
   static fromVariant(base: EquipmentRow, variant: EquipmentVariantRow): EquipmentVariantDto {
     const dto = Object.assign(new EquipmentVariantDto(), EquipmentDto.from(base));

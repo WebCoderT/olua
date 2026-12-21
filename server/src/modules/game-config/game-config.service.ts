@@ -773,18 +773,9 @@ export class GameConfigService {
    * 基础件不存在时**跳过**而不是抛错：孤儿变体只可能来自手改库/迁移残留，
    * 为它让整个配置快照 500（客户端直接进不去游戏）是不划算的。
    */
+  /** 客户端快照的装备清单：直接下发基础件本身（不掉变体、不带前后缀） */
   listEquipmentVariants(): EquipmentVariantDto[] {
-    const bases = new Map(this.equipments.list({ page: 1, size: 1_000_000 }).map((row) => [row.id, row]));
-    const list: EquipmentVariantDto[] = [];
-    for (const row of this.equipmentVariants.listAll()) {
-      const base = bases.get(row.base_id);
-      if (!base) {
-        this.logger.warn(`装备变体 ${row.id} 的基础件 ${row.base_id} 不存在，快照里已跳过`);
-        continue;
-      }
-      list.push(EquipmentVariantDto.fromVariant(base, row));
-    }
-    return list;
+    return this.equipments.list({ page: 1, size: 1_000_000 }).map((row) => EquipmentVariantDto.fromBase(row));
   }
 
   /** 管理端：分页列变体（可按基础件筛，装备页里点开一件基础件看它的 15 个变体） */
@@ -830,40 +821,19 @@ export class GameConfigService {
   }
 
   /**
-   * 重建全部装备变体（管理端「重新生成变体」按钮，#697）
+   * 清空装备变体（保留端点契约；当前口径：掉落直接产基础件，连 p0s0 最基础变体也不保留）
    *
-   * 按 equipment_meta **当前**的前后缀倍率，把每个基础件 × 每个组合整批重算（与 #655
-   * 迁移同一口径）：
-   * - 属性 = `round(基础值 × 前缀倍率 × 后缀倍率)`（12 列逐列算）；
-   * - 名称 / 穿戴等级 = 基础件（前后缀文案由客户端拼在名字前后，不入 label）；
-   * - **卖价保留原值**：出厂价签来自已下架的回收价曲线，公式复算不出来，运营逐条调过
-   *   的价也不该被一键覆盖。只有新出现的组合（扩档后重建）没有原值可保，按
-   *   `round(10 × 等级 × 前缀倍率 × 后缀倍率)` 垫底（之后可在装备列表的「N 个变体」弹窗里逐条调）。
-   *
-   * #2346 起当前阶段只保留 p0s0（普通的 + 人级）这一档，每个基础件仅一行（id 等于基础件
-   * 本身，不带 `_pXsY` 后缀）；变体系统代码与结构不删，后续强化 / 洗炼启用时再放开展开。
-   * 档位缩小后，被删组合的变体行在这里消失 —— 背包 / 穿戴 / 掉落表里还引用那些 id
-   * 的装备会变成无效引用（属性 / 卖价查不到、名字回落基础件名）。这是确认弹窗必须
-   * 讲清楚的事。
+   * 变体表结构留作以后强化 / 洗炼启用；当前管理端已无「重新生成变体」按钮，
+   * 若有旧调用打到这里，只把残留变体行清干净，绝不重新生成。
    */
   rebuildEquipmentVariants(): EquipmentVariantRebuildResultDto {
-    const meta = this.getEquipmentMeta();
     const bases = this.equipments.list({ page: 1, size: 1_000_000 });
-    const pricePreserved = new Map(this.equipmentVariants.listAll().map((row) => [row.id, row.sell_price]));
-    const now = Date.now();
-    const rows: EquipmentVariantRow[] = [];
-    for (const base of bases) {
-      for (const row of variantsOfBase(base, meta, now)) {
-        // 卖价保留原值：重建不改运营逐条调过的价，只有新组合（扩档后）才按公式垫底
-        rows.push({ ...row, sell_price: pricePreserved.get(row.id) ?? row.sell_price });
-      }
-    }
-    this.equipmentVariants.replaceAll(rows);
+    this.equipmentVariants.replaceAll([]);
     this.touchRuntime();
     return {
       bases: bases.length,
-      combos: 1,
-      variants: rows.length,
+      combos: 0,
+      variants: 0,
     };
   }
 
@@ -950,8 +920,8 @@ export class GameConfigService {
    *    不覆盖（一个 id 两件装备会让背包 / 穿戴 / 掉落表里的引用说不清指谁）。
    * 2. **模板**：给了 `templateId` 就把它的资源 / 几何 / 职业性别 / 描述 / 属性整份抄过来，
    *    再让 DTO 里显式给的值盖在上面（等级 / 售价 / 名称 / 资源路径 …）。
-   * 3. **变体**：按当前规则展开（#2346 起只落 p0s0 最基础档，与「重新生成变体」同一份规则），
-   *    否则这件装备在客户端**不存在** —— 客户端只认 `equipment_variants` 的行。
+   * 3. **不生成变体**：装备直接以基础件进入快照与掉落，不写 `equipment_variants`
+   *    （连 p0s0 最基础变体也不生成）。
    *
    * 写完重装结算层：服务端下一次算属性 / 掉落就能看到它（客户端下次拉快照）。
    */
@@ -995,11 +965,9 @@ export class GameConfigService {
       updated_at: now,
     };
 
-    const variants = variantsOfBase(row, this.getEquipmentMeta(), now);
     this.equipments.insert(row);
-    for (const variant of variants) this.equipmentVariants.seedRow(variant);
     this.touchRuntime();
-    return { equipment: EquipmentDto.from(this.requireEquipment(id)), variants: variants.length };
+    return { equipment: EquipmentDto.from(this.requireEquipment(id)), variants: 0 };
   }
 
   /**
@@ -4443,41 +4411,6 @@ function zeroPositions(): string {
   return JSON.stringify(Array.from({ length: EQUIPMENT_DIRECTIONS }, () => ({ x: 0, y: 0 })));
 }
 
-/**
- * 一件基础件 → 它当前的变体行（#2346：当前阶段只展开 p0s0 最基础前后缀）
- *
- * 变体系统整体保留（前后缀倍率 / 文案 / 颜色 / 掉落权重、`equipment_variants` 表、
- * 管理端变体弹窗与结算侧掷档函数均原样存在，后续强化与洗炼会用到）；
- * 只是当前**配置生成**与**掉落获取**都不再产出 `_pXsY` 变体，一律只出「普通的 + 人级」
- * 这一档 —— 它的 id 就是基础件本身（`p0s0` 不带后缀），属性与卖价等于基础件值。
- * 要恢复多档变体时，把下面的双层展开循环放回去即可。
- */
-function variantsOfBase(base: EquipmentRow, _meta: EquipmentMetaDto, now: number): EquipmentVariantRow[] {
-  return [{
-    id: base.id,
-    base_id: base.id,
-    prefix: 0,
-    suffix: 0,
-    label: base.label,
-    level: base.level,
-    sell_price: 10 * base.level,
-    max_hp: base.max_hp,
-    hp_recover: base.hp_recover,
-    physical_attack_min: base.physical_attack_min,
-    physical_attack_max: base.physical_attack_max,
-    magic_attack_min: base.magic_attack_min,
-    magic_attack_max: base.magic_attack_max,
-    taoist_attack_min: base.taoist_attack_min,
-    taoist_attack_max: base.taoist_attack_max,
-    physical_defense_min: base.physical_defense_min,
-    physical_defense_max: base.physical_defense_max,
-    magic_defense_min: base.magic_defense_min,
-    magic_defense_max: base.magic_defense_max,
-    taoist_defense_min: base.taoist_defense_min,
-    taoist_defense_max: base.taoist_defense_max,
-    updated_at: now,
-  }];
-}
 
 /**
  * 区间属性的组合校验（0 ≤ min ≤ max）

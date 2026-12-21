@@ -82,7 +82,7 @@ export const SEX_HINT = enumHint(SEX_LABELS);
  * **顺序即 `sort_order`**：角色弹窗的槽位排列与背包「一键整理」的部位序都按它。
  */
 export const EQUIPMENT_SLOT_KEYS: string[] = [
-  "other1",
+  "jewelry_box",
   "cloth",
   "other2",
   "weapon",
