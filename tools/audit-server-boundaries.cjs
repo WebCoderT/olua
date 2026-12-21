@@ -372,6 +372,8 @@ const REPO_EDGES = {
   // 货币道具（#785）：game-config 读写（管理端增删改 + 快照下发）；
   // 使用收权后存档域（roles）也读面值与币种 —— 客户端报的金额一律不算数
   "database/repositories/money-item.repository.ts": ["modules/game-config", "modules/roles"],
+  // 礼包（#2170）：game-config 读写（管理端增删改 + 快照下发）；roles 使用时读内容清单展开发奖
+  "database/repositories/gift-pack.repository.ts": ["modules/game-config", "modules/roles"],
   // 升级卷轴（#787）：同货币道具 —— game-config 读写 + 快照下发；使用收权后 roles 也读区间
   // （客户端报「用哪一格」，能不能用由服务端按等级判）
   "database/repositories/level-scroll.repository.ts": ["modules/game-config", "modules/roles"],

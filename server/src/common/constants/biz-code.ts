@@ -1075,5 +1075,24 @@ export const BizCode = {
    * 而且**不扣书**（书还在背包里，可以给对应职业的小号用）。
    */
   SKILL_BOOK_OCCUPATION_MISMATCH: 20039,
+  /**
+   * 礼包不存在（#2170）：改 / 删一条没配过的礼包 id
+   */
+  GIFT_PACK_NOT_FOUND: 50178,
+  /** 礼包 id 已被占用（#2170）：新建撞已有行，不能覆盖 */
+  GIFT_PACK_ALREADY_EXISTS: 50179,
+  /**
+   * 礼包内容配置不合法（#2170）
+   *
+   * items 里有空 goodId / 数量非正整数 / 引用了不存在的物品 id。
+   * 400 而不是 409：请求体形状错。
+   */
+  GIFT_PACK_CONFIG_INVALID: 50180,
+  /**
+   * 使用的格子不是礼包（#2170）
+   *
+   * 与药品 / 货币道具 / 卷轴 / 技能书的目标不合法分开：客户端照码提示「这个道具用不了」。
+   */
+  GIFT_USE_TARGET_INVALID: 20040,
   //#endregion
 } as const;

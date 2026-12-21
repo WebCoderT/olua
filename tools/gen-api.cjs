@@ -123,6 +123,8 @@ const MODULES = {
   adminItem: { target: "admin", export: "itemsApi" },
   // 货币物品（#785）：绑定元宝 × 各档面值（唯一货币）（可增删改，与 adminItem 的「id 固定」相反）
   adminMoneyItem: { target: "admin", export: "moneyItemsApi" },
+  // 礼包（#2170）：一行 = 一个礼包，内容是物品 id × 数量（可增删改）
+  adminGiftPack: { target: "admin", export: "giftPacksApi" },
   // 升级卷轴（#787）：使用后硬性 +1 级，带等级区间（可增删改，与 adminItem 的「id 固定」相反）
   adminLevelScroll: { target: "admin", export: "levelScrollsApi" },
   // 技能书（#2164）：使用后学会对应技能（运营自建，可增删改）

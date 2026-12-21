@@ -125,6 +125,10 @@ export const uiTexts = {
   red_packet_use_success_tip: "使用「{name}」：+{granted} 绑定元宝（{amount} 元，累计充值 {recharge} 元）",
   /** 该道具暂时用不了（不是红包 / 服务端红包表里没有这一行 / 额度没配） */
   red_packet_use_invalid_tip: "该道具暂时用不了",
+  /** 使用礼包（#2170：{name} 礼包名 · {items} 获得的物品清单） */
+  gift_use_success_tip: "使用「{name}」：获得 {items}",
+  /** 该道具暂时用不了（不是礼包 / 服务端礼包表里没有这一行） */
+  gift_use_invalid_tip: "该道具暂时用不了",
   /** 该道具暂时用不了（不是升级卷轴 / 服务端卷轴表里没有这一行） */
   level_scroll_use_invalid_tip: "该道具暂时用不了",
   /** 使用技能书（#2164：{name} 道具名 · {skill} 教会技能 id）；已学会时服务端拒且不退书 */

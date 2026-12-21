@@ -15,6 +15,7 @@ import { EquipmentAppearanceService } from "./equipment-appearance.service";
 import { AudioSettingService } from "../audio-setting/audio-setting.service";
 import { GameConfigSnapshotDto } from "./dto/client-config.dto";
 import { MoneyItemDto } from "./dto/money-item.dto";
+import { GiftPackDto } from "./dto/gift-pack.dto";
 import { LevelScrollDto } from "./dto/level-scroll.dto";
 import { SkillBookDto } from "./dto/skill-book.dto";
 import { ReturnStoneDto } from "./dto/return-stone.dto";
@@ -97,6 +98,9 @@ export class ClientConfigService {
       // #785：货币物品（绑定元宝，唯一货币）。客户端背包与图鉴按这段陈列，
       // 使用结算读库（服务端）—— 运营改面值不用重打客户端包
       moneyItems: this.gameConfig.listMoneyItemRows().map((row) => MoneyItemDto.from(row)),
+      // #2170：礼包（id 即背包物品 id，内容是物品 id × 数量）。客户端按这段认背包里的礼包并陈列；
+      // 打开后发什么由服务端使用接口权威判定（读库，改完不用重打客户端包）
+      giftPacks: this.gameConfig.listGiftPackRows().map((row) => GiftPackDto.from(row)),
       // #787：升级卷轴（硬性 +1 级，带等级区间）。客户端用区间做本地预检，
       // 真正的 +1 与区间判定在服务端（读库，改完不用重打客户端包）
       levelScrolls: this.gameConfig.listLevelScrollRows().map((row) => LevelScrollDto.from(row)),

@@ -6,7 +6,7 @@ import type { RankAttributes, RankLevelConfig } from "../types/rank";
 import type { RebirthStageConfig } from "../types/rebirth";
 import type { NobleEffectRecord, NobleProgress, NobleTitleBrief, NobleTierConfig } from "../types/noble";
 import type { StatusConfig, StatusId, StatusSource } from "../types/status";
-import type { Drug, DrugEffect, Goods, LevelScroll, Material, MoneyCurrency, MoneyItem, RedPacket, ReturnStone, SkillBook as SkillBookGood } from "../types/good";
+import type { Drug, DrugEffect, GiftPackGood, Goods, LevelScroll, Material, MoneyCurrency, MoneyItem, RedPacket, ReturnStone, SkillBook as SkillBookGood } from "../types/good";
 import { GOOD_TYPE } from "../types/good";
 import type { MapConfig, MapId, NpcData } from "../types/map";
 import { OECCUPATION } from "../types/role";
@@ -29,6 +29,7 @@ import type {
   LevelScroll as LevelScrollRow,
   SkillBook as SkillBookRow,
   MoneyItem as MoneyItemRow,
+  GiftPack as GiftPackRow,
   ReturnStone as ReturnStoneRow,
   RedPacket as RedPacketRow,
   Monster as MonsterRow,
@@ -96,6 +97,7 @@ import type {
  * | 7 | 状态 | `statuses` | `applyStatusRows` |
  * | 8 | 药品 | `drugs` | `applyDrugRows` → `applyDrugData` |
  * | 8b | 货币道具 | `moneyItems` | `applyMoneyItemRows` → `applyMoneyItemData` |
+ * | 8d | 礼包 | `giftPacks` | `applyGiftPackRows` |
  * | 8c | 升级卷轴 | `levelScrolls` | `applyLevelScrollRows` → `applyLevelScrollData` |
  * | 8d | 回城石 | `returnStones` | `applyReturnStoneRows` → `applyReturnStoneData` |
  * | 8e | 红包 | `redPackets` | `applyRedPacketRows` → `applyRedPacketData` |
@@ -186,6 +188,7 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "equipments", label: "装备基础件", kind: "array" },
   { key: "drugs", label: "药品配置", kind: "array" },
   { key: "moneyItems", label: "货币道具", kind: "array" },
+  { key: "giftPacks", label: "礼包", kind: "array" },
   { key: "levelScrolls", label: "升级卷轴", kind: "array" },
   { key: "skillBooks", label: "技能书", kind: "array" },
   { key: "returnStones", label: "回城石", kind: "array" },
@@ -1366,6 +1369,41 @@ export function applyMoneyItemData(rows: MoneyItemSeedLike[]): void {
 /** 覆写货币道具（快照段落库入口；整表重建，理由与药品相同） */
 export function applyMoneyItemRows(rows: MoneyItemRow[]): void {
   applyMoneyItemData(rows);
+}
+
+//#endregion
+
+//#region 8d · 礼包（#2170）
+
+/**
+ * 礼包（物品大类 GOOD_TYPE.GIFT）—— **客户端没有出厂数据**
+ *
+ * id / 名称 / 图标 / 内容清单的唯一书写处是服务端 `gift_packs` 表
+ * （管理端「礼包管理」页可增删改）→ `GET /game-config` 快照的 `giftPacks` 段 →
+ * 这里整表重建。客户端只负责**陈列与「用哪一格」**：用后发什么由服务端
+ * `role.giftUse` 读库裁决，改这里的清单不会凭空多出物品。
+ */
+
+/** 礼包运行时表（内容全部来自服务端；加载期为空） */
+export const giftPacks: GiftPackGood[] = [];
+
+/** 整表重建礼包（快照段落库入口） */
+export function applyGiftPackRows(rows: GiftPackRow[]): void {
+  giftPacks.length = 0;
+  for (const row of rows) {
+    if (!row || typeof row.id !== "string" || !row.id) continue;
+    giftPacks.push({
+      id: row.id,
+      type: GOOD_TYPE.GIFT,
+      label: String(row.label ?? ""),
+      description: String(row.description ?? ""),
+      icon: String(row.icon ?? ""),
+      level: 1,
+      sellPirce: Number(row.sellPrice) || 0,
+      stackable: true,
+      maxStack: Number(row.maxStack) || 99,
+    });
+  }
 }
 
 //#endregion

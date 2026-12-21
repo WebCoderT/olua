@@ -18,6 +18,7 @@ export enum GOOD_TYPE {
   SKILL_BOOK = "skill_book", // 技能书（使用后学会对应技能；#2164）
   RETURN_STONE = "return_stone", // 回城石（使用后回到目标安全地图的复活点；#1780）
   RED_PACKET = "red_packet", // 红包（使用后按兑换比例换算绑定元宝 + 累计充值额度；#1798）
+  GIFT = "gift", // 礼包（使用后展开内容清单发物品；#2170）
   OTHER = "other", // 其他
 }
 
@@ -303,7 +304,17 @@ export interface Material extends Good {
   type: GOOD_TYPE.MATERIAL;
 }
 
-export type Goods = Equipment | Drug | Material | MoneyItem | LevelScroll | SkillBook | ReturnStone | RedPacket;
+/**
+ * 礼包（#2170）：使用后展开内容清单发物品。
+ *
+ * 内容清单只在服务端表 `gift_packs` 里，客户端这份快照仅用于陈列与「用哪一格」；
+ * 用后发什么由服务端 `role.giftUse` 权威判（读库），改包跳不过去。
+ */
+export interface GiftPackGood extends Good {
+  type: GOOD_TYPE.GIFT;
+}
+
+export type Goods = Equipment | Drug | Material | MoneyItem | LevelScroll | SkillBook | ReturnStone | RedPacket | GiftPackGood;
 
 /**
  * 背包格子：只存物品 key 与数量，物品数据经 configs/items 实时解析
@@ -400,6 +411,11 @@ export function isReturnStone(good: Goods): good is ReturnStone {
 /** 是否为红包（#1798：使用后按兑换比例入账 + 累计充值额度） */
 export function isRedPacket(good: Goods): good is RedPacket {
   return good.type === GOOD_TYPE.RED_PACKET;
+}
+
+/** 是否为礼包（#2170：使用后展开内容清单发物品） */
+export function isGift(good: Goods): good is GiftPackGood {
+  return good.type === GOOD_TYPE.GIFT;
 }
 
 /** 获取物品数量（不可叠加物品恒为 1） */

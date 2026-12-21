@@ -216,6 +216,18 @@ export const MONEY_ITEM_SORT: SortSpec<"id" | "label" | "currency" | "amount" | 
   defaultOrder: "asc",
 };
 
+/** 礼包列表（#2170）：默认按 id 升序，运营按礼包 id/label 查找 */
+export const GIFT_PACK_SORT: SortSpec<"id" | "label" | "sellPrice" | "updatedAt"> = {
+  columns: {
+    id: "id",
+    label: "label",
+    sellPrice: "sell_price",
+    updatedAt: "updated_at",
+  },
+  default: "id",
+  defaultOrder: "asc",
+};
+
 /** 升级卷轴列表（#787）：默认按**等级下限**升序 —— 卷轴天生有序（Lv1 → Lv7） */
 export const LEVEL_SCROLL_SORT: SortSpec<
   "id" | "label" | "minLevel" | "maxLevel" | "sellPrice" | "updatedAt"

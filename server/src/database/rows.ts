@@ -1278,6 +1278,33 @@ export interface MoneyItemRow {
 }
 
 /**
+ * 礼包（#2170）：一行 = 一个礼包。id 就是背包里的物品 id（gift 类型），
+ * `items` 是「物品 id × 数量」的 JSON 清单（goodId/count），使用后由服务端展开走统一发奖。
+ *
+ * 可增删行：删行不碰玩家存档 —— 背包里还引用已删 id 的格子只是认不出的道具，
+ * 用不了也不报错（与货币道具 / 升级卷轴同一口径）。
+ */
+export interface GiftPackRow {
+  /** 物品 id（礼包主键，背包按它引用，如 `gift_newbie`） */
+  id: string;
+  /** 名称 */
+  label: string;
+  /** 描述（运营文案） */
+  description: string;
+  /** 图标资源路径（resources 相对路径） */
+  icon: string;
+  /** 内容清单 JSON：[{ goodId, count }]，可含任意系统物品 */
+  items: string;
+  /** 最大叠加数量 */
+  max_stack: number;
+  /** 售卖价（0 = 不可出售） */
+  sell_price: number;
+  /** 掉落时强制绑定 */
+  bind_on_drop: number;
+  updated_at: number;
+}
+
+/**
  * 升级卷轴（#787）：使用后**硬性提升 1 级**，带等级区间限制
  *
  * 与货币道具同形（可增删行的道具表），区别是两列等级区间：

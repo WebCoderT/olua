@@ -68,6 +68,8 @@ export const AUDIT_TARGET_TYPES = [
   "guideSteps",
   "equipmentAppearance",
   "moneyItem",
+  // 礼包（#2170）：内容清单 / 价格改一次要能单独筛出来
+  "giftPack",
   "levelScroll",
   // 转生（#1781）：门槛 / 倍率都是玩家面板上的数字，改一次要能单独筛出来
   "rebirth",

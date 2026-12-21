@@ -255,6 +255,16 @@ export interface SkillBookSource {
   bind_on_drop?: number;
 }
 
+/** 礼包（#2170）：背包识别 / 显示名 / 堆叠 / 回收价；内容清单不进缓存（使用时直读库） */
+export interface GiftPackSource {
+  id: string;
+  label: string;
+  description: string;
+  max_stack: number;
+  sell_price: number;
+  bind_on_drop?: number;
+}
+
 /**
  * 回城石（#1780）：显示名 / 回收价 / 堆叠 / 「这个 id 认不认得」
  *
@@ -341,6 +351,8 @@ let skillBookRows: Map<string, Record<string, unknown>> | null = null;
 let returnStoneRows: Map<string, Record<string, unknown>> | null = null;
 /** 红包（#1798）：同上；额度换算不缓存（使用路径按当下兑换比例现算） */
 let redPacketRows: Map<string, Record<string, unknown>> | null = null;
+/** 礼包（#2170）：同上；内容清单不缓存（使用路径现读 gift_packs 表） */
+let giftPackRows: Map<string, Record<string, unknown>> | null = null;
 let itemRows: Map<string, Record<string, unknown>> | null = null;
 /** 成长标量（`growth_scalars` 表：等级上限 / 属性区间比例 / 经验节奏 / 回蓝） */
 let growthScalars: Map<string, number> | null = null;
@@ -651,6 +663,25 @@ export function applySkillBookOverrides(rows: SkillBookSource[]): void {
     });
   }
   skillBookRows = map;
+}
+
+/** 装进礼包（#2170）：显示名 / 回收价 / 堆叠 / 「这个 id 认不认得」；内容清单现读库 */
+export function applyGiftPackOverrides(rows: GiftPackSource[]): void {
+  if (!rows.length) {
+    giftPackRows = null;
+    return;
+  }
+  const map = new Map<string, Record<string, unknown>>();
+  for (const row of rows) {
+    map.set(row.id, {
+      label: row.label,
+      description: row.description,
+      maxStack: numberOr(row.max_stack),
+      sellPrice: numberOr(row.sell_price),
+      bindOnDrop: numberOr(row.bind_on_drop) === 1,
+    });
+  }
+  giftPackRows = map;
 }
 
 /**
@@ -967,6 +998,11 @@ export function redPacketOf(id: string): Record<string, unknown> | null {
   return redPacketRows?.get(id) ?? null;
 }
 
+/** 某个礼包的当前配置（不含内容清单 —— 那个由使用路径现读库）；不是礼包返回 null */
+export function giftPackOf(id: string): Record<string, unknown> | null {
+  return giftPackRows?.get(id) ?? null;
+}
+
 /** 材料 / 其它物品的当前配置；不是物品返回 null */
 export function itemBaseOf(id: string): Record<string, unknown> | null {
   return itemRows?.get(id) ?? null;
@@ -991,6 +1027,8 @@ export function itemTypeOf(id: string): string | null {
   if (returnStoneRows?.has(id)) return "return_stone";
   // 红包（#1798）：`red_packet` 与客户端 GOOD_TYPE.RED_PACKET 同名 —— 背包靠它分到「使用」分支
   if (redPacketRows?.has(id)) return "red_packet";
+  // 礼包（#2170）：与客户端 GOOD_TYPE.GIFT 同名
+  if (giftPackRows?.has(id)) return "gift";
   const item = itemRows?.get(id);
   return item ? String(item.type ?? "") || null : null;
 }
@@ -1018,6 +1056,8 @@ export function itemLabelOf(id: string): string | null {
   if (typeof stone === "string") return stone;
   const packet = redPacketRows?.get(id)?.label;
   if (typeof packet === "string") return packet;
+  const gift = giftPackRows?.get(id)?.label;
+  if (typeof gift === "string") return gift;
   const item = itemRows?.get(id)?.label;
   return typeof item === "string" ? item : null;
 }
@@ -1046,6 +1086,8 @@ export function bindOnDropOf(id: string): boolean {
   if (stone !== undefined) return stone === true;
   const packet = redPacketRows?.get(id)?.bindOnDrop;
   if (packet !== undefined) return packet === true;
+  const gift = giftPackRows?.get(id)?.bindOnDrop;
+  if (gift !== undefined) return gift === true;
   const item = itemRows?.get(id)?.bindOnDrop;
   return item === true;
 }
@@ -1077,6 +1119,9 @@ export function sellPriceOf(id: string): number | null {
   // 红包（#1798）：出厂 0 = 不可回收（红包是充值入账道具，别让它绕开兑换比例变成印钞机）
   const packet = redPacketRows?.get(id)?.sellPrice;
   if (packet !== undefined) return numberOr(packet);
+  // 礼包（#2170）：出厂可配售卖价；0 = 不可回收
+  const gift = giftPackRows?.get(id)?.sellPrice;
+  if (gift !== undefined) return numberOr(gift);
   const item = itemRows?.get(id)?.sellPrice;
   if (item !== undefined) return numberOr(item);
   return null;
@@ -1106,6 +1151,7 @@ export function resolveMaxStack(id: string): number {
     skillBookOf(id) ??
     returnStoneOf(id) ??
     redPacketOf(id) ??
+    giftPackOf(id) ??
     itemBaseOf(id)) as Record<string, unknown> | null;
   if (!row) return BAG_UNKNOWN_MAX_STACK;
   const value = Math.floor(Number(row.maxStack) || 0);

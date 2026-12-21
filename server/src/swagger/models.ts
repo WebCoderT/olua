@@ -36,6 +36,7 @@ import { SellEntryDto, SellGoodsDto, SellGoodsResultDto, SellLineDto } from "../
 import { DrugUseDto, DrugUseResultDto } from "../modules/roles/dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "../modules/roles/dto/money-use.dto";
 import { CreateMoneyItemDto, MoneyItemDto, MoneyItemPageDto, MoneyItemQueryDto, RemoveMoneyItemResultDto, UpdateMoneyItemDto } from "../modules/game-config/dto/money-item.dto";
+import { CreateGiftPackDto, GiftPackDto, GiftPackItemDto, GiftPackPageDto, GiftPackQueryDto, RemoveGiftPackResultDto, UpdateGiftPackDto } from "../modules/game-config/dto/gift-pack.dto";
 import { CreateLevelScrollDto, LevelScrollDto, LevelScrollPageDto, LevelScrollQueryDto, RemoveLevelScrollResultDto, UpdateLevelScrollDto } from "../modules/game-config/dto/level-scroll.dto";
 import { CreateSkillBookDto, SkillBookDto, SkillBookPageDto, SkillBookQueryDto, UpdateSkillBookDto } from "../modules/game-config/dto/skill-book.dto";
 import { CreateRebirthDto, RebirthDto, RebirthPageDto, RebirthQueryDto, RemoveRebirthResultDto, UpdateRebirthDto } from "../modules/game-config/dto/rebirth.dto";
@@ -57,6 +58,7 @@ import { RedPacketUseDto, RedPacketUseResultDto } from "../modules/roles/dto/red
 import { CreateTeleportDto, RemoveTeleportResultDto, TeleportAnimationsDto, TeleportDto, TeleportPageDto, TeleportQueryDto, UpdateTeleportDto } from "../modules/game-config/dto/teleport.dto";
 import { CreateWorldMapEdgeDto, RemoveWorldMapEdgeResultDto, RemoveWorldMapNodeResultDto, UpdateWorldMapEdgeDto, UpsertWorldMapNodeDto, WorldMapDto, WorldMapEdgeDto, WorldMapNodeDto } from "../modules/game-config/dto/world-map.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "../modules/roles/dto/level-scroll-use.dto";
+import { GiftUseDto, GiftUseGainDto, GiftUseResultDto } from "../modules/roles/dto/gift-use.dto";
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "../modules/roles/dto/return-stone-use.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "../modules/roles/dto/skill-upgrade.dto";
 import { SkillBookUseDto, SkillBookUseResultDto } from "../modules/roles/dto/skill-book-use.dto";
@@ -338,6 +340,14 @@ export const SWAGGER_MODELS = [
   CreateMoneyItemDto,
   UpdateMoneyItemDto,
   RemoveMoneyItemResultDto,
+  // 礼包（#2170；可增删改，内容是物品 id × 数量）
+  GiftPackItemDto,
+  GiftPackDto,
+  GiftPackPageDto,
+  GiftPackQueryDto,
+  CreateGiftPackDto,
+  UpdateGiftPackDto,
+  RemoveGiftPackResultDto,
   // 升级卷轴（#787；可增删改，带等级区间）
   LevelScrollDto,
   LevelScrollPageDto,
@@ -447,6 +457,10 @@ export const SWAGGER_MODELS = [
   RemoveWorldMapEdgeResultDto,
   LevelScrollUseDto,
   LevelScrollUseResultDto,
+  // 礼包使用（#2170）
+  GiftUseDto,
+  GiftUseGainDto,
+  GiftUseResultDto,
   // 技能升级（#828；技能点 = 每级 +1，花费 = 当前等级）
   SkillUpgradeDto,
   SkillUpgradeResultDto,

@@ -23,6 +23,7 @@ import {
   applyReturnStoneRows,
   applyRedPacketRows,
   applyMoneyItemRows,
+  applyGiftPackRows,
   applyEquipmentRules,
   applyFashionRows,
   fashionData,
@@ -278,6 +279,8 @@ export function applyContentSnapshot(snapshot: GameConfigSnapshot): void {
   applyReturnStoneRows(snapshot.returnStones);
   // #1798：红包（额度按「元」配置）—— 同样必须在 rebuildItemIndex 之前落库
   applyRedPacketRows(snapshot.redPackets);
+  // #2170：礼包 —— 同样必须在 rebuildItemIndex 之前落库，否则背包里解析不出名字与图标
+  applyGiftPackRows(snapshot.giftPacks);
   applyItemRows(snapshot.items);
   // #603 第十域：三张物品表都落完，再一次性重建「id → 物品」总表 ——
   // 放在这里而不是各自 apply 里，是因为顺序（装备 → 药品 → 材料）只该有一处实现

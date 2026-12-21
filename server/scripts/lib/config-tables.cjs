@@ -58,6 +58,8 @@ const CONFIG_TABLES = Object.freeze([
   // 否则同一张红包在 A 机器到账 100、B 机器到账 200。
   "exchange_rates",
   "fashions",
+  // 礼包（#2170）：一行 = 一个礼包，内容是物品 id × 数量。配置表 —— 运营维护的清单要跟 git 走
+  "gift_packs",
   "growth_scalars",
   "guide_settings",
   "items",

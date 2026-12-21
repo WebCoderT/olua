@@ -10,6 +10,7 @@ import { WarehouseOpDto, WarehouseOpResultDto } from "./dto/warehouse-op.dto";
 import { SetShortcutKeyDto } from "./dto/shortcut-key.dto";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
+import { GiftUseDto, GiftUseResultDto } from "./dto/gift-use.dto";
 import { RedPacketUseDto, RedPacketUseResultDto } from "./dto/red-packet-use.dto";
 import { LotteryDrawDto, LotteryDrawResponseDto, LotteryInfoDto } from "./dto/lottery.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
@@ -274,6 +275,24 @@ export class RolesController {
   @ApiDataResponse(MoneyUseResultDto, { description: "使用后的角色（含本次入账金额与余额）" })
   moneyUse(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: MoneyUseDto): MoneyUseResultDto {
     return this.rolesService.useMoneyItem(user.id, id, dto);
+  }
+
+  @Post(":id/gift-use")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.giftUse",
+    summary: "使用礼包（内容读服务端表，展开后统一发奖）",
+    description:
+      "礼包使用后按服务端 `gift_packs` 表的内容清单展开入包：可放任意系统物品，" +
+      "**客户端报「用哪一格」，礼包内容一律读服务端表** —— 运营改了内容，玩家下次使用就按新清单发。\n" +
+      "扣一格礼包 + 展开发奖一次落库，revision 原子 +1；发奖主体与任务 / 成就 / 邮件共用。\n\n" +
+      "背包放不下（20012）整单拒绝、不扣格。失败路径：20040 格子不是礼包 / 50178 礼包没配过 / " +
+      "20003 内容里有物品不存在；带 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(GiftUseResultDto, { description: "使用后的角色（含本次获得的物品清单）" })
+  giftUse(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: GiftUseDto): GiftUseResultDto {
+    return this.rolesService.useGift(user.id, id, dto);
   }
 
   @Post(":id/red-packet-use")

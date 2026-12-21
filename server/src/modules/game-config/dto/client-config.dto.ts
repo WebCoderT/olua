@@ -3,6 +3,7 @@ import { Type } from "class-transformer";
 import { ValidateNested } from "class-validator";
 import { DrugDto } from "./drug.dto";
 import { MoneyItemDto } from "./money-item.dto";
+import { GiftPackDto } from "./gift-pack.dto";
 import { LevelScrollDto } from "./level-scroll.dto";
 import { SkillBookDto } from "./skill-book.dto";
 import { ReturnStoneDto } from "./return-stone.dto";
@@ -106,6 +107,15 @@ export class GameConfigSnapshotDto {
   })
   @Type(() => MoneyItemDto)
   moneyItems!: MoneyItemDto[];
+
+  @ApiProperty({
+    description:
+      "礼包（#2170：id 即背包物品 id，内容是物品 id × 数量）。客户端按这段认背包里的礼包并陈列；" +
+      "使用后发什么由服务端使用接口权威判定，客户端只用这段做陈列与「用哪一格」",
+    type: [GiftPackDto],
+  })
+  @Type(() => GiftPackDto)
+  giftPacks!: GiftPackDto[];
 
   @ApiProperty({
     description:

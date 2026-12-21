@@ -69,6 +69,8 @@ import { EventLogService } from "../event-log/event-log.service";
 import { EVENT_TYPE } from "../../common/constants/event-type";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
+import { GiftUseDto, GiftUseResultDto } from "./dto/gift-use.dto";
+import { parseGiftItemsJson } from "../../common/config-json";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
 import { RedPacketUseDto, RedPacketUseResultDto } from "./dto/red-packet-use.dto";
@@ -1621,6 +1623,47 @@ export class RolesService {
       outcome.currency,
       outcome.amount,
       outcome.balance,
+    );
+  }
+
+  /**
+   * 礼包使用（玩家侧 #2170）：扣一格礼包 → 展开内容走统一发奖
+   *
+   * 客户端只报「用哪一格」，礼包内容一律读 `gift_packs` 表 —— 运营改了内容，
+   * 玩家下次使用就按新清单发。发奖主体复用 `applyRewards`（与任务 / 成就 / 邮件同一出口），
+   * 因此入包 / 流水 / 升级口径完全一致；礼包自身只做「定位 + 扣格 + 展开」。
+   *
+   * 三道判定：格子不是礼包 → 20040；礼包 id 没配过 → 404（50178）；内容里有物品已不存在 →
+   * 20003（发奖处拦，整单拒绝、不扣格）。
+   */
+  useGift(accountId: string, roleId: string, dto: GiftUseDto): GiftUseResultDto {
+    const { account, existing, data } = this.beginUseWrite(accountId, roleId, dto.revision);
+    const cell = this.readBagCell(data, dto.row, dto.col, BizCode.GIFT_USE_TARGET_INVALID, "该格子为空，没有可使用的礼包");
+    const giftId = cell.id;
+    const pack = this.gameConfig.findGiftPack(giftId);
+    if (!pack) {
+      throw BizException.conflict(BizCode.GIFT_USE_TARGET_INVALID, "该格子不是可使用的礼包");
+    }
+    const items = parseGiftItemsJson(pack.items);
+    // 扣一格礼包（可叠加，减到 0 清格；bound / from 原样保留）
+    this.writeBagCount(data, dto.row, dto.col, Math.max(1, cell.count) - 1);
+
+    // 构造扣格后的临时行，交给统一发奖主体：入包 / 升级 / 流水 / 落库一次完成
+    const afterConsume: RoleRow = { ...existing, data: JSON.stringify(data) };
+    const rewards = {
+      bindGold: 0,
+      exp: 0,
+      items: items.map((item) => ({ goodId: item.goodId, count: item.count })),
+    };
+    this.applyRewards(afterConsume, null, rewards, `gift:${giftId}`);
+
+    // applyRewards 已落库并 revision+1，再从库重读这份权威行作为应答
+    const saved = this.roles.findById(account.active_zone_id, roleId) ?? existing;
+    return GiftUseResultDto.fromRow(
+      saved,
+      account.online_role_id,
+      giftId,
+      items.map((item) => ({ goodId: item.goodId, count: item.count })),
     );
   }
 

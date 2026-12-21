@@ -1208,6 +1208,70 @@
         }
       }
     },
+    "/roles/{id}/gift-use": {
+      "post": {
+        "description": "礼包使用后按服务端 `gift_packs` 表的内容清单展开入包：可放任意系统物品，**客户端报「用哪一格」，礼包内容一律读服务端表** —— 运营改了内容，玩家下次使用就按新清单发。\n扣一格礼包 + 展开发奖一次落库，revision 原子 +1；发奖主体与任务 / 成就 / 邮件共用。\n\n背包放不下（20012）整单拒绝、不扣格。失败路径：20040 格子不是礼包 / 50178 礼包没配过 / 20003 内容里有物品不存在；带 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.giftUse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiftUseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "使用后的角色（含本次获得的物品清单）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/GiftUseResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "使用礼包（内容读服务端表，展开后统一发奖）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/GiftUseResultDto"
+        }
+      }
+    },
     "/roles/{id}/red-packet-use": {
       "post": {
         "description": "红包使用后两笔账都在服务端：绑定元宝按 **当下的兑换比例**（`1 元 = N 绑定元宝`，单行配置现读）换算入账，同时把红包额度（元）累进 `rechargeTotal`（贵族档位按它判定）。**客户端报「用哪一格」，额度与比例一律读服务端表**。\n使用后扣减背包格子数量（减到 0 清格），revision 原子 +1；资金路径冷却 1 秒。\n\n失败路径：20043 格子为空 / 不是红包 / 红包没配额度；20044 兑换比例未配置；20045 冷却中；带上 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
@@ -4501,6 +4565,7 @@
                 "guideSteps",
                 "equipmentAppearance",
                 "moneyItem",
+                "giftPack",
                 "levelScroll",
                 "rebirth",
                 "returnStone",
@@ -4818,6 +4883,7 @@
                 "guideSteps",
                 "equipmentAppearance",
                 "moneyItem",
+                "giftPack",
                 "levelScroll",
                 "rebirth",
                 "returnStone",
@@ -11741,6 +11807,292 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/RemoveMoneyItemResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/gift-packs": {
+      "get": {
+        "description": "礼包配置表（一行 = 一个礼包）。`keyword` 模糊匹配 id / 名称 / 描述。\n\n`items` 是内容清单（物品 id × 数量），可放任意系统物品。\n\n**排序**：`sort` 取 `id` / `label` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminGiftPack.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配 id / 名称 / 描述",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/GiftPackPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "礼包列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/GiftPackPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/GiftPackQueryDto"
+        }
+      },
+      "post": {
+        "description": "填礼包 id（小写字母开头）/ 名称 / 内容清单即可建。\n\n- `id` 撞已有行 → 409（`50179`）—— 背包里同一个 id 指到哪个礼包就说不清了。\n- `items` 每条的 `goodId` 必须是真实存在的物品（任意系统），否则 400（`50180`）。\n- `icon` 是 resources 相对路径（不带扩展名）。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminGiftPack.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGiftPackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的礼包",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/GiftPackDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建礼包",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/GiftPackDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/gift-packs/{id}": {
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段。`label` / `description` / `icon` 是文案与图标，\n`items` 是内容清单（改完立刻生效，使用结算读库），`maxStack` / `sellPrice` 是堆叠 / 售卖价。\n\n- **`id` 不可改**（路径参数就是主键）：改 id 等于换一个礼包，玩家背包里的旧 id 会全变成认不出的格子。\n- `id` 不存在 → 404（`50178`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminGiftPack.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "礼包 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGiftPackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的礼包",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/GiftPackDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑礼包",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/GiftPackDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "只删配置行。**不碰玩家存档**：背包里还引用这个 id 的格子会变成「认不出的道具」——客户端与结算都只是安静跳过（用不了，也不报错）。\n\n`id` 不存在 → 404（`50178`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminGiftPack.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "礼包 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉了几行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveGiftPackResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除礼包",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveGiftPackResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -27066,6 +27418,160 @@
           "revision"
         ]
       },
+      "GiftUseGainDto": {
+        "type": "object",
+        "properties": {
+          "goodId": {
+            "type": "string",
+            "description": "物品 id"
+          },
+          "count": {
+            "type": "number",
+            "description": "获得数量"
+          }
+        },
+        "required": [
+          "goodId",
+          "count"
+        ]
+      },
+      "GiftUseResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色 id"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "所属账号 id"
+          },
+          "zoneId": {
+            "type": "number",
+            "description": "所属区 id（展示用；服务端按它判归属，客户端不要回传）",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业"
+          },
+          "sex": {
+            "type": "string",
+            "description": "性别：1 男 / 2 女 / 3 全性别"
+          },
+          "level": {
+            "type": "number",
+            "description": "等级"
+          },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
+          "online": {
+            "type": "boolean",
+            "description": "是否当前选中（在线）角色"
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）"
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "创建时间（毫秒）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "data": {
+            "type": "object",
+            "description": "角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）",
+            "additionalProperties": true
+          },
+          "giftId": {
+            "type": "string",
+            "description": "使用的礼包 id"
+          },
+          "gains": {
+            "description": "本次获得的物品",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftUseGainDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "zoneId",
+          "name",
+          "occupation",
+          "sex",
+          "level",
+          "rechargeTotal",
+          "reborn",
+          "totalLevel",
+          "nextRebirth",
+          "online",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "data",
+          "giftId",
+          "gains"
+        ]
+      },
+      "GiftUseDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number",
+            "description": "背包行",
+            "minimum": 0,
+            "maximum": 99,
+            "example": 0
+          },
+          "col": {
+            "type": "number",
+            "description": "背包列",
+            "minimum": 0,
+            "maximum": 99,
+            "example": 0
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "row",
+          "col",
+          "revision"
+        ]
+      },
       "RedPacketUseResultDto": {
         "type": "object",
         "properties": {
@@ -36650,6 +37156,226 @@
           "removed"
         ]
       },
+      "GiftPackItemDto": {
+        "type": "object",
+        "properties": {
+          "goodId": {
+            "type": "string",
+            "description": "物品 id（任意系统：装备 / 药品 / 材料 / 货币道具 / 卷轴 / 卡片 …）"
+          },
+          "count": {
+            "type": "number",
+            "description": "数量（>= 1）",
+            "minimum": 1,
+            "maximum": 9999
+          }
+        },
+        "required": [
+          "goodId",
+          "count"
+        ]
+      },
+      "GiftPackDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "礼包 id（也是背包物品 id）"
+          },
+          "label": {
+            "type": "string",
+            "description": "名称"
+          },
+          "description": {
+            "type": "string",
+            "description": "描述"
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（resources 相对路径）"
+          },
+          "items": {
+            "description": "内容清单（物品 id × 数量）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftPackItemDto"
+            }
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量"
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（0 = 不可出售）"
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "icon",
+          "items",
+          "maxStack",
+          "sellPrice",
+          "bindOnDrop",
+          "updatedAt"
+        ]
+      },
+      "GiftPackPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的礼包",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftPackDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "CreateGiftPackDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "礼包 id（小写字母开头，字母数字下划线）",
+            "maxLength": 64
+          },
+          "label": {
+            "type": "string",
+            "description": "名称",
+            "maxLength": 60
+          },
+          "description": {
+            "type": "string",
+            "description": "描述",
+            "maxLength": 300
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径",
+            "maxLength": 200
+          },
+          "items": {
+            "description": "内容清单（物品 id × 数量）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftPackItemDto"
+            }
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量（缺省 99）",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（0 = 不可出售；缺省 0）",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定（缺省 false）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "items"
+        ]
+      },
+      "UpdateGiftPackDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "名称（不传则不改）",
+            "maxLength": 60
+          },
+          "description": {
+            "type": "string",
+            "description": "描述（不传则不改）",
+            "maxLength": 300
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（不传则不改）",
+            "maxLength": 200
+          },
+          "items": {
+            "description": "内容清单（不传则不改）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftPackItemDto"
+            }
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量（不传则不改）",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（不传则不改）",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定（不传则不改）"
+          }
+        }
+      },
+      "RemoveGiftPackResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "被删除的礼包 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
       "LevelScrollDto": {
         "type": "object",
         "properties": {
@@ -42185,6 +42911,13 @@
               "$ref": "#/components/schemas/MoneyItemDto"
             }
           },
+          "giftPacks": {
+            "description": "礼包（#2170：id 即背包物品 id，内容是物品 id × 数量）。客户端按这段认背包里的礼包并陈列；使用后发什么由服务端使用接口权威判定，客户端只用这段做陈列与「用哪一格」",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftPackDto"
+            }
+          },
           "levelScrolls": {
             "description": "升级卷轴（#787：使用后硬性 +1 级，带等级区间 minLevel ~ maxLevel）。区间与 +1 的判定读服务端表，客户端只用区间做本地预检与陈列",
             "type": "array",
@@ -42437,6 +43170,7 @@
           "equipments",
           "drugs",
           "moneyItems",
+          "giftPacks",
           "levelScrolls",
           "skillBooks",
           "returnStones",
@@ -48300,6 +49034,44 @@
           }
         }
       },
+      "GiftPackQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配 id / 名称 / 描述"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          }
+        }
+      },
       "LevelScrollQueryDto": {
         "type": "object",
         "properties": {
@@ -48858,6 +49630,7 @@
               "guideSteps",
               "equipmentAppearance",
               "moneyItem",
+              "giftPack",
               "levelScroll",
               "rebirth",
               "returnStone",

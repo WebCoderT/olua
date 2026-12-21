@@ -1144,6 +1144,21 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         bind_on_drop INTEGER NOT NULL DEFAULT 0
       );
 
+      -- 礼包（#2170）：一行 = 一个礼包。id 就是背包里的物品 id（gift 类型），
+      -- items 是「物品 id × 数量」的 JSON 清单；使用后由服务端展开走统一发奖逻辑。
+      -- 与货币物品同一取向 —— 可增删行；删行不碰玩家存档（背包里旧 id 变认不出的格子）。
+      CREATE TABLE IF NOT EXISTS gift_packs (
+        id          TEXT    PRIMARY KEY,
+        label       TEXT    NOT NULL DEFAULT '',
+        description TEXT    NOT NULL DEFAULT '',
+        icon        TEXT    NOT NULL DEFAULT '',
+        items       TEXT    NOT NULL DEFAULT '[]',
+        max_stack   INTEGER NOT NULL DEFAULT 99,
+        sell_price  INTEGER NOT NULL DEFAULT 0,
+        bind_on_drop INTEGER NOT NULL DEFAULT 0,
+        updated_at  INTEGER NOT NULL DEFAULT 0
+      );
+
       -- 升级卷轴（#787）：使用后硬性 +1 级，带等级区间（min_level ~ max_level）
       -- 与货币物品同一取向 —— **可以增删行**：等级上限调大后运营自己再开一卷
       CREATE TABLE IF NOT EXISTS level_scrolls (

@@ -67,3 +67,33 @@ export function parseControlFlagsJson(raw: string): ControlFlagValue {
 }
 
 //#endregion
+
+//#region 礼包内容清单（#2170）
+
+/** 礼包内容的一条（物品 id × 数量） */
+export interface GiftPackItemValue {
+  goodId: string;
+  count: number;
+}
+
+/** 读礼包 items JSON（非数组 / 坏 JSON / 坏条目跳过，不炸调用方） */
+export function parseGiftItemsJson(raw: string): GiftPackItemValue[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw || "[]");
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
+    .map((x) => ({ goodId: String(x.goodId ?? ""), count: Math.max(1, Math.floor(Number(x.count) || 0)) }))
+    .filter((x) => !!x.goodId);
+}
+
+/** 写礼包 items JSON（只留 goodId / count 两列） */
+export function serializeGiftItemsJson(items: ReadonlyArray<{ goodId: string; count: number }>): string {
+  return JSON.stringify(items.map((item) => ({ goodId: item.goodId, count: item.count })));
+}
+
+//#endregion

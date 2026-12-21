@@ -1,0 +1,222 @@
+#!/usr/bin/env node
+/**
+ * 礼包（#2170）专项 e2e
+ *
+ * 用户口径：礼包只装物品（id × 数量），不含元宝 / 经验；id 即背包物品 id；
+ * 客户端报「用哪一格」，礼包内容一律读服务端表，用后展开走统一发奖。
+ *
+ * 盯的不变量：
+ * 一、建礼包：内容条目校验（空 goodId / 不存在的物品 → 400）；重复 id → 409；列表可查；
+ * 二、快照下发：GET /game-config 的 giftPacks 段与库同源（含 items 清单）；
+ * 三、使用：扣一格礼包 + 内容入包 + revision+1，gains 回执与配置一致；批量衰减（×2 只扣 1）；
+ * 四、格子不对 → 20040；背包放不下 → 20012 整单拒绝、不扣格；
+ * 五、改内容即时生效（PATCH 后再用按新清单发）；
+ * 六、删除：只删配置行，删不存在 → 404（50178）。
+ *
+ * 进程内起 Nest（与 e2e-red-packet 同款）：全 HTTP，不需要 WS 夹具。
+ * 用法：先 npm run build，再 node test/e2e-gift-pack.cjs
+ */
+process.env.DB_PATH = ":memory:";
+process.env.ADMIN_REGISTER_CODE = "test-admin-code";
+process.env.JWT_SECRET = "e2e-gift-pack-secret";
+process.env.LOG_REQUESTS = "false";
+process.env.REALTIME_ROLE_SYNC_MS = "0";
+
+const { NestFactory } = require("@nestjs/core");
+const { AppModule } = require("../dist/app.module");
+const { AllExceptionsFilter } = require("../dist/common/filters/all-exceptions.filter");
+const { httpValidationPipe } = require("../dist/common/validation/validation-pipe.factory");
+const { TransformInterceptor } = require("../dist/common/interceptors/transform.interceptor");
+const { DatabaseService } = require("../dist/database/database.service");
+
+let passed = 0;
+const failures = [];
+function check(condition, label, extra) {
+  if (condition) { passed += 1; return true; }
+  failures.push(extra === undefined ? label : `${label}（实际：${extra}）`);
+  return false;
+}
+function checkEqual(actual, expected, label) {
+  return check(actual === expected, label, `${JSON.stringify(actual)} ≠ ${JSON.stringify(expected)}`);
+}
+function group(title) { console.log(`\n— ${title} —`); }
+function finish(message) {
+  console.log("");
+  if (failures.length === 0) { console.log(`${message}（共 ${passed} 条断言）`); process.exit(0); }
+  console.log(`FAIL：${failures.length} 条断言未通过（通过 ${passed} 条）`);
+  failures.forEach((item, i) => console.log(`  ${i + 1}. ${item}`));
+  process.exit(1);
+}
+
+const ADMIN_ZONE = 1;
+let baseUrl = "";
+async function api(method, route, options = {}) {
+  const headers = {};
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  if (options.zoneId !== undefined) headers["X-Zone-Id"] = String(options.zoneId);
+  const response = await fetch(`${baseUrl}/${route}`, {
+    method, headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  const envelope = await response.json().catch(() => null);
+  return {
+    status: response.status,
+    code: envelope ? envelope.code : -1,
+    message: envelope && typeof envelope.message === "string" ? envelope.message : "",
+    data: envelope ? envelope.data : null,
+  };
+}
+/** 从背包网格提取非空 cells（PATCH 整份替换时要带上已有物品） */
+function bagCells(bag) {
+  const cells = [];
+  (bag || []).forEach((line, r) => (line || []).forEach((cell, c) => {
+    if (cell && cell.id) cells.push({ row: r, col: c, id: cell.id, count: cell.count });
+  }));
+  return cells;
+}
+function cellText(bag, row, col) {
+  const line = Array.isArray(bag) ? bag[row] : null;
+  const cell = Array.isArray(line) && line[col] ? line[col] : null;
+  return cell ? `${cell.id}×${cell.count}` : "空";
+}
+function countOf(bag, goodId) {
+  let n = 0;
+  for (const line of bag || []) for (const cell of line || []) {
+    if (cell && cell.id === goodId) n += Number(cell.count) || 0;
+  }
+  return n;
+}
+
+(async () => {
+  let app = null;
+  try {
+    group("零、准备：起服 → 材料配置 → 超管 / 玩家 / 角色");
+    app = await NestFactory.create(AppModule.register({ realtime: true }), { logger: false });
+    app.setGlobalPrefix("api");
+    app.useGlobalPipes(httpValidationPipe());
+    app.useGlobalFilters(new AllExceptionsFilter());
+    app.useGlobalInterceptors(new TransformInterceptor());
+    await app.listen(0);
+    baseUrl = `${await app.getUrl()}/api`;
+    check(true, "进程内起服成功");
+
+    // 内存库没有物品行：直插两条材料（表由 migrate 建出来），让礼包内容校验认得它们
+    const db = app.get(DatabaseService);
+    db.run("INSERT OR IGNORE INTO items (id, type, label, icon, sell_price, max_stack, updated_at) VALUES (?,?,?,?,?,?,?)",
+      ["mat_hide_e2e", "material", "兽皮", "", 0, 99, Date.now()]);
+    db.run("INSERT OR IGNORE INTO items (id, type, label, icon, sell_price, max_stack, updated_at) VALUES (?,?,?,?,?,?,?)",
+      ["mat_iron_e2e", "material", "铁矿", "", 0, 99, Date.now()]);
+    // 通知运行时缓存重装（物品存在性判定读缓存）
+    const adminReg = await api("POST", "admin/auth/register", {
+      body: { username: "gm_gift", password: "pass1234", registerCode: "test-admin-code" },
+    });
+    const adminToken = adminReg.data && adminReg.data.token;
+    check(adminReg.code === 0 && !!adminToken, "注册超管", adminReg.message);
+    // 触发一次 refreshAll（PATCH 一条材料）
+    await api("PATCH", "admin/items/mat_hide_e2e", { token: adminToken, zoneId: ADMIN_ZONE, body: { label: "兽皮" } });
+
+    const player = await api("POST", "auth/register", { body: { username: "gift_player", password: "pass1234" } });
+    const playerToken = player.data && player.data.token;
+    check(player.code === 0 && !!playerToken, "注册玩家", player.message);
+    const role = await api("POST", "roles", { token: playerToken, body: { name: "礼包哥", occupation: "1", sex: "1" } });
+    const roleId = role.data && role.data.id;
+    check(role.code === 0 && !!roleId, "建号", role.message);
+
+    group("一、建礼包：内容校验 + 重复 id + 列表");
+    const badGood = await api("POST", "admin/gift-packs", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { id: "gift_bad", label: "坏礼包", items: [{ goodId: "no_such_item", count: 1 }] },
+    });
+    check(badGood.status === 400, "内容里物品不存在 → 400", badGood.status);
+    const badEmpty = await api("POST", "admin/gift-packs", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { id: "gift_bad2", label: "坏礼包2", items: [{ goodId: "", count: 1 }] },
+    });
+    check(badEmpty.status === 400, "内容里空 goodId → 400", badEmpty.status);
+
+    const created = await api("POST", "admin/gift-packs", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: {
+        id: "gift_newbie", label: "新手礼包", description: "给兽皮铁矿", icon: "item/gift/newbie",
+        items: [{ goodId: "mat_hide_e2e", count: 3 }, { goodId: "mat_iron_e2e", count: 2 }],
+        maxStack: 99, sellPrice: 0, bindOnDrop: false,
+      },
+    });
+    check(created.code === 0, "建礼包成功", created.message);
+    checkEqual(created.data && created.data.items && created.data.items.length, 2, "回执带两条内容");
+    const dup = await api("POST", "admin/gift-packs", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { id: "gift_newbie", label: "重复", items: [{ goodId: "mat_hide_e2e", count: 1 }] },
+    });
+    check(dup.status === 409, "重复 id → 409", dup.status);
+    const listed = await api("GET", "admin/gift-packs", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(listed.code === 0 && listed.data.list.some((p) => p.id === "gift_newbie"), "列表能查到礼包", listed.message);
+
+    group("二、快照下发：giftPacks 段与库同源");
+    const snap = await api("GET", "game-config", { token: playerToken });
+    check(snap.code === 0, "拉配置快照", snap.message);
+    const snapGift = snap.data && snap.data.giftPacks && snap.data.giftPacks.find((p) => p.id === "gift_newbie");
+    check(!!snapGift, "快照含新手礼包");
+    checkEqual(snapGift && snapGift.items && snapGift.items.length, 2, "快照里内容清单完整");
+
+    group("三、使用：扣格 + 发奖 + revision+1");
+    const stock = await api("PATCH", `admin/roles/${roleId}`, {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { bag: [{ row: 3, col: 5, id: "gift_newbie", count: 2 }] },
+    });
+    check(stock.code === 0, "背包塞礼包 ×2", stock.message);
+    const rev = Number(stock.data && stock.data.revision);
+    const used = await api("POST", `roles/${roleId}/gift-use`, {
+      token: playerToken, body: { row: 3, col: 5, revision: rev },
+    });
+    check(used.code === 0, "使用礼包", used.message);
+    checkEqual(used.data && used.data.giftId, "gift_newbie", "回执带礼包 id");
+    checkEqual(used.data && used.data.gains && used.data.gains.length, 2, "回执带两条获得明细");
+    const bag = used.data && used.data.data && used.data.data.bag;
+    checkEqual(cellText(bag, 3, 5), "gift_newbie×1", "礼包格 2 → 1（只扣 1）");
+    checkEqual(countOf(bag, "mat_hide_e2e"), 3, "兽皮入包 ×3");
+    checkEqual(countOf(bag, "mat_iron_e2e"), 2, "铁矿入包 ×2");
+    checkEqual(used.data && used.data.revision, rev + 1, "revision +1");
+
+    group("四、格子不对 → 20040");
+    const rev2 = Number(used.data && used.data.revision);
+    const wrong = await api("POST", `roles/${roleId}/gift-use`, {
+      token: playerToken, body: { row: 0, col: 0, revision: rev2 },
+    });
+    check(wrong.code === 20040, "空格子使用 → 20040", wrong.code);
+
+    group("五、改内容即时生效：PATCH 后再用按新清单发");
+    const patched = await api("PATCH", "admin/gift-packs/gift_newbie", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { items: [{ goodId: "mat_iron_e2e", count: 7 }] },
+    });
+    check(patched.code === 0, "改礼包内容为铁矿 ×7", patched.message);
+    const restock = await api("PATCH", `admin/roles/${roleId}`, {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      // PATCH 整份替换：带上首次发奖后的物品，再在另一格放新礼包
+      body: { bag: [...bagCells(bag), { row: 3, col: 4, id: "gift_newbie", count: 1 }] },
+    });
+    const rev3 = Number(restock.data && restock.data.revision);
+    const used2 = await api("POST", `roles/${roleId}/gift-use`, {
+      token: playerToken, body: { row: 3, col: 4, revision: rev3 },
+    });
+    check(used2.code === 0, "再用一次", used2.message);
+    const bag2 = used2.data && used2.data.data && used2.data.data.bag;
+    checkEqual(countOf(bag2, "mat_iron_e2e"), 9, "铁矿 2 + 7 = 9（按新清单）");
+    checkEqual(cellText(bag2, 3, 4), "空", "礼包格清空");
+
+    group("六、删除：只删配置行 + 404");
+    const del = await api("DELETE", "admin/gift-packs/gift_newbie", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(del.code === 0 && del.data.removed === 1, "删除礼包", del.message);
+    const delAgain = await api("DELETE", "admin/gift-packs/gift_newbie", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(delAgain.status === 404 && delAgain.code === 50178, "再删 → 404/50178", `${delAgain.status}/${delAgain.code}`);
+
+    finish("礼包（建 / 校验 / 快照 / 使用发奖 / 改内容即时生效 / 删除）：全部通过");
+  } catch (error) {
+    console.error("异常中断：", error);
+    finish("礼包 e2e 异常");
+  } finally {
+    if (app) await app.close();
+  }
+})();

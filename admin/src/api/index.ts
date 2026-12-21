@@ -34,6 +34,7 @@ export {
   equipInAlignsApi,
   drugsApi,
   moneyItemsApi,
+  giftPacksApi,
   levelScrollsApi,
   skillBooksApi,
   redPacketsApi,

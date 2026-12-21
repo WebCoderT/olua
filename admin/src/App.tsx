@@ -26,6 +26,7 @@ import { EquipInAlignPage } from "./pages/EquipInAlignPage";
 import { MonsterAlignPage } from "./pages/MonsterAlignPage";
 import { DrugsPage } from "./pages/DrugsPage";
 import { MoneyItemsPage } from "./pages/MoneyItemsPage";
+import { GiftPacksPage } from "./pages/GiftPacksPage";
 import { TeleportsPage } from "./pages/TeleportsPage";
 import { WorldMapPage } from "./pages/WorldMapPage";
 import { LevelScrollsPage } from "./pages/LevelScrollsPage";
@@ -324,6 +325,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <MoneyItemsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="gift-packs"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <GiftPacksPage />
               </RequirePermission>
             }
           />

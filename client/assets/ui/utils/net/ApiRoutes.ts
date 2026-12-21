@@ -292,7 +292,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（30 个接口） */
+  /** role 模块（31 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -360,6 +360,12 @@ export const ApiRoutes = {
      * 改的是存档 `fashionCloth`；不在拥有清单（20017）或时装表里没有这个 id 都拒收。
      */
     fashionWear: (id: string) => `/roles/${encodeURIComponent(id)}/fashion-wear`,
+    /**
+     * 使用礼包（内容读服务端表，展开后统一发奖）（POST /roles/{id}/gift-use）
+     *
+     * 礼包使用后按服务端 `gift_packs` 表的内容清单展开入包：可放任意系统物品，**客户端报「用哪一格」，礼包内容一律读服务端表** —— 运营改了内容，玩家下次使用就按新清单发。
+     */
+    giftUse: (id: string) => `/roles/${encodeURIComponent(id)}/gift-use`,
     /**
      * 成长线升级（称号 / 战魂 / 军衔）（POST /roles/{id}/growth-upgrade）
      *

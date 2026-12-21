@@ -12,6 +12,7 @@ import {
   Goods,
   isDrug,
   isEquipment,
+  isGift,
   isLevelScroll,
   isMoneyItem,
   isRedPacket,
@@ -98,6 +99,7 @@ export default class BagService {
     if (isSkillBook(good)) return await BagService.useSkillBook(row, col, opts);
     if (isReturnStone(good)) return await BagService.useReturnStone(row, col, opts);
     if (isRedPacket(good)) return await BagService.useRedPacket(row, col, opts);
+    if (isGift(good)) return await BagService.useGift(row, col, opts);
     if (!opts.quiet) GameUiHelper.createTip("good_unsupported_tip");
     return false;
   }
@@ -730,6 +732,42 @@ export default class BagService {
    * @param opts `quiet` = 失败提示静默（自动使用路径用，见 UseOptions）
    * @returns 是否成功使用（失败原因已用浮动提示告知）
    */
+  /**
+   * 使用礼包（#2170）：**内容清单与扣减都在服务端**（role.giftUse）
+   *
+   * 客户端只报「用哪一格」，展开哪些物品、各多少件一律读服务端 gift_packs 表 ——
+   * 运营在管理端改了内容，玩家下次使用就按新清单发。成功后以服务端返回为准刷新存档
+   * （bag / 等级 / revision），再走既有落盘与 UI 链路。
+   */
+  static async useGift(row: number, col: number, opts: UseOptions = {}): Promise<boolean> {
+    const role = RoleCache.findOnlineRole();
+    const cell = role?.bag[row]?.[col];
+    if (!role || !cell) return false;
+    const good = getItem(cell.id);
+    if (!good || !isGift(good)) {
+      if (!opts.quiet) GameUiHelper.createTip("gift_use_invalid_tip");
+      return false;
+    }
+    const result = await withRevision(role, (revision) => RoleApi.giftUse(role.id, { row, col, revision }));
+    if (!result) return false; // 失败提示已由请求层弹过
+    // 服务端已扣礼包格 + 发奖：以服务端那份为准整体替换存档（bag / 等级等）
+    const data = (result.data ?? {}) as Record<string, unknown>;
+    if (Array.isArray(data.bag)) role.bag = data.bag as typeof role.bag;
+    if (result.level !== undefined) role.level = Number(result.level) || role.level;
+    if (typeof data.exp === "number") role.exp = data.exp;
+    // revision 已由 withRevision 壳对齐
+    RoleCache.updateOnlineRole(role);
+    updateRoleUi(role);
+    RoleUIManager.refreshBag();
+    // 获得的物品清单（名字取本地物品总表，缺项回落 id）
+    const gains = (result.gains ?? [])
+      .map((gain) => `${getItem(gain.goodId)?.label ?? gain.goodId}×${gain.count}`)
+      .join("、");
+    GameUiHelper.createTip("gift_use_success_tip", { name: getGoodDisplayName(good), items: gains });
+    ItemCooldowns.noteKind("gift");
+    return true;
+  }
+
   static async useMoneyItem(row: number, col: number, opts: UseOptions = {}): Promise<boolean> {
     const role = RoleCache.findOnlineRole();
     const cell = role?.bag[row]?.[col];

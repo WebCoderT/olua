@@ -978,6 +978,107 @@ export type MoneyUse = {
   revision: number;
 };
 
+export type GiftUseGain = {
+  /**
+   * 物品 id
+   */
+  goodId: string;
+  /**
+   * 获得数量
+   */
+  count: number;
+};
+
+export type GiftUseResult = {
+  /**
+   * 角色 id
+   */
+  id: string;
+  /**
+   * 所属账号 id
+   */
+  accountId: string;
+  /**
+   * 所属区 id（展示用；服务端按它判归属，客户端不要回传）
+   */
+  zoneId: number;
+  /**
+   * 角色名
+   */
+  name: string;
+  /**
+   * 职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业
+   */
+  occupation: string;
+  /**
+   * 性别：1 男 / 2 女 / 3 全性别
+   */
+  sex: string;
+  /**
+   * 等级
+   */
+  level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 最后一转的累计门槛；进图 / 穿戴 / 属性都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
+  /**
+   * 是否当前选中（在线）角色
+   */
+  online: boolean;
+  /**
+   * 修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）
+   */
+  revision: number;
+  /**
+   * 创建时间（毫秒）
+   */
+  createdAt: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）
+   */
+  data: Record<string, unknown>;
+  /**
+   * 使用的礼包 id
+   */
+  giftId: string;
+  /**
+   * 本次获得的物品
+   */
+  gains: GiftUseGain[];
+};
+
+export type GiftUse = {
+  /**
+   * 背包行
+   */
+  row: number;
+  /**
+   * 背包列
+   */
+  col: number;
+  /**
+   * 修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006
+   */
+  revision: number;
+};
+
 export type RedPacketUseResult = {
   /**
    * 角色 id
@@ -7102,6 +7203,152 @@ export type RemoveMoneyItemResult = {
   removed: number;
 };
 
+export type GiftPackItem = {
+  /**
+   * 物品 id（任意系统：装备 / 药品 / 材料 / 货币道具 / 卷轴 / 卡片 …）
+   */
+  goodId: string;
+  /**
+   * 数量（>= 1）
+   */
+  count: number;
+};
+
+export type GiftPack = {
+  /**
+   * 礼包 id（也是背包物品 id）
+   */
+  id: string;
+  /**
+   * 名称
+   */
+  label: string;
+  /**
+   * 描述
+   */
+  description: string;
+  /**
+   * 图标资源路径（resources 相对路径）
+   */
+  icon: string;
+  /**
+   * 内容清单（物品 id × 数量）
+   */
+  items: GiftPackItem[];
+  /**
+   * 最大叠加数量
+   */
+  maxStack: number;
+  /**
+   * 售卖价（0 = 不可出售）
+   */
+  sellPrice: number;
+  /**
+   * 掉落时强制绑定
+   */
+  bindOnDrop: boolean;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type GiftPackPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的礼包
+   */
+  list: GiftPack[];
+};
+
+export type CreateGiftPack = {
+  /**
+   * 礼包 id（小写字母开头，字母数字下划线）
+   */
+  id: string;
+  /**
+   * 名称
+   */
+  label: string;
+  /**
+   * 描述
+   */
+  description?: string;
+  /**
+   * 图标资源路径
+   */
+  icon?: string;
+  /**
+   * 内容清单（物品 id × 数量）
+   */
+  items: GiftPackItem[];
+  /**
+   * 最大叠加数量（缺省 99）
+   */
+  maxStack?: number;
+  /**
+   * 售卖价（0 = 不可出售；缺省 0）
+   */
+  sellPrice?: number;
+  /**
+   * 掉落时强制绑定（缺省 false）
+   */
+  bindOnDrop?: boolean;
+};
+
+export type UpdateGiftPack = {
+  /**
+   * 名称（不传则不改）
+   */
+  label?: string;
+  /**
+   * 描述（不传则不改）
+   */
+  description?: string;
+  /**
+   * 图标资源路径（不传则不改）
+   */
+  icon?: string;
+  /**
+   * 内容清单（不传则不改）
+   */
+  items?: GiftPackItem[];
+  /**
+   * 最大叠加数量（不传则不改）
+   */
+  maxStack?: number;
+  /**
+   * 售卖价（不传则不改）
+   */
+  sellPrice?: number;
+  /**
+   * 掉落时强制绑定（不传则不改）
+   */
+  bindOnDrop?: boolean;
+};
+
+export type RemoveGiftPackResult = {
+  /**
+   * 被删除的礼包 id
+   */
+  id: string;
+  /**
+   * 实际删除的行数
+   */
+  removed: number;
+};
+
 export type LevelScroll = {
   /**
    * 物品 id（如 level_scroll_1；背包按它引用）
@@ -10591,6 +10838,10 @@ export type GameConfigSnapshot = {
    * 货币物品（#785：绑定元宝各档面值）。使用后直接给角色账本入账 —— 金额与货币类型读服务端表，客户端只负责陈列与「用哪一格」
    */
   moneyItems: MoneyItem[];
+  /**
+   * 礼包（#2170：id 即背包物品 id，内容是物品 id × 数量）。客户端按这段认背包里的礼包并陈列；使用后发什么由服务端使用接口权威判定，客户端只用这段做陈列与「用哪一格」
+   */
+  giftPacks: GiftPack[];
   /**
    * 升级卷轴（#787：使用后硬性 +1 级，带等级区间 minLevel ~ maxLevel）。区间与 +1 的判定读服务端表，客户端只用区间做本地预检与陈列
    */
@@ -14537,6 +14788,29 @@ export type MoneyItemQuery = {
   currency?: string;
 };
 
+export type GiftPackQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配 id / 名称 / 描述
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+};
+
 export type LevelScrollQuery = {
   /**
    * 页码，从 1 开始
@@ -14856,7 +15130,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "questChain" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "questChain" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "giftPack" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

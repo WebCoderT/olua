@@ -5,6 +5,7 @@ import {
   applyEquipmentSlotKeys,
   applyEquipmentVariants,
   applyFashionOverrides,
+  applyGiftPackOverrides,
   applyGrowthScalars,
   applyItemOverrides,
   applyLevelScrollOverrides,
@@ -25,6 +26,7 @@ import { DrugRepository } from "../../database/repositories/drug.repository";
 import { EquipmentVariantRepository } from "../../database/repositories/equipment-variant.repository";
 import { EquipmentRepository } from "../../database/repositories/equipment.repository";
 import { FashionRepository } from "../../database/repositories/fashion.repository";
+import { GiftPackRepository } from "../../database/repositories/gift-pack.repository";
 import { GrowthRepository } from "../../database/repositories/growth.repository";
 import { ItemRepository } from "../../database/repositories/item.repository";
 import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
@@ -81,6 +83,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     private readonly drugs: DrugRepository,
     private readonly items: ItemRepository,
     private readonly moneyItems: MoneyItemRepository,
+    private readonly giftPacks: GiftPackRepository,
     private readonly levelScrolls: LevelScrollRepository,
     private readonly skillBooks: SkillBookRepository,
     private readonly returnStones: ReturnStoneRepository,
@@ -119,6 +122,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     const drugs = this.drugs.list({ ...ALL });
     const items = this.items.list({ ...ALL });
     const moneyItems = this.moneyItems.listAll();
+    const giftPacks = this.giftPacks.listAll();
     const levelScrolls = this.levelScrolls.listAll();
     const skillBooks = this.skillBooks.listAll();
     const returnStones = this.returnStones.listAll();
@@ -141,6 +145,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     applyDrugOverrides(drugs);
     applyItemOverrides(items);
     applyMoneyItemOverrides(moneyItems);
+    applyGiftPackOverrides(giftPacks);
     applyLevelScrollOverrides(levelScrolls);
     applySkillBookOverrides(skillBooks);
     applyReturnStoneOverrides(returnStones);

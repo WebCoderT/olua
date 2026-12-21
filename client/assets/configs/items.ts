@@ -1,5 +1,5 @@
 import { BagCell, BagCellPos, BagOrigin, DrugEffect, Equipment, EQUIPMENT_TYPE, GOOD_TYPE, Goods, isEquipment, MoneyCurrency, WornItem } from "../types/good";
-import { drugs, fashionData, levelScrolls, skillBooks, moneyItems, redPackets, returnStones } from "./game-config";
+import { drugs, fashionData, giftPacks, levelScrolls, skillBooks, moneyItems, redPackets, returnStones } from "./game-config";
 import { equipmentCombatValue, equipmentSlotOrder, getAllEquipmentVariants, getMallGoods, getRecyclePrice } from "./equipments";
 import { materials } from "./game-config";
 import { bagCol, bagRow } from "./role";
@@ -61,6 +61,9 @@ export function rebuildItemIndex(): void {
   // #1798：红包（按兑换比例入账 + 累计充值额度）—— 也是「可使用的消耗品」，
   // 走的是账本 + 充值额度链路（useRedPacket）
   registerItems(redPackets, "red_packet");
+  // #2170：礼包（使用后展开内容清单发物品）—— 同样是「可使用的消耗品」，
+  // 走的是发奖链路（useGift），内容清单由服务端读库裁决
+  registerItems(giftPacks, "gift");
   registerItems(materials, "material");
 }
 

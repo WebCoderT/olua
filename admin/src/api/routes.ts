@@ -688,6 +688,33 @@ export const routes = {
      */
     send: (id: string) => `/admin/game-mail/roles/${encodeURIComponent(id)}`,
   },
+  /** adminGiftPack 模块（4 个接口） */
+  adminGiftPack: {
+    /**
+     * 礼包列表（GET /admin/gift-packs）
+     *
+     * 礼包配置表（一行 = 一个礼包）。`keyword` 模糊匹配 id / 名称 / 描述。
+     */
+    list: "/admin/gift-packs",
+    /**
+     * 新建礼包（POST /admin/gift-packs）
+     *
+     * 填礼包 id（小写字母开头）/ 名称 / 内容清单即可建。
+     */
+    create: "/admin/gift-packs",
+    /**
+     * 删除礼包（DELETE /admin/gift-packs/{id}）
+     *
+     * 只删配置行。**不碰玩家存档**：背包里还引用这个 id 的格子会变成「认不出的道具」——客户端与结算都只是安静跳过（用不了，也不报错）。
+     */
+    delete: (id: string) => `/admin/gift-packs/${encodeURIComponent(id)}`,
+    /**
+     * 编辑礼包（PATCH /admin/gift-packs/{id}）
+     *
+     * **部分更新**：只改请求体里出现的字段。`label` / `description` / `icon` 是文案与图标，
+     */
+    update: (id: string) => `/admin/gift-packs/${encodeURIComponent(id)}`,
+  },
   /** adminGrowthScalar 模块（2 个接口） */
   adminGrowthScalar: {
     /**

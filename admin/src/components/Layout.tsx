@@ -132,6 +132,7 @@ const NAV_GROUPS: NavBranch[] = [
           { to: "/items", label: "物品配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/drugs", label: "药品配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/money-items", label: "货币道具", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/gift-packs", label: "礼包管理", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/level-scrolls", label: "升级卷轴", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/skill-books", label: "技能书", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/red-packets", label: "红包配置", permission: PERMISSION.GAME_CONFIG_READ },

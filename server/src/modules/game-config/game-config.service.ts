@@ -19,6 +19,7 @@ import { EquipInAlignRepository } from "../../database/repositories/equip-in-ali
 import { FashionRepository, FashionListOptions } from "../../database/repositories/fashion.repository";
 import { ItemRepository, ItemListOptions } from "../../database/repositories/item.repository";
 import { MoneyItemRepository, MoneyItemListOptions } from "../../database/repositories/money-item.repository";
+import { GiftPackRepository, GiftPackListOptions } from "../../database/repositories/gift-pack.repository";
 import { TeleportRepository, TeleportListOptions } from "../../database/repositories/teleport.repository";
 import { WorldMapRepository } from "../../database/repositories/world-map.repository";
 import { LevelScrollRepository, LevelScrollListOptions } from "../../database/repositories/level-scroll.repository";
@@ -89,6 +90,7 @@ import {
   MonsterCardRow,
   MonsterCardStarRow,
   MoneyItemRow,
+  GiftPackRow,
   MapRow,
   MonsterRow,
   MonsterBehaviorRow,
@@ -153,6 +155,15 @@ import {
   RemoveLevelScrollResultDto,
   UpdateLevelScrollDto,
 } from "./dto/level-scroll.dto";
+import {
+  CreateGiftPackDto,
+  GiftPackDto,
+  GiftPackItemDto,
+  GiftPackQueryDto,
+  RemoveGiftPackResultDto,
+  UpdateGiftPackDto,
+  serializeGiftPackItems,
+} from "./dto/gift-pack.dto";
 import {
   CreateRebirthDto,
   RebirthDto,
@@ -340,6 +351,7 @@ export class GameConfigService {
     private readonly drugs: DrugRepository,
     private readonly items: ItemRepository,
     private readonly moneyItems: MoneyItemRepository,
+    private readonly giftPacks: GiftPackRepository,
     private readonly teleports: TeleportRepository,
     private readonly worldMap: WorldMapRepository,
     private readonly levelScrolls: LevelScrollRepository,
@@ -1333,6 +1345,97 @@ export class GameConfigService {
     const { changes } = this.moneyItems.remove(id);
     this.touchRuntime();
     return { id, removed: changes };
+  }
+
+  // —— 礼包（#2170）——
+
+  listGiftPacks(query: GiftPackQueryDto): PageResult<GiftPackDto> {
+    const options: GiftPackListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.giftPacks.list(options);
+    const total = this.giftPacks.count(options);
+    return { list: rows.map(GiftPackDto.from), total, page: options.page, size: options.size };
+  }
+
+  /** 配置快照 / 客户端物品索引用：全部礼包行 */
+  listGiftPackRows(): GiftPackRow[] {
+    return this.giftPacks.listAll();
+  }
+
+  /** 读取单个礼包（玩家使用 / 校验用；不存在返回 null） */
+  findGiftPack(id: string): GiftPackRow | undefined {
+    return this.giftPacks.findByKey(id);
+  }
+
+  createGiftPack(dto: CreateGiftPackDto): GiftPackDto {
+    const id = dto.id.trim();
+    if (this.giftPacks.findByKey(id)) {
+      throw BizException.conflict(BizCode.GIFT_PACK_ALREADY_EXISTS, `礼包 ${id} 已存在`);
+    }
+    this.assertGiftPackItems(dto.items);
+    const row: GiftPackRow = {
+      id,
+      label: dto.label,
+      description: dto.description ?? "",
+      icon: dto.icon ?? "",
+      items: serializeGiftPackItems(dto.items),
+      max_stack: dto.maxStack ?? 99,
+      sell_price: dto.sellPrice ?? 0,
+      bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      updated_at: Date.now(),
+    };
+    this.giftPacks.insert(row);
+    this.touchRuntime();
+    return GiftPackDto.from(this.requireGiftPack(id));
+  }
+
+  updateGiftPack(id: string, dto: UpdateGiftPackDto): GiftPackDto {
+    const existing = this.requireGiftPack(id);
+    if (dto.items !== undefined) this.assertGiftPackItems(dto.items);
+    const row: GiftPackRow = {
+      ...existing,
+      label: dto.label ?? existing.label,
+      description: dto.description ?? existing.description,
+      icon: dto.icon ?? existing.icon,
+      items: dto.items !== undefined ? serializeGiftPackItems(dto.items) : existing.items,
+      max_stack: dto.maxStack ?? existing.max_stack,
+      sell_price: dto.sellPrice ?? existing.sell_price,
+      bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      updated_at: Date.now(),
+    };
+    this.giftPacks.update(row);
+    this.touchRuntime();
+    return GiftPackDto.from(this.requireGiftPack(id));
+  }
+
+  removeGiftPack(id: string): RemoveGiftPackResultDto {
+    this.requireGiftPack(id);
+    const { changes } = this.giftPacks.remove(id);
+    this.touchRuntime();
+    return { id, removed: changes };
+  }
+
+  /** 礼包内容校验：每条 goodId 必须真实存在（任意系统物品），数量已在 DTO 层校验 */
+  private assertGiftPackItems(items: GiftPackItemDto[]): void {
+    for (const item of items) {
+      if (!item.goodId || !itemExists(item.goodId)) {
+        throw new BizException(
+          BizCode.GIFT_PACK_CONFIG_INVALID,
+          `礼包内容里的物品不存在：${item.goodId || "(空)"}`,
+        );
+      }
+    }
+  }
+
+  private requireGiftPack(id: string): GiftPackRow {
+    const row = this.giftPacks.findByKey(id);
+    if (!row) throw BizException.notFound(BizCode.GIFT_PACK_NOT_FOUND, `礼包 ${id} 不存在`);
+    return row;
   }
 
   // —— 传送点模板（#1472：可复用的外观；放在哪张图 / 通向哪里是「地图放置」的事）——
