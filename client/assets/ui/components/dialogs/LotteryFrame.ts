@@ -1,5 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
+import TabView from "../common/Tab";
 import ScrollArea from "../common/ScrollArea";
 
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -21,7 +22,7 @@ export const lotteryDialogPrefab = {
     summary: "lottery_summary",
     balanceGroup: "lottery_balance",
     balance: "lottery_balance_label",
-    tabsAnchor: "lottery_tabs_anchor",
+    tabView: "Tab",
     scroll: "lottery_list_scroll",
     emptyTip: "lottery_empty_tip",
     prevPageButton: "lottery_prev_page_button",
@@ -59,8 +60,8 @@ export const lotteryDialogPrefab = {
  * - 翻页行（#2031：每页 20 条分页 —— ghost 上一页/下一页 + 页码居中「N/M页 · 共X件」）；
  * - 页脚三件：今日次数标签 + 单抽 / 十连（gold 档；结果另开独立弹窗，#1989）。
  *
- * 页签条已烘进本 prefab（当前启用池数），奖品格走
- * `LotteryItemCell.prefab`（由本组件的 `cellPrefab` 引用）—— 骨架对内容零假设（#1474 口径）。
+ * 分类页签条由 `lib/Tab`（TabView）按奖池数据铺，奖品格走 `LotteryItemCell.prefab`
+ * （由 `cellPrefab` 引用）—— 骨架对内容零假设。
  */
 @ccclass("LotteryFrame")
 export default class LotteryFrame extends Component {
@@ -139,9 +140,12 @@ export default class LotteryFrame extends Component {
   }
   //#endregion
 
-  /** 奖池页签条锚点（静态页签已烘在下面；TS 只写后台池名 / 选中态） */
+  /** 奖池分类页签条（lib/Tab.prefab 实例根节点；组件在嵌套实例内部，持 Node 现取） */
   @property({ type: Node })
-  public tabsAnchor: Node | null = null;
+  public tabViewNode: Node | null = null;
+  public get tabView(): TabView | null {
+    return this.tabViewNode?.getComponent(TabView) ?? null;
+  }
 
   /** 页脚左侧的今日次数（「今日已抽 n/m 次」，文案运行时写） */
   @property({ type: Node })
@@ -181,7 +185,7 @@ export default class LotteryFrame extends Component {
       this.summaryLabel,
       this.balanceNode,
       this.balanceLabel,
-      this.tabsAnchor,
+      this.tabView,
       this.content,
       this.emptyTip,
       this.prevPageButton,

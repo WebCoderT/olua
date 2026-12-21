@@ -2,22 +2,22 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "b0185a90-5a44-402b-9d12-de6dd51dae93",
+  "uuid": "fc714f2e-07cd-49b8-9fa3-0cdb61f0c193",
   "files": [
-    ".jpg",
-    ".json"
+    ".json",
+    ".png"
   ],
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "b0185a90-5a44-402b-9d12-de6dd51dae93@6c48a",
+      "uuid": "fc714f2e-07cd-49b8-9fa3-0cdb61f0c193@6c48a",
       "displayName": "fashion",
       "id": "6c48a",
       "name": "texture",
       "userData": {
         "wrapModeS": "clamp-to-edge",
         "wrapModeT": "clamp-to-edge",
-        "imageUuidOrDatabaseUri": "b0185a90-5a44-402b-9d12-de6dd51dae93",
+        "imageUuidOrDatabaseUri": "fc714f2e-07cd-49b8-9fa3-0cdb61f0c193",
         "isUuid": true,
         "visible": false,
         "minfilter": "linear",
@@ -34,7 +34,7 @@
     },
     "f9941": {
       "importer": "sprite-frame",
-      "uuid": "b0185a90-5a44-402b-9d12-de6dd51dae93@f9941",
+      "uuid": "fc714f2e-07cd-49b8-9fa3-0cdb61f0c193@f9941",
       "displayName": "fashion",
       "id": "f9941",
       "name": "spriteFrame",
@@ -113,7 +113,7 @@
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "b0185a90-5a44-402b-9d12-de6dd51dae93@6c48a",
+        "imageUuidOrDatabaseUri": "fc714f2e-07cd-49b8-9fa3-0cdb61f0c193@6c48a",
         "atlasUuid": "",
         "trimType": "auto"
       },
@@ -127,8 +127,8 @@
   },
   "userData": {
     "type": "sprite-frame",
-    "hasAlpha": false,
+    "hasAlpha": true,
     "fixAlphaTransparencyArtifacts": false,
-    "redirect": "b0185a90-5a44-402b-9d12-de6dd51dae93@6c48a"
+    "redirect": "fc714f2e-07cd-49b8-9fa3-0cdb61f0c193@6c48a"
   }
 }

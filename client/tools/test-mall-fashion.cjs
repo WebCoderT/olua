@@ -125,7 +125,7 @@ try {
   check(/=> this\.reopen\(\)/.test(mallDialog), "重开走数据刷新回调，不重建骨架");
   check(/(?:instantiate|mountPrefab)\(prefab\)[\s\S]{0,240}getComponent\(MallCard\)/.test(mallDialog), "卡片由 MallCard.prefab 实例化");
   check(/private createCard\(/.test(mallDialog) && /private cardDataOf\(/.test(mallDialog), "卡片骨架与动态数据分离");
-  check(/card\.apply\(data, \{/.test(mallDialog) && /tab\.apply\(category\.label/.test(mallDialog), "卡片 / 页签只调 apply 填数据");
+  check(/card\.apply\(data, \{/.test(mallDialog) && /tabView\.setup\(\{/.test(mallDialog) && /tabView\.paint\(/.test(mallDialog), "卡片只调 apply、页签整条交给 lib/Tab 的 TabView.setup/paint 填数据");
   check(/this\.cards\.forEach\(\(card, index\)/.test(mallDialog) && !/card\.destroy\(\)/.test(mallDialog), "翻页只换数据与显隐，不再销毁卡片");
   check(!/private buildCard\(|private applyCard\(|UiHelper\.createNode|UiHelper\.createLabel/.test(mallDialog), "MallDialog 不再运行时拼 UI");
 

@@ -1,5 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
+import TabView from "../common/Tab";
 
 
 const { ccclass, property } = _decorator;
@@ -7,18 +8,17 @@ const { ccclass, property } = _decorator;
 /**
  * 商城窗本体 prefab 的运行时契约（#1627 批 4d，#1877 迁自 configs/layout/dialogs/economy.ts）
  *
- * 静态件（余额胶囊 / 页签容器 / 卡片区 / 空态提示 / 分页五件）在
+ * 静态件（页签容器 / 卡片区 / 空态提示 / 分页五件）在
  * `ui/prefabs/dialogs/MallDialog.prefab`，组件引用走本组件的 @property；
  * 本契约是**单测断言 prefab 结构的单一真相**。弹窗布局已内联进 MallDialog（#1873）。
  *
  * 分类页签与商品卡片由运营配置 / 分页数据驱动，数量不定，所以本体只持有两枚 prefab 引用
- * （`MallTab` / `MallCard`）与容器节点；页签 / 卡片的骨架全在各自 prefab 里，运行时只实例化。
+ * （页签 `lib/Tab` / 卡片 `MallCard`）与容器节点；骨架全在各自 prefab 里，运行时只填数据。
  */
 export const mallDialogPrefab = {
   name: "MallDialog",
   nodes: {
-    bindGold: "mall_bind_gold",
-    tabsRoot: "mall_tabs",
+    tabView: "Tab",
     list: "mall_list",
     cardGrid: "mall_card_grid",
     emptyTip: "mall_empty_tip",
@@ -37,16 +37,16 @@ export const mallDialogPrefab = {
  * 静态注入。外壳（底板 / 标题 / ×）由 `GameUiHelper.createDialog` 实例化
  * `DialogFrame.prefab` —— 底部那两行操作提示（原 `footTexts`）自 #1673 起整体删除。
  *
- * 承载壳内的固定件：绑定元宝胶囊（金点 + 数字）、分类页签容器、卡片区容器、空态提示、
+ * 承载壳内的固定件：分类页签容器、卡片区容器、空态提示、
  * 分页五件（首 / 上 / 页码 / 下 / 末）。
  *
  * ## 页签 / 卡片的数量与外观分开
  *
  * · 分类个数由运营在管理端增删（`getMallCategories()` 随快照下发）、卡片按页显示若干张 ——
- *   数量不定，所以本体只持有 `MallTab` / `MallCard` 两枚 prefab 引用；
+ *   数量不定，页签整条由 `lib/Tab` 组件按数据铺、卡片由 `MallCard` prefab 铺；
  * · 页签与卡片长什么样全在各自 prefab 里，运行时只实例化、填动态文本、切 active。
  *
- * 容器进 prefab 固定层级与 z 序：页签挂在 `mall_tabs`（余额胶囊之后、卡片区之前），
+ * 容器进 prefab 固定层级与 z 序：页签挂在 `mall_tabs`（卡片区之前），
  * 卡片挂在 `mall_list` 下的 `mall_card_grid`（Layout 自动排布，TS 不写坐标），
  * 分页五件仍是 `mall_list` 的直属子节点。
  */
@@ -61,17 +61,12 @@ export default class MallBody extends Component {
     return MallBody.prefab;
   }
 
-  /** 绑定元宝数字（购买成功后原地刷新） */
+  /** 分类页签组件节点（lib/Tab.prefab 实例根节点；组件在嵌套实例内部，持 Node 现取） */
   @property({ type: Node })
-  public bindGoldNode: Node | null = null;
-  /** `bindGold` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get bindGold(): Label | null {
-    return this.bindGoldNode?.getComponent(Label) ?? null;
+  public tabViewNode: Node | null = null;
+  public get tabView(): TabView | null {
+    return this.tabViewNode?.getComponent(TabView) ?? null;
   }
-
-  /** 分类页签容器（横向 Layout 自动排布，TS 不写坐标） */
-  @property({ type: Node })
-  public tabsRoot: Node | null = null;
   /** 卡片区（分页五件挂在它下面；坐标以它为原点） */
   @property({ type: Node })
   public list: Node | null = null;
@@ -81,9 +76,6 @@ export default class MallBody extends Component {
   /** 商品卡 prefab（一张卡的骨架两态全烘在 prefab） */
   @property({ type: Prefab })
   public cardPrefab: Prefab | null = null;
-  /** 分类页签 prefab（两态底板 / 两档字色全烘在 prefab） */
-  @property({ type: Prefab })
-  public tabPrefab: Prefab | null = null;
   /** 空态提示（当前分类没有上架商品 / 还没建分类时显示） */
   @property({ type: Node })
   public emptyTipNode: Node | null = null;
@@ -135,12 +127,10 @@ export default class MallBody extends Component {
   /** @property 引用是否齐全（缺一个就 fail-fast，不退回手拼） */
   public isComplete(): boolean {
     return [
-      this.bindGold,
-      this.tabsRoot,
+      this.tabView,
       this.list,
       this.cardGridNode,
       this.cardPrefab,
-      this.tabPrefab,
       this.emptyTip,
       this.firstPageButton,
       this.prevPageButton,

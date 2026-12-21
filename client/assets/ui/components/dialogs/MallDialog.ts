@@ -4,7 +4,7 @@ import StorageManager from "../../core/StorageManager";
 import BaseDialog from "./dialog-kit";
 import MallBody from "./MallBody";
 import MallCard, { MallCardData } from "./MallCard";
-import MallTab from "./MallTab";
+import TabView from "../common/Tab";
 import { hideStaticPreview } from "../../utils/node/NodeTree";
 import { bindGoodHoverDetail } from "../../helpers/parts/dialog-builder";
 import { formatGameAmount, getMallCategories, getMallDailyLimit, getMallPrice, getMallRequiredLevel, getMallStock, isMallGoodListed, mallGoodCategoryOf } from "../../../configs/game-config";
@@ -18,7 +18,7 @@ import { judgeLevelOf } from "../../core/level-gate";
 /**
  * 商城弹窗布局（只留运行时还需要的壳参数与分页档位；卡片 / 页签几何全在 prefab）
  *
- * 标准弹窗框 600×480。卡片骨架见 `MallCard.prefab`，分类页签见 `MallTab.prefab`，
+ * 标准弹窗框 600×480。卡片骨架见 `MallCard.prefab`，分类页签见 `lib/Tab.prefab`（TabView 组件），
  * 两态底板 / 字色 / 字号 / 摆位都由 prefab 决定，TS 不写坐标与静态样式（#2213 / #2220）。
  */
 const layout = {
@@ -53,10 +53,9 @@ function sortFashionGoodsByPrice(goods: Goods[]): Goods[] {
  * 商品 = 运营在管理端**手动上架**的物品（分类 + 上架清单都在服务端，快照下发）。
  * 本类只负责陈列与交互：售价 / 扣款 / 入包都在数据层。
  *
- * - 分类：顶部页签由 `MallTab.prefab` 实例化，点页签切分类；
+ * - 分类：顶部页签由 `lib/Tab`（TabView）按真实分类铺，点页签切分类；
  * - 列表：当前分类内分页陈列，`MallCard.prefab` 实例池按页复用，翻页只填数据；
- * - 购买：`StorageManager.buyMallGood`，服务端校验等级 / 限购 / 库存；
- * - 绑定元宝余额：购买成功后原地刷新。
+ * - 购买：`StorageManager.buyMallGood`，服务端校验等级 / 限购 / 库存。
  *
  * 整窗关闭只隐藏、重开只刷新数据（卡片池与事件都不重建）。
  */
@@ -69,15 +68,13 @@ export default class MallDialog extends BaseDialog {
   private cards: MallCard[] = [];
   private categories: Array<{ id: string; label: string }> = [];
   private activeCategory = "";
-  /** 分类页签实例（数量随快照变化，重开时按签名重建） */
-  private tabs: MallTab[] = [];
-  private tabsRoot: Node | null = null;
+  /** 分类页签条（lib/Tab.prefab 的 TabView 组件；按数据铺页签，重开时按签名重建） */
+  private tabView: TabView | null = null;
   private tabSignature = "";
   private goods: Goods[] = [];
   private page = 0;
   private pageCount = 1;
   private pageIndicator: Node | null = null;
-  private bindGoldLabel: Node | null = null;
   private emptyTip: Node | null = null;
   private detailDetach: (() => void) | null = null;
   private limits = new Map<string, MallLimit>();
@@ -93,21 +90,15 @@ export default class MallDialog extends BaseDialog {
   private reopen() {
     this.refreshSeq += 1;
     const signature = this.loadCatalog();
-    if (signature !== this.tabSignature && this.tabsRoot && isValid(this.tabsRoot)) {
-      this.tabs.forEach((tab) => {
-        if (!isValid(tab.node)) return;
-        tab.node.removeFromParent();
-        tab.node.destroy();
-      });
-      this.tabs = [];
+    // TabView.setup 内部按数量复用 / 重建页签；签名变化时重铺，否则只重画选中态
+    if (signature !== this.tabSignature && this.tabView && isValid(this.tabView.node)) {
       this.tabSignature = signature;
-      this.buildTabs(this.tabsRoot);
+      this.applyTabs();
     } else {
       this.refreshTabs();
     }
     this.page = 0;
     this.renderPage(0);
-    this.refreshBindGold();
     void this.loadLimits(this.refreshSeq);
   }
 
@@ -131,15 +122,13 @@ export default class MallDialog extends BaseDialog {
     this.cards = [];
     this.goods = [];
     this.categories = [];
-    this.tabs = [];
-    this.tabsRoot = null;
+    this.tabView = null;
     this.tabSignature = "";
     this.activeCategory = "";
     this.page = 0;
     this.pageCount = 1;
     this.cardArea = null;
     this.pageIndicator = null;
-    this.bindGoldLabel = null;
     this.emptyTip = null;
     this.limits = new Map();
     this.view = null;
@@ -150,20 +139,19 @@ export default class MallDialog extends BaseDialog {
     dialog.getChildByName(`${layout.name}_close_button`)?.on(Node.EventType.TOUCH_END, () => this.close(), this);
     this.mountPrefab(dialog);
 
-    // 必须先于 buildTabs：页签是按 this.categories 建的
+    // 必须先于 applyTabs：页签是按 this.categories 建的
     this.refreshSeq += 1;
     this.tabSignature = this.loadCatalog();
-    this.tabsRoot = this.view!.tabsRoot;
-    this.buildTabs(this.tabsRoot);
+    this.tabView = this.view!.tabView;
+    this.applyTabs();
     this.renderPage(0);
-    this.refreshBindGold();
     void this.loadLimits(this.refreshSeq);
   }
 
   /**
    * 挂本体 prefab
    *
-   * 余额胶囊 / 页签容器 / 卡片网格 / 空态 / 分页五件都是实体节点，这里只接线。
+   * 页签容器 / 卡片网格 / 空态 / 分页五件都是实体节点，这里只接线。
    * prefab 未注入或缺件直接抛错 —— 不再保留手拼兜底（两套真相）。
    */
   private mountPrefab(dialog: Node): void {
@@ -173,18 +161,15 @@ export default class MallDialog extends BaseDialog {
     const view = node.getComponent(MallBody);
     if (!view || !view.isComplete()) {
       node.destroy();
-      throw new Error("MallDialog: MallBody @property 引用不全（cardGrid / cardPrefab / tabPrefab 必填）");
+      throw new Error("MallDialog: MallBody @property 引用不全（tabView / cardGrid / cardPrefab 必填）");
     }
     this.view = view;
-    // 旧内联样例与新嵌套样例都隐藏；运行时看到的只有数据填出来的卡片 / 页签
-    hideStaticPreview(view.tabsRoot);
+    // 静态样例只在卡片区 / 列表里还有；页签条由 lib/Tab 按数据铺，本身是空锚点
     hideStaticPreview(view.cardGridNode);
     hideStaticPreview(view.list);
     this.cardArea = view.cardGridNode;
-    this.tabsRoot = view.tabsRoot;
     this.emptyTip = view.emptyTip ? view.emptyTip.node : null;
     this.pageIndicator = view.pageIndicator ? view.pageIndicator.node : null;
-    this.bindGoldLabel = view.bindGold ? view.bindGold.node : null;
     view.firstPageButton?.onTap(() => this.renderPage(0), this);
     view.prevPageButton?.onTap(() => this.renderPage(this.page - 1), this);
     view.nextPageButton?.onTap(() => this.renderPage(this.page + 1), this);
@@ -305,25 +290,20 @@ export default class MallDialog extends BaseDialog {
     const limits = await StorageManager.buyMallGood(goodId);
     if (!limits) return;
     this.limits.set(limits.goodId, limits);
-    this.refreshBindGold();
     this.renderPage(this.page);
   }
 
-  /** 分类页签：一枚 prefab 实例化 N 份，挂到横向 Layout 容器上 */
-  private buildTabs(parent: Node) {
-    this.tabs = this.categories.map((category) => {
-      const prefab = this.view?.tabPrefab;
-      if (!prefab) throw new Error("MallDialog: tabPrefab 未绑定");
-      const node = mountPrefab(prefab);
-      const tab = node.getComponent(MallTab);
-      if (!tab || !tab.isComplete()) {
-        node.destroy();
-        throw new Error("MallDialog: MallTab @property 引用不全");
-      }
-      parent.addChild(node);
-      return tab;
+  /** 分类页签：把真实分类交给 lib/Tab 组件铺页签（尺寸 / 两态外观全在 prefab） */
+  private applyTabs() {
+    const tabView = this.tabView;
+    if (!tabView || !isValid(tabView.node)) return;
+    if (!tabView.isComplete()) throw new Error("MallDialog: Tab.itemPrefab 未绑定（请在编辑器里绑 TabItem.prefab）");
+    tabView.setup({
+      keys: this.categories.map((category) => category.id),
+      texts: this.categories.map((category) => category.label),
+      active: this.activeCategory,
+      onSelect: (key) => this.switchCategory(key),
     });
-    this.refreshTabs();
   }
 
   /** 切到某分类：换当前页签高亮、重算页数并回到第一页 */
@@ -335,13 +315,9 @@ export default class MallDialog extends BaseDialog {
     this.renderPage(0);
   }
 
-  /** 页签高亮：两态底板 / 两档字色都烘在 prefab，这里只切 active */
+  /** 页签高亮：只重画选中态（TabView.paint 内部切 tone，不重建） */
   private refreshTabs() {
-    this.tabs.forEach((tab, index) => {
-      const category = this.categories[index];
-      if (!category || !isValid(tab.node)) return;
-      tab.apply(category.label, category.id === this.activeCategory, () => this.switchCategory(category.id));
-    });
+    if (this.tabView && isValid(this.tabView.node)) this.tabView.paint(this.activeCategory);
   }
 
   /** 每页件数 = 列数 × 每页行数 */
@@ -394,14 +370,6 @@ export default class MallDialog extends BaseDialog {
     this.view?.prevPageButton?.setInteractable(!atFirstPage);
     this.view?.nextPageButton?.setInteractable(!atLastPage);
     this.view?.lastPageButton?.setInteractable(!atLastPage);
-  }
-
-  /** 刷新绑定元宝余额（购买成功后调用） */
-  private refreshBindGold() {
-    const role = StorageManager.findOnlineRole();
-    if (!this.bindGoldLabel || !isValid(this.bindGoldLabel) || !role) return;
-    const label = this.bindGoldLabel.getComponent(Label);
-    if (label) label.string = getText("label_bind_gold", { value: formatGameAmount(role.bindGold) });
   }
 
   /** 悬停详情：编排走 bindGoodHoverDetail，翻页 / 关窗时主动收 */

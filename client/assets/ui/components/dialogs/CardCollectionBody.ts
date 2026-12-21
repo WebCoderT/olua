@@ -1,5 +1,5 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
-import TabStrip from "./TabStrip";
+import TabView from "../common/Tab";
 import ToneButton from "../common/ToneButton";
 
 const { ccclass, property } = _decorator;
@@ -7,7 +7,7 @@ const { ccclass, property } = _decorator;
 /**
  * 卡片收集窗本体 prefab 的运行时契约
  *
- * 所有版式、固定文案、页签、10 个卡片槽、翻页条都烘在 `CardCollectionDialog.prefab`。
+ * 版式、卡片槽、翻页条烘在 `CardCollectionDialog.prefab`；分类页签条走 `lib/Tab` 组件。
  * 运行时只写动态数据：分类筛选、当前页、卡片名称 / 星级 / 收集状态、图片帧、汇总数字。
  * 缺任一引用直接 fail fast，不退回代码拼 UI（用户硬规则 #2142）。
  */
@@ -17,10 +17,11 @@ export default class CardCollectionBody extends Component {
   public static setPrefab(prefab: Prefab | null): void { CardCollectionBody.prefab = prefab; }
   public static getPrefab(): Prefab | null { return CardCollectionBody.prefab; }
 
+  /** 分类页签条（lib/Tab.prefab 实例根节点；组件在嵌套实例内部，持 Node 现取） */
   @property({ type: Node })
-  public tabBarNode: Node | null = null;
-  public get tabBar(): TabStrip | null {
-    return this.tabBarNode?.getComponent(TabStrip) ?? null;
+  public tabViewNode: Node | null = null;
+  public get tabView(): TabView | null {
+    return this.tabViewNode?.getComponent(TabView) ?? null;
   }
 
   @property({ type: Node })
@@ -61,7 +62,7 @@ export default class CardCollectionBody extends Component {
 
   public isComplete(): boolean {
     return !!(
-      this.tabBar && this.summaryCollected && this.summaryTotal &&
+      this.tabView && this.summaryCollected && this.summaryTotal &&
       this.slots.length === 10 && this.slots.every((slot) => !!slot && slot.isValid) &&
       this.prevButton && this.nextButton && this.pageCurrent && this.pageTotal
     );

@@ -20,10 +20,10 @@ import LayerManager from "./LayerManager";
  * `apply(slot, null)` = 摘掉该槽；记录没变且节点健在时复用在播的特效（不闪）。
  */
 export default class StatusEffectLayer {
-  /** 在播的特效（槽位 -> 节点 + 记录 + 当前挂点） */
+  /** 在播的特效（槽位 -> 节点 + 记录 + 当前挂点 + 是否挂在角色节点内） */
   private effectNodes = new Map<
     string,
-    { node: Node; record: SkillEffectConfig; offsetX: number; offsetY: number; direction: number }
+    { node: Node; record: SkillEffectConfig; offsetX: number; offsetY: number; direction: number; inRole: boolean }
   >();
   /** 特效跟随的宿主节点（组合根注入；特效节点在特效层，不能直接挂在宿主下） */
   private owner: Node | null = null;
@@ -66,19 +66,22 @@ export default class StatusEffectLayer {
     if (same && this.effectNodes.has(slot)) return;
     this.destroyEffect(slot);
     const node = GameUiHelper.createSkillEffect(`status_effect_${slot}`);
-    // 地面圈 / 脚下光环压在角色身体下方：优先挂进 BasicRole 内的 effect_under_slot，
-    // 这样它跟角色一起参与 Y 排序；旧 prefab 没槽位时才退回独立 effect_under_layer。
+    // 自身特效一律挂在角色节点里（BasicRole），跟角色一起参与 Y 排序、随节点移动，
+    // 不再走全局 EffectLayer / EffectUnderLayer —— 只有旧 prefab 没槽位时才回落到图层。
+    let inRole = false;
     if (record.layer === "under") {
-      const slot = this.effectUnderSlot();
-      if (slot) slot.addChild(node);
+      const anchor = this.effectUnderSlot();
+      if (anchor) { anchor.addChild(node); inRole = true; }
       else LayerManager.addToEffectUnderLayer(node);
     } else {
-      LayerManager.addToEffectLayer(node);
+      const anchor = this.effectSlot();
+      if (anchor) { anchor.addChild(node); inRole = true; }
+      else LayerManager.addToEffectLayer(node);
     }
     const scale = record.scale > 0 ? record.scale : 1;
     node["setScale"](scale, scale, 1);
     // 挂点一次算好（不用「先填 0 再立刻重算」）：朝向取不到就按记录的第 0 组兜底
-    const entry = { node, record, ...this.offsetOf(record, this.facing()) };
+    const entry = { node, record, inRole, ...this.offsetOf(record, this.facing()) };
     this.effectNodes.set(slot, entry);
     // 先摆到宿主当前位置，加载完成前不至于出现在原点
     this.followOwner(entry);
@@ -103,14 +106,20 @@ export default class StatusEffectLayer {
     });
   }
 
-  /** 每帧驱动：特效跟随宿主移动 + 朝向变了换一组偏移 */
+  /** 每帧驱动：朝向变了换一组偏移；挂图层的还要跟随宿主世界坐标（挂角色内的自动跟随） */
   tick() {
-    if (this.owner && isValid(this.owner) && this.effectNodes.size) {
-      const position = this.owner.getWorldPosition();
+    if (this.effectNodes.size) {
+      const position = this.owner && isValid(this.owner) ? this.owner.getWorldPosition() : null;
       for (const entry of this.effectNodes.values()) {
         if (!isValid(entry.node)) continue;
-        this.applyOffset(entry);
-        entry.node.setWorldPosition(position.x + entry.offsetX, position.y + entry.offsetY, position.z);
+        if (!this.applyOffset(entry) && !position) continue;
+        if (entry.inRole) {
+          // 挂在角色节点内：本地坐标 = 相对角色原点的偏移，父节点移动自动跟随
+          entry.node.setPosition(entry.offsetX, entry.offsetY, 0);
+        } else if (position) {
+          // 回落全局图层：按世界坐标跟随
+          entry.node.setWorldPosition(position.x + entry.offsetX, position.y + entry.offsetY, position.z);
+        }
       }
     }
   }
@@ -146,13 +155,14 @@ export default class StatusEffectLayer {
     };
   }
 
-  private applyOffset(entry: { record: SkillEffectConfig; offsetX: number; offsetY: number; direction: number }) {
+  private applyOffset(entry: { record: SkillEffectConfig; offsetX: number; offsetY: number; direction: number }): boolean {
     const direction = this.facing();
-    if (direction === entry.direction) return;
+    if (direction === entry.direction) return false;
     const next = this.offsetOf(entry.record, direction);
     entry.direction = next.direction;
     entry.offsetX = next.offsetX;
     entry.offsetY = next.offsetY;
+    return true;
   }
 
   /** 脚下特效槽：BasicRole.prefab 里的空节点，渲染顺序排在身体之前 */
@@ -161,9 +171,20 @@ export default class StatusEffectLayer {
     return this.owner.getChildByName("effect_under_slot") ?? this.owner;
   }
 
-  private followOwner(entry: { node: Node; offsetX: number; offsetY: number }) {
+  /** 身上特效槽：BasicRole.prefab 里的空节点，渲染顺序排在身体之后（盖在角色身上） */
+  private effectSlot(): Node | null {
+    if (!this.owner || !isValid(this.owner)) return null;
+    return this.owner.getChildByName("effect_slot");
+  }
+
+  private followOwner(entry: { node: Node; offsetX: number; offsetY: number; inRole: boolean }) {
     if (!this.owner || !isValid(this.owner) || !isValid(entry.node)) return;
-    const position = this.owner.getWorldPosition();
-    entry.node.setWorldPosition(position.x + entry.offsetX, position.y + entry.offsetY, position.z);
+    if (entry.inRole) {
+      // 挂在角色内：本地坐标 = 相对角色原点的偏移
+      entry.node.setPosition(entry.offsetX, entry.offsetY, 0);
+    } else {
+      const position = this.owner.getWorldPosition();
+      entry.node.setWorldPosition(position.x + entry.offsetX, position.y + entry.offsetY, position.z);
+    }
   }
 }

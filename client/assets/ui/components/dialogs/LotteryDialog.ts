@@ -1,6 +1,6 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
 import { isValid, Node, Size } from "cc";
-import TabStrip from "./TabStrip";
+import TabView from "../common/Tab";
 import LotteryFrame from "./LotteryFrame";
 import LotteryItemCell from "./LotteryItemCell";
 import { getText } from "../../../configs/texts";
@@ -55,8 +55,8 @@ export default class LotteryDialog extends BaseDialog {
 
   /** 静态骨架（prefab 未注入 = 场景配置错误，抛错暴露，LeaderboardFrame 同款） */
   private frame: LotteryFrame | null = null;
-  /** 页签条（prefab 锚点上的 TabStrip 组件，静态页签已烘好） */
-  private tabStrip: TabStrip | null = null;
+  /** 奖池分类页签条（lib/Tab.prefab 的 TabView 组件；按数据铺页签） */
+  private tabView: TabView | null = null;
   /** 奖池（打开时拉一次；服务端已按 sort_order 排好序） */
   private pools: LotteryPoolView[] = [];
   /** 当前池 id（页签键 = 池 id 的字符串形式） */
@@ -92,7 +92,7 @@ export default class LotteryDialog extends BaseDialog {
   /** 弹窗节点已失效（场景切换）时清引用，下次打开按全量重建走 */
   protected reset() {
     this.frame = null;
-    this.tabStrip = null;
+    this.tabView = null;
     this.pools = [];
     this.activePoolId = 0;
     this.page = 0;
@@ -115,12 +115,6 @@ export default class LotteryDialog extends BaseDialog {
     }
     this.frame = frame;
     this.body!.addChild(node);
-    // prefab 的 Label 是系统字体：运行时注入默认字体（#1407 同款）
-    // 页签条是骨架锚点上的静态件（编辑器可直接改），这里只取组件写后台池名 / 选中态
-    this.tabStrip = frame.tabsAnchor?.getComponent(TabStrip) ?? null;
-    if (!this.tabStrip) {
-      throw new Error("LotteryDialog: lottery_tabs_anchor 上缺 TabStrip 组件（prefab 被改坏了？）");
-    }
     // 页脚三键
     frame.drawOneButton?.onTap(() => void this.draw(1), this);
     frame.drawTenButton?.onTap(() => void this.draw(10), this);
@@ -140,18 +134,22 @@ export default class LotteryDialog extends BaseDialog {
     if (seq !== this.refreshSeq || !this.frame || !isValid(this.frame.node)) return;
     this.pools = info?.pools ?? [];
     this.activePoolId = this.pools[0]?.id ?? 0;
-    // 页签数量 / 位置 / 尺寸 / 字号全在 prefab；后端池多于静态槽位时 TabStrip 直接抛错（先改 prefab）
-    const pools = this.pools;
-    if (pools.length > 0) {
-      this.tabStrip?.setup({
-        keys: pools.map((pool) => `${pool.id}`),
-        texts: pools.map((pool) => pool.name),
-        active: pools.some((pool) => pool.id === this.activePoolId) ? `${this.activePoolId}` : `${pools[0].id}`,
-        namePrefix: LOTTERY_FRAME.name,
-        onSelect: (key) => this.selectPool(Number(key)),
-      });
-    }
+    this.applyTabs();
     this.render();
+  }
+
+  /** 分类页签：把真实奖池交给 lib/Tab 组件铺页签（尺寸 / 两态外观全在 prefab） */
+  private applyTabs() {
+    const tabView = this.frame?.tabView ?? this.tabView;
+    if (!tabView || !isValid(tabView.node)) return;
+    this.tabView = tabView;
+    if (!tabView.isComplete()) throw new Error("LotteryDialog: Tab.itemPrefab 未绑定（请在编辑器里绑 TabItem.prefab）");
+    tabView.setup({
+      keys: this.pools.map((pool) => `${pool.id}`),
+      texts: this.pools.map((pool) => pool.name),
+      active: `${this.activePoolId}`,
+      onSelect: (key) => this.selectPool(Number(key)),
+    });
   }
 
   /** 切到某奖池：换页签高亮 + 回到第一页（原窗始终是池视图，#1989） */
@@ -159,8 +157,13 @@ export default class LotteryDialog extends BaseDialog {
     if (this.activePoolId === poolId) return;
     this.activePoolId = poolId;
     this.page = 0;
-    this.tabStrip?.paint(`${poolId}`);
+    this.refreshTabs();
     this.render();
+  }
+
+  /** 页签高亮：只重画选中态（TabView.paint 内部切 tone，不重建） */
+  private refreshTabs() {
+    if (this.tabView && isValid(this.tabView.node)) this.tabView.paint(`${this.activePoolId}`);
   }
 
   //#endregion
@@ -188,7 +191,7 @@ export default class LotteryDialog extends BaseDialog {
     const frame = this.frame;
     if (!frame) return;
     if (frame.emptyTipNode) frame.emptyTipNode.active = empty;
-    if (frame.tabsAnchor) frame.tabsAnchor.active = !empty;
+    if (frame.tabViewNode) frame.tabViewNode.active = !empty;
     if (frame.scroll) frame.scroll.active = !empty;
     if (frame.balanceNode) frame.balanceNode.active = !empty;
     if (frame.prevPageButtonNode) frame.prevPageButtonNode.active = !empty;

@@ -46,7 +46,7 @@ const SOUND_ENABLED_KEY = "sound_enabled";
  * ## 为什么点击音不走「逐个按钮写一行」
  *
  * 按钮散在三十多个文件里，靠人记着挂必然漏。所以口径是：**共用按钮组件**（`ToneButton` /
- * `CheckToggle` / `MallTab` / 各类卡片 View 等 prefab 实例）在自己的 `onLoad` 里贴一行
+ * `CheckToggle` / 各类卡片 View 等 prefab 实例）在自己的 `onLoad` 里贴一行
  * `SoundManager.bindClick(this.node)`，手写的按钮在构造处贴一行。
  * 漏了的表现是「这个按钮不响」而不是报错，所以加新按钮时**顺手看一眼用了哪个组件 / 构造入口**。
  * （#2291 起 `UiHelper.createButton` / `createToggle` 工厂已删除，不再有「工厂自动挂」这条路径。）

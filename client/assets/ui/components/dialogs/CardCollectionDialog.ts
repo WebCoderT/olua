@@ -12,6 +12,17 @@ import CardCollectionCard from "./CardCollectionCard";
 const DIALOG_NAME = "card_collection_dialog";
 const DEFAULT_CATEGORY: CardCollectionCategory = "all";
 
+/** 分类页签文案（键来自服务端 quality 派生：apply-snapshot 的 CARD_QUALITY_CATEGORY + all） */
+const CATEGORY_LABELS: Record<CardCollectionCategory, string> = {
+  all: "全部",
+  common: "普通",
+  rare: "稀有",
+  legend: "传说",
+  collectible: "珍藏",
+  special: "特殊",
+};
+const CATEGORY_KEYS = Object.keys(CATEGORY_LABELS) as CardCollectionCategory[];
+
 function active(node: Node | null, on: boolean) {
   if (node && isValid(node)) node.active = on;
 }
@@ -73,9 +84,11 @@ export default class CardCollectionDialog {
     blockClickThrough(node);
     mountShellBody(node, host);
 
-    const bar = view.tabBar;
-    if (!bar) throw new Error("CardCollectionDialog: prefab has no TabStrip");
-    bar.bindStatic({
+    const tabView = view.tabView;
+    if (!tabView || !tabView.isComplete()) throw new Error("CardCollectionDialog: Tab.itemPrefab 未绑定（请在编辑器里绑 TabItem.prefab）");
+    tabView.setup({
+      keys: CATEGORY_KEYS,
+      texts: CATEGORY_KEYS.map((key) => CATEGORY_LABELS[key]),
       active: DEFAULT_CATEGORY,
       onSelect: (key) => { this.category = key; this.page = 0; this.render(); },
     });
@@ -124,7 +137,7 @@ export default class CardCollectionDialog {
     this.page = Math.min(pages - 1, Math.max(0, this.page));
     const rows = all.slice(this.page * CARD_COLLECTION_PAGE_SIZE, (this.page + 1) * CARD_COLLECTION_PAGE_SIZE);
 
-    view.tabBar?.paint(this.category);
+    view.tabView?.paint(this.category);
     if (view.summaryCollected) view.summaryCollected.string = String(roleCards.filter((row) => row.count > 0).length);
     if (view.summaryTotal) view.summaryTotal.string = String(cardCollectionEntries.length);
     if (view.pageCurrent) view.pageCurrent.string = String(this.page + 1);
