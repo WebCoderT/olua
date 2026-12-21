@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { equipmentsApi, equipmentVariantsApi, formatTime, OCCUPATION_LABELS, PERMISSION, SEX_LABELS, slotLabel } from "../api";
+import { equipmentsApi, formatTime, OCCUPATION_LABELS, PERMISSION, SEX_LABELS, slotLabel } from "../api";
 import type {
   ConfigAttributes,
   CreateEquipment,
   Equipment,
   EquipmentListItem,
   EquipmentSlotSummary,
-  EquipmentVariantRebuildResult,
   PageResult,
 } from "../api";
 import { AttributesGrid, crossedRangeKeys } from "../components/AttributesEditor";
 import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { useEntityOptions } from "../components/entity/catalog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { EquipmentVariantsDialog } from "../components/EquipmentVariantsDialog";
 import { equipmentAssetRoot } from "./equipmentAssetRoot";
 import { FrameAnimation } from "../components/FrameAnimation";
 import { GameIcon } from "../components/GameImage";
@@ -278,8 +276,8 @@ function EquipmentCreateDialog({
           </p>
         ) : null}
         <p className="text-xs text-ink-5">
-          新建会<b className="text-ink-4">连带展开这件装备的全部前后缀变体</b>（档数取「装备设置」里的前缀 /
-          后缀档数，出厂 15 个）—— 变体才是客户端真正认得的东西，少了它们商城与掉落都挂不上。
+          新建的就是装备本身；装备不再生成变体，掉落只会得到最基础的前后缀（普通的 / 人级）。
+          前后缀档位（倍率 / 文案 / 颜色）保留给以后的强化与洗炼使用。
         </p>
       </div>
     </Modal>
@@ -452,8 +450,8 @@ function EquipmentEditDialog({
       title={<>编辑装备 · {initial.id}</>}
       hint={
         <>
-          部位 {slotLabel(initial.slot)}（不可改）· 变体属性 = 这里的基础属性 × 前后缀倍率，改基础件即改全部 15 个变体。
-          资源路径与几何是**出厂值**：工作台（装备对齐 / 内观对齐）调过的装备，实际效果以工作台为准、每次进图另发。
+          部位 {slotLabel(initial.slot)}（不可改）· 这里是装备的基础属性；当前掉落只出最基础的前后缀（普通的 / 人级），
+          前后缀倍率留作以后强化 / 洗炼使用。资源路径与几何是**出厂值**：工作台（装备对齐 / 内观对齐）调过的装备，实际效果以工作台为准、每次进图另发。
         </>
       }
       size="lg"
@@ -631,13 +629,13 @@ function EquipmentEditDialog({
 /**
  * 装备配置管理（#252 只能改；#773 起可新建 / 删除，列表按部位拆页签）
  *
- * **只收基础件**（如 `cloth_1`）：变体（`_pXsY`）是基础件乘前后缀倍率展开的，运营通常只改
- * 基础件这一份（要逐档微调在列表上点「N 个变体」）。
+ * **只收装备本身**（如 `cloth_1`）：装备不再有变体概念，前后缀档位（倍率 / 文案 / 颜色）留作
+ * 以后强化、洗炼使用，当前掉落与获取一律只出最基础的前后缀。
  *
  * 三件事：
  * - **页签**按部位切（`summary` 给的件数），顺序 = 槽位表 `sort_order`；
- * - **新建**：只填身份 + 基础数值，资源与属性从同部位的模板复制，服务端**连带展开全部变体**；
- * - **删除**：连带删变体与工作台几何；商城还在架就拒绝（先下架），玩家身上的引用会失效
+ * - **新建**：只填身份 + 基础数值，资源与属性从同部位的模板复制；
+ * - **删除**：连带删工作台几何；商城还在架就拒绝（先下架），玩家身上的引用会失效
  *   （确认弹窗讲清这条）。
  *
  * 商城售价不在这里（唯一写入口归「商城」页）。写操作要 `gameConfig:write`。
@@ -654,14 +652,10 @@ export function EquipmentsPage() {
   const [data, setData] = useState<PageResult<EquipmentListItem> | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Equipment | null>(null);
-  /** 变体弹窗（#781：变体不再单开一页，从列表的「N 个变体」点开） */
-  const [variantsOf, setVariantsOf] = useState<Equipment | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Equipment | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
-  const [rebuildOpen, setRebuildOpen] = useState(false);
-  const [rebuilding, setRebuilding] = useState(false);
 
   /** 页签件数（新建 / 删除后要重拉，否则页签上的数会落后于列表） */
   const loadSummary = useCallback(async () => {
@@ -759,11 +753,11 @@ export function EquipmentsPage() {
     }
   };
 
-  /** 新建（#773）：服务端连带展开全部变体；建完切到该部位的页签，否则新装备会被当前筛选藏起来 */
+  /** 新建（#773）：建完切到该部位的页签，否则新装备会被当前筛选藏起来 */
   const submitCreate = async (value: CreateEquipment): Promise<boolean> => {
     try {
       const result = await equipmentsApi.create(value);
-      toastSuccess(`装备「${result.equipment.label}」已新建（连带 ${result.variants} 个变体）`);
+      toastSuccess(`装备「${result.equipment.label}」已新建`);
       setCreating(false);
       setActiveSlot(result.equipment.slot);
       setPage(1);
@@ -775,13 +769,13 @@ export function EquipmentsPage() {
     }
   };
 
-  /** 删除（#773）：连带删变体与工作台几何；商城还在架会 409（请求层把服务端文案弹出来） */
+  /** 删除（#773）：连带删工作台几何；商城还在架会 409（请求层把服务端文案弹出来） */
   const submitDelete = async () => {
     if (!deleting) return;
     setDeletingBusy(true);
     try {
-      const result = await equipmentsApi.delete(deleting.id);
-      toastSuccess(`已删除装备「${deleting.label}」（连带 ${result.variants} 个变体）`);
+      await equipmentsApi.delete(deleting.id);
+      toastSuccess(`已删除装备「${deleting.label}」`);
       setDeleting(null);
       // 删空的页签会变成 0 件：留在原页签没意义，回「全部」看全景
       setActiveSlot((current) => {
@@ -796,38 +790,18 @@ export function EquipmentsPage() {
     }
   };
 
-  /** 重建全部装备变体（#697）：按当前前后缀倍率整批重算；卖价保留、属性 / 名称 / 等级覆盖 */
-  const submitRebuild = async () => {
-    setRebuilding(true);
-    try {
-      const result: EquipmentVariantRebuildResult = await equipmentVariantsApi.rebuild();
-      toastSuccess(`已重建 ${result.variants} 个装备变体（${result.bases} 基础件 × ${result.combos} 组合）`);
-      setRebuildOpen(false);
-      await Promise.all([load(), loadSummary()]);
-    } catch {
-      /* 错误已由请求层统一提示 */
-    } finally {
-      setRebuilding(false);
-    }
-  };
-
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="装备配置"
         actions={
           canWrite ? (
-            <div className="flex gap-2">
-              <Button variant="outline" disabled={rebuilding} onClick={() => setRebuildOpen(true)}>
-                重新生成变体
-              </Button>
-              <Button onClick={() => setCreating(true)}>新建装备</Button>
-            </div>
+            <Button onClick={() => setCreating(true)}>新建装备</Button>
           ) : null
         }
-        description={<>只收基础件（如 cloth_1），变体（_pXsY）是基础件乘前后缀倍率展开的 —— 通常只改基础件这一份，
-            要逐档微调就在列表里点「N 个变体」，弹窗里能看能改每一档。列表按部位分页签；新建一件会连带展开它的全部变体，
-            删除会连带删掉变体与工作台几何（商城还在架时不许删，先下架）。名称 / 描述 / 职业性别 / 图标与图集 / 标签 / 缩放 / 锚点 /
+        description={<>装备不再有变体：列表只收装备本身（如 cloth_1），掉落与获取一律只出最基础的前后缀
+            （普通的 / 人级）。前后缀档位（倍率 / 文案 / 颜色）保留给以后的强化与洗炼使用。列表按部位分页签；
+            删除会连带删工作台几何（商城还在架时不许删，先下架）。名称 / 描述 / 职业性别 / 图标与图集 / 标签 / 缩放 / 锚点 /
             8 向位置都在编辑弹窗里；商城售价归「商城」页，不在这里。</>}
       />
 
@@ -884,7 +858,6 @@ export function EquipmentsPage() {
                 <th className={thClass}>名称</th>
                 <th className={thClass}>等级</th>
                 <th className={thClass}>售卖价</th>
-                <th className={thClass}>变体</th>
                 <th className={thClass}>属性摘要</th>
                 <th className={thClass}>掉落绑定</th>
                 <th className={thClass}>更新时间</th>
@@ -909,17 +882,6 @@ export function EquipmentsPage() {
                   <td className={`${tdClass} font-medium text-ink-1`}>{item.label}</td>
                   <td className={tdClass}>{item.level}</td>
                   <td className={tdClass}>{item.sellPrice}</td>
-                  <td className={tdClass}>
-                    {/* 件数就是入口（#781）：点开是这个变体的弹窗，不再跳独立页 */}
-                    <button
-                      type="button"
-                      title="看这件装备的全部变体"
-                      className="rounded-md border border-line-strong px-2 py-0.5 text-xs text-ink-3 transition hover:border-gold/60 hover:bg-gold/10 hover:text-gold-hi"
-                      onClick={() => setVariantsOf(item)}
-                    >
-                      {item.variantCount ?? 0} 个
-                    </button>
-                  </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{attributeSummary(item)}</td>
                   <td className={tdClass}>
                     <Badge tone={item.bindOnDrop ? "warn" : "muted"}>{item.bindOnDrop ? "强制绑定" : "—"}</Badge>
@@ -972,12 +934,6 @@ export function EquipmentsPage() {
         onSubmit={submitDialog}
       />
 
-      <EquipmentVariantsDialog
-        equipment={variantsOf}
-        onClose={() => setVariantsOf(null)}
-        onChanged={() => void load()}
-      />
-
       <EquipmentCreateDialog
         open={creating}
         slots={summary?.slots ?? []}
@@ -991,7 +947,7 @@ export function EquipmentsPage() {
         title={deleting ? `删除装备「${deleting.label}」？` : "删除装备？"}
         description={
           deleting
-            ? `会连带删除 ${deleting.id} 的全部前后缀变体，以及「装备对齐 / 内观对齐」工作台里指向它的几何。` +
+            ? `会连带删除「装备对齐 / 内观对齐」工作台里指向 ${deleting.id} 的几何。` +
               "背包或身上还引用这件装备的角色，那些格子会变成认不出的路径（属性不再生效）—— 删之前先确认没人穿着。" +
               "商城还在架时服务端会拒绝，先去「商城」页下架。"
             : undefined
@@ -1002,15 +958,6 @@ export function EquipmentsPage() {
         onCancel={() => setDeleting(null)}
       />
 
-      <ConfirmDialog
-        open={rebuildOpen}
-        title="重新生成全部装备变体？"
-        description="按当前前后缀倍率整批重算：属性 / 名称 / 穿戴等级会被覆盖；卖价保留原值（新增组合按公式垫底）。档位缩小后，被删档的变体行会消失 —— 身上还穿 / 背包还放的该档装备会变成无效引用。服务端即时生效，客户端下次拉配置生效。"
-        confirmText="重新生成"
-        loading={rebuilding}
-        onConfirm={() => void submitRebuild()}
-        onCancel={() => setRebuildOpen(false)}
-      />
     </div>
   );
 }

@@ -114,8 +114,8 @@ export function entryErrors(drafts: EntryDraft[]): string[] {
  * 候选集与服务端校验同一份
  * （`ITEM_LABELS` → `dropItemOptions()`），能选出来的必定能存进去。
  *
- * 「批量添加」走多选：一次勾十几种材料比开十几次弹窗快得多。装备的变体不在这里逐件点名 ——
- * 掉出来是哪一档由变体表决定，候选里没有 `xxx_p2s1` 这种行。
+ * 「批量添加」走多选：一次勾十几种材料比开十几次弹窗快得多。装备只按基础件点名 ——
+ * 掉落只会得到最基础的前后缀（普通的 / 人级），候选里没有 `xxx_p2s1` 这种行。
  *
  * 「清空」（#1265）：一键删掉全部条目行，推倒重配不用逐行点删（删行按钮在只剩一行时还禁删）。
  * 只清编辑器草稿，**保存后才落库**；空条目会被两处弹窗的提交校验拦下 —— 每怪掉落想真正
@@ -255,7 +255,7 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
                         options={itemOptions}
                         kind="item"
                         pickerTitle={`选择条目 ${index + 1} 的物品`}
-                        hint="装备只列基础件（掉出来是哪一档前后缀由变体表决定）/ 药品 / 材料 / 回城石 / 红包；挑中即存它的 id。"
+                        hint="装备只列基础件（掉落只出最基础的前后缀）/ 药品 / 材料 / 回城石 / 红包；挑中即存它的 id。"
                         emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（管理端导入配置快照）"
                         onChange={(goodId) => update(index, { goodId })}
                       />

@@ -138,7 +138,7 @@ export function EquipSlots({
         hint={
           anySlot
             ? "已放开部位限制：服务端仍会校验部位与等级，选错会被拒。"
-            : "只列出该部位的装备；装备 id 带前后缀变体，名字已含「精良的 · 天级」这类前缀与后缀。"
+            : "只列出该部位的装备；当前装备只有最基础的前后缀（普通的 / 人级），名字里带品质文案。"
         }
         options={pickerOptions}
         current={picking ? (value[picking] ?? "") : ""}

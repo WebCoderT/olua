@@ -15,8 +15,8 @@ import { toastSuccess } from "../store/toast";
  *
  * 三件事都围着 equipment_meta 的前后缀档位转：
  * 1. **档位定义**（#697 从「装备配置」页弹窗迁出）：文案 + 属性倍率的增删改查，
- *    住在 `equipment_meta` 单行表，整份替换；只改定义，装备变体行不动 ——
- *    增删档位后要回「装备配置」点「重新生成变体」才按新档数重建；
+ *    住在 `equipment_meta` 单行表，整份替换；只改定义，装备不再生成变体 ——
+ *    档位（倍率 / 文案 / 颜色）留作以后强化、洗炼使用；
  * 2. **边框关联**：前后缀组合 → 边框的引用棋盘；
  * 3. **背景关联**：同上，详情弹窗背景。
  *
@@ -150,7 +150,7 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
     setSaving(true);
     try {
       // 颜色整组留空 → 传空数组（服务端口径：空 = 客户端内置色）；权重留空 = 该档不掉（0），
-      // 整组都没填就传空数组（= 这个轴只出 0 档，不产生幽灵变体）。
+      // 整组都没填就传空数组（= 这个轴只出 0 档，不产生幽灵档位）。
       const colorsOf = (tiers: TierDraft[]): string[] => tiers.map((tier) => tier.color.trim());
       const weightsOf = (tiers: TierDraft[]): number[] =>
         tiers.map((tier) => (tier.dropWeight.trim() === "" ? 0 : Number(tier.dropWeight)));
@@ -168,7 +168,7 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
         prefixDropWeights: prefixWeights.some((weight) => weight > 0) ? prefixWeights : [],
         suffixDropWeights: suffixWeights.some((weight) => weight > 0) ? suffixWeights : [],
       });
-      toastSuccess("前后缀档位已保存（档位定义与文字颜色即改即生效；装备变体要回「装备配置」页点「重新生成变体」才会按新档数重建）");
+      toastSuccess("前后缀档位已保存（档位定义与文字颜色即改即生效；装备不再生成变体，档位留给以后强化 / 洗炼使用）");
       onChanged();
     } catch {
       /* 错误已由请求层统一提示 */
@@ -247,7 +247,7 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
                       value={tier.dropWeight}
                       disabled={!canWrite}
                       placeholder="留空 = 不掉"
-                      title="变体掉落权重：组合权重 = 前缀 × 后缀；0 / 留空 = 不掉这一档"
+                      title="档位掉落权重：组合权重 = 前缀 × 后缀；0 / 留空 = 不掉这一档（当前只保留最基础档）"
                       onChange={(event) => patchTier(kind, index, { dropWeight: event.target.value })}
                     />
                   </td>
@@ -268,7 +268,7 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
   return (
     <Card
       title="前后缀档位"
-      description="文案用于客户端拼品质名（如「精良的·天级」），倍率用于「重新生成变体」时算属性，颜色是品质文字的着色（#720）。掉落权重（#1286）决定怪掉装备时抽到这一档的概率：组合权重 = 前缀 × 后缀，0 = 不掉该档，下一刀生效。保存即改档位定义，但已展开的装备变体行不变 —— 增删档位后回「装备配置」页点「重新生成变体」。"
+      description="文案用于客户端拼品质名（如「精良的·天级」），倍率是以后强化 / 洗炼时算属性的依据，颜色是品质文字的着色（#720）。当前掉落只出最基础的前后缀（普通的 / 人级），其他档位权重需保持为 0；档位定义留给以后强化使用，装备不再生成变体。"
       actions={
         loading ? (
           <Spinner />
@@ -607,7 +607,7 @@ export function EquipmentTiersPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="前后缀管理"
-        description="装备品质的两根轴（前缀档 × 后缀档）与它们到边框 / 背景的关联，都在这一页。改档位只动「定义」，装备变体要回「装备配置」页重建；关联棋盘只是引用 —— 边框 / 背景的清单与显示效果在「装备边框」「装备详情背景」两页管理。"
+        description="装备品质的两根轴（前缀档 × 后缀档）与它们到边框 / 背景的关联，都在这一页。改档位只动「定义」，装备不再生成变体，档位留给以后强化 / 洗炼；关联棋盘只是引用 —— 边框 / 背景的清单与显示效果在「装备边框」「装备详情背景」两页管理。"
       />
       <TiersCard onChanged={() => setMetaVersion((v) => v + 1)} />
       <AssociationBoard config={BOARD_CONFIGS.border} metaVersion={metaVersion} />

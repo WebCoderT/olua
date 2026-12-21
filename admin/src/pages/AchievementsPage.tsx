@@ -450,7 +450,7 @@ export function AchievementsPage() {
                         options={itemOptions}
                         kind="item"
                         pickerTitle={`选择第 ${index + 1} 条奖励物品`}
-                        hint="装备（含全部前后缀变体）/ 药品 / 材料都在这里。"
+                        hint="装备 / 药品 / 材料都在这里。"
                         onChange={(goodId) =>
                           setForm({
                             ...form,

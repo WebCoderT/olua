@@ -473,7 +473,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
       {customs ? (
         <Card
           title={`特殊装备绑定（${customs.length} 条）`}
-          description={`优先于前后缀棋盘。装备填变体 id（如 weapon_20_p4s2）只影响那一个变体；填基础件 key（如 weapon_20）影响它的全部变体。${config.noun}点按钮可视化挑（列表是会动的预览 + key）—— 显示效果在清单那张卡片上调。`}
+          description={`优先于前后缀棋盘。装备填 id（如 weapon_20）即指向这件装备；当前掉落只出最基础的前后缀，以后强化改档位后可按需细分。${config.noun}点按钮可视化挑（列表是会动的预览 + key）—— 显示效果在清单那张卡片上调。`}
           actions={
             canWrite ? (
               <Button variant="ghost" onClick={appendCustom}>

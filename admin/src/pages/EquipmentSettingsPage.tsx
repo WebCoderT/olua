@@ -362,7 +362,7 @@ export function EquipmentSettingsPage() {
 
       <Card
         title="回收价"
-        description="逐条配置（#655）：每件变体的回收价在装备列表的「N 个变体」弹窗里改 sellPrice 那一列，服务端结算与客户端背包读的是同一列 —— 这里不再有「按等级取曲线价」。改价去那一页，改完记得在管理端导出配置快照。"
+        description="装备回收价按基础件逐条配置（装备配置页的 sellPrice 列），服务端结算与客户端背包读的是同一列 —— 这里不再有「按等级取曲线价」。改完记得在管理端导出配置快照。"
       >
         <p className="text-xs text-ink-5">{meta ? `装备规则上次保存：${formatTime(meta.updatedAt)}` : ""}</p>
       </Card>
