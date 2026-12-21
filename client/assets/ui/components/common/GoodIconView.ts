@@ -7,7 +7,7 @@ import { markClickThrough } from "../../utils/input/UiHit";
 import { bagGridLayout } from "../../../configs/role";
 import { borderResource, resolveEquipmentBorder } from "../../../configs/border";
 import { fitNodeToBox } from "../../helpers/parts/ui-parts";
-import { isEquipment } from "../../../types/good";
+import { isEquipment, isGift } from "../../../types/good";
 import type { Goods } from "../../../types/good";
 import { getStackBadge, StackBadge } from "../../../configs/items";
 import type { AppearanceEffect } from "../../utils/net/ApiModels";
@@ -117,7 +117,12 @@ export default class GoodIconView extends Component {
     border.getComponent(Animation)?.stop();
     const token = {};
     (border as Node & { __bagBorderToken?: object }).__bagBorderToken = token;
-    const resolved = isEquipment(good) ? resolveEquipmentBorder(good) : null;
+    // 装备按前后缀/自定义映射取边框；礼包走自己配的 borderKey + effect（#2171）
+    const resolved = isEquipment(good)
+      ? resolveEquipmentBorder(good)
+      : isGift(good) && good.borderKey
+        ? { key: good.borderKey, effect: good.borderEffect ?? { x: 0, y: 0, scale: 1 } }
+        : null;
     const resource = resolved ? borderResource(resolved.key) : null;
     if (!resource || !resolved) {
       border.active = false;

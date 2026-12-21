@@ -1293,8 +1293,16 @@ export interface GiftPackRow {
   description: string;
   /** 图标资源路径（resources 相对路径） */
   icon: string;
-  /** 内容清单 JSON：[{ goodId, count }]，可含任意系统物品 */
+  /** 内容清单 JSON：[{ goodId, count, weight }]，可含任意系统物品；weight 用于随机抽取 */
   items: string;
+  /** 获取方式：all = 全发；random = 按权重不放回随机抽 random_count 种整条发 */
+  mode: string;
+  /** 随机抽取的种数（mode=random 时 > 0；保存时校验 ≤ 清单条数） */
+  random_count: number;
+  /** 动态边框 key（形如 border-30123；空串 = 无边框） */
+  border_key: string;
+  /** 动态边框显示效果 JSON（{x,y,scale}，与装备外观同格式；空串 = 默认适配） */
+  border_effect: string;
   /** 最大叠加数量 */
   max_stack: number;
   /** 售卖价（0 = 不可出售） */

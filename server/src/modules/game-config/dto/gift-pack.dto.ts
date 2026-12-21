@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -17,6 +18,7 @@ import {
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { GiftPackRow } from "../../../database/rows";
 import { parseGiftItemsJson, serializeGiftItemsJson } from "../../../common/config-json";
+import { effectiveAppearanceEffect } from "../../../common/constants/equipment-appearance";
 
 /** 礼包 id 格式（小写字母开头，字母数字下划线，与货币道具同档） */
 export const GIFT_PACK_ID_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
@@ -25,6 +27,9 @@ export const GIFT_PACK_LABEL_MAX = 60;
 export const GIFT_PACK_DESCRIPTION_MAX = 300;
 /** 单个礼包最多装多少种物品（防止误配出几百条的礼包） */
 export const GIFT_PACK_ITEMS_MAX = 60;
+/** 获取方式 */
+export const GIFT_PACK_MODES = ["all", "random"] as const;
+export type GiftPackMode = (typeof GIFT_PACK_MODES)[number];
 /** 每条物品数量上限 */
 export const GIFT_PACK_ITEM_COUNT_MAX = 9999;
 /** 售价上限（与物品 / 药品同档） */
@@ -43,6 +48,24 @@ export class GiftPackItemDto {
   @Min(1, { message: "数量至少为 1" })
   @Max(GIFT_PACK_ITEM_COUNT_MAX, { message: `数量不能超过 ${GIFT_PACK_ITEM_COUNT_MAX}` })
   count!: number;
+
+  @ApiPropertyOptional({ description: "随机抽取权重（>= 1；mode=all 时忽略，缺省 1）", minimum: 1, maximum: GIFT_PACK_ITEM_COUNT_MAX })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: "权重必须是整数" })
+  @Min(1, { message: "权重至少为 1" })
+  @Max(GIFT_PACK_ITEM_COUNT_MAX, { message: `权重不能超过 ${GIFT_PACK_ITEM_COUNT_MAX}` })
+  weight?: number;
+}
+
+/** 安全解析边框 effect JSON（脏数据不炸调用方） */
+function parseBorderEffect(raw: string): { x: number; y: number; scale: number } | null {
+  if (!raw) return null;
+  try {
+    return effectiveAppearanceEffect(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }
 
 /** 解析礼包 items JSON（复用 common 纯函数；脏数据不炸调用方） */
@@ -69,8 +92,20 @@ export class GiftPackDto {
   @ApiProperty({ description: "图标资源路径（resources 相对路径）" })
   icon: string;
 
-  @ApiProperty({ description: "内容清单（物品 id × 数量）", type: [GiftPackItemDto] })
+  @ApiProperty({ description: "内容清单（物品 id × 数量 × 权重）", type: [GiftPackItemDto] })
   items: GiftPackItemDto[];
+
+  @ApiProperty({ description: "获取方式：all = 全发；random = 按权重随机抽 randomCount 种" })
+  mode: string;
+
+  @ApiProperty({ description: "随机抽取种数（mode=random 时有效）" })
+  randomCount: number;
+
+  @ApiProperty({ description: "动态边框 key（空串 = 无边框）" })
+  borderKey: string;
+
+  @ApiProperty({ description: "动态边框显示效果（{x,y,scale}；空对象 = 默认适配）" })
+  borderEffect: { x: number; y: number; scale: number } | null;
 
   @ApiProperty({ description: "最大叠加数量" })
   maxStack: number;
@@ -91,6 +126,10 @@ export class GiftPackDto {
     dto.description = row.description;
     dto.icon = row.icon;
     dto.items = parseGiftPackItems(row.items);
+    dto.mode = row.mode;
+    dto.randomCount = row.random_count;
+    dto.borderKey = row.border_key;
+    dto.borderEffect = parseBorderEffect(row.border_effect);
     dto.maxStack = row.max_stack;
     dto.sellPrice = row.sell_price;
     dto.bindOnDrop = row.bind_on_drop === 1;
@@ -145,6 +184,28 @@ export class CreateGiftPackDto {
   @Type(() => GiftPackItemDto)
   items!: GiftPackItemDto[];
 
+  @ApiPropertyOptional({ description: "获取方式：all = 全发（缺省）；random = 按权重随机抽 randomCount 种整条发" })
+  @IsOptional()
+  @IsIn([...GIFT_PACK_MODES], { message: "获取方式只能是 all 或 random" })
+  mode?: GiftPackMode;
+
+  @ApiPropertyOptional({ description: "随机抽取种数（mode=random 时必填，且 ≤ 清单条数）", minimum: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: "随机种数必须是整数" })
+  @Min(0, { message: "随机种数不能为负" })
+  randomCount?: number;
+
+  @ApiPropertyOptional({ description: "动态边框 key（形如 border-30123；空串 = 无边框）", maxLength: 32 })
+  @IsOptional()
+  @IsString({ message: "边框 key 必须是字符串" })
+  @MaxLength(32, { message: "边框 key 最长 32 个字符" })
+  borderKey?: string;
+
+  @ApiPropertyOptional({ description: "边框显示效果（{x,y,scale}；不传 = 默认适配）" })
+  @IsOptional()
+  borderEffect?: { x: number; y: number; scale: number };
+
   @ApiPropertyOptional({ description: "最大叠加数量（缺省 99）", minimum: 1, maximum: GIFT_PACK_ITEM_COUNT_MAX })
   @IsOptional()
   @Type(() => Number)
@@ -195,6 +256,28 @@ export class UpdateGiftPackDto {
   @ValidateNested({ each: true })
   @Type(() => GiftPackItemDto)
   items?: GiftPackItemDto[];
+
+  @ApiPropertyOptional({ description: "获取方式：all = 全发（不传则不改）；random = 按权重随机抽 randomCount 种整条发" })
+  @IsOptional()
+  @IsIn([...GIFT_PACK_MODES], { message: "获取方式只能是 all 或 random" })
+  mode?: GiftPackMode;
+
+  @ApiPropertyOptional({ description: "随机抽取种数（mode=random 时必填，且 ≤ 清单条数）", minimum: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: "随机种数必须是整数" })
+  @Min(0, { message: "随机种数不能为负" })
+  randomCount?: number;
+
+  @ApiPropertyOptional({ description: "动态边框 key（形如 border-30123；空串 = 无边框）", maxLength: 32 })
+  @IsOptional()
+  @IsString({ message: "边框 key 必须是字符串" })
+  @MaxLength(32, { message: "边框 key 最长 32 个字符" })
+  borderKey?: string;
+
+  @ApiPropertyOptional({ description: "边框显示效果（{x,y,scale}；不传 = 默认适配）" })
+  @IsOptional()
+  borderEffect?: { x: number; y: number; scale: number };
 
   @ApiPropertyOptional({ description: "最大叠加数量（不传则不改）", minimum: 1, maximum: GIFT_PACK_ITEM_COUNT_MAX })
   @IsOptional()

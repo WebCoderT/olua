@@ -31,6 +31,8 @@ export function EntityPickButton({
   emptyHint,
   kind = "item",
   disabled = false,
+  imageSize = 28,
+  onClear,
 }: {
   value: string;
   /** 候选清单（调用方给，如 `entityOptions("item")`；也可先按业务过滤） */
@@ -47,6 +49,13 @@ export function EntityPickButton({
   /** 值不在清单里时按这一类查名字 / 图标（掉落是物品，邮件附件可能是时装） */
   kind?: EntityKind;
   disabled?: boolean;
+  /**
+   * 按钮上的预览边长（默认 28）。边框 / 背景这类「图本身就是内容」的清单给大一点
+   * （如 48），列表里的候选图也跟着放大 —— 见 `EntityPicker` / `EntityPickerList` 的 imageSize。
+   */
+  imageSize?: number;
+  /** 传了才在选择器底栏出现「清除」—— 给「这一格可以不填」的调用方（如礼包边框留空 = 无边框） */
+  onClear?: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -63,14 +72,19 @@ export function EntityPickButton({
         type="button"
         disabled={disabled}
         title={value ? `${label}（${value}）` : placeholder}
-        onClick={() => setOpen(true)}
+        onClick={(event) => {
+          // 包在 Field（渲染成 <label>）里时，点按钮会把 label 的激活行为转给内部第一个控件；
+          // 这里拦掉默认行为，避免「点一下打开选择器，顺带把别的控件也点了」。
+          event.preventDefault();
+          setOpen(true);
+        }}
         className={`flex min-w-0 items-center gap-2 rounded-lg border p-1.5 text-left transition disabled:opacity-50 ${
           unknown
             ? "border-warn/30 bg-warn/5 hover:border-warn/50"
             : "border-line bg-surface-2/60 hover:border-line-strong hover:bg-surface-4/60"
         } w-full`}
       >
-        <EntityImage image={image} alt={label} size={28} />
+        <EntityImage image={image} alt={label} size={imageSize} />
         <span className="min-w-0 flex-1">
           <span className={`block truncate text-xs ${value ? "text-ink-1" : "text-ink-5"}`}>{value ? label : placeholder}</span>
           <span className={`block truncate text-[10px] ${unknown ? "text-warn-hi/90" : "text-ink-5"}`}>
@@ -86,7 +100,9 @@ export function EntityPickButton({
           options={options}
           current={value}
           emptyHint={emptyHint}
+          imageSize={imageSize}
           onSelect={onChange}
+          onClear={onClear}
           onClose={() => setOpen(false)}
         />
       ) : null}

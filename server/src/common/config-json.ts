@@ -74,6 +74,8 @@ export function parseControlFlagsJson(raw: string): ControlFlagValue {
 export interface GiftPackItemValue {
   goodId: string;
   count: number;
+  /** 随机抽取权重（>= 1；mode=all 时忽略） */
+  weight: number;
 }
 
 /** 读礼包 items JSON（非数组 / 坏 JSON / 坏条目跳过，不炸调用方） */
@@ -87,13 +89,41 @@ export function parseGiftItemsJson(raw: string): GiftPackItemValue[] {
   if (!Array.isArray(parsed)) return [];
   return parsed
     .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
-    .map((x) => ({ goodId: String(x.goodId ?? ""), count: Math.max(1, Math.floor(Number(x.count) || 0)) }))
+    .map((x) => ({
+      goodId: String(x.goodId ?? ""),
+      count: Math.max(1, Math.floor(Number(x.count) || 0)),
+      weight: Math.max(1, Math.floor(Number(x.weight) || 1)),
+    }))
     .filter((x) => !!x.goodId);
 }
 
 /** 写礼包 items JSON（只留 goodId / count 两列） */
-export function serializeGiftItemsJson(items: ReadonlyArray<{ goodId: string; count: number }>): string {
-  return JSON.stringify(items.map((item) => ({ goodId: item.goodId, count: item.count })));
+export function serializeGiftItemsJson(items: ReadonlyArray<{ goodId: string; count: number; weight?: number }>): string {
+  return JSON.stringify(items.map((item) => ({ goodId: item.goodId, count: item.count, weight: item.weight ?? 1 })));
 }
 
 //#endregion
+
+/**
+ * 按权重不放回随机抽取 N 条（礼包 #2170）
+ *
+ * 每条被抽中的概率 = weight / Σ剩余 weight；抽中即从池中移除。
+ * N >= 池长度时返回全部（调用方保存时已拒绝 N > 条目数，这里是兜底）。
+ */
+export function weightedPick<T extends { weight: number }>(items: readonly T[], count: number, random: () => number = Math.random): T[] {
+  if (count <= 0) return [];
+  const pool = items.map((item) => ({ item, weight: Math.max(1, Math.floor(item.weight) || 1) }));
+  const picked: T[] = [];
+  while (picked.length < count && pool.length) {
+    const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
+    let roll = random() * total;
+    let index = pool.length - 1;
+    for (let i = 0; i < pool.length; i++) {
+      roll -= pool[i].weight;
+      if (roll < 0) { index = i; break; }
+    }
+    picked.push(pool[index].item);
+    pool.splice(index, 1);
+  }
+  return picked;
+}

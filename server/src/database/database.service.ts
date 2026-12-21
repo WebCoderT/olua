@@ -1153,6 +1153,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         description TEXT    NOT NULL DEFAULT '',
         icon        TEXT    NOT NULL DEFAULT '',
         items       TEXT    NOT NULL DEFAULT '[]',
+        -- 获取方式：all = 全发；random = 按权重不放回随机抽 random_count 种整条发
+        mode        TEXT    NOT NULL DEFAULT 'all',
+        random_count INTEGER NOT NULL DEFAULT 0,
+        -- 动态边框：key 形如 border-30123，effect 是偏移/倍率 JSON（与装备外观同格式）
+        border_key   TEXT    NOT NULL DEFAULT '',
+        border_effect TEXT   NOT NULL DEFAULT '',
         max_stack   INTEGER NOT NULL DEFAULT 99,
         sell_price  INTEGER NOT NULL DEFAULT 0,
         bind_on_drop INTEGER NOT NULL DEFAULT 0,
@@ -2220,6 +2226,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("monster_presentation", "select_width", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("monster_presentation", "select_height", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("monster_presentation", "select_sizes", "TEXT NOT NULL DEFAULT '[]'");
+    // 礼包（#2171）：获取方式 + 动态边框（存量库补列）
+    this.ensureColumn("gift_packs", "mode", "TEXT NOT NULL DEFAULT 'all'");
+    this.ensureColumn("gift_packs", "random_count", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("gift_packs", "border_key", "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn("gift_packs", "border_effect", "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn("monster_presentation", "scale_x", "REAL NOT NULL DEFAULT 1");
     this.ensureColumn("monster_presentation", "scale_y", "REAL NOT NULL DEFAULT 1");
     this.ensureColumn("monster_presentation", "positions", "TEXT NOT NULL DEFAULT '[]'");

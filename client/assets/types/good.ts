@@ -312,6 +312,10 @@ export interface Material extends Good {
  */
 export interface GiftPackGood extends Good {
   type: GOOD_TYPE.GIFT;
+  /** 动态边框 key（形如 border-30123；空 = 无边框） */
+  borderKey?: string;
+  /** 边框显示效果（相对素材第一帧的偏移与倍率） */
+  borderEffect?: { x: number; y: number; scale: number };
 }
 
 export type Goods = Equipment | Drug | Material | MoneyItem | LevelScroll | SkillBook | ReturnStone | RedPacket | GiftPackGood;

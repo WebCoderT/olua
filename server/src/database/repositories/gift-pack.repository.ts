@@ -52,14 +52,19 @@ export class GiftPackRepository {
   insert(row: GiftPackRow): void {
     this.db.run(
       `INSERT INTO gift_packs
-         (id, label, description, icon, items, max_stack, sell_price, bind_on_drop, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, label, description, icon, items, mode, random_count, border_key, border_effect,
+          max_stack, sell_price, bind_on_drop, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
         row.description,
         row.icon,
         row.items,
+        row.mode,
+        row.random_count,
+        row.border_key,
+        row.border_effect,
         row.max_stack,
         row.sell_price,
         row.bind_on_drop,
@@ -71,7 +76,8 @@ export class GiftPackRepository {
   update(row: GiftPackRow): { changes: number } {
     return this.db.execute(
       `UPDATE gift_packs SET
-         label = ?, description = ?, icon = ?, items = ?, max_stack = ?,
+         label = ?, description = ?, icon = ?, items = ?, mode = ?, random_count = ?,
+         border_key = ?, border_effect = ?, max_stack = ?,
          sell_price = ?, bind_on_drop = ?, updated_at = ?
        WHERE id = ?`,
       [
@@ -79,6 +85,10 @@ export class GiftPackRepository {
         row.description,
         row.icon,
         row.items,
+        row.mode,
+        row.random_count,
+        row.border_key,
+        row.border_effect,
         row.max_stack,
         row.sell_price,
         row.bind_on_drop,

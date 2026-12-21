@@ -172,7 +172,12 @@ function parseArgs(argv) {
 function runSuite(script) {
   const started = Date.now();
   // 每套自己起服务、自己收尾；stdio 直通，失败时日志原样留在 CI 输出里
-  const result = spawnSync("npm", ["run", script], { cwd: SERVER, stdio: "inherit" });
+  // Windows 上 PATH 里的 npm 是 npm.cmd，spawnSync 不带 shell 会 ENOENT（Linux CI 不受影响）
+  const result = spawnSync("npm", ["run", script], {
+    cwd: SERVER,
+    stdio: "inherit",
+    shell: process.platform === "win32",
+  });
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   return { ok: result.status === 0, seconds };
 }

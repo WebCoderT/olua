@@ -37168,6 +37168,12 @@
             "description": "数量（>= 1）",
             "minimum": 1,
             "maximum": 9999
+          },
+          "weight": {
+            "type": "number",
+            "description": "随机抽取权重（>= 1；mode=all 时忽略，缺省 1）",
+            "minimum": 1,
+            "maximum": 9999
           }
         },
         "required": [
@@ -37195,11 +37201,27 @@
             "description": "图标资源路径（resources 相对路径）"
           },
           "items": {
-            "description": "内容清单（物品 id × 数量）",
+            "description": "内容清单（物品 id × 数量 × 权重）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GiftPackItemDto"
             }
+          },
+          "mode": {
+            "type": "string",
+            "description": "获取方式：all = 全发；random = 按权重随机抽 randomCount 种"
+          },
+          "randomCount": {
+            "type": "number",
+            "description": "随机抽取种数（mode=random 时有效）"
+          },
+          "borderKey": {
+            "type": "string",
+            "description": "动态边框 key（空串 = 无边框）"
+          },
+          "borderEffect": {
+            "type": "object",
+            "description": "动态边框显示效果（{x,y,scale}；空对象 = 默认适配）"
           },
           "maxStack": {
             "type": "number",
@@ -37224,6 +37246,10 @@
           "description",
           "icon",
           "items",
+          "mode",
+          "randomCount",
+          "borderKey",
+          "borderEffect",
           "maxStack",
           "sellPrice",
           "bindOnDrop",
@@ -37293,6 +37319,24 @@
               "$ref": "#/components/schemas/GiftPackItemDto"
             }
           },
+          "mode": {
+            "type": "string",
+            "description": "获取方式：all = 全发（缺省）；random = 按权重随机抽 randomCount 种整条发"
+          },
+          "randomCount": {
+            "type": "number",
+            "description": "随机抽取种数（mode=random 时必填，且 ≤ 清单条数）",
+            "minimum": 0
+          },
+          "borderKey": {
+            "type": "string",
+            "description": "动态边框 key（形如 border-30123；空串 = 无边框）",
+            "maxLength": 32
+          },
+          "borderEffect": {
+            "type": "object",
+            "description": "边框显示效果（{x,y,scale}；不传 = 默认适配）"
+          },
           "maxStack": {
             "type": "number",
             "description": "最大叠加数量（缺省 99）",
@@ -37340,6 +37384,24 @@
             "items": {
               "$ref": "#/components/schemas/GiftPackItemDto"
             }
+          },
+          "mode": {
+            "type": "string",
+            "description": "获取方式：all = 全发（不传则不改）；random = 按权重随机抽 randomCount 种整条发"
+          },
+          "randomCount": {
+            "type": "number",
+            "description": "随机抽取种数（mode=random 时必填，且 ≤ 清单条数）",
+            "minimum": 0
+          },
+          "borderKey": {
+            "type": "string",
+            "description": "动态边框 key（形如 border-30123；空串 = 无边框）",
+            "maxLength": 32
+          },
+          "borderEffect": {
+            "type": "object",
+            "description": "边框显示效果（{x,y,scale}；不传 = 默认适配）"
           },
           "maxStack": {
             "type": "number",

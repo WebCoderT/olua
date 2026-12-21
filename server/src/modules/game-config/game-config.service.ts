@@ -73,6 +73,7 @@ import { audioPathProblem } from "../../common/constants/audio";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
 import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
+import { appearanceKeyProblem, effectiveAppearanceEffect, normalizeAppearanceEffect } from "../../common/constants/equipment-appearance";
 import { LOTTERY_ENABLED_POOL_MAX, LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
 import {
   CARD_STAR_MIN, CARD_STAR_MAX, CARD_MATERIAL_COUNT_MAX, CARD_ATTR_KEYS, CARD_ATTR_VALUE_MIN, CARD_ATTR_VALUE_MAX,
@@ -163,6 +164,7 @@ import {
   RemoveGiftPackResultDto,
   UpdateGiftPackDto,
   serializeGiftPackItems,
+  parseGiftPackItems,
 } from "./dto/gift-pack.dto";
 import {
   CreateRebirthDto,
@@ -1379,12 +1381,17 @@ export class GameConfigService {
       throw BizException.conflict(BizCode.GIFT_PACK_ALREADY_EXISTS, `礼包 ${id} 已存在`);
     }
     this.assertGiftPackItems(dto.items);
+    const placement = this.normalizeGiftPlacement(dto.mode, dto.randomCount, dto.items.length, dto.borderKey, dto.borderEffect);
     const row: GiftPackRow = {
       id,
       label: dto.label,
       description: dto.description ?? "",
       icon: dto.icon ?? "",
       items: serializeGiftPackItems(dto.items),
+      mode: placement.mode,
+      random_count: placement.randomCount,
+      border_key: placement.borderKey,
+      border_effect: placement.borderEffect,
       max_stack: dto.maxStack ?? 99,
       sell_price: dto.sellPrice ?? 0,
       bind_on_drop: dto.bindOnDrop ? 1 : 0,
@@ -1398,12 +1405,24 @@ export class GameConfigService {
   updateGiftPack(id: string, dto: UpdateGiftPackDto): GiftPackDto {
     const existing = this.requireGiftPack(id);
     if (dto.items !== undefined) this.assertGiftPackItems(dto.items);
+    const nextItems = dto.items !== undefined ? dto.items : parseGiftPackItems(existing.items);
+    const placement = this.normalizeGiftPlacement(
+      dto.mode ?? existing.mode,
+      dto.randomCount ?? existing.random_count,
+      nextItems.length,
+      dto.borderKey ?? existing.border_key,
+      dto.borderEffect === undefined ? (existing.border_effect ? JSON.parse(existing.border_effect) : null) : dto.borderEffect,
+    );
     const row: GiftPackRow = {
       ...existing,
       label: dto.label ?? existing.label,
       description: dto.description ?? existing.description,
       icon: dto.icon ?? existing.icon,
       items: dto.items !== undefined ? serializeGiftPackItems(dto.items) : existing.items,
+      mode: placement.mode,
+      random_count: placement.randomCount,
+      border_key: placement.borderKey,
+      border_effect: placement.borderEffect,
       max_stack: dto.maxStack ?? existing.max_stack,
       sell_price: dto.sellPrice ?? existing.sell_price,
       bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
@@ -1419,6 +1438,44 @@ export class GameConfigService {
     const { changes } = this.giftPacks.remove(id);
     this.touchRuntime();
     return { id, removed: changes };
+  }
+
+  /**
+   * 归一化礼包「获取方式 + 动态边框」配置
+   *
+   * - random 模式：randomCount 必须 >= 1 且 <= 清单条数（用户口径：N 超了保存时拒绝）；
+   * - borderKey：形状必须是 border-<数字>，复用装备外观那套校验；
+   * - borderEffect：复用装备外观的 effect 归一化（缺省 {x:0,y:0,scale:1}）。
+   */
+  private normalizeGiftPlacement(
+    mode: string | undefined,
+    randomCount: number | undefined,
+    itemCount: number,
+    borderKey: string | undefined,
+    borderEffect: unknown,
+  ): { mode: string; randomCount: number; borderKey: string; borderEffect: string } {
+    const resolvedMode = mode === "random" ? "random" : "all";
+    const count = Math.floor(Number(randomCount) || 0);
+    if (resolvedMode === "random" && (count < 1 || count > itemCount)) {
+      throw new BizException(
+        BizCode.GIFT_PACK_CONFIG_INVALID,
+        `随机抽取种数要在 1 ~ ${itemCount} 之间（当前 ${count}）`,
+      );
+    }
+    const key = String(borderKey ?? "").trim();
+    if (key) {
+      const problem = appearanceKeyProblem(key, "border");
+      if (problem) throw new BizException(BizCode.GIFT_PACK_CONFIG_INVALID, problem);
+    }
+    let effectJson = "";
+    const effect = effectiveAppearanceEffect(borderEffect);
+    if (effect) effectJson = JSON.stringify(normalizeAppearanceEffect(effect));
+    return {
+      mode: resolvedMode,
+      randomCount: resolvedMode === "random" ? count : 0,
+      borderKey: key,
+      borderEffect: effectJson,
+    };
   }
 
   /** 礼包内容校验：每条 goodId 必须真实存在（任意系统物品），数量已在 DTO 层校验 */

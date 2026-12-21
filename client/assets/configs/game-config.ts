@@ -1402,6 +1402,14 @@ export function applyGiftPackRows(rows: GiftPackRow[]): void {
       sellPirce: Number(row.sellPrice) || 0,
       stackable: true,
       maxStack: Number(row.maxStack) || 99,
+      borderKey: String(row.borderKey ?? ""),
+      borderEffect: row.borderEffect && typeof row.borderEffect === "object"
+        ? {
+            x: Number((row.borderEffect as { x?: number }).x) || 0,
+            y: Number((row.borderEffect as { y?: number }).y) || 0,
+            scale: Number((row.borderEffect as { scale?: number }).scale) || 1,
+          }
+        : undefined,
     });
   }
 }

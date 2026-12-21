@@ -70,7 +70,7 @@ import { EVENT_TYPE } from "../../common/constants/event-type";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
 import { GiftUseDto, GiftUseResultDto } from "./dto/gift-use.dto";
-import { parseGiftItemsJson } from "../../common/config-json";
+import { parseGiftItemsJson, weightedPick } from "../../common/config-json";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
 import { RedPacketUseDto, RedPacketUseResultDto } from "./dto/red-packet-use.dto";
@@ -1644,7 +1644,11 @@ export class RolesService {
     if (!pack) {
       throw BizException.conflict(BizCode.GIFT_USE_TARGET_INVALID, "该格子不是可使用的礼包");
     }
-    const items = parseGiftItemsJson(pack.items);
+    // 按礼包配的获取方式展开：all = 全部；random = 按权重不放回随机抽 N 种整条发
+    const allItems = parseGiftItemsJson(pack.items);
+    const items = pack.mode === "random"
+      ? weightedPick(allItems, Math.max(0, pack.random_count))
+      : allItems;
     // 扣一格礼包（可叠加，减到 0 清格；bound / from 原样保留）
     this.writeBagCount(data, dto.row, dto.col, Math.max(1, cell.count) - 1);
 

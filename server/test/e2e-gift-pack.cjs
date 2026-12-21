@@ -153,6 +153,38 @@ function countOf(bag, goodId) {
     const listed = await api("GET", "admin/gift-packs", { token: adminToken, zoneId: ADMIN_ZONE });
     check(listed.code === 0 && listed.data.list.some((p) => p.id === "gift_newbie"), "列表能查到礼包", listed.message);
 
+    // 获取方式 / 权重 / 边框校验
+    const tooMany = await api("POST", "admin/gift-packs", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { id: "gift_n_bad", label: "N越界", mode: "random", randomCount: 5, items: [{ goodId: "mat_hide_e2e", count: 1 }] },
+    });
+    check(tooMany.status === 400, "random 模式 N > 条目数 → 400", tooMany.status);
+    const noN = await api("POST", "admin/gift-packs", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { id: "gift_n_zero", label: "N为0", mode: "random", randomCount: 0, items: [{ goodId: "mat_hide_e2e", count: 1 }] },
+    });
+    check(noN.status === 400, "random 模式 N=0 → 400", noN.status);
+    const badBorder = await api("POST", "admin/gift-packs", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { id: "gift_border_bad", label: "坏边框", borderKey: "not-a-border", items: [{ goodId: "mat_hide_e2e", count: 1 }] },
+    });
+    check(badBorder.status === 400, "边框 key 格式不对 → 400", badBorder.status);
+    const withBorder = await api("POST", "admin/gift-packs", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: {
+        id: "gift_random", label: "随机礼包", mode: "random", randomCount: 1,
+        borderKey: "border-30135", borderEffect: { x: 1.5, y: -2, scale: 1.1 },
+        items: [
+          { goodId: "mat_hide_e2e", count: 3, weight: 1 },
+          { goodId: "mat_iron_e2e", count: 2, weight: 1 },
+        ],
+      },
+    });
+    check(withBorder.code === 0, "建随机礼包（带边框）成功", withBorder.message);
+    checkEqual(withBorder.data && withBorder.data.mode, "random", "回执 mode=random");
+    checkEqual(withBorder.data && withBorder.data.randomCount, 1, "回执 randomCount=1");
+    checkEqual(withBorder.data && withBorder.data.borderKey, "border-30135", "回执带边框 key");
+
     group("二、快照下发：giftPacks 段与库同源");
     const snap = await api("GET", "game-config", { token: playerToken });
     check(snap.code === 0, "拉配置快照", snap.message);
@@ -205,6 +237,21 @@ function countOf(bag, goodId) {
     const bag2 = used2.data && used2.data.data && used2.data.data.bag;
     checkEqual(countOf(bag2, "mat_iron_e2e"), 9, "铁矿 2 + 7 = 9（按新清单）");
     checkEqual(cellText(bag2, 3, 4), "空", "礼包格清空");
+
+    group("五之二、随机礼包：只发 1 种（按权重不放回）");
+    const randStock = await api("PATCH", `admin/roles/${roleId}`, {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { bag: [...bagCells(bag2), { row: 2, col: 5, id: "gift_random", count: 1 }] },
+    });
+    const revRand = Number(randStock.data && randStock.data.revision);
+    const randUsed = await api("POST", `roles/${roleId}/gift-use`, {
+      token: playerToken, body: { row: 2, col: 5, revision: revRand },
+    });
+    check(randUsed.code === 0, "使用随机礼包", randUsed.message);
+    checkEqual(randUsed.data && randUsed.data.gains && randUsed.data.gains.length, 1, "随机只发 1 种");
+    const gained = randUsed.data.gains[0];
+    check(gained && (gained.goodId === "mat_hide_e2e" || gained.goodId === "mat_iron_e2e"), "抽中的是清单里的物品", gained && gained.goodId);
+    checkEqual(gained && gained.count, gained && gained.goodId === "mat_hide_e2e" ? 3 : 2, "抽中整条发（含数量）");
 
     group("六、删除：只删配置行 + 404");
     const del = await api("DELETE", "admin/gift-packs/gift_newbie", { token: adminToken, zoneId: ADMIN_ZONE });

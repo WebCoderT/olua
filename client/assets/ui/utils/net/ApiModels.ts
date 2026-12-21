@@ -7212,6 +7212,10 @@ export type GiftPackItem = {
    * 数量（>= 1）
    */
   count: number;
+  /**
+   * 随机抽取权重（>= 1；mode=all 时忽略，缺省 1）
+   */
+  weight?: number;
 };
 
 export type GiftPack = {
@@ -7232,9 +7236,25 @@ export type GiftPack = {
    */
   icon: string;
   /**
-   * 内容清单（物品 id × 数量）
+   * 内容清单（物品 id × 数量 × 权重）
    */
   items: GiftPackItem[];
+  /**
+   * 获取方式：all = 全发；random = 按权重随机抽 randomCount 种
+   */
+  mode: string;
+  /**
+   * 随机抽取种数（mode=random 时有效）
+   */
+  randomCount: number;
+  /**
+   * 动态边框 key（空串 = 无边框）
+   */
+  borderKey: string;
+  /**
+   * 动态边框显示效果（{x,y,scale}；空对象 = 默认适配）
+   */
+  borderEffect: unknown;
   /**
    * 最大叠加数量
    */
@@ -7294,6 +7314,22 @@ export type CreateGiftPack = {
    */
   items: GiftPackItem[];
   /**
+   * 获取方式：all = 全发（缺省）；random = 按权重随机抽 randomCount 种整条发
+   */
+  mode?: string;
+  /**
+   * 随机抽取种数（mode=random 时必填，且 ≤ 清单条数）
+   */
+  randomCount?: number;
+  /**
+   * 动态边框 key（形如 border-30123；空串 = 无边框）
+   */
+  borderKey?: string;
+  /**
+   * 边框显示效果（{x,y,scale}；不传 = 默认适配）
+   */
+  borderEffect?: unknown;
+  /**
    * 最大叠加数量（缺省 99）
    */
   maxStack?: number;
@@ -7324,6 +7360,22 @@ export type UpdateGiftPack = {
    * 内容清单（不传则不改）
    */
   items?: GiftPackItem[];
+  /**
+   * 获取方式：all = 全发（不传则不改）；random = 按权重随机抽 randomCount 种整条发
+   */
+  mode?: string;
+  /**
+   * 随机抽取种数（mode=random 时必填，且 ≤ 清单条数）
+   */
+  randomCount?: number;
+  /**
+   * 动态边框 key（形如 border-30123；空串 = 无边框）
+   */
+  borderKey?: string;
+  /**
+   * 边框显示效果（{x,y,scale}；不传 = 默认适配）
+   */
+  borderEffect?: unknown;
   /**
    * 最大叠加数量（不传则不改）
    */
