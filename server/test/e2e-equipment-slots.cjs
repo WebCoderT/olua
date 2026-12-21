@@ -8,9 +8,10 @@
  * 二、部位枚举接口：`GET /admin/equipment-slot-keys` = `EQUIPMENT_SLOT_KEYS`（客户端枚举的镜像）
  * 三、空表能建行：POST 新建槽位（名称 / 底图可以留空）、重复建 400、枚举外的 key 400
  * 四、空表能配档位：PATCH `equipment-meta` 从 0 档直接建出第一行（upsert，不依赖任何补行）
- * 五、配好档位后建装备：变体行数 = 前缀档 × 后缀档（这里 1 × 1 = 1）
+ * 五、配好档位后建装备：变体行数 = 1（#2346 起只落 p0s0 基础档）
  * 六、快照同源 + PATCH 改名立刻生效
  * 七、掉落权重为空 = 只出光板：`rollVariantOfBase` 空权重返回基础件 id，不产生幽灵变体
+ * 八、5×3 档规则下配置生成与重建仍只落 p0s0，掉落权重只留最基础前后缀
  *
  * 为什么用 `:memory:`：这套盯的正是「空库」这一个形态 —— 启动路径不许往库里写任何出厂数据。
  *
@@ -255,7 +256,7 @@ async function api(method, path, options = {}) {
 
     //#endregion
 
-    //#region 五、配好档位后建装备（变体 = 前缀档 × 后缀档）
+    //#region 五、配好档位后建装备（当前只落 p0s0 基础行）
 
     console.log("— 五、新建装备：变体行数 = 1 × 1 —");
 
@@ -326,6 +327,62 @@ async function api(method, path, options = {}) {
     check(
       rollVariantOfBase("cloth_1", { prefix: [1], suffix: [1] }) === "cloth_1_p0s0" || rollVariantOfBase("cloth_1", { prefix: [1], suffix: [1] }) === "cloth_1",
       "有非 0 权重时按权重抽（单档即该档本身）",
+    );
+
+    //#endregion
+
+    //#region 八、多档规则下配置生成只落 p0s0（#2346）
+
+    console.log("— 八、5×3 档规则下配置仍只生成基础件（普通的 + 人级） —");
+
+    const multiMeta = await api("PATCH", "admin/equipment-meta", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        prefixLabels: ["普通的", "强化的", "精良的", "极品的", "超神的"],
+        prefixRates: [1, 1.1, 1.2, 1.3, 1.4],
+        prefixDropWeights: [100, 0, 0, 0, 0],
+        suffixLabels: ["人级", "天级", "神级"],
+        suffixRates: [1, 2, 3],
+        suffixDropWeights: [100, 0, 0],
+      },
+    });
+    check(multiMeta.code === 0, "配上 5×3 档规则（只保留 p0s0 掉落权重）", `${multiMeta.status}/${multiMeta.message}`);
+
+    const baseOnly = await api("POST", "admin/equipments", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { slot: "cloth", label: "光板衣服" },
+    });
+    check(baseOnly.code === 0 && baseOnly.data && baseOnly.data.variants === 1, "5×3 档下新建装备只生成 1 个基础行", `${baseOnly.data && baseOnly.data.variants}`);
+    const baseId = baseOnly.data && baseOnly.data.equipment && baseOnly.data.equipment.id;
+    check(
+      db.get("SELECT COUNT(*) AS total FROM equipment_variants WHERE id LIKE '%_p%s%_'").total === 0,
+      "变体表中没有任何 _pXsY 行",
+    );
+
+    const rebuilt = await api("POST", "admin/equipment-variants/rebuild", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+    });
+    check(
+      rebuilt.code === 0 && rebuilt.data && rebuilt.data.combos === 1 && rebuilt.data.variants === 2,
+      "重建变体后仍是每件基础件 1 行（2 件共 2 行）",
+      JSON.stringify(rebuilt.data),
+    );
+
+    const metaNow = await api("GET", "admin/equipment-meta", { token: adminToken, zoneId: ADMIN_ZONE });
+    const weights = metaNow.data || {};
+    check(
+      Array.isArray(weights.prefixDropWeights) && weights.prefixDropWeights[0] > 0 && weights.prefixDropWeights.slice(1).every((w) => w === 0)
+        && Array.isArray(weights.suffixDropWeights) && weights.suffixDropWeights[0] > 0 && weights.suffixDropWeights.slice(1).every((w) => w === 0),
+      "掉落权重只留 p0s0（最基础前后缀）",
+      JSON.stringify({ prefix: weights.prefixDropWeights, suffix: weights.suffixDropWeights }),
+    );
+    check(
+      rollVariantOfBase(baseId, { prefix: weights.prefixDropWeights, suffix: weights.suffixDropWeights }) === baseId,
+      "掷档只出基础件（普通的 + 人级）",
+      baseId,
     );
 
     //#endregion

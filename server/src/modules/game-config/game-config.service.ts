@@ -838,10 +838,11 @@ export class GameConfigService {
    *   的价也不该被一键覆盖。只有新出现的组合（扩档后重建）没有原值可保，按
    *   `round(10 × 等级 × 前缀倍率 × 后缀倍率)` 垫底（之后可在装备列表的「N 个变体」弹窗里逐条调）。
    *
+   * #2346 起当前阶段只保留 p0s0（普通的 + 人级）这一档，每个基础件仅一行（id 等于基础件
+   * 本身，不带 `_pXsY` 后缀）；变体系统代码与结构不删，后续强化 / 洗炼启用时再放开展开。
    * 档位缩小后，被删组合的变体行在这里消失 —— 背包 / 穿戴 / 掉落表里还引用那些 id
    * 的装备会变成无效引用（属性 / 卖价查不到、名字回落基础件名）。这是确认弹窗必须
-   * 讲清楚的事；变体 id 的拼法与客户端 `getEquipmentVariantKey` 逐字符一致
-   * （p0s0 就是基础件 id 本身，不带后缀）。
+   * 讲清楚的事。
    */
   rebuildEquipmentVariants(): EquipmentVariantRebuildResultDto {
     const meta = this.getEquipmentMeta();
@@ -859,7 +860,7 @@ export class GameConfigService {
     this.touchRuntime();
     return {
       bases: bases.length,
-      combos: meta.prefixRates.length * meta.suffixRates.length,
+      combos: 1,
       variants: rows.length,
     };
   }
@@ -947,7 +948,7 @@ export class GameConfigService {
    *    不覆盖（一个 id 两件装备会让背包 / 穿戴 / 掉落表里的引用说不清指谁）。
    * 2. **模板**：给了 `templateId` 就把它的资源 / 几何 / 职业性别 / 描述 / 属性整份抄过来，
    *    再让 DTO 里显式给的值盖在上面（等级 / 售价 / 名称 / 资源路径 …）。
-   * 3. **变体**：按 `equipment_meta` 当前档数整批展开（与「重新生成变体」同一份规则），
+   * 3. **变体**：按当前规则展开（#2346 起只落 p0s0 最基础档，与「重新生成变体」同一份规则），
    *    否则这件装备在客户端**不存在** —— 客户端只认 `equipment_variants` 的行。
    *
    * 写完重装结算层：服务端下一次算属性 / 掉落就能看到它（客户端下次拉快照）。
@@ -4386,47 +4387,39 @@ function zeroPositions(): string {
 }
 
 /**
- * 一件基础件 → 它当前档数下的**全部变体行**（#773 新建装备 与 #697 整表重建共用这一份展开规则）
+ * 一件基础件 → 它当前的变体行（#2346：当前阶段只展开 p0s0 最基础前后缀）
  *
- * 属性 = `round(基础值 × 前缀倍率 × 后缀倍率)`；名称 / 穿戴等级取基础件（前后缀文案由客户端
- * 拼在名字前后，不进 `label`）；卖价按 `round(10 × 等级 × 倍率)` 垫底（重建时调用方还会用
- * 「原值优先」再覆盖一遍）。变体 id 的拼法与客户端 `getEquipmentVariantKey` 逐字符一致
- * （p0s0 就是基础件 id 本身，不带后缀）。
+ * 变体系统整体保留（前后缀倍率 / 文案 / 颜色 / 掉落权重、`equipment_variants` 表、
+ * 管理端变体弹窗与结算侧掷档函数均原样存在，后续强化与洗炼会用到）；
+ * 只是当前**配置生成**与**掉落获取**都不再产出 `_pXsY` 变体，一律只出「普通的 + 人级」
+ * 这一档 —— 它的 id 就是基础件本身（`p0s0` 不带后缀），属性与卖价等于基础件值。
+ * 要恢复多档变体时，把下面的双层展开循环放回去即可。
  */
-function variantsOfBase(base: EquipmentRow, meta: EquipmentMetaDto, now: number): EquipmentVariantRow[] {
-  const rows: EquipmentVariantRow[] = [];
-  for (let prefix = 0; prefix < meta.prefixRates.length; prefix++) {
-    for (let suffix = 0; suffix < meta.suffixRates.length; suffix++) {
-      const prefixRate = meta.prefixRates[prefix];
-      const suffixRate = meta.suffixRates[suffix];
-      const scale = (value: number): number => Math.round(value * prefixRate * suffixRate);
-      rows.push({
-        id: prefix === 0 && suffix === 0 ? base.id : `${base.id}_p${prefix}s${suffix}`,
-        base_id: base.id,
-        prefix,
-        suffix,
-        label: base.label,
-        level: base.level,
-        sell_price: scale(10 * base.level),
-        max_hp: scale(base.max_hp),
-        hp_recover: scale(base.hp_recover),
-        physical_attack_min: scale(base.physical_attack_min),
-        physical_attack_max: scale(base.physical_attack_max),
-        magic_attack_min: scale(base.magic_attack_min),
-        magic_attack_max: scale(base.magic_attack_max),
-        taoist_attack_min: scale(base.taoist_attack_min),
-        taoist_attack_max: scale(base.taoist_attack_max),
-        physical_defense_min: scale(base.physical_defense_min),
-        physical_defense_max: scale(base.physical_defense_max),
-        magic_defense_min: scale(base.magic_defense_min),
-        magic_defense_max: scale(base.magic_defense_max),
-        taoist_defense_min: scale(base.taoist_defense_min),
-        taoist_defense_max: scale(base.taoist_defense_max),
-        updated_at: now,
-      });
-    }
-  }
-  return rows;
+function variantsOfBase(base: EquipmentRow, _meta: EquipmentMetaDto, now: number): EquipmentVariantRow[] {
+  return [{
+    id: base.id,
+    base_id: base.id,
+    prefix: 0,
+    suffix: 0,
+    label: base.label,
+    level: base.level,
+    sell_price: 10 * base.level,
+    max_hp: base.max_hp,
+    hp_recover: base.hp_recover,
+    physical_attack_min: base.physical_attack_min,
+    physical_attack_max: base.physical_attack_max,
+    magic_attack_min: base.magic_attack_min,
+    magic_attack_max: base.magic_attack_max,
+    taoist_attack_min: base.taoist_attack_min,
+    taoist_attack_max: base.taoist_attack_max,
+    physical_defense_min: base.physical_defense_min,
+    physical_defense_max: base.physical_defense_max,
+    magic_defense_min: base.magic_defense_min,
+    magic_defense_max: base.magic_defense_max,
+    taoist_defense_min: base.taoist_defense_min,
+    taoist_defense_max: base.taoist_defense_max,
+    updated_at: now,
+  }];
 }
 
 /**
