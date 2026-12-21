@@ -19,6 +19,8 @@ export interface InGuides {
   background: boolean;
   /** 圆盘参考环 + 中心十字 + 脚底线 */
   plate: boolean;
+  /** 客户端内观显示区域（in_show_slot）—— 对比 scale 的参照 */
+  displayRect: boolean;
   /** 画布框（节点框，虚线） */
   canvas: boolean;
   /** 裁剪框（内容框，细线） */
@@ -37,6 +39,7 @@ export const IN_COLORS = {
   solid: "rgba(110,232,110,0.75)",
   plate: "rgba(255,196,92,0.85)",
   plateFill: "rgba(255,196,92,0.06)",
+  displayRect: "rgba(120,220,180,0.55)",
   hand: "rgba(255,90,90,0.9)",
   originCross: "rgba(120,160,220,0.5)",
   baseGhost: "rgba(150,200,255,0.45)",
@@ -65,6 +68,8 @@ export interface InScene {
   backgroundImage: HTMLImageElement | null;
   background: { position: Vec2; size: [number, number] };
   plate: { center: Vec2; radius: number };
+  /** 客户端 in_show_slot 显示区域（弹窗坐标），null = 清单没配 */
+  displayRect: { center: Vec2; size: [number, number] } | null;
   guides: InGuides;
   /** 参照衣服（调武器时是第一件衣服；调衣服时为 null —— 衣服的基准是圆盘） */
   base: InLayer | null;
@@ -165,6 +170,20 @@ export function drawInShow(scene: InScene): void {
     ctx.moveTo(cx - radius, Math.round(cy) + 0.5);
     ctx.lineTo(cx + radius, Math.round(cy) + 0.5);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---- 2.5 客户端内观显示区域（in_show_slot）—— 对比 scale 的参照 ----
+  if (guides.displayRect && scene.displayRect) {
+    const { center, size } = scene.displayRect;
+    const rect = boxToScreen(view, k, { cx: center[0], cy: center[1], w: size[0], h: size[1] });
+    strokeRect(ctx, rect, IN_COLORS.displayRect, [6, 3], 1.5);
+    // 尺寸标注（画布专用色，数据可视化）
+    ctx.save();
+    ctx.fillStyle = IN_COLORS.displayRect;
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${size[0]} × ${size[1]}`, rect.x + rect.w / 2, rect.y - 5);
     ctx.restore();
   }
 

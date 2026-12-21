@@ -34,12 +34,22 @@
     },
     "plate": {
       "center": [
-         0,
+        0,
         -149.5
       ],
       "radius": 90
     },
-    "baseClothKey": ""
+    "baseClothKey": "",
+    "displayRect": {
+      "center": [
+        -119,
+        27
+      ],
+      "size": [
+        349,
+        478
+      ]
+    }
   },
   "role": [
     {

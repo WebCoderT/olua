@@ -1,7 +1,7 @@
 import { _decorator, Component, EventTouch, Node, isValid } from "cc";
 import QuestStore from "../../core/QuestStore";
 import SoundManager from "../../core/SoundManager";
-import { HAS_MOUSE, trackUiPress } from "../../utils/input/Pointer";
+import { trackUiPress } from "../../utils/input/Pointer";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { QuestApi } from "../../utils/net/Api";
 import type { QuestView } from "../../core/QuestStore";
@@ -85,16 +85,11 @@ export default class QuestTracker extends Component {
       }, this);
       SoundManager.bindClick(teleportNode);
     });
-    // hover 只在 prefab 静态行上接一次监听（触屏环境跳过，不随重画重复注册）
-    if (HAS_MOUSE) {
-      view.rows.forEach((_row, i) => {
-        const slot = view.rowSlot(i);
-        if (!slot) return;
-        trackUiPress(slot.root);
-        slot.root.on(Node.EventType.MOUSE_ENTER, () => view.setRowHover(i, true), this);
-        slot.root.on(Node.EventType.MOUSE_LEAVE, () => view.setRowHover(i, false), this);
-      });
-    }
+    // 按压起点登记（内部自行跳过触屏环境）；hover 高亮底板已移除，不再注册 MOUSE_ENTER/LEAVE
+    view.rows.forEach((_row, i) => {
+      const slot = view.rowSlot(i);
+      if (slot) trackUiPress(slot.root);
+    });
     return view;
   }
 

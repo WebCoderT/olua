@@ -60,6 +60,8 @@ import { makeAlignWorkbenchActions } from "./equipAlign/workbench-actions";
 interface CatalogInShow {
   background: { image: string; position: Vec2; size: [number, number] };
   plate: { center: Vec2; radius: number };
+  /** 客户端 RoleInfoDialog.prefab 的 in_show_slot：内观实际显示区域（弹窗坐标） */
+  displayRect?: { center: Vec2; size: [number, number] };
   /**
    * 参照衣服的 key（#1614 起可能为空）
    *
@@ -117,6 +119,7 @@ const PREFS_KEY = "olua.equipInAlign.prefs.v1";
 const DEFAULT_GUIDES: InGuides = {
   background: true,
   plate: true,
+  displayRect: true,
   canvas: false,
   content: false,
   solid: true,
@@ -411,6 +414,7 @@ export function EquipInAlignPage() {
       backgroundImage,
       background: IN_SHOW.background,
       plate: IN_SHOW.plate,
+      displayRect: IN_SHOW.displayRect ?? null,
       guides: prefs.guides,
       base: baseLayer,
       item: itemLayer,
@@ -751,7 +755,7 @@ export function EquipInAlignPage() {
               />
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-5">
-              {(["background", "plate", "canvas", "content", "solid", "hands", "origin"] as (keyof InGuides)[]).map((key) => (
+              {(["background", "plate", "displayRect", "canvas", "content", "solid", "hands", "origin"] as (keyof InGuides)[]).map((key) => (
                 <label key={key} className="flex items-center gap-1.5">
                   <input
                     type="checkbox"
@@ -761,6 +765,7 @@ export function EquipInAlignPage() {
                   {{
                     background: "背景 / 圆盘图",
                     plate: "圆盘参考",
+                    displayRect: "客户端显示区",
                     canvas: "画布框",
                     content: "裁剪框",
                     solid: "轮廓框",

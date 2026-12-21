@@ -5,7 +5,7 @@ const { ccclass, property } = _decorator;
 /**
  * 一行任务槽位（prefab 静态件，#2194 起复用不重建）
  *
- * 一行 = 行根（位置由 prefab 定）+ 常态底板 + 常态 / 可交付两套文字 + hover 高亮底板，
+ * 一行 = 行根（位置由 prefab 定）+ 常态底板 + 常态 / 可交付两套文字，
  * 全部烘在 prefab；组件只写文字并按状态切 active。
  */
 export interface QuestRowSlot {
@@ -14,7 +14,6 @@ export interface QuestRowSlot {
   progress: Label | null;
   readyName: Label | null;
   readyProgress: Label | null;
-  hover: Node | null;
   /** 行首任务类型徽章（主 / 日 / 周，文案烘在 prefab） */
   kind: Label | null;
   /** 传送按钮（prefab 静态件；收集任务隐藏） */
@@ -89,7 +88,6 @@ export default class QuestTrackerView extends Component {
     const progressNode = root.getChildByName(`quest_tracker_static_row_${suffix}_progress`);
     const readyNameNode = root.getChildByName(`quest_tracker_static_row_${suffix}_name_ready`);
     const readyProgressNode = root.getChildByName(`quest_tracker_static_row_${suffix}_progress_ready`);
-    const hoverNode = root.getChildByName(`quest_tracker_static_row_${suffix}_plate_hover`);
     const kindNode = root.getChildByName(`quest_tracker_static_row_${suffix}_kind`);
     const teleportNode = this.teleports[index] ?? root.getChildByName(`quest_tracker_static_row_${suffix}_teleport`);
     return {
@@ -98,7 +96,6 @@ export default class QuestTrackerView extends Component {
       progress: progressNode?.getComponent(Label) ?? null,
       readyName: readyNameNode?.getComponent(Label) ?? null,
       readyProgress: readyProgressNode?.getComponent(Label) ?? null,
-      hover: hoverNode ?? null,
       kind: kindNode?.getComponent(Label) ?? null,
       teleport: teleportNode ?? null,
     };
@@ -106,7 +103,7 @@ export default class QuestTrackerView extends Component {
 
   /**
    * 差量填一行：只改文字 / 切 active，不创建也不销毁节点（#2194）。
-   * 常态与可交付两套文字都写同一份数据，由 ready 决定哪套可见；hover 底板独立切换。
+   * 常态与可交付两套文字都写同一份数据，由 ready 决定哪套可见。
    */
   public setRow(
     index: number,
@@ -144,11 +141,5 @@ export default class QuestTrackerView extends Component {
   public hideRow(index: number): void {
     const root = this.rows[index];
     if (root) root.active = false;
-  }
-
-  /** hover 高亮：prefab 里的静态高亮底板，运行时只切 active */
-  public setRowHover(index: number, on: boolean): void {
-    const slot = this.rowSlot(index);
-    if (slot?.hover) slot.hover.active = on;
   }
 }

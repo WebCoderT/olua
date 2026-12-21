@@ -29,7 +29,10 @@ const DIALOG_NAME = "mail_dialog";
 const PAGE_SIZE = 4;
 const DOT_CAP = 9;
 
-/** 行内固定子件名：两态底板 / 两态文字都在 prefab 里，运行时只切 active */
+/**
+ * 行内固定子件名：底板 / 行两态文字 / 按钮两态文字都在 prefab 里，运行时只切 active。
+ * 按钮只有一份底板（领取 / 删除各一），领取后与不可删除态不再切底板，改为按钮 interactable=false 置灰。
+ */
 const ROW = {
   plateRead: "mail_plate_read",
   plateUnread: "mail_plate_unread",
@@ -42,13 +45,9 @@ const ROW = {
   metaKind: "mail_meta_kind",
   metaTime: "mail_meta_time",
   action: "mail_action",
-  actionBgClaim: "mail_action_bg_claim",
-  actionBgClaimed: "mail_action_bg_claimed",
   actionLabelClaim: "mail_action_label_claim",
   actionLabelClaimed: "mail_action_label_claimed",
   remove: "mail_remove",
-  removeBgOn: "mail_remove_bg_on",
-  removeBgOff: "mail_remove_bg_off",
   removeLabelOn: "mail_remove_label_on",
   removeLabelOff: "mail_remove_label_off",
 } as const;
@@ -90,9 +89,10 @@ function label(node: Node, name: string): Label | null {
  * ## 文案与样式的唯一真相都在 prefab
  *
  * 标题 / 页签顺序与文案 / 两枚抬头键 / 行内「领取」「已领取」「删除」 / 四种空态 /
- * 翻页条五件全部烘在 `MailDialog.prefab`。原先 `mail.ts` 持有这些静态字、运行时再覆盖
+ * 翻页条五件全部烘在 prefab。原先 `mail.ts` 持有这些静态字、运行时再覆盖
  * prefab 一份，等于给界面留了两个真相 —— 编辑器里改了也白改。现在 TS 只做三件事：
  * 写随数据变化的数字与文本、切 prefab 里的两态节点、接线。
+ * 按钮底板只有一份（不再切已领取 / 不可删除两态），禁用态走 interactable=false 置灰。
  *
  * ## 一行一封，不做「左列表 + 右详情」
  * 邮件的正文通常就一两句，附件也能压成一行摘要 —— 再拆左右两栏只会多两次点击。
@@ -106,8 +106,8 @@ function label(node: Node, name: string): Label | null {
  * ## 领取失败不清列表
  * 背包满（20012）时只飘一句提示，邮件原样留着。
  *
- * ## 已领的邮件也能删
- * 附件没领的删不掉（服务端 50143，客户端先把按钮画灰并给提示）。
+ * ## 只有已领取的邮件能删
+ * 未领取的删除按钮置灰；领取后恢复。服务端仍以 50143 兜底附件没领的删除。
  */
 export default class MailDialog {
   private dialog: Node | null = null;
@@ -364,7 +364,8 @@ export default class MailDialog {
 
   /**
    * 给 prefab 行池填一封邮件：只写动态文本 / 切两态节点 / 改交互，不建节点、不写颜色字号。
-   * 底板、未读点、标题两态色、领取/删除两态底与字，全部由 prefab 静态节点提供。
+   * 底板、未读点、标题两态色、领取/删除两态文字，全部由 prefab 静态节点提供；
+   * 按钮底板只有一份，领取后 / 不可删除时靠 interactable=false 置灰，不再切底板。
    */
   private fillRow(row: Node, mail: MailView, busy: boolean) {
     const slot = row as MailRowNode;
@@ -396,21 +397,18 @@ export default class MailDialog {
     if (time) time.string = this.formatTime(mail.createdAt);
 
     const claimed = mail.claimed;
-    active(child(row, ROW.actionBgClaim), !claimed);
-    active(child(row, ROW.actionBgClaimed), claimed);
+    // 领取按钮：底板常驻，领取后置灰并把文字切到「已领取」
     active(child(row, ROW.actionLabelClaim), !claimed);
     active(child(row, ROW.actionLabelClaimed), claimed);
     const action = child(row, ROW.action)?.getComponent(Button);
     if (action) action.interactable = !claimed && !busy;
 
-    const removable = claimed || this.hasNoAttachment(mail);
-    slot.__removable = removable;
-    active(child(row, ROW.removeBgOn), removable);
-    active(child(row, ROW.removeBgOff), !removable);
-    active(child(row, ROW.removeLabelOn), removable);
-    active(child(row, ROW.removeLabelOff), !removable);
+    // 删除按钮：未领取置灰、领取后恢复；两态文字按同一口径切
+    slot.__removable = claimed;
+    active(child(row, ROW.removeLabelOn), claimed);
+    active(child(row, ROW.removeLabelOff), !claimed);
     const remove = child(row, ROW.remove)?.getComponent(Button);
-    if (remove) remove.interactable = !busy;
+    if (remove) remove.interactable = claimed && !busy;
   }
 
   /** 收到时间：统一绝对时间 MM-DD HH:mm（不读服务器时区假设） */
@@ -467,10 +465,6 @@ export default class MailDialog {
     if (!box) return 0;
     if (channel === "all") return box.unclaimed;
     return box.channels.find((item) => item.channel === channel)?.unclaimed ?? 0;
-  }
-
-  private hasNoAttachment(row: MailView): boolean {
-    return row.bindGold <= 0 && row.exp <= 0 && row.attachments.length === 0;
   }
 
   //#endregion
