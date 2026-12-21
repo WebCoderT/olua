@@ -304,7 +304,7 @@ export class GameConfigSnapshotDto {
 
   @ApiProperty({
     description:
-      "装备槽位表（#603 第九域，13 行）：槽位名 / 底图 / 位置分组 / 顺序。" +
+      "装备槽位表（#603 第九域，23 行：角色 13 + 首饰盒 10）：槽位名 / 底图 / 位置分组 / 顺序。" +
       "客户端 `equipmentSlots` 与 `equipmentSlotOrder` 都按它整表重建（缓存里没有本地兜底）",
     type: [EquipmentSlotDto],
   })

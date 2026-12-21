@@ -25,11 +25,15 @@ import {
   equipmentName,
   equipmentSlot,
   equipmentSlotKeys,
+  isAnimatedEquipmentIcon,
   fashionDescription,
   fashionIcon,
   fashionIds,
   fashionText,
   gameDataVersion,
+  giftPackIcon,
+  isGiftPackId,
+  isSkillBookId,
   itemDescription,
   itemIcon,
   itemIds,
@@ -60,6 +64,7 @@ import {
   npcInfo,
   npcRows,
   rankMeta,
+  skillBookIcon,
   skillDescription,
   skillIcon,
   skillIds,
@@ -152,7 +157,7 @@ function brief(text: string): string {
   return flat.length > NOTE_MAX ? `${flat.slice(0, NOTE_MAX)}…` : flat;
 }
 
-/** 物品 / 装备图标：装备表 → 药品表 → 物品表 → 货币道具表 → 升级卷轴表 → 回城石表，取第一个查得到的 */
+/** 物品 / 装备图标：按客户端物品总表的九类回落，取第一个查得到的 */
 function itemLikeIcon(id: string): string {
   const base = equipmentBaseId(id);
   return (
@@ -161,8 +166,10 @@ function itemLikeIcon(id: string): string {
     itemIcon(id) ||
     moneyItemIcon(id) ||
     levelScrollIcon(id) ||
+    skillBookIcon(id) ||
     returnStoneIcon(id) ||
-    redPacketIcon(id)
+    redPacketIcon(id) ||
+    giftPackIcon(id)
   );
 }
 
@@ -212,7 +219,7 @@ export function entityNote(kind: EntityKind, id: string): string {
     case "item": {
       const slot = equipmentSlot(id);
       const level = equipmentLevel(id);
-      // 装备带部位与等级（与装备选择器同一口径）；药品 / 材料退回描述
+      // 装备带部位与等级（与装备选择器同一口径）；技能书 / 礼包 / 材料等退回描述
       if (slot) return [slotLabel(slot), level > 0 ? `Lv.${level}` : "", id].filter(Boolean).join(" · ");
       // 货币道具（#785）：面值一眼可见，不然六档面值在候选里全叫「绑定元宝（N）」要逐条读名字
       const amount = moneyItemAmount(id);
@@ -266,6 +273,8 @@ export function entityImage(kind: EntityKind, id: string): EntityImage {
     case "equipment": {
       const base = equipmentBaseId(id);
       const icon = base ? equipmentIcon(base) : "";
+      // 首饰盒装备的 icon 本身就是图集动画：按帧循环播，不能当单图直出
+      if (isAnimatedEquipmentIcon(icon)) return { frame: icon, animate: true };
       // 外观站立动画：同款变体共用一套外观，基础件剥回来查（没配外观的退静态图标）
       const outAtlas = equipmentOutAtlas(id);
       return {
@@ -275,7 +284,7 @@ export function entityImage(kind: EntityKind, id: string): EntityImage {
     }
     case "item": {
       const icon = itemLikeIcon(id);
-      return icon ? { icon } : {};
+      return isAnimatedEquipmentIcon(icon) ? { frame: icon, animate: true } : icon ? { icon } : {};
     }
     case "skill": {
       const icon = skillIcon(id);
@@ -319,12 +328,12 @@ export function entityImage(kind: EntityKind, id: string): EntityImage {
  * =========================================================================== */
 
 /**
- * 物品分组：装备按部位、药品、货币道具、升级卷轴、回城石、材料、其它
+ * 物品分组：装备按部位、药品、货币道具、升级卷轴、技能书、回城石、红包、礼包、材料、其它
  *
  * 组序（选择器里的呈现顺序）照客户端背包整理序（`bagTidyTypeOrder`）：
- * 装备按部位在前，其后药品 → 货币道具 → 升级卷轴 → 回城石 → 材料 → 其它（顺序在这里定）。
- * #785 货币道具 / #787 升级卷轴是独立两张表，不塞进「材料」里混着 ——
- * 运营找「绑定元宝面值」或「哪一卷能掉」时按组翻才快。
+ * 装备按部位在前，其后消耗品各按独立表分组（不塞进「材料」里混着）——
+ * 运营找「绑定元宝面值」「哪一卷能掉」「哪本技能书」时按组翻才快。
+ * 与客户端 `rebuildItemIndex` 的九类背包物品一一对应。
  */
 function itemGroupOf(id: string): string {
   const slot = equipmentSlot(id);
@@ -332,8 +341,10 @@ function itemGroupOf(id: string): string {
   if (drugText(id)) return "药品";
   if (moneyItemText(id)) return "货币道具";
   if (levelScrollText(id)) return "升级卷轴";
+  if (isSkillBookId(id)) return "技能书";
   if (returnStoneText(id)) return "回城石";
   if (redPacketText(id)) return "红包";
+  if (isGiftPackId(id)) return "礼包";
   const type = itemType(id);
   if (type === "material") return "材料";
   return "其它";
@@ -392,6 +403,8 @@ export function entityOptions(kind: EntityKind): EntityOption[] {
       ["材料", 93],
       ["回城石", 94],
       ["红包", 95],
+      ["技能书", 96],
+      ["礼包", 97],
       ["其它", 99],
     ]);
     options = itemIds()

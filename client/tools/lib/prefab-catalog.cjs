@@ -52,6 +52,8 @@ const BASE = [
   // 动态特效三件套（DragGhost / DragHighlight / UpgradeEffect）已拆成独立 prefab
   "DropItem",
   "GoodIcon",
+  // 统一物品格（good_icon / equipment_border / good_stack_badge / good_cooldown）
+  "GoodSlot",
   "DragGhost",
   "DragHighlight",
   "UpgradeEffect",
@@ -101,6 +103,7 @@ const FEATURES = {
 
   // 角色
   RoleInfoDialog: "role",
+  JewelryBoxDialog: "role",
   RoleCard: "role",
   // #2213 P0 压轴：选角页两件（创角弹窗 / 属性 chip）全烘进 prefab，运行时只例化 + apply
   CreateRoleDialog: "role",

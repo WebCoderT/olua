@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { equipmentsApi, formatTime, OCCUPATION_LABELS, PERMISSION, SEX_LABELS, slotLabel } from "../api";
+import { equipmentsApi, formatTime, isAnimatedEquipmentIcon, OCCUPATION_LABELS, PERMISSION, SEX_LABELS, slotLabel } from "../api";
 import type {
   ConfigAttributes,
   CreateEquipment,
@@ -15,6 +15,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { equipmentAssetRoot } from "./equipmentAssetRoot";
 import { FrameAnimation } from "../components/FrameAnimation";
 import { GameIcon } from "../components/GameImage";
+import { IconSlotAlignEditor, type IconSlotAlignValue } from "../components/IconSlotAlignEditor";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
@@ -289,11 +290,13 @@ function EquipmentCreateDialog({
  *
  * 三段：
  * 1. **文案与限制** —— 名称 / 描述 / 职业 / 性别 / 等级 / 售卖价；
- * 2. **资源与几何** —— 图标 / 内观图集 / 外观图集 / 标签 / 两轴缩放 / 内观锚点与旋转 /
- *    外观 8 向位置（出厂值，实际效果以「装备对齐」工作台为准）；
+ * 2. **资源与物品槽对齐** —— 图标 / 内观图集 / 外观图集 / 标签 / 48×48 格中 good_icon 的偏移与缩放；
  * 3. **八项基础属性** —— 整份提交、整份替换。
  *
- * 校验分工：可解析性（数字 / 8 个方向 / min ≤ max）在这里做即时提示，权威在服务端
+ * 内外观几何（缩放 / 锚点 / 旋转 / 8 向位置）只属于武器衣服与时装，由「装备对齐 / 内观对齐 /
+ * 装备外观」独立工作台维护，这里不显示也不覆盖。
+ *
+ * 校验分工：可解析性（数字 / min ≤ max）在这里做即时提示，权威在服务端
  * （DTO 校验 + 400 错误码）。资源路径只校验「非空 / 长度」，**不校验文件是否存在** ——
  * 素材归属远程发布包，管理端不该按本地文件判存在性。
  */
@@ -308,29 +311,13 @@ type EquipmentDraft = {
   inAtlas: string;
   outAtlas: string;
   tags: string;
-  outScale: string;
-  inScaleX: string;
-  inScaleY: string;
-  inRotate: string;
-  inPosX: string;
-  inPosY: string;
-  outPositions: Array<{ x: string; y: string }>;
+  iconOffsetX: string;
+  iconOffsetY: string;
+  iconScale: string;
   attributes: ConfigAttributes;
   /** 掉落时强制绑定角色（绑定后不可交易）；不勾则由怪物标记 / 掉落参数随机决定 */
   bindOnDrop: boolean;
 };
-
-/** 与服务端 `EQUIPMENT_DIRECTIONS` 同序：up / right_up / right / right_down / down / left_down / left / left_up */
-const POSITION_DIRECTIONS = ["上", "右上", "右", "右下", "下", "左下", "左", "左上"];
-
-
-/** 8 向位置缺省补齐（老行可能只有 4 个或空数组） */
-function padPositions(points: Equipment["outPositions"] | undefined): Array<{ x: string; y: string }> {
-  return Array.from({ length: POSITION_DIRECTIONS.length }, (_, index) => {
-    const point = points?.[index];
-    return { x: String(point?.x ?? 0), y: String(point?.y ?? 0) };
-  });
-}
 
 function toDraft(item: Equipment): EquipmentDraft {
   return {
@@ -344,13 +331,9 @@ function toDraft(item: Equipment): EquipmentDraft {
     inAtlas: item.inAtlas ?? "",
     outAtlas: item.outAtlas ?? "",
     tags: (item.tags ?? []).join("、"),
-    outScale: String(item.outScale ?? 1),
-    inScaleX: String(item.inScaleX ?? 1),
-    inScaleY: String(item.inScaleY ?? 1),
-    inRotate: String(item.inRotate ?? 0),
-    inPosX: String(item.inPosX ?? 0),
-    inPosY: String(item.inPosY ?? 0),
-    outPositions: padPositions(item.outPositions),
+    iconOffsetX: String(item.iconOffsetX ?? 0),
+    iconOffsetY: String(item.iconOffsetY ?? 0),
+    iconScale: String(item.iconScale ?? 1),
     attributes: { ...item.attributes },
     bindOnDrop: item.bindOnDrop === true,
   };
@@ -377,13 +360,9 @@ function EquipmentEditDialog({
     inAtlas: string;
     outAtlas: string;
     tags: string[];
-    outScale: number;
-    inScaleX: number;
-    inScaleY: number;
-    inRotate: number;
-    inPosX: number;
-    inPosY: number;
-    outPositions: Array<{ x: number; y: number }>;
+    iconOffsetX: number;
+    iconOffsetY: number;
+    iconScale: number;
     level: number;
     sellPrice: number;
     attributes: ConfigAttributes;
@@ -407,11 +386,16 @@ function EquipmentEditDialog({
   const patch = (next: Partial<EquipmentDraft>) => setDraft({ ...draft, ...next });
   /** 素材根跟着部位走（#1594）：部位在编辑态不可改，所以这里是稳定的 */
   const assetRoot = equipmentAssetRoot(initial.slot);
-  const numbers = [draft.level, draft.sellPrice, draft.outScale, draft.inScaleX, draft.inScaleY, draft.inRotate, draft.inPosX, draft.inPosY];
-  const positionsOk = draft.outPositions.length === POSITION_DIRECTIONS.length && draft.outPositions.every((point) => isNumber(point.x) && isNumber(point.y));
+  const numbers = [draft.level, draft.sellPrice, draft.iconOffsetX, draft.iconOffsetY, draft.iconScale];
   const levelValid = Number.isInteger(Number(draft.level)) && Number(draft.level) >= 1;
   const priceValid = Number.isInteger(Number(draft.sellPrice)) && Number(draft.sellPrice) >= 0;
-  const canSubmit = numbers.every(isNumber) && positionsOk && levelValid && priceValid && crossedKeys.length === 0 && !submitting;
+  const alignValid = Number(draft.iconScale) >= 0.1 && Number(draft.iconScale) <= 5;
+  const canSubmit = numbers.every(isNumber) && alignValid && levelValid && priceValid && crossedKeys.length === 0 && !submitting;
+  const iconAlign: IconSlotAlignValue = {
+    offsetX: Number(draft.iconOffsetX) || 0,
+    offsetY: Number(draft.iconOffsetY) || 0,
+    scale: Number(draft.iconScale) || 1,
+  };
 
   const submit = async () => {
     setSubmitting(true);
@@ -428,13 +412,9 @@ function EquipmentEditDialog({
         .split(/[、,，\s]+/)
         .map((tag) => tag.trim())
         .filter(Boolean),
-      outScale: Number(draft.outScale),
-      inScaleX: Number(draft.inScaleX),
-      inScaleY: Number(draft.inScaleY),
-      inRotate: Number(draft.inRotate),
-      inPosX: Number(draft.inPosX),
-      inPosY: Number(draft.inPosY),
-      outPositions: draft.outPositions.map((point) => ({ x: Number(point.x), y: Number(point.y) })),
+      iconOffsetX: iconAlign.offsetX,
+      iconOffsetY: iconAlign.offsetY,
+      iconScale: iconAlign.scale,
       level: Number(draft.level),
       sellPrice: Number(draft.sellPrice),
       attributes: draft.attributes,
@@ -450,8 +430,7 @@ function EquipmentEditDialog({
       title={<>编辑装备 · {initial.id}</>}
       hint={
         <>
-          部位 {slotLabel(initial.slot)}（不可改）· 这里是装备的基础属性；当前掉落只出最基础的前后缀（普通的 / 人级），
-          前后缀倍率留作以后强化 / 洗炼使用。资源路径与几何是**出厂值**：工作台（装备对齐 / 内观对齐）调过的装备，实际效果以工作台为准、每次进图另发。
+          部位 {slotLabel(initial.slot)}（不可改）· 这里是装备的基础属性与物品槽图标对齐；内外观几何只属于武器衣服与时装，请在「装备对齐 / 内观对齐 / 装备外观」独立工作台调整。
         </>
       }
       size="lg"
@@ -521,7 +500,7 @@ function EquipmentEditDialog({
       </section>
 
       <section className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-4">资源与几何</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-4">资源与物品槽对齐</h3>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <IconField
             label="图标"
@@ -550,62 +529,11 @@ function EquipmentEditDialog({
             onChange={(path) => patch({ outAtlas: path })}
           />
         </div>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Field label="外观缩放" hint="1 = 原尺寸">
-            <Input type="number" step="0.01" value={draft.outScale} onChange={(event) => patch({ outScale: event.target.value })} />
-          </Field>
-          <Field label="内观 X 缩放">
-            <Input type="number" step="0.01" value={draft.inScaleX} onChange={(event) => patch({ inScaleX: event.target.value })} />
-          </Field>
-          <Field label="内观 Y 缩放">
-            <Input type="number" step="0.01" value={draft.inScaleY} onChange={(event) => patch({ inScaleY: event.target.value })} />
-          </Field>
-          <Field label="内观旋转" hint="度，0 = 不转">
-            <Input type="number" step="1" value={draft.inRotate} onChange={(event) => patch({ inRotate: event.target.value })} />
-          </Field>
-          <Field label="内观锚点 X" hint="弹窗中心为原点">
-            <Input type="number" step="0.5" value={draft.inPosX} onChange={(event) => patch({ inPosX: event.target.value })} />
-          </Field>
-          <Field label="内观锚点 Y" hint="y 向上为正">
-            <Input type="number" step="0.5" value={draft.inPosY} onChange={(event) => patch({ inPosY: event.target.value })} />
-          </Field>
-        </div>
-        <div>
-          <p className="mb-2 text-xs text-ink-4">
-            外观 8 向位置（相对角色脚底锚点，y 向上）—— 出厂值；工作台保存过的装备以工作台为准
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {POSITION_DIRECTIONS.map((direction, index) => (
-              <div key={direction} className="rounded-lg border border-line-strong/60 bg-surface-2/40 p-2">
-                <p className="mb-1 text-[11px] text-ink-4">{direction}</p>
-                <div className="flex gap-1">
-                  <Input
-                    type="number"
-                    step="0.5"
-                    className="px-2 py-1 text-xs"
-                    value={draft.outPositions[index]?.x ?? "0"}
-                    onChange={(event) => {
-                      const next = draft.outPositions.slice();
-                      next[index] = { x: event.target.value, y: next[index]?.y ?? "0" };
-                      patch({ outPositions: next });
-                    }}
-                  />
-                  <Input
-                    type="number"
-                    step="0.5"
-                    className="px-2 py-1 text-xs"
-                    value={draft.outPositions[index]?.y ?? "0"}
-                    onChange={(event) => {
-                      const next = draft.outPositions.slice();
-                      next[index] = { x: next[index]?.x ?? "0", y: event.target.value };
-                      patch({ outPositions: next });
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <IconSlotAlignEditor
+          icon={draft.icon.trim()}
+          value={iconAlign}
+          onChange={(next) => patch({ iconOffsetX: String(next.offsetX), iconOffsetY: String(next.offsetY), iconScale: String(next.scale) })}
+        />
       </section>
 
       <section className="flex flex-col gap-3">
@@ -617,9 +545,9 @@ function EquipmentEditDialog({
           crossed={crossedKeys}
         />
       </section>
-      {!levelValid || !priceValid || !positionsOk || !numbers.every(isNumber) ? (
+      {!levelValid || !priceValid || !alignValid || !numbers.every(isNumber) ? (
         <p className="rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">
-          等级需为 ≥1 的整数、售卖价需为 ≥0 的整数；缩放 / 旋转 / 锚点与 8 向位置都要能解析成数字（8 个方向缺一不可）。
+          等级需为 ≥1 的整数、售卖价需为 ≥0 的整数；物品槽偏移与缩放需为数字，缩放在 0.1 ~ 5 之间。
         </p>
       ) : null}
     </Modal>
@@ -728,13 +656,9 @@ export function EquipmentsPage() {
     inAtlas: string;
     outAtlas: string;
     tags: string[];
-    outScale: number;
-    inScaleX: number;
-    inScaleY: number;
-    inRotate: number;
-    inPosX: number;
-    inPosY: number;
-    outPositions: Array<{ x: number; y: number }>;
+    iconOffsetX: number;
+    iconOffsetY: number;
+    iconScale: number;
     level: number;
     sellPrice: number;
     attributes: ConfigAttributes;
@@ -801,8 +725,8 @@ export function EquipmentsPage() {
         }
         description={<>装备不再有变体：列表只收装备本身（如 cloth_1），掉落与获取一律只出最基础的前后缀
             （普通的 / 人级）。前后缀档位（倍率 / 文案 / 颜色）保留给以后的强化与洗炼使用。列表按部位分页签；
-            删除会连带删工作台几何（商城还在架时不许删，先下架）。名称 / 描述 / 职业性别 / 图标与图集 / 标签 / 缩放 / 锚点 /
-            8 向位置都在编辑弹窗里；商城售价归「商城」页，不在这里。</>}
+            删除会连带删工作台几何（商城还在架时不许删，先下架）。名称 / 描述 / 职业性别 / 图标与图集 / 标签 /
+            48×48 物品槽对齐都在编辑弹窗里；内外观几何归独立对齐工作台，商城售价归「商城」页。</>}
       />
 
       <Card>
@@ -871,6 +795,9 @@ export function EquipmentsPage() {
                     {item.outAtlas ? (
                       // 外观站立动画筛 d0（8 方向挤一张表）；没配外观的装备退回静态图标
                       <FrameAnimation atlas={`${item.outAtlas}/stand`} alt={item.label} framePrefix="d0" />
+                    ) : isAnimatedEquipmentIcon(item.icon) ? (
+                      // 首饰盒装备：icon 本身就是图集动画，按帧循环播（不是把整张拼图当图标）
+                      <FrameAnimation atlas={item.icon!} alt={item.label} lazy />
                     ) : (
                       <GameIcon path={item.icon ?? ""} alt={item.label} />
                     )}

@@ -113,7 +113,7 @@ export function EntityPickerList({
                       : "border-line bg-surface-2/60 hover:border-line-strong hover:bg-surface-4/60"
                   }`}
                 >
-                  <EntityImage image={option.image} alt={option.label} size={imageSize} />
+                  <EntityImage image={option.image} alt={option.label} size={imageSize} lazy />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs text-ink-1">{option.label}</span>
                     {option.note ? <span className="block truncate text-[10px] text-ink-5">{option.note}</span> : null}

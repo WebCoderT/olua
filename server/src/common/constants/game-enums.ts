@@ -72,7 +72,7 @@ export const SEX_HINT = enumHint(SEX_LABELS);
 //#region 装备部位
 
 /**
- * 部位码清单（13 个，键即客户端 `types/good.ts` 的 `EQUIPMENT_TYPE` 枚举值）
+ * 部位码清单（23 个：角色 13 个 + 首饰盒 10 个；键即客户端 `types/good.ts` 的 `EQUIPMENT_TYPE` 枚举值）
  *
  * 这是**结构**：加一个部位意味着美术资源、穿戴逻辑、背包格子都要跟上，不是运营动作。
  * 部位的中文名 / 排序 / 图标在 `equipment_slots` 表（管理端可改），键集在这里。
@@ -80,6 +80,8 @@ export const SEX_HINT = enumHint(SEX_LABELS);
  * `audit-game-enums.cjs` —— 那个文件已不存在，别照着找）。
  *
  * **顺序即 `sort_order`**：角色弹窗的槽位排列与背包「一键整理」的部位序都按它。
+ * 末 10 项是首饰盒弹窗内的 10 个槽位（`position = jewelry_box`），按圣戒/圣手/圣盔/圣链/
+ * 圣镯/圣指/圣靴/圣带/圣剑/圣铠排列。
  */
 export const EQUIPMENT_SLOT_KEYS: string[] = [
   "jewelry_box",
@@ -95,6 +97,16 @@ export const EQUIPMENT_SLOT_KEYS: string[] = [
   "belt",
   "wristband",
   "shoes",
+  "holy_ring",
+  "holy_hand",
+  "holy_helmet",
+  "holy_necklace",
+  "holy_bracelet",
+  "holy_finger",
+  "holy_boots",
+  "holy_belt",
+  "holy_sword",
+  "holy_armor",
 ];
 
 //#endregion

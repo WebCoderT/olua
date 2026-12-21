@@ -531,7 +531,7 @@ export const routes = {
     /**
      * 部位枚举清单（建槽位时可选的 key）（GET /admin/equipment-slot-keys）
      *
-     * 客户端 `EQUIPMENT_TYPE` 的封闭集合（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）。
+     * 客户端 `EQUIPMENT_TYPE` 的封闭集合（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）。
      */
     keys: "/admin/equipment-slot-keys",
     /**

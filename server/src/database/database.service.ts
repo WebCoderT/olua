@@ -1060,9 +1060,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         taoist_defense_max   INTEGER NOT NULL DEFAULT 0,
         updated_at           INTEGER NOT NULL DEFAULT 0,
         -- 掉落强制绑定（#789）：1 = 这件装备掉出来就绑定角色、不可交易。
-        -- **必须放在最后一列**：存量库是 ALTER TABLE ADD COLUMN 补的，只能追加在末尾，
-        -- 新库若把它写在中间，两边的 SELECT * 列序不同，配置导出会是一整份假 diff
-        bind_on_drop         INTEGER NOT NULL DEFAULT 0
+        bind_on_drop         INTEGER NOT NULL DEFAULT 0,
+        -- 物品槽图标对齐（GoodSlot 48×48 格子的 good_icon 节点；与 equip_aligns 内外观几何无关）：
+        -- 原图尺寸居中，用户调偏移与缩放，随快照下发后客户端直接作用于 good_icon。
+        -- **这三列必须放在最后**：存量库是 ALTER TABLE ADD COLUMN 补的，只能追加在末尾，
+        -- 新库若插在中间，两边的 SELECT * 列序不同，配置导出会是一整份假 diff
+        icon_offset_x        REAL    NOT NULL DEFAULT 0,
+        icon_offset_y        REAL    NOT NULL DEFAULT 0,
+        icon_scale           REAL    NOT NULL DEFAULT 1
       );
 
       -- 装备槽位表（#603 第九域）：13 行，主键是 EQUIPMENT_TYPE 的枚举值。

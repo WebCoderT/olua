@@ -16,19 +16,27 @@ import { computeLocalCombat } from "../../../configs/combat-power";
 
 const { ccclass, property } = _decorator;
 
-/** 装备槽的操作回调（右键脱下 / 角标左键一键换上更好的） */
+/** 装备槽的操作回调（右键脱下 / 点首饰盒按钮开关弹窗） */
 export interface RoleInfoSlotHandlers {
   unequip: (type: EQUIPMENT_TYPE) => void;
-  equipBetter: (type: EQUIPMENT_TYPE) => void;
+  /** 点首饰盒按钮：打开/关闭首饰盒弹窗 */
+  toggleJewelryBox: () => void;
 }
 
 /**
  * 装备槽类型集合（prefab 子节点名即 EQUIPMENT_TYPE；用于过滤非槽位子件）
  *
+ * `jewelry_box` 已从装备槽改为首饰盒弹窗入口按钮，不承载装备穿戴 / 脱装，
+ * 因此从装备槽集合中剔除；`EQUIPMENT_TYPE` 枚举本身不动（三端契约与角色存档仍含该键）。
+ *
  * 不用 `Object.values`：客户端 tsconfig 的 lib 是 es5（#1517 类型检查报 TS2550），
  * 与 `ui/core/storage/role-cache.ts` 遍历同一个枚举的写法保持一致。
  */
-const SLOT_TYPES = new Set<string>((Object.keys(EQUIPMENT_TYPE) as Array<keyof typeof EQUIPMENT_TYPE>).map((key) => EQUIPMENT_TYPE[key]));
+const SLOT_TYPES = new Set<string>(
+  (Object.keys(EQUIPMENT_TYPE) as Array<keyof typeof EQUIPMENT_TYPE>)
+    .map((key) => EQUIPMENT_TYPE[key])
+    .filter((type) => type !== EQUIPMENT_TYPE.JEWELRY_BOX),
+);
 
 /**
  * 右栏「基础属性」的行键与文案来源（#1851，06 稿 8 行；道攻 / 道防同批补齐）
@@ -102,14 +110,15 @@ export const roleInfoDialogPrefab = {
  * 运行时 `BaseDialog.openFrame` 建外层壳后由 `adoptNestedShell` 把整窗行为绑回外层。
  *
  * ## prefab 里能看到什么
- * 编辑器打开 prefab 会看到完整的一张「角色信息」：13 个装备槽（左 5 + 右 5 + 下 3）、
- * 10 行基础属性（含道攻 / 道防）都是**可编辑的实体节点**，运行时只往这些节点里填数据。
+ * 编辑器打开 prefab 会看到完整的一张「角色信息」：12 个装备槽（左 5 + 右 5 + 下 2）
+ * + 1 枚首饰盒弹窗入口按钮、10 行基础属性（含道攻 / 道防）都是**可编辑的实体节点**，
+ * 运行时只往这些节点里填数据。
  * prefab 里的加点段是历史遗留（功能已删除），不再被代码引用。
  *
  * ## 与旧代码路径的关系
  * #1856 起代码手拼路径整段删除：prefab 未注入或 @property 引用不全是编辑器配置错误，
  * `RoleInfoDialog` 直接 fail fast，不再静默画出第二套样式的弹窗。
- * 装备槽的右键脱装 / 角标一键换装、属性刷新都走同一套数据层。
+ * 装备槽的右键脱装、属性刷新都走同一套数据层。
  */
 
 @ccclass("RoleInfoBody")
@@ -145,10 +154,6 @@ export default class RoleInfoBody extends Component {
 
   /** 槽位节点（按装备槽类型索引） */
   private slots = new Map<EQUIPMENT_TYPE, Node>();
-  /** 「更好装备」提示角标（按槽位类型索引；prefab 常驻，updateSlot 清格子后复用） */
-  private hints = new Map<EQUIPMENT_TYPE, Node>();
-  /** 已绑过一键换装事件的角标（避免装备变化后重复 bindPointerAction） */
-  private boundHints = new Set<Node>();
   /**
    * 每个槽位上次渲染的装备指纹（id|icon）。缓存复用弹窗时装备没变就整槽跳过，
    * 不再 clearChildren + createGood 重建图标 / 边框 / hover（那是开弹窗卡顿的来源）。
@@ -180,7 +185,7 @@ export default class RoleInfoBody extends Component {
 
   /**
    * 缓存复用弹窗时重刷全部数据：不重建节点、不重绑事件（事件在 bindSlots 里只挂一次）。
-   * 13 槽的图标/边框按装备幂等刷新，代价远低于整窗 instantiate。
+   * 12 槽的图标/边框按装备幂等刷新，代价远低于整窗 instantiate。
    */
   public refreshAll(role: Role): void {
     for (const [type] of this.slots) {
@@ -213,25 +218,27 @@ export default class RoleInfoBody extends Component {
     });
   }
 
-  /** 按当前背包刷新所有槽位的「更好装备」角标（RoleInfoDialog.refreshHints 转交） */
-  public refreshHints(hasBetter: (type: EQUIPMENT_TYPE) => boolean): void {
-    this.hints.forEach((hint, type) => {
-      hint.active = hasBetter(type);
-    });
-  }
-
   /** 绑定三个分组的槽位（子节点名 = EQUIPMENT_TYPE；缺的槽位不补，prefab 是唯一来源） */
   private bindSlots(role: Role, handlers: RoleInfoSlotHandlers): void {
     this.slots.clear();
-    this.hints.clear();
-    this.boundHints.clear();
     this.slotRendered.clear();
-    this.equipBetterOf = handlers.equipBetter;
     for (const group of [this.leftSlots, this.rightSlots, this.bottomSlots]) {
       if (!group) continue;
       for (const slot of group.children) {
-        const type = slot.name as EQUIPMENT_TYPE;
-        if (!SLOT_TYPES.has(type)) continue;
+        const name = slot.name as EQUIPMENT_TYPE;
+        // 首饰盒是弹窗入口按钮，不是装备槽：只接左键开关首饰盒弹窗，不填装备 / 不绑右键脱装。
+        if (name === EQUIPMENT_TYPE.JEWELRY_BOX) {
+          bindPointerAction(
+            slot,
+            (button) => {
+              if (button === "left") handlers.toggleJewelryBox();
+            },
+            this,
+          );
+          continue;
+        }
+        if (!SLOT_TYPES.has(name)) continue;
+        const type = name;
         this.slots.set(type, slot);
         bindPointerAction(
           slot,
@@ -245,13 +252,7 @@ export default class RoleInfoBody extends Component {
     }
   }
 
-  /**
-   * 刷新一个槽位的装备图标（「更好装备」角标常驻、只切显隐，#1856）
-   *
-   * 旧实现每次 clearChildren 整格再重建角标、用 previous 变量手工保存显隐 ——
-   * 旧实现与「常驻子节点只切显隐」的通用策略不一致且更绕（#1856 统一成常驻切显隐）；
-   * 角标的点击接线也只在首建时做一次。
-   */
+  /** 刷新一个槽位的装备图标（指纹判重：装备与元数据没变就整槽跳过） */
   private fillSlot(type: EQUIPMENT_TYPE, slot: Node, worn: WornItem | null): void {
     // #2220：穿戴件从 #816 起就是 WornItem（带 bound / from），详情弹窗的「已绑定」与
     // 掉落溯源全靠这份 meta —— 背包格子传了、这里此前只取裸 id 没传，于是「穿上就没了」。
@@ -265,12 +266,8 @@ export default class RoleInfoBody extends Component {
     const fingerprint = equipment ? `${equipment.id}|${equipment.icon ?? ""}|${metaKey}` : metaKey;
     if (this.slotRendered.get(type) === fingerprint) return;
     this.slotRendered.set(type, fingerprint);
-    // 「更好装备」角标已烘进 RoleInfoDialog.prefab 的每枚槽位，运行时只复用，不再 createNode + Graphics 现画
-    let hint = this.hints.get(type) ?? slot.getChildByName("equipment_upgrade_hint") ?? null;
-    if (!hint) throw new Error(`[role-info] ${type} 槽位缺 equipment_upgrade_hint（prefab 配置错误）`);
-    this.hints.set(type, hint);
     for (const child of Array.from(slot.children)) {
-      if (child !== hint) child.removeFromParent();
+      child.removeFromParent();
     }
     // 槽位名小字（稿 .eslot 的 tiny dim）：prefab 烘的是 06 稿默认名，快照
     // equipmentSlots.label 才是唯一真相（运营改名后重进即生效）
@@ -285,21 +282,8 @@ export default class RoleInfoBody extends Component {
       slot.addChild(GoodIconView.spawn(equipment, undefined, { meta }));
       CursorManager.registerHover(slot, cursorConfig.priority.ui, () => getGoodCursorStyle(equipment.type));
     }
-    if (!this.boundHints.has(hint)) {
-      this.boundHints.add(hint);
-      bindPointerAction(
-        hint,
-        (button) => {
-          if (button === "left") this.equipBetterOf?.(type);
-        },
-        this,
-      );
-    }
     // 槽位底图以服务端下发为准（prefab 里的图只是编辑器预览；运营换图后重开即生效）
     const config = equipmentSlots.get(type);
     if (config) bindIcon(slot, config.imageSrc);
   }
-
-  /** 由 bind 注入的一键换装回调（fillSlot 里的角标点击要用） */
-  private equipBetterOf: ((type: EQUIPMENT_TYPE) => void) | null = null;
 }

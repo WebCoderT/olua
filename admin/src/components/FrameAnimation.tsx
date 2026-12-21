@@ -239,6 +239,8 @@ export function FrameAnimation({
   smooth: smoothOverride,
   /** 进视口才加载（选择器网格那种一屏几十项的地方传 true） */
   lazy = false,
+  /** 按原图内容像素 1:1 绘制（不 contain 进 size）；物品槽 48×48 对齐预览用 */
+  rawSize = false,
 }: {
   atlas: string;
   alt?: string;
@@ -264,6 +266,7 @@ export function FrameAnimation({
   action?: string;
   zoomable?: boolean;
   lazy?: boolean;
+  rawSize?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hostRef = useRef<HTMLSpanElement | null>(null);
@@ -312,7 +315,7 @@ export function FrameAnimation({
       animation = loaded;
       const canvas = canvasRef.current;
       if (!canvas) return;
-      framing = framingOf(loaded.frames, size);
+      framing = framingOf(loaded.frames, rawSize ? Number.POSITIVE_INFINITY : size, rawSize ? 1 : Number.POSITIVE_INFINITY);
       if (!framing) {
         setFailed(true);
         return;
@@ -358,7 +361,10 @@ export function FrameAnimation({
       // 首帧还没画上来时 canvas 默认是 300×150，宽表里会把「图」列临时撑开、把邻居列
       // 挤窄（#1720）。同 `GameFrame` 的处理，别改成 `max-w-[100%]`。
       className="shrink-0 rounded border border-line bg-surface-2/60"
-      style={{ imageRendering: smooth ? "auto" : "pixelated", maxWidth: size, maxHeight: size }}
+      style={{
+        imageRendering: smooth ? "auto" : "pixelated",
+        ...(rawSize ? {} : { maxWidth: size, maxHeight: size }),
+      }}
     />
   );
   if (!zoomable) return canvas;

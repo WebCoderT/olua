@@ -17,11 +17,12 @@ import { refreshInAlign } from "../../utils/net/ConfigLoader";
 import { roleInfoDialogLayout } from "../../../configs/character";
 import BaseDialog from "./dialog-kit";
 import RoleInfoBody from "./RoleInfoBody";
+import JewelryBoxDialog from "./JewelryBoxDialog";
 import { hideStaticPreview } from "../../utils/node/NodeTree";
 
 /**
  * 角色信息弹窗
- * 内容层 = `ui/prefabs/dialogs/RoleInfoDialog.prefab`（#1512 后续）：13 个装备槽、
+ * 内容层 = `ui/prefabs/dialogs/RoleInfoDialog.prefab`（#1512 后续）：12 个装备槽 + 首饰盒入口按钮、
  * 10 行基础属性（含道攻 / 道防）是 prefab 实体节点，代码只填数据；
  * 社交 / 时装 / 转生 / 自动穿戴不在新稿里 —— 前三者走 NPC 入口（configs/npcClicks），
  * 自动穿戴功能整体退役。
@@ -30,12 +31,11 @@ import { hideStaticPreview } from "../../utils/node/NodeTree";
  * #1856：代码手拼降级路径整段删除 —— prefab 缺失或 @property 引用不全是**编辑器配置错误**，
  * 静默退回旧路径会画出一套样式不同的弹窗（只有 console 一条 warn，玩家看到的是旧样子）。
  * 弹窗外壳复用 prefab 内嵌的 DialogFrame 实例（#1717 嵌套真壳）。
- * 槽位右键 = 脱下装备；槽位角标左键 = 一键换上背包里更好的装备（判定与提示走数据层）
- * 换装后由数据层经 RoleUIManager 调用 updateDialog 刷新对应区块；背包变动经 refreshBag 调用 refreshHints
+ * 槽位右键 = 脱下装备；换装后由数据层经 RoleUIManager 调用 updateDialog 刷新对应区块。
  */
 export default class RoleInfoDialog extends BaseDialog {
   /**
-   * 13 槽 + 内观 + 属性行的首次铺开有明显首帧开销：关闭只隐藏、下次打开只按当前角色刷数据，
+   * 12 槽 + 内观 + 属性行的首次铺开有明显首帧开销：关闭只隐藏、下次打开只按当前角色刷数据，
    * 不再 instantiate 整窗 prefab。场景切换把 UI 层销毁后节点失效，openFrame 仍按老路径重建。
    */
   protected retainDialogOnClose = true;
@@ -55,6 +55,8 @@ export default class RoleInfoDialog extends BaseDialog {
   };
   /** 卡片总览需要角色 id（构造时注入，缓存复用弹窗随用随建） */
   private cardDialog: CardCollectionDialog | null = null;
+  /** 首饰盒弹窗（点 jewelry_box 按钮开关，CloseButton / ESC 关闭） */
+  private jewelryBoxDialog = new JewelryBoxDialog();
 
   /** 打开/关闭弹窗 */
   open() {
@@ -75,7 +77,6 @@ export default class RoleInfoDialog extends BaseDialog {
     if (!role) return;
     this.mountBody(dialog, role);
     this.createInShow(role);
-    this.refreshHints();
     this.syncInAlign();
   }
 
@@ -85,7 +86,6 @@ export default class RoleInfoDialog extends BaseDialog {
     if (!role) return;
     this.bodyView?.refreshAll(role);
     this.refreshInShow(role);
-    this.refreshHints();
     this.syncInAlign();
   }
 
@@ -160,9 +160,7 @@ export default class RoleInfoDialog extends BaseDialog {
         unequip: (type) => {
           void StorageManager.unequipToBag(type);
         },
-        equipBetter: (type) => {
-          void StorageManager.equipBetterFromBag(type);
-        },
+        toggleJewelryBox: () => this.jewelryBoxDialog.toggle(),
       },
     );
   }
@@ -195,14 +193,6 @@ export default class RoleInfoDialog extends BaseDialog {
     }
   }
 
-  /**
-   * 背包任何变动（拾取/丢弃/回收/整理/换装）都会经 RoleUIManager.refreshBag 走到这里
-   */
-  refreshHints() {
-    if (!this.dialog || !this.dialog.active) return;
-    this.bodyView?.refreshHints((type) => !!StorageManager.findBetterEquipmentInBag(type));
-  }
-
   /** 装备变更后刷新：对应槽位的装备显示、属性数值与对应部位的内观 */
   updateDialog(equipmentType: EQUIPMENT_TYPE) {
     if (!this.dialog || !this.dialog.active) return;
@@ -212,7 +202,7 @@ export default class RoleInfoDialog extends BaseDialog {
     this.bodyView?.updateAttributes(role);
     if (equipmentType === EQUIPMENT_TYPE.CLOTH) this.inShowView?.updateCloth(role);
     if (equipmentType === EQUIPMENT_TYPE.WEAPON) this.inShowView?.updateWeapon(role);
-    this.refreshHints();
+    this.jewelryBoxDialog.refresh();
   }
 
   /** roleUpdate 权威快照到达时刷新面板数值（不碰装备槽与内观） */
@@ -221,6 +211,7 @@ export default class RoleInfoDialog extends BaseDialog {
     const role = StorageManager.findOnlineRole();
     if (!role) return;
     this.bodyView?.updateAttributes(role);
+    this.jewelryBoxDialog.refresh();
   }
 
   /** 场景切换、弹窗节点已失效时清引用，下次打开按全量重建走 */

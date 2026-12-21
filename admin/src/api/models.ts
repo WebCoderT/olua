@@ -6059,6 +6059,18 @@ export type EquipmentListItem = {
    */
   icon: string;
   /**
+   * 物品槽图标对齐：GoodSlot 48×48 格中 good_icon 的偏移 x（像素，向右为正；与内外观几何无关）
+   */
+  iconOffsetX: number;
+  /**
+   * 物品槽图标对齐：good_icon 的偏移 y（像素，向上为正；与内外观几何无关）
+   */
+  iconOffsetY: number;
+  /**
+   * 物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸；与内外观几何无关）
+   */
+  iconScale: number;
+  /**
    * 内观图集（角色弹窗里穿在身上的那套；resources 相对路径）
    */
   inAtlas: string;
@@ -6199,6 +6211,18 @@ export type Equipment = {
    */
   icon: string;
   /**
+   * 物品槽图标对齐：GoodSlot 48×48 格中 good_icon 的偏移 x（像素，向右为正；与内外观几何无关）
+   */
+  iconOffsetX: number;
+  /**
+   * 物品槽图标对齐：good_icon 的偏移 y（像素，向上为正；与内外观几何无关）
+   */
+  iconOffsetY: number;
+  /**
+   * 物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸；与内外观几何无关）
+   */
+  iconScale: number;
+  /**
    * 内观图集（角色弹窗里穿在身上的那套；resources 相对路径）
    */
   inAtlas: string;
@@ -6269,7 +6293,7 @@ export type CreateEquipment = {
    */
   id?: string;
   /**
-   * 部位（EQUIPMENT_TYPE 的枚举值，取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）—— 决定角色弹窗里的槽位
+   * 部位（EQUIPMENT_TYPE 的枚举值，取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）—— 决定角色弹窗里的槽位
    */
   slot: string;
   /**
@@ -6343,6 +6367,18 @@ export type UpdateEquipment = {
    * 图标（resources 相对路径；空串 = 不显示图标）
    */
   icon?: string;
+  /**
+   * 物品槽图标对齐：good_icon 偏移 x（像素，向右为正）
+   */
+  iconOffsetX?: number;
+  /**
+   * 物品槽图标对齐：good_icon 偏移 y（像素，向上为正）
+   */
+  iconOffsetY?: number;
+  /**
+   * 物品槽图标对齐：good_icon 缩放（1 = 原图尺寸）
+   */
+  iconScale?: number;
   /**
    * 内观图集（resources 相对路径；空串 = 内观不显示这件）
    */
@@ -6453,6 +6489,18 @@ export type EquipmentVariant = {
    * 图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）
    */
   icon: string;
+  /**
+   * 物品槽图标对齐：GoodSlot 48×48 格中 good_icon 的偏移 x（像素，向右为正；与内外观几何无关）
+   */
+  iconOffsetX: number;
+  /**
+   * 物品槽图标对齐：good_icon 的偏移 y（像素，向上为正；与内外观几何无关）
+   */
+  iconOffsetY: number;
+  /**
+   * 物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸；与内外观几何无关）
+   */
+  iconScale: number;
   /**
    * 内观图集（角色弹窗里穿在身上的那套；resources 相对路径）
    */
@@ -6586,7 +6634,7 @@ export type EquipmentSlot = {
    */
   imageSrc: string;
   /**
-   * 在角色弹窗里的位置分组（left / right / bottom / custom）
+   * 在角色弹窗 / 首饰盒弹窗里的位置分组（left / right / bottom / custom / jewelry_box）
    */
   position: string;
   /**
@@ -6604,7 +6652,7 @@ export type String = {
 
 export type CreateEquipmentSlot = {
   /**
-   * 槽位 key（EQUIPMENT_SLOT_KEYS 之一：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）
+   * 槽位 key（EQUIPMENT_SLOT_KEYS 之一：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）
    */
   key: string;
   /**
@@ -6616,7 +6664,7 @@ export type CreateEquipmentSlot = {
    */
   imageSrc?: string;
   /**
-   * 位置分组：left / right / bottom / custom
+   * 位置分组：left / right / bottom / custom / jewelry_box
    */
   position: string;
   /**
@@ -6635,7 +6683,7 @@ export type UpdateEquipmentSlot = {
    */
   imageSrc?: string;
   /**
-   * 位置分组：left / right / bottom / custom
+   * 位置分组：left / right / bottom / custom / jewelry_box
    */
   position?: string;
   /**
@@ -11007,7 +11055,7 @@ export type GameConfigSnapshot = {
    */
   uiEffects: UiEffectConfig[];
   /**
-   * 装备槽位表（#603 第九域，13 行）：槽位名 / 底图 / 位置分组 / 顺序。客户端 `equipmentSlots` 与 `equipmentSlotOrder` 都按它整表重建（缓存里没有本地兜底）
+   * 装备槽位表（#603 第九域，23 行：角色 13 + 首饰盒 10）：槽位名 / 底图 / 位置分组 / 顺序。客户端 `equipmentSlots` 与 `equipmentSlotOrder` 都按它整表重建（缓存里没有本地兜底）
    */
   equipmentSlots: EquipmentSlot[];
   /**
@@ -15545,7 +15593,7 @@ export type EquipmentQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）
+   * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）
    */
   slot?: string;
   /**
@@ -15851,7 +15899,7 @@ export type MallCatalogQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部
+   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部
    */
   category?: string;
   /**
@@ -15886,7 +15934,7 @@ export type MallGoodQuery = {
    */
   categoryId?: string;
   /**
-   * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）
+   * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）
    */
   slot?: string;
   /**

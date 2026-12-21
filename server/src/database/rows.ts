@@ -1088,10 +1088,14 @@ export interface EquipmentRow {
    *
    * 三种绑定判定之一（另两个：怪物侧的 `monster_drops.bind_drops`、`drop_params` 的随机概率），
    * 任一为真即绑定；三个都不为真时按 `bindChance` 掷一次。
-   * 列**追加在建表语句末尾**，与 `ALTER TABLE ADD COLUMN` 补出来的顺序一致 ——
-   * 否则新库与存量库的 `SELECT *` 列序不同，快照比对会报一整份假 diff。
    */
   bind_on_drop: number;
+  /** 物品槽图标对齐：GoodSlot 48×48 格中 good_icon 的偏移 x（像素，向右为正） */
+  icon_offset_x: number;
+  /** 物品槽图标对齐：good_icon 的偏移 y（像素，向上为正，与 Cocos 坐标一致） */
+  icon_offset_y: number;
+  /** 物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸） */
+  icon_scale: number;
 }
 
 /**

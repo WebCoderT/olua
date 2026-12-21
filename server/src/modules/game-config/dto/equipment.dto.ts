@@ -25,6 +25,9 @@ import { attributesFromRow, ConfigAttributesDto, SoulRowShape } from "./title.dt
 
 export { EQUIPMENT_SLOT_KEYS };
 
+/** 槽位在角色弹窗 / 首饰盒弹窗里的位置分组（`jewelry_box` = 首饰盒内的 10 个槽位） */
+export const EQUIPMENT_SLOT_POSITIONS = ["left", "right", "bottom", "custom", "jewelry_box"];
+
 /**
  * 职业限制取值清单（派生自生成物 `OCCUPATION_LABELS` 的键 —— 客户端 `OECCUPATION` 枚举值）
  *
@@ -122,6 +125,15 @@ export class EquipmentDto {
   @ApiProperty({ description: "图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）" })
   icon: string;
 
+  @ApiProperty({ description: "物品槽图标对齐：GoodSlot 48×48 格中 good_icon 的偏移 x（像素，向右为正；与内外观几何无关）" })
+  iconOffsetX: number;
+
+  @ApiProperty({ description: "物品槽图标对齐：good_icon 的偏移 y（像素，向上为正；与内外观几何无关）" })
+  iconOffsetY: number;
+
+  @ApiProperty({ description: "物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸；与内外观几何无关）" })
+  iconScale: number;
+
   @ApiProperty({ description: "内观图集（角色弹窗里穿在身上的那套；resources 相对路径）" })
   inAtlas: string;
 
@@ -183,6 +195,9 @@ export class EquipmentDto {
     dto.occupation = row.occupation;
     dto.sex = row.sex;
     dto.icon = row.icon;
+    dto.iconOffsetX = row.icon_offset_x;
+    dto.iconOffsetY = row.icon_offset_y;
+    dto.iconScale = row.icon_scale;
     dto.inAtlas = row.in_atlas;
     dto.outAtlas = row.out_atlas;
     dto.tags = parseStringArray(row.tags);
@@ -336,6 +351,27 @@ export class UpdateEquipmentDto {
   @IsString({ message: "图标必须是字符串" })
   @MaxLength(200, { message: "图标路径不能超过 200 字" })
   icon?: string;
+
+  @ApiPropertyOptional({ description: "物品槽图标对齐：good_icon 偏移 x（像素，向右为正）", minimum: -EQUIPMENT_OFFSET_LIMIT, maximum: EQUIPMENT_OFFSET_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "物品槽图标偏移 x 必须是数字" })
+  @Min(-EQUIPMENT_OFFSET_LIMIT, { message: `物品槽图标偏移 x 不能小于 -${EQUIPMENT_OFFSET_LIMIT}` })
+  @Max(EQUIPMENT_OFFSET_LIMIT, { message: `物品槽图标偏移 x 不能大于 ${EQUIPMENT_OFFSET_LIMIT}` })
+  iconOffsetX?: number;
+
+  @ApiPropertyOptional({ description: "物品槽图标对齐：good_icon 偏移 y（像素，向上为正）", minimum: -EQUIPMENT_OFFSET_LIMIT, maximum: EQUIPMENT_OFFSET_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "物品槽图标偏移 y 必须是数字" })
+  @Min(-EQUIPMENT_OFFSET_LIMIT, { message: `物品槽图标偏移 y 不能小于 -${EQUIPMENT_OFFSET_LIMIT}` })
+  @Max(EQUIPMENT_OFFSET_LIMIT, { message: `物品槽图标偏移 y 不能大于 ${EQUIPMENT_OFFSET_LIMIT}` })
+  iconOffsetY?: number;
+
+  @ApiPropertyOptional({ description: "物品槽图标对齐：good_icon 缩放（1 = 原图尺寸）", minimum: EQUIPMENT_SCALE_MIN, maximum: EQUIPMENT_SCALE_MAX })
+  @IsOptional()
+  @IsNumber({}, { message: "物品槽图标缩放必须是数字" })
+  @Min(EQUIPMENT_SCALE_MIN, { message: `物品槽图标缩放不能小于 ${EQUIPMENT_SCALE_MIN}` })
+  @Max(EQUIPMENT_SCALE_MAX, { message: `物品槽图标缩放不能大于 ${EQUIPMENT_SCALE_MAX}` })
+  iconScale?: number;
 
   @ApiPropertyOptional({ description: "内观图集（resources 相对路径；空串 = 内观不显示这件）", maxLength: 200 })
   @IsOptional()
@@ -629,7 +665,7 @@ export class EquipmentSlotDto {
   @ApiProperty({ description: "槽位底图（resources 相对路径，如 ui/slot/cloth）" })
   imageSrc: string;
 
-  @ApiProperty({ description: "在角色弹窗里的位置分组（left / right / bottom / custom）" })
+  @ApiProperty({ description: "在角色弹窗 / 首饰盒弹窗里的位置分组（left / right / bottom / custom / jewelry_box）" })
   position: string;
 
   @ApiProperty({ description: "排序序号（从 0 起；槽位排列与背包整理序的唯一来源）" })
@@ -675,9 +711,9 @@ export class CreateEquipmentSlotDto {
   @MaxLength(200, { message: "底图路径不能超过 200 字" })
   imageSrc?: string;
 
-  @ApiProperty({ description: "位置分组：left / right / bottom / custom" })
+  @ApiProperty({ description: `位置分组：${EQUIPMENT_SLOT_POSITIONS.join(" / ")}` })
   @IsString({ message: "位置分组必须是字符串" })
-  @IsIn(["left", "right", "bottom", "custom"], { message: "位置分组取值不合法" })
+  @IsIn(EQUIPMENT_SLOT_POSITIONS, { message: "位置分组取值不合法" })
   position: string;
 
   @ApiPropertyOptional({ description: "排序序号（不传 = 该 key 在部位枚举里的下标）", minimum: 0 })
@@ -702,10 +738,10 @@ export class UpdateEquipmentSlotDto {
   @MaxLength(200, { message: "底图路径不能超过 200 字" })
   imageSrc?: string;
 
-  @ApiPropertyOptional({ description: "位置分组：left / right / bottom / custom" })
+  @ApiPropertyOptional({ description: `位置分组：${EQUIPMENT_SLOT_POSITIONS.join(" / ")}` })
   @IsOptional()
   @IsString({ message: "位置分组必须是字符串" })
-  @IsIn(["left", "right", "bottom", "custom"], { message: "位置分组取值不合法" })
+  @IsIn(EQUIPMENT_SLOT_POSITIONS, { message: "位置分组取值不合法" })
   position?: string;
 
   @ApiPropertyOptional({ description: "排序序号（从 0 起；也决定背包「一键整理」的部位序）", minimum: 0 })

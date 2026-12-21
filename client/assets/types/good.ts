@@ -35,8 +35,19 @@ export enum EQUIPMENT_TYPE {
   SHOES = "shoes", // 鞋子
   WEAPON = "weapon", // 武器
   WRISTBAND = "wristband", // 护腕
-  JEWELRY_BOX = "jewelry_box", // 首饰盒
+  JEWELRY_BOX = "jewelry_box", // 首饰盒入口
   OTHER2 = "other2", // 其他2
+  // 首饰盒内的 10 个装备槽（与服务端 EQUIPMENT_SLOT_KEYS / equipment_slots 同键）
+  HOLY_RING = "holy_ring", // 圣戒
+  HOLY_HAND = "holy_hand", // 圣手
+  HOLY_HELMET = "holy_helmet", // 圣盔
+  HOLY_NECKLACE = "holy_necklace", // 圣链
+  HOLY_BRACELET = "holy_bracelet", // 圣镯
+  HOLY_FINGER = "holy_finger", // 圣指
+  HOLY_BOOTS = "holy_boots", // 圣靴
+  HOLY_BELT = "holy_belt", // 圣带
+  HOLY_SWORD = "holy_sword", // 圣剑
+  HOLY_ARMOR = "holy_armor", // 圣铠
 }
 
 /**
@@ -74,7 +85,7 @@ export interface EquipmentSlot {
   // 图片地址
   imageSrc: string;
   // 插槽位置
-  position: "left" | "right" | "bottom" | "custom";
+  position: "left" | "right" | "bottom" | "custom" | "jewelry_box";
   // 下方特殊插槽为主,当为
   customPosition?: Vec2;
 }
@@ -124,6 +135,12 @@ export interface Equipment extends Good, BattleAttributes {
   type: GOOD_TYPE.EQUIPMENT;
   /** 装备槽位 */
   slot: EQUIPMENT_TYPE;
+  /** 物品槽图标对齐：GoodSlot 48×48 格中 good_icon 的偏移 x（像素，向右为正；与内外观几何无关） */
+  iconOffsetX?: number;
+  /** 物品槽图标对齐：good_icon 的偏移 y（像素，向上为正；与内外观几何无关） */
+  iconOffsetY?: number;
+  /** 物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸；与内外观几何无关） */
+  iconScale?: number;
   // 职业
   occupation: OECCUPATION;
   // 性别

@@ -34,6 +34,7 @@ import type {
   EquipmentVariant,
   Fashion,
   GameConfigSnapshot,
+  GiftPack,
   Item,
   LevelScroll,
   MonsterCard,
@@ -42,6 +43,7 @@ import type {
   MoneyItem,
   Rank,
   Skill,
+  SkillBook,
   Soul,
   Status,
   Title,
@@ -135,6 +137,9 @@ let items = new Map<string, Item>();
 let drugs = new Map<string, Drug>();
 let moneyItems = new Map<string, MoneyItem>();
 let levelScrolls = new Map<string, LevelScroll>();
+// 技能书（#2164）/ 礼包（#2170）都是背包物品，与客户端 `rebuildItemIndex` 同步纳入字典
+let skillBooks = new Map<string, SkillBook>();
+let giftPacks = new Map<string, GiftPack>();
 let returnStones = new Map<string, ReturnStone>();
 // 红包（#1802）：怪物掉落可掉红包 —— 与回城石同口径进物品总表，供掉落编辑器选 / 反查显示
 let redPackets = new Map<string, RedPacket>();
@@ -209,6 +214,8 @@ function index(data: GameConfigSnapshot): void {
   drugs = new Map(data.drugs.map((row) => [row.id, row]));
   moneyItems = new Map(data.moneyItems.map((row) => [row.id, row]));
   levelScrolls = new Map(data.levelScrolls.map((row) => [row.id, row]));
+  skillBooks = new Map(data.skillBooks.map((row) => [row.id, row]));
+  giftPacks = new Map(data.giftPacks.map((row) => [row.id, row]));
   returnStones = new Map(data.returnStones.map((row) => [row.id, row]));
   redPackets = new Map(data.redPackets.map((row) => [row.id, row]));
   monsterCards = new Map(data.monsterCards.map((row) => [row.id, row]));
@@ -302,6 +309,14 @@ export function equipmentIcon(id: string): string {
 }
 
 /**
+ * 首饰盒装备的 `icon` 指向 `equipment/dynamic_jewelry/` 下的图集动画（同名 .plist + .png，12 帧拼在一张图上）。
+ * 这类路径不能当单图直出（会显示整张拼图），统一交 `FrameAnimation` 按帧循环播。
+ */
+export function isAnimatedEquipmentIcon(icon?: string): boolean {
+  return !!icon && icon.startsWith("equipment/dynamic_jewelry/");
+}
+
+/**
  * 装备 id → 外观图集目录（`equipment/clothes/out/005`；管理端帧动画预览用）
  *
  * 外观挂在基础件上（同款变体共用一套），变体 id 先剥回基础件再查。
@@ -324,9 +339,8 @@ export function equipmentIds(): string[] {
 /**
  * 物品 id → 名（装备 / 药品 / 货币道具 / 升级卷轴 / 材料都在内）
  *
- * 回落顺序 = 客户端 `rebuildItemIndex` 的注册序（装备 → 药品 → 货币 → 卷轴 → 材料 → 回城石 → 红包）。
- * #785 货币道具与 #787 升级卷轴自上线起就是物品总表成员（客户端背包里能拿到），
- * #1780 回城石与 #1798 红包同理，查表跟不上它们就会出现「未知物品 red_packet_6」这类显示。
+ * 回落顺序 = 客户端 `rebuildItemIndex` 的注册序（装备 → 药品 → 货币 → 卷轴 → 技能书 → 回城石 → 红包 → 礼包 → 材料）。
+ * 背包物品总表新增一类时这里必须同步 —— 否则角色背包 / 掉落 / 邮件附件里就会出现「未知物品」。
  */
 export function itemText(id: string): string {
   if (!id) return "";
@@ -336,13 +350,15 @@ export function itemText(id: string): string {
     drugs.get(id)?.label ||
     moneyItems.get(id)?.label ||
     levelScrolls.get(id)?.label ||
+    skillBooks.get(id)?.label ||
     returnStones.get(id)?.label ||
     redPackets.get(id)?.label ||
+    giftPacks.get(id)?.label ||
     `未知物品 ${id}`
   );
 }
 
-/** 全部可进背包的物品 id（装备 / 药品 / 货币道具 / 升级卷轴 / 材料 / 回城石 / 红包都在内，与客户端物品总表同口径） */
+/** 全部可进背包的物品 id（与客户端 `items` 总表九类一致；卡片 / 时装不进背包） */
 export function itemIds(): string[] {
   return [
     ...variants.keys(),
@@ -350,13 +366,15 @@ export function itemIds(): string[] {
     ...drugs.keys(),
     ...moneyItems.keys(),
     ...levelScrolls.keys(),
+    ...skillBooks.keys(),
     ...returnStones.keys(),
     ...redPackets.keys(),
+    ...giftPacks.keys(),
   ];
 }
 
 /**
- * 物品 id → 图标（装备 / 材料 / 药品依次试，与 `itemText` 的回落顺序一致）
+ * 物品 id → 图标（与 `itemText` 的回落顺序一致）
  *
  * 只吃得下一个 id 的地方（掉落流水、反查这类「只有一个 id 没有类型」的场景）用它；
  * 已经知道类型的地方直接用对应的 `equipmentIcon` / `itemIcon` / `drugIcon`。
@@ -369,14 +387,17 @@ export function itemIconOf(id: string): string {
     drugIcon(id) ||
     moneyItemIcon(id) ||
     levelScrollIcon(id) ||
+    skillBooks.get(id)?.icon ||
     returnStoneIcon(id) ||
-    redPacketIcon(id)
+    redPacketIcon(id) ||
+    giftPacks.get(id)?.icon ||
+    ""
   );
 }
 
-/** 物品 id → 描述（材料 / 药品有，装备没有） */
+/** 物品 id → 描述（材料 / 技能书 / 礼包有，装备没有） */
 export function itemDescription(id: string): string {
-  return items.get(id)?.description ?? "";
+  return items.get(id)?.description ?? skillBooks.get(id)?.description ?? giftPacks.get(id)?.description ?? "";
 }
 
 /** 物品 id → 类型（`material` 等；装备 / 药品不在物品表里，返回空串） */
@@ -535,6 +556,23 @@ export function statusIcon(id: string): string {
   return statuses.get(id)?.icon ?? "";
 }
 
+/** id 是否属于技能书 / 礼包表（背包物品分组判据，与客户端 `rebuildItemIndex` 同口径） */
+export function isSkillBookId(id: string): boolean {
+  return skillBooks.has(id);
+}
+
+export function isGiftPackId(id: string): boolean {
+  return giftPacks.has(id);
+}
+
+export function skillBookIcon(id: string): string {
+  return skillBooks.get(id)?.icon ?? "";
+}
+
+export function giftPackIcon(id: string): string {
+  return giftPacks.get(id)?.icon ?? "";
+}
+
 /**
  * 单格堆叠上限
  *
@@ -551,6 +589,11 @@ export function maxStackOf(id: string): number {
   if (money > 0) return money;
   const scroll = levelScrolls.get(id)?.maxStack ?? 0;
   if (scroll > 0) return scroll;
+  // #2164 技能书 / #2170 礼包：各表自带 maxStack（服务端 resolveMaxStack 同一口径）
+  const book = skillBooks.get(id)?.maxStack ?? 0;
+  if (book > 0) return book;
+  const gift = giftPacks.get(id)?.maxStack ?? 0;
+  if (gift > 0) return gift;
   // #1780 回城石：上限 9999（服务端 `RETURN_STONE_STACK_MAX` 同一口径）
   const stone = returnStones.get(id)?.maxStack ?? 0;
   if (stone > 0) return stone;

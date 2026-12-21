@@ -22,6 +22,15 @@ goodShowAttributes.set(EQUIPMENT_TYPE.ACCESSORIES, ["physicalAttack", "magicAtta
 goodShowAttributes.set(EQUIPMENT_TYPE.CLOTH, ["physicalAttack", "magicAttack", "taoistAttack", "maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
 goodShowAttributes.set(EQUIPMENT_TYPE.JEWELRY_BOX, ["physicalAttack", "magicAttack", "taoistAttack", "maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
 goodShowAttributes.set(EQUIPMENT_TYPE.OTHER2, ["physicalAttack", "magicAttack", "taoistAttack", "maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
+// 首饰盒内 10 个部位：圣戒…圣铠，全属性
+for (const slot of [
+  EQUIPMENT_TYPE.HOLY_RING, EQUIPMENT_TYPE.HOLY_HAND, EQUIPMENT_TYPE.HOLY_HELMET,
+  EQUIPMENT_TYPE.HOLY_NECKLACE, EQUIPMENT_TYPE.HOLY_BRACELET, EQUIPMENT_TYPE.HOLY_FINGER,
+  EQUIPMENT_TYPE.HOLY_BOOTS, EQUIPMENT_TYPE.HOLY_BELT, EQUIPMENT_TYPE.HOLY_SWORD,
+  EQUIPMENT_TYPE.HOLY_ARMOR,
+]) {
+  goodShowAttributes.set(slot, ["physicalAttack", "magicAttack", "taoistAttack", "maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
+}
 
 // 物品显示属性对应文字
 // 这份表的 **key 顺序即「角色信息弹窗 → 基础属性」列表的显示顺序**（#1856 前由 applyRoleAttributeListStyle 消费；组件已随旧路径退役），

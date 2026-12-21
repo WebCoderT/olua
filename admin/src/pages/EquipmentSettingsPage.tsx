@@ -9,12 +9,13 @@ import { toastSuccess } from "../store/toast";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 
-/** 槽位在角色弹窗里的位置分组（与服务端 `EquipmentSlotSeed.position` 同值域） */
+/** 槽位在角色弹窗 / 首饰盒弹窗里的位置分组（与服务端 `EQUIPMENT_SLOT_POSITIONS` 同值域） */
 const POSITION_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "left", label: "左侧" },
   { value: "right", label: "右侧" },
   { value: "bottom", label: "下方" },
   { value: "custom", label: "自定义" },
+  { value: "jewelry_box", label: "首饰盒" },
 ];
 
 /**
@@ -102,7 +103,7 @@ function CreateSlotDialog({
           value={imageSrc}
           onChange={setImageSrc}
         />
-        <Field label="位置分组" hint="角色弹窗里这一列画在哪边">
+        <Field label="位置分组" hint="角色弹窗的左侧 / 右侧 / 下方，或首饰盒弹窗内">
           <Select value={position} onChange={(event) => setPosition(event.target.value)}>
             {POSITION_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -182,7 +183,7 @@ function SlotEditDialog({
           value={imageSrc}
           onChange={setImageSrc}
         />
-        <Field label="位置分组" hint="角色弹窗里这一列画在哪边">
+        <Field label="位置分组" hint="角色弹窗的左侧 / 右侧 / 下方，或首饰盒弹窗内">
           <Select value={position} onChange={(event) => setPosition(event.target.value)}>
             {POSITION_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>

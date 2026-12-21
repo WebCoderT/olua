@@ -9901,7 +9901,7 @@
     },
     "/admin/equipments": {
       "get": {
-        "description": "**只收基础件**（如 `cloth_1`），变体（`cloth_1_p3s2`）在 `admin/equipment-variants` 单独管（管理端是列表里的「N 个变体」弹窗）。\n\n`keyword` 模糊匹配 id 与名称；`slot` 按部位筛（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）；`minLevel` / `maxLevel` 按穿戴需求等级段筛（均含端）。\n\n`sellPrice` 是客户端条目的售卖价（0 = 不可售卖），**商城售价归商城定价管理**，不在这里。\n\n每行带 `variantCount`（这件基础件有几个变体行，出厂 15 = 5 前缀 × 3 后缀）。\n\n**排序**：`sort` 取 `id` / `slot` / `level` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 level 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "**只收基础件**（如 `cloth_1`），变体（`cloth_1_p3s2`）在 `admin/equipment-variants` 单独管（管理端是列表里的「N 个变体」弹窗）。\n\n`keyword` 模糊匹配 id 与名称；`slot` 按部位筛（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）；`minLevel` / `maxLevel` 按穿戴需求等级段筛（均含端）。\n\n`sellPrice` 是客户端条目的售卖价（0 = 不可售卖），**商城售价归商城定价管理**，不在这里。\n\n每行带 `variantCount`（这件基础件有几个变体行，出厂 15 = 5 前缀 × 3 后缀）。\n\n**排序**：`sort` 取 `id` / `slot` / `level` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 level 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipment.list",
         "parameters": [
           {
@@ -9966,7 +9966,7 @@
             "name": "slot",
             "required": false,
             "in": "query",
-            "description": "按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）",
+            "description": "按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）",
             "schema": {
               "type": "string"
             }
@@ -10493,7 +10493,7 @@
     },
     "/admin/equipment-slots": {
       "get": {
-        "description": "**只读清单 + 可改文案/底图/位置分组/排序**，没有删除（新增部位属于代码改动，但行本身归运营）。\n\n`order` 同时是角色弹窗的槽位排列顺序与背包「一键整理」的部位序 —— 客户端 `equipmentSlotOrder` 就是它。\n\nkey 取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes。\n\n#1604 起服务端启动不补行：空表就是没配，用 `POST /admin/equipment-slots` 逐行建。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "**只读清单 + 可改文案/底图/位置分组/排序**，没有删除（新增部位属于代码改动，但行本身归运营）。\n\n`order` 同时是角色弹窗的槽位排列顺序与背包「一键整理」的部位序 —— 客户端 `equipmentSlotOrder` 就是它。\n\nkey 取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor。\n\n#1604 起服务端启动不补行：空表就是没配，用 `POST /admin/equipment-slots` 逐行建。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipmentSlot.list",
         "parameters": [],
         "responses": {
@@ -10601,7 +10601,7 @@
     },
     "/admin/equipment-slot-keys": {
       "get": {
-        "description": "客户端 `EQUIPMENT_TYPE` 的封闭集合（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）。\n\n#1604 起启动不补行：空表时 `GET /admin/equipment-slots` 是空数组，管理端用这一份填「新增部位」的下拉。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "客户端 `EQUIPMENT_TYPE` 的封闭集合（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）。\n\n#1604 起启动不补行：空表时 `GET /admin/equipment-slots` 是空数组，管理端用这一份填「新增部位」的下拉。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipmentSlot.keys",
         "parameters": [],
         "responses": {
@@ -17080,7 +17080,7 @@
             "name": "slot",
             "required": false,
             "in": "query",
-            "description": "按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）",
+            "description": "按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）",
             "schema": {
               "type": "string"
             }
@@ -17272,7 +17272,7 @@
             "name": "category",
             "required": false,
             "in": "query",
-            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部",
+            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部",
             "schema": {
               "type": "string"
             }
@@ -35410,6 +35410,18 @@
             "type": "string",
             "description": "图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）"
           },
+          "iconOffsetX": {
+            "type": "number",
+            "description": "物品槽图标对齐：GoodSlot 48×48 格中 good_icon 的偏移 x（像素，向右为正；与内外观几何无关）"
+          },
+          "iconOffsetY": {
+            "type": "number",
+            "description": "物品槽图标对齐：good_icon 的偏移 y（像素，向上为正；与内外观几何无关）"
+          },
+          "iconScale": {
+            "type": "number",
+            "description": "物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸；与内外观几何无关）"
+          },
           "inAtlas": {
             "type": "string",
             "description": "内观图集（角色弹窗里穿在身上的那套；resources 相对路径）"
@@ -35487,6 +35499,9 @@
           "occupation",
           "sex",
           "icon",
+          "iconOffsetX",
+          "iconOffsetY",
+          "iconScale",
           "inAtlas",
           "outAtlas",
           "tags",
@@ -35617,6 +35632,18 @@
             "type": "string",
             "description": "图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）"
           },
+          "iconOffsetX": {
+            "type": "number",
+            "description": "物品槽图标对齐：GoodSlot 48×48 格中 good_icon 的偏移 x（像素，向右为正；与内外观几何无关）"
+          },
+          "iconOffsetY": {
+            "type": "number",
+            "description": "物品槽图标对齐：good_icon 的偏移 y（像素，向上为正；与内外观几何无关）"
+          },
+          "iconScale": {
+            "type": "number",
+            "description": "物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸；与内外观几何无关）"
+          },
           "inAtlas": {
             "type": "string",
             "description": "内观图集（角色弹窗里穿在身上的那套；resources 相对路径）"
@@ -35690,6 +35717,9 @@
           "occupation",
           "sex",
           "icon",
+          "iconOffsetX",
+          "iconOffsetY",
+          "iconScale",
           "inAtlas",
           "outAtlas",
           "tags",
@@ -35737,7 +35767,7 @@
           },
           "slot": {
             "type": "string",
-            "description": "部位（EQUIPMENT_TYPE 的枚举值，取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）—— 决定角色弹窗里的槽位"
+            "description": "部位（EQUIPMENT_TYPE 的枚举值，取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）—— 决定角色弹窗里的槽位"
           },
           "label": {
             "type": "string",
@@ -35830,6 +35860,24 @@
             "type": "string",
             "description": "图标（resources 相对路径；空串 = 不显示图标）",
             "maxLength": 200
+          },
+          "iconOffsetX": {
+            "type": "number",
+            "description": "物品槽图标对齐：good_icon 偏移 x（像素，向右为正）",
+            "minimum": -4000,
+            "maximum": 4000
+          },
+          "iconOffsetY": {
+            "type": "number",
+            "description": "物品槽图标对齐：good_icon 偏移 y（像素，向上为正）",
+            "minimum": -4000,
+            "maximum": 4000
+          },
+          "iconScale": {
+            "type": "number",
+            "description": "物品槽图标对齐：good_icon 缩放（1 = 原图尺寸）",
+            "minimum": 0.1,
+            "maximum": 10
           },
           "inAtlas": {
             "type": "string",
@@ -35978,6 +36026,18 @@
             "type": "string",
             "description": "图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）"
           },
+          "iconOffsetX": {
+            "type": "number",
+            "description": "物品槽图标对齐：GoodSlot 48×48 格中 good_icon 的偏移 x（像素，向右为正；与内外观几何无关）"
+          },
+          "iconOffsetY": {
+            "type": "number",
+            "description": "物品槽图标对齐：good_icon 的偏移 y（像素，向上为正；与内外观几何无关）"
+          },
+          "iconScale": {
+            "type": "number",
+            "description": "物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸；与内外观几何无关）"
+          },
           "inAtlas": {
             "type": "string",
             "description": "内观图集（角色弹窗里穿在身上的那套；resources 相对路径）"
@@ -36063,6 +36123,9 @@
           "occupation",
           "sex",
           "icon",
+          "iconOffsetX",
+          "iconOffsetY",
+          "iconScale",
           "inAtlas",
           "outAtlas",
           "tags",
@@ -36184,7 +36247,7 @@
           },
           "position": {
             "type": "string",
-            "description": "在角色弹窗里的位置分组（left / right / bottom / custom）"
+            "description": "在角色弹窗 / 首饰盒弹窗里的位置分组（left / right / bottom / custom / jewelry_box）"
           },
           "order": {
             "type": "number",
@@ -36213,7 +36276,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "槽位 key（EQUIPMENT_SLOT_KEYS 之一：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）"
+            "description": "槽位 key（EQUIPMENT_SLOT_KEYS 之一：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）"
           },
           "label": {
             "type": "string",
@@ -36227,7 +36290,7 @@
           },
           "position": {
             "type": "string",
-            "description": "位置分组：left / right / bottom / custom"
+            "description": "位置分组：left / right / bottom / custom / jewelry_box"
           },
           "order": {
             "type": "number",
@@ -36255,7 +36318,7 @@
           },
           "position": {
             "type": "string",
-            "description": "位置分组：left / right / bottom / custom"
+            "description": "位置分组：left / right / bottom / custom / jewelry_box"
           },
           "order": {
             "type": "number",
@@ -43177,7 +43240,7 @@
             }
           },
           "equipmentSlots": {
-            "description": "装备槽位表（#603 第九域，13 行）：槽位名 / 底图 / 位置分组 / 顺序。客户端 `equipmentSlots` 与 `equipmentSlotOrder` 都按它整表重建（缓存里没有本地兜底）",
+            "description": "装备槽位表（#603 第九域，23 行：角色 13 + 首饰盒 10）：槽位名 / 底图 / 位置分组 / 顺序。客户端 `equipmentSlots` 与 `equipmentSlotOrder` 都按它整表重建（缓存里没有本地兜底）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EquipmentSlotDto"
@@ -50306,7 +50369,7 @@
           },
           "slot": {
             "type": "string",
-            "description": "按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）"
+            "description": "按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）"
           },
           "minLevel": {
             "type": "number",
@@ -50811,7 +50874,7 @@
           },
           "category": {
             "type": "string",
-            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部"
+            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部"
           },
           "level": {
             "type": "number",
@@ -50862,7 +50925,7 @@
           },
           "slot": {
             "type": "string",
-            "description": "按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）"
+            "description": "按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）"
           },
           "kind": {
             "type": "string",

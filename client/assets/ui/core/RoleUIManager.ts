@@ -22,10 +22,9 @@ interface RoleDisplayView {
   updateTitleShow: () => void;
 }
 
-/** 角色信息弹窗视图（装备变更后刷新内观；背包变动后重算「更好装备」提示） */
+/** 角色信息弹窗视图（装备变更后刷新内观与属性） */
 interface RoleInfoDialogView {
   updateDialog: (equipmentType: EQUIPMENT_TYPE) => void;
-  refreshHints: () => void;
   /** 属性列表单独刷新（#541：roleUpdate 权威快照到达时；弹窗没打开是 no-op） */
   updateAttributes: () => void;
 }
@@ -181,10 +180,9 @@ export default class RoleUIManager {
     this.statusIconBar?.updateStatuses(badges);
   }
 
-  /** 物品变更后刷新背包显示，并重算角色信息弹窗的「更好装备」提示（弹窗未打开时两边都忽略） */
+  /** 物品变更后刷新背包显示（弹窗未打开时忽略），并触发自动使用 / 自动穿戴 */
   static refreshBag() {
     this.bagDialog?.refresh();
-    this.roleInfoDialog?.refreshHints();
     // 自动使用 / 自动穿戴的统一触发点（#1278）：拾取/购买/邮件/整理/回收……
     // 所有背包变化都汇聚到 refreshBag，自动化挂在这里就一处管全部；
     // fire-and-forget：自动化内部有自己的重入闸，还会改背包再走回这里

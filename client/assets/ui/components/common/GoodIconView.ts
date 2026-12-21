@@ -19,6 +19,10 @@ const { ccclass, property } = _decorator;
 const BORDER_NAME_PREFIX = "equipment_border_";
 const BORDER_BOX = Size.ZERO.clone().set(56, 56);
 const BORDER_FRAME_RATE = 10;
+/** 首饰盒装备的 icon 指向同名 .plist + .png 的帧动画，不能当单张 spriteFrame 加载 */
+export const ANIMATED_ICON_ROOT = "equipment/dynamic_jewelry/";
+const ANIMATED_ICON_CLIP_PREFIX = "good_icon_";
+const ANIMATED_ICON_FRAME_RATE = 10;
 
 /**
  * 物品图标 prefab 的数据接口（#2281）
@@ -85,15 +89,25 @@ export default class GoodIconView extends Component {
     const icon = this.iconNode!;
     const sprite = icon.getComponent(Sprite)!;
     icon.active = true;
+    AnimationHelper.stopTree(icon);
     setImage(sprite, null);
     sprite.grayscale = false;
     const token = {};
     (icon as Node & { __bagIconToken?: object }).__bagIconToken = token;
-    UiHelper.loadSprite(good.icon, (frame) => {
-      if ((icon as Node & { __bagIconToken?: object }).__bagIconToken !== token) return;
-      if (!isValid(icon) || !isValid(sprite)) return;
-      setImage(sprite, frame);
-    });
+    if (good.icon && good.icon.startsWith(ANIMATED_ICON_ROOT)) {
+      // 帧动画唯一入口 AnimationHelper：先等帧缓存就绪再用 token 校验，避免快速换装时旧图集回写覆盖新图标
+      AnimationHelper.loadFramesFromAtlas(good.icon).then((frames) => {
+        if ((icon as Node & { __bagIconToken?: object }).__bagIconToken !== token) return;
+        if (!isValid(icon, true) || !frames.length) return;
+        AnimationHelper.playLoopAtlas(`${ANIMATED_ICON_CLIP_PREFIX}${good.icon}`, icon, good.icon, ANIMATED_ICON_FRAME_RATE);
+      });
+    } else {
+      UiHelper.loadSprite(good.icon, (frame) => {
+        if ((icon as Node & { __bagIconToken?: object }).__bagIconToken !== token) return;
+        if (!isValid(icon) || !isValid(sprite)) return;
+        setImage(sprite, frame);
+      });
+    }
 
     GoodIconView.applyBorder(this.borderNode!, good);
     this.fillBadge(getStackBadge(good, count));
@@ -109,6 +123,7 @@ export default class GoodIconView extends Component {
     for (const node of [this.iconNode!, this.borderNode!, this.badgeNode!, this.cooldownNode!]) node.active = false;
     (this.iconNode as Node & { __bagIconToken?: object }).__bagIconToken = {};
     (this.borderNode as Node & { __bagBorderToken?: object }).__bagBorderToken = {};
+    AnimationHelper.stopTree(this.iconNode!);
     this.borderNode!.getComponent(Animation)?.stop();
   }
 

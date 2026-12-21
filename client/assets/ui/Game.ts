@@ -56,6 +56,7 @@ import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import MapPreviewBody from "./components/dialogs/MapPreviewBody";
 import RoleInfoBody from "./components/dialogs/RoleInfoBody";
+import JewelryBoxDialog from "./components/dialogs/JewelryBoxDialog";
 import WorldMapBody from "./components/dialogs/WorldMapBody";
 import WardrobeFrame from "./components/dialogs/WardrobeFrame";
 import LeaderboardFrame from "./components/dialogs/LeaderboardFrame";
@@ -65,6 +66,7 @@ import Badge from "./components/common/Badge";
 import Card from "./components/common/Card";
 import DropItemView from "./components/common/DropItemView";
 import GoodIconView from "./components/common/GoodIconView";
+import GoodSlotView from "./components/common/GoodSlotView";
 import ItemFxView from "./components/common/ItemFxView";
 import FloatingTextView from "./components/common/FloatingTextView";
 import SkillEffectView from "./components/common/SkillEffectView";
@@ -306,6 +308,13 @@ export class Game extends Component {
   roleInfoDialogPrefab: Prefab | null = null;
 
   /**
+   * 首饰盒弹窗**本体** prefab：根即背景动画、子节点 CloseButton，不走 DialogFrame 外壳。
+   * start 时注入给 JewelryBoxDialog；由角色信息弹窗的 jewelry_box 按钮点击开关。
+   */
+  @property({ type: Prefab })
+  jewelryBoxDialogPrefab: Prefab | null = null;
+
+  /**
    * 世界地图弹窗**本体** prefab（#1572）：地图区 / 右栏 / 城卡与聚合卡模板 / 「你在」条
    * 在 prefab，外加一块只在编辑器可见的 `editor_preview`（真底板 + 标题 + 示意地图与右栏，
    * 运行时 WorldMapBody.onLoad 整块隐藏 —— 外壳仍由 DialogFrame 提供）。
@@ -421,6 +430,8 @@ export class Game extends Component {
   dropItemPrefab: Prefab | null = null;
   @property({ type: Prefab })
   goodIconPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  goodSlotPrefab: Prefab | null = null;
   @property({ type: Prefab })
   dragGhostPrefab: Prefab | null = null;
   @property({ type: Prefab })
@@ -701,6 +712,8 @@ export class Game extends Component {
     MapPreviewBody.setPrefab(this.mapPreviewDialogPrefab);
     // 角色信息弹窗本体（#1517）：装备槽 / 属性行 / 三个入口都在 prefab，代码只填数据
     RoleInfoBody.setPrefab(this.roleInfoDialogPrefab);
+    // 首饰盒弹窗本体（根即背景动画 + CloseButton，无 DialogFrame 外壳）
+    JewelryBoxDialog.setPrefab(this.jewelryBoxDialogPrefab);
     // 世界地图弹窗本体（#1572）：地图区 / 右栏 / 卡片模板 / 「你在」条都在 prefab
     WorldMapBody.setPrefab(this.worldMapDialogPrefab);
     // 确认框 / 死亡遮罩本体（#1578）：这两个弹窗不走 DialogFrame，整块界面都在自己的 prefab 里
@@ -776,6 +789,7 @@ export class Game extends Component {
     // #2281：物品 / 掉落 / 动态特效 / 仓库格子的 prefab 静态注入
     DropItemView.setPrefab(this.dropItemPrefab);
     GoodIconView.setPrefab(this.goodIconPrefab);
+    GoodSlotView.setPrefab(this.goodSlotPrefab);
     // 动态特效三件套拆成独立 prefab；内观节点已进 RoleInfoDialog.prefab
     ItemFxView.setPrefabs(this.dragGhostPrefab, this.dragHighlightPrefab, this.upgradeEffectPrefab);
     WarehouseGridView.setPrefab(this.warehouseGridPrefab);

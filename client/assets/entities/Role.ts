@@ -192,6 +192,16 @@ export class Role implements BattleAttributes {
     [EQUIPMENT_TYPE.WRISTBAND]: null,
     [EQUIPMENT_TYPE.JEWELRY_BOX]: null,
     [EQUIPMENT_TYPE.OTHER2]: null,
+    [EQUIPMENT_TYPE.HOLY_RING]: null,
+    [EQUIPMENT_TYPE.HOLY_HAND]: null,
+    [EQUIPMENT_TYPE.HOLY_HELMET]: null,
+    [EQUIPMENT_TYPE.HOLY_NECKLACE]: null,
+    [EQUIPMENT_TYPE.HOLY_BRACELET]: null,
+    [EQUIPMENT_TYPE.HOLY_FINGER]: null,
+    [EQUIPMENT_TYPE.HOLY_BOOTS]: null,
+    [EQUIPMENT_TYPE.HOLY_BELT]: null,
+    [EQUIPMENT_TYPE.HOLY_SWORD]: null,
+    [EQUIPMENT_TYPE.HOLY_ARMOR]: null,
   };
   /** 技能等级表（只由服务端数据水合，见 #597/#601；本类从不本地构造，#601 起客户端不再内置初始表） */
   skills!: { [key in SkillId]: number };
