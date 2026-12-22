@@ -19,6 +19,7 @@ import { T } from "../../../configs/hudLayout";
 import { createDialog as opsCreateDialog, placeGoodDetailDialog as opsPlaceGoodDetailDialog, syncDialogSize } from "../../components/dialogs/DialogOps";
 import { BagCellMeta } from "../../../configs/items";
 import GoodDetailBody, { GoodDetailData } from "../../components/dialogs/GoodDetailBody";
+import type { GoodSlotIconRef } from "../../components/common/GoodSlotView";
 import { GOOD_DETAIL, formatAttributeValue, formatOriginTime } from "./item-parts";
 import { trackUiPress } from "../../utils/input/Pointer";
 import { markClickThrough } from "../../utils/input/UiHit";
@@ -153,9 +154,17 @@ function applyHoverDetail(view: HoverDetailView, good: Goods, anchor: Node, meta
  *
  * 图标走 good.icon（最小 Goods 也够），头部名字 / 介绍与属性行由调用方按实体数据给；
  * 行的 key 对应 configs/good-detail-rows 的文案，value 是拼好的展示串。
+ * iconRef 只在实体走 iconDisplay 动态配置时传（称号 / 特效）：详情弹窗内部新建的
+ * GoodSlot 靠它读同一份快照配置，保证弹窗内外图标的动/静、对齐、帧率一致。
  */
-export function buildEntityDetail(good: Pick<Goods, "icon">, title: string, description: string, rows: import("../../../configs/good-detail-rows").GoodDetailRowValue[]): GoodDetailData {
-  return { good: good as Goods, titlePlain: title, description, rows };
+export function buildEntityDetail(
+  good: Pick<Goods, "icon">,
+  title: string,
+  description: string,
+  rows: import("../../../configs/good-detail-rows").GoodDetailRowValue[],
+  iconRef?: GoodSlotIconRef,
+): GoodDetailData {
+  return { good: good as Goods, ...(iconRef ? { iconRef } : {}), titlePlain: title, description, rows };
 }
 
 /** 技能详情（快捷栏 / 技能行共用）：内容口径与旧技能提示一致，改走统一详情弹窗 */

@@ -3,7 +3,7 @@ import { _decorator, Color, Component, isValid, Label, Layout, Node, Prefab, Siz
 import type { AppearanceEffect } from "../../utils/net/ApiModels";
 import type { Goods } from "../../../types/good";
 import { goodDetailRowLabel, type GoodDetailRowValue } from "../../../configs/good-detail-rows";
-import GoodSlotView, { GOOD_SLOT_NODE_NAME } from "../common/GoodSlotView";
+import GoodSlotView, { GOOD_SLOT_NODE_NAME, type GoodSlotIconRef } from "../common/GoodSlotView";
 import GoodDetailRowView from "./GoodDetailRowView";
 import Slot from "../common/Slot";
 
@@ -50,6 +50,11 @@ export interface GoodDetailEquipTitle {
 export interface GoodDetailData {
   /** 物品本体：图标 / 品质边框 / 动画帧 / 物品槽对齐全交给 GoodSlot.prefab 渲染 */
   good: Goods;
+  /**
+   * 非物品图标的定位信息（称号 / 特效）：详情弹窗内部新建的 GoodSlot 必须拿到同一份
+   * iconRef，才能按服务端 iconDisplay 配置播动态帧 / 对齐；物品详情不传。
+   */
+  iconRef?: GoodSlotIconRef;
   /** 三段标题（装备；与 titlePlain 二选一） */
   titleEquip?: GoodDetailEquipTitle;
   /** 单行标题（非装备；与 titleEquip 二选一） */
@@ -190,7 +195,10 @@ export default class GoodDetailBody extends Component {
       }
       this.goodSlotView = view;
     }
-    this.goodSlotView.apply({ good: data.good }, { onHover: () => {} });
+    this.goodSlotView.apply(
+      { good: data.good, ...(data.iconRef ? { iconRef: data.iconRef } : {}) },
+      { onHover: () => {} },
+    );
 
     // ── 固定头部（顶部，必有）：名字（装备三段 / 非装备单段）+ 介绍 ──
     const equipTitle = !!data.titleEquip;

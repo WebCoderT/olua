@@ -282,7 +282,7 @@ export default class NobleDialog {
     goodSlot.apply({
       good: { icon } as Goods,
       iconRef: source.iconRef,
-      ...(source.detail ? { detail: buildEntityDetail({ icon }, source.detail.title, source.detail.description, source.detail.rows) } : {}),
+      ...(source.detail ? { detail: buildEntityDetail({ icon }, source.detail.title, source.detail.description, source.detail.rows, source.iconRef) } : {}),
       detailKey: source.detailKey,
     });
   }
