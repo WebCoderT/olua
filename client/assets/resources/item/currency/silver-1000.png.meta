@@ -41,14 +41,14 @@
       "userData": {
         "trimThreshold": 1,
         "rotated": false,
-        "offsetX": -1,
-        "offsetY": -1,
-        "trimX": 5,
-        "trimY": 7,
+        "offsetX": 0,
+        "offsetY": 0,
+        "trimX": 0,
+        "trimY": 0,
         "width": 48,
         "height": 48,
-        "rawWidth": 60,
-        "rawHeight": 60,
+        "rawWidth": 48,
+        "rawHeight": 48,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
@@ -82,24 +82,24 @@
             3
           ],
           "uv": [
-            5,
-            53,
-            53,
-            53,
-            5,
-            5,
-            53,
-            5
+            0,
+            48,
+            48,
+            48,
+            0,
+            0,
+            48,
+            0
           ],
           "nuv": [
-            0.08333333333333333,
-            0.08333333333333333,
-            0.8833333333333333,
-            0.08333333333333333,
-            0.08333333333333333,
-            0.8833333333333333,
-            0.8833333333333333,
-            0.8833333333333333
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            1,
+            1
           ],
           "minPos": [
             -24,
@@ -115,7 +115,7 @@
         "isUuid": true,
         "imageUuidOrDatabaseUri": "d2ab6942-b3a4-4e9a-8623-1bfc204bc4ce@6c48a",
         "atlasUuid": "",
-        "trimType": "auto"
+        "trimType": "none"
       },
       "ver": "1.0.12",
       "imported": true,

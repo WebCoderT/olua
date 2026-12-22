@@ -41,14 +41,14 @@
       "userData": {
         "trimThreshold": 1,
         "rotated": false,
-        "offsetX": 0.5,
+        "offsetX": 0,
         "offsetY": 0,
-        "trimX": 1,
-        "trimY": 5,
-        "width": 171,
-        "height": 235,
-        "rawWidth": 172,
-        "rawHeight": 245,
+        "trimX": 0,
+        "trimY": 0,
+        "width": 48,
+        "height": 48,
+        "rawWidth": 48,
+        "rawHeight": 48,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
@@ -60,17 +60,17 @@
         "meshType": 0,
         "vertices": {
           "rawPosition": [
-            -85.5,
-            -117.5,
+            -24,
+            -24,
             0,
-            85.5,
-            -117.5,
+            24,
+            -24,
             0,
-            -85.5,
-            117.5,
+            -24,
+            24,
             0,
-            85.5,
-            117.5,
+            24,
+            24,
             0
           ],
           "indexes": [
@@ -82,40 +82,40 @@
             3
           ],
           "uv": [
-            1,
-            240,
-            172,
-            240,
-            1,
-            5,
-            172,
-            5
+            0,
+            48,
+            48,
+            48,
+            0,
+            0,
+            48,
+            0
           ],
           "nuv": [
-            0.005813953488372093,
-            0.02040816326530612,
+            0,
+            0,
             1,
-            0.02040816326530612,
-            0.005813953488372093,
-            0.9795918367346939,
+            0,
+            0,
             1,
-            0.9795918367346939
+            1,
+            1
           ],
           "minPos": [
-            -85.5,
-            -117.5,
+            -24,
+            -24,
             0
           ],
           "maxPos": [
-            85.5,
-            117.5,
+            24,
+            24,
             0
           ]
         },
         "isUuid": true,
         "imageUuidOrDatabaseUri": "a6baa667-84a7-4bbf-a7ca-60512420843d@6c48a",
         "atlasUuid": "",
-        "trimType": "auto"
+        "trimType": "none"
       },
       "ver": "1.0.12",
       "imported": true,

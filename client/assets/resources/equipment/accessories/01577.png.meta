@@ -41,14 +41,14 @@
       "userData": {
         "trimThreshold": 1,
         "rotated": false,
-        "offsetX": 0.5,
-        "offsetY": -0.5,
-        "trimX": 1,
-        "trimY": 1,
-        "width": 59,
-        "height": 59,
-        "rawWidth": 60,
-        "rawHeight": 60,
+        "offsetX": 0,
+        "offsetY": 0,
+        "trimX": 0,
+        "trimY": 0,
+        "width": 48,
+        "height": 48,
+        "rawWidth": 48,
+        "rawHeight": 48,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
@@ -60,17 +60,17 @@
         "meshType": 0,
         "vertices": {
           "rawPosition": [
-            -29.5,
-            -29.5,
+            -24,
+            -24,
             0,
-            29.5,
-            -29.5,
+            24,
+            -24,
             0,
-            -29.5,
-            29.5,
+            -24,
+            24,
             0,
-            29.5,
-            29.5,
+            24,
+            24,
             0
           ],
           "indexes": [
@@ -82,40 +82,40 @@
             3
           ],
           "uv": [
-            1,
-            59,
-            60,
-            59,
-            1,
             0,
-            60,
+            48,
+            48,
+            48,
+            0,
+            0,
+            48,
             0
           ],
           "nuv": [
-            0.016666666666666666,
+            0,
             0,
             1,
             0,
-            0.016666666666666666,
-            0.9833333333333333,
+            0,
             1,
-            0.9833333333333333
+            1,
+            1
           ],
           "minPos": [
-            -29.5,
-            -29.5,
+            -24,
+            -24,
             0
           ],
           "maxPos": [
-            29.5,
-            29.5,
+            24,
+            24,
             0
           ]
         },
         "isUuid": true,
         "imageUuidOrDatabaseUri": "dd15a0a6-7ce5-4fca-adf8-91f308e3a811@6c48a",
         "atlasUuid": "",
-        "trimType": "auto"
+        "trimType": "none"
       },
       "ver": "1.0.12",
       "imported": true,

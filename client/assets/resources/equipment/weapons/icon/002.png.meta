@@ -41,14 +41,14 @@
       "userData": {
         "trimThreshold": 1,
         "rotated": false,
-        "offsetX": -13,
-        "offsetY": 10.5,
+        "offsetX": 0,
+        "offsetY": 0,
         "trimX": 0,
         "trimY": 0,
-        "width": 226,
-        "height": 329,
-        "rawWidth": 252,
-        "rawHeight": 350,
+        "width": 48,
+        "height": 48,
+        "rawWidth": 48,
+        "rawHeight": 48,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
@@ -60,17 +60,17 @@
         "meshType": 0,
         "vertices": {
           "rawPosition": [
-            -113,
-            -164.5,
+            -24,
+            -24,
             0,
-            113,
-            -164.5,
+            24,
+            -24,
             0,
-            -113,
-            164.5,
+            -24,
+            24,
             0,
-            113,
-            164.5,
+            24,
+            24,
             0
           ],
           "indexes": [
@@ -83,39 +83,39 @@
           ],
           "uv": [
             0,
-            350,
-            226,
-            350,
+            48,
+            48,
+            48,
             0,
-            21,
-            226,
-            21
+            0,
+            48,
+            0
           ],
           "nuv": [
             0,
-            0.06,
-            0.8968253968253969,
-            0.06,
             0,
             1,
-            0.8968253968253969,
+            0,
+            0,
+            1,
+            1,
             1
           ],
           "minPos": [
-            -113,
-            -164.5,
+            -24,
+            -24,
             0
           ],
           "maxPos": [
-            113,
-            164.5,
+            24,
+            24,
             0
           ]
         },
         "isUuid": true,
         "imageUuidOrDatabaseUri": "a7f0eabe-4b40-4744-9f63-f4739ca83348@6c48a",
         "atlasUuid": "",
-        "trimType": "auto"
+        "trimType": "none"
       },
       "ver": "1.0.12",
       "imported": true,
