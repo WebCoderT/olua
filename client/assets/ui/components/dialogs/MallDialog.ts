@@ -10,7 +10,7 @@ import { formatGameAmount, getMallCategories, getMallDailyLimit, getMallPrice, g
 import { getEquipmentNameParts } from "../../../configs/equipments";
 import { getSellableGoods, isMallFashion } from "../../../configs/items";
 import { getText } from "../../../configs/texts";
-import { Goods, isEquipment, isSkillBook } from "../../../types/good";
+import { Goods, isEquipment, isGift, isSkillBook } from "../../../types/good";
 import type { MallLimit } from "../../utils/net/ApiModels";
 import { judgeLevelOf } from "../../core/level-gate";
 
@@ -190,7 +190,9 @@ export default class MallDialog extends BaseDialog {
         ? "mall_good_kind_skill_book"
         : isMallFashion(good)
           ? "mall_good_kind_fashion"
-          : "mall_good_kind_drug";
+          : isGift(good)
+            ? "mall_good_kind_gift"
+            : "mall_good_kind_drug";
       return { label: good.label, color: null, extra: getText(kindKey), extraColor: null };
     }
     const parts = getEquipmentNameParts(good);

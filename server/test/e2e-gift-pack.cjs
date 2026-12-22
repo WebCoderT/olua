@@ -10,6 +10,7 @@
  * 二、快照下发：GET /game-config 的 giftPacks 段与库同源（含 items 清单）；
  * 三、使用：扣一格礼包 + 内容入包 + revision+1，gains 回执与配置一致；批量衰减（×2 只扣 1）；
  * 四、格子不对 → 20040；背包放不下 → 20012 整单拒绝、不扣格；
+ * 二之二、商城上架礼包：catalog 的 gift 分类能查到、上架按 gift 校验、快照带行、购买入包；
  * 五、改内容即时生效（PATCH 后再用按新清单发）；
  * 六、删除：只删配置行，删不存在 → 404（50178）。
  *
@@ -140,7 +141,7 @@ function countOf(bag, goodId) {
       body: {
         id: "gift_newbie", label: "新手礼包", description: "给兽皮铁矿", icon: "item/gift/newbie",
         items: [{ goodId: "mat_hide_e2e", count: 3 }, { goodId: "mat_iron_e2e", count: 2 }],
-        maxStack: 99, sellPrice: 0, bindOnDrop: false,
+        maxStack: 99, sellPrice: 0,
       },
     });
     check(created.code === 0, "建礼包成功", created.message);
@@ -173,7 +174,8 @@ function countOf(bag, goodId) {
       token: adminToken, zoneId: ADMIN_ZONE,
       body: {
         id: "gift_random", label: "随机礼包", mode: "random", randomCount: 1,
-        borderKey: "border-30135", borderEffect: { x: 1.5, y: -2, scale: 1.1 },
+        // 礼包只引用 borderKey，不传 borderEffect —— 效果由边框清单决定
+        borderKey: "border-30135",
         items: [
           { goodId: "mat_hide_e2e", count: 3, weight: 1 },
           { goodId: "mat_iron_e2e", count: 2, weight: 1 },
@@ -185,12 +187,77 @@ function countOf(bag, goodId) {
     checkEqual(withBorder.data && withBorder.data.randomCount, 1, "回执 randomCount=1");
     checkEqual(withBorder.data && withBorder.data.borderKey, "border-30135", "回执带边框 key");
 
+    // 边框效果唯一来源是「装备边框」清单里该 key 自己的 effect —— 礼包只引用 key、不存效果。
+    // 给清单配 effect 后，快照里礼包的 borderEffect 跟着清单走。
+    const borderEffectFromList = { x: 3, y: -4, scale: 1.25 };
+    const savedBorder = await api("PATCH", "admin/equipment-borders", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: {
+        assignments: [], customs: [],
+        items: [{ key: "border-30135", effect: borderEffectFromList }],
+      },
+    });
+    check(savedBorder.code === 0, "给边框清单的 border-30135 配 effect", savedBorder.message);
+    const snapEffect = await api("GET", "game-config", { token: playerToken });
+    const snapRandom = snapEffect.data && snapEffect.data.giftPacks && snapEffect.data.giftPacks.find((p) => p.id === "gift_random");
+    checkEqual(
+      snapRandom && snapRandom.borderEffect && snapRandom.borderEffect.x,
+      borderEffectFromList.x,
+      "礼包快照 borderEffect.x 取边框清单的值",
+    );
+    checkEqual(
+      snapRandom && snapRandom.borderEffect && snapRandom.borderEffect.scale,
+      borderEffectFromList.scale,
+      "礼包快照 borderEffect.scale 取边框清单的值",
+    );
+
     group("二、快照下发：giftPacks 段与库同源");
     const snap = await api("GET", "game-config", { token: playerToken });
     check(snap.code === 0, "拉配置快照", snap.message);
     const snapGift = snap.data && snap.data.giftPacks && snap.data.giftPacks.find((p) => p.id === "gift_newbie");
     check(!!snapGift, "快照含新手礼包");
     checkEqual(snapGift && snapGift.items && snapGift.items.length, 2, "快照里内容清单完整");
+
+    group("二之二、商城上架礼包：目录 / 上架 / 快照 / 购买入包");
+    const mallCat = await api("POST", "admin/mall/categories", {
+      token: adminToken, zoneId: ADMIN_ZONE, body: { label: "礼包专区" },
+    });
+    check(mallCat.code === 0, "建商城分类", mallCat.message);
+    const mallCatId = mallCat.data && mallCat.data.id;
+    const catalog = await api("GET", "admin/mall/catalog?category=gift&size=100", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+    });
+    const catalogGift = catalog.data && catalog.data.list && catalog.data.list.find((x) => x.id === "gift_newbie");
+    check(!!catalogGift && catalogGift.kind === "gift", "上架目录按 gift 分类查得到礼包（kind=gift）", catalog.message);
+    const listedGood = await api("POST", "admin/mall/goods", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { id: "gift_newbie", categoryId: mallCatId, price: 100 },
+    });
+    check(listedGood.code === 0, "礼包上架成功（requireCatalogEntry 认 gift）", listedGood.message);
+    checkEqual(listedGood.data && listedGood.data.kind, "gift", "上架回执 kind=gift");
+    const goods = await api("GET", `admin/mall/goods?categoryId=${mallCatId}`, {
+      token: adminToken, zoneId: ADMIN_ZONE,
+    });
+    check(goods.code === 0 && goods.data.list.some((x) => x.id === "gift_newbie" && x.kind === "gift"), "管理端商品表列出礼包");
+    const snapMall = await api("GET", "game-config", { token: playerToken });
+    check(
+      snapMall.code === 0 && (snapMall.data.mallGoods || []).some((x) => x.id === "gift_newbie"),
+      "商城快照含上架礼包",
+    );
+    const funded = await api("PATCH", `admin/roles/${roleId}`, {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      // 占最后一格让稀疏背包扩成 6×11，其余 65 格留空供购买入包
+      body: { bindGold: 1000, bag: [{ row: 5, col: 10, id: "mat_hide_e2e", count: 1 }] },
+    });
+    check(funded.code === 0, "准备购买：绑元 1000 + 背包铺成 6×11", funded.message);
+    const beforeBuy = await api("GET", `roles/${roleId}`, { token: playerToken });
+    const buyRev = beforeBuy.data && beforeBuy.data.revision;
+    const bought = await api("POST", `roles/${roleId}/mall-purchase`, {
+      token: playerToken, body: { goodId: "gift_newbie", revision: buyRev },
+    });
+    check(bought.code === 0, "商城购买礼包", bought.message);
+    checkEqual(bought.data && bought.data.consumed, 100, "按上架价扣 100 绑元");
+    checkEqual(countOf(bought.data && bought.data.data && bought.data.data.bag, "gift_newbie"), 1, "礼包买进背包 ×1");
 
     group("三、使用：扣格 + 发奖 + revision+1");
     const stock = await api("PATCH", `admin/roles/${roleId}`, {

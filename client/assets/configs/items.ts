@@ -104,6 +104,12 @@ export function getSellableGoods(): Goods[] {
     .slice()
     .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
     .forEach((book) => result.push(book));
+  // 礼包（#2170 / 商城上架）：本体已在物品总表里（rebuildItemIndex 注册为 gift），
+  // 这里追加一份供商城陈列；买进背包后用 role.giftUse 按服务端礼包表展开发奖。
+  giftPacks
+    .slice()
+    .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
+    .forEach((gift) => result.push(gift));
   fashionData
     .slice()
     .sort((a, b) => {

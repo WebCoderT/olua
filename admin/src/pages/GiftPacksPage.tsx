@@ -9,10 +9,9 @@ import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
 import { EntityPicker } from "../components/entity/EntityPicker";
 import { EntityPickButton } from "../components/entity/EntityPickButton";
+import { EntityImage } from "../components/entity/EntityImage";
 import { appearanceOptions, entityOptions } from "../components/entity/catalog";
-import { AppearanceEffectWorkbench, describeEffect } from "../components/AppearanceEffectWorkbench";
-import type { AppearanceEffectValue } from "../components/AppearanceEffectWorkbench";
-import { anyPickerOpen, usePickerStackEntry } from "../components/pickerStack";
+import { anyPickerOpen } from "../components/pickerStack";
 import { gameDataVersion } from "../api/gameData";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
@@ -27,20 +26,17 @@ type GiftForm = {
   items: GiftPackItem[];
   mode: "all" | "random";
   randomCount: number;
+  /** 边框引用（key）；显示效果跟随边框清单里该 key 自己的配置，礼包不单独存 */
   borderKey: string;
-  borderX: number;
-  borderY: number;
-  borderScale: number;
   maxStack: number;
   sellPrice: number;
-  bindOnDrop: boolean;
 };
 
 function emptyForm(): GiftForm {
   return {
     id: "", label: "", description: "", icon: "", items: [],
-    mode: "all", randomCount: 1, borderKey: "", borderX: 0, borderY: 0, borderScale: 1,
-    maxStack: 99, sellPrice: 0, bindOnDrop: false,
+    mode: "all", randomCount: 1, borderKey: "",
+    maxStack: 99, sellPrice: 0,
   };
 }
 
@@ -49,6 +45,8 @@ function emptyForm(): GiftForm {
  *
  * 一行 = 一个礼包，`id` 就是背包里的物品 id（gift 类型）。内容清单是「物品 id × 数量」，
  * 可放任意能进背包的物品（装备 / 药品 / 材料 / 货币道具 / 升级卷轴 / 技能书 / 回城石 / 红包 / 礼包）。
+ * 编辑弹窗的清单行按 `entityOptions("item")` 显示真实图标 / 名字 / id（字典里没有的 id 照实标出来），
+ * 也能用同一个 `EntityPicker` 的多选模式一次勾多件批量加入，避免十几件内容要点十几次弹窗。
  *
  * 使用行为的权威在服务端：玩家点「使用」只报背包格子，礼包内容一律读这张表 ——
  * 运营在这里改内容即时生效，玩家下次使用就按新清单发。删除只删配置行、不碰玩家存档。
@@ -75,20 +73,23 @@ export function GiftPacksPage() {
   const [removingBusy, setRemovingBusy] = useState(false);
   /** 物品选择器：当前在给哪一条（null = 不开；新条目 = -1） */
   const [pickIndex, setPickIndex] = useState<number | null>(null);
+  /** 选择器是多选批量添加，还是单选替换 / 追加 */
+  const [pickBatch, setPickBatch] = useState(false);
   /** 新条目的数量（选择器里先定数量再确认） */
   const [pickCount, setPickCount] = useState(1);
-  /** 边框工作台弹窗（叠在礼包编辑弹窗上，Esc 要放行） */
-  const [effectOpen, setEffectOpen] = useState(false);
+  /** 批量添加时每条的默认数量 */
+  const [batchCount, setBatchCount] = useState(1);
   /**
    * 边框清单（#749 的可视化选择器候选）：页面挂载预拉一次，不在弹窗里现拉。
-   * 清单的本体在「装备边框」页；这里只读它的 key + 动画预览。
+   * 清单的本体在「装备边框」页；这里只读它的 key + 动画预览（效果也在那边配，本页只引用 key）。
    */
   const [borderItems, setBorderItems] = useState<AppearanceItem[]>([]);
-  usePickerStackEntry(effectOpen);
 
   // 背包物品候选：字典落地后版本号变化 → 重算（entityOptions 自带按版本作废缓存）
   const version = gameDataVersion();
   const options = useMemo(() => entityOptions("item"), [version]);
+  /** 清单里的 id → 具体物品（名字 / 图标 / 说明），不再只显示一串裸 id */
+  const optionById = useMemo(() => new Map(options.map((option) => [option.id, option])), [options]);
   const borderOptions = useMemo(() => appearanceOptions("border", borderItems), [borderItems]);
 
   const load = useCallback(async () => {
@@ -149,12 +150,8 @@ export function GiftPacksPage() {
       mode: pack.mode === "random" ? "random" : "all",
       randomCount: pack.randomCount || 1,
       borderKey: pack.borderKey || "",
-      borderX: Number((pack.borderEffect as { x?: number } | null)?.x ?? 0),
-      borderY: Number((pack.borderEffect as { y?: number } | null)?.y ?? 0),
-      borderScale: Number((pack.borderEffect as { scale?: number } | null)?.scale ?? 1),
       maxStack: pack.maxStack,
       sellPrice: pack.sellPrice,
-      bindOnDrop: pack.bindOnDrop === true,
     });
   };
 
@@ -162,17 +159,12 @@ export function GiftPacksPage() {
     setCreating(false);
     setEditing(null);
     setPickIndex(null);
-    setEffectOpen(false);
+    setPickBatch(false);
   };
-
-  /** 表单里的三个 number ↔ 效果工作台的 {x,y,scale}（值仍存在 form 里，提交口径不变） */
-  const borderEffect: AppearanceEffectValue = { x: form.borderX, y: form.borderY, scale: form.borderScale };
-  const setBorderEffect = (value: AppearanceEffectValue) =>
-    setForm((prev) => ({ ...prev, borderX: value.x, borderY: value.y, borderScale: value.scale }));
 
   /** 选好物品：替换指定条目（-1 = 追加新条目） */
   const onPick = (goodId: string) => {
-    if (pickIndex === null) return;
+    if (pickIndex === null || pickBatch) return;
     setForm((prev) => {
       const items = [...prev.items];
       if (pickIndex === -1) {
@@ -185,6 +177,21 @@ export function GiftPacksPage() {
       return { ...prev, items };
     });
     setPickIndex(null);
+  };
+
+  /** 批量添加：一次勾选多件，数量统一取批量数量；清单里已有的 id 跳过，不 silently 覆盖数量 */
+  const onPickMany = (ids: string[]) => {
+    setForm((prev) => {
+      const existing = new Set(prev.items.map((item) => item.goodId));
+      const count = Math.max(1, batchCount);
+      const additions = ids
+        .filter((id) => !existing.has(id))
+        .map((goodId) => ({ goodId, count, weight: 1 }));
+      if (!additions.length) return prev;
+      return { ...prev, items: [...prev.items, ...additions] };
+    });
+    setPickIndex(null);
+    setPickBatch(false);
   };
 
   const setItemCount = (index: number, count: number) => {
@@ -217,12 +224,8 @@ export function GiftPacksPage() {
       mode: form.mode,
       randomCount: form.randomCount,
       borderKey: form.borderKey.trim(),
-      borderEffect: form.borderKey.trim()
-        ? { x: form.borderX, y: form.borderY, scale: form.borderScale }
-        : undefined,
       maxStack: form.maxStack,
       sellPrice: form.sellPrice,
-      bindOnDrop: form.bindOnDrop,
     };
     setSaving(true);
     try {
@@ -247,12 +250,8 @@ export function GiftPacksPage() {
       mode: form.mode,
       randomCount: form.randomCount,
       borderKey: form.borderKey.trim(),
-      borderEffect: form.borderKey.trim()
-        ? { x: form.borderX, y: form.borderY, scale: form.borderScale }
-        : undefined,
       maxStack: form.maxStack,
       sellPrice: form.sellPrice,
-      bindOnDrop: form.bindOnDrop,
     };
     setSaving(true);
     try {
@@ -337,7 +336,6 @@ export function GiftPacksPage() {
                 <th className={thClass}>获取方式</th>
                 <th className={thClass}>堆叠</th>
                 <th className={thClass}>售价</th>
-                <th className={thClass}>掉落绑定</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
@@ -366,9 +364,6 @@ export function GiftPacksPage() {
                   </td>
                   <td className={`${tdClass} legend-num`}>{pack.maxStack}</td>
                   <td className={`${tdClass} legend-num`}>{pack.sellPrice || 0}</td>
-                  <td className={tdClass}>
-                    <Badge tone={pack.bindOnDrop ? "warn" : "muted"}>{pack.bindOnDrop ? "绑定" : "不绑定"}</Badge>
-                  </td>
                   <td className={`${tdClass} text-xs text-ink-5`}>
                     {pack.updatedAt ? new Date(pack.updatedAt).toLocaleString("zh-CN") : "—"}
                   </td>
@@ -449,8 +444,8 @@ export function GiftPacksPage() {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 border-t border-line pt-3 sm:grid-cols-2">
-            <Field label="动态边框" hint="点开可视化挑；预览会循环播放，留空 = 无边框">
+          <div className="border-t border-line pt-3">
+            <Field label="动态边框" hint="只引用边框；偏移 / 缩放跟随该边框在「装备边框」页的配置。留空 = 无边框">
               <EntityPickButton
                 value={form.borderKey}
                 options={borderOptions}
@@ -458,40 +453,51 @@ export function GiftPacksPage() {
                 imageSize={48}
                 pickerTitle="选择礼包动态边框"
                 placeholder="点这里挑动态边框"
-                hint="点一项即选中；列表里是会动的边框预览 + 素材 key（客户端真正认的编号）。底栏「清除」= 这个礼包不显示边框。"
+                hint="点一项即选中；列表里是会动的边框预览 + 素材 key（客户端真正认的编号）。底栏「清除」= 这个礼包不显示边框。要调偏移 / 缩放请去「装备边框」页改这个 key 的配置，所有引用它的地方一起生效。"
                 emptyHint="边框清单还没有条目 —— 先去「装备边框」页点「新增边框」加几条。"
                 onClear={() => setForm({ ...form, borderKey: "" })}
               />
             </Field>
-            <Field label="边框显示效果" hint="拖动画布改偏移、滑杆改缩放；客户端按同样口径渲染">
-              <div className="flex items-center gap-2">
-                <Button variant="outline" disabled={!form.borderKey} onClick={() => setEffectOpen(true)}>
-                  调效果
-                </Button>
-                <span className={`min-w-0 flex-1 truncate text-xs ${form.borderKey ? "text-ink-3" : "text-ink-6"}`}>
-                  {form.borderKey ? describeEffect(borderEffect) : "先选一个边框"}
-                </span>
-              </div>
-            </Field>
           </div>
 
           <div className="border-t border-line pt-3">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium text-ink-2">内容清单（{form.items.length} 种）</span>
-              <Button variant="outline" onClick={() => { setPickIndex(-1); setPickCount(1); }}>
-                + 添加物品
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-ink-5">批量数量</span>
+                <div className="w-16">
+                  <Input
+                    type="number"
+                    min={1}
+                    value={String(batchCount)}
+                    onChange={(event) => setBatchCount(Math.max(1, Math.floor(Number(event.target.value)) || 1))}
+                  />
+                </div>
+                <Button variant="outline" onClick={() => { setPickIndex(-1); setPickBatch(true); }}>
+                  批量添加
+                </Button>
+                <Button variant="outline" onClick={() => { setPickIndex(-1); setPickBatch(false); setPickCount(1); }}>
+                  + 添加物品
+                </Button>
+              </div>
             </div>
             {form.items.length === 0 ? (
-              <p className="text-xs text-ink-5">还没有内容。点「添加物品」从背包物品里挑。</p>
+              <p className="text-xs text-ink-5">还没有内容。点「添加物品」挑一件，或点「批量添加」一次勾多件。</p>
             ) : (
               <div className="flex flex-col gap-1.5">
-                {form.items.map((item, index) => (
-                  <div key={`${item.goodId}-${index}`} className="flex items-center gap-2 rounded border border-line px-2 py-1.5">
-                    <GameIcon path="" alt={item.goodId} />
-                    <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-2" title={item.goodId}>
-                      {item.goodId}
-                    </span>
+                {form.items.map((item, index) => {
+                  const option = optionById.get(item.goodId);
+                  return (
+                    <div key={`${item.goodId}-${index}`} className="flex items-center gap-2 rounded border border-line px-2 py-1.5">
+                    <EntityImage image={option?.image ?? {}} alt={option?.label ?? item.goodId} size={32} />
+                    <div className="min-w-0 flex-1">
+                      <span className="block truncate text-xs text-ink-1" title={option?.label ?? item.goodId}>
+                        {option?.label ?? item.goodId}
+                      </span>
+                      <span className="mt-0.5 block truncate font-mono text-[10px] text-ink-5" title={item.goodId}>
+                        {option ? item.goodId : `${item.goodId} · 字典里没有这个 id`}
+                      </span>
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs text-ink-5">数量</span>
                       <Input
@@ -509,17 +515,18 @@ export function GiftPacksPage() {
                           onChange={(e) => setItemWeight(index, Number(e.target.value))} />
                       </div>
                     ) : null}
-                    <Button
-                      variant="ghost"
-                      onClick={() => { setPickIndex(index); setPickCount(item.count); }}
-                    >
-                      换
-                    </Button>
-                    <Button variant="ghost" onClick={() => removeItem(index)}>
-                      移除
-                    </Button>
-                  </div>
-                ))}
+                      <Button
+                        variant="ghost"
+                        onClick={() => { setPickIndex(index); setPickBatch(false); setPickCount(item.count); }}
+                      >
+                        换
+                      </Button>
+                      <Button variant="ghost" onClick={() => removeItem(index)}>
+                        移除
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -531,49 +538,26 @@ export function GiftPacksPage() {
             <Field label="售价（0 = 不可出售）">
               <Input type="number" min={0} value={String(form.sellPrice)} onChange={(event) => setForm({ ...form, sellPrice: Number(event.target.value) || 0 })} />
             </Field>
-            <Field label="掉落强制绑定">
-              <label className="flex items-center gap-2 text-sm text-ink-2">
-                <input type="checkbox" checked={form.bindOnDrop} onChange={(event) => setForm({ ...form, bindOnDrop: event.target.checked })} />
-                掉出来就绑定角色
-              </label>
-            </Field>
+            <div className="flex items-end pb-2 text-xs text-ink-5">系统内所有物品掉落后均绑定角色，无需单独设置</div>
           </div>
         </div>
       </Modal>
 
       <EntityPicker
         open={pickIndex !== null}
-        title="选择物品"
-        hint="从背包物品里挑一件放进礼包（装备 / 药品 / 材料 / 货币道具 / 卷轴 / 技能书 / 回城石 / 红包 / 礼包）"
-        options={options}
-        current={pickIndex !== null && pickIndex >= 0 ? form.items[pickIndex]?.goodId : undefined}
-        onSelect={onPick}
-        onClose={() => setPickIndex(null)}
-      />
-
-      {/* 边框效果工作台：与「装备边框」页同一套口径（56×56 外框 / 40×40 物品图标 / contain），
-          画布上摆的就是客户端会渲染出的相对位置；值写回 form，随礼包一起保存 */}
-      <Modal
-        open={effectOpen}
-        title={`边框显示效果 · ${form.borderKey || "（未选）"}`}
-        hint="改完点「完成」回到礼包表单，随礼包一起保存。"
-        size="lg"
-        onClose={() => setEffectOpen(false)}
-        footer={
-          <Button onClick={() => setEffectOpen(false)}>完成</Button>
+        title={pickBatch ? "批量选择物品" : "选择物品"}
+        hint={
+          pickBatch
+            ? `点若干项勾选，底部「加入 N 项」一次带回；每条数量统一取批量数量 ${batchCount}。清单里已有的 id 会自动跳过。`
+            : "从背包物品里挑一件放进礼包（装备 / 药品 / 材料 / 货币道具 / 卷轴 / 技能书 / 回城石 / 红包 / 礼包）"
         }
-      >
-        <AppearanceEffectWorkbench
-          atlas={form.borderKey ? `effect/border/${form.borderKey}` : ""}
-          box={{ width: 56, height: 56 }}
-          fit="contain"
-          innerBox={{ width: 40, height: 40 }}
-          value={borderEffect}
-          onChange={setBorderEffect}
-          zoom={3}
-          hint="虚线外框 = 客户端 56×56 适配外框，内框 = 40×40 物品图标。第一帧按 contain 缩进外框后居中 —— 拖动改偏移、滑杆改倍率，客户端按同样的口径渲染（y 向上）。"
-        />
-      </Modal>
+        options={options}
+        multiple={pickBatch}
+        current={!pickBatch && pickIndex !== null && pickIndex >= 0 ? form.items[pickIndex]?.goodId : undefined}
+        onSelect={onPick}
+        onSelectMany={onPickMany}
+        onClose={() => { setPickIndex(null); setPickBatch(false); }}
+      />
 
       <ConfirmDialog
         open={removing !== null}

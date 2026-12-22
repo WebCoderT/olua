@@ -236,6 +236,10 @@ export const uiTexts = {
    */
   mall_good_kind_skill_book: "技能书",
   /**
+   * 卡片品质行里表示「礼包」的那两个字（商城上架礼包后类别行不能写成「药品」）
+   */
+  mall_good_kind_gift: "礼包",
+  /**
    * 商城卡片上的价格（{value} = configs/mall.getMallPrice 的结果）
    *
    * 带单位：卡片右侧孤零零一个数字会被读成「数量」而不是「要花多少」。

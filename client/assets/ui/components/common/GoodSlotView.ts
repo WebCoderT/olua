@@ -3,6 +3,7 @@ import { ANIMATED_ICON_ROOT } from "./GoodIconView";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import UiHelper from "../../helpers/UiHelper";
 import { borderResource, resolveEquipmentBorder } from "../../../configs/border";
+import { DEFAULT_APPEARANCE_EFFECT, type AppearanceEffect } from "../../../configs/appearance";
 import { iconDisplayOf } from "../../../configs/icon-display";
 import { getStackBadge } from "../../../configs/items";
 import { isEquipment, isGift, type Goods } from "../../../types/good";
@@ -45,6 +46,26 @@ function setIconAlignment(node: Node, offsetX: number, offsetY: number, scale: n
 
 function resetIconAlignment(node: Node): void {
   setIconAlignment(node, DEFAULT_ICON_OFFSET, DEFAULT_ICON_OFFSET, DEFAULT_ICON_SCALE);
+}
+
+/**
+ * 把装备外观页配的边框效果应用到 `equipment_border`（恢复历史 applyEffectToNode 口径）
+ *
+ * x / y 是相对槽中心的偏移（y 向上），scale 是倍率。prefab 里 equipment_border 是 48×48
+ * 中心锚点、Sprite sizeMode = CUSTOM（0）：帧图按 UITransform 缩到 48×48，与管理端
+ * 「contain 缩进 48×48 图标槽」同一口径。这里改节点 scale 即可等比放大整个绘制结果，
+ * 改 contentSize 会打破这条口径。每次 apply 前先复位，避免从带偏移的旧边框切到无配置边框时残留。
+ *
+ * 与 good_icon 的对齐是两套独立数据：iconDisplay / 装备 iconScale 只管图标，
+ * 边框这里管的是 equipmentAppearance.effect（或礼品的 borderEffect），互不串味。
+ */
+function applyBorderEffect(node: Node, effect: AppearanceEffect): void {
+  node.setPosition(new Vec3(effect.x, effect.y, 0));
+  node.setScale(new Vec3(effect.scale, effect.scale, 1));
+}
+
+function resetBorderEffect(node: Node): void {
+  applyBorderEffect(node, DEFAULT_APPEARANCE_EFFECT);
 }
 
 function applyIconAlignment(node: Node, good: Goods): void {
@@ -212,8 +233,9 @@ export default class GoodSlotView extends Component {
     cooldownLabel.string = data.cooldownText ?? "";
     for (const node of [this.iconNode!, this.borderNode!, this.badgeNode!]) node.active = false;
     this.cooldownNode!.active = Boolean(data.cooldownText);
-    // 复位上一件装备的物品槽对齐，避免空槽或换到非装备时残留偏移 / 缩放
+    // 复位上一件装备的物品槽对齐与边框效果，避免空槽或换到非装备时残留偏移 / 缩放
     resetIconAlignment(this.iconNode!);
+    resetBorderEffect(this.borderNode!);
     if (!data.good) return;
 
     this.fillIcon(this.iconNode!, iconSprite, data.good, data);
@@ -324,7 +346,9 @@ export default class GoodSlotView extends Component {
         ? { key: good.borderKey, effect: good.borderEffect ?? { x: 0, y: 0, scale: 1 } }
         : null;
     const resource = resolved ? borderResource(resolved.key) : null;
-    if (!resource) return;
+    if (!resource || !resolved) return;
+    // 偏移 / 缩放来自装备外观配置（或礼品的 borderEffect）；GoodSlot 化时这段漏了，补回。
+    applyBorderEffect(node, resolved.effect ?? DEFAULT_APPEARANCE_EFFECT);
     const token = this.borderToken;
     node.active = true;
     AnimationHelper.loadFramesFromAtlas(resource.atlas).then((frames) => {

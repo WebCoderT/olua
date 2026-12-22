@@ -75,7 +75,7 @@ import { audioPathProblem } from "../../common/constants/audio";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
 import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
-import { appearanceKeyProblem, effectiveAppearanceEffect, normalizeAppearanceEffect } from "../../common/constants/equipment-appearance";
+import { appearanceKeyProblem } from "../../common/constants/equipment-appearance";
 import { LOTTERY_ENABLED_POOL_MAX, LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
 import {
   CARD_STAR_MIN, CARD_STAR_MAX, CARD_MATERIAL_COUNT_MAX, CARD_ATTR_KEYS, CARD_ATTR_VALUE_MIN, CARD_ATTR_VALUE_MAX,
@@ -1438,7 +1438,7 @@ export class GameConfigService {
       throw BizException.conflict(BizCode.GIFT_PACK_ALREADY_EXISTS, `礼包 ${id} 已存在`);
     }
     this.assertGiftPackItems(dto.items);
-    const placement = this.normalizeGiftPlacement(dto.mode, dto.randomCount, dto.items.length, dto.borderKey, dto.borderEffect);
+    const placement = this.normalizeGiftPlacement(dto.mode, dto.randomCount, dto.items.length, dto.borderKey);
     const row: GiftPackRow = {
       id,
       label: dto.label,
@@ -1448,10 +1448,12 @@ export class GameConfigService {
       mode: placement.mode,
       random_count: placement.randomCount,
       border_key: placement.borderKey,
-      border_effect: placement.borderEffect,
+      // 礼包只引用边框 key，效果由快照按 key 取边框清单的配置下发（见 ClientConfigService.giftPackDtos）
+      border_effect: "",
       max_stack: dto.maxStack ?? 99,
       sell_price: dto.sellPrice ?? 0,
-      bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      // 全系统物品掉落即绑定（#2170）：礼包没有单独的开关，固定写 1
+      bind_on_drop: 1,
       updated_at: Date.now(),
     };
     this.giftPacks.insert(row);
@@ -1468,7 +1470,6 @@ export class GameConfigService {
       dto.randomCount ?? existing.random_count,
       nextItems.length,
       dto.borderKey ?? existing.border_key,
-      dto.borderEffect === undefined ? (existing.border_effect ? JSON.parse(existing.border_effect) : null) : dto.borderEffect,
     );
     const row: GiftPackRow = {
       ...existing,
@@ -1479,10 +1480,12 @@ export class GameConfigService {
       mode: placement.mode,
       random_count: placement.randomCount,
       border_key: placement.borderKey,
-      border_effect: placement.borderEffect,
+      // 礼包只引用边框 key，效果由快照按 key 取边框清单的配置下发（见 ClientConfigService.giftPackDtos）
+      border_effect: "",
       max_stack: dto.maxStack ?? existing.max_stack,
       sell_price: dto.sellPrice ?? existing.sell_price,
-      bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      // 全系统物品掉落即绑定（#2170）：礼包没有单独的开关，固定写 1
+      bind_on_drop: 1,
       updated_at: Date.now(),
     };
     this.giftPacks.update(row);
@@ -1498,19 +1501,18 @@ export class GameConfigService {
   }
 
   /**
-   * 归一化礼包「获取方式 + 动态边框」配置
+   * 归一化礼包「获取方式 + 动态边框引用」配置
    *
    * - random 模式：randomCount 必须 >= 1 且 <= 清单条数（用户口径：N 超了保存时拒绝）；
    * - borderKey：形状必须是 border-<数字>，复用装备外观那套校验；
-   * - borderEffect：复用装备外观的 effect 归一化（缺省 {x:0,y:0,scale:1}）。
+   * - 边框只存 key，显示效果由快照按 key 取边框清单的配置下发（不在这里归一化 / 存储）。
    */
   private normalizeGiftPlacement(
     mode: string | undefined,
     randomCount: number | undefined,
     itemCount: number,
     borderKey: string | undefined,
-    borderEffect: unknown,
-  ): { mode: string; randomCount: number; borderKey: string; borderEffect: string } {
+  ): { mode: string; randomCount: number; borderKey: string } {
     const resolvedMode = mode === "random" ? "random" : "all";
     const count = Math.floor(Number(randomCount) || 0);
     if (resolvedMode === "random" && (count < 1 || count > itemCount)) {
@@ -1524,14 +1526,10 @@ export class GameConfigService {
       const problem = appearanceKeyProblem(key, "border");
       if (problem) throw new BizException(BizCode.GIFT_PACK_CONFIG_INVALID, problem);
     }
-    let effectJson = "";
-    const effect = effectiveAppearanceEffect(borderEffect);
-    if (effect) effectJson = JSON.stringify(normalizeAppearanceEffect(effect));
     return {
       mode: resolvedMode,
       randomCount: resolvedMode === "random" ? count : 0,
       borderKey: key,
-      borderEffect: effectJson,
     };
   }
 

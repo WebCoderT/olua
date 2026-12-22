@@ -3,7 +3,6 @@ import { Type } from "class-transformer";
 import {
   ArrayMaxSize,
   IsArray,
-  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -196,15 +195,11 @@ export class CreateGiftPackDto {
   @Min(0, { message: "随机种数不能为负" })
   randomCount?: number;
 
-  @ApiPropertyOptional({ description: "动态边框 key（形如 border-30123；空串 = 无边框）", maxLength: 32 })
+  @ApiPropertyOptional({ description: "动态边框 key（形如 border-30123；空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置", maxLength: 32 })
   @IsOptional()
   @IsString({ message: "边框 key 必须是字符串" })
   @MaxLength(32, { message: "边框 key 最长 32 个字符" })
   borderKey?: string;
-
-  @ApiPropertyOptional({ description: "边框显示效果（{x,y,scale}；不传 = 默认适配）" })
-  @IsOptional()
-  borderEffect?: { x: number; y: number; scale: number };
 
   @ApiPropertyOptional({ description: "最大叠加数量（缺省 99）", minimum: 1, maximum: GIFT_PACK_ITEM_COUNT_MAX })
   @IsOptional()
@@ -221,11 +216,6 @@ export class CreateGiftPackDto {
   @Min(0, { message: "售卖价不能为负" })
   @Max(GIFT_PACK_SELL_PRICE_MAX, { message: `售卖价不能超过 ${GIFT_PACK_SELL_PRICE_MAX}` })
   sellPrice?: number;
-
-  @ApiPropertyOptional({ description: "掉落时强制绑定（缺省 false）" })
-  @IsOptional()
-  @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
-  bindOnDrop?: boolean;
 }
 
 /** 编辑礼包（部分更新；id 不可改） */
@@ -269,15 +259,11 @@ export class UpdateGiftPackDto {
   @Min(0, { message: "随机种数不能为负" })
   randomCount?: number;
 
-  @ApiPropertyOptional({ description: "动态边框 key（形如 border-30123；空串 = 无边框）", maxLength: 32 })
+  @ApiPropertyOptional({ description: "动态边框 key（形如 border-30123；空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置", maxLength: 32 })
   @IsOptional()
   @IsString({ message: "边框 key 必须是字符串" })
   @MaxLength(32, { message: "边框 key 最长 32 个字符" })
   borderKey?: string;
-
-  @ApiPropertyOptional({ description: "边框显示效果（{x,y,scale}；不传 = 默认适配）" })
-  @IsOptional()
-  borderEffect?: { x: number; y: number; scale: number };
 
   @ApiPropertyOptional({ description: "最大叠加数量（不传则不改）", minimum: 1, maximum: GIFT_PACK_ITEM_COUNT_MAX })
   @IsOptional()
@@ -294,11 +280,6 @@ export class UpdateGiftPackDto {
   @Min(0, { message: "售卖价不能为负" })
   @Max(GIFT_PACK_SELL_PRICE_MAX, { message: `售卖价不能超过 ${GIFT_PACK_SELL_PRICE_MAX}` })
   sellPrice?: number;
-
-  @ApiPropertyOptional({ description: "掉落时强制绑定（不传则不改）" })
-  @IsOptional()
-  @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
-  bindOnDrop?: boolean;
 }
 
 /** 删除礼包的结果 */

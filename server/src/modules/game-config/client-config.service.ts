@@ -102,7 +102,8 @@ export class ClientConfigService {
       moneyItems: this.gameConfig.listMoneyItemRows().map((row) => MoneyItemDto.from(row)),
       // #2170：礼包（id 即背包物品 id，内容是物品 id × 数量）。客户端按这段认背包里的礼包并陈列；
       // 打开后发什么由服务端使用接口权威判定（读库，改完不用重打客户端包）
-      giftPacks: this.gameConfig.listGiftPackRows().map((row) => GiftPackDto.from(row)),
+      // 边框效果不来自礼包自身：按 borderKey 取边框清单里该 key 自己配的 effect（见 giftPackDtos）
+      giftPacks: this.giftPackDtos(),
       // #787：升级卷轴（硬性 +1 级，带等级区间）。客户端用区间做本地预检，
       // 真正的 +1 与区间判定在服务端（读库，改完不用重打客户端包）
       levelScrolls: this.gameConfig.listLevelScrollRows().map((row) => LevelScrollDto.from(row)),
@@ -174,5 +175,30 @@ export class ClientConfigService {
       // 素材与资源清单在客户端，这里只下发 key 映射 —— 运营换组合不重打客户端包
       equipmentAppearance: this.equipmentAppearance.appearance(),
     };
+  }
+
+  /**
+   * 礼包快照段（#2170）：边框效果**唯一来源是边框清单自己**
+   *
+   * 礼包只存 `borderKey`（对边框清单的引用），不再单独配 x/y/scale —— 管理端礼包表单里
+   * 没有效果编辑入口，礼包表里历史遗留的 `border_effect` 也不下发（避免和边框页的配置
+   * 打架）。按 key 去 `equipmentAppearance` 的边框清单 items 查该条自己的 effect 填进
+   * 下发的 `borderEffect`：运营在「装备边框」页调一次效果，所有用到这个 key 的礼包一起生效。
+   *
+   * 客户端 `GoodSlotView.fillBorder()` 对礼包仍读 `good.borderEffect`（形状不变），所以
+   * 这里把清单 effect 填进同一字段即可，客户端一行都不用改；查不到（key 不在清单里 /
+   * 清单没配 effect）时填 null，客户端回落默认 {0,0,1}。
+   */
+  private giftPackDtos(): GiftPackDto[] {
+    const effects = new Map<string, { x: number; y: number; scale: number }>();
+    for (const item of this.equipmentAppearance.getBorder().items) {
+      if (item.effect) effects.set(item.key, { ...item.effect });
+    }
+    return this.gameConfig.listGiftPackRows().map((row) => {
+      const dto = GiftPackDto.from(row);
+      // 覆盖 GiftPackDto.from 从礼包表读出的历史 border_effect，统一听边框清单
+      dto.borderEffect = dto.borderKey ? (effects.get(dto.borderKey) ?? null) : null;
+      return dto;
+    });
   }
 }

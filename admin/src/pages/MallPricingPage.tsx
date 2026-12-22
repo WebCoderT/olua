@@ -22,8 +22,11 @@ const DRUG_CATEGORY = "drug";
 const SKILL_BOOK_CATEGORY = "skill_book";
 /** 上架弹窗「物品分类」下拉里表示时装的那一项（服务端同一取值，见 MALL_CATEGORY_FASHION；#2088） */
 const FASHION_CATEGORY = "fashion";
-/** 非装备商品（药品 / 技能书 / 时装）没有部位与前后缀 —— 表格里这两列统一显示「—」 */
-const isNonEquipment = (kind: string) => kind === DRUG_CATEGORY || kind === SKILL_BOOK_CATEGORY || kind === FASHION_CATEGORY;
+/** 上架弹窗「物品分类」下拉里表示礼包的那一项（服务端同一取值，见 MALL_CATEGORY_GIFT；#2170） */
+const GIFT_CATEGORY = "gift";
+/** 非装备商品（药品 / 技能书 / 时装 / 礼包）没有部位与前后缀 —— 表格里这两列统一显示「—」 */
+const isNonEquipment = (kind: string) =>
+  kind === DRUG_CATEGORY || kind === SKILL_BOOK_CATEGORY || kind === FASHION_CATEGORY || kind === GIFT_CATEGORY;
 /** 上架弹窗候选列表每页条数（566 件装备 + 11 种药 + 技能书 + 时装，必须分页） */
 const CATALOG_PAGE_SIZE = 8;
 /** 新建分类缺省排序值的哨兵（>= 这个值就是「排到最后」，服务端建行时同一个口径） */
@@ -546,6 +549,8 @@ export function MallPricingPage() {
                           <Badge tone="jade">技能书</Badge>
                         ) : item.kind === FASHION_CATEGORY ? (
                           <Badge tone="gold">时装</Badge>
+                        ) : item.kind === GIFT_CATEGORY ? (
+                          <Badge tone="jade">礼包</Badge>
                         ) : (
                           <Badge tone="muted">{item.slot ? slotLabel(item.slot) : "—"}</Badge>
                         )}
@@ -737,6 +742,7 @@ export function MallPricingPage() {
                   <option value={DRUG_CATEGORY}>药品</option>
                   <option value={SKILL_BOOK_CATEGORY}>技能书</option>
                   <option value={FASHION_CATEGORY}>时装</option>
+                  <option value={GIFT_CATEGORY}>礼包</option>
                   {equipmentSlotKeys().map((slot) => (
                     <option key={slot} value={slot}>
                       {slotLabel(slot)}
@@ -788,7 +794,7 @@ export function MallPricingPage() {
 
             <Field
               label="候选物品（点选一件）"
-              hint="装备当前只有最基础的前后缀（普通的 / 人级），认准「部位 + 名称」；技能书先在「技能书配置」页添加。带「已上架」的不能再挂第二行。"
+              hint="装备当前只有最基础的前后缀（普通的 / 人级），认准「部位 + 名称」；技能书先在「技能书配置」页添加，礼包先在「礼包管理」页添加。带「已上架」的不能再挂第二行。"
             >
               <div className="max-h-56 overflow-y-auto rounded-lg border border-line">
                 {catalogLoading ? (
@@ -815,6 +821,8 @@ export function MallPricingPage() {
                           <Badge tone="jade">技能书</Badge>
                         ) : item.kind === FASHION_CATEGORY ? (
                           <Badge tone="gold">时装</Badge>
+                        ) : item.kind === GIFT_CATEGORY ? (
+                          <Badge tone="jade">礼包</Badge>
                         ) : (
                           <>
                             <Badge tone="muted">{item.slot ? slotLabel(item.slot) : "部位未知"}</Badge>

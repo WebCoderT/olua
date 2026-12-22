@@ -17006,7 +17006,7 @@
     },
     "/admin/mall/goods": {
       "get": {
-        "description": "商品 = 运营手动上架的装备变体 / 药品 / 时装（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。\n\n- 检索：`categoryId`（**商城分类**）+ `keyword`（id 与名称）+ `level`（物品等级）+ `kind` / `slot`；\n- 回包带 `levels`（当前分类范围内出现过的物品等级，给等级下拉用）；\n- 排序：分类序 → 物品等级 → id。上架后本体被删的孤儿行照实列出（名称退回 id），便于清理。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "商品 = 运营手动上架的装备变体 / 药品 / 技能书 / 时装 / 礼包（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。\n\n- 检索：`categoryId`（**商城分类**）+ `keyword`（id 与名称）+ `level`（物品等级）+ `kind` / `slot`；\n- 回包带 `levels`（当前分类范围内出现过的物品等级，给等级下拉用）；\n- 排序：分类序 → 物品等级 → id。上架后本体被删的孤儿行照实列出（名称退回 id），便于清理。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminMall.listGoods",
         "parameters": [
           {
@@ -17272,7 +17272,7 @@
             "name": "category",
             "required": false,
             "in": "query",
-            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部",
+            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）；留空 = 全部",
             "schema": {
               "type": "string"
             }
@@ -37519,12 +37519,8 @@
           },
           "borderKey": {
             "type": "string",
-            "description": "动态边框 key（形如 border-30123；空串 = 无边框）",
+            "description": "动态边框 key（形如 border-30123；空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置",
             "maxLength": 32
-          },
-          "borderEffect": {
-            "type": "object",
-            "description": "边框显示效果（{x,y,scale}；不传 = 默认适配）"
           },
           "maxStack": {
             "type": "number",
@@ -37537,10 +37533,6 @@
             "description": "售卖价（0 = 不可出售；缺省 0）",
             "minimum": 0,
             "maximum": 100000000
-          },
-          "bindOnDrop": {
-            "type": "boolean",
-            "description": "掉落时强制绑定（缺省 false）"
           }
         },
         "required": [
@@ -37585,12 +37577,8 @@
           },
           "borderKey": {
             "type": "string",
-            "description": "动态边框 key（形如 border-30123；空串 = 无边框）",
+            "description": "动态边框 key（形如 border-30123；空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置",
             "maxLength": 32
-          },
-          "borderEffect": {
-            "type": "object",
-            "description": "边框显示效果（{x,y,scale}；不传 = 默认适配）"
           },
           "maxStack": {
             "type": "number",
@@ -37603,10 +37591,6 @@
             "description": "售卖价（不传则不改）",
             "minimum": 0,
             "maximum": 100000000
-          },
-          "bindOnDrop": {
-            "type": "boolean",
-            "description": "掉落时强制绑定（不传则不改）"
           }
         }
       },
@@ -41226,11 +41210,11 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id）"
+            "description": "物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id）"
           },
           "kind": {
             "type": "string",
-            "description": "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）"
+            "description": "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）"
           },
           "label": {
             "type": "string",
@@ -51068,7 +51052,7 @@
           },
           "category": {
             "type": "string",
-            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部"
+            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）；留空 = 全部"
           },
           "level": {
             "type": "number",

@@ -7448,13 +7448,9 @@ export type CreateGiftPack = {
    */
   randomCount?: number;
   /**
-   * 动态边框 key（形如 border-30123；空串 = 无边框）
+   * 动态边框 key（形如 border-30123；空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置
    */
   borderKey?: string;
-  /**
-   * 边框显示效果（{x,y,scale}；不传 = 默认适配）
-   */
-  borderEffect?: unknown;
   /**
    * 最大叠加数量（缺省 99）
    */
@@ -7463,10 +7459,6 @@ export type CreateGiftPack = {
    * 售卖价（0 = 不可出售；缺省 0）
    */
   sellPrice?: number;
-  /**
-   * 掉落时强制绑定（缺省 false）
-   */
-  bindOnDrop?: boolean;
 };
 
 export type UpdateGiftPack = {
@@ -7495,13 +7487,9 @@ export type UpdateGiftPack = {
    */
   randomCount?: number;
   /**
-   * 动态边框 key（形如 border-30123；空串 = 无边框）
+   * 动态边框 key（形如 border-30123；空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置
    */
   borderKey?: string;
-  /**
-   * 边框显示效果（{x,y,scale}；不传 = 默认适配）
-   */
-  borderEffect?: unknown;
   /**
    * 最大叠加数量（不传则不改）
    */
@@ -7510,10 +7498,6 @@ export type UpdateGiftPack = {
    * 售卖价（不传则不改）
    */
   sellPrice?: number;
-  /**
-   * 掉落时强制绑定（不传则不改）
-   */
-  bindOnDrop?: boolean;
 };
 
 export type RemoveGiftPackResult = {
@@ -9820,11 +9804,11 @@ export type MallGoodPage = {
 
 export type MallCatalogItem = {
   /**
-   * 物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id）
+   * 物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id）
    */
   id: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）
+   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）
    */
   kind: string;
   /**
@@ -16016,7 +16000,7 @@ export type MallCatalogQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部
+   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）；留空 = 全部
    */
   category?: string;
   /**

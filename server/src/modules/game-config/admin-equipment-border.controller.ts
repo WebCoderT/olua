@@ -16,7 +16,7 @@ import { AppearanceResourceScanDto, EquipmentBorderDto, UpdateEquipmentBorderDto
  * 边框页与背景页可以各自独立保存、互不覆盖（#699 拆分的动机）。
  *
  * 每条数据可带 `effect`（#700）：以边框素材第一帧为基准的位置偏移与尺寸倍率，
- * 不传 = 客户端默认适配（contain 缩进 56×56 外框、中心对齐图标）。
+ * 不传 = 客户端默认适配（contain 缩进 48×48 图标槽、中心对齐图标）。
  *
  * ## 改的是什么、不改的是什么
  * - **改**：哪个组合 / 哪件特殊装备用哪个边框 key、显示效果；

@@ -76,6 +76,16 @@ export default class CheckRow extends Component {
     this.paint();
   }
 
+  /**
+   * 只登记勾选回调，不写文案 / 不改勾选态。
+   *
+   * 给把文案烘在 prefab 里的静态开关行用（自动回收弹窗底部两枚开关已从 CheckToggle
+   * 换成 CheckRow 实例）：这类行只需要 setChecked + 回调，不该被 apply 覆盖文字。
+   */
+  public onToggleChange(handler: (checked: boolean) => void, _target?: unknown): void {
+    this.tapHandler = handler;
+  }
+
   /** 两态是 prefab 里的两枚实体节点，运行时只切 active */
   private paint(): void {
     if (!this.uncheckedNode || !this.checkedNode) return;

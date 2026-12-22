@@ -1,6 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
-import CheckToggle from "../common/CheckToggle";
+import CheckRow from "../panel/CheckRow";
 
 import { blockClickThrough } from "../../utils/input/UiHit";
 
@@ -10,7 +10,7 @@ const { ccclass, property } = _decorator;
  * 自动回收弹窗**本体** prefab 的节点契约（#1877 迁自 configs/layout/dialogs/economy.ts）
  *
  * 结构在 `ui/prefabs/dialogs/AutoRecycleDialog.prefab`（本组件承载引用）；
- * 部位的勾选清单是数据驱动的（#2139：勾选部位即回收该部位全部等级），底部两枚开关是 `lib/CheckToggle.prefab` 实例。
+ * 部位的勾选清单是数据驱动的（#2139：勾选部位即回收该部位全部等级），底部两枚开关已改为 `CheckRow.prefab` 实例。
  */
 export const autoRecycleDialogPrefab = {
   name: "AutoRecycleDialog",
@@ -72,17 +72,17 @@ export default class AutoRecycleBody extends Component {
   public get recycleButton(): ToneButton | null {
     return this.recycleButtonNode?.getComponent(ToneButton) ?? null;
   }
-  /** 底部「自动回收」开关（`lib/CheckToggle.prefab` 实例） */
+  /** 底部「自动回收」开关（`CheckRow.prefab` 实例，文案烘在 prefab 里） */
   @property({ type: Node })
   public autoRecycleToggleNode: Node | null = null;
-  public get autoRecycleToggle(): CheckToggle | null {
-    return this.autoRecycleToggleNode?.getComponent(CheckToggle) ?? null;
+  public get autoRecycleToggle(): CheckRow | null {
+    return this.autoRecycleToggleNode?.getComponent(CheckRow) ?? null;
   }
-  /** 底部「自动穿戴」开关（`lib/CheckToggle.prefab` 实例） */
+  /** 底部「自动穿戴」开关（`CheckRow.prefab` 实例，文案烘在 prefab 里） */
   @property({ type: Node })
   public autoWearToggleNode: Node | null = null;
-  public get autoWearToggle(): CheckToggle | null {
-    return this.autoWearToggleNode?.getComponent(CheckToggle) ?? null;
+  public get autoWearToggle(): CheckRow | null {
+    return this.autoWearToggleNode?.getComponent(CheckRow) ?? null;
   }
   /** 部位勾选行 prefab（数据驱动实例化；缺件直接 fail-fast） */
   @property({ type: Prefab })

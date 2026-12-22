@@ -39,13 +39,14 @@ export const MALL_STOCK_MAX = 100_000_000;
 /**
  * 商城可上架的品类（#763 / #2088 / #2164）
  *
- * 商品是**关联数据**，所以「能卖什么」由目录决定而不是运营手输：四类 ——
+ * 商品是**关联数据**，所以「能卖什么」由目录决定而不是运营手输：五类 ——
  * 装备变体（`equipment_variants`，每件基础件 15 行）、药品（`drugs`，11 行）、技能书
- * （`skill_books`，买进背包、用书学会对应技能；职业限制由书自己配）与时装
- * （`fashions`，外观-only，买进 `fashionsOwned` 而非背包；#2088）。
+ * （`skill_books`，买进背包、用书学会对应技能；职业限制由书自己配）、时装
+ * （`fashions`，外观-only，买进 `fashionsOwned` 而非背包；#2088）与礼包
+ * （`gift_packs`，买进背包，使用后按服务端礼包表展开发奖；#2170）。
  * 材料（`items`）暂不上架：它们没有可用的图标/等级口径，卖了玩家也不知道是干什么的。
  */
-export const MALL_GOOD_KINDS = ["equipment", "drug", "skill_book", "fashion"] as const;
+export const MALL_GOOD_KINDS = ["equipment", "drug", "skill_book", "fashion", "gift"] as const;
 
 /** 上架弹窗「分类」下拉里表示药品的那一项（其余取值 = 装备部位 key） */
 export const MALL_CATEGORY_DRUG = "drug";
@@ -53,6 +54,8 @@ export const MALL_CATEGORY_DRUG = "drug";
 export const MALL_CATEGORY_SKILL_BOOK = "skill_book";
 /** 上架弹窗「分类」下拉里表示时装的那一项（时装不是装备部位，单列一档；#2088） */
 export const MALL_CATEGORY_FASHION = "fashion";
+/** 上架弹窗「分类」下拉里表示礼包的那一项（与 GOOD_TYPE.GIFT 同名；#2170） */
+export const MALL_CATEGORY_GIFT = "gift";
 
 /** 商城分类（运营自建的陈列分组） */
 export class MallCategoryDto {
@@ -214,17 +217,17 @@ export class MallGoodQueryDto extends PageQueryDto {
  * 上架弹窗的「可上架目录」查询（#763）
  *
  * `category` 是**物品自己的分类**，不是商城的陈列分类：装备填部位 key（weapon / cloth …），
- * 药品填 `drug`，技能书填 `skill_book`，时装填 `fashion`，留空 = 全部。`level` 是精确等级
- * （装备等级需求 / 药品等级 / 技能书取教会技能的等级需求），时装恒 0，留空 = 全部。
+ * 药品填 `drug`，技能书填 `skill_book`，时装填 `fashion`，礼包填 `gift`，留空 = 全部。`level` 是精确等级
+ * （装备等级需求 / 药品等级 / 技能书取教会技能的等级需求），时装与礼包恒 0，留空 = 全部。
  */
 export class MallCatalogQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     description:
-      "物品分类：部位 key（" + EQUIPMENT_SLOT_KEYS.join(" / ") + "）或 drug（药品）/ skill_book（技能书）/ fashion（时装）；留空 = 全部",
+      "物品分类：部位 key（" + EQUIPMENT_SLOT_KEYS.join(" / ") + "）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）；留空 = 全部",
   })
   @IsOptional()
   @IsString({ message: "分类必须是字符串" })
-  @IsIn([...EQUIPMENT_SLOT_KEYS, MALL_CATEGORY_DRUG, MALL_CATEGORY_SKILL_BOOK, MALL_CATEGORY_FASHION], {
+  @IsIn([...EQUIPMENT_SLOT_KEYS, MALL_CATEGORY_DRUG, MALL_CATEGORY_SKILL_BOOK, MALL_CATEGORY_FASHION, MALL_CATEGORY_GIFT], {
     message: "分类取值不合法",
   })
   category?: string;
@@ -244,10 +247,10 @@ export class MallCatalogQueryDto extends PageQueryDto {
 
 /** 上架弹窗里的一条候选物品（`listed` 已在商城上架的行也照实列出，好让运营知道别再点） */
 export class MallCatalogItemDto {
-  @ApiProperty({ description: "物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id）" })
+  @ApiProperty({ description: "物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id）" })
   id: string;
 
-  @ApiProperty({ description: "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）" })
+  @ApiProperty({ description: "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）" })
   kind: string;
 
   @ApiProperty({ description: "显示名" })

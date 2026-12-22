@@ -9,7 +9,8 @@ import { Button, Field, Input } from "./ui";
  * 显示效果工作台（#700）：以素材**第一帧**为基准，拖拽调位置、输入 / 滑杆调尺寸
  *
  * 与「装备对齐」工作台同一套交互取向（画布 + 拖拽 + 数值联动），两种适配口径（fit）：
- * - `contain`（边框）：第一帧 contain 缩进基准框居中，scale 乘在缩进结果上，x/y 相对基准框中心；
+ * - `contain`（边框）：第一帧 contain 缩进基准框（= 客户端 48×48 图标槽）居中，
+ *   scale 乘在缩进结果上，x/y 相对基准框中心；
  * - `width-top`（详情背景）：**宽度 = 基准框宽 × scale、高度按帧原始比例自适应、顶边贴基准框顶**，
  *   x/y 相对「顶边中点」偏移（y 向上，与引擎同口径；画布 y 向下，画和拖的时候翻转）。
  *
@@ -44,11 +45,11 @@ export function describeEffect(effect: AppearanceEffectValue | undefined | null)
 export function AppearanceEffectWorkbench(props: {
   /** 图集路径（GameFrame 同口径：effect/border/border-x 或 effect/background/bg-x，两级尝试自动命中） */
   atlas: string;
-  /** 基准外框（游戏像素）：边框 = 56×56 外框 / 背景 = 详情弹窗面板 */
+  /** 基准外框（游戏像素）：边框 = 48×48 图标槽 / 背景 = 详情弹窗面板 */
   box: { width: number; height: number };
   /** 适配口径：contain（边框，默认）= 缩进基准框居中；width-top（背景）= 宽度贴框、顶边对齐 */
   fit?: "contain" | "width-top";
-  /** 参考内框（只画虚线给眼晴对位置用，不参与计算），如边框场景的 40×40 图标 */
+  /** 参考内框（只画虚线给眼睛对位置用，不参与计算）；边框基准框已是图标槽，传 null 不画第二条 */
   innerBox?: { width: number; height: number } | null;
   value: AppearanceEffectValue;
   onChange: (next: AppearanceEffectValue) => void;
@@ -178,6 +179,10 @@ export function AppearanceEffectWorkbench(props: {
   return (
     <div className="flex flex-col gap-3">
       {props.hint ? <p className="text-xs text-ink-5">{props.hint}</p> : null}
+      <p className="text-xs text-ink-5">
+        预览 ×{props.zoom}：虚线基准框 {props.box.width}×{props.box.height} 游戏像素 ={" "}
+        {Math.round(props.box.width * props.zoom)}×{Math.round(props.box.height * props.zoom)} 页面像素
+      </p>
       <div className="flex justify-center rounded border border-line-strong/60 bg-surface-2/40 p-2">
         {failed ? (
           <p className="py-16 text-sm text-ink-5">首帧加载失败（key 指向的图集不存在？先确认 key 再调效果）。</p>

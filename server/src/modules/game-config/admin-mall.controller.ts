@@ -105,7 +105,7 @@ export class AdminMallController {
     operationId: "adminMall.listGoods",
     summary: "上架商品列表（商品 × 分类 × 售价合并视图）",
     description:
-      "商品 = 运营手动上架的装备变体 / 药品 / 时装（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自" +
+      "商品 = 运营手动上架的装备变体 / 药品 / 技能书 / 时装 / 礼包（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自" +
       "各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。\n\n" +
       "- 检索：`categoryId`（**商城分类**）+ `keyword`（id 与名称）+ `level`（物品等级）+ `kind` / `slot`；\n" +
       "- 回包带 `levels`（当前分类范围内出现过的物品等级，给等级下拉用）；\n" +

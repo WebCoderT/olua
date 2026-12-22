@@ -36,8 +36,8 @@ import { toastSuccess } from "../store/toast";
  * 存图；循环播放、点击放大播大图 —— 首帧看不出来动效，边框光效 / 背景动画要动起来才能挑）；
  * 「调效果」按钮打开显示效果工作台（AppearanceEffectWorkbench）：以素材第一帧为基准，
  * 拖拽调偏移、滑杆调缩放 —— 与「装备对齐」工作台同一套交互取向。
- * effect 缺省 = 客户端默认适配（边框 contain 缩进 56×56 外框；背景宽度贴面板、
- * 高度按帧原始比例自适应、顶边贴面板顶）。
+ * effect 缺省 = 客户端默认适配（边框 contain 缩进 48×48 图标槽，与 GoodSlot 的图标同尺寸；
+ * 背景宽度贴面板、高度按帧原始比例自适应、顶边贴面板顶）。
  *
  * ## 卡片格 / 过滤 / 分页（#718 / #1619）
  * 边框 / 背景是**动画素材**，40px 的表格行判断不了光效 —— 每条改成一张卡片：大预览 + key +
@@ -71,15 +71,15 @@ interface KindConfig {
   keyPattern: RegExp;
   /** 首帧预览路径 */
   atlasOf: (key: string) => string;
-  /** 效果基准框（游戏像素）：边框 = 56×56 外框；背景 = 详情弹窗面板 240×200 */
+  /** 效果基准框（游戏像素）：边框 = 48×48 图标槽（客户端 good_icon 尺寸）；背景 = 详情弹窗面板 240×200 */
   effectBox: { width: number; height: number };
   /** 工作台适配口径：contain（边框）/ width-top（背景，宽度贴框、顶边对齐） */
   effectFit: "contain" | "width-top";
-  /** 参考内框（只画不做基准）：边框场景的 40×40 物品图标 */
+  /** 参考内框（只画不做基准）：边框的基准框已是图标槽，不需要第二条内框 */
   effectInnerBox: { width: number; height: number } | null;
   /** 工作台画布放大倍数 */
   effectZoom: number;
-  /** 卡片格里的帧动画预览边长（边框 56×56 的小图集、背景 240×200，给到能看清光效的尺寸） */
+  /** 卡片格里的帧动画预览边长（边框按 48×48 图标槽放大、背景 240×200，给到能看清光效的尺寸） */
   cardPreview: number;
   /** 效果工作台顶部的一句话说明 */
   effectHint: string;
@@ -103,13 +103,13 @@ const BORDER_CONFIG: KindConfig = {
   keyHint: "resources/effect/border 下的图集名，如 border-30135（border-<编号>.plist + 同名 png；长什么样见客户端 tools/border-preview.png 编号索引图）",
   keyPattern: /^border-\d+$/,
   atlasOf: (key) => `effect/border/${key}`,
-  effectBox: { width: 56, height: 56 },
+  effectBox: { width: 48, height: 48 },
   effectFit: "contain",
-  effectInnerBox: { width: 40, height: 40 },
+  effectInnerBox: null,
   effectZoom: 3,
   cardPreview: 96,
   effectHint:
-    "虚线外框 = 客户端 56×56 适配外框（游戏像素 ×3 画），内框 = 物品图标 40×40。第一帧按 contain 缩进外框后居中 —— 拖动改偏移、滑杆改倍率，客户端按同样的口径渲染（y 向上）。",
+    "虚线框 = 客户端 48×48 物品图标槽；画布按 ×3 放大画（页面 144px），拖动 1 游戏像素 = 页面 3px。第一帧按 contain 缩进这个框后居中 —— 拖动改偏移、滑杆改倍率（y 向上）。",
   savedToast: "装备边框已保存（玩家退回选角再进图即生效）",
 };
 

@@ -64,7 +64,7 @@ export function appearanceKeyProblem(rawKey: string, kind: "border" | "backgroun
 /**
  * 单条数据显示效果（#700）：以素材**第一帧**为基准的微调
  *
- * - 边框基准 = contain 缩进 56×56 外框、中心对齐物品图标中心；`x` / `y` 是相对图标中心的
+ * - 边框基准 = contain 缩进 48×48 图标槽（与客户端 good_icon 同尺寸）、中心对齐物品图标中心；`x` / `y` 是相对图标中心的
  *   偏移（y 向上，与引擎同口径）、`scale` 乘在适配后的尺寸上；
  * - 背景基准 = 详情弹窗面板（铺满面板）；`x` / `y` 相对面板中心、`scale` 乘面板尺寸。
  *
