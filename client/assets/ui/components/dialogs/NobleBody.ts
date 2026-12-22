@@ -17,7 +17,7 @@ const { ccclass, property } = _decorator;
  * 左列档位卡由 NobleDialog 用 Card.prefab 实例化进 `noble_list_content`；
  * 右栏三项特权槽由 prefab 烘 Slot，NobleDialog 在 Slot 下挂 GoodSlot 只填图标，
  * 没数据整行（槽 + 左侧标签）隐藏。状态 / 称号 / 特效数据仍来自快照。
- * 进度条是 `NobleProgressView`（矢量条载体）。
+ * 进度条是 `NobleProgressView` 薄壳，实际由引擎 `cc.ProgressBar` + 单张填充 Sprite 驱动。
  *
  * 节点契约（单测按它解析 prefab，不手抄节点名；prefab 改层级/改名要同步这里）
  */
@@ -34,7 +34,7 @@ export const nobleDialogPrefab = {
     nameNode: "noble_name",
     descNode: "noble_desc",
     progressNode: "noble_progress",
-    /** 中栏进度条（NobleProgressView） */
+    /** 中栏进度条（NobleProgressView 薄壳 → 引擎 cc.ProgressBar） */
     progressBar: "noble_progress_bar",
     /** 右栏内容容器（5 行 row：折扣 / 状态 / 称号 / 特效 / 门槛 / 累计） */
     rightContent: "noble_content",

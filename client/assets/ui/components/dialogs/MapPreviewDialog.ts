@@ -10,7 +10,6 @@ import { getText } from "../../../configs/texts";
 import { T } from "../../../configs/tokens";
 import AutoBattle from "../../core/AutoBattle";
 import LayerManager from "../../core/LayerManager";
-import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
 import MapPreviewBody from "./MapPreviewBody";
@@ -86,7 +85,8 @@ const MARKER_STYLE = {
  * 点击按「预览区 ↔ 地图像素范围」的等比映射换算成世界坐标：
  * - 左键：委托 AutoBattle.requestMoveTo 自动寻路走过去（玩家手动移动即打断，到达/放弃有提示）
  * - 右键：落点吸附到最近可站立位置后直接传送（setWorldPositionByTransfer，与复活传送同一套入口）
- * 预览图上实时绘制角色黑点与全图怪物红点（颜色/半径口径沿用 configs/smallMap，刷新频率同 refreshInterval）；
+ * 预览图上只画角色点（颜色/半径口径沿用 configs/smallMap，刷新频率同 refreshInterval）；
+ * 怪物红点只在常驻小地图 HUD（SmallMap）里显示，弹窗不画（用户口径）。
  * 自动寻路期间还会画出路线指示线（角色 → A* 剩余路点 → 目标，与大地图、常驻小地图同一处路线，样式见 layout.route）
  * 另有**静态文字标记层**（开窗时按地图对象组一次性生成，几何见 layout.marker）：
  * - 每个 NPC 一个白点，白点**正上方**显示该 NPC 的真名（`npcs` 表 `label`，与世界场景头顶同一来源；
@@ -97,7 +97,7 @@ const MARKER_STYLE = {
  * - 每个刷怪区中心显示该区怪物名称
  *
  * **缩放与拖拽（#1506）**：滚轮以指针为锚缩放（1~4 倍）、按住拖动平移，视口由 Mask 裁剪；
- * 白点 / 红点 / 黑点 / 名字在屏幕上**尺寸恒定**（随 zoom 逆缩放），只有底图放大 ——
+ * 白点 / 角色点 / 名字在屏幕上**尺寸恒定**（随 zoom 逆缩放），只有底图放大 ——
  * 点距因此拉开，这就是「不用再为名字太密做排版」的根据。手势与点击判定的分工见 bindViewportInteraction。
  *
  * 弹窗由 SmallMap 持有并驱动 update（内部按刷新间隔节流）；关闭按钮销毁节点，引用失效自动清理，可反复打开
@@ -269,7 +269,7 @@ export default class MapPreviewDialog {
     };
   }
 
-  /** 每帧驱动（由 SmallMap.update 带动，内部按刷新间隔节流）：重绘预览图上的角色黑点与全图怪物红点 */
+  /** 每帧驱动（由 SmallMap.update 带动，内部按刷新间隔节流）：只重绘预览图上的角色点 */
   update() {
     const dialog = this.dialog;
     // 只读预览别的图：人不在那张图，实时点位与路线一律不画
@@ -284,14 +284,10 @@ export default class MapPreviewDialog {
     // 世界坐标 -> 预览图本地坐标：地图像素范围等比映射到预览区，范围外夹到边缘
     const toPreview = this.createPreviewMapper(this.dotsGraphics.node);
     if (!toPreview) return;
-    // 点位半径按缩放逆缩放（#1506）：预览图被放大 zoom 倍，半径除以 zoom 后屏幕上仍是配置值
+    // 点位半径按缩放逆缩放（#1506）：预览图被放大 zoom 倍，半径除以 zoom 后屏幕上仍是配置值。
+    // 弹窗只画角色点；怪物红点只在常驻小地图 HUD（SmallMap）里显示，这里不再遍历 MonsterManager。
     const zoom = this.currentZoom();
     const dots: SmallMapDot[] = [{ ...toPreview(rolePosition.x, rolePosition.y), color: smallMapConfig.roleDotColor, radius: smallMapConfig.roleDotRadius / zoom }];
-    MonsterManager.getMonsterMap().forEach((monster, node) => {
-      if (!isValid(node) || monster.hp <= 0) return;
-      const position = node.getWorldPosition();
-      dots.push({ ...toPreview(position.x, position.y), color: smallMapConfig.monsterDotColor, radius: smallMapConfig.monsterDotRadius / zoom });
-    });
     GameUiHelper.drawSmallMapDots(this.dotsGraphics, dots);
     this.updateRoute(toPreview, rolePosition);
   }

@@ -58,7 +58,7 @@ export default class MapPreviewBody extends Component {
   /** 路线指示线层（自动寻路期间画「角色 → 目标」） */
   @property({ type: Graphics })
   public routeLayer: Graphics | null = null;
-  /** 动态点位层（角色黑点 + 怪物红点，按刷新间隔整体重绘） */
+  /** 动态点位层（只画角色点；怪物红点只在常驻小地图 HUD 显示，弹窗不画） */
   @property({ type: Graphics })
   public dotsLayer: Graphics | null = null;
   /** 静态标记层（NPC 白点 + 名称、刷怪区怪物名称；尺寸或缩放变化后由弹窗重建） */

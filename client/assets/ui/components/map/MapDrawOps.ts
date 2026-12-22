@@ -6,12 +6,13 @@
  * 由 GameUiHelper.ts 按域拆出（epic #1115 批次 1，机械搬移零行为变化）：
  * 原类 static 方法改为模块函数；调用方仍经 GameUiHelper 默认导出使用，本文件不直接消费。
  *
- * 静态层（视口 / 点位层 / 路线层 / 标记层）已烘进 prefab（#2264 / #2270），底图 / 网格两层
- * 已由用户从 prefab 删除，本文件只保留 draw* 纯绘制与类型，不再提供创建静态节点的工厂。
+ * 静态层（视口 / 点位层 / 路线层 / 标记层）已烘进 prefab（#2264 / #2270）；底图层也烘在
+ * SmallMap.prefab，本文件只给底图做尺寸 / 摆位 / 贴图装载（applyMapBase），不创建静态节点。
  */
 
-import { Color, Graphics, Vec2 } from "cc";
-import { paintMapDots, paintRouteDots, paintSpawnCorners } from "../../helpers/parts/view-bindings";
+import { Color, Graphics, Node, Sprite, UITransform, Vec2 } from "cc";
+import { fitSlot, paintMapDots, paintRouteDots, paintSpawnCorners, placeAt, setImage } from "../../helpers/parts/view-bindings";
+import { loadSpriteFrame } from "../common/SpriteResourceOps";
 import type { SpawnAreaSegment } from "../../utils/layout/spawnAreaMarks";
 
 /**
@@ -74,6 +75,34 @@ export function drawSpawnAreaCorners(graphics: Graphics, segments: SpawnAreaSegm
 export function drawRouteLine(graphics: Graphics, points: Vec2[], style: RouteLineStyle) {
     paintRouteDots(graphics, points, style.color, style.dotRadius, style.dotGap, style.endDotRadius);
   }
+
+/**
+ * 把小地图底图槽按当前地图装好：尺寸 / 摆位是运行时数据（随角色移动），贴图异步装载。
+ *
+ * 底图节点本身烘在 SmallMap.prefab（Sprite + UIOpacity），这里只写动态状态：
+ * 按地图世界矩形 × 缩放设 contentSize、按角色偏移摆位、按资源 key 换帧。
+ * `stillCurrent` 让异步回调在换图 / 关闭后失效时不落到旧节点上。
+ */
+export function applyMapBase(
+  node: Node,
+  src: string,
+  width: number,
+  height: number,
+  scale: number,
+  x: number,
+  y: number,
+  stillCurrent: () => boolean,
+): void {
+  const transform = node.getComponent(UITransform);
+  if (!transform) return;
+  fitSlot(transform, width * scale, height * scale);
+  placeAt(node, x, y, 0);
+  loadSpriteFrame(src, (frame) => {
+    if (!stillCurrent()) return;
+    const sprite = node.getComponent(Sprite);
+    if (sprite) setImage(sprite, frame);
+  });
+}
 
 /** 清空路线层（数据驱动绘制，静态 Graphics 槽位来自 prefab） */
 export function clearRouteLayer(graphics: Graphics): void {

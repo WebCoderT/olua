@@ -3,10 +3,10 @@
  * 小地图静态件只读 prefab 的逻辑守点（#2264）
  *
  * 只校验源码行为与 prefab 结构接线，不读素材 / 外观资源：
- * 根 UITransform / 视口 Mask / 路线层 / 点位层 Graphics 全烘进 SmallMap.prefab
- * （Game.scene 的实例），SmallMap 组件只读引用、缺件 fail-fast，不再 addComponent 补静态件、
- * 不再从 mapNode 复制根尺寸/位置、不再走旧工厂降级。底图 / 网格两层已由用户从 prefab 删除，
- * 对应路径表项、渲染逻辑与本守点断言一并移除（删掉即不要，不加回）。
+ * 根 UITransform / 视口 Mask / 底图(UIOpacity) / 网格 / 路线层 / 点位层 Graphics 全烘进
+ * SmallMap.prefab（Game.scene 的实例），SmallMap 组件只读引用、缺件 fail-fast，不再
+ * addComponent 补静态件、不再从 mapNode 复制根尺寸/位置、不再走旧工厂降级。
+ * 底图 / 网格两层保留在 prefab（底图按当前地图换帧、随角色平移是动态数据，由代码逐帧写入）。
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -45,7 +45,9 @@ try {
   check(/throw new Error\(`\[small-map\] 节点缺 \$\{name\} 组件/.test(hud), "节点缺静态组件直接抛错");
   check(/requireComponent\(paths\.view, Mask, "Mask"\)/.test(hud), "视口 Mask 只读引用");
   check(/requireComponent\(paths\.route, Graphics, "Graphics"\)/.test(hud) && /requireComponent\(paths\.dots, Graphics, "Graphics"\)/.test(hud), "路线 / 点位 Graphics 只读引用");
-  check(!/paths\.image|paths\.grid|mapImage|updateMapImage|applyMapBase/.test(hud), "底图 / 网格层代码已随 prefab 删除一并移除");
+  check(/requireComponent\(paths\.image, Sprite, "Sprite"\)/.test(hud) && /requireComponent\(paths\.image, UIOpacity, "UIOpacity"\)/.test(hud), "底图 Sprite / UIOpacity 只读引用");
+  check(/of\(paths\.grid\)/.test(hud), "网格层静态件只读引用");
+  check(/updateMapImage\(/.test(hud) && /applyMapBase\(/.test(hud), "底图换帧 / 尺寸 / 平移走动态装载");
 
   // 3. 保留的动态逻辑（数据驱动，不是静态外观）
   check(/(?:GameUiHelper\.)?drawRouteLine\(/.test(hud) && /(?:GameUiHelper\.)?drawSmallMapDots\(/.test(hud) && /(?:GameUiHelper\.)?clearRouteLayer\(/.test(hud), "路线 / 点位走数据绘制接口");
@@ -56,7 +58,7 @@ try {
   check(/export const smallMapPrefab = \{/.test(hudCfg) && /export \* from "\.\/hud"/.test(hudBarrel), "smallMapPrefab 契约存在（hud barrel 转出）");
   check(/mapView: "MapViewAnchor"/.test(hudCfg) && /view: "MapViewAnchor\/small_map_view"/.test(hudCfg), "节点路径表登记视口/锚点");
   check(/route: "MapViewAnchor\/small_map_view\/small_map_route"/.test(hudCfg) && /dots: "MapViewAnchor\/small_map_dots"/.test(hudCfg), "节点路径表登记路线/点位层");
-  check(!/small_map_image|small_map_grid/.test(hudCfg), "路径表不含已删的底图/网格层");
+  check(/image: "MapViewAnchor\/small_map_view\/small_map_image"/.test(hudCfg) && /grid: "MapViewAnchor\/small_map_view\/small_map_grid"/.test(hudCfg), "路径表登记底图 / 网格层");
 
   // 5. prefab 结构：静态件全烘 + 0 dangling
   const valid = (r) => r && Number.isInteger(r.__id__) && r.__id__ >= 0 && r.__id__ < prefab.length;
@@ -80,12 +82,11 @@ try {
   check(!!nodeAt("small_map_route") && compsOf(nodeAt("small_map_route")).some((c) => c && c.__type__ === "cc.Graphics"), "small_map_route 烘 cc.Graphics");
   check(!!nodeAt("small_map_dots") && compsOf(nodeAt("small_map_dots")).some((c) => c && c.__type__ === "cc.Graphics"), "small_map_dots 烘 cc.Graphics");
 
-  check(!prefab.some((o) => o && o.__type__ === "cc.Node" && o._name === "small_map_image") &&
-    !prefab.some((o) => o && o.__type__ === "cc.PrefabInstance" &&
-      (o.propertyOverrides ?? []).some((r) => {
-        const ov = prefab[r.__id__];
-        return ov && ov.propertyPath?.[0] === "_name" && (ov.value === "small_map_image" || ov.value === "small_map_grid");
-      })), "prefab 不含已删的底图 / 网格层");
+  const image = nodeAt("small_map_image");
+  const grid = nodeAt("small_map_grid");
+  check(!!image && compsOf(image).some((c) => c && c.__type__ === "cc.Sprite") && compsOf(image).some((c) => c && c.__type__ === "cc.UIOpacity"),
+    "small_map_image 烘 Sprite + UIOpacity");
+  check(!!grid && compsOf(grid).some((c) => c && c.__type__ === "cc.Sprite"), "small_map_grid 烘 Sprite");
 
   if (failures === 0) {
     console.log("PASS：小地图静态件只读 prefab 逻辑守点（零补件 / fail-fast / 静态件烘焙 / 动态逻辑保留 / 0 dangling）全部通过。");

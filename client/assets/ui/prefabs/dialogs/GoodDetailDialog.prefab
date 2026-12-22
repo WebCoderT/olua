@@ -160,7 +160,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 14.060000000000002,
+      "y": 11.560000000000002,
       "z": 0
     },
     "_lrot": {
@@ -455,7 +455,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": -66.10460661662601,
+      "x": -66.10810343916143,
       "y": 0,
       "z": 0
     }
@@ -476,7 +476,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 37.79078676674797,
+      "width": 37.783793121677135,
       "height": 17.64
     }
   },
@@ -717,7 +717,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": -7.418426466504059,
+      "x": -7.4324137566457225,
       "y": 0,
       "z": 0
     }
@@ -738,7 +738,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 75.58157353349594,
+      "width": 75.56758624335427,
       "height": 17.64
     }
   },
@@ -979,7 +979,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": 59.35777709583594,
+      "x": 59.33180469127598,
       "y": 0,
       "z": 0
     }
@@ -1000,7 +1000,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 53.97083359118407,
+      "width": 53.96085065248912,
       "height": 17.64
     }
   },
@@ -1697,7 +1697,7 @@
     "value": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -21.5,
+      "y": -24,
       "z": 0
     }
   },
@@ -1832,7 +1832,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -35.56,
+      "y": -38.06,
       "z": 0
     },
     "_lrot": {
@@ -1952,7 +1952,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 240,
-      "height": 88.12
+      "height": 113.12
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1987,8 +1987,8 @@
     "_startAxis": 0,
     "_paddingLeft": 10,
     "_paddingRight": 10,
-    "_paddingTop": 10,
-    "_paddingBottom": 10,
+    "_paddingTop": 25,
+    "_paddingBottom": 20,
     "_spacingX": 0,
     "_spacingY": 8,
     "_verticalDirection": 1,
@@ -2031,7 +2031,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 240,
-      "height": 200
+      "height": 115
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
