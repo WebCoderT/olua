@@ -800,7 +800,8 @@ export interface RoleAuthorityUpdate {
    */
   /**
    * 角色基础暴击率（0~1，#1851）与暴击倍率（>1，2026-12-15）：本地算战力的输入。
-   * 可选（老服务端不带）：缺键时保持本地值 —— Role 出厂 critRate=0 / critDamage=1.5。
+   * 可选（老服务端不带）：缺键时保持本地值 —— Role 出厂 critRate=0 / critDamage=1
+   * （基础暴击倍率已删，1 = 暴击不额外增伤；卡片/技能/状态/轮回才提供暴伤）。
    */
   critRate?: number;
   critDamage?: number;

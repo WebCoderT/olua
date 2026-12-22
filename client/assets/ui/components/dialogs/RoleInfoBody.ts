@@ -72,13 +72,14 @@ function attributeLabelOf(key: keyof Role): string {
 
 /** 行数值：区间 / 单值走 formatAttributeValue（与背包详情同一口径），暴击率按百分比 */
 function attributeValueOf(role: Role, key: keyof Role): string {
-  // 暴击率 / 破甲是 0~1 比例，暴伤是倍率（1.5 = 150%）—— 三者都 ×100 按百分比显示（#2202）
+  // 暴击率 / 破甲是 0~1 比例，暴伤是倍率（1 = 暴击不额外增伤，1.13 = 卡片加了 13 个百分点）——
+  // 三者都 ×100 按百分比显示（#2202）；基础暴击倍率已删，兜底必须是 1 而不是旧出厂值 1.5
   if (key === "critRate" || key === "defIgnore") {
     const value = key === "critRate" ? (role.critRate ?? 0) : (role.defIgnore ?? 0);
     return getText("skill_detail_value_percent", { value: +(value * 100).toFixed(2) });
   }
   if (key === "critDamage") {
-    return getText("skill_detail_value_percent", { value: +((role.critDamage ?? 1.5) * 100).toFixed(2) });
+    return getText("skill_detail_value_percent", { value: +((role.critDamage ?? 1) * 100).toFixed(2) });
   }
   // 战斗力本地现算（2026-12-15）：服务端不再推 combat，按 11 项属性 + 快照权重表算
   if (key === "combat") return String(computeLocalCombat(role));

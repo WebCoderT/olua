@@ -124,7 +124,11 @@ export default class BattleApplier {
     if (typeof update.critRate === "number") role.critRate = update.critRate;
     // 破甲率（#2202）：角色破甲随帧下发，老服务端不带时保持本地默认 0
     if (typeof update.defIgnore === "number" && Number.isFinite(update.defIgnore)) role.defIgnore = update.defIgnore;
-    if (typeof update.critDamage === "number" && Number.isFinite(update.critDamage) && update.critDamage > 1) role.critDamage = update.critDamage;
+    // 基础暴击倍率已删（服务端只按卡片/技能/状态/轮回算）：合法值下限就是 1，
+    // 不能再拿 `> 1` 当守门 —— 服务端下发 1（无额外暴伤）会被丢掉，旧帧留下的 1.5/1.63 永远洗不掉。
+    if (typeof update.critDamage === "number" && Number.isFinite(update.critDamage) && update.critDamage >= 1) {
+      role.critDamage = update.critDamage;
+    }
     role.bindGold = update.bindGold;
     // 累计充值额度（#1798）：与绑定元宝同一帧汇合（红包使用在存档进程结算，
     // 实时进程的贵族进度靠这一帧刷）；老服务端不带时保持本地值
