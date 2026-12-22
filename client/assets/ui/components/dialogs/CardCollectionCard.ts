@@ -1,14 +1,15 @@
 import { bindIcon } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Component, Label, Node, Sprite } from "cc";
 import type { CardCollectionEntry } from "../../../configs/cardCollection";
+import { cardBonusText } from "../../../configs/cardCollection";
 
 const { ccclass, property } = _decorator;
 
 /**
  * 卡片收集弹窗里的**单张卡片**视图契约
  *
- * 卡面作为整张卡的底图铺满区域，底部三行文字（名称 / 等级 / 升级进度）全烘在
- * `CardCollectionCard.prefab`。本组件只写动态数据，不建 UI、不写样式。
+ * 卡面作为整张卡的底图铺满区域，底部文字（名称 / 等级 / 升级进度 / 当前属性加成）
+ * 全烘在 `CardCollectionCard.prefab`。本组件只写动态数据，不建 UI、不写样式。
  */
 @ccclass("CardCollectionCard")
 export default class CardCollectionCard extends Component {
@@ -32,6 +33,15 @@ export default class CardCollectionCard extends Component {
   public get upgradeCurrentLabel(): Label | null {
     return this.upgradeCurrentNode?.getComponent(Label) ?? null;
   }
+  /**
+   * 当前星级的累计属性加成（如「最大血量 +300」），文案节点由 prefab 挂入。
+   * 未挂时只跳过这一行，不影响原有四件引用与弹窗打开；挂上后自动生效。
+   */
+  @property({ type: Node })
+  public bonusNode: Node | null = null;
+  public get bonusLabel(): Label | null {
+    return this.bonusNode?.getComponent(Label) ?? null;
+  }
 
   public isComplete(): boolean {
     return !!(this.image && this.nameLabel && this.levelLabel && this.upgradeCurrentLabel);
@@ -46,6 +56,9 @@ export default class CardCollectionCard extends Component {
       const current = data.upgradeCurrent ?? 0;
       const need = data.upgradeNeed && data.upgradeNeed > 0 ? data.upgradeNeed : Math.max(1, current);
       this.upgradeCurrentLabel.string = `${current}/${need}`;
+    }
+    if (this.bonusLabel) {
+      this.bonusLabel.string = cardBonusText(`card_${data.id}`, data.attrKey, data.level ?? 0);
     }
     bindIcon(this.imageNode, data.icon || `card/${data.id}`);
   }

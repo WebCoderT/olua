@@ -46,10 +46,14 @@ export const GOOD_DETAIL_ROW_LABELS: GoodDetailRowLabel[] = [
   { key: "magicAttack", label: "魔法攻击" },
   { key: "taoistAttack", label: "道术攻击" },
   { key: "maxHp", label: "最大血量" },
+  { key: "maxMp", label: "最大魔法" },
   { key: "physicalDefense", label: "物理防御" },
   { key: "magicDefense", label: "魔法防御" },
   { key: "taoistDefense", label: "道术防御" },
   { key: "hpRecover", label: "每秒回血" },
+  { key: "critRate", label: "暴击几率" },
+  { key: "critDamage", label: "暴击伤害" },
+  { key: "defIgnore", label: "无视防御" },
   { key: "combat", label: "战斗力" },
 
   // —— 技能专用 ——

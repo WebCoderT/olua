@@ -8,6 +8,7 @@ import type {
   GrowthScalar,
   MallCategory,
   MonsterCard,
+  MonsterCardStar,
   CardLevelThreshold,
 } from "../ui/utils/net/ApiModels";
 import type { BattleAttributes } from "../types/common";
@@ -50,7 +51,7 @@ import {
   snapshotContractMessage,
 } from "./game-config";
 import { items, rebuildItemIndex } from "./items";
-import { cardCollectionEntries, cardCollectionLevels } from "./cardCollection";
+import { cardCollectionEntries, cardCollectionLevels, cardStarRules } from "./cardCollection";
 import type { CardCollectionEntry } from "./cardCollection";
 import { applyEquipmentData, applyEquipmentQualityLabels, applyEquipmentSlots, getEquipmentBaseKey } from "./equipments";
 import { roleDefaultCloths, setMpRecoverPerSecond } from "./role";
@@ -254,10 +255,19 @@ function applyCardCollection(rows: readonly MonsterCard[]): void {
         name: row.label,
         category,
         icon: row.icon,
+        attrKey: row.attrKey,
       };
     })
     .filter((entry): entry is CardCollectionEntry => !!entry);
   cardCollectionEntries.splice(0, cardCollectionEntries.length, ...next);
+}
+
+/** 逐卡逐星的加成规则从快照落库，卡片收集面板据此显示「当前属性加成」 */
+function applyCardStarRules(rows: readonly MonsterCardStar[]): void {
+  const next = rows
+    .filter((row) => !!row.cardId && Number.isFinite(row.targetStar) && Number.isFinite(row.attrValue))
+    .map((row) => ({ cardId: row.cardId, targetStar: row.targetStar, attrValue: row.attrValue }));
+  cardStarRules.splice(0, cardStarRules.length, ...next);
 }
 
 /** 卡片数量升级门槛从快照落库，运营改门槛不用重打客户端包 */
@@ -293,6 +303,7 @@ export function applyContentSnapshot(snapshot: GameConfigSnapshot): void {
   // #588：怪物资源与表现（icon / out / 几何 / 移动 / AI 参数）—— 客户端没有本地怪物数据文件
   applyMonsterPresentations(snapshot.monsterPresentations);
   applyCardCollection(snapshot.monsterCards);
+  applyCardStarRules(snapshot.monsterCardStars);
   applyCardLevels(snapshot.cardLevels);
   applyNpcRows(snapshot.npcs);
   applyQuestRows(snapshot.quests);
