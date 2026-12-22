@@ -83,6 +83,8 @@ export class ClientConfigService {
   private build(): GameConfigSnapshotDto {
     return {
       titles: this.gameConfig.listTitles({ ...ALL }).list,
+      // 通用图标展示配置：GoodSlot 按 kind + refId 查这一段，决定静态单图 / 帧动画与 48×48 对齐
+      iconDisplay: this.gameConfig.iconDisplayEntries(),
       souls: this.gameConfig.listSouls({ ...ALL }).list,
       ranks: this.gameConfig.listRanks({ ...ALL }).list,
       // #1781 / #1787：转生（一行 = 一转，按 times 升序）。客户端只用它画转生弹窗的

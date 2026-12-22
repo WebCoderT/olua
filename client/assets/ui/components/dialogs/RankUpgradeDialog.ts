@@ -1,12 +1,11 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
-import { isValid, Label, Layout, Node, ScrollView, Vec2 } from "cc";
+import { isValid, Label, Layout, Node, Prefab, ScrollView, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import { getRankLevel, nextRankUpgrade, rankLevels, rankAttributeLabels, rankMaxLevel } from "../../../configs/game-config";
 import type { RankLevelConfig } from "../../../types/rank";
 import { rankUpgradeDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
-import { clearChildren } from "../../utils/node/NodeTree";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
 import Card from "../common/Card";
@@ -20,7 +19,7 @@ const layout = rankUpgradeDialogLayout;
  * 军衔进阶弹窗（左中右三栏，结构与战魂/称号弹窗一致）
  *
  * 整窗复用（#2164，背包/商城同款）：外壳 + prefab 本体在首次 open 建一次，关闭只隐藏、重开只填数据。
- * 左侧 100 阶卡片也从 prefab 的 cardSample 克隆一次，切选中只调两张卡片的 Card.setState——
+ * 左侧 100 阶卡片用 Card.prefab 实例化一次，切选中只调两张卡片的 Card.setState——
  * 每次打开重建整窗 + 100 张卡片就是「打开就卡」的根因。
  *
  * 静态件的样式（信息三行 / 属性八行 / 军衔徽记 / 卡片样例）烘在
@@ -100,44 +99,35 @@ export default class RankUpgradeDialog extends BaseDialog {
     }
   }
 
-  /**
-   * 建左侧 100 阶卡片列表（**只在首次 open 建一次**）
-   * 卡片以 prefab 的 cardSample 为骨架克隆（编辑器里改样例样式即生效）；旧 prefab 没样例时回退工厂。
-   */
+  /** 建左侧卡片列表（只在首次 open 建一次；卡片实例来自 Card.prefab） */
   private buildList() {
-    if (!this.listContent) return;
-    // 卡片样式（含 176/150 宽）完全来自 prefab。旧代码在这里用 configs/growth.list.cardSize
-    // 回写 UITransform，编辑器里改了宽度也会被运行时盖回去——这里只认 card_sample。
-    const sample = this.view?.cardSampleNode;
-    if (!sample || !isValid(sample)) {
-      throw new Error("[rank-upgrade] RankUpgradeDialog.prefab incomplete: card_sample 未绑定（卡片样式只能来自 prefab）");
+    const content = this.listContent;
+    if (!content) return;
+    const prefab = Card.getPrefab();
+    if (!prefab) {
+      throw new Error("[rank-upgrade] Card.prefab 未注入：Game.scene cardPrefab 未绑定（fail fast）");
     }
-    // 先克隆模板再清空：clearChildren 会销毁 card_sample 本身，之后再读引用就拿不到
-    // prefab 里编辑器调好的卡片样式（宽度 / 配色 / 子节点几何）。
-    const template = mountPrefab(sample);
-    clearChildren(this.listContent);
+    for (const child of content.children.slice()) {
+      child.removeFromParent();
+      child.destroy();
+    }
     const currentLevel = StorageManager.findOnlineRole()?.rank ?? 0;
     this.listCards = rankLevels.map((config) => {
-      const granted = config.level <= currentLevel;
-      const selected = config.level === this.selectedLevel;
-      const onClick = () => this.selectLevel(config.level);
-      const card = this.cloneCard(template, config, granted, selected, onClick);
-      this.listContent!.addChild(card);
+      const card = this.cloneCard(prefab, config, config.level <= currentLevel, config.level === this.selectedLevel, () => this.selectLevel(config.level));
+      content.addChild(card);
       return card;
     });
-    template.destroy();
   }
 
-  /** 从 prefab 卡片样例克隆一张并按数据刷状态（只写业务数据，不碰 UI 几何 / 配色 / 字号） */
-  private cloneCard(sample: Node, config: RankLevelConfig, granted: boolean, selected: boolean, onClick: () => void) {
-    const card = mountPrefab(sample);
+  /** 从 Card.prefab 实例化一张并按数据刷状态（只写业务数据，不碰 UI 几何 / 配色 / 字号） */
+  private cloneCard(prefab: Prefab, config: RankLevelConfig, granted: boolean, selected: boolean, onClick: () => void) {
+    const card = mountPrefab(prefab);
     card.name = `rank_card_${config.level}`;
     const cardView = card.getComponent(Card);
     if (!cardView) {
-      throw new Error("[rank-upgrade] RankUpgradeDialog.prefab incomplete: card_sample 缺少 Card 组件");
+      throw new Error("[rank-upgrade] Card.prefab 缺 Card 组件（fail fast）");
     }
     cardView.applyData(config.level, config.label, granted ? getText("label_rank_active") : getText("label_rank_locked"), granted, selected);
-    // 点击反馈与输入接线；卡片 Button（含 SCALE 反馈）烘在 prefab 的 card_sample 实例里。
     card.on(Node.EventType.TOUCH_END, onClick);
     SoundManager.bindClick(card);
     blockClickThrough(card);
@@ -186,8 +176,6 @@ export default class RankUpgradeDialog extends BaseDialog {
     const config = getRankLevel(this.selectedLevel);
     const view = this.view;
     if (!role || !config || !view) return;
-    // 中：徽记（大字 + 段名）
-    view.setBadge(config.label.slice(-1), config.tier);
     // 中：信息三行
     const setText = (node: Node | null, value: string) => {
       const label = node?.getComponent(Label);
@@ -207,14 +195,15 @@ export default class RankUpgradeDialog extends BaseDialog {
       if (name) name.string = spec.label;
       if (value) value.string = GameUiHelper.formatSoulAttributeValue(config.attributes[spec.key]);
     });
-    // 晋升按钮状态与消耗/余额
+    // 晋升按钮状态与消耗/余额（单按钮：只改文字与置灰，不切三态节点）
     const step = nextRankUpgrade(role.rank);
-    // 三态按钮烘在 prefab：这里只按状态切 active（文案 / 灰底全来自 prefab）
-    GameUiHelper.activateGrowthButtonState(
-      { next: view.upgradeButtonNode, maxed: view.upgradeButtonMaxedNode, locked: view.upgradeButtonLockedNode },
-      step.kind,
-      "rank-upgrade",
-    );
+    const buttonText = step.kind === "next"
+      ? getText("label_growth_upgrade_action")
+      : step.kind === "maxed"
+        ? getText("label_growth_maxed_action")
+        : getText("label_growth_locked_action");
+    view.upgradeButton?.setText(buttonText);
+    view.upgradeButton?.setInteractable(step.kind === "next");
     const costValue = view.costValue;
     if (costValue) {
       costValue.string = step.kind === "next" ? getText("label_growth_cost_value", { value: step.config.bindGold }) : getText("label_growth_cost_none");

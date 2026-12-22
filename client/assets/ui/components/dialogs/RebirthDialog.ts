@@ -2,11 +2,10 @@ import { mountPrefab } from "../../helpers/parts/dialog-primitives";
 import { Label, Node, isValid } from "cc";
 import StorageManager from "../../core/StorageManager";
 import SoundManager from "../../core/SoundManager";
-import { getRebirthStage, nextRebirthStage, rebirthStages } from "../../../configs/game-config";
+import { getRebirthStage, nextRebirthStage, rebirthStages, titleAttributeLabels } from "../../../configs/game-config";
 import type { RebirthStageConfig } from "../../../types/rebirth";
 import { rebirthDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
-import GameUiHelper from "../../helpers/GameUiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import Card from "../common/Card";
 import RebirthBody from "./RebirthBody";
@@ -42,7 +41,7 @@ function defaultSelectedTimes(reborn: number): number {
  * 转生弹窗（#1787；#2178 按称号升级弹窗口径静态化）
  *
  * 整窗复用（`BaseDialog + retainDialogOnClose`）：外壳 + prefab 本体首次 open 建一次，
- * 关闭隐藏、重开只填数据。左侧转数卡从 prefab 的 `card_sample` 克隆一次，切选中只改卡片数据态；
+ * 关闭隐藏、重开只填数据。左侧转数卡用 Card.prefab 实例化一次，切选中只改卡片数据态；
  * 中栏徽记 / 信息三行 / 右栏三行属性 / 消耗两行 / 转生按钮全部烘在 prefab 里，运行时只写文本。
  *
  * 数据来源分两层，**别混**：
@@ -108,32 +107,25 @@ export default class RebirthDialog extends BaseDialog {
     return view;
   }
 
-  /** 卡片池：以 prefab 的 card_sample 为骨架克隆一次；切选中只改数据态 */
+  /** 卡片池：卡片实例来自 Card.prefab；切选中只改数据态 */
   private buildCardPool() {
     const view = this.view;
-    if (!view) return;
-    const sample = view.cardSampleNode;
-    const content = view.content;
-    if (!sample || !isValid(sample) || !content) {
-      throw new Error("[rebirth] RebirthDialog.prefab 引用不全：card_sample / list_content 未绑定");
+    const content = view?.content;
+    if (!content) {
+      throw new Error("[rebirth] RebirthDialog.prefab 引用不全：list_content 未绑定");
     }
-    // 先克隆模板再清空：清空会销毁 card_sample 本身，之后再读引用就拿不到编辑器调好的样式
-    const template = mountPrefab(sample);
-    // card_sample 在 prefab 里是隐藏样例（_active=false），克隆体必须显式点亮，否则左栏整列不可见
-    const nodes = rebirthStages.map(() => {
-      const node = mountPrefab(template);
-      node.active = true;
-      return node;
-    });
-    template.destroy();
+    const prefab = Card.getPrefab();
+    if (!prefab) {
+      throw new Error("[rebirth] Card.prefab 未注入：Game.scene cardPrefab 未绑定（fail fast）");
+    }
     for (const child of content.children.slice()) {
       child.removeFromParent();
       child.destroy();
     }
-    this.cards = nodes.map((node, index) => {
-      const stage = rebirthStages[index];
+    this.cards = rebirthStages.map((stage) => {
+      const node = mountPrefab(prefab);
       const card = node.getComponent(Card);
-      if (!card) throw new Error("[rebirth] RebirthDialog.prefab 引用不全：card_sample 缺少 Card 组件");
+      if (!card) throw new Error("[rebirth] Card.prefab 缺 Card 组件（fail fast）");
       node.name = `rebirth_card_${stage.times}`;
       node.on(Node.EventType.TOUCH_END, () => this.select(stage.times), this);
       SoundManager.bindClick(node);
@@ -183,11 +175,7 @@ export default class RebirthDialog extends BaseDialog {
       );
     }
 
-    // 中：徽记两行（转生没有素材动画，徽记就是它的外观）
-    view.setBadge(
-      getText("label_rebirth_badge_glyph"),
-      config ? getText("label_rebirth_badge_tier", { times: `${config.times}` }) : getText("rebirth_stage_missing"),
-    );
+    // 中：信息三行
     setText(view.infoNameNode, config ? config.label : getText("rebirth_stage_missing"));
     setText(view.infoDescNode, config ? getText("rebirth_stage_desc", { need: config.levelNeed }) : "");
     setText(
@@ -195,31 +183,37 @@ export default class RebirthDialog extends BaseDialog {
       role.reborn > 0 ? getText("rebirth_stage_current", { reborn: role.reborn, total: role.totalLevel }) : getText("rebirth_stage_none"),
     );
 
-    // 右：只显示这一转自身的门槛 / 累计等级 / 转生后等级（无 diff 列）
+    // 右：前 3 行是转生门槛 / 累计等级 / 转生后等级，后 5 行沿用称号进阶的八行属性栏
     setText(view.attributeTitleNode, getText("label_rebirth_bonus"));
+    const labels = [
+      ...ATTR_LABEL_KEYS.map((key) => getText(key)),
+      ...titleAttributeLabels.map((spec) => spec.label),
+    ];
     const values = [
       config ? `${config.levelNeed}` : "-",
       `${role.totalLevel}`,
       config && config.times === role.reborn + 1 ? "1" : getText("label_rebirth_attr_after_none"),
+      "-", "-", "-", "-", "-",
     ];
     view.attributeRows.forEach((row, index) => {
       if (!isValid(row)) return;
       const name = row.getChildByName("name")?.getComponent(Label);
       const value = row.getChildByName("value")?.getComponent(Label);
-      if (name && ATTR_LABEL_KEYS[index]) name.string = getText(ATTR_LABEL_KEYS[index]);
+      if (name) name.string = labels[index] ?? "";
       if (value) value.string = values[index] ?? "-";
     });
 
-    // 按钮与消耗区：亮灰看角色快照，消耗行给这一转要扣的等级
+    // 按钮与消耗区（单按钮：只改文字与置灰，不切三态节点）
     const step = role.nextRebirth ?? null;
     const enabled = !!step && !!config;
+    const state = !config ? "locked" : step ? "next" : "maxed";
+    const buttonText = state === "next"
+      ? getText("label_growth_upgrade_action")
+      : state === "maxed"
+        ? getText("label_growth_maxed_action")
+        : getText("label_growth_locked_action");
+    view.upgradeButton?.setText(buttonText);
     view.upgradeButton?.setInteractable(enabled);
-    // 三态按钮烘在 prefab：这里只按状态切 active（文案 / 灰底全来自 prefab）
-    GameUiHelper.activateGrowthButtonState(
-      { next: view.upgradeButtonNode, maxed: view.upgradeButtonMaxedNode, locked: view.upgradeButtonLockedNode },
-      !config ? "locked" : step ? "next" : "maxed",
-      "rebirth",
-    );
     if (view.costValue) view.costValue.string = config ? getText("label_level_value", { level: config.levelNeed }) : getText("label_growth_cost_none");
     if (view.balanceValue) view.balanceValue.string = `${role.level}`;
   }

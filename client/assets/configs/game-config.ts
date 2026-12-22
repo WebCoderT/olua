@@ -179,6 +179,7 @@ export interface SnapshotSectionSpec {
  */
 export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "titles", label: "称号配置", kind: "array" },
+  { key: "iconDisplay", label: "图标展示配置", kind: "array" },
   { key: "souls", label: "战魂配置", kind: "array" },
   { key: "ranks", label: "军衔配置", kind: "array" },
   { key: "rebirths", label: "转生配置", kind: "array" },

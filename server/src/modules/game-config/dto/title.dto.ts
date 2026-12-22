@@ -4,6 +4,7 @@ import { IsArray, IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength, 
 import { ACQUIRE_CHANNELS } from "../../../common/constants/game-config";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { TitleRow } from "../../../database/rows";
+import { IconDisplayDto, IconDisplayInputDto } from "./icon-display.dto";
 
 /** 名称 / 描述 / 动画资源的长度上限（描述给宽一点，是给运营写玩法说明的） */
 export const TITLE_LABEL_MAX = 20;
@@ -99,10 +100,19 @@ export class TitleDto {
   @ApiProperty({ description: "八项属性加成", type: ConfigAttributesDto })
   attributes: ConfigAttributesDto;
 
+  @ApiPropertyOptional({
+    description: "图标展示配置（48×48 槽内的动态/静态、偏移、缩放；没有配置行时客户端回退缺省）",
+    type: IconDisplayDto,
+    nullable: true,
+  })
+  @ValidateNested()
+  @Type(() => IconDisplayDto)
+  iconDisplay: IconDisplayDto | null;
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
-  static from(row: TitleRow): TitleDto {
+  static from(row: TitleRow, iconDisplay: IconDisplayDto | null = null): TitleDto {
     const dto = new TitleDto();
     dto.id = row.id;
     dto.label = row.label;
@@ -113,6 +123,7 @@ export class TitleDto {
     dto.acquireChannel = row.acquire_channel;
     dto.upgradeOrder = row.upgrade_order;
     dto.attributes = attributesFromRow(row);
+    dto.iconDisplay = iconDisplay;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -270,6 +281,15 @@ export class CreateTitleDto {
   @ValidateNested()
   @Type(() => ConfigAttributesDto)
   attributes?: ConfigAttributesDto;
+
+  @ApiPropertyOptional({
+    description: "图标展示配置（新建时一起写；不传 = 静态缺省）",
+    type: IconDisplayInputDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => IconDisplayInputDto)
+  iconDisplay?: IconDisplayInputDto;
 }
 
 /**
@@ -325,5 +345,14 @@ export class UpdateTitleDto {
   @ValidateNested()
   @Type(() => ConfigAttributesDto)
   attributes?: ConfigAttributesDto;
+
+  @ApiPropertyOptional({
+    description: "图标展示配置（整份提交；不传则不改）",
+    type: IconDisplayInputDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => IconDisplayInputDto)
+  iconDisplay?: IconDisplayInputDto;
 }
 

@@ -838,6 +838,22 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 只有**外观**：内观（角色信息弹窗里站在圆盘上那套）走下面单独一张表 ——
       -- 两者字段形状完全不同（8 向 vs 单帧、位置 vs 缩放），混在一行会让「只调了外观」
       -- 和「只调了内观」都要存一份对方字段的副本。
+      -- 通用图标展示配置（icon_display）：按「实体类型 + 行 id」存 48×48 槽内的展示口径
+      -- （是否动态 / 偏移 / 缩放 / 帧率 / 特效动作分组）。资源路径仍由各实体自己持有，这里不存第二份。
+      -- 没有行 = 回退缺省（静态 / 0 偏移 / scale 1）。随快照 iconDisplay 段下发，GoodSlot 统一读取。
+      CREATE TABLE IF NOT EXISTS icon_display (
+        kind        TEXT    NOT NULL,
+        ref_id      INTEGER NOT NULL,
+        animated    INTEGER NOT NULL DEFAULT 0,
+        offset_x    REAL    NOT NULL DEFAULT 0,
+        offset_y    REAL    NOT NULL DEFAULT 0,
+        scale       REAL    NOT NULL DEFAULT 1,
+        frame_rate  INTEGER NOT NULL DEFAULT 0,
+        action      TEXT    NOT NULL DEFAULT '',
+        updated_at  INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (kind, ref_id)
+      );
+
       CREATE TABLE IF NOT EXISTS equip_aligns (
         id            TEXT    PRIMARY KEY,
         out_scale     REAL    NOT NULL DEFAULT 1,

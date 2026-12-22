@@ -59,6 +59,7 @@ import { applyItemUseParams } from "./itemUse";
 import { applyGuideSteps } from "./guide";
 import { applyEquipmentAppearance } from "./border";
 import { applyEquipmentDetailBackgrounds } from "./background";
+import { applyIconDisplayRows } from "./icon-display";
 import { applyAutoBattleParams } from "../types/autoBattle";
 import { applyGuildRules } from "./social";
 import { SEX } from "../types/role";
@@ -330,6 +331,8 @@ export function applyConfigSnapshot(snapshot: GameConfigSnapshot): void {
   );
   applyEquipmentSlots(snapshot.equipmentSlots);
   applyTitleRows(snapshot.titles);
+  // 通用图标展示配置：GoodSlot 按 kind + refId 查，决定 48×48 槽里的静态 / 动态与对齐
+  applyIconDisplayRows(snapshot.iconDisplay);
   applySoulRows(snapshot.souls);
   applyRankRows(snapshot.ranks);
   // #1787：转生阶段（一行 = 一转）—— 只给弹窗陈列用，能不能转 / 转完掉几级由服务端算

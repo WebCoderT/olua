@@ -109,6 +109,7 @@ export function TitlesPage() {
           animationFrameRate: value.animationFrameRate,
           acquireChannel: value.acquireChannel as Title["acquireChannel"],
           attributes: value.attributes,
+          iconDisplay: value.iconDisplay,
         });
         toastSuccess(`称号「${value.label}」已新建`);
       } else {
@@ -122,6 +123,7 @@ export function TitlesPage() {
           bindGold: editing.bindGold,
           acquireChannel: value.acquireChannel as Title["acquireChannel"],
           attributes: value.attributes,
+          iconDisplay: value.iconDisplay,
         });
         toastSuccess(`称号「${value.label}」已更新`);
       }

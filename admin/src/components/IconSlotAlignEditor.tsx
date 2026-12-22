@@ -46,10 +46,19 @@ export function IconSlotAlignEditor({
   icon,
   value,
   onChange,
+  animated = false,
+  action = "",
+  frameRate = 10,
+  title = "物品槽对齐（48×48 · good_icon）",
 }: {
   icon: string;
   value: IconSlotAlignValue;
   onChange: (next: IconSlotAlignValue) => void;
+  /** 动态图标按帧预览（称号直接用它的 animation 图集，特效按 action 分组取帧） */
+  animated?: boolean;
+  action?: string;
+  frameRate?: number;
+  title?: string;
 }) {
   const drag = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
 
@@ -77,8 +86,15 @@ export function IconSlotAlignEditor({
   };
 
   const picture = icon ? (
-    isAnimatedEquipmentIcon(icon) ? (
-      <FrameAnimation atlas={icon} size={GOOD_SLOT_SIZE} rawSize zoomable={false} />
+    animated || isAnimatedEquipmentIcon(icon) ? (
+      <FrameAnimation
+        atlas={icon}
+        size={GOOD_SLOT_SIZE}
+        rawSize
+        zoomable={false}
+        action={action}
+        frameRate={frameRate > 0 ? frameRate : 10}
+      />
     ) : (
       <img src={gameResUrl(icon)} alt="" draggable={false} className="max-w-none" />
     )
@@ -89,7 +105,7 @@ export function IconSlotAlignEditor({
   return (
     <div className="rounded-lg border border-line-strong/60 bg-surface-2/40 p-3">
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-xs font-medium text-ink-2">物品槽对齐（48×48 · good_icon）</p>
+        <p className="text-xs font-medium text-ink-2">{title}</p>
         <Button variant="outline" onClick={() => onChange({ ...DEFAULT_ICON_SLOT_ALIGN })}>
           重置
         </Button>

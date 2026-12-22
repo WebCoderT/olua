@@ -1,5 +1,5 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
-import { isValid, Label, Node } from "cc";
+import { isValid, Label, Node, Prefab } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import StorageManager from "../../core/StorageManager";
@@ -8,7 +8,6 @@ import { getTitleLevel, nextTitleUpgrade, titleUpgradeChain, titleAttributeLabel
 import type { TitleLevelConfig } from "../../../types/title";
 import { titleUpgradeDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
-import { clearChildren } from "../../utils/node/NodeTree";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
 import Card from "../common/Card";
@@ -28,7 +27,7 @@ function defaultSelectedTitle(current: number): number {
  * 称号升级弹窗（左中右三栏，结构与战魂弹窗一致）
  *
  * 整窗复用（#2164，背包/商城同款）：外壳 + prefab 本体在首次 open 建一次，关闭只隐藏、重开只填数据。
- * 左侧卡片从 prefab 的 cardSample 克隆一次，切选中只改外观；中栏名牌动画播在 prefab 的固定节点上
+ * 左侧卡片用 Card.prefab 实例化一次，切选中只改外观；中栏名牌动画播在 prefab 的固定节点上
  * （只换帧不重建）。静态件样式（信息三行 / 属性八行 / 名牌 Sprite 槽 / 卡片样例）烘在
  * `TitleUpgradeDialog.prefab` 里，编辑器所见即所得。
  */
@@ -99,44 +98,37 @@ export default class TitleUpgradeDialog extends BaseDialog {
     }
   }
 
-  /** 建左侧卡片列表（只在首次 open 建一次；以 prefab 的 cardSample 为骨架克隆） */
+  /** 建左侧卡片列表（只在首次 open 建一次；卡片实例来自 Card.prefab） */
   private buildList() {
-    if (!this.listContent) return;
-    // 卡片样式（含你在 prefab 里调的 176 宽）完全来自 card_sample。旧代码把
-    // configs/growth.titleUpgradeDialogLayout.list.cardSize（150×46）写回 UITransform，
-    // 编辑器里怎么改都会被盖回去；这里不再读那份几何配置。
-    const sample = this.view?.cardSampleNode;
-    if (!sample || !isValid(sample)) {
-      throw new Error("[title-upgrade] TitleUpgradeDialog.prefab incomplete: card_sample 未绑定（卡片样式只能来自 prefab）");
+    const content = this.listContent;
+    if (!content) return;
+    const prefab = Card.getPrefab();
+    if (!prefab) {
+      throw new Error("[title-upgrade] Card.prefab 未注入：Game.scene cardPrefab 未绑定（fail fast）");
     }
-    // 先克隆模板再清空：clearChildren 会销毁 card_sample 本身，之后再读引用就拿不到
-    // prefab 里编辑器调好的卡片样式（宽度 / 配色 / 子节点几何）。
-    const template = mountPrefab(sample);
-    clearChildren(this.listContent);
+    for (const child of content.children.slice()) {
+      child.removeFromParent();
+      child.destroy();
+    }
     const role = StorageManager.findOnlineRole();
     const currentIndex = titleUpgradeChain.findIndex((item) => item.id === (role?.title ?? 0));
     const reached = (item: TitleLevelConfig) => currentIndex >= 0 ? titleUpgradeChain.indexOf(item) <= currentIndex : item.id <= (role?.title ?? 0);
     this.listCards = titleUpgradeChain.map((item, index) => {
-      const activated = reached(item);
-      const selected = item.id === this.selectedId;
-      const onClick = () => this.selectTitle(item.id);
-      const card = this.cloneCard(template, item, index + 1, activated, selected, onClick);
-      this.listContent!.addChild(card);
+      const card = this.cloneCard(prefab, item, index + 1, reached(item), item.id === this.selectedId, () => this.selectTitle(item.id));
+      content.addChild(card);
       return card;
     });
-    template.destroy();
   }
 
-  /** 从 prefab 卡片样例克隆一张并按数据刷状态（只写业务数据，不碰 UI 几何 / 配色 / 字号） */
-  private cloneCard(sample: Node, config: TitleLevelConfig, step: number, activated: boolean, selected: boolean, onClick: () => void) {
-    const card = mountPrefab(sample);
+  /** 从 Card.prefab 实例化一张并按数据刷状态（只写业务数据，不碰 UI 几何 / 配色 / 字号） */
+  private cloneCard(prefab: Prefab, config: TitleLevelConfig, step: number, activated: boolean, selected: boolean, onClick: () => void) {
+    const card = mountPrefab(prefab);
     card.name = `title_card_${config.id}`;
     const cardView = card.getComponent(Card);
     if (!cardView) {
-      throw new Error("[title-upgrade] TitleUpgradeDialog.prefab incomplete: card_sample 缺少 Card 组件");
+      throw new Error("[title-upgrade] Card.prefab 缺 Card 组件（fail fast）");
     }
     cardView.applyData(step, config.label, activated ? getText("label_title_active") : getText("label_title_locked"), activated, selected);
-    // 卡片 Button（含 SCALE 反馈）烘在 prefab 的 card_sample 实例里，TS 只接线。
     card.on(Node.EventType.TOUCH_END, onClick);
     SoundManager.bindClick(card);
     blockClickThrough(card);
@@ -217,14 +209,15 @@ export default class TitleUpgradeDialog extends BaseDialog {
       if (value) value.string = GameUiHelper.formatSoulAttributeValue(config.attributes[spec.key]);
     });
 
-    // 按钮状态与消耗/余额
+    // 按钮状态与消耗/余额（单按钮：只改文字与置灰，不切三态节点）
     const step = nextTitleUpgrade(role.title);
-    // 三态按钮烘在 prefab：这里只按状态切 active（文案 / 灰底全来自 prefab）
-    GameUiHelper.activateGrowthButtonState(
-      { next: view.upgradeButtonNode, maxed: view.upgradeButtonMaxedNode, locked: view.upgradeButtonLockedNode },
-      step.kind,
-      "title-upgrade",
-    );
+    const buttonText = step.kind === "next"
+      ? getText("label_growth_upgrade_action")
+      : step.kind === "maxed"
+        ? getText("label_growth_maxed_action")
+        : getText("label_growth_locked_action");
+    view.upgradeButton?.setText(buttonText);
+    view.upgradeButton?.setInteractable(step.kind === "next");
     const costValue = view.costValue;
     if (costValue) {
       costValue.string = step.kind === "next" ? getText("label_growth_cost_value", { value: step.config.bindGold }) : getText("label_growth_cost_none");

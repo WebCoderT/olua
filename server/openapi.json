@@ -33559,6 +33559,51 @@
           "taoistDefense"
         ]
       },
+      "IconDisplayDto": {
+        "type": "object",
+        "properties": {
+          "animated": {
+            "type": "boolean",
+            "description": "是否动态图标（true = 按帧动画循环播，false = 静态单图）"
+          },
+          "offsetX": {
+            "type": "number",
+            "description": "48×48 槽内水平偏移（右为正，像素）",
+            "minimum": -4000,
+            "maximum": 4000
+          },
+          "offsetY": {
+            "type": "number",
+            "description": "48×48 槽内垂直偏移（上为正，像素）",
+            "minimum": -4000,
+            "maximum": 4000
+          },
+          "scale": {
+            "type": "number",
+            "description": "等比缩放（1 = 原图尺寸）",
+            "minimum": 0.1,
+            "maximum": 5
+          },
+          "frameRate": {
+            "type": "number",
+            "description": "动态帧率（每秒帧数；0 = 走域缺省）",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "action": {
+            "type": "string",
+            "description": "特效动作分组（空串 = 整包播；称号不用）"
+          }
+        },
+        "required": [
+          "animated",
+          "offsetX",
+          "offsetY",
+          "scale",
+          "frameRate",
+          "action"
+        ]
+      },
       "TitleDto": {
         "type": "object",
         "properties": {
@@ -33606,6 +33651,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ConfigAttributesDto"
+              }
+            ]
+          },
+          "iconDisplay": {
+            "description": "图标展示配置（48×48 槽内的动态/静态、偏移、缩放；没有配置行时客户端回退缺省）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IconDisplayDto"
               }
             ]
           },
@@ -33695,6 +33750,35 @@
           "ids"
         ]
       },
+      "IconDisplayInputDto": {
+        "type": "object",
+        "properties": {
+          "animated": {
+            "type": "boolean",
+            "description": "是否动态图标（缺省 false）"
+          },
+          "offsetX": {
+            "type": "number",
+            "description": "水平偏移（右为正，缺省 0）"
+          },
+          "offsetY": {
+            "type": "number",
+            "description": "垂直偏移（上为正，缺省 0）"
+          },
+          "scale": {
+            "type": "number",
+            "description": "等比缩放（缺省 1）"
+          },
+          "frameRate": {
+            "type": "number",
+            "description": "动态帧率（缺省 0 = 走域缺省）"
+          },
+          "action": {
+            "type": "string",
+            "description": "特效动作分组（缺省空串）"
+          }
+        }
+      },
       "CreateTitleDto": {
         "type": "object",
         "properties": {
@@ -33738,6 +33822,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ConfigAttributesDto"
+              }
+            ]
+          },
+          "iconDisplay": {
+            "description": "图标展示配置（新建时一起写；不传 = 静态缺省）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IconDisplayInputDto"
               }
             ]
           }
@@ -33790,6 +33882,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ConfigAttributesDto"
+              }
+            ]
+          },
+          "iconDisplay": {
+            "description": "图标展示配置（整份提交；不传则不改）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IconDisplayInputDto"
               }
             ]
           }
@@ -34172,6 +34272,16 @@
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
+          },
+          "iconDisplay": {
+            "description": "图标展示配置（48×48 槽内的动态/静态、偏移、缩放；没有配置行时回退缺省）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IconDisplayDto"
+              }
+            ]
           },
           "refCount": {
             "type": "number",
@@ -35273,6 +35383,14 @@
             "type": "string",
             "description": "备注（≤200 字）",
             "maxLength": 200
+          },
+          "iconDisplay": {
+            "description": "图标展示配置（48×48 槽内的动态/静态、偏移、缩放；整份提交，不传则不改）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IconDisplayInputDto"
+              }
+            ]
           }
         }
       },
@@ -35334,6 +35452,14 @@
             "type": "string",
             "description": "备注（≤200 字）",
             "maxLength": 200
+          },
+          "iconDisplay": {
+            "description": "图标展示配置（48×48 槽内的动态/静态、偏移、缩放；整份提交，不传则不改）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IconDisplayInputDto"
+              }
+            ]
           }
         }
       },
@@ -42000,6 +42126,66 @@
           "value"
         ]
       },
+      "IconDisplayEntryDto": {
+        "type": "object",
+        "properties": {
+          "animated": {
+            "type": "boolean",
+            "description": "是否动态图标（true = 按帧动画循环播，false = 静态单图）"
+          },
+          "offsetX": {
+            "type": "number",
+            "description": "48×48 槽内水平偏移（右为正，像素）",
+            "minimum": -4000,
+            "maximum": 4000
+          },
+          "offsetY": {
+            "type": "number",
+            "description": "48×48 槽内垂直偏移（上为正，像素）",
+            "minimum": -4000,
+            "maximum": 4000
+          },
+          "scale": {
+            "type": "number",
+            "description": "等比缩放（1 = 原图尺寸）",
+            "minimum": 0.1,
+            "maximum": 5
+          },
+          "frameRate": {
+            "type": "number",
+            "description": "动态帧率（每秒帧数；0 = 走域缺省）",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "action": {
+            "type": "string",
+            "description": "特效动作分组（空串 = 整包播；称号不用）"
+          },
+          "kind": {
+            "type": "string",
+            "description": "实体类型：title = 称号，effect = 特效",
+            "enum": [
+              "title",
+              "effect"
+            ]
+          },
+          "refId": {
+            "type": "number",
+            "description": "实体行 id（称号 = titles.id，特效 = effects.id）",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "animated",
+          "offsetX",
+          "offsetY",
+          "scale",
+          "frameRate",
+          "action",
+          "kind",
+          "refId"
+        ]
+      },
       "MonsterDto": {
         "type": "object",
         "properties": {
@@ -42980,6 +43166,13 @@
               "$ref": "#/components/schemas/TitleDto"
             }
           },
+          "iconDisplay": {
+            "description": "通用图标展示配置（按 kind + refId 定位）：48×48 槽内的动态/静态、偏移、缩放、帧率、特效动作分组。GoodSlot 是唯一消费方；称号 / 特效的资源路径仍取各自实体",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IconDisplayEntryDto"
+            }
+          },
           "souls": {
             "description": "战魂配置（37 阶，含升级链顺序）",
             "type": "array",
@@ -43287,6 +43480,7 @@
         },
         "required": [
           "titles",
+          "iconDisplay",
           "souls",
           "ranks",
           "rebirths",

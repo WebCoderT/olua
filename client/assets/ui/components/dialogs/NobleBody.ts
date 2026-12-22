@@ -1,7 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
 import NobleProgressView from "../common/NobleProgressView";
-import NoblePrivilegeCard from "./NoblePrivilegeCard";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 
@@ -14,8 +13,10 @@ const { ccclass, property } = _decorator;
  * `Game.nobleDialogPrefab` 静态注入。外壳由 `DialogFrame.prefab` 提供，
  * 三栏静态件（滚动区 / 中栏容器 / 右栏 kv / 底部按钮）全在 prefab，代码只传数据。
  *
- * 左列 6 档卡片 / 中栏文字 / 进度条 / 右栏三张特权卡都是 prefab 静态节点，
- * 运行时只改文字与选中态；状态 / 称号 / 特效数据仍来自 `statuses` / `nobleTiers` 快照。
+ * 中栏文字 / 进度条 / 右栏 kv 是 prefab 静态节点，运行时只改文字；
+ * 左列档位卡由 NobleDialog 用 Card.prefab 实例化进 `noble_list_content`；
+ * 右栏三项特权槽由 prefab 烘 Slot，NobleDialog 在 Slot 下挂 GoodSlot 只填图标，
+ * 没数据整行（槽 + 左侧标签）隐藏。状态 / 称号 / 特效数据仍来自快照。
  * 进度条是 `NobleProgressView`（矢量条载体）。
  *
  * 节点契约（单测按它解析 prefab，不手抄节点名；prefab 改层级/改名要同步这里）
@@ -28,28 +29,21 @@ export const nobleDialogPrefab = {
     content: "noble_list_content",
     /** 中栏容器（静态 prefab 节点） */
     center: "noble_center",
-    /** 左列 6 行静态档位卡片（示例文字在 prefab，运行时只改数据与选中态） */
-    tier1: "noble_tier_1",
-    tier2: "noble_tier_2",
-    tier3: "noble_tier_3",
-    tier4: "noble_tier_4",
-    tier5: "noble_tier_5",
-    tier6: "noble_tier_6",
+    /** 左列卡片由 Card.prefab 运行时实例化进 content，prefab 不再烘静态档位行 */
     /** 中栏档名 / 描述 / 进度文案（TextLabel 实例，Label 现取） */
     nameNode: "noble_name",
     descNode: "noble_desc",
     progressNode: "noble_progress",
     /** 中栏进度条（NobleProgressView） */
     progressBar: "noble_progress_bar",
-    /** 右栏四项特权值节点（TextLabel 实例 / 物品格槽位） */
+    /** 右栏内容容器（5 行 row：折扣 / 状态 / 称号 / 特效 / 门槛 / 累计） */
+    rightContent: "noble_content",
+    /** 四项特权值：折扣行 value + 三项特权行的 value（Slot.prefab，下挂 GoodSlot 填图标） */
     discountValue: "noble_discount_value",
-    statusSlot: "noble_status_slot",
-    titleSlot: "noble_title_slot",
-    effectSlot: "noble_effect_slot",
-    /** 三张烘进槽位的特权卡（NoblePrivilegeCard 嵌套实例，运行时只 apply） */
-    statusCard: "noble_status_card",
-    titleCard: "noble_title_card",
-    effectCard: "noble_effect_card",
+    /** 三项特权行（无数据时整行隐藏，连左侧 label 一起不显示） */
+    statusRow: "row-001",
+    titleRow: "row-002",
+    effectRow: "row-003",
     /** 右栏底部两行 kv 数值（TextLabel 实例） */
     thresholdValue: "noble_threshold_value",
     rechargeValue: "noble_recharge_value",
@@ -76,12 +70,6 @@ export default class NobleBody extends Component {
   @property({ type: Node }) public progressNode: Node | null = null;
   @property({ type: Node }) public progressBarNode: Node | null = null;
   @property({ type: Node }) public discountValueNode: Node | null = null;
-  @property({ type: Node }) public statusSlot: Node | null = null;
-  @property({ type: Node }) public titleSlot: Node | null = null;
-  @property({ type: Node }) public effectSlot: Node | null = null;
-  @property({ type: Node }) public statusCardNode: Node | null = null;
-  @property({ type: Node }) public titleCardNode: Node | null = null;
-  @property({ type: Node }) public effectCardNode: Node | null = null;
   @property({ type: Node }) public thresholdValueNode: Node | null = null;
   @property({ type: Node }) public rechargeValueNode: Node | null = null;
   @property({ type: Node }) public mallButtonNode: Node | null = null;
@@ -94,9 +82,6 @@ export default class NobleBody extends Component {
   public get rechargeLabel(): Label | null { return this.rechargeValueNode?.getComponent(Label) ?? null; }
   public get progressView(): NobleProgressView | null { return this.progressBarNode?.getComponent(NobleProgressView) ?? null; }
   public get mallButton(): ToneButton | null { return this.mallButtonNode?.getComponent(ToneButton) ?? null; }
-  public get statusCard(): NoblePrivilegeCard | null { return this.statusCardNode?.getComponent(NoblePrivilegeCard) ?? null; }
-  public get titleCard(): NoblePrivilegeCard | null { return this.titleCardNode?.getComponent(NoblePrivilegeCard) ?? null; }
-  public get effectCard(): NoblePrivilegeCard | null { return this.effectCardNode?.getComponent(NoblePrivilegeCard) ?? null; }
 
   protected onLoad() {
     if (this.list) blockClickThrough(this.list);
@@ -107,11 +92,7 @@ export default class NobleBody extends Component {
     return !!(
       this.list && this.content &&
       this.nameLabel && this.descLabel && this.progressLabel && this.progressView &&
-      this.discountLabel && this.statusSlot && this.titleSlot && this.effectSlot &&
-      this.statusCard && this.statusCard.isComplete() &&
-      this.titleCard && this.titleCard.isComplete() &&
-      this.effectCard && this.effectCard.isComplete() &&
-      this.thresholdLabel && this.rechargeLabel && this.mallButton
+      this.discountLabel && this.thresholdLabel && this.rechargeLabel && this.mallButton
     );
   }
 }

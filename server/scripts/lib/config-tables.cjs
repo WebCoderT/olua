@@ -62,6 +62,8 @@ const CONFIG_TABLES = Object.freeze([
   "gift_packs",
   "growth_scalars",
   "guide_settings",
+  // 通用图标展示配置（称号 / 特效在 48×48 槽内的动态静态与对齐）：配置表，运营改完跟 git 走
+  "icon_display",
   "items",
   "level_scrolls",
   "mall_categories",

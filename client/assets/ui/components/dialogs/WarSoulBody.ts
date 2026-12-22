@@ -56,9 +56,6 @@ export default class WarSoulBody extends GrowthUpgradeBodyBase {
   /** 中栏战魂动画的 Sprite 空槽（prefab 烘位置/尺寸，运行时只换帧播动画） */
   @property({ type: Node })
   public animationNode: Node | null = null;
-  /** 左侧卡片样例（prefab 烘的一张 Card 实例；运行时按它批量克隆，样式改这里即生效） */
-  @property({ type: Node })
-  public cardSampleNode: Node | null = null;
 
   /** 动画节点上的 Sprite（换帧用；节点样式归 prefab） */
   public get animationSprite(): Sprite | null {

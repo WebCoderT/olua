@@ -107,7 +107,7 @@ export function activateGrowthButtonState(states: Record<string, Node | null>, a
     }
   }
 
-  //#region 总览弹窗零件（#1406 双槽位：称号总览 / 元神总览）
+  //#region 总览弹窗零件（#1406 双槽位：称号总览 / 战魂总览）
 
   /** 总览卡片右缘徽标形态：佩戴 pill / 生效 pill / 已获得圆点 / 无（未获得与空卡） */
 export type WardrobeBadge = "wear" | "effective" | "dot" | null;

@@ -2840,6 +2840,39 @@ export interface RoleFilter {
 
 //#endregion
 
+//#region 图标展示配置（icon_display）
+
+/**
+ * 一条通用图标展示配置（`icon_display` 表）
+ *
+ * 按「实体类型 + 行 id」定位（如 `title:1001` / `effect:12`），只存**展示口径**：
+ * 是否动态、48×48 槽内的偏移与缩放、动态帧率、特效动作分组。资源路径仍由各实体自己持有
+ * （称号走 `titles.animation`，特效走 `effects.resource`），这张表不存第二份路径。
+ *
+ * 没有行 = 回退缺省：静态单图、offset 0/0、scale 1、动态帧率走各域缺省。
+ */
+export interface IconDisplayRow {
+  /** 实体类型：title | effect（开放扩展，客户端只认已消费的 kind） */
+  kind: string;
+  /** 实体行 id（称号 id / 特效 id） */
+  ref_id: number;
+  /** 是否动态图标（1 = 按帧动画播，0 = 静态单图） */
+  animated: number;
+  /** 48×48 槽内水平偏移（右为正，像素） */
+  offset_x: number;
+  /** 48×48 槽内垂直偏移（上为正，像素） */
+  offset_y: number;
+  /** 等比缩放（1 = 原图尺寸） */
+  scale: number;
+  /** 动态帧率（每秒帧数；0 = 走域缺省） */
+  frame_rate: number;
+  /** 特效动作分组（空串 = 整包播；称号不用） */
+  action: string;
+  updated_at: number;
+}
+
+//#endregion
+
 //#region 六道轮回（#2148）
 
 /**

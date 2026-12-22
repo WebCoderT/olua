@@ -87,6 +87,7 @@ import { RoleMailRepository } from "./repositories/role-mail.repository";
 import { MailBroadcastRepository } from "./repositories/mail-broadcast.repository";
 import { EquipAlignRepository } from "./repositories/equip-align.repository";
 import { EquipInAlignRepository } from "./repositories/equip-in-align.repository";
+import { IconDisplayRepository } from "./repositories/icon-display.repository";
 import { UiEffectRepository } from "./repositories/ui-effect.repository";
 import { AudioSettingRepository } from "./repositories/audio-setting.repository";
 import { EquipmentAppearanceRepository } from "./repositories/equipment-appearance.repository";
@@ -183,6 +184,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     MailBroadcastRepository,
     EquipAlignRepository,
     EquipInAlignRepository,
+    IconDisplayRepository,
     UiEffectRepository,
     AudioSettingRepository,
     EquipmentAppearanceRepository,
@@ -268,6 +270,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     MailBroadcastRepository,
     EquipAlignRepository,
     EquipInAlignRepository,
+    IconDisplayRepository,
     UiEffectRepository,
     AudioSettingRepository,
     EquipmentAppearanceRepository,

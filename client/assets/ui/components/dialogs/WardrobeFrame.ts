@@ -13,7 +13,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 底板（VectorPlate，四角铆钉 + 金线 + 渐变）→ 标题栏拖拽柄 → 左上眉题 → 居中标题 +
  * 44×1 短金线 → 右上关闭键 → **三栏内容锚点**（左列表 / 中预览 / 右属性）→ 底部按钮排锚点。
  * 由 Game 场景的 `Game.wardrobeFramePrefab` 静态注入（与 DialogFrame / NpcDialog 同款，
- * 不走 resources.load）。两个总览弹窗（称号 / 元神）共用这一份骨架，**代码只写文案与动态内容**。
+ * 不走 resources.load）。两个总览弹窗（称号 / 战魂）共用这一份骨架，**代码只写文案与动态内容**。
  *
  * 头部几何 / 尺寸唯一真相 = 本 prefab 的静态摆位（#2263），运行时零覆写；这里只留
  * 总览特有的三栏锚点、`Node` + getter 形态的标题，以及关闭键直销毁的老行为路径。

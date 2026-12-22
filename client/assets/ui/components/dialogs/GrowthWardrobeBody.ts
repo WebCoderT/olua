@@ -16,7 +16,7 @@ const { ccclass, property } = _decorator;
  * 双按钮由 prefab 提供 ToneButton 实例，TS 只改文字 / 置灰，不再切三态节点。
  */
 /**
- * 总览窗（称号 / 元神）prefab 的节点契约（公共前缀模板，保留给生成 / 审计工具）
+ * 总览窗（称号 / 战魂）prefab 的节点契约（公共前缀模板，保留给生成 / 审计工具）
  */
 export const wardrobeOverviewDialogPrefab = {
   name: "WardrobeOverviewDialog",

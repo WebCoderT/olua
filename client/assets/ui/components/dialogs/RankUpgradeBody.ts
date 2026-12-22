@@ -1,7 +1,7 @@
-import { _decorator, Label, Node, Prefab } from "cc";
+import { _decorator, Prefab } from "cc";
 import { GrowthUpgradeBodyBase } from "./GrowthUpgradeBodyBase";
 
-const { ccclass, property } = _decorator;
+const { ccclass } = _decorator;
 
 /**
  * 军衔进阶弹窗**本体**组件（#1603 批 3c → #1857 批 1 收进公共基类）
@@ -61,30 +61,4 @@ export default class RankUpgradeBody extends GrowthUpgradeBodyBase {
     return RankUpgradeBody.prefab;
   }
 
-  /** 军衔徽记（prefab 烘的三件：外圈大字 / 段名小字） */
-  @property({ type: Node })
-  public badgeGlyphNode: Node | null = null;
-  @property({ type: Node })
-  public badgeTierNode: Node | null = null;
-  /** 左侧卡片样例（prefab 烘的一张 Card 实例；运行时按它批量克隆，样式改这里即生效） */
-  @property({ type: Node })
-  public cardSampleNode: Node | null = null;
-
-  /**
-   * 晋升按钮的另外两态（prefab 烘死的静态按钮，文案 / 灰底 / 几何全在 prefab）。
-   * `upgradeButtonNode`（基类）= 正常态「晋 升」；这两枚默认 active=false，
-   * 运行时按 GrowthStep 只切 active，不再 setText。
-   */
-  @property({ type: Node })
-  public upgradeButtonMaxedNode: Node | null = null;
-  @property({ type: Node })
-  public upgradeButtonLockedNode: Node | null = null;
-
-  /** 徽记大字 / 段名（运行时只写文本，节点样式归 prefab） */
-  public setBadge(glyph: string, tier: string) {
-    const g = this.badgeGlyphNode?.getComponent(Label);
-    const t = this.badgeTierNode?.getComponent(Label);
-    if (g) g.string = glyph;
-    if (t) t.string = tier;
-  }
 }

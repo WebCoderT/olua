@@ -3,6 +3,7 @@ import { ANIMATED_ICON_ROOT } from "./GoodIconView";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import UiHelper from "../../helpers/UiHelper";
 import { borderResource, resolveEquipmentBorder } from "../../../configs/border";
+import { iconDisplayOf } from "../../../configs/icon-display";
 import { getStackBadge } from "../../../configs/items";
 import { isEquipment, isGift, type Goods } from "../../../types/good";
 import { bindPointerAction, type PointerButton } from "../../utils/input/Pointer";
@@ -19,6 +20,8 @@ const { ccclass, property } = _decorator;
 const ICON_CLIP_PREFIX = "good_slot_icon_";
 const BORDER_CLIP_PREFIX = "good_slot_border_";
 const FRAME_RATE = 10;
+/** 特效预览缺省帧率（沿用旧 NoblePrivilegeCard 的 EFFECT_PREVIEW_FPS） */
+const EFFECT_FRAME_RATE = 12;
 
 /** 物品槽图标对齐缺省值（原图尺寸居中）；来自快照装备字段，与内外观对齐工作台无关 */
 const DEFAULT_ICON_OFFSET = 0;
@@ -57,6 +60,22 @@ function applyIconAlignment(node: Node, good: Goods): void {
   );
 }
 
+/**
+ * 非物品图标的定位信息（称号 / 特效等）
+ *
+ * 资源路径仍由实体自己带（称号 animation / 特效 resource），配置表里只存
+ * 「这张图怎么在 48×48 槽里显示」。GoodSlot 是唯一读快照 `iconDisplay` 的地方：
+ * 传了 iconRef 就按 kind + refId 查表，查不到才回退到物品图标的旧口径。
+ */
+export interface GoodSlotIconRef {
+  /** 实体类型，与服务端 `icon_display.kind` 同口径：title / effect */
+  kind: string;
+  /** 实体行 id（称号 id / 特效 id） */
+  refId: number;
+  /** resources 相对路径（目录或图集，不含扩展名） */
+  src: string;
+}
+
 /** 统一物品格的数据（不含底图与换装提示：底图由宿主槽位自带） */
 export interface GoodSlotData extends GoodDetailSlotOptions {
   /** null = 空槽，清掉图标 / 边框 / 角标 / 冷却，不碰宿主底图 */
@@ -64,6 +83,8 @@ export interface GoodSlotData extends GoodDetailSlotOptions {
   count?: number;
   /** 冷却文案，直接写到 good_cooldown 的 Label */
   cooldownText?: string;
+  /** 非物品图标：按实体类型 + id 从快照读展示配置（动态/静态、偏移、缩放、帧率、动作） */
+  iconRef?: GoodSlotIconRef;
 }
 
 /** 宿主注入的交互；物品格本身不写死业务（首饰盒只读、背包拖拽等全由宿主决定） */
@@ -86,9 +107,12 @@ export interface GoodSlotHandlers {
  * 首饰盒 holy_* / 商城 / 抽奖）各自维护，GoodSlot 只作为物品内容实例嵌进去，互不冲突。
  *
  * 这里只往已有 Sprite / Label 直接赋值，不 new Node、不 addComponent(UI)、不改颜色效果；
- * good_icon 的 position / scale 按服务端下发的「物品槽对齐」数据设置（48×48 格、原图尺寸居中，
- * 与内外观对齐工作台无关）。首饰盒装备的动画帧走帧动画唯一入口 AnimationHelper（挂到
- * good_icon 本身，不新增节点），静态图标与品质边框同样直接写进对应 Sprite。
+ * good_icon 的 position / scale 按服务端下发的对齐数据设置（48×48 格、原图尺寸居中，
+ * 与内外观对齐工作台无关）。装备仍读它自己的 iconOffsetX/Y/Scale；称号 / 特效等非物品图标
+ * 传 iconRef（实体类型 + id），由这里**唯一**读取快照 `iconDisplay` 段，按配置决定静态单图
+ * 还是帧动画、偏移、缩放、帧率、动作分组。客户端不再硬编码「哪个实体是动态」。
+ * 所有动画帧都走唯一入口 AnimationHelper，挂在 good_icon 本身，不新增节点；静态图标与
+ * 品质边框直接写进对应 Sprite。
  * 鼠标移入默认走 `bindGoodHoverDetail` 打开统一物品详情弹窗；宿主需要自定义详情时传 `onHover` 接管。
  */
 @ccclass("GoodSlotView")
@@ -186,7 +210,7 @@ export default class GoodSlotView extends Component {
     resetIconAlignment(this.iconNode!);
     if (!data.good) return;
 
-    this.fillIcon(this.iconNode!, iconSprite, data.good);
+    this.fillIcon(this.iconNode!, iconSprite, data.good, data);
     this.fillBorder(this.borderNode!, borderSprite, data.good);
     const badge = getStackBadge(data.good, data.count);
     if (badge) {
@@ -235,13 +259,44 @@ export default class GoodSlotView extends Component {
     this.detailDetach = null;
   }
 
-  private fillIcon(node: Node, sprite: Sprite, good: Goods): void {
+  private fillIcon(node: Node, sprite: Sprite, good: Goods, data: GoodSlotData): void {
     const token = this.iconToken;
     node.active = true;
-    // 物品槽对齐（48×48 格里的偏移 / 缩放），静态图与动画帧两条路径共用
-    applyIconAlignment(node, good);
-    const src = good.icon ?? "";
-    if (src.startsWith(ANIMATED_ICON_ROOT)) {
+    const ref = data.iconRef;
+    const config = ref ? iconDisplayOf(ref.kind, ref.refId) : undefined;
+    // 48×48 槽内对齐：非物品图标一律听服务端配置；没有配置行的物品仍走自己的装备对齐字段
+    if (config) {
+      setIconAlignment(node, config.offsetX, config.offsetY, config.scale);
+    } else {
+      applyIconAlignment(node, good);
+    }
+    const src = ref?.src ?? good.icon ?? "";
+
+    // 服务端下发的动态 / 静态口径：GoodSlot 不判断「哪类实体该动」，只读配置里的 animated。
+    // 特效图集按 action 分组取帧，称号这类目录 / 整包图集走 loadLoopFrames —— 这是资源
+    // 加载方式的差别（kind 只决定用哪个 AnimationHelper 入口），不是动态/静态的开关。
+    if (config?.animated && ref) {
+      const defaultRate = ref.kind === "effect" ? EFFECT_FRAME_RATE : FRAME_RATE;
+      const frameRate = config.frameRate > 0 ? config.frameRate : defaultRate;
+      const clip = `${ICON_CLIP_PREFIX}${ref.kind}_${ref.refId}_${src}_${config.action}`;
+      if (ref.kind === "effect") {
+        AnimationHelper.loadFramesForEffect(src, config.action).then((frames) => {
+          if (this.iconToken !== token || !isValid(node, true) || !frames.length) return;
+          AnimationHelper.playFramesWithMode(clip, node, frames, "loop", frames.length / frameRate, 0);
+        });
+      } else {
+        AnimationHelper.loadLoopFrames(src).then((frames) => {
+          if (this.iconToken !== token || !isValid(node, true) || !frames.length) return;
+          AnimationHelper.playLoopWithFrames(clip, node, frames, frameRate);
+        });
+      }
+      return;
+    }
+
+    // 显式静态（配置说静态，或没配置的物品）走单图；装备的动态首饰图仍按路径前缀兼容，
+    // 老调用方一个字都不用改。
+    const explicitStatic = !!config || !!ref;
+    if (!explicitStatic && src.startsWith(ANIMATED_ICON_ROOT)) {
       AnimationHelper.loadFramesFromAtlas(src).then((frames) => {
         if (this.iconToken !== token || !isValid(node, true) || !frames.length) return;
         AnimationHelper.playLoopAtlas(`${ICON_CLIP_PREFIX}${src}`, node, src, FRAME_RATE);

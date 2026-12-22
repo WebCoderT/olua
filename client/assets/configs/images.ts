@@ -114,7 +114,7 @@ export const uiImages = {
   noticeInfoIcon: uiIcon("icon-info"),
 
   // ---------------- 成长入口图标（HUD 底部五颗 .subbtn，#2140） ----------------
-  /** 称号：奖牌；元神：灵焰；转生：旋转箭头；时装：短衫；贵族：王冠 */
+  /** 称号：奖牌；战魂：灵焰；转生：旋转箭头；时装：短衫；贵族：王冠 */
   growthTitleIcon: uiIcon("growth-title"),
   growthSoulIcon: uiIcon("growth-soul"),
   growthRebirthIcon: uiIcon("growth-rebirth"),

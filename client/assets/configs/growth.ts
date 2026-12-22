@@ -1,5 +1,5 @@
 /**
- * 成长线弹窗（战魂 / 称号 / 军衔 / 转生升级四窗 + 称号 / 元神总览两窗）的**运行时数据接口**
+ * 成长线弹窗（战魂 / 称号 / 军衔 / 转生升级四窗 + 称号 / 战魂总览两窗）的**运行时数据接口**
  *
  * #2293 零豁免：本文件不再持有静态 UI 样式（字号 / 几何 / 间距 / 配色）。
  * 三栏布局已烘进各弹窗 prefab（唯一真相），生成期只读镜像在
@@ -30,22 +30,22 @@ interface ListViewportData {
 /** 战魂弹窗运行时数据 */
 export const warSoulDialogLayout: DialogShellData & UpgradeTextData = {
   name: "war_soul_dialog",
-  title: "战魂",
+  title: "战魂进阶",
   size: Size.ZERO.clone().set(800, 460),
   upgradeButton: { text: "升 级", maxedText: "已满级", lockedText: "不可续升" },
 };
 
-/** 称号升级弹窗运行时数据（三态文案已烘进 TitleUpgradeDialog.prefab，运行时只切 active） */
+/** 称号进阶弹窗运行时数据（按钮文案走 texts.ts 的通用三态 key） */
 export const titleUpgradeDialogLayout: DialogShellData = {
   name: "title_upgrade_dialog",
-  title: "称号",
+  title: "称号进阶",
   size: Size.ZERO.clone().set(800, 460),
 };
 
 /** 军衔进阶弹窗运行时数据（徽记几何烘在 RankUpgradeDialog.prefab） */
 export const rankUpgradeDialogLayout: DialogShellData & ListViewportData = {
   name: "rank_upgrade_dialog",
-  title: "军衔",
+  title: "军衔进阶",
   size: Size.ZERO.clone().set(800, 460),
   list: { size: Size.ZERO.clone().set(154, 336), name: "rank_list" },
 };
@@ -53,7 +53,7 @@ export const rankUpgradeDialogLayout: DialogShellData & ListViewportData = {
 /** 转生弹窗运行时数据（徽记几何烘在 RebirthDialog.prefab） */
 export const rebirthDialogLayout: DialogShellData = {
   name: "rebirth_dialog",
-  title: "转生",
+  title: "转生进阶",
   size: Size.ZERO.clone().set(800, 460),
 };
 
@@ -72,10 +72,10 @@ export const titleWardrobeLayout: DialogShellData & WardrobeData = {
   noneCard: { label: "不佩戴（隐藏名牌）" },
 };
 
-/** 元神总览弹窗运行时数据 */
+/** 战魂总览弹窗运行时数据 */
 export const soulWardrobeLayout: typeof titleWardrobeLayout = {
   name: "soul_wardrobe_dialog",
-  title: "元神总览",
+  title: "战魂总览",
   size: Size.ZERO.clone().set(800, 460),
   list: { name: "soul_wardrobe_list" },
   noneCard: { label: "不佩戴（隐藏灵体）" },

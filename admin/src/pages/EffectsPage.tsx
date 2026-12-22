@@ -4,6 +4,7 @@ import { formatTime, PERMISSION, effectsApi } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EntityCard } from "../components/EntityCard";
 import { FrameAnimation } from "../components/FrameAnimation";
+import { IconSlotAlignEditor, DEFAULT_ICON_SLOT_ALIGN, type IconSlotAlignValue } from "../components/IconSlotAlignEditor";
 import { IconField } from "../components/ImagePicker";
 import { Modal } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
@@ -64,6 +65,10 @@ type EffectForm = {
   offsets: EffectOffset[];
   scale: string;
   note: string;
+  /** 48×48 图标槽：是否按帧播 + 对齐（与特效在世界里的 8 方向偏移是两回事） */
+  iconAnimated: boolean;
+  iconAlign: IconSlotAlignValue;
+  iconFrameRate: string;
 };
 
 /** 空表单：新建时的默认值（与服务端默认值一致，别让两端理解不同） */
@@ -78,6 +83,9 @@ function emptyForm(): EffectForm {
     offsets: emptyEffectOffsets(),
     scale: "1",
     note: "",
+    iconAnimated: true,
+    iconAlign: { ...DEFAULT_ICON_SLOT_ALIGN },
+    iconFrameRate: "0",
   };
 }
 
@@ -93,6 +101,13 @@ function formOf(item: Effect): EffectForm {
     offsets: normalizeEffectOffsets(item.offsets),
     scale: String(item.scale ?? 1),
     note: item.note ?? "",
+    iconAnimated: item.iconDisplay?.animated ?? true,
+    iconAlign: {
+      offsetX: item.iconDisplay?.offsetX ?? 0,
+      offsetY: item.iconDisplay?.offsetY ?? 0,
+      scale: item.iconDisplay?.scale ?? 1,
+    },
+    iconFrameRate: String(item.iconDisplay?.frameRate ?? 0),
   };
 }
 
@@ -191,6 +206,8 @@ export function EffectsPage() {
     }
     const scale = Number(value.scale);
     if (!Number.isFinite(scale) || scale < 0.1 || scale > 10) return "缩放要在 0.1 ~ 10 之间";
+    const iconRate = Number(value.iconFrameRate);
+    if (!Number.isInteger(iconRate) || iconRate < 0 || iconRate > 60) return "图标帧率要在 0 ~ 60 之间";
     return null;
   };
 
@@ -213,6 +230,14 @@ export function EffectsPage() {
         offsets: form.offsets,
         scale: Number(form.scale) || 1,
         note: form.note,
+        iconDisplay: {
+          animated: form.iconAnimated,
+          offsetX: form.iconAlign.offsetX,
+          offsetY: form.iconAlign.offsetY,
+          scale: form.iconAlign.scale,
+          frameRate: form.iconAnimated ? Number(form.iconFrameRate) : 0,
+          action: form.action.trim(),
+        },
       };
       if (editing) {
         await effectsApi.update(String(editing.id), body as UpdateEffect);
@@ -406,6 +431,40 @@ export function EffectsPage() {
                 ) : null}
               </Select>
             </Field>
+            <div className="flex flex-col gap-3 rounded-lg border border-line-strong/60 bg-surface-2/40 p-3">
+              <div className="flex items-center gap-2">
+                <input
+                  id="effect-icon-animated"
+                  type="checkbox"
+                  checked={form.iconAnimated}
+                  onChange={(event) => setForm({ ...form, iconAnimated: event.target.checked })}
+                  className="h-4 w-4 accent-gold"
+                />
+                <label htmlFor="effect-icon-animated" className="text-xs text-ink-2">
+                  动态图标（贵族特权等 48×48 槽内按帧循环播；取消勾选按静态单图加载）
+                </label>
+              </div>
+              {form.iconAnimated ? (
+                <Field label="图标帧率" hint="0 = 用客户端缺省（12 帧/秒）">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={60}
+                    value={form.iconFrameRate}
+                    onChange={(event) => setForm({ ...form, iconFrameRate: event.target.value })}
+                  />
+                </Field>
+              ) : null}
+              <IconSlotAlignEditor
+                icon={form.resource}
+                value={form.iconAlign}
+                onChange={(next) => setForm({ ...form, iconAlign: next })}
+                animated={form.iconAnimated}
+                action={form.action}
+                frameRate={Number(form.iconFrameRate) || 12}
+                title="特效图标对齐（48×48 · good_icon）"
+              />
+            </div>
             <Field label="播放形态" hint="状态类常配「停在尾帧」做驻场；区域类常配「循环」">
               <Select
                 value={form.playMode}

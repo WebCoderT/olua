@@ -4861,6 +4861,33 @@ export type ConfigAttributes = {
   taoistDefense: ConfigAttributeRange;
 };
 
+export type IconDisplay = {
+  /**
+   * 是否动态图标（true = 按帧动画循环播，false = 静态单图）
+   */
+  animated: boolean;
+  /**
+   * 48×48 槽内水平偏移（右为正，像素）
+   */
+  offsetX: number;
+  /**
+   * 48×48 槽内垂直偏移（上为正，像素）
+   */
+  offsetY: number;
+  /**
+   * 等比缩放（1 = 原图尺寸）
+   */
+  scale: number;
+  /**
+   * 动态帧率（每秒帧数；0 = 走域缺省）
+   */
+  frameRate: number;
+  /**
+   * 特效动作分组（空串 = 整包播；称号不用）
+   */
+  action: string;
+};
+
 export type Title = {
   /**
    * 行 id（#1727 起由服务端分配，运营不填也改不了；序号本身没有业务含义）
@@ -4898,6 +4925,10 @@ export type Title = {
    * 八项属性加成
    */
   attributes: ConfigAttributes;
+  /**
+   * 图标展示配置（48×48 槽内的动态/静态、偏移、缩放；没有配置行时客户端回退缺省）
+   */
+  iconDisplay?: IconDisplay | null;
   /**
    * 最近更新时间（毫秒）
    */
@@ -4941,6 +4972,33 @@ export type TitleUpgradeOrder = {
   ids: number[];
 };
 
+export type IconDisplayInput = {
+  /**
+   * 是否动态图标（缺省 false）
+   */
+  animated?: boolean;
+  /**
+   * 水平偏移（右为正，缺省 0）
+   */
+  offsetX?: number;
+  /**
+   * 垂直偏移（上为正，缺省 0）
+   */
+  offsetY?: number;
+  /**
+   * 等比缩放（缺省 1）
+   */
+  scale?: number;
+  /**
+   * 动态帧率（缺省 0 = 走域缺省）
+   */
+  frameRate?: number;
+  /**
+   * 特效动作分组（缺省空串）
+   */
+  action?: string;
+};
+
 export type CreateTitle = {
   /**
    * 名称
@@ -4970,6 +5028,10 @@ export type CreateTitle = {
    * 八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）
    */
   attributes?: ConfigAttributes;
+  /**
+   * 图标展示配置（新建时一起写；不传 = 静态缺省）
+   */
+  iconDisplay?: IconDisplayInput;
 };
 
 export type UpdateTitle = {
@@ -5001,6 +5063,10 @@ export type UpdateTitle = {
    * 八项属性（**整份提交、整份替换**，不传则不改；区间型要求 0 ≤ min ≤ max）
    */
   attributes?: ConfigAttributes;
+  /**
+   * 图标展示配置（整份提交；不传则不改）
+   */
+  iconDisplay?: IconDisplayInput;
 };
 
 export type Soul = {
@@ -5255,6 +5321,10 @@ export type Effect = {
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
+  /**
+   * 图标展示配置（48×48 槽内的动态/静态、偏移、缩放；没有配置行时回退缺省）
+   */
+  iconDisplay?: IconDisplay | null;
   /**
    * 被多少个技能 / 状态引用（列表页用；详情 / 客户端配置里不带）
    */
@@ -5958,6 +6028,10 @@ export type CreateEffect = {
    * 备注（≤200 字）
    */
   note?: string;
+  /**
+   * 图标展示配置（48×48 槽内的动态/静态、偏移、缩放；整份提交，不传则不改）
+   */
+  iconDisplay?: IconDisplayInput;
 };
 
 export type UpdateEffect = {
@@ -5997,6 +6071,10 @@ export type UpdateEffect = {
    * 备注（≤200 字）
    */
   note?: string;
+  /**
+   * 图标展示配置（48×48 槽内的动态/静态、偏移、缩放；整份提交，不传则不改）
+   */
+  iconDisplay?: IconDisplayInput;
 };
 
 export type EffectDeleted = {
@@ -10294,6 +10372,41 @@ export type UpdateGrowthScalar = {
   value: number;
 };
 
+export type IconDisplayEntry = {
+  /**
+   * 是否动态图标（true = 按帧动画循环播，false = 静态单图）
+   */
+  animated: boolean;
+  /**
+   * 48×48 槽内水平偏移（右为正，像素）
+   */
+  offsetX: number;
+  /**
+   * 48×48 槽内垂直偏移（上为正，像素）
+   */
+  offsetY: number;
+  /**
+   * 等比缩放（1 = 原图尺寸）
+   */
+  scale: number;
+  /**
+   * 动态帧率（每秒帧数；0 = 走域缺省）
+   */
+  frameRate: number;
+  /**
+   * 特效动作分组（空串 = 整包播；称号不用）
+   */
+  action: string;
+  /**
+   * 实体类型：title = 称号，effect = 特效
+   */
+  kind: "title" | "effect";
+  /**
+   * 实体行 id（称号 = titles.id，特效 = effects.id）
+   */
+  refId: number;
+};
+
 export type Monster = {
   /**
    * 怪物 key（configs/monster 的关联键，如 "1"）
@@ -10906,6 +11019,10 @@ export type GameConfigSnapshot = {
    * 称号配置（34 阶，含渠道与升级链顺序）
    */
   titles: Title[];
+  /**
+   * 通用图标展示配置（按 kind + refId 定位）：48×48 槽内的动态/静态、偏移、缩放、帧率、特效动作分组。GoodSlot 是唯一消费方；称号 / 特效的资源路径仍取各自实体
+   */
+  iconDisplay: IconDisplayEntry[];
   /**
    * 战魂配置（37 阶，含升级链顺序）
    */

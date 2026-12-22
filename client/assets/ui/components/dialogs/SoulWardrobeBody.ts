@@ -4,7 +4,7 @@ import GrowthWardrobeBody from "./GrowthWardrobeBody";
 const { ccclass } = _decorator;
 
 /**
- * 战魂（元神）总览弹窗**本体**组件（#2178 拆分：两窗中栏几何不同，各自一份 prefab）
+ * 战魂总览弹窗**本体**组件（#2178 拆分：两窗中栏几何不同，各自一份 prefab）
  *
  * 本体是 `ui/prefabs/dialogs/SoulWardrobeDialog.prefab`，Game.start 注入。
  * 与称号总览共用 `GrowthWardrobeDialog` 引擎与公共 Body 槽位；差异（立绘槽 300×224 /

@@ -1,11 +1,13 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
 import { isValid, Node, Vec2 } from "cc";
+import GoodSlotView, { type GoodSlotIconRef } from "../common/GoodSlotView";
+import type { Goods } from "../../../types/good";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import RoleUIManager from "../../core/RoleUIManager";
 import StorageManager from "../../core/StorageManager";
 import HoverTipManager from "../../core/HoverTipManager";
-import { nobleProgress, nobleTiers, statuses, getTitleLevel } from "../../../configs/game-config";
+import { nobleProgress, nobleTiers, statuses } from "../../../configs/game-config";
 import type { NobleTierConfig } from "../../../types/noble";
 import { nobleDiscountLabel } from "../../../types/noble";
 import type { StatusId } from "../../../types/status";
@@ -31,16 +33,16 @@ const layout = nobleDialogLayout;
  * - 当前档 / 进度 / 累计额度 = `nobleProgress(role.rechargeTotal)`（现算纯函数，服务端权威）；
  * - 「专属状态」卡从 `statusIds` 关联真实 `statuses` 快照取数（客户端零判定）。
  *
- * 静态件全在 `NobleDialog.prefab`（#1810 prefab-only）；左列 6 行档位卡片 / 中栏文字 /
- * 右栏三张特权卡都在 prefab 里可见，运行时只改 Label.string 与两态 active。
+ * 静态件全在 `NobleDialog.prefab`（#1810 prefab-only）：左列档位卡 / 中栏文字 / 右栏 kv / 三项特权槽。
+ * 左列卡用 Card.prefab 实例化；三项特权槽由 prefab 烘 Slot，运行时下挂 GoodSlot 只填图标，
+ * 没有数据时整行（Slot + 左侧标签）隐藏，不留占位。
  * 缺 prefab 注入 / 引用不全时只告警不出窗（无手拼兜底，免得露空壳）。
  */
 export default class NobleDialog {
   /** 当前预览的档位 id（点左列切换；缺省 = 玩家当前档，没档 = 第一档） */
   private selectedId: number | null = null;
-  private listContent: Node | null = null;
-  /** 已经绑过点击的静态档位行（每次开窗都是新实例，不跨窗复用） */
-  private boundRows = new WeakSet<Node>();
+  /** 左侧档位卡池（Card.prefab 运行时实例化；每次开窗新建，关窗随实例回收） */
+  private cards: Array<{ node: Node; tier: NobleTierConfig; card: Card }> = [];
   private view: NobleBody | null = null;
   /** 当前打开的弹窗节点（订阅退订与重复打开收尾都认它） */
   private dialogNode: Node | null = null;
@@ -80,14 +82,13 @@ export default class NobleDialog {
       if (this.dialogNode === dialog) {
         this.dialogNode = null;
         this.view = null;
-        this.listContent = null;
+        this.cards = [];
       }
     });
     const progress = nobleProgress(StorageManager.findOnlineRole()?.rechargeTotal ?? 0);
     // 缺省选中：玩家当前档，没档则第一档，仍没有就 null
     this.selectedId = progress.current?.id ?? nobleTiers[0]?.id ?? null;
-    this.listContent = this.view.content;
-    this.bindTierRows();
+    this.buildCardPool();
     this.view.mallButton?.onTap(() => this.onGoMall?.(), this);
     bindNestedShell(dialog, { name: layout.name, title: getText("noble_dialog_title"), size: layout.size });
     LayerManager.addDialogToUILayer(dialog);
@@ -130,37 +131,45 @@ export default class NobleDialog {
     this.renderPrivileges(view, selected, value);
   }
 
-  /** 静态档位行只绑一次点击；刷新时不再 new Node / addChild */
-  private bindTierRows() {
-    const content = this.listContent;
-    if (!content) return;
-    for (let i = 0; i < 6; i += 1) {
-      const row = content.getChildByName(`noble_tier_${i + 1}`);
-      if (!row || this.boundRows.has(row)) continue;
-      this.boundRows.add(row);
-      blockClickThrough(row);
-      SoundManager.bindClick(row);
-      row.on(Node.EventType.TOUCH_END, () => {
-        const tier = nobleTiers[i];
-        if (!tier || this.selectedId === tier.id) return;
+  /** 用 Card.prefab 建左侧档位卡池（prefab 只留 content 容器，卡片运行时实例化） */
+  private buildCardPool() {
+    const content = this.view?.content;
+    if (!content) {
+      throw new Error("[noble] NobleDialog.prefab 引用不全：content 未绑定");
+    }
+    const prefab = Card.getPrefab();
+    if (!prefab) {
+      throw new Error("[noble] Card.prefab 未注入：Game.scene 的 cardPrefab 未绑定（fail fast）");
+    }
+    // 每次 open 都是新实例；仍清一次，避免异常重入叠卡。
+    for (const child of content.children.slice()) {
+      child.removeFromParent();
+      child.destroy();
+    }
+    this.cards = nobleTiers.map((tier) => {
+      const node = mountPrefab(prefab);
+      const card = node.getComponent(Card);
+      if (!card) {
+        node.destroy();
+        throw new Error("[noble] Card.prefab 缺 Card 组件");
+      }
+      node.name = `noble_tier_${tier.id}`;
+      node.on(Node.EventType.TOUCH_END, () => {
+        if (this.selectedId === tier.id) return;
         this.selectedId = tier.id;
         this.refresh();
       }, this);
-    }
+      SoundManager.bindClick(node);
+      blockClickThrough(node);
+      content.addChild(node);
+      return { node, tier, card };
+    });
   }
 
   /** 只改 Card 实例的数据与选中态；底板 / 文案槽位都在 Card.prefab */
   private renderList() {
-    if (!this.listContent) return;
     const value = StorageManager.findOnlineRole()?.rechargeTotal ?? 0;
-    for (let i = 0; i < 6; i += 1) {
-      const row = this.listContent.getChildByName(`noble_tier_${i + 1}`);
-      if (!row) continue;
-      const tier = nobleTiers[i];
-      row.active = !!tier;
-      if (!tier) continue;
-      const card = row.getComponent(Card);
-      if (!card) continue;
+    for (const { tier, card } of this.cards) {
       card.applyData(
         tier.id,
         tier.label,
@@ -196,67 +205,71 @@ export default class NobleDialog {
     return getText("noble_progress_none", { value: progress.value });
   }
 
-  /** 右栏四项特权 + 门槛/累计 kv（三张卡都在 prefab，运行时只 apply） */
+  /** 右栏四项特权 + 门槛/累计 kv（三项特权槽按节点名取，Slot 下挂 GoodSlot 填静态图或动态帧） */
   private renderPrivileges(view: NobleBody, tier: NobleTierConfig | null, value: number) {
     // 折扣展示由数字现算（#1957：数字唯一真相在库，「9 折」不再是第二份文案）
     if (view.discountLabel) {
       view.discountLabel.string = nobleDiscountLabel(tier?.discount ?? 0) || getText("noble_dialog_no_discount");
     }
-    this.renderStatusCard(view, tier);
-    this.renderTitleCard(view, tier?.title);
-    this.renderEffectCard(view, tier?.effect);
+    // 状态取该档第一个挂的真实 status（静态单图）；称号 / 特效只把「实体类型 + id + 图源」
+    // 交给 GoodSlot，由它在快照 iconDisplay 里查动态/静态、偏移、缩放、帧率、动作分组。
+    const statusId = tier?.statusIds?.[0] as StatusId | undefined;
+    const status = statusId ? statuses.get(statusId) : undefined;
+    this.fillPrivilegeRow(view, "row-001", { staticIcon: status?.icon ?? "" });
+    this.fillPrivilegeRow(view, "row-002", {
+      iconRef: tier?.title
+        ? { kind: "title", refId: tier.title.id, src: tier.title.animation }
+        : undefined,
+    });
+    this.fillPrivilegeRow(view, "row-003", {
+      iconRef: tier?.effect
+        ? { kind: "effect", refId: tier.effect.id, src: tier.effect.resource }
+        : undefined,
+    });
     if (view.thresholdLabel) {
       view.thresholdLabel.string = `${tier ? tier.threshold : nobleTiers[0]?.threshold ?? 0} 元`;
     }
     if (view.rechargeLabel) view.rechargeLabel.string = `${value} 元`;
   }
 
-  /** 专属状态：取该档第一个挂的真实 status（服务端权威快照），卡片两态与悬停数据都来自它 */
-  private renderStatusCard(view: NobleBody, tier: NobleTierConfig | null) {
-    const statusId = tier?.statusIds?.[0] as StatusId | undefined;
-    const status = statusId ? statuses.get(statusId) : undefined;
-    view.statusCard?.apply({
-      active: !!status,
-      glyph: Array.from(status?.label ?? "")[0] ?? "贵",
-      title: status?.label ?? "",
-      description: status?.description ?? "",
-      icon: status?.icon,
-      hoverIcon: status?.icon,
-      hoverRows: [
-        getText("noble_dialog_status_tag"),
-        `${getText("noble_dialog_status_effect")}：${status?.description || "—"}`,
-      ],
-      hoverDescription: getText("noble_dialog_status_tip"),
-    });
-  }
-
-  /** 称号卡：名牌动画由卡片组件播在 prefab 的图标槽上，没关联就切未激活态 */
-  private renderTitleCard(view: NobleBody, title: NobleTierConfig["title"]) {
-    const name = title?.label ?? "";
-    view.titleCard?.apply({
-      active: !!name,
-      glyph: Array.from(name)[0] ?? "贵",
-      title: name,
-      description: title?.description ?? "",
-      animation: title?.animation,
-      frameRate: title && name ? getTitleLevel(title.id)?.animationFrameRate ?? 0 : 0,
-      hoverRows: [getText("noble_dialog_title_tag"), title?.description || "—"],
-      hoverDescription: getText("noble_dialog_title_tip"),
-    });
-  }
-
-  /** 特效卡：循环特效帧由卡片组件播在 prefab 的图标槽上，没关联就切未激活态 */
-  private renderEffectCard(view: NobleBody, effect: NobleTierConfig["effect"]) {
-    const name = effect?.name || effect?.resource || "";
-    view.effectCard?.apply({
-      active: !!effect && !!name,
-      glyph: Array.from(name)[0] ?? "贵",
-      title: name,
-      description: effect?.resource ?? "",
-      effect: effect?.resource,
-      action: effect?.action,
-      hoverRows: [getText("noble_dialog_effect_tag"), effect?.resource ?? ""],
-      hoverDescription: getText("noble_dialog_effect_tip"),
-    });
+  /**
+   * 一项特权行：row-00N 是 prefab 烘的整行（label + value/Slot.prefab）。
+   * 称号 / 特效只给 GoodSlot 实体类型 + id + 图源，展示口径由它读快照配置；
+   * 没有资源就把整行（连左侧文字）隐藏，不留占位；GoodSlot 复用不重复实例化。
+   * 特权不是物品，传最小 Goods 并禁掉物品详情悬停（同技能行口径）。
+   */
+  private fillPrivilegeRow(
+    view: NobleBody,
+    rowName: string,
+    source: { staticIcon?: string; iconRef?: GoodSlotIconRef },
+  ): void {
+    const right = view.node.getChildByName("noble_content");
+    const row = right?.getChildByName(rowName);
+    const hasContent = !!source.iconRef?.src || !!source.staticIcon;
+    if (!hasContent) {
+      if (row) row.active = false;
+      return;
+    }
+    if (!row) {
+      throw new Error(`[noble] NobleDialog.prefab 缺特权行 ${rowName}`);
+    }
+    row.active = true;
+    const slot = row.getChildByName("value");
+    if (!slot) {
+      throw new Error(`[noble] NobleDialog.prefab 特权行 ${rowName} 缺 value(Slot)`);
+    }
+    let goodSlot = slot.getComponentInChildren(GoodSlotView);
+    if (!goodSlot) {
+      const node = GoodSlotView.instantiate();
+      slot.addChild(node);
+      goodSlot = node.getComponent(GoodSlotView)!;
+    }
+    goodSlot.apply(
+      {
+        good: { icon: source.iconRef?.src ?? source.staticIcon ?? "" } as Goods,
+        iconRef: source.iconRef,
+      },
+      { onHover: () => {} },
+    );
   }
 }

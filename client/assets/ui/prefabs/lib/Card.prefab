@@ -40,17 +40,17 @@
     "_active": true,
     "_components": [
       {
-        "__id__": 77
+        "__id__": 78
       },
       {
-        "__id__": 79
+        "__id__": 80
       },
       {
-        "__id__": 81
+        "__id__": 82
       }
     ],
     "_prefab": {
-      "__id__": 83
+      "__id__": 84
     },
     "_lpos": {
       "__type__": "cc.Vec3",
@@ -671,8 +671,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 4.834177901105184,
-      "height": 22.680000000000003
+      "width": 4.833555849280839,
+      "height": 22.68
     }
   },
   {
@@ -992,6 +992,9 @@
       },
       {
         "__id__": 75
+      },
+      {
+        "__id__": 77
       }
     ],
     "removedComponents": []
@@ -1022,7 +1025,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": 64.961,
+      "x": 79.346,
       "y": 0,
       "z": 0
     }
@@ -1043,8 +1046,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 29.68680032869665,
-      "height": 16.380000000000003
+      "width": 29.698674998476356,
+      "height": 16.38
     }
   },
   {
@@ -1172,6 +1175,20 @@
     ]
   },
   {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 62
+    },
+    "propertyPath": [
+      "_anchorPoint"
+    ],
+    "value": {
+      "__type__": "cc.Vec2",
+      "x": 1,
+      "y": 0.5
+    }
+  },
+  {
     "__type__": "cc.UITransform",
     "_name": "Card",
     "_objFlags": 0,
@@ -1181,7 +1198,7 @@
     },
     "_enabled": true,
     "__prefab": {
-      "__id__": 78
+      "__id__": 79
     },
     "_contentSize": {
       "__type__": "cc.Size",
@@ -1209,7 +1226,7 @@
     },
     "_enabled": true,
     "__prefab": {
-      "__id__": 80
+      "__id__": 81
     },
     "step": 1,
     "label": "初出茅庐",
@@ -1255,7 +1272,7 @@
     },
     "_enabled": true,
     "__prefab": {
-      "__id__": 82
+      "__id__": 83
     },
     "_opacity": 255,
     "_id": ""

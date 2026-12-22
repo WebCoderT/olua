@@ -60,19 +60,6 @@ export default class TitleUpgradeBody extends GrowthUpgradeBodyBase {
   /** 中栏名牌动画的图片空槽（prefab 烘位置/尺寸，运行时只换帧播动画） */
   @property({ type: Node })
   public animationNode: Node | null = null;
-  /**
-   * 升级按钮的另外两态（prefab 烘死的静态按钮，文案 / 灰底 / 几何全在 prefab）。
-   * `upgradeButtonNode`（基类）= 正常态；这两枚默认 active=false，
-   * 运行时按状态只切 active，不再 setText。
-   */
-  @property({ type: Node })
-  public upgradeButtonMaxedNode: Node | null = null;
-  @property({ type: Node })
-  public upgradeButtonLockedNode: Node | null = null;
-
-  /** 左侧卡片样例（prefab 烘的一张 Card 实例；运行时按它批量克隆，样式改这里即生效） */
-  @property({ type: Node })
-  public cardSampleNode: Node | null = null;
 
   /** 动画节点上的 Sprite（换帧用；节点样式归 prefab） */
   public get animationSprite(): Sprite | null {

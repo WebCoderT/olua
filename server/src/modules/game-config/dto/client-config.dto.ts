@@ -35,6 +35,7 @@ import { TitleDto } from "./title.dto";
 import { GuideStepDto } from "./guide.dto";
 import { AudioConfigDto } from "../../audio-setting/dto/audio-setting.dto";
 import { EquipmentAppearanceDto } from "./equipment-appearance.dto";
+import { IconDisplayEntryDto } from "./icon-display.dto";
 
 /**
  * 玩家侧配置快照（#294）
@@ -51,6 +52,15 @@ export class GameConfigSnapshotDto {
   @ApiProperty({ description: "称号配置（34 阶，含渠道与升级链顺序）", type: [TitleDto] })
   @Type(() => TitleDto)
   titles!: TitleDto[];
+
+  @ApiProperty({
+    description:
+      "通用图标展示配置（按 kind + refId 定位）：48×48 槽内的动态/静态、偏移、缩放、帧率、特效动作分组。" +
+      "GoodSlot 是唯一消费方；称号 / 特效的资源路径仍取各自实体",
+    type: [IconDisplayEntryDto],
+  })
+  @Type(() => IconDisplayEntryDto)
+  iconDisplay!: IconDisplayEntryDto[];
 
   @ApiProperty({ description: "战魂配置（37 阶，含升级链顺序）", type: [SoulDto] })
   @Type(() => SoulDto)

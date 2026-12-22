@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
 import { ACQUIRE_CHANNEL_LABELS, AcquireChannel, SKILL_OWNER_LABELS } from "../../common/constants/game-config";
+import { ICON_DISPLAY_KIND } from "../../common/constants/icon-display";
 import { ConfigOwnerValue, idRuleText, ownerOfConfigId } from "../../common/constants/config-id";
 import { BizException } from "../../common/errors/biz.exception";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
@@ -16,6 +17,7 @@ import {
 import { MallRepository } from "../../database/repositories/mall.repository";
 import { EquipAlignRepository } from "../../database/repositories/equip-align.repository";
 import { EquipInAlignRepository } from "../../database/repositories/equip-in-align.repository";
+import { IconDisplayRepository } from "../../database/repositories/icon-display.repository";
 import { FashionRepository, FashionListOptions } from "../../database/repositories/fashion.repository";
 import { ItemRepository, ItemListOptions } from "../../database/repositories/item.repository";
 import { MoneyItemRepository, MoneyItemListOptions } from "../../database/repositories/money-item.repository";
@@ -299,6 +301,7 @@ import {
   UpgradeOrderDto,
 } from "./dto/title.dto";
 import { GrowthAnimationsDto } from "./dto/growth-animation.dto";
+import { IconDisplayDto, IconDisplayEntryDto, IconDisplayInputDto } from "./dto/icon-display.dto";
 
 /** 列表默认每页条数：34 / 37 行一页装得下，默认就是全量价目表 */
 const DEFAULT_PAGE_SIZE = 100;
@@ -350,6 +353,8 @@ export class GameConfigService {
     /** 删装备时连带清掉指向它的工作台几何（#773） */
     private readonly equipAligns: EquipAlignRepository,
     private readonly equipInAligns: EquipInAlignRepository,
+    /** 通用图标展示配置（称号 / 特效的 48×48 动态静态与对齐；随快照下发） */
+    private readonly iconDisplay: IconDisplayRepository,
     private readonly drugs: DrugRepository,
     private readonly items: ItemRepository,
     private readonly moneyItems: MoneyItemRepository,
@@ -462,6 +467,71 @@ export class GameConfigService {
     return out;
   }
 
+  // —— 通用图标展示配置（称号 / 特效共用；资源路径仍在各自实体上）——
+
+  /**
+   * 没有配置行时的口径（只为已经存在的称号 / 特效造缺省，不改库）
+   *
+   * 称号 / 特效的资源本来就是帧图集，所以缺省是「动态循环」而不是静态单图 ——
+   * 这样老数据没经过管理端勾选也照旧能播；运营一保存就把显式配置落进 icon_display。
+   */
+  private defaultIconDisplay(kind: string, refId: number): IconDisplayDto | null {
+    if (kind === ICON_DISPLAY_KIND.TITLE) {
+      const row = this.titles.findById(refId);
+      if (!row) return null;
+      const rate = row.animation_frame_rate > 0 && row.animation_frame_rate <= 60 ? row.animation_frame_rate : 10;
+      const config = IconDisplayDto.defaults();
+      config.animated = true;
+      config.frameRate = rate;
+      return config;
+    }
+    if (kind === ICON_DISPLAY_KIND.EFFECT) {
+      const row = this.effectsRepo.findById(refId);
+      if (!row) return null;
+      const config = IconDisplayDto.defaults();
+      config.animated = true;
+      config.action = row.action ?? "";
+      return config;
+    }
+    return null;
+  }
+
+  /** 管理端编辑弹窗回显用：显式配置优先，没有就给同口径缺省 */
+  private iconDisplayOf(kind: string, refId: number): IconDisplayDto | null {
+    const row = this.iconDisplay.get(kind, refId);
+    return row ? IconDisplayDto.from(row) : this.defaultIconDisplay(kind, refId);
+  }
+
+  /** 提交时整份覆盖；不传字段按缺省补（与 IconSlotAlignEditor 的取值范围同源） */
+  private saveIconDisplay(kind: string, refId: number, input?: IconDisplayInputDto): void {
+    if (!input) return;
+    this.iconDisplay.upsert(input.normalize().toRow(kind, refId, Date.now()));
+  }
+
+  /**
+   * 快照段：所有称号 / 特效各一条（显式配置优先）+ 其他已配实体
+   *
+   * 不靠「客户端按类型猜」：缺省也在这里物化成完整配置，GoodSlot 只管照着播。
+   */
+  iconDisplayEntries(): IconDisplayEntryDto[] {
+    const entries = new Map<string, IconDisplayEntryDto>();
+    const add = (kind: string, refId: number) => {
+      const key = `${kind}:${refId}`;
+      if (entries.has(key)) return;
+      const config = this.iconDisplayOf(kind, refId);
+      if (!config) return;
+      const entry = new IconDisplayEntryDto();
+      Object.assign(entry, config);
+      entry.kind = kind;
+      entry.refId = refId;
+      entries.set(key, entry);
+    };
+    for (const row of this.titles.list({ page: 1, size: 1_000_000 })) add(ICON_DISPLAY_KIND.TITLE, row.id);
+    for (const row of this.effectsRepo.listAll()) add(ICON_DISPLAY_KIND.EFFECT, row.id);
+    for (const row of this.iconDisplay.listAll()) add(row.kind, row.ref_id);
+    return [...entries.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.refId - b.refId);
+  }
+
   // —— 称号 ——
 
   listTitles(query: TitleQueryDto): PageResult<TitleDto> {
@@ -475,7 +545,12 @@ export class GameConfigService {
     };
     const rows = this.titles.list(options);
     const total = this.titles.count(options);
-    return { list: rows.map(TitleDto.from), total, page: options.page, size: options.size };
+    return {
+      list: rows.map((row) => TitleDto.from(row, this.iconDisplayOf(ICON_DISPLAY_KIND.TITLE, row.id))),
+      total,
+      page: options.page,
+      size: options.size,
+    };
   }
 
   /**
@@ -505,8 +580,10 @@ export class GameConfigService {
       ...attributeColumns(attributes),
       updated_at: now,
     });
+    this.saveIconDisplay(ICON_DISPLAY_KIND.TITLE, id, dto.iconDisplay);
     this.touchRuntime();
-    return TitleDto.from(this.requireTitle(id));
+    const row = this.requireTitle(id);
+    return TitleDto.from(row, this.iconDisplayOf(ICON_DISPLAY_KIND.TITLE, id));
   }
 
   updateTitle(id: number, dto: UpdateTitleDto): TitleDto {
@@ -547,8 +624,10 @@ export class GameConfigService {
       updated_at: Date.now(),
     };
     this.titles.update(next);
+    this.saveIconDisplay(ICON_DISPLAY_KIND.TITLE, id, dto.iconDisplay);
     this.touchRuntime();
-    return TitleDto.from(this.requireTitle(id));
+    const row = this.requireTitle(id);
+    return TitleDto.from(row, this.iconDisplayOf(ICON_DISPLAY_KIND.TITLE, id));
   }
 
   /**
@@ -573,9 +652,11 @@ export class GameConfigService {
         `称号 #${id} 仍被 ${nobleRefs.length} 处贵族档引用（${names}），先取消关联再删`,
       );
     }
+    const iconDisplay = this.iconDisplayOf(ICON_DISPLAY_KIND.TITLE, id);
     this.titles.remove(id);
+    this.iconDisplay.remove(ICON_DISPLAY_KIND.TITLE, id);
     this.touchRuntime();
-    return TitleDto.from(existing);
+    return TitleDto.from(existing, iconDisplay);
   }
 
   /** 称号动画清单：现扫 `resources/title`（下拉数据源，与 `GET /admin/maps/resources` 同一范式） */
@@ -585,7 +666,9 @@ export class GameConfigService {
 
   /** 称号成长列表：upgrade 渠道按顺序号升序（独立于主列表的「升级链」视图） */
   listUpgradeTitles(): TitleDto[] {
-    return this.titles.listUpgrade().map(TitleDto.from);
+    return this.titles
+      .listUpgrade()
+      .map((row) => TitleDto.from(row, this.iconDisplayOf(ICON_DISPLAY_KIND.TITLE, row.id)));
   }
 
   /**
@@ -2985,7 +3068,13 @@ export class GameConfigService {
     const total = this.effectsRepo.count(options);
     return {
       // 引用数是列表上的「被几个技能用着」：删除前运营先能看到它是不是公共特效
-      list: rows.map((row) => EffectDto.from(row, this.effectsRepo.countReferences(row.id))),
+      list: rows.map((row) =>
+        EffectDto.from(
+          row,
+          this.effectsRepo.countReferences(row.id),
+          this.iconDisplayOf(ICON_DISPLAY_KIND.EFFECT, row.id),
+        ),
+      ),
       total,
       page: options.page,
       size: options.size,
@@ -3011,7 +3100,12 @@ export class GameConfigService {
       note: dto.note ?? "",
       updated_at: Date.now(),
     });
-    return EffectDto.from(this.requireEffect(id), 0);
+    this.saveIconDisplay(ICON_DISPLAY_KIND.EFFECT, id, dto.iconDisplay);
+    return EffectDto.from(
+      this.requireEffect(id),
+      0,
+      this.iconDisplayOf(ICON_DISPLAY_KIND.EFFECT, id),
+    );
   }
 
   updateEffect(id: number, dto: UpdateEffectDto): EffectDto {
@@ -3038,7 +3132,12 @@ export class GameConfigService {
     if (dto.note !== undefined) next.note = dto.note;
     next.updated_at = Date.now();
     this.effectsRepo.update(next);
-    return EffectDto.from(this.requireEffect(id), this.effectsRepo.countReferences(id));
+    this.saveIconDisplay(ICON_DISPLAY_KIND.EFFECT, id, dto.iconDisplay);
+    return EffectDto.from(
+      this.requireEffect(id),
+      this.effectsRepo.countReferences(id),
+      this.iconDisplayOf(ICON_DISPLAY_KIND.EFFECT, id),
+    );
   }
 
   /**
@@ -3073,6 +3172,7 @@ export class GameConfigService {
       );
     }
     this.effectsRepo.remove(id);
+    this.iconDisplay.remove(ICON_DISPLAY_KIND.EFFECT, id);
     return { id, deleted: true };
   }
 
@@ -3091,7 +3191,11 @@ export class GameConfigService {
 
   /** 技能槽位展开用：一次读全表（列表 / 快照都走它，避免 N+1） */
   private effectsMap(): Map<number, EffectDto> {
-    return new Map(this.effectsRepo.listAll().map((row) => [row.id, EffectDto.from(row)]));
+    return new Map(
+      this.effectsRepo
+        .listAll()
+        .map((row) => [row.id, EffectDto.from(row, undefined, this.iconDisplayOf(ICON_DISPLAY_KIND.EFFECT, row.id))]),
+    );
   }
 
   /**

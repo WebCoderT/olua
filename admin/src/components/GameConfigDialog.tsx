@@ -8,8 +8,9 @@ import {
   refreshAtlasCatalog,
   subscribeAtlasCatalog,
 } from "../api";
-import type { AtlasKind, ConfigAttributes, Rank, Soul, Title } from "../api";
+import type { AtlasKind, ConfigAttributes, IconDisplayInput, Rank, Soul, Title } from "../api";
 import { AttributesGrid, crossedRangeKeys } from "./AttributesEditor";
+import { IconSlotAlignEditor, type IconSlotAlignValue } from "./IconSlotAlignEditor";
 import { IconField } from "./ImagePicker";
 import { Modal } from "./Modal";
 import { anyPickerOpen } from "./pickerStack";
@@ -32,6 +33,8 @@ export interface GameConfigFormValue {
   animationFrameRate: number;
   acquireChannel: string;
   attributes: ConfigAttributes;
+  /** 仅称号：图标在 48×48 槽里的动态/静态、偏移、缩放、帧率 */
+  iconDisplay?: IconDisplayInput;
 }
 
 /** 新建时的空属性：八项全 0（不继承上一档 —— 那是猜） */
@@ -46,6 +49,15 @@ function zeroAttributes(): ConfigAttributes {
     physicalDefense: range(),
     magicDefense: range(),
     taoistDefense: range(),
+  };
+}
+
+/** 图标展示配置 → 48×48 对齐编辑器的三件套（没配就是原图居中） */
+function iconAlignOf(config?: IconDisplayInput | null): IconSlotAlignValue {
+  return {
+    offsetX: config?.offsetX ?? 0,
+    offsetY: config?.offsetY ?? 0,
+    scale: config?.scale ?? 1,
   };
 }
 
@@ -100,6 +112,9 @@ export function GameConfigDialog({
   const [frameRate, setFrameRate] = useState("8");
   const [channel, setChannel] = useState<string>(ACQUIRE_CHANNEL.UNAVAILABLE);
   const [attributes, setAttributes] = useState<ConfigAttributes | null>(null);
+  const [iconAnimated, setIconAnimated] = useState(true);
+  const [iconAlign, setIconAlign] = useState<IconSlotAlignValue>({ offsetX: 0, offsetY: 0, scale: 1 });
+  const [iconFrameRate, setIconFrameRate] = useState("10");
   const [submitting, setSubmitting] = useState(false);
 
   // 动画图集清单（#1646）：模块缓存 + 登录后预拉，这里**同步读** ——
@@ -119,8 +134,15 @@ export function GameConfigDialog({
     setFrameRate(typeof source?.animationFrameRate === "number" ? String(source.animationFrameRate) : "8");
     setChannel("acquireChannel" in (initial ?? {}) ? String((initial as Title).acquireChannel) : ACQUIRE_CHANNEL.UNAVAILABLE);
     setAttributes(initial?.attributes ? { ...initial.attributes } : zeroAttributes());
+    const iconConfig = kind === "title" ? ((initial as Title | null)?.iconDisplay ?? null) : null;
+    // 称号资源本来就是帧图集：没有显式配置时按「动态循环」回显，与服务端缺省一致
+    setIconAnimated(iconConfig?.animated ?? true);
+    setIconAlign(iconAlignOf(iconConfig));
+    setIconFrameRate(
+      String(iconConfig?.frameRate ?? (initial as Title | null)?.animationFrameRate ?? 10),
+    );
     setSubmitting(false);
-  }, [open, initial]);
+  }, [open, initial, kind]);
 
   /**
    * 每次打开都重扫一遍（服务端现扫 `resources/{title,soul}`，#1700）
@@ -150,8 +172,18 @@ export function GameConfigDialog({
   const animationValid = !hasAnimation || animation.trim().length > 0;
   /** 新建称号不需要编号（服务端分配）；其余新建时阶数手填，必须是 ≥1 的整数 */
   const levelValid = mode !== "create" || kind === "title" || (Number.isInteger(Number(level)) && Number(level) >= 1);
+  const iconRateValid =
+    kind !== "title" ||
+    !iconAnimated ||
+    (Number.isInteger(Number(iconFrameRate)) && Number(iconFrameRate) >= 0 && Number(iconFrameRate) <= 60);
   const canSubmit =
-    label.trim().length > 0 && animationValid && numbersValid && levelValid && crossedKeys.length === 0 && !submitting;
+    label.trim().length > 0 &&
+    animationValid &&
+    numbersValid &&
+    levelValid &&
+    iconRateValid &&
+    crossedKeys.length === 0 &&
+    !submitting;
 
   const submit = async () => {
     setSubmitting(true);
@@ -165,6 +197,19 @@ export function GameConfigDialog({
       animationFrameRate: Number(frameRate),
       acquireChannel: channel,
       attributes,
+      ...(kind === "title"
+        ? {
+            iconDisplay: {
+              animated: iconAnimated,
+              offsetX: iconAlign.offsetX,
+              offsetY: iconAlign.offsetY,
+              scale: iconAlign.scale,
+              // 静态图标不需要帧率，仍带 0 让服务端整份落库
+              frameRate: iconAnimated ? Number(iconFrameRate) : 0,
+              action: "",
+            },
+          }
+        : {}),
     });
     setSubmitting(false);
     if (!ok) return;
@@ -262,6 +307,48 @@ export function GameConfigDialog({
                 onChange={(event) => setFrameRate(event.target.value)}
               />
             </Field>
+          </div>
+        ) : null}
+
+        {kind === "title" ? (
+          <div className="flex flex-col gap-3 rounded-lg border border-line-strong/60 bg-surface-2/40 p-3">
+            <div className="flex items-center gap-2">
+              <input
+                id="title-icon-animated"
+                type="checkbox"
+                checked={iconAnimated}
+                onChange={(event) => setIconAnimated(event.target.checked)}
+                className="h-4 w-4 accent-gold"
+              />
+              <label htmlFor="title-icon-animated" className="text-xs text-ink-2">
+                动态图标（48×48 槽内循环播帧；取消勾选按静态单图加载）
+              </label>
+            </div>
+            {iconAnimated ? (
+              <Field label="图标帧率" hint="0 = 用客户端缺省；称号动画通常 8~12">
+                <Input
+                  type="number"
+                  min={0}
+                  max={60}
+                  value={iconFrameRate}
+                  onChange={(event) => setIconFrameRate(event.target.value)}
+                />
+              </Field>
+            ) : null}
+            <IconSlotAlignEditor
+              icon={animation}
+              value={iconAlign}
+              onChange={setIconAlign}
+              animated={iconAnimated}
+              frameRate={Number(iconFrameRate) || 10}
+              title="称号图标对齐（48×48 · good_icon）"
+            />
+            {!iconAnimated ? (
+              <Notice tone="muted">
+                当前资源是图集目录（{animation || "未选择"}），静态模式只有同名单图存在时才会显示。
+              </Notice>
+            ) : null}
+            {!iconRateValid ? <Notice tone="ember">图标帧率要在 0 ~ 60 之间。</Notice> : null}
           </div>
         ) : null}
 

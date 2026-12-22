@@ -367,6 +367,8 @@ const REPO_EDGES = {
   "database/repositories/equip-align.repository.ts": ["modules/game-config"],
   // 装备内观几何（#523）：同上，只有 game-config 读写（客户端走 /game-config/equip-in-align）
   "database/repositories/equip-in-align.repository.ts": ["modules/game-config"],
+  // 通用图标展示配置：只属于 game-config（管理端读写 + 配置快照下发），结算域不读它
+  "database/repositories/icon-display.repository.ts": ["modules/game-config"],
   // 药品（#253）：game-config 读写；用药收权（#308）后存档域（roles）也读回复量
   "database/repositories/drug.repository.ts": ["modules/game-config", "modules/roles"],
   // 货币道具（#785）：game-config 读写（管理端增删改 + 快照下发）；

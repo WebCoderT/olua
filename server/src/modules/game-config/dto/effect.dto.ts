@@ -27,6 +27,7 @@ import {
   parseEffectOffsets,
 } from "../../../common/constants/effect";
 import { EffectRow } from "../../../database/rows";
+import { IconDisplayDto, IconDisplayInputDto } from "./icon-display.dto";
 
 /**
  * 技能特效记录（#1656）
@@ -118,10 +119,17 @@ export class EffectDto {
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
+  @ApiPropertyOptional({
+    description: "图标展示配置（48×48 槽内的动态/静态、偏移、缩放；没有配置行时回退缺省）",
+    type: IconDisplayDto,
+    nullable: true,
+  })
+  iconDisplay: IconDisplayDto | null;
+
   @ApiPropertyOptional({ description: "被多少个技能 / 状态引用（列表页用；详情 / 客户端配置里不带）" })
   refCount?: number;
 
-  static from(row: EffectRow, refCount?: number): EffectDto {
+  static from(row: EffectRow, refCount?: number, iconDisplay: IconDisplayDto | null = null): EffectDto {
     const dto = new EffectDto();
     dto.id = row.id;
     dto.name = row.name;
@@ -134,6 +142,7 @@ export class EffectDto {
     dto.scale = Number(row.scale) > 0 ? Number(row.scale) : 1;
     dto.note = row.note;
     dto.updatedAt = row.updated_at;
+    dto.iconDisplay = iconDisplay;
     if (refCount !== undefined) dto.refCount = refCount;
     return dto;
   }
@@ -223,6 +232,15 @@ export class UpdateEffectDto {
   @IsString({ message: "备注必须是字符串" })
   @MaxLength(200, { message: "备注不能超过 200 字" })
   note?: string;
+
+  @ApiPropertyOptional({
+    description: "图标展示配置（48×48 槽内的动态/静态、偏移、缩放；整份提交，不传则不改）",
+    type: IconDisplayInputDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => IconDisplayInputDto)
+  iconDisplay?: IconDisplayInputDto;
 }
 
 /** 新建特效入参：名称 / 资源必填，其余取默认值 */

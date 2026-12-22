@@ -496,6 +496,10 @@ export const uiTexts = {
   label_growth_cost_value: "{value} 绑定元宝",
   /** 无法续升（满级 / 断链）时的消耗值占位 */
   label_growth_cost_none: "—",
+  /** 成长线单按钮三态文案（精简后由 TS 改文字 / 置灰，不再切三态节点） */
+  label_growth_upgrade_action: "升 级",
+  label_growth_maxed_action: "已满级",
+  label_growth_locked_action: "不可续升",
   /** 通用等级行（{level} = 数字）：怪物等级 / 角色等级 / 转生门槛共用同一个模板 */
   label_level_value: "{level} 级",
   /** 性别文案（校验提示用） */

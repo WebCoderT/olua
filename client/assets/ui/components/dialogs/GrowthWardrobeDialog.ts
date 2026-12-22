@@ -18,11 +18,11 @@ import type { Role } from "../../../entities/Role";
 import type { SoulLevelConfig } from "../../../types/soul";
 import type { TitleLevelConfig } from "../../../types/title";
 
-/** 总览列表里的档位配置（称号 / 元神：label / description / attributes 同形） */
+/** 总览列表里的档位配置（称号 / 战魂：label / description / attributes 同形） */
 type WardrobeLevelConfig = TitleLevelConfig | SoulLevelConfig;
 
 /**
- * 两个总览弹窗的差异点（称号总览 / 元神总览共用同一份引擎）
+ * 两个总览弹窗的差异点（称号总览 / 战魂总览共用同一份引擎）
  *
  * 引擎只认这张表：链、配置读取、属性键、动画换帧、各槽位的取值。
  * kind 同时是 StorageManager.wearGrowth 的参数与属性兜底键前缀。

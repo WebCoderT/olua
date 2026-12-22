@@ -500,7 +500,7 @@ export class Game extends Component {
   nobleDialogPrefab: Prefab | null = null;
 
   /**
-   * 称号总览 / 元神总览本体 prefab（#2178 拆分）：两窗中栏几何不同（名牌 300×110 /
+   * 称号总览 / 战魂总览本体 prefab（#2178 拆分）：两窗中栏几何不同（名牌 300×110 /
    * 立绘 300×224、信息行位置不同），各自一份 prefab 把几何烘死，编辑器所见即所得。
    * 静态件（页签 / 中栏 / 左列表样例 / 信息三行 / 属性八行 / 双按钮 / 提示行）都在 prefab，
    * 引擎按 `GrowthWardrobeConfig` 只填数据。
@@ -590,7 +590,7 @@ export class Game extends Component {
 
   /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
-   * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
+   * start 时注入给 WardrobeFrame；称号/战魂两个总览弹窗共用这一份骨架。
    */
   @property({ type: Prefab })
   wardrobeFramePrefab: Prefab | null = null;

@@ -1,5 +1,5 @@
-import { mountPrefab, bindButton } from "../../helpers/parts/dialog-primitives";
-import { isValid, Label, Node, Sprite } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Node, Prefab } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import StorageManager from "../../core/StorageManager";
@@ -8,7 +8,6 @@ import { getSoulLevel, nextSoulUpgrade, soulUpgradeChain, soulAttributeLabels } 
 import type { SoulLevelConfig } from "../../../types/soul";
 import { warSoulDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
-import { clearChildren } from "../../utils/node/NodeTree";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
 import Card from "../common/Card";
@@ -28,7 +27,7 @@ function defaultSelectedLevel(current: number): number {
  * 战魂弹窗（左中右三栏，结构与称号/军衔弹窗一致）
  *
  * 整窗复用（#2164，背包/商城同款）：外壳 + prefab 本体在首次 open 建一次，关闭只隐藏、重开只填数据。
- * 左侧卡片从 prefab 的 cardSample 克隆一次，切选中只改两张卡片外观；中栏战魂动画播在 prefab 的固定
+ * 左侧卡片用 Card.prefab 实例化一次，切选中只改两张卡片外观；中栏战魂动画播在 prefab 的固定
  * Sprite 节点上（同档跳过重复加载，方图按槽位等比缩放避免溢出）；静态件样式（信息三行 / 属性八行 /
  * 卡片样例）烘在 `WarSoulDialog.prefab` 里，编辑器所见即所得。
  */
@@ -100,43 +99,37 @@ export default class WarSoulDialog extends BaseDialog {
     }
   }
 
-  /** 建左侧卡片列表（只在首次 open 建一次；以 prefab 的 cardSample 为骨架克隆） */
+  /** 建左侧卡片列表（只在首次 open 建一次；卡片实例来自 Card.prefab） */
   private buildList() {
-    if (!this.listContent) return;
-    // 卡片样式（宽度 / 配色 / 子节点几何）完全来自 card_sample，不再读
-    // configs/growth.list.cardSize 回写 UITransform（编辑器里怎么改都会被盖回去）。
-    const sample = this.view?.cardSampleNode;
-    if (!sample || !isValid(sample)) {
-      throw new Error("[war-soul] WarSoulDialog.prefab incomplete: card_sample 未绑定（卡片样式只能来自 prefab）");
+    const content = this.listContent;
+    if (!content) return;
+    const prefab = Card.getPrefab();
+    if (!prefab) {
+      throw new Error("[war-soul] Card.prefab 未注入：Game.scene cardPrefab 未绑定（fail fast）");
     }
-    // 先克隆模板再清空：clearChildren 会销毁 card_sample 本身，之后再读引用就拿不到
-    // prefab 里编辑器调好的卡片样式。
-    const template = mountPrefab(sample);
-    clearChildren(this.listContent);
+    for (const child of content.children.slice()) {
+      child.removeFromParent();
+      child.destroy();
+    }
     const role = StorageManager.findOnlineRole();
     const currentIndex = soulUpgradeChain.findIndex((item) => item.level === role?.soulOfWar);
     const reached = (item: SoulLevelConfig) => currentIndex >= 0 ? soulUpgradeChain.indexOf(item) <= currentIndex : item.level <= (role?.soulOfWar ?? 0);
     this.listCards = soulUpgradeChain.map((item, index) => {
-      const activated = reached(item);
-      const selected = item.level === this.selectedLevel;
-      const onClick = () => this.selectLevel(item.level);
-      const card = this.cloneCard(template, item, index + 1, activated, selected, onClick);
-      this.listContent!.addChild(card);
+      const card = this.cloneCard(prefab, item, index + 1, reached(item), item.level === this.selectedLevel, () => this.selectLevel(item.level));
+      content.addChild(card);
       return card;
     });
-    template.destroy();
   }
 
-  /** 从 prefab 卡片样例克隆一张并按数据刷状态（只写业务数据，不碰 UI 几何 / 配色 / 字号） */
-  private cloneCard(sample: Node, config: SoulLevelConfig, step: number, activated: boolean, selected: boolean, onClick: () => void) {
-    const card = mountPrefab(sample);
+  /** 从 Card.prefab 实例化一张并按数据刷状态（只写业务数据，不碰 UI 几何 / 配色 / 字号） */
+  private cloneCard(prefab: Prefab, config: SoulLevelConfig, step: number, activated: boolean, selected: boolean, onClick: () => void) {
+    const card = mountPrefab(prefab);
     card.name = `soul_card_${config.level}`;
     const cardView = card.getComponent(Card);
     if (!cardView) {
-      throw new Error("[war-soul] WarSoulDialog.prefab incomplete: card_sample 缺少 Card 组件");
+      throw new Error("[war-soul] Card.prefab 缺 Card 组件（fail fast）");
     }
     cardView.applyData(step, config.label, activated ? getText("label_soul_active") : getText("label_soul_locked"), activated, selected);
-    bindButton(card);
     card.on(Node.EventType.TOUCH_END, onClick);
     SoundManager.bindClick(card);
     blockClickThrough(card);
@@ -219,16 +212,15 @@ export default class WarSoulDialog extends BaseDialog {
       if (value) value.string = GameUiHelper.formatSoulAttributeValue(config.attributes[spec.key]);
     });
 
-    // 按钮状态与消耗/余额
+    // 按钮状态与消耗/余额（单按钮：只改文字与置灰，不切三态节点）
     const step = nextSoulUpgrade(role.soulOfWar);
-    view.upgradeButton?.setText(
-      step.kind === "next" ? layout.upgradeButton.text : step.kind === "maxed" ? layout.upgradeButton.maxedText : layout.upgradeButton.lockedText,
-    );
-    const buttonNode = view.upgradeButton?.node;
-    if (buttonNode) {
-      const sprite = buttonNode.getComponent(Sprite);
-      if (sprite) sprite.grayscale = step.kind !== "next";
-    }
+    const buttonText = step.kind === "next"
+      ? getText("label_growth_upgrade_action")
+      : step.kind === "maxed"
+        ? getText("label_growth_maxed_action")
+        : getText("label_growth_locked_action");
+    view.upgradeButton?.setText(buttonText);
+    view.upgradeButton?.setInteractable(step.kind === "next");
     const costValue = view.costValue;
     if (costValue) {
       costValue.string = step.kind === "next" ? getText("label_growth_cost_value", { value: step.config.bindGold }) : getText("label_growth_cost_none");
