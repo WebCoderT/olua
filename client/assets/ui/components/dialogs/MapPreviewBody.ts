@@ -1,5 +1,5 @@
 import { applyIcon, placeNode, scaleNode, fitNode } from "../../helpers/parts/dialog-primitives";
-import { _decorator, Component, Graphics, Label, Node, Prefab, Size, Sprite, SpriteFrame, Vec2 } from "cc";
+import { _decorator, Component, Graphics, Label, Node, Prefab, Size, SpriteFrame, Vec2 } from "cc";
 import { fitContain } from "../../utils/layout/fit";
 
 const { ccclass, property, executeInEditMode } = _decorator;
@@ -19,7 +19,8 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 框取的是内容区**实际可用高度**（头部下沿 205 → 面板底 -236），所以等比缩放后
  * 横向或竖向**至少顶满一侧**（#1494：旧框 680×330 比可用区矮 90，图只占 64% 宽 + 下方留大片空）。
  * 三层绘制层与预览图同尺寸 —— 它们的坐标换算本来就按自身 contentSize 走（见 MapPreviewDialog
- * 的 createPreviewMapper），尺寸一变自然对齐。
+ * 的 createPreviewMapper），尺寸一变自然对齐。贴图直接挂在 preview 节点本身（其 cc.Sprite
+ * 烘在 prefab）；原先独立的 map_preview_sprite 子节点与提示行小圆图标已删，脚本不再持有其引用。
  *
  * ## 视口与缩放（#1506）
  * `viewport` 是固定尺寸的裁剪窗（cc.Mask 烘进 prefab，运行时零补挂，#2213）；
@@ -54,13 +55,6 @@ export default class MapPreviewBody extends Component {
   /** 预览图节点（Sprite，CUSTOM 尺寸；点击换算与三层绘制都以它为准，缩放/平移也作用在它身上） */
   @property({ type: Node })
   public preview: Node | null = null;
-  /** 预览图节点（SpriteSlot 实例，贴图装载后由 applyFrame 写入） */
-  @property({ type: Node })
-  public previewSpriteNode: Node | null = null;
-  /** 预览图的 Sprite（嵌套实例里的组件引用不到，只能存节点再现取） */
-  public get previewSprite(): Sprite | null {
-    return this.previewSpriteNode?.getComponent(Sprite) ?? null;
-  }
   /** 路线指示线层（自动寻路期间画「角色 → 目标」） */
   @property({ type: Graphics })
   public routeLayer: Graphics | null = null;
@@ -88,14 +82,6 @@ export default class MapPreviewBody extends Component {
    */
   @property({ type: Node })
   public hintNode: Node | null = null;
-  /**
-   * 行首小圆 i 的槽位（`SpriteSlot` 实例）
-   *
-   * 帧和颜色**全烘在 prefab 里**（生成器唯一来源，编辑器里就看得见），代码只持有节点、
-   * 不写任何样式 —— 保留 @property 是为了 prefab 里那条引用有落点，别让它反序列化时丢字段。
-   */
-  @property({ type: Node })
-  public hintIconNode: Node | null = null;
   /** 说明文字节点（`TextLabel` 实例，文案由弹窗按 configs 写入） */
   @property({ type: Node })
   public hintLabelNode: Node | null = null;
@@ -115,7 +101,7 @@ export default class MapPreviewBody extends Component {
 
   /** 契约节点名单（告警文案用，与生成器 refKeys 同源） */
   public static get contractNames(): string {
-    return "viewport / preview / previewSpriteNode / routeLayer / dotsLayer / markerLayer / npcLabelPrefab / teleportLabelPrefab / spawnAreaLabelPrefab / hintNode / hintIconNode / hintLabelNode / worldMapButton";
+    return "viewport / preview / routeLayer / dotsLayer / markerLayer / npcLabelPrefab / teleportLabelPrefab / spawnAreaLabelPrefab / hintNode / hintLabelNode / worldMapButton";
   }
 
   /**
@@ -127,7 +113,6 @@ export default class MapPreviewBody extends Component {
     return !!(
       this.viewport &&
       this.preview &&
-      this.previewSpriteNode &&
       this.routeLayer &&
       this.dotsLayer &&
       this.markerLayer &&
@@ -135,7 +120,6 @@ export default class MapPreviewBody extends Component {
       this.teleportLabelPrefab &&
       this.spawnAreaLabelPrefab &&
       this.hintNode &&
-      this.hintIconNode &&
       this.hintLabelNode &&
       this.worldMapButton
     );
@@ -242,7 +226,9 @@ export default class MapPreviewBody extends Component {
    * @returns 应用后的实际尺寸
    */
   public applyFrame(frame: SpriteFrame): Size {
-    applyIcon(this.previewSprite?.node, frame);
+    // 贴图直接挂在 preview 节点本身（prefab 里给 map_preview 加 cc.Sprite，尺寸烘死由 resize 接管）；
+    // 原先独立的 map_preview_sprite 子节点已删，这里从 preview 现取 Sprite。
+    applyIcon(this.preview, frame);
     const src = frame.originalSize;
     const fit = fitContain(src.width, src.height, this.previewMaxWidth, this.previewMaxHeight);
     const width = fit.width > 0 ? fit.width : this.previewMaxWidth;
@@ -259,10 +245,6 @@ export default class MapPreviewBody extends Component {
     this.currentWidth = width;
     this.currentHeight = height;
     this.resize(this.preview, width, height);
-    // #1807：贴图挂在 preview 的子节点 SpriteSlot 实例上（#1795 起），它的尺寸烘死在 prefab 里
-    // （MAX_W×MAX_H）。不跟着 fitContain 结果走，图就会被拉伸/裁切，破坏 #1494 的按比例显示。
-    // 父 preview 只负责缩放/平移，真正决定贴图渲染大小的是这枚 SpriteSlot 节点。
-    this.resize(this.previewSpriteNode, width, height);
     this.resize(this.routeLayer ? this.routeLayer.node : null, width, height);
     this.resize(this.dotsLayer ? this.dotsLayer.node : null, width, height);
     this.resize(this.markerLayer, width, height);
