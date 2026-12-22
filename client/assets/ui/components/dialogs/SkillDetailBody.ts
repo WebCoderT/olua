@@ -1,4 +1,4 @@
-import { _decorator, Component, Label, Node, Prefab, Sprite } from "cc";
+import { _decorator, Component, Label, Node, Prefab } from "cc";
 
 import { blockClickThrough } from "../../utils/input/UiHit";
 import ToneButton from "../common/ToneButton";
@@ -43,7 +43,7 @@ export default class SkillDetailBody extends Component {
     return SkillDetailBody.prefab;
   }
 
-  /** 技能图标空槽（prefab 里 _spriteFrame: null，运行时 UiHelper.loadSprite 填帧） */
+  /** 技能图标插槽（Slot 由 prefab 拥有；代码只在它下面挂 GoodSlot 填图，不写宿主 Sprite） */
   @property({ type: Node })
   public iconNode: Node | null = null;
   /** 技能名（TextLabel.prefab 实例，Label 现取） */
@@ -82,15 +82,10 @@ export default class SkillDetailBody extends Component {
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（与 SkillListBody 同口径）
   }
 
-  /** 图标槽里取 Sprite（异步加载失败时留空，不写第二份图标路径） */
-  public get icon(): Sprite | null {
-    return this.iconNode?.getComponent(Sprite) ?? null;
-  }
-
   /** @property 引用是否齐全（缺一个就退回代码手拼，不打开半残弹窗） */
   public isComplete(): boolean {
     return !!(
-      this.icon &&
+      this.iconNode &&
       this.title &&
       this.level &&
       this.scroll &&

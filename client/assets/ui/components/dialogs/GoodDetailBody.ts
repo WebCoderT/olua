@@ -1,6 +1,9 @@
-import { mountPrefab, clearIcon, bindIcon, placeNode, tintLabel, fitTransform } from "../../helpers/parts/dialog-primitives";
+import { mountPrefab, placeNode, tintLabel, fitTransform } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Color, Component, isValid, Label, Layout, Node, Prefab, Size, UITransform } from "cc";
 import type { AppearanceEffect } from "../../utils/net/ApiModels";
+import type { Goods } from "../../../types/good";
+import GoodSlotView, { GOOD_SLOT_NODE_NAME } from "../common/GoodSlotView";
+import Slot from "../common/Slot";
 
 const { ccclass, property } = _decorator;
 
@@ -21,8 +24,6 @@ export const goodDetailDialogPrefab = {
   nodes: {
     background: "good_detail_background",
     content: "good_detail_content",
-    icon: "good_detail_image",
-    border: "good_detail_border",
     titleEquip: "good_detail_title_equip",
     titlePrefix: "good_detail_title_prefix",
     titleName: "good_detail_title_name",
@@ -64,8 +65,8 @@ export interface GoodDetailOriginValues {
 
 /** 装备详情数据（dialog-builder 组装好，Body 只填静态槽） */
 export interface GoodDetailData {
-  /** 物品图标资源路径（空串 = 留空槽） */
-  icon: string;
+  /** 物品本体：图标 / 品质边框 / 动画帧 / 物品槽对齐全交给 GoodSlot.prefab 渲染 */
+  good: Goods;
   /** 三段标题（装备；与 titlePlain 二选一；颜色 = 前后缀品质色，动态） */
   titleEquip?: { prefix: string; name: string; suffix: string; prefixColor: Color; suffixColor: Color };
   /** 单行标题（非装备；与 titleEquip 二选一） */
@@ -91,11 +92,10 @@ export interface GoodDetailData {
   background?: { dir: string; effect: AppearanceEffect; frameRate: number };
 }
 
-/** 挂载结果：根节点 + 背景 + 装备边框节点（装帧 / 摆位在 dialog-builder 做） */
+/** 挂载结果：根节点 + 背景节点（装帧 / 摆位在 dialog-builder 做） */
 export interface GoodDetailMount {
   node: Node;
   background: Node | null;
-  border: Node | null;
 }
 
 /**
@@ -135,13 +135,11 @@ export default class GoodDetailBody extends Component {
   public static mount(data: GoodDetailData): GoodDetailMount {
     const body = GoodDetailBody.createEmpty();
     body.fill(data);
-    return { node: body.node, background: body.backgroundNode, border: body.borderNode };
+    return { node: body.node, background: body.backgroundNode };
   }
 
   @property({ type: Node }) public backgroundNode: Node | null = null;
   @property({ type: Node }) public contentNode: Node | null = null;
-  @property({ type: Node }) public iconNode: Node | null = null;
-  @property({ type: Node }) public borderNode: Node | null = null;
   @property({ type: Node }) public titleEquipNode: Node | null = null;
   @property({ type: Node }) public titlePrefixNode: Node | null = null;
   @property({ type: Node }) public titleNameNode: Node | null = null;
@@ -178,6 +176,12 @@ export default class GoodDetailBody extends Component {
   protected onLoad() {
   }
 
+  /**
+   * 详情里的物品格：运行时实例化 GoodSlot.prefab 挂进 `good_detail_image` 插槽并复用
+   * （悬停窗口全应用一份、换物品只 fill，不能每帧 instantiate）。
+   */
+  private goodSlotView: GoodSlotView | null = null;
+
   /** 当前背景显示效果（fill 时记录，供宿主尺寸变化后重算；帧比例未知时 ratio 传 0） */
   private backgroundEffect: AppearanceEffect | null = null;
 
@@ -196,10 +200,23 @@ export default class GoodDetailBody extends Component {
     placeNode(node, effect.x, panel.height / 2 + effect.y);
   }
 
+  /**
+   * 图标插槽：prefab 的 header 下摆了一个 Slot.prefab 实例（带 cc.Sprite 底图）。
+   * 嵌套 prefab 实例的 _name 序列化里是 undefined，靠组件类型找，不靠节点名。
+   */
+  private iconSlotOf(): Node {
+    const header = this.contentNode?.getChildByName("header");
+    const slot = header?.children.find((child) => !!child.getComponent(Slot));
+    if (!slot) {
+      throw new Error("[good-detail] header 下缺 Slot 图标插槽实例（prefab 配置错误）");
+    }
+    return slot;
+  }
+
   /** 所有节点引用（与 prefab 生成器 refs 一一对应；缺一条就 fail-fast） */
   private references(): (Node | null)[] {
     return [
-      this.backgroundNode, this.contentNode, this.iconNode, this.borderNode,
+      this.backgroundNode, this.contentNode,
       this.titleEquipNode, this.titlePrefixNode, this.titleNameNode, this.titleSuffixNode, this.titlePlainNode,
       this.infoNode, this.infoValueNode, this.occupationNode, this.occupationValueNode,
       this.recycleNode, this.recycleValueNode, this.boundNode,
@@ -221,9 +238,21 @@ export default class GoodDetailBody extends Component {
     const content = this.contentNode!;
     const contentBody = this.contentBodyNode!;
 
-    // 图标槽只按数据路径回填；序号防串图由数据桥统一处理（复用同一窗口不会迟到回写）
-    clearIcon(this.iconNode);
-    if (data.icon) bindIcon(this.iconNode, data.icon);
+    // 插槽是插槽、物品是物品：header 下的 Slot 实例只作图标插槽底图，
+    // 物品四件（图标 / 品质边框 / 角标 / 冷却）由 GoodSlot.prefab 实例统一渲染。
+    // 详情弹窗自己就是详情，GoodSlot 的移入详情要禁掉，否则悬停图标会递归弹详情。
+    if (!this.goodSlotView) {
+      const host = this.iconSlotOf();
+      let view = host.getChildByName(GOOD_SLOT_NODE_NAME)?.getComponent(GoodSlotView);
+      if (!view) {
+        const goodSlot = GoodSlotView.instantiate();
+        goodSlot.name = GOOD_SLOT_NODE_NAME;
+        host.addChild(goodSlot);
+        view = goodSlot.getComponent(GoodSlotView)!;
+      }
+      this.goodSlotView = view;
+    }
+    this.goodSlotView.apply({ good: data.good }, { onHover: () => {} });
 
     const equipTitle = !!data.titleEquip;
     this.titleEquipNode!.active = equipTitle;

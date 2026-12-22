@@ -361,8 +361,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
+      "x": 24.739,
+      "y": -17.037,
       "z": 0
     },
     "_lrot": {
@@ -402,12 +402,12 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 101.36492344474497,
-      "height": 15.12
+      "width": 4,
+      "height": 19.119999999999997
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
-      "x": 0.5,
+      "x": 1,
       "y": 0.5
     },
     "_id": ""
@@ -438,7 +438,7 @@
       "b": 255,
       "a": 255
     },
-    "_string": "good_stack_badge",
+    "_string": "",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 14.377777777777778,
@@ -455,7 +455,7 @@
     "_isUnderline": false,
     "_underlineHeight": 2,
     "_cacheMode": 0,
-    "_enableOutline": false,
+    "_enableOutline": true,
     "_outlineColor": {
       "__type__": "cc.Color",
       "r": 0,
@@ -521,7 +521,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 19.371,
+      "y": 0,
       "z": 0
     },
     "_lrot": {
@@ -561,8 +561,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 98.05819999305689,
-      "height": 17.64
+      "width": 4,
+      "height": 21.64
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -597,7 +597,7 @@
       "b": 255,
       "a": 255
     },
-    "_string": "good_cooldown",
+    "_string": "",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16.774074074074075,
@@ -614,7 +614,7 @@
     "_isUnderline": false,
     "_underlineHeight": 2,
     "_cacheMode": 0,
-    "_enableOutline": false,
+    "_enableOutline": true,
     "_outlineColor": {
       "__type__": "cc.Color",
       "r": 0,

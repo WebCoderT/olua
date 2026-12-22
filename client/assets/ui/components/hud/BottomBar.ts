@@ -123,7 +123,7 @@ export default class BottomBar extends Node {
     this.expBar = this.bindExpBar(view.expBar!);
     this.hpOrb = this.bindOrb(view.hpOrb!, "role_orb_hp_caption", "[bottom-bar] 血球");
     this.mpOrb = this.bindOrb(view.mpOrb!, "role_orb_mp_caption", "[bottom-bar] 蓝球");
-    this.shortcutKeyBar = new ShortcutKeyBar(view.shortcutSlots, role);
+    this.shortcutKeyBar = new ShortcutKeyBar(view.shortcutBar, role);
     this.shortcutAnchor = view.shortcutBar;
     // 自动挂机开关（图标随挂机状态切换，状态由 AutoBattle 回调同步；清理自挂 NODE_DESTROYED）
     new AutoFightButton(view.autoFight!);

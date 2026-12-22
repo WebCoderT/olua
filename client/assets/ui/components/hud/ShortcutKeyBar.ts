@@ -8,9 +8,9 @@ import SkillManager from "../../core/SkillManager";
 import ShortcutKeySlot from "./ShortcutKeySlot";
 
 /**
- * 技能快捷键栏（#1813：不再 new Node —— 十格外观是 BottomBar.prefab 里
- * ShortcutBar 锚点下的 10 枚嵌套实例（#1839 稿 `.shortcuts` 扩到 10 格），
- * 本类只按角色快捷键配置把它们逐个绑上数据与事件）
+ * 技能快捷键栏（外观是 BottomBar.prefab 里 ShortcutBar 锚点下的 10 个
+ * `shortcut_<键>` 节点，每格下面挂运行时 GoodSlot 填图标 / 冷却；
+ * 本类按角色快捷键配置取节点并绑上数据与事件，不建 UI、不改 Slot 底图）
  * 技能触发统一走 SkillManager（施法上下文由 RoleDisplay 提供）
  */
 export default class ShortcutKeyBar {
@@ -44,13 +44,14 @@ export default class ShortcutKeyBar {
     48: null,
   };
 
-  /** @param nodes prefab 里 ShortcutBar 下的 10 格实例（顺序 = role.shortcutKeys，#1839 稿扩到 10 格） */
-  constructor(nodes: Node[], role: Role) {
-    ShortcutKeyBar.dropTargets = nodes.filter(Boolean);
+  /** @param barNode prefab 里的 ShortcutBar 锚点（其下 10 个 `shortcut_<键>` 节点，顺序 = role.shortcutKeys） */
+  constructor(barNode: Node | null, role: Role) {
+    const nodes = role.shortcutKeys.map((config) => barNode?.getChildByName(`shortcut_${config.label}`) ?? null);
+    ShortcutKeyBar.dropTargets = nodes.filter(Boolean) as Node[];
     role.shortcutKeys.forEach((config, i) => {
       const node = nodes[i];
       if (!node) {
-        console.warn(`[shortcut-bar] prefab 缺快捷键实例: shortcut_slot_${config.label}`);
+        console.warn(`[shortcut-bar] prefab 缺快捷键节点: shortcut_${config.label}`);
         return;
       }
       const skill = skills.get(config.skillId as SkillId);

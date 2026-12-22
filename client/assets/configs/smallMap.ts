@@ -3,11 +3,11 @@ import { T } from "./tokens";
 
 /**
  * 小地图配置（右上角常驻 HUD）
- * 底图用当前地图文件夹下的 preview.jpg（取图见 configs/images.mapPreviewImage，#1907 迁入；与小地图弹窗同一张图）；
- * 底图按「内容区 ↔ 世界视野」等比缩放后随角色平移，因此图上任意一点都与世界坐标一一对应：
- * 角色黑点在内容区中心，视野内的怪物按真实相对位置画红点（不显示朝向），视野外的怪物不显示；
- * 自动寻路期间还会在小地图上画出路线指示线（与大地图路线同源，白色点状线，见本文件的 route* 几项）
- * 位置与图片来源在 ui/prefabs/hud/SmallMap.prefab 与同级的 images，本文件只管视野、点位与刷新频率
+ * 底图 / 网格层已由用户从 SmallMap.prefab 删除（删掉即不要），小地图只画点位与路线；
+ * 视野按「内容区 ↔ 世界视野」等比缩放换算：角色黑点在内容区中心，视野内的怪物按真实相对位置
+ * 画红点（不显示朝向），视野外的怪物不显示；自动寻路期间还会画路线指示线（与大地图路线同源，
+ * 白色点状线，见本文件的 route* 几项）。位置与尺寸在 ui/prefabs/hud/SmallMap.prefab，
+ * 本文件只管视野、点位与刷新频率。
  */
 export const smallMapConfig = {
   /**
@@ -41,8 +41,8 @@ export const smallMapConfig = {
 
 /**
  * 小地图缩放（内容区像素 / 世界单位）
- * 由「内容区横向覆盖 2 × viewRadius 的世界范围」反推；底图缩放与坐标点换算都用它，
- * 保证底图上任一点与红点/黑点永远落在同一处（换 viewRadius 即整体放大/缩小，点位不会跑偏）
+ * 由「内容区横向覆盖 2 × viewRadius 的世界范围」反推；坐标点与路线换算都用它，
+ * 保证两者口径一致（换 viewRadius 即整体放大/缩小，点位不会跑偏）
  * @param contentWidth 内容区宽度（像素，SmallMap.prefab 的 MapViewAnchor 节点尺寸）
  */
 export function getSmallMapScale(contentWidth: number) {

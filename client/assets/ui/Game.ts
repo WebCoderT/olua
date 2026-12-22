@@ -65,7 +65,6 @@ import ToneButton from "./components/common/ToneButton";
 import Badge from "./components/common/Badge";
 import Card from "./components/common/Card";
 import DropItemView from "./components/common/DropItemView";
-import GoodIconView from "./components/common/GoodIconView";
 import GoodSlotView from "./components/common/GoodSlotView";
 import ItemFxView from "./components/common/ItemFxView";
 import FloatingTextView from "./components/common/FloatingTextView";
@@ -423,13 +422,11 @@ export class Game extends Component {
   bagDialogPrefab: Prefab | null = null;
 
   /**
-   * #2281 运行时 UI 收敛的四份公共件：掉落物 / 物品图标 / 动态特效 / 仓库静态格子。
+   * #2281 运行时 UI 收敛的公共件：掉落物 / 统一物品格 / 动态特效 / 仓库静态格子。
    * 全部由场景静态注入，缺注入在取用时 fail-fast（不留手拼兜底）。
    */
   @property({ type: Prefab })
   dropItemPrefab: Prefab | null = null;
-  @property({ type: Prefab })
-  goodIconPrefab: Prefab | null = null;
   @property({ type: Prefab })
   goodSlotPrefab: Prefab | null = null;
   @property({ type: Prefab })
@@ -786,9 +783,8 @@ export class Game extends Component {
     ToneButton.setPrefab(this.toneButtonPrefab);
     Badge.setPrefab(this.badgePrefab);
     Card.setPrefab(this.cardPrefab);
-    // #2281：物品 / 掉落 / 动态特效 / 仓库格子的 prefab 静态注入
+    // #2281：统一物品格 / 掉落 / 动态特效 / 仓库格子的 prefab 静态注入
     DropItemView.setPrefab(this.dropItemPrefab);
-    GoodIconView.setPrefab(this.goodIconPrefab);
     GoodSlotView.setPrefab(this.goodSlotPrefab);
     // 动态特效三件套拆成独立 prefab；内观节点已进 RoleInfoDialog.prefab
     ItemFxView.setPrefabs(this.dragGhostPrefab, this.dragHighlightPrefab, this.upgradeEffectPrefab);

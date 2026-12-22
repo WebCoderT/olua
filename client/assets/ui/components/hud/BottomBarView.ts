@@ -15,7 +15,8 @@ const { ccclass, property } = _decorator;
  * 任何节点、不再 `instantiate` 子 prefab、不再改尺寸 / 位置 / 颜色。
  *
  * 节点数组按配置顺序（`configs/bottomNav.bottomNavItems` 去掉 settings = 6、
- * 成长线入口 6 颗（#1839 稿 .nav-sub + 军阶；kind/文字真相源 = prefab 序列化，#1911 起 configs 不再存 entries）、快捷键固定 10 格），改数量要同步生成器。
+ * 成长线入口 6 颗（#1839 稿 .nav-sub + 军阶；kind/文字真相源 = prefab 序列化，#1911 起 configs 不再存 entries））；
+ * 快捷键 10 格由 `ShortcutKeyBar` 按 `shortcut_<键>` 节点名从 `shortcutBar` 下取，不再用 @property 数组引用。
  */
 @ccclass("BottomBarView")
 export default class BottomBarView extends Component {
@@ -34,10 +35,7 @@ export default class BottomBarView extends Component {
   /** 蓝球 */
   @property({ type: Node })
   public mpOrb: Node | null = null;
-  /** 十格技能快捷键（#1839 稿） */
-  @property({ type: [Node] })
-  public shortcutSlots: Node[] = [];
-  /** 快捷键栏锚点（引导「打怪」那一步指这里 —— 怪会跑，画个洞没意义） */
+  /** 快捷键栏锚点（其下 10 个 `shortcut_<键>` 节点；引导「打怪」那一步也指这里） */
   @property({ type: Node })
   public shortcutBar: Node | null = null;
   /** 挂机开关 */
@@ -53,7 +51,6 @@ export default class BottomBarView extends Component {
 
   /** 缺件判据：任一必需零件没绑就不许半残打开 */
   public isComplete(): boolean {
-    return this.navButtons.length === 6 && Boolean(this.settingsButton && this.expBar && this.hpOrb && this.mpOrb && this.autoFight && this.shortcutBar)
-      && this.shortcutSlots.length === 10;
+    return this.navButtons.length === 6 && Boolean(this.settingsButton && this.expBar && this.hpOrb && this.mpOrb && this.autoFight && this.shortcutBar);
   }
 }

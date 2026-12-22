@@ -4,10 +4,9 @@ import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
 import { getItem } from "../../../configs/items";
 import { BagCell } from "../../../types/good";
 import CursorManager from "../../core/CursorManager";
-import GoodIconView from "../common/GoodIconView";
+import GoodSlotView, { GOOD_SLOT_NODE_NAME } from "../common/GoodSlotView";
 import { collectStaticWarehouseCells } from "../../helpers/parts/item-parts";
 import { bindPointerAction } from "../../utils/input/Pointer";
-import { clearChildren } from "../../utils/node/NodeTree";
 import { warehouseGridLayout } from "../../../configs/role";
 
 /**
@@ -36,8 +35,10 @@ export default class WarehouseGridView extends Node {
     return WarehouseGridView.prefab;
   }
 
-  /** 格子节点（[行][列]） */
+  /** 格子节点（[行][列]）—— 插槽，物品内容 GoodSlot 作为子节点挂进去 */
   private cells: Node[][] = [];
+  /** 每格下的 GoodSlotView（构造时运行时实例化挂进空槽并复用，与背包 / 首饰盒同一口径） */
+  private slotViews: GoodSlotView[][] = [];
   /** 每格的渲染签名（`id / count / bound / from` 拼一起，空格为 null；增量刷新依据，同 #1300） */
   private rendered: (string | null)[][] = [];
   /** 格子操作回调（由弹窗注入）：只上报坐标，取出与否的判定在数据层 */
@@ -56,7 +57,32 @@ export default class WarehouseGridView extends Node {
     const grid = instantiate(prefab);
     this.addChild(grid);
     this.cells = collectStaticWarehouseCells(grid);
+    // 插槽是插槽、物品是物品：warehouse_slot_* 只留底图，物品内容 GoodSlot 是独立 prefab，
+    // 每格运行时实例化一枚挂进空槽并复用（与背包 / 首饰盒 holy_* 同一口径）。
+    this.slotViews = this.cells.map((line) =>
+      line.map((cell) => {
+        let view = cell.getChildByName(GOOD_SLOT_NODE_NAME)?.getComponent(GoodSlotView);
+        if (!view) {
+          const goodSlot = GoodSlotView.instantiate();
+          goodSlot.name = GOOD_SLOT_NODE_NAME;
+          cell.addChild(goodSlot);
+          view = goodSlot.getComponent(GoodSlotView)!;
+        }
+        if (!view.isComplete()) {
+          throw new Error(`[warehouse] warehouse_slot 下 ${GOOD_SLOT_NODE_NAME} 四件节点缺 Sprite / Label 组件`);
+        }
+        return view;
+      }),
+    );
     this.rendered = this.cells.map((row) => row.map(() => null));
+    // 触摸 / 点击事件只绑一次：内容节点复用后不再随物品重建（与背包构造同一口径）
+    this.cells.forEach((line, row) =>
+      line.forEach((cell, col) => {
+        cell.on(Node.EventType.TOUCH_START, (event: EventTouch) => this.onCellTouchStart(event), this);
+        cell.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => this.onCellTouchMove(event), this);
+        bindPointerAction(cell, () => this.onCellTap(row, col), this);
+      }),
+    );
   }
 
   /**
@@ -79,27 +105,21 @@ export default class WarehouseGridView extends Node {
   }
 
   /**
-   * 重建一个格子（拆旧挂新，见 refresh 的说明）
-   * 空格 / 配置表里认不出的物品：清干净后直接返回（签名照记，下一轮同样跳过）
+   * 换一个格子的物品（内容节点复用，见 refresh 的说明）
+   * 空格 / 配置表里认不出的物品：清掉物品内容后直接返回（签名照记，下一轮同样跳过）
    */
   private renderCell(cell: Node, rowIndex: number, colIndex: number, cellData: BagCell | null, signature: string | null) {
     if (!this.rendered[rowIndex]) this.rendered[rowIndex] = [];
     this.rendered[rowIndex][colIndex] = signature;
     CursorManager.unregisterHover(cell);
-    clearChildren(cell);
-    cell.targetOff(this);
-    if (!cellData) return;
-    const good = getItem(cellData.id);
-    if (!good) return;
-    // meta → 这一格的绑定与掉落溯源（#789，详情弹窗据此显示「已绑定」与掉落来源）
-    cell.addChild(GoodIconView.spawn(good, cellData.count, {
-      meta: { bound: cellData.bound, from: cellData.from },
-    }));
-    // 点击与滚动共用 touch 通道（见类注释）：这里只记「这次按压滚动过了没有」，不拦冒泡
-    cell.on(Node.EventType.TOUCH_START, (event: EventTouch) => this.onCellTouchStart(event), this);
-    cell.on(Node.EventType.TOUCH_MOVE, (event: EventTouch) => this.onCellTouchMove(event), this);
-    // 点物品（左键/触屏）与右键都上报「取出」；滚动过的按压不算点击
-    bindPointerAction(cell, () => this.onCellTap(rowIndex, colIndex), this);
+    const view = this.slotViews[rowIndex][colIndex];
+    const good = cellData ? getItem(cellData.id) : null;
+    if (!cellData || !good) {
+      view.clear();
+      return;
+    }
+    // 数量 → 角标；meta → 绑定与掉落溯源（#789，详情弹窗据此显示「已绑定」与掉落来源）
+    view.apply({ good, count: cellData.count, meta: { bound: cellData.bound, from: cellData.from } });
     // 鼠标移到格子里的物品上时显示该物品大类对应的指针颜色（界面物品优先于世界对象）
     CursorManager.registerHover(cell, cursorConfig.priority.ui, () => getGoodCursorStyle(good.type));
   }

@@ -9,7 +9,7 @@ import { bindDialogRaiseOnPress } from "../../utils/input/DialogBehavior";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
 import { bindIcon } from "../../helpers/parts/dialog-primitives";
-import GoodSlotView from "../common/GoodSlotView";
+import GoodSlotView, { GOOD_SLOT_NODE_NAME } from "../common/GoodSlotView";
 import { equipmentSlots } from "../../../configs/equipments";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
@@ -28,8 +28,6 @@ const CLOSE_BUTTON_NAME = "CloseButton";
 /** 首饰盒槽位容器（prefabs 里可省，直接把 holy_* 槽位挂在根下也认） */
 const SLOTS_CONTAINER_NAME = "Slots";
 const SLOT_LABEL_PREFIX = "slot_label_";
-/** 运行时实例化后挂在 holy_* 槽位下的 GoodSlot 节点名（刷新时复用，不重复 instantiate） */
-const GOOD_SLOT_NODE_NAME = "good_slot";
 
 /**
  * 首饰盒内的装备槽位清单：不写死 10 个 key，由快照 `equipmentSlots` 的

@@ -8,6 +8,11 @@ import { isEquipment, isGift, type Goods } from "../../../types/good";
 import { bindPointerAction, type PointerButton } from "../../utils/input/Pointer";
 import { spawnFromPrefab } from "../../helpers/parts/view-bindings";
 import { bindGoodHoverDetail } from "../../helpers/parts/dialog-builder";
+import type { GoodDetailSlotOptions } from "../../helpers/parts/item-parts";
+import { markClickThrough } from "../../utils/input/UiHit";
+
+/** GoodSlot 实例在宿主槽位（背包格 / 首饰盒 holy_* / 商城卡）下的固定节点名 */
+export const GOOD_SLOT_NODE_NAME = "good_slot";
 
 const { ccclass, property } = _decorator;
 
@@ -53,7 +58,7 @@ function applyIconAlignment(node: Node, good: Goods): void {
 }
 
 /** 统一物品格的数据（不含底图与换装提示：底图由宿主槽位自带） */
-export interface GoodSlotData {
+export interface GoodSlotData extends GoodDetailSlotOptions {
   /** null = 空槽，清掉图标 / 边框 / 角标 / 冷却，不碰宿主底图 */
   good: Goods | null;
   count?: number;
@@ -146,6 +151,9 @@ export default class GoodSlotView extends Component {
   protected onLoad(): void {
     bindPointerAction(this.node, (button) => this.dispatchClick(button), this);
     this.node.on(Node.EventType.MOUSE_ENTER, () => this.handlers.onHover?.(), this);
+    // 角标 / 冷却是纯展示：不参与「点是否落在 UI 上」的判定（幂等，与 GoodIconView 同口径）
+    if (this.badgeNode) markClickThrough(this.badgeNode);
+    if (this.cooldownNode) markClickThrough(this.cooldownNode);
   }
 
   protected onDestroy(): void {
@@ -188,13 +196,38 @@ export default class GoodSlotView extends Component {
     // 默认鼠标移入打开统一物品详情弹窗（以本格 48×48 为定位锚点）；
     // 宿主传了 onHover 即自行接管详情，避免同一件物品弹两次
     if (!handlers.onHover) {
-      this.detailDetach = bindGoodHoverDetail(this.node, data.good, { detailAnchor: this.node });
+      this.detailDetach = bindGoodHoverDetail(this.node, data.good, {
+        detailAnchor: this.node,
+        meta: data.meta,
+      });
     }
   }
 
   /** 清空物品内容（不碰宿主底图与部位名） */
   public clear(): void {
     this.apply({ good: null });
+  }
+
+  /**
+   * 只写冷却显示（背包每帧调用）：不重建图标 / 边框 / 详情，避免逐帧停帧动画与闪图
+   * @param text 空串 / null = 就绪，恢复图标原样并收起倒计时
+   */
+  public setCooldown(text: string | null): void {
+    if (!this.isComplete()) return;
+    const label = this.cooldownNode!.getComponent(Label)!;
+    const icon = this.iconNode!.getComponent(Sprite)!;
+    const cooling = Boolean(text);
+    icon.grayscale = cooling;
+    label.string = text ?? "";
+    this.cooldownNode!.active = cooling;
+  }
+
+  /** 拖拽压暗源格图标用（节点缺失即报错，不给静默 null 让拖动哑火） */
+  public getIconNode(): Node {
+    if (!this.iconNode || !isValid(this.iconNode)) {
+      throw new Error("[good-slot] 缺 good_icon 节点，无法绑定拖拽源");
+    }
+    return this.iconNode;
   }
 
   private closeDetail(): void {

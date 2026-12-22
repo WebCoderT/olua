@@ -100,6 +100,11 @@ function audit(src) {
   if (!/this\.dragVisual\.begin\(/.test(touchMove) || !/this\.dragVisual\.move\(/.test(touchMove)) {
     p.push("越过阈值后没起拖拽视觉");
   }
+  // 幽灵 / 高亮必须挂到 ShortcutBar 的父节点（无 Layout 的 BottomBar 根），
+  // 不能挂进带 Layout + 自适应尺寸的 ShortcutBar（否则多挂节点会撑变父组件尺寸）
+  if (!/this\.node\.parent\?\.parent/.test(touchMove)) {
+    p.push("拖拽视觉没挂到 ShortcutBar 父节点（挂进 Layout 会撑变尺寸）");
+  }
   const end = methodBody(slot, "private onSlotTouchEnd(");
   if (!/this\.dragVisual\.end\(\)/.test(end)) p.push("松手没收拖拽视觉");
   if (!/if \(!wasDragging\)[\s\S]*this\.onSlotClick\(\)/.test(end)) p.push("未越阈值没走原点击释放");
@@ -119,18 +124,17 @@ function audit(src) {
     p.push("视觉类松手没销毁幽灵与高亮两个临时节点");
   }
 
-  // ⑥ 换位 / 移除后源槽遗留图标：换图出口必须在空 src 清帧，且回调带换图序号防在途旧帧盖回
+  // ⑥ 图标 / 空槽都走 GoodSlot：填图 / 清槽必须在空槽 return 之前（否则换位 / 移除后旧图遗留）
   const updateIcon = methodBody(slot, "public updateIcon(");
-  if (!/updateNodeIcon\(view\.icon!\.node,\s*this\.spriteSrc\)/.test(updateIcon)) {
-    p.push("updateIcon 空槽分支没走 updateNodeIcon（旧帧遗留）");
+  if (!/this\.goodSlot\.apply\(\{ good \}/.test(updateIcon)) {
+    p.push("updateIcon 没走 GoodSlot 填图 / 清槽");
   }
-  // 空槽清帧调用必须在 `if (!spriteSrc) return` 之前（#切图才好 = 漏清帧）
-  const clearAt = updateIcon.indexOf("updateNodeIcon(view.icon!.node");
+  const applyAt = updateIcon.indexOf("this.goodSlot.apply(");
   // 行首锚定：注释里也提到过这句 return，不能用裸 indexOf 定位
   const guardHit = /^\s*if \(!this\.spriteSrc\) return;/m.exec(updateIcon);
   const guardAt = guardHit ? guardHit.index : -1;
-  if (clearAt < 0 || (guardAt >= 0 && clearAt > guardAt)) {
-    p.push("清帧调用被空槽 return 挡在后面");
+  if (applyAt < 0 || (guardAt >= 0 && applyAt > guardAt)) {
+    p.push("GoodSlot 填图 / 清槽被空槽 return 挡在后面");
   }
   const parts = stripComments(src.parts);
   const nodeIcon = methodBody(parts, "export function updateNodeIcon(");
@@ -178,12 +182,18 @@ function main() {
     const bad = { ...src, visual: src.visual.replace(/if \(this\.ghost && isValid\(this\.ghost\)\) this\.ghost\.destroy\(\);/, "") };
     check("反证 E：松手不销毁幽灵 → 判红", audit(bad).some((x) => x.includes("松手没销毁")));
   }
-  // 反证 F：空槽清帧调用挪到 return 之后（回到遗留图标的旧写法）
+  // 反证 F：GoodSlot 填图 / 清槽挪到 return 之后（回到换位后旧图遗留的写法）
   {
-    const slot = src.slot
-      .replace(/const view = this\.view;\s*if \(view\) \{\s*view\.emptyLabel!\.node\.active = !this\.spriteSrc;\s*GameUiHelper\.updateNodeIcon\(view\.icon!\.node, this\.spriteSrc\);\s*\}\s*if \(!this\.spriteSrc\) return;/,
-        "const view = this.view;\n    if (view) view.emptyLabel!.node.active = !this.spriteSrc;\n    if (!this.spriteSrc) return;\n    if (view) GameUiHelper.updateNodeIcon(view.icon!.node, this.spriteSrc);");
-    check("反证 F：清帧被 return 挡住 → 判红", audit({ ...src, slot }).some((x) => x.includes("被空槽 return 挡")));
+    const slot = src.slot.replace(
+      /this\.goodSlot\.apply\(\{ good \}, \{ onHover: \(\) => \{\} \}\);\s*if \(!this\.spriteSrc\) return;/,
+      "if (!this.spriteSrc) return;\n    this.goodSlot.apply({ good }, { onHover: () => {} });",
+    );
+    check("反证 F：GoodSlot 清槽被 return 挡住 → 判红", audit({ ...src, slot }).some((x) => x.includes("被空槽 return 挡")));
+  }
+  // 反证 I：幽灵挂进带 Layout 的 ShortcutBar（this.node.parent）→ 撑变尺寸 → 判红
+  {
+    const slot = src.slot.replace("this.node.parent?.parent", "this.node.parent");
+    check("反证 I：幽灵挂回 Layout 层 → 判红", audit({ ...src, slot }).some((x) => x.includes("撑变尺寸")));
   }
   // 反证 G：updateNodeIcon 空 src 不清帧（恢复成直接 return）
   {
@@ -196,7 +206,7 @@ function main() {
     check("反证 H：去掉序号闸 → 判红", audit({ ...src, parts }).some((x) => x.includes("没带序号闸")));
   }
 
-  if (failures === 0) console.log("\nPASS：快捷栏拖出移除 / 拖入换位（单次请求 + 手势分流 + 视觉收尾 + 空槽清帧 + 反证）全部通过。");
+  if (failures === 0) console.log("\nPASS：快捷栏拖出移除 / 拖入换位（单次请求 + 手势分流 + 视觉收尾 + GoodSlot 填图清槽 + 反证）全部通过。");
   else {
     console.log(`\n失败 ${failures} 条`);
     process.exitCode = 1;

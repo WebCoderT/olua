@@ -1,6 +1,6 @@
-import { bindIcon } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Component, EventTouch, isValid, Label, Node, Sprite, Vec2, Vec3 } from "cc";
 import { skills } from "../../../configs/skill";
+import type { Goods } from "../../../types/good";
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
 import { SkillId } from "../../../types/skill";
@@ -12,6 +12,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { notePointerWindowId } from "../../utils/input/Pointer";
 import ToneButton from "../common/ToneButton";
 import ItemFxView from "../common/ItemFxView";
+import GoodSlotView from "../common/GoodSlotView";
 
 const { ccclass, property } = _decorator;
 
@@ -19,8 +20,8 @@ const { ccclass, property } = _decorator;
  * 技能列表的一行（#1651，`LeaderboardRow` / `ListRow` 同款「行 prefab + 组件」范式）
  *
  * 骨架本体是 `ui/prefabs/dialogs/SkillRow.prefab`：
- * root（本组件 + UITransform）+ `skill_icon`（Sprite 槽）+ `skill_name` / `skill_desc` /
- * `skill_shortcut` 三枚 Label + `skill_upgrade`（`ToneButton` 组件载体）。
+ * root（本组件 + UITransform）+ `Slot` 图标插槽（运行时挂 GoodSlot 填技能图标）+
+ * `skill_name` / `skill_desc` / `skill_shortcut` 三枚 Label + `skill_upgrade`（`ToneButton` 组件载体）。
  *
  * ## 为什么要有它
  *
@@ -35,7 +36,7 @@ const { ccclass, property } = _decorator;
  * 位置与尺寸都在 prefab 里摆好；`apply()` 只写动态文本、显隐与事件，不碰几何。
  * 改行内间距 / 行高改生成器 `lib/skill-row-parts.cjs` 并重跑 `gen-skill-row-prefab.cjs`。
  *
- * 图标是异步加载的（`UiHelper.loadSprite`），第一帧是空槽，与改前 `createSprite` 一致。
+ * 图标插槽的 Sprite / 底图归 prefab 所有，代码只在插槽下挂 GoodSlot 填图，不写宿主 Sprite。
  *
  * ## 谁来引用它
  *
@@ -212,6 +213,25 @@ export default class SkillRow extends Component {
   }
 
   /**
+   * 技能图标：宿主 Slot 的 Sprite / 底图归 prefab 所有，本类不写它。
+   * 运行时按组件找（不依赖节点名）挂一枚 GoodSlot 进插槽，把技能图标填进它的 good_icon；
+   * 技能不是物品，传 { icon } 最小数据并禁掉物品详情悬停；未学习只置灰 GoodSlot 的图标。
+   */
+  private applySkillIcon(iconPath: string, grayscale: boolean): void {
+    const host = this.iconNode;
+    if (!host) return;
+    let view = host.getComponentInChildren(GoodSlotView);
+    if (!view) {
+      const node = GoodSlotView.instantiate();
+      host.addChild(node);
+      view = node.getComponent(GoodSlotView)!;
+    }
+    view.apply({ good: { icon: iconPath } as Goods }, { onHover: () => {} });
+    const sprite = view.getIconNode().getComponent(Sprite);
+    if (sprite) sprite.grayscale = grayscale;
+  }
+
+  /**
    * 填一行技能
    *
    * @param onUpgrade      点「升级」→ 走服务端（扣点与等级推进都在服务端）
@@ -236,16 +256,11 @@ export default class SkillRow extends Component {
     // 节点名 = 技能 id：列表按名字取行 / 排查时一眼看出是哪一条（改前 createSkillItem 同名）
     this.node.name = skillId;
 
-    // ── 图标（位置 / 尺寸在 prefab，这里只换图 / 置灰 / 绑拖拽） ──
+    // ── 图标（宿主 Slot 归 prefab，运行时挂 GoodSlot 填图；这里只置灰 / 绑拖拽） ──
     if (this.iconNode) {
       // 名字换成技能 id：列表按 `getChildByName(skillId)` 取图标的地方（悬停提示）仍能用
       this.iconNode.name = skillId;
-      const sprite = this.iconNode.getComponent(Sprite);
-      if (sprite) {
-        // 未学习置灰（改前：`skillIcon.getComponent(Sprite).grayscale = true`）
-        sprite.grayscale = !learned;
-        bindIcon(this.iconNode, skillConfig.icon);
-      }
+      this.applySkillIcon(skillConfig.icon, !learned);
       // 重绑前先解掉上一次的（同一行实例会被 rebuild 复用；不摘会叠监听）
       this.iconNode.targetOff(this);
       if (learned) {

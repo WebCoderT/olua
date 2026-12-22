@@ -37,17 +37,17 @@
     "_active": true,
     "_components": [
       {
-        "__id__": 454
+        "__id__": 447
       },
       {
-        "__id__": 456
+        "__id__": 449
       },
       {
-        "__id__": 458
+        "__id__": 451
       }
     ],
     "_prefab": {
-      "__id__": 460
+      "__id__": 453
     },
     "_lpos": {
       "__type__": "cc.Vec3",
@@ -8771,19 +8771,15 @@
     "_parent": {
       "__id__": 1
     },
-    "_children": [
+    "_children": [],
+    "_active": true,
+    "_components": [
       {
         "__id__": 444
       }
     ],
-    "_active": true,
-    "_components": [
-      {
-        "__id__": 451
-      }
-    ],
     "_prefab": {
-      "__id__": 453
+      "__id__": 446
     },
     "_lpos": {
       "__type__": "cc.Vec3",
@@ -8815,86 +8811,6 @@
     "_id": ""
   },
   {
-    "__type__": "cc.Node",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 443
-    },
-    "_prefab": {
-      "__id__": 445
-    },
-    "__editorExtras__": {}
-  },
-  {
-    "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 444
-    },
-    "asset": {
-      "__uuid__": "6f14a224-adc1-4e6a-9b3b-be5ec1b50970",
-      "__expectedType__": "cc.Prefab"
-    },
-    "fileId": "gT8WavZiZHzVI9MtXnchpt",
-    "instance": {
-      "__id__": 446
-    },
-    "targetOverrides": null
-  },
-  {
-    "__type__": "cc.PrefabInstance",
-    "fileId": "6fyRJjPfuGnMV+W1TaXMi3",
-    "prefabRootNode": {
-      "__id__": 1
-    },
-    "mountedChildren": [],
-    "mountedComponents": [],
-    "propertyOverrides": [
-      {
-        "__id__": 447
-      },
-      {
-        "__id__": 449
-      }
-    ],
-    "removedComponents": []
-  },
-  {
-    "__type__": "CCPropertyOverrideInfo",
-    "targetInfo": {
-      "__id__": 448
-    },
-    "propertyPath": [
-      "_contentSize"
-    ],
-    "value": {
-      "__type__": "cc.Size",
-      "width": 52,
-      "height": 60
-    }
-  },
-  {
-    "__type__": "cc.TargetInfo",
-    "localID": [
-      "SRowkjhzvV9gPcOTaP3KqF"
-    ]
-  },
-  {
-    "__type__": "CCPropertyOverrideInfo",
-    "targetInfo": {
-      "__id__": 450
-    },
-    "propertyPath": [
-      "_name"
-    ],
-    "value": "MonsterAvatarPic"
-  },
-  {
-    "__type__": "cc.TargetInfo",
-    "localID": [
-      "gT8WavZiZHzVI9MtXnchpt"
-    ]
-  },
-  {
     "__type__": "cc.UITransform",
     "_name": "",
     "_objFlags": 0,
@@ -8904,7 +8820,7 @@
     },
     "_enabled": true,
     "__prefab": {
-      "__id__": 452
+      "__id__": 445
     },
     "_contentSize": {
       "__type__": "cc.Size",
@@ -8945,7 +8861,7 @@
     },
     "_enabled": true,
     "__prefab": {
-      "__id__": 455
+      "__id__": 448
     },
     "_contentSize": {
       "__type__": "cc.Size",
@@ -8973,7 +8889,7 @@
     },
     "_enabled": true,
     "__prefab": {
-      "__id__": 457
+      "__id__": 450
     },
     "nameLabelNode": {
       "__id__": 2
@@ -8993,9 +8909,7 @@
     "avatarFrameNode": {
       "__id__": 443
     },
-    "avatarPicNode": {
-      "__id__": 444
-    },
+    "avatarPicNode": null,
     "_id": ""
   },
   {
@@ -9012,7 +8926,7 @@
     },
     "_enabled": true,
     "__prefab": {
-      "__id__": 459
+      "__id__": 452
     },
     "_customMaterial": null,
     "_srcBlendFactor": 2,
@@ -9059,9 +8973,6 @@
     "instance": null,
     "targetOverrides": null,
     "nestedPrefabInstanceRoots": [
-      {
-        "__id__": 444
-      },
       {
         "__id__": 423
       },

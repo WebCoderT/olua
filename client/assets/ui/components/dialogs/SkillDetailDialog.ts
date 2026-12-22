@@ -1,11 +1,13 @@
-import { mountPrefab, bindIcon } from "../../helpers/parts/dialog-primitives";
-import { isValid, Label, Node, Size, Sprite, Vec2 } from "cc";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
+import { isValid, Label, Node, Size, Vec2 } from "cc";
 import { skillDetailOf, type SkillDetailData } from "../../../configs/skill-detail";
 import { cooldownSecondsOf, mpCostOf, skillTargetTypeLabels, skillTypeLabels, skills } from "../../../configs/skill";
 import { getText, type uiTexts } from "../../../configs/texts";
 import type { SkillId } from "../../../types/skill";
+import type { Goods } from "../../../types/good";
 import StorageManager from "../../core/StorageManager";
 import ToneButton from "../common/ToneButton";
+import GoodSlotView from "../common/GoodSlotView";
 import BaseDialog from "./dialog-kit";
 import SkillDetailBody from "./SkillDetailBody";
 
@@ -13,7 +15,8 @@ type TextKey = keyof typeof uiTexts;
 
 /** 两条路径（prefab / 手拼）共用的视图：render 只认这一组引用 */
 interface DetailView {
-  icon: Sprite | null;
+  /** 图标插槽节点（宿主 Slot 由 prefab 拥有；运行时在它下面挂 GoodSlot 填图） */
+  iconSlot: Node | null;
   title: Label | null;
   level: Label | null;
   content: Node | null;
@@ -117,7 +120,7 @@ export default class SkillDetailDialog extends BaseDialog {
     }
     this.dialog?.addChild(node);
     return {
-      icon: body.icon,
+      iconSlot: body.iconNode,
       title: body.title,
       level: body.level,
       content: body.content,
@@ -154,7 +157,7 @@ export default class SkillDetailDialog extends BaseDialog {
         : getText("skill_detail_points", { points: role?.skillPoints ?? 0 });
     }
     const iconPath = detail?.icon || skill?.icon;
-    if (view.icon && iconPath) bindIcon(view.icon.node, iconPath);
+    if (view.iconSlot && iconPath) this.fillSkillIcon(view.iconSlot, iconPath);
 
     if (view.upgradeButton) {
       // 基础攻击没有升级这回事：按钮整个收掉（服务端也会拒），不是置灰让人点
@@ -174,6 +177,21 @@ export default class SkillDetailDialog extends BaseDialog {
       return;
     }
     this.renderDetail(detail, level);
+  }
+
+  /**
+   * 技能图标插槽：宿主 Slot 的 Sprite / 底图归 prefab 所有，本类不写它。
+   * 运行时按组件找（不依赖节点名）挂一枚 GoodSlot 进去，把技能图标填进它的 good_icon；
+   * 技能不是物品，传 { icon } 最小数据并禁掉物品详情悬停，边框 / 角标 / 冷却全部留空。
+   */
+  private fillSkillIcon(slot: Node, iconPath: string): void {
+    let view = slot.getComponentInChildren(GoodSlotView);
+    if (!view) {
+      const node = GoodSlotView.instantiate();
+      slot.addChild(node);
+      view = node.getComponent(GoodSlotView)!;
+    }
+    view.apply({ good: { icon: iconPath } as Goods }, { onHover: () => {} });
   }
 
   /**

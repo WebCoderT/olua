@@ -1,4 +1,4 @@
-import { EventMouse, EventTouch, isValid, Label, Node, Sprite, UITransform, Vec2, Vec3 } from "cc";
+import { EventMouse, EventTouch, isValid, Node, UITransform, Vec2, Vec3 } from "cc";
 import { Role } from "../../../entities/Role";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
 import { getItem } from "../../../configs/items";
@@ -9,9 +9,8 @@ import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import ItemCooldowns from "../../core/storage/item-cooldown";
 import { bindPointerAction, getHitWindowId, getPointerButton, notePointerWindowId, PointerButton } from "../../utils/input/Pointer";
-import { markClickThrough } from "../../utils/input/UiHit";
 import { bagGridLayout } from "../../../configs/role";
-import GoodIconView from "../common/GoodIconView";
+import GoodSlotView, { GOOD_SLOT_NODE_NAME } from "../common/GoodSlotView";
 import ItemFxView from "../common/ItemFxView";
 
 /**
@@ -103,10 +102,10 @@ export default class BagGridView extends Node {
    */
   private rendered: (string | null)[][] = [];
   /**
-   * 每格悬停详情的退订函数（静态图标节点复用，事件按物品重绑）
-   * 不先退订就重绑的话，满包反复换物会把 MOUSE_ENTER / NODE_DESTROYED 闭包越积越多。
+   * 每格挂着的 GoodSlotView（构造时运行时实例化 GoodSlot.prefab 挂进空 Slot 并复用）
+   * 图标 / 边框 / 角标 / 冷却 / 悬停详情全由它负责，网格只管格子手势与数据。
    */
-  private hoverCleanups = new Map<Node, () => void>();
+  private slotViews: GoodSlotView[][] = [];
   /** 格子操作回调（由弹窗注入） */
   private handleCellAction: BagCellHandler;
   /** 受理区与「拖出受理区」上报（由弹窗注入） */
@@ -134,11 +133,29 @@ export default class BagGridView extends Node {
     this.handleCellAction = onCellAction;
     this.dropArea = dropArea;
     this.host = host;
-    // 格子已全量烘进 BagDialog.prefab 的 bag_grid_slot（行/列 Layout 也在 prefab 上）：
-    // 这里按固定名字从**宿主**取回复用，**禁止运行时生成**。
+    // 插槽（Slot.prefab 实例）已全量烘进 BagDialog.prefab 的 bag_grid_slot（行/列 Layout 也在 prefab 上）：
+    // 这里按固定名字从**宿主**取回复用，**禁止运行时生成插槽**。
     // 注意不能从 `this` 取 —— new 出来的网格节点此刻还没挂到宿主下，它的 children 是空的。
-    // 动态生成会丢掉编辑器里替换的 Sprite 图片底，并触发 Graphics/Sprite 组件冲突。
+    // 动态生成插槽会丢掉编辑器里替换的 Sprite 图片底，并触发 Graphics/Sprite 组件冲突。
     this.cells = GameUiHelper.collectStaticBagCells(host);
+    // 插槽是插槽、物品是物品：Slot.prefab 只留底图（子节点已清空），物品内容 GoodSlot 是独立 prefab，
+    // 每格运行时实例化一枚挂进空 Slot 并复用（与首饰盒 holy_* 同一口径）。不退回旧 GoodIconView 节点，
+    // 也不往 Slot.prefab 里塞内容件 —— 两个概念分开，改版互不牵连。
+    this.slotViews = this.cells.map((line, row) =>
+      line.map((cell, col) => {
+        let view = cell.getChildByName(GOOD_SLOT_NODE_NAME)?.getComponent(GoodSlotView);
+        if (!view) {
+          const goodSlot = GoodSlotView.instantiate();
+          goodSlot.name = GOOD_SLOT_NODE_NAME;
+          cell.addChild(goodSlot);
+          view = goodSlot.getComponent(GoodSlotView)!;
+        }
+        if (!view.isComplete()) {
+          throw new Error(`[bag-grid] bag_slot_${row}_${col} 下 ${GOOD_SLOT_NODE_NAME} 四件节点缺 Sprite / Label 组件`);
+        }
+        return view;
+      }),
+    );
     // 渲染签名与格子同形，初始全空（第一次 refresh 全量铺）
     this.rendered = this.cells.map((row) => row.map(() => null));
     // 网格内的触摸不外传（否则一拖物品，整个弹窗也跟着拖）
@@ -154,11 +171,6 @@ export default class BagGridView extends Node {
         // 右键按住不该拖动物品：TOUCH_* 事件不带按键，另在鼠标通道记一笔（触屏环境收不到，恒为左键）
         cell.on(Node.EventType.MOUSE_DOWN, (event: EventMouse) => this.onCellMouseDown(event), this);
         bindPointerAction(cell, (button) => this.onCellAction(row, col, this.toAction(button), cell), this);
-        // 静态角标 / 冷却标签是纯展示，不参与 UI 命中判定
-        const badge = cell.getChildByName(GameUiHelper.BAG_SLOT_CONTENT.badge);
-        const cooldown = cell.getChildByName(GameUiHelper.BAG_SLOT_CONTENT.cooldown);
-        if (badge) markClickThrough(badge);
-        if (cooldown) markClickThrough(cooldown);
       }),
     );
   }
@@ -196,9 +208,9 @@ export default class BagGridView extends Node {
    * 由 Game.update → RoleUIManager.updateBagCooldowns → BagDialog.updateCooldowns 驱动；
    * 弹窗关着时 BagDialog 那层就短路，这里不用管节点是否可见。
    *
-   * 图标按 Slot.prefab 的固定节点名取（与 beginDrag 同一口径），置灰只改图标自身，
-   * 边框 / 角标不跟着变灰。
-   */
+ * 置灰 / 倒计时由 GoodSlotView.setCooldown 就地写四个静态节点中的图标与冷却标签，
+ * 不走整份 apply（逐帧调用不能重建图标与详情），边框 / 角标不跟着变灰。
+ */
   updateCooldowns() {
     const role = StorageManager.findOnlineRole();
     this.cells.forEach((row, rowIndex) =>
@@ -208,16 +220,7 @@ export default class BagGridView extends Node {
         // 材料 / 其他没有使用行为，永远不显示倒计时
         const cooldownKind = bagCell ? itemUseKindOfGoodType(getItem(bagCell.id)?.type) : null;
         const remaining = cooldownKind ? ItemCooldowns.remainingOf(cooldownKind) : 0;
-        const icon = cell.getChildByName(GameUiHelper.BAG_SLOT_CONTENT.icon)?.getComponent(Sprite) ?? null;
-        const label = cell.getChildByName(GameUiHelper.BAG_SLOT_CONTENT.cooldown)?.getComponent(Label);
-        if (remaining > 0 && icon && label) {
-          icon.grayscale = true;
-          label.node.active = true;
-          label.string = (remaining / 1000).toFixed(2);
-        } else {
-          if (icon) icon.grayscale = false;
-          if (label) label.node.active = false;
-        }
+        this.slotViews[rowIndex][colIndex].setCooldown(remaining > 0 ? (remaining / 1000).toFixed(2) : null);
       }),
     );
   }
@@ -230,24 +233,17 @@ export default class BagGridView extends Node {
   private renderCell(cell: Node, rowIndex: number, colIndex: number, bagCell: BagCell | null, signature: string | null) {
     if (!this.rendered[rowIndex]) this.rendered[rowIndex] = [];
     this.rendered[rowIndex][colIndex] = signature;
-    // 图标节点是复用的：先退订上一件物品的悬停详情闭包，再绑新的
-    this.hoverCleanups.get(cell)?.();
-    this.hoverCleanups.delete(cell);
+    // 悬停详情的退订由 GoodSlotView.apply 自己做（换物 / 清槽 / 销毁都收，不在这里攒闭包）
     CursorManager.unregisterHover(cell);
-    // 格子只存物品 key，显示数据实时解析（id 失效的格子跳过不渲染）
+    const view = this.slotViews[rowIndex][colIndex];
+    // 格子只存物品 key，显示数据实时解析（id 失效的格子按空格处理）
     const good = bagCell ? getItem(bagCell.id) : null;
     if (!bagCell || !good) {
-      GoodIconView.clearSlot(cell);
+      view.apply({ good: null });
       return;
     }
-    // 传格子数量 → 可叠加物右下角画数量角标（画不画、画多少由 configs/items.getStackBadge 决定）
-    // meta → 这一格的绑定与掉落溯源（#789，详情弹窗据此显示「已绑定」与掉落来源）
-    this.hoverCleanups.set(
-      cell,
-      GoodIconView.fillSlot(cell, good, bagCell.count, {
-        meta: { bound: bagCell.bound, from: bagCell.from },
-      }),
-    );
+    // 数量 → 角标；meta → 绑定与掉落溯源（详情弹窗据此显示「已绑定」与掉落来源）
+    view.apply({ good, count: bagCell.count, meta: { bound: bagCell.bound, from: bagCell.from } });
     // 鼠标移到格子里的物品上时显示该物品大类对应的指针颜色（界面物品优先于世界对象）
     CursorManager.registerHover(cell, cursorConfig.priority.ui, () => getGoodCursorStyle(good.type));
   }
@@ -410,8 +406,7 @@ export default class BagGridView extends Node {
   private beginDrag(drag: BagDragState) {
     drag.active = true;
     this.pressDragged = true;
-    const sourceCell = this.cells[drag.from.row]?.[drag.from.col];
-    drag.sourceGood = sourceCell?.getChildByName(GameUiHelper.BAG_SLOT_CONTENT.icon) ?? null;
+    drag.sourceGood = this.slotViews[drag.from.row][drag.from.col].getIconNode();
     GameUiHelper.setNodeOpacity(drag.sourceGood, bagGridLayout.drag.sourceOpacity);
     // 幽灵与高亮挂在宿主的父节点（弹窗 body）下、排在原有子节点之后 → 画在最上层。
     // BagGridView 自身不入场景（宿主有 Layout，多挂一个空节点会被排成第 7 行），

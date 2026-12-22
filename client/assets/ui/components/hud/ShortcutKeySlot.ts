@@ -1,5 +1,4 @@
 import { EventKeyboard, EventTouch, Input, input, Node, Vec2, isValid } from "cc";
-import GameUiHelper from "../../helpers/GameUiHelper";
 import HoverTipManager from "../../core/HoverTipManager";
 import SkillManager from "../../core/SkillManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -8,21 +7,22 @@ import { isTextEditing } from "../../utils/input/TextInputState";
 import ShortcutSlotDragVisual from "../../utils/input/ShortcutSlotDragVisual";
 import StorageManager from "../../core/StorageManager";
 import { SkillId } from "../../../types/skill";
-import ShortcutKeySlotView from "./ShortcutKeySlotView";
+import type { Goods } from "../../../types/good";
+import GoodSlotView from "../common/GoodSlotView";
 
 /**
- * 技能快捷键槽（#1813：不再 new Node / instantiate —— 外观就是 BottomBar.prefab 里
- * ShortcutBar 锚点下的那格嵌套实例，本类只对它传数据（按键名 / 图标 / 冷却）与绑事件
- * （点击 / 全局键盘 / 悬停详情）。槽节点由 `ShortcutKeyBar` 从 prefab 取出后传入。
+ * 技能快捷键槽（#1813：外观就是 BottomBar.prefab 里 ShortcutBar 锚点下的 `shortcut_n` 节点；
+ * 每格下挂了 Slot 图标宿主 —— 本类把 GoodSlot 实例化后挂进那个 Slot 节点填图标 / 冷却，
+ * 事件与落点仍绑在 `shortcut_n` 本身，宿主 Slot 的底图与尺寸归 prefab 所有，代码只挂不改）
  *
  * 键盘事件只在全局 input 上派发（节点上监听不到），因此监听全局键盘按下并按按键码过滤
- * 冷却显示由外部每帧驱动 updateCooldown()：冷却中图标置灰并居中显示剩余秒数（最多 2 位小数）
+ * 冷却显示由外部每帧驱动 updateCooldown()：冷却中居中显示剩余秒数（最多 2 位小数）
  */
 export default class ShortcutKeySlot {
-  /** prefab 里的实例节点（事件绑定的载体） */
+  /** prefab 里的 `shortcut_n` 节点（事件 / 落点绑定的载体；GoodSlot 挂在它下面的 Slot 子节点里） */
   public readonly node: Node;
-  /** 外观数据接口（缺件时是 null：只绑事件） */
-  private view: ShortcutKeySlotView | null;
+  /** 运行时挂在 slot 下的通用物品格（图标 / 冷却都走它，fail-fast 不降级） */
+  private readonly goodSlot: GoodSlotView;
   /** 监听的键盘输入 */
   private listenKey: number;
   /** 图标 */
@@ -64,15 +64,7 @@ export default class ShortcutKeySlot {
     this.node = node;
     this.listenKey = listenKey;
     this.index = index;
-    const view = node.getComponent(ShortcutKeySlotView);
-    if (view && view.isComplete()) {
-      // 按键名已烘进 prefab（真相源 = prefab 序列化；改键功能未做，键位恒为 1~9/0，
-      // #1911 起不再构造期幂等覆写；updateIcon 的占位/图标是动态语义照常走 View 接口）
-      this.view = view;
-    } else {
-      console.warn("[shortcut-slot] 实例缺 ShortcutKeySlotView 或零件未绑，样式停在 prefab 缺省");
-      this.view = null;
-    }
+    this.goodSlot = this.mountGoodSlot(node);
     // 点击与「往外拖」共用同一枚槽：四件套手势，松手时按是否越过阈值分流
     node.on(Node.EventType.TOUCH_START, this.onSlotTouchStart, this);
     node.on(Node.EventType.TOUCH_MOVE, this.onSlotTouchMove, this);
@@ -85,6 +77,18 @@ export default class ShortcutKeySlot {
       this.dragVisual.end();
     });
     this.updateIcon(spriteSrc, onClick, skillId);
+  }
+
+  /** 在 `shortcut_n/Slot` 下挂 GoodSlot（按组件复用，不写 Slot.prefab 本身的图标 / 底图） */
+  private mountGoodSlot(shortcutNode: Node): GoodSlotView {
+    // 图标宿主是 shortcut_n 下的 Slot 子节点；找不到就 fail-fast（不降级、不在 shortcut_n 上另起一层）
+    const host = shortcutNode.getChildByName("Slot");
+    if (!host) throw new Error(`[shortcut-slot] ${shortcutNode.name} 下缺 Slot 图标宿主节点`);
+    const existing = host.getComponentInChildren(GoodSlotView);
+    if (existing) return existing;
+    const node = GoodSlotView.instantiate();
+    host.addChild(node);
+    return node.getComponent(GoodSlotView)!;
   }
 
   /** 修改图标（同时更新点击回调、悬停详情与绑定技能） */
@@ -102,14 +106,9 @@ export default class ShortcutKeySlot {
     if (this.onClick) {
       input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
     }
-    // 空槽显示占位字（稿 .sslot.is-empty），绑上技能后隐藏并换成技能图标
-    // 空槽也要走换图出口清帧：换位 / 移除后源槽 skillId=null，不清帧旧图标就会遗留
-    // （切图重建槽位拿到空帧才正常，根因就是这里提前 return 没清帧）
-    const view = this.view;
-    if (view) {
-      view.emptyLabel!.node.active = !this.spriteSrc;
-      GameUiHelper.updateNodeIcon(view.icon!.node, this.spriteSrc);
-    }
+    // 图标 / 空槽都走 GoodSlot（有图填图，无图清槽）；技能不是物品，禁掉物品详情悬停
+    const good: Goods | null = this.spriteSrc ? ({ icon: this.spriteSrc } as Goods) : null;
+    this.goodSlot.apply({ good }, { onHover: () => {} });
     if (!this.spriteSrc) return;
     // 悬停技能图标弹出技能详情（skillId 为空说明槽位没绑技能，不弹）
     if (this.skillId) {
@@ -137,7 +136,10 @@ export default class ShortcutKeySlot {
     if (!this.dragging) {
       if (point.subtract(this.dragStart).length() <= ShortcutKeySlot.DRAG_THRESHOLD) return;
       this.dragging = true;
-      const host = this.node.parent;
+      // 幽灵 / 高亮挂到 ShortcutBar 的父节点（BottomBar 根，带 UITransform、无 Layout）：
+      // ShortcutBar 有 Layout + 自适应尺寸，往它下面挂节点会被算进排布撑变父组件尺寸；
+      // 换到根上坐标换算仍走世界坐标（followScreenPoint / alignNodeToNode 按宿主 UITransform 换算），不会跑偏。
+      const host = this.node.parent?.parent;
       if (host && isValid(host)) this.dragVisual.begin(host, this.spriteSrc ?? "");
     }
     const drop = this.dropResolver?.(point) ?? null;
@@ -183,20 +185,11 @@ export default class ShortcutKeySlot {
     this.onClick?.();
   }
 
-  /** 刷新冷却显示（由外部每帧驱动）：冷却中图标置灰并居中显示剩余秒数 */
+  /** 刷新冷却显示（由外部每帧驱动）：冷却中居中显示剩余秒数 */
   public updateCooldown() {
-    const view = this.view;
-    if (!view || !this.skillId) return;
+    if (!this.skillId) return;
     const remaining = SkillManager.getCooldownRemaining(this.skillId);
-    if (remaining > 0) {
-      view.icon!.grayscale = true;
-      view.cooldownLabel!.node.active = true;
-      // 最多保留 2 位小数
-      view.cooldownLabel!.string = remaining.toFixed(2);
-    } else {
-      view.icon!.grayscale = false;
-      view.cooldownLabel!.node.active = false;
-    }
+    this.goodSlot.setCooldown(remaining > 0 ? remaining.toFixed(2) : null);
   }
 
   /** 全局键盘按下：命中监听的按键码时触发回调（输入框编辑时让路，数字是玩家在打字：#2041） */

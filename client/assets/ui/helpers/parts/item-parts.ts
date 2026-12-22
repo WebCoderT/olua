@@ -41,7 +41,12 @@ export const GOOD_DETAIL = {
   placement: { gap: 8, screenMargin: 8 },
 };
 
-/** `Slot.prefab` / `GoodIcon.prefab` 里预置的物品内容件（禁止运行时创建，打开背包只填数据） */
+/**
+ * 物品内容件节点名（`GoodSlot.prefab` 烘死这四件）
+ *
+ * Slot.prefab 是插槽底图、已不含内容节点；GoodSlot 作为独立 prefab 运行时挂进空槽，
+ * 两者概念分开。节点名仍集中在此，供需要与 GoodSlot 内容件对齐的读者查阅。
+ */
 export const BAG_SLOT_CONTENT = {
   icon: "good_icon",
   border: "equipment_border",

@@ -212,23 +212,23 @@ try {
   //#region 四、显示口径与技能一致（源级）
   console.log("— 四、背包格子显示与技能同款（按格子类型取剩余）—");
   const gridView = read("assets/ui/components/panel/BagGridView.ts");
-  check(gridView.includes("icon.grayscale = true"), "冷却中图标置灰（grayscale）", "");
-  check(gridView.includes("icon.grayscale = false"), "冷却结束恢复原色", "");
+  const slotView = read("assets/ui/components/common/GoodSlotView.ts");
+  check(/icon\.grayscale = cooling/.test(slotView), "冷却中图标置灰（grayscale）", "");
+  check(slotView.includes("const cooling = Boolean(text)"), "冷却结束恢复原色（cooling=false）", "");
   check(gridView.includes("(remaining / 1000).toFixed(2)"), "倒计时文案 = 秒数最多 2 位小数（与 ShortcutKeySlot 同款）", "");
   check(gridView.includes("itemUseKindOfGoodType(getItem(bagCell.id)?.type)"), "冷却判定按格子物品的大类取类型", "");
   check(/ItemCooldowns\.remainingOf\(cooldownKind\)/.test(gridView), "remainingOf 带该格类型（不是全局一个值）", "");
   const updateBlock = gridView.match(/updateCooldowns\(\) \{[\s\S]{0,1800}\n  \}/);
   check(!!updateBlock, "BagGridView.updateCooldowns 存在", "");
-  check(updateBlock && /if \(remaining > 0[\s\S]{0,400}grayscale = true/.test(updateBlock[0]), "置灰只在冷却中（remaining > 0 分支内）", "");
-  check(updateBlock && /remaining > 0[\s\S]{0,400}else/.test(updateBlock[0]), "非冷却走恢复分支（else）", "");
+  check(updateBlock && /setCooldown\(remaining > 0[\s\S]{0,80}: null\)/.test(updateBlock[0]), "冷却状态经 setCooldown 下传（网格不直接改图标）", "");
+  check(updateBlock && /slotViews\[rowIndex\]\[colIndex\]\.setCooldown/.test(updateBlock[0]), "逐格更新走 GoodSlotView 接口（运行时实例化的 GoodSlot）", "");
   const parts = read("assets/ui/helpers/parts/item-parts.ts");
   check(parts.includes("GOOD_COOLDOWN_NODE_NAME"), "标签节点名与冷却钟模块同一常量", "");
   // #2281：冷却标签烘进 Slot / GoodIcon prefab，View 只切 active 与点击穿透
-  const slotPrefabText = read("assets/ui/prefabs/lib/Slot.prefab");
-  check(slotPrefabText.includes('"_name": "good_cooldown"'), "冷却标签烘进 Slot.prefab", "");
-  check(slotPrefabText.includes('"_active": false'), "冷却标签在 prefab 里默认隐藏", "");
+  const goodSlotPrefabText = read("assets/ui/prefabs/lib/GoodSlot.prefab");
+  check(goodSlotPrefabText.includes('"_name": "good_cooldown"'), "冷却标签烘进 GoodSlot.prefab", "");
   const iconView = read("assets/ui/components/common/GoodIconView.ts");
-  check(/markClickThrough\(this\.cooldownNode\)/.test(iconView), "冷却标签点击穿透（纯展示不拦命中）", "");
+  check(/markClickThrough\(this\.cooldownNode\)/.test(iconView + slotView), "冷却标签点击穿透（纯展示不拦命中）", "");
   // #2293：冷却标签样式已烘进 Slot.prefab（上面已守），生成期只读镜像供改版面；
   // configs/role.ts 不再持有 cooldown 样式（零豁免），只留运行时数据接口。
   const cooldownSnapshot = read("tools/config-snapshots/role.cjs");

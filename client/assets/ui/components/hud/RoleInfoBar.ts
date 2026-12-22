@@ -7,8 +7,6 @@ import { Role } from "../../../entities/Role";
 import { RELATION_SHIP } from "../../../types/role";
 import { getText } from "../../../configs/texts";
 import { nobleProgress } from "../../../configs/game-config";
-import { bindPointerAction } from "../../utils/input/Pointer";
-import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import { roleInfoBarPrefab } from "../../../configs/hud";
 import { roleLevelText } from "../../core/role-level-text";
 import { computeLocalCombat } from "../../../configs/combat-power";
@@ -26,12 +24,12 @@ const REALTIME_STATUS_TEXTS: Record<RealtimeStatus, string> = {
 /**
  * 角色信息栏组件（左上角常驻 HUD，#1353 HUD prefab 化样板）
  *
- * 静态外观（底板 / 头像框 / 名字 / 等级 / 货币 / 战斗力 / 通道状态的位置、尺寸、颜色、字号）
+ * 静态外观（底板 / 名字 / 等级 / 货币 / 战斗力 / 通道状态 / 贵族档位值的位置、尺寸、颜色、字号）
  * 全部固化在 `ui/prefabs/hud/RoleInfoBar.prefab`，由 Game 静态注入（同 #1348），
  * 可在 Cocos 编辑器里直接可视化改版式 —— 改版式请改 prefab，别回代码拼节点。
  *
  * #2301 起本类挂在 prefab 实例根上，不再新建外壳、不复制尺寸与位置：只写动态数据
- * （名字 / 等级 / 货币 / 战力 / 通道状态文案）与按资源 key 换头像，不碰任何样式。
+ * （名字 / 等级 / 货币 / 战力 / 通道状态文案 / 贵族档位值），不碰任何样式。
  *
  * 节点名集中在 `roleInfoBarPrefab.nodes`，重命名节点要同步那里；缺节点只警告不让整块 UI 崩。
  */
@@ -47,16 +45,13 @@ export default class RoleInfoBar extends Component {
   private combatLabel: Label | null = null;
   /** 战斗力零件节点（±飘字的挂点） */
   private combatNode: Node | null = null;
-  /** 头像节点（按职业/性别换图，换图交给数据接口） */
-  private avatarNode: Node | null = null;
   /** 实时通道状态文字（四态换文案；颜色固定为 prefab 设计） */
   private realtimeLabel: Label | null = null;
   /** 实时通道状态订阅的退订函数（dispose 时先退订，#1188 口径） */
   private offRealtimeStatus: (() => void) | null = null;
   /** 贵族档位值文本 */
   private nobleTierValueLabel: Label | null = null;
-  private nobleTierNode: Node | null = null;
-  /** 是否为本人信息栏（本人带通道状态与贵族行） */
+  /** 是否为本人信息栏（本人带通道状态与贵族档位值） */
   private isSelf = true;
   /** 上一次显示的战斗力（变化检测基准；构造时初始化，首次刷新不弹 ±提示） */
   private shownCombat = 0;
@@ -82,13 +77,11 @@ export default class RoleInfoBar extends Component {
     this.bindGoldCountLabel = label(nodes.currencyValue);
     this.combatLabel = label(nodes.combatValue);
     this.combatNode = node(nodes.combatValue);
-    this.avatarNode = node(nodes.avatar);
 
     this.nameLabel!.string = role.name;
     this.levelLabel!.string = roleLevelText(role);
     this.bindGoldCountLabel!.string = role.bindGold.toString();
     this.combatLabel!.string = computeLocalCombat(role).toString();
-    this.applyAvatar(role);
 
     if (this.isSelf) {
       this.realtimeLabel = label(nodes.statusText);
@@ -98,9 +91,7 @@ export default class RoleInfoBar extends Component {
     const statusRow = node(nodes.statusIcons);
     if (statusRow) RoleUIManager.registerStatusIconBar(new StatusIconBar(statusRow));
     if (this.isSelf) {
-      this.nobleTierNode = node(nodes.nobleTier);
       this.nobleTierValueLabel = label(nodes.nobleTierValue);
-      if (this.nobleTierNode) bindPointerAction(this.nobleTierNode, () => new RoleInfoDialog().open(), this);
       this.updateNobleInfo(role);
     }
   }
@@ -111,7 +102,6 @@ export default class RoleInfoBar extends Component {
     if (this.levelLabel) this.levelLabel.string = roleLevelText(role);
     if (this.bindGoldCountLabel) this.bindGoldCountLabel.string = role.bindGold.toString();
     this.updateCombat(computeLocalCombat(role));
-    this.applyAvatar(role);
     this.updateNobleInfo(role);
   }
 
@@ -125,12 +115,6 @@ export default class RoleInfoBar extends Component {
     if (this.nobleTierValueLabel) {
       this.nobleTierValueLabel.string = progress.current ? String(progress.current.id) : "0";
     }
-  }
-
-  /** 职业/性别头像：资源 key 交给数据接口，节点与几何只在 prefab */
-  private applyAvatar(role: Role) {
-    if (!this.avatarNode) return;
-    GameUiHelper.updateNodeIcon(this.avatarNode, `ui/avatar/${role.occupation}-${role.sex}`);
   }
 
   /** 战斗力数字更新（真的变了才动文本，并在旁边弹 ±飘字） */

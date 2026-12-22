@@ -29,12 +29,9 @@ export const roleInfoBarPrefab = {
     level: "Level",
     currencyValue: "CurrencyBar/CurrencyValue",
     combatValue: "Combat/CombatValue",
-    /** 头像：SpriteSlot 实例直接挂在根下（#2160 版式改版去掉了 AvatarFrame 图层，空帧由代码按职业/性别填） */
-    avatar: "Avatar",
     statusText: "RealtimeStatus/StatusText",
     statusIcons: "StatusIcons",
-    /** 贵族行：「贵族」标 + 档名值（#1837 稿纯文字行；点它开角色信息弹窗） */
-    nobleTier: "noble_tier",
+    /** 贵族档位值（静态标已烘进 prefab，这里只读数值文本） */
     nobleTierValue: "noble_tier_value",
   },
 };
@@ -50,13 +47,12 @@ export const roleInfoBarPrefab = {
  * #2160：功能入口 rail（排行榜/成就/消息中心/设置/声音）已拆成 `MapEntryRail.prefab`
  * 独立常驻 HUD，本 prefab 不再有 `EntryRail` 锚点。
  *
- * #1471：地图内容区的静态视觉层烘进了 prefab；#1475 按用户编辑后的版本接线 ——
- * 视口 / 底图（默认绑 smallmap-placeholder.jpg，运行时按当前地图换图）/ 网格 / 路线层 /
- * 坐标点层在 prefab 里，占位径向底 / 薄纱 / 视口发丝框 / 内暗角四层已删（prefab 为唯一来源，
- * 代码不在运行时加回来）。#2264 起静态件口径收严：根 UITransform / 视口 Mask / 底图
- * UIOpacity / 网格 / 路线层 / 点位层 Graphics 全部由 prefab 烘好，运行时**只读引用**，
- * 缺节点/缺组件直接 fail-fast，不再 addComponent 补挂、不再走旧工厂兜底重建。
- * 动态数据（底图帧图/尺寸/缩放/位置、坐标点、路线指示线）仍由代码逐帧写入 ——
+ * #1471：地图内容区的静态视觉层烘进了 prefab；底图 / 网格两层已由用户从 prefab 删除
+ * （删掉即不要，代码不再保留对应路径与渲染逻辑）。现内容区只剩视口 / 路线层 / 坐标点层，
+ * 占位径向底 / 薄纱 / 视口发丝框 / 内暗角等装饰件同样不再加回（prefab 为唯一来源）。
+ * #2264 起静态件口径收严：根 UITransform / 视口 Mask / 路线层 / 点位层 Graphics 全部由
+ * prefab 烘好，运行时**只读引用**，缺节点/缺组件直接 fail-fast，不再 addComponent 补挂、
+ * 不再走旧工厂兜底重建。动态数据（坐标点、路线指示线）仍由代码逐帧写入 ——
  * 它们是每帧变化的运行时状态，不是可烘焙的静态外观。
  */
 export const smallMapPrefab = {
@@ -65,10 +61,8 @@ export const smallMapPrefab = {
     mapName: "MapName",
     mapView: "MapViewAnchor",
     positionText: "PositionText",
-    /** #1471 内容区静态层（#1475 起按用户版 prefab：四层装饰件已删，只剩这三层 + 点位层） */
+    /** 内容区静态层（底图 / 网格已删；只剩视口 + 路线层 + 点位层） */
     view: "MapViewAnchor/small_map_view",
-    image: "MapViewAnchor/small_map_view/small_map_image",
-    grid: "MapViewAnchor/small_map_view/small_map_grid",
     route: "MapViewAnchor/small_map_view/small_map_route",
     dots: "MapViewAnchor/small_map_dots",
   },

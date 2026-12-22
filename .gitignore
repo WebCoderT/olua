@@ -115,3 +115,6 @@ server/*.db-shm
 .tools/
 # 本地拆分测试的多进程日志
 server/logs/local-*.log
+# Cocos 编辑器 AI 画布（.miora）辅助文件：不进版本库
+*.miora
+*.miora.meta

@@ -1,15 +1,14 @@
-import { _decorator, Component, Graphics, isValid, Label, Mask, Node, Size, Sprite, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
-import { mapLabelOf, mapSrcOf } from "../../../configs/game-config";
+import { _decorator, Component, Graphics, isValid, Label, Mask, Node, Size, UITransform, Vec2, Vec3 } from "cc";
+import { mapLabelOf } from "../../../configs/game-config";
 import { getSmallMapScale, smallMapConfig } from "../../../configs/smallMap";
-import { mapPreviewImage, smallMapPrefab } from "../../../configs/hudLayout";
+import { smallMapPrefab } from "../../../configs/hudLayout";
 import AutoBattle from "../../core/AutoBattle";
 import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
-import { applyMapBase, clearRouteLayer } from "../map/MapDrawOps";
+import { clearRouteLayer } from "../map/MapDrawOps";
 const { ccclass } = _decorator;
 import { bindPointerAction } from "../../utils/input/Pointer";
-import { getMapWorldRect } from "../../utils/map/MapPointMath";
 import MapPreviewDialog from "../dialogs/MapPreviewDialog";
 import WorldMapDialog from "../dialogs/WorldMapDialog";
 import type RoleDisplay from "../role/RoleDisplay";
@@ -17,9 +16,10 @@ import type RoleDisplay from "../role/RoleDisplay";
 /**
  * 小地图组件（右上角常驻 HUD，挂在 Game.scene 里的 SmallMap.prefab 实例根节点上）
  *
- * #2264：静态件唯一真相 = prefab —— 根 UITransform / 视口 Mask / 底图 UIOpacity /
- * 网格 / 路线层 / 点位层 Graphics 全烘在 `ui/prefabs/hud/SmallMap.prefab`，本类**只读引用**，
- * 缺件直接 throw，不再 addComponent 补静态件、不再从场景壳体复制根尺寸/位置、不再走旧工厂兜底。
+ * #2264：静态件唯一真相 = prefab —— 根 UITransform / 视口 Mask / 路线层 / 点位层 Graphics
+ * 全烘在 `ui/prefabs/hud/SmallMap.prefab`，本类**只读引用**，缺件直接 throw，不再 addComponent
+ * 补静态件、不再从场景壳体复制根尺寸/位置、不再走旧工厂兜底。
+ * 底图 / 网格两层已由用户从 prefab 删除（删掉即不要），对应路径与渲染逻辑一并移除。
  * 本类从 `extends Node` 改为 `extends Component`（#2174 RoleDisplay 同款：逻辑挂 prefab 根）：
  * 根的尺寸与位置由 prefab / Game.scene 决定，代码不写；`update` 改名 `tick` 避免被 Component 双驱动。
  *
@@ -29,18 +29,16 @@ import type RoleDisplay from "../role/RoleDisplay";
  * - 标题条（.map-head）：只留图名（gold-5；#1837 稿删线号副文字与下拉箭头，游戏不分线）
  * - 功能入口 rail（.map-rail）：**已拆成独立 HUD**（#2160：`MapEntryRail.prefab` +
  *   `MapEntryRail` 组件，独立实例挂 Game.scene，不在本节点下；五颗按钮与红点全在 prefab）
- * - 地图区域（.map-view）：278×170 视口 —— 真实底图 preview.jpg（prefab 烘 opacity .5）
- *   按「内容区 ↔ 世界视野」等比缩放后随角色平移（缩放见 configs/smallMap.getSmallMapScale）
+ * - 地图区域（.map-view）：278×170 视口（prefab 的 Mask 裁剪），底图 / 网格层已删，不再绘制
  * - 底部（.map-foot）：只剩右下角世界坐标 `X 128 Y 96`
  * 位置、尺寸与配色全部来自 prefab（实例在 Game.scene，模板在 SmallMap.prefab）
- * 地图区域上实时绘制坐标点：角色白点（带外环）固定在内容区中心（底图随之平移，故点位下方永远是角色真实所在位置），
- * 怪物红点 = 怪物世界坐标与角色的差值 × 缩放，因此红点落在底图上的位置即怪物真实位置，
- * 视野（内容区覆盖的世界范围）之外的怪物不显示；底图与点位共用同一个缩放比例，换图/调视野都不会错位
- * 自动寻路期间（点击寻路/追怪）还会画上路线指示线（起点为中心的角色黑点，与大地图同一处路线、同一缩放口径）
+ * 地图区域上实时绘制坐标点：角色白点（带外环）固定在内容区中心，
+ * 怪物红点 = 怪物世界坐标与角色的差值 × 缩放，视野（内容区覆盖的世界范围）之外的怪物不显示；
+ * 自动寻路期间（点击寻路/追怪）还会画上路线指示线（起点为中心的角色黑点，与大地图同一处路线、同一缩放口径）。
  * 地图名称与世界坐标文本同样按 smallMapConfig.refreshInterval 节流刷新
  *
- * 允许保留的动态逻辑（数据驱动，非静态外观）：底图按 `getMapWorldRect(map)` 算 setContentSize /
- * setScale / setPosition 并随角色平移，点位 / 路线走 Graphics 逐帧重绘，文本节流刷新，点击开弹窗。
+ * 允许保留的动态逻辑（数据驱动，非静态外观）：点位 / 路线按 getSmallMapScale 换算后走 Graphics
+ * 逐帧重绘，文本节流刷新，点击开弹窗。
  */
 @ccclass("SmallMap")
 export default class SmallMap extends Component {
@@ -52,12 +50,6 @@ export default class SmallMap extends Component {
   private dotsGraphics: Graphics;
   /** 路线指示线绘制层（自动寻路期间画在小地图上；在视口内，超出内容区的部分被 Mask 裁掉） */
   private routeGraphics: Graphics | null = null;
-  /** 小地图底图（当前地图 preview.jpg；真实位置对应关系由它的缩放 + 位置决定） */
-  private mapImage: Sprite | null = null;
-  /** 底图已装载的地图 id（与当前地图不一致时重新装载，避免换图后仍显示旧地图） */
-  private loadedMapId = "";
-  /** 当前底图资源 key（路径由 mapSrcOf 派生，交给数据接口装载） */
-  private loadedMapSrc = "";
   /** 主角组件（世界坐标与附近怪物判定的基准） */
   private roleDisplay: RoleDisplay;
   /** 小地图弹窗（整图预览：左键点击寻路 / 右键点击传送；由本组件驱动点位刷新） */
@@ -127,14 +119,14 @@ export default class SmallMap extends Component {
   }
 
   /**
-   * 中部：地图内容区（稿 .map-view：底图视口 + 网格 + 坐标点）
+   * 中部：地图内容区（稿 .map-view：视口 + 路线层 + 坐标点）
    *
    * #2264：静态件全部来自 prefab，缺件直接 throw ——
-   * 视口（Mask）/ 底图（Sprite + UIOpacity，opacity 烘在 prefab）/ 网格 / 路线层 / 点位层
-   * （后两者各挂 Graphics）都烘在 `SmallMap.prefab`，模板路径见 `smallMapPrefab.nodes`。
-   * 代码只读引用：不再补挂 Mask/UIOpacity/Graphics、不再走 GameUiHelper 旧工厂重建，
-   * 也不写底图 opacity 这类静态外观。动态数据照旧由 tick 系列逐帧写入：底图资源 key /
-   * 尺寸 / 缩放 / 位置、坐标点、路线指示线 —— 它们是运行时状态，不是可烘焙的静态外观。
+   * 视口（Mask）/ 路线层 / 点位层（后两者各挂 Graphics）都烘在 `SmallMap.prefab`，
+   * 模板路径见 `smallMapPrefab.nodes`。底图 / 网格两层已删，不再校验、不再绘制。
+   * 代码只读引用：不再补挂 Mask/Graphics、不再走 GameUiHelper 旧工厂重建。
+   * 动态数据照旧由 tick 系列逐帧写入：坐标点、路线指示线 —— 它们是运行时状态，
+   * 不是可烘焙的静态外观。
    */
   private createMapArea() {
     const paths = smallMapPrefab.nodes;
@@ -150,14 +142,9 @@ export default class SmallMap extends Component {
     };
     // 真实小地图：内容区大小的视口（Mask 裁剪已烘在 prefab 的 small_map_view 节点上）
     requireComponent(paths.view, Mask, "Mask");
-    // 底图（尺寸/缩放/位置由 updateMapImage 逐帧按真实坐标设置）；opacity 已烘在 prefab，代码不覆写
-    this.mapImage = requireComponent(paths.image, Sprite, "Sprite");
-    requireComponent(paths.image, UIOpacity, "UIOpacity");
-    // 网格层是 prefab 的静态件（缺节点即抛，代码不再补画）
-    of(paths.grid);
-    // 路线指示线层放在视口内 → 超出内容区的路线被 Mask 裁掉；在底图之上、坐标点之下
+    // 路线指示线层放在视口内 → 超出内容区的路线被 Mask 裁掉；在坐标点之下
     this.routeGraphics = requireComponent(paths.route, Graphics, "Graphics");
-    // 坐标点绘制层（角色白点/怪物红点画在内容区尺寸的矩形内，中心与地图中心一致；在视口之上，故点位永远盖在底图上）
+    // 坐标点绘制层（角色白点/怪物红点画在内容区尺寸的矩形内，中心与地图中心一致；在视口之上）
     this.dotsGraphics = requireComponent(paths.dots, Graphics, "Graphics");
     // 点击地图区域打开小地图弹窗（#1845 用户口径：整图预览直达，左键寻路 / 右键传送；
     // 世界地图总览 = 弹窗内「世界地图」按钮 / rail「世界」入口 —— #1837 稿的「点地图面板开总览」被本轮推翻）
@@ -176,7 +163,6 @@ export default class SmallMap extends Component {
     const rolePosition = this.roleDisplay?.getWorldPosition();
     if (!rolePosition) return;
     this.updateLabels(rolePosition);
-    this.updateMapImage(rolePosition);
     this.updateRoute(rolePosition);
     this.updateDots(rolePosition);
     // 小地图弹窗开着时重绘其上的全图点位（弹窗未打开时内部直接跳过；关闭后引用失效自动清理）
@@ -193,48 +179,8 @@ export default class SmallMap extends Component {
   }
 
   /**
-   * 刷新真实小地图底图：换图时装载当前地图的 preview.jpg，
-   * 按「地图像素尺寸 × 小地图缩放」设置底图显示尺寸，并把角色真实位置平移到底图视口中心
-   * （角色在地图上往哪走，底图就往反方向移，于是中心黑点下方永远是对应的真实地貌）
-   */
-  private updateMapImage(rolePosition: Vec3) {
-    const image = this.mapImage;
-    const map = AutoBattle.getMapNode();
-    const role = StorageManager.findOnlineRole();
-    if (!image || !map || !role) return;
-    const transform = image.node.getComponent(UITransform);
-    if (!transform) return;
-    // 换图才换资源 key（异步装载完成前保持上一张底图，首张未就绪时露出占位底图）
-    if (this.loadedMapId !== role.onMap) {
-      this.loadedMapId = role.onMap;
-      this.loadedMapSrc = mapPreviewImage(mapSrcOf(role.onMap));
-    }
-    // 地图在世界里的矩形（#566：原点在左上角，左下角 = 原点 - H）
-    const bounds = getMapWorldRect(map);
-    if (bounds.width <= 0 || bounds.height <= 0) return;
-    // 比例由固定的内容区宽度反推（与 updateDots 同一入口，底图与点位不会各算一套）
-    const scale = getSmallMapScale(this.contentArea.width);
-    // 角色相对地图中心的世界偏移 × 缩放 = 角色在底图上的本地坐标，反向平移使角色落在视口中心
-    const centerX = bounds.x + bounds.width / 2;
-    const centerY = bounds.y + bounds.height / 2;
-    const mapId = this.loadedMapId;
-    const src = this.loadedMapSrc;
-    applyMapBase(
-      image.node,
-      src,
-      bounds.width,
-      bounds.height,
-      scale,
-      -(rolePosition.x - centerX) * scale,
-      -(rolePosition.y - centerY) * scale,
-      () => this.mapImage === image && this.loadedMapId === mapId && isValid(image, true),
-    );
-  }
-
-  /**
    * 重绘路线指示线（自动寻路期间）：起点是内容区中心的角色黑点，之后依次为 A* 剩余路点与目标点
-   * 与底图/坐标点同一缩放口径（getSmallMapScale），所以线走的正是底图上的真实路线；
-   * 超出内容区的部分由视口的 Mask 裁掉，无需手工剔除
+   * 与坐标点同一缩放口径（getSmallMapScale）；超出内容区的部分由视口的 Mask 裁掉，无需手工剔除
    */
   private updateRoute(rolePosition: Vec3) {
     const graphics = this.routeGraphics;
@@ -262,7 +208,7 @@ export default class SmallMap extends Component {
 
   /**
    * 重绘坐标点：角色黑点固定在内容区中心，视野内怪物按真实相对位置画红点
-   * 换算比例与底图完全一致（getSmallMapScale），因此红点落在底图上的位置就是怪物真实所在位置
+   * 换算比例与路线层一致（getSmallMapScale），红点相对内容区中心的位置即怪物相对角色的位置
    */
   private updateDots(rolePosition: Vec3) {
     const halfWidth = this.contentArea.width / 2;

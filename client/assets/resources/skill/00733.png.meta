@@ -42,13 +42,13 @@
         "trimThreshold": 1,
         "rotated": false,
         "offsetX": 0,
-        "offsetY": 1.5,
+        "offsetY": 0,
         "trimX": 0,
-        "trimY": 1,
-        "width": 60,
-        "height": 55,
-        "rawWidth": 60,
-        "rawHeight": 60,
+        "trimY": 0,
+        "width": 48,
+        "height": 48,
+        "rawWidth": 48,
+        "rawHeight": 48,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
@@ -60,17 +60,17 @@
         "meshType": 0,
         "vertices": {
           "rawPosition": [
-            -30,
-            -27.5,
+            -24,
+            -24,
             0,
-            30,
-            -27.5,
+            24,
+            -24,
             0,
-            -30,
-            27.5,
+            -24,
+            24,
             0,
-            30,
-            27.5,
+            24,
+            24,
             0
           ],
           "indexes": [
@@ -83,39 +83,39 @@
           ],
           "uv": [
             0,
-            59,
-            60,
-            59,
+            48,
+            48,
+            48,
             0,
-            4,
-            60,
-            4
+            0,
+            48,
+            0
           ],
           "nuv": [
             0,
-            0.06666666666666667,
-            1,
-            0.06666666666666667,
             0,
-            0.9833333333333333,
             1,
-            0.9833333333333333
+            0,
+            0,
+            1,
+            1,
+            1
           ],
           "minPos": [
-            -30,
-            -27.5,
+            -24,
+            -24,
             0
           ],
           "maxPos": [
-            30,
-            27.5,
+            24,
+            24,
             0
           ]
         },
         "isUuid": true,
         "imageUuidOrDatabaseUri": "eb753266-5f04-40b6-a546-12bcc4a1e9f4@6c48a",
         "atlasUuid": "",
-        "trimType": "auto"
+        "trimType": "none"
       },
       "ver": "1.0.12",
       "imported": true,

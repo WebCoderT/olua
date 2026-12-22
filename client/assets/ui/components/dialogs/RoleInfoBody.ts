@@ -1,14 +1,12 @@
-import { bindIcon } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import type { Role } from "../../../entities/Role";
 import { Equipment, EQUIPMENT_TYPE, WornItem } from "../../../types/good";
-import { equipmentSlots } from "../../../configs/equipments";
 import { bagMetaOf, getEquipment, wornIdOf } from "../../../configs/items";
 import { goodShowAttributesLabel } from "../../../configs/good";
 import type { BattleAttributes } from "../../../types/common";
 import { getText } from "../../../configs/texts";
 import { formatAttributeValue } from "../../helpers/parts/item-parts";
-import GoodIconView from "../common/GoodIconView";
+import GoodSlotView, { GOOD_SLOT_NODE_NAME } from "../common/GoodSlotView";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import CursorManager from "../../core/CursorManager";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
@@ -152,11 +150,16 @@ export default class RoleInfoBody extends Component {
   @property({ type: Node })
   public attributeList: Node | null = null;
 
-  /** 槽位节点（按装备槽类型索引） */
+  /** 槽位节点（按装备槽类型索引）—— 是插槽底图，物品内容 GoodSlot 作为子节点挂进去 */
   private slots = new Map<EQUIPMENT_TYPE, Node>();
   /**
+   * 每个槽位下的 GoodSlotView（插槽下挂的独立物品格，首次填入时实例化并复用）。
+   * 图标 / 边框 / 角标 / 悬停详情全由它负责，这里只管槽位手势与底图。
+   */
+  private slotViews = new Map<EQUIPMENT_TYPE, GoodSlotView>();
+  /**
    * 每个槽位上次渲染的装备指纹（id|icon）。缓存复用弹窗时装备没变就整槽跳过，
-   * 不再 clearChildren + createGood 重建图标 / 边框 / hover（那是开弹窗卡顿的来源）。
+   * 不再重建图标 / 边框 / hover（那是开弹窗卡顿的来源）。
    * 带上 icon 是为了运营改物品图标配置后重开仍能刷新；场景切换 dispose prefab 时随组件一起清。
    */
   private slotRendered = new Map<EQUIPMENT_TYPE, string>();
@@ -222,6 +225,7 @@ export default class RoleInfoBody extends Component {
   private bindSlots(role: Role, handlers: RoleInfoSlotHandlers): void {
     this.slots.clear();
     this.slotRendered.clear();
+    this.slotViews.clear();
     for (const group of [this.leftSlots, this.rightSlots, this.bottomSlots]) {
       if (!group) continue;
       for (const slot of group.children) {
@@ -252,7 +256,19 @@ export default class RoleInfoBody extends Component {
     }
   }
 
-  /** 刷新一个槽位的装备图标（指纹判重：装备与元数据没变就整槽跳过） */
+  /**
+   * 图标插槽宿主：槽容器（如 shinguard）下编辑器摆的 `slot_<type>` 嵌套实例（Slot.prefab 底图）。
+   * 按具名节点读，prefab 是唯一来源；底图与槽名都是静态件，运行时不写、不覆盖。
+   */
+  private slotHostOf(slot: Node, type: EQUIPMENT_TYPE): Node {
+    const host = slot.getChildByName(`slot_${type}`);
+    if (!host) {
+      throw new Error(`[role-info] ${type} 槽下缺 slot_${type} 插槽实例，prefab 配置错误`);
+    }
+    return host;
+  }
+
+  /** 刷新一个槽位的装备（指纹判重：装备与元数据没变就整槽跳过） */
   private fillSlot(type: EQUIPMENT_TYPE, slot: Node, worn: WornItem | null): void {
     // #2220：穿戴件从 #816 起就是 WornItem（带 bound / from），详情弹窗的「已绑定」与
     // 掉落溯源全靠这份 meta —— 背包格子传了、这里此前只取裸 id 没传，于是「穿上就没了」。
@@ -266,24 +282,34 @@ export default class RoleInfoBody extends Component {
     const fingerprint = equipment ? `${equipment.id}|${equipment.icon ?? ""}|${metaKey}` : metaKey;
     if (this.slotRendered.get(type) === fingerprint) return;
     this.slotRendered.set(type, fingerprint);
-    for (const child of Array.from(slot.children)) {
-      child.removeFromParent();
+
+    // 插槽是插槽、物品是物品：slot_<type> 是编辑器摆好的底图插槽（prefab 唯一来源，
+    // 底图与槽名都不在运行时改写）；GoodSlot 首次填入时实例化挂进去，之后换装只 apply / clear 复用。
+    const host = this.slotHostOf(slot, type);
+    let view = this.slotViews.get(type);
+    if (!view) {
+      const existing = host.getChildByName(GOOD_SLOT_NODE_NAME)?.getComponent(GoodSlotView);
+      if (existing) {
+        view = existing;
+      } else {
+        const goodSlot = GoodSlotView.instantiate();
+        goodSlot.name = GOOD_SLOT_NODE_NAME;
+        host.addChild(goodSlot);
+        view = goodSlot.getComponent(GoodSlotView)!;
+      }
+      if (!view.isComplete()) {
+        throw new Error(`[role-info] ${type} 下 ${GOOD_SLOT_NODE_NAME} 四件节点缺 Sprite / Label 组件`);
+      }
+      this.slotViews.set(type, view);
     }
-    // 槽位名小字（稿 .eslot 的 tiny dim）：prefab 烘的是 06 稿默认名，快照
-    // equipmentSlots.label 才是唯一真相（运营改名后重进即生效）
-    const label = slot.parent?.getChildByName(`slot_label_${type}`)?.getComponent(Label);
-    if (label) {
-      const snapshot = equipmentSlots.get(type);
-      if (snapshot?.label) label.string = snapshot.label;
-    }
+
     CursorManager.unregisterHover(slot);
     if (equipment) {
       // 传 meta（#2220）：穿戴件的绑定与掉落溯源与背包格子同源，详情弹窗据此显示。
-      slot.addChild(GoodIconView.spawn(equipment, undefined, { meta }));
+      view.apply({ good: equipment, meta });
       CursorManager.registerHover(slot, cursorConfig.priority.ui, () => getGoodCursorStyle(equipment.type));
+    } else {
+      view.clear();
     }
-    // 槽位底图以服务端下发为准（prefab 里的图只是编辑器预览；运营换图后重开即生效）
-    const config = equipmentSlots.get(type);
-    if (config) bindIcon(slot, config.imageSrc);
   }
 }

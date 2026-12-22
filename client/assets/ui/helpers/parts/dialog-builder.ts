@@ -17,7 +17,6 @@ import { T } from "../../../configs/hudLayout";
 import { createDialog as opsCreateDialog, placeGoodDetailDialog as opsPlaceGoodDetailDialog, syncDialogSize } from "../../components/dialogs/DialogOps";
 import { BagCellMeta } from "../../../configs/items";
 import GoodDetailBody, { GoodDetailAttributeKey, GoodDetailData } from "../../components/dialogs/GoodDetailBody";
-import GoodIconView from "../../components/common/GoodIconView";
 import { GOOD_DETAIL, formatAttributeValue, formatOriginTime } from "./item-parts";
 import { trackUiPress } from "../../utils/input/Pointer";
 import { markClickThrough } from "../../utils/input/UiHit";
@@ -43,7 +42,7 @@ export function createDialog(name: string, title: string, position: { x: number;
  * 所有必要标签都写死在 GoodDetailDialog.prefab 节点上，编辑器改完即生效；这里不拼整行文案。
  */
 function buildGoodDetailData(good: Goods, meta?: BagCellMeta): GoodDetailData {
-    const data: GoodDetailData = { icon: good.icon };
+    const data: GoodDetailData = { good };
     if (isEquipment(good)) {
       const parts = getEquipmentNameParts(good);
       const nameParts = splitEquipmentNameOccupation(parts.label);
@@ -84,7 +83,6 @@ function buildGoodDetailData(good: Goods, meta?: BagCellMeta): GoodDetailData {
 interface HoverDetailView {
     node: Node;
     body: GoodDetailBody;
-    border: Node | null;
     content: Node | null;
     data: GoodDetailData | null;
     anchorCenter: { x: number; y: number };
@@ -109,7 +107,6 @@ function ensureHoverDetailView(): HoverDetailView {
     const view: HoverDetailView = {
       node,
       body,
-      border: body.borderNode,
       content,
       data: null,
       anchorCenter: { x: 0, y: 0 },
@@ -135,8 +132,9 @@ function ensureHoverDetailView(): HoverDetailView {
 function applyHoverDetail(view: HoverDetailView, good: Goods, anchor: Node, meta?: BagCellMeta) {
     const data = buildGoodDetailData(good, meta);
     view.data = data;
+    // 图标 / 边框 / 角标统一由 GoodSlot.prefab 渲染（含动画帧与物品槽对齐），
+    // 旧的 GoodIconView.applyBorder 链路已撤，避免双层边框。
     view.body.fill(data);
-    if (view.border) GoodIconView.applyBorder(view.border, good);
     view.syncSize();
     const anchorWorld = anchor.getWorldPosition();
     const layerWorld = LayerManager.UILayer.getWorldPosition();
