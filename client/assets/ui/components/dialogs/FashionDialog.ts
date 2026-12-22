@@ -3,7 +3,7 @@ import { isValid, Node, Size } from "cc";
 import StorageManager from "../../core/StorageManager";
 import BaseDialog from "./dialog-kit";
 import FashionBody from "./FashionBody";
-import FashionCard, { FashionCardData, FashionCardState } from "./FashionCard";
+import FashionCard, { FashionCardData } from "./FashionCard";
 import { hideStaticPreview } from "../../utils/node/NodeTree";
 import { T } from "../../../configs/tokens";
 import { FashionDataEntry, formatGameAmount } from "../../../configs/game-config";
@@ -18,15 +18,19 @@ const layout = {
   name: "fashion_dialog",
   title: "时装",
   size: Size.ZERO.clone().set(600, 460),
-  /** 卡片上的状态文案（#596：未拥有的按获取渠道分流 —— 可购买的显示价格，其余置灰） */
-  stateText: {
-    equipped: "已穿戴 · 脱下",
-    wearable: "穿戴",
-    unsupported: "无外观",
+  /** `locked_status` 常驻文字：只看解锁与否，解锁写渠道、未解锁写提示 */
+  statusText: {
+    unlocked: "已解锁",
+    locked: "未解锁",
+  },
+  /** 按钮文字：穿戴 / 脱下 / 购买价（未拥有的按渠道分流，#596）；按钮承载全部点击 */
+  buttonText: {
+    unwear: "脱下",
+    wear: "穿戴",
     /** 未拥有但可购买（upgrade 渠道且 sellPrice > 0），{price} = 售价 */
     buyable: "{price} 绑定元宝",
-    /** 未开放获取渠道（grant / unavailable / 0 价 upgrade） */
-    locked: "未开放",
+    /** 未开放渠道（grant / unavailable / 0 价 upgrade）：按钮禁点、图标置灰 */
+    locked: "未解锁",
   },
   /** 顶部提示文案（{label} 替换为时装名） */
   currentText: { worn: "当前穿戴：{label}", none: "当前没有穿时装" },
@@ -127,34 +131,29 @@ export default class FashionDialog extends BaseDialog {
     });
   }
 
-  /** 一张卡的动态数据（状态文案 / 三态档位在这里算好，卡片不认识业务） */
+  /** 一张卡的动态数据（状态字 / 按钮文字在这里算好，卡片不认识业务） */
   private cardDataOf(fashion: FashionDataEntry, wornId: string | null): FashionCardData {
     const owned = StorageManager.ownsFashion(fashion.id);
     const equipped = fashion.id === wornId;
     const buyable = !owned && fashion.acquireChannel === "upgrade" && (fashion.sellPrice ?? 0) > 0;
-    let state: string;
-    let stateKind: FashionCardState = "normal";
-    if (equipped) {
-      state = layout.stateText.equipped;
-      stateKind = "equipped";
-    } else if (owned) {
-      state = layout.stateText.wearable;
-    } else if (buyable) {
-      state = layout.stateText.buyable.replace("{price}", formatGameAmount(fashion.sellPrice ?? 0));
-      stateKind = "buyable";
-    } else if (fashion.out || fashion.in) {
-      state = layout.stateText.locked;
-    } else {
-      state = layout.stateText.unsupported;
-    }
+    // 状态字只看解锁与否；解锁的写渠道来源，未解锁的写「未解锁」
+    const unlocked = owned || equipped;
+    const status = unlocked
+      ? `${layout.statusText.unlocked}`
+      : layout.statusText.locked;
+    // 按钮：穿 / 脱 / 购买价 / 未解锁；未解锁（拿不到）时禁点 + 图标置灰
+    let buttonText: string;
+    if (equipped) buttonText = layout.buttonText.unwear;
+    else if (owned) buttonText = layout.buttonText.wear;
+    else if (buyable) buttonText = layout.buttonText.buyable.replace("{price}", formatGameAmount(fashion.sellPrice ?? 0));
+    else buttonText = layout.buttonText.locked;
     return {
       id: fashion.id,
       icon: fashion.icon,
       name: fashion.label,
-      state,
-      stateKind,
-      equipped,
-      locked: !owned && !equipped,
+      status,
+      buttonText,
+      locked: !owned && !equipped && !buyable,
     };
   }
 
