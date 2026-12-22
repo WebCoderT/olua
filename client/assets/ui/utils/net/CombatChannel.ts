@@ -76,14 +76,6 @@ export interface CombatSettleOk {
    */
   critical?: boolean;
   /**
-   * true = 这一发吃了等级压制（#826 第三批，`docs/22` §2.2）
-   *
-   * **只影响表现**：伤害已经被服务端压过了，客户端不要再乘任何系数。飘字换成「压制」
-   * 而不是普通伤害；`damage === 0 && suppressed` 是「越级打不动」的确定信号，
-   * 与「防御吃满打出 0」区分得开（后者不带这个字段）。
-   */
-  suppressed?: boolean;
-  /**
    * 两段连击的第二段伤害（#826 第三批；`skills.second_hit_ratio > 0` 才有）
    *
    * 只在真打出第二段时出现。`hp` 已是**两段都结算完**之后的血量：飘字按
@@ -141,8 +133,6 @@ export interface CombatSettleHit {
   killed: boolean;
   /** 这一只被打出了暴击（#826；只影响表现） */
   critical?: boolean;
-  /** 这一只吃了等级压制（#826 第三批；只影响表现） */
-  suppressed?: boolean;
   /** 这一只被挂上的状态 id（#826 第三批；打死的怪不带） */
   status?: string;
   /** 这一只被击杀时的奖励（只有 killed 才带；经验与掉落各自算） */

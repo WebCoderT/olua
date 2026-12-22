@@ -75,11 +75,8 @@ function seedGrowthFixture(dbPath, options = {}) {
     mpRecoverPerSecond: 0,
     soakExpPerTick: 0,
     soakTickSeconds: 1,
-    critRate: 0,
-    critDamage: 1.5,
     attrPointRatio: 0.005,
     attrResetCost: 500,
-    levelGapSuppress: 0,
     ...scalars,
   };
   withDb(dbPath, (db) => {

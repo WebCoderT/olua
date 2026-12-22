@@ -935,7 +935,7 @@ function SkillEditDialog({
               on={form.special.crit}
               onToggle={() => toggleSpecial("crit")}
             >
-              <Field label="暴击率" hint="0~1（0.15 = 15%）；与角色基础暴击率**相加**，不是替换">
+              <Field label="暴击率" hint="0~1（0.15 = 15%）；与角色暴击率（卡片累积）**相加**，不是替换">
                 <Input
                   type="number"
                   min={0}

@@ -1309,7 +1309,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         rechargeTotal: Math.max(0, Math.floor(Number(row.recharge_total) || 0)),
         // 战斗力**不再推送**（2026-12-15）：客户端按帧下发的属性 + 快照权重表本地自算，
         // 只用于自己显示；服务端仍现算自己的那份供排行榜 / 成就，两处互不相干。
-        // critRate / critDamage 是本地算战力的输入，必须随帧下发（运营改过成长标量时不漂）。
+        // critRate / critDamage 是本地算战力的输入，必须随帧下发（卡片 / 技能改过就不漂）。
         // 成长线阶位（#551）：后台改完不重进也能看到。三者都归服务端，取文档里的当前值
         title: Math.max(0, Math.floor(Number(data.title) || 0)),
         soulOfWar: Math.max(0, Math.floor(Number(data.soulOfWar) || 0)),
@@ -1337,7 +1337,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
               maxHp: summary.maxHp,
               hpRecover: summary.hpRecover,
               maxMp: summary.maxMp,
-              // 角色基础暴击率（#1851，06 稿「暴击率」行）：与攻防同源现算
+              // 角色暴击率（#1851，06 稿「暴击率」行）：卡片累积，与攻防同源现算
               critRate: summary.critRate,
               // 角色破甲率（#2202）：卡片累积，与暴击率同帧下发供属性弹窗显示
               defIgnore: summary.defIgnore,

@@ -253,15 +253,12 @@ export function createStatusIcon(badge: StatusBadge): Node {
    * @param target 受伤物体节点
    * @param damage 受到的伤害数值
    * @param blocked 是否触发了格挡（#14 状态数值：格挡时文案用 label_damage_block、颜色烘在格挡槽）
-   * @param suppressed 是否吃了等级压制（#826 第三批：文案用 label_damage_suppressed；
-   *   数值已经被服务端压过，这里**只换说法**，不乘任何系数）
    */
-export function showDamageText(target: Node, damage: number, blocked = false, suppressed = false) {
+export function showDamageText(target: Node, damage: number, blocked = false) {
     if (!isValid(target)) return;
     const style = uiTheme.floatingText.damage;
     // 受伤为红色扣血飘字；格挡为格挡槽配色；未命中（伤害 <= 0）为白色 MISS 槽
-    // 压制的优先级低于格挡：格挡是「这一下被挡了」，压制是「打不动」，两个都命中时说格挡更准
-    const label = blocked ? "label_damage_block" : suppressed ? "label_damage_suppressed" : "label_damage";
+    const label = blocked ? "label_damage_block" : "label_damage";
     const text = damage > 0 ? getText(label, { value: damage }) : getText("label_damage_miss");
     const view = FloatingTextView.spawn(blocked ? "damage_blocked" : damage > 0 ? "damage" : "damage_miss", text);
     LayerManager.addToEffectLayer(view.node);

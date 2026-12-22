@@ -10,7 +10,7 @@ import { MonsterDropRepository } from "../../database/repositories/monster-drop.
 import { MonsterRepository } from "../../database/repositories/monster.repository";
 import { RuntimeParamsRepository } from "../../database/repositories/runtime-params.repository";
 import { MonsterRow } from "../../database/rows";
-import { DEFAULT_CRIT_DAMAGE, roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
+import { roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
 import { RolesService } from "../roles/roles.service";
 import { GameEventsService } from "../../common/events/game-events.service";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -259,7 +259,7 @@ export class CombatSettlementService {
    * （`applyMonsterHit` 那条权威链），位置在在场表（`presence.positionOf`），存活与属性
    * 都要现算。所以这里既不能复用 `world.find` / `world.applyDamage`，也不能复用
    * `monsterDefenseRange`（那是怪物的列）。**共用的是公式本身**（`rollCastDamage`）——
-   * 暴击、破防、等级压制三件套对人也该一样，否则同一刀打在人和怪身上会差出两种口径。
+   * 暴击、破防两件套对人也该一样，否则同一刀打在人和怪身上会差出两种口径。
    *
    * ===========================================================================
    * 判据顺序（都在掷骰之前）
@@ -355,7 +355,7 @@ export class CombatSettlementService {
       this.roles.statusModifiersOf(targetAccountId).ratios,
     );
 
-    const { damage, critical, suppressed } = rollCastDamage({
+    const { damage, critical } = rollCastDamage({
       attackRange: readRange(attackerSummary, coefficient.baseType),
       rate: coefficient.baseTypeRate,
       // 防御按「攻 → 防」映射取目标那一项（与怪物侧同一张表；映射是字符串字典，这里收窄一次）
@@ -364,10 +364,6 @@ export class CombatSettlementService {
         : [0, 0],
       defIgnore: defIgnoreOf(attackerSummary, skill),
       crit: critProfileOf(attackerSummary, skill),
-      // 等级压制只看双方等级：对人也是「越 20 级打不动」，与打怪同一口径。
-      // **两边都用累计等级**（#2123）：转生后当前等级归 1，实力仍是 `totalLevel` ——
-      // 拿当前等级做压制等于把转生玩家当新人（越 20 级伤害恒 0，而 AOE 那条路又是对的）
-      suppression: suppressionOf(role.totalLevel, targetRole.totalLevel),
     });
 
     // 落账：血量的权威链就是 `applyMonsterHit`（语义是「受伤」，死亡清 buff 也在里面）
@@ -409,7 +405,7 @@ export class CombatSettlementService {
 
     this.logger.debug(
       `PVP：账号 ${accountId} 技能 ${cast.skillId}(Lv${skillLevel}) → 账号 ${targetAccountId} 伤害 ${totalDamage}` +
-        `${critical ? "（暴击）" : ""}${suppressed ? "（压制）" : ""}，剩余 ${hp}/${maxHp}`,
+        `${critical ? "（暴击）" : ""}，剩余 ${hp}/${maxHp}`,
     );
     return {
       castId: cast.castId,
@@ -422,7 +418,6 @@ export class CombatSettlementService {
       maxHp,
       killed: hp <= 0,
       ...(critical ? { critical: true as const } : {}),
-      ...(suppressed ? { suppressed: true as const } : {}),
       duplicate: false,
       // 客户端据此不要拿 targetId 去怪物表里找血条（那一发的掉血走 ph 帧）
       pk: true,
@@ -586,15 +581,12 @@ export class CombatSettlementService {
 
       // 每一只独立掷骰：攻击区间与防御区间各自随机，暴击也各掷一次。
       // 拿一次掷骰套到 N 只身上，会让「同一刀打死五只」变成可预测的结果。
-      const { damage, critical, suppressed } = rollCastDamage({
+      const { damage, critical } = rollCastDamage({
         attackRange: readRange(summary, coefficient.baseType),
         rate: coefficient.baseTypeRate,
         defenseRange: monsterDefenseRange(stats, coefficient.baseType),
         defIgnore: defIgnoreOf(summary, skill),
         crit: critProfileOf(summary, skill),
-        // 等级压制逐只算（#826 第三批）：一片怪里等级可能不同，拿主目标那一份套全片会算错
-        // 等级差压制按**累计等级**（#1781）：转生后当前等级掉到 10，但实力仍是 1010 级
-        suppression: suppressionOf(role.totalLevel, stats.level),
       });
 
       const applied = this.world.applyDamage(entry.monster.instanceId, damage);
@@ -706,15 +698,13 @@ export class CombatSettlementService {
         // 暴击逐只标（#826）：一次区域施放里可能只爆一只 —— 客户端按 hit 播特效，
         // 不能拿顶层那一个标志去染整片
         ...(critical ? { critical: true } : {}),
-        // 等级压制同样逐只标（#826 第三批）：一片怪等级可能不同，压制与否也不同
-        ...(suppressed ? { suppressed: true as const } : {}),
       };
       if (hitStatus) hit.status = hitStatus;
       if (reward) hit.reward = reward;
       hits.push(hit);
     }
 
-    // 波及到的玩家（#2121）：与打怪**逐人独立掷骰**（暴击 / 压制各自算），防御取对方自己的属性汇总。
+    // 波及到的玩家（#2121）：与打怪**逐人独立掷骰**（暴击各自算），防御取对方自己的属性汇总。
     // 只做伤害 —— 技能自带状态暂时不挂给玩家（服务端角色状态链是独立议题，见 issue 的「暂时放置」）。
     // 受击事件走 `ph`（与单体 PVP 同一条），不塞进 `hits`：那个形状是怪物专用，塞进去会污染
     // 客户端「拿 targetId 去怪物表查」的既有判据，也让老客户端把账号当怪去找。
@@ -733,9 +723,6 @@ export class CombatSettlementService {
           : [0, 0],
         defIgnore: defIgnoreOf(summary, skill),
         crit: critProfileOf(summary, skill),
-        // 压制与同函数里打怪那一支同一把尺子（累计等级，见上面 #1781 的注释）——
-        // 一发 AOE 里人和怪不能各算一个口径
-        suppression: suppressionOf(role.totalLevel, targetRole.totalLevel),
       });
       const applied = this.roles.applyMonsterHit(victim.accountId, rolled.damage);
       if (!applied) continue;
@@ -779,8 +766,6 @@ export class CombatSettlementService {
       statuses,
       // 顶层 = 主目标那一只的暴击（与 damage / hp 同一口径：只认最近那只）
       ...(primary?.critical ? { critical: true } : {}),
-      // 顶层 = 主目标那一只的压制（同上；逐只看 hits[i].suppressed）
-      ...(primary?.suppressed ? { suppressed: true as const } : {}),
     };
     return primary?.reward ? { ...ok, reward: primary.reward } : ok;
   }
@@ -971,16 +956,12 @@ export class CombatSettlementService {
     // 攻击用哪项属性以**生成物里系数的 baseType** 为准（不信任客户端传参），防御按同名映射取
     // #1713 起状态只给面板倍率（已在 summary 里算过），伤害公式不再读格挡 / 攻防倍率
     // 暴击与破防（#826）收在 `rollCastDamage` 里，与区域路径共用一条公式
-    const { damage, critical, suppressed } = rollCastDamage({
+    const { damage, critical } = rollCastDamage({
       attackRange: readRange(summary, coefficient.baseType),
       rate: coefficient.baseTypeRate,
       defenseRange: monsterDefenseRange(stats, coefficient.baseType),
       defIgnore: defIgnoreOf(summary, skill),
       crit: critProfileOf(summary, skill),
-      // 等级压制（#826 第三批）：单体只算这一只，与区域路径的逐只算法是同一个函数。
-      // **攻击者侧用累计等级**（#2123）：四条伤害路径共用一把尺子 ——
-      // 转生玩家被当成「当前等级 1 级」会让单体打怪恒 0 伤，而 AOE 打同一只怪正常
-      suppression: suppressionOf(role.totalLevel, stats.level),
     });
 
     // 扣血与世界状态（血量 / 死亡判定都在世界服务里，这里只拿结果演）
@@ -992,8 +973,8 @@ export class CombatSettlementService {
     //   用户口径就是「配置列系数」，所以第二段**不单独掷区间、不单独判暴击** ——
     //   它是第一段的延续，两段合起来是一条伤害曲线，拆开掷会让同一次出手的方差翻倍。
     // - 第一段就打死 → 不补（没有「再鞭尸一下」这回事，奖励与掉落也只算一次）；
-    // - 第一段 0 伤害（被等级压制打不动 / 防御吃满）→ 不补：补一下还是 0，
-    //   只会让客户端多播一次空飘字。`secondDamage > 0` 是这两个条件的合流处。
+    // - 第一段 0 伤害（防御吃满）→ 不补：补一下还是 0，只会让客户端多播一次空飘字。
+    //   `secondDamage > 0` 就是这个条件的收口。
     const secondRatio = Math.max(0, Number(skill.secondHitRatio) || 0);
     let secondDamage = 0;
     let applied = first;
@@ -1176,7 +1157,7 @@ export class CombatSettlementService {
 
     this.logger.debug(
       `结算：账号 ${accountId} 技能 ${cast.skillId}(Lv${skillLevel}) → 目标 ${cast.targetId}(${cast.monsterKey}) 伤害 ${damage}` +
-        `${secondDamage > 0 ? `+${secondDamage}（两段）` : ""}${suppressed ? "（等级压制）" : ""}，血量 ${applied.hp}/${target.maxHp}` +
+        `${secondDamage > 0 ? `+${secondDamage}（两段）` : ""}，血量 ${applied.hp}/${target.maxHp}` +
         `${applied.killed ? "，击杀" : ""}${reward ? `，经验 +${reward.exp}，掉落 ${reward.drops.length} 种` : ""}`,
     );
 
@@ -1197,9 +1178,6 @@ export class CombatSettlementService {
       statuses: this.roles.statusSnapshotOf(accountId),
       // 暴击（#826）：只在真触发时出现 —— 客户端用它换飘字 / 特效，缺字段就是没暴击
       ...(critical ? { critical: true } : {}),
-      // 等级压制（#826 第三批）：只在系数真的 < 1 时出现。`damage: 0 + suppressed: true`
-      // 是「越 20 级打不动」的确定信号，与「防御吃满打出 0」区分得开
-      ...(suppressed ? { suppressed: true as const } : {}),
       // 两段连击（#826 第三批）：只在第二段真落地时出现。`hp` 已是两段之后的血量，
       // 客户端按 damage → secondDamage → hp 的顺序演
       ...(secondDamage > 0 ? { secondDamage } : {}),
@@ -1679,7 +1657,7 @@ function readNumber(source: object | null | undefined, key: string, fallback = 0
   return Number.isFinite(value) ? value : fallback;
 }
 
-/** 一次出手的暴击参数（角色基础 + 技能自带合成后的结果，#826） */
+/** 一次出手的暴击参数（卡片 / 技能 / 状态合成后的结果，#826） */
 interface CritProfile {
   /** 触发概率（0~1） */
   rate: number;
@@ -1690,9 +1668,12 @@ interface CritProfile {
 /**
  * 合成这一次出手的暴击参数（#826）
  *
- * - 概率**相加**：`desc` 里「附带 15% 暴击率」是叠加在角色暴击之上的 15 个百分点，
- *   不是替换。相加后裁到 1 —— 角色和技能都配满也不会变成「必然暴击」的意外。
- * - 倍率**技能优先、不相乘**：技能配了 > 1 就用自己的，否则用角色那 1.5。
+ * 基础暴击率 / 基础暴击倍率已从成长参数移除，只剩卡片、技能、状态倍率这些来源。
+ *
+ * - 概率**相加**：`desc` 里「附带 15% 暴击率」是叠加在角色（卡片累积）暴击之上的
+ *   15 个百分点，不是替换。相加后裁到 1 —— 两边都配满也不会变成「必然暴击」的意外。
+ * - 倍率**技能优先、不相乘**：技能配了 > 1 就用自己的，否则用角色那一份（卡片累积）；
+ *   两者都没有取 1 —— 没有基础倍率兜底，没配暴伤就是暴击不增伤。
  *   相乘会让「技能倍率」变成角色倍率的放大器 —— 调角色一个数，所有技能的暴击一起变。
  */
 /**
@@ -1710,42 +1691,8 @@ function critProfileOf(summary: object, skill: object): CritProfile {
   const roleDamage = readNumber(summary, "critDamage");
   return {
     rate: Math.min(1, Math.max(0, rate)),
-    damage: skillDamage > 1 ? skillDamage : roleDamage > 1 ? roleDamage : DEFAULT_CRIT_DAMAGE,
+    damage: skillDamage > 1 ? skillDamage : roleDamage > 1 ? roleDamage : 1,
   };
-}
-
-/**
- * 等级差每级的伤害压制系数（`growth_scalars.levelGapSuppress`，出厂 0.05）
- *
- * 从代码字面量搬进配置表是 #834 的收口项：系数属于「运营随时会改的数」，
- * 写死就意味着每调一次要发一版服务端。
- *
- * 三条读法：缺行 / 非数 → 出厂 0.05（老库没有这一行时行为与改动前一致）；
- * 负数 → 出厂值（负的压制等于「越级打怪更疼」，那不是配置错，是开了一个刷怪口子）；
- * 上限夹到 1（1 = 越 1 级就打不动，是合法语义，> 1 只会让整数等级差全部归零）。
- */
-export const DEFAULT_LEVEL_GAP_SUPPRESS = 0.05;
-
-function levelGapSuppressPerLevel(): number {
-  const value = growthScalarOf("levelGapSuppress");
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return DEFAULT_LEVEL_GAP_SUPPRESS;
-  return Math.min(1, value);
-}
-
-/**
- * 等级压制系数（#826 第三批，docs/22 §2.2 已定「严格压制」；#834 系数改配置）
- *
- * `sup = max(0, 1 − 系数 × max(0, targetLevel − attackerLevel))`
- *
- * - **只算目标比攻击者高多少**，不取绝对值：打低级怪既不吃惩罚也不加成；
- * - 出厂每级 -5%，越 20 级就是 0（打不动），不再有下限保护；
- * - 与经验侧的 `maxLevelGap` 是两条独立的线，都生效。
- */
-function suppressionOf(attackerLevel: number, targetLevel: number): number {
-  const gap = Math.max(0, Math.floor(targetLevel) - Math.floor(attackerLevel));
-  // 同级 / 打低级怪直接短路：连配置都不读，热路径上省一次查表（系数对 gap=0 恒为 1）
-  if (gap <= 0) return 1;
-  return Math.max(0, 1 - levelGapSuppressPerLevel() * gap);
 }
 
 /**
@@ -1753,7 +1700,7 @@ function suppressionOf(attackerLevel: number, targetLevel: number): number {
  *
  * ```
  * 防御 = round(掷防御区间 × (1 − 破防比例))
- * 基础 = max(0, round(掷攻击区间 × 技能倍率 × 等级压制 − 防御))
+ * 基础 = max(0, round(掷攻击区间 × 技能倍率 − 防御))
  * 暴击 = 基础 > 0 && rand < 暴击率  →  伤害 = round(基础 × 暴击倍率)
  * ```
  *
@@ -1761,9 +1708,6 @@ function suppressionOf(attackerLevel: number, targetLevel: number): number {
  * 格挡 / 攻防倍率整块下线。三处顺序都是刻意的：
  * - **破防削的是防御那一项**，不是最终伤害 —— 「无视防御」对高防目标收益更大，
  *   与 `desc` 里「目标防御越高增幅越明显」是同一个方向。
- * - **等级压制乘在扣防之前**（#826 第三批）：先按等级把「能打出多少」压下来，再减防御。
- *   反过来（先扣防再压制）会让 `sup=0` 时减完防御的 0 变成负数再被夹成 0，
- *   结果一样但语义混乱 —— 「越 20 级伤害为 0」应该是压制本身的结果。
  * - **基础伤害为 0 时不判暴击**（22 篇第 26 条）：0 伤害暴击只会让客户端播一个空特效。
  * - **暴击乘在最后**（22 篇第 23 条）：#1713 起它已是最后一道乘数（格挡下线）。
  */
@@ -1773,20 +1717,14 @@ function rollCastDamage(input: {
   defenseRange: [number, number];
   defIgnore: number;
   crit: CritProfile;
-  /** 等级压制系数（1 = 无压制；0 = 打不动）。缺省 1，老调用方行为不变 */
-  suppression?: number;
-}): { damage: number; critical: boolean; suppressed: boolean } {
-  const suppression = Math.max(0, Math.min(1, input.suppression ?? 1));
-  const attack = rollRange(input.attackRange) * suppression;
+}): { damage: number; critical: boolean } {
   const ignore = Math.min(1, Math.max(0, input.defIgnore));
   const defense = Math.round(rollRange(input.defenseRange) * (1 - ignore));
-  const base = Math.max(0, Math.round(attack * input.rate - defense));
+  const base = Math.max(0, Math.round(rollRange(input.attackRange) * input.rate - defense));
   const critical = base > 0 && input.crit.rate > 0 && Math.random() < input.crit.rate;
   return {
     damage: critical ? Math.round(base * input.crit.damage) : base,
     critical,
-    // 「被压制」只看系数是否小于 1：sup=0 是它的极端情况，客户端据此显示「等级压制」而不是「伤害 0」
-    suppressed: suppression < 1,
   };
 }
 

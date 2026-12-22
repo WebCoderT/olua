@@ -194,13 +194,6 @@ export interface RealtimeSettleHit {
    */
   critical?: true;
   /**
-   * true = 这一只吃了等级压制（#826 第三批）
-   *
-   * 同样逐只标：一片怪里等级可能不同，客户端按 hit 决定要不要飘「压制」字。
-   * 缺字段就是没压制（不写 `false`，理由与 `critical` 一致）。
-   */
-  suppressed?: true;
-  /**
    * 这一只被挂上的状态 id（#826 第三批；`skills.status_id`，缺省 = 没带状态）
    *
    * 打死的那一只**不带**（给尸体挂状态没有意义）。客户端可据此在怪身上播一次
@@ -245,14 +238,6 @@ export interface RealtimeSettleOk {
    * 逐只的结果看 `hits[i]` —— 顶层这一个只为「旧客户端 / 单体技能」方便。
    */
   critical?: true;
-  /**
-   * true = 这一发吃了等级压制（#826 第三批，`docs/22` §2.2）
-   *
-   * 只在系数真的小于 1 时出现。客户端据此把飘字换成「压制」而不是普通伤害；
-   * `damage: 0` + `suppressed: true` 是「越 20 级打不动」的确定信号，
-   * 与「防御吃满了打出 0」区分得开。
-   */
-  suppressed?: true;
   /**
    * 两段连击的第二段伤害（#826 第三批；`skills.second_hit_ratio > 0` 才有）
    *
@@ -1613,16 +1598,17 @@ export interface RealtimeRoleUpdateMessage {
     rechargeTotal?: number;
     /**
      * 暴击倍率（> 1，#826）：客户端**本地自算战斗力**用的第 11 项输入（权重表里有这一项）。
-     * 与 critRate 同帧下发，不然客户端只能拿出厂默认 1.5 顶替、运营改过就与服务端不一致。
+     * 来源为卡片累积 / 技能 / 状态倍率（成长参数的基础暴击倍率已移除）。
+     * 与 critRate 同帧下发，不然客户端只能拿本地默认顶替、与服务端不一致。
      * 可缺省：老服务端不带时客户端回落默认值。
      */
     critDamage?: number;
     /**
-     * 角色基础暴击率（0~1，#826；#1851 起随帧下发）
+     * 角色暴击率（0~1，#826；#1851 起随帧下发）
      *
-     * 06 稿角色信息右栏有「暴击率」一行，数值就是这一份（`growth_scalars.critRate`
-     * + 四维敏捷加成，`RoleAttributeSummary.critRate` 现算）。可选：老客户端按
-     * 「不碰本地值」处理。
+     * 06 稿角色信息右栏有「暴击率」一行，数值就是这一份（卡片累积 + 技能 / 状态倍率，
+     * `RoleAttributeSummary.critRate` 现算；成长参数的基础暴击率已移除）。可选：
+     * 老客户端按「不碰本地值」处理。
      */
     critRate?: number;
     /**

@@ -40,7 +40,6 @@ import {
   equipmentAttributesOf,
   equipmentSlotOf,
   fashionAttributesOf,
-  growthScalarOf,
   rankAttributesOf,
   roleLevelAttributesOf,
   soulAttributesOf,
@@ -147,14 +146,11 @@ export interface RoleAttributeSummary {
   taoistDefense: [number, number];
   combat: number;
   /**
-   * 角色基础暴击率（0~1；#826）
-   *
-   * 来源是 `growth_scalars.critRate`（运营在「成长参数」页调），**不是装备词条** ——
-   * 24 篇的装备洗练没上线，先让这条链路有真实来源、可调、可测。
-   * 与技能自带的 `skills.crit_rate` **相加**（`desc` 里「附带 15% 暴击率」是叠加）。
+   * 角色暴击率（0~1；#826）：卡片累积，技能那份在结算时相加。
+   * 成长参数里的「基础暴击率」已移除。
    */
   critRate: number;
-  /** 角色基础暴击倍率（#826；`growth_scalars.critDamage`，缺行/非法 → 1.5） */
+  /** 角色暴击倍率（#826）：卡片累积，技能配了 > 1 则以技能为准；没配取 1 */
   critDamage: number;
   /** 角色级破防比例（#2189：卡片 defIgnore 累积，0~1；技能破防在结算时与之相加） */
   defIgnore: number;
@@ -309,13 +305,12 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
     ranges[key] = [low, high];
   }
 
-  // 暴击两项（#826）：来自成长标量，与技能自带的暴击相加 / 取技能倍率。
-  // 缺行时给 0 / 1.5 —— 「新号不暴击」是 22 篇定的默认，不是兜底巧合。
-  // 属性点删除后暴击率只剩成长标量这一条来源（技能那份在结算时相加，见 critProfileOf）。
+  // 暴击两项（#826）：基础暴击率 / 基础暴击倍率已从成长参数移除，只剩卡片累积这一条面板来源，
+  // 技能那份在结算时相加（见 critProfileOf）。没配卡片就是 0 暴击率 / 1 倍率 —— 「新号不暴击」。
   // rate 三键是配置层的百分点整数（管理端 @IsInt，5 = 5%），这里统一 /100 转成比例（#2189）
   const cardRate = source.cardAttributes ?? {};
-  const critRate = clamp01((growthScalarOf("critRate") ?? 0) + (cardRate.critRate ?? 0) / 100);
-  const critDamage = Math.max(1, positiveOr(growthScalarOf("critDamage"), DEFAULT_CRIT_DAMAGE) + (cardRate.critDamage ?? 0) / 100);
+  const critRate = clamp01((cardRate.critRate ?? 0) / 100);
+  const critDamage = Math.max(1, (cardRate.critDamage ?? 0) / 100);
 
   // 战斗力 = 完整属性快照的加权和（2026-12-04 统一到纯函数 combat-power.util）：
   //   ① 区间属性取**两端之和**；② 单值属性（含 hpRecover/maxMp/critRate/critDamage）
@@ -345,18 +340,10 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
   };
 }
 
-/** 暴击倍率的出厂值（`growth_scalars.critDamage` 缺行 / 非法时用它） */
-export const DEFAULT_CRIT_DAMAGE = 1.5;
-
 /** 把任意数收进 [0, 1]；非有限值按 0（运营手滑写了 NaN 不该让整条链路炸） */
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.min(1, Math.max(0, value));
-}
-
-/** 大于 1 才认，否则回落（倍率 0 会让暴击打出 0 伤害，那不是「没配」该有的样子） */
-function positiveOr(value: number | null, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) && value > 1 ? value : fallback;
 }
 
 //#region 内部实现

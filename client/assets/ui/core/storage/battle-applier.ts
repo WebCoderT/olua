@@ -120,7 +120,7 @@ export default class BattleApplier {
     if (typeof update.totalLevel === "number") role.totalLevel = update.totalLevel;
     role.exp = Math.max(0, Math.floor(update.exp));
     // 战斗力不再照搬（2026-12-15）：服务端不推 combat，客户端按本帧属性 + 快照权重表本地自算。
-    // 角色基础暴击率 / 倍率是本地算战力的输入，与属性同一帧汇合；老服务端不带时保持本地值
+    // 角色暴击率 / 倍率是本地算战力的输入，与属性同一帧汇合；老服务端不带时保持本地值
     if (typeof update.critRate === "number") role.critRate = update.critRate;
     // 破甲率（#2202）：角色破甲随帧下发，老服务端不带时保持本地默认 0
     if (typeof update.defIgnore === "number" && Number.isFinite(update.defIgnore)) role.defIgnore = update.defIgnore;

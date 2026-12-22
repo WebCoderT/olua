@@ -512,8 +512,6 @@ export default class MonsterManager {
     noDamage?: boolean;
     /** 两段连击的第二段伤害（#826 第三批；缺省 = 没有第二段） */
     secondDamage?: number;
-    /** 这一发吃了等级压制（#826 第三批；只换飘字文案，伤害已由服务端压过） */
-    suppressed?: boolean;
     /** true = 目标是玩家（#2119 PVP；`targetId` 是账号，掉落与血条表现走 `ph` 帧） */
     pk?: boolean;
   }) {
@@ -535,8 +533,6 @@ export default class MonsterManager {
           hp: hit.hp,
           killed: hit.killed,
           reward: hit.reward,
-          // 压制逐只标（#826 第三批）：一片怪里等级可能不同，飘字也就各不一样
-          suppressed: hit.suppressed,
         });
       }
       return;
@@ -560,16 +556,13 @@ export default class MonsterManager {
     if (role && config && skillLevel) {
       const coefficient = config.damageCoefficients[skillLevel - 1];
       const rate = coefficient?.baseTypeRate ?? 0;
-      // 与服务端 rollCastDamage 对齐：破防角色级 + 技能级相加，暴击倍率取技能 > 角色 > 1.5，
-      // 等级压制按「目标每高 1 级 −5%」（出厂 growth_scalars.levelGapSuppress）。
+      // 与服务端 rollCastDamage 对齐：破防角色级 + 技能级相加，暴击倍率取技能 > 角色 > 1
+      // （成长参数的基础暴击倍率已移除，没配就是暴击不增伤）；等级压制已删除。
       const defIgnore = Math.max(0, Math.min(1, (role.defIgnore || 0) + (config.defIgnore || 0)));
-      const critMultiplier = (config.critDamage || 0) > 1 ? config.critDamage! : (role.critDamage || 0) > 1 ? role.critDamage! : 1.5;
-      const gap = Math.max(0, Math.floor(monster.level) - Math.floor(role.totalLevel));
-      const suppression = Math.max(0, 1 - 0.05 * gap);
+      const critMultiplier = (config.critDamage || 0) > 1 ? config.critDamage! : (role.critDamage || 0) > 1 ? role.critDamage! : 1;
       const [low, high] = skillDamageBand(role, monster, (coefficient?.baseType ?? "physicalAttack") as Parameters<typeof skillDamageBand>[2], rate, {
         defIgnore,
         critMultiplier: (role.critRate || 0) + (config.critRate || 0) > 0 ? critMultiplier : 1,
-        suppression,
       });
       if (data.damage < low || data.damage > high) {
         console.warn(
@@ -578,7 +571,7 @@ export default class MonsterManager {
         );
       }
     }
-    this.applyDamage(node, monster, data.damage, data.hp, data.killed, data.reward, data.secondDamage ?? 0, data.suppressed === true);
+    this.applyDamage(node, monster, data.damage, data.hp, data.killed, data.reward, data.secondDamage ?? 0);
   }
 
   /**
@@ -727,14 +720,12 @@ export default class MonsterManager {
     reward?: CombatKillReward,
     /** 两段连击的第二段（#826 第三批）：单独飘一次，血条只落终值 */
     secondDamage = 0,
-    /** 等级压制（#826 第三批）：换飘字文案，数值已经压过了 */
-    suppressed = false,
   ) {
     // 受伤飘字（需在死亡销毁节点前显示；0 伤不飘 —— 世界快照的兜底清理不是一次真实受击）
     // 两段连击：两段各飘一次（showDamageText 内部有横向错峰轮转，不会叠成一团），
     // 血量直接用服务端给的**两段之后**的最终值 —— 中间那一跳由飘字交代，血条不插值
-    if (damage > 0) GameUiHelper.showDamageText(target, damage, false, suppressed);
-    if (secondDamage > 0) GameUiHelper.showDamageText(target, secondDamage, false, suppressed);
+    if (damage > 0) GameUiHelper.showDamageText(target, damage, false);
+    if (secondDamage > 0) GameUiHelper.showDamageText(target, secondDamage, false);
     monster.hp = Math.max(0, hp);
     this.updateHead(target, monster);
     if (monster.hp > 0 && !killed) return;

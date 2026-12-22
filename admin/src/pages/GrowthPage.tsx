@@ -16,8 +16,6 @@ const SCALAR_LABELS: Record<string, string> = {
   mpRecoverPerSecond: "每秒自然回蓝",
   soakExpPerTick: "泡点·每拍经验",
   soakTickSeconds: "泡点·拍间隔秒",
-  // 等级差（#834）：每越 1 级压掉的伤害比例
-  levelGapSuppress: "等级差·每级压制",
 };
 
 /** 曲线键 → 中文名（与服务端 ROLE_LEVEL_CURVE_LABELS 同序同义；未登记的原样显示） */

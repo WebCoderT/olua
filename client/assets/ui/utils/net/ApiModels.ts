@@ -5796,7 +5796,7 @@ export type StatusLevel = {
    */
   taoistDefense?: number;
   /**
-   * 暴击率倍率（作用在角色基础暴击率上，结果裁到 0~1）
+   * 暴击率倍率（作用在角色暴击率上，结果裁到 0~1）
    */
   critRate?: number;
   /**

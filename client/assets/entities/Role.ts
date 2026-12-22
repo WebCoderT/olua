@@ -98,19 +98,20 @@ export class Role implements BattleAttributes {
   warehouse: Array<Array<BagCell | null>>;
   combat: number = 0;
   /**
-   * 角色基础暴击率（0~1，#826；#1851 起由 roleUpdate 帧带回）
+   * 角色暴击率（0~1，#826；#1851 起由 roleUpdate 帧带回）
    *
-   * 归服务端：成长标量 + 卡片累积 + 贵族倍率，服务端现算（roleUpdate 帧下发），
+   * 归服务端：卡片累积 + 技能 / 状态倍率，服务端现算（roleUpdate 帧下发），
    * 客户端只显示（角色信息右栏「暴击率」行）。本地不重算 —— 写它就是第二个真相。
    */
   critRate: number = 0;
   /**
-   * 角色基础暴击倍率（> 1，出厂 1.5）：本地算战力的第 11 项输入。
+   * 角色暴击倍率（>= 1）：本地算战力的第 11 项输入。
    *
    * 2026-12-15 起服务端不再推 combat，但把 critRate / critDamage 随帧下发作为算力输入；
-   * 老服务端不带这一项时保持默认 1.5（= growth_scalars.critDamage 出厂值）。客户端只显示 / 只算，不写它。
+   * 成长参数的基础暴击倍率已移除，老服务端不带这一项时保持默认 1（= 暴击不增伤）。
+   * 客户端只显示 / 只算，不写它。
    */
-  critDamage: number = 1.5;
+  critDamage: number = 1;
   /**
    * 角色破甲率（0~1，#2202）：卡片累积 defIgnore，服务端现算随 roleUpdate 帧下发，
    * 客户端只显示（角色信息右栏「破甲」行）。老服务端不带时保持默认 0。

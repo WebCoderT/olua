@@ -49,7 +49,7 @@ const RATIO_FIELDS: Array<{ key: keyof StatusLevel; label: string; hint: string 
   { key: "physicalDefense", label: "物防", hint: "" },
   { key: "magicDefense", label: "魔防", hint: "" },
   { key: "taoistDefense", label: "道防", hint: "" },
-  { key: "critRate", label: "暴击率", hint: "乘在基础暴击率上，结果裁到 0~1" },
+  { key: "critRate", label: "暴击率", hint: "乘在角色暴击率（卡片累积）上，结果裁到 0~1" },
   { key: "critDamage", label: "暴伤", hint: "结果不低于 1" },
   { key: "hpRecover", label: "回血", hint: "每秒回血" },
 ];

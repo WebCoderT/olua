@@ -62,12 +62,6 @@ export const GROWTH_SCALAR_SPECS: Record<string, GrowthScalarSpec> = {
   // 泡点活动（#722）：rate=0 是合法且是出厂值 —— 活动默认关闭，运营在管理端开
   "soakExpPerTick": { min: 0, max: 1000000, integer: true },
   "soakTickSeconds": { min: 1, max: 3600, integer: true },
-  // 暴击（#826）：两个都是角色基础值，技能自带的暴击在 skills.crit_rate / crit_damage 上
-  "critRate": { min: 0, max: 1, integer: false },
-  "critDamage": { min: 0, max: 10, integer: false },
-  // 等级差（#834）：每越 1 级压掉多少伤害。1 = 越 1 级就打不动（上下限都是合法语义词，
-  // 但 1 是极端配置 —— 出厂 0.05，越 20 级归零）
-  "levelGapSuppress": { min: 0, max: 1, integer: false },
 };
 
 

@@ -748,8 +748,6 @@ export const uiTexts = {
   label_damage: "-{value}",
   /** 格挡飘字（{value} = 格挡后实际扣减的伤害） */
   label_damage_block: "格挡 {value}",
-  /** 等级压制飘字（#826 第三批；{value} = 压制后的实际伤害，可能为 0） */
-  label_damage_suppressed: "压制 {value}",
   /** 闪避飘字 */
   label_damage_miss: "闪避",
   /** 技能释放飘字（{skill}） */
@@ -772,7 +770,7 @@ export const uiTexts = {
   label_attributes_combat: "战斗属性",
   label_attr_max_mp: "魔法上限",
   label_attr_combat_power: "战斗力",
-  /** 角色信息右栏的「暴击率」行（#1851，06 稿；数值 = 角色基础暴击率 × 100，保留两位小数） */
+  /** 角色信息右栏的「暴击率」行（#1851，06 稿；数值 = 角色暴击率 × 100，保留两位小数） */
   label_attr_crit_rate: "暴击率",
   /** 角色信息右栏的「暴击伤害 / 破甲」行（#2202；与暴击率同帧下发，百分比显示） */
   label_attr_crit_damage: "暴击伤害",

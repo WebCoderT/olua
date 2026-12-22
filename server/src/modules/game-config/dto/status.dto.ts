@@ -93,7 +93,7 @@ export class StatusLevelDto {
   @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `taoistDefense 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
   taoistDefense?: number;
 
-  @ApiPropertyOptional({ description: "暴击率倍率（作用在角色基础暴击率上，结果裁到 0~1）", minimum: 0, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @ApiPropertyOptional({ description: "暴击率倍率（作用在角色暴击率上，结果裁到 0~1）", minimum: 0, maximum: STATUS_LEVEL_RATIO_LIMIT })
   @IsOptional()
   @IsNumber({}, { message: "critRate 必须是数字" })
   @Min(0, { message: `critRate 不能小于 0` })
