@@ -42,13 +42,13 @@
         "trimThreshold": 1,
         "rotated": false,
         "offsetX": 0,
-        "offsetY": -2.5,
+        "offsetY": 0,
         "trimX": 0,
-        "trimY": 6,
-        "width": 60,
-        "height": 53,
-        "rawWidth": 60,
-        "rawHeight": 60,
+        "trimY": 0,
+        "width": 48,
+        "height": 48,
+        "rawWidth": 48,
+        "rawHeight": 48,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
@@ -60,17 +60,17 @@
         "meshType": 0,
         "vertices": {
           "rawPosition": [
-            -30,
-            -26.5,
+            -24,
+            -24,
             0,
-            30,
-            -26.5,
+            24,
+            -24,
             0,
-            -30,
-            26.5,
+            -24,
+            24,
             0,
-            30,
-            26.5,
+            24,
+            24,
             0
           ],
           "indexes": [
@@ -83,39 +83,39 @@
           ],
           "uv": [
             0,
-            54,
-            60,
-            54,
+            48,
+            48,
+            48,
             0,
-            1,
-            60,
-            1
+            0,
+            48,
+            0
           ],
           "nuv": [
             0,
-            0.016666666666666666,
-            1,
-            0.016666666666666666,
             0,
-            0.9,
             1,
-            0.9
+            0,
+            0,
+            1,
+            1,
+            1
           ],
           "minPos": [
-            -30,
-            -26.5,
+            -24,
+            -24,
             0
           ],
           "maxPos": [
-            30,
-            26.5,
+            24,
+            24,
             0
           ]
         },
         "isUuid": true,
         "imageUuidOrDatabaseUri": "dd12d5e9-6b83-4c1a-8885-f6add150ac42@6c48a",
         "atlasUuid": "",
-        "trimType": "auto"
+        "trimType": "none"
       },
       "ver": "1.0.12",
       "imported": true,

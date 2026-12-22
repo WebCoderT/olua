@@ -41,14 +41,14 @@
       "userData": {
         "trimThreshold": 1,
         "rotated": false,
-        "offsetX": -3.5,
+        "offsetX": 0,
         "offsetY": 0,
-        "trimX": 1,
+        "trimX": 0,
         "trimY": 0,
-        "width": 51,
-        "height": 60,
-        "rawWidth": 60,
-        "rawHeight": 60,
+        "width": 48,
+        "height": 48,
+        "rawWidth": 48,
+        "rawHeight": 48,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
@@ -60,17 +60,17 @@
         "meshType": 0,
         "vertices": {
           "rawPosition": [
-            -25.5,
-            -30,
+            -24,
+            -24,
             0,
-            25.5,
-            -30,
+            24,
+            -24,
             0,
-            -25.5,
-            30,
+            -24,
+            24,
             0,
-            25.5,
-            30,
+            24,
+            24,
             0
           ],
           "indexes": [
@@ -82,40 +82,40 @@
             3
           ],
           "uv": [
-            1,
-            60,
-            52,
-            60,
-            1,
             0,
-            52,
+            48,
+            48,
+            48,
+            0,
+            0,
+            48,
             0
           ],
           "nuv": [
-            0.016666666666666666,
             0,
-            0.8666666666666667,
             0,
-            0.016666666666666666,
             1,
-            0.8666666666666667,
+            0,
+            0,
+            1,
+            1,
             1
           ],
           "minPos": [
-            -25.5,
-            -30,
+            -24,
+            -24,
             0
           ],
           "maxPos": [
-            25.5,
-            30,
+            24,
+            24,
             0
           ]
         },
         "isUuid": true,
         "imageUuidOrDatabaseUri": "5d950cc6-4c01-40f9-8e19-0b466b12a4ae@6c48a",
         "atlasUuid": "",
-        "trimType": "auto"
+        "trimType": "none"
       },
       "ver": "1.0.12",
       "imported": true,
