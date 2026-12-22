@@ -1824,6 +1824,9 @@ export interface AdminRoleSnapshotEntry {
     taoistDefense: [number, number];
     critRate: number;
     critDamage: number;
+    defIgnore: number;
+    /** 按状态放大后的属性重算的战力（不是存档那份 combat） */
+    combat: number;
   };
   statuses: Array<{
     id: string;

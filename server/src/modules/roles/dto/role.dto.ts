@@ -217,8 +217,17 @@ export class RoleDerivedAttributesDto {
   @ApiProperty({ description: "道术防御 [下限, 上限]", type: [Number] })
   taoistDefense: [number, number];
 
-  @ApiProperty({ description: "战斗力（八项按配置权重加权求和）" })
+  @ApiProperty({ description: "战斗力（九项面板按配置权重加权求和）" })
   combat: number;
+
+  @ApiProperty({ description: "角色暴击率（0~1，卡片累积百分点 ÷100）" })
+  critRate: number;
+
+  @ApiProperty({ description: "角色暴击倍率（≥1，卡片累积百分点 ÷100；无卡片为 1）" })
+  critDamage: number;
+
+  @ApiProperty({ description: "角色破甲比例（0~1，卡片累积百分点 ÷100）" })
+  defIgnore: number;
 }
 
 /**

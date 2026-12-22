@@ -52,6 +52,8 @@ export interface AdminRoleRealtime {
     taoistDefense: [number, number];
     critRate: number;
     critDamage: number;
+    defIgnore: number;
+    combat: number;
   };
   statuses: AdminStatusEntry[];
 }

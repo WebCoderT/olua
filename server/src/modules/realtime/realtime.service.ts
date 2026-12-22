@@ -1121,6 +1121,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
           taoistDefense: summary.taoistDefense,
           critRate: summary.critRate,
           critDamage: summary.critDamage,
+          defIgnore: summary.defIgnore,
+          combat: summary.combat,
         },
         // statusDetailOf 已带 label/skillLevel/sourceSkill/expireAt；remainingMs 按同一 now 算
         statuses: this.roles.statusDetailOf(account.id).map((s) => ({

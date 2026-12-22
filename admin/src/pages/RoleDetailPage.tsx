@@ -13,6 +13,7 @@ import type { AdminRole, AdminRoleDetail, RolePatchPayload } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Modal } from "../components/Modal";
 import { RoleAttributesCard } from "../components/RoleAttributesCard";
+import { RoleAttributeBreakdown } from "../components/RoleAttributeBreakdown";
 import { BagGrid } from "../components/entity/BagGrid";
 import type { BagCellValue } from "../components/entity/BagGrid";
 import { EntityCard } from "../components/entity/EntityCard";
@@ -302,6 +303,7 @@ export function RoleDetailPage() {
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [rawOpen, setRawOpen] = useState(false);
+  const [attrOpen, setAttrOpen] = useState(false);
   // 弹窗里的草稿：只有点「保存并关闭」才写回 form 并落库，关掉就是丢弃
   const [draftSkills, setDraftSkills] = useState<SkillRow[]>([]);
   const [draftBag, setDraftBag] = useState<BagCellValue[]>([]);
@@ -450,6 +452,9 @@ export function RoleDetailPage() {
               }}
             >
               背包 {form.bag.length}/{bagRows * bagCols}
+            </Button>
+            <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setAttrOpen(true)}>
+              属性明细
             </Button>
             <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setRawOpen(true)}>
               原始数据
@@ -681,6 +686,14 @@ export function RoleDetailPage() {
           {JSON.stringify(role.data, null, 2)}
         </pre>
       </Modal>
+
+      <RoleAttributeBreakdown
+        open={attrOpen}
+        onClose={() => setAttrOpen(false)}
+        roleId={role.id}
+        online={role.online}
+        derived={role.derived}
+      />
 
       <EntityPicker
         open={fashionOpen}
