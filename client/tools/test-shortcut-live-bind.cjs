@@ -207,6 +207,8 @@ function main() {
   }
 
   // 反证 C：键盘注册挪回「没图标就早退」之后
+  // 当前实现已删掉早退（缺图标技能也要能按），所以这里先还原那条早退，
+  // 再把键盘注册块挪到它后面，验证判据仍能抓到「注册被清槽/早退挡住」。
   {
     const raw = stripComments(sources.slot);
     const body = bodyOf(raw, "public updateIcon(");
@@ -214,7 +216,10 @@ function main() {
     let bad = body;
     if (keyBlock) {
       const moved = body.slice(0, keyBlock.index) + body.slice(keyBlock.index + keyBlock[0].length);
-      bad = moved.replace(/(if \(!this\.spriteSrc\) return;)/, "$1\n    if (this.onClick) {\n      input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);\n    }");
+      bad = moved.replace(
+        /(this\.offKeyDown\(\);)/,
+        "$1\n    if (!this.spriteSrc) return;\n    if (this.onClick) {\n      input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);\n    }",
+      );
     }
     const result = audit({ ...sources, slot: raw.replace(body, bad) });
     check(

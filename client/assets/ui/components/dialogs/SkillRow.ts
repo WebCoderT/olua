@@ -13,6 +13,7 @@ import { notePointerWindowId } from "../../utils/input/Pointer";
 import ToneButton from "../common/ToneButton";
 import ItemFxView from "../common/ItemFxView";
 import GoodSlotView from "../common/GoodSlotView";
+import { buildSkillDetail } from "../../helpers/parts/dialog-builder";
 
 const { ccclass, property } = _decorator;
 
@@ -215,9 +216,9 @@ export default class SkillRow extends Component {
   /**
    * 技能图标：宿主 Slot 的 Sprite / 底图归 prefab 所有，本类不写它。
    * 运行时按组件找（不依赖节点名）挂一枚 GoodSlot 进插槽，把技能图标填进它的 good_icon；
-   * 技能不是物品，传 { icon } 最小数据并禁掉物品详情悬停；未学习只置灰 GoodSlot 的图标。
+   * 悬停详情走 GoodSlot 内建链路，技能信息作为自定义详情挂进去；未学习只置灰图标。
    */
-  private applySkillIcon(iconPath: string, grayscale: boolean): void {
+  private applySkillIcon(iconPath: string, grayscale: boolean, skillId: SkillId): void {
     const host = this.iconNode;
     if (!host) return;
     let view = host.getComponentInChildren(GoodSlotView);
@@ -226,7 +227,7 @@ export default class SkillRow extends Component {
       host.addChild(node);
       view = node.getComponent(GoodSlotView)!;
     }
-    view.apply({ good: { icon: iconPath } as Goods }, { onHover: () => {} });
+    view.apply({ good: { icon: iconPath } as Goods, ...buildSkillDetail(skillId) });
     const sprite = view.getIconNode().getComponent(Sprite);
     if (sprite) sprite.grayscale = grayscale;
   }
@@ -260,7 +261,7 @@ export default class SkillRow extends Component {
     if (this.iconNode) {
       // 名字换成技能 id：列表按 `getChildByName(skillId)` 取图标的地方（悬停提示）仍能用
       this.iconNode.name = skillId;
-      this.applySkillIcon(skillConfig.icon, !learned);
+      this.applySkillIcon(skillConfig.icon, !learned, skillId);
       // 重绑前先解掉上一次的（同一行实例会被 rebuild 复用；不摘会叠监听）
       this.iconNode.targetOff(this);
       if (learned) {

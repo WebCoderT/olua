@@ -1,6 +1,7 @@
 import { _decorator, Component, Label, Node, Sprite } from "cc";
 import type { Goods } from "../../../types/good";
 import GoodSlotView from "../common/GoodSlotView";
+import { buildEntityDetail } from "../../helpers/parts/dialog-builder";
 import ToneButton from "../common/ToneButton";
 
 const { ccclass, property } = _decorator;
@@ -81,7 +82,7 @@ export default class FashionCard extends Component {
     // 图标只在路径真的变了时才重填 GoodSlot；换状态只改灰度，不重新加载
     if (this.iconPath !== data.icon) {
       this.iconPath = data.icon;
-      this.fillIcon(data.icon);
+      this.fillIcon(data.icon, data.name, data.status);
     }
     this.setIconGrayscale(data.locked);
 
@@ -96,9 +97,9 @@ export default class FashionCard extends Component {
 
   /**
    * 图标槽：宿主 Slot 由 prefab 拥有，代码只在它下面挂一枚 GoodSlot 填图。
-   * 时装不是物品，传空 onHover 关掉 GoodSlot 自带的物品详情；边框 / 角标 / 冷却留空。
+   * 悬停详情走 GoodSlot 内建链路，时装名称 / 状态作为自定义详情挂进去。
    */
-  private fillIcon(iconPath: string): void {
+  private fillIcon(iconPath: string, name: string, status: string): void {
     const slot = this.iconNode;
     if (!slot) return;
     let view = slot.getComponentInChildren(GoodSlotView);
@@ -107,7 +108,10 @@ export default class FashionCard extends Component {
       slot.addChild(node);
       view = node.getComponent(GoodSlotView)!;
     }
-    view.apply({ good: iconPath ? { icon: iconPath } as Goods : null }, { onHover: () => {} });
+    const detail = buildEntityDetail({ icon: iconPath }, name, "", [
+      { key: "source", value: status },
+    ]);
+    view.apply({ good: iconPath ? { icon: iconPath } as Goods : null, detail, detailKey: `fashion:${this.iconPath}` });
   }
 
   /** 未解锁把 GoodSlot 的 good_icon 置灰（与技能列表未学习同口径），不动宿主 Slot */

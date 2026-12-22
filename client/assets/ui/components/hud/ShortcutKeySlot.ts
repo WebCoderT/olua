@@ -1,5 +1,4 @@
 import { EventKeyboard, EventTouch, Input, input, Node, Vec2, isValid } from "cc";
-import HoverTipManager from "../../core/HoverTipManager";
 import SkillManager from "../../core/SkillManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { notePointerWindowId } from "../../utils/input/Pointer";
@@ -9,6 +8,7 @@ import StorageManager from "../../core/StorageManager";
 import { SkillId } from "../../../types/skill";
 import type { Goods } from "../../../types/good";
 import GoodSlotView from "../common/GoodSlotView";
+import { buildSkillDetail, resetGoodDetailHover } from "../../helpers/parts/dialog-builder";
 
 /**
  * 技能快捷键槽（#1813：外观就是 BottomBar.prefab 里 ShortcutBar 锚点下的 `shortcut_n` 节点；
@@ -96,9 +96,7 @@ export default class ShortcutKeySlot {
     this.spriteSrc = spriteSrc;
     this.onClick = onClick;
     this.skillId = skillId;
-    // 先移除旧的监听，避免重复注册（TOUCH_END 常驻，见构造函数）
-    this.node.off(Node.EventType.MOUSE_ENTER, this.onHoverEnter, this);
-    this.node.off(Node.EventType.MOUSE_LEAVE, HoverTipManager.hide, HoverTipManager);
+    // 悬停详情已统一由 GoodSlot 内建链路管理，父节点不再绑技能提示
     this.offKeyDown();
     // 键盘监听只看「有没有回调」，与图标无关（#2129）：技能没配图标（`skills.icon` 为空，
     // DB icon 表并非全量）时，原先 `if (!this.spriteSrc) return` 会连监听都一起跳过 ——
@@ -106,15 +104,12 @@ export default class ShortcutKeySlot {
     if (this.onClick) {
       input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
     }
-    // 图标 / 空槽都走 GoodSlot（有图填图，无图清槽）；技能不是物品，禁掉物品详情悬停
+    // 图标 / 空槽都走 GoodSlot（有图填图，无图清槽）；悬停详情统一由 GoodSlot 内建链路弹，
+    // 技能信息作为自定义详情挂进 GoodSlot，不再单独绑父节点（MOUSE_ENTER 不冒泡到父节点）。
     const good: Goods | null = this.spriteSrc ? ({ icon: this.spriteSrc } as Goods) : null;
-    this.goodSlot.apply({ good }, { onHover: () => {} });
-    if (!this.spriteSrc) return;
-    // 悬停技能图标弹出技能详情（skillId 为空说明槽位没绑技能，不弹）
-    if (this.skillId) {
-      this.node.on(Node.EventType.MOUSE_ENTER, this.onHoverEnter, this);
-      this.node.on(Node.EventType.MOUSE_LEAVE, HoverTipManager.hide, HoverTipManager);
-    }
+    // 空槽也走 GoodSlot 清槽（#2129 缺图标技能按键仍有效）：apply 必须在任何早退之前
+    const detail = this.skillId ? buildSkillDetail(this.skillId) : {};
+    this.goodSlot.apply({ good, ...detail });
   }
 
   // ── 从快捷栏往外拖：拖到别的槽 = 换位，拖到栏外 = 移除 ──
@@ -125,7 +120,7 @@ export default class ShortcutKeySlot {
     this.dragStart = event.getLocation().clone();
     this.dragging = false;
     // 拖动即收悬停详情（否则详情跟着幽灵飘，挡住落点）
-    HoverTipManager.hide();
+    resetGoodDetailHover();
   }
 
   /** 移动：越过阈值才建视觉；幽灵跟随指针，高亮只标在命中的其他槽上 */
@@ -172,11 +167,6 @@ export default class ShortcutKeySlot {
     }
     // 落到别的槽：一次请求交换两格，避免两次 revision 冲突
     void StorageManager.moveShortcutKey(this.index, drop.index);
-  }
-
-  /** 鼠标移入：弹出绑定技能的详情弹窗 */
-  private onHoverEnter() {
-    if (this.skillId) HoverTipManager.showSkill(this.skillId, this.node);
   }
 
   /** 槽位点击：走绑定时给的回调（未绑技能 = 空槽，onClick 为空，点了没反应） */

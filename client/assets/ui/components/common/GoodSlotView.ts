@@ -85,6 +85,12 @@ export interface GoodSlotData extends GoodDetailSlotOptions {
   cooldownText?: string;
   /** 非物品图标：按实体类型 + id 从快照读展示配置（动态/静态、偏移、缩放、帧率、动作） */
   iconRef?: GoodSlotIconRef;
+  /**
+   * 自定义悬停详情（技能 / 称号 / 特效 / 时装等非物品图标）：传了就用它弹详情弹窗，
+   * 不传则走默认物品详情组装。detailKey 用于复用窗口的换格判重。
+   */
+  detail?: import("../dialogs/GoodDetailBody").GoodDetailData;
+  detailKey?: string;
 }
 
 /** 宿主注入的交互；物品格本身不写死业务（首饰盒只读、背包拖拽等全由宿主决定） */
@@ -223,6 +229,8 @@ export default class GoodSlotView extends Component {
       this.detailDetach = bindGoodHoverDetail(this.node, data.good, {
         detailAnchor: this.node,
         meta: data.meta,
+        detail: data.detail,
+        detailKey: data.detailKey,
       });
     }
   }

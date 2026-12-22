@@ -126,7 +126,9 @@ function audit(src) {
 
   // ⑥ 图标 / 空槽都走 GoodSlot：填图 / 清槽必须在空槽 return 之前（否则换位 / 移除后旧图遗留）
   const updateIcon = methodBody(slot, "public updateIcon(");
-  if (!/this\.goodSlot\.apply\(\{ good \}/.test(updateIcon)) {
+  // 详情已通过 `...detail` 挂进 GoodSlot（不再用第二个 onHover 参数），
+  // 判据只看首参确实是 good 对象，不锁后续透传字段。
+  if (!/this\.goodSlot\.apply\(\{\s*good\b/.test(updateIcon)) {
     p.push("updateIcon 没走 GoodSlot 填图 / 清槽");
   }
   const applyAt = updateIcon.indexOf("this.goodSlot.apply(");
@@ -183,10 +185,12 @@ function main() {
     check("反证 E：松手不销毁幽灵 → 判红", audit(bad).some((x) => x.includes("松手没销毁")));
   }
   // 反证 F：GoodSlot 填图 / 清槽挪到 return 之后（回到换位后旧图遗留的写法）
+  // 当前实现已彻底删掉空槽早退，这里先还原那条早退并把它插回 apply 前面，
+  // 再跑同一份判据 —— 若判据抓不到，说明⑥只是空壳。
   {
     const slot = src.slot.replace(
-      /this\.goodSlot\.apply\(\{ good \}, \{ onHover: \(\) => \{\} \}\);\s*if \(!this\.spriteSrc\) return;/,
-      "if (!this.spriteSrc) return;\n    this.goodSlot.apply({ good }, { onHover: () => {} });",
+      /this\.goodSlot\.apply\(\{\s*good\b[^\n]*\);/,
+      "if (!this.spriteSrc) return;\n    this.goodSlot.apply({ good, ...detail });",
     );
     check("反证 F：GoodSlot 清槽被 return 挡住 → 判红", audit({ ...src, slot }).some((x) => x.includes("被空槽 return 挡")));
   }

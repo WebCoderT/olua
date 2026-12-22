@@ -8,7 +8,9 @@
 
 import { isValid, Node, UITransform } from "cc";
 import { getText } from "../../../configs/texts";
-import { monsterLabelOf } from "../../../configs/game-config";
+import { monsterLabelOf, skillTypeLabels, skillTargetTypeLabels } from "../../../configs/game-config";
+import { skills, cooldownSecondsOf, mpCostOf } from "../../../configs/skill";
+import StorageManager from "../../core/StorageManager";
 import { Goods, isEquipment } from "../../../types/good";
 import { goodShowAttributes } from "../../../configs/good";
 import { equipmentSlots, getEquipmentNameParts, getRecyclePrice, splitEquipmentNameOccupation } from "../../../configs/equipments";
@@ -16,7 +18,7 @@ import LayerManager from "../../core/LayerManager";
 import { T } from "../../../configs/hudLayout";
 import { createDialog as opsCreateDialog, placeGoodDetailDialog as opsPlaceGoodDetailDialog, syncDialogSize } from "../../components/dialogs/DialogOps";
 import { BagCellMeta } from "../../../configs/items";
-import GoodDetailBody, { GoodDetailAttributeKey, GoodDetailData } from "../../components/dialogs/GoodDetailBody";
+import GoodDetailBody, { GoodDetailData } from "../../components/dialogs/GoodDetailBody";
 import { GOOD_DETAIL, formatAttributeValue, formatOriginTime } from "./item-parts";
 import { trackUiPress } from "../../utils/input/Pointer";
 import { markClickThrough } from "../../utils/input/UiHit";
@@ -37,12 +39,15 @@ export function createDialog(name: string, title: string, position: { x: number;
   return opsCreateDialog(name, title, position, size);
 }
 /**
- * 纯数据组装：物品详情要显示什么（与节点生命周期无关）
+ * 纯数据组装：详情弹窗要显示什么（与节点生命周期无关）
  *
- * 所有必要标签都写死在 GoodDetailDialog.prefab 节点上，编辑器改完即生效；这里不拼整行文案。
+ * 固定头部只给 名字 / 介绍；其余全部转成 { key, value } 属性行，
+ * key 的中文文案与行顺序集中在 configs/good-detail-rows，渲染层按 key 查表。
+ * 物品 / 技能 / 称号 / 特效共用这一套：谁有哪个 key 就显示哪行。
  */
 function buildGoodDetailData(good: Goods, meta?: BagCellMeta): GoodDetailData {
-    const data: GoodDetailData = { good };
+    const data: GoodDetailData = { good, rows: [] };
+    const rows = data.rows!;
     if (isEquipment(good)) {
       const parts = getEquipmentNameParts(good);
       const nameParts = splitEquipmentNameOccupation(parts.label);
@@ -53,27 +58,24 @@ function buildGoodDetailData(good: Goods, meta?: BagCellMeta): GoodDetailData {
         prefixColor: parts.prefix.color,
         suffixColor: parts.suffix.color,
       };
-      data.level = String(good.level);
-      data.slotLabel = equipmentSlots.get(good.slot)?.label ?? getText("label_good_slot_fallback");
-      if (nameParts.occupation) data.occupation = nameParts.occupation;
-      data.recyclePrice = String(getRecyclePrice(good));
-      data.tags = good.tags ?? [];
-      data.attributes = (goodShowAttributes.get(good.slot) ?? []).map((attr) => ({
-        key: attr as GoodDetailAttributeKey,
-        value: formatAttributeValue(good[attr]),
-      }));
+      rows.push({ key: "level", value: String(good.level) });
+      rows.push({ key: "slot", value: equipmentSlots.get(good.slot)?.label ?? getText("label_good_slot_fallback") });
+      if (nameParts.occupation) rows.push({ key: "occupation", value: nameParts.occupation });
+      rows.push({ key: "recyclePrice", value: String(getRecyclePrice(good)) });
+      for (const attr of goodShowAttributes.get(good.slot) ?? []) {
+        rows.push({ key: attr, value: formatAttributeValue(good[attr]) });
+      }
+      if ((good.tags ?? []).length) rows.push({ key: "tags", value: good.tags.join(" · ") });
       // 前后缀特殊背景的代码与素材保留，但物品详情不再使用；背景统一用 prefab 根节点九宫格底板。
     } else {
       data.titlePlain = good.label;
     }
-    if (meta && meta.bound === true) data.bound = true;
+    if (meta && meta.bound === true) rows.push({ key: "bound", value: getText("label_good_detail_bound") });
     const origin = meta?.from;
     if (origin) {
-      data.origins = {
-        role: origin.role,
-        monster: origin.monster ? monsterLabelOf(origin.monster) : undefined,
-        time: typeof origin.at === "number" && origin.at > 0 ? formatOriginTime(origin.at) : undefined,
-      };
+      if (origin.role) rows.push({ key: "originRole", value: origin.role });
+      if (origin.monster) rows.push({ key: "originMonster", value: monsterLabelOf(origin.monster) });
+      if (typeof origin.at === "number" && origin.at > 0) rows.push({ key: "originTime", value: formatOriginTime(origin.at) });
     }
     data.description = good.description;
     return data;
@@ -129,8 +131,9 @@ function ensureHoverDetailView(): HoverDetailView {
 }
 
 /** 给复用窗口换一件物品的数据与摆位（不 new 节点、不重绑任何监听） */
-function applyHoverDetail(view: HoverDetailView, good: Goods, anchor: Node, meta?: BagCellMeta) {
-    const data = buildGoodDetailData(good, meta);
+function applyHoverDetail(view: HoverDetailView, good: Goods, anchor: Node, meta?: BagCellMeta, detail?: GoodDetailData) {
+    // 非物品图标（技能 / 称号 / 特效 / 时装）由调用方给完整详情；物品走默认组装
+    const data = detail ?? buildGoodDetailData(good, meta);
     view.data = data;
     // 图标 / 边框 / 角标统一由 GoodSlot.prefab 渲染（含动画帧与物品槽对齐），
     // 旧的 GoodIconView.applyBorder 链路已撤，避免双层边框。
@@ -143,6 +146,32 @@ function applyHoverDetail(view: HoverDetailView, good: Goods, anchor: Node, meta
     view.placementAnchor = anchor;
     placeGoodDetailDialog(view.node, view.anchorCenter, view.anchorSize);
     view.node.active = true;
+}
+
+/**
+ * 非物品图标的详情组装（技能 / 称号 / 特效 / 时装共用）
+ *
+ * 图标走 good.icon（最小 Goods 也够），头部名字 / 介绍与属性行由调用方按实体数据给；
+ * 行的 key 对应 configs/good-detail-rows 的文案，value 是拼好的展示串。
+ */
+export function buildEntityDetail(good: Pick<Goods, "icon">, title: string, description: string, rows: import("../../../configs/good-detail-rows").GoodDetailRowValue[]): GoodDetailData {
+  return { good: good as Goods, titlePlain: title, description, rows };
+}
+
+/** 技能详情（快捷栏 / 技能行共用）：内容口径与旧技能提示一致，改走统一详情弹窗 */
+export function buildSkillDetail(skillId: import("../../../types/skill").SkillId): { detail?: GoodDetailData; detailKey?: string } {
+  const skill = skills.get(skillId);
+  if (!skill) return {};
+  const level = StorageManager.findOnlineRole()?.skills[skillId] ?? 1;
+  const rows = [
+    { key: "skillType", value: getText("hover_skill_type", { type: skillTypeLabels[skill.type], target: skillTargetTypeLabels[skill.targetType] }) },
+    { key: "skillLevel", value: getText("hover_skill_level", { level: skill.level }) },
+    { key: "mpCost", value: getText("hover_skill_mp", { cost: mpCostOf(skill, level) }) },
+    { key: "cooldown", value: getText("hover_skill_cooldown", { seconds: cooldownSecondsOf(skill, level) }) },
+    { key: "distance", value: getText("hover_skill_distance", { distance: skill.distance }) },
+    { key: "mastery", value: getText("hover_skill_mastery", { level: getText("label_skill_level", { level }) }) },
+  ];
+  return { detail: buildEntityDetail({ icon: skill.icon }, skill.label, skill.description ?? "", rows), detailKey: `skill:${skillId}` };
 }
 
 /** 内容签名：同物品 / 同溯源元信息不重复填（换格只摆位） */
@@ -172,7 +201,7 @@ export function resetGoodDetailHover() {
 export function bindGoodHoverDetail(
     anchor: Node,
     good: Goods,
-    options?: { meta?: BagCellMeta; detailAnchor?: Node },
+    options?: { meta?: BagCellMeta; detailAnchor?: Node; detail?: GoodDetailData; detailKey?: string },
   ): () => void {
     trackUiPress(anchor);
     let detached = false;
@@ -186,10 +215,10 @@ export function bindGoodHoverDetail(
       LayerManager.bringOverlayToFront(view.node);
       hoverOwner = anchor;
       const placementAnchor = options?.detailAnchor ?? anchor;
-      const key = hoverDetailKey(good, options?.meta);
+      const key = options?.detailKey ?? hoverDetailKey(good, options?.meta);
       if (hoverKey === key && view.node.active && view.placementAnchor === placementAnchor) return;
       hoverKey = key;
-      applyHoverDetail(view, good, placementAnchor, options?.meta);
+      applyHoverDetail(view, good, placementAnchor, options?.meta, options?.detail);
     };
     const hideNow = () => {
       if (hoverHideTimer !== null) {

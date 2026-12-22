@@ -1,6 +1,7 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
 import { isValid, Node, Vec2 } from "cc";
 import GoodSlotView, { type GoodSlotIconRef } from "../common/GoodSlotView";
+import { buildEntityDetail } from "../../helpers/parts/dialog-builder";
 import type { Goods } from "../../../types/good";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
@@ -215,16 +216,24 @@ export default class NobleDialog {
     // 交给 GoodSlot，由它在快照 iconDisplay 里查动态/静态、偏移、缩放、帧率、动作分组。
     const statusId = tier?.statusIds?.[0] as StatusId | undefined;
     const status = statusId ? statuses.get(statusId) : undefined;
-    this.fillPrivilegeRow(view, "row-001", { staticIcon: status?.icon ?? "" });
+    this.fillPrivilegeRow(view, "row-001", {
+      staticIcon: status?.icon ?? "",
+      detail: status ? { title: status.label, description: status.description ?? "", rows: [] } : undefined,
+      detailKey: status ? `status:${statusId}` : undefined,
+    });
     this.fillPrivilegeRow(view, "row-002", {
       iconRef: tier?.title
         ? { kind: "title", refId: tier.title.id, src: tier.title.animation }
         : undefined,
+      detail: tier?.title ? { title: tier.title.label, description: tier.title.description ?? "", rows: [] } : undefined,
+      detailKey: tier?.title ? `title:${tier.title.id}` : undefined,
     });
     this.fillPrivilegeRow(view, "row-003", {
       iconRef: tier?.effect
         ? { kind: "effect", refId: tier.effect.id, src: tier.effect.resource }
         : undefined,
+      detail: tier?.effect ? { title: tier.effect.name, description: "", rows: [] } : undefined,
+      detailKey: tier?.effect ? `effect:${tier.effect.id}` : undefined,
     });
     if (view.thresholdLabel) {
       view.thresholdLabel.string = `${tier ? tier.threshold : nobleTiers[0]?.threshold ?? 0} 元`;
@@ -236,12 +245,17 @@ export default class NobleDialog {
    * 一项特权行：row-00N 是 prefab 烘的整行（label + value/Slot.prefab）。
    * 称号 / 特效只给 GoodSlot 实体类型 + id + 图源，展示口径由它读快照配置；
    * 没有资源就把整行（连左侧文字）隐藏，不留占位；GoodSlot 复用不重复实例化。
-   * 特权不是物品，传最小 Goods 并禁掉物品详情悬停（同技能行口径）。
+   * 特权不是物品，名称 / 描述作为自定义详情传给 GoodSlot 内建悬停链路。
    */
   private fillPrivilegeRow(
     view: NobleBody,
     rowName: string,
-    source: { staticIcon?: string; iconRef?: GoodSlotIconRef },
+    source: {
+      staticIcon?: string;
+      iconRef?: GoodSlotIconRef;
+      detail?: { title: string; description: string; rows: import("../../../configs/good-detail-rows").GoodDetailRowValue[] };
+      detailKey?: string;
+    },
   ): void {
     const right = view.node.getChildByName("noble_content");
     const row = right?.getChildByName(rowName);
@@ -264,12 +278,12 @@ export default class NobleDialog {
       slot.addChild(node);
       goodSlot = node.getComponent(GoodSlotView)!;
     }
-    goodSlot.apply(
-      {
-        good: { icon: source.iconRef?.src ?? source.staticIcon ?? "" } as Goods,
-        iconRef: source.iconRef,
-      },
-      { onHover: () => {} },
-    );
+    const icon = source.iconRef?.src ?? source.staticIcon ?? "";
+    goodSlot.apply({
+      good: { icon } as Goods,
+      iconRef: source.iconRef,
+      ...(source.detail ? { detail: buildEntityDetail({ icon }, source.detail.title, source.detail.description, source.detail.rows) } : {}),
+      detailKey: source.detailKey,
+    });
   }
 }
