@@ -4802,7 +4802,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "wirstband",
+    "_name": "wristband",
     "_objFlags": 0,
     "__editorExtras__": {},
     "_parent": {
@@ -4915,7 +4915,7 @@
     "propertyPath": [
       "_name"
     ],
-    "value": "slot_wirstband"
+    "value": "slot_wristband"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -5045,7 +5045,7 @@
     "propertyPath": [
       "_name"
     ],
-    "value": "slot_label_wirstband"
+    "value": "slot_label_wristband"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -7662,7 +7662,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 50.382397306192104,
+      "width": 50.37839082890285,
       "height": 17.64
     }
   },
