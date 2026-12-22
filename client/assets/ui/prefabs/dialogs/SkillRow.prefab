@@ -1094,7 +1094,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "9L9crx721Cj7jNbgG1I8zR",
+    "fileId": "kYDtQKJPONUCB44mTjtj+S",
     "prefabRootNode": {
       "__id__": 1
     },
@@ -1133,7 +1133,7 @@
     "propertyPath": [
       "_name"
     ],
-    "value": "skill_upgrade"
+    "value": "skill_info"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1206,7 +1206,7 @@
     "propertyPath": [
       "text"
     ],
-    "value": "升 级"
+    "value": "详 情"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1222,7 +1222,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "升 级"
+    "value": "详 情"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1280,7 +1280,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "kYDtQKJPONUCB44mTjtj+S",
+    "fileId": "9L9crx721Cj7jNbgG1I8zR",
     "prefabRootNode": {
       "__id__": 1
     },
@@ -1319,7 +1319,7 @@
     "propertyPath": [
       "_name"
     ],
-    "value": "skill_info"
+    "value": "skill_upgrade"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1392,7 +1392,7 @@
     "propertyPath": [
       "text"
     ],
-    "value": "详 情"
+    "value": "升 级"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1408,7 +1408,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "详 情"
+    "value": "升 级"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1491,10 +1491,10 @@
       "__id__": 59
     },
     "upgradeButtonNode": {
-      "__id__": 85
+      "__id__": 102
     },
     "infoButtonNode": {
-      "__id__": 102
+      "__id__": 85
     },
     "_id": ""
   },

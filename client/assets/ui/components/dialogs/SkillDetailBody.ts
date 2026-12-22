@@ -11,18 +11,16 @@ const { ccclass, property } = _decorator;
  * 本体是 `ui/prefabs/dialogs/SkillDetailDialog.prefab`，由 `Game.scene` 的
  * `Game.skillDetailDialogPrefab` 静态注入（`SkillListBody` / `DialogFrame` 同款，不走 resources.load）。
  * 外壳仍由 `BaseDialog.openFrame` → `DialogFrame.prefab` 提供 —— 这里只承载外壳里面的静态件：
- * - 头部：图标槽 + 技能名 + 熟练等级；
- * - 详情滚动视口 + 内容容器（四段行在运行时按快照铺，不烘进 prefab）；
+ * - 头部：技能名 + 熟练等级；
+ * - 详情滚动视口 + 内容容器（字段行烘在 prefab，运行时只填值）；
  * - 底部：剩余技能点 + 升级按钮。
  *
- * 详情行是数据驱动的，数量取决于后台配了几档冷却 / 几段系数 / 几个特效槽位 ——
- * 因此 prefab 里只留容器，`SkillDetailDialog.render()` 往 content 里填。
+ * 字段行的数量与样式由 prefab 决定，`SkillDetailDialog.render()` 只按当前快照填值。
  */
 /** 技能详情弹窗**本体** prefab 的运行时契约（#1711） */
 export const skillDetailDialogPrefab = {
   name: "SkillDetailDialog",
   nodes: {
-    icon: "skill_detail_icon",
     title: "skill_detail_title",
     level: "skill_detail_level",
     scroll: "skill_detail_scroll",
@@ -43,9 +41,6 @@ export default class SkillDetailBody extends Component {
     return SkillDetailBody.prefab;
   }
 
-  /** 技能图标插槽（Slot 由 prefab 拥有；代码只在它下面挂 GoodSlot 填图，不写宿主 Sprite） */
-  @property({ type: Node })
-  public iconNode: Node | null = null;
   /** 技能名（TextLabel.prefab 实例，Label 现取） */
   @property({ type: Node })
   public titleNode: Node | null = null;
@@ -82,10 +77,9 @@ export default class SkillDetailBody extends Component {
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（与 SkillListBody 同口径）
   }
 
-  /** @property 引用是否齐全（缺一个就退回代码手拼，不打开半残弹窗） */
+  /** @property 引用是否齐全（缺一个就 fail-fast，不打开半残弹窗） */
   public isComplete(): boolean {
     return !!(
-      this.iconNode &&
       this.title &&
       this.level &&
       this.scroll &&

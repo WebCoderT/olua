@@ -14,7 +14,7 @@
  * 5. 上限只切一次（怪+人合并后），硬顶常量 DTO 与结算共用。
  *
  * 客户端：
- * 6. 快照映射收下两字段（详情展示用）；
+ * 6. 快照映射收下两字段；
  * 7. areaPointOf 不再按 distance 夹取（上报真实落点）；超距经 groundOutOfRange
  *    信号在 SkillManager 提示后中止，不播动作/音效/特效、不上报 cast。
  *
@@ -107,7 +107,4 @@ const skillAreaBody = funcBody(warrior, "function skillArea(");
 check("skillArea 超距标记不上报", /groundOutOfRange = true/.test(skillAreaBody) && skillAreaBody.indexOf("groundOutOfRange = true") < skillAreaBody.indexOf("sendCast"));
 const sm = stripComments(read("client/assets/ui/core/SkillManager.ts"));
 check("SkillManager 超距提示并中止", /groundOutOfRange[\s\S]*createErrorTip\("skill_distance_tip"\)[\s\S]*return false/.test(methodBody(sm, "static tryCast(")));
-const detail = stripComments(read("client/assets/ui/components/dialogs/SkillDetailDialog.ts"));
-check("详情展示两字段", /skill_detail_field_aoe_radius/.test(detail) && /skill_detail_field_max_targets/.test(detail));
-
 finish();
