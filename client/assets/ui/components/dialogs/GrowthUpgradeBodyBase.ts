@@ -31,6 +31,12 @@ export class GrowthUpgradeBodyBase extends GrowthBodyBase {
   public get balanceValue(): Label | null {
     return this.balanceValueNode?.getComponent(Label) ?? null;
   }
+  /**
+   * 属性八行（每行 name/value/diff 三个 TextLabel 实例；行序与 configs 的 *AttributeLabels 一致）。
+   * 总览窗改用 `attributeValueNodes` 只写 value，已不需要整行；四升级窗仍按这里逐行填值。
+   */
+  @property({ type: [Node] })
+  public attributeRows: Node[] = [];
   /** 升级 / 转生按钮 */
   @property({ type: Node })
   public upgradeButtonNode: Node | null = null;

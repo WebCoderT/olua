@@ -477,6 +477,11 @@ export const uiTexts = {
   label_wardrobe_state_both: "佩戴中 · 生效中",
   label_wardrobe_state_owned: "已获得",
   label_wardrobe_state_locked: "未获得",
+  /** 双按钮（精简后由 TS 改文字 / 置灰，不再切三态节点） */
+  label_wardrobe_wear_on: "佩戴外显",
+  label_wardrobe_wear_off: "取消佩戴",
+  label_wardrobe_effective_on: "属性生效",
+  label_wardrobe_effective_off: "取消生效",
   /** 成长线右栏「消耗」行的名称（称号 / 战魂是升级，军衔是晋升） */
   label_growth_cost: "升级消耗",
   label_rank_cost: "晋升消耗",

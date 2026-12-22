@@ -8,8 +8,6 @@ import SoundManager from "../../core/SoundManager";
 
 import { blockClickThrough } from "../../utils/input/UiHit";
 import BaseDialog from "./dialog-kit";
-import TabStrip from "./TabStrip";
-import TabItem from "./TabItem";
 import GrowthWardrobeBody from "./GrowthWardrobeBody";
 import TitleWardrobeBody from "./TitleWardrobeBody";
 import SoulWardrobeBody from "./SoulWardrobeBody";
@@ -26,7 +24,7 @@ type WardrobeLevelConfig = TitleLevelConfig | SoulLevelConfig;
 /**
  * 两个总览弹窗的差异点（称号总览 / 元神总览共用同一份引擎）
  *
- * 引擎只认这张表：链、配置读取、属性键、动画换帧、三个槽位的取值。
+ * 引擎只认这张表：链、配置读取、属性键、动画换帧、各槽位的取值。
  * kind 同时是 StorageManager.wearGrowth 的参数与属性兜底键前缀。
  */
 export interface GrowthWardrobeConfig {
@@ -91,29 +89,26 @@ export function clearWardrobeAnimation(node: Node) {
 }
 
 /**
- * 成长线总览弹窗引擎（#2178 按称号升级弹窗做法改造）
+ * 成长线总览弹窗引擎
  *
  * 整窗复用（BaseDialog + retainDialogOnClose）：外壳 + prefab 本体首次 open 建一次，
- * 关闭隐藏、重开只填数据。左侧卡片从 prefab 的 cardSample 克隆一次，切页签只切 active，
- * 切选中只改卡片数据态；中栏动画播在 prefab 固定 Sprite 槽上（同档跳过）；
- * 中栏信息三行 / 右栏属性八行烘在 prefab，运行时只写文本。
+ * 关闭隐藏、重开只填数据。左侧档位卡用 Game.scene 注入的 Card.prefab 实例化一次，
+ * 列表固定展示全量 catalog；中栏动画播在 prefab 固定 Sprite 槽上（同档跳过）；
+ * 中栏信息三行 / 属性八行烘在 prefab，运行时只写文本（属性只写 value）；
+ * 双按钮只按状态改文字与置灰。
  *
- * 两窗因中栏几何不同（名牌 300×110 / 立绘 300×224、信息行位置不同）各自一份 prefab
- * （#2178），通过 config.bodyKind 选 Body / prefab，缺注入与引用不全分开报错。
- *
- * #2178 起属性列与升级弹窗统一：**只显示选中档自身数值**，不再画差值列。
+ * 两窗因中栏几何不同（名牌 300×110 / 立绘 300×224、信息行位置不同）各自一份 prefab，
+ * 通过 config.bodyKind 选 Body / prefab，缺注入与引用不全分开报错。
  */
 export class GrowthWardrobeDialog extends BaseDialog {
   protected retainDialogOnClose = true;
 
+  /** 当前展示档（打开时取当前佩戴 / 生效 / 进度档；点左侧卡片可切换） */
   private selected = 0;
-  private tab: "all" | "owned" = "all";
-  /** 卡片池（下标 = catalog 序，首枚 = 「不佩戴」空卡；只建一次） */
+  /** 左侧卡片池（下标 = catalog 序，首枚 = 「未选择」空卡；只建一次） */
   private listCards: Array<{ node: Node; item: WardrobeLevelConfig | null; index: number; cardView: Card }> = [];
   /** 当前动画键（同档重开不重复装载） */
   private animationKey = "";
-  private tabStrip: TabStrip | null = null;
-  private tabItems: Map<"all" | "owned", TabItem> | null = null;
   private view: GrowthWardrobeBody | null = null;
 
   constructor(private readonly config: GrowthWardrobeConfig) {
@@ -131,47 +126,21 @@ export class GrowthWardrobeDialog extends BaseDialog {
   protected reset() {
     this.listCards = [];
     this.view = null;
-    this.tabStrip = null;
-    this.tabItems = null;
     this.animationKey = "";
     this.selected = 0;
-    this.tab = "all";
   }
 
-  /** 首次建窗：挂 prefab + 建一次卡片池 + 按钮/页签接线 */
+  /** 首次建窗：挂 prefab + 建一次卡片池 + 接双按钮 + 填数据 */
   private build() {
     this.view = this.mountPrefab();
     const view = this.view;
-    const role = StorageManager.findOnlineRole();
-    this.selected = role ? this.defaultSelected(role) : 0;
-    const catalog = this.config.catalog ?? this.config.chain;
-    const ownedCount = role ? catalog.filter((item) => this.isOwned(role, item)).length : 0;
-    const tabTexts = [
-      getText("label_wardrobe_tab_all", { count: `${catalog.length}` }),
-      getText("label_wardrobe_tab_owned", { count: `${ownedCount}` }),
-    ];
-    // 页签条（TabsAnchor 实例，文案 / 选中 / 回调一次交全）
-    const tabBar = view.tabBar;
-    if (tabBar) {
-      tabBar.setup({
-        keys: ["all", "owned"],
-        texts: tabTexts,
-        active: this.tab,
-        namePrefix: this.config.layout.list.name,
-        onSelect: (tab) => this.selectTab(tab),
-      });
-      const all = tabBar.itemAt(0);
-      const owned = tabBar.itemAt(1);
-      if (all && owned) this.tabItems = new Map([["all", all], ["owned", owned]]);
-    }
-    // 双按钮（ToneButton.onTap 自带鼠标通道拦截）
     view.wearButton?.onTap(() => void this.wear("worn"), this);
     view.effectiveButton?.onTap(() => void this.wear("effective"), this);
     this.buildCardPool();
-    this.refresh();
+    this.reopen();
   }
 
-  /** 重开（缓存命中）：只重置选中档并填数据，不重建任何节点 */
+  /** 重开（缓存命中）：只重置展示档并填数据，不重建任何节点 */
   private reopen() {
     const role = StorageManager.findOnlineRole();
     this.selected = role ? this.defaultSelected(role) : 0;
@@ -196,72 +165,43 @@ export class GrowthWardrobeDialog extends BaseDialog {
     return view;
   }
 
-  /** 卡片池：以 prefab 的 cardSample 为骨架克隆一次；空卡 + 全 catalog 各一张 */
+  /** 用 Card.prefab 建左侧列表池：首枚是未选择空卡，其余按 catalog 全量实例化 */
   private buildCardPool() {
     const view = this.view;
-    if (!view) return;
-    const sample = view.cardSampleNode;
-    if (!sample || !isValid(sample)) {
-      throw new Error(`[${this.config.kind}-wardrobe] prefab 引用不全：card_sample 未绑定`);
+    const content = view?.content;
+    if (!content) {
+      throw new Error(`[${this.config.kind}-wardrobe] prefab 引用不全：content 未绑定`);
     }
-    const template = mountPrefab(sample);
-    const content = view.content;
-    if (!content) return;
-    // 先克隆模板再清空：clearChildren 会销毁 card_sample 本身
-    const cards: Node[] = [];
-    const catalog = this.config.catalog ?? this.config.chain;
-    for (let i = 0; i <= catalog.length; i++) cards.push(mountPrefab(template));
-    template.destroy();
-    // 清空后挂池（整列建一次；切页签只切 active）
+    const prefab = Card.getPrefab();
+    if (!prefab) {
+      throw new Error(`[${this.config.kind}-wardrobe] Card.prefab 未注入：Game.scene 的 cardPrefab 未绑定（fail fast）`);
+    }
+
+    // 先清静态预览 / 旧池；整窗复用时本方法只在首次 build 调一次
     for (const child of content.children.slice()) {
       child.removeFromParent();
       child.destroy();
     }
-    this.listCards = cards.map((node, i) => {
+
+    const catalog = this.config.catalog ?? this.config.chain;
+    const cards: Array<{ node: Node; item: WardrobeLevelConfig | null; index: number; cardView: Card }> = [];
+    for (let i = 0; i <= catalog.length; i++) {
       const item = i === 0 ? null : catalog[i - 1];
+      const node = mountPrefab(prefab);
       const cardView = node.getComponent(Card);
-      if (!cardView) throw new Error(`[${this.config.kind}-wardrobe] prefab 引用不全：card_sample 缺少 Card 组件`);
+      if (!cardView) throw new Error(`[${this.config.kind}-wardrobe] Card.prefab 缺 Card 组件`);
       node.name = item ? `${this.config.layout.list.name}_${this.config.keyOf(item)}` : `${this.config.layout.list.name}_none`;
       const key = item ? this.config.keyOf(item) : 0;
       node.on(Node.EventType.TOUCH_END, () => this.select(key), this);
       SoundManager.bindClick(node);
       blockClickThrough(node);
       content.addChild(node);
-      return { node, item, index: i, cardView };
-    });
-  }
-
-  /** 重画页签选中态 */
-  private paintTabs() {
-    if (this.tabStrip) {
-      this.tabStrip.paint(this.tab);
-      return;
+      cards.push({ node, item, index: i, cardView });
     }
-    if (this.tabItems) {
-      this.tabItems.get("all")?.setActive(this.tab === "all");
-      this.tabItems.get("owned")?.setActive(this.tab === "owned");
-    }
+    this.listCards = cards;
   }
 
-  /** 切页签：只重画页签与列表可见性（中右两栏不动） */
-  private selectTab(tab: "all" | "owned") {
-    if (this.tab === tab) return;
-    this.tab = tab;
-    this.paintTabs();
-    this.applyListVisibility();
-  }
-
-  /** 按当前页签切卡片 active（不销毁、不重建） */
-  private applyListVisibility() {
-    const role = StorageManager.findOnlineRole();
-    if (!role) return;
-    for (const card of this.listCards) {
-      if (!isValid(card.node)) continue;
-      card.node.active = card.item === null ? true : this.tab === "all" || this.isOwned(role, card.item);
-    }
-  }
-
-  /** 选中某档：只切两张卡片数据态 + 中右两栏文本，不重建列表 */
+  /** 选中某档：只切展示档并重刷，不重建列表 */
   private select(key: number) {
     if (this.selected === key) return;
     this.selected = key;
@@ -295,37 +235,33 @@ export class GrowthWardrobeDialog extends BaseDialog {
     return 0;
   }
 
-  /** 整体刷新：卡片状态 / 动画换帧 / 信息 / 属性 / 按钮只填数据，不建节点 */
+  /** 整体刷新：动画换帧 / 信息 / 属性只写文本，双按钮只改文字与置灰，不建节点 */
   private refresh() {
     const role = StorageManager.findOnlineRole();
     const view = this.view;
     if (!role || !view) return;
     const config = this.selected > 0 ? this.config.getLevel(this.selected) : null;
-    const progress = this.config.progressOf(role);
-    const currentIndex = this.config.chain.findIndex((item) => this.config.keyOf(item) === progress);
-    const owned = (item: WardrobeLevelConfig) =>
-      this.config.ownedOf ? this.config.ownedOf(role, item) : currentIndex >= 0 ? this.config.chain.indexOf(item) <= currentIndex : this.config.keyOf(item) <= progress;
+    const owned = !!config && this.isOwned(role, config);
     const worn = this.config.wornOf(role);
     const effective = this.config.effectiveOf(role);
 
-    // 左卡片：逐张刷数据态（不重建）
+    // 左：卡片只按数据刷状态（池只建一次，不重建节点）
     for (const card of this.listCards) {
       if (!isValid(card.node)) continue;
       const key = card.item ? this.config.keyOf(card.item) : 0;
-      const isOwned = card.item ? owned(card.item) : true;
+      const cardOwned = card.item ? this.isOwned(role, card.item) : true;
       const stateText = !card.item
         ? getText("label_wardrobe_state_none")
         : key === worn
           ? getText("label_wardrobe_state_worn")
           : key === effective
             ? getText("label_wardrobe_state_effective")
-            : isOwned
+            : cardOwned
               ? getText("label_wardrobe_state_owned")
               : getText("label_wardrobe_state_locked");
       const label = card.item ? card.item.label : this.config.layout.noneCard.label;
-      card.cardView.applyData(card.item ? card.index : 0, label, stateText, isOwned, key === this.selected);
+      card.cardView.applyData(card.item ? card.index : 0, label, stateText, cardOwned, key === this.selected);
     }
-    this.applyListVisibility();
 
     // 中：动画换帧（prefab 的固定 Sprite 槽；同档跳过，空卡清尾帧）
     const animationNode = view.animationNode;
@@ -347,32 +283,30 @@ export class GrowthWardrobeDialog extends BaseDialog {
     setText(view.infoDescNode, config?.description ?? "");
     setText(view.infoCurrentNode, this.sourceText(role));
 
-    // 右：属性只显示选中档自身数值（prefab 里烘固定行，只写值）
+    // 右：属性八行只写 value（行名烘在 prefab，TS 不写 name）
     setText(view.attributeTitleNode, getText("label_growth_attributes"));
-    view.attributeRows.forEach((row, index) => {
+    view.attributeValueNodes.forEach((node, index) => {
       const spec = this.config.attributeLabels[index];
-      if (!spec || !isValid(row)) return;
-      const name = row.getChildByName("name")?.getComponent(Label);
-      const value = row.getChildByName("value")?.getComponent(Label);
-      if (name) name.string = spec.label;
+      if (!spec || !isValid(node)) return;
+      const value = node.getComponent(Label);
       if (value) value.string = config ? GameUiHelper.formatSoulAttributeValue(config.attributes[spec.key] as number | [number, number]) : "-";
     });
 
-    // 双按钮状态（文案随状态换；置灰走组件 setInteractable，不改 UI 样式）
-    const selectedOwned = this.selected === 0 || (!!config && this.isOwned(role, config));
-    // 双按钮三态烘在 prefab：这里只按状态切 active（文案全来自 prefab），置灰走组件数据接口
-    if (view.wearButton) view.wearButton.setInteractable(selectedOwned);
-    if (view.effectiveButton) view.effectiveButton.setInteractable(selectedOwned);
-    GameUiHelper.activateGrowthButtonState(
-      { normal: view.wearButtonNode, worn: view.wearButtonWornNode, hide: view.wearButtonHideNode },
-      this.selected === 0 ? "hide" : this.selected === worn ? "worn" : "normal",
-      this.config.kind + "-wardrobe-wear",
-    );
-    GameUiHelper.activateGrowthButtonState(
-      { normal: view.effectiveButtonNode, on: view.effectiveButtonOnNode },
-      this.selected > 0 && this.selected === effective ? "on" : "normal",
-      this.config.kind + "-wardrobe-effective",
-    );
+    // 双按钮：文案随状态换、置灰走 setInteractable（不改 UI 样式 / 不切三态节点）
+    const wearText = this.selected === 0
+      ? getText("label_wardrobe_state_none")
+      : this.selected === worn
+        ? getText("label_wardrobe_wear_off")
+        : getText("label_wardrobe_wear_on");
+    const effectiveText = this.selected === 0
+      ? getText("label_wardrobe_state_none")
+      : this.selected === effective
+        ? getText("label_wardrobe_effective_off")
+        : getText("label_wardrobe_effective_on");
+    view.wearButton?.setText(wearText);
+    view.wearButton?.setInteractable(this.selected === 0 || owned);
+    view.effectiveButton?.setText(effectiveText);
+    view.effectiveButton?.setInteractable(this.selected > 0 && owned);
   }
 
   /** 中栏来源行文案（沿用原判据） */
