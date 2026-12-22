@@ -1,7 +1,8 @@
-import { clearIcon, bindIcon, tintLabel } from "../../helpers/parts/dialog-primitives";
-import { _decorator, Color, Component, Label, Node, Sprite } from "cc";
+import { tintLabel } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Color, Component, Label, Node } from "cc";
+import type { Goods } from "../../../types/good";
+import GoodSlotView from "../common/GoodSlotView";
 import ToneButton from "../common/ToneButton";
-import { trackUiPress } from "../../utils/input/Pointer";
 
 const { ccclass, property } = _decorator;
 
@@ -9,8 +10,8 @@ const { ccclass, property } = _decorator;
 export interface MallCardData {
   /** 商品 id：事件回调按槽位现取，不闭包捕获旧商品 */
   goodId: string;
-  /** 图标资源路径（随快照下发，空串表示不显示） */
-  icon: string;
+  /** 完整商品：GoodSlot 内建悬停详情用，与背包格同一条链路 */
+  good: Goods;
   /** 名称（装备是三段拼好的名字，调用方负责） */
   name: string;
   /** 名称色：装备品质色来自快照（数据驱动状态色）；非装备传 null，沿用 prefab 烘好的字色 */
@@ -32,7 +33,6 @@ export interface MallCardData {
 /** 卡片回调（业务在 MallDialog，卡片不认识商品表） */
 export interface MallCardHandlers {
   onBuy: () => void;
-  onHover?: () => void;
 }
 
 /**
@@ -43,7 +43,10 @@ export interface MallCardHandlers {
  * 看到的与运行时是两套外观（#2213 P0）。
  *
  * 现在底板两态 / 图标槽 / 名称 / 类别 / 限购 / 价格 / 购买键全烘进 prefab：
- * `apply()` 只写动态文本、切两态 `active`、绑一次点击 / 悬停，不碰几何 / 字号 / 静态配色。
+ * `apply()` 只写动态文本、切两态 `active`、绑一次点击，不碰几何 / 字号 / 静态配色。
+ *
+ * 图标悬停详情完全交给 GoodSlot 内建链路（与背包格同一份弹窗 / 定位 / 收起规则），
+ * 卡片自己不再绑 MOUSE_ENTER，避免两处抢同一个 hover 窗口。
  *
  * 唯一按数据着色的是装备前缀 / 类别文字：颜色值来自服务端配置快照（品质档位可由运营改），
  * 属于「数据驱动的状态色」，不是界面静态样式；其余颜色一律走 prefab 与 ToneButton 的档位。
@@ -75,22 +78,19 @@ export default class MallCard extends Component {
   public get priceLabel(): Label | null {
     return this.priceNode?.getComponent(Label) ?? null;
   }
-  public get iconSprite(): Sprite | null {
-    return this.iconNode?.getComponent(Sprite) ?? null;
-  }
   public get buy(): ToneButton | null {
     return this.buyNode?.getComponent(ToneButton) ?? null;
   }
 
-  private iconPath = "";
+  /** 当前槽位填的商品（按引用比较，换商品才重填 GoodSlot） */
+  private boundGood: Goods | null = null;
   private buyHandler: (() => void) | null = null;
-  private hoverHandler: (() => void) | null = null;
   private bound = false;
 
   /** `@property` 是否齐全（缺一件就由调用方 fail-fast，不留手拼兜底） */
   public isComplete(): boolean {
     return !!(
-      this.iconSprite &&
+      this.iconNode &&
       this.nameLabel &&
       this.kindLabel &&
       this.statsLabel &&
@@ -99,17 +99,15 @@ export default class MallCard extends Component {
     );
   }
 
-  /** 只写动态数据 / 切 active / 绑一次事件 */
+  /** 只写动态数据 / 切 active / 绑一次点击 */
   public apply(data: MallCardData, handlers: MallCardHandlers): void {
     this.ensureBound();
     this.buyHandler = handlers.onBuy;
-    this.hoverHandler = handlers.onHover ?? null;
 
-    // 图标只在路径真的变了时才重新加载；同一次翻页切回来不再走资源加载
-    if (this.iconSprite && this.iconPath !== data.icon) {
-      this.iconPath = data.icon;
-      clearIcon(this.iconNode);
-      if (data.icon) bindIcon(this.iconNode, data.icon);
+    // 换了商品才重填 GoodSlot（apply 同时重绑悬停详情）；翻页切回同一商品不重复加载
+    if (this.boundGood !== data.good) {
+      this.boundGood = data.good;
+      this.fillIcon(data.good);
     }
 
     if (this.nameLabel) {
@@ -133,16 +131,29 @@ export default class MallCard extends Component {
     }
   }
 
-  /** 点击与悬停只绑一次；回调存字段，翻页换数据时只换字段不重绑 */
+  /**
+   * 图标槽：宿主 Slot 由 prefab 拥有，代码只在它下面挂一枚 GoodSlot。
+   * 传完整商品、不传 handlers —— GoodSlot 走内建 bindGoodHoverDetail，
+   * 和背包格同一份物品详情弹窗、同一套定位与移出收起规则。
+   */
+  private fillIcon(good: Goods): void {
+    const slot = this.iconNode;
+    if (!slot) return;
+    let view = slot.getComponentInChildren(GoodSlotView);
+    if (!view) {
+      const node = GoodSlotView.instantiate();
+      slot.addChild(node);
+      view = node.getComponent(GoodSlotView)!;
+    }
+    view.apply({ good });
+  }
+
+  /** 购买点击只绑一次；悬停详情由 GoodSlot 自管，卡片不再重复绑 */
   private ensureBound(): void {
     if (this.bound) return;
     this.bound = true;
     if (this.buyNode && this.buy) {
       this.buy.onTap(() => this.buyHandler?.(), this);
-    }
-    if (this.iconNode) {
-      trackUiPress(this.iconNode);
-      this.iconNode.on(Node.EventType.MOUSE_ENTER, () => this.hoverHandler?.(), this);
     }
   }
 }

@@ -6,7 +6,6 @@ import MallBody from "./MallBody";
 import MallCard, { MallCardData } from "./MallCard";
 import TabView from "../common/Tab";
 import { hideStaticPreview } from "../../utils/node/NodeTree";
-import { bindGoodHoverDetail } from "../../helpers/parts/dialog-builder";
 import { formatGameAmount, getMallCategories, getMallDailyLimit, getMallPrice, getMallRequiredLevel, getMallStock, isMallGoodListed, mallGoodCategoryOf } from "../../../configs/game-config";
 import { getEquipmentNameParts } from "../../../configs/equipments";
 import { getSellableGoods, isMallFashion } from "../../../configs/items";
@@ -76,7 +75,6 @@ export default class MallDialog extends BaseDialog {
   private pageCount = 1;
   private pageIndicator: Node | null = null;
   private emptyTip: Node | null = null;
-  private detailDetach: (() => void) | null = null;
   private limits = new Map<string, MallLimit>();
   private refreshSeq = 0;
   private view: MallBody | null = null;
@@ -111,14 +109,8 @@ export default class MallDialog extends BaseDialog {
     return this.categories.map((category) => `${category.id}:${category.label}`).join("|");
   }
 
-  /** 关闭弹窗：收悬停详情；节点与卡片池留给下次重开复用 */
-  protected onClose() {
-    this.closeDetail();
-  }
-
   /** 弹窗节点已失效（场景切换）时清引用，下次打开按全量重建走 */
   protected reset() {
-    this.closeDetail();
     this.cards = [];
     this.goods = [];
     this.categories = [];
@@ -273,7 +265,7 @@ export default class MallDialog extends BaseDialog {
           : getText("label_mall_buy");
     return {
       goodId: good.id ?? "",
-      icon: good.icon,
+      good,
       name: parts.label,
       nameColor: parts.color,
       kind: parts.extra,
@@ -332,7 +324,6 @@ export default class MallDialog extends BaseDialog {
   private renderPage(page: number) {
     const area = this.cardArea;
     if (!area || !isValid(area)) return;
-    this.closeDetail();
     this.page = Math.min(Math.max(page, 0), this.pageCount - 1);
     const start = this.page * this.pageSize();
     const roleLevel = judgeLevelOf(StorageManager.findOnlineRole());
@@ -352,7 +343,6 @@ export default class MallDialog extends BaseDialog {
       const data = this.cardDataOf(good, roleLevel);
       card.apply(data, {
         onBuy: () => void this.buy(data.goodId),
-        onHover: () => this.openDetail(good, card.iconNode ?? card.node),
       });
     });
     this.refreshPagination();
@@ -370,16 +360,5 @@ export default class MallDialog extends BaseDialog {
     this.view?.prevPageButton?.setInteractable(!atFirstPage);
     this.view?.nextPageButton?.setInteractable(!atLastPage);
     this.view?.lastPageButton?.setInteractable(!atLastPage);
-  }
-
-  /** 悬停详情：编排走 bindGoodHoverDetail，翻页 / 关窗时主动收 */
-  private openDetail(good: Goods, anchor: Node) {
-    this.closeDetail();
-    this.detailDetach = bindGoodHoverDetail(anchor, good);
-  }
-
-  private closeDetail() {
-    this.detailDetach?.();
-    this.detailDetach = null;
   }
 }
