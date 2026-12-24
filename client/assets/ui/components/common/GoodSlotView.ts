@@ -6,7 +6,7 @@ import { borderResource, resolveEquipmentBorder } from "../../../configs/border"
 import { DEFAULT_APPEARANCE_EFFECT, type AppearanceEffect } from "../../../configs/appearance";
 import { iconDisplayOf } from "../../../configs/icon-display";
 import { getStackBadge } from "../../../configs/items";
-import { isEquipment, isGift, type Goods } from "../../../types/good";
+import { isEquipment, type Goods } from "../../../types/good";
 import { bindPointerAction, type PointerButton } from "../../utils/input/Pointer";
 import { spawnFromPrefab } from "../../helpers/parts/view-bindings";
 import { bindGoodHoverDetail } from "../../helpers/parts/dialog-builder";
@@ -342,12 +342,12 @@ export default class GoodSlotView extends Component {
   private fillBorder(node: Node, sprite: Sprite, good: Goods): void {
     const resolved = isEquipment(good)
       ? resolveEquipmentBorder(good)
-      : isGift(good) && good.borderKey
+      : good.borderKey
         ? { key: good.borderKey, effect: good.borderEffect ?? { x: 0, y: 0, scale: 1 } }
         : null;
     const resource = resolved ? borderResource(resolved.key) : null;
     if (!resource || !resolved) return;
-    // 偏移 / 缩放来自装备外观配置（或礼品的 borderEffect）；GoodSlot 化时这段漏了，补回。
+    // 偏移 / 缩放来自装备外观配置，或服务端快照按 borderKey 从边框清单注入的 borderEffect（礼包 / 物品）
     applyBorderEffect(node, resolved.effect ?? DEFAULT_APPEARANCE_EFFECT);
     const token = this.borderToken;
     node.active = true;

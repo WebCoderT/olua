@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { itemsApi, formatTime, itemIcon, PERMISSION } from "../api";
-import type { Item, PageResult } from "../api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { equipmentBorderApi, itemsApi, formatTime, itemIcon, PERMISSION } from "../api";
+import type { AppearanceItem, Item, PageResult } from "../api";
 import { GameIcon } from "../components/GameImage";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
+import { EntityPickButton } from "../components/entity/EntityPickButton";
+import { appearanceOptions } from "../components/entity/catalog";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
@@ -40,6 +42,24 @@ export function ItemsPage() {
   const [editing, setEditing] = useState<Item | null>(null);
   const [form, setForm] = useState<Item | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  /** 边框清单（与礼包页同源）：挂载预拉，本页只引用 key；效果跟随边框清单里该 key 自己的配置 */
+  const [borderItems, setBorderItems] = useState<AppearanceItem[]>([]);
+  const borderOptions = useMemo(() => appearanceOptions("border", borderItems), [borderItems]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void equipmentBorderApi
+      .get()
+      .then((data) => {
+        if (!cancelled) setBorderItems(data.items ?? []);
+      })
+      .catch(() => {
+        /* 请求层已统一提示；清单空着，选择器会说明去「装备边框」页加 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -94,6 +114,7 @@ export function ItemsPage() {
         sellPrice: form.sellPrice,
         maxStack: form.maxStack,
         bindOnDrop: form.bindOnDrop === true,
+        borderKey: (form.borderKey ?? "").trim(),
       });
       toastSuccess(`物品「${form.label}」已更新`);
       closeEdit();
@@ -106,7 +127,7 @@ export function ItemsPage() {
   /** 打开新建弹窗：id / 大类 / 等级只在新建时给初值，名称必填 */
   const openCreate = () => {
     setEditing(null);
-    setForm({ id: "", type: "material", label: "", description: "", icon: "", level: 0, sellPrice: 0, maxStack: 99, bindOnDrop: false, updatedAt: 0 });
+    setForm({ id: "", type: "material", label: "", description: "", icon: "", level: 0, sellPrice: 0, maxStack: 99, bindOnDrop: false, borderKey: "", borderEffect: null, updatedAt: 0 });
     setSubmitting(false);
   };
 
@@ -125,6 +146,7 @@ export function ItemsPage() {
         sellPrice: form.sellPrice,
         maxStack: form.maxStack,
         bindOnDrop: form.bindOnDrop === true,
+        borderKey: (form.borderKey ?? "").trim(),
       });
       toastSuccess(`物品「${form.label.trim()}」已新建`);
       closeEdit();
@@ -206,6 +228,7 @@ export function ItemsPage() {
                 <th className={thClass}>售价</th>
                 <th className={thClass}>堆叠</th>
                 <th className={thClass}>掉落绑定</th>
+                <th className={thClass}>边框</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
@@ -234,6 +257,7 @@ export function ItemsPage() {
                   <td className={tdClass}>
                     <Badge tone={item.bindOnDrop ? "warn" : "muted"}>{item.bindOnDrop ? "强制绑定" : "—"}</Badge>
                   </td>
+                  <td className={`${tdClass} font-mono text-xs text-ink-3`}>{item.borderKey || "—"}</td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
@@ -265,7 +289,7 @@ export function ItemsPage() {
               ? "部分更新：只提交下方字段；大类与等级需求不开放编辑。"
               : "id 全局唯一（小写字母数字下划线 2~64 字）；大类只在材料 / 其它中选，建完不可改。"
           }
-          size="md"
+          size="lg"
           /* Esc 先到编辑弹窗：图片选择器开着时不能让编辑弹窗一起关（改了一半的内容会丢） */
           onClose={() => {
             if (!anyPickerOpen()) closeEdit();
@@ -361,6 +385,20 @@ export function ItemsPage() {
                 <option value="false">不强制（按掉落参数随机）</option>
                 <option value="true">强制绑定</option>
               </Select>
+            </Field>
+
+            <Field label="动态边框" hint="只引用边框；偏移 / 缩放跟随该边框在「装备边框」页的配置。留空 = 无边框">
+              <EntityPickButton
+                value={form.borderKey ?? ""}
+                options={borderOptions}
+                onChange={(borderKey) => setForm({ ...form, borderKey })}
+                imageSize={48}
+                pickerTitle="选择物品动态边框"
+                placeholder="点这里挑动态边框"
+                hint="点一项即选中；列表里是会动的边框预览 + 素材 key（客户端真正认的编号）。底栏「清除」= 这个物品不显示边框。要调偏移 / 缩放请去「装备边框」页改这个 key 的配置，所有引用它的地方一起生效。"
+                emptyHint="边框清单还没有条目 —— 先去「装备边框」页点「新增边框」加几条。"
+                onClear={() => setForm({ ...form, borderKey: "" })}
+              />
             </Field>
 
           </div>

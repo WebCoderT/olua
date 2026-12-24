@@ -1151,7 +1151,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         sell_price   INTEGER NOT NULL DEFAULT 0,
         max_stack    INTEGER NOT NULL DEFAULT 99,
         updated_at   INTEGER NOT NULL DEFAULT 0,
-        bind_on_drop INTEGER NOT NULL DEFAULT 0
+        bind_on_drop INTEGER NOT NULL DEFAULT 0,
+        border_key   TEXT    NOT NULL DEFAULT ''
       );
 
       -- 货币物品（#785）：使用后直接给角色账本入账
@@ -2527,6 +2528,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 红包（#1798）：新表建表语句已带这一列，这行只兜住「表是从更老的版本建出来」的情形
     this.ensureColumn("red_packets", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("monster_drops", "bind_drops", "INTEGER NOT NULL DEFAULT 0");
+    // 物品动态边框（#2358）：与礼包一致，只存对「装备边框」清单 key 的引用；默认空串 = 无边框
+    this.ensureColumn("items", "border_key", "TEXT NOT NULL DEFAULT ''");
     // 商城限购与库存（#846）：两列都是**配置**，老库存量行补成「不限购 / 不限量」——
     // 与加列前的行为完全一致（否则上线瞬间所有商品都会变成买不了）
     this.ensureColumn("mall_goods", "daily_limit", "INTEGER NOT NULL DEFAULT 0");

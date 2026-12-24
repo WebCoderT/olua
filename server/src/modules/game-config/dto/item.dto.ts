@@ -12,6 +12,9 @@ export const ITEM_DESCRIPTION_MAX = 200;
 export const ITEM_MAX_STACK_MAX = 9_999;
 export const ITEM_SELL_PRICE_MAX = 100_000_000;
 
+/** 动态边框 key 长度上限（与礼包一致） */
+export const ITEM_BORDER_KEY_MAX = 32;
+
 /** 管理端看到的一条物品配置 */
 export class ItemDto {
   @ApiProperty({ description: "物品 id（如 material_hide；被掉落表与脚本引用，删除前请确认不再使用）" })
@@ -42,6 +45,12 @@ export class ItemDto {
   @IsBoolean()
   bindOnDrop: boolean;
 
+  @ApiProperty({ description: "动态边框 key（#2358，形如 border-30123；空串 = 无边框，与礼包同口径）" })
+  borderKey: string;
+
+  @ApiProperty({ description: "动态边框显示效果（由快照按 borderKey 取边框清单自己的配置；空 = 无边框或清单没有该项）" })
+  borderEffect: { x: number; y: number; scale: number } | null;
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -56,6 +65,9 @@ export class ItemDto {
     dto.sellPrice = row.sell_price;
     dto.maxStack = row.max_stack;
     dto.bindOnDrop = row.bind_on_drop === 1;
+    dto.borderKey = row.border_key ?? "";
+    // 物品只存 borderKey，效果由快照按 key 取边框清单自己的配置下发（见 ClientConfigService.itemDtos）
+    dto.borderEffect = null;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -137,6 +149,15 @@ export class UpdateItemDto {
   @IsOptional()
   @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
   bindOnDrop?: boolean;
+
+  @ApiPropertyOptional({
+    description: "动态边框 key（#2358，形如 border-30123；空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置",
+    maxLength: ITEM_BORDER_KEY_MAX,
+  })
+  @IsOptional()
+  @IsString({ message: "边框 key 必须是字符串" })
+  @MaxLength(ITEM_BORDER_KEY_MAX, { message: `边框 key 最长 ${ITEM_BORDER_KEY_MAX} 个字符` })
+  borderKey?: string;
 }
 
 /** 物品表只收 MATERIAL / OTHER 大类（装备与药品字段形态不同，各有自己的表与页面） */
@@ -203,6 +224,15 @@ export class CreateItemDto {
   @IsOptional()
   @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
   bindOnDrop?: boolean;
+
+  @ApiPropertyOptional({
+    description: "动态边框 key（#2358，形如 border-30123；缺省空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置",
+    maxLength: ITEM_BORDER_KEY_MAX,
+  })
+  @IsOptional()
+  @IsString({ message: "边框 key 必须是字符串" })
+  @MaxLength(ITEM_BORDER_KEY_MAX, { message: `边框 key 最长 ${ITEM_BORDER_KEY_MAX} 个字符` })
+  borderKey?: string;
 }
 
 /** 删除物品的响应 */

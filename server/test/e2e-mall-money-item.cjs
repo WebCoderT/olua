@@ -184,24 +184,49 @@ function findCell(bag, goodId) {
     const itemId = "material_crystal_e2e";
     const created = await api("POST", "admin/items", {
       token: adminToken, zoneId: ADMIN_ZONE,
-      body: { id: itemId, type: "material", label: "试验水晶", description: "e2e 材料", icon: "item/2010210", sellPrice: 5, maxStack: 50 },
+      body: { id: itemId, type: "material", label: "试验水晶", description: "e2e 材料", icon: "item/2010210", sellPrice: 5, maxStack: 50, borderKey: "border-30135" },
     });
     check(created.code === 0, "新建物品成功", created.message);
     checkEqual(created.data && created.data.maxStack, 50, "回执带堆叠上限");
+    checkEqual(created.data && created.data.borderKey, "border-30135", "回执带动态边框 key");
+    const badBorder = await api("POST", "admin/items", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { id: "material_bad_border", type: "material", label: "坏边框", borderKey: "not-a-border" },
+    });
+    check(badBorder.status === 400, "新建物品非法边框 key → 400", badBorder.status);
     const dup = await api("POST", "admin/items", {
       token: adminToken, zoneId: ADMIN_ZONE,
       body: { id: itemId, type: "material", label: "重复" },
     });
     check(dup.status === 409 && dup.code === 50059, "重复 id → 409/50059", `${dup.status}/${dup.code}`);
     const itemList = await api("GET", "admin/items?keyword=crystal_e2e", { token: adminToken, zoneId: ADMIN_ZONE });
-    check(itemList.code === 0 && itemList.data.list.some((x) => x.id === itemId), "管理端列表能查到新物品");
+    check(itemList.code === 0 && itemList.data.list.some((x) => x.id === itemId && x.borderKey === "border-30135"), "管理端列表能查到新物品与边框");
     const snapWithItem = await api("GET", "game-config", { token: playerToken });
-    check((snapWithItem.data.items || []).some((x) => x.id === itemId && x.label === "试验水晶"), "快照含新建物品");
+    check((snapWithItem.data.items || []).some((x) => x.id === itemId && x.label === "试验水晶" && x.borderKey === "border-30135"), "快照含新建物品与边框 key");
 
-    const patched = await api("PATCH", `admin/items/${itemId}`, {
-      token: adminToken, zoneId: ADMIN_ZONE, body: { label: "试验水晶·改" },
+    // 边框效果唯一来源是「装备边框」清单里该 key 自己的 effect（与礼包同口径）
+    const borderEffectFromList = { x: 3, y: -4, scale: 1.25 };
+    const savedBorder = await api("PATCH", "admin/equipment-borders", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { assignments: [], customs: [], items: [{ key: "border-30135", effect: borderEffectFromList }] },
     });
-    check(patched.code === 0 && patched.data.label === "试验水晶·改", "编辑物品成功", patched.message);
+    check(savedBorder.code === 0, "给边框清单的 border-30135 配 effect", savedBorder.message);
+    const snapEffect = await api("GET", "game-config", { token: playerToken });
+    const snapItem = (snapEffect.data.items || []).find((x) => x.id === itemId);
+    checkEqual(snapItem && snapItem.borderEffect && snapItem.borderEffect.x, borderEffectFromList.x, "物品快照 borderEffect.x 取边框清单的值");
+    checkEqual(snapItem && snapItem.borderEffect && snapItem.borderEffect.scale, borderEffectFromList.scale, "物品快照 borderEffect.scale 取边框清单的值");
+
+    const badPatch = await api("PATCH", `admin/items/${itemId}`, {
+      token: adminToken, zoneId: ADMIN_ZONE, body: { borderKey: "border-bad" },
+    });
+    check(badPatch.status === 400, "编辑物品非法边框 key → 400", badPatch.status);
+    const patched = await api("PATCH", `admin/items/${itemId}`, {
+      token: adminToken, zoneId: ADMIN_ZONE, body: { label: "试验水晶·改", borderKey: "" },
+    });
+    check(patched.code === 0 && patched.data.label === "试验水晶·改" && patched.data.borderKey === "", "编辑物品成功并清除边框", patched.message);
+    const snapCleared = await api("GET", "game-config", { token: playerToken });
+    const clearedItem = (snapCleared.data.items || []).find((x) => x.id === itemId);
+    check(clearedItem && clearedItem.borderKey === "" && clearedItem.borderEffect === null, "清除边框后快照同步清掉 key 与 effect");
     const removed = await api("DELETE", `admin/items/${itemId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(removed.code === 0 && removed.data.removed === 1, "删除物品成功", removed.message);
     const removedAgain = await api("DELETE", `admin/items/${itemId}`, { token: adminToken, zoneId: ADMIN_ZONE });

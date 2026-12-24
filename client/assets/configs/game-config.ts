@@ -1651,6 +1651,10 @@ export interface ItemBaseSeedLike {
   level: number;
   sellPrice: number;
   maxStack: number;
+  /** 动态边框 key（#2358，与礼包同口径；空 = 无边框） */
+  borderKey?: string;
+  /** 边框显示效果（由服务端快照按 borderKey 取边框清单自己的配置） */
+  borderEffect?: { x: number; y: number; scale: number } | null;
 }
 
 /** 材料运行时表（内容全部来自服务端；加载期为空） */
@@ -1667,7 +1671,7 @@ export function applyItemBaseData(rows: ItemBaseSeedLike[]): void {
   materials.length = 0;
   for (const row of rows) {
     if (!row || typeof row.id !== "string" || !row.id) continue;
-    materials.push({
+    const material: Material = {
       id: row.id,
       type: ((row.type as GOOD_TYPE) || GOOD_TYPE.MATERIAL) as Material["type"],
       label: String(row.label ?? ""),
@@ -1677,7 +1681,13 @@ export function applyItemBaseData(rows: ItemBaseSeedLike[]): void {
       sellPirce: Number(row.sellPrice) || 0,
       stackable: true,
       maxStack: Number(row.maxStack) || 99,
-    });
+    };
+    // 只在配了边框时补字段：无边框物品的对象形状与加功能前完全一致
+    if (row.borderKey) {
+      material.borderKey = String(row.borderKey);
+      if (row.borderEffect) material.borderEffect = row.borderEffect;
+    }
+    materials.push(material);
   }
 }
 
