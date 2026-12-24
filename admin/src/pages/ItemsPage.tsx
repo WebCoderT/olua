@@ -17,13 +17,17 @@ const TYPE_LABELS: Record<string, string> = { equipment: "装备", drug: "药品
 const TYPE_OPTIONS = Object.entries(TYPE_LABELS);
 
 /**
- * 物品与材料配置管理（#255，养成配置第六页）
+ * 物品与材料配置管理（#255 / #2352，养成配置第六页）
  *
  * **只收 MATERIAL / OTHER 大类**（装备 / 药品字段形态不同，各有自己的表与页面）；
- * **没有「新建」「删除」**：物品 id 清单固定（被掉落表与脚本引用，启动时 seed 落库）；
- * `type` / `level` 不开放编辑（大类与等级属客户端结构约定）。
- * 商城售价不在这里（唯一写入口归商城定价 issue）。写操作要 `gameConfig:write`。
+ * #2352 起可新建 / 编辑 / 删除条目：删除只删配置行、不碰玩家存档（背包里的旧 id 变认不出的道具），
+ * 若 id 还被掉落表 / 礼包引用，运营需先清理引用。
+ * `type` / `level` 建完不开放编辑（大类与等级属客户端结构约定）。
+ * 商城售价不在这里（唯一写入口归商城定价管理）。写操作要 `gameConfig:write`。
  */
+const ITEM_ID_PATTERN = /^[a-z0-9][a-z0-9_]{1,63}$/;
+const CREATABLE_TYPES = ["material", "other"];
+
 export function ItemsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
   const [draft, setDraft] = useState({ keyword: "", type: "" });
@@ -32,8 +36,10 @@ export function ItemsPage() {
   const [size, setSize] = useState(20);
   const [data, setData] = useState<PageResult<Item> | null>(null);
   const [loading, setLoading] = useState(true);
+  /** null = 弹窗关闭；editing = null 且 form 非空 = 新建模式 */
   const [editing, setEditing] = useState<Item | null>(null);
   const [form, setForm] = useState<Item | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,12 +103,61 @@ export function ItemsPage() {
     }
   };
 
+  /** 打开新建弹窗：id / 大类 / 等级只在新建时给初值，名称必填 */
+  const openCreate = () => {
+    setEditing(null);
+    setForm({ id: "", type: "material", label: "", description: "", icon: "", level: 0, sellPrice: 0, maxStack: 99, bindOnDrop: false, updatedAt: 0 });
+    setSubmitting(false);
+  };
+
+  /** 新建物品：id 重复 → 409（50059），仅提交服务端 CreateItem 接受的字段 */
+  const submitCreate = async () => {
+    if (!form || !createValid) return;
+    setSubmitting(true);
+    try {
+      await itemsApi.create({
+        id: form.id.trim(),
+        type: form.type,
+        label: form.label.trim(),
+        description: form.description,
+        icon: form.icon,
+        level: form.level,
+        sellPrice: form.sellPrice,
+        maxStack: form.maxStack,
+        bindOnDrop: form.bindOnDrop === true,
+      });
+      toastSuccess(`物品「${form.label.trim()}」已新建`);
+      closeEdit();
+      setPage(1);
+      await load();
+    } catch {
+      /* 失败保持弹窗打开，请求层已统一提示 */
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  /** 删除物品：只删配置行，不碰玩家存档 */
+  const removeItem = async (item: Item) => {
+    if (!window.confirm(`删除物品「${item.label}」（${item.id}）？背包 / 掉落里还引用它的格子会变成认不出的道具。`)) return;
+    try {
+      await itemsApi.remove(item.id);
+      toastSuccess(`物品「${item.label}」已删除`);
+      await load();
+    } catch {
+      /* 失败请求层已统一提示 */
+    }
+  };
+
+  const createValid = Boolean(form) && ITEM_ID_PATTERN.test(form?.id.trim() ?? "") && CREATABLE_TYPES.includes(form?.type ?? "") && Boolean(form?.label.trim());
+  const editValid = Boolean(form?.label.trim());
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="物品配置"
-        description={<>只收材料与其他大类（装备 / 药品各有自己的配置页）；id 清单固定（被掉落表与脚本引用），
-            只可编辑、不可新增 / 删除；大类与等级需求不开放编辑。商城售价归「商城定价」管理，不在这里。</>}
+        description={<>只收材料与其他大类（装备 / 药品各有自己的配置页）；可新建 / 编辑 / 删除条目，
+            删除只删配置行、不碰玩家存档（被掉落表或礼包引用的 id 需先清理引用）。大类与等级建完不开放编辑。商城售价归「商城定价」管理，不在这里。</>}
       />
 
       <Card>
@@ -136,7 +191,7 @@ export function ItemsPage() {
 
       <Card
         title="物品列表"
-        actions={loading ? <Spinner /> : null}
+        actions={<div className="flex items-center gap-2">{loading ? <Spinner /> : null}<Button disabled={!canWrite} onClick={openCreate}>新建物品</Button></div>}
         description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
       >
         <div className="overflow-x-auto">
@@ -181,9 +236,14 @@ export function ItemsPage() {
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
-                    <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
-                      编辑
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                        编辑
+                      </Button>
+                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => void removeItem(item)}>
+                        删除
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -199,8 +259,12 @@ export function ItemsPage() {
       {form ? (
         <Modal
           open
-          title={`编辑物品 · ${editing?.id ?? ""}`}
-          hint="部分更新：只提交下方字段；大类与等级需求不开放编辑。"
+          title={editing ? `编辑物品 · ${editing.id}` : "新建物品"}
+          hint={
+            editing
+              ? "部分更新：只提交下方字段；大类与等级需求不开放编辑。"
+              : "id 全局唯一（小写字母数字下划线 2~64 字）；大类只在材料 / 其它中选，建完不可改。"
+          }
           size="md"
           /* Esc 先到编辑弹窗：图片选择器开着时不能让编辑弹窗一起关（改了一半的内容会丢） */
           onClose={() => {
@@ -208,16 +272,50 @@ export function ItemsPage() {
           }}
           footer={
             <>
-              <Button variant="outline" onClick={closeEdit}>
+              <Button variant="outline" disabled={submitting} onClick={closeEdit}>
                 取消
               </Button>
-              <Button disabled={!form.label.trim()} onClick={() => void submitEdit()}>
-                保存修改
-              </Button>
+              {editing ? (
+                <Button disabled={!editValid || submitting} loading={submitting} onClick={() => void submitEdit()}>
+                  保存修改
+                </Button>
+              ) : (
+                <Button disabled={!createValid || submitting} loading={submitting} onClick={() => void submitCreate()}>
+                  新建
+                </Button>
+              )}
             </>
           }
         >
           <div className="flex flex-col gap-3">
+            {editing ? null : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Field label="物品 id" hint="小写字母数字下划线，2~64 字">
+                  <Input
+                    value={form.id}
+                    placeholder="如 material_crystal"
+                    onChange={(event) => setForm({ ...form, id: event.target.value })}
+                  />
+                </Field>
+                <Field label="大类">
+                  <Select value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })}>
+                    {CREATABLE_TYPES.map((value) => (
+                      <option key={value} value={value}>
+                        {TYPE_LABELS[value]}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="等级需求" hint="建完不可改">
+                  <Input
+                    type="number"
+                    min={0}
+                    value={String(form.level)}
+                    onChange={(event) => setForm({ ...form, level: Math.max(0, Math.floor(Number(event.target.value) || 0)) })}
+                  />
+                </Field>
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="名称">
                 <Input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} />

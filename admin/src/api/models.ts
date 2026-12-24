@@ -7107,7 +7107,7 @@ export type UpdateDrug = {
 
 export type Item = {
   /**
-   * 物品 id（如 material_hide；被掉落表与脚本引用，不可增删行）
+   * 物品 id（如 material_hide；被掉落表与脚本引用，删除前请确认不再使用）
    */
   id: string;
   /**
@@ -7167,6 +7167,45 @@ export type ItemPage = {
   list: Item[];
 };
 
+export type CreateItem = {
+  /**
+   * 物品 id（小写字母数字下划线，2~64 字；全局唯一）
+   */
+  id: string;
+  /**
+   * 物品大类：material（材料）/ other（其他）
+   */
+  type: string;
+  /**
+   * 名称
+   */
+  label: string;
+  /**
+   * 描述（缺省空串）
+   */
+  description?: string;
+  /**
+   * 图标资源路径（resources 相对路径，如 item/2010210；缺省空串 = 不显示图标）
+   */
+  icon?: string;
+  /**
+   * 等级需求（缺省 0；不开放编辑的字段，仅在新建时给初值）
+   */
+  level?: number;
+  /**
+   * 售卖价（0 = 不可售卖；缺省 0。商城售价归商城定价管理）
+   */
+  sellPrice?: number;
+  /**
+   * 最大叠加数量（缺省 99）
+   */
+  maxStack?: number;
+  /**
+   * 掉落时强制绑定（#789；缺省 false）
+   */
+  bindOnDrop?: boolean;
+};
+
 export type UpdateItem = {
   /**
    * 名称（不传则不改）
@@ -7192,6 +7231,17 @@ export type UpdateItem = {
    * 掉落时强制绑定（#789；不传则不改）
    */
   bindOnDrop?: boolean;
+};
+
+export type RemoveItemResult = {
+  /**
+   * 被删除的物品 id
+   */
+  id: string;
+  /**
+   * 实际删除的行数（恒 1）
+   */
+  removed: number;
 };
 
 export type MoneyItem = {
@@ -9738,7 +9788,7 @@ export type MallGoodItem = {
    */
   categoryId: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）
+   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）
    */
   kind: string;
   /**
@@ -9820,7 +9870,7 @@ export type MallCatalogItem = {
    */
   id: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）
+   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）
    */
   kind: string;
   /**
@@ -16012,7 +16062,7 @@ export type MallCatalogQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）；留空 = 全部
+   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）；留空 = 全部
    */
   category?: string;
   /**
@@ -16051,7 +16101,7 @@ export type MallGoodQuery = {
    */
   slot?: string;
   /**
-   * 按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）
+   * 按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）
    */
   kind?: string;
   /**

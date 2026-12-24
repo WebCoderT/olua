@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { ApiParam } from "@nestjs/swagger";
 import { ApiDataResponse } from "../../common/decorators/api-data-response.decorator";
 import { ApiAdminDoc } from "../../common/decorators/api-doc.decorator";
@@ -10,15 +10,15 @@ import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { ITEM_SORT, sortFieldNames } from "../../database/sort-specs";
 import { GOOD_TYPE_VALUES } from "../../common/constants/game-config";
 import { GameConfigService } from "./game-config.service";
-import { ItemDto, ItemPageDto, ItemQueryDto, UpdateItemDto } from "./dto/item.dto";
+import { CreateItemDto, ItemDto, ItemPageDto, ItemQueryDto, RemoveItemResultDto, UpdateItemDto } from "./dto/item.dto";
 
 /**
- * 管理端 · 物品与材料配置（#255）
+ * 管理端 · 物品与材料配置（#255 / #2352）
  *
- * 与称号 / 战魂 / 军衔 / 装备 / 药品同一取向：**只有 list / update，没有 create / remove** ——
- * 物品 id 清单固定（被掉落表与脚本引用），e2e 会固化「POST/DELETE 404」。
- * **只收 MATERIAL / OTHER 大类**（装备 / 药品字段形态不同，各有自己的表与 issue）；
- * `type` / `level` 不开放编辑（大类与等级属客户端结构约定）；
+ * #2352 起**支持 list / create / update / remove** —— 与货币物品 / 礼包同一取向：
+ * 物品 id 由运营自建，删除只删配置行、不碰玩家存档（背包里的旧 id 变认不出的道具）。
+ * **只收 MATERIAL / OTHER 大类**（装备 / 药品字段形态不同，各有自己的表与页面）；
+ * `type` / `level` 不开放编辑（大类与等级属客户端结构约定，仅在新建时给初值）；
  * **商城售价不在这里**（归商城定价管理）。写操作带 `@AuditTarget("item")`。
  */
 @ApiAudience("admin")
@@ -31,7 +31,7 @@ export class AdminItemController {
     operationId: "adminItem.list",
     summary: "物品与材料配置列表",
     description:
-      "只收 **MATERIAL / OTHER** 大类（装备 / 药品各有自己的表），id 清单固定（seed 自客户端 configs/material），**没有创建 / 删除**。\n\n" +
+      "只收 **MATERIAL / OTHER** 大类（装备 / 药品各有自己的表），运营可新建 / 编辑 / 删除条目。\n\n" +
       "`keyword` 模糊匹配 id / 名称 / 描述；`type` 按物品大类筛（取值：" +
       GOOD_TYPE_VALUES.join(" / ") +
       "）。\n\n" +
@@ -43,6 +43,22 @@ export class AdminItemController {
   @ApiDataResponse(ItemPageDto, { description: "分页结果（list/total/page/size）" })
   list(@Query() query: ItemQueryDto): PageResult<ItemDto> {
     return this.gameConfigService.listItems(query);
+  }
+
+  @Post()
+  @AuditTarget("item")
+  @ApiAdminDoc({
+    operationId: "adminItem.create",
+    summary: "新建物品与材料（#2352）",
+    description:
+      "id 由运营自填（小写字母数字下划线 2~64 字；撞已有行 → 409 `50059`），大类只收 `material` / `other`；" +
+      "名称必填，描述 / 图标 / 等级 / 售卖价 / 堆叠上限 / 掉落绑定可省（缺省空串 / 0 / 99 / false）。\n\n" +
+      "`type` / `level` 建完不可改；**商城售价不在这里**（归商城定价管理）。建完客户端下次拉快照即可看到。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiDataResponse(ItemDto, { description: "新建的物品配置" })
+  create(@Body() dto: CreateItemDto): ItemDto {
+    return this.gameConfigService.createItem(dto);
   }
 
   @Patch(":id")
@@ -63,5 +79,22 @@ export class AdminItemController {
   @ApiDataResponse(ItemDto, { description: "更新后的物品配置" })
   update(@Param("id") id: string, @Body() dto: UpdateItemDto): ItemDto {
     return this.gameConfigService.updateItem(id, dto);
+  }
+
+  @Delete(":id")
+  @AuditTarget("item")
+  @ApiAdminDoc({
+    operationId: "adminItem.remove",
+    summary: "删除物品与材料（#2352）",
+    description:
+      "只删配置行，**不碰玩家存档**：背包 / 掉落表里仍引用该 id 的格子会变成认不出的道具，" +
+      "客户端与结算安静跳过；若该 id 还挂在掉落表 / 礼包等内容里，运营需先清理对应引用。\n\n" +
+      "id 不存在 → 404（`50018`）。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "物品 id（如 material_hide）" })
+  @ApiDataResponse(RemoveItemResultDto, { description: "被删除的物品 id 与实际删除行数" })
+  remove(@Param("id") id: string): RemoveItemResultDto {
+    return this.gameConfigService.removeItem(id);
   }
 }
