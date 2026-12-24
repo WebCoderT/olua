@@ -16,6 +16,7 @@ import { AudioSettingService } from "../audio-setting/audio-setting.service";
 import { GameConfigSnapshotDto } from "./dto/client-config.dto";
 import { MoneyItemDto } from "./dto/money-item.dto";
 import { GiftPackDto } from "./dto/gift-pack.dto";
+import { ItemDto } from "./dto/item.dto";
 import { LevelScrollDto } from "./dto/level-scroll.dto";
 import { SkillBookDto } from "./dto/skill-book.dto";
 import { ReturnStoneDto } from "./dto/return-stone.dto";
@@ -115,7 +116,8 @@ export class ClientConfigService {
       // #1798：红包（额度按「元」配置）。客户端按这段陈列；比例 / 换算 / 双账入账
       // 全在服务端（使用路径现读库，改完不用重打客户端包）
       redPackets: this.gameConfig.listRedPacketRows().map((row) => RedPacketDto.from(row)),
-      items: this.gameConfig.listItems({ ...ALL }).list,
+      // #2358：物品动态边框与礼包同口径 —— 只存 borderKey，效果按边框清单 key 注入（见 itemDtos）
+      items: this.itemDtos(),
       monsters: this.gameConfig.listMonsters({ ...ALL }).list,
       // #2147：怪物卡片与星级规则随快照下发，客户端卡片收集只陈列，不持有第二份数据
       monsterCards: this.gameConfig.listMonsterCards({ ...ALL }).list,
@@ -190,15 +192,33 @@ export class ClientConfigService {
    * 清单没配 effect）时填 null，客户端回落默认 {0,0,1}。
    */
   private giftPackDtos(): GiftPackDto[] {
-    const effects = new Map<string, { x: number; y: number; scale: number }>();
-    for (const item of this.equipmentAppearance.getBorder().items) {
-      if (item.effect) effects.set(item.key, { ...item.effect });
-    }
+    const effects = this.borderEffectsByKey();
     return this.gameConfig.listGiftPackRows().map((row) => {
       const dto = GiftPackDto.from(row);
       // 覆盖 GiftPackDto.from 从礼包表读出的历史 border_effect，统一听边框清单
       dto.borderEffect = dto.borderKey ? (effects.get(dto.borderKey) ?? null) : null;
       return dto;
     });
+  }
+
+  /**
+   * 物品快照段（#2358）：与礼包完全一致 —— 边框效果唯一来源是「装备边框」清单自己，
+   * 运营在物品配置里只选 key，调一次清单效果所有引用它的物品 / 礼包一起生效。
+   */
+  private itemDtos(): ItemDto[] {
+    const effects = this.borderEffectsByKey();
+    return this.gameConfig.listItems({ ...ALL }).list.map((dto) => {
+      dto.borderEffect = dto.borderKey ? (effects.get(dto.borderKey) ?? null) : null;
+      return dto;
+    });
+  }
+
+  /** 边框清单 key → 显示效果（礼包 / 物品共用，保证两处口径一致） */
+  private borderEffectsByKey(): Map<string, { x: number; y: number; scale: number }> {
+    const effects = new Map<string, { x: number; y: number; scale: number }>();
+    for (const item of this.equipmentAppearance.getBorder().items) {
+      if (item.effect) effects.set(item.key, { ...item.effect });
+    }
+    return effects;
   }
 }

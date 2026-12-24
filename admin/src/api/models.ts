@@ -7154,6 +7154,14 @@ export type Item = {
    */
   bindOnDrop: boolean;
   /**
+   * 动态边框 key（#2358，形如 border-30123；空串 = 无边框，与礼包同口径）
+   */
+  borderKey: string;
+  /**
+   * 动态边框显示效果（由快照按 borderKey 取边框清单自己的配置；空 = 无边框或清单没有该项）
+   */
+  borderEffect: unknown;
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
@@ -7215,6 +7223,10 @@ export type CreateItem = {
    * 掉落时强制绑定（#789；缺省 false）
    */
   bindOnDrop?: boolean;
+  /**
+   * 动态边框 key（#2358，形如 border-30123；缺省空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置
+   */
+  borderKey?: string;
 };
 
 export type UpdateItem = {
@@ -7242,6 +7254,10 @@ export type UpdateItem = {
    * 掉落时强制绑定（#789；不传则不改）
    */
   bindOnDrop?: boolean;
+  /**
+   * 动态边框 key（#2358，形如 border-30123；空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置
+   */
+  borderKey?: string;
 };
 
 export type RemoveItemResult = {

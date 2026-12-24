@@ -102,6 +102,10 @@ export interface Good extends CommonAttributes {
   maxStack?: number;
   /** 当前数量（运行时字段，仅背包/掉落物使用，缺省 1） */
   count?: number;
+  /** 动态边框 key（形如 border-30123；空 = 无边框）。礼包 / 物品通用，装备走 resolveEquipmentBorder */
+  borderKey?: string;
+  /** 动态边框显示效果（由服务端快照按 borderKey 从「装备边框」清单注入） */
+  borderEffect?: { x: number; y: number; scale: number };
 }
 
 /**
@@ -329,10 +333,6 @@ export interface Material extends Good {
  */
 export interface GiftPackGood extends Good {
   type: GOOD_TYPE.GIFT;
-  /** 动态边框 key（形如 border-30123；空 = 无边框） */
-  borderKey?: string;
-  /** 边框显示效果（相对素材第一帧的偏移与倍率） */
-  borderEffect?: { x: number; y: number; scale: number };
 }
 
 export type Goods = Equipment | Drug | Material | MoneyItem | LevelScroll | SkillBook | ReturnStone | RedPacket | GiftPackGood;

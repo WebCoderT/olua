@@ -1332,6 +1332,7 @@ export class GameConfigService {
       sell_price: dto.sellPrice ?? 0,
       max_stack: dto.maxStack ?? 99,
       bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      border_key: this.normalizeItemBorderKey(dto.borderKey),
       updated_at: Date.now(),
     };
     this.items.insert(row);
@@ -1350,11 +1351,27 @@ export class GameConfigService {
       max_stack: dto.maxStack ?? existing.max_stack,
       // 掉落强制绑定（#789）：库里是 0/1，DTO 是 boolean，缺省 = 不改
       bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      // 动态边框（#2358）：缺省 = 不改；传空串 = 清除边框
+      border_key: dto.borderKey === undefined ? existing.border_key : this.normalizeItemBorderKey(dto.borderKey),
       updated_at: Date.now(),
     };
     this.items.update(next);
     this.touchRuntime();
     return ItemDto.from(this.requireItem(id));
+  }
+
+  /**
+   * 物品动态边框引用归一化（#2358，与礼包 normalizeGiftPlacement 同口径）
+   *
+   * 只存 key，显示效果由快照按 key 取「装备边框」清单里该条自己的 effect；
+   * 空串 = 无边框；非空必须形如 `border-<数字>`。
+   */
+  private normalizeItemBorderKey(borderKey: string | undefined): string {
+    const key = String(borderKey ?? "").trim();
+    if (!key) return "";
+    const problem = appearanceKeyProblem(key, "border");
+    if (problem) throw new BizException(BizCode.PARAM_INVALID, problem);
+    return key;
   }
 
   /**

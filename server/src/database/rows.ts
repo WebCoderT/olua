@@ -1247,6 +1247,8 @@ export interface ItemRow {
   updated_at: number;
   /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
   bind_on_drop: number;
+  /** 动态边框 key（形如 `border-30123`；空串 = 无边框，引用「装备边框」清单，#2358） */
+  border_key: string;
 }
 
 /**
