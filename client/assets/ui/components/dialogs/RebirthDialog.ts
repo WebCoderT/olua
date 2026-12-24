@@ -308,11 +308,14 @@ export default class RebirthDialog extends BaseDialog {
     const bindGoldCost = config?.bindGoldCost ?? 0;
     const costs = config?.costs ?? [];
     this.refreshConditionSlots(costs);
-    const shortage = missingCostLines(bindGoldCost, costs, role);
-    if (view.errors) view.errors.string = shortage.join("；");
     const step = role.nextRebirth ?? null;
-    const enabled = !!step && !!config && shortage.length === 0;
-    const state = !config ? "locked" : step ? "next" : "maxed";
+    // 按钮只对「玩家的下一转」生效（openRebirthConfirm 走 nextRebirth）：翻看历史 / 未来的转数只做预览，
+    // 缺口提示与按钮状态都按是否站在可操作的那一档判 —— 否则满转后会对着已完成的转显示「材料不足」
+    const actionable = !!step && !!config && config.times === step.times;
+    const shortage = actionable ? missingCostLines(bindGoldCost, costs, role) : [];
+    if (view.errors) view.errors.string = shortage.join("；");
+    const enabled = actionable && shortage.length === 0;
+    const state = !config ? "locked" : actionable ? "next" : step ? "locked" : "maxed";
     const buttonText = state === "next"
       ? getText("label_growth_upgrade_action")
       : state === "maxed"
