@@ -4001,6 +4001,10 @@
       "__uuid__": "74e08e5f-b109-4221-b71f-ede6c4dde6a5",
       "__expectedType__": "cc.Prefab"
     },
+    "slotPrefab": {
+      "__uuid__": "e1838ed4-a86b-4456-94f2-eac9a1c7b8af",
+      "__expectedType__": "cc.Prefab"
+    },
     "dragGhostPrefab": {
       "__uuid__": "d1471edf-bc3e-4c92-95e6-976c7885a590",
       "__expectedType__": "cc.Prefab"

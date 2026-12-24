@@ -1,7 +1,7 @@
-import { _decorator, Prefab } from "cc";
+import { _decorator, Label, Node, Prefab } from "cc";
 import { GrowthUpgradeBodyBase } from "./GrowthUpgradeBodyBase";
 
-const { ccclass } = _decorator;
+const { ccclass, property } = _decorator;
 
 /**
  * 转生弹窗**本体**组件（#1787 → #1857 批 1 收进公共基类）
@@ -46,6 +46,10 @@ export const rebirthDialogPrefab = {
     balanceValue: "rebirth_balance_value",
     /** 转生按钮 */
     upgradeButton: "rebirth_button",
+    /** 转生材料区：标题 / 横向槽位容器（挂 Slot.prefab + GoodSlot.prefab）/ 材料不足提示行 */
+    conditions: "conditions",
+    conditionItems: "condition_items",
+    errors: "errors",
   },
 };
 
@@ -60,4 +64,19 @@ export default class RebirthBody extends GrowthUpgradeBodyBase {
     return RebirthBody.prefab;
   }
 
+  /** 转生材料横向布局容器（运行时按管理端 costs 逐项挂 Slot.prefab + GoodSlot.prefab） */
+  @property({ type: Node })
+  public conditionItemsNode: Node | null = null;
+
+  /** 材料不足提示行（TextLabel 实例，Label 现取） */
+  @property({ type: Node })
+  public errorsNode: Node | null = null;
+
+  public get errors(): Label | null {
+    return this.errorsNode?.getComponent(Label) ?? null;
+  }
+
+  public isComplete(): boolean {
+    return super.isComplete() && !!this.conditionItemsNode && !!this.errors;
+  }
 }
