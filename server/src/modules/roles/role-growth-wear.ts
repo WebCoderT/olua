@@ -64,12 +64,21 @@ export const GROWTH_PROGRESS_FIELD: Record<GrowthWearKind, string> = {
  */
 export type GrowthChain = readonly number[];
 
-/** 成长链上的一档（升级目标）：键 + 展示文案 + 价格 */
+/** 升级这一阶额外需要的道具（只军衔可配，与转生 `costs` 同形；称号 / 战魂不配） */
+export interface GrowthTargetCost {
+  kind: "item";
+  id: string;
+  count: number;
+}
+
+/** 成长链上的一档（升级目标）：键 + 展示文案 + 价格（+ 军衔额外道具，缺省 = 无） */
 export interface GrowthTarget {
   /** 该档的键（称号 = `titles.id`、战魂/军衔 = 阶数） */
   key: number;
   label: string;
   bind_gold: number;
+  /** 这一阶额外要交的物品道具清单（#2377：军衔读 `ranks.costs`；其余线不配） */
+  costs?: GrowthTargetCost[];
 }
 
 /** 档位键在链上的位置（0 起）；不在链上返回 -1 */

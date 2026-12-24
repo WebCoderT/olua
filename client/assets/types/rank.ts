@@ -11,6 +11,8 @@ export interface RankAttributes {
   taoistDefense: [number, number];
 }
 
+import type { RankCost } from "../ui/utils/net/ApiModels";
+
 /** 军衔单阶配置（单一成长线：一阶就是一级军衔，从 1 阶「新兵」到 100 阶「兵主临世」） */
 export interface RankLevelConfig {
   /** 军衔阶数（1 起，共 100 阶） */
@@ -23,6 +25,8 @@ export interface RankLevelConfig {
   description: string;
   /** 晋升到该阶消耗的绑定元宝（价格曲线见 configs/rank.rankUpgradePrice） */
   bindGold: number;
+  /** 晋升到该阶额外消耗的道具清单（管理端 `ranks.costs`，只含后台物品配置里的 item；空 = 无额外道具） */
+  costs: RankCost[];
   /** 该阶提供的属性加成 */
   attributes: RankAttributes;
 }

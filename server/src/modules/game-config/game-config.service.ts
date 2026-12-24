@@ -828,10 +828,16 @@ export class GameConfigService {
     return { list: rows.map(RankDto.from), total, page: options.page, size: options.size };
   }
 
+  /**
+   * 编辑一阶军衔（部分更新）
+   *
+   * `costs` 传了就整份替换（删一行 = 不再需要；空数组 = 清空），不传则保留原清单（#2377）。
+   */
   updateRank(level: number, dto: UpdateRankDto): RankDto {
     const existing = this.requireRank(level);
     const attributes = dto.attributes ?? attributesFromRow(existing);
     assertAttributeRanges(attributes);
+    const costs = dto.costs === undefined ? parseRebirthCosts(existing.costs) : this.assertItemCosts(dto.costs, "晋升");
 
     const next: RankRow = {
       ...existing,
@@ -839,6 +845,7 @@ export class GameConfigService {
       tier: dto.tier ?? existing.tier,
       description: dto.description ?? existing.description,
       bind_gold: dto.bindGold ?? existing.bind_gold,
+      costs: JSON.stringify(costs),
       ...attributeColumns(attributes),
       updated_at: Date.now(),
     };
@@ -4000,31 +4007,38 @@ export class GameConfigService {
   }
 
   /**
-   * 校验并归一化转生消耗清单（管理端写入的唯一闸）
+   * 校验并归一化「所需物品道具清单」（转生 / 军衔共用同一份规则，#2367 / #2377）
    *
-   * 三类消耗各有各的真相表：绑定元宝走角色账本、货币道具走 `money_items`、
-   * 物品道具走物品总表。界面是可视化选择器，服务端再验一次存在性与重复 ——
-   * 存进一个不存在的 id 会让玩家永远转不了，而且没有任何报错。
+   * 只认后台「物品配置」(items 表) 里真实存在的物品；绑定元宝走各自的独立费用字段，
+   * 货币道具与客户端全量字典里的其他 id 都不收。界面是可视化选择器，服务端再验一次
+   * 存在性与重复 —— 存进一个不存在的 id 会让玩家永远交不齐。
    */
-  private assertRebirthCosts(costs: ReadonlyArray<RebirthCostInputDto> | undefined): RebirthCost[] {
+  private assertItemCosts(
+    costs: ReadonlyArray<{ id?: string; count: number }> | undefined,
+    scene: string,
+  ): RebirthCost[] {
     const out: RebirthCost[] = [];
     const seen = new Set<string>();
     for (const cost of costs ?? []) {
       const id = String(cost.id ?? "").trim();
       if (!id) {
-        throw new BizException(BizCode.PARAM_INVALID, "转生所需道具必须选一个物品");
+        throw new BizException(BizCode.PARAM_INVALID, `${scene}所需道具必须选一个物品`);
       }
       if (seen.has(id)) {
         throw new BizException(BizCode.PARAM_INVALID, `物品 ${id} 不能重复配置，改数量即可`);
       }
       seen.add(id);
-      // 只认后台「物品配置」(items 表) 里真实存在的物品，不采信客户端全量字典里的其他道具
       if (!this.items.findByKey(id)) {
         throw new BizException(BizCode.PARAM_INVALID, `物品道具 ${id} 不存在（后台「物品配置」里没有）`);
       }
       out.push({ kind: "item", id, count: cost.count });
     }
     return out;
+  }
+
+  /** 转生消耗清单校验（管理端写入的唯一闸；规则见 `assertItemCosts`） */
+  private assertRebirthCosts(costs: ReadonlyArray<RebirthCostInputDto> | undefined): RebirthCost[] {
+    return this.assertItemCosts(costs, "转生");
   }
 
   private requireLevelScroll(id: string): LevelScrollRow {

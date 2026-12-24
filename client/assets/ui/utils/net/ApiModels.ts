@@ -5204,6 +5204,21 @@ export type UpdateSoul = {
   attributes?: ConfigAttributes;
 };
 
+export type RankCost = {
+  /**
+   * 消耗类别：固定为 item（后台「物品配置」里的物品道具；绑定元宝走 bindGold）
+   */
+  kind: "item";
+  /**
+   * 道具 id（items 表里的一行）
+   */
+  id: string;
+  /**
+   * 所需数量
+   */
+  count: number;
+};
+
 export type Rank = {
   /**
    * 阶数（1..100；序列固定，不可增删行）
@@ -5222,9 +5237,13 @@ export type Rank = {
    */
   description: string;
   /**
-   * 晋到该阶消耗的绑定元宝（管理端在军衔编辑弹窗里直接配置；军衔不配所需物品）
+   * 晋到该阶消耗的绑定元宝（管理端在军衔编辑弹窗里直接配置；0 = 不收）
    */
   bindGold: number;
+  /**
+   * 晋到该阶所需物品道具清单（与转生 costs 同口径：只含后台「物品配置」里的物品；空数组 = 无额外道具）
+   */
+  costs: RankCost[];
   /**
    * 八项属性加成
    */
@@ -5271,6 +5290,10 @@ export type UpdateRank = {
    * 晋到该阶消耗的绑定元宝（不传则不改；管理端编辑弹窗里直接配置，0 = 不消耗，上限 999999999）
    */
   bindGold?: number;
+  /**
+   * 晋到该阶所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）
+   */
+  costs?: RankCost[];
   /**
    * 八项属性（**整份提交、整份替换**，不传则不改；区间型要求 0 ≤ min ≤ max）
    */

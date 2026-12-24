@@ -31,17 +31,18 @@ export class RankRepository {
   seedRow(row: RankRow): void {
     this.db.run(
       `INSERT OR IGNORE INTO ranks
-        (level, label, tier, description, bind_gold,
+        (level, label, tier, description, bind_gold, costs,
          max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
          magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.level,
         row.label,
         row.tier,
         row.description,
         row.bind_gold,
+        row.costs,
         row.max_hp,
         row.hp_recover,
         row.physical_attack_min,
@@ -64,7 +65,7 @@ export class RankRepository {
   update(row: RankRow): { changes: number } {
     return this.db.execute(
       `UPDATE ranks SET
-         label = ?, tier = ?, description = ?, bind_gold = ?,
+         label = ?, tier = ?, description = ?, bind_gold = ?, costs = ?,
          max_hp = ?, hp_recover = ?,
          physical_attack_min = ?, physical_attack_max = ?, magic_attack_min = ?, magic_attack_max = ?,
          taoist_attack_min = ?, taoist_attack_max = ?, physical_defense_min = ?, physical_defense_max = ?,
@@ -76,6 +77,7 @@ export class RankRepository {
         row.tier,
         row.description,
         row.bind_gold,
+        row.costs,
         row.max_hp,
         row.hp_recover,
         row.physical_attack_min,

@@ -26,6 +26,7 @@ import {
   itemLabelOf,
   itemTypeOf,
   nextRebirthOf,
+  parseRebirthCosts,
   resolveMaxStack,
   roleLevelCurveMaxLevel,
   roleLevelExpOf,
@@ -159,6 +160,15 @@ export interface PickDropMeta {
   bound?: boolean;
   /** 掉落溯源（只有装备会带） */
   from?: BagOrigin;
+}
+
+/** 把 `costs` 归并成 `id → 总数量`（军衔晋升 / 转生共用的预检口径；空清单 = 空 Map） */
+function goodsNeedMap(
+  costs: ReadonlyArray<{ id: string; count: number }> | undefined,
+): Map<string, number> {
+  const need = new Map<string, number>();
+  for (const cost of costs ?? []) need.set(cost.id, (need.get(cost.id) ?? 0) + cost.count);
+  return need;
 }
 
 /**
@@ -668,12 +678,31 @@ export class RolesService {
     }
 
     const bindGold = Math.max(0, Math.floor(Number(data.bindGold) || 0));
-    if (bindGold < target.bind_gold) {
-      throw BizException.conflict(BizCode.GROWTH_BIND_GOLD_NOT_ENOUGH, `绑定元宝不足：还需 ${target.bind_gold - bindGold}`);
+    const bindGoldNeed = Math.max(0, Math.floor(Number(target.bind_gold) || 0));
+    const costGoods = goodsNeedMap(target.costs);
+    const missingGoods = this.missingGoodsOf(data, costGoods);
+    if (bindGold < bindGoldNeed) {
+      throw BizException.conflict(BizCode.GROWTH_BIND_GOLD_NOT_ENOUGH, `绑定元宝不足：还需 ${bindGoldNeed - bindGold}`);
+    }
+    // 后台配的晋升道具（#2377）：预检全部够才扣 —— 绑定元宝与道具任一项不足整单拒绝、不扣任何东西
+    if (missingGoods.length > 0) {
+      const detail = missingGoods.map((item) => `${item.id}（需 ${item.need} / 有 ${item.have}）`).join("、");
+      throw new BizException(
+        BizCode.GROWTH_COST_NOT_ENOUGH,
+        `晋升所需道具不足：${detail}`,
+        HttpStatus.CONFLICT,
+        { missing: missingGoods, targetLevel: target.key },
+      );
     }
 
     data[field] = target.key;
-    data.bindGold = bindGold - target.bind_gold;
+    data.bindGold = bindGold - bindGoldNeed;
+    for (const [id, count] of costGoods) {
+      this.takeGoodsFromBag(data, id, count, {
+        code: BizCode.GROWTH_COST_NOT_ENOUGH,
+        message: `晋升所需道具不足：${id}`,
+      });
+    }
     // 双槽位跟随（#1406）：从未手动切换过的槽位（仍等于推进前进度）跟着进度走到新阶，
     // 与「升级称号头顶立刻变新的」现状体验一致；手动切到别的档之后进度再涨，槽位留在手选值。
     // materialize 先把老档缺键写实（回落值 = 推进前进度），跟随判定才不会漏掉它们
@@ -808,9 +837,9 @@ export class RolesService {
    */
   private resolveGrowthTarget(kind: GrowthKind, current: number): GrowthTarget | null {
     if (kind === "rank") {
-      // 军衔天然按阶：下一阶 = level + 1，没有 0 阶行（1 阶即起点）
+      // 军衔天然按阶：下一阶 = level + 1，没有 0 阶行（1 阶即起点）；#2377 起带上该阶所需道具
       const row = this.ranks.findByLevel(current + 1);
-      return row ? { key: row.level, label: row.label, bind_gold: row.bind_gold } : null;
+      return row ? { key: row.level, label: row.label, bind_gold: row.bind_gold, costs: parseRebirthCosts(row.costs) } : null;
     }
     const chain: GrowthTarget[] =
       kind === "title"
@@ -2554,6 +2583,24 @@ export class RolesService {
   }
 
   /**
+   * 预检所需物品道具是否够（不写 data）：返回缺口的 `{ kind:"item", id, need, have }` 明细
+   *
+   * 转生（50181）与军衔晋升（20049）共用这一份判据：调用方先遍历完所有项再决定抛错 / 扣减，
+   * 保证「任一项不足 = 整单拒绝、一件都不扣」。
+   */
+  private missingGoodsOf(
+    data: Record<string, unknown>,
+    goodsNeed: ReadonlyMap<string, number>,
+  ): Array<{ kind: "item"; id: string; need: number; have: number }> {
+    const missing: Array<{ kind: "item"; id: string; need: number; have: number }> = [];
+    for (const [id, count] of goodsNeed) {
+      const have = this.countGoods(data, id);
+      if (have < count) missing.push({ kind: "item", id, need: count, have });
+    }
+    return missing;
+  }
+
+  /**
    * 扣除这一转后台配置的消耗道具（先全部预检、再统一扣）
    *
    * 三类消耗共用一份清单：绑定元宝走账本、货币道具与物品道具走背包格子。
@@ -2568,19 +2615,13 @@ export class RolesService {
     times: number,
   ): void {
     const bindGoldNeed = Math.max(0, Math.floor(Number(bindGoldCost) || 0));
-    const goodsNeed = new Map<string, number>();
-    for (const cost of costs) {
-      goodsNeed.set(cost.id, (goodsNeed.get(cost.id) ?? 0) + cost.count);
-    }
+    const goodsNeed = goodsNeedMap(costs);
     if (bindGoldNeed <= 0 && goodsNeed.size === 0) return;
 
     const bindGold = Math.max(0, Math.floor(Number(data.bindGold) || 0));
     const missing: Array<{ kind: string; id: string; need: number; have: number }> = [];
     if (bindGold < bindGoldNeed) missing.push({ kind: "bindGold", id: "", need: bindGoldNeed, have: bindGold });
-    for (const [id, count] of goodsNeed) {
-      const have = this.countGoods(data, id);
-      if (have < count) missing.push({ kind: "item", id, need: count, have });
-    }
+    missing.push(...this.missingGoodsOf(data, goodsNeed));
     if (missing.length) {
       const details = missing
         .map((item) => `${item.kind === "bindGold" ? "转生费用（绑定元宝）" : item.id}（需 ${item.need} / 有 ${item.have}）`)
