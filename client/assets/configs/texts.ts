@@ -627,7 +627,7 @@ export const uiTexts = {
   rebirth_stage_none: "尚未转生（累计等级 = 当前等级）",
   /** 快照里没有这一转（运营删了 / 还没配）—— 徽记与中栏都用它 */
   rebirth_stage_missing: "尚未配置",
-  /** 转生材料区：绑定元宝的名字（账本货币，不在物品总表里） */
+  /** 转生缺口提示：绑定元宝的名字（账本货币，不在物品总表里；材料区不再摆元宝槽） */
   rebirth_cost_bind_gold: "绑定元宝",
   /** 转生材料区：某一项材料不足的提示（拼进 errors 行） */
   rebirth_cost_shortage: "{name}不足（需 {need} / 有 {have}）",

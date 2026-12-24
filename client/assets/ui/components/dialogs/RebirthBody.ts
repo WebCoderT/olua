@@ -13,9 +13,9 @@ const { ccclass, property } = _decorator;
  * 左侧转数卡片、中栏徽记、右栏属性行仍由 `RebirthDialog` 运行时重建
  * （数据来自 `rebirthStages` 快照与角色身上的 `reborn` / `totalLevel`）。
  *
- * 两行 kv 的语义（与称号 / 军衔窗的「消耗 / 绑定元宝」不同，字段名沿用同一套 @property）：
- * - `costValue` = 这一转**要扣掉的等级**（= 该转门槛）；
- * - `balanceValue` = 玩家**当前等级**（转不转得动的直观对照）。
+ * 两行 kv 的语义（与称号 / 军衔窗的「消耗 / 当前余额」不同，字段名沿用同一套 @property）：
+ * - `costValue` = 这一转**需要达到的等级**（= 该转门槛）；
+ * - `balanceValue` = 这一转**需要的绑定元宝数量**（= 该转 `bindGoldCost`）。
  */
 /**
  * 转生弹窗 prefab 的节点契约
@@ -38,7 +38,7 @@ export const rebirthDialogPrefab = {
     infoSlot: "rebirth_info_slot",
     /** 右栏属性列表槽位 */
     attributeSlot: "rebirth_attribute_slot",
-    /** 右栏消耗区分隔线与两行 kv（消耗等级 / 当前等级） */
+    /** 右栏消耗区分隔线与两行 kv（转生等级 / 绑定元宝） */
     divider: "rebirth_cost_divider",
     cost: "rebirth_cost",
     costValue: "rebirth_cost_value",
@@ -64,7 +64,7 @@ export default class RebirthBody extends GrowthUpgradeBodyBase {
     return RebirthBody.prefab;
   }
 
-  /** 转生材料横向布局容器（运行时按管理端 costs 逐项挂 Slot.prefab + GoodSlot.prefab） */
+  /** 转生所需道具横向布局容器（运行时按管理端 costs 逐项挂 Slot.prefab + GoodSlot.prefab） */
   @property({ type: Node })
   public conditionItemsNode: Node | null = null;
 
