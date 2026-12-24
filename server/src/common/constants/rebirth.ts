@@ -5,6 +5,8 @@
  * 展示上限都读这一份 —— 抄几遍必然漂，而漂的表现是「后台能存、客户端显示成别的数」。
  */
 
+import type { RebirthCost } from "./rebirth-runtime";
+
 /** 门槛下限：1 级转生没有意义（转了也不掉级），但它是合法值，运营配错了自己会看出来 */
 export const REBIRTH_LEVEL_MIN = 1;
 
@@ -31,4 +33,19 @@ export const REBIRTH_TIMES_MAX = 100;
 export function defaultRebirthLabel(times: number): string {
   return `第 ${times} 转`;
 }
+
+/** 转生消耗道具的类别（种类联合的唯一定义在 `rebirth-runtime`，这里只重导出） */
+export type RebirthCostKind = RebirthCost["kind"];
+
+/** 类别取值域，供 DTO `@IsIn` 与管理端下拉共用 */
+export const REBIRTH_COST_KINDS: readonly RebirthCostKind[] = ["bindGold", "money", "item"];
+
+/** 一转最多配几种消耗 */
+export const REBIRTH_COSTS_MAX = 20;
+
+/** 单项消耗数量上限 */
+export const REBIRTH_COST_COUNT_MAX = 999_999;
+
+/** 道具 id 长度上限 */
+export const REBIRTH_COST_ID_MAX = 64;
 

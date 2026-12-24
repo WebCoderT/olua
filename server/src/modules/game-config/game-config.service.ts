@@ -67,6 +67,7 @@ import {
 } from "../../common/constants/effect";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
 import { REBIRTH_TIMES_MAX, defaultRebirthLabel } from "../../common/constants/rebirth";
+import { parseRebirthCosts, RebirthCost } from "../../common/constants/rebirth-runtime";
 import { RETURN_STONE_STACK_DEFAULT, returnStoneDraftOf } from "../../common/constants/return-stones";
 import { RED_PACKET_STACK_DEFAULT, redPacketDraftOf } from "../../common/constants/red-packets";
 import { parseNobleDiscount, serializeNobleStatusIds } from "../../common/constants/nobles";
@@ -170,6 +171,7 @@ import {
 } from "./dto/gift-pack.dto";
 import {
   CreateRebirthDto,
+  RebirthCostInputDto,
   RebirthDto,
   RebirthQueryDto,
   RemoveRebirthResultDto,
@@ -2143,10 +2145,12 @@ export class GameConfigService {
         `第 ${times} 转的门槛（${dto.levelNeed} 级）必须高于第 ${last.times} 转（${last.level_need} 级）`,
       );
     }
+    const costs = this.assertRebirthCosts(dto.costs);
     const row: RebirthRow = {
       times,
       level_need: dto.levelNeed,
       label: (dto.label ?? "").trim() || defaultRebirthLabel(times),
+      costs: JSON.stringify(costs),
       updated_at: Date.now(),
     };
     this.rebirthsRepo.insert(row);
@@ -2159,13 +2163,16 @@ export class GameConfigService {
    *
    * 门槛改完要同时满足**前后两侧**的单调：只改中间那一转也可能撞上下一转
    * （1000 / 2000 / 3000 里把第 2 转改成 3000）。`times` 不可改。
+   * `costs` 传了就整份替换（删一行 = 不再需要；空数组 = 清空），不传则保留原清单。
    */
   updateRebirth(times: number, dto: UpdateRebirthDto): RebirthDto {
     const existing = this.requireRebirth(times);
+    const costs = dto.costs === undefined ? parseRebirthCosts(existing.costs) : this.assertRebirthCosts(dto.costs);
     const next: RebirthRow = {
       ...existing,
       level_need: dto.levelNeed ?? existing.level_need,
       label: (dto.label ?? existing.label).trim() || defaultRebirthLabel(times),
+      costs: JSON.stringify(costs),
       updated_at: Date.now(),
     };
     if (next.level_need !== existing.level_need) {
@@ -3963,6 +3970,42 @@ export class GameConfigService {
     const row = this.rebirthsRepo.findByTimes(times);
     if (!row) throw BizException.notFound(BizCode.REBIRTH_NOT_FOUND, `第 ${times} 转的配置不存在`);
     return row;
+  }
+
+  /**
+   * 校验并归一化转生消耗清单（管理端写入的唯一闸）
+   *
+   * 三类消耗各有各的真相表：绑定元宝走角色账本、货币道具走 `money_items`、
+   * 物品道具走物品总表。界面是可视化选择器，服务端再验一次存在性与重复 ——
+   * 存进一个不存在的 id 会让玩家永远转不了，而且没有任何报错。
+   */
+  private assertRebirthCosts(costs: ReadonlyArray<RebirthCostInputDto> | undefined): RebirthCost[] {
+    const out: RebirthCost[] = [];
+    const seen = new Set<string>();
+    for (const cost of costs ?? []) {
+      const id = cost.kind === "bindGold" ? "" : String(cost.id ?? "").trim();
+      if (cost.kind !== "bindGold" && !id) {
+        throw new BizException(BizCode.PARAM_INVALID, "道具类消耗必须选一个道具");
+      }
+      const key = `${cost.kind}:${id}`;
+      if (seen.has(key)) {
+        throw new BizException(BizCode.PARAM_INVALID, `同一种消耗 ${id || "绑定元宝"} 不能重复配置，改数量即可`);
+      }
+      seen.add(key);
+      if (cost.kind === "money" && !this.moneyItems.findByKey(id)) {
+        throw new BizException(BizCode.PARAM_INVALID, `货币道具 ${id} 不存在（money_items 表里没有）`);
+      }
+      if (cost.kind === "item") {
+        if (!itemExists(id)) {
+          throw new BizException(BizCode.PARAM_INVALID, `物品道具 ${id} 不存在（物品总表里没有）`);
+        }
+        if (itemTypeOf(id) === "money") {
+          throw new BizException(BizCode.PARAM_INVALID, `货币道具 ${id} 请用「货币道具」类别配置`);
+        }
+      }
+      out.push({ kind: cost.kind, id, count: cost.count });
+    }
+    return out;
   }
 
   private requireLevelScroll(id: string): LevelScrollRow {

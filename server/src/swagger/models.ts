@@ -39,7 +39,7 @@ import { CreateMoneyItemDto, MoneyItemDto, MoneyItemPageDto, MoneyItemQueryDto, 
 import { CreateGiftPackDto, GiftPackDto, GiftPackItemDto, GiftPackPageDto, GiftPackQueryDto, RemoveGiftPackResultDto, UpdateGiftPackDto } from "../modules/game-config/dto/gift-pack.dto";
 import { CreateLevelScrollDto, LevelScrollDto, LevelScrollPageDto, LevelScrollQueryDto, RemoveLevelScrollResultDto, UpdateLevelScrollDto } from "../modules/game-config/dto/level-scroll.dto";
 import { CreateSkillBookDto, SkillBookDto, SkillBookPageDto, SkillBookQueryDto, UpdateSkillBookDto } from "../modules/game-config/dto/skill-book.dto";
-import { CreateRebirthDto, RebirthDto, RebirthPageDto, RebirthQueryDto, RemoveRebirthResultDto, UpdateRebirthDto } from "../modules/game-config/dto/rebirth.dto";
+import { CreateRebirthDto, RebirthCostDto, RebirthCostInputDto, RebirthDto, RebirthPageDto, RebirthQueryDto, RemoveRebirthResultDto, UpdateRebirthDto } from "../modules/game-config/dto/rebirth.dto";
 import {
   MonsterCardDto, MonsterCardPageDto, MonsterCardQueryDto, CreateMonsterCardDto, UpdateMonsterCardDto,
   RemoveMonsterCardResultDto, CardMaterialDto, MonsterCardStarDto, MonsterCardStarPageDto,
@@ -374,7 +374,9 @@ export const SWAGGER_MODELS = [
   MonsterCardStarQueryDto,
   MonsterCardStarBodyDto,
   RemoveMonsterCardStarResultDto,
-  // 转生（#1781）：一行 = 一转（门槛 + 等级属性倍率）
+  // 转生（#1781）：一行 = 一转（累计等级门槛 + 消耗道具清单）
+  RebirthCostDto,
+  RebirthCostInputDto,
   RebirthDto,
   RebirthPageDto,
   RebirthQueryDto,

@@ -1366,7 +1366,7 @@ export interface SkillBookRow {
 }
 
 /**
- * 转生配置（#1781 / #2073）：第 N 转要多少**累计等级**
+ * 转生配置（#1781 / #2073）：第 N 转要多少**累计等级**、要消耗哪些道具
  *
  * 一行 = 一转。`times` 是主键（1、2、3… 必须连续：第 2 转不存在就没有第 3 转），
  * 运营可增删改 —— **删行前必须确认没有玩家已经转到这个次数**（`GameConfigService.removeRebirth`），
@@ -1376,6 +1376,10 @@ export interface SkillBookRow {
  * 累计等级基准记成这个门槛，同时写进玩家存档的 `data.rebirths[].levelNeed`。
  * 之后累计等级按**存档里的历史**算 —— 运营后来把门槛改低，不会让老玩家已经
  * 拿到的累计等级缩水。
+ *
+ * `costs` 是转生消耗的道具清单 JSON：`[{ kind, id, count }]`（见 `common/constants/rebirth-runtime`），
+ * `kind` = `bindGold`（绑定元宝）/ `money`（货币道具）/ `item`（物品道具）。
+ * 空数组 = 只按等级门槛转生（兼容存量配置）；玩家侧扣减由 `RolesService.rebirth` 权威执行。
  *
  * 旧口径的 `attr_rate`（转 N 次属性乘几倍）已随 #2073 删除：属性按累计等级取曲线值，
  * 转生收益由累计等级体现，不再有第二个倍率。
@@ -1387,6 +1391,8 @@ export interface RebirthRow {
   level_need: number;
   /** 管理端展示名（如「一转」；客户端弹窗标题用） */
   label: string;
+  /** 消耗道具清单 JSON（`@see RebirthCost`；空数组 = 无额外消耗） */
+  costs: string;
   updated_at: number;
 }
 

@@ -33,6 +33,7 @@ import {
   skillOf,
   statusOf,
 } from "../../common/runtime-config-cache";
+import type { RebirthCost } from "../../common/runtime-config-cache";
 import { AccountRepository } from "../../database/repositories/account.repository";
 import { DrugRepository } from "../../database/repositories/drug.repository";
 import { MoneyItemRepository } from "../../database/repositories/money-item.repository";
@@ -2460,7 +2461,9 @@ export class RolesService {
    * 3. 属性按**累计等级**取等级曲线（1 转 1 级 = 61 级属性），**没有转生倍率**；
    * 4. 经验**清零**；
    * 5. 四维点数**不回收** —— 口径从「总点数 = 等级」变成「总点数 = 累计等级」，
-   *    转生不扣点、升级仍每级 +1，两边自然对上。
+   *    转生不扣点、升级仍每级 +1，两边自然对上；
+   * 6. 扣掉这一转后台配置的**消耗道具**（`rebirths.costs`：绑定元宝 / 货币道具 / 物品道具），
+   *    三类缺一不可，全部预检通过才一次落库。
    *
    * ## 为什么经验必须清零
    * 不清的话，60 级那一档剩下的经验会套在 1 级上：`resolveLevelUp` 的 while 循环
@@ -2475,11 +2478,12 @@ export class RolesService {
    * - 20007 角色被踢下线；
    * - 20006 修订号对不上（与存档 / 加点同一把锁）；
    * - 50156 没有下一转（没配 / 已到最后一转）；
-   * - 50157 等级不够（`data` 带 `need` / `level`，客户端显示「还差 N 级」）。
+   * - 50157 等级不够（`data` 带 `need` / `level`，客户端显示「还差 N 级」）；
+   * - 50181 消耗道具不足（`details` 带 `missing` 明细，一点都不扣）。
    *
    * 写档一次完成：`level` 列 + `reborn` / `reborn_offset` 两列 + `data.level` / `data.exp` /
-   * `data.rebirths` 一起落，`revision + 1`。中间任何一步失败都不会留下「扣了级没加次数」
-   * 这种半截状态（`persistOrConflict` 是唯一的写点）。
+   * `data.rebirths` + `data.bindGold` / `data.bag` 一起落，`revision + 1`。中间任何一步失败
+   * 都不会留下「扣了道具没转生」或「扣了级没加次数」这种半截状态（`persistOrConflict` 是唯一的写点）。
    */
   rebirth(accountId: string, roleId: string, dto: RebirthRequestDto): RebirthResultDto {
     const account = this.mustAccount(accountId);
@@ -2516,6 +2520,9 @@ export class RolesService {
       );
     }
 
+    // 后台配置的消耗道具：先预检三类全部够，再统一扣；任何一项不足整单拒绝（50181）
+    this.consumeRebirthCosts(data, next.costs, next.times);
+
     // #2073：转生后当前等级**回到 1 级**（不再「等级 -= 门槛」），属性按累计等级取曲线值。
     // 存进 0 级会让等级曲线查不到属性，所以下限仍是 1。
     const levelAfter = 1;
@@ -2544,6 +2551,58 @@ export class RolesService {
     const result = RebirthResultDto.fromRow(row, account.online_role_id, { levelBefore: level, levelSpent: next.level_need });
     this.strokeOnlineVitals(result, roleId);
     return result;
+  }
+
+  /**
+   * 扣除这一转后台配置的消耗道具（先全部预检、再统一扣）
+   *
+   * 三类消耗共用一份清单：绑定元宝走账本、货币道具与物品道具走背包格子。
+   * 与出售 / 任务交付同一条 `takeGoodsFromBag` 出口 —— 只改格子的 count，
+   * `bound` / `from` 格子元数据原样保留（#816）。任何一项不足都抛 50181，
+   * 此时 `data` 尚未落库，玩家一个道具都不会少。
+   */
+  private consumeRebirthCosts(
+    data: Record<string, unknown>,
+    costs: ReadonlyArray<RebirthCost>,
+    times: number,
+  ): void {
+    if (!costs.length) return;
+    let bindGoldNeed = 0;
+    const goodsNeed = new Map<string, { kind: RebirthCost["kind"]; id: string; count: number }>();
+    for (const cost of costs) {
+      if (cost.kind === "bindGold") {
+        bindGoldNeed += cost.count;
+      } else {
+        const entry = goodsNeed.get(cost.id);
+        if (entry) entry.count += cost.count;
+        else goodsNeed.set(cost.id, { kind: cost.kind, id: cost.id, count: cost.count });
+      }
+    }
+
+    const bindGold = Math.max(0, Math.floor(Number(data.bindGold) || 0));
+    const missing: Array<{ kind: string; id: string; need: number; have: number }> = [];
+    if (bindGold < bindGoldNeed) missing.push({ kind: "bindGold", id: "", need: bindGoldNeed, have: bindGold });
+    for (const entry of goodsNeed.values()) {
+      const have = this.countGoods(data, entry.id);
+      if (have < entry.count) missing.push({ kind: entry.kind, id: entry.id, need: entry.count, have });
+    }
+    if (missing.length) {
+      const details = missing
+        .map((item) => `${item.kind === "bindGold" ? "绑定元宝" : item.id}（需 ${item.need} / 有 ${item.have}）`)
+        .join("、");
+      throw new BizException(BizCode.REBIRTH_COST_NOT_ENOUGH, `第 ${times} 转所需道具不足：${details}`, HttpStatus.BAD_REQUEST, {
+        missing,
+        times,
+      });
+    }
+
+    if (bindGoldNeed > 0) data.bindGold = bindGold - bindGoldNeed;
+    for (const entry of goodsNeed.values()) {
+      this.takeGoodsFromBag(data, entry.id, entry.count, {
+        code: BizCode.REBIRTH_COST_NOT_ENOUGH,
+        message: `第 ${times} 转所需道具不足：${entry.id}`,
+      });
+    }
   }
 
   /**

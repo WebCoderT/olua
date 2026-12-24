@@ -7856,6 +7856,21 @@ export type UpdateSkillBook = {
   bindOnDrop: boolean;
 };
 
+export type RebirthCost = {
+  /**
+   * 消耗类别：bindGold 绑定元宝 / money 货币道具 / item 物品道具
+   */
+  kind: "bindGold" | "money" | "item";
+  /**
+   * 道具 id（bindGold 恒为空串）
+   */
+  id: string;
+  /**
+   * 所需数量
+   */
+  count: number;
+};
+
 export type Rebirth = {
   /**
    * 第几转（1 起连续；就是这个配置行的身份）
@@ -7869,6 +7884,10 @@ export type Rebirth = {
    * 展示名（客户端弹窗标题）
    */
   label: string;
+  /**
+   * 转生所需道具清单（绑定元宝 / 货币道具 / 物品道具；空数组 = 只按等级转）
+   */
+  costs: RebirthCost[];
   /**
    * 最近更新时间（毫秒）
    */
@@ -7894,6 +7913,21 @@ export type RebirthPage = {
   list: Rebirth[];
 };
 
+export type RebirthCostInput = {
+  /**
+   * 消耗类别：bindGold / money / item
+   */
+  kind: "bindGold" | "money" | "item";
+  /**
+   * 道具 id（bindGold 不传或填空串；money 必须是 money_items 表里的 id；item 必须是背包物品总表里的 id）
+   */
+  id?: string;
+  /**
+   * 所需数量
+   */
+  count: number;
+};
+
 export type CreateRebirth = {
   /**
    * 这一转要求的累计等级（角色累计等级 `>=` 它才能转）
@@ -7903,6 +7937,10 @@ export type CreateRebirth = {
    * 展示名（缺省「第 N 转」）
    */
   label?: string;
+  /**
+   * 转生所需道具清单（可空；最多 20 条，同类别同 id 不得重复）
+   */
+  costs?: RebirthCostInput[];
 };
 
 export type UpdateRebirth = {
@@ -7914,6 +7952,10 @@ export type UpdateRebirth = {
    * 展示名（不传则不改）
    */
   label?: string;
+  /**
+   * 转生所需道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空）
+   */
+  costs?: RebirthCostInput[];
 };
 
 export type RemoveRebirthResult = {

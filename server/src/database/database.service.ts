@@ -163,6 +163,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.logger.warn(`rebirths.attr_rate 即将删除（当前 ${total} 行配置，倍率已由累计等级取代，#2073）`);
       this.dropColumnIfExists("rebirths", "attr_rate");
     }
+    // 转生消耗道具：存量库补一列 JSON 文本，默认 `[]` = 沿用原来「只按等级转」的口径
+    if (this.hasTable("rebirths") && !this.hasColumn("rebirths", "costs")) {
+      this.ensureColumn("rebirths", "costs", "TEXT NOT NULL DEFAULT '[]'");
+      this.logger.log("rebirths.costs 已加列（转生消耗道具清单，默认 []）");
+    }
     if (this.hasTable("roles") && !this.hasColumn("roles", "reborn")) {
       this.ensureColumn("roles", "reborn", "INTEGER NOT NULL DEFAULT 0");
       this.ensureColumn("roles", "reborn_offset", "INTEGER NOT NULL DEFAULT 0");
@@ -1221,11 +1226,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 转生配置（#1781 / #2073）：一行 = 一转。times 必须从 1 起连续，
       -- 「第 2 转不存在」时下一转为 null = 转不了了（不跳号）。
       -- level_need 是**累计等级**门槛（第 N 转 = 60 × N）；#2073 起没有 attr_rate 倍率列。
-      -- 删行前由 service 层校验「没有玩家已经转到这个次数」—— 见 rows.ts 的 RebirthRow。
+      -- costs 是消耗道具清单 JSON（[{kind,id,count}]，kind = bindGold / money / item）；
+      -- 空数组 = 这一转不额外消耗道具。删行前由 service 层校验「没有玩家已经转到这个次数」—— 见 rows.ts 的 RebirthRow。
       CREATE TABLE IF NOT EXISTS rebirths (
         times      INTEGER PRIMARY KEY,
         level_need INTEGER NOT NULL DEFAULT 1,
         label      TEXT    NOT NULL DEFAULT '',
+        costs      TEXT    NOT NULL DEFAULT '[]',
         updated_at INTEGER NOT NULL DEFAULT 0
       );
 
