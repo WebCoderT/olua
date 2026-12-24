@@ -17171,7 +17171,7 @@
     },
     "/admin/mall/goods": {
       "get": {
-        "description": "商品 = 运营手动上架的装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。\n\n- 检索：`categoryId`（**商城分类**）+ `keyword`（id 与名称）+ `level`（物品等级）+ `kind` / `slot`；\n- 回包带 `levels`（当前分类范围内出现过的物品等级，给等级下拉用）；\n- 排序：分类序 → 物品等级 → id。上架后本体被删的孤儿行照实列出（名称退回 id），便于清理。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "商品 = 运营手动上架的装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。\n\n- 检索：`categoryId`（**商城分类**）+ `keyword`（id 与名称）+ `level`（物品等级）+ `kind` / `slot`；\n- 回包带 `levels`（当前分类范围内出现过的物品等级，给等级下拉用）；\n- 排序：分类序 → 物品等级 → id。上架后本体被删的孤儿行照实列出（名称退回 id），便于清理。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminMall.listGoods",
         "parameters": [
           {
@@ -17254,7 +17254,7 @@
             "name": "kind",
             "required": false,
             "in": "query",
-            "description": "按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）",
+            "description": "按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）",
             "schema": {
               "type": "string"
             }
@@ -17315,7 +17315,7 @@
         }
       },
       "post": {
-        "description": "把一件装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具挂到某个分类下（时装买进玩家拥有清单、不进背包；货币道具买进背包、使用后按面值入账；缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。\n\n- 商品 id 不在目录（装备变体 + drugs + skill_books + fashions + gift_packs + money_items）→ 404（`50021`）；分类不存在 → 404（`50025`）。\n- 定价不变式：**回收价 ≤ 售价 × 50%**，**货币道具售价须 ≥ 使用面值（等额即可）**，否则 409（`50045`）—— 杜绝买进变现刷绑定元宝。\n- 已上架再上架 → 409（`50026`，一件物品全商城只能挂一行；想换分类直接 PATCH 商品的 `categoryId`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "把一件装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品挂到某个分类下（时装买进玩家拥有清单、不进背包；货币道具买进背包、使用后按面值入账；缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。\n\n- 商品 id 不在目录（装备变体 + drugs + skill_books + fashions + gift_packs + money_items + items）→ 404（`50021`）；分类不存在 → 404（`50025`）。\n- 定价不变式：**回收价 ≤ 售价 × 50%**，**货币道具售价须 ≥ 使用面值（等额即可）**，否则 409（`50045`）—— 杜绝买进变现刷绑定元宝。\n- 已上架再上架 → 409（`50026`，一件物品全商城只能挂一行；想换分类直接 PATCH 商品的 `categoryId`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMall.createGood",
         "parameters": [],
         "requestBody": {
@@ -17372,7 +17372,7 @@
     },
     "/admin/mall/catalog": {
       "get": {
-        "description": "上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 技能书（`skill_books`）+ 时装（`fashions`）+ 礼包（`gift_packs`）+ 货币道具（`money_items`）拼成同一形状。\n\n- `category` 是**物品自己的分类**：装备填部位 key（weapon / cloth …），药品填 `drug`，技能书填 `skill_book`，时装填 `fashion`，礼包填 `gift`，货币道具填 `money`，留空 = 全部；\n- `level` 精确匹配等级（留空 = 全部）；`keyword` 模糊匹配 id 与名称；\n- 回包带 `levels`（当前分类下出现过的等级，给等级下拉用）与每行的 `listed`（已在商城上架）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 技能书（`skill_books`）+ 时装（`fashions`）+ 礼包（`gift_packs`）+ 货币道具（`money_items`）+ 物品（`items`）拼成同一形状。\n\n- `category` 是**物品自己的分类**：装备填部位 key（weapon / cloth …），药品填 `drug`，技能书填 `skill_book`，时装填 `fashion`，礼包填 `gift`，货币道具填 `money`，物品填 `item`，留空 = 全部；\n- `level` 精确匹配等级（留空 = 全部）；`keyword` 模糊匹配 id 与名称；\n- 回包带 `levels`（当前分类下出现过的等级，给等级下拉用）与每行的 `listed`（已在商城上架）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminMall.listCatalog",
         "parameters": [
           {
@@ -17437,7 +17437,7 @@
             "name": "category",
             "required": false,
             "in": "query",
-            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）；留空 = 全部",
+            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）；留空 = 全部",
             "schema": {
               "type": "string"
             }
@@ -41455,7 +41455,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；技能书为其 skill_books.id；时装为其 fashions.id）"
+            "description": "商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；技能书为其 skill_books.id；时装为其 fashions.id；货币道具为其 money_items.id；物品为其 items.id）"
           },
           "categoryId": {
             "type": "string",
@@ -41463,15 +41463,15 @@
           },
           "kind": {
             "type": "string",
-            "description": "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）"
+            "description": "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）"
           },
           "label": {
             "type": "string",
-            "description": "显示名（装备取变体名，药品取 drugs.label，技能书取 skill_books.label，时装取 fashions.label）"
+            "description": "显示名（取各自数据表的 label：装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品）"
           },
           "icon": {
             "type": "string",
-            "description": "图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon，技能书取 skill_books.icon，时装取 fashions.icon）"
+            "description": "图标（resources 相对路径；取各自数据表的 icon）"
           },
           "slot": {
             "type": "string",
@@ -41578,11 +41578,11 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id）"
+            "description": "物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id / 货币道具 id / 物品 id）"
           },
           "kind": {
             "type": "string",
-            "description": "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）"
+            "description": "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）"
           },
           "label": {
             "type": "string",
@@ -51420,7 +51420,7 @@
           },
           "category": {
             "type": "string",
-            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）；留空 = 全部"
+            "description": "物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）；留空 = 全部"
           },
           "level": {
             "type": "number",
@@ -51475,7 +51475,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）"
+            "description": "按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）"
           },
           "level": {
             "type": "number",

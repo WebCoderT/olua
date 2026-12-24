@@ -9849,7 +9849,7 @@ export type MallCategoryRemove = {
 
 export type MallGoodItem = {
   /**
-   * 商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；技能书为其 skill_books.id；时装为其 fashions.id）
+   * 商品 id（装备变体 id，如 cloth_1_p3s2；药品为其 drugs.id；技能书为其 skill_books.id；时装为其 fashions.id；货币道具为其 money_items.id；物品为其 items.id）
    */
   id: string;
   /**
@@ -9857,15 +9857,15 @@ export type MallGoodItem = {
    */
   categoryId: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）
+   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）
    */
   kind: string;
   /**
-   * 显示名（装备取变体名，药品取 drugs.label，技能书取 skill_books.label，时装取 fashions.label）
+   * 显示名（取各自数据表的 label：装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品）
    */
   label: string;
   /**
-   * 图标（resources 相对路径；装备取基础件图标，药品取 drugs.icon，技能书取 skill_books.icon，时装取 fashions.icon）
+   * 图标（resources 相对路径；取各自数据表的 icon）
    */
   icon: string;
   /**
@@ -9935,11 +9935,11 @@ export type MallGoodPage = {
 
 export type MallCatalogItem = {
   /**
-   * 物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id）
+   * 物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id / 货币道具 id / 物品 id）
    */
   id: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）
+   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）
    */
   kind: string;
   /**
@@ -16131,7 +16131,7 @@ export type MallCatalogQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）；留空 = 全部
+   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）；留空 = 全部
    */
   category?: string;
   /**
@@ -16170,7 +16170,7 @@ export type MallGoodQuery = {
    */
   slot?: string;
   /**
-   * 按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）
+   * 按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）
    */
   kind?: string;
   /**

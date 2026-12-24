@@ -244,6 +244,10 @@ export const uiTexts = {
    */
   mall_good_kind_money: "货币道具",
   /**
+   * 卡片品质行里表示「物品」（材料 / 其它）的那两个字（#2362：商城上架 items 后类别行不能写成「药品」）
+   */
+  mall_good_kind_item: "物品",
+  /**
    * 商城卡片上的价格（{value} = configs/mall.getMallPrice 的结果）
    *
    * 带单位：卡片右侧孤零零一个数字会被读成「数量」而不是「要花多少」。

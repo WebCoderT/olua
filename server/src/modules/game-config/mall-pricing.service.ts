@@ -3,6 +3,7 @@ import { BizCode } from "../../common/constants/biz-code";
 import { BizException } from "../../common/errors/biz.exception";
 import { equipmentLevelOf, equipmentSlotOf, itemLabelOf, sellPriceOf, skillOf } from "../../common/runtime-config-cache";
 import { DrugRepository } from "../../database/repositories/drug.repository";
+import { ItemRepository } from "../../database/repositories/item.repository";
 import { SkillBookRepository } from "../../database/repositories/skill-book.repository";
 import { EquipmentRepository } from "../../database/repositories/equipment.repository";
 import { FashionRepository } from "../../database/repositories/fashion.repository";
@@ -27,6 +28,7 @@ import {
   MALL_CATEGORY_DRUG,
   MALL_CATEGORY_FASHION,
   MALL_CATEGORY_GIFT,
+  MALL_CATEGORY_ITEM,
   MALL_CATEGORY_MONEY,
   MALL_CATEGORY_SKILL_BOOK,
   MALL_DAILY_LIMIT_MAX,
@@ -40,20 +42,20 @@ import {
 import { todayResetDay } from "../../common/utils/daily-clock";
 
 /**
- * 商品目录里的一行（商品本体 = 装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具，来自各自的表；上架校验与展示共用）
+ * 商品目录里的一行（商品本体 = 装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品，来自各自的表；上架校验与展示共用）
  *
  * 品类（`kind`）决定展示字段怎么读：装备有部位与前后缀，其余都没有（`slot` 空、两位 0）。
  */
 interface CatalogEntry {
   id: string;
-  /** equipment（装备变体）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具） */
+  /** equipment（装备变体）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品） */
   kind: string;
   label: string;
-  /** resources 相对路径（装备取基础件图标，药品取 drugs.icon，时装取 fashions.icon） */
+  /** resources 相对路径（装备取基础件图标，其余取各自表的 icon） */
   icon: string;
-  /** 部位（药品 / 时装空串） */
+  /** 部位（非装备空串） */
   slot: string;
-  /** 装备等级需求 / 药品等级 / 时装恒 0 */
+  /** 装备等级需求 / 药品等级 / 物品等级 / 技能书取教会技能的等级需求 / 其余恒 0 */
   level: number;
   /** 前缀序号（品质）—— 同一件装备 15 个变体同名，只有这两个序号能分辨；药品恒 0 */
   prefix: number;
@@ -86,6 +88,7 @@ export class MallPricingService {
     private readonly variants: EquipmentVariantRepository,
     private readonly equipments: EquipmentRepository,
     private readonly drugs: DrugRepository,
+    private readonly items: ItemRepository,
     private readonly skillBooks: SkillBookRepository,
     private readonly fashions: FashionRepository,
     private readonly giftPacks: GiftPackRepository,
@@ -180,7 +183,7 @@ export class MallPricingService {
   }
 
   /**
-   * 上架弹窗的候选物品目录（#763）：装备变体 + 药品 + 技能书 + 时装 + 礼包 + 货币道具，按 **分类（部位 / 品类）与等级** 筛
+   * 上架弹窗的候选物品目录（#763 / #2362）：装备变体 + 药品 + 技能书 + 时装 + 礼包 + 货币道具 + 物品，按 **分类（部位 / 品类）与等级** 筛
    *
    * 弹窗不再自己拼 `equipmentVariantsApi` —— 两类物品的字段口径不同（药品没有部位与前后缀），
    * 统一在这里拼成同一形状，管理端只认 `kind / slot / level` 三个筛选键。
@@ -200,7 +203,8 @@ export class MallPricingService {
         query.category === MALL_CATEGORY_SKILL_BOOK ||
         query.category === MALL_CATEGORY_FASHION ||
         query.category === MALL_CATEGORY_GIFT ||
-        query.category === MALL_CATEGORY_MONEY
+        query.category === MALL_CATEGORY_MONEY ||
+        query.category === MALL_CATEGORY_ITEM
       ) {
         return entry.kind === query.category;
       }
@@ -237,7 +241,7 @@ export class MallPricingService {
     return { list, total, page, size, levels };
   }
 
-  /** 上架：商品 id 必须在目录里（装备变体 / 药品 / 技能书 / 时装 / 礼包，404 50021）、分类必须存在（404 50025）、不能重复上架（409 50026） */
+  /** 上架：商品 id 必须在目录里（装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品，404 50021）、分类必须存在（404 50025）、不能重复上架（409 50026） */
   createGood(dto: CreateMallGoodDto): MallGoodItemDto {
     this.requireCategory(dto.categoryId);
     const entry = this.requireCatalogEntry(dto.id);
@@ -428,11 +432,11 @@ export class MallPricingService {
   }
 
   /**
-   * 目录校验（上架时用；目录 = 装备全量变体 + 药品 + 技能书 + 时装 + 礼包 + 货币道具，现查库）
+   * 目录校验（上架时用；目录 = 装备全量变体 + 药品 + 技能书 + 时装 + 礼包 + 货币道具 + 物品，现查库）
    *
    * 装备先按 runtime cache 判存在（与结算同源），药品查 `drugs` 表，技能书查 `skill_books`，
-   * 时装查 `fashions`，礼包查 `gift_packs`，货币道具查 `money_items` —— 六类物品的
-   * 「在不在目录里」是各自的表，不能只留装备那条，否则后五类永远上不了架。
+   * 时装查 `fashions`，礼包查 `gift_packs`，货币道具查 `money_items`，物品查 `items` ——
+   * 七类物品的「在不在目录里」是各自的表，不能只留装备那条，否则后六类永远上不了架。
    */
   private requireCatalogEntry(id: string): CatalogEntry {
     const equipLevel = equipmentLevelOf(id);
@@ -518,7 +522,22 @@ export class MallPricingService {
         suffix: 0,
       };
     }
-    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具）`);
+    // 物品（#2362）：items 表里的材料 / 其它，买进背包；回收价由 sellPriceOf 读同一张表，
+    // 定价时自动走「回收价 ≤ 售价 × 50%」不变式，购买入包走 itemTypeOf / resolveMaxStack 现成链路。
+    const item = this.items.findByKey(id);
+    if (item) {
+      return {
+        id,
+        kind: "item",
+        label: item.label,
+        icon: item.icon,
+        slot: "",
+        level: Number(item.level) || 0,
+        prefix: 0,
+        suffix: 0,
+      };
+    }
+    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品）`);
   }
 
   /** 上架行 + 目录 → 展示视图（孤儿行 label 退回 id，照实显示便于运营清理） */
@@ -568,10 +587,11 @@ export class MallPricingService {
   }
 
   /**
-   * 商城目录（= 全部装备变体 + 全部药品 + 全部技能书 + 全部时装 + 全部礼包 + 全部货币道具 + 名称 / 图标 / 部位 / 等级 / 前后缀序号），每次现查库
+   * 商城目录（= 全部装备变体 + 全部药品 + 全部技能书 + 全部时装 + 全部礼包 + 全部货币道具 + 全部物品 + 名称 / 图标 / 部位 / 等级 / 前后缀序号），每次现查库
    *
    * 排序：装备在前（部位序 `equipment_slots.sort_order` → 等级 → id），药品在后（等级 → id），
-   * 技能书按等级 → id，时装与礼包随后（id 升序），货币道具最后（按面值升序，与 `money_items.listAll()` 同序）。
+   * 技能书按等级 → id，时装与礼包随后（id 升序），货币道具（按面值升序，与 `money_items.listAll()` 同序），
+   * 物品最后（等级 → id）。
    * 非装备都没有部位，混排会让「武器」和「金创药」交替出现。
    */
   private catalogEntries(): CatalogEntry[] {
@@ -649,7 +669,18 @@ export class MallPricingService {
       prefix: 0,
       suffix: 0,
     }));
-    return equipments.concat(drugs, books, fashions, gifts, money);
+    const items: CatalogEntry[] = this.items.list({ ...ALL }).map((row) => ({
+      id: row.id,
+      kind: "item",
+      label: row.label,
+      icon: row.icon,
+      slot: "",
+      level: Number(row.level) || 0,
+      prefix: 0,
+      suffix: 0,
+    }));
+    items.sort((a, b) => a.level - b.level || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    return equipments.concat(drugs, books, fashions, gifts, money, items);
   }
 
   /** 基础件的图标路径（上架响应里给一件装备时用；查不到返回空串，管理端显示占位图） */
