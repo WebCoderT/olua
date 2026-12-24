@@ -4,7 +4,7 @@
  *
  * 只校验逻辑接线，不锁具体数值 / 文案外观：
  * 1. 服务端目录：品类 / 分类含 money、注入 MoneyItemRepository、上架校验与目录拼装认 money_items；
- * 2. 定价不变式：货币面值参与 ensurePriceSane（杜绝低价买进使用刷绑定元宝）；
+ * 2. 定价不变式：货币面值参与 ensurePriceSane 且售价 ≥ 面值（等额即可，杜绝低价买进使用刷绑定元宝）；
  * 3. 管理端：商城上架弹窗有货币道具分类与徽标；物品配置页有新建 / 删除入口；
  * 4. 客户端：可售清单含 moneyItems、购买本地预检放行、商城卡片类别行分流；
  * 5. 生成物：openapi / 双端 api 模型已同步。
@@ -38,7 +38,7 @@ try {
   check(/kind:\s*"money"/.test(pricing), "目录条目标 kind=money");
   check(/const money = this\.moneyItems\.findByKey\(id\)/.test(pricing), "上架校验查 money_items 表");
   check(/query\.category === MALL_CATEGORY_MONEY/.test(pricing), "目录分类筛选按 kind 匹配货币道具");
-  check(/const faceValue = money \?/.test(pricing) && /Math\.max\(recycle, faceValue\)/.test(pricing), "定价不变式把货币面值纳入可变现金额");
+  check(/const faceValue = money \?/.test(pricing) && /if \(faceValue > price\)/.test(pricing), "定价不变式：货币面值 ≤ 售价（等额即可）");
 
   // ── 2. 管理端物品增删 ──
   const itemController = read("server/src/modules/game-config/admin-item.controller.ts");
