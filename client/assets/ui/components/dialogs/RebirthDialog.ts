@@ -243,11 +243,8 @@ export default class RebirthDialog extends BaseDialog {
       const goodSlot = GoodSlotView.instantiate();
       goodSlot.name = GOOD_SLOT_NODE_NAME;
       slot.addChild(goodSlot);
-      // 材料槽只是「所需清单」，不弹悬停详情
-      goodSlot.getComponent(GoodSlotView)!.apply(
-        { good: costGood(cost), count: cost.count },
-        { onHover: () => {} },
-      );
+      // 不传 handlers：走 GoodSlotView 内建悬停详情（bindGoodHoverDetail），鼠标移入即弹统一物品详情
+      goodSlot.getComponent(GoodSlotView)!.apply({ good: costGood(cost), count: cost.count });
     });
   }
 
