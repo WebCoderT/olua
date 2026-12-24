@@ -4,7 +4,7 @@
  *
  * 盯的不变量：
  * 一、商城目录纳入 money_items：catalog?category=money 查得到、kind=money；
- * 二、定价不变式：货币面值等同「可变现金额」，售价须 ≥ 面值 × 2（否则 409 50045），改价同理；
+ * 二、定价不变式：货币面值等同「可变现金额」，售价须 ≥ 面值（等额即可，低于面值 409 50045），改价同理；
  * 三、上架 / 列表 / 快照 / 限购视图同源；
  * 四、购买链路：扣绑元、货币道具进背包，使用后按服务端面值入账（客户端报不了金额）；
  * 五、管理端物品配置：POST /admin/items 新建（重复 409 50059）、PATCH 编辑、DELETE 删除（不存在 404 50018），快照同步。
@@ -125,31 +125,31 @@ function findCell(bag, goodId) {
     checkEqual(entry && entry.label, "测试绑元券（100）", "目录带货币道具名称");
     checkEqual(entry && entry.icon, "item/currency/gold-100", "目录带货币道具图标");
 
-    group("二、定价不变式：面值 ≤ 售价 × 50%");
+    group("二、定价不变式：面值 ≤ 售价（等额可上架）");
     const tooCheap = await api("POST", "admin/mall/goods", {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { id: moneyId, categoryId: mallCatId, price: 99 },
+    });
+    check(tooCheap.status === 409 && tooCheap.code === 50045, "售价低于面值（99 < 100）被拒 → 409/50045", `${tooCheap.status}/${tooCheap.code}`);
+    const listed = await api("POST", "admin/mall/goods", {
       token: adminToken, zoneId: ADMIN_ZONE,
       body: { id: moneyId, categoryId: mallCatId, price: 100 },
     });
-    check(tooCheap.status === 409 && tooCheap.code === 50045, "售价=面值（100）被拒 → 409/50045", `${tooCheap.status}/${tooCheap.code}`);
-    const listed = await api("POST", "admin/mall/goods", {
-      token: adminToken, zoneId: ADMIN_ZONE,
-      body: { id: moneyId, categoryId: mallCatId, price: 250 },
-    });
-    check(listed.code === 0, "售价 250（≥ 面值 ×2）上架成功", listed.message);
+    check(listed.code === 0, "售价 100（= 面值，等额）上架成功", listed.message);
     checkEqual(listed.data && listed.data.kind, "money", "上架回执 kind=money");
     const goodsList = await api("GET", `admin/mall/goods?categoryId=${mallCatId}`, {
       token: adminToken, zoneId: ADMIN_ZONE,
     });
     check(goodsList.code === 0 && goodsList.data.list.some((x) => x.id === moneyId && x.kind === "money"), "管理端商品表列出货币道具");
     const badReprice = await api("PATCH", `admin/mall/goods/${moneyId}`, {
-      token: adminToken, zoneId: ADMIN_ZONE, body: { price: 199 },
+      token: adminToken, zoneId: ADMIN_ZONE, body: { price: 99 },
     });
-    check(badReprice.status === 409 && badReprice.code === 50045, "改价低于面值 ×2 被拒 → 409/50045", `${badReprice.status}/${badReprice.code}`);
+    check(badReprice.status === 409 && badReprice.code === 50045, "改价低于面值（99 < 100）被拒 → 409/50045", `${badReprice.status}/${badReprice.code}`);
 
     group("三、快照 / 限购视图同源");
     const snap = await api("GET", "game-config", { token: playerToken });
     check(snap.code === 0, "拉配置快照", snap.message);
-    check((snap.data.mallGoods || []).some((x) => x.id === moneyId && x.price === 250), "快照含上架货币道具");
+    check((snap.data.mallGoods || []).some((x) => x.id === moneyId && x.price === 100), "快照含上架货币道具");
     check((snap.data.moneyItems || []).some((x) => x.id === moneyId), "快照含货币道具本体");
 
     group("四、购买入包 → 使用后按服务端面值入账");
@@ -164,7 +164,7 @@ function findCell(bag, goodId) {
       token: playerToken, body: { goodId: moneyId, revision: buyRev },
     });
     check(bought.code === 0, "商城购买货币道具", bought.message);
-    checkEqual(bought.data && bought.data.consumed, 250, "按上架价扣 250 绑元");
+    checkEqual(bought.data && bought.data.consumed, 100, "按上架价扣 100 绑元（等额）");
     checkEqual(countOf(bought.data && bought.data.data && bought.data.data.bag, moneyId), 1, "货币道具买进背包 ×1");
     const limits = await api("GET", `roles/${roleId}/mall-limits`, { token: playerToken });
     check(limits.code === 0 && (limits.data.list || []).some((x) => x.goodId === moneyId), "限购视图含该商品");
@@ -176,8 +176,8 @@ function findCell(bag, goodId) {
     });
     check(used.code === 0, "使用买来的货币道具", used.message);
     checkEqual(used.data && used.data.amount, 100, "入账金额读服务端面值 = 100");
-    checkEqual(used.data && used.data.balance, 1000 - 250 + 100, "回执入账后余额 = 850");
-    checkEqual(used.data && used.data.data && used.data.data.bindGold, 850, "存档 bindGold = 850");
+    checkEqual(used.data && used.data.balance, 1000 - 100 + 100, "回执入账后余额 = 1000（等额不赚不亏）");
+    checkEqual(used.data && used.data.data && used.data.data.bindGold, 1000, "存档 bindGold = 1000");
     checkEqual(countOf(used.data && used.data.data && used.data.data.bag, moneyId), 0, "货币道具格已扣除");
 
     group("五、管理端物品配置：新建 / 重复 / 快照 / 编辑 / 删除");

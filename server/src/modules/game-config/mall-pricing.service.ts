@@ -391,18 +391,23 @@ export class MallPricingService {
   ensurePriceSane(goodId: string, raw: number): number {
     const price = Math.max(0, Math.floor(raw));
     const recycle = Math.max(0, Math.floor(sellPriceOf(goodId) ?? 0));
-    // 货币道具（#2352）：使用后直接入账 amount 绑定元宝，等价于「可变现金额」。
-    // 与回收价取较大者一起受 `≤ 售价 × 50%` 约束，否则低价买进、用掉就能净赚绑定元宝，
+    const recycleCap = Math.floor(price * MALL_RECYCLE_RATIO_MAX);
+    if (recycle > recycleCap) {
+      throw BizException.conflict(
+        BizCode.MALL_PRICE_INVALID,
+        `定价不合法：${goodId} 的回收价 ${recycle} 高于售价 ${price} 的 ${MALL_RECYCLE_RATIO_MAX * 100}%（上限 ${recycleCap}）—— 这样的商品买进卖出就能刷绑定元宝`,
+      );
+    }
+    // 货币道具（#2352 / #2356）：使用后直接入账 amount 绑定元宝，等价于「可变现金额」。
+    // 口径：售价只需 ≥ 面值（等额即可，不要求 2 倍）；低于面值就有「买进使用净赚」口子，
     // 与 #814 / C3 的「买进卖出刷钱」是同一条不变式（只是变现出口从回收变成使用）。
     // 现查库而不是读 runtime cache：管理端刚改完面值，下一次上架 / 购买就该按新面值判。
     const money = this.moneyItems.findByKey(goodId);
     const faceValue = money ? Math.max(0, Math.floor(Number(money.amount) || 0)) : 0;
-    const cashable = Math.max(recycle, faceValue);
-    if (cashable > price * MALL_RECYCLE_RATIO_MAX) {
-      const reason = faceValue > recycle ? `使用面值 ${faceValue}` : `回收价 ${recycle}`;
+    if (faceValue > price) {
       throw BizException.conflict(
         BizCode.MALL_PRICE_INVALID,
-        `定价不合法：${goodId} 的${reason}高于售价 ${price} 的 ${MALL_RECYCLE_RATIO_MAX * 100}%（上限 ${Math.floor(price * MALL_RECYCLE_RATIO_MAX)}）—— 这样的商品买进变现就能刷绑定元宝`,
+        `定价不合法：${goodId} 的使用面值 ${faceValue} 高于售价 ${price}（货币道具售价须 ≥ 使用面值）—— 这样的商品买进使用就能净赚绑定元宝`,
       );
     }
     return price;
