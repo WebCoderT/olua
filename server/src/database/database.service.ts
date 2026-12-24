@@ -168,6 +168,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.ensureColumn("rebirths", "costs", "TEXT NOT NULL DEFAULT '[]'");
       this.logger.log("rebirths.costs 已加列（转生消耗道具清单，默认 []）");
     }
+    // 转生费用独立成列（#2367）：绑定元宝不再进道具清单，每转一个固定费用字段
+    if (this.hasTable("rebirths") && !this.hasColumn("rebirths", "bind_gold_cost")) {
+      this.ensureColumn("rebirths", "bind_gold_cost", "INTEGER NOT NULL DEFAULT 0");
+      this.migrateRebirthCostsToBindGoldCost();
+      this.logger.log("rebirths.bind_gold_cost 已加列（转生费用，绑定元宝，默认 0）");
+    }
     if (this.hasTable("roles") && !this.hasColumn("roles", "reborn")) {
       this.ensureColumn("roles", "reborn", "INTEGER NOT NULL DEFAULT 0");
       this.ensureColumn("roles", "reborn_offset", "INTEGER NOT NULL DEFAULT 0");
@@ -1227,14 +1233,16 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 转生配置（#1781 / #2073）：一行 = 一转。times 必须从 1 起连续，
       -- 「第 2 转不存在」时下一转为 null = 转不了了（不跳号）。
       -- level_need 是**累计等级**门槛（第 N 转 = 60 × N）；#2073 起没有 attr_rate 倍率列。
-      -- costs 是消耗道具清单 JSON（[{kind,id,count}]，kind = bindGold / money / item）；
+      -- bind_gold_cost 是独立的转生费用（绑定元宝，角色账本扣，0 = 不收）；
+      -- costs 是所需物品道具清单 JSON（[{kind:"item",id,count}]，只收后台「物品配置」items 表里的物品）；
       -- 空数组 = 这一转不额外消耗道具。删行前由 service 层校验「没有玩家已经转到这个次数」—— 见 rows.ts 的 RebirthRow。
       CREATE TABLE IF NOT EXISTS rebirths (
-        times      INTEGER PRIMARY KEY,
-        level_need INTEGER NOT NULL DEFAULT 1,
-        label      TEXT    NOT NULL DEFAULT '',
-        costs      TEXT    NOT NULL DEFAULT '[]',
-        updated_at INTEGER NOT NULL DEFAULT 0
+        times          INTEGER PRIMARY KEY,
+        level_need     INTEGER NOT NULL DEFAULT 1,
+        label          TEXT    NOT NULL DEFAULT '',
+        bind_gold_cost INTEGER NOT NULL DEFAULT 0,
+        costs          TEXT    NOT NULL DEFAULT '[]',
+        updated_at     INTEGER NOT NULL DEFAULT 0
       );
 
       -- 回城石（#1780）：使用后送回**某一张安全地图**的复活点。
@@ -2755,6 +2763,56 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       touched += 1;
     }
     if (touched > 0) this.logger.log(`转生索引列回填：${touched} 个角色（#1781）`);
+  }
+
+  /**
+   * 历史转生消耗清单收敛（#2367）
+   *
+   * 绑定元宝从 `costs` 拆出来汇总进 `bind_gold_cost`（不丢已配费用）；
+   * 货币道具按新口径不再参与转生，记 warn 后移除，避免管理端出现看不见的隐藏消耗。
+   * 重写后的 `costs` 只含 `item`，重复执行不会重复累加，迁移幂等。
+   */
+  private migrateRebirthCostsToBindGoldCost(): void {
+    const rows = this.all<{ times: number; costs: string }>("SELECT times, costs FROM rebirths");
+    const update = this.db.prepare("UPDATE rebirths SET bind_gold_cost = ?, costs = ? WHERE times = ?");
+    let feeRows = 0;
+    let droppedMoney = 0;
+    for (const row of rows) {
+      let list: unknown;
+      try {
+        list = JSON.parse(row.costs || "[]");
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(list)) continue;
+      let fee = 0;
+      const items: Array<{ kind: "item"; id: string; count: number }> = [];
+      const seen = new Set<string>();
+      for (const entry of list) {
+        if (!entry || typeof entry !== "object") continue;
+        const item = entry as { kind?: unknown; id?: unknown; count?: unknown };
+        const count = Math.floor(Number(item.count) || 0);
+        if (count < 1) continue;
+        if (item.kind === "bindGold") {
+          fee += count;
+        } else if (item.kind === "money") {
+          droppedMoney += 1;
+        } else if (item.kind === "item") {
+          const id = String(item.id ?? "").trim();
+          if (!id || seen.has(id)) continue;
+          seen.add(id);
+          items.push({ kind: "item", id, count });
+        }
+      }
+      if (fee === 0 && droppedMoney === 0) continue;
+      update.run(fee, JSON.stringify(items), row.times);
+      if (fee > 0) feeRows += 1;
+    }
+    if (feeRows > 0 || droppedMoney > 0) {
+      this.logger.warn(
+        `转生消耗清单已收敛：${feeRows} 转的绑定元宝汇总到 bind_gold_cost，${droppedMoney} 条历史货币道具消耗已移除（#2367）`,
+      );
+    }
   }
 
   /**

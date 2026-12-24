@@ -12846,7 +12846,7 @@
     },
     "/admin/rebirths": {
       "get": {
-        "description": "一行 = 一转，按第几转升序。`levelNeed` 是这一转要求的**累计等级**（第 N 转 = 60 × N）：转生后当前等级回到 1 级、属性按累计等级取等级曲线，没有单独的倍率。\n\n`costs` 是这一转要消耗的道具清单（`bindGold` 绑定元宝 / `money` 货币道具 / `item` 物品道具），转生时由服务端校验并扣除；空数组 = 只按等级门槛转。\n\n**排序**：`sort` 取 `times` / `levelNeed` / `label` / `updatedAt`，`order` 取 asc / desc（默认按第几转升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "一行 = 一转，按第几转升序。`levelNeed` 是这一转要求的**累计等级**（第 N 转 = 60 × N）：转生后当前等级回到 1 级、属性按累计等级取等级曲线，没有单独的倍率。\n\n`bindGoldCost` 是这一转独立收取的绑定元宝费用（角色账本扣，0 = 不收）；`costs` 是这一转要消耗的道具清单（只含后台「物品配置」里的 `item` 物品道具），转生时由服务端校验并扣除；空数组 = 只按等级门槛转。\n\n**排序**：`sort` 取 `times` / `levelNeed` / `label` / `updatedAt`，`order` 取 asc / desc（默认按第几转升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminRebirth.list",
         "parameters": [
           {
@@ -12953,7 +12953,7 @@
         }
       },
       "post": {
-        "description": "`times` 不接受入参，服务端按 `max(times) + 1` 分配 —— 跳号会让「已经转了 N 次」的号永远找不到下一转。\n\n- `levelNeed`：1 ~ 10000000，**必须高于上一转**（否则转生变成刷次数）；\n- `label`：缺省「第 N 转」；\n- `costs`：转生所需道具（绑定元宝 / 货币道具 / 物品道具），可空，最多 20 条；\n- 最多 100 转。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`times` 不接受入参，服务端按 `max(times) + 1` 分配 —— 跳号会让「已经转了 N 次」的号永远找不到下一转。\n\n- `levelNeed`：1 ~ 10000000，**必须高于上一转**（否则转生变成刷次数）；\n- `label`：缺省「第 N 转」；\n- `bindGoldCost`：转生费用（绑定元宝，角色账本扣，缺省 0 = 不收）；\n- `costs`：转生所需物品道具（只收后台「物品配置」里存在的物品），可空，最多 20 条；\n- 最多 100 转。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminRebirth.create",
         "parameters": [],
         "requestBody": {
@@ -13010,7 +13010,7 @@
     },
     "/admin/rebirths/{times}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `levelNeed`：改完要同时满足前后两侧的单调（> 上一转、< 下一转）；只影响还没转过去的玩家；\n- `label`：展示名；\n- `costs`：传了就**整份替换**（删一行 = 不再需要这种道具，空数组 = 清空）；绑定元宝 / 货币道具 / 物品道具在转生时由服务端校验并扣除；\n- `times` 不可改（路径参数就是主键）；不存在 → 404（`50159`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `levelNeed`：改完要同时满足前后两侧的单调（> 上一转、< 下一转）；只影响还没转过去的玩家；\n- `label`：展示名；\n- `bindGoldCost`：转生费用（绑定元宝，角色账本扣；0 = 不收；不传则不改）；\n- `costs`：传了就**整份替换**（删一行 = 不再需要这种道具，空数组 = 清空）；只收后台「物品配置」里存在的物品，转生时由服务端校验并扣除；\n- `times` 不可改（路径参数就是主键）；不存在 → 404（`50159`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminRebirth.update",
         "parameters": [
           {
@@ -38304,16 +38304,14 @@
         "properties": {
           "kind": {
             "type": "string",
-            "description": "消耗类别：bindGold 绑定元宝 / money 货币道具 / item 物品道具",
+            "description": "消耗类别：固定为 item（后台「物品配置」里的物品道具；绑定元宝走 bindGoldCost）",
             "enum": [
-              "bindGold",
-              "money",
               "item"
             ]
           },
           "id": {
             "type": "string",
-            "description": "道具 id（bindGold 恒为空串）"
+            "description": "道具 id（items 表里的一行）"
           },
           "count": {
             "type": "number",
@@ -38341,8 +38339,14 @@
             "type": "string",
             "description": "展示名（客户端弹窗标题）"
           },
+          "bindGoldCost": {
+            "type": "number",
+            "description": "转生费用（绑定元宝，角色账本扣；0 = 不收）",
+            "minimum": 0,
+            "maximum": 999999999
+          },
           "costs": {
-            "description": "转生所需道具清单（绑定元宝 / 货币道具 / 物品道具；空数组 = 只按等级转）",
+            "description": "转生所需物品道具清单（只含后台「物品配置」里的物品；空数组 = 无额外道具）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RebirthCostDto"
@@ -38357,6 +38361,7 @@
           "times",
           "levelNeed",
           "label",
+          "bindGoldCost",
           "costs",
           "updatedAt"
         ]
@@ -38399,16 +38404,14 @@
         "properties": {
           "kind": {
             "type": "string",
-            "description": "消耗类别：bindGold / money / item",
+            "description": "消耗类别：固定为 item",
             "enum": [
-              "bindGold",
-              "money",
               "item"
             ]
           },
           "id": {
             "type": "string",
-            "description": "道具 id（bindGold 不传或填空串；money 必须是 money_items 表里的 id；item 必须是背包物品总表里的 id）",
+            "description": "道具 id（必须是后台「物品配置」items 表里的 id；货币道具与绑定元宝不在这里配）",
             "maxLength": 64
           },
           "count": {
@@ -38437,8 +38440,14 @@
             "description": "展示名（缺省「第 N 转」）",
             "maxLength": 20
           },
+          "bindGoldCost": {
+            "type": "number",
+            "description": "转生费用（绑定元宝，角色账本扣；缺省 0 = 不收）",
+            "minimum": 0,
+            "maximum": 999999999
+          },
           "costs": {
-            "description": "转生所需道具清单（可空；最多 20 条，同类别同 id 不得重复）",
+            "description": "转生所需物品道具清单（可空；最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RebirthCostInputDto"
@@ -38462,8 +38471,14 @@
             "description": "展示名（不传则不改）",
             "maxLength": 20
           },
+          "bindGoldCost": {
+            "type": "number",
+            "description": "转生费用（绑定元宝，角色账本扣；不传则不改；0 = 清空费用）",
+            "minimum": 0,
+            "maximum": 999999999
+          },
           "costs": {
-            "description": "转生所需道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空）",
+            "description": "转生所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；只收后台「物品配置」里的物品）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RebirthCostInputDto"

@@ -26,23 +26,23 @@
  * 旧的 `attr_rate` 列与 `rebirthRateOf` 一并删除（#2073），配置里只剩门槛与展示名。
  *
  * ===========================================================================
- * 转生消耗道具（后台可视化配置）
+ * 转生费用与所需道具（后台可视化配置）
  * ===========================================================================
- * `rebirths.costs` 是一列 JSON（`RebirthCost[]`），三类消耗共用一份清单：
- * - `bindGold`：绑定元宝（角色账本，不占背包格）；
- * - `money`  ：货币道具（`money_items` 表里的背包道具）；
- * - `item`   ：物品道具（背包物品总表里的道具）。
+ * - `bind_gold_cost`：这一转独立收取的**绑定元宝**费用（角色账本，不占背包格），
+ *   0 = 不收。绑定元宝不再出现在道具清单里。
+ * - `costs`：转生所需道具清单 `RebirthCost[]`，只收后台「物品配置」（`items` 表）
+ *   里真实存在的 `item` 道具；货币道具与客户端全量字典里的其他物品都不参与。
  *
- * 空数组 = 这一转不额外消耗道具（兼容存量配置），等级门槛照旧生效。
- * `parseRebirthCosts` 只做脏值收口（不 import 任何东西，保持本模块自包含）：
+ * 空数组 + 费用 0 = 这一转不额外消耗任何东西（兼容存量配置），等级门槛照旧生效。
+ * `parseRebirthCosts` / `parseBindGoldCost` 只做脏值收口（不 import 任何东西，保持本模块自包含）：
  * 写库时的存在性 / 重复 / 数量上限校验在 `GameConfigService.assertRebirthCosts` 里。
  */
 
-/** 一条转生消耗 */
+/** 一条转生所需道具（类别已收敛为后台物品配置里的物品道具） */
 export interface RebirthCost {
-  /** 消耗类别：绑定元宝 / 货币道具 / 物品道具 */
-  kind: "bindGold" | "money" | "item";
-  /** 道具 id（`bindGold` 恒为空串；其余为背包物品 id） */
+  /** 消耗类别：固定为 item（绑定元宝走 `bind_gold_cost`，货币道具不参与转生） */
+  kind: "item";
+  /** 道具 id（`items` 表里的一行） */
   id: string;
   /** 所需数量（正整数） */
   count: number;
@@ -56,12 +56,17 @@ export interface RebirthSource {
   level_need: number;
   /** 展示名（客户端弹窗标题） */
   label: string;
+  /** 这一转独立收取的绑定元宝费用（角色账本；0 = 不收） */
+  bind_gold_cost: number;
   /** 这一转要消耗的道具清单（已解析收口） */
   costs: RebirthCost[];
 }
 
-/** 装载入参：`costs` 允许是库里的 JSON 文本或脏值 */
-export type RebirthSourceInput = Omit<RebirthSource, "costs"> & { costs?: unknown };
+/** 装载入参：`costs` 允许是库里的 JSON 文本或脏值，`bind_gold_cost` 允许脏值 */
+export type RebirthSourceInput = Omit<RebirthSource, "costs" | "bind_gold_cost"> & {
+  costs?: unknown;
+  bind_gold_cost?: unknown;
+};
 
 /** 按第几转升序的配置；null = 空表（没配 → 不能转生） */
 let rebirthRows: RebirthSource[] | null = null;
@@ -75,8 +80,9 @@ function numberOf(value: unknown): number {
 /**
  * 把 `rebirths.costs` 收口成干净的消耗清单
  *
- * 只保留合法类别、非空 id、正整数数量；同 `(kind, id)` 只留第一条（配置写入时已禁重复，
- * 这里去重是防库被手改后翻倍扣费）。空串 / 坏 JSON / 非法值一律当「没配」，不抛异常 ——
+ * 只保留 `kind === "item"`、非空 id、正整数数量；同 id 只留第一条（配置写入时已禁重复，
+ * 这里去重是防库被手改后翻倍扣费）。历史 `bindGold` / `money` 项已在迁移阶段处理，
+ * 运行时不认。空串 / 坏 JSON / 非法值一律当「没配」，不抛异常 ——
  * 配置坏一行不该让整个转生系统起不来。
  */
 export function parseRebirthCosts(raw: unknown): RebirthCost[] {
@@ -95,18 +101,22 @@ export function parseRebirthCosts(raw: unknown): RebirthCost[] {
   for (const item of list) {
     if (!item || typeof item !== "object") continue;
     const row = item as { kind?: unknown; id?: unknown; count?: unknown };
-    const kind = row.kind;
-    if (kind !== "bindGold" && kind !== "money" && kind !== "item") continue;
-    const id = kind === "bindGold" ? "" : String(row.id ?? "").trim();
-    if (kind !== "bindGold" && (!id || id.length > 64)) continue;
+    if (row.kind !== "item") continue;
+    const id = String(row.id ?? "").trim();
+    if (!id || id.length > 64) continue;
     const count = Math.floor(numberOf(row.count));
     if (count < 1) continue;
-    const key = `${kind}:${id}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ kind, id, count });
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ kind: "item", id, count });
   }
   return out;
+}
+
+/** 绑定元宝费用收口：非数值 / 负数一律按 0（= 不收） */
+export function parseBindGoldCost(raw: unknown): number {
+  const value = Math.floor(numberOf(raw));
+  return value > 0 ? value : 0;
 }
 
 /**
@@ -125,6 +135,7 @@ export function applyRebirthOverrides(rows: RebirthSourceInput[]): void {
       times: Math.floor(numberOf(row.times)),
       level_need: Math.floor(numberOf(row.level_need)),
       label: String(row.label ?? ""),
+      bind_gold_cost: parseBindGoldCost(row.bind_gold_cost),
       costs: parseRebirthCosts(row.costs),
     }))
     .filter((row) => row.times > 0)

@@ -37,8 +37,8 @@ export function defaultRebirthLabel(times: number): string {
 /** 转生消耗道具的类别（种类联合的唯一定义在 `rebirth-runtime`，这里只重导出） */
 export type RebirthCostKind = RebirthCost["kind"];
 
-/** 类别取值域，供 DTO `@IsIn` 与管理端下拉共用 */
-export const REBIRTH_COST_KINDS: readonly RebirthCostKind[] = ["bindGold", "money", "item"];
+/** 类别取值域，供 DTO `@IsIn` 与生成物共用；绑定元宝已拆成独立的 `bindGoldCost` 转生费用字段 */
+export const REBIRTH_COST_KINDS: readonly RebirthCostKind[] = ["item"];
 
 /** 一转最多配几种消耗 */
 export const REBIRTH_COSTS_MAX = 20;
@@ -48,4 +48,7 @@ export const REBIRTH_COST_COUNT_MAX = 999_999;
 
 /** 道具 id 长度上限 */
 export const REBIRTH_COST_ID_MAX = 64;
+
+/** 独立的「转生费用」（绑定元宝）上限；0 = 不收 */
+export const REBIRTH_BIND_GOLD_COST_MAX = 999_999_999;
 

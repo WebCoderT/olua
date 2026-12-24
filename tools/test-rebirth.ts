@@ -21,7 +21,7 @@
 import assert from "node:assert/strict";
 
 import { defaultRebirthLabel } from "../server/src/common/constants/rebirth.ts";
-import { applyRebirthOverrides, nextRebirthOf, parseRebirthCosts, rebirthCount, type RebirthSource } from "../server/src/common/constants/rebirth-runtime.ts";
+import { applyRebirthOverrides, nextRebirthOf, parseBindGoldCost, parseRebirthCosts, rebirthCount, type RebirthSource } from "../server/src/common/constants/rebirth-runtime.ts";
 import { rebornCountOf, rebornLevelOffsetOf, rebirthsOf, totalLevelOf } from "../server/src/common/utils/rebirth.util.ts";
 
 let passed = 0;
@@ -188,32 +188,25 @@ ok("名称缺省 = 第 N 转", () => {
 });
 //#endregion
 
-//#region 六、转生消耗道具
-console.log("parseRebirthCosts · 消耗道具清单的脏值收口");
+//#region 六、转生费用与所需道具
+console.log("parseRebirthCosts / parseBindGoldCost · 费用与道具清单的脏值收口");
 
-ok("三类消耗都认：绑定元宝 / 货币道具 / 物品道具", () => {
+ok("只认后台物品配置里的 item 道具，bindGold / money 一律不认", () => {
   const raw = JSON.stringify([
     { kind: "bindGold", id: "", count: 100 },
     { kind: "money", id: "money_gold_100", count: 2 },
     { kind: "item", id: "material_1", count: 5 },
   ]);
-  assert.deepEqual(parseRebirthCosts(raw), [
-    { kind: "bindGold", id: "", count: 100 },
-    { kind: "money", id: "money_gold_100", count: 2 },
-    { kind: "item", id: "material_1", count: 5 },
-  ]);
+  assert.deepEqual(parseRebirthCosts(raw), [{ kind: "item", id: "material_1", count: 5 }]);
 });
 
-ok("bindGold 的 id 强制空串；道具 id 去首尾空格", () => {
-  assert.deepEqual(parseRebirthCosts([{ kind: "bindGold", id: "ignored", count: 3 }]), [
-    { kind: "bindGold", id: "", count: 3 },
-  ]);
+ok("道具 id 去首尾空格", () => {
   assert.deepEqual(parseRebirthCosts([{ kind: "item", id: " material_1 ", count: 2 }]), [
     { kind: "item", id: "material_1", count: 2 },
   ]);
 });
 
-ok("非法类别 / 空 id / 数量 <= 0 / 重复同 (kind,id) 一律丢掉", () => {
+ok("非法类别 / 空 id / 数量 <= 0 / 重复同 id 一律丢掉", () => {
   assert.deepEqual(
     parseRebirthCosts([
       { kind: "unknown", id: "x", count: 1 },
@@ -232,16 +225,30 @@ ok("坏 JSON / 非数组 / 空串 = 没配消耗", () => {
   }
 });
 
-ok("applyRebirthOverrides 后 nextRebirthOf 带回解析好的 costs", () => {
+ok("bindGoldCost 脏值收口：负数 / 小数 / 非数值 = 0", () => {
+  assert.equal(parseBindGoldCost(50), 50);
+  assert.equal(parseBindGoldCost("50.9"), 50);
+  for (const bad of [undefined, null, "", "bad", -1, {}]) {
+    assert.equal(parseBindGoldCost(bad), 0);
+  }
+});
+
+ok("applyRebirthOverrides 后 nextRebirthOf 带回 bind_gold_cost 与解析好的 costs", () => {
   applyRebirthOverrides([
     {
       times: 1,
       level_need: 60,
       label: "第 1 转",
-      costs: JSON.stringify([{ kind: "money", id: "money_gold_100", count: 2 }]),
+      bind_gold_cost: "100",
+      costs: JSON.stringify([
+        { kind: "money", id: "money_gold_100", count: 2 },
+        { kind: "item", id: "material_1", count: 5 },
+      ]),
     },
   ]);
-  assert.deepEqual(nextRebirthOf(0)?.costs, [{ kind: "money", id: "money_gold_100", count: 2 }]);
+  const next = nextRebirthOf(0);
+  assert.equal(next?.bind_gold_cost, 100);
+  assert.deepEqual(next?.costs, [{ kind: "item", id: "material_1", count: 5 }]);
 });
 //#endregion
 

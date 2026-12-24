@@ -1393,7 +1393,9 @@ export interface RebirthRow {
   level_need: number;
   /** 管理端展示名（如「一转」；客户端弹窗标题用） */
   label: string;
-  /** 消耗道具清单 JSON（`@see RebirthCost`；空数组 = 无额外消耗） */
+  /** 这一转独立收取的绑定元宝费用（0 = 不收；与道具清单分开） */
+  bind_gold_cost: number;
+  /** 所需道具清单 JSON（`@see RebirthCost`，只含 items 表里的物品道具；空数组 = 无额外道具） */
   costs: string;
   updated_at: number;
 }

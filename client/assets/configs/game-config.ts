@@ -758,12 +758,13 @@ export function applyRebirthRows(rows: RebirthRow[]): void {
     if (!row || typeof row.times !== "number") continue;
     // 管理端配的转生材料清单（服务端已收口；这里只做形状防御，不派生任何数据）
     const costs = Array.isArray(row.costs)
-      ? row.costs.filter((cost) => cost && (cost.kind === "bindGold" || cost.kind === "money" || cost.kind === "item"))
+      ? row.costs.filter((cost) => cost && cost.kind === "item")
       : [];
     rebirthStages.push({
       times: row.times,
       label: String(row.label ?? ""),
       levelNeed: Number(row.levelNeed) || 0,
+      bindGoldCost: Math.max(0, Math.floor(Number(row.bindGoldCost) || 0)),
       costs,
     });
   }

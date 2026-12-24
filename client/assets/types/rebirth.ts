@@ -14,6 +14,8 @@ export interface RebirthStageConfig {
   label: string;
   /** 这一转要求的**累计等级**（当前等级 + 最后一转门槛；转生后当前等级回到 1 级） */
   levelNeed: number;
-  /** 这一转额外消耗的道具清单（管理端 `rebirths.costs`；空 = 只按累计等级门槛转） */
+  /** 这一转独立的转生费用（绑定元宝，角色账本扣；0 = 不收） */
+  bindGoldCost: number;
+  /** 这一转额外消耗的道具清单（管理端 `rebirths.costs`，只含后台物品配置里的 item；空 = 无额外道具） */
   costs: RebirthCost[];
 }
