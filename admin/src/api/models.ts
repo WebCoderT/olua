@@ -6978,7 +6978,7 @@ export type SaveEquipInAlign = {
 
 export type Drug = {
   /**
-   * 药品 id（如 drug_hp_1；被掉落表与背包引用，不可增删行）
+   * 药品 id（如 drug_hp_1；#2359 起可由运营删除配置行，背包与掉落中的旧 id 会被安静跳过）
    */
   id: string;
   /**
@@ -7103,6 +7103,17 @@ export type UpdateDrug = {
    * 掉落时强制绑定（#789；不传则不改）
    */
   bindOnDrop?: boolean;
+};
+
+export type RemoveDrugResult = {
+  /**
+   * 被删除的药品 id
+   */
+  id: string;
+  /**
+   * 实际删除的行数（恒 1）
+   */
+  removed: number;
 };
 
 export type Item = {

@@ -385,14 +385,20 @@ export const routes = {
      */
     updateMonsterDrop: (monsterKey: string) => `/admin/monster-drops/${encodeURIComponent(monsterKey)}`,
   },
-  /** adminDrug 模块（2 个接口） */
+  /** adminDrug 模块（3 个接口） */
   adminDrug: {
     /**
      * 药品配置列表（GET /admin/drugs）
      *
-     * id 清单固定（seed 自服务端 `item-seed.ts` 的 11 种），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称 / 描述。
+     * 药品配置表从配置快照导入；#2359 起可通过 `DELETE /admin/drugs/{id}` 删除行（启动不回落出厂数据）。`keyword` 模糊匹配 id / 名称 / 描述。
      */
     list: "/admin/drugs",
+    /**
+     * 删除药品配置（#2359）（DELETE /admin/drugs/{id}）
+     *
+     * 只删 `drugs` 配置行，**不碰玩家存档**：背包 / 掉落表里仍引用该 id 的格子会变成认不出的药品，客户端与结算安静跳过；刷新运行时缓存后，配置快照与商城目录同步移除。
+     */
+    remove: (id: string) => `/admin/drugs/${encodeURIComponent(id)}`,
     /**
      * 编辑药品配置（PATCH /admin/drugs/{id}）
      *

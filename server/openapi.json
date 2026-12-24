@@ -11159,7 +11159,7 @@
     },
     "/admin/drugs": {
       "get": {
-        "description": "id 清单固定（seed 自服务端 `item-seed.ts` 的 11 种），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称 / 描述。\n\n`sellPrice` 是客户端条目的售卖价（0 = 不可售卖），**商城售价归商城定价管理**，不在这里。\n\n**回复量两种口径**：金创药走固定值（`effectHp`），魔法药走百分比（`effectMpPercent`）。\n\n**排序**：`sort` 取 `id` / `label` / `level` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "药品配置表从配置快照导入；#2359 起可通过 `DELETE /admin/drugs/{id}` 删除行（启动不回落出厂数据）。`keyword` 模糊匹配 id / 名称 / 描述。\n\n`sellPrice` 是客户端条目的售卖价（0 = 不可售卖），**商城售价归商城定价管理**，不在这里。\n\n**回复量两种口径**：金创药走固定值（`effectHp`），魔法药走百分比（`effectMpPercent`）。\n\n**排序**：`sort` 取 `id` / `label` / `level` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminDrug.list",
         "parameters": [
           {
@@ -11327,6 +11327,61 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/DrugDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "只删 `drugs` 配置行，**不碰玩家存档**：背包 / 掉落表里仍引用该 id 的格子会变成认不出的药品，客户端与结算安静跳过；刷新运行时缓存后，配置快照与商城目录同步移除。\n\n启动不回落出厂数据，删掉的药重启后不会回来；若该 id 还挂在掉落表 / 商城等配置里，运营需先清理引用。\n\nid 不存在 → 404（`50017`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminDrug.remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "药品 id（如 drug_hp_1）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "被删除的药品 id 与实际删除行数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveDrugResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除药品配置（#2359）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveDrugResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -36958,7 +37013,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "药品 id（如 drug_hp_1；被掉落表与背包引用，不可增删行）"
+            "description": "药品 id（如 drug_hp_1；#2359 起可由运营删除配置行，背包与掉落中的旧 id 会被安静跳过）"
           },
           "label": {
             "type": "string",
@@ -37134,6 +37189,23 @@
             "description": "掉落时强制绑定（#789；不传则不改）"
           }
         }
+      },
+      "RemoveDrugResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "被删除的药品 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（恒 1）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
       },
       "ItemDto": {
         "type": "object",

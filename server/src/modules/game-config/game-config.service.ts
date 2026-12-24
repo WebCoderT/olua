@@ -142,7 +142,7 @@ import {
   UpdateEquipmentVariantDto,
 } from "./dto/equipment.dto";
 
-import { DrugDto, DrugQueryDto, UpdateDrugDto } from "./dto/drug.dto";
+import { DrugDto, DrugQueryDto, RemoveDrugResultDto, UpdateDrugDto } from "./dto/drug.dto";
 import { FashionDto, FashionQueryDto, UpdateFashionDto } from "./dto/fashion.dto";
 import { CreateItemDto, ItemDto, ItemQueryDto, RemoveItemResultDto, UpdateItemDto } from "./dto/item.dto";
 import {
@@ -1287,6 +1287,14 @@ export class GameConfigService {
     this.drugs.update(next);
     this.touchRuntime();
     return DrugDto.from(this.requireDrug(id));
+  }
+
+  /** 删除药品配置行（#2359）：只删配置、不碰玩家存档；id 不存在 404（50017） */
+  removeDrug(id: string): RemoveDrugResultDto {
+    this.requireDrug(id);
+    const { changes } = this.drugs.remove(id);
+    this.touchRuntime();
+    return { id, removed: changes };
   }
 
   // —— 物品与材料（#255 / #2352：管理端可增删改行；只收 MATERIAL / OTHER 大类）——
