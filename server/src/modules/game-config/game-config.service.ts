@@ -143,7 +143,7 @@ import {
 
 import { DrugDto, DrugQueryDto, UpdateDrugDto } from "./dto/drug.dto";
 import { FashionDto, FashionQueryDto, UpdateFashionDto } from "./dto/fashion.dto";
-import { ItemDto, ItemQueryDto, UpdateItemDto } from "./dto/item.dto";
+import { CreateItemDto, ItemDto, ItemQueryDto, RemoveItemResultDto, UpdateItemDto } from "./dto/item.dto";
 import {
   CreateMoneyItemDto,
   MoneyItemDto,
@@ -1287,7 +1287,7 @@ export class GameConfigService {
     return DrugDto.from(this.requireDrug(id));
   }
 
-  // —— 物品与材料（#255：id 清单固定只改数值；只收 MATERIAL / OTHER 大类）——
+  // —— 物品与材料（#255 / #2352：管理端可增删改行；只收 MATERIAL / OTHER 大类）——
 
   listItems(query: ItemQueryDto): PageResult<ItemDto> {
     const options: ItemListOptions = {
@@ -1301,6 +1301,32 @@ export class GameConfigService {
     const rows = this.items.list(options);
     const total = this.items.count(options);
     return { list: rows.map(ItemDto.from), total, page: options.page, size: options.size };
+  }
+
+  /**
+   * 新建物品（#2352）：id 撞已有行 → 409（50059），否则写入并刷新运行时缓存。
+   * 只收 MATERIAL / OTHER 大类，装备与药品各有自己的表。
+   */
+  createItem(dto: CreateItemDto): ItemDto {
+    const id = dto.id.trim();
+    if (this.items.findByKey(id)) {
+      throw BizException.conflict(BizCode.ITEM_ALREADY_EXISTS, `物品 ${id} 已存在`);
+    }
+    const row: ItemRow = {
+      id,
+      type: dto.type,
+      label: dto.label,
+      description: dto.description ?? "",
+      icon: dto.icon ?? "",
+      level: dto.level ?? 0,
+      sell_price: dto.sellPrice ?? 0,
+      max_stack: dto.maxStack ?? 99,
+      bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      updated_at: Date.now(),
+    };
+    this.items.insert(row);
+    this.touchRuntime();
+    return ItemDto.from(this.requireItem(id));
   }
 
   updateItem(id: string, dto: UpdateItemDto): ItemDto {
@@ -1319,6 +1345,18 @@ export class GameConfigService {
     this.items.update(next);
     this.touchRuntime();
     return ItemDto.from(this.requireItem(id));
+  }
+
+  /**
+   * 删除物品（#2352）：只删配置行，**不碰玩家存档** ——
+   * 背包 / 掉落表里还引用这个 id 的格子会变成认不出的道具，客户端与结算安静跳过
+   * （与删除货币物品 / 礼包同一口径）。id 不存在 → 404（50018）。
+   */
+  removeItem(id: string): RemoveItemResultDto {
+    this.requireItem(id);
+    const { changes } = this.items.remove(id);
+    this.touchRuntime();
+    return { id, removed: changes };
   }
 
   // —— 货币物品（#785：使用后直接入账；与药品 / 物品不同，**可以增删改行**）——

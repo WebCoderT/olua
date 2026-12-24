@@ -7,6 +7,7 @@ import { SkillBookRepository } from "../../database/repositories/skill-book.repo
 import { EquipmentRepository } from "../../database/repositories/equipment.repository";
 import { FashionRepository } from "../../database/repositories/fashion.repository";
 import { GiftPackRepository } from "../../database/repositories/gift-pack.repository";
+import { MoneyItemRepository } from "../../database/repositories/money-item.repository";
 import { EquipmentVariantRepository } from "../../database/repositories/equipment-variant.repository";
 import { MallRepository } from "../../database/repositories/mall.repository";
 import {
@@ -26,6 +27,7 @@ import {
   MALL_CATEGORY_DRUG,
   MALL_CATEGORY_FASHION,
   MALL_CATEGORY_GIFT,
+  MALL_CATEGORY_MONEY,
   MALL_CATEGORY_SKILL_BOOK,
   MALL_DAILY_LIMIT_MAX,
   MALL_PRICE_MIN,
@@ -38,13 +40,13 @@ import {
 import { todayResetDay } from "../../common/utils/daily-clock";
 
 /**
- * 商品目录里的一行（商品本体 = 装备变体 / 药品 / 技能书 / 时装 / 礼包，来自各自的表；上架校验与展示共用）
+ * 商品目录里的一行（商品本体 = 装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具，来自各自的表；上架校验与展示共用）
  *
  * 品类（`kind`）决定展示字段怎么读：装备有部位与前后缀，其余都没有（`slot` 空、两位 0）。
  */
 interface CatalogEntry {
   id: string;
-  /** equipment（装备变体）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包） */
+  /** equipment（装备变体）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具） */
   kind: string;
   label: string;
   /** resources 相对路径（装备取基础件图标，药品取 drugs.icon，时装取 fashions.icon） */
@@ -87,6 +89,7 @@ export class MallPricingService {
     private readonly skillBooks: SkillBookRepository,
     private readonly fashions: FashionRepository,
     private readonly giftPacks: GiftPackRepository,
+    private readonly moneyItems: MoneyItemRepository,
   ) {}
 
   //#region 分类
@@ -177,7 +180,7 @@ export class MallPricingService {
   }
 
   /**
-   * 上架弹窗的候选物品目录（#763）：装备变体 + 药品 + 技能书 + 时装 + 礼包，按 **分类（部位 / 品类）与等级** 筛
+   * 上架弹窗的候选物品目录（#763）：装备变体 + 药品 + 技能书 + 时装 + 礼包 + 货币道具，按 **分类（部位 / 品类）与等级** 筛
    *
    * 弹窗不再自己拼 `equipmentVariantsApi` —— 两类物品的字段口径不同（药品没有部位与前后缀），
    * 统一在这里拼成同一形状，管理端只认 `kind / slot / level` 三个筛选键。
@@ -196,7 +199,8 @@ export class MallPricingService {
         query.category === MALL_CATEGORY_DRUG ||
         query.category === MALL_CATEGORY_SKILL_BOOK ||
         query.category === MALL_CATEGORY_FASHION ||
-        query.category === MALL_CATEGORY_GIFT
+        query.category === MALL_CATEGORY_GIFT ||
+        query.category === MALL_CATEGORY_MONEY
       ) {
         return entry.kind === query.category;
       }
@@ -387,10 +391,18 @@ export class MallPricingService {
   ensurePriceSane(goodId: string, raw: number): number {
     const price = Math.max(0, Math.floor(raw));
     const recycle = Math.max(0, Math.floor(sellPriceOf(goodId) ?? 0));
-    if (recycle > price * MALL_RECYCLE_RATIO_MAX) {
+    // 货币道具（#2352）：使用后直接入账 amount 绑定元宝，等价于「可变现金额」。
+    // 与回收价取较大者一起受 `≤ 售价 × 50%` 约束，否则低价买进、用掉就能净赚绑定元宝，
+    // 与 #814 / C3 的「买进卖出刷钱」是同一条不变式（只是变现出口从回收变成使用）。
+    // 现查库而不是读 runtime cache：管理端刚改完面值，下一次上架 / 购买就该按新面值判。
+    const money = this.moneyItems.findByKey(goodId);
+    const faceValue = money ? Math.max(0, Math.floor(Number(money.amount) || 0)) : 0;
+    const cashable = Math.max(recycle, faceValue);
+    if (cashable > price * MALL_RECYCLE_RATIO_MAX) {
+      const reason = faceValue > recycle ? `使用面值 ${faceValue}` : `回收价 ${recycle}`;
       throw BizException.conflict(
         BizCode.MALL_PRICE_INVALID,
-        `定价不合法：${goodId} 的回收价 ${recycle} 高于售价 ${price} 的 ${MALL_RECYCLE_RATIO_MAX * 100}%（上限 ${Math.floor(price * MALL_RECYCLE_RATIO_MAX)}）—— 这样的商品买进卖出就能刷绑定元宝`,
+        `定价不合法：${goodId} 的${reason}高于售价 ${price} 的 ${MALL_RECYCLE_RATIO_MAX * 100}%（上限 ${Math.floor(price * MALL_RECYCLE_RATIO_MAX)}）—— 这样的商品买进变现就能刷绑定元宝`,
       );
     }
     return price;
@@ -411,11 +423,11 @@ export class MallPricingService {
   }
 
   /**
-   * 目录校验（上架时用；目录 = 装备全量变体 + 药品 + 技能书 + 时装 + 礼包，现查库）
+   * 目录校验（上架时用；目录 = 装备全量变体 + 药品 + 技能书 + 时装 + 礼包 + 货币道具，现查库）
    *
    * 装备先按 runtime cache 判存在（与结算同源），药品查 `drugs` 表，技能书查 `skill_books`，
-   * 时装查 `fashions`，礼包查 `gift_packs` —— 五类物品的「在不在目录里」是各自的表，
-   * 不能只留装备那条，否则后四类永远上不了架。
+   * 时装查 `fashions`，礼包查 `gift_packs`，货币道具查 `money_items` —— 六类物品的
+   * 「在不在目录里」是各自的表，不能只留装备那条，否则后五类永远上不了架。
    */
   private requireCatalogEntry(id: string): CatalogEntry {
     const equipLevel = equipmentLevelOf(id);
@@ -486,7 +498,22 @@ export class MallPricingService {
         suffix: 0,
       };
     }
-    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 技能书 / 时装 / 礼包）`);
+    // 货币道具（#2352）：买进背包，使用后按服务端 money_items.amount 入账绑定元宝；
+    // 面值参与定价不变式（见 ensurePriceSane），避免「低价买进 → 使用 → 净赚绑元」的刷钱口子。
+    const money = this.moneyItems.findByKey(id);
+    if (money) {
+      return {
+        id,
+        kind: "money",
+        label: money.label,
+        icon: money.icon,
+        slot: "",
+        level: 0,
+        prefix: 0,
+        suffix: 0,
+      };
+    }
+    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具）`);
   }
 
   /** 上架行 + 目录 → 展示视图（孤儿行 label 退回 id，照实显示便于运营清理） */
@@ -536,10 +563,11 @@ export class MallPricingService {
   }
 
   /**
-   * 商城目录（= 全部装备变体 + 全部药品 + 全部技能书 + 全部时装 + 全部礼包 + 名称 / 图标 / 部位 / 等级 / 前后缀序号），每次现查库
+   * 商城目录（= 全部装备变体 + 全部药品 + 全部技能书 + 全部时装 + 全部礼包 + 全部货币道具 + 名称 / 图标 / 部位 / 等级 / 前后缀序号），每次现查库
    *
    * 排序：装备在前（部位序 `equipment_slots.sort_order` → 等级 → id），药品在后（等级 → id），
-   * 技能书按等级 → id，时装与礼包最后（各自 id 升序）。非装备都没有部位，混排会让「武器」和「金创药」交替出现。
+   * 技能书按等级 → id，时装与礼包随后（id 升序），货币道具最后（按面值升序，与 `money_items.listAll()` 同序）。
+   * 非装备都没有部位，混排会让「武器」和「金创药」交替出现。
    */
   private catalogEntries(): CatalogEntry[] {
     const slotOrder = new Map(this.equipments.listSlots().map((row) => [row.key, Number(row.sort_order) || 0]));
@@ -606,7 +634,17 @@ export class MallPricingService {
       suffix: 0,
     }));
     gifts.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    return equipments.concat(drugs, books, fashions, gifts);
+    const money: CatalogEntry[] = this.moneyItems.listAll().map((row) => ({
+      id: row.id,
+      kind: "money",
+      label: row.label,
+      icon: row.icon,
+      slot: "",
+      level: 0,
+      prefix: 0,
+      suffix: 0,
+    }));
+    return equipments.concat(drugs, books, fashions, gifts, money);
   }
 
   /** 基础件的图标路径（上架响应里给一件装备时用；查不到返回空串，管理端显示占位图） */

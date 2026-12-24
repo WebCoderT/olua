@@ -68,11 +68,12 @@ export function rebuildItemIndex(): void {
 }
 
 /**
- * 商城可售清单（#763 / #2088）：装备 + 药品 + 时装，按**陈列顺序**返回
+ * 商城可售清单（#763 / #2088 / #2164 / #2170 / #2352）：装备 + 药品 + 技能书 + 礼包 + 货币道具 + 时装，按**陈列顺序**返回
  *
  * · 装备在前：部位序 → 等级 → 前缀 → 后缀（`getMallGoods` 排好的）；
  * · 药品在后：等级 → id；
- * · 时装最后：id 升序。
+ * · 技能书 / 礼包 / 货币道具随后：各自 id 升序；
+ * · 时装最后：按展示价升序（`MallDialog.sortFashionGoodsByPrice` 从第一个时装起重排）。
  *
  * **不混排**：药品与时装没有部位，混排会让「武器」和「金创药」交替出现，找东西全靠翻页。
  * 合并放在本文件而不是 `configs/equipments`：装备与药品在这里都已经 import
@@ -110,6 +111,13 @@ export function getSellableGoods(): Goods[] {
     .slice()
     .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
     .forEach((gift) => result.push(gift));
+  // 货币道具（#2352 / 商城上架）：本体已在物品总表里（rebuildItemIndex 注册为 money），
+  // 买进背包后走 role.moneyUse 按服务端面值入账。放在时装之前 —— sortFashionGoodsByPrice
+  // 从第一个时装起按价格重排，别把货币道具卷进时装段。
+  moneyItems
+    .slice()
+    .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
+    .forEach((money) => result.push(money));
   fashionData
     .slice()
     .sort((a, b) => {

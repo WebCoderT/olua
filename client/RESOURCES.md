@@ -29,7 +29,7 @@
 | `effect/` | 101.6M / 316 | 特效图集，按用途八分：`background`（62.3M）/ `skill`（25.7M）/ `border`（5.1M）/ `light`（4.4M）/ `aura`（氛围光环）/ `upgrade` / `status` / `select`。`select/` 收**两种地面光标**：`player@0`（选角界面选中角色）与 `monster@0`（地图上点中怪），同类放一起 | `configs/images.effectImage`（#1907 迁入）、`effectSelectImage`、`configs/{border,background,light}`、库表 `equipment_appearance.borders`（30 个 key）、`ui_effects` |
 | `equipment/` | **0** | 装备，**一个部位一个目录**（目录名用复数）：`clothes/`、`weapons/` 各三套（`icon` 图标 / `in` 内观 / `out` 外观）；`belts/`、`helmets/`、`necklaces/`、`rings/`、`shoes/`、`wristbands/` 只有扁平图标（这批素材没给内外观）。图标一律 `<编号>.png`，编号即装备 id 的数字部分。**当前本地为空目录，素材未同步** | 库表 `equipments.{icon,in_atlas,out_atlas}`、`fashions.{icon,in_res,out_res}`（57 个字段全指向这里） |
 | `font/` | 2.6M / 1 | `global.ttf`（**固定名**，名字就是「全局字体」这个角色，#1641 起**随仓库入库**，是 resources 里唯一进版本库的素材）。当前内容 = 荆南麦圆体（内部名 `Kingnam Maiyuan Beta`，7143 个汉字），已并入 7 个界面会用到的符号（`×→…±▾▴©`）。换字体**只替换这一个文件、名字不动**，但要重做缺字补齐 | `uiImages.defaultFont`（`configs/layout/images`，恒为 `font/global`）→ `UiHelper.applyDefaultFont` / `watchDefaultFont` |
-| `item/` | 131K / 34 | 物品图标，按**大类**分层：`consumable/drugs/`（11 张药品，`drug-hp-1` 这类语义名）、`currency/`（16 张货币道具：`gold-*` 8 张在用、`silver-*` 8 张未引用，见「六」）、`scroll/`（7 张升级卷轴，见「七」）。装备图标不放这里 —— 那是 `equipment/<部位>/` 的事（#777 迁走） | 库表 `drugs.icon` / `money_items.icon` / `level_scrolls.icon` / `items.icon` |
+| `item/` | 131K / 34 | 物品图标，按**大类**分层：`consumable/drugs/`（11 张药品，`drug-hp-1` 这类语义名）、`currency/`（8 张货币道具：`gold-*`，见「六」）、`scroll/`（7 张升级卷轴，见「七」）。装备图标不放这里 —— 那是 `equipment/<部位>/` 的事（#777 迁走） | 库表 `drugs.icon` / `money_items.icon` / `level_scrolls.icon` / `items.icon` |
 | `map/` | 16.0M / 26 | **资源目录不是地图 id**：`00000/`、`1/`、`40/` 三个，每目录 `<目录名>.tmx` + 图块 `*.tsx` / `*.jpg` + `preview.jpg`。8 张地图经库表 `maps.src_map_id` 多对一映射到这三个目录（`00001 → 40`，`00002~00007 → 1`） | `images.mapPreviewImage`；`map/` **不参与改名**（Tiled 工程内部互相引用） |
 | `monster/` | **0** | `icon/` 头像 + `out/` 地图上的八方向动作。**当前本地为空目录，且库表 `monster_presentation` 0 行** | 库表 `monster_presentation.{icon,out}` |
 | `npc/` | 1.9M / 18 | NPC 外观图集（`2108.plist` 平铺） | 库表 `npcs.src`（14 行；其中 5 行指向 `npc/00040`，本地缺这份素材） |
@@ -124,7 +124,7 @@
 
 - **放哪里**：`client/assets/resources/item/currency/`（目录已建好，把图丢进去即可）
 - **叫什么**：`<货币>-<面值>.png`
-  - 货币：`gold`（绑定元宝，唯一在用的货币）；`silver` 那 8 张目前没有任何数据引用
+  - 货币：`gold`（绑定元宝，唯一货币；未引用的 `silver-*` 8 张已清理）
   - 面值：`10` / `50` / `100` / `200` / `500` / `1000` / `5000` / `100000`
 - **要几张**：1 × 8 = **8 张**（对应库表 `money_items` 的 8 行）
 - **注意**：HUD 的 `ui/money/` 只有 `bind-gold.png` 一张（界面零件，不是背包道具图标）

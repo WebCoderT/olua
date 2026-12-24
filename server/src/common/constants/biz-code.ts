@@ -360,8 +360,10 @@ export const BizCode = {
   EQUIPMENT_NOT_FOUND: 50016,
   /** 药品不存在（id 清单由客户端配置 seed 固定，不可增删行） */
   DRUG_NOT_FOUND: 50017,
-  /** 物品不存在（id 清单由客户端配置 seed 固定，不可增删行） */
+  /** 物品不存在（#2352 起可由运营新建 / 删除，查不到仍是这个码） */
   ITEM_NOT_FOUND: 50018,
+  /** 物品 id 已被占用（#2352 新建时撞已有行） */
+  ITEM_ALREADY_EXISTS: 50059,
   /** 怪物不存在（#1522 起 key 可由运营新建，但「查不到」仍是这个码） */
   MONSTER_NOT_FOUND: 50019,
   /** NPC 不存在（#1379 起 id 可由运营自建议，但「查不到」仍是这个码） */

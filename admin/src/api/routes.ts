@@ -772,14 +772,26 @@ export const routes = {
      */
     update: (id: string) => `/admin/guilds/${encodeURIComponent(id)}`,
   },
-  /** adminItem 模块（2 个接口） */
+  /** adminItem 模块（4 个接口） */
   adminItem: {
     /**
      * 物品与材料配置列表（GET /admin/items）
      *
-     * 只收 **MATERIAL / OTHER** 大类（装备 / 药品各有自己的表），id 清单固定（seed 自客户端 configs/material），**没有创建 / 删除**。
+     * 只收 **MATERIAL / OTHER** 大类（装备 / 药品各有自己的表），运营可新建 / 编辑 / 删除条目。
      */
     list: "/admin/items",
+    /**
+     * 新建物品与材料（#2352）（POST /admin/items）
+     *
+     * id 由运营自填（小写字母数字下划线 2~64 字；撞已有行 → 409 `50059`），大类只收 `material` / `other`；名称必填，描述 / 图标 / 等级 / 售卖价 / 堆叠上限 / 掉落绑定可省（缺省空串 / 0 / 99 / false）。
+     */
+    create: "/admin/items",
+    /**
+     * 删除物品与材料（#2352）（DELETE /admin/items/{id}）
+     *
+     * 只删配置行，**不碰玩家存档**：背包 / 掉落表里仍引用该 id 的格子会变成认不出的道具，客户端与结算安静跳过；若该 id 还挂在掉落表 / 礼包等内容里，运营需先清理对应引用。
+     */
+    remove: (id: string) => `/admin/items/${encodeURIComponent(id)}`,
     /**
      * 编辑物品与材料配置（PATCH /admin/items/{id}）
      *
@@ -913,9 +925,9 @@ export const routes = {
   /** adminMall 模块（10 个接口） */
   adminMall: {
     /**
-     * 可上架目录（装备 + 药品 + 时装，按分类与等级筛）（GET /admin/mall/catalog）
+     * 可上架目录（装备 + 药品 + 技能书 + 时装 + 礼包 + 货币道具，按分类与等级筛）（GET /admin/mall/catalog）
      *
-     * 上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 时装（`fashions`）拼成同一形状。
+     * 上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 技能书（`skill_books`）+ 时装（`fashions`）+ 礼包（`gift_packs`）+ 货币道具（`money_items`）拼成同一形状。
      */
     listCatalog: "/admin/mall/catalog",
     /**
@@ -945,13 +957,13 @@ export const routes = {
     /**
      * 上架商品列表（商品 × 分类 × 售价合并视图）（GET /admin/mall/goods）
      *
-     * 商品 = 运营手动上架的装备变体 / 药品 / 技能书 / 时装 / 礼包（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。
+     * 商品 = 运营手动上架的装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。
      */
     listGoods: "/admin/mall/goods",
     /**
      * 上架商品（POST /admin/mall/goods）
      *
-     * 把一件装备变体 / 药品 / 时装挂到某个分类下（时装买进玩家拥有清单、不进背包；缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。
+     * 把一件装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具挂到某个分类下（时装买进玩家拥有清单、不进背包；货币道具买进背包、使用后按面值入账；缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。
      */
     createGood: "/admin/mall/goods",
     /**

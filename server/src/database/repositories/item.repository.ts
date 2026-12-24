@@ -17,15 +17,29 @@ export interface ItemListOptions {
 }
 
 /**
- * 物品与材料数据访问（#255）
+ * 物品与材料数据访问（#255 / #2352）
  *
- * 与称号 / 战魂 / 军衔 / 装备 / 药品同一取向：**没有 insert / remove 的对外语义** ——
- * 行只能来自启动 seed（`seedRow`，INSERT OR IGNORE 幂等），后台接口不提供创建与删除
- * （物品 id 被掉落表与脚本引用，id 清单固定）。
+ * 启动 seed 仍用 `seedRow`（INSERT OR IGNORE 幂等，不覆盖运营改过的值）；
+ * #2352 起管理端可新建 / 删除条目（与货币物品 / 礼包同一取向：只删配置行，不碰玩家存档）。
  */
 @Injectable()
 export class ItemRepository {
   constructor(private readonly db: DatabaseService) {}
+
+  /** 新建一行（调用方先查重；主键冲突由 SQLite 兜底） */
+  insert(row: ItemRow): void {
+    this.db.run(
+      `INSERT INTO items
+        (id, type, label, description, icon, level, sell_price, max_stack, bind_on_drop, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.type, row.label, row.description, row.icon, row.level, row.sell_price, row.max_stack, row.bind_on_drop, row.updated_at],
+    );
+  }
+
+  /** 删除一行（只删配置；背包 / 掉落里的旧 id 变认不出的道具，客户端安静跳过） */
+  remove(id: string): { changes: number } {
+    return this.db.execute("DELETE FROM items WHERE id = ?", [id]);
+  }
 
   /** seed 一行（已存在则跳过 —— 运营改过的值不会被配置更新覆盖回去） */
   seedRow(row: ItemRow): void {

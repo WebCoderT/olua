@@ -240,6 +240,10 @@ export const uiTexts = {
    */
   mall_good_kind_gift: "礼包",
   /**
+   * 卡片品质行里表示「货币道具」的那四个字（#2352：商城上架货币道具，使用后入账绑定元宝）
+   */
+  mall_good_kind_money: "货币道具",
+  /**
    * 商城卡片上的价格（{value} = configs/mall.getMallPrice 的结果）
    *
    * 带单位：卡片右侧孤零零一个数字会被读成「数量」而不是「要花多少」。
