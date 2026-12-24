@@ -8703,7 +8703,7 @@
     },
     "/admin/ranks": {
       "get": {
-        "description": "阶数序列固定（1..100），**没有创建 / 删除**。`keyword` 模糊匹配衔名 / 大段名 / 描述，`tier` 按大段筛（兵卒 / 校尉 / 都尉 / 中郎将 / 将军 / 重号将军 / 公卿 / 王爵 / 神将 / 神话，seed 自客户端配置的 10 大段）。\n\n`bindGold` 是「晋到该阶」消耗的绑定元宝（seed 自晋升价格曲线），管理端成长列表里行内修改。\n\n**排序**：`sort` 取 `level` / `label` / `tier` / `bindGold` / `updatedAt`，`order` 取 asc / desc（默认 level 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "阶数序列固定（1..100），**没有创建 / 删除**。`keyword` 模糊匹配衔名 / 大段名 / 描述，`tier` 按大段筛（兵卒 / 校尉 / 都尉 / 中郎将 / 将军 / 重号将军 / 公卿 / 王爵 / 神将 / 神话，seed 自客户端配置的 10 大段）。\n\n`bindGold` 是「晋到该阶」消耗的绑定元宝（seed 自晋升价格曲线），管理端在军衔编辑弹窗里直接配置（军衔不配所需物品）。\n\n**排序**：`sort` 取 `level` / `label` / `tier` / `bindGold` / `updatedAt`，`order` 取 asc / desc（默认 level 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminRank.list",
         "parameters": [
           {
@@ -8821,7 +8821,7 @@
     },
     "/admin/ranks/{level}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `attributes`：八项属性，**整份提交、整份替换**；区间型要求 0 ≤ min ≤ max（跨字段校验在服务端）。\n- `bindGold`：晋升价格；管理端编辑弹窗不带价格输入（提交原样带回当前值），唯一修改口是成长列表。\n- **改属性会影响军衔等效强度**（军衔按阶映射角色等级再打折，#256 的曲线是它的基准）。\n- `level` 不存在 → 404（`50015`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `attributes`：八项属性，**整份提交、整份替换**；区间型要求 0 ≤ min ≤ max（跨字段校验在服务端）。\n- `bindGold`：晋升消耗（绑定元宝，0 = 不消耗，上限 999999999）；管理端编辑弹窗里直接配置。\n- **改属性会影响军衔等效强度**（军衔按阶映射角色等级再打折，#256 的曲线是它的基准）。\n- `level` 不存在 → 404（`50015`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminRank.update",
         "parameters": [
           {
@@ -34286,7 +34286,7 @@
           },
           "bindGold": {
             "type": "number",
-            "description": "晋到该阶消耗的绑定元宝（价格唯一显示/修改口 = 军衔成长列表）"
+            "description": "晋到该阶消耗的绑定元宝（管理端在军衔编辑弹窗里直接配置；军衔不配所需物品）"
           },
           "attributes": {
             "description": "八项属性加成",
@@ -34364,8 +34364,9 @@
           },
           "bindGold": {
             "type": "number",
-            "description": "晋到该阶消耗的绑定元宝（不传则不改；编辑弹窗会原样带回当前值）",
-            "minimum": 0
+            "description": "晋到该阶消耗的绑定元宝（不传则不改；管理端编辑弹窗里直接配置，0 = 不消耗，上限 999999999）",
+            "minimum": 0,
+            "maximum": 999999999
           },
           "attributes": {
             "description": "八项属性（**整份提交、整份替换**，不传则不改；区间型要求 0 ≤ min ≤ max）",

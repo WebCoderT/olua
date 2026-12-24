@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ranksApi, soulsApi, titlesApi } from "../api";
+import { soulsApi, titlesApi } from "../api";
 import { Modal } from "./Modal";
 import { Button, EmptyState, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "./ui";
 import { toastError, toastSuccess } from "../store/toast";
@@ -7,7 +7,7 @@ import { toastError, toastSuccess } from "../store/toast";
 /**
  * 成长列表一行
  *
- * `key` 是「这一行的身份」：称号用行 `id`（#1727 起没有等级号）、战魂 / 军衔用阶数。
+ * `key` 是「这一行的身份」：称号用行 `id`（#1727 起没有等级号）、战魂用阶数。
  * 表格里**不展示**它 —— 顺序由「顺序」列（拖动后的位置）说，编号对运营没有意义。
  */
 interface GrowthItem {
@@ -16,7 +16,7 @@ interface GrowthItem {
   bindGold: number;
 }
 
-/** 一种成长列表的文案与接口适配（title/soul 可拖动排序；rank 顺序天然按阶，只做价格视图） */
+/** 一种成长列表的文案与接口适配（只服务称号 / 战魂；军衔不再走这个弹窗，#2375） */
 interface GrowthKindConf {
   heading: string;
   /** 档位列的表头；`null` = 不展示（称号的行 id 是内部编号，运营不需要看） */
@@ -26,15 +26,15 @@ interface GrowthKindConf {
   priceInvalid: string;
   savedPrice: (item: GrowthItem) => string;
   fetch: () => Promise<GrowthItem[]>;
-  /** 提交整串顺序（称号传 ids、战魂传阶数、军衔不排序） */
+  /** 提交整串顺序（称号传 ids、战魂传阶数） */
   reorder: (keys: number[]) => Promise<unknown>;
   updatePrice: (key: number, bindGold: number) => Promise<unknown>;
-  /** 是否允许拖动排序（军衔顺序天然按阶，不允许） */
+  /** 是否允许拖动排序（当前两种都允许；保留开关给不可拖动场景） */
   sortable: boolean;
   empty: { title: string; description: string };
 }
 
-const KIND_CONF: Record<"title" | "soul" | "rank", GrowthKindConf> = {
+const KIND_CONF: Record<"title" | "soul", GrowthKindConf> = {
   title: {
     heading: "称号成长列表",
     // #1727 起称号没有等级号：行 id 是内部编号，「第几档」只由顺序列体现
@@ -68,31 +68,12 @@ const KIND_CONF: Record<"title" | "soul" | "rank", GrowthKindConf> = {
       description: "战魂配置 seed 后 37 阶会自动全量进入这里",
     },
   },
-  rank: {
-    heading: "军衔成长列表",
-    levelLabel: "阶数",
-    priceLabel: "晋升消耗",
-    saveLabel: "保存消耗",
-    priceInvalid: "晋升消耗必须是不小于 0 的整数",
-    savedPrice: (item) => `军衔「${item.label}」的晋升消耗已保存`,
-    // 军衔 100 阶全量就是成长链，顺序天然按阶（#250）：走主列表接口取全量一页
-    fetch: async () => (await ranksApi.list({ page: 1, size: 100 })).list.map((row) => ({ key: row.level, label: row.label, bindGold: row.bindGold })),
-    // 军衔不需要拖动排序（sortable: false，handleDrop 不会走到这里）
-    reorder: async () => undefined,
-    updatePrice: (level: number, bindGold: number) => ranksApi.update(String(level), { bindGold }),
-    sortable: false,
-    empty: {
-      title: "成长列表还是空的",
-      description: "军衔配置 seed 后 100 阶会自动全量进入这里",
-    },
-  },
 } as const;
 
 /**
- * 成长列表弹窗（称号 / 战魂 / 军衔共用，#239/#250）
+ * 成长列表弹窗（称号 / 战魂共用，#239/#250；军衔 #2375 起不再使用 —— 晋升消耗在军衔编辑弹窗里直接改）
  *
  * 独立于主列表的「升级链」视图：拖动整行调顺序（顺序只由 `upgrade_order` 决定）+ 行内改价格。
- * 军衔（#250）顺序天然按阶，**不可拖动**（`sortable: false`），弹窗只做价格与属性视图。
  * 价格唯一显示/修改口就在这里（#232/#234）；数据在**每次打开时**现拉，
  * 弹窗自己管自己的状态，页面只负责开关 —— 主列表的编辑保存不影响它。
  *
@@ -104,7 +85,7 @@ export function GameGrowthListDialog({
   canWrite,
   onClose,
 }: {
-  kind: "title" | "soul" | "rank";
+  kind: "title" | "soul";
   open: boolean;
   canWrite: boolean;
   onClose: () => void;

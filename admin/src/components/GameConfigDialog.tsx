@@ -21,7 +21,8 @@ import { Button, Field, Input, Notice, Select } from "./ui";
  *
  * `level` 只在「新建战魂 / 军衔」时有意义（阶数手填，#1643）；**称号不再填编号**
  * （#1727 起 id 由服务端分配）。编辑时档位由调用方的路径参数决定，提交时原样带回当前值。
- * 价格不在这里 —— 唯一修改口在成长列表（#232/#234/#250）。
+ * 价格：称号 / 战魂仍只在成长列表里改（#232/#234）；**军衔的晋升消耗在编辑弹窗里直接填**（#2375，
+ * 与转生费用同款独立字段，军衔不配所需物品）。
  */
 export interface GameConfigFormValue {
   /** 阶数（仅战魂 / 军衔新建时用；称号传 0 表示「让服务端分配」） */
@@ -35,7 +36,12 @@ export interface GameConfigFormValue {
   attributes: ConfigAttributes;
   /** 仅称号：图标在 48×48 槽里的动态/静态、偏移、缩放、帧率 */
   iconDisplay?: IconDisplayInput;
+  /** 仅军衔：晋级该阶消耗的绑定元宝（编辑弹窗直接配置，0 = 不消耗） */
+  bindGold?: number;
 }
+
+/** 军衔晋升消耗上限（与服务端 `RANK_BIND_GOLD_MAX` 对齐，只做输入框提示 / 即时校验） */
+const RANK_BIND_GOLD_MAX = 999_999_999;
 
 /** 新建时的空属性：八项全 0（不继承上一档 —— 那是猜） */
 function zeroAttributes(): ConfigAttributes {
@@ -81,8 +87,9 @@ function iconAlignOf(config?: IconDisplayInput | null): IconSlotAlignValue {
  * 属性**整份提交、整份替换**（服务端口径），所以表单里八项全部展示、全部回填 ——
  * 没有只改一行的快捷路径，避免「以为只改了攻击结果把防御清零」这类事故。
  *
- * **价格（升级价格 / 升级消耗 / 晋升消耗）不在这个弹窗里**：唯一显示与修改口是各自的
- * 成长列表（#232/#234/#250），提交时原样带回当前值，绝不因弹窗保存而改动价格。
+ * **价格**：称号的升级价格 / 战魂的升级消耗不在这个弹窗里（唯一显示与修改口是成长列表，#232/#234），
+ * 提交时原样带回当前值；**军衔的晋升消耗（绑定元宝）例外**（#2375）：`kind === "rank"` 时弹窗里直接
+ * 出现独立字段，与转生配置的「转生费用」同口径，军衔不配任何所需物品。
  *
  * 校验分工：必填与 min ≤ max 在这里做**即时提示**（省一次来回），权威在服务端
  * （DTO 校验 + 50010/50011/50015/50057/50058/40000）。
@@ -112,6 +119,7 @@ export function GameConfigDialog({
   const [frameRate, setFrameRate] = useState("8");
   const [channel, setChannel] = useState<string>(ACQUIRE_CHANNEL.UNAVAILABLE);
   const [attributes, setAttributes] = useState<ConfigAttributes | null>(null);
+  const [bindGold, setBindGold] = useState("0");
   const [iconAnimated, setIconAnimated] = useState(true);
   const [iconAlign, setIconAlign] = useState<IconSlotAlignValue>({ offsetX: 0, offsetY: 0, scale: 1 });
   const [iconFrameRate, setIconFrameRate] = useState("10");
@@ -134,6 +142,7 @@ export function GameConfigDialog({
     setFrameRate(typeof source?.animationFrameRate === "number" ? String(source.animationFrameRate) : "8");
     setChannel("acquireChannel" in (initial ?? {}) ? String((initial as Title).acquireChannel) : ACQUIRE_CHANNEL.UNAVAILABLE);
     setAttributes(initial?.attributes ? { ...initial.attributes } : zeroAttributes());
+    setBindGold("bindGold" in (initial ?? {}) ? String((initial as Rank).bindGold) : "0");
     const iconConfig = kind === "title" ? ((initial as Title | null)?.iconDisplay ?? null) : null;
     // 称号资源本来就是帧图集：没有显式配置时按「动态循环」回显，与服务端缺省一致
     setIconAnimated(iconConfig?.animated ?? true);
@@ -176,12 +185,17 @@ export function GameConfigDialog({
     kind !== "title" ||
     !iconAnimated ||
     (Number.isInteger(Number(iconFrameRate)) && Number(iconFrameRate) >= 0 && Number(iconFrameRate) <= 60);
+  /** 军衔晋升消耗：0 ~ 上限的整数（其余 kind 不显示也不校验） */
+  const priceValid =
+    kind !== "rank" ||
+    (bindGold.trim() !== "" && Number.isInteger(Number(bindGold)) && Number(bindGold) >= 0 && Number(bindGold) <= RANK_BIND_GOLD_MAX);
   const canSubmit =
     label.trim().length > 0 &&
     animationValid &&
     numbersValid &&
     levelValid &&
     iconRateValid &&
+    priceValid &&
     crossedKeys.length === 0 &&
     !submitting;
 
@@ -197,6 +211,7 @@ export function GameConfigDialog({
       animationFrameRate: Number(frameRate),
       acquireChannel: channel,
       attributes,
+      ...(kind === "rank" ? { bindGold: Number(bindGold) } : {}),
       ...(kind === "title"
         ? {
             iconDisplay: {
@@ -269,6 +284,20 @@ export function GameConfigDialog({
           {kind === "rank" ? (
             <Field label="大段名" hint="军衔 10 大段的段名（如「校尉」），弹窗列表与徽记展示用">
               <Input value={tier} onChange={(event) => setTier(event.target.value)} />
+            </Field>
+          ) : null}
+          {kind === "rank" ? (
+            <Field
+              label="晋升消耗（绑定元宝）"
+              hint={`晋到该阶固定从角色账本扣绑定元宝；0 = 不消耗（最大 ${RANK_BIND_GOLD_MAX.toLocaleString("zh-CN")}）；军衔不配所需物品`}
+            >
+              <Input
+                type="number"
+                min={0}
+                max={RANK_BIND_GOLD_MAX}
+                value={bindGold}
+                onChange={(event) => setBindGold(event.target.value)}
+              />
             </Field>
           ) : null}
         </div>
@@ -371,6 +400,7 @@ export function GameConfigDialog({
         <AttributesGrid attributes={attributes} onChange={setAttributes} header="属性加成（整份替换）" crossed={crossedKeys} />
 
         {!levelValid ? <Notice tone="ember">阶数需为 ≥1 的整数。</Notice> : null}
+        {!priceValid ? <Notice tone="ember">晋升消耗需为 0 ~ {RANK_BIND_GOLD_MAX.toLocaleString("zh-CN")} 的整数。</Notice> : null}
         {!numbersValid ? <Notice tone="ember">帧率需为 ≥1 的整数。</Notice> : null}
       </div>
     </Modal>
