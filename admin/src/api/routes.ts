@@ -933,7 +933,7 @@ export const routes = {
     /**
      * 可上架目录（装备 + 药品 + 技能书 + 时装 + 礼包 + 货币道具，按分类与等级筛）（GET /admin/mall/catalog）
      *
-     * 上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 技能书（`skill_books`）+ 时装（`fashions`）+ 礼包（`gift_packs`）+ 货币道具（`money_items`）拼成同一形状。
+     * 上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 技能书（`skill_books`）+ 时装（`fashions`）+ 礼包（`gift_packs`）+ 货币道具（`money_items`）+ 物品（`items`）拼成同一形状。
      */
     listCatalog: "/admin/mall/catalog",
     /**
@@ -963,13 +963,13 @@ export const routes = {
     /**
      * 上架商品列表（商品 × 分类 × 售价合并视图）（GET /admin/mall/goods）
      *
-     * 商品 = 运营手动上架的装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。
+     * 商品 = 运营手动上架的装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品（`mall_goods` 行）；名称 / 图标 / 部位 / 等级来自各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。
      */
     listGoods: "/admin/mall/goods",
     /**
      * 上架商品（POST /admin/mall/goods）
      *
-     * 把一件装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具挂到某个分类下（时装买进玩家拥有清单、不进背包；货币道具买进背包、使用后按面值入账；缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。
+     * 把一件装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品挂到某个分类下（时装买进玩家拥有清单、不进背包；货币道具买进背包、使用后按面值入账；缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。
      */
     createGood: "/admin/mall/goods",
     /**
