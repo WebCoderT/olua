@@ -61,11 +61,17 @@ export default class GrowthService {
    * 规则都在服务端（`RolesService.rebirth`），这里只做三件事：
    * 1. 本地预检（没有下一转 / 累计等级不够）—— 只为即时 UX，放行了也以服务端为准；
    * 2. 报修订号，拿回执；
-   * 3. 把回执里的等级 / 经验 / 转生次数 / 累计等级照搬进本地档并刷 UI。
+   * 3. 把回执里的等级 / 经验 / 转生次数 / 累计等级，以及**被服务端扣掉的背包与绑定元宝**、
+   *    按新累计等级重算的六项攻防照搬进本地档并刷 UI（背包弹窗与材料缺口提示一起跟上）。
+   *
+   * 为什么必须抄 `bag` / `bindGold`：转生会按后台配置扣掉材料与转生费用（#2368），
+   * 这两项是服务端独占字段（见 `role-authority`），本地不推算也不该留着扣之前的数量 ——
+   * 不抄的话，背包界面还显示被扣掉的道具，转生弹窗切到下一转时缺口提示里的「有 N」
+   * 也按旧背包算（要等重登才对齐）。与商城购买 / 背包操作同一收尾：整份覆盖 + 刷背包。
    *
    * **不本地推算属性**：属性按累计等级取等级曲线，口径在服务端；
-   * 客户端算一遍就是第二个真相。
-   * 属性（血蓝上限 / 攻防）由服务端重算后随回执的 `data` 与随后的 roleUpdate 帧一起到。
+   * 客户端算一遍就是第二个真相。回执里 `data` 已带重算后的属性与血蓝上限，照搬即可，
+   * 下一次 `roleUpdate` 帧再下发同值（幂等）。
    */
   static async rebirth(): Promise<boolean> {
     const role = RoleCache.findOnlineRole();
@@ -89,16 +95,28 @@ export default class GrowthService {
     if (typeof result.totalLevel === "number") role.totalLevel = result.totalLevel;
     role.nextRebirth = result.nextRebirth ?? null;
     if (typeof data.exp === "number") role.exp = data.exp;
+    // 背包与绑定元宝是服务端独占字段：转生按管理端配置扣掉道具与费用后，回执整份覆盖
+    const bagChanged = Array.isArray(data.bag);
+    if (bagChanged) role.bag = data.bag as typeof role.bag;
+    if (typeof data.bindGold === "number") role.bindGold = data.bindGold;
     // 服务端转生后按升级惯例补满血蓝：照搬，别让血条停在旧上限
     if (typeof data.maxHp === "number") role.maxHp = data.maxHp;
     if (typeof data.maxMp === "number") role.maxMp = data.maxMp;
     if (typeof data.hpRecover === "number") role.hpRecover = data.hpRecover;
+    // 六项攻防由服务端按累计等级重算（#2073 后 1 转 1 级 = 累计 61 级属性）：
+    // 回执带的是转生后的值，照搬免得面板 / 战力在下一次 roleUpdate 帧前停在旧档
+    (["physicalAttack", "magicAttack", "taoistAttack", "physicalDefense", "magicDefense", "taoistDefense"] as const).forEach((key) => {
+      const value = data[key];
+      if (Array.isArray(value) && value.length >= 2) role[key] = [Number(value[0]) || 0, Number(value[1]) || 0];
+    });
     // combat 不再随应答下发（2026-12-15）：客户端本地自算，不照搬
     if (typeof data.hp === "number") role.hp = data.hp;
     if (typeof data.mp === "number") role.mp = data.mp;
     // revision 已由 withRevision 壳对齐（下一次落盘不会撞乐观锁）
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
+    // 与商城购买 / 背包操作同一收尾：updateRoleUi 不刷背包弹窗，开着时少这一拍就还显示扣之前的东西
+    if (bagChanged) RoleUIManager.refreshBag();
     // 等级回到 1 级、属性按累计等级重算：属性面板与角色信息弹窗都要立刻跟上
     RoleUIManager.refreshRoleAttributes();
     GameUiHelper.createTip("rebirth_done_tip", { label: next.label, level: role.level, total: role.totalLevel });
