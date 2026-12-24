@@ -670,12 +670,17 @@ export function applyRankRows(rows: RankRow[]): void {
   for (const row of rows) {
     if (!row || typeof row.level !== "number") continue;
     const range = (source: { min: number; max: number }): [number, number] => [source.min, source.max];
+    // 管理端配的晋升所需道具清单（服务端已收口；这里只做形状防御，不派生任何数据）
+    const costs = Array.isArray(row.costs)
+      ? row.costs.filter((cost) => cost && cost.kind === "item")
+      : [];
     rankLevels.push({
       level: row.level,
       label: String(row.label ?? ""),
       tier: String(row.tier ?? ""),
       description: String(row.description ?? ""),
       bindGold: Number(row.bindGold) || 0,
+      costs,
       attributes: {
         maxHp: Number(row.attributes?.maxHp) || 0,
         hpRecover: Number(row.attributes?.hpRecover) || 0,

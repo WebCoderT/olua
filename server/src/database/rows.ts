@@ -1007,6 +1007,8 @@ export interface RankRow {
   description: string;
   /** 晋到该阶消耗的绑定元宝（rankUpgradePrice 曲线的 seed 值） */
   bind_gold: number;
+  /** 晋到该阶额外要交的物品道具清单（JSON 文本 `[{kind:"item", id, count}]`，默认 `[]`；#2377） */
+  costs: string;
   max_hp: number;
   hp_recover: number;
   physical_attack_min: number;

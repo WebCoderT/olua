@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatTime, itemsApi, PERMISSION, rebirthsApi } from "../api";
-import type { CreateRebirth, Rebirth, RebirthCost, RebirthCostInput, RebirthPage, UpdateRebirth } from "../api";
+import { formatTime, PERMISSION, rebirthsApi } from "../api";
+import type { CreateRebirth, Rebirth, RebirthCost, RebirthPage, UpdateRebirth } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { EntityImage } from "../components/entity/EntityImage";
 import type { EntityOption } from "../components/entity/catalog";
+import {
+  ItemCostEditor,
+  itemCostDraftErrors,
+  itemCostDraftsOf,
+  toItemCostInputs,
+  useItemOptions,
+  type ItemCostDraft,
+} from "../components/ItemCostEditor";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
@@ -37,73 +44,20 @@ const LEVEL_MAX = 10_000_000;
  */
 const LEVEL_STEP = 60;
 
-/** 与服务端 `REBIRTH_BIND_GOLD_COST_MAX` / `REBIRTH_COSTS_MAX` / `REBIRTH_COST_COUNT_MAX` 对齐 */
+/** 与服务端 `REBIRTH_BIND_GOLD_COST_MAX` 对齐（道具清单上限在 ItemCostEditor 里） */
 const FEE_MAX = 999_999_999;
-const COSTS_MAX = 20;
-const COST_COUNT_MAX = 999_999;
 
 /** 弹窗里编辑的字段（新建 / 编辑共用；`times` 只在编辑时只读展示） */
-type CostDraft = { id: string; count: string };
 type RebirthForm = {
   levelNeed: number;
   label: string;
   bindGoldCost: number;
-  costs: CostDraft[];
+  costs: ItemCostDraft[];
 };
 
 /** 数字带千分位：门槛动辄上万，位数一眼看得清 */
 function levelText(value: number): string {
   return value.toLocaleString("zh-CN");
-}
-
-function costsOf(costs: RebirthCost[]): CostDraft[] {
-  return (costs ?? []).map((cost) => ({ id: cost.id, count: String(cost.count) }));
-}
-
-function emptyCostDraft(): CostDraft {
-  return { id: "", count: "1" };
-}
-
-/** 草稿 → 服务端形状；调用方先用 `costDraftErrors` 拦住非法行 */
-function toCostInputs(costs: CostDraft[]): RebirthCostInput[] {
-  return costs.map((cost) => ({
-    kind: "item",
-    id: cost.id.trim(),
-    count: Math.floor(Number(cost.count)),
-  }));
-}
-
-/** 草稿即时校验（显示层拦截；物品存在性由服务端权威校验） */
-function costDraftErrors(costs: CostDraft[]): string[] {
-  const errors: string[] = [];
-  if (costs.length > COSTS_MAX) errors.push(`一转最多配 ${COSTS_MAX} 条消耗`);
-  const seen = new Set<string>();
-  costs.forEach((cost, index) => {
-    const where = `第 ${index + 1} 条`;
-    if (!cost.id.trim()) errors.push(`${where} 还没挑物品`);
-    const count = Number(cost.count);
-    if (!Number.isInteger(count) || count < 1 || count > COST_COUNT_MAX) {
-      errors.push(`${where} 的数量要是 1 ~ ${COST_COUNT_MAX} 的整数`);
-    }
-    const key = cost.id.trim();
-    if (key && seen.has(key)) errors.push(`${where} 与前面的重复了，同一种物品请改数量`);
-    seen.add(key);
-  });
-  return errors;
-}
-
-/** 后台「物品配置」的一行 → 可视化选择器候选（只列 items 表里真实存在的物品） */
-function itemOptionOf(item: { id: string; label: string; description: string; icon: string; type: string }): EntityOption {
-  const group = item.type === "material" ? "材料" : "其他";
-  const note = [item.description.trim().replace(/\s+/g, " ").slice(0, 30), item.id].filter(Boolean).join(" · ");
-  return {
-    id: item.id,
-    label: item.label,
-    note,
-    group,
-    image: item.icon ? { icon: item.icon } : {},
-    search: `${item.id} ${item.label} ${item.description} ${item.type}`.toLowerCase(),
-  };
 }
 
 /** 列表里的「所需道具」摘要：物品图标 / 名字 / 数量（转生费用单独一列展示） */
@@ -163,30 +117,9 @@ export function RebirthsPage() {
   const [removing, setRemoving] = useState<Rebirth | null>(null);
   const [removingBusy, setRemovingBusy] = useState(false);
 
-  /** 物品可视化候选：只取后台「物品配置」(items 表) 里真实存在的行 */
-  const [itemOptions, setItemOptions] = useState<EntityOption[]>([]);
+  /** 物品可视化候选：只取后台「物品配置」(items 表) 里真实存在的行（分页拉齐） */
+  const itemOptions = useItemOptions();
   const itemById = useMemo(() => new Map(itemOptions.map((option) => [option.id, option])), [itemOptions]);
-  useEffect(() => {
-    let alive = true;
-    const loadItems = async () => {
-      const out: EntityOption[] = [];
-      try {
-        // 管理端列表 size 上限 100，分页拉齐（避免只列前 100 件）
-        for (let current = 1; ; current += 1) {
-          const result = await itemsApi.list({ page: current, size: 100 });
-          for (const item of result.list) out.push(itemOptionOf(item));
-          if (result.list.length < 100 || current * 100 >= result.total) break;
-        }
-      } catch {
-        /* 错误已由请求层统一提示；候选空清单会给出明确提示 */
-      }
-      if (alive) setItemOptions(out);
-    };
-    void loadItems();
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   /**
    * 全表最后一转
@@ -247,7 +180,12 @@ export function RebirthsPage() {
 
   const openEdit = (item: Rebirth) => {
     setEditing(item);
-    setForm({ levelNeed: item.levelNeed, label: item.label, bindGoldCost: item.bindGoldCost, costs: costsOf(item.costs) });
+    setForm({
+      levelNeed: item.levelNeed,
+      label: item.label,
+      bindGoldCost: item.bindGoldCost,
+      costs: itemCostDraftsOf(item.costs ?? []),
+    });
   };
 
   const closeDialog = () => {
@@ -255,27 +193,12 @@ export function RebirthsPage() {
     setEditing(null);
   };
 
-  const updateCost = (index: number, patch: Partial<CostDraft>) => {
-    setForm((prev) => ({
-      ...prev,
-      costs: prev.costs.map((row, i) => (i === index ? { ...row, ...patch } : row)),
-    }));
-  };
-
-  const addCost = () => {
-    setForm((prev) => ({ ...prev, costs: [...prev.costs, emptyCostDraft()] }));
-  };
-
-  const removeCost = (index: number) => {
-    setForm((prev) => ({ ...prev, costs: prev.costs.filter((_, i) => i !== index) }));
-  };
-
   /** 新建：`times` 不发（服务端按 max+1 分配）；`label` 留空 = 「第 N 转」 */
   const submitCreate = async () => {
     const body: CreateRebirth = {
       levelNeed: form.levelNeed,
       bindGoldCost: form.bindGoldCost,
-      costs: toCostInputs(form.costs),
+      costs: toItemCostInputs(form.costs),
     };
     if (form.label.trim()) body.label = form.label.trim();
     setSaving(true);
@@ -297,7 +220,7 @@ export function RebirthsPage() {
       levelNeed: form.levelNeed,
       label: form.label.trim(),
       bindGoldCost: form.bindGoldCost,
-      costs: toCostInputs(form.costs),
+      costs: toItemCostInputs(form.costs),
     };
     setSaving(true);
     try {
@@ -340,7 +263,7 @@ export function RebirthsPage() {
     : LEVEL_MAX;
   const needInvalid = form.levelNeed <= lowerBound || form.levelNeed >= upperBound;
   const feeInvalid = !Number.isInteger(form.bindGoldCost) || form.bindGoldCost < 0 || form.bindGoldCost > FEE_MAX;
-  const costErrors = costDraftErrors(form.costs);
+  const costErrors = itemCostDraftErrors(form.costs);
   const formInvalid = needInvalid || feeInvalid || costErrors.length > 0 || (!creating && !form.label.trim());
 
   return (
@@ -533,72 +456,12 @@ export function RebirthsPage() {
           {feeInvalid ? <p className="text-xs text-ember-hi">转生费用要是 0 ~ {levelText(FEE_MAX)} 的整数。</p> : null}
 
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium text-ink-3">
-                转生所需道具
-                <span className="ml-1.5 font-normal text-ink-5">
-                  共 {form.costs.length} / {COSTS_MAX} 条 · 只从后台「物品配置」里挑 · 留空 = 无额外道具
-                </span>
-              </span>
-              <Button
-                variant="outline"
-                className="px-2.5 py-1 text-xs"
-                disabled={form.costs.length >= COSTS_MAX}
-                onClick={addCost}
-              >
-                加一条
-              </Button>
-            </div>
-
-            {form.costs.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-line bg-surface-0/40 px-3 py-4 text-center text-xs text-ink-5">
-                没有额外道具消耗 —— 累计等级达标且交齐转生费用即可转生。点「加一条」从后台「物品配置」里挑需要的物品。
-              </p>
-            ) : (
-              <div className="overflow-hidden rounded-xl border border-line bg-surface-0/40">
-                <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_2.25rem] items-center gap-2 border-b border-line bg-surface-2/40 px-2 py-1.5 text-[11px] text-ink-5">
-                  <span>物品道具</span>
-                  <span>数量</span>
-                  <span aria-hidden="true" />
-                </div>
-                <div className="divide-y divide-line/60">
-                  {form.costs.map((cost, index) => (
-                    <div
-                      key={index}
-                      className="grid grid-cols-[minmax(0,1fr)_6.5rem_2.25rem] items-center gap-2 px-2 py-1.5"
-                    >
-                      <EntityPickButton
-                        value={cost.id}
-                        options={itemOptions}
-                        kind="item"
-                        pickerTitle={`选择第 ${index + 1} 条的转生道具`}
-                        placeholder="点这里挑物品"
-                        hint="只列后台「物品配置」里已配置的物品（材料 / 其他）。要改候选请先在「物品配置」新建或编辑。"
-                        emptyHint="物品配置里还没有物品 —— 先到「物品配置」新建"
-                        onChange={(id) => updateCost(index, { id })}
-                      />
-
-                      <Input
-                        type="number"
-                        min={1}
-                        max={COST_COUNT_MAX}
-                        value={cost.count}
-                        aria-label={`第 ${index + 1} 条消耗数量`}
-                        onChange={(event) => updateCost(index, { count: event.target.value })}
-                      />
-                      <Button
-                        variant="danger"
-                        className="px-2 py-1 text-xs"
-                        aria-label={`删除第 ${index + 1} 条消耗`}
-                        onClick={() => removeCost(index)}
-                      >
-                        删
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <ItemCostEditor
+              subject="转生"
+              costs={form.costs}
+              options={itemOptions}
+              onChange={(costs) => setForm((prev) => ({ ...prev, costs }))}
+            />
 
             {costErrors.length > 0 ? (
               <Notice tone="ember" title="消耗配置有误">

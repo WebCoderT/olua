@@ -10,6 +10,15 @@ import {
 } from "../api";
 import type { AtlasKind, ConfigAttributes, IconDisplayInput, Rank, Soul, Title } from "../api";
 import { AttributesGrid, crossedRangeKeys } from "./AttributesEditor";
+import {
+  ItemCostEditor,
+  itemCostDraftErrors,
+  itemCostDraftsOf,
+  toItemCostInputs,
+  useItemOptions,
+  type ItemCostDraft,
+  type ItemCostInput,
+} from "./ItemCostEditor";
 import { IconSlotAlignEditor, type IconSlotAlignValue } from "./IconSlotAlignEditor";
 import { IconField } from "./ImagePicker";
 import { Modal } from "./Modal";
@@ -21,8 +30,8 @@ import { Button, Field, Input, Notice, Select } from "./ui";
  *
  * `level` 只在「新建战魂 / 军衔」时有意义（阶数手填，#1643）；**称号不再填编号**
  * （#1727 起 id 由服务端分配）。编辑时档位由调用方的路径参数决定，提交时原样带回当前值。
- * 价格：称号 / 战魂仍只在成长列表里改（#232/#234）；**军衔的晋升消耗在编辑弹窗里直接填**（#2375，
- * 与转生费用同款独立字段，军衔不配所需物品）。
+ * 价格：称号 / 战魂仍只在成长列表里改（#232/#234）；**军衔的晋升消耗（绑定元宝）与晋升所需
+ * 物品道具都在编辑弹窗里直接填**（#2375 / #2377，与转生配置的「转生费用 + 所需道具」同口径）。
  */
 export interface GameConfigFormValue {
   /** 阶数（仅战魂 / 军衔新建时用；称号传 0 表示「让服务端分配」） */
@@ -38,6 +47,8 @@ export interface GameConfigFormValue {
   iconDisplay?: IconDisplayInput;
   /** 仅军衔：晋级该阶消耗的绑定元宝（编辑弹窗直接配置，0 = 不消耗） */
   bindGold?: number;
+  /** 仅军衔：晋级该阶所需物品道具清单（与转生 costs 同形；空数组 = 无额外道具） */
+  costs?: ItemCostInput[];
 }
 
 /** 军衔晋升消耗上限（与服务端 `RANK_BIND_GOLD_MAX` 对齐，只做输入框提示 / 即时校验） */
@@ -88,8 +99,8 @@ function iconAlignOf(config?: IconDisplayInput | null): IconSlotAlignValue {
  * 没有只改一行的快捷路径，避免「以为只改了攻击结果把防御清零」这类事故。
  *
  * **价格**：称号的升级价格 / 战魂的升级消耗不在这个弹窗里（唯一显示与修改口是成长列表，#232/#234），
- * 提交时原样带回当前值；**军衔的晋升消耗（绑定元宝）例外**（#2375）：`kind === "rank"` 时弹窗里直接
- * 出现独立字段，与转生配置的「转生费用」同口径，军衔不配任何所需物品。
+ * 提交时原样带回当前值；**军衔例外**（#2375 / #2377）：`kind === "rank"` 时弹窗里直接出现
+ * 「晋升消耗（绑定元宝）」与「晋升所需道具」清单，与转生配置的「转生费用 + 所需道具」同口径。
  *
  * 校验分工：必填与 min ≤ max 在这里做**即时提示**（省一次来回），权威在服务端
  * （DTO 校验 + 50010/50011/50015/50057/50058/40000）。
@@ -120,10 +131,14 @@ export function GameConfigDialog({
   const [channel, setChannel] = useState<string>(ACQUIRE_CHANNEL.UNAVAILABLE);
   const [attributes, setAttributes] = useState<ConfigAttributes | null>(null);
   const [bindGold, setBindGold] = useState("0");
+  const [costs, setCosts] = useState<ItemCostDraft[]>([]);
   const [iconAnimated, setIconAnimated] = useState(true);
   const [iconAlign, setIconAlign] = useState<IconSlotAlignValue>({ offsetX: 0, offsetY: 0, scale: 1 });
   const [iconFrameRate, setIconFrameRate] = useState("10");
   const [submitting, setSubmitting] = useState(false);
+
+  // 军衔晋升所需道具的候选（后台「物品配置」全量）：只在军衔弹窗打开时拉
+  const itemOptions = useItemOptions(open && kind === "rank");
 
   // 动画图集清单（#1646）：模块缓存 + 登录后预拉，这里**同步读** ——
   // `Layout` 已经在挂载时拉过一次，弹窗第一帧就能出完整可选集，不再有「正在读」态。
@@ -143,6 +158,7 @@ export function GameConfigDialog({
     setChannel("acquireChannel" in (initial ?? {}) ? String((initial as Title).acquireChannel) : ACQUIRE_CHANNEL.UNAVAILABLE);
     setAttributes(initial?.attributes ? { ...initial.attributes } : zeroAttributes());
     setBindGold("bindGold" in (initial ?? {}) ? String((initial as Rank).bindGold) : "0");
+    setCosts(kind === "rank" ? itemCostDraftsOf((initial as Rank | null)?.costs ?? []) : []);
     const iconConfig = kind === "title" ? ((initial as Title | null)?.iconDisplay ?? null) : null;
     // 称号资源本来就是帧图集：没有显式配置时按「动态循环」回显，与服务端缺省一致
     setIconAnimated(iconConfig?.animated ?? true);
@@ -189,6 +205,8 @@ export function GameConfigDialog({
   const priceValid =
     kind !== "rank" ||
     (bindGold.trim() !== "" && Number.isInteger(Number(bindGold)) && Number(bindGold) >= 0 && Number(bindGold) <= RANK_BIND_GOLD_MAX);
+  /** 军衔晋升所需道具清单：行数 / 空 id / 数量 / 重复（存在性由服务端权威校验） */
+  const costErrors = kind === "rank" ? itemCostDraftErrors(costs) : [];
   const canSubmit =
     label.trim().length > 0 &&
     animationValid &&
@@ -196,6 +214,7 @@ export function GameConfigDialog({
     levelValid &&
     iconRateValid &&
     priceValid &&
+    costErrors.length === 0 &&
     crossedKeys.length === 0 &&
     !submitting;
 
@@ -211,7 +230,7 @@ export function GameConfigDialog({
       animationFrameRate: Number(frameRate),
       acquireChannel: channel,
       attributes,
-      ...(kind === "rank" ? { bindGold: Number(bindGold) } : {}),
+      ...(kind === "rank" ? { bindGold: Number(bindGold), costs: toItemCostInputs(costs) } : {}),
       ...(kind === "title"
         ? {
             iconDisplay: {
@@ -233,7 +252,7 @@ export function GameConfigDialog({
   return (
     <Modal
       open
-      size="md"
+      size={kind === "rank" ? "lg" : "md"}
       title={mode === "create" ? `新建${kindName}` : `编辑${kindName}${initial?.label ? ` · ${initial.label}` : ""}`}
       hint={
         mode === "create"
@@ -289,7 +308,7 @@ export function GameConfigDialog({
           {kind === "rank" ? (
             <Field
               label="晋升消耗（绑定元宝）"
-              hint={`晋到该阶固定从角色账本扣绑定元宝；0 = 不消耗（最大 ${RANK_BIND_GOLD_MAX.toLocaleString("zh-CN")}）；军衔不配所需物品`}
+              hint={`晋到该阶固定从角色账本扣绑定元宝；0 = 不消耗（最大 ${RANK_BIND_GOLD_MAX.toLocaleString("zh-CN")}）`}
             >
               <Input
                 type="number"
@@ -301,6 +320,26 @@ export function GameConfigDialog({
             </Field>
           ) : null}
         </div>
+
+        {kind === "rank" ? (
+          <div className="flex flex-col gap-2">
+            <ItemCostEditor subject="晋升" costs={costs} options={itemOptions} onChange={setCosts} />
+            {costErrors.length > 0 ? (
+              <Notice tone="ember" title="晋升所需道具有误">
+                {costErrors.map((error) => (
+                  <span key={error} className="block">
+                    {error}
+                  </span>
+                ))}
+              </Notice>
+            ) : (
+              <Notice tone="muted" title="晋升扣减口径">
+                绑定元宝与所需道具全部满足才能晋升；元宝从角色账本扣、道具从背包扣，
+                任一项不足整单拒绝、不扣任何东西（与转生消耗同口径）。
+              </Notice>
+            )}
+          </div>
+        ) : null}
 
         <Field label="描述">
           <Input value={description} onChange={(event) => setDescription(event.target.value)} />

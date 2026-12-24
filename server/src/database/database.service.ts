@@ -174,6 +174,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.migrateRebirthCostsToBindGoldCost();
       this.logger.log("rebirths.bind_gold_cost 已加列（转生费用，绑定元宝，默认 0）");
     }
+    // 军衔晋升所需道具（#2377）：存量库补一列 JSON 文本，默认 `[]` = 沿用原来「只扣绑定元宝」的口径
+    if (this.hasTable("ranks") && !this.hasColumn("ranks", "costs")) {
+      this.ensureColumn("ranks", "costs", "TEXT NOT NULL DEFAULT '[]'");
+      this.logger.log("ranks.costs 已加列（军衔晋升所需道具清单，默认 []）");
+    }
     if (this.hasTable("roles") && !this.hasColumn("roles", "reborn")) {
       this.ensureColumn("roles", "reborn", "INTEGER NOT NULL DEFAULT 0");
       this.ensureColumn("roles", "reborn_offset", "INTEGER NOT NULL DEFAULT 0");
@@ -1025,6 +1030,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         tier                 TEXT    NOT NULL DEFAULT '',
         description          TEXT    NOT NULL DEFAULT '',
         bind_gold            INTEGER NOT NULL DEFAULT 0,
+        costs                TEXT    NOT NULL DEFAULT '[]',
         max_hp               INTEGER NOT NULL DEFAULT 0,
         hp_recover           INTEGER NOT NULL DEFAULT 0,
         physical_attack_min  INTEGER NOT NULL DEFAULT 0,
