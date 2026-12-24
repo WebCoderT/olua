@@ -26,9 +26,10 @@ import {
  * - `times` 从 1 起**连续**，新建永远接在最后一转后面（不接受指定次数）；
  * - `levelNeed` **严格递增**（第 2 转至少比第 1 转高 1 级）。
  *
- * 每转还可以配一份 `costs`（转生所需道具）：绑定元宝（`bindGold`）、货币道具（`money`）
- * 与物品道具（`item`），由服务端在转生时权威校验并一次扣除；空数组 = 只按等级门槛转。
- * 改门槛与改消耗都只影响**还没转过去**的玩家：已经转过的号，存档里记着当时那次转生。
+ * 每转还可以配一份独立的 `bindGoldCost`（转生费用，绑定元宝，角色账本扣）与一份 `costs`
+ * （转生所需道具清单，只收后台「物品配置」`items` 表里的物品道具），由服务端在转生时权威校验并一次扣除；
+ * 费用 0 且空数组 = 只按等级门槛转。改门槛与改消耗都只影响**还没转过去**的玩家：
+ * 已经转过的号，存档里记着当时那次转生。
  *
  * 删除有两道闸（`GameConfigService.removeRebirth`）：只能从最后一转删；
  * 有玩家转到这个次数时拒删并点名。
@@ -45,7 +46,8 @@ export class AdminRebirthController {
     description:
       `一行 = 一转，按第几转升序。\`levelNeed\` 是这一转要求的**累计等级**（第 N 转 = 60 × N）：` +
       `转生后当前等级回到 1 级、属性按累计等级取等级曲线，没有单独的倍率。\n\n` +
-      `\`costs\` 是这一转要消耗的道具清单（\`bindGold\` 绑定元宝 / \`money\` 货币道具 / \`item\` 物品道具），` +
+      `\`bindGoldCost\` 是这一转独立收取的绑定元宝费用（角色账本扣，0 = 不收）；` +
+      `\`costs\` 是这一转要消耗的道具清单（只含后台「物品配置」里的 \`item\` 物品道具），` +
       `转生时由服务端校验并扣除；空数组 = 只按等级门槛转。\n\n` +
       `**排序**：\`sort\` 取 ${sortFieldNames(REBIRTH_SORT)}，\`order\` 取 asc / desc（默认按第几转升序）。`,
     permissions: [Permission.GAME_CONFIG_READ],
@@ -66,7 +68,8 @@ export class AdminRebirthController {
       `永远找不到下一转。\n\n` +
       `- \`levelNeed\`：${REBIRTH_LEVEL_MIN} ~ ${REBIRTH_LEVEL_MAX}，**必须高于上一转**（否则转生变成刷次数）；\n` +
       `- \`label\`：缺省「第 N 转」；\n` +
-      `- \`costs\`：转生所需道具（绑定元宝 / 货币道具 / 物品道具），可空，最多 ${REBIRTH_COSTS_MAX} 条；\n` +
+      `- \`bindGoldCost\`：转生费用（绑定元宝，角色账本扣，缺省 0 = 不收）；\n` +
+      `- \`costs\`：转生所需物品道具（只收后台「物品配置」里存在的物品），可空，最多 ${REBIRTH_COSTS_MAX} 条；\n` +
       `- 最多 ${REBIRTH_TIMES_MAX} 转。`,
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
@@ -84,7 +87,8 @@ export class AdminRebirthController {
       "**部分更新**：只改请求体里出现的字段。\n\n" +
       "- `levelNeed`：改完要同时满足前后两侧的单调（> 上一转、< 下一转）；只影响还没转过去的玩家；\n" +
       "- `label`：展示名；\n" +
-      "- `costs`：传了就**整份替换**（删一行 = 不再需要这种道具，空数组 = 清空）；绑定元宝 / 货币道具 / 物品道具在转生时由服务端校验并扣除；\n" +
+      "- `bindGoldCost`：转生费用（绑定元宝，角色账本扣；0 = 不收；不传则不改）；\n" +
+      "- `costs`：传了就**整份替换**（删一行 = 不再需要这种道具，空数组 = 清空）；只收后台「物品配置」里存在的物品，转生时由服务端校验并扣除；\n" +
       "- `times` 不可改（路径参数就是主键）；不存在 → 404（`50159`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

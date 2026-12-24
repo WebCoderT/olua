@@ -2520,8 +2520,8 @@ export class RolesService {
       );
     }
 
-    // 后台配置的消耗道具：先预检三类全部够，再统一扣；任何一项不足整单拒绝（50181）
-    this.consumeRebirthCosts(data, next.costs, next.times);
+    // 后台配置的转生费用与所需道具：先预检全部够，再统一扣；任何一项不足整单拒绝（50181）
+    this.consumeRebirthCosts(data, next.bind_gold_cost, next.costs, next.times);
 
     // #2073：转生后当前等级**回到 1 级**（不再「等级 -= 门槛」），属性按累计等级取曲线值。
     // 存进 0 级会让等级曲线查不到属性，所以下限仍是 1。
@@ -2563,44 +2563,39 @@ export class RolesService {
    */
   private consumeRebirthCosts(
     data: Record<string, unknown>,
+    bindGoldCost: number,
     costs: ReadonlyArray<RebirthCost>,
     times: number,
   ): void {
-    if (!costs.length) return;
-    let bindGoldNeed = 0;
-    const goodsNeed = new Map<string, { kind: RebirthCost["kind"]; id: string; count: number }>();
+    const bindGoldNeed = Math.max(0, Math.floor(Number(bindGoldCost) || 0));
+    const goodsNeed = new Map<string, number>();
     for (const cost of costs) {
-      if (cost.kind === "bindGold") {
-        bindGoldNeed += cost.count;
-      } else {
-        const entry = goodsNeed.get(cost.id);
-        if (entry) entry.count += cost.count;
-        else goodsNeed.set(cost.id, { kind: cost.kind, id: cost.id, count: cost.count });
-      }
+      goodsNeed.set(cost.id, (goodsNeed.get(cost.id) ?? 0) + cost.count);
     }
+    if (bindGoldNeed <= 0 && goodsNeed.size === 0) return;
 
     const bindGold = Math.max(0, Math.floor(Number(data.bindGold) || 0));
     const missing: Array<{ kind: string; id: string; need: number; have: number }> = [];
     if (bindGold < bindGoldNeed) missing.push({ kind: "bindGold", id: "", need: bindGoldNeed, have: bindGold });
-    for (const entry of goodsNeed.values()) {
-      const have = this.countGoods(data, entry.id);
-      if (have < entry.count) missing.push({ kind: entry.kind, id: entry.id, need: entry.count, have });
+    for (const [id, count] of goodsNeed) {
+      const have = this.countGoods(data, id);
+      if (have < count) missing.push({ kind: "item", id, need: count, have });
     }
     if (missing.length) {
       const details = missing
-        .map((item) => `${item.kind === "bindGold" ? "绑定元宝" : item.id}（需 ${item.need} / 有 ${item.have}）`)
+        .map((item) => `${item.kind === "bindGold" ? "转生费用（绑定元宝）" : item.id}（需 ${item.need} / 有 ${item.have}）`)
         .join("、");
-      throw new BizException(BizCode.REBIRTH_COST_NOT_ENOUGH, `第 ${times} 转所需道具不足：${details}`, HttpStatus.BAD_REQUEST, {
+      throw new BizException(BizCode.REBIRTH_COST_NOT_ENOUGH, `第 ${times} 转所需材料不足：${details}`, HttpStatus.BAD_REQUEST, {
         missing,
         times,
       });
     }
 
     if (bindGoldNeed > 0) data.bindGold = bindGold - bindGoldNeed;
-    for (const entry of goodsNeed.values()) {
-      this.takeGoodsFromBag(data, entry.id, entry.count, {
+    for (const [id, count] of goodsNeed) {
+      this.takeGoodsFromBag(data, id, count, {
         code: BizCode.REBIRTH_COST_NOT_ENOUGH,
-        message: `第 ${times} 转所需道具不足：${entry.id}`,
+        message: `第 ${times} 转所需道具不足：${id}`,
       });
     }
   }

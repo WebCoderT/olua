@@ -43,7 +43,7 @@ function defaultSelectedTimes(reborn: number): number {
   return Math.max(1, reborn + 1);
 }
 
-/** 绑定元宝在材料槽里的展示物品（账本货币不在物品总表，图标与名字仍取自快照/文案） */
+/** 独立的「转生费用」在材料槽里的展示物品（账本货币不在物品总表，图标与名字仍取自快照/文案） */
 function bindGoldGood(): Material {
   return {
     id: "bindGold",
@@ -57,25 +57,23 @@ function bindGoldGood(): Material {
   };
 }
 
-/** 管理端一条消耗 → GoodSlot 展示数据（副本置 stackable 只为稳定显示所需数量角标，不改物品总表） */
+/** 管理端一条所需道具 → GoodSlot 展示数据（副本置 stackable 只为稳定显示所需数量角标，不改物品总表） */
 function costGood(cost: RebirthCost): Goods | null {
-  if (cost.kind === "bindGold") return bindGoldGood();
   const item = getItem(cost.id);
   return item ? { ...item, stackable: true } : null;
 }
 
-/** 同 `(kind, id)` 合并，避免重复清单项各自通过而合计不足 */
+/** 同 id 合并，避免重复清单项各自通过而合计不足 */
 function mergeCosts(costs: ReadonlyArray<RebirthCost>): RebirthCost[] {
   const merged: RebirthCost[] = [];
-  const byKey = new Map<string, RebirthCost>();
+  const byId = new Map<string, RebirthCost>();
   for (const cost of costs) {
-    const key = `${cost.kind}:${cost.kind === "bindGold" ? "" : cost.id}`;
-    const found = byKey.get(key);
+    const found = byId.get(cost.id);
     if (found) {
       found.count += cost.count;
     } else {
       const copy: RebirthCost = { ...cost, count: Math.max(0, Math.floor(Number(cost.count) || 0)) };
-      byKey.set(key, copy);
+      byId.set(copy.id, copy);
       merged.push(copy);
     }
   }
@@ -83,12 +81,16 @@ function mergeCosts(costs: ReadonlyArray<RebirthCost>): RebirthCost[] {
 }
 
 /**
- * 当前角色相对这一转材料清单的缺口文案（纯读角色存档，用于错误提示与按钮置灰）
+ * 当前角色相对这一转「转生费用 + 所需道具」的缺口文案（纯读角色存档，用于错误提示与按钮置灰）
  *
- * 服务端 `consumeRebirthCosts` 才是权威：绑定元宝读账本 `bindGold`，
- * 货币道具与物品道具都从背包 (`bag`) 按 id 汇总数量；这里只做同样的只读预检。
+ * 服务端 `consumeRebirthCosts` 才是权威：独立费用读账本 `bindGold`，
+ * 物品道具从背包 (`bag`) 按 id 汇总数量；这里只做同样的只读预检。
  */
-function missingCostLines(costs: ReadonlyArray<RebirthCost>, role: NonNullable<ReturnType<typeof StorageManager.findOnlineRole>>): string[] {
+function missingCostLines(
+  bindGoldCost: number,
+  costs: ReadonlyArray<RebirthCost>,
+  role: NonNullable<ReturnType<typeof StorageManager.findOnlineRole>>,
+): string[] {
   const bagCount = new Map<string, number>();
   for (const row of role.bag ?? []) {
     for (const cell of row ?? []) {
@@ -97,10 +99,15 @@ function missingCostLines(costs: ReadonlyArray<RebirthCost>, role: NonNullable<R
     }
   }
   const lines: string[] = [];
+  const fee = Math.max(0, Math.floor(bindGoldCost) || 0);
+  const bindGold = Number(role.bindGold) || 0;
+  if (bindGold < fee) {
+    lines.push(getText("rebirth_cost_shortage", { name: getText("rebirth_cost_bind_gold"), need: fee, have: bindGold }));
+  }
   for (const cost of mergeCosts(costs)) {
-    const have = cost.kind === "bindGold" ? Number(role.bindGold) || 0 : (bagCount.get(cost.id) ?? 0);
+    const have = bagCount.get(cost.id) ?? 0;
     if (have >= cost.count) continue;
-    const name = cost.kind === "bindGold" ? getText("rebirth_cost_bind_gold") : (getItem(cost.id)?.label ?? cost.id);
+    const name = getItem(cost.id)?.label ?? cost.id;
     lines.push(getText("rebirth_cost_shortage", { name, need: cost.count, have }));
   }
   return lines;
@@ -112,7 +119,7 @@ function missingCostLines(costs: ReadonlyArray<RebirthCost>, role: NonNullable<R
  * 整窗复用（`BaseDialog + retainDialogOnClose`）：外壳 + prefab 本体首次 open 建一次，
  * 关闭隐藏、重开只填数据。左侧转数卡用 Card.prefab 实例化一次，切选中只改卡片数据态；
  * 中栏徽记 / 信息三行 / 右栏三行属性 / 消耗两行 / 转生按钮全部烘在 prefab 里，运行时只写文本。
- * 转生材料区按管理端 `costs` 逐项实例化 `Slot.prefab`，再往每个槽里挂一枚 `GoodSlot.prefab`。
+ * 转生材料区按管理端 `bindGoldCost` + `costs` 逐项实例化 `Slot.prefab`，再往每个槽里挂一枚 `GoodSlot.prefab`。
  *
  * 数据来源分两层，**别混**：
  * - 列表与「这一转要几级 / 乘多少 / 要哪些材料」读**配置快照**（`rebirthStages`，运营在管理端改完下次进游戏生效）；
@@ -224,25 +231,32 @@ export default class RebirthDialog extends BaseDialog {
   }
 
   /**
-   * 按管理端配置的材料清单重建横向槽位：一项材料 = 一个 Slot.prefab + 一枚 GoodSlot.prefab
+   * 按管理端配置的「转生费用 + 所需道具」重建横向槽位：一项 = 一个 Slot.prefab + 一枚 GoodSlot.prefab
    *
-   * 插槽底图与物品内容始终分开（同背包格 / 详情弹窗口径）；槽位几何与横向 Layout 全烘在 prefab，
-   * 这里只实例化、命名、填物品数据，不建节点也不改样式。
+   * 费用（绑定元宝）排在最前，之后是后台物品配置里挑的道具；插槽底图与物品内容始终分开
+   * （同背包格 / 详情弹窗口径）；槽位几何与横向 Layout 全烘在 prefab，这里只实例化、命名、填物品数据，
+   * 不建节点也不改样式。
    */
-  private refreshConditionSlots(costs: ReadonlyArray<RebirthCost>) {
+  private refreshConditionSlots(bindGoldCost: number, costs: ReadonlyArray<RebirthCost>) {
     const view = this.view;
     const container = view?.conditionItemsNode;
     if (!view || !container) {
       throw new Error("[rebirth] RebirthDialog.prefab 引用不全：condition_items 未绑定");
     }
-    const signature = JSON.stringify(costs);
+    const signature = JSON.stringify({ bindGoldCost, costs });
     if (signature === this.costSignature) return;
     this.costSignature = signature;
     for (const child of container.children.slice()) {
       child.removeFromParent();
       child.destroy();
     }
-    costs.forEach((cost, index) => {
+    const slots: Array<{ good: Goods | null; count: number }> = [];
+    const fee = Math.max(0, Math.floor(bindGoldCost) || 0);
+    if (fee > 0) slots.push({ good: bindGoldGood(), count: fee });
+    for (const cost of costs) {
+      slots.push({ good: costGood(cost), count: cost.count });
+    }
+    slots.forEach((entry, index) => {
       const slot = Slot.instantiate();
       slot.name = `rebirth_cost_slot_${index}`;
       container.addChild(slot);
@@ -251,7 +265,7 @@ export default class RebirthDialog extends BaseDialog {
       slot.addChild(goodSlot);
       // 材料槽只是「所需清单」，不弹悬停详情（绑定元宝也不是物品总表里的真实商品）
       goodSlot.getComponent(GoodSlotView)!.apply(
-        { good: costGood(cost), count: cost.count },
+        { good: entry.good, count: entry.count },
         { onHover: () => {} },
       );
     });
@@ -311,9 +325,10 @@ export default class RebirthDialog extends BaseDialog {
     });
 
     // 按钮与消耗区（单按钮：只改文字与置灰，不切三态节点）
+    const bindGoldCost = config?.bindGoldCost ?? 0;
     const costs = config?.costs ?? [];
-    this.refreshConditionSlots(costs);
-    const shortage = missingCostLines(costs, role);
+    this.refreshConditionSlots(bindGoldCost, costs);
+    const shortage = missingCostLines(bindGoldCost, costs, role);
     if (view.errors) view.errors.string = shortage.join("；");
     const step = role.nextRebirth ?? null;
     const enabled = !!step && !!config && shortage.length === 0;

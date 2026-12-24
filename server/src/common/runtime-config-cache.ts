@@ -1245,7 +1245,7 @@ function parseDamageCoefficients(raw: string): unknown[] {
  *
  * 这里只做转出：调用方仍从本模块取（与其它配置同一入口，`refreshAll` 灌装配对的仍是本模块）。
  */
-export { applyRebirthOverrides, nextRebirthOf, parseRebirthCosts, rebirthCount } from "./constants/rebirth-runtime";
+export { applyRebirthOverrides, nextRebirthOf, parseBindGoldCost, parseRebirthCosts, rebirthCount } from "./constants/rebirth-runtime";
 export type { RebirthCost, RebirthSource } from "./constants/rebirth-runtime";
 
 //#endregion

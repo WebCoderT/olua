@@ -7885,11 +7885,11 @@ export type UpdateSkillBook = {
 
 export type RebirthCost = {
   /**
-   * 消耗类别：bindGold 绑定元宝 / money 货币道具 / item 物品道具
+   * 消耗类别：固定为 item（后台「物品配置」里的物品道具；绑定元宝走 bindGoldCost）
    */
-  kind: "bindGold" | "money" | "item";
+  kind: "item";
   /**
-   * 道具 id（bindGold 恒为空串）
+   * 道具 id（items 表里的一行）
    */
   id: string;
   /**
@@ -7912,7 +7912,11 @@ export type Rebirth = {
    */
   label: string;
   /**
-   * 转生所需道具清单（绑定元宝 / 货币道具 / 物品道具；空数组 = 只按等级转）
+   * 转生费用（绑定元宝，角色账本扣；0 = 不收）
+   */
+  bindGoldCost: number;
+  /**
+   * 转生所需物品道具清单（只含后台「物品配置」里的物品；空数组 = 无额外道具）
    */
   costs: RebirthCost[];
   /**
@@ -7942,11 +7946,11 @@ export type RebirthPage = {
 
 export type RebirthCostInput = {
   /**
-   * 消耗类别：bindGold / money / item
+   * 消耗类别：固定为 item
    */
-  kind: "bindGold" | "money" | "item";
+  kind: "item";
   /**
-   * 道具 id（bindGold 不传或填空串；money 必须是 money_items 表里的 id；item 必须是背包物品总表里的 id）
+   * 道具 id（必须是后台「物品配置」items 表里的 id；货币道具与绑定元宝不在这里配）
    */
   id?: string;
   /**
@@ -7965,7 +7969,11 @@ export type CreateRebirth = {
    */
   label?: string;
   /**
-   * 转生所需道具清单（可空；最多 20 条，同类别同 id 不得重复）
+   * 转生费用（绑定元宝，角色账本扣；缺省 0 = 不收）
+   */
+  bindGoldCost?: number;
+  /**
+   * 转生所需物品道具清单（可空；最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）
    */
   costs?: RebirthCostInput[];
 };
@@ -7980,7 +7988,11 @@ export type UpdateRebirth = {
    */
   label?: string;
   /**
-   * 转生所需道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空）
+   * 转生费用（绑定元宝，角色账本扣；不传则不改；0 = 清空费用）
+   */
+  bindGoldCost?: number;
+  /**
+   * 转生所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；只收后台「物品配置」里的物品）
    */
   costs?: RebirthCostInput[];
 };

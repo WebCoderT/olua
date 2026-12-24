@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatTime, PERMISSION, rebirthsApi } from "../api";
+import { formatTime, itemsApi, PERMISSION, rebirthsApi } from "../api";
 import type { CreateRebirth, Rebirth, RebirthCost, RebirthCostInput, RebirthPage, UpdateRebirth } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { EntityImage } from "../components/entity/EntityImage";
-import { entityImage, entityLabel, useEntityOptions } from "../components/entity/catalog";
+import type { EntityOption } from "../components/entity/catalog";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
@@ -16,7 +16,6 @@ import {
   Field,
   Input,
   Notice,
-  Select,
   Spinner,
   tableClass,
   tdClass,
@@ -38,23 +37,17 @@ const LEVEL_MAX = 10_000_000;
  */
 const LEVEL_STEP = 60;
 
-/** 与服务端 `REBIRTH_COSTS_MAX` / `REBIRTH_COST_COUNT_MAX` 对齐（显示层提示，权威在服务端） */
+/** 与服务端 `REBIRTH_BIND_GOLD_COST_MAX` / `REBIRTH_COSTS_MAX` / `REBIRTH_COST_COUNT_MAX` 对齐 */
+const FEE_MAX = 999_999_999;
 const COSTS_MAX = 20;
 const COST_COUNT_MAX = 999_999;
 
-type CostKind = RebirthCost["kind"];
-const COST_KIND_LABELS: Record<CostKind, string> = {
-  bindGold: "绑定元宝",
-  money: "货币道具",
-  item: "物品道具",
-};
-const COST_KINDS: readonly CostKind[] = ["bindGold", "money", "item"];
-
 /** 弹窗里编辑的字段（新建 / 编辑共用；`times` 只在编辑时只读展示） */
-type CostDraft = { kind: CostKind; id: string; count: string };
+type CostDraft = { id: string; count: string };
 type RebirthForm = {
   levelNeed: number;
   label: string;
+  bindGoldCost: number;
   costs: CostDraft[];
 };
 
@@ -64,58 +57,67 @@ function levelText(value: number): string {
 }
 
 function costsOf(costs: RebirthCost[]): CostDraft[] {
-  return (costs ?? []).map((cost) => ({
-    kind: cost.kind,
-    id: cost.id,
-    count: String(cost.count),
-  }));
+  return (costs ?? []).map((cost) => ({ id: cost.id, count: String(cost.count) }));
 }
 
 function emptyCostDraft(): CostDraft {
-  return { kind: "bindGold", id: "", count: "1" };
+  return { id: "", count: "1" };
 }
 
 /** 草稿 → 服务端形状；调用方先用 `costDraftErrors` 拦住非法行 */
 function toCostInputs(costs: CostDraft[]): RebirthCostInput[] {
   return costs.map((cost) => ({
-    kind: cost.kind,
-    id: cost.kind === "bindGold" ? "" : cost.id.trim(),
+    kind: "item",
+    id: cost.id.trim(),
     count: Math.floor(Number(cost.count)),
   }));
 }
 
-/** 草稿即时校验（显示层拦截；存在性 / 货币与物品分流由服务端权威校验） */
+/** 草稿即时校验（显示层拦截；物品存在性由服务端权威校验） */
 function costDraftErrors(costs: CostDraft[]): string[] {
   const errors: string[] = [];
   if (costs.length > COSTS_MAX) errors.push(`一转最多配 ${COSTS_MAX} 条消耗`);
   const seen = new Set<string>();
   costs.forEach((cost, index) => {
     const where = `第 ${index + 1} 条`;
-    if (cost.kind !== "bindGold" && !cost.id.trim()) errors.push(`${where} 还没挑${COST_KIND_LABELS[cost.kind]}`);
+    if (!cost.id.trim()) errors.push(`${where} 还没挑物品`);
     const count = Number(cost.count);
     if (!Number.isInteger(count) || count < 1 || count > COST_COUNT_MAX) {
       errors.push(`${where} 的数量要是 1 ~ ${COST_COUNT_MAX} 的整数`);
     }
-    const key = `${cost.kind}:${cost.kind === "bindGold" ? "" : cost.id.trim()}`;
-    if (seen.has(key)) errors.push(`${where} 与前面的重复了，同一种消耗请改数量`);
+    const key = cost.id.trim();
+    if (key && seen.has(key)) errors.push(`${where} 与前面的重复了，同一种物品请改数量`);
     seen.add(key);
   });
   return errors;
 }
 
-/** 列表里的「所需道具」摘要：图标 + 名字 + 数量，空清单直说无额外消耗 */
-function CostSummary({ costs }: { costs: RebirthCost[] }) {
+/** 后台「物品配置」的一行 → 可视化选择器候选（只列 items 表里真实存在的物品） */
+function itemOptionOf(item: { id: string; label: string; description: string; icon: string; type: string }): EntityOption {
+  const group = item.type === "material" ? "材料" : "其他";
+  const note = [item.description.trim().replace(/\s+/g, " ").slice(0, 30), item.id].filter(Boolean).join(" · ");
+  return {
+    id: item.id,
+    label: item.label,
+    note,
+    group,
+    image: item.icon ? { icon: item.icon } : {},
+    search: `${item.id} ${item.label} ${item.description} ${item.type}`.toLowerCase(),
+  };
+}
+
+/** 列表里的「所需道具」摘要：物品图标 / 名字 / 数量（转生费用单独一列展示） */
+function CostSummary({ costs, itemById }: { costs: RebirthCost[]; itemById: Map<string, EntityOption> }) {
   if (!costs.length) return <span className="text-xs text-ink-5">无额外道具</span>;
   return (
     <div className="flex flex-col gap-1">
       {costs.map((cost, index) => {
-        const id = cost.kind === "bindGold" ? "" : cost.id;
-        const label = cost.kind === "bindGold" ? "绑定元宝" : entityLabel("item", id) || id;
-        const image = cost.kind === "bindGold" ? {} : entityImage("item", id);
+        const option = itemById.get(cost.id);
+        const label = option?.label || cost.id;
         return (
-          <div key={`${cost.kind}:${id}:${index}`} className="flex items-center gap-1.5 text-xs">
-            <EntityImage image={image} alt={label} size={20} />
-            <span className="truncate text-ink-2" title={`${COST_KIND_LABELS[cost.kind]} · ${label}（${id || "账本"}）`}>
+          <div key={`${cost.id}:${index}`} className="flex items-center gap-1.5 text-xs">
+            <EntityImage image={option?.image ?? {}} alt={label} size={20} />
+            <span className="truncate text-ink-2" title={`物品道具 · ${label}（${cost.id}）`}>
               {label}
             </span>
             <span className="font-mono text-ink-3">×{levelText(cost.count)}</span>
@@ -127,21 +129,21 @@ function CostSummary({ costs }: { costs: RebirthCost[] }) {
 }
 
 /**
- * 转生配置（#1781 / #2073）
+ * 转生配置（#1781 / #2073 / #2367）
  *
  * 一行 = 一转。两条规则都写在服务端（`GameConfigService.createRebirth` / `updateRebirth`），
  * 这里只负责把它们说清楚，不做客户端侧的第二套判定：
  * - `times` 从 1 起**连续**：新建永远接在最后一转后面，不接受指定次数；
  * - `levelNeed` **严格递增**：第 2 转必须比第 1 转高，否则「转生」会变成刷次数。
- * - `costs` 是转生时额外消耗的道具清单（绑定元宝 / 货币道具 / 物品道具），整份替换；
- *   空数组 = 只按累计等级门槛转生，兼容存量配置。
+ * - `bindGoldCost` 是这一转独立的**转生费用**（绑定元宝，角色账本扣，0 = 不收）；
+ * - `costs` 是转生所需物品道具清单，候选与服务端校验都限定为后台「物品配置」(`items` 表) 里的物品。
  *
  * **门槛判的是累计等级**（口径写在 `common/utils/rebirth.util.ts`）：
  * 第 N 转要求「当前等级 + 最后一转门槛」达到 `levelNeed`；转生后当前等级回到 1 级，
  * 累计等级基准记成本转门槛。所以 1 转后 1 级 = 累计 61 级，练回 60 级就够第 2 转。
  * 属性按累计等级取等级曲线（1 转 1 级 = 61 级属性），没有单独的转生倍率。
  *
- * 改门槛 / 道具只影响**还没转过去**的号（已转过的历史记在存档里）。
+ * 改门槛 / 费用 / 道具只影响**还没转过去**的号（已转过的历史记在存档里）。
  */
 export function RebirthsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
@@ -155,22 +157,36 @@ export function RebirthsPage() {
   const [editing, setEditing] = useState<Rebirth | null>(null);
   /** 正在新建（弹窗没开 = false） */
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState<RebirthForm>({ levelNeed: LEVEL_STEP, label: "", costs: [] });
+  const [form, setForm] = useState<RebirthForm>({ levelNeed: LEVEL_STEP, label: "", bindGoldCost: 0, costs: [] });
   const [saving, setSaving] = useState(false);
   /** 待删除的行（二次确认弹窗） */
   const [removing, setRemoving] = useState<Rebirth | null>(null);
   const [removingBusy, setRemovingBusy] = useState(false);
 
-  /** 物品可视化候选（按 catalog 分组拆出「货币道具」与「非货币道具」） */
-  const allItemOptions = useEntityOptions("item");
-  const moneyOptions = useMemo(
-    () => allItemOptions.filter((option) => option.group === "货币道具"),
-    [allItemOptions],
-  );
-  const itemOptions = useMemo(
-    () => allItemOptions.filter((option) => option.group !== "货币道具"),
-    [allItemOptions],
-  );
+  /** 物品可视化候选：只取后台「物品配置」(items 表) 里真实存在的行 */
+  const [itemOptions, setItemOptions] = useState<EntityOption[]>([]);
+  const itemById = useMemo(() => new Map(itemOptions.map((option) => [option.id, option])), [itemOptions]);
+  useEffect(() => {
+    let alive = true;
+    const loadItems = async () => {
+      const out: EntityOption[] = [];
+      try {
+        // 管理端列表 size 上限 100，分页拉齐（避免只列前 100 件）
+        for (let current = 1; ; current += 1) {
+          const result = await itemsApi.list({ page: current, size: 100 });
+          for (const item of result.list) out.push(itemOptionOf(item));
+          if (result.list.length < 100 || current * 100 >= result.total) break;
+        }
+      } catch {
+        /* 错误已由请求层统一提示；候选空清单会给出明确提示 */
+      }
+      if (alive) setItemOptions(out);
+    };
+    void loadItems();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /**
    * 全表最后一转
@@ -224,13 +240,14 @@ export function RebirthsPage() {
       // 门槛必须严格高于上一转：默认接「上一转 + 60」（每转练 60 级），运营改就是了
       levelNeed: Math.min(LEVEL_MAX, Math.max(startNeed + 1, startNeed + LEVEL_STEP)),
       label: "",
+      bindGoldCost: 0,
       costs: [],
     });
   };
 
   const openEdit = (item: Rebirth) => {
     setEditing(item);
-    setForm({ levelNeed: item.levelNeed, label: item.label, costs: costsOf(item.costs) });
+    setForm({ levelNeed: item.levelNeed, label: item.label, bindGoldCost: item.bindGoldCost, costs: costsOf(item.costs) });
   };
 
   const closeDialog = () => {
@@ -255,7 +272,11 @@ export function RebirthsPage() {
 
   /** 新建：`times` 不发（服务端按 max+1 分配）；`label` 留空 = 「第 N 转」 */
   const submitCreate = async () => {
-    const body: CreateRebirth = { levelNeed: form.levelNeed, costs: toCostInputs(form.costs) };
+    const body: CreateRebirth = {
+      levelNeed: form.levelNeed,
+      bindGoldCost: form.bindGoldCost,
+      costs: toCostInputs(form.costs),
+    };
     if (form.label.trim()) body.label = form.label.trim();
     setSaving(true);
     try {
@@ -275,6 +296,7 @@ export function RebirthsPage() {
     const body: UpdateRebirth = {
       levelNeed: form.levelNeed,
       label: form.label.trim(),
+      bindGoldCost: form.bindGoldCost,
       costs: toCostInputs(form.costs),
     };
     setSaving(true);
@@ -317,8 +339,9 @@ export function RebirthsPage() {
     ? (data?.list.find((item) => item.times === editing.times + 1)?.levelNeed ?? LEVEL_MAX)
     : LEVEL_MAX;
   const needInvalid = form.levelNeed <= lowerBound || form.levelNeed >= upperBound;
+  const feeInvalid = !Number.isInteger(form.bindGoldCost) || form.bindGoldCost < 0 || form.bindGoldCost > FEE_MAX;
   const costErrors = costDraftErrors(form.costs);
-  const formInvalid = needInvalid || costErrors.length > 0 || (!creating && !form.label.trim());
+  const formInvalid = needInvalid || feeInvalid || costErrors.length > 0 || (!creating && !form.label.trim());
 
   return (
     <div className="flex flex-col gap-4">
@@ -329,8 +352,8 @@ export function RebirthsPage() {
             一行 = 一转。达标判据是「累计等级」：当前等级 + 最后一转的门槛达到这一转的数值就能转，
             转完当前等级回到 1 级、经验清零，所以每一转都要重练 60 级。属性按累计等级取等级曲线
             （1 转 1 级 = 61 级属性），没有单独的倍率；累计等级只涨不跌，进图 / 穿戴 / 打怪经验都按它判。
-            达标后还需交齐「所需道具」（绑定元宝 / 货币道具 / 物品道具），任一项不足整单拒绝、不扣任何道具。
-            改门槛 / 道具只影响还没转过去的号。
+            达标后还需交齐独立的「转生费用」（固定扣绑定元宝）与「所需道具」（仅后台物品配置里配的物品），
+            任一项不足整单拒绝、不扣任何东西。改费用 / 道具只影响还没转过去的号。
             <br />
             玩家侧入口：在「NPC」页把某个 NPC 的点击功能配成「转生」即可（点它直接开转生弹窗）；
             角色信息弹窗里的「转 生」按钮也能进同一个窗。
@@ -374,6 +397,7 @@ export function RebirthsPage() {
                 <th className={thClass}>第几转</th>
                 <th className={thClass}>名称</th>
                 <th className={thClass}>门槛（累计等级）</th>
+                <th className={thClass}>转生费用（绑定元宝）</th>
                 <th className={thClass}>所需道具</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
@@ -394,7 +418,14 @@ export function RebirthsPage() {
                       <span className="ml-1 text-xs text-ink-5">级</span>
                     </td>
                     <td className={tdClass}>
-                      <CostSummary costs={item.costs} />
+                      {item.bindGoldCost > 0 ? (
+                        <span className="font-mono text-ink-1">{levelText(item.bindGoldCost)}</span>
+                      ) : (
+                        <span className="text-xs text-ink-5">—</span>
+                      )}
+                    </td>
+                    <td className={tdClass}>
+                      <CostSummary costs={item.costs} itemById={itemById} />
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                     <td className={`${tdClass} text-right`}>
@@ -430,8 +461,8 @@ export function RebirthsPage() {
           title={creating ? "新建下一转" : <>编辑第 {editing?.times} 转</>}
           hint={
             creating
-              ? "第几转由服务端按 max+1 分配（不接受指定），所以只需要填门槛、名称和所需道具。"
-              : "整份提交下方字段。第几转是主键，不可修改 —— 改它等于把「第 2 转」变成「第 3 转」，已经转过的历史会对不上；所需道具留空会清空这一转的消耗。"
+              ? "第几转由服务端按 max+1 分配（不接受指定），所以只需要填门槛、名称、转生费用与所需道具。"
+              : "整份提交下方字段。第几转是主键，不可修改 —— 改它等于把「第 2 转」变成「第 3 转」，已经转过的历史会对不上；费用填 0、道具留空会清空这一转的消耗。"
           }
           size="lg"
           onClose={closeDialog}
@@ -487,12 +518,26 @@ export function RebirthsPage() {
             />
           </Field>
 
+          <Field
+            label="转生费用（绑定元宝）"
+            hint={`固定从角色账本扣绑定元宝，不占背包格；0 = 不收费用（最大 ${levelText(FEE_MAX)}）`}
+          >
+            <Input
+              type="number"
+              min={0}
+              max={FEE_MAX}
+              value={String(form.bindGoldCost)}
+              onChange={(event) => setForm({ ...form, bindGoldCost: Math.floor(Number(event.target.value) || 0) })}
+            />
+          </Field>
+          {feeInvalid ? <p className="text-xs text-ember-hi">转生费用要是 0 ~ {levelText(FEE_MAX)} 的整数。</p> : null}
+
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-3">
                 转生所需道具
                 <span className="ml-1.5 font-normal text-ink-5">
-                  共 {form.costs.length} / {COSTS_MAX} 条 · 留空 = 只按等级门槛转
+                  共 {form.costs.length} / {COSTS_MAX} 条 · 只从后台「物品配置」里挑 · 留空 = 无额外道具
                 </span>
               </span>
               <Button
@@ -507,13 +552,12 @@ export function RebirthsPage() {
 
             {form.costs.length === 0 ? (
               <p className="rounded-lg border border-dashed border-line bg-surface-0/40 px-3 py-4 text-center text-xs text-ink-5">
-                没有额外道具消耗 —— 累计等级达标即可转生。点「加一条」配置绑定元宝、货币道具或物品道具。
+                没有额外道具消耗 —— 累计等级达标且交齐转生费用即可转生。点「加一条」从后台「物品配置」里挑需要的物品。
               </p>
             ) : (
               <div className="overflow-hidden rounded-xl border border-line bg-surface-0/40">
-                <div className="grid grid-cols-[7rem_minmax(0,1fr)_6.5rem_2.25rem] items-center gap-2 border-b border-line bg-surface-2/40 px-2 py-1.5 text-[11px] text-ink-5">
-                  <span>类别</span>
-                  <span>道具</span>
+                <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_2.25rem] items-center gap-2 border-b border-line bg-surface-2/40 px-2 py-1.5 text-[11px] text-ink-5">
+                  <span>物品道具</span>
                   <span>数量</span>
                   <span aria-hidden="true" />
                 </div>
@@ -521,42 +565,18 @@ export function RebirthsPage() {
                   {form.costs.map((cost, index) => (
                     <div
                       key={index}
-                      className="grid grid-cols-[7rem_minmax(0,1fr)_6.5rem_2.25rem] items-center gap-2 px-2 py-1.5"
+                      className="grid grid-cols-[minmax(0,1fr)_6.5rem_2.25rem] items-center gap-2 px-2 py-1.5"
                     >
-                      <Select
-                        value={cost.kind}
-                        aria-label={`第 ${index + 1} 条消耗类别`}
-                        onChange={(event) =>
-                          updateCost(index, { kind: event.target.value as CostKind, id: "" })
-                        }
-                      >
-                        {COST_KINDS.map((kind) => (
-                          <option key={kind} value={kind}>
-                            {COST_KIND_LABELS[kind]}
-                          </option>
-                        ))}
-                      </Select>
-
-                      {cost.kind === "bindGold" ? (
-                        <div className="flex min-w-0 items-center gap-2 rounded-lg border border-line bg-surface-2/60 px-2 py-1.5 text-xs text-ink-3">
-                          <span className="truncate">角色账本 · 绑定元宝</span>
-                        </div>
-                      ) : (
-                        <EntityPickButton
-                          value={cost.id}
-                          options={cost.kind === "money" ? moneyOptions : itemOptions}
-                          kind="item"
-                          pickerTitle={`选择第 ${index + 1} 条的${COST_KIND_LABELS[cost.kind]}`}
-                          placeholder={cost.kind === "money" ? "点这里挑货币道具" : "点这里挑物品道具"}
-                          hint={
-                            cost.kind === "money"
-                              ? "只列货币道具（money_items 表）。门槛达标后从背包扣对应货币道具。"
-                              : "只列非货币道具（装备 / 药品 / 材料 / 卷轴等）。门槛达标后从背包扣对应物品。"
-                          }
-                          emptyHint="候选清单为空 —— 先确认客户端物品字典已加载"
-                          onChange={(id) => updateCost(index, { id })}
-                        />
-                      )}
+                      <EntityPickButton
+                        value={cost.id}
+                        options={itemOptions}
+                        kind="item"
+                        pickerTitle={`选择第 ${index + 1} 条的转生道具`}
+                        placeholder="点这里挑物品"
+                        hint="只列后台「物品配置」里已配置的物品（材料 / 其他）。要改候选请先在「物品配置」新建或编辑。"
+                        emptyHint="物品配置里还没有物品 —— 先到「物品配置」新建"
+                        onChange={(id) => updateCost(index, { id })}
+                      />
 
                       <Input
                         type="number"
@@ -590,8 +610,8 @@ export function RebirthsPage() {
               </Notice>
             ) : (
               <Notice tone="muted" title="扣减口径">
-                等级门槛与道具清单全部满足才会转生；绑定元宝取自角色账本，货币道具与物品道具取自背包，
-                任一项不足整单拒绝、不扣任何道具。改这份清单只影响还没转过去的号。
+                等级门槛、转生费用与道具清单全部满足才会转生；费用从角色账本扣绑定元宝，道具从背包扣，
+                任一项不足整单拒绝、不扣任何东西。改这份清单只影响还没转过去的号。
               </Notice>
             )}
           </div>

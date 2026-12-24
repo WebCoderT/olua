@@ -67,7 +67,7 @@ import {
 } from "../../common/constants/effect";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
 import { REBIRTH_TIMES_MAX, defaultRebirthLabel } from "../../common/constants/rebirth";
-import { parseRebirthCosts, RebirthCost } from "../../common/constants/rebirth-runtime";
+import { parseBindGoldCost, parseRebirthCosts, RebirthCost } from "../../common/constants/rebirth-runtime";
 import { RETURN_STONE_STACK_DEFAULT, returnStoneDraftOf } from "../../common/constants/return-stones";
 import { RED_PACKET_STACK_DEFAULT, redPacketDraftOf } from "../../common/constants/red-packets";
 import { parseNobleDiscount, serializeNobleStatusIds } from "../../common/constants/nobles";
@@ -2175,6 +2175,7 @@ export class GameConfigService {
       times,
       level_need: dto.levelNeed,
       label: (dto.label ?? "").trim() || defaultRebirthLabel(times),
+      bind_gold_cost: parseBindGoldCost(dto.bindGoldCost),
       costs: JSON.stringify(costs),
       updated_at: Date.now(),
     };
@@ -2197,6 +2198,7 @@ export class GameConfigService {
       ...existing,
       level_need: dto.levelNeed ?? existing.level_need,
       label: (dto.label ?? existing.label).trim() || defaultRebirthLabel(times),
+      bind_gold_cost: dto.bindGoldCost === undefined ? existing.bind_gold_cost : parseBindGoldCost(dto.bindGoldCost),
       costs: JSON.stringify(costs),
       updated_at: Date.now(),
     };
@@ -4008,27 +4010,19 @@ export class GameConfigService {
     const out: RebirthCost[] = [];
     const seen = new Set<string>();
     for (const cost of costs ?? []) {
-      const id = cost.kind === "bindGold" ? "" : String(cost.id ?? "").trim();
-      if (cost.kind !== "bindGold" && !id) {
-        throw new BizException(BizCode.PARAM_INVALID, "道具类消耗必须选一个道具");
+      const id = String(cost.id ?? "").trim();
+      if (!id) {
+        throw new BizException(BizCode.PARAM_INVALID, "转生所需道具必须选一个物品");
       }
-      const key = `${cost.kind}:${id}`;
-      if (seen.has(key)) {
-        throw new BizException(BizCode.PARAM_INVALID, `同一种消耗 ${id || "绑定元宝"} 不能重复配置，改数量即可`);
+      if (seen.has(id)) {
+        throw new BizException(BizCode.PARAM_INVALID, `物品 ${id} 不能重复配置，改数量即可`);
       }
-      seen.add(key);
-      if (cost.kind === "money" && !this.moneyItems.findByKey(id)) {
-        throw new BizException(BizCode.PARAM_INVALID, `货币道具 ${id} 不存在（money_items 表里没有）`);
+      seen.add(id);
+      // 只认后台「物品配置」(items 表) 里真实存在的物品，不采信客户端全量字典里的其他道具
+      if (!this.items.findByKey(id)) {
+        throw new BizException(BizCode.PARAM_INVALID, `物品道具 ${id} 不存在（后台「物品配置」里没有）`);
       }
-      if (cost.kind === "item") {
-        if (!itemExists(id)) {
-          throw new BizException(BizCode.PARAM_INVALID, `物品道具 ${id} 不存在（物品总表里没有）`);
-        }
-        if (itemTypeOf(id) === "money") {
-          throw new BizException(BizCode.PARAM_INVALID, `货币道具 ${id} 请用「货币道具」类别配置`);
-        }
-      }
-      out.push({ kind: cost.kind, id, count: cost.count });
+      out.push({ kind: "item", id, count: cost.count });
     }
     return out;
   }

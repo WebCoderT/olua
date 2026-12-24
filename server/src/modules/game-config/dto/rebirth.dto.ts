@@ -15,6 +15,7 @@ import {
 } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import {
+  REBIRTH_BIND_GOLD_COST_MAX,
   REBIRTH_COST_COUNT_MAX,
   REBIRTH_COST_ID_MAX,
   REBIRTH_COST_KINDS,
@@ -23,15 +24,15 @@ import {
   REBIRTH_LEVEL_MAX,
   REBIRTH_LEVEL_MIN,
 } from "../../../common/constants/rebirth";
-import { parseRebirthCosts, RebirthCost } from "../../../common/constants/rebirth-runtime";
+import { parseBindGoldCost, parseRebirthCosts, RebirthCost } from "../../../common/constants/rebirth-runtime";
 import { RebirthRow } from "../../../database/rows";
 
-/** 一条转生消耗（响应 / 快照同形） */
+/** 一条转生所需道具（响应 / 快照同形） */
 export class RebirthCostDto {
-  @ApiProperty({ description: "消耗类别：bindGold 绑定元宝 / money 货币道具 / item 物品道具", enum: REBIRTH_COST_KINDS })
+  @ApiProperty({ description: "消耗类别：固定为 item（后台「物品配置」里的物品道具；绑定元宝走 bindGoldCost）", enum: REBIRTH_COST_KINDS })
   kind: RebirthCost["kind"];
 
-  @ApiProperty({ description: "道具 id（bindGold 恒为空串）" })
+  @ApiProperty({ description: "道具 id（items 表里的一行）" })
   id: string;
 
   @ApiProperty({ description: "所需数量" })
@@ -49,7 +50,10 @@ export class RebirthDto {
   @ApiProperty({ description: "展示名（客户端弹窗标题）" })
   label: string;
 
-  @ApiProperty({ description: "转生所需道具清单（绑定元宝 / 货币道具 / 物品道具；空数组 = 只按等级转）", type: [RebirthCostDto] })
+  @ApiProperty({ description: "转生费用（绑定元宝，角色账本扣；0 = 不收）", minimum: 0, maximum: REBIRTH_BIND_GOLD_COST_MAX })
+  bindGoldCost: number;
+
+  @ApiProperty({ description: "转生所需物品道具清单（只含后台「物品配置」里的物品；空数组 = 无额外道具）", type: [RebirthCostDto] })
   costs: RebirthCostDto[];
 
   @ApiProperty({ description: "最近更新时间（毫秒）" })
@@ -60,6 +64,7 @@ export class RebirthDto {
     dto.times = row.times;
     dto.levelNeed = row.level_need;
     dto.label = row.label;
+    dto.bindGoldCost = parseBindGoldCost(row.bind_gold_cost);
     dto.costs = parseRebirthCosts(row.costs);
     dto.updatedAt = row.updated_at;
     return dto;
@@ -80,14 +85,14 @@ export class RebirthPageDto extends PageMetaDto {
   list: RebirthDto[];
 }
 
-/** 一条消耗道具的入参（新建 / 编辑共用） */
+/** 一条所需道具的入参（新建 / 编辑共用） */
 export class RebirthCostInputDto {
-  @ApiProperty({ description: "消耗类别：bindGold / money / item", enum: REBIRTH_COST_KINDS })
+  @ApiProperty({ description: "消耗类别：固定为 item", enum: REBIRTH_COST_KINDS })
   @IsIn(REBIRTH_COST_KINDS, { message: `消耗类别只能是 ${REBIRTH_COST_KINDS.join(" / ")}` })
   kind: RebirthCost["kind"];
 
   @ApiPropertyOptional({
-    description: "道具 id（bindGold 不传或填空串；money 必须是 money_items 表里的 id；item 必须是背包物品总表里的 id）",
+    description: "道具 id（必须是后台「物品配置」items 表里的 id；货币道具与绑定元宝不在这里配）",
     maxLength: REBIRTH_COST_ID_MAX,
   })
   @IsOptional()
@@ -128,7 +133,18 @@ export class CreateRebirthDto {
   label?: string;
 
   @ApiPropertyOptional({
-    description: `转生所需道具清单（可空；最多 ${REBIRTH_COSTS_MAX} 条，同类别同 id 不得重复）`,
+    description: "转生费用（绑定元宝，角色账本扣；缺省 0 = 不收）",
+    minimum: 0,
+    maximum: REBIRTH_BIND_GOLD_COST_MAX,
+  })
+  @IsOptional()
+  @IsInt({ message: "转生费用必须是整数" })
+  @Min(0, { message: "转生费用不能为负" })
+  @Max(REBIRTH_BIND_GOLD_COST_MAX, { message: `转生费用不能超过 ${REBIRTH_BIND_GOLD_COST_MAX}` })
+  bindGoldCost?: number;
+
+  @ApiPropertyOptional({
+    description: `转生所需物品道具清单（可空；最多 ${REBIRTH_COSTS_MAX} 条，同 id 不得重复；只收后台「物品配置」里的物品）`,
     type: [RebirthCostInputDto],
   })
   @IsOptional()
@@ -161,7 +177,18 @@ export class UpdateRebirthDto {
   label?: string;
 
   @ApiPropertyOptional({
-    description: "转生所需道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空）",
+    description: "转生费用（绑定元宝，角色账本扣；不传则不改；0 = 清空费用）",
+    minimum: 0,
+    maximum: REBIRTH_BIND_GOLD_COST_MAX,
+  })
+  @IsOptional()
+  @IsInt({ message: "转生费用必须是整数" })
+  @Min(0, { message: "转生费用不能为负" })
+  @Max(REBIRTH_BIND_GOLD_COST_MAX, { message: `转生费用不能超过 ${REBIRTH_BIND_GOLD_COST_MAX}` })
+  bindGoldCost?: number;
+
+  @ApiPropertyOptional({
+    description: "转生所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；只收后台「物品配置」里的物品）",
     type: [RebirthCostInputDto],
   })
   @IsOptional()
