@@ -1,3 +1,5 @@
+import type { RebirthCost } from "../ui/utils/net/ApiModels";
+
 /**
  * 转生阶段配置（#1781 服务端 / #1787 客户端弹窗）
  *
@@ -12,4 +14,6 @@ export interface RebirthStageConfig {
   label: string;
   /** 这一转要求的**累计等级**（当前等级 + 最后一转门槛；转生后当前等级回到 1 级） */
   levelNeed: number;
+  /** 这一转额外消耗的道具清单（管理端 `rebirths.costs`；空 = 只按累计等级门槛转） */
+  costs: RebirthCost[];
 }

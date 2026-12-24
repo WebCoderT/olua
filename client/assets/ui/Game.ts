@@ -67,6 +67,7 @@ import Badge from "./components/common/Badge";
 import Card from "./components/common/Card";
 import DropItemView from "./components/common/DropItemView";
 import GoodSlotView from "./components/common/GoodSlotView";
+import Slot from "./components/common/Slot";
 import ItemFxView from "./components/common/ItemFxView";
 import FloatingTextView from "./components/common/FloatingTextView";
 import SkillEffectView from "./components/common/SkillEffectView";
@@ -437,6 +438,9 @@ export class Game extends Component {
   dropItemPrefab: Prefab | null = null;
   @property({ type: Prefab })
   goodSlotPrefab: Prefab | null = null;
+  /** 通用插槽底图 prefab（Slot.prefab，转生材料等动态槽位运行时实例化；与 GoodSlot 分离） */
+  @property({ type: Prefab })
+  slotPrefab: Prefab | null = null;
   @property({ type: Prefab })
   dragGhostPrefab: Prefab | null = null;
   @property({ type: Prefab })
@@ -795,6 +799,7 @@ export class Game extends Component {
     // #2281：统一物品格 / 掉落 / 动态特效 / 仓库格子的 prefab 静态注入
     DropItemView.setPrefab(this.dropItemPrefab);
     GoodSlotView.setPrefab(this.goodSlotPrefab);
+    Slot.setPrefab(this.slotPrefab);
     // 动态特效三件套拆成独立 prefab；内观节点已进 RoleInfoDialog.prefab
     ItemFxView.setPrefabs(this.dragGhostPrefab, this.dragHighlightPrefab, this.upgradeEffectPrefab);
     WarehouseGridView.setPrefab(this.warehouseGridPrefab);

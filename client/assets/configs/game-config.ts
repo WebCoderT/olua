@@ -756,10 +756,15 @@ export function applyRebirthRows(rows: RebirthRow[]): void {
   rebirthStages.length = 0;
   for (const row of rows) {
     if (!row || typeof row.times !== "number") continue;
+    // 管理端配的转生材料清单（服务端已收口；这里只做形状防御，不派生任何数据）
+    const costs = Array.isArray(row.costs)
+      ? row.costs.filter((cost) => cost && (cost.kind === "bindGold" || cost.kind === "money" || cost.kind === "item"))
+      : [];
     rebirthStages.push({
       times: row.times,
       label: String(row.label ?? ""),
       levelNeed: Number(row.levelNeed) || 0,
+      costs,
     });
   }
   // 服务端已按 times 升序下发；这里再排一次，只防手工改库把顺序写乱
