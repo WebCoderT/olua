@@ -17,7 +17,8 @@ import { RANK_TIERS } from "../../common/constants/game-enums";
  *
  * 与称号 / 战魂同一取向：**只有 list / update，没有 create / remove**（阶数序列固定 1..100，
  * e2e 会固化「POST/DELETE 404」）。军衔 100 阶全量就是成长链、顺序天然按阶，
- * **没有成长列表重排接口** —— 成长列表在管理端只是主列表的「价格与属性视图」。
+ * **没有成长列表重排接口**；管理端也没有单独的军衔成长列表 —— 晋升消耗在军衔编辑弹窗里直接配
+ * （#2375，与转生费用同款独立字段），军衔不配「升级所需物品」。
  * 写操作带 `@AuditTarget("rank")`：改的是全服玩家的数值，必须可追溯。
  */
 @ApiAudience("admin")
@@ -34,7 +35,7 @@ export class AdminRankController {
       "`tier` 按大段筛（" +
       RANK_TIERS.join(" / ") +
       "，seed 自客户端配置的 10 大段）。\n\n" +
-      "`bindGold` 是「晋到该阶」消耗的绑定元宝（seed 自晋升价格曲线），管理端成长列表里行内修改。\n\n" +
+      "`bindGold` 是「晋到该阶」消耗的绑定元宝（seed 自晋升价格曲线），管理端在军衔编辑弹窗里直接配置（军衔不配所需物品）。\n\n" +
       `**排序**：\`sort\` 取 ${sortFieldNames(RANK_SORT)}，\`order\` 取 asc / desc（默认 level 升序）。`,
     permissions: [Permission.GAME_CONFIG_READ],
   })
@@ -52,7 +53,7 @@ export class AdminRankController {
     description:
       "**部分更新**：只改请求体里出现的字段。\n\n" +
       "- `attributes`：八项属性，**整份提交、整份替换**；区间型要求 0 ≤ min ≤ max（跨字段校验在服务端）。\n" +
-      "- `bindGold`：晋升价格；管理端编辑弹窗不带价格输入（提交原样带回当前值），唯一修改口是成长列表。\n" +
+      "- `bindGold`：晋升消耗（绑定元宝，0 = 不消耗，上限 999999999）；管理端编辑弹窗里直接配置。\n" +
       "- **改属性会影响军衔等效强度**（军衔按阶映射角色等级再打折，#256 的曲线是它的基准）。\n" +
       "- `level` 不存在 → 404（`50015`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],

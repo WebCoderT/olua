@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { RankRow } from "../../../database/rows";
 import { RANK_TIERS } from "../../../common/constants/game-enums";
@@ -8,6 +8,8 @@ import { ConfigAttributesDto, ConfigAttributeRangeDto, SoulRowShape } from "./ti
 
 /** 名称 / 描述 / 大段名的长度上限（与称号同一档） */
 export const RANK_LABEL_MAX = 20;
+/** 军衔晋升消耗上限（与转生费用 `REBIRTH_BIND_GOLD_COST_MAX` 同档） */
+export const RANK_BIND_GOLD_MAX = 999_999_999;
 export const RANK_TIER_MAX = 20;
 export const RANK_DESCRIPTION_MAX = 200;
 
@@ -25,7 +27,7 @@ export class RankDto {
   @ApiProperty({ description: "描述" })
   description: string;
 
-  @ApiProperty({ description: "晋到该阶消耗的绑定元宝（价格唯一显示/修改口 = 军衔成长列表）" })
+  @ApiProperty({ description: "晋到该阶消耗的绑定元宝（管理端在军衔编辑弹窗里直接配置；军衔不配所需物品）" })
   bindGold: number;
 
   @ApiProperty({ description: "八项属性加成", type: ConfigAttributesDto })
@@ -93,7 +95,8 @@ export class RankPageDto extends PageMetaDto {
  *
  * **没有 Create / Delete**：军衔阶数序列固定（1..100），后台只允许改 ——
  * 这是有意不提供的能力，不是漏了（e2e 会固化「POST/DELETE 路由不存在」）。
- * 价格（bindGold）不在编辑弹窗里 —— 唯一修改口是军衔成长列表（行内改价走同一接口）。
+ * 价格（bindGold = 晋升消耗，绑定元宝）在军衔编辑弹窗里直接配置（#2375，与转生费用同款字段）；
+ * 军衔没有单独的成长列表弹窗，也不配「升级所需物品」。
  */
 export class UpdateRankDto {
   @ApiPropertyOptional({ description: "衔名（不传则不改）", maxLength: RANK_LABEL_MAX })
@@ -116,10 +119,15 @@ export class UpdateRankDto {
   @MaxLength(RANK_DESCRIPTION_MAX, { message: `描述最长 ${RANK_DESCRIPTION_MAX} 个字` })
   description?: string;
 
-  @ApiPropertyOptional({ description: "晋到该阶消耗的绑定元宝（不传则不改；编辑弹窗会原样带回当前值）", minimum: 0 })
+  @ApiPropertyOptional({
+    description: `晋到该阶消耗的绑定元宝（不传则不改；管理端编辑弹窗里直接配置，0 = 不消耗，上限 ${RANK_BIND_GOLD_MAX}）`,
+    minimum: 0,
+    maximum: RANK_BIND_GOLD_MAX,
+  })
   @IsOptional()
   @IsInt({ message: "价格必须是整数" })
   @Min(0, { message: "价格不能为负" })
+  @Max(RANK_BIND_GOLD_MAX, { message: `价格不能超过 ${RANK_BIND_GOLD_MAX}` })
   bindGold?: number;
 
   @ApiPropertyOptional({

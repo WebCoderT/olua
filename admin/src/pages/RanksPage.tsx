@@ -4,7 +4,6 @@ import type { PageResult, Rank, RankQuery } from "../api";
 import { EntityCard } from "../components/EntityCard";
 import { GameConfigDialog } from "../components/GameConfigDialog";
 import type { GameConfigFormValue } from "../components/GameConfigDialog";
-import { GameGrowthListDialog } from "../components/GameGrowthListDialog";
 import { Pagination } from "../components/Pagination";
 import { Badge, Button, Card, EmptyState, Input, Spinner, Field } from "../components/ui";
 import { hasPermission } from "../store/session";
@@ -21,8 +20,9 @@ function attributeSummary(item: Rank): string {
  * 军衔配置管理（#250，养成配置第三页）
  *
  * **没有「新建」「删除」**：军衔阶数序列固定（1..100，来自客户端配置，启动时 seed 落库），
- * 只有「编辑」。军衔 100 阶全量就是成长链、顺序天然按阶 —— **没有拖动排序**，
- * 成长列表（弹窗）只做晋升价格与属性视图；主列表不显示价格（#250 口径与 #232/#234 一致）。
+ * 只有「编辑」。列表按阶数升序（与转生配置按第几转升序同口径），没有拖动排序。
+ * 晋升消耗（绑定元宝）在编辑弹窗里直接配置（#2375，与转生费用同款独立字段），
+ * **不配任何「升级所需物品」**；不再有单独的「军衔成长列表」弹窗（称号 / 战魂仍保留）。
  * 写操作要 `gameConfig:write`，只读观察员能看不能改。
  */
 export function RanksPage() {
@@ -35,7 +35,6 @@ export function RanksPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Rank | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [growthOpen, setGrowthOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,7 +75,7 @@ export function RanksPage() {
     setPage(1);
   };
 
-  /** 编辑弹窗提交（部分更新：只发弹窗里有的字段；属性整份替换；价格原样带回） */
+  /** 编辑弹窗提交（部分更新：只发弹窗里有的字段；属性整份替换；晋升消耗在弹窗里直接配置） */
   const submitDialog = async (value: GameConfigFormValue): Promise<boolean> => {
     if (!editing) return false;
     try {
@@ -84,8 +83,8 @@ export function RanksPage() {
         label: value.label,
         tier: value.tier,
         description: value.description,
-        // 弹窗没有价格输入：原样带回当前值，价格唯一修改口在成长列表（#250）
-        bindGold: editing.bindGold,
+        // 晋升消耗（绑定元宝）与转生费用同款独立字段（#2375）；缺省回退当前值
+        bindGold: value.bindGold ?? editing.bindGold,
         attributes: value.attributes,
       });
       toastSuccess(`军衔「${value.label}」已更新`);
@@ -102,12 +101,7 @@ export function RanksPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="军衔配置"
-        description={<>阶数固定 1..100（10 大段 × 10 阶），只可编辑；晋升价格在「军衔成长列表」里改。</>}
-        actions={<>
-          <Button variant="outline" onClick={() => setGrowthOpen(true)}>
-            军衔成长列表
-          </Button>
-        </>}
+        description={<>阶数固定 1..100（10 大段 × 10 阶），只可编辑、按阶升序（与转生配置同口径）；晋升消耗（绑定元宝）在编辑弹窗里直接改，军衔不配所需物品。</>}
       />
 
       <Card>
@@ -150,6 +144,14 @@ export function RanksPage() {
               badge={<Badge tone="muted">{item.tier}</Badge>}
               details={[
                 { node: item.description || <span className="text-ink-6">（描述未配置）</span>, title: item.description },
+                {
+                  node: (
+                    <span className="font-mono">
+                      晋升消耗 {item.bindGold > 0 ? `${item.bindGold.toLocaleString("zh-CN")} 绑定元宝` : "0（不消耗）"}
+                    </span>
+                  ),
+                  title: "晋到该阶消耗的绑定元宝（编辑弹窗里直接配置）",
+                },
                 { node: attributeSummary(item) },
               ]}
               footer={formatTime(item.updatedAt)}
@@ -186,7 +188,6 @@ export function RanksPage() {
         onSubmit={submitDialog}
       />
 
-      <GameGrowthListDialog kind="rank" open={growthOpen} canWrite={canWrite} onClose={() => setGrowthOpen(false)} />
     </div>
   );
 }
