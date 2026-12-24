@@ -23,7 +23,7 @@ export const DRUG_LEVEL_MAX = 60;
 
 /** 管理端看到的一条药品配置 */
 export class DrugDto {
-  @ApiProperty({ description: "药品 id（如 drug_hp_1；被掉落表与背包引用，不可增删行）" })
+  @ApiProperty({ description: "药品 id（如 drug_hp_1；#2359 起可由运营删除配置行，背包与掉落中的旧 id 会被安静跳过）" })
   id: string;
 
   @ApiProperty({ description: "名称" })
@@ -103,8 +103,8 @@ export class DrugPageDto extends PageMetaDto {
 /**
  * 编辑药品入参（**部分更新**）
  *
- * **没有 Create / Delete**：药品 id 清单固定（被掉落表与背包引用），后台只允许改数值 ——
- * 这是有意不提供的能力，不是漏了（e2e 会固化「POST/DELETE 路由不存在」）。
+ * 没有 Create（药品 id 与效果字段形态特殊，不走 items 的新建口径）；#2359 起可 `DELETE /admin/drugs/:id`
+ * 删除配置行，删除只删配置、不碰玩家存档。
  * `level` 可改（#643）：它是「建议使用等级」，只影响展示与背包排序，服务端用药不拦。
  * 四项回复量按**键求和**后的单值提交（客户端 resolveDrugRecovery 逐项累加，语义等价）。
  */
@@ -201,4 +201,13 @@ export class UpdateDrugDto {
   @IsOptional()
   @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
   bindOnDrop?: boolean;
+}
+
+/** 删除药品配置的回执（#2359；与 RemoveItemResult 同形） */
+export class RemoveDrugResultDto {
+  @ApiProperty({ description: "被删除的药品 id" })
+  id!: string;
+
+  @ApiProperty({ description: "实际删除的行数（恒 1）" })
+  removed!: number;
 }

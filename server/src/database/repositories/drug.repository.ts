@@ -15,11 +15,11 @@ export interface DrugListOptions {
 }
 
 /**
- * 药品数据访问（#253）
+ * 药品数据访问（#253 / #2359）
  *
- * 与称号 / 战魂 / 军衔 / 装备基础件同一取向：**没有 insert / remove 的对外语义** ——
- * 行只能来自启动 seed（`seedRow`，INSERT OR IGNORE 幂等），后台接口不提供创建与删除
- * （药品 id 被掉落表与背包引用，id 清单固定）。
+ * 行来自配置快照导入（`seedRow`，INSERT OR IGNORE 幂等）；#2359 起管理端可**删除**行
+ * （只删配置行，不碰玩家存档；启动不回落出厂数据，删掉的药重启后不会回来）。
+ * 没有对外的 `insert`：药品 id 与效果字段形态特殊，不走物品新建口径。
  */
 @Injectable()
 export class DrugRepository {
@@ -86,6 +86,11 @@ export class DrugRepository {
         row.id,
       ],
     );
+  }
+
+  /** 删除药品配置行（#2359；只删配置，不碰玩家背包与掉落引用） */
+  remove(id: string): { changes: number } {
+    return this.db.execute("DELETE FROM drugs WHERE id = ?", [id]);
   }
 
   findByKey(id: string): DrugRow | undefined {

@@ -22,14 +22,15 @@ function effectSummary(item: Drug): string {
 }
 
 /**
- * 药品配置管理（#253，养成配置第五页）
+ * 药品配置管理（#253 / #2359，养成配置第五页）
  *
- * **没有「新建」「删除」**：药品 id 清单固定（被掉落表与背包引用，启动时 seed 落库），
- * 只有「编辑」。使用等级（`level`）自 #643 起可改：它只影响展示与背包排序，
+ * 可「编辑」与「删除」（#2359）：删除只删配置行、不碰玩家存档（背包 / 掉落中引用它的格子
+ * 会变成认不出的药品并被安静跳过），启动不回落出厂数据；没有「新建」（药品字段形态特殊）。
+ * 使用等级（`level`）自 #643 起可改：它只影响展示与背包排序，
  * 服务端用药**不拦等级**（玩家血少时越级吃药是合理操作）。
  * 四项回复量是 effects 数组按键求和后的单值（客户端逐项累加，语义等价）。
  * 魔法药走百分比回复、金创药走固定值 —— 同一张表里两种口径并存，编辑时看数值本身。
- * 商城售价不在这里（唯一写入口归商城定价 issue）。写操作要 `gameConfig:write`。
+ * 商城售价不在这里（唯一写入口归商城定价管理）。写操作要 `gameConfig:write`。
  */
 export function DrugsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
@@ -111,6 +112,18 @@ export function DrugsPage() {
     }
   };
 
+  /** 删除药品：只删配置行，不碰玩家存档；重启也不会回落出厂数据 */
+  const removeDrug = async (item: Drug) => {
+    if (!window.confirm(`删除药品「${item.label}」（${item.id}）？背包 / 掉落里还引用它的格子会变成认不出的药品。`)) return;
+    try {
+      await drugsApi.remove(item.id);
+      toastSuccess(`药品「${item.label}」已删除`);
+      await load();
+    } catch {
+      /* 失败请求层已统一提示 */
+    }
+  };
+
   const numberField = (label: string, hint: string, key: keyof Drug, min: number, max: number) => (
     <Field label={label} hint={hint}>
       <Input
@@ -127,8 +140,8 @@ export function DrugsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="药品配置"
-        description={<>id 清单固定（被掉落表与背包引用），只可编辑、不可新增 / 删除；使用等级可改（只影响展示与背包排序，不拦用药）。
-            商城售价归「商城定价」管理，不在这里。</>}
+        description={<>可编辑 / 删除条目；删除只删配置行、不碰玩家存档（被掉落表或商城引用的 id 需先清理引用，启动不回落出厂数据）。
+            使用等级可改（只影响展示与背包排序，不拦用药）。商城售价归「商城定价」管理，不在这里。</>}
       />
 
       <Card>
@@ -197,9 +210,14 @@ export function DrugsPage() {
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
-                    <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
-                      编辑
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                        编辑
+                      </Button>
+                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => void removeDrug(item)}>
+                        删除
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
