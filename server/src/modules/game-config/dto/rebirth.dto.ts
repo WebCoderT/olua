@@ -1,8 +1,42 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
+import { Type } from "class-transformer";
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
-import { REBIRTH_LABEL_MAX, REBIRTH_LEVEL_MAX, REBIRTH_LEVEL_MIN } from "../../../common/constants/rebirth";
+import {
+  REBIRTH_COST_COUNT_MAX,
+  REBIRTH_COST_ID_MAX,
+  REBIRTH_COST_KINDS,
+  REBIRTH_COSTS_MAX,
+  REBIRTH_LABEL_MAX,
+  REBIRTH_LEVEL_MAX,
+  REBIRTH_LEVEL_MIN,
+} from "../../../common/constants/rebirth";
+import { parseRebirthCosts, RebirthCost } from "../../../common/constants/rebirth-runtime";
 import { RebirthRow } from "../../../database/rows";
+
+/** 一条转生消耗（响应 / 快照同形） */
+export class RebirthCostDto {
+  @ApiProperty({ description: "消耗类别：bindGold 绑定元宝 / money 货币道具 / item 物品道具", enum: REBIRTH_COST_KINDS })
+  kind: RebirthCost["kind"];
+
+  @ApiProperty({ description: "道具 id（bindGold 恒为空串）" })
+  id: string;
+
+  @ApiProperty({ description: "所需数量" })
+  count: number;
+}
 
 /** 管理端看到的一条转生配置 */
 export class RebirthDto {
@@ -15,6 +49,9 @@ export class RebirthDto {
   @ApiProperty({ description: "展示名（客户端弹窗标题）" })
   label: string;
 
+  @ApiProperty({ description: "转生所需道具清单（绑定元宝 / 货币道具 / 物品道具；空数组 = 只按等级转）", type: [RebirthCostDto] })
+  costs: RebirthCostDto[];
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -23,6 +60,7 @@ export class RebirthDto {
     dto.times = row.times;
     dto.levelNeed = row.level_need;
     dto.label = row.label;
+    dto.costs = parseRebirthCosts(row.costs);
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -40,6 +78,28 @@ export class RebirthQueryDto extends PageQueryDto {
 export class RebirthPageDto extends PageMetaDto {
   @ApiProperty({ description: "当前页的转生配置", type: [RebirthDto] })
   list: RebirthDto[];
+}
+
+/** 一条消耗道具的入参（新建 / 编辑共用） */
+export class RebirthCostInputDto {
+  @ApiProperty({ description: "消耗类别：bindGold / money / item", enum: REBIRTH_COST_KINDS })
+  @IsIn(REBIRTH_COST_KINDS, { message: `消耗类别只能是 ${REBIRTH_COST_KINDS.join(" / ")}` })
+  kind: RebirthCost["kind"];
+
+  @ApiPropertyOptional({
+    description: "道具 id（bindGold 不传或填空串；money 必须是 money_items 表里的 id；item 必须是背包物品总表里的 id）",
+    maxLength: REBIRTH_COST_ID_MAX,
+  })
+  @IsOptional()
+  @IsString({ message: "道具 id 必须是字符串" })
+  @MaxLength(REBIRTH_COST_ID_MAX, { message: `道具 id 最长 ${REBIRTH_COST_ID_MAX} 个字符` })
+  id?: string;
+
+  @ApiProperty({ description: "所需数量", minimum: 1, maximum: REBIRTH_COST_COUNT_MAX })
+  @IsInt({ message: "消耗数量必须是整数" })
+  @Min(1, { message: "消耗数量至少为 1" })
+  @Max(REBIRTH_COST_COUNT_MAX, { message: `消耗数量不能超过 ${REBIRTH_COST_COUNT_MAX}` })
+  count: number;
 }
 
 /**
@@ -66,6 +126,17 @@ export class CreateRebirthDto {
   @MinLength(1, { message: "展示名不能为空" })
   @MaxLength(REBIRTH_LABEL_MAX, { message: `展示名最长 ${REBIRTH_LABEL_MAX} 个字` })
   label?: string;
+
+  @ApiPropertyOptional({
+    description: `转生所需道具清单（可空；最多 ${REBIRTH_COSTS_MAX} 条，同类别同 id 不得重复）`,
+    type: [RebirthCostInputDto],
+  })
+  @IsOptional()
+  @IsArray({ message: "消耗清单必须是数组" })
+  @ArrayMaxSize(REBIRTH_COSTS_MAX, { message: `消耗清单最多 ${REBIRTH_COSTS_MAX} 条` })
+  @ValidateNested({ each: true })
+  @Type(() => RebirthCostInputDto)
+  costs?: RebirthCostInputDto[];
 }
 
 /**
@@ -88,6 +159,17 @@ export class UpdateRebirthDto {
   @MinLength(1, { message: "展示名不能为空" })
   @MaxLength(REBIRTH_LABEL_MAX, { message: `展示名最长 ${REBIRTH_LABEL_MAX} 个字` })
   label?: string;
+
+  @ApiPropertyOptional({
+    description: "转生所需道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空）",
+    type: [RebirthCostInputDto],
+  })
+  @IsOptional()
+  @IsArray({ message: "消耗清单必须是数组" })
+  @ArrayMaxSize(REBIRTH_COSTS_MAX, { message: `消耗清单最多 ${REBIRTH_COSTS_MAX} 条` })
+  @ValidateNested({ each: true })
+  @Type(() => RebirthCostInputDto)
+  costs?: RebirthCostInputDto[];
 }
 
 /** 删除一转的结果 */

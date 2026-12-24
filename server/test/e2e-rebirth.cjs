@@ -31,7 +31,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const SERVER_DIR = path.join(__dirname, "..");
-const { seedGrowthFixture, seedLevelScrolls } = require("./lib/config-fixtures.cjs");
+const { seedGrowthFixture, seedLevelScrolls, seedMoneyItems, withDb } = require("./lib/config-fixtures.cjs");
 const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
 const ADMIN_CODE = "rebirth-admin";
 
@@ -153,6 +153,7 @@ const CODE = {
   rebirthLevelNotEnough: 50157,
   rebirthInUse: 50158,
   rebirthNotFound: 50159,
+  rebirthCostNotEnough: 50181,
 };
 
 (async () => {
@@ -168,6 +169,14 @@ const CODE = {
     { id: "level_scroll_low", label: "低位卷", minLevel: 1, maxLevel: 100 },
     { id: "level_scroll_mid", label: "高位卷", minLevel: 121, maxLevel: 300 },
   ]);
+  // 转生消耗：一枚货币道具 + 一个物品道具（物品 id 清单固定，e2e 直接往配置表插行）
+  seedMoneyItems(dbPath, [{ id: "money_bind_100", label: "百元宝券", amount: 100 }]);
+  withDb(dbPath, (db) => {
+    db.prepare(
+      `INSERT INTO items (id, type, label, description, icon, level, sell_price, max_stack, bind_on_drop, updated_at)
+       VALUES (?, ?, ?, '', '', 1, 0, 99, 0, ?)`,
+    ).run("mat_rebirth_token", "material", "转生印", Date.now());
+  });
   server = await startServer(dbPath);
   let baseUrl = server.baseUrl;
   try {
@@ -476,6 +485,114 @@ const CODE = {
 
     const lastNotFound = await api(baseUrl, "DELETE", "admin/rebirths/9", { token: adminToken, zoneId: ADMIN_ZONE });
     checkEqual(lastNotFound.code, CODE.rebirthNotFound, "删不存在的转数 → 50159");
+    //#endregion
+
+    //#region 十二、转生所需道具
+    group("十二、转生所需道具：三类消耗、不足整单拒绝、成功原子扣减");
+
+    const costRoleId = await createRole("道具消耗测试");
+    checkEqual(
+      (await api(baseUrl, "POST", `roles/${costRoleId}/select`, { token })).code,
+      CODE.ok,
+      "道具消耗角色已选中（在线）",
+    );
+    const readCostRole = async () => (await api(baseUrl, "GET", `roles/${costRoleId}`, { token })).data;
+    const rebirthCostRole = async () => {
+      const role = await readCostRole();
+      return api(baseUrl, "POST", `roles/${costRoleId}/rebirth`, { token, body: { revision: role.revision } });
+    };
+    // 管理端入参是带 row/col 的平表，读出口径是 6×11 二维网格（RoleDto.from 归一）
+    const bagCount = (role, id) => {
+      const bag = (role && role.data && role.data.bag) || [];
+      const cells = [];
+      for (const entry of bag) {
+        if (Array.isArray(entry)) cells.push(...entry.filter(Boolean));
+        else if (entry) cells.push(entry);
+      }
+      return cells.reduce((sum, cell) => sum + (cell && cell.id === id ? Number(cell.count) || 0 : 0), 0);
+    };
+    const bindGoldOf = (role) => Number(role && role.data && role.data.bindGold) || 0;
+    const patchCost = (costs) =>
+      api(baseUrl, "PATCH", "admin/rebirths/1", { token: adminToken, zoneId: ADMIN_ZONE, body: { costs } });
+
+    const badMoney = await patchCost([{ kind: "money", id: "money_not_exist", count: 1 }]);
+    check(badMoney.code !== CODE.ok, "货币道具不存在 → 配置被拒", badMoney.message);
+    const badItem = await patchCost([{ kind: "item", id: "money_bind_100", count: 1 }]);
+    check(badItem.code !== CODE.ok, "货币道具按「物品道具」类别配 → 配置被拒", badItem.message);
+    const badBlank = await patchCost([{ kind: "item", id: "", count: 1 }]);
+    check(badBlank.code !== CODE.ok, "道具类消耗没选道具 → 配置被拒", badBlank.message);
+    const badRepeat = await patchCost([
+      { kind: "bindGold", id: "", count: 1 },
+      { kind: "bindGold", id: "", count: 2 },
+    ]);
+    check(badRepeat.code !== CODE.ok, "同一消耗重复配置 → 配置被拒", badRepeat.message);
+
+    const COSTS = [
+      { kind: "bindGold", id: "", count: 50 },
+      { kind: "money", id: "money_bind_100", count: 2 },
+      { kind: "item", id: "mat_rebirth_token", count: 3 },
+    ];
+    const costConfigured = await patchCost(COSTS);
+    checkEqual(costConfigured.code, CODE.ok, "三类消耗一起配到第 1 转 → 允许", costConfigured.message);
+    checkEqual(JSON.stringify(costConfigured.data && costConfigured.data.costs), JSON.stringify(COSTS), "回执保存了完整 costs");
+    const costSnapshot = await api(baseUrl, "GET", "game-config", { token });
+    checkEqual(
+      JSON.stringify(costSnapshot.data && costSnapshot.data.rebirths && costSnapshot.data.rebirths[0].costs),
+      JSON.stringify(COSTS),
+      "玩家侧快照也带完整 costs",
+    );
+
+    await patchRole(costRoleId, { level: 60, bindGold: 49, bag: [
+      { row: 0, col: 0, id: "money_bind_100", count: 2 },
+      { row: 0, col: 1, id: "mat_rebirth_token", count: 3 },
+    ] }, "道具角色：60 级、49 绑定元宝、道具齐备");
+
+    const goldShort = await rebirthCostRole();
+    checkEqual(goldShort.code, CODE.rebirthCostNotEnough, "绑定元宝差 1 → 50181", goldShort.message);
+    checkEqual(goldShort.data, null, "道具不足的失败回执 data 恒为 null");
+    checkEqual(goldShort.details && goldShort.details.times, 1, "details.times 指第 1 转");
+    check(
+      goldShort.details && goldShort.details.missing && goldShort.details.missing.length === 1 &&
+        goldShort.details.missing[0].kind === "bindGold" && goldShort.details.missing[0].need === 50 &&
+        goldShort.details.missing[0].have === 49,
+      "details.missing 报出绑定元宝 需 50 / 有 49",
+      JSON.stringify(goldShort.details && goldShort.details.missing),
+    );
+    const afterGoldShort = await readCostRole();
+    checkEqual(bindGoldOf(afterGoldShort), 49, "不足时绑定元宝一分没扣");
+    checkEqual(bagCount(afterGoldShort, "money_bind_100"), 2, "不足时货币道具一件没扣");
+    checkEqual(bagCount(afterGoldShort, "mat_rebirth_token"), 3, "不足时物品道具一件没扣");
+    checkEqual(afterGoldShort.reborn, 0, "不足时转生次数没动");
+
+    await patchRole(costRoleId, { bindGold: 50, bag: [
+      { row: 0, col: 0, id: "money_bind_100", count: 1 },
+      { row: 0, col: 1, id: "mat_rebirth_token", count: 3 },
+    ] }, "道具角色：绑定元宝补足、货币道具少 1");
+    const moneyShort = await rebirthCostRole();
+    checkEqual(moneyShort.code, CODE.rebirthCostNotEnough, "货币道具差 1 → 50181", moneyShort.message);
+    check(
+      moneyShort.details && moneyShort.details.missing && moneyShort.details.missing.length === 1 &&
+        moneyShort.details.missing[0].id === "money_bind_100" && moneyShort.details.missing[0].need === 2 &&
+        moneyShort.details.missing[0].have === 1,
+      "details.missing 报出货币道具 需 2 / 有 1",
+      JSON.stringify(moneyShort.details && moneyShort.details.missing),
+    );
+    const afterMoneyShort = await readCostRole();
+    checkEqual(bindGoldOf(afterMoneyShort), 50, "货币道具不足时先预检，绑定元宝也没被扣");
+    checkEqual(bagCount(afterMoneyShort, "mat_rebirth_token"), 3, "货币道具不足时物品道具也没被扣");
+    checkEqual(afterMoneyShort.reborn, 0, "货币道具不足时转生次数没动");
+
+    await patchRole(costRoleId, { bindGold: 50, bag: [
+      { row: 0, col: 0, id: "money_bind_100", count: 2 },
+      { row: 0, col: 1, id: "mat_rebirth_token", count: 3 },
+    ] }, "道具角色：三类消耗全部备齐");
+    const costOk = await rebirthCostRole();
+    checkEqual(costOk.code, CODE.ok, "三类消耗齐备 → 转生成功", costOk.message);
+    checkEqual(costOk.data && costOk.data.reborn, 1, "转生次数 +1");
+    checkEqual(bindGoldOf(costOk.data), 0, "绑定元宝扣掉 50（50 → 0）");
+    checkEqual(bagCount(costOk.data, "money_bind_100"), 0, "货币道具扣掉 2 个（2 → 0）");
+    checkEqual(bagCount(costOk.data, "mat_rebirth_token"), 0, "物品道具扣掉 3 个（3 → 0）");
+    checkEqual(costOk.data && costOk.data.level, 1, "转生成功同时等级回到 1 级");
     //#endregion
   } finally {
     await stopServer(server);

@@ -1097,4 +1097,13 @@ export const BizCode = {
    */
   GIFT_USE_TARGET_INVALID: 20040,
   //#endregion
+
+  //#region 转生消耗道具
+  /**
+   * 转生所需道具不足（400）：绑定元宝 / 货币道具 / 物品道具任一不够，整单拒绝，
+   * 不扣任何道具、不推进 revision。与 `REBIRTH_LEVEL_NOT_ENOUGH` 同一取向 ——
+   * 「备齐再来」，不是存档版本冲突。
+   */
+  REBIRTH_COST_NOT_ENOUGH: 50181,
+  //#endregion
 } as const;
