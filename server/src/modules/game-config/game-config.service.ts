@@ -75,6 +75,7 @@ import { MapType } from "../../common/constants/map-config";
 import { audioPathProblem } from "../../common/constants/audio";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
 import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
+import { serializeActionSpeeds } from "../../common/constants/skill-action-speed";
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
 import { appearanceKeyProblem } from "../../common/constants/equipment-appearance";
 import { LOTTERY_ENABLED_POOL_MAX, LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
@@ -2942,6 +2943,8 @@ export class GameConfigService {
     // 按等级冷却与蓝耗（#1674 / #1684）：整份替换；传空数组 = 0（不限制 / 不消耗），不是「不改」
     if (dto.cooldowns !== undefined) next.cooldowns = serializeCooldowns(dto.cooldowns);
     if (dto.mpCosts !== undefined) next.mp_costs = serializeMpCosts(dto.mpCosts);
+    // 按等级动作速度（#2389）：整份替换；空数组 = 全部继承角色基础倍率（不是「不改」）
+    if (dto.actionSpeeds !== undefined) next.action_speeds = serializeActionSpeeds(dto.actionSpeeds);
     if (dto.distance !== undefined) next.distance = dto.distance;
     // #2216：伤害半径 / 命中上限与施法距离分开存；0 = 沿用旧口径（结算侧判回退）
     if (dto.aoeRadius !== undefined) next.aoe_radius = dto.aoeRadius;
@@ -3046,6 +3049,8 @@ export class GameConfigService {
       // 按等级冷却与蓝耗（#1674 / #1684）：新建时可直接带；空 = 0（不限制 / 不消耗）
       cooldowns: serializeCooldowns(dto.cooldowns),
       mp_costs: serializeMpCosts(dto.mpCosts),
+      // 按等级动作速度（#2389）：不传 = '[]'（全部继承角色基础倍率）
+      action_speeds: serializeActionSpeeds(dto.actionSpeeds),
       distance: dto.distance ?? 0,
       // #2216：默认 0 = 沿用旧口径（半径=施法距离、上限=8），配了才用独立值
       aoe_radius: dto.aoeRadius ?? 0,

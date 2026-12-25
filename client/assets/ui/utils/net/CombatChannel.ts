@@ -524,6 +524,13 @@ export interface PlayerActionEntry {
   /** 技能 id（缩写 `s`；普攻也是技能，如 "1000"；客户端按配置播动作动画与特效） */
   s: string;
   /**
+   * 技能等级（缩写 `l`，#2389；缺省 = 旧服务端没带）
+   *
+   * 观看者按 `SkillConfig.actionSpeeds`（`configs/game-config.ts`）的 `[level - 1]` 取这次出手的动作速度，
+   * 与出手者本地播的动作快慢一致；纯演出字段，不参与结算。
+   */
+  l?: number;
+  /**
    * 打向的目标标识（缩写 `t`；缺省 = 这一发没有单体目标）
    *
    * 语义是「目标」不是「怪」：先当怪物实例 id 找（`MonsterManager.nodeOf`），

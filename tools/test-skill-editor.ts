@@ -360,8 +360,8 @@ check(
   "新建提交不再按基础攻击把 effectId 强制写 0",
 );
 check(
-  /tiers: \[\s*\{\s*cooldown: "1",\s*mpCost: "0",\s*baseType: first\?\.baseType \|\| "physicalAttack",\s*baseTypeRate: first\?\.baseTypeRate\?\.trim\(\) \? first\.baseTypeRate : "1",\s*\},\s*\]/.test(lockBlock),
-  "等级表压成唯一 1 级：冷却 1 秒、蓝耗 0 点、保留第一档基数与倍率（多一档 = 能升级；空则补物攻 ×1）",
+  /tiers: \[\s*\{\s*cooldown: "1",\s*mpCost: "0",\s*actionSpeed: first\?\.actionSpeed\?\.trim\(\) \? first\.actionSpeed : "",\s*baseType: first\?\.baseType \|\| "physicalAttack",\s*baseTypeRate: first\?\.baseTypeRate\?\.trim\(\) \? first\.baseTypeRate : "1",\s*\},\s*\]/.test(lockBlock),
+  "等级表压成唯一 1 级：冷却 1 秒、蓝耗 0 点、动作速度保留第一档（空 = 继承）、保留第一档基数与倍率（多一档 = 能升级；空则补物攻 ×1）",
 );
 check(
   /special: \{ push: false, pull: false, crit: false, defIgnore: false, secondHit: false \}/.test(lockBlock),
@@ -474,23 +474,31 @@ check(
  * 系数 8 档、冷却 5 档、蓝耗 11 档的错位数据。现在收成一张表、一个等级、一个上限。
  */
 const levelRow = interfaceBody(skillsPage, "SkillLevelRow");
-for (const col of ["cooldown: string", "mpCost: string", "baseType: string", "baseTypeRate: string"]) {
-  check(levelRow.includes(col), `等级行包含 ${col}（四列共用同一个等级）`);
+for (const col of ["cooldown: string", "mpCost: string", "actionSpeed: string", "baseType: string", "baseTypeRate: string"]) {
+  check(levelRow.includes(col), `等级行包含 ${col}（五列共用同一个等级）`);
 }
+check(
+  /actionSpeeds:\s*tierRows\.map\(\(row\) => \(row\.actionSpeed\.trim\(\) === "" \? 0 : Number\(row\.actionSpeed\)\)\)/.test(skillsPage),
+  "提交时动作速度也从同一份 tierRows 派生（留空 = 0 = 继承角色基础倍率，#2389）",
+);
+check(
+  /actionSpeed: index < actionSpeeds\.length \? String\(actionSpeeds\[index\]\) : ""/.test(skillsPage),
+  "回填旧技能缺 actionSpeeds 档位时留空（留空按继承处理，不拦住保存）",
+);
 const formBody = interfaceBody(skillsPage, "SkillForm");
 check(/tiers: SkillLevelRow\[\]/.test(formBody), "表单只有一份等级表 tiers，不再另存 coefficients");
 check(!/^\s*coefficients:/m.test(formBody), "表单没有第二份系数表（两份表就会各自加档、各自删档）");
 
 check(
-  /const SKILL_LEVEL_MAX_LEVELS = Math\.min\(SKILL_COOLDOWN_MAX_LEVELS, SKILL_MP_COST_MAX_LEVELS, 20\)/.test(skillsPage),
-  "等级上限取三条数组上限的最小值（只按 50 档放行，加到 21 级会被服务端系数 ArrayMaxSize(20) 拒掉）",
+  /const SKILL_LEVEL_MAX_LEVELS = Math\.min\(\s*SKILL_COOLDOWN_MAX_LEVELS,\s*SKILL_MP_COST_MAX_LEVELS,\s*SKILL_ACTION_SPEED_MAX_LEVELS,\s*20,\s*\)/.test(skillsPage),
+  "等级上限取四条数组上限的最小值（只按 50 档放行，加到 21 级会被服务端系数 ArrayMaxSize(20) 拒掉）",
 );
 const mergeBody = topLevelFunction(skillsPage, "function mergeSkillLevels(");
 check(
-  /Math\.max\(cooldowns\.length, mpCosts\.length, coefficients\.length\)/.test(mergeBody) &&
+  /Math\.max\(cooldowns\.length, mpCosts\.length, actionSpeeds\.length, coefficients\.length\)/.test(mergeBody) &&
     mergeBody.includes("baseType:") &&
     mergeBody.includes("baseTypeRate:"),
-  "回填时三条数组拼成同一行、长度取最长（截断会静默丢掉最长的那条表最后一档）",
+  "回填时四条数组拼成同一行、长度取最长（截断会静默丢掉最长的那条表最后一档）",
 );
 check(!/mergeSkillTiers|setCoefficient/.test(skillsPage), "旧的两表拼接与系数 setter 已彻底移除");
 

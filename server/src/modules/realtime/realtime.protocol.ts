@@ -1195,6 +1195,14 @@ export interface RealtimePlayerAction {
   /** 技能 id（缩写 `s`） */
   s: string;
   /**
+   * 技能等级（缩写 `l`，#2389；缺省 = 旧服务端没带）
+   *
+   * 观看者按 `SkillConfig.actionSpeeds`（`configs/game-config.ts`）的 `[level - 1]` 取这次出手的动作速度，
+   * 与出手者本地播的动作快慢一致（0 / 缺档 = 继承角色基础倍率，与出手者同一判据）。
+   * 纯演出字段，不参与任何结算。
+   */
+  l?: number;
+  /**
    * 打向的目标标识（缩写 `t`；缺省 = 这一发没有单体目标）
    *
    * 语义是「目标」，不是「怪」：先当怪物实例 id 找，找不到再当**玩家账号 id**（#2119 PVP）。

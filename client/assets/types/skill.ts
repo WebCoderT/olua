@@ -68,8 +68,9 @@ export interface SkillCaster {
    * 面向指定方向播放技能配置的动作动画（技能表现），动画播放完成前锁定移动与再次攻击
    * 动作锁一律跟随动画（#1749 起技能不再配硬直毫秒数）
    * @param action 技能配置的动作（config.action）
+   * @param actionSpeed 本次出手的动作速度（每秒循环次数，#2389；0 / 不传 = 继承角色该动作的基础倍率）
    */
-  playSkillAttack(action: ACTION, direction: DIRECTION): boolean;
+  playSkillAttack(action: ACTION, direction: DIRECTION, actionSpeed?: number): boolean;
   /** 设置角色世界坐标（瞬移/传送，相机同步跟随，见 RoleDisplay.setWorldPositionByTransfer） */
   setWorldPositionByTransfer(worldPosition: Vec3): void;
   /**
@@ -211,6 +212,14 @@ export interface SkillConfig {
    * `common/constants/skill-mp-cost` 同一套规则。
    */
   mpCosts: number[];
+  /**
+   * 按等级的动作速度（每秒循环次数，#2389；下标 = 技能等级 - 1）
+   *
+   * 与 `cooldowns` / `mpCosts` 同一套下标口径：空数组 = 全部继承角色基础倍率，
+   * 0 = 该级继承（`role.speedRate[action] ?? 1`），等级超出取最后一档。
+   * 纯演出配置：只决定出手动作播多快与动作锁兜底时长，不参与冷却 / 伤害结算。
+   */
+  actionSpeeds: number[];
   /** 技能目标类型 */
   targetType: SkillTargetType;
   /** 技能职业 */

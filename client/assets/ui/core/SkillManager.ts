@@ -1,6 +1,7 @@
 import { isValid } from "cc";
 import type { Role } from "../../entities/Role";
 import { basicAttackSkillOf, mpCostOf, oeccupationSkills, skills } from "../../configs/skill";
+import { skillActionSpeedOf } from "../../configs/animation";
 import { SkillConfig, SkillContext, SkillContextInput, SkillId, SkillTargetType } from "../../types/skill";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { canAttackTarget } from "../utils/battle/BattleMath";
@@ -187,6 +188,9 @@ export default class SkillManager {
       if (!fromAutoBattle) GameUiHelper.createTip("skill_not_learned_tip", { skill: config.label });
       return false;
     }
+    // 本次出手的动作速度（#2389）：按技能等级取档，0 = 继承角色基础倍率。
+    // 技能实现里 playSkillAttack 用的是同一个 skillActionSpeedOf(config, level)，特效时长也读它
+    const actionSpeed = skillActionSpeedOf(config, level);
     // 冷却校验
     if (this.inCooldown(skillId)) {
       if (!fromAutoBattle) GameUiHelper.createTip("skill_cooldown_tip", { skill: config.label });
@@ -247,10 +251,10 @@ export default class SkillManager {
     // 动作伴随特效（#1742）：**在技能实现之后**播 —— 实现里 `playSkillAttack` 已经把朝向
     // 定下来了（攻击面向目标 / 突进面向鼠标），8 方向偏移按「此刻面向哪」取；
     // 先播就只能拿到上一拍的朝向。特效永远贴施法者，突进也不再单播落点特效。
-    EffectManager.play(config, context.caster.node, context.role, context.caster.facing);
+    EffectManager.play(config, context.caster.node, context.role, context.caster.facing, actionSpeed);
     // 目标伴随特效（#1752）：单体贴目标怪、区域 / 群体贴 `castContext.groundPoint`。
     // 放在动作特效之后：两条互不影响，但先贴自己再贴目标，目标那一条压在上面才看得见
-    EffectManager.playTarget(config, castContext);
+    EffectManager.playTarget(config, castContext, actionSpeed);
     return true;
   }
 

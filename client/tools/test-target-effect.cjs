@@ -81,7 +81,7 @@ function main() {
     // 所以既接受「自己 spawn」，也接受「委托 playTargetAt 且那一处走 spawn」——
     // 但不能两边都不 spawn（自己另建节点），那会绕开统一的层 / 偏移 / 时长口径
     /this\.spawn\(record, position,/.test(playTarget) ||
-      (/this\.playTargetAt\(config, position, context\.role\)/.test(playTarget) &&
+      (/this\.playTargetAt\(config, position, context\.role(?:,[^)]*)?\)/.test(playTarget) &&
         /this\.spawn\(record, position,/.test(methodBody(effect, "static playTargetAt("))),
   );
   check(
@@ -114,7 +114,8 @@ function main() {
     /const castContext: SkillContext = \{ \.\.\.context, target, config, level \};/.test(tryCast) &&
       /config\.onClick\(castContext\)/.test(tryCast),
   );
-  check("目标伴随特效读的是同一个对象", /EffectManager\.playTarget\(config, castContext\)/.test(tryCast));
+  // #2389：playTarget 多带一个动作速度参数（可选尾参）
+  check("目标伴随特效读的是同一个对象", /EffectManager\.playTarget\(config, castContext(?:,[^)]*)?\)/.test(tryCast));
   check(
     "放在技能实现之后播（先贴自己再贴目标，目标那一条压在上面）",
     tryCast.indexOf("config.onClick(castContext)") < tryCast.indexOf("EffectManager.playTarget("),

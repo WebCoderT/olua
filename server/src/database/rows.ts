@@ -2235,6 +2235,14 @@ export interface SkillRow {
    */
   mp_costs: string;
   /**
+   * 按等级的动作速度（#2389）：JSON 数组（每秒循环次数），下标 = 技能等级 - 1
+   *
+   * 0 = 该级继承角色该动作的基础倍率（`role.speedRate[action] ?? 1`）；
+   * 空数组 = 全部继承。纯演出字段，不参与冷却 / 伤害结算。
+   * 解析 / 取档的唯一实现是 `common/constants/skill-action-speed`。
+   */
+  action_speeds: string;
+  /**
    * 是否为基础攻击技能（#1743；1 = 是）
    *
    * 每个职业的「普通攻击」（客户端左键点怪那一发）。标上之后，分类 / 目标类型 /

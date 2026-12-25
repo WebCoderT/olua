@@ -1,5 +1,5 @@
 import { isValid, Node, Vec3 } from "cc";
-import { getDirectionIndex } from "../../configs/animation";
+import { getDirectionIndex, resolveActionRate } from "../../configs/animation";
 import { skillEffect } from "../../configs/game-config";
 import { DIRECTION } from "../../types/animation";
 import type { Role } from "../../entities/Role";
@@ -58,11 +58,12 @@ export default class EffectManager {
     caster: Node,
     role: SkillEffectActor,
     direction: DIRECTION = DIRECTION.DOWN,
+    actionSpeed = 0,
   ) {
     if (!isValid(caster)) return;
     const record = config.effect;
     if (!record) return;
-    this.spawn(record, caster.getWorldPosition(), role, config, direction);
+    this.spawn(record, caster.getWorldPosition(), role, config, direction, actionSpeed);
   }
 
   /**
@@ -78,12 +79,12 @@ export default class EffectManager {
    * @param config 技能配置（取 `targetEffect` 与 `targetType`）
    * @param context 释放上下文（取目标节点与落点）
    */
-  static playTarget(config: EffectPlayableConfig, context: SkillContext) {
+  static playTarget(config: EffectPlayableConfig, context: SkillContext, actionSpeed = 0) {
     const record = config.targetEffect;
     if (!record) return;
     const position = this.targetPositionOf(config, context);
     if (!position) return;
-    this.playTargetAt(config, position, context.role);
+    this.playTargetAt(config, position, context.role, actionSpeed);
   }
 
   /**
@@ -98,13 +99,13 @@ export default class EffectManager {
    * @param config 技能配置（只取 `targetEffect`；没配就什么都不播）
    * @param position 落点的世界坐标
    */
-  static playTargetAt(config: EffectPlayableConfig, position: Vec3, role: SkillEffectActor) {
+  static playTargetAt(config: EffectPlayableConfig, position: Vec3, role: SkillEffectActor, actionSpeed = 0) {
     const record = config.targetEffect;
     if (!record) return;
     // 方向固定 down：8 方向偏移在「贴目标」这个语义下没有「朝哪」可讲 ——
     // 取第一条偏移组，与施法者朝向无关（运营在记录里配的偏移量照样生效）
     // 落点 = 传入的世界坐标（鼠标点 / 目标节点）+ 配置偏移，不再叠帧几何补偿（prefab 已 RAW）
-    this.spawn(record, position, role, config, DIRECTION.DOWN);
+    this.spawn(record, position, role, config, DIRECTION.DOWN, actionSpeed);
   }
 
   /** 目标特效的落点（单体取目标节点、区域 / 群体取 groundPoint；都没有 → null） */
@@ -128,6 +129,7 @@ export default class EffectManager {
     role: SkillEffectActor,
     config: EffectPlayableConfig,
     direction: DIRECTION,
+    actionSpeed = 0,
   ) {
     // 记录自带的 8 方向偏移（下标 = configs/animation.directions 的顺序）
     const directional = record.offsets[getDirectionIndex(direction)] ?? { x: 0, y: 0 };
@@ -145,7 +147,7 @@ export default class EffectManager {
     );
     node["setScale"](record.scale, record.scale, 1);
     // 存在时长：配了按配的，没配 = 一拍动作（= 旧版单特效的时长，行为与 #1652 一致）
-    const actionSeconds = this.actionDuration(role, config);
+    const actionSeconds = this.actionDuration(role, config, actionSpeed);
     const lifeSeconds = record.duration > 0 ? record.duration : actionSeconds;
     // 这一遍动画的时长：once 拉伸到整个驻留期（老行为）；loop / hold_last 走动作节奏
     const clipSeconds = record.playMode === "once" ? lifeSeconds : actionSeconds;
@@ -163,10 +165,14 @@ export default class EffectManager {
     });
   }
 
-  /** 技能动作动画的总时长（秒）：与 AnimationHelper 的片段切割同一口径（速度倍率 = 每秒循环数） */
-  private static actionDuration(role: SkillEffectActor, config: EffectPlayableConfig) {
-    const rate = role.speedRate[config.action] ?? 1;
-    return 1 / (rate > 0 ? rate : 1);
+  /**
+   * 技能动作动画的总时长（秒）：与 AnimationHelper 的片段切割同一口径（速度倍率 = 每秒循环数）
+   *
+   * #2389：技能按等级配了动作速度就按它算（与 RoleDisplay / RoleAppearance 实际播放的速率同一个判据），
+   * 0 / 不传 = 继承角色该动作的基础倍率（旧行为）。
+   */
+  private static actionDuration(role: SkillEffectActor, config: EffectPlayableConfig, actionSpeed = 0) {
+    return 1 / resolveActionRate(actionSpeed, role.speedRate[config.action]);
   }
 
   /** 特效节点名（取图集文件名，便于在场景树里辨认是哪个特效） */

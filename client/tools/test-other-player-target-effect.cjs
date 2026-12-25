@@ -89,7 +89,8 @@ function audit(sources) {
   const playTargetAtBody = bodyOf(effect, "static playTargetAt(");
   if (!playTargetAtBody) problems.push("EffectManager 没有 playTargetAt（远端观看没有目标特效入口）");
   if (!playTargetBody) problems.push("EffectManager 没有 playTarget（本地出手那条路变了？）");
-  if (playTargetBody && playTargetAtBody && !playTargetBody.includes("this.playTargetAt(config, position, context.role)")) {
+  // #2389：playTarget 委托时多带一个动作速度参数（可选尾参），这里按前缀 + 可选尾参判
+  if (playTargetBody && playTargetAtBody && !/this\.playTargetAt\(config, position, context\.role(?:,[^)]*)?\)/.test(playTargetBody)) {
     problems.push("playTarget 没委托给 playTargetAt —— 两条特效各自装配，口径迟早漂开");
   }
   if (playTargetAtBody && !playTargetAtBody.includes("this.spawn(")) problems.push("playTargetAt 没走 spawn（绕开了统一的层 / 偏移 / 时长口径）");

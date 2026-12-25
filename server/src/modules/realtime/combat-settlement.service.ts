@@ -228,7 +228,7 @@ export class CombatSettlementService {
     // 状态技能没有目标怪、也不贴地，所以只带技能 id（落点与 `t` 都不带）。
     // 房间按施法者自己的在场条目算；人不在图上（还没 worldJoin / 刚换图）就没什么可看，跳过。
     const spot = this.presence.positionOf(accountId);
-    if (spot) this.presence.recordAction(spot.roomId, { a: accountId, s: cast.skillId });
+    if (spot) this.presence.recordAction(spot.roomId, { a: accountId, s: cast.skillId, l: skillLevel });
 
     this.logger.debug(`状态技能：账号 ${accountId} 技能 ${cast.skillId}(Lv${skillLevel}) → 状态 ${statusId}`);
     return {
@@ -401,7 +401,7 @@ export class CombatSettlementService {
     // 出手动作：观看者据此面向目标播动画（`t` 先当怪找、找不到再当玩家，见协议注释）。
     // **必须带目标坐标**（#2121）：`t` 是账号，观看者本地未必有那个人在场（AOI 外 / 刚进出图），
     // 单体目标特效只认节点 + 坐标两条来源，缺坐标就等于「闪电永远不落在 B 身上」。
-    this.presence.recordAction(targetSpot.roomId, { a: accountId, s: cast.skillId, t: targetAccountId, x: targetSpot.x, y: targetSpot.y });
+    this.presence.recordAction(targetSpot.roomId, { a: accountId, s: cast.skillId, l: skillLevel, t: targetAccountId, x: targetSpot.x, y: targetSpot.y });
 
     this.logger.debug(
       `PVP：账号 ${accountId} 技能 ${cast.skillId}(Lv${skillLevel}) → 账号 ${targetAccountId} 伤害 ${totalDamage}` +
@@ -741,7 +741,7 @@ export class CombatSettlementService {
     // 观看者只看到「他放了一个技能」：一次出手记一次，目标取最近的那只（打空时为空串）
     // 落点（#2117）：区域 / 群体的目标特效贴在**作用点**上 —— 与命中圈同一个夹取结果，
     // 观看者才有地方播（客户端上报的落点不可信，重算会与伤害圈漂开）
-    this.presence.recordAction(spot.roomId, { a: accountId, s: cast.skillId, t: hits[0]?.targetId ?? "", x: spot.x, y: spot.y });
+    this.presence.recordAction(spot.roomId, { a: accountId, s: cast.skillId, l: skillLevel, t: hits[0]?.targetId ?? "", x: spot.x, y: spot.y });
 
     const primary = hits[0];
     this.logger.debug(
@@ -1151,6 +1151,8 @@ export class CombatSettlementService {
     this.presence.recordAction(roomKey(target.zoneId, target.mapId, target.slot), {
       a: accountId,
       s: cast.skillId,
+      // 技能等级（#2389）：观看者按同一份技能配置取这次出手的动作速度
+      l: skillLevel,
       t: cast.targetId,
       x: targetSpot.x,
       y: targetSpot.y,

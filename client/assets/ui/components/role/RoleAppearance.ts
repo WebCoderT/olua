@@ -2,10 +2,10 @@ import { Animation, Node, Vec2, isValid } from "cc";
 import { OutTransform, WornItem } from "../../../types/good";
 import { ACTION, DIRECTION, SpeedRate } from "../../../types/animation";
 import { SEX } from "../../../types/role";
-import { getAnimationName, getDirectionIndex, isAttackAction } from "../../../configs/animation";
+import { getAnimationName, getDirectionIndex, isAttackAction, actionSpeedFactor } from "../../../configs/animation";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { getFashion, getFashionOut } from "../../../configs/game-config";
-import { getRoleDefaultCloth } from "../../../configs/role";
+import { defaultRoleSpeedRate, getRoleDefaultCloth } from "../../../configs/role";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import { placeAt, scaleTo } from "../../helpers/parts/view-bindings";
@@ -60,6 +60,8 @@ export default class RoleAppearance {
   private action: ACTION = ACTION.STAND;
   /** 当前朝向 */
   private direction: DIRECTION = DIRECTION.DOWN;
+  /** 角色动作基础倍率（片段按它烘焙；技能动作速度 #2389 换算成 AnimationState.speed 的倍率用） */
+  private speedRate: SpeedRate = { ...defaultRoleSpeedRate };
   /**
    * 当前外观变换（play 里按方向应用缩放与位置用）
    * 衣服：未穿戴时是**该性别的默认外观**（见 configs/role.roleDefaultCloths），因此恒有值；
@@ -85,6 +87,7 @@ export default class RoleAppearance {
   updateOutShow(source: RoleOutSource, action: ACTION, direction: DIRECTION) {
     this.action = action;
     this.direction = direction;
+    this.speedRate = source.speedRate;
     this.reloadClothAnimation(source);
     this.reloadWeaponAnimation(source);
     this.play(action, direction);
@@ -99,7 +102,7 @@ export default class RoleAppearance {
    * （连动画的 FINISHED 都不来，`startAttack` 的兜底解锁要等满 5 秒，那 5 秒里再按技能被
    * `isAttacking()` 拦掉，体感是「技能卡住」）。武器本来就有 `?.`，缺它只是少一个跟手的图层。
    */
-  play(action: ACTION, direction: DIRECTION) {
+  play(action: ACTION, direction: DIRECTION, actionSpeed = 0) {
     // 死亡期间动作切换全部冻结：死亡动画播完后一直停最后一帧，直到复活
     if (this.dead) return;
     this.action = action;
@@ -116,10 +119,27 @@ export default class RoleAppearance {
     if (isAttackAction(action)) {
       this.clothAnimate?.play(animationName);
       this.weaponAnimate?.play(animationName);
+      // 技能按等级的动作速度（#2389）：不改烘焙片段，只改这段动作状态在本次播放的倍率；
+      // 0 = 继承角色基础倍率 → factor = 1（与旧行为一致）
+      this.applyActionSpeed(animationName, actionSpeedFactor(actionSpeed, this.speedRate[action]));
       return;
     }
     this.clothAnimate?.crossFade(animationName, 0.2);
     this.weaponAnimate?.crossFade(animationName, 0.2);
+  }
+
+  /**
+   * 设置某个动作状态（衣服 + 武器两层）的播放倍率（#2389）
+   *
+   * 片段按角色基础 `speedRate` 烘焙（sample = 帧数 × 基础倍率），同一动作要按技能配置播不同
+   * 快慢只能在播放时改 `AnimationState.speed`（倍率 = 技能速度 / 基础倍率）—— 两层必须一起设，
+   * 否则武器与身体错拍。每次攻击播放都会重设，状态名按动作 + 方向区分，不会串到待机 / 走 / 跑。
+   */
+  private applyActionSpeed(animationName: string, factor: number) {
+    for (const animate of [this.clothAnimate, this.weaponAnimate]) {
+      const state = animate?.getState(animationName);
+      if (state) state.speed = factor;
+    }
   }
 
   /**
@@ -172,7 +192,7 @@ export default class RoleAppearance {
    * 上一段还没播完就来了下一次出手，重启动画才是对的（playInjured 的「连环挨打不重启」
    * 是防抖口径，这里恰恰相反）。外观缺这段动画（缺段）时静默跳过 —— 武器有没有外观不影响这个判断。
    */
-  playRemoteAction(action: ACTION, direction: DIRECTION) {
+  playRemoteAction(action: ACTION, direction: DIRECTION, actionSpeed = 0) {
     if (this.dead) return;
     const animationName = getAnimationName(action, direction);
     if (!this.clothAnimate || !this.clothAnimate.getState(animationName)) return;
@@ -181,6 +201,8 @@ export default class RoleAppearance {
     if (isAttackAction(action)) {
       this.clothAnimate.play(animationName);
       this.weaponAnimate?.play(animationName);
+      // 远端观看也按同一份技能配置 + 技能等级取动作速度（#2389；缺等级 = 继承角色基础倍率）
+      this.applyActionSpeed(animationName, actionSpeedFactor(actionSpeed, this.speedRate[action]));
       return;
     }
     this.clothAnimate.crossFade(animationName, 0.1);

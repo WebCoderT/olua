@@ -1721,6 +1721,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 放在最后与 ALTER 补列顺序对齐
         cooldowns           TEXT    NOT NULL DEFAULT '[]',
         mp_costs            TEXT    NOT NULL DEFAULT '[]',
+        -- 按等级的动作速度（#2389）：JSON 数组（每秒循环次数），下标 + 1 = 技能等级；
+        -- 0 / 空数组 = 继承角色该动作的基础倍率（纯演出，不进冷却与结算）
+        action_speeds       TEXT    NOT NULL DEFAULT '[]',
         -- 基础攻击技能（#1743）：每个职业的「普通攻击」（左键点怪那一发）。
         -- 1 = 该行是基础攻击：分类 / 目标 / 行为 / 等级 / 冷却 / 蓝耗 /
         -- 系数档数 / 挂载状态 / 特效 / 特殊效果全部由服务端归一（见 game-config.service
@@ -2342,6 +2345,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 存量行由后面的 migrateSkillLevelTiers 把旧单值搬进第 1 档，不是靠默认值兜
     this.ensureColumn("skills", "cooldowns", "TEXT NOT NULL DEFAULT '[]'");
     this.ensureColumn("skills", "mp_costs", "TEXT NOT NULL DEFAULT '[]'");
+    // 按等级动作速度（#2389）：存量行补 '[]' = 全部继承角色基础倍率，表现与改动前完全一致
+    this.ensureColumn("skills", "action_speeds", "TEXT NOT NULL DEFAULT '[]'");
     // 基础攻击技能标记（#1743）：存量行补 0 = 都不是基础攻击，行为与改动前一致
     this.ensureColumn("skills", "is_basic_attack", "INTEGER NOT NULL DEFAULT 0");
     // 目标伴随特效（#1752）：0 = 不播。存量行补 0 后行为与改动前完全一致

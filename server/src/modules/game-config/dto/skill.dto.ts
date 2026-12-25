@@ -37,6 +37,11 @@ import {
   SKILL_MP_COST_LIMIT,
   SKILL_MP_COST_MAX_LEVELS,
 } from "../../../common/constants/skill-mp-cost";
+import {
+  parseActionSpeedsJson,
+  SKILL_ACTION_SPEED_LIMIT,
+  SKILL_ACTION_SPEED_MAX_LEVELS,
+} from "../../../common/constants/skill-action-speed";
 import { SkillRow } from "../../../database/rows";
 import { EffectDto } from "./effect.dto";
 
@@ -148,6 +153,17 @@ export class SkillDto {
     type: [Number],
   })
   mpCosts: number[];
+
+  @ApiProperty({
+    description:
+      "按等级的动作速度（#2389）：每秒循环几次（与角色 speedRate 同语义，4 = 整段动作 0.25 秒），" +
+      "数组下标 = 技能等级 - 1；0 = 该级继承角色该动作的基础倍率（role.speedRate[action] ?? 1），" +
+      "空数组 = 全部继承。\n\n" +
+      "纯演出配置：只决定出手动作播多快与动作锁兜底时长，不参与冷却 / 伤害结算；" +
+      "等级超出长度取最后一档。与 `cooldowns` / `mpCosts` 同一套下标口径。",
+    type: [Number],
+  })
+  actionSpeeds: number[];
 
   @ApiProperty({ description: "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。注意不是伤害半径" })
   distance: number;
@@ -266,6 +282,8 @@ export class SkillDto {
     dto.castAudio = row.cast_audio;
     dto.cooldowns = parseCooldownsJson(row.cooldowns);
     dto.mpCosts = parseMpCostsJson(row.mp_costs);
+    // 按等级动作速度（#2389）：0 = 继承角色基础倍率；空数组 = 全部继承
+    dto.actionSpeeds = parseActionSpeedsJson(row.action_speeds);
     dto.distance = row.distance;
     dto.aoeRadius = row.aoe_radius;
     dto.maxTargets = row.max_targets;
@@ -477,6 +495,20 @@ export class UpdateSkillDto {
   @Min(0, { each: true, message: "mpCosts 不能有负数" })
   @Max(SKILL_MP_COST_LIMIT, { each: true, message: `mpCosts 单档不能大于 ${SKILL_MP_COST_LIMIT}` })
   mpCosts?: number[];
+
+  @ApiPropertyOptional({
+    description:
+      "按等级的动作速度（#2389；每秒循环几次，**整份替换**，不传则不改）。空数组 = 全部继承角色基础倍率。\n\n" +
+      `0 = 该级继承角色该动作的基础倍率；最多 ${SKILL_ACTION_SPEED_MAX_LEVELS} 档，单档 0~${SKILL_ACTION_SPEED_LIMIT} 轮/秒。`,
+    type: [Number],
+  })
+  @IsOptional()
+  @IsArray({ message: "actionSpeeds 必须是数组" })
+  @ArrayMaxSize(SKILL_ACTION_SPEED_MAX_LEVELS, { message: `actionSpeeds 最多 ${SKILL_ACTION_SPEED_MAX_LEVELS} 档` })
+  @IsNumber({}, { each: true, message: "actionSpeeds 的每一档都必须是数字" })
+  @Min(0, { each: true, message: "actionSpeeds 不能有负数" })
+  @Max(SKILL_ACTION_SPEED_LIMIT, { each: true, message: `actionSpeeds 单档不能大于 ${SKILL_ACTION_SPEED_LIMIT}` })
+  actionSpeeds?: number[];
 
   @ApiPropertyOptional({
     description: "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。不是伤害半径",
