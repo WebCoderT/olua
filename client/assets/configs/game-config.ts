@@ -2078,7 +2078,8 @@ export const FALLBACK_BASIC_ATTACK_ID: SkillId = "1000";
 /**
  * 基础攻击技能表（#1743）：`occupation → 技能 id` + 全部 id 的集合
  *
- * 来源是 `skillData` 里 `isBasicAttack === true` 的行（服务端已把这类行的字段锁死）。
+ * 来源是 `skillData` 里 `isBasicAttack === true` 的行（服务端已把这类行的身份字段锁死，
+ * 数值按等级可配、可升级）。
  * 每职业**至多一条**（服务端写入时拦第二条），所以这里是 Map 而不是数组；
  * 同一 id 排序取最小，纯为「万一库里真出现两条」时行为可预期（不会随装载顺序抖动）。
  *

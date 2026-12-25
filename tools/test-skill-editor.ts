@@ -107,18 +107,11 @@ check(
   /isStatusSkill\s*\n\s*\?\s*\[\]/.test(payloadBlock),
   "保存时状态技能整份清空系数（只隐藏 UI 不够：残留系数会把等级上限压在那几档）",
 );
-const lockedStart = payloadBlock.indexOf(": locked");
-const lockedEnd = payloadBlock.indexOf(": tierRows.map", lockedStart);
-check(lockedStart > 0 && lockedEnd > lockedStart, "基础攻击（locked）分支夹在状态分支与透传分支之间");
-const lockedBlock = payloadBlock.slice(lockedStart, lockedEnd);
 check(
-  (lockedBlock.match(/baseType:/g) ?? []).length === 1,
-  "基础攻击只提交 1 档系数（多档会被服务端 400：档数被锁在 1）",
-  lockedBlock,
-);
-check(
-  /baseTypeRate: tierRows\[0\]\?\.baseTypeRate\?\.trim\(\) \? Number\(tierRows\[0\]\.baseTypeRate\) : 1/.test(lockedBlock),
-  "基础攻击保留第一档的倍率（一条都没有就补 ×1，空表提交必然被拒）",
+  !/isStatusSkill\s*\n\s*\?\s*\[\]\s*\n\s*:\s*locked/.test(payloadBlock) &&
+    /:\s*tierRows\.map\(\(row\) => \(\{ baseType: row\.baseType, baseTypeRate: Number\(row\.baseTypeRate\) \}\)\)/.test(payloadBlock),
+  "基础攻击的系数也走整张等级表（不再截成 1 档，升级所需的多档倍率能提交）",
+  payloadBlock,
 );
 check(
   /if \(!isStatusSkill\) \{\s*\n\s*if \(!row\.baseType\)/.test(skillsPage),
@@ -307,14 +300,13 @@ check(
 
 //#endregion
 
-//#region 六、基础攻击技能：勾上即锁死（#1743）
+//#region 六、基础攻击技能：身份字段固定、等级表放开升级（#1743 / 2026-12-26）
 
 /**
- * 勾选「基础攻击技能」后，表单里那些**本该固定**的值由 `lockBasicAttack` 一次压平。
+ * 勾选「基础攻击技能」后，表单里那些**本该固定**的身份字段由 `lockBasicAttack` 一次压平。
  *
- * 为什么必须有这一步：禁用控件只管住眼前这个界面，表单里残留的旧值（比如一条 11 档倍率的
- * 单体技能被勾成基础攻击）照样会被提交上去 —— 服务端要么 400 打回，要么悄悄压掉。
- * 前端压一次 = 用户看到的就是要保存的；服务端那一层仍是权威（`normalizeBasicAttack`）。
+ * 等级表不再压成 1 级：冷却 / 蓝耗 / 动作速度 / 伤害系数与普通技能共用同一张表，
+ * 可以「加一级 / 删除」并随存档升级。服务端 `normalizeBasicAttack` 同一口径。
  */
 const lockStart = skillsPage.indexOf("function lockBasicAttack");
 const lockEnd = skillsPage.indexOf("\n}\n", lockStart);
@@ -360,11 +352,12 @@ check(
   "新建提交不再按基础攻击把 effectId 强制写 0",
 );
 check(
-  /tiers: \[\s*\{\s*cooldown: first\?\.cooldown\?\.trim\(\) \? first\.cooldown : "1",\s*mpCost: first\?\.mpCost\?\.trim\(\) \? first\.mpCost : "0",\s*actionSpeed: first\?\.actionSpeed\?\.trim\(\) \? first\.actionSpeed : "",\s*baseType: first\?\.baseType \|\| "physicalAttack",\s*baseTypeRate: first\?\.baseTypeRate\?\.trim\(\) \? first\.baseTypeRate : "1",\s*\},\s*\]/.test(lockBlock),
-  "等级表压成唯一 1 级：冷却 / 蓝耗 / 动作速度保留第一档（空则补 1 秒 / 0 点 / 继承）、保留第一档基数与倍率（多一档 = 能升级；空则补物攻 ×1）",
+  /const tiers = form\.tiers\.length\s*\?\s*form\.tiers\s*:\s*\[/.test(lockBlock) &&
+    /\n\s*tiers,\n/.test(lockBlock) &&
+    !/tiers: \[\s*\{\s*cooldown: first\?\./.test(lockBlock),
+  "基础攻击保留整张等级表（空表才补一条物攻 ×1 默认档，不再压成唯一 1 级）",
 );
-// #2392：基础攻击的冷却 / 蓝耗放开可配 —— 编辑弹窗仍锁 1 档（不能加级），但两格输入不再 disabled，
-// 新建表单的冷却也不再被 isBasicAttack 覆盖成 1
+// 冷却 / 蓝耗 / 动作速度三格输入可编辑，且「加一级 / 删除」也不再按 locked 隐藏
 const tierInputs = skillsPage.slice(
   skillsPage.indexOf('aria-label={`第 ${index + 1} 级冷却`}'),
   skillsPage.indexOf('aria-label={`第 ${index + 1} 级动作速度`}'),
@@ -373,7 +366,13 @@ check(
   tierInputs.includes("value={row.cooldown}") &&
     tierInputs.includes("value={row.mpCost}") &&
     !/disabled=\{locked\}/.test(tierInputs),
-  "编辑弹窗：基础攻击的 1 级冷却与耗蓝可编辑（只有档数锁死，不是把两格也置灰）",
+  "编辑弹窗：基础攻击的冷却与耗蓝可编辑（不是把两格也置灰）",
+);
+check(
+  !skillsPage.includes("按等级配置（基础攻击固定：1 级") &&
+    !/\{locked \? null : \(\s*<Button[\s\S]*?加一级/.test(skillsPage) &&
+    !/\{locked \? null : \(\s*<Button[\s\S]*?删除/.test(skillsPage),
+  "「基础攻击固定：1 级 / 不能加档」提示已删，加一级与删除按钮对基础攻击也开放",
 );
 check(
   /cooldowns: \[Number\(form\.cooldown\)\]/.test(createSubmitBody) &&

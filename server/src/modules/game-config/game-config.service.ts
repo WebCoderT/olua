@@ -3764,23 +3764,22 @@ export class GameConfigService {
   // —— 内部 ——
 
   /**
-   * 基础攻击技能的固定值（#1743 / #1748）
+   * 基础攻击技能的固定值（#1743 / #1748 / #2392 / 2026-12-26 放开升级）
    *
-   * 每个职业的「普通攻击」= 客户端左键点怪放的那一发。它不该有等级成长、状态、特殊效果，
+   * 每个职业的「普通攻击」= 客户端左键点怪放的那一发。它仍不该有状态、特殊效果，
    * 也不该击退 / 暴击 / 破防 —— 这些「都是这个技能做了什么」的开关一旦打开，普通攻击就
-   * 变成了第二条成长线（玩家点一下就带走一片）。所以标记一勾，**服务端直接把这些字段
-   * 写死**，不依赖管理端有没有禁用控件：后台绕过表单直接 PATCH 也归一。
+   * 不再是普通攻击。所以标记一勾，**服务端直接把这些字段写死**，不依赖管理端有没有禁用控件：
+   * 后台绕过表单直接 PATCH 也归一。
    *
    * 只归一「不该变的」；`action` / `distance` / `occupation` / `label` / `icon` /
-   * `description` / `cooldowns`（1 档）/ `mp_costs`（1 档）/ `action_speeds` 仍可配
-   * （动作跟武器动画走，距离是贴脸还是够得着，冷却 / 蓝耗 / 动作速度是手感）。
+   * `description` / `cooldowns` / `mp_costs` / `action_speeds` / `damage_coefficients` 全可配 ——
+   * 冷却、蓝耗、动作速度与倍率按等级成表，**普通攻击现在也可以升级**（与其余技能同一套档数口径）。
    *
    * `can_auto` 也归一到 1（#1748）：普攻本来就是战斗里自动出手的那一发 —— 自动战斗要
    * 「已学习且 canAuto 的技能」才肯开（`AutoBattle`），`findAutoSkill()` 也按这一列挑默认
    * 出手技能。允许它关掉，等于允许配出一个「能点、但永远挂不了机」的普攻。
    *
-   * 伤害系数**只允许 1 档**且不能为空：截断是静默丢配置（运营以为还留着 11 档），
-   * 所以多档直接 400；空表则普通攻击恒 0 伤害，同样 400。
+   * 伤害系数仍不能为空：空表则普通攻击恒 0 伤害，同样 400。
    */
   private normalizeBasicAttack(row: SkillRow): void {
     const coefficients = parseDamageCoefficients(row.damage_coefficients);
@@ -3788,12 +3787,6 @@ export class GameConfigService {
       throw new BizException(
         BizCode.PARAM_INVALID,
         `基础攻击技能必须配 1 级伤害系数（技能 ${row.id}）—— 没有倍率就没有伤害`,
-      );
-    }
-    if (coefficients.length > 1) {
-      throw new BizException(
-        BizCode.PARAM_INVALID,
-        `基础攻击技能只能有 1 级伤害系数（技能 ${row.id} 现在有 ${coefficients.length} 级），请先删到 1 档再勾选`,
       );
     }
     // 分类主动 / 目标单体 / 行为单体攻击 / 等级 1
@@ -3804,16 +3797,10 @@ export class GameConfigService {
     row.require_target = 1;
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能
     row.can_auto = 1;
-    // 冷却 / 蓝耗放开可配（#2392），但仍锁在 1 档（基础攻击永远 1 级、不可升级）；
-    // 未配时沿用出厂默认 1 秒 / 0 点，多档直接 400 —— 静默截断等于丢配置
+    // 冷却 / 蓝耗放开可配且可升多级：未配时沿用出厂默认 1 秒 / 0 点，
+    // 多档合法（与 skills.cooldowns / mp_costs 同一套上限与校验）
     const cooldowns = parseCooldownsJson(row.cooldowns);
     const mpCosts = parseMpCostsJson(row.mp_costs);
-    if (cooldowns.length > 1 || mpCosts.length > 1) {
-      throw new BizException(
-        BizCode.PARAM_INVALID,
-        `基础攻击技能只能有 1 档冷却和蓝耗（技能 ${row.id}），请先删到 1 档再勾选`,
-      );
-    }
     row.cooldowns = serializeCooldowns(cooldowns.length ? cooldowns : [1]);
     row.mp_costs = serializeMpCosts(mpCosts.length ? mpCosts : [0]);
     // 不挂状态。两条特效**都不清**：动作伴随（#1755 起可配，0 仍合法 = 只播动作）、

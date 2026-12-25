@@ -321,8 +321,6 @@ export const uiTexts = {
   skill_no_target_tip: "{skill} 无可攻击目标",
   /** 超出技能距离 */
   skill_distance_tip: "距离太远，无法攻击！",
-  /** 基础攻击技能的等级后缀（#1743：永远 1 级、不能升级） */
-  skill_basic_level_note: "基础攻击",
 
   //#region HUD 血蓝球小标题（#1813：血/蓝共用一份 RoleOrb prefab，文案在门面构造期给）
   /** 血球小标题 */

@@ -1725,10 +1725,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 0 / 空数组 = 继承角色该动作的基础倍率（纯演出，不进冷却与结算）
         action_speeds       TEXT    NOT NULL DEFAULT '[]',
         -- 基础攻击技能（#1743）：每个职业的「普通攻击」（左键点怪那一发）。
-        -- 1 = 该行是基础攻击：分类 / 目标 / 行为 / 等级 / 系数档数 / 挂载状态 /
-        -- 特效 / 特殊效果由服务端归一（见 game-config.service 的 normalizeBasicAttack）；
-        -- 冷却 / 蓝耗 / 动作速度按 1 档可配（未配默认 1 秒 / 0 点）。
-        -- 客户端不出升级按钮、也不允许放快捷键。
+        -- 1 = 该行是基础攻击：分类 / 目标 / 行为 / 等级需求 / 挂载状态 / 特殊效果
+        -- 由服务端归一（见 game-config.service 的 normalizeBasicAttack）；
+        -- 冷却 / 蓝耗 / 动作速度 / 伤害系数按等级可配、可升级（缺省 1 秒 / 0 点 / 物攻 ×1），
+        -- 也能绑快捷键。
         is_basic_attack     INTEGER NOT NULL DEFAULT 0,
         -- 目标伴随特效（#1752）：释放后在**目标那边**播的那一条 effects，0 = 不播。
         -- 与 effect_id 的分工是「贴谁」：effect_id 只贴施法者（动作伴随），这一列只贴目标。

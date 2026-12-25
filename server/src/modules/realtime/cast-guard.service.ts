@@ -7,37 +7,37 @@ import { RuntimeParamsRepository } from "../../database/repositories/runtime-par
 import { RolesService } from "../roles/roles.service";
 
 /**
- * 出手判定链的六道闸（#813 / docs/37 A1~A3）
+ * 出手判定链的五道闸（#813 / docs/37 A1~A3；频率闸已于 2026-12-26 去掉）
  *
  * ===========================================================================
  * 为什么需要它
  * ===========================================================================
  * `settleNew` 原来只有「技能存在 → 目标存在 → 同区 → 目标活着 → 角色在线 → 已学习 →
- * 有系数 → 扣血」这几步：**冷却、耗蓝、距离、跨图、施法者存活、出手频率全都没有**。
- * 也就是说一份改了包的客户端可以无限施法、隔整张图打怪、尸体继续输出、单连接万次/秒。
- * 六道闸就是把这些「客户端本来会自己守、但服务端不能相信它守了」的规则搬到服务端。
+ * 有系数 → 扣血」这几步：**冷却、耗蓝、距离、跨图、施法者存活全都没有**。
+ * 也就是说一份改了包的客户端可以无限施法、隔整张图打怪、尸体继续输出。
+ * 五道闸就是把这些「客户端本来会自己守、但服务端不能相信它守了」的规则搬到服务端。
  *
- * 顺序固定（A1）：`存活 → 跨图 → 距离 → 冷却 → 耗蓝 → 频率 → 结算`。
- * 依据是「越便宜、越不可能通过的先判」，且所有**会改状态**的动作（扣蓝、记冷却、扣令牌）
+ * 顺序固定（A1）：`存活 → 控制 → 跨图 → 距离 → 冷却 → 耗蓝 → 结算`。
+ * 依据是「越便宜、越不可能通过的先判」，且所有**会改状态**的动作（扣蓝、记冷却）
  * 都在最后一步统一提交 —— 前面任何一道失败都不需要回滚。
  *
- * **六道全部落地**。第三道距离闸当时按 #811 挂起（位置源是客户端自报的样本，与客户端
+ * **五道全部落地**。第三道距离闸当时按 #811 挂起（位置源是客户端自报的样本，与客户端
  * 自己的预测差一两拍，硬接会把站在攻击边缘的正常出手判成超距）；#811 收口后由 #1030 补上：
  * 判据与客户端 `canAttackTarget` **同一式** —— 把两边的碰撞盒换成边缘间距再比
  * `skills.distance`，并给 `cast_range.jitterPx` 的抖动余量。具体见下面第三道。
  *
  * ===========================================================================
- * 两个数值口径
+ * 数值口径
  * ===========================================================================
  * - **冷却**：`skills.cooldowns` 按技能等级取档（秒）× 1000 —— **就是运营填的那个数**（#1769）。
  *   不乘也不除角色动作速度（`speed_settings.roleSpeedRate`）：那是「动作动画每秒循环几次」，只决定挥这一下播多久，
  *   与「多久能再放一次」是两件事。旧口径 `8s ÷ 4 = 2s`（基础剑术 `1.0s ÷ 4 = 250ms`）
  *   会让管理端填 8 秒、实际 2 秒就放得出来，而客户端悬停提示显示的是配置秒数 ——
  *   读数与手感对不上，是最难解释的一类工单。
- * - **令牌桶**：容量 3、**固定**每秒补 4 个（`CAST_TOKENS_PER_SEC`）。
- *   桶的职责是挡「比任何合法出手都更密」的连发，不是限速本身 —— 限速归每个技能自己的
- *   `skills.cooldowns`。所以它的补充速率**不跟所施技能的冷却走**：跟着走的话，放完一个
- *   8 秒技能的玩家连普攻都要再等 8 秒（桶欠账），等于一个慢技能锁死整条技能栏。
+ * - **不再有全局出手频率上限**：原来的令牌桶（容量 3 / 固定每秒补 4）在运营把基础攻击冷却
+ *   配到 0.2 秒以下时，会把合法连发按 `rejected: "rate"` 丢掉。现在**只认每个技能自己的
+ *   `skills.cooldowns`**（冷却可配到 0 = 不限制），服务端不再额外截断出手频率；
+ *   频率上限完全由管理端配置决定，不设代码层硬顶。
  *
  * ===========================================================================
  * 位置与死亡的来源
@@ -50,17 +50,18 @@ import { RolesService } from "../roles/roles.service";
  * ===========================================================================
  * 状态的生命周期
  * ===========================================================================
- * 冷却与令牌桶都是**进程内内存态**：重启丢一次（玩家多放一次技能）可接受，与掉落那套
- * 「重启清场」同取向。断线清掉（不占内存），**换图不重置**（A2：否则换图刷桶）。
+ * 冷却是**进程内内存态**：重启丢一次（玩家多放一次技能）可接受，与掉落那套
+ * 「重启清场」同取向。断线清掉（不占内存），**换图不重置**（A2：否则换图刷冷却）。
  */
 
 /**
- * 六道闸的拒绝原因（A3：settle 帧的 `rejected` 取值，不新增帧类型）
+ * 五道闸的拒绝原因（A3：settle 帧的 `rejected` 取值，不新增帧类型）
  *
  * `stunned`（#826 第三批）是「控制状态中不能出手」—— 与 docs/22 §2.1 第 6 条同名。
  * 客户端对未知 `rejected` 只 warn 不崩，所以新增取值不需要改帧结构。
+ * `rate` 已于 2026-12-26 退役，服务端不再产生该拒因。
  */
-export type CastRejectReason = "dead" | "cross_map" | "range" | "cooldown" | "mp" | "rate" | "stunned";
+export type CastRejectReason = "dead" | "cross_map" | "range" | "cooldown" | "mp" | "stunned";
 
 /** 判定结果：放行（带权威冷却结束时刻），或带原因的拒绝 */
 export type CastGuardVerdict =
@@ -115,24 +116,6 @@ export interface CastGuardInput {
    */
   caster?: { x: number; y: number; at: number };
 }
-
-/** 令牌桶容量（A2）：只用来吸收网络抖动，不是「每秒能放几次」 */
-const CAST_BUCKET_CAPACITY = 3;
-
-/**
- * 令牌桶的补充速率（次/秒；#1769 起是**固定值**，不再跟着所施技能的冷却走）
- *
- * 桶的职责是挡「比任何合法出手都更密」的连发，不是限速本身 —— 限速归每个技能自己的
- * `skills.cooldowns`（服务端权威）。所以补充速率不能取「1 ÷ 这一发技能的冷却」：
- * 那会让放完一个 8 秒技能的玩家，接下来连普攻都要再等 8 秒（桶欠账），
- * 等于一个慢技能把整条技能栏锁死。
- *
- * 4 次/秒 = 基础攻击（`is_basic_attack = 1` 的那几行，出厂默认 1 秒/刀、#2392 起可配）的 4 倍：
- * 够吸收网络抖动（容量 3）与手速连点，也够挡「万次/秒」的改包狂发。
- * **暂时放置**：现有出厂配置最快是 1 秒/刀；哪天运营把基础攻击或某个技能配到 0.2 秒以下（> 5 次/秒），
- * 这个常量必须同批抬高，否则那个技能会被频率闸按 4 次/秒截断。
- */
-const CAST_TOKENS_PER_SEC = 4;
 
 /**
  * 角色碰撞体（#1030，距离闸用）
@@ -204,8 +187,6 @@ export class CastGuardService {
   private readonly lastCastAt = new Map<string, number>();
   /** 账号 → 上次**任意**技能被接受的出手时刻（毫秒；#1001 的「战斗中」判据读它） */
   private readonly lastAcceptedAt = new Map<string, number>();
-  /** 账号 → 令牌桶（容量 3；固定每秒补 `CAST_TOKENS_PER_SEC`） */
-  private readonly buckets = new Map<string, { tokens: number; at: number }>();
   /** 距离闸流水（`log` 档观察期靠它出数：每 60 秒汇总一行 warn） */
   private readonly rangeCounters = { judged: 0, rejected: 0 };
   /** 上次汇总输出的时刻 */
@@ -227,9 +208,9 @@ export class CastGuardService {
   }
 
   /**
-   * 判一次出手能不能打出去（不改世界状态，只改判定链自己的三样东西：冷却、令牌、法力）
+   * 判一次出手能不能打出去（不改世界状态，只改判定链自己的两样东西：冷却、法力）
    *
-   * 放行时副作用已经提交（冷却记上、令牌扣掉、法力扣掉）；拒绝时**什么都没动**。
+   * 放行时副作用已经提交（冷却记上、法力扣掉）；拒绝时**什么都没动**。
    */
   guard(input: CastGuardInput): CastGuardVerdict {
     const now = Date.now();
@@ -310,22 +291,11 @@ export class CastGuardService {
       }
     }
 
-    // —— 六、频率（令牌桶；固定补充速率，与这一发技能的冷却无关）——
-    const bucket = this.takeBucket(input.accountId, now);
-    if (bucket.tokens < 1) {
-      return {
-        ok: false,
-        rejected: "rate",
-        message: "出手太快（超出任何合法攻速的连发被丢弃）",
-      };
-    }
-
     // —— 全部通过：统一提交副作用 ——
     if (mpCost > 0 && !this.roles.spendCastMp(input.accountId, mpCost)) {
-      // 极端竞态（两个帧同时到、蓝只够一次）：这一发按蓝不足拒，冷却与令牌不记
+      // 极端竞态（两个帧同时到、蓝只够一次）：这一发按蓝不足拒，冷却不记
       return { ok: false, rejected: "mp", message: `法力不足：需要 ${mpCost}`, need: mpCost };
     }
-    bucket.tokens -= 1;
     // 「刚打完一发」的既成事实（#1001 的 deny_transfer_in_combat 判据读它）——
     // 记冷技能与不计冷却的技能都要记，放在冷却分支之前
     this.lastAcceptedAt.set(input.accountId, now);
@@ -373,9 +343,8 @@ export class CastGuardService {
     return snapshot;
   }
 
-  /** 连接断开：清掉本账号的冷却与令牌桶（内存不陪断线玩家涨；换图**不**清，见文件头） */
+  /** 连接断开：清掉本账号的冷却（内存不陪断线玩家涨；换图**不**清，见文件头） */
   dropAccount(accountId: string): void {
-    this.buckets.delete(accountId);
     this.lastAcceptedAt.delete(accountId);
     const prefix = `${accountId}:`;
     for (const key of [...this.lastCastAt.keys()]) {
@@ -471,26 +440,6 @@ export class CastGuardService {
     const seconds = cooldownSecondsOf(skill, skillLevelOf(roleData, skillId));
     if (!Number.isFinite(seconds) || seconds <= 0) return 0;
     return seconds * 1000;
-  }
-
-  /**
-   * 取这个账号的令牌桶并按时间补令牌（懒补充：不跑定时器，出手时才结算）
-   *
-   * 补充速率是**固定常量**（`CAST_TOKENS_PER_SEC`，#1769）：`tokens += (now - at) / 1000 × 速率`。
-   * 每个账号一个桶、口径与所施技能无关 —— 玩家在「1 秒/刀的普攻」与「60 秒的增益技能」
-   * 之间切换时，桶不会因为上一次放的是慢技能就长期欠账。
-   */
-  private takeBucket(accountId: string, now: number): { tokens: number; at: number } {
-    const existed = this.buckets.get(accountId);
-    if (!existed) {
-      const fresh = { tokens: CAST_BUCKET_CAPACITY, at: now };
-      this.buckets.set(accountId, fresh);
-      return fresh;
-    }
-    const gained = ((now - existed.at) / 1000) * CAST_TOKENS_PER_SEC;
-    existed.tokens = Math.min(CAST_BUCKET_CAPACITY, existed.tokens + Math.max(0, gained));
-    existed.at = now;
-    return existed;
   }
 
   //#endregion

@@ -255,13 +255,13 @@ async function startApp() {
         return Math.floor(Number(JSON.parse(row.data).mp) || 0);
       });
 
-    // accountId 必须是**真实账号 id**：冷却 / 令牌桶拿它当键，耗蓝闸门还要靠它查在线角色
+    // accountId 必须是**真实账号 id**：冷却拿它当键，耗蓝闸门还要靠它查在线角色
     const accountId = withDb((db) => db.prepare("SELECT account_id FROM roles WHERE id = ?").get(roleId).account_id);
 
     /**
      * 打一发：返回判定链的结论
      *
-     * 每次先 `dropAccount`（清冷却 + 清令牌桶），这样「第一次放行、第二次冷却中」
+     * 每次先 `dropAccount`（清冷却），这样「第一次放行、第二次冷却中」
      * 与「上一次的 20 秒冷却还剩多少」不会互相污染 —— 断言不赌 wall-clock
      */
     const cast = async (level, options = {}) => {
@@ -600,6 +600,15 @@ async function startApp() {
     check(freeCast.first.ok === true, "第一发放行", JSON.stringify(freeCast.first));
     check(freeCast.first.cooldownUntilMs === undefined, "放行帧不带 cooldownUntilMs", freeCast.first.cooldownUntilMs);
     check(freeCast.second.ok === true, "第二发也放行（0 = 不限制 + 不耗蓝）", JSON.stringify(freeCast.second));
+    const rapid = [];
+    for (let i = 0; i < 10; i += 1) {
+      rapid.push(guard.guard({ accountId, skill: freeCast.skill, skillId: SKILL_ID, roleData: freeCast.data }));
+    }
+    check(
+      rapid.every((v) => v.ok === true),
+      "连打 10 发全部放行（频率闸已去掉，不设 rate 上限）",
+      JSON.stringify(rapid.find((v) => !v.ok) ?? "10/10 ok"),
+    );
 
     //#endregion
 

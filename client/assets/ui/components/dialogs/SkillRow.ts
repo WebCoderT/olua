@@ -250,8 +250,6 @@ export default class SkillRow extends Component {
     const skillConfig = skills.get(skillId);
     const level = role.skills[skillId];
     const learned = !!level;
-    // 基础攻击技能（#1743）：永远 1 级，不参与升级 —— 行尾不给升级按钮
-    const basicAttack = skillConfig.isBasicAttack === true;
     const descText = skillConfig.description ?? "";
 
     // 节点名 = 技能 id：列表按名字取行 / 排查时一眼看出是哪一条（改前 createSkillItem 同名）
@@ -280,12 +278,7 @@ export default class SkillRow extends Component {
 
     // ── 名称 / 说明 / 快捷键（几何与名称让位在 prefab 烘焙，这里只写文本与显隐） ──
     if (this.nameLabel) {
-      // 基础攻击不显示「N 级」：它永远 1 级，写个等级只会让人以为还能升（#1743）
-      const suffix = !learned
-        ? getText("label_skill_unlearned")
-        : basicAttack
-          ? getText("skill_basic_level_note")
-          : getText("label_skill_level", { level });
+      const suffix = !learned ? getText("label_skill_unlearned") : getText("label_skill_level", { level });
       this.nameLabel.string = `${skillConfig.label} (${suffix})`;
     }
     if (this.descLabel) {
@@ -307,11 +300,11 @@ export default class SkillRow extends Component {
     }
 
     // ── 升级按钮（只有学过的技能才有；到顶的也留着 —— 点了服务端回 20036 比少个按钮好懂） ──
-    // 基础攻击技能例外（#1743）：永远 1 级，服务端直接拒，客户端连按钮都不出
+    // 基础攻击也按配置档位升级（2026-12-26 放开），与其他技能同一条路径
     if (this.upgradeButton) {
       const node = this.upgradeButton.node;
-      node.active = learned && !basicAttack;
-      if (learned && !basicAttack) {
+      node.active = learned;
+      if (learned) {
         node.targetOff(this);
         this.upgradeButton.onTap(onUpgrade, this);
       }

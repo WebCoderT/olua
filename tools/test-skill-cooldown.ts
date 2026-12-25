@@ -52,6 +52,11 @@ function read(relative: string): string {
   return fs.readFileSync(file, "utf8");
 }
 
+/** 去注释：守点只认代码，不认注释里提到的旧常量/旧拒因 */
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+}
+
 /**
  * 切一段「缩进 2 空格收尾」的类方法体（`\n  }`）
  *
@@ -240,18 +245,16 @@ check(
   (cooldownGateBody.match(/return seconds[^;]*;/) || ["（无）"])[0],
 );
 
-// 令牌桶：补充速率必须是常量。跟着「这一发技能的冷却」走时，放完 8 秒技能的玩家
-// 连普攻都要再等 8 秒（桶欠账）—— 一个慢技能把整条技能栏锁死
-const bucketBody = methodBody(guardSource, "private takeBucket(");
+// 频率闸已彻底去掉（2026-12-26）：不再有令牌桶 / CAST_TOKENS_PER_SEC / rejected: "rate"，
+// 出手频率完全由各技能自己的配置冷却决定，管理端可配到 0 = 不限制
+const guardCode = stripComments(guardSource);
 check(
-  !/cooldownMs|tokensPerSecond/.test(bucketBody),
-  "令牌桶的补充速率不来自所施技能的冷却（跟着走会让慢技能锁死整条技能栏）",
-  (bucketBody.match(/.*(cooldownMs|tokensPerSecond).*/) || ["（无）"])[0].trim(),
+  !/takeBucket|CAST_TOKENS_PER_SEC|CAST_BUCKET_CAPACITY|buckets|rejected: "rate"/.test(guardCode),
+  "出手判定链已无令牌桶 / 频率闸 / rate 拒因（不设代码层速度上限）",
+  (guardCode.match(/.*(takeBucket|CAST_TOKENS_PER_SEC|CAST_BUCKET_CAPACITY|rejected: "rate").*/) || ["（无）"])[0].trim(),
 );
-check(/CAST_TOKENS_PER_SEC/.test(bucketBody), "令牌桶按常量 CAST_TOKENS_PER_SEC 补令牌");
-check(/const CAST_TOKENS_PER_SEC = 4;/.test(guardSource), "补充速率 = 4 次/秒（基础攻击 1 秒/刀的 4 倍余量）");
 check(
-  !/CAST_TOKENS_MAX_PER_SEC/.test(guardSource),
+  !/CAST_TOKENS_MAX_PER_SEC/.test(guardCode),
   "「1 ÷ 冷却」时代的上限常量已下线（留着会让人以为速率还跟着技能走）",
 );
 

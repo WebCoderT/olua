@@ -21,10 +21,9 @@
  *    先删技能再删状态才成功
  * 七、**技能图标目录迁移**（#1702）：启动前把 `skill/icon/` 开头的 icon 塞进 skills / statuses，
  *    起服后被收平成 `skill/`，且不留 `skill/icon/` 行
- * 八、**基础攻击技能**（#1743 / #1748 / #1753 / #1755 / #2392）：勾上标记后冲突字段被**归一**（分类 / 目标 / 行为 / 等级 /
- *    自动释放 / 状态 / 特殊效果），冷却与蓝耗按 1 档可配（缺省 1 秒 / 0 点，多档 400 且不落库），
- *    系数只能 1 档（多档 400 且不落库），
- *    同职业第二条 400，升级被拒（20034 而不是 20036）；
+ * 八、**基础攻击技能**（#1743 / #1748 / #1753 / #1755 / #2392 / 2026-12-26）：勾上标记后身份字段被**归一**（分类 / 目标 / 行为 / 等级 /
+ *    自动释放 / 状态 / 特殊效果），冷却、蓝耗、动作速度与伤害系数按等级可配（缺省 1 秒 / 0 点 / 物攻 ×1），
+ *    可按档位升级（不再拒 20034），同职业第二条 400；
  *    **归属不设限**（#1753）：怪物行勾基础攻击照样落库，归属保持原样；
  *    **动作伴随特效可配**（#1755）：传了 `effectId` 就落库、传 0 能清空；
  *    启动期把存量行的 `can_auto` 补成 1（不看归属），怪物行上的标记不再清掉。
@@ -273,9 +272,9 @@ async function startApp() {
 
     //#endregion
 
-    //#region 一·五、基础攻击技能：字段全锁、只能 1 档、同职业唯一、不能升级（#1743）
+    //#region 一·五、基础攻击技能：身份字段归一、可按等级配多档与升级、同职业唯一（#1743 / 2026-12-26）
 
-    group("一·五、基础攻击技能：字段全锁、只能 1 档、同职业唯一、不能升级");
+    group("一·五、基础攻击技能：身份字段归一、可按等级配多档与升级、同职业唯一");
 
     // 动作伴随特效放开（#1755）：先放一条特效记录，验证基础攻击也能引用它
     withDb((db) => {
@@ -304,9 +303,9 @@ async function startApp() {
         // 自动释放也故意传 false（#1748）：普攻就是自动战斗的默认出手技能，服务端必须归一
         canAuto: false,
         statusId: "9999",
-        // 冷却 / 蓝耗可配（#2392），但仍锁在 1 档：这里故意传 1 档自定义值，验证不会被归一回 1 秒 / 0 点
-        cooldowns: [5],
-        mpCosts: [9],
+        // 冷却 / 蓝耗 / 伤害系数按等级可配且可升多级：多档合法，不再强制 1 档
+        cooldowns: [5, 4],
+        mpCosts: [9, 8],
         distance: 88,
         action: "attack_near",
         pushDistance: 120,
@@ -316,7 +315,10 @@ async function startApp() {
         defIgnore: 0.5,
         secondHitRatio: 0.5,
         pullDistance: 60,
-        damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1.5 }],
+        damageCoefficients: [
+          { baseType: "physicalAttack", baseTypeRate: 1.5 },
+          { baseType: "physicalAttack", baseTypeRate: 2 },
+        ],
       },
     });
     check(basicCreated.code === 0, "带冲突字段也能建（服务端归一，不逐字段打回）", `${basicCreated.status}/${basicCreated.message}`);
@@ -339,8 +341,8 @@ async function startApp() {
     );
     check(basic.statusId === "", "挂载状态被清空（永远不挂状态）", JSON.stringify(basic.statusId));
     check(
-      JSON.stringify(basic.cooldowns) === "[5]" && JSON.stringify(basic.mpCosts) === "[9]",
-      "基础攻击的冷却 [5] 秒、蓝耗 [9] 点按配置落库（#2392 可配，仍只有 1 档）",
+      JSON.stringify(basic.cooldowns) === "[5,4]" && JSON.stringify(basic.mpCosts) === "[9,8]",
+      "基础攻击的冷却 [5,4] 秒、蓝耗 [9,8] 点按等级多档落库（可配、可升级）",
       `${JSON.stringify(basic.cooldowns)}/${JSON.stringify(basic.mpCosts)}`,
     );
     check(
@@ -355,8 +357,11 @@ async function startApp() {
       JSON.stringify([basic.pushDistance, basic.pushChance, basic.critRate, basic.critDamage, basic.defIgnore, basic.secondHitRatio, basic.pullDistance]),
     );
     check(
-      Array.isArray(basic.damageCoefficients) && basic.damageCoefficients.length === 1 && basic.damageCoefficients[0].baseTypeRate === 1.5,
-      "伤害系数只有 1 档，倍率本身保留（1.5）",
+      Array.isArray(basic.damageCoefficients) &&
+        basic.damageCoefficients.length === 2 &&
+        basic.damageCoefficients[0].baseTypeRate === 1.5 &&
+        basic.damageCoefficients[1].baseTypeRate === 2,
+      "伤害系数可按等级配多档（1.5 / 2），倍率本身保留",
       JSON.stringify(basic.damageCoefficients),
     );
     check(basic.distance === 88 && basic.action === "attack_near", "距离 / 动作仍可配（它们不在锁死列表里）", `${basic.distance}/${basic.action}`);
@@ -372,7 +377,20 @@ async function startApp() {
       zoneId: ADMIN_ZONE,
       // castLockMs 已下线（#1749）：同样故意传，验证 PATCH 也写不进去
       // effectId 传 0（#1755）：0 仍是合法值 = 只播动作，PATCH 能把它清掉
-      body: { category: "2", behavior: "status", levelReq: 7, castLockMs: 900, cooldowns: [0.5], mpCosts: [12], canAuto: false, effectId: 0 },
+      body: {
+        category: "2",
+        behavior: "status",
+        levelReq: 7,
+        castLockMs: 900,
+        cooldowns: [0.5, 0.25],
+        mpCosts: [12, 10],
+        damageCoefficients: [
+          { baseType: "physicalAttack", baseTypeRate: 1 },
+          { baseType: "physicalAttack", baseTypeRate: 1.2 },
+        ],
+        canAuto: false,
+        effectId: 0,
+      },
     });
     check(basicPatched.code === 0, "PATCH 冲突值不报错（归一）", `${basicPatched.status}/${basicPatched.message}`);
     check(
@@ -387,21 +405,12 @@ async function startApp() {
     );
     check(
       basicPatched.data &&
-        JSON.stringify(basicPatched.data.cooldowns) === "[0.5]" &&
-        JSON.stringify(basicPatched.data.mpCosts) === "[12]",
-      "PATCH 能把基础攻击的冷却改到 0.5 秒、蓝耗改到 12 点（#2392 可配，只有 1 档）",
-      JSON.stringify(basicPatched.data && [basicPatched.data.cooldowns, basicPatched.data.mpCosts]),
-    );
-    // 多档直接 400（静默截断等于丢配置，与伤害系数同一取向），库里保持原值
-    const basicMultiTiers = await api("PATCH", "admin/skills/1016", {
-      token: adminToken,
-      zoneId: ADMIN_ZONE,
-      body: { cooldowns: [3, 3, 3], mpCosts: [4, 4] },
-    });
-    check(
-      basicMultiTiers.code === 40000 && basicMultiTiers.message.includes("只能有 1 档冷却和蓝耗"),
-      "基础攻击传多档冷却 / 蓝耗报 40000 并点名",
-      `${basicMultiTiers.status}/${basicMultiTiers.message}`,
+        JSON.stringify(basicPatched.data.cooldowns) === "[0.5,0.25]" &&
+        JSON.stringify(basicPatched.data.mpCosts) === "[12,10]" &&
+        Array.isArray(basicPatched.data.damageCoefficients) &&
+        basicPatched.data.damageCoefficients.length === 2,
+      "PATCH 能把基础攻击的冷却 / 蓝耗 / 系数改到多级（0.5/0.25 秒、12/10 点、2 档倍率）",
+      JSON.stringify(basicPatched.data && [basicPatched.data.cooldowns, basicPatched.data.mpCosts, basicPatched.data.damageCoefficients]),
     );
     const basicEmptyTiers = await api("PATCH", "admin/skills/1016", {
       token: adminToken,
@@ -415,17 +424,24 @@ async function startApp() {
       "冷却 / 蓝耗留空时回落到出厂默认 1 秒 / 0 点",
       JSON.stringify(basicEmptyTiers.data && [basicEmptyTiers.data.cooldowns, basicEmptyTiers.data.mpCosts]),
     );
-    // 把冷却 / 蓝耗改回自定义值，供后续「不能升级」等用例沿用
+    // 把冷却 / 蓝耗 / 系数改回 2 档自定义值，供后续「可以升级」用例沿用
     const basicRestore = await api("PATCH", "admin/skills/1016", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { cooldowns: [1.5], mpCosts: [5] },
+      body: {
+        cooldowns: [1.5, 1.2],
+        mpCosts: [5, 3],
+        damageCoefficients: [
+          { baseType: "physicalAttack", baseTypeRate: 1.5 },
+          { baseType: "physicalAttack", baseTypeRate: 2 },
+        ],
+      },
     });
     check(
       basicRestore.code === 0 &&
-        JSON.stringify(basicRestore.data && basicRestore.data.cooldowns) === "[1.5]" &&
-        JSON.stringify(basicRestore.data && basicRestore.data.mpCosts) === "[5]",
-      "回落默认后仍可重新改成自定义冷却 / 蓝耗",
+        JSON.stringify(basicRestore.data && basicRestore.data.cooldowns) === "[1.5,1.2]" &&
+        JSON.stringify(basicRestore.data && basicRestore.data.mpCosts) === "[5,3]",
+      "回落默认后仍可重新改成自定义多档冷却 / 蓝耗",
       JSON.stringify(basicRestore.data && [basicRestore.data.cooldowns, basicRestore.data.mpCosts]),
     );
     check(
@@ -439,17 +455,17 @@ async function startApp() {
       JSON.stringify(basicPatched.data && basicPatched.data.effect),
     );
 
-    // 唯一会被「拒」的是系数档数：静默截断等于丢配置（运营以为还留着 11 档）
-    const basicMulti = await api("PATCH", "admin/skills/1016", {
+    // 唯一会被「拒」的是系数为空：主动技能至少要有一条伤害系数，库里保持原值
+    const basicEmptyCoeff = await api("PATCH", "admin/skills/1016", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1 }, { baseType: "physicalAttack", baseTypeRate: 2 }] },
+      body: { damageCoefficients: [] },
     });
-    check(basicMulti.status === 400, "2 档倍率被拒（不静默截断）", `${basicMulti.status}/${basicMulti.message}`);
-    check(basicMulti.message.includes("只能有 1 级"), "文案说「只能有 1 级」", basicMulti.message);
+    check(basicEmptyCoeff.status === 400, "空倍率被拒（不静默补默认）", `${basicEmptyCoeff.status}/${basicEmptyCoeff.message}`);
+    check(basicEmptyCoeff.message.includes("必须配 1 级伤害系数"), "文案点名缺少伤害系数", basicEmptyCoeff.message);
     const basicAfterReject = await api("GET", "admin/skills?page=1&size=100&keyword=1016", { token: adminToken, zoneId: ADMIN_ZONE });
     check(
-      basicAfterReject.data && basicAfterReject.data.list[0] && basicAfterReject.data.list[0].damageCoefficients.length === 1,
+      basicAfterReject.data && basicAfterReject.data.list[0] && basicAfterReject.data.list[0].damageCoefficients.length === 2,
       "被拒的那次一个字节都没写进库",
       JSON.stringify(basicAfterReject.data && basicAfterReject.data.list[0] && basicAfterReject.data.list[0].damageCoefficients),
     );
@@ -518,7 +534,7 @@ async function startApp() {
     );
     await api("DELETE", "admin/skills/9502", { token: adminToken, zoneId: ADMIN_ZONE });
 
-    // 升级：20034「目标不合法」而不是 20036「已到顶」—— 后者暗示「加档就能升」，而档数被锁在 1
+    // 升级：基础攻击已放开（2026-12-26），2 档配置允许从 1 级升到 2 级，再升返回 20036 已到顶
     const roleId = role.data && role.data.id;
     withDb((db) => {
       const row = db.prepare("SELECT data, account_id FROM roles WHERE id = ?").get(roleId);
@@ -537,14 +553,18 @@ async function startApp() {
       token: playerToken,
       body: { skillId: "1016", revision: basicRoleDetail.data && basicRoleDetail.data.revision },
     });
-    check(basicUpgrade.code === 20034, "升级被拒（20034 目标不合法，不是 20036 已到顶）", `${basicUpgrade.status}/${basicUpgrade.code}/${basicUpgrade.message}`);
-    check(basicUpgrade.message.includes("永远是 1 级"), "文案说「永远是 1 级，不能升级」", basicUpgrade.message);
+    check(basicUpgrade.code === 0 && basicUpgrade.data && basicUpgrade.data.toLevel === 2, "基础攻击可升级到 2 级", `${basicUpgrade.status}/${basicUpgrade.code}/${JSON.stringify(basicUpgrade.data && basicUpgrade.data.toLevel)}`);
     const basicLevelAfter = await api("GET", `roles/${roleId}`, { token: playerToken });
     check(
-      basicLevelAfter.data && basicLevelAfter.data.data && basicLevelAfter.data.data.skills["1016"] === 1,
-      "等级没动（还是 1）、技能点没扣",
+      basicLevelAfter.data && basicLevelAfter.data.data && basicLevelAfter.data.data.skills["1016"] === 2,
+      "存档里等级已到 2 级、技能点已扣",
       JSON.stringify(basicLevelAfter.data && basicLevelAfter.data.data && basicLevelAfter.data.data.skills),
     );
+    const basicUpgradeTop = await api("POST", `roles/${roleId}/skill-upgrade`, {
+      token: playerToken,
+      body: { skillId: "1016", revision: basicLevelAfter.data && basicLevelAfter.data.revision },
+    });
+    check(basicUpgradeTop.code === 20036, "到第 2 档后再升返 20036（已到顶）", `${basicUpgradeTop.status}/${basicUpgradeTop.code}/${basicUpgradeTop.message}`);
 
     // 取消标记后就能正常升级 / 又能被别的技能占用同职业（标记是开关，不是单向门）
     const basicUnmarked = await api("PATCH", "admin/skills/1016", { token: adminToken, zoneId: ADMIN_ZONE, body: { isBasicAttack: false } });

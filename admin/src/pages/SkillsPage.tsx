@@ -284,18 +284,27 @@ function toForm(item: Skill): SkillForm {
 }
 
 /**
- * 基础攻击技能的固定值（#1743）
+ * 基础攻击技能的固定值（#1743 / #1748 / 2026-12-26 放开升级）
  *
- * 与服务端 `normalizeBasicAttack` **逐项一致**：一次性把整份表单压成「普通攻击该有的样子」，
- * 而不是只禁用控件 —— 禁用只管住眼前这个界面，表单里残留的旧值（比如原来是 11 档倍率的
- * 单体技能）照样会被提交上去，服务端只能按 400 打回。
+ * 与服务端 `normalizeBasicAttack` **逐项一致**：把「普通攻击该有的样子」压平一次，
+ * 而不是只禁用控件 —— 禁用只管住眼前这个界面，表单里残留的旧值照样会被提交上去。
  *
- * 等级表压成**唯一一级**：保留第一档的冷却、蓝耗、动作速度、收益基数与倍率（都可改，档数不能加）；
- * 冷却 / 蓝耗 / 动作速度留空分别补 1 秒 / 0 点 / 继承（空倍率则补物攻 ×1）；
- * 一条都没有就补一条物攻 ×1：空表提交必然被服务端拒，而「勾了基础攻击却没有任何倍率」本来也不是一个可用的技能。
+ * 等级表**保留全部档位**（可加级、可删级）：冷却 / 蓝耗 / 动作速度 / 收益基数与倍率
+ * 与普通技能同一套按等级口径，普通攻击现在也可以升级；一条都没有就补一条物攻 ×1
+ * （空表提交必然被服务端拒，而「勾了基础攻击却没有任何倍率」本来也不是一个可用的技能）。
  */
 function lockBasicAttack(form: SkillForm): SkillForm {
-  const first = form.tiers[0];
+  const tiers = form.tiers.length
+    ? form.tiers
+    : [
+        {
+          cooldown: "1",
+          mpCost: "0",
+          actionSpeed: "",
+          baseType: "physicalAttack",
+          baseTypeRate: "1",
+        },
+      ];
   return {
     ...form,
     isBasicAttack: true,
@@ -309,17 +318,8 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
     canAuto: true,
     statusId: "",
-    // 冷却 / 蓝耗 / 动作速度都可配且只有 1 级（留空分别补 1 秒 / 0 点 / 继承）；
-    // 第一档倍率可调（空则补物攻 ×1）
-    tiers: [
-      {
-        cooldown: first?.cooldown?.trim() ? first.cooldown : "1",
-        mpCost: first?.mpCost?.trim() ? first.mpCost : "0",
-        actionSpeed: first?.actionSpeed?.trim() ? first.actionSpeed : "",
-        baseType: first?.baseType || "physicalAttack",
-        baseTypeRate: first?.baseTypeRate?.trim() ? first.baseTypeRate : "1",
-      },
-    ],
+    // 等级表原样保留（可加档升级）：留空档由下方校验与服务端默认补齐
+    tiers,
     special: { push: false, pull: false, crit: false, defIgnore: false, secondHit: false },
   };
 }
@@ -659,17 +659,10 @@ function SkillEditDialog({
    */
   const specialValue = (on: boolean, text: string): number => (!isStatusSkill && on ? Number(text) : 0);
 
-  /** 提交用的伤害系数（与冷却 / 蓝耗同源于 tierRows：状态清空 / 基础攻击留一档 / 其余照发） */
+  /** 提交用的伤害系数（与冷却 / 蓝耗同源于 tierRows：状态清空 / 其余照发） */
   const coefficientPayload: DamageCoefficient[] = isStatusSkill
     ? []
-    : locked
-      ? [
-          {
-            baseType: tierRows[0]?.baseType || "physicalAttack",
-            baseTypeRate: tierRows[0]?.baseTypeRate?.trim() ? Number(tierRows[0].baseTypeRate) : 1,
-          },
-        ]
-      : tierRows.map((row) => ({ baseType: row.baseType, baseTypeRate: Number(row.baseTypeRate) }));
+    : tierRows.map((row) => ({ baseType: row.baseType, baseTypeRate: Number(row.baseTypeRate) }));
 
   const submit = async () => {
     setSubmitting(true);
@@ -755,11 +748,9 @@ function SkillEditDialog({
             每个职业的「普通攻击」（客户端左键点怪放的那一发）。勾上后固定为：
             分类 <b className="font-medium text-ink-4">主动</b>、目标 <b className="font-medium text-ink-4">单体</b>、
             行为 <b className="font-medium text-ink-4">单体攻击</b>、等级需求 <b className="font-medium text-ink-4">1</b>、
-            冷却 <b className="font-medium text-ink-4">1 秒</b>、
-            蓝耗 <b className="font-medium text-ink-4">0 点</b>、倍率 <b className="font-medium text-ink-4">只有 1 级</b>、
             <b className="font-medium text-ink-4">不挂状态</b>、
-            <b className="font-medium text-ink-4">没有任何特殊效果</b>。该技能永远 1 级
-            （玩家侧没有升级按钮、也不能放快捷键）。
+            <b className="font-medium text-ink-4">没有任何特殊效果</b>。
+            冷却 / 蓝耗 / 动作速度 / 倍率按等级可配，也可以升级（与其余技能共用同一张等级表，可绑快捷键）。
           </span>
         </span>
       </label>
@@ -1040,36 +1031,32 @@ function SkillEditDialog({
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-medium text-ink-4">
-            {locked
-              ? "按等级配置（基础攻击固定：1 级，冷却 / 蓝耗 / 动作速度 / 倍率可调，不能加档）"
-              : `按等级配置（冷却 / 蓝耗 / 动作速度 / 伤害系数共用同一等级，最多 ${SKILL_LEVEL_MAX_LEVELS} 级；冷却 0 = 不限制、动作速度留空或 0 = 继承角色基础倍率）`}
+            {`按等级配置（冷却 / 蓝耗 / 动作速度 / 伤害系数共用同一等级，最多 ${SKILL_LEVEL_MAX_LEVELS} 级；冷却 0 = 不限制、动作速度留空或 0 = 继承角色基础倍率）`}
           </span>
-          {locked ? null : (
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={form.tiers.length >= SKILL_LEVEL_MAX_LEVELS}
-              // 新档默认复制上一行（改哪级就填哪级，没改的档行为与上一级一致）
-              onClick={() => {
-                const last = form.tiers[form.tiers.length - 1];
-                setForm({
-                  ...form,
-                  tiers: [
-                    ...form.tiers,
-                    {
-                      cooldown: last?.cooldown ?? "1",
-                      mpCost: last?.mpCost ?? "0",
-                      actionSpeed: last?.actionSpeed ?? "",
-                      baseType: last?.baseType || "physicalAttack",
-                      baseTypeRate: last?.baseTypeRate?.trim() ? last.baseTypeRate : "1",
-                    },
-                  ],
-                });
-              }}
-            >
-              加一级
-            </Button>
-          )}
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={form.tiers.length >= SKILL_LEVEL_MAX_LEVELS}
+            // 新档默认复制上一行（改哪级就填哪级，没改的档行为与上一级一致）
+            onClick={() => {
+              const last = form.tiers[form.tiers.length - 1];
+              setForm({
+                ...form,
+                tiers: [
+                  ...form.tiers,
+                  {
+                    cooldown: last?.cooldown ?? "1",
+                    mpCost: last?.mpCost ?? "0",
+                    actionSpeed: last?.actionSpeed ?? "",
+                    baseType: last?.baseType || "physicalAttack",
+                    baseTypeRate: last?.baseTypeRate?.trim() ? last.baseTypeRate : "1",
+                  },
+                ],
+              });
+            }}
+          >
+            加一级
+          </Button>
         </div>
         <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-0/40 p-4">
           {form.tiers.length === 0 ? (
@@ -1155,16 +1142,14 @@ function SkillEditDialog({
                   </div>
                 </>
               )}
-              {locked ? null : (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  className="text-ember-hi"
-                  onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}
-                >
-                  删除
-                </Button>
-              )}
+              <Button
+                size="xs"
+                variant="ghost"
+                className="text-ember-hi"
+                onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}
+              >
+                删除
+              </Button>
             </div>
           ))}
         </div>
@@ -1392,9 +1377,8 @@ function SkillCreateDialog({
           <span className="font-medium text-ink-1">是否为基础攻击技能</span>
           <span className="mt-1 block leading-relaxed text-ink-5">
             每个职业的「普通攻击」（客户端左键点怪放的那一发）。
-            勾上后固定为：分类主动、目标单体、行为单体攻击、等级需求 1、冷却 1 秒、
-            蓝耗 0 点、倍率只有 1 级、不挂状态、没有任何特殊效果；该技能永远 1 级，
-            玩家侧没有升级按钮、也不能放快捷键。
+            勾上后分类主动、目标单体、行为单体攻击、等级需求 1、不挂状态、没有任何特殊效果；
+            冷却 / 蓝耗 / 动作速度 / 倍率按等级可配、可以升级，也能绑快捷键。
           </span>
         </span>
       </label>
@@ -1704,7 +1688,7 @@ export function SkillsPage() {
             角色 1000~8999、怪物 9000~9999。角色技能建完直接进对应职业的技能列表；怪物技能建完
             要在「怪物配置」里挂到具体的怪才会被释放。保存后随配置快照下发客户端 ——
             动作锁一律跟随动画（全技能通用，不可配），状态型技能必须指定要挂载的状态。
-            「基础攻击」是该职业的普通攻击（客户端左键点怪放的那一发）：字段全锁、永远 1 级。</>}
+            「基础攻击」是该职业的普通攻击（客户端左键点怪放的那一发）：身份字段固定，冷却 / 蓝耗 / 动作速度 / 倍率按等级可配、可升级。</>}
       />
 
       <FilterBar loading={loading} onSearch={submitSearch} onReset={resetSearch}>
@@ -1827,7 +1811,7 @@ export function SkillsPage() {
                     <td className={`${tdClass} font-medium text-ink-1`}>
                       <span className="flex items-center gap-2">
                         {item.label}
-                        {/* 基础攻击（#1743）：每个职业的普通攻击，字段全锁、不能升级 */}
+                        {/* 基础攻击（#1743）：每个职业的普通攻击，身份字段固定、可升级 */}
                         {item.isBasicAttack ? <Badge tone="jade">基础攻击</Badge> : null}
                       </span>
                     </td>

@@ -173,7 +173,7 @@ export class CombatSettlementService {
   /** 连接断开：清幂等账（世界状态是共享的，不随任何账号的连接断开而清，掉落同理 #802） */
   dropAccount(accountId: string): void {
     this.recentSettles.delete(accountId);
-    // 判定链的进程内状态一起清（#813）：冷却与令牌桶是「这条会话的节奏」，人走了就不必留着
+    // 判定链的进程内状态一起清（#813）：冷却是「这条会话的节奏」，人走了就不必留着
     this.guard.dropAccount(accountId);
   }
 

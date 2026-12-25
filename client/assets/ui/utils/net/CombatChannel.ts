@@ -755,7 +755,7 @@ export interface CastRejected {
   castId: number;
   skillId?: string;
   /** 六道闸拒绝原因（闸拒绝时与 code 同值；协议层拒绝时缺省） */
-  rejected?: "dead" | "cross_map" | "range" | "cooldown" | "mp" | "rate" | "stunned";
+  rejected?: "dead" | "cross_map" | "range" | "cooldown" | "mp" | "stunned";
   /** 机器可读拒绝原因（老字段，什么都可能是） */
   code: string;
   message: string;
@@ -1608,7 +1608,7 @@ export interface CombatSettleError {
    * `stunned`（#826 第三批）是「被眩晕 / 麻痹控制着」：这一发没打出去，等状态掉完再放，
    * 与 `dead` 同类处理。
    */
-  rejected?: "dead" | "cross_map" | "range" | "cooldown" | "mp" | "rate" | "stunned";
+  rejected?: "dead" | "cross_map" | "range" | "cooldown" | "mp" | "stunned";
   /** 冷却闸专用：还要等多少毫秒 */
   remainMs?: number;
   /** 耗蓝闸专用：需要多少法力 / 当前多少（可飘「蓝不足 40/12」） */
