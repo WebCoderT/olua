@@ -51,6 +51,8 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["status_id", (row) => row.status_id],
   ["require_target", (row) => row.require_target],
   ["can_auto", (row) => row.can_auto],
+  // 自动释放边框 key（2026-12-26）：漏登记 = 管理端配了边框、快照里永远是空串
+  ["auto_border_key", (row) => row.auto_border_key],
   ["occupation", (row) => row.occupation],
   ["push_distance", (row) => row.push_distance],
   // 撞飞概率（#826）：漏登记同样是「PATCH 200 但库没变」
@@ -80,6 +82,8 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["mp_costs", (row) => row.mp_costs],
   // 按等级动作速度（#2389）：漏登记就是「管理端配了速度、客户端快照里永远是空数组」
   ["action_speeds", (row) => row.action_speeds],
+  // 按等级升级等级条件（2026-12-26）：漏登记 = 管理端配了门槛、升级接口始终读空数组
+  ["upgrade_level_reqs", (row) => row.upgrade_level_reqs],
   // 基础攻击技能标记（#1743）：漏登记 = 勾了保存、库里还是 0，客户端照旧给升级按钮，
   // 而管理端看起来「已经勾上了」—— 最典型的那种静默漂移
   ["is_basic_attack", (row) => row.is_basic_attack],

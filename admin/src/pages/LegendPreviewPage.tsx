@@ -25,7 +25,7 @@ const TREND_ROLES = [8, 14, 6, 19, 25, 17, 21, 30, 24, 33, 31, 39, 44, 37];
 
 export function LegendPreviewPage() {
   return (
-    <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-6 py-5">
+    <div className="flex w-full flex-col gap-4 px-6 py-5">
       <PageHeader
         title="legend 组件试衣间"
         description="设计系统验收页 · 数据硬编码 · 免登录。控件形状与色阶都在这里定稿，页面只做布局。"

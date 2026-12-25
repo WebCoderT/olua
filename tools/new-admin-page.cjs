@@ -98,7 +98,7 @@ export function ${component}() {
   }, [load]);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <PageHeader
         title="${title}"
         description="TODO：一句话说明这页的口径（谁能看、数据从哪来、有什么坑）"

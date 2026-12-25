@@ -13,6 +13,7 @@ import { speedSettings } from "../../../configs/speed";
 import { normalizeGuideProgress } from "../../utils/guide/guide-progress";
 import { guideStepCount } from "../../../configs/guide";
 import ItemCooldowns from "./item-cooldown";
+import { clearAutoSkillIdsCache } from "./skill-auto-prefs";
 
 /**
  * 本地角色缓存（#1115 批次 6 自 StorageManager 拆出；#1297 起改纯内存）
@@ -188,6 +189,7 @@ export default class RoleCache {
    */
   static clear() {
     this.cache = [];
+    clearAutoSkillIdsCache();
     sys.localStorage.removeItem("selectedRole");
     Session.clear();
   }

@@ -115,6 +115,7 @@ import {
   skillPointsOf,
   skillUpgradeCost,
 } from "../../common/utils/skill-upgrade.util";
+import { upgradeLevelReqOf } from "../../common/constants/skill-upgrade-level-req";
 import { rebirthsOf, totalLevelOf } from "../../common/utils/rebirth.util";
 import {
   BagGrid,
@@ -2389,13 +2390,15 @@ export class RolesService {
    * 客户端只报「升哪个技能」（+ 修订号）：**等级、花费、上限一概不报**。
    * 报花费就等于让改包自己定价，报等级就等于让它跳级。
    *
-   * 四条判定，顺序有意义（玩家看到的提示完全不同）：
+   * 五条判定，顺序有意义（玩家看到的提示完全不同）：
    * 1. **技能认不出 / 系数为空**（20034）：1008 十步一杀这类 `damageCoefficients` 为空的技能，
    *    升上去不会让任何数字变大 —— 允许升就是白吃玩家的点，所以按「目标不合法」拒，
    *    而不是按「已到顶」拒（后者会让人以为「再加档就能升」）；
    * 2. **没学过**（20034）：`data.skills` 里没有这个 id；
    * 3. **已到顶**（20036）：上限 = 系数档数，到顶了再攒点也没用，要运营加档；
-   * 4. **点数不足**（20035）：`details` 带 `need` / `owned`，客户端据此提示差额。
+   * 4. **角色累计等级不够**（20050）：`skills.upgrade_level_reqs` 按目标等级配的条件，
+   *    `details` 带 `need` / `level`（所需 / 当前累计等级）；0 / 未配 = 不限；
+   * 5. **点数不足**（20035）：`details` 带 `need` / `owned`，客户端据此提示差额。
    *
    * 成功路径只改两个值：`data.skills[id]` +1、`data.skillPoints` 扣掉花费，
    * revision 原子 +1（与升级卷轴 / 背包操作同一纪律：失败一律不落库）。
@@ -2418,15 +2421,8 @@ export class RolesService {
       throw new BizException(BizCode.SKILL_UPGRADE_TARGET_INVALID, `认不出的技能：${dto.skillId}`);
     }
     const label = typeof skill.label === "string" && skill.label ? skill.label : dto.skillId;
-    // 基础攻击技能（#1743）：永远是 1 级，不参与升级
-    // 为什么不用「已到顶(20036)」：那句话暗示「再加档就能升」，而它的档数被服务端锁在 1，
-    // 运营加了档也会被归一掉 —— 玩家会一直点、一直被告知快到顶了
-    if (skill.isBasicAttack === true) {
-      throw new BizException(
-        BizCode.SKILL_UPGRADE_TARGET_INVALID,
-        `「${label}」是基础攻击技能，永远是 1 级，不能升级`,
-      );
-    }
+    // 基础攻击技能（2026-12-26 放开）：与其余技能一样按档位升级，不再写死 1 级
+    // 等级上限照常由伤害系数 / 状态 / 按等级冷却 / 蓝耗的档数决定（见下方 maxLevel）
     // 状态技能的档位在状态行上（#1674）：它们没有伤害系数，只认系数的话永远升不了级
     const statusLevels = typeof skill.statusId === "string" && skill.statusId ? (statusOf(skill.statusId)?.levelRatios.length ?? 0) : 0;
     // 按等级冷却 / 蓝耗的档数也算来源（#1674 / #1684）：一个纯增益技能可能只配了这两条曲线
@@ -2450,6 +2446,21 @@ export class RolesService {
       throw BizException.conflict(BizCode.SKILL_MAX_LEVEL_REACHED, `「${label}」已经练到顶（${maxLevel} 级）`);
     }
 
+    // 角色累计等级门槛（2026-12-26）：所有技能（含基础攻击）升级都按目标等级查
+    // `skills.upgrade_level_reqs`，未配 / 0 = 不限。累计等级口径与转生一致，转生后不被重置。
+    // 放在点数检查之前：先告诉玩家「要练级」，别让他攒了点才发现还差等级。
+    const toLevel = fromLevel + 1;
+    const requiredLevel = upgradeLevelReqOf(skill, toLevel);
+    const totalLevel = totalLevelOf(existing.level, existing.reborn_offset);
+    if (requiredLevel > totalLevel) {
+      throw new BizException(
+        BizCode.SKILL_ROLE_LEVEL_NOT_ENOUGH,
+        `角色累计等级不足：把「${label}」升到 ${toLevel} 级需要累计 ${requiredLevel} 级，当前累计 ${totalLevel} 级`,
+        HttpStatus.BAD_REQUEST,
+        { need: requiredLevel, level: totalLevel },
+      );
+    }
+
     const cost = skillUpgradeCost(fromLevel);
     const owned = skillPointsOf(data.skillPoints);
     if (owned < cost) {
@@ -2463,7 +2474,6 @@ export class RolesService {
       );
     }
 
-    const toLevel = fromLevel + 1;
     levels[dto.skillId] = toLevel;
     data.skills = levels;
     const remainPoints = owned - cost;

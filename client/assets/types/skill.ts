@@ -1,3 +1,4 @@
+import type { AppearanceEffect } from "./appearance";
 import type { Node, Vec3 } from "cc";
 import type { Role } from "../entities/Role";
 import type { ACTION, DIRECTION } from "./animation";
@@ -220,6 +221,14 @@ export interface SkillConfig {
    * 纯演出配置：只决定出手动作播多快与动作锁兜底时长，不参与冷却 / 伤害结算。
    */
   actionSpeeds: number[];
+  /**
+   * 按等级的升级等级条件（2026-12-26；下标 = 目标技能等级 - 1）
+   *
+   * 值 = 升到该级所需角色**累计等级**（含转生累计），0 / 空数组 = 不限，越档取最后一档。
+   * 权威在服务端 `POST /roles/:id/skill-upgrade`（20050 角色累计等级不足）；
+   * 这里随快照下发只用于展示 / 对账，客户端不据此预检。
+   */
+  upgradeLevelReqs: number[];
   /** 技能目标类型 */
   targetType: SkillTargetType;
   /** 技能职业 */
@@ -233,9 +242,10 @@ export interface SkillConfig {
   /**
    * 是否为基础攻击技能（#1743）：每个职业的「普通攻击」（左键点怪放的那一发）
    *
-   * 标上之后服务端已经把字段锁死（1 级、冷却 1 秒、蓝耗 0、无状态 / 无特效 / 无特殊效果），
-   * 客户端据此做三件事：**不出升级按钮**、**不允许放快捷键**、左键普通攻击按
-   * `basicAttackSkillOf(职业)` 解析到它。缺省（老快照 / 怪物技能）按不是处理。
+   * 标上之后身份字段由服务端归一（分类主动 / 目标单体 / 行为单体攻击 / 等级需求 1 /
+   * 不挂状态 / 无特殊效果），冷却 / 蓝耗 / 动作速度 / 升级等级条件 / 伤害系数按等级可配，
+   * 与其余技能一样按档位升级；左键普通攻击按 `basicAttackSkillOf(职业)` 解析到它。
+   * 缺省（老快照 / 怪物技能）按不是处理。
    */
   isBasicAttack?: boolean;
   /** 技能等级与伤害系数 */
@@ -252,6 +262,15 @@ export interface SkillConfig {
   onClick: (context: SkillContext) => void;
   /** 是否可自动释放 */
   canAuto: boolean;
+  /**
+   * 客户端右键允许自动释放后，快捷栏显示的边框 key（2026-12-26；如 `border-30135`）
+   *
+   * 只有服务端 `canAuto` 与客户端右键开关**同时为真**时显示；效果跟随边框清单。
+   * 空串 / 缺省 = 不显示边框。
+   */
+  autoBorderKey?: string;
+  /** 自动释放边框的显示效果（随快照按 autoBorderKey 从边框清单取；缺省用默认适配） */
+  autoBorderEffect?: AppearanceEffect;
   /**
    * 动作伴随特效（#1742）：释放这个技能时在施法者身上播的那一条记录。
    *

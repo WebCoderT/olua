@@ -16,6 +16,7 @@ import { collectSpeedSettingsProblems, speedSettings } from "./speed";
 import type { DamageCoefficient, SkillBehavior, SkillData, SkillEffectConfig, SkillId } from "../types/skill";
 import { SkillTargetType, SkillType } from "../types/skill";
 import { applySkillDetailRows } from "./skill-detail";
+import { parseAppearanceEffect } from "./appearance";
 import type { MonsterPresentation, MonsterRuntimeStats } from "../types/monster";
 import type {
   AudioConfig as AudioConfigRow,
@@ -1966,6 +1967,9 @@ export const QUEST_OBJECTIVE_LABELS: Record<string, string> = {
  * 那只是快照还没到。
  */
 
+/** 升级需角色累计等级的单档上限（与服务端 common/constants/skill-upgrade-level-req 同值） */
+const SKILL_UPGRADE_LEVEL_REQ_MAX = 999;
+
 /** 快照里嵌在技能行上的一条特效记录（服务端 `SkillEffectDto`；#1656 / #1742） */
 export interface SkillEffectSeedLike {
   id: number;
@@ -2004,6 +2008,8 @@ export interface SkillSeedLike {
   mpCosts?: number[];
   /** 按等级的动作速度（轮/秒；#2389。0 = 继承角色基础倍率；旧快照缺这一项时按空数组兜底 = 全部继承） */
   actionSpeeds?: number[];
+  /** 按等级的升级等级条件（2026-12-26；0 / 缺项 = 不限，按角色累计等级判；旧快照按空数组兜底） */
+  upgradeLevelReqs?: number[];
   /** 施法距离：角色到落点的最大距离，超出无法释放（0 = 不限）。不是伤害半径 */
   distance: number;
   /** 伤害半径（区域/群体技能，以落点为中心；0 = 沿用施法距离，旧快照按 0 兜底） */
@@ -2018,6 +2024,10 @@ export interface SkillSeedLike {
   statusId: string;
   requireTarget: boolean;
   canAuto: boolean;
+  /** 客户端右键允许自动释放后快捷栏显示的边框 key（border-<编号>，空串 = 不显示） */
+  autoBorderKey?: string;
+  /** 自动释放边框效果（随快照按 autoBorderKey 从边框清单取） */
+  autoBorderEffect?: unknown;
   /** 职业归属（"1" 战士 / "2" 法师 / "3" 道士 / "4" 全职业） */
   occupation: string;
   /** 击退距离（像素；0 = 不击退）。#1711：玩法表仍不收这个字段，只在详情展示表里留一份 */
@@ -2078,7 +2088,8 @@ export const FALLBACK_BASIC_ATTACK_ID: SkillId = "1000";
 /**
  * 基础攻击技能表（#1743）：`occupation → 技能 id` + 全部 id 的集合
  *
- * 来源是 `skillData` 里 `isBasicAttack === true` 的行（服务端已把这类行的字段锁死）。
+ * 来源是 `skillData` 里 `isBasicAttack === true` 的行（服务端已把这类行的身份字段锁死，
+ * 数值按等级可配、可升级）。
  * 每职业**至多一条**（服务端写入时拦第二条），所以这里是 Map 而不是数组；
  * 同一 id 排序取最小，纯为「万一库里真出现两条」时行为可预期（不会随装载顺序抖动）。
  *
@@ -2194,6 +2205,14 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
           return Number.isFinite(speed) && speed > 0 ? speed : 0;
         })
       : [],
+    // 按等级升级等级条件（2026-12-26）：只留 0~SKILL_UPGRADE_LEVEL_REQ_MAX 的整数，
+    // 坏值补 0（不限），保留下标不错位；与服务端 common/constants/skill-upgrade-level-req 同值
+    upgradeLevelReqs: Array.isArray(row.upgradeLevelReqs)
+      ? row.upgradeLevelReqs.map((value) => {
+          const num = Number(value);
+          return Number.isInteger(num) && num >= 0 && num <= SKILL_UPGRADE_LEVEL_REQ_MAX ? num : 0;
+        })
+      : [],
     targetType: row.targetType as SkillTargetType,
     oeccupation: (row.occupation || OECCUPATION.ALL) as OECCUPATION,
     level: Number(row.levelReq) || 1,
@@ -2217,6 +2236,13 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     // 击退（row.pushDistance）**不在客户端**：#670 起位移由服务端模拟并广播，
     // 客户端连字段都不需要 —— 留着它就等于给本地再开一条推动怪物的路
     canAuto: row.canAuto === true,
+    // 自动释放边框 key（2026-12-26）：只收合法形状，坏值 / 缺项 = 不显示
+    autoBorderKey: typeof row.autoBorderKey === "string" && /^border-\d+$/.test(row.autoBorderKey.trim())
+      ? row.autoBorderKey.trim()
+      : "",
+    autoBorderEffect: parseAppearanceEffect(row.autoBorderEffect, (message) =>
+      console.warn(`[skill] ${message}`),
+    ),
     // 动作伴随特效（#1742）：技能特效的**唯一**口径（#1680 起旧版单特效不再随快照下发，
     // 客户端也不回落它）；没配 = 这次施法只播动作
     effect: toSkillEffect(row.effect),

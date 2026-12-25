@@ -63,6 +63,7 @@ export const GOOD_DETAIL_ROW_LABELS: GoodDetailRowLabel[] = [
   { key: "cooldown", label: "冷却时间" },
   { key: "distance", label: "使用距离" },
   { key: "mastery", label: "熟练等级" },
+  { key: "autoRelease", label: "自动释放" },
 
   // —— 状态 / 特效专用 ——
   { key: "remaining", label: "剩余时间" },

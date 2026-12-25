@@ -175,7 +175,7 @@ export function MailBroadcastPage() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <PageHeader
         title="消息群发"
         description="一次给一批角色各发一封游戏内消息（收件箱「系统 / 奖励」两栏）。邮件不可撤回；附件要玩家点领取才真的到手。"

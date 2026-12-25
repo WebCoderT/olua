@@ -128,26 +128,20 @@ export default class SkillDetailDialog extends BaseDialog {
     const level = role?.skills[id] ?? 0;
     // 技能书（#2164）：未学技能不给升级按钮，底部直接写「需要对应技能书」
     const learned = level > 0;
-    // 基础攻击技能（#1743）：永远 1 级、不可升级 —— 详情的等级位写「基础攻击」，底部不出升级按钮
-    const basicAttack = detail?.isBasicAttack === true || skill?.isBasicAttack === true;
 
     if (view.title) view.title.string = detail?.label || skill?.label || id;
     if (view.level) {
-      view.level.string = basicAttack
-        ? getText("skill_basic_level_note")
-        : level > 0
-          ? getText("skill_detail_value_level", { level })
-          : getText("label_skill_unlearned");
+      view.level.string = level > 0 ? getText("skill_detail_value_level", { level }) : getText("label_skill_unlearned");
     }
     if (view.points) {
-      view.points.string = !learned && !basicAttack
+      view.points.string = !learned
         ? getText("skill_detail_need_book")
         : getText("skill_detail_points", { points: role?.skillPoints ?? 0 });
     }
     if (view.upgradeButton) {
-      // 基础攻击没有升级这回事：按钮整个收掉（服务端也会拒），不是置灰让人点
-      view.upgradeButton.node.active = learned && !basicAttack;
-      if (learned && !basicAttack) {
+      // 基础攻击也按配置档位升级（2026-12-26 放开），与其他技能同一条路径
+      view.upgradeButton.node.active = learned;
+      if (learned) {
         view.upgradeButton.setText(getText("skill_detail_upgrade"));
         view.upgradeButton.node.targetOff(this);
         view.upgradeButton.onTap(() => void this.upgrade(), this);

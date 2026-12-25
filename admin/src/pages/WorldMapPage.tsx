@@ -357,7 +357,7 @@ export function WorldMapPage() {
   const curveOf = (edge: WorldMapEdge) => curvePreview[edge.id] ?? edge.curve ?? 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <PageHeader
         title="世界地图"
         description="把库里的地图摆上世界地图画布、图与图之间连线（线 = 传送关系，传送逻辑后续接）；实线 / 虚线两种线型，选中线拖中点控制柄可调弧度，保存即下发客户端世界地图弹窗。"

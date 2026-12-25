@@ -118,8 +118,8 @@ function audit(sources) {
     if (!/getNearestMonster\(/.test(castBody)) {
       problems.push("tryCast 无目标时不找最近怪（按数字键打空）");
     }
-    if (!/config\.canAuto && AutoBattle\.requestSkill\(skillId, null\)/.test(castBody)) {
-      problems.push("tryCast 无目标时不交给 AutoBattle 接近（普攻按键站着不动）");
+    if (!/isSkillAutoAllowed\(skillId\) && AutoBattle\.requestSkill\(skillId, null\)/.test(castBody)) {
+      problems.push("tryCast 无目标时不交给 AutoBattle 接近（服务端 + 客户端双允许才自动接近）");
     }
     // 基础攻击在**释放路径上**不许有特判；轮转排序里的 `isBasicAttack === true` 标注是另一回事
     if (/isBasicAttack/.test(castBody) || /isBasicAttack/.test(releaseBody)) {
@@ -221,7 +221,7 @@ console.log("— 四、反证（判据必须判红）—");
   // D：无目标时不再自动接近（现象 = 按数字键站桩打空）
   const raw = stripComments(sources.skillManager);
   const body = bodyOf(raw, "private static tryCast(");
-  const withoutApproach = body.replace(/config\.canAuto && AutoBattle\.requestSkill\(skillId, null\)/g, "false");
+  const withoutApproach = body.replace(/isSkillAutoAllowed\(skillId\) && AutoBattle\.requestSkill\(skillId, null\)/g, "false");
   const problemD = audit({ ...sources, skillManager: raw.replace(body, withoutApproach) });
   check(
     problemD.some((item) => item.includes("AutoBattle")),

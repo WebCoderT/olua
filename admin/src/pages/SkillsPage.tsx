@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  equipmentBorderApi,
   formatTime,
   OCCUPATION_LABELS,
   PERMISSION,
@@ -12,12 +13,14 @@ import {
   skillsApi,
   statusesApi,
 } from "../api";
-import type { CreateSkill, DamageCoefficient, PageResult, Skill, Status, UpdateSkill } from "../api";
+import type { AppearanceItem, CreateSkill, DamageCoefficient, PageResult, Skill, Status, UpdateSkill } from "../api";
 import { GameIcon } from "../components/GameImage";
 import { AudioField } from "../components/AudioField";
 import { effectAssociationLoader, resolveEffectById } from "../components/effect-library";
 import { AreaSkillPreview } from "../components/AreaSkillPreview";
 import { AssociationField } from "../components/entity/AssociationPicker";
+import { appearanceOptions } from "../components/entity/catalog";
+import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { FilterBar } from "../components/FilterBar";
@@ -35,6 +38,11 @@ import { SKILL_COOLDOWN_LIMIT, SKILL_COOLDOWN_MAX_LEVELS } from "../../../server
 import { SKILL_MP_COST_LIMIT, SKILL_MP_COST_MAX_LEVELS } from "../../../server/src/common/constants/skill-mp-cost";
 // 按等级动作速度（#2389）：与服务端 skill-action-speed 同一份档数上限 / 单档限界
 import { SKILL_ACTION_SPEED_LIMIT, SKILL_ACTION_SPEED_MAX_LEVELS } from "../../../server/src/common/constants/skill-action-speed";
+// 按等级升级等级条件（2026-12-26）：与服务端同一份档数上限 / 单档限界
+import {
+  SKILL_UPGRADE_LEVEL_REQ_MAX,
+  SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS,
+} from "../../../server/src/common/constants/skill-upgrade-level-req";
 // id 段位规则（#1696）：与接口 400 用同一份正则与同一句提示 —— 表单放行、落库被拒的漂移
 // 比「两边都拦」更难查
 import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
@@ -93,24 +101,28 @@ function coefficientSummary(item: Skill): string {
 }
 
 /**
- * 等级表档数上限（冷却 / 蓝耗 / 伤害系数共用同一张表、同一个等级）
+ * 等级表档数上限（冷却 / 蓝耗 / 动作速度 / 升级需角色等级 / 伤害系数共用同一张表、同一个等级）
  *
- * 取三者上限的最小值：服务端 `cooldowns` / `mpCosts` 各 50 档，但 `damageCoefficients`
- * 上限 20（DTO `@ArrayMaxSize(20)`）—— 只按 50 档放行，加到 21 级的技能保存时必被 400 打回。
+ * 取各表上限的最小值：服务端 `cooldowns` / `mpCosts` / `actionSpeeds` /
+ * `upgradeLevelReqs` 各 50 档，但 `damageCoefficients` 上限 20（DTO `@ArrayMaxSize(20)`）——
+ * 只按 50 档放行，加到 21 级的技能保存时必被 400 打回。
  */
 const SKILL_LEVEL_MAX_LEVELS = Math.min(
   SKILL_COOLDOWN_MAX_LEVELS,
   SKILL_MP_COST_MAX_LEVELS,
   SKILL_ACTION_SPEED_MAX_LEVELS,
+  SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS,
   20,
 );
 
-/** 等级表的一行：第 N 行 = 第 N 级，冷却 / 蓝耗 / 伤害系数共用同一个等级 */
+/** 等级表的一行：第 N 行 = 第 N 级，冷却 / 蓝耗 / 动作速度 / 升级等级条件 / 伤害系数共用同一个等级 */
 interface SkillLevelRow {
   cooldown: string;
   mpCost: string;
   /** 动作速度（轮/秒，#2389）：留空 / 0 = 该级继承角色该动作的基础倍率 */
   actionSpeed: string;
+  /** 升到该级所需角色累计等级（2026-12-26）：留空 / 0 = 不限 */
+  upgradeLevelReq: string;
   baseType: string;
   baseTypeRate: string;
 }
@@ -120,9 +132,9 @@ interface SkillForm {
   /**
    * 是否为基础攻击技能（#1743）：每个职业的「普通攻击」（客户端左键点怪那一发）
    *
-   * 勾上之后下面一大片字段是**锁死的**（分类 / 目标 / 行为 / 等级 / 冷却 /
-   * 蓝耗 / 系数档数 / 挂载状态 / 特效 / 特殊效果）。锁定口径与服务端
-   * `normalizeBasicAttack` 逐项一致 —— 服务端会再归一一次，表单只是别让人白填。
+   * 勾上之后身份字段是**锁死的**（分类 / 目标 / 行为 / 等级需求 / 挂载状态 / 特殊效果）。
+   * 锁定口径与服务端 `normalizeBasicAttack` 逐项一致；冷却 / 蓝耗 / 动作速度 /
+   * 升级需角色等级 / 伤害系数全部按等级可配、可升级。
    */
   isBasicAttack: boolean;
   /** 行归属（行身份，编辑时不可改）：基础攻击只对角色技能有意义（#1748） */
@@ -175,6 +187,8 @@ interface SkillForm {
   levelReq: string;
   requireTarget: boolean;
   canAuto: boolean;
+  /** 客户端右键允许自动释放后的快捷栏边框 key（2026-12-26；空串 = 不显示） */
+  autoBorderKey: string;
   statusId: string;
   /** 职业归属（#603 第十一域）：客户端技能栏按它重建「职业 → 技能 id」 */
   occupation: string;
@@ -224,14 +238,23 @@ function mergeSkillLevels(
   cooldowns: readonly number[],
   mpCosts: readonly number[],
   actionSpeeds: readonly number[],
+  upgradeLevelReqs: readonly number[],
   coefficients: readonly DamageCoefficient[],
 ): SkillLevelRow[] {
-  const length = Math.max(cooldowns.length, mpCosts.length, actionSpeeds.length, coefficients.length);
+  const length = Math.max(
+    cooldowns.length,
+    mpCosts.length,
+    actionSpeeds.length,
+    upgradeLevelReqs.length,
+    coefficients.length,
+  );
   return Array.from({ length }, (_, index) => ({
     cooldown: index < cooldowns.length ? String(cooldowns[index]) : "",
     mpCost: index < mpCosts.length ? String(mpCosts[index]) : "",
     // 旧技能 actionSpeeds = [] → 留空（校验与提交按 0 = 继承处理），不拦住保存
     actionSpeed: index < actionSpeeds.length ? String(actionSpeeds[index]) : "",
+    // 旧技能 upgradeLevelReqs = [] → 留空（0 = 不限），不拦住保存
+    upgradeLevelReq: index < upgradeLevelReqs.length ? String(upgradeLevelReqs[index]) : "",
     baseType: index < coefficients.length ? coefficients[index].baseType : "",
     baseTypeRate: index < coefficients.length ? String(coefficients[index].baseTypeRate) : "",
   }));
@@ -254,13 +277,20 @@ function toForm(item: Skill): SkillForm {
     targetEffectId: String(item.targetEffect?.id ?? 0),
     // 释放音效（#1767）：接口原样下发路径（空串 = 不播）
     castAudio: item.castAudio ?? "",
-    tiers: mergeSkillLevels(item.cooldowns ?? [], item.mpCosts ?? [], item.actionSpeeds ?? [], item.damageCoefficients ?? []),
+    tiers: mergeSkillLevels(
+      item.cooldowns ?? [],
+      item.mpCosts ?? [],
+      item.actionSpeeds ?? [],
+      item.upgradeLevelReqs ?? [],
+      item.damageCoefficients ?? [],
+    ),
     distance: String(item.distance),
     aoeRadius: String(item.aoeRadius ?? 0),
     maxTargets: String(item.maxTargets ?? 0),
     levelReq: String(item.levelReq),
     requireTarget: item.requireTarget,
     canAuto: item.canAuto,
+    autoBorderKey: item.autoBorderKey ?? "",
     statusId: item.statusId,
     occupation: item.occupation,
     pushDistance: String(item.pushDistance),
@@ -284,17 +314,28 @@ function toForm(item: Skill): SkillForm {
 }
 
 /**
- * 基础攻击技能的固定值（#1743）
+ * 基础攻击技能的固定值（#1743 / #1748 / 2026-12-26 放开升级）
  *
- * 与服务端 `normalizeBasicAttack` **逐项一致**：一次性把整份表单压成「普通攻击该有的样子」，
- * 而不是只禁用控件 —— 禁用只管住眼前这个界面，表单里残留的旧值（比如原来是 11 档倍率的
- * 单体技能）照样会被提交上去，服务端只能按 400 打回。
+ * 与服务端 `normalizeBasicAttack` **逐项一致**：把「普通攻击该有的样子」压平一次，
+ * 而不是只禁用控件 —— 禁用只管住眼前这个界面，表单里残留的旧值照样会被提交上去。
  *
- * 等级表压成**唯一一级**：冷却 1 秒、蓝耗 0 点，保留第一档的收益基数与倍率（倍率可调，档数不能加）；
- * 一条都没有就补一条物攻 ×1：空表提交必然被服务端拒，而「勾了基础攻击却没有任何倍率」本来也不是一个可用的技能。
+ * 等级表**保留全部档位**（可加级、可删级）：冷却 / 蓝耗 / 动作速度 / 收益基数与倍率
+ * 与普通技能同一套按等级口径，普通攻击现在也可以升级；一条都没有就补一条物攻 ×1
+ * （空表提交必然被服务端拒，而「勾了基础攻击却没有任何倍率」本来也不是一个可用的技能）。
  */
 function lockBasicAttack(form: SkillForm): SkillForm {
-  const first = form.tiers[0];
+  const tiers = form.tiers.length
+    ? form.tiers
+    : [
+        {
+          cooldown: "1",
+          mpCost: "0",
+          actionSpeed: "",
+          upgradeLevelReq: "",
+          baseType: "physicalAttack",
+          baseTypeRate: "1",
+        },
+      ];
   return {
     ...form,
     isBasicAttack: true,
@@ -308,17 +349,8 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
     canAuto: true,
     statusId: "",
-    // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级；动作速度是纯演出项，基础攻击也允许调（留空 = 继承角色基础倍率）；
-    // 第一档倍率可调（空则补物攻 ×1）
-    tiers: [
-      {
-        cooldown: "1",
-        mpCost: "0",
-        actionSpeed: first?.actionSpeed?.trim() ? first.actionSpeed : "",
-        baseType: first?.baseType || "physicalAttack",
-        baseTypeRate: first?.baseTypeRate?.trim() ? first.baseTypeRate : "1",
-      },
-    ],
+    // 等级表原样保留（可加档升级）：留空档由下方校验与服务端默认补齐
+    tiers,
     special: { push: false, pull: false, crit: false, defIgnore: false, secondHit: false },
   };
 }
@@ -459,6 +491,7 @@ function SkillEditDialog({
   open,
   initial,
   statusOptions,
+  borderOptions,
   onCancel,
   onSubmit,
 }: {
@@ -466,6 +499,8 @@ function SkillEditDialog({
   initial: Skill | null;
   /** 可挂载的状态（来自状态表，**两种归属都列**：怪物技能要挂怪物状态） */
   statusOptions: Status[];
+  /** 自动释放边框候选（与物品 / 礼包共用边框清单，只读 key + 预览） */
+  borderOptions: ReturnType<typeof appearanceOptions>;
   onCancel: () => void;
   onSubmit: (value: UpdateSkill) => Promise<boolean>;
 }) {
@@ -637,6 +672,16 @@ function SkillEditDialog({
       });
       if (speedMessage) problems.push(speedMessage);
     }
+    // 升级需角色累计等级可留空（= 0 = 不限）；填了就必须是 0~上限 的整数
+    if (row.upgradeLevelReq.trim() !== "") {
+      const levelMessage = checkNumber(row.upgradeLevelReq, {
+        name: `第 ${level} 级的升级需角色等级`,
+        min: 0,
+        max: SKILL_UPGRADE_LEVEL_REQ_MAX,
+        int: true,
+      });
+      if (levelMessage) problems.push(levelMessage);
+    }
     // 伤害系数只属于伤害技能（#1680）：状态技能整份清空、也不校验残留列 ——
     // 否则把一条技能从主动改成状态后，会卡在「第 3 级的倍率必须是数字」这种无关红字上
     if (!isStatusSkill) {
@@ -658,23 +703,15 @@ function SkillEditDialog({
    */
   const specialValue = (on: boolean, text: string): number => (!isStatusSkill && on ? Number(text) : 0);
 
-  /** 提交用的伤害系数（与冷却 / 蓝耗同源于 tierRows：状态清空 / 基础攻击留一档 / 其余照发） */
+  /** 提交用的伤害系数（与冷却 / 蓝耗同源于 tierRows：状态清空 / 其余照发） */
   const coefficientPayload: DamageCoefficient[] = isStatusSkill
     ? []
-    : locked
-      ? [
-          {
-            baseType: tierRows[0]?.baseType || "physicalAttack",
-            baseTypeRate: tierRows[0]?.baseTypeRate?.trim() ? Number(tierRows[0].baseTypeRate) : 1,
-          },
-        ]
-      : tierRows.map((row) => ({ baseType: row.baseType, baseTypeRate: Number(row.baseTypeRate) }));
+    : tierRows.map((row) => ({ baseType: row.baseType, baseTypeRate: Number(row.baseTypeRate) }));
 
   const submit = async () => {
     setSubmitting(true);
     await onSubmit({
-      // 基础攻击技能（#1743）：标记本身 + 固定值。表单已经压过一遍，这里再兜一次 ——
-      // 只要勾着，提交上去的就一定是那套值（服务端还会归一，三层同口径）
+      // 基础攻击技能（#1743）：标记与固定值一起发，冷却可配（#2392）；表单已压过一遍，服务端还会归一
       isBasicAttack: form.isBasicAttack,
       label: form.label.trim(),
       icon: form.icon.trim(),
@@ -694,12 +731,15 @@ function SkillEditDialog({
       mpCosts: tierRows.map((row) => Number(row.mpCost)),
       // 留空 = 0 = 该级继承角色基础倍率（#2389）；与冷却 / 蓝耗同源于 tierRows
       actionSpeeds: tierRows.map((row) => (row.actionSpeed.trim() === "" ? 0 : Number(row.actionSpeed))),
+      // 留空 = 0 = 升到该级不限角色累计等级（2026-12-26）
+      upgradeLevelReqs: tierRows.map((row) => (row.upgradeLevelReq.trim() === "" ? 0 : Number(row.upgradeLevelReq))),
       distance: Number(form.distance),
       aoeRadius: Number(form.aoeRadius),
       maxTargets: Number(form.maxTargets),
       levelReq: Number(form.levelReq),
       requireTarget: form.requireTarget,
       canAuto: form.canAuto,
+      autoBorderKey: form.canAuto ? form.autoBorderKey.trim() : "",
       statusId: form.statusId,
       occupation: form.occupation as UpdateSkill["occupation"],
       // 特殊效果（#1691）：状态技能 / 未勾选一律 0；勾中才发原值
@@ -755,11 +795,9 @@ function SkillEditDialog({
             每个职业的「普通攻击」（客户端左键点怪放的那一发）。勾上后固定为：
             分类 <b className="font-medium text-ink-4">主动</b>、目标 <b className="font-medium text-ink-4">单体</b>、
             行为 <b className="font-medium text-ink-4">单体攻击</b>、等级需求 <b className="font-medium text-ink-4">1</b>、
-            冷却 <b className="font-medium text-ink-4">1 秒</b>、
-            蓝耗 <b className="font-medium text-ink-4">0 点</b>、倍率 <b className="font-medium text-ink-4">只有 1 级</b>、
             <b className="font-medium text-ink-4">不挂状态</b>、
-            <b className="font-medium text-ink-4">没有任何特殊效果</b>。该技能永远 1 级
-            （玩家侧没有升级按钮、也不能放快捷键）。
+            <b className="font-medium text-ink-4">没有任何特殊效果</b>。
+            冷却 / 蓝耗 / 动作速度 / 倍率按等级可配，也可以升级（与其余技能共用同一张等级表，可绑快捷键）。
           </span>
         </span>
       </label>
@@ -921,6 +959,27 @@ function SkillEditDialog({
         </div>
       </div>
       {/*
+        客户端右键「允许自动释放」后，快捷栏显示这个边框；服务端 canAuto = 0 时客户端根本设不了，
+        所以没勾上面的「可被自动战斗释放」就不让选边框，提交时也会压成空串。
+      */}
+      <Field
+        label="自动释放边框"
+        hint="客户端右键允许自动释放该技能后，快捷栏显示这圈边框；留空 = 不显示。偏移 / 缩放跟随「装备边框」页的配置"
+      >
+        <EntityPickButton
+          value={form.canAuto ? form.autoBorderKey : ""}
+          options={borderOptions}
+          disabled={!form.canAuto}
+          onChange={(autoBorderKey) => set("autoBorderKey", autoBorderKey)}
+          imageSize={48}
+          pickerTitle="选择自动释放边框"
+          placeholder="点这里挑自动释放边框"
+          hint="点一项即选中；列表里是会动的边框预览 + 素材 key。底栏「清除」= 不显示边框。要调偏移 / 缩放请去「装备边框」页改这个 key 的配置。"
+          emptyHint="边框清单还没有条目 —— 先去「装备边框」页点「新增边框」加几条。"
+          onClear={() => set("autoBorderKey", "")}
+        />
+      </Field>
+      {/*
         特殊效果（#1691）：释放限制只有距离 / 等级，其余都是「这个技能做了什么」，
         按需勾选 —— 勾中才出现对应输入，不勾 = 没有该项（提交 0）。
         状态技能整段不渲染：技能只负责释放，属性在状态页按等级配。
@@ -1033,43 +1092,41 @@ function SkillEditDialog({
         </div>
       )}
       {/*
-        按等级配置：冷却 / 蓝耗 / 伤害系数共用同一张表、同一个等级（第 N 行 = 第 N 级），
-        整份替换；一个「加一级」同时补三列、删除一次删整级，三条数组必然等长。
-        每一行的格都要填（0 也是值）；等级超出档数时服务端取最后一档。
+        按等级配置：冷却 / 蓝耗 / 动作速度 / 升级需角色等级 / 伤害系数共用同一张表、
+        同一个等级（第 N 行 = 第 N 级），整份替换；一个「加一级」同时补各列、删除一次删整级，
+        各数组必然等长。冷却与耗蓝每行的格都要填（0 也是值）；动作速度与升级需角色等级
+        留空 = 0（继承 / 不限）；等级超出档数时服务端取最后一档。
       */}
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-medium text-ink-4">
-            {locked
-              ? "按等级配置（基础攻击固定：1 级、冷却 1 秒、蓝耗 0 点，动作速度与倍率可调，不能加档）"
-              : `按等级配置（冷却 / 蓝耗 / 动作速度 / 伤害系数共用同一等级，最多 ${SKILL_LEVEL_MAX_LEVELS} 级；冷却 0 = 不限制、动作速度留空或 0 = 继承角色基础倍率）`}
+            {`按等级配置（冷却 / 蓝耗 / 动作速度 / 升级需角色等级 / 伤害系数共用同一等级，最多 ${SKILL_LEVEL_MAX_LEVELS} 级；冷却 0 = 不限制、动作速度留空或 0 = 继承角色基础倍率、升级需角色等级 0 或留空 = 不限并按角色累计等级判）`}
           </span>
-          {locked ? null : (
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={form.tiers.length >= SKILL_LEVEL_MAX_LEVELS}
-              // 新档默认复制上一行（改哪级就填哪级，没改的档行为与上一级一致）
-              onClick={() => {
-                const last = form.tiers[form.tiers.length - 1];
-                setForm({
-                  ...form,
-                  tiers: [
-                    ...form.tiers,
-                    {
-                      cooldown: last?.cooldown ?? "1",
-                      mpCost: last?.mpCost ?? "0",
-                      actionSpeed: last?.actionSpeed ?? "",
-                      baseType: last?.baseType || "physicalAttack",
-                      baseTypeRate: last?.baseTypeRate?.trim() ? last.baseTypeRate : "1",
-                    },
-                  ],
-                });
-              }}
-            >
-              加一级
-            </Button>
-          )}
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={form.tiers.length >= SKILL_LEVEL_MAX_LEVELS}
+            // 新档默认复制上一行（改哪级就填哪级，没改的档行为与上一级一致）
+            onClick={() => {
+              const last = form.tiers[form.tiers.length - 1];
+              setForm({
+                ...form,
+                tiers: [
+                  ...form.tiers,
+                  {
+                    cooldown: last?.cooldown ?? "1",
+                    mpCost: last?.mpCost ?? "0",
+                    actionSpeed: last?.actionSpeed ?? "",
+                    upgradeLevelReq: last?.upgradeLevelReq ?? "",
+                    baseType: last?.baseType || "physicalAttack",
+                    baseTypeRate: last?.baseTypeRate?.trim() ? last.baseTypeRate : "1",
+                  },
+                ],
+              });
+            }}
+          >
+            加一级
+          </Button>
         </div>
         <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-0/40 p-4">
           {form.tiers.length === 0 ? (
@@ -1083,6 +1140,7 @@ function SkillEditDialog({
               <span className="w-24">冷却（秒）</span>
               <span className="w-24">耗蓝（点）</span>
               <span className="w-28">动作速度（轮/秒）</span>
+              <span className="w-28">需角色等级</span>
               {isStatusSkill ? null : (
                 <>
                   <span className="w-32">收益基数</span>
@@ -1102,7 +1160,6 @@ function SkillEditDialog({
                   step={0.1}
                   aria-label={`第 ${index + 1} 级冷却`}
                   value={row.cooldown}
-                  disabled={locked}
                   onChange={(event) => setTier(index, "cooldown", event.target.value)}
                 />
               </div>
@@ -1112,7 +1169,6 @@ function SkillEditDialog({
                   min={0}
                   aria-label={`第 ${index + 1} 级耗蓝`}
                   value={row.mpCost}
-                  disabled={locked}
                   onChange={(event) => setTier(index, "mpCost", event.target.value)}
                 />
               </div>
@@ -1126,6 +1182,18 @@ function SkillEditDialog({
                   aria-label={`第 ${index + 1} 级动作速度`}
                   value={row.actionSpeed}
                   onChange={(event) => setTier(index, "actionSpeed", event.target.value)}
+                />
+              </div>
+              <div className="w-28">
+                <Input
+                  type="number"
+                  min={0}
+                  max={SKILL_UPGRADE_LEVEL_REQ_MAX}
+                  step={1}
+                  placeholder="不限"
+                  aria-label={`第 ${index + 1} 级升级需角色等级`}
+                  value={row.upgradeLevelReq}
+                  onChange={(event) => setTier(index, "upgradeLevelReq", event.target.value)}
                 />
               </div>
               {isStatusSkill ? null : (
@@ -1157,16 +1225,14 @@ function SkillEditDialog({
                   </div>
                 </>
               )}
-              {locked ? null : (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  className="text-ember-hi"
-                  onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}
-                >
-                  删除
-                </Button>
-              )}
+              <Button
+                size="xs"
+                variant="ghost"
+                className="text-ember-hi"
+                onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}
+              >
+                删除
+              </Button>
             </div>
           ))}
         </div>
@@ -1189,7 +1255,7 @@ function emptyCreateForm() {
     id: "9004",
     // 归属（#1696）：角色也能建。id 段位就是归属的另一种写法，两者必须一致
     owner: "monster",
-    /** 基础攻击技能（#1743）：勾上后固定值由 submit 写死 */
+    /** 基础攻击技能（#1743）：勾上后固定值由 submit 归一，冷却可配（#2392） */
     isBasicAttack: false,
     // 角色技能归哪个职业（全职业 = 三栏都有）；怪物技能服务端固定按全职业处理
     occupation: "4",
@@ -1337,8 +1403,8 @@ function SkillCreateDialog({
       behavior: (form.isBasicAttack ? "attack" : form.behavior) as CreateSkill["behavior"],
       action: form.action.trim(),
       // 冷却 / 蓝耗按等级（#1684）：这个简易表单只给 1 级，细调进「编辑」；
-      // 基础攻击固定 1 秒 / 0 点（#1743）
-      cooldowns: [form.isBasicAttack ? 1 : Number(form.cooldown)],
+      // 基础攻击的冷却也可配（#2392），蓝耗建行后到「编辑」里调
+      cooldowns: [Number(form.cooldown)],
       mpCosts: [0],
       distance: Number(form.distance),
       aoeRadius: Number(form.aoeRadius),
@@ -1394,9 +1460,8 @@ function SkillCreateDialog({
           <span className="font-medium text-ink-1">是否为基础攻击技能</span>
           <span className="mt-1 block leading-relaxed text-ink-5">
             每个职业的「普通攻击」（客户端左键点怪放的那一发）。
-            勾上后固定为：分类主动、目标单体、行为单体攻击、等级需求 1、冷却 1 秒、
-            蓝耗 0 点、倍率只有 1 级、不挂状态、没有任何特殊效果；该技能永远 1 级，
-            玩家侧没有升级按钮、也不能放快捷键。
+            勾上后分类主动、目标单体、行为单体攻击、等级需求 1、不挂状态、没有任何特殊效果；
+            冷却 / 蓝耗 / 动作速度 / 倍率按等级可配、可以升级，也能绑快捷键。
           </span>
         </span>
       </label>
@@ -1472,8 +1537,8 @@ function SkillCreateDialog({
             ))}
           </Select>
         </Field>
-        <Field label="1 级冷却（秒）" hint={form.isBasicAttack ? "基础攻击固定 1 秒" : "建行后进「编辑」按等级继续加档；0 = 不限制"}>
-          <Input value={form.cooldown} disabled={form.isBasicAttack} onChange={(event) => set("cooldown", event.target.value)} />
+        <Field label="1 级冷却（秒）" hint={form.isBasicAttack ? "基础攻击也可配（默认 1 秒）；建行后进「编辑」调蓝耗；0 = 不限制" : "建行后进「编辑」按等级继续加档；0 = 不限制"}>
+          <Input value={form.cooldown} onChange={(event) => set("cooldown", event.target.value)} />
         </Field>
         <Field label="施法距离" hint="状态型忽略距离">
           <Input value={form.distance} onChange={(event) => set("distance", event.target.value)} />
@@ -1562,6 +1627,9 @@ export function SkillsPage() {
   const [removingId, setRemovingId] = useState<string | null>(null);
   /** 可挂载的状态清单（挂载状态下拉用；状态数量很少，一次拉满） */
   const [statusOptions, setStatusOptions] = useState<Status[]>([]);
+  /** 边框清单（与物品 / 礼包同源）：挂载预拉，本页只引用 key；效果跟随边框清单自己的配置 */
+  const [borderItems, setBorderItems] = useState<AppearanceItem[]>([]);
+  const borderOptions = useMemo(() => appearanceOptions("border", borderItems), [borderItems]);
 
   /** 拉状态清单（「挂载状态」下拉用） */
   const reloadStatuses = useCallback(async () => {
@@ -1571,6 +1639,21 @@ export function SkillsPage() {
     } catch {
       /* 挂载状态下拉拉不到不影响主流程：编辑时保留原值即可 */
     }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void equipmentBorderApi
+      .get()
+      .then((data) => {
+        if (!cancelled) setBorderItems(data.items ?? []);
+      })
+      .catch(() => {
+        /* 请求层已统一提示；清单空着，选择器会说明去「装备边框」页加 */
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const load = useCallback(async () => {
@@ -1706,7 +1789,7 @@ export function SkillsPage() {
             角色 1000~8999、怪物 9000~9999。角色技能建完直接进对应职业的技能列表；怪物技能建完
             要在「怪物配置」里挂到具体的怪才会被释放。保存后随配置快照下发客户端 ——
             动作锁一律跟随动画（全技能通用，不可配），状态型技能必须指定要挂载的状态。
-            「基础攻击」是该职业的普通攻击（客户端左键点怪放的那一发）：字段全锁、永远 1 级。</>}
+            「基础攻击」是该职业的普通攻击（客户端左键点怪放的那一发）：身份字段固定，冷却 / 蓝耗 / 动作速度 / 倍率按等级可配、可升级。</>}
       />
 
       <FilterBar loading={loading} onSearch={submitSearch} onReset={resetSearch}>
@@ -1829,7 +1912,7 @@ export function SkillsPage() {
                     <td className={`${tdClass} font-medium text-ink-1`}>
                       <span className="flex items-center gap-2">
                         {item.label}
-                        {/* 基础攻击（#1743）：每个职业的普通攻击，字段全锁、不能升级 */}
+                        {/* 基础攻击（#1743）：每个职业的普通攻击，身份字段固定、可升级 */}
                         {item.isBasicAttack ? <Badge tone="jade">基础攻击</Badge> : null}
                       </span>
                     </td>
@@ -1863,6 +1946,7 @@ export function SkillsPage() {
                     <td className={`${tdClass} text-xs text-ink-4`}>{specialSummary(item)}</td>
                     <td className={tdClass}>
                       <Badge tone={item.canAuto ? "jade" : "muted"}>{item.canAuto ? "可自动" : "手动"}</Badge>
+                      {item.autoBorderKey ? <div className="mt-0.5 font-mono text-[10px] text-ink-5">{item.autoBorderKey}</div> : null}
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
                       <div>{status ? status.label : item.statusId || <span className="text-ink-6">（不挂）</span>}</div>
@@ -1910,6 +1994,7 @@ export function SkillsPage() {
         open={dialogOpen}
         initial={editing}
         statusOptions={statusOptions}
+        borderOptions={borderOptions}
         onCancel={() => {
           setDialogOpen(false);
           setEditing(null);

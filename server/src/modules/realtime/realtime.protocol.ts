@@ -481,7 +481,7 @@ export interface RealtimeSettleError {
    * `stunned`（#826 第三批）是「一·五 控制」这道闸：眩晕 / 麻痹中不能出手。
    * 它排在 `dead` 之后、`cross_map` 之前，客户端表现与 `dead` 同类（这一发没打出去）。
    */
-  rejected?: "dead" | "cross_map" | "range" | "cooldown" | "mp" | "rate" | "stunned";
+  rejected?: "dead" | "cross_map" | "range" | "cooldown" | "mp" | "stunned";
   /** 冷却闸专用：还要等多少毫秒（`rejected: "cooldown"` 时给） */
   remainMs?: number;
   /** 耗蓝闸专用：这一发需要多少法力（`rejected: "mp"` 时给，客户端可飘「蓝不足 40/12」） */

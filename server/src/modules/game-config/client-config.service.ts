@@ -19,6 +19,7 @@ import { MoneyItemDto } from "./dto/money-item.dto";
 import { GiftPackDto } from "./dto/gift-pack.dto";
 import { ItemDto } from "./dto/item.dto";
 import { LevelScrollDto } from "./dto/level-scroll.dto";
+import { SkillDto } from "./dto/skill.dto";
 import { SkillBookDto } from "./dto/skill-book.dto";
 import { ReturnStoneDto } from "./dto/return-stone.dto";
 import { RedPacketDto } from "./dto/red-packet.dto";
@@ -144,7 +145,7 @@ export class ClientConfigService {
       dropTables: this.drop.listTables().list,
       monsterDrops: this.drop.listMonsterDrops({ ...ALL }).list,
       // #367：技能与状态的整份配置（角色 + 怪物），客户端按 owner 分流消费
-      skills: this.gameConfig.listSkills({ ...ALL }).list,
+      skills: this.skillDtos(),
       statuses: this.gameConfig.listStatuses({ ...ALL }).list,
       // #396：任务配置（主线链 / 日常 / 单目标 / 奖励）
       // #2199：任务类型从任务链派生，链上的每一环都继承链的 kind
@@ -181,6 +182,19 @@ export class ClientConfigService {
       // 素材与资源清单在客户端，这里只下发 key 映射 —— 运营换组合不重打客户端包
       equipmentAppearance: this.equipmentAppearance.appearance(),
     };
+  }
+
+  /**
+   * 技能快照段（2026-12-26）：自动释放边框效果与礼包 / 物品同口径 ——
+   * 技能只存 `auto_border_key`，`autoBorderEffect` 按 key 从「装备边框」清单取，运营在边框页调一次
+   * 所有引用它的技能一起生效；客户端不另存 x/y/scale。
+   */
+  private skillDtos(): SkillDto[] {
+    const effects = this.borderEffectsByKey();
+    return this.gameConfig.listSkills({ ...ALL }).list.map((dto) => {
+      dto.autoBorderEffect = dto.autoBorderKey ? (effects.get(dto.autoBorderKey) ?? null) : null;
+      return dto;
+    });
   }
 
   /**

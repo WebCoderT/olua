@@ -34722,7 +34722,7 @@
           },
           "isBasicAttack": {
             "type": "boolean",
-            "description": "是否为基础攻击技能（#1743）：每个职业的「普通攻击」，客户端左键点怪放的就是它。\n\n标上之后分类 / 目标类型 / 释放行为 / 等级需求 / 动作锁 / 冷却 / 蓝耗 / 系数档数 / 挂载状态 / 四个特效槽位 / 特殊效果**全部固定**，写入时由服务端归一；技能不可升级（`skill-upgrade` 直接拒），客户端也不允许把它放快捷键。"
+            "description": "是否为基础攻击技能（#1743）：每个职业的「普通攻击」，客户端左键点怪放的就是它。\n\n标上之后分类 / 目标类型 / 释放行为 / 等级需求 / 挂载状态 / 特殊效果**全部固定**，写入时由服务端归一；冷却、蓝耗、动作速度与伤害系数按等级可配（未配冷却 / 蓝耗默认 1 秒 / 0 点），可以升级（与其余技能共用同一套档位上限），也能绑快捷键。"
           },
           "targetType": {
             "type": "string",
@@ -34792,6 +34792,13 @@
               "type": "number"
             }
           },
+          "upgradeLevelReqs": {
+            "description": "按等级的升级等级条件（2026-12-26）：数组下标 + 1 = **目标技能等级**，值 = 升到该级所需角色**累计等级**（含转生累计）。0 / 空数组 = 不限；等级超出数组长度取最后一档。\n\n只影响 `POST /roles/:id/skill-upgrade`，不影响学习 / 施法（那两处仍看 `levelReq`）。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "distance": {
             "type": "number",
             "description": "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。注意不是伤害半径"
@@ -34830,6 +34837,14 @@
           "canAuto": {
             "type": "boolean",
             "description": "是否可被自动战斗 / 挂机释放"
+          },
+          "autoBorderKey": {
+            "type": "string",
+            "description": "客户端右键允许自动释放后快捷栏显示的边框 key（如 border-30135；空串 = 不显示）。只有服务端 canAuto = true 且客户端也允许自动释放时才显示；效果跟随边框清单里该 key 自己的配置"
+          },
+          "autoBorderEffect": {
+            "type": "object",
+            "description": "自动释放边框显示效果（由快照按 autoBorderKey 取边框清单自己的配置；空 = 无边框或清单没有该项）"
           },
           "occupation": {
             "type": "string",
@@ -34894,6 +34909,7 @@
           "cooldowns",
           "mpCosts",
           "actionSpeeds",
+          "upgradeLevelReqs",
           "distance",
           "aoeRadius",
           "maxTargets",
@@ -34903,6 +34919,8 @@
           "statusId",
           "requireTarget",
           "canAuto",
+          "autoBorderKey",
+          "autoBorderEffect",
           "occupation",
           "pushDistance",
           "pushChance",
@@ -34962,7 +34980,7 @@
           },
           "isBasicAttack": {
             "type": "boolean",
-            "description": "是否为基础攻击技能（#1743）：每个职业的「普通攻击」。\n\n打开后分类 / 目标类型 / 释放行为 / 等级需求 / 动作锁 / 冷却（1 秒）/ 蓝耗（0 点）/ 系数档数（1 档）/ 挂载状态（不挂）/ 四个特效槽位 / 特殊效果全部固定 —— 传了别的值也不认，服务端落库前一律归一。伤害系数**只能 1 档**，多传直接 400。"
+            "description": "是否为基础攻击技能（#1743）：每个职业的「普通攻击」。\n\n打开后分类 / 目标类型 / 释放行为 / 等级需求 / 挂载状态（不挂）/ 特殊效果全部固定 —— 传了别的值也不认，服务端落库前一律归一。冷却、蓝耗、动作速度与伤害系数按等级可配，未配冷却 / 蓝耗默认 1 秒 / 0 点，伤害系数不能为空（其余与普通技能同一套上限与升级口径）。"
           },
           "category": {
             "type": "string",
@@ -35034,6 +35052,13 @@
               "type": "number"
             }
           },
+          "upgradeLevelReqs": {
+            "description": "按等级的升级等级条件（2026-12-26，**整份替换**，不传则不改）：下标 + 1 = 目标技能等级，值 = 升到该级所需角色累计等级；0 / 留空 = 不限，超出数组长度取最后一档。\n\n最多 50 档，单档 0~999 的整数。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "distance": {
             "type": "number",
             "description": "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。不是伤害半径",
@@ -35081,6 +35106,10 @@
           "canAuto": {
             "type": "boolean",
             "description": "是否可被自动战斗 / 挂机释放"
+          },
+          "autoBorderKey": {
+            "type": "string",
+            "description": "客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串）"
           },
           "occupation": {
             "type": "string",
@@ -35151,7 +35180,7 @@
           },
           "isBasicAttack": {
             "type": "boolean",
-            "description": "是否为基础攻击技能（#1743）：每个职业的「普通攻击」。\n\n打开后分类 / 目标类型 / 释放行为 / 等级需求 / 动作锁 / 冷却（1 秒）/ 蓝耗（0 点）/ 系数档数（1 档）/ 挂载状态（不挂）/ 四个特效槽位 / 特殊效果全部固定 —— 传了别的值也不认，服务端落库前一律归一。伤害系数**只能 1 档**，多传直接 400。"
+            "description": "是否为基础攻击技能（#1743）：每个职业的「普通攻击」。\n\n打开后分类 / 目标类型 / 释放行为 / 等级需求 / 挂载状态（不挂）/ 特殊效果全部固定 —— 传了别的值也不认，服务端落库前一律归一。冷却、蓝耗、动作速度与伤害系数按等级可配，未配冷却 / 蓝耗默认 1 秒 / 0 点，伤害系数不能为空（其余与普通技能同一套上限与升级口径）。"
           },
           "category": {
             "type": "string",
@@ -35223,6 +35252,13 @@
               "type": "number"
             }
           },
+          "upgradeLevelReqs": {
+            "description": "按等级的升级等级条件（2026-12-26，**整份替换**，不传则不改）：下标 + 1 = 目标技能等级，值 = 升到该级所需角色累计等级；0 / 留空 = 不限，超出数组长度取最后一档。\n\n最多 50 档，单档 0~999 的整数。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "distance": {
             "type": "number",
             "description": "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。不是伤害半径",
@@ -35270,6 +35306,10 @@
           "canAuto": {
             "type": "boolean",
             "description": "是否可被自动战斗 / 挂机释放"
+          },
+          "autoBorderKey": {
+            "type": "string",
+            "description": "客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串）"
           },
           "occupation": {
             "type": "string",

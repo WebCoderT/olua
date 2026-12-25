@@ -73,9 +73,10 @@ import { RED_PACKET_STACK_DEFAULT, redPacketDraftOf } from "../../common/constan
 import { parseNobleDiscount, serializeNobleStatusIds } from "../../common/constants/nobles";
 import { MapType } from "../../common/constants/map-config";
 import { audioPathProblem } from "../../common/constants/audio";
-import { serializeCooldowns } from "../../common/constants/skill-cooldown";
-import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
+import { parseCooldownsJson, serializeCooldowns } from "../../common/constants/skill-cooldown";
+import { parseMpCostsJson, serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { serializeActionSpeeds } from "../../common/constants/skill-action-speed";
+import { serializeUpgradeLevelReqs } from "../../common/constants/skill-upgrade-level-req";
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
 import { appearanceKeyProblem } from "../../common/constants/equipment-appearance";
 import { LOTTERY_ENABLED_POOL_MAX, LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
@@ -2945,6 +2946,8 @@ export class GameConfigService {
     if (dto.mpCosts !== undefined) next.mp_costs = serializeMpCosts(dto.mpCosts);
     // 按等级动作速度（#2389）：整份替换；空数组 = 全部继承角色基础倍率（不是「不改」）
     if (dto.actionSpeeds !== undefined) next.action_speeds = serializeActionSpeeds(dto.actionSpeeds);
+    // 按等级升级等级条件（2026-12-26）：整份替换；空数组 = 全部不限
+    if (dto.upgradeLevelReqs !== undefined) next.upgrade_level_reqs = serializeUpgradeLevelReqs(dto.upgradeLevelReqs);
     if (dto.distance !== undefined) next.distance = dto.distance;
     // #2216：伤害半径 / 命中上限与施法距离分开存；0 = 沿用旧口径（结算侧判回退）
     if (dto.aoeRadius !== undefined) next.aoe_radius = dto.aoeRadius;
@@ -2959,6 +2962,7 @@ export class GameConfigService {
     if (dto.statusId !== undefined) next.status_id = dto.statusId;
     if (dto.requireTarget !== undefined) next.require_target = dto.requireTarget ? 1 : 0;
     if (dto.canAuto !== undefined) next.can_auto = dto.canAuto ? 1 : 0;
+    if (dto.autoBorderKey !== undefined) next.auto_border_key = dto.autoBorderKey.trim();
     // #603 第十一域：职业归属与击退距离也可改（前者决定技能栏归谁，后者只对单体技能生效）
     if (dto.occupation !== undefined) next.occupation = dto.occupation;
     if (dto.pushDistance !== undefined) next.push_distance = dto.pushDistance;
@@ -3051,6 +3055,8 @@ export class GameConfigService {
       mp_costs: serializeMpCosts(dto.mpCosts),
       // 按等级动作速度（#2389）：不传 = '[]'（全部继承角色基础倍率）
       action_speeds: serializeActionSpeeds(dto.actionSpeeds),
+      // 按等级升级等级条件（2026-12-26）：不传 = '[]'（全部等级不限）
+      upgrade_level_reqs: serializeUpgradeLevelReqs(dto.upgradeLevelReqs),
       distance: dto.distance ?? 0,
       // #2216：默认 0 = 沿用旧口径（半径=施法距离、上限=8），配了才用独立值
       aoe_radius: dto.aoeRadius ?? 0,
@@ -3063,6 +3069,7 @@ export class GameConfigService {
       status_id: dto.statusId ?? "",
       require_target: dto.requireTarget === false ? 0 : 1,
       can_auto: dto.canAuto === true ? 1 : 0,
+      auto_border_key: (dto.autoBorderKey ?? "").trim(),
       // 怪物技能没有「归哪个职业」的语义（服务端 AI 释放），一律全职业；
       // 角色技能（#1696）靠这一列决定出现在哪一栏的技能列表里，缺省同样「全职业」
       occupation: dto.occupation ?? "4",
@@ -3764,22 +3771,23 @@ export class GameConfigService {
   // —— 内部 ——
 
   /**
-   * 基础攻击技能的固定值（#1743 / #1748）
+   * 基础攻击技能的固定值（#1743 / #1748 / #2392 / 2026-12-26 放开升级）
    *
-   * 每个职业的「普通攻击」= 客户端左键点怪放的那一发。它不该有等级、消耗、状态、特效，
+   * 每个职业的「普通攻击」= 客户端左键点怪放的那一发。它仍不该有状态、特殊效果，
    * 也不该击退 / 暴击 / 破防 —— 这些「都是这个技能做了什么」的开关一旦打开，普通攻击就
-   * 变成了第二条成长线（玩家点一下就带走一片）。所以标记一勾，**服务端直接把这些字段
-   * 写死**，不依赖管理端有没有禁用控件：后台绕过表单直接 PATCH 也归一。
+   * 不再是普通攻击。所以标记一勾，**服务端直接把这些字段写死**，不依赖管理端有没有禁用控件：
+   * 后台绕过表单直接 PATCH 也归一。
    *
    * 只归一「不该变的」；`action` / `distance` / `occupation` / `label` / `icon` /
-   * `description` 仍可配（动作要跟武器动画走，距离是贴脸还是够得着）。
+   * `description` / `cooldowns` / `mp_costs` / `action_speeds` / `upgrade_level_reqs` /
+   * `auto_border_key` / `damage_coefficients` 全可配 ——
+   * 冷却、蓝耗、动作速度、升级等级条件与倍率按等级成表，**普通攻击现在也可以升级**（与其余技能同一套档数口径）。
    *
    * `can_auto` 也归一到 1（#1748）：普攻本来就是战斗里自动出手的那一发 —— 自动战斗要
    * 「已学习且 canAuto 的技能」才肯开（`AutoBattle`），`findAutoSkill()` 也按这一列挑默认
    * 出手技能。允许它关掉，等于允许配出一个「能点、但永远挂不了机」的普攻。
    *
-   * 伤害系数**只允许 1 档**且不能为空：截断是静默丢配置（运营以为还留着 11 档），
-   * 所以多档直接 400；空表则普通攻击恒 0 伤害，同样 400。
+   * 伤害系数仍不能为空：空表则普通攻击恒 0 伤害，同样 400。
    */
   private normalizeBasicAttack(row: SkillRow): void {
     const coefficients = parseDamageCoefficients(row.damage_coefficients);
@@ -3787,12 +3795,6 @@ export class GameConfigService {
       throw new BizException(
         BizCode.PARAM_INVALID,
         `基础攻击技能必须配 1 级伤害系数（技能 ${row.id}）—— 没有倍率就没有伤害`,
-      );
-    }
-    if (coefficients.length > 1) {
-      throw new BizException(
-        BizCode.PARAM_INVALID,
-        `基础攻击技能只能有 1 级伤害系数（技能 ${row.id} 现在有 ${coefficients.length} 级），请先删到 1 档再勾选`,
       );
     }
     // 分类主动 / 目标单体 / 行为单体攻击 / 等级 1
@@ -3803,9 +3805,12 @@ export class GameConfigService {
     row.require_target = 1;
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能
     row.can_auto = 1;
-    // 冷却 1 秒、蓝耗 0 点，且只有 1 档（不存在「第 2 级便宜一点」）
-    row.cooldowns = serializeCooldowns([1]);
-    row.mp_costs = serializeMpCosts([0]);
+    // 冷却 / 蓝耗放开可配且可升多级：未配时沿用出厂默认 1 秒 / 0 点，
+    // 多档合法（与 skills.cooldowns / mp_costs 同一套上限与校验）
+    const cooldowns = parseCooldownsJson(row.cooldowns);
+    const mpCosts = parseMpCostsJson(row.mp_costs);
+    row.cooldowns = serializeCooldowns(cooldowns.length ? cooldowns : [1]);
+    row.mp_costs = serializeMpCosts(mpCosts.length ? mpCosts : [0]);
     // 不挂状态。两条特效**都不清**：动作伴随（#1755 起可配，0 仍合法 = 只播动作）、
     // 目标伴随（#1752 同一取向）—— 普攻同样是主动技，配不配特效是运营的表现选择，
     // 不是安全边界。这里只归一「会让伤害 / 判定变样」的字段

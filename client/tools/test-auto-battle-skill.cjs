@@ -195,7 +195,7 @@ try {
   );
   check("不再整表扫描（skills.forEach）", !/skills\.forEach/.test(entriesBody), "这正是「法师砍怪」的成因");
   check("按 id 逐个查配置（skills.get）", /skills\.get\(skillId\)/.test(entriesBody));
-  check("判「可被自动战斗释放」（canAuto）", /config\.canAuto/.test(entriesBody));
+  check("判「服务端 + 客户端双允许自动释放」（isSkillAutoAllowed）", /isSkillAutoAllowed\(skillId, role\.id\)/.test(entriesBody));
   check("判「已学习」（role.skills[skillId]）", /role\.skills\[skillId\]/.test(entriesBody));
 
   const candidatesBody = methodBody(skillManager, "static autoSkillCandidates(");

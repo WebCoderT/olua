@@ -12,6 +12,7 @@ import EffectManager from "./EffectManager";
 import { orderAutoSkillCandidates, pickReadyAutoSkill } from "./skill-rotation";
 import SoundManager from "./SoundManager";
 import StorageManager from "./StorageManager";
+import { isSkillAutoAllowed } from "./storage/skill-auto-cast";
 
 /** 自动战斗的候选技能条目（排序前的原始清单：#2049） */
 interface AutoSkillEntry {
@@ -24,8 +25,8 @@ interface AutoSkillEntry {
 /**
  * 技能管理器
  * 技能触发的统一入口：学习校验 → 冷却校验 → 单体目标补全/距离校验 → 记录冷却 → 调用技能实现（动画与结算由技能实现自行处理）
- * 玩家手动释放（release）时，canAuto 技能没有可打目标/目标超出距离会委托 AutoBattle 自动接战（快速攻击）；
- * 自动战斗出手（releaseAuto）则不再委托，避免互相递归
+ * 玩家手动释放（release）时，客户端已开启自动释放的技能没有可打目标/目标超出距离会委托
+ * AutoBattle 自动接战（快速攻击）；自动战斗出手（releaseAuto）则不再委托，避免互相递归
  * 施法上下文由组合根（Game）通过 setContextProvider 注入（来源为 RoleDisplay，天然持有角色/目标/怪物容器）
  *
  * 客户端**不做**任何位移与伤害：怪物的位置归服务端 AI（#670），伤害归服务端结算（#34/#541）。
@@ -95,7 +96,7 @@ export default class SkillManager {
   }
 
   /**
-   * 本职业「已学习 + 可自动释放（canAuto）」的技能条目，按配置顺序（**排序前**的原始清单，#2049）
+   * 本职业「已学习 + 服务端允许（canAuto）+ 客户端右键允许」的技能条目，按配置顺序（**排序前**的原始清单，#2049）
    *
    * 候选来源必须是 `oeccupationSkills.get(职业)`，不能扫整张 `skills` 表（#1774）：
    * 建号把「`owner = role` 的全部技能」发成 1 级（`initial-role.buildInitialSkills`，不看职业），
@@ -111,7 +112,8 @@ export default class SkillManager {
     for (const skillId of oeccupationSkills.get(role.occupation) ?? []) {
       const config = skills.get(skillId);
       const level = role.skills[skillId];
-      if (!config || !config.canAuto || !level) continue;
+      // 双闸：服务端 canAuto 与客户端右键开关都允许（isSkillAutoAllowed 内部已校验 config.canAuto）
+      if (!config || !isSkillAutoAllowed(skillId, role.id) || !level) continue;
       entries.push({ id: skillId, config, level });
     }
     return entries;
@@ -210,14 +212,14 @@ export default class SkillManager {
     if (config.targetType === SkillTargetType.SINGLE && config.requireTarget !== false) {
       if (!target || !isValid(target)) target = context.monsters.getNearestMonster(context.caster.getWorldPosition(), config.distance);
       if (!target) {
-        // 可自动释放的技能：交给 AutoBattle 自动选最近的怪物并走位到范围内（快速攻击）
-        if (!fromAutoBattle && config.canAuto && AutoBattle.requestSkill(skillId, null)) return true;
+        // 服务端允许自动释放且玩家右键开了客户端开关：交给 AutoBattle 自动选怪并走位到范围内（快速攻击）
+        if (!fromAutoBattle && isSkillAutoAllowed(skillId) && AutoBattle.requestSkill(skillId, null)) return true;
         if (!fromAutoBattle) GameUiHelper.createTip("skill_no_target_tip", { skill: config.label });
         return false;
       }
       // 距离校验（distance <= 0 表示不限制距离）：超出时同样交给 AutoBattle 走位接近
       if (config.distance > 0 && !canAttackTarget(target, context.caster.node, config.distance)) {
-        if (!fromAutoBattle && config.canAuto && AutoBattle.requestSkill(skillId, target)) return true;
+        if (!fromAutoBattle && isSkillAutoAllowed(skillId) && AutoBattle.requestSkill(skillId, target)) return true;
         if (!fromAutoBattle) GameUiHelper.createErrorTip("skill_distance_tip");
         return false;
       }

@@ -107,6 +107,15 @@ export interface GoodSlotData extends GoodDetailSlotOptions {
   /** 非物品图标：按实体类型 + id 从快照读展示配置（动态/静态、偏移、缩放、帧率、动作） */
   iconRef?: GoodSlotIconRef;
   /**
+   * 宿主指定的边框 key override（如技能右键开启自动释放后的边框，2026-12-26）
+   *
+   * 传了就只认这个 key（合法形状 `border-<编号>` 才显示），不走 `good.borderKey` / 装备品质边框；
+   * 传空串 / undefined 则回落到物品自身的边框口径。
+   */
+  borderKey?: string;
+  /** 上项边框 key 的显示效果（由快照按边框清单取；缺省 = 默认适配） */
+  borderEffect?: AppearanceEffect;
+  /**
    * 自定义悬停详情（技能 / 称号 / 特效 / 时装等非物品图标）：传了就用它弹详情弹窗，
    * 不传则走默认物品详情组装。detailKey 用于复用窗口的换格判重。
    */
@@ -239,7 +248,7 @@ export default class GoodSlotView extends Component {
     if (!data.good) return;
 
     this.fillIcon(this.iconNode!, iconSprite, data.good, data);
-    this.fillBorder(this.borderNode!, borderSprite, data.good);
+    this.fillBorder(this.borderNode!, borderSprite, data.good, data.borderKey, data.borderEffect);
     const badge = getStackBadge(data.good, data.count);
     if (badge) {
       badgeLabel.string = badge.text;
@@ -339,12 +348,35 @@ export default class GoodSlotView extends Component {
     }
   }
 
-  private fillBorder(node: Node, sprite: Sprite, good: Goods): void {
-    const resolved = isEquipment(good)
-      ? resolveEquipmentBorder(good)
-      : good.borderKey
-        ? { key: good.borderKey, effect: good.borderEffect ?? { x: 0, y: 0, scale: 1 } }
-        : null;
+  /** 只刷新边框（右键切换自动释放时调用，不重建图标 / 详情悬停） */
+  public setBorderKey(key?: string, effect?: AppearanceEffect): void {
+    if (!this.isComplete()) return;
+    const node = this.borderNode!;
+    const sprite = node.getComponent(Sprite)!;
+    AnimationHelper.stopTree(node);
+    sprite.spriteFrame = null;
+    node.active = false;
+    resetBorderEffect(node);
+    this.borderToken = {};
+    const trimmed = (key ?? "").trim();
+    this.applyBorderPick(node, sprite, trimmed ? { key: trimmed, effect: effect ?? DEFAULT_APPEARANCE_EFFECT } : null);
+  }
+
+  private fillBorder(node: Node, sprite: Sprite, good: Goods, borderKey?: string, borderEffect?: AppearanceEffect): void {
+    const trimmed = (borderKey ?? "").trim();
+    const resolved = trimmed
+      ? borderResource(trimmed)
+        ? { key: trimmed, effect: borderEffect ?? DEFAULT_APPEARANCE_EFFECT }
+        : null
+      : isEquipment(good)
+        ? resolveEquipmentBorder(good)
+        : good.borderKey
+          ? { key: good.borderKey, effect: good.borderEffect ?? { x: 0, y: 0, scale: 1 } }
+          : null;
+    this.applyBorderPick(node, sprite, resolved);
+  }
+
+  private applyBorderPick(node: Node, sprite: Sprite, resolved: { key: string; effect: AppearanceEffect } | null): void {
     const resource = resolved ? borderResource(resolved.key) : null;
     if (!resource || !resolved) return;
     // 偏移 / 缩放来自装备外观配置，或服务端快照按 borderKey 从边框清单注入的 borderEffect（礼包 / 物品）

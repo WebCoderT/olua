@@ -655,7 +655,7 @@ export function Layout() {
         </header>
         <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 py-5 [scrollbar-gutter:stable]">
           {/* key = 当前区：切区后整页重挂载，各页自己的拉数逻辑随之重跑（#960） */}
-          <div className="mx-auto w-full max-w-[1440px]" key={zoneId ?? "no-zone"}>
+          <div className="w-full" key={zoneId ?? "no-zone"}>
             <Outlet />
           </div>
         </main>

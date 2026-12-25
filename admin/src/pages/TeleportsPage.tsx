@@ -187,7 +187,7 @@ export function TeleportsPage() {
   const dialogOpen = creating || editing !== null;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <PageHeader
         title="传送点"
         description={

@@ -143,7 +143,7 @@ export function DropMonitorPage() {
 
   if (!canRead) {
     return (
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
+      <div className="flex w-full flex-col gap-4">
         <PageHeader title="掉落监控" description="当前地面上的掉落物（实时）。" />
         <Notice tone="warn" title="没有权限">
           当前账号没有「查看掉落记录」（`drop:read`）权限。
@@ -155,7 +155,7 @@ export function DropMonitorPage() {
   const rows = data?.list ?? [];
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <PageHeader
         title="掉落监控"
         description={

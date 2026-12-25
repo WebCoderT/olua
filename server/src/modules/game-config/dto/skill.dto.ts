@@ -42,6 +42,11 @@ import {
   SKILL_ACTION_SPEED_LIMIT,
   SKILL_ACTION_SPEED_MAX_LEVELS,
 } from "../../../common/constants/skill-action-speed";
+import {
+  parseUpgradeLevelReqsJson,
+  SKILL_UPGRADE_LEVEL_REQ_MAX,
+  SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS,
+} from "../../../common/constants/skill-upgrade-level-req";
 import { SkillRow } from "../../../database/rows";
 import { EffectDto } from "./effect.dto";
 
@@ -90,9 +95,9 @@ export class SkillDto {
   @ApiProperty({
     description:
       "是否为基础攻击技能（#1743）：每个职业的「普通攻击」，客户端左键点怪放的就是它。\n\n" +
-      "标上之后分类 / 目标类型 / 释放行为 / 等级需求 / 动作锁 / 冷却 / 蓝耗 / 系数档数 / " +
-      "挂载状态 / 四个特效槽位 / 特殊效果**全部固定**，写入时由服务端归一；" +
-      "技能不可升级（`skill-upgrade` 直接拒），客户端也不允许把它放快捷键。",
+      "标上之后分类 / 目标类型 / 释放行为 / 等级需求 / 挂载状态 / 特殊效果**全部固定**，写入时由服务端归一；" +
+      "冷却、蓝耗、动作速度与伤害系数按等级可配（未配冷却 / 蓝耗默认 1 秒 / 0 点），" +
+      "可以升级（与其余技能共用同一套档位上限），也能绑快捷键。",
   })
   @IsBoolean()
   isBasicAttack: boolean;
@@ -165,6 +170,15 @@ export class SkillDto {
   })
   actionSpeeds: number[];
 
+  @ApiProperty({
+    description:
+      "按等级的升级等级条件（2026-12-26）：数组下标 + 1 = **目标技能等级**，值 = 升到该级所需角色**累计等级**" +
+      "（含转生累计）。0 / 空数组 = 不限；等级超出数组长度取最后一档。\n\n" +
+      "只影响 `POST /roles/:id/skill-upgrade`，不影响学习 / 施法（那两处仍看 `levelReq`）。",
+    type: [Number],
+  })
+  upgradeLevelReqs: number[];
+
   @ApiProperty({ description: "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。注意不是伤害半径" })
   distance: number;
 
@@ -202,6 +216,19 @@ export class SkillDto {
   @ApiProperty({ description: "是否可被自动战斗 / 挂机释放" })
   @IsBoolean()
   canAuto: boolean;
+
+  @ApiProperty({
+    description:
+      "客户端右键允许自动释放后快捷栏显示的边框 key（如 border-30135；空串 = 不显示）。" +
+      "只有服务端 canAuto = true 且客户端也允许自动释放时才显示；效果跟随边框清单里该 key 自己的配置",
+  })
+  @IsString()
+  autoBorderKey: string;
+
+  @ApiProperty({
+    description: "自动释放边框显示效果（由快照按 autoBorderKey 取边框清单自己的配置；空 = 无边框或清单没有该项）",
+  })
+  autoBorderEffect: { x: number; y: number; scale: number } | null;
 
   @ApiProperty({
     description:
@@ -284,6 +311,8 @@ export class SkillDto {
     dto.mpCosts = parseMpCostsJson(row.mp_costs);
     // 按等级动作速度（#2389）：0 = 继承角色基础倍率；空数组 = 全部继承
     dto.actionSpeeds = parseActionSpeedsJson(row.action_speeds);
+    // 按等级升级等级条件（2026-12-26）：0 = 不限；空数组 = 全部不限
+    dto.upgradeLevelReqs = parseUpgradeLevelReqsJson(row.upgrade_level_reqs);
     dto.distance = row.distance;
     dto.aoeRadius = row.aoe_radius;
     dto.maxTargets = row.max_targets;
@@ -293,6 +322,8 @@ export class SkillDto {
     dto.statusId = row.status_id;
     dto.requireTarget = row.require_target === 1;
     dto.canAuto = row.can_auto === 1;
+    dto.autoBorderKey = row.auto_border_key ?? "";
+    dto.autoBorderEffect = null;
     dto.occupation = row.occupation;
     dto.pushDistance = row.push_distance;
     dto.pushChance = row.push_chance;
@@ -401,9 +432,9 @@ export class UpdateSkillDto {
   @ApiPropertyOptional({
     description:
       "是否为基础攻击技能（#1743）：每个职业的「普通攻击」。\n\n" +
-      "打开后分类 / 目标类型 / 释放行为 / 等级需求 / 动作锁 / 冷却（1 秒）/ 蓝耗（0 点）/ " +
-      "系数档数（1 档）/ 挂载状态（不挂）/ 四个特效槽位 / 特殊效果全部固定 —— " +
-      "传了别的值也不认，服务端落库前一律归一。伤害系数**只能 1 档**，多传直接 400。",
+      "打开后分类 / 目标类型 / 释放行为 / 等级需求 / 挂载状态（不挂）/ 特殊效果全部固定 —— " +
+      "传了别的值也不认，服务端落库前一律归一。冷却、蓝耗、动作速度与伤害系数按等级可配，" +
+      "未配冷却 / 蓝耗默认 1 秒 / 0 点，伤害系数不能为空（其余与普通技能同一套上限与升级口径）。",
   })
   @IsOptional()
   @IsBoolean({ message: "isBasicAttack 必须是布尔值" })
@@ -511,6 +542,23 @@ export class UpdateSkillDto {
   actionSpeeds?: number[];
 
   @ApiPropertyOptional({
+    description:
+      "按等级的升级等级条件（2026-12-26，**整份替换**，不传则不改）：下标 + 1 = 目标技能等级，" +
+      "值 = 升到该级所需角色累计等级；0 / 留空 = 不限，超出数组长度取最后一档。\n\n" +
+      `最多 ${SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS} 档，单档 0~${SKILL_UPGRADE_LEVEL_REQ_MAX} 的整数。`,
+    type: [Number],
+  })
+  @IsOptional()
+  @IsArray({ message: "upgradeLevelReqs 必须是数组" })
+  @ArrayMaxSize(SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS, {
+    message: `upgradeLevelReqs 最多 ${SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS} 档`,
+  })
+  @IsInt({ each: true, message: "upgradeLevelReqs 的每一档都必须是整数" })
+  @Min(0, { each: true, message: "upgradeLevelReqs 不能有负数" })
+  @Max(SKILL_UPGRADE_LEVEL_REQ_MAX, { each: true, message: `upgradeLevelReqs 单档不能大于 ${SKILL_UPGRADE_LEVEL_REQ_MAX}` })
+  upgradeLevelReqs?: number[];
+
+  @ApiPropertyOptional({
     description: "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。不是伤害半径",
     minimum: 0,
     maximum: 100000,
@@ -578,6 +626,15 @@ export class UpdateSkillDto {
   @IsOptional()
   @IsBoolean({ message: "canAuto 必须是布尔值" })
   canAuto?: boolean;
+
+  @ApiPropertyOptional({
+    description: "客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串）",
+  })
+  @IsOptional()
+  @IsString({ message: "autoBorderKey 必须是字符串" })
+  @Matches(/^(|border-\d+)$/, { message: "autoBorderKey 必须是 border-<编号> 或留空" })
+  @MaxLength(32, { message: "autoBorderKey 不能超过 32 个字符" })
+  autoBorderKey?: string;
 
   @ApiPropertyOptional({
     description: `职业归属：${OCCUPATION_HINT}（#603 第十一域；客户端技能栏按它重建映射）`,

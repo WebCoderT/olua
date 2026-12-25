@@ -1725,9 +1725,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 0 / 空数组 = 继承角色该动作的基础倍率（纯演出，不进冷却与结算）
         action_speeds       TEXT    NOT NULL DEFAULT '[]',
         -- 基础攻击技能（#1743）：每个职业的「普通攻击」（左键点怪那一发）。
-        -- 1 = 该行是基础攻击：分类 / 目标 / 行为 / 等级 / 冷却 / 蓝耗 /
-        -- 系数档数 / 挂载状态 / 特效 / 特殊效果全部由服务端归一（见 game-config.service
-        -- 的 normalizeBasicAttack），客户端不出升级按钮、也不允许放快捷键。
+        -- 1 = 该行是基础攻击：分类 / 目标 / 行为 / 等级需求 / 挂载状态 / 特殊效果
+        -- 由服务端归一（见 game-config.service 的 normalizeBasicAttack）；
+        -- 冷却 / 蓝耗 / 动作速度 / 伤害系数按等级可配、可升级（缺省 1 秒 / 0 点 / 物攻 ×1），
+        -- 也能绑快捷键。
         is_basic_attack     INTEGER NOT NULL DEFAULT 0,
         -- 目标伴随特效（#1752）：释放后在**目标那边**播的那一条 effects，0 = 不播。
         -- 与 effect_id 的分工是「贴谁」：effect_id 只贴施法者（动作伴随），这一列只贴目标。
@@ -1739,7 +1740,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 空串 = 不播。技能音效按「这一个技能」配，不占用音效配置那 13 个固定 key
         -- （那些 key 的前提是客户端有播放代码；技能是数据行，音效跟着行走）。
         -- 放在最后与 ALTER 补列顺序对齐
-        cast_audio          TEXT    NOT NULL DEFAULT ''
+        cast_audio          TEXT    NOT NULL DEFAULT '',
+        -- 按等级的升级等级条件（2026-12-26）：JSON 数组，下标 + 1 = 技能等级，
+        -- 值 = 升到该级所需的角色累计等级（0 / 空数组 = 不限；越档取最后一档）。
+        -- 放在最后与 ALTER 补列顺序对齐
+        upgrade_level_reqs  TEXT    NOT NULL DEFAULT '[]',
+        -- 客户端右键允许自动释放后的快捷栏边框 key（如 border-30135；空串 = 不显示）。
+        -- 只有服务端 can_auto = 1 且客户端也允许时，快捷栏才显示这个边框；效果跟随边框清单
+        auto_border_key     TEXT    NOT NULL DEFAULT ''
       );
 
       -- 状态（#367 / #1713）：同样 owner 区分角色 / 怪物；原先的 combat 数值修正整块下线
@@ -2369,6 +2377,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // （战士普攻那一声由「音效配置」的 warrior_attack 迁到技能自己的这一列，
     // 存量库在运营配好之前会**少**那一声 —— 启动期会打一行 Warn 点名还没配音的技能）
     this.ensureColumn("skills", "cast_audio", "TEXT NOT NULL DEFAULT ''");
+    // 按等级升级等级条件（2026-12-26）：存量行补 '[]' = 全部等级不限，升级行为与改动前完全一致
+    this.ensureColumn("skills", "upgrade_level_reqs", "TEXT NOT NULL DEFAULT '[]'");
+    // 自动释放边框 key（2026-12-26）：存量行补空串 = 不显示边框，客户端右键开关行为不受影响
+    this.ensureColumn("skills", "auto_border_key", "TEXT NOT NULL DEFAULT ''");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 控制标记（#826 第三批）：空 = 无控制。#1713 起原来的三类 / 层数 / 周期整块下线
