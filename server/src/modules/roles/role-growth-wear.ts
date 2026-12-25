@@ -31,9 +31,9 @@
  *
  * ## 合法域（写入侧校验，读取侧夹取兜底）
  *
- * 目标档必须**在该线的成长链上**且**链序 ≤ 进度的链序**（运营拖过 upgrade_order 后，
- * 阶号大小不再等于先后 —— 按数值比较会放行「拖到后面的高阶」）。链由调用方传入
- * （`titles.listUpgrade()` / `souls.listUpgrade()`），本模块保持纯函数、不碰仓储。
+ * 目标档必须**在该线的成长链上**且**链序 ≤ 进度的链序**（称号运营拖过 upgrade_order 后，
+ * 档位 id 大小不再等于先后 —— 按数值比较会放行「拖到后面的高阶」）。链由调用方传入
+ * （`titles.listUpgrade()` / `souls.listAll()`），本模块保持纯函数、不碰仓储。
  */
 
 
@@ -64,7 +64,7 @@ export const GROWTH_PROGRESS_FIELD: Record<GrowthWearKind, string> = {
  */
 export type GrowthChain = readonly number[];
 
-/** 升级这一阶额外需要的道具（只军衔可配，与转生 `costs` 同形；称号 / 战魂不配） */
+/** 升级这一阶额外需要的道具（称号 / 战魂 / 军衔均可配，与转生 `costs` 同形；空数组 = 无额外道具） */
 export interface GrowthTargetCost {
   kind: "item";
   id: string;
@@ -77,7 +77,7 @@ export interface GrowthTarget {
   key: number;
   label: string;
   bind_gold: number;
-  /** 这一阶额外要交的物品道具清单（#2377：军衔读 `ranks.costs`；其余线不配） */
+  /** 这一阶额外要交的物品道具清单（#2377 军衔 `ranks.costs`；#2379 称号 `titles.costs` / 战魂 `souls.costs`） */
   costs?: GrowthTargetCost[];
 }
 
@@ -154,7 +154,7 @@ export function growthWearValue(
  *
  * @param data 已解码的角色存档（就地改写）
  * @param titleChain 称号成长链的键序列（`titles.listUpgrade().map(r => r.id)`）
- * @param soulChain 战魂成长链的键序列（`souls.listUpgrade().map(r => r.level)`）
+ * @param soulChain 战魂成长链的键序列（`souls.listAll().map(r => r.level)`，按阶升序）
  */
 export function materializeGrowthWear(
   data: Record<string, unknown>,

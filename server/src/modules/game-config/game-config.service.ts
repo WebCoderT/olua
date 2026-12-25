@@ -300,7 +300,6 @@ import {
   TitleQueryDto,
   UpdateTitleDto,
   TitleUpgradeOrderDto,
-  UpgradeOrderDto,
 } from "./dto/title.dto";
 import { GrowthAnimationsDto } from "./dto/growth-animation.dto";
 import { IconDisplayDto, IconDisplayEntryDto, IconDisplayInputDto } from "./dto/icon-display.dto";
@@ -568,6 +567,7 @@ export class GameConfigService {
     const attributes = dto.attributes ?? zeroAttributes();
     assertAttributeRanges(attributes);
     const channel = dto.acquireChannel ?? AcquireChannel.UNAVAILABLE;
+    const costs = this.assertItemCosts(dto.costs, "称号升级");
     const now = Date.now();
     const id = this.titles.maxId() + 1;
     this.titles.insert({
@@ -577,6 +577,7 @@ export class GameConfigService {
       animation: dto.animation,
       animation_frame_rate: dto.animationFrameRate ?? 10,
       bind_gold: dto.bindGold ?? 0,
+      costs: JSON.stringify(costs),
       acquire_channel: channel,
       upgrade_order: channel === AcquireChannel.UPGRADE ? this.titles.maxUpgradeOrder() + 1 : null,
       ...attributeColumns(attributes),
@@ -593,6 +594,7 @@ export class GameConfigService {
     const attributes = dto.attributes ?? attributesFromRow(existing);
     assertAttributeRanges(attributes);
     const nextChannel = dto.acquireChannel ?? existing.acquire_channel;
+    const costs = dto.costs === undefined ? parseRebirthCosts(existing.costs) : this.assertItemCosts(dto.costs, "称号升级");
 
     // 渠道从「贵族等级赠送」改走（#1974）：仍被贵族档引用时拦下 —— 关联还在发称号，
     // 玩家侧获取方式却对不上了。先去贵族页取消关联再改；无引用时自由改走（预备位口径）
@@ -618,6 +620,7 @@ export class GameConfigService {
       animation: dto.animation ?? existing.animation,
       animation_frame_rate: dto.animationFrameRate ?? existing.animation_frame_rate,
       bind_gold: dto.bindGold ?? existing.bind_gold,
+      costs: JSON.stringify(costs),
       acquire_channel: nextChannel,
       // 渠道切换时的序号联动（顺序没有直接改的口子 —— 拖动排序只走 reorderUpgradeTitles）：
       // 切到 upgrade → 追加到成长列表尾（max+1）；切走 → 清空序号（价格保留，切回来重新排到尾）
@@ -717,9 +720,8 @@ export class GameConfigService {
   /**
    * 新建战魂（#1643）
    *
-   * 战魂没有渠道 —— **每一行的都在成长链上**，所以新建一律追加到链尾（`maxUpgradeOrder + 1`）：
-   * 不给顺序号的后果是玩家升到这一阶时 `resolveGrowthTarget` 找不到「下一阶」，
-   * 表现是「阶数有了但升不上去」。
+   * 没有渠道、也没有成长列表：与军衔同口径，升级链就是阶数升序，
+   * 建完 / 删完下一阶由 `resolveGrowthTarget` 按阶数顺序现算。
    */
   createSoul(dto: CreateSoulDto): SoulDto {
     if (this.souls.findByLevel(dto.level)) {
@@ -730,6 +732,7 @@ export class GameConfigService {
     }
     const attributes = dto.attributes ?? zeroAttributes();
     assertAttributeRanges(attributes);
+    const costs = this.assertItemCosts(dto.costs, "战魂升级");
     const now = Date.now();
     this.souls.insert({
       level: dto.level,
@@ -738,7 +741,7 @@ export class GameConfigService {
       animation: dto.animation,
       animation_frame_rate: dto.animationFrameRate ?? 10,
       bind_gold: dto.bindGold ?? 0,
-      upgrade_order: this.souls.maxUpgradeOrder() + 1,
+      costs: JSON.stringify(costs),
       ...attributeColumns(attributes),
       updated_at: now,
     });
@@ -750,6 +753,7 @@ export class GameConfigService {
     const existing = this.requireSoul(level);
     const attributes = dto.attributes ?? attributesFromRow(existing);
     assertAttributeRanges(attributes);
+    const costs = dto.costs === undefined ? parseRebirthCosts(existing.costs) : this.assertItemCosts(dto.costs, "战魂升级");
 
     const next: SoulRow = {
       ...existing,
@@ -758,6 +762,7 @@ export class GameConfigService {
       animation: dto.animation ?? existing.animation,
       animation_frame_rate: dto.animationFrameRate ?? existing.animation_frame_rate,
       bind_gold: dto.bindGold ?? existing.bind_gold,
+      costs: JSON.stringify(costs),
       ...attributeColumns(attributes),
       updated_at: Date.now(),
     };
@@ -769,8 +774,8 @@ export class GameConfigService {
   /**
    * 删除战魂（#1643）
    *
-   * 与称号同口径：只删配置行，不碰玩家存档。战魂全量在链上，删掉后链少一阶 ——
-   * 已经升到这一阶的玩家会停在空档（升级报「不在成长链上」）。
+   * 与称号同口径：只删配置行，不碰玩家存档。删掉后升级链少一阶 ——
+   * 已经升到这一阶的玩家停在空档（续升按阶数顺序找不到当前阶）。
    */
   removeSoul(level: number): SoulDto {
     const existing = this.requireSoul(level);
@@ -782,34 +787,6 @@ export class GameConfigService {
   /** 战魂动画清单：现扫 `resources/soul`（下拉数据源） */
   listSoulAnimations(): GrowthAnimationsDto {
     return this.listAtlasKeys("soul");
-  }
-
-  /** 战魂成长列表：37 阶全量按顺序号升序（升级链视图，顺序与阶数解耦） */
-  listUpgradeSouls(): SoulDto[] {
-    return this.souls.listUpgrade().map(SoulDto.from);
-  }
-
-  /**
-   * 战魂成长列表重排（拖动排序的落库口）
-   *
-   * `levels` 必须恰好等于全部阶数集合：战魂没有渠道进出，37 阶永远全量在列表里 ——
-   * 缺失说明漏传、多出说明传了不存在的阶、重复说明前端状态脏了，三种都整单拒收。
-   */
-  reorderUpgradeSouls(dto: UpgradeOrderDto): SoulDto[] {
-    const current = this.souls.listUpgrade();
-    const currentLevels = current.map((row) => row.level).sort((a, b) => a - b);
-    const submitted = [...dto.levels].sort((a, b) => a - b);
-    if (
-      dto.levels.length !== new Set(dto.levels).size ||
-      submitted.length !== currentLevels.length ||
-      submitted.some((value, index) => value !== currentLevels[index])
-    ) {
-      throw new BizException(BizCode.PARAM_INVALID, "levels 必须与全部战魂阶数集合完全一致（不多、不少、不重复）");
-    }
-    const orderByLevel = new Map(dto.levels.map((value, index) => [value, index + 1]));
-    this.souls.reassignUpgradeOrders([...orderByLevel].map(([value, order]) => ({ level: value, order })));
-    this.touchRuntime();
-    return this.listUpgradeSouls();
   }
 
   // —— 军衔（#250：100 阶全量就是成长链，顺序天然按阶，没有拖动排序）——
@@ -4007,7 +3984,7 @@ export class GameConfigService {
   }
 
   /**
-   * 校验并归一化「所需物品道具清单」（转生 / 军衔共用同一份规则，#2367 / #2377）
+   * 校验并归一化「所需物品道具清单」（转生 / 军衔 / 称号 / 战魂共用同一份规则，#2367 / #2377 / #2379）
    *
    * 只认后台「物品配置」(items 表) 里真实存在的物品；绑定元宝走各自的独立费用字段，
    * 货币道具与客户端全量字典里的其他 id 都不收。界面是可视化选择器，服务端再验一次

@@ -6,6 +6,7 @@ import { withRevision } from "./with-revision";
 import RoleUIManager from "../RoleUIManager";
 import RoleCache from "./role-cache";
 import { updateRoleUi } from "./ui-bridge";
+import { missingCostItems } from "../../helpers/parts/cost-parts";
 
 /**
  * 三条成长线（称号 #248 / 战魂 #249 / 军衔 #250）的升级入口（#1115 批次 6 自 StorageManager 拆出）。
@@ -35,7 +36,13 @@ export default class GrowthService {
     const result = await withRevision(role, (revision) => RoleApi.growthUpgrade(role.id, { kind, targetLevel: nextLevel, revision }));
     if (!result) return false; // 失败提示已由请求层弹过（非 silent 请求）
     const data = result.data as Record<string, unknown>;
+    // 军衔 / 称号 / 战魂升级都按后台配置扣道具（#2377 / #2379）：回执里的背包与账本都是扣减后的权威值。
+    // **先写完全部本地状态（账本 / 背包 / 阶位 / 双槽位），再统一刷 UI** ——
+    // 之前把 refreshBag 夹在背包与阶位之间：UI 那一步出任何异常都会让后面的阶位赋值、
+    // 落盘推送与弹窗刷新整段跳过，表现成「服务端已晋升、界面/背包没跟」的半截状态
     role.bindGold = Number(data.bindGold ?? role.bindGold);
+    const bagChanged = Array.isArray(data.bag) && JSON.stringify(data.bag) !== JSON.stringify(role.bag);
+    if (Array.isArray(data.bag)) role.bag = data.bag as typeof role.bag;
     if (kind === "title") role.title = Number(data.title ?? nextLevel);
     else if (kind === "soul") role.soulOfWar = Number(data.soulOfWar ?? nextLevel);
     else role.rank = Number(data.rank ?? nextLevel);
@@ -51,6 +58,9 @@ export default class GrowthService {
     // 权威值正由 roleUpdate 帧在路上（服务端已重算落库，轮询下一个节拍就推）
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
+    // 背包真变了才刷界面（军衔扣道具时）：扣完的背包已整份覆盖进本地档，
+    // 开着背包弹窗就立刻重建格子，弹窗材料槽 / 缺口提示再读也是扣后的数量
+    if (bagChanged) RoleUIManager.refreshBag();
     GameUiHelper.createTip(tipKey, { level: result.gainedLevel, label: result.gainedLabel });
     return true;
   }
@@ -151,6 +161,12 @@ export default class GrowthService {
       GameUiHelper.createTip("soul_bind_gold_tip", { need: next.bindGold });
       return false;
     }
+    // 所需物品道具（#2379，与军衔/转生同口径）：服务端会原子扣减，本地只做即时提示
+    const missing = missingCostItems(next.costs ?? [], role);
+    if (missing.length > 0) {
+      GameUiHelper.createTip("rebirth_cost_shortage", missing[0]);
+      return false;
+    }
     return GrowthService.upgradeGrowthOnServer(role, "soul", next.level, "soul_upgrade_tip");
   }
 
@@ -181,6 +197,12 @@ export default class GrowthService {
     const next = step.config;
     if (role.bindGold < next.bindGold) {
       GameUiHelper.createTip("title_bind_gold_tip", { need: next.bindGold });
+      return false;
+    }
+    // 所需物品道具（#2379，与军衔/转生同口径）：服务端会原子扣减，本地只做即时提示
+    const missing = missingCostItems(next.costs ?? [], role);
+    if (missing.length > 0) {
+      GameUiHelper.createTip("rebirth_cost_shortage", missing[0]);
       return false;
     }
     // 服务端要的是「目标档的键」：称号是行 id（#1727）
@@ -224,6 +246,12 @@ export default class GrowthService {
     const next = step.config;
     if (role.bindGold < next.bindGold) {
       GameUiHelper.createTip("rank_bind_gold_tip", { need: next.bindGold });
+      return false;
+    }
+    // 所需物品道具（#2377）：服务端会原子扣减，本地只做即时提示
+    const missing = missingCostItems(next.costs ?? [], role);
+    if (missing.length > 0) {
+      GameUiHelper.createTip("rebirth_cost_shortage", missing[0]);
       return false;
     }
     return GrowthService.upgradeGrowthOnServer(role, "rank", next.level, "rank_upgrade_tip");

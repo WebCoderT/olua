@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { itemsApi } from "../api";
+import { EntityImage } from "./entity/EntityImage";
 import { EntityPickButton } from "./entity/EntityPickButton";
 import type { EntityOption } from "./entity/catalog";
 import { Button, Input } from "./ui";
@@ -107,6 +108,48 @@ export function useItemOptions(enabled = true): EntityOption[] {
     };
   }, [enabled]);
   return options;
+}
+
+/**
+ * 卡片底部（「编辑」按钮左侧）的消耗摘要：绑定元宝 + 所需道具图标×数量（悬停看全称）
+ *
+ * 称号 / 战魂 / 军衔三页共用；`title` 只影响悬停提示的前缀（升级消耗 / 晋升消耗）。
+ */
+export function ItemCostSummary({
+  bindGold,
+  costs,
+  itemById,
+  title = "晋升消耗",
+}: {
+  bindGold: number;
+  costs: ReadonlyArray<{ id: string; count: number }>;
+  itemById: Map<string, EntityOption>;
+  title?: string;
+}) {
+  const feeText = bindGold > 0 ? `${bindGold.toLocaleString("zh-CN")} 绑定元宝` : "0 绑定元宝";
+  const full = [
+    `${title}：${feeText}`,
+    ...costs.map((cost) => `${itemById.get(cost.id)?.label || cost.id} ×${cost.count}`),
+  ].join("；");
+  return (
+    <span
+      className="flex max-w-[11rem] min-w-0 items-center gap-1.5 overflow-hidden text-[11px] text-ink-4"
+      title={full}
+    >
+      <span className="shrink-0 font-mono">{bindGold > 0 ? `${bindGold.toLocaleString("zh-CN")} 元宝` : "0 元宝"}</span>
+      {costs.slice(0, 2).map((cost) => {
+        const option = itemById.get(cost.id);
+        const label = option?.label || cost.id;
+        return (
+          <span key={cost.id} className="flex shrink-0 items-center gap-0.5" title={label}>
+            <EntityImage image={option?.image ?? {}} alt={label} size={16} />
+            <span className="font-mono">×{cost.count}</span>
+          </span>
+        );
+      })}
+      {costs.length > 2 ? <span className="shrink-0 font-mono">+{costs.length - 2}</span> : null}
+    </span>
+  );
 }
 
 /** 清单编辑器本体（标题行 + 空态 / 二维网格）；错误提示与口径说明由调用方在下方渲染 */

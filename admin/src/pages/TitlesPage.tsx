@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ACQUIRE_CHANNEL_LABELS, formatTime, PERMISSION, refreshGameData, titlesApi } from "../api";
 import type { PageResult, Title, TitleQuery } from "../api";
 import { EntityCard } from "../components/EntityCard";
 import { AttributeStats } from "../components/AttributeStats";
 import { GameConfigDialog } from "../components/GameConfigDialog";
+import { ItemCostSummary, useItemOptions } from "../components/ItemCostEditor";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FrameAnimation } from "../components/FrameAnimation";
 import type { GameConfigFormValue } from "../components/GameConfigDialog";
@@ -53,6 +54,9 @@ export function TitlesPage() {
   const [growthOpen, setGrowthOpen] = useState(false);
   const [deleting, setDeleting] = useState<Title | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  /** 物品可视化候选：只取后台「物品配置」(items 表) 里真实存在的行（卡片摘要用名称 / 图标） */
+  const itemOptions = useItemOptions();
+  const itemById = useMemo(() => new Map(itemOptions.map((option) => [option.id, option])), [itemOptions]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -108,6 +112,8 @@ export function TitlesPage() {
           animation: value.animation,
           animationFrameRate: value.animationFrameRate,
           acquireChannel: value.acquireChannel as Title["acquireChannel"],
+          bindGold: value.bindGold ?? 0,
+          costs: value.costs ?? [],
           attributes: value.attributes,
           iconDisplay: value.iconDisplay,
         });
@@ -119,8 +125,9 @@ export function TitlesPage() {
           description: value.description,
           animation: value.animation,
           animationFrameRate: value.animationFrameRate,
-          // 弹窗没有价格输入：原样带回当前值，价格唯一修改口在成长列表（#232）
-          bindGold: editing.bindGold,
+          // 升级消耗（绑定元宝 + 所需道具）在编辑弹窗里直接配置（#2379）
+          bindGold: value.bindGold ?? editing.bindGold,
+          costs: value.costs ?? editing.costs,
           acquireChannel: value.acquireChannel as Title["acquireChannel"],
           attributes: value.attributes,
           iconDisplay: value.iconDisplay,
@@ -161,7 +168,7 @@ export function TitlesPage() {
       <PageHeader
         title="称号配置"
         description={<>档位由运营维护：可新建 / 删除，编号由系统分配、不用填。获得渠道默认「无法获取」，由运营逐个开放（系统赠送的发放逻辑暂未实现）；
-            只有「称号升级」渠道的档进成长列表，顺序靠拖拽决定。升级价格在「称号成长列表」弹窗里改。</>}
+            只有「称号升级」渠道的档进成长列表，顺序在「称号成长列表」弹窗里拖拽决定；升级消耗（绑定元宝）+ 所需物品道具在编辑弹窗里配置，卡片在「编辑」左侧显示摘要。</>}
         actions={<>
           <Button variant="outline" onClick={() => setGrowthOpen(true)}>
             称号成长列表
@@ -232,6 +239,7 @@ export function TitlesPage() {
               footer={formatTime(item.updatedAt)}
               actions={
                 <>
+                  <ItemCostSummary bindGold={item.bindGold} costs={item.costs ?? []} itemById={itemById} title="升级消耗" />
                   <Button
                     variant="outline"
                     className="px-2.5 py-1 text-xs"
@@ -275,7 +283,7 @@ export function TitlesPage() {
         onSubmit={submitDialog}
       />
 
-      <GameGrowthListDialog kind="title" open={growthOpen} canWrite={canWrite} onClose={() => setGrowthOpen(false)} />
+      <GameGrowthListDialog open={growthOpen} canWrite={canWrite} onClose={() => setGrowthOpen(false)} />
 
       <ConfirmDialog
         open={deleting !== null}

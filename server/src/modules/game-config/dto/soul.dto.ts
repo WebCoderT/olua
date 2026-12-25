@@ -1,8 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsInt, IsOptional, IsString, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { parseRebirthCosts } from "../../../common/constants/rebirth-runtime";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { SoulRow } from "../../../database/rows";
+import { GROWTH_BIND_GOLD_MAX, ITEM_COSTS_MAX, ItemCostDto, ItemCostInputDto } from "./item-cost.dto";
 import {
   attributesFromRow,
   ConfigAttributesDto,
@@ -28,11 +30,14 @@ export class SoulDto {
   @ApiProperty({ description: "动画帧率" })
   animationFrameRate: number;
 
-  @ApiProperty({ description: "升到该阶消耗的绑定元宝" })
+  @ApiProperty({ description: "升到该阶消耗的绑定元宝（管理端在战魂编辑弹窗里配置；0 = 不收）" })
   bindGold: number;
 
-  @ApiProperty({ description: "战魂成长列表顺序（1 起；37 阶全量持有，拖动排序改的就是它，与阶数解耦）" })
-  upgradeOrder: number;
+  @ApiProperty({
+    description: "升到该阶所需物品道具清单（与转生 / 军衔同口径：只含后台「物品配置」里的物品；空数组 = 无额外道具）",
+    type: [ItemCostDto],
+  })
+  costs: ItemCostDto[];
 
   @ApiProperty({ description: "八项属性加成", type: ConfigAttributesDto })
   attributes: ConfigAttributesDto;
@@ -48,7 +53,7 @@ export class SoulDto {
     dto.animation = row.animation;
     dto.animationFrameRate = row.animation_frame_rate;
     dto.bindGold = row.bind_gold;
-    dto.upgradeOrder = row.upgrade_order ?? 0;
+    dto.costs = parseRebirthCosts(row.costs);
     dto.attributes = attributesFromRow(row);
     dto.updatedAt = row.updated_at;
     return dto;
@@ -66,9 +71,8 @@ export class SoulQueryDto extends PageQueryDto {
 /**
  * 新建战魂入参（#1643）
  *
- * 与称号同构，只少 `acquireChannel` —— 战魂没有「获得渠道」语义（逐阶购买，全量在链上）。
- * 新建的行**自动追加到成长列表尾**（`maxUpgradeOrder + 1`）：战魂没有渠道进出，
- * 每一行都必须在链上，否则玩家升到那一阶会因为「不在链上」卡住。
+ * 与称号同构，只少 `acquireChannel` —— 战魂没有「获得渠道」语义（逐阶购买，流程全量就是
+ * 升级链）。与军衔同口径：没有成长列表，升级顺序就是阶数升序。
  */
 export class CreateSoulDto {
   @ApiProperty({ description: "阶数（手填；≥1 且不与现有阶数重复）", minimum: 1 })
@@ -103,11 +107,27 @@ export class CreateSoulDto {
   @Min(1, { message: "帧率至少为 1" })
   animationFrameRate?: number;
 
-  @ApiPropertyOptional({ description: "升到该阶消耗的绑定元宝（缺省 0）", minimum: 0 })
+  @ApiPropertyOptional({
+    description: `升到该阶消耗的绑定元宝（缺省 0；上限 ${GROWTH_BIND_GOLD_MAX}）`,
+    minimum: 0,
+    maximum: GROWTH_BIND_GOLD_MAX,
+  })
   @IsOptional()
   @IsInt({ message: "消耗必须是整数" })
   @Min(0, { message: "消耗不能为负" })
+  @Max(GROWTH_BIND_GOLD_MAX, { message: `消耗不能超过 ${GROWTH_BIND_GOLD_MAX}` })
   bindGold?: number;
+
+  @ApiPropertyOptional({
+    description: `升到该阶所需物品道具清单（最多 ${ITEM_COSTS_MAX} 条，同 id 不得重复；只收后台「物品配置」里的物品）`,
+    type: [ItemCostInputDto],
+  })
+  @IsOptional()
+  @IsArray({ message: "所需道具清单必须是数组" })
+  @ArrayMaxSize(ITEM_COSTS_MAX, { message: `所需道具清单最多 ${ITEM_COSTS_MAX} 条` })
+  @ValidateNested({ each: true })
+  @Type(() => ItemCostInputDto)
+  costs?: ItemCostInputDto[];
 
   @ApiPropertyOptional({
     description: "八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）",
@@ -152,11 +172,27 @@ export class UpdateSoulDto {
   @Min(1, { message: "帧率至少为 1" })
   animationFrameRate?: number;
 
-  @ApiPropertyOptional({ description: "升到该阶消耗的绑定元宝（不传则不改）", minimum: 0 })
+  @ApiPropertyOptional({
+    description: `升到该阶消耗的绑定元宝（不传则不改；上限 ${GROWTH_BIND_GOLD_MAX}）`,
+    minimum: 0,
+    maximum: GROWTH_BIND_GOLD_MAX,
+  })
   @IsOptional()
   @IsInt({ message: "消耗必须是整数" })
   @Min(0, { message: "消耗不能为负" })
+  @Max(GROWTH_BIND_GOLD_MAX, { message: `消耗不能超过 ${GROWTH_BIND_GOLD_MAX}` })
   bindGold?: number;
+
+  @ApiPropertyOptional({
+    description: `升到该阶所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 ${ITEM_COSTS_MAX} 条，同 id 不得重复；只收后台「物品配置」里的物品）`,
+    type: [ItemCostInputDto],
+  })
+  @IsOptional()
+  @IsArray({ message: "所需道具清单必须是数组" })
+  @ArrayMaxSize(ITEM_COSTS_MAX, { message: `所需道具清单最多 ${ITEM_COSTS_MAX} 条` })
+  @ValidateNested({ each: true })
+  @Type(() => ItemCostInputDto)
+  costs?: ItemCostInputDto[];
 
   @ApiPropertyOptional({
     description: "八项属性（**整份提交、整份替换**，不传则不改；区间型要求 0 ≤ min ≤ max）",

@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatTime, PERMISSION, refreshGameData, soulsApi } from "../api";
 import type { PageResult, Soul } from "../api";
 import { EntityCard } from "../components/EntityCard";
 import { GameConfigDialog } from "../components/GameConfigDialog";
+import { ItemCostSummary, useItemOptions } from "../components/ItemCostEditor";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FrameAnimation } from "../components/FrameAnimation";
 import type { GameConfigFormValue } from "../components/GameConfigDialog";
-import { GameGrowthListDialog } from "../components/GameGrowthListDialog";
 import { Pagination } from "../components/Pagination";
 import { Button, Card, EmptyState, Input, Spinner, Field } from "../components/ui";
 import { hasPermission } from "../store/session";
@@ -22,12 +22,11 @@ function attributeSummary(item: Soul): string {
 /**
  * 战魂配置管理
  *
- * 与称号页同构：可新建 / 编辑 / 删除（#1643 起阶数由运营手填，不再是固定序列），
- * 写操作要 `gameConfig:write`。战魂没有获得渠道概念（逐阶购买，渠道语义就是升级本身），
- * 所以比称号页少一列与一个下拉；新建的行一律追加到成长列表尾。
+ * 与军衔页同口径：**没有成长列表**，列表按阶数升序，升级链就是阶数顺序。
+ * 可新建 / 编辑 / 删除（#1643 起阶数由运营手填，不再是固定序列），写操作要 `gameConfig:write`。
+ * 战魂没有获得渠道概念（逐阶购买，渠道语义就是升级本身），所以比称号页少一列与一个下拉。
  *
- * 成长列表（升级链：拖动排序 + 行内改消耗）以弹窗形式打开（#239），不在页面上常驻；
- * 升级消耗只在成长列表里显示和修改（#234 口径）。
+ * 升级消耗（绑定元宝 + 所需物品道具）在编辑弹窗里直接配置，卡片在「编辑」左侧显示摘要（#2379）。
  */
 export function SoulsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
@@ -40,9 +39,11 @@ export function SoulsPage() {
   const [editing, setEditing] = useState<Soul | null>(null);
   const [dialogMode, setDialogMode] = useState<"create" | "edit">("edit");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [growthOpen, setGrowthOpen] = useState(false);
   const [deleting, setDeleting] = useState<Soul | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  /** 物品可视化候选：只取后台「物品配置」(items 表) 里真实存在的行（卡片摘要用名称 / 图标） */
+  const itemOptions = useItemOptions();
+  const itemById = useMemo(() => new Map(itemOptions.map((option) => [option.id, option])), [itemOptions]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,10 +72,9 @@ export function SoulsPage() {
   };
 
   /**
-   * 弹窗提交：新建走 `POST`（等级号手填），编辑走 `PATCH`（部分更新，价格原样带回）
+   * 弹窗提交：新建走 `POST`（阶数手填），编辑走 `PATCH`（部分更新）
    *
-   * 新建时**不带 `bindGold`**：弹窗没有价格输入，消耗从 0 起，之后在成长列表里改
-   * （#234 口径：价格唯一修改口是成长列表）。
+   * 升级消耗（绑定元宝 + 所需物品道具）都在编辑弹窗里直接配置（#2379），随表单整份提交。
    */
   const submitDialog = async (value: GameConfigFormValue): Promise<boolean> => {
     try {
@@ -85,9 +85,11 @@ export function SoulsPage() {
           description: value.description,
           animation: value.animation,
           animationFrameRate: value.animationFrameRate,
+          bindGold: value.bindGold ?? 0,
+          costs: value.costs ?? [],
           attributes: value.attributes,
         });
-        toastSuccess(`战魂 ${value.level} 阶「${value.label}」已新建（已追加到成长列表尾）`);
+        toastSuccess(`战魂 ${value.level} 阶「${value.label}」已新建`);
       } else {
         if (!editing) return false;
         await soulsApi.update(String(editing.level), {
@@ -95,8 +97,9 @@ export function SoulsPage() {
           description: value.description,
           animation: value.animation,
           animationFrameRate: value.animationFrameRate,
-          // 弹窗没有价格输入：原样带回当前值，价格唯一修改口在成长列表（#234）
-          bindGold: editing.bindGold,
+          // 升级消耗（绑定元宝 + 所需道具）在编辑弹窗里直接配置（#2379）
+          bindGold: value.bindGold ?? editing.bindGold,
+          costs: value.costs ?? editing.costs,
           attributes: value.attributes,
         });
         toastSuccess(`战魂「${value.label}」已更新`);
@@ -134,12 +137,9 @@ export function SoulsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="战魂配置"
-        description={<>阶数由运营维护：可新建 / 删除，新建的阶一律进成长列表尾。属性加成随阶递增；
-            升级消耗在「战魂成长列表」弹窗里显示和修改。</>}
-        actions={<>
-          <Button variant="outline" onClick={() => setGrowthOpen(true)}>
-            战魂成长列表
-          </Button>
+        description={<>阶数由运营维护：可新建 / 删除，列表按阶升序（与军衔同口径，无成长列表）。属性加成随阶递增；
+            升级消耗（绑定元宝）+ 所需物品道具在编辑弹窗里配置，卡片在「编辑」左侧显示摘要。</>}
+        actions={
           <Button
             disabled={!canWrite}
             onClick={() => {
@@ -150,7 +150,7 @@ export function SoulsPage() {
           >
             新建战魂
           </Button>
-        </>}
+        }
       />
 
       <Card>
@@ -199,6 +199,7 @@ export function SoulsPage() {
               footer={formatTime(item.updatedAt)}
               actions={
                 <>
+                  <ItemCostSummary bindGold={item.bindGold} costs={item.costs ?? []} itemById={itemById} title="升级消耗" />
                   <Button
                     variant="outline"
                     className="px-2.5 py-1 text-xs"
@@ -242,14 +243,12 @@ export function SoulsPage() {
         onSubmit={submitDialog}
       />
 
-      <GameGrowthListDialog kind="soul" open={growthOpen} canWrite={canWrite} onClose={() => setGrowthOpen(false)} />
-
       <ConfirmDialog
         open={deleting !== null}
         title={deleting ? `删除战魂「${deleting.label}」？` : "删除战魂？"}
         description={
           deleting
-            ? `会删掉 ${deleting.level} 阶这一行配置，成长列表随之少一阶。已经升到这一阶的玩家会停在空档：` +
+            ? `会删掉 ${deleting.level} 阶这一行配置，升级链随之少一阶。已经升到这一阶的玩家会停在空档：` +
               "属性按查不到跳过（没有这份加成），续升会被拒 —— 先到角色详情页把档位改到相邻阶，再删。"
             : undefined
         }
