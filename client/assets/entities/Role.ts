@@ -6,7 +6,8 @@ import { SkillId } from "../types/skill";
 import { MapId } from "../types/map";
 import type { GuideProgress } from "../types/guide";
 import type { NobleEffectRecord } from "../types/noble";
-import { bagCol, bagRow, defaultRoleSpeedRate, warehouseCol, warehouseRow } from "../configs/role";
+import { bagCol, bagRow, warehouseCol, warehouseRow } from "../configs/role";
+import { speedSettings } from "../configs/speed";
 
 /**
  * 角色实体
@@ -208,8 +209,16 @@ export class Role implements BattleAttributes {
   skills!: { [key in SkillId]: number };
   /** 快捷键（只由服务端数据水合；槽位补齐在 StorageManager 读档时按 configs/role.initialShortcutKeys 做） */
   shortcutKeys!: NeedSetShortcutKeyConfig[];
-  /** 速度倍率 */
-  speedRate: SpeedRate = { ...defaultRoleSpeedRate };
+  /**
+   * 动作速度基础倍率（#2391）
+   *
+   * 唯一来源是全局 `speed_settings`（快照 `speedSettings.roleSpeedRate`，管理端「动作速度」页）：
+   * 不再按角色存档下发、也不是本地表。保留成 getter 是让 `RoleOutSource` / `EffectManager` /
+   * `RoleDisplay` 等形状照旧可读 —— 技能等级 `actionSpeeds` 优先由 `resolveActionRate` 处理。
+   */
+  get speedRate(): SpeedRate {
+    return speedSettings.roleSpeedRate;
+  }
   /**
    * 服务端修订号（乐观锁基线）
    *

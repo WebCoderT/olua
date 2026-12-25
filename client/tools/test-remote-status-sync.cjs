@@ -9,11 +9,12 @@
  * 根因两处：
  * 1. 客户端外观键只比 `sx|c|w|f`（四件套），而服务端增量判据是全字段（含 `st`）。
  *    互见帧每次确实带了新的 `st`，客户端算出来同一个键 → 不 `applyAppearance` → 直接丢掉。
- *    同一处也丢贵族常驻特效 `ne`、称号档 `ti`、军衔阶 `rk`、步频 `sr` 的在线变化。
+ *    同一处也丢贵族常驻特效 `ne`、称号档 `ti`、军衔阶 `rk` 的在线变化。
+ *    （#2391：步频 `sr` 已下线 —— 动作速度改走全局 `speed_settings`，互见帧不再带它）
  * 2. 服务端外观是 5 秒懒刷新：挂状态不改角色行，别人最多要等 5 秒才看到盾亮起来。
  *
  * 守五件事：
- * 1. 客户端外观键覆盖 `st` / `ne` / `ti` / `rk` / `sr`（与服务端 `appearanceKey` 同口径），
+ * 1. 客户端外观键覆盖 `st` / `ne` / `ti` / `rk`（与服务端 `appearanceKey` 同口径；不再含 `sr`），
  *    且 `st` 坏形状（旧服务端不带）按空清单兜；
  * 2. 键变了就整份重装配（`upsert` 里 `key !== view.appearanceKey` → `applyAppearance`）；
  * 3. `applyAppearance` 的状态按 id 差集增删（挂上 / 摘掉走同一条，不会只加不减）；
@@ -67,13 +68,12 @@ function bodyOf(source, signature) {
   return "";
 }
 
-/** 外观键必须覆盖的字段（字段缩写见 #768 / #1978 / #1981） */
+/** 外观键必须覆盖的字段（字段缩写见 #768 / #1978；#2391 起不再含 sr） */
 const KEY_FIELDS = [
   ["appearance.st", "生效状态 st"],
   ["appearance.ne", "贵族常驻特效 ne"],
   ["appearance.ti", "称号档 ti"],
   ["appearance.rk", "军衔阶 rk"],
-  ["appearance.sr", "步频 sr"],
 ];
 
 /**
@@ -95,6 +95,10 @@ function audit(sources) {
     }
     if (!keyBody.includes("Array.isArray(appearance.st)")) {
       problems.push("客户端外观键没兜住 st 的坏形状（旧服务端不带 st 时会抛错）");
+    }
+    // #2391：sr 已下线（互见帧不再带，速度走全局 speed_settings）—— 键里不许再拼 speed 段
+    if (keyBody.includes("appearance.sr")) {
+      problems.push("客户端外观键还带着已下线的步频 sr（#2391 互见帧不再带 sr，两端键都不含 speed 段）");
     }
   }
 
@@ -161,7 +165,7 @@ const sources = {
 
 console.log("— 一、远端状态特效：外观键全字段 + 即时失效 + 差集增删 —");
 const problems = audit(sources);
-check(problems.length === 0, "客户端认 st / ne / ti / rk / sr，服务端状态变化即时重发", problems.join("；"));
+check(problems.length === 0, "客户端认 st / ne / ti / rk（sr 已下线 #2391），服务端状态变化即时重发", problems.join("；"));
 
 console.log("— 二、反证（守点自身必须会红） —");
 const client = stripComments(sources.manager);

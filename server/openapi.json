@@ -4563,6 +4563,7 @@
                 "runtimeParams",
                 "combatWeights",
                 "guideSteps",
+                "speedSettings",
                 "equipmentAppearance",
                 "moneyItem",
                 "giftPack",
@@ -4881,6 +4882,7 @@
                 "runtimeParams",
                 "combatWeights",
                 "guideSteps",
+                "speedSettings",
                 "equipmentAppearance",
                 "moneyItem",
                 "giftPack",
@@ -15705,7 +15707,7 @@
     },
     "/admin/monsters/{id}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n**基础数值与定位**（落在 `monsters` 表，改完即时生效 —— 世界播种与伤害结算直读它）：\n- `label`：名称（头顶名牌）。\n- `level`：显示用元数据，改它**不会**重算战斗数值。\n- `maxHp`：生命上限（已展开值，≥1）。已活着的世界实例沿用出生时的值，重生后用新值。\n- `attributes`：六项攻防区间，**整份提交、整份替换**（0 ≤ min ≤ max）。\n- `tier`：定位 normal / elite / boss。**不**重算已展开的血量 / 攻防，但决定 BOSS 判定（击杀 BOSS 才发的邮件读它）；掉落不随它变（看 `monster_drops` 那张表）。\n\n**行为参数**（落在 `monster_presentation` 表，服务端 AI 有 1 秒缓存 → 最迟 1 秒生效）：\n- `presentation.aggressive`：是否主动攻击玩家。关掉后只游走，被打才记恨。\n- `presentation.detectRange`：检测范围（像素半径），主动怪在这个距离内发现玩家。\n- `presentation.moveSpeed`：移动速度（像素/秒，出厂 80；玩家步行约 64 / 跑步约 128 px/s，追击速度落在两者之间——走着不跑会被追上、跑起来能脱身）。\n- `presentation.speedRate`：动作速度覆盖（动作键 → 每帧秒数）。键只认 stand / walk / attack / injured / die（怪物素材只有这五个动作有帧）；**传 `{}` = 清空回客户端默认，不传 = 不改**。\n\n**素材目录**（`monster_presentation` 的 `icon` / `out`，#1542）：\n- `presentation.resourceDir`：换成另一个 `monster/out/` 目录（必须逐字命中 `GET /admin/monsters/resources` 的清单）。\n  **提交它就重算几何**（#1556）：服务端解析新目录的 `stand` 图集基准帧，把四列一起写好 ——\n  素材返工（同一个目录再提交一次）也走这条路，不需要另跑脚本。\n  量不出来（缺 stand 图集 / 基准帧）时四列写 0 并照常成功；原因看 `GET resources` 的 `geometryNote`。\n- `presentation.icon`：只换后台图标（`monster/icon/` 下的 png 名），不动目录、不动几何。\n- 两个都不传 = 不改；`resourceDir` 传了但 `icon` 没传 → 图标跟随新目录同名。\n- 目录 / 图标不在清单里 → 400（`40000`，消息列出可选值）。\n\n**生效时间三档**：基础数值即时；行为参数 ≤1 秒（实时进程 AI 缓存 TTL）；**画面表现**（动作速度、外观）要客户端重进地图才会拿到新快照。\n\n- `id` 不存在 → 404（`50019`）；传了 `presentation` 但这只怪没有资源表现行 → 404（`50038`，先去跑几何生成器）。\n- 动作键不在白名单 / 数值越界 → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n**基础数值与定位**（落在 `monsters` 表，改完即时生效 —— 世界播种与伤害结算直读它）：\n- `label`：名称（头顶名牌）。\n- `level`：显示用元数据，改它**不会**重算战斗数值。\n- `maxHp`：生命上限（已展开值，≥1）。已活着的世界实例沿用出生时的值，重生后用新值。\n- `attributes`：六项攻防区间，**整份提交、整份替换**（0 ≤ min ≤ max）。\n- `tier`：定位 normal / elite / boss。**不**重算已展开的血量 / 攻防，但决定 BOSS 判定（击杀 BOSS 才发的邮件读它）；掉落不随它变（看 `monster_drops` 那张表）。\n\n**行为参数**（落在 `monster_presentation` 表，服务端 AI 有 1 秒缓存 → 最迟 1 秒生效）：\n- `presentation.aggressive`：是否主动攻击玩家。关掉后只游走，被打才记恨。\n- `presentation.detectRange`：检测范围（像素半径），主动怪在这个距离内发现玩家。\n- `presentation.moveSpeed`：移动速度（像素/秒，出厂 80；玩家步行约 64 / 跑步约 128 px/s，追击速度落在两者之间——走着不跑会被追上、跑起来能脱身）。\n- `presentation.speedRate`：动作速度覆盖（动作键 → 每帧秒数，优先于「动作速度」页的怪物默认倍率）。键只认 stand / walk / attack / injured / die（怪物素材只有这五个动作有帧）；**传 `{}` = 清空回客户端默认，不传 = 不改**。\n\n**素材目录**（`monster_presentation` 的 `icon` / `out`，#1542）：\n- `presentation.resourceDir`：换成另一个 `monster/out/` 目录（必须逐字命中 `GET /admin/monsters/resources` 的清单）。\n  **提交它就重算几何**（#1556）：服务端解析新目录的 `stand` 图集基准帧，把四列一起写好 ——\n  素材返工（同一个目录再提交一次）也走这条路，不需要另跑脚本。\n  量不出来（缺 stand 图集 / 基准帧）时四列写 0 并照常成功；原因看 `GET resources` 的 `geometryNote`。\n- `presentation.icon`：只换后台图标（`monster/icon/` 下的 png 名），不动目录、不动几何。\n- 两个都不传 = 不改；`resourceDir` 传了但 `icon` 没传 → 图标跟随新目录同名。\n- 目录 / 图标不在清单里 → 400（`40000`，消息列出可选值）。\n\n**生效时间三档**：基础数值即时；行为参数 ≤1 秒（实时进程 AI 缓存 TTL）；**画面表现**（动作速度、外观）要客户端重进地图才会拿到新快照。\n\n- `id` 不存在 → 404（`50019`）；传了 `presentation` 但这只怪没有资源表现行 → 404（`50038`，先去跑几何生成器）。\n- 动作键不在白名单 / 数值越界 → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMonster.update",
         "parameters": [
           {
@@ -20117,6 +20119,108 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/GuideStepsDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/speed-settings": {
+      "get": {
+        "description": "整份速度配置（单行表，没有分页）：角色各动作基础倍率、怪物默认动作倍率、走 / 跑移动速度。\n\n缺行 / 坏值读出 0（表示还没配置或导入配置快照），客户端按 1 轮/秒 / 0 像素每秒处理。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminSpeedSettings.get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "当前速度配置（含 updatedAt）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SpeedSettingsDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "动作速度与移动速度",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SpeedSettingsDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      },
+      "put": {
+        "description": "**整份替换**：提交的就是新的速度配置（角色 12 个动作倍率 + 怪物 12 个动作倍率 + 走 / 跑速度）。\n\n约束：动作速度 0.1 ~ 20 轮/秒；走 / 跑速度 20 ~ 400 像素/秒（与服务端移动校验同尺）。\n\n任何一项不合法 → 40000 且整份不落库。\n\n改完玩家下次进游戏拉配置快照后生效；技能等级动作速度与逐怪速度覆盖仍优先于这里的兜底值。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminSpeedSettings.update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSpeedSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的速度配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SpeedSettingsDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑动作速度与移动速度",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SpeedSettingsDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -34681,6 +34785,13 @@
               "type": "number"
             }
           },
+          "actionSpeeds": {
+            "description": "按等级的动作速度（#2389）：每秒循环几次（与角色动作速度同语义，4 = 整段动作 0.25 秒），数组下标 = 技能等级 - 1；0 = 该级继承角色该动作的基础倍率（「动作速度」页的角色倍率，兜底 1），空数组 = 全部继承。\n\n纯演出配置：只决定出手动作播多快与动作锁兜底时长，不参与冷却 / 伤害结算；等级超出长度取最后一档。与 `cooldowns` / `mpCosts` 同一套下标口径。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "distance": {
             "type": "number",
             "description": "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。注意不是伤害半径"
@@ -34782,6 +34893,7 @@
           "castAudio",
           "cooldowns",
           "mpCosts",
+          "actionSpeeds",
           "distance",
           "aoeRadius",
           "maxTargets",
@@ -34910,6 +35022,13 @@
           },
           "mpCosts": {
             "description": "按等级的蓝耗（点法力；**整份替换**，不传则不改）。空数组 = 0（不消耗）。\n\n最多 50 档，单档 0~1000000 点（0 = 该级不耗蓝）。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "actionSpeeds": {
+            "description": "按等级的动作速度（#2389；每秒循环几次，**整份替换**，不传则不改）。空数组 = 全部继承角色基础倍率。\n\n0 = 该级继承角色该动作的基础倍率；最多 50 档，单档 0~20 轮/秒。",
             "type": "array",
             "items": {
               "type": "number"
@@ -35092,6 +35211,13 @@
           },
           "mpCosts": {
             "description": "按等级的蓝耗（点法力；**整份替换**，不传则不改）。空数组 = 0（不消耗）。\n\n最多 50 档，单档 0~1000000 点（0 = 该级不耗蓝）。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "actionSpeeds": {
+            "description": "按等级的动作速度（#2389；每秒循环几次，**整份替换**，不传则不改）。空数组 = 全部继承角色基础倍率。\n\n0 = 该级继承角色该动作的基础倍率；最多 50 档，单档 0~20 轮/秒。",
             "type": "array",
             "items": {
               "type": "number"
@@ -40244,7 +40370,7 @@
           },
           "speedRate": {
             "type": "object",
-            "description": "动作速度覆盖（只写要改的动作，值 = 每帧秒数；缺省走客户端 monsterDefaultSpeedRate）",
+            "description": "动作速度覆盖（只写要改的动作，值 = 每帧秒数；缺省走全局怪物默认动作速度 `speed_settings.monsterSpeedRate`）",
             "nullable": true,
             "additionalProperties": {
               "type": "number"
@@ -40574,7 +40700,7 @@
           },
           "speedRate": {
             "type": "object",
-            "description": "动作速度覆盖（动作键 → 每帧秒数）。**传 `{}` = 清空回客户端默认，不传 = 不改**；动作键只认 stand / walk / attack / injured / die（其余动作没有帧）",
+            "description": "动作速度覆盖（动作键 → 每帧秒数）。**传 `{}` = 清空回全局默认（管理端「动作速度」页的怪物默认倍率），不传 = 不改**；动作键只认 stand / walk / attack / injured / die（其余动作没有帧）",
             "additionalProperties": {
               "type": "number"
             }
@@ -43168,16 +43294,6 @@
             "description": "右键（跑）每一步的距离（像素）：与走步长独立",
             "example": 100
           },
-          "walkSpeed": {
-            "type": "number",
-            "description": "走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；客户端按 PTM 32 换算成刚体速度",
-            "example": 64
-          },
-          "runSpeed": {
-            "type": "number",
-            "description": "跑步速度（像素/秒）：右键、Shift、摇杆推满、自动寻路的跑步档共用；64 / 128 等于旧写死的 2 / 4 物理单位",
-            "example": 128
-          },
           "cellSize": {
             "type": "number",
             "description": "A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢",
@@ -43239,8 +43355,6 @@
           "moveByRun",
           "walkStepLength",
           "runStepLength",
-          "walkSpeed",
-          "runSpeed",
           "cellSize",
           "clearance",
           "repathInterval",
@@ -43451,6 +43565,156 @@
           "desc",
           "spot",
           "trigger"
+        ]
+      },
+      "SpeedRateDto": {
+        "type": "object",
+        "properties": {
+          "stand": {
+            "type": "number",
+            "description": "站立（每秒循环次数，4 帧/轮）",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "walk": {
+            "type": "number",
+            "description": "走路（每秒循环次数）",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "run": {
+            "type": "number",
+            "description": "跑动（每秒循环次数）",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "attack": {
+            "type": "number",
+            "description": "攻击（怪物专用动作）",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "attack_near": {
+            "type": "number",
+            "description": "近战攻击",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 4
+          },
+          "attack_skill_1": {
+            "type": "number",
+            "description": "技能攻击（动作 1）",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "test3": {
+            "type": "number",
+            "description": "攻击 2（test3）",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "attack_far": {
+            "type": "number",
+            "description": "释放技能 / 法师攻击 / 道士攻击",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 4
+          },
+          "injured": {
+            "type": "number",
+            "description": "受伤",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "a1": {
+            "type": "number",
+            "description": "动作 A1",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "die": {
+            "type": "number",
+            "description": "死亡",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "test1": {
+            "type": "number",
+            "description": "测试动作（test1）",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          }
+        },
+        "required": [
+          "stand",
+          "walk",
+          "run",
+          "attack",
+          "attack_near",
+          "attack_skill_1",
+          "test3",
+          "attack_far",
+          "injured",
+          "a1",
+          "die",
+          "test1"
+        ]
+      },
+      "SpeedSettingsDto": {
+        "type": "object",
+        "properties": {
+          "roleSpeedRate": {
+            "description": "角色各动作的基础倍率（每秒循环次数）。技能配置了按等级的 `actionSpeeds` 时技能速度优先，未配置 / 0 的动作继承这里的值；所有玩家共用这一份（不再按角色存档下发）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SpeedRateDto"
+              }
+            ]
+          },
+          "monsterSpeedRate": {
+            "description": "怪物各动作的默认倍率（每秒循环次数）。怪物表现行的 `speed_rate` 逐怪覆盖，缺键继承这里的值",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SpeedRateDto"
+              }
+            ]
+          },
+          "walkSpeed": {
+            "type": "number",
+            "description": "走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；技能移速加成在此之上叠加",
+            "minimum": 20,
+            "maximum": 400,
+            "example": 64
+          },
+          "runSpeed": {
+            "type": "number",
+            "description": "跑步速度（像素/秒）：鼠标右键、Shift、摇杆推满、自动寻路的跑步档共用；技能移速加成在此之上叠加",
+            "minimum": 20,
+            "maximum": 400,
+            "example": 128
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最后修改时间（毫秒，0 = 从未改过）",
+            "example": 1762000000000
+          }
+        },
+        "required": [
+          "roleSpeedRate",
+          "monsterSpeedRate",
+          "walkSpeed",
+          "runSpeed",
+          "updatedAt"
         ]
       },
       "AudioConfigDto": {
@@ -43929,6 +44193,14 @@
               "$ref": "#/components/schemas/GuideStepDto"
             }
           },
+          "speedSettings": {
+            "description": "动作速度与移动速度（#2391，单行）：角色各动作基础倍率 / 怪物默认动作倍率 / 走跑移动速度。\n\n**兜底默认**：技能按等级的 `actionSpeeds` 优先于角色动作倍率；逐怪 `speed_rate` 优先于怪物默认倍率；走 / 跑速度只在这里配（技能移速加成在客户端于它之上叠加）。客户端不再保留任何本地速度配置表",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SpeedSettingsDto"
+              }
+            ]
+          },
           "audio": {
             "description": "音效配置（#683：用哪个文件 / 多大声 / 循环不循环 / 开不开）。这是**唯一**由服务端覆写的资源路径 —— 其余资源路径都是两端约定（图集 / 帧动画按 id 拼），而音效文件是运营挑的，换一首曲子只要新文件在资源包里。\n\n空 `filePath` = 这一项没配（不播）；`enabled = false` = 连文件都不读。",
             "type": "array",
@@ -43989,6 +44261,7 @@
           "equipmentMeta",
           "runtimeParams",
           "guideSteps",
+          "speedSettings",
           "audio",
           "equipmentAppearance"
         ]
@@ -44092,14 +44365,6 @@
           "runStepLength": {
             "type": "number",
             "description": "右键（跑）每一步的距离（像素）"
-          },
-          "walkSpeed": {
-            "type": "number",
-            "description": "走路速度（像素/秒）"
-          },
-          "runSpeed": {
-            "type": "number",
-            "description": "跑步速度（像素/秒）"
           },
           "cellSize": {
             "type": "number",
@@ -44835,6 +45100,47 @@
         },
         "required": [
           "steps"
+        ]
+      },
+      "UpdateSpeedSettingsDto": {
+        "type": "object",
+        "properties": {
+          "roleSpeedRate": {
+            "description": "角色各动作的基础倍率（整份）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SpeedRateDto"
+              }
+            ]
+          },
+          "monsterSpeedRate": {
+            "description": "怪物各动作的默认倍率（整份）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SpeedRateDto"
+              }
+            ]
+          },
+          "walkSpeed": {
+            "type": "number",
+            "description": "走路速度（像素/秒）",
+            "minimum": 20,
+            "maximum": 400,
+            "example": 64
+          },
+          "runSpeed": {
+            "type": "number",
+            "description": "跑步速度（像素/秒）",
+            "minimum": 20,
+            "maximum": 400,
+            "example": 128
+          }
+        },
+        "required": [
+          "roleSpeedRate",
+          "monsterSpeedRate",
+          "walkSpeed",
+          "runSpeed"
         ]
       },
       "AppearanceItemDto": {
@@ -50511,6 +50817,7 @@
               "runtimeParams",
               "combatWeights",
               "guideSteps",
+              "speedSettings",
               "equipmentAppearance",
               "moneyItem",
               "giftPack",

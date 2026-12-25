@@ -16,6 +16,7 @@ import { RanksPage } from "./pages/RanksPage";
 import { EquipmentsPage } from "./pages/EquipmentsPage";
 import { EquipmentSettingsPage } from "./pages/EquipmentSettingsPage";
 import { RuntimeParamsPage } from "./pages/RuntimeParamsPage";
+import { SpeedSettingsPage } from "./pages/SpeedSettingsPage";
 import { CombatWeightsPage } from "./pages/CombatWeightsPage";
 import { ConfigRevisionsPage } from "./pages/ConfigRevisionsPage";
 import { GuideStepsPage } from "./pages/GuideStepsPage";
@@ -222,6 +223,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <RuntimeParamsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="speed-settings"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <SpeedSettingsPage />
               </RequirePermission>
             }
           />

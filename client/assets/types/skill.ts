@@ -216,7 +216,7 @@ export interface SkillConfig {
    * 按等级的动作速度（每秒循环次数，#2389；下标 = 技能等级 - 1）
    *
    * 与 `cooldowns` / `mpCosts` 同一套下标口径：空数组 = 全部继承角色基础倍率，
-   * 0 = 该级继承（`role.speedRate[action] ?? 1`），等级超出取最后一档。
+   * 0 = 该级继承（全局 `speed_settings.roleSpeedRate[action] ?? 1`，见 configs/speed），等级超出取最后一档。
    * 纯演出配置：只决定出手动作播多快与动作锁兜底时长，不参与冷却 / 伤害结算。
    */
   actionSpeeds: number[];

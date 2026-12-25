@@ -40,12 +40,9 @@ export const RECOMMENDED_DROP_PARAMS = {
 export const RECOMMENDED_AUTO_BATTLE_PARAMS = {
   maxTargetDistance: 0,
   moveByRun: true,
-  // 走 / 跑步长（像素）与速度（像素/秒，#1564）：64 / 128 = 旧写死的 2 / 4 物理单位
-  // 按 PTM 32 换算，出厂手感与加参数之前完全一致
+  // 走 / 跑步长（像素，#1564）：一步多远；走 / 跑速度（#2391）已移到 `speed_settings`（管理端「动作速度」页）
   walkStepLength: 100,
   runStepLength: 100,
-  walkSpeed: 64,
-  runSpeed: 128,
   cellSize: 40,
   clearance: 20,
   repathInterval: 1000,

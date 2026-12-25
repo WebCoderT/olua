@@ -123,7 +123,7 @@ export class AdminMonsterController {
       "- `presentation.aggressive`：是否主动攻击玩家。关掉后只游走，被打才记恨。\n" +
       "- `presentation.detectRange`：检测范围（像素半径），主动怪在这个距离内发现玩家。\n" +
       "- `presentation.moveSpeed`：移动速度（像素/秒，出厂 80；玩家步行约 64 / 跑步约 128 px/s，追击速度落在两者之间——走着不跑会被追上、跑起来能脱身）。\n" +
-      "- `presentation.speedRate`：动作速度覆盖（动作键 → 每帧秒数）。键只认 " +
+      "- `presentation.speedRate`：动作速度覆盖（动作键 → 每帧秒数，优先于「动作速度」页的怪物默认倍率）。键只认 " +
       "stand / walk / attack / injured / die（怪物素材只有这五个动作有帧）；**传 `{}` = 清空回客户端默认，不传 = 不改**。\n\n" +
       "**素材目录**（`monster_presentation` 的 `icon` / `out`，#1542）：\n" +
       "- `presentation.resourceDir`：换成另一个 `monster/out/` 目录（必须逐字命中 `GET /admin/monsters/resources` 的清单）。\n" +

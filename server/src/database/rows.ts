@@ -1942,6 +1942,28 @@ export interface GuideSettingsRow {
 }
 
 /**
+ * 动作速度与移动速度（#2391）：`speed_settings` 单行表
+ *
+ * 全服一份兜底默认：角色动作倍率 / 怪物默认动作倍率各一列 JSON（键 = 动作枚举值，
+ * 值 = 每秒循环次数），走 / 跑移动速度各一列整数（像素/秒）。
+ * 出厂行来自配置快照（`server/data/config-sync.sql`），缺行 / 坏 JSON 由 service 自检报错，
+ * 消费方按缺键兜 1 / 0（不在这里补第二份出厂值）。
+ */
+export interface SpeedSettingsRow {
+  /** 恒为 1（单行表） */
+  id: number;
+  /** 角色各动作基础倍率（`Record<SpeedRateAction, number>` 的 JSON） */
+  role_speed_rate: string;
+  /** 怪物各动作默认倍率（逐怪 `monster_presentation.speed_rate` 在其上覆盖） */
+  monster_speed_rate: string;
+  /** 走路速度（像素/秒） */
+  walk_speed: number;
+  /** 跑步速度（像素/秒） */
+  run_speed: number;
+  updated_at: number;
+}
+
+/**
  * 装备外观（#695）：`equipment_appearance` 表的一行
  *
  * 四组映射各存一列 JSON 数组（前后缀→边框 / 前后缀→详情背景 / 特殊装备→边框 / 特殊装备→详情背景），
@@ -2237,7 +2259,7 @@ export interface SkillRow {
   /**
    * 按等级的动作速度（#2389）：JSON 数组（每秒循环次数），下标 = 技能等级 - 1
    *
-   * 0 = 该级继承角色该动作的基础倍率（`role.speedRate[action] ?? 1`）；
+   * 0 = 该级继承角色该动作的基础倍率（`speed_settings.roleSpeedRate[action] ?? 1`）；
    * 空数组 = 全部继承。纯演出字段，不参与冷却 / 伤害结算。
    * 解析 / 取档的唯一实现是 `common/constants/skill-action-speed`。
    */

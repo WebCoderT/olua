@@ -169,7 +169,8 @@ export function resolveActionRate(actionSpeed: number | undefined, baseRate: num
 }
 
 /**
- * 引擎片段倍率（#2389）：角色动画片段是按 `role.speedRate` 烘焙好的（sample = 帧数 × 基础倍率），
+ * 引擎片段倍率（#2389）：角色动画片段是按角色动作基础倍率（`configs/speed.speedSettings.roleSpeedRate`，
+ * 即服务端 `speed_settings.roleSpeedRate`）烘焙好的（sample = 帧数 × 基础倍率），
  * 所以「不同技能不同速度」不改片段，只在出手时设 `AnimationState.speed = 技能速度 / 基础倍率`；
  * 1 = 按原片段播（未配置 / 继承默认）。
  */

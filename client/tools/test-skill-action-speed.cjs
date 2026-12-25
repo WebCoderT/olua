@@ -202,8 +202,11 @@ function audit(sources) {
     const playAt = startBody.indexOf("this.updateAnimationPlay();");
     if (setAt < 0) problems.push("RoleDisplay.startAttack 没存 this.attackSpeed = actionSpeed（重播时会把上次的速度带进来）");
     else if (playAt >= 0 && setAt > playAt) problems.push("RoleDisplay.startAttack 在 updateAnimationPlay 之后才存 attackSpeed（本次出手还是旧速度）");
-    if (!/const rate = resolveActionRate\(actionSpeed, this\.role\.speedRate\[action\]\)/.test(startBody)) {
-      problems.push("RoleDisplay.startAttack 兜底锁没用 resolveActionRate(actionSpeed, role.speedRate[action])（动作播得快、锁却还按基础时长，或反过来）");
+    if (!/const rate = resolveActionRate\(actionSpeed, speedSettings\.roleSpeedRate\[action\]\)/.test(startBody)) {
+      problems.push("RoleDisplay.startAttack 兜底锁没用 resolveActionRate(actionSpeed, speedSettings.roleSpeedRate[action])（动作播得快、锁却还按基础时长，或反过来）");
+    }
+    if (!/import \{ speedSettings \} from "\.\.\/\.\.\/\.\.\/configs\/speed";/.test(display)) {
+      problems.push("RoleDisplay 没从 configs/speed 引入 speedSettings（#2391 动作基础倍率移到全局配置）");
     }
     if (!/const animationLockMs = \(1 \/ rate \+ actionFinishTimeoutMarginSeconds\) \* 1000;/.test(startBody)) {
       problems.push("RoleDisplay.startAttack 兜底锁公式不是 (1 / rate + 余量) × 1000");
@@ -228,12 +231,17 @@ function audit(sources) {
   if (!/import\s*\{[^}]*\bactionSpeedFactor\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/\.\.\/configs\/animation["']/.test(appearance)) {
     problems.push("RoleAppearance 没从 configs/animation 引入 actionSpeedFactor");
   }
-  if (!/private speedRate: SpeedRate = \{ \.\.\.defaultRoleSpeedRate \}/.test(appearance)) {
-    problems.push("RoleAppearance 没保存当前 speedRate（component 层拿不到 role，倍率要除以它）");
+  // #2391：动作基础倍率改为全局 speed_settings（configs/speed），组件不再自存 speedRate / 不收 source.speedRate
+  if (!/import \{ speedSettings \} from "\.\.\/\.\.\/\.\.\/configs\/speed";/.test(appearance)) {
+    problems.push("RoleAppearance 没从 configs/speed 引入 speedSettings（倍率要除以全局基础倍率）");
   }
-  const updateOutBody = bodyOf(appearance, "updateOutShow(source: RoleOutSource, action: ACTION, direction: DIRECTION)");
-  if (!/this\.speedRate = source\.speedRate;/.test(updateOutBody)) problems.push("RoleAppearance.updateOutShow 没更新 this.speedRate = source.speedRate");
-  const EXPECT_CALL = "this.applyActionSpeed(animationName, actionSpeedFactor(actionSpeed, this.speedRate[action]));";
+  if (/private speedRate|this\.speedRate|source\.speedRate/.test(appearance)) {
+    problems.push("RoleAppearance 还留着本地 speedRate / source.speedRate（#2391 动作基础倍率只在全局 speed_settings 一份）");
+  }
+  if (!/AnimationHelper\.clipsReady\(src, "role", speedSettings\.roleSpeedRate\)/.test(appearance)) {
+    problems.push("RoleAppearance 装载动画没按全局 speedSettings.roleSpeedRate 烘焙片段");
+  }
+  const EXPECT_CALL = "this.applyActionSpeed(animationName, actionSpeedFactor(actionSpeed, speedSettings.roleSpeedRate[action]));";
   const playBody = bodyOf(appearance, "play(action: ACTION, direction: DIRECTION, actionSpeed = 0)");
   if (!playBody) problems.push("找不到 RoleAppearance.play(action, direction, actionSpeed = 0)");
   else if (!playBody.includes(EXPECT_CALL)) problems.push("RoleAppearance.play 攻击分支没设动作速度");
@@ -387,7 +395,7 @@ console.log("— 反证（判据必须判红）—");
 }
 {
   // B：删掉 RoleAppearance 设速度（相当于只在配置里存着、播动画时不生效）
-  const applySpeedCall = "this.applyActionSpeed(animationName, actionSpeedFactor(actionSpeed, this.speedRate[action]));";
+  const applySpeedCall = "this.applyActionSpeed(animationName, actionSpeedFactor(actionSpeed, speedSettings.roleSpeedRate[action]));";
   const mutated = stripComments(sources.appearance).split(applySpeedCall).join("");
   const mutatedProblems = audit({ ...sources, appearance: mutated });
   check(
@@ -409,8 +417,8 @@ console.log("— 反证（判据必须判红）—");
 {
   // D：兜底锁不用技能速度（动作播 ×2，锁还是基础时长）
   const mutated = stripComments(sources.roleDisplay).replace(
-    "const rate = resolveActionRate(actionSpeed, this.role.speedRate[action]);",
-    "const rate = this.role.speedRate[action];",
+    "const rate = resolveActionRate(actionSpeed, speedSettings.roleSpeedRate[action]);",
+    "const rate = speedSettings.roleSpeedRate[action];",
   );
   const mutatedProblems = audit({ ...sources, roleDisplay: mutated });
   check(

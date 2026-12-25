@@ -169,6 +169,8 @@ const MODULES = {
   adminGrowthScalar: { target: "admin", export: "growthScalarsApi" },
   // 运行时参数（#605）：掉落手感 / 自动战斗 / 帮会规则，单行三组 JSON
   adminRuntimeParams: { target: "admin", export: "runtimeParamsApi" },
+  // 动作速度（#2391）：角色 / 怪物动作倍率 + 走跑速度，单行表兜底默认
+  adminSpeedSettings: { target: "admin", export: "speedSettingsApi" },
   adminCombatWeights: { target: "admin", export: "combatWeightsApi" },
   adminGuide: { target: "admin", export: "guideStepsApi" },
   // 装备外观（#695）：边框 + 详情背景的「谁用哪个 key」映射；与 adminUiEffect / adminAudioSetting 同类（表现参数）

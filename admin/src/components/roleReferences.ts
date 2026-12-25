@@ -17,13 +17,14 @@
  *
  * ## cycle 的口径
  *
- * `cycle` = 这段动作在客户端一轮多少秒 = `1 / defaultRoleSpeedRate[action]`
- * （`client/assets/configs/role.ts`；速度倍率 = 每秒循环数）。**不要**随手调一个
+ * `cycle` = 这段动作在客户端一轮多少秒 = `1 / speed_settings.role_speed_rate[action]`
+ * （管理端「动作速度」页的角色动作倍率，每秒循环数，#2391 前在客户端
+ * `configs/role.defaultRoleSpeedRate`）。表里写的是**出厂默认**：运营在「动作速度」页把
+ * 角色倍率改了之后，实际节奏以那一页为准（此处预览仍按默认倍率）。**不要**随手调一个
  * 「看得清的帧率」—— 运营判断「特效会不会比动作先结束」靠的就是这个节奏，
  * 对不上就会把 0.25 秒的动作当 1 秒来配。
  *
- * **自包含、零 import**：`tools/test-role-reference.ts` 用 node 直跑它（校验四段图集在盘上、
- * 帧数按 8 方向均分、cycle 与客户端速度倍率一致）。
+ * **自包含、零 import**：node 可直跑它（校验四段图集在盘上、帧数按 8 方向均分）。
  */
 
 /** 工作台可当参考物的 8 方向角色动作段（键名 = 客户端 `ACTION` 值） */

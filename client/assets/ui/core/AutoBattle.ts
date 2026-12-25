@@ -1,5 +1,6 @@
 import { isValid, Node, Rect, Vec3 } from "cc";
 import { autoBattle } from "../../types/autoBattle";
+import { speedSettings } from "../../configs/speed";
 import { maps } from "../../configs/game-config";
 import { skills } from "../../configs/skill";
 import { SkillId, SkillTargetType } from "../../types/skill";
@@ -518,9 +519,10 @@ export default class AutoBattle {
     // 路点是逐格格心（PathGrid 与 服务端 path 同一口径），步长恒定。
     const run = autoBattle.moveByRun;
     // 「一帧步长」按像素/秒现算（#1564）：旧代码拿物理单位 2 / 4 直接当像素比，
-    // 速度改成可配的 64 / 128 之后还照抄会把阈值放大 32 倍（每个路点都被提前吸附）。
-    // 分母是物理固定步 60Hz：128 px/s ≈ 2.13 px/帧，与改动前的 4 相近。
-    const frameStep = Math.max(1, (run ? autoBattle.runSpeed : autoBattle.walkSpeed) / 60);
+    // 速度改成可配的之后还照抄会把阈值放大 32 倍（每个路点都被提前吸附）。
+    // #2391：走 / 跑速度统一读全局 `speed_settings`（管理端「动作速度」页），不在 autoBattle 里。
+    // 分母是物理固定步 60Hz：出厂 128 px/s ≈ 2.13 px/帧，与改动前的 4 相近。
+    const frameStep = Math.max(1, (run ? speedSettings.runSpeed : speedSettings.walkSpeed) / 60);
     const direction = plainPoint();
     // 一格一步：到步吸附格心后**同帧接下一步**（#1346）——每个路点空停一帧
     // 在逐格路径上是一路一顿；相邻格心间距恒大于一帧步长，循环至多推进一步

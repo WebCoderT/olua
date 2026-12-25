@@ -1,4 +1,3 @@
-import { ACTION, SpeedRate } from "../types/animation";
 import { directions } from "./animation";
 import { NeedSetShortcutKeyConfig, OECCUPATION, RELATION_SHIP, RoleOccupationInfo, SEX } from "../types/role";
 import { Size, Vec2 } from "cc";
@@ -7,15 +6,16 @@ import { T } from "./tokens";
 /**
  * Box2D 物理世界与像素的换算（PTM = 32 像素 / 米）
  *
- * 刚体速度的单位是「米/秒」，而运营配的走 / 跑速度是「像素/秒」（`autoBattle.walkSpeed` /
- * `runSpeed`，#1564），换算只在这一处做。引擎 2D 物理的默认 `ptmRatio` 就是 32，
+ * 刚体速度的单位是「米/秒」，而运营配的走 / 跑速度是「像素/秒」
+ * （`configs/speed.speedSettings.walkSpeed` / `runSpeed`，#2391 起在管理端「动作速度」页），
+ * 换算只在这一处做。引擎 2D 物理的默认 `ptmRatio` 就是 32，
  * 项目没有在场景里改过它 —— 真改了这里必须同步，否则所有移动速度会整体缩放。
  */
 export const PHYSICS_PTM_RATIO = 32;
 
-// 角色移动速度不在这里写死（#1564）：走 / 跑两档由运营在管理端「运行时参数」配，
-// 随快照 `runtimeParams.autoBattle` 下发（`walkSpeed` / `runSpeed`，像素/秒）。
-// 换算见 `PHYSICS_PTM_RATIO`，消费点在 `RoleDisplay.updateWorldPosition`。
+// 角色移动速度不在这里写死（#1564 / #2391）：走 / 跑两档在管理端「动作速度」页配
+// （服务端 `speed_settings`，随快照 `speedSettings` 段下发，像素/秒 ＝ `configs/speed`）。
+// 换算见 `PHYSICS_PTM_RATIO`，消费点在 `RoleDisplay.updateWorldPosition` / `AutoBattle`。
 
 /**
  * 角色体型与碰撞体（显示与物理共用）
@@ -254,22 +254,6 @@ export function alignShortcutKeys(saved?: NeedSetShortcutKeyConfig[] | null): Ne
     return exist ? { ...config, ...exist } : { ...config };
   });
 }
-
-/** 角色默认速度倍率 */
-export const defaultRoleSpeedRate: SpeedRate = {
-  [ACTION.STAND]: 1,
-  [ACTION.WALK]: 1,
-  [ACTION.RUN]: 1,
-  [ACTION.ATTACK]: 1, // 怪物专用动作（#1247），角色不用
-  [ACTION.ATTACK_NEAR]: 4,
-  [ACTION.ATTACK_SKILL_1]: 1,
-  [ACTION.TEST3]: 1,
-  [ACTION.ATTACK_FAR]: 4,
-  [ACTION.INJURED]: 1,
-  [ACTION.A1]: 1,
-  [ACTION.DIE]: 1,
-  [ACTION.TEST1]: 1,
-};
 
 //#region 背包 / 仓库格子网格（#1897 自 configs/layout/panels.ts 迁入：跨 item-parts 与
 // BagGridView / WarehouseGridView 多组件共用的几何整包，按业务域并入角色配置）

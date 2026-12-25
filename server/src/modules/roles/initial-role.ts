@@ -36,21 +36,6 @@ function buildInitialSkills(): Record<string, number> {
   return skills;
 }
 
-/** 角色默认速度倍率（与客户端 configs/role.defaultRoleSpeedRate 同一份语义：普攻动作 4 倍速，其余 1） */
-const DEFAULT_SPEED_RATE: Record<string, number> = {
-  stand: 1,
-  walk: 1,
-  run: 1,
-  attack_near: 4,
-  attack_skill_1: 1,
-  test3: 1,
-  attack_far: 4,
-  injured: 1,
-  a1: 1,
-  die: 1,
-  test1: 1,
-};
-
 /** 构造一份新角色的初始 data 文档（战斗属性由调用方重算回填） */
 export function buildInitialRoleData(
   id: string,
@@ -92,7 +77,7 @@ export function buildInitialRoleData(
     // 老档没有时客户端那份会被删掉（见 role-authority 的 SERVER_EXCLUSIVE_FIELDS）
     rebirths: [],
     shortcutKeys: [],
-    speedRate: { ...DEFAULT_SPEED_RATE },
+    // #2391：动作速度不再是角色存档字段（改为全局 `speed_settings`，管理端「动作速度」页配）
     fashionCloth: null,
     avatar: 0,
     // 关系显示位（RELATION_SHIP.SELF）；所在地图 = 管理端选的「新角色落地地图」（#1449，

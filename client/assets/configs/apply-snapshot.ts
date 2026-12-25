@@ -58,6 +58,7 @@ import { roleDefaultCloths, setMpRecoverPerSecond } from "./role";
 import { applyDropRuntime } from "./drop";
 import { applyItemUseParams } from "./itemUse";
 import { applyGuideSteps } from "./guide";
+import { applySpeedSettings } from "./speed";
 import { applyEquipmentAppearance } from "./border";
 import { applyEquipmentDetailBackgrounds } from "./background";
 import { applyIconDisplayRows } from "./icon-display";
@@ -330,6 +331,9 @@ export function applyConfigSnapshot(snapshot: GameConfigSnapshot): void {
   }
   // #603：战斗力权重（客户端不再存倍率，唯一来源是服务端 combat-seed）
   applyCombatWeights(snapshot.combatWeights);
+  // #2391：动作速度与走跑速度（全局兜底默认，「动作速度」页）—— **必须早于 applyContentSnapshot**：
+  // 怪物表现合成（applyMonsterPresentation）的怪物默认倍率读的就是这里的 speedSettings.monsterSpeedRate
+  applySpeedSettings(snapshot.speedSettings);
   // #603 第九域：装备规则**必须最先装** —— 它决定「每件基础件展开成几档变体」
   // （倍率为空 = 一件都展开不出来）。顺序反了装备表整个是空的。
   // #655：回收价不在这里 —— 变体行的 `recyclePrice` 自己带价（见 equipments.ts 路径 1）

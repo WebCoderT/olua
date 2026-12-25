@@ -1819,6 +1819,21 @@ export const routes = {
      */
     animations: "/admin/souls/animations",
   },
+  /** adminSpeedSettings 模块（2 个接口） */
+  adminSpeedSettings: {
+    /**
+     * 动作速度与移动速度（GET /admin/speed-settings）
+     *
+     * 整份速度配置（单行表，没有分页）：角色各动作基础倍率、怪物默认动作倍率、走 / 跑移动速度。
+     */
+    get: "/admin/speed-settings",
+    /**
+     * 编辑动作速度与移动速度（PUT /admin/speed-settings）
+     *
+     * **整份替换**：提交的就是新的速度配置（角色 12 个动作倍率 + 怪物 12 个动作倍率 + 走 / 跑速度）。
+     */
+    update: "/admin/speed-settings",
+  },
   /** adminStats 模块（3 个接口） */
   adminStats: {
     /**

@@ -17,21 +17,6 @@ import type { RealtimePlayerAction, RealtimePlayerAppearance, RealtimePlayerEntr
  * 客户端 8 向枚举的合法值（#1978）：与客户端 `DIRECTION`（types/animation）逐一同形。
  * `pos` 帧的 `dir` 不在名单里的一律按空串收 —— 坏值不该变成广播出去的「假朝向」。
  */
-/**
- * 清洗动作速度倍率表（#1981）：只留正的有限数（键照抄客户端动作枚举），空表返回 null
- *
- * 存档是客户端全权字段，形状不一定听话 —— 坏值不外发，观看者回落默认步频。
- */
-function speedRateOf(raw: unknown): Record<string, number> | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const out: Record<string, number> = {};
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    const rate = Number(value);
-    if (Number.isFinite(rate) && rate > 0) out[key] = rate;
-  }
-  return Object.keys(out).length ? out : null;
-}
-
 const PLAYER_DIRECTIONS: readonly string[] = [
   "up",
   "right_up",
@@ -1188,8 +1173,8 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
             scale: Math.max(0, Number(noble.scale) || 1),
           }
         : null;
-    // 速度倍率原样转发（#1981）：客户端全权字段，只把坏值清成默认（0 / 非数不外发）
-    const sr = speedRateOf(data.speedRate);
+    // #2391：动作速度统一由全局 `speed_settings` 下发（管理端「动作速度」页），
+    // 互见帧不再转发存档里的 `speedRate`（旧字段忽略）—— 远端观看者与主角读同一份兜底倍率
     const appearance: RealtimePlayerAppearance = {
       sx: typeof sex === "string" ? sex : typeof sex === "number" ? String(sex) : "1",
       c: wornId("cloth"),
@@ -1201,7 +1186,6 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       ne: nobleRecord,
       st: roleId ? this.roleStatuses.snapshotOf(roleId).map((entry) => entry.id) : [],
     };
-    if (sr) appearance.sr = sr;
     return appearance;
   }
 

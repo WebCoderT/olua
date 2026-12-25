@@ -641,7 +641,7 @@ export default class AnimationHelper {
    * @param node 播放动画的节点
    * @param spriteFrames 帧列表（顺序即播放顺序）
    * @param duration 动画总时长（秒）：与角色动作动画同一口径
-   *        （角色动作动画总时长 = 1 / speedRate，见 configs/role 的 defaultRoleSpeedRate）
+   *        （角色动作动画总时长 = 1 / speedRate，见 configs/speed 的 speedSettings.roleSpeedRate）
    */
   static playOnceWithFrames(name: string, node: Node, spriteFrames: SpriteFrame[], duration: number) {
     if (!spriteFrames.length || !this.animatable(node)) return;

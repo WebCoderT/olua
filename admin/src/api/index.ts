@@ -73,6 +73,7 @@ export {
   equipmentVariantsApi,
   growthScalarsApi,
   runtimeParamsApi,
+  speedSettingsApi,
   combatWeightsApi,
   guideStepsApi,
   configApi,

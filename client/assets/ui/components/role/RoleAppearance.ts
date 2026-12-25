@@ -1,11 +1,12 @@
 import { Animation, Node, Vec2, isValid } from "cc";
 import { OutTransform, WornItem } from "../../../types/good";
-import { ACTION, DIRECTION, SpeedRate } from "../../../types/animation";
+import { ACTION, DIRECTION } from "../../../types/animation";
 import { SEX } from "../../../types/role";
 import { getAnimationName, getDirectionIndex, isAttackAction, actionSpeedFactor } from "../../../configs/animation";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { getFashion, getFashionOut } from "../../../configs/game-config";
-import { defaultRoleSpeedRate, getRoleDefaultCloth } from "../../../configs/role";
+import { getRoleDefaultCloth } from "../../../configs/role";
+import { speedSettings } from "../../../configs/speed";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AnimationHelper from "../../helpers/AnimationHelper";
 import { placeAt, scaleTo } from "../../helpers/parts/view-bindings";
@@ -29,8 +30,6 @@ export type RoleOutSource = {
   equipments: { cloth: WornItem | null; weapon: WornItem | null };
   /** 时装 id（null = 没穿；只换外观不换数值） */
   fashionCloth: string | null;
-  /** 动作速度倍率（决定每帧时长；远端玩家取默认值） */
-  speedRate: SpeedRate;
 };
 
 /**
@@ -60,8 +59,6 @@ export default class RoleAppearance {
   private action: ACTION = ACTION.STAND;
   /** 当前朝向 */
   private direction: DIRECTION = DIRECTION.DOWN;
-  /** 角色动作基础倍率（片段按它烘焙；技能动作速度 #2389 换算成 AnimationState.speed 的倍率用） */
-  private speedRate: SpeedRate = { ...defaultRoleSpeedRate };
   /**
    * 当前外观变换（play 里按方向应用缩放与位置用）
    * 衣服：未穿戴时是**该性别的默认外观**（见 configs/role.roleDefaultCloths），因此恒有值；
@@ -87,7 +84,6 @@ export default class RoleAppearance {
   updateOutShow(source: RoleOutSource, action: ACTION, direction: DIRECTION) {
     this.action = action;
     this.direction = direction;
-    this.speedRate = source.speedRate;
     this.reloadClothAnimation(source);
     this.reloadWeaponAnimation(source);
     this.play(action, direction);
@@ -121,7 +117,7 @@ export default class RoleAppearance {
       this.weaponAnimate?.play(animationName);
       // 技能按等级的动作速度（#2389）：不改烘焙片段，只改这段动作状态在本次播放的倍率；
       // 0 = 继承角色基础倍率 → factor = 1（与旧行为一致）
-      this.applyActionSpeed(animationName, actionSpeedFactor(actionSpeed, this.speedRate[action]));
+      this.applyActionSpeed(animationName, actionSpeedFactor(actionSpeed, speedSettings.roleSpeedRate[action]));
       return;
     }
     this.clothAnimate?.crossFade(animationName, 0.2);
@@ -131,8 +127,8 @@ export default class RoleAppearance {
   /**
    * 设置某个动作状态（衣服 + 武器两层）的播放倍率（#2389）
    *
-   * 片段按角色基础 `speedRate` 烘焙（sample = 帧数 × 基础倍率），同一动作要按技能配置播不同
-   * 快慢只能在播放时改 `AnimationState.speed`（倍率 = 技能速度 / 基础倍率）—— 两层必须一起设，
+   * 片段按角色基础倍率烘焙（`speed_settings.roleSpeedRate`，sample = 帧数 × 基础倍率），
+   * 同一动作要按技能配置播不同快慢只能在播放时改 `AnimationState.speed`（倍率 = 技能速度 / 基础倍率）—— 两层必须一起设，
    * 否则武器与身体错拍。每次攻击播放都会重设，状态名按动作 + 方向区分，不会串到待机 / 走 / 跑。
    */
   private applyActionSpeed(animationName: string, factor: number) {
@@ -202,7 +198,7 @@ export default class RoleAppearance {
       this.clothAnimate.play(animationName);
       this.weaponAnimate?.play(animationName);
       // 远端观看也按同一份技能配置 + 技能等级取动作速度（#2389；缺等级 = 继承角色基础倍率）
-      this.applyActionSpeed(animationName, actionSpeedFactor(actionSpeed, this.speedRate[action]));
+      this.applyActionSpeed(animationName, actionSpeedFactor(actionSpeed, speedSettings.roleSpeedRate[action]));
       return;
     }
     this.clothAnimate.crossFade(animationName, 0.1);
@@ -278,7 +274,7 @@ export default class RoleAppearance {
    * 加载期的画面是「空白」，而不是「错位」。
    */
   private loadAnimation(node: Node, src: string, source: RoleOutSource) {
-    const ready = AnimationHelper.clipsReady(src, "role", source.speedRate);
+    const ready = AnimationHelper.clipsReady(src, "role", speedSettings.roleSpeedRate);
     if (!ready) node.active = false;
     // 装载作废判断：装载期间又换了外观（clothSrc/weaponSrc 已不是这次装载的 src）
     const stale = () => (node === this.weapon ? this.weaponSrc : this.clothSrc) !== src;
@@ -286,7 +282,7 @@ export default class RoleAppearance {
       getAnimationName(this.action, this.direction),
       node,
       src,
-      source.speedRate,
+      speedSettings.roleSpeedRate,
       () => {
         // 装载完成才显示（作废的装载在 isStale 里已被丢弃，这层是双保险）
         if (!stale() && isValid(node, true)) node.active = true;

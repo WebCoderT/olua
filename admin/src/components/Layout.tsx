@@ -184,6 +184,7 @@ const NAV_GROUPS: NavBranch[] = [
         label: "全局设置",
         children: [
           { to: "/runtime-params", label: "运行时参数", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/speed-settings", label: "动作速度", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/guide-steps", label: "新手引导", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },

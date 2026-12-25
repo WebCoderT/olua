@@ -144,11 +144,13 @@ check(!roleDisplay.includes("const TITLE_SHOW"), "RoleDisplay 本地副本已删
 check(presence.includes("ts: action.ts ?? Date.now()"), "动作时间戳在 recordAction 盖服务端钟（结算路径不传）");
 check(presence.includes("movingStreak >= 2") && presence.includes("movingOut"), "走站去抖在服务端：连续 2 拍才翻转对外 mv（客户端零改动）");
 check(presence.includes("mv: entry.movingOut"), "广播条目发的是去抖后的对外值");
-check(presence.includes("sr") && presence.includes("function speedRateOf"), "速度倍率 sr 随外观下发（坏值清洗，空表不带）");
+// #2391：动作速度改为全局 speed_settings（快照 speedSettings 段），互见帧不再转发存档 speedRate
+check(!presence.includes("function speedRateOf") && !/appearance\.sr\b/.test(presence), "速度倍率 sr 已下线（不再转发存档 data.speedRate，走全局 speed_settings）");
+check(!/RealtimePlayerAppearance[\s\S]*?\n  sr\?:/.test(protocol), "服务端互见外观协议不再有 sr 字段（#2391）");
 
 check(
-  channel.includes("ts?: number;") && channel.includes("sr?: Record<string, number>;"),
-  "客户端帧类型带 ts / sr（缺省兼容旧服务端）",
+  channel.includes("ts?: number;") && !channel.includes("sr?: Record<string, number>;"),
+  "客户端帧类型带 ts、不再带 sr（#2391 下线，速度走全局配置）",
 );
 
 check(other.includes("MAX_ACTION_DELAY_MS"), "动作事件延迟播放有上限（迟到不补播）");
@@ -157,7 +159,7 @@ check(
   "出手动画按「施法时刻 + 渲染延迟」对齐位置插值时间轴",
 );
 check(other.includes("setTimeout") && other.includes("isValid(view.node)"), "延迟播放前复查视图仍在场（离场不演）");
-check(other.includes("function sanitizeSpeedRate") && other.includes("sanitizeSpeedRate(appearance.sr)"), "远端步频用互见帧 sr（消滑步），缺键补默认表");
+check(!other.includes("sanitizeSpeedRate") && other.includes("speedSettings.roleSpeedRate"), "远端步频共用全局 speed_settings.roleSpeedRate（互见帧不再带 sr，两端同步）");
 check(other.includes("view.dead = true") && other.includes("view.appearance.die("), "hp 跨 0 播死亡（停最后一帧）");
 check(other.includes("view.appearance.revive()"), "血量回正复活起身");
 check(other.includes("static playInjuredFor(") && other.includes("view.dead) return;"), "远端受击入口存在且死亡期间不播");

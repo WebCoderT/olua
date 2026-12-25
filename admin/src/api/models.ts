@@ -5471,9 +5471,9 @@ export type Skill = {
    */
   mpCosts: number[];
   /**
-   * 按等级的动作速度（每秒循环几次；#2389）：数组下标 = 技能等级 - 1；0 = 该级继承角色该动作的基础倍率（role.speedRate[action] ?? 1），空数组 = 全部继承。
+   * 按等级的动作速度（#2389）：每秒循环几次（与角色动作速度同语义，4 = 整段动作 0.25 秒），数组下标 = 技能等级 - 1；0 = 该级继承角色该动作的基础倍率（「动作速度」页的角色倍率，兜底 1），空数组 = 全部继承。
    *
-   * 纯演出配置：只决定出手动作播多快与动作锁兜底时长，不参与冷却 / 伤害结算；等级超出长度取最后一档，与 cooldowns 同一套下标口径。
+   * 纯演出配置：只决定出手动作播多快与动作锁兜底时长，不参与冷却 / 伤害结算；等级超出长度取最后一档。与 `cooldowns` / `mpCosts` 同一套下标口径。
    */
   actionSpeeds: number[];
   /**
@@ -5627,9 +5627,9 @@ export type UpdateSkill = {
    */
   mpCosts?: number[];
   /**
-   * 按等级的动作速度（每秒循环几次；**整份替换**，不传则不改；#2389）。空数组 = 全部继承角色基础倍率；0 = 该级继承。
+   * 按等级的动作速度（#2389；每秒循环几次，**整份替换**，不传则不改）。空数组 = 全部继承角色基础倍率。
    *
-   * 最多 50 档，单档 0~20 轮/秒。
+   * 0 = 该级继承角色该动作的基础倍率；最多 50 档，单档 0~20 轮/秒。
    */
   actionSpeeds?: number[];
   /**
@@ -5760,9 +5760,9 @@ export type CreateSkill = {
    */
   mpCosts?: number[];
   /**
-   * 按等级的动作速度（每秒循环几次；**整份替换**，不传则不改；#2389）。空数组 = 全部继承角色基础倍率；0 = 该级继承。
+   * 按等级的动作速度（#2389；每秒循环几次，**整份替换**，不传则不改）。空数组 = 全部继承角色基础倍率。
    *
-   * 最多 50 档，单档 0~20 轮/秒。
+   * 0 = 该级继承角色该动作的基础倍率；最多 50 档，单档 0~20 轮/秒。
    */
   actionSpeeds?: number[];
   /**
@@ -9142,7 +9142,7 @@ export type MonsterPresentation = {
    */
   detectRange: number;
   /**
-   * 动作速度覆盖（只写要改的动作，值 = 每帧秒数；缺省走客户端 monsterDefaultSpeedRate）
+   * 动作速度覆盖（只写要改的动作，值 = 每帧秒数；缺省走全局怪物默认动作速度 `speed_settings.monsterSpeedRate`）
    */
   speedRate: Record<string, number> | null;
 };
@@ -9330,7 +9330,7 @@ export type UpdateMonsterPresentation = {
    */
   moveSpeed?: number;
   /**
-   * 动作速度覆盖（动作键 → 每帧秒数）。**传 `{}` = 清空回客户端默认，不传 = 不改**；动作键只认 stand / walk / attack / injured / die（其余动作没有帧）
+   * 动作速度覆盖（动作键 → 每帧秒数）。**传 `{}` = 清空回全局默认（管理端「动作速度」页的怪物默认倍率），不传 = 不改**；动作键只认 stand / walk / attack / injured / die（其余动作没有帧）
    */
   speedRate?: Record<string, number>;
   /**
@@ -10970,14 +10970,6 @@ export type AutoBattleParams = {
    */
   runStepLength: number;
   /**
-   * 走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；客户端按 PTM 32 换算成刚体速度
-   */
-  walkSpeed: number;
-  /**
-   * 跑步速度（像素/秒）：右键、Shift、摇杆推满、自动寻路的跑步档共用；64 / 128 等于旧写死的 2 / 4 物理单位
-   */
-  runSpeed: number;
-  /**
    * A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢
    */
   "cell\u0053ize": number;
@@ -11129,6 +11121,80 @@ export type GuideStep = {
    * 推进事件：move / kill / pickup / openBag / openSkill / openChat（当前步收到它才前进，别的事件不越级）
    */
   trigger: "move" | "kill" | "pickup" | "openBag" | "openSkill" | "openChat";
+};
+
+export type SpeedRate = {
+  /**
+   * 站立（每秒循环次数，4 帧/轮）
+   */
+  stand: number;
+  /**
+   * 走路（每秒循环次数）
+   */
+  walk: number;
+  /**
+   * 跑动（每秒循环次数）
+   */
+  run: number;
+  /**
+   * 攻击（怪物专用动作）
+   */
+  attack: number;
+  /**
+   * 近战攻击
+   */
+  attack_near: number;
+  /**
+   * 技能攻击（动作 1）
+   */
+  attack_skill_1: number;
+  /**
+   * 攻击 2（test3）
+   */
+  test3: number;
+  /**
+   * 释放技能 / 法师攻击 / 道士攻击
+   */
+  attack_far: number;
+  /**
+   * 受伤
+   */
+  injured: number;
+  /**
+   * 动作 A1
+   */
+  a1: number;
+  /**
+   * 死亡
+   */
+  die: number;
+  /**
+   * 测试动作（test1）
+   */
+  test1: number;
+};
+
+export type SpeedSettings = {
+  /**
+   * 角色各动作的基础倍率（每秒循环次数）。技能配置了按等级的 `actionSpeeds` 时技能速度优先，未配置 / 0 的动作继承这里的值；所有玩家共用这一份（不再按角色存档下发）
+   */
+  roleSpeedRate: SpeedRate;
+  /**
+   * 怪物各动作的默认倍率（每秒循环次数）。怪物表现行的 `speed_rate` 逐怪覆盖，缺键继承这里的值
+   */
+  monsterSpeedRate: SpeedRate;
+  /**
+   * 走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；技能移速加成在此之上叠加
+   */
+  walkSpeed: number;
+  /**
+   * 跑步速度（像素/秒）：鼠标右键、Shift、摇杆推满、自动寻路的跑步档共用；技能移速加成在此之上叠加
+   */
+  runSpeed: number;
+  /**
+   * 最后修改时间（毫秒，0 = 从未改过）
+   */
+  updatedAt: number;
 };
 
 export type AudioConfig = {
@@ -11400,6 +11466,12 @@ export type GameConfigSnapshot = {
    */
   guideSteps: GuideStep[];
   /**
+   * 动作速度与移动速度（#2391，单行）：角色各动作基础倍率 / 怪物默认动作倍率 / 走跑移动速度。
+   *
+   * **兜底默认**：技能按等级的 `actionSpeeds` 优先于角色动作倍率；逐怪 `speed_rate` 优先于怪物默认倍率；走 / 跑速度只在这里配（技能移速加成在客户端于它之上叠加）。客户端不再保留任何本地速度配置表
+   */
+  speedSettings: SpeedSettings;
+  /**
    * 音效配置（#683：用哪个文件 / 多大声 / 循环不循环 / 开不开）。这是**唯一**由服务端覆写的资源路径 —— 其余资源路径都是两端约定（图集 / 帧动画按 id 拼），而音效文件是运营挑的，换一首曲子只要新文件在资源包里。
    *
    * 空 `filePath` = 这一项没配（不播）；`enabled = false` = 连文件都不读。
@@ -11495,14 +11567,6 @@ export type UpdateAutoBattleParams = {
    * 右键（跑）每一步的距离（像素）
    */
   runStepLength?: number;
-  /**
-   * 走路速度（像素/秒）
-   */
-  walkSpeed?: number;
-  /**
-   * 跑步速度（像素/秒）
-   */
-  runSpeed?: number;
   /**
    * A* 网格单元边长（像素）
    */
@@ -12006,6 +12070,25 @@ export type UpdateGuideSteps = {
    * 修改备注（写进审计日志的上下文，便于追溯「为什么改」）
    */
   note?: string;
+};
+
+export type UpdateSpeedSettings = {
+  /**
+   * 角色各动作的基础倍率（整份）
+   */
+  roleSpeedRate: SpeedRate;
+  /**
+   * 怪物各动作的默认倍率（整份）
+   */
+  monsterSpeedRate: SpeedRate;
+  /**
+   * 走路速度（像素/秒）
+   */
+  walkSpeed: number;
+  /**
+   * 跑步速度（像素/秒）
+   */
+  runSpeed: number;
 };
 
 export type AppearanceItem = {
@@ -15625,7 +15708,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "questChain" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "giftPack" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "questChain" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "speedSettings" | "equipmentAppearance" | "moneyItem" | "giftPack" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

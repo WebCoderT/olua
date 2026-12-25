@@ -9,6 +9,7 @@ import MpHelper from "../../utils/battle/MpHelper";
 import HpHelper from "../../utils/battle/HpHelper";
 import { bagMetaOf, normalizeBagGrid, withBagMeta, wornItemOf } from "../../../configs/items";
 import { getFashion } from "../../../configs/game-config";
+import { speedSettings } from "../../../configs/speed";
 import { normalizeGuideProgress } from "../../utils/guide/guide-progress";
 import { guideStepCount } from "../../../configs/guide";
 import ItemCooldowns from "./item-cooldown";
@@ -118,6 +119,8 @@ export default class RoleCache {
     }
     const role: Role = {
       ...source,
+      // #2391：动作速度是全局 `speed_settings` 一份（不再是存档字段）—— 互见 / 读档后都读它
+      speedRate: speedSettings.roleSpeedRate,
       revision: detail.revision,
       ...(typeof detail.reborn === "number" ? { reborn: detail.reborn } : {}),
       ...(typeof detail.totalLevel === "number" ? { totalLevel: detail.totalLevel } : {}),

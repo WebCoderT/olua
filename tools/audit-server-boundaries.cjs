@@ -350,6 +350,8 @@ const REPO_EDGES = {
   "database/repositories/runtime-params.repository.ts": ["modules/game-config", "modules/social", "modules/realtime"],
   "database/repositories/combat-weights.repository.ts": ["modules/game-config"],
   "database/repositories/guide-settings.repository.ts": ["modules/game-config"],
+  // 动作速度与走跑速度（#2391）：单行表，只有配置域读写（管理端「动作速度」页 + 快照 speedSettings）
+  "database/repositories/speed-settings.repository.ts": ["modules/game-config"],
   // 装备外观（#695）：边框 + 详情背景的 key 映射（单行表），只有配置域读写
   "database/repositories/equipment-appearance.repository.ts": ["modules/game-config"],
   "database/repositories/rank.repository.ts": ["modules/game-config", "modules/roles"],

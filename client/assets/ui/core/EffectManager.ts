@@ -42,7 +42,8 @@ export type EffectPlayableConfig = Pick<SkillConfig, "action" | "effect" | "targ
  * 「管理端配了 A、游戏里播的是 B」。
  *
  * 播放时长口径：`duration = 0` 表示「跟施法动作」—— 一拍动作的时长 = 1 / 动作速度倍率
- * （speedRate 是「每秒循环几次」，见 configs/role 的 defaultRoleSpeedRate），
+ * （speedRate 是「每秒循环几次」：角色 = `configs/speed.speedSettings.roleSpeedRate`，#2391 前
+ * 在 configs/role 的 defaultRoleSpeedRate；怪物 = 快照合成后的 `monster.speedRate`），
  * 与角色动作动画的总时长是同一算法，因此特效与动作同时开始、同时结束。
  */
 export default class EffectManager {
