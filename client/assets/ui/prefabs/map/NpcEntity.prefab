@@ -130,7 +130,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 100,
+      "width": 160,
       "height": 20
     },
     "_anchorPoint": {
@@ -169,7 +169,7 @@
     "_string": "NPC",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 12.688888888888888,
+    "_actualFontSize": 12.75,
     "_fontSize": 12,
     "_fontFamily": "Arial",
     "_lineHeight": 20,

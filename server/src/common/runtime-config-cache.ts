@@ -146,6 +146,8 @@ export interface SkillSource {
   status_id: string;
   require_target: number;
   can_auto: number;
+  /** 自动释放边框 key（2026-12-26；空串 = 不显示） */
+  auto_border_key: string;
   /** 击退距离（#670：客户端不再有这份配置，结算后用它在服务端位移怪物） */
   push_distance: number;
   /** 撞飞概率（0~1；#826 第二批，0 = 从不撞飞，1 = 必撞） */
@@ -566,6 +568,7 @@ export function applySkillOverrides(rows: SkillSource[]): void {
       statusId: row.status_id,
       requireTarget: row.require_target === 1,
       canAuto: row.can_auto === 1,
+      autoBorderKey: row.auto_border_key ?? "",
       pushDistance: numberOr(row.push_distance),
       pushChance: numberOr(row.push_chance),
       // #826：暴击与破防。结算读 `skillOf` 拿这三项，缺字段一律按「不生效」处理

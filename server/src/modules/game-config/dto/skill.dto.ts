@@ -219,6 +219,19 @@ export class SkillDto {
 
   @ApiProperty({
     description:
+      "客户端右键允许自动释放后快捷栏显示的边框 key（如 border-30135；空串 = 不显示）。" +
+      "只有服务端 canAuto = true 且客户端也允许自动释放时才显示；效果跟随边框清单里该 key 自己的配置",
+  })
+  @IsString()
+  autoBorderKey: string;
+
+  @ApiProperty({
+    description: "自动释放边框显示效果（由快照按 autoBorderKey 取边框清单自己的配置；空 = 无边框或清单没有该项）",
+  })
+  autoBorderEffect: { x: number; y: number; scale: number } | null;
+
+  @ApiProperty({
+    description:
       `职业归属：${OCCUPATION_HINT}（#603 第十一域）。` +
       "客户端技能栏按它重建「职业 → 技能」映射，所以这一列是「技能归谁」的唯一来源",
   })
@@ -309,6 +322,8 @@ export class SkillDto {
     dto.statusId = row.status_id;
     dto.requireTarget = row.require_target === 1;
     dto.canAuto = row.can_auto === 1;
+    dto.autoBorderKey = row.auto_border_key ?? "";
+    dto.autoBorderEffect = null;
     dto.occupation = row.occupation;
     dto.pushDistance = row.push_distance;
     dto.pushChance = row.push_chance;
@@ -611,6 +626,15 @@ export class UpdateSkillDto {
   @IsOptional()
   @IsBoolean({ message: "canAuto 必须是布尔值" })
   canAuto?: boolean;
+
+  @ApiPropertyOptional({
+    description: "客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串）",
+  })
+  @IsOptional()
+  @IsString({ message: "autoBorderKey 必须是字符串" })
+  @Matches(/^(|border-\d+)$/, { message: "autoBorderKey 必须是 border-<编号> 或留空" })
+  @MaxLength(32, { message: "autoBorderKey 不能超过 32 个字符" })
+  autoBorderKey?: string;
 
   @ApiPropertyOptional({
     description: `职业归属：${OCCUPATION_HINT}（#603 第十一域；客户端技能栏按它重建映射）`,

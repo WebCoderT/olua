@@ -1,3 +1,4 @@
+import type { AppearanceEffect } from "./appearance";
 import type { Node, Vec3 } from "cc";
 import type { Role } from "../entities/Role";
 import type { ACTION, DIRECTION } from "./animation";
@@ -261,6 +262,15 @@ export interface SkillConfig {
   onClick: (context: SkillContext) => void;
   /** 是否可自动释放 */
   canAuto: boolean;
+  /**
+   * 客户端右键允许自动释放后，快捷栏显示的边框 key（2026-12-26；如 `border-30135`）
+   *
+   * 只有服务端 `canAuto` 与客户端右键开关**同时为真**时显示；效果跟随边框清单。
+   * 空串 / 缺省 = 不显示边框。
+   */
+  autoBorderKey?: string;
+  /** 自动释放边框的显示效果（随快照按 autoBorderKey 从边框清单取；缺省用默认适配） */
+  autoBorderEffect?: AppearanceEffect;
   /**
    * 动作伴随特效（#1742）：释放这个技能时在施法者身上播的那一条记录。
    *

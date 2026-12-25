@@ -51,6 +51,8 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["status_id", (row) => row.status_id],
   ["require_target", (row) => row.require_target],
   ["can_auto", (row) => row.can_auto],
+  // 自动释放边框 key（2026-12-26）：漏登记 = 管理端配了边框、快照里永远是空串
+  ["auto_border_key", (row) => row.auto_border_key],
   ["occupation", (row) => row.occupation],
   ["push_distance", (row) => row.push_distance],
   // 撞飞概率（#826）：漏登记同样是「PATCH 200 但库没变」

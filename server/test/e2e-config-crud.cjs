@@ -304,6 +304,8 @@ async function startApp() {
         castLockMs: 800,
         // 自动释放也故意传 false（#1748）：普攻就是自动战斗的默认出手技能，服务端必须归一
         canAuto: false,
+        // 自动释放边框（2026-12-26）：管理端可配，双允许时客户端快捷栏显示
+        autoBorderKey: "border-30135",
         statusId: "9999",
         // 冷却 / 蓝耗 / 伤害系数 / 升级等级条件按等级可配且可升多级：多档合法，不再强制 1 档
         cooldowns: [5, 4],
@@ -343,6 +345,7 @@ async function startApp() {
       JSON.stringify(basic.canAuto),
     );
     check(basic.statusId === "", "挂载状态被清空（永远不挂状态）", JSON.stringify(basic.statusId));
+    check(basic.autoBorderKey === "border-30135", "自动释放边框 key 可随技能创建落库并回执", JSON.stringify(basic.autoBorderKey));
     check(
       JSON.stringify(basic.cooldowns) === "[5,4]" && JSON.stringify(basic.mpCosts) === "[9,8]" && JSON.stringify(basic.upgradeLevelReqs) === "[0,10]",
       "基础攻击的冷却 [5,4] 秒、蓝耗 [9,8] 点、升级需角色等级 [0,10] 按等级多档落库（可配、可升级）",
@@ -393,10 +396,60 @@ async function startApp() {
           { baseType: "physicalAttack", baseTypeRate: 1.2 },
         ],
         canAuto: false,
+        autoBorderKey: "border-30136",
         effectId: 0,
       },
     });
     check(basicPatched.code === 0, "PATCH 冲突值不报错（归一）", `${basicPatched.status}/${basicPatched.message}`);
+    check(
+      basicPatched.data && basicPatched.data.canAuto === true && basicPatched.data.autoBorderKey === "border-30136",
+      "PATCH 可改自动释放边框 key，canAuto 仍归一为开",
+      JSON.stringify(basicPatched.data && [basicPatched.data.canAuto, basicPatched.data.autoBorderKey]),
+    );
+    // 自动释放边框效果与礼包 / 物品同口径：唯一来源是「装备边框」清单自己。
+    // 这套 e2e 不导入 config-sync.sql，临时库的边框清单起初是空的，先经管理端点写一条带 effect 的清单项。
+    const borderList = await api("PATCH", "admin/equipment-borders", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { assignments: [], customs: [], items: [{ key: "border-30136", effect: { x: 0, y: 0, scale: 2.5 } }] },
+    });
+    check(borderList.code === 0, "装备边框清单可写入带 effect 的自动释放边框项", `${borderList.status}/${borderList.message}`);
+    const borderSnapshot = await snapshot();
+    const borderSnapshotSkill = ((borderSnapshot.data && borderSnapshot.data.skills) || []).find((row) => row.id === "1016");
+    check(
+      borderSnapshotSkill && borderSnapshotSkill.autoBorderKey === "border-30136",
+      "配置快照的 skills 段带 autoBorderKey（客户端快捷栏据此显示边框）",
+      JSON.stringify(borderSnapshotSkill && borderSnapshotSkill.autoBorderKey),
+    );
+    check(
+      borderSnapshotSkill && borderSnapshotSkill.autoBorderEffect && borderSnapshotSkill.autoBorderEffect.scale === 2.5,
+      "快照的 autoBorderEffect 跟随「装备边框」清单该 key 自己的效果",
+      JSON.stringify(borderSnapshotSkill && borderSnapshotSkill.autoBorderEffect),
+    );
+    // 运营在边框页改一次效果，所有引用它的技能一起生效（技能表本身不动）
+    const borderListChanged = await api("PATCH", "admin/equipment-borders", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { assignments: [], customs: [], items: [{ key: "border-30136", effect: { x: 1, y: -2, scale: 3.1 } }] },
+    });
+    check(borderListChanged.code === 0, "装备边框清单可独立调整效果", `${borderListChanged.status}/${borderListChanged.message}`);
+    const borderSnapshotChanged = await snapshot();
+    const changedSkill = ((borderSnapshotChanged.data && borderSnapshotChanged.data.skills) || []).find((row) => row.id === "1016");
+    check(
+      changedSkill && changedSkill.autoBorderEffect && changedSkill.autoBorderEffect.scale === 3.1 && changedSkill.autoBorderEffect.x === 1 && changedSkill.autoBorderEffect.y === -2,
+      "边框清单改效果后，技能快照的 autoBorderEffect 同步跟随（无需改技能）",
+      JSON.stringify(changedSkill && changedSkill.autoBorderEffect),
+    );
+    const badAutoBorder = await api("PATCH", "admin/skills/1016", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { autoBorderKey: "not-a-border" },
+    });
+    check(
+      badAutoBorder.code === 40000 && badAutoBorder.data === null,
+      "autoBorderKey 非法形状 → 40000，data 恒 null",
+      `${badAutoBorder.status}/${badAutoBorder.code}`,
+    );
     check(
       basicPatched.data && !("castLockMs" in basicPatched.data),
       "PATCH 传 castLockMs 也不认（回执里没有这个键）",

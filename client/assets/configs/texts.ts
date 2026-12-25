@@ -321,6 +321,14 @@ export const uiTexts = {
   skill_no_target_tip: "{skill} 无可攻击目标",
   /** 超出技能距离 */
   skill_distance_tip: "距离太远，无法攻击！",
+  /** 右键开启客户端自动释放（{skill}） */
+  skill_auto_on_tip: "{skill} 已允许自动释放",
+  /** 右键关闭客户端自动释放（{skill}） */
+  skill_auto_off_tip: "{skill} 已取消自动释放",
+  /** 服务端不允许该技能自动释放，右键无效（{skill}） */
+  skill_auto_not_allowed_tip: "{skill} 不允许自动释放",
+  /** 基础攻击永远自动释放（{skill}） */
+  skill_auto_basic_always_tip: "{skill} 基础攻击始终自动释放",
 
   //#region HUD 血蓝球小标题（#1813：血/蓝共用一份 RoleOrb prefab，文案在门面构造期给）
   /** 血球小标题 */
@@ -793,6 +801,11 @@ export const uiTexts = {
   hover_skill_cooldown: "冷却时间：{seconds} 秒",
   hover_skill_distance: "使用距离：{distance}",
   hover_skill_mastery: "熟练等级：{level}",
+  /** 悬停详情：自动释放状态（服务端 + 客户端双闸） */
+  hover_skill_auto_on: "自动释放：已开启（右键快捷栏可关闭）",
+  hover_skill_auto_off: "自动释放：未开启（右键快捷栏可开启）",
+  hover_skill_auto_disabled: "自动释放：不可设置",
+  hover_skill_auto_always: "自动释放：始终开启（基础攻击）",
   /** 动态行前缀（悬停详情每帧刷新那一行） */
   hover_prefix_cooldown: "冷却剩余",
   hover_prefix_remaining: "剩余时间",

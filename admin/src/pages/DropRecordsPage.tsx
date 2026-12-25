@@ -153,7 +153,7 @@ export function DropRecordsPage() {
 
   if (!canRead) {
     return (
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
+      <div className="flex w-full flex-col gap-4">
         <PageHeader title="掉落流水" description="已经结束的掉落记录（谁打的、谁捡走的）。" />
         <Notice tone="warn" title="没有权限">
           当前账号没有「查看掉落记录」（`drop:read`）权限。
@@ -167,7 +167,7 @@ export function DropRecordsPage() {
   const countOf = (result: string) => summary?.items.find((item) => item.result === result)?.total ?? 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <PageHeader
         title="掉落流水"
         description={

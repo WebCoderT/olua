@@ -16,6 +16,7 @@ import { collectSpeedSettingsProblems, speedSettings } from "./speed";
 import type { DamageCoefficient, SkillBehavior, SkillData, SkillEffectConfig, SkillId } from "../types/skill";
 import { SkillTargetType, SkillType } from "../types/skill";
 import { applySkillDetailRows } from "./skill-detail";
+import { parseAppearanceEffect } from "./appearance";
 import type { MonsterPresentation, MonsterRuntimeStats } from "../types/monster";
 import type {
   AudioConfig as AudioConfigRow,
@@ -2023,6 +2024,10 @@ export interface SkillSeedLike {
   statusId: string;
   requireTarget: boolean;
   canAuto: boolean;
+  /** 客户端右键允许自动释放后快捷栏显示的边框 key（border-<编号>，空串 = 不显示） */
+  autoBorderKey?: string;
+  /** 自动释放边框效果（随快照按 autoBorderKey 从边框清单取） */
+  autoBorderEffect?: unknown;
   /** 职业归属（"1" 战士 / "2" 法师 / "3" 道士 / "4" 全职业） */
   occupation: string;
   /** 击退距离（像素；0 = 不击退）。#1711：玩法表仍不收这个字段，只在详情展示表里留一份 */
@@ -2231,6 +2236,13 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     // 击退（row.pushDistance）**不在客户端**：#670 起位移由服务端模拟并广播，
     // 客户端连字段都不需要 —— 留着它就等于给本地再开一条推动怪物的路
     canAuto: row.canAuto === true,
+    // 自动释放边框 key（2026-12-26）：只收合法形状，坏值 / 缺项 = 不显示
+    autoBorderKey: typeof row.autoBorderKey === "string" && /^border-\d+$/.test(row.autoBorderKey.trim())
+      ? row.autoBorderKey.trim()
+      : "",
+    autoBorderEffect: parseAppearanceEffect(row.autoBorderEffect, (message) =>
+      console.warn(`[skill] ${message}`),
+    ),
     // 动作伴随特效（#1742）：技能特效的**唯一**口径（#1680 起旧版单特效不再随快照下发，
     // 客户端也不回落它）；没配 = 这次施法只播动作
     effect: toSkillEffect(row.effect),

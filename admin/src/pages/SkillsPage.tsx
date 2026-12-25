@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  equipmentBorderApi,
   formatTime,
   OCCUPATION_LABELS,
   PERMISSION,
@@ -12,12 +13,14 @@ import {
   skillsApi,
   statusesApi,
 } from "../api";
-import type { CreateSkill, DamageCoefficient, PageResult, Skill, Status, UpdateSkill } from "../api";
+import type { AppearanceItem, CreateSkill, DamageCoefficient, PageResult, Skill, Status, UpdateSkill } from "../api";
 import { GameIcon } from "../components/GameImage";
 import { AudioField } from "../components/AudioField";
 import { effectAssociationLoader, resolveEffectById } from "../components/effect-library";
 import { AreaSkillPreview } from "../components/AreaSkillPreview";
 import { AssociationField } from "../components/entity/AssociationPicker";
+import { appearanceOptions } from "../components/entity/catalog";
+import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { FilterBar } from "../components/FilterBar";
@@ -184,6 +187,8 @@ interface SkillForm {
   levelReq: string;
   requireTarget: boolean;
   canAuto: boolean;
+  /** 客户端右键允许自动释放后的快捷栏边框 key（2026-12-26；空串 = 不显示） */
+  autoBorderKey: string;
   statusId: string;
   /** 职业归属（#603 第十一域）：客户端技能栏按它重建「职业 → 技能 id」 */
   occupation: string;
@@ -285,6 +290,7 @@ function toForm(item: Skill): SkillForm {
     levelReq: String(item.levelReq),
     requireTarget: item.requireTarget,
     canAuto: item.canAuto,
+    autoBorderKey: item.autoBorderKey ?? "",
     statusId: item.statusId,
     occupation: item.occupation,
     pushDistance: String(item.pushDistance),
@@ -485,6 +491,7 @@ function SkillEditDialog({
   open,
   initial,
   statusOptions,
+  borderOptions,
   onCancel,
   onSubmit,
 }: {
@@ -492,6 +499,8 @@ function SkillEditDialog({
   initial: Skill | null;
   /** 可挂载的状态（来自状态表，**两种归属都列**：怪物技能要挂怪物状态） */
   statusOptions: Status[];
+  /** 自动释放边框候选（与物品 / 礼包共用边框清单，只读 key + 预览） */
+  borderOptions: ReturnType<typeof appearanceOptions>;
   onCancel: () => void;
   onSubmit: (value: UpdateSkill) => Promise<boolean>;
 }) {
@@ -730,6 +739,7 @@ function SkillEditDialog({
       levelReq: Number(form.levelReq),
       requireTarget: form.requireTarget,
       canAuto: form.canAuto,
+      autoBorderKey: form.canAuto ? form.autoBorderKey.trim() : "",
       statusId: form.statusId,
       occupation: form.occupation as UpdateSkill["occupation"],
       // 特殊效果（#1691）：状态技能 / 未勾选一律 0；勾中才发原值
@@ -948,6 +958,27 @@ function SkillEditDialog({
           </label>
         </div>
       </div>
+      {/*
+        客户端右键「允许自动释放」后，快捷栏显示这个边框；服务端 canAuto = 0 时客户端根本设不了，
+        所以没勾上面的「可被自动战斗释放」就不让选边框，提交时也会压成空串。
+      */}
+      <Field
+        label="自动释放边框"
+        hint="客户端右键允许自动释放该技能后，快捷栏显示这圈边框；留空 = 不显示。偏移 / 缩放跟随「装备边框」页的配置"
+      >
+        <EntityPickButton
+          value={form.canAuto ? form.autoBorderKey : ""}
+          options={borderOptions}
+          disabled={!form.canAuto}
+          onChange={(autoBorderKey) => set("autoBorderKey", autoBorderKey)}
+          imageSize={48}
+          pickerTitle="选择自动释放边框"
+          placeholder="点这里挑自动释放边框"
+          hint="点一项即选中；列表里是会动的边框预览 + 素材 key。底栏「清除」= 不显示边框。要调偏移 / 缩放请去「装备边框」页改这个 key 的配置。"
+          emptyHint="边框清单还没有条目 —— 先去「装备边框」页点「新增边框」加几条。"
+          onClear={() => set("autoBorderKey", "")}
+        />
+      </Field>
       {/*
         特殊效果（#1691）：释放限制只有距离 / 等级，其余都是「这个技能做了什么」，
         按需勾选 —— 勾中才出现对应输入，不勾 = 没有该项（提交 0）。
@@ -1596,6 +1627,9 @@ export function SkillsPage() {
   const [removingId, setRemovingId] = useState<string | null>(null);
   /** 可挂载的状态清单（挂载状态下拉用；状态数量很少，一次拉满） */
   const [statusOptions, setStatusOptions] = useState<Status[]>([]);
+  /** 边框清单（与物品 / 礼包同源）：挂载预拉，本页只引用 key；效果跟随边框清单自己的配置 */
+  const [borderItems, setBorderItems] = useState<AppearanceItem[]>([]);
+  const borderOptions = useMemo(() => appearanceOptions("border", borderItems), [borderItems]);
 
   /** 拉状态清单（「挂载状态」下拉用） */
   const reloadStatuses = useCallback(async () => {
@@ -1605,6 +1639,21 @@ export function SkillsPage() {
     } catch {
       /* 挂载状态下拉拉不到不影响主流程：编辑时保留原值即可 */
     }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void equipmentBorderApi
+      .get()
+      .then((data) => {
+        if (!cancelled) setBorderItems(data.items ?? []);
+      })
+      .catch(() => {
+        /* 请求层已统一提示；清单空着，选择器会说明去「装备边框」页加 */
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const load = useCallback(async () => {
@@ -1897,6 +1946,7 @@ export function SkillsPage() {
                     <td className={`${tdClass} text-xs text-ink-4`}>{specialSummary(item)}</td>
                     <td className={tdClass}>
                       <Badge tone={item.canAuto ? "jade" : "muted"}>{item.canAuto ? "可自动" : "手动"}</Badge>
+                      {item.autoBorderKey ? <div className="mt-0.5 font-mono text-[10px] text-ink-5">{item.autoBorderKey}</div> : null}
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
                       <div>{status ? status.label : item.statusId || <span className="text-ink-6">（不挂）</span>}</div>
@@ -1944,6 +1994,7 @@ export function SkillsPage() {
         open={dialogOpen}
         initial={editing}
         statusOptions={statusOptions}
+        borderOptions={borderOptions}
         onCancel={() => {
           setDialogOpen(false);
           setEditing(null);

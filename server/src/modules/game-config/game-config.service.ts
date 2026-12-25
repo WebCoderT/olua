@@ -2962,6 +2962,7 @@ export class GameConfigService {
     if (dto.statusId !== undefined) next.status_id = dto.statusId;
     if (dto.requireTarget !== undefined) next.require_target = dto.requireTarget ? 1 : 0;
     if (dto.canAuto !== undefined) next.can_auto = dto.canAuto ? 1 : 0;
+    if (dto.autoBorderKey !== undefined) next.auto_border_key = dto.autoBorderKey.trim();
     // #603 第十一域：职业归属与击退距离也可改（前者决定技能栏归谁，后者只对单体技能生效）
     if (dto.occupation !== undefined) next.occupation = dto.occupation;
     if (dto.pushDistance !== undefined) next.push_distance = dto.pushDistance;
@@ -3068,6 +3069,7 @@ export class GameConfigService {
       status_id: dto.statusId ?? "",
       require_target: dto.requireTarget === false ? 0 : 1,
       can_auto: dto.canAuto === true ? 1 : 0,
+      auto_border_key: (dto.autoBorderKey ?? "").trim(),
       // 怪物技能没有「归哪个职业」的语义（服务端 AI 释放），一律全职业；
       // 角色技能（#1696）靠这一列决定出现在哪一栏的技能列表里，缺省同样「全职业」
       occupation: dto.occupation ?? "4",
@@ -3778,7 +3780,7 @@ export class GameConfigService {
    *
    * 只归一「不该变的」；`action` / `distance` / `occupation` / `label` / `icon` /
    * `description` / `cooldowns` / `mp_costs` / `action_speeds` / `upgrade_level_reqs` /
-   * `damage_coefficients` 全可配 ——
+   * `auto_border_key` / `damage_coefficients` 全可配 ——
    * 冷却、蓝耗、动作速度、升级等级条件与倍率按等级成表，**普通攻击现在也可以升级**（与其余技能同一套档数口径）。
    *
    * `can_auto` 也归一到 1（#1748）：普攻本来就是战斗里自动出手的那一发 —— 自动战斗要

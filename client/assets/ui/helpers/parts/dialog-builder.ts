@@ -11,6 +11,7 @@ import { getText } from "../../../configs/texts";
 import { monsterLabelOf, skillTypeLabels, skillTargetTypeLabels } from "../../../configs/game-config";
 import { skills, cooldownSecondsOf, mpCostOf } from "../../../configs/skill";
 import StorageManager from "../../core/StorageManager";
+import { getAutoSkillIds } from "../../core/storage/skill-auto-prefs";
 import { Goods, isEquipment } from "../../../types/good";
 import { goodShowAttributes } from "../../../configs/good";
 import { equipmentSlots, getEquipmentNameParts, getRecyclePrice, splitEquipmentNameOccupation } from "../../../configs/equipments";
@@ -179,6 +180,16 @@ export function buildSkillDetail(skillId: import("../../../types/skill").SkillId
     { key: "cooldown", value: getText("hover_skill_cooldown", { seconds: cooldownSecondsOf(skill, level) }) },
     { key: "distance", value: getText("hover_skill_distance", { distance: skill.distance }) },
     { key: "mastery", value: getText("hover_skill_mastery", { level: getText("label_skill_level", { level }) }) },
+    {
+      key: "autoRelease",
+      value: !skill.canAuto
+        ? getText("hover_skill_auto_disabled")
+        : skill.isBasicAttack === true
+          ? getText("hover_skill_auto_always")
+          : getAutoSkillIds(StorageManager.findOnlineRole()?.id ?? "").has(skillId)
+            ? getText("hover_skill_auto_on")
+            : getText("hover_skill_auto_off"),
+    },
   ];
   return { detail: buildEntityDetail({ icon: skill.icon }, skill.label, skill.description ?? "", rows), detailKey: `skill:${skillId}` };
 }
@@ -190,12 +201,15 @@ function hoverDetailKey(good: Goods, meta?: BagCellMeta): string {
     return `${good.id}|${meta?.bound ? 1 : 0}|${origin}`;
 }
 
-/** 场景卸载 / 切图：收掉复用实例，避免静态引用指向已销毁节点 */
+/** 场景卸载 / 切图 / 快捷栏点击或拖拽：收掉复用实例，避免静态引用指向已销毁节点或弹窗残留 */
 export function resetGoodDetailHover() {
     if (hoverHideTimer !== null) {
       clearTimeout(hoverHideTimer);
       hoverHideTimer = null;
     }
+    // 关键：只清状态而不收节点会让弹窗「卡住」—— 点快捷栏技能时 onSlotTouchStart 调本函数，
+    // 指针仍停在槽上不会再触发 MOUSE_ENTER，复用详情窗便一直悬在那里关不掉
+    if (hoverView && isValid(hoverView.node)) hoverView.node.active = false;
     hoverOwner = null;
     hoverKey = "";
     hoverView = null;

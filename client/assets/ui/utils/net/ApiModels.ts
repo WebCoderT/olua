@@ -5519,6 +5519,14 @@ export type Skill = {
    */
   canAuto: boolean;
   /**
+   * 客户端右键允许自动释放后快捷栏显示的边框 key（如 border-30135；空串 = 不显示）。只有服务端 canAuto = true 且客户端也允许自动释放时才显示；效果跟随边框清单里该 key 自己的配置
+   */
+  autoBorderKey: string;
+  /**
+   * 自动释放边框显示效果（由快照按 autoBorderKey 取边框清单自己的配置；空 = 无边框或清单没有该项）
+   */
+  autoBorderEffect: unknown;
+  /**
    * 职业归属：1 战士 / 2 魔法师 / 3 道士 / 4 全职业（#603 第十一域）。客户端技能栏按它重建「职业 → 技能」映射，所以这一列是「技能归谁」的唯一来源
    */
   occupation: string;
@@ -5681,6 +5689,10 @@ export type UpdateSkill = {
    */
   canAuto?: boolean;
   /**
+   * 客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串）
+   */
+  autoBorderKey?: string;
+  /**
    * 职业归属：1 战士 / 2 魔法师 / 3 道士 / 4 全职业（#603 第十一域；客户端技能栏按它重建映射）
    */
   occupation?: "1" | "2" | "3" | "4";
@@ -5819,6 +5831,10 @@ export type CreateSkill = {
    * 是否可被自动战斗 / 挂机释放
    */
   canAuto?: boolean;
+  /**
+   * 客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串）
+   */
+  autoBorderKey?: string;
   /**
    * 职业归属：1 战士 / 2 魔法师 / 3 道士 / 4 全职业（#603 第十一域；客户端技能栏按它重建映射）
    */
