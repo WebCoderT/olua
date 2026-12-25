@@ -2620,6 +2620,7 @@ export class GameConfigService {
       level: dto.level ?? existing.level,
       max_hp: dto.maxHp ?? existing.max_hp,
       ...monsterAttributeColumns(attributes),
+      training_dummy: dto.trainingDummy === undefined ? existing.training_dummy : dto.trainingDummy ? 1 : 0,
       updated_at: Date.now(),
     };
     this.monstersRepo.update(next);
@@ -2690,6 +2691,7 @@ export class GameConfigService {
         level: dto.level ?? 1,
         max_hp: dto.maxHp,
         ...monsterAttributeColumns(dto.attributes),
+        training_dummy: dto.trainingDummy ? 1 : 0,
         updated_at: now,
       });
       // 几何是选目录时顺手量到的（#1556）—— 建完就是能用的怪，不再需要事后跑生成器。

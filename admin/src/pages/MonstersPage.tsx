@@ -290,6 +290,8 @@ function MonsterEditDialog({
   const [tier, setTier] = useState<string>("normal");
   const [level, setLevel] = useState("1");
   const [maxHp, setMaxHp] = useState("1");
+  /** 训练假人：无限血 / 不还手 / 不位移 / 防御按 0 结算 / 无奖励（服务端规则） */
+  const [trainingDummy, setTrainingDummy] = useState(false);
   const [attributes, setAttributes] = useState<MonsterAttributes | null>(null);
   const [aggressive, setAggressive] = useState(false);
   const [detectRange, setDetectRange] = useState("0");
@@ -333,6 +335,7 @@ function MonsterEditDialog({
     setTier(initial?.tier ?? "normal");
     setLevel(initial ? String(initial.level) : "1");
     setMaxHp(initial ? String(initial.maxHp) : "1");
+    setTrainingDummy(initial?.trainingDummy ?? false);
     setAttributes(initial?.attributes ? cloneAttributes(initial.attributes) : cloneAttributes(EMPTY_MONSTER_ATTRIBUTES));
     const presentation = initial?.presentation ?? null;
     setAggressive(presentation?.aggressive ?? false);
@@ -478,6 +481,7 @@ function MonsterEditDialog({
       level: Number(level),
       maxHp: Number(maxHp),
       attributes,
+      trainingDummy,
     };
     if (creating) {
       // 新建提交基础段 + 选中的素材目录（#1542）：表现行由服务端按目录建，行为参数给出厂默认
@@ -580,6 +584,21 @@ function MonsterEditDialog({
             crossed={crossedKeys}
           />
         </div>
+        <div className="mt-3 rounded-xl border border-line bg-surface-0/40 p-3">
+          <label className="flex items-center gap-2 text-xs text-ink-2">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-gold"
+              checked={trainingDummy}
+              onChange={(event) => setTrainingDummy(event.target.checked)}
+            />
+            训练假人（伤害测试桩）
+          </label>
+          <p className="mt-1 pl-6 text-xs text-ink-5">
+            无限血、不还手、不记仇恨、不吃击退拉人、防御按 0 结算、不产出经验与掉落；可被选中与技能命中，头顶血条恒满并显示 ∞。
+            六项防御填 0 即可（服务端对假人固定按 0 防御结算）。
+          </p>
+        </div>
         <p className="mt-2 text-xs text-ink-5">
           改定位不重算已展开的血量 / 攻防，但会改变 BOSS 判定（击杀 BOSS 才发的邮件）；掉落看「掉落」弹窗，不随定位变。
         </p>
@@ -602,7 +621,14 @@ function MonsterEditDialog({
       {/* 新建模式没有表现行，行为与几何都没得填 —— 建完回来编辑 */}
       {creating ? null : (
         <>
-          <Section title="行为参数" note="服务端 AI ≤1 秒生效；画面表现要客户端重进地图">
+          <Section
+            title="行为参数"
+            note={
+              trainingDummy
+                ? "训练假人为测试桩：服务端忽略这组参数（不索敌 / 不移动 / 不出手）"
+                : "服务端 AI ≤1 秒生效；画面表现要客户端重进地图"
+            }
+          >
             {behaviorEditable ? (
               <div className="rounded-xl border border-line bg-surface-0/40 p-3">
                 <label className="flex items-center gap-2 text-xs text-ink-2">
@@ -1333,6 +1359,7 @@ export function MonstersPage() {
                         <span className="text-xs text-ink-5">无表现行</span>
                       )}
                       {!measured ? <Badge tone="warn">几何未知</Badge> : null}
+                      {item.trainingDummy ? <Badge tone="warn">训练假人</Badge> : null}
                     </div>
                   </td>
                   <td className={`${tdClass} text-right legend-num`}>

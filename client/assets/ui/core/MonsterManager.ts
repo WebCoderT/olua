@@ -216,7 +216,7 @@ export default class MonsterManager {
     GameUiHelper.showColliderRange(node, monster.label);
     // 头顶信息直接挂在 Monster.prefab 根下（#2347），位置完全由 prefab 决定，运行时只写数据。
     view.setHeadName(monster.label, monster.aggressive);
-    view.applyHead(`${monster.hp} / ${monster.maxHp}`, monster.hp / monster.maxHp);
+    view.applyHead(this.headHpText(monster), this.headHpRatio(monster));
     return node;
   }
 
@@ -766,6 +766,16 @@ export default class MonsterManager {
   private static updateHead(node: Node, monster: Monster) {
     const view = node.getComponent(MonsterBodyView);
     if (!view || !view.isHeadComplete()) return;
-    view.applyHead(`${monster.hp} / ${monster.maxHp}`, monster.hp / monster.maxHp);
+    view.applyHead(this.headHpText(monster), this.headHpRatio(monster));
+  }
+
+  /** 头顶血量文字：训练假人是无限血，写「∞」（服务端保证它永不扣血） */
+  private static headHpText(monster: Monster): string {
+    return monster.trainingDummy ? "∞" : `${monster.hp} / ${monster.maxHp}`;
+  }
+
+  /** 头顶血条比例：训练假人恒满 */
+  private static headHpRatio(monster: Monster): number {
+    return monster.trainingDummy ? 1 : monster.hp / monster.maxHp;
   }
 }

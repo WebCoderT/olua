@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } fro
 import { ConfigService } from "@nestjs/config";
 import { WorldMonsterRepository } from "../../database/repositories/world-monster.repository";
 import { ZoneRepository } from "../../database/repositories/zone.repository";
+import { MonsterRepository } from "../../database/repositories/monster.repository";
 import { channelOfSlot, isInstanceSlot, splitRoomKey } from "../../common/utils/room-key.util";
 import { ownsZone } from "../../common/utils/shard.util";
 import { Room } from "./room/room";
@@ -127,6 +128,7 @@ export class WorldService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly worldMonsters: WorldMonsterRepository,
     private readonly zones: ZoneRepository,
     private readonly roomManager: RoomManager,
+    private readonly monsterConfigs: MonsterRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -314,6 +316,12 @@ export class WorldService implements OnApplicationBootstrap, OnApplicationShutdo
   applyDamage(instanceId: string, damage: number): { hp: number; killed: boolean } | null {
     const monster = this.find(instanceId);
     if (!monster || !monster.alive) return null;
+    // 训练假人：无限生命 —— 不扣血、不进入死亡分支（无经验 / 掉落 / 击杀计数），照常返回当前血量。
+    // `lastDamagedAt` 照写：密度裁剪靠它判「正在被打的不删」。配置直读库，管理端勾完下一刀生效
+    if (Number(this.monsterConfigs.findByKey(monster.monsterKey)?.training_dummy) === 1) {
+      monster.lastDamagedAt = Date.now();
+      return { hp: monster.hp, killed: false };
+    }
     monster.hp = Math.max(0, monster.hp - damage);
     monster.dirty = true;
     // #852：密度裁剪靠它判「正在被打的不删」（只在内存，不落库）

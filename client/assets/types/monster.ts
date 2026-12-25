@@ -26,6 +26,11 @@ export interface MonsterRuntimeStats {
   tier: MonsterTier;
   /** 最大血量 */
   maxHp: number;
+  /**
+   * 训练假人（伤害测试桩）：服务端保证无限血 / 不还手 / 不位移 / 防御按 0 结算 / 无奖励。
+   * 客户端只用于头顶显示（血量文字写「∞」、血条恒满），战斗数值仍以服务端下发为准
+   */
+  trainingDummy: boolean;
   /** 物理攻击区间 */
   physicalAttack: [number, number];
   /** 魔法攻击区间 */

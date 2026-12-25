@@ -54,8 +54,9 @@ export class MonsterRepository {
         (id, label, tier, level, max_hp,
          physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
-         magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max,
+         training_dummy, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
@@ -74,6 +75,7 @@ export class MonsterRepository {
         row.magic_defense_max,
         row.taoist_defense_min,
         row.taoist_defense_max,
+        row.training_dummy,
         row.updated_at,
       ],
     );
@@ -92,7 +94,7 @@ export class MonsterRepository {
          physical_attack_min = ?, physical_attack_max = ?, magic_attack_min = ?, magic_attack_max = ?,
          taoist_attack_min = ?, taoist_attack_max = ?, physical_defense_min = ?, physical_defense_max = ?,
          magic_defense_min = ?, magic_defense_max = ?, taoist_defense_min = ?, taoist_defense_max = ?,
-         updated_at = ?
+         training_dummy = ?, updated_at = ?
        WHERE id = ?`,
       [
         row.label,
@@ -111,6 +113,7 @@ export class MonsterRepository {
         row.magic_defense_max,
         row.taoist_defense_min,
         row.taoist_defense_max,
+        row.training_dummy,
         row.updated_at,
         row.id,
       ],
@@ -143,8 +146,9 @@ export class MonsterRepository {
         (id, label, tier, level, max_hp,
          physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
-         magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max,
+         training_dummy, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
@@ -163,6 +167,7 @@ export class MonsterRepository {
         row.magic_defense_max,
         row.taoist_defense_min,
         row.taoist_defense_max,
+        row.training_dummy,
         row.updated_at,
       ],
     );

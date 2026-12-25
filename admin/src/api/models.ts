@@ -9155,6 +9155,10 @@ export type AdminMonster = {
    */
   attributes: MonsterAttributes;
   /**
+   * 训练假人（伤害测试桩）：true = 无限血 / 不还手 / 不位移 / 防御按 0 结算 / 不产出奖励。只改变服务端规则，刷怪区与外观照常配置
+   */
+  trainingDummy: boolean;
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
@@ -9197,6 +9201,10 @@ export type CreateMonster = {
    * 图标名（`monster/icon/<名>` 单图去扩展名）。不传 = 用 `resourceDir` 同名图标
    */
   icon?: string;
+  /**
+   * 训练假人（伤害测试桩）：无限血 / 不还手 / 不位移 / 防御按 0 结算 / 无奖励，缺省 false
+   */
+  trainingDummy?: boolean;
 };
 
 export type MonsterPage = {
@@ -9358,6 +9366,10 @@ export type UpdateMonster = {
    * 六项攻防区间（**整份提交、整份替换**，不传则不改；要求 0 ≤ min ≤ max）
    */
   attributes?: MonsterAttributes;
+  /**
+   * 训练假人（伤害测试桩）：无限血 / 不还手 / 不位移 / 防御按 0 结算 / 无奖励（不传则不改）
+   */
+  trainingDummy?: boolean;
   /**
    * 行为参数（主动攻击 / 检测范围 / 移动速度 / 动作速度；不传则整段不改）
    */
@@ -10610,6 +10622,10 @@ export type Monster = {
    * 六项攻防区间（0 ≤ min ≤ max）
    */
   attributes: MonsterAttributes;
+  /**
+   * 训练假人（伤害测试桩）：true = 无限血 / 不还手 / 不位移 / 防御按 0 结算 / 不产出奖励。只改变服务端规则，刷怪区与外观照常配置
+   */
+  trainingDummy: boolean;
   /**
    * 最近更新时间（毫秒）
    */

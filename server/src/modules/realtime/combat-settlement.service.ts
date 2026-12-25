@@ -1099,7 +1099,8 @@ export class CombatSettlementService {
       const wantPush = Number(skill.pushDistance) || 0;
       const chance = Number(skill.pushChance);
       const passedChance = Math.random() < (Number.isFinite(chance) ? chance : 1);
-      if (wantPush > 0 && passedChance && role.level > stats.level) {
+      // 训练假人：原地不动，不吃击退 —— 回执也如实报 0（applyPush 内部同样会拦）
+      if (wantPush > 0 && passedChance && role.level > stats.level && Number(stats.training_dummy) !== 1) {
         pushDistance = wantPush;
         this.monsterAi.applyPush(cast.targetId, accountId, pushDistance);
       }
@@ -1638,6 +1639,8 @@ function readRange(source: object, attribute: AttackAttribute): [number, number]
  * 「玩家打怪按物防、怪打玩家按魔防」这种只在数值层面才看得出来的错。
  */
 function monsterDefenseRange(stats: MonsterRow, attribute: AttackAttribute): [number, number] {
+  // 训练假人：防御固定按 0 结算（用户口径「防御是 0」），不依赖管理端六项防御填值
+  if (Number(stats.training_dummy) === 1) return [0, 0];
   const column = MONSTER_STAT_COLUMN[DEFENSE_BY_ATTACK[attribute]] ?? "physical_defense";
   return [Number(stats[`${column}_min`]) || 0, Number(stats[`${column}_max`]) || 0];
 }
