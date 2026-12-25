@@ -1707,6 +1707,11 @@ export interface MonsterRow {
   /** 道术防御区间 */
   taoist_defense_min: number;
   taoist_defense_max: number;
+  /**
+   * 训练假人（伤害测试桩）：1 = 无限血 / 不还手 / 不位移 / 不记仇恨 / 不产出奖励，
+   * 防御按 0 结算。只影响服务端规则，客户端数值表用它在头顶显示「∞」。
+   */
+  training_dummy: number;
   updated_at: number;
 }
 

@@ -326,7 +326,7 @@ function regionOf(source, index) {
     if (!/applyMonsterRuntimeStats\(row\.id,/.test(body)) {
       problem(GAME_CONFIG, 0, "applyMonsterRows 没写运行时数值表（applyMonsterRuntimeStats）—— 快照来了也进不了消费点的视野");
     }
-    const OWNED = ["label", "level", "tier", "maxHp", "attributes.physicalAttack", "attributes.magicAttack", "attributes.taoistAttack", "attributes.physicalDefense", "attributes.magicDefense", "attributes.taoistDefense"];
+    const OWNED = ["label", "level", "tier", "maxHp", "trainingDummy", "attributes.physicalAttack", "attributes.magicAttack", "attributes.taoistAttack", "attributes.physicalDefense", "attributes.magicDefense", "attributes.taoistDefense"];
     for (const field of OWNED) {
       if (!new RegExp(`row\\.${field.replace(/\./g, "\\.")}`).test(body)) {
         problem(GAME_CONFIG, 0, `applyMonsterRows 少了 row.${field} 的落表：这一项会永远停在退化值（0 或 key 名）—— 管理端改了、游戏里没变`);

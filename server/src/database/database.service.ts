@@ -1453,7 +1453,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         magic_defense_max    INTEGER NOT NULL DEFAULT 0,
         taoist_defense_min   INTEGER NOT NULL DEFAULT 0,
         taoist_defense_max   INTEGER NOT NULL DEFAULT 0,
-        updated_at           INTEGER NOT NULL DEFAULT 0
+        updated_at           INTEGER NOT NULL DEFAULT 0,
+        training_dummy       INTEGER NOT NULL DEFAULT 0
       );
 
       -- 怪物表现 / 资源（#588 / #655）：一行 = 一只怪的图集路径 + 基准帧几何 + AI 视觉参数。
@@ -2166,6 +2167,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 掉落流水的「结果细分」（#803）：`overflow` 要能区分 auto / manual_clear。
     // 存量行留 null —— 那一列只有 overflow 用得上，其它结果的语义在 result 里已经完整
     this.ensureColumn("drop_records", "reason", "TEXT");
+    // 训练假人（伤害测试桩）：存量行补 0 = 普通怪，行为与改动前一致
+    this.ensureColumn("monsters", "training_dummy", "INTEGER NOT NULL DEFAULT 0");
     // 投影行冗余怪物名（#803）：存量行留 null（只是显示名，缺了不影响清场与拾取）
     this.ensureColumn("world_drops", "monster_label", "TEXT");
     // 边框 / 背景的实体注册表（#714）：清单本体住在列表页，棋盘与自定义表只引用 key ——

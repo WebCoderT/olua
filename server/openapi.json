@@ -40299,6 +40299,10 @@
               }
             ]
           },
+          "trainingDummy": {
+            "type": "boolean",
+            "description": "训练假人（伤害测试桩）：true = 无限血 / 不还手 / 不位移 / 防御按 0 结算 / 不产出奖励。只改变服务端规则，刷怪区与外观照常配置"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -40331,6 +40335,7 @@
           "level",
           "maxHp",
           "attributes",
+          "trainingDummy",
           "updatedAt",
           "drop",
           "presentation"
@@ -40377,6 +40382,10 @@
             "type": "string",
             "description": "图标名（`monster/icon/<名>` 单图去扩展名）。不传 = 用 `resourceDir` 同名图标",
             "maxLength": 64
+          },
+          "trainingDummy": {
+            "type": "boolean",
+            "description": "训练假人（伤害测试桩）：无限血 / 不还手 / 不位移 / 防御按 0 结算 / 无奖励，缺省 false"
           }
         },
         "required": [
@@ -40647,6 +40656,10 @@
                 "$ref": "#/components/schemas/MonsterAttributesDto"
               }
             ]
+          },
+          "trainingDummy": {
+            "type": "boolean",
+            "description": "训练假人（伤害测试桩）：无限血 / 不还手 / 不位移 / 防御按 0 结算 / 无奖励（不传则不改）"
           },
           "presentation": {
             "description": "行为参数（主动攻击 / 检测范围 / 移动速度 / 动作速度；不传则整段不改）",
@@ -42666,6 +42679,10 @@
               }
             ]
           },
+          "trainingDummy": {
+            "type": "boolean",
+            "description": "训练假人（伤害测试桩）：true = 无限血 / 不还手 / 不位移 / 防御按 0 结算 / 不产出奖励。只改变服务端规则，刷怪区与外观照常配置"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -42678,6 +42695,7 @@
           "level",
           "maxHp",
           "attributes",
+          "trainingDummy",
           "updatedAt"
         ]
       },

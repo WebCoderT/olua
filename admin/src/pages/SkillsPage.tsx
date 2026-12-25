@@ -32,7 +32,7 @@ import { readOnlyHint } from "../components/form-bits";
 // 按等级冷却（#1674）：档数上限 / 单档限界**直引服务端常量**，页面里不另写一份数字 ——
 // 两边各写一个的话，「表单放行、落库被 DTO 400」这种漂移永远查不出来
 import { SKILL_COOLDOWN_LIMIT, SKILL_COOLDOWN_MAX_LEVELS } from "../../../server/src/common/constants/skill-cooldown";
-import { SKILL_MP_COST_LIMIT } from "../../../server/src/common/constants/skill-mp-cost";
+import { SKILL_MP_COST_LIMIT, SKILL_MP_COST_MAX_LEVELS } from "../../../server/src/common/constants/skill-mp-cost";
 // id 段位规则（#1696）：与接口 400 用同一份正则与同一句提示 —— 表单放行、落库被拒的漂移
 // 比「两边都拦」更难查
 import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
@@ -90,8 +90,21 @@ function coefficientSummary(item: Skill): string {
   return list.length === 1 ? head : `${head} → ×${last.baseTypeRate}（${list.length} 级）`;
 }
 
-/** 伤害系数最多 20 级（下标 = 技能等级 - 1，与服务端 `ArrayMaxSize(20)` 对齐） */
-const COEFFICIENT_MAX_LEVELS = 20;
+/**
+ * 等级表档数上限（冷却 / 蓝耗 / 伤害系数共用同一张表、同一个等级）
+ *
+ * 取三者上限的最小值：服务端 `cooldowns` / `mpCosts` 各 50 档，但 `damageCoefficients`
+ * 上限 20（DTO `@ArrayMaxSize(20)`）—— 只按 50 档放行，加到 21 级的技能保存时必被 400 打回。
+ */
+const SKILL_LEVEL_MAX_LEVELS = Math.min(SKILL_COOLDOWN_MAX_LEVELS, SKILL_MP_COST_MAX_LEVELS, 20);
+
+/** 等级表的一行：第 N 行 = 第 N 级，冷却 / 蓝耗 / 伤害系数共用同一个等级 */
+interface SkillLevelRow {
+  cooldown: string;
+  mpCost: string;
+  baseType: string;
+  baseTypeRate: string;
+}
 
 /** 弹窗表单值：数字字段一律以字符串承载（空串 / 非法输入不静默变 0），提交前统一校验 */
 interface SkillForm {
@@ -136,14 +149,15 @@ interface SkillForm {
    */
   castAudio: string;
   /**
-   * 按等级的冷却与蓝耗（#1674 / #1684）：下标 + 1 = 技能等级，整份替换
+   * 按等级配置（#1674 / #1684）：冷却 / 蓝耗 / 伤害系数共用同一行，下标 + 1 = 技能等级，整份替换
    *
-   * 两列排在同一张表里（运营心智是「这个技能每一级什么成本」，不是两张互不相干的曲线）。
+   * 运营心智是「这个技能每一级什么成本与收益」，不是三张互不相干的曲线 ——
+   * 一张表、一个「加一级」、一个等级上限，三条数组从同一份行派生、必然等长。
    * 以字符串承载（与其它数字字段同一口径：空串 / 非法输入不静默变 0）；
-   * 每一行的两格都要填（0 也是值）—— 一格留空会让数组按下标错位，
+   * 每一行的格都要填（0 也是值）—— 一格留空会让数组按下标错位，
    * 后面几档整体前移，运营以为自己配了 4 档其实只存了 3 档。
    */
-  tiers: Array<{ cooldown: string; mpCost: string }>;
+  tiers: SkillLevelRow[];
   distance: string;
   /** 伤害半径（#2216；0 = 沿用施法距离，存量技能口径不变） */
   aoeRadius: string;
@@ -189,23 +203,25 @@ interface SkillForm {
     secondHit: boolean;
   };
   description: string;
-  coefficients: DamageCoefficient[];
 }
 
 /**
- * 把两条等级表拼成「一张表两列」的行
+ * 把三条等级表拼成「一张表四列」的行
  *
- * 长度取**较长者**：两条表理论上等长（页面上两格一起填），但手工改库 / 历史数据可能不等。
+ * 长度取**最长者**：三条表理论上等长（页面上同一行一起填），但手工改库 / 历史数据可能不等。
  * 缺的那一边留空，由校验提示补齐 —— 直接按短的截断会让长的那条表最后一档静默消失。
  */
-function mergeSkillTiers(
+function mergeSkillLevels(
   cooldowns: readonly number[],
   mpCosts: readonly number[],
-): Array<{ cooldown: string; mpCost: string }> {
-  const length = Math.max(cooldowns.length, mpCosts.length);
+  coefficients: readonly DamageCoefficient[],
+): SkillLevelRow[] {
+  const length = Math.max(cooldowns.length, mpCosts.length, coefficients.length);
   return Array.from({ length }, (_, index) => ({
     cooldown: index < cooldowns.length ? String(cooldowns[index]) : "",
     mpCost: index < mpCosts.length ? String(mpCosts[index]) : "",
+    baseType: index < coefficients.length ? coefficients[index].baseType : "",
+    baseTypeRate: index < coefficients.length ? String(coefficients[index].baseTypeRate) : "",
   }));
 }
 
@@ -226,7 +242,7 @@ function toForm(item: Skill): SkillForm {
     targetEffectId: String(item.targetEffect?.id ?? 0),
     // 释放音效（#1767）：接口原样下发路径（空串 = 不播）
     castAudio: item.castAudio ?? "",
-    tiers: mergeSkillTiers(item.cooldowns ?? [], item.mpCosts ?? []),
+    tiers: mergeSkillLevels(item.cooldowns ?? [], item.mpCosts ?? [], item.damageCoefficients ?? []),
     distance: String(item.distance),
     aoeRadius: String(item.aoeRadius ?? 0),
     maxTargets: String(item.maxTargets ?? 0),
@@ -252,7 +268,6 @@ function toForm(item: Skill): SkillForm {
       secondHit: (Number(item.secondHitRatio) || 0) > 0,
     },
     description: item.description,
-    coefficients: item.damageCoefficients.map((entry) => ({ ...entry })),
   };
 }
 
@@ -263,11 +278,11 @@ function toForm(item: Skill): SkillForm {
  * 而不是只禁用控件 —— 禁用只管住眼前这个界面，表单里残留的旧值（比如原来是 11 档倍率的
  * 单体技能）照样会被提交上去，服务端只能按 400 打回。
  *
- * 伤害系数保留**第一档**（倍率可调，档数不能加）；一条都没有就补一条物攻 ×1：
- * 空表提交必然被服务端拒，而「勾了基础攻击却没有任何倍率」本来也不是一个可用的技能。
+ * 等级表压成**唯一一级**：冷却 1 秒、蓝耗 0 点，保留第一档的收益基数与倍率（倍率可调，档数不能加）；
+ * 一条都没有就补一条物攻 ×1：空表提交必然被服务端拒，而「勾了基础攻击却没有任何倍率」本来也不是一个可用的技能。
  */
 function lockBasicAttack(form: SkillForm): SkillForm {
-  const first = form.coefficients[0];
+  const first = form.tiers[0];
   return {
     ...form,
     isBasicAttack: true,
@@ -281,10 +296,16 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
     canAuto: true,
     statusId: "",
-    // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级
-    tiers: [{ cooldown: "1", mpCost: "0" }],
+    // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级；第一档倍率可调（空则补物攻 ×1）
+    tiers: [
+      {
+        cooldown: "1",
+        mpCost: "0",
+        baseType: first?.baseType || "physicalAttack",
+        baseTypeRate: first?.baseTypeRate?.trim() ? first.baseTypeRate : "1",
+      },
+    ],
     special: { push: false, pull: false, crit: false, defIgnore: false, secondHit: false },
-    coefficients: first ? [{ ...first }] : [{ baseType: "physicalAttack", baseTypeRate: 1 }],
   };
 }
 
@@ -475,15 +496,8 @@ function SkillEditDialog({
     setForm(next);
   };
 
-  const setCoefficient = (index: number, patch: Partial<DamageCoefficient>) => {
-    setForm({
-      ...form,
-      coefficients: form.coefficients.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)),
-    });
-  };
-
   /** 改某一级的某一格（#1684）：只动这一格，不重排下标 */
-  const setTier = (index: number, key: "cooldown" | "mpCost", text: string) => {
+  const setTier = (index: number, key: keyof SkillLevelRow, text: string) => {
     setForm({
       ...form,
       tiers: form.tiers.map((row, i) => (i === index ? { ...row, [key]: text } : row)),
@@ -506,9 +520,9 @@ function SkillEditDialog({
    * 中间的空格不能在这里悄悄剔掉 —— 剔掉就是「第 3 级的值变成了第 2 级」，而运营以为自己配了 3 档。
    * 那一种（以及一行只填了一格）在下面的校验里直接报错拦住。
    */
-  const filledTiers = (): Array<{ cooldown: string; mpCost: string }> => {
+  const filledTiers = (): SkillLevelRow[] => {
     const rows = [...form.tiers];
-    while (rows.length > 0 && rows[rows.length - 1].cooldown.trim() === "" && rows[rows.length - 1].mpCost.trim() === "") {
+    while (rows.length > 0 && Object.values(rows[rows.length - 1]).every((cell) => cell.trim() === "")) {
       rows.pop();
     }
     return rows;
@@ -573,41 +587,40 @@ function SkillEditDialog({
     if (message) problems.push(message);
   }
   if (isStatusSkill && !form.statusId) problems.push("状态型技能必须指定要挂载的状态");
-  if (!isStatusSkill && form.coefficients.length === 0) problems.push("主动 / 回复类技能至少要有一条伤害系数");
   // 行为与分类 / 目标类型的联动（#1166；与服务端 assertSkillConsistency 同口径，
   // 这里做即时提示，权威拒绝在服务端 40000）
   if (form.behavior === "status" && form.category !== "2") problems.push("行为是「自身状态」的技能，分类必须是状态");
   if (form.behavior !== "status" && form.category === "2") problems.push("状态型技能（分类 2）的行为必须是「自身状态」");
   if (form.behavior === "dash" && form.targetType !== "0") problems.push("行为是「自身突进」的技能，目标类型必须是区域（服务端按它走「不查目标」的分流）");
-  // 伤害系数只属于伤害技能（#1680）：状态技能没有这一块，提交时会被统一清空，
-  // 所以**不校验**它的残留档位 —— 否则运营把一条技能从主动改成状态后，
-  // 会卡在「第 3 级的倍率必须是数字」这种跟自己刚做的改动无关的红字上。
-  if (!isStatusSkill) {
-    form.coefficients.forEach((entry, index) => {
-      if (!entry.baseType) problems.push(`第 ${index + 1} 级的收益基数没选`);
-      const message = checkNumber(String(entry.baseTypeRate), { name: `第 ${index + 1} 级的倍率`, min: 0, max: 100 });
-      if (message) problems.push(message);
-    });
-  }
-  // 按等级配置（#1684）：尾部整行空提交时裁掉（点多了「加一级」不算错），
-  // 但**中间**留空、或一行只填了一格，都必须拦 —— 两条数组按下标取档，
-  // 剔掉中间那格会让后面整体前移，运营以为自己配了 4 档其实只存了 3 档
-  if (form.tiers.length > SKILL_COOLDOWN_MAX_LEVELS) {
-    problems.push(`按等级配置最多 ${SKILL_COOLDOWN_MAX_LEVELS} 档`);
+  // 按等级配置（#1684）：冷却 / 蓝耗 / 伤害系数共用一张表、同一个等级 ——
+  // 尾部整行空提交时裁掉（点多了「加一级」不算错），但中间留空、或一行只填了一格，都必须拦：
+  // 三条数组按下标取档，剔掉中间那格会让后面整体前移，运营以为自己配了 4 档其实只存了 3 档
+  if (form.tiers.length > SKILL_LEVEL_MAX_LEVELS) {
+    problems.push(`按等级配置最多 ${SKILL_LEVEL_MAX_LEVELS} 档`);
   }
   const tierRows = filledTiers();
   if (tierRows.length === 0) {
-    problems.push("至少要配 1 级（Lv.1）的冷却与耗蓝 —— 等级表是技能升级的唯一依据，空表既不能升级也没有成本");
+    problems.push(
+      `至少要配 1 级（Lv.1）的冷却与耗蓝${isStatusSkill ? "" : "及伤害系数"} —— 等级表是技能升级的唯一依据，空表既不能升级也没有成本`,
+    );
   }
   tierRows.forEach((row, index) => {
+    const level = index + 1;
     if (row.cooldown.trim() === "" || row.mpCost.trim() === "") {
-      problems.push(`第 ${index + 1} 级的冷却和耗蓝都要填（0 也是值：0 = 不限制 / 不消耗）—— 留空会让后面的档位前移`);
-      return;
+      problems.push(`第 ${level} 级的冷却和耗蓝都要填（0 也是值：0 = 不限制 / 不消耗）—— 留空会让后面的档位前移`);
+    } else {
+      const cooldownMessage = checkNumber(row.cooldown, { name: `第 ${level} 级的冷却`, min: 0, max: SKILL_COOLDOWN_LIMIT });
+      if (cooldownMessage) problems.push(cooldownMessage);
+      const mpMessage = checkNumber(row.mpCost, { name: `第 ${level} 级的耗蓝`, min: 0, max: SKILL_MP_COST_LIMIT, int: true });
+      if (mpMessage) problems.push(mpMessage);
     }
-    const cooldownMessage = checkNumber(row.cooldown, { name: `第 ${index + 1} 级的冷却`, min: 0, max: SKILL_COOLDOWN_LIMIT });
-    if (cooldownMessage) problems.push(cooldownMessage);
-    const mpMessage = checkNumber(row.mpCost, { name: `第 ${index + 1} 级的耗蓝`, min: 0, max: SKILL_MP_COST_LIMIT, int: true });
-    if (mpMessage) problems.push(mpMessage);
+    // 伤害系数只属于伤害技能（#1680）：状态技能整份清空、也不校验残留列 ——
+    // 否则把一条技能从主动改成状态后，会卡在「第 3 级的倍率必须是数字」这种无关红字上
+    if (!isStatusSkill) {
+      if (!row.baseType) problems.push(`第 ${level} 级的收益基数没选`);
+      const rateMessage = checkNumber(row.baseTypeRate, { name: `第 ${level} 级的倍率`, min: 0, max: 100 });
+      if (rateMessage) problems.push(rateMessage);
+    }
   });
 
   const canSubmit = problems.length === 0 && !submitting;
@@ -622,17 +635,17 @@ function SkillEditDialog({
    */
   const specialValue = (on: boolean, text: string): number => (!isStatusSkill && on ? Number(text) : 0);
 
-  /** 提交用的伤害系数（见 submit 里的说明：状态清空 / 基础攻击留一档 / 其余照发） */
+  /** 提交用的伤害系数（与冷却 / 蓝耗同源于 tierRows：状态清空 / 基础攻击留一档 / 其余照发） */
   const coefficientPayload: DamageCoefficient[] = isStatusSkill
     ? []
     : locked
       ? [
           {
-            baseType: form.coefficients[0]?.baseType ?? "physicalAttack",
-            baseTypeRate: form.coefficients[0]?.baseTypeRate ?? 1,
+            baseType: tierRows[0]?.baseType || "physicalAttack",
+            baseTypeRate: tierRows[0]?.baseTypeRate?.trim() ? Number(tierRows[0].baseTypeRate) : 1,
           },
         ]
-      : form.coefficients.map((entry) => ({ baseType: entry.baseType, baseTypeRate: entry.baseTypeRate }));
+      : tierRows.map((row) => ({ baseType: row.baseType, baseTypeRate: Number(row.baseTypeRate) }));
 
   const submit = async () => {
     setSubmitting(true);
@@ -995,28 +1008,36 @@ function SkillEditDialog({
         </div>
       )}
       {/*
-        按等级配置（#1684）：冷却与蓝耗排在同一张表里 —— 运营的心智是「这个技能每一级什么成本」，
-        而不是两张互不相干的曲线。与「伤害系数」同一套下标口径（第 N 行 = 第 N 级），整份替换。
-        每一行的两格都要填（0 也是值）；等级超出档数时服务端取最后一档。
+        按等级配置：冷却 / 蓝耗 / 伤害系数共用同一张表、同一个等级（第 N 行 = 第 N 级），
+        整份替换；一个「加一级」同时补三列、删除一次删整级，三条数组必然等长。
+        每一行的格都要填（0 也是值）；等级超出档数时服务端取最后一档。
       */}
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-medium text-ink-4">
             {locked
-              ? "按等级配置（基础攻击固定：1 级、冷却 1 秒、蓝耗 0 点，不能加档）"
-              : "按等级配置（下标 = 技能等级 - 1，整份替换；0 = 不限制冷却 / 不消耗法力）"}
+              ? "按等级配置（基础攻击固定：1 级、冷却 1 秒、蓝耗 0 点，倍率可调，不能加档）"
+              : `按等级配置（冷却 / 蓝耗 / 伤害系数共用同一等级，最多 ${SKILL_LEVEL_MAX_LEVELS} 级；0 = 不限制冷却 / 不消耗法力）`}
           </span>
           {locked ? null : (
-            <Button size="xs"
- variant="outline"
- 
- disabled={form.tiers.length >= SKILL_COOLDOWN_MAX_LEVELS}
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={form.tiers.length >= SKILL_LEVEL_MAX_LEVELS}
               // 新档默认复制上一行（改哪级就填哪级，没改的档行为与上一级一致）
               onClick={() => {
                 const last = form.tiers[form.tiers.length - 1];
                 setForm({
                   ...form,
-                  tiers: [...form.tiers, { cooldown: last?.cooldown ?? "1", mpCost: last?.mpCost ?? "0" }],
+                  tiers: [
+                    ...form.tiers,
+                    {
+                      cooldown: last?.cooldown ?? "1",
+                      mpCost: last?.mpCost ?? "0",
+                      baseType: last?.baseType || "physicalAttack",
+                      baseTypeRate: last?.baseTypeRate?.trim() ? last.baseTypeRate : "1",
+                    },
+                  ],
                 });
               }}
             >
@@ -1027,7 +1048,7 @@ function SkillEditDialog({
         <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-0/40 p-4">
           {form.tiers.length === 0 ? (
             <p className="text-xs text-ink-5">
-              没有等级档位：这个技能升不了级，也没有冷却 / 蓝耗可判。点「加一级」从 Lv.1 开始配。
+              没有等级档位：这个技能升不了级，也没有冷却 / 蓝耗 / 伤害系数可判。点「加一级」从 Lv.1 开始配。
             </p>
           ) : null}
           {form.tiers.length > 0 ? (
@@ -1035,6 +1056,13 @@ function SkillEditDialog({
               <span className="w-12 shrink-0" />
               <span className="w-24">冷却（秒）</span>
               <span className="w-24">耗蓝（点）</span>
+              {isStatusSkill ? null : (
+                <>
+                  <span className="w-32">收益基数</span>
+                  <span>×</span>
+                  <span className="w-24">倍率</span>
+                </>
+              )}
             </div>
           ) : null}
           {form.tiers.map((row, index) => (
@@ -1061,11 +1089,41 @@ function SkillEditDialog({
                   onChange={(event) => setTier(index, "mpCost", event.target.value)}
                 />
               </div>
+              {isStatusSkill ? null : (
+                <>
+                  <div className="w-32">
+                    <Select
+                      value={row.baseType}
+                      aria-label={`第 ${index + 1} 级收益基数`}
+                      onChange={(event) => setTier(index, "baseType", event.target.value)}
+                    >
+                      {DAMAGE_BASE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <span className="text-xs text-ink-6">×</span>
+                  <div className="w-24">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.05}
+                      aria-label={`第 ${index + 1} 级倍率`}
+                      value={row.baseTypeRate}
+                      onChange={(event) => setTier(index, "baseTypeRate", event.target.value)}
+                    />
+                  </div>
+                </>
+              )}
               {locked ? null : (
                 <Button
- variant="ghost"
- className="px-2 py-1 text-xs text-ember-hi"
- onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}
+                  size="xs"
+                  variant="ghost"
+                  className="text-ember-hi"
+                  onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}
                 >
                   删除
                 </Button>
@@ -1073,75 +1131,13 @@ function SkillEditDialog({
             </div>
           ))}
         </div>
+        {isStatusSkill ? (
+          <p className="mt-2 rounded-xl border border-dashed border-line bg-surface-0/30 px-4 py-2 text-xs text-ink-5">
+            状态技能没有伤害系数：收益写在「状态配置」的等级调整表里，这里只配冷却与蓝耗。
+            保存时库里若有残留系数会被一并清空 —— 留着它们会把等级上限压在那几档上。
+          </p>
+        ) : null}
       </div>
-      {!isStatusSkill ? (
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-medium text-ink-4">
-              {locked
-                ? "伤害系数（基础攻击只有 1 级：倍率可调，不能加档）"
-                : "伤害系数（下标 = 技能等级 - 1，整份替换）"}
-            </span>
-            {locked ? null : (
-              <Button size="xs"
- variant="outline"
- 
- disabled={form.coefficients.length >= COEFFICIENT_MAX_LEVELS}
-                onClick={() => set("coefficients", [...form.coefficients, { baseType: "physicalAttack", baseTypeRate: 1 }])}
-              >
-                加一级
-              </Button>
-            )}
-          </div>
-          <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-0/40 p-4">
-            {form.coefficients.length === 0 ? (
-              <p className="text-xs text-ink-5">没有配置倍率：状态型技能可以为空，主动 / 回复类技能至少一条。</p>
-            ) : null}
-            {form.coefficients.map((entry, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <span className="w-12 shrink-0 text-xs text-ink-5">Lv.{index + 1}</span>
-                <div className="w-32">
-                  <Select
-                    value={entry.baseType}
-                    onChange={(event) => setCoefficient(index, { baseType: event.target.value })}
-                  >
-                    {DAMAGE_BASE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <span className="text-xs text-ink-6">×</span>
-                <div className="w-24">
-                  <Input
-                    type="number"
-                    min={0}
-                    step={0.05}
-                    aria-label={`第 ${index + 1} 级倍率`}
-                    value={entry.baseTypeRate}
-                    onChange={(event) => setCoefficient(index, { baseTypeRate: Number(event.target.value) || 0 })}
-                  />
-                </div>
-                {locked ? null : (
-                  <Button
- variant="ghost"
- className="px-2 py-1 text-xs text-ember-hi"
- onClick={() => set("coefficients", form.coefficients.filter((_, i) => i !== index))}
-                  >
-                    删除
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <p className="rounded-xl border border-line bg-surface-0/30 p-4 text-xs text-ink-5">
-          状态技能没有伤害系数：收益写在「状态配置」的等级调整表里，这一页不配。
-          保存时库里若有残留系数会被一并清空 —— 留着它们会把等级上限压在那几档上。
-        </p>
-      )}
       <DescriptionField value={form.description} onChange={(value) => set("description", value)} />
       <ProblemList problems={problems} />
     </Modal>

@@ -607,6 +607,8 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
   provoke(instanceId: string, accountId: string): void {
     const monster = this.world.find(instanceId);
     if (!monster) return;
+    // 训练假人：不记恨、不还手
+    if (this.isTrainingDummy(monster)) return;
     const runtime = this.runtimeOf(monster);
     runtime.provoked = accountId;
     // 又被打了一下 = 重新给一次机会（#856 的失败账本按目标维度清）：
@@ -633,6 +635,8 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
     if (!(distance > 0)) return;
     const monster = this.world.find(instanceId);
     if (!monster || !monster.alive) return;
+    // 训练假人：原地不动，不接受击退（否则会被推走且走不回来）
+    if (this.isTrainingDummy(monster)) return;
     // 位置只有一份（#855）：推方向要用「被接受过的」玩家坐标，不能用客户端原始值
     const from = this.presence.positionOf(fromAccountId);
     if (!from) {
@@ -677,6 +681,8 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
     if (!(distance > 0)) return 0;
     const monster = this.world.find(instanceId);
     if (!monster || !monster.alive) return 0;
+    // 训练假人：不接受拉人（原地不动，回执按 0 报）
+    if (this.isTrainingDummy(monster)) return 0;
     const from = this.presence.positionOf(fromAccountId);
     if (!from) {
       this.logger.debug(`怪物 ${instanceId} 的拉人作废：施法者 ${fromAccountId} 没有可用的在场位置`);
@@ -868,6 +874,11 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
     return undefined;
   }
 
+  /** 训练假人（monsters.training_dummy = 1）：规则直读库，管理端改完 ≤1 秒生效 */
+  private isTrainingDummy(monster: WorldMonster): boolean {
+    return Number(this.monsterConfigs.findByKey(monster.monsterKey)?.training_dummy) === 1;
+  }
+
   //#endregion
 
   //#region tick：目标选择 → 移动/技能/普攻 → 攒事件
@@ -941,6 +952,11 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
     mapKey: string,
     geometry: WalkGeometry | null,
   ): void {
+    // 训练假人：不索敌 / 不追击 / 不游走 / 不出手，位置恒为出生点
+    if (this.isTrainingDummy(monster)) {
+      runtime.movingNow = false;
+      return;
+    }
     // 击退优先于一切（#670）：期间只按击退方向位移，目标 / 技能 / 硬直都往后放 ——
     // 被推着的怪继续放技能会看起来像「飘着打人」，而且落点会与施法者的预期错开。
     //

@@ -330,6 +330,13 @@ export class MonsterDto {
   @ApiProperty({ description: "六项攻防区间（0 ≤ min ≤ max）", type: MonsterAttributesDto })
   attributes: MonsterAttributesDto;
 
+  @ApiProperty({
+    description:
+      "训练假人（伤害测试桩）：true = 无限血 / 不还手 / 不位移 / 防御按 0 结算 / 不产出奖励。" +
+      "只改变服务端规则，刷怪区与外观照常配置",
+  })
+  trainingDummy: boolean;
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -341,6 +348,7 @@ export class MonsterDto {
     dto.level = row.level;
     dto.maxHp = row.max_hp;
     dto.attributes = monsterAttributesFromRow(row);
+    dto.trainingDummy = Number(row.training_dummy) === 1;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -594,6 +602,13 @@ export class CreateMonsterDto {
   @Length(1, MONSTER_RESOURCE_DIR_MAX, { message: `图标名不能超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符` })
   @Matches(RESOURCE_NAME_PATTERN, { message: "图标只填名字，不要带路径分隔符" })
   icon?: string;
+
+  @ApiPropertyOptional({
+    description: "训练假人（伤害测试桩）：无限血 / 不还手 / 不位移 / 防御按 0 结算 / 无奖励，缺省 false",
+  })
+  @IsOptional()
+  @IsBoolean({ message: "训练假人必须是布尔值" })
+  trainingDummy?: boolean;
 }
 
 /**
@@ -640,6 +655,13 @@ export class UpdateMonsterDto {
   @ValidateNested()
   @Type(() => MonsterAttributesDto)
   attributes?: MonsterAttributesDto;
+
+  @ApiPropertyOptional({
+    description: "训练假人（伤害测试桩）：无限血 / 不还手 / 不位移 / 防御按 0 结算 / 无奖励（不传则不改）",
+  })
+  @IsOptional()
+  @IsBoolean({ message: "训练假人必须是布尔值" })
+  trainingDummy?: boolean;
 
   @ApiPropertyOptional({
     description: "行为参数（主动攻击 / 检测范围 / 移动速度 / 动作速度；不传则整段不改）",

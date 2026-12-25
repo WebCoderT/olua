@@ -87,15 +87,15 @@ function topLevelFunction(source: string, marker: string): string {
 const skillsPage = read("admin/src/pages/SkillsPage.tsx");
 
 check(
-  /\{!isStatusSkill \? \(/.test(skillsPage),
-  "伤害系数表被 !isStatusSkill 包住（状态技能的编辑页里不该出现这一步）",
+  /\{isStatusSkill \? null : \(/.test(skillsPage),
+  "伤害系数列被 isStatusSkill 包住（状态技能的等级表里只留冷却与耗蓝两列）",
 );
 check(
   /const isStatusSkill = form\.category === "2";/.test(skillsPage),
   "判据是分类 = 状态（\"2\"），与行为 status 由校验绑成一一对应",
 );
 // 系数载荷（#1691 / #1743）：提交前统一算一次，三条分支各管一类技能。
-// 不锁写法（内联三元 / 抽变量都行），只锁「哪类技能提交什么」。
+// 与冷却 / 蓝耗同源于 tierRows —— 合并成一张等级表后三条数组必然等长。
 const payloadStart = skillsPage.indexOf("const coefficientPayload");
 const payloadEnd = skillsPage.indexOf("const submit = async", payloadStart);
 check(
@@ -108,7 +108,7 @@ check(
   "保存时状态技能整份清空系数（只隐藏 UI 不够：残留系数会把等级上限压在那几档）",
 );
 const lockedStart = payloadBlock.indexOf(": locked");
-const lockedEnd = payloadBlock.indexOf(": form.coefficients.map", lockedStart);
+const lockedEnd = payloadBlock.indexOf(": tierRows.map", lockedStart);
 check(lockedStart > 0 && lockedEnd > lockedStart, "基础攻击（locked）分支夹在状态分支与透传分支之间");
 const lockedBlock = payloadBlock.slice(lockedStart, lockedEnd);
 check(
@@ -117,11 +117,11 @@ check(
   lockedBlock,
 );
 check(
-  /baseTypeRate: form\.coefficients\[0\]\?\.baseTypeRate \?\? 1/.test(lockedBlock),
+  /baseTypeRate: tierRows\[0\]\?\.baseTypeRate\?\.trim\(\) \? Number\(tierRows\[0\]\.baseTypeRate\) : 1/.test(lockedBlock),
   "基础攻击保留第一档的倍率（一条都没有就补 ×1，空表提交必然被拒）",
 );
 check(
-  /if \(!isStatusSkill\) \{\s*\n\s*form\.coefficients\.forEach/.test(skillsPage),
+  /if \(!isStatusSkill\) \{\s*\n\s*if \(!row\.baseType\)/.test(skillsPage),
   "系数校验也跳过（否则改分类后会卡在「第 N 级的倍率」这种与本次改动无关的红字上）",
 );
 
@@ -284,7 +284,7 @@ check(createSubmitStart > submitEnd && createSubmitEnd > createSubmitStart, "新
 const createSubmitBody = skillsPage.slice(createSubmitStart, createSubmitEnd);
 check(
   /damageCoefficients: coefficientPayload,/.test(submitBody),
-  "提交的系数就是那份载荷（不是 form.coefficients 原样上去）",
+  "提交的系数就是那份载荷（与冷却 / 蓝耗同源于 tierRows，不是另外两张表各攒一份）",
 );
 for (const field of SPECIAL_FIELDS) {
   check(
@@ -360,16 +360,12 @@ check(
   "新建提交不再按基础攻击把 effectId 强制写 0",
 );
 check(
-  /tiers: \[\{ cooldown: "1", mpCost: "0" \}\]/.test(lockBlock),
-  "冷却固定 1 秒、蓝耗 0 点，且只有 1 档（多一档 = 能升级）",
+  /tiers: \[\s*\{\s*cooldown: "1",\s*mpCost: "0",\s*baseType: first\?\.baseType \|\| "physicalAttack",\s*baseTypeRate: first\?\.baseTypeRate\?\.trim\(\) \? first\.baseTypeRate : "1",\s*\},\s*\]/.test(lockBlock),
+  "等级表压成唯一 1 级：冷却 1 秒、蓝耗 0 点、保留第一档基数与倍率（多一档 = 能升级；空则补物攻 ×1）",
 );
 check(
   /special: \{ push: false, pull: false, crit: false, defIgnore: false, secondHit: false \}/.test(lockBlock),
   "七项特殊效果全关（击退 / 拉人 / 暴击 / 破防 / 连击）",
-);
-check(
-  /coefficients: first \? \[\{ \.\.\.first \}\]/.test(lockBlock),
-  "伤害系数只留第一档（档数被锁在 1，加档必被服务端 400）",
 );
 check(
   /isBasicAttack \? lockBasicAttack\(next\) : next/.test(skillsPage),
@@ -466,6 +462,76 @@ check(
   /const selfTargeted = form\.targetType === "3" \|\| isStatusSkill;/.test(skillsPage) &&
     /const selfTargeted = form\.targetType === "3" \|\| stateful;/.test(skillsPage),
   "编辑与新建都按「目标类型 3 或状态技能」派生禁用条件（两处口径一致）",
+);
+
+//#endregion
+
+//#region 八、冷却 / 蓝耗 / 伤害系数共用一张等级表
+
+/**
+ * 三条数组（cooldowns / mpCosts / damageCoefficients）在服务端本就是同一套下标口径
+ * （下标 + 1 = 技能等级），此前管理端拆成两张独立表各自「加一级 / 删除」，很容易配出
+ * 系数 8 档、冷却 5 档、蓝耗 11 档的错位数据。现在收成一张表、一个等级、一个上限。
+ */
+const levelRow = interfaceBody(skillsPage, "SkillLevelRow");
+for (const col of ["cooldown: string", "mpCost: string", "baseType: string", "baseTypeRate: string"]) {
+  check(levelRow.includes(col), `等级行包含 ${col}（四列共用同一个等级）`);
+}
+const formBody = interfaceBody(skillsPage, "SkillForm");
+check(/tiers: SkillLevelRow\[\]/.test(formBody), "表单只有一份等级表 tiers，不再另存 coefficients");
+check(!/^\s*coefficients:/m.test(formBody), "表单没有第二份系数表（两份表就会各自加档、各自删档）");
+
+check(
+  /const SKILL_LEVEL_MAX_LEVELS = Math\.min\(SKILL_COOLDOWN_MAX_LEVELS, SKILL_MP_COST_MAX_LEVELS, 20\)/.test(skillsPage),
+  "等级上限取三条数组上限的最小值（只按 50 档放行，加到 21 级会被服务端系数 ArrayMaxSize(20) 拒掉）",
+);
+const mergeBody = topLevelFunction(skillsPage, "function mergeSkillLevels(");
+check(
+  /Math\.max\(cooldowns\.length, mpCosts\.length, coefficients\.length\)/.test(mergeBody) &&
+    mergeBody.includes("baseType:") &&
+    mergeBody.includes("baseTypeRate:"),
+  "回填时三条数组拼成同一行、长度取最长（截断会静默丢掉最长的那条表最后一档）",
+);
+check(!/mergeSkillTiers|setCoefficient/.test(skillsPage), "旧的两表拼接与系数 setter 已彻底移除");
+
+const levelStart = skillsPage.indexOf("按等级配置：冷却 / 蓝耗 / 伤害系数共用同一张表");
+const levelEnd = skillsPage.indexOf("<DescriptionField", levelStart);
+check(levelStart > 0 && levelEnd > levelStart, "合并等级表的 UI 段可以切片");
+const levelBlock = skillsPage.slice(levelStart, levelEnd);
+check(
+  (levelBlock.match(/>\s*加一级\s*<\/Button>/g) ?? []).length === 1,
+  "全弹窗只有一个「加一级」按钮（两个按钮 = 等级又分叉成两张表）",
+);
+check(
+  /disabled=\{form\.tiers\.length >= SKILL_LEVEL_MAX_LEVELS\}/.test(levelBlock),
+  "「加一级」只按等级表长度封顶（不是各自按冷却 / 系数长度判）",
+);
+check(
+  /cooldown: last\?\.cooldown \?\? "1"[\s\S]*mpCost: last\?\.mpCost \?\? "0"[\s\S]*baseType: last\?\.baseType \|\| "physicalAttack"[\s\S]*baseTypeRate: last\?\.baseTypeRate\?\.trim\(\) \? last\.baseTypeRate : "1"/.test(levelBlock),
+  "点「加一级」一次补齐四列（复制上一行，缺省物攻 ×1），新级不会漏配成本或伤害",
+);
+check(
+  /aria-label=\{`第 \$\{index \+ 1\} 级冷却`\}[\s\S]*aria-label=\{`第 \$\{index \+ 1\} 级耗蓝`\}[\s\S]*aria-label=\{`第 \$\{index \+ 1\} 级收益基数`\}[\s\S]*aria-label=\{`第 \$\{index \+ 1\} 级倍率`\}/.test(levelBlock),
+  "同一行里依次排冷却 / 耗蓝 / 收益基数 / 倍率，共用 index + 1 这个等级",
+);
+check(
+  (levelBlock.match(/>\s*删除\s*<\/Button>/g) ?? []).length === 1 &&
+    /tiers: form\.tiers\.filter\(\(_, i\) => i !== index\)/.test(levelBlock),
+  "每行只有一个删除按钮，一次删掉这一级的全部四列（不会留下三条错位数组）",
+);
+check(
+  /\{isStatusSkill \? null : \([\s\S]*row\.baseType[\s\S]*row\.baseTypeRate/.test(levelBlock),
+  "状态技能只隐藏系数两列，冷却 / 耗蓝仍在同一张等级表里",
+);
+check(
+  levelBlock.includes("状态技能没有伤害系数：收益写在「状态配置」的等级调整表里"),
+  "状态技能保留说明：为什么这一页不配伤害系数",
+);
+check(
+  /cooldowns:\s*tierRows\.map\(\(row\) => Number\(row\.cooldown\)\)/.test(skillsPage) &&
+    /mpCosts:\s*tierRows\.map\(\(row\) => Number\(row\.mpCost\)\)/.test(skillsPage) &&
+    /: tierRows\.map\(\(row\) => \(\{ baseType: row\.baseType, baseTypeRate: Number\(row\.baseTypeRate\) \}\)\)/.test(skillsPage),
+  "提交时三条数组全部从同一份 tierRows 派生 —— 等级数天然一致",
 );
 
 //#endregion
