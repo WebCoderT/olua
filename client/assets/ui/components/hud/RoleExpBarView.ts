@@ -1,6 +1,5 @@
-import { _decorator, Component, Label, Node } from "cc";
+import { _decorator, Component, Label, Node, ProgressBar } from "cc";
 import { getText } from "../../../configs/texts";
-import VectorBarFill from "./VectorBarFill";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
@@ -10,6 +9,9 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 结构只有一份在 `ui/prefabs/hud/RoleExpBar.prefab`：根（本组件）+ 等级文字 `ExpLevel` +
  * 进度条槽 `ExpBar`（底槽与填充节点都烘死）+ 百分比文字 `ExpPercent`。
  * 代码只填数值与进度比例；填充色 / 圆角 / 尺寸全读 prefab。
+ *
+ * 进度条是引擎 `cc.ProgressBar`（HORIZONTAL + 单张填充 Sprite，见 `exp_bar_fill` 节点），
+ * 不再用旧的 24 段 VectorBarFill：setValues 只写 progress，裁剪与摆位由引擎按 barSprite 计算。
  */
 @ccclass("RoleExpBarView")
 @executeInEditMode
@@ -17,7 +19,7 @@ export default class RoleExpBarView extends Component {
   /** 进度条槽位（尺寸 = 条宽 × 条高，保留兼容旧 prefab 引用） */
   @property(Node)
   public bar: Node | null = null;
-  /** 填充节点（VectorBarFill 组件载体） */
+  /** 进度条载体节点（引擎 cc.ProgressBar 挂在这里，barSprite 在 prefab 里绑好） */
   @property(Node)
   public barFillNode: Node | null = null;
   /** 等级文字（`42 级`） */
@@ -35,27 +37,29 @@ export default class RoleExpBarView extends Component {
     return this.percentLabelNode?.getComponent(Label) ?? null;
   }
 
-  private get barFill(): VectorBarFill | null {
-    return this.barFillNode?.getComponent(VectorBarFill) ?? null;
+  private get progressBar(): ProgressBar | null {
+    return this.barFillNode?.getComponent(ProgressBar) ?? null;
   }
 
   /** 门面在构造函数里就会 setValues 一次，那时 onLoad 还没跑，先记下来 */
   private pendingRate = 1;
 
   protected onLoad() {
-    this.barFill?.setFill(this.pendingRate);
+    const progress = this.progressBar;
+    if (progress) progress.progress = this.pendingRate;
   }
 
   /** 缺件判据：任一零件没绑就 fail-fast（不许半残 prefab 打开后缺件） */
   public isComplete(): boolean {
-    return Boolean(this.bar && this.barFill && this.levelLabel && this.percentLabel);
+    return Boolean(this.bar && this.progressBar && this.levelLabel && this.percentLabel);
   }
 
-  /** 数据变更后刷新等级、百分比与液面进度 */
+  /** 数据变更后刷新等级、百分比与液面进度（进度由引擎 ProgressBar 驱动） */
   public setValues(level: number, rate: number): void {
     if (this.levelLabel) this.levelLabel.string = getText("label_level_value", { level });
     if (this.percentLabel) this.percentLabel.string = `${Math.round(rate * 100)}%`;
-    this.pendingRate = rate;
-    this.barFill?.setFill(rate);
+    this.pendingRate = Number.isFinite(rate) ? Math.max(0, Math.min(1, rate)) : 0;
+    const progress = this.progressBar;
+    if (progress) progress.progress = this.pendingRate;
   }
 }
