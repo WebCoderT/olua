@@ -42,6 +42,11 @@ import {
   SKILL_ACTION_SPEED_LIMIT,
   SKILL_ACTION_SPEED_MAX_LEVELS,
 } from "../../../common/constants/skill-action-speed";
+import {
+  parseUpgradeLevelReqsJson,
+  SKILL_UPGRADE_LEVEL_REQ_MAX,
+  SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS,
+} from "../../../common/constants/skill-upgrade-level-req";
 import { SkillRow } from "../../../database/rows";
 import { EffectDto } from "./effect.dto";
 
@@ -165,6 +170,15 @@ export class SkillDto {
   })
   actionSpeeds: number[];
 
+  @ApiProperty({
+    description:
+      "按等级的升级等级条件（2026-12-26）：数组下标 + 1 = **目标技能等级**，值 = 升到该级所需角色**累计等级**" +
+      "（含转生累计）。0 / 空数组 = 不限；等级超出数组长度取最后一档。\n\n" +
+      "只影响 `POST /roles/:id/skill-upgrade`，不影响学习 / 施法（那两处仍看 `levelReq`）。",
+    type: [Number],
+  })
+  upgradeLevelReqs: number[];
+
   @ApiProperty({ description: "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。注意不是伤害半径" })
   distance: number;
 
@@ -284,6 +298,8 @@ export class SkillDto {
     dto.mpCosts = parseMpCostsJson(row.mp_costs);
     // 按等级动作速度（#2389）：0 = 继承角色基础倍率；空数组 = 全部继承
     dto.actionSpeeds = parseActionSpeedsJson(row.action_speeds);
+    // 按等级升级等级条件（2026-12-26）：0 = 不限；空数组 = 全部不限
+    dto.upgradeLevelReqs = parseUpgradeLevelReqsJson(row.upgrade_level_reqs);
     dto.distance = row.distance;
     dto.aoeRadius = row.aoe_radius;
     dto.maxTargets = row.max_targets;
@@ -509,6 +525,23 @@ export class UpdateSkillDto {
   @Min(0, { each: true, message: "actionSpeeds 不能有负数" })
   @Max(SKILL_ACTION_SPEED_LIMIT, { each: true, message: `actionSpeeds 单档不能大于 ${SKILL_ACTION_SPEED_LIMIT}` })
   actionSpeeds?: number[];
+
+  @ApiPropertyOptional({
+    description:
+      "按等级的升级等级条件（2026-12-26，**整份替换**，不传则不改）：下标 + 1 = 目标技能等级，" +
+      "值 = 升到该级所需角色累计等级；0 / 留空 = 不限，超出数组长度取最后一档。\n\n" +
+      `最多 ${SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS} 档，单档 0~${SKILL_UPGRADE_LEVEL_REQ_MAX} 的整数。`,
+    type: [Number],
+  })
+  @IsOptional()
+  @IsArray({ message: "upgradeLevelReqs 必须是数组" })
+  @ArrayMaxSize(SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS, {
+    message: `upgradeLevelReqs 最多 ${SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS} 档`,
+  })
+  @IsInt({ each: true, message: "upgradeLevelReqs 的每一档都必须是整数" })
+  @Min(0, { each: true, message: "upgradeLevelReqs 不能有负数" })
+  @Max(SKILL_UPGRADE_LEVEL_REQ_MAX, { each: true, message: `upgradeLevelReqs 单档不能大于 ${SKILL_UPGRADE_LEVEL_REQ_MAX}` })
+  upgradeLevelReqs?: number[];
 
   @ApiPropertyOptional({
     description: "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。不是伤害半径",

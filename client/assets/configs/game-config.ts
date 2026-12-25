@@ -1966,6 +1966,9 @@ export const QUEST_OBJECTIVE_LABELS: Record<string, string> = {
  * 那只是快照还没到。
  */
 
+/** 升级需角色累计等级的单档上限（与服务端 common/constants/skill-upgrade-level-req 同值） */
+const SKILL_UPGRADE_LEVEL_REQ_MAX = 999;
+
 /** 快照里嵌在技能行上的一条特效记录（服务端 `SkillEffectDto`；#1656 / #1742） */
 export interface SkillEffectSeedLike {
   id: number;
@@ -2004,6 +2007,8 @@ export interface SkillSeedLike {
   mpCosts?: number[];
   /** 按等级的动作速度（轮/秒；#2389。0 = 继承角色基础倍率；旧快照缺这一项时按空数组兜底 = 全部继承） */
   actionSpeeds?: number[];
+  /** 按等级的升级等级条件（2026-12-26；0 / 缺项 = 不限，按角色累计等级判；旧快照按空数组兜底） */
+  upgradeLevelReqs?: number[];
   /** 施法距离：角色到落点的最大距离，超出无法释放（0 = 不限）。不是伤害半径 */
   distance: number;
   /** 伤害半径（区域/群体技能，以落点为中心；0 = 沿用施法距离，旧快照按 0 兜底） */
@@ -2193,6 +2198,14 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
       ? row.actionSpeeds.map((value) => {
           const speed = Number(value);
           return Number.isFinite(speed) && speed > 0 ? speed : 0;
+        })
+      : [],
+    // 按等级升级等级条件（2026-12-26）：只留 0~SKILL_UPGRADE_LEVEL_REQ_MAX 的整数，
+    // 坏值补 0（不限），保留下标不错位；与服务端 common/constants/skill-upgrade-level-req 同值
+    upgradeLevelReqs: Array.isArray(row.upgradeLevelReqs)
+      ? row.upgradeLevelReqs.map((value) => {
+          const num = Number(value);
+          return Number.isInteger(num) && num >= 0 && num <= SKILL_UPGRADE_LEVEL_REQ_MAX ? num : 0;
         })
       : [],
     targetType: row.targetType as SkillTargetType,

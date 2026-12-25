@@ -270,6 +270,14 @@ export const BizCode = {
    * 这里再攒点也没用，运营要加档才抬得动上限。
    */
   SKILL_MAX_LEVEL_REACHED: 20036,
+  /**
+   * 角色累计等级未达到技能升级条件（2026-12-26）
+   *
+   * `skills.upgrade_level_reqs` 按目标技能等级配的角色累计等级（`totalLevelOf`）。
+   * `details` 带 `need` / `level`（所需累计等级 / 当前累计等级），客户端据此提示「还差 N 级」。
+   * 与点数不足（20035）分开：那是攒点就能升，这是要练级。
+   */
+  SKILL_ROLE_LEVEL_NOT_ENOUGH: 20050,
   // 20037 / 20038 / 20039 原是属性加点/洗点的专用码，功能删除后号码留空不再复用。
 
   /**

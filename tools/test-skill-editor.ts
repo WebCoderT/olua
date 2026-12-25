@@ -510,19 +510,20 @@ check(/tiers: SkillLevelRow\[\]/.test(formBody), "表单只有一份等级表 ti
 check(!/^\s*coefficients:/m.test(formBody), "表单没有第二份系数表（两份表就会各自加档、各自删档）");
 
 check(
-  /const SKILL_LEVEL_MAX_LEVELS = Math\.min\(\s*SKILL_COOLDOWN_MAX_LEVELS,\s*SKILL_MP_COST_MAX_LEVELS,\s*SKILL_ACTION_SPEED_MAX_LEVELS,\s*20,\s*\)/.test(skillsPage),
-  "等级上限取四条数组上限的最小值（只按 50 档放行，加到 21 级会被服务端系数 ArrayMaxSize(20) 拒掉）",
+  /const SKILL_LEVEL_MAX_LEVELS = Math\.min\(\s*SKILL_COOLDOWN_MAX_LEVELS,\s*SKILL_MP_COST_MAX_LEVELS,\s*SKILL_ACTION_SPEED_MAX_LEVELS,\s*SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS,\s*20,\s*\)/.test(skillsPage),
+  "等级上限取五条数组上限的最小值（只按 50 档放行，加到 21 级会被服务端系数 ArrayMaxSize(20) 拒掉）",
 );
 const mergeBody = topLevelFunction(skillsPage, "function mergeSkillLevels(");
 check(
-  /Math\.max\(cooldowns\.length, mpCosts\.length, actionSpeeds\.length, coefficients\.length\)/.test(mergeBody) &&
+  /Math\.max\(\s*cooldowns\.length,\s*mpCosts\.length,\s*actionSpeeds\.length,\s*upgradeLevelReqs\.length,\s*coefficients\.length,\s*\)/.test(mergeBody) &&
+    /upgradeLevelReq: index < upgradeLevelReqs\.length \? String\(upgradeLevelReqs\[index\]\) : ""/.test(mergeBody) &&
     mergeBody.includes("baseType:") &&
     mergeBody.includes("baseTypeRate:"),
-  "回填时四条数组拼成同一行、长度取最长（截断会静默丢掉最长的那条表最后一档）",
+  "回填时五条数组拼成同一行、长度取最长（截断会静默丢掉最长的那条表最后一档）",
 );
 check(!/mergeSkillTiers|setCoefficient/.test(skillsPage), "旧的两表拼接与系数 setter 已彻底移除");
 
-const levelStart = skillsPage.indexOf("按等级配置：冷却 / 蓝耗 / 伤害系数共用同一张表");
+const levelStart = skillsPage.indexOf("按等级配置：冷却 / 蓝耗 / 动作速度 / 升级需角色等级 / 伤害系数共用同一张表");
 const levelEnd = skillsPage.indexOf("<DescriptionField", levelStart);
 check(levelStart > 0 && levelEnd > levelStart, "合并等级表的 UI 段可以切片");
 const levelBlock = skillsPage.slice(levelStart, levelEnd);

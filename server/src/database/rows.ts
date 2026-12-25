@@ -2243,6 +2243,14 @@ export interface SkillRow {
    */
   cast_audio: string;
   /**
+   * 按等级的升级等级条件（2026-12-26）：JSON 数组，下标 = 目标技能等级 - 1
+   *
+   * 值 = 升到该级所需的角色**累计等级**（`totalLevelOf(level, reborn_offset)`）；
+   * 0 / 空数组 = 不限，越档取最后一档。解析与取档唯一实现是
+   * `common/constants/skill-upgrade-level-req`。
+   */
+  upgrade_level_reqs: string;
+  /**
    * 按等级的冷却（#1674）：JSON 数组（秒），下标 = 技能等级 - 1
    *
    * #1684 起单值 `cooldown` 已下线；空数组 = 0（不限制），越档取最后一档。
@@ -2268,8 +2276,8 @@ export interface SkillRow {
    * 是否为基础攻击技能（#1743；1 = 是）
    *
    * 每个职业的「普通攻击」（客户端左键点怪那一发）。标上之后，分类 / 目标类型 /
-   * 释放行为 / 等级需求 / 冷却 / 蓝耗 / 系数档数 / 挂载状态 / 特效 /
-   * 特殊效果**全部固定**，写入时由 `GameConfigService` 归一；技能升级接口直接拒。
+   * 释放行为 / 等级需求 / 挂载状态 / 特殊效果由 `GameConfigService` 归一；
+   * 冷却 / 蓝耗 / 动作速度 / 伤害系数 / 升级等级条件按等级可配，可升级。
    * 物理列序在表尾（与启动期 `ensureColumn` 的追加顺序对齐）。
    */
   is_basic_attack: number;

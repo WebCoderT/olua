@@ -1740,7 +1740,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 空串 = 不播。技能音效按「这一个技能」配，不占用音效配置那 13 个固定 key
         -- （那些 key 的前提是客户端有播放代码；技能是数据行，音效跟着行走）。
         -- 放在最后与 ALTER 补列顺序对齐
-        cast_audio          TEXT    NOT NULL DEFAULT ''
+        cast_audio          TEXT    NOT NULL DEFAULT '',
+        -- 按等级的升级等级条件（2026-12-26）：JSON 数组，下标 + 1 = 技能等级，
+        -- 值 = 升到该级所需的角色累计等级（0 / 空数组 = 不限；越档取最后一档）。
+        -- 放在最后与 ALTER 补列顺序对齐
+        upgrade_level_reqs  TEXT    NOT NULL DEFAULT '[]'
       );
 
       -- 状态（#367 / #1713）：同样 owner 区分角色 / 怪物；原先的 combat 数值修正整块下线
@@ -2370,6 +2374,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // （战士普攻那一声由「音效配置」的 warrior_attack 迁到技能自己的这一列，
     // 存量库在运营配好之前会**少**那一声 —— 启动期会打一行 Warn 点名还没配音的技能）
     this.ensureColumn("skills", "cast_audio", "TEXT NOT NULL DEFAULT ''");
+    // 按等级升级等级条件（2026-12-26）：存量行补 '[]' = 全部等级不限，升级行为与改动前完全一致
+    this.ensureColumn("skills", "upgrade_level_reqs", "TEXT NOT NULL DEFAULT '[]'");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 控制标记（#826 第三批）：空 = 无控制。#1713 起原来的三类 / 层数 / 周期整块下线

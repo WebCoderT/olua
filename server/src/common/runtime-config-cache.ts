@@ -31,6 +31,7 @@ import { parseControlFlagsJson } from "./config-json";
 import { parseStatusLevelsJson, StatusLevelRatio } from "./constants/status-level-ratio";
 import { parseCooldownsJson } from "./constants/skill-cooldown";
 import { parseMpCostsJson } from "./constants/skill-mp-cost";
+import { parseUpgradeLevelReqsJson } from "./constants/skill-upgrade-level-req";
 
 /** 结算用的一份属性包：单值 + 六项区间元组（键是 camelCase，与客户端配置同形） */
 export type AttributeBundle = Record<string, unknown>;
@@ -165,7 +166,9 @@ export interface SkillSource {
   cooldowns: string;
   /** 按等级的蓝耗（#1684）：JSON 数组（点法力），下标 = 技能等级 - 1；`'[]'` = 0（不消耗） */
   mp_costs: string;
-  /** 基础攻击技能标记（#1743；1 = 是。升级接口据此直接拒，不走「已到顶」） */
+  /** 按等级的升级等级条件（2026-12-26）：JSON 数组，下标 = 目标技能等级 - 1；`'[]'` = 不限 */
+  upgrade_level_reqs: string;
+  /** 基础攻击技能标记（#1743；1 = 是。与其余技能一样按档位升级） */
   is_basic_attack: number;
 }
 
@@ -578,7 +581,9 @@ export function applySkillOverrides(rows: SkillSource[]): void {
       // 每次出手都要取档，让它每次自己 JSON.parse 等于把同一份解析写两遍
       cooldowns: parseCooldownsJson(row.cooldowns),
       mpCosts: parseMpCostsJson(row.mp_costs),
-      // 基础攻击技能（#1743）：技能升级接口读它拒掉「升级普通攻击」这类请求
+      // 按等级的升级等级条件（2026-12-26）：升级接口按「角色累计等级 >= 目标等级这一项」判
+      upgradeLevelReqs: parseUpgradeLevelReqsJson(row.upgrade_level_reqs),
+      // 基础攻击技能标记（#1743）：现在只用于身份识别，升级与普通技能同口径
       isBasicAttack: row.is_basic_attack === 1,
     });
   }

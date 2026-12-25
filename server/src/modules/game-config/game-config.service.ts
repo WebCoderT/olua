@@ -76,6 +76,7 @@ import { audioPathProblem } from "../../common/constants/audio";
 import { parseCooldownsJson, serializeCooldowns } from "../../common/constants/skill-cooldown";
 import { parseMpCostsJson, serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { serializeActionSpeeds } from "../../common/constants/skill-action-speed";
+import { serializeUpgradeLevelReqs } from "../../common/constants/skill-upgrade-level-req";
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
 import { appearanceKeyProblem } from "../../common/constants/equipment-appearance";
 import { LOTTERY_ENABLED_POOL_MAX, LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
@@ -2945,6 +2946,8 @@ export class GameConfigService {
     if (dto.mpCosts !== undefined) next.mp_costs = serializeMpCosts(dto.mpCosts);
     // 按等级动作速度（#2389）：整份替换；空数组 = 全部继承角色基础倍率（不是「不改」）
     if (dto.actionSpeeds !== undefined) next.action_speeds = serializeActionSpeeds(dto.actionSpeeds);
+    // 按等级升级等级条件（2026-12-26）：整份替换；空数组 = 全部不限
+    if (dto.upgradeLevelReqs !== undefined) next.upgrade_level_reqs = serializeUpgradeLevelReqs(dto.upgradeLevelReqs);
     if (dto.distance !== undefined) next.distance = dto.distance;
     // #2216：伤害半径 / 命中上限与施法距离分开存；0 = 沿用旧口径（结算侧判回退）
     if (dto.aoeRadius !== undefined) next.aoe_radius = dto.aoeRadius;
@@ -3051,6 +3054,8 @@ export class GameConfigService {
       mp_costs: serializeMpCosts(dto.mpCosts),
       // 按等级动作速度（#2389）：不传 = '[]'（全部继承角色基础倍率）
       action_speeds: serializeActionSpeeds(dto.actionSpeeds),
+      // 按等级升级等级条件（2026-12-26）：不传 = '[]'（全部等级不限）
+      upgrade_level_reqs: serializeUpgradeLevelReqs(dto.upgradeLevelReqs),
       distance: dto.distance ?? 0,
       // #2216：默认 0 = 沿用旧口径（半径=施法距离、上限=8），配了才用独立值
       aoe_radius: dto.aoeRadius ?? 0,
@@ -3772,8 +3777,9 @@ export class GameConfigService {
    * 后台绕过表单直接 PATCH 也归一。
    *
    * 只归一「不该变的」；`action` / `distance` / `occupation` / `label` / `icon` /
-   * `description` / `cooldowns` / `mp_costs` / `action_speeds` / `damage_coefficients` 全可配 ——
-   * 冷却、蓝耗、动作速度与倍率按等级成表，**普通攻击现在也可以升级**（与其余技能同一套档数口径）。
+   * `description` / `cooldowns` / `mp_costs` / `action_speeds` / `upgrade_level_reqs` /
+   * `damage_coefficients` 全可配 ——
+   * 冷却、蓝耗、动作速度、升级等级条件与倍率按等级成表，**普通攻击现在也可以升级**（与其余技能同一套档数口径）。
    *
    * `can_auto` 也归一到 1（#1748）：普攻本来就是战斗里自动出手的那一发 —— 自动战斗要
    * 「已学习且 canAuto 的技能」才肯开（`AutoBattle`），`findAutoSkill()` 也按这一列挑默认

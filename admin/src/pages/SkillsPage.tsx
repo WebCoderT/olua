@@ -35,6 +35,11 @@ import { SKILL_COOLDOWN_LIMIT, SKILL_COOLDOWN_MAX_LEVELS } from "../../../server
 import { SKILL_MP_COST_LIMIT, SKILL_MP_COST_MAX_LEVELS } from "../../../server/src/common/constants/skill-mp-cost";
 // 按等级动作速度（#2389）：与服务端 skill-action-speed 同一份档数上限 / 单档限界
 import { SKILL_ACTION_SPEED_LIMIT, SKILL_ACTION_SPEED_MAX_LEVELS } from "../../../server/src/common/constants/skill-action-speed";
+// 按等级升级等级条件（2026-12-26）：与服务端同一份档数上限 / 单档限界
+import {
+  SKILL_UPGRADE_LEVEL_REQ_MAX,
+  SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS,
+} from "../../../server/src/common/constants/skill-upgrade-level-req";
 // id 段位规则（#1696）：与接口 400 用同一份正则与同一句提示 —— 表单放行、落库被拒的漂移
 // 比「两边都拦」更难查
 import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
@@ -93,24 +98,28 @@ function coefficientSummary(item: Skill): string {
 }
 
 /**
- * 等级表档数上限（冷却 / 蓝耗 / 伤害系数共用同一张表、同一个等级）
+ * 等级表档数上限（冷却 / 蓝耗 / 动作速度 / 升级需角色等级 / 伤害系数共用同一张表、同一个等级）
  *
- * 取三者上限的最小值：服务端 `cooldowns` / `mpCosts` 各 50 档，但 `damageCoefficients`
- * 上限 20（DTO `@ArrayMaxSize(20)`）—— 只按 50 档放行，加到 21 级的技能保存时必被 400 打回。
+ * 取各表上限的最小值：服务端 `cooldowns` / `mpCosts` / `actionSpeeds` /
+ * `upgradeLevelReqs` 各 50 档，但 `damageCoefficients` 上限 20（DTO `@ArrayMaxSize(20)`）——
+ * 只按 50 档放行，加到 21 级的技能保存时必被 400 打回。
  */
 const SKILL_LEVEL_MAX_LEVELS = Math.min(
   SKILL_COOLDOWN_MAX_LEVELS,
   SKILL_MP_COST_MAX_LEVELS,
   SKILL_ACTION_SPEED_MAX_LEVELS,
+  SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS,
   20,
 );
 
-/** 等级表的一行：第 N 行 = 第 N 级，冷却 / 蓝耗 / 伤害系数共用同一个等级 */
+/** 等级表的一行：第 N 行 = 第 N 级，冷却 / 蓝耗 / 动作速度 / 升级等级条件 / 伤害系数共用同一个等级 */
 interface SkillLevelRow {
   cooldown: string;
   mpCost: string;
   /** 动作速度（轮/秒，#2389）：留空 / 0 = 该级继承角色该动作的基础倍率 */
   actionSpeed: string;
+  /** 升到该级所需角色累计等级（2026-12-26）：留空 / 0 = 不限 */
+  upgradeLevelReq: string;
   baseType: string;
   baseTypeRate: string;
 }
@@ -120,9 +129,9 @@ interface SkillForm {
   /**
    * 是否为基础攻击技能（#1743）：每个职业的「普通攻击」（客户端左键点怪那一发）
    *
-   * 勾上之后下面一大片字段是**锁死的**（分类 / 目标 / 行为 / 等级 / 冷却 /
-   * 蓝耗 / 系数档数 / 挂载状态 / 特效 / 特殊效果）。锁定口径与服务端
-   * `normalizeBasicAttack` 逐项一致 —— 服务端会再归一一次，表单只是别让人白填。
+   * 勾上之后身份字段是**锁死的**（分类 / 目标 / 行为 / 等级需求 / 挂载状态 / 特殊效果）。
+   * 锁定口径与服务端 `normalizeBasicAttack` 逐项一致；冷却 / 蓝耗 / 动作速度 /
+   * 升级需角色等级 / 伤害系数全部按等级可配、可升级。
    */
   isBasicAttack: boolean;
   /** 行归属（行身份，编辑时不可改）：基础攻击只对角色技能有意义（#1748） */
@@ -224,14 +233,23 @@ function mergeSkillLevels(
   cooldowns: readonly number[],
   mpCosts: readonly number[],
   actionSpeeds: readonly number[],
+  upgradeLevelReqs: readonly number[],
   coefficients: readonly DamageCoefficient[],
 ): SkillLevelRow[] {
-  const length = Math.max(cooldowns.length, mpCosts.length, actionSpeeds.length, coefficients.length);
+  const length = Math.max(
+    cooldowns.length,
+    mpCosts.length,
+    actionSpeeds.length,
+    upgradeLevelReqs.length,
+    coefficients.length,
+  );
   return Array.from({ length }, (_, index) => ({
     cooldown: index < cooldowns.length ? String(cooldowns[index]) : "",
     mpCost: index < mpCosts.length ? String(mpCosts[index]) : "",
     // 旧技能 actionSpeeds = [] → 留空（校验与提交按 0 = 继承处理），不拦住保存
     actionSpeed: index < actionSpeeds.length ? String(actionSpeeds[index]) : "",
+    // 旧技能 upgradeLevelReqs = [] → 留空（0 = 不限），不拦住保存
+    upgradeLevelReq: index < upgradeLevelReqs.length ? String(upgradeLevelReqs[index]) : "",
     baseType: index < coefficients.length ? coefficients[index].baseType : "",
     baseTypeRate: index < coefficients.length ? String(coefficients[index].baseTypeRate) : "",
   }));
@@ -254,7 +272,13 @@ function toForm(item: Skill): SkillForm {
     targetEffectId: String(item.targetEffect?.id ?? 0),
     // 释放音效（#1767）：接口原样下发路径（空串 = 不播）
     castAudio: item.castAudio ?? "",
-    tiers: mergeSkillLevels(item.cooldowns ?? [], item.mpCosts ?? [], item.actionSpeeds ?? [], item.damageCoefficients ?? []),
+    tiers: mergeSkillLevels(
+      item.cooldowns ?? [],
+      item.mpCosts ?? [],
+      item.actionSpeeds ?? [],
+      item.upgradeLevelReqs ?? [],
+      item.damageCoefficients ?? [],
+    ),
     distance: String(item.distance),
     aoeRadius: String(item.aoeRadius ?? 0),
     maxTargets: String(item.maxTargets ?? 0),
@@ -301,6 +325,7 @@ function lockBasicAttack(form: SkillForm): SkillForm {
           cooldown: "1",
           mpCost: "0",
           actionSpeed: "",
+          upgradeLevelReq: "",
           baseType: "physicalAttack",
           baseTypeRate: "1",
         },
@@ -638,6 +663,16 @@ function SkillEditDialog({
       });
       if (speedMessage) problems.push(speedMessage);
     }
+    // 升级需角色累计等级可留空（= 0 = 不限）；填了就必须是 0~上限 的整数
+    if (row.upgradeLevelReq.trim() !== "") {
+      const levelMessage = checkNumber(row.upgradeLevelReq, {
+        name: `第 ${level} 级的升级需角色等级`,
+        min: 0,
+        max: SKILL_UPGRADE_LEVEL_REQ_MAX,
+        int: true,
+      });
+      if (levelMessage) problems.push(levelMessage);
+    }
     // 伤害系数只属于伤害技能（#1680）：状态技能整份清空、也不校验残留列 ——
     // 否则把一条技能从主动改成状态后，会卡在「第 3 级的倍率必须是数字」这种无关红字上
     if (!isStatusSkill) {
@@ -687,6 +722,8 @@ function SkillEditDialog({
       mpCosts: tierRows.map((row) => Number(row.mpCost)),
       // 留空 = 0 = 该级继承角色基础倍率（#2389）；与冷却 / 蓝耗同源于 tierRows
       actionSpeeds: tierRows.map((row) => (row.actionSpeed.trim() === "" ? 0 : Number(row.actionSpeed))),
+      // 留空 = 0 = 升到该级不限角色累计等级（2026-12-26）
+      upgradeLevelReqs: tierRows.map((row) => (row.upgradeLevelReq.trim() === "" ? 0 : Number(row.upgradeLevelReq))),
       distance: Number(form.distance),
       aoeRadius: Number(form.aoeRadius),
       maxTargets: Number(form.maxTargets),
@@ -1024,14 +1061,15 @@ function SkillEditDialog({
         </div>
       )}
       {/*
-        按等级配置：冷却 / 蓝耗 / 伤害系数共用同一张表、同一个等级（第 N 行 = 第 N 级），
-        整份替换；一个「加一级」同时补三列、删除一次删整级，三条数组必然等长。
-        每一行的格都要填（0 也是值）；等级超出档数时服务端取最后一档。
+        按等级配置：冷却 / 蓝耗 / 动作速度 / 升级需角色等级 / 伤害系数共用同一张表、
+        同一个等级（第 N 行 = 第 N 级），整份替换；一个「加一级」同时补各列、删除一次删整级，
+        各数组必然等长。冷却与耗蓝每行的格都要填（0 也是值）；动作速度与升级需角色等级
+        留空 = 0（继承 / 不限）；等级超出档数时服务端取最后一档。
       */}
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-medium text-ink-4">
-            {`按等级配置（冷却 / 蓝耗 / 动作速度 / 伤害系数共用同一等级，最多 ${SKILL_LEVEL_MAX_LEVELS} 级；冷却 0 = 不限制、动作速度留空或 0 = 继承角色基础倍率）`}
+            {`按等级配置（冷却 / 蓝耗 / 动作速度 / 升级需角色等级 / 伤害系数共用同一等级，最多 ${SKILL_LEVEL_MAX_LEVELS} 级；冷却 0 = 不限制、动作速度留空或 0 = 继承角色基础倍率、升级需角色等级 0 或留空 = 不限并按角色累计等级判）`}
           </span>
           <Button
             size="xs"
@@ -1048,6 +1086,7 @@ function SkillEditDialog({
                     cooldown: last?.cooldown ?? "1",
                     mpCost: last?.mpCost ?? "0",
                     actionSpeed: last?.actionSpeed ?? "",
+                    upgradeLevelReq: last?.upgradeLevelReq ?? "",
                     baseType: last?.baseType || "physicalAttack",
                     baseTypeRate: last?.baseTypeRate?.trim() ? last.baseTypeRate : "1",
                   },
@@ -1070,6 +1109,7 @@ function SkillEditDialog({
               <span className="w-24">冷却（秒）</span>
               <span className="w-24">耗蓝（点）</span>
               <span className="w-28">动作速度（轮/秒）</span>
+              <span className="w-28">需角色等级</span>
               {isStatusSkill ? null : (
                 <>
                   <span className="w-32">收益基数</span>
@@ -1111,6 +1151,18 @@ function SkillEditDialog({
                   aria-label={`第 ${index + 1} 级动作速度`}
                   value={row.actionSpeed}
                   onChange={(event) => setTier(index, "actionSpeed", event.target.value)}
+                />
+              </div>
+              <div className="w-28">
+                <Input
+                  type="number"
+                  min={0}
+                  max={SKILL_UPGRADE_LEVEL_REQ_MAX}
+                  step={1}
+                  placeholder="不限"
+                  aria-label={`第 ${index + 1} 级升级需角色等级`}
+                  value={row.upgradeLevelReq}
+                  onChange={(event) => setTier(index, "upgradeLevelReq", event.target.value)}
                 />
               </div>
               {isStatusSkill ? null : (

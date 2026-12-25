@@ -34792,6 +34792,13 @@
               "type": "number"
             }
           },
+          "upgradeLevelReqs": {
+            "description": "按等级的升级等级条件（2026-12-26）：数组下标 + 1 = **目标技能等级**，值 = 升到该级所需角色**累计等级**（含转生累计）。0 / 空数组 = 不限；等级超出数组长度取最后一档。\n\n只影响 `POST /roles/:id/skill-upgrade`，不影响学习 / 施法（那两处仍看 `levelReq`）。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "distance": {
             "type": "number",
             "description": "施法距离：施法者到落点的最大距离，超出无法释放（0 = 不限距离）。注意不是伤害半径"
@@ -34894,6 +34901,7 @@
           "cooldowns",
           "mpCosts",
           "actionSpeeds",
+          "upgradeLevelReqs",
           "distance",
           "aoeRadius",
           "maxTargets",
@@ -35029,6 +35037,13 @@
           },
           "actionSpeeds": {
             "description": "按等级的动作速度（#2389；每秒循环几次，**整份替换**，不传则不改）。空数组 = 全部继承角色基础倍率。\n\n0 = 该级继承角色该动作的基础倍率；最多 50 档，单档 0~20 轮/秒。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "upgradeLevelReqs": {
+            "description": "按等级的升级等级条件（2026-12-26，**整份替换**，不传则不改）：下标 + 1 = 目标技能等级，值 = 升到该级所需角色累计等级；0 / 留空 = 不限，超出数组长度取最后一档。\n\n最多 50 档，单档 0~999 的整数。",
             "type": "array",
             "items": {
               "type": "number"
@@ -35218,6 +35233,13 @@
           },
           "actionSpeeds": {
             "description": "按等级的动作速度（#2389；每秒循环几次，**整份替换**，不传则不改）。空数组 = 全部继承角色基础倍率。\n\n0 = 该级继承角色该动作的基础倍率；最多 50 档，单档 0~20 轮/秒。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "upgradeLevelReqs": {
+            "description": "按等级的升级等级条件（2026-12-26，**整份替换**，不传则不改）：下标 + 1 = 目标技能等级，值 = 升到该级所需角色累计等级；0 / 留空 = 不限，超出数组长度取最后一档。\n\n最多 50 档，单档 0~999 的整数。",
             "type": "array",
             "items": {
               "type": "number"
