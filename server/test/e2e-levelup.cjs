@@ -97,6 +97,15 @@ const setRoleVitals = (dbPath, roleId, hp, mp) =>
     db.prepare("UPDATE roles SET data = json_set(data, '$.hp', ?, '$.mp', ?) WHERE id = ?").run(hp, mp, roleId),
   );
 
+/** 播种建角技能行：两行 role 基础攻击 + 一行 role 非基础 + 一行 monster 基础攻击（怪物技能不发玩家） */
+const seedInitialSkillRows = (dbPath) =>
+  withDb(dbPath, (db) => {
+    db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('1000', 'role', '基础剑术', 1, 1)").run();
+    db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('1014', 'role', '基础法术', 1, 1)").run();
+    db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('1005', 'role', '火雨', 0, 1)").run();
+    db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('9503', 'monster', '怪物普攻', 1, 1)").run();
+  });
+
 const dropGrowthScalar = (dbPath, key) => withDb(dbPath, (db) => db.prepare("DELETE FROM growth_scalars WHERE key = ?").run(key));
 
 /** 把被删掉的标量补回库（后面的段还要用管理端改它；管理端 PATCH 只改值，不新建） */
@@ -179,6 +188,7 @@ async function api(baseUrl, method, route, options = {}) {
   await stopServer(server);
   seedGrowthFixture(dbPath, { maxLevel: 200 });
   seedLevelScrolls(dbPath, [{ id: "level_scroll_1", label: "升级卷轴 Lv1", minLevel: 1, maxLevel: 199 }]);
+  seedInitialSkillRows(dbPath);
   server = await startServer(dbPath);
   let baseUrl = server.baseUrl;
   try {
@@ -196,6 +206,20 @@ async function api(baseUrl, method, route, options = {}) {
     const created = await api(baseUrl, "POST", "roles", { token, body: { name: "升级测试", occupation: "1", sex: "1" } });
     const roleId = created.data && created.data.id;
     check(!!(token && roleId), "账号与角色已建好", String(roleId));
+
+    // 建号只默认学会「role + 基础攻击」的技能（#2381：缓存里 isBasicAttack 是布尔，写岔时这里会是 {}）
+    const initialSkills = (created.data && created.data.data && created.data.data.skills) || {};
+    checkEqual(Object.keys(initialSkills).sort().join(","), "1000,1014", "新角色默认学会全部基础攻击技能");
+    check(
+      initialSkills["1000"] === 1 && initialSkills["1014"] === 1,
+      "基础攻击技能等级为 1",
+      JSON.stringify(initialSkills),
+    );
+    check(
+      !("1005" in initialSkills) && !("9503" in initialSkills),
+      "非基础攻击 / 怪物技能不进新角色存档",
+      JSON.stringify(initialSkills),
+    );
 
     // 在线 = `accounts.online_role_id`（泡点与卷轴都以它为前置）
     const selected = await api(baseUrl, "POST", `roles/${roleId}/select`, { token });
