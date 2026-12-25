@@ -987,7 +987,8 @@ export function basicAttackSkillIds(): string[] {
   if (!skillRows) return [];
   const ids: string[] = [];
   for (const [id, row] of skillRows) {
-    if (row.owner === "role" && row.isBasicAttack === 1) ids.push(id);
+    // 与 applySkillOverrides 的缓存形状一致：isBasicAttack 存的是布尔值（别拿 === 1 比，永远为假）
+    if (row.owner === "role" && row.isBasicAttack === true) ids.push(id);
   }
   return ids.sort();
 }
