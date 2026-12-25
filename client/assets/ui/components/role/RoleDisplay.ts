@@ -76,6 +76,8 @@ export default class RoleDisplay extends Component {
 
   /** 当前角色数据 */
   private role: Role;
+  /** 上一次刷新的生命值（检测到回复时在头顶飘生命增加；bind 时清空避免切角色误飘） */
+  private lastHp: number | null = null;
   /** 外观子件引用（#2174）：全烘在 BasicRole.prefab，组件 @property 直接绑，运行时不建节点 */
   @property({ type: Node }) public nameLabel: Node | null = null;
   /**
@@ -124,6 +126,7 @@ export default class RoleDisplay extends Component {
 
   bind(role: Role) {
     this.role = role;
+    this.lastHp = null;
     // head 允许为 null（#2178 新 prefab 把子件平铺到根节点，容器引用自然为空；headHost() 回落到根节点）
     if (!this.clothNode || !this.weaponNode || !this.nameLabel) {
       throw new Error("[RoleDisplay] BasicRole.prefab 子件引用没绑齐（nameLabel/clothNode/weaponNode）");
@@ -403,11 +406,17 @@ export default class RoleDisplay extends Component {
    */
   updateHead(role: Role) {
     if (!isValid(this.node)) return;
+    const hp = Math.max(0, Math.floor(role.hp));
+    // 生命值增加（用药 / 自然回复 / 升级补满 / 复活）：在主角头顶飘生命回复字
+    if (this.lastHp !== null && hp > this.lastHp) {
+      GameUiHelper.showHpGain(this.node, hp - this.lastHp);
+    }
+    this.lastHp = hp;
     const head = this.headHost();
     // 按名字取件：宿主下除了军衔红字/血量文字/称号，还会插进称号名牌，下标不稳定。
-    if (this.hpFill) this.hpFill.fillRange = role.maxHp > 0 ? Math.max(0, Math.min(1, role.hp / role.maxHp)) : 0;
+    if (this.hpFill) this.hpFill.fillRange = role.maxHp > 0 ? Math.max(0, Math.min(1, hp / role.maxHp)) : 0;
     const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
-    if (hpText) hpText.string = `${Math.max(0, Math.floor(role.hp))} / ${role.maxHp}`;
+    if (hpText) hpText.string = `${hp} / ${role.maxHp}`;
     const rankText = head.getChildByName("role_rank")?.getComponent(Label);
     if (rankText) rankText.string = GameUiHelper.getRankHeadText(role.rank);
   }

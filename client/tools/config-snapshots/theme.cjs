@@ -17,6 +17,16 @@ module.exports = {
       "a": 87
     },
     "floatingText": {
+      "fontScale": {
+        "from": 0.5,
+        "peak": 1.2,
+        "end": 1,
+        "popDuration": 0.12
+      },
+      "spawnJitter": {
+        "x": 30,
+        "y": 1
+      },
       "damage": {
         "color": {
           "r": 255,
@@ -38,12 +48,7 @@ module.exports = {
         "spawnOffsetY": 40,
         "riseDuration": 0.6,
         "riseDistance": 40,
-        "fadeDuration": 0.9,
-        "offsetXs": [
-          -26,
-          26,
-          0
-        ]
+        "fadeDuration": 0.9
       },
       "skill": {
         "color": {
@@ -60,6 +65,12 @@ module.exports = {
         "spawnOffsetY": 40,
         "riseDuration": 0.6,
         "riseDistance": 30,
+        "fadeDuration": 0.9
+      },
+      "heal": {
+        "spawnOffsetY": 40,
+        "riseDuration": 0.6,
+        "riseDistance": 40,
         "fadeDuration": 0.9
       },
       "exp": {

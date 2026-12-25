@@ -6,7 +6,7 @@
  * 受击全屏红闪已删（#1176）：受击反馈只留伤害飘字。
  *
  * #2287：静态 UI 工厂全部收敛到 FloatingText / SkillEffect / StatusIcon 三份 prefab + View，
- * 本文件只留数据逻辑（合并窗口 / 文案渲染 / 错峰序号）、动态文案、摆位 / 计时与动画播放，
+ * 本文件只留数据逻辑（合并窗口 / 文案渲染）、动态文案、摆位 / 计时与动画播放，
  * 不再 createNode / createLabel / createSprite / addComponent / setContentSize / 注入字号配色。
  */
 
@@ -19,7 +19,7 @@ import { uiTheme } from "../../../configs/theme";
 import FloatingTextView from "../../components/common/FloatingTextView";
 import SkillEffectView from "../../components/common/SkillEffectView";
 import StatusIconView from "../../components/common/StatusIconView";
-import { floatUpFade as opsFloatUpFade, restartTipVisual, placeNode } from "../../components/common/TipFxViewOps";
+import { FloatScale, floatUpFade as opsFloatUpFade, restartTipVisual, placeNode } from "../../components/common/TipFxViewOps";
 
 /**
  * 浮动提示样式（#1861 内联，原 configs/layout/hud.tipsLayout）：
@@ -43,11 +43,24 @@ const TIP_RISE_Y = 430;
  * `opacity` 由 prefab 烘在根节点（#2287），运行时只改数值、不再 addComponent。
  * @param riseY 上浮的目标 y（局部坐标；调用方按「当前 y + riseDistance」或固定落点算好传入）
  */
-function floatUpFade(node: Node, opacity: UIOpacity, riseDuration: number, riseY: number, fadeDuration: number) {
-  opsFloatUpFade(node, opacity, riseDuration, riseY, fadeDuration);
+function floatUpFade(node: Node, opacity: UIOpacity, riseDuration: number, riseY: number, fadeDuration: number, scale?: FloatScale) {
+  opsFloatUpFade(node, opacity, riseDuration, riseY, fadeDuration, scale);
 }
-/** 伤害飘字的错峰轮转序号（全局累计，见 showDamageText 与 uiTheme.floatingText.damage.offsetXs） */
-let damageTextSeq = 0;
+/** 字号缩放配置：单个飘字块（skill 等）写了 fontScale 就用它，否则用全局 uiTheme.floatingText.fontScale */
+function fontScaleOf(style?: { riseDuration?: number; fontScale?: FloatScale }): FloatScale {
+  return style?.fontScale ?? uiTheme.floatingText.fontScale;
+}
+/**
+ * 飘字出生位置的随机抖动（像素）：在基准落点上下 / 左右随机偏一点，
+ * 避免同一落点反复飘字完全重叠。幅度来自 `uiTheme.floatingText.spawnJitter`（左右 ±x、上下 ±y）。
+ */
+export function spawnJitterOffset(): { x: number; y: number } {
+  const { x, y } = uiTheme.floatingText.spawnJitter;
+  return {
+    x: Math.round((Math.random() * 2 - 1) * x),
+    y: Math.round((Math.random() * 2 - 1) * y),
+  };
+}
 
 /**
  * 顶部普通飘字的合并窗口（毫秒）
@@ -132,9 +145,18 @@ function renderActiveTip(groups: TipGroup[]): string {
 function restartActiveTip(tip: ActiveTip) {
   const node = tip.view.node;
   const opacity = tip.view.getOpacity();
-  restartTipVisual(node, opacity, TIP_START_Y, TIP_RISE_Y, TIPS.messageMoveDuration, TIPS.messageFadeDuration, () => {
-    if (activeTip === tip) activeTip = null;
-  });
+  restartTipVisual(
+    node,
+    opacity,
+    TIP_START_Y,
+    TIP_RISE_Y,
+    TIPS.messageMoveDuration,
+    TIPS.messageFadeDuration,
+    fontScaleOf(),
+    () => {
+      if (activeTip === tip) activeTip = null;
+    },
+  );
 }
 /** 普通提示入口：同窗口内的提示合并到同一条；拾取成功不提示 */
 function pushNormalTip(name: string, text: string, params?: TextParams) {
@@ -153,8 +175,9 @@ function pushNormalTip(name: string, text: string, params?: TextParams) {
     restartActiveTip(activeTip);
     return;
   }
+  const jitter = spawnJitterOffset();
   const view = FloatingTextView.spawn("tip_message", text);
-  placeNode(view.node, 0, TIP_START_Y);
+  placeNode(view.node, jitter.x, TIP_START_Y + jitter.y);
   markClickThrough(view.node);
   mountFloatingTip(view.node);
   activeTip = {
@@ -211,12 +234,13 @@ export function createFloatingTip(
     fadeDuration: number,
   ) {
     const view = FloatingTextView.spawn(tone === "error" ? "tip_error" : "tip_message", text);
-    // 落点：屏幕正上方（目标面板正下方，间隙账见本文件 TIPS 注释，#1370）
-    placeNode(view.node, 0, TIP_START_Y);
+    // 落点：屏幕正上方（目标面板正下方，间隙账见本文件 TIPS 注释，#1370）+ 出生随机抖动
+    const jitter = spawnJitterOffset();
+    placeNode(view.node, jitter.x, TIP_START_Y + jitter.y);
     // 描边烘在 prefab 的两个 tip 槽里（见 TIPS.outline / #457）：运行时不再加描边组件
     // 飘字是临时装饰（屏幕上方上浮 1~3 秒，拾取/提示时高频出现），标为点击穿透：不遮挡世界点击
     markClickThrough(view.node);
-    floatUpFade(view.node, view.getOpacity(), moveDuration, TIP_RISE_Y, fadeDuration);
+    floatUpFade(view.node, view.getOpacity(), moveDuration, TIP_RISE_Y, fadeDuration, fontScaleOf());
     mountFloatingTip(view.node);
   }
 
@@ -262,13 +286,27 @@ export function showDamageText(target: Node, damage: number, blocked = false) {
     const text = damage > 0 ? getText(label, { value: damage }) : getText("label_damage_miss");
     const view = FloatingTextView.spawn(blocked ? "damage_blocked" : damage > 0 ? "damage" : "damage_miss", text);
     LayerManager.addToEffectLayer(view.node);
-    // 位置与受伤物体保持一致；横向按出场次数在 offsetXs 里轮转错峰 ——
-    // 连续挨打时数字不会都叠在同一点上糊成一团（轮转序号是全局的：多个目标同时飘也互相错开）
-    const offsetXs = style.offsetXs.length ? style.offsetXs : [0];
-    const offsetX = offsetXs[damageTextSeq++ % offsetXs.length];
+    // 位置与受伤物体保持一致 + 出生位置的随机抖动（spawnJitter，连续挨打不会完全叠在一起）
+    const jitter = spawnJitterOffset();
     const targetPosition = target.getWorldPosition();
-    view.node.setWorldPosition(targetPosition.x + offsetX, targetPosition.y, targetPosition.z);
-    floatUpFade(view.node, view.getOpacity(), style.riseDuration, view.node.position.y + style.riseDistance, style.fadeDuration);
+    view.node.setWorldPosition(targetPosition.x + jitter.x, targetPosition.y + jitter.y, targetPosition.z);
+    floatUpFade(view.node, view.getOpacity(), style.riseDuration, view.node.position.y + style.riseDistance, style.fadeDuration, fontScaleOf(style));
+  }
+
+  /**
+   * 在受伤/受疗目标位置显示生命回复飘字（主角头顶，挂特效层，上浮淡出后自动销毁）
+   * @param target 回血的角色节点
+   * @param amount 本次回复的生命值（<= 0 不飘）
+   */
+export function showHpGain(target: Node, amount: number) {
+    if (amount <= 0 || !isValid(target)) return;
+    const style = uiTheme.floatingText.heal;
+    const view = FloatingTextView.spawn("heal", getText("label_hp_gain", { value: amount }));
+    LayerManager.addToEffectLayer(view.node);
+    const jitter = spawnJitterOffset();
+    const targetPosition = target.getWorldPosition();
+    view.node.setWorldPosition(targetPosition.x + jitter.x, targetPosition.y + style.spawnOffsetY + jitter.y, targetPosition.z);
+    floatUpFade(view.node, view.getOpacity(), style.riseDuration, view.node.position.y + style.riseDistance, style.fadeDuration, fontScaleOf(style));
   }
 
   /**
@@ -284,10 +322,11 @@ export function showCombatDelta(anchor: Node, delta: number) {
     const style = uiTheme.floatingText.combat;
     const up = delta > 0;
     const text = `${up ? "+" : "-"}${Math.abs(delta)}`;
+    const jitter = spawnJitterOffset();
     const view = FloatingTextView.spawn(up ? "combat_up" : "combat_down", text);
-    placeNode(view.node, style.spawnOffsetX, style.spawnOffsetY);
+    placeNode(view.node, style.spawnOffsetX + jitter.x, style.spawnOffsetY + jitter.y);
     anchor.addChild(view.node);
-    floatUpFade(view.node, view.getOpacity(), style.riseDuration, view.node.position.y + style.riseDistance, style.fadeDuration);
+    floatUpFade(view.node, view.getOpacity(), style.riseDuration, view.node.position.y + style.riseDistance, style.fadeDuration, fontScaleOf(style));
   }
 
   /**
@@ -298,26 +337,28 @@ export function showCombatDelta(anchor: Node, delta: number) {
 export function showSkillTip(caster: Node, skillName: string) {
     if (!isValid(caster)) return;
     const style = uiTheme.floatingText.skill;
-    const view = FloatingTextView.spawn("skill", getText("label_skill_release", { skill: skillName }));
+    const view = FloatingTextView.spawn("skill", skillName);
     LayerManager.addToEffectLayer(view.node);
-    // 位置在释放者头顶（上移角色身高的一半）
+    // 位置在释放者头顶（上移角色身高的一半）+ 出生随机抖动
+    const jitter = spawnJitterOffset();
     const casterPosition = caster.getWorldPosition();
-    view.node.setWorldPosition(casterPosition.x, casterPosition.y + style.spawnOffsetY, casterPosition.z);
-    floatUpFade(view.node, view.getOpacity(), style.riseDuration, view.node.position.y + style.riseDistance, style.fadeDuration);
+    view.node.setWorldPosition(casterPosition.x + jitter.x, casterPosition.y + style.spawnOffsetY + jitter.y, casterPosition.z);
+    floatUpFade(view.node, view.getOpacity(), style.riseDuration, view.node.position.y + style.riseDistance, style.fadeDuration, fontScaleOf(style));
   }
 
   /**
-   * 在击杀位置显示经验获取飘字（挂特效层，上浮淡出后自动销毁；经验为 0 时不显示）
-   * @param target 被击杀的怪物节点
+   * 在获得经验的角色头顶显示经验获取飘字（挂特效层，上浮淡出后自动销毁；经验为 0 时不显示）
+   * @param role 获得经验的角色节点（经验是玩家获得的，飘在玩家身上而不是被击杀的怪物身上）
    * @param exp 获得的经验值
    */
-export function showExpGain(target: Node, exp: number) {
-    if (exp <= 0 || !isValid(target)) return;
+export function showExpGain(role: Node, exp: number) {
+    if (exp <= 0 || !isValid(role)) return;
     const style = uiTheme.floatingText.exp;
     const view = FloatingTextView.spawn("exp", getText("label_exp_gain", { exp }));
     LayerManager.addToEffectLayer(view.node);
-    // 位置在被击杀怪物头顶
-    const targetPosition = target.getWorldPosition();
-    view.node.setWorldPosition(targetPosition.x, targetPosition.y + style.spawnOffsetY, targetPosition.z);
-    floatUpFade(view.node, view.getOpacity(), style.riseDuration, view.node.position.y + style.riseDistance, style.fadeDuration);
+    // 位置在获得经验的角色头顶 + 出生随机抖动
+    const jitter = spawnJitterOffset();
+    const rolePosition = role.getWorldPosition();
+    view.node.setWorldPosition(rolePosition.x + jitter.x, rolePosition.y + style.spawnOffsetY + jitter.y, rolePosition.z);
+    floatUpFade(view.node, view.getOpacity(), style.riseDuration, view.node.position.y + style.riseDistance, style.fadeDuration, fontScaleOf(style));
   }
