@@ -372,8 +372,12 @@ function patchRoleData(roleId, patch) {
       "区域路径记动作时带夹取后的作用点（#2117 AOE 特效贴落点）",
     );
     check(
-      settlementSrc.includes("recordAction(spot.roomId, { a: accountId, s: cast.skillId })"),
+      settlementSrc.includes("recordAction(spot.roomId, { a: accountId, s: cast.skillId, l: skillLevel })"),
       "状态型技能结算后也广播动作（#2117 金刚护体 / 嗜血狂暴在别人屏幕上原来连抬手都没有）",
+    );
+    check(
+      (settlementSrc.match(/l: skillLevel/g) ?? []).length === 4,
+      "四条结算路径（状态 / 单体 / 区域 / PVP）广播动作都带技能等级 l（#2389 观看者按等级取动作速度）",
     );
   } catch (error) {
     failures.push(`异常：${error && error.stack ? error.stack : String(error)}`);
