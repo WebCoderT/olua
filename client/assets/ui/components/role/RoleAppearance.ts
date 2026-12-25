@@ -2,7 +2,7 @@ import { Animation, Node, Vec2, isValid } from "cc";
 import { OutTransform, WornItem } from "../../../types/good";
 import { ACTION, DIRECTION, SpeedRate } from "../../../types/animation";
 import { SEX } from "../../../types/role";
-import { getAnimationName, getDirectionIndex } from "../../../configs/animation";
+import { getAnimationName, getDirectionIndex, isAttackAction } from "../../../configs/animation";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { getFashion, getFashionOut } from "../../../configs/game-config";
 import { getRoleDefaultCloth } from "../../../configs/role";
@@ -109,6 +109,15 @@ export default class RoleAppearance {
     this.applyOutTransform(this.cloth, this.clothTransform);
     this.applyOutTransform(this.weapon, this.weaponTransform);
     const animationName = getAnimationName(action, direction);
+    // 攻击类动作硬切重播：动作整段只有 0.25s（attack_near / attack_far = 4 轮/秒），
+    // 0.2s 的 crossFade 会把动作大半淡掉；且引擎 CrossFade 对仍在 managedStates 里的同名状态
+    // 不会再 play()（时间不归零）—— 自动战斗多个技能共用 attack_near 时看起来像只播了一个动作、
+    // 动作锁没生效。直接 play()（0 时长切换）保证每次出手都从第 0 帧完整重播这一段动作。
+    if (isAttackAction(action)) {
+      this.clothAnimate?.play(animationName);
+      this.weaponAnimate?.play(animationName);
+      return;
+    }
     this.clothAnimate?.crossFade(animationName, 0.2);
     this.weaponAnimate?.crossFade(animationName, 0.2);
   }
@@ -167,6 +176,13 @@ export default class RoleAppearance {
     if (this.dead) return;
     const animationName = getAnimationName(action, direction);
     if (!this.clothAnimate || !this.clothAnimate.getState(animationName)) return;
+    // 攻击动作同样硬切重播：crossFade 对「正在播的同名状态」不会重新 play()（时间不归零），
+    // 上一段还没播完就来的下一次出手会看起来没有重新起手（与 RoleAppearance.play 同一口径）
+    if (isAttackAction(action)) {
+      this.clothAnimate.play(animationName);
+      this.weaponAnimate?.play(animationName);
+      return;
+    }
     this.clothAnimate.crossFade(animationName, 0.1);
     this.weaponAnimate?.crossFade(animationName, 0.1);
   }
