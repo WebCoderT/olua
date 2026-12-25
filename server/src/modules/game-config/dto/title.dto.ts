@@ -1,10 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsArray, IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
 import { ACQUIRE_CHANNELS } from "../../../common/constants/game-config";
+import { parseRebirthCosts } from "../../../common/constants/rebirth-runtime";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { TitleRow } from "../../../database/rows";
 import { IconDisplayDto, IconDisplayInputDto } from "./icon-display.dto";
+import { GROWTH_BIND_GOLD_MAX, ITEM_COSTS_MAX, ItemCostDto, ItemCostInputDto } from "./item-cost.dto";
 
 /** 名称 / 描述 / 动画资源的长度上限（描述给宽一点，是给运营写玩法说明的） */
 export const TITLE_LABEL_MAX = 20;
@@ -84,8 +86,14 @@ export class TitleDto {
   @ApiProperty({ description: "动画帧率" })
   animationFrameRate: number;
 
-  @ApiProperty({ description: "升到该级消耗的绑定元宝（仅 upgrade 渠道实际使用）" })
+  @ApiProperty({ description: "升到该级消耗的绑定元宝（管理端在称号编辑弹窗里配置；0 = 不收）" })
   bindGold: number;
+
+  @ApiProperty({
+    description: "升到该级所需物品道具清单（与转生 / 军衔同口径：只含后台「物品配置」里的物品；空数组 = 无额外道具）",
+    type: [ItemCostDto],
+  })
+  costs: ItemCostDto[];
 
   @ApiProperty({ description: "获得渠道", enum: [...ACQUIRE_CHANNELS] })
   acquireChannel: string;
@@ -120,6 +128,7 @@ export class TitleDto {
     dto.animation = row.animation;
     dto.animationFrameRate = row.animation_frame_rate;
     dto.bindGold = row.bind_gold;
+    dto.costs = parseRebirthCosts(row.costs);
     dto.acquireChannel = row.acquire_channel;
     dto.upgradeOrder = row.upgrade_order;
     dto.attributes = attributesFromRow(row);
@@ -258,11 +267,27 @@ export class CreateTitleDto {
   @Min(1, { message: "帧率至少为 1" })
   animationFrameRate?: number;
 
-  @ApiPropertyOptional({ description: "升到该级消耗的绑定元宝（缺省 0）", minimum: 0 })
+  @ApiPropertyOptional({
+    description: `升到该级消耗的绑定元宝（缺省 0；上限 ${GROWTH_BIND_GOLD_MAX}）`,
+    minimum: 0,
+    maximum: GROWTH_BIND_GOLD_MAX,
+  })
   @IsOptional()
   @IsInt({ message: "价格必须是整数" })
   @Min(0, { message: "价格不能为负" })
+  @Max(GROWTH_BIND_GOLD_MAX, { message: `价格不能超过 ${GROWTH_BIND_GOLD_MAX}` })
   bindGold?: number;
+
+  @ApiPropertyOptional({
+    description: `升到该级所需物品道具清单（最多 ${ITEM_COSTS_MAX} 条，同 id 不得重复；只收后台「物品配置」里的物品）`,
+    type: [ItemCostInputDto],
+  })
+  @IsOptional()
+  @IsArray({ message: "所需道具清单必须是数组" })
+  @ArrayMaxSize(ITEM_COSTS_MAX, { message: `所需道具清单最多 ${ITEM_COSTS_MAX} 条` })
+  @ValidateNested({ each: true })
+  @Type(() => ItemCostInputDto)
+  costs?: ItemCostInputDto[];
 
   @ApiPropertyOptional({
     description: `获得渠道（缺省 unavailable = 先不放出来）；切到 upgrade 时自动追加到成长列表尾`,
@@ -325,11 +350,27 @@ export class UpdateTitleDto {
   @Min(1, { message: "帧率至少为 1" })
   animationFrameRate?: number;
 
-  @ApiPropertyOptional({ description: "升到该级消耗的绑定元宝（不传则不改）", minimum: 0 })
+  @ApiPropertyOptional({
+    description: `升到该级消耗的绑定元宝（不传则不改；上限 ${GROWTH_BIND_GOLD_MAX}）`,
+    minimum: 0,
+    maximum: GROWTH_BIND_GOLD_MAX,
+  })
   @IsOptional()
   @IsInt({ message: "价格必须是整数" })
   @Min(0, { message: "价格不能为负" })
+  @Max(GROWTH_BIND_GOLD_MAX, { message: `价格不能超过 ${GROWTH_BIND_GOLD_MAX}` })
   bindGold?: number;
+
+  @ApiPropertyOptional({
+    description: `升到该级所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 ${ITEM_COSTS_MAX} 条，同 id 不得重复；只收后台「物品配置」里的物品）`,
+    type: [ItemCostInputDto],
+  })
+  @IsOptional()
+  @IsArray({ message: "所需道具清单必须是数组" })
+  @ArrayMaxSize(ITEM_COSTS_MAX, { message: `所需道具清单最多 ${ITEM_COSTS_MAX} 条` })
+  @ValidateNested({ each: true })
+  @Type(() => ItemCostInputDto)
+  costs?: ItemCostInputDto[];
 
   @ApiPropertyOptional({ description: "获得渠道（不传则不改）", enum: [...ACQUIRE_CHANNELS] })
   @IsOptional()

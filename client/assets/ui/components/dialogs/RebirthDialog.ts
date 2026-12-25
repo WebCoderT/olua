@@ -1,17 +1,15 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
 import { Label, Node, isValid } from "cc";
 import StorageManager from "../../core/StorageManager";
+import RoleUIManager from "../../core/RoleUIManager";
 import SoundManager from "../../core/SoundManager";
 import { getRebirthStage, nextRebirthStage, rebirthStages, titleAttributeLabels } from "../../../configs/game-config";
-import { getItem } from "../../../configs/items";
 import type { RebirthStageConfig } from "../../../types/rebirth";
-import type { Goods } from "../../../types/good";
 import type { RebirthCost } from "../../../ui/utils/net/ApiModels";
 import { rebirthDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import GoodSlotView, { GOOD_SLOT_NODE_NAME } from "../common/GoodSlotView";
-import Slot from "../common/Slot";
+import { fillCostSlots, missingCostLines } from "../../helpers/parts/cost-parts";
 import Card from "../common/Card";
 import RebirthBody from "./RebirthBody";
 import BaseDialog from "./dialog-kit";
@@ -42,62 +40,6 @@ function defaultSelectedTimes(reborn: number): number {
   return Math.max(1, reborn + 1);
 }
 
-/** 管理端一条所需道具 → GoodSlot 展示数据（副本置 stackable 只为稳定显示所需数量角标，不改物品总表） */
-function costGood(cost: RebirthCost): Goods | null {
-  const item = getItem(cost.id);
-  return item ? { ...item, stackable: true } : null;
-}
-
-/** 同 id 合并，避免重复清单项各自通过而合计不足 */
-function mergeCosts(costs: ReadonlyArray<RebirthCost>): RebirthCost[] {
-  const merged: RebirthCost[] = [];
-  const byId = new Map<string, RebirthCost>();
-  for (const cost of costs) {
-    const found = byId.get(cost.id);
-    if (found) {
-      found.count += cost.count;
-    } else {
-      const copy: RebirthCost = { ...cost, count: Math.max(0, Math.floor(Number(cost.count) || 0)) };
-      byId.set(copy.id, copy);
-      merged.push(copy);
-    }
-  }
-  return merged;
-}
-
-/**
- * 当前角色相对这一转「转生费用 + 所需道具」的缺口文案（纯读角色存档，用于错误提示与按钮置灰）
- *
- * 服务端 `consumeRebirthCosts` 才是权威：独立费用读账本 `bindGold`，
- * 物品道具从背包 (`bag`) 按 id 汇总数量；这里只做同样的只读预检。
- */
-function missingCostLines(
-  bindGoldCost: number,
-  costs: ReadonlyArray<RebirthCost>,
-  role: NonNullable<ReturnType<typeof StorageManager.findOnlineRole>>,
-): string[] {
-  const bagCount = new Map<string, number>();
-  for (const row of role.bag ?? []) {
-    for (const cell of row ?? []) {
-      if (!cell || !cell.id) continue;
-      bagCount.set(cell.id, (bagCount.get(cell.id) ?? 0) + (Number(cell.count) || 0));
-    }
-  }
-  const lines: string[] = [];
-  const fee = Math.max(0, Math.floor(bindGoldCost) || 0);
-  const bindGold = Number(role.bindGold) || 0;
-  if (bindGold < fee) {
-    lines.push(getText("rebirth_cost_shortage", { name: getText("rebirth_cost_bind_gold"), need: fee, have: bindGold }));
-  }
-  for (const cost of mergeCosts(costs)) {
-    const have = bagCount.get(cost.id) ?? 0;
-    if (have >= cost.count) continue;
-    const name = getItem(cost.id)?.label ?? cost.id;
-    lines.push(getText("rebirth_cost_shortage", { name, need: cost.count, have }));
-  }
-  return lines;
-}
-
 /**
  * 转生弹窗（#1787；#2178 按称号升级弹窗口径静态化）
  *
@@ -126,6 +68,12 @@ export default class RebirthDialog extends BaseDialog {
   private view: RebirthBody | null = null;
   /** 材料槽已按哪份 costs 建好（清单不变就不重建，避免每次刷新停帧动画闪图） */
   private costSignature = "";
+  /** 角色数据变更订阅（打开中实时刷新：转生回执 / roleUpdate 帧 / 后台改档都经 updateRoleData 汇合） */
+  private unobserveRole: (() => void) | null = null;
+  /** 上次刷卡片点亮态时的转生次数（次数没变就不重涂全部卡片） */
+  private knownReborn = -1;
+  /** 上次刷卡片选中态时的转数（切选中 / 重开时重涂） */
+  private knownSelected = -1;
 
   /** 打开弹窗（重复点即关；关闭只隐藏，重开走 reopen 只填数据） */
   open() {
@@ -136,11 +84,38 @@ export default class RebirthDialog extends BaseDialog {
     );
   }
 
+  protected onOpen(): void {
+    // 打开期间实时跟角色数据：转生回执 / roleUpdate 帧 / 后台改档都会走到
+    // RoleUIManager.updateRoleData —— 条件与缺口提示不用等关掉重开才变
+    this.unsubscribeRole();
+    this.unobserveRole = RoleUIManager.onRoleDataChange(() => {
+      if (!this.dialog || !isValid(this.dialog)) {
+        this.unsubscribeRole();
+        return;
+      }
+      const role = StorageManager.findOnlineRole();
+      if (!role || !this.view || !isValid(this.view.node)) return;
+      this.refresh();
+    });
+  }
+
+  protected onClose(): void {
+    this.unsubscribeRole();
+  }
+
+  private unsubscribeRole(): void {
+    this.unobserveRole?.();
+    this.unobserveRole = null;
+  }
+
   protected reset() {
+    this.unsubscribeRole();
     this.selectedTimes = 1;
     this.cards = [];
     this.view = null;
     this.costSignature = "";
+    this.knownReborn = -1;
+    this.knownSelected = -1;
   }
 
   /** 首次建窗：挂 prefab + 建一次卡片池 + 接按钮 */
@@ -217,11 +192,10 @@ export default class RebirthDialog extends BaseDialog {
   }
 
   /**
-   * 按管理端配置的「所需道具」重建横向槽位：一项 = 一个 Slot.prefab + 一枚 GoodSlot.prefab
+   * 按管理端配置的「所需道具」重建横向槽位（填充口径见 helpers/parts/cost-parts.fillCostSlots）
    *
-   * 只摆后台物品配置里挑的道具（绑定元宝费用不进材料槽）；插槽底图与物品内容始终分开
-   * （同背包格 / 详情弹窗口径）；槽位几何与横向 Layout 全烘在 prefab，这里只实例化、命名、填物品数据，
-   * 不建节点也不改样式。
+   * 只摆后台物品配置里挑的道具（绑定元宝费用不进材料槽）；清单不变就不重建，
+   * 避免每次刷新重建槽位时停帧动画闪图。
    */
   private refreshConditionSlots(costs: ReadonlyArray<RebirthCost>) {
     const view = this.view;
@@ -232,20 +206,7 @@ export default class RebirthDialog extends BaseDialog {
     const signature = JSON.stringify(costs);
     if (signature === this.costSignature) return;
     this.costSignature = signature;
-    for (const child of container.children.slice()) {
-      child.removeFromParent();
-      child.destroy();
-    }
-    costs.forEach((cost, index) => {
-      const slot = Slot.instantiate();
-      slot.name = `rebirth_cost_slot_${index}`;
-      container.addChild(slot);
-      const goodSlot = GoodSlotView.instantiate();
-      goodSlot.name = GOOD_SLOT_NODE_NAME;
-      slot.addChild(goodSlot);
-      // 不传 handlers：走 GoodSlotView 内建悬停详情（bindGoodHoverDetail），鼠标移入即弹统一物品详情
-      goodSlot.getComponent(GoodSlotView)!.apply({ good: costGood(cost), count: cost.count });
-    });
+    fillCostSlots(container, costs, "rebirth_cost_slot");
   }
 
   /** 整体刷新：卡片状态 / 徽记 / 信息 / 属性 / 消耗与按钮只填数据，不建节点 */
@@ -257,20 +218,24 @@ export default class RebirthDialog extends BaseDialog {
     const config = getRebirthStage(this.selectedTimes);
     const setText = (node: Node | null, value: string) => {
       const label = node?.getComponent(Label);
-      if (label) label.string = value;
+      if (label && label.string !== value) label.string = value;
     };
 
-    // 左卡片：转过的亮起，选中态只切数据（样式全来自 prefab）
-    for (const item of this.cards) {
-      if (!isValid(item.node)) continue;
-      const reached = item.stage.times <= role.reborn;
-      item.card.applyData(
-        item.stage.times,
-        item.stage.label,
-        reached ? getText("label_rebirth_active") : getText("label_rebirth_locked"),
-        reached,
-        item.stage.times === this.selectedTimes,
-      );
+    // 左卡片：转过的亮起，选中态只切数据（样式全来自 prefab）；次数与选中都没变就不重涂全部卡片
+    if (role.reborn !== this.knownReborn || this.selectedTimes !== this.knownSelected) {
+      this.knownReborn = role.reborn;
+      this.knownSelected = this.selectedTimes;
+      for (const item of this.cards) {
+        if (!isValid(item.node)) continue;
+        const reached = item.stage.times <= role.reborn;
+        item.card.applyData(
+          item.stage.times,
+          item.stage.label,
+          reached ? getText("label_rebirth_active") : getText("label_rebirth_locked"),
+          reached,
+          item.stage.times === this.selectedTimes,
+        );
+      }
     }
 
     // 中：信息三行
@@ -310,7 +275,8 @@ export default class RebirthDialog extends BaseDialog {
     // 缺口提示与按钮状态都按是否站在可操作的那一档判 —— 否则满转后会对着已完成的转显示「材料不足」
     const actionable = !!step && !!config && config.times === step.times;
     const shortage = actionable ? missingCostLines(bindGoldCost, costs, role) : [];
-    if (view.errors) view.errors.string = shortage.join("；");
+    const errorText = shortage.join("；");
+    if (view.errors && view.errors.string !== errorText) view.errors.string = errorText;
     const enabled = actionable && shortage.length === 0;
     const state = !config ? "locked" : actionable ? "next" : step ? "locked" : "maxed";
     const buttonText = state === "next"
@@ -318,9 +284,14 @@ export default class RebirthDialog extends BaseDialog {
       : state === "maxed"
         ? getText("label_growth_maxed_action")
         : getText("label_growth_locked_action");
-    view.upgradeButton?.setText(buttonText);
-    view.upgradeButton?.setInteractable(enabled);
-    if (view.costValue) view.costValue.string = config ? getText("label_level_value", { level: config.levelNeed }) : getText("label_growth_cost_none");
-    if (view.balanceValue) view.balanceValue.string = config ? `${Math.max(0, Math.floor(config.bindGoldCost) || 0)}` : getText("label_growth_cost_none");
+    const button = view.upgradeButton;
+    if (button) {
+      if (button.text !== buttonText) button.setText(buttonText);
+      if (button.isInteractable() !== enabled) button.setInteractable(enabled);
+    }
+    const costText = config ? getText("label_level_value", { level: config.levelNeed }) : getText("label_growth_cost_none");
+    if (view.costValue && view.costValue.string !== costText) view.costValue.string = costText;
+    const balanceText = config ? `${Math.max(0, Math.floor(config.bindGoldCost) || 0)}` : getText("label_growth_cost_none");
+    if (view.balanceValue && view.balanceValue.string !== balanceText) view.balanceValue.string = balanceText;
   }
 }

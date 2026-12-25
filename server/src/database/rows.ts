@@ -860,6 +860,8 @@ export interface TitleRow {
   animation_frame_rate: number;
   /** 升到该级消耗的绑定元宝（仅 `upgrade` 渠道实际使用；其余渠道保留数值但不展示入口） */
   bind_gold: number;
+  /** 升到该级额外要交的物品道具清单（JSON 文本 `[{kind:"item", id, count}]`，默认 `[]`；#2379） */
+  costs: string;
   /** 获得渠道：upgrade | grant | unavailable（默认 unavailable） */
   acquire_channel: string;
   /**
@@ -902,6 +904,8 @@ export interface SoulRow {
   animation_frame_rate: number;
   /** 升到该阶消耗的绑定元宝 */
   bind_gold: number;
+  /** 升到该阶额外要交的物品道具清单（JSON 文本 `[{kind:"item", id, count}]`，默认 `[]`；#2379） */
+  costs: string;
   max_hp: number;
   hp_recover: number;
   physical_attack_min: number;
@@ -916,8 +920,6 @@ export interface SoulRow {
   magic_defense_max: number;
   taoist_defense_min: number;
   taoist_defense_max: number;
-  /** 战魂成长列表顺序（#234）：可空；全部行默认按阶数持有序号（1 起），拖动成长列表改的就是它 —— 升级链顺序与阶数解耦 */
-  upgrade_order: number | null;
   updated_at: number;
 }
 
@@ -994,7 +996,7 @@ export interface GrowthScalarRow {
  * 军衔一行（`ranks` 表；一行 = 一阶，#250）
  *
  * 与 `SoulRow` 同构（100 阶全量就是成长链，顺序天然按阶，**没有 upgrade_order 列** ——
- * 军衔不需要拖动排序，成长列表只做价格与属性视图）；多一个 `tier` 列（大段名，如「校尉」），
+ * 战魂 起同口径，也没有成长列表与拖动排序）；多一个 `tier` 列（大段名，如「校尉」），
  * 少 animation 两列（军衔外观是头顶一行红字，没有动画资源）。
  */
 export interface RankRow {

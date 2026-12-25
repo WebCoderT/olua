@@ -405,8 +405,8 @@ export type GrowthStep<T> =
 /**
  * 在一条升级链上找当前档的下一步
  *
- * `chain` 必须**已经按运营配置的顺序排好**（调用方传 `titleUpgradeChain` /
- * `soulUpgradeChain` / `rankLevels`）。`current = 0` 表示还没开始（返回链首）；
+ * `chain` 必须**已经排好序**（称号传按 `upgrade_order` 排的 `titleUpgradeChain`；
+ * 战魂与军衔传按阶升序的 `soulUpgradeChain` / `rankLevels`）。`current = 0` 表示还没开始（返回链首）；
  * 当前档在链上找不到 = 断链（locked），不是满级；链为空 = 未开放（closed）。
  *
  * `keyOf` 是「这一档的身份」：称号取 `id`（#1727 起没有等级号）、战魂 / 军衔取 `level`。
@@ -484,11 +484,14 @@ export function applyTitleRows(rows: TitleRow[]): void {
   for (const row of rows) {
     if (!row || typeof row.id !== "number") continue;
     const range = (source: { min: number; max: number }): [number, number] => [source.min, source.max];
+    // 管理端配的升级所需道具清单（服务端已收口；这里只做形状防御，不派生任何数据）
+    const costs = Array.isArray(row.costs) ? row.costs.filter((cost) => cost && cost.kind === "item") : [];
     titleLevels.push({
       id: row.id,
       label: String(row.label ?? ""),
       description: String(row.description ?? ""),
       bindGold: Number(row.bindGold) || 0,
+      costs,
       animation: String(row.animation ?? ""),
       animationFrameRate: Number(row.animationFrameRate) || 10,
       // 渠道与链序原样保留：链的可见范围与顺序都由运营在管理端决定，客户端不做二次判断
@@ -563,10 +566,10 @@ export function nextTitleUpgrade(current: number): GrowthStep<TitleLevelConfig> 
 export const soulLevels: SoulLevelConfig[] = [];
 
 /**
- * 战魂升级链（37 阶全量，按 `upgradeOrder` 升序）
+ * 战魂升级链（全量，按阶数升序 —— 与军衔同口径）
  *
- * 战魂没有「获得渠道」概念，每一阶都在链上；但运营在管理端「战魂成长列表」里
- * **可以拖动排序** —— 所以链序 ≠ 阶数。弹窗列表、升级按钮、下一阶增量都按这条链走。
+ * 战魂没有「获得渠道」概念，每一阶都在链上；管理端 起没有成长列表（不能拖序），
+ * 升级链就是阶数顺序。弹窗列表、升级按钮、下一阶增量都按这条链走。
  * 与 `soulLevels` 一样整表重建、数组引用不变。
  */
 export const soulUpgradeChain: SoulLevelConfig[] = [];
@@ -575,7 +578,7 @@ export const soulUpgradeChain: SoulLevelConfig[] = [];
 function rebuildSoulUpgradeChain(): void {
   soulUpgradeChain.length = 0;
   for (const config of soulLevels) soulUpgradeChain.push(config);
-  soulUpgradeChain.sort((a, b) => a.upgradeOrder - b.upgradeOrder);
+  soulUpgradeChain.sort((a, b) => a.level - b.level);
 }
 
 /**
@@ -586,15 +589,16 @@ export function applySoulRows(rows: SoulRow[]): void {
   for (const row of rows) {
     if (!row || typeof row.level !== "number") continue;
     const range = (source: { min: number; max: number }): [number, number] => [source.min, source.max];
+    // 管理端配的升级所需道具清单（服务端已收口；这里只做形状防御，不派生任何数据）
+    const costs = Array.isArray(row.costs) ? row.costs.filter((cost) => cost && cost.kind === "item") : [];
     soulLevels.push({
       level: row.level,
       label: String(row.label ?? ""),
       description: String(row.description ?? ""),
       bindGold: Number(row.bindGold) || 0,
+      costs,
       animation: String(row.animation ?? ""),
       animationFrameRate: Number(row.animationFrameRate) || 10,
-      // 链序原样保留（战魂无渠道概念，全量都在链上，但顺序由运营拖）
-      upgradeOrder: Number(row.upgradeOrder) || row.level,
       attributes: {
         maxHp: Number(row.attributes?.maxHp) || 0,
         hpRecover: Number(row.attributes?.hpRecover) || 0,

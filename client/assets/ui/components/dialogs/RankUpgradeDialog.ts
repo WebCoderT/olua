@@ -1,19 +1,36 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
 import { isValid, Label, Layout, Node, Prefab, ScrollView, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
+import RoleUIManager from "../../core/RoleUIManager";
 import StorageManager from "../../core/StorageManager";
-import { getRankLevel, nextRankUpgrade, rankLevels, rankAttributeLabels, rankMaxLevel } from "../../../configs/game-config";
+import { getRankLevel, nextRankUpgrade, rankLevels, rankAttributeLabels } from "../../../configs/game-config";
 import type { RankLevelConfig } from "../../../types/rank";
 import { rankUpgradeDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
+import { fillCostSlots, missingCostLines } from "../../helpers/parts/cost-parts";
 import Card from "../common/Card";
 import RankUpgradeBody from "./RankUpgradeBody";
 import BaseDialog from "./dialog-kit";
 
 /** 弹窗布局（尺寸与各栏位置、配色统一见 configs/growth.rankUpgradeDialogLayout） */
 const layout = rankUpgradeDialogLayout;
+
+/**
+ * 打开时默认选中的阶：**玩家的下一阶**（与转生弹窗同口径，打开十有八九是来晋升的）
+ *
+ * 已满阶落到最后一阶；链外（断链 / 快照未到）回落到当前阶或 1 阶。
+ */
+function defaultSelectedLevel(rank: number): number {
+  const step = nextRankUpgrade(rank);
+  if (step.kind === "next") return step.config.level;
+  if (step.kind === "maxed") {
+    const last = rankLevels[rankLevels.length - 1];
+    if (last) return last.level;
+  }
+  return Math.max(1, rank);
+}
 
 /**
  * 军衔进阶弹窗（左中右三栏，结构与战魂/称号弹窗一致）
@@ -39,6 +56,12 @@ export default class RankUpgradeDialog extends BaseDialog {
   private listCards: Node[] = [];
   /** prefab 本体（静态件引用都挂在它身上） */
   private view: RankUpgradeBody | null = null;
+  /** 材料槽已按哪份 costs 建好（清单不变就不重建，避免每次刷新重建槽位时停帧动画闪图） */
+  private costSignature = "";
+  /** 角色数据变更订阅（打开中实时刷新：晋升回执 / roleUpdate 帧 / 后台改档都经 updateRoleData 汇合） */
+  private unobserveRole: (() => void) | null = null;
+  /** 上次刷卡片授衔态时的军衔阶数（阶位没变就不重涂 100 张卡片） */
+  private knownRank = -1;
 
   /** 打开弹窗（BaseDialog 管整窗复用：重复点即关，重开走 reopen 只填数据） */
   open() {
@@ -47,6 +70,40 @@ export default class RankUpgradeDialog extends BaseDialog {
       () => this.build(),
       () => this.reopen(),
     );
+  }
+
+  protected onOpen(): void {
+    // 打开期间实时跟角色数据（#2380）：晋升回执落地 / roleUpdate 帧 / 后台改档都会走到
+    // RoleUIManager.updateRoleData —— 挂上去，条件面板与晋升按钮不用等关掉重开才变
+    this.unsubscribeRole();
+    this.unobserveRole = RoleUIManager.onRoleDataChange(() => {
+      if (!this.dialog || !isValid(this.dialog)) {
+        this.unsubscribeRole();
+        return;
+      }
+      const role = StorageManager.findOnlineRole();
+      if (!role || !this.view || !isValid(this.view.node)) return;
+      if (role.rank !== this.knownRank) this.updateCardStates();
+      this.refreshDetail();
+    });
+  }
+
+  protected onClose(): void {
+    this.unsubscribeRole();
+  }
+
+  private unsubscribeRole(): void {
+    this.unobserveRole?.();
+    this.unobserveRole = null;
+  }
+
+  protected reset() {
+    this.unsubscribeRole();
+    this.selectedLevel = 1;
+    this.listCards = [];
+    this.view = null;
+    this.costSignature = "";
+    this.knownRank = -1;
   }
 
   /** 首次建窗：挂 prefab + 建一次 100 张卡片 + 接按钮 */
@@ -63,7 +120,7 @@ export default class RankUpgradeDialog extends BaseDialog {
   /** 重开（缓存命中）：只重置选中阶并填数据，不重建任何节点 */
   private reopen() {
     const role = StorageManager.findOnlineRole();
-    this.selectedLevel = Math.max(1, role?.rank ?? 1);
+    this.selectedLevel = defaultSelectedLevel(role?.rank ?? 0);
     this.updateCardStates();
     this.refreshDetail();
     this.scrollToSelected();
@@ -92,7 +149,8 @@ export default class RankUpgradeDialog extends BaseDialog {
   /** 点晋升：成功后局部刷新（不重建节点） */
   private async upgrade() {
     if (await StorageManager.upgradeRank()) {
-      this.selectedLevel = Math.min(rankMaxLevel(), Math.max(1, StorageManager.findOnlineRole()?.rank ?? this.selectedLevel));
+      // 晋升成功后选中态回到「新的下一阶」（同转生成功后回到新的下一转）
+      this.selectedLevel = defaultSelectedLevel(StorageManager.findOnlineRole()?.rank ?? 0);
       this.updateCardStates();
       this.refreshDetail();
       this.scrollToSelected();
@@ -176,10 +234,11 @@ export default class RankUpgradeDialog extends BaseDialog {
     const config = getRankLevel(this.selectedLevel);
     const view = this.view;
     if (!role || !config || !view) return;
-    // 中：信息三行
+    this.knownRank = role.rank;
+    // 中：信息三行（值没变就不写 Label，roleUpdate 帧高频回调时不触发无谓重排）
     const setText = (node: Node | null, value: string) => {
       const label = node?.getComponent(Label);
-      if (label) label.string = value;
+      if (label && label.string !== value) label.string = value;
     };
     setText(view.infoNameNode, config.label);
     setText(view.infoDescNode, config.description);
@@ -192,23 +251,54 @@ export default class RankUpgradeDialog extends BaseDialog {
       if (!spec || !isValid(row)) return;
       const name = row.getChildByName("name")?.getComponent(Label);
       const value = row.getChildByName("value")?.getComponent(Label);
-      if (name) name.string = spec.label;
-      if (value) value.string = GameUiHelper.formatSoulAttributeValue(config.attributes[spec.key]);
+      if (name && name.string !== spec.label) name.string = spec.label;
+      const text = GameUiHelper.formatSoulAttributeValue(config.attributes[spec.key]);
+      if (value && value.string !== text) value.string = text;
     });
-    // 晋升按钮状态与消耗/余额（单按钮：只改文字与置灰，不切三态节点）
+    // 右栏两行：晋升条件 = 前一阶军衔名（要晋升到这一阶，手里必须有上一阶）；
+    // 绑定元宝 = 这一阶要花的元宝数（余额够不够由提示行说明）
+    const previous = getRankLevel(config.level - 1);
+    setText(view.costValueNode, previous ? previous.label : getText("label_growth_cost_none"));
+    const balanceText = `${Math.max(0, Math.floor(config.bindGold) || 0)}`;
+    if (view.balanceValue && view.balanceValue.string !== balanceText) view.balanceValue.string = balanceText;
+
+    // 晋升材料区：按选中阶的 costs 摆槽（清单没变不重建）
+    const costs = config.costs ?? [];
+    this.refreshConditionSlots(costs);
+
+    // 缺口提示与按钮只对「玩家的下一阶」生效 —— 翻看已授 / 未来阶只做预览（同转生弹窗口径）
     const step = nextRankUpgrade(role.rank);
-    const buttonText = step.kind === "next"
+    const actionable = step.kind === "next" && step.config.level === config.level;
+    const shortage = actionable ? missingCostLines(config.bindGold, costs, role) : [];
+    const errorText = shortage.join("；");
+    if (view.errors && view.errors.string !== errorText) view.errors.string = errorText;
+    const enabled = actionable && shortage.length === 0;
+    const buttonText = actionable
       ? getText("label_growth_upgrade_action")
       : step.kind === "maxed"
         ? getText("label_growth_maxed_action")
         : getText("label_growth_locked_action");
-    view.upgradeButton?.setText(buttonText);
-    view.upgradeButton?.setInteractable(step.kind === "next");
-    const costValue = view.costValue;
-    if (costValue) {
-      costValue.string = step.kind === "next" ? getText("label_growth_cost_value", { value: step.config.bindGold }) : getText("label_growth_cost_none");
+    const button = view.upgradeButton;
+    if (button) {
+      if (button.text !== buttonText) button.setText(buttonText);
+      if (button.isInteractable() !== enabled) button.setInteractable(enabled);
     }
-    const balanceValue = view.balanceValue;
-    if (balanceValue) balanceValue.string = `${role.bindGold}`;
+  }
+
+  /**
+   * 按选中阶的「所需道具」重建横向槽位（填充口径见 helpers/parts/cost-parts.fillCostSlots）
+   *
+   * 只摆后台物品配置里挑的道具；清单不变就不重建，避免每次刷新槽位时停帧动画闪图。
+   */
+  private refreshConditionSlots(costs: RankLevelConfig["costs"]) {
+    const view = this.view;
+    const container = view?.conditionItemsNode;
+    if (!view || !container) {
+      throw new Error("[rank-upgrade] RankUpgradeDialog.prefab 引用不全：condition_items 未绑定");
+    }
+    const signature = JSON.stringify(costs);
+    if (signature === this.costSignature) return;
+    this.costSignature = signature;
+    fillCostSlots(container, costs, "rank_cost_slot");
   }
 }

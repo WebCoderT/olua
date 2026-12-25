@@ -8361,7 +8361,7 @@
         }
       },
       "post": {
-        "description": "**阶数手填**（`level`，≥1）：唯一约束是不许撞已有阶数（撞了 → 409 `50058`）。\n\n- `label` / `animation` 必填；`animation` 从 `GET /admin/souls/animations` 的清单里选。\n- 战魂没有渠道：新建的行**自动追加到成长列表尾**（`maxUpgradeOrder + 1`）——每一行都必须在链上，否则玩家升到这一阶会因为「不在链上」卡住。\n- `attributes` 缺省全 0（不继承上一阶）；区间型要求 0 ≤ min ≤ max。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**阶数手填**（`level`，≥1）：唯一约束是不许撞已有阶数（撞了 → 409 `50058`）。\n\n- `label` / `animation` 必填；`animation` 从 `GET /admin/souls/animations` 的清单里选。\n- 战魂没有渠道、也没有成长列表（#2380）：升级链按阶数升序，新建 / 删除后阶序即生效。\n- `attributes` 缺省全 0（不继承上一阶）；区间型要求 0 ≤ min ≤ max。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSoul.create",
         "parameters": [],
         "requestBody": {
@@ -8416,59 +8416,6 @@
         ]
       }
     },
-    "/admin/souls/upgrade-list": {
-      "get": {
-        "description": "独立于主列表的「升级链」视图：37 阶**全量**返回（战魂没有渠道语义，全部行都在升级链里），按**成长顺序**升序（顺序由 `upgradeOrder` 决定，与阶数解耦 —— 运营拖动排序改的就是它）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
-        "operationId": "adminSoul.upgradeList",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "按成长顺序排列的战魂配置数组",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ApiEnvelopeDto"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/SoulDto"
-                          }
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "admin": []
-          }
-        ],
-        "summary": "战魂成长列表",
-        "tags": [
-          "管理端"
-        ],
-        "x-olua-audience": "admin",
-        "x-olua-data-nullable": false,
-        "x-olua-data-schema": {
-          "type": "array",
-          "items": {
-            "$ref": "#/components/schemas/SoulDto"
-          }
-        },
-        "x-olua-permissions": [
-          "gameConfig:read"
-        ]
-      }
-    },
     "/admin/souls/animations": {
       "get": {
         "description": "递归扫资源根 **`soul/`** 目录下全部「`<名>.plist` + 同名 `.png`」图集对，返回相对 resources 的路径（去扩展名，如 `soul/13001`），已按路径排序。\n\n与地图 `GET /admin/maps/resources`、怪物 `GET /admin/monsters/resources` 同一范式：素材由部署侧放进客户端资源目录（compose 把 `game/resources` 挂进 server 容器），后台只选、不上传。\n\n`animation` 存的就是这里的某个 key。**只校验格式不校验素材存在** —— 填错的 key 客户端跳过不播。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
@@ -8516,72 +8463,9 @@
         ]
       }
     },
-    "/admin/souls/upgrade-order": {
-      "patch": {
-        "description": "**整串提交**：`levels` 是拖完后的完整阶数顺序。要求**恰好等于当前全部阶数** —— 缺、多、重复都整单拒收（`400` / `40000`），不做增量合并，保证运营看到的顺序就是落库的顺序。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
-        "operationId": "adminSoul.reorderUpgradeList",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpgradeOrderDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "重排后的成长列表（按新顺序）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ApiEnvelopeDto"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/SoulDto"
-                          }
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "admin": []
-          }
-        ],
-        "summary": "战魂成长列表重排（拖动排序）",
-        "tags": [
-          "管理端"
-        ],
-        "x-olua-audience": "admin",
-        "x-olua-data-nullable": false,
-        "x-olua-data-schema": {
-          "type": "array",
-          "items": {
-            "$ref": "#/components/schemas/SoulDto"
-          }
-        },
-        "x-olua-permissions": [
-          "gameConfig:write"
-        ]
-      }
-    },
     "/admin/souls/{level}": {
       "delete": {
-        "description": "只删 `souls` 表里这一行，**不碰玩家存档**（与货币物品 / 地图同口径）。\n\n战魂全量在成长链上，删掉后链少一阶 —— 已经升到这一阶的玩家会停在空档（属性按查不到跳过、续升报「不在成长链上」`20010`）。善后：先在角色详情页把档位改到相邻阶，再删。\n\n返回被删的那一行。阶数不存在 → 404（`50011`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "只删 `souls` 表里这一行，**不碰玩家存档**（与货币物品 / 地图同口径）。\n\n删掉后升级链少一阶 —— 已经升到这一阶的玩家阶位会停在空档（属性按查不到跳过）。善后：先在角色详情页把档位改到相邻阶，再删。\n\n返回被删的那一行。阶数不存在 → 404（`50011`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSoul.remove",
         "parameters": [
           {
@@ -33668,6 +33552,31 @@
           "id"
         ]
       },
+      "ItemCostDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "消耗类别：固定为 item（后台「物品配置」里的物品道具；绑定元宝走 bindGold）",
+            "enum": [
+              "item"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "道具 id（items 表里的一行）"
+          },
+          "count": {
+            "type": "number",
+            "description": "所需数量"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "count"
+        ]
+      },
       "ConfigAttributesDto": {
         "type": "object",
         "properties": {
@@ -33809,7 +33718,14 @@
           },
           "bindGold": {
             "type": "number",
-            "description": "升到该级消耗的绑定元宝（仅 upgrade 渠道实际使用）"
+            "description": "升到该级消耗的绑定元宝（管理端在称号编辑弹窗里配置；0 = 不收）"
+          },
+          "costs": {
+            "description": "升到该级所需物品道具清单（与转生 / 军衔同口径：只含后台「物品配置」里的物品；空数组 = 无额外道具）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCostDto"
+            }
           },
           "acquireChannel": {
             "type": "string",
@@ -33856,6 +33772,7 @@
           "animation",
           "animationFrameRate",
           "bindGold",
+          "costs",
           "acquireChannel",
           "upgradeOrder",
           "attributes",
@@ -33930,6 +33847,33 @@
           "ids"
         ]
       },
+      "ItemCostInputDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "消耗类别：固定为 item",
+            "enum": [
+              "item"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "道具 id（必须是后台「物品配置」items 表里的 id；绑定元宝走独立的 bindGold 字段）",
+            "maxLength": 64
+          },
+          "count": {
+            "type": "number",
+            "description": "所需数量",
+            "minimum": 1,
+            "maximum": 999999
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ]
+      },
       "IconDisplayInputDto": {
         "type": "object",
         "properties": {
@@ -33984,8 +33928,16 @@
           },
           "bindGold": {
             "type": "number",
-            "description": "升到该级消耗的绑定元宝（缺省 0）",
-            "minimum": 0
+            "description": "升到该级消耗的绑定元宝（缺省 0；上限 999999999）",
+            "minimum": 0,
+            "maximum": 999999999
+          },
+          "costs": {
+            "description": "升到该级所需物品道具清单（最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCostInputDto"
+            }
           },
           "acquireChannel": {
             "type": "string",
@@ -34044,8 +33996,16 @@
           },
           "bindGold": {
             "type": "number",
-            "description": "升到该级消耗的绑定元宝（不传则不改）",
-            "minimum": 0
+            "description": "升到该级消耗的绑定元宝（不传则不改；上限 999999999）",
+            "minimum": 0,
+            "maximum": 999999999
+          },
+          "costs": {
+            "description": "升到该级所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCostInputDto"
+            }
           },
           "acquireChannel": {
             "type": "string",
@@ -34100,11 +34060,14 @@
           },
           "bindGold": {
             "type": "number",
-            "description": "升到该阶消耗的绑定元宝"
+            "description": "升到该阶消耗的绑定元宝（管理端在战魂编辑弹窗里配置；0 = 不收）"
           },
-          "upgradeOrder": {
-            "type": "number",
-            "description": "战魂成长列表顺序（1 起；37 阶全量持有，拖动排序改的就是它，与阶数解耦）"
+          "costs": {
+            "description": "升到该阶所需物品道具清单（与转生 / 军衔同口径：只含后台「物品配置」里的物品；空数组 = 无额外道具）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCostDto"
+            }
           },
           "attributes": {
             "description": "八项属性加成",
@@ -34126,7 +34089,7 @@
           "animation",
           "animationFrameRate",
           "bindGold",
-          "upgradeOrder",
+          "costs",
           "attributes",
           "updatedAt"
         ]
@@ -34164,21 +34127,6 @@
           "list"
         ]
       },
-      "UpgradeOrderDto": {
-        "type": "object",
-        "properties": {
-          "levels": {
-            "description": "重排后的阶数全序列（须与当前阶数集合完全一致）",
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
-          }
-        },
-        "required": [
-          "levels"
-        ]
-      },
       "CreateSoulDto": {
         "type": "object",
         "properties": {
@@ -34209,8 +34157,16 @@
           },
           "bindGold": {
             "type": "number",
-            "description": "升到该阶消耗的绑定元宝（缺省 0）",
-            "minimum": 0
+            "description": "升到该阶消耗的绑定元宝（缺省 0；上限 999999999）",
+            "minimum": 0,
+            "maximum": 999999999
+          },
+          "costs": {
+            "description": "升到该阶所需物品道具清单（最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCostInputDto"
+            }
           },
           "attributes": {
             "description": "八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）",
@@ -34252,8 +34208,16 @@
           },
           "bindGold": {
             "type": "number",
-            "description": "升到该阶消耗的绑定元宝（不传则不改）",
-            "minimum": 0
+            "description": "升到该阶消耗的绑定元宝（不传则不改；上限 999999999）",
+            "minimum": 0,
+            "maximum": 999999999
+          },
+          "costs": {
+            "description": "升到该阶所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCostInputDto"
+            }
           },
           "attributes": {
             "description": "八项属性（**整份提交、整份替换**，不传则不改；区间型要求 0 ≤ min ≤ max）",
@@ -34264,31 +34228,6 @@
             ]
           }
         }
-      },
-      "RankCostDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "description": "消耗类别：固定为 item（后台「物品配置」里的物品道具；绑定元宝走 bindGold）",
-            "enum": [
-              "item"
-            ]
-          },
-          "id": {
-            "type": "string",
-            "description": "道具 id（items 表里的一行）"
-          },
-          "count": {
-            "type": "number",
-            "description": "所需数量"
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "count"
-        ]
       },
       "RankDto": {
         "type": "object",
@@ -34317,7 +34256,7 @@
             "description": "晋到该阶所需物品道具清单（与转生 costs 同口径：只含后台「物品配置」里的物品；空数组 = 无额外道具）",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RankCostDto"
+              "$ref": "#/components/schemas/ItemCostDto"
             }
           },
           "attributes": {
@@ -34405,7 +34344,7 @@
             "description": "晋到该阶所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RankCostDto"
+              "$ref": "#/components/schemas/ItemCostDto"
             }
           },
           "attributes": {
@@ -50814,6 +50753,21 @@
             ]
           }
         }
+      },
+      "UpgradeOrderDto": {
+        "type": "object",
+        "properties": {
+          "levels": {
+            "description": "重排后的阶数全序列（须与当前阶数集合完全一致）",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "levels"
+        ]
       },
       "SoulQueryDto": {
         "type": "object",

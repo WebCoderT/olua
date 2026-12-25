@@ -1771,7 +1771,7 @@ export const routes = {
      */
     update: (id: string) => `/admin/skills/${encodeURIComponent(id)}`,
   },
-  /** adminSoul 模块（7 个接口） */
+  /** adminSoul 模块（5 个接口） */
   adminSoul: {
     /**
      * 战魂配置列表（GET /admin/souls）
@@ -1803,18 +1803,6 @@ export const routes = {
      * 递归扫资源根 **`soul/`** 目录下全部「`<名>.plist` + 同名 `.png`」图集对，返回相对 resources 的路径（去扩展名，如 `soul/13001`），已按路径排序。
      */
     animations: "/admin/souls/animations",
-    /**
-     * 战魂成长列表（GET /admin/souls/upgrade-list）
-     *
-     * 独立于主列表的「升级链」视图：37 阶**全量**返回（战魂没有渠道语义，全部行都在升级链里），按**成长顺序**升序（顺序由 `upgradeOrder` 决定，与阶数解耦 —— 运营拖动排序改的就是它）。
-     */
-    upgradeList: "/admin/souls/upgrade-list",
-    /**
-     * 战魂成长列表重排（拖动排序）（PATCH /admin/souls/upgrade-order）
-     *
-     * **整串提交**：`levels` 是拖完后的完整阶数顺序。要求**恰好等于当前全部阶数** —— 缺、多、重复都整单拒收（`400` / `40000`），不做增量合并，保证运营看到的顺序就是落库的顺序。
-     */
-    reorderUpgradeList: "/admin/souls/upgrade-order",
   },
   /** adminStats 模块（3 个接口） */
   adminStats: {

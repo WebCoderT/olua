@@ -179,6 +179,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.ensureColumn("ranks", "costs", "TEXT NOT NULL DEFAULT '[]'");
       this.logger.log("ranks.costs 已加列（军衔晋升所需道具清单，默认 []）");
     }
+    // 称号 / 战魂升级所需道具（#2379）：与军衔同口径，存量库补列默认 `[]` = 只扣绑定元宝
+    if (this.hasTable("titles") && !this.hasColumn("titles", "costs")) {
+      this.ensureColumn("titles", "costs", "TEXT NOT NULL DEFAULT '[]'");
+      this.logger.log("titles.costs 已加列（称号升级所需道具清单，默认 []）");
+    }
+    if (this.hasTable("souls") && !this.hasColumn("souls", "costs")) {
+      this.ensureColumn("souls", "costs", "TEXT NOT NULL DEFAULT '[]'");
+      this.logger.log("souls.costs 已加列（战魂升级所需道具清单，默认 []）");
+    }
     if (this.hasTable("roles") && !this.hasColumn("roles", "reborn")) {
       this.ensureColumn("roles", "reborn", "INTEGER NOT NULL DEFAULT 0");
       this.ensureColumn("roles", "reborn_offset", "INTEGER NOT NULL DEFAULT 0");
@@ -909,6 +918,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         animation            TEXT    NOT NULL DEFAULT '',
         animation_frame_rate INTEGER NOT NULL DEFAULT 10,
         bind_gold            INTEGER NOT NULL DEFAULT 0,
+        -- 升到该档额外要交的物品道具（#2379）：JSON 文本 [{kind:"item",id,count}]，空数组 = 无额外道具
+        costs                TEXT    NOT NULL DEFAULT '[]',
         acquire_channel      TEXT    NOT NULL DEFAULT 'unavailable',
         max_hp               INTEGER NOT NULL DEFAULT 0,
         hp_recover           INTEGER NOT NULL DEFAULT 0,
@@ -937,6 +948,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         animation            TEXT    NOT NULL DEFAULT '',
         animation_frame_rate INTEGER NOT NULL DEFAULT 10,
         bind_gold            INTEGER NOT NULL DEFAULT 0,
+        -- 升到该阶额外要交的物品道具（#2379）：与 titles.costs 同口径
+        costs                TEXT    NOT NULL DEFAULT '[]',
         max_hp               INTEGER NOT NULL DEFAULT 0,
         hp_recover           INTEGER NOT NULL DEFAULT 0,
         physical_attack_min  INTEGER NOT NULL DEFAULT 0,
@@ -951,9 +964,6 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         magic_defense_max    INTEGER NOT NULL DEFAULT 0,
         taoist_defense_min   INTEGER NOT NULL DEFAULT 0,
         taoist_defense_max   INTEGER NOT NULL DEFAULT 0,
-        -- 战魂成长列表顺序（#234）：可空；37 阶全量进成长列表，seed/回填都按阶数给初值，
-        -- 升级链顺序与阶数解耦，运营拖动成长列表改的就是它；部分唯一索引防重号
-        upgrade_order        INTEGER,
         updated_at           INTEGER NOT NULL DEFAULT 0
       );
 
@@ -2379,13 +2389,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.db.exec(
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_titles_upgrade_order ON titles(upgrade_order) WHERE upgrade_order IS NOT NULL;",
     );
-    // 战魂成长列表顺序（#234）：存量库补列 + 按阶数回填（37 阶全量在成长列表里，初值 = 阶数）；
-    // 正常状态要么全 NULL（新列）、要么全有值（已托管），不会撞部分唯一索引
-    this.ensureColumn("souls", "upgrade_order", "INTEGER");
-    this.db.exec("UPDATE souls SET upgrade_order = level WHERE upgrade_order IS NULL");
-    this.db.exec(
-      "CREATE UNIQUE INDEX IF NOT EXISTS idx_souls_upgrade_order ON souls(upgrade_order) WHERE upgrade_order IS NOT NULL;",
-    );
+    // 战魂成长列表下线：与军衔同口径按阶升序，不再有 upgrade_order 列。
+    // 老库删列前先去部分唯一索引（SQLite 不允许删被索引引用的列）
+    if (this.hasTable("souls") && this.hasColumn("souls", "upgrade_order")) {
+      this.db.exec("DROP INDEX IF EXISTS idx_souls_upgrade_order;");
+      this.dropColumnIfExists("souls", "upgrade_order");
+    }
     // 地图几何 / 对象组（#655）：存量库补列，值由 `node scripts/absorb-generated.cjs` 一次性灌；
     // 新库由配置快照直接带过来（快照里就有这几列）
     this.ensureColumn("maps", "grid_cols", "INTEGER NOT NULL DEFAULT 0");

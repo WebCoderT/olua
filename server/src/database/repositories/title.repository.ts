@@ -34,11 +34,11 @@ export class TitleRepository {
   seedRow(row: TitleRow): void {
     this.db.run(
       `INSERT OR IGNORE INTO titles
-        (id, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
+        (id, label, description, animation, animation_frame_rate, bind_gold, costs, acquire_channel, upgrade_order,
          max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
          magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
@@ -46,6 +46,7 @@ export class TitleRepository {
         row.animation,
         row.animation_frame_rate,
         row.bind_gold,
+        row.costs,
         row.acquire_channel,
         row.upgrade_order,
         row.max_hp,
@@ -76,11 +77,11 @@ export class TitleRepository {
   insert(row: TitleRow): void {
     this.db.run(
       `INSERT INTO titles
-        (id, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
+        (id, label, description, animation, animation_frame_rate, bind_gold, costs, acquire_channel, upgrade_order,
          max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
          magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
@@ -88,6 +89,7 @@ export class TitleRepository {
         row.animation,
         row.animation_frame_rate,
         row.bind_gold,
+        row.costs,
         row.acquire_channel,
         row.upgrade_order,
         row.max_hp,
@@ -117,7 +119,7 @@ export class TitleRepository {
   update(row: TitleRow): { changes: number } {
     return this.db.execute(
       `UPDATE titles SET
-         label = ?, description = ?, animation = ?, animation_frame_rate = ?, bind_gold = ?, acquire_channel = ?, upgrade_order = ?,
+         label = ?, description = ?, animation = ?, animation_frame_rate = ?, bind_gold = ?, costs = ?, acquire_channel = ?, upgrade_order = ?,
          max_hp = ?, hp_recover = ?,
          physical_attack_min = ?, physical_attack_max = ?, magic_attack_min = ?, magic_attack_max = ?,
          taoist_attack_min = ?, taoist_attack_max = ?, physical_defense_min = ?, physical_defense_max = ?,
@@ -130,6 +132,7 @@ export class TitleRepository {
         row.animation,
         row.animation_frame_rate,
         row.bind_gold,
+        row.costs,
         row.acquire_channel,
         row.upgrade_order,
         row.max_hp,

@@ -14,10 +14,11 @@
  *    （`title/boss/20001` —— 递归扫时把目录压平就会得到一条指向不存在路径的 key）；
  * 2. **新建称号不带编号**：回执的 `id` = 当前 `max(id)+1`；传 `level` 是未知字段、不生效
  *    （回执里没有这个键）；战魂仍是阶数手填，撞已有阶 → 409（`50058`），不静默覆盖；
- * 3. **进链**：称号只在 `acquireChannel = upgrade` 时追加链尾，战魂一律追加链尾；
- *    顺序号取 `max + 1`，**与 id / 阶数大小无关**；
- * 4. **顺序与编号解耦**：新建之后照样能拖成长列表，`upgrade-list` 按新顺序返回；
- * 5. **删除**：只少一行，再删 → 404（`50010` / `50011`）；删完成长列表少一档，
+ * 3. **称号进链**：只在 `acquireChannel = upgrade` 时追加链尾，顺序号取 `max + 1`，
+ *    **与 id 大小无关**；新称号可拖成长列表，`upgrade-list` 按新顺序返回；
+ * 4. **战魂没有成长列表**（与军衔同口径）：列表按阶升序，`upgrade-list` /
+ *    `upgrade-order` 两个旧接口不可再用；
+ * 5. **删除**：只少一行，再删 → 404（`50010` / `50011`）；称号删完成长列表少一档，
  *    拿旧集合去重排 → 400（服务端要求「恰好等于当前链上的 id 集合」）；
  * 6. **入参校验**：缺 `animation` / 属性下限大于上限 → 400。
  *
@@ -200,8 +201,8 @@ const TITLE_SEEDS = [
 
 /** 夹具里的两行战魂：都在链上（战魂没有渠道进出） */
 const SOUL_SEEDS = [
-  { level: 1, label: "一阶战魂", animation: "soul/13001", upgradeOrder: 1, bindGold: 50 },
-  { level: 2, label: "二阶战魂", animation: "soul/13001", upgradeOrder: 2, bindGold: 100 },
+  { level: 1, label: "一阶战魂", animation: "soul/13001", bindGold: 50 },
+  { level: 2, label: "二阶战魂", animation: "soul/13001", bindGold: 100 },
 ];
 
 (async () => {
@@ -293,7 +294,7 @@ const SOUL_SEEDS = [
 
     //#region 三、新建战魂：阶数手填，一律追加链尾
 
-    group("三、新建战魂：阶数手填 / 撞车 409 / 一律追加链尾（战魂没有渠道，阶数手填）");
+    group("三、新建战魂：阶数手填 / 撞车 409 / 无成长列表按阶升序（与军衔同口径）");
     const soulDuplicate = await call("POST", "/api/admin/souls", {
       token,
       zoneId: ADMIN_ZONE,
@@ -309,15 +310,23 @@ const SOUL_SEEDS = [
     });
     checkEqual(soulCreated.status, 201, "新建战魂 201");
     checkEqual(soulCreated.body?.data?.level, 9, "阶数就是手填的 9");
-    checkEqual(soulCreated.body?.data?.upgradeOrder, 3, "顺序号 = max(2) + 1（不填也会进链，否则玩家升到这一阶会卡住）");
+    checkEqual(soulCreated.body?.data?.upgradeOrder, undefined, "回执不再有 upgradeOrder（成长列表已下线）");
     checkEqual(soulCreated.body?.data?.attributes?.maxHp, 999, "属性按入参落库");
 
-    const soulChain = await call("GET", "/api/admin/souls/upgrade-list", { token, zoneId: ADMIN_ZONE });
+    const soulList = await call("GET", "/api/admin/souls?size=100", { token, zoneId: ADMIN_ZONE });
     checkEqual(
-      (soulChain.body?.data ?? []).map((row) => row.level),
+      (soulList.body?.data?.list ?? []).map((row) => row.level),
       [1, 2, 9],
-      "战魂成长列表 = 全量行（没有渠道进出），新建的在链尾",
+      "战魂列表按阶升序（与军衔同口径，不靠拖序）",
     );
+    const removedUpgradeList = await call("GET", "/api/admin/souls/upgrade-list", { token, zoneId: ADMIN_ZONE });
+    checkEqual(removedUpgradeList.status, 404, "战魂成长列表接口已下线 → 404");
+    const removedUpgradeOrder = await call("PATCH", "/api/admin/souls/upgrade-order", {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { levels: [1, 2, 9] },
+    });
+    checkEqual(removedUpgradeOrder.status, 400, "战魂成长列表重排接口已下线（落到 :level 参数校验）→ 400");
 
     //#endregion
 
@@ -377,11 +386,11 @@ const SOUL_SEEDS = [
     const soulRemovedAgain = await call("DELETE", "/api/admin/souls/9", { token, zoneId: ADMIN_ZONE });
     checkEqual(soulRemovedAgain.status, 404, "再删同一阶 → 404");
     checkEqual(soulRemovedAgain.body?.code, 50011, "404 码是 SOUL_NOT_FOUND(50011)");
-    const soulChainAfter = await call("GET", "/api/admin/souls/upgrade-list", { token, zoneId: ADMIN_ZONE });
+    const soulListAfter = await call("GET", "/api/admin/souls?size=100", { token, zoneId: ADMIN_ZONE });
     checkEqual(
-      (soulChainAfter.body?.data ?? []).map((row) => row.level),
+      (soulListAfter.body?.data?.list ?? []).map((row) => row.level),
       [1, 2],
-      "战魂链也少一阶",
+      "删除 9 阶后战魂列表仍按阶升序",
     );
 
     //#endregion

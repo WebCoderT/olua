@@ -4838,6 +4838,21 @@ export type CreateAchievement = {
   id: string;
 };
 
+export type ItemCost = {
+  /**
+   * 消耗类别：固定为 item（后台「物品配置」里的物品道具；绑定元宝走 bindGold）
+   */
+  kind: "item";
+  /**
+   * 道具 id（items 表里的一行）
+   */
+  id: string;
+  /**
+   * 所需数量
+   */
+  count: number;
+};
+
 export type ConfigAttributes = {
   /**
    * 生命上限加成
@@ -4922,9 +4937,13 @@ export type Title = {
    */
   animationFrameRate: number;
   /**
-   * 升到该级消耗的绑定元宝（仅 upgrade 渠道实际使用）
+   * 升到该级消耗的绑定元宝（管理端在称号编辑弹窗里配置；0 = 不收）
    */
   bindGold: number;
+  /**
+   * 升到该级所需物品道具清单（与转生 / 军衔同口径：只含后台「物品配置」里的物品；空数组 = 无额外道具）
+   */
+  costs: ItemCost[];
   /**
    * 获得渠道
    */
@@ -4984,6 +5003,21 @@ export type TitleUpgradeOrder = {
   ids: number[];
 };
 
+export type ItemCostInput = {
+  /**
+   * 消耗类别：固定为 item
+   */
+  kind: "item";
+  /**
+   * 道具 id（必须是后台「物品配置」items 表里的 id；绑定元宝走独立的 bindGold 字段）
+   */
+  id?: string;
+  /**
+   * 所需数量
+   */
+  count: number;
+};
+
 export type IconDisplayInput = {
   /**
    * 是否动态图标（缺省 false）
@@ -5029,9 +5063,13 @@ export type CreateTitle = {
    */
   animationFrameRate?: number;
   /**
-   * 升到该级消耗的绑定元宝（缺省 0）
+   * 升到该级消耗的绑定元宝（缺省 0；上限 999999999）
    */
   bindGold?: number;
+  /**
+   * 升到该级所需物品道具清单（最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）
+   */
+  costs?: ItemCostInput[];
   /**
    * 获得渠道（缺省 unavailable = 先不放出来）；切到 upgrade 时自动追加到成长列表尾
    */
@@ -5064,9 +5102,13 @@ export type UpdateTitle = {
    */
   animationFrameRate?: number;
   /**
-   * 升到该级消耗的绑定元宝（不传则不改）
+   * 升到该级消耗的绑定元宝（不传则不改；上限 999999999）
    */
   bindGold?: number;
+  /**
+   * 升到该级所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）
+   */
+  costs?: ItemCostInput[];
   /**
    * 获得渠道（不传则不改）
    */
@@ -5103,13 +5145,13 @@ export type Soul = {
    */
   animationFrameRate: number;
   /**
-   * 升到该阶消耗的绑定元宝
+   * 升到该阶消耗的绑定元宝（管理端在战魂编辑弹窗里配置；0 = 不收）
    */
   bindGold: number;
   /**
-   * 战魂成长列表顺序（1 起；37 阶全量持有，拖动排序改的就是它，与阶数解耦）
+   * 升到该阶所需物品道具清单（与转生 / 军衔同口径：只含后台「物品配置」里的物品；空数组 = 无额外道具）
    */
-  upgradeOrder: number;
+  costs: ItemCost[];
   /**
    * 八项属性加成
    */
@@ -5139,13 +5181,6 @@ export type SoulPage = {
   list: Soul[];
 };
 
-export type UpgradeOrder = {
-  /**
-   * 重排后的阶数全序列（须与当前阶数集合完全一致）
-   */
-  levels: number[];
-};
-
 export type CreateSoul = {
   /**
    * 阶数（手填；≥1 且不与现有阶数重复）
@@ -5168,9 +5203,13 @@ export type CreateSoul = {
    */
   animationFrameRate?: number;
   /**
-   * 升到该阶消耗的绑定元宝（缺省 0）
+   * 升到该阶消耗的绑定元宝（缺省 0；上限 999999999）
    */
   bindGold?: number;
+  /**
+   * 升到该阶所需物品道具清单（最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）
+   */
+  costs?: ItemCostInput[];
   /**
    * 八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）
    */
@@ -5195,28 +5234,17 @@ export type UpdateSoul = {
    */
   animationFrameRate?: number;
   /**
-   * 升到该阶消耗的绑定元宝（不传则不改）
+   * 升到该阶消耗的绑定元宝（不传则不改；上限 999999999）
    */
   bindGold?: number;
+  /**
+   * 升到该阶所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）
+   */
+  costs?: ItemCostInput[];
   /**
    * 八项属性（**整份提交、整份替换**，不传则不改；区间型要求 0 ≤ min ≤ max）
    */
   attributes?: ConfigAttributes;
-};
-
-export type RankCost = {
-  /**
-   * 消耗类别：固定为 item（后台「物品配置」里的物品道具；绑定元宝走 bindGold）
-   */
-  kind: "item";
-  /**
-   * 道具 id（items 表里的一行）
-   */
-  id: string;
-  /**
-   * 所需数量
-   */
-  count: number;
 };
 
 export type Rank = {
@@ -5243,7 +5271,7 @@ export type Rank = {
   /**
    * 晋到该阶所需物品道具清单（与转生 costs 同口径：只含后台「物品配置」里的物品；空数组 = 无额外道具）
    */
-  costs: RankCost[];
+  costs: ItemCost[];
   /**
    * 八项属性加成
    */
@@ -5293,7 +5321,7 @@ export type UpdateRank = {
   /**
    * 晋到该阶所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 20 条，同 id 不得重复；只收后台「物品配置」里的物品）
    */
-  costs?: RankCost[];
+  costs?: ItemCost[];
   /**
    * 八项属性（**整份提交、整份替换**，不传则不改；区间型要求 0 ≤ min ≤ max）
    */
@@ -15763,6 +15791,13 @@ export type TitleQuery = {
    * 获得渠道筛选
    */
   acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
+};
+
+export type UpgradeOrder = {
+  /**
+   * 重排后的阶数全序列（须与当前阶数集合完全一致）
+   */
+  levels: number[];
 };
 
 export type SoulQuery = {

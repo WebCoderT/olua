@@ -1,4 +1,4 @@
-import { _decorator, Node, Prefab, Sprite } from "cc";
+import { _decorator, Label, Node, Prefab, Sprite } from "cc";
 import { GrowthUpgradeBodyBase } from "./GrowthUpgradeBodyBase";
 
 const { ccclass, property } = _decorator;
@@ -19,6 +19,8 @@ const { ccclass, property } = _decorator;
  * 结构在 `ui/prefabs/dialogs/WarSoulDialog.prefab`（`WarSoulBody` 的 @property 承载引用），
  * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。（#1889 自 configs/layout/dialogs/growth.ts 迁入）
  * 左侧卡片、中栏展示物、右栏属性行都是数据驱动的（升级链 / 角色快照），不在契约里。
+ *
+ * 晋升材料区与军衔/称号/转生同构（#2379）：标题「升级条件」/ 横向槽位容器 / 材料或元宝不足提示行。
  */
 export const warSoulDialogPrefab = {
   name: "WarSoulDialog",
@@ -31,7 +33,7 @@ export const warSoulDialogPrefab = {
     infoSlot: "soul_info_slot",
     /** 右栏属性列表槽位 */
     attributeSlot: "soul_attribute_slot",
-    /** 右栏消耗区分隔线与两行 kv */
+    /** 右栏消耗区分隔线与两行 kv（升级条件 = 前一阶战魂名 / 绑定元宝 = 该阶所需元宝数） */
     divider: "soul_cost_divider",
     cost: "soul_cost",
     costValue: "soul_cost_value",
@@ -39,6 +41,10 @@ export const warSoulDialogPrefab = {
     balanceValue: "soul_balance_value",
     /** 升级 / 晋升按钮 */
     upgradeButton: "soul_upgrade_button",
+    /** 升级材料区：标题 / 横向槽位容器（挂 Slot.prefab + GoodSlot.prefab）/ 材料或元宝不足提示行 */
+    conditions: "conditions",
+    conditionItems: "condition_items",
+    errors: "errors",
   },
 };
 
@@ -60,5 +66,21 @@ export default class WarSoulBody extends GrowthUpgradeBodyBase {
   /** 动画节点上的 Sprite（换帧用；节点样式归 prefab） */
   public get animationSprite(): Sprite | null {
     return this.animationNode?.getComponent(Sprite) ?? null;
+  }
+
+  /** 升级所需道具横向布局容器（运行时按该阶 costs 逐项挂 Slot.prefab + GoodSlot.prefab） */
+  @property({ type: Node })
+  public conditionItemsNode: Node | null = null;
+
+  /** 升级消耗不足提示行（绑定元宝 / 道具缺口；TextLabel 实例，Label 现取） */
+  @property({ type: Node })
+  public errorsNode: Node | null = null;
+
+  public get errors(): Label | null {
+    return this.errorsNode?.getComponent(Label) ?? null;
+  }
+
+  public isComplete(): boolean {
+    return super.isComplete() && !!this.conditionItemsNode && !!this.errors;
   }
 }

@@ -647,9 +647,9 @@ export class RolesService {
    * 下一阶并校验目标一致（防跳级、防并发错位），扣绑定元宝后原子推进（revision +1）。
    *
    * 下一阶怎么算（与客户端 configs 的「+1」习惯解耦，以服务端库为准）：
-   * - 称号 / 战魂走 **upgrade_order 成长链**（管理端拖动列表改的就是它）——阶号与顺序解耦；
-   *   链本身只含可升级的行（称号 listUpgrade 已按渠道过滤）。
-   * - 军衔天然按阶，下一阶就是 level + 1。
+   * - 称号走 **upgrade_order 成长链**（管理端拖动列表改的就是它）——档位 id 与顺序解耦，
+   *   链本身只含可升级的行（listUpgrade 已按渠道过滤）。
+   * - 战魂 / 军衔按阶升序（战魂没有成长列表，与军衔同口径，下一阶 = 链上阶数的下一行）。
    *
    * 返回值带 `consumed / gainedLevel / gainedLabel`：客户端弹提示、重算战力都要用，
    * 免得它再回头查一遍配置。
@@ -684,12 +684,14 @@ export class RolesService {
     if (bindGold < bindGoldNeed) {
       throw BizException.conflict(BizCode.GROWTH_BIND_GOLD_NOT_ENOUGH, `绑定元宝不足：还需 ${bindGoldNeed - bindGold}`);
     }
-    // 后台配的晋升道具（#2377）：预检全部够才扣 —— 绑定元宝与道具任一项不足整单拒绝、不扣任何东西
+    // 后台配的升级 / 晋升道具（#2377 军衔，#2379 称号 / 战魂）：预检全部够才扣 ——
+    // 绑定元宝与道具任一项不足整单拒绝、不扣任何东西
+    const actionLabel = dto.kind === "rank" ? "晋升" : "升级";
     if (missingGoods.length > 0) {
       const detail = missingGoods.map((item) => `${item.id}（需 ${item.need} / 有 ${item.have}）`).join("、");
       throw new BizException(
         BizCode.GROWTH_COST_NOT_ENOUGH,
-        `晋升所需道具不足：${detail}`,
+        `${actionLabel}所需道具不足：${detail}`,
         HttpStatus.CONFLICT,
         { missing: missingGoods, targetLevel: target.key },
       );
@@ -700,7 +702,7 @@ export class RolesService {
     for (const [id, count] of costGoods) {
       this.takeGoodsFromBag(data, id, count, {
         code: BizCode.GROWTH_COST_NOT_ENOUGH,
-        message: `晋升所需道具不足：${id}`,
+        message: `${actionLabel}所需道具不足：${id}`,
       });
     }
     // 双槽位跟随（#1406）：从未手动切换过的槽位（仍等于推进前进度）跟着进度走到新阶，
@@ -736,8 +738,8 @@ export class RolesService {
    * 不必重算，但统一走一次无妨：输入没变输出就不变）。
    *
    * 校验全在服务端（客户端按钮置灰只是提前提示）：
-   * - 目标档必须在该线成长链上且**链序 ≤ 进度链序**（运营拖过 upgrade_order 后阶号
-   *   大小不再等于先后，按数值比较会放行「拖到后面的高阶」）；
+   * - 目标档必须在该线成长链上且**链序 ≤ 进度链序**（称号运营拖过 upgrade_order 后档位 id
+   *   大小不再等于先后，按数值比较会放行「拖到后面的高阶」；战魂按阶升序，链序即阶数）；
    * - `worn` 允许 0（不佩戴，隐藏名牌 / 灵体）；`effective` 不允许 0。
    */
   wearGrowth(accountId: string, roleId: string, dto: GrowthWearDto): RoleDto {
@@ -816,24 +818,24 @@ export class RolesService {
   }
 
   /**
-   * 一条成长线的「链序键序列」（严格按运营拖出来的顺序）
+   * 一条成长线的「链序键序列」
    *
-   * 称号的键是 `titles.id`（#1727：等级号已下线，行 id 只是身份）、战魂是阶数。
-   * 链序只认 `upgrade_order` —— 键的大小与先后无关，别在这里排序。
+   * 称号的键是 `titles.id`（#1727：等级号已下线，行 id 只是身份），链序只认 `upgrade_order`；
+   * 战魂的键是阶数，按阶数升序（没有成长列表，与军衔同口径）。
    */
   private growthChainKeys(kind: "title" | "soul"): number[] {
     return kind === "title"
       ? this.titles.listUpgrade().map((row) => row.id)
-      : this.souls.listUpgrade().map((row) => row.level);
+      : this.souls.listAll().map((row) => row.level);
   }
 
   /**
    * 算出某条成长线从 current 出发的下一阶
    *
-   * @returns 下一阶的 `{ key, label, bind_gold }`（key = 称号 id / 战魂阶数 / 军衔阶数）；
+   * @returns 下一阶的 `{ key, label, bind_gold, costs }`（key = 称号 id / 战魂阶数 / 军衔阶数）；
    *   已满阶返回 null
-   * @throws GROWTH_CHANNEL_LOCKED 称号当前档不在升级链上（运营把玩家已获得的称号切出了
-   *   upgrade 渠道，upgrade_order 已清空）——此时无法定位下一阶，拒绝续升
+   * @throws GROWTH_CHANNEL_LOCKED 当前档不在升级链上（称号被切出 upgrade 渠道导致
+   *   upgrade_order 清空，或战魂 / 军衔当前阶已被删除）——此时无法定位下一阶，拒绝续升
    */
   private resolveGrowthTarget(kind: GrowthKind, current: number): GrowthTarget | null {
     if (kind === "rank") {
@@ -843,14 +845,14 @@ export class RolesService {
     }
     const chain: GrowthTarget[] =
       kind === "title"
-        ? this.titles.listUpgrade().map((row) => ({ key: row.id, label: row.label, bind_gold: row.bind_gold }))
-        : this.souls.listUpgrade().map((row) => ({ key: row.level, label: row.label, bind_gold: row.bind_gold }));
+        ? this.titles.listUpgrade().map((row) => ({ key: row.id, label: row.label, bind_gold: row.bind_gold, costs: parseRebirthCosts(row.costs) }))
+        : this.souls.listAll().map((row) => ({ key: row.level, label: row.label, bind_gold: row.bind_gold, costs: parseRebirthCosts(row.costs) }));
     if (current <= 0) return chain[0] ?? null;
     const currentIndex = chain.findIndex((row) => row.key === current);
     if (currentIndex < 0) {
       throw BizException.conflict(
         BizCode.GROWTH_CHANNEL_LOCKED,
-        kind === "title" ? "当前称号不在可升级的成长链上，无法续升" : "当前战魂阶不在成长链上，无法续升",
+        kind === "title" ? "当前称号不在可升级的成长链上，无法续升" : "当前战魂阶已不存在，无法续升",
       );
     }
     return chain[currentIndex + 1] ?? null;

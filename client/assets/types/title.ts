@@ -1,3 +1,5 @@
+import type { ItemCost } from "../ui/utils/net/ApiModels";
+
 /** 称号单级属性加成（数值为该等级的总额，升级后整体替换不叠加，与战魂同构） */
 export interface TitleAttributes {
   maxHp: number;
@@ -32,8 +34,10 @@ export interface TitleLevelConfig {
   label: string;
   /** 描述 */
   description: string;
-  /** 升到该档消耗的绑定元宝（服务端 `titles.bind_gold`，管理端成长列表可改） */
+  /** 升到该档消耗的绑定元宝（服务端 `titles.bind_gold`，管理端编辑弹窗可改） */
   bindGold: number;
+  /** 升到该档额外消耗的道具清单（管理端 `titles.costs`，只含后台物品配置里的 item；空 = 无额外道具） */
+  costs: ItemCost[];
   /** 头顶外显与弹窗展示的称号动画（resources 下的散图帧目录，不含扩展名，如 title/_13009） */
   animation: string;
   /** 动画每秒帧数 */

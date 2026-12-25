@@ -1,7 +1,7 @@
-import { _decorator, Prefab } from "cc";
+import { _decorator, Label, Node, Prefab } from "cc";
 import { GrowthUpgradeBodyBase } from "./GrowthUpgradeBodyBase";
 
-const { ccclass } = _decorator;
+const { ccclass, property } = _decorator;
 
 /**
  * 军衔进阶弹窗**本体**组件（#1603 批 3c → #1857 批 1 收进公共基类）
@@ -23,6 +23,7 @@ const { ccclass } = _decorator;
  *
  * 三窗同源（growthCardList / growthCenter / growthCost 一处改三窗同变），契约结构也一致，
  * 只有节点名前缀与中栏槽位不同（军衔是徽记 `rank_badge_slot`）。
+ * 晋升材料区与转生同构（#2379）：标题「晋升条件」/ 横向槽位容器 / 材料不足提示行。
  */
 export const rankUpgradeDialogPrefab = {
   name: "RankUpgradeDialog",
@@ -39,7 +40,7 @@ export const rankUpgradeDialogPrefab = {
     infoSlot: "rank_info_slot",
     /** 右栏属性列表槽位 */
     attributeSlot: "rank_attribute_slot",
-    /** 右栏消耗区分隔线与两行 kv */
+    /** 右栏消耗区分隔线与两行 kv（晋升条件 = 前一阶军衔名 / 绑定元宝 = 该阶所需元宝数） */
     divider: "rank_cost_divider",
     cost: "rank_cost",
     costValue: "rank_cost_value",
@@ -47,6 +48,10 @@ export const rankUpgradeDialogPrefab = {
     balanceValue: "rank_balance_value",
     /** 升级 / 晋升按钮 */
     upgradeButton: "rank_upgrade_button",
+    /** 晋升材料区：标题 / 横向槽位容器（挂 Slot.prefab + GoodSlot.prefab）/ 材料或元宝不足提示行 */
+    conditions: "conditions",
+    conditionItems: "condition_items",
+    errors: "errors",
   },
 };
 
@@ -61,4 +66,19 @@ export default class RankUpgradeBody extends GrowthUpgradeBodyBase {
     return RankUpgradeBody.prefab;
   }
 
+  /** 晋升所需道具横向布局容器（运行时按该阶 costs 逐项挂 Slot.prefab + GoodSlot.prefab） */
+  @property({ type: Node })
+  public conditionItemsNode: Node | null = null;
+
+  /** 晋升消耗不足提示行（绑定元宝 / 道具缺口；TextLabel 实例，Label 现取） */
+  @property({ type: Node })
+  public errorsNode: Node | null = null;
+
+  public get errors(): Label | null {
+    return this.errorsNode?.getComponent(Label) ?? null;
+  }
+
+  public isComplete(): boolean {
+    return super.isComplete() && !!this.conditionItemsNode && !!this.errors;
+  }
 }

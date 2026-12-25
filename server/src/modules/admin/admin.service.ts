@@ -377,7 +377,7 @@ export class AdminService {
       materializeGrowthWear(
         next,
         this.titles.listUpgrade().map((row) => row.id),
-        this.souls.listUpgrade().map((row) => row.level),
+        this.souls.listAll().map((row) => row.level),
         this.nobleBonusTitleKeys(row),
       );
     }

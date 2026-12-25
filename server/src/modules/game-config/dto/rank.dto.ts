@@ -16,35 +16,21 @@ import {
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { RankRow } from "../../../database/rows";
 import { RANK_TIERS } from "../../../common/constants/game-enums";
-import { parseRebirthCosts, RebirthCost } from "../../../common/constants/rebirth-runtime";
+import { parseRebirthCosts } from "../../../common/constants/rebirth-runtime";
+import {
+  GROWTH_BIND_GOLD_MAX,
+  ITEM_COSTS_MAX,
+  ItemCostDto,
+  ItemCostInputDto,
+} from "./item-cost.dto";
 import { ConfigAttributesDto, ConfigAttributeRangeDto, SoulRowShape } from "./title.dto";
 
 /** 名称 / 描述 / 大段名的长度上限（与称号同一档） */
 export const RANK_LABEL_MAX = 20;
 /** 军衔晋升消耗上限（与转生费用 `REBIRTH_BIND_GOLD_COST_MAX` 同档） */
-export const RANK_BIND_GOLD_MAX = 999_999_999;
+export const RANK_BIND_GOLD_MAX = GROWTH_BIND_GOLD_MAX;
 export const RANK_TIER_MAX = 20;
 export const RANK_DESCRIPTION_MAX = 200;
-/** 军衔晋升最多配几种所需道具（与转生 `REBIRTH_COSTS_MAX` 同档） */
-export const RANK_COSTS_MAX = 20;
-/** 军衔晋升单项道具数量上限（与转生 `REBIRTH_COST_COUNT_MAX` 同档） */
-export const RANK_COST_COUNT_MAX = 999_999;
-/** 军衔晋升道具 id 长度上限 */
-export const RANK_COST_ID_MAX = 64;
-/** 军衔晋升所需道具的类别取值域（与转生一致：只收后台「物品配置」里的物品道具） */
-export const RANK_COST_KINDS: readonly RebirthCost["kind"][] = ["item"];
-
-/** 一条军衔晋升所需道具（响应 / 快照同形） */
-export class RankCostDto {
-  @ApiProperty({ description: "消耗类别：固定为 item（后台「物品配置」里的物品道具；绑定元宝走 bindGold）", enum: RANK_COST_KINDS })
-  kind: RebirthCost["kind"];
-
-  @ApiProperty({ description: "道具 id（items 表里的一行）" })
-  id: string;
-
-  @ApiProperty({ description: "所需数量" })
-  count: number;
-}
 
 /** 管理端看到的一条军衔配置 */
 export class RankDto {
@@ -65,9 +51,9 @@ export class RankDto {
 
   @ApiProperty({
     description: "晋到该阶所需物品道具清单（与转生 costs 同口径：只含后台「物品配置」里的物品；空数组 = 无额外道具）",
-    type: [RankCostDto],
+    type: [ItemCostDto],
   })
-  costs: RankCostDto[];
+  costs: ItemCostDto[];
 
   @ApiProperty({ description: "八项属性加成", type: ConfigAttributesDto })
   attributes: ConfigAttributesDto;
@@ -171,15 +157,15 @@ export class UpdateRankDto {
   bindGold?: number;
 
   @ApiPropertyOptional({
-    description: `晋到该阶所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 ${RANK_COSTS_MAX} 条，同 id 不得重复；只收后台「物品配置」里的物品）`,
-    type: [RankCostDto],
+    description: `晋到该阶所需物品道具清单（传了就整份替换：删一行 = 不再需要；空数组 = 清空；最多 ${ITEM_COSTS_MAX} 条，同 id 不得重复；只收后台「物品配置」里的物品）`,
+    type: [ItemCostDto],
   })
   @IsOptional()
   @IsArray({ message: "所需道具清单必须是数组" })
-  @ArrayMaxSize(RANK_COSTS_MAX, { message: `所需道具清单最多 ${RANK_COSTS_MAX} 条` })
+  @ArrayMaxSize(ITEM_COSTS_MAX, { message: `所需道具清单最多 ${ITEM_COSTS_MAX} 条` })
   @ValidateNested({ each: true })
-  @Type(() => RankCostInputDto)
-  costs?: RankCostInputDto[];
+  @Type(() => ItemCostInputDto)
+  costs?: ItemCostInputDto[];
 
   @ApiPropertyOptional({
     description: "八项属性（**整份提交、整份替换**，不传则不改；区间型要求 0 ≤ min ≤ max）",
@@ -189,26 +175,4 @@ export class UpdateRankDto {
   @ValidateNested()
   @Type(() => ConfigAttributesDto)
   attributes?: ConfigAttributesDto;
-}
-
-/** 一条晋升所需道具的入参（编辑军衔用；与转生 `RebirthCostInputDto` 同形） */
-export class RankCostInputDto {
-  @ApiProperty({ description: "消耗类别：固定为 item", enum: RANK_COST_KINDS })
-  @IsIn(RANK_COST_KINDS, { message: `消耗类别只能是 ${RANK_COST_KINDS.join(" / ")}` })
-  kind: RebirthCost["kind"];
-
-  @ApiPropertyOptional({
-    description: "道具 id（必须是后台「物品配置」items 表里的 id；绑定元宝走独立的 bindGold 字段）",
-    maxLength: RANK_COST_ID_MAX,
-  })
-  @IsOptional()
-  @IsString({ message: "道具 id 必须是字符串" })
-  @MaxLength(RANK_COST_ID_MAX, { message: `道具 id 最长 ${RANK_COST_ID_MAX} 个字符` })
-  id?: string;
-
-  @ApiProperty({ description: "所需数量", minimum: 1, maximum: RANK_COST_COUNT_MAX })
-  @IsInt({ message: "消耗数量必须是整数" })
-  @Min(1, { message: "消耗数量至少为 1" })
-  @Max(RANK_COST_COUNT_MAX, { message: `消耗数量不能超过 ${RANK_COST_COUNT_MAX}` })
-  count: number;
 }

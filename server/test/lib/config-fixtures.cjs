@@ -183,11 +183,11 @@ function seedTitles(dbPath, rows) {
   withDb(dbPath, (db) => {
     const stmt = db.prepare(
       `INSERT INTO titles
-        (id, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
+        (id, label, description, animation, animation_frame_rate, bind_gold, costs, acquire_channel, upgrade_order,
          max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
          magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const row of rows) {
       stmt.run(
@@ -197,6 +197,7 @@ function seedTitles(dbPath, rows) {
         row.animation ?? `title/${row.id}`,
         row.animationFrameRate ?? 10,
         row.bindGold ?? 0,
+        JSON.stringify(row.costs ?? []),
         row.acquireChannel ?? "unavailable",
         row.upgradeOrder ?? null,
         ...attributeColumnValues(row.attributes),
@@ -212,7 +213,7 @@ function seedSouls(dbPath, rows) {
   withDb(dbPath, (db) => {
     const stmt = db.prepare(
       `INSERT INTO souls
-        (level, label, description, animation, animation_frame_rate, bind_gold, upgrade_order,
+        (level, label, description, animation, animation_frame_rate, bind_gold, costs,
          max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
          magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
@@ -226,7 +227,7 @@ function seedSouls(dbPath, rows) {
         row.animation ?? `soul/${row.level}`,
         row.animationFrameRate ?? 10,
         row.bindGold ?? 0,
-        row.upgradeOrder ?? null,
+        JSON.stringify(row.costs ?? []),
         ...attributeColumnValues(row.attributes),
         now,
       );
