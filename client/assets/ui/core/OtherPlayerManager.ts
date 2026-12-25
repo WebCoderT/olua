@@ -18,7 +18,7 @@ import MonsterManager from "./MonsterManager";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { getDirectionByVector } from "../utils/battle/BattleMath";
 import { getHitWindowId } from "../utils/input/Pointer";
-import { getDirectionIndex } from "../../configs/animation";
+import { getDirectionIndex, skillActionSpeedOf } from "../../configs/animation";
 import NetDiagnostics from "../utils/net/NetDiagnostics";
 import ServerClock from "../utils/net/ServerClock";
 import SocialStore from "./SocialStore";
@@ -559,14 +559,16 @@ export default class OtherPlayerManager {
 
   /** 按已算好的朝向播出手动画与两条特效（playAction 的落地点，延迟路径与立即路径共用） */
   private static playActionNow(view: OtherPlayerView, config: ReturnType<typeof findSkillConfig> & object, direction: DIRECTION, action: PlayerActionEntry): void {
-    view.appearance.playRemoteAction(config.action, direction);
+    // 动作速度（#2389）：按服务端广播的技能等级取同一份技能配置的档位；旧服务端没带等级 = 继承基础倍率
+    const actionSpeed = action.l && action.l >= 1 ? skillActionSpeedOf(config, action.l) : 0;
+    view.appearance.playRemoteAction(config.action, direction, actionSpeed);
     // 动作伴随特效（#1742）：永远贴施法者，按同一朝向取 8 方向偏移；步频随互见帧（#1981）
     const actor = { speedRate: view.source.speedRate };
-    EffectManager.play(config, view.node, actor, direction);
+    EffectManager.play(config, view.node, actor, direction, actionSpeed);
     // 目标伴随特效（#2117）：技能配了 `target_effect_id` 才有 —— 不补这一条，配置「只有目标
     // 特效」的技能（火雨 / 地钉 / 基础道术）在别人屏幕上一点特效都看不到
     const point = this.targetEffectPointOf(config, action);
-    if (point) EffectManager.playTargetAt(config, point, actor);
+    if (point) EffectManager.playTargetAt(config, point, actor, actionSpeed);
   }
 
   /**

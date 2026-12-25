@@ -33,6 +33,8 @@ import { readOnlyHint } from "../components/form-bits";
 // 两边各写一个的话，「表单放行、落库被 DTO 400」这种漂移永远查不出来
 import { SKILL_COOLDOWN_LIMIT, SKILL_COOLDOWN_MAX_LEVELS } from "../../../server/src/common/constants/skill-cooldown";
 import { SKILL_MP_COST_LIMIT, SKILL_MP_COST_MAX_LEVELS } from "../../../server/src/common/constants/skill-mp-cost";
+// 按等级动作速度（#2389）：与服务端 skill-action-speed 同一份档数上限 / 单档限界
+import { SKILL_ACTION_SPEED_LIMIT, SKILL_ACTION_SPEED_MAX_LEVELS } from "../../../server/src/common/constants/skill-action-speed";
 // id 段位规则（#1696）：与接口 400 用同一份正则与同一句提示 —— 表单放行、落库被拒的漂移
 // 比「两边都拦」更难查
 import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
@@ -96,12 +98,19 @@ function coefficientSummary(item: Skill): string {
  * 取三者上限的最小值：服务端 `cooldowns` / `mpCosts` 各 50 档，但 `damageCoefficients`
  * 上限 20（DTO `@ArrayMaxSize(20)`）—— 只按 50 档放行，加到 21 级的技能保存时必被 400 打回。
  */
-const SKILL_LEVEL_MAX_LEVELS = Math.min(SKILL_COOLDOWN_MAX_LEVELS, SKILL_MP_COST_MAX_LEVELS, 20);
+const SKILL_LEVEL_MAX_LEVELS = Math.min(
+  SKILL_COOLDOWN_MAX_LEVELS,
+  SKILL_MP_COST_MAX_LEVELS,
+  SKILL_ACTION_SPEED_MAX_LEVELS,
+  20,
+);
 
 /** 等级表的一行：第 N 行 = 第 N 级，冷却 / 蓝耗 / 伤害系数共用同一个等级 */
 interface SkillLevelRow {
   cooldown: string;
   mpCost: string;
+  /** 动作速度（轮/秒，#2389）：留空 / 0 = 该级继承角色该动作的基础倍率 */
+  actionSpeed: string;
   baseType: string;
   baseTypeRate: string;
 }
@@ -214,12 +223,15 @@ interface SkillForm {
 function mergeSkillLevels(
   cooldowns: readonly number[],
   mpCosts: readonly number[],
+  actionSpeeds: readonly number[],
   coefficients: readonly DamageCoefficient[],
 ): SkillLevelRow[] {
-  const length = Math.max(cooldowns.length, mpCosts.length, coefficients.length);
+  const length = Math.max(cooldowns.length, mpCosts.length, actionSpeeds.length, coefficients.length);
   return Array.from({ length }, (_, index) => ({
     cooldown: index < cooldowns.length ? String(cooldowns[index]) : "",
     mpCost: index < mpCosts.length ? String(mpCosts[index]) : "",
+    // 旧技能 actionSpeeds = [] → 留空（校验与提交按 0 = 继承处理），不拦住保存
+    actionSpeed: index < actionSpeeds.length ? String(actionSpeeds[index]) : "",
     baseType: index < coefficients.length ? coefficients[index].baseType : "",
     baseTypeRate: index < coefficients.length ? String(coefficients[index].baseTypeRate) : "",
   }));
@@ -242,7 +254,7 @@ function toForm(item: Skill): SkillForm {
     targetEffectId: String(item.targetEffect?.id ?? 0),
     // 释放音效（#1767）：接口原样下发路径（空串 = 不播）
     castAudio: item.castAudio ?? "",
-    tiers: mergeSkillLevels(item.cooldowns ?? [], item.mpCosts ?? [], item.damageCoefficients ?? []),
+    tiers: mergeSkillLevels(item.cooldowns ?? [], item.mpCosts ?? [], item.actionSpeeds ?? [], item.damageCoefficients ?? []),
     distance: String(item.distance),
     aoeRadius: String(item.aoeRadius ?? 0),
     maxTargets: String(item.maxTargets ?? 0),
@@ -296,11 +308,13 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
     canAuto: true,
     statusId: "",
-    // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级；第一档倍率可调（空则补物攻 ×1）
+    // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级；动作速度是纯演出项，基础攻击也允许调（留空 = 继承角色基础倍率）；
+    // 第一档倍率可调（空则补物攻 ×1）
     tiers: [
       {
         cooldown: "1",
         mpCost: "0",
+        actionSpeed: first?.actionSpeed?.trim() ? first.actionSpeed : "",
         baseType: first?.baseType || "physicalAttack",
         baseTypeRate: first?.baseTypeRate?.trim() ? first.baseTypeRate : "1",
       },
@@ -614,6 +628,15 @@ function SkillEditDialog({
       const mpMessage = checkNumber(row.mpCost, { name: `第 ${level} 级的耗蓝`, min: 0, max: SKILL_MP_COST_LIMIT, int: true });
       if (mpMessage) problems.push(mpMessage);
     }
+    // 动作速度可留空（= 0 = 继承角色基础倍率）；填了就必须是 0~上限 的数字
+    if (row.actionSpeed.trim() !== "") {
+      const speedMessage = checkNumber(row.actionSpeed, {
+        name: `第 ${level} 级的动作速度`,
+        min: 0,
+        max: SKILL_ACTION_SPEED_LIMIT,
+      });
+      if (speedMessage) problems.push(speedMessage);
+    }
     // 伤害系数只属于伤害技能（#1680）：状态技能整份清空、也不校验残留列 ——
     // 否则把一条技能从主动改成状态后，会卡在「第 3 级的倍率必须是数字」这种无关红字上
     if (!isStatusSkill) {
@@ -669,6 +692,8 @@ function SkillEditDialog({
       castAudio: form.castAudio.trim(),
       cooldowns: tierRows.map((row) => Number(row.cooldown)),
       mpCosts: tierRows.map((row) => Number(row.mpCost)),
+      // 留空 = 0 = 该级继承角色基础倍率（#2389）；与冷却 / 蓝耗同源于 tierRows
+      actionSpeeds: tierRows.map((row) => (row.actionSpeed.trim() === "" ? 0 : Number(row.actionSpeed))),
       distance: Number(form.distance),
       aoeRadius: Number(form.aoeRadius),
       maxTargets: Number(form.maxTargets),
@@ -1016,8 +1041,8 @@ function SkillEditDialog({
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-medium text-ink-4">
             {locked
-              ? "按等级配置（基础攻击固定：1 级、冷却 1 秒、蓝耗 0 点，倍率可调，不能加档）"
-              : `按等级配置（冷却 / 蓝耗 / 伤害系数共用同一等级，最多 ${SKILL_LEVEL_MAX_LEVELS} 级；0 = 不限制冷却 / 不消耗法力）`}
+              ? "按等级配置（基础攻击固定：1 级、冷却 1 秒、蓝耗 0 点，动作速度与倍率可调，不能加档）"
+              : `按等级配置（冷却 / 蓝耗 / 动作速度 / 伤害系数共用同一等级，最多 ${SKILL_LEVEL_MAX_LEVELS} 级；冷却 0 = 不限制、动作速度留空或 0 = 继承角色基础倍率）`}
           </span>
           {locked ? null : (
             <Button
@@ -1034,6 +1059,7 @@ function SkillEditDialog({
                     {
                       cooldown: last?.cooldown ?? "1",
                       mpCost: last?.mpCost ?? "0",
+                      actionSpeed: last?.actionSpeed ?? "",
                       baseType: last?.baseType || "physicalAttack",
                       baseTypeRate: last?.baseTypeRate?.trim() ? last.baseTypeRate : "1",
                     },
@@ -1056,6 +1082,7 @@ function SkillEditDialog({
               <span className="w-12 shrink-0" />
               <span className="w-24">冷却（秒）</span>
               <span className="w-24">耗蓝（点）</span>
+              <span className="w-28">动作速度（轮/秒）</span>
               {isStatusSkill ? null : (
                 <>
                   <span className="w-32">收益基数</span>
@@ -1087,6 +1114,18 @@ function SkillEditDialog({
                   value={row.mpCost}
                   disabled={locked}
                   onChange={(event) => setTier(index, "mpCost", event.target.value)}
+                />
+              </div>
+              <div className="w-28">
+                <Input
+                  type="number"
+                  min={0}
+                  max={SKILL_ACTION_SPEED_LIMIT}
+                  step={0.5}
+                  placeholder="继承"
+                  aria-label={`第 ${index + 1} 级动作速度`}
+                  value={row.actionSpeed}
+                  onChange={(event) => setTier(index, "actionSpeed", event.target.value)}
                 />
               </div>
               {isStatusSkill ? null : (
@@ -1133,7 +1172,7 @@ function SkillEditDialog({
         </div>
         {isStatusSkill ? (
           <p className="mt-2 rounded-xl border border-dashed border-line bg-surface-0/30 px-4 py-2 text-xs text-ink-5">
-            状态技能没有伤害系数：收益写在「状态配置」的等级调整表里，这里只配冷却与蓝耗。
+            状态技能没有伤害系数：收益写在「状态配置」的等级调整表里，这里只配冷却、蓝耗与动作速度。
             保存时库里若有残留系数会被一并清空 —— 留着它们会把等级上限压在那几档上。
           </p>
         ) : null}

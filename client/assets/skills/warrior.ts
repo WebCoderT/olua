@@ -7,6 +7,7 @@ import LayerManager from "../ui/core/LayerManager";
 import CombatChannel from "../ui/utils/net/CombatChannel";
 import { getDirectionByVector, getDirectionToTarget } from "../ui/utils/battle/BattleMath";
 import { HAS_MOUSE } from "../ui/utils/input/Pointer";
+import { skillActionSpeedOf } from "../configs/animation";
 
 /**
  * 世界坐标向量一律从 cc 的零向量克隆而来（#2297 零豁免）
@@ -55,7 +56,7 @@ export function skillAttack(context: SkillContext) {
   // 音效跟着技能行走：运营在技能管理里给哪条技能选文件，释放它就播哪一声。
   // 本文件是全职业共用的三种释放实现，不该再有任何「哪个 id / 哪个职业特殊」的声音分支
   // 面向目标播放技能配置的动作动画（config.action）——表现立刻走，不等服务端的往返
-  caster.playSkillAttack(config.action, getDirectionToTarget(target, caster.node));
+  caster.playSkillAttack(config.action, getDirectionToTarget(target, caster.node), skillActionSpeedOf(config, context.level));
   // 玩家目标（#2119 PVP）：目标不是怪物，服务端按「打人」结算 —— `targetId` 传账号、
   // `monsterKey` 传空串、带 `pk` 标记。能不能打（地图 PK 开关 / 距离 / 队友）全在服务端判，
   // 这里只负责诚实地报「我打的是谁」。
@@ -100,7 +101,7 @@ function skillArea(context: SkillContext) {
     point.x === origin.x && point.y === origin.y
       ? caster.facing
       : getDirectionByVector(worldVec2(point.x - origin.x, point.y - origin.y));
-  caster.playSkillAttack(config.action, facing);
+  caster.playSkillAttack(config.action, facing, skillActionSpeedOf(config, context.level));
   context.groundPoint = point;
   CombatChannel.sendCast(config.id, "", "", { x: point.x, y: point.y });
 }
@@ -140,7 +141,7 @@ function areaPointOf(config: SkillConfig, origin: Vec3): Vec3 {
  */
 export function skillStatus(context: SkillContext) {
   const { config, caster } = context;
-  caster.playSkillAttack(config.action, caster.facing);
+  caster.playSkillAttack(config.action, caster.facing, skillActionSpeedOf(config, context.level));
   CombatChannel.sendCast(config.id, "", "");
 }
 
@@ -178,7 +179,7 @@ export function skillDash(context: SkillContext) {
   // 瞬移（相机同步跟随）→ 面向突进方向播放技能动作
   caster.setWorldPositionByTransfer(landing);
   const dashDirection = getDirectionByVector(offset);
-  caster.playSkillAttack(config.action, dashDirection);
+  caster.playSkillAttack(config.action, dashDirection, skillActionSpeedOf(config, context.level));
   // 突进不再单播落点特效（#1742）：技能只有一个「动作伴随特效」，由 SkillManager
   // 在释放流程末尾贴着施法者播
   //

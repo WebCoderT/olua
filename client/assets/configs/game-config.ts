@@ -1998,6 +1998,8 @@ export interface SkillSeedLike {
   cooldowns?: number[];
   /** 按等级的蓝耗（点法力；#1684。旧快照缺这一项时按空数组兜底 = 0，不消耗） */
   mpCosts?: number[];
+  /** 按等级的动作速度（轮/秒；#2389。0 = 继承角色基础倍率；旧快照缺这一项时按空数组兜底 = 全部继承） */
+  actionSpeeds?: number[];
   /** 施法距离：角色到落点的最大距离，超出无法释放（0 = 不限）。不是伤害半径 */
   distance: number;
   /** 伤害半径（区域/群体技能，以落点为中心；0 = 沿用施法距离，旧快照按 0 兜底） */
@@ -2179,6 +2181,14 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
       : [],
     mpCosts: Array.isArray(row.mpCosts)
       ? row.mpCosts.map((value) => Number(value)).filter((value) => Number.isFinite(value) && value >= 0)
+      : [],
+    // 按等级动作速度（#2389）：坏值 / 0 / 负数 → 0（该级继承角色基础倍率），保留下标不错位；
+    // 上限夹取在 skillActionSpeedOf（与服务端同值）；旧快照缺这一项 → 空数组 = 全部继承
+    actionSpeeds: Array.isArray(row.actionSpeeds)
+      ? row.actionSpeeds.map((value) => {
+          const speed = Number(value);
+          return Number.isFinite(speed) && speed > 0 ? speed : 0;
+        })
       : [],
     targetType: row.targetType as SkillTargetType,
     oeccupation: (row.occupation || OECCUPATION.ALL) as OECCUPATION,

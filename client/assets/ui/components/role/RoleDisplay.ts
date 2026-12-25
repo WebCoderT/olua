@@ -2,7 +2,7 @@ import { _decorator, CircleCollider2D, Component, isValid, Label, Node, RigidBod
 import StorageManager from "../../core/StorageManager";
 import { Role } from "../../../entities/Role";
 import { ACTION, DIRECTION } from "../../../types/animation";
-import { actionFinishTimeoutMarginSeconds } from "../../../configs/animation";
+import { actionFinishTimeoutMarginSeconds, resolveActionRate } from "../../../configs/animation";
 import { PHYSICS_PTM_RATIO, roleBody, roleRigid } from "../../../configs/role";
 import { SkillContextInput } from "../../../types/skill";
 import { autoBattle } from "../../../types/autoBattle";
@@ -99,6 +99,13 @@ export default class RoleDisplay extends Component {
   private attacking = false;
   /** 攻击锁期间待执行的完成回调（动画完整播放后调用） */
   private attackComplete: (() => void) | null = null;
+  /**
+   * 本次攻击动作的技能速度（每秒循环次数，#2389；0 = 继承角色基础倍率）
+   *
+   * 只在攻击锁期间有意义：`updateAnimationPlay` 每次重播动作都把它带给 `RoleAppearance`，
+   * 解锁 / 死亡时清回 0（后续待机 / 走 / 跑按角色基础倍率播）。
+   */
+  private attackSpeed = 0;
   /** 兜底解锁定时器（FINISHED 事件未触发时按动作时长解锁） */
   private attackTimeout: ReturnType<typeof setTimeout> | null = null;
   /** 死亡标记：死亡动画播完停最后一帧，期间锁全部操控与动作切换，直到复活（见 die / revive） */
@@ -231,7 +238,8 @@ export default class RoleDisplay extends Component {
    */
   private updateAnimationPlay() {
     if (!isValid(this.node) || !this.appearance || this.dead) return;
-    this.appearance.play(this.action, this.direction);
+    // 攻击锁期间的技能动作速度（#2389）一并带上；非攻击动作忽略这个参数
+    this.appearance.play(this.action, this.direction, this.attackSpeed);
   }
 
   //#endregion
@@ -481,20 +489,23 @@ export default class RoleDisplay extends Component {
    * 正在攻击（动画未播放完成）时返回 false，按下不产生任何反应
    * 动画完整播放完成（FINISHED）后解锁并回调 onComplete；FINISHED 未触发时按动作时长兜底解锁
    */
-  startAttack(action: ACTION, direction: DIRECTION, onComplete: () => void): boolean {
+  startAttack(action: ACTION, direction: DIRECTION, onComplete: () => void, actionSpeed = 0): boolean {
     if (this.dead || this.attacking) return false;
     this.attacking = true;
     this.direction = direction;
     this.action = action;
     this.attackComplete = onComplete;
+    // 技能按等级配置的动作速度（#2389）：0 = 继承角色该动作的基础倍率
+    this.attackSpeed = actionSpeed;
     this.updateAnimationPlay();
     // 兜底解锁：`speedRate` 是「这段动画每秒循环几次」（见 configs/animation.speedRate /
     // AnimationHelper.loopRateOf），所以一段动作的时长 = `1 / speedRate`，#1769 起按这个算。
     // 旧写法把循环数直接当秒数（`(rate + 余量) × 1000`，attack_far=4 → 5 秒）—— 那段锁在
     // `SkillManager.tryCast` 里排在冷却判定**之前**、且同动作的技能共用，于是「所有技能都像
     // 有几秒冷却」。动作锁一律跟随动画（#1749 起不再有可配的 castLockMs）
-    const rate = this.role.speedRate[action] ?? 1;
-    const animationLockMs = (1 / (rate > 0 ? rate : 1) + actionFinishTimeoutMarginSeconds) * 1000;
+    // #2389：技能配了动作速度就走技能速度（与 RoleAppearance 实际播放的速率同一个判据）
+    const rate = resolveActionRate(actionSpeed, this.role.speedRate[action]);
+    const animationLockMs = (1 / rate + actionFinishTimeoutMarginSeconds) * 1000;
     this.attackTimeout = setTimeout(() => this.onAttackFinished(), animationLockMs);
     return true;
   }
@@ -519,6 +530,7 @@ export default class RoleDisplay extends Component {
   private onAttackFinished() {
     if (!this.attacking) return;
     this.attacking = false;
+    this.attackSpeed = 0;
     if (this.attackTimeout !== null) {
       clearTimeout(this.attackTimeout);
       this.attackTimeout = null;
@@ -555,6 +567,7 @@ export default class RoleDisplay extends Component {
       this.attackTimeout = null;
     }
     this.attacking = false;
+    this.attackSpeed = 0;
     this.attackComplete = null;
     this.autoMove = null;
     this.setTarget(null);
@@ -665,9 +678,10 @@ export default class RoleDisplay extends Component {
   /**
    * 面向指定方向播放技能配置的动作动画（技能表现），动画播放完成前锁定移动与再次攻击
    * @param action 技能配置的动作（config.action）
+   * @param actionSpeed 本次出手的技能动作速度（每秒循环次数，#2389；0 = 继承角色基础倍率）
    */
-  playSkillAttack(action: ACTION, direction: DIRECTION) {
-    return this.startAttack(action, direction, () => {});
+  playSkillAttack(action: ACTION, direction: DIRECTION, actionSpeed = 0) {
+    return this.startAttack(action, direction, () => {}, actionSpeed);
   }
 
   //#endregion

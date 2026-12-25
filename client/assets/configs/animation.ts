@@ -137,6 +137,47 @@ export function isAttackAction(action: ACTION): boolean {
   return action.startsWith("attack");
 }
 
+/**
+ * 技能动作速度上限（每秒循环次数，#2389）
+ *
+ * 与 `server/src/common/constants/skill-action-speed.SKILL_ACTION_SPEED_LIMIT` 同值：
+ * 再快就低于一个渲染帧，只看得到闪烁而不是动作。服务端写入已夹取，这里是快照脏值的兜底。
+ */
+export const MAX_SKILL_ACTION_SPEED = 20;
+
+/**
+ * 技能在某一级的动作速度（每秒循环次数；0 = 未配置，继承角色该动作的基础倍率）(#2389)
+ *
+ * 与 `server/src/common/constants/skill-action-speed.actionSpeedOf` **同一套取档规则**：
+ * 下标 + 1 = 技能等级、空数组 / 0 = 继承、等级超出取最后一档、非法等级按 1 级。
+ * 技能实现算出来的值原样传给 `playSkillAttack` → `RoleDisplay.startAttack` 与
+ * `RoleAppearance.play`，由 `resolveActionRate` / `actionSpeedFactor` 统一决定最终速率。
+ */
+export function skillActionSpeedOf(skill: { actionSpeeds?: readonly number[] }, level: number): number {
+  const tiers = Array.isArray(skill?.actionSpeeds) ? skill.actionSpeeds : [];
+  if (tiers.length === 0) return 0;
+  const safeLevel = Number.isFinite(level) && level >= 1 ? Math.trunc(level) : 1;
+  const value = Number(tiers[Math.min(safeLevel, tiers.length) - 1]);
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.min(value, MAX_SKILL_ACTION_SPEED);
+}
+
+/** 本次出手的有效动作速度：技能配了就用技能速度，否则回落角色该动作的基础倍率（兜 1） */
+export function resolveActionRate(actionSpeed: number | undefined, baseRate: number | undefined): number {
+  if (typeof actionSpeed === "number" && Number.isFinite(actionSpeed) && actionSpeed > 0) return actionSpeed;
+  return typeof baseRate === "number" && Number.isFinite(baseRate) && baseRate > 0 ? baseRate : 1;
+}
+
+/**
+ * 引擎片段倍率（#2389）：角色动画片段是按 `role.speedRate` 烘焙好的（sample = 帧数 × 基础倍率），
+ * 所以「不同技能不同速度」不改片段，只在出手时设 `AnimationState.speed = 技能速度 / 基础倍率`；
+ * 1 = 按原片段播（未配置 / 继承默认）。
+ */
+export function actionSpeedFactor(actionSpeed: number | undefined, baseRate: number | undefined): number {
+  const base = typeof baseRate === "number" && Number.isFinite(baseRate) && baseRate > 0 ? baseRate : 1;
+  return resolveActionRate(actionSpeed, base) / base;
+}
+
 function fillAnimationMap(animationMap: Map<string, number[]>, actions: ACTION[], getFrameLength: (action: ACTION) => number) {
   animationMap.clear();
   let actionStartIndex = 0;

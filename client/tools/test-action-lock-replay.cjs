@@ -107,7 +107,7 @@ function audit(sources) {
     problems.push("RoleAppearance 没从 configs/animation 引入 isAttackAction");
   }
 
-  const playBody = bodyOf(appearance, "play(action: ACTION, direction: DIRECTION)");
+  const playBody = bodyOf(appearance, "play(action: ACTION, direction: DIRECTION, actionSpeed = 0)");
   if (!playBody) problems.push("找不到 RoleAppearance.play");
   else {
     const guardAt = playBody.indexOf("if (isAttackAction(action))");
@@ -131,7 +131,7 @@ function audit(sources) {
   }
 
   // ——③ playRemoteAction 同样硬切重播 ——
-  const remoteBody = bodyOf(appearance, "playRemoteAction(action: ACTION, direction: DIRECTION)");
+  const remoteBody = bodyOf(appearance, "playRemoteAction(action: ACTION, direction: DIRECTION, actionSpeed = 0)");
   if (!remoteBody) problems.push("找不到 RoleAppearance.playRemoteAction");
   else {
     const guardAt = remoteBody.indexOf("if (isAttackAction(action))");
