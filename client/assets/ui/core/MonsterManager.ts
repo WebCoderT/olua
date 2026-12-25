@@ -19,6 +19,7 @@ import SoundManager from "./SoundManager";
 import AnimationHelper from "../helpers/AnimationHelper";
 import GameUiHelper from "../helpers/GameUiHelper";
 import StorageManager from "./StorageManager";
+import RoleUIManager from "./RoleUIManager";
 import StatusManager from "./StatusManager";
 import GuideStore from "./GuideStore";
 import { GUIDE_EVENT } from "../../types/guide";
@@ -729,7 +730,7 @@ export default class MonsterManager {
     monster.hp = Math.max(0, hp);
     this.updateHead(target, monster);
     if (monster.hp > 0 && !killed) return;
-    // 死亡：先结算击杀奖励再注销数据（经验飘字要借还活着的节点定位）
+    // 死亡：先结算击杀奖励再注销数据（经验飘字飘在主角头顶，不依赖怪物节点）
     //
     // 这里**只有**服务端结算这一条路（#550 删掉了「本地口径」那条）：客户端没有伤害结算能力，
     // 也就不存在「本地打死一只怪」这种事。此前的 else 分支会让世界快照的清场白送一份经验
@@ -738,7 +739,9 @@ export default class MonsterManager {
       if (reward.exp > 0) {
         // 经验入账后的状态（level / exp / revision）在服务端已落账，照搬即可
         StorageManager.applyKillReward(reward);
-        GameUiHelper.showExpGain(target, reward.exp);
+        // 经验是主角获得的，飘在主角头顶（不是被击杀的怪物身上）
+        const roleNode = RoleUIManager.getRoleDisplayNode();
+        if (roleNode) GameUiHelper.showExpGain(roleNode, reward.exp);
       }
       // #804：掉落**不在这里铺**了。铺地只走服务端的 `dropSpawn` 广播（同图所有人同一条路），
       // `reward.drops` 现在只用来对账（它带 dropId，但不参与落节点 —— docs/18 §4.3）。

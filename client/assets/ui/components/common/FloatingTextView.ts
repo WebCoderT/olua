@@ -7,23 +7,23 @@ const { ccclass, property } = _decorator;
 /**
  * 飘字 prefab 的数据接口（#2287）
  *
- * `ui/prefabs/lib/FloatingText.prefab` 烘死九种飘字的几何 / 字号 / 配色 / 描边（普通与错误提示、
- * 伤害 / 格挡 / MISS、战力升降、技能、经验）；本组件只按数据切一个槽 active、写动态文案、
+ * `ui/prefabs/lib/FloatingText.prefab` 烘死十种飘字的几何 / 字号 / 配色 / 描边（普通与错误提示、
+ * 伤害 / 格挡 / MISS、战力升降、技能、经验、生命回复）；本组件只按数据切一个槽 active、写动态文案、
  * 摆位 / 计时 / 播上浮淡出。缺 prefab 或缺槽一律 fail-fast，不留代码手拼兜底。
  *
- * 九种样式的字号与配色全部在 prefab 里定版，运行时零样式赋值。
+ * 十种样式的字号与配色全部在 prefab 里定版，运行时零样式赋值。
  */
 export type FloatingTextKind =
   | "tip_message" | "tip_error"
   | "damage" | "damage_blocked" | "damage_miss"
   | "combat_up" | "combat_down"
-  | "skill" | "exp";
+  | "skill" | "exp" | "heal";
 
 type SlotName =
   | "tipMessageNode" | "tipErrorNode"
   | "damageNode" | "damageBlockedNode" | "damageMissNode"
   | "combatUpNode" | "combatDownNode"
-  | "skillNode" | "expNode";
+  | "skillNode" | "expNode" | "healNode";
 
 const SLOT_OF: Record<FloatingTextKind, SlotName> = {
   tip_message: "tipMessageNode",
@@ -35,6 +35,7 @@ const SLOT_OF: Record<FloatingTextKind, SlotName> = {
   combat_down: "combatDownNode",
   skill: "skillNode",
   exp: "expNode",
+  heal: "healNode",
 };
 
 @ccclass("FloatingTextView")
@@ -88,13 +89,14 @@ export default class FloatingTextView extends Component {
   @property({ type: Node }) public combatDownNode: Node | null = null;
   @property({ type: Node }) public skillNode: Node | null = null;
   @property({ type: Node }) public expNode: Node | null = null;
+  @property({ type: Node }) public healNode: Node | null = null;
 
   private current: Label | null = null;
 
   public isComplete(): boolean {
     const slots: SlotName[] = [
       "tipMessageNode", "tipErrorNode", "damageNode", "damageBlockedNode", "damageMissNode",
-      "combatUpNode", "combatDownNode", "skillNode", "expNode",
+      "combatUpNode", "combatDownNode", "skillNode", "expNode", "healNode",
     ];
     return slots.every((slot) => {
       const node = this[slot];
@@ -106,7 +108,7 @@ export default class FloatingTextView extends Component {
   public apply(kind: FloatingTextKind, text: string): void {
     const slots: SlotName[] = [
       "tipMessageNode", "tipErrorNode", "damageNode", "damageBlockedNode", "damageMissNode",
-      "combatUpNode", "combatDownNode", "skillNode", "expNode",
+      "combatUpNode", "combatDownNode", "skillNode", "expNode", "healNode",
     ];
     for (const slot of slots) {
       const node = this[slot]!;

@@ -762,10 +762,10 @@ export const uiTexts = {
   label_damage_block: "格挡 {value}",
   /** 闪避飘字 */
   label_damage_miss: "闪避",
-  /** 技能释放飘字（{skill}） */
-  label_skill_release: "释放{skill}",
   /** 经验飘字（{exp}） */
   label_exp_gain: "+{exp} 经验",
+  /** 生命回复飘字（{value} = 回复量） */
+  label_hp_gain: "+{value} 生命",
   /** 技能熟练等级后缀（N 级）/ 未学习 */
   label_skill_level: "{level} 级",
   label_skill_unlearned: "未学习",

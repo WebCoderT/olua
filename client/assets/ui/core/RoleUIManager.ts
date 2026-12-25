@@ -16,6 +16,8 @@ interface BottomBarView {
 
 /** 角色外观视图（主角换装刷新 + 头顶信息栏血量实时刷新 + 战魂/称号外显） */
 interface RoleDisplayView {
+  /** 主角节点（经验飘字等展示需要它的世界坐标） */
+  readonly node: Node;
   updateOutShow: (role: Role) => void;
   updateHead: (role: Role) => void;
   updateSoulShow: () => void;
@@ -143,6 +145,11 @@ export default class RoleUIManager {
   /** 注册主角视图（外观刷新） */
   static registerRoleDisplay(view: RoleDisplayView) {
     this.roleDisplay = view;
+  }
+
+  /** 主角节点（经验飘字等展示需要挂在主角世界坐标上）；主角尚未创建时为 null */
+  static getRoleDisplayNode(): Node | null {
+    return this.roleDisplay?.node ?? null;
   }
 
   /** 注册角色信息弹窗视图（由持有弹窗实例的 BottomBar 注册） */
