@@ -2128,6 +2128,19 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at INTEGER NOT NULL DEFAULT 0
       );
 
+      -- 动作速度与移动速度（#2391）：单行表，全服一份兜底默认。
+      -- 角色 / 怪物动作倍率各一列 JSON（键 = 动作枚举值，值 = 每秒循环次数），
+      -- 走 / 跑移动速度各一列整数（像素/秒）。缺行 / 坏数据由 SpeedSettingsService 自检报错，
+      -- 出厂行由配置快照导入 —— 启动不补行、不写默认值。
+      CREATE TABLE IF NOT EXISTS speed_settings (
+        id                 INTEGER PRIMARY KEY CHECK (id = 1),
+        role_speed_rate    TEXT    NOT NULL DEFAULT '{}',
+        monster_speed_rate TEXT    NOT NULL DEFAULT '{}',
+        walk_speed         INTEGER NOT NULL DEFAULT 0,
+        run_speed          INTEGER NOT NULL DEFAULT 0,
+        updated_at         INTEGER NOT NULL DEFAULT 0
+      );
+
       -- 装备外观（#695）：单行表，「哪个前后缀组合用哪个边框 / 详情背景」+「哪件特殊装备单独用哪个」。
       -- 四组各存一列 JSON 数组（15 组合 ×2 + 特殊装备自定义 ×2）；素材本体在客户端资源包，
       -- 服务端只存 key 字符串（与音效路径入库同一取向）。出厂值由服务常量 seed（INSERT OR IGNORE）。
@@ -2451,9 +2464,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // - #1334 曾加过 `classicWalkMode`（经典 / 连续两种模式），#1514 只保留经典走路，
     //   模式开关与 #1334 之前连续模式专用的 `waypointTolerance` 一起退役 —— 存量库里
     //   删掉这两个键，免得管理端/排查时看到「改了没效果」的死配置；
-    // - #1564 把走跑共用的 `classicStepLength` 拆成 `walkStepLength` / `runStepLength`，
-    //   并把原来写死在客户端的走 / 跑速度（2 / 4 物理单位 ≈ 64 / 128 px/s）搬进参数。
-    //   存量库把旧步长同时搬给走与跑，再删旧键；两个速度缺就补 64 / 128（手感与改动前一致）。
+    // - #1564 把走跑共用的 `classicStepLength` 拆成 `walkStepLength` / `runStepLength`。
+    //   存量库把旧步长同时搬给走与跑，再删旧键。
+    // - #2391 走 / 跑速度移到 `speed_settings`（管理端「动作速度」页）：存量库的
+    //   `walkSpeed` / `runSpeed` 键退役并删除。
     // 改代码不会让存量库的 JSON 长出新键，而 `RUNTIME_PARAM_KEYS` 启动自检会把缺键点名报错。
     // 幂等：键已在 / 已删就什么都不做
     {
@@ -2490,13 +2504,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
           parsed.runStepLength = parsed.walkStepLength;
           changed = true;
         }
-        if (parsed.walkSpeed === undefined) {
-          parsed.walkSpeed = 64;
-          changed = true;
-        }
-        if (parsed.runSpeed === undefined) {
-          parsed.runSpeed = 128;
-          changed = true;
+        // #2391：走 / 跑速度已移到 `speed_settings`（管理端「动作速度」页），
+        // 存量库里这两个键退役 —— 删掉，免得管理端 / 排查时看到改了没效果的死配置
+        for (const retired of ["walkSpeed", "runSpeed"]) {
+          if (retired in parsed) {
+            delete parsed[retired];
+            changed = true;
+          }
         }
         if (changed) {
           this.db

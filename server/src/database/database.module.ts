@@ -13,6 +13,7 @@ import { GrowthRepository } from "./repositories/growth.repository";
 import { RuntimeParamsRepository } from "./repositories/runtime-params.repository";
 import { CombatWeightsRepository } from "./repositories/combat-weights.repository";
 import { GuideSettingsRepository } from "./repositories/guide-settings.repository";
+import { SpeedSettingsRepository } from "./repositories/speed-settings.repository";
 import { RankRepository } from "./repositories/rank.repository";
 import { EquipmentRepository } from "./repositories/equipment.repository";
 import { EquipmentVariantRepository } from "./repositories/equipment-variant.repository";
@@ -168,6 +169,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     RuntimeParamsRepository,
     CombatWeightsRepository,
     GuideSettingsRepository,
+    SpeedSettingsRepository,
     SoulRepository,
     SkillRepository,
     StatusRepository,
@@ -255,6 +257,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     RuntimeParamsRepository,
     CombatWeightsRepository,
     GuideSettingsRepository,
+    SpeedSettingsRepository,
     SoulRepository,
     SkillRepository,
     StatusRepository,

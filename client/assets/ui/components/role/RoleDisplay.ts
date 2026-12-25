@@ -5,7 +5,7 @@ import { ACTION, DIRECTION } from "../../../types/animation";
 import { actionFinishTimeoutMarginSeconds, resolveActionRate } from "../../../configs/animation";
 import { PHYSICS_PTM_RATIO, roleBody, roleRigid } from "../../../configs/role";
 import { SkillContextInput } from "../../../types/skill";
-import { autoBattle } from "../../../types/autoBattle";
+import { speedSettings } from "../../../configs/speed";
 import LayerManager from "../../core/LayerManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { getDirectionByVector } from "../../utils/battle/BattleMath";
@@ -304,14 +304,14 @@ export default class RoleDisplay extends Component {
     }
     // 玩家操控优先（键盘 > 鼠标按下，随时接管），没有玩家输入时才走自动战斗写入的自动移动方向
     const intent = this.getMoveIntent();
-    // 走 / 跑两档速度是**像素/秒**（运营可配，#1564），刚体要的是物理单位（米/秒）
+    // 走 / 跑两档速度是**像素/秒**（运营在管理端「动作速度」页配，#1564 / #2391 全局一份），刚体要的是物理单位（米/秒）
     let speedPx: number;
     let moveVector: Vec2;
     if (intent) {
-      speedPx = intent.run ? autoBattle.runSpeed : autoBattle.walkSpeed;
+      speedPx = intent.run ? speedSettings.runSpeed : speedSettings.walkSpeed;
       moveVector = intent.vector;
     } else if (this.autoMove && this.autoMove.lengthSqr() > 0) {
-      speedPx = this.autoRun ? autoBattle.runSpeed : autoBattle.walkSpeed;
+      speedPx = this.autoRun ? speedSettings.runSpeed : speedSettings.walkSpeed;
       moveVector = this.autoMove;
     } else {
       // 直接赋值速度清零，解决漂移
@@ -504,7 +504,7 @@ export default class RoleDisplay extends Component {
     // `SkillManager.tryCast` 里排在冷却判定**之前**、且同动作的技能共用，于是「所有技能都像
     // 有几秒冷却」。动作锁一律跟随动画（#1749 起不再有可配的 castLockMs）
     // #2389：技能配了动作速度就走技能速度（与 RoleAppearance 实际播放的速率同一个判据）
-    const rate = resolveActionRate(actionSpeed, this.role.speedRate[action]);
+    const rate = resolveActionRate(actionSpeed, speedSettings.roleSpeedRate[action]);
     const animationLockMs = (1 / rate + actionFinishTimeoutMarginSeconds) * 1000;
     this.attackTimeout = setTimeout(() => this.onAttackFinished(), animationLockMs);
     return true;

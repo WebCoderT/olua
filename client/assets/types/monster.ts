@@ -82,13 +82,14 @@ export interface MonsterPresentation {
   positions: Vec2[];
   /**
    * 动作速度（值 = **每秒循环几次**，片段总时长 = `1 / 该值`，见 AnimationHelper.loopRateOf）：
-   * 快照带的逐怪覆盖与 configs 的 monsterDefaultSpeedRate 在落运行时表时已合成完毕，消费方直接用
+   * 快照带的逐怪覆盖与全局 `speed_settings.monsterSpeedRate`（configs/speed）在落运行时表时已合成完毕，消费方直接用
    */
   speedRate: SpeedRate;
   /**
    * 移动速度（**像素/秒**，服务端 AI 直接按此速度模拟）—— 与玩家速度不同尺：
-   * 玩家走 Box2D 刚体物理单位（运营配的 `walkSpeed` / `runSpeed` 是像素/秒，出厂 64 / 128，
-   * 按 PTM 32 折成刚体的 2 / 4，#1564），怪物这里没有物理放大，出厂 80 落在玩家步行与跑步之间。
+   * 玩家走 Box2D 刚体物理单位（运营在管理端「动作速度」页配的 `walkSpeed` / `runSpeed` 是像素/秒，
+   * 出厂 64 / 128，按 PTM 32 折成刚体的 2 / 4，#1564 / #2391），怪物这里没有物理放大，
+   * 出厂 80 落在玩家步行与跑步之间。
    * 客户端只用它算「向服务端坐标趋近」的步长（#670：游走与追击都是服务端模拟的），
    * 服务端用它模拟同一只怪同样的速度 —— 两边同速，画面才不会忽快忽慢
    */

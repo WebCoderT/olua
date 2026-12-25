@@ -73,23 +73,15 @@ export interface AutoBattleParams {
   /**
    * 左键（走）每一步的距离（像素，#1564）：点一下走这么多，按住则每走满一步接下一步。
    *
-   * 步长与速度是两件事：步长只决定「一步多远」，走多快由 `walkSpeed` 决定
+   * 步长与速度是两件事：步长只决定「一步多远」，走多快由 `speed_settings.walkSpeed` 决定
    * （`RolePointerInput` 按实际位移扣减步长，速度变了只改变一步的耗时）。
    * 旧键 `classicStepLength`（走跑共用）已在 #1564 拆成走 / 跑两个，启动迁移会搬值。
    */
   walkStepLength: number;
   /** 右键（跑）每一步的距离（像素，#1564）：与走步长独立，跑一步可以更远 */
   runStepLength: number;
-  /**
-   * 走路速度（像素/秒，#1564）：所有「走」的输入共用 —— 鼠标左键、键盘 WASD、
-   * 摇杆轻推、自动寻路的走路档。
-   *
-   * 客户端按 PTM 32 换算成 Box2D 刚体速度（64 px/s = 2 物理单位）；
-   * 上限 400 与服务端移动校验 `movement.maxSpeed`（出厂 400 px/s）同尺。
-   */
-  walkSpeed: number;
-  /** 跑步速度（像素/秒，#1564）：右键、Shift、摇杆推满、自动寻路的跑步档共用 */
-  runSpeed: number;
+  // #2391：走 / 跑速度（walkSpeed / runSpeed）已移到 `speed_settings`（管理端「动作速度」页），
+  // 与角色 / 怪物动作速度一起配置；这里只留步长（一步多远），速度统一由 speed_settings 下发。
   /** A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢 */
   cellSize: number;
   /** 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格 */
@@ -363,8 +355,6 @@ export const RUNTIME_PARAM_KEYS: Record<keyof RuntimeParams, string[]> = {
     "moveByRun",
     "walkStepLength",
     "runStepLength",
-    "walkSpeed",
-    "runSpeed",
     "cellSize",
     "clearance",
     "repathInterval",

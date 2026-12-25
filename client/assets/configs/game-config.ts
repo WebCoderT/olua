@@ -1,5 +1,6 @@
 import { Size, Vec2, Vec3 } from "cc";
 import type { BattleAttributes, LevelConfig } from "../types/common";
+import { ACTION } from "../types/animation";
 import type { TitleAcquireChannel, TitleAttributes, TitleLevelConfig } from "../types/title";
 import type { SoulAttributes, SoulLevelConfig } from "../types/soul";
 import type { RankAttributes, RankLevelConfig } from "../types/rank";
@@ -10,9 +11,8 @@ import type { Drug, DrugEffect, GiftPackGood, Goods, LevelScroll, Material, Mone
 import { GOOD_TYPE } from "../types/good";
 import type { MapConfig, MapId, NpcData } from "../types/map";
 import { OECCUPATION } from "../types/role";
-import type { SpeedRate } from "../types/animation";
-import { ACTION } from "../types/animation";
 import { directions } from "./animation";
+import { collectSpeedSettingsProblems, speedSettings } from "./speed";
 import type { DamageCoefficient, SkillBehavior, SkillData, SkillEffectConfig, SkillId } from "../types/skill";
 import { SkillTargetType, SkillType } from "../types/skill";
 import { applySkillDetailRows } from "./skill-detail";
@@ -107,7 +107,7 @@ import type {
  * | 12 | 任务注册表 | —（11 区派生） | `rebuildQuests` |
  * | 13 | 技能数据 | `skills` | `applySkillRows` → `applySkillData` |
  * | 14 | 时装 | `fashions` | `applyFashionRows` → `applyFashionData` |
- * | 15 | 怪物表现参数 | —（**纯演出**：动作速度倍率；行为参数已上服务端，见 #670） | —（常量） |
+ * | 15 | 怪物表现参数 | —（**纯演出**：动作速度倍率的兜底已移到全局 `speed_settings`，#2391；行为参数已上服务端，见 #670） | —（常量） |
  * | 16 | 怪物运行时表 | `monsters` / `monsterPresentations` | `applyMonsterRows` / `applyMonsterPresentations` |
  * | 17 | 商城分类与上架商品 | `mallCategories` / `mallGoods` | `applyMallCatalog` |
  * | 18 | 地图 | `maps` / `mapTypes` | `applyMapRows` |
@@ -225,6 +225,8 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "equipmentMeta", label: "装备规则", kind: "object" },
   { key: "runtimeParams", label: "运行时参数", kind: "object" },
   { key: "guideSteps", label: "新手引导步骤", kind: "array" },
+  // #2391：动作速度与走跑速度（全局兜底默认；技能等级 / 逐怪覆盖优先）
+  { key: "speedSettings", label: "动作速度与移动速度", kind: "object" },
   { key: "audio", label: "音效配置", kind: "array" },
   { key: "equipmentAppearance", label: "装备边框与详情背景", kind: "object" },
 ];
@@ -268,9 +270,11 @@ export function checkSnapshotContract(snapshot: unknown): SnapshotProblem[] {
       problems.push({ key: spec.key as string, label: spec.label, reason: `应该是对象，拿到的是 ${describeValue(raw)}` });
       continue;
     }
-    // 单值对象目前只有三段，各自的形状要求写在这里（比泛型写法好读）
+    // 单值对象各段各自的形状要求写在这里（比泛型写法好读）
     if (spec.key === "equipmentMeta") collectEquipmentMetaProblems(raw as Record<string, unknown>, problems);
     if (spec.key === "equipmentAppearance") collectEquipmentAppearanceProblems(raw as Record<string, unknown>, problems);
+    // #2391：动作速度与走跑速度（各项上下限与 server common/constants/speed-settings 同值）
+    if (spec.key === "speedSettings") collectSpeedSettingsProblems(raw as Record<string, unknown>, problems);
   }
   return problems;
 }
@@ -2503,35 +2507,12 @@ export function applyFashionRows(rows: FashionRow[]): void {
  * 这里一个字也不会影响服务端；更要紧的是，留着它们就等于默许本地再长出一套行为 ——
  * 那正是「同图两个人屏幕上同一只怪在两个地方打架」的成因。
  *
- * 余下唯一的东西是动作速度倍率：纯演出（帧率），与服务端无关。
+ * 动作速度倍率也搬走了（#2391）：全局兜底默认在服务端 `speed_settings`（管理端「动作速度」页，
+ * 随快照 `speedSettings` 段下发 → `configs/speed`），逐怪 `speed_rate` 仍随怪物表现行下发、
+ * 落表时合成；本区不再留本地出厂倍率表。
  */
 
-/**
- * 怪物默认动作速度（**每秒循环几次**，片段总时长 = `1 / 该值`，见 AnimationHelper.loopRateOf；
- * 与角色的 `defaultRoleSpeedRate` 同一口径 —— 两个表都叫 speedRate、含义也相同，
- * 区别只在「角色按键名分动作、怪物主要走 attack 一段」）
- * 怪物素材是统一帧规格（见 configs/animation 的 monsterActionSpecs：stand 4 帧 / walk·attack 6 帧 /
- * injured 2 帧 / die 10 帧，攻击段 #1247 起叫 attack）。
- *
- * #1254 起出厂数据已把五键速度**显式写进每行** `monster_presentation.speed_rate`（随快照下发，
- * 管理端怪物页逐怪可调）——本表从「唯一来源」降级为**兜底**：只有库行缺键时才生效，
- * 正常情况用不到。改这里的值必须同步改 server/scripts/oneoff-seed-monster-speed-rates.cjs
- * 的 SEED（test-monster-config 盯着两边一致），否则出厂怪与兜底速度静默分叉。
- */
-export const monsterDefaultSpeedRate: SpeedRate = {
-  [ACTION.STAND]: 1, // 4 帧 / 1 秒：缓慢的呼吸循环
-  [ACTION.WALK]: 1, // 6 帧 / 1 秒，与角色步行循环同速
-  [ACTION.RUN]: 1, // 角色跑动 6 帧 / 1 秒（怪物不用）
-  [ACTION.ATTACK]: 1, // 怪物攻击段 6 帧 / 1 秒（原 run 段，#1247）
-  [ACTION.ATTACK_NEAR]: 2, // 角色专用键；怪物演出已统一走 attack（#1251），此键对怪物不生效
-  [ACTION.ATTACK_SKILL_1]: 2,
-  [ACTION.TEST3]: 1,
-  [ACTION.ATTACK_FAR]: 2,
-  [ACTION.INJURED]: 2, // 受击只有 2 帧，0.5 秒抖一下
-  [ACTION.A1]: 1,
-  [ACTION.DIE]: 1, // 10 帧 / 1 秒：一秒倒地
-  [ACTION.TEST1]: 1,
-};
+
 //#endregion
 
 //#region 16 · 怪物运行时表（原 configs/monsterRuntime.ts）
@@ -2562,7 +2543,7 @@ function warnMissingOnce(key: string, what: string): void {
   console.warn(`[monsterRuntime] 怪物 ${key} 没有运行时${what}（GET /game-config 快照未到或服务端缺行），相关表现按退化口径处理`);
 }
 
-/** 落表：资源与表现行（快照 DTO → 运行时形状；speedRate 在这里与默认表合成，消费方直接用） */
+/** 落表：资源与表现行（快照 DTO → 运行时形状；speedRate 在这里与全局怪物默认合成，消费方直接用） */
 export function applyMonsterPresentation(
   key: string,
   row: {
@@ -2601,8 +2582,10 @@ export function applyMonsterPresentation(
       const point = row.positions?.[index];
       return Vec2.ZERO.clone().set(point?.x ?? 0, point?.y ?? 0);
     }),
-    // 快照只带「要改的动作」，其余动作走客户端默认（素材帧规格统一，见上面的怪物手感参数区）
-    speedRate: { ...monsterDefaultSpeedRate, ...(row.speedRate ?? {}) },
+    // #2391：快照只带「要改的动作」，其余动作走全局怪物默认（`speed_settings.monsterSpeedRate`，
+    // 管理端「动作速度」页；必须已先 applySpeedSettings —— applyConfigSnapshot 里排在
+    // applyContentSnapshot 之前），逐怪覆盖键优先
+    speedRate: { ...speedSettings.monsterSpeedRate, ...(row.speedRate ?? {}) },
     moveSpeed: row.moveSpeed,
     aggressive: row.aggressive,
     detectRange: row.detectRange,

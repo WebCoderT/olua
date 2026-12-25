@@ -66,6 +66,8 @@ export const AUDIT_TARGET_TYPES = [
   "runtimeParams",
   "combatWeights",
   "guideSteps",
+  // 动作速度与走跑移动速度（#2391）：一次改动影响全服动作节奏与移动，要能单独筛出来
+  "speedSettings",
   "equipmentAppearance",
   "moneyItem",
   // 礼包（#2170）：内容清单 / 价格改一次要能单独筛出来

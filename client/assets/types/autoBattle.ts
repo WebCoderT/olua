@@ -8,6 +8,8 @@ import { Color, Size } from "cc";
  * **#605 起行为数值由运营配置**：数据库是唯一书写处，
  * 管理端「运行时参数」页可改，随 `GET /game-config` 的 `runtimeParams.autoBattle` 段下发，
  * `applyAutoBattleParams` 逐键覆写。
+ * （#2391：走 / 跑速度已移到「动作速度」页的 `speed_settings`，见 `configs/speed`；
+ * 本表只剩寻路 / 选目标 / 步长等。）
  *
  * **#724 起可调字段无本地兜底**：初始全 0 / false = 快照没到（进游戏前契约已保证快照到达），
  * 服务端不下发的键就保持 0 —— 那是「配置缺了」的诚实表现，客户端不编一份出厂值顶着。
@@ -26,15 +28,12 @@ export const autoBattle = {
    * 左键（走）每一步的距离（像素；#1564 快照覆写）：点一下走这么多，
    * 按住则每走满一步接下一步（方向在步边界切换）。
    *
-   * 步长与速度分开：步长只管「一步多远」，一步走多久由 `walkSpeed` 决定。
+   * 步长与速度分开：步长只管「一步多远」，一步走多久由走 / 跑速度决定
+   *（#2391 起速度在全局 `speed_settings`，`configs/speed.speedSettings`，不在本表）。
    */
   walkStepLength: 0,
   /** 右键（跑）每一步的距离（像素；#1564）；与走步长独立 */
   runStepLength: 0,
-  /** 走路速度（像素/秒；#1564）：鼠标左键 / 键盘 / 摇杆 / 自动寻路的走路档共用 */
-  walkSpeed: 0,
-  /** 跑步速度（像素/秒；#1564）：右键 / Shift / 摇杆推满 / 自动寻路的跑步档共用 */
-  runSpeed: 0,
   /** A* 网格单元边长（像素），越小越贴合障碍、搜索越慢；快照覆写 */
   gridCellPx: 0,
   /** 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格，避免自动走位贴墙卡住；快照覆写 */
@@ -92,8 +91,6 @@ export interface AutoBattleTuning {
   moveByRun: boolean;
   walkStepLength: number;
   runStepLength: number;
-  walkSpeed: number;
-  runSpeed: number;
   /** 快照字段名（服务端 cellSize）→ 客户端 gridCellPx（映射见 applyAutoBattleParams） */
   cellSize?: number;
   gridCellPx: number;
@@ -131,11 +128,9 @@ export function applyAutoBattleParams(params: Partial<AutoBattleTuning> | undefi
   };
   autoBattle.maxTargetDistance = num(params.maxTargetDistance, autoBattle.maxTargetDistance);
   if (typeof params.moveByRun === "boolean") autoBattle.moveByRun = params.moveByRun;
-  // 走 / 跑步长与速度（#1564）：必须 ≥ 1（步长 0 = 一步都走不完；速度 0 = 迈不动）
+  // 走 / 跑步长（#1564）：必须 ≥ 1（步长 0 = 一步都走不完）；走 / 跑速度已移到全局 speed_settings（#2391）
   autoBattle.walkStepLength = rate(params.walkStepLength, autoBattle.walkStepLength);
   autoBattle.runStepLength = rate(params.runStepLength, autoBattle.runStepLength);
-  autoBattle.walkSpeed = rate(params.walkSpeed, autoBattle.walkSpeed);
-  autoBattle.runSpeed = rate(params.runSpeed, autoBattle.runSpeed);
   // 网格边长与重试次数必须 ≥ 1（0 会让寻路 / 放弃逻辑失去意义）
   // 快照字段叫 cellSize（服务端 DTO / 库列同名），客户端内部叫 gridCellPx；
   // 漏了这层映射会让 gridStep 保持 0 → PathGrid 算出 Infinity 格数直接崩。

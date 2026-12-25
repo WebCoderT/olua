@@ -391,13 +391,6 @@ export interface PlayerAppearance {
   ne: NobleEffectLike | null;
   /** 生效中的状态 id 列表（缩写 `st`，#1978；客户端按 id 查配置拿身上特效） */
   st: string[];
-  /**
-   * 动作速度倍率表（缩写 `sr`，#1981；缺省 = 旧服务端没带，按默认步频兜底）
-   *
-   * 原样来自存档 `data.speedRate`（客户端全权字段）—— 不带它远端动画永远按默认步频播，
-   * 节点位移却是真实速度，步频对不上就是滑步。
-   */
-  sr?: Record<string, number>;
 }
 
 /**

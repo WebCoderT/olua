@@ -4697,7 +4697,7 @@ function assertMonsterAttributeRanges(attributes: MonsterAttributesDto): void {
  *   给 `attackNear` 配了速度也不会播（客户端回退待机）—— 存进去等于假装生效；
  * - **值越界**：0 会让帧不动、负数会让 `AnimationState` 行为未定义。
  *
- * 空对象合法（= 清空回客户端 `monsterDefaultSpeedRate`），所以这里不看「有没有键」。
+ * 空对象合法（= 清空回全局默认 `speed_settings.monsterSpeedRate`），所以这里不看「有没有键」。
  */
 function assertMonsterSpeedRate(speedRate: Record<string, number>): void {
   const unknown = Object.keys(speedRate).filter((key) => !MONSTER_ACTION_KEYS.includes(key));
@@ -4723,7 +4723,7 @@ function assertMonsterSpeedRate(speedRate: Record<string, number>): void {
  *
  * 缺省字段补成库里现值：`aggressive` / `detectRange` / `moveSpeed` 不传就不改；
  * `speedRate` **不传 = 不改、传 `{}` = 清空回默认**（客户端是
- * `{...monsterDefaultSpeedRate, ...行里的覆盖}`，清空 = 让覆盖为空）。
+ * `{...speed_settings.monsterSpeedRate, ...行里的覆盖}`，清空 = 让覆盖为空）。
  * 几何列一个都不在这里出现 —— 那是生成器的地盘。
  */
 function mergeMonsterBehavior(current: MonsterPresentationRow, patch: UpdateMonsterPresentationDto): MonsterBehaviorRow {

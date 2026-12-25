@@ -33,6 +33,7 @@ import { AchievementDto } from "./achievement.dto";
 import { SoulDto } from "./soul.dto";
 import { TitleDto } from "./title.dto";
 import { GuideStepDto } from "./guide.dto";
+import { SpeedSettingsDto } from "./speed-settings.dto";
 import { AudioConfigDto } from "../../audio-setting/dto/audio-setting.dto";
 import { EquipmentAppearanceDto } from "./equipment-appearance.dto";
 import { IconDisplayEntryDto } from "./icon-display.dto";
@@ -349,6 +350,16 @@ export class GameConfigSnapshotDto {
   @ValidateNested({ each: true })
   @Type(() => GuideStepDto)
   guideSteps!: GuideStepDto[];
+
+  @ApiProperty({
+    description:
+      "动作速度与移动速度（#2391，单行）：角色各动作基础倍率 / 怪物默认动作倍率 / 走跑移动速度。\n\n" +
+      "**兜底默认**：技能按等级的 `actionSpeeds` 优先于角色动作倍率；逐怪 `speed_rate` 优先于怪物默认倍率；" +
+      "走 / 跑速度只在这里配（技能移速加成在客户端于它之上叠加）。客户端不再保留任何本地速度配置表",
+    type: SpeedSettingsDto,
+  })
+  @Type(() => SpeedSettingsDto)
+  speedSettings!: SpeedSettingsDto;
 
   @ApiProperty({
     description:

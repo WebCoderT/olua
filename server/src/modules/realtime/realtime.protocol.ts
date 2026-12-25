@@ -1138,13 +1138,8 @@ export interface RealtimePlayerAppearance {
   ne: RealtimeNobleEffectRecord | null;
   /** 生效中的状态 id 列表（缩写 `st`，#1978；含贵族特权虚拟状态，与主角 applyFromServer 同源） */
   st: string[];
-  /**
-   * 动作速度倍率表（缩写 `sr`，#1981；缺省 = 旧服务端没带，客户端按默认值兜底）
-   *
-   * 原样转发存档里的 `data.speedRate`（客户端全权字段，键是动作枚举值）——
-   * 不带它远端动画永远按默认步频播，而节点位移是真实速度，步频对不上就是滑步。
-   */
-  sr?: Record<string, number>;
+  // #2391：原动作速度倍率 `sr`（#1981，转发存档 data.speedRate）已下线 ——
+  // 动作速度统一走配置快照 `speedSettings`（全服一份兜底，技能等级再覆盖），不再随互见帧下发
 }
 
 /**

@@ -125,6 +125,9 @@ const CONFIG_TABLES = Object.freeze([
   "skill_books",
   "skills",
   "souls",
+  // 动作速度与走跑移动速度（#2391）：全服单行兜底默认。配置表 —— 各机器必须一致，
+  // 否则同一套技能在 A 机器 0.25s 打完、B 机器 0.5s，走跑速度也对不上
+  "speed_settings",
   "statuses",
   // 传送点（#1434）：表演配置 —— 运营维护的行要跟着 git 走（所在图 / 目标图都引用 maps）
   "teleports",

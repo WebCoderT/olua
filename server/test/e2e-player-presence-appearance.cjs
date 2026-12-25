@@ -198,10 +198,11 @@ function patchRoleData(roleId, patch) {
       "贵族常驻特效 ne 随充值额度现算（nobleGrantOf 同源）",
       entry && JSON.stringify(entry.ap.ne),
     );
+    // #2391：动作速度改为全局 speed_settings（快照 speedSettings 段），互见帧不再转发存档 speedRate
     check(
-      entry && entry.ap.sr && entry.ap.sr.walk === 1.5 && entry.ap.sr.attack_near === undefined,
-      "速度倍率 sr 原样转发且坏值（0）被清掉（#1981 消滑步）",
-      entry && JSON.stringify(entry.ap.sr),
+      entry && entry.ap && !("sr" in entry.ap),
+      "互见帧不再带 sr（旧档 speedRate 忽略，速度统一走全局 speed_settings）",
+      entry && JSON.stringify(entry.ap && entry.ap.sr),
     );
 
     const frames = [];

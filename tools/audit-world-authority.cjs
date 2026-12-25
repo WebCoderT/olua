@@ -294,8 +294,13 @@ function regionOf(source, index) {
     if (leaked.length > 0) {
       problem(MONSTER_CONFIG, 0, `configs/monster 又出现了怪物数值字段（${leaked.join("/")}）—— #588 起数值服务端独有，这里只许有默认移速倍率`);
     }
-    if (!/\bmonsterDefaultSpeedRate\b/.test(monsterConfig)) {
-      problem(GAME_CONFIG, 0, "game-config 的怪物表现参数区连 monsterDefaultSpeedRate 都没了 —— 被删过头了，动作速度还住在这里");
+    // #2391：动作倍率兜底已搬到服务端 speed_settings（configs/speed），本区不再留本地倍率表；
+    // 但怪物表现落表时必须从全局 speed_settings.monsterSpeedRate 合成 —— 两处一起守
+    if (/\bmonsterDefaultSpeedRate\b/.test(code)) {
+      problem(GAME_CONFIG, 0, "怪物表现参数区又长回本地默认倍率表 monsterDefaultSpeedRate —— #2391 起唯一来源是服务端 speed_settings（管理端「动作速度」页）");
+    }
+    if (!/\bspeedSettings\.monsterSpeedRate\b/.test(gameConfigSource)) {
+      problem(GAME_CONFIG, 0, "game-config 的怪物表现没有从全局 speed_settings（speedSettings.monsterSpeedRate）兜底动作速度 —— #2391 起本地倍率表已删，合成必须接全局默认");
     }
     // 怪物行为参数（出手间隔 / 移动节奏 / 激怒）已整体归服务端（#670）：
     // 客户端一旦又长出这些常量，通常意味着本地 AI 也跟着回来了 —— 那正是「两个人的怪在打架」的根源

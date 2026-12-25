@@ -1,7 +1,8 @@
 import { plainPoint, plainPoint3, engineVec2, engineVec3 } from "../utils/map/MapPointMath";
 import { CircleCollider2D, isValid, Label, Node, UITransform, Vec2, Vec3 } from "cc";
 import { networkConfig } from "../../configs/network";
-import { defaultRoleSpeedRate, roleBody } from "../../configs/role";
+import { roleBody } from "../../configs/role";
+import { speedSettings } from "../../configs/speed";
 import { RELATION, RelationKind, getRelationColor, resolveRelation } from "../../configs/social";
 import { ACTION, DIRECTION } from "../../types/animation";
 import { SEX } from "../../types/role";
@@ -56,8 +57,9 @@ const MAX_REMOTE_EFFECTS = 8;
  *
  * 协议里「没穿」用空串（跨语言最省事的缺省），客户端主角的装备槽用 `{ id } | null` 表示
  * （#816：槽位会带绑定与溯源，但**远端玩家只要外观**，这份元数据在互见帧里根本不下发），
- * 在这里转一次；速度倍率取角色默认值 —— 远端玩家的属性不随互见帧下发，
- * 而 speedRate 只影响动画时长（走动快慢的观感），用默认值反而让所有远端玩家的步频一致。
+ * 在这里转一次。动作速度倍率不在装配数据里：主角与远端玩家共用全局 `speed_settings`
+ * 一份（`configs/speed.speedSettings.roleSpeedRate`，#2391）—— 互见帧不再带 `sr`，
+ * 同屏所有人步频自然一致。
  */
 function toOutSource(appearance: PlayerAppearance): RoleOutSource {
   const worn = (id: string) => (id ? { id } : null);
@@ -65,26 +67,7 @@ function toOutSource(appearance: PlayerAppearance): RoleOutSource {
     sex: appearance.sx as SEX,
     equipments: { cloth: worn(appearance.c), weapon: worn(appearance.w) },
     fashionCloth: appearance.f || null,
-    // 步频跟真身一致（#1981）：互见帧带 sr（存档 data.speedRate 原样转发），坏值回落默认 ——
-    // 恒用默认值的话动画步频与节点真实位移对不上，看着就是滑步
-    speedRate: sanitizeSpeedRate(appearance.sr),
   };
-}
-
-/**
- * 清洗互见帧带下来的速度倍率（#1981）：只留正的有限数，缺键的动作补默认表
- *
- * 动画装载按动作逐段读倍率（AnimationHelper），缺键那段会按 1 兜 —— 把默认表垫底，
- * 只覆写互见帧里合法的键，行为与主角「逐动作取 `role.speedRate[action] ?? 1`」同口径。
- */
-function sanitizeSpeedRate(raw: Record<string, number> | undefined): typeof defaultRoleSpeedRate {
-  const rate: typeof defaultRoleSpeedRate = { ...defaultRoleSpeedRate };
-  if (!raw) return rate;
-  for (const key of Object.keys(raw)) {
-    const num = Number(raw[key]);
-    if (Number.isFinite(num) && num > 0) (rate as Record<string, number>)[key] = num;
-  }
-  return rate;
 }
 
 /**
@@ -106,18 +89,11 @@ function levelsOf(entry: PlayerEntry): { reborn: number; level: number; totalLev
  * **必须与服务端 `PlayerPresenceService.appearanceKey` 同口径**（#2133）：服务端的增量判据
  * 是全字段（`sx|c|w|f|ti|rk|ne|st`），这边只比衣服 / 武器 / 时装的话，服务端判「外观变了」
  * 而客户端判「没变」—— 挂 buff、换贵族档、换称号 / 军衔的条目会被静默丢掉，表现为
- * 「别人放的金刚护体，只有后来进图的人才看得见」。`sr` 只影响步频，同样跟着重装配。
+ * 「别人放的金刚护体，只有后来进图的人才看得见」。
+ * （#2391：`sr` 步频已下线，全局 `speed_settings` 一份 —— 键里不再有 speed 段，两端同口径。）
  */
 function appearanceKey(appearance: PlayerAppearance): string {
   const noble = appearance.ne ? `${appearance.ne.id}|${appearance.ne.resource}|${appearance.ne.playMode}` : "-";
-  // 步频按 key 排序拼串：同一个 `sr` 对象两次 JSON 序列化的键序未必一致，
-  // 直接序列化会算成「变了」→ 白重装配一次（动画被打断）
-  const speed = appearance.sr
-    ? Object.keys(appearance.sr)
-        .sort()
-        .map((key) => `${key}:${appearance.sr![key]}`)
-        .join(",")
-    : "-";
   return [
     appearance.sx,
     appearance.c,
@@ -128,7 +104,6 @@ function appearanceKey(appearance: PlayerAppearance): string {
     noble,
     // 旧服务端可能不带 `st` / 形状坏掉：按空清单处理（与 `applyAppearance` 的 Array.isArray 同口径）
     Array.isArray(appearance.st) ? appearance.st.join(",") : "",
-    speed,
   ].join("|");
 }
 
@@ -562,8 +537,8 @@ export default class OtherPlayerManager {
     // 动作速度（#2389）：按服务端广播的技能等级取同一份技能配置的档位；旧服务端没带等级 = 继承基础倍率
     const actionSpeed = action.l && action.l >= 1 ? skillActionSpeedOf(config, action.l) : 0;
     view.appearance.playRemoteAction(config.action, direction, actionSpeed);
-    // 动作伴随特效（#1742）：永远贴施法者，按同一朝向取 8 方向偏移；步频随互见帧（#1981）
-    const actor = { speedRate: view.source.speedRate };
+    // 动作伴随特效（#1742）：永远贴施法者，按同一朝向取 8 方向偏移；倍率与主角共用全局一份（#2391）
+    const actor = { speedRate: speedSettings.roleSpeedRate };
     EffectManager.play(config, view.node, actor, direction, actionSpeed);
     // 目标伴随特效（#2117）：技能配了 `target_effect_id` 才有 —— 不补这一条，配置「只有目标
     // 特效」的技能（火雨 / 地钉 / 基础道术）在别人屏幕上一点特效都看不到

@@ -445,8 +445,20 @@ async function startApp() {
       `${withAction.status}/${withAction.message}`,
     );
 
-    const roleSpeed = (await roleData()).speedRate || {};
-    check(Number(roleSpeed.attack_far) > 1, "准备：角色 attack_far 的动作速度 > 1（旧口径会在这里除一次）", JSON.stringify(roleSpeed.attack_far));
+    // #2391：角色动作速度搬到管理端「动作速度」页（speed_settings，快照 speedSettings 段），
+    // 存档不再写 speedRate —— 这里核全局表的 attack_far > 1，同时核新角色存档确实没有旧字段。
+    // e2e 库是空库（不导配置快照），先塞一行出厂速度（角色 / 怪物倍率与出厂默认同值，走跑取推荐 64 / 128）
+    withDb((db) => {
+      const roleRate = { stand: 1, walk: 1, run: 1, attack: 1, attack_near: 4, attack_skill_1: 1, test3: 1, attack_far: 4, injured: 1, a1: 1, die: 1, test1: 1 };
+      const monsterRate = { stand: 1, walk: 1, run: 1, attack: 1, attack_near: 2, attack_skill_1: 2, test3: 1, attack_far: 2, injured: 2, a1: 1, die: 1, test1: 1 };
+      db.prepare(
+        "INSERT OR REPLACE INTO speed_settings (id, role_speed_rate, monster_speed_rate, walk_speed, run_speed, updated_at) VALUES (1, ?, ?, 64, 128, ?)",
+      ).run(JSON.stringify(roleRate), JSON.stringify(monsterRate), Date.now());
+    });
+    const speedRow = await api("GET", "admin/speed-settings", { token: adminToken, zoneId: ADMIN_ZONE });
+    const roleSpeed = (speedRow.data && speedRow.data.roleSpeedRate) || {};
+    check(Number(roleSpeed.attack_far) > 1, "准备：全局 speed_settings.roleSpeedRate.attack_far > 1（旧口径会在这里除一次）", JSON.stringify(roleSpeed));
+    check(!("speedRate" in ((await roleData()) || {})), "新角色存档不再写 speedRate（#2391）");
 
     const scaled1 = await cast(1);
     check(secondsOf(scaled1.second) === 30, "带攻速倍率的动作，1 级仍是 30 秒（不 ÷ speedRate）", secondsOf(scaled1.second));
