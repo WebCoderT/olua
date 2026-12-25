@@ -290,7 +290,8 @@ function toForm(item: Skill): SkillForm {
  * 而不是只禁用控件 —— 禁用只管住眼前这个界面，表单里残留的旧值（比如原来是 11 档倍率的
  * 单体技能）照样会被提交上去，服务端只能按 400 打回。
  *
- * 等级表压成**唯一一级**：冷却 1 秒、蓝耗 0 点，保留第一档的收益基数与倍率（倍率可调，档数不能加）；
+ * 等级表压成**唯一一级**：保留第一档的冷却、蓝耗、动作速度、收益基数与倍率（都可改，档数不能加）；
+ * 冷却 / 蓝耗 / 动作速度留空分别补 1 秒 / 0 点 / 继承（空倍率则补物攻 ×1）；
  * 一条都没有就补一条物攻 ×1：空表提交必然被服务端拒，而「勾了基础攻击却没有任何倍率」本来也不是一个可用的技能。
  */
 function lockBasicAttack(form: SkillForm): SkillForm {
@@ -308,12 +309,12 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
     canAuto: true,
     statusId: "",
-    // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级；动作速度是纯演出项，基础攻击也允许调（留空 = 继承角色基础倍率）；
+    // 冷却 / 蓝耗 / 动作速度都可配且只有 1 级（留空分别补 1 秒 / 0 点 / 继承）；
     // 第一档倍率可调（空则补物攻 ×1）
     tiers: [
       {
-        cooldown: "1",
-        mpCost: "0",
+        cooldown: first?.cooldown?.trim() ? first.cooldown : "1",
+        mpCost: first?.mpCost?.trim() ? first.mpCost : "0",
         actionSpeed: first?.actionSpeed?.trim() ? first.actionSpeed : "",
         baseType: first?.baseType || "physicalAttack",
         baseTypeRate: first?.baseTypeRate?.trim() ? first.baseTypeRate : "1",
@@ -673,8 +674,7 @@ function SkillEditDialog({
   const submit = async () => {
     setSubmitting(true);
     await onSubmit({
-      // 基础攻击技能（#1743）：标记本身 + 固定值。表单已经压过一遍，这里再兜一次 ——
-      // 只要勾着，提交上去的就一定是那套值（服务端还会归一，三层同口径）
+      // 基础攻击技能（#1743）：标记与固定值一起发，冷却可配（#2392）；表单已压过一遍，服务端还会归一
       isBasicAttack: form.isBasicAttack,
       label: form.label.trim(),
       icon: form.icon.trim(),
@@ -1041,7 +1041,7 @@ function SkillEditDialog({
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-medium text-ink-4">
             {locked
-              ? "按等级配置（基础攻击固定：1 级、冷却 1 秒、蓝耗 0 点，动作速度与倍率可调，不能加档）"
+              ? "按等级配置（基础攻击固定：1 级，冷却 / 蓝耗 / 动作速度 / 倍率可调，不能加档）"
               : `按等级配置（冷却 / 蓝耗 / 动作速度 / 伤害系数共用同一等级，最多 ${SKILL_LEVEL_MAX_LEVELS} 级；冷却 0 = 不限制、动作速度留空或 0 = 继承角色基础倍率）`}
           </span>
           {locked ? null : (
@@ -1102,7 +1102,6 @@ function SkillEditDialog({
                   step={0.1}
                   aria-label={`第 ${index + 1} 级冷却`}
                   value={row.cooldown}
-                  disabled={locked}
                   onChange={(event) => setTier(index, "cooldown", event.target.value)}
                 />
               </div>
@@ -1112,7 +1111,6 @@ function SkillEditDialog({
                   min={0}
                   aria-label={`第 ${index + 1} 级耗蓝`}
                   value={row.mpCost}
-                  disabled={locked}
                   onChange={(event) => setTier(index, "mpCost", event.target.value)}
                 />
               </div>
@@ -1189,7 +1187,7 @@ function emptyCreateForm() {
     id: "9004",
     // 归属（#1696）：角色也能建。id 段位就是归属的另一种写法，两者必须一致
     owner: "monster",
-    /** 基础攻击技能（#1743）：勾上后固定值由 submit 写死 */
+    /** 基础攻击技能（#1743）：勾上后固定值由 submit 归一，冷却可配（#2392） */
     isBasicAttack: false,
     // 角色技能归哪个职业（全职业 = 三栏都有）；怪物技能服务端固定按全职业处理
     occupation: "4",
@@ -1337,8 +1335,8 @@ function SkillCreateDialog({
       behavior: (form.isBasicAttack ? "attack" : form.behavior) as CreateSkill["behavior"],
       action: form.action.trim(),
       // 冷却 / 蓝耗按等级（#1684）：这个简易表单只给 1 级，细调进「编辑」；
-      // 基础攻击固定 1 秒 / 0 点（#1743）
-      cooldowns: [form.isBasicAttack ? 1 : Number(form.cooldown)],
+      // 基础攻击的冷却也可配（#2392），蓝耗建行后到「编辑」里调
+      cooldowns: [Number(form.cooldown)],
       mpCosts: [0],
       distance: Number(form.distance),
       aoeRadius: Number(form.aoeRadius),
@@ -1472,8 +1470,8 @@ function SkillCreateDialog({
             ))}
           </Select>
         </Field>
-        <Field label="1 级冷却（秒）" hint={form.isBasicAttack ? "基础攻击固定 1 秒" : "建行后进「编辑」按等级继续加档；0 = 不限制"}>
-          <Input value={form.cooldown} disabled={form.isBasicAttack} onChange={(event) => set("cooldown", event.target.value)} />
+        <Field label="1 级冷却（秒）" hint={form.isBasicAttack ? "基础攻击也可配（默认 1 秒）；建行后进「编辑」调蓝耗；0 = 不限制" : "建行后进「编辑」按等级继续加档；0 = 不限制"}>
+          <Input value={form.cooldown} onChange={(event) => set("cooldown", event.target.value)} />
         </Field>
         <Field label="施法距离" hint="状态型忽略距离">
           <Input value={form.distance} onChange={(event) => set("distance", event.target.value)} />

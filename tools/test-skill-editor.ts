@@ -360,8 +360,29 @@ check(
   "新建提交不再按基础攻击把 effectId 强制写 0",
 );
 check(
-  /tiers: \[\s*\{\s*cooldown: "1",\s*mpCost: "0",\s*actionSpeed: first\?\.actionSpeed\?\.trim\(\) \? first\.actionSpeed : "",\s*baseType: first\?\.baseType \|\| "physicalAttack",\s*baseTypeRate: first\?\.baseTypeRate\?\.trim\(\) \? first\.baseTypeRate : "1",\s*\},\s*\]/.test(lockBlock),
-  "等级表压成唯一 1 级：冷却 1 秒、蓝耗 0 点、动作速度保留第一档（空 = 继承）、保留第一档基数与倍率（多一档 = 能升级；空则补物攻 ×1）",
+  /tiers: \[\s*\{\s*cooldown: first\?\.cooldown\?\.trim\(\) \? first\.cooldown : "1",\s*mpCost: first\?\.mpCost\?\.trim\(\) \? first\.mpCost : "0",\s*actionSpeed: first\?\.actionSpeed\?\.trim\(\) \? first\.actionSpeed : "",\s*baseType: first\?\.baseType \|\| "physicalAttack",\s*baseTypeRate: first\?\.baseTypeRate\?\.trim\(\) \? first\.baseTypeRate : "1",\s*\},\s*\]/.test(lockBlock),
+  "等级表压成唯一 1 级：冷却 / 蓝耗 / 动作速度保留第一档（空则补 1 秒 / 0 点 / 继承）、保留第一档基数与倍率（多一档 = 能升级；空则补物攻 ×1）",
+);
+// #2392：基础攻击的冷却 / 蓝耗放开可配 —— 编辑弹窗仍锁 1 档（不能加级），但两格输入不再 disabled，
+// 新建表单的冷却也不再被 isBasicAttack 覆盖成 1
+const tierInputs = skillsPage.slice(
+  skillsPage.indexOf('aria-label={`第 ${index + 1} 级冷却`}'),
+  skillsPage.indexOf('aria-label={`第 ${index + 1} 级动作速度`}'),
+);
+check(
+  tierInputs.includes("value={row.cooldown}") &&
+    tierInputs.includes("value={row.mpCost}") &&
+    !/disabled=\{locked\}/.test(tierInputs),
+  "编辑弹窗：基础攻击的 1 级冷却与耗蓝可编辑（只有档数锁死，不是把两格也置灰）",
+);
+check(
+  /cooldowns: \[Number\(form\.cooldown\)\]/.test(createSubmitBody) &&
+    !/cooldowns: \[form\.isBasicAttack \? 1 :/.test(createSubmitBody),
+  "新建表单：基础攻击提交用户填的冷却（不再写死 1 秒）",
+);
+check(
+  /<Field label="1 级冷却（秒）"[\s\S]*?<Input value=\{form\.cooldown\} onChange=/.test(skillsPage.slice(skillsPage.indexOf("function SkillCreateDialog"))),
+  "新建表单：1 级冷却输入对基础攻击也是启用的",
 );
 check(
   /special: \{ push: false, pull: false, crit: false, defIgnore: false, secondHit: false \}/.test(lockBlock),

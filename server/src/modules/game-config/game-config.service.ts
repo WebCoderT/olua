@@ -73,8 +73,8 @@ import { RED_PACKET_STACK_DEFAULT, redPacketDraftOf } from "../../common/constan
 import { parseNobleDiscount, serializeNobleStatusIds } from "../../common/constants/nobles";
 import { MapType } from "../../common/constants/map-config";
 import { audioPathProblem } from "../../common/constants/audio";
-import { serializeCooldowns } from "../../common/constants/skill-cooldown";
-import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
+import { parseCooldownsJson, serializeCooldowns } from "../../common/constants/skill-cooldown";
+import { parseMpCostsJson, serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { serializeActionSpeeds } from "../../common/constants/skill-action-speed";
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
 import { appearanceKeyProblem } from "../../common/constants/equipment-appearance";
@@ -3766,13 +3766,14 @@ export class GameConfigService {
   /**
    * 基础攻击技能的固定值（#1743 / #1748）
    *
-   * 每个职业的「普通攻击」= 客户端左键点怪放的那一发。它不该有等级、消耗、状态、特效，
+   * 每个职业的「普通攻击」= 客户端左键点怪放的那一发。它不该有等级成长、状态、特殊效果，
    * 也不该击退 / 暴击 / 破防 —— 这些「都是这个技能做了什么」的开关一旦打开，普通攻击就
    * 变成了第二条成长线（玩家点一下就带走一片）。所以标记一勾，**服务端直接把这些字段
    * 写死**，不依赖管理端有没有禁用控件：后台绕过表单直接 PATCH 也归一。
    *
    * 只归一「不该变的」；`action` / `distance` / `occupation` / `label` / `icon` /
-   * `description` 仍可配（动作要跟武器动画走，距离是贴脸还是够得着）。
+   * `description` / `cooldowns`（1 档）/ `mp_costs`（1 档）/ `action_speeds` 仍可配
+   * （动作跟武器动画走，距离是贴脸还是够得着，冷却 / 蓝耗 / 动作速度是手感）。
    *
    * `can_auto` 也归一到 1（#1748）：普攻本来就是战斗里自动出手的那一发 —— 自动战斗要
    * 「已学习且 canAuto 的技能」才肯开（`AutoBattle`），`findAutoSkill()` 也按这一列挑默认
@@ -3803,9 +3804,18 @@ export class GameConfigService {
     row.require_target = 1;
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能
     row.can_auto = 1;
-    // 冷却 1 秒、蓝耗 0 点，且只有 1 档（不存在「第 2 级便宜一点」）
-    row.cooldowns = serializeCooldowns([1]);
-    row.mp_costs = serializeMpCosts([0]);
+    // 冷却 / 蓝耗放开可配（#2392），但仍锁在 1 档（基础攻击永远 1 级、不可升级）；
+    // 未配时沿用出厂默认 1 秒 / 0 点，多档直接 400 —— 静默截断等于丢配置
+    const cooldowns = parseCooldownsJson(row.cooldowns);
+    const mpCosts = parseMpCostsJson(row.mp_costs);
+    if (cooldowns.length > 1 || mpCosts.length > 1) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `基础攻击技能只能有 1 档冷却和蓝耗（技能 ${row.id}），请先删到 1 档再勾选`,
+      );
+    }
+    row.cooldowns = serializeCooldowns(cooldowns.length ? cooldowns : [1]);
+    row.mp_costs = serializeMpCosts(mpCosts.length ? mpCosts : [0]);
     // 不挂状态。两条特效**都不清**：动作伴随（#1755 起可配，0 仍合法 = 只播动作）、
     // 目标伴随（#1752 同一取向）—— 普攻同样是主动技，配不配特效是运营的表现选择，
     // 不是安全边界。这里只归一「会让伤害 / 判定变样」的字段

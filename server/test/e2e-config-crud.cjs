@@ -21,8 +21,9 @@
  *    先删技能再删状态才成功
  * 七、**技能图标目录迁移**（#1702）：启动前把 `skill/icon/` 开头的 icon 塞进 skills / statuses，
  *    起服后被收平成 `skill/`，且不留 `skill/icon/` 行
- * 八、**基础攻击技能**（#1743 / #1748 / #1753 / #1755）：勾上标记后冲突字段被**归一**（分类 / 目标 / 行为 / 等级 /
- *    冷却 / 蓝耗 / 自动释放 / 状态 / 特殊效果），系数只能 1 档（多档 400 且不落库），
+ * 八、**基础攻击技能**（#1743 / #1748 / #1753 / #1755 / #2392）：勾上标记后冲突字段被**归一**（分类 / 目标 / 行为 / 等级 /
+ *    自动释放 / 状态 / 特殊效果），冷却与蓝耗按 1 档可配（缺省 1 秒 / 0 点，多档 400 且不落库），
+ *    系数只能 1 档（多档 400 且不落库），
  *    同职业第二条 400，升级被拒（20034 而不是 20036）；
  *    **归属不设限**（#1753）：怪物行勾基础攻击照样落库，归属保持原样；
  *    **动作伴随特效可配**（#1755）：传了 `effectId` 就落库、传 0 能清空；
@@ -303,8 +304,9 @@ async function startApp() {
         // 自动释放也故意传 false（#1748）：普攻就是自动战斗的默认出手技能，服务端必须归一
         canAuto: false,
         statusId: "9999",
-        cooldowns: [5, 4],
-        mpCosts: [9, 8],
+        // 冷却 / 蓝耗可配（#2392），但仍锁在 1 档：这里故意传 1 档自定义值，验证不会被归一回 1 秒 / 0 点
+        cooldowns: [5],
+        mpCosts: [9],
         distance: 88,
         action: "attack_near",
         pushDistance: 120,
@@ -337,8 +339,8 @@ async function startApp() {
     );
     check(basic.statusId === "", "挂载状态被清空（永远不挂状态）", JSON.stringify(basic.statusId));
     check(
-      JSON.stringify(basic.cooldowns) === "[1]" && JSON.stringify(basic.mpCosts) === "[0]",
-      "冷却固定 [1] 秒、蓝耗固定 [0] 点（只有 1 档）",
+      JSON.stringify(basic.cooldowns) === "[5]" && JSON.stringify(basic.mpCosts) === "[9]",
+      "基础攻击的冷却 [5] 秒、蓝耗 [9] 点按配置落库（#2392 可配，仍只有 1 档）",
       `${JSON.stringify(basic.cooldowns)}/${JSON.stringify(basic.mpCosts)}`,
     );
     check(
@@ -370,7 +372,7 @@ async function startApp() {
       zoneId: ADMIN_ZONE,
       // castLockMs 已下线（#1749）：同样故意传，验证 PATCH 也写不进去
       // effectId 传 0（#1755）：0 仍是合法值 = 只播动作，PATCH 能把它清掉
-      body: { category: "2", behavior: "status", levelReq: 7, castLockMs: 900, cooldowns: [3, 3, 3], mpCosts: [4, 4], canAuto: false, effectId: 0 },
+      body: { category: "2", behavior: "status", levelReq: 7, castLockMs: 900, cooldowns: [0.5], mpCosts: [12], canAuto: false, effectId: 0 },
     });
     check(basicPatched.code === 0, "PATCH 冲突值不报错（归一）", `${basicPatched.status}/${basicPatched.message}`);
     check(
@@ -384,9 +386,47 @@ async function startApp() {
       JSON.stringify(basicPatched.data && [basicPatched.data.category, basicPatched.data.behavior, basicPatched.data.levelReq]),
     );
     check(
-      basicPatched.data && JSON.stringify(basicPatched.data.cooldowns) === "[1]" && basicPatched.data.mpCosts.join(",") === "0",
-      "冷却 / 蓝耗仍是 [1] / [0]（传 3 档也不认）",
+      basicPatched.data &&
+        JSON.stringify(basicPatched.data.cooldowns) === "[0.5]" &&
+        JSON.stringify(basicPatched.data.mpCosts) === "[12]",
+      "PATCH 能把基础攻击的冷却改到 0.5 秒、蓝耗改到 12 点（#2392 可配，只有 1 档）",
       JSON.stringify(basicPatched.data && [basicPatched.data.cooldowns, basicPatched.data.mpCosts]),
+    );
+    // 多档直接 400（静默截断等于丢配置，与伤害系数同一取向），库里保持原值
+    const basicMultiTiers = await api("PATCH", "admin/skills/1016", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { cooldowns: [3, 3, 3], mpCosts: [4, 4] },
+    });
+    check(
+      basicMultiTiers.code === 40000 && basicMultiTiers.message.includes("只能有 1 档冷却和蓝耗"),
+      "基础攻击传多档冷却 / 蓝耗报 40000 并点名",
+      `${basicMultiTiers.status}/${basicMultiTiers.message}`,
+    );
+    const basicEmptyTiers = await api("PATCH", "admin/skills/1016", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { cooldowns: [], mpCosts: [] },
+    });
+    check(
+      basicEmptyTiers.code === 0 &&
+        JSON.stringify(basicEmptyTiers.data && basicEmptyTiers.data.cooldowns) === "[1]" &&
+        JSON.stringify(basicEmptyTiers.data && basicEmptyTiers.data.mpCosts) === "[0]",
+      "冷却 / 蓝耗留空时回落到出厂默认 1 秒 / 0 点",
+      JSON.stringify(basicEmptyTiers.data && [basicEmptyTiers.data.cooldowns, basicEmptyTiers.data.mpCosts]),
+    );
+    // 把冷却 / 蓝耗改回自定义值，供后续「不能升级」等用例沿用
+    const basicRestore = await api("PATCH", "admin/skills/1016", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { cooldowns: [1.5], mpCosts: [5] },
+    });
+    check(
+      basicRestore.code === 0 &&
+        JSON.stringify(basicRestore.data && basicRestore.data.cooldowns) === "[1.5]" &&
+        JSON.stringify(basicRestore.data && basicRestore.data.mpCosts) === "[5]",
+      "回落默认后仍可重新改成自定义冷却 / 蓝耗",
+      JSON.stringify(basicRestore.data && [basicRestore.data.cooldowns, basicRestore.data.mpCosts]),
     );
     check(
       basicPatched.data && basicPatched.data.canAuto === true,
