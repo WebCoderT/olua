@@ -11,7 +11,7 @@ import {
 } from "../api";
 import type { Announcement } from "../api";
 import { Modal } from "./Modal";
-import { Button, Field, Input, Notice, Select } from "./ui";
+import { Button, Field, Input, Notice, Select, TextArea } from "./ui";
 
 /** 标题 / 正文的长度上限（与服务端 DTO 的校验一致，仅用于即时提示与输入框限制） */
 const TITLE_MAX = 60;
@@ -153,13 +153,7 @@ export function AnnouncementDialog({
         </Field>
 
         <Field label="正文" hint={`最多 ${CONTENT_MAX} 字，纯文本`}>
-          <textarea
-            className="min-h-[140px] w-full resize-y rounded-lg border border-line-strong bg-surface-0/60 px-2.5 py-1.5 text-sm text-ink-1 outline-none transition placeholder:text-ink-6 focus:border-gold/70"
-            value={content}
-            maxLength={CONTENT_MAX}
-            placeholder="正文内容，换行会原样保留"
-            onChange={(event) => setContent(event.target.value)}
-          />
+          <TextArea className="min-h-[140px] resize-y" value={content} maxLength={CONTENT_MAX} placeholder="正文内容，换行会原样保留" onChange={(event) => setContent(event.target.value)} />
         </Field>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -1,4 +1,4 @@
-import { Button, Field } from "./ui";
+import { Button, Field, TextArea } from "./ui";
 
 /**
  * 编辑表单的三个公共零件（技能 / 状态 / 任务等「字段多、校验多」的弹窗表单共用）
@@ -18,8 +18,8 @@ export function DescriptionField({
 }) {
   return (
     <Field label="描述文案" hint={hint}>
-      <textarea
-        className="min-h-[80px] w-full rounded-lg border border-line-strong bg-surface-0 px-3 py-2 text-sm text-ink-1 outline-none transition focus:border-jade"
+      <TextArea
+        className="min-h-[80px]"
         maxLength={500}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -44,6 +44,21 @@ export function ProblemList({ problems, tone = "ember" }: { problems: string[]; 
       ))}
     </ul>
   );
+}
+
+/**
+ * 只读权限提示（卡片 description / 提示条共用）
+ *
+ * 以前全站同一句话抄了 30 多份，各页偶尔还会漏改「列表 / 本页 / 表单」。
+ * 有权限时返回 `undefined`，正好直接塞进 `Card description`。
+ */
+export function readOnlyHint(
+  allowed: boolean,
+  permission: string,
+  scope: "列表" | "本页" | "表单" | "字段" | "卡片" = "列表",
+  suffix = "",
+): string | undefined {
+  return allowed ? undefined : `当前角色没有「${permission}」权限，${scope}只读${suffix}。`;
 }
 
 /** 弹窗底部按钮条：取消 + 提交（文案与可用条件由调用方给） */

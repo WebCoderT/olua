@@ -20,10 +20,11 @@ import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
-import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, TextArea, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /** 属性摘要（列表列太窄，只报几个关键数；完整数值在编辑弹窗里） */
 function attributeSummary(item: Equipment): string {
@@ -490,12 +491,7 @@ function EquipmentEditDialog({
           </Field>
         </div>
         <Field label="描述" hint="≤500 字；空 = 清空（详情弹窗正文）">
-          <textarea
-            className="w-full rounded-lg border border-line-strong bg-surface-2/60 px-3 py-2 text-sm text-ink-1 outline-none focus:border-gold"
-            rows={3}
-            value={draft.description}
-            onChange={(event) => patch({ description: event.target.value })}
-          />
+          <TextArea rows={3} value={draft.description} onChange={(event) => patch({ description: event.target.value })} />
         </Field>
       </section>
 
@@ -770,7 +766,7 @@ export function EquipmentsPage() {
       <Card
         title="装备基础件列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -815,22 +811,22 @@ export function EquipmentsPage() {
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
-                    <Button
-                      variant="outline"
-                      className="px-2.5 py-1 text-xs"
-                      disabled={!canWrite}
-                      onClick={() => {
+                    <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                         setEditing(item);
                         setDialogOpen(true);
                       }}
                     >
                       编辑
                     </Button>
-                    <Button
-                      variant="ghost"
-                      className="ml-1 px-2.5 py-1 text-xs text-ember-hi hover:bg-ember/10"
-                      disabled={!canWrite}
-                      onClick={() => setDeleting(item)}
+                    <Button size="xs" className="ml-1 text-ember-hi hover:bg-ember/10"
+ variant="ghost"
+ 
+ disabled={!canWrite}
+ onClick={() => setDeleting(item)}
                     >
                       删除
                     </Button>

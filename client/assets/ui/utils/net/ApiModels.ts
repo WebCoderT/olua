@@ -13512,6 +13512,72 @@ export type AdminBroadcastMail = {
   maxLevel?: number;
 };
 
+export type RoleCreateMail = {
+  /**
+   * 是否启用（新建角色时自动投递）
+   */
+  enabled: boolean;
+  /**
+   * 标题
+   */
+  title: string;
+  /**
+   * 正文（纯文本，换行用 \n）
+   */
+  body: string;
+  /**
+   * 附件绑定元宝
+   */
+  bindGold: number;
+  /**
+   * 附件经验
+   */
+  exp: number;
+  /**
+   * 附件物品（可含礼包道具 id）
+   */
+  items: MailAttachment[];
+  /**
+   * 保质期（天）：0 = 永久
+   */
+  ttlDays: number;
+  /**
+   * 最近保存时刻（毫秒；0 = 尚未配置过）
+   */
+  updatedAt: number;
+};
+
+export type SaveRoleCreateMail = {
+  /**
+   * 是否启用
+   */
+  enabled: boolean;
+  /**
+   * 标题（启用时必填）
+   */
+  title: string;
+  /**
+   * 正文（纯文本，换行用 \n；可空）
+   */
+  body?: string;
+  /**
+   * 附件绑定元宝（不传 = 0）
+   */
+  bindGold?: number;
+  /**
+   * 附件经验（不传 = 0）
+   */
+  exp?: number;
+  /**
+   * 附件物品（不传 = 没有；可含礼包道具 id）
+   */
+  items?: MailAttachment[];
+  /**
+   * 保质期（天）：0 = 永久，缺省 30
+   */
+  ttlDays?: number;
+};
+
 export type MapSummary = {
   /**
    * 地图 id（= resources/map 下的目录名，也是角色 onMap 存的值）

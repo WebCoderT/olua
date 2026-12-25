@@ -12,6 +12,7 @@ import { formatTime } from "../api";
 import { hasPermission } from "../store/session";
 import { toastError, toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { FilterBar } from "../components/FilterBar";
 
 const PAGE_SIZE = 10;
 
@@ -169,8 +170,7 @@ export function AccountsPage() {
         description="封禁后该账号的令牌立即失效；删除账号会连带删掉名下所有角色。点表头可换排序，排序由服务端执行（对全部数据生效，不是只排当前页）。"
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="账号名">
               <Input
                 value={draft.keyword}
@@ -188,12 +188,7 @@ export function AccountsPage() {
                 <option value="disabled">已封禁</option>
               </Select>
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="账号列表"
@@ -203,19 +198,19 @@ export function AccountsPage() {
           ) : canStatus ? (
             <>
               {selectedIds.length > 0 ? <span className="text-xs text-ink-4">已选 {selectedIds.length} 个</span> : null}
-              <Button
-                variant="outline"
-                className="px-2.5 py-1 text-xs"
-                disabled={selectedIds.length === 0}
-                onClick={() => setPendingBan({ ids: selectedIds, label: `已选的 ${selectedIds.length} 个账号` })}
+              <Button size="xs"
+ variant="outline"
+ 
+ disabled={selectedIds.length === 0}
+ onClick={() => setPendingBan({ ids: selectedIds, label: `已选的 ${selectedIds.length} 个账号` })}
               >
                 批量封禁
               </Button>
-              <Button
-                variant="outline"
-                className="px-2.5 py-1 text-xs"
-                disabled={selectedIds.length === 0}
-                onClick={() => setPendingUnban({ ids: selectedIds, label: `已选的 ${selectedIds.length} 个账号` })}
+              <Button size="xs"
+ variant="outline"
+ 
+ disabled={selectedIds.length === 0}
+ onClick={() => setPendingUnban({ ids: selectedIds, label: `已选的 ${selectedIds.length} 个账号` })}
               >
                 批量解封
               </Button>
@@ -277,32 +272,32 @@ export function AccountsPage() {
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
                       <Link to={`/accounts/${account.id}`}>
-                        <Button variant="outline" className="px-2.5 py-1 text-xs">
+                        <Button size="xs" variant="outline" >
                           查看角色
                         </Button>
                       </Link>
                       {banStateOf(account).banned ? (
-                        <Button
-                          variant="outline"
-                          className="px-2.5 py-1 text-xs"
-                          disabled={!canStatus}
-                          loading={busyId === account.id || busyId === BATCH_BUSY}
-                          onClick={() => void unban({ ids: [account.id], label: account.username })}
+                        <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canStatus}
+ loading={busyId === account.id || busyId === BATCH_BUSY}
+ onClick={() => void unban({ ids: [account.id], label: account.username })}
                         >
                           解封
                         </Button>
                       ) : (
-                        <Button
-                          variant="outline"
-                          className="px-2.5 py-1 text-xs"
-                          disabled={!canStatus}
-                          loading={busyId === account.id}
-                          onClick={() => setPendingBan({ ids: [account.id], label: account.username })}
+                        <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canStatus}
+ loading={busyId === account.id}
+ onClick={() => setPendingBan({ ids: [account.id], label: account.username })}
                         >
                           封禁
                         </Button>
                       )}
-                      <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canDelete} onClick={() => setPendingDelete(account)}>
+                      <Button size="xs" variant="danger" disabled={!canDelete} onClick={() => setPendingDelete(account)}>
                         删除
                       </Button>
                     </div>

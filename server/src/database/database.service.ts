@@ -2027,6 +2027,21 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 自动入包的扫描键：只有「有保质期且还没领」的行会被扫到（部分索引，别全表扫）
       CREATE INDEX IF NOT EXISTS idx_role_mails_auto ON role_mails(expires_at) WHERE claimed_at IS NULL;
 
+      -- 建号欢迎邮件（单行配置）：新角色创建后自动投递一封收件箱消息，附件可携带礼包道具。
+      -- 配置表（跟 git 走）：运营改完，下一个新角色建号即按新配置发；不重试历史角色。
+      CREATE TABLE IF NOT EXISTS role_create_mails (
+        id          INTEGER PRIMARY KEY CHECK (id = 1),
+        enabled     INTEGER NOT NULL DEFAULT 0,
+        title       TEXT    NOT NULL DEFAULT '',
+        body        TEXT    NOT NULL DEFAULT '',
+        bind_gold   INTEGER NOT NULL DEFAULT 0,
+        exp         INTEGER NOT NULL DEFAULT 0,
+        items       TEXT    NOT NULL DEFAULT '[]',
+        -- 保质期（天）：0 = 永久，> 0 = 指定天数（默认 30 天，与系统投递口径一致）
+        ttl_days    INTEGER NOT NULL DEFAULT 30,
+        updated_at  INTEGER NOT NULL DEFAULT 0
+      );
+
       -- 运营群发批次（#438）：一次群发一行，不是「一次群发每人一行」。
       -- 这是幂等的唯一闸门（id 由运营端生成，重复提交同一批次直接返回既有结果），
       -- 也是「这条群发是谁在什么时候发给多少人」的唯一记录 —— role_mails 那几万行只带

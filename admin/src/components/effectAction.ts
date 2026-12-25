@@ -19,6 +19,15 @@
 export type KeyedFrame = { key: string };
 
 /**
+ * 「按施法方向自动切 8 方向帧」的特殊分组（与客户端 `configs/animation.DIRECTIONAL_EFFECT_ACTION` 同值）
+ *
+ * 帧名形如 `72016_1/d0/00000.png` … `72016_1/d7/00003.png`（d0..d7 对应客户端 directions），
+ * 记录选它时客户端按施法方向取对应分组；管理端工作台按当前选中的方向取 `d<direction>`，
+ * 没有方向上下文的列表卡片 / 区域预览则默认取 `d0`（上）。
+ */
+export const DIRECTIONAL_EFFECT_ACTION = "directional";
+
+/**
  * 一帧属于哪个动作分组（不属于任何分组返回空串）
  *
  * `base` 是图集基名（`effect/status/2004@0` → `2004`），用来排除「图集名那一层」。
@@ -39,7 +48,10 @@ export function atlasActionsOf<T extends KeyedFrame>(frames: readonly T[], atlas
     const action = actionOfFrame(frame.key, base);
     if (action) actions.add(action);
   }
-  return [...actions].sort();
+  const list = [...actions].sort();
+  // 8 方向帧组齐备时额外给出「按朝向自动切」选项（不是真实分组，是客户端的模式开关）
+  const hasEightDirections = Array.from({ length: 8 }, (_, i) => `d${i}`).every((d) => actions.has(d));
+  return hasEightDirections ? [DIRECTIONAL_EFFECT_ACTION, ...list] : list;
 }
 
 /**
@@ -52,10 +64,18 @@ export function atlasActionsOf<T extends KeyedFrame>(frames: readonly T[], atlas
  * 与客户端 `loadFramesForEffect` 的回落口径一致。
  *
  * `action` 收 `undefined`：props 里是可选的，没传 = 整包。
+ * `direction` 仅对 `directional` 生效（0..7，与客户端 `directions` 同序），缺省取 0（上）。
  */
-export function framesOfAction<T extends KeyedFrame>(frames: readonly T[], action?: string): T[] {
+export function framesOfAction<T extends KeyedFrame>(
+  frames: readonly T[],
+  action?: string,
+  direction = 0,
+): T[] {
   const name = (action ?? "").trim();
   if (!name) return [...frames];
-  const picked = frames.filter((frame) => frame.key.includes(`/${name}/`));
+  // 8 方向模式：工作台按选中方向取 d<direction>，游戏里按施法方向切；没有方向上下文时默认 d0
+  const dir = Number.isFinite(direction) ? Math.min(7, Math.max(0, Math.trunc(direction))) : 0;
+  const key = name === DIRECTIONAL_EFFECT_ACTION ? `d${dir}` : name;
+  const picked = frames.filter((frame) => frame.key.includes(`/${key}/`));
   return picked.length ? picked : [...frames];
 }

@@ -462,9 +462,9 @@ export function SamsaraPathsPage() {
                       </Button>
                       {canWrite ? (
                         <Button
-                          variant="ghost"
-                          className="px-2 py-1 text-xs text-ember-hi"
-                          onClick={() => setRemoving(row)}
+ variant="ghost"
+ className="px-2 py-1 text-xs text-ember-hi"
+ onClick={() => setRemoving(row)}
                         >
                           删除
                         </Button>
@@ -647,10 +647,10 @@ export function SamsaraPathsPage() {
                       }
                     />
                     <Button
-                      variant="ghost"
-                      className="px-1 text-ember-hi"
-                      aria-label={`删除第 ${index + 1} 种材料`}
-                      onClick={() =>
+ variant="ghost"
+ className="px-1 text-ember-hi"
+ aria-label={`删除第 ${index + 1} 种材料`}
+ onClick={() =>
                         setForm((current) => ({ ...current, costs: current.costs.filter((_, i) => i !== index) }))
                       }
                     >
@@ -701,10 +701,10 @@ export function SamsaraPathsPage() {
                 上
               </Button>
               <Button
-                variant="ghost"
-                className="px-2 py-0.5 text-xs"
-                disabled={!canWrite || index === sortRows.length - 1}
-                onClick={() => shiftSort(index, 1)}
+ variant="ghost"
+ className="px-2 py-0.5 text-xs"
+ disabled={!canWrite || index === sortRows.length - 1}
+ onClick={() => shiftSort(index, 1)}
               >
                 下
               </Button>

@@ -24,6 +24,7 @@ export {
   systemApi,
   mailsApi,
   gameMailsApi,
+  roleCreateMailApi,
   soulsApi,
   titlesApi,
   ranksApi,

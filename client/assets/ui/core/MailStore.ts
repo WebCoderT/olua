@@ -1,6 +1,8 @@
-import { GameMailApi } from "../utils/net/Api";
+import { GameMailApi, RoleApi } from "../utils/net/Api";
 import type { MailBox, MailView } from "../utils/net/ApiModels";
 import type { MailChannelKey } from "../../configs/mail";
+import StorageManager from "./StorageManager";
+import RoleUIManager from "./RoleUIManager";
 
 /** 邮件仓的本地状态 */
 export interface MailState {
@@ -89,9 +91,11 @@ export default class MailStore {
     return this.run(id, async () => GameMailApi.read(id));
   }
 
-  /** 领一封的附件 */
+  /** 领一封的附件（服务端已发奖，回执只带收件箱，本地角色快照要另行对齐） */
   static async claim(id: string): Promise<MailActionResult> {
-    return this.run(id, async () => GameMailApi.claim(id));
+    const result = await this.run(id, async () => GameMailApi.claim(id));
+    if (result.ok) await this.syncRoleAfterClaim();
+    return result;
   }
 
   /** 删一封（附件没领会被服务端拒掉，50143） */
@@ -113,6 +117,7 @@ export default class MailStore {
       const result = await GameMailApi.claimAll(channel ? { channel } : {});
       this.state = { ...this.state, data: toBox(result), loading: false, failed: false, busyId: "" };
       this.emit();
+      if (result.claimedCount > 0) await this.syncRoleAfterClaim();
       // `ok: true` 表示「这次请求本身成功了」；哪几封没领到要看 failedCount ——
       // 部分成功也是成功，不该走失败提示（那会让玩家以为一封都没领到）
       return {
@@ -143,6 +148,31 @@ export default class MailStore {
     return () => {
       this.listeners = this.listeners.filter((item) => item !== listener);
     };
+  }
+
+  /**
+   * 领取附件后把服务端权威角色快照拉回本地缓存并刷新背包
+   *
+   * 邮件领取由服务端 `grantAll` 直接改背包 / 绑定元宝 / 经验，回执只带收件箱与
+   * 「本次到手」的清单，不带整份背包网格。若这里只更新收件箱，本地角色缓存仍是
+   * 领取前的旧网格 —— 开着的背包看不到附件，得重选角色（`RoleApi.select` 重取
+   * 完整角色）才显示。与 `RoleSync.onConflict` 走同一条权威对齐路径：
+   * 拉详情 → `cacheServerRole` 覆盖缓存与 revision → 刷信息栏 → 刷背包弹窗。
+   *
+   * 同步失败不改变领取结果（服务端已落账），后续选角 / 角色同步会自然对齐。
+   */
+  private static async syncRoleAfterClaim(): Promise<void> {
+    const online = StorageManager.findOnlineRole();
+    if (!online) return;
+    try {
+      const fresh = await RoleApi.detail(online.id, { silent: true });
+      const role = StorageManager.cacheServerRole(fresh);
+      if (!role) return;
+      RoleUIManager.updateRoleData(role);
+      RoleUIManager.refreshBag();
+    } catch {
+      // 领取已成功，这里只做本地对齐；静默，不叠通用错误提示
+    }
   }
 
   /** 单封动作的公共壳：置忙 → 请求 → 成功覆盖整份 / 失败保留旧数据 */

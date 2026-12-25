@@ -17,6 +17,7 @@ import { Badge, Button, Card, EmptyState, Input, Select, Spinner, tableClass, td
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { FilterBar } from "../components/FilterBar";
 
 const PAGE_SIZE = 20;
 
@@ -156,8 +157,7 @@ export function AuditPage() {
         description={<>管理端的<strong className="text-ink-4">写</strong>操作自动留痕（读接口不记，否则一页列表就能把日志刷满）。口令一类字段落库前已打码；日志超过上限时自动清理最旧的。</>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch} error={rangeError}>
           <Field width="w-56" label="关键字">
               <Input
                 value={draft.keyword}
@@ -233,20 +233,14 @@ export function AuditPage() {
               />
             </Field>
           </div>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-        {rangeError ? <p className="mt-3 rounded-lg border border-ember/40 bg-ember/15 px-3 py-2 text-xs text-ember-hi">{rangeError}</p> : null}
-      </Card>
+      </FilterBar>
 
       <Card
         title="日志"
         actions={
           <>
             {loading ? <Spinner /> : null}
-            <Button variant="outline" className="px-2.5 py-1 text-xs" loading={exporting} onClick={() => void exportCsv()}>
+            <Button size="xs" variant="outline" loading={exporting} onClick={() => void exportCsv()}>
               导出 CSV
             </Button>
           </>
@@ -342,7 +336,7 @@ function LogRow({ item, open, onToggle }: { item: AuditLog; open: boolean; onTog
         </td>
         <td className={tdClass}>{item.ip ?? "—"}</td>
         <td className={`${tdClass} text-right`}>
-          <Button variant="ghost" className="px-2.5 py-1 text-xs" onClick={onToggle}>
+          <Button size="xs" variant="ghost" onClick={onToggle}>
             {open ? "收起" : "详情"}
           </Button>
         </td>

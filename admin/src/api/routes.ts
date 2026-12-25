@@ -1528,6 +1528,21 @@ export const routes = {
      */
     update: (id: string) => `/admin/return-stones/${encodeURIComponent(id)}`,
   },
+  /** adminRoleCreateMail 模块（2 个接口） */
+  adminRoleCreateMail: {
+    /**
+     * 建号欢迎邮件配置（GET /admin/role-create-mail）
+     *
+     * 读取全服单行配置；未配置过时返回一份默认关闭的空白配置（不会为了读取而建库行）。
+     */
+    get: "/admin/role-create-mail",
+    /**
+     * 保存建号欢迎邮件配置（PUT /admin/role-create-mail）
+     *
+     * 整份覆盖全服单行配置。启用时标题必填，附件物品（含礼包道具 id）必须存在于配置表中。
+     */
+    save: "/admin/role-create-mail",
+  },
   /** adminRole 模块（6 个接口） */
   adminRole: {
     /**

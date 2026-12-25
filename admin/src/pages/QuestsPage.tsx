@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useState } from "react";
 import { formatTime, PERMISSION, questsApi } from "../api";
 import type { CreateQuest, PageResult, Quest, QuestRewardItem, UpdateQuest } from "../api";
@@ -12,6 +13,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableCl
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /** 任务类型（与服务端口径一致：main 一次性 / daily 每日 05:00 后可重接 / weekly 周一 05:00 后可重接） */
 const QUEST_KIND_LABELS: Record<string, string> = { main: "主线", daily: "日常", weekly: "周常" };
@@ -327,10 +329,10 @@ function QuestDialog({
 
         <div className="mt-2 flex items-center justify-between">
           <span className="text-xs text-ink-5">奖励物品（最多 {REWARD_ITEMS_MAX} 条）</span>
-          <Button
-            variant="outline"
-            className="px-2.5 py-1 text-xs"
-            disabled={form.items.length >= REWARD_ITEMS_MAX}
+          <Button size="xs"
+ variant="outline"
+ 
+ disabled={form.items.length >= REWARD_ITEMS_MAX}
             onClick={() => set("items", [...form.items, { goodId: "", count: 1 }])}
           >
             加一条
@@ -362,9 +364,9 @@ function QuestDialog({
                 />
               </div>
               <Button
-                variant="ghost"
-                className="px-2 py-1 text-xs text-ember-hi"
-                onClick={() => set("items", form.items.filter((_, i) => i !== index))}
+ variant="ghost"
+ className="px-2 py-1 text-xs text-ember-hi"
+ onClick={() => set("items", form.items.filter((_, i) => i !== index))}
               >
                 删除
               </Button>
@@ -511,8 +513,7 @@ export function QuestsPage() {
             任务免 NPC 接取、按「任务链」自动一个连着一个；进度与发奖都在服务端结算，客户端只显示。</>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="id / 任务名">
               <Input
                 value={draft.keyword}
@@ -523,22 +524,17 @@ export function QuestsPage() {
                 }}
               />
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="任务列表"
         actions={
           <>
             {loading ? <Spinner /> : null}
-            <Button
-              className="px-2.5 py-1 text-xs"
-              disabled={!canWrite}
-              onClick={() => {
+            <Button size="xs"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                 setCreating(true);
                 setEditing(null);
                 setDialogOpen(true);
@@ -548,7 +544,7 @@ export function QuestsPage() {
             </Button>
           </>
         }
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -595,11 +591,11 @@ export function QuestsPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
-                      <Button
-                        variant="outline"
-                        className="px-2.5 py-1 text-xs"
-                        disabled={!canWrite}
-                        onClick={() => {
+                      <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                           setEditing(item);
                           setCreating(false);
                           setDialogOpen(true);
@@ -607,12 +603,12 @@ export function QuestsPage() {
                       >
                         编辑
                       </Button>
-                      <Button
-                        variant="ghost"
-                        className="px-2.5 py-1 text-xs text-ember-hi"
-                        disabled={!canWrite || removingId === item.id}
-                        loading={removingId === item.id}
-                        onClick={() => void removeQuest(item)}
+                      <Button size="xs" className="text-ember-hi"
+ variant="ghost"
+ 
+ disabled={!canWrite || removingId === item.id}
+ loading={removingId === item.id}
+ onClick={() => void removeQuest(item)}
                       >
                         删除
                       </Button>

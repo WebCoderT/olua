@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useState } from "react";
 import { formatTime, PERMISSION, SKILL_OWNER_LABELS, SKILL_OWNER_OPTIONS, STATUS_SOURCE_LABELS, statusesApi } from "../api";
 import type { CreateStatus, PageResult, Status, StatusLevel, UpdateStatus } from "../api";
@@ -16,6 +17,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableCl
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /** 弹窗表单值：等级倍率以字符串承载，空串 = 该格不调整（不是 0） */
 interface StatusForm {
@@ -395,7 +397,7 @@ function StatusEditDialog({
           <span className="text-xs font-medium text-ink-4">
             按等级属性调整（#1674 / #1713）：行 = 技能等级，整份替换；每格填倍率（1.1 = 面板 ×1.1，0.9 = 降低），留空 = 该级该项不调整
           </span>
-          <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={form.levels.length >= LEVEL_MAX} onClick={addLevel}>
+          <Button size="xs" variant="outline" disabled={form.levels.length >= LEVEL_MAX} onClick={addLevel}>
             加一级
           </Button>
         </div>
@@ -442,9 +444,9 @@ function StatusEditDialog({
                       ))}
                       <td className="px-1 py-1">
                         <Button
-                          variant="ghost"
-                          className="px-2 py-1 text-xs text-ember-hi"
-                          onClick={() =>
+ variant="ghost"
+ className="px-2 py-1 text-xs text-ember-hi"
+ onClick={() =>
                             set(
                               "levels",
                               form.levels.filter((_, i) => i !== index),
@@ -639,8 +641,7 @@ export function StatusesPage() {
             等级表填的是直接倍率（1.1 = ×1.1），多条状态相乘；留空 = 该格不调整。</>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="id / 状态名">
               <Input
                 value={draft.keyword}
@@ -661,24 +662,19 @@ export function StatusesPage() {
                 ))}
               </Select>
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="状态列表"
         actions={
           <>
             {loading ? <Spinner /> : null}
-            <Button className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setCreating(true)}>
+            <Button size="xs" disabled={!canWrite} onClick={() => setCreating(true)}>
               新增状态
             </Button>
           </>
         }
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -730,23 +726,23 @@ export function StatusesPage() {
                     <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                     <td className={`${tdClass} text-right`}>
                       <div className="flex justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          className="px-2.5 py-1 text-xs"
-                          disabled={!canWrite}
-                          onClick={() => {
+                        <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                             setEditing(item);
                             setDialogOpen(true);
                           }}
                         >
                           编辑
                         </Button>
-                        <Button
-                          variant="ghost"
-                          className="px-2.5 py-1 text-xs text-ember-hi"
-                          disabled={!canWrite || removingId === item.id}
-                          loading={removingId === item.id}
-                          onClick={() => void removeStatus(item)}
+                        <Button size="xs" className="text-ember-hi"
+ variant="ghost"
+ 
+ disabled={!canWrite || removingId === item.id}
+ loading={removingId === item.id}
+ onClick={() => void removeStatus(item)}
                         >
                           删除
                         </Button>

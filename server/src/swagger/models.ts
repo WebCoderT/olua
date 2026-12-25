@@ -131,6 +131,7 @@ import { MyQuestsDto, NpcTalkDto, NpcTalkResultDto, QuestIdDto, QuestRewardResul
 import { AchievementConditionDto, AchievementDto, AchievementPageDto, AchievementQueryDto, AchievementRewardItemDto, AchievementRewardsDto, CreateAchievementDto, UpdateAchievementDto } from "../modules/game-config/dto/achievement.dto";
 import { AchievementClaimResultDto, AchievementIdDto, AchievementSummaryDto, AchievementViewDto, MyAchievementsDto } from "../modules/achievement/dto/achievement.dto";
 import { AdminSendMailDto, MailAttachmentDto, MailBoxDto, MailChannelSummaryDto, MailClaimAllResultDto, MailClaimFailureDto, MailClaimResultDto, MailViewDto } from "../modules/game-mail/dto/game-mail.dto";
+import { RoleCreateMailDto, SaveRoleCreateMailDto } from "../modules/game-mail/dto/role-create-mail.dto";
 import {
   MallCatalogItemDto,
   MallCatalogPageDto,
@@ -784,6 +785,9 @@ export const SWAGGER_MODELS = [
   MailClaimFailureDto,
   // 管理端游戏消息补发（#437）
   AdminSendMailDto,
+  // 建号欢迎邮件（单行配置）
+  RoleCreateMailDto,
+  SaveRoleCreateMailDto,
   // 装备对齐几何（#513）
   EquipAlignPointDto,
   EquipAlignDto,

@@ -3,7 +3,8 @@ import { gameMailsApi, PERMISSION, zonesApi } from "../api";
 import type { BroadcastPreviewResult, BroadcastView } from "../api";
 import { PageHeader } from "../components/PageHeader";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { EntityPickButton } from "../components/entity/EntityPickButton";
+import { MailComposeFields, emptyMailCompose, mailAttachmentsOf, mailNumeric } from "../components/MailComposeFields";
+import type { MailComposeValue } from "../components/MailComposeFields";
 import { entityOptions } from "../components/entity/catalog";
 import type { EntityOption } from "../components/entity/catalog";
 import { Badge, Button, Card, EmptyState, Field, Input, Notice, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
@@ -37,11 +38,6 @@ function attachOptions(): EntityOption[] {
   return [...entityOptions("item"), ...entityOptions("fashion")];
 }
 
-interface ItemLine {
-  goodId: string;
-  count: string;
-}
-
 /** 浏览器原生 uuid：服务端要求 8~64 位字母 / 数字 / - / _ */
 function newBatchId(): string {
   return crypto.randomUUID();
@@ -58,11 +54,7 @@ export function MailBroadcastPage() {
   const [minLevel, setMinLevel] = useState("");
   const [maxLevel, setMaxLevel] = useState("");
   const [channel, setChannel] = useState<string>("reward");
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [bindGold, setBindGold] = useState("");
-  const [exp, setExp] = useState("");
-  const [items, setItems] = useState<ItemLine[]>([]);
+  const [compose, setCompose] = useState<MailComposeValue>(emptyMailCompose);
 
   // 批次号：进页面一个，发送成功换一个（失败保留 = 重试幂等）
   const [batchId, setBatchId] = useState(newBatchId);
@@ -115,14 +107,7 @@ export function MailBroadcastPage() {
   const currentZoneName = (currentZoneId !== null ? zoneNames[currentZoneId] : undefined) ?? "当前区";
 
   /** 空串 = 不传；「没填」与「填了 0」在等级段里都表示不限（等级从 1 起，0 没有意义） */
-  const numeric = (text: string) => {
-    const trimmed = text.trim();
-    if (!trimmed) return undefined;
-    const value = Number(trimmed);
-    return Number.isFinite(value) && value >= 1 ? Math.floor(value) : undefined;
-  };
-
-  const range = { minLevel: numeric(minLevel), maxLevel: numeric(maxLevel) };
+  const range = { minLevel: mailNumeric(minLevel, 1), maxLevel: mailNumeric(maxLevel, 1) };
   const rangeInvalid = range.minLevel !== undefined && range.maxLevel !== undefined && range.minLevel > range.maxLevel;
 
   const buildMail = () => ({
@@ -131,13 +116,11 @@ export function MailBroadcastPage() {
     minLevel: range.minLevel,
     maxLevel: range.maxLevel,
     channel: channel as "system" | "reward",
-    title: title.trim(),
-    body: body.trim() || undefined,
-    bindGold: numeric(bindGold),
-    exp: numeric(exp),
-    items: items
-      .filter((line) => line.goodId.trim() && Number(line.count) >= 1)
-      .map((line) => ({ goodId: line.goodId.trim(), count: Math.floor(Number(line.count)) })),
+    title: compose.title.trim(),
+    body: compose.body.trim() || undefined,
+    bindGold: mailNumeric(compose.bindGold),
+    exp: mailNumeric(compose.exp),
+    items: mailAttachmentsOf(compose.items),
   });
 
   /** 预估：只发范围与等级段，正文没写也能先看人数（服务端就是这么设计的） */
@@ -166,11 +149,7 @@ export function MailBroadcastPage() {
         toastSuccess(`已写入 ${result.sentCount} 封（批次 ${result.batchId}）`);
         // 只有真的发出去了才换批号：失败时保留，重试才是幂等的
         setBatchId(newBatchId());
-        setTitle("");
-        setBody("");
-        setBindGold("");
-        setExp("");
-        setItems([]);
+        setCompose(emptyMailCompose());
       }
       void loadHistory();
     } catch {
@@ -180,7 +159,7 @@ export function MailBroadcastPage() {
     }
   };
 
-  const canSubmit = canBroadcast && !!title.trim() && !sending && !rangeInvalid && (scope === "zone" || canBroadcastAll);
+  const canSubmit = canBroadcast && !!compose.title.trim() && !sending && !rangeInvalid && (scope === "zone" || canBroadcastAll);
 
   const scopeText = (row: BroadcastView) => {
     if (row.filter.scope === "all") return "全服";
@@ -246,70 +225,15 @@ export function MailBroadcastPage() {
           </Field>
         </div>
 
-        <Field label="标题" hint="最长 60 字">
-          <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={60} placeholder="开服福利" disabled={!canBroadcast} />
-        </Field>
-
-        <Field label="正文（可选）" hint="纯文本，最长 1000 字">
-          <textarea
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-            maxLength={1000}
-            rows={4}
-            placeholder="写点说明，玩家在消息中心能看到。"
-            disabled={!canBroadcast}
-            className="w-full rounded-lg border border-line-strong bg-surface-2/60 px-3 py-2 text-sm text-ink-1 outline-none placeholder:text-ink-6 focus:border-gold disabled:opacity-50"
-          />
-        </Field>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="附件绑定元宝（可选）">
-            <Input type="number" min={0} value={bindGold} onChange={(event) => setBindGold(event.target.value)} placeholder="不填 = 没有" disabled={!canBroadcast} />
-          </Field>
-          <Field label="附件经验（可选）">
-            <Input type="number" min={0} value={exp} onChange={(event) => setExp(event.target.value)} placeholder="不填 = 没有" disabled={!canBroadcast} />
-          </Field>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-ink-4">附件物品（可选，最多 20 条）</p>
-            <Button variant="outline" onClick={() => setItems((prev) => [...prev, { goodId: "", count: "1" }])} disabled={!canBroadcast || items.length >= 20}>
-              加一件
-            </Button>
-          </div>
-          {items.length === 0 ? (
-            <p className="text-xs text-ink-6">没有物品附件 —— 纯通知、只发元宝 / 经验也都可以。</p>
-          ) : (
-            items.map((line, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <EntityPickButton
-                    value={line.goodId}
-                    options={options}
-                    kind="item"
-                    pickerTitle={`选择第 ${index + 1} 件附件`}
-                    hint="物品（装备 / 药品 / 材料）与时装都在这里；玩家点领取才真的到手。"
-                    emptyHint="附件清单是空的 —— 确认客户端配置已生成"
-                    disabled={!canBroadcast}
-                    onChange={(goodId) => setItems((prev) => prev.map((item, i) => (i === index ? { ...item, goodId } : item)))}
-                  />
-                </div>
-                <Input
-                  type="number"
-                  min={1}
-                  value={line.count}
-                  onChange={(event) => setItems((prev) => prev.map((item, i) => (i === index ? { ...item, count: event.target.value } : item)))}
-                  className="w-24 shrink-0"
-                  disabled={!canBroadcast}
-                />
-                <Button variant="ghost" onClick={() => setItems((prev) => prev.filter((_, i) => i !== index))} disabled={!canBroadcast}>
-                  删除
-                </Button>
-              </div>
-            ))
-          )}
-        </div>
+        <MailComposeFields
+          value={compose}
+          onChange={(patch) => setCompose((prev) => ({ ...prev, ...patch }))}
+          options={options}
+          disabled={!canBroadcast}
+          titlePlaceholder="开服福利"
+          emptyHint="没有物品附件 —— 纯通知、只发元宝 / 经验也都可以。"
+          pickerHint="物品（装备 / 药品 / 材料）与时装都在这里；玩家点领取才真的到手。"
+        />
 
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" onClick={runPreview} disabled={!canBroadcast || previewing || rangeInvalid}>

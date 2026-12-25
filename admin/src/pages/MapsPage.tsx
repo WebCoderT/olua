@@ -210,8 +210,8 @@ export function MapsPage() {
           <>
             <Badge tone="gold">可编辑玩法配置</Badge>
             <Button
-              disabled={!canWrite}
-              onClick={() => {
+ disabled={!canWrite}
+ onClick={() => {
                 setCreateDraft({ id: "", label: "", type: "0", level: 0, tmxId: "" });
                 // 清单每次现扫（#1446）：部署侧新放进 map 目录的 TMX 也能立刻被选到
                 void mapsApi
@@ -254,7 +254,7 @@ export function MapsPage() {
             ))}
           </Select>
           <Button
-            onClick={() => void saveInitial()}
+ onClick={() => void saveInitial()}
             disabled={!canWrite || savingInitial || !initialDraft || initialDraft === initial?.id}
           >
             {savingInitial ? "保存中…" : "保存"}

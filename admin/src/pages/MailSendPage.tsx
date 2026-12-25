@@ -3,7 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { gameMailsApi, PERMISSION } from "../api";
 import type { MailView } from "../api";
 import { PageHeader } from "../components/PageHeader";
-import { EntityPickButton } from "../components/entity/EntityPickButton";
+import { MailComposeFields, emptyMailCompose, mailAttachmentsOf, mailNumeric } from "../components/MailComposeFields";
+import type { MailComposeValue } from "../components/MailComposeFields";
 import { entityOptions } from "../components/entity/catalog";
 import type { EntityOption } from "../components/entity/catalog";
 import { Button, Card, Field, Input, Select } from "../components/ui";
@@ -26,11 +27,6 @@ function attachOptions(): EntityOption[] {
   return [...entityOptions("item"), ...entityOptions("fashion")];
 }
 
-interface ItemLine {
-  goodId: string;
-  count: string;
-}
-
 /**
  * 发消息（#437：管理端消息补发入口，单发）
  *
@@ -50,52 +46,30 @@ export function MailSendPage() {
 
   const [roleId, setRoleId] = useState(params.get("roleId") ?? "");
   const [channel, setChannel] = useState<string>("system");
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [bindGold, setBindGold] = useState("");
-  const [exp, setExp] = useState("");
-  const [items, setItems] = useState<ItemLine[]>([]);
+  const [compose, setCompose] = useState<MailComposeValue>(emptyMailCompose);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<MailView | null>(null);
 
-  const updateItem = (index: number, patch: Partial<ItemLine>) => {
-    setItems((prev) => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)));
-  };
-
   /** 收集成服务端入参：空串一律不传，「没填」与「填了 0」在这里就是一个意思 */
-  const buildBody = () => {
-    const numeric = (text: string) => {
-      const trimmed = text.trim();
-      if (!trimmed) return undefined;
-      const value = Number(trimmed);
-      return Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined;
-    };
-    return {
-      channel: channel as "system" | "reward",
-      title: title.trim(),
-      body: body.trim() || undefined,
-      bindGold: numeric(bindGold),
-      exp: numeric(exp),
-      items: items
-        .filter((line) => line.goodId.trim() && Number(line.count) >= 1)
-        .map((line) => ({ goodId: line.goodId.trim(), count: Math.floor(Number(line.count)) })),
-    };
-  };
+  const buildBody = () => ({
+    channel: channel as "system" | "reward",
+    title: compose.title.trim(),
+    body: compose.body.trim() || undefined,
+    bindGold: mailNumeric(compose.bindGold),
+    exp: mailNumeric(compose.exp),
+    items: mailAttachmentsOf(compose.items),
+  });
 
   const submit = async () => {
     const target = roleId.trim();
-    if (!target || !title.trim()) return;
+    if (!target || !compose.title.trim()) return;
     setSending(true);
     try {
       const mail = await gameMailsApi.send(target, buildBody());
       setSent(mail);
       toastSuccess(`已发进角色 ${target} 的收件箱`);
       // 发完清空内容但保留收件人：连续给同一个号补发是常态
-      setTitle("");
-      setBody("");
-      setBindGold("");
-      setExp("");
-      setItems([]);
+      setCompose(emptyMailCompose());
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
@@ -103,7 +77,7 @@ export function MailSendPage() {
     }
   };
 
-  const canSubmit = canSend && !!roleId.trim() && !!title.trim() && !sending;
+  const canSubmit = canSend && !!roleId.trim() && !!compose.title.trim() && !sending;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
@@ -128,70 +102,13 @@ export function MailSendPage() {
           </Field>
         </div>
 
-        <Field label="标题" hint="最长 60 字">
-          <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={60} placeholder="补偿发放" disabled={!canSend} />
-        </Field>
-
-        <Field label="正文（可选）" hint="纯文本，最长 1000 字">
-          <textarea
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-            maxLength={1000}
-            rows={4}
-            placeholder="写点说明，玩家在消息中心能看到。"
-            disabled={!canSend}
-            className="w-full rounded-lg border border-line-strong bg-surface-2/60 px-3 py-2 text-sm text-ink-1 outline-none placeholder:text-ink-6 focus:border-gold disabled:opacity-50"
-          />
-        </Field>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="附件绑定元宝（可选）">
-            <Input type="number" min={0} value={bindGold} onChange={(event) => setBindGold(event.target.value)} placeholder="不填 = 没有" disabled={!canSend} />
-          </Field>
-          <Field label="附件经验（可选）">
-            <Input type="number" min={0} value={exp} onChange={(event) => setExp(event.target.value)} placeholder="不填 = 没有" disabled={!canSend} />
-          </Field>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-ink-4">附件物品（可选，最多 20 条）</p>
-            <Button variant="outline" onClick={() => setItems((prev) => [...prev, { goodId: "", count: "1" }])} disabled={!canSend || items.length >= 20}>
-              加一件
-            </Button>
-          </div>
-          {items.length === 0 ? (
-            <p className="text-xs text-ink-6">没有物品附件 —— 只发绑定元宝 / 经验 / 纯文本也可以。</p>
-          ) : (
-            items.map((line, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <EntityPickButton
-                    value={line.goodId}
-                    options={options}
-                    kind="item"
-                    pickerTitle={`选择第 ${index + 1} 件附件`}
-                    hint="物品（装备 / 药品 / 材料）与时装都在这里；玩家在消息中心点领取才真的到手。"
-                    emptyHint="附件清单是空的 —— 确认客户端配置已生成"
-                    disabled={!canSend}
-                    onChange={(goodId) => updateItem(index, { goodId })}
-                  />
-                </div>
-                <Input
-                  type="number"
-                  min={1}
-                  value={line.count}
-                  onChange={(event) => updateItem(index, { count: event.target.value })}
-                  className="w-24 shrink-0"
-                  disabled={!canSend}
-                />
-                <Button variant="ghost" onClick={() => setItems((prev) => prev.filter((_, i) => i !== index))} disabled={!canSend}>
-                  删除
-                </Button>
-              </div>
-            ))
-          )}
-        </div>
+        <MailComposeFields
+          value={compose}
+          onChange={(patch) => setCompose((prev) => ({ ...prev, ...patch }))}
+          options={options}
+          disabled={!canSend}
+          pickerHint="物品（装备 / 药品 / 材料）与时装都在这里；玩家在消息中心点领取才真的到手。"
+        />
 
         <div className="flex items-center gap-3">
           <Button variant="primary" onClick={submit} disabled={!canSubmit}>

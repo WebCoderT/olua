@@ -184,10 +184,10 @@ export function ConfigRevisionsPage() {
               ))}
             </Select>
             <Button
-              variant="outline"
-              loading={diffLoading}
-              disabled={!diffFrom || !diffTo || diffFrom === diffTo}
-              onClick={() => void compare()}
+ variant="outline"
+ loading={diffLoading}
+ disabled={!diffFrom || !diffTo || diffFrom === diffTo}
+ onClick={() => void compare()}
             >
               看差异
             </Button>
@@ -242,19 +242,19 @@ export function ConfigRevisionsPage() {
                       <td className={tdClass}>
                         <div className="flex items-center gap-1.5">
                           <Button
-                            variant="ghost"
-                            disabled={index === list.length - 1}
-                            title={index === list.length - 1 ? "这是最早的一层，没有更早的可比" : "与更早一层对比"}
-                            onClick={() => compareWithPrevious(index)}
+ variant="ghost"
+ disabled={index === list.length - 1}
+ title={index === list.length - 1 ? "这是最早的一层，没有更早的可比" : "与更早一层对比"}
+ onClick={() => compareWithPrevious(index)}
                           >
                             看差异
                           </Button>
                           {canRestore ? (
                             <Button
-                              variant="ghost"
-                              disabled={isCurrent}
-                              title={isCurrent ? "已经是当前版本" : "把全服配置覆盖成这一版的内容"}
-                              onClick={() => setRestoreTarget(item)}
+ variant="ghost"
+ disabled={isCurrent}
+ title={isCurrent ? "已经是当前版本" : "把全服配置覆盖成这一版的内容"}
+ onClick={() => setRestoreTarget(item)}
                             >
                               回滚
                             </Button>

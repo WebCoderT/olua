@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CreateEffect, Effect, UpdateEffect } from "../api";
 import { formatTime, PERMISSION, effectsApi } from "../api";
@@ -15,6 +16,8 @@ import { hasPermission } from "../store/session";
 import { toastError, toastSuccess } from "../store/toast";
 import { invalidateEffects } from "../components/effect-library";
 import { atlasActionsOf, loadPlacedAnimation } from "../components/effectAtlas";
+import { DIRECTIONAL_EFFECT_ACTION } from "../components/effectAction";
+import { readOnlyHint } from "../components/form-bits";
 import {
   EFFECT_DIRECTION_COUNT,
   EFFECT_DURATION_MAX,
@@ -293,8 +296,7 @@ export function EffectsPage() {
         }
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-64" label="名称 / 资源">
             <Input
               value={draft.keyword}
@@ -305,17 +307,12 @@ export function EffectsPage() {
               }}
             />
           </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="特效列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data?.list.map((item) => {
@@ -341,19 +338,19 @@ export function EffectsPage() {
                 footer={`引用 ${item.refCount ?? 0} 个技能 · ${formatTime(item.updatedAt)}`}
                 actions={
                   <>
-                    <Button
-                      variant="outline"
-                      className="px-2.5 py-1 text-xs"
-                      disabled={!canWrite}
-                      onClick={() => openEdit(item)}
+                    <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => openEdit(item)}
                     >
                       编辑
                     </Button>
-                    <Button
-                      variant="danger"
-                      className="px-2.5 py-1 text-xs"
-                      disabled={!canWrite}
-                      onClick={() => setDeleting(item)}
+                    <Button size="xs"
+ variant="danger"
+ 
+ disabled={!canWrite}
+ onClick={() => setDeleting(item)}
                     >
                       删除
                     </Button>
@@ -411,7 +408,7 @@ export function EffectsPage() {
               label="动作分组"
               hint={
                 actionOptions.length > 0
-                  ? `图集里有 ${actionOptions.length} 组动作：选一组只播它；「整包」会按帧号把各组串起来播（多动作图集会串）`
+                  ? `图集里有 ${actionOptions.length} 组动作：选一组只播它，「directional」按施法方向自动切 d0–d7；「整包」会按帧号把各组串起来播`
                   : "当前图集没扫到分组（只有一套动作，或素材还没导出）—— 留空即整包"
               }
             >
@@ -422,7 +419,7 @@ export function EffectsPage() {
                 <option value="">整包（全部帧）</option>
                 {actionOptions.map((action) => (
                   <option key={action} value={action}>
-                    {action}
+                    {action === DIRECTIONAL_EFFECT_ACTION ? "directional（按施法方向自动切 8 方向帧）" : action}
                   </option>
                 ))}
                 {/* 存量值不在扫出来的清单里（素材换过 / 手填过）：保留它，别让「打开再保存」静默改值 */}

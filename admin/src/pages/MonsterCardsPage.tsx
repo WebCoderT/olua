@@ -11,6 +11,7 @@ import type {
 } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FilterBar } from "../components/FilterBar";
+import { readOnlyHint } from "../components/form-bits";
 import { GameIcon } from "../components/GameImage";
 import { IconField } from "../components/ImagePicker";
 import { Modal } from "../components/Modal";
@@ -299,7 +300,7 @@ export function MonsterCardsPage() {
 
       <div className="flex flex-col gap-3">
         {canWrite ? null : (
-          <p className="text-xs text-ink-5">当前角色没有「修改养成配置」权限，卡片只读。</p>
+          <p className="text-xs text-ink-5">{readOnlyHint(canWrite, "修改养成配置", "卡片")}</p>
         )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {data?.list.map((item) => (
@@ -324,9 +325,9 @@ export function MonsterCardsPage() {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => toggleExpand(item)}>属性成长</Button>
-                <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>编辑</Button>
-                <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setRemoving(item)}>删除</Button>
+                <Button size="xs" variant="outline" onClick={() => toggleExpand(item)}>属性成长</Button>
+                <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(item)}>编辑</Button>
+                <Button size="xs" variant="danger" disabled={!canWrite} onClick={() => setRemoving(item)}>删除</Button>
               </div>
             </Card>
           ))}
@@ -459,9 +460,9 @@ export function MonsterCardsPage() {
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <span className="text-xs text-ink-5">已配 {stars.length} / {targets.length} 条</span>
                   {canWrite ? (
-                    <Button variant="outline" className="px-2.5 py-1 text-xs" loading={starFilling}
-                      disabled={starLoading || starFilling}
-                      onClick={() => void fillMissingStars(card)}>
+                    <Button size="xs" variant="outline" loading={starFilling}
+ disabled={starLoading || starFilling}
+ onClick={() => void fillMissingStars(card)}>
                       一键补齐缺失规则
                     </Button>
                   ) : null}

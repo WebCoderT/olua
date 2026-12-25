@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ACQUIRE_CHANNEL_LABELS, formatTime, PERMISSION, refreshGameData, titlesApi } from "../api";
 import type { PageResult, Title, TitleQuery } from "../api";
@@ -14,6 +15,7 @@ import { Badge, Button, Card, EmptyState, Input, Select, Spinner, Field } from "
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /** 渠道徽章配色：可升级的绿、赠送的蓝、暂不放出的灰 */
 const CHANNEL_TONE: Record<string, "jade" | "gold" | "warn" | "muted"> = {
@@ -174,8 +176,8 @@ export function TitlesPage() {
             称号成长列表
           </Button>
           <Button
-            disabled={!canWrite}
-            onClick={() => {
+ disabled={!canWrite}
+ onClick={() => {
               setEditing(null);
               setDialogMode("create");
               setDialogOpen(true);
@@ -186,8 +188,7 @@ export function TitlesPage() {
         </>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="名称 / 描述">
               <Input
                 value={draft.keyword}
@@ -208,17 +209,12 @@ export function TitlesPage() {
                 ))}
               </Select>
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="称号列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         {/* 卡片网格（#1444）：称号带立绘动画，表格行里预览太小 */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -240,11 +236,11 @@ export function TitlesPage() {
               actions={
                 <>
                   <ItemCostSummary bindGold={item.bindGold} costs={item.costs ?? []} itemById={itemById} title="升级消耗" />
-                  <Button
-                    variant="outline"
-                    className="px-2.5 py-1 text-xs"
-                    disabled={!canWrite}
-                    onClick={() => {
+                  <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                       setEditing(item);
                       setDialogMode("edit");
                       setDialogOpen(true);
@@ -252,11 +248,11 @@ export function TitlesPage() {
                   >
                     编辑
                   </Button>
-                  <Button
-                    variant="danger"
-                    className="px-2.5 py-1 text-xs"
-                    disabled={!canWrite}
-                    onClick={() => setDeleting(item)}
+                  <Button size="xs"
+ variant="danger"
+ 
+ disabled={!canWrite}
+ onClick={() => setDeleting(item)}
                   >
                     删除
                   </Button>

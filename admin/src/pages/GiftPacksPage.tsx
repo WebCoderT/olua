@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { equipmentBorderApi, giftPacksApi, PERMISSION } from "../api";
 import type { AppearanceItem, CreateGiftPack, GiftPack, GiftPackItem, GiftPackPage, UpdateGiftPack } from "../api";
@@ -7,13 +8,13 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
-import { EntityPicker } from "../components/entity/EntityPicker";
+import { ItemCountList } from "../components/entity/ItemCountList";
 import { EntityPickButton } from "../components/entity/EntityPickButton";
-import { EntityImage } from "../components/entity/EntityImage";
 import { appearanceOptions, entityOptions } from "../components/entity/catalog";
 import { anyPickerOpen } from "../components/pickerStack";
 import { gameDataVersion } from "../api/gameData";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { readOnlyHint } from "../components/form-bits";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -71,14 +72,6 @@ export function GiftPacksPage() {
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState<GiftPack | null>(null);
   const [removingBusy, setRemovingBusy] = useState(false);
-  /** 物品选择器：当前在给哪一条（null = 不开；新条目 = -1） */
-  const [pickIndex, setPickIndex] = useState<number | null>(null);
-  /** 选择器是多选批量添加，还是单选替换 / 追加 */
-  const [pickBatch, setPickBatch] = useState(false);
-  /** 新条目的数量（选择器里先定数量再确认） */
-  const [pickCount, setPickCount] = useState(1);
-  /** 批量添加时每条的默认数量 */
-  const [batchCount, setBatchCount] = useState(1);
   /**
    * 边框清单（#749 的可视化选择器候选）：页面挂载预拉一次，不在弹窗里现拉。
    * 清单的本体在「装备边框」页；这里只读它的 key + 动画预览（效果也在那边配，本页只引用 key）。
@@ -88,8 +81,6 @@ export function GiftPacksPage() {
   // 背包物品候选：字典落地后版本号变化 → 重算（entityOptions 自带按版本作废缓存）
   const version = gameDataVersion();
   const options = useMemo(() => entityOptions("item"), [version]);
-  /** 清单里的 id → 具体物品（名字 / 图标 / 说明），不再只显示一串裸 id */
-  const optionById = useMemo(() => new Map(options.map((option) => [option.id, option])), [options]);
   const borderOptions = useMemo(() => appearanceOptions("border", borderItems), [borderItems]);
 
   const load = useCallback(async () => {
@@ -158,60 +149,6 @@ export function GiftPacksPage() {
   const closeDialog = () => {
     setCreating(false);
     setEditing(null);
-    setPickIndex(null);
-    setPickBatch(false);
-  };
-
-  /** 选好物品：替换指定条目（-1 = 追加新条目） */
-  const onPick = (goodId: string) => {
-    if (pickIndex === null || pickBatch) return;
-    setForm((prev) => {
-      const items = [...prev.items];
-      if (pickIndex === -1) {
-        if (!items.some((item) => item.goodId === goodId)) {
-          items.push({ goodId, count: Math.max(1, pickCount), weight: 1 });
-        }
-      } else {
-        items[pickIndex] = { goodId, count: Math.max(1, pickCount), weight: items[pickIndex]?.weight ?? 1 };
-      }
-      return { ...prev, items };
-    });
-    setPickIndex(null);
-  };
-
-  /** 批量添加：一次勾选多件，数量统一取批量数量；清单里已有的 id 跳过，不 silently 覆盖数量 */
-  const onPickMany = (ids: string[]) => {
-    setForm((prev) => {
-      const existing = new Set(prev.items.map((item) => item.goodId));
-      const count = Math.max(1, batchCount);
-      const additions = ids
-        .filter((id) => !existing.has(id))
-        .map((goodId) => ({ goodId, count, weight: 1 }));
-      if (!additions.length) return prev;
-      return { ...prev, items: [...prev.items, ...additions] };
-    });
-    setPickIndex(null);
-    setPickBatch(false);
-  };
-
-  const setItemCount = (index: number, count: number) => {
-    setForm((prev) => {
-      const items = [...prev.items];
-      items[index] = { ...items[index], count: Math.max(1, Math.floor(count) || 1) };
-      return { ...prev, items };
-    });
-  };
-
-  const setItemWeight = (index: number, weight: number) => {
-    setForm((prev) => {
-      const items = [...prev.items];
-      items[index] = { ...items[index], weight: Math.max(1, Math.floor(weight) || 1) };
-      return { ...prev, items };
-    });
-  };
-
-  const removeItem = (index: number) => {
-    setForm((prev) => ({ ...prev, items: prev.items.filter((_, i) => i !== index) }));
   };
 
   const submitCreate = async () => {
@@ -301,8 +238,7 @@ export function GiftPacksPage() {
         }
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="id / 名称 / 描述">
             <Input
               value={draftKeyword}
@@ -313,17 +249,12 @@ export function GiftPacksPage() {
               }}
             />
           </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="礼包列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -461,74 +392,14 @@ export function GiftPacksPage() {
           </div>
 
           <div className="border-t border-line pt-3">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium text-ink-2">内容清单（{form.items.length} 种）</span>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-ink-5">批量数量</span>
-                <div className="w-16">
-                  <Input
-                    type="number"
-                    min={1}
-                    value={String(batchCount)}
-                    onChange={(event) => setBatchCount(Math.max(1, Math.floor(Number(event.target.value)) || 1))}
-                  />
-                </div>
-                <Button variant="outline" onClick={() => { setPickIndex(-1); setPickBatch(true); }}>
-                  批量添加
-                </Button>
-                <Button variant="outline" onClick={() => { setPickIndex(-1); setPickBatch(false); setPickCount(1); }}>
-                  + 添加物品
-                </Button>
-              </div>
-            </div>
-            {form.items.length === 0 ? (
-              <p className="text-xs text-ink-5">还没有内容。点「添加物品」挑一件，或点「批量添加」一次勾多件。</p>
-            ) : (
-              <div className="flex flex-col gap-1.5">
-                {form.items.map((item, index) => {
-                  const option = optionById.get(item.goodId);
-                  return (
-                    <div key={`${item.goodId}-${index}`} className="flex items-center gap-2 rounded border border-line px-2 py-1.5">
-                    <EntityImage image={option?.image ?? {}} alt={option?.label ?? item.goodId} size={32} />
-                    <div className="min-w-0 flex-1">
-                      <span className="block truncate text-xs text-ink-1" title={option?.label ?? item.goodId}>
-                        {option?.label ?? item.goodId}
-                      </span>
-                      <span className="mt-0.5 block truncate font-mono text-[10px] text-ink-5" title={item.goodId}>
-                        {option ? item.goodId : `${item.goodId} · 字典里没有这个 id`}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-ink-5">数量</span>
-                      <Input
-                        type="number"
-                        className="w-20"
-                        min={1}
-                        value={String(item.count)}
-                        onChange={(event) => setItemCount(index, Number(event.target.value))}
-                      />
-                    </div>
-                    {form.mode === "random" ? (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-ink-5">权重</span>
-                        <Input type="number" className="w-16" min={1} value={String(item.weight ?? 1)}
-                          onChange={(e) => setItemWeight(index, Number(e.target.value))} />
-                      </div>
-                    ) : null}
-                      <Button
-                        variant="ghost"
-                        onClick={() => { setPickIndex(index); setPickBatch(false); setPickCount(item.count); }}
-                      >
-                        换
-                      </Button>
-                      <Button variant="ghost" onClick={() => removeItem(index)}>
-                        移除
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            <ItemCountList
+              items={form.items}
+              options={options}
+              maxItems={60}
+              showWeight={form.mode === "random"}
+              onChange={(items) => setForm((prev) => ({ ...prev, items }))}
+              pickerHint="从背包物品里挑一件放进礼包（装备 / 药品 / 材料 / 货币道具 / 卷轴 / 技能书 / 回城石 / 红包 / 礼包）"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-3 border-t border-line pt-3 sm:grid-cols-3">
@@ -542,22 +413,6 @@ export function GiftPacksPage() {
           </div>
         </div>
       </Modal>
-
-      <EntityPicker
-        open={pickIndex !== null}
-        title={pickBatch ? "批量选择物品" : "选择物品"}
-        hint={
-          pickBatch
-            ? `点若干项勾选，底部「加入 N 项」一次带回；每条数量统一取批量数量 ${batchCount}。清单里已有的 id 会自动跳过。`
-            : "从背包物品里挑一件放进礼包（装备 / 药品 / 材料 / 货币道具 / 卷轴 / 技能书 / 回城石 / 红包 / 礼包）"
-        }
-        options={options}
-        multiple={pickBatch}
-        current={!pickBatch && pickIndex !== null && pickIndex >= 0 ? form.items[pickIndex]?.goodId : undefined}
-        onSelect={onPick}
-        onSelectMany={onPickMany}
-        onClose={() => { setPickIndex(null); setPickBatch(false); }}
-      />
 
       <ConfirmDialog
         open={removing !== null}

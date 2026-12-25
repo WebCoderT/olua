@@ -23,7 +23,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { actionOfFrame, atlasActionsOf, framesOfAction } from "../admin/src/components/effectAction.ts";
+import { DIRECTIONAL_EFFECT_ACTION, actionOfFrame, atlasActionsOf, framesOfAction } from "../admin/src/components/effectAction.ts";
 
 // Windows 下 import.meta.url.pathname 带前导斜杠会拼出 C://C://...，用 fileURLToPath 才是本机真实路径
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -86,6 +86,16 @@ ok("完全没有分组层 → 空数组（页面下拉只显示「整包」）",
   assert.deepEqual(atlasActionsOf([{ key: "1002/00000.png" }, { key: "1002/00001.png" }], "1002"), []);
 });
 
+ok("8 方向帧组齐备时额外列出 directional（按施法方向自动切帧）", () => {
+  const frames = Array.from({ length: 8 }, (_, d) =>
+    Array.from({ length: 4 }, (_, f) => ({ key: `72016_1/d${d}/${String(f).padStart(5, "0")}.png` })),
+  ).flat();
+  assert.deepEqual(atlasActionsOf(frames, "effect/skill/72016_1"), [
+    DIRECTIONAL_EFFECT_ACTION,
+    "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7",
+  ]);
+});
+
 console.log("\nframesOfAction");
 
 ok("空串 / 只有空白 = 整包，原样全给", () => {
@@ -114,6 +124,20 @@ ok("扫不到该分组回落整包（配置写坏 / 素材换了分组名 → �
   const frames = framesOf2004();
   assert.equal(framesOfAction(frames, "nonexistent").length, frames.length);
   assert.equal(framesOfAction(frames, "Loop").length, frames.length, "分组名区分大小写，写错就回落");
+});
+
+ok("directional 按选中方向取 d0..d7，缺省取 d0，不把 8 个方向串播", () => {
+  const frames = Array.from({ length: 8 }, (_, d) =>
+    Array.from({ length: 4 }, (_, f) => ({ key: `72016_1/d${d}/${String(f).padStart(5, "0")}.png` })),
+  ).flat();
+  for (let d = 0; d < 8; d++) {
+    assert.deepEqual(
+      framesOfAction(frames, DIRECTIONAL_EFFECT_ACTION, d).map((frame) => frame.key),
+      Array.from({ length: 4 }, (_, f) => `72016_1/d${d}/${String(f).padStart(5, "0")}.png`),
+    );
+  }
+  assert.equal(framesOfAction(frames, DIRECTIONAL_EFFECT_ACTION).length, 4, "没有方向上下文时默认 d0");
+  assert.equal(framesOfAction(frames, DIRECTIONAL_EFFECT_ACTION, 99).length, 4, "越界方向钳到 d7");
 });
 
 ok("返回新数组，不改入参、不与调用方共享引用", () => {
@@ -156,9 +180,11 @@ ok("技能特效列表卡片把记录里的 action 传给播放器", () => {
   assert.ok(line!.includes("action={item.action"), "卡片缩略图不传 action = 多动作图集还是整包串帧（#1731 的现场）");
 });
 
-ok("工作台与卡片用同一份判据（不是各写一份 includes）", () => {
+ok("工作台与卡片用同一份判据，且工作台把当前方向传下去", () => {
   const source = sourceOf("admin/src/components/EffectWorkbench.tsx");
-  assert.ok(source.includes("framesOfAction(loaded.frames, action)"), "工作台也走 effectAction.framesOfAction");
+  assert.ok(source.includes("framesOfAction(loaded.frames, action, direction)"), "工作台传 direction 给 effectAction.framesOfAction");
+  assert.ok(/\[atlas, action, direction\]/.test(source), "切方向要重新取对应方向那一组帧");
+  assert.ok(/\[replayToken, reference, direction\]/.test(source), "切方向要从对应方向第 0 帧起播");
   assert.ok(!source.includes("/${action}/"), "工作台别留第二份判据");
 });
 

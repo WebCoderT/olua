@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ACQUIRE_CHANNEL, fashionsApi, formatTime, PERMISSION } from "../api";
 import type { ConfigAttributes, Fashion, FashionQuery, PageResult } from "../api";
@@ -7,10 +8,11 @@ import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
-import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, TextArea, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /**
  * 获得渠道中文名（#257）
@@ -133,12 +135,7 @@ function FashionEditDialog({
         </Field>
       </div>
       <Field label="描述文案">
-        <textarea
-          className="min-h-[64px] w-full rounded-lg border border-line-strong bg-surface-0 px-3 py-2 text-sm text-ink-1 outline-none transition focus:border-gold"
-          maxLength={500}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-        />
+        <TextArea className="min-h-[64px]" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} />
       </Field>
       <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface-0/40 p-4">
         <span className="text-xs font-medium text-ink-4">资源（换成套素材不用改代码）</span>
@@ -271,8 +268,7 @@ export function FashionsPage() {
             获得渠道 seed 默认「无法获取」，由运营逐个开放；属性 seed 全 0，可按运营需要调整。</>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="id / 名称">
               <Input
                 value={draft.keyword}
@@ -293,17 +289,12 @@ export function FashionsPage() {
                 ))}
               </Select>
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="时装列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -336,11 +327,11 @@ export function FashionsPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{attributeSummary(item)}</td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
-                    <Button
-                      variant="outline"
-                      className="px-2.5 py-1 text-xs"
-                      disabled={!canWrite}
-                      onClick={() => {
+                    <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                         setEditing(item);
                         setDialogOpen(true);
                       }}

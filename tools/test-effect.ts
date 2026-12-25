@@ -366,11 +366,16 @@ ok("客户端三个消费方都走 loadFramesForEffect（漏一处 = 那条路�
     fs.readFileSync(path.join(ROOT, "client/assets/ui/core/MonsterManager.ts"), "utf8"),
   ];
   for (const source of readers) {
-    assert.ok(/loadFramesForEffect\(record\.resource, record\.action\)/.test(source), "消费方必须把 action 一起传下去");
+    assert.ok(/loadFramesForEffect\(record\.resource, record\.action(?:, [^)]+)?\)/.test(source), "消费方必须把 action 一起传下去");
     assert.ok(!/loadFramesFromAtlas\(record\.resource\)/.test(source), "别再直接整包取帧");
   }
+  assert.ok(
+    /loadFramesForEffect\(record\.resource, record\.action, direction\)/.test(readers[0]),
+    "8 方向特效要把施法方向传下去（漏了就永远播 d0）",
+  );
   const helper = fs.readFileSync(path.join(ROOT, "client/assets/ui/helpers/AnimationHelper.ts"), "utf8");
   assert.ok(/static async loadFramesForEffect/.test(helper), "取帧入口在 AnimationHelper");
+  assert.ok(/DIRECTIONAL_EFFECT_ACTION/.test(helper), "8 方向分组模式在取帧入口处理");
   assert.ok(/frames\.length \? frames : this\.loadFramesFromAtlas\(atlasSrc\)/.test(helper), "分组取不到要回落整包（配置写坏不该变成「没特效」）");
 });
 

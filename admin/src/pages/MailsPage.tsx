@@ -3,22 +3,11 @@ import { accountsApi, formatTime, mailsApi, PERMISSION } from "../api";
 import type { Account, MailJob, MailQuery, MailTemplate, PageResult, SendMail } from "../api";
 import { Pagination } from "../components/Pagination";
 import { SortableTh, useSort } from "../components/sortable";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Input,
-  Select,
-  Spinner,
-  tableClass,
-  tdClass,
-  thClass,
-  theadClass,  Field,
-} from "../components/ui";
+import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, TextArea, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 const PAGE_SIZE = 10;
 
@@ -210,7 +199,7 @@ export function MailsPage() {
             失败会自动重试（指数退避），用尽次数才标为失败并保留原因。未配置 SMTP 时通道整体禁用，接口会直接说明原因。</>}
       />
 
-      <Card title="发送邮件" description={canWrite ? undefined : "当前角色没有「发送邮件」权限，表单只读。"}>
+      <Card title="发送邮件" description={readOnlyHint(canWrite, "发送邮件", "表单")}>
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-[240px] flex-1">
@@ -250,7 +239,7 @@ export function MailsPage() {
                   <div className="flex items-center gap-2 text-sm text-ink-3">
                     <Badge tone="gold">{account.username}</Badge>
                     <span className="text-xs text-ink-5">（不是投递凭据，不填也照样发）</span>
-                    <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setAccount(null)}>
+                    <Button size="xs" variant="outline" onClick={() => setAccount(null)}>
                       取消关联
                     </Button>
                   </div>
@@ -272,11 +261,11 @@ export function MailsPage() {
                       搜索
                     </Button>
                     {accountOptions.map((item) => (
-                      <Button
-                        key={item.id}
-                        variant="outline"
-                        className="px-2.5 py-1 text-xs"
-                        onClick={() => {
+                      <Button size="xs"
+ key={item.id}
+ variant="outline"
+ 
+ onClick={() => {
                           setAccount(item);
                           setAccountOptions([]);
                           // 选了关联账号后，自动把它的邮箱带进收件框（服务端也会按账号兜底，这里只是省去手填）
@@ -326,13 +315,7 @@ export function MailsPage() {
               </div>
               <div>
                 <Field label="正文（纯文本）">
-                  <textarea
-                    className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink-1 outline-none transition focus:border-gold"
-                    rows={4}
-                    value={body}
-                    disabled={!canWrite}
-                    onChange={(event) => setBody(event.target.value)}
-                  />
+                  <TextArea rows={4} value={body} disabled={!canWrite} onChange={(event) => setBody(event.target.value)} />
                 </Field>
               </div>
             </div>
@@ -422,12 +405,12 @@ export function MailsPage() {
                   <td className={tdClass}>{formatTime(item.createdAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     {/* 只有最终失败的能重投：其它状态重投会造成重复发信 */}
-                    <Button
-                      variant="outline"
-                      className="px-2.5 py-1 text-xs"
-                      disabled={!canWrite || item.status !== "failed"}
-                      loading={busyId === item.id}
-                      onClick={() => void retry(item)}
+                    <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite || item.status !== "failed"}
+ loading={busyId === item.id}
+ onClick={() => void retry(item)}
                     >
                       重投
                     </Button>

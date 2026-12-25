@@ -33,6 +33,7 @@ export function FilterBar({
   loading = false,
   extra,
   hint,
+  error,
   searchText = "查询",
 }: {
   /** 筛选条件块（`Field`），宽度给 `Field width`，不要给控件 */
@@ -44,6 +45,8 @@ export function FilterBar({
   extra?: ReactNode;
   /** 筛选条下方的一行说明（如「当前只显示某账号的角色」） */
   hint?: ReactNode;
+  /** 筛选条件校验错误条（时间范围填反等），原样留在筛选卡内 */
+  error?: ReactNode;
   searchText?: string;
 }) {
   return (
@@ -66,6 +69,9 @@ export function FilterBar({
         </div>
       </div>
       {hint ? <p className="mt-2 text-[11.5px] text-ink-5">{hint}</p> : null}
+      {error ? (
+        <p className="mt-3 rounded-lg border border-ember/40 bg-ember/15 px-3 py-2 text-xs text-ember-hi">{error}</p>
+      ) : null}
     </Card>
   );
 }

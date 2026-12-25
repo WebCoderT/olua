@@ -28,6 +28,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableCl
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 // 按等级冷却（#1674）：档数上限 / 单档限界**直引服务端常量**，页面里不另写一份数字 ——
 // 两边各写一个的话，「表单放行、落库被 DTO 400」这种漂移永远查不出来
 import { SKILL_COOLDOWN_LIMIT, SKILL_COOLDOWN_MAX_LEVELS } from "../../../server/src/common/constants/skill-cooldown";
@@ -1006,10 +1007,10 @@ function SkillEditDialog({
               : "按等级配置（下标 = 技能等级 - 1，整份替换；0 = 不限制冷却 / 不消耗法力）"}
           </span>
           {locked ? null : (
-            <Button
-              variant="outline"
-              className="px-2.5 py-1 text-xs"
-              disabled={form.tiers.length >= SKILL_COOLDOWN_MAX_LEVELS}
+            <Button size="xs"
+ variant="outline"
+ 
+ disabled={form.tiers.length >= SKILL_COOLDOWN_MAX_LEVELS}
               // 新档默认复制上一行（改哪级就填哪级，没改的档行为与上一级一致）
               onClick={() => {
                 const last = form.tiers[form.tiers.length - 1];
@@ -1062,9 +1063,9 @@ function SkillEditDialog({
               </div>
               {locked ? null : (
                 <Button
-                  variant="ghost"
-                  className="px-2 py-1 text-xs text-ember-hi"
-                  onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}
+ variant="ghost"
+ className="px-2 py-1 text-xs text-ember-hi"
+ onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}
                 >
                   删除
                 </Button>
@@ -1082,10 +1083,10 @@ function SkillEditDialog({
                 : "伤害系数（下标 = 技能等级 - 1，整份替换）"}
             </span>
             {locked ? null : (
-              <Button
-                variant="outline"
-                className="px-2.5 py-1 text-xs"
-                disabled={form.coefficients.length >= COEFFICIENT_MAX_LEVELS}
+              <Button size="xs"
+ variant="outline"
+ 
+ disabled={form.coefficients.length >= COEFFICIENT_MAX_LEVELS}
                 onClick={() => set("coefficients", [...form.coefficients, { baseType: "physicalAttack", baseTypeRate: 1 }])}
               >
                 加一级
@@ -1124,9 +1125,9 @@ function SkillEditDialog({
                 </div>
                 {locked ? null : (
                   <Button
-                    variant="ghost"
-                    className="px-2 py-1 text-xs text-ember-hi"
-                    onClick={() => set("coefficients", form.coefficients.filter((_, i) => i !== index))}
+ variant="ghost"
+ className="px-2 py-1 text-xs text-ember-hi"
+ onClick={() => set("coefficients", form.coefficients.filter((_, i) => i !== index))}
                   >
                     删除
                   </Button>
@@ -1749,12 +1750,12 @@ export function SkillsPage() {
         actions={
           <>
             {loading ? <Spinner /> : null}
-            <Button className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setCreating(true)}>
+            <Button size="xs" disabled={!canWrite} onClick={() => setCreating(true)}>
               新增技能
             </Button>
           </>
         }
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -1835,11 +1836,11 @@ export function SkillsPage() {
                     <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                     <td className={`${tdClass} text-right`}>
                       <div className="flex justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          className="px-2.5 py-1 text-xs"
-                          disabled={!canWrite}
-                          onClick={() => {
+                        <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                             setEditing(item);
                             setDialogOpen(true);
                           }}
@@ -1847,12 +1848,12 @@ export function SkillsPage() {
                           编辑
                         </Button>
                         {/* 角色技能也能删（#1696）：已学过的存档只留一个查不到配置的键，不显示也不参战 */}
-                        <Button
-                          variant="ghost"
-                          className="px-2.5 py-1 text-xs text-ember-hi"
-                          disabled={!canWrite || removingId === item.id}
-                          loading={removingId === item.id}
-                          onClick={() => void removeSkill(item)}
+                        <Button size="xs" className="text-ember-hi"
+ variant="ghost"
+ 
+ disabled={!canWrite || removingId === item.id}
+ loading={removingId === item.id}
+ onClick={() => void removeSkill(item)}
                         >
                           删除
                         </Button>

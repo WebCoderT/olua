@@ -11,6 +11,7 @@ import { Pagination } from "../components/Pagination";
 import { POINT_COLLIDER, SpriteAlignWorkbench } from "../components/SpriteAlignWorkbench";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { readOnlyHint } from "../components/form-bits";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -221,7 +222,7 @@ export function TeleportsPage() {
       <Card
         title="传送点模板"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         {loading && data === null ? (
           <div className="flex justify-center py-16">
@@ -282,13 +283,13 @@ export function TeleportsPage() {
                       <td className={`${tdClass} legend-num text-ink-4`}>{formatTime(row.updatedAt)}</td>
                       <td className={`${tdClass} text-right`}>
                         <div className="flex justify-end gap-2">
-                          <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(row)}>
+                          <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(row)}>
                             编辑
                           </Button>
-                          <Button
-                            variant="danger"
-                            className="px-2.5 py-1 text-xs"
-                            disabled={!canWrite || row.usageCount > 0}
+                          <Button size="xs"
+ variant="danger"
+ 
+ disabled={!canWrite || row.usageCount > 0}
                             title={row.usageCount > 0 ? `还被 ${row.usageCount} 处地图放置引用，先去对应地图删掉那些放置` : undefined}
                             onClick={() => setRemoving(row)}
                           >
@@ -335,9 +336,9 @@ export function TeleportsPage() {
                 取消
               </Button>
               <Button
-                disabled={saving || !form.label.trim()}
-                loading={saving}
-                onClick={() => void (creating ? submitCreate() : submitEdit())}
+ disabled={saving || !form.label.trim()}
+ loading={saving}
+ onClick={() => void (creating ? submitCreate() : submitEdit())}
               >
                 {creating ? "创建" : "保存修改"}
               </Button>

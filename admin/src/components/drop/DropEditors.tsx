@@ -189,19 +189,19 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
           </span>
         </span>
         <div className="flex items-center gap-1.5">
-          <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setBulkOpen(true)}>
+          <Button size="xs" variant="outline" onClick={() => setBulkOpen(true)}>
             批量添加
           </Button>
-          <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={add}>
+          <Button size="xs" variant="outline" onClick={add}>
             加一条
           </Button>
           {/* 与 DropConfigPage 行内「删除」同一套 ember 用色：清空是破坏性动作，颜色上先打招呼 */}
-          <Button
-            variant="outline"
-            className="px-2.5 py-1 text-xs text-ember-hi"
-            disabled={drafts.length === 0}
-            onClick={clearAll}
-          >
+          <Button size="xs"
+ variant="outline"
+ 
+ disabled={drafts.length === 0}
+ onClick={clearAll}
+ className="text-ember-hi">
             清空
           </Button>
         </div>

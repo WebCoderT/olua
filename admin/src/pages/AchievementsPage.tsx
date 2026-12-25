@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { achievementsApi, formatTime, PERMISSION } from "../api";
 import type { Achievement, AchievementQuery, PageResult } from "../api";
@@ -10,6 +11,7 @@ import { PageHeader } from "../components/PageHeader";
 import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { useEntityOptions } from "../components/entity/catalog";
 import { anyPickerOpen } from "../components/pickerStack";
+import { readOnlyHint } from "../components/form-bits";
 
 /** 分类的中文名（与成就种子的 category 同值） */
 const CATEGORY_LABELS: Record<string, string> = {
@@ -257,8 +259,8 @@ export function AchievementsPage() {
         description={<>seed 自服务端 <code>server/src/shared/achievement-seed.ts</code>，可动态增删；状态型条件的门槛一改，所有人的达成状态立刻变。</>}
         actions={<>
           <Button
-            disabled={!canWrite}
-            onClick={() => {
+ disabled={!canWrite}
+ onClick={() => {
               setCreating(true);
               setForm(emptyDraft());
             }}
@@ -268,8 +270,7 @@ export function AchievementsPage() {
         </>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="id / 名称">
               <Input
                 value={draftFilter.keyword}
@@ -288,12 +289,7 @@ export function AchievementsPage() {
                 <option value="explore">探索</option>
               </Select>
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       {form ? (
         <Modal
@@ -317,8 +313,8 @@ export function AchievementsPage() {
                 保存
               </Button>
               <Button
-                variant="outline"
-                onClick={() => {
+ variant="outline"
+ onClick={() => {
                   setForm(null);
                   setCreating(false);
                 }}
@@ -429,11 +425,11 @@ export function AchievementsPage() {
           <div className="md:col-span-2">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-medium text-ink-4">奖励物品（留空表示不给物品）</span>
-              <Button
-                variant="outline"
-                className="px-2.5 py-1 text-xs"
-                disabled={!canWrite}
-                onClick={() => setForm({ ...form, items: [...form.items, { goodId: "", count: "1" }] })}
+              <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => setForm({ ...form, items: [...form.items, { goodId: "", count: "1" }] })}
               >
                 加一条
               </Button>
@@ -475,9 +471,9 @@ export function AchievementsPage() {
                       />
                     </div>
                     <Button
-                      variant="ghost"
-                      className="px-2 py-1 text-xs text-ember-hi"
-                      onClick={() => setForm({ ...form, items: form.items.filter((_, i) => i !== index) })}
+ variant="ghost"
+ className="px-2 py-1 text-xs text-ember-hi"
+ onClick={() => setForm({ ...form, items: form.items.filter((_, i) => i !== index) })}
                     >
                       删除
                     </Button>
@@ -492,7 +488,7 @@ export function AchievementsPage() {
       <Card
         title="成就列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -536,22 +532,22 @@ export function AchievementsPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
-                      <Button
-                        variant="outline"
-                        className="px-2.5 py-1 text-xs"
-                        disabled={!canWrite}
-                        onClick={() => {
+                      <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                           setCreating(false);
                           setForm(toDraft(item));
                         }}
                       >
                         编辑
                       </Button>
-                      <Button
-                        variant="outline"
-                        className="px-2.5 py-1 text-xs"
-                        disabled={!canWrite}
-                        onClick={() => void remove(item)}
+                      <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => void remove(item)}
                       >
                         删除
                       </Button>

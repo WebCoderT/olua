@@ -91,8 +91,8 @@ export function EntityPicker({
               取消
             </Button>
             <Button
-              disabled={picked.length === 0}
-              onClick={() => {
+ disabled={picked.length === 0}
+ onClick={() => {
                 onSelectMany?.(picked);
                 onClose();
               }}
@@ -107,10 +107,10 @@ export function EntityPicker({
               取消
             </Button>
             <Button
-              variant="outline"
-              disabled={!current}
-              title={current ? "把这一格清空（这个组合不显示）" : "这一格还没选"}
-              onClick={() => {
+ variant="outline"
+ disabled={!current}
+ title={current ? "把这一格清空（这个组合不显示）" : "这一格还没选"}
+ onClick={() => {
                 onClear();
                 onClose();
               }}

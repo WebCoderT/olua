@@ -9,6 +9,14 @@ export function getDirectionIndex(direction: DIRECTION): number {
 }
 
 /**
+ * 特效「按施法方向自动切 8 方向帧」的动作分组标记（与 admin/src/components/effectAction.ts 同值）
+ *
+ * 多方向特效图集帧名形如 `72016_1/d0/00000.png` … `72016_1/d7/00003.png`（d0..d7 对应 directions 下标），
+ * `effects.action` 填这个标记时，客户端按施法方向取 `d<方向下标>` 分组，再叠加记录自带的 8 方向偏移。
+ */
+export const DIRECTIONAL_EFFECT_ACTION = "directional";
+
+/**
  * 占位空帧的面积上限（像素²，≤ 该值视为「素材未就绪/空槽位」）
  *
  * 素材包的空槽位会以极小图块进图集：2026-10-29 普查 8513 个空帧，尺寸只有 1×1（衣服全部、武器多数）

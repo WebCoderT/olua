@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatTime, lotteryApi, PERMISSION } from "../api";
 import type { CreateLotteryPool, LotteryPool, LotteryPoolDetail, LotteryPoolPage, SaveLotteryItems, UpdateLotteryPool } from "../api";
@@ -10,6 +11,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableCl
 import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { EntityPicker } from "../components/entity/EntityPicker";
 import { useDropItemOptions } from "../components/entity/catalog";
+import { readOnlyHint } from "../components/form-bits";
 import { hasPermission } from "../store/session";
 import { toastError, toastSuccess } from "../store/toast";
 
@@ -330,8 +332,7 @@ export function LotteryPoolsPage() {
         }
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="id / 名称">
             <Input
               value={draftKeyword}
@@ -342,12 +343,7 @@ export function LotteryPoolsPage() {
               }}
             />
           </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="奖池列表"
@@ -359,7 +355,7 @@ export function LotteryPoolsPage() {
             {loading ? <Spinner /> : null}
           </div>
         }
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -393,13 +389,13 @@ export function LotteryPoolsPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => void openItems(item)}>
+                      <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => void openItems(item)}>
                         物品{item.itemCount > 0 ? ` ${item.itemCount}` : ""}
                       </Button>
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                      <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(item)}>
                         编辑
                       </Button>
-                      <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setRemoving(item)}>
+                      <Button size="xs" variant="danger" disabled={!canWrite} onClick={() => setRemoving(item)}>
                         删除
                       </Button>
                     </div>

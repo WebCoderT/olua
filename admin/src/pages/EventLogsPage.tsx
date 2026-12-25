@@ -13,6 +13,7 @@ import { Pagination } from "../components/Pagination";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { PageHeader } from "../components/PageHeader";
+import { FilterBar } from "../components/FilterBar";
 
 const PAGE_SIZE = 20;
 
@@ -123,8 +124,7 @@ export function EventLogsPage() {
         }
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch} error={rangeError}>
           <Field width="w-56" label="关键字">
             <Input
               value={draft.keyword}
@@ -188,13 +188,7 @@ export function EventLogsPage() {
           <Field width="w-48" label="结束时间">
             <Input type="datetime-local" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
           </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-        {rangeError ? <p className="mt-3 rounded-lg border border-ember/40 bg-ember/15 px-3 py-2 text-xs text-ember-hi">{rangeError}</p> : null}
-      </Card>
+      </FilterBar>
 
       <Card
         title="流水"
@@ -273,7 +267,7 @@ function EventRow({ item, open, onToggle }: { item: EventLog; open: boolean; onT
         </td>
         <td className={tdClass}>{item.ip ?? "—"}</td>
         <td className={`${tdClass} text-right`}>
-          <Button variant="ghost" className="px-2.5 py-1 text-xs" onClick={onToggle}>
+          <Button size="xs" variant="ghost" onClick={onToggle}>
             {open ? "收起" : "详情"}
           </Button>
         </td>

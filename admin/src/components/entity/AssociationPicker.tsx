@@ -514,7 +514,7 @@ export function AssociationMultiField({
         </div>
       )}
       <div className="flex items-center gap-2">
-        <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setOpen(true)}>
+        <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
           {addLabel}
           {max !== undefined ? `（${values.length}/${max}）` : ""}
         </Button>

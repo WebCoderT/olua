@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { formatTime, npcsApi, PERMISSION } from "../api";
 import type { CreateNpc, Npc, PageResult } from "../api";
@@ -9,10 +10,11 @@ import { Modal } from "../components/Modal";
 import { NPC_FEATURE_GROUPS, NPC_FEATURE_META, NpcFeaturePickField } from "../components/NpcFeaturePicker";
 import { POINT_COLLIDER, SpriteAlignWorkbench } from "../components/SpriteAlignWorkbench";
 import { Pagination } from "../components/Pagination";
-import { Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, TextArea, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /**
  * NPC 配置管理（#258，#1379 起支持手动新建 / 删除）
@@ -168,8 +170,7 @@ export function NpcsPage() {
         }
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="id / 名称">
               <Input
                 value={draftKeyword}
@@ -180,17 +181,12 @@ export function NpcsPage() {
                 }}
               />
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="NPC 列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         {/* 卡片网格（#1444）：NPC 是带立绘的实体，表格行里预览太小 —— 每张卡左侧大预览、右侧信息 */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -230,10 +226,10 @@ export function NpcsPage() {
               footer={formatTime(item.updatedAt)}
               actions={
                 <>
-                  <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                  <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(item)}>
                     编辑
                   </Button>
-                  <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setDeleting(item)}>
+                  <Button size="xs" variant="danger" disabled={!canWrite} onClick={() => setDeleting(item)}>
                     删除
                   </Button>
                 </>
@@ -313,12 +309,7 @@ export function NpcsPage() {
             <NpcFeaturePickField value={form.feature} onChange={(feature) => setForm({ ...form, feature })} />
           </Field>
           <Field label="对话文案" hint="客户端暂无对话数据形态，先在这里维护（≤2000 字）">
-            <textarea
-              className="min-h-[96px] w-full rounded-lg border border-line-strong bg-surface-0 px-3 py-2 text-sm text-ink-1 outline-none transition focus:border-jade"
-              maxLength={2000}
-              value={form.dialog}
-              onChange={(event) => setForm({ ...form, dialog: event.target.value })}
-            />
+            <TextArea className="min-h-[96px]" maxLength={2000} value={form.dialog} onChange={(event) => setForm({ ...form, dialog: event.target.value })} />
           </Field>
         </Modal>
       ) : null}
@@ -337,8 +328,8 @@ export function NpcsPage() {
             <>
               <Button variant="outline" onClick={() => setCreating(false)}>取消</Button>
               <Button
-                disabled={!/^[A-Za-z0-9_-]{1,32}$/.test(draft.id.trim()) || !draft.label.trim()}
-                onClick={() => void submitCreate()}
+ disabled={!/^[A-Za-z0-9_-]{1,32}$/.test(draft.id.trim()) || !draft.label.trim()}
+ onClick={() => void submitCreate()}
               >
                 新建
               </Button>
@@ -376,12 +367,7 @@ export function NpcsPage() {
             <NpcFeaturePickField value={draft.feature ?? ""} onChange={(feature) => setDraft({ ...draft, feature })} />
           </Field>
           <Field label="对话文案" hint="可留空（≤2000 字）">
-            <textarea
-              className="min-h-[80px] w-full rounded-lg border border-line-strong bg-surface-0 px-3 py-2 text-sm text-ink-1 outline-none transition focus:border-jade"
-              maxLength={2000}
-              value={draft.dialog}
-              onChange={(event) => setDraft({ ...draft, dialog: event.target.value })}
-            />
+            <TextArea className="min-h-[80px]" maxLength={2000} value={draft.dialog} onChange={(event) => setDraft({ ...draft, dialog: event.target.value })} />
           </Field>
         </Modal>
       ) : null}

@@ -377,10 +377,10 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
                   className="w-44"
                 />
                 <Button
-                  variant="ghost"
-                  disabled={listFull}
-                  title={listFull ? `清单最多 ${ITEM_MAX} 条（与怪物配置同口径：素材是有限的，先删掉不用的）` : `从素材文件夹里挑一条，确认即写库（不用再点「保存全部」）`}
-                  onClick={() => void openAdd()}
+ variant="ghost"
+ disabled={listFull}
+ title={listFull ? `清单最多 ${ITEM_MAX} 条（与怪物配置同口径：素材是有限的，先删掉不用的）` : `从素材文件夹里挑一条，确认即写库（不用再点「保存全部」）`}
+ onClick={() => void openAdd()}
                 >
                   新增{config.noun}
                 </Button>
@@ -430,17 +430,17 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
                       {canWrite ? (
                         <div className="mt-auto flex items-center gap-1.5">
                           <Button
-                            variant="ghost"
-                            className="flex-1 px-2 py-1 text-xs"
-                            title="拖拽调偏移、滑杆调缩放（改完回页面再「保存全部」）"
-                            onClick={() => setEffectIndex(index)}
+ variant="ghost"
+ className="flex-1 px-2 py-1 text-xs"
+ title="拖拽调偏移、滑杆调缩放（改完回页面再「保存全部」）"
+ onClick={() => setEffectIndex(index)}
                           >
                             调效果
                           </Button>
                           <Button
-                            variant="ghost"
-                            className="px-2 py-1 text-xs"
-                            disabled={refs > 0}
+ variant="ghost"
+ className="px-2 py-1 text-xs"
+ disabled={refs > 0}
                             title={refs > 0 ? `被引用 ${refs} 次，先在引用处换别的${config.noun}` : "从清单里删掉这条（保存后生效）"}
                             onClick={() => removeItem(index)}
                           >

@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useState } from "react";
 import {
   announcementsApi,
@@ -18,6 +19,7 @@ import { Badge, Button, Card, EmptyState, Input, Select, Spinner, tableClass, td
 import { hasPermission, readZoneId } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 const PAGE_SIZE = 10;
 
@@ -274,8 +276,7 @@ export function AnnouncementsPage() {
         </>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="标题 / 正文">
               <Input
                 value={draft.keyword}
@@ -310,17 +311,12 @@ export function AnnouncementsPage() {
                 <option value="false">已停用</option>
               </Select>
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="公告列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「发布 / 编辑公告」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "发布 / 编辑公告")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -369,33 +365,33 @@ export function AnnouncementsPage() {
                     <td className={tdClass}>{formatTime(item.updatedAt)}</td>
                     <td className={`${tdClass} text-right`}>
                       <div className="flex justify-end gap-2">
-                        <Button
-                          variant="primary"
-                          className="px-2.5 py-1 text-xs"
-                          disabled={!canWrite}
-                          loading={busyId === item.id}
-                          title="点一次，客户端跑马灯滚一遍（连点 N 次滚 N 遍）"
-                          onClick={() => void playNow(item)}
+                        <Button size="xs"
+ variant="primary"
+ 
+ disabled={!canWrite}
+ loading={busyId === item.id}
+ title="点一次，客户端跑马灯滚一遍（连点 N 次滚 N 遍）"
+ onClick={() => void playNow(item)}
                         >
                           播放
                         </Button>
-                        <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                        <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(item)}>
                           编辑
                         </Button>
-                        <Button
-                          variant="outline"
-                          className="px-2.5 py-1 text-xs"
-                          disabled={!canWrite}
-                          loading={busyId === item.id}
-                          onClick={() => void toggleEnabled(item)}
+                        <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ loading={busyId === item.id}
+ onClick={() => void toggleEnabled(item)}
                         >
                           {item.enabled ? "停用" : "启用"}
                         </Button>
-                        <Button
-                          variant="danger"
-                          className="px-2.5 py-1 text-xs"
-                          disabled={!canWrite}
-                          onClick={() => setPendingDelete(item)}
+                        <Button size="xs"
+ variant="danger"
+ 
+ disabled={!canWrite}
+ onClick={() => setPendingDelete(item)}
                         >
                           删除
                         </Button>

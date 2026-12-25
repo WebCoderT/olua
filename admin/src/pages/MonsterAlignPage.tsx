@@ -433,13 +433,13 @@ export function MonsterAlignPage() {
             actions={
               draft ? (
                 <div className="flex flex-wrap gap-1.5">
-                  <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={zeroAll} disabled={pending}>
+                  <Button size="xs" variant="outline" onClick={zeroAll} disabled={pending}>
                     偏移清零
                   </Button>
-                  <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={reset} disabled={pending || !dirty}>
+                  <Button size="xs" variant="outline" onClick={reset} disabled={pending || !dirty}>
                     还原
                   </Button>
-                  <Button variant="primary" className="px-2.5 py-1 text-xs" onClick={save} disabled={pending || !dirty}>
+                  <Button size="xs" variant="primary" onClick={save} disabled={pending || !dirty}>
                     {pending ? "保存中…" : "保存"}
                   </Button>
                 </div>

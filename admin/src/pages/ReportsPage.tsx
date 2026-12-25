@@ -174,7 +174,7 @@ export function ReportsPage() {
                         <Badge tone={meta.tone}>{meta.label}</Badge>
                       </td>
                       <td className={`${tdClass} text-right`}>
-                        <Button variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => toggle(item.id)}>
+                        <Button size="xs" variant="ghost" onClick={() => toggle(item.id)}>
                           {open ? "收起" : "详情"}
                         </Button>
                       </td>

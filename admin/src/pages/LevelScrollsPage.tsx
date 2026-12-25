@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useState } from "react";
 import { formatTime, levelScrollsApi, PERMISSION } from "../api";
 import type { CreateLevelScroll, LevelScroll, LevelScrollPage, UpdateLevelScroll } from "../api";
@@ -9,6 +10,7 @@ import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { readOnlyHint } from "../components/form-bits";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -255,8 +257,7 @@ export function LevelScrollsPage() {
         }
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="id / 名称 / 描述">
             <Input
               value={draftKeyword}
@@ -267,17 +268,12 @@ export function LevelScrollsPage() {
               }}
             />
           </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="升级卷轴列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -320,10 +316,10 @@ export function LevelScrollsPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                      <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(item)}>
                         编辑
                       </Button>
-                      <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setRemoving(item)}>
+                      <Button size="xs" variant="danger" disabled={!canWrite} onClick={() => setRemoving(item)}>
                         删除
                       </Button>
                     </div>
@@ -361,9 +357,9 @@ export function LevelScrollsPage() {
                 取消
               </Button>
               <Button
-                disabled={saving || rangeInvalid || (!creating && !form.label.trim())}
-                loading={saving}
-                onClick={() => void (creating ? submitCreate() : submitEdit())}
+ disabled={saving || rangeInvalid || (!creating && !form.label.trim())}
+ loading={saving}
+ onClick={() => void (creating ? submitCreate() : submitEdit())}
               >
                 {creating ? "创建" : "保存修改"}
               </Button>
@@ -401,9 +397,9 @@ export function LevelScrollsPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Button
-              variant="outline"
-              className="justify-self-start"
-              onClick={() => setForm({ ...form, maxLevel: form.minLevel + LEVEL_STEP - 1 })}
+ variant="outline"
+ className="justify-self-start"
+ onClick={() => setForm({ ...form, maxLevel: form.minLevel + LEVEL_STEP - 1 })}
             >
               按 1000 级跨度补满上限
             </Button>

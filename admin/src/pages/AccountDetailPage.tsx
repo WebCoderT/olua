@@ -196,11 +196,11 @@ export function AccountDetailPage() {
         description={<>账号 id：{account.id}</>}
         actions={<>
           <Button
-            variant="outline"
-            disabled={!canSelect || !account.onlineRoleId}
-            loading={kicking}
-            title={account.onlineRoleId ? undefined : "该账号当前没有在线角色"}
-            onClick={() => void kickOffline()}
+ variant="outline"
+ disabled={!canSelect || !account.onlineRoleId}
+ loading={kicking}
+ title={account.onlineRoleId ? undefined : "该账号当前没有在线角色"}
+ onClick={() => void kickOffline()}
           >
             踢下线
           </Button>
@@ -258,7 +258,7 @@ export function AccountDetailPage() {
         title={`角色（本区 ${roles.length}）`}
         description="基础信息与装备 / 技能 / 背包都能直接改；账号本身不会被删除，清空后玩家可以重新创建角色。"
         actions={
-          <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canDeleteRole || roles.length === 0} onClick={() => setPurgeConfirm(true)}>
+          <Button size="xs" variant="danger" disabled={!canDeleteRole || roles.length === 0} onClick={() => setPurgeConfirm(true)}>
             清空全部角色
           </Button>
         }
@@ -292,24 +292,24 @@ export function AccountDetailPage() {
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
                       <Link to={`/roles/${role.id}`}>
-                        <Button variant="outline" className="px-2.5 py-1 text-xs">
+                        <Button size="xs" variant="outline" >
                           编辑
                         </Button>
                       </Link>
-                      <Button
-                        variant="outline"
-                        className="px-2.5 py-1 text-xs"
-                        disabled={!canSelect}
-                        loading={busyId === role.id}
-                        onClick={() => void setOnline(role.id)}
+                      <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canSelect}
+ loading={busyId === role.id}
+ onClick={() => void setOnline(role.id)}
                       >
                         设为在线
                       </Button>
-                      <Button
-                        variant="danger"
-                        className="px-2.5 py-1 text-xs"
-                        disabled={!canDeleteRole}
-                        onClick={() => setPendingDelete({ id: role.id, name: role.name })}
+                      <Button size="xs"
+ variant="danger"
+ 
+ disabled={!canDeleteRole}
+ onClick={() => setPendingDelete({ id: role.id, name: role.name })}
                       >
                         删除
                       </Button>

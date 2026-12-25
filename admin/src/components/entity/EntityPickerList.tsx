@@ -143,9 +143,9 @@ export function EntityPickerList({
         </p>
         {filtered.length > shown.length ? (
           <Button
-            variant="outline"
-            className="px-2 py-0.5 text-[11px]"
-            onClick={() => setLimit(limit + max)}
+ variant="outline"
+ className="px-2 py-0.5 text-[11px]"
+ onClick={() => setLimit(limit + max)}
           >
             再显示 {Math.min(max, filtered.length - shown.length)} 项
           </Button>

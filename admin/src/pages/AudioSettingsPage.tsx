@@ -417,8 +417,8 @@ export function AudioSettingsPage() {
                         </Field>
                       ) : null}
                       <Button
-                        variant={playing ? "primary" : "outline"}
-                        onClick={() => togglePlay(row, form)}
+ variant={playing ? "primary" : "outline"}
+ onClick={() => togglePlay(row, form)}
                         disabled={!form.filePath.trim()}
                         title={form.filePath.trim() ? "按表单当前值试听（含音量与循环）" : "先选一个文件"}
                       >
@@ -483,8 +483,8 @@ export function AudioSettingsPage() {
                       <div className="ml-auto flex items-center gap-2 pb-0.5">
                         {!canWrite ? <span className="text-xs text-warn">没有 gameConfig:write 权限，只能看</span> : null}
                         <Button
-                          variant="primary"
-                          onClick={() => void submit(row)}
+ variant="primary"
+ onClick={() => void submit(row)}
                           disabled={!canWrite || !canSave(row) || savingKey === row.key}
                           title={isDirty(form, row) ? "保存这一项（整份覆盖四个值）" : "没有改动"}
                         >

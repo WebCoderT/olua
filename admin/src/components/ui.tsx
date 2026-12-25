@@ -1,4 +1,10 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from "react";
 
 /**
  * 通用小组件集（表格 / 卡片 / 按钮 / 表单控件的统一样式，页面里不再各写一套 class）
@@ -27,7 +33,13 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_BASE =
-  "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-gold/40 disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-gold/40 disabled:cursor-not-allowed disabled:opacity-40";
+
+/** 两档按钮：md = 表单/页头常规按钮；xs = 表格行内与工具条按钮（全站统一，不再各页手写 px/py/text） */
+const BUTTON_SIZES = {
+  md: "px-3 py-1.5 text-sm",
+  xs: "px-2.5 py-1 text-xs",
+} as const;
 
 export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -40,17 +52,22 @@ export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
 
 export function Button({
   variant = "primary",
+  size = "md",
   loading = false,
   className = "",
   children,
   disabled,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; loading?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  size?: keyof typeof BUTTON_SIZES;
+  loading?: boolean;
+}) {
   return (
     <button
       {...rest}
       disabled={disabled || loading}
-      className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${className}`}
+      className={`${BUTTON_BASE} ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]} ${className}`}
     >
       {loading ? <Spinner /> : null}
       {children}
@@ -104,6 +121,20 @@ const CONTROL_CLASS =
 
 export function Input({ className = "", ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={`${CONTROL_CLASS} ${className}`} />;
+}
+
+/**
+ * 多行文本域（全站唯一 textarea 实现）
+ *
+ * 以前各页各拼一套 class：底色有 surface-0 / surface-2 / surface-2/60 三种，聚焦色还混进
+ * `focus:border-jade`（玉只表在线，不表可编辑）。这里统一成与 `Input` 同口径的石底 + 金聚焦，
+ * 高度交给 `rows` / `min-h-*`，调用方不再写样式字符串。
+ */
+const TEXTAREA_CLASS =
+  "w-full rounded-lg border border-line-strong bg-surface-2/60 px-3 py-2 text-sm text-ink-1 outline-none transition-colors placeholder:text-ink-6 focus:border-gold disabled:cursor-not-allowed disabled:opacity-50";
+
+export function TextArea({ className = "", rows = 4, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...rest} rows={rows} className={`${TEXTAREA_CLASS} ${className}`} />;
 }
 
 /**

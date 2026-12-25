@@ -2674,6 +2674,21 @@ export interface RoleAchievementRow {
  * 这是「游戏里打开的箱子」。附件在**领取时**才入包，所以 `claimed_at` 为空的行
  * 带着一份还没到手的奖励 —— 删除接口因此只允许删「已领或无附件」的行。
  */
+/** 建号欢迎邮件配置（单行 id=1；附件在领取时才入包，口径与 role_mails 一致） */
+export interface RoleCreateMailRow {
+  id: number;
+  enabled: number;
+  title: string;
+  body: string;
+  bind_gold: number;
+  exp: number;
+  /** 物品附件 JSON（`[{ goodId, count }]`），可含 gift_packs 的礼包道具 id */
+  items: string;
+  /** 保质期（天）：0 = 永久 */
+  ttl_days: number;
+  updated_at: number;
+}
+
 export interface RoleMailRow {
   id: string;
   role_id: string;

@@ -67,6 +67,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { LegendPreviewPage } from "./pages/LegendPreviewPage";
 import { MailsPage } from "./pages/MailsPage";
 import { MailBroadcastPage } from "./pages/MailBroadcastPage";
+import { RoleCreateMailPage } from "./pages/RoleCreateMailPage";
 import { MailSendPage } from "./pages/MailSendPage";
 import { MyAccountPage } from "./pages/MyAccountPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -608,6 +609,15 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_MAIL_BROADCAST}>
                 <MailBroadcastPage />
+              </RequirePermission>
+            }
+          />
+          {/* 建号欢迎邮件（全服单行配置，随新角色自动投递） */}
+          <Route
+            path="role-create-mail"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <RoleCreateMailPage />
               </RequirePermission>
             }
           />

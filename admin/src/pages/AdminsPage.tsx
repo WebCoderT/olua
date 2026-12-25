@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useState } from "react";
 import { adminRoleLabel, adminsApi, ADMIN_ROLE, ADMIN_ROLE_LABELS, formatTime, PERMISSION } from "../api";
 import type { AdminInfo, AdminQuery, AdminUpdatePayload, PageResult } from "../api";
@@ -9,6 +10,7 @@ import { Badge, Button, Card, EmptyState, Input, Select, Spinner, tableClass, td
 import { hasPermission, readAdmin } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 const PAGE_SIZE = 10;
 
@@ -148,8 +150,7 @@ export function AdminsPage() {
         description="三级角色：超级管理员（全部权限）/ 管理员（不能管管理员）/ 只读观察员（只能查看）。改角色与启停立即生效，无需对方重新登录；重置密码会让对方手里的令牌当场失效（他需要重新登录）。"
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="管理员账号">
               <Input
                 value={draft.keyword}
@@ -170,17 +171,12 @@ export function AdminsPage() {
                 ))}
               </Select>
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="管理员列表"
         actions={loading ? <Spinner /> : null}
-        description={canManage ? undefined : "当前角色没有「管理管理员」权限，列表只读。"}
+        description={readOnlyHint(canManage, "管理管理员")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -230,25 +226,25 @@ export function AdminsPage() {
                     <td className={tdClass}>{formatTime(admin.lastLoginAt)}</td>
                     <td className={`${tdClass} text-right`}>
                       <div className="flex justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          className="px-2.5 py-1 text-xs"
-                          disabled={!canManage || isSelf}
-                          title={isSelf ? "改自己的密码请到「我的账号」" : undefined}
-                          onClick={() => setPendingReset(admin)}
+                        <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canManage || isSelf}
+ title={isSelf ? "改自己的密码请到「我的账号」" : undefined}
+ onClick={() => setPendingReset(admin)}
                         >
                           重置密码
                         </Button>
-                        <Button
-                          variant="outline"
-                          className="px-2.5 py-1 text-xs"
-                          disabled={!canManage}
-                          loading={busy}
-                          onClick={() => void toggleStatus(admin)}
+                        <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canManage}
+ loading={busy}
+ onClick={() => void toggleStatus(admin)}
                         >
                           {admin.status === "active" ? "停用" : "启用"}
                         </Button>
-                        <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canManage} onClick={() => setPendingDelete(admin)}>
+                        <Button size="xs" variant="danger" disabled={!canManage} onClick={() => setPendingDelete(admin)}>
                           删除
                         </Button>
                       </div>

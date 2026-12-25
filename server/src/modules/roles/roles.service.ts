@@ -105,6 +105,7 @@ import { decodeStoredRoleData, decodeStoredRoleDataStrict, normalizeBagCells, no
 import { migrateRoleData } from "./role-migration";
 import { clampVitals, enforceServerAuthority, settleVitalsAuthority } from "./role-authority";
 import { buildInitialRoleData } from "./initial-role";
+import { GameEventsService } from "../../common/events/game-events.service";
 import { MapService } from "../map/map.service";
 import { resolveLevelUp, type LevelUpOutcome } from "./level-up";
 import {
@@ -262,6 +263,8 @@ export class RolesService {
      * 所以走地图域的服务而不是在这里拼常量 —— 两处不一致新号就落在一张自己进不去的图上。
      */
     private readonly maps: MapService,
+    /** 游戏事件总线（@Global）：建号完成后 emit `role:created`，欢迎邮件等订阅方各自消费 */
+    private readonly events: GameEventsService,
   ) {}
 
   /**
@@ -494,6 +497,8 @@ export class RolesService {
     this.roles.insert(row);
     // 在线标记一律走 `setOnlineRole`（#547）：它顺带写心跳，否则这一行会被在线清算判成「没人」。
     if (!account.online_role_id) this.accounts.setOnlineRole(accountId, row.id);
+    // 建号欢迎邮件等订阅方走事件总线（同步分发，返回前已投递；订阅方异常由总线兜住，不影响建号）
+    this.events.emit("role:created", { accountId, roleId: row.id, roleName: row.name, zoneId: row.zone_id });
     return RoleDto.from(row, account.online_role_id ?? row.id);
   }
 

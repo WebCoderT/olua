@@ -51,13 +51,13 @@ export function Pagination({
           </label>
         ) : null}
         <div className="flex items-center gap-2">
-          <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+          <Button size="xs" variant="outline" disabled={page <= 1} onClick={() => onChange(page - 1)}>
             上一页
           </Button>
           <span className="legend-num text-ink-3">
             {page} / {pageCount}
           </span>
-          <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={page >= pageCount} onClick={() => onChange(page + 1)}>
+          <Button size="xs" variant="outline" disabled={page >= pageCount} onClick={() => onChange(page + 1)}>
             下一页
           </Button>
         </div>

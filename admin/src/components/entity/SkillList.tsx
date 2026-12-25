@@ -86,7 +86,7 @@ export function SkillList({
       </div>
 
       <div>
-        <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={disabled} onClick={() => setOpen(true)}>
+        <Button size="xs" variant="outline" disabled={disabled} onClick={() => setOpen(true)}>
           添加技能
         </Button>
       </div>

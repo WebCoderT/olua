@@ -1,6 +1,6 @@
 import { Animation, AnimationClip, AnimationState, isValid, Node, resources, SpriteAtlas, SpriteFrame } from "cc";
-import { BLANK_FRAME_MAX_AREA, EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame, getAnimationName, getAnimationFrameBase, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap } from "../../configs/animation";
-import { ACTION, AnimationKind, SpeedRate } from "../../types/animation";
+import { BLANK_FRAME_MAX_AREA, DIRECTIONAL_EFFECT_ACTION, EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame, getAnimationName, getAnimationFrameBase, getDirectionIndex, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap } from "../../configs/animation";
+import { ACTION, AnimationKind, DIRECTION, SpeedRate } from "../../types/animation";
 import { getFrameIndex, getFrameOrder } from "../utils/animation/FrameOrder";
 import { ensureAnimationComponent } from "../components/common/AnimationOps";
 
@@ -420,9 +420,15 @@ export default class AnimationHelper {
    *
    * 分组取不到（素材换过 / 名字写错 / 图集同名）时**回落整包**，不是空数组：
    * 配置写坏的表现应该是「演得不对」，而不是「这个技能彻底没特效」——后者没人会怀疑是配置。
+   * @param direction 仅 `action = directional` 时生效：按施法方向取 `d<方向下标>` 分组
    */
-  static async loadFramesForEffect(atlasSrc: string, action?: string): Promise<SpriteFrame[]> {
+  static async loadFramesForEffect(atlasSrc: string, action?: string, direction?: DIRECTION): Promise<SpriteFrame[]> {
     const group = String(action ?? "").trim();
+    if (group === DIRECTIONAL_EFFECT_ACTION) {
+      const frameGroup = `d${getDirectionIndex(direction ?? DIRECTION.DOWN)}`;
+      const frames = await this.loadFramesFromAtlasByAction(atlasSrc, frameGroup);
+      return frames.length ? frames : this.loadFramesFromAtlas(atlasSrc);
+    }
     if (!group) return this.loadFramesFromAtlas(atlasSrc);
     const frames = await this.loadFramesFromAtlasByAction(atlasSrc, group);
     return frames.length ? frames : this.loadFramesFromAtlas(atlasSrc);

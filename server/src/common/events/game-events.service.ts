@@ -38,9 +38,18 @@ export interface QuestClaimedEvent {
   kind: string;
 }
 
+/** 新角色创建完成（建号欢迎邮件等订阅方消费；落库与在线标记都必须已完成） */
+export interface RoleCreatedEvent {
+  accountId: string;
+  roleId: string;
+  roleName: string;
+  zoneId: number;
+}
+
 export interface GameEventPayloads {
   "monster:killed": MonsterKilledEvent;
   "quest:claimed": QuestClaimedEvent;
+  "role:created": RoleCreatedEvent;
 }
 
 export type GameEventType = keyof GameEventPayloads;

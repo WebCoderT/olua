@@ -12,6 +12,8 @@ import { Button, Card, EmptyState, Input, Spinner, Field } from "../components/u
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
+import { FilterBar } from "../components/FilterBar";
 
 /** 属性摘要（列表列太窄，只报几个关键数；完整数值在编辑弹窗里） */
 function attributeSummary(item: Soul): string {
@@ -141,8 +143,8 @@ export function SoulsPage() {
             升级消耗（绑定元宝）+ 所需物品道具在编辑弹窗里配置，卡片在「编辑」左侧显示摘要。</>}
         actions={
           <Button
-            disabled={!canWrite}
-            onClick={() => {
+ disabled={!canWrite}
+ onClick={() => {
               setEditing(null);
               setDialogMode("create");
               setDialogOpen(true);
@@ -153,8 +155,7 @@ export function SoulsPage() {
         }
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={() => { setKeyword(""); setPage(1); setQuery(""); }}>
           <Field width="w-56" label="名称 / 描述">
               <Input
                 value={keyword}
@@ -165,24 +166,12 @@ export function SoulsPage() {
                 }}
               />
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setKeyword("");
-              setPage(1);
-              setQuery("");
-            }}
-          >
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="战魂列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         {/* 卡片网格（#1444）：战魂带立绘动画，表格行里预览太小 */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -200,11 +189,11 @@ export function SoulsPage() {
               actions={
                 <>
                   <ItemCostSummary bindGold={item.bindGold} costs={item.costs ?? []} itemById={itemById} title="升级消耗" />
-                  <Button
-                    variant="outline"
-                    className="px-2.5 py-1 text-xs"
-                    disabled={!canWrite}
-                    onClick={() => {
+                  <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                       setEditing(item);
                       setDialogMode("edit");
                       setDialogOpen(true);
@@ -212,11 +201,11 @@ export function SoulsPage() {
                   >
                     编辑
                   </Button>
-                  <Button
-                    variant="danger"
-                    className="px-2.5 py-1 text-xs"
-                    disabled={!canWrite}
-                    onClick={() => setDeleting(item)}
+                  <Button size="xs"
+ variant="danger"
+ 
+ disabled={!canWrite}
+ onClick={() => setDeleting(item)}
                   >
                     删除
                   </Button>

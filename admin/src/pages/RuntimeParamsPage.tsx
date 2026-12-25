@@ -19,6 +19,7 @@ import type {
 import { Button, Card, Field, Input, Select, Spinner } from "../components/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -354,7 +355,7 @@ export function RuntimeParamsPage() {
         description={
           canWrite
             ? "拾取半径按「图标半宽 20 + 脚部容差 20」定标；散落间距小于图标尺寸时图标会叠在一起。随机绑定概率由服务端掉落结算读取（0 = 从不随机绑定）。"
-            : "当前角色没有「修改养成配置」权限，本页只读。"
+            : readOnlyHint(canWrite, "修改养成配置", "本页")
         }
       >
         {draft ? (
@@ -531,7 +532,7 @@ export function RuntimeParamsPage() {
         description={
           canWrite
             ? "这一组是**服务端**在跑的手感：怪多久打一下、追多远就放弃、放弃之后多快走回出生点。保存后 1 秒内生效（AI 每 tick 读一次库），不需要重启也不需要玩家重进。"
-            : "当前角色没有「修改养成配置」权限，本页只读。"
+            : readOnlyHint(canWrite, "修改养成配置", "本页")
         }
       >
         {aiDraft ? (
@@ -570,7 +571,7 @@ export function RuntimeParamsPage() {
         description={
           canWrite
             ? "玩家位置是客户端上报的，这三道闸是服务端自己的那把尺子：超速 / 穿墙 / 服务端寻路。出厂档位是 log（照判、照接受、只记流水），先看一周误伤率再切 enforce —— enforce 会丢弃该帧并立刻把玩家拉回权威位置。"
-            : "当前角色没有「修改养成配置」权限，本页只读。"
+            : readOnlyHint(canWrite, "修改养成配置", "本页")
         }
       >
         {movementDraft ? (
@@ -635,7 +636,7 @@ export function RuntimeParamsPage() {
         description={
           canWrite
             ? "判据与客户端一致：把两边的碰撞盒（角色 40×70，怪物取呈现表的 content 尺寸）换成边缘间距，再比技能的施法距离。出厂档位是 log（照判、照放行、只记流水），先跑一周确认没有误伤再切 enforce —— enforce 下超距的出手会被直接拒（玩家看到的是「点了没反应」）。"
-            : "当前角色没有「修改养成配置」权限，本页只读。"
+            : readOnlyHint(canWrite, "修改养成配置", "本页")
         }
       >
         {castRangeDraft ? (
@@ -687,7 +688,7 @@ export function RuntimeParamsPage() {
         description={
           canWrite
             ? "地图数据的推送按「玩家所在格 + 周围 8 格」裁剪。四个参数彼此独立；格子边长变了等于把所有已成形的格子索引作废 —— 所以这一组**重启服务端后才生效**（API 与实时两个进程都要重启），页面上改完只落库。"
-            : "当前角色没有「修改养成配置」权限，本页只读。"
+            : readOnlyHint(canWrite, "修改养成配置", "本页")
         }
       >
         {aoiDraft ? (

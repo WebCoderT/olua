@@ -3,12 +3,14 @@ import { RolesModule } from "../roles/roles.module";
 import { ZoneModule } from "../zone/zone.module";
 import { EventLogModule } from "../event-log/event-log.module";
 import { AdminGameMailController } from "./admin-game-mail.controller";
+import { AdminRoleCreateMailController } from "./admin-role-create-mail.controller";
 import { GameMailAutoClaimService } from "./game-mail-auto-claim.service";
 import { GameMailBroadcastService } from "./game-mail-broadcast.service";
 import { GameMailController } from "./game-mail.controller";
 import { GameMailEventsService } from "./game-mail-events.service";
 import { GameMailPurgeService } from "./game-mail-purge.service";
 import { GameMailService } from "./game-mail.service";
+import { GameMailWelcomeService } from "./game-mail-welcome.service";
 
 /**
  * 游戏内邮件 / 消息中心（#429、频道化 #436、群发 #438）
@@ -25,8 +27,15 @@ import { GameMailService } from "./game-mail.service";
   // 行为流水（#886）：领取邮件要记一条（附件本身由 RolesService 记成 gain）
   // 区（#438）：全服群发要遍历「所有未合并的区」
   imports: [RolesModule, ZoneModule, EventLogModule],
-  controllers: [GameMailController, AdminGameMailController],
-  providers: [GameMailService, GameMailEventsService, GameMailPurgeService, GameMailAutoClaimService, GameMailBroadcastService],
+  controllers: [GameMailController, AdminGameMailController, AdminRoleCreateMailController],
+  providers: [
+    GameMailService,
+    GameMailEventsService,
+    GameMailWelcomeService,
+    GameMailPurgeService,
+    GameMailAutoClaimService,
+    GameMailBroadcastService,
+  ],
   exports: [GameMailService],
 })
 export class GameMailModule {}

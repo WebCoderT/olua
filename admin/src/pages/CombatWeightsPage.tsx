@@ -3,6 +3,7 @@ import { combatWeightsApi, formatTime, PERMISSION } from "../api";
 import type { CombatWeightsResponse, UpdateCombatWeights } from "../api";
 import { Button, Card, Field, Input, Spinner } from "../components/ui";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -105,7 +106,7 @@ export function CombatWeightsPage() {
         description={
           canWrite
             ? "允许两位小数（例如物攻 4.5）。改完服务端立即按新倍率算属性；客户端在玩家下次进游戏拉配置快照后生效。"
-            : "当前角色没有「修改养成配置」权限，本页只读。"
+            : readOnlyHint(canWrite, "修改养成配置", "本页")
         }
       >
         {draft ? (

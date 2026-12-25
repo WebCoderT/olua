@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -17,6 +18,7 @@ import { DROP_SOURCE_LABELS, DROP_SOURCE_TONE, dropSummaryText } from "../compon
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /**
  * 定位中文名：与选择器分组共用一份（`api/gameData` 的 `MONSTER_TIER_LABELS`）
@@ -756,9 +758,9 @@ function MonsterEditDialog({
                 </dl>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Button
-                    variant="ghost"
-                    disabled={recalcing || !resourceDir}
-                    onClick={() => void recalcGeometry()}
+ variant="ghost"
+ disabled={recalcing || !resourceDir}
+ onClick={() => void recalcGeometry()}
                   >
                     {recalcing ? "正在重量…" : "按当前素材重算几何"}
                   </Button>
@@ -963,9 +965,9 @@ function MonsterSkillsDialog({
                   </div>
                 </label>
                 <Button
-                  variant="ghost"
-                  className="px-2 py-1 text-xs text-ember-hi"
-                  onClick={() => setRows(rows.filter((_, i) => i !== index))}
+ variant="ghost"
+ className="px-2 py-1 text-xs text-ember-hi"
+ onClick={() => setRows(rows.filter((_, i) => i !== index))}
                 >
                   移除
                 </Button>
@@ -1223,8 +1225,7 @@ export function MonstersPage() {
         }
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="key / 名称">
               <Input
                 value={draft.keyword}
@@ -1245,17 +1246,12 @@ export function MonstersPage() {
                 ))}
               </Select>
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="怪物列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -1380,31 +1376,31 @@ export function MonstersPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setAnimTarget(item)}>
+                      <Button size="xs" variant="outline" onClick={() => setAnimTarget(item)}>
                         动画
                       </Button>
-                      <Button
-                        variant="outline"
-                        className="px-2.5 py-1 text-xs"
-                        disabled={!canWrite}
-                        onClick={() => {
+                      <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                           setEditing(item);
                           setDialogOpen(true);
                         }}
                       >
                         编辑
                       </Button>
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setSkillTarget(item)}>
+                      <Button size="xs" variant="outline" onClick={() => setSkillTarget(item)}>
                         技能
                       </Button>
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setDropTarget(item)}>
+                      <Button size="xs" variant="outline" onClick={() => setDropTarget(item)}>
                         掉落
                       </Button>
-                      <Button
-                        variant="ghost"
-                        className="px-2.5 py-1 text-xs text-ember-hi"
-                        disabled={!canWrite}
-                        onClick={() => setDeleting(item)}
+                      <Button size="xs" className="text-ember-hi"
+ variant="ghost"
+ 
+ disabled={!canWrite}
+ onClick={() => setDeleting(item)}
                       >
                         删除
                       </Button>

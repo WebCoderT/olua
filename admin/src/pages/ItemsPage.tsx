@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { equipmentBorderApi, itemsApi, formatTime, itemIcon, PERMISSION } from "../api";
 import type { AppearanceItem, Item, PageResult } from "../api";
@@ -12,6 +13,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableCl
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /** 物品大类 → 中文名（与客户端 GOOD_TYPE 的语义对应；type 是结构字段不参与编辑） */
 const TYPE_LABELS: Record<string, string> = { equipment: "装备", drug: "药品", material: "材料", other: "其他" };
@@ -182,8 +184,7 @@ export function ItemsPage() {
             删除只删配置行、不碰玩家存档（被掉落表或礼包引用的 id 需先清理引用）。大类与等级建完不开放编辑。商城售价归「商城定价」管理，不在这里。</>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="id / 名称 / 描述">
               <Input
                 value={draft.keyword}
@@ -204,17 +205,12 @@ export function ItemsPage() {
                 ))}
               </Select>
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="物品列表"
         actions={<div className="flex items-center gap-2">{loading ? <Spinner /> : null}<Button disabled={!canWrite} onClick={openCreate}>新建物品</Button></div>}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -261,10 +257,10 @@ export function ItemsPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                      <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(item)}>
                         编辑
                       </Button>
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => void removeItem(item)}>
+                      <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => void removeItem(item)}>
                         删除
                       </Button>
                     </div>

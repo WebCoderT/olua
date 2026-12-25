@@ -8,6 +8,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableCl
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 const MALL_PRICE_MAX = 100_000_000;
 const MALL_LEVEL_MAX = 10_000;
@@ -453,7 +454,7 @@ export function MallPricingPage() {
       <Card
         title="商品"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? "按商城分类 / 物品等级 / 名称检索；「上架」把装备、药品、技能书、时装、礼包、货币道具或物品挂到选定的分类下。" : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={canWrite ? "按商城分类 / 物品等级 / 名称检索；「上架」把装备、药品、技能书、时装、礼包、货币道具或物品挂到选定的分类下。" : readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="mb-3 flex flex-wrap items-end gap-2">
           <Field width="w-40" label="商城分类">
@@ -594,20 +595,20 @@ export function MallPricingPage() {
                       <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                       <td className={`${tdClass} text-right`}>
                         <div className="flex justify-end gap-2">
-                          <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                          <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(item)}>
                             编辑
                           </Button>
                           {item.stock >= 0 ? (
-                            <Button
-                              variant="outline"
-                              className="px-2.5 py-1 text-xs"
-                              disabled={!canWrite || item.sold === 0}
-                              onClick={() => void resetStock(item)}
+                            <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite || item.sold === 0}
+ onClick={() => void resetStock(item)}
                             >
                               重置库存
                             </Button>
                           ) : null}
-                          <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => void removeGood(item)}>
+                          <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => void removeGood(item)}>
                             下架
                           </Button>
                         </div>
@@ -712,15 +713,15 @@ export function MallPricingPage() {
                       <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(category.updatedAt)}</td>
                       <td className={`${tdClass} text-right`}>
                         <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            className="px-2.5 py-1 text-xs"
-                            disabled={!canWrite || !dirty || !draftValid || categoryBusy}
-                            onClick={() => void saveCategory(category)}
+                          <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite || !dirty || !draftValid || categoryBusy}
+ onClick={() => void saveCategory(category)}
                           >
                             保存
                           </Button>
-                          <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => void removeCategory(category)}>
+                          <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => void removeCategory(category)}>
                             删除
                           </Button>
                         </div>
@@ -795,8 +796,8 @@ export function MallPricingPage() {
                     }}
                   />
                   <Button
-                    variant="outline"
-                    onClick={() => {
+ variant="outline"
+ onClick={() => {
                       setCatalogKeyword(variantKeyword.trim());
                       setCatalogPage(1);
                     }}

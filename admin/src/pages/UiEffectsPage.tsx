@@ -454,8 +454,8 @@ export function UiEffectsPage() {
                     <div className="ml-auto flex items-center gap-3">
                       {isDirty(activeForm, activeRow) ? <span className="text-xs font-medium text-warn">未保存</span> : null}
                       <Button
-                        variant="primary"
-                        onClick={() => void submit(activeRow.key)}
+ variant="primary"
+ onClick={() => void submit(activeRow.key)}
                         disabled={
                           !canWrite ||
                           !isDirty(activeForm, activeRow) ||

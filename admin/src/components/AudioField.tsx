@@ -145,18 +145,18 @@ export function AudioField({
           </Field>
         ) : null}
         <Button
-          variant={playing ? "primary" : "outline"}
-          onClick={togglePlay}
-          disabled={!current}
-          title={current ? "按当前路径试听" : "先选一个文件"}
-        >
+ variant={playing ? "primary" : "outline"}
+ onClick={togglePlay}
+ disabled={!current}
+ title={current ? "按当前路径试听" : "先选一个文件"}
+ >
           {playing ? "◼ 停止" : "▶ 试听"}
         </Button>
         {current ? (
           <Button
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => {
+ variant="ghost"
+ disabled={disabled}
+ onClick={() => {
               stop();
               setError(null);
               onChange("");

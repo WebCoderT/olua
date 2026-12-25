@@ -94,6 +94,8 @@ const MODULES = {
   // 管理端游戏消息补发（#437）：往玩家游戏内收件箱发 system / reward 消息；
   // 与 adminMail（外发 SMTP 队列）不是同一件事 —— 故意不叫 adminGameMail 同名的 mail:* 权限
   adminGameMail: { target: "admin", export: "gameMailsApi" },
+  // 建号欢迎邮件（全服单行配置，不挂区上下文）
+  adminRoleCreateMail: { target: "admin", export: "roleCreateMailApi" },
   adminAuth: { target: "admin", export: "authApi" },
   adminAccount: { target: "admin", export: "accountsApi" },
   adminAdmin: { target: "admin", export: "adminsApi" },

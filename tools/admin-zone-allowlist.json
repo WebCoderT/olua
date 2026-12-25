@@ -59,6 +59,11 @@
       "file": "modules/realtime/realtime.controller.ts",
       "issue": "#2147",
       "reason": "实时通道 HTTP 半边：POST /ticket 是**玩家侧**建连鉴权（一次性票据绑账号、30 秒过期、与区无关，WS 握手没有 Authorization 头才走 HTTP 换票）。不是管理端写操作，刻意不挂 ZoneContextGuard"
+    },
+    {
+      "file": "modules/game-mail/admin-role-create-mail.controller.ts",
+      "issue": "#960",
+      "reason": "建号欢迎邮件是**全服单行模板**（`role_create_mails` 表 id=1），与区无关：任何区建号都按同一份配置发信，刻意不挂 ZoneContextGuard；读写入口由 GAME_CONFIG_READ / GAME_CONFIG_WRITE 权限与 @AuditTarget 兜底"
     }
   ],
   "dirs": [

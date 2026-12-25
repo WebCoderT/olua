@@ -8361,7 +8361,7 @@
         }
       },
       "post": {
-        "description": "**阶数手填**（`level`，≥1）：唯一约束是不许撞已有阶数（撞了 → 409 `50058`）。\n\n- `label` / `animation` 必填；`animation` 从 `GET /admin/souls/animations` 的清单里选。\n- 战魂没有渠道、也没有成长列表（#2380）：升级链按阶数升序，新建 / 删除后阶序即生效。\n- `attributes` 缺省全 0（不继承上一阶）；区间型要求 0 ≤ min ≤ max。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**阶数手填**（`level`，≥1）：唯一约束是不许撞已有阶数（撞了 → 409 `50058`）。\n\n- `label` / `animation` 必填；`animation` 从 `GET /admin/souls/animations` 的清单里选。\n- 战魂没有渠道、也没有成长列表（与军衔同口径）：升级链按阶数升序，新建 / 删除后阶序即生效。\n- `attributes` 缺省全 0（不继承上一阶）；区间型要求 0 ≤ min ≤ max。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSoul.create",
         "parameters": [],
         "requestBody": {
@@ -23642,6 +23642,108 @@
         },
         "x-olua-permissions": [
           "gameMail:broadcast"
+        ]
+      }
+    },
+    "/admin/role-create-mail": {
+      "get": {
+        "description": "读取全服单行配置；未配置过时返回一份默认关闭的空白配置（不会为了读取而建库行）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminRoleCreateMail.get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RoleCreateMailDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "建号欢迎邮件配置",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RoleCreateMailDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      },
+      "put": {
+        "description": "整份覆盖全服单行配置。启用时标题必填，附件物品（含礼包道具 id）必须存在于配置表中。\n\n保存后只影响**之后新建的角色**；已发出的邮件不会跟着改，也不会给历史角色补发。附件走领取制：玩家在消息中心点「领取」才入包，礼包道具再在背包里点「使用」展开。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminRoleCreateMail.save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRoleCreateMailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RoleCreateMailDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "保存建号欢迎邮件配置",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RoleCreateMailDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
         ]
       }
     },
@@ -47196,6 +47298,103 @@
           "title",
           "batchId",
           "scope"
+        ]
+      },
+      "RoleCreateMailDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "是否启用（新建角色时自动投递）"
+          },
+          "title": {
+            "type": "string",
+            "description": "标题",
+            "maxLength": 60
+          },
+          "body": {
+            "type": "string",
+            "description": "正文（纯文本，换行用 \\n）",
+            "maxLength": 1000
+          },
+          "bindGold": {
+            "type": "number",
+            "description": "附件绑定元宝"
+          },
+          "exp": {
+            "type": "number",
+            "description": "附件经验"
+          },
+          "items": {
+            "description": "附件物品（可含礼包道具 id）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailAttachmentDto"
+            }
+          },
+          "ttlDays": {
+            "type": "number",
+            "description": "保质期（天）：0 = 永久"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近保存时刻（毫秒；0 = 尚未配置过）"
+          }
+        },
+        "required": [
+          "enabled",
+          "title",
+          "body",
+          "bindGold",
+          "exp",
+          "items",
+          "ttlDays",
+          "updatedAt"
+        ]
+      },
+      "SaveRoleCreateMailDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "是否启用",
+            "default": false
+          },
+          "title": {
+            "type": "string",
+            "description": "标题（启用时必填）",
+            "maxLength": 60
+          },
+          "body": {
+            "type": "string",
+            "description": "正文（纯文本，换行用 \\n；可空）",
+            "maxLength": 1000
+          },
+          "bindGold": {
+            "type": "number",
+            "description": "附件绑定元宝（不传 = 0）"
+          },
+          "exp": {
+            "type": "number",
+            "description": "附件经验（不传 = 0）"
+          },
+          "items": {
+            "description": "附件物品（不传 = 没有；可含礼包道具 id）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailAttachmentDto"
+            }
+          },
+          "ttlDays": {
+            "type": "number",
+            "description": "保质期（天）：0 = 永久，缺省 30",
+            "minimum": 0,
+            "maximum": 3650
+          }
+        },
+        "required": [
+          "enabled",
+          "title"
         ]
       },
       "MapSummaryDto": {

@@ -134,11 +134,11 @@ function LevelCurveCard({ canWrite }: { canWrite: boolean }) {
                         <td className={`${tdClass} text-ink-4`}>{row.accel}</td>
                         <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(row.updatedAt)}</td>
                         <td className={`${tdClass} text-right`}>
-                          <Button
-                            variant="outline"
-                            className="px-2.5 py-1 text-xs"
-                            disabled={!canWrite}
-                            onClick={() => setEditing(row)}
+                          <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => setEditing(row)}
                           >
                             编辑
                           </Button>
@@ -313,8 +313,8 @@ function LevelCalculatorCard() {
           计算
         </Button>
         <Button
-          variant="outline"
-          onClick={() => {
+ variant="outline"
+ onClick={() => {
             setLevel("1");
             setResult(null);
             setError("");
@@ -416,7 +416,7 @@ function ScalarCard({ canWrite }: { canWrite: boolean }) {
           />
         </Field>
         <Button
-          onClick={() => {
+ onClick={() => {
             setPage(1);
             setQuery(keyword.trim());
           }}
@@ -424,8 +424,8 @@ function ScalarCard({ canWrite }: { canWrite: boolean }) {
           查询
         </Button>
         <Button
-          variant="outline"
-          onClick={() => {
+ variant="outline"
+ onClick={() => {
             setKeyword("");
             setPage(1);
             setQuery("");
@@ -456,7 +456,7 @@ function ScalarCard({ canWrite }: { canWrite: boolean }) {
                 <td className={`${tdClass} text-xs text-ink-4`}>{row.description}</td>
                 <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(row.updatedAt)}</td>
                 <td className={`${tdClass} text-right`}>
-                  <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setEditing(row)}>
+                  <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => setEditing(row)}>
                     编辑
                   </Button>
                 </td>

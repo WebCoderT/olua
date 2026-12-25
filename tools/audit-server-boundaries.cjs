@@ -464,6 +464,8 @@ const REPO_EDGES = {
   "database/repositories/role-achievement.repository.ts": ["modules/achievement", "modules/game-config"],
   // 游戏内邮件（#429）：收件箱只归 game-mail 域读写（成就只通过 GameMailService 发信，不碰表）
   "database/repositories/role-mail.repository.ts": ["modules/game-mail"],
+  // 建号欢迎邮件模板（单行配置）：只在消息域读写，由 role:created 订阅方投递
+  "database/repositories/role-create-mail.repository.ts": ["modules/game-mail"],
   // 群发批次（#438）：与收件箱同域 —— 一批一行，只有 game-mail 写（幂等闸门）与读（管理端列表）
   "database/repositories/mail-broadcast.repository.ts": ["modules/game-mail"],
   // 队伍（#399）：队伍与成员两表唯一写者是 party 域（PartyService）；

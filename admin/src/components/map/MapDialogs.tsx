@@ -528,26 +528,26 @@ export function CollisionsDialog({
         footer={
           <>
             <Button
-              variant="ghost"
-              className="mr-auto"
-              disabled={!detail || (detail.collisions.length === 0)}
-              title={
-                !detail || detail.collisions.length === 0
-                  ? "这张图还没有碰撞格子"
-                  : "把本图全部碰撞放进剪贴板（不写库），可以粘到复用同一份地图的其它图"
-              }
-              onClick={copyAll}
-            >
+ variant="ghost"
+ className="mr-auto"
+ disabled={!detail || (detail.collisions.length === 0)}
+ title={
+ !detail || detail.collisions.length === 0
+ ? "这张图还没有碰撞格子"
+ : "把本图全部碰撞放进剪贴板（不写库），可以粘到复用同一份地图的其它图"
+ }
+ onClick={copyAll}
+ >
               复制本图全部（{detail?.collisions.length ?? 0} 块）
             </Button>
             {clip ? (
               <Button
-                variant="outline"
-                disabled={!detail || !canWrite || pasting}
-                loading={pasting}
-                title={`来自 #${clip.fromMapId}「${clip.fromLabel}」的 ${clip.polygons.length} 块碰撞；粘贴后剪贴板保留，可以继续粘到其它图`}
-                onClick={startPaste}
-              >
+ variant="outline"
+ disabled={!detail || !canWrite || pasting}
+ loading={pasting}
+ title={`来自 #${clip.fromMapId}「${clip.fromLabel}」的 ${clip.polygons.length} 块碰撞；粘贴后剪贴板保留，可以继续粘到其它图`}
+ onClick={startPaste}
+ >
                 粘贴 {clip.polygons.length} 块（来自 #{clip.fromMapId}）
               </Button>
             ) : (

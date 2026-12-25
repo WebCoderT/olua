@@ -372,9 +372,9 @@ export function WorldMapPage() {
         >
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Button
-              variant={connectMode ? "primary" : "ghost"}
-              disabled={!canWrite || loading}
-              onClick={() => {
+ variant={connectMode ? "primary" : "ghost"}
+ disabled={!canWrite || loading}
+ onClick={() => {
                 setConnectMode((prev) => !prev);
                 setConnectFrom(null);
                 setSelectedNodeId(null);
@@ -405,9 +405,9 @@ export function WorldMapPage() {
                   切换线型
                 </Button>
                 <Button
-                  variant="ghost"
-                  disabled={!canWrite || curveOf(selectedEdge) === 0}
-                  onClick={() => void commitCurve(selectedEdge.id, 0)}
+ variant="ghost"
+ disabled={!canWrite || curveOf(selectedEdge) === 0}
+ onClick={() => void commitCurve(selectedEdge.id, 0)}
                 >
                   拉直
                 </Button>
@@ -614,10 +614,10 @@ export function WorldMapPage() {
                       <Badge tone="jade">已摆</Badge>
                     ) : (
                       <Button
-                        variant="ghost"
-                        className="shrink-0 px-2 py-1 text-xs"
-                        disabled={!canWrite || loading}
-                        onClick={() => void placeAtCenter(map)}
+ variant="ghost"
+ className="shrink-0 px-2 py-1 text-xs"
+ disabled={!canWrite || loading}
+ onClick={() => void placeAtCenter(map)}
                       >
                         摆上画布
                       </Button>

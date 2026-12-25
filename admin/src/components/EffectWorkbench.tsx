@@ -200,13 +200,14 @@ export function EffectWorkbench({
       // 动作分组（#1726 / #1731）：判据在 `effectAction.framesOfAction`，与列表卡片 /
       // 客户端同一个写法；扫不到就回落整包 —— 素材换过 / 分组名写错时，
       // 预览宁可整包也不该一片空白
-      const frames = framesOfAction(loaded.frames, action);
+      // directional 模式按当前选中的方向取 d<direction>，切方向时播对应方向的帧
+      const frames = framesOfAction(loaded.frames, action, direction);
       setEffect(frames.length ? { image: loaded.image, frames } : loaded);
     });
     return () => {
       cancelled = true;
     };
-  }, [atlas, action]);
+  }, [atlas, action, direction]);
 
   const draw = useCallback(
     (frameIndex: { body: number; effect: number }) => {
@@ -353,8 +354,9 @@ export function EffectWorkbench({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-    // replayToken：重播按钮改它，重新起表（其余输入走 animRef，不重建节拍）
-  }, [replayToken, reference]);
+    // replayToken：重播按钮改它，重新起表；direction：切方向时对应方向从第 0 帧起播
+    // （其余输入走 animRef，不重建节拍）
+  }, [replayToken, reference, direction]);
 
   // 改了偏移 / 缩放立刻用**当前帧**重画（不等下一拍，拖起来才跟手）
   useEffect(() => {

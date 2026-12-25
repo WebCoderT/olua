@@ -23,6 +23,7 @@ import {
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /** 分页大小（与服务端默认一致：具名表量小，20/页够用） */
 const PAGE_SIZE = 20;
@@ -247,7 +248,7 @@ export function DropConfigPage() {
 
       <Card
         title="具名掉落表"
-        description={canWrite ? `共 ${pageResult?.total ?? 0} 张表 · 点条目看物品名与权重，删除前看「引用」列` : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={canWrite ? `共 ${pageResult?.total ?? 0} 张表 · 点条目看物品名与权重，删除前看「引用」列` : readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -300,11 +301,11 @@ export function DropConfigPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(table.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-1.5">
-                      <Button
-                        variant="outline"
-                        className="px-2.5 py-1 text-xs"
-                        disabled={!canWrite}
-                        onClick={() => {
+                      <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                           setTableCreating(false);
                           setEditingTable(table);
                           setTableDialogOpen(true);
@@ -312,7 +313,7 @@ export function DropConfigPage() {
                       >
                         编辑
                       </Button>
-                      <Button variant="outline" className="px-2.5 py-1 text-xs text-ember-hi" disabled={!canWrite} onClick={() => void removeTable(table)}>
+                      <Button size="xs" className="text-ember-hi" variant="outline" disabled={!canWrite} onClick={() => void removeTable(table)}>
                         删除
                       </Button>
                     </div>

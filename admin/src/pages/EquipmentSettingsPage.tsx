@@ -8,6 +8,7 @@ import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
+import { readOnlyHint } from "../components/form-bits";
 
 /** 槽位在角色弹窗 / 首饰盒弹窗里的位置分组（与服务端 `EQUIPMENT_SLOT_POSITIONS` 同值域） */
 const POSITION_OPTIONS: Array<{ value: string; label: string }> = [
@@ -300,7 +301,7 @@ export function EquipmentSettingsPage() {
             </Button>
           ) : null
         }
-        description={canWrite ? "排序同时是背包「一键整理」的部位序。名称 / 底图留空的行走客户端时那一栏没有名字或底图。" : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={canWrite ? "排序同时是背包「一键整理」的部位序。名称 / 底图留空的行走客户端时那一栏没有名字或底图。" : readOnlyHint(canWrite, "修改养成配置")}
       >
         {slots && slots.length > 0 ? (
           <div className="overflow-x-auto">
@@ -328,7 +329,7 @@ export function EquipmentSettingsPage() {
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(slot.updatedAt)}</td>
                     <td className={`${tdClass} text-right`}>
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setEditing(slot)}>
+                      <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => setEditing(slot)}>
                         编辑
                       </Button>
                     </td>

@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatTime, PERMISSION, ranksApi } from "../api";
 import type { PageResult, Rank, RankQuery } from "../api";
@@ -10,6 +11,7 @@ import { Badge, Button, Card, EmptyState, Input, Spinner, Field } from "../compo
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /** 属性摘要（列表列太窄，只报几个关键数；完整数值在编辑弹窗里） */
 function attributeSummary(item: Rank): string {
@@ -110,8 +112,7 @@ export function RanksPage() {
         description={<>阶数固定 1..100（10 大段 × 10 阶），只可编辑、按阶升序（与转生配置同口径）；晋升消耗（绑定元宝）与所需物品道具都在编辑弹窗里直接改，卡片在「编辑」左侧显示这一阶的消耗。</>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="衔名 / 大段 / 描述">
               <Input
                 value={draft.keyword}
@@ -122,17 +123,12 @@ export function RanksPage() {
                 }}
               />
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="军衔列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         {/* 卡片网格（#1444）：军衔没有立绘素材，预览位用阶数大字占位块，与其余三页同一网格 */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -156,11 +152,11 @@ export function RanksPage() {
               actions={
                 <>
                   <ItemCostSummary bindGold={item.bindGold} costs={item.costs ?? []} itemById={itemById} title="晋升消耗" />
-                  <Button
-                    variant="outline"
-                    className="px-2.5 py-1 text-xs"
-                    disabled={!canWrite}
-                    onClick={() => {
+                  <Button size="xs"
+ variant="outline"
+ 
+ disabled={!canWrite}
+ onClick={() => {
                       setEditing(item);
                       setDialogOpen(true);
                     }}

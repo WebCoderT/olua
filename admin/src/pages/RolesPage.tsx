@@ -230,7 +230,7 @@ export function RolesPage() {
         actions={
           <>
             {selectedIds.length > 0 ? <span className="text-xs text-ink-4">已选 {selectedIds.length} 个</span> : null}
-            <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canDelete || selectedIds.length === 0} onClick={() => setBatchConfirm(true)}>
+            <Button size="xs" variant="danger" disabled={!canDelete || selectedIds.length === 0} onClick={() => setBatchConfirm(true)}>
               批量删除
             </Button>
           </>
@@ -300,11 +300,11 @@ export function RolesPage() {
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
                       <Link to={`/roles/${role.id}`}>
-                        <Button variant="outline" className="px-2.5 py-1 text-xs">
+                        <Button size="xs" variant="outline" >
                           编辑
                         </Button>
                       </Link>
-                      <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canDelete} onClick={() => setPendingDelete(role)}>
+                      <Button size="xs" variant="danger" disabled={!canDelete} onClick={() => setPendingDelete(role)}>
                         删除
                       </Button>
                     </div>

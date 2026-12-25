@@ -358,9 +358,9 @@ export function QuestChainsPage() {
                       </Button>
                       {canWrite ? (
                         <Button
-                          variant="ghost"
-                          className="px-2 py-1 text-xs text-ember-hi"
-                          onClick={() => setRemoving(chain)}
+ variant="ghost"
+ className="px-2 py-1 text-xs text-ember-hi"
+ onClick={() => setRemoving(chain)}
                         >
                           删除
                         </Button>
@@ -498,10 +498,10 @@ export function QuestChainsPage() {
                     上
                   </Button>
                   <Button
-                    variant="ghost"
-                    className="px-2 py-0.5 text-xs"
-                    disabled={index === nodeIds.length - 1}
-                    onClick={() => moveNode(index, 1)}
+ variant="ghost"
+ className="px-2 py-0.5 text-xs"
+ disabled={index === nodeIds.length - 1}
+ onClick={() => moveNode(index, 1)}
                   >
                     下
                   </Button>

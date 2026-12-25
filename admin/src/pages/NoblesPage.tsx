@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useState } from "react";
 import { formatTime, noblesApi, PERMISSION, statusesApi, titlesApi } from "../api";
 import type { CreateNoble, Noble, NoblePage, Status, Title, UpdateNoble } from "../api";
@@ -14,6 +15,7 @@ import type { AssociationCandidate, AssociationLoader } from "../components/enti
 import { EntityImage } from "../components/entity/EntityImage";
 import { effectAssociationLoader, resolveEffectById } from "../components/effect-library";
 import { Badge, Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { readOnlyHint } from "../components/form-bits";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -367,8 +369,7 @@ export function NoblesPage() {
         }
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="名称 / 描述">
             <Input
               value={draftKeyword}
@@ -379,17 +380,12 @@ export function NoblesPage() {
               }}
             />
           </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="贵族档列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -474,10 +470,10 @@ export function NoblesPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                      <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(item)}>
                         编辑
                       </Button>
-                      <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setRemoving(item)}>
+                      <Button size="xs" variant="danger" disabled={!canWrite} onClick={() => setRemoving(item)}>
                         删除
                       </Button>
                     </div>

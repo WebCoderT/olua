@@ -185,10 +185,10 @@ export function ItemCostEditor({
             共 {costs.length} / {ITEM_COSTS_MAX} 条 · 只从后台「物品配置」里挑 · 留空 = 无额外道具
           </span>
         </span>
-        <Button
-          variant="outline"
-          className="px-2.5 py-1 text-xs"
-          disabled={costs.length >= ITEM_COSTS_MAX}
+        <Button size="xs"
+ variant="outline"
+ 
+ disabled={costs.length >= ITEM_COSTS_MAX}
           onClick={add}
         >
           加一条
@@ -232,10 +232,10 @@ export function ItemCostEditor({
                   onChange={(event) => update(index, { count: event.target.value })}
                 />
                 <Button
-                  variant="danger"
-                  className="px-2 py-1 text-xs"
-                  aria-label={`删除第 ${index + 1} 条消耗`}
-                  onClick={() => remove(index)}
+ variant="danger"
+ className="px-2 py-1 text-xs"
+ aria-label={`删除第 ${index + 1} 条消耗`}
+ onClick={() => remove(index)}
                 >
                   删
                 </Button>

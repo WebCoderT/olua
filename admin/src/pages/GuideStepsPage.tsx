@@ -3,6 +3,7 @@ import { formatTime, guideStepsApi, PERMISSION } from "../api";
 import type { GuideStep, GuideSteps, UpdateGuideSteps } from "../api";
 import { Button, Card, Field, Input, Select, Spinner } from "../components/ui";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -136,7 +137,7 @@ export function GuideStepsPage() {
         description={
           canWrite
             ? `顺序即体验顺序（上限 ${STEP_MAX} 步）。高亮位与推进事件是客户端能力的白名单：新增一种高亮目标或一种推进事件都要改客户端，所以只能从这两组里选。`
-            : "当前角色没有「修改养成配置」权限，本页只读。"
+            : readOnlyHint(canWrite, "修改养成配置", "本页")
         }
       >
         {draft ? (

@@ -1,3 +1,4 @@
+import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useState } from "react";
 import { drugIcon, drugsApi, formatTime, PERMISSION } from "../api";
 import type { Drug, PageResult } from "../api";
@@ -10,6 +11,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableCl
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import { readOnlyHint } from "../components/form-bits";
 
 /** 回复摘要（列表列太窄，只报关键数；完整数值在编辑弹窗里） */
 function effectSummary(item: Drug): string {
@@ -144,8 +146,7 @@ export function DrugsPage() {
             使用等级可改（只影响展示与背包排序，不拦用药）。商城售价归「商城定价」管理，不在这里。</>}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-end gap-2">
+      <FilterBar onSearch={submitSearch} onReset={resetSearch}>
           <Field width="w-56" label="id / 名称 / 描述">
               <Input
                 value={draftKeyword}
@@ -156,17 +157,12 @@ export function DrugsPage() {
                 }}
               />
             </Field>
-          <Button onClick={submitSearch}>查询</Button>
-          <Button variant="outline" onClick={resetSearch}>
-            重置
-          </Button>
-        </div>
-      </Card>
+      </FilterBar>
 
       <Card
         title="药品列表"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -211,10 +207,10 @@ export function DrugsPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                      <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(item)}>
                         编辑
                       </Button>
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => void removeDrug(item)}>
+                      <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => void removeDrug(item)}>
                         删除
                       </Button>
                     </div>

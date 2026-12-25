@@ -110,6 +110,8 @@ const CONFIG_TABLES = Object.freeze([
   // 各机器必须一致；物品只存 good_id（引用物品总表，无外键），导出排序不受影响
   "lottery_pools",
   "lottery_items",
+  // 建号欢迎邮件（单行配置）：新角色创建后自动投递的收件箱消息，运营改完要跟 git 走
+  "role_create_mails",
   "role_level_curves",
   "runtime_params",
   // 六道轮回（#2148）：一道一行的固定加成 + 晋升下一道的材料，两张都是运营可增删改的配置表，

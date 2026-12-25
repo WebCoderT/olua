@@ -91,13 +91,13 @@ export function MonsterDropDialog({
           {detailError ? (
             <Notice tone="ember" title="这只怪的掉落读不出来">
               暂时不能保存 —— 保存会整份覆盖。
-              <Button variant="outline" className="ml-2 px-2.5 py-1 text-xs" onClick={() => setReloadToken((n) => n + 1)}>重试</Button>
+              <Button size="xs" className="ml-2" variant="outline" onClick={() => setReloadToken((n) => n + 1)}>重试</Button>
             </Notice>
           ) : null}
           {tablesError ? (
             <Notice tone="warn" title="掉落表清单没加载出来">
               这不代表你没有建过表。
-              <Button variant="outline" className="ml-2 px-2.5 py-1 text-xs" onClick={() => setReloadToken((n) => n + 1)}>重新加载</Button>
+              <Button size="xs" className="ml-2" variant="outline" onClick={() => setReloadToken((n) => n + 1)}>重新加载</Button>
             </Notice>
           ) : null}
 

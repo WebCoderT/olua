@@ -21,6 +21,7 @@ import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { readOnlyHint } from "../components/form-bits";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -230,8 +231,8 @@ export function SkillBooksPage() {
 
       <Card
         title="技能书列表"
-        actions={<Button className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={openCreate}>新增技能书</Button>}
-        description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
+        actions={<Button size="xs" disabled={!canWrite} onClick={openCreate}>新增技能书</Button>}
+        description={readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -288,13 +289,13 @@ export function SkillBooksPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(row.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(row)}>编辑</Button>
-                      <Button
-                        variant="ghost"
-                        className="px-2.5 py-1 text-xs text-ember-hi"
-                        disabled={!canWrite || removingId === row.id}
-                        loading={removingId === row.id}
-                        onClick={() => void remove(row)}
+                      <Button size="xs" variant="outline" disabled={!canWrite} onClick={() => openEdit(row)}>编辑</Button>
+                      <Button size="xs" className="text-ember-hi"
+ variant="ghost"
+ 
+ disabled={!canWrite || removingId === row.id}
+ loading={removingId === row.id}
+ onClick={() => void remove(row)}
                       >删除</Button>
                     </div>
                   </td>

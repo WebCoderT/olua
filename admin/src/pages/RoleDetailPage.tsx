@@ -31,6 +31,7 @@ import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
 import { RoleRealtimeCard } from "../components/RoleRealtimeCard";
+import { readOnlyHint } from "../components/form-bits";
 
 /**
  * 角色详情
@@ -391,7 +392,7 @@ export function RoleDetailPage() {
   if (!role || !form) return <EmptyState title="角色不存在" description="它可能已经被删除了" />;
 
   const update = <K extends keyof RoleForm>(key: K, value: RoleForm[K]) => setForm({ ...form, [key]: value });
-  const readonlyHint = canWrite ? undefined : "当前角色没有「修改角色」权限，字段只读（服务端同样会拒绝保存请求）。";
+  const readonlyHint = readOnlyHint(canWrite, "修改角色", "字段", "（服务端同样会拒绝保存请求）");
 
   // 背包网格：以存档里的形状为基准，form 里有更靠外的格子就把网格撑到能看见（不缩）
   const savedShape = readBagShape(role.data);
@@ -432,10 +433,10 @@ export function RoleDetailPage() {
         }
         actions={
           <>
-            <Button
-              variant="outline"
-              className="px-2.5 py-1 text-xs"
-              onClick={() => {
+            <Button size="xs"
+ variant="outline"
+ 
+ onClick={() => {
                 // 每次打开都从当前表单重新取草稿：上一次「放弃改动」关掉后不该残留
                 setDraftSkills(form.skills);
                 setSkillsOpen(true);
@@ -443,44 +444,44 @@ export function RoleDetailPage() {
             >
               技能 {form.skills.length}
             </Button>
-            <Button
-              variant="outline"
-              className="px-2.5 py-1 text-xs"
-              onClick={() => {
+            <Button size="xs"
+ variant="outline"
+ 
+ onClick={() => {
                 setDraftBag(form.bag);
                 setBagOpen(true);
               }}
             >
               背包 {form.bag.length}/{bagRows * bagCols}
             </Button>
-            <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setAttrOpen(true)}>
+            <Button size="xs" variant="outline" onClick={() => setAttrOpen(true)}>
               属性明细
             </Button>
-            <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setRawOpen(true)}>
+            <Button size="xs" variant="outline" onClick={() => setRawOpen(true)}>
               原始数据
             </Button>
             {/* 发消息（#437）：带上当前角色 id 跳到补发页，运营不用再手抄一遍 */}
             {hasPermission(PERMISSION.GAME_MAIL_SEND) ? (
               <Link to={`/mail-send?roleId=${encodeURIComponent(role.id)}`}>
-                <Button variant="outline" className="px-2.5 py-1 text-xs">
+                <Button size="xs" variant="outline" >
                   发消息
                 </Button>
               </Link>
             ) : null}
             <Link to="/roles">
-              <Button variant="outline" className="px-2.5 py-1 text-xs">
+              <Button size="xs" variant="outline" >
                 返回列表
               </Button>
             </Link>
-            <Button
-              className="px-2.5 py-1 text-xs"
-              variant="outline"
-              onClick={() => void setOnline()}
+            <Button size="xs"
+ 
+ variant="outline"
+ onClick={() => void setOnline()}
               disabled={!canSelect || role.online}
             >
               设为在线
             </Button>
-            <Button className="px-2.5 py-1 text-xs" variant="danger" onClick={() => setConfirmDelete(true)} disabled={!canDelete}>
+            <Button size="xs" variant="danger" onClick={() => setConfirmDelete(true)} disabled={!canDelete}>
               删除
             </Button>
           </>
@@ -622,9 +623,9 @@ export function RoleDetailPage() {
               放弃改动
             </Button>
             <Button
-              loading={saving}
-              disabled={!canWrite}
-              onClick={async () => {
+ loading={saving}
+ disabled={!canWrite}
+ onClick={async () => {
                 if (await save({ ...form, skills: draftSkills })) setSkillsOpen(false);
               }}
             >
@@ -650,9 +651,9 @@ export function RoleDetailPage() {
         footer={
           <>
             <Button
-              variant="outline"
-              disabled={!canWrite || draftBag.length === 0}
-              onClick={() => setDraftBag([])}
+ variant="outline"
+ disabled={!canWrite || draftBag.length === 0}
+ onClick={() => setDraftBag([])}
             >
               清空背包
             </Button>
@@ -660,9 +661,9 @@ export function RoleDetailPage() {
               放弃改动
             </Button>
             <Button
-              loading={saving}
-              disabled={!canWrite}
-              onClick={async () => {
+ loading={saving}
+ disabled={!canWrite}
+ onClick={async () => {
                 if (await save({ ...form, bag: draftBag })) setBagOpen(false);
               }}
             >

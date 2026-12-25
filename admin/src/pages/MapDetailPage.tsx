@@ -722,7 +722,7 @@ export function MapDetailPage() {
             </div>
             <div className="mt-3">
               <Button
-                onClick={() => void saveResources()}
+ onClick={() => void saveResources()}
                 disabled={savingResources || (!resDraft.tmxId && !resDraft.previewFrom)}
               >
                 {savingResources ? "保存中…" : "保存资源"}
@@ -818,8 +818,8 @@ export function MapDetailPage() {
                 </Button>
               ) : null}
               <Button
-                variant="ghost"
-                onClick={() => {
+ variant="ghost"
+ onClick={() => {
                   setFocusArea(undefined);
                   setDialog("spawn");
                 }}
@@ -827,8 +827,8 @@ export function MapDetailPage() {
                 刷怪区（{detail.spawnAreas.length}）
               </Button>
               <Button
-                variant="ghost"
-                onClick={() => {
+ variant="ghost"
+ onClick={() => {
                   setFocusNpc(undefined);
                   setDialog("points");
                 }}
@@ -836,8 +836,8 @@ export function MapDetailPage() {
                 NPC / 复活点（{detail.npcPoints.length + (detail.revivePoint ? 1 : 0)}）
               </Button>
               <Button
-                variant="ghost"
-                onClick={() => {
+ variant="ghost"
+ onClick={() => {
                   setSelectedTeleportId(undefined);
                   setDialog("teleports");
                 }}
@@ -863,8 +863,8 @@ export function MapDetailPage() {
                 图层（{detail.layerCount}）
               </Button>
               <Button
-                variant="ghost"
-                onClick={() => {
+ variant="ghost"
+ onClick={() => {
                   setFocusCollision(undefined);
                   setDialog("collisions");
                 }}

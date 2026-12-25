@@ -90,11 +90,11 @@ export function MonsterAnimationDialog({ monster, onClose }: { monster: AdminMon
         <Field label="动作" inline>
           <div className="flex flex-wrap gap-1.5">
             {ACTIONS.map((item) => (
-              <Button
-                key={item.key}
-                variant={item.key === action ? "primary" : "outline"}
-                className="px-2.5 py-1 text-xs"
-                onClick={() => setAction(item.key)}
+              <Button size="xs"
+ key={item.key}
+ variant={item.key === action ? "primary" : "outline"}
+ 
+ onClick={() => setAction(item.key)}
               >
                 {item.label}
               </Button>
@@ -104,11 +104,11 @@ export function MonsterAnimationDialog({ monster, onClose }: { monster: AdminMon
         <Field label="方向" inline>
           <div className="flex flex-wrap gap-1.5">
             {DIRECTIONS.map((item, index) => (
-              <Button
-                key={item.value}
-                variant={index === dirIndex ? "primary" : "outline"}
-                className="px-2.5 py-1 text-xs"
-                onClick={() => setDirIndex(index)}
+              <Button size="xs"
+ key={item.value}
+ variant={index === dirIndex ? "primary" : "outline"}
+ 
+ onClick={() => setDirIndex(index)}
               >
                 {item.label}
               </Button>

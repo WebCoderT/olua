@@ -21,6 +21,7 @@ import { DrugRepository } from "./repositories/drug.repository";
 import { ItemRepository } from "./repositories/item.repository";
 import { MoneyItemRepository } from "./repositories/money-item.repository";
 import { GiftPackRepository } from "./repositories/gift-pack.repository";
+import { RoleCreateMailRepository } from "./repositories/role-create-mail.repository";
 import { LevelScrollRepository } from "./repositories/level-scroll.repository";
 import { SkillBookRepository } from "./repositories/skill-book.repository";
 import { RebirthRepository } from "./repositories/rebirth.repository";
@@ -139,6 +140,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     ItemRepository,
     MoneyItemRepository,
     GiftPackRepository,
+    RoleCreateMailRepository,
     LevelScrollRepository,
     SkillBookRepository,
     RebirthRepository,
@@ -225,6 +227,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     ItemRepository,
     MoneyItemRepository,
     GiftPackRepository,
+    RoleCreateMailRepository,
     LevelScrollRepository,
     SkillBookRepository,
     RebirthRepository,
