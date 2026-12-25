@@ -124,6 +124,19 @@ export function getAnimationName(action: ACTION, direction: DIRECTION): keyof An
   return `${action}_${direction}`;
 }
 
+/**
+ * 是否攻击类动作（`attack` / `attack_near` / `attack_far` / `attack_skill_1`）
+ *
+ * 攻击类动作按「**硬切重播**」播放（见 RoleAppearance.play）：动作时长由 speedRate 决定，
+ * `attack_near` / `attack_far` 是 4 轮/秒 = 整段仅 0.25s，0.2s 的 crossFade 会把动作淡入淡出吃掉
+ * 大半；而且引擎 CrossFade 对「仍在 managedStates 里的同名状态」不会重新 `play()`（时间不归零），
+ * 连续施法共用同一个 action（如多个技能都配 attack_near）时看起来只播了一个动作、像动作锁没生效。
+ * 口径与 RoleAppearance 的 FINISHED 回调 `name.includes("attack")`（解攻击锁）保持一致。
+ */
+export function isAttackAction(action: ACTION): boolean {
+  return action.startsWith("attack");
+}
+
 function fillAnimationMap(animationMap: Map<string, number[]>, actions: ACTION[], getFrameLength: (action: ACTION) => number) {
   animationMap.clear();
   let actionStartIndex = 0;

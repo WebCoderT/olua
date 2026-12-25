@@ -234,6 +234,10 @@ export default class SkillManager {
       if (!fromAutoBattle) GameUiHelper.createErrorTip("skill_distance_tip");
       return false;
     }
+    // 动作锁闭环：成功出手必然已经由技能实现里的 `playSkillAttack` → `startAttack`
+    // 置起攻击锁。实现内部提前返回的路径（如突进技能在触屏/没有指针点时）不能继续播音效、
+    // 特效并返回 true —— 否则出现「没起动作、动作锁没锁住」却算放出去了的假出手
+    if (!context.caster.isAttacking()) return false;
     // 释放音效（#1767）：跟着技能行走的一条路径（`skills.cast_audio`，空串 = 不播）。
     // 放在技能实现之后：动作已经起播，声音与画面同一拍；也保证「这次真的放出去了」
     // （前面所有校验都过了）才响 —— 与音效配置那些固定项「响在确认之后」同一口径。
