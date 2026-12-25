@@ -63,6 +63,9 @@ export default class JewelryBoxDialog {
   /** 当前打开的弹窗根（null = 未打开） */
   private node: Node | null = null;
 
+  /** 上一次渲染时的槽位内容指纹（见 signatureOf；空串 = 尚未渲染） */
+  private renderedSignature = "";
+
   /** 点首饰盒按钮：开着就关，关着就开 */
   public toggle(): void {
     if (this.node && isValid(this.node)) this.close();
@@ -78,6 +81,7 @@ export default class JewelryBoxDialog {
     }
     const node = instantiate(prefab) as Node;
     this.node = node;
+    this.renderedSignature = "";
     LayerManager.addDialogToUILayer(node);
     // ESC / 统一关顶窗事件
     node.on(DIALOG_CLOSE_EVENT, () => this.close(), this);
@@ -104,6 +108,17 @@ export default class JewelryBoxDialog {
   }
 
   /**
+   * 槽位内容指纹（角色 id + 十个 holy_* 槽穿着的装备 id）
+   *
+   * roleUpdate 每秒一帧都会走 RoleInfoDialog.updateAttributes → refresh()：若每帧都无条件
+   * fillSlot → GoodSlotView.apply，apply 开头的 closeDetail() 会把正在显示的悬停详情
+   * 一秒一次收掉（用户看到「详情弹窗 1~2 秒自动关闭」）。装备没变就整轮跳过，详情保持显示。
+   */
+  private signatureOf(role: Role, keys: EQUIPMENT_TYPE[]): string {
+    return `${role.id}:${keys.map((type) => wornIdOf(role.equipments[type]) ?? "").join(",")}`;
+  }
+
+  /**
    * 只读展示首饰盒内的装备：按节点名找 `holy_*` 宿主槽位，把 GoodSlot.prefab 实例化挂进去
    *
    * 静态槽位节点由 `JewelryBoxDialog.prefab` 烘死，节点名 = `EQUIPMENT_TYPE` 的 holy_* 值；
@@ -116,6 +131,10 @@ export default class JewelryBoxDialog {
     if (!role) return;
     const container = root.getChildByName(SLOTS_CONTAINER_NAME) ?? root;
     const keys = jewelryBoxSlotKeys();
+    // 同一份穿着重复刷新（roleUpdate 每秒轮询）不重填：GoodSlotView.apply 会主动收起悬停详情
+    const signature = this.signatureOf(role, keys);
+    if (signature === this.renderedSignature) return;
+    this.renderedSignature = signature;
     let matched = 0;
     for (const type of keys) {
       const slot = container.getChildByName(type);
@@ -177,6 +196,7 @@ export default class JewelryBoxDialog {
   public close(): void {
     const node = this.node;
     this.node = null;
+    this.renderedSignature = "";
     if (!node || !isValid(node)) return;
     AnimationHelper.stopTree(node);
     node.destroy();
