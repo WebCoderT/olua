@@ -102,7 +102,12 @@ export class SkillDto {
   @IsBoolean()
   isBasicAttack: boolean;
 
-  @ApiProperty({ description: "目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身（与客户端 SkillTargetType 同值）", enum: SKILL_TARGET_TYPE_VALUES })
+  @ApiProperty({
+    description:
+      "目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身（与客户端 SkillTargetType 同值）。\n\n" +
+      "区域(0)恒跟随鼠标位置释放：服务端自动归一 canAuto = false、requireTarget = false、autoBorderKey 为空，不可自动释放",
+    enum: SKILL_TARGET_TYPE_VALUES,
+  })
   targetType: string;
 
   @ApiProperty({
@@ -209,18 +214,18 @@ export class SkillDto {
   @ApiProperty({ description: "释放成功后给自身挂的状态 id（空串 = 不挂）" })
   statusId: string;
 
-  @ApiProperty({ description: "是否要求有合法目标（自身 / 状态型技能可关）" })
+  @ApiProperty({ description: "是否要求有合法目标（自身 / 状态型技能可关；区域技能固定为 false，恒跟随鼠标位置释放）" })
   @IsBoolean()
   requireTarget: boolean;
 
-  @ApiProperty({ description: "是否可被自动战斗 / 挂机释放" })
+  @ApiProperty({ description: "是否可被自动战斗 / 挂机释放（区域技能固定为 false，不允许自动释放）" })
   @IsBoolean()
   canAuto: boolean;
 
   @ApiProperty({
     description:
       "客户端右键允许自动释放后快捷栏显示的边框 key（如 border-30135；空串 = 不显示）。" +
-      "只有服务端 canAuto = true 且客户端也允许自动释放时才显示；效果跟随边框清单里该 key 自己的配置",
+      "只有服务端 canAuto = true 且客户端也允许自动释放时才显示；效果跟随边框清单里该 key 自己的配置。区域技能固定为空串",
   })
   @IsString()
   autoBorderKey: string;
@@ -445,7 +450,12 @@ export class UpdateSkillDto {
   @IsIn(SKILL_CATEGORY_VALUES, { message: `category 必须是 ${SKILL_CATEGORY_VALUES.join(" / ")} 之一` })
   category?: string;
 
-  @ApiPropertyOptional({ description: "目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身", enum: SKILL_TARGET_TYPE_VALUES })
+  @ApiPropertyOptional({
+    description:
+      "目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身。\n\n" +
+      "区域(0)恒跟随鼠标位置释放，写入时服务端自动归一 canAuto = false、requireTarget = false、autoBorderKey 为空",
+    enum: SKILL_TARGET_TYPE_VALUES,
+  })
   @IsOptional()
   @IsIn(SKILL_TARGET_TYPE_VALUES, { message: `targetType 必须是 ${SKILL_TARGET_TYPE_VALUES.join(" / ")} 之一` })
   targetType?: string;
@@ -617,18 +627,18 @@ export class UpdateSkillDto {
   @IsString({ message: "statusId 必须是字符串" })
   statusId?: string;
 
-  @ApiPropertyOptional({ description: "是否要求有合法目标" })
+  @ApiPropertyOptional({ description: "是否要求有合法目标（区域技能固定为 false，跟随鼠标位置释放）" })
   @IsOptional()
   @IsBoolean({ message: "requireTarget 必须是布尔值" })
   requireTarget?: boolean;
 
-  @ApiPropertyOptional({ description: "是否可被自动战斗 / 挂机释放" })
+  @ApiPropertyOptional({ description: "是否可被自动战斗 / 挂机释放（区域技能不允许自动释放，传 true 也会被归一成 false）" })
   @IsOptional()
   @IsBoolean({ message: "canAuto 必须是布尔值" })
   canAuto?: boolean;
 
   @ApiPropertyOptional({
-    description: "客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串）",
+    description: "客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串；区域技能固定为空串）",
   })
   @IsOptional()
   @IsString({ message: "autoBorderKey 必须是字符串" })

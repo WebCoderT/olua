@@ -541,8 +541,23 @@ function SkillEditDialog({
   const setBehavior = (behavior: string) => {
     const next = { ...form, behavior };
     if (behavior === "status") next.category = "2";
-    if (behavior === "dash") next.targetType = "0";
+    // 突进带出区域目标：区域技能恒跟随鼠标释放，同步压掉自动释放 / 要求目标 / 边框
+    if (behavior === "dash") {
+      next.targetType = "0";
+      next.requireTarget = false;
+      next.canAuto = false;
+      next.autoBorderKey = "";
+    }
     setForm(next);
+  };
+
+  /** 切换目标类型：选到区域(0)时压掉自动释放与要求目标（区域技能恒跟随鼠标位置释放） */
+  const setTargetType = (targetType: string) => {
+    setForm(
+      targetType === "0"
+        ? { ...form, targetType, requireTarget: false, canAuto: false, autoBorderKey: "" }
+        : { ...form, targetType },
+    );
   };
 
   /** 改某一级的某一格（#1684）：只动这一格，不重排下标 */
@@ -595,6 +610,12 @@ function SkillEditDialog({
    * 别让人选了到保存才被打回。
    */
   const selfTargeted = form.targetType === "3" || isStatusSkill;
+
+  /**
+   * 区域技能（targetType = 0，2026-12-27 用户口径）：恒跟随鼠标位置释放 ——
+   * 不允许自动释放、不要求选中目标；服务端写入时也会归一这两个字段，这里同步禁用控件避免误配。
+   */
+  const isPlaceSkill = form.targetType === "0";
 
   /** 全部校验项（空数组 = 可提交）；宁可多报一句，也不让服务端 400 打回 */
   const problems: string[] = [];
@@ -737,9 +758,9 @@ function SkillEditDialog({
       aoeRadius: Number(form.aoeRadius),
       maxTargets: Number(form.maxTargets),
       levelReq: Number(form.levelReq),
-      requireTarget: form.requireTarget,
-      canAuto: form.canAuto,
-      autoBorderKey: form.canAuto ? form.autoBorderKey.trim() : "",
+      requireTarget: isPlaceSkill ? false : form.requireTarget,
+      canAuto: isPlaceSkill ? false : form.canAuto,
+      autoBorderKey: form.canAuto && !isPlaceSkill ? form.autoBorderKey.trim() : "",
       statusId: form.statusId,
       occupation: form.occupation as UpdateSkill["occupation"],
       // 特殊效果（#1691）：状态技能 / 未勾选一律 0；勾中才发原值
@@ -814,8 +835,11 @@ function SkillEditDialog({
             ))}
           </Select>
         </Field>
-        <Field label="目标类型" hint={locked ? "基础攻击固定为单体" : undefined}>
-          <Select value={form.targetType} disabled={locked} onChange={(event) => set("targetType", event.target.value)}>
+        <Field
+          label="目标类型"
+          hint={locked ? "基础攻击固定为单体" : "区域(0)恒跟随鼠标位置释放，不可自动释放、不要求选中目标"}
+        >
+          <Select value={form.targetType} disabled={locked} onChange={(event) => setTargetType(event.target.value)}>
             {Object.entries(SKILL_TARGET_TYPE_LABELS).map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
@@ -939,37 +963,39 @@ function SkillEditDialog({
           <label className="flex items-center gap-2 text-xs text-ink-3">
             <input
               type="checkbox"
-              checked={form.requireTarget}
-              disabled={locked}
+              checked={locked ? true : isPlaceSkill ? false : form.requireTarget}
+              disabled={locked || isPlaceSkill}
               onChange={(event) => set("requireTarget", event.target.checked)}
             />
             要求有合法目标
             {locked ? <span className="text-ink-5">（基础攻击固定要求目标）</span> : null}
+            {isPlaceSkill ? <span className="text-ink-5">（区域技能始终跟随鼠标位置释放）</span> : null}
           </label>
           <label className="flex items-center gap-2 text-xs text-ink-3">
             <input
               type="checkbox"
-              checked={locked ? true : form.canAuto}
-              disabled={locked}
+              checked={locked ? true : isPlaceSkill ? false : form.canAuto}
+              disabled={locked || isPlaceSkill}
               onChange={(event) => set("canAuto", event.target.checked)}
             />
             可被自动战斗释放
             {locked ? <span className="text-ink-5">（基础攻击固定自动释放）</span> : null}
+            {isPlaceSkill ? <span className="text-ink-5">（区域技能不可自动释放）</span> : null}
           </label>
         </div>
       </div>
       {/*
         客户端右键「允许自动释放」后，快捷栏显示这个边框；服务端 canAuto = 0 时客户端根本设不了，
-        所以没勾上面的「可被自动战斗释放」就不让选边框，提交时也会压成空串。
+        所以没勾上面的「可被自动战斗释放」就不让选边框，提交时也会压成空串（区域技能同样禁用）。
       */}
       <Field
         label="自动释放边框"
         hint="客户端右键允许自动释放该技能后，快捷栏显示这圈边框；留空 = 不显示。偏移 / 缩放跟随「装备边框」页的配置"
       >
         <EntityPickButton
-          value={form.canAuto ? form.autoBorderKey : ""}
+          value={form.canAuto && !isPlaceSkill ? form.autoBorderKey : ""}
           options={borderOptions}
-          disabled={!form.canAuto}
+          disabled={!form.canAuto || isPlaceSkill}
           onChange={(autoBorderKey) => set("autoBorderKey", autoBorderKey)}
           imageSize={48}
           pickerTitle="选择自动释放边框"
@@ -1373,6 +1399,8 @@ function SkillCreateDialog({
   const stateful = form.category === "2";
   /** 自身 / 状态技能没有目标可贴（#1752）：目标伴随特效那一栏禁用并压成 0 */
   const selfTargeted = form.targetType === "3" || stateful;
+  /** 区域技能（0）恒跟随鼠标释放，不可自动释放、不要求选中目标 */
+  const isPlaceSkill = !form.isBasicAttack && form.targetType === "0";
   if (stateful && !form.statusId) problems.push("状态型技能必须指定要挂载的状态");
   // 行为联动校验（#1166）：与服务端 assertSkillConsistency 同口径
   if (form.behavior === "status" && form.category !== "2") problems.push("行为是「自身状态」的技能，分类必须是状态");
@@ -1411,10 +1439,10 @@ function SkillCreateDialog({
       maxTargets: Number(form.maxTargets),
       levelReq: form.isBasicAttack ? 1 : undefined,
       statusId: form.isBasicAttack ? "" : form.statusId,
-      requireTarget: form.isBasicAttack ? true : !stateful,
+      requireTarget: form.isBasicAttack ? true : isPlaceSkill ? false : !stateful,
       // 自动释放（#1748）：基础攻击固定开 —— 它是自动战斗的默认出手技能。
-      // 普通技能新建时不给这个字段（沿用服务端默认 0），要开进「编辑」勾
-      canAuto: form.isBasicAttack ? true : undefined,
+      // 区域技能固定关（跟随鼠标释放）；普通技能新建时不给这个字段（沿用服务端默认 0），要开进「编辑」勾
+      canAuto: form.isBasicAttack ? true : isPlaceSkill ? false : undefined,
       // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击也能配（#1755）
       effectId: Number(form.effectId),
       // 目标伴随特效（#1752）：自身 / 状态技能没有目标可贴、怪物技能拿不到目标位置 —— 压成 0
@@ -1502,7 +1530,10 @@ function SkillCreateDialog({
             ))}
           </Select>
         </Field>
-        <Field label="目标类型" hint={form.isBasicAttack ? "基础攻击固定为单体" : undefined}>
+        <Field
+          label="目标类型"
+          hint={form.isBasicAttack ? "基础攻击固定为单体" : "区域(0)恒跟随鼠标位置释放，不可自动释放、不要求选中目标"}
+        >
           <Select value={form.targetType} disabled={form.isBasicAttack} onChange={(event) => set("targetType", event.target.value)}>
             {Object.entries(SKILL_TARGET_TYPE_LABELS).map(([value, text]) => (
               <option key={value} value={value}>

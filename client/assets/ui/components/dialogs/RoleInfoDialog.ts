@@ -49,7 +49,7 @@ export default class RoleInfoDialog extends BaseDialog {
     fashion: new FashionDialog(),
     title: new TitleWardrobeDialog(),
     warsoul: new SoulWardrobeDialog(),
-    rank: new RankUpgradeDialog(),
+    rank: RankUpgradeDialog.shared(),
     rebirth: new RebirthDialog(),
     noble: new NobleDialog(),
   };

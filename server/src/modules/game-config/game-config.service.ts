@@ -2992,6 +2992,9 @@ export class GameConfigService {
       this.normalizeBasicAttack(next);
       this.assertSingleBasicAttack(next);
     }
+    // 区域技能（target_type = 0）永远跟随鼠标位置释放：不允许自动释放、不要求选中目标，
+    // 归一要放在跨字段校验之前（基础攻击归一后 target_type = 1，这里自然 no-op）
+    this.normalizePlaceSkill(next);
     if (touchesBehavior) this.assertSkillBehavior(next);
     if (touchesConsistency) this.assertSkillConsistency(next);
     // 只改目标伴随特效（#1752）时只跑它自己那条：整条一致性会连历史行的「倍率空」
@@ -3094,6 +3097,7 @@ export class GameConfigService {
       this.normalizeBasicAttack(row);
       this.assertSingleBasicAttack(row);
     }
+    this.normalizePlaceSkill(row);
     this.assertSkillConsistency(row);
     this.skillsRepo.insert(row);
     this.touchRuntime();
@@ -3823,6 +3827,24 @@ export class GameConfigService {
     row.def_ignore = 0;
     row.second_hit_ratio = 0;
     row.pull_distance = 0;
+  }
+
+  /**
+   * 区域技能（target_type = 0）固定「跟随鼠标位置释放」（2026-12-27 用户口径）
+   *
+   * 区域技的落点只能来自玩家鼠标悬停的世界坐标，既没有「选中目标」也没有「自动选怪」的语义：
+   * - `can_auto` 归一成 0：不允许挂机 / 快捷栏右键自动释放，自动释放边框也一并清空；
+   * - `require_target` 归一成 0：客户端不为它找选中目标，也不因「无目标」拦住释放，
+   *   落点恒取 `areaPointOf` 的鼠标位置；服务端 `areaSpotOf` 仍按 `cast.x/y` 复验射程与伤害圈。
+   *
+   * 与 `normalizeBasicAttack` 同一取向：服务端落库前归一，后台绕过表单直接 PATCH / POST 也生效。
+   * 注意调用顺序：必须在基础攻击归一之后 —— 基础攻击会把 `target_type` 压成单体(1)。
+   */
+  private normalizePlaceSkill(row: SkillRow): void {
+    if (row.target_type !== "0") return;
+    row.can_auto = 0;
+    row.require_target = 0;
+    row.auto_border_key = "";
   }
 
   /**

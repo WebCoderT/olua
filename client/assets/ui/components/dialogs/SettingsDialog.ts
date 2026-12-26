@@ -34,6 +34,15 @@ const layout = {
 
 
 export default class SettingsDialog extends BaseDialog {
+  /** 全站唯一实例：底栏「设置」/ 地图入口条「设置」/ ESC / NPC 共用，避免各入口各弹一扇 */
+  private static sharedInstance: SettingsDialog | null = null;
+
+  /** 取共享实例（首次调用时创建） */
+  public static shared(): SettingsDialog {
+    if (!SettingsDialog.sharedInstance) SettingsDialog.sharedInstance = new SettingsDialog();
+    return SettingsDialog.sharedInstance;
+  }
+
   /** 退出登录确认框（全屏模态；同一时刻最多一个） */
   private confirmDialog: ConfirmDialog | null = null;
 

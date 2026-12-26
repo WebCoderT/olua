@@ -10,11 +10,12 @@
  * 1. `SkillRow` 的拖拽落点不再有 `dragBlocked` 分支，`dragSkillId` 恒为行内技能（含基础攻击）；
  * 2. `StorageManager.changeShortcutKey` 不再按 `isBasicAttack` 早退（仍是服务端权威写入）；
  * 3. `role-cache` 读档不再把基础攻击从槽位里清掉（#2019 之后本地清空 = 「设好重进就没了」）；
- * 4. 按键释放走得通：`release` → `tryCast`，单体技能无目标时回落最近怪、`canAuto` 交给
- *    `AutoBattle` 自动接近 —— 且 `SkillManager` 全文**没有**针对基础攻击的拒绝分支；
+ * 4. 按键释放走得通：`release` → `tryCast`，要求合法目标的攻击技能无选中且非挂机时提示
+ *    「无目标无法攻击」、已选中但超距时交给 `AutoBattle` 自动寻路接近 —— 且 `SkillManager`
+ *    全文**没有**针对基础攻击的拒绝分支；
  * 5. 死文案已删：`skill_basic_no_shortcut_tip` 不再存在于 `texts`，也没有别处引用。
  *
- * 附带四条反证（拖拽加回拦截 / 设键加回早退 / 读档加回清空 / 去掉无目标自动接近），
+ * 附带五条反证（拖拽加回拦截 / 设键加回早退 / 读档加回清空 / 去掉超距自动接近 / 改回自动找最近怪），
  * `audit()` 必须判红 —— 否则本守点只是「永远绿」。
  *
  * 用法：node client/tools/test-basic-attack-shortcut.cjs
@@ -106,7 +107,7 @@ function audit(sources) {
     problems.push("role-cache 仍把基础攻击从槽位里清掉（设好键切图重进就没了）");
   }
 
-  // ——④ 按键释放：普攻走同一条施法路径，且无目标也能出手 ——
+  // ——④ 按键释放：普攻走同一条施法路径，目标口径按「要求有合法目标」——
   const manager = stripComments(sources.skillManager);
   const releaseBody = bodyOf(manager, "static release(");
   if (!releaseBody || !/this\.tryCast\(skillId, false\)/.test(releaseBody)) {
@@ -115,11 +116,17 @@ function audit(sources) {
   const castBody = bodyOf(manager, "private static tryCast(");
   if (!castBody) problems.push("找不到 SkillManager.tryCast");
   else {
-    if (!/getNearestMonster\(/.test(castBody)) {
-      problems.push("tryCast 无目标时不找最近怪（按数字键打空）");
+    if (!/needsSelectedTarget\(config\)/.test(castBody)) {
+      problems.push("tryCast 没走 needsSelectedTarget（管理端「要求有合法目标」没生效）");
     }
-    if (!/isSkillAutoAllowed\(skillId\) && AutoBattle\.requestSkill\(skillId, null\)/.test(castBody)) {
-      problems.push("tryCast 无目标时不交给 AutoBattle 接近（服务端 + 客户端双允许才自动接近）");
+    if (/getNearestMonster\(/.test(castBody)) {
+      problems.push("tryCast 仍偷偷找最近怪（无选中目标时应该提示无目标无法攻击）");
+    }
+    if (!/skill_no_target_tip/.test(castBody) || !/AutoBattle\.isHangEnabled\(\)/.test(castBody)) {
+      problems.push("tryCast 无选中且非挂机时没提示无目标无法攻击");
+    }
+    if (!/AutoBattle\.requestSkill\(skillId, target\)/.test(castBody)) {
+      problems.push("tryCast 已选中目标超距时不交给 AutoBattle 自动寻路接近");
     }
     // 基础攻击在**释放路径上**不许有特判；轮转排序里的 `isBasicAttack === true` 标注是另一回事
     if (/isBasicAttack/.test(castBody) || /isBasicAttack/.test(releaseBody)) {
@@ -160,7 +167,7 @@ for (const file of ["row", "storage", "cache"]) {
 console.log("");
 console.log("— 二、按键真的放得出去 —");
 const castProblems = problems.filter((item) => item.includes("release") || item.includes("tryCast") || item.includes("SkillManager"));
-check(castProblems.length === 0, "release → tryCast（无目标回落最近怪 / canAuto 自动接近）", castProblems.join("；"));
+check(castProblems.length === 0, "release → tryCast（无目标提示 / 超距自动寻路接近）", castProblems.join("；"));
 
 console.log("");
 console.log("— 三、死文案已清 —");
@@ -218,15 +225,30 @@ console.log("— 四、反证（判据必须判红）—");
   }
 }
 {
-  // D：无目标时不再自动接近（现象 = 按数字键站桩打空）
+  // D：已选中目标超距时不再自动寻路接近（现象 = 选中远怪后站桩打空）
   const raw = stripComments(sources.skillManager);
   const body = bodyOf(raw, "private static tryCast(");
-  const withoutApproach = body.replace(/isSkillAutoAllowed\(skillId\) && AutoBattle\.requestSkill\(skillId, null\)/g, "false");
+  const withoutApproach = body.replace(/AutoBattle\.requestSkill\(skillId, target\)/g, "false");
   const problemD = audit({ ...sources, skillManager: raw.replace(body, withoutApproach) });
   check(
     problemD.some((item) => item.includes("AutoBattle")),
-    "反向：去掉无目标自动接近 → 判红（普攻按键站着不动）",
+    "反向：去掉超距自动寻路接近 → 判红（选中目标打不到）",
     problemD.join("；") || "居然全绿",
+  );
+}
+{
+  // E：把「无目标提示」改回「自动找最近怪」（现象 = 没选中也能打，选不选中没区别）
+  const raw = stripComments(sources.skillManager);
+  const body = bodyOf(raw, "private static tryCast(");
+  const withNearest = body.replace(
+    "if (!target || !isValid(target) || !isSelectableTargetAlive(target)) target = null;",
+    "target = context.monsters.getNearestMonster(context.caster.getWorldPosition(), config.distance);",
+  );
+  const problemE = audit({ ...sources, skillManager: raw.replace(body, withNearest) });
+  check(
+    problemE.some((item) => item.includes("最近怪")),
+    "反向：改回自动找最近怪 → 判红（没选中也会出手）",
+    problemE.join("；") || "居然全绿",
   );
 }
 

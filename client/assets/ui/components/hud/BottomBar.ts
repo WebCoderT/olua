@@ -14,7 +14,6 @@ import MallDialog from "../dialogs/MallDialog";
 import SkillListDialog from "../dialogs/SkillListDialog";
 import ChatDialog from "../dialogs/ChatDialog";
 import PartyDialog from "../dialogs/PartyDialog";
-import SocialDialog from "../dialogs/SocialDialog";
 import SettingsDialog from "../dialogs/SettingsDialog";
 import NobleDialog from "../dialogs/NobleDialog";
 import BottomNavButton from "./BottomNavButton";
@@ -56,17 +55,10 @@ export default class BottomBar extends Node {
   private skillListDialog = new SkillListDialog();
   /** 聊天弹窗（#395：世界 / 帮会 / 私聊；prefab 由 Game 注入） */
   private chatDialog: ChatDialog;
-  /** 队伍弹窗（#399：成员 / 邀请 / 退出 / 解散；底部「组队」入口与邀请提示都落到它） */
+  /** 队伍弹窗（#399：底栏组队入口已暂时放置，本实例仅保留给 isPartyOpen 的邀请提示判断） */
   private partyDialog = new PartyDialog();
-  /**
-   * 社交弹窗（稿 13：帮会 / 好友 / 敌人 / 附近 / 黑名单五页签）
-   *
-   * 稿的「打开：HUD 底栏社交入口」就指这颗「好友」按钮 —— 之前它挂 `comingSoon: true`，
-   * 整页只有 NPC 对话能打开（`configs/npcClicks.social`），玩家自己点不到。
-   */
-  private socialDialog = new SocialDialog();
-  /** 设置弹窗（稿 21-settings：选择角色 / 退出登录） */
-  private settingsDialog = new SettingsDialog();
+  /** 设置弹窗（全站共享唯一实例，与地图入口条「设置」/ ESC 同一扇） */
+  private settingsDialog = SettingsDialog.shared();
   /** 贵族等级弹窗（#2230 起底栏成长入口已移除，本实例仅保留给「前往商城」复用） */
   private nobleDialog = new NobleDialog();
   /**
@@ -174,16 +166,19 @@ export default class BottomBar extends Node {
    * 这里只补「点击做什么」——回调是代码不是配置，按入口 key 关联
    *
    * 还没做的入口（`comingSoon`）与漏接回调的入口都给一句「正在开发中」的飘字：
-   * 静默无反应最糟，玩家会以为 UI 坏了（#485）。底栏入口不分等级，没有「N 级开放」的拦截。
+   * 静默无反应最糟，玩家会以为 UI 坏了（#485）。显式空回调的入口（组队 / 好友）是主动关闭，
+   * 点击与快捷键都不打开弹窗、也不飘字。底栏入口不分等级，没有「N 级开放」的拦截。
    */
   private get bottomNavBarButtons(): BottomNavButtonConfig[] {
     const handlers: Record<string, () => void> = {
       role: () => this.roleInfoDialog.open(),
       bag: () => this.bagDialog.open(),
-      group: () => this.partyDialog.open(),
-      friend: () => this.socialDialog.open(),
-      mall: () => this.mallDialog.open(),
       skill: () => this.skillListDialog.open(),
+      // 组队 / 好友暂时放置：点击与 Z / F 快捷键走空回调，不打开弹窗、不飘「正在开发中」；
+      // 重开条件 = 在这里接回 partyDialog.open()（好友需恢复 SocialDialog 实例后接回）。
+      group: () => {},
+      friend: () => {},
+      mall: () => this.mallDialog.open(),
       settings: () => this.settingsDialog.open(),
     };
     return bottomNavItems.map((item) => {
@@ -219,17 +214,12 @@ export default class BottomBar extends Node {
   }
 
 
-  /** 打开队伍面板（收到组队邀请时 Game 也会走这里，让玩家直接看到「同意 / 拒绝」） */
-  openParty() {
-    this.partyDialog.open();
-  }
-
   /** 打开设置弹窗（#1412：ESC 无弹窗可关时的兜底落点；与点击「设置」入口共用同一实例） */
   openSettings() {
     this.settingsDialog.open();
   }
 
-  /** 队伍面板是否开着（邀请提示据此决定是顶到面板上还是只飘一句） */
+  /** 队伍面板是否开着（邀请提示据此决定是顶到面板上还是只飘一句；底栏入口已暂时放置） */
   isPartyOpen(): boolean {
     return this.partyDialog.isOpen();
   }

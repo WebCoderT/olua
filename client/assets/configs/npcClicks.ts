@@ -53,11 +53,11 @@ const HANDLERS: Record<NpcFeatureKey, () => void> = {
   quest: () => undefined,
   title: () => new TitleUpgradeDialog().open(),
   soul: () => new WarSoulDialog().open(),
-  rank: () => new RankUpgradeDialog().open(),
+  rank: () => RankUpgradeDialog.shared().open(),
   rebirth: () => new RebirthDialog().open(),
   party: () => new PartyDialog().open(),
   social: () => new SocialDialog().open(),
-  settings: () => new SettingsDialog().open(),
+  settings: () => SettingsDialog.shared().open(),
   fashion: () => new FashionDialog().open(),
   // 衣柜没有独立弹窗：引擎 GrowthWardrobeDialog 必须带一份数据配置，
   // 两个现成形态分别是称号总览与战魂总览（#1406 / #1428）

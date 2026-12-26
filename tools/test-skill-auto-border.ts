@@ -100,8 +100,9 @@ function audit(s: Sources): string[] {
 
   // 二、管理端
   if (!/autoBorderKey: item\.autoBorderKey \?\? ""/.test(s.adminPage)) problems.push("管理端表单回填缺 autoBorderKey");
-  if (!/autoBorderKey: form\.canAuto \? form\.autoBorderKey\.trim\(\) : ""/.test(s.adminPage)) problems.push("管理端提交未按 canAuto 压空 autoBorderKey");
-  if (!/disabled=\{!form\.canAuto\}/.test(s.adminPage)) problems.push("管理端 canAuto=false 时边框选择器未禁用");
+  if (!/autoBorderKey: form\.canAuto && !isPlaceSkill \? form\.autoBorderKey\.trim\(\) : ""/.test(s.adminPage)) problems.push("管理端提交未按 canAuto / 区域技能压空 autoBorderKey");
+  if (!/disabled=\{!form\.canAuto \|\| isPlaceSkill\}/.test(s.adminPage)) problems.push("管理端 canAuto=false / 区域技能时边框选择器未禁用");
+  if (!/checked=\{locked \? true : isPlaceSkill \? false : form\.canAuto\}/.test(s.adminPage)) problems.push("管理端区域技能「可被自动战斗释放」未勾死为关");
   if (!/appearanceOptions\("border", borderItems\)/.test(s.adminPage)) problems.push("管理端未接边框清单选择器");
 
   // 三、客户端双闸与偏好
@@ -116,6 +117,9 @@ function audit(s: Sources): string[] {
   if (!/export function toggleSkillAuto/.test(s.clientAutoCast) || !/if \(!config\.canAuto\)/.test(s.clientAutoCast)) {
     problems.push("右键切换未在服务端不允许时拒绝");
   }
+  if (!/config\.targetType === SkillTargetType\.PLACE/.test(s.clientAutoCast)) {
+    problems.push("区域技能未禁止自动释放（恒跟随鼠标位置释放）");
+  }
   if (!/if \(config\.isBasicAttack === true\) \{[\s\S]*?return true;/.test(s.clientAutoCast)) {
     problems.push("基础攻击右键未锁死为恒开");
   }
@@ -129,7 +133,10 @@ function audit(s: Sources): string[] {
     problems.push("客户端自动释放偏好未按角色落本机");
   }
   if (!/isSkillAutoAllowed\(skillId, role\.id\)/.test(s.skillManager)) problems.push("SkillManager 候选未走双闸");
-  if (!/isSkillAutoAllowed\(skillId\) && AutoBattle\.requestSkill/.test(s.skillManager)) problems.push("快速攻击未走双闸");
+  // 追击已选中的超距目标只做寻路接近，不再受 canAuto / 右键自动释放双闸限制（双闸只管挂机选怪）
+  if (!/AutoBattle\.requestSkill\(skillId, target\)/.test(s.skillManager) || /isSkillAutoAllowed\(skillId\) && AutoBattle\.requestSkill/.test(s.skillManager)) {
+    problems.push("追击已选目标未走 AutoBattle.requestSkill，或仍被自动释放双闸错误限制");
+  }
 
   // 四、快捷栏交互与悬停详情关闭
   if (!/onSlotMouseDown/.test(s.shortcutSlot) || !/getPointerButton\(event\) !== "right"/.test(s.shortcutSlot)) {
@@ -166,7 +173,7 @@ const mutations: Array<{ label: string; mutate: (s: Sources) => Sources; keyword
   },
   {
     label: "管理端提交不按 canAuto 压空",
-    mutate: (s) => ({ ...s, adminPage: s.adminPage.replace(/autoBorderKey: form\.canAuto \? form\.autoBorderKey\.trim\(\) : ""/g, "autoBorderKey: form.autoBorderKey") }),
+    mutate: (s) => ({ ...s, adminPage: s.adminPage.replace(/autoBorderKey: form\.canAuto && !isPlaceSkill \? form\.autoBorderKey\.trim\(\) : ""/g, "autoBorderKey: form.autoBorderKey") }),
     keyword: "管理端提交",
   },
   {

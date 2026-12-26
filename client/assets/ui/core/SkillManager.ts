@@ -2,9 +2,9 @@ import { isValid } from "cc";
 import type { Role } from "../../entities/Role";
 import { basicAttackSkillOf, mpCostOf, oeccupationSkills, skills } from "../../configs/skill";
 import { skillActionSpeedOf } from "../../configs/animation";
-import { SkillConfig, SkillContext, SkillContextInput, SkillId, SkillTargetType } from "../../types/skill";
+import { SkillConfig, SkillContext, SkillContextInput, SkillId } from "../../types/skill";
 import GameUiHelper from "../helpers/GameUiHelper";
-import { canAttackTarget } from "../utils/battle/BattleMath";
+import { inSkillRange, needsSelectedTarget } from "../utils/battle/skill-target";
 import MpHelper from "../utils/battle/MpHelper";
 import ServerClock from "../utils/net/ServerClock";
 import AutoBattle from "./AutoBattle";
@@ -13,6 +13,7 @@ import { orderAutoSkillCandidates, pickReadyAutoSkill } from "./skill-rotation";
 import SoundManager from "./SoundManager";
 import StorageManager from "./StorageManager";
 import { isSkillAutoAllowed } from "./storage/skill-auto-cast";
+import { isSelectableTargetAlive } from "./target-validity";
 
 /** 自动战斗的候选技能条目（排序前的原始清单：#2049） */
 interface AutoSkillEntry {
@@ -205,22 +206,28 @@ export default class SkillManager {
       if (!fromAutoBattle) GameUiHelper.createErrorTip("skill_mp_tip", { mp: context.role.mp, cost: mpCost });
       return false;
     }
-    // 单体技能：无选中目标时自动选取施法距离内最近的存活怪物
-    // requireTarget === false（#367，自身 / 状态型技能）时不找目标也不校验距离 ——
-    // 没有敌人在场也该能给自己上盾，否则玩家得先拉到怪才能加 buff
+    // 目标校验（管理端「要求有合法目标」= requireTarget；口径见 ui/utils/battle/skill-target）：
+    // - 自身 / 状态 / 突进、区域技能（恒跟随鼠标位置释放，不允许自动释放）、或 requireTarget === false：
+    //   不需要选中目标；
+    // - 单体 / 群体且要求目标：**必须有已选中的存活目标**。非挂机时不再偷偷找最近怪，
+    //   没选中就明确提示「无目标无法攻击」；挂机自动选中的目标由 AutoBattle.setTarget 同步到主角，
+    //   刚开挂机还没选上时静默等下一 tick；
+    // - 目标已死或消失：判据走 target-validity（与选中光圈、信息面板同源），失去目标即无法攻击；
+    // - 有目标但距离不够：交给 AutoBattle 自动寻路到射程内，到位后再释放本次技能
+    //   （不再受 canAuto / 右键自动释放开关限制 —— 那是「挂机自动选怪」的闸，不是「追击已选目标」的闸）。
     let target = context.target;
-    if (config.targetType === SkillTargetType.SINGLE && config.requireTarget !== false) {
-      if (!target || !isValid(target)) target = context.monsters.getNearestMonster(context.caster.getWorldPosition(), config.distance);
+    if (needsSelectedTarget(config)) {
+      if (!target || !isValid(target) || !isSelectableTargetAlive(target)) target = null;
       if (!target) {
-        // 服务端允许自动释放且玩家右键开了客户端开关：交给 AutoBattle 自动选怪并走位到范围内（快速攻击）
-        if (!fromAutoBattle && isSkillAutoAllowed(skillId) && AutoBattle.requestSkill(skillId, null)) return true;
-        if (!fromAutoBattle) GameUiHelper.createTip("skill_no_target_tip", { skill: config.label });
+        if (!fromAutoBattle && !AutoBattle.isHangEnabled()) {
+          GameUiHelper.createTip("skill_no_target_tip", { skill: config.label });
+        }
         return false;
       }
-      // 距离校验（distance <= 0 表示不限制距离）：超出时同样交给 AutoBattle 走位接近
-      if (config.distance > 0 && !canAttackTarget(target, context.caster.node, config.distance)) {
-        if (!fromAutoBattle && isSkillAutoAllowed(skillId) && AutoBattle.requestSkill(skillId, target)) return true;
-        if (!fromAutoBattle) GameUiHelper.createErrorTip("skill_distance_tip");
+      if (!inSkillRange(config, target, context.caster.node)) {
+        if (fromAutoBattle) return false;
+        if (AutoBattle.requestSkill(skillId, target)) return true;
+        GameUiHelper.createErrorTip("skill_distance_tip");
         return false;
       }
     }

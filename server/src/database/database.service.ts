@@ -2771,6 +2771,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.migrateSkillCastLockAway();
     // 基础攻击固定自动释放（#1748）：普攻就是自动战斗的默认出手技能
     this.migrateBasicAttackAutoCast();
+    // 区域技能固定跟随鼠标释放（2026-12-27）：存量行清掉自动释放与要求目标
+    this.migratePlaceSkillAutoCast();
     // 状态身上特效收口到「关联一条 effects 记录」（#1685）：旧五列折成记录后删列。
     // 必须在 `migrateEffectStatusSlotAway` **之后**跑 —— 那一步会把状态型技能的
     // 「状态」槽位记录回填到 `statuses.effect_id`，先搬旧值再补槽位不会互相盖掉
@@ -3584,6 +3586,27 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     if (stale === 0) return;
     this.run("UPDATE skills SET can_auto = 1 WHERE is_basic_attack = 1 AND can_auto <> 1");
     this.logger.log(`基础攻击技能自动释放已补齐（#1748）：${stale} 条 is_basic_attack = 1 的行 can_auto 置 1`);
+  }
+
+  /**
+   * 区域技能固定「跟随鼠标位置释放」（2026-12-27，幂等）
+   *
+   * 区域技能不允许自动释放、不要求选中目标；老库可能还留着 can_auto = 1 /
+   * require_target = 1 / auto_border_key 非空（例如 1006 地钉）。启动时按 target_type = '0'
+   * 整批归一，与服务端的 `normalizePlaceSkill` 同一口径，不改其它目标类型的技能。
+   */
+  private migratePlaceSkillAutoCast(): void {
+    if (!this.hasTable("skills") || !this.hasColumn("skills", "target_type") || !this.hasColumn("skills", "can_auto")) {
+      return;
+    }
+    const stale = this.count(
+      "SELECT COUNT(1) AS total FROM skills WHERE target_type = '0' AND (can_auto <> 0 OR require_target <> 0 OR auto_border_key <> '')",
+    );
+    if (stale === 0) return;
+    this.run(
+      "UPDATE skills SET can_auto = 0, require_target = 0, auto_border_key = '' WHERE target_type = '0' AND (can_auto <> 0 OR require_target <> 0 OR auto_border_key <> '')",
+    );
+    this.logger.log(`区域技能自动释放与要求目标已清零（2026-12-27）：${stale} 条 target_type = 0 的行已归一`);
   }
 
   /**
