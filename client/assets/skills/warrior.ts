@@ -6,6 +6,7 @@ import CursorManager from "../ui/core/CursorManager";
 import LayerManager from "../ui/core/LayerManager";
 import CombatChannel from "../ui/utils/net/CombatChannel";
 import { getDirectionByVector, getDirectionToTarget } from "../ui/utils/battle/BattleMath";
+import { needsSelectedTarget } from "../ui/utils/battle/skill-target";
 import { HAS_MOUSE } from "../ui/utils/input/Pointer";
 import { skillActionSpeedOf } from "../configs/animation";
 
@@ -79,18 +80,26 @@ export function skillAttack(context: SkillContext) {
 /**
  * 区域 / 群体释放（#1752 / #2216）：朝落点播动作 + 上报落点，伤害由服务端按半径结算
  *
- * 落点 = 鼠标悬停的**真实世界坐标**（#2216 起不再夹到施法距离内）—— 施法距离是硬闸：
- * 够不着就提示玩家走近再放，而不是悄悄把落点拉回来。服务端 `areaSpotOf` 用同一条判据
- * 复验（改包帧也过不了）；两端都用最后一次上报的施法者位置作参照，正常情况完全重合。
+ * 落点分两种口径（唯一判据 `needsSelectedTarget`）：
+ * - **区域技能（targetType = PLACE，2026-12-27 用户口径）**：恒跟随鼠标悬停的真实世界坐标释放，
+ *   不要求选中目标、不允许自动释放（`areaPointOf`；#2216 起不再夹到施法距离内）；
+ * - **群体技能（targetType = MUTIPLE）**：要求合法目标时（`requireTarget` 默认 true），
+ *   `SkillManager.tryCast` 已保证 `context.target` 是选中的存活目标，落点取它的世界坐标 ——
+ *   不跟鼠标位置，目标伴随特效与服务端伤害圈都落在选中目标身上；运营主动关掉要求目标时
+ *   才退回鼠标落点。
  *
- * 没有悬停点（触屏 / 开局没动过鼠标）时退回脚下（没有落点可判超距，就近释放）。
- * 落点写回 `context.groundPoint`：目标伴随特效与上报的 `cast.x/y` 是同一份。
+ * 施法距离是硬闸：够不着就提示距离太远（或自动寻路到范围内再放），不会悄悄把落点拉回来；
+ * 服务端 `areaSpotOf` 用同一条判据复验（改包帧也过不了）。落点写回 `context.groundPoint`：
+ * 目标伴随特效与上报的 `cast.x/y` 是同一份。
  */
 function skillArea(context: SkillContext) {
-  const { config, caster } = context;
+  const { config, caster, target } = context;
   if (!isValid(caster)) return;
   const origin = caster.getWorldPosition();
-  const point = areaPointOf(config, origin);
+  const point =
+    needsSelectedTarget(config) && target && isValid(target)
+      ? worldVec3(target.getWorldPosition().x, target.getWorldPosition().y, 0)
+      : areaPointOf(config, origin);
   // #2216：施法距离是硬闸 —— 落点超出就不放（下面 SkillManager 收到信号后提示「距离太远」）
   if (config.distance > 0 && Math.hypot(point.x - origin.x, point.y - origin.y) > config.distance) {
     context.groundOutOfRange = true;
@@ -107,7 +116,8 @@ function skillArea(context: SkillContext) {
 }
 
 /**
- * AOE 落点（#1752 / #2216）：鼠标悬停的真实世界坐标，不再按施法距离夹取。
+ * 自由落点 AOE 的落点（#1752 / #2216）：仅用于「不要求合法目标」的区域 / 群体技能。
+ * 鼠标悬停的真实世界坐标，不再按施法距离夹取。
  *
  * 配 `distance = 0` 或没有悬停点（触屏 / 开局没动过鼠标）→ 退回施法者脚下，
  * 与服务端「距离为 0 不限、落点原样采用」的口径一致。超距判定交给 `skillArea`

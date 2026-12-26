@@ -46,8 +46,8 @@ export default class MapEntryRail extends Component {
   /** 声音按钮的文字（prefab 里那枚 Label，运行时只写两态文本） */
   private soundLabel: Label | null = null;
 
-  /** 设置弹窗（入口是这一行的「设置」） */
-  private settingsDialog = new SettingsDialog();
+  /** 设置弹窗（全站共享唯一实例，与底栏「设置」/ ESC 同一扇） */
+  private settingsDialog = SettingsDialog.shared();
   /** 公告板（入口在消息中心里：邮件面板 > 公告） */
   private announcementDialog = new AnnouncementBoardDialog((unread) => this.setAnnouncementUnread(unread));
   /** 消息中心（邮件 + 公告两个入口收在一颗上） */

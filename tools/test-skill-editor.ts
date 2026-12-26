@@ -392,12 +392,16 @@ check(
   "打开编辑弹窗时就压平（不是等用户点到某个控件才生效）",
 );
 check(
-  /checked=\{locked \? true : form\.canAuto\}\s+disabled=\{locked\}/.test(skillsPage),
-  "「可被自动战斗释放」对基础攻击是勾死（#1748：checked 归一 + disabled，两条缺一条都能改回去）",
+  /checked=\{locked \? true : isPlaceSkill \? false : form\.canAuto\}\s+disabled=\{locked \|\| isPlaceSkill\}/.test(skillsPage),
+  "「可被自动战斗释放」对基础攻击勾死为开、对区域技能勾死为关（#1748 + 2026-12-27：checked 归一 + disabled，两条缺一条都能改回去）",
 );
 check(
-  /canAuto: form\.isBasicAttack \? true : undefined/.test(createSubmitBody),
-  "新建表单：基础攻击提交 canAuto = true（此前根本没提交这个字段，落库变 0）",
+  /checked=\{locked \? true : isPlaceSkill \? false : form\.requireTarget\}\s+disabled=\{locked \|\| isPlaceSkill\}/.test(skillsPage),
+  "「要求有合法目标」对区域技能勾死为关（区域恒跟随鼠标位置释放）",
+);
+check(
+  /canAuto: form\.isBasicAttack \? true : isPlaceSkill \? false : undefined/.test(createSubmitBody),
+  "新建表单：基础攻击提交 canAuto = true，区域技能提交 false（此前根本没提交这个字段，落库变 0）",
 );
 // 归属按配置原样（#1753）：基础攻击不按 owner 设限 —— 归属是谁就是谁。
 // 客户端 `rebuildBasicAttacks` 收不收怪物行是**数据怎么配**的问题，不是管理端该拦的。

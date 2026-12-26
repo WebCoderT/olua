@@ -3,9 +3,9 @@ import { autoBattle } from "../../types/autoBattle";
 import { speedSettings } from "../../configs/speed";
 import { maps } from "../../configs/game-config";
 import { skills } from "../../configs/skill";
-import { SkillId, SkillTargetType } from "../../types/skill";
+import { SkillId } from "../../types/skill";
 import type RoleDisplay from "../components/role/RoleDisplay";
-import { canAttackTarget } from "../utils/battle/BattleMath";
+import { inSkillRange, needsSelectedTarget } from "../utils/battle/skill-target";
 import { engineVec2, getMapWorldRect, PlainPoint, plainPoint } from "../utils/map/MapPointMath";
 import { getWorldColliderRect } from "../utils/physics/MoveBlocking";
 import PathGrid, { type PolyPoint } from "../utils/map/PathGrid";
@@ -307,6 +307,26 @@ export default class AutoBattle {
       this.approachToPoint(roleDisplay);
       return;
     }
+    // 目标维护放在挑技能之前：挂机时即使全部技能都在冷却，也要自动选中并展示攻击目标
+    // （选中效果与手动一致：setTarget 同步主角 → RoleUIManager.selectMonster 光圈 + 信息面板）
+    if (!this.isTargetAlive(this.target) || this.roleDisplay.getTarget() !== this.target) {
+      // 旧目标已死/消失：立即清掉主角的选中状态，避免光圈与信息面板多留一帧、
+      // 也让 SkillManager 读到的 context.target 不再指向尸体（失去目标无法攻击）
+      this.target = null;
+      this.roleDisplay?.setTarget(null);
+      if (!this.hangEnabled) {
+        this.cancel();
+        return;
+      }
+      // 场上暂无可打目标：原地等待（挂机不关，等刷怪/等怪走出拉黑期），限频扫描
+      const now = Date.now();
+      if (now < this.nextTargetSearchAt) return;
+      this.nextTargetSearchAt = now + autoBattle.targetSearchInterval;
+      const next = this.pickNearestTarget();
+      if (!next) return;
+      this.setTarget(next);
+    }
+    const target = this.target as Node;
     // 出手技能（#2049）：快速攻击用玩家按下的那个技能（不再挑）；挂机用「此刻放得出的」——
     // 候选里第一个不在冷却且蓝够的（`findReadyAutoSkill`），所以哪个好了用哪个。
     // 不能再用 `findAutoSkill`（认死配置里第一个）：那个技能一进冷却（火雨 8 秒）就干站着，
@@ -329,26 +349,12 @@ export default class AutoBattle {
       this.cancel();
       return;
     }
-    // 目标维护：失效（死亡/移除）时快速攻击结束，挂机换下一个目标
-    if (!this.isTargetAlive(this.target)) {
-      if (!this.hangEnabled) {
-        this.cancel();
-        return;
-      }
-      // 场上暂无可打目标：原地等待（挂机不关，等刷怪/等怪走出拉黑期），限频扫描
-      const now = Date.now();
-      if (now < this.nextTargetSearchAt) return;
-      this.nextTargetSearchAt = now + autoBattle.targetSearchInterval;
-      const next = this.pickNearestTarget();
-      if (!next) return;
-      this.setTarget(next);
-    }
-    const target = this.target as Node;
     // 攻击动作播放中：等动作打完再决定继续出手还是走位（期间不移动）
     if (roleDisplay.isAttacking()) return;
-    // 单体且有距离限制的技能需要走到范围内，其余（无距离限制/群体区域）原地出手
-    const needApproach = config.targetType === SkillTargetType.SINGLE && config.distance > 0;
-    if (!needApproach || canAttackTarget(target, roleDisplay as unknown as Node, config.distance)) {
+    // 要求合法目标的攻击技能（单体 / 群体）且射程有限：走到范围内再出手；
+    // 区域技能恒跟随鼠标释放（不可自动释放，不会进挂机候选）与自身技能不需要追目标
+    const needApproach = needsSelectedTarget(config) && config.distance > 0;
+    if (!needApproach || inSkillRange(config, target, roleDisplay as unknown as Node)) {
       roleDisplay.setAutoMove(null);
       this.path = [];
       this.pathIndex = 0;

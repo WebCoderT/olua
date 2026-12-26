@@ -13,6 +13,7 @@ import { skills, cooldownSecondsOf, mpCostOf } from "../../../configs/skill";
 import StorageManager from "../../core/StorageManager";
 import { getAutoSkillIds } from "../../core/storage/skill-auto-prefs";
 import { Goods, isEquipment } from "../../../types/good";
+import { SkillTargetType } from "../../../types/skill";
 import { goodShowAttributes } from "../../../configs/good";
 import { equipmentSlots, getEquipmentNameParts, getRecyclePrice, splitEquipmentNameOccupation } from "../../../configs/equipments";
 import LayerManager from "../../core/LayerManager";
@@ -182,13 +183,15 @@ export function buildSkillDetail(skillId: import("../../../types/skill").SkillId
     { key: "mastery", value: getText("hover_skill_mastery", { level: getText("label_skill_level", { level }) }) },
     {
       key: "autoRelease",
-      value: !skill.canAuto
-        ? getText("hover_skill_auto_disabled")
-        : skill.isBasicAttack === true
-          ? getText("hover_skill_auto_always")
-          : getAutoSkillIds(StorageManager.findOnlineRole()?.id ?? "").has(skillId)
-            ? getText("hover_skill_auto_on")
-            : getText("hover_skill_auto_off"),
+      value: skill.targetType === SkillTargetType.PLACE
+        ? getText("hover_skill_auto_area")
+        : !skill.canAuto
+          ? getText("hover_skill_auto_disabled")
+          : skill.isBasicAttack === true
+            ? getText("hover_skill_auto_always")
+            : getAutoSkillIds(StorageManager.findOnlineRole()?.id ?? "").has(skillId)
+              ? getText("hover_skill_auto_on")
+              : getText("hover_skill_auto_off"),
     },
   ];
   return { detail: buildEntityDetail({ icon: skill.icon }, skill.label, skill.description ?? "", rows), detailKey: `skill:${skillId}` };

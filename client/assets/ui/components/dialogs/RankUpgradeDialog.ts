@@ -43,6 +43,15 @@ function defaultSelectedLevel(rank: number): number {
  * `RankUpgradeDialog.prefab` 里，编辑器所见即所得；本类只写文本与状态，不再 `createLabel`。
  */
 export default class RankUpgradeDialog extends BaseDialog {
+  /** 全站唯一实例：NPC 入口与个人信息栏共用，避免两处各建一扇 100 卡片的窗 */
+  private static sharedInstance: RankUpgradeDialog | null = null;
+
+  /** 取共享实例（首次调用时创建） */
+  public static shared(): RankUpgradeDialog {
+    if (!RankUpgradeDialog.sharedInstance) RankUpgradeDialog.sharedInstance = new RankUpgradeDialog();
+    return RankUpgradeDialog.sharedInstance;
+  }
+
   /** 关闭只隐藏：整窗与卡片池留给下次重开复用；场景切图销毁后 openFrame 自动重建 */
   protected retainDialogOnClose = true;
 
