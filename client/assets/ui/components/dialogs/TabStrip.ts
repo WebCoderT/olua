@@ -1,7 +1,6 @@
 import { _decorator, Component, Node } from "cc";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import Dot from "../common/Dot";
 import TabItem from "./TabItem";
 
 const { ccclass, property } = _decorator;
@@ -112,9 +111,9 @@ export default class TabStrip extends Component {
     return this.itemOf(node);
   }
 
-  /** 取第 i 颗页签右上角的红点（`Dot` 由 `TabItem` 现取） */
-  public dotAt(index: number): Dot | null {
-    return this.itemAt(index)?.dot ?? null;
+  /** 取第 i 颗页签右上角的红点（`Dot.prefab` 已移除，暂时放置） */
+  public dotAt(_index: number): null {
+    return null;
   }
 
   /** 第 i 颗页签当前的键（越界 → null） */

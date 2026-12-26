@@ -1,6 +1,5 @@
-import { mountPrefab, placeNode, tintLabel } from "../../helpers/parts/dialog-primitives";
+import { placeNode, tintLabel } from "../../helpers/parts/dialog-primitives";
 import { _decorator, Color, Component, Graphics, Label, Node, Prefab } from "cc";
-import { bindPointerAction } from "../../utils/input/Pointer";
 
 const { ccclass, property } = _decorator;
 
@@ -73,15 +72,6 @@ export default class WorldMapBody extends Component {
   @property({ type: Node })
   public selectedVisualNode: Node | null = null;
 
-  /**
-   * 图节点模板（prefab 克隆源，#2157；gen-worldmap-nodes.cjs 烘入）
-   *
-   * 光环 / 三色圆点 / 三态名字 / 等级行的颜色、直径、字号、相对偏移全烘在模板子件里；
-   * renderNode 只 instantiate + 切 active + 填文字 + 摆快照落点，不写任何样式与静态位置。
-   */
-  @property({ type: Node })
-  public nodeTemplate: Node | null = null;
-
   /** 底部详情横条（贯穿地图宽度） */
   @property({ type: Node })
   public hereBar: Node | null = null;
@@ -92,65 +82,21 @@ export default class WorldMapBody extends Component {
   public get hereLabel(): Label | null {
     return this.hereLabelNode?.getComponent(Label) ?? null;
   }
-  /** 详情右侧动作文字（步行前往 / 本图预览） */
-  @property({ type: Node })
-  public hereGoNode: Node | null = null;
-  /** `hereGo` 的 Label */
-  public get hereGo(): Label | null {
-    return this.hereGoNode?.getComponent(Label) ?? null;
-  }
 
   /** @property 引用是否齐全（缺一件就抛错暴露，不许半残 prefab 打开后缺件） */
   public isComplete(): boolean {
     return !!(
-      this.mapArea && this.hereBar && this.hereLabel && this.hereGo &&
-      this.routeNode && this.routeGraphics && this.selectedNode && this.selectedVisualNode &&
-      this.nodeTemplate
+      this.mapArea && this.hereBar && this.hereLabel &&
+      this.routeNode && this.routeGraphics && this.selectedNode && this.selectedVisualNode
     );
   }
 
   /**
-   * 按后端快照数据渲染一枚图节点（#2157：View 数据接口，样式全在 prefab 模板）
-   *
-   * 切 active 组合出四种视觉状态（主城 / 野外 / 高段 / 锁定），只填名字与等级文字、
-   * 摆快照落点 —— 颜色 / 半径 / 字号 / 相对偏移一律不碰，改样式请改 prefab 模板。
-   * 模板子件用 `getChildByName`，与静态字段行 `sd_v_*` 同构（TextLabel 实例 stub）。
+   * 图节点渲染：prefab 里的图节点模板已移除，暂时放置（待模板恢复时再启用本方法）。
+   * 重开条件：编辑器恢复 `wm_*` 模板与 `nodeTemplate` 绑定后，恢复下方 instantiate + 填字逻辑。
    */
-  public renderNode(data: WorldMapNodeData): Node | null {
-    if (!this.nodeTemplate || !this.mapArea) return null;
-    const node = mountPrefab(this.nodeTemplate);
-    node.active = true;
-    const active = (name: string, on: boolean) => {
-      const child = node.getChildByName(name);
-      if (child) child.active = on;
-    };
-    const setText = (name: string, value: string) => {
-      const label = node.getChildByName(name)?.getComponent(Label);
-      if (label) label.string = value;
-    };
-
-    const isCity = data.kind === "city";
-    // 圆点：主城金点（外圈+内圈）/ 高段朱红 / 野外骨白 / 锁定低透明
-    active("wm_glow", isCity);
-    active("wm_dot_city_out", isCity && !data.locked);
-    active("wm_dot_city", isCity && !data.locked);
-    active("wm_dot_field", !isCity && !data.locked && data.kind === "field");
-    active("wm_dot_high", !isCity && !data.locked && data.kind === "high");
-    active("wm_dot_locked", data.locked);
-    // 名字：锁定统一压暗字；主城用大字（上方），野外/高段用小字（下方）
-    setText("wm_name_city", data.name);
-    setText("wm_name_field", data.name);
-    setText("wm_name_locked", data.name);
-    active("wm_name_city", isCity && !data.locked);
-    active("wm_name_field", !isCity && !data.locked);
-    active("wm_name_locked", data.locked);
-    if (isCity) setText("wm_lv", `Lv.${data.level}`);
-    active("wm_lv", isCity);
-
-    placeNode(node, data.point.x, data.point.y, 0);
-    this.mapArea.addChild(node);
-    bindPointerAction(node, data.onClick, this);
-    return node;
+  public renderNode(_data: WorldMapNodeData): Node | null {
+    return null;
   }
 
   /**
@@ -169,11 +115,10 @@ export default class WorldMapBody extends Component {
   }
 
   /** 详情条的两种状态：当前位置 / 点节点后的详情（文案与配色由弹窗决定） */
-  public setHere(text: string, color: Color, goText: string): void {
+  public setHere(text: string, _color: Color, _goText: string): void {
     if (this.hereLabel) {
       this.hereLabel.string = text;
-      tintLabel(this.hereLabel, color);
+      tintLabel(this.hereLabel, _color);
     }
-    if (this.hereGo) this.hereGo.string = goText;
   }
 }

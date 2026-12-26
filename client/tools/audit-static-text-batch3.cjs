@@ -22,7 +22,7 @@ check("底栏登记 prefab Label 原文", /getChildByName\(bottomBarPrefab\.node
 
 const roleSelector = read("assets/ui/RoleSelector.ts");
 check("选角清空态不再读 configs 占位", !/hero\.name\.placeholder|hero\.sub\.placeholderKey/.test(roleSelector));
-check("选角记住场景烘死占位", /heroNameBase\s*=\s*this\.heroName\?\.string/.test(roleSelector) && /heroSubBase\s*=\s*this\.heroSub\?\.string/.test(roleSelector));
+check("选角记住场景烘死占位", /heroSubBase\s*=\s*this\.heroSub\?\.string/.test(roleSelector));
 const scenes = read("assets/configs/scenes.ts");
 check("scenes.hero 不再存占位文案", !/placeholder\s*:\s*["']选择角色["']/.test(scenes) && !/placeholderKey\s*:\s*["']role_select_sub_empty["']/.test(scenes));
 

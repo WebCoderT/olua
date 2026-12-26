@@ -1,4 +1,3 @@
-import { Size } from "cc";
 import { uiImages } from "./images";
 import { T } from "./tokens";
 
@@ -58,13 +57,6 @@ export const loginLayout = {
 
 //#region 选角场景
 
-/** 角色卡里的一项信息（职业色点 / 性别 / 等级）在左栏 chips 里的排布 */
-export interface RoleChipLayout {
-  /** 名称（构建时用来找节点） */
-  key: string;
-  size: Size;
-}
-
 /** 选角界面运行时数据（静态外观见 RoleSelector.scene / prefab） */
 export const roleSelectorLayout = {
   /** 背景图（资源路径数据） */
@@ -72,7 +64,6 @@ export const roleSelectorLayout = {
   /** 职业面板文案 key（运行时按等级填） */
   hero: {
     sub: { textKey: "role_select_sub" },
-    chips: { emptyKey: "role_select_chip_empty" },
   },
   /** 角色卡缩略立绘的缩放系数（数据接口，prefab 槽位已定） */
   roster: { card: { preview: { scale: 0.5 } } },

@@ -1,6 +1,5 @@
 import { _decorator, Component, Label, Node } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import Dot from "../common/Dot";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 /**
@@ -35,13 +34,6 @@ export default class TabItem extends Component {
       ? this.bakedActiveLabelNode?.getComponent(Label) ?? null
       : this.bakedIdleLabelNode?.getComponent(Label) ?? null;
   }
-  /** 未读红点子件（#1681：`Dot.prefab` 实例根节点，Dot 见 getter） */
-  @property({ type: Node })
-  public dotNode: Node | null = null;
-  public get dot(): Dot | null {
-    return this.dotNode?.getComponent(Dot) ?? null;
-  }
-
   /** 当前选中态（setActive 写，两态节点切换） */
   private active = false;
 
@@ -53,12 +45,9 @@ export default class TabItem extends Component {
     if (active) active.string = text;
   }
 
-  /** 写右上角未读红点（#1681） */
-  public setDot(text: string | null) {
-    const dot = this.dot;
-    if (!dot) return;
-    dot.setText(text);
-    dot.setVisible(!!text);
+  /** 写右上角未读红点（`Dot.prefab` 已移除，暂时放置；待节点恢复时再启用） */
+  public setDot(_text: string | null) {
+    return;
   }
 
   /** 切选中态（TabStrip.paint 调；只切 active，不改样式） */

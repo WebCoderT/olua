@@ -117,9 +117,11 @@ function main() {
   check("rail 接线：sound 按钮绑到 toggleSound", /key === "sound"/.test(bindEntry) && /bindPointerAction\(node, \(\) => this\.toggleSound\(\)/.test(bindEntry));
   check("toggleSound 走全局 toggleEnabled（没有第二份状态）", codeOnly(toggleSound).includes("SoundManager.toggleEnabled()"));
   check("toggleSound 飘声音开关提示", /sound_on_tip/.test(toggleSound) && /sound_off_tip/.test(toggleSound));
-  // #2160 口径：按钮文字是 prefab 静态件，代码不许再写 label.string（只留逻辑）
-  check("入口条不写按钮文案（文字归 prefab）", !/\.string\s*=/.test(codeOnly(rail)) && !/getText\(/.test(rail));
-  check("入口条不再持有 Label（连取件都删了）", !/getComponent\(Label\)/.test(rail) && !/\blabels\b/.test(rail));
+  // 声音按钮两态文案由运行时按全局开关写（prefab 只烘一次初始态与样式，其余静态文案仍归 prefab）
+  check("入口条只在声音按钮写两态文案", (codeOnly(rail).match(/\.string\s*=/g) || []).length === 1 && /sound_button_on/.test(rail) && /sound_button_off/.test(rail));
+  check("sound 按钮从 prefab 取 Label", /getComponentInChildren\(Label\)/.test(rail));
+  check("bind 与 toggleSound 都刷新声音按钮文字", /this\.refreshSoundLabel\(\)/.test(bodyOf(rail, "public bind(): void")) && /this\.refreshSoundLabel\(\)/.test(toggleSound));
+  check("ranking / achievement 点击暂关，config 开设置弹窗", !/key === "ranking"|key === "achievement"/.test(codeOnly(bindEntry)) && /key === "config"[\s\S]*?this\.settingsDialog\.open\(\)/.test(bindEntry));
   //#endregion
 
   //#region 登录页：删掉局部 muted，两处共用同一真相
@@ -133,7 +135,7 @@ function main() {
   //#endregion
 
   //#region 文案登记
-  for (const key of ["sound_on_tip", "sound_off_tip"]) {
+  for (const key of ["sound_on_tip", "sound_off_tip", "sound_button_on", "sound_button_off"]) {
     check(`texts 有 ${key}`, new RegExp(`\\b${key}:`).test(texts));
   }
   // 按钮文案已静态进 prefab，texts 里不该再留（留了就是没人读的死数据）
@@ -147,7 +149,7 @@ function main() {
     ["play 闸门被删", sound.replace("static async play(key: string, minGapMs: number = 0): Promise<void> {\n    // 全局开关闸门（#1953）", "static async play(key: string, minGapMs: number = 0): Promise<void> {\n    // removed"), sound],
     ["四处闸门全删", sound.split(GATE).join(""), sound],
     ["关时不拆循环音", sound.replace("this.stopMusic();\n      this.stopLoop();", ""), sound],
-    ["入口条不接声音按钮", rail.replace(/else if \(key === "sound"\)[^\n]*\n/, ""), rail],
+    ["入口条不接声音按钮", rail.replace("bindPointerAction(node, () => this.toggleSound(), this);", "void 0;"), rail],
     ["登录页恢复局部 muted", login.replace("const enabled = SoundManager.toggleEnabled();", "this.muted = true; const enabled = false;"), login],
   ];
   for (const [name, bad, good] of cases) {
@@ -162,7 +164,7 @@ function main() {
       }
       if (src === rail) {
         const c = bodyOf(src, "private bindEntry(key: string, node: Node)");
-        return /key === "sound"/.test(c) && /bindPointerAction\(node, \(\) => this\.toggleSound\(\)/.test(c);
+        return /key === "sound"/.test(c) && /bindPointerAction\(node, \(\) => this\.toggleSound\(\)/.test(c) && /this\.refreshSoundLabel\(\)/.test(bodyOf(src, "private toggleSound()"));
       }
       const c = codeOnly(bodyOf(src, "private toggleMusic(): void"));
       return c.includes("SoundManager.toggleEnabled()") && !/this\.muted\b/.test(src);

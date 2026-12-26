@@ -1,6 +1,5 @@
 import { GameMailApi, RoleApi } from "../utils/net/Api";
 import type { MailBox, MailView } from "../utils/net/ApiModels";
-import type { MailChannelKey } from "../../configs/mail";
 import StorageManager from "./StorageManager";
 import RoleUIManager from "./RoleUIManager";
 
@@ -14,8 +13,6 @@ export interface MailState {
   failed: boolean;
   /** 正在处理的邮件 id（防连点；空串 = 空闲） */
   busyId: string;
-  /** 当前页签（`all` = 不筛；只影响显示，不影响请求） */
-  channel: MailChannelKey;
 }
 
 /** 一次「有反馈」的操作结果（弹窗据此决定飘什么字） */
@@ -49,9 +46,8 @@ export interface MailClaimAllOutcome extends MailActionResult {
  * 直接再点一次就行，界面不该因为一次失败变成空列表 —— 那会让人以为邮件丢了。
  *
  * ## 频道不参与请求（#436）
- * 服务端一次给全量 + 每个频道的角标，`channel` 只是本地筛选条件：切页签**不发请求**、
- * 不会「切回全部要重拉」、红点与小结永远按全量算。唯一的例外是「一键领取」——
- * 它把当前频道带给服务端（在「奖励」页签点领取，不该顺手动到社交栏）。
+ * 服务端一次给全量 + 每个频道的角标；客户端页签条已移除，只显示全量收件箱，
+ * 一键领取也领全部。小结与入口红点永远按全量算。
  */
 export default class MailStore {
   private static state: MailState = {
@@ -59,7 +55,6 @@ export default class MailStore {
     loading: false,
     failed: false,
     busyId: "",
-    channel: "all",
   };
   private static listeners: Array<() => void> = [];
 
@@ -67,17 +62,9 @@ export default class MailStore {
     return this.state;
   }
 
-  /** 当前页签下要显示的邮件（`all` = 全部） */
+  /** 当前要显示的邮件（全量） */
   static visible(state: MailState = MailStore.state): MailView[] {
-    const mails = state.data?.mails ?? [];
-    return state.channel === "all" ? mails : mails.filter((mail) => mail.channel === state.channel);
-  }
-
-  /** 切页签（纯本地，不请求；重复点同一个 tab 不重绘） */
-  static setChannel(channel: MailChannelKey): void {
-    if (this.state.channel === channel) return;
-    this.state = { ...this.state, channel };
-    this.emit();
+    return state.data?.mails ?? [];
   }
 
   /** 重拉（打开面板 / 领取后补一次都走这里；正在拉的请求不叠加） */
@@ -104,17 +91,16 @@ export default class MailStore {
   }
 
   /**
-   * 一键领取（只领当前频道；`all` 页签 = 领全部）
+   * 一键领取（领全部）
    *
    * `busyId` 用 `"*"` 占位：它和单封操作互斥（同一封邮件被两条路径同时发奖是完全可以避免的）。
    */
   static async claimAll(): Promise<MailClaimAllOutcome> {
     if (this.state.busyId) return { ok: false, code: 0, claimedCount: 0, stoppedByBag: false, failedCount: 0 };
-    const channel = this.state.channel === "all" ? undefined : this.state.channel;
     this.state = { ...this.state, busyId: "*" };
     this.emit();
     try {
-      const result = await GameMailApi.claimAll(channel ? { channel } : {});
+      const result = await GameMailApi.claimAll({});
       this.state = { ...this.state, data: toBox(result), loading: false, failed: false, busyId: "" };
       this.emit();
       if (result.claimedCount > 0) await this.syncRoleAfterClaim();
@@ -134,9 +120,9 @@ export default class MailStore {
     }
   }
 
-  /** 切角色 / 回登录：收件箱是「这个角色的」（页签回到「全部」） */
+  /** 切角色 / 回登录：收件箱是「这个角色的」 */
   static clear(): void {
-    this.state = { data: null, loading: false, failed: false, busyId: "", channel: "all" };
+    this.state = { data: null, loading: false, failed: false, busyId: "" };
     // #1857 批 7：会话结束清仓，订阅者已随场景销毁（传送 / 退出会绕过弹窗 onClose）；
     // 再 emit 就是往已销毁节点回调。清仓语义 = 连订阅一起清，不通知任何人。
     this.listeners = [];
@@ -224,7 +210,7 @@ interface MailClaimResultLike {
  * 与 `GET /mails/me` 完全一致；这里只挑这四个，免得本地多出一份「本次领了多少」
  * 的临时状态 —— 那是弹窗飘字用的，不该进仓。
  *
- * `channels` 一定带过来：它是页签角标的唯一来源，丢了角标就会「领完还是红的」。
+ * `channels` 一定带过来：保持与服务端收件箱快照同形，客户端不再用它画页签角标。
  */
 function toBox(result: MailBox | MailClaimResultLike): MailBox {
   return {

@@ -799,13 +799,13 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
+      "r": 253,
+      "g": 0,
+      "b": 0,
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "7cde4f1b-dc41-4033-a92d-3868bca419ef@f9941",
+      "__uuid__": "0da256a2-21f6-481b-90b6-d3643a09179b@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -1059,8 +1059,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 25.12992859624215,
-      "height": 19.119999999999997
+      "width": 25.13197954963235,
+      "height": 19.12
     }
   },
   {

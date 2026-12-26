@@ -109,7 +109,7 @@ function baseOverrides(rel, { name, x, y, w, h }) {
  * 还没有行 prefab 的列表**不登记**（`content` 留空）—— 空着是登记待办，不是画第二份复制。
  */
 const CONTENT_SAMPLES = [
-  // #2213 P0 压轴：选角页两件（CreateRoleDialog / RoleChip）都是 `instantiate(prefab)`
+  // #2213 P0 压轴：选角页两件（CreateRoleDialog / Chip）都是 `instantiate(prefab)`
   // 后直接挂节点的动态件 —— 弹窗是 Scene/根节点直接子级，chips 走 Horizontal Layout
   // 而非 ScrollView.content，两者都**不是**滚动列表样板行，故不进本清单（登记在此备查）。
   // #2229：ChatBubbleStack.prefab 的 Layout 容器烘三枚 ChatBubble 样例槽位（运行时 hideStaticPreview 隐藏），
@@ -154,17 +154,6 @@ const CONTENT_SAMPLES = [
     rel: "ui/prefabs/dialogs/AnnouncementItem.prefab",
     comp: scriptType("ui/components/dialogs/AnnouncementItem.ts.meta"),
     sample: "announcement_item_static_sample",
-    requiredProps: [],
-    distinctProps: [],
-  },
-  // #2209：QuestDialog 的 quest_list_content 里放一枚 QuestRow 样例行（编辑器所见即所得），
-  // 运行时按 QuestBody.rowPrefab instantiate 变长列表；行结构全烘在 QuestRow.prefab。
-  {
-    prefab: "QuestDialog.prefab",
-    content: "quest_list_content",
-    rel: "ui/prefabs/dialogs/QuestRow.prefab",
-    comp: scriptType("ui/components/dialogs/QuestRow.ts.meta"),
-    sample: "quest_row_sample",
     requiredProps: [],
     distinctProps: [],
   },

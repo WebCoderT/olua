@@ -565,15 +565,12 @@ export const uiTexts = {
   /** 左栏属性 chip：等级（{level} = 角色等级） */
   role_select_chip_level: "等级 {level}",
   /** 左栏属性 chip：没有角色时的占位 */
-  role_select_chip_empty: "尚未选择角色",
   /** 左栏主按钮（进游戏） */
   role_select_enter: "进 入 游 戏",
   /** 左栏次按钮（返回登录） */
   role_select_back: "返回登录",
   /** 右面板标题 */
   role_select_roster_title: "我的角色",
-  /** 右面板数量（只报个数，上限在服务端） */
-  role_select_count: "共 {count} 位",
   /** 右面板管理模式开关（打开 / 关闭两态） */
   role_select_manage: "管理",
   role_select_manage_done: "完成",
@@ -584,7 +581,6 @@ export const uiTexts = {
   /** 一个角色都没有时的空状态 */
   role_select_empty_title: "还没有角色",
   role_select_empty_sub: "创建第一位英雄，从黄昏的沙场开始你的传奇。",
-  role_select_empty_create: "创建第一位角色",
   //#endregion
 
   //#region 界面标签：属性与装备
@@ -1073,10 +1069,13 @@ export const uiTexts = {
   login_music_on_tip: "背景音乐已开启",
   //#region 界面标签：小地图入口按钮（#1310 由图标改文字；几何见 SmallMap.ts 的 RAIL_GRID）
   /**
-   * 声音开关的飘字提示（按钮文案是 prefab 静态件，开关状态只用这两句表达）
+   * 声音开关的飘字提示（按钮两态文字见下）
    */
   sound_on_tip: "声音已开启",
   sound_off_tip: "声音已关闭",
+  /** MapEntryRail 声音按钮的两态文字（随全局开关切换） */
+  sound_button_on: "声音已开",
+  sound_button_off: "声音已关",
   //#endregion
   /** 登录成功（{name} = 账号名） */
   login_success_tip: "登录成功，欢迎 {name}",
@@ -1125,7 +1124,6 @@ export const uiTexts = {
   //#region 消息中心（#429）
   // 固定界面文字（标题 / 页签 / 按钮 / 空态 / 翻页条）已烘进 MailDialog.prefab，
   // 这里只留运行时按数据插值的文本；新增静态字请先改 prefab，不要再往这里加。
-  mail_dot_overflow: "9+",
   mail_claim_success: "附件已领取",
   mail_claim_bag_full: "背包放不下，先清出格子",
   mail_already_claimed: "这封邮件已经领过了",

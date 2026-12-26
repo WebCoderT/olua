@@ -2,18 +2,11 @@ import { mountPrefab } from "../../helpers/parts/dialog-primitives";
 import { isValid, Node, Size } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AchievementStore from "../../core/AchievementStore";
-import {
-  achievementCategories,
-  achievementTexts,
-  formatAchievementProgress,
-  formatAchievementSummary,
-} from "../../../configs/achievement";
-import type { AchievementCategory } from "../../../configs/achievement";
+import { achievementTexts, formatAchievementProgress } from "../../../configs/achievement";
 import BaseDialog from "./dialog-kit";
 import AchievementBody from "./AchievementBody";
 import AchievementRow from "./AchievementRow";
 import type { AchievementRowState } from "./AchievementRow";
-import TabItem from "./TabItem";
 import { clearChildren } from "../../utils/node/NodeTree";
 import type { AchievementView } from "../../utils/net/ApiModels";
 
@@ -33,30 +26,26 @@ const layout = {
 /**
  * 成就面板（#401）
  *
- * ## 一个弹窗 + 三个分类页签
- * 成就是「我这角色的成就墙」，分类（战斗 / 成长 / 探索）只是同一份列表的三种筛法 ——
- * 分成三个入口等于让玩家先想清楚「这条算什么类」，而他想看的往往只是「还有哪些没拿」。
+ * ## 一个弹窗 + 一整份成就列表
+ * 成就是「我这角色的成就墙」：分类只是同一份列表的筛法，prefab 里已去掉分类页签与顶部小结，
+ * 打开就直接展示全部成就，行内唯一按钮显示具体状态（领取 / 领取中 / 已领取 / 未达成）。
  *
  * ## 为什么进度不在这里算
  * 服务端给的是**已经钳好的 progress / target**，并且已经判好 `achieved`：
  * 累计型的进度来自事件记账、状态型的进度是查询时现算的 —— 客户端再算一遍只会
  * 与服务端漂移（比如「背包里刚好有 20 张兽皮」这种）。这里只负责画。
  *
- * ## 领取按钮的三态
- * 未达成（灰、不可点）/ 可领（绿、可点）/ 已领（灰、不可点）。
+ * ## 领取按钮的状态
+ * 未达成「未达成」/ 领取中「领取中」/ 已领「已领取」不可点，已达成未领「领取」可点。
  * 点领取失败时**不把整份列表清空**：背包满（20012）时玩家清完格子直接再点一次就行。
  *
  * ## 行是 prefab 实例（batch5）
- * 本体 prefab 提供三颗页签 / 顶部小结 / 滚动区 + `rowPrefab`（`AchievementRow.prefab`）+
- * 空态三节点。本类只写小结、按分类 instantiate 行实例并填动态数据、切四态 / 空态 active、
- * 绑领取点击。prefab 未注入或引用不全是**失败即抛**（fail-fast，#1857），不留手拼兜底：
+ * 本体 prefab 提供滚动区 / 列表容器 / `rowPrefab`（`AchievementRow.prefab`）+
+ * 空态三节点。本类只按数据 instantiate 行实例并填动态数据、切空态 active、绑领取点击。
+ * prefab 未注入或引用不全是**失败即抛**（fail-fast，#1857），不留手拼兜底：
  * 改行内间距 / 字号 / 配色在编辑器里改 `AchievementRow.prefab`，运行时不覆写静态件。
  */
 export default class AchievementDialog extends BaseDialog {
-  /** 当前分类 */
-  private category: AchievementCategory = achievementCategories[0];
-  /** prefab 路径的三颗实体页签（paint 走 TabItem.setActive） */
-  private tabItems: Map<AchievementCategory, TabItem> | null = null;
   /** 列表内容容器（render 只重建它里面的行实例） */
   private listContent: Node | null = null;
   /** prefab 路径的本体组件（null = 未挂载） */
@@ -69,13 +58,14 @@ export default class AchievementDialog extends BaseDialog {
     this.openFrame(layout, () => {
       this.mountPrefab();
       this.unsubscribe = AchievementStore.onChange(() => this.render());
-      // 默认停在「战斗」：它是玩家最先接触的一类（打怪就有）
-      this.select(achievementCategories[0]);
+      // 状态型成就的进度取决于角色当前状态（等级 / 战力 / 背包），每次打开都重拉
+      AchievementStore.reload();
+      this.render();
     });
   }
 
   /**
-   * prefab 路径：实例化本体，接三颗页签与小结 / 列表 / 行 prefab 引用。
+   * prefab 路径：实例化本体，接列表 / 行 prefab 引用。
    *
    * 任一必需引用缺失直接抛错（fail-fast）—— 静态件只有 prefab 一份真相，不再退回代码手拼。
    */
@@ -88,29 +78,13 @@ export default class AchievementDialog extends BaseDialog {
     const view = node.getComponent(AchievementBody);
     if (!view || !view.isComplete()) {
       node.destroy();
-      throw new Error("[achievement] AchievementBody incomplete @property refs (tabBar / summary / scroll / content), fail fast");
+      throw new Error("[achievement] AchievementBody incomplete @property refs (scroll / content / rowPrefab / list states), fail fast");
     }
     if (!view.rowPrefab) {
       node.destroy();
       throw new Error("[achievement] AchievementRow.prefab not injected (AchievementBody.rowPrefab unbound), fail fast");
     }
     this.view = view;
-    // 页签名与顺序烘在 AchievementDialog.prefab 的 TabStrip.keys；不再由 TS 传 texts 覆盖
-    const tabBar = view.tabBar;
-    if (!tabBar) {
-      node.destroy();
-      throw new Error("[achievement] AchievementDialog.prefab missing tabs (AchievementBody.tabBarNode unbound), fail fast");
-    }
-    tabBar.bindStatic({
-      active: this.category,
-      namePrefix: layout.name,
-      onSelect: (category: AchievementCategory) => this.select(category),
-    });
-    this.tabItems = new Map();
-    achievementCategories.forEach((category) => {
-      const item = view.tabOf(category);
-      if (item) this.tabItems!.set(category, item);
-    });
     this.listContent = view.content;
     this.dialog!.addChild(node);
   }
@@ -127,22 +101,6 @@ export default class AchievementDialog extends BaseDialog {
     return !!this.dialog && isValid(this.dialog) && this.dialog.active;
   }
 
-  //#region 页签
-
-  private select(category: AchievementCategory) {
-    this.category = category;
-    this.paintTabs();
-    // 每次切页都重拉：状态型成就的进度取决于角色当前状态（等级 / 战力 / 背包），缓存没意义
-    AchievementStore.reload();
-    this.render();
-  }
-
-  private paintTabs() {
-    achievementCategories.forEach((category) => this.tabItems?.get(category)?.setActive(category === this.category));
-  }
-
-  //#endregion
-
   //#region 渲染
 
   private render() {
@@ -150,9 +108,8 @@ export default class AchievementDialog extends BaseDialog {
     const content = this.listContent;
     if (!view || !content || !isValid(content)) return;
     const state = AchievementStore.get();
-    view.setSummary(state.data ? formatAchievementSummary(state.data.summary) : "");
     clearChildren(content);
-    const rows = state.data ? state.data.achievements.filter((row) => row.category === this.category) : [];
+    const rows = state.data ? state.data.achievements : [];
     this.renderRows(view, content, rows, state.loading, state.failed, state.busyId);
   }
 
@@ -217,8 +174,6 @@ export default class AchievementDialog extends BaseDialog {
   //#endregion
 
   protected reset() {
-    this.category = achievementCategories[0];
-    this.tabItems = null;
     this.listContent = null;
     this.view = null;
   }

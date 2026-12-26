@@ -13,7 +13,6 @@ import BagDialog from "../dialogs/BagDialog";
 import MallDialog from "../dialogs/MallDialog";
 import SkillListDialog from "../dialogs/SkillListDialog";
 import ChatDialog from "../dialogs/ChatDialog";
-import QuestDialog from "../dialogs/QuestDialog";
 import PartyDialog from "../dialogs/PartyDialog";
 import SocialDialog from "../dialogs/SocialDialog";
 import SettingsDialog from "../dialogs/SettingsDialog";
@@ -57,8 +56,6 @@ export default class BottomBar extends Node {
   private skillListDialog = new SkillListDialog();
   /** 聊天弹窗（#395：世界 / 帮会 / 私聊；prefab 由 Game 注入） */
   private chatDialog: ChatDialog;
-  /** 任务弹窗（#396：进行中 / 可接，接取与交付都在这里） */
-  private questDialog = new QuestDialog();
   /** 队伍弹窗（#399：成员 / 邀请 / 退出 / 解散；底部「组队」入口与邀请提示都落到它） */
   private partyDialog = new PartyDialog();
   /**
@@ -203,11 +200,6 @@ export default class BottomBar extends Node {
   /** 每帧刷新快捷键冷却显示（由组合根驱动） */
   updateCooldowns() {
     this.shortcutKeyBar?.updateCooldowns();
-  }
-
-  /** 打开任务面板（任务追踪栏点一下就走这里，见 Game 里的 QuestTracker 接线） */
-  openQuests() {
-    this.questDialog.open();
   }
 
   /** 打开商城（#1947：/ 快捷键走这里，与底栏商城入口同一条路） */

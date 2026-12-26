@@ -2,7 +2,7 @@
  * 把固定页签的业务键烘进各 prefab 的 TabStrip 组件（2026-12-16 静态页签收口）
  *
  * 背景：MailDialog 已用 `TabStrip.bindStatic()` 做到文案 / 顺序 / 摆位全来自 prefab。
- * 但成就 / 社交 / 任务 / 队伍 / 举报 / 排行榜六处仍由 TS 传 `keys + texts` 调 `setup()`，
+ * 但成就 / 社交 / 队伍 / 举报 / 排行榜五处仍由 TS 传 `keys + texts` 调 `setup()`，
  * 编辑器里改 prefab 会被运行时写回。这里把 keys 烘成组件字段，调用方改走 `bindStatic()`。
  *
  * 幂等：keys 已在位就不写文件。`--check` 只校验不落盘，供 CI / 审计调用。
@@ -22,10 +22,6 @@ const SPECS = [
   {
     file: "assets/ui/prefabs/dialogs/SocialDialog.prefab",
     keys: ["guild", "friends", "enemies", "nearby", "blocks"],
-  },
-  {
-    file: "assets/ui/prefabs/dialogs/QuestDialog.prefab",
-    keys: ["active", "available"],
   },
   {
     file: "assets/ui/prefabs/dialogs/PartyDialog.prefab",

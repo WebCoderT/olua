@@ -1,5 +1,5 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
-import { Button, Label, Node, isValid } from "cc";
+import { Button, instantiate, Label, Node, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import MailStore from "../../core/MailStore";
@@ -7,12 +7,9 @@ import type { MailClaimAllOutcome } from "../../core/MailStore";
 import SoundManager from "../../core/SoundManager";
 import { items } from "../../../configs/items";
 import { mailKindLabels, mailTexts as texts } from "../../../configs/mail";
-import type { MailChannelKey } from "../../../configs/mail";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { hideStaticPreview } from "../../utils/node/NodeTree";
 import type { MailView } from "../../utils/net/ApiModels";
 import MailBody from "./MailBody";
-import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import { createStaticDialogHost, mountShellBody } from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
@@ -25,38 +22,26 @@ const CODE_UNCLAIMED = 50143;
 
 /** 弹窗名（仅作节点名 / 节点前缀，不是文案） */
 const DIALOG_NAME = "mail_dialog";
-/** 一屏固定 4 行；未读角标超过 9 写「9+」（走 prefab 的 Dot 组件） */
+/** 一屏固定 4 行；行池从 MailRow.prefab 实例化后复用 */
 const PAGE_SIZE = 4;
-const DOT_CAP = 9;
 
 /**
- * 行内固定子件名：底板 / 行两态文字 / 按钮两态文字都在 prefab 里，运行时只切 active。
- * 按钮只有一份底板（领取 / 删除各一），领取后与不可删除态不再切底板，改为按钮 interactable=false 置灰。
+ * `MailRow.prefab` 内的动态件节点名：标题 / 摘要 / 来源 / 时间 / 领取 / 删除，
+ * 静态几何与配色全烘在行 prefab；按钮可用性走 `interactable=false` 置灰。
  */
 const ROW = {
-  plateRead: "mail_plate_read",
-  plateUnread: "mail_plate_unread",
-  flagRead: "mail_flag_read",
-  flagUnread: "mail_flag_unread",
-  titleRead: "mail_title_read",
-  titleUnread: "mail_title_unread",
+  title: "mail_title_read",
   desc: "mail_desc",
-  descNone: "mail_desc_none",
   metaKind: "mail_meta_kind",
   metaTime: "mail_meta_time",
   action: "mail_action",
-  actionLabelClaim: "mail_action_label_claim",
-  actionLabelClaimed: "mail_action_label_claimed",
   remove: "mail_remove",
-  removeLabelOn: "mail_remove_label_on",
-  removeLabelOff: "mail_remove_label_off",
 } as const;
 
-/** 空态顺序与 `MailBody.emptyTips` 一致：loading / failed / channel / list */
-const EMPTY_STATE = { loading: 0, failed: 1, channel: 2, list: 3 } as const;
+/** 空态顺序与 `MailBody.emptyTips` 一致：loading / failed / channel / list（无频道页签，channel 不点亮） */
+const EMPTY_STATE = { loading: 0, failed: 1, list: 3 } as const;
 
 type MailRowNode = Node & {
-  __mailId?: string;
   __mailRow?: MailView | null;
   __mailBusy?: boolean;
   __removable?: boolean;
@@ -84,24 +69,18 @@ function label(node: Node, name: string): Label | null {
 }
 
 /**
- * 邮件面板（#429，频道化 #436）
+ * 邮件面板（#429）
  *
  * ## 文案与样式的唯一真相都在 prefab
  *
- * 标题 / 页签顺序与文案 / 两枚抬头键 / 行内「领取」「已领取」「删除」 / 四种空态 /
- * 翻页条五件全部烘在 prefab。原先 `mail.ts` 持有这些静态字、运行时再覆盖
- * prefab 一份，等于给界面留了两个真相 —— 编辑器里改了也白改。现在 TS 只做三件事：
- * 写随数据变化的数字与文本、切 prefab 里的两态节点、接线。
- * 按钮底板只有一份（不再切已领取 / 不可删除两态），禁用态走 interactable=false 置灰。
+ * 标题 / 两枚抬头键 / 行内「领取」「删除」 / 四种空态 / 翻页条全部烘在 prefab。
+ * TS 只做三件事：写随数据变化的数字与文本、改按钮可用性、接线。
  *
  * ## 一行一封，不做「左列表 + 右详情」
  * 邮件的正文通常就一两句，附件也能压成一行摘要 —— 再拆左右两栏只会多两次点击。
  *
- * ## 频道页签只筛不请求
- * 服务端一次给全量 + 每个频道的角标，切页签是纯本地动作；角标画在页签右上角。
- *
- * ## 一键领取跟着页签走
- * 在「奖励」页签点一键领取只领奖励那栏，不误伤社交 / 战斗通知。
+ * ## 频道页签已移除
+ * 编辑器精简后不再有频道页签条与未读角标；显示全量收件箱，一键领取领全部。
  *
  * ## 领取失败不清列表
  * 背包满（20012）时只飘一句提示，邮件原样留着。
@@ -115,22 +94,18 @@ export default class MailDialog {
   private unsubscribe: (() => void) | null = null;
   /** prefab 本体引用（缺件直接 fail fast，不再代码手拼一套 UI） */
   private view: MailBody | null = null;
-  /** 频道页签条（静态锚点；文案与顺序从 prefab 的 TabStrip.keys 读） */
-  private tabBar: TabStrip | null = null;
   /** 删除确认框（全屏模态，挂 UI 层顶层；同一时刻最多一个） */
   private removeConfirm: ConfirmDialog | null = null;
   private readonly options: MailDialogOptions;
 
-  //#region 分页与行池（#2214 治打开卡顿，同商城卡片池）
+  //#region 分页与行池
 
   /** 当前页（0 基） */
   private page = 0;
   /** 当前筛选下的总页数（至少 1） */
   private pageCount = 1;
-  /** prefab 里烘好的固定 4 行（翻页只填数据，不建不销毁） */
+  /** 从 MailRow.prefab 实例化的固定 4 行（翻页只填数据，不建不销毁） */
   private rows: Node[] = [];
-  /** 静态预览样例只隐藏一次（重开不再扫） */
-  private previewHidden = false;
 
   //#endregion
 
@@ -200,28 +175,31 @@ export default class MailDialog {
     const view = node.getComponent(MailBody);
     if (!view || !view.isComplete()) {
       node.destroy();
-      throw new Error("MailDialog: prefab @property refs incomplete (rows / emptyTips / pager)");
+      throw new Error("MailDialog: prefab @property refs incomplete (rowPrefab / emptyTips / pager)");
     }
     this.view = view;
-    this.rows = view.rows.filter((row) => !!row && isValid(row));
     host.addChild(node);
     blockClickThrough(node);
     // 内嵌壳：只把开关 / 拖拽 / 置顶接到宿主，不写标题与尺寸（那两样在 prefab 里）
     mountShellBody(node, host);
 
-    const bar = view.tabBar;
-    if (!bar) throw new Error("MailDialog: prefab has no TabStrip");
-    this.tabBar = bar;
-    // 文案 / 顺序读 prefab，代码只按 key 接回调（TabStrip.bindStatic 不写文字与摆位）
-    bar.bindStatic({
-      active: MailStore.get().channel,
-      namePrefix: DIALOG_NAME,
-      onSelect: (key) => MailStore.setChannel(key as MailChannelKey),
-    });
+    this.createRows();
     view.claimAll?.onTap(() => void this.onClaimAll(), this);
     view.announcement?.onTap(() => this.options.onOpenAnnouncement?.(), this);
     this.wireRows();
     this.wirePager();
+  }
+
+  /** 从 MailRow.prefab 实例化固定 4 行放进 listContent（一次建好，之后翻页只换数据） */
+  private createRows() {
+    const view = this.view;
+    if (!view || !view.rowPrefab || !view.listContent) return;
+    for (let i = 0; i < PAGE_SIZE; i++) {
+      const row = instantiate(view.rowPrefab);
+      row.active = false;
+      view.listContent.addChild(row);
+      this.rows.push(row);
+    }
   }
 
   /** 行 / 领取 / 删除的闭包只绑一次；回调按行上现取的 __mailRow 判，不带旧 id */
@@ -280,20 +258,13 @@ export default class MailDialog {
   private render() {
     const state = MailStore.get();
     const box = state.data;
-    // 未读 + 未领都算「有东西要处理」，永远是全量而不是当前频道
+    // 未读 + 未领都算「有东西要处理」，永远是全量
     this.options.onUnreadChange?.(box ? box.unread + box.unclaimed : 0);
     const view = this.view;
     if (!view || !isValid(view.node)) return;
     this.renderHeader(box ? box.unclaimed : 0);
-    this.paintTabs();
-    this.refreshTabDots();
     const content = view.listContent;
     if (!content || !isValid(content)) return;
-    if (!this.previewHidden) {
-      // prefab 里的静态首屏样例编辑器可见；运行时只藏一次，不碰真正的行池
-      hideStaticPreview(content);
-      this.previewHidden = true;
-    }
     this.renderPage(state);
   }
 
@@ -306,40 +277,15 @@ export default class MailDialog {
     const claimed = view.summaryUnclaimed;
     if (unread) unread.string = `${box ? box.unread : 0}`;
     if (claimed) claimed.string = `${unclaimed}`;
-    view.claimAll?.setInteractable(this.unclaimedIn(MailStore.get().channel) > 0);
-  }
-
-  /** 页签两态（底与字色由 TabItem 按 prefab 字段画，这里只切 key） */
-  private paintTabs() {
-    this.tabBar?.paint(MailStore.get().channel);
+    view.claimAll?.setInteractable(unclaimed > 0);
   }
 
   /**
-   * 未读角标：`all` 用全量、其余用各自频道的数字；0 就整块隐藏。
-   * 键顺序来自 prefab 的 TabStrip.keys，界面文案与顺序都不再经过 TS。
-   */
-  private refreshTabDots() {
-    const view = this.view;
-    const bar = this.tabBar;
-    if (!view || !bar) return;
-    const state = MailStore.get();
-    const counts = new Map<string, number>();
-    for (const summary of state.data?.channels ?? []) counts.set(summary.channel, summary.unread);
-    const total = state.data?.unread ?? 0;
-    for (const key of bar.boundKeys) {
-      const channel = key as MailChannelKey;
-      const unread = channel === "all" ? total : (counts.get(channel) ?? 0);
-      view.setDot(channel, unread <= 0 ? null : unread > DOT_CAP ? texts.dotOverflow : `${unread}`);
-    }
-  }
-
-  /**
-   * 切到某一页：页码夹进合法范围 → 把当前页数据填进 prefab 行池 → 空行隐藏 → 刷翻页条。
-   * 行节点不重建，切频道 / 翻页只换数据与 active。
+   * 切到某一页：页码夹进合法范围 → 把当前页数据填进 4 行行池 → 空行隐藏 → 刷翻页条。
+   * 行节点不重建，翻页只换数据与 active。
    */
   private renderPage(state: ReturnType<typeof MailStore.get>) {
     if (this.rows.length === 0) return;
-    const box = state.data;
     const visible = MailStore.visible(state);
     this.pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
     this.page = Math.min(Math.max(this.page, 0), this.pageCount - 1);
@@ -352,7 +298,7 @@ export default class MailDialog {
       active(row, Boolean(mail));
       if (mail) this.fillRow(row, mail, state.busyId === mail.id || state.busyId === "*");
     });
-    this.showEmptyTip(empty ? state.loading ? EMPTY_STATE.loading : state.failed ? EMPTY_STATE.failed : box && box.mails.length > 0 ? EMPTY_STATE.channel : EMPTY_STATE.list : -1);
+    this.showEmptyTip(empty ? state.loading ? EMPTY_STATE.loading : state.failed ? EMPTY_STATE.failed : EMPTY_STATE.list : -1);
     this.refreshPager();
   }
 
@@ -363,33 +309,21 @@ export default class MailDialog {
   }
 
   /**
-   * 给 prefab 行池填一封邮件：只写动态文本 / 切两态节点 / 改交互，不建节点、不写颜色字号。
-   * 底板、未读点、标题两态色、领取/删除两态文字，全部由 prefab 静态节点提供；
-   * 按钮底板只有一份，领取后 / 不可删除时靠 interactable=false 置灰，不再切底板。
+   * 给行池填一封邮件：只写动态文本 / 改按钮可用性，不建节点、不写颜色字号。
+   * 底板、文字样式与按钮外观全由 `MailRow.prefab` 静态节点提供；
+   * 领取后 / 不可删除时靠 interactable=false 置灰，不再切底板或两态文字。
    */
   private fillRow(row: Node, mail: MailView, busy: boolean) {
     const slot = row as MailRowNode;
-    slot.__mailId = mail.id;
     slot.__mailRow = mail;
     slot.__mailBusy = busy;
 
-    const read = mail.read;
-    active(child(row, ROW.plateRead), read);
-    active(child(row, ROW.plateUnread), !read);
-    active(child(row, ROW.flagRead), read);
-    active(child(row, ROW.flagUnread), !read);
-
-    // 两态标题各有各的字色，翻页复用时两枚都写，active 只决定显示哪一枚
-    const readTitle = label(row, ROW.titleRead);
-    const unreadTitle = label(row, ROW.titleUnread);
-    if (readTitle) readTitle.string = mail.title;
-    if (unreadTitle) unreadTitle.string = mail.title;
+    const title = label(row, ROW.title);
+    if (title) title.string = mail.title;
 
     const summary = this.describe(mail);
     const desc = label(row, ROW.desc);
     if (desc) desc.string = summary;
-    active(child(row, ROW.desc), summary.length > 0);
-    active(child(row, ROW.descNone), summary.length === 0);
 
     const kind = label(row, ROW.metaKind);
     if (kind) kind.string = mailKindLabels[mail.kind] ?? mail.kind;
@@ -397,16 +331,11 @@ export default class MailDialog {
     if (time) time.string = this.formatTime(mail.createdAt);
 
     const claimed = mail.claimed;
-    // 领取按钮：底板常驻，领取后置灰并把文字切到「已领取」
-    active(child(row, ROW.actionLabelClaim), !claimed);
-    active(child(row, ROW.actionLabelClaimed), claimed);
     const action = child(row, ROW.action)?.getComponent(Button);
     if (action) action.interactable = !claimed && !busy;
 
-    // 删除按钮：未领取置灰、领取后恢复；两态文字按同一口径切
+    // 删除按钮：未领取置灰、领取后恢复
     slot.__removable = claimed;
-    active(child(row, ROW.removeLabelOn), claimed);
-    active(child(row, ROW.removeLabelOff), !claimed);
     const remove = child(row, ROW.remove)?.getComponent(Button);
     if (remove) remove.interactable = claimed && !busy;
   }
@@ -421,7 +350,7 @@ export default class MailDialog {
     return `${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
   }
 
-  /** 附件摘要（绑定元宝 / 经验 / 物品）；无附件且无正文时返回空串，交给 prefab 的「无附件」 */
+  /** 附件摘要（绑定元宝 / 经验 / 物品）；无附件且无正文时返回空串 */
   private describe(row: MailView): string {
     const parts: string[] = [];
     if (row.bindGold > 0) parts.push(texts.bindGold.split("{count}").join(`${row.bindGold}`));
@@ -457,14 +386,6 @@ export default class MailDialog {
 
   private setPageButtonEnabled(button: ToneButton | null | undefined, enabled: boolean) {
     button?.setInteractable(enabled);
-  }
-
-  /** 当前页签下有多少封待领（`all` 用全局数字） */
-  private unclaimedIn(channel: MailChannelKey): number {
-    const box = MailStore.get().data;
-    if (!box) return 0;
-    if (channel === "all") return box.unclaimed;
-    return box.channels.find((item) => item.channel === channel)?.unclaimed ?? 0;
   }
 
   //#endregion
@@ -558,10 +479,8 @@ export default class MailDialog {
     this.closeRemoveConfirm();
     this.dialog = null;
     this.view = null;
-    this.tabBar = null;
     this.page = 0;
     this.pageCount = 1;
     this.rows = [];
-    this.previewHidden = false;
   }
 }

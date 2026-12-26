@@ -24,7 +24,7 @@ export interface AchievementState {
  * ## 为什么不缓存（有数据就不拉）
  * 与排行榜同一取向：打开面板就是想看「我现在达成到哪了」，而状态型成就的进度
  * 完全取决于角色当前状态（等级 / 战力 / 背包），缓存一份十秒前的只会显示旧进度。
- * 每次打开、每次切页签都重拉。
+ * 每次打开都重拉。
  */
 export default class AchievementStore {
   private static state: AchievementState = { data: null, loading: false, failed: false, busyId: "" };
@@ -34,7 +34,7 @@ export default class AchievementStore {
     return this.state;
   }
 
-  /** 强制重拉（打开面板 / 切页签走这里；正在拉的请求不叠加） */
+  /** 强制重拉（打开面板走这里；正在拉的请求不叠加） */
   static reload(): void {
     if (this.state.loading) return;
     void this.load();

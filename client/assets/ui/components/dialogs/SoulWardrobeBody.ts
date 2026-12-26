@@ -1,4 +1,4 @@
-import { _decorator, Prefab, Sprite } from "cc";
+import { _decorator, Prefab } from "cc";
 import GrowthWardrobeBody from "./GrowthWardrobeBody";
 
 const { ccclass } = _decorator;
@@ -34,10 +34,5 @@ export default class SoulWardrobeBody extends GrowthWardrobeBody {
   }
   public static getPrefab(): Prefab | null {
     return SoulWardrobeBody.prefab;
-  }
-
-  /** 中栏立绘动画 Sprite（静态槽位与卡片样例已上收 GrowthWardrobeBody） */
-  public get animationSprite(): Sprite | null {
-    return this.animationNode?.getComponent(Sprite) ?? null;
   }
 }

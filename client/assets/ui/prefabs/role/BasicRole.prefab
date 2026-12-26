@@ -910,7 +910,7 @@
     "_string": "角色名",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 12.93125,
+    "_actualFontSize": 12.75,
     "_fontSize": 12,
     "_fontFamily": "Arial",
     "_lineHeight": 12,
@@ -1069,7 +1069,7 @@
     "_string": "军衔",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 10.776041666666668,
+    "_actualFontSize": 10.625,
     "_fontSize": 10,
     "_fontFamily": "Arial",
     "_lineHeight": 12,
@@ -1328,7 +1328,7 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "a9003e0b-1711-4b56-a471-77f5201b587e@f9941",
+      "__uuid__": "0da256a2-21f6-481b-90b6-d3643a09179b@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 3,
@@ -1548,7 +1548,7 @@
     "_string": "100 / 100",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 10.776041666666668,
+    "_actualFontSize": 10.625,
     "_fontSize": 10,
     "_fontFamily": "Arial",
     "_lineHeight": 8,

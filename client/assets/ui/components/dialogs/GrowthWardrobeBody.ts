@@ -50,29 +50,23 @@ export default class GrowthWardrobeBody extends GrowthBodyBase {
     return this.effectiveButtonNode?.getComponent(ToneButton) ?? null;
   }
 
-  /** 中栏展示槽里的动画节点：prefab 烘位置 / 尺寸 / Sprite，运行时只换帧或清尾帧 */
-  @property({ type: Node })
-  public animationNode: Node | null = null;
-
   /**
    * 属性八行的 value 节点（顺序与 `config.attributeLabels` 一致）。
    * 行名 / 名称子节点烘在 prefab，TS 不再写 name，只按 index 写这几枚 value。
-   * 编辑器把每行的 `value` TextLabel 节点依次拖进来即可。
+   * 编辑器把每行的 `value` TextLabel 节点依次拖进来即可（列表已清空，暂时放置）。
    */
   @property({ type: [Node] })
   public attributeValueNodes: Node[] = [];
 
-  /** @property 引用是否齐全：只查引擎真正读取的槽位；列表 / 页签 / 卡片 / 三态按钮不参与校验 */
+  /** @property 引用是否齐全：只查引擎真正读取的槽位；列表 / 页签 / 卡片 / 三态按钮 / 动画槽不参与校验 */
   public isComplete(): boolean {
     return !!(
       this.infoNameNode &&
       this.infoDescNode &&
       this.infoCurrentNode &&
       this.attributeTitleNode &&
-      this.animationNode &&
       this.wearButton &&
-      this.effectiveButton &&
-      this.attributeValueNodes.length > 0
+      this.effectiveButton
     );
   }
 }
