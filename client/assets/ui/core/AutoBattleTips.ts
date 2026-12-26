@@ -68,16 +68,16 @@ export default class AutoBattleTips {
       this.attackTip = null;
       this.pathTip = null;
     }
-    // 战斗 / 寻路两态外观都烘在 prefab，这里只传业务 mode
-    this.attackTip = { node: this.createTip("auto_battle_attack_tip", getText("auto_battle_status_attack"), "attack") };
-    this.pathTip = { node: this.createTip("auto_battle_path_tip", getText("auto_battle_status_path"), "path") };
+    // 战斗 / 寻路两态外观都烘在 prefab，这里只写各自的文字
+    this.attackTip = { node: this.createTip("auto_battle_attack_tip", getText("auto_battle_status_attack")) };
+    this.pathTip = { node: this.createTip("auto_battle_path_tip", getText("auto_battle_status_path")) };
     LayerManager.addToEffectLayer(this.attackTip.node);
     LayerManager.addToEffectLayer(this.pathTip.node);
     return true;
   }
 
   /** 建一条提示：版式唯一来源 `ui/prefabs/hud/AutoBattleTip.prefab`，缺注入 / 缺件直接抛错 */
-  private static createTip(name: string, text: string, mode: "attack" | "path"): Node {
+  private static createTip(name: string, text: string): Node {
     const prefab = this.prefab;
     if (!prefab) throw new Error("[auto-battle-tips] AutoBattleTip.prefab 未注入");
     const node = instantiate(prefab) as Node;
@@ -88,7 +88,6 @@ export default class AutoBattleTips {
     }
     node.name = name;
     view.setText(text);
-    view.setMode(mode);
     node.active = false;
     return node;
   }

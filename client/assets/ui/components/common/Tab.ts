@@ -11,7 +11,7 @@ const { ccclass, property } = _decorator;
  * `lib/TabItem.prefab`（内含 PrimaryButton 按钮），由 `itemPrefab` 引用，运行时按数据实例化。
  * 这就是「Web 组件库」式引用：尺寸 / 配色 / 字号全烘在 prefab，要改就在 prefab 里改或写 override。
  *
- * TS 只做逻辑：按数据建/复用页签、写动态文案、切选中 tone、写红点、绑点击；
+ * TS 只做逻辑：按数据建/复用页签、写动态文案、切选中态（选中 255 / 未选中透明度 140）、写红点、绑点击；
  * 不写几何 / 字号 / 颜色，不 new Node，不实例化非 prefab 模板。
  */
 @ccclass("TabView")
@@ -34,7 +34,7 @@ export default class Tab extends Component {
   }
 
   /**
-   * 按数据铺页签（可重复调用；数量变化才重建，否则只刷新文字 / tone）
+   * 按数据铺页签（可重复调用；数量变化才重建，否则只刷新文字 / 选中态）
    *
    * @param opt.keys 业务键（顺序即页签顺序）
    * @param opt.texts 每颗文案（长度须与 keys 一致）
@@ -62,19 +62,55 @@ export default class Tab extends Component {
     this.items.forEach((item, i) => {
       item.setText(texts[i]);
       item.setActive(keys[i] === this.activeKey);
-      // 点击只绑一次：回调按槽位现取当前 key，重复 setup 不重复注册事件
-      const wired = item.node as Node & { __tabViewWired?: boolean };
-      if (!wired.__tabViewWired) {
-        wired.__tabViewWired = true;
-        item.onTap(() => {
-          const key = this.order[i];
-          if (key && this.selectHandler) this.selectHandler(key);
-        }, this);
-      }
+      this.wireItem(item, i);
     });
   }
 
-  /** 重画选中态（只切 tone，不重建） */
+  /**
+   * 使用 prefab 里已经挂好的固定子页签（编辑器直接把 TabItem 实例放进 Tab 根节点下）
+   *
+   * 与 setup 的差别：不实例化 itemPrefab、不写文案（文案以 prefab 为准），
+   * 只按子节点顺序认领既有 TabItem，接点击并刷新选中态。
+   *
+   * @param opt.keys 业务键（顺序 = 根节点下 TabItem 子节点顺序）
+   * @param opt.active 选中键（缺省 = 第一颗）
+   * @param opt.onSelect 点击回调（收到 key）
+   */
+  public setupMounted<T extends string>(opt: {
+    keys: readonly T[];
+    active?: T;
+    onSelect: (key: T) => void;
+  }): void {
+    const { keys } = opt;
+    if (!keys.length) throw new Error("Tab.setupMounted: 页签数为 0（至少要一颗）");
+    const items = this.node.children
+      .map((child) => child.getComponent(TabItem))
+      .filter((item): item is TabItem => item != null);
+    if (items.length !== keys.length) {
+      throw new Error(`Tab.setupMounted: 已挂 TabItem ${items.length} 颗、keys ${keys.length} 个，数量不一致`);
+    }
+    this.selectHandler = opt.onSelect as (key: string) => void;
+    this.order = keys.slice() as string[];
+    this.activeKey = opt.active ?? keys[0];
+    this.items = items;
+    this.items.forEach((item, i) => {
+      item.setActive(this.order[i] === this.activeKey);
+      this.wireItem(item, i);
+    });
+  }
+
+  /** 点击只绑一次：回调按槽位现取当前 key，重复 setup 不重复注册事件 */
+  private wireItem(item: TabItem, index: number): void {
+    const wired = item.node as Node & { __tabViewWired?: boolean };
+    if (wired.__tabViewWired) return;
+    wired.__tabViewWired = true;
+    item.onTap(() => {
+      const key = this.order[index];
+      if (key && this.selectHandler) this.selectHandler(key);
+    }, this);
+  }
+
+  /** 重画选中态（只切不透明度 255 / 140，不重建） */
   public paint<T extends string>(active: T): void {
     this.activeKey = active as string;
     this.items.forEach((item, i) => item.setActive(this.order[i] === this.activeKey));

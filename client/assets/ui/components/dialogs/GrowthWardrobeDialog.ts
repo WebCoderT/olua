@@ -108,7 +108,6 @@ export class GrowthWardrobeDialog extends BaseDialog {
   /** 左侧卡片池（下标 = catalog 序，首枚 = 「未选择」空卡；只建一次） */
   private listCards: Array<{ node: Node; item: WardrobeLevelConfig | null; index: number; cardView: Card }> = [];
   /** 当前动画键（同档重开不重复装载） */
-  private animationKey = "";
   private view: GrowthWardrobeBody | null = null;
 
   constructor(private readonly config: GrowthWardrobeConfig) {
@@ -126,7 +125,6 @@ export class GrowthWardrobeDialog extends BaseDialog {
   protected reset() {
     this.listCards = [];
     this.view = null;
-    this.animationKey = "";
     this.selected = 0;
   }
 
@@ -263,16 +261,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
       card.cardView.applyData(card.item ? card.index : 0, label, stateText, cardOwned, key === this.selected);
     }
 
-    // 中：动画换帧（prefab 的固定 Sprite 槽；同档跳过，空卡清尾帧）
-    const animationNode = view.animationNode;
-    if (animationNode && isValid(animationNode)) {
-      if (config) {
-        this.animationKey = this.config.playAnimation(animationNode, config, this.animationKey);
-      } else if (this.animationKey) {
-        clearWardrobeAnimation(animationNode);
-        this.animationKey = "";
-      }
-    }
+    // 中：动画槽已随编辑器精简移除，暂时放置（待 animationNode 恢复时再启用换帧）
 
     // 中：信息三行（prefab 里烘的 TextLabel，只写文本）
     const setText = (node: Node | null, value: string) => {

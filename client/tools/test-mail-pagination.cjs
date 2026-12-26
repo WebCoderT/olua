@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * 消息中心分页 + prefab 行池 + 缓存复用守点（#2214 治「打开卡顿很久」）
+ * 消息中心分页 + prefab 行模板 + 缓存复用守点（#2214 治「打开卡顿很久」）
  *
  * 本守点只检验逻辑结构（不读 prefab / scene 的 JSON，不锁 UI 几何 / 文案数值）：
  * A. 分页：PAGE_SIZE=4、renderPage 的 slice + 夹范围、翻页闭包读当前 page/pageCount；
- * B. 行池：4 行来自 MailBody.rows 的 prefab 实体，运行时只 fillRow + 切 active，不建不销毁；
+ * B. 行池：4 行从 MailBody.rowPrefab（MailRow.prefab）实例化一次后复用，切页只 fillRow + 切 active；
  * C. 事件不串页：行 / 领取 / 删除闭包按行上现取的 __mailRow / __mailBusy 判，不带旧 id；
  * D. 缓存复用：close 只 active=false 且退订、open 复用分支不再 instantiate 整窗；
- * E. 静态文案不回流：TS 不写死页签 / 按钮 / 空态 / 翻页中文，mail.ts 只留数据驱动的 texts。
+ * E. 静态文案不回流：TS 不写死按钮 / 空态 / 翻页中文，mail.ts 只留数据驱动的 texts。
  *
  * prefab 里这些静态字确实烘进去了，由 test-mail-static-text.cjs 单独守。
  *
@@ -44,17 +44,17 @@ check("页码夹进 [0, pageCount-1]", /this\.page\s*=\s*Math\.min\(Math\.max\(t
 check("当前页按 start/size 切片（只取一页）", /const start\s*=\s*this\.page\s*\*\s*PAGE_SIZE;[\s\S]*?visible\.slice\(start,\s*start\s*\+\s*PAGE_SIZE\)/.test(renderPage));
 check("翻页闭包读当前 page/pageCount（不缓存旧值）", /gotoPage\(this\.page\s*-\s*1\)/.test(dialog) && /gotoPage\(this\.page\s*\+\s*1\)/.test(dialog) && /gotoPage\(this\.pageCount\s*-\s*1\)/.test(dialog));
 
-// ── B. prefab 行池（不建不销毁，切页只填数据） ──
-check("行池直接取自 prefab 的 MailBody.rows", /this\.rows\s*=\s*view\.rows\.filter/.test(dialog));
-check("fillRow 只填动态文本 / 切 active，不建节点", /private fillRow\(row: Node, mail: MailView, busy: boolean\)/.test(dialog) && /readTitle\.string\s*=\s*mail\.title/.test(dialog));
+// ── B. prefab 行模板（首次实例化 4 行，切页只填数据） ──
+check("行池从 prefab 的 MailBody.rowPrefab 实例化固定 4 份", /instantiate\(view\.rowPrefab\)/.test(dialog) && /for \(let i = 0; i < PAGE_SIZE; i\+\+\)/.test(dialog) && /this\.rows\.push\(row\)/.test(dialog));
+check("createRows 只在 mountPrefab 调一次", /this\.createRows\(\)/.test(dialog) && (dialog.match(/this\.createRows\(\)/g) || []).length === 1);
+check("fillRow 只填动态文本 / 切按钮可用性，不建节点", /private fillRow\(row: Node, mail: MailView, busy: boolean\)/.test(dialog) && /title\.string\s*=\s*mail\.title/.test(dialog));
 check("渲染路径不再 clearChildren 全量重建", !/clearChildren/.test(dialog));
 check("切页只切 active + fillRow，不 destroy / 不 instantiate 行", /active\(row,\s*Boolean\(mail\)\);[\s\S]*?this\.fillRow\(row, mail/.test(renderPage) && !/destroy\(\)/.test(renderPage) && !/instantiate/.test(renderPage));
-check("运行时只隐藏一次 prefab 静态预览", /previewHidden/.test(dialog) && /hideStaticPreview\(content\)/.test(dialog));
 check("四种空态按状态切 active（不写文案）", /showEmptyTip/.test(dialog) && /emptyTips/.test(dialog));
 
 // ── C. 事件不串页 ──
 const wireRows = body("private wireRows()");
-check("行 / 领取 / 删除只在 prefab 行上绑一次", /__wired/.test(wireRows) && /slot\.__mailRow/.test(wireRows));
+check("行 / 领取 / 删除只在行池上绑一次", /__wired/.test(wireRows) && /slot\.__mailRow/.test(wireRows));
 check("领取回调现取行上邮件与忙碌态", /const mail = slot\.__mailRow;[\s\S]*?slot\.__mailBusy[\s\S]*?this\.onClaim\(mail\.id\)/.test(wireRows));
 check("删除回调现取行上邮件与可删态", /this\.onRemove\(mail,\s*Boolean\(slot\.__removable\)\)/.test(wireRows));
 
@@ -72,8 +72,7 @@ for (const field of ["pagerFirst", "pagerPrev", "pagerNext", "pagerLast", "pageN
   check(`翻页条引用 ${field} 从 prefab Body 读`, new RegExp(`view\\.${field}`).test(dialog));
 }
 check("页码只写两个数字", /pageNumber\.string\s*=\s*`\$\{this\.page \+ 1\}`/.test(dialog) && /pageTotal\.string\s*=\s*`\$\{this\.pageCount\}`/.test(dialog));
-check("页签文案 / 顺序读 prefab（bindStatic，不传 texts）", /bar\.bindStatic\(\{/.test(dialog) && !/bar\.setup\(\{/.test(dialog));
-["首\s*页", "上一页", "下一页", "末\s*页", "正在取邮件", "收件箱是空的", "一键领取", "消息中心"].forEach((zh) => {
+["首\s*页", "上一页", "下一页", "末\s*页", "正在取邮件", "收件箱是空的", "一键领取", "消息中心", "全部", "系统"].forEach((zh) => {
   check(`组件代码里不写死静态中文 ${zh}`, !new RegExp(zh).test(codeLines));
 });
 check("mail.ts 不再持有静态文案键", !/title:|summary:|channelAll:|emptyList:|firstPage:|pageIndicator:/.test(mailConfig));

@@ -1,6 +1,4 @@
-import { _decorator, Component, Label, Node, Prefab } from "cc";
-import TabItem from "./TabItem";
-import TabStrip from "./TabStrip";
+import { _decorator, Component, Node, Prefab } from "cc";
 
 import { blockClickThrough } from "../../utils/input/UiHit";
 
@@ -11,33 +9,22 @@ const { ccclass, property } = _decorator;
  *
  * 本体是 `ui/prefabs/dialogs/AchievementDialog.prefab`，由 Game 场景的
  * `Game.achievementDialogPrefab` 静态注入。外壳由 `BaseDialog.openFrame` 提供 ——
- * 这里承载外壳里的静态件：
- * - 三颗分类页签（`achievement_dialog_tab_<category>`，实体 `TabItem`，节点名与旧 `createTabStrip` 一致）；
- * - 顶部小结（`achievement_summary`，一行灰字）；
- * - 成就滚动列表（`achievement_list` / `achievement_list_content`）。
+ * 这里承载外壳里的静态件：成就滚动列表（`achievement_list` / `achievement_list_content`）
+ * 与空 / 加载 / 失败三态节点。不再有分类页签与顶部小结，列表直接展示全部成就。
  *
- * 成就行是**prefab 行实例**（#batch5）：`rowPrefab` 指向 `AchievementRow.prefab`（静态行骨架：
- * 行底 / 三列文字 / 隐藏提示 / 四态按钮全烘在 prefab），由 `AchievementDialog` 按分类数据
- * instantiate N 份填动态数据 —— 运行时不再手拼整行。空态三节点（空 / 加载 / 失败）也烘在
- * prefab，运行时只切 active。
- * `editor_preview` 里画了三行示意，只为在编辑器里看得出「这是个成就墙」，运行时整块隐藏。
+ * 成就行是**prefab 行实例**（#batch5）：`rowPrefab` 指向 `AchievementRow.prefab`
+ * （静态行骨架：底框 / 三列文字 / 一颗状态按钮），由 `AchievementDialog` 按数据
+ * instantiate N 份填动态数据 —— 运行时不再手拼整行或切多套状态节点。
  */
 /**
  * 成就弹窗**本体** prefab 的节点契约（#1607 批 3d；#1895 自 configs/layout/dialogs/achievement.ts 迁入）
  *
  * 结构在 `ui/prefabs/dialogs/AchievementDialog.prefab`（AchievementBody 的 @property 承载引用），
  * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
- * 成就行是数据驱动的（`AchievementStore` 按分类过滤），不在契约里。
  */
 export const achievementDialogPrefab = {
   name: "AchievementDialog",
   nodes: {
-    /** 仅编辑器可见的外壳 + 三行成就示意（运行时 Body.onLoad 整块隐藏） */
-    /** 三分类页签（实体 TabItem，节点名 = `<弹窗名>_tab_<分类>`） */
-    // #1681：三颗页签收成一条 `TabsAnchor` 静态页签条（文案 / 选中态走 `TabStrip`）
-    tabBar: "achievement_dialog_tabs",
-    /** 顶部小结 */
-    summary: "achievement_summary",
     /** 成就滚动视口与顶对齐的内容容器（纵向 Layout） */
     list: "achievement_list",
     content: "achievement_list_content",
@@ -55,25 +42,6 @@ export default class AchievementBody extends Component {
     return AchievementBody.prefab;
   }
 
-  /**
-   * 页签条（`TabsAnchor` 实例，#1681）
-   *
-   * 页签从「每颗一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
-   * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
-   */
-  @property({ type: Node })
-  public tabBarNode: Node | null = null;
-  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
-  public get tabBar(): TabStrip | null {
-    return this.tabBarNode?.getComponent(TabStrip) ?? null;
-  }
-  /** 顶部小结（已达成 / 总数 / 已领） */
-  @property({ type: Node })
-  public summaryNode: Node | null = null;
-  /** `summary` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get summary(): Label | null {
-    return this.summaryNode?.getComponent(Label) ?? null;
-  }
   /** 成就列表视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;
@@ -104,19 +72,14 @@ export default class AchievementBody extends Component {
 
   /** @property 引用是否齐全 */
   public isComplete(): boolean {
-    return !!(this.tabBar && this.summary && this.scroll && this.content);
-  }
-
-  /** 按分类取页签（三个页签一一对应 `achievementCategories`） */
-  public tabOf(category: "battle" | "growth" | "explore"): TabItem | null {
-    const order = ["battle", "growth", "explore"] as const;
-    const index = order.indexOf(category);
-    return index < 0 ? null : this.tabBar?.itemAt(index) ?? null;
-  }
-
-  /** 写顶部小结（只写 string，样式归 prefab） */
-  public setSummary(text: string): void {
-    if (this.summary) this.summary.string = text;
+    return !!(
+      this.scroll &&
+      this.content &&
+      this.rowPrefab &&
+      this.emptyNode &&
+      this.loadingNode &&
+      this.failedNode
+    );
   }
 
   /** 切列表空态：三节点互斥，只有命中的那枚 active（none = 全关） */

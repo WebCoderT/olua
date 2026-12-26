@@ -24,7 +24,7 @@ import ToneButton from "./components/common/ToneButton";
 import RoleCard from "./components/common/RoleCard";
 import RolePreviewView from "./components/role/RolePreviewView";
 import CreateRoleDialog from "./components/dialogs/CreateRoleDialog";
-import RoleChip from "./components/dialogs/RoleChip";
+import Chip from "./components/common/Chip";
 const { ccclass, property } = _decorator;
 
 /** 角色卡节点名前缀（prefab 实例按角色改名，便于排查） */
@@ -42,13 +42,12 @@ const STAGE_CHAR_PREFIX = "role_stage_preview_";
  * **静态界面在场景里，不在代码里**：顶栏 / 底栏 / 左栏 / 中间舞台（底光 / 脚下环 /
  * 名牌）/ 右侧角色面板 / 滚动区网格 / 空状态壳全部烘进 `scenes/RoleSelector.scene`
  * （打开场景即所见即所得，几何 / 配色 / 文案全部来自 `configs/scenes.ts`（#1901 自 layout/ 迁入）
- * 的 roleSelectorLayout）。返回登录箭头也烘成场景静态件（原 drawBackArrow 的 Graphics 现画已删）。
+ * 的 roleSelectorLayout）。
  * 本组件用 `@property(Node)` 引用场景静态件，只做**接线与回填**（文案、显隐、事件），不拼装任何静态节点。
  *
  * 动态件均由 prefab 实例化（数据驱动 / 开关式内容；#2213 P0 压轴后不再运行时拼装）：
- * 角色卡（`RoleCard.prefab`）、左栏属性 chips（`RoleChip.prefab`）、中间立绘（帧动画，按选中
+ * 角色卡（`RoleCard.prefab`）、左栏属性 chips（`lib/Chip.prefab`）、中间立绘（帧动画，按选中
  * 角色重建）、创建角色弹窗（`CreateRoleDialog.prefab`，点「创建」才 instantiate）。
- * 三枚新 prefab 与场景箭头由 `tools/gen-role-selector-prefabs.cjs` 生成。
  *
  * 角色数据**以服务端为准**：进场景拉一次角色列表（概要），选角色时才拉完整数据写进本地缓存
  * （游戏内各处读角色是同步的，所以必须有一份本地完整数据，见 StorageManager.cacheRole）。
@@ -80,7 +79,7 @@ export class RoleSelector extends Component {
   @property({ type: Prefab })
   createRoleDialogPrefab: Prefab | null = null;
 
-  /** 左栏属性 chip prefab（`RoleChip.prefab`）：两态底板 / 法师道士两档色点 / 文字烘死，实例化后只 apply 文本与显隐 */
+  /** 左栏属性 chip prefab（`lib/Chip.prefab`）：底板 / 文字烘死，实例化后只 apply 文本 */
   @property({ type: Prefab })
   roleChipPrefab: Prefab | null = null;
 
@@ -106,9 +105,7 @@ export class RoleSelector extends Component {
   /** 顶栏退出登录（ghost 档） */
   @property({ type: Node })
   logoutButtonNode: Node | null = null;
-  /** 左栏：角色名 / 说明 / 属性 chips 容器 */
-  @property({ type: Node })
-  heroNameNode: Node | null = null;
+  /** 左栏：说明 / 属性 chips 容器 */
   @property({ type: Node })
   heroSubNode: Node | null = null;
   @property({ type: Node })
@@ -127,9 +124,7 @@ export class RoleSelector extends Component {
   stagePlateNameNode: Node | null = null;
   @property({ type: Node })
   stagePlateLevelNode: Node | null = null;
-  /** 右面板：数量标签 / 管理按钮 / 滚动区 / 固定「创建角色」按钮 / 空状态壳 */
-  @property({ type: Node })
-  rosterCountNode: Node | null = null;
+  /** 右面板：管理按钮 / 滚动区 / 固定「创建角色」按钮 / 空状态壳 */
   @property({ type: Node })
   manageButtonNode: Node | null = null;
   @property({ type: Node })
@@ -138,24 +133,18 @@ export class RoleSelector extends Component {
   createRoleButtonNode: Node | null = null;
   @property({ type: Node })
   rosterEmptyNode: Node | null = null;
-  /** 空状态里的建号按钮（空状态整块替掉卡片网格时唯一可点入口） */
-  @property({ type: Node })
-  emptyCreateButtonNode: Node | null = null;
 
   //#endregion
 
   /** 静态件的 Label 快捷取法（引用落点都是真节点，场景断言守着） */
   private get whoLabel(): Label | null { return this.whoLabelNode?.getComponent(Label) ?? null; }
-  private get heroName(): Label | null { return this.heroNameNode?.getComponent(Label) ?? null; }
   private get heroSub(): Label | null { return this.heroSubNode?.getComponent(Label) ?? null; }
-  private get rosterCount(): Label | null { return this.rosterCountNode?.getComponent(Label) ?? null; }
   private get stagePlateName(): Label | null { return this.stagePlateNameNode?.getComponent(Label) ?? null; }
   private get stagePlateLevel(): Label | null { return this.stagePlateLevelNode?.getComponent(Label) ?? null; }
 
   /** 创建角色弹窗：prefab 实例化后的组件句柄（点「创建」才建，取消 / 建号成功即销毁） */
   private createView: CreateRoleDialog | null = null;
-  /** 场景烘死的主角占位文案（清空选中态时恢复，不再从 configs/scenes 读） */
-  private heroNameBase = "";
+  /** 场景烘死的主角说明占位文案（清空选中态时恢复，不再从 configs/scenes 读） */
   private heroSubBase = "";
   private ownerRoleSelectedId: string | null = null;
   /** 角色卡：角色 id → prefab 实例（节点 + RoleCard 数据接口 + 卡内立绘；列表重建时整表换新） */
@@ -195,7 +184,6 @@ export class RoleSelector extends Component {
   private bindStaticView(): void {
     const zoneName = ZoneStore.get()?.name ?? "";
     const account = Session.account?.username ?? "";
-    this.heroNameBase = this.heroName?.string ?? "";
     this.heroSubBase = this.heroSub?.string ?? "";
     if (this.whoLabel) this.whoLabel.string = getText("role_select_who", { zone: zoneName, account });
     // 退出登录（两处：顶栏 + 左栏返回，先吊销令牌再回登录 —— 同一条终点）
@@ -205,7 +193,6 @@ export class RoleSelector extends Component {
     this.setBeginGameEnabled(false);
     this.manageButtonNode?.on(Node.EventType.TOUCH_END, () => this.toggleManageRole(), this);
     this.createRoleButtonNode?.on(Node.EventType.TOUCH_END, () => this.createRoleUI(), this);
-    this.emptyCreateButtonNode?.on(Node.EventType.TOUCH_END, () => this.createRoleUI(), this);
     // 滚动网格的内容容器（角色卡都挂它下面，Layout GRID 排布口径已烘进场景实例）
     this.roleScrollContent = this.roleScrollViewNode?.getComponent(ScrollView)?.content ?? null;
   }
@@ -293,9 +280,6 @@ export class RoleSelector extends Component {
     const isEmpty = this.roleSummaries.length === 0;
     if (this.roleScrollViewNode) this.roleScrollViewNode.active = !isEmpty;
     if (this.rosterEmptyNode) this.rosterEmptyNode.active = isEmpty;
-    // 空状态自带的建号按钮顶掉了固定按钮，避免页面上出现两颗「创建角色」
-    if (this.createRoleButtonNode) this.createRoleButtonNode.active = !isEmpty;
-    if (this.rosterCount) this.rosterCount.string = getText("role_select_count", { count: this.roleSummaries.length });
     if (!isEmpty) {
       this.roleSummaries.forEach((role) => {
         const entry = this.createRoleCard(role);
@@ -421,7 +405,6 @@ export class RoleSelector extends Component {
     if (!summary) return;
     this.ownerRoleSelectedId = roleId;
     const hero = roleSelectorLayout.hero;
-    if (this.heroName) this.heroName.string = summary.name;
     if (this.heroSub) this.heroSub.string = getText(hero.sub.textKey, { level: summary.level });
     this.renderChips(summary);
     this.renderStageChar(summary);
@@ -432,36 +415,27 @@ export class RoleSelector extends Component {
     this.setBeginGameEnabled(true);
   }
 
-  /** 左栏属性 chips：职业（带色点）/ 性别 / 等级，实例化 RoleChip.prefab 后只写文本与切显隐 */
+  /** 左栏属性 chips：职业 / 性别 / 等级，实例化 `lib/Chip.prefab` 后只写文本 */
   private renderChips(role: RoleSummary | null): void {
     const container = this.chipsNode;
     if (!container) return;
     container.removeAllChildren();
     const prefab = this.roleChipPrefab;
-    if (!prefab) throw new Error("[role-selector] RoleChip.prefab 未注入");
-    const items: Array<{ text: string; dotKey?: string; empty?: boolean }> = [];
-    if (!role) {
-      items.push({ text: getText(roleSelectorLayout.hero.chips.emptyKey), empty: true });
-    } else {
-      items.push({ text: occupations.get(role.occupation as OECCUPATION)?.name ?? "", dotKey: this.classDotKey(role.occupation) });
-      items.push({ text: getText("role_select_chip_sex", { sex: getText(role.sex === SEX.GRIL ? "label_sex_girl" : "label_sex_boy") }) });
-      items.push({ text: getText("role_select_chip_level", { level: role.level }) });
+    if (!prefab) throw new Error("[role-selector] lib/Chip.prefab 未注入");
+    const texts: string[] = [];
+    if (role) {
+      texts.push(occupations.get(role.occupation as OECCUPATION)?.name ?? "");
+      texts.push(getText("role_select_chip_sex", { sex: getText(role.sex === SEX.GRIL ? "label_sex_girl" : "label_sex_boy") }));
+      texts.push(getText("role_select_chip_level", { level: role.level }));
     }
-    // 容器挂了 Horizontal Layout（gen-role-selector-prefabs.cjs 烘进场景），实例按 prefab 尺寸自动入列
-    items.forEach((item) => {
+    // 容器挂了 Horizontal Layout（烘进场景），实例按 prefab 尺寸自动入列
+    texts.forEach((text) => {
       const node = instantiate(prefab);
-      const chip = node.getComponent(RoleChip);
-      if (!chip || !chip.isComplete()) throw new Error("[role-selector] RoleChip @property 引用不全（底板 / 法师道士色点 / 文字）");
-      chip.apply(item.text, item.dotKey ?? "", item.empty ?? false);
+      const chip = node.getComponent(Chip);
+      if (!chip || !chip.isComplete()) throw new Error("[role-selector] Chip @property 引用不全（文字）");
+      chip.apply(text);
       container.addChild(node);
     });
-  }
-
-  /** chip 的职业色点 key（与 RoleChip.prefab 烘死的两颗同口径；战士色点节点已删，返回空串＝不带色点） */
-  private classDotKey(occupation: string): string {
-    if (occupation === OECCUPATION.FA) return "mage";
-    if (occupation === OECCUPATION.DAO) return "taoist";
-    return "";
   }
 
   /** 中间立绘：按选中角色重建（脚下特效随展示帧一起播） */
@@ -489,7 +463,6 @@ export class RoleSelector extends Component {
   clearSelectedRole() {
     if (this.ownerRoleSelectedId) this.setRoleSelected(this.ownerRoleSelectedId, false);
     this.ownerRoleSelectedId = null;
-    if (this.heroName) this.heroName.string = this.heroNameBase;
     if (this.heroSub) this.heroSub.string = this.heroSubBase;
     this.renderChips(null);
     this.renderStageChar(null);
@@ -593,7 +566,7 @@ export class RoleSelector extends Component {
     if (!prefab) throw new Error("[role-selector] CreateRoleDialog.prefab 未注入");
     const node = instantiate(prefab);
     const view = node.getComponent(CreateRoleDialog);
-    if (!view || !view.isComplete()) throw new Error("[role-selector] CreateRoleDialog @property 引用不全（胶囊 / 输入框 / 按钮）");
+    if (!view || !view.isComplete()) throw new Error("[role-selector] CreateRoleDialog @property 引用不全（页签 / 输入框 / 按钮）");
     this.createView = view;
     this.node.addChild(node);
     view.apply(() => void this.createRole(), () => this.cancelCreateRoleUI());

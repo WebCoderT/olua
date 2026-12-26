@@ -1,28 +1,33 @@
 import { _decorator, Component, EditBox, Node } from "cc";
 import { InputField } from "../common/InputField";
 import ToneButton from "../common/ToneButton";
-import SoundManager from "../../core/SoundManager";
-import { blockClickThrough } from "../../utils/input/UiHit";
+import Tab from "../common/Tab";
 import { OECCUPATION, SEX } from "../../../types/role";
 
 const { ccclass, property } = _decorator;
 
+/** 性别页签顺序（= prefab 里 sex_options 下 TabItem 子节点从左到右的顺序） */
+const SEX_TAB_KEYS: readonly SEX[] = [SEX.BOY, SEX.GRIL];
+/** 职业页签顺序（= prefab 里 occupation_options 下 TabItem 子节点从左到右的顺序） */
+const OCCUPATION_TAB_KEYS: readonly OECCUPATION[] = [OECCUPATION.ZHAN, OECCUPATION.FA, OECCUPATION.DAO];
+
 /**
  * 创建角色弹窗本体（`ui/prefabs/dialogs/CreateRoleDialog.prefab` 的组件）
  *
- * 标题 / 下划线 / 分组小字 / 两行选项胶囊（选中与未选中两套实体节点）/ 名称输入框（InputField
- * 嵌套实例，矢量底烘在 lib 里）/ 创建与取消按钮（PrimaryButton 实例）全部烘进 prefab。
- * 本组件只做逻辑：`apply()` 绑一次点击、按枚举值切两态 active；选中值可供调用方读取，
- * 名称经 `nameInput` 交给调用方。**不写静态文案、不建节点、不改几何 / 颜色 / 字号**。
+ * 标题 / 下划线 / 分组小字 / 两行页签（`lib/Tab.prefab` 嵌套实例，子 TabItem 固定挂在 prefab）/
+ * 名称输入框（InputField 嵌套实例，矢量底烘在 lib 里）/ 创建与取消按钮（PrimaryButton 实例）
+ * 全部烘进 prefab。本组件只做逻辑：`apply()` 把页签接上业务枚举键、绑一次点击，选中态由
+ * TabItem 切原色 / 置灰；选中值可供调用方读取，名称经 `nameInput` 交给调用方。
+ * **不写静态文案、不建节点、不改几何 / 颜色 / 字号**。
  */
 @ccclass("CreateRoleDialog")
 export default class CreateRoleDialog extends Component {
-  /** 性别胶囊（node.name = SEX 枚举值；prefab 内各含 pill_on / pill_off 两态节点） */
-  @property({ type: [Node] })
-  public sexPills: Node[] = [];
-  /** 职业胶囊（node.name = OECCUPATION 枚举值） */
-  @property({ type: [Node] })
-  public occupationPills: Node[] = [];
+  /** 性别页签栏（lib/Tab.prefab 实例，子 TabItem 顺序 = SEX_TAB_KEYS） */
+  @property({ type: Node })
+  public sexTabNode: Node | null = null;
+  /** 职业页签栏（lib/Tab.prefab 实例，子 TabItem 顺序 = OCCUPATION_TAB_KEYS） */
+  @property({ type: Node })
+  public occupationTabNode: Node | null = null;
   /** 名称输入框（lib/InputField.prefab 实例，组件只从它取 EditBox） */
   @property({ type: Node })
   public nameInputNode: Node | null = null;
@@ -54,29 +59,36 @@ export default class CreateRoleDialog extends Component {
     return this._selectedOccupation;
   }
 
+  private get sexTab(): Tab | null {
+    return this.sexTabNode?.getComponent(Tab) ?? null;
+  }
+  private get occupationTab(): Tab | null {
+    return this.occupationTabNode?.getComponent(Tab) ?? null;
+  }
+
   /** `@property` 引用是否齐全（缺一件由调用方 fail-fast，不留手拼兜底） */
   public isComplete(): boolean {
-    return this.sexPills.length > 0 && this.occupationPills.length > 0
+    return this.sexTab != null && this.occupationTab != null
       && this.nameInputNode != null && this.createButtonNode != null && this.cancelButtonNode != null;
   }
 
   /**
-   * 绑定点击并回到默认选中态：只切 prefab 两态 active，不写任何静态文字
-   * （点击音 / 拦穿透在这一次绑定里接好，复用窗口不会重复注册）
+   * 绑定页签与按钮点击，并回到默认选中态：只接事件与切 prefab 两态，不写任何静态文字
+   * （点击音 / 拦穿透在 ToneButton 与这一次绑定里接好，复用窗口不会重复注册）
    */
   public apply(onCreate: () => void, onCancel: () => void): void {
     this.onCreate = onCreate;
     this.onCancel = onCancel;
+    const sexTab = this.sexTab;
+    const occupationTab = this.occupationTab;
+    if (!sexTab || !occupationTab) {
+      throw new Error("[create-role-dialog] 缺少 sexTabNode / occupationTabNode 绑定");
+    }
     if (!this.bound) {
-      this.sexPills.forEach((pill) => {
-        SoundManager.bindClick(pill);
-        blockClickThrough(pill);
-        pill.on(Node.EventType.TOUCH_END, () => this.selectSex(pill.name), this);
-      });
-      this.occupationPills.forEach((pill) => {
-        SoundManager.bindClick(pill);
-        blockClickThrough(pill);
-        pill.on(Node.EventType.TOUCH_END, () => this.selectOccupation(pill.name), this);
+      sexTab.setupMounted({ keys: SEX_TAB_KEYS, onSelect: (key) => this.selectSex(key) });
+      occupationTab.setupMounted({
+        keys: OCCUPATION_TAB_KEYS,
+        onSelect: (key) => this.selectOccupation(key),
       });
       const create = this.createButtonNode?.getComponent(ToneButton) ?? null;
       const cancel = this.cancelButtonNode?.getComponent(ToneButton) ?? null;
@@ -88,27 +100,17 @@ export default class CreateRoleDialog extends Component {
     this.selectOccupation(OECCUPATION.ZHAN);
   }
 
-  /** 选性别：枚举 key 来自胶囊节点名，two-state 节点只切 active */
+  /** 选性别：业务键来自页签槽位顺序，选中态交给 TabItem（选中原色 / 未选中置灰） */
   private selectSex(key: string): void {
-    if (this.sexPills.every((pill) => pill.name !== key)) return;
+    if ((SEX_TAB_KEYS as readonly string[]).indexOf(key) < 0) return;
     this._selectedSex = key;
-    this.paintPills(this.sexPills, key);
+    this.sexTab?.paint(key as SEX);
   }
 
-  /** 选职业：枚举 key 来自胶囊节点名 */
+  /** 选职业：业务键来自页签槽位顺序 */
   private selectOccupation(key: string): void {
-    if (this.occupationPills.every((pill) => pill.name !== key)) return;
+    if ((OCCUPATION_TAB_KEYS as readonly string[]).indexOf(key) < 0) return;
     this._selectedOccupation = key;
-    this.paintPills(this.occupationPills, key);
-  }
-
-  /** 选中 / 未选中两套实体底板与文字都在 prefab 里，运行时只切 active */
-  private paintPills(pills: Node[], selectedKey: string): void {
-    pills.forEach((pill) => {
-      const on = pill.getChildByName("pill_on");
-      const off = pill.getChildByName("pill_off");
-      if (on) on.active = pill.name === selectedKey;
-      if (off) off.active = pill.name !== selectedKey;
-    });
+    this.occupationTab?.paint(key as OECCUPATION);
   }
 }

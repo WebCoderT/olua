@@ -131,21 +131,9 @@ export default class LeaderboardDialog extends BaseDialog {
     this.listContent = frame.listContent;
   }
 
+  /** 页签条已随编辑器精简移除，暂时放置（待 tabsAnchor 恢复时再绑 TabStrip） */
   private createTabs() {
-    const anchor = this.frame?.tabsAnchor;
-    if (!anchor) {
-      throw new Error("LeaderboardDialog: LeaderboardFrame.prefab 缺 tabsAnchor（prefab 被改坏了？）");
-    }
-    this.tabStrip = anchor.getComponent(TabStrip);
-    if (!this.tabStrip) {
-      throw new Error("LeaderboardDialog: tabsAnchor 上缺 TabStrip 组件（prefab 被改坏了？）");
-    }
-    // 页签名 / 顺序 / 摆位烘在 LeaderboardFrame.prefab；bindStatic 只接业务键与选中态
-    this.tabStrip.bindStatic<LeaderboardBoard>({
-      active: this.tab,
-      namePrefix: "leaderboard_dialog",
-      onSelect: (tab) => this.select(tab),
-    });
+    return;
   }
 
   private select(board: LeaderboardBoard) {

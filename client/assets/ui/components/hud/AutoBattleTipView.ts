@@ -2,65 +2,26 @@ import { _decorator, Component, Label, Node } from "cc";
 
 const { ccclass, property } = _decorator;
 
-/** 提示态（战斗 = 金，寻路 = 灰）；两态外观烘在 prefab，运行时只传业务态 */
-export type AutoBattleTipMode = "attack" | "path";
-
 /**
- * 「自动战斗中 / 自动寻路中」提示胶囊的固定外观（#1632 批 1，#2301 两态全烘）
+ * 「自动战斗中 / 自动寻路中」提示胶囊的固定外观（#1632 批 1，#2301 两态全烘，编辑器精简后只剩一枚文字）
  *
- * 结构只有一份在 `ui/prefabs/hud/AutoBattleTip.prefab`：战斗（金）与寻路（灰）两套
- * 底板 / 光晕 / 状态点 / 文字都在 prefab，组件只写动态文本并按 mode 切两态 active。
+ * 结构只有一份在 `ui/prefabs/hud/AutoBattleTip.prefab`：底板 / 文字样式全烘在 prefab，
+ * 组件只写动态文本；两态提示由 `AutoBattleTips` 实例化两份、各写各的文字与显隐。
  */
 @ccclass("AutoBattleTipView")
 export default class AutoBattleTipView extends Component {
-  /** 战斗态光晕节点 */
-  @property({ type: Node })
-  public dotGlowNode: Node | null = null;
-  /** 战斗态状态点节点 */
-  @property({ type: Node })
-  public dotNode: Node | null = null;
-  /** 战斗态文字节点 */
+  /** 文字节点（prefab 里那枚 Label） */
   @property({ type: Node })
   public labelNode: Node | null = null;
 
-  /** 寻路态光晕节点 */
-  @property({ type: Node })
-  public dotGlowPathNode: Node | null = null;
-  /** 寻路态状态点节点 */
-  @property({ type: Node })
-  public dotPathNode: Node | null = null;
-  /** 寻路态文字节点 */
-  @property({ type: Node })
-  public labelPathNode: Node | null = null;
-
-  private get labels(): Label[] {
-    return [this.labelNode, this.labelPathNode]
-      .map((node) => node?.getComponent(Label) ?? null)
-      .filter((label): label is Label => !!label);
-  }
-
-  /** 两态四件齐全才做事 */
+  /** prefab 文字件齐全才做事 */
   public isComplete(): boolean {
-    return Boolean(
-      this.dotGlowNode && this.dotNode && this.labelNode &&
-      this.dotGlowPathNode && this.dotPathNode && this.labelPathNode,
-    );
+    return Boolean(this.labelNode?.getComponent(Label));
   }
 
   /** 状态文字（调用处从 configs/texts 取，代码里不写中文） */
   public setText(text: string): void {
-    this.labels.forEach((label) => { label.string = text; });
-  }
-
-  /** 只切 prefab 两态 active；颜色与版式全由 prefab 决定 */
-  public setMode(mode: AutoBattleTipMode): void {
-    if (!this.isComplete()) return;
-    const attack = mode !== "path";
-    this.dotGlowNode!.active = attack;
-    this.dotNode!.active = attack;
-    this.labelNode!.active = attack;
-    this.dotGlowPathNode!.active = !attack;
-    this.dotPathNode!.active = !attack;
-    this.labelPathNode!.active = !attack;
+    const label = this.labelNode?.getComponent(Label);
+    if (label) label.string = text;
   }
 }

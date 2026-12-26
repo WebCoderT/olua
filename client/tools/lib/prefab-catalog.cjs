@@ -62,6 +62,8 @@ const BASE = [
   "FloatingText",
   "SkillEffect",
   "StatusIcon",
+  // #2213 选角左栏属性 chip 转为公用展示件（lib/Chip.prefab，只写动态文本）
+  "Chip",
 ];
 
 /** 公用组合件（由基础件拼成；名字留在这里，后续新增就加一行） */
@@ -107,7 +109,6 @@ const FEATURES = {
   RoleCard: "role",
   // #2213 P0 压轴：选角页两件（创角弹窗 / 属性 chip）全烘进 prefab，运行时只例化 + apply
   CreateRoleDialog: "role",
-  RoleChip: "role",
   // #2276：选角立绘三态（站立 / 展示 / 脚下特效）烘进 prefab，运行时只播动画与切 active
   RolePreview: "role",
   FashionDialog: "role",
@@ -145,8 +146,6 @@ const FEATURES = {
   MailDialog: "social",
 
   // 任务与排行
-  QuestDialog: "quest",
-  QuestRow: "quest",
   LeaderboardRow: "quest",
 
   // 地图

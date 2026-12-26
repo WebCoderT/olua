@@ -43,9 +43,6 @@ export default class LeaderboardFrame extends Component {
   /** 底部「我的名次」条（子节点组件，画底板 + 收文案） */
   @property({ type: LeaderboardSelfRow })
   public selfRow: LeaderboardSelfRow | null = null;
-  /** 页签锚点：三颗静态页签 + TabStrip 组件都烘在本 prefab 里（编辑器可直接改） */
-  @property({ type: Node })
-  public tabsAnchor: Node | null = null;
   /** 列表视口（Mask + ScrollView 已烘在本节点，摆位与尺寸归本节点的 UITransform） */
   @property({ type: Node })
   public listSlot: Node | null = null;
@@ -84,6 +81,6 @@ export default class LeaderboardFrame extends Component {
 
   /** @property 引用是否齐全（缺一件 LeaderboardDialog 就拒开并抛错暴露 prefab 配置错误） */
   public isComplete(): boolean {
-    return !!(this.summaryLabelNode && this.selfRow && this.tabsAnchor && this.listSlot && this.listContent && this.emptyNode && this.emptyLabel);
+    return !!(this.summaryLabelNode && this.selfRow && this.listSlot && this.listContent && this.emptyNode && this.emptyLabel);
   }
 }

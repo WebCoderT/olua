@@ -12,7 +12,6 @@ import MailDialog from "../ui/components/dialogs/MailDialog";
 import MallDialog from "../ui/components/dialogs/MallDialog";
 import MapTeleportDialog from "../ui/components/dialogs/MapTeleportDialog";
 import PartyDialog from "../ui/components/dialogs/PartyDialog";
-import QuestDialog from "../ui/components/dialogs/QuestDialog";
 import RankUpgradeDialog from "../ui/components/dialogs/RankUpgradeDialog";
 import RebirthDialog from "../ui/components/dialogs/RebirthDialog";
 import SettingsDialog from "../ui/components/dialogs/SettingsDialog";
@@ -50,7 +49,8 @@ const HANDLERS: Record<NpcFeatureKey, () => void> = {
   worldmap: () => new WorldMapDialog().open(),
   achievement: () => new AchievementDialog().open(),
   leaderboard: () => new LeaderboardDialog().open(),
-  quest: () => new QuestDialog().open(),
+  // 任务面板已删：任务进度只在 QuestTracker HUD 显示，完成后自动提交并自动接下一环
+  quest: () => undefined,
   title: () => new TitleUpgradeDialog().open(),
   soul: () => new WarSoulDialog().open(),
   rank: () => new RankUpgradeDialog().open(),

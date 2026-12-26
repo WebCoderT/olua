@@ -1,7 +1,6 @@
-import { _decorator, Component, EditBox, instantiate, Label, Node, Prefab } from "cc";
+import { _decorator, Component, instantiate, Label, Node, Prefab } from "cc";
 import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
-import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { reportCategories, reportTexts } from "../../../configs/social";
 
@@ -27,7 +26,6 @@ export const reportDialogPrefab = {
     // #1681：四颗类别按钮收成一条 `TabsAnchor` 静态页签条（文案 / 选中态走 `TabStrip`；
     // 类别值与 `reportCategories` 一一对应，错位就是「界面上写外挂、提交的却是骚扰」）
     tabBar: "report_dialog_categories",
-    reasonSlot: "report_reason_slot",
     submit: "report_submit_button",
     cancel: "report_cancel_button",
   },
@@ -124,9 +122,6 @@ export default class ReportDialogBody extends Component {
   public get tabBar(): TabStrip | null {
     return this.tabBarNode?.getComponent(TabStrip) ?? null;
   }
-  /** 补充说明的槽位（EditBox 运行时建进去） */
-  @property({ type: Node })
-  public reasonSlot: Node | null = null;
   /** 提交 / 取消 */
   @property({ type: Node })
   public submitButtonNode: Node | null = null;
@@ -143,8 +138,6 @@ export default class ReportDialogBody extends Component {
 
   /** 当前选中的类别下标（默认第一项，玩家不用先点再交） */
   private selected = 0;
-  /** 补充说明输入框（`build` 建好） */
-  private reasonBox: EditBox | null = null;
   /** 回调（`build` 写入） */
   private hooks: ReportHooks | null = null;
 
@@ -155,23 +148,15 @@ export default class ReportDialogBody extends Component {
 
   /** @property 引用是否齐全（缺一个就退回旧路径） */
   public isComplete(): boolean {
-    return !!(this.title && this.hint && this.tabBar && this.reasonSlot && this.submitButton && this.cancelButton);
+    return !!(this.title && this.hint && this.tabBar && this.submitButton && this.cancelButton);
   }
 
-  /** 装配：文案 / 输入框 / 点击（只跑一次，`mount` 里调） */
+  /** 装配：文案 / 点击（只跑一次，`mount` 里调） */
   public build(targetName: string, hooks: ReportHooks): void {
     this.hooks = hooks;
     if (this.title) this.title.string = reportTexts.title.split("{name}").join(targetName);
     if (this.hint) this.hint.string = reportTexts.hint;
-    if (this.reasonSlot) {
-      // #2295：输入框改为 prefab 静态件，运行时只取 EditBox 并写动态占位文案。
-      const reason = this.reasonSlot.getChildByName("report_reason");
-      if (!reason) throw new Error("[report-dialog] prefab missing report_reason (fail fast)");
-      UiHelper.keepLabelVisibleWhileEditing(reason, reason.getComponent(EditBox)!);
-      this.reasonBox = reason.getComponent(EditBox);
-      if (this.reasonBox) this.reasonBox.placeholderLabel.string = reportTexts.reasonPlaceholder;
-    }
-    // 类别页签（#1681）：一条 静态页签条，文案 / 选中 / 回调一次交全
+    // 类别页签（#1681）：一条静态页签条，文案 / 选中 / 回调一次交全
     // 页签名与顺序烘在 ReportDialog.prefab 的 TabStrip.keys；reportCategories 只作业务映射
     this.tabBar?.bindStatic({
       active: reportCategories[this.selected],
@@ -195,9 +180,8 @@ export default class ReportDialogBody extends Component {
     this.tabBar?.paint(reportCategories[index]);
   }
 
-  /** 提交：类别必选（默认已选第一项），说明可空 —— 校验与失败处理都在门面（请求层） */
+  /** 提交：类别必选（默认已选第一项），补充说明槽位已移除，说明为空 */
   private submit(): void {
-    const reason = (this.reasonBox?.string ?? "").trim();
-    this.hooks?.onSubmit(reportCategories[this.selected], reason);
+    this.hooks?.onSubmit(reportCategories[this.selected], "");
   }
 }

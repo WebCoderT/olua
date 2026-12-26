@@ -2,7 +2,7 @@
  * 静态页签收口审计（2026-12-16）
  *
  * 守两件事：
- * 1. 六处固定页签的业务键已烘进 prefab（migrate-static-tab-keys.cjs --check）；
+ * 1. 五处固定页签的业务键已烘进 prefab（migrate-static-tab-keys.cjs --check）；
  * 2. 对应 TS 调用点只走 bindStatic，不再把静态 texts 传给 TabStrip.setup。
  *
  * 真·动态页签（抽奖奖池 / 衣柜计数）仍走 setup({keys, texts})，这里显式放行。
@@ -25,16 +25,15 @@ try {
     cwd: ROOT,
     stdio: "pipe",
   });
-  check("六份 prefab 已烘 static tab keys", true);
+  check("五份 prefab 已烘 static tab keys", true);
 } catch (err) {
-  check("六份 prefab 已烘 static tab keys", false, String(err.stdout || err.message).trim());
+  check("五份 prefab 已烘 static tab keys", false, String(err.stdout || err.message).trim());
 }
 
 // 2. 固定页签调用点：bindStatic 且不再传 texts
 const STATIC_CALLS = [
   "assets/ui/components/dialogs/AchievementDialog.ts",
   "assets/ui/components/dialogs/SocialDialog.ts",
-  "assets/ui/components/dialogs/QuestDialog.ts",
   "assets/ui/components/dialogs/PartyDialog.ts",
   "assets/ui/components/dialogs/ReportDialogBody.ts",
   "assets/ui/components/dialogs/LeaderboardDialog.ts",
@@ -77,5 +76,5 @@ if (failures.length) {
   failures.forEach((f) => console.error(`  - ${f}`));
   process.exitCode = 1;
 } else {
-  console.log("静态页签收口审计通过：六处固定页签只读 prefab，两处动态页签保留 setup。");
+  console.log("静态页签收口审计通过：五处固定页签只读 prefab，两处动态页签保留 setup。");
 }

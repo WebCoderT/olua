@@ -24,17 +24,15 @@ const STAY_AFTER_LOADED = false;
  * 过渡场景控制器（挂载于 Loading 场景的 loading_ui 树根）
  *
  * 视觉对齐 `design/olua-ui/screens/03-loading.html`：一屏只讲「进度」——
- * 中央一圈金色进度环（外圈断续刻度缓慢旋转）+ 大号百分比 + 阶段说明，
- * 底部一条通栏细线 + 四阶段刻度（运营配置 / 场景资源 / 帧动画 / 进入世界）。
+ * 中央大号百分比 + 阶段说明，底部一条最基础的进度条（静态底轨 + 随进度增长的矩形填充）。
  *
  * **界面全部在场景里**（#2142 用户第一硬规则：TS 只允许逻辑和数据，不许参与 UI 样式绘制）：
- * 背景 / 环 / 百分比 / 阶段文字 / 底部条 / 四阶段刻度，以及隐藏的失败面板（底板 / 标题 /
- * 明细 / PrimaryButton 重试），全部烘进 `Loading.scene`
- * （生成器 `client/tools/gen-loading-scene.cjs` 是唯一来源，几何与配色读 `configs/scenes.loadingLayout`）。
+ * 背景 / 百分比 / 阶段文字 / 底部条，以及隐藏的失败面板（底板 / 标题 /
+ * 明细 / PrimaryButton 重试），全部烘进 `Loading.scene`。
  * 本组件通过 `@property({type: Node})` 引用需要写数据的节点，运行时只做四件事：
  * ① 写动态文本（百分比 / 阶段名 / 失败明细）；② 切 `node.active`（失败面板）；
- * ③ 把进度交给 `LoadingProgressView.setProgress`（矢量绘制载体）；④ 绑一次重试事件。
- * 随进度连续变化的绘制（弧 / 条 / 三态色 / 刻度慢转）收在 `LoadingProgressView`，本文件不画任何 UI。
+ * ③ 把进度交给 `LoadingProgressView.setProgress`（基础进度条填充）；④ 绑一次重试事件。
+ * 随进度连续变化的绘制（填充条宽度）收在 `LoadingProgressView`，本文件不画任何 UI。
  *
  * 进度分配：**运营配置快照**（#604，只在进 Game 时拉）→ 目标场景资源 0~50%，进入 Game 前的
  * 游戏资源预加载 50~100%（游戏资源 = 地图信息 + 地图内 NPC/怪物帧动画 + 角色穿戴的帧动画，见 core/PreloadManager）
@@ -223,7 +221,7 @@ export class Loading extends Component {
     return result;
   }
 
-  /** 更新进度（ratio 0~100）：矢量绘制交给 view，本组件只写文本（严守 TS 不画 UI） */
+  /** 更新进度（ratio 0~100）：基础进度条交给 view，本组件只写文本（严守 TS 不画 UI） */
   private setProgress(ratio: number, tip?: string) {
     this.ratio = Math.max(0, Math.min(100, ratio));
     const percent = Math.floor(this.ratio);

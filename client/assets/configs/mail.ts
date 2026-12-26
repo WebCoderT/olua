@@ -8,16 +8,14 @@ import { getText } from "./texts";
  *
  * ## 文案边界（2026-12-16 重新划线）
  *
- * 界面上永远不动的文字（标题 / 页签 / 按钮 / 行内领取与删除 / 空态 / 翻页按钮）
- * **全部烘在 `ui/prefabs/dialogs/MailDialog.prefab`**，编辑器里改 prefab 即改界面；
+ * 界面上永远不动的文字（标题 / 按钮 / 行内领取与删除 / 空态 / 翻页按钮）
+ * **全部烘在 prefab**，编辑器里改 prefab 即改界面；
  * 本文件与 `MailDialog.ts` 都不再持有这些静态值，也不在运行时覆盖。
  *
  * 这里只留**必须运行时写入**的文字：带数据插值的反馈、附件摘要、删除确认消息，
  * 以及 `kind` → 中文的数据映射。它们由服务端数据决定，烘不成固定 Label。
  */
 export const mailTexts = {
-  /** 角标超过 9 的写法（两位数会把小圆点撑变形）——角标数字本身是动态的 */
-  dotOverflow: getText("mail_dot_overflow"),
   /** 领取反馈（飘字是运行时生成的瞬态 UI，文案带数量插值） */
   claimSuccess: getText("mail_claim_success"),
   claimBagFull: getText("mail_claim_bag_full"),
@@ -37,9 +35,6 @@ export const mailTexts = {
   item: getText("mail_item"),
   separator: getText("mail_separator"),
 };
-
-/** 客户端的频道键：与 prefab 里 TabStrip.keys 一一对应（顺序也在 prefab 上） */
-export type MailChannelKey = "all" | "system" | "reward" | "social" | "combat";
 
 /**
  * 邮件来源标签（服务端 `MailView.kind` → 行右侧第一行的中文）

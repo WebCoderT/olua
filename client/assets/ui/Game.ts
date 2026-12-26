@@ -42,7 +42,6 @@ import NobleBody from "./components/dialogs/NobleBody";
 import TitleWardrobeBody from "./components/dialogs/TitleWardrobeBody";
 import SoulWardrobeBody from "./components/dialogs/SoulWardrobeBody";
 import AchievementBody from "./components/dialogs/AchievementBody";
-import QuestBody from "./components/dialogs/QuestBody";
 import PartyBody from "./components/dialogs/PartyBody";
 import AnnouncementBoardBody from "./components/dialogs/AnnouncementBoardBody";
 import SocialBody from "./components/dialogs/SocialBody";
@@ -530,13 +529,6 @@ export class Game extends Component {
   achievementDialogPrefab: Prefab | null = null;
 
   /**
-   * 任务弹窗**本体** prefab（#1613 批 4a）：两页签（实体 TabItem）+ 任务滚动列表。
-   * 任务行仍运行时生成（进度来自 realtime 帧）。start 时注入给 QuestBody。
-   */
-  @property({ type: Prefab })
-  questDialogPrefab: Prefab | null = null;
-
-  /**
    * 队伍弹窗**本体** prefab（#1617 批 4b）：两页签 + 顶部小结 + 成员/候选列表 + 底部三枚动作键。
    * 成员行仍运行时生成（`PartyStore`）。start 时注入给 PartyBody。
    */
@@ -697,6 +689,7 @@ export class Game extends Component {
   private moveSoundIdleSince = 0;
   /** 上一次存档撞乐观锁的时刻（#1133：窗口内撞两次才弹提示，单次冲突静默重拉） */
   private roleSyncConflictAt = 0;
+  private lastQuestSyncAt = 0;
   /** 乐观锁冲突的「连续」判定窗口（毫秒） */
   private static readonly ROLE_SYNC_CONFLICT_WINDOW_MS = 10_000;
 
@@ -757,8 +750,6 @@ export class Game extends Component {
     TitleWardrobeBody.setPrefab(this.titleWardrobeDialogPrefab);
     SoulWardrobeBody.setPrefab(this.soulWardrobeDialogPrefab);
     AchievementBody.setPrefab(this.achievementDialogPrefab);
-    // 任务弹窗（#1613 批 4a）：页签 / 列表视口在 prefab，行仍运行时生成
-    QuestBody.setPrefab(this.questDialogPrefab);
     // 队伍 + 公告板（#1617 批 4b）：页签 / 小结 / 底部三键 / 右栏详情在 prefab，行与条目仍运行时生成
     PartyBody.setPrefab(this.partyDialogPrefab);
     AnnouncementBoardBody.setPrefab(this.announcementBoardDialogPrefab);
@@ -884,7 +875,10 @@ export class Game extends Component {
       OtherPlayerManager.applyEntityLeave(frame.players);
     };
     // 拾取权威（#325）：picked 帧由掉落管理器落账（入包格子照搬 + 收掉地面节点）
-    CombatChannel.onPicked = (data) => DropManager.applyPickedFrame(data);
+    CombatChannel.onPicked = (data) => {
+      DropManager.applyPickedFrame(data);
+      this.syncQuestsForCollect();
+    };
     // 掉落铺地 / 收场 / 公告（#802 / #804）：三条帧都归掉落管理器，**铺地只有一条路** ——
     // 击杀者与旁观者收的是同一条广播，不再有「自己杀的走 settle、别人杀的走 monster-ai」
     CombatChannel.onDropSpawn = (frame) => DropManager.onDropSpawn(frame);
@@ -1013,7 +1007,7 @@ export class Game extends Component {
       role = StorageManager.findOnlineRole()!;
     }
     // 任务（#396）：等级用于「可接」判定（服务端只下发有进度行的任务），
-    // 进图拉一次全量进度；之后的变化走 quest 帧（打怪 / 对话）与面板里的接取/交付响应
+    // 进图拉一次全量进度；之后的变化走 quest 帧（打怪）、拾取对账（收集）与自动提交响应
     QuestStore.setLevel(role?.level ?? 0);
     void QuestApi.mine()
       .then((snapshot) => QuestStore.applyStates(snapshot.quests))
@@ -1055,10 +1049,10 @@ export class Game extends Component {
     this.roleInfoBar.bind(role);
     LayerManager.addToUILayer(this.roleInfoBarNode);
     RoleUIManager.registerRoleInfoBar(this.roleInfoBar);
-    /** 任务追踪栏（左侧常驻；整块点击与标题行「详」都开任务面板——#2190 起详情弹窗删除） */
+    /** 任务追踪栏（左侧常驻；任务完成自动提交，行内传送走服务端落点） */
     if (!this.questTrackerNode) throw new Error("[Game] Game.scene 未绑定 questTrackerNode（QuestTracker.prefab 实例）");
     this.questTracker = this.questTrackerNode.addComponent(QuestTracker);
-    this.questTracker.bind(() => this.bottomBar?.openQuests());
+    this.questTracker.bind();
     LayerManager.addToUILayer(this.questTrackerNode);
     /** 小地图（右上角常驻，依赖主角组件取世界坐标；功能入口条已独立成 MapEntryRail） */
     // #2264：静态件全烘在 SmallMap.prefab（Game.scene 里的 smallMapNode 实例），逻辑组件直接挂 prefab 根，
@@ -1162,6 +1156,16 @@ export class Game extends Component {
     input.on(Input.EventType.KEY_DOWN, this.onEscKeyDown, this);
     // 上面全部就绪后才开始驱动每帧逻辑
     this.ready = true;
+  }
+
+  /** 拾取后对账一次任务快照：collect 目标由服务端按背包实有量算进度，客户端不自己数（800ms 节流防连拾刷请求） */
+  private syncQuestsForCollect(): void {
+    const now = Date.now();
+    if (now - this.lastQuestSyncAt < 800) return;
+    this.lastQuestSyncAt = now;
+    void QuestApi.mine({ silent: true })
+      .then((snapshot) => QuestStore.applyStates(snapshot.quests))
+      .catch(() => undefined);
   }
 
   /** 全局键盘按下：ESC 先关最上层弹窗，关不掉（没有开着的弹窗）→ 打开设置弹窗（#1412） */
