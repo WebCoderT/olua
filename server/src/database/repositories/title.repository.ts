@@ -22,7 +22,7 @@ export interface TitleListOptions {
  * 行有两个来源：启动 seed（`seedRow`，INSERT OR IGNORE 幂等）与运营在管理端**新建**（`insert`）。
  * 删除（`remove`）只删配置行，不碰玩家存档。
  *
- * 主键 `id` 由服务端分配（`maxId() + 1`，#1727 起等级号下线）：运营不填、也改不了。
+ * 主键 `id` 由服务端分配 UUID（#1727 起等级号下线）：运营不填、也改不了。
  * **升级顺序仍只由 `upgrade_order` 决定**（成长列表拖拽），与 id 大小毫无关系 ——
  * 新建一行进不进链、排第几，都走 `upgrade_order`。
  */
@@ -112,7 +112,7 @@ export class TitleRepository {
   }
 
   /** 删除一行（#1643）：只删配置行，不碰玩家存档（与货币物品 / 地图同口径） */
-  remove(id: number): { changes: number } {
+  remove(id: string): { changes: number } {
     return this.db.execute("DELETE FROM titles WHERE id = ?", [id]);
   }
 
@@ -155,7 +155,7 @@ export class TitleRepository {
     );
   }
 
-  findById(id: number): TitleRow | undefined {
+  findById(id: string): TitleRow | undefined {
     return this.db.get<TitleRow>("SELECT * FROM titles WHERE id = ?", [id]);
   }
 
@@ -164,16 +164,6 @@ export class TitleRepository {
     return this.db.all<TitleRow>(
       "SELECT * FROM titles WHERE acquire_channel = 'upgrade' ORDER BY upgrade_order ASC",
     );
-  }
-
-  /**
-   * 当前最大行 id（空表返回 0，方便直接 +1 分配）
-   *
-   * #1727 起新建不再让运营填号：id 只是行身份，用 max+1 递增分配。
-   * 删除的行**不复用**号码 —— 玩家存档里可能还留着那个数，复用会让「已删档」突然对上另一行。
-   */
-  maxId(): number {
-    return Number(this.db.get<{ value: number | null }>("SELECT MAX(id) AS value FROM titles")?.value ?? 0);
   }
 
   /** 当前列表里的最大顺序号（空列表返回 0，方便直接 +1 追加） */
@@ -189,7 +179,7 @@ export class TitleRepository {
    * 先全部清空再按新序写回：否则交换两行的中间态会撞部分唯一索引（两个同号）。
    * 调用方（service）负责校验传入集合与 upgrade 渠道的行完全一致。
    */
-  reassignUpgradeOrders(orders: { id: number; order: number }[]): void {
+  reassignUpgradeOrders(orders: { id: string; order: number }[]): void {
     this.db.transaction(() => {
       this.db.run("UPDATE titles SET upgrade_order = NULL WHERE upgrade_order IS NOT NULL");
       for (const { id, order } of orders) {

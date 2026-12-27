@@ -19,7 +19,7 @@ export class IconDisplayRepository {
     return this.db.all<IconDisplayRow>("SELECT * FROM icon_display ORDER BY kind ASC, ref_id ASC");
   }
 
-  get(kind: string, refId: number): IconDisplayRow | undefined {
+  get(kind: string, refId: string): IconDisplayRow | undefined {
     return this.db.get<IconDisplayRow>("SELECT * FROM icon_display WHERE kind = ? AND ref_id = ?", [kind, refId]);
   }
 
@@ -40,7 +40,7 @@ export class IconDisplayRepository {
     );
   }
 
-  remove(kind: string, refId: number): void {
+  remove(kind: string, refId: string): void {
     this.db.run("DELETE FROM icon_display WHERE kind = ? AND ref_id = ?", [kind, refId]);
   }
 }

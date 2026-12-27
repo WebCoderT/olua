@@ -166,14 +166,14 @@ type NobleForm = {
   statusIds: string[];
   /** 商城折扣倍率（0.9 = 9 折；0 = 不打折；#1957 真实参与结算） */
   discount: number;
-  /** 该档自动获得的称号 id（0 = 不配；#1957） */
-  titleId: number;
-  /** 该档自动获得的特效 id（0 = 不配；#1957） */
-  effectId: number;
+  /** 该档自动获得的称号 id（空串 = 不配；#1957；键是称号行 id） */
+  titleId: string;
+  /** 该档自动获得的特效 id（空串 = 不配；#1957） */
+  effectId: string;
 };
 
 function emptyForm(): NobleForm {
-  return { label: "", description: "", icon: "", threshold: 0, statusIds: [], discount: 0, titleId: 0, effectId: 0 };
+  return { label: "", description: "", icon: "", threshold: 0, statusIds: [], discount: 0, titleId: "", effectId: "" };
 }
 
 /** 数字带千分位 */
@@ -194,7 +194,7 @@ function yuanText(value: number): string {
  * 只是属性仍按玩家选的那一个生效槽算）；`discount` 是商城折扣**数字倍率**（0.9 = 9 折），
  * 服务端结算按它乘价。
  *
- * `id` 由服务端按 `max(id)+1` 分配（同称号 #1727 的纪律，不与手填 level 的战魂 / 军衔混）；
+ * `id` 由服务端分配（UUID，不再手填）；
  * 删除只删配置行，玩家下一次读状态自动落到剩余的最高档。
  */
 export function NoblesPage() {
@@ -261,8 +261,8 @@ export function NoblesPage() {
       threshold: item.threshold,
       statusIds: [...item.statusIds],
       discount: item.discount ?? 0,
-      titleId: item.titleId ?? 0,
-      effectId: item.effectId ?? 0,
+      titleId: item.titleId ?? "",
+      effectId: item.effectId ?? "",
     });
   };
 
@@ -281,8 +281,8 @@ export function NoblesPage() {
     if (form.description.trim()) body.description = form.description.trim();
     if (form.icon.trim()) body.icon = form.icon.trim();
     if (form.discount > 0) body.discount = form.discount;
-    if (form.titleId > 0) body.titleId = form.titleId;
-    if (form.effectId > 0) body.effectId = form.effectId;
+    if (form.titleId) body.titleId = form.titleId;
+    if (form.effectId) body.effectId = form.effectId;
     setSaving(true);
     try {
       const created = await noblesApi.create(body);
@@ -561,13 +561,13 @@ export function NoblesPage() {
             hint="玩家额度达到阈值自动进称号收藏（可佩戴 / 激活属性）；「清除关联」= 该档不给称号。称号的获取方式必须是「贵族等级赠送」（#1974）—— 不是就先去称号页改，否则保存时 409"
           >
             <AssociationField
-              value={form.titleId ? String(form.titleId) : ""}
+              value={form.titleId}
               loader={titleAssociationLoader}
               resolve={resolveTitle}
               pickerTitle="选择自动获得的称号"
               pickerHint="候选是称号配置表（服务端翻页）；动画就是玩家佩戴后头顶飘的那段。只能关联「贵族等级赠送」渠道的称号"
               placeholder="不关联（点这里挑一条称号）"
-              onChange={(id) => setForm((prev) => ({ ...prev, titleId: Number(id) || 0 }))}
+              onChange={(id) => setForm((prev) => ({ ...prev, titleId: id }))}
             />
           </Field>
 
@@ -576,13 +576,13 @@ export function NoblesPage() {
             hint="玩家额度达到阈值自动常驻播放（无需佩戴）；特效清单在「特效管理」页维护"
           >
             <AssociationField
-              value={form.effectId ? String(form.effectId) : ""}
+              value={form.effectId}
               loader={effectAssociationLoader}
               resolve={resolveEffectById}
               pickerTitle="选择自动获得的特效"
               pickerHint="候选按「特效管理」记录逐条预览（服务端翻页）；看到的循环就是游戏里常驻播放的那组"
               placeholder="不关联（点这里挑一条特效）"
-              onChange={(id) => setForm((prev) => ({ ...prev, effectId: Number(id) || 0 }))}
+              onChange={(id) => setForm((prev) => ({ ...prev, effectId: id }))}
             />
           </Field>
 

@@ -54,8 +54,7 @@ export class AdminMonsterCardController {
     operationId: "adminMonsterCard.create",
     summary: "新建怪物卡片",
     description:
-      "只填来源怪物 id 就能建：`id` 缺省 `card_<怪物 id>`、名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。\n\n" +
-      "- `id` 撞已有行 → 409（`50171`）。\n" +
+      "只填来源怪物 id 就能建：`id` 由服务端分配 UUID（入参里的 id 会被忽略），名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。\n\n" +
       "- `attrKey` 是这张卡选定的属性（缺省 maxHp，可选物攻/魔防/暴击等，白名单见 samsara.ts）。\n" +
       "- 建完记得到「星级规则」为它配 2~10 星的合成材料 —— 缺行 = 那一星无法合成。",
     permissions: [Permission.GAME_CONFIG_WRITE],

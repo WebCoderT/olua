@@ -83,7 +83,7 @@ export function NpcPointsDialog({
   open: boolean;
   detail: MapDetail | null;
   /** 从图上点过来时高亮那一行（点位行 id，不是 Tiled 的 object id） */
-  focusId?: number;
+  focusId?: string;
   /** 点「编辑」：上层打开 NPC 点位表单 */
   onEdit: (point: MapNpc) => void;
   /** 点复活点的「编辑」：上层切到复活点模式（页面上那条提示会指引点图） */
@@ -307,7 +307,7 @@ export function SpawnAreasDialog({
 }: {
   open: boolean;
   detail: MapDetail | null;
-  focusId?: number;
+  focusId?: string;
   /** 点「编辑」：上层打开表单（弹窗自己关闭） */
   onEdit: (area: MapSpawnArea) => void;
   onClose: () => void;
@@ -325,7 +325,7 @@ export function SpawnAreasDialog({
           title="没有刷怪区"
           description={
             detail.type === "0"
-              ? "这张图是安全地图，不刷怪（服务端不允许建区）：要在这张图上刷怪，先把「类型」改成野外 / Boss 地图"
+              ? "这张图是安全地图，不刷怪（服务端不允许建区）：要在这张图上刷怪，先把「类型」改成野外 / Boss / 副本地图"
               : "这张图还没有刷怪区；点「绘制刷怪区」，在底图上拖一个框就能加"
           }
         />
@@ -458,7 +458,7 @@ export function CollisionsDialog({
 }: {
   open: boolean;
   detail: MapDetail | null;
-  focusId?: number;
+  focusId?: string;
   onEdit: (box: MapCollision) => void;
   /** 粘贴成功后回调（上层据此刷新详情；弹窗保持打开，新行立刻出现在表里） */
   onChanged: () => void;

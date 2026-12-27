@@ -65,6 +65,7 @@ import { DropRecordRepository } from "./repositories/drop-record.repository";
 // 清空某图地面的跨进程待办（#805）：管理端插一行、实时进程轮询执行并回写
 import { DropClearRequestRepository } from "./repositories/drop-clear-request.repository";
 import { MapInstanceRepository } from "./repositories/map-instance.repository";
+import { DungeonRepository } from "./repositories/dungeon.repository";
 import { WorldReloadRequestRepository } from "./repositories/world-reload-request.repository";
 import { ZoneRepository } from "./repositories/zone.repository";
 // 配置版本链（#881 / #882）：`config_version` / `config_revisions` + 全部配置表的整表 dump / 替换
@@ -128,6 +129,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     MapRuleRepository,
     WorldReloadRequestRepository,
     MapInstanceRepository,
+    DungeonRepository,
     WorldDropRepository,
     DropRecordRepository,
     DropClearRequestRepository,
@@ -216,6 +218,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     MapRuleRepository,
     WorldReloadRequestRepository,
     MapInstanceRepository,
+    DungeonRepository,
     WorldDropRepository,
     DropRecordRepository,
     DropClearRequestRepository,

@@ -169,7 +169,6 @@ async function createPlayer(username, roleName, occupation) {
       token: adminToken,
       zoneId: 1,
       body: {
-        id: "1000",
         owner: "role",
         label: "PVP 普攻",
         occupation: "1",
@@ -183,9 +182,11 @@ async function createPlayer(username, roleName, occupation) {
         mpCosts: [0],
       },
     });
-    check(created.code === 0, "建出单体伤害技能 1000", `${created.status}/${created.message}`);
-    patchRoleData(a.roleId, { skills: { "1000": 1 } });
-    patchRoleData(b.roleId, { skills: { "1000": 1 } });
+    check(created.code === 0, "建出单体伤害技能", `${created.status}/${created.message}`);
+    const SKILL_MELEE = created.data && created.data.id;
+    check(typeof SKILL_MELEE === "string" && /^[0-9a-f-]{36}$/.test(SKILL_MELEE), "技能 id 由服务端分配 UUID", String(SKILL_MELEE));
+    patchRoleData(a.roleId, { skills: { [SKILL_MELEE]: 1 } });
+    patchRoleData(b.roleId, { skills: { [SKILL_MELEE]: 1 } });
 
     roles.setMapAt(a.accountId, MAP_ID);
     roles.setMapAt(b.accountId, MAP_ID);
@@ -212,7 +213,7 @@ async function createPlayer(username, roleName, occupation) {
     group("一、allow_pk 关着（出厂默认）：打不到人");
     let result = combat.settle(a.accountId, {
       castId: 1,
-      skillId: "1000",
+      skillId: SKILL_MELEE,
       targetId: b.accountId,
       monsterKey: "",
       pk: true,
@@ -224,7 +225,7 @@ async function createPlayer(username, roleName, occupation) {
     const hpBefore = withDb((db) => Number(JSON.parse(db.prepare("SELECT data FROM roles WHERE id = ?").get(b.roleId).data || "{}").hp));
     result = combat.settle(a.accountId, {
       castId: 2,
-      skillId: "1000",
+      skillId: SKILL_MELEE,
       targetId: b.accountId,
       monsterKey: "",
       pk: true,
@@ -248,7 +249,7 @@ async function createPlayer(username, roleName, occupation) {
     frames.length = 0;
     result = combat.settle(a.accountId, {
       castId: 4,
-      skillId: "1000",
+      skillId: SKILL_MELEE,
       targetId: b.accountId,
       monsterKey: "",
       pk: true,
@@ -259,7 +260,7 @@ async function createPlayer(username, roleName, occupation) {
     const hit = rows.find((row) => row.a === b.accountId && row.f === a.accountId);
     check(!!hit, "广播帧里出现玩家受击事件", `帧数 ${frames.length}`);
     check(
-      hit && hit.d === result.damage && hit.hp === result.hp && hit.m === result.maxHp && hit.s === "1000",
+      hit && hit.d === result.damage && hit.hp === result.hp && hit.m === result.maxHp && hit.s === SKILL_MELEE,
       "ph 字段与回执一致（f / a / d / hp / m / s）",
       hit && JSON.stringify(hit),
     );
@@ -269,7 +270,7 @@ async function createPlayer(username, roleName, occupation) {
     );
 
     group("四、判据：自己 / 不同房 / 队友 / 目标已倒下");
-    result = combat.settle(a.accountId, { castId: 5, skillId: "1000", targetId: a.accountId, monsterKey: "", pk: true });
+    result = combat.settle(a.accountId, { castId: 5, skillId: SKILL_MELEE, targetId: a.accountId, monsterKey: "", pk: true });
     check(result.ok === false && result.code === "bad_request", "不能打自己（bad_request）", JSON.stringify(result));
 
     // 目标换到另一张图：**换图必须经 worldJoin**（#861：自报图与登记不一致的帧整帧丢弃），
@@ -278,7 +279,7 @@ async function createPlayer(username, roleName, occupation) {
     roles.setMapAt(b.accountId, OTHER_MAP_ID);
     presence.join(b.accountId, `${zoneId}:${OTHER_MAP_ID}:0`);
     presence.updatePosition(b.accountId, "pvp_b", zoneId, OTHER_MAP_ID, SPOT_B.x, SPOT_B.y, 500, false, "down");
-    result = combat.settle(a.accountId, { castId: 6, skillId: "1000", targetId: b.accountId, monsterKey: "", pk: true });
+    result = combat.settle(a.accountId, { castId: 6, skillId: SKILL_MELEE, targetId: b.accountId, monsterKey: "", pk: true });
     check(result.ok === false && result.code === "unknown_target", "跨图打不到（unknown_target）", JSON.stringify(result));
     presence.dropAccount(b.accountId);
     roles.setMapAt(b.accountId, MAP_ID);
@@ -297,7 +298,7 @@ async function createPlayer(username, roleName, occupation) {
     party.handle(actorOf(a, b), "invite", b.roleId);
     party.handle(actorOf(b, a), "accept", "");
     check(party.partyIdOfRole(a.roleId) !== "" && party.partyIdOfRole(a.roleId) === party.partyIdOfRole(b.roleId), "两人已在同一支队（真实组队链路）", party.partyIdOfRole(a.roleId));
-    result = combat.settle(a.accountId, { castId: 7, skillId: "1000", targetId: b.accountId, monsterKey: "", pk: true });
+    result = combat.settle(a.accountId, { castId: 7, skillId: SKILL_MELEE, targetId: b.accountId, monsterKey: "", pk: true });
     check(result.ok === false && result.code === "same_party", "队友免伤（same_party）", JSON.stringify(result));
     party.handle(actorOf(a, b), "leave", "");
     party.handle(actorOf(b, a), "leave", "");
@@ -305,12 +306,12 @@ async function createPlayer(username, roleName, occupation) {
     // 目标已倒下：把血打到 0 再补一刀
     patchRoleData(b.roleId, { hp: 0 });
     presence.markHp(b.accountId, 0);
-    result = combat.settle(a.accountId, { castId: 8, skillId: "1000", targetId: b.accountId, monsterKey: "", pk: true });
+    result = combat.settle(a.accountId, { castId: 8, skillId: SKILL_MELEE, targetId: b.accountId, monsterKey: "", pk: true });
     check(result.ok === false && result.code === "target_dead", "目标已倒下（target_dead）", JSON.stringify(result));
 
     group("五、安全地图口径：allow_pk 在线上是按图生效的");
     setAllowPk(MAP_ID, false);
-    result = combat.settle(a.accountId, { castId: 9, skillId: "1000", targetId: b.accountId, monsterKey: "", pk: true });
+    result = combat.settle(a.accountId, { castId: 9, skillId: SKILL_MELEE, targetId: b.accountId, monsterKey: "", pk: true });
     check(result.ok === false && result.code === "pk_disabled", "关掉开关立刻拒（现读库，不需要重启）", JSON.stringify(result));
 
     group("六、AOE 波及玩家（#2121）");
@@ -327,7 +328,6 @@ async function createPlayer(username, roleName, occupation) {
       token: adminToken,
       zoneId: 1,
       body: {
-        id: "1005",
         owner: "role",
         label: "PVP 火雨",
         occupation: "1",
@@ -341,9 +341,10 @@ async function createPlayer(username, roleName, occupation) {
         mpCosts: [0],
       },
     });
-    check(area.code === 0, "建出区域伤害技能 1005", `${area.status}/${area.message}`);
-    // 注意：`skills` 是整份替换，别把 1000 弄丢（后面几组还要用）
-    patchRoleData(a.roleId, { skills: { "1000": 1, "1005": 1 } });
+    check(area.code === 0, "建出区域伤害技能", `${area.status}/${area.message}`);
+    const SKILL_AOE = area.data && area.data.id;
+    // 注意：`skills` 是整份替换，别把单体技能弄丢（后面几组还要用）
+    patchRoleData(a.roleId, { skills: { [SKILL_MELEE]: 1, [SKILL_AOE]: 1 } });
 
     const archiveHpOf = (roleId) => withDb((db) => Number(JSON.parse(db.prepare("SELECT data FROM roles WHERE id = ?").get(roleId).data || "{}").hp));
     const bHpBeforeAoe = archiveHpOf(b.roleId);
@@ -356,7 +357,7 @@ async function createPlayer(username, roleName, occupation) {
     aoeFrames.length = 0;
     result = combat.settle(a.accountId, {
       castId: 10,
-      skillId: "1005",
+      skillId: SKILL_AOE,
       targetId: "",
       monsterKey: "",
       x: SPOT_B.x,
@@ -372,7 +373,7 @@ async function createPlayer(username, roleName, occupation) {
     // 但「这一发打掉多少」的权威是回执，两条同步断言都该跟它比而不是跟落盘值比。
     const bHpAfterAoe = result.hp;
     const aoeHits = aoeFrames.flatMap(({ data }) => data.ph ?? []);
-    const aoeHit = [...aoeHits].reverse().find((row) => row.a === b.accountId && row.f === a.accountId && row.s === "1005");
+    const aoeHit = [...aoeHits].reverse().find((row) => row.a === b.accountId && row.f === a.accountId && row.s === SKILL_AOE);
     check(bHpAfterAoe < bHpBeforeAoe, "圈里的玩家掉血了（存档为准）", `${bHpBeforeAoe} → ${bHpAfterAoe}`);
     // 施法者的存档血量只判「没有下降」：`vitalsOf` / 读档会跑一遍 hp 回复结算，数值可能微涨
     check(archiveHpOf(a.roleId) >= aHpBeforeAoe && !aoeHits.some((row) => row.a === a.accountId), "施法者自己不受伤（排除自己）", `${aHpBeforeAoe} → ${archiveHpOf(a.roleId)}`);
@@ -387,7 +388,7 @@ async function createPlayer(username, roleName, occupation) {
     party.handle(actorOf(a, b), "invite", b.roleId);
     party.handle(actorOf(b, a), "accept", "");
     const bHpBeforePartyAoe = archiveHpOf(b.roleId);
-    result = combat.settle(a.accountId, { castId: 11, skillId: "1005", targetId: "", monsterKey: "", x: SPOT_B.x, y: SPOT_B.y });
+    result = combat.settle(a.accountId, { castId: 11, skillId: SKILL_AOE, targetId: "", monsterKey: "", x: SPOT_B.x, y: SPOT_B.y });
     check(result.ok === true, "队友在圈里时技能照样放得出来（不整发拒绝）", JSON.stringify(result));
     check(archiveHpOf(b.roleId) === bHpBeforePartyAoe, "队友不吃 AOE 伤害（队友免伤）", `${bHpBeforePartyAoe} → ${archiveHpOf(b.roleId)}`);
     party.handle(actorOf(a, b), "leave", "");
@@ -396,7 +397,7 @@ async function createPlayer(username, roleName, occupation) {
     // 安全地图：开关一关，同一发 AOE 立刻对人失效（怪照打，人不动）
     setAllowPk(MAP_ID, false);
     const bHpBeforeSafeAoe = archiveHpOf(b.roleId);
-    result = combat.settle(a.accountId, { castId: 12, skillId: "1005", targetId: "", monsterKey: "", x: SPOT_B.x, y: SPOT_B.y });
+    result = combat.settle(a.accountId, { castId: 12, skillId: SKILL_AOE, targetId: "", monsterKey: "", x: SPOT_B.x, y: SPOT_B.y });
     check(result.ok === true, "安全图里区域技能照常可用（只是不伤人）", JSON.stringify(result));
     check(archiveHpOf(b.roleId) === bHpBeforeSafeAoe, "allow_pk 关着时 AOE 不伤玩家", `${bHpBeforeSafeAoe} → ${archiveHpOf(b.roleId)}`);
     setAllowPk(MAP_ID, true);

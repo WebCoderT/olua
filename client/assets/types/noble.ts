@@ -7,8 +7,8 @@
  * （`threshold <= rechargeTotal` 取最高档，同阈值按 id 取大），客户端不参与判定。
  */
 export interface NobleTierConfig {
-  /** 行 id（服务端按 max+1 分配；同阈值并列时按它取大，与服务端一致） */
-  id: number;
+  /** 行 id（服务端分配；同阈值并列时按它取大，与服务端一致） */
+  id: string;
   /** 档位名（如「青铜贵族」） */
   label: string;
   /** 档位描述（管理端可改，纯展示） */
@@ -21,10 +21,10 @@ export interface NobleTierConfig {
   statusIds: string[];
   /** 商城折扣倍率（0.9 = 9 折；0 / 1 = 不打折；#1957 结算在服务端，这里只出展示文案） */
   discount: number;
-  /** 该档自动获得的称号 id（0 = 不配；#1957 达到档位自动进称号收藏） */
-  titleId: number;
-  /** 该档自动获得的特效 id（0 = 不配；#1957 达到档位自动常驻播放） */
-  effectId: number;
+  /** 该档自动获得的称号 id（空串 = 不配；#1957 达到档位自动进称号收藏） */
+  titleId: string;
+  /** 该档自动获得的特效 id（空串 = 不配；#1957 达到档位自动常驻播放） */
+  effectId: string;
   /** 关联的称号简介（服务端展开；null = 未配 / 已删。展示卡由它自动生成） */
   title: NobleTitleBrief | null;
   /** 关联的特效记录（服务端展开；null = 未配 / 已删。常驻播放与展示卡都由它出） */
@@ -37,7 +37,7 @@ export interface NobleTierConfig {
  * 完整的称号配置在快照 `titles` 段（`titleLevels`），需要动画 / 属性时按 id 去那边查。
  */
 export interface NobleTitleBrief {
-  id: number;
+  id: string;
   label: string;
   description: string;
   /** 名牌动画资源目录（resources 相对路径；展示卡 / 预览可用） */
@@ -51,7 +51,7 @@ export interface NobleTitleBrief {
  * `SkillEffectConfig` 走 `toSkillEffect`（同一套转换，不另写一份）。
  */
 export interface NobleEffectRecord {
-  id: number;
+  id: string;
   /** 显示名（展示卡用） */
   name: string;
   resource: string;

@@ -7,6 +7,7 @@ import {
   SAMSARA_MATERIAL_TYPES,
   samsaraBonusProblem,
 } from "../../common/constants/samsara";
+import { newId } from "../../common/utils/id.util";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { ItemRepository } from "../../database/repositories/item.repository";
 import { SamsaraRepository, SamsaraPathListOptions } from "../../database/repositories/samsara.repository";
@@ -71,7 +72,7 @@ export class SamsaraConfigService {
     this.assertCosts(dto.costs ?? []);
     const now = Date.now();
     const row: SamsaraPathRow = {
-      id: this.repo.maxId(),
+      id: newId(),
       label: dto.label,
       sort_order: this.repo.nextSortOrder(),
       description: dto.description ?? "",
@@ -86,7 +87,7 @@ export class SamsaraConfigService {
     });
   }
 
-  update(id: number, dto: UpdateSamsaraPathDto): SamsaraPathDto {
+  update(id: string, dto: UpdateSamsaraPathDto): SamsaraPathDto {
     const row = this.requireRow(id);
     if (dto.bonuses !== undefined) this.assertBonuses(dto.bonuses);
     if (dto.costs !== undefined) this.assertCosts(dto.costs);
@@ -109,7 +110,7 @@ export class SamsaraConfigService {
     });
   }
 
-  remove(id: number): RemoveSamsaraPathResultDto {
+  remove(id: string): RemoveSamsaraPathResultDto {
     this.requireRow(id);
     return this.repo.transaction(() => {
       const removedCosts = this.repo.countCosts(id);
@@ -136,7 +137,7 @@ export class SamsaraConfigService {
     return this.listForSnapshot();
   }
 
-  private requireRow(id: number): SamsaraPathRow {
+  private requireRow(id: string): SamsaraPathRow {
     const row = this.repo.findById(id);
     if (!row) throw BizException.notFound(BizCode.NOT_FOUND, `六道配置 ${id} 不存在`);
     return row;

@@ -68,7 +68,7 @@ export class AdminSamsaraController {
     operationId: "adminSamsara.create",
     summary: "新建一道",
     description:
-      "- `id` 由服务端 `max(id)+1` 分配（删后不复用），入参没有这个字段；顺序默认排在链尾；\n" +
+      "- `id` 由服务端分配 UUID（入参里的 id 会被忽略）；顺序默认排在链尾；\n" +
       "- `bonuses` 只收白名单键，0 / 缺省 = 这一项不参与；\n" +
       "- `costs` 可空 = 先建行再配材料；`goodId` 必须是 items 表里的 MATERIAL / OTHER，重复 → 400。",
     permissions: [Permission.GAME_CONFIG_WRITE],
@@ -93,7 +93,7 @@ export class AdminSamsaraController {
   @ApiParam({ name: "id", description: "六道行 id" })
   @ApiDataResponse(SamsaraPathDto, { description: "更新后的六道配置" })
   update(@Param("id") id: string, @Body() dto: UpdateSamsaraPathDto): SamsaraPathDto {
-    return this.service.update(Number(id), dto);
+    return this.service.update(id, dto);
   }
 
   @Delete(":id")
@@ -110,6 +110,6 @@ export class AdminSamsaraController {
   @ApiParam({ name: "id", description: "六道行 id" })
   @ApiDataResponse(RemoveSamsaraPathResultDto, { description: "删掉的行数与材料行数" })
   remove(@Param("id") id: string): RemoveSamsaraPathResultDto {
-    return this.service.remove(Number(id));
+    return this.service.remove(id);
   }
 }

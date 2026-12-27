@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
 import { MapInstanceRow } from "../rows";
 import { instanceSlotOf } from "../../common/utils/room-key.util";
+import { newId } from "../../common/utils/id.util";
 
 /** 出厂时限：30 分钟（运营不填时用它 —— 够打完一轮，也够「忘了关」的副本自己收场） */
 export const DEFAULT_INSTANCE_TTL_MS = 30 * 60_000;
@@ -57,6 +58,10 @@ export interface CreateInstanceEntry {
   ttlMs: number;
   createdBy: string | null;
   now: number;
+  /** 副本定义 id（玩家从副本入口按需开局时填；管理端手动开的测试场留空） */
+  dungeonId?: string;
+  /** 组队副本的队伍 id（单人副本 / 手动场留空） */
+  partyId?: string;
 }
 
 /**
@@ -75,23 +80,25 @@ export class MapInstanceRepository {
   constructor(private readonly db: DatabaseService) {}
 
   /**
-   * 开一场副本：先插一行拿自增 id（= 发牌序号），再把 `slot` 补成 `i<id>`
+   * 开一场副本：id 取 UUID，`slot` 由它拼成 `i<id>`（生成只此一份，见 `instanceSlotOf`）
    *
-   * 分两步是因为 slot 里要含 id，而 id 只有插完才知道。`slot` 有唯一索引兜着：
-   * 同一场不会出现两个 slot，也不会与历史 slot 撞车（AUTOINCREMENT 不复用）。
+   * `slot` 有唯一索引兜着：同一场不会出现两个 slot，也不会与历史 slot 撞车（UUID 不复用）。
    */
   create(entry: CreateInstanceEntry): MapInstanceRow {
     // 顺手裁一次老行（见 `INSTANCE_CLOSED_RETAIN_MS`）：开场是这张表唯一会长的地方
     this.trimClosed(entry.now - INSTANCE_CLOSED_RETAIN_MS);
     const owners = JSON.stringify(entry.ownerRoleIds);
-    const id = this.db.insertReturningId(
+    const id = newId();
+    this.db.run(
       `INSERT INTO map_instances
-         (zone_id, map_id, slot, origin_map_id, owner_role_ids, max_players, ttl_ms,
-          created_at, expires_at, created_by)
-       VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, ?)`,
+         (id, zone_id, map_id, slot, origin_map_id, owner_role_ids, max_players, ttl_ms,
+          created_at, expires_at, created_by, dungeon_id, party_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
+        id,
         entry.zoneId,
         entry.mapId,
+        instanceSlotOf(id),
         entry.originMapId,
         owners,
         entry.maxPlayers,
@@ -99,13 +106,15 @@ export class MapInstanceRepository {
         entry.now,
         entry.now + entry.ttlMs,
         entry.createdBy,
+        // 空串 = 手动开的测试场（无副本定义）；旧的 0 / null 一律收成空串（列是 TEXT，别存成 "0"）
+        entry.dungeonId ? String(entry.dungeonId) : "",
+        entry.partyId ?? "",
       ],
     );
-    this.db.run("UPDATE map_instances SET slot = ? WHERE id = ?", [instanceSlotOf(id), id]);
     return this.findById(id) as MapInstanceRow;
   }
 
-  findById(id: number): MapInstanceRow | null {
+  findById(id: string): MapInstanceRow | null {
     return this.db.get<MapInstanceRow>("SELECT * FROM map_instances WHERE id = ?", [id]) ?? null;
   }
 
@@ -122,15 +131,30 @@ export class MapInstanceRepository {
 
   /** 所有还开着的副本（实时进程每秒扫一次：判超时、判空房宽限到期） */
   listOpen(): MapInstanceRow[] {
-    return this.db.all<MapInstanceRow>("SELECT * FROM map_instances WHERE closed_at IS NULL ORDER BY id ASC");
+    return this.db.all<MapInstanceRow>("SELECT * FROM map_instances WHERE closed_at IS NULL ORDER BY rowid ASC");
   }
 
   /** 一张图还开着的副本（管理端列表页看的就是这几行） */
   listOpenByMap(zoneId: number, mapId: string): MapInstanceRow[] {
     return this.db.all<MapInstanceRow>(
-      "SELECT * FROM map_instances WHERE zone_id = ? AND map_id = ? AND closed_at IS NULL ORDER BY id ASC",
+      "SELECT * FROM map_instances WHERE zone_id = ? AND map_id = ? AND closed_at IS NULL ORDER BY rowid ASC",
       [zoneId, mapId],
     );
+  }
+
+  /** 某个副本定义在一个区里还开着的场次（按需开局时找可加入的那一场） */
+  listOpenByDungeon(zoneId: number, dungeonId: string): MapInstanceRow[] {
+    return this.db.all<MapInstanceRow>(
+      "SELECT * FROM map_instances WHERE zone_id = ? AND dungeon_id = ? AND closed_at IS NULL ORDER BY rowid ASC",
+      [zoneId, dungeonId],
+    );
+  }
+
+  /** 某个副本定义还开着的场次数（删定义前的拒删判据） */
+  countOpenByDungeon(dungeonId: string): number {
+    return this.db.count("SELECT COUNT(1) AS total FROM map_instances WHERE dungeon_id = ? AND closed_at IS NULL", [
+      dungeonId,
+    ]);
   }
 
   /** 最近收场的几场（管理端「刚关掉的副本」—— 收场原因比行本身有用） */
@@ -143,7 +167,7 @@ export class MapInstanceRepository {
   }
 
   /** 第一次有人进去：记下时刻（之后「世界丢了」才有得判） */
-  markStarted(id: number, at: number): void {
+  markStarted(id: string, at: number): void {
     this.db.run("UPDATE map_instances SET started_at = ? WHERE id = ? AND started_at IS NULL", [at, id]);
   }
 
@@ -153,7 +177,7 @@ export class MapInstanceRepository {
    * 幂等是必须的：空房宽限到期与超时可能在同一拍被判到，两处都调一次不该
    * 把「emptied」覆盖成「expired」—— 先到的那个理由才是真正的原因。
    */
-  close(id: number, reason: InstanceCloseReason, at: number): boolean {
+  close(id: string, reason: InstanceCloseReason, at: number): boolean {
     const { changes } = this.db.execute(
       "UPDATE map_instances SET closed_at = ?, close_reason = ? WHERE id = ? AND closed_at IS NULL",
       [at, reason, id],

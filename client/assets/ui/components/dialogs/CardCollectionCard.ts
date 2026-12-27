@@ -58,7 +58,7 @@ export default class CardCollectionCard extends Component {
       this.upgradeCurrentLabel.string = `${current}/${need}`;
     }
     if (this.bonusLabel) {
-      this.bonusLabel.string = cardBonusText(`card_${data.id}`, data.attrKey, data.level ?? 0);
+      this.bonusLabel.string = cardBonusText(data.id, data.attrKey, data.level ?? 0);
     }
     bindIcon(this.imageNode, data.icon || `card/${data.id}`);
   }

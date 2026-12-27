@@ -33,7 +33,7 @@ import type { NobleEffectLike, PlayerActionEntry, PlayerAppearance, PlayerEntry,
  * 互见帧没带外观时的兜底（#383）：旧服务端不发 appearance 字段，
  * 按「男性、没穿没拿」拼一个 —— 至少是一具完整身体，不是空白
  */
-const DEFAULT_APPEARANCE: PlayerAppearance = { sx: SEX.BOY, c: "", w: "", f: "", ti: 0, rk: 0, ne: null, st: [] };
+const DEFAULT_APPEARANCE: PlayerAppearance = { sx: SEX.BOY, c: "", w: "", f: "", ti: "", rk: 0, ne: null, st: [] };
 
 /** 远端玩家贵族常驻特效的保留槽位（与主角 StatusManager 的保留键同款式） */
 const NOBLE_SLOT = "__noble_effect";
@@ -735,7 +735,7 @@ export default class OtherPlayerManager {
     // 外观装配：衣服/武器节点来自 prefab，攻击完成回调空实现（远端无攻击锁）
     const roleAppearance = new RoleAppearance(display.clothNode!, display.weaponNode!, () => {});
     /** 名牌与身上特效（#1978）：与主角同一份装配代码（mountTitleShow / StatusEffectLayer） */
-    GameUiHelper.mountTitleShow(head, appearance.ti ?? 0);
+    GameUiHelper.mountTitleShow(head, appearance.ti ?? "");
     LayerManager.addToActorSortLayer(node);
     ActorYSort.register(node, 0, "other");
     // 外观动画**入场景之后**再装载（#588 同一个 Cocos 3.8.7 坑，见 MonsterManager.spawn 注释）：
@@ -804,7 +804,7 @@ export default class OtherPlayerManager {
     if (head && isValid(head)) {
       const rankLabel = head.getChildByName("role_rank")?.getComponent(Label);
       if (rankLabel) rankLabel.string = GameUiHelper.getRankHeadText(appearance.rk ?? 0);
-      GameUiHelper.mountTitleShow(head, appearance.ti ?? 0);
+      GameUiHelper.mountTitleShow(head, appearance.ti ?? "");
     }
     // 贵族常驻特效（#1957 发放已实现，这里只差「别人也看得见」这最后一步）
     const nobleRecord = toSkillEffect((appearance.ne ?? null) as NobleEffectLike | null) ?? null;

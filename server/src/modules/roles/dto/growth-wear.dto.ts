@@ -1,6 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsIn, IsInt, Max, Min } from "class-validator";
+import { IsIn, IsInt, IsString, Min } from "class-validator";
 import { GrowthWearKind, GrowthWearSlot } from "../role-growth-wear";
 
 /** 有佩戴槽的线（军衔没有外显素材也没有总览弹窗，不参与双槽位） */
@@ -8,9 +8,6 @@ export const GROWTH_WEAR_KINDS = ["title", "soul"] as const;
 
 /** 槽位种类（佩戴=外显 / 生效=属性按这档算） */
 export const GROWTH_WEAR_SLOTS = ["worn", "effective"] as const;
-
-/** 目标档上界（防脏数据；与 GROWTH_LEVEL_MAX 同量级） */
-const GROWTH_WEAR_LEVEL_MAX = 10_000;
 
 
 /**
@@ -32,15 +29,12 @@ export class GrowthWearDto {
   slot!: GrowthWearSlot;
 
   @ApiProperty({
-    description: "目标档位：worn 允许 0（不佩戴，隐藏外显）；effective 必须 ≥1 且为已获得的档位",
-    minimum: 0,
-    maximum: GROWTH_WEAR_LEVEL_MAX,
+    description:
+      "目标档位：称号传 title 的行 id（worn 允许空串 = 不佩戴）；战魂传阶数（字符串形式，0 = 不佩戴）；" +
+      "effective 必须已获得",
   })
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(GROWTH_WEAR_LEVEL_MAX)
-  level!: number;
+  @IsString({ message: "level 必须是字符串" })
+  level!: string;
 
   @ApiProperty({
     description: "修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档（B62 / #820）",

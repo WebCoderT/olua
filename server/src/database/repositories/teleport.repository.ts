@@ -27,7 +27,7 @@ export interface TeleportListOptions {
 export class TeleportRepository {
   constructor(private readonly db: DatabaseService) {}
 
-  findByKey(id: number): TeleportRow | undefined {
+  findByKey(id: string): TeleportRow | undefined {
     return this.db.get<TeleportRow>("SELECT * FROM teleports WHERE id = ?", [id]);
   }
 
@@ -38,7 +38,7 @@ export class TeleportRepository {
    * 逐条 `findByKey` 是 N+1 —— 一次读全，service 按 id 索引。
    */
   listAll(): TeleportRow[] {
-    return this.db.all<TeleportRow>("SELECT * FROM teleports ORDER BY id ASC");
+    return this.db.all<TeleportRow>("SELECT * FROM teleports ORDER BY rowid ASC");
   }
 
   /** 某一页（管理端列表） */
@@ -58,13 +58,14 @@ export class TeleportRepository {
     return this.db.count(`SELECT COUNT(1) AS total FROM teleports ${clause}`, params);
   }
 
-  /** 插入并返回自增主键（调用方拿它把新建的行读回来） */
-  insert(row: TeleportRow): number {
-    return this.db.insertReturningId(
-      `INSERT INTO teleports (label, src, effect, scale_x, scale_y, pos_x, pos_y, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [row.label, row.src, row.effect, row.scale_x, row.scale_y, row.pos_x, row.pos_y, row.updated_at],
+  /** 插入并返回新行 id（UUID） */
+  insert(row: TeleportRow): string {
+    this.db.run(
+      `INSERT INTO teleports (id, label, src, effect, scale_x, scale_y, pos_x, pos_y, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.label, row.src, row.effect, row.scale_x, row.scale_y, row.pos_x, row.pos_y, row.updated_at],
     );
+    return row.id;
   }
 
   update(row: TeleportRow): { changes: number } {
@@ -76,18 +77,18 @@ export class TeleportRepository {
     );
   }
 
-  remove(id: number): { changes: number } {
+  remove(id: string): { changes: number } {
     return this.db.execute("DELETE FROM teleports WHERE id = ?", [id]);
   }
 
   /** 这个模板被多少个「地图放置」引用（删除前挡一下） */
-  countPlacements(id: number): number {
+  countPlacements(id: string): number {
     return this.db.count("SELECT COUNT(1) AS total FROM map_teleports WHERE teleport_id = ?", [id]);
   }
 
   /** 一次 GROUP BY 出全部模板的引用数（列表页别逐行查） */
-  countPlacementsByTemplate(): Array<{ teleport_id: number; total: number }> {
-    return this.db.all<{ teleport_id: number; total: number }>(
+  countPlacementsByTemplate(): Array<{ teleport_id: string; total: number }> {
+    return this.db.all<{ teleport_id: string; total: number }>(
       "SELECT teleport_id, COUNT(1) AS total FROM map_teleports GROUP BY teleport_id",
     );
   }

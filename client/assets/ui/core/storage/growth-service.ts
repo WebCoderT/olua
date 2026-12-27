@@ -30,10 +30,12 @@ export default class GrowthService {
   private static async upgradeGrowthOnServer(
     role: Role,
     kind: "title" | "soul" | "rank",
-    nextLevel: number,
+    nextLevel: string | number,
     tipKey: string,
   ): Promise<boolean> {
-    const result = await withRevision(role, (revision) => RoleApi.growthUpgrade(role.id, { kind, targetLevel: nextLevel, revision }));
+    const result = await withRevision(role, (revision) =>
+      RoleApi.growthUpgrade(role.id, { kind, targetLevel: String(nextLevel), revision }),
+    );
     if (!result) return false; // 失败提示已由请求层弹过（非 silent 请求）
     const data = result.data as Record<string, unknown>;
     // 军衔 / 称号 / 战魂升级都按后台配置扣道具（#2377 / #2379）：回执里的背包与账本都是扣减后的权威值。
@@ -43,14 +45,14 @@ export default class GrowthService {
     role.bindGold = Number(data.bindGold ?? role.bindGold);
     const bagChanged = Array.isArray(data.bag) && JSON.stringify(data.bag) !== JSON.stringify(role.bag);
     if (Array.isArray(data.bag)) role.bag = data.bag as typeof role.bag;
-    if (kind === "title") role.title = Number(data.title ?? nextLevel);
+    if (kind === "title") role.title = typeof data.title === "string" ? data.title : String(nextLevel);
     else if (kind === "soul") role.soulOfWar = Number(data.soulOfWar ?? nextLevel);
     else role.rank = Number(data.rank ?? nextLevel);
     // 双槽位照搬（#1406）：升级会带动「从未手动切换」的佩戴/生效槽跟随到新阶 ——
     // 不抄的话外显刷新（升级弹窗紧接着 updateTitleShow / updateSoulShow）读到的还是旧档，
     // 头顶名牌要等 roleUpdate 帧才换新，闪一下旧的再弹回来
-    if (typeof data.titleWorn === "number") role.titleWorn = data.titleWorn;
-    if (typeof data.titleEffective === "number") role.titleEffective = data.titleEffective;
+    if (typeof data.titleWorn === "string") role.titleWorn = data.titleWorn;
+    if (typeof data.titleEffective === "string") role.titleEffective = data.titleEffective;
     if (typeof data.soulWorn === "number") role.soulWorn = data.soulWorn;
     if (typeof data.soulEffective === "number") role.soulEffective = data.soulEffective;
     // revision 已由 withRevision 壳对齐（下一次落盘不会撞乐观锁）
@@ -266,14 +268,16 @@ export default class GrowthService {
    * 成功后照搬服务端返回的槽位值并刷新外显（佩戴槽变了名牌/灵体立刻跟着换）。
    * @returns 是否切换成功（失败原因已由请求层弹出）
    */
-  static async wearGrowth(kind: "title" | "soul", slot: "worn" | "effective", level: number): Promise<boolean> {
+  static async wearGrowth(kind: "title" | "soul", slot: "worn" | "effective", level: string | number): Promise<boolean> {
     const role = RoleCache.findOnlineRole();
     if (!role) return false;
-    const result = await withRevision(role, (revision) => RoleApi.growthWear(role.id, { kind, slot, level, revision }));
+    const result = await withRevision(role, (revision) =>
+      RoleApi.growthWear(role.id, { kind, slot, level: String(level), revision }),
+    );
     if (!result) return false;
     const data = result.data as Record<string, unknown>;
-    if (typeof data.titleWorn === "number") role.titleWorn = data.titleWorn;
-    if (typeof data.titleEffective === "number") role.titleEffective = data.titleEffective;
+    if (typeof data.titleWorn === "string") role.titleWorn = data.titleWorn;
+    if (typeof data.titleEffective === "string") role.titleEffective = data.titleEffective;
     if (typeof data.soulWorn === "number") role.soulWorn = data.soulWorn;
     if (typeof data.soulEffective === "number") role.soulEffective = data.soulEffective;
     // revision 已由 withRevision 壳对齐；属性变化由 roleUpdate 帧带回（服务端已重算落库）

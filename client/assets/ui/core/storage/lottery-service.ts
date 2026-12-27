@@ -36,7 +36,7 @@ export default class LotteryService {
    * 调用方以它为准刷新本地存档并切到结果视图。
    * @returns 开奖回执；失败返回 null（原因已由请求层弹出）
    */
-  static async drawLottery(role: Role, poolId: number, count: 1 | 10): Promise<LotteryDrawResponse | null> {
+  static async drawLottery(role: Role, poolId: string, count: 1 | 10): Promise<LotteryDrawResponse | null> {
     try {
       const result = await RoleApi.lotteryDraw(role.id, { poolId, count });
       role.revision = result.revision;

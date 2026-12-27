@@ -87,7 +87,7 @@ check(assertBody.includes("NOBLE_STATUS_INVALID"), "称号不存在 → 409（�
 check(assertBody.includes("AcquireChannel.NOBLE") && assertBody.includes("NOBLE_TITLE_CHANNEL_INVALID"), "渠道不是 noble → 409 50169（点名当前渠道）");
 
 /** 称号渠道改走的拦截体：只在「被引用」时拦（无引用自由改走 = 预备位） */
-const updateBody = bodyOf(service, "  updateTitle(id: number, dto: UpdateTitleDto)");
+const updateBody = bodyOf(service, "  updateTitle(id: string, dto: UpdateTitleDto)");
 check(
   updateBody.includes("existing.acquire_channel === AcquireChannel.NOBLE") &&
     updateBody.includes("nextChannel !== AcquireChannel.NOBLE"),

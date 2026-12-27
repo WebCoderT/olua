@@ -501,12 +501,6 @@ export class CreateEquipmentDto {
       "只含小写字母 / 数字 / 下划线，≤40 字符；撞已有 id → 409（`50039`）",
     maxLength: 40,
   })
-  @IsOptional()
-  @IsString({ message: "id 必须是字符串" })
-  @MaxLength(40, { message: "id 不能超过 40 字" })
-  @Matches(/^[a-z][a-z0-9_]*$/, { message: "id 只能是小写字母开头的小写字母 / 数字 / 下划线" })
-  id?: string;
-
   @ApiProperty({
     description: "部位（EQUIPMENT_TYPE 的枚举值，取值：" + EQUIPMENT_SLOT_KEYS.join(" / ") + "）—— 决定角色弹窗里的槽位",
   })

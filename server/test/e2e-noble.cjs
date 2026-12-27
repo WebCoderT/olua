@@ -35,6 +35,7 @@ process.env.REALTIME_ROLE_SYNC_MS = "0";
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { randomUUID } = require("node:crypto");
 const { NestFactory } = require("@nestjs/core");
 const { AppModule } = require("../dist/app.module");
 const { AllExceptionsFilter } = require("../dist/common/filters/all-exceptions.filter");
@@ -135,6 +136,12 @@ async function startApp() {
 
 (async () => {
   const dbPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "olua-e2e-noble-")), "noble.db");
+  /** 称号 / 特效 id 一律 UUID（服务端口径），不手填数字 */
+  const TITLE_A = randomUUID();
+  const TITLE_B = randomUUID();
+  const TITLE_C = randomUUID();
+  const EFFECT_ID = randomUUID();
+  const GHOST_ID = randomUUID();
   process.env.DB_PATH = dbPath;
 
   // 建表 → 塞夹具 → 再起服（启动读到的就是带行的库；启动零写入，不会动这些行）
@@ -142,9 +149,9 @@ async function startApp() {
   // title 1 预置 noble 渠道（#1974：贵族挂 titleId 要求称号是「贵族等级赠送」）；
   // title 2 / 3 是渠道一致性流程的夹具（unavailable 预备位 / upgrade 链上档）
   seedTitles(dbPath, [
-    { id: 1, label: "青铜称号", acquireChannel: "noble" },
-    { id: 2, label: "备用称号" },
-    { id: 3, label: "普通称号", acquireChannel: "upgrade", upgradeOrder: 1 },
+    { id: TITLE_A, label: "青铜称号", acquireChannel: "noble" },
+    { id: TITLE_B, label: "备用称号" },
+    { id: TITLE_C, label: "普通称号", acquireChannel: "upgrade", upgradeOrder: 1 },
   ]);
   seedStatuses(dbPath, [{ id: "2100", label: "贵族特权·青铜", owner: "role" }, { id: "2101", label: "贵族特权·黄金", owner: "role" }]);
   // 商城目录只收装备与药品（requireCatalogEntry），结算夹具用药品
@@ -157,8 +164,8 @@ async function startApp() {
   withDb(dbPath, (db) => {
     db.prepare(
       `INSERT INTO effects (id, action, duration, layer, name, note, offsets, play_mode, resource, scale, updated_at)
-       VALUES (14, '', 0, 'over', '青铜流光', '', '[]', 'loop', 'effect/skill/blue', 1, ?)`,
-    ).run(Date.now());
+       VALUES (?, '', 0, 'over', '青铜流光', '', '[]', 'loop', 'effect/skill/blue', 1, ?)`,
+    ).run(EFFECT_ID, Date.now());
   });
 
   let app = null;
@@ -189,13 +196,13 @@ async function startApp() {
     const bronze = await api("POST", "admin/nobles", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { label: "青铜贵族", threshold: 10, statusIds: ["2100"], discount: 0.9, titleId: 1, effectId: 14 },
+      body: { label: "青铜贵族", threshold: 10, statusIds: ["2100"], discount: 0.9, titleId: TITLE_A, effectId: EFFECT_ID },
     });
-    checkEqual(bronze.code, 0, "建青铜档（threshold 10 / discount 0.9 / 称号 1 / 特效 14）", bronze.message);
+    checkEqual(bronze.code, 0, "建青铜档（threshold 10 / discount 0.9 / 称号 / 特效）", bronze.message);
     if (bronze.code !== 0) console.log("DEBUG bronze:", bronze.status, bronze.message);
     checkEqual(bronze.data && bronze.data.discount, 0.9, "折扣数字落库回读（0.9）");
-    checkEqual(bronze.data && bronze.data.titleId, 1, "titleId 落库回读");
-    checkEqual(bronze.data && bronze.data.effectId, 14, "effectId 落库回读");
+    checkEqual(bronze.data && bronze.data.titleId, TITLE_A, "titleId 落库回读");
+    checkEqual(bronze.data && bronze.data.effectId, EFFECT_ID, "effectId 落库回读");
     checkEqual(bronze.data && bronze.data.title && bronze.data.title.label, "青铜称号", "内嵌称号按 titleId 展开");
     checkEqual(bronze.data && bronze.data.effect && bronze.data.effect.name, "青铜流光", "内嵌特效按 effectId 展开");
 
@@ -220,13 +227,13 @@ async function startApp() {
     const badTitle = await api("POST", "admin/nobles", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { label: "幽灵称号", threshold: 1, statusIds: ["2100"], titleId: 999 },
+      body: { label: "幽灵称号", threshold: 1, statusIds: ["2100"], titleId: GHOST_ID },
     });
     checkEqual(badTitle.status, 409, "titleId 指向不存在的称号 → 409", `${badTitle.status} / ${badTitle.message}`);
     const badEffect = await api("POST", "admin/nobles", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { label: "幽灵特效", threshold: 1, statusIds: ["2100"], effectId: 999 },
+      body: { label: "幽灵特效", threshold: 1, statusIds: ["2100"], effectId: GHOST_ID },
     });
     checkEqual(badEffect.status, 400, "effectId 指向不存在的特效 → 400", `${badEffect.status} / ${badEffect.message}`);
 
@@ -237,8 +244,8 @@ async function startApp() {
     });
     checkEqual(relabel.code, 0, "PATCH 只改名字", relabel.message);
     checkEqual(relabel.data && relabel.data.discount, 0.9, "部分更新不动没传的折扣");
-    checkEqual(relabel.data && relabel.data.titleId, 1, "部分更新不动没传的称号关联");
-    checkEqual(relabel.data && relabel.data.effectId, 14, "部分更新不动没传的特效关联");
+    checkEqual(relabel.data && relabel.data.titleId, TITLE_A, "部分更新不动没传的称号关联");
+    checkEqual(relabel.data && relabel.data.effectId, EFFECT_ID, "部分更新不动没传的特效关联");
 
     const golden = await api("POST", "admin/nobles", {
       token: adminToken,
@@ -267,7 +274,7 @@ async function startApp() {
     const badChannelUnavailable = await api("POST", "admin/nobles", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { label: "渠道不符·无法获取", threshold: 1, statusIds: ["2100"], titleId: 2 },
+      body: { label: "渠道不符·无法获取", threshold: 1, statusIds: ["2100"], titleId: TITLE_B },
     });
     checkEqual(badChannelUnavailable.status, 409, "titleId 指向 unavailable 称号 → 409", `${badChannelUnavailable.status} / ${badChannelUnavailable.message}`);
     checkEqual(badChannelUnavailable.code, 50169, "错误码 NOBLE_TITLE_CHANNEL_INVALID（50169）");
@@ -276,12 +283,12 @@ async function startApp() {
     const badChannelUpgrade = await api("POST", "admin/nobles", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { label: "渠道不符·升级链", threshold: 1, statusIds: ["2100"], titleId: 3 },
+      body: { label: "渠道不符·升级链", threshold: 1, statusIds: ["2100"], titleId: TITLE_C },
     });
     checkEqual(badChannelUpgrade.code, 50169, "升级链称号同样不能被贵族挂（409 50169）", badChannelUpgrade.message);
     check(badChannelUpgrade.message.includes("称号升级"), "消息点名「称号升级」", badChannelUpgrade.message);
 
-    const markNoble = await api("PATCH", "admin/titles/2", {
+    const markNoble = await api("PATCH", `admin/titles/${TITLE_B}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { acquireChannel: "noble" },
@@ -289,24 +296,24 @@ async function startApp() {
     checkEqual(markNoble.code, 0, "无引用称号标 noble → 200（预备位先标后挂）", markNoble.message);
     checkEqual(markNoble.data && markNoble.data.acquireChannel, "noble", "渠道回执 noble");
 
-    const markGrant = await api("PATCH", "admin/titles/2", {
+    const markGrant = await api("PATCH", `admin/titles/${TITLE_B}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { acquireChannel: "grant" },
     });
     checkEqual(markGrant.code, 0, "无引用称号从 noble 改走 → 200（自由改走，不卡死）", markGrant.message);
 
-    const remarkNoble = await api("PATCH", "admin/titles/2", { token: adminToken, zoneId: ADMIN_ZONE, body: { acquireChannel: "noble" } });
+    const remarkNoble = await api("PATCH", `admin/titles/${TITLE_B}`, { token: adminToken, zoneId: ADMIN_ZONE, body: { acquireChannel: "noble" } });
     checkEqual(remarkNoble.code, 0, "重新标回 noble", remarkNoble.message);
     const linkTitle2 = await api("PATCH", `admin/nobles/${bronze.data.id}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { titleId: 2 },
+      body: { titleId: TITLE_B },
     });
     checkEqual(linkTitle2.code, 0, "贵族挂 noble 渠道称号 → 200", linkTitle2.message);
-    checkEqual(linkTitle2.data && linkTitle2.data.titleId, 2, "关联已换成称号 2");
+    checkEqual(linkTitle2.data && linkTitle2.data.titleId, TITLE_B, "关联已换成备用称号");
 
-    const leaveWhileLinked = await api("PATCH", "admin/titles/2", {
+    const leaveWhileLinked = await api("PATCH", `admin/titles/${TITLE_B}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { acquireChannel: "upgrade" },
@@ -318,10 +325,10 @@ async function startApp() {
     const relinkTitle1 = await api("PATCH", `admin/nobles/${bronze.data.id}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { titleId: 1 },
+      body: { titleId: TITLE_A },
     });
     checkEqual(relinkTitle1.code, 0, "贵族档换回称号 1（后续段按它验注入）", relinkTitle1.message);
-    const resetTitle2 = await api("PATCH", "admin/titles/2", {
+    const resetTitle2 = await api("PATCH", `admin/titles/${TITLE_B}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { acquireChannel: "unavailable" },
@@ -339,7 +346,7 @@ async function startApp() {
     checkEqual(atBronze.code, 0, "角色详情能读", atBronze.message);
     checkList(
       atBronze.data && atBronze.data.data && atBronze.data.data.nobleTitles,
-      [1],
+      [TITLE_A],
       "额度 16 ≥ 10 → 注入青铜档的称号清单（存档文档内，与客户端读取同一落点）",
     );
     checkEqual(atBronze.data && atBronze.data.data && atBronze.data.data.nobleEffect && atBronze.data.data.nobleEffect.name, "青铜流光", "注入的特效是完整记录（客户端按它常驻播放）");
@@ -351,7 +358,7 @@ async function startApp() {
     const atGolden = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkList(
       atGolden.data && atGolden.data.data && atGolden.data.data.nobleTitles,
-      [1],
+      [TITLE_A],
       "升到黄金档（这一档没配称号）→ 青铜称号**仍然保留**（#1993：升档不回收低档称号）",
     );
     checkEqual(atGolden.data && atGolden.data.data && atGolden.data.data.nobleEffect, undefined, "高档没配特效 → 不注入特效（特效只认最高档）");
@@ -368,7 +375,7 @@ async function startApp() {
 
     group("二·五、达过的档全留：两档各配称号 → 升档后两个都拥有，低档称号仍可佩戴 / 激活");
 
-    const remarkTitle2 = await api("PATCH", "admin/titles/2", {
+    const remarkTitle2 = await api("PATCH", `admin/titles/${TITLE_B}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { acquireChannel: "noble" },
@@ -377,7 +384,7 @@ async function startApp() {
     const linkGoldenTitle = await api("PATCH", `admin/nobles/${golden.data.id}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { titleId: 2 },
+      body: { titleId: TITLE_B },
     });
     checkEqual(linkGoldenTitle.code, 0, "黄金档挂称号 2（两个档位各配一个称号）", linkGoldenTitle.message);
 
@@ -385,28 +392,28 @@ async function startApp() {
     let crossTier = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkList(
       crossTier.data && crossTier.data.data && crossTier.data.data.nobleTitles,
-      [1, 2],
+      [TITLE_A, TITLE_B],
       "额度过两档 → 称号清单 [1, 2]：青铜的没被黄金的顶掉（从低到高、去重）",
     );
 
     // 佩戴低档称号：旧实现只认最高档 → 409；#1993 起这是合法请求
     const wearLow = await api("POST", `roles/${roleId}/growth-wear`, {
       token: playerToken,
-      body: { kind: "title", slot: "worn", level: 1, revision: crossTier.data && crossTier.data.revision },
+      body: { kind: "title", slot: "worn", level: TITLE_A, revision: crossTier.data && crossTier.data.revision },
     });
     checkEqual(wearLow.code, 0, "佩戴低档称号（贵族 1 级配的）→ 200（旧实现只认最高档会 409 20042）", wearLow.message);
-    checkEqual(wearLow.data && wearLow.data.data && wearLow.data.data.titleWorn, 1, "佩戴槽落在低档称号");
+    checkEqual(wearLow.data && wearLow.data.data && wearLow.data.data.titleWorn, TITLE_A, "佩戴槽落在低档称号");
     const effectiveHigh = await api("POST", `roles/${roleId}/growth-wear`, {
       token: playerToken,
-      body: { kind: "title", slot: "effective", level: 2, revision: wearLow.data && wearLow.data.revision },
+      body: { kind: "title", slot: "effective", level: TITLE_B, revision: wearLow.data && wearLow.data.revision },
     });
     checkEqual(effectiveHigh.code, 0, "属性生效切到高档称号 → 200（两个槽位各指一档）", effectiveHigh.message);
-    checkEqual(effectiveHigh.data && effectiveHigh.data.data && effectiveHigh.data.data.titleEffective, 2, "生效槽落在高档称号");
+    checkEqual(effectiveHigh.data && effectiveHigh.data.data && effectiveHigh.data.data.titleEffective, TITLE_B, "生效槽落在高档称号");
 
     // 反证：清单外、链上也没有的档仍然被拒（守点不是恒真）
     const wearUnreached = await api("POST", `roles/${roleId}/growth-wear`, {
       token: playerToken,
-      body: { kind: "title", slot: "worn", level: 9999, revision: effectiveHigh.data && effectiveHigh.data.revision },
+      body: { kind: "title", slot: "worn", level: GHOST_ID, revision: effectiveHigh.data && effectiveHigh.data.revision },
     });
     checkEqual(wearUnreached.status, 409, "不在授予清单也不在升级链上的档 → 409（佩戴校验没被放空）", `${wearUnreached.status} / ${wearUnreached.message}`);
     checkEqual(wearUnreached.code, 20042, "错误码 GROWTH_WEAR_INVALID（20042）");
@@ -415,10 +422,10 @@ async function startApp() {
     const unbindGolden = await api("PATCH", `admin/nobles/${golden.data.id}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { titleId: 0 },
+      body: { titleId: "" },
     });
     checkEqual(unbindGolden.code, 0, "黄金档解绑称号（夹具复位）", unbindGolden.message);
-    const resetTitle2Again = await api("PATCH", "admin/titles/2", {
+    const resetTitle2Again = await api("PATCH", `admin/titles/${TITLE_B}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { acquireChannel: "unavailable" },
@@ -427,7 +434,7 @@ async function startApp() {
     crossTier = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkList(
       crossTier.data && crossTier.data.data && crossTier.data.data.nobleTitles,
-      [1],
+      [TITLE_A],
       "改档后下一读就换：只剩青铜称号（授予读时现算、不落库）",
     );
 
@@ -509,11 +516,11 @@ async function startApp() {
 
     group("四、删除保护：被贵族档引用的称号 / 特效拒删并点名");
 
-    const delTitle = await api("DELETE", "admin/titles/1", { token: adminToken, zoneId: ADMIN_ZONE });
+    const delTitle = await api("DELETE", `admin/titles/${TITLE_A}`, { token: adminToken, zoneId: ADMIN_ZONE });
     checkEqual(delTitle.status, 409, "删被贵族档关联的称号 → 409", `${delTitle.status} / ${delTitle.message}`);
     checkEqual(delTitle.code, 50167, "码是 50167（称号被贵族档占用）");
 
-    const delEffect = await api("DELETE", "admin/effects/14", { token: adminToken, zoneId: ADMIN_ZONE });
+    const delEffect = await api("DELETE", `admin/effects/${EFFECT_ID}`, { token: adminToken, zoneId: ADMIN_ZONE });
     checkEqual(delEffect.status, 409, "删被贵族档关联的特效 → 409", `${delEffect.status} / ${delEffect.message}`);
     checkEqual(delEffect.code, 50155, "码是 50155（特效仍被引用）");
     check(String(delEffect.message).includes("贵族档"), "409 消息点名「贵族档」", delEffect.message);
@@ -521,20 +528,20 @@ async function startApp() {
     const unbindTitle = await api("PATCH", `admin/nobles/${bronze.data.id}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { titleId: 0 },
+      body: { titleId: "" },
     });
-    checkEqual(unbindTitle.code, 0, "解绑称号（titleId → 0）", unbindTitle.message);
+    checkEqual(unbindTitle.code, 0, "解绑称号（titleId → 空串）", unbindTitle.message);
     checkEqual(unbindTitle.data && unbindTitle.data.title, null, "解绑后 title 为 null");
-    const delTitleAgain = await api("DELETE", "admin/titles/1", { token: adminToken, zoneId: ADMIN_ZONE });
+    const delTitleAgain = await api("DELETE", `admin/titles/${TITLE_A}`, { token: adminToken, zoneId: ADMIN_ZONE });
     checkEqual(delTitleAgain.code, 0, "解绑之后称号能删", delTitleAgain.message);
 
     const unbindEffect = await api("PATCH", `admin/nobles/${bronze.data.id}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { effectId: 0 },
+      body: { effectId: "" },
     });
-    checkEqual(unbindEffect.code, 0, "解绑特效（effectId → 0）", unbindEffect.message);
-    const delEffectAgain = await api("DELETE", "admin/effects/14", { token: adminToken, zoneId: ADMIN_ZONE });
+    checkEqual(unbindEffect.code, 0, "解绑特效（effectId → 空串）", unbindEffect.message);
+    const delEffectAgain = await api("DELETE", `admin/effects/${EFFECT_ID}`, { token: adminToken, zoneId: ADMIN_ZONE });
     checkEqual(delEffectAgain.code, 0, "解绑之后特效能删", delEffectAgain.message);
 
     //#endregion

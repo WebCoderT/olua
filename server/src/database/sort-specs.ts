@@ -104,7 +104,7 @@ export const MAIL_SORT: SortSpec<"toEmail" | "status" | "attempts" | "sentAt" | 
  */
 export const TITLE_SORT: SortSpec<"id" | "label" | "bindGold" | "acquireChannel" | "updatedAt"> = {
   columns: {
-    id: "id",
+    id: "rowid",
     label: "label",
     bindGold: "bind_gold",
     acquireChannel: "acquire_channel",
@@ -192,7 +192,7 @@ export const EQUIPMENT_SORT: SortSpec<"id" | "slot" | "level" | "sellPrice" | "u
 /** 药品配置列表（#253）：默认按 id 升序（血药组在前、蓝药组在后的分组习惯） */
 export const DRUG_SORT: SortSpec<"id" | "label" | "level" | "sellPrice" | "updatedAt"> = {
   columns: {
-    id: "id",
+    id: "rowid",
     label: "label",
     level: "level",
     sellPrice: "sell_price",
@@ -219,7 +219,7 @@ export const MONEY_ITEM_SORT: SortSpec<"id" | "label" | "currency" | "amount" | 
 /** 礼包列表（#2170）：默认按 id 升序，运营按礼包 id/label 查找 */
 export const GIFT_PACK_SORT: SortSpec<"id" | "label" | "sellPrice" | "updatedAt"> = {
   columns: {
-    id: "id",
+    id: "rowid",
     label: "label",
     sellPrice: "sell_price",
     updatedAt: "updated_at",
@@ -247,7 +247,7 @@ export const LEVEL_SCROLL_SORT: SortSpec<
 /** 技能书列表（#2164）：默认按物品 id 升序，运营按书查找 */
 export const SKILL_BOOK_SORT: SortSpec<"id" | "label" | "skillId" | "updatedAt"> = {
   columns: {
-    id: "id",
+    id: "rowid",
     label: "label",
     skillId: "skill_id",
     updatedAt: "updated_at",
@@ -273,7 +273,7 @@ export const RETURN_STONE_SORT: SortSpec<
   "id" | "label" | "targetMapId" | "sellPrice" | "updatedAt"
 > = {
   columns: {
-    id: "id",
+    id: "rowid",
     label: "label",
     targetMapId: "target_map_id",
     sellPrice: "sell_price",
@@ -343,7 +343,7 @@ export const NOBLE_SORT: SortSpec<"id" | "label" | "threshold" | "updatedAt"> = 
 /** 传送点模板列表（#1472）：默认按 id 升序（自增主键，运营按创建顺序翻页） */
 export const TELEPORT_SORT: SortSpec<"id" | "label" | "updatedAt"> = {
   columns: {
-    id: "id",
+    id: "rowid",
     label: "label",
     updatedAt: "updated_at",
   },
@@ -354,7 +354,7 @@ export const TELEPORT_SORT: SortSpec<"id" | "label" | "updatedAt"> = {
 /** 物品与材料列表（#255）：默认按 id 升序（物品 id 的字典序即分组习惯） */
 export const ITEM_SORT: SortSpec<"id" | "type" | "label" | "sellPrice" | "updatedAt"> = {
   columns: {
-    id: "id",
+    id: "rowid",
     type: "type",
     label: "label",
     sellPrice: "sell_price",
@@ -381,7 +381,7 @@ export const MONSTER_SORT: SortSpec<"id" | "label" | "tier" | "level" | "maxHp" 
 /** NPC 基础数据列表（#258）：默认按 id 升序（id 的分段习惯即功能分组） */
 export const NPC_SORT: SortSpec<"id" | "label" | "updatedAt"> = {
   columns: {
-    id: "id",
+    id: "rowid",
     label: "label",
     updatedAt: "updated_at",
   },
@@ -416,13 +416,14 @@ export const MONSTER_DROP_SORT: SortSpec<"monsterKey" | "source" | "updatedAt"> 
 };
 
 /**
- * 技能列表（#367）：默认按 id 的**数值序** —— id 是数字字符串，TEXT 排序会
- * 1000,1001,1002,1010,1011,9001… 之外还会把 9001 排到 1001 前面；
- * 角色技能用 1000 段、怪物技能用 9000 段，数值序天然把两边分块（owner 另有筛选）
+ * 技能列表（#367）：默认按创建顺序（`rowid`）
+ *
+ * 主键统一 UUID（TEXT）之后按 id 排只会得到字典序（等于随机顺序），
+ * 旧口径的「数字段位分块」已不存在 —— 归属看 `owner` 列，列表按创建顺序更稳定
  */
 export const SKILL_SORT: SortSpec<"id" | "owner" | "label" | "levelReq" | "cooldown" | "updatedAt"> = {
   columns: {
-    id: "CAST(id AS INTEGER)",
+    id: "rowid",
     owner: "owner",
     label: "label",
     levelReq: "level_req",
@@ -433,10 +434,10 @@ export const SKILL_SORT: SortSpec<"id" | "owner" | "label" | "levelReq" | "coold
   defaultOrder: "asc",
 };
 
-/** 状态列表（#367）：默认按 id 数值序（角色 2000 段 / 怪物 3000 段，与技能同一动线） */
+/** 状态列表（#367）：默认按创建顺序（`rowid`，与技能同一口径；归属看 `owner` 列） */
 export const STATUS_SORT: SortSpec<"id" | "owner" | "label" | "duration" | "updatedAt"> = {
   columns: {
-    id: "CAST(id AS INTEGER)",
+    id: "rowid",
     owner: "owner",
     label: "label",
     duration: "duration",
@@ -449,7 +450,7 @@ export const STATUS_SORT: SortSpec<"id" | "owner" | "label" | "duration" | "upda
 /** 任务配置列表（#396）：默认按 id 数值序（主线 8001~8099 与 8110 起 / 日常 8100~8109，与技能同一动线） */
 export const QUEST_SORT: SortSpec<"id" | "kind" | "label" | "minLevel" | "updatedAt"> = {
   columns: {
-    id: "CAST(id AS INTEGER)",
+    id: "rowid",
     kind: "kind",
     label: "label",
     minLevel: "min_level",
@@ -526,7 +527,7 @@ export const EFFECT_SORT: SortSpec<"id" | "name" | "updatedAt"> = {
 /** 怪物卡片定义（#2147）：默认按 id 升序，与后台陈列的「按 monster_id 找卡」直觉一致 */
 export const MONSTER_CARD_SORT: SortSpec<"id" | "monsterId" | "quality" | "maxStar" | "updatedAt"> = {
   columns: {
-    id: "id",
+    id: "rowid",
     monsterId: "monster_id",
     quality: "quality",
     maxStar: "max_star",

@@ -383,8 +383,8 @@ export interface PlayerAppearance {
   w: string;
   /** 时装 id（缩写 `f`；"" = 没穿时装） */
   f: string;
-  /** 佩戴称号档（缩写 `ti`，#1978；0 = 未佩戴，不挂名牌动画） */
-  ti: number;
+  /** 佩戴称号 id（缩写 `ti`，#1978；空串 = 未佩戴，不挂名牌动画） */
+  ti: string;
   /** 军衔阶数（缩写 `rk`，#1978；0 = 未授衔，头顶红字留空） */
   rk: number;
   /** 贵族常驻特效记录（缩写 `ne`，#1978；与 SkillEffectSeedLike 同形，null = 没配） */
@@ -400,7 +400,7 @@ export interface PlayerAppearance {
  * 不在客户端另写一份解析。
  */
 export interface NobleEffectLike {
-  id: number;
+  id: string;
   name: string;
   resource: string;
   action?: string;
@@ -808,7 +808,7 @@ export interface RoleAuthorityUpdate {
   /** 角色破甲率（0~1，#2202）：卡片累积，服务端现算随帧下发；缺省时保持本地默认 0 */
   defIgnore?: number;
   /** 成长线阶位（#551）：称号 / 战魂 / 军衔 —— 后台改完不重进也能看到 */
-  title?: number;
+  title?: string;
   soulOfWar?: number;
   rank?: number;
   /**
@@ -817,8 +817,8 @@ export interface RoleAuthorityUpdate {
    * 可选（老服务端不带）：缺键时保持本地值 —— 老档读档时已按回落规则兜过底。
    * 外显渲染读 `titleWorn` / `soulWorn`（0 = 隐藏），属性跟服务端重算值走。
    */
-    titleWorn?: number;
-    titleEffective?: number;
+    titleWorn?: string;
+    titleEffective?: string;
     soulWorn?: number;
     soulEffective?: number;
     /**
@@ -826,7 +826,7 @@ export interface RoleAuthorityUpdate {
      * #1993 起称号是**整份清单**（额度达过的每一档，升档不回收低档），帧到了就整份覆盖。
      * 与 HTTP 详情接口同一份注入（服务端 `nobleGrantOf`）；可选（老服务端不带时保持本地值）。
      */
-    nobleTitles?: number[];
+    nobleTitles?: string[];
     nobleEffect?: NobleEffectRecord;
     nobleDiscount?: number;
   /**
@@ -1430,7 +1430,7 @@ export default class CombatChannel {
     const result: MapEnterResult = {
       mapId,
       ok: payload.ok === true,
-      field: payload.field === "level" ? payload.field : undefined,
+      field: payload.field === "level" || payload.field === "dungeon" ? payload.field : undefined,
       need: typeof payload.need === "number" && Number.isFinite(payload.need) ? payload.need : undefined,
       mapLabel: typeof payload.mapLabel === "string" ? payload.mapLabel : undefined,
     };
@@ -1562,8 +1562,8 @@ export default class CombatChannel {
 export interface MapEnterResult {
   mapId: string;
   ok: boolean;
-  /** 缺哪一项（`ok = true` 时没有）；`unknown` = 图不存在，`start` = 还没有位置记录、只准进新手村 */
-  field?: "level" | "unknown" | "start";
+  /** 缺哪一项（`ok = true` 时没有）；`unknown` = 图不存在，`start` = 还没有位置记录、只准进新手村，`dungeon` = 副本地图不能直接进 */
+  field?: "level" | "unknown" | "start" | "dungeon";
   /** 这张图要求的值（`ok = true` 时没有） */
   need?: number;
   /** 图名（提示里要用） */

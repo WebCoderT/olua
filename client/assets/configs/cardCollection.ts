@@ -10,7 +10,8 @@ import { goodDetailRowLabel } from "./good-detail-rows";
  */
 export type CardCollectionCategory = "all" | "common" | "rare" | "legend" | "collectible" | "special";
 export type CardCollectionEntry = {
-  id: number;
+  /** 卡片 id（来自服务端 monster_cards.id，UUID；与 roleCards.cardId / 掉落 goodId 同一口径） */
+  id: string;
   name: string;
   category: CardCollectionCategory;
   /** 卡面资源 key（来自服务端 monster_cards.icon），缺省时按 id 拼 card/<id> */

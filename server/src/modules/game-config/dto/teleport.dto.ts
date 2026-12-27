@@ -21,8 +21,8 @@ const MAX_OFFSET = 4000;
 
 /** 管理端看到的一条传送点模板 */
 export class TeleportDto {
-  @ApiProperty({ description: "模板 id（自增主键）" })
-  id: number;
+  @ApiProperty({ description: "模板 id（UUID）" })
+  id: string;
 
   @ApiProperty({ description: "名字（运营文案，如「洞穴入口」）" })
   label: string;
@@ -218,7 +218,7 @@ export class TeleportAnimationsDto {
 /** 删除传送点模板的结果（删掉了几行） */
 export class RemoveTeleportResultDto {
   @ApiProperty({ description: "被删除的模板 id" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "实际删除的行数（正常为 1；0 说明刚被别人删掉了）" })
   removed: number;

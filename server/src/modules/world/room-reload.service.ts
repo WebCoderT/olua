@@ -47,7 +47,7 @@ export class RoomReloadService implements OnApplicationBootstrap, OnApplicationS
   private readonly logger = new Logger(RoomReloadService.name);
   private timer: NodeJS.Timeout | null = null;
   /** 请求 id → 已经失败的次数（只在内存里：进程重启后从 0 重数，比落库一列中间态简单） */
-  private readonly attempts = new Map<number, number>();
+  private readonly attempts = new Map<string, number>();
 
   constructor(
     private readonly config: ConfigService,
@@ -79,7 +79,7 @@ export class RoomReloadService implements OnApplicationBootstrap, OnApplicationS
     this.trimHistory(now);
   }
 
-  private execute(id: number, roomId: string, mode: ReloadMode, forced: boolean, watched: boolean): void {
+  private execute(id: string, roomId: string, mode: ReloadMode, forced: boolean, watched: boolean): void {
     try {
       const result = this.world.reloadRoom(roomId, forced, mode);
       this.attempts.delete(id);

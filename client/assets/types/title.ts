@@ -26,10 +26,10 @@ export interface TitleLevelConfig {
   /**
    * 行 id（服务端分配；#1727 起称号没有「等级号」了）
    *
-   * 它只是这一行的身份：**不是「第几档」**。先后顺序只由 `upgradeOrder` 决定，
-   * 玩家的 `title` / `titleWorn` / `titleEffective` 记的也是这个数。
+   * 它只是这一行的身份（服务端分配的 UUID）：**不是「第几档」**。先后顺序只由
+   * `upgradeOrder` 决定，玩家的 `title` / `titleWorn` / `titleEffective` 记的也是这个 id。
    */
-  id: number;
+  id: string;
   /** 名称（与素材画面上烙的字一致，如「飞龙在天」） */
   label: string;
   /** 描述 */

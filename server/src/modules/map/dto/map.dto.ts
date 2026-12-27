@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Max, MaxLength, Min, MinLength } from "class-validator";
 import {
   COLLISION_POLY_LIMITS,
   INSTANCE_LIMITS,
@@ -94,7 +94,7 @@ export class MapSpawnAreaOverflowDto {
  */
 export class MapCollisionDto {
   @ApiProperty({ description: "行 id（改 / 删用它定位；碰撞多边形没有名字）" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "顶点序列 [[x,y],...]（世界坐标；原点 = 地图左上角，y 轴向上故 y 为负）", type: "array", items: { type: "array", items: { type: "number" } } })
   points: number[][];
@@ -176,7 +176,7 @@ export class MapCollisionDeletedDto {
   deleted: boolean;
 
   @ApiProperty({ description: "被删掉的碰撞盒行 id" })
-  id: number;
+  id: string;
 }
 
 /**
@@ -201,8 +201,8 @@ export class MapCollisionPolygonDto {
  * 新建 / 修改时同样是这个判据，越界直接拒（不是告警）。
  */
 export class MapSpawnAreaDto {
-  @ApiProperty({ description: "行 id（导入顺序，发牌可复现）" })
-  id: number;
+  @ApiProperty({ description: "行 id（改 / 删用它定位）" })
+  id: string;
 
   @ApiProperty({ description: "区域名（Tiled 对象名）" })
   name: string;
@@ -258,7 +258,7 @@ export class MapSpawnAreaDto {
  */
 export class MapNpcDto {
   @ApiProperty({ description: "点位行 id（改 / 删用它定位；换 NPC 时 id 不变）" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "NPC id（npcs 表主键；客户端据此查外观与点击行为）" })
   npcId: string;
@@ -349,7 +349,7 @@ export class MapNpcDeletedDto {
   deleted: boolean;
 
   @ApiProperty({ description: "被删掉的点位行 id" })
-  id: number;
+  id: string;
 }
 
 /** 清掉复活点的结果 */
@@ -414,10 +414,10 @@ export class MapNpcPointDto {
  */
 export class MapConfigTeleportDto {
   @ApiProperty({ description: "放置 id（同一张图内唯一，客户端可拿它做 key）" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "引用的传送点模板 id（排查用：这条外观来自哪个模板）" })
-  teleportId: number;
+  teleportId: string;
 
   @ApiProperty({ description: "显示名（运营填，模板名的覆盖值）" })
   label: string;
@@ -499,10 +499,10 @@ export class MapSummaryDto {
   @ApiProperty({ description: "地图名" })
   label: string;
 
-  @ApiProperty({ description: "类型码（0 安全 / 1 野外 / 2 Boss）" })
+  @ApiProperty({ description: "类型码（0 安全 / 1 野外 / 2 Boss / 3 副本地图）" })
   type: string;
 
-  @ApiProperty({ description: "类型名（安全地图 / 野外地图 / Boss地图）" })
+  @ApiProperty({ description: "类型名（安全地图 / 野外地图 / Boss地图 / 副本地图）" })
   typeLabel: string;
 
   @ApiProperty({ description: "进入所需等级（0 = 不限）" })
@@ -582,7 +582,7 @@ export class MapConfigDto {
   @ApiProperty({ description: "地图名" })
   label: string;
 
-  @ApiProperty({ description: "类型码（0 安全 / 1 野外）" })
+  @ApiProperty({ description: "类型码（0 安全 / 1 野外 / 2 Boss / 3 副本地图）" })
   type: string;
 
   @ApiProperty({ description: "类型名" })
@@ -654,7 +654,7 @@ export class MapTypeGroupDto {
   @ApiProperty({ description: "类型码" })
   type: string;
 
-  @ApiProperty({ description: "类型名（安全地图 / 野外地图）" })
+  @ApiProperty({ description: "类型名（安全地图 / 野外地图 / Boss地图 / 副本地图）" })
   label: string;
 }
 
@@ -682,7 +682,7 @@ export class MapInitialDto {
 export class SaveMapInitialDto {
   @ApiProperty({ description: "地图 id：必须是安全地图且进入等级 ≤ 1（新角色恒 1 级）" })
   @IsString({ message: "地图 id 必须是字符串" })
-  @Length(1, 32, { message: "地图 id 不能为空" })
+  @Length(1, 64, { message: "地图 id 不能为空" })
   mapId: string;
 }
 
@@ -879,7 +879,7 @@ export class MapSpawnAreaDeletedDto {
   deleted: boolean;
 
   @ApiProperty({ description: "被删掉的行 id" })
-  id: number;
+  id: string;
 }
 
 //#region 单图热重载（#809 / 收 #669）
@@ -931,7 +931,7 @@ export class ReloadWorldDto {
 /** 一次重载请求的回执（管理端据此显示「已排队 / 已执行」与「有多少人在里面」） */
 export class MapReloadResultDto {
   @ApiProperty({ description: "请求行 id（重复请求合并时是**同一条**的 id）" })
-  requestId: number;
+  requestId: string;
 
   @ApiProperty({ description: "与已有的 pending 请求合并了（运营连点两下只重播一次）" })
   @IsBoolean()
@@ -1186,7 +1186,7 @@ export class CreateInstanceDto {
   })
   @IsOptional()
   @IsString({ message: "散场图必须是地图 id" })
-  @Length(1, 32, { message: "散场图 id 长度不合法" })
+  @Length(1, 64, { message: "散场图 id 长度不合法" })
   originMapId?: string;
 
   @ApiPropertyOptional({
@@ -1292,13 +1292,7 @@ export class CloseInstanceDto {
  * 既没法与资源目录对应，也没法在任务/传送配置里提前写死。
  */
 export class CreateMapDto {
-  @ApiProperty({ description: "新地图 id（数字串或带后缀的短名，如 0-2；不能与已有地图重复）", maxLength: 32 })
-  @IsString({ message: "地图 id 必须是字符串" })
-  @Length(1, 32, { message: "地图 id 不能为空且不超过 32 个字符" })
-  @Matches(/^[0-9A-Za-z_-]+$/, { message: "地图 id 只能包含数字、字母、下划线和短横线" })
-  id: string;
-
-  @ApiProperty({ description: "地图名称（显示在传送弹窗 / 小地图 / 公告里）", maxLength: MAP_LABEL_MAX_LENGTH })
+    @ApiProperty({ description: "地图名称（显示在传送弹窗 / 小地图 / 公告里）", maxLength: MAP_LABEL_MAX_LENGTH })
   @IsString({ message: "地图名称必须是字符串" })
   @Length(1, MAP_LABEL_MAX_LENGTH, { message: `地图名称不能为空且不超过 ${MAP_LABEL_MAX_LENGTH} 个字` })
   label: string;
@@ -1418,14 +1412,14 @@ export class MapDeletedDto {
  * - 页面上要把 `landingFrom` 讲出来，否则运营会以为落点是随手填的。
  */
 export class MapTeleportDto {
-  @ApiProperty({ description: "放置 id（自增主键）" })
-  id: number;
+  @ApiProperty({ description: "放置行 id（UUID）" })
+  id: string;
 
   @ApiProperty({ description: "所在图的 mapId" })
   mapId: string;
 
   @ApiProperty({ description: "引用的传送点模板 id" })
-  teleportId: number;
+  teleportId: string;
 
   @ApiProperty({ description: "该放置的显示名（默认取模板名，可改）" })
   label: string;
@@ -1457,8 +1451,8 @@ export class MapTeleportDto {
   })
   landingFrom: "pair" | "revive" | "center";
 
-  @ApiProperty({ description: "目标图那扇回程门的放置 id（没有回程门时为 null）", type: Number, nullable: true })
-  backTeleportId: number | null;
+  @ApiProperty({ description: "目标图那扇回程门的放置 id（没有回程门时为 null）", type: String, nullable: true })
+  backTeleportId: string | null;
 
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
@@ -1503,9 +1497,8 @@ export class MapTeleportDto {
  */
 export class CreateMapTeleportDto {
   @ApiProperty({ description: "引用的传送点模板 id" })
-  @IsInt({ message: "传送点模板必须是整数 id" })
-  @Min(1, { message: "传送点模板 id 必须大于 0" })
-  teleportId: number;
+  @IsString({ message: "传送点模板 id 必须是字符串" })
+  teleportId: string;
 
   @ApiPropertyOptional({
     description: "显示名（缺省取模板名；想同一套素材叫「东门」「西门」时填它）",
@@ -1549,9 +1542,8 @@ export class CreateMapTeleportDto {
 export class UpdateMapTeleportDto {
   @ApiPropertyOptional({ description: "引用的传送点模板 id（不传则不改）" })
   @IsOptional()
-  @IsInt({ message: "传送点模板必须是整数 id" })
-  @Min(1, { message: "传送点模板 id 必须大于 0" })
-  teleportId?: number;
+  @IsString({ message: "传送点模板 id 必须是字符串" })
+  teleportId?: string;
 
   @ApiPropertyOptional({ description: "显示名（不传则不改）", maxLength: TELEPORT_LABEL_MAX })
   @IsOptional()
@@ -1590,7 +1582,7 @@ export class UpdateMapTeleportDto {
 /** 删除地图上的一处传送点 */
 export class RemoveMapTeleportResultDto {
   @ApiProperty({ description: "被删除的放置 id" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "实际删除的行数（正常为 1；0 说明刚被别人删掉了）" })
   removed: number;

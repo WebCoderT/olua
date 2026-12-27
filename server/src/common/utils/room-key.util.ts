@@ -16,7 +16,7 @@
  * ===========================================================================
  * - `"0"`      公共线（`PUBLIC_SLOT`）—— **第③刀只实现这一档**
  * - `"1".."N"` 分线（第④刀）
- * - `"i<seq>"` 副本（第④刀；`i` 是 instance 的首字母，与分线的纯数字区分开）
+ * - `"i<id>"` 副本（第④刀；`i` 是 instance 的首字母，<id> 是 map_instances.id 的 UUID）
  *
  * 老键 `zone:mapId`（两段）等价于 `zone:mapId:0` —— `splitRoomKey()` 容忍两段，
  * 这样**存量日志与老 e2e 断言**不用改；新代码一律走 `roomKey()` 生成三段。
@@ -67,18 +67,17 @@ export function isInstanceSlot(slot: string): boolean {
 }
 
 /**
- * 副本的 slot（`instanceSlotOf(7) === "i7"`）
+ * 副本的 slot（`instanceSlotOf("<uuid>") === "i<uuid>"`）
  *
- * 序号就是 `map_instances.id`（自增、AUTOINCREMENT 不复用）：重启后新开的副本
- * 从 `max(id)` 往后接，不会与内存 / 日志里出现过的 id 撞车。**生成只此一份**，
- * 副本表、房间键、e2e 三处不许自己拼 `"i" + n`。
+ * 后缀就是 `map_instances.id`（UUID，不复用）：不会与内存 / 日志里出现过的 id 撞车。
+ * **生成只此一份**，副本表、房间键、e2e 三处不许自己拼 `"i" + id`。
  *
- * 反方向不用在这里再开一个函数：`slot` 原样就是 `"i7"`，要知道序号直接
- * `Number(slot.slice(1))`（判它是副本用 `isInstanceSlot`）—— 曾经写过一个
+ * 反方向不用在这里再开一个函数：`slot` 原样就是 `"i<uuid>"`，要知道实例 id 直接
+ * `slot.slice(1)`（判它是副本用 `isInstanceSlot`）—— 曾经写过一个
  * `instanceSeqOf` 解析函数，没人用就删了，别再加回来。
  */
-export function instanceSlotOf(seq: number): string {
-  return `i${seq}`;
+export function instanceSlotOf(id: string): string {
+  return `i${id}`;
 }
 
 /**

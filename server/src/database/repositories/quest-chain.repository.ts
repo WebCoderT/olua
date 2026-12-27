@@ -2,6 +2,10 @@ import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
 import { QuestChainNodeRow, QuestChainRow } from "../rows";
 
+/** 链列（主键 `id` 就是 UUID）；带表别名版给 join 查询用（`chainOfQuest`） */
+const CHAIN_COLUMNS = "id, label, kind, enabled, sort_order, updated_at";
+const CHAIN_COLUMNS_C = "c.id, c.label, c.kind, c.enabled, c.sort_order, c.updated_at";
+
 /**
  * 任务链数据访问（#2183）
  *
@@ -14,6 +18,9 @@ import { QuestChainNodeRow, QuestChainRow } from "../rows";
  * QuestService.prevClaimed 都读它）。链节点增删/调序后由管理端调 `syncPrevOfChain`
  * 回写：链首 prev 清空、其余 prev = 上一节点 id。这样两处判据永远同源，
  * 不需要客户端理解「链」这个概念。
+ *
+ * ## 主键（2026-12-27 统一 UUID）
+ * 表里 `id` 是 UUID 主键；`quest_chain_nodes` 的 `chain_id` / `quest_id` 存的也是 UUID。
  */
 @Injectable()
 export class QuestChainRepository {
@@ -22,11 +29,13 @@ export class QuestChainRepository {
   // —— 链 ——
 
   listChains(): QuestChainRow[] {
-    return this.db.all<QuestChainRow>("SELECT * FROM quest_chains ORDER BY sort_order ASC, id ASC");
+    return this.db.all<QuestChainRow>(
+      `SELECT ${CHAIN_COLUMNS} FROM quest_chains ORDER BY sort_order ASC, id ASC`,
+    );
   }
 
   findChain(id: string): QuestChainRow | undefined {
-    return this.db.get<QuestChainRow>("SELECT * FROM quest_chains WHERE id = ?", [id]);
+    return this.db.get<QuestChainRow>(`SELECT ${CHAIN_COLUMNS} FROM quest_chains WHERE id = ?`, [id]);
   }
 
   insertChain(row: QuestChainRow): void {
@@ -71,7 +80,7 @@ export class QuestChainRepository {
   /** 某任务在哪个启用链上（一个任务只应属于一条启用链；多条时取 sort_order 最小那条） */
   chainOfQuest(questId: string): QuestChainRow | undefined {
     return this.db.get<QuestChainRow>(
-      `SELECT c.* FROM quest_chains c
+      `SELECT ${CHAIN_COLUMNS_C} FROM quest_chains c
        JOIN quest_chain_nodes n ON n.chain_id = c.id
        WHERE n.quest_id = ? AND c.enabled = 1
        ORDER BY c.sort_order ASC, c.id ASC LIMIT 1`,
@@ -154,7 +163,7 @@ export class QuestChainRepository {
   /** 启用链按 sort_order 升序（补接当前环用；v1 只有一条，结构支持多条） */
   enabledChains(): QuestChainRow[] {
     return this.db.all<QuestChainRow>(
-      "SELECT * FROM quest_chains WHERE enabled = 1 ORDER BY sort_order ASC, id ASC",
+      `SELECT ${CHAIN_COLUMNS} FROM quest_chains WHERE enabled = 1 ORDER BY sort_order ASC, id ASC`,
     );
   }
 

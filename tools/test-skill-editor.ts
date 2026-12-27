@@ -466,15 +466,15 @@ check(
   "目标那栏的禁用以 targetDisabled 为准（自身 / 怪物两类；基础攻击已不再整块锁，#1755）",
 );
 
-// 提交口径：禁用不等于不提交 —— 禁用的控件里残留的旧值照样会发出去，所以必须压 0
+// 提交口径：禁用不等于不提交 —— 禁用的控件里残留的旧值照样会发出去，所以必须压成空（不播）
 const editSubmit = methodBody(skillsPage, "const submit = async");
 check(
-  /targetEffectId: selfTargeted \|\| form\.owner !== "role" \? 0 :/.test(editSubmit),
-  "编辑提交：自身 / 怪物技能一律压 0（禁用不禁提交 = 残留旧值照样发）",
+  /targetEffectId: selfTargeted \|\| form\.owner !== "role" \? "" :/.test(editSubmit),
+  "编辑提交：自身 / 怪物技能一律压成空（禁用不禁提交 = 残留旧值照样发）",
 );
 check(
-  /targetEffectId: selfTargeted \|\| form\.owner !== "role" \? 0 : Number\(form\.targetEffectId\)/.test(skillsPage),
-  "新建提交：同一判据压 0（基础攻击不在其中 —— #1755 起两条特效都可配）",
+  /targetEffectId: selfTargeted \|\| form\.owner !== "role" \? "" : form\.targetEffectId/.test(skillsPage),
+  "新建提交：同一判据压成空（基础攻击不在其中 —— #1755 起两条特效都可配）",
 );
 check(
   (skillsPage.match(/targetDisabled=\{selfTargeted \|\| form\.owner !== "role"\}/g) || []).length === 2,

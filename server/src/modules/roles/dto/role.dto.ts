@@ -172,13 +172,13 @@ export class GrowthUpgradeResultDto extends RoleDto {
   @ApiProperty({ description: "本次升级消耗的绑定元宝" })
   consumed: number;
 
-  @ApiProperty({ description: "到达的阶位" })
-  gainedLevel: number;
+  @ApiProperty({ description: "到达的阶位（称号 = title id；战魂 / 军衔 = 阶数字符串）" })
+  gainedLevel: string;
 
   @ApiProperty({ description: "到达阶位的名称（称号名 / 战魂阶名 / 军衔衔名）" })
   gainedLabel: string;
 
-  static fromRow(row: RoleRow, onlineRoleId: string | null, consumed: number, gainedLevel: number, gainedLabel: string): GrowthUpgradeResultDto {
+  static fromRow(row: RoleRow, onlineRoleId: string | null, consumed: number, gainedLevel: string, gainedLabel: string): GrowthUpgradeResultDto {
     const dto = new GrowthUpgradeResultDto();
     Object.assign(dto, RoleDto.from(row, onlineRoleId));
     dto.consumed = consumed;

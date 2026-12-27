@@ -189,24 +189,34 @@ async function startApp() {
     check(role.code === 0 && !!roleId, "建号成功（使用接口要登录态 + revision）", role.message);
     check(Number(role.data && role.data.revision) >= 1, "建号带上 revision（乐观锁的起点）", String(role.data && role.data.revision));
 
-    /** 从 TMX 建一张图（#1446：地图行的唯一入口是解析 TMX） */
-    const createMap = async (id, label, type) => {
+    /** 从 TMX 建一张图（#1446：地图行的唯一入口是解析 TMX）；id 由服务端分配 */
+    const MAPS = {};
+    const createMap = async (tmxId, label, type) => {
       const res = await api("POST", "admin/maps", {
         token: adminToken,
         zoneId: ADMIN_ZONE,
-        body: { id, label, type, level: 0, tmxId: id },
+        body: { label, type, level: 0, tmxId },
       });
-      check(res.code === 0, `建图 ${id}（${label} / type=${type}）`, res.message);
+      check(res.code === 0, `建图 ${label}（TMX ${tmxId} / type=${type}）`, res.message);
+      if (res.data && res.data.id) MAPS[tmxId] = res.data.id;
       return res;
     };
 
     await createMap("920", "青溪村", "0");
     await createMap("921", "落霞城", "0");
     await createMap("922", "野狼谷", "1");
+    const MAP_A = MAPS["920"];
+    const MAP_B = MAPS["921"];
+    const MAP_C = MAPS["922"];
+    check(
+      [MAP_A, MAP_B, MAP_C].every((id) => typeof id === "string" && /^[0-9a-f-]{36}$/.test(id)),
+      "三张地图都拿到服务端分配的 UUID",
+      [MAP_A, MAP_B, MAP_C].join(","),
+    );
 
     /** 点复活点（回城石的落点就是它，不另配坐标） */
     const setRevive = async (id, cx, cy) => {
-      const res = await api("PUT", `admin/maps/${id}/revive-point`, {
+      const res = await api("PUT", `admin/maps/${MAPS[id] ?? id}/revive-point`, {
         token: adminToken,
         zoneId: ADMIN_ZONE,
         body: { cx, cy },
@@ -215,8 +225,8 @@ async function startApp() {
       return res;
     };
 
-    await setRevive("920", 120.5, -80.25);
-    await setRevive("921", 640, -512);
+    await setRevive(MAP_A, 120.5, -80.25);
+    await setRevive(MAP_B, 640, -512);
     // 922 故意不点：野外图不该有回城落点，也不该被回城石指向
 
     //#endregion
@@ -228,30 +238,32 @@ async function startApp() {
     const createdA = await api("POST", "admin/return-stones", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { targetMapId: "920" },
+      body: { targetMapId: MAP_A },
     });
     check(createdA.code === 0, "建「回青溪村」的石头（只传 targetMapId）", createdA.message);
-    checkEqual(createdA.data && createdA.data.id, "return_stone_920", "id 按目标图派生");
+    const stoneA = createdA.data && createdA.data.id;
+    check(typeof stoneA === "string" && /^[0-9a-f-]{36}$/.test(stoneA), "id 由服务端分配 UUID", String(stoneA));
     checkEqual(createdA.data && createdA.data.label, "回城石·青溪村", "名称按目标图派生");
-    checkEqual(createdA.data && createdA.data.targetMapId, "920", "目标图落库");
+    checkEqual(createdA.data && createdA.data.targetMapId, MAP_A, "目标图落库");
     checkEqual(createdA.data && createdA.data.maxStack, 9999, "堆叠缺省 9999（用户口径的最高堆叠）");
     checkEqual(createdA.data && createdA.data.sellPrice, 0, "售价缺省 0（不可出售）");
 
     const createdB = await api("POST", "admin/return-stones", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { targetMapId: "921", id: "return_stone_luoxia", label: "回城石·落霞城（绑）", maxStack: 9999, sellPrice: 500 },
+      body: { targetMapId: MAP_B, label: "回城石·落霞城（绑）", maxStack: 9999, sellPrice: 500 },
     });
     check(createdB.code === 0, "建第二颗（自定义 id / 名称 / 售价）", createdB.message);
-    checkEqual(createdB.data && createdB.data.id, "return_stone_luoxia", "自定义 id 原样落库");
-    checkEqual(createdB.data && createdB.data.targetMapId, "921", "第二颗指向另一张安全图");
+    const stoneB = createdB.data && createdB.data.id;
+    check(typeof stoneB === "string" && /^[0-9a-f-]{36}$/.test(stoneB) && stoneB !== stoneA, "入参自定义 id 被忽略，服务端另发一枚 UUID", String(stoneB));
+    checkEqual(createdB.data && createdB.data.targetMapId, MAP_B, "第二颗指向另一张安全图");
     checkEqual(createdB.data && createdB.data.sellPrice, 500, "售价落库");
 
     const listed = await api("GET", "admin/return-stones?page=1&size=50", { token: adminToken, zoneId: ADMIN_ZONE });
     check(listed.code === 0, "列表能读", listed.message);
     const listedIds = ((listed.data && listed.data.list) || []).map((item) => item.id).sort();
     check(
-      listedIds.join(",") === "return_stone_920,return_stone_luoxia",
+      listedIds.join(",") === [stoneA, stoneB].sort().join(","),
       "列表里两颗石头都在（多图 = 多行，不是一张图一颗的硬编码）",
       listedIds.join(","),
     );
@@ -261,14 +273,14 @@ async function startApp() {
       zoneId: ADMIN_ZONE,
     });
     const keywordIds = ((byKeyword.data && byKeyword.data.list) || []).map((item) => item.id);
-    check(keywordIds.length === 1 && keywordIds[0] === "return_stone_luoxia", "关键字按名称能筛到", keywordIds.join(","));
+    check(keywordIds.length === 1 && keywordIds[0] === stoneB, "关键字按名称能筛到", keywordIds.join(","));
 
-    const byTarget = await api("GET", "admin/return-stones?page=1&size=50&targetMapId=920", {
+    const byTarget = await api("GET", `admin/return-stones?page=1&size=50&targetMapId=${MAP_A}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
     const targetIds = ((byTarget.data && byTarget.data.list) || []).map((item) => item.id);
-    check(targetIds.length === 1 && targetIds[0] === "return_stone_920", "按目标图能筛到", targetIds.join(","));
+    check(targetIds.length === 1 && targetIds[0] === stoneA, "按目标图能筛到", targetIds.join(","));
 
     //#endregion
 
@@ -279,7 +291,7 @@ async function startApp() {
     const wildTarget = await api("POST", "admin/return-stones", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { targetMapId: "922" },
+      body: { targetMapId: MAP_C },
     });
     checkEqual(wildTarget.status, 409, "指向野外图 → 409");
     checkEqual(wildTarget.code, 50158, "码是 50158（目标图不可作为回城目标）");
@@ -297,10 +309,16 @@ async function startApp() {
     const duplicated = await api("POST", "admin/return-stones", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { targetMapId: "920" },
+      body: { targetMapId: MAP_A },
     });
-    checkEqual(duplicated.status, 409, "同图建第二颗（派生 id 撞上）→ 409");
-    checkEqual(duplicated.code, 50157, "码是 50157（id 已存在）");
+    check(
+      duplicated.code === 0 && duplicated.data && duplicated.data.id && duplicated.data.id !== stoneA,
+      "同图再建一颗拿到新 UUID（不再撞派生 id）",
+      `${duplicated.status}/${duplicated.data && duplicated.data.id}`,
+    );
+    if (duplicated.data && duplicated.data.id) {
+      await api("DELETE", `admin/return-stones/${duplicated.data.id}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    }
 
     const emptyTarget = await api("POST", "admin/return-stones", {
       token: adminToken,
@@ -312,7 +330,7 @@ async function startApp() {
     const tooBig = await api("POST", "admin/return-stones", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { targetMapId: "921", id: "return_stone_big", maxStack: 10000 },
+      body: { targetMapId: MAP_B, maxStack: 10000 },
     });
     check(tooBig.status === 400, "堆叠超过 9999 → 400（上限是硬约束）", `${tooBig.status} / ${tooBig.message}`);
 
@@ -322,34 +340,34 @@ async function startApp() {
 
     group("三、PATCH 改目标图：下一次使用就按新目标走");
 
-    const renamed = await api("PATCH", "admin/return-stones/return_stone_920", {
+    const renamed = await api("PATCH", `admin/return-stones/${stoneA}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { label: "回城石·青溪村（旧）", targetMapId: "921" },
+      body: { label: "回城石·青溪村（旧）", targetMapId: MAP_B },
     });
     check(renamed.code === 0, "改名称 + 目标图", renamed.message);
-    checkEqual(renamed.data && renamed.data.targetMapId, "921", "回执里的目标图已是新值");
+    checkEqual(renamed.data && renamed.data.targetMapId, MAP_B, "回执里的目标图已是新值");
     checkEqual(renamed.data && renamed.data.label, "回城石·青溪村（旧）", "名称改动落库");
 
-    const renamedBack = await api("PATCH", "admin/return-stones/return_stone_920", {
+    const renamedBack = await api("PATCH", `admin/return-stones/${stoneA}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { label: "回城石·青溪村", targetMapId: "920" },
+      body: { label: "回城石·青溪村", targetMapId: MAP_A },
     });
-    checkEqual(renamedBack.data && renamedBack.data.targetMapId, "920", "再改回青溪村（这一段只是把行恢复原样）");
+    checkEqual(renamedBack.data && renamedBack.data.targetMapId, MAP_A, "再改回青溪村（这一段只是把行恢复原样）");
 
-    const patchWild = await api("PATCH", "admin/return-stones/return_stone_920", {
+    const patchWild = await api("PATCH", `admin/return-stones/${stoneA}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { targetMapId: "922" },
+      body: { targetMapId: MAP_C },
     });
     checkEqual(patchWild.code, 50158, "PATCH 同样只收安全图（不能绕过新建时的校验）");
-    const afterReject = await api("GET", "admin/return-stones?page=1&size=50&targetMapId=920", {
+    const afterReject = await api("GET", `admin/return-stones?page=1&size=50&targetMapId=${MAP_A}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
     check(
-      ((afterReject.data && afterReject.data.list) || []).some((item) => item.id === "return_stone_920"),
+      ((afterReject.data && afterReject.data.list) || []).some((item) => item.id === stoneA),
       "被拒的那次没有把目标图改掉",
     );
 
@@ -363,7 +381,7 @@ async function startApp() {
     const stocked = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { bag: [{ row: 0, col: 0, id: "return_stone_920", count: 2 }, { row: 0, col: 1, id: "return_stone_luoxia", count: 1 }] },
+      body: { bag: [{ row: 0, col: 0, id: stoneA, count: 2 }, { row: 0, col: 1, id: stoneB, count: 1 }] },
     });
     check(stocked.code === 0, "背包塞两颗石头（青溪村 ×2、落霞城 ×1）", stocked.message);
 
@@ -373,19 +391,19 @@ async function startApp() {
       body: { row: 0, col: 0, revision: revBefore },
     });
     check(used.code === 0, "使用青溪村的石头", used.message);
-    checkEqual(used.data && used.data.itemId, "return_stone_920", "回执带上用的是哪颗石头");
-    checkEqual(used.data && used.data.mapId, "920", "回执的目标图就是石头上配的那张");
+    checkEqual(used.data && used.data.itemId, stoneA, "回执带上用的是哪颗石头");
+    checkEqual(used.data && used.data.mapId, MAP_A, "回执的目标图就是石头上配的那张");
     checkEqual(used.data && used.data.mapLabel, "青溪村", "回执带地图名（客户端提示文案用）");
     checkEqual(used.data && used.data.landingX, 120.5, "落点 X = 目标图复活点 X");
     checkEqual(used.data && used.data.landingY, -80.25, "落点 Y = 目标图复活点 Y");
     checkEqual(
       cellText(used.data && used.data.data && used.data.data.bag, 0, 0),
-      "return_stone_920×1",
+      `${stoneA}×1`,
       "那一格从 2 → 1（可叠加，只扣 1）",
     );
     checkEqual(
       used.data && used.data.data && used.data.data.mapAt,
-      "920",
+      MAP_A,
       "`data.mapAt` 写成目标图（客户端 changeOnMap 免门槛免传送费的依据）",
     );
     checkEqual(used.data && used.data.revision, revBefore + 1, "revision +1（乐观锁照旧）");
@@ -406,7 +424,7 @@ async function startApp() {
     const stillThere = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkEqual(
       cellText(stillThere.data && stillThere.data.data && stillThere.data.data.bag, 0, 0),
-      "return_stone_920×1",
+      `${stoneA}×1`,
       "20033 之后件数原样（扣了却什么都没发生 = 玩家以为道具坏了）",
     );
 
@@ -417,7 +435,7 @@ async function startApp() {
     checkEqual(emptyCell.code, 20032, "空格子 → 20032");
 
     // 目标图关掉「允许被拉人 / 回城」：使用路径必须**现读**这条规则
-    const rulesOff = await api("PATCH", "admin/maps/921/rules", {
+    const rulesOff = await api("PATCH", `admin/maps/${MAP_B}/rules`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
@@ -450,12 +468,12 @@ async function startApp() {
     const afterBlocked = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkEqual(
       cellText(afterBlocked.data && afterBlocked.data.data && afterBlocked.data.data.bag, 0, 1),
-      "return_stone_luoxia×1",
+      `${stoneB}×1`,
       "被拒之后那颗石头还在（没扣）",
     );
 
     // 打开回城、清掉复活点：落点不存在时同样拒用（不是「落到图心」）
-    const rulesOn = await api("PATCH", "admin/maps/921/rules", {
+    const rulesOn = await api("PATCH", `admin/maps/${MAP_B}/rules`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
@@ -477,7 +495,7 @@ async function startApp() {
     });
     check(rulesOn.code === 0, "把回城打开（下一段验的是复活点这一条）", rulesOn.message);
 
-    const cleared = await api("DELETE", "admin/maps/921/revive-point", { token: adminToken, zoneId: ADMIN_ZONE });
+    const cleared = await api("DELETE", `admin/maps/${MAP_B}/revive-point`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(cleared.code === 0, "清掉落霞城的复活点", cleared.message);
 
     const latest = await api("GET", `roles/${roleId}`, { token: playerToken });
@@ -491,19 +509,19 @@ async function startApp() {
     const afterNoRevive = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkEqual(
       cellText(afterNoRevive.data && afterNoRevive.data.data && afterNoRevive.data.data.bag, 0, 1),
-      "return_stone_luoxia×1",
+      `${stoneB}×1`,
       "没复活点被拒之后件数仍是 1",
     );
 
     // 复活点补回来 → 同一颗石头这次能回，且落点是落霞城自己的坐标
-    await setRevive("921", 640, -512);
+    await setRevive(MAP_B, 640, -512);
     const fixed = await api("GET", `roles/${roleId}`, { token: playerToken });
     const toLuoxia = await api("POST", `roles/${roleId}/return-stone-use`, {
       token: playerToken,
       body: { row: 0, col: 1, revision: Number(fixed.data && fixed.data.revision) },
     });
     check(toLuoxia.code === 0, "补回复活点后同一颗石头能用", toLuoxia.message);
-    checkEqual(toLuoxia.data && toLuoxia.data.mapId, "921", "第二颗石头回的是落霞城");
+    checkEqual(toLuoxia.data && toLuoxia.data.mapId, MAP_B, "第二颗石头回的是落霞城");
     checkEqual(toLuoxia.data && toLuoxia.data.landingX, 640, "落点换成了落霞城的复活点（不是青溪村那个）");
     checkEqual(toLuoxia.data && toLuoxia.data.landingY, -512, "Y 同样是落霞城的");
     checkEqual(
@@ -511,7 +529,7 @@ async function startApp() {
       "空",
       "最后一件用完，格子清空（减到 0 清格）",
     );
-    checkEqual(toLuoxia.data && toLuoxia.data.data && toLuoxia.data.data.mapAt, "921", "`mapAt` 跟着换成落霞城");
+    checkEqual(toLuoxia.data && toLuoxia.data.data && toLuoxia.data.data.mapAt, MAP_B, "`mapAt` 跟着换成落霞城");
 
     //#endregion
 
@@ -519,7 +537,7 @@ async function startApp() {
 
     group("六、把安全图改成野外 → 地图域 409 MAP_IN_USE 并点名还有几颗石头指着它");
 
-    const turnWild = await api("PATCH", "admin/maps/921", {
+    const turnWild = await api("PATCH", `admin/maps/${MAP_B}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { label: "落霞城", type: "1", level: 0 },
@@ -527,17 +545,17 @@ async function startApp() {
     checkEqual(turnWild.status, 409, "有石头指着它时改成野外 → 409");
     check(turnWild.message.includes("回城石") || turnWild.message.includes("颗"), "消息点名被谁引用", turnWild.message);
 
-    const dropMap = await api("DELETE", "admin/maps/921", { token: adminToken, zoneId: ADMIN_ZONE });
+    const dropMap = await api("DELETE", `admin/maps/${MAP_B}`, { token: adminToken, zoneId: ADMIN_ZONE });
     checkEqual(dropMap.status, 409, "有石头指着它时删图 → 409");
     check(dropMap.message.includes("回城石") || dropMap.message.includes("颗"), "删图同样点名引用方", dropMap.message);
 
     // 先删石头再改图类型 —— 闸只拦「还有人引用」，不是永久禁止改类型
-    const removedB = await api("DELETE", "admin/return-stones/return_stone_luoxia", {
+    const removedB = await api("DELETE", `admin/return-stones/${stoneB}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
     check(removedB.code === 0, "删掉落霞城那颗石头", removedB.message);
-    const patchedB = await api("PATCH", "admin/maps/921", {
+    const patchedB = await api("PATCH", `admin/maps/${MAP_B}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { label: "落霞城", type: "1", level: 0 },
@@ -545,7 +563,7 @@ async function startApp() {
     check(patchedB.code === 0, "没有人引用之后能改类型", patchedB.message);
 
     // 目标图变成野外之后，「已经配好的石头」使用路径同样要拦（配置库里的存量不会自动同步）
-    const turnBack = await api("PATCH", "admin/maps/921", {
+    const turnBack = await api("PATCH", `admin/maps/${MAP_B}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { label: "落霞城", type: "0", level: 0 },
@@ -558,15 +576,15 @@ async function startApp() {
 
     group("七、能删（404 50156 / 列表与快照同步）");
 
-    const removedA = await api("DELETE", "admin/return-stones/return_stone_920", {
+    const removedA = await api("DELETE", `admin/return-stones/${stoneA}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
     check(removedA.code === 0, "删掉青溪村那颗", removedA.message);
     checkEqual(removedA.data && removedA.data.removed, 1, "回执带 removed = 1（前端据此摘行）");
-    checkEqual(removedA.data && removedA.data.id, "return_stone_920", "回执带 id");
+    checkEqual(removedA.data && removedA.data.id, stoneA, "回执带 id");
 
-    const removeAgain = await api("DELETE", "admin/return-stones/return_stone_920", {
+    const removeAgain = await api("DELETE", `admin/return-stones/${stoneA}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
@@ -583,13 +601,14 @@ async function startApp() {
     const fresh = await api("POST", "admin/return-stones", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { targetMapId: "920", label: "回城石·青溪村" },
+      body: { targetMapId: MAP_A, label: "回城石·青溪村" },
     });
     check(fresh.code === 0, "再建一颗回青溪村", fresh.message);
+    const freshStoneId = fresh.data && fresh.data.id;
     const snapshot2 = await api("GET", "game-config", { token: playerToken });
     const freshRows = (snapshot2.data && snapshot2.data.returnStones) || [];
     checkEqual(freshRows.length, 1, "快照里出现新那行");
-    checkEqual(freshRows[0] && freshRows[0].targetMapId, "920", "快照里的字段名是 targetMapId（客户端按它落 GOOD_TYPE.return_stone）");
+    checkEqual(freshRows[0] && freshRows[0].targetMapId, MAP_A, "快照里的字段名是 targetMapId（客户端按它落 GOOD_TYPE.return_stone）");
     checkEqual(freshRows[0] && freshRows[0].maxStack, 9999, "快照带上堆叠上限");
 
     //#endregion
@@ -603,7 +622,7 @@ async function startApp() {
     const cheapBag = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { bag: [{ row: 1, col: 0, id: "return_stone_920", count: 1 }] },
+      body: { bag: [{ row: 1, col: 0, id: freshStoneId, count: 1 }] },
     });
     check(cheapBag.code === 0, "背包塞一颗售价 0 的石头", cheapBag.message);
 
@@ -612,13 +631,13 @@ async function startApp() {
 
     const sellFree = await api("POST", `roles/${roleId}/sell`, {
       token: playerToken,
-      body: { entries: [{ goodId: "return_stone_920", count: 1 }], revision: Number(cheapBag.data && cheapBag.data.revision) },
+      body: { entries: [{ goodId: freshStoneId, count: 1 }], revision: Number(cheapBag.data && cheapBag.data.revision) },
     });
     checkEqual(sellFree.code, 20018, "售价 0 的石头 → 20018 不可出售（不是「物品不存在」）");
     check(!sellFree.message.includes("不存在"), "消息说的是不可出售，不是认不出这件东西", sellFree.message);
 
     // 给它一个价签：同一个 id 立刻按新价回收（价签走运行时缓存，与拾取 / 购买同一份）
-    const priced = await api("PATCH", "admin/return-stones/return_stone_920", {
+    const priced = await api("PATCH", `admin/return-stones/${freshStoneId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { sellPrice: 250 },
@@ -628,7 +647,7 @@ async function startApp() {
     const nowRole = await api("GET", `roles/${roleId}`, { token: playerToken });
     const sellPriced = await api("POST", `roles/${roleId}/sell`, {
       token: playerToken,
-      body: { entries: [{ goodId: "return_stone_920", count: 1 }], revision: Number(nowRole.data && nowRole.data.revision) },
+      body: { entries: [{ goodId: freshStoneId, count: 1 }], revision: Number(nowRole.data && nowRole.data.revision) },
     });
     check(sellPriced.code === 0, "改了价签之后能卖（缓存重装生效，不用重启）", sellPriced.message);
     checkEqual(sellPriced.data && sellPriced.data.total, 250, "按服务端价签结算 250");
@@ -641,12 +660,12 @@ async function startApp() {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
-        id: "ach_return_stone_probe",
         category: "growth",
         label: "回城石探针",
-        condition: { type: "collect", target: "return_stone_920", count: 1 },
+        condition: { type: "collect", target: freshStoneId, count: 1 },
       },
     });
+    const achId = ach.data && ach.data.id;
     // 只验「持有 N 个回城石」这个条件（走 `itemExists` = `itemTypeOf`）。
     // **奖励物品那一路现在验不了**：`AchievementRewardItemDto` 没有 class-validator 装饰器，
     // whitelist 会把 `goodId` 剥成空串 → 任何物品都配不进奖励（见 #1783，与回城石无关的存量 bug）。
@@ -655,10 +674,10 @@ async function startApp() {
     const ghostAch = await api("POST", "admin/achievements", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { id: "ach_return_stone_ghost", category: "growth", label: "幽灵探针", condition: { type: "collect", target: "return_stone_nope", count: 1 } },
+      body: { category: "growth", label: "幽灵探针", condition: { type: "collect", target: "return_stone_nope", count: 1 } },
     });
     checkEqual(ghostAch.status, 400, "认不出的 id 照旧 400（这条守的是「不是一律放行」）");
-    const dropProbe = await api("DELETE", "admin/achievements/ach_return_stone_probe", { token: adminToken, zoneId: ADMIN_ZONE });
+    const dropProbe = await api("DELETE", `admin/achievements/${achId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(dropProbe.code === 0, "探针成就删掉", dropProbe.message);
 
     //#endregion

@@ -87,6 +87,8 @@ export default class GameHelper {
     const config = maps.get(mapId);
     if (!config) return null;
     const map = mapLabelOf(mapId);
+    // 副本地图（maps.type = "3"）只能从副本入口进；已经在自己那场副本里（onMap 就是这张图）放行
+    if (config.type === "3" && role.onMap !== mapId) return textRef("reject_map_dungeon");
     // 门槛只剩等级一项（#1177）：战斗力 / 战魂阶已删
     if (config.level > 0 && config.level > judgeLevelOf(role)) return textRef("reject_map_level", { map, level: config.level });
     return null;
@@ -100,13 +102,15 @@ export default class GameHelper {
    * `field` 认不出来（服务端加了新门槛而客户端还没更新）时返回 null：宁可不提示，
    * 也不显示一句「地图进不去」这种什么都没说的废话。
    */
-  static mapEnterRejectText(result: { field?: "level" | "unknown" | "start"; need?: number; mapLabel?: string }): TextRef | null {
+  static mapEnterRejectText(result: { field?: "level" | "unknown" | "start" | "dungeon"; need?: number; mapLabel?: string }): TextRef | null {
     const map = result.mapLabel ?? "";
     const need = result.need ?? 0;
     if (result.field === "level") return textRef("reject_map_level", { map, level: need });
     // 两种「不是数值门槛」的拒绝（#859）：图不存在 / 还没有位置记录（只准进新手村）
     if (result.field === "unknown") return textRef("reject_map_missing");
     if (result.field === "start") return textRef("reject_map_start");
+    // 副本地图只能从副本入口进
+    if (result.field === "dungeon") return textRef("reject_map_dungeon");
     return null;
   }
 

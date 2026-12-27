@@ -566,12 +566,13 @@ export interface RealtimeMapEnterResultMessage {
      * - `unknown` 图不存在 · `start` 还没有位置记录、只准进新手村（#859）· `zone` 区维护/合并中
      * - `level` / `combat` / `soul` 三项门槛（#606）
      * - `full` 这张图所有线都满了（#1000，`need` 是容量）
+     * - `dungeon` 副本地图不能当普通地图直接进（只能从副本入口 / 自己那场副本房进）
      * - `in_combat` / `cooldown` / `money` 传送代价（#1001，见 `need`）
      *
      * **`combat` 与 `in_combat` 是两件事**：前者是「战斗力门槛不够」，后者是「你正在打架，
      * 这张图不许战斗中传送」。合成一个会让客户端把「战力不足」的提示打在「打完再走」上。
      */
-    field?: "level" | "combat" | "soul" | "unknown" | "start" | "zone" | "full" | "in_combat" | "cooldown" | "money";
+    field?: "level" | "combat" | "soul" | "unknown" | "start" | "zone" | "full" | "dungeon" | "in_combat" | "cooldown" | "money";
     /**
      * 这张图要求的值（`ok = true` 时没有）
      *
@@ -702,6 +703,105 @@ export interface RealtimeInstanceClosingMessage {
     originMapId: string;
     mapLabel?: string;
     originMapLabel?: string;
+  };
+}
+
+//#endregion
+
+//#region 副本定义入口（玩家侧按需开局；dungeons 配置在管理端）
+
+/**
+ * 客户端 → 服务端：进入一个**副本定义**（`dungeons.id`，服务端自增的整数，不是某一场的 instanceId）
+ *
+ * 与 `instanceEnter` 的分工：那一条进的是管理端手动开好的固定一场；这一条是玩家侧
+ * 按后台配置**按需开局** —— 服务端读 `dungeons` 行，单人本给每人各开一场、组队本给
+ * 整队开一场（已有未收场的场次则直接复用，不重复扣次数）。
+ *
+ * **总是回一帧 `dungeonEnterResult`**（成功也回）：客户端拿它结束转圈。成功时紧跟着
+ * 一帧 `world`（与 `worldJoin` / `instanceEnter` 同一形状），客户端按它建场景。
+ *
+ * 聊天指令 `#test_dungeon:<dungeonId>`（见 `common/constants/chat-commands.ts`）走的是
+ * **同一条进本链路**（回同样的 `dungeonEnterResult` + `world`），区别只是不扣每日次数。
+ */
+export interface RealtimeDungeonEnterMessage {
+  type: "dungeonEnter";
+  data: {
+    /** 副本定义 id（`dungeons.id` 的 UUID） */
+    dungeonId: string;
+  };
+}
+
+/**
+ * 服务端 → 客户端：进副本定义的应答（成功也回；`ok = true` 之后紧跟一帧 `world`）
+ *
+ * `field` 与 `mapEnterResult` 同一套取值风格 —— 服务端不生产面向玩家的句子，客户端按
+ * `field` 取文案并参考 `need`（缺什么 / 差多少）：
+ * - `unknown`：没有这个副本定义
+ * - `disabled`：副本已下架（`enabled = false`）
+ * - `level`：等级不够（`need` = 门槛等级）
+ * - `limit`：自己的每日次数用完了（`need` = 次日上限值）
+ * - `member_limit`：队伍里有人的每日次数用完了（`need` 同 `limit`）
+ * - `party`：组队副本必须组队（当前没有队伍）
+ * - `players`：队伍人数不符合副本配置（`need` = 要求的边界人数）
+ * - `zone`：本区维护中 / 已合并 / 不归本进程
+ * - `combat`：战斗中不能进副本（传送冷却 / 战斗态）
+ * - `full` / `closed` / `expired` / `forbidden`：复用场次时的场次判定（同 `instanceEnterResult`）
+ */
+export interface RealtimeDungeonEnterResultMessage {
+  type: "dungeonEnterResult";
+  data: {
+    dungeonId: string;
+    /** 副本名（`unknown` 时是空串） */
+    label: string;
+    ok: boolean;
+    field?:
+      | "unknown"
+      | "disabled"
+      | "level"
+      | "limit"
+      | "member_limit"
+      | "party"
+      | "players"
+      | "zone"
+      | "combat"
+      | "full"
+      | "closed"
+      | "expired"
+      | "forbidden";
+    /** 差值 / 门槛：见字段清单各条 */
+    need?: number;
+    /** 副本底图 id（成功时客户端按它建场景；`unknown` 时没有） */
+    mapId?: string;
+    mapLabel?: string;
+  };
+}
+
+/** 副本场次收场的原因（与 `map_instances.close_reason` 同一套取值） */
+export type DungeonResultReason = "cleared" | "expired" | "emptied" | "forced" | "world_lost";
+
+/**
+ * 服务端 → 客户端：这一场副本结束了（收场前发，紧跟着一帧 `world` 把人送回原图）
+ *
+ * 无论通关还是超时 / 强制散场都发：客户端据此弹结算界面。`cleared` 时带 `rewards`
+ * （每人一份，已经入库）；如果某人背包满导致整份转了邮件，他的那一帧 `mailed = true`。
+ */
+export interface RealtimeDungeonResultMessage {
+  type: "dungeonResult";
+  data: {
+    instanceId: string;
+    dungeonId: string;
+    label: string;
+    result: DungeonResultReason;
+    /** 这一场累计击杀数 */
+    kills: number;
+    /** 通关奖励（只有 `result = cleared` 才有） */
+    rewards?: {
+      bindGold: number;
+      exp: number;
+      items: Array<{ goodId: string; count: number }>;
+    };
+    /** 奖励是否因背包已满整份转成了邮件（只有 `cleared` 可能为 true） */
+    mailed: boolean;
   };
 }
 
@@ -1087,7 +1187,7 @@ export interface RealtimePlayerEntry {
  * 每人只有一份，字节代价可忽略。
  */
 export interface RealtimeNobleEffectRecord {
-  id: number;
+  id: string;
   name: string;
   /** 图集路径（resources 下 plist，不含扩展名） */
   resource: string;
@@ -1130,8 +1230,8 @@ export interface RealtimePlayerAppearance {
   w: string;
   /** 时装 id（缩写 `f`；`""` = 没穿时装；与 fashions 表主键同形，如 cloth_2） */
   f: string;
-  /** 佩戴称号档（缩写 `ti`，#1978；0 = 未佩戴，客户端不挂名牌动画） */
-  ti: number;
+  /** 佩戴称号的行 id（缩写 `ti`，#1978；空串 = 未佩戴，客户端不挂名牌动画） */
+  ti: string;
   /** 军衔阶数（缩写 `rk`，#1978；0 = 未授衔，头顶红字留空） */
   rk: number;
   /** 贵族常驻特效记录（缩写 `ne`，#1978；null = 当前贵族档没配特效 / 还不是贵族） */
@@ -1638,7 +1738,7 @@ export interface RealtimeRoleUpdateMessage {
      *
      * 可选：老服务端 / 老客户端互认时不至于把字段读成 undefined 而崩。
      */
-    title?: number;
+    title?: string;
     soulOfWar?: number;
     rank?: number;
     /**
@@ -1648,8 +1748,8 @@ export interface RealtimeRoleUpdateMessage {
      * 头顶名牌读 `titleWorn`（0 = 隐藏）、灵体读 `soulWorn`（0 = 隐藏）。
      * 老端互认：可选字段，缺键按「回落进度」处理（老档行为不变）。
      */
-    titleWorn?: number;
-    titleEffective?: number;
+    titleWorn?: string;
+    titleEffective?: string;
     soulWorn?: number;
     soulEffective?: number;
     /**
@@ -1664,9 +1764,9 @@ export interface RealtimeRoleUpdateMessage {
      *
      * 与 HTTP 详情接口同一份注入（`nobleGrantOf`）；可选（老端互认：缺键 = 没配）。
      */
-    nobleTitles?: number[];
+    nobleTitles?: string[];
     nobleEffect?: {
-      id: number;
+      id: string;
       name: string;
       resource: string;
       action: string;
@@ -1847,12 +1947,27 @@ export interface AdminRoleSnapshotEntry {
   }>;
 }
 
+/** 实时副本房间计数的一条（管理端「副本配置」页的实时房间数用） */
+export interface AdminDungeonRoomsEntry {
+  /** 副本定义 id（空串 = 管理端手开的测试场，没有绑副本定义） */
+  dungeonId: string;
+  /** 副本名（定义被删 / 测试场给兜底文案） */
+  label: string;
+  /** 当前还开着的房间数（`map_instances.closed_at IS NULL`） */
+  rooms: number;
+}
+
 export interface RealtimeAdminSnapshotMessage {
   type: "adminSnapshot";
   data: {
     serverTime: number;
     zoneId: number;
     roles: AdminRoleSnapshotEntry[];
+    /** 本区当前开着的副本房间数（实时：随每帧快照一起推，进本 / 收场即时变化） */
+    dungeonRooms: {
+      total: number;
+      byDungeon: AdminDungeonRoomsEntry[];
+    };
   };
 }
 
@@ -1888,6 +2003,8 @@ export type RealtimeServerMessage =
   | RealtimeZoneMergedMessage
   | RealtimeInstanceEnterResultMessage
   | RealtimeInstanceClosingMessage
+  | RealtimeDungeonEnterResultMessage
+  | RealtimeDungeonResultMessage
   | RealtimeAdminSnapshotMessage;
 
 /**

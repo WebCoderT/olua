@@ -14,7 +14,7 @@ import { CreateNpcDto, NpcDto, NpcPageDto, NpcQueryDto, UpdateNpcDto } from "./d
 /**
  * 管理端 · NPC 基础数据（#258 / #1379 起支持手动增删）
  *
- * 建 / 删 / 改都走这里（id 手填，保留分段命名习惯；删除前查地图点位与任务引用）。
+ * 建 / 删 / 改都走这里（id 由服务端生成 UUID，不用手填；删除前查地图点位与任务引用）。
  * 出厂数据由出厂快照 seed 落库（见配置快照的 npcs 段），运营新建的行混在同一张表里。
  *
  * #603 第七域起**客户端不再存 NPC 的任何显示数据**（此前 `configs/npc-data.ts` 有一份）：
@@ -32,10 +32,9 @@ export class AdminNpcController {
   @AuditTarget("npc")
   @ApiAdminDoc({
     operationId: "adminNpc.create",
-    summary: "新建 NPC（id 手填）",
+    summary: "新建 NPC",
     description:
-      "运营手动加一行 NPC（#1379）：`id` 手填（字母 / 数字 / 下划线 / 短横线，1~32 位），保留 0002 / 1001 / 9002 这类分段命名习惯。\n\n" +
-      "- 同名 id → 409（`50048`）。\n" +
+      "运营手动加一行 NPC（#1379）：`id` 由服务端生成 UUID，不用手填。\n\n" +
       "- `label` 必填；`dialog` / `src` 缺省空串，缩放缺省 1、偏移缺省 0。\n" +
       "- 建完在「地图管理」把该 NPC 点放到图上，客户端下次进图由快照取到。",
     permissions: [Permission.GAME_CONFIG_WRITE],

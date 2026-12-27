@@ -303,7 +303,7 @@ export default class DropManager {
     // 否则玩家会看到它「跳一下」并把保护期重新算一遍
     if (this.items.has(snapshot.dropId)) return;
     const card = snapshot.kind === "card"
-      ? cardCollectionEntries.find((entry) => `card_${entry.id}` === snapshot.goodId)
+      ? cardCollectionEntries.find((entry) => entry.id === snapshot.goodId)
       : undefined;
     // 卡片不是背包物品：这里只借 Goods 的形状把地面图标画出来，拾取走服务端的卡片计数，
     // 绝不进 StorageManager 的背包格子。

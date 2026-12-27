@@ -10,7 +10,6 @@ import { AssociationField } from "../components/entity/AssociationPicker";
 import { EFFECT_PLAY_MODE_LABELS, type EffectPlayMode } from "../../../server/src/common/constants/effect";
 import { IconField } from "../components/ImagePicker";
 // id 段位规则（#1696）：与接口 400 同一份正则、同一句提示 —— 别在页面里另写一套
-import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
 import { anyPickerOpen } from "../components/pickerStack";
 import { DescriptionField, FormFooter, ProblemList } from "../components/form-bits";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
@@ -82,7 +81,7 @@ function toForm(item: Status): StatusForm {
     icon: item.icon,
     duration: String(item.duration),
     source: item.source,
-    effectId: String(item.effectId ?? 0),
+    effectId: String(item.effectId ?? ""),
     description: item.description,
     stun: control.stun === true,
     root: control.root === true,
@@ -142,11 +141,10 @@ function StatusEffectField({ value, onChange }: { value: string; onChange: (next
 /**
  * 新建状态（#1696）
  *
- * 只开基础六项：id / 归属 / 名称 / 持续 / 来源 / 分类。等级曲线、控制标记、身上特效
+ * 只开基础五项：归属 / 名称 / 持续 / 来源 / 分类。等级曲线、控制标记、身上特效
  * 都在「编辑」里配 —— 新建时一次铺 20 个输入框，运营填完还是得回去看一遍。
  *
- * id 段位与归属必须一致（角色 2000~8999 / 怪物 9000~9999）：校验读的是服务端
- * `config-id` 那份规则，与接口 400 是同一句话。
+ * 行 id 由服务端分配 UUID（表单不填号）；归属只看 `owner`（缺省 role）。
  */
 function StatusCreateDialog({
   open,
@@ -157,7 +155,7 @@ function StatusCreateDialog({
   onCancel: () => void;
   onSubmit: (value: CreateStatus) => Promise<boolean>;
 }) {
-  const emptyForm = () => ({ id: "2003", owner: "role", label: "", duration: "10", source: "skill" });
+  const emptyForm = () => ({ owner: "role", label: "", duration: "10", source: "skill" });
   const [form, setForm] = useState(emptyForm);
   const [submitting, setSubmitting] = useState(false);
 
@@ -170,24 +168,9 @@ function StatusCreateDialog({
   if (!open) return null;
 
   const set = (key: keyof ReturnType<typeof emptyForm>, value: string) => setForm({ ...form, [key]: value });
-  /** 切换归属时把「还没改过的默认 id」换到对应段（只换默认值，手填的不动） */
-  const setOwner = (owner: string) => {
-    const next = { ...form, owner };
-    if (owner === "role" && form.id === "9003") next.id = "2003";
-    if (owner === "monster" && form.id === "2003") next.id = "9003";
-    setForm(next);
-  };
+  const setOwner = (owner: string) => setForm({ ...form, owner });
 
   const problems: string[] = [];
-  // id 段位与归属必须一致（#1696）：段位就是归属的另一种写法，配错了就是「配了但没效果」
-  const idOwner = ownerOfConfigId(form.id.trim(), "status");
-  if (!idOwner) {
-    problems.push(`id 必须是${idRuleText("status")}`);
-  } else if (idOwner !== form.owner) {
-    problems.push(
-      `id ${form.id.trim()} 属于${SKILL_OWNER_LABELS[idOwner]}段，归属要选「${SKILL_OWNER_LABELS[idOwner]}」（或换个 id）`,
-    );
-  }
   if (!form.label.trim()) problems.push("状态名不能为空");
   const durationProblem = checkNumber(form.duration, { name: "持续时间", min: 0, max: 86400 });
   if (durationProblem) problems.push(durationProblem);
@@ -195,7 +178,6 @@ function StatusCreateDialog({
   const submit = async () => {
     setSubmitting(true);
     await onSubmit({
-      id: form.id.trim(),
       owner: form.owner as CreateStatus["owner"],
       label: form.label.trim(),
       duration: Number(form.duration),
@@ -208,12 +190,7 @@ function StatusCreateDialog({
     <Modal
       open
       title="新增状态"
-      hint={
-        <>
-          id 按归属分段：角色状态 2000~8999、怪物状态 9000~9999（段位与归属必须一致）。
-          建完进「编辑」配按等级属性调整 / 控制标记 / 身上特效 —— 刚建出来是一个纯表现状态。
-        </>
-      }
+      hint="id 由服务端分配（UUID）。建完进「编辑」配按等级属性调整 / 控制标记 / 身上特效 —— 刚建出来是一个纯表现状态。"
       size="md"
       onClose={onCancel}
       footer={
@@ -235,9 +212,6 @@ function StatusCreateDialog({
               </option>
             ))}
           </Select>
-        </Field>
-        <Field label="id" hint={form.owner === "monster" ? "怪物状态：9000~9999" : "角色状态：2000~8999"}>
-          <Input value={form.id} onChange={(event) => set("id", event.target.value)} />
         </Field>
         <Field label="状态名">
           <Input value={form.label} onChange={(event) => set("label", event.target.value)} />
@@ -324,7 +298,7 @@ function StatusEditDialog({
       icon: form.icon.trim(),
       duration: Number(form.duration),
       source: form.source as UpdateStatus["source"],
-      effectId: Number(form.effectId) || 0,
+      effectId: form.effectId,
       description: form.description.trim(),
       // 空串不写（= 该级该维度不调整）；整表为空数组 = 没有等级曲线
       levels: form.levels.map((row) => {
@@ -528,7 +502,7 @@ function behaviourSummary(status: Status): string {
  * 状态配置管理（#367，养成配置第十页）
  *
  * 与技能同一张表的姊妹页：**角色与怪物同表**（`owner` 区分），#1696 起可新增 / 删除 ——
- * id 按归属分段（角色 2000~8999 / 怪物 9000~9999），删除时被技能 `statusId` 引用的会被
+ * 行 id 由服务端分配 UUID（表单不填号）；删除时被技能 `statusId` 引用的会被
  * 拒绝并点名。等级倍率由服务端在属性汇总时消费，改完随快照下发即生效。
  */
 export function StatusesPage() {
@@ -636,8 +610,8 @@ export function StatusesPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="状态配置"
-        description={<>角色与怪物同一张表（归属区分），可新增 / 删除（#1696）—— id 按归属分段：角色 2000~8999、
-            怪物 9000~9999。删除时被技能「挂载状态」引用的会被拒绝并点名。
+        description={<>角色与怪物同一张表（归属区分），可新增 / 删除（#1696）—— 行 id 由服务端分配 UUID。
+            删除时被技能「挂载状态」引用的会被拒绝并点名。
             等级表填的是直接倍率（1.1 = ×1.1），多条状态相乘；留空 = 该格不调整。</>}
       />
 

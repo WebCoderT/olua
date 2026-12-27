@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { OCCUPATION_HINT, ROLE_OCCUPATION_CODES } from "../../../common/constants/game-enums";
 import { SkillBookRow } from "../../../database/rows";
@@ -76,11 +76,6 @@ export class SkillBookPageDto extends PageMetaDto {
 
 /** 新建技能书：id 由运营填写，必须按背包物品 id 的形态 */
 export class CreateSkillBookDto {
-  @ApiProperty({ description: "物品 id（小写字母开头、字母数字下划线）", maxLength: 64 })
-  @IsString({ message: "id 必须是字符串" })
-  @Matches(SKILL_BOOK_ID_PATTERN, { message: "id 只能用小写字母、数字与下划线，且以字母开头" })
-  id: string;
-
   @ApiProperty({ description: "技能书名称" })
   @IsString({ message: "名称必须是字符串" })
   @MinLength(1, { message: "名称不能为空" })

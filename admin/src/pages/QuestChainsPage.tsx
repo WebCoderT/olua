@@ -144,7 +144,6 @@ export function QuestChainsPage() {
   };
 
   const formProblems: string[] = [];
-  if (creating && !form.id.trim()) formProblems.push("链 id 不能为空");
   if (!form.label.trim()) formProblems.push("链名称不能为空");
   const sortOrder = Number(form.sortOrder);
   if (form.sortOrder !== "" && (!Number.isInteger(sortOrder) || sortOrder < 0)) formProblems.push("排序必须是 ≥0 的整数");
@@ -156,7 +155,6 @@ export function QuestChainsPage() {
     try {
       if (creating) {
         const body: CreateQuestChain = {
-          id: form.id.trim(),
           label: form.label.trim(),
           kind: form.kind as CreateQuestChain["kind"],
           enabled: form.enabled,
@@ -396,9 +394,11 @@ export function QuestChainsPage() {
       >
         <div className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="链 id" hint={creating ? "唯一，≤32 字；建成后不可改" : "行身份，不可改"}>
-              <Input value={form.id} disabled={!creating} onChange={(event) => setForm({ ...form, id: event.target.value })} />
-            </Field>
+            {creating ? null : (
+              <Field label="链 id" hint="服务端生成，不可修改">
+                <Input value={form.id} disabled />
+              </Field>
+            )}
             <Field label="链名称" hint="≤50 字">
               <Input value={form.label} maxLength={50} onChange={(event) => setForm({ ...form, label: event.target.value })} />
             </Field>

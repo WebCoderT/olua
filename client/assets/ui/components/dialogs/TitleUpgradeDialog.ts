@@ -18,10 +18,21 @@ import BaseDialog from "./dialog-kit";
 /** 弹窗布局（尺寸与各栏位置、配色统一见 configs/growth.titleUpgradeDialogLayout） */
 const layout = titleUpgradeDialogLayout;
 
-/** 打开时默认选中的档：当前已获得且在链上 → 它自己；否则链首 */
-function defaultSelectedTitle(current: number): number {
-  if (titleUpgradeChain.some((config) => config.id === current)) return current;
-  return titleUpgradeChain[0]?.id ?? Math.max(1, current);
+/** 打开时默认选中的档：当前已获得且在链上 → 它自己；否则链首（都没有 = 空串） */
+function defaultSelectedTitle(current: string): string {
+  if (current && titleUpgradeChain.some((config) => config.id === current)) return current;
+  return titleUpgradeChain[0]?.id ?? "";
+}
+
+/**
+ * 链上第 index 档是否已获得
+ *
+ * 称号的键是行 id（UUID），链序只由 `upgradeOrder` 决定 —— 只能比链下标，不能比 id 大小。
+ * 当前档不在链上（未激活 / 非 upgrade 渠道）时链上一档都没到。
+ */
+function chainReached(current: string, index: number): boolean {
+  const currentIndex = titleUpgradeChain.findIndex((item) => item.id === current);
+  return currentIndex >= 0 && index <= currentIndex;
 }
 
 /**
@@ -39,7 +50,7 @@ export default class TitleUpgradeDialog extends BaseDialog {
   protected retainDialogOnClose = true;
 
   /** 当前预览的称号（行 id；点击左侧卡片切换） */
-  private selectedId = 1;
+  private selectedId = "";
   /** 列表内容容器 */
   private listContent: Node | null = null;
   /** 当前名牌动画的配置签名（同档重开不重复装载） */
@@ -53,7 +64,7 @@ export default class TitleUpgradeDialog extends BaseDialog {
   /** 角色数据变更订阅（打开中实时刷新：升级回执 / roleUpdate 帧 / 后台改档都经 updateRoleData 汇合） */
   private unobserveRole: (() => void) | null = null;
   /** 上次刷卡片持有态时的称号 id（没变就不重涂全部卡片） */
-  private knownTitle = -1;
+  private knownTitle = "";
 
   /** 打开弹窗（BaseDialog 管整窗复用：重复点即关，重开走 reopen 只填数据） */
   open() {
@@ -91,11 +102,11 @@ export default class TitleUpgradeDialog extends BaseDialog {
 
   protected reset() {
     this.unsubscribeRole();
-    this.selectedId = 1;
+    this.selectedId = "";
     this.listCards = [];
     this.view = null;
     this.costSignature = "";
-    this.knownTitle = -1;
+    this.knownTitle = "";
   }
 
   /** 首次建窗：挂 prefab + 建一次卡片列表 + 接按钮 */
@@ -111,7 +122,7 @@ export default class TitleUpgradeDialog extends BaseDialog {
   /** 重开（缓存命中）：只重置选中档并填数据，不重建任何节点 */
   private reopen() {
     const role = StorageManager.findOnlineRole();
-    this.selectedId = defaultSelectedTitle(role?.title ?? 0);
+    this.selectedId = defaultSelectedTitle(role?.title ?? "");
     this.refresh();
   }
 
@@ -154,10 +165,9 @@ export default class TitleUpgradeDialog extends BaseDialog {
       child.destroy();
     }
     const role = StorageManager.findOnlineRole();
-    const currentIndex = titleUpgradeChain.findIndex((item) => item.id === (role?.title ?? 0));
-    const reached = (item: TitleLevelConfig) => currentIndex >= 0 ? titleUpgradeChain.indexOf(item) <= currentIndex : item.id <= (role?.title ?? 0);
+    const current = role?.title ?? "";
     this.listCards = titleUpgradeChain.map((item, index) => {
-      const card = this.cloneCard(prefab, item, index + 1, reached(item), item.id === this.selectedId, () => this.selectTitle(item.id));
+      const card = this.cloneCard(prefab, item, index + 1, chainReached(current, index), item.id === this.selectedId, () => this.selectTitle(item.id));
       content.addChild(card);
       return card;
     });
@@ -186,27 +196,25 @@ export default class TitleUpgradeDialog extends BaseDialog {
   /** 重刷全部卡片的已解锁/选中态（升级成功后调用；只切数据态，不建节点） */
   private updateCardStates() {
     const role = StorageManager.findOnlineRole();
-    const currentIndex = titleUpgradeChain.findIndex((item) => item.id === (role?.title ?? 0));
-    const reached = (index: number) => currentIndex >= 0 ? index <= currentIndex : (titleUpgradeChain[index]?.id ?? 0) <= (role?.title ?? 0);
+    const current = role?.title ?? "";
     this.listCards.forEach((card, index) => {
       const item = titleUpgradeChain[index];
-      if (isValid(card) && item) this.paintCard(card, reached(index), item.id === this.selectedId);
+      if (isValid(card) && item) this.paintCard(card, chainReached(current, index), item.id === this.selectedId);
     });
   }
 
   /** 切换选中的称号：只刷两张卡片外观 + 中右两栏，不重建列表 */
-  private selectTitle(id: number) {
+  private selectTitle(id: string) {
     if (this.selectedId === id) return;
     const previousIndex = titleUpgradeChain.findIndex((item) => item.id === this.selectedId);
     const nextIndex = titleUpgradeChain.findIndex((item) => item.id === id);
     this.selectedId = id;
     const role = StorageManager.findOnlineRole();
-    const currentIndex = titleUpgradeChain.findIndex((item) => item.id === (role?.title ?? 0));
-    const reached = (index: number) => currentIndex >= 0 ? index <= currentIndex : (titleUpgradeChain[index]?.id ?? 0) <= (role?.title ?? 0);
+    const current = role?.title ?? "";
     for (const index of [previousIndex, nextIndex]) {
       const card = this.listCards[index];
       const item = titleUpgradeChain[index];
-      if (card && isValid(card) && item) this.paintCard(card, reached(index), item.id === this.selectedId);
+      if (card && isValid(card) && item) this.paintCard(card, chainReached(current, index), item.id === this.selectedId);
     }
     this.refresh();
   }

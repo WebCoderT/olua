@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
 import { WorldReloadRequestRow } from "../rows";
+import { newId } from "../../common/utils/id.util";
 
 /** 管理端能写的两种重载模式（见 docs/20 §2.7） */
 export const RELOAD_MODES = Object.freeze(["respawn", "reload"] as const);
@@ -48,9 +49,9 @@ export class WorldReloadRequestRepository {
     requestedBy: string;
     requestedAt: number;
     forceAt: number;
-  }): { id: number; merged: boolean } {
-    const existing = this.db.get<{ id: number; force_at: number }>(
-      "SELECT id, force_at FROM world_reload_requests WHERE zone_id = ? AND map_id = ? AND slot = ? AND status = 'pending' ORDER BY id ASC LIMIT 1",
+  }): { id: string; merged: boolean } {
+    const existing = this.db.get<{ id: string; force_at: number }>(
+      "SELECT id, force_at FROM world_reload_requests WHERE zone_id = ? AND map_id = ? AND slot = ? AND status = 'pending' ORDER BY rowid ASC LIMIT 1",
       [entry.zoneId, entry.mapId, entry.slot],
     );
     if (existing) {
@@ -60,10 +61,11 @@ export class WorldReloadRequestRepository {
       );
       return { id: existing.id, merged: true };
     }
-    const id = this.db.insertReturningId(
-      `INSERT INTO world_reload_requests (zone_id, map_id, slot, mode, requested_by, requested_at, force_at, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
-      [entry.zoneId, entry.mapId, entry.slot, entry.mode, entry.requestedBy, entry.requestedAt, entry.forceAt],
+    const id = newId();
+    this.db.run(
+      `INSERT INTO world_reload_requests (id, zone_id, map_id, slot, mode, requested_by, requested_at, force_at, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+      [id, entry.zoneId, entry.mapId, entry.slot, entry.mode, entry.requestedBy, entry.requestedAt, entry.forceAt],
     );
     return { id, merged: false };
   }
@@ -102,12 +104,12 @@ export class WorldReloadRequestRepository {
   }
 
   /** 标记执行完成（带重播只数摘要） */
-  markDone(id: number, detail: string, at: number): void {
+  markDone(id: string, detail: string, at: number): void {
     this.db.run("UPDATE world_reload_requests SET status = 'done', done_at = ?, detail = ? WHERE id = ?", [at, detail, id]);
   }
 
   /** 标记执行失败（`detail` 放最后一次错误；重试计数由调用方掌握，表里不留中间态） */
-  markFailed(id: number, detail: string, at: number): void {
+  markFailed(id: string, detail: string, at: number): void {
     this.db.run("UPDATE world_reload_requests SET status = 'failed', done_at = ?, detail = ? WHERE id = ?", [
       at,
       detail,
@@ -118,7 +120,7 @@ export class WorldReloadRequestRepository {
   /** 最近 N 条（管理端地图页展示「最近重载过几次、结果如何」） */
   listRecent(limit: number): WorldReloadRequestRow[] {
     return this.db.all<WorldReloadRequestRow>(
-      "SELECT * FROM world_reload_requests ORDER BY id DESC LIMIT ?",
+      "SELECT * FROM world_reload_requests ORDER BY rowid DESC LIMIT ?",
       [Math.max(1, Math.min(200, Math.trunc(limit)))],
     );
   }

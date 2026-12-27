@@ -26,6 +26,9 @@ export interface MonsterKilledEvent {
   mapId: string;
   x: number;
   y: number;
+  /** 归属区 / 线（副本通关进度按房间定位：同一张底图的多个副本场次互不串进度） */
+  zoneId?: number;
+  slot?: string;
 }
 
 export interface QuestClaimedEvent {

@@ -26,7 +26,6 @@ import {
   SKILL_TARGET_TYPE_VALUES,
 } from "../../../common/constants/game-config";
 import { OCCUPATION_HINT, ROLE_OCCUPATION_CODES } from "../../../common/constants/game-enums";
-import { SKILL_ID_PATTERN, idRuleText } from "../../../common/constants/config-id";
 import {
   parseCooldownsJson,
   SKILL_COOLDOWN_LIMIT,
@@ -291,7 +290,7 @@ export class SkillDto {
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
-  static from(row: SkillRow, effectsById?: Map<number, EffectDto>): SkillDto {
+  static from(row: SkillRow, effectsById?: Map<string, EffectDto>): SkillDto {
     const dto = new SkillDto();
     dto.id = row.id;
     dto.owner = row.owner;
@@ -305,7 +304,7 @@ export class SkillDto {
     // 动作伴随特效（#1742）：id 展开成完整记录，客户端拿到就能播（不用再查一遍）。
     // 记录被删 / 没配 → null；这是技能特效的**唯一**口径（#1680 起旧版单特效已下线）。
     // 状态特效不在这里（#1670）：身上那一层由 `statuses.effect` 下发
-    const effectOf = (id: number): EffectDto | null => (id ? (effectsById?.get(id) ?? null) : null);
+    const effectOf = (id: string): EffectDto | null => (id ? (effectsById?.get(id) ?? null) : null);
     dto.effect = effectOf(row.effect_id);
     // 目标伴随特效（#1752）：与 effect 同一套展开口径（id → 完整记录，0 → null）。
     // 两条各自独立：可以只配动作、只配目标，也可以两条都配
@@ -478,25 +477,21 @@ export class UpdateSkillDto {
 
   @ApiPropertyOptional({
     description:
-      "动作伴随特效：引用一条特效记录的 id（#1742）。0 = 取消配置（只播动作）；不传则不改",
-    minimum: 0,
+      "动作伴随特效：引用一条特效记录的 id（#1742）。空串 = 取消配置（只播动作）；不传则不改",
   })
   @IsOptional()
-  @IsInt({ message: "effectId 必须是整数" })
-  @Min(0, { message: "effectId 不能小于 0" })
-  effectId?: number;
+  @IsString({ message: "effectId 必须是字符串" })
+  effectId?: string;
 
   @ApiPropertyOptional({
     description:
       "目标伴随特效：引用一条特效记录的 id（#1752）。0 = 取消配置；不传则不改。\n\n" +
       "与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— " +
       "单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。",
-    minimum: 0,
   })
   @IsOptional()
-  @IsInt({ message: "targetEffectId 必须是整数" })
-  @Min(0, { message: "targetEffectId 不能小于 0" })
-  targetEffectId?: number;
+  @IsString({ message: "targetEffectId 必须是字符串" })
+  targetEffectId?: string;
 
   @ApiPropertyOptional({
     description:
@@ -736,18 +731,12 @@ export class UpdateSkillDto {
  * 新建一个 `owner=role` 的技能会直接出现在对应职业的技能列表里（升级走
  * `POST /roles/:id/skill-upgrade`，不再需要改客户端代码）。
  *
- * id 仍然分段（见 `common/constants/config-id`）：角色 1000–8999 / 怪物 9000–9999，
- * 归属与段位不一致由 service 拒掉 —— 段位就是归属的另一种写法。
+ * id 由服务端分配 UUID（入参里的 id 被忽略）；归属只看 `owner`。
  *
  * 其余字段继承 `UpdateSkillDto`（可选）：没传的走建行默认值（见 service 的 `createSkill`）。
  */
 export class CreateSkillDto extends UpdateSkillDto {
-  @ApiProperty({ description: "技能 id（角色 1000~8999 / 怪物 9000~9999），如 \"9012\" / \"1012\"" })
-  @IsString({ message: "技能 id 必须是字符串" })
-  @Matches(SKILL_ID_PATTERN, { message: `技能 id 必须是${idRuleText("skill")}` })
-  id!: string;
-
-  @ApiPropertyOptional({ description: "归属：role / monster（缺省按 id 段推断）", enum: SKILL_OWNER_VALUES })
+  @ApiPropertyOptional({ description: "归属：role / monster（缺省 role）", enum: SKILL_OWNER_VALUES })
   @IsOptional()
   @IsIn(SKILL_OWNER_VALUES, { message: `owner 必须是 ${SKILL_OWNER_VALUES.join(" / ")} 之一` })
   owner?: string;

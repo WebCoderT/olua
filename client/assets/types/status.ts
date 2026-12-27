@@ -65,7 +65,7 @@ export interface StatusConfig {
    * 状态侧不再有自己的资源路径与挂点（#1652 那套单组偏移已随 #1685 下线）。
    * 服务端只下发一项：`effectId` 指向的记录本体（快照里直接展开）。
    */
-  effectId?: number;
+  effectId?: string;
   /** 身上持续特效的记录（见 `SkillEffectConfig`）；缺省 = 不播 */
   effect?: SkillEffectConfig;
 }

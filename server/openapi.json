@@ -4577,6 +4577,7 @@
                 "samsaraPath",
                 "teleport",
                 "world_map",
+                "dungeon",
                 "config"
               ]
             }
@@ -4896,6 +4897,7 @@
                 "samsaraPath",
                 "teleport",
                 "world_map",
+                "dungeon",
                 "config"
               ]
             }
@@ -6854,7 +6856,7 @@
         }
       },
       "post": {
-        "description": "- `id` 由服务端按 `max(id)+1` 分配、**删后不复用**（称号 #1727 同口径），入参里没有这个字段；\n- **同时最多启用 5 个奖池**（#2161）：勾 `enabled=true`（缺省即启用）时已满 → 409（`50174`）；停用池不占名额；\n- `items` 可空 = 建一个还没配奖品的池（玩家侧不下发空池）；\n- 物品 `goodId` 必须是已有物品（物品总表口径；装备可配基础件，抽奖结算时按掉落权重抽变体），重复 → 409（`50166`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "- `id` 由服务端分配 UUID（入参里的 id 会被忽略）；\n- **同时最多启用 5 个奖池**（#2161）：勾 `enabled=true`（缺省即启用）时已满 → 409（`50174`）；停用池不占名额；\n- `items` 可空 = 建一个还没配奖品的池（玩家侧不下发空池）；\n- 物品 `goodId` 必须是已有物品（物品总表口径；装备可配基础件，抽奖结算时按掉落权重抽变体），重复 → 409（`50166`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminLottery.createPool",
         "parameters": [],
         "requestBody": {
@@ -7262,7 +7264,7 @@
         }
       },
       "post": {
-        "description": "- `id` 由服务端 `max(id)+1` 分配（删后不复用），入参没有这个字段；顺序默认排在链尾；\n- `bonuses` 只收白名单键，0 / 缺省 = 这一项不参与；\n- `costs` 可空 = 先建行再配材料；`goodId` 必须是 items 表里的 MATERIAL / OTHER，重复 → 400。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "- `id` 由服务端分配 UUID（入参里的 id 会被忽略）；顺序默认排在链尾；\n- `bonuses` 只收白名单键，0 / 缺省 = 这一项不参与；\n- `costs` 可空 = 先建行再配材料；`goodId` 必须是 items 表里的 MATERIAL / OTHER，重复 → 400。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSamsara.create",
         "parameters": [],
         "requestBody": {
@@ -7614,7 +7616,7 @@
         }
       },
       "post": {
-        "description": "id 唯一（重复 → 40000）；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品存在）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品存在）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminAchievement.create",
         "parameters": [],
         "requestBody": {
@@ -7678,7 +7680,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "成就 id（如 \"ach_kill_10\"）",
+            "description": "成就 id（UUID）",
             "schema": {
               "type": "string"
             }
@@ -7914,7 +7916,7 @@
         }
       },
       "post": {
-        "description": "**不带行 id**（#1727 起等级号下线）：服务端取 `max(id)+1` 分配，运营想加多少档就加多少档，没有撞号这回事（删除的号码也不复用）。\n\n- `label` / `animation` 必填；`animation` 从 `GET /admin/titles/animations` 的清单里选。\n- `acquireChannel` 缺省 `unavailable`（先建出来、再决定放不放）；选 `upgrade` 时**自动追加到成长列表尾**（与「切到 upgrade」同一口径），顺序号与 id 无关。\n- 选 `noble`（贵族等级赠送，#1974）不要求先有贵族档引用 —— 渠道可作预备位先标后挂；贵族页挂 `titleId` 时会校验渠道（409 `50169`）。\n- `attributes` 缺省全 0（不继承上一档 —— 那是猜）；区间型要求 0 ≤ min ≤ max。\n- 动画资源只校验格式，不校验素材存在。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**不带行 id**：服务端分配 UUID（入参里的 id 会被忽略），运营想加多少档就加多少档。\n\n- `label` / `animation` 必填；`animation` 从 `GET /admin/titles/animations` 的清单里选。\n- `acquireChannel` 缺省 `unavailable`（先建出来、再决定放不放）；选 `upgrade` 时**自动追加到成长列表尾**（与「切到 upgrade」同一口径），顺序号与 id 无关。\n- 选 `noble`（贵族等级赠送，#1974）不要求先有贵族档引用 —— 渠道可作预备位先标后挂；贵族页挂 `titleId` 时会校验渠道（409 `50169`）。\n- `attributes` 缺省全 0（不继承上一档 —— 那是猜）；区间型要求 0 ≤ min ≤ max。\n- 动画资源只校验格式，不校验素材存在。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminTitle.create",
         "parameters": [],
         "requestBody": {
@@ -8143,7 +8145,7 @@
             "in": "path",
             "description": "称号行 id（服务端分配，列表里带出来）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -8198,7 +8200,7 @@
             "in": "path",
             "description": "称号行 id（服务端分配，列表里带出来）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -9025,7 +9027,7 @@
         }
       },
       "post": {
-        "description": "id 由运营手填，按归属分段（角色技能 1000~8999 / 怪物技能 9000~9999）；`owner` 缺省按 id 段推断，\n填了但与段位不一致 → 400（`40000`）。\n\n角色技能（#1696）建完会出现在「技能列表」里，玩家按 `levelReq` / 技能点升级，\n和出厂技能走同一条 `POST /roles/:id/skill-upgrade`；`occupation` 决定它归哪个职业（缺省全职业）。\n\n没传的字段走建行默认值（分类 0 主动 / 目标类型 1 单体 / 行为 attack / 冷却 0 / 开启等级 1）。\n创建时**全量校验跨字段约束**（与编辑不同：新行没有历史包袱）：状态型要有 statusId、主动技能至少一条倍率、statusId 必须真实存在，任一不满足 → 400（`40000`）。\n\n怪物技能新建后还没有任何怪挂载 —— 要在「怪物配置」页给具体的怪挂上技能后才会被释放（挂载接口在怪物控制器里）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`id` 由服务端分配 UUID（入参里的 id 会被忽略）；`owner` 缺省 `role`（`role` / `monster`）。\n\n角色技能（#1696）建完会出现在「技能列表」里，玩家按 `levelReq` / 技能点升级，\n和出厂技能走同一条 `POST /roles/:id/skill-upgrade`；`occupation` 决定它归哪个职业（缺省全职业）。\n\n没传的字段走建行默认值（分类 0 主动 / 目标类型 1 单体 / 行为 attack / 冷却 0 / 开启等级 1）。\n创建时**全量校验跨字段约束**（与编辑不同：新行没有历史包袱）：状态型要有 statusId、主动技能至少一条倍率、statusId 必须真实存在，任一不满足 → 400（`40000`）。\n\n怪物技能新建后还没有任何怪挂载 —— 要在「怪物配置」页给具体的怪挂上技能后才会被释放（挂载接口在怪物控制器里）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSkill.create",
         "parameters": [],
         "requestBody": {
@@ -9323,7 +9325,7 @@
         }
       },
       "post": {
-        "description": "id 由运营手填，按归属分段（四位数字：角色状态 2000~8999 / 怪物状态 9000~9999）；`owner` 缺省按 id 段推断，填了但与段位不一致 → 400（`40000`）。\n\n没传的字段走建行默认值：持续 10 秒 / 来源 skill / 分类 buff / 不叠层 / 无周期 / 无控制 /\n无等级曲线 / 无特效 —— 建完进「编辑」逐项配。\n\n`effectId` 必须查得到（不限类别）；`id` 已存在 → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`id` 由服务端分配 UUID（入参里的 id 会被忽略）；`owner` 缺省 `role`（`role` / `monster`）。\n\n没传的字段走建行默认值：持续 10 秒 / 来源 skill / 分类 buff / 不叠层 / 无周期 / 无控制 /\n无等级曲线 / 无特效 —— 建完进「编辑」逐项配。\n\n`effectId` 必须查得到（不限类别）；不存在的特效 id → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminStatus.create",
         "parameters": [],
         "requestBody": {
@@ -9672,9 +9674,9 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "特效记录 id（自增整数）",
+            "description": "特效记录 id（UUID）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -9737,9 +9739,9 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "特效记录 id（自增整数）",
+            "description": "特效记录 id（UUID）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -11392,7 +11394,7 @@
         }
       },
       "post": {
-        "description": "id 由运营自填（小写字母数字下划线 2~64 字；撞已有行 → 409 `50059`），大类只收 `material` / `other`；名称必填，描述 / 图标 / 等级 / 售卖价 / 堆叠上限 / 掉落绑定可省（缺省空串 / 0 / 99 / false）。\n\n`type` / `level` 建完不可改；**商城售价不在这里**（归商城定价管理）。建完客户端下次拉快照即可看到。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`id` 由服务端分配 UUID（入参里的 id 会被忽略），大类只收 `material` / `other`；名称必填，描述 / 图标 / 等级 / 售卖价 / 堆叠上限 / 掉落绑定可省（缺省空串 / 0 / 99 / false）。\n\n`type` / `level` 建完不可改；**商城售价不在这里**（归商城定价管理）。建完客户端下次拉快照即可看到。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminItem.create",
         "parameters": [],
         "requestBody": {
@@ -11687,7 +11689,7 @@
         }
       },
       "post": {
-        "description": "**只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/gold-100`）。\n\n- `id` 手填撞已有行 → 409（`50042`）—— 同一个 id 指到哪一档面值就说不清了。\n- `currency` 必须是 bindGold；`amount` 1 ~ 1000000。\n- `icon` 是 resources 相对路径（不带扩展名），素材放 `client/assets/resources/item/currency/`。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**只填货币类型与面值就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（「绑定元宝（100）」/ `item/currency/gold-100`）。\n\n- `currency` 必须是 bindGold；`amount` 1 ~ 1000000。\n- `icon` 是 resources 相对路径（不带扩展名），素材放 `client/assets/resources/item/currency/`。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMoneyItem.create",
         "parameters": [],
         "requestBody": {
@@ -11973,7 +11975,7 @@
         }
       },
       "post": {
-        "description": "填礼包 id（小写字母开头）/ 名称 / 内容清单即可建。\n\n- `id` 撞已有行 → 409（`50179`）—— 背包里同一个 id 指到哪个礼包就说不清了。\n- `items` 每条的 `goodId` 必须是真实存在的物品（任意系统），否则 400（`50180`）。\n- `icon` 是 resources 相对路径（不带扩展名）。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "填名称 / 内容清单即可建（`id` 由服务端分配 UUID，入参里的 id 会被忽略）。\n\n- `items` 每条的 `goodId` 必须是真实存在的物品（任意系统），否则 400（`50180`）。\n- `icon` 是 resources 相对路径（不带扩展名）。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminGiftPack.create",
         "parameters": [],
         "requestBody": {
@@ -12259,7 +12261,7 @@
         }
       },
       "post": {
-        "description": "**只填等级区间就能建**：`id` / 名称 / 描述 / 图标都可省 —— 区间正好落在出厂切法（1~999 / 1000~1999 / …）时派生 `level_scroll_<卷号>`，否则派生 `level_scroll_<下限>_<上限>`。\n\n- `minLevel` / `maxLevel` 取值 1 ~ 10000000，且下限不能大于上限（否则 400 / 40000）。\n- `id` 手填撞已有行 → 409（`50044`）—— 同一个 id 指到哪一卷就说不清了。\n- `icon` 是 resources 相对路径（不带扩展名），素材放 `client/assets/resources/item/scroll/`。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**只填等级区间就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述 / 图标都可省。\n\n- `minLevel` / `maxLevel` 取值 1 ~ 10000000，且下限不能大于上限（否则 400 / 40000）。\n- `icon` 是 resources 相对路径（不带扩展名），素材放 `client/assets/resources/item/scroll/`。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminLevelScroll.create",
         "parameters": [],
         "requestBody": {
@@ -13136,7 +13138,7 @@
         }
       },
       "post": {
-        "description": "**只填目标图就能建**：`id` / 名称 / 描述都可省 —— 缺省派生 `return_stone_<图 id>`、「回城石·图名」、「使用后回到「图名」的复活点。」。\n\n- `targetMapId` 必须是**存在的安全地图**（`maps.type = 0`，即「安全地图」），否则 409（`50158`）。\n- `id` 撞已有行 → 409（`50157`）—— 同一张图默认只建一颗，要一图多颗请自己填 id。\n- `maxStack` 缺省 9999，上限也是 9999。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**只填目标图就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述都可省 —— 缺省派生「回城石·图名」、「使用后回到「图名」的复活点。」。\n\n- `targetMapId` 必须是**存在的安全地图**（`maps.type = 0`，即「安全地图」），否则 409（`50158`）。\n- `maxStack` 缺省 9999，上限也是 9999。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminReturnStone.create",
         "parameters": [],
         "requestBody": {
@@ -13200,7 +13202,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "回城石 id（如 return_stone_0）",
+            "description": "回城石 id（UUID）",
             "schema": {
               "type": "string"
             }
@@ -13265,7 +13267,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "回城石 id（如 return_stone_9）",
+            "description": "回城石 id（UUID）",
             "schema": {
               "type": "string"
             }
@@ -13310,6 +13312,348 @@
         },
         "x-olua-permissions": [
           "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/dungeons": {
+      "get": {
+        "description": "按排序值升序、同值按 id 返回。`keyword` 模糊匹配 id / 名称 / 描述 / 底图 id；`mode` 只看单人 / 组队。\n\n列表包含**下架**的副本（`enabled = false`），客户端快照里也会带上 —— 由客户端按 `enabled` 决定是否显示入口。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminDungeon.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配 id / 名称 / 描述 / 底图 id（id 是服务端分配的 UUID）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "mode",
+            "required": false,
+            "in": "query",
+            "description": "模式筛选：solo / party",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DungeonPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "副本配置列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/DungeonPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/DungeonQueryDto"
+        }
+      },
+      "post": {
+        "description": "必填：`label`、`mapId`（必须是已存在且类型为「副本地图」的地图）。**`id` 不用填** —— 由服务端分配 UUID（入参里的 id 会被忽略），建后不可改。\n\n- `mode`：`solo` 单人副本（每人各开一场，人数强制 1/1）/ `party` 组队副本（一队共享一场，校验 `minPlayers ≤ maxPlayers`）；\n- `ttlMs`：时限（缺省 30 分钟；到期未通关 = 失败收场）；\n- `dailyLimit`：每人每日次数（0 = 不限；进本即扣）；\n- `clearConditions`：通关要求（1~4 条，全部满足才算通关）；当前只支持 `{ type: \"clear_all\" }`（清光全场）；\n- `clearRewards`：通关奖励（绑定元宝 / 经验 / 物品清单，物品必须存在）。\n\n副本的怪物 / 刷怪区 / 碰撞 / 地形全部读这副本地图自己的配置，副本配置里不再单独配怪。\n底图不是副本地图 / 回图不对 / 奖励物品对不上 → 409（`50184`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminDungeon.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDungeonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的副本配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DungeonDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建副本配置",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/DungeonDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/dungeons/{id}": {
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段（`clearConditions` / `clearRewards` 传了就整份替换）。\n\n- 下架（`enabled: false`）后客户端入口不再显示，**已经开出来的场次不受影响**（场次行里存的是开场那一刻的时限与人数）；\n- 单人副本的人数会被强制回 1 / 1；组队副本校验 `minPlayers ≤ maxPlayers`；\n- `id` 不可改（路径参数就是主键）。\n\n`id` 不存在 → 404（`50182`）；校验不过 → 409（`50184`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminDungeon.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "副本定义 id（UUID）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDungeonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的副本配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DungeonDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑副本配置",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/DungeonDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "还有没打完 / 没结束的场次时拒删（409 `50185`）：先把那些场次收场，或者只下架不删。\n\n副本 id 不存在 → 404（`50182`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminDungeon.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "副本定义 id（UUID）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉了几行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveDungeonResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除副本配置",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveDungeonResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/chat-commands": {
+      "get": {
+        "description": "清单与服务端匹配用同一份常量（`common/constants/chat-commands.ts`），量小不分页。\n\n- `prefix`：触发前缀 —— 聊天正文去掉首尾空白后以它开头即命中；\n- `usage` / `example`：用法与可直接发送的示例；\n- `params`：参数名 / 说明 / 示例；\n- `testMode`：是否是测试模式指令（例如测试进本不扣每日次数）；\n- `notes`：补充说明（不广播、生效频道等）。\n\n命中指令的消息不会作为聊天内容广播；没命中的文本照常走聊天。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminChatCommand.list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "指令清单（list/total）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ChatCommandListDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "聊天指令配置列表（只读）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ChatCommandListDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
         ]
       }
     },
@@ -13432,7 +13776,7 @@
         }
       },
       "post": {
-        "description": "只填来源怪物 id 就能建：`id` 缺省 `card_<怪物 id>`、名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。\n\n- `id` 撞已有行 → 409（`50171`）。\n- `attrKey` 是这张卡选定的属性（缺省 maxHp，可选物攻/魔防/暴击等，白名单见 samsara.ts）。\n- 建完记得到「星级规则」为它配 2~10 星的合成材料 —— 缺行 = 那一星无法合成。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "只填来源怪物 id 就能建：`id` 由服务端分配 UUID（入参里的 id 会被忽略），名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。\n\n- `attrKey` 是这张卡选定的属性（缺省 maxHp，可选物攻/魔防/暴击等，白名单见 samsara.ts）。\n- 建完记得到「星级规则」为它配 2~10 星的合成材料 —— 缺行 = 那一星无法合成。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMonsterCard.create",
         "parameters": [],
         "requestBody": {
@@ -14073,7 +14417,7 @@
             "name": "cardId",
             "required": true,
             "in": "path",
-            "description": "卡片 id（如 card_3302）",
+            "description": "卡片 id（monster_cards.id，UUID）",
             "schema": {
               "type": "string"
             }
@@ -14239,7 +14583,7 @@
         }
       },
       "post": {
-        "description": "**只填额度就能建**：`id` / 名称 / 描述缺省按额度派生（`red_packet_6` / 「红包（6 元）」）。\n\n- `amountYuan` 是人民币「元」，不是绑定元宝；到手绑定元宝 = 额度 × 兑换比例；\n- `icon` 是 resources 相对路径（不带扩展名）；\n- `id` 撞已有行 → 409（`50161`）。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**只填额度就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略），名称 / 描述缺省按额度派生（「红包（6 元）」）。\n\n- `amountYuan` 是人民币「元」，不是绑定元宝；到手绑定元宝 = 额度 × 兑换比例；\n- `icon` 是 resources 相对路径（不带扩展名）；\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminRedPacket.create",
         "parameters": [],
         "requestBody": {
@@ -14303,7 +14647,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "红包 id（如 red_packet_6）",
+            "description": "红包 id（UUID）",
             "schema": {
               "type": "string"
             }
@@ -14368,7 +14712,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "红包 id（如 red_packet_6）",
+            "description": "红包 id（UUID）",
             "schema": {
               "type": "string"
             }
@@ -14525,7 +14869,7 @@
         }
       },
       "post": {
-        "description": "`id` 由服务端按 `max(id)+1` 分配，运营不填也改不了。\n\n- `threshold` 是累计充值额度阈值（元）；档位高低只看它，与 id 无关；\n- `statusIds` 至少 1 个，每个都必须是**已存在的角色状态**（不存在 / 是怪物状态 → 409 `50163`）；\n- 同一状态可以被多个档引用，但任一时刻只有**最高档**那一份生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`id` 由服务端分配 UUID，运营不填也改不了。\n\n- `threshold` 是累计充值额度阈值（元）；档位高低只看它，与 id 无关；\n- `statusIds` 至少 1 个，每个都必须是**已存在的角色状态**（不存在 / 是怪物状态 → 409 `50163`）；\n- 同一状态可以被多个档引用，但任一时刻只有**最高档**那一份生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminNoble.create",
         "parameters": [],
         "requestBody": {
@@ -14589,9 +14933,9 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "贵族档位 id（整数）",
+            "description": "贵族档位 id（UUID）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -14654,9 +14998,9 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "贵族档位 id（整数）",
+            "description": "贵族档位 id（UUID）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -15024,7 +15368,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "模板 id（自增主键）",
+            "description": "模板 id（UUID）",
             "schema": {
               "type": "string"
             }
@@ -15089,7 +15433,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "传送点 id（自增主键）",
+            "description": "传送点 id（UUID）",
             "schema": {
               "type": "string"
             }
@@ -15372,7 +15716,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "连线 id（自增主键）",
+            "description": "连线 id（UUID）",
             "schema": {
               "type": "string"
             }
@@ -15437,7 +15781,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "连线 id（自增主键）",
+            "description": "连线 id（UUID）",
             "schema": {
               "type": "string"
             }
@@ -15951,7 +16295,7 @@
     },
     "/admin/npcs": {
       "post": {
-        "description": "运营手动加一行 NPC（#1379）：`id` 手填（字母 / 数字 / 下划线 / 短横线，1~32 位），保留 0002 / 1001 / 9002 这类分段命名习惯。\n\n- 同名 id → 409（`50048`）。\n- `label` 必填；`dialog` / `src` 缺省空串，缩放缺省 1、偏移缺省 0。\n- 建完在「地图管理」把该 NPC 点放到图上，客户端下次进图由快照取到。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "运营手动加一行 NPC（#1379）：`id` 由服务端生成 UUID，不用手填。\n\n- `label` 必填；`dialog` / `src` 缺省空串，缩放缺省 1、偏移缺省 0。\n- 建完在「地图管理」把该 NPC 点放到图上，客户端下次进图由快照取到。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminNpc.create",
         "parameters": [],
         "requestBody": {
@@ -15992,7 +16336,7 @@
             "admin": []
           }
         ],
-        "summary": "新建 NPC（id 手填）",
+        "summary": "新建 NPC",
         "tags": [
           "管理端"
         ],
@@ -16237,7 +16581,7 @@
     },
     "/admin/quests": {
       "get": {
-        "description": "seed 自客户端 configs/quest-data（主线 8000 段 / 日常 8100 段 / 周常 8200 段），允许动态增删。`kind` 筛 main / daily / weekly，`keyword` 模糊匹配 id / 名称。\n\n`objective` 是单目标（kill = 怪物 key / talk = NPC id / collect = 物品 id）；`rewards` 的 items 落库为 JSON 列。\n\n**排序**：`sort` 取 `id` / `kind` / `label` / `minLevel` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "允许动态增删；任务 `id` 是服务端生成的 UUID。`kind` 筛 main / daily / weekly，`keyword` 模糊匹配 id / 名称。\n\n`objective` 是单目标（kill = 怪物 key / collect = 物品 id）；`rewards` 的 items 落库为 JSON 列。\n\n**排序**：`sort` 取 `id` / `kind` / `label` / `minLevel` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminQuest.list",
         "parameters": [
           {
@@ -16353,7 +16697,7 @@
         }
       },
       "post": {
-        "description": "id 唯一（重复 → 40000）；跨字段校验与编辑同一套（目标键真实存在 / 链不成环 / 奖励物品存在）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 链不成环 / 奖励物品存在）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminQuest.create",
         "parameters": [],
         "requestBody": {
@@ -16417,7 +16761,7 @@
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "任务 id（如 \"8001\"）",
+            "description": "任务 id（UUID）",
             "schema": {
               "type": "string"
             }
@@ -16582,7 +16926,7 @@
         ]
       },
       "post": {
-        "description": "id 唯一（重复 → 40000）。新建后是空链，用 `PUT :id/nodes` 往里加任务。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`id` 由服务端生成 UUID。新建后是空链，用 `PUT :id/nodes` 往里加任务。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminQuestChain.create",
         "parameters": [],
         "requestBody": {
@@ -24316,9 +24660,9 @@
             "name": "since",
             "required": false,
             "in": "query",
-            "description": "事件游标：只取 id 大于它的事件（0 / 不传 = 最新若干条）",
+            "description": "事件游标：只取该事件之后的事件（不传 = 最新若干条）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           },
           {
@@ -24715,7 +25059,7 @@
             "in": "path",
             "description": "刷怪区行 id（详情里的 spawnAreas[].id）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -24789,7 +25133,7 @@
             "in": "path",
             "description": "刷怪区行 id",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -24922,7 +25266,7 @@
             "in": "path",
             "description": "点位行 id（详情里的 npcPoints[].id）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -24996,7 +25340,7 @@
             "in": "path",
             "description": "点位行 id",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -25129,7 +25473,7 @@
             "in": "path",
             "description": "放置行 id（详情里的 teleports[].id）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -25203,7 +25547,7 @@
             "in": "path",
             "description": "放置行 id",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -25403,7 +25747,7 @@
             "in": "path",
             "description": "碰撞多边形行 id（详情里的 collisions[].id）",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -25477,7 +25821,7 @@
             "in": "path",
             "description": "碰撞盒行 id",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ],
@@ -26758,8 +27102,8 @@
             "description": "本次升级消耗的绑定元宝"
           },
           "gainedLevel": {
-            "type": "number",
-            "description": "到达的阶位"
+            "type": "string",
+            "description": "到达的阶位（称号 = title id；战魂 / 军衔 = 阶数字符串）"
           },
           "gainedLabel": {
             "type": "string",
@@ -26801,10 +27145,8 @@
             ]
           },
           "targetLevel": {
-            "type": "number",
-            "description": "目标阶位（必须是升级链上当前阶位的下一阶，防跳级）",
-            "minimum": 1,
-            "maximum": 10000
+            "type": "string",
+            "description": "目标阶位（必须是升级链上当前阶位的下一阶，防跳级）：称号传 title 的行 id，战魂 / 军衔传阶数（字符串形式）"
           },
           "revision": {
             "type": "number",
@@ -26838,10 +27180,8 @@
             ]
           },
           "level": {
-            "type": "number",
-            "description": "目标档位：worn 允许 0（不佩戴，隐藏外显）；effective 必须 ≥1 且为已获得的档位",
-            "minimum": 0,
-            "maximum": 10000
+            "type": "string",
+            "description": "目标档位：称号传 title 的行 id（worn 允许空串 = 不佩戴）；战魂传阶数（字符串形式，0 = 不佩戴）；effective 必须已获得"
           },
           "revision": {
             "type": "number",
@@ -27083,7 +27423,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "奖池 id"
           },
           "name": {
@@ -27191,7 +27531,7 @@
         "type": "object",
         "properties": {
           "poolId": {
-            "type": "number",
+            "type": "string",
             "description": "奖池 id"
           },
           "count": {
@@ -28778,8 +29118,8 @@
         "properties": {
           "skillId": {
             "type": "string",
-            "description": "要升的技能 id（必须是已学会的技能，见 `data.skills`）",
-            "example": "1000"
+            "description": "要升的技能 id（UUID，必须是已学会的技能，见 `data.skills`）",
+            "example": "6f9619ff-8b86-d011-b42d-00cf4fc964ff"
           },
           "revision": {
             "type": "number",
@@ -30542,8 +30882,8 @@
             "description": "战魂等级"
           },
           "title": {
-            "type": "number",
-            "description": "称号等级"
+            "type": "string",
+            "description": "称号 id（titles 表主键，空串 = 未激活）"
           },
           "rank": {
             "type": "number",
@@ -31614,7 +31954,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "请求 id（POST 的返回里给的就是它）"
           },
           "mapId": {
@@ -31904,7 +32244,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "自增 id（同一毫秒的多条靠它稳定排序）"
           },
           "dropId": {
@@ -32165,7 +32505,7 @@
         "type": "object",
         "properties": {
           "requestId": {
-            "type": "number",
+            "type": "string",
             "description": "请求 id（拿它去概况的 `clears` 里看执行结果）"
           },
           "mapId": {
@@ -32784,7 +33124,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "奖池 id（服务端分配，新建时不用传）"
           },
           "name": {
@@ -32901,7 +33241,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "奖池 id（服务端分配，新建时不用传）"
           },
           "name": {
@@ -33063,7 +33403,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "被删除的奖池 id"
           },
           "removed": {
@@ -33230,8 +33570,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
-            "description": "行 id（服务端 max(id)+1 分配，删后不复用）"
+            "type": "string",
+            "description": "行 id（服务端生成的 UUID）"
           },
           "label": {
             "type": "string",
@@ -33321,7 +33661,7 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "type": "number"
+              "type": "string"
             }
           }
         },
@@ -33424,7 +33764,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "被删掉的行 id"
           },
           "removed": {
@@ -33518,7 +33858,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "成就 id（语义串，如 ach_kill_10）"
+            "description": "成就 id（UUID，服务端生成）"
           },
           "category": {
             "type": "string",
@@ -33748,15 +34088,8 @@
           "hidden": {
             "type": "boolean",
             "description": "未达成时是否默认折叠"
-          },
-          "id": {
-            "type": "string",
-            "description": "成就 id（唯一；语义串，如 ach_kill_10）"
           }
-        },
-        "required": [
-          "id"
-        ]
+        }
       },
       "ItemCostDto": {
         "type": "object",
@@ -33903,7 +34236,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "行 id（#1727 起由服务端分配，运营不填也改不了；序号本身没有业务含义）"
           },
           "label": {
@@ -34045,7 +34378,7 @@
             "description": "重排后的称号行 id 全序列（须与当前 upgrade 渠道的 id 集合完全一致）",
             "type": "array",
             "items": {
-              "type": "number"
+              "type": "string"
             }
           }
         },
@@ -34584,8 +34917,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
-            "description": "自增 id（技能的「动作伴随特效」与状态的身上特效都引用它；#1742）"
+            "type": "string",
+            "description": "特效记录 id（UUID；技能的「动作伴随特效」与状态的身上特效都引用它；#1742）"
           },
           "name": {
             "type": "string",
@@ -35017,14 +35350,12 @@
             "maxLength": 50
           },
           "effectId": {
-            "type": "number",
-            "description": "动作伴随特效：引用一条特效记录的 id（#1742）。0 = 取消配置（只播动作）；不传则不改",
-            "minimum": 0
+            "type": "string",
+            "description": "动作伴随特效：引用一条特效记录的 id（#1742）。空串 = 取消配置（只播动作）；不传则不改"
           },
           "targetEffectId": {
-            "type": "number",
-            "description": "目标伴随特效：引用一条特效记录的 id（#1752）。0 = 取消配置；不传则不改。\n\n与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— 单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。",
-            "minimum": 0
+            "type": "string",
+            "description": "目标伴随特效：引用一条特效记录的 id（#1752）。0 = 取消配置；不传则不改。\n\n与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— 单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。"
           },
           "castAudio": {
             "type": "string",
@@ -35217,14 +35548,12 @@
             "maxLength": 50
           },
           "effectId": {
-            "type": "number",
-            "description": "动作伴随特效：引用一条特效记录的 id（#1742）。0 = 取消配置（只播动作）；不传则不改",
-            "minimum": 0
+            "type": "string",
+            "description": "动作伴随特效：引用一条特效记录的 id（#1742）。空串 = 取消配置（只播动作）；不传则不改"
           },
           "targetEffectId": {
-            "type": "number",
-            "description": "目标伴随特效：引用一条特效记录的 id（#1752）。0 = 取消配置；不传则不改。\n\n与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— 单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。",
-            "minimum": 0
+            "type": "string",
+            "description": "目标伴随特效：引用一条特效记录的 id（#1752）。0 = 取消配置；不传则不改。\n\n与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— 单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。"
           },
           "castAudio": {
             "type": "string",
@@ -35363,22 +35692,15 @@
             "minimum": 0,
             "maximum": 2000
           },
-          "id": {
-            "type": "string",
-            "description": "技能 id（角色 1000~8999 / 怪物 9000~9999），如 \"9012\" / \"1012\""
-          },
           "owner": {
             "type": "string",
-            "description": "归属：role / monster（缺省按 id 段推断）",
+            "description": "归属：role / monster（缺省 role）",
             "enum": [
               "role",
               "monster"
             ]
           }
-        },
-        "required": [
-          "id"
-        ]
+        }
       },
       "StatusLevelDto": {
         "type": "object",
@@ -35511,7 +35833,7 @@
             "description": "描述文案"
           },
           "effectId": {
-            "type": "number",
+            "type": "string",
             "description": "身上持续特效：关联的「技能特效」记录 id（#1685；0 = 没配，只在图标栏显示）。资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录 —— 状态侧不再有自己的资源路径与挂点"
           },
           "effect": {
@@ -35627,7 +35949,7 @@
             "maxLength": 500
           },
           "effectId": {
-            "type": "number",
+            "type": "string",
             "description": "身上持续特效：选一条「技能特效」记录（#1685，**不限类别**；资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里配）。0 = 取消配置。不传 = 不改",
             "minimum": 0
           },
@@ -35684,7 +36006,7 @@
             "maxLength": 500
           },
           "effectId": {
-            "type": "number",
+            "type": "string",
             "description": "身上持续特效：选一条「技能特效」记录（#1685，**不限类别**；资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里配）。0 = 取消配置。不传 = 不改",
             "minimum": 0
           },
@@ -35703,22 +36025,15 @@
               }
             ]
           },
-          "id": {
-            "type": "string",
-            "description": "状态 id（角色 2000~8999 / 怪物 9000~9999），如 \"2003\" / \"9003\""
-          },
           "owner": {
             "type": "string",
-            "description": "归属：role / monster（缺省按 id 段推断）",
+            "description": "归属：role / monster（缺省 role）",
             "enum": [
               "role",
               "monster"
             ]
           }
-        },
-        "required": [
-          "id"
-        ]
+        }
       },
       "EffectPageDto": {
         "type": "object",
@@ -35895,7 +36210,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "被删掉的记录 id"
           },
           "deleted": {
@@ -36314,14 +36629,10 @@
       "CreateEquipmentDto": {
         "type": "object",
         "properties": {
-          "id": {
+          "slot": {
             "type": "string",
             "description": "装备 id（可省 —— 缺省按 `部位_序号` 生成，如 cloth_33）。手填要求：小写字母开头，只含小写字母 / 数字 / 下划线，≤40 字符；撞已有 id → 409（`50039`）",
             "maxLength": 40
-          },
-          "slot": {
-            "type": "string",
-            "description": "部位（EQUIPMENT_TYPE 的枚举值，取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）—— 决定角色弹窗里的槽位"
           },
           "label": {
             "type": "string",
@@ -36385,7 +36696,6 @@
           }
         },
         "required": [
-          "slot",
           "label"
         ]
       },
@@ -37558,11 +37868,6 @@
       "CreateItemDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "物品 id（小写字母数字下划线，2~64 字；全局唯一）",
-            "pattern": "/^[a-z0-9][a-z0-9_]{1,63}$/"
-          },
           "type": {
             "type": "string",
             "description": "物品大类：material（材料）/ other（其他）"
@@ -37611,7 +37916,6 @@
           }
         },
         "required": [
-          "id",
           "type",
           "label"
         ]
@@ -37767,14 +38071,10 @@
       "CreateMoneyItemDto": {
         "type": "object",
         "properties": {
-          "id": {
+          "currency": {
             "type": "string",
             "description": "物品 id（缺省 = money_<货币>_<面值>，如 money_bind_gold_100）；小写字母开头、字母数字下划线",
             "maxLength": 64
-          },
-          "currency": {
-            "type": "string",
-            "description": "货币类型：bindGold（绑定元宝，唯一货币）"
           },
           "amount": {
             "type": "number",
@@ -37816,7 +38116,6 @@
           }
         },
         "required": [
-          "currency",
           "amount"
         ]
       },
@@ -38019,11 +38318,6 @@
       "CreateGiftPackDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "礼包 id（小写字母开头，字母数字下划线）",
-            "maxLength": 64
-          },
           "label": {
             "type": "string",
             "description": "名称",
@@ -38074,7 +38368,6 @@
           }
         },
         "required": [
-          "id",
           "label",
           "items"
         ]
@@ -38242,16 +38535,12 @@
       "CreateLevelScrollDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "物品 id（缺省按等级区间派生）；小写字母开头、字母数字下划线",
-            "maxLength": 64
-          },
           "minLevel": {
             "type": "number",
-            "description": "可用等级下限（含）",
+            "description": "物品 id（缺省按等级区间派生）；小写字母开头、字母数字下划线",
             "minimum": 1,
-            "example": 7000
+            "example": 7000,
+            "maxLength": 64
           },
           "maxLevel": {
             "type": "number",
@@ -38292,7 +38581,6 @@
           }
         },
         "required": [
-          "minLevel",
           "maxLevel"
         ]
       },
@@ -38452,11 +38740,6 @@
       "CreateSkillBookDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "物品 id（小写字母开头、字母数字下划线）",
-            "maxLength": 64
-          },
           "label": {
             "type": "string",
             "description": "技能书名称"
@@ -38493,7 +38776,6 @@
           }
         },
         "required": [
-          "id",
           "label",
           "skillId"
         ]
@@ -38839,15 +39121,11 @@
       "CreateReturnStoneDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "物品 id（缺省按目标图派生 return_stone_<图 id>）；小写字母开头、字母数字下划线",
-            "maxLength": 64
-          },
           "targetMapId": {
             "type": "string",
-            "description": "目标安全地图 id（必须是 maps 里 type = 0 的图）",
-            "example": "0"
+            "description": "回城石 id（UUID，由服务端分配；入参里的 id 会被忽略）",
+            "example": "0",
+            "maxLength": 64
           },
           "label": {
             "type": "string",
@@ -38880,10 +39158,7 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789；缺省 false）"
           }
-        },
-        "required": [
-          "targetMapId"
-        ]
+        }
       },
       "UpdateReturnStoneDto": {
         "type": "object",
@@ -38940,6 +39215,557 @@
         "required": [
           "id",
           "removed"
+        ]
+      },
+      "DungeonConditionDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "条件类型：clear_all 清光全场（击杀数达到进本那一刻本场的怪物总数）",
+            "enum": [
+              "clear_all"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "DungeonRewardItemDto": {
+        "type": "object",
+        "properties": {
+          "goodId": {
+            "type": "string",
+            "description": "物品 id"
+          },
+          "count": {
+            "type": "number",
+            "description": "数量"
+          }
+        },
+        "required": [
+          "goodId",
+          "count"
+        ]
+      },
+      "DungeonRewardsDto": {
+        "type": "object",
+        "properties": {
+          "bindGold": {
+            "type": "number",
+            "description": "绑定元宝"
+          },
+          "exp": {
+            "type": "number",
+            "description": "经验"
+          },
+          "items": {
+            "description": "物品清单",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DungeonRewardItemDto"
+            }
+          }
+        },
+        "required": [
+          "bindGold",
+          "exp",
+          "items"
+        ]
+      },
+      "DungeonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "副本 id（服务端分配的 UUID，建后不可改）"
+          },
+          "label": {
+            "type": "string",
+            "description": "名称"
+          },
+          "description": {
+            "type": "string",
+            "description": "描述"
+          },
+          "sort": {
+            "type": "number",
+            "description": "排序值（越小越靠前）"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否上架（false = 客户端不显示入口，已开的场次不受影响）"
+          },
+          "mode": {
+            "type": "string",
+            "description": "模式：solo 单人副本 / party 组队副本",
+            "enum": [
+              "solo",
+              "party"
+            ]
+          },
+          "mapId": {
+            "type": "string",
+            "description": "副本底图 id（maps.id；必须是地图类型为「副本地图」的图）"
+          },
+          "entryX": {
+            "type": "object",
+            "description": "进本落点 x（空 = 用底图出生点）",
+            "nullable": true
+          },
+          "entryY": {
+            "type": "object",
+            "description": "进本落点 y（空 = 用底图出生点）",
+            "nullable": true
+          },
+          "originMapId": {
+            "type": "string",
+            "description": "散场回哪张图（空 = 进本前那张图，兜底底图公共线）"
+          },
+          "ttlMs": {
+            "type": "number",
+            "description": "时限（毫秒；到期未通关 = 失败收场）"
+          },
+          "minLevel": {
+            "type": "number",
+            "description": "进入等级门槛"
+          },
+          "dailyLimit": {
+            "type": "number",
+            "description": "每人每日次数（0 = 不限；进本即扣）"
+          },
+          "minPlayers": {
+            "type": "number",
+            "description": "最少人数（单人副本恒为 1）"
+          },
+          "maxPlayers": {
+            "type": "number",
+            "description": "最多人数（单人副本恒为 1）"
+          },
+          "clearConditions": {
+            "description": "通关要求（全部满足才算通关；当前只有清光全场）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DungeonConditionDto"
+            }
+          },
+          "clearRewards": {
+            "description": "通关奖励",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DungeonRewardsDto"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "sort",
+          "enabled",
+          "mode",
+          "mapId",
+          "originMapId",
+          "ttlMs",
+          "minLevel",
+          "dailyLimit",
+          "minPlayers",
+          "maxPlayers",
+          "clearConditions",
+          "clearRewards",
+          "updatedAt"
+        ]
+      },
+      "DungeonPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的副本定义",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DungeonDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "DungeonConditionEditDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "条件类型：clear_all（清光全场）",
+            "enum": [
+              "clear_all"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "DungeonRewardItemEditDto": {
+        "type": "object",
+        "properties": {
+          "goodId": {
+            "type": "string",
+            "description": "物品 id",
+            "maxLength": 64
+          },
+          "count": {
+            "type": "number",
+            "description": "数量（1~9999）",
+            "minimum": 1,
+            "maximum": 9999
+          }
+        },
+        "required": [
+          "goodId",
+          "count"
+        ]
+      },
+      "DungeonRewardsEditDto": {
+        "type": "object",
+        "properties": {
+          "bindGold": {
+            "type": "number",
+            "description": "绑定元宝（≥0）",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "exp": {
+            "type": "number",
+            "description": "经验（≥0）",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "items": {
+            "description": "物品清单（≤20 条）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DungeonRewardItemEditDto"
+            }
+          }
+        }
+      },
+      "CreateDungeonDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "名称（1~24 字）"
+          },
+          "description": {
+            "type": "string",
+            "description": "描述（≤200 字）"
+          },
+          "sort": {
+            "type": "number",
+            "description": "排序值（0~9999；缺省 0）"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否上架（缺省 true）"
+          },
+          "mode": {
+            "type": "string",
+            "description": "模式：solo 单人 / party 组队（缺省 solo）",
+            "enum": [
+              "solo",
+              "party"
+            ]
+          },
+          "mapId": {
+            "type": "string",
+            "description": "副本底图 id（maps.id，必须存在）"
+          },
+          "entryX": {
+            "type": "object",
+            "description": "进本落点 x（空 = 底图出生点）",
+            "nullable": true
+          },
+          "entryY": {
+            "type": "object",
+            "description": "进本落点 y（空 = 底图出生点）",
+            "nullable": true
+          },
+          "originMapId": {
+            "type": "string",
+            "description": "散场回哪张图（空 = 进本前那张图）"
+          },
+          "ttlMs": {
+            "type": "number",
+            "description": "时限毫秒（缺省 1800000 = 30 分钟；60000~86400000）",
+            "minimum": 60000,
+            "maximum": 86400000
+          },
+          "minLevel": {
+            "type": "number",
+            "description": "进入等级门槛（0~700，缺省 0）",
+            "minimum": 0,
+            "maximum": 700
+          },
+          "dailyLimit": {
+            "type": "number",
+            "description": "每人每日次数（0 = 不限，缺省 0）",
+            "minimum": 0,
+            "maximum": 999
+          },
+          "minPlayers": {
+            "type": "number",
+            "description": "组队本最少人数（1~100；单人本忽略）",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "maxPlayers": {
+            "type": "number",
+            "description": "组队本最多人数（1~100；单人本忽略）",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "clearConditions": {
+            "description": "通关要求（全部满足才算通关；至少 1 条、最多 4 条）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DungeonConditionEditDto"
+            }
+          },
+          "clearRewards": {
+            "description": "通关奖励",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DungeonRewardsEditDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "mapId"
+        ]
+      },
+      "UpdateDungeonDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "名称（1~24 字）"
+          },
+          "description": {
+            "type": "string",
+            "description": "描述（≤200 字）"
+          },
+          "sort": {
+            "type": "number",
+            "description": "排序值（0~9999）"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否上架"
+          },
+          "mode": {
+            "type": "string",
+            "description": "模式：solo 单人 / party 组队",
+            "enum": [
+              "solo",
+              "party"
+            ]
+          },
+          "mapId": {
+            "type": "string",
+            "description": "副本底图 id（必须存在）"
+          },
+          "entryX": {
+            "type": "object",
+            "description": "进本落点 x（null = 用底图出生点）",
+            "nullable": true
+          },
+          "entryY": {
+            "type": "object",
+            "description": "进本落点 y（null = 用底图出生点）",
+            "nullable": true
+          },
+          "originMapId": {
+            "type": "string",
+            "description": "散场回哪张图（空 = 进本前那张图）"
+          },
+          "ttlMs": {
+            "type": "number",
+            "description": "时限毫秒（60000~86400000）"
+          },
+          "minLevel": {
+            "type": "number",
+            "description": "进入等级门槛（0~700）"
+          },
+          "dailyLimit": {
+            "type": "number",
+            "description": "每人每日次数（0 = 不限）"
+          },
+          "minPlayers": {
+            "type": "number",
+            "description": "组队本最少人数"
+          },
+          "maxPlayers": {
+            "type": "number",
+            "description": "组队本最多人数"
+          },
+          "clearConditions": {
+            "description": "通关要求（传了就整份替换）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DungeonConditionEditDto"
+            }
+          },
+          "clearRewards": {
+            "description": "通关奖励（传了就整份替换）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DungeonRewardsEditDto"
+              }
+            ]
+          }
+        }
+      },
+      "RemoveDungeonResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "被删除的副本 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "删掉了几行（0 = 本来就不存在）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
+      "ChatCommandParamDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "参数名（如「副本id」）"
+          },
+          "description": {
+            "type": "string",
+            "description": "参数说明"
+          },
+          "example": {
+            "type": "string",
+            "description": "示例（没有则不传）"
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ]
+      },
+      "ChatCommandDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "指令内部标识（服务端按它分发动作，如 test_dungeon）"
+          },
+          "label": {
+            "type": "string",
+            "description": "指令名称（中文）"
+          },
+          "prefix": {
+            "type": "string",
+            "description": "触发前缀（聊天正文去掉首尾空白后以它开头即命中）"
+          },
+          "usage": {
+            "type": "string",
+            "description": "用法（占位形式）"
+          },
+          "example": {
+            "type": "string",
+            "description": "示例（可直接发在聊天框里）"
+          },
+          "description": {
+            "type": "string",
+            "description": "这条指令做什么"
+          },
+          "params": {
+            "description": "参数清单（无参数为空数组）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatCommandParamDto"
+            }
+          },
+          "testMode": {
+            "type": "boolean",
+            "description": "是否是测试模式指令（如测试进本不扣每日次数）"
+          },
+          "notes": {
+            "description": "补充说明（逐条）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "prefix",
+          "usage",
+          "example",
+          "description",
+          "params",
+          "testMode",
+          "notes"
+        ]
+      },
+      "ChatCommandListDto": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "description": "全部聊天指令",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatCommandDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "条数"
+          }
+        },
+        "required": [
+          "list",
+          "total"
         ]
       },
       "MonsterCardDto": {
@@ -39025,10 +39851,6 @@
       "CreateMonsterCardDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "卡片 id（缺省 card_<怪物 id>）"
-          },
           "monsterId": {
             "type": "string",
             "description": "来源怪物 id"
@@ -39401,17 +40223,13 @@
       "CreateRedPacketDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "物品 id（缺省 = red_packet_<额度>）；小写字母开头、字母数字下划线",
-            "maxLength": 64
-          },
           "amountYuan": {
             "type": "number",
-            "description": "红包额度（人民币「元」；使用后按兑换比例换成绑定元宝，并按这个数累进充值额度）",
+            "description": "物品 id（缺省 = red_packet_<额度>）；小写字母开头、字母数字下划线",
             "minimum": 1,
             "maximum": 1000000,
-            "example": 6
+            "example": 6,
+            "maxLength": 64
           },
           "label": {
             "type": "string",
@@ -39444,10 +40262,7 @@
             "type": "boolean",
             "description": "掉落时强制绑定（缺省 false）"
           }
-        },
-        "required": [
-          "amountYuan"
-        ]
+        }
       },
       "UpdateRedPacketDto": {
         "type": "object",
@@ -39512,7 +40327,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "行 id（服务端按 max+1 分配，运营不填也改不了）"
           },
           "label": {
@@ -39543,15 +40358,15 @@
             "description": "商城折扣倍率（0.9 = 9 折；0 / 1 = 不打折）。服务端结算按它乘价，客户端展示「9 折」由数字现算"
           },
           "titleId": {
-            "type": "number",
-            "description": "该档自动获得的称号 id（titles.id；0 = 不配）。达到档位自动获得，属性仍走称号自己的激活槽"
+            "type": "string",
+            "description": "该档自动获得的称号 id（titles.id；空串 = 不配）。达到档位自动获得，属性仍走称号自己的激活槽"
           },
           "effectId": {
-            "type": "number",
-            "description": "该档自动获得的特效 id（effects.id；0 = 不配）。达到档位自动常驻播放"
+            "type": "string",
+            "description": "该档自动获得的特效 id（effects.id；空串 = 不配）。达到档位自动常驻播放"
           },
           "title": {
-            "description": "关联的称号记录（titleId = 0 或称号被删时为 null；展示由它自动生成）",
+            "description": "关联的称号记录（titleId 为空串或称号被删时为 null；展示由它自动生成）",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -39561,7 +40376,7 @@
             ]
           },
           "effect": {
-            "description": "关联的特效记录（effectId = 0 或特效被删时为 null；展示由它自动生成）",
+            "description": "关联的特效记录（effectId 为空串或特效被删时为 null；展示由它自动生成）",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -39666,14 +40481,12 @@
             "example": 0.9
           },
           "titleId": {
-            "type": "number",
-            "description": "该档自动获得的称号 id（titles.id；0 = 不配；非 0 必须是已存在的称号）",
-            "minimum": 0
+            "type": "string",
+            "description": "该档自动获得的称号 id（titles.id，UUID；空串 = 不配；非空必须是已存在的称号）"
           },
           "effectId": {
-            "type": "number",
-            "description": "该档自动获得的特效 id（effects.id；0 = 不配；非 0 必须是已存在的特效）",
-            "minimum": 0
+            "type": "string",
+            "description": "该档自动获得的特效 id（effects.id，UUID；空串 = 不配；非空必须是已存在的特效）"
           }
         },
         "required": [
@@ -39720,14 +40533,12 @@
             "maximum": 1
           },
           "titleId": {
-            "type": "number",
-            "description": "自动获得的称号 id（不传则不改；0 = 清空）",
-            "minimum": 0
+            "type": "string",
+            "description": "自动获得的称号 id，UUID（不传则不改；空串 = 清空）"
           },
           "effectId": {
-            "type": "number",
-            "description": "自动获得的特效 id（不传则不改；0 = 清空）",
-            "minimum": 0
+            "type": "string",
+            "description": "自动获得的特效 id，UUID（不传则不改；空串 = 清空）"
           }
         }
       },
@@ -39735,7 +40546,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "被删除的档位 id"
           },
           "removed": {
@@ -39789,8 +40600,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
-            "description": "模板 id（自增主键）"
+            "type": "string",
+            "description": "模板 id（UUID）"
           },
           "label": {
             "type": "string",
@@ -39974,7 +40785,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "被删除的模板 id"
           },
           "removed": {
@@ -40018,8 +40829,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
-            "description": "连线 id（自增主键）"
+            "type": "string",
+            "description": "连线 id（UUID）"
           },
           "fromMapId": {
             "type": "string",
@@ -40163,7 +40974,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "被删除的连线 id"
           },
           "removed": {
@@ -40939,7 +41750,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "NPC id（Tiled 对象组的关联键，如 \"0002\"）"
+            "description": "NPC id（UUID，服务端生成）"
           },
           "label": {
             "type": "string",
@@ -41021,10 +41832,6 @@
       "CreateNpcDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "NPC id（字母 / 数字 / 下划线 / 短横线，1~32 位；如 9003）"
-          },
           "label": {
             "type": "string",
             "description": "名称",
@@ -41088,7 +41895,6 @@
           }
         },
         "required": [
-          "id",
           "label"
         ]
       },
@@ -41264,7 +42070,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "任务 id（主线 8000 段 / 日常 8100 段 / 周常 8200 段）"
+            "description": "任务 id（UUID，服务端生成）"
           },
           "kind": {
             "type": "string",
@@ -41500,15 +42306,8 @@
                 "$ref": "#/components/schemas/UpdateQuestRewardsDto"
               }
             ]
-          },
-          "id": {
-            "type": "string",
-            "description": "任务 id（唯一；建议主线 8000 段 / 日常 8100 段）"
           }
-        },
-        "required": [
-          "id"
-        ]
+        }
       },
       "QuestChainNodeDto": {
         "type": "object",
@@ -41595,15 +42394,8 @@
           "sortOrder": {
             "type": "number",
             "description": "排序"
-          },
-          "id": {
-            "type": "string",
-            "description": "链 id（唯一，重复 → 40000）"
           }
-        },
-        "required": [
-          "id"
-        ]
+        }
       },
       "SaveQuestChainDto": {
         "type": "object",
@@ -42222,7 +43014,7 @@
           },
           "goodId": {
             "type": "string",
-            "description": "物品 id（kind=item 时是物品总表的键；kind=card 时是卡片 id，如 card_3302）"
+            "description": "物品 id（kind=item 时是物品总表的键；kind=card 时是怪物卡片 id，UUID）"
           },
           "weight": {
             "type": "number",
@@ -42395,16 +43187,10 @@
             "items": {
               "$ref": "#/components/schemas/DropEntryDto"
             }
-          },
-          "id": {
-            "type": "string",
-            "description": "表 id（字母/汉字/数字开头，可含字母、汉字、数字、下划线与【】，≤50 字符）",
-            "pattern": "^(?:[a-z]|\\p{Script=Han}|[0-9])(?:[a-z]|\\p{Script=Han}|[0-9_【】]){0,49}$"
           }
         },
         "required": [
-          "entries",
-          "id"
+          "entries"
         ]
       },
       "UpdateDropTableDto": {
@@ -42798,7 +43584,7 @@
             ]
           },
           "refId": {
-            "type": "number",
+            "type": "string",
             "description": "实体行 id（称号 = titles.id，特效 = effects.id）",
             "minimum": 1
           }
@@ -43000,11 +43786,11 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "放置 id（同一张图内唯一，客户端可拿它做 key）"
           },
           "teleportId": {
-            "type": "number",
+            "type": "string",
             "description": "引用的传送点模板 id（排查用：这条外观来自哪个模板）"
           },
           "label": {
@@ -43090,7 +43876,7 @@
           },
           "type": {
             "type": "string",
-            "description": "类型码（0 安全 / 1 野外）"
+            "description": "类型码（0 安全 / 1 野外 / 2 Boss / 3 副本地图）"
           },
           "typeLabel": {
             "type": "string",
@@ -43182,7 +43968,7 @@
           },
           "label": {
             "type": "string",
-            "description": "类型名（安全地图 / 野外地图）"
+            "description": "类型名（安全地图 / 野外地图 / Boss地图 / 副本地图）"
           }
         },
         "required": [
@@ -44028,6 +44814,13 @@
               "$ref": "#/components/schemas/ReturnStoneDto"
             }
           },
+          "dungeons": {
+            "description": "副本配置（后台「副本配置」页维护）：底图 / 模式（单人 / 组队）/ 时限 / 门槛 / 每日次数 / 通关要求与奖励。客户端按这段画副本入口列表并按 `enabled` 过滤；进入判定、扣次数、通关结算全在服务端",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DungeonDto"
+            }
+          },
           "redPackets": {
             "description": "红包（#1798：使用后按兑换比例换算绑定元宝 + 累计充值额度）。额度在红包行上，比例与换算、入账、扣减全在服务端 —— 客户端只负责陈列与「用哪一格」",
             "type": "array",
@@ -44272,6 +45065,7 @@
           "levelScrolls",
           "skillBooks",
           "returnStones",
+          "dungeons",
           "redPackets",
           "items",
           "monsters",
@@ -47074,7 +47868,7 @@
         "properties": {
           "achievementId": {
             "type": "string",
-            "description": "成就 id（如 \"ach_kill_10\"）"
+            "description": "成就 id（UUID）"
           }
         },
         "required": [
@@ -47774,11 +48568,11 @@
           },
           "type": {
             "type": "string",
-            "description": "类型码（0 安全 / 1 野外 / 2 Boss）"
+            "description": "类型码（0 安全 / 1 野外 / 2 Boss / 3 副本地图）"
           },
           "typeLabel": {
             "type": "string",
-            "description": "类型名（安全地图 / 野外地图 / Boss地图）"
+            "description": "类型名（安全地图 / 野外地图 / Boss地图 / 副本地图）"
           },
           "level": {
             "type": "number",
@@ -48052,8 +48846,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
-            "description": "行 id（导入顺序，发牌可复现）"
+            "type": "string",
+            "description": "行 id（改 / 删用它定位）"
           },
           "name": {
             "type": "string",
@@ -48128,7 +48922,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "点位行 id（改 / 删用它定位；换 NPC 时 id 不变）"
           },
           "npcId": {
@@ -48187,7 +48981,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "行 id（改 / 删用它定位；碰撞多边形没有名字）"
           },
           "points": {
@@ -48215,15 +49009,15 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
-            "description": "放置 id（自增主键）"
+            "type": "string",
+            "description": "放置行 id（UUID）"
           },
           "mapId": {
             "type": "string",
             "description": "所在图的 mapId"
           },
           "teleportId": {
-            "type": "number",
+            "type": "string",
             "description": "引用的传送点模板 id"
           },
           "label": {
@@ -48268,7 +49062,7 @@
             ]
           },
           "backTeleportId": {
-            "type": "number",
+            "type": "string",
             "description": "目标图那扇回程门的放置 id（没有回程门时为 null）",
             "nullable": true
           },
@@ -48371,11 +49165,11 @@
           },
           "type": {
             "type": "string",
-            "description": "类型码（0 安全 / 1 野外 / 2 Boss）"
+            "description": "类型码（0 安全 / 1 野外 / 2 Boss / 3 副本地图）"
           },
           "typeLabel": {
             "type": "string",
-            "description": "类型名（安全地图 / 野外地图 / Boss地图）"
+            "description": "类型名（安全地图 / 野外地图 / Boss地图 / 副本地图）"
           },
           "level": {
             "type": "number",
@@ -48669,8 +49463,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
-            "description": "自增 id（即翻页游标）"
+            "type": "string",
+            "description": "行 id（UUID；即翻页游标）"
           },
           "at": {
             "type": "number",
@@ -48878,8 +49672,8 @@
             }
           },
           "cursor": {
-            "type": "number",
-            "description": "下一次请求带上的游标（本次返回的最大事件 id；没有事件时原样回传 since）"
+            "type": "string",
+            "description": "下一次请求带上的游标（本次返回的最后一条事件 id；没有事件时原样回传 since）"
           }
         },
         "required": [
@@ -48913,11 +49707,11 @@
           },
           "type": {
             "type": "string",
-            "description": "类型码（0 安全 / 1 野外 / 2 Boss）"
+            "description": "类型码（0 安全 / 1 野外 / 2 Boss / 3 副本地图）"
           },
           "typeLabel": {
             "type": "string",
-            "description": "类型名（安全地图 / 野外地图 / Boss地图）"
+            "description": "类型名（安全地图 / 野外地图 / Boss地图 / 副本地图）"
           },
           "level": {
             "type": "number",
@@ -49010,11 +49804,6 @@
       "CreateMapDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "新地图 id（数字串或带后缀的短名，如 0-2；不能与已有地图重复）",
-            "maxLength": 32
-          },
           "label": {
             "type": "string",
             "description": "地图名称（显示在传送弹窗 / 小地图 / 公告里）",
@@ -49022,11 +49811,12 @@
           },
           "type": {
             "type": "string",
-            "description": "地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图）",
+            "description": "地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图 / 3 副本地图）",
             "enum": [
               "0",
               "1",
-              "2"
+              "2",
+              "3"
             ]
           },
           "level": {
@@ -49045,7 +49835,6 @@
           }
         },
         "required": [
-          "id",
           "label",
           "type",
           "level",
@@ -49111,7 +49900,7 @@
         "type": "object",
         "properties": {
           "requestId": {
-            "type": "number",
+            "type": "string",
             "description": "请求行 id（重复请求合并时是**同一条**的 id）"
           },
           "merged": {
@@ -49407,11 +50196,12 @@
           },
           "type": {
             "type": "string",
-            "description": "地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图）",
+            "description": "地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图 / 3 副本地图）",
             "enum": [
               "0",
               "1",
-              "2"
+              "2",
+              "3"
             ]
           },
           "level": {
@@ -49499,7 +50289,7 @@
             "description": "恒为 true（失败会抛 404，不会有 false）"
           },
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "被删掉的行 id"
           }
         },
@@ -49539,7 +50329,7 @@
             "description": "恒为 true（失败会抛 404，不会有 false）"
           },
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "被删掉的点位行 id"
           }
         },
@@ -49552,7 +50342,7 @@
         "type": "object",
         "properties": {
           "teleportId": {
-            "type": "number",
+            "type": "string",
             "description": "引用的传送点模板 id"
           },
           "label": {
@@ -49592,7 +50382,7 @@
         "type": "object",
         "properties": {
           "teleportId": {
-            "type": "number",
+            "type": "string",
             "description": "引用的传送点模板 id（不传则不改）"
           },
           "label": {
@@ -49626,7 +50416,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "被删除的放置 id"
           },
           "removed": {
@@ -49715,7 +50505,7 @@
             "description": "恒为 true（失败会抛 404，不会有 false）"
           },
           "id": {
-            "type": "number",
+            "type": "string",
             "description": "被删掉的碰撞盒行 id"
           }
         },
@@ -50546,6 +51336,48 @@
           }
         }
       },
+      "DungeonQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配 id / 名称 / 描述 / 底图 id（id 是服务端分配的 UUID）"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          },
+          "mode": {
+            "type": "string",
+            "description": "模式筛选：solo / party"
+          }
+        }
+      },
       "RedPacketQueryDto": {
         "type": "object",
         "properties": {
@@ -50871,6 +51703,7 @@
               "samsaraPath",
               "teleport",
               "world_map",
+              "dungeon",
               "config"
             ]
           },
@@ -52333,8 +53166,8 @@
             "default": "0"
           },
           "since": {
-            "type": "number",
-            "description": "事件游标：只取 id 大于它的事件（0 / 不传 = 最新若干条）"
+            "type": "string",
+            "description": "事件游标：只取该事件之后的事件（不传 = 最新若干条）"
           },
           "limit": {
             "type": "number",

@@ -168,7 +168,8 @@ function toForm(role: AdminRole): RoleForm {
     bindGold: readNumber(data, "bindGold"),
     exp: readNumber(data, "exp"),
     soulOfWar: readNumber(data, "soulOfWar"),
-    title: readNumber(data, "title"),
+    // 称号存的是称号行 id（UUID），空串 = 未激活
+    title: typeof data.title === "string" ? data.title : "",
     rank: readNumber(data, "rank"),
     equipments: readEquipments(data),
     skills: readSkillRows(data),
@@ -231,11 +232,15 @@ function buildPatch(role: AdminRole, form: RoleForm): RolePatchPayload {
     if (value === undefined) continue;
     patch[key as "bindGold" | "exp"] = value;
   }
-  for (const { key } of GROWTH_FIELDS) {
+  // 称号是行 id（字符串，空串 = 未激活），战魂 / 军衔是阶数（数字）
+  if (form.title !== original.title) {
+    patch.title = form.title.trim();
+  }
+  for (const key of ["soulOfWar", "rank"] as const) {
     if (form[key] === original[key]) continue;
-    const value = toNumber(form[key] as string);
+    const value = toNumber(form[key]);
     if (value === undefined) continue;
-    patch[key as "soulOfWar" | "title" | "rank"] = value;
+    patch[key] = value;
   }
   if (form.level !== original.level) {
     const level = toNumber(form.level);
@@ -585,7 +590,7 @@ export function RoleDetailPage() {
                       key={key}
                       kind={kind}
                       compact
-                      value={Number(form[key]) || 0}
+                      value={kind === "title" ? form.title : Number(form[key]) || 0}
                       disabled={!canWrite}
                       onChange={(level) => update(key, String(level))}
                     />

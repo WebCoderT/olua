@@ -43,9 +43,6 @@ import {
   SKILL_UPGRADE_LEVEL_REQ_MAX,
   SKILL_UPGRADE_LEVEL_REQ_MAX_LEVELS,
 } from "../../../server/src/common/constants/skill-upgrade-level-req";
-// id 段位规则（#1696）：与接口 400 用同一份正则与同一句提示 —— 表单放行、落库被拒的漂移
-// 比「两边都拦」更难查
-import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
 // 释放音效的路径判据（#1767）：与「音效配置」页共用同一份页面预检，别在两处各写一遍
 import { audioFileProblem } from "./audioSettings/assets";
 
@@ -147,7 +144,7 @@ interface SkillForm {
   behavior: string;
   action: string;
   /**
-   * 动作伴随特效（#1742）：引用一条 `effects` 的 id（字符串 "0" = 不选，只播动作）
+   * 动作伴随特效（#1742）：引用一条 `effects` 的 id（空串 = 不选，只播动作）
    *
    * 这是动作伴随特效的**唯一**口径：释放时在施法者身上播，与技能动作同时开始。
    * #1656 的四个槽位（攻击 / 技能 / 目标 / 区域）已合并成这一个字段；
@@ -155,7 +152,7 @@ interface SkillForm {
    */
   effectId: string;
   /**
-   * 目标伴随特效（#1752）：引用一条 `effects` 的 id（"0" = 不播）
+   * 目标伴随特效（#1752）：引用一条 `effects` 的 id（空串 = 不播）
    *
    * 与 `effectId` 的分工只有「贴谁」：`effectId` 贴施法者，这一条贴**目标** ——
    * 单体贴被打的那只怪，区域 / 群体贴落点。自身 / 状态技能没有目标，服务端会 400，
@@ -272,9 +269,9 @@ function toForm(item: Skill): SkillForm {
     behavior: item.behavior || "attack",
     action: item.action,
     // 动作伴随特效（#1742）：接口把 id 展开成完整对象了，这里只取 id 回填下拉
-    effectId: String(item.effect?.id ?? 0),
+    effectId: String(item.effect?.id ?? ""),
     // 目标伴随特效（#1752）：同一套回填，接口已把 id 展开成记录
-    targetEffectId: String(item.targetEffect?.id ?? 0),
+    targetEffectId: String(item.targetEffect?.id ?? ""),
     // 释放音效（#1767）：接口原样下发路径（空串 = 不播）
     castAudio: item.castAudio ?? "",
     tiers: mergeSkillLevels(
@@ -606,7 +603,7 @@ function SkillEditDialog({
    *
    * 目标伴随特效只贴目标：单体贴被打的怪、区域 / 群体贴落点。目标类型 = 自身（3）
    * 两者都没有，状态技能（分类 2）在配置约束下也必然是自身 —— 这两种情况下
-   * 服务端的 `assertSkillTargetEffect` 会 400。表单先把它禁用并压成 0，
+   * 服务端的 `assertSkillTargetEffect` 会 400。表单先把它禁用并压成空，
    * 别让人选了到保存才被打回。
    */
   const selfTargeted = form.targetType === "3" || isStatusSkill;
@@ -742,10 +739,10 @@ function SkillEditDialog({
       action: form.action.trim(),
       // 动作伴随特效（#1742）：0 = 不选（只播动作）；记录不存在由服务端 400 拦。
       // 旧版单特效（#1680）已整体下线，这里不再带 effect / effectOnSelf / 挂点三项
-      effectId: Number(form.effectId) || 0,
-      // 目标伴随特效（#1752）：0 = 不播。自身 / 状态技能、以及怪物技能提交非 0 会被服务端
-      // 400，所以下面那个字段在这些情况下是禁用的，值也一并压成 0（禁用不禁提交 = 残留旧值照样发）
-      targetEffectId: selfTargeted || form.owner !== "role" ? 0 : Number(form.targetEffectId) || 0,
+      effectId: form.effectId,
+      // 目标伴随特效（#1752）：空串 = 不播。自身 / 状态技能、以及怪物技能提交非空会被服务端
+      // 400，所以下面那个字段在这些情况下是禁用的，值也一并压成空（禁用不禁提交 = 残留旧值照样发）
+      targetEffectId: selfTargeted || form.owner !== "role" ? "" : form.targetEffectId,
       // 释放音效（#1767）：路径原样提交（服务端按 audioPathProblem 校验，空串 = 不播）
       castAudio: form.castAudio.trim(),
       cooldowns: tierRows.map((row) => Number(row.cooldown)),
@@ -1278,8 +1275,7 @@ function SkillEditDialog({
 /** 新建表单的初值（建行其余的默认值由服务端补：分类 0 / 目标 1 / 行为 attack / 等级 1 / 其余 0） */
 function emptyCreateForm() {
   return {
-    id: "9004",
-    // 归属（#1696）：角色也能建。id 段位就是归属的另一种写法，两者必须一致
+    // 归属（#1696）：角色也能建（id 由服务端分配，不再按段位手填）
     owner: "monster",
     /** 基础攻击技能（#1743）：勾上后固定值由 submit 归一，冷却可配（#2392） */
     isBasicAttack: false,
@@ -1292,9 +1288,9 @@ function emptyCreateForm() {
     behavior: "attack",
     action: "attack",
     // 新行默认不播特效（#1742）；状态特效在状态页配（#1670），旧版单特效已下线（#1680）
-    effectId: "0",
-    // 目标伴随特效（#1752）：默认不播。自身 / 状态技能配非 0 会被服务端 400 拒掉
-    targetEffectId: "0",
+    effectId: "",
+    // 目标伴随特效（#1752）：默认不播。自身 / 状态技能配非空会被服务端 400 拒掉
+    targetEffectId: "",
     // 释放音效（#1767）：默认不播，建完在编辑弹窗里也能补
     castAudio: "",
     cooldown: "8",
@@ -1310,8 +1306,7 @@ function emptyCreateForm() {
  * 新建技能（#372 怪物技能；#1696 起角色技能也开）
  *
  * 只开放必要字段（建行默认值由服务端补），建出来之后进「编辑」细调。
- * `id` 分段与归属必须一致（角色 1000~8999 / 怪物 9000~9999）—— 校验读的是服务端
- * `config-id` 那份规则，与接口 400 同一句话。
+ * 行 id 由服务端分配 UUID（表单不填号）；归属只看 `owner`（缺省 role）。
  */
 function SkillCreateDialog({
   open,
@@ -1368,36 +1363,16 @@ function SkillCreateDialog({
     setForm(next);
   };
 
-  /**
-   * 切换归属（#1696）：顺手把「还没改过的默认 id」换到对应段
-   *
-   * 不这么做的话，点开「角色」立刻红一条「id 属于怪物段」—— 而这个 id 是表单自己填的。
-   * 只换默认值：运营手填过的 id 一个字都不动（错就让人自己看见）。
-   */
-  const setOwner = (owner: string) => {
-    const next = { ...form, owner };
-    if (owner === "role" && form.id === "9004") next.id = "1012";
-    if (owner === "monster" && form.id === "1012") next.id = "9004";
-    setForm(next);
-  };
+  /** 切换归属（#1696）：id 由服务端分配，归属只决定进哪份技能清单 */
+  const setOwner = (owner: string) => setForm({ ...form, owner });
 
   const problems: string[] = [];
   // 释放音效（#1767）：与音效配置同一条路径判据
   const audioProblem = audioFileProblem(form.castAudio);
   if (audioProblem) problems.push(`释放音效：${audioProblem}`);
-  // id 段位与归属必须一致（#1696）：段位就是归属的另一种写法，配错了会造出
-  // 「客户端按角色技能显示、服务端 AI 从不释放」的行
-  const idOwner = ownerOfConfigId(form.id.trim(), "skill");
-  if (!idOwner) {
-    problems.push(`id 必须是${idRuleText("skill")}`);
-  } else if (idOwner !== form.owner) {
-    problems.push(
-      `id ${form.id.trim()} 属于${SKILL_OWNER_LABELS[idOwner]}段，归属要选「${SKILL_OWNER_LABELS[idOwner]}」（或换个 id）`,
-    );
-  }
   if (!form.label.trim()) problems.push("技能名不能为空");
   const stateful = form.category === "2";
-  /** 自身 / 状态技能没有目标可贴（#1752）：目标伴随特效那一栏禁用并压成 0 */
+  /** 自身 / 状态技能没有目标可贴（#1752）：目标伴随特效那一栏禁用并压成空 */
   const selfTargeted = form.targetType === "3" || stateful;
   /** 区域技能（0）恒跟随鼠标释放，不可自动释放、不要求选中目标 */
   const isPlaceSkill = !form.isBasicAttack && form.targetType === "0";
@@ -1417,8 +1392,6 @@ function SkillCreateDialog({
   const submit = async () => {
     setSubmitting(true);
     await onSubmit({
-      id: form.id.trim(),
-      // 归属由 form 决定，id 段位已经在校验段对齐过（#1696）
       owner: form.owner as CreateSkill["owner"],
       label: form.label.trim(),
       icon: form.icon.trim(),
@@ -1443,10 +1416,10 @@ function SkillCreateDialog({
       // 自动释放（#1748）：基础攻击固定开 —— 它是自动战斗的默认出手技能。
       // 区域技能固定关（跟随鼠标释放）；普通技能新建时不给这个字段（沿用服务端默认 0），要开进「编辑」勾
       canAuto: form.isBasicAttack ? true : isPlaceSkill ? false : undefined,
-      // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击也能配（#1755）
-      effectId: Number(form.effectId),
-      // 目标伴随特效（#1752）：自身 / 状态技能没有目标可贴、怪物技能拿不到目标位置 —— 压成 0
-      targetEffectId: selfTargeted || form.owner !== "role" ? 0 : Number(form.targetEffectId),
+      // 动作伴随特效（#1742）：空串 = 不选（只播动作）；基础攻击也能配（#1755）
+      effectId: form.effectId,
+      // 目标伴随特效（#1752）：自身 / 状态技能没有目标可贴、怪物技能拿不到目标位置 —— 压成空串
+      targetEffectId: selfTargeted || form.owner !== "role" ? "" : form.targetEffectId,
       // 释放音效（#1767）：普通攻击也走这里配（原 warrior_attack 已下线）
       castAudio: form.castAudio.trim(),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
@@ -1459,13 +1432,7 @@ function SkillCreateDialog({
     <Modal
       open
       title="新增技能"
-      hint={
-        <>
-          id 按归属分段：角色技能 1000~8999、怪物技能 9000~9999（段位与归属必须一致）。
-          角色技能建完直接进对应职业的技能列表，玩家按技能点升级；怪物技能建完要去「怪物配置」
-          挂到具体的怪，服务端 AI 才会释放。
-        </>
-      }
+      hint="id 由服务端分配（UUID），归属决定它进哪份清单。角色技能建完直接进对应职业的技能列表，玩家按技能点升级；怪物技能建完要去「怪物配置」挂到具体的怪，服务端 AI 才会释放。"
       size="md"
       /* Esc 先到编辑弹窗：图片选择器开着时不能让弹窗一起关（改了一半的内容会丢） */
       onClose={() => {
@@ -1503,9 +1470,6 @@ function SkillCreateDialog({
               </option>
             ))}
           </Select>
-        </Field>
-        <Field label="id" hint={form.owner === "monster" ? "怪物技能：9000~9999" : "角色技能：1000~8999"}>
-          <Input value={form.id} onChange={(event) => set("id", event.target.value)} />
         </Field>
         <Field label="技能名">
           <Input value={form.label} onChange={(event) => set("label", event.target.value)} />
@@ -1623,10 +1587,10 @@ function SkillCreateDialog({
  * **角色与怪物同一张表**（`owner` 区分）：技能对两边完全同构 —— 一个动作 + 一套倍率，
  * 或一段状态；分表只会让「同一个技能既给人又给怪」变成复制两份并必然漂移。
  *
- * 两种归属都能新增 / 删除（#1696）：
- * - **角色技能**：id 1000–8999，`occupation` 决定进哪个职业的技能列表（客户端按快照重建，
+ * 两种归属都能新增 / 删除（#1696）；行 id 由服务端分配 UUID（表单不填号）：
+ * - **角色技能**：`occupation` 决定进哪个职业的技能列表（客户端按快照重建，
  *   新技能不需要改客户端代码）；删除不拦已学档案 —— 配置没了只是不再显示；
- * - **怪物技能**：id 9000–9999；删被怪物挂载引用中的技能会被服务端拒绝（先去怪物页解绑）。
+ * - **怪物技能**：删被怪物挂载引用中的技能会被服务端拒绝（先去怪物页解绑）。
  * 写操作要 `gameConfig:write`。
  */
 export function SkillsPage() {
@@ -1816,8 +1780,8 @@ export function SkillsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="技能配置"
-        description={<>角色与怪物同一张表（归属区分），都能新增 / 删除（#1696）—— id 按归属分段：
-            角色 1000~8999、怪物 9000~9999。角色技能建完直接进对应职业的技能列表；怪物技能建完
+        description={<>角色与怪物同一张表（归属区分），都能新增 / 删除（#1696）—— 行 id 由服务端分配 UUID。
+            角色技能建完直接进对应职业的技能列表；怪物技能建完
             要在「怪物配置」里挂到具体的怪才会被释放。保存后随配置快照下发客户端 ——
             动作锁一律跟随动画（全技能通用，不可配），状态型技能必须指定要挂载的状态。
             「基础攻击」是该职业的普通攻击（客户端左键点怪放的那一发）：身份字段固定，冷却 / 蓝耗 / 动作速度 / 倍率按等级可配、可升级。</>}

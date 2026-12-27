@@ -78,7 +78,7 @@ export class MapInstanceService {
   private readonly logger = new Logger(MapInstanceService.name);
 
   /** 已经广播过 `instanceClosing` 的场次（进程内；重启重发一次提醒，无害） */
-  private readonly announced = new Set<number>();
+  private readonly announced = new Set<string>();
 
   constructor(
     private readonly instances: MapInstanceRepository,
@@ -212,6 +212,48 @@ export class MapInstanceService {
   /** 记「这一场开场了」（第一次真的有人进去；之后再没人进来过就该收场了） */
   markStarted(row: MapInstanceRow, now: number): void {
     this.instances.markStarted(row.id, now);
+  }
+
+  /**
+   * 某个副本定义在一个区里还开着的场次（**按需开局**时找可复用的那一场）
+   *
+   * 单人本 / 组队本各自的复用判据在调用方（按 `owner_role_ids` / `party_id` 认领）——
+   * 这里只负责「把还开着的都拿出来」，不在这儿定义「谁算同一场」。
+   */
+  listOpenDungeonInstances(zoneId: number, dungeonId: string): MapInstanceRow[] {
+    return this.instances.listOpenByDungeon(zoneId, dungeonId);
+  }
+
+  /**
+   * 按需开一场副本（写一行登记；世界由第一个进场的人惰性加载，与地图域
+   * `MapService.createInstance` 写的是同一张表、同一套语义）
+   *
+   * 与地图域那一条的区别只在**谁发起**：那条是管理端开测试场（`created_by` 记操作人），
+   * 这条是玩家点入口时按副本定义开（`dungeon_id` / `party_id` 落行，`created_by` 为空）。
+   */
+  openDungeonInstance(dest: {
+    zoneId: number;
+    dungeonId: string;
+    mapId: string;
+    originMapId: string;
+    ownerRoleIds: string[];
+    maxPlayers: number;
+    ttlMs: number;
+    partyId: string;
+    now: number;
+  }): MapInstanceRow {
+    return this.instances.create({
+      zoneId: dest.zoneId,
+      mapId: dest.mapId,
+      originMapId: dest.originMapId,
+      ownerRoleIds: dest.ownerRoleIds,
+      maxPlayers: dest.maxPlayers,
+      ttlMs: dest.ttlMs,
+      createdBy: null,
+      now: dest.now,
+      dungeonId: dest.dungeonId,
+      partyId: dest.partyId,
+    });
   }
 }
 

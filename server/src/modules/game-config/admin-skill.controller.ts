@@ -31,7 +31,7 @@ const LABEL_HINT =
  *
  * #1696 起 **list / create / update / remove 齐备**：角色技能也能从后台造、也能删
  * （客户端技能列表按快照的 `occupation` 重建，新建的角色技能会直接出现在对应职业里）。
- * id 分段见 `common/constants/config-id`：角色 1000–8999 / 怪物 9000–9999。
+ * id 由服务端分配 UUID（入参里的 id 被忽略）；归属只看 `owner`。
  * 写操作带 `@AuditTarget("skill")`。
  */
 @ApiAudience("admin")
@@ -82,8 +82,7 @@ export class AdminSkillController {
     operationId: "adminSkill.create",
     summary: "新增技能",
     description:
-      "id 由运营手填，按归属分段（角色技能 1000~8999 / 怪物技能 9000~9999）；`owner` 缺省按 id 段推断，\n" +
-      "填了但与段位不一致 → 400（`40000`）。\n\n" +
+      "`id` 由服务端分配 UUID（入参里的 id 会被忽略）；`owner` 缺省 `role`（`role` / `monster`）。\n\n" +
       "角色技能（#1696）建完会出现在「技能列表」里，玩家按 `levelReq` / 技能点升级，\n" +
       "和出厂技能走同一条 `POST /roles/:id/skill-upgrade`；`occupation` 决定它归哪个职业（缺省全职业）。\n\n" +
       "没传的字段走建行默认值（分类 0 主动 / 目标类型 1 单体 / 行为 attack / 冷却 0 / 开启等级 1）。\n" +

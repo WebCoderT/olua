@@ -20,7 +20,7 @@ export interface MonsterListOptions {
  * 怪物基础数据访问（#258 / #1522）
  *
  * 行有两个来源：出厂 seed（`seedRow`，INSERT OR IGNORE 幂等）与运营在管理端新建
- * （`insert`，key 由 `nextNumericId` 续号）。删除见 `remove`，引用校验在 service ——
+ * （`insert`，id 由服务端分配 UUID）。删除见 `remove`，引用校验在 service ——
  * 仓储只做「删这一行」，不判断刷怪区 / 任务 / 世界实例还指不指着它。
  *
  * 除管理端读写外，**世界权威（播种）与战斗结算也直读本表** —— 改数值即时生效，
@@ -122,21 +122,6 @@ export class MonsterRepository {
 
   findByKey(id: string): MonsterRow | undefined {
     return this.db.get<MonsterRow>("SELECT * FROM monsters WHERE id = ?", [id]);
-  }
-
-  /**
-   * 下一个可用的数字 key（#1522：新建怪物自动续号）
-   *
-   * 只按**纯数字 id** 算最大值（`GLOB '[0-9]*'` 排除以后可能出现的语义化 key ——
-   * CAST('boss' AS INTEGER) 是 0，混进来会把号段压回 1）。库为空时返回 1。
-   *
-   * 算号与插行必须在同一个事务里（service 负责）：SQLite 单写者，包住就不会撞主键。
-   */
-  nextNumericId(): string {
-    const max = this.db.count(
-      "SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0) AS maxId FROM monsters WHERE id GLOB '[0-9]*'",
-    );
-    return String(max + 1);
   }
 
   /** 新建一行（#1522）。主键冲突会直接抛 —— 调用方在同一事务里刚算过号，走到这里说明有并发写 */

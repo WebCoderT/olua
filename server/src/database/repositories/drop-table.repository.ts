@@ -44,7 +44,7 @@ export class DropTableRepository {
   }
 
   list(): DropTableRow[] {
-    return this.db.all<DropTableRow>("SELECT * FROM drop_tables ORDER BY id ASC");
+    return this.db.all<DropTableRow>("SELECT * FROM drop_tables ORDER BY rowid ASC");
   }
 
   /** 被某只怪引用的检查用：引用该表的 monster_drops 行数 */

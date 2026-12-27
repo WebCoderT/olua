@@ -381,10 +381,8 @@ export const BizCode = {
   ITEM_ALREADY_EXISTS: 50059,
   /** 怪物不存在（#1522 起 key 可由运营新建，但「查不到」仍是这个码） */
   MONSTER_NOT_FOUND: 50019,
-  /** NPC 不存在（#1379 起 id 可由运营自建议，但「查不到」仍是这个码） */
+  /** NPC 不存在（#1379 起可新建 / 删除，查不到仍是这个码） */
   NPC_NOT_FOUND: 50020,
-  /** NPC id 已被占用（新建时手填 id 撞车） */
-  NPC_ID_EXISTS: 50048,
   /** NPC 还被地图点位 / 任务引用，不能删（先清引用） */
   NPC_IN_USE: 50049,
   /**
@@ -398,7 +396,7 @@ export const BizCode = {
   /**
    * 称号等级已被占用（#1643 起可新建，手填等级号撞车）
    *
-   * 与 `NPC_ID_EXISTS` 同一口径：等级号是主键，撞了只能换一个 —— 不静默覆盖，
+   * 与其他「手填编号作主键」的表同一口径：等级号是主键，撞了只能换一个 —— 不静默覆盖，
    * 覆盖等于把那一档的名称 / 属性 / 资源一起换掉。
    */
   TITLE_LEVEL_EXISTS: 50057,
@@ -1120,5 +1118,19 @@ export const BizCode = {
    * 「备齐再来」，不是存档版本冲突。
    */
   REBIRTH_COST_NOT_ENOUGH: 50181,
+  //#endregion
+
+  //#region 副本配置（dungeons）
+  /** 副本不存在：改 / 删一份没配过的副本，或玩家进入了一个不存在的副本 */
+  DUNGEON_NOT_FOUND: 50182,
+  /**
+   * 50183 已退役且**不复用**：它曾用于 `DUNGEON_ALREADY_EXISTS`（手填 id 撞已有行）。
+   * 副本 id 改为服务端自增（`MAX(id)+1`）后不存在「撞车」这条路径；老日志里出现 50183
+   * 仍然指「当时手填的副本 id 已被占用」。
+   */
+  /** 副本配置不合法：底图 / 回图不存在、人数区间反了、通关要求或奖励配置有误 */
+  DUNGEON_CONFIG_INVALID: 50184,
+  /** 副本还有没结束的场次，不能删（先收场或下架） */
+  DUNGEON_IN_USE: 50185,
   //#endregion
 } as const;

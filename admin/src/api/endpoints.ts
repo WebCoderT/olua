@@ -11,7 +11,7 @@
 import { http } from "./http";
 import type { HttpOptions } from "./http";
 import { routes } from "./routes";
-import type { Account, AccountDetail, AccountPage, AccountQuery, Achievement, AchievementPage, AchievementQuery, AdminAuthResult, AdminBroadcastMail, AdminGuild, AdminGuildDetail, AdminInfo, AdminLevelCurvePreviewQuery, AdminLogin, AdminMapMonitorQuery, AdminMonster, AdminPage, AdminQuery, AdminRegister, AdminRoleDetail, AdminRolePage, AdminSendMail, AdminStats, AdminSystemImportConfigSnapshotQuery, AdminUpdateGuild, AdminUpdatePayload, AdminZone, AdminZoneMergePrecheckQuery, Announcement, AnnouncementPage, AnnouncementPlayResult, AnnouncementQuery, AoiParams, AppearanceResourceScan, AudioSetting, AudioSettingList, AuditActionList, AuditExport, AuditLogPage, AuditQuery, AutoBattleParams, BatchDeleteResult, BatchDeleteRoles, BatchStatusResult, BatchUpdateAccountStatus, BroadcastPreview, BroadcastPreviewResult, BroadcastView, CardLevelThreshold, CardLevelThresholdBody, CastRangeParams, ChangeAdminPassword, ChangeMapResources, CloseInstance, CombatWeightsResponse, ConfigRestoreResult, ConfigRevisionDiff, ConfigRevisionList, ConfigRevisionQuery, ConfigSnapshotExport, ConfigSnapshotImportResult, ConfigVersion, CreateAchievement, CreateAnnouncement, CreateDropTable, CreateEffect, CreateEquipment, CreateEquipmentResult, CreateEquipmentSlot, CreateGiftPack, CreateInstance, CreateItem, CreateLevelScroll, CreateLotteryPool, CreateMallCategory, CreateMallGood, CreateMap, CreateMapCollisions, CreateMapCollisionsResult, CreateMapTeleport, CreateMoneyItem, CreateMonster, CreateMonsterCard, CreateNoble, CreateNpc, CreateQuest, CreateQuestChain, CreateRebirth, CreateRedPacket, CreateReturnStone, CreateSamsaraPath, CreateSkill, CreateSkillBook, CreateSoul, CreateStatus, CreateTeleport, CreateTitle, CreateWorldMapEdge, CreateZone, DropClear, DropClearResult, DropGroundPage, DropGroundQuery, DropGroundSummary, DropRecordPage, DropRecordQuery, DropRecordSummary, DropRuntimeParams, DropTable, DropTableList, DropTablePage, DropTableQuery, Drug, DrugPage, DrugQuery, Effect, EffectDeleted, EffectPage, EffectQuery, EquipAlign, EquipAlignList, EquipInAlign, EquipInAlignList, Equipment, EquipmentBackground, EquipmentBorder, EquipmentMeta, EquipmentPage, EquipmentQuery, EquipmentSlot, EquipmentSlotSummary, EquipmentVariant, EquipmentVariantPage, EquipmentVariantQuery, EquipmentVariantRebuildResult, EventLogPage, EventLogQuery, EventTypeList, ExchangeRate, Fashion, FashionPage, FashionQuery, GameConfigSnapshot, GiftPack, GiftPackPage, GiftPackQuery, GrowthAnimations, GrowthScalar, GrowthScalarPage, GrowthScalarQuery, GuideSteps, GuildRuleParams, Item, ItemPage, ItemQuery, ItemUseParams, LeaderboardPage, LeaderboardQuery, LevelAttributes, LevelCurve, LevelCurveList, LevelScroll, LevelScrollPage, LevelScrollQuery, LotteryPoolDetail, LotteryPoolPage, LotteryPoolQuery, MailJob, MailJobPage, MailQuery, MailTemplate, MailView, MallCatalogPage, MallCatalogQuery, MallCategory, MallCategoryRemove, MallGoodItem, MallGoodPage, MallGoodQuery, MallGoodRemove, MallStockReset, MapCollision, MapCollisionDeleted, MapCreated, MapDeleted, MapDetail, MapInitial, MapInstance, MapInstanceList, MapList, MapMonitor, MapNpc, MapNpcDeleted, MapReloadBatch, MapResources, MapResourcesChanged, MapRevivePoint, MapRevivePointCleared, MapRules, MapSpawnArea, MapSpawnAreaDeleted, MapSummary, MapTeleport, MergePrecheck, MergeReport, MergeZone, MoneyItem, MoneyItemPage, MoneyItemQuery, MonsterAiParams, MonsterCard, MonsterCardPage, MonsterCardQuery, MonsterCardStar, MonsterCardStarBody, MonsterCardStarPage, MonsterCardStarQuery, MonsterDrop, MonsterDropIndexPage, MonsterDropIndexQuery, MonsterDropPage, MonsterDropQuery, MonsterPage, MonsterQuery, MonsterResources, MonsterSkillList, MovementGuardParams, Noble, NoblePage, NobleQuery, Npc, NpcPage, NpcQuery, PlayAnnouncement, Quest, QuestChain, QuestPage, QuestQuery, Rank, RankPage, RankQuery, Rebirth, RebirthPage, RebirthQuery, RecommendedRuntimeParams, RedPacket, RedPacketPage, RedPacketQuery, ReloadWorld, RemoveDrugResult, RemoveEquipmentResult, RemoveGiftPackResult, RemoveItemResult, RemoveLevelScrollResult, RemoveLotteryPoolResult, RemoveMapTeleportResult, RemoveMoneyItemResult, RemoveMonsterCardResult, RemoveMonsterCardStarResult, RemoveNobleResult, RemoveRebirthResult, RemoveRedPacketResult, RemoveReturnStoneResult, RemoveSamsaraPathResult, RemoveTeleportResult, RemoveWorldMapEdgeResult, RemoveWorldMapNodeResult, ReorderQuestChain, ReorderSamsara, ReplaceMonsterSkills, ReportPage, ReportQuery, ResetAccountPassword, ResetAdminPassword, ResetPasswordResult, ReturnStone, ReturnStonePage, ReturnStoneQuery, RoleCardCountBody, RoleCreateMail, RolePatchPayload, RoleQuery, RuntimeParams, SamsaraPath, SamsaraPathPage, SamsaraPathQuery, SaveAudioSetting, SaveEquipAlign, SaveEquipInAlign, SaveLotteryItems, SaveMapCollision, SaveMapConfig, SaveMapInitial, SaveMapNpc, SaveMapRules, SaveQuestChain, SaveRevivePoint, SaveRoleCreateMail, SaveSpawnArea, SaveUiEffect, SendMail, SendMailResult, SetZoneStatus, Skill, SkillBook, SkillBookPage, SkillBookQuery, SkillPage, SkillQuery, Soul, SoulPage, SoulQuery, SpeedSettings, StatsBreakdown, StatsRecentItem, StatsRecentQuery, StatsTrend, StatsTrendQuery, Status, StatusPage, StatusQuery, String, SystemInfo, Teleport, TeleportAnimations, TeleportPage, TeleportQuery, Title, TitlePage, TitleQuery, TitleUpgradeOrder, UiEffect, UiEffectList, UpdateAccountEmail, UpdateAccountStatus, UpdateAchievement, UpdateAnnouncement, UpdateAoiParams, UpdateCastRangeParams, UpdateCombatWeights, UpdateDropTable, UpdateDrug, UpdateEffect, UpdateEquipment, UpdateEquipmentBackground, UpdateEquipmentBorder, UpdateEquipmentMeta, UpdateEquipmentSlot, UpdateEquipmentVariant, UpdateExchangeRate, UpdateFashion, UpdateGiftPack, UpdateGrowthScalar, UpdateGuideSteps, UpdateItem, UpdateLevelCurve, UpdateLevelScroll, UpdateLotteryPool, UpdateMallCategory, UpdateMallGood, UpdateMapTeleport, UpdateMoneyItem, UpdateMonster, UpdateMonsterAiParams, UpdateMonsterCard, UpdateMonsterDrop, UpdateMovementGuardParams, UpdateNoble, UpdateNpc, UpdateQuest, UpdateRank, UpdateRebirth, UpdateRedPacket, UpdateReturnStone, UpdateRuntimeParams, UpdateSamsaraPath, UpdateSkill, UpdateSkillBook, UpdateSoul, UpdateSpeedSettings, UpdateStatus, UpdateTeleport, UpdateTitle, UpdateWorldMapEdge, UpdateZone, UpsertWorldMapNode, WorldMap, WorldMapEdge, WorldMapNode, ZoneOption } from "./models";
+import type { Account, AccountDetail, AccountPage, AccountQuery, Achievement, AchievementPage, AchievementQuery, AdminAuthResult, AdminBroadcastMail, AdminGuild, AdminGuildDetail, AdminInfo, AdminLevelCurvePreviewQuery, AdminLogin, AdminMapMonitorQuery, AdminMonster, AdminPage, AdminQuery, AdminRegister, AdminRoleDetail, AdminRolePage, AdminSendMail, AdminStats, AdminSystemImportConfigSnapshotQuery, AdminUpdateGuild, AdminUpdatePayload, AdminZone, AdminZoneMergePrecheckQuery, Announcement, AnnouncementPage, AnnouncementPlayResult, AnnouncementQuery, AoiParams, AppearanceResourceScan, AudioSetting, AudioSettingList, AuditActionList, AuditExport, AuditLogPage, AuditQuery, AutoBattleParams, BatchDeleteResult, BatchDeleteRoles, BatchStatusResult, BatchUpdateAccountStatus, BroadcastPreview, BroadcastPreviewResult, BroadcastView, CardLevelThreshold, CardLevelThresholdBody, CastRangeParams, ChangeAdminPassword, ChangeMapResources, ChatCommandList, CloseInstance, CombatWeightsResponse, ConfigRestoreResult, ConfigRevisionDiff, ConfigRevisionList, ConfigRevisionQuery, ConfigSnapshotExport, ConfigSnapshotImportResult, ConfigVersion, CreateAchievement, CreateAnnouncement, CreateDropTable, CreateDungeon, CreateEffect, CreateEquipment, CreateEquipmentResult, CreateEquipmentSlot, CreateGiftPack, CreateInstance, CreateItem, CreateLevelScroll, CreateLotteryPool, CreateMallCategory, CreateMallGood, CreateMap, CreateMapCollisions, CreateMapCollisionsResult, CreateMapTeleport, CreateMoneyItem, CreateMonster, CreateMonsterCard, CreateNoble, CreateNpc, CreateQuest, CreateQuestChain, CreateRebirth, CreateRedPacket, CreateReturnStone, CreateSamsaraPath, CreateSkill, CreateSkillBook, CreateSoul, CreateStatus, CreateTeleport, CreateTitle, CreateWorldMapEdge, CreateZone, DropClear, DropClearResult, DropGroundPage, DropGroundQuery, DropGroundSummary, DropRecordPage, DropRecordQuery, DropRecordSummary, DropRuntimeParams, DropTable, DropTableList, DropTablePage, DropTableQuery, Drug, DrugPage, DrugQuery, Dungeon, DungeonPage, DungeonQuery, Effect, EffectDeleted, EffectPage, EffectQuery, EquipAlign, EquipAlignList, EquipInAlign, EquipInAlignList, Equipment, EquipmentBackground, EquipmentBorder, EquipmentMeta, EquipmentPage, EquipmentQuery, EquipmentSlot, EquipmentSlotSummary, EquipmentVariant, EquipmentVariantPage, EquipmentVariantQuery, EquipmentVariantRebuildResult, EventLogPage, EventLogQuery, EventTypeList, ExchangeRate, Fashion, FashionPage, FashionQuery, GameConfigSnapshot, GiftPack, GiftPackPage, GiftPackQuery, GrowthAnimations, GrowthScalar, GrowthScalarPage, GrowthScalarQuery, GuideSteps, GuildRuleParams, Item, ItemPage, ItemQuery, ItemUseParams, LeaderboardPage, LeaderboardQuery, LevelAttributes, LevelCurve, LevelCurveList, LevelScroll, LevelScrollPage, LevelScrollQuery, LotteryPoolDetail, LotteryPoolPage, LotteryPoolQuery, MailJob, MailJobPage, MailQuery, MailTemplate, MailView, MallCatalogPage, MallCatalogQuery, MallCategory, MallCategoryRemove, MallGoodItem, MallGoodPage, MallGoodQuery, MallGoodRemove, MallStockReset, MapCollision, MapCollisionDeleted, MapCreated, MapDeleted, MapDetail, MapInitial, MapInstance, MapInstanceList, MapList, MapMonitor, MapNpc, MapNpcDeleted, MapReloadBatch, MapResources, MapResourcesChanged, MapRevivePoint, MapRevivePointCleared, MapRules, MapSpawnArea, MapSpawnAreaDeleted, MapSummary, MapTeleport, MergePrecheck, MergeReport, MergeZone, MoneyItem, MoneyItemPage, MoneyItemQuery, MonsterAiParams, MonsterCard, MonsterCardPage, MonsterCardQuery, MonsterCardStar, MonsterCardStarBody, MonsterCardStarPage, MonsterCardStarQuery, MonsterDrop, MonsterDropIndexPage, MonsterDropIndexQuery, MonsterDropPage, MonsterDropQuery, MonsterPage, MonsterQuery, MonsterResources, MonsterSkillList, MovementGuardParams, Noble, NoblePage, NobleQuery, Npc, NpcPage, NpcQuery, PlayAnnouncement, Quest, QuestChain, QuestPage, QuestQuery, Rank, RankPage, RankQuery, Rebirth, RebirthPage, RebirthQuery, RecommendedRuntimeParams, RedPacket, RedPacketPage, RedPacketQuery, ReloadWorld, RemoveDrugResult, RemoveDungeonResult, RemoveEquipmentResult, RemoveGiftPackResult, RemoveItemResult, RemoveLevelScrollResult, RemoveLotteryPoolResult, RemoveMapTeleportResult, RemoveMoneyItemResult, RemoveMonsterCardResult, RemoveMonsterCardStarResult, RemoveNobleResult, RemoveRebirthResult, RemoveRedPacketResult, RemoveReturnStoneResult, RemoveSamsaraPathResult, RemoveTeleportResult, RemoveWorldMapEdgeResult, RemoveWorldMapNodeResult, ReorderQuestChain, ReorderSamsara, ReplaceMonsterSkills, ReportPage, ReportQuery, ResetAccountPassword, ResetAdminPassword, ResetPasswordResult, ReturnStone, ReturnStonePage, ReturnStoneQuery, RoleCardCountBody, RoleCreateMail, RolePatchPayload, RoleQuery, RuntimeParams, SamsaraPath, SamsaraPathPage, SamsaraPathQuery, SaveAudioSetting, SaveEquipAlign, SaveEquipInAlign, SaveLotteryItems, SaveMapCollision, SaveMapConfig, SaveMapInitial, SaveMapNpc, SaveMapRules, SaveQuestChain, SaveRevivePoint, SaveRoleCreateMail, SaveSpawnArea, SaveUiEffect, SendMail, SendMailResult, SetZoneStatus, Skill, SkillBook, SkillBookPage, SkillBookQuery, SkillPage, SkillQuery, Soul, SoulPage, SoulQuery, SpeedSettings, StatsBreakdown, StatsRecentItem, StatsRecentQuery, StatsTrend, StatsTrendQuery, Status, StatusPage, StatusQuery, String, SystemInfo, Teleport, TeleportAnimations, TeleportPage, TeleportQuery, Title, TitlePage, TitleQuery, TitleUpgradeOrder, UiEffect, UiEffectList, UpdateAccountEmail, UpdateAccountStatus, UpdateAchievement, UpdateAnnouncement, UpdateAoiParams, UpdateCastRangeParams, UpdateCombatWeights, UpdateDropTable, UpdateDrug, UpdateDungeon, UpdateEffect, UpdateEquipment, UpdateEquipmentBackground, UpdateEquipmentBorder, UpdateEquipmentMeta, UpdateEquipmentSlot, UpdateEquipmentVariant, UpdateExchangeRate, UpdateFashion, UpdateGiftPack, UpdateGrowthScalar, UpdateGuideSteps, UpdateItem, UpdateLevelCurve, UpdateLevelScroll, UpdateLotteryPool, UpdateMallCategory, UpdateMallGood, UpdateMapTeleport, UpdateMoneyItem, UpdateMonster, UpdateMonsterAiParams, UpdateMonsterCard, UpdateMonsterDrop, UpdateMovementGuardParams, UpdateNoble, UpdateNpc, UpdateQuest, UpdateRank, UpdateRebirth, UpdateRedPacket, UpdateReturnStone, UpdateRuntimeParams, UpdateSamsaraPath, UpdateSkill, UpdateSkillBook, UpdateSoul, UpdateSpeedSettings, UpdateStatus, UpdateTeleport, UpdateTitle, UpdateWorldMapEdge, UpdateZone, UpsertWorldMapNode, WorldMap, WorldMapEdge, WorldMapNode, ZoneOption } from "./models";
 
 /**
  * 接口方法（管理端唯一调服务端的地方，自动生成，禁止手改）
@@ -26,7 +26,7 @@ import type { Account, AccountDetail, AccountPage, AccountQuery, Achievement, Ac
 type Options = HttpOptions;
 
 // 模型类型再导出一次：调用方 `import type { RoleSummary } from "./Api"` 这类既有写法仍然可用
-export type { Account, AccountDetail, AccountPage, AccountQuery, Achievement, AchievementClaimResult, AchievementCondition, AchievementId, AchievementPage, AchievementQuery, AchievementRewardItem, AchievementRewards, AchievementSummary, AchievementView, ActiveAnnouncement, AdminAuthResult, AdminBroadcastMail, AdminDropTable, AdminGuild, AdminGuildDetail, AdminInfo, AdminLevelCurvePreviewQuery, AdminLogin, AdminMapMonitorQuery, AdminMonster, AdminPage, AdminQuery, AdminRegister, AdminRole, AdminRoleDetail, AdminRolePage, AdminSendMail, AdminStats, AdminSystemImportConfigSnapshotQuery, AdminUpdateGuild, AdminUpdatePayload, AdminZone, AdminZoneMergePrecheckQuery, Announcement, AnnouncementPage, AnnouncementPlayResult, AnnouncementQuery, AoiParams, AppearanceAssignment, AppearanceEffect, AppearanceItem, AppearanceResourceScan, ApplyGuild, AppointGuildRank, AttributeRange, AudioConfig, AudioConfigList, AudioSetting, AudioSettingList, AuditActionList, AuditExport, AuditLog, AuditLogPage, AuditQuery, AuthResult, AutoBattleParams, BagOp, BagOpCell, BagOpResult, BagUseBatch, BagUseBatchItem, BagUseBatchResult, BagUseTarget, BatchDeleteResult, BatchDeleteRoles, BatchStatusResult, BatchUpdateAccountStatus, BroadcastFilter, BroadcastPreview, BroadcastPreviewResult, BroadcastView, CardLevelThreshold, CardLevelThresholdBody, CardMaterial, CastRangeParams, ChangeAdminPassword, ChangeMapResources, CloseInstance, CombatWeights, CombatWeightsResponse, ConfigAttributeRange, ConfigAttributes, ConfigRestoreResult, ConfigRevision, ConfigRevisionDiff, ConfigRevisionList, ConfigRevisionQuery, ConfigRevisionTableDiff, ConfigSnapshotExport, ConfigSnapshotImportResult, ConfigVersion, ContentSize, CreateAchievement, CreateAnnouncement, CreateDropTable, CreateEffect, CreateEquipment, CreateEquipmentResult, CreateEquipmentSlot, CreateGiftPack, CreateGuild, CreateInstance, CreateItem, CreateLevelScroll, CreateLotteryPool, CreateMallCategory, CreateMallGood, CreateMap, CreateMapCollisions, CreateMapCollisionsResult, CreateMapTeleport, CreateMoneyItem, CreateMonster, CreateMonsterCard, CreateNoble, CreateNpc, CreateQuest, CreateQuestChain, CreateRebirth, CreateRedPacket, CreateReport, CreateReturnStone, CreateRole, CreateSamsaraPath, CreateSkill, CreateSkillBook, CreateSoul, CreateStatus, CreateTeleport, CreateTitle, CreateWorldMapEdge, CreateZone, CustomAppearance, DamageCoefficient, DropClear, DropClearRequestView, DropClearResult, DropEntry, DropGround, DropGroundPage, DropGroundQuery, DropGroundSummary, DropGroundSummaryItem, DropRecord, DropRecordPage, DropRecordQuery, DropRecordSummary, DropRecordSummaryItem, DropRuntimeParams, DropTable, DropTableList, DropTablePage, DropTableQuery, Drug, DrugPage, DrugQuery, DrugUse, DrugUseResult, Effect, EffectDeleted, EffectOffset, EffectPage, EffectQuery, EquipAlign, EquipAlignList, EquipAlignPoint, EquipInAlign, EquipInAlignList, EquipInAlignPoint, Equipment, EquipmentAppearance, EquipmentBackground, EquipmentBorder, EquipmentListItem, EquipmentMeta, EquipmentPage, EquipmentPoint, EquipmentQuery, EquipmentSlot, EquipmentSlotCount, EquipmentSlotSummary, EquipmentVariant, EquipmentVariantPage, EquipmentVariantQuery, EquipmentVariantRebuildResult, EventLog, EventLogPage, EventLogQuery, EventType, EventTypeList, ExchangeRate, Fashion, FashionBuy, FashionBuyResult, FashionPage, FashionQuery, FashionWear, FashionWearResult, GameConfigSnapshot, GameMailClaimAllQuery, GiftPack, GiftPackItem, GiftPackPage, GiftPackQuery, GiftUse, GiftUseGain, GiftUseResult, GrowthAnimations, GrowthScalar, GrowthScalarPage, GrowthScalarQuery, GrowthUpgrade, GrowthUpgradeResult, GrowthWear, GuideStep, GuideSteps, GuildApplication, GuildMember, GuildRuleParams, GuildSummary, Health, IconDisplay, IconDisplayEntry, IconDisplayInput, Item, ItemCost, ItemCostInput, ItemPage, ItemQuery, ItemUseParams, LeaderboardEntry, LeaderboardPage, LeaderboardQuery, LeaderboardSelf, LevelAttributes, LevelCurve, LevelCurveList, LevelScroll, LevelScrollPage, LevelScrollQuery, LevelScrollUse, LevelScrollUseResult, Login, LotteryDraw, LotteryDrawResponse, LotteryDrawResult, LotteryInfo, LotteryItem, LotteryItemInput, LotteryItemView, LotteryPool, LotteryPoolDetail, LotteryPoolPage, LotteryPoolQuery, LotteryPoolView, MailAttachment, MailBox, MailChannelSummary, MailClaimAllResult, MailClaimFailure, MailClaimResult, MailJob, MailJobPage, MailQuery, MailTemplate, MailView, MallCatalogItem, MallCatalogPage, MallCatalogQuery, MallCategory, MallCategoryRemove, MallGoodEntry, MallGoodItem, MallGoodPage, MallGoodQuery, MallGoodRemove, MallLimit, MallLimits, MallPurchase, MallPurchaseResult, MallStockReset, MapCollision, MapCollisionDeleted, MapCollisionPolygon, MapConfig, MapConfigTeleport, MapCreated, MapDeleted, MapDetail, MapInitial, MapInstance, MapInstanceList, MapLayer, MapList, MapMonitor, MapMonitorDrop, MapMonitorEvent, MapMonitorMonster, MapMonitorPlayer, MapMonitorQuery, MapNpc, MapNpcDeleted, MapNpcPoint, MapPosition, MapReloadBatch, MapReloadResult, MapResourceItem, MapResources, MapResourcesChanged, MapRevivePoint, MapRevivePointCleared, MapRules, MapSource, MapSpawnArea, MapSpawnAreaDeleted, MapSpawnAreaOverflow, MapSpawnAreaPoint, MapSummary, MapTeleport, MapTypeGroup, MapWorldMonster, MergePrecheck, MergeReport, MergeZone, MoneyItem, MoneyItemPage, MoneyItemQuery, MoneyUse, MoneyUseResult, Monster, MonsterAiParams, MonsterAttributes, MonsterCard, MonsterCardPage, MonsterCardQuery, MonsterCardStar, MonsterCardStarBody, MonsterCardStarPage, MonsterCardStarQuery, MonsterDrop, MonsterDropIndexItem, MonsterDropIndexPage, MonsterDropIndexQuery, MonsterDropPage, MonsterDropQuery, MonsterDropSummary, MonsterGeometry, MonsterIconItem, MonsterPage, MonsterPoint, MonsterPresentation, MonsterQuery, MonsterResourceDir, MonsterResources, MonsterSkill, MonsterSkillItem, MonsterSkillList, MovementGuardParams, MyAchievements, MyGuild, MyQuests, MySocial, MyZone, Noble, NoblePage, NobleQuery, Npc, NpcPage, NpcQuery, NpcTalk, NpcTalkResult, OutOffset, PageMeta, PageQuery, PlayAnnouncement, Quest, QuestChain, QuestChainNode, QuestId, QuestObjective, QuestPage, QuestQuery, QuestRewardItem, QuestRewardResult, QuestRewards, QuestState, QuestSubmitResult, QuestTeleportTarget, Rank, RankPage, RankQuery, RealtimeTicket, Rebirth, RebirthCost, RebirthCostInput, RebirthPage, RebirthPreview, RebirthQuery, RebirthRequest, RebirthResult, RecommendedRuntimeParams, RedPacket, RedPacketPage, RedPacketQuery, RedPacketUse, RedPacketUseResult, Register, ReloadWorld, RemoveDrugResult, RemoveEquipmentResult, RemoveGiftPackResult, RemoveItemResult, RemoveLevelScrollResult, RemoveLotteryPoolResult, RemoveMapTeleportResult, RemoveMoneyItemResult, RemoveMonsterCardResult, RemoveMonsterCardStarResult, RemoveNobleResult, RemoveRebirthResult, RemoveRedPacketResult, RemoveReturnStoneResult, RemoveSamsaraPathResult, RemoveTeleportResult, RemoveWorldMapEdgeResult, RemoveWorldMapNodeResult, RenamedRole, ReorderQuestChain, ReorderSamsara, ReplaceMonsterSkills, Report, ReportPage, ReportQuery, ResetAccountPassword, ResetAdminPassword, ResetPasswordResult, ReturnStone, ReturnStonePage, ReturnStoneQuery, ReturnStoneUse, ReturnStoneUseResult, ReviewGuildApplication, ReviveResult, RoleBagCell, RoleCardCountBody, RoleCardView, RoleCreateMail, RoleDerived, RoleDerivedAttributes, RoleDetail, RolePatchPayload, RoleQuery, RoleSummary, RuntimeParams, SamsaraBonuses, SamsaraCost, SamsaraCostInput, SamsaraPath, SamsaraPathPage, SamsaraPathQuery, SaveAudioSetting, SaveEquipAlign, SaveEquipInAlign, SaveLotteryItems, SaveMapCollision, SaveMapConfig, SaveMapInitial, SaveMapNpc, SaveMapRules, SaveQuestChain, SaveRevivePoint, SaveRole, SaveRoleCreateMail, SaveSpawnArea, SaveUiEffect, SelectZone, SelectZoneResult, SellEntry, SellGoods, SellGoodsResult, SellLine, SendMail, SendMailResult, SetShortcutKey, SetZoneStatus, ShortcutKeySlot, Skill, SkillBook, SkillBookPage, SkillBookQuery, SkillBookUse, SkillBookUseResult, SkillPage, SkillQuery, SkillUpgrade, SkillUpgradeResult, SocialEntry, SocialTarget, Soul, SoulPage, SoulQuery, SpeedRate, SpeedSettings, StatsBreakdown, StatsBreakdownItem, StatsRecentItem, StatsRecentQuery, StatsTrend, StatsTrendPoint, StatsTrendQuery, Status, StatusControl, StatusLevel, StatusPage, StatusQuery, String, SystemConfigItem, SystemDatabase, SystemInfo, SystemRuntime, SystemTableCount, Teleport, TeleportAnimations, TeleportPage, TeleportQuery, Title, TitlePage, TitleQuery, TitleUpgradeOrder, TransferGuild, UiEffect, UiEffectConfig, UiEffectList, UpdateAccountEmail, UpdateAccountStatus, UpdateAchievement, UpdateAchievementCondition, UpdateAchievementRewards, UpdateAnnouncement, UpdateAoiParams, UpdateAutoBattleParams, UpdateCastRangeParams, UpdateCombatWeights, UpdateDropRuntimeParams, UpdateDropTable, UpdateDrug, UpdateEffect, UpdateEquipment, UpdateEquipmentBackground, UpdateEquipmentBorder, UpdateEquipmentMeta, UpdateEquipmentSlot, UpdateEquipmentVariant, UpdateExchangeRate, UpdateFashion, UpdateGiftPack, UpdateGrowthScalar, UpdateGuideSteps, UpdateGuildNotice, UpdateGuildRuleParams, UpdateItem, UpdateItemUseParams, UpdateLevelCurve, UpdateLevelScroll, UpdateLotteryPool, UpdateMallCategory, UpdateMallGood, UpdateMapTeleport, UpdateMoneyItem, UpdateMonster, UpdateMonsterAiParams, UpdateMonsterCard, UpdateMonsterDrop, UpdateMonsterPresentation, UpdateMovementGuardParams, UpdateNoble, UpdateNpc, UpdateQuest, UpdateQuestObjective, UpdateQuestRewards, UpdateRank, UpdateRebirth, UpdateRedPacket, UpdateReturnStone, UpdateRuntimeParams, UpdateSamsaraPath, UpdateSkill, UpdateSkillBook, UpdateSoul, UpdateSpeedSettings, UpdateStatus, UpdateTeleport, UpdateTitle, UpdateWorldMapEdge, UpdateZone, UpgradeOrder, UpsertWorldMapNode, WarehouseOp, WarehouseOpResult, WorldMap, WorldMapEdge, WorldMapNode, Zone, ZoneOption } from "./models";
+export type { Account, AccountDetail, AccountPage, AccountQuery, Achievement, AchievementClaimResult, AchievementCondition, AchievementId, AchievementPage, AchievementQuery, AchievementRewardItem, AchievementRewards, AchievementSummary, AchievementView, ActiveAnnouncement, AdminAuthResult, AdminBroadcastMail, AdminDropTable, AdminGuild, AdminGuildDetail, AdminInfo, AdminLevelCurvePreviewQuery, AdminLogin, AdminMapMonitorQuery, AdminMonster, AdminPage, AdminQuery, AdminRegister, AdminRole, AdminRoleDetail, AdminRolePage, AdminSendMail, AdminStats, AdminSystemImportConfigSnapshotQuery, AdminUpdateGuild, AdminUpdatePayload, AdminZone, AdminZoneMergePrecheckQuery, Announcement, AnnouncementPage, AnnouncementPlayResult, AnnouncementQuery, AoiParams, AppearanceAssignment, AppearanceEffect, AppearanceItem, AppearanceResourceScan, ApplyGuild, AppointGuildRank, AttributeRange, AudioConfig, AudioConfigList, AudioSetting, AudioSettingList, AuditActionList, AuditExport, AuditLog, AuditLogPage, AuditQuery, AuthResult, AutoBattleParams, BagOp, BagOpCell, BagOpResult, BagUseBatch, BagUseBatchItem, BagUseBatchResult, BagUseTarget, BatchDeleteResult, BatchDeleteRoles, BatchStatusResult, BatchUpdateAccountStatus, BroadcastFilter, BroadcastPreview, BroadcastPreviewResult, BroadcastView, CardLevelThreshold, CardLevelThresholdBody, CardMaterial, CastRangeParams, ChangeAdminPassword, ChangeMapResources, ChatCommand, ChatCommandList, ChatCommandParam, CloseInstance, CombatWeights, CombatWeightsResponse, ConfigAttributeRange, ConfigAttributes, ConfigRestoreResult, ConfigRevision, ConfigRevisionDiff, ConfigRevisionList, ConfigRevisionQuery, ConfigRevisionTableDiff, ConfigSnapshotExport, ConfigSnapshotImportResult, ConfigVersion, ContentSize, CreateAchievement, CreateAnnouncement, CreateDropTable, CreateDungeon, CreateEffect, CreateEquipment, CreateEquipmentResult, CreateEquipmentSlot, CreateGiftPack, CreateGuild, CreateInstance, CreateItem, CreateLevelScroll, CreateLotteryPool, CreateMallCategory, CreateMallGood, CreateMap, CreateMapCollisions, CreateMapCollisionsResult, CreateMapTeleport, CreateMoneyItem, CreateMonster, CreateMonsterCard, CreateNoble, CreateNpc, CreateQuest, CreateQuestChain, CreateRebirth, CreateRedPacket, CreateReport, CreateReturnStone, CreateRole, CreateSamsaraPath, CreateSkill, CreateSkillBook, CreateSoul, CreateStatus, CreateTeleport, CreateTitle, CreateWorldMapEdge, CreateZone, CustomAppearance, DamageCoefficient, DropClear, DropClearRequestView, DropClearResult, DropEntry, DropGround, DropGroundPage, DropGroundQuery, DropGroundSummary, DropGroundSummaryItem, DropRecord, DropRecordPage, DropRecordQuery, DropRecordSummary, DropRecordSummaryItem, DropRuntimeParams, DropTable, DropTableList, DropTablePage, DropTableQuery, Drug, DrugPage, DrugQuery, DrugUse, DrugUseResult, Dungeon, DungeonCondition, DungeonConditionEdit, DungeonPage, DungeonQuery, DungeonRewardItem, DungeonRewardItemEdit, DungeonRewards, DungeonRewardsEdit, Effect, EffectDeleted, EffectOffset, EffectPage, EffectQuery, EquipAlign, EquipAlignList, EquipAlignPoint, EquipInAlign, EquipInAlignList, EquipInAlignPoint, Equipment, EquipmentAppearance, EquipmentBackground, EquipmentBorder, EquipmentListItem, EquipmentMeta, EquipmentPage, EquipmentPoint, EquipmentQuery, EquipmentSlot, EquipmentSlotCount, EquipmentSlotSummary, EquipmentVariant, EquipmentVariantPage, EquipmentVariantQuery, EquipmentVariantRebuildResult, EventLog, EventLogPage, EventLogQuery, EventType, EventTypeList, ExchangeRate, Fashion, FashionBuy, FashionBuyResult, FashionPage, FashionQuery, FashionWear, FashionWearResult, GameConfigSnapshot, GameMailClaimAllQuery, GiftPack, GiftPackItem, GiftPackPage, GiftPackQuery, GiftUse, GiftUseGain, GiftUseResult, GrowthAnimations, GrowthScalar, GrowthScalarPage, GrowthScalarQuery, GrowthUpgrade, GrowthUpgradeResult, GrowthWear, GuideStep, GuideSteps, GuildApplication, GuildMember, GuildRuleParams, GuildSummary, Health, IconDisplay, IconDisplayEntry, IconDisplayInput, Item, ItemCost, ItemCostInput, ItemPage, ItemQuery, ItemUseParams, LeaderboardEntry, LeaderboardPage, LeaderboardQuery, LeaderboardSelf, LevelAttributes, LevelCurve, LevelCurveList, LevelScroll, LevelScrollPage, LevelScrollQuery, LevelScrollUse, LevelScrollUseResult, Login, LotteryDraw, LotteryDrawResponse, LotteryDrawResult, LotteryInfo, LotteryItem, LotteryItemInput, LotteryItemView, LotteryPool, LotteryPoolDetail, LotteryPoolPage, LotteryPoolQuery, LotteryPoolView, MailAttachment, MailBox, MailChannelSummary, MailClaimAllResult, MailClaimFailure, MailClaimResult, MailJob, MailJobPage, MailQuery, MailTemplate, MailView, MallCatalogItem, MallCatalogPage, MallCatalogQuery, MallCategory, MallCategoryRemove, MallGoodEntry, MallGoodItem, MallGoodPage, MallGoodQuery, MallGoodRemove, MallLimit, MallLimits, MallPurchase, MallPurchaseResult, MallStockReset, MapCollision, MapCollisionDeleted, MapCollisionPolygon, MapConfig, MapConfigTeleport, MapCreated, MapDeleted, MapDetail, MapInitial, MapInstance, MapInstanceList, MapLayer, MapList, MapMonitor, MapMonitorDrop, MapMonitorEvent, MapMonitorMonster, MapMonitorPlayer, MapMonitorQuery, MapNpc, MapNpcDeleted, MapNpcPoint, MapPosition, MapReloadBatch, MapReloadResult, MapResourceItem, MapResources, MapResourcesChanged, MapRevivePoint, MapRevivePointCleared, MapRules, MapSource, MapSpawnArea, MapSpawnAreaDeleted, MapSpawnAreaOverflow, MapSpawnAreaPoint, MapSummary, MapTeleport, MapTypeGroup, MapWorldMonster, MergePrecheck, MergeReport, MergeZone, MoneyItem, MoneyItemPage, MoneyItemQuery, MoneyUse, MoneyUseResult, Monster, MonsterAiParams, MonsterAttributes, MonsterCard, MonsterCardPage, MonsterCardQuery, MonsterCardStar, MonsterCardStarBody, MonsterCardStarPage, MonsterCardStarQuery, MonsterDrop, MonsterDropIndexItem, MonsterDropIndexPage, MonsterDropIndexQuery, MonsterDropPage, MonsterDropQuery, MonsterDropSummary, MonsterGeometry, MonsterIconItem, MonsterPage, MonsterPoint, MonsterPresentation, MonsterQuery, MonsterResourceDir, MonsterResources, MonsterSkill, MonsterSkillItem, MonsterSkillList, MovementGuardParams, MyAchievements, MyGuild, MyQuests, MySocial, MyZone, Noble, NoblePage, NobleQuery, Npc, NpcPage, NpcQuery, NpcTalk, NpcTalkResult, OutOffset, PageMeta, PageQuery, PlayAnnouncement, Quest, QuestChain, QuestChainNode, QuestId, QuestObjective, QuestPage, QuestQuery, QuestRewardItem, QuestRewardResult, QuestRewards, QuestState, QuestSubmitResult, QuestTeleportTarget, Rank, RankPage, RankQuery, RealtimeTicket, Rebirth, RebirthCost, RebirthCostInput, RebirthPage, RebirthPreview, RebirthQuery, RebirthRequest, RebirthResult, RecommendedRuntimeParams, RedPacket, RedPacketPage, RedPacketQuery, RedPacketUse, RedPacketUseResult, Register, ReloadWorld, RemoveDrugResult, RemoveDungeonResult, RemoveEquipmentResult, RemoveGiftPackResult, RemoveItemResult, RemoveLevelScrollResult, RemoveLotteryPoolResult, RemoveMapTeleportResult, RemoveMoneyItemResult, RemoveMonsterCardResult, RemoveMonsterCardStarResult, RemoveNobleResult, RemoveRebirthResult, RemoveRedPacketResult, RemoveReturnStoneResult, RemoveSamsaraPathResult, RemoveTeleportResult, RemoveWorldMapEdgeResult, RemoveWorldMapNodeResult, RenamedRole, ReorderQuestChain, ReorderSamsara, ReplaceMonsterSkills, Report, ReportPage, ReportQuery, ResetAccountPassword, ResetAdminPassword, ResetPasswordResult, ReturnStone, ReturnStonePage, ReturnStoneQuery, ReturnStoneUse, ReturnStoneUseResult, ReviewGuildApplication, ReviveResult, RoleBagCell, RoleCardCountBody, RoleCardView, RoleCreateMail, RoleDerived, RoleDerivedAttributes, RoleDetail, RolePatchPayload, RoleQuery, RoleSummary, RuntimeParams, SamsaraBonuses, SamsaraCost, SamsaraCostInput, SamsaraPath, SamsaraPathPage, SamsaraPathQuery, SaveAudioSetting, SaveEquipAlign, SaveEquipInAlign, SaveLotteryItems, SaveMapCollision, SaveMapConfig, SaveMapInitial, SaveMapNpc, SaveMapRules, SaveQuestChain, SaveRevivePoint, SaveRole, SaveRoleCreateMail, SaveSpawnArea, SaveUiEffect, SelectZone, SelectZoneResult, SellEntry, SellGoods, SellGoodsResult, SellLine, SendMail, SendMailResult, SetShortcutKey, SetZoneStatus, ShortcutKeySlot, Skill, SkillBook, SkillBookPage, SkillBookQuery, SkillBookUse, SkillBookUseResult, SkillPage, SkillQuery, SkillUpgrade, SkillUpgradeResult, SocialEntry, SocialTarget, Soul, SoulPage, SoulQuery, SpeedRate, SpeedSettings, StatsBreakdown, StatsBreakdownItem, StatsRecentItem, StatsRecentQuery, StatsTrend, StatsTrendPoint, StatsTrendQuery, Status, StatusControl, StatusLevel, StatusPage, StatusQuery, String, SystemConfigItem, SystemDatabase, SystemInfo, SystemRuntime, SystemTableCount, Teleport, TeleportAnimations, TeleportPage, TeleportQuery, Title, TitlePage, TitleQuery, TitleUpgradeOrder, TransferGuild, UiEffect, UiEffectConfig, UiEffectList, UpdateAccountEmail, UpdateAccountStatus, UpdateAchievement, UpdateAchievementCondition, UpdateAchievementRewards, UpdateAnnouncement, UpdateAoiParams, UpdateAutoBattleParams, UpdateCastRangeParams, UpdateCombatWeights, UpdateDropRuntimeParams, UpdateDropTable, UpdateDrug, UpdateDungeon, UpdateEffect, UpdateEquipment, UpdateEquipmentBackground, UpdateEquipmentBorder, UpdateEquipmentMeta, UpdateEquipmentSlot, UpdateEquipmentVariant, UpdateExchangeRate, UpdateFashion, UpdateGiftPack, UpdateGrowthScalar, UpdateGuideSteps, UpdateGuildNotice, UpdateGuildRuleParams, UpdateItem, UpdateItemUseParams, UpdateLevelCurve, UpdateLevelScroll, UpdateLotteryPool, UpdateMallCategory, UpdateMallGood, UpdateMapTeleport, UpdateMoneyItem, UpdateMonster, UpdateMonsterAiParams, UpdateMonsterCard, UpdateMonsterDrop, UpdateMonsterPresentation, UpdateMovementGuardParams, UpdateNoble, UpdateNpc, UpdateQuest, UpdateQuestObjective, UpdateQuestRewards, UpdateRank, UpdateRebirth, UpdateRedPacket, UpdateReturnStone, UpdateRuntimeParams, UpdateSamsaraPath, UpdateSkill, UpdateSkillBook, UpdateSoul, UpdateSpeedSettings, UpdateStatus, UpdateTeleport, UpdateTitle, UpdateWorldMapEdge, UpdateZone, UpgradeOrder, UpsertWorldMapNode, WarehouseOp, WarehouseOpResult, WorldMap, WorldMapEdge, WorldMapNode, Zone, ZoneOption } from "./models";
 
 /** adminAccount 模块的接口（10 个，生成） */
 export const accountsApi = {
@@ -125,7 +125,7 @@ export const achievementsApi = {
   /**
    * 新建成就（POST /admin/achievements）
    *
-   * id 唯一（重复 → 40000）；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品存在）。
+   * `id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品存在）。
    *
    * 权限点：gameConfig:write
    */
@@ -338,6 +338,18 @@ export const cardLevelsApi = {
   setCount: (roleId: string, cardId: string, body: RoleCardCountBody, options?: Options) => http.put<null>(routes.adminCardLevel.setCount(roleId, cardId), body, options),
 };
 
+/** adminChatCommand 模块的接口（1 个，生成） */
+export const chatCommandsApi = {
+  /**
+   * 聊天指令配置列表（只读）（GET /admin/chat-commands）
+   *
+   * 清单与服务端匹配用同一份常量（`common/constants/chat-commands.ts`），量小不分页。
+   *
+   * 权限点：gameConfig:read
+   */
+  list: (options?: Options) => http.get<ChatCommandList>(routes.adminChatCommand.list, options),
+};
+
 /** adminCombatWeights 模块的接口（2 个，生成） */
 export const combatWeightsApi = {
   /**
@@ -536,6 +548,42 @@ export const drugsApi = {
    * 权限点：gameConfig:write
    */
   update: (id: string, body: UpdateDrug, options?: Options) => http.patch<Drug>(routes.adminDrug.update(id), body, options),
+};
+
+/** adminDungeon 模块的接口（4 个，生成） */
+export const dungeonsApi = {
+  /**
+   * 副本配置列表（GET /admin/dungeons）
+   *
+   * 按排序值升序、同值按 id 返回。`keyword` 模糊匹配 id / 名称 / 描述 / 底图 id；`mode` 只看单人 / 组队。
+   *
+   * 权限点：gameConfig:read
+   */
+  list: (query: DungeonQuery = {}, options?: Options) => http.get<DungeonPage>(routes.adminDungeon.list, { query, ...options }),
+  /**
+   * 新建副本配置（POST /admin/dungeons）
+   *
+   * 必填：`label`、`mapId`（必须是已存在且类型为「副本地图」的地图）。**`id` 不用填** —— 由服务端分配 UUID（入参里的 id 会被忽略），建后不可改。
+   *
+   * 权限点：gameConfig:write
+   */
+  create: (body: CreateDungeon, options?: Options) => http.post<Dungeon>(routes.adminDungeon.create, body, options),
+  /**
+   * 删除副本配置（DELETE /admin/dungeons/{id}）
+   *
+   * 还有没打完 / 没结束的场次时拒删（409 `50185`）：先把那些场次收场，或者只下架不删。
+   *
+   * 权限点：gameConfig:write
+   */
+  delete: (id: string, options?: Options) => http.del<RemoveDungeonResult>(routes.adminDungeon.delete(id), options),
+  /**
+   * 编辑副本配置（PATCH /admin/dungeons/{id}）
+   *
+   * **部分更新**：只改请求体里出现的字段（`clearConditions` / `clearRewards` 传了就整份替换）。
+   *
+   * 权限点：gameConfig:write
+   */
+  update: (id: string, body: UpdateDungeon, options?: Options) => http.patch<Dungeon>(routes.adminDungeon.update(id), body, options),
 };
 
 /** adminEffect 模块的接口（4 个，生成） */
@@ -935,7 +983,7 @@ export const giftPacksApi = {
   /**
    * 新建礼包（POST /admin/gift-packs）
    *
-   * 填礼包 id（小写字母开头）/ 名称 / 内容清单即可建。
+   * 填名称 / 内容清单即可建（`id` 由服务端分配 UUID，入参里的 id 会被忽略）。
    *
    * 权限点：gameConfig:write
    */
@@ -1047,7 +1095,7 @@ export const itemsApi = {
   /**
    * 新建物品与材料（#2352）（POST /admin/items）
    *
-   * id 由运营自填（小写字母数字下划线 2~64 字；撞已有行 → 409 `50059`），大类只收 `material` / `other`；名称必填，描述 / 图标 / 等级 / 售卖价 / 堆叠上限 / 掉落绑定可省（缺省空串 / 0 / 99 / false）。
+   * `id` 由服务端分配 UUID（入参里的 id 会被忽略），大类只收 `material` / `other`；名称必填，描述 / 图标 / 等级 / 售卖价 / 堆叠上限 / 掉落绑定可省（缺省空串 / 0 / 99 / false）。
    *
    * 权限点：gameConfig:write
    */
@@ -1123,7 +1171,7 @@ export const levelScrollsApi = {
   /**
    * 新建升级卷轴（一段等级一卷）（POST /admin/level-scrolls）
    *
-   * **只填等级区间就能建**：`id` / 名称 / 描述 / 图标都可省 —— 区间正好落在出厂切法（1~999 / 1000~1999 / …）时派生 `level_scroll_<卷号>`，否则派生 `level_scroll_<下限>_<上限>`。
+   * **只填等级区间就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述 / 图标都可省。
    *
    * 权限点：gameConfig:write
    */
@@ -1159,7 +1207,7 @@ export const lotteryApi = {
   /**
    * 新建奖池（POST /admin/lottery/pools）
    *
-   * - `id` 由服务端按 `max(id)+1` 分配、**删后不复用**（称号 #1727 同口径），入参里没有这个字段；
+   * - `id` 由服务端分配 UUID（入参里的 id 会被忽略）；
    *
    * 权限点：gameConfig:write
    */
@@ -1587,7 +1635,7 @@ export const moneyItemsApi = {
   /**
    * 新建货币物品（一种货币的一档面值）（POST /admin/money-items）
    *
-   * **只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/gold-100`）。
+   * **只填货币类型与面值就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（「绑定元宝（100）」/ `item/currency/gold-100`）。
    *
    * 权限点：gameConfig:write
    */
@@ -1659,7 +1707,7 @@ export const monsterCardsApi = {
   /**
    * 新建怪物卡片（POST /admin/monster-cards）
    *
-   * 只填来源怪物 id 就能建：`id` 缺省 `card_<怪物 id>`、名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。
+   * 只填来源怪物 id 就能建：`id` 由服务端分配 UUID（入参里的 id 会被忽略），名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。
    *
    * 权限点：gameConfig:write
    */
@@ -1755,7 +1803,7 @@ export const noblesApi = {
   /**
    * 新建贵族等级（POST /admin/nobles）
    *
-   * `id` 由服务端按 `max(id)+1` 分配，运营不填也改不了。
+   * `id` 由服务端分配 UUID，运营不填也改不了。
    *
    * 权限点：gameConfig:write
    */
@@ -1789,9 +1837,9 @@ export const npcsApi = {
    */
   list: (query: NpcQuery = {}, options?: Options) => http.get<NpcPage>(routes.adminNpc.list, { query, ...options }),
   /**
-   * 新建 NPC（id 手填）（POST /admin/npcs）
+   * 新建 NPC（POST /admin/npcs）
    *
-   * 运营手动加一行 NPC（#1379）：`id` 手填（字母 / 数字 / 下划线 / 短横线，1~32 位），保留 0002 / 1001 / 9002 这类分段命名习惯。
+   * 运营手动加一行 NPC（#1379）：`id` 由服务端生成 UUID，不用手填。
    *
    * 权限点：gameConfig:write
    */
@@ -1827,7 +1875,7 @@ export const questChainsApi = {
   /**
    * 新建任务链（POST /admin/quest-chains）
    *
-   * id 唯一（重复 → 40000）。新建后是空链，用 `PUT :id/nodes` 往里加任务。
+   * `id` 由服务端生成 UUID。新建后是空链，用 `PUT :id/nodes` 往里加任务。
    *
    * 权限点：gameConfig:write
    */
@@ -1863,7 +1911,7 @@ export const questsApi = {
   /**
    * 任务配置列表（GET /admin/quests）
    *
-   * seed 自客户端 configs/quest-data（主线 8000 段 / 日常 8100 段 / 周常 8200 段），允许动态增删。`kind` 筛 main / daily / weekly，`keyword` 模糊匹配 id / 名称。
+   * 允许动态增删；任务 `id` 是服务端生成的 UUID。`kind` 筛 main / daily / weekly，`keyword` 模糊匹配 id / 名称。
    *
    * 权限点：gameConfig:read
    */
@@ -1871,7 +1919,7 @@ export const questsApi = {
   /**
    * 新建任务（POST /admin/quests）
    *
-   * id 唯一（重复 → 40000）；跨字段校验与编辑同一套（目标键真实存在 / 链不成环 / 奖励物品存在）。
+   * `id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 链不成环 / 奖励物品存在）。
    *
    * 权限点：gameConfig:write
    */
@@ -1963,7 +2011,7 @@ export const redPacketsApi = {
   /**
    * 新建红包（POST /admin/red-packets）
    *
-   * **只填额度就能建**：`id` / 名称 / 描述缺省按额度派生（`red_packet_6` / 「红包（6 元）」）。
+   * **只填额度就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略），名称 / 描述缺省按额度派生（「红包（6 元）」）。
    *
    * 权限点：gameConfig:write
    */
@@ -2011,7 +2059,7 @@ export const returnStonesApi = {
   /**
    * 新建回城石（一颗石头指向一张安全地图）（POST /admin/return-stones）
    *
-   * **只填目标图就能建**：`id` / 名称 / 描述都可省 —— 缺省派生 `return_stone_<图 id>`、「回城石·图名」、「使用后回到「图名」的复活点。」。
+   * **只填目标图就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述都可省 —— 缺省派生「回城石·图名」、「使用后回到「图名」的复活点。」。
    *
    * 权限点：gameConfig:write
    */
@@ -2275,7 +2323,7 @@ export const samsaraPathsApi = {
   /**
    * 新建一道（POST /admin/samsara-paths）
    *
-   * - `id` 由服务端 `max(id)+1` 分配（删后不复用），入参没有这个字段；顺序默认排在链尾；
+   * - `id` 由服务端分配 UUID（入参里的 id 会被忽略）；顺序默认排在链尾；
    *
    * 权限点：gameConfig:write
    */
@@ -2355,7 +2403,7 @@ export const skillsApi = {
   /**
    * 新增技能（POST /admin/skills）
    *
-   * id 由运营手填，按归属分段（角色技能 1000~8999 / 怪物技能 9000~9999）；`owner` 缺省按 id 段推断，
+   * `id` 由服务端分配 UUID（入参里的 id 会被忽略）；`owner` 缺省 `role`（`role` / `monster`）。
    *
    * 权限点：gameConfig:write
    */
@@ -2483,7 +2531,7 @@ export const statusesApi = {
   /**
    * 新增状态配置（POST /admin/statuses）
    *
-   * id 由运营手填，按归属分段（四位数字：角色状态 2000~8999 / 怪物状态 9000~9999）；`owner` 缺省按 id 段推断，填了但与段位不一致 → 400（`40000`）。
+   * `id` 由服务端分配 UUID（入参里的 id 会被忽略）；`owner` 缺省 `role`（`role` / `monster`）。
    *
    * 权限点：gameConfig:write
    */
@@ -2591,7 +2639,7 @@ export const titlesApi = {
   /**
    * 新建称号（POST /admin/titles）
    *
-   * **不带行 id**（#1727 起等级号下线）：服务端取 `max(id)+1` 分配，运营想加多少档就加多少档，没有撞号这回事（删除的号码也不复用）。
+   * **不带行 id**：服务端分配 UUID（入参里的 id 会被忽略），运营想加多少档就加多少档。
    *
    * 权限点：gameConfig:write
    */

@@ -140,12 +140,6 @@ export class MonsterCardStarPageDto extends PageMetaDto {
 
 /** 新建卡片 */
 export class CreateMonsterCardDto {
-  @ApiPropertyOptional({ description: "卡片 id（缺省 card_<怪物 id>）" })
-  @IsOptional()
-  @IsString({ message: "卡片 id 必须是字符串" })
-  @MaxLength(CARD_LABEL_MAX, { message: `卡片 id 最长 ${CARD_LABEL_MAX} 个字` })
-  id?: string;
-
   @ApiProperty({ description: "来源怪物 id" })
   @IsString({ message: "怪物 id 必须是字符串" })
   monsterId: string;

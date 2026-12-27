@@ -22,18 +22,18 @@ export class MapCollisionRepository {
   constructor(private readonly db: DatabaseService) {}
 
   /** 按行 id 取一条（改 / 删前确认存在，且必须属于路径里那张图） */
-  findById(id: number): MapCollisionRow | null {
+  findById(id: string): MapCollisionRow | null {
     return this.db.get<MapCollisionRow>("SELECT * FROM map_collisions WHERE id = ?", [id]) ?? null;
   }
 
   /** 插入一行，返回带 id 的完整行（接口要回显，别让客户端再猜一次 id） */
-  insert(row: Omit<MapCollisionRow, "id">): MapCollisionRow {
-    const id = this.db.insertReturningId(
-      `INSERT INTO map_collisions (map_id, points, updated_at) VALUES (?, ?, ?)`,
-      [row.map_id, row.points, row.updated_at],
+  insert(row: MapCollisionRow): MapCollisionRow {
+    this.db.run(
+      `INSERT INTO map_collisions (id, map_id, points, updated_at) VALUES (?, ?, ?, ?)`,
+      [row.id, row.map_id, row.points, row.updated_at],
     );
-    const created = this.findById(id);
-    if (!created) throw new Error(`碰撞多边形刚插入却读不回来（id=${id}），库状态异常`);
+    const created = this.findById(row.id);
+    if (!created) throw new Error(`碰撞多边形刚插入却读不回来（id=${row.id}），库状态异常`);
     return created;
   }
 
@@ -46,7 +46,7 @@ export class MapCollisionRepository {
   }
 
   /** 删一行，返回是否真的删掉了（0 = 本来就不存在） */
-  remove(id: number): boolean {
+  remove(id: string): boolean {
     return this.db.execute("DELETE FROM map_collisions WHERE id = ?", [id]).changes > 0;
   }
 
@@ -72,7 +72,7 @@ export class MapCollisionRepository {
 
   /** 一张图的全部碰撞盒（按 id 升序 = 建盒顺序，画布叠放稳定、重画不闪） */
   listByMap(mapId: string): MapCollisionRow[] {
-    return this.db.all<MapCollisionRow>("SELECT * FROM map_collisions WHERE map_id = ? ORDER BY id ASC", [mapId]);
+    return this.db.all<MapCollisionRow>("SELECT * FROM map_collisions WHERE map_id = ? ORDER BY rowid ASC", [mapId]);
   }
 
   countAll(): number {

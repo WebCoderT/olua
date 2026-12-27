@@ -47,6 +47,8 @@ import {
 } from "../modules/game-config/dto/monster-card.dto";
 import { RebirthRequestDto, RebirthResultDto } from "../modules/roles/dto/rebirth.dto";
 import { CreateReturnStoneDto, RemoveReturnStoneResultDto, ReturnStoneDto, ReturnStonePageDto, ReturnStoneQueryDto, UpdateReturnStoneDto } from "../modules/game-config/dto/return-stone.dto";
+import { CreateDungeonDto, DungeonConditionDto, DungeonConditionEditDto, DungeonDto, DungeonPageDto, DungeonQueryDto, DungeonRewardItemDto, DungeonRewardItemEditDto, DungeonRewardsDto, DungeonRewardsEditDto, RemoveDungeonResultDto, UpdateDungeonDto } from "../modules/game-config/dto/dungeon.dto";
+import { ChatCommandDto, ChatCommandListDto, ChatCommandParamDto } from "../modules/game-config/dto/chat-command.dto";
 // 红包 / 贵族 / 兑换比例（#1798）
 import { CreateRedPacketDto, RedPacketDto, RedPacketPageDto, RedPacketQueryDto, RemoveRedPacketResultDto, UpdateRedPacketDto } from "../modules/game-config/dto/red-packet.dto";
 import { CreateLotteryPoolDto, LotteryPoolDetailDto, LotteryPoolDto, LotteryPoolPageDto, LotteryPoolQueryDto, LotteryItemDto, LotteryItemInputDto, RemoveLotteryPoolResultDto, SaveLotteryItemsDto, UpdateLotteryPoolDto } from "../modules/game-config/dto/lottery.dto";
@@ -396,6 +398,23 @@ export const SWAGGER_MODELS = [
   RemoveReturnStoneResultDto,
   ReturnStoneUseDto,
   ReturnStoneUseResultDto,
+  // 副本配置（dungeons：可增删改；单人 / 组队、次数、时限、通关条件与奖励）
+  DungeonDto,
+  DungeonPageDto,
+  DungeonQueryDto,
+  DungeonConditionDto,
+  DungeonConditionEditDto,
+  DungeonRewardItemDto,
+  DungeonRewardItemEditDto,
+  DungeonRewardsDto,
+  DungeonRewardsEditDto,
+  CreateDungeonDto,
+  // 聊天指令配置（只读浏览：指令清单 / 用法 / 参数 / 说明）
+  ChatCommandDto,
+  ChatCommandParamDto,
+  ChatCommandListDto,
+  UpdateDungeonDto,
+  RemoveDungeonResultDto,
   // 红包 / 贵族 / 兑换比例（#1798）
   RedPacketDto,
   RedPacketPageDto,

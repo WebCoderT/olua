@@ -14,6 +14,7 @@
  * 走 `dist/`，前置 `npm run build`。用法：npm run test:e2e:growth-costs
  */
 const { spawn } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const net = require("node:net");
 const os = require("node:os");
@@ -25,6 +26,12 @@ const SERVER_DIR = path.join(__dirname, "..");
 const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
 const ADMIN_CODE = "growth-costs-admin";
 const ADMIN_ZONE = 1;
+/** 称号行 id（UUID，服务端分配口径）；物品也现造，不手填 */
+const TITLE_1 = randomUUID();
+const TITLE_2 = randomUUID();
+const ITEM_TITLE = randomUUID();
+const ITEM_SOUL = randomUUID();
+const GHOST_ITEM = randomUUID();
 
 let passed = 0;
 const failures = [];
@@ -138,8 +145,8 @@ const CODE = {
   seedGrowthFixture(dbPath, { maxLevel: 60 });
   ensureSchema(dbPath);
   seedTitles(dbPath, [
-    { id: 1, label: "初出茅庐", animation: "title/13001", acquireChannel: "upgrade", upgradeOrder: 1, bindGold: 100 },
-    { id: 2, label: "小有名气", animation: "title/13002", acquireChannel: "upgrade", upgradeOrder: 2, bindGold: 150 },
+    { id: TITLE_1, label: "初出茅庐", animation: "title/13001", acquireChannel: "upgrade", upgradeOrder: 1, bindGold: 100 },
+    { id: TITLE_2, label: "小有名气", animation: "title/13002", acquireChannel: "upgrade", upgradeOrder: 2, bindGold: 150 },
   ]);
   seedSouls(dbPath, [
     { level: 1, label: "一阶战魂", animation: "soul/13001", bindGold: 50 },
@@ -150,8 +157,8 @@ const CODE = {
       `INSERT INTO items (id, type, label, description, icon, level, sell_price, max_stack, bind_on_drop, updated_at)
        VALUES (?, ?, ?, '', '', 1, 0, 99, 0, ?)`,
     );
-    itemStmt.run("mat_title_token", "material", "称号令", Date.now());
-    itemStmt.run("mat_soul_token", "material", "战魂令", Date.now());
+    itemStmt.run(ITEM_TITLE, "material", "称号令", Date.now());
+    itemStmt.run(ITEM_SOUL, "material", "战魂令", Date.now());
   });
   server = await startServer(dbPath);
   const baseUrl = server.baseUrl;
@@ -200,35 +207,35 @@ const CODE = {
     //#region 一、管理端配置校验与快照
     group("一、称号 / 战魂 costs 配置：只收 item + 后台物品、不可重复 / 空 id、整份替换、快照带 costs");
     for (const [label, patch, id] of [
-      ["称号", patchTitle, 1],
+      ["称号", patchTitle, TITLE_1],
       ["战魂", patchSoul, 1],
     ]) {
       const badKind = await patch(id, { costs: [{ kind: "bindGold", id: "", count: 1 }] });
       check(badKind.code !== CODE.ok, `${label}：绑定元宝类别塞进 costs → 配置被拒`, badKind.message);
-      const badMoneyKind = await patch(id, { costs: [{ kind: "money", id: "mat_title_token", count: 1 }] });
+      const badMoneyKind = await patch(id, { costs: [{ kind: "money", id: ITEM_TITLE, count: 1 }] });
       check(badMoneyKind.code !== CODE.ok, `${label}：货币道具类别塞进 costs → 配置被拒`, badMoneyKind.message);
-      const badUnknown = await patch(id, { costs: [{ kind: "item", id: "cloth_1", count: 1 }] });
+      const badUnknown = await patch(id, { costs: [{ kind: "item", id: GHOST_ITEM, count: 1 }] });
       checkEqual(badUnknown.code, CODE.paramInvalid, `${label}：客户端字典有但后台物品配置没有 → 40000`, badUnknown.message);
       const badBlank = await patch(id, { costs: [{ kind: "item", id: "", count: 1 }] });
       checkEqual(badBlank.code, CODE.paramInvalid, `${label}：没选物品 → 40000`, badBlank.message);
       const badRepeat = await patch(id, {
         costs: [
-          { kind: "item", id: "mat_title_token", count: 1 },
-          { kind: "item", id: "mat_title_token", count: 2 },
+          { kind: "item", id: ITEM_TITLE, count: 1 },
+          { kind: "item", id: ITEM_TITLE, count: 2 },
         ],
       });
       checkEqual(badRepeat.code, CODE.paramInvalid, `${label}：同一物品重复配置 → 40000`, badRepeat.message);
     }
 
-    const TITLE_COSTS = [{ kind: "item", id: "mat_title_token", count: 2 }];
-    const titleSaved = await patchTitle(1, { bindGold: 100, costs: TITLE_COSTS });
+    const TITLE_COSTS = [{ kind: "item", id: ITEM_TITLE, count: 2 }];
+    const titleSaved = await patchTitle(TITLE_1, { bindGold: 100, costs: TITLE_COSTS });
     checkEqual(titleSaved.code, CODE.ok, "称号：升级元宝 100 + 所需道具 2 件 → 保存成功", titleSaved.message);
     checkEqual(JSON.stringify(titleSaved.data && titleSaved.data.costs), JSON.stringify(TITLE_COSTS), "称号回执保存完整 costs");
-    const titleLabelOnly = await patchTitle(1, { label: "初出茅庐改" });
+    const titleLabelOnly = await patchTitle(TITLE_1, { label: "初出茅庐改" });
     checkEqual(JSON.stringify(titleLabelOnly.data && titleLabelOnly.data.costs), JSON.stringify(TITLE_COSTS), "称号：不传 costs 保留原清单");
     checkEqual(titleLabelOnly.data && titleLabelOnly.data.bindGold, 100, "称号：不传 bindGold 保留原价");
 
-    const SOUL_COSTS = [{ kind: "item", id: "mat_soul_token", count: 3 }];
+    const SOUL_COSTS = [{ kind: "item", id: ITEM_SOUL, count: 3 }];
     const soulSaved = await patchSoul(1, { bindGold: 50, costs: SOUL_COSTS });
     checkEqual(soulSaved.code, CODE.ok, "战魂：升级元宝 50 + 所需道具 3 件 → 保存成功", soulSaved.message);
     checkEqual(JSON.stringify(soulSaved.data && soulSaved.data.costs), JSON.stringify(SOUL_COSTS), "战魂回执保存完整 costs");
@@ -237,7 +244,7 @@ const CODE = {
     checkEqual(soulLabelOnly.data && soulLabelOnly.data.bindGold, 50, "战魂：不传 bindGold 保留原价");
 
     const snapshot = await api(baseUrl, "GET", "game-config", { token });
-    const snapTitle = snapshot.data && snapshot.data.titles && snapshot.data.titles.find((row) => row.id === 1);
+    const snapTitle = snapshot.data && snapshot.data.titles && snapshot.data.titles.find((row) => row.id === TITLE_1);
     const snapSoul = snapshot.data && snapshot.data.souls && snapshot.data.souls.find((row) => row.level === 1);
     checkEqual(JSON.stringify(snapTitle && snapTitle.costs), JSON.stringify(TITLE_COSTS), "玩家侧快照 titles 带 costs");
     checkEqual(JSON.stringify(snapSoul && snapSoul.costs), JSON.stringify(SOUL_COSTS), "玩家侧快照 souls 带 costs");
@@ -245,23 +252,23 @@ const CODE = {
 
     //#region 二、称号升级扣减
     group("二、称号升级：元宝不足 20009、道具不足 20049，任一不足整单拒绝；都够才原子扣");
-    await patchRole({ level: 1, title: 0, bindGold: 99, bag: [{ row: 0, col: 1, id: "mat_title_token", count: 2 }] }, "称号：元宝差 1、道具齐");
-    const titleGoldShort = await upgrade("title", 1);
+    await patchRole({ level: 1, title: "", bindGold: 99, bag: [{ row: 0, col: 1, id: ITEM_TITLE, count: 2 }] }, "称号：元宝差 1、道具齐");
+    const titleGoldShort = await upgrade("title", TITLE_1);
     checkEqual(titleGoldShort.code, CODE.growthBindGoldNotEnough, "称号：绑定元宝差 1 → 20009", titleGoldShort.message);
     const afterTitleGoldShort = await readRole();
     checkEqual(bindGoldOf(afterTitleGoldShort), 99, "称号：元宝不足时绑定元宝没扣");
-    checkEqual(bagCount(afterTitleGoldShort, "mat_title_token"), 2, "称号：元宝不足时道具没扣");
+    checkEqual(bagCount(afterTitleGoldShort, ITEM_TITLE), 2, "称号：元宝不足时道具没扣");
     checkEqual(fieldOf(afterTitleGoldShort, "title"), 0, "称号：元宝不足时档位没动");
 
-    await patchRole({ level: 1, title: 0, bindGold: 100, bag: [{ row: 0, col: 1, id: "mat_title_token", count: 1 }] }, "称号：元宝够、道具差 1");
-    const titleItemShort = await upgrade("title", 1);
+    await patchRole({ level: 1, title: "", bindGold: 100, bag: [{ row: 0, col: 1, id: ITEM_TITLE, count: 1 }] }, "称号：元宝够、道具差 1");
+    const titleItemShort = await upgrade("title", TITLE_1);
     checkEqual(titleItemShort.code, CODE.growthCostNotEnough, "称号：所需道具差 1 → 20049", titleItemShort.message);
     const titleMissing = titleItemShort.details && titleItemShort.details.missing;
     check(
       Array.isArray(titleMissing) &&
         titleMissing.length === 1 &&
         titleMissing[0].kind === "item" &&
-        titleMissing[0].id === "mat_title_token" &&
+        titleMissing[0].id === ITEM_TITLE &&
         titleMissing[0].need === 2 &&
         titleMissing[0].have === 1,
       "称号 details.missing 报出道具 需 2 / 有 1",
@@ -269,38 +276,38 @@ const CODE = {
     );
     const afterTitleItemShort = await readRole();
     checkEqual(bindGoldOf(afterTitleItemShort), 100, "称号：道具不足时先预检，绑定元宝一分没扣");
-    checkEqual(bagCount(afterTitleItemShort, "mat_title_token"), 1, "称号：道具不足时道具没扣");
+    checkEqual(bagCount(afterTitleItemShort, ITEM_TITLE), 1, "称号：道具不足时道具没扣");
     checkEqual(fieldOf(afterTitleItemShort, "title"), 0, "称号：道具不足时档位没动");
 
-    await patchRole({ level: 1, title: 0, bindGold: 100, bag: [{ row: 0, col: 1, id: "mat_title_token", count: 2 }] }, "称号：元宝与道具齐备");
-    const titleOk = await upgrade("title", 1);
+    await patchRole({ level: 1, title: "", bindGold: 100, bag: [{ row: 0, col: 1, id: ITEM_TITLE, count: 2 }] }, "称号：元宝与道具齐备");
+    const titleOk = await upgrade("title", TITLE_1);
     checkEqual(titleOk.code, CODE.ok, "称号：元宝与道具齐备 → 升级成功", titleOk.message);
-    checkEqual(titleOk.data && titleOk.data.gainedLevel, 1, "称号回执 gainedLevel=1（链首行 id）");
-    checkEqual(fieldOf(titleOk.data, "title"), 1, "称号升到 1");
+    checkEqual(titleOk.data && titleOk.data.gainedLevel, TITLE_1, "称号回执 gainedLevel=链首行 id（UUID）");
+    check((titleOk.data && titleOk.data.data && titleOk.data.data.title) === TITLE_1, "称号升到链首档", String(titleOk.data && titleOk.data.data && titleOk.data.data.title));
     checkEqual(bindGoldOf(titleOk.data), 0, "称号：绑定元宝扣掉 100（100 → 0）");
-    checkEqual(bagCount(titleOk.data, "mat_title_token"), 0, "称号：道具扣掉 2 件（2 → 0）");
+    checkEqual(bagCount(titleOk.data, ITEM_TITLE), 0, "称号：道具扣掉 2 件（2 → 0）");
 
     // 第 2 档配成 0 元宝 + 1 个道具：只扣道具也能升
-    const title2 = await patchTitle(2, { bindGold: 0, costs: [{ kind: "item", id: "mat_title_token", count: 1 }] });
+    const title2 = await patchTitle(TITLE_2, { bindGold: 0, costs: [{ kind: "item", id: ITEM_TITLE, count: 1 }] });
     checkEqual(title2.code, CODE.ok, "称号第 2 档：0 元宝 + 1 个道具", title2.message);
-    await patchRole({ bindGold: 0, bag: [{ row: 0, col: 1, id: "mat_title_token", count: 1 }] }, "称号：0 元宝 + 1 道具");
-    const title2Ok = await upgrade("title", 2);
+    await patchRole({ bindGold: 0, bag: [{ row: 0, col: 1, id: ITEM_TITLE, count: 1 }] }, "称号：0 元宝 + 1 道具");
+    const title2Ok = await upgrade("title", TITLE_2);
     checkEqual(title2Ok.code, CODE.ok, "称号：0 元宝 + 1 道具 → 升到第 2 档成功", title2Ok.message);
-    checkEqual(fieldOf(title2Ok.data, "title"), 2, "称号升到 2");
-    checkEqual(bagCount(title2Ok.data, "mat_title_token"), 0, "称号第 2 档扣掉 1 个道具");
+    check((title2Ok.data && title2Ok.data.data && title2Ok.data.data.title) === TITLE_2, "称号升到第 2 档", String(title2Ok.data && title2Ok.data.data && title2Ok.data.data.title));
+    checkEqual(bagCount(title2Ok.data, ITEM_TITLE), 0, "称号第 2 档扣掉 1 个道具");
     //#endregion
 
     //#region 三、战魂升级扣减
     group("三、战魂升级：元宝不足 20009、道具不足 20049，任一不足整单拒绝；都够才原子扣");
-    await patchRole({ level: 1, soulOfWar: 0, bindGold: 49, bag: [{ row: 0, col: 1, id: "mat_soul_token", count: 3 }] }, "战魂：元宝差 1、道具齐");
+    await patchRole({ level: 1, soulOfWar: 0, bindGold: 49, bag: [{ row: 0, col: 1, id: ITEM_SOUL, count: 3 }] }, "战魂：元宝差 1、道具齐");
     const soulGoldShort = await upgrade("soul", 1);
     checkEqual(soulGoldShort.code, CODE.growthBindGoldNotEnough, "战魂：绑定元宝差 1 → 20009", soulGoldShort.message);
     const afterSoulGoldShort = await readRole();
     checkEqual(bindGoldOf(afterSoulGoldShort), 49, "战魂：元宝不足时绑定元宝没扣");
-    checkEqual(bagCount(afterSoulGoldShort, "mat_soul_token"), 3, "战魂：元宝不足时道具没扣");
+    checkEqual(bagCount(afterSoulGoldShort, ITEM_SOUL), 3, "战魂：元宝不足时道具没扣");
     checkEqual(fieldOf(afterSoulGoldShort, "soulOfWar"), 0, "战魂：元宝不足时阶位没动");
 
-    await patchRole({ level: 1, soulOfWar: 0, bindGold: 50, bag: [{ row: 0, col: 1, id: "mat_soul_token", count: 2 }] }, "战魂：元宝够、道具差 1");
+    await patchRole({ level: 1, soulOfWar: 0, bindGold: 50, bag: [{ row: 0, col: 1, id: ITEM_SOUL, count: 2 }] }, "战魂：元宝够、道具差 1");
     const soulItemShort = await upgrade("soul", 1);
     checkEqual(soulItemShort.code, CODE.growthCostNotEnough, "战魂：所需道具差 1 → 20049", soulItemShort.message);
     const soulMissing = soulItemShort.details && soulItemShort.details.missing;
@@ -308,7 +315,7 @@ const CODE = {
       Array.isArray(soulMissing) &&
         soulMissing.length === 1 &&
         soulMissing[0].kind === "item" &&
-        soulMissing[0].id === "mat_soul_token" &&
+        soulMissing[0].id === ITEM_SOUL &&
         soulMissing[0].need === 3 &&
         soulMissing[0].have === 2,
       "战魂 details.missing 报出道具 需 3 / 有 2",
@@ -316,28 +323,28 @@ const CODE = {
     );
     const afterSoulItemShort = await readRole();
     checkEqual(bindGoldOf(afterSoulItemShort), 50, "战魂：道具不足时先预检，绑定元宝一分没扣");
-    checkEqual(bagCount(afterSoulItemShort, "mat_soul_token"), 2, "战魂：道具不足时道具没扣");
+    checkEqual(bagCount(afterSoulItemShort, ITEM_SOUL), 2, "战魂：道具不足时道具没扣");
     checkEqual(fieldOf(afterSoulItemShort, "soulOfWar"), 0, "战魂：道具不足时阶位没动");
 
-    await patchRole({ level: 1, soulOfWar: 0, bindGold: 50, bag: [{ row: 0, col: 1, id: "mat_soul_token", count: 3 }] }, "战魂：元宝与道具齐备");
+    await patchRole({ level: 1, soulOfWar: 0, bindGold: 50, bag: [{ row: 0, col: 1, id: ITEM_SOUL, count: 3 }] }, "战魂：元宝与道具齐备");
     const soulOk = await upgrade("soul", 1);
     checkEqual(soulOk.code, CODE.ok, "战魂：元宝与道具齐备 → 升级成功", soulOk.message);
-    checkEqual(soulOk.data && soulOk.data.gainedLevel, 1, "战魂回执 gainedLevel=1");
+    checkEqual(soulOk.data && soulOk.data.gainedLevel, "1", "战魂回执 gainedLevel=\"1\"");
     checkEqual(fieldOf(soulOk.data, "soulOfWar"), 1, "战魂升到 1 阶");
     checkEqual(bindGoldOf(soulOk.data), 0, "战魂：绑定元宝扣掉 50（50 → 0）");
-    checkEqual(bagCount(soulOk.data, "mat_soul_token"), 0, "战魂：道具扣掉 3 件（3 → 0）");
+    checkEqual(bagCount(soulOk.data, ITEM_SOUL), 0, "战魂：道具扣掉 3 件（3 → 0）");
     //#endregion
 
     //#region 四、清空 costs 后只扣元宝
     group("四、清空 costs 后只按绑定元宝升级");
-    const titleCleared = await patchTitle(1, { costs: [] });
+    const titleCleared = await patchTitle(TITLE_1, { costs: [] });
     checkEqual(JSON.stringify(titleCleared.data && titleCleared.data.costs), "[]", "称号清空 costs 回执为空数组");
     const soulCleared = await patchSoul(1, { costs: [] });
     checkEqual(JSON.stringify(soulCleared.data && soulCleared.data.costs), "[]", "战魂清空 costs 回执为空数组");
-    const title2Free = await patchTitle(2, { bindGold: 0, costs: [] });
+    const title2Free = await patchTitle(TITLE_2, { bindGold: 0, costs: [] });
     checkEqual(title2Free.code, CODE.ok, "称号第 2 档改成 0 元宝 + 无道具", title2Free.message);
     // 当前 title 已到 2（链尾）：再升报目标不合法
-    const titleBeyond = await upgrade("title", 2);
+    const titleBeyond = await upgrade("title", TITLE_2);
     checkEqual(titleBeyond.code, CODE.growthTargetInvalid, "称号链尾没有下一档 → 20008", titleBeyond.message);
 
     const soul2Free = await patchSoul(2, { bindGold: 30, costs: [] });

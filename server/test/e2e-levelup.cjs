@@ -98,12 +98,19 @@ const setRoleVitals = (dbPath, roleId, hp, mp) =>
   );
 
 /** 播种建角技能行：两行 role 基础攻击 + 一行 role 非基础 + 一行 monster 基础攻击（怪物技能不发玩家） */
+const { randomUUID } = require("node:crypto");
+const SCROLL_ID = randomUUID();
+const BASIC_SKILL_A = randomUUID();
+const BASIC_SKILL_B = randomUUID();
+const NON_BASIC_SKILL = randomUUID();
+const MONSTER_SKILL = randomUUID();
 const seedInitialSkillRows = (dbPath) =>
   withDb(dbPath, (db) => {
-    db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('1000', 'role', '基础剑术', 1, 1)").run();
-    db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('1014', 'role', '基础法术', 1, 1)").run();
-    db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('1005', 'role', '火雨', 0, 1)").run();
-    db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('9503', 'monster', '怪物普攻', 1, 1)").run();
+    const insert = db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES (?, ?, ?, ?, 1)");
+    insert.run(BASIC_SKILL_A, "role", "基础剑术", 1);
+    insert.run(BASIC_SKILL_B, "role", "基础法术", 1);
+    insert.run(NON_BASIC_SKILL, "role", "火雨", 0);
+    insert.run(MONSTER_SKILL, "monster", "怪物普攻", 1);
   });
 
 const dropGrowthScalar = (dbPath, key) => withDb(dbPath, (db) => db.prepare("DELETE FROM growth_scalars WHERE key = ?").run(key));
@@ -187,7 +194,7 @@ async function api(baseUrl, method, route, options = {}) {
   let server = await startServer(dbPath);
   await stopServer(server);
   seedGrowthFixture(dbPath, { maxLevel: 200 });
-  seedLevelScrolls(dbPath, [{ id: "level_scroll_1", label: "升级卷轴 Lv1", minLevel: 1, maxLevel: 199 }]);
+  seedLevelScrolls(dbPath, [{ id: SCROLL_ID, label: "升级卷轴 Lv1", minLevel: 1, maxLevel: 199 }]);
   seedInitialSkillRows(dbPath);
   server = await startServer(dbPath);
   let baseUrl = server.baseUrl;
@@ -209,14 +216,14 @@ async function api(baseUrl, method, route, options = {}) {
 
     // 建号只默认学会「role + 基础攻击」的技能（#2381：缓存里 isBasicAttack 是布尔，写岔时这里会是 {}）
     const initialSkills = (created.data && created.data.data && created.data.data.skills) || {};
-    checkEqual(Object.keys(initialSkills).sort().join(","), "1000,1014", "新角色默认学会全部基础攻击技能");
+    checkEqual(Object.keys(initialSkills).sort().join(","), [BASIC_SKILL_A, BASIC_SKILL_B].sort().join(","), "新角色默认学会全部基础攻击技能");
     check(
-      initialSkills["1000"] === 1 && initialSkills["1014"] === 1,
+      initialSkills[BASIC_SKILL_A] === 1 && initialSkills[BASIC_SKILL_B] === 1,
       "基础攻击技能等级为 1",
       JSON.stringify(initialSkills),
     );
     check(
-      !("1005" in initialSkills) && !("9503" in initialSkills),
+      !(NON_BASIC_SKILL in initialSkills) && !(MONSTER_SKILL in initialSkills),
       "非基础攻击 / 怪物技能不进新角色存档",
       JSON.stringify(initialSkills),
     );
@@ -320,7 +327,7 @@ async function api(baseUrl, method, route, options = {}) {
     checkEqual(afterRestart.level, levelBeforeRestart, "跨重启等级没丢（列与文档都在）");
 
     // 卷轴是最省事的探针：上限为 1 级时它必定 20026（`fromLevel >= cap`）
-    await patchRole({ bag: [{ row: 0, col: 0, id: "level_scroll_1", count: 1 }] }, "塞一格 Lv1 卷轴");
+    await patchRole({ bag: [{ row: 0, col: 0, id: SCROLL_ID, count: 1 }] }, "塞一格 Lv1 卷轴");
     const revisionNow = (await readRole()).revision;
     const scrolled = await api(baseUrl, "POST", `roles/${roleId}/level-scroll-use`, {
       token,

@@ -144,13 +144,12 @@ export function SkillBooksPage() {
   const submit = async (): Promise<boolean> => {
     const maxStack = Number(form.maxStack);
     const sellPrice = Number(form.sellPrice);
-    if (!form.id.trim() || !form.label.trim() || !form.skillId.trim()) return false;
+    if (!form.label.trim() || !form.skillId.trim()) return false;
     if (!Number.isInteger(maxStack) || maxStack < 1 || !Number.isInteger(sellPrice) || sellPrice < 0) return false;
     setSaving(true);
     try {
       if (creating) {
         const body: CreateSkillBook = {
-          id: form.id.trim(),
           label: form.label.trim(),
           description: form.description,
           icon: form.icon,
@@ -311,7 +310,7 @@ export function SkillBooksPage() {
       <Modal
         open={dialogOpen}
         title={creating ? "新增技能书" : `编辑技能书 · ${editing?.id ?? ""}`}
-        hint="book 的 id 是背包物品 id，创建后不可改；教会哪个技能与使用职业由服务端使用接口权威判。若技能本身限职业，请让书的限制与之一致。"
+        hint="id 由服务端分配（UUID）；教会哪个技能与使用职业由服务端使用接口权威判。若技能本身限职业，请让书的限制与之一致。"
         size="lg"
         onClose={() => {
           if (anyPickerOpen()) return;
@@ -320,13 +319,15 @@ export function SkillBooksPage() {
         }}
         footer={<>
           <Button disabled={saving} variant="outline" onClick={() => { setCreating(false); setEditing(null); }}>取消</Button>
-          <Button loading={saving} disabled={saving || !form.id.trim() || !form.label.trim() || !form.skillId.trim()} onClick={() => void submit()}>保存</Button>
+          <Button loading={saving} disabled={saving || !form.label.trim() || !form.skillId.trim()} onClick={() => void submit()}>保存</Button>
         </>}
       >
         <div className="flex flex-wrap gap-3">
-          <Field label="物品 id" width="w-48">
-            <Input value={form.id} disabled={!creating} placeholder="如 skill_book_1001" onChange={(event) => setForm({ ...form, id: event.target.value })} />
-          </Field>
+          {creating ? null : (
+            <Field label="物品 id" width="w-48">
+              <Input value={form.id} disabled />
+            </Field>
+          )}
           <Field label="名称" width="w-48">
             <Input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} />
           </Field>

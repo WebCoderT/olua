@@ -105,12 +105,16 @@ export class AdminPatchRoleDto {
   @Max(ADMIN_NUMBER_FIELD_MAX, { message: "战魂等级数值过大" })
   soulOfWar?: number;
 
-  @ApiPropertyOptional({ description: "称号等级" })
+  /**
+   * 称号（titles 表主键，UUID）；空串 = 未激活
+   *
+   * 称号没有「第几档」这个数了，档位键就是行 id，所以这里收字符串而不是整数。
+   */
+  @ApiPropertyOptional({ description: "称号 id（titles 表主键，空串 = 未激活）" })
   @IsOptional()
-  @IsInt({ message: "称号等级必须是整数" })
-  @Min(0, { message: "称号等级不能为负" })
-  @Max(ADMIN_NUMBER_FIELD_MAX, { message: "称号等级数值过大" })
-  title?: number;
+  @IsString({ message: "称号 id 必须是字符串" })
+  @Length(0, ROLE_FIELD_VALUE_MAX_LENGTH, { message: "称号 id 过长" })
+  title?: string;
 
   @ApiPropertyOptional({ description: "军衔阶数" })
   @IsOptional()
@@ -181,7 +185,7 @@ export class AdminPatchRoleDto {
   @ApiPropertyOptional({ description: "所在地图 id（客户端 configs/map 的 key）", example: "0" })
   @IsOptional()
   @IsString({ message: "地图 id 必须是字符串" })
-  @Length(1, 32, { message: "地图 id 需为 1~32 个字符" })
+  @Length(1, 64, { message: "地图 id 需为 1~64 个字符" })
   onMap?: string;
 
   //#endregion

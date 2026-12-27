@@ -270,22 +270,6 @@ export class WorldService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /**
-   * 一张图**所有线**上的观看者（#1000）
-   *
-   * 给「按图广播」的出口用 —— 目前只有地面掉落：`world_drops` 还是按「区 + 图」存的
-   * （搬进 Room 归 #805），所以掉落帧必须发给所有线的观看者，只发公共线等于
-   * 「分线的人看不见别人丢下的东西」。同一个人只会在一条线里（`leave` 会全表退），不重复。
-   */
-  viewersOfMap(zoneId: number, mapId: string): string[] {
-    const ids: string[] = [];
-    for (const room of this.roomManager.viewedRooms()) {
-      if (room.zoneId !== zoneId || room.mapId !== mapId) continue;
-      for (const accountId of room.viewers) ids.push(accountId);
-    }
-    return ids;
-  }
-
-  /**
    * 一间房里的一只只实例（#824 群体技能的候选池；只读，别改血量）
    *
    * 只给出**出生点**，不筛距离：几何口径属于战斗（半径、命中上限、用不用 AI 运行时坐标）
@@ -332,7 +316,8 @@ export class WorldService implements OnApplicationBootstrap, OnApplicationShutdo
       monster.killedAt = now;
       // #1559：有归属区的怪不逐只重生，等到这一区的下一个检查点统一清尸体 + 补新；
       // respawnAt 只用于客户端倒计时（显示「距下次刷新」）。没有区的老实例仍走全局 30 秒兜底。
-      monster.respawnAt = this.roomManager.refreshAtOf(monster, now) ?? now + this.respawnMs();
+      // 副本固定怪（noRespawn）**不重生**：打死就是打死，respawnAt 留空（客户端不显示倒计时）
+      monster.respawnAt = monster.noRespawn ? null : this.roomManager.refreshAtOf(monster, now) ?? now + this.respawnMs();
     }
     return { hp: monster.hp, killed: !monster.alive };
   }

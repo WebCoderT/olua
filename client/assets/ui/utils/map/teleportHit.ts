@@ -16,8 +16,8 @@
 
 /** 一扇门在小地图上的全部信息（世界坐标用于走近判定，局部坐标用于命中判定） */
 export interface TeleportMark {
-  /** 放置行 id（快照 `maps[].teleports[].id`；节点名与排查都用它） */
-  id: number;
+  /** 放置行 id（快照 `maps[].teleports[].id`，服务端分配；节点名与排查都用它） */
+  id: string;
   /** 显示名（放置行 `label`，如「桃源山脉」） */
   label: string;
   /** 门脚下：**世界坐标**（快照 `x / y`，触发点；名字条的偏移不影响它） */

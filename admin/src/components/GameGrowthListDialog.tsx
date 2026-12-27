@@ -11,7 +11,7 @@ import { toastSuccess } from "../store/toast";
  * 表格里**不展示**它 —— 顺序由「顺序」列（拖动后的位置）说，编号对运营没有意义。
  */
 interface GrowthItem {
-  key: number;
+  key: string;
   label: string;
 }
 

@@ -68,8 +68,3 @@ export function defaultStarValueOfAttrKey(attrKey: string): number {
 /** 属性数值上限（加成值，负的算「降低」但不常见） */
 export const CARD_ATTR_VALUE_MIN = -1_000_000;
 export const CARD_ATTR_VALUE_MAX = 1_000_000;
-
-/** 缺省 id：由怪物 id 派生，避免运营建卡时还得想一个 id */
-export function defaultCardId(monsterId: string): string {
-  return `card_${monsterId}`;
-}

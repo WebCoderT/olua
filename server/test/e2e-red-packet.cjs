@@ -192,9 +192,11 @@ async function startApp() {
     const status = await api("POST", "admin/statuses", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { id: "2100", label: "贵族特权·青铜", source: "privilege" },
+      body: { label: "贵族特权·青铜", source: "privilege" },
     });
-    check(status.code === 0, "建角色状态 2100（privilege 来源）", status.message);
+    check(status.code === 0, "建角色状态（privilege 来源）", status.message);
+    const STATUS_LOW = status.data && status.data.id;
+    check(typeof STATUS_LOW === "string" && /^[0-9a-f-]{36}$/.test(STATUS_LOW), "状态 id 由服务端分配 UUID", String(STATUS_LOW));
 
     //#endregion
 
@@ -252,7 +254,8 @@ async function startApp() {
       body: { amountYuan: 6 },
     });
     check(createdA.code === 0, "建 6 元红包（只传 amountYuan）", createdA.message);
-    checkEqual(createdA.data && createdA.data.id, "red_packet_6", "id 按额度派生");
+    const RP6 = createdA.data && createdA.data.id;
+    check(typeof RP6 === "string" && /^[0-9a-f-]{36}$/.test(RP6), "id 由服务端分配 UUID", String(RP6));
     checkEqual(createdA.data && createdA.data.label, "红包（6 元）", "名称按额度派生");
     checkEqual(createdA.data && createdA.data.amountYuan, 6, "额度落库（元）");
     checkEqual(createdA.data && createdA.data.maxStack, 9999, "堆叠缺省 9999");
@@ -261,9 +264,11 @@ async function startApp() {
     const createdB = await api("POST", "admin/red-packets", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { amountYuan: 10, id: "red_packet_ten", label: "十元红包" },
+      body: { amountYuan: 10, label: "十元红包" },
     });
-    check(createdB.code === 0, "建第二张（自定义 id / 名称）", createdB.message);
+    const RP10 = createdB.data && createdB.data.id;
+    check(createdB.code === 0, "建第二张（自定义名称，id 由服务端分配）", createdB.message);
+    check(typeof RP10 === "string" && /^[0-9a-f-]{36}$/.test(RP10) && RP10 !== RP6, "第二张拿到另一枚 UUID", String(RP10));
 
     // 6 元红包可以有不止一种卖法（不同图标 / 不同绑定），同 id 才拦
     const duplicated = await api("POST", "admin/red-packets", {
@@ -271,8 +276,14 @@ async function startApp() {
       zoneId: ADMIN_ZONE,
       body: { amountYuan: 6 },
     });
-    checkEqual(duplicated.status, 409, "再建一张（派生 id 撞上）→ 409");
-    checkEqual(duplicated.code, 50161, "码是 50161（id 已存在）");
+    check(
+      duplicated.code === 0 && duplicated.data && duplicated.data.id && duplicated.data.id !== RP6,
+      "同额度再建一张拿到新 UUID（不再撞派生 id）",
+      `${duplicated.status}/${duplicated.data && duplicated.data.id}`,
+    );
+    if (duplicated.data && duplicated.data.id) {
+      await api("DELETE", `admin/red-packets/${duplicated.data.id}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    }
 
     const zeroAmount = await api("POST", "admin/red-packets", {
       token: adminToken,
@@ -284,7 +295,7 @@ async function startApp() {
     const listed = await api("GET", "admin/red-packets?page=1&size=50", { token: adminToken, zoneId: ADMIN_ZONE });
     check(listed.code === 0, "列表能读", listed.message);
     const listedIds = ((listed.data && listed.data.list) || []).map((item) => item.id).sort();
-    checkEqual(listedIds.join(","), "red_packet_6,red_packet_ten", "两张红包都在");
+    checkEqual(listedIds.join(","), [RP6, RP10].sort().join(","), "两张红包都在");
 
     //#endregion
 
@@ -298,18 +309,19 @@ async function startApp() {
     const thirdPacket = await api("POST", "admin/red-packets", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { amountYuan: 6, id: "red_packet_ghost" },
+      body: { amountYuan: 6 },
     });
     check(thirdPacket.code === 0, "建第三张（待会儿删掉配置行）", thirdPacket.message);
+    const RP_GHOST = thirdPacket.data && thirdPacket.data.id;
 
     const stockZero = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { bag: [{ row: 2, col: 0, id: "red_packet_ghost", count: 1 }] },
+      body: { bag: [{ row: 2, col: 0, id: RP_GHOST, count: 1 }] },
     });
     check(stockZero.code === 0, "背包塞一张待删配置的红包", stockZero.message);
 
-    const nuked = await api("DELETE", "admin/red-packets/red_packet_ghost", {
+    const nuked = await api("DELETE", `admin/red-packets/${RP_GHOST}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
@@ -325,7 +337,7 @@ async function startApp() {
     const afterGhost = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkEqual(
       cellText(afterGhost.data && afterGhost.data.data && afterGhost.data.data.bag, 2, 0),
-      "red_packet_ghost×1",
+      `${RP_GHOST}×1`,
       "被拒之后那张还在（没扣）",
     );
     checkEqual(afterGhost.data && afterGhost.data.rechargeTotal, 0, "额度也没累进（拒用 = 零副作用）");
@@ -339,7 +351,7 @@ async function startApp() {
     const stockA = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { bag: [{ row: 0, col: 0, id: "red_packet_6", count: 2 }] },
+      body: { bag: [{ row: 0, col: 0, id: RP6, count: 2 }] },
     });
     check(stockA.code === 0, "背包塞 6 元红包 ×2", stockA.message);
 
@@ -349,7 +361,7 @@ async function startApp() {
       body: { row: 0, col: 0, revision: revA },
     });
     check(used.code === 0, "使用 6 元红包", used.message);
-    checkEqual(used.data && used.data.itemId, "red_packet_6", "回执带上用的是哪张");
+    checkEqual(used.data && used.data.itemId, RP6, "回执带上用的是哪张");
     checkEqual(used.data && used.data.amountYuan, 6, "回执带额度（元）");
     checkEqual(used.data && used.data.bindGoldPerYuan, 100, "回执带**当时**的比例（客户端提示直接用，不再自己乘）");
     checkEqual(used.data && used.data.bindGoldGranted, 600, "到账 = 额度 × 比例 = 600");
@@ -362,7 +374,7 @@ async function startApp() {
     );
     checkEqual(
       cellText(used.data && used.data.data && used.data.data.bag, 0, 0),
-      "red_packet_6×1",
+      `${RP6}×1`,
       "那一格从 2 → 1（可叠加，只扣 1）",
     );
     checkEqual(used.data && used.data.revision, revA + 1, "revision +1（乐观锁照旧）");
@@ -392,8 +404,8 @@ async function startApp() {
       // 已有格子也要带上，否则会被清掉
       body: {
         bag: [
-          { row: 0, col: 0, id: "red_packet_6", count: 1 },
-          { row: 0, col: 1, id: "red_packet_ten", count: 1 },
+          { row: 0, col: 0, id: RP6, count: 1 },
+          { row: 0, col: 1, id: RP10, count: 1 },
         ],
       },
     });
@@ -435,7 +447,7 @@ async function startApp() {
     const restockSix = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { bag: [{ row: 0, col: 0, id: "red_packet_6", count: 1 }] },
+      body: { bag: [{ row: 0, col: 0, id: RP6, count: 1 }] },
     });
     check(restockSix.code === 0, "冷却断言前补回同一张红包", restockSix.message);
     const cooling = await api("POST", `roles/${roleId}/red-packet-use`, {
@@ -453,7 +465,7 @@ async function startApp() {
     const afterCooling = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkEqual(
       cellText(afterCooling.data && afterCooling.data.data && afterCooling.data.data.bag, 0, 0),
-      "red_packet_6×1",
+      `${RP6}×1`,
       "冷却被拒之后那张还在（没扣）",
     );
     checkEqual(afterCooling.data && afterCooling.data.rechargeTotal, 22, "额度也没有多累（拒用 = 零副作用）");
@@ -515,26 +527,27 @@ async function startApp() {
     const statuses = app.get(RoleStatusService);
 
     const emptyRead = statuses.snapshotOf(roleId);
-    check(!emptyRead.some((entry) => entry.id === "2100"), "额度 0 时没有贵族状态（没到任何阈值）", JSON.stringify(emptyRead));
+    check(!emptyRead.some((entry) => entry.id === STATUS_LOW), "额度 0 时没有贵族状态（没到任何阈值）", JSON.stringify(emptyRead));
 
     // 两档：青铜（threshold 10，挂 2100）先建；此时额度已是 16 → 立刻激活
     const nobleLow = await api("POST", "admin/nobles", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
-        label: "青铜贵族", threshold: 10, statusIds: ["2100"],
+        label: "青铜贵族", threshold: 10, statusIds: [STATUS_LOW],
         // #1957：折扣是数字倍率（0.9 = 9 折）；称号 / 特效关联不在这里配（专项见 e2e-noble.cjs）
         discount: 0.9,
       },
     });
     check(nobleLow.code === 0, "建青铜档（threshold 10，挂 2100，9 折）", nobleLow.message);
-    checkEqual(nobleLow.data && nobleLow.data.id, 1, "档 id 由服务端 max+1 分配（运营不填）");
+    const nobleLowId = nobleLow.data && nobleLow.data.id;
+    check(typeof nobleLowId === "string" && /^[0-9a-f-]{36}$/.test(nobleLowId), "档 id 由服务端分配 UUID（运营不填）", String(nobleLowId));
     checkEqual(nobleLow.data && nobleLow.data.discount, 0.9, "折扣数字倍率落库回读（#1957：0.9 = 9 折）");
     checkEqual(nobleLow.data && nobleLow.data.title, null, "没配称号关联 → title 为 null（特权卡已由真实记录取代）");
     checkEqual(nobleLow.data && nobleLow.data.effect, null, "没配特效关联 → effect 为 null");
 
     const activated = statuses.snapshotOf(roleId);
-    const nobleEntry = activated.find((entry) => entry.id === "2100");
+    const nobleEntry = activated.find((entry) => entry.id === STATUS_LOW);
     check(!!nobleEntry, "额度 16 ≥ 10 → 激活青铜档的状态（读时现算，没有激活动作）", JSON.stringify(activated));
     checkEqual(nobleEntry && nobleEntry.permanent, true, "贵族状态带 permanent=true（客户端按永不过期处理）");
     checkEqual(nobleEntry && nobleEntry.remainingMs, 0, "永久条目 remainingMs 恒 0（占位，不参与倒计时）");
@@ -543,18 +556,19 @@ async function startApp() {
     const statusHigh = await api("POST", "admin/statuses", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { id: "2101", label: "贵族特权·黄金", source: "privilege" },
+      body: { label: "贵族特权·黄金", source: "privilege" },
     });
-    check(statusHigh.code === 0, "建角色状态 2101", statusHigh.message);
+    check(statusHigh.code === 0, "建角色状态（高贵档用）", statusHigh.message);
+    const STATUS_HIGH = statusHigh.data && statusHigh.data.id;
     const nobleHigh = await api("POST", "admin/nobles", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { label: "黄金贵族", threshold: 100, statusIds: ["2100", "2101"] },
+      body: { label: "黄金贵族", threshold: 100, statusIds: [STATUS_LOW, STATUS_HIGH] },
     });
     check(nobleHigh.code === 0, "建黄金档（threshold 100，挂 2100 + 2101）", nobleHigh.message);
 
     const afterHigh = statuses.snapshotOf(roleId);
-    check(!afterHigh.some((entry) => entry.id === "2101"), "额度 16 < 100 → 高档不激活（只激活够得着的最高档）", JSON.stringify(afterHigh));
+    check(!afterHigh.some((entry) => entry.id === STATUS_HIGH), "额度 16 < 100 → 高档不激活（只激活够得着的最高档）", JSON.stringify(afterHigh));
 
     // 阈值降到 15（额度 16 够得着）→ **换档**：清单变成高档那份（2100 + 2101），没有激活动作
     const retune = await api("PATCH", `admin/nobles/${nobleHigh.data.id}`, {
@@ -567,8 +581,8 @@ async function startApp() {
     check(retune.data && retune.data.discount === 0 && retune.data.title === null && retune.data.effect === null,
       "PATCH 只改阈值时折扣 / 关联保持原样（不传则不改）", JSON.stringify(retune.data && { discount: retune.data.discount, title: retune.data.title, effect: retune.data.effect }));
     const retuned = statuses.snapshotOf(roleId);
-    check(retuned.some((entry) => entry.id === "2101"), "阈值一降高档立刻接上（改配置 = 换档，不用重新激活）", JSON.stringify(retuned));
-    check(retuned.some((entry) => entry.id === "2100"), "2100 同时在高档清单里（高档清单是整份生效）", JSON.stringify(retuned));
+    check(retuned.some((entry) => entry.id === STATUS_HIGH), "阈值一降高档立刻接上（改配置 = 换档，不用重新激活）", JSON.stringify(retuned));
+    check(retuned.some((entry) => entry.id === STATUS_LOW), "2100 同时在高档清单里（高档清单是整份生效）", JSON.stringify(retuned));
 
     // 删青铜档 → 高档还在（只激活最高档的逻辑不受低档删行影响）
     const removedLow = await api("DELETE", `admin/nobles/${nobleLow.data.id}`, {
@@ -577,7 +591,7 @@ async function startApp() {
     });
     check(removedLow.code === 0, "删青铜档", removedLow.message);
     const afterRemove = statuses.snapshotOf(roleId);
-    check(afterRemove.some((entry) => entry.id === "2101"), "删低档不影响高档（玩家还够得着它）", JSON.stringify(afterRemove));
+    check(afterRemove.some((entry) => entry.id === STATUS_HIGH), "删低档不影响高档（玩家还够得着它）", JSON.stringify(afterRemove));
 
     // 删不存在的档 → 404 50162
     const removeGhost = await api("DELETE", "admin/nobles/99", { token: adminToken, zoneId: ADMIN_ZONE });
@@ -599,14 +613,14 @@ async function startApp() {
 
     group("九、能删（404 50160 / 列表与快照同步）");
 
-    const removedA = await api("DELETE", "admin/red-packets/red_packet_6", {
+    const removedA = await api("DELETE", `admin/red-packets/${RP6}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
     check(removedA.code === 0, "删掉 6 元红包", removedA.message);
     checkEqual(removedA.data && removedA.data.removed, 1, "回执带 removed = 1（前端据此摘行）");
 
-    const removeAgain = await api("DELETE", "admin/red-packets/red_packet_6", {
+    const removeAgain = await api("DELETE", `admin/red-packets/${RP6}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
     });
@@ -618,7 +632,7 @@ async function startApp() {
     const packetRows = (snapshot.data && snapshot.data.redPackets) || [];
     check(Array.isArray(packetRows), "快照带 `redPackets` 段", JSON.stringify(packetRows));
     const snapshotIds = packetRows.map((item) => item.id).sort();
-    checkEqual(snapshotIds.join(","), "red_packet_ten", "删掉的那张快照里也没有（与库同源）");
+    checkEqual(snapshotIds.join(","), RP10, "删掉的那张快照里也没有（与库同源）");
     checkEqual(packetRows[0] && packetRows[0].amountYuan !== undefined, true, "快照字段名是 amountYuan（客户端按它落 GOOD_TYPE.red_packet）");
 
     //#endregion
@@ -630,7 +644,7 @@ async function startApp() {
     const cheapBag = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { bag: [{ row: 1, col: 0, id: "red_packet_ten", count: 1 }] },
+      body: { bag: [{ row: 1, col: 0, id: RP10, count: 1 }] },
     });
     check(cheapBag.code === 0, "背包塞一张售价 0 的红包", cheapBag.message);
 
@@ -639,7 +653,7 @@ async function startApp() {
 
     const sellFree = await api("POST", `roles/${roleId}/sell`, {
       token: playerToken,
-      body: { entries: [{ goodId: "red_packet_ten", count: 1 }], revision: Number(cheapBag.data && cheapBag.data.revision) },
+      body: { entries: [{ goodId: RP10, count: 1 }], revision: Number(cheapBag.data && cheapBag.data.revision) },
     });
     checkEqual(sellFree.code, 20018, "售价 0 的红包 → 20018 不可出售（不是「物品不存在」）");
     check(!sellFree.message.includes("不存在"), "消息说的是不可出售，不是认不出这件东西", sellFree.message);
@@ -654,23 +668,25 @@ async function startApp() {
     const created20 = await api("POST", "admin/red-packets", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { amountYuan: 20, id: "red_packet_20", label: "二十元红包" },
+      body: { amountYuan: 20, label: "二十元红包" },
     });
     check(created20.code === 0, "建 20 元红包（批量段用）", created20.message);
+    const RP20 = created20.data && created20.data.id;
     const created30 = await api("POST", "admin/red-packets", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { amountYuan: 30, id: "red_packet_30", label: "三十元红包" },
+      body: { amountYuan: 30, label: "三十元红包" },
     });
     check(created30.code === 0, "建 30 元红包（批量段用）", created30.message);
+    const RP30 = created30.data && created30.data.id;
 
     const stockBatch = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
         bag: [
-          { row: 0, col: 0, id: "red_packet_30", count: 3 },
-          { row: 1, col: 0, id: "red_packet_20", count: 1 },
+          { row: 0, col: 0, id: RP30, count: 3 },
+          { row: 1, col: 0, id: RP20, count: 1 },
         ],
       },
     });
@@ -745,8 +761,8 @@ async function startApp() {
       zoneId: ADMIN_ZONE,
       body: {
         bag: [
-          { row: 0, col: 0, id: "red_packet_30", count: 1 },
-          { row: 1, col: 0, id: "red_packet_20", count: 1 },
+          { row: 0, col: 0, id: RP30, count: 1 },
+          { row: 1, col: 0, id: RP20, count: 1 },
         ],
       },
     });

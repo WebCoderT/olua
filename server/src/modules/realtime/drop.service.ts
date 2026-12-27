@@ -11,7 +11,7 @@ import {
 } from "../../common/constants/drop";
 import { BizException } from "../../common/errors/biz.exception";
 import { itemLabelOf, itemTypeOf } from "../../common/runtime-config-cache";
-import { legacyWorldKey } from "../../common/utils/room-key.util";
+import { roomKey, splitRoomKey } from "../../common/utils/room-key.util";
 import { ownsZone, shardCountOf } from "../../common/utils/shard.util";
 import { DropClearRequestRepository } from "../../database/repositories/drop-clear-request.repository";
 import { DropRecordInsert, DropRecordRepository } from "../../database/repositories/drop-record.repository";
@@ -23,6 +23,7 @@ import { CardLevelService } from "../game-config/card-level.service";
 import { RolesService } from "../roles/roles.service";
 import { PartyService } from "../party/party.service";
 import { PlayerPresenceService } from "./player-presence.service";
+import { WorldService } from "../world/world.service";
 import { avoidOverlap, scatterDropPositions } from "./drop-scatter";
 import type {
   RealtimeDropNoticeMessage,
@@ -78,11 +79,11 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
   private readonly logger = new Logger(DropService.name);
 
   /**
-   * `zone:mapId` → dropId → 实体（世界权威）
+   * 房间键（`zone:mapId:slot`）→ dropId → 实体（世界权威）
    *
-   * 键是**两段**（`legacyWorldKey`，即公共线的 `zone:mapId`）：掉落是**图级**的，
-   * 同一张图的各条分线看到的是同一片地面。等 #812 真做分线副本时，这里换成
-   * `roomKey(zoneId, mapId, slot)` 即可，其余逻辑不动。
+   * 键是**三段**（`roomKey`）：掉落属于**一间房**的地面 —— 公共线、各条分线、每个副本
+   * 实例各看各的（#1001 副本隔离：两个号在各自的副本房间打同一张底图，谁掉的东西、
+   * 谁捡了都不会推给对方）。广播与拾取校验都按这个键判「在不在同一间房」。
    */
   private readonly ground = new Map<string, Map<string, DropEntity>>();
   /** 全局反查（`pick` 帧只带 dropId，需要 O(1) 找到实体与所属图） */
@@ -103,8 +104,8 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
   private readonly dirty = new Set<DropEntity>();
   /** 待广播的新增（flush 时合并成一帧 dropSpawn） */
   private readonly pendingSpawn = new Map<string, DropEntity[]>();
-  /** 待广播的移除（flush 时按（图, 原因）合并） */
-  private readonly pendingRemove = new Map<string, { zoneId: number; mapId: string; ids: string[]; reason: DropRemoveReason; byName?: string }>();
+  /** 待广播的移除（flush 时按（房间, 原因）合并） */
+  private readonly pendingRemove = new Map<string, { roomId: string; mapId: string; ids: string[]; reason: DropRemoveReason; byName?: string }>();
   /** 待写流水的终态（flush 时一批 INSERT；不为每件掉落单开事务，也不阻塞拾取路径） */
   private readonly pendingRecords: DropRecordInsert[] = [];
   /** `区:图` → 上次裁剪之后又写了几条（攒够 `dropRecordTrimEvery` 才 DELETE 一次） */
@@ -123,10 +124,10 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
   private flushTimer: NodeJS.Timeout | null = null;
   private sweepTimer: NodeJS.Timeout | null = null;
 
-  /** 广播出口（由 `RealtimeService` 接线：遍历该图观看者发帧） */
-  onBroadcast?: (zoneId: number, mapId: string, frame: RealtimeServerMessage) => void;
-  /** 全服公告出口（同上，遍历全部连接） */
-  onAnnounce?: (frame: RealtimeDropNoticeMessage) => void;
+  /** 广播出口（由 `RealtimeService` 接线：只发给**这一间房**的观看者） */
+  onBroadcast?: (roomId: string, frame: RealtimeServerMessage) => void;
+  /** 公告出口（同上；副本房里的击杀只在本房间内推，其余仍是全服公告） */
+  onAnnounce?: (frame: RealtimeDropNoticeMessage, roomId: string) => void;
 
   constructor(
     private readonly worldDrops: WorldDropRepository,
@@ -139,6 +140,8 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
     private readonly config: ConfigService,
     private readonly gameConfig: GameConfigService,
     private readonly cardLevels: CardLevelService,
+    /** 世界层（拾取校验「你在不在这一间房」用它的观看者表：服务端自己的事实，不看客户端自报） */
+    private readonly world: WorldService,
   ) {}
 
   //#region 生命周期
@@ -209,9 +212,9 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
    * （两次击杀挨得近时，两堆东西不会叠成一个点）。返回值按输入顺序给 `dropId`，
    * 调用方拿它回填 `settle.reward.drops`。
    *
-   * **区是自己算的**（`roles.zoneOf(归属者)`，权威是 `roles.zone_id`）：掉落属于谁打出来的
-   * 那个人所在的区，这件事由服务端定，不接受调用方传一个"看上去对"的区进来 ——
-   * 传错只会让两套经济串味（docs/39 §2.4）。
+   * **区 / 图 / 房间都来自 `input.roomId`**（服务端按死亡怪物 / 施法者所在房间拼出来的
+   * `zone:map:slot`，不受客户端控制）：掉落属于那个房间的地面，区也就随之确定，不接受
+   * 调用方另传一个"看上去对"的区进来 —— 传错只会让两套经济串味（docs/39 §2.4）。
    */
   spawn(input: DropSpawnInput): Array<{ dropId: string; kind: "item" | "card"; goodId: string; count: number; bound: boolean }> {
     // 只过滤「数量为 0」这种抽取阶段不该产出的形状；**物品是否存在由抽取侧过滤**（docs/18 §5.8），
@@ -219,13 +222,13 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
     const drops = input.drops.filter((drop) => drop.count > 0);
     if (drops.length === 0) return [];
 
-    const zoneId = this.roles.zoneOf(input.owner.accountId);
+    const { zoneId, mapId, slot } = splitRoomKey(input.roomId);
     const now = Date.now();
     const ttl = this.ttlMs();
     const protect = Math.min(this.protectMs(), ttl);
     const scatterMin = this.scatterMinDistance();
     const offsets = scatterDropPositions(drops.length, scatterMin);
-    const key = legacyWorldKey(zoneId, input.mapId);
+    const key = roomKey(zoneId, mapId, slot);
     let field = this.ground.get(key);
     if (!field) {
       field = new Map<string, DropEntity>();
@@ -246,11 +249,12 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
       // 管理端看到的位置会与画面差零点几像素，排查时先怀疑人生）
       const spot = { x: Math.round(rawSpot.x), y: Math.round(rawSpot.y) };
       taken.push(spot);
-      const dropId = this.nextDropId(zoneId, input.mapId);
+      const dropId = this.nextDropId(zoneId, mapId);
       const entity: DropEntity = {
         dropId,
         zoneId,
-        mapId: input.mapId,
+        mapId,
+        slot,
         x: spot.x,
         y: spot.y,
         kind: drop.kind ?? "item",
@@ -326,15 +330,23 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
     const entity = dropId ? this.byId.get(dropId) ?? this.recent.get(dropId)?.entity : undefined;
     if (!entity) return fail("unknown_drop", "这件掉落物已不存在（被人捡走、已过期或刚清过场）");
 
-    // 2. 在不在同一张图（区 + 图；房号里的 slot 不参与 —— 掉落是图级的，#812 分线时才需要复核）
+    // 2. 在不在同一间房（区 + 图 + **房号**；#1001 副本隔离：别人副本房间 / 别的分线里的掉落
+    //    捡不到，也不能被捡走别人的提示惊到）
     //
-    // 判据用**服务端自己记的**位置（`roles.zone_id` + `data.mapAt`，后者只在「接受一次
+    // 区与图用**服务端自己记的**位置（`roles.zone_id` + `data.mapAt`，后者只在「接受一次
     // worldJoin」时写），不是在场表那条缓存 —— 在场条目由客户端 `pos` 帧创建，几秒不上报就
     // 会过期；拿它判图等于「只要不报位置就能隔着图捡东西」。
+    // 房号（slot）用**世界层的观看者表**（`world.currentRoomOf`，`worldJoin` 时登记、
+    // 换图 / 断线时退掉）：它才是「这个人此刻站在哪间房」的权威，同样不看客户端自报。
     const zoneId = this.roles.zoneOf(accountId);
     const mapAt = this.roles.mapAtOfOnlineRole(accountId);
     if (zoneId !== entity.zoneId || mapAt !== entity.mapId) {
       return fail("not_on_map", "这件掉落物不在你当前所在的地图上");
+    }
+    const entityRoom = roomKey(entity.zoneId, entity.mapId, entity.slot);
+    const currentRoom = this.world.currentRoomOf(accountId);
+    if (!currentRoom || currentRoom.roomId !== entityRoom) {
+      return fail("not_on_map", "这件掉落物不在你当前所在的房间（可能在别的分线或别人的副本里）");
     }
 
     // 3. 状态
@@ -384,7 +396,7 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
     //    位置来自客户端 4Hz 上报，刚进图的几百毫秒内可能是空；拒绝正常玩家比漏判严重得多。
     //    过期位置同样按「未知」处理（上报被挡住的老客户端不该整片图都捡不起来）。
     const position = this.presence.positionOf(accountId);
-    if (position && now - position.at <= PICK_POS_STALE_MS && position.mapId === entity.mapId) {
+    if (position && now - position.at <= PICK_POS_STALE_MS && position.roomId === entityRoom) {
       const range = this.pickRange();
       const distance = Math.hypot(position.x - entity.x, position.y - entity.y);
       if (range > 0 && distance > range) {
@@ -446,9 +458,9 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
 
   //#region 快照 / 清理 / 落库
 
-  /** 一张图的地面全量（进图 / 重连时补快照用；`world` 帧的 `drops` 段） */
-  snapshotOf(zoneId: number, mapId: string): RealtimeDropSnapshot[] {
-    const field = this.ground.get(legacyWorldKey(zoneId, mapId));
+  /** 一间房的地面全量（进图 / 重连 / 换房时补快照用；`world` 帧的 `drops` 段） */
+  snapshotOf(roomId: string): RealtimeDropSnapshot[] {
+    const field = this.ground.get(roomId);
     if (!field) return [];
     const now = Date.now();
     const list: RealtimeDropSnapshot[] = [];
@@ -459,9 +471,9 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
     return list;
   }
 
-  /** 一张图现在的掉落件数（管理端「当前地面」用；也可以直接读库） */
-  countOf(zoneId: number, mapId: string): number {
-    return this.ground.get(legacyWorldKey(zoneId, mapId))?.size ?? 0;
+  /** 一间房现在的掉落件数（管理端「当前地面」用；也可以直接读库） */
+  countOf(roomId: string): number {
+    return this.ground.get(roomId)?.size ?? 0;
   }
 
   /**
@@ -534,18 +546,23 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
   }
 
   /**
-   * 清掉一张图地面上的全部掉落，返回实际清掉多少件（#805）
+   * 清掉一张图地面上的全部掉落（**这张图的每一间房都清**：公共线 / 分线 / 副本实例），
+   * 返回实际清掉多少件（#805；管理端的「清空地面」按图操作，不区分房间）
    *
    * 每件都走 `resolve()`：于是**流水照写**（`overflow` + `manual_clear`）、**广播照发**
    * （`dropRemove`）、投影表照删 —— 与「被挤掉」走同一条收尾路径，只是原因不同。
    * 单独写一条「清空专用」的收尾会漏掉其中一两步（漏删投影 = 页面清了又出现）。
    */
   clearMap(zoneId: number, mapId: string): number {
-    const field = this.ground.get(legacyWorldKey(zoneId, mapId));
-    if (!field) return 0;
-    const entities = Array.from(field.values()).filter((entity) => entity.status === "ground");
-    for (const entity of entities) this.resolve(entity, "overflow", DROP_OVERFLOW_REASON.MANUAL_CLEAR);
-    return entities.length;
+    // 先收集再清：resolve 会从 ground 里删实体，边遍历边删会漏掉一半
+    const targets: DropEntity[] = [];
+    for (const [key, field] of this.ground) {
+      const ref = splitRoomKey(key);
+      if (ref.zoneId !== zoneId || ref.mapId !== mapId) continue;
+      for (const entity of field.values()) if (entity.status === "ground") targets.push(entity);
+    }
+    for (const entity of targets) this.resolve(entity, "overflow", DROP_OVERFLOW_REASON.MANUAL_CLEAR);
+    return targets.length;
   }
 
   /** 这个区归不归本进程管（分片形态下，别的区的清空请求不能由我们回写，见 applyClearRequests） */
@@ -563,9 +580,10 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
    *   （管理端清空，#805）。其余结果传空 —— 细分信息那一列对它们没有意义
    */
   private resolve(entity: DropEntity, result: DropRemoveReason, detail?: DropOverflowSource): void {
-    const field = this.ground.get(legacyWorldKey(entity.zoneId, entity.mapId));
+    const room = roomKey(entity.zoneId, entity.mapId, entity.slot);
+    const field = this.ground.get(room);
     field?.delete(entity.dropId);
-    if (field && field.size === 0) this.ground.delete(legacyWorldKey(entity.zoneId, entity.mapId));
+    if (field && field.size === 0) this.ground.delete(room);
     this.byId.delete(entity.dropId);
     this.dirty.delete(entity);
     // 留着让重发的 pick 收回 alreadyPicked（`sweep` 到期丢；不占快照、不写库）
@@ -590,7 +608,7 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
       const batches = Array.from(this.pendingSpawn.entries());
       this.pendingSpawn.clear();
       const now = Date.now();
-      for (const [, entities] of batches) {
+      for (const [room, entities] of batches) {
         const first = entities[0];
         if (!first) continue;
         const frame: RealtimeDropSpawnMessage = {
@@ -602,7 +620,8 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
           },
         };
         if (frame.data.drops.length === 0) continue;
-        this.onBroadcast?.(first.zoneId, first.mapId, frame);
+        // 只推这间房的观看者：副本 / 分线互不可见（#1001 副本隔离）
+        this.onBroadcast?.(room, frame);
       }
     }
 
@@ -621,7 +640,7 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
             ...(batch.byName ? { byName: batch.byName } : {}),
           },
         };
-        this.onBroadcast?.(batch.zoneId, batch.mapId, frame);
+        this.onBroadcast?.(batch.roomId, frame);
       }
     }
 
@@ -819,21 +838,22 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
   }
 
   private queueSpawn(entity: DropEntity): void {
-    const key = legacyWorldKey(entity.zoneId, entity.mapId);
+    const key = roomKey(entity.zoneId, entity.mapId, entity.slot);
     const list = this.pendingSpawn.get(key);
     if (list) list.push(entity);
     else this.pendingSpawn.set(key, [entity]);
   }
 
   private queueRemove(entity: DropEntity, reason: DropRemoveReason): void {
-    const key = `${legacyWorldKey(entity.zoneId, entity.mapId)}|${reason}`;
+    const room = roomKey(entity.zoneId, entity.mapId, entity.slot);
+    const key = `${room}|${reason}`;
     const existing = this.pendingRemove.get(key);
     if (existing) {
       existing.ids.push(entity.dropId);
       return;
     }
     this.pendingRemove.set(key, {
-      zoneId: entity.zoneId,
+      roomId: room,
       mapId: entity.mapId,
       ids: [entity.dropId],
       reason,
@@ -862,19 +882,23 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
       return;
     }
     this.announcedAt = now;
-    this.onAnnounce?.({
-      type: "dropNotice",
-      data: {
-        killerName: input.owner.name,
-        monsterLabel: input.source.label,
-        mapId: input.mapId,
-        items: items.map((item) => ({
-          goodId: item.goodId,
-          label: item.kind === "card" ? this.gameConfig.monsterCardLabel(item.goodId) : (itemLabelOf(item.goodId) ?? item.goodId),
-          count: item.count,
-        })),
+    this.onAnnounce?.(
+      {
+        type: "dropNotice",
+        data: {
+          killerName: input.owner.name,
+          monsterLabel: input.source.label,
+          mapId: splitRoomKey(input.roomId).mapId,
+          items: items.map((item) => ({
+            goodId: item.goodId,
+            label: item.kind === "card" ? this.gameConfig.monsterCardLabel(item.goodId) : (itemLabelOf(item.goodId) ?? item.goodId),
+            count: item.count,
+          })),
+        },
       },
-    });
+      // 公告只在这间房里播：副本房不能把里面的掉落泄漏给房间外的人（#1001 副本隔离）
+      input.roomId,
+    );
   }
 
   //#endregion
@@ -992,6 +1016,8 @@ export interface DropEntity {
   dropId: string;
   zoneId: number;
   mapId: string;
+  /** 所在房间的槽位（公共线 `"0"` / 分线 `"1"..` / 副本 `"i<n>"`；掉落按房间隔离） */
+  slot: string;
   /** 落点（世界坐标，服务端算好） */
   x: number;
   y: number;
@@ -1039,7 +1065,12 @@ export type DropOverflowSource = DropOverflowReason;
 
 /** `spawn()` 的输入：结算侧算完经验与掉落之后交给这里 */
 export interface DropSpawnInput {
-  mapId: string;
+  /**
+   * 掉落所在房间（`zone:map:slot`；服务端按死亡怪物 / 施法者所在房间拼出，**不是**客户端入参）
+   *
+   * 掉落属于这间房的地面：只推给房内观看者，别处的人看不到也捡不到（#1001 副本隔离）。
+   */
+  roomId: string;
   /** 死亡点（世界坐标；散落偏移以它为圆心） */
   x: number;
   y: number;

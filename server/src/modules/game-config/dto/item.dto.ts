@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { ItemRow } from "../../../database/rows";
 import { GOOD_TYPE_VALUES } from "../../../common/constants/game-config";
@@ -168,11 +168,6 @@ export const ITEM_ID_PATTERN = /^[a-z0-9][a-z0-9_]{1,63}$/;
 
 /** 新建物品入参（#2352：id / 大类 / 等级由运营填，文案与数值可省给默认值） */
 export class CreateItemDto {
-  @ApiProperty({ description: "物品 id（小写字母数字下划线，2~64 字；全局唯一）", pattern: String(ITEM_ID_PATTERN) })
-  @IsString({ message: "物品 id 必须是字符串" })
-  @Matches(ITEM_ID_PATTERN, { message: "物品 id 格式不合法（小写字母数字下划线，2~64 字）" })
-  id!: string;
-
   @ApiProperty({ description: "物品大类：material（材料）/ other（其他）" })
   @IsString({ message: "物品大类必须是字符串" })
   @IsIn(ITEM_CREATABLE_TYPES, { message: "物品大类取值不合法（只收 material / other）" })

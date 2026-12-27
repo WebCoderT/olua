@@ -1157,12 +1157,14 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
     // 佩戴称号 / 军衔：缺键或坏值一律回落 0（未佩戴 / 未授衔），外观不该被坏档卡死
     const tierOf = (value: unknown): number =>
       typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+    // 佩戴称号：行 id（UUID 字符串）；空串 = 未佩戴
+    const titleOf = (value: unknown): string => (typeof value === "string" ? value : "");
     // 贵族常驻特效记录（#1957 nobleGrantOf 注入）：形状对才带 —— 资源空串的记录客户端播不出来
     const noble = (data.nobleEffect ?? null) as Record<string, unknown> | null;
     const nobleRecord =
       noble && typeof noble === "object" && typeof noble.resource === "string" && noble.resource
         ? {
-            id: Math.max(0, Math.floor(Number(noble.id) || 0)),
+            id: typeof noble.id === "string" ? noble.id : "",
             name: typeof noble.name === "string" ? noble.name : "",
             resource: noble.resource,
             action: typeof noble.action === "string" ? noble.action : "",
@@ -1181,7 +1183,7 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       w: wornId("weapon"),
       // 时装历史形状是 number（从没人写过），只认字符串；数字一律当没穿
       f: typeof data.fashionCloth === "string" ? data.fashionCloth : "",
-      ti: tierOf(data.titleWorn),
+      ti: titleOf(data.titleWorn),
       rk: tierOf(data.rank),
       ne: nobleRecord,
       st: roleId ? this.roleStatuses.snapshotOf(roleId).map((entry) => entry.id) : [],

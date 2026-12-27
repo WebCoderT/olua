@@ -17,7 +17,7 @@ import type { SkillId } from "../types/skill";
 
 /** 快照里嵌在技能行上的特效记录（只取展示需要的字段；与 SkillEffectSeedLike 结构兼容） */
 export interface SkillDetailEffectSeedLike {
-  id?: number;
+  id?: string;
   name?: string;
   resource?: string;
   playMode?: string;

@@ -80,6 +80,10 @@ async function boot() {
   return app;
 }
 
+const { randomUUID } = require("node:crypto");
+const DRUG_A = randomUUID();
+const DRUG_B = randomUUID();
+
 function insertDrug(db, id, label, effectHp, effectMp) {
   db.run(
     `INSERT INTO drugs (id, label, description, icon, level, sell_price, max_stack, cooldown,
@@ -109,23 +113,23 @@ function insertDrug(db, id, label, effectHp, effectMp) {
     check(role.code === 0 && !!roleId, "建号", role.message);
 
     const db = app.get(DatabaseService);
-    insertDrug(db, "drug_del_a", "试验红药", 50, 0);
-    insertDrug(db, "drug_del_b", "试验蓝药", 0, 50);
+    insertDrug(db, DRUG_A, "试验红药", 50, 0);
+    insertDrug(db, DRUG_B, "试验蓝药", 0, 50);
     app.get(RuntimeConfigService).refreshAll({ silent: true });
 
     const adminCall = (method, route, body) => api(method, route, { token: adminToken, zoneId: ADMIN_ZONE, body });
-    const list = await adminCall("GET", "admin/drugs?keyword=drug_del_");
+    const list = await adminCall("GET", "admin/drugs?keyword=%E8%AF%95%E9%AA%8C");
     check(list.code === 0 && list.data.list.length === 2, "管理端列出两种试验药品", list.message);
     const snap = await api("GET", "game-config", { token: playerToken });
-    check((snap.data.drugs || []).some((x) => x.id === "drug_del_a"), "快照含待删药品");
+    check((snap.data.drugs || []).some((x) => x.id === DRUG_A), "快照含待删药品");
     const catalog = await adminCall("GET", "admin/mall/catalog?category=drug&size=100");
-    check((catalog.data.list || []).some((x) => x.id === "drug_del_a"), "商城药品目录含待删药品");
+    check((catalog.data.list || []).some((x) => x.id === DRUG_A), "商城药品目录含待删药品");
 
     group("一、删除前用药成功，删除后残留格用不了");
     const seeded = await adminCall("PATCH", `admin/roles/${roleId}`, {
       bag: [
-        { row: 0, col: 0, id: "drug_del_a", count: 2 },
-        { row: 0, col: 1, id: "drug_del_b", count: 1 },
+        { row: 0, col: 0, id: DRUG_A, count: 2 },
+        { row: 0, col: 1, id: DRUG_B, count: 1 },
       ],
     });
     check(seeded.code === 0, "背包备好两瓶试验药", seeded.message);
@@ -141,20 +145,20 @@ function insertDrug(db, id, label, effectHp, effectMp) {
     check(useBefore.code === 0 && useBefore.data.recoveredHp > 0, "删除前用药成功并回血", useBefore.message);
 
     group("二、DELETE /admin/drugs/:id 与同源移除");
-    const removed = await adminCall("DELETE", "admin/drugs/drug_del_a");
+    const removed = await adminCall("DELETE", `admin/drugs/${DRUG_A}`);
     check(removed.code === 0 && removed.data && removed.data.removed === 1, "删除药品成功且 removed=1", removed.message);
-    checkEqual(removed.data && removed.data.id, "drug_del_a", "删除回执带 id");
-    const afterList = await adminCall("GET", "admin/drugs?keyword=drug_del_");
-    check(!afterList.data.list.some((x) => x.id === "drug_del_a") && afterList.data.list.some((x) => x.id === "drug_del_b"), "列表只剩未删药品");
+    checkEqual(removed.data && removed.data.id, DRUG_A, "删除回执带 id");
+    const afterList = await adminCall("GET", "admin/drugs?keyword=%E8%AF%95%E9%AA%8C");
+    check(!afterList.data.list.some((x) => x.id === DRUG_A) && afterList.data.list.some((x) => x.id === DRUG_B), "列表只剩未删药品");
     const afterSnap = await api("GET", "game-config", { token: playerToken });
-    check(!(afterSnap.data.drugs || []).some((x) => x.id === "drug_del_a"), "配置快照同步移除已删药品");
+    check(!(afterSnap.data.drugs || []).some((x) => x.id === DRUG_A), "配置快照同步移除已删药品");
     const afterCatalog = await adminCall("GET", "admin/mall/catalog?category=drug&size=100");
-    check(!(afterCatalog.data.list || []).some((x) => x.id === "drug_del_a"), "商城目录同步移除已删药品");
+    check(!(afterCatalog.data.list || []).some((x) => x.id === DRUG_A), "商城目录同步移除已删药品");
 
     group("三、二次删除 / 编辑已删 → 404（50017）；背包残留格被拒");
-    const removedAgain = await adminCall("DELETE", "admin/drugs/drug_del_a");
+    const removedAgain = await adminCall("DELETE", `admin/drugs/${DRUG_A}`);
     check(removedAgain.status === 404 && removedAgain.code === 50017, "再删 → 404/50017", `${removedAgain.status}/${removedAgain.code}`);
-    const patchGone = await adminCall("PATCH", "admin/drugs/drug_del_a", { label: "不该成功" });
+    const patchGone = await adminCall("PATCH", `admin/drugs/${DRUG_A}`, { label: "不该成功" });
     check(patchGone.status === 404 && patchGone.code === 50017, "编辑已删药品 → 404/50017", `${patchGone.status}/${patchGone.code}`);
     const stillAlive = await api("GET", `roles/${roleId}`, { token: playerToken });
     const useAfter = await api("POST", `roles/${roleId}/drug-use`, {
@@ -171,11 +175,11 @@ function insertDrug(db, id, label, effectHp, effectMp) {
     });
     const adminToken2 = adminReg2.data && adminReg2.data.token;
     check(adminReg2.code === 0 && !!adminToken2, "重启后管理员重新登录", adminReg2.message);
-    const afterRestart = await api("GET", "admin/drugs?keyword=drug_del_", {
+    const afterRestart = await api("GET", "admin/drugs?keyword=%E8%AF%95%E9%AA%8C", {
       token: adminToken2, zoneId: ADMIN_ZONE,
     });
-    check(!afterRestart.data.list.some((x) => x.id === "drug_del_a"), "重启后已删药品没有回来");
-    check(afterRestart.data.list.some((x) => x.id === "drug_del_b"), "重启后未删药品仍在");
+    check(!afterRestart.data.list.some((x) => x.id === DRUG_A), "重启后已删药品没有回来");
+    check(afterRestart.data.list.some((x) => x.id === DRUG_B), "重启后未删药品仍在");
 
     finish("药品配置删除：全部通过");
   } catch (error) {

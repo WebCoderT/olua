@@ -321,8 +321,8 @@ export default class RoleCache {
     // 战魂等级：旧存档缺失补 0（未激活）
     if (typeof role.soulOfWar !== "number") role.soulOfWar = 0;
     if (typeof role.soulShow !== "boolean") role.soulShow = false;
-    // 称号等级：旧存档缺失补 0（未激活）
-    if (typeof role.title !== "number") role.title = 0;
+    // 称号：旧存档缺失补空串（未激活；键是称号行 id）
+    if (typeof role.title !== "string") role.title = "";
     // 军衔阶数：旧存档缺失补 0（未授衔）
     if (typeof role.rank !== "number") role.rank = 0;
     // 转生（#1781）：索引列由服务端算，这里只做「缺键兜底」—— 老档 / 老服务端不带这些键时
@@ -333,19 +333,16 @@ export default class RoleCache {
     // 成长线双槽位（#1406）：老档缺键按回落规则兜底（与服务端 role-growth-wear 同一套口径）——
     // title 系回落进度；战魂佩戴槽回落旧的 soulShow 勾选语义（true = 佩戴当前阶），
     // 战魂生效槽回落进度。服务端写档后会写实这 4 个键，回落只发生在老档第一次进游戏之前
-    if (typeof role.titleWorn !== "number") role.titleWorn = role.title;
-    if (typeof role.titleEffective !== "number") role.titleEffective = role.title;
+    if (typeof role.titleWorn !== "string") role.titleWorn = role.title;
+    if (typeof role.titleEffective !== "string") role.titleEffective = role.title;
     if (typeof role.soulWorn !== "number") role.soulWorn = role.soulShow ? role.soulOfWar : 0;
     if (typeof role.soulEffective !== "number") role.soulEffective = role.soulOfWar;
     // 贵族自动获得（#1957）：本地旧缓存可能还没有这些键 —— 按「不是贵族」兜底；
     // 真值来自读档 / 帧带回（服务端读时现算），这里只是把缺键补齐让判定不踩 undefined
     // 称号是清单（#1993）：旧缓存 / 老服务端只有标量 `nobleTitle`，搬进清单后按空清单兜底
-    const legacyNobleTitle = (role as { nobleTitle?: unknown }).nobleTitle;
     role.nobleTitles = Array.isArray(role.nobleTitles)
-      ? role.nobleTitles.map((id) => Math.max(0, Math.floor(Number(id) || 0))).filter((id) => id > 0)
-      : typeof legacyNobleTitle === "number" && legacyNobleTitle > 0
-        ? [Math.floor(legacyNobleTitle)]
-        : [];
+      ? role.nobleTitles.map((id) => String(id ?? "")).filter((id) => id.length > 0)
+      : [];
     if (typeof role.nobleDiscount !== "number") role.nobleDiscount = 0;
     if (!role.nobleEffect || typeof role.nobleEffect !== "object") role.nobleEffect = null;
     // 时装（#377）：旧存档里的 fashionCloth 是历史遗留的数字（从没有人写过），

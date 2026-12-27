@@ -32,7 +32,7 @@ export class LotteryRepository {
     return this.db.transaction(fn);
   }
 
-  findByKey(id: number): LotteryPoolRow | undefined {
+  findByKey(id: string): LotteryPoolRow | undefined {
     return this.db.get<LotteryPoolRow>("SELECT * FROM lottery_pools WHERE id = ?", [id]);
   }
 
@@ -44,12 +44,6 @@ export class LotteryRepository {
   /** 当前启用池数（#2161：上限校验 + 管理端「已启用 X / 5」展示，实时读库） */
   countEnabled(): number {
     return this.db.count("SELECT COUNT(1) AS total FROM lottery_pools WHERE enabled = 1");
-  }
-
-  /** 新池子的 id：`max(id)+1`，删后不复用（#1727 称号同口径）；空表从 1 起 */
-  maxId(): number {
-    const row = this.db.get<{ value: number | null }>("SELECT MAX(id) AS value FROM lottery_pools");
-    return Number(row?.value ?? 0) + 1;
   }
 
   list(options: LotteryPoolListOptions): LotteryPoolRow[] {
@@ -85,7 +79,7 @@ export class LotteryRepository {
     );
   }
 
-  remove(id: number): { changes: number } {
+  remove(id: string): { changes: number } {
     return this.db.execute("DELETE FROM lottery_pools WHERE id = ?", [id]);
   }
 
@@ -98,7 +92,7 @@ export class LotteryRepository {
    * 于是回落 `weight DESC, good_id` —— 与 #2051 之前的展示顺序逐行一致，
    * 不给老池子造成一次无意义的洗牌。运营保存过一次清单后序号互不相同，顺序完全由配置决定。
    */
-  listItems(poolId: number): LotteryItemRow[] {
+  listItems(poolId: string): LotteryItemRow[] {
     return this.db.all<LotteryItemRow>(
       "SELECT * FROM lottery_items WHERE pool_id = ? ORDER BY sort_order ASC, weight DESC, good_id ASC",
       [poolId],
@@ -106,7 +100,7 @@ export class LotteryRepository {
   }
 
   /** 玩家侧：启用池的物品（顺序与 `listItems` 同一把尺子，客户端照数组顺序摆格子） */
-  listItemsOfPools(poolIds: number[]): LotteryItemRow[] {
+  listItemsOfPools(poolIds: string[]): LotteryItemRow[] {
     if (poolIds.length === 0) return [];
     const marks = poolIds.map(() => "?").join(", ");
     return this.db.all<LotteryItemRow>(
@@ -122,7 +116,7 @@ export class LotteryRepository {
    * `sort_order` 取**数组下标**（#2051）：请求体的顺序就是展示顺序，不给运营一个「和行序无关」
    * 的排序字段 —— 两个来源迟早对不上。`isGrand` 缺省 0。
    */
-  replaceItems(poolId: number, items: ReadonlyArray<{ goodId: string; weight: number; count: number; isGrand?: boolean }>): void {
+  replaceItems(poolId: string, items: ReadonlyArray<{ goodId: string; weight: number; count: number; isGrand?: boolean }>): void {
     this.db.run("DELETE FROM lottery_items WHERE pool_id = ?", [poolId]);
     items.forEach((item, index) => {
       this.db.run(
@@ -132,15 +126,15 @@ export class LotteryRepository {
     });
   }
 
-  countItems(poolId: number): number {
+  countItems(poolId: string): number {
     return this.db.count("SELECT COUNT(1) AS total FROM lottery_items WHERE pool_id = ?", [poolId]);
   }
 
-  countItemsByPool(poolIds: number[]): Map<number, number> {
-    const map = new Map<number, number>();
+  countItemsByPool(poolIds: string[]): Map<string, number> {
+    const map = new Map<string, number>();
     if (poolIds.length === 0) return map;
     const marks = poolIds.map(() => "?").join(", ");
-    const rows = this.db.all<{ pool_id: number; total: number }>(
+    const rows = this.db.all<{ pool_id: string; total: number }>(
       `SELECT pool_id, COUNT(1) AS total FROM lottery_items WHERE pool_id IN (${marks}) GROUP BY pool_id`,
       poolIds,
     );
@@ -151,7 +145,7 @@ export class LotteryRepository {
   // —— 限抽计数（运行时） ——
 
   /** 某角色某池子今天已抽次数（没有行 = 0 次） */
-  dailyCountOf(roleId: string, poolId: number, day: number): number {
+  dailyCountOf(roleId: string, poolId: string, day: number): number {
     const row = this.db.get<LotteryDailyRow>(
       "SELECT * FROM lottery_daily WHERE role_id = ? AND pool_id = ? AND day = ?",
       [roleId, poolId, day],
@@ -165,7 +159,7 @@ export class LotteryRepository {
    * `limit = 0` 表示不限抽 —— 直接 INSERT OR IGNORE + 自增，永远成功。
    * 新行（今天第一次抽）用 `INSERT … ON CONFLICT` 兜住并发首抽。
    */
-  incrementDaily(roleId: string, poolId: number, day: number, count: number, limit: number): boolean {
+  incrementDaily(roleId: string, poolId: string, day: number, count: number, limit: number): boolean {
     if (limit <= 0) {
       this.db.run(
         `INSERT INTO lottery_daily (role_id, pool_id, day, count, updated_at)

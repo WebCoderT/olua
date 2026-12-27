@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService, SqlParam } from "../database.service";
+import { newId } from "../../common/utils/id.util";
 import { DROP_RECORD_SORT } from "../sort-specs";
 import { resolveSort } from "../sort.util";
 import { DropRecordRow } from "../rows";
 
-/** 一条待写入的流水（自增 id 由库给） */
+/** 一条待写入的流水（行 id 在写入时由服务端分配 UUID） */
 export type DropRecordInsert = Omit<DropRecordRow, "id">;
 
 /** 流水查询条件（管理端列表与概况共用） */
@@ -71,6 +72,7 @@ export class DropRecordRepository {
     this.db.transaction(() => {
       for (const row of rows) {
         this.db.run(INSERT_SQL, [
+          newId(),
           row.drop_id,
           row.zone_id,
           row.map_id,
@@ -103,13 +105,13 @@ export class DropRecordRepository {
    *
    * **不按 `drop_id` 去重**：`dropId` 的序号每区自增，进程重启后从 1 重新开始 ——
    * 两段进程生命周期里可能生成同一个 `dropId`，而它们的流水都留着（docs/18 §3.5）。
-   * 所以稳定排序与翻页的锚点是自增 `id`，`drop_id` 只是个「当时的实体标识」。
+   * 所以稳定排序与翻页的锚点是行号 `rowid`（`id` 是 UUID，字典序不等于先后），`drop_id` 只是个「当时的实体标识」。
    */
   list(options: DropRecordListOptions): DropRecordRow[] {
     const { clause, params } = this.where(options);
     return this.db.all<DropRecordRow>(
       `SELECT * FROM drop_records ${clause}
-       ORDER BY ${resolveSort(DROP_RECORD_SORT, options.sort, options.order)}, id DESC
+       ORDER BY ${resolveSort(DROP_RECORD_SORT, options.sort, options.order)}, rowid DESC
        LIMIT ? OFFSET ?`,
       [...params, options.size, (options.page - 1) * options.size],
     );
@@ -145,10 +147,10 @@ export class DropRecordRepository {
     if (keep <= 0) return 0;
     return this.db.execute(
       `DELETE FROM drop_records
-       WHERE zone_id = ? AND map_id = ? AND id <= (
-         SELECT id FROM drop_records
+       WHERE zone_id = ? AND map_id = ? AND rowid <= (
+         SELECT rowid FROM drop_records
          WHERE zone_id = ? AND map_id = ?
-         ORDER BY id DESC LIMIT 1 OFFSET ?
+         ORDER BY rowid DESC LIMIT 1 OFFSET ?
        )`,
       [zoneId, mapId, zoneId, mapId, keep],
     ).changes;
@@ -217,9 +219,9 @@ function likeParam(value: string): string {
 }
 
 const INSERT_SQL = `INSERT INTO drop_records (
-  drop_id, zone_id, map_id, good_id, good_type, good_label, count, bound,
+  id, drop_id, zone_id, map_id, good_id, good_type, good_label, count, bound,
   monster_key, monster_label, monster_instance_id,
   owner_account_id, owner_role_id, owner_name,
   result, reason, picked_account_id, picked_role_id, picked_name,
   created_at, resolved_at, lived_ms
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;

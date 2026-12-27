@@ -458,8 +458,27 @@ const usernamesOf = (page) => (page ? page.list.map((entry) => entry.username).j
     console.error(`\n[!!] 运行期异常：${error && error.stack ? error.stack : error}`);
     if (server) console.error(server.logs());
   } finally {
-    if (server) server.child.kill("SIGTERM");
-    fs.rmSync(dir, { recursive: true, force: true });
+    if (server) {
+      const child = server.child;
+      child.kill("SIGTERM");
+      // Windows 上子进程没退干净时库文件还锁着，rmSync 会报 EBUSY —— 等它退出再删
+      await new Promise((resolve) => {
+        if (child.exitCode !== null) return resolve();
+        const timer = setTimeout(resolve, 3000);
+        child.once("exit", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+        break;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    }
   }
 
   console.log("");

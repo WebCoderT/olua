@@ -59,11 +59,6 @@ export const GUILD_APPLICATION_LIMIT_PER_ROLE_DEFAULT = 5;
 export const GUILD_APPLICATION_TTL_MS_DEFAULT = 24 * 60 * 60_000;
 
 /**
- * 帮会 id 前缀（`g_` + 时间戳 + 随机段；与账号 / 角色的命名习惯一致，肉眼可辨类型）
- */
-export const GUILD_ID_PREFIX = "g_";
-
-/**
  * 副帮主名额上限（#871；用户口径 2026-11-11：**1 名**）
  *
  * 只有帮主能任命 / 卸任。名额做成常量而不是运行时参数：它改变的是「组织有几层」，
@@ -157,9 +152,6 @@ export const REPORT_STATUS = {
  * 而且上限越小，满员 / 拒绝这些边界在 e2e 里越好压。
  */
 export const PARTY_MEMBER_LIMIT_DEFAULT = 4;
-
-/** 队伍 id 前缀（`p_` + 时间戳 + 随机段；与帮会 `g_` / 账号的命名习惯一致，肉眼可辨类型） */
-export const PARTY_ID_PREFIX = "p_";
 
 /**
  * 邀请有效期（默认 30 秒；可用 `PARTY_INVITE_TTL_MS` 覆盖）

@@ -69,13 +69,13 @@ export class MapRepository {
   }
 
   /**
-   * 全部行，按 **id 数值**升序
+   * 全部行，按写入顺序（rowid）升序
    *
-   * `map_id` 是 TEXT（"0"…"10"），`ORDER BY map_id` 会把 10 排到 2 前面；
-   * 排序只能在 SQL 里按 CAST 做一次，让每个消费方都拿到同一个顺序。
+   * `map_id` 已统一为 UUID，`CAST` / 字典序都没有业务含义；rowid 保留地图入库时的原始顺序
+   * （出厂地图按编号导入），排序只在 SQL 里做一次，让每个消费方都拿到同一个顺序。
    */
   listAll(): MapRow[] {
-    return this.db.all<MapRow>("SELECT * FROM maps ORDER BY CAST(map_id AS INTEGER) ASC, map_id ASC");
+    return this.db.all<MapRow>("SELECT * FROM maps ORDER BY rowid ASC");
   }
 
   getById(mapId: string): MapRow | null {

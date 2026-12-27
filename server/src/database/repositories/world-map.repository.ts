@@ -23,14 +23,14 @@ export class WorldMapRepository {
 
   /** 画布上的全部连线（按 id 排序） */
   listEdges(): WorldMapEdgeRow[] {
-    return this.db.all<WorldMapEdgeRow>("SELECT * FROM world_map_edges ORDER BY id ASC");
+    return this.db.all<WorldMapEdgeRow>("SELECT * FROM world_map_edges ORDER BY rowid ASC");
   }
 
   nodeByKey(mapId: string): WorldMapNodeRow | undefined {
     return this.db.get<WorldMapNodeRow>("SELECT * FROM world_map_nodes WHERE map_id = ?", [mapId]);
   }
 
-  edgeByKey(id: number): WorldMapEdgeRow | undefined {
+  edgeByKey(id: string): WorldMapEdgeRow | undefined {
     return this.db.get<WorldMapEdgeRow>("SELECT * FROM world_map_edges WHERE id = ?", [id]);
   }
 
@@ -57,11 +57,12 @@ export class WorldMapRepository {
     return this.db.execute("DELETE FROM world_map_nodes WHERE map_id = ?", [mapId]);
   }
 
-  insertEdge(row: WorldMapEdgeRow): number {
-    return this.db.insertReturningId(
-      "INSERT INTO world_map_edges (from_map_id, to_map_id, style, updated_at, curve) VALUES (?, ?, ?, ?, ?)",
-      [row.from_map_id, row.to_map_id, row.style, row.updated_at, row.curve],
+  insertEdge(row: WorldMapEdgeRow): string {
+    this.db.run(
+      "INSERT INTO world_map_edges (id, from_map_id, to_map_id, style, updated_at, curve) VALUES (?, ?, ?, ?, ?, ?)",
+      [row.id, row.from_map_id, row.to_map_id, row.style, row.updated_at, row.curve],
     );
+    return row.id;
   }
 
   /**
@@ -70,7 +71,7 @@ export class WorldMapRepository {
    * 不能写成 `SET style = ?, curve = ?` 再把缺的填当前值 —— curve = 0 是合法值
    * （直线），用「没给就查一次当前值」多一次往返、还多一个并发窗口。
    */
-  updateEdge(id: number, patch: { style?: string; curve?: number }, updatedAt: number): { changes: number } {
+  updateEdge(id: string, patch: { style?: string; curve?: number }, updatedAt: number): { changes: number } {
     const sets: string[] = [];
     const params: (string | number)[] = [];
     if (patch.style !== undefined) {
@@ -87,7 +88,7 @@ export class WorldMapRepository {
     return this.db.execute(`UPDATE world_map_edges SET ${sets.join(", ")} WHERE id = ?`, params);
   }
 
-  removeEdge(id: number): { changes: number } {
+  removeEdge(id: string): { changes: number } {
     return this.db.execute("DELETE FROM world_map_edges WHERE id = ?", [id]);
   }
 }

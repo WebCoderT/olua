@@ -121,7 +121,7 @@ export default class CardCollectionDialog {
     const view = this.view;
     if (!view) return;
     const all = this.visible().map((entry): CardCollectionEntry => {
-      const own = roleCards.find((row) => row.cardId === `card_${entry.id}`);
+      const own = roleCards.find((row) => row.cardId === entry.id);
       const count = own?.count ?? 0;
       const nextRequired = own
         ? (own.nextRequired || count)

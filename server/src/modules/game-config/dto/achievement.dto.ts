@@ -81,7 +81,7 @@ export class AchievementRewardsDto {
 
 /** 管理端看到的一条成就配置 */
 export class AchievementDto {
-  @ApiProperty({ description: "成就 id（语义串，如 ach_kill_10）" })
+  @ApiProperty({ description: "成就 id（UUID，服务端生成）" })
   id: string;
 
   @ApiProperty({ description: "分类：battle 战斗 / growth 成长 / explore 探索", enum: ACHIEVEMENT_CATEGORIES })
@@ -244,11 +244,5 @@ export class UpdateAchievementDto {
   hidden?: boolean;
 }
 
-/** 新建成就入参（id 必填；与 UpdateAchievementDto 同形状） */
-export class CreateAchievementDto extends UpdateAchievementDto {
-  @ApiProperty({ description: "成就 id（唯一；语义串，如 ach_kill_10）" })
-  @IsString({ message: "成就 id 必须是字符串" })
-  @MinLength(1, { message: "成就 id 不能为空" })
-  @MaxLength(64, { message: "成就 id 不能超过 64 字" })
-  declare id: string;
-}
+/** 新建成就入参（与 UpdateAchievementDto 同形状；id 由服务端生成 UUID，不用传） */
+export class CreateAchievementDto extends UpdateAchievementDto {}

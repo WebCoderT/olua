@@ -48,7 +48,7 @@ export class AdminCardLevelController {
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiParam({ name: "roleId", description: "角色 id" })
-  @ApiParam({ name: "cardId", description: "卡片 id（如 card_3302）" })
+  @ApiParam({ name: "cardId", description: "卡片 id（monster_cards.id，UUID）" })
   @ApiVoidResponse("设置成功")
   setCount(
     @Param("roleId") roleId: string,

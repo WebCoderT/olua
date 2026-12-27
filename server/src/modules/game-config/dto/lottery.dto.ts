@@ -27,7 +27,7 @@ import { LotteryItemRow, LotteryPoolRow } from "../../../database/rows";
 /** 管理端看到的一条奖池（**不含物品清单** —— 物品走详情 / 整份替换接口） */
 export class LotteryPoolDto {
   @ApiProperty({ description: "奖池 id（服务端分配，新建时不用传）" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "奖池名" })
   name: string;
@@ -247,7 +247,7 @@ export class SaveLotteryItemsDto {
 /** 删除奖池的结果 */
 export class RemoveLotteryPoolResultDto {
   @ApiProperty({ description: "被删除的奖池 id" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "实际删除的池行数（正常为 1）" })
   removed: number;

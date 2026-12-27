@@ -83,16 +83,16 @@ export function WorldMapPage() {
   const [edgeStyle, setEdgeStyle] = useState<"solid" | "dashed">("solid");
   const [connectFrom, setConnectFrom] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [selectedEdgeId, setSelectedEdgeId] = useState<number | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [removingNodeId, setRemovingNodeId] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview>({});
   /** 弧度拖拽预览（edgeId → 拖拽中的 curve；松手提交后清掉，库里值顶上来） */
-  const [curvePreview, setCurvePreview] = useState<Record<number, number>>({});
+  const [curvePreview, setCurvePreview] = useState<Record<string, number>>({});
   const svgRef = useRef<SVGSVGElement | null>(null);
   /** 拖拽中的一笔（只记起点，跟手坐标进 dragPreview；松手才提交） */
   const dragRef = useRef<{ mapId: string; origin: { x: number; y: number } } | null>(null);
   /** 正在拖的弧度控制柄（记这条线的中点与法线，指针投影成新 curve） */
-  const curveDragRef = useRef<{ edgeId: number; midX: number; midY: number; nx: number; ny: number } | null>(null);
+  const curveDragRef = useRef<{ edgeId: string; midX: number; midY: number; nx: number; ny: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -221,14 +221,14 @@ export function WorldMapPage() {
 
   /** 提交弧度（松手调用；成败都清预览，库值或错误提示顶上来） */
   const commitCurve = useCallback(
-    async (edgeId: number, curve: number) => {
+    async (edgeId: string, curve: number) => {
       setCurvePreview((prev) => {
         const next = { ...prev };
         delete next[edgeId];
         return next;
       });
       try {
-        await worldMapApi.updateEdge(String(edgeId), { curve });
+        await worldMapApi.updateEdge(edgeId, { curve });
         await load();
       } catch {
         await load();
@@ -270,7 +270,7 @@ export function WorldMapPage() {
   }
   const dragPreviewRef = useRef<DragPreview>({});
   dragPreviewRef.current = dragPreview;
-  const curvePreviewRef = useRef<Record<number, number>>({});
+  const curvePreviewRef = useRef<Record<string, number>>({});
   curvePreviewRef.current = curvePreview;
 
   /** 点节点：普通模式 = 选中（看删除动作）；连线模式 = 依次点两个节点生成一条线 */

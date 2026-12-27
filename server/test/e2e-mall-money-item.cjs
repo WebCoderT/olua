@@ -18,6 +18,7 @@ process.env.JWT_SECRET = "e2e-mall-money-item-secret";
 process.env.LOG_REQUESTS = "false";
 process.env.REALTIME_ROLE_SYNC_MS = "0";
 
+const { randomUUID } = require("node:crypto");
 const { NestFactory } = require("@nestjs/core");
 const { AppModule } = require("../dist/app.module");
 const { AllExceptionsFilter } = require("../dist/common/filters/all-exceptions.filter");
@@ -105,12 +106,13 @@ function findCell(bag, goodId) {
     check(role.code === 0 && !!roleId, "建号", role.message);
 
     group("一、货币道具配置 + 商城目录");
-    const moneyId = "money_bind_gold_100_e2e";
     const createdMoney = await api("POST", "admin/money-items", {
       token: adminToken, zoneId: ADMIN_ZONE,
-      body: { id: moneyId, currency: "bindGold", amount: 100, label: "测试绑元券（100）", icon: "item/currency/gold-100" },
+      body: { currency: "bindGold", amount: 100, label: "测试绑元券（100）", icon: "item/currency/gold-100" },
     });
     check(createdMoney.code === 0, "新建货币道具（面值 100）", createdMoney.message);
+    const moneyId = createdMoney.data && createdMoney.data.id;
+    check(typeof moneyId === "string" && /^[0-9a-f-]{36}$/.test(moneyId), "货币道具 id 由服务端分配 UUID", String(moneyId));
     const mallCat = await api("POST", "admin/mall/categories", {
       token: adminToken, zoneId: ADMIN_ZONE, body: { label: "货币专区" },
     });
@@ -155,7 +157,7 @@ function findCell(bag, goodId) {
     group("四、购买入包 → 使用后按服务端面值入账");
     const funded = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken, zoneId: ADMIN_ZONE,
-      body: { bindGold: 1000, bag: [{ row: 5, col: 10, id: "mat_hide_e2e", count: 1 }] },
+      body: { bindGold: 1000, bag: [{ row: 5, col: 10, id: randomUUID(), count: 1 }] },
     });
     check(funded.code === 0, "准备购买：绑元 1000 + 背包铺成 6×11", funded.message);
     const beforeBuy = await api("GET", `roles/${roleId}`, { token: playerToken });
@@ -181,25 +183,27 @@ function findCell(bag, goodId) {
     checkEqual(countOf(used.data && used.data.data && used.data.data.bag, moneyId), 0, "货币道具格已扣除");
 
     group("五、管理端物品配置：新建 / 重复 / 快照 / 编辑 / 删除");
-    const itemId = "material_crystal_e2e";
     const created = await api("POST", "admin/items", {
       token: adminToken, zoneId: ADMIN_ZONE,
-      body: { id: itemId, type: "material", label: "试验水晶", description: "e2e 材料", icon: "item/2010210", sellPrice: 5, maxStack: 50, borderKey: "border-30135" },
+      body: { type: "material", label: "试验水晶", description: "e2e 材料", icon: "item/2010210", sellPrice: 5, maxStack: 50, borderKey: "border-30135" },
     });
     check(created.code === 0, "新建物品成功", created.message);
+    const itemId = created.data && created.data.id;
+    check(typeof itemId === "string" && /^[0-9a-f-]{36}$/.test(itemId), "物品 id 由服务端分配 UUID", String(itemId));
     checkEqual(created.data && created.data.maxStack, 50, "回执带堆叠上限");
     checkEqual(created.data && created.data.borderKey, "border-30135", "回执带动态边框 key");
     const badBorder = await api("POST", "admin/items", {
       token: adminToken, zoneId: ADMIN_ZONE,
-      body: { id: "material_bad_border", type: "material", label: "坏边框", borderKey: "not-a-border" },
+      body: { type: "material", label: "坏边框", borderKey: "not-a-border" },
     });
     check(badBorder.status === 400, "新建物品非法边框 key → 400", badBorder.status);
     const dup = await api("POST", "admin/items", {
       token: adminToken, zoneId: ADMIN_ZONE,
       body: { id: itemId, type: "material", label: "重复" },
     });
-    check(dup.status === 409 && dup.code === 50059, "重复 id → 409/50059", `${dup.status}/${dup.code}`);
-    const itemList = await api("GET", "admin/items?keyword=crystal_e2e", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(dup.code === 0 && dup.data && dup.data.id !== itemId, "入参 id 被忽略：再建一条拿到新 UUID（不会撞 id）", `${dup.status}/${dup.data && dup.data.id}`);
+    if (dup.data && dup.data.id) await api("DELETE", `admin/items/${dup.data.id}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const itemList = await api("GET", `admin/items?keyword=${encodeURIComponent("试验水晶")}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(itemList.code === 0 && itemList.data.list.some((x) => x.id === itemId && x.borderKey === "border-30135"), "管理端列表能查到新物品与边框");
     const snapWithItem = await api("GET", "game-config", { token: playerToken });
     check((snapWithItem.data.items || []).some((x) => x.id === itemId && x.label === "试验水晶" && x.borderKey === "border-30135"), "快照含新建物品与边框 key");

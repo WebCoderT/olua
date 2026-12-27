@@ -64,6 +64,9 @@ export function sexLabel(code: string): string {
 
 //#region 缓存与索引
 
+/** 成长线档位键：称号是行 id（UUID 字符串，没有等级号），战魂 / 军衔是阶数（数字） */
+export type GrowthKey = string | number;
+
 /** 一档养成等级的元数据（称号 / 战魂：说明文案 + 升到该级消耗 + 动画图集） */
 export interface GrowthStepMeta {
   description: string;
@@ -223,8 +226,8 @@ function index(data: GameConfigSnapshot): void {
   statuses = new Map(data.statuses.map((row) => [row.id, row]));
   fashions = new Map(data.fashions.map((row) => [row.id, row]));
 
-  // 称号按行 id（= 创建顺序）；档位先后看「称号成长列表」，这里只是让列表稳定
-  titles = [...data.titles].sort((a, b) => a.id - b.id);
+  // 称号的顺序由「称号成长列表」（upgrade_order）决定，快照已按该顺序给出，这里保持原序即可
+  titles = [...data.titles];
   souls = [...data.souls].sort((a, b) => a.level - b.level);
   ranks = [...data.ranks].sort((a, b) => a.level - b.level);
 
@@ -238,9 +241,8 @@ function index(data: GameConfigSnapshot): void {
       tier: row.tier,
       out: monsterOutOf.get(row.id) ?? "",
     }))
-    // 排序不用字典序：怪 id 是 "1" / "2" / "10"，字典序会把 10 排在 2 前面，
-    // 按等级排才符合「打怪的推进顺序」
-    .sort((a, b) => a.level - b.level || Number(a.id) - Number(b.id));
+    // 排序不用字典序：优先按等级排才符合「打怪的推进顺序」；同等级用 id 稳定兜底（UUID）
+    .sort((a, b) => a.level - b.level || a.id.localeCompare(b.id));
 
   npcList = data.npcs
     .map((row) => ({ id: row.id, label: row.label, src: row.src }))
@@ -654,11 +656,9 @@ function stepOf(list: { level: number }[], level: string | number): number {
   return list.findIndex((row) => row.level === value);
 }
 
-/** 称号行 id → 数组下标（#1727 起称号没有等级号，键是服务端分配的行 id） */
-function titleIndexOf(id: string | number): number {
-  const value = Number(id);
-  if (!Number.isFinite(value) || value < 1) return -1;
-  return titles.findIndex((row) => row.id === value);
+/** 称号行 id → 数组下标（称号没有等级号，键是服务端的 UUID 行 id） */
+function titleIndexOf(id: string): number {
+  return titles.findIndex((row) => row.id === id);
 }
 
 function stepMeta(row: { description: string; bindGold: number; animation?: string } | undefined): GrowthStepMeta | null {
@@ -667,13 +667,13 @@ function stepMeta(row: { description: string; bindGold: number; animation?: stri
 }
 
 /** 称号行 id → 名 */
-export function titleText(id: string | number): string {
+export function titleText(id: string): string {
   const index = titleIndexOf(id);
   return index < 0 ? "" : titles[index].label;
 }
 
 /** 称号行 id → 元数据（说明文案 + 升级消耗 + 动画图集） */
-export function titleMeta(id: string | number): GrowthStepMeta | null {
+export function titleMeta(id: string): GrowthStepMeta | null {
   const index = titleIndexOf(id);
   return index < 0 ? null : stepMeta(titles[index]);
 }
@@ -711,7 +711,7 @@ export function rankMeta(level: string | number): { tier: string; label: string 
  * - 战魂：阶数手填，可能不连续
  * - 军衔：固定序列，走 1..行数
  */
-export function growthLevels(kind: "title" | "soul" | "rank"): number[] {
+export function growthLevels(kind: "title" | "soul" | "rank"): GrowthKey[] {
   if (kind === "title") return titles.map((row) => row.id);
   if (kind === "soul") return souls.map((row) => row.level);
   return ranks.map((row) => row.level);

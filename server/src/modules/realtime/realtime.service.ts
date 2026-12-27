@@ -8,6 +8,7 @@ import { BizCode } from "../../common/constants/biz-code";
 import { nobleGrantOf, statusOf } from "../../common/runtime-config-cache";
 import { EVENT_TYPE } from "../../common/constants/event-type";
 import { ZONE_STATUS } from "../../common/constants/zone-status";
+import { CHAT_COMMAND_KEYS, type ChatCommandMatch } from "../../common/constants/chat-commands";
 import type { ApiEnvelope, AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import { AccountRepository } from "../../database/repositories/account.repository";
 import { ZoneRepository } from "../../database/repositories/zone.repository";
@@ -17,6 +18,7 @@ import type { MapInstanceRow, RoleRow } from "../../database/rows";
 import { WorldService } from "../world/world.service";
 import { INSTANCE_EMPTY_GRACE_MS, MapInstanceService, roomKeyOf } from "../world/map-instance.service";
 import type { InstanceCloseReason } from "../world/map-instance.service";
+import { DungeonRuntimeService } from "./dungeon-runtime.service";
 import { worldMonsterSnapshotOf } from "../world/world-monster";
 import { isInstanceSlot, roomKey, splitRoomKey } from "../../common/utils/room-key.util";
 import { ownsZone, shardCountOf, shardOf, shardSegment } from "../../common/utils/shard.util";
@@ -47,11 +49,14 @@ import {
   CHAT_CHANNELS,
   REALTIME_CLOSE,
   REALTIME_PATH,
+  type AdminDungeonRoomsEntry,
   type AdminRoleSnapshotEntry,
   type ChatChannel,
   type RealtimeAnnouncementMarqueeMessage,
   type RealtimeChatBroadcast,
   type RealtimeChatMessage,
+  type RealtimeDungeonEnterResultMessage,
+  type RealtimeDungeonResultMessage,
   type RealtimeEntityEnterMessage,
   type RealtimeEntityLeaveMessage,
   type RealtimeIdentity,
@@ -343,6 +348,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly transfers: TransferGuardService,
     /** 副本生命周期（#1001 第二刀）：判「能不能进、几时收场」，效果（广播 / 送人）在本服务里 */
     private readonly instanceService: MapInstanceService,
+    /** 副本定义入口的运行时：按需开局 / 每日次数 / 通关账与发奖（配置在管理端，快照下发） */
+    private readonly dungeons: DungeonRuntimeService,
     /** 地面掉落物的世界权威（#802）：进图快照、拾取、广播都走它 */
     private readonly drops: DropService,
     /** 计算核心→推送进程的 Streams 通道（阶段二B；SPLIT=false 时休眠） */
@@ -351,17 +358,21 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     // 账号→推送实例缓存：split 模式下由命令流 join/leave 维护，高频帧不必每帧查 Redis
     if (this.pushTransport.enabled) this.startCommandPump();
 
-    // 广播出口：掉落是**图级**的（`world_drops` 还按「区 + 图」存），所以发给这张图
-    // **所有线**的观看者 —— 只发公共线的话，分线的人看不见别人丢下的东西（#1000）。
-    // 等 #805 把掉落搬进 Room，这里换成按房号找人即可（其余不动）
-    this.drops.onBroadcast = (zoneId, mapId, frame) => {
+    // 掉落按**房间**广播（#1001 副本隔离）：只推这间房的观看者，副本 / 分线之间互不可见
+    // （两个号在各自的副本房间打同一张底图，谁掉的东西、谁捡了都不会推给对方）
+    this.drops.onBroadcast = (roomId, frame) => {
       // 掉落帧走 map 频道（阶段二）：按 viewers 找各自账号的 map 连接
-      for (const accountId of this.world.viewersOfMap(zoneId, mapId)) {
+      for (const accountId of this.world.viewersOf(roomId)) {
         this.sendToAccount(accountId, frame);
       }
     };
-    // 稀有掉落公告（#802）：全服一条，遍历全部 map 频道连接 —— 实时进程持有所有 WS 连接，不需要跨进程
-    this.drops.onAnnounce = (frame) => {
+    // 稀有掉落公告（#802）：公共线 / 分线仍是全服一条（遍历全部 map 频道连接）；
+    // 副本房里的击杀只在本房间内推（隔离：副本里掉的东西不能泄漏给房间外的人）
+    this.drops.onAnnounce = (frame, roomId) => {
+      if (isInstanceSlot(splitRoomKey(roomId).slot)) {
+        for (const accountId of this.world.viewersOf(roomId)) this.sendToAccount(accountId, frame);
+        return;
+      }
       for (const socket of this.channelSockets.map.values()) this.send(socket, frame);
     };
   }
@@ -491,6 +502,9 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     // 世界状态变化（重生等）由世界层通知，这里补上广播出口（世界层不知道连接的存在）。
     // #809 起回调按**房间**（`zone:map:slot`）传参：分线之后「一张图」不等于「一份世界」
     this.world.onWorldChanged = (roomId) => this.broadcastWorld(roomId);
+    // 副本通关（按需开局的那些）：发奖已在运行时里做完，这里负责收场
+    // —— 发 `dungeonResult`、把人送回原图、标 `cleared`（与超时 / 强制散场同一条收场路）
+    this.dungeons.onCleared = (row) => this.settleInstance(row, "cleared", Date.now());
     // 单图热重载完成（#809）：只给**那间房**的人发一帧 `world.reload`，客户端重建怪物并飘字。
     // 不重发整份 world 帧：刷新怪物由客户端收到这一帧后自己再 worldJoin 一次（复用既有链路）
     this.world.onRoomReloaded = (result) => {
@@ -546,6 +560,9 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     };
     // 私聊的在线判据：连接表是本服务的私产，给 ChatService 一个布尔答案就够
     this.chat.isConnected = (accountId) => this.connections.has(accountId);
+    // 聊天指令（`#test_dungeon:<副本id>` 等）：ChatService 只匹配文本，动作在本服务执行
+    //（进副本要连接与本服务的房间/帧出口，ChatService 不持有连接表）
+    this.chat.onCommand = (accountId, match) => this.runChatCommand(accountId, match);
     // 队伍（#399）：三根线 —— 发帧、查在线位置、查屏蔽。
     // 队伍态在库里、缓存在 PartyService，但「谁在线 / 在线的人在哪张图」只有通道知道。
     this.party.sendTo = (accountId, frame) => {
@@ -1141,12 +1158,23 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     return roles;
   }
 
+  /**
+   * 本区当前开着的副本房间数（随 adminSnapshot 推给管理端：副本配置页的「实时房间数」）
+   *
+   * 口径在 `DungeonRuntimeService.dungeonRoomCountsOf`（按副本定义分组），这里只补总数。
+   */
+  private adminDungeonRoomsOf(zoneId: number): { total: number; byDungeon: AdminDungeonRoomsEntry[] } {
+    const byDungeon = this.dungeons.dungeonRoomCountsOf(zoneId);
+    return { total: byDungeon.reduce((sum, entry) => sum + entry.rooms, 0), byDungeon };
+  }
+
   /** 给一条观察者连接推当前区的全量快照 */
   private pushAdminSnapshotTo(socket: TrackedSocket, zoneId: number): void {
-    const roles = this.adminSnapshotOf(zoneId, Date.now());
+    const now = Date.now();
+    const roles = this.adminSnapshotOf(zoneId, now);
     this.send(socket, {
       type: "adminSnapshot",
-      data: { serverTime: Date.now(), zoneId, roles },
+      data: { serverTime: now, zoneId, roles, dungeonRooms: this.adminDungeonRoomsOf(zoneId) },
     });
   }
 
@@ -1165,7 +1193,10 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     const now = Date.now();
     for (const [zoneId, sockets] of byZone) {
       const roles = this.adminSnapshotOf(zoneId, now);
-      const frame = JSON.stringify({ type: "adminSnapshot", data: { serverTime: now, zoneId, roles } });
+      const frame = JSON.stringify({
+        type: "adminSnapshot",
+        data: { serverTime: now, zoneId, roles, dungeonRooms: this.adminDungeonRoomsOf(zoneId) },
+      });
       for (const socket of sockets) this.sendPrebuilt(socket, frame, Buffer.byteLength(frame));
     }
   }
@@ -1313,13 +1344,13 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         // 只用于自己显示；服务端仍现算自己的那份供排行榜 / 成就，两处互不相干。
         // critRate / critDamage 是本地算战力的输入，必须随帧下发（卡片 / 技能改过就不漂）。
         // 成长线阶位（#551）：后台改完不重进也能看到。三者都归服务端，取文档里的当前值
-        title: Math.max(0, Math.floor(Number(data.title) || 0)),
+        title: typeof data.title === "string" ? data.title : "",
         soulOfWar: Math.max(0, Math.floor(Number(data.soulOfWar) || 0)),
         rank: Math.max(0, Math.floor(Number(data.rank) || 0)),
         // 成长线双槽位（#1406）：佩戴（外显）与属性生效各走各的档。老档缺键就不带 ——
         // 客户端按「缺键回落进度」处理（名牌照常显、灵体照旧勾选语义），行为与升级前一致
-        ...(typeof data.titleWorn === "number" && Number.isFinite(data.titleWorn) ? { titleWorn: Math.max(0, Math.floor(data.titleWorn)) } : {}),
-        ...(typeof data.titleEffective === "number" && Number.isFinite(data.titleEffective) ? { titleEffective: Math.max(0, Math.floor(data.titleEffective)) } : {}),
+        ...(typeof data.titleWorn === "string" ? { titleWorn: data.titleWorn } : {}),
+        ...(typeof data.titleEffective === "string" ? { titleEffective: data.titleEffective } : {}),
         ...(typeof data.soulWorn === "number" && Number.isFinite(data.soulWorn) ? { soulWorn: Math.max(0, Math.floor(data.soulWorn)) } : {}),
         ...(typeof data.soulEffective === "number" && Number.isFinite(data.soulEffective) ? { soulEffective: Math.max(0, Math.floor(data.soulEffective)) } : {}),
         // 贵族自动获得（#1957）：与 HTTP 详情接口同一份注入（nobleGrantOf），两处不会漂
@@ -1503,6 +1534,16 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       this.enterInstance(socket, request.instanceId);
       return;
     }
+    if (parsed?.type === "dungeonEnter") {
+      // 进副本定义（按需开局）：管理端配好 `dungeons`，玩家点入口进来，服务端现开 / 复用一场
+      const request = parseDungeonEnter(parsed.data);
+      if (!request) {
+        this.send(socket, { type: "error", data: { message: "dungeonEnter 的 dungeonId 必须是副本 id（UUID）" } });
+        return;
+      }
+      this.enterDungeon(socket, request.dungeonId);
+      return;
+    }
     if (parsed?.type === "worldJoin") {
       // 进图登记（播种 / 恢复 / 换图都走这里），应答一张权威快照。
       // 区号从账号行现查（#295 阶段二）：账号归哪个区就进哪个区的世界；
@@ -1546,6 +1587,35 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         };
         this.send(socket, zoneReject);
         return;
+      }
+      // 已经在目标图的副本房间里（进本后客户端切场景重载、或副本内断线重连后的 worldJoin）：
+      // **留在原来那一场** —— 按公共线重新选线会把人从副本里拽回公共图（房间换了、通关账也串了）。
+      // 判据只认服务端自己的当前房间表；场次已收场 / 过期就落回下面的常规选线。
+      const currentRoom = this.world.currentRoomOf(socket.identity.id);
+      if (
+        currentRoom &&
+        isInstanceSlot(currentRoom.slot) &&
+        currentRoom.zoneId === zoneId &&
+        currentRoom.mapId === join.mapId
+      ) {
+        const currentRole = this.roles.onlineRoleRow(socket.identity.id);
+        if (currentRole) {
+          const stay = this.instanceService.entryOfRoom({
+            roomId: currentRoom.roomId,
+            accountId: socket.identity.id,
+            roleId: currentRole.id,
+            now: Date.now(),
+          });
+          if (stay.ok) {
+            this.attachToRoom(socket, {
+              zoneId,
+              mapId: join.mapId,
+              slot: currentRoom.slot,
+              roomId: currentRoom.roomId,
+            });
+            return;
+          }
+        }
       }
       // 选线 + 容量闸门（#1000）：判据在世界层（只有它数得清每间房几个人），这里只拿结论。
       // 「他本来就在这张图」一律放行并塞进最空的那条线 —— 登录 / 断线重连 / 运营把容量
@@ -1644,11 +1714,10 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         type: "changeChannelResult",
         data: { ok: true, channel: pick.channel, mapId: current.mapId },
       });
-      // 掉落快照照旧按「区 + 图」取（#805 才把掉落搬进 Room）：现在两条线共用一份地面掉落，
-      // 所以这里给的是全量而不是「新房的那一份」—— 客户端按 id upsert，重复给不会出错
+      // 掉落快照按**房间**取（#1001 副本隔离）：换到哪条线就看哪间房的地面
       this.sendToAccount(accountId, {
         type: "world",
-        data: { ...snapshot, drops: this.drops.snapshotOf(current.zoneId, current.mapId) },
+        data: { ...snapshot, drops: this.drops.snapshotOf(roomId) },
       });
       // 互见（#324）：`join` 内部会向旧房排一次 left、给本人发一份新房全量 ——
       // 不跨线可见这件事由在场表按房号（三段）分组保证，这里不用额外过滤
@@ -1708,7 +1777,16 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     // → 用存档里那份：它同样是服务端写进去的（`applyAuthoritativeAttributes`），不是客户端自报
     // 门槛按**累计等级**（#1781）：转生后当前等级掉到 10，但「已经修到 1010 级」的事实不变，
     // 原来那几张图必须照样进得去 —— 否则转生等于把自己锁回新手村
-    return this.maps.enterRejectOf(mapId, { level: totalLevelOf(row.level, row.reborn_offset) });
+    //
+    // 副本地图（#1001 后续）：只允许「已经在自己那场副本房里」的 worldJoin（切场景重载 /
+    // 断线重连）通过；从外面直接进副本地图一律拒 `dungeon`（副本只能从副本入口按需开局进）
+    const currentRoom = this.world.currentRoomOf(accountId);
+    const inOwnInstanceRoom =
+      !!currentRoom &&
+      isInstanceSlot(currentRoom.slot) &&
+      currentRoom.zoneId === this.roles.zoneOf(accountId) &&
+      currentRoom.mapId === mapId;
+    return this.maps.enterRejectOf(mapId, { level: totalLevelOf(row.level, row.reborn_offset) }, { allowDungeon: inOwnInstanceRoom });
   }
 
   /**
@@ -1845,10 +1923,11 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     // 世界状态不受影响（怪物的血量与位置是共享的，不随谁换图而重置）
     this.combat.resetTargets(accountId);
     // 地面掉落物的全量随 world 帧下发（#802）：增量广播帮不上「刚进图的人」，
-    // 而图卸载**不**清掉落（生命周期只由 expireAt 决定），所以逛一圈回来还能看到原地的东西
+    // 而房间卸载**不**清掉落（生命周期只由 expireAt 决定），所以逛一圈回来还能看到原地的东西。
+    // 按**房间**（`dest.roomId`）取：副本 / 分线的地面互不可见（#1001 副本隔离）
     const frame: RealtimeWorldMessage = {
       type: "world",
-      data: { ...snapshot, drops: this.drops.snapshotOf(dest.zoneId, dest.mapId) },
+      data: { ...snapshot, drops: this.drops.snapshotOf(dest.roomId) },
     };
     // world 帧走 map 频道（阶段二）：客户端须在三条连接都 welcome 后才发 worldJoin，
     // 保证这里 map 连接已登记。worldJoin 本身走 self（上行只在 self）。
@@ -1962,6 +2041,124 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /**
+   * 进副本定义（按需开局）
+   *
+   * 判定顺序：配置 / 等级 / 次数 / 队伍（`DungeonRuntimeService.enter`）→ 区闸门 / 战斗态 →
+   * 场次判定（复用同一场时仍要过 `entryOfRoom`：满员 / 名单 / 过期）→ 落地。
+   *
+   * 与 `enterInstance` 的差别只有「这一场从哪来」：那条按现成的房间键进，这条按定义现开 /
+   * 复用。落地之后的账（`instanceOrigins` / `attachToRoom` / `markStarted` / 开通关账）
+   * 完全一样 —— 两处都调同一批方法，不复制一套「进副本之后该做的事」。
+   *
+   * 返回值就是发给客户端的那份 `dungeonEnterResult.data`：正常入口（`dungeonEnter` 帧）忽略它，
+   * 聊天指令（`runChatCommand`）拿它拼失败提示（指令没有副本 UI 去解析 `field`，直接回一句能看懂的话）。
+   *
+   * `options.test = true`：测试模式 —— 透传给 `DungeonRuntimeService.enter` 只跳过每日次数，
+   * 其余流程（等级 / 单人组队 / 复用 / 通关结算）与正常进本完全一致。
+   */
+  private enterDungeon(
+    socket: TrackedSocket,
+    dungeonId: string,
+    options?: { test?: boolean },
+  ): RealtimeDungeonEnterResultMessage["data"] {
+    const accountId = socket.identity.id;
+    const now = Date.now();
+    const reply = (data: RealtimeDungeonEnterResultMessage["data"]): RealtimeDungeonEnterResultMessage["data"] => {
+      this.send(socket, { type: "dungeonEnterResult", data } satisfies RealtimeDungeonEnterResultMessage);
+      return data;
+    };
+    const role = this.roles.onlineRoleRow(accountId);
+    if (!role) {
+      // 还没进图 / 没选角色：没有角色就没有等级、次数、队伍可判
+      return reply({ dungeonId, label: "", ok: false, field: "unknown" });
+    }
+    const zoneId = this.roles.zoneOf(accountId);
+    const zoneState = this.zones.stateOf(zoneId);
+    if (!this.owns(zoneId) || !zoneState || zoneState.merged_into !== null || zoneState.status !== ZONE_STATUS.OPEN) {
+      return reply({ dungeonId, label: "", ok: false, field: "zone" });
+    }
+    if (this.transfers.inCombatOf(accountId)) {
+      return reply({ dungeonId, label: "", ok: false, field: "combat" });
+    }
+    const outcome = this.dungeons.enter({
+      zoneId,
+      roleId: role.id,
+      totalLevel: totalLevelOf(role.level, role.reborn_offset),
+      dungeonId,
+      test: options?.test === true,
+      now,
+    });
+    if (!outcome.ok) {
+      return reply({
+        dungeonId,
+        label: outcome.dungeon?.label ?? "",
+        ok: false,
+        field: outcome.field,
+        ...(outcome.need !== undefined ? { need: outcome.need } : {}),
+        ...(outcome.dungeon
+          ? { mapId: outcome.dungeon.map_id, mapLabel: this.maps.labelOf(outcome.dungeon.map_id) }
+          : {}),
+      });
+    }
+    const { row, dungeon } = outcome;
+    const base = { dungeonId, label: dungeon.label, mapId: row.map_id, mapLabel: this.maps.labelOf(row.map_id) };
+    // 复用场次时仍要过一遍场次判定（满员 / 名单 / 过期）：判定口径与 `instanceEnter` 只有一份
+    const verdict = this.instanceService.entryOfRoom({ roomId: roomKeyOf(row), accountId, roleId: role.id, now });
+    if (!verdict.ok) {
+      if (verdict.settleReason) this.settleInstance(row, verdict.settleReason, now, socket);
+      return reply({
+        ...base,
+        ok: false,
+        field: verdict.field,
+        ...(verdict.field === "full" ? { need: row.max_players } : {}),
+      });
+    }
+    // 先回结果再换图：与 `changeChannelResult` 同一顺序（客户端拿到 ok 才建场景，随后 world 帧到）
+    const accepted = reply({ ...base, ok: true });
+    // 「进副本前那张图」的记账与 `enterInstance` 同一口径（已在里面的人不覆盖）
+    if (!this.instanceOrigins.has(accountId)) {
+      const before = this.roles.mapAtOfOnlineRole(accountId);
+      if (before) this.instanceOrigins.set(accountId, before);
+    }
+    this.attachToRoom(socket, { zoneId: row.zone_id, mapId: row.map_id, slot: row.slot, roomId: roomKeyOf(row) });
+    this.instanceService.markStarted(row, now);
+    // 通关账：第一次有人进场时记「本场怪物总数」（`clear_all` 的判据）；之后进的人不重置
+    this.dungeons.beginRun(row, this.world.monstersOf(roomKeyOf(row)).length);
+    return accepted;
+  }
+
+  /**
+   * 执行一条聊天指令（由 `ChatService` 匹配后回调）
+   *
+   * 指令失败的提示走通用 `error` 帧（客户端弹提示）：指令没有副本 UI 去读 `dungeonEnterResult.field`，
+   * 所以除了正常的 `dungeonEnterResult` 外再补一句人话。成功不加提示 —— `dungeonEnterResult` +
+   * `world` 帧会让客户端按正常流程切进副本。
+   */
+  private runChatCommand(accountId: string, match: ChatCommandMatch): void {
+    const socket = this.connections.get(accountId);
+    if (!socket) return;
+    const reject = (message: string): void => {
+      this.send(socket, { type: "error", data: { message } });
+    };
+    const { command, arg } = match;
+    switch (command.key) {
+      case CHAT_COMMAND_KEYS.TEST_DUNGEON: {
+        const dungeonId = arg.trim();
+        if (!/^[0-9a-fA-F-]{36}$/.test(dungeonId)) {
+          reject(`用法：${command.usage}（${command.params[0]?.description ?? "副本 id"}）`);
+          return;
+        }
+        // 测试模式：只跳过每日次数，其余与正常进本同一条链路（同一份判定、同一套回帧）
+        const result = this.enterDungeon(socket, dungeonId, { test: true });
+        if (!result.ok) reject(dungeonEnterFailText(result, dungeonId));
+        return;
+      }
+      default:
+        reject(`不认识的指令：${command.usage}`);
+    }
+  }
+
+  /**
    * 副本扫地（每秒一次；#1001 第二刀）
    *
    * 「该广播谁、该收谁」由 `MapInstanceService.sweep` 判，这里只做效果：
@@ -2012,6 +2209,29 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
   private settleInstance(row: MapInstanceRow, reason: InstanceCloseReason, now: number, except?: TrackedSocket): void {
     const roomId = roomKeyOf(row);
     const inside = [...this.world.viewersOf(roomId)];
+    // 副本定义的场次：先发结算帧再送人 —— 反过来玩家会在回到原图之后才收到「这一场结束了」，
+    // 而且通关奖励 / `cleared` / `expired` 的差别只有这一帧说得清。非副本行（管理端手开的
+    // 测试场，`dungeon_id` 为空）不发，行为与 #1001 第二刀完全一致
+    const summary = this.dungeons.finishRun(row, reason);
+    if (summary) {
+      const mailed = new Set(summary.mailedAccounts);
+      for (const accountId of inside) {
+        const socket = this.connections.get(accountId);
+        if (!socket || socket === except) continue;
+        this.send(socket, {
+          type: "dungeonResult",
+          data: {
+            instanceId: roomId,
+            dungeonId: summary.dungeonId,
+            label: summary.label,
+            result: summary.result,
+            kills: summary.kills,
+            ...(summary.rewards ? { rewards: summary.rewards } : {}),
+            mailed: mailed.has(accountId),
+          },
+        } satisfies RealtimeDungeonResultMessage);
+      }
+    }
     for (const accountId of inside) {
       const socket = this.connections.get(accountId);
       if (!socket || socket === except) continue;
@@ -2062,10 +2282,10 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     this.syncAoiRoom(roomId);
     // 一次回调 = 一帧全量（world 帧是事件驱动的，重生 / 代际变化才发，不在固定节拍上）
     this.statsRun("world", 1, () => {
-      // 掉落是「区 + 图」级的世界实体，生命周期只由 expireAt 决定、与怪物刷新解耦。
-      // 这里必须带上全量快照：客户端 onWorld 收到帧会先 reset 再按 drops 重建，
+      // 掉落是**房间**级的世界实体（#1001 副本隔离），生命周期只由 expireAt 决定、与怪物刷新解耦。
+      // 这里必须带上本房的全量快照：客户端 onWorld 收到帧会先 reset 再按 drops 重建，
       // 帧里没有 drops 就会把地上没捡的东西清空（看起来像被刷新清掉，服务端其实还在）。
-      const drops = this.drops.snapshotOf(splitRoomKey(roomId).zoneId, snapshot.mapId);
+      const drops = this.drops.snapshotOf(roomId);
       const groups = new Map<string | null, string[]>();
       for (const accountId of this.world.viewersOf(roomId)) {
         const socket = this.connections.get(accountId);
@@ -2897,6 +3117,20 @@ function parseInstanceEnter(raw: unknown): { instanceId: string } | null {
   return { instanceId };
 }
 
+/**
+ * dungeonEnter.data 的解析（副本定义入口）
+ *
+ * `dungeonId` 是 `dungeons.id`（服务端自增的正整数）—— 不是自由文本，格式不对当格式
+ * 错误（回 error 帧），不浪费一次库查询。
+ */
+function parseDungeonEnter(raw: unknown): { dungeonId: string } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const data = raw as Record<string, unknown>;
+  const dungeonId = data.dungeonId;
+  if (typeof dungeonId !== "string" || !dungeonId) return null;
+  return { dungeonId };
+}
+
 /** pick.data 的解析结果（#325：格式不对回 error 帧，低频操作值得明确告知） */
 interface ParsedPick {
   /** 地面实体的 id（#802 起按它定位，不再用 castId + 下标） */
@@ -2909,6 +3143,42 @@ function parsePick(raw: unknown): ParsedPick | null {
   const dropId = data.dropId;
   if (typeof dropId !== "string" || dropId.length === 0 || dropId.length > 64) return null;
   return { dropId };
+}
+
+/** 聊天指令里的正整数参数（纯数字且 > 0；否则返回 null 交给指令回用法提示） */
+/** 进副本失败 → 给聊天指令用的一句人话（正常入口不看它，按 `field` 自己配文案） */
+function dungeonEnterFailText(data: RealtimeDungeonEnterResultMessage["data"], dungeonId: string): string {
+  const name = data.label || `副本 ${dungeonId}`;
+  switch (data.field) {
+    case "unknown":
+      return `没有 id 为 ${dungeonId} 的副本（请先在管理端「副本配置」里建好）`;
+    case "disabled":
+      return `副本「${name}」已下架`;
+    case "level":
+      return `等级不够：进入「${name}」需要 ${data.need ?? 0} 级`;
+    case "limit":
+      return `今日进入「${name}」的次数已用完（每天 ${data.need ?? 0} 次）`;
+    case "member_limit":
+      return `队友今日进入「${name}」的次数已用完（每天 ${data.need ?? 0} 次）`;
+    case "party":
+      return `「${name}」是组队副本，需要先组队`;
+    case "players":
+      return `队伍人数不符合「${name}」的要求（需要 ${data.need ?? 0} 人）`;
+    case "zone":
+      return "当前区服不可进入副本";
+    case "combat":
+      return "战斗中不能进入副本";
+    case "full":
+      return `「${name}」人数已满（上限 ${data.need ?? 0} 人）`;
+    case "closed":
+      return `「${name}」这一场已经结束`;
+    case "expired":
+      return `「${name}」这一场已超时`;
+    case "forbidden":
+      return `你不在「${name}」这一场的名单里`;
+    default:
+      return `无法进入副本 ${dungeonId}`;
+  }
 }
 
 /** chat.data 的解析结果（#395：格式不对回 error 帧，低频操作值得明确告知） */

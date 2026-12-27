@@ -4,7 +4,6 @@ import { BizCode } from "../../common/constants/biz-code";
 import {
   PARTY_ACTION,
   PARTY_EXP_MATE_SHARE_DEFAULT,
-  PARTY_ID_PREFIX,
   PARTY_INVITE_TTL_MS_DEFAULT,
   PARTY_LEADER_OFFLINE_MS_DEFAULT,
   PARTY_MEMBER_LIMIT_DEFAULT,
@@ -13,6 +12,7 @@ import {
 import { PartyRepository } from "../../database/repositories/party.repository";
 import { PartyMemberWithRoleRow, PartyRow } from "../../database/rows";
 import { totalLevelOf } from "../../common/utils/rebirth.util";
+import { newId } from "../../common/utils/id.util";
 import { RolesService } from "../roles/roles.service";
 import type {
   RealtimePartyInviteMessage,
@@ -188,6 +188,17 @@ export class PartyService implements OnApplicationBootstrap, OnApplicationShutdo
   partyIdOfRole(roleId: string): string {
     if (!roleId) return "";
     return this.partyOfRole.get(roleId) ?? "";
+  }
+
+  /**
+   * 一个队伍的成员角色 id（按入队先后；没这个队 = 空数组）
+   *
+   * 组队副本开局要两道判据：人数够不够（`min_players ~ max_players`）与名单
+   * （`map_instances.owner_role_ids` 只放这队人进）—— 两处读的都是这一份名册。
+   */
+  memberRoleIdsOfParty(partyId: string): string[] {
+    if (!partyId) return [];
+    return this.parties.membersOf(partyId).map((member) => member.role_id);
   }
 
   /**
@@ -541,7 +552,7 @@ export class PartyService implements OnApplicationBootstrap, OnApplicationShutdo
 
   /** 建一支只有 `leaderRoleId` 的队伍（写库失败返回空串，调用方转成错误帧） */
   private createParty(leaderRoleId: string): string {
-    const id = `${PARTY_ID_PREFIX}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const id = newId();
     try {
       // 两行必须同生共死（#874）：不包事务时，成员行撞唯一约束（并发下别处刚把他加进队）
       // 会留下「有队零成员」的孤儿队伍 —— 占列表还删不掉。包进来后整体回滚，无残留。

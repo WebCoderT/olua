@@ -28,19 +28,13 @@ export class SamsaraRepository {
     return this.db.transaction(fn);
   }
 
-  findById(id: number): SamsaraPathRow | undefined {
+  findById(id: string): SamsaraPathRow | undefined {
     return this.db.get<SamsaraPathRow>("SELECT * FROM samsara_paths WHERE id = ?", [id]);
   }
 
   /** 快照 / 排序校验用：全量按晋升顺序 */
   listAll(): SamsaraPathRow[] {
     return this.db.all<SamsaraPathRow>("SELECT * FROM samsara_paths ORDER BY sort_order ASC, id ASC");
-  }
-
-  /** 新行的 id：max(id)+1，删后不复用 */
-  maxId(): number {
-    const row = this.db.get<{ value: number | null }>("SELECT MAX(id) AS value FROM samsara_paths");
-    return Number(row?.value ?? 0) + 1;
   }
 
   /** 新行缺省排最后（空表从 0 起） */
@@ -79,21 +73,21 @@ export class SamsaraRepository {
     );
   }
 
-  remove(id: number): { changes: number } {
+  remove(id: string): { changes: number } {
     return this.db.execute("DELETE FROM samsara_paths WHERE id = ?", [id]);
   }
 
   // —— 晋升材料 ——
 
-  listCosts(pathId: number): SamsaraCostRow[] {
+  listCosts(pathId: string): SamsaraCostRow[] {
     return this.db.all<SamsaraCostRow>(
       "SELECT * FROM samsara_costs WHERE path_id = ? ORDER BY sort_order ASC, good_id ASC",
       [pathId],
     );
   }
 
-  listCostsByPaths(pathIds: number[]): Map<number, SamsaraCostRow[]> {
-    const map = new Map<number, SamsaraCostRow[]>();
+  listCostsByPaths(pathIds: string[]): Map<string, SamsaraCostRow[]> {
+    const map = new Map<string, SamsaraCostRow[]>();
     if (pathIds.length === 0) return map;
     const marks = pathIds.map(() => "?").join(", ");
     const rows = this.db.all<SamsaraCostRow>(
@@ -108,7 +102,7 @@ export class SamsaraRepository {
     return map;
   }
 
-  countCosts(pathId: number): number {
+  countCosts(pathId: string): number {
     return this.db.count("SELECT COUNT(1) AS total FROM samsara_costs WHERE path_id = ?", [pathId]);
   }
 
@@ -116,7 +110,7 @@ export class SamsaraRepository {
    * 材料整份替换：一条 DELETE + 逐行 INSERT。
    * `sort_order` 取数组下标 —— 请求体顺序就是展示顺序，不给运营第二个排序字段。
    */
-  replaceCosts(pathId: number, costs: ReadonlyArray<{ goodId: string; count: number }>): void {
+  replaceCosts(pathId: string, costs: ReadonlyArray<{ goodId: string; count: number }>): void {
     this.db.run("DELETE FROM samsara_costs WHERE path_id = ?", [pathId]);
     costs.forEach((cost, index) => {
       this.db.run(
@@ -127,7 +121,7 @@ export class SamsaraRepository {
   }
 
   /** 删除一道时连删它的材料行 */
-  removeCostsOf(pathIds: number[]): number {
+  removeCostsOf(pathIds: string[]): number {
     if (pathIds.length === 0) return 0;
     const marks = pathIds.map(() => "?").join(", ");
     return this.db.execute(`DELETE FROM samsara_costs WHERE path_id IN (${marks})`, pathIds).changes;
@@ -137,7 +131,7 @@ export class SamsaraRepository {
    * 整链重排（调用方保证 ids 与全量集合完全一致）。
    * 先统一改成负数临时值避开 `sort_order` 的唯一索引，再按下标落 0..n-1。
    */
-  reorder(ids: number[]): void {
+  reorder(ids: string[]): void {
     this.transaction(() => {
       ids.forEach((id, index) => {
         this.db.run("UPDATE samsara_paths SET sort_order = ?, updated_at = ? WHERE id = ?", [-(index + 1), Date.now(), id]);

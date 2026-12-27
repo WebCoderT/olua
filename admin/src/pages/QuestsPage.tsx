@@ -134,7 +134,7 @@ function QuestDialog({
   onCancel: () => void;
   onSubmit: (value: UpdateQuest | CreateQuest) => Promise<boolean>;
 }) {
-  const [id, setId] = useState("");
+  const editId = initial?.id ?? "";
   const [form, setForm] = useState<QuestForm | null>(null);
   const [submitting, setSubmitting] = useState(false);
   /** 奖励物品的候选（与服务端校验同一份物品总表；选择器只认 EntityOption） */
@@ -143,7 +143,6 @@ function QuestDialog({
 
   useEffect(() => {
     if (!open) return;
-    setId(creating ? "" : (initial?.id ?? ""));
     setForm(creating ? emptyForm() : initial ? toForm(initial) : null);
     setSubmitting(false);
   }, [open, creating, initial]);
@@ -167,7 +166,6 @@ function QuestDialog({
 
   /** 全部校验项（空数组 = 可提交）；宁可多报一句，也不让服务端 400 打回 */
   const problems: string[] = [];
-  if (creating && !id.trim()) problems.push("任务 id 不能为空");
   if (!form.label.trim()) problems.push("任务名称不能为空");
   for (const message of [
     checkNumber(form.minLevel, { name: "接取等级", min: 1, max: 999, int: true }),
@@ -179,7 +177,7 @@ function QuestDialog({
   }
   if (!form.objectiveTarget.trim()) problems.push(`目标${OBJECTIVE_TYPE_LABELS[form.objectiveType] ?? form.objectiveType}没选具体对象`);
   if (!form.npcId) problems.push("必须指定发布 NPC（NPC 头顶要靠它挂可接 / 可交付标记）");
-  if (form.prevQuestId && form.prevQuestId === id.trim()) problems.push("前置任务不能是自己");
+  if (form.prevQuestId && form.prevQuestId === editId) problems.push("前置任务不能是自己");
   form.items.forEach((entry, index) => {
     if (!entry.goodId) problems.push(`第 ${index + 1} 条奖励物品没选物品`);
     const message = checkNumber(String(entry.count), { name: `第 ${index + 1} 条奖励数量`, min: 1, max: 9999, int: true });
@@ -207,7 +205,7 @@ function QuestDialog({
         items: form.items.map((entry) => ({ goodId: entry.goodId, count: Number(entry.count) })),
       },
     };
-    await onSubmit(creating ? { ...payload, id: id.trim() } : payload);
+    await onSubmit(payload);
     setSubmitting(false);
   };
 
@@ -236,13 +234,9 @@ function QuestDialog({
       }
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {creating ? (
-          <Field label="任务 id" hint="唯一，≤32 字">
-            <Input value={id} onChange={(event) => setId(event.target.value)} />
-          </Field>
-        ) : (
+        {creating ? null : (
           <Field label="任务 id">
-            <Input value={id} disabled />
+            <Input value={editId} disabled />
           </Field>
         )}
         <Field label="名称" hint="≤50 字">
@@ -254,7 +248,7 @@ function QuestDialog({
           <Select value={form.prevQuestId} onChange={(event) => set("prevQuestId", event.target.value)}>
             <option value="">（无前置）</option>
             {questOptions.map((item) => (
-              <option key={item.id} value={item.id} disabled={item.id === id.trim()}>
+              <option key={item.id} value={item.id} disabled={item.id === editId}>
                 {item.id} · {item.label}
               </option>
             ))}

@@ -20,6 +20,8 @@ export default class TitleWardrobeDialog {
       catalog: titleWardrobeCatalog,
       // 称号的身份键是行 id（#1727 起没有等级号），引擎里一律走 keyOf
       keyOf: (item) => (item as TitleLevelConfig).id,
+      // 称号没有「第 0 档」：不佩戴 / 未激活都是空串
+      emptyKey: "",
       ownedOf: (role, item) => {
         const id = (item as TitleLevelConfig).id;
         // 贵族自动获得（#1957 / #1993）：**达过的档全部拥有** —— 与服务端
@@ -32,7 +34,8 @@ export default class TitleWardrobeDialog {
         const index = titleUpgradeChain.findIndex((chainItem) => chainItem.id === id);
         if (index < 0) return false; // 非升级链档（发放/未放出）目前没有获得途径
         const currentIndex = titleUpgradeChain.findIndex((chainItem) => chainItem.id === role.title);
-        return currentIndex >= 0 ? index <= currentIndex : id <= role.title;
+        // 键是 UUID，不能比大小：只能比链下标（当前档不在链上 = 链上一档都没到）
+        return currentIndex >= 0 && index <= currentIndex;
       },
       getLevel: getTitleLevel,
       attributeLabels: titleAttributeLabels,

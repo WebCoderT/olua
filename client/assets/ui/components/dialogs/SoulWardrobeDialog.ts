@@ -19,7 +19,8 @@ export default class SoulWardrobeDialog {
       chain: soulUpgradeChain,
       // 战魂的身份键仍是阶数
       keyOf: (item) => (item as SoulLevelConfig).level,
-      getLevel: getSoulLevel,
+      getLevel: (key) => getSoulLevel(Number(key)),
+      emptyKey: 0,
       attributeLabels: soulAttributeLabels,
       bodyKind: "soul",
       playAnimation: (node, item, key) => {

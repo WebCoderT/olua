@@ -119,7 +119,7 @@ export class AchievementClaimResultDto {
 
 /** 领奖入参 */
 export class AchievementIdDto {
-  @ApiProperty({ description: "成就 id（如 \"ach_kill_10\"）" })
+  @ApiProperty({ description: "成就 id（UUID）" })
   @IsString({ message: "成就 id 必须是字符串" })
   @MinLength(1, { message: "成就 id 不能为空" })
   @MaxLength(64, { message: "成就 id 不能超过 64 字" })

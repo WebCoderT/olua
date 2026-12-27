@@ -42,7 +42,7 @@ export class AdminQuestChainController {
   @ApiAdminDoc({
     operationId: "adminQuestChain.create",
     summary: "新建任务链",
-    description: "id 唯一（重复 → 40000）。新建后是空链，用 `PUT :id/nodes` 往里加任务。",
+    description: "`id` 由服务端生成 UUID。新建后是空链，用 `PUT :id/nodes` 往里加任务。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiDataResponse(QuestChainDto, { description: "新建的链（空节点）" })

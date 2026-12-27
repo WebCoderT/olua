@@ -69,10 +69,9 @@ export class AdminReturnStoneController {
     operationId: "adminReturnStone.create",
     summary: "新建回城石（一颗石头指向一张安全地图）",
     description:
-      "**只填目标图就能建**：`id` / 名称 / 描述都可省 —— 缺省派生 `return_stone_<图 id>`、" +
+      "**只填目标图就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述都可省 —— 缺省派生" +
       "「回城石·图名」、「使用后回到「图名」的复活点。」。\n\n" +
       "- `targetMapId` 必须是**存在的安全地图**（`maps.type = 0`，即「安全地图」），否则 409（`50158`）。\n" +
-      "- `id` 撞已有行 → 409（`50157`）—— 同一张图默认只建一颗，要一图多颗请自己填 id。\n" +
       `- \`maxStack\` 缺省 ${RETURN_STONE_STACK_MAX}，上限也是 ${RETURN_STONE_STACK_MAX}。\n\n` +
       "建完客户端下次拉快照就能在背包里看到并使用了。",
     permissions: [Permission.GAME_CONFIG_WRITE],
@@ -97,7 +96,7 @@ export class AdminReturnStoneController {
       "- `id` 不存在 → 404（`50156`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "回城石 id（如 return_stone_0）" })
+  @ApiParam({ name: "id", description: "回城石 id（UUID）" })
   @ApiDataResponse(ReturnStoneDto, { description: "更新后的回城石" })
   update(@Param("id") id: string, @Body() dto: UpdateReturnStoneDto): ReturnStoneDto {
     return this.gameConfigService.updateReturnStone(id, dto);
@@ -114,7 +113,7 @@ export class AdminReturnStoneController {
       "`id` 不存在 → 404（`50156`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "回城石 id（如 return_stone_9）" })
+  @ApiParam({ name: "id", description: "回城石 id（UUID）" })
   @ApiDataResponse(RemoveReturnStoneResultDto, { description: "删掉了几行" })
   remove(@Param("id") id: string): RemoveReturnStoneResultDto {
     return this.gameConfigService.removeReturnStone(id);

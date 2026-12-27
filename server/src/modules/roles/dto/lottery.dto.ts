@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsIn, IsInt } from "class-validator";
+import { IsIn, IsInt, IsString } from "class-validator";
 import { LOTTERY_DRAW_COUNTS } from "../../../common/constants/lottery";
 
 /**
@@ -24,7 +24,7 @@ export class LotteryItemViewDto {
 /** 玩家侧看到的一条奖池（只含启用中且有物品的池） */
 export class LotteryPoolViewDto {
   @ApiProperty({ description: "奖池 id" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "奖池名" })
   name: string;
@@ -55,8 +55,8 @@ export class LotteryInfoDto {
 /** 抽奖入参：只说抽哪个池、抽几次 */
 export class LotteryDrawDto {
   @ApiProperty({ description: "奖池 id" })
-  @IsInt({ message: "奖池 id 必须是整数" })
-  poolId: number;
+  @IsString({ message: "奖池 id 必须是字符串" })
+  poolId: string;
 
   @ApiProperty({
     description: `抽数（十连逐次独立 roll、可重复；一次落库，背包放不下整单拒绝）`,

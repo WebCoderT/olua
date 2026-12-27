@@ -152,7 +152,7 @@ function readMigrationState(dbPath) {
   const db = new DatabaseSync(dbPath);
   const accountColumns = db.prepare("PRAGMA table_info(accounts)").all().map((row) => row.name);
   const roleColumns = db.prepare("PRAGMA table_info(roles)").all().map((row) => row.name);
-  const roles = db.prepare("SELECT id, zone_id FROM roles ORDER BY id ASC").all();
+  const roles = db.prepare("SELECT id, account_id, name, zone_id FROM roles ORDER BY rowid ASC").all();
   const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'roles'").all();
   db.close();
   return { accountColumns, roleColumns, roles, indexes: indexes.map((row) => row.name) };
@@ -169,10 +169,11 @@ function readMigrationState(dbPath) {
     check(state.accountColumns.includes("active_zone_id"), "accounts 有 active_zone_id", JSON.stringify(state.accountColumns));
     check(!state.accountColumns.includes("zone_id"), "accounts 已经没有旧的 zone_id 列（是改名，不是加一列）");
     check(state.roleColumns.includes("zone_id"), "roles 已加上 zone_id 列");
-    const byId = new Map(state.roles.map((row) => [row.id, row.zone_id]));
-    checkEqual(byId.get("role-1"), 1, "一区账号的角色回填成 1");
-    checkEqual(byId.get("role-2"), 2, "二区账号的角色回填成 2（不是一律写 1）");
-    checkEqual(byId.get("role-3"), 2, "同一个二区账号的第二个角色也是 2");
+    // 角色 id 已被 UUID 收口（旧时间戳 / 手工 id 会迁成 UUID），按顺序认行
+    checkEqual(state.roles.length, 3, "三个角色行都在");
+    checkEqual(state.roles[0]?.zone_id, 1, "一区账号的角色回填成 1");
+    checkEqual(state.roles[1]?.zone_id, 2, "二区账号的角色回填成 2（不是一律写 1）");
+    checkEqual(state.roles[2]?.zone_id, 2, "同一个二区账号的第二个角色也是 2");
     check(state.indexes.includes("idx_roles_account_zone_name"), "三列唯一索引已建立", JSON.stringify(state.indexes));
     check(!state.indexes.includes("idx_roles_account_name"), "旧的两列唯一索引已删掉（否则同账号跨区同名建不了）");
   } finally {
@@ -184,10 +185,10 @@ function readMigrationState(dbPath) {
   server = await startServer(dbPath);
   try {
     const state = readMigrationState(dbPath);
-    const byId = new Map(state.roles.map((row) => [row.id, row.zone_id]));
     checkEqual(state.roles.length, 3, "角色行没有被多迁/丢行");
-    checkEqual(byId.get("role-1"), 1, "第二次启动后 role-1 仍是 1");
-    checkEqual(byId.get("role-2"), 2, "第二次启动后 role-2 仍是 2（回填不会拿当前浏览区覆盖归属）");
+    checkEqual(state.roles[0]?.zone_id, 1, "第二次启动后一区角色仍是 1");
+    checkEqual(state.roles[1]?.zone_id, 2, "第二次启动后二区角色仍是 2（回填不会拿当前浏览区覆盖归属）");
+    check(/^[0-9a-f-]{36}$/.test(state.roles[0]?.id ?? ""), "第二次启动后角色 id 仍是 UUID（不会二次改名）");
     check(state.indexes.includes("idx_roles_account_zone_name"), "索引仍在（CREATE ... IF NOT EXISTS 幂等）");
   } finally {
     server.child.kill();

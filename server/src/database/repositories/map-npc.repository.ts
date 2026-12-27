@@ -17,7 +17,7 @@ export class MapNpcRepository {
   constructor(private readonly db: DatabaseService) {}
 
   /** 按行 id 取一条（改 / 删前确认存在，且必须属于路径里那张图） */
-  findById(id: number): MapNpcRow | null {
+  findById(id: string): MapNpcRow | null {
     return this.db.get<MapNpcRow>("SELECT * FROM map_npcs WHERE id = ?", [id]) ?? null;
   }
 
@@ -38,13 +38,13 @@ export class MapNpcRepository {
   }
 
   /** 插入一行，返回带 id 的完整行（接口要回显，别让客户端再猜一次 id） */
-  insert(row: Omit<MapNpcRow, "id">): MapNpcRow {
-    const id = this.db.insertReturningId(
-      "INSERT INTO map_npcs (map_id, npc_id, cx, cy, updated_at) VALUES (?, ?, ?, ?, ?)",
-      [row.map_id, row.npc_id, row.cx, row.cy, row.updated_at],
+  insert(row: MapNpcRow): MapNpcRow {
+    this.db.run(
+      "INSERT INTO map_npcs (id, map_id, npc_id, cx, cy, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      [row.id, row.map_id, row.npc_id, row.cx, row.cy, row.updated_at],
     );
-    const created = this.findById(id);
-    if (!created) throw new Error(`NPC 点位刚插入却读不回来（id=${id}），库状态异常`);
+    const created = this.findById(row.id);
+    if (!created) throw new Error(`NPC 点位刚插入却读不回来（id=${row.id}），库状态异常`);
     return created;
   }
 
@@ -60,13 +60,13 @@ export class MapNpcRepository {
   }
 
   /** 删一行，返回是否真的删掉了（0 = 本来就不存在） */
-  remove(id: number): boolean {
+  remove(id: string): boolean {
     return this.db.execute("DELETE FROM map_npcs WHERE id = ?", [id]).changes > 0;
   }
 
   /** 一张图的全部点位（按 id 升序 = 放置顺序，管理端列表与客户端建节点的顺序都可复现） */
   listByMap(mapId: string): MapNpcRow[] {
-    return this.db.all<MapNpcRow>("SELECT * FROM map_npcs WHERE map_id = ? ORDER BY id ASC", [mapId]);
+    return this.db.all<MapNpcRow>("SELECT * FROM map_npcs WHERE map_id = ? ORDER BY rowid ASC", [mapId]);
   }
 
   /** 每张图的点位数（列表页一次 GROUP BY，别 11 张图逐图查） */

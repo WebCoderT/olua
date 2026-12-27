@@ -96,7 +96,7 @@ const ADMIN_ZONE = 1;
 
 /** 有等级曲线的状态（对照用）与技能 id */
 const STATUS_ID = "9911";
-const SKILL_ID = "9075";
+let SKILL_ID = "";
 
 let baseUrl = "";
 
@@ -176,7 +176,6 @@ async function startApp() {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
-        id: SKILL_ID,
         label: "按等级成本",
         category: "2",
         behavior: "status",
@@ -188,6 +187,8 @@ async function startApp() {
       },
     });
     check(created.code === 0, "新建状态技能成功（伤害系数为空、成本各 1 档）", `${created.status}/${created.message}`);
+    SKILL_ID = (created.data && created.data.id) || "";
+    check(/^[0-9a-f-]{36}$/.test(SKILL_ID), "技能 id 由服务端分配为 UUID", SKILL_ID);
     check(
       Array.isArray(created.data && created.data.cooldowns) && created.data.cooldowns.join(",") === "8",
       "新建时 cooldowns 是「Lv.1 = 8 秒」",

@@ -15,6 +15,7 @@ const fs = require("node:fs");
 const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
+const { randomUUID } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 
 const SERVER_DIR = path.join(__dirname, "..");
@@ -126,21 +127,30 @@ function seedItem(dbPath, id, label) {
     check(!!token, "注册管理员拿到令牌", JSON.stringify(reg.body).slice(0, 120));
     if (!token) return;
 
-    seedItem(dbPath, "mat_coin", "金币材料");
-    seedItem(dbPath, "mat_gem", "宝石材料");
-    seedCard(dbPath, "card_3302");
+    const coinId = randomUUID();
+    const gemId = randomUUID();
+    const cardId = randomUUID();
+    seedItem(dbPath, coinId, "金币材料");
+    seedItem(dbPath, gemId, "宝石材料");
+    seedCard(dbPath, cardId);
     // 写操作会触发缓存全量重装；用 PATCH items 把直插的两行装进内存缓存
-    await api(server.baseUrl, "PATCH", "/api/admin/items/mat_coin", { token, body: { label: "金币材料" } });
+    await api(server.baseUrl, "PATCH", `/api/admin/items/${coinId}`, { token, body: { label: "金币材料" } });
 
-    // 建三张表：一张 item 两张条目，一张 card 条目，一张同名前缀表（测筛选）
-    const tables = [
-      { id: "page_common", picks: [1, 3], entries: [{ goodId: "mat_coin", weight: 3 }, { goodId: "mat_gem", weight: 1 }] },
-      { id: "page_card", picks: 2, entries: [{ kind: "card", goodId: "card_3302", weight: 5 }] },
-      { id: "page_other", picks: 1, entries: [{ goodId: "mat_gem", weight: 1 }] },
+    // 建三张表：一张 item 两张条目，一张 card 条目，一张同名前缀表（测筛选）；id 由服务端生成 UUID
+    const specs = [
+      { key: "common", picks: [1, 3], entries: [{ goodId: coinId, weight: 3 }, { goodId: gemId, weight: 1 }] },
+      { key: "card", picks: 2, entries: [{ kind: "card", goodId: cardId, weight: 5 }] },
+      { key: "other", picks: 1, entries: [{ goodId: gemId, weight: 1 }] },
     ];
-    for (const t of tables) {
-      const r = await api(server.baseUrl, "POST", "/api/admin/drop-tables", { token, body: t });
-      check(r.body?.code === 0 && r.body?.data?.id === t.id, `建表 ${t.id}`, JSON.stringify(r.body).slice(0, 120));
+    const ids = {};
+    for (const t of specs) {
+      const r = await api(server.baseUrl, "POST", "/api/admin/drop-tables", {
+        token,
+        body: { picks: t.picks, entries: t.entries },
+      });
+      const id = r.body?.data?.id;
+      ids[t.key] = id;
+      check(r.body?.code === 0 && typeof id === "string" && id.length === 36, `建表 ${t.key}`, JSON.stringify(r.body).slice(0, 120));
     }
 
     console.log("\n一、分页结构");
@@ -153,22 +163,22 @@ function seedItem(dbPath, id, label) {
     check(p2.body?.data?.list?.length === 1, "第二页剩一条", `实际 ${p2.body?.data?.list?.length}`);
 
     console.log("\n二、派生统计");
-    const common = d1?.list?.find((x) => x.id === "page_common");
+    const common = d1?.list?.find((x) => x.id === ids.common);
     check(!!common && common.totalWeight === 4, "totalWeight = 3+1 = 4", JSON.stringify(common && common.totalWeight));
     check(!!common && common.refCount === 0, "未被引用的表 refCount=0（可删）", JSON.stringify(common && common.refCount));
-    const card = (d1?.list || []).concat(p2.body?.data?.list || []).find((x) => x.id === "page_card");
+    const card = (d1?.list || []).concat(p2.body?.data?.list || []).find((x) => x.id === ids.card);
     check(!!card && card.cardEntryCount === 1, "cardEntryCount 统计 card 条目", JSON.stringify(card && card.cardEntryCount));
 
     console.log("\n三、四个筛选条件");
-    const kw = await api(server.baseUrl, "GET", "/api/admin/drop-tables/page?keyword=page_card", { token });
-    check(kw.body?.data?.total === 1 && kw.body?.data?.list?.[0]?.id === "page_card", "keyword 按表 id 筛", JSON.stringify(kw.body?.data?.total));
-    const good = await api(server.baseUrl, "GET", "/api/admin/drop-tables/page?goodId=mat_coin", { token });
-    check(good.body?.data?.total === 1 && good.body?.data?.list?.[0]?.id === "page_common", "goodId 精确筛条目物品", JSON.stringify(good.body?.data?.total));
+    const kw = await api(server.baseUrl, "GET", `/api/admin/drop-tables/page?keyword=${ids.card}`, { token });
+    check(kw.body?.data?.total === 1 && kw.body?.data?.list?.[0]?.id === ids.card, "keyword 按表 id 筛", JSON.stringify(kw.body?.data?.total));
+    const good = await api(server.baseUrl, "GET", `/api/admin/drop-tables/page?goodId=${coinId}`, { token });
+    check(good.body?.data?.total === 1 && good.body?.data?.list?.[0]?.id === ids.common, "goodId 精确筛条目物品", JSON.stringify(good.body?.data?.total));
     const all = await api(server.baseUrl, "GET", "/api/admin/drop-tables/page?referenced=unreferenced", { token });
     const refd = await api(server.baseUrl, "GET", "/api/admin/drop-tables/page?referenced=referenced", { token });
     check(all.body?.data?.total === 3 && refd.body?.data?.total === 0, "referenced 状态筛（当前 0 引用）", `unref=${all.body?.data?.total} ref=${refd.body?.data?.total}`);
     const kind = await api(server.baseUrl, "GET", "/api/admin/drop-tables/page?kind=card", { token });
-    check(kind.body?.data?.total === 1 && kind.body?.data?.list?.[0]?.id === "page_card", "kind 筛 card 条目", JSON.stringify(kind.body?.data?.total));
+    check(kind.body?.data?.total === 1 && kind.body?.data?.list?.[0]?.id === ids.card, "kind 筛 card 条目", JSON.stringify(kind.body?.data?.total));
 
     console.log("\n四、快照仍全量");
     const snap = await api(server.baseUrl, "GET", "/api/admin/drop-tables", { token });

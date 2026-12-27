@@ -159,8 +159,8 @@ export default class BattleApplier {
     if (update.soulOfWar !== undefined) role.soulOfWar = update.soulOfWar;
     if (update.rank !== undefined) role.rank = update.rank;
     // 双槽位（#1406）：帧带回就进本地档（老服务端不带这些键时保持本地值 = 回落兜底）
-    if (typeof update.titleWorn === "number") role.titleWorn = Math.max(0, Math.floor(update.titleWorn));
-    if (typeof update.titleEffective === "number") role.titleEffective = Math.max(0, Math.floor(update.titleEffective));
+    if (typeof update.titleWorn === "string") role.titleWorn = update.titleWorn;
+    if (typeof update.titleEffective === "string") role.titleEffective = update.titleEffective;
     if (typeof update.soulWorn === "number") role.soulWorn = Math.max(0, Math.floor(update.soulWorn));
     if (typeof update.soulEffective === "number") role.soulEffective = Math.max(0, Math.floor(update.soulEffective));
     // 贵族自动获得（#1957）：帧带回就进本地档；特效记录变了要重建常驻光效
@@ -170,7 +170,7 @@ export default class BattleApplier {
     // 称号清单（#1993）：达过的档全部保留，帧里给的是整份清单 —— 直接覆盖，
     // 不做增量合并（服务端读时现算才是唯一真相，合并会让降档 / 改档留下幽灵条目）
     if (Array.isArray(update.nobleTitles)) {
-      role.nobleTitles = update.nobleTitles.map((id) => Math.max(0, Math.floor(Number(id) || 0))).filter((id) => id > 0);
+      role.nobleTitles = update.nobleTitles.map((id) => String(id ?? "")).filter((id) => id.length > 0);
     }
     if (update.nobleEffect !== undefined) role.nobleEffect = update.nobleEffect;
     if (typeof update.nobleDiscount === "number") role.nobleDiscount = Math.max(0, update.nobleDiscount);

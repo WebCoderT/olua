@@ -78,7 +78,7 @@ import {
   titleMeta,
   titleText,
 } from "../../api";
-import type { AppearanceItem } from "../../api";
+import type { AppearanceItem, GrowthKey } from "../../api";
 
 /** 有「清单」可挑的实体种类 */
 export type EntityKind = "equipment" | "item" | "skill" | "drug" | "fashion" | "map" | "monster" | "npc";
@@ -428,10 +428,10 @@ export function entityOptions(kind: EntityKind): EntityOption[] {
       .map((id) => optionOf("drug", id, "药品"))
       .sort((a, b) => drugLevel(a.id) - drugLevel(b.id) || a.label.localeCompare(b.label, "zh-Hans-CN"));
   } else if (kind === "map") {
-    // 按 id 数值序（地图 id 是 "0" / "1" / "10"，字典序会把 10 排在 2 前面）
+    // 地图 id 已统一为 UUID，没有数值序；按名称排（各级地图名字自带序号，便于运营查找）
     options = mapIds()
       .map((id) => optionOf("map", id, "地图"))
-      .sort((a, b) => Number(a.id) - Number(b.id));
+      .sort((a, b) => a.label.localeCompare(b.label, "zh-Hans-CN") || a.id.localeCompare(b.id));
   } else if (kind === "monster") {
     // `monsterRows()` 已按等级 → id 排好；分组用定位（普通 / 精英 / 首领），
     // 组内保持等级序 —— 运营找怪时想的是「我要一只 30 级左右的」，不是字母序
@@ -572,16 +572,16 @@ export function levelOptions(kind: LevelKind): EntityOption[] {
   return options;
 }
 
-export function levelLabel(kind: LevelKind, level: number): string {
-  if (kind === "title") return titleText(level);
+export function levelLabel(kind: LevelKind, level: GrowthKey): string {
+  if (kind === "title") return titleText(String(level));
   if (kind === "soul") return soulText(level);
   const meta = rankMeta(level);
   return meta ? `${meta.tier} · ${meta.label}` : "";
 }
 
-export function levelNote(kind: LevelKind, level: number): string {
+export function levelNote(kind: LevelKind, level: GrowthKey): string {
   if (kind === "title") {
-    const meta = titleMeta(level);
+    const meta = titleMeta(String(level));
     return meta ? `升到该档需 ${meta.bindGold} 绑定元宝` : "";
   }
   if (kind === "soul") {
@@ -591,9 +591,9 @@ export function levelNote(kind: LevelKind, level: number): string {
   return `第 ${level} 阶`;
 }
 
-export function levelImage(kind: LevelKind, level: number): EntityImage {
+export function levelImage(kind: LevelKind, level: GrowthKey): EntityImage {
   if (kind === "title") {
-    const meta = titleMeta(level);
+    const meta = titleMeta(String(level));
     return meta?.animation ? { frame: meta.animation, animate: true } : {};
   }
   if (kind === "soul") {
@@ -605,8 +605,8 @@ export function levelImage(kind: LevelKind, level: number): EntityImage {
 }
 
 /** 称号 / 战魂那一档的说明文案（卡片副标题用它，比「升到该级需 X」有用） */
-export function levelDescription(kind: LevelKind, level: number): string {
-  const meta = kind === "title" ? titleMeta(level) : kind === "soul" ? soulMeta(level) : null;
+export function levelDescription(kind: LevelKind, level: GrowthKey): string {
+  const meta = kind === "title" ? titleMeta(String(level)) : kind === "soul" ? soulMeta(level) : null;
   return meta ? brief(meta.description) : "";
 }
 

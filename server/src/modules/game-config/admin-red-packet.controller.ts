@@ -53,10 +53,9 @@ export class AdminRedPacketController {
     operationId: "adminRedPacket.create",
     summary: "新建红包",
     description:
-      "**只填额度就能建**：`id` / 名称 / 描述缺省按额度派生（`red_packet_6` / 「红包（6 元）」）。\n\n" +
+      "**只填额度就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略），名称 / 描述缺省按额度派生（「红包（6 元）」）。\n\n" +
       "- `amountYuan` 是人民币「元」，不是绑定元宝；到手绑定元宝 = 额度 × 兑换比例；\n" +
       "- `icon` 是 resources 相对路径（不带扩展名）；\n" +
-      "- `id` 撞已有行 → 409（`50161`）。\n\n" +
       "建完客户端下次拉快照就能在背包里看到并使用了。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
@@ -76,7 +75,7 @@ export class AdminRedPacketController {
       "- `id` 不存在 → 404（`50160`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "红包 id（如 red_packet_6）" })
+  @ApiParam({ name: "id", description: "红包 id（UUID）" })
   @ApiDataResponse(RedPacketDto, { description: "更新后的红包" })
   update(@Param("id") id: string, @Body() dto: UpdateRedPacketDto): RedPacketDto {
     return this.gameConfigService.updateRedPacket(id, dto);
@@ -92,7 +91,7 @@ export class AdminRedPacketController {
       "`id` 不存在 → 404（`50160`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "红包 id（如 red_packet_6）" })
+  @ApiParam({ name: "id", description: "红包 id（UUID）" })
   @ApiDataResponse(RemoveRedPacketResultDto, { description: "删掉了几行" })
   remove(@Param("id") id: string): RemoveRedPacketResultDto {
     return this.gameConfigService.removeRedPacket(id);

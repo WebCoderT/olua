@@ -63,10 +63,8 @@ export class AdminLevelScrollController {
     operationId: "adminLevelScroll.create",
     summary: "新建升级卷轴（一段等级一卷）",
     description:
-      "**只填等级区间就能建**：`id` / 名称 / 描述 / 图标都可省 —— 区间正好落在出厂切法" +
-      "（1~999 / 1000~1999 / …）时派生 `level_scroll_<卷号>`，否则派生 `level_scroll_<下限>_<上限>`。\n\n" +
+      "**只填等级区间就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述 / 图标都可省。\n\n" +
       `- \`minLevel\` / \`maxLevel\` 取值 ${LEVEL_SCROLL_LEVEL_MIN} ~ ${LEVEL_SCROLL_LEVEL_MAX}，且下限不能大于上限（否则 400 / 40000）。\n` +
-      "- `id` 手填撞已有行 → 409（`50044`）—— 同一个 id 指到哪一卷就说不清了。\n" +
       "- `icon` 是 resources 相对路径（不带扩展名），素材放 `client/assets/resources/item/scroll/`。\n\n" +
       "建完客户端下次拉快照就能在背包里看到并使用了。",
     permissions: [Permission.GAME_CONFIG_WRITE],

@@ -168,7 +168,7 @@ async function startApp() {
     });
     const newId = created.data && created.data.id;
     check(created.code === 0 && !!newId, "新建一道成功", `${created.status}/${created.message}`);
-    checkEqual(newId, 7, "id = max+1（删后不复用）");
+    check(typeof newId === "string" && /^[0-9a-f-]{36}$/.test(newId), "id 由服务端分配为 UUID（删后不复用）", JSON.stringify(newId));
     checkEqual(created.data?.sortOrder, 6, "新建默认排链尾");
     checkEqual(created.data?.bonuses?.critRate, 0.25, "暴击率落库并回读");
     checkEqual(created.data?.bonuses?.defIgnore, 0.1, "破甲率落库并回读");

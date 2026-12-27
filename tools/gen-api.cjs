@@ -133,6 +133,9 @@ const MODULES = {
   adminSkillBook: { target: "admin", export: "skillBooksApi" },
   // 回城石（#1780）：使用后回到目标安全地图的复活点（一颗石头一张图，可增删改）
   adminReturnStone: { target: "admin", export: "returnStonesApi" },
+  // 副本配置（dungeons）：副本定义的增删改（单人 / 组队、次数、时限、通关条件与奖励）
+  adminDungeon: { target: "admin", export: "dungeonsApi" },
+  adminChatCommand: { target: "admin", export: "chatCommandsApi" },
   // 红包 / 贵族 / 兑换比例（#1798）：独立道具品类 + 充值额度驱动的贵族档 + 全服单行比例
   adminRedPacket: { target: "admin", export: "redPacketsApi" },
   adminLottery: { target: "admin", export: "lotteryApi" },

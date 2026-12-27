@@ -119,9 +119,10 @@ async function waitFor(run, label) {
 /** 管理端请求所在的区（#960）：一个 e2e 进程只在一个区里干活 */
 const ADMIN_ZONE = 1;
 /** 夹具地图与怪物 id（段位不与出厂快照冲突：图 99xxx / 怪 8xxx） */
-const MAP_ID = "99001";
-const PASSIVE_KEY = "8001";
-const AGGRO_KEY = "8002";
+const { randomUUID } = require("node:crypto");
+const MAP_ID = randomUUID();
+const PASSIVE_KEY = randomUUID();
+const AGGRO_KEY = randomUUID();
 const ROOM_ID = `${ADMIN_ZONE}:${MAP_ID}:0`;
 /** 出厂 detect_range / leash（AI 兜底参数，与生产同值：距离闸都用它俩做参照） */
 const DETECT_RANGE = 150;

@@ -122,8 +122,8 @@ export class Role implements BattleAttributes {
   soulOfWar: number = 0;
   /** 战魂外显开关（勾选后在主角右上角挂当前等级的战魂动画，见 RoleDisplay.updateSoulShow） */
   soulShow: boolean = false;
-  /** 称号等级（0 = 未激活；解锁/升级消耗绑定元宝，见 configs/title；属性加成由服务端重算（roleUpdate 帧下发），解锁后名牌动画常显头顶，见 RoleDisplay.updateTitleShow） */
-  title: number = 0;
+  /** 称号行 id（空串 = 未激活；键是称号行 id（UUID）；属性加成由服务端重算（roleUpdate 帧下发），解锁后名牌动画常显头顶，见 RoleDisplay.updateTitleShow） */
+  title: string = "";
   /**
    * 成长线双槽位（#1406）：佩戴（外显）与属性生效各一个槽位，可分别指向不同档位
    *
@@ -132,10 +132,10 @@ export class Role implements BattleAttributes {
    * 战魂佩戴槽回落旧的 `soulShow` 勾选语义）—— 所以这里的默认值只是形状占位，
    * 真值永远来自服务端。
    */
-  /** 称号佩戴槽：头顶名牌外显档（0 = 不佩戴，隐藏名牌；见 RoleDisplay.updateTitleShow） */
-  titleWorn: number = 0;
+  /** 称号佩戴槽：头顶名牌外显档（空串 = 不佩戴，隐藏名牌；见 RoleDisplay.updateTitleShow） */
+  titleWorn: string = "";
   /** 称号属性生效档：属性按这一档算（角色信息里的称号升级仍推进 `title` 进度） */
-  titleEffective: number = 0;
+  titleEffective: string = "";
   /** 战魂佩戴槽：头顶灵体外显档（0 = 不佩戴，隐藏灵体；见 RoleDisplay.updateSoulShow） */
   soulWorn: number = 0;
   /** 战魂属性生效档：属性按这一档算（战魂升级仍推进 `soulOfWar` 进度） */
@@ -149,7 +149,7 @@ export class Role implements BattleAttributes {
    * （自动生效、只认最高档，见 StatusManager.applyNoble）；`nobleDiscount` 是商城折扣倍率
    * （0 = 没有；只认最高档，商城折后价展示用，结算在服务端）。
    */
-  nobleTitles: number[] = [];
+  nobleTitles: string[] = [];
   nobleEffect: NobleEffectRecord | null = null;
   nobleDiscount: number = 0;
   /**
