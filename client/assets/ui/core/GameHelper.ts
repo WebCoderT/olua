@@ -27,7 +27,7 @@ export default class GameHelper {
    * 注意：反方向（世界 → 屏幕）**没有**配对接口，也不该有 —— 相机 worldToScreen 给出的是物理像素口径，
    * 与 UI 的设计坐标系差一个 view 缩放系数，拿它去摆 UI 会严重偏移（详情弹窗踩过这个坑）：
    * 要在屏幕中心系里定位一个界面元素，一律用「元素世界坐标 − LayerManager.UILayer 世界坐标」
-   * （见 ui/utils/layout/ScreenLayout.getPopupPosition 与 HoverTipDialog.placeByAnchor）
+   * （见 ui/utils/layout/ScreenLayout.getPopupPosition 与 dialog-builder.placeGoodDetailDialog）
    * @param screenPos 屏幕坐标（物理像素，与 EventMouse/EventTouch 的 getLocation 同口径）
    */
   static screenPositionToWorldPosition(screenPos: Vec3) {

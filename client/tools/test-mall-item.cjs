@@ -57,7 +57,7 @@ try {
   check(/materials[\s\S]*\.forEach\([\s\S]*fashionData/.test(sellable), "物品段排在时装段之前（不参与时装按价重排）");
 
   const mallDialog = read("client/assets/ui/components/dialogs/MallDialog.ts");
-  check(/isDrug\(good\)[\s\S]{0,80}mall_good_kind_drug[\s\S]{0,80}mall_good_kind_item/.test(mallDialog), "商城卡片类别行按物品 / 药品分流");
+  check(/isDrug\(good\)[\s\S]{0,80}mall_good_kind_drug[\s\S]{0,240}mall_good_kind_item/.test(mallDialog), "商城卡片类别行按物品 / 药品分流");
   check(/isMallFashion\(good\)[\s\S]{0,100}mall_good_kind_fashion/.test(mallDialog), "时装分流仍在物品之前");
 
   const texts = read("client/assets/configs/texts.ts");

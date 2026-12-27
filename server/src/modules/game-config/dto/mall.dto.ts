@@ -39,15 +39,16 @@ export const MALL_STOCK_MAX = 100_000_000;
 /**
  * 商城可上架的品类（#763 / #2088 / #2164）
  *
- * 商品是**关联数据**，所以「能卖什么」由目录决定而不是运营手输：七类 ——
+ * 商品是**关联数据**，所以「能卖什么」由目录决定而不是运营手输：八类 ——
  * 装备变体（`equipment_variants`，每件基础件 15 行）、药品（`drugs`，11 行）、技能书
  * （`skill_books`，买进背包、用书学会对应技能；职业限制由书自己配）、时装
  * （`fashions`，外观-only，买进 `fashionsOwned` 而非背包；#2088）、礼包
  * （`gift_packs`，买进背包，使用后按服务端礼包表展开发奖；#2170）、货币道具
- * （`money_items`，买进背包，使用后按服务端面值入账绑定元宝；#2352）与物品
- * （`items`，材料 / 其它，买进背包；#2362）。
+ * （`money_items`，买进背包，使用后按服务端面值入账绑定元宝；#2352）、物品
+ * （`items`，材料 / 其它，买进背包；#2362）与回城石
+ * （`return_stones`，买进背包，使用后回到目标安全地图复活点；#1780）。
  */
-export const MALL_GOOD_KINDS = ["equipment", "drug", "skill_book", "fashion", "gift", "money", "item"] as const;
+export const MALL_GOOD_KINDS = ["equipment", "drug", "skill_book", "fashion", "gift", "money", "item", "return_stone"] as const;
 
 /** 上架弹窗「分类」下拉里表示药品的那一项（其余取值 = 装备部位 key） */
 export const MALL_CATEGORY_DRUG = "drug";
@@ -61,6 +62,8 @@ export const MALL_CATEGORY_GIFT = "gift";
 export const MALL_CATEGORY_MONEY = "money";
 /** 上架弹窗「分类」下拉里表示物品（items 表：材料 / 其它）的那一项（#2362） */
 export const MALL_CATEGORY_ITEM = "item";
+/** 上架弹窗「分类」下拉里表示回城石（return_stones 表：使用后回目标安全图；与 GOOD_TYPE.RETURN_STONE 同名） */
+export const MALL_CATEGORY_RETURN_STONE = "return_stone";
 
 /** 商城分类（运营自建的陈列分组） */
 export class MallCategoryDto {
@@ -223,14 +226,14 @@ export class MallGoodQueryDto extends PageQueryDto {
  *
  * `category` 是**物品自己的分类**，不是商城的陈列分类：装备填部位 key（weapon / cloth …），
  * 药品填 `drug`，技能书填 `skill_book`，时装填 `fashion`，礼包填 `gift`，货币道具填 `money`，
- * 物品填 `item`，留空 = 全部。
+ * 物品填 `item`，回城石填 `return_stone`，留空 = 全部。
  * `level` 是精确等级（装备等级需求 / 药品等级 / 技能书取教会技能的等级需求 / 物品等级），
- * 时装、礼包与货币道具恒 0，留空 = 全部。
+ * 时装、礼包、货币道具与回城石恒 0，留空 = 全部。
  */
 export class MallCatalogQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     description:
-      "物品分类：部位 key（" + EQUIPMENT_SLOT_KEYS.join(" / ") + "）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）；留空 = 全部",
+      "物品分类：部位 key（" + EQUIPMENT_SLOT_KEYS.join(" / ") + "）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）；留空 = 全部",
   })
   @IsOptional()
   @IsString({ message: "分类必须是字符串" })
@@ -243,6 +246,7 @@ export class MallCatalogQueryDto extends PageQueryDto {
       MALL_CATEGORY_GIFT,
       MALL_CATEGORY_MONEY,
       MALL_CATEGORY_ITEM,
+      MALL_CATEGORY_RETURN_STONE,
     ],
     { message: "分类取值不合法" },
   )

@@ -22,7 +22,6 @@ import DeathDialog from "./components/dialogs/DeathDialog";
 import DeathDialogBody from "./components/dialogs/DeathDialogBody";
 import SettingsDialogBody from "./components/dialogs/SettingsDialogBody";
 import MapTeleportBody from "./components/dialogs/MapTeleportBody";
-import HoverTipBody from "./components/dialogs/HoverTipBody";
 import GoodDetailBody from "./components/dialogs/GoodDetailBody";
 import GoodDetailRowView from "./components/dialogs/GoodDetailRowView";
 import ContextMenuBody from "./components/dialogs/ContextMenuBody";
@@ -355,14 +354,6 @@ export class Game extends Component {
    */
   @property({ type: Prefab })
   mapTeleportDialogPrefab: Prefab | null = null;
-
-  /**
-   * 悬停详情（工具条）**本体** prefab（#1582 批 2b）：这个弹窗**没有外壳**（面板自己画），
-   * 眉题 / 标题行 / 图标 + 信息行与描述两份模板全在 prefab。
-   * start 时注入给 HoverTipBody；未注入时 HoverTipDialog 退回代码手拼。
-   */
-  @property({ type: Prefab })
-  hoverTipDialogPrefab: Prefab | null = null;
 
   /**
    * 物品详情弹窗**本体** prefab：矢量底板 + 固定头部（图标 / 名字 / 介绍）+ 属性容器。
@@ -721,10 +712,9 @@ export class Game extends Component {
     // 确认框 / 死亡遮罩本体（#1578）：这两个弹窗不走 DialogFrame，整块界面都在自己的 prefab 里
     ConfirmDialogBody.setPrefab(this.confirmDialogPrefab);
     DeathDialogBody.setPrefab(this.deathDialogPrefab);
-    // 壳内本体三窗（#1582 批 2b）：设置 / 大陆传送官走 DialogFrame 外壳，悬停条自己画面板
+    // 壳内本体两窗（#1582 批 2b）：设置 / 大陆传送官走 DialogFrame 外壳
     SettingsDialogBody.setPrefab(this.settingsDialogPrefab);
     MapTeleportBody.setPrefab(this.mapTeleportDialogPrefab);
-    HoverTipBody.setPrefab(this.hoverTipDialogPrefab);
     // 物品详情弹窗本体（悬停背包 / 商城 / NPC 商店卡共用）：骨架与行模板都在 prefab
     GoodDetailBody.setPrefab(this.goodDetailDialogPrefab);
     GoodDetailRowView.setPrefab(this.goodDetailRowPrefab);

@@ -76,7 +76,7 @@ export interface GoodDetailMount {
 /**
  * 物品详情弹窗**本体**组件
  *
- * 由 Game 场景的 `Game.goodDetailDialogPrefab` 静态注入（DialogFrame / HoverTipBody 同款），
+ * 由 Game 场景的 `Game.goodDetailDialogPrefab` 静态注入（DialogFrame 同款），
  * prefab 未注入 = 场景配置错误，直接抛错暴露（不留代码手拼兜底）。
  */
 @ccclass("GoodDetailBody")
@@ -233,6 +233,26 @@ export default class GoodDetailBody extends Component {
     // 静态行的显隐不会触发父 Layout 重排（CONTAINER 高度还是旧值）：先排内容子容器，再排 content
     contentBody.getComponent(Layout)?.updateLayout(true);
     content.getComponent(Layout)?.updateLayout(true);
+  }
+
+  /**
+   * 只改某条属性行的 value（不重建行节点、不触发布局重排）
+   *
+   * 状态剩余时间这类每帧变化的文案走这里：fill() 每次会清空并重建全部行，
+   * 每帧调它等于每帧 instantiate/destroy 节点。找不到 key 或节点已失效时静默跳过。
+   */
+  public updateRowValue(key: string, value: string): void {
+    const contentBody = this.contentBodyNode;
+    if (!contentBody || !isValid(contentBody)) return;
+    const label = goodDetailRowLabel(key);
+    for (const child of contentBody.children) {
+      if (!isValid(child)) continue;
+      const row = child.getComponent(GoodDetailRowView);
+      if (row?.isComplete() && row.keyLabel!.string === label) {
+        row.valueLabel!.string = value;
+        return;
+      }
+    }
   }
 
   private labelOf(node: Node): Label | null {

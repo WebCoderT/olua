@@ -17,7 +17,8 @@ import { trackUiPress } from "../../utils/input/Pointer";
  * 排列 / 尺寸 / 间距只有 prefab 一份，改版式请改 prefab，别回代码拼节点。
  *
  * 图标本身仍是运行时生成（数量与顺序随状态增删变），本类只负责「清空 + 重挂 + 绑悬停」。
- * 鼠标悬停图标弹出状态详情（HoverTipManager），图标重建时旧详情随图标销毁自动收起
+ * 鼠标悬停图标弹出统一详情弹窗（GoodDetailDialog，经 HoverTipManager.bindStatusHover），
+ * 图标重建时旧详情随图标销毁自动收起
  */
 export default class StatusIconBar {
   /** 图标行容器（prefab 的 `StatusIcons` 节点，子节点由本类重建） */
@@ -32,10 +33,13 @@ export default class StatusIconBar {
     clearChildren(this.row);
     badges.forEach((badge) => {
       const icon = GameUiHelper.createStatusIcon(badge);
-      // MOUSE_ENTER/MOUSE_LEAVE 是 DOM 式 enter/leave 语义：移入图标即显示，移出或图标被销毁即收起
-      icon.on(Node.EventType.MOUSE_ENTER, () => HoverTipManager.showStatus(badge, icon), this);
-      icon.on(Node.EventType.MOUSE_LEAVE, () => HoverTipManager.hide(), this);
-      icon.once(Node.EventType.NODE_DESTROYED, () => HoverTipManager.hide(), this);
+      // 悬停详情的事件 / 摆位 / 点击穿透由 bindGoodHoverDetail 统一绑（移出立即收起）；
+      // 每个图标各自解绑自己的监听，图标销毁时再清一次管理器的刷新状态
+      const detachHover = HoverTipManager.bindStatusHover(badge, icon);
+      icon.once(Node.EventType.NODE_DESTROYED, () => {
+        detachHover();
+        HoverTipManager.hide();
+      }, this);
       // 图标只注册了悬停事件，而它这条链上（状态条 → 角色信息栏）没有别的「按压起点记录点」，
       // 所以这里自己登记一次：按下图标时把起点记下来，抬起判定才不会拿到上一次按压的旧起点
       // （见 utils/input/Pointer.trackUiPress）

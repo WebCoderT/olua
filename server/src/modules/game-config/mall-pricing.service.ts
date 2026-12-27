@@ -9,6 +9,7 @@ import { EquipmentRepository } from "../../database/repositories/equipment.repos
 import { FashionRepository } from "../../database/repositories/fashion.repository";
 import { GiftPackRepository } from "../../database/repositories/gift-pack.repository";
 import { MoneyItemRepository } from "../../database/repositories/money-item.repository";
+import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
 import { EquipmentVariantRepository } from "../../database/repositories/equipment-variant.repository";
 import { MallRepository } from "../../database/repositories/mall.repository";
 import {
@@ -30,6 +31,7 @@ import {
   MALL_CATEGORY_GIFT,
   MALL_CATEGORY_ITEM,
   MALL_CATEGORY_MONEY,
+  MALL_CATEGORY_RETURN_STONE,
   MALL_CATEGORY_SKILL_BOOK,
   MALL_DAILY_LIMIT_MAX,
   MALL_PRICE_MIN,
@@ -42,13 +44,13 @@ import {
 import { todayResetDay } from "../../common/utils/daily-clock";
 
 /**
- * 商品目录里的一行（商品本体 = 装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品，来自各自的表；上架校验与展示共用）
+ * 商品目录里的一行（商品本体 = 装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石，来自各自的表；上架校验与展示共用）
  *
  * 品类（`kind`）决定展示字段怎么读：装备有部位与前后缀，其余都没有（`slot` 空、两位 0）。
  */
 interface CatalogEntry {
   id: string;
-  /** equipment（装备变体）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品） */
+  /** equipment（装备变体）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石） */
   kind: string;
   label: string;
   /** resources 相对路径（装备取基础件图标，其余取各自表的 icon） */
@@ -93,6 +95,7 @@ export class MallPricingService {
     private readonly fashions: FashionRepository,
     private readonly giftPacks: GiftPackRepository,
     private readonly moneyItems: MoneyItemRepository,
+    private readonly returnStones: ReturnStoneRepository,
   ) {}
 
   //#region 分类
@@ -204,7 +207,8 @@ export class MallPricingService {
         query.category === MALL_CATEGORY_FASHION ||
         query.category === MALL_CATEGORY_GIFT ||
         query.category === MALL_CATEGORY_MONEY ||
-        query.category === MALL_CATEGORY_ITEM
+        query.category === MALL_CATEGORY_ITEM ||
+        query.category === MALL_CATEGORY_RETURN_STONE
       ) {
         return entry.kind === query.category;
       }
@@ -241,7 +245,7 @@ export class MallPricingService {
     return { list, total, page, size, levels };
   }
 
-  /** 上架：商品 id 必须在目录里（装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品，404 50021）、分类必须存在（404 50025）、不能重复上架（409 50026） */
+  /** 上架：商品 id 必须在目录里（装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石，404 50021）、分类必须存在（404 50025）、不能重复上架（409 50026） */
   createGood(dto: CreateMallGoodDto): MallGoodItemDto {
     this.requireCategory(dto.categoryId);
     const entry = this.requireCatalogEntry(dto.id);
@@ -432,11 +436,12 @@ export class MallPricingService {
   }
 
   /**
-   * 目录校验（上架时用；目录 = 装备全量变体 + 药品 + 技能书 + 时装 + 礼包 + 货币道具 + 物品，现查库）
+   * 目录校验（上架时用；目录 = 装备全量变体 + 药品 + 技能书 + 时装 + 礼包 + 货币道具 + 物品 + 回城石，现查库）
    *
    * 装备先按 runtime cache 判存在（与结算同源），药品查 `drugs` 表，技能书查 `skill_books`，
-   * 时装查 `fashions`，礼包查 `gift_packs`，货币道具查 `money_items`，物品查 `items` ——
-   * 七类物品的「在不在目录里」是各自的表，不能只留装备那条，否则后六类永远上不了架。
+   * 时装查 `fashions`，礼包查 `gift_packs`，货币道具查 `money_items`，物品查 `items`，
+   * 回城石查 `return_stones` —— 八类物品的「在不在目录里」是各自的表，不能只留装备那条，
+   * 否则后面几类永远上不了架。
    */
   private requireCatalogEntry(id: string): CatalogEntry {
     const equipLevel = equipmentLevelOf(id);
@@ -537,7 +542,22 @@ export class MallPricingService {
         suffix: 0,
       };
     }
-    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品）`);
+    // 回城石（#1780，商城上架）：买进背包后可按石头自己的 target_map_id 使用回到安全地图复活点；
+    // 回收价 sellPriceOf 已覆盖 return_stones.sell_price，购买入包走 itemTypeOf / resolveMaxStack 现成链路。
+    const stone = this.returnStones.findByKey(id);
+    if (stone) {
+      return {
+        id,
+        kind: "return_stone",
+        label: stone.label,
+        icon: stone.icon,
+        slot: "",
+        level: 0,
+        prefix: 0,
+        suffix: 0,
+      };
+    }
+    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石）`);
   }
 
   /** 上架行 + 目录 → 展示视图（孤儿行 label 退回 id，照实显示便于运营清理） */
@@ -680,7 +700,17 @@ export class MallPricingService {
       suffix: 0,
     }));
     items.sort((a, b) => a.level - b.level || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    return equipments.concat(drugs, books, fashions, gifts, money, items);
+    const stones: CatalogEntry[] = this.returnStones.listAll().map((row) => ({
+      id: row.id,
+      kind: "return_stone",
+      label: row.label,
+      icon: row.icon,
+      slot: "",
+      level: 0,
+      prefix: 0,
+      suffix: 0,
+    }));
+    return equipments.concat(drugs, books, fashions, gifts, money, items, stones);
   }
 
   /** 基础件的图标路径（上架响应里给一件装备时用；查不到返回空串，管理端显示占位图） */

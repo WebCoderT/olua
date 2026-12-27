@@ -248,6 +248,10 @@ export const uiTexts = {
    */
   mall_good_kind_item: "物品",
   /**
+   * 卡片品质行里表示「回城石」的那三个字（商城上架回城石后类别行不能写成「物品」）
+   */
+  mall_good_kind_return_stone: "回城石",
+  /**
    * 商城卡片上的价格（{value} = configs/mall.getMallPrice 的结果）
    *
    * 带单位：卡片右侧孤零零一个数字会被读成「数量」而不是「要花多少」。
@@ -315,6 +319,8 @@ export const uiTexts = {
   skill_not_learned_tip: "尚未学习 {skill}",
   /** 技能冷却中（{skill}） */
   skill_cooldown_tip: "{skill} 冷却中",
+  /** 技能释放飘字（{skill} 技能名，{level} 技能等级） */
+  skill_cast_tip: "{skill}(Lv.{level})",
   /** 魔法值不足（当前 {mp}，需要 {cost}） */
   skill_mp_tip: "魔法值不足（当前 {mp}，需要 {cost}）",
   /** 要求合法目标的攻击技能无选中目标（{skill}） */
@@ -340,7 +346,7 @@ export const uiTexts = {
 
   //#region 浮动提示：自动战斗与寻路
   /** 底部挂机按钮的文案（用户口径 2026-12-13：状态只由文字体现，不再换边框 / 外圈 / 图标色） */
-  auto_fight_button_idle: "挂机",
+  auto_fight_button_idle: "挂机(alt+z)",
   /** 挂机进行中的按钮文案 */
   auto_fight_button_on: "挂机中",
   /** 自动战斗状态提示（挂机开启期间跟随主角常显） */
@@ -806,12 +812,11 @@ export const uiTexts = {
   hover_skill_auto_always: "自动释放：始终开启（基础攻击）",
   /** 悬停详情：区域技能恒跟随鼠标位置释放，不允许自动释放 */
   hover_skill_auto_area: "自动释放：不可设置（区域技能始终跟随鼠标位置）",
-  /** 动态行前缀（悬停详情每帧刷新那一行） */
-  hover_prefix_cooldown: "冷却剩余",
-  hover_prefix_remaining: "剩余时间",
-  /** 动态行取值（{seconds} 保留一位小数） */
-  hover_row_seconds: "{prefix}：{seconds} 秒",
-  hover_row_ready: "{prefix}：就绪",
+  /** 统一详情弹窗的属性行取值（keyLabel 已显示「剩余时间」，这里只给 value，避免前缀重复） */
+  hover_row_seconds_value: "{seconds} 秒",
+  hover_row_ready_value: "就绪",
+  /** 永久状态（到期时刻为 Infinity，如贵族特权）的剩余时间显示为「永久」 */
+  hover_row_permanent_value: "永久",
 
   //#region 技能详情弹窗（#1711：后台技能配置的全量展示；hover 仍是轻量提示，两者不互相膨胀）
   /** 四个分段标题（按后台配置分区，缺项的那段仍显示标题，让「这里没有配」也可见） */

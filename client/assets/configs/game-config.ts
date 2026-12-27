@@ -1190,7 +1190,7 @@ export function applyEquipmentRules(prefixRates: number[], suffixRates: number[]
  * 随 `GET /game-config` 快照的 `statuses` 段下发，由 `apply-snapshot.applyStatusRows`
  * 灌进这张表（角色与怪物同表，owner 由服务端行带下来）。
  *
- * 用法不变：消费方（StatusManager / HoverTipManager / MonsterManager）
+ * 用法不变：消费方（StatusManager / HoverTipManager / MonsterManager / NobleDialog）
  * 照旧 `statuses.get(id)`。快照到达前表是空的 —— 与怪物数据同一口径
  * （登录时 `loadGameConfig()` 是必经 await，进游戏前快照一定已灌好）。
  */
@@ -2134,7 +2134,7 @@ export function rebuildBasicAttacks(): void {
   }
 }
 
-/** 技能类型文案（技能详情弹窗用，见 ui/core/HoverTipManager） */
+/** 技能类型文案（技能详情弹窗用，见 ui/helpers/parts/dialog-builder.buildSkillDetail 与 SkillDetailDialog） */
 export const skillTypeLabels: Record<SkillType, string> = {
   [SkillType.PROACTIVE]: "主动",
   [SkillType.PASSIVE]: "被动",
