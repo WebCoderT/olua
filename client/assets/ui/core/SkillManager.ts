@@ -3,6 +3,7 @@ import type { Role } from "../../entities/Role";
 import { basicAttackSkillOf, mpCostOf, oeccupationSkills, skills } from "../../configs/skill";
 import { skillActionSpeedOf } from "../../configs/animation";
 import { SkillConfig, SkillContext, SkillContextInput, SkillId } from "../../types/skill";
+import { getText } from "../../configs/texts";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { inSkillRange, needsSelectedTarget } from "../utils/battle/skill-target";
 import MpHelper from "../utils/battle/MpHelper";
@@ -235,7 +236,8 @@ export default class SkillManager {
     // 被拒帧按 remainMs 对齐 —— 本地不预起钟。蓝量同样在服务端（#1133）：耗蓝由 cast 帧的
     // 服务端施法闸（#813 spendCastMp）扣，权威值经 roleUpdate 帧回传刷蓝条。
     // 上面的 hasEnough 只是快捷预判（省一次注定失败的出手），判准以服务端为准。
-    GameUiHelper.showSkillTip(context.caster.node, config.label);
+    // 释放飘字显示「技能名(Lv.等级)」，等级取本次实际出手用的已学等级
+    GameUiHelper.showSkillTip(context.caster.node, getText("skill_cast_tip", { skill: config.label, level }));
     // 传给实现的必须是**同一个对象**：`skillAttack` 的区域 / 群体分支会把落点写回
     // `groundPoint`（#1752），下面播目标伴随特效要读它 —— 浅拷贝后丢掉就等于落点白算了，
     // 特效会退回到「没有位置、不播」

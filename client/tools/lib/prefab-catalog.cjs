@@ -85,7 +85,6 @@ const FEATURES = {
   AnnouncementBoardDialog: "system",
   AnnouncementItem: "system",
   AnnouncementNoticeDialog: "system",
-  HoverTipDialog: "system",
   // #2213：勾选行的底板 / 两态勾选图 / 行文字 / 点击区全烘进 prefab，两个自动弹窗共用
   CheckRow: "system",
   // 物品详情弹窗本体：底板 / 图标 / 标题 / 信息·属性·对比·溯源行模板都在 prefab
@@ -96,9 +95,8 @@ const FEATURES = {
   TitleUpgradeDialog: "system",
   RebirthDialog: "system",
   WarSoulDialog: "system",
-  // 贵族等级弹窗（#1951 设计稿 34）与右栏特权卡（#2213 子项）
+  // 贵族等级弹窗（#1951 设计稿 34；右栏特权卡已烘进弹窗，#2213 子项脚本已下线）
   NobleDialog: "system",
-  NoblePrivilegeCard: "role",
   NpcDialog: "system",
   // 新手引导遮罩层（#1943：气泡静态骨架进 prefab；mask/frame Graphics 载体 + 气泡 + 两按钮）
   GuideOverlay: "system",

@@ -2,7 +2,7 @@
  * 弹窗与悬停详情的运行时逻辑（#2281 UI 收敛后）
  *
  * 静态 UI 工厂已全部下线：弹窗骨架 / 底板 / 按钮 / 悬停标题行的几何、字号、配色全部烘在
- * prefab（DialogHost / DialogFrame / PrimaryButton / HoverTipDialog / GoodDetailDialog）；
+ * prefab（DialogHost / DialogFrame / PrimaryButton / GoodDetailDialog）；
  * 本文件只做数据组装、prefab 实例化、动态文案 / 显隐、事件绑定与摆位。
  */
 
@@ -218,19 +218,37 @@ export function resetGoodDetailHover() {
     hoverView = null;
 }
 
+/** 每帧刷新统一悬停详情里某条属性行的 value（不重建行：状态剩余时间用） */
+export function updateHoverDetailRow(key: string, value: string): void {
+  if (hoverView && isValid(hoverView.node) && hoverView.node.active) {
+    hoverView.body.updateRowValue(key, value);
+  }
+}
+
 /**
  * 把「悬停物品 → 显示详情 → 移出 / 销毁收掉」编成一条链（#1825）
  *
- * 背包格 / 商城卡 / NPC 商店卡共用本入口：MOUSE_ENTER 换数据、MOUSE_LEAVE 延迟收起、
- * NODE_DESTROYED 立即收掉。
+ * 背包格 / 商城卡 / NPC 商店卡 / 状态图标共用本入口：MOUSE_ENTER 换数据、MOUSE_LEAVE 延迟收起、
+ * NODE_DESTROYED 立即收掉。`hideDelayMs = 0` 可让 MOUSE_LEAVE 立即收起（状态图标沿用旧手感）。
  */
 export function bindGoodHoverDetail(
     anchor: Node,
     good: Goods,
-    options?: { meta?: BagCellMeta; detailAnchor?: Node; detail?: GoodDetailData; detailKey?: string },
+    options?: {
+      meta?: BagCellMeta;
+      detailAnchor?: Node;
+      detail?: GoodDetailData;
+      detailKey?: string;
+      hideDelayMs?: number;
+      /** 真正开始展示这一份详情时回调（状态图标据此登记当前生效的图标，避免批量绑定互相解绑） */
+      onShow?: () => void;
+      /** 这一份详情被收起时回调 */
+      onHide?: () => void;
+    },
   ): () => void {
     trackUiPress(anchor);
     let detached = false;
+    const hideDelayMs = options?.hideDelayMs ?? HOVER_DETAIL_HIDE_DELAY_MS;
     const show = () => {
       if (detached) return;
       if (hoverHideTimer !== null) {
@@ -240,6 +258,7 @@ export function bindGoodHoverDetail(
       const view = ensureHoverDetailView();
       LayerManager.bringOverlayToFront(view.node);
       hoverOwner = anchor;
+      options?.onShow?.();
       const placementAnchor = options?.detailAnchor ?? anchor;
       const key = options?.detailKey ?? hoverDetailKey(good, options?.meta);
       if (hoverKey === key && view.node.active && view.placementAnchor === placementAnchor) return;
@@ -255,13 +274,18 @@ export function bindGoodHoverDetail(
       hoverOwner = null;
       hoverKey = "";
       if (hoverView && isValid(hoverView.node)) hoverView.node.active = false;
+      options?.onHide?.();
     };
     const hideSoon = () => {
       if (hoverOwner !== anchor || hoverHideTimer !== null) return;
+      if (hideDelayMs <= 0) {
+        hideNow();
+        return;
+      }
       hoverHideTimer = setTimeout(() => {
         hoverHideTimer = null;
         hideNow();
-      }, HOVER_DETAIL_HIDE_DELAY_MS);
+      }, hideDelayMs);
     };
     const onEnter = () => show();
     const onLeave = () => hideSoon();

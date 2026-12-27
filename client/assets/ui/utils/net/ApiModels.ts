@@ -5433,7 +5433,9 @@ export type Skill = {
    */
   isBasicAttack: boolean;
   /**
-   * 目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身（与客户端 SkillTargetType 同值）
+   * 目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身（与客户端 SkillTargetType 同值）。
+   *
+   * 区域(0)恒跟随鼠标位置释放：服务端自动归一 canAuto = false、requireTarget = false、autoBorderKey 为空，不可自动释放
    */
   targetType: "0" | "1" | "2" | "3";
   /**
@@ -5511,15 +5513,15 @@ export type Skill = {
    */
   statusId: string;
   /**
-   * 是否要求有合法目标（自身 / 状态型技能可关）
+   * 是否要求有合法目标（自身 / 状态型技能可关；区域技能固定为 false，恒跟随鼠标位置释放）
    */
   requireTarget: boolean;
   /**
-   * 是否可被自动战斗 / 挂机释放
+   * 是否可被自动战斗 / 挂机释放（区域技能固定为 false，不允许自动释放）
    */
   canAuto: boolean;
   /**
-   * 客户端右键允许自动释放后快捷栏显示的边框 key（如 border-30135；空串 = 不显示）。只有服务端 canAuto = true 且客户端也允许自动释放时才显示；效果跟随边框清单里该 key 自己的配置
+   * 客户端右键允许自动释放后快捷栏显示的边框 key（如 border-30135；空串 = 不显示）。只有服务端 canAuto = true 且客户端也允许自动释放时才显示；效果跟随边框清单里该 key 自己的配置。区域技能固定为空串
    */
   autoBorderKey: string;
   /**
@@ -5603,7 +5605,9 @@ export type UpdateSkill = {
    */
   category?: "0" | "1" | "2" | "3";
   /**
-   * 目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身
+   * 目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身。
+   *
+   * 区域(0)恒跟随鼠标位置释放，写入时服务端自动归一 canAuto = false、requireTarget = false、autoBorderKey 为空
    */
   targetType?: "0" | "1" | "2" | "3";
   /**
@@ -5681,15 +5685,15 @@ export type UpdateSkill = {
    */
   statusId?: string;
   /**
-   * 是否要求有合法目标
+   * 是否要求有合法目标（区域技能固定为 false，跟随鼠标位置释放）
    */
   requireTarget?: boolean;
   /**
-   * 是否可被自动战斗 / 挂机释放
+   * 是否可被自动战斗 / 挂机释放（区域技能不允许自动释放，传 true 也会被归一成 false）
    */
   canAuto?: boolean;
   /**
-   * 客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串）
+   * 客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串；区域技能固定为空串）
    */
   autoBorderKey?: string;
   /**
@@ -5746,7 +5750,9 @@ export type CreateSkill = {
    */
   category?: "0" | "1" | "2" | "3";
   /**
-   * 目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身
+   * 目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身。
+   *
+   * 区域(0)恒跟随鼠标位置释放，写入时服务端自动归一 canAuto = false、requireTarget = false、autoBorderKey 为空
    */
   targetType?: "0" | "1" | "2" | "3";
   /**
@@ -5824,15 +5830,15 @@ export type CreateSkill = {
    */
   statusId?: string;
   /**
-   * 是否要求有合法目标
+   * 是否要求有合法目标（区域技能固定为 false，跟随鼠标位置释放）
    */
   requireTarget?: boolean;
   /**
-   * 是否可被自动战斗 / 挂机释放
+   * 是否可被自动战斗 / 挂机释放（区域技能不允许自动释放，传 true 也会被归一成 false）
    */
   canAuto?: boolean;
   /**
-   * 客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串）
+   * 客户端右键允许自动释放后的快捷栏边框 key（border-<编号> 或空串；区域技能固定为空串）
    */
   autoBorderKey?: string;
   /**
@@ -16418,7 +16424,7 @@ export type MallCatalogQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）；留空 = 全部
+   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）；留空 = 全部
    */
   category?: string;
   /**

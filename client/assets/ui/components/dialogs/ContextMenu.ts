@@ -112,7 +112,7 @@ export default class ContextMenu {
 
   /**
    * 摆在锚点（背包格）旁边：优先右侧、放不下左侧、水平夹屏；垂直夹屏。
-   * 坐标是 UI 层中心系 —— 锚点世界坐标减 UI 层世界坐标（与 HoverTipDialog 同口径）。
+   * 坐标是 UI 层中心系 —— 锚点世界坐标减 UI 层世界坐标（与 GoodDetailDialog 同口径）。
    *
    * 尺寸读根节点 Layout 收拢后的真实 contentSize，不再手算：
    * 构造当帧 Layout 还没收拢，先 `updateLayout(true)` 强制刷新一次，随后摆位与 onOutsidePress

@@ -21,7 +21,7 @@ const { ccclass, property } = _decorator;
 const ICON_CLIP_PREFIX = "good_slot_icon_";
 const BORDER_CLIP_PREFIX = "good_slot_border_";
 const FRAME_RATE = 10;
-/** 特效预览缺省帧率（沿用旧 NoblePrivilegeCard 的 EFFECT_PREVIEW_FPS） */
+/** 特效预览缺省帧率 */
 const EFFECT_FRAME_RATE = 12;
 
 /** 物品槽图标对齐缺省值（原图尺寸居中）；来自快照装备字段，与内外观对齐工作台无关 */

@@ -220,10 +220,10 @@ check(
   "客户端取档不再读单值 cooldown（#1684 已下线）",
 );
 
-const hoverSource = read("client/assets/ui/core/HoverTipManager.ts");
+const hoverSource = read("client/assets/ui/helpers/parts/dialog-builder.ts");
 check(
-  /cooldownSecondsOf\(skill,\s*level\)/.test(hoverSource) && /const level = role\?\.skills\[skillId\] \?\? 1/.test(hoverSource),
-  "悬停提示按**当前等级**显示冷却（不传等级就是永远显示第 1 档）",
+  /cooldownSecondsOf\(skill,\s*level\)/.test(hoverSource) && /const level = StorageManager\.findOnlineRole\(\)\?\.skills\[skillId\] \?\? 1/.test(hoverSource),
+  "技能悬停详情按**当前等级**显示冷却（不传等级就是永远显示第 1 档）",
 );
 
 //#endregion

@@ -125,6 +125,13 @@ export function getSellableGoods(): Goods[] {
     .slice()
     .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
     .forEach((material) => result.push(material));
+  // 回城石（商城上架）：本体已在物品总表里（rebuildItemIndex 注册为 return_stone），
+  // 买进背包后走 role.returnStoneUse 回到目标安全地图复活点。放在时装之前，
+  // 免得被 sortFashionGoodsByPrice 从第一个时装起按价格重排卷进去。
+  returnStones
+    .slice()
+    .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
+    .forEach((stone) => result.push(stone));
   fashionData
     .slice()
     .sort((a, b) => {

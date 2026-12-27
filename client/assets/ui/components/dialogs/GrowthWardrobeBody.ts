@@ -1,4 +1,4 @@
-import { _decorator, Node } from "cc";
+import { _decorator, Node, Sprite } from "cc";
 import { GrowthBodyBase } from "./GrowthBodyBase";
 import ToneButton from "../common/ToneButton";
 
@@ -57,6 +57,15 @@ export default class GrowthWardrobeBody extends GrowthBodyBase {
    */
   @property({ type: [Node] })
   public attributeValueNodes: Node[] = [];
+
+  /** 中栏动画的 Sprite 空槽（与战魂 / 称号升级弹窗同名同型；prefab 烘位置/尺寸，运行时只换帧播动画） */
+  @property({ type: Node })
+  public animationNode: Node | null = null;
+
+  /** 动画节点上的 Sprite（换帧用；节点样式归 prefab） */
+  public get animationSprite(): Sprite | null {
+    return this.animationNode?.getComponent(Sprite) ?? null;
+  }
 
   /** @property 引用是否齐全：只查引擎真正读取的槽位；列表 / 页签 / 卡片 / 三态按钮 / 动画槽不参与校验 */
   public isComplete(): boolean {
