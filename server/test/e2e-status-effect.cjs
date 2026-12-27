@@ -37,6 +37,7 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { randomUUID } = require("node:crypto");
 const { ensureSchema } = require("./lib/config-fixtures.cjs");
 
 /** 文件库（`:memory:` 没法在重启前后看到同一批行） */
@@ -92,13 +93,13 @@ function finish(message) {
 const ADMIN_ZONE = 1;
 
 /** 主流程用的状态（关联 / 校验 / 拒删 / 快照） */
-const STATUS_ID = "9501";
+const STATUS_ID = randomUUID();
 /** 迁移段用的状态：两条同配置（验复用）、一条不同配置、一条已经指了记录、一条旧值为空 */
-const LEGACY_A = "9601";
-const LEGACY_B = "9602";
-const LEGACY_DIFF = "9603";
-const LEGACY_KEEP = "9604";
-const LEGACY_EMPTY = "9605";
+const LEGACY_A = randomUUID();
+const LEGACY_B = randomUUID();
+const LEGACY_DIFF = randomUUID();
+const LEGACY_KEEP = randomUUID();
+const LEGACY_EMPTY = randomUUID();
 
 /** 旧五列的原样（#1685 之前的建表形态），迁移段 ALTER 回来时用 */
 const LEGACY_STATUS_EFFECT_COLUMNS = [
@@ -176,9 +177,9 @@ async function fetchStatus(adminToken, id) {
   let adminToken = "";
   let playerToken = "";
   /** 三条技能特效记录（第一节造，后面反复引用） */
-  let effectAttackId = 0;
-  let effectAreaId = 0;
-  let effectSkillId = 0;
+  let effectAttackId = "";
+  let effectAreaId = "";
+  let effectSkillId = "";
 
   try {
     //#region 零、准备：状态行灌库 → 起服 → 注册 → 造三条特效记录
@@ -188,7 +189,7 @@ async function fetchStatus(adminToken, id) {
     // 状态行没有「新建」接口（配置表由导入 / 运营录入进来），这里直插 —— 这是**测试的输入**。
     // 主流程只用 9501，迁移段的行在第六节（要等旧五列 ALTER 回来才能写）
     withDb((db) => {
-      insertStatusRow(db, STATUS_ID, "关联特效测试状态", 0);
+      insertStatusRow(db, STATUS_ID, "关联特效测试状态", "");
     });
 
     app = await startApp();
@@ -220,8 +221,8 @@ async function fetchStatus(adminToken, id) {
         note: "e2e-status-effect",
       },
     });
-    effectAttackId = (attackEffect.data && attackEffect.data.id) || 0;
-    check(attackEffect.code === 0 && effectAttackId > 0, "新建记录（停尾帧）", `${attackEffect.status}/${attackEffect.message}`);
+    effectAttackId = (attackEffect.data && attackEffect.data.id) || "";
+    check(attackEffect.code === 0 && !!effectAttackId, "新建记录（停尾帧）", `${attackEffect.status}/${attackEffect.message}`);
     check(
       !!attackEffect.data && attackEffect.data.offsets.length === 8 && attackEffect.data.scale === 1.25,
       "记录带上了自定义的 8 方向偏移与缩放（后面靠它判「状态读的是记录」）",
@@ -233,16 +234,16 @@ async function fetchStatus(adminToken, id) {
       zoneId: ADMIN_ZONE,
       body: { name: "状态身上的光（循环）", resource: "effect/status/2004", playMode: "loop" },
     });
-    effectAreaId = (areaEffect.data && areaEffect.data.id) || 0;
-    check(areaEffect.code === 0 && effectAreaId > 0, "新建记录（循环）", `${areaEffect.status}/${areaEffect.message}`);
+    effectAreaId = (areaEffect.data && areaEffect.data.id) || "";
+    check(areaEffect.code === 0 && !!effectAreaId, "新建记录（循环）", `${areaEffect.status}/${areaEffect.message}`);
 
     const effectRecord = await api("POST", "admin/effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { name: "状态身上的光（播一次）", resource: "effect/skill/1008", playMode: "once" },
     });
-    effectSkillId = (effectRecord.data && effectRecord.data.id) || 0;
-    check(effectRecord.code === 0 && effectSkillId > 0, "新建记录（播一次）", `${effectRecord.status}/${effectRecord.message}`);
+    effectSkillId = (effectRecord.data && effectRecord.data.id) || "";
+    check(effectRecord.code === 0 && !!effectSkillId, "新建记录（播一次）", `${effectRecord.status}/${effectRecord.message}`);
 
     //#endregion
 
@@ -314,12 +315,12 @@ async function fetchStatus(adminToken, id) {
     const clear = await api("PATCH", `admin/statuses/${STATUS_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { effectId: 0 },
+      body: { effectId: "" },
     });
     const afterClear = await fetchStatus(adminToken, STATUS_ID);
     check(
-      clear.code === 0 && !!afterClear.row && afterClear.row.effectId === 0 && afterClear.row.effect === null,
-      "effectId = 0 表示没配（effect 为 null，不是空壳对象）",
+      clear.code === 0 && !!afterClear.row && afterClear.row.effectId === "" && afterClear.row.effect === null,
+      "effectId = 空串 表示没配（effect 为 null，不是空壳对象）",
       JSON.stringify(afterClear.row && { id: afterClear.row.effectId, e: afterClear.row.effect }),
     );
 
@@ -352,20 +353,21 @@ async function fetchStatus(adminToken, id) {
 
     group("三、校验：effectId 指向不存在的记录 → 400 / 40000，且不改库");
 
+    const ghostId = randomUUID();
     const ghost = await api("PATCH", `admin/statuses/${STATUS_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { effectId: 999999 },
+      body: { effectId: ghostId },
     });
     check(ghost.status === 400 && ghost.code === 40000, "不存在的记录 → 400 / 40000", `${ghost.status}/${ghost.code}`);
-    check(ghost.message.includes("999999"), "报错文案点名那个 id（运营要能看出填错了哪个）", ghost.message);
+    check(ghost.message.includes(ghostId), "报错文案点名那个 id（运营要能看出填错了哪个）", ghost.message);
 
-    const negative = await api("PATCH", `admin/statuses/${STATUS_ID}`, {
+    const notString = await api("PATCH", `admin/statuses/${STATUS_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { effectId: -1 },
+      body: { effectId: 12345 },
     });
-    check(negative.status === 400, "负数 → 400（0 才是「取消配置」）", `${negative.status}/${negative.code}`);
+    check(notString.status === 400, "非字符串 → 400（id 统一是 UUID 字符串，空串才是「取消配置」）", `${notString.status}/${notString.code}`);
 
     const afterRejects = await fetchStatus(adminToken, STATUS_ID);
     check(
@@ -395,7 +397,7 @@ async function fetchStatus(adminToken, id) {
       JSON.stringify(((stillThere.data && stillThere.data.list) || []).map((row) => row.id)),
     );
 
-    await api("PATCH", `admin/statuses/${STATUS_ID}`, { token: adminToken, zoneId: ADMIN_ZONE, body: { effectId: 0 } });
+    await api("PATCH", `admin/statuses/${STATUS_ID}`, { token: adminToken, zoneId: ADMIN_ZONE, body: { effectId: "" } });
     const released = await api("DELETE", `admin/effects/${effectSkillId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(released.code === 0 && !!released.data && released.data.deleted === true, "取消关联后同一条能删掉", `${released.status}/${released.message}`);
 
@@ -454,11 +456,11 @@ async function fetchStatus(adminToken, id) {
       for (const [name, type] of LEGACY_STATUS_EFFECT_COLUMNS) {
         if (!columns.has(name)) db.exec(`ALTER TABLE statuses ADD COLUMN ${name} ${type}`);
       }
-      insertStatusRow(db, LEGACY_A, "旧特效 A", 0);
-      insertStatusRow(db, LEGACY_B, "旧特效 B", 0);
-      insertStatusRow(db, LEGACY_DIFF, "旧特效（不同配置）", 0);
-      insertStatusRow(db, LEGACY_EMPTY, "旧特效（空）", 0);
-      // 已经指了记录的：effect_id 非 0 → 迁移的 WHERE 直接排除，必须原样保留
+      insertStatusRow(db, LEGACY_A, "旧特效 A", "");
+      insertStatusRow(db, LEGACY_B, "旧特效 B", "");
+      insertStatusRow(db, LEGACY_DIFF, "旧特效（不同配置）", "");
+      insertStatusRow(db, LEGACY_EMPTY, "旧特效（空）", "");
+      // 已经指了记录的：effect_id 非空 → 迁移的 WHERE 直接排除，必须原样保留
       insertStatusRow(db, LEGACY_KEEP, "旧特效（已有记录）", effectAttackId);
       const legacy = db.prepare("UPDATE statuses SET effect = ?, effect_hold_last = ?, effect_offset_x = ?, effect_offset_y = ?, effect_scale = ? WHERE id = ?");
       // A / B 同资源同形态同偏移同缩放 → 迁移后必须复用同一条记录
@@ -484,21 +486,21 @@ async function fetchStatus(adminToken, id) {
         );
       });
     });
-    const effectIdOf = new Map(migrated.map((row) => [row.id, Number(row.effect_id) || 0]));
+    const effectIdOf = new Map(migrated.map((row) => [row.id, String(row.effect_id || "")]));
 
-    check(effectIdOf.get(LEGACY_A) > 0, "旧五列被折成记录并回填 effect_id", JSON.stringify([...effectIdOf]));
+    check(!!effectIdOf.get(LEGACY_A), "旧五列被折成记录并回填 effect_id", JSON.stringify([...effectIdOf]));
     check(
       effectIdOf.get(LEGACY_A) === effectIdOf.get(LEGACY_B),
       "同资源同形态的两条状态复用同一条记录（不给同一个资源造两个 id）",
       `${effectIdOf.get(LEGACY_A)} vs ${effectIdOf.get(LEGACY_B)}`,
     );
     check(
-      effectIdOf.get(LEGACY_DIFF) > 0 && effectIdOf.get(LEGACY_DIFF) !== effectIdOf.get(LEGACY_A),
+      !!effectIdOf.get(LEGACY_DIFF) && effectIdOf.get(LEGACY_DIFF) !== effectIdOf.get(LEGACY_A),
       "配置不同的状态各造一条（资源/偏移不同的不该被合并）",
       `${effectIdOf.get(LEGACY_DIFF)} vs ${effectIdOf.get(LEGACY_A)}`,
     );
     check(effectIdOf.get(LEGACY_KEEP) === effectAttackId, "已经指了记录的状态不被覆盖", JSON.stringify(effectIdOf.get(LEGACY_KEEP)));
-    check(effectIdOf.get(LEGACY_EMPTY) === 0, "旧值为空的状态不造记录（effect_id 仍是 0 = 没配）", JSON.stringify(effectIdOf.get(LEGACY_EMPTY)));
+    check(effectIdOf.get(LEGACY_EMPTY) === "", "旧值为空的状态不造记录（effect_id 仍是空串 = 没配）", JSON.stringify(effectIdOf.get(LEGACY_EMPTY)));
 
     // size 上限是 100（PageQueryDto），别写 200 —— 超了整页 400，data 为 null
     const listAfter = await api("GET", "admin/statuses?page=1&size=100", { token: adminToken, zoneId: ADMIN_ZONE });
@@ -528,7 +530,8 @@ async function fetchStatus(adminToken, id) {
       JSON.stringify(migratedA && migratedA.effect && migratedA.effect.offsets),
     );
     check(
-      !!migratedA && migratedA.effect.name.includes("旧特效 A") && migratedA.effect.note.includes("#1685"),
+      !!migratedA && (migratedA.effect.name.includes("旧特效 A") || migratedA.effect.name.includes("旧特效 B"))
+        && migratedA.effect.note.includes("#1685"),
       "记录名与备注带上来源（运营在特效库里能认出这是从状态搬来的）",
       JSON.stringify(migratedA && migratedA.effect && { n: migratedA.effect.name, note: migratedA.effect.note }),
     );
@@ -573,7 +576,7 @@ async function fetchStatus(adminToken, id) {
       withDb((db) => {
         resolve({
           total: Number(db.prepare("SELECT COUNT(1) AS total FROM effects").get().total) || 0,
-          effectId: Number(db.prepare("SELECT effect_id FROM statuses WHERE id = ?").get(LEGACY_A).effect_id) || 0,
+          effectId: String(db.prepare("SELECT effect_id FROM statuses WHERE id = ?").get(LEGACY_A).effect_id || ""),
         });
       });
     });

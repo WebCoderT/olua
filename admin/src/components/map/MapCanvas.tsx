@@ -258,11 +258,11 @@ export function MapCanvas({
   /** 当前模式（默认只看） */
   mode?: CanvasMode;
   /** 正在编辑的区域：描边加粗 + 换色（从列表/图上点进来时能一眼找到） */
-  selectedAreaId?: number;
+  selectedAreaId?: string;
   /** 正在编辑的 NPC 点：圈加粗 + 换色 */
-  selectedNpcId?: number;
+  selectedNpcId?: string;
   /** 正在编辑的传送点：圈加粗 + 换色 */
-  selectedTeleportId?: number;
+  selectedTeleportId?: string;
   /** 宽度上限：详情页默认占满卡片可用宽度（#1464），放大弹窗按视口高度限（72vh） */
   maxWidth?: string;
 }) {

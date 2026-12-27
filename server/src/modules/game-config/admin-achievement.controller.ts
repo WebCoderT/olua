@@ -60,7 +60,7 @@ export class AdminAchievementController {
       "- `id` 不存在 → 404（`50131`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "成就 id（如 \"ach_kill_10\"）" })
+  @ApiParam({ name: "id", description: "成就 id（UUID）" })
   @ApiDataResponse(AchievementDto, { description: "更新后的成就配置" })
   update(@Param("id") id: string, @Body() dto: UpdateAchievementDto): AchievementDto {
     return this.gameConfigService.updateAchievement(id, dto);
@@ -71,7 +71,7 @@ export class AdminAchievementController {
   @ApiAdminDoc({
     operationId: "adminAchievement.create",
     summary: "新建成就",
-    description: "id 唯一（重复 → 40000）；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品存在）。",
+    description: "`id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品存在）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiDataResponse(AchievementDto, { description: "新建的成就配置" })

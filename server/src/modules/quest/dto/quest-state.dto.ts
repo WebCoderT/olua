@@ -90,7 +90,7 @@ export class QuestIdDto {
   @ApiProperty({ description: "任务 id" })
   @IsString({ message: "任务 id 必须是字符串" })
   @MinLength(1, { message: "任务 id 不能为空" })
-  @MaxLength(32, { message: "任务 id 不能超过 32 字" })
+  @MaxLength(64, { message: "任务 id 不能超过 64 字" })
   questId!: string;
 }
 
@@ -99,7 +99,7 @@ export class NpcTalkDto {
   @ApiProperty({ description: "NPC id" })
   @IsString({ message: "NPC id 必须是字符串" })
   @MinLength(1, { message: "NPC id 不能为空" })
-  @MaxLength(32, { message: "NPC id 不能超过 32 字" })
+  @MaxLength(64, { message: "NPC id 不能超过 64 字" })
   npcId!: string;
 
   /** 预留：对话选项（v1 无分支对话，不校验） */

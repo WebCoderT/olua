@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { ApiParam } from "@nestjs/swagger";
 import { ApiDataResponse } from "../../common/decorators/api-data-response.decorator";
 import { ApiAdminDoc } from "../../common/decorators/api-doc.decorator";
@@ -56,7 +56,7 @@ export class AdminNobleController {
     operationId: "adminNoble.create",
     summary: "新建贵族等级",
     description:
-      "`id` 由服务端按 `max(id)+1` 分配，运营不填也改不了。\n\n" +
+      "`id` 由服务端分配 UUID，运营不填也改不了。\n\n" +
       "- `threshold` 是累计充值额度阈值（元）；档位高低只看它，与 id 无关；\n" +
       "- `statusIds` 至少 1 个，每个都必须是**已存在的角色状态**（不存在 / 是怪物状态 → 409 `50163`）；\n" +
       "- 同一状态可以被多个档引用，但任一时刻只有**最高档**那一份生效。",
@@ -79,9 +79,9 @@ export class AdminNobleController {
       "- 状态 id 不存在 / 不是角色状态 → 409（`50163`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "贵族档位 id（整数）", type: Number })
+  @ApiParam({ name: "id", description: "贵族档位 id（UUID）" })
   @ApiDataResponse(NobleDto, { description: "更新后的贵族等级" })
-  update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateNobleDto): NobleDto {
+  update(@Param("id") id: string, @Body() dto: UpdateNobleDto): NobleDto {
     return this.gameConfigService.updateNoble(id, dto);
   }
 
@@ -95,9 +95,9 @@ export class AdminNobleController {
       "`id` 不存在 → 404（`50162`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "贵族档位 id（整数）", type: Number })
+  @ApiParam({ name: "id", description: "贵族档位 id（UUID）" })
   @ApiDataResponse(RemoveNobleResultDto, { description: "删掉了几行" })
-  remove(@Param("id", ParseIntPipe) id: number): RemoveNobleResultDto {
+  remove(@Param("id") id: string): RemoveNobleResultDto {
     return this.gameConfigService.removeNoble(id);
   }
 }

@@ -90,7 +90,7 @@ export const routes = {
     /**
      * 新建成就（POST /admin/achievements）
      *
-     * id 唯一（重复 → 40000）；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品存在）。
+     * `id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品存在）。
      */
     create: "/admin/achievements",
     /**
@@ -256,6 +256,15 @@ export const routes = {
      */
     setCount: (roleId: string, cardId: string) => `/admin/card-levels/role/${encodeURIComponent(roleId)}/card/${encodeURIComponent(cardId)}`,
   },
+  /** adminChatCommand 模块（1 个接口） */
+  adminChatCommand: {
+    /**
+     * 聊天指令配置列表（只读）（GET /admin/chat-commands）
+     *
+     * 清单与服务端匹配用同一份常量（`common/constants/chat-commands.ts`），量小不分页。
+     */
+    list: "/admin/chat-commands",
+  },
   /** adminCombatWeights 模块（2 个接口） */
   adminCombatWeights: {
     /**
@@ -405,6 +414,33 @@ export const routes = {
      * **部分更新**：只改请求体里出现的字段。
      */
     update: (id: string) => `/admin/drugs/${encodeURIComponent(id)}`,
+  },
+  /** adminDungeon 模块（4 个接口） */
+  adminDungeon: {
+    /**
+     * 副本配置列表（GET /admin/dungeons）
+     *
+     * 按排序值升序、同值按 id 返回。`keyword` 模糊匹配 id / 名称 / 描述 / 底图 id；`mode` 只看单人 / 组队。
+     */
+    list: "/admin/dungeons",
+    /**
+     * 新建副本配置（POST /admin/dungeons）
+     *
+     * 必填：`label`、`mapId`（必须是已存在且类型为「副本地图」的地图）。**`id` 不用填** —— 由服务端分配 UUID（入参里的 id 会被忽略），建后不可改。
+     */
+    create: "/admin/dungeons",
+    /**
+     * 删除副本配置（DELETE /admin/dungeons/{id}）
+     *
+     * 还有没打完 / 没结束的场次时拒删（409 `50185`）：先把那些场次收场，或者只下架不删。
+     */
+    delete: (id: string) => `/admin/dungeons/${encodeURIComponent(id)}`,
+    /**
+     * 编辑副本配置（PATCH /admin/dungeons/{id}）
+     *
+     * **部分更新**：只改请求体里出现的字段（`clearConditions` / `clearRewards` 传了就整份替换）。
+     */
+    update: (id: string) => `/admin/dungeons/${encodeURIComponent(id)}`,
   },
   /** adminEffect 模块（4 个接口） */
   adminEffect: {
@@ -705,7 +741,7 @@ export const routes = {
     /**
      * 新建礼包（POST /admin/gift-packs）
      *
-     * 填礼包 id（小写字母开头）/ 名称 / 内容清单即可建。
+     * 填名称 / 内容清单即可建（`id` 由服务端分配 UUID，入参里的 id 会被忽略）。
      */
     create: "/admin/gift-packs",
     /**
@@ -789,7 +825,7 @@ export const routes = {
     /**
      * 新建物品与材料（#2352）（POST /admin/items）
      *
-     * id 由运营自填（小写字母数字下划线 2~64 字；撞已有行 → 409 `50059`），大类只收 `material` / `other`；名称必填，描述 / 图标 / 等级 / 售卖价 / 堆叠上限 / 掉落绑定可省（缺省空串 / 0 / 99 / false）。
+     * `id` 由服务端分配 UUID（入参里的 id 会被忽略），大类只收 `material` / `other`；名称必填，描述 / 图标 / 等级 / 售卖价 / 堆叠上限 / 掉落绑定可省（缺省空串 / 0 / 99 / false）。
      */
     create: "/admin/items",
     /**
@@ -846,7 +882,7 @@ export const routes = {
     /**
      * 新建升级卷轴（一段等级一卷）（POST /admin/level-scrolls）
      *
-     * **只填等级区间就能建**：`id` / 名称 / 描述 / 图标都可省 —— 区间正好落在出厂切法（1~999 / 1000~1999 / …）时派生 `level_scroll_<卷号>`，否则派生 `level_scroll_<下限>_<上限>`。
+     * **只填等级区间就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述 / 图标都可省。
      */
     create: "/admin/level-scrolls",
     /**
@@ -873,7 +909,7 @@ export const routes = {
     /**
      * 新建奖池（POST /admin/lottery/pools）
      *
-     * - `id` 由服务端按 `max(id)+1` 分配、**删后不复用**（称号 #1727 同口径），入参里没有这个字段；
+     * - `id` 由服务端分配 UUID（入参里的 id 会被忽略）；
      */
     createPool: "/admin/lottery/pools",
     /**
@@ -1194,7 +1230,7 @@ export const routes = {
     /**
      * 新建货币物品（一种货币的一档面值）（POST /admin/money-items）
      *
-     * **只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/gold-100`）。
+     * **只填货币类型与面值就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（「绑定元宝（100）」/ `item/currency/gold-100`）。
      */
     create: "/admin/money-items",
     /**
@@ -1248,7 +1284,7 @@ export const routes = {
     /**
      * 新建怪物卡片（POST /admin/monster-cards）
      *
-     * 只填来源怪物 id 就能建：`id` 缺省 `card_<怪物 id>`、名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。
+     * 只填来源怪物 id 就能建：`id` 由服务端分配 UUID（入参里的 id 会被忽略），名称缺省「卡片·<怪物 id>」、品质缺省 1、最高星缺省 10。
      */
     create: "/admin/monster-cards",
     /**
@@ -1320,7 +1356,7 @@ export const routes = {
     /**
      * 新建贵族等级（POST /admin/nobles）
      *
-     * `id` 由服务端按 `max(id)+1` 分配，运营不填也改不了。
+     * `id` 由服务端分配 UUID，运营不填也改不了。
      */
     create: "/admin/nobles",
     /**
@@ -1345,9 +1381,9 @@ export const routes = {
      */
     list: "/admin/npcs",
     /**
-     * 新建 NPC（id 手填）（POST /admin/npcs）
+     * 新建 NPC（POST /admin/npcs）
      *
-     * 运营手动加一行 NPC（#1379）：`id` 手填（字母 / 数字 / 下划线 / 短横线，1~32 位），保留 0002 / 1001 / 9002 这类分段命名习惯。
+     * 运营手动加一行 NPC（#1379）：`id` 由服务端生成 UUID，不用手填。
      */
     create: "/admin/npcs",
     /**
@@ -1374,7 +1410,7 @@ export const routes = {
     /**
      * 新建任务链（POST /admin/quest-chains）
      *
-     * id 唯一（重复 → 40000）。新建后是空链，用 `PUT :id/nodes` 往里加任务。
+     * `id` 由服务端生成 UUID。新建后是空链，用 `PUT :id/nodes` 往里加任务。
      */
     create: "/admin/quest-chains",
     /**
@@ -1401,13 +1437,13 @@ export const routes = {
     /**
      * 任务配置列表（GET /admin/quests）
      *
-     * seed 自客户端 configs/quest-data（主线 8000 段 / 日常 8100 段 / 周常 8200 段），允许动态增删。`kind` 筛 main / daily / weekly，`keyword` 模糊匹配 id / 名称。
+     * 允许动态增删；任务 `id` 是服务端生成的 UUID。`kind` 筛 main / daily / weekly，`keyword` 模糊匹配 id / 名称。
      */
     list: "/admin/quests",
     /**
      * 新建任务（POST /admin/quests）
      *
-     * id 唯一（重复 → 40000）；跨字段校验与编辑同一套（目标键真实存在 / 链不成环 / 奖励物品存在）。
+     * `id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 链不成环 / 奖励物品存在）。
      */
     create: "/admin/quests",
     /**
@@ -1476,7 +1512,7 @@ export const routes = {
     /**
      * 新建红包（POST /admin/red-packets）
      *
-     * **只填额度就能建**：`id` / 名称 / 描述缺省按额度派生（`red_packet_6` / 「红包（6 元）」）。
+     * **只填额度就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略），名称 / 描述缺省按额度派生（「红包（6 元）」）。
      */
     create: "/admin/red-packets",
     /**
@@ -1512,7 +1548,7 @@ export const routes = {
     /**
      * 新建回城石（一颗石头指向一张安全地图）（POST /admin/return-stones）
      *
-     * **只填目标图就能建**：`id` / 名称 / 描述都可省 —— 缺省派生 `return_stone_<图 id>`、「回城石·图名」、「使用后回到「图名」的复活点。」。
+     * **只填目标图就能建**：`id` 由服务端分配 UUID（入参里的 id 会被忽略）；名称 / 描述都可省 —— 缺省派生「回城石·图名」、「使用后回到「图名」的复活点。」。
      */
     create: "/admin/return-stones",
     /**
@@ -1710,7 +1746,7 @@ export const routes = {
     /**
      * 新建一道（POST /admin/samsara-paths）
      *
-     * - `id` 由服务端 `max(id)+1` 分配（删后不复用），入参没有这个字段；顺序默认排在链尾；
+     * - `id` 由服务端分配 UUID（入参里的 id 会被忽略）；顺序默认排在链尾；
      */
     create: "/admin/samsara-paths",
     /**
@@ -1770,7 +1806,7 @@ export const routes = {
     /**
      * 新增技能（POST /admin/skills）
      *
-     * id 由运营手填，按归属分段（角色技能 1000~8999 / 怪物技能 9000~9999）；`owner` 缺省按 id 段推断，
+     * `id` 由服务端分配 UUID（入参里的 id 会被忽略）；`owner` 缺省 `role`（`role` / `monster`）。
      */
     create: "/admin/skills",
     /**
@@ -1866,7 +1902,7 @@ export const routes = {
     /**
      * 新增状态配置（POST /admin/statuses）
      *
-     * id 由运营手填，按归属分段（四位数字：角色状态 2000~8999 / 怪物状态 9000~9999）；`owner` 缺省按 id 段推断，填了但与段位不一致 → 400（`40000`）。
+     * `id` 由服务端分配 UUID（入参里的 id 会被忽略）；`owner` 缺省 `role`（`role` / `monster`）。
      */
     create: "/admin/statuses",
     /**
@@ -1947,7 +1983,7 @@ export const routes = {
     /**
      * 新建称号（POST /admin/titles）
      *
-     * **不带行 id**（#1727 起等级号下线）：服务端取 `max(id)+1` 分配，运营想加多少档就加多少档，没有撞号这回事（删除的号码也不复用）。
+     * **不带行 id**：服务端分配 UUID（入参里的 id 会被忽略），运营想加多少档就加多少档。
      */
     create: "/admin/titles",
     /**

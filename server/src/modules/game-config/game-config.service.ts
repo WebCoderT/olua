@@ -2,10 +2,11 @@ import { Injectable, Logger } from "@nestjs/common";
 import fs from "node:fs";
 import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
-import { ACQUIRE_CHANNEL_LABELS, AcquireChannel, SKILL_OWNER_LABELS } from "../../common/constants/game-config";
+import { ACQUIRE_CHANNEL_LABELS, AcquireChannel } from "../../common/constants/game-config";
 import { ICON_DISPLAY_KIND } from "../../common/constants/icon-display";
-import { ConfigOwnerValue, idRuleText, ownerOfConfigId } from "../../common/constants/config-id";
+import { ConfigOwnerValue } from "../../common/constants/config-id";
 import { BizException } from "../../common/errors/biz.exception";
+import { newId as newUuid } from "../../common/utils/id.util";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { RankRepository, RankListOptions } from "../../database/repositories/rank.repository";
 import { DrugRepository, DrugListOptions } from "../../database/repositories/drug.repository";
@@ -30,6 +31,8 @@ import { MonsterCardRepository, MonsterCardListOptions } from "../../database/re
 import { MonsterCardStarRepository } from "../../database/repositories/monster-card-star.repository";
 import { RoleRepository } from "../../database/repositories/role.repository";
 import { ReturnStoneRepository, ReturnStoneListOptions } from "../../database/repositories/return-stone.repository";
+import { DungeonRepository, DungeonListOptions } from "../../database/repositories/dungeon.repository";
+import { MapInstanceRepository } from "../../database/repositories/map-instance.repository";
 // 红包 / 贵族 / 兑换比例（#1798）
 import { RedPacketRepository, RedPacketListOptions } from "../../database/repositories/red-packet.repository";
 import { LotteryRepository, LotteryPoolListOptions } from "../../database/repositories/lottery.repository";
@@ -82,7 +85,7 @@ import { appearanceKeyProblem } from "../../common/constants/equipment-appearanc
 import { LOTTERY_ENABLED_POOL_MAX, LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
 import {
   CARD_STAR_MIN, CARD_STAR_MAX, CARD_MATERIAL_COUNT_MAX, CARD_ATTR_KEYS, CARD_ATTR_VALUE_MIN, CARD_ATTR_VALUE_MAX,
-  defaultCardId, defaultAttrKeyOfQuality, defaultStarValueOfAttrKey,
+  defaultAttrKeyOfQuality, defaultStarValueOfAttrKey,
 } from "../../common/constants/monster-cards";
 import { RuntimeConfigService } from "./runtime-config.service";
 import {
@@ -110,6 +113,7 @@ import {
   AchievementRow,
   RankRow,
   ReturnStoneRow,
+  DungeonRow,
   RedPacketRow,
   NobleRow,
   LotteryPoolRow,
@@ -191,6 +195,22 @@ import {
   ReturnStoneQueryDto,
   UpdateReturnStoneDto,
 } from "./dto/return-stone.dto";
+import {
+  CreateDungeonDto,
+  DungeonDto,
+  DungeonQueryDto,
+  RemoveDungeonResultDto,
+  UpdateDungeonDto,
+  serializeDungeonConditions,
+  serializeDungeonRewards,
+} from "./dto/dungeon.dto";
+import {
+  DUNGEON_DEFAULT_TTL_MS,
+  DUNGEON_LIMITS,
+  DungeonCondition,
+  DungeonMode,
+  DungeonRewards,
+} from "../../common/constants/dungeons";
 import {
   CreateRedPacketDto,
   RedPacketDto,
@@ -373,6 +393,10 @@ export class GameConfigService {
     private readonly rolesRepo: RoleRepository,
     /** 回城石（#1780）：目标图必须是安全地图，保存时要读 maps 判类型 */
     private readonly returnStones: ReturnStoneRepository,
+    /** 副本配置（dungeons）：后台增删改 + 客户端快照下发 */
+    private readonly dungeons: DungeonRepository,
+    /** 删副本定义前查「这个副本还有没有没打完的场次」 */
+    private readonly mapInstancesRepo: MapInstanceRepository,
     /** 红包 / 贵族 / 兑换比例（#1798）：独立道具品类、充值驱动的贵族档、全服单行比例 */
     private readonly redPackets: RedPacketRepository,
     private readonly nobles: NobleRepository,
@@ -478,7 +502,7 @@ export class GameConfigService {
    * 称号 / 特效的资源本来就是帧图集，所以缺省是「动态循环」而不是静态单图 ——
    * 这样老数据没经过管理端勾选也照旧能播；运营一保存就把显式配置落进 icon_display。
    */
-  private defaultIconDisplay(kind: string, refId: number): IconDisplayDto | null {
+  private defaultIconDisplay(kind: string, refId: string): IconDisplayDto | null {
     if (kind === ICON_DISPLAY_KIND.TITLE) {
       const row = this.titles.findById(refId);
       if (!row) return null;
@@ -500,13 +524,13 @@ export class GameConfigService {
   }
 
   /** 管理端编辑弹窗回显用：显式配置优先，没有就给同口径缺省 */
-  private iconDisplayOf(kind: string, refId: number): IconDisplayDto | null {
+  private iconDisplayOf(kind: string, refId: string): IconDisplayDto | null {
     const row = this.iconDisplay.get(kind, refId);
     return row ? IconDisplayDto.from(row) : this.defaultIconDisplay(kind, refId);
   }
 
   /** 提交时整份覆盖；不传字段按缺省补（与 IconSlotAlignEditor 的取值范围同源） */
-  private saveIconDisplay(kind: string, refId: number, input?: IconDisplayInputDto): void {
+  private saveIconDisplay(kind: string, refId: string, input?: IconDisplayInputDto): void {
     if (!input) return;
     this.iconDisplay.upsert(input.normalize().toRow(kind, refId, Date.now()));
   }
@@ -518,7 +542,7 @@ export class GameConfigService {
    */
   iconDisplayEntries(): IconDisplayEntryDto[] {
     const entries = new Map<string, IconDisplayEntryDto>();
-    const add = (kind: string, refId: number) => {
+    const add = (kind: string, refId: string) => {
       const key = `${kind}:${refId}`;
       if (entries.has(key)) return;
       const config = this.iconDisplayOf(kind, refId);
@@ -532,7 +556,7 @@ export class GameConfigService {
     for (const row of this.titles.list({ page: 1, size: 1_000_000 })) add(ICON_DISPLAY_KIND.TITLE, row.id);
     for (const row of this.effectsRepo.listAll()) add(ICON_DISPLAY_KIND.EFFECT, row.id);
     for (const row of this.iconDisplay.listAll()) add(row.kind, row.ref_id);
-    return [...entries.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.refId - b.refId);
+    return [...entries.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.refId.localeCompare(b.refId));
   }
 
   // —— 称号 ——
@@ -559,7 +583,7 @@ export class GameConfigService {
   /**
    * 新建称号（#1727：行 id 由服务端分配，运营不填号）
    *
-   * id 取 `max(id)+1`（删除的行不复用号码 —— 玩家存档里可能还留着那个数）。
+   * id 由服务端分配 UUID（入参里的 id 会被忽略）。
    * 渠道缺省 `unavailable`（先建出来、再决定放不放）；选 `upgrade` 时按「切到 upgrade」
    * 同一口径追加到成长列表尾 —— 顺序号与 id 无关。
    * 选 `noble`（贵族等级赠送，#1974）不要求先有贵族档引用 —— 新行必然无引用，
@@ -571,7 +595,7 @@ export class GameConfigService {
     const channel = dto.acquireChannel ?? AcquireChannel.UNAVAILABLE;
     const costs = this.assertItemCosts(dto.costs, "称号升级");
     const now = Date.now();
-    const id = this.titles.maxId() + 1;
+    const id = newUuid();
     this.titles.insert({
       id,
       label: dto.label,
@@ -591,7 +615,7 @@ export class GameConfigService {
     return TitleDto.from(row, this.iconDisplayOf(ICON_DISPLAY_KIND.TITLE, id));
   }
 
-  updateTitle(id: number, dto: UpdateTitleDto): TitleDto {
+  updateTitle(id: string, dto: UpdateTitleDto): TitleDto {
     const existing = this.requireTitle(id);
     const attributes = dto.attributes ?? attributesFromRow(existing);
     assertAttributeRanges(attributes);
@@ -646,7 +670,7 @@ export class GameConfigService {
    *
    * 返回被删的那一行（删完就查不到了，先取再删）。
    */
-  removeTitle(id: number): TitleDto {
+  removeTitle(id: string): TitleDto {
     const existing = this.requireTitle(id);
     // 贵族档真关联（#1957）：仍被某档自动获得称号引用时拒删并点名（409 与 MAP_IN_USE 同口径）
     const nobleRefs = this.nobles.findByTitleId(id);
@@ -686,8 +710,8 @@ export class GameConfigService {
    */
   reorderUpgradeTitles(dto: TitleUpgradeOrderDto): TitleDto[] {
     const current = this.titles.listUpgrade();
-    const currentIds = current.map((row) => row.id).sort((a, b) => a - b);
-    const submitted = [...dto.ids].sort((a, b) => a - b);
+    const currentIds = current.map((row) => row.id).sort();
+    const submitted = [...dto.ids].sort();
     if (
       dto.ids.length !== new Set(dto.ids).size ||
       submitted.length !== currentIds.length ||
@@ -1004,10 +1028,7 @@ export class GameConfigService {
     if (!slot) throw new BizException(BizCode.PARAM_INVALID, `部位 ${dto.slot} 不在装备槽位表里`);
 
     const template = dto.templateId ? this.requireEquipment(dto.templateId) : undefined;
-    const id = dto.id?.trim() || this.nextEquipmentId(dto.slot);
-    if (this.equipments.findByKey(id)) {
-      throw BizException.conflict(BizCode.EQUIPMENT_ALREADY_EXISTS, `装备 ${id} 已存在（换个 id，或直接编辑它）`);
-    }
+    const id = newUuid();
 
     const now = Date.now();
     const attributes = template
@@ -1083,18 +1104,6 @@ export class GameConfigService {
     this.equipments.remove(base.id);
     this.touchRuntime();
     return { id: base.id, variants: removedVariants, aligns };
-  }
-
-  /** 下一个可用 id（`部位_序号`：该部位现有 id 的最大数字序号 + 1；非数字尾缀不参与） */
-  private nextEquipmentId(slot: string): string {
-    const prefix = `${slot}_`;
-    let max = 0;
-    for (const row of this.equipments.list({ page: 1, size: 1_000_000 })) {
-      if (!row.id.startsWith(prefix)) continue;
-      const serial = Number(row.id.slice(prefix.length));
-      if (Number.isInteger(serial) && serial > max) max = serial;
-    }
-    return `${prefix}${max + 1}`;
   }
 
   // —— 装备槽位与规则（#603 第九域：客户端不再存槽位表 / 倍率 / 回收价曲线）——
@@ -1300,14 +1309,11 @@ export class GameConfigService {
   }
 
   /**
-   * 新建物品（#2352）：id 撞已有行 → 409（50059），否则写入并刷新运行时缓存。
+   * 新建物品（#2352）：id 由服务端分配 UUID，写入并刷新运行时缓存。
    * 只收 MATERIAL / OTHER 大类，装备与药品各有自己的表。
    */
   createItem(dto: CreateItemDto): ItemDto {
-    const id = dto.id.trim();
-    if (this.items.findByKey(id)) {
-      throw BizException.conflict(BizCode.ITEM_ALREADY_EXISTS, `物品 ${id} 已存在`);
-    }
+    const id = newUuid();
     const row: ItemRow = {
       id,
       type: dto.type,
@@ -1396,15 +1402,12 @@ export class GameConfigService {
   /**
    * 新建货币物品
    *
-   * 面值相同的「同一种货币」只能有一条：id 按 `money_<货币>_<面值>` 派生（可手填），
-   * 撞 id 直接 409 —— 否则背包里同一个 id 指到哪一种面值就说不清了。
+   * 面值相同的「同一种货币」只能有一条：新建时 id 由服务端生成 UUID（不手填），
+   * 同币种 + 面值撞车直接 409 —— 否则背包里同一个 id 指到哪一种面值就说不清了。
    */
   createMoneyItem(dto: CreateMoneyItemDto): MoneyItemDto {
     const seed = moneyItemSeedOf(dto.currency, dto.amount);
-    const id = (dto.id ?? "").trim() || seed.id;
-    if (this.moneyItems.findByKey(id)) {
-      throw BizException.conflict(BizCode.MONEY_ITEM_ALREADY_EXISTS, `货币物品 ${id} 已存在`);
-    }
+    const id = newUuid();
     const row: MoneyItemRow = {
       id,
       // 名称 / 描述 / 图标缺省都按「货币 + 面值」派生：运营只想开一档面值时不用填 4 个字段
@@ -1484,10 +1487,7 @@ export class GameConfigService {
   }
 
   createGiftPack(dto: CreateGiftPackDto): GiftPackDto {
-    const id = dto.id.trim();
-    if (this.giftPacks.findByKey(id)) {
-      throw BizException.conflict(BizCode.GIFT_PACK_ALREADY_EXISTS, `礼包 ${id} 已存在`);
-    }
+    const id = newUuid();
     this.assertGiftPackItems(dto.items);
     const placement = this.normalizeGiftPlacement(dto.mode, dto.randomCount, dto.items.length, dto.borderKey);
     const row: GiftPackRow = {
@@ -1604,7 +1604,7 @@ export class GameConfigService {
 
   // —— 传送点模板（#1472：可复用的外观；放在哪张图 / 通向哪里是「地图放置」的事）——
 
-  private requireTeleport(id: number): TeleportRow {
+  private requireTeleport(id: string): TeleportRow {
     const row = this.teleports.findByKey(id);
     if (!row) {
       throw BizException.notFound(BizCode.TELEPORT_NOT_FOUND, `传送点 ${id} 不存在`);
@@ -1629,7 +1629,7 @@ export class GameConfigService {
 
   createTeleport(dto: CreateTeleportDto): TeleportDto {
     const row: TeleportRow = {
-      id: 0,
+      id: newUuid(),
       label: dto.label,
       src: dto.src ?? "",
       effect: dto.effect ?? "",
@@ -1639,11 +1639,11 @@ export class GameConfigService {
       pos_y: dto.posY ?? 0,
       updated_at: Date.now(),
     };
-    const newId = this.teleports.insert(row);
-    return TeleportDto.from(this.teleports.findByKey(newId)!);
+    const id = this.teleports.insert(row);
+    return TeleportDto.from(this.teleports.findByKey(id)!);
   }
 
-  updateTeleport(id: number, dto: UpdateTeleportDto): TeleportDto {
+  updateTeleport(id: string, dto: UpdateTeleportDto): TeleportDto {
     const existing = this.requireTeleport(id);
     const next: TeleportRow = {
       ...existing,
@@ -1677,7 +1677,7 @@ export class GameConfigService {
    * 还有地图放着它时**不删**（409）：删掉之后那些放置就没东西可画了，
    * 与 MAP_IN_USE / NPC_IN_USE 同一取向 —— 先让运营去地图详情页清掉放置。
    */
-  removeTeleport(id: number): RemoveTeleportResultDto {
+  removeTeleport(id: string): RemoveTeleportResultDto {
     this.requireTeleport(id);
     const used = this.teleports.countPlacements(id);
     if (used > 0) {
@@ -1751,7 +1751,7 @@ export class GameConfigService {
     }
     const row: WorldMapEdgeRow = normalizeEdge(
       {
-        id: 0,
+        id: newUuid(),
         from_map_id: dto.fromMapId,
         to_map_id: dto.toMapId,
         style: dto.style ?? "solid",
@@ -1765,12 +1765,12 @@ export class GameConfigService {
     if (dup) {
       throw new BizException(BizCode.PARAM_INVALID, `图 ${row.from_map_id} 与 ${row.to_map_id} 之间已经有一条线了`);
     }
-    const newId = this.worldMap.insertEdge(row);
-    return WorldMapEdgeDto.from(this.worldMap.edgeByKey(newId)!);
+    const id = this.worldMap.insertEdge(row);
+    return WorldMapEdgeDto.from(this.worldMap.edgeByKey(id)!);
   }
 
   /** 改连线（#1495：线型与弧度各自独立，至少给一个） */
-  updateWorldMapEdge(id: number, dto: UpdateWorldMapEdgeDto): WorldMapEdgeDto {
+  updateWorldMapEdge(id: string, dto: UpdateWorldMapEdgeDto): WorldMapEdgeDto {
     const existing = this.worldMap.edgeByKey(id);
     if (!existing) {
       throw BizException.notFound(BizCode.WORLD_MAP_EDGE_NOT_FOUND, `连线 ${id} 不存在`);
@@ -1786,7 +1786,7 @@ export class GameConfigService {
     return WorldMapEdgeDto.from(this.worldMap.edgeByKey(id)!);
   }
 
-  removeWorldMapEdge(id: number): RemoveWorldMapEdgeResultDto {
+  removeWorldMapEdge(id: string): RemoveWorldMapEdgeResultDto {
     if (!this.worldMap.edgeByKey(id)) {
       throw BizException.notFound(BizCode.WORLD_MAP_EDGE_NOT_FOUND, `连线 ${id} 不存在`);
     }
@@ -1832,10 +1832,7 @@ export class GameConfigService {
       );
     }
     const draft = levelScrollDraftOf(dto.minLevel, dto.maxLevel);
-    const id = (dto.id ?? "").trim() || draft.id;
-    if (this.levelScrolls.findByKey(id)) {
-      throw BizException.conflict(BizCode.LEVEL_SCROLL_ALREADY_EXISTS, `升级卷轴 ${id} 已存在`);
-    }
+    const id = newUuid();
     const row: LevelScrollRow = {
       id,
       label: dto.label !== undefined ? dto.label : draft.label,
@@ -1929,10 +1926,7 @@ export class GameConfigService {
   createMonsterCard(dto: CreateMonsterCardDto): MonsterCardDto {
     const monsterId = dto.monsterId.trim();
     if (!monsterId) throw new BizException(BizCode.PARAM_INVALID, "来源怪物 id 不能为空");
-    const id = (dto.id ?? "").trim() || defaultCardId(monsterId);
-    if (this.monsterCards.findById(id)) {
-      throw BizException.conflict(BizCode.MONSTER_CARD_ALREADY_EXISTS, `卡片 id ${id} 已存在`);
-    }
+    const id = newUuid();
     const quality = dto.quality ?? 1;
     // #2195：新建卡按品质自动选属性（普通生命/稀有一生命回复/传说暴击/珍藏暴伤/特殊破甲），
     // 运营显式传 attrKey 时仍以传入为准
@@ -2274,13 +2268,7 @@ export class GameConfigService {
   createReturnStone(dto: CreateReturnStoneDto): ReturnStoneDto {
     const target = this.requireSafeTargetMap(dto.targetMapId);
     const draft = returnStoneDraftOf(target.map_id, target.label);
-    const id = (dto.id ?? "").trim() || draft.id;
-    if (this.returnStones.findByKey(id)) {
-      throw BizException.conflict(
-        BizCode.RETURN_STONE_ALREADY_EXISTS,
-        `回城石 ${id} 已存在（同一张图默认只建一颗；要一图多颗请自己填一个 id）`,
-      );
-    }
+    const id = newUuid();
     const row: ReturnStoneRow = {
       id,
       label: dto.label !== undefined ? dto.label : draft.label,
@@ -2337,6 +2325,212 @@ export class GameConfigService {
     const { changes } = this.returnStones.remove(id);
     this.touchRuntime();
     return { id, removed: changes };
+  }
+
+  // —— 副本配置（dungeons：后台配置、快照下发；进本按需开局在实时进程）——
+
+  listDungeons(query: DungeonQueryDto): PageResult<DungeonDto> {
+    const options: DungeonListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      mode: query.mode,
+    };
+    const rows = this.dungeons.list(options);
+    const total = this.dungeons.count(options);
+    return { list: rows.map(DungeonDto.from), total, page: options.page, size: options.size };
+  }
+
+  /** 配置快照用：全部行（排序值升序、同值按 id） */
+  listDungeonRows(): DungeonRow[] {
+    return this.dungeons.listAll();
+  }
+
+  /**
+   * 新建副本定义
+   *
+   * **id 由服务端分配**（`MAX(id)+1`，管理端不填、也改不了）。
+   * 校验都收在这里（DTO 只管单字段格式）：
+   * - 底图必须是存在的 `maps` 行，且类型必须是「副本地图」（`MapType.DUNGEON`）；
+   *   `originMapId` 非空时必须是存在的图，且不能是副本地图（散场要回普通图）；
+   * - 单人副本人数强制 1 / 1；组队副本 `minPlayers ≤ maxPlayers`；
+   * - 通关要求 1~4 条，当前只接受 `clear_all`（清光全场）；
+   * - 通关奖励的物品必须存在（`itemExists`）。
+   */
+  createDungeon(dto: CreateDungeonDto): DungeonDto {
+    const mode = dto.mode ?? DungeonMode.SOLO;
+    const row: DungeonRow = {
+      id: newUuid(),
+      label: dto.label,
+      description: dto.description ?? "",
+      sort: dto.sort ?? 0,
+      enabled: dto.enabled === false ? 0 : 1,
+      mode,
+      map_id: dto.mapId,
+      entry_x: dto.entryX ?? null,
+      entry_y: dto.entryY ?? null,
+      origin_map_id: dto.originMapId ?? "",
+      ttl_ms: dto.ttlMs ?? DUNGEON_DEFAULT_TTL_MS,
+      min_level: dto.minLevel ?? 0,
+      daily_limit: dto.dailyLimit ?? 0,
+      min_players: dto.minPlayers ?? 1,
+      max_players: dto.maxPlayers ?? 1,
+      clear_conditions: serializeDungeonConditions(dto.clearConditions ?? []),
+      clear_rewards: serializeDungeonRewards({
+        bindGold: dto.clearRewards?.bindGold ?? 0,
+        exp: dto.clearRewards?.exp ?? 0,
+        items: dto.clearRewards?.items ?? [],
+      }),
+      updated_at: Date.now(),
+    };
+    this.validateDungeonRow(row);
+    this.dungeons.insert(row);
+    return DungeonDto.from(this.requireDungeon(row.id));
+  }
+
+  /** 编辑副本定义（部分更新；传了的字段整份替换；id 不可改） */
+  updateDungeon(id: string, dto: UpdateDungeonDto): DungeonDto {
+    const existing = this.requireDungeon(id);
+    const next: DungeonRow = {
+      ...existing,
+      label: dto.label ?? existing.label,
+      description: dto.description ?? existing.description,
+      sort: dto.sort ?? existing.sort,
+      enabled: dto.enabled === undefined ? existing.enabled : dto.enabled ? 1 : 0,
+      mode: dto.mode ?? existing.mode,
+      map_id: dto.mapId ?? existing.map_id,
+      entry_x: dto.entryX === undefined ? existing.entry_x : dto.entryX,
+      entry_y: dto.entryY === undefined ? existing.entry_y : dto.entryY,
+      origin_map_id: dto.originMapId ?? existing.origin_map_id,
+      ttl_ms: dto.ttlMs ?? existing.ttl_ms,
+      min_level: dto.minLevel ?? existing.min_level,
+      daily_limit: dto.dailyLimit ?? existing.daily_limit,
+      min_players: dto.minPlayers ?? existing.min_players,
+      max_players: dto.maxPlayers ?? existing.max_players,
+      clear_conditions:
+        dto.clearConditions === undefined ? existing.clear_conditions : serializeDungeonConditions(dto.clearConditions),
+      clear_rewards:
+        dto.clearRewards === undefined ? existing.clear_rewards : serializeDungeonRewards(dto.clearRewards),
+      updated_at: Date.now(),
+    };
+    this.validateDungeonRow(next);
+    this.dungeons.update(next);
+    return DungeonDto.from(this.requireDungeon(id));
+  }
+
+  /**
+   * 删除副本定义
+   *
+   * 还有没打完的场次时拒删（409）：那些场次的行还指着这个 `dungeon_id`，
+   * 删掉后通关结算读不到配置。先收场或下架，再删。
+   */
+  removeDungeon(id: string): RemoveDungeonResultDto {
+    this.requireDungeon(id);
+    const open = this.mapInstancesRepo.countOpenByDungeon(id);
+    if (open > 0) {
+      throw BizException.conflict(
+        BizCode.DUNGEON_IN_USE,
+        `副本 ${id} 还有 ${open} 场没打完/没结束，请先收场或下架，再删除`,
+      );
+    }
+    const { changes } = this.dungeons.remove(id);
+    return { id, removed: changes };
+  }
+
+  /** 取一行（不存在 → 404） */
+  private requireDungeon(id: string): DungeonRow {
+    const row = this.dungeons.findById(id);
+    if (!row) throw BizException.notFound(BizCode.DUNGEON_NOT_FOUND, `副本 ${id} 不存在`);
+    return row;
+  }
+
+  /**
+   * 副本定义的整体规范化 + 校验（建 / 改共用一份）
+   *
+   * 单人副本人数强制 1 / 1（不信任运营填 2~6）；组队副本校验 `min ≤ max`。
+   * `clear_conditions` / `clear_rewards` 读的是已序列化的 JSON（建 / 改都先序列化再进来）。
+   */
+  private validateDungeonRow(row: DungeonRow): void {
+    const map = this.mapsRepo.getById(row.map_id);
+    if (!map) {
+      throw BizException.conflict(BizCode.DUNGEON_CONFIG_INVALID, `底图 ${row.map_id} 不存在`);
+    }
+    if (map.type !== MapType.DUNGEON) {
+      throw BizException.conflict(
+        BizCode.DUNGEON_CONFIG_INVALID,
+        `底图 ${row.map_id}（${map.label}）不是副本地图 —— 副本底图只能选地图类型为「副本地图」的图`,
+      );
+    }
+    if (row.origin_map_id) {
+      const origin = this.mapsRepo.getById(row.origin_map_id);
+      if (!origin) {
+        throw BizException.conflict(BizCode.DUNGEON_CONFIG_INVALID, `散场回图 ${row.origin_map_id} 不存在`);
+      }
+      if (origin.type === MapType.DUNGEON) {
+        throw BizException.conflict(
+          BizCode.DUNGEON_CONFIG_INVALID,
+          `散场回图 ${row.origin_map_id}（${origin.label}）是副本地图 —— 散场要回普通地图，不能回副本地图`,
+        );
+      }
+    }
+    if (row.mode === DungeonMode.SOLO) {
+      row.min_players = 1;
+      row.max_players = 1;
+    } else if (row.mode === DungeonMode.PARTY) {
+      if (row.min_players < 1 || row.max_players > DUNGEON_LIMITS.players.max || row.min_players > row.max_players) {
+        throw BizException.conflict(
+          BizCode.DUNGEON_CONFIG_INVALID,
+          `组队副本人数不合法：最少 ${row.min_players} / 最多 ${row.max_players}（要求 1 ≤ 最少 ≤ 最多 ≤ ${DUNGEON_LIMITS.players.max}）`,
+        );
+      }
+    } else {
+      throw BizException.conflict(BizCode.DUNGEON_CONFIG_INVALID, `副本模式只能是 solo / party（拿到 ${row.mode}）`);
+    }
+    // 底图不强制有刷怪区：空图就是空本（不拦运营的自由）；怪物 / 刷怪区全读这张副本地图自己的配置
+    const conditions = this.parseConditionsOrThrow(row.id, row.clear_conditions);
+    if (conditions.length < 1 || conditions.length > DUNGEON_LIMITS.conditionsMax) {
+      throw BizException.conflict(
+        BizCode.DUNGEON_CONFIG_INVALID,
+        `通关要求需要 1~${DUNGEON_LIMITS.conditionsMax} 条（当前 ${conditions.length} 条）`,
+      );
+    }
+    for (const condition of conditions) {
+      if (!condition || condition.type !== "clear_all") {
+        throw BizException.conflict(
+          BizCode.DUNGEON_CONFIG_INVALID,
+          `通关要求只支持 clear_all（清光全场），拿到 ${condition && condition.type}`,
+        );
+      }
+    }
+    const rewards = this.parseRewardsOrThrow(row.clear_rewards);
+    for (const item of rewards.items) {
+      if (!item.goodId || !itemExists(item.goodId)) {
+        throw BizException.conflict(BizCode.DUNGEON_CONFIG_INVALID, `通关奖励里的物品 ${item.goodId} 不存在`);
+      }
+    }
+  }
+
+  private parseConditionsOrThrow(id: string, raw: string): DungeonCondition[] {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) throw new Error("not array");
+      return parsed as DungeonCondition[];
+    } catch {
+      throw BizException.conflict(BizCode.DUNGEON_CONFIG_INVALID, `副本 ${id} 的通关要求不是合法的 JSON 数组`);
+    }
+  }
+
+  private parseRewardsOrThrow(raw: string): DungeonRewards {
+    try {
+      const parsed = JSON.parse(raw) as Partial<DungeonRewards> | null;
+      return {
+        bindGold: Math.max(0, Math.floor(Number(parsed?.bindGold) || 0)),
+        exp: Math.max(0, Math.floor(Number(parsed?.exp) || 0)),
+        items: Array.isArray(parsed?.items) ? parsed!.items : [],
+      };
+    } catch {
+      throw BizException.conflict(BizCode.DUNGEON_CONFIG_INVALID, "通关奖励不是合法的 JSON 对象");
+    }
   }
 
   /** 取一行（不存在 → 404 / 50156） */
@@ -2684,7 +2878,7 @@ export class GameConfigService {
     }
 
     const id = this.monstersRepo.transaction(() => {
-      const nextId = this.monstersRepo.nextNumericId();
+      const nextId = newUuid();
       const now = Date.now();
       this.monstersRepo.insert({
         id: nextId,
@@ -2789,16 +2983,13 @@ export class GameConfigService {
   }
 
   /**
-   * 运营新建 NPC（#1379）：id 手填（保留分段命名习惯），全表唯一。
+   * 运营新建 NPC（#1379）：id 由服务端生成 UUID（全站统一口径，不用手填）。
    *
    * 点击功能（#1454）可在建号时就配，缺省空串 = 默认对话；不互斥，不查别的 NPC。
    * 不 touchRuntime：NPC 是快照下发的数据表，不在结算层覆盖层里。
    */
   createNpc(dto: CreateNpcDto): NpcDto {
-    const id = dto.id.trim();
-    if (this.npcsRepo.findByKey(id)) {
-      throw BizException.conflict(BizCode.NPC_ID_EXISTS, `NPC id「${id}」已存在，换个 id`);
-    }
+    const id = newUuid();
     const row: NpcRow = {
       id,
       label: dto.label.trim(),
@@ -3020,37 +3211,22 @@ export class GameConfigService {
    * 请求有没有动「分类 / 倍率 / 挂载状态」）。
    */
   createSkill(dto: CreateSkillDto): SkillDto {
-    // 段位就是归属的另一种写法（#1696）：角色 1000–8999 / 怪物 9000–9999。
-    // 不按段位判、只看 dto.owner 的话，填个 1012 却选 monster 会造出
-    // 「客户端按角色技能显示、服务端 AI 从不释放」的行 —— 没有任何报错
-    const segmentOwner = ownerOfConfigId(dto.id, "skill");
-    if (!segmentOwner) {
-      throw new BizException(BizCode.PARAM_INVALID, `技能 id 必须是${idRuleText("skill")}`);
-    }
-    const owner = (dto.owner as ConfigOwnerValue | undefined) ?? segmentOwner;
-    if (owner !== segmentOwner) {
-      throw new BizException(
-        BizCode.PARAM_INVALID,
-        `技能 ${dto.id} 属于${SKILL_OWNER_LABELS[segmentOwner]}段，归属不能填 ${SKILL_OWNER_LABELS[owner] ?? owner}`,
-      );
-    }
-    if (this.skillsRepo.findByKey(dto.id)) {
-      throw new BizException(BizCode.PARAM_INVALID, `技能 ${dto.id} 已存在`);
-    }
+    const id = newUuid();
+    const owner = (dto.owner as ConfigOwnerValue | undefined) ?? "role";
     const coefficients = dto.damageCoefficients ?? [];
     const row: SkillRow = {
-      id: dto.id,
+      id,
       owner,
-      label: dto.label ?? `怪物技能 ${dto.id}`,
+      label: dto.label ?? `技能 ${id.slice(0, 8)}`,
       icon: dto.icon ?? "",
       category: dto.category ?? "0",
       target_type: dto.targetType ?? "1",
       action: dto.action ?? "",
       // 动作伴随特效（#1742）：新建时可直接带；0 = 不播特效（只播动作）
-      effect_id: this.effectValue(dto.effectId ?? 0),
+      effect_id: this.effectValue(dto.effectId ?? ""),
       // 目标伴随特效（#1752）：新建时可直接带；0 = 不播。自身 / 状态技能会被下面
       // 的 assertSkillTargetEffect 按 target_type 拒掉
-      target_effect_id: this.effectValue(dto.targetEffectId ?? 0),
+      target_effect_id: this.effectValue(dto.targetEffectId ?? ""),
       // 释放音效（#1767）：新建时可直接带；空串 = 不播（路径同样过 audioPathProblem）
       cast_audio: this.skillCastAudioValue(dto.castAudio ?? ""),
       // 按等级冷却与蓝耗（#1674 / #1684）：新建时可直接带；空 = 0（不限制 / 不消耗）
@@ -3101,7 +3277,7 @@ export class GameConfigService {
     this.assertSkillConsistency(row);
     this.skillsRepo.insert(row);
     this.touchRuntime();
-    return SkillDto.from(this.requireSkill(dto.id), this.effectsMap());
+    return SkillDto.from(this.requireSkill(id), this.effectsMap());
   }
 
   /**
@@ -3159,7 +3335,9 @@ export class GameConfigService {
     const action = normalizeEffectAction(dto.action);
     const actionProblem = effectActionProblem(action);
     if (actionProblem) throw new BizException(BizCode.PARAM_INVALID, actionProblem);
-    const id = this.effectsRepo.insert({
+    const id = newUuid();
+    this.effectsRepo.insert({
+      id,
       name: dto.name.trim() || "未命名特效",
       resource: dto.resource.trim(),
       action,
@@ -3180,7 +3358,7 @@ export class GameConfigService {
     );
   }
 
-  updateEffect(id: number, dto: UpdateEffectDto): EffectDto {
+  updateEffect(id: string, dto: UpdateEffectDto): EffectDto {
     const existing = this.requireEffect(id);
     const next: EffectRow = { ...existing };
     if (dto.resource !== undefined) {
@@ -3219,7 +3397,7 @@ export class GameConfigService {
    * id，客户端表现为「这个技能的特效突然没了」，且没有任何报错 —— 与 NPC / 地图的
    * 「被引用中拒删」同一纪律。
    */
-  deleteEffect(id: number): EffectDeletedDto {
+  deleteEffect(id: string): EffectDeletedDto {
     this.requireEffect(id);
     const refs = this.effectsRepo.referencingSkills(id);
     const statusRefs = this.effectsRepo.referencingStatuses(id);
@@ -3254,15 +3432,15 @@ export class GameConfigService {
    * 记录本身没有类别（#1736），所以这里只查存在性 —— 任意特效都能挂到任意技能上，
    * 「往哪摆、怎么演」全由记录自己的配置决定。
    */
-  private effectValue(id: number): number {
-    if (!id) return 0;
+  private effectValue(id: string): string {
+    if (!id) return "";
     const row = this.effectsRepo.findById(id);
     if (!row) throw new BizException(BizCode.PARAM_INVALID, `技能特效 #${id} 不存在`);
     return id;
   }
 
   /** 技能槽位展开用：一次读全表（列表 / 快照都走它，避免 N+1） */
-  private effectsMap(): Map<number, EffectDto> {
+  private effectsMap(): Map<string, EffectDto> {
     return new Map(
       this.effectsRepo
         .listAll()
@@ -3285,7 +3463,7 @@ export class GameConfigService {
   }
 
   /** 技能特效记录（不存在 → 404；可增删的表，两个人同时编辑会撞到） */
-  private requireEffect(id: number): EffectRow {
+  private requireEffect(id: string): EffectRow {
     const row = this.effectsRepo.findById(id);
     if (!row) throw BizException.notFound(BizCode.SKILL_EFFECT_NOT_FOUND, `技能特效 #${id} 不存在`);
     return row;
@@ -3384,36 +3562,24 @@ export class GameConfigService {
    * 运营建完进编辑再逐项配（想省事的可以直接在创建时一并带上）。
    */
   createStatus(dto: CreateStatusDto): StatusDto {
-    const segmentOwner = ownerOfConfigId(dto.id, "status");
-    if (!segmentOwner) {
-      throw new BizException(BizCode.PARAM_INVALID, `状态 id 必须是${idRuleText("status")}`);
-    }
-    const owner = (dto.owner as ConfigOwnerValue | undefined) ?? segmentOwner;
-    if (owner !== segmentOwner) {
-      throw new BizException(
-        BizCode.PARAM_INVALID,
-        `状态 ${dto.id} 属于${SKILL_OWNER_LABELS[segmentOwner]}段，归属不能填 ${SKILL_OWNER_LABELS[owner] ?? owner}`,
-      );
-    }
-    if (this.statusesRepo.findByKey(dto.id)) {
-      throw new BizException(BizCode.PARAM_INVALID, `状态 ${dto.id} 已存在`);
-    }
+    const id = newUuid();
+    const owner = (dto.owner as ConfigOwnerValue | undefined) ?? "role";
     const row: StatusRow = {
-      id: dto.id,
+      id,
       owner,
-      label: dto.label?.trim() || `状态 ${dto.id}`,
+      label: dto.label?.trim() || `状态 ${id.slice(0, 8)}`,
       icon: dto.icon ?? "",
       duration: dto.duration ?? 10,
       source: dto.source ?? "skill",
       description: dto.description ?? "",
-      effect_id: this.statusEffectIdValue(dto.effectId ?? 0),
+      effect_id: this.statusEffectIdValue(dto.effectId ?? ""),
       levels: serializeLevels(dto.levels),
       control_flags: serializeControl(dto.controlFlags),
       updated_at: Date.now(),
     };
     this.statusesRepo.insert(row);
     this.touchRuntime();
-    return StatusDto.from(this.requireStatus(dto.id), this.effectsMap());
+    return StatusDto.from(this.requireStatus(id), this.effectsMap());
   }
 
   /**
@@ -3466,13 +3632,12 @@ export class GameConfigService {
    * 中的数据」，任意类别的记录都能挂到状态上（类别决定的是技能侧「贴谁 + 用哪个参考物对齐」，
    * 而状态特效永远贴在自己身上，用哪条是运营的美术选择）。
    */
-  private statusEffectIdValue(id: number): number {
-    const value = Math.floor(Number(id) || 0);
-    if (value <= 0) return 0;
-    if (!this.effectsRepo.findById(value)) {
-      throw new BizException(BizCode.PARAM_INVALID, `技能特效 #${value} 不存在`);
+  private statusEffectIdValue(id: string): string {
+    if (!id) return "";
+    if (!this.effectsRepo.findById(id)) {
+      throw new BizException(BizCode.PARAM_INVALID, `技能特效 #${id} 不存在`);
     }
-    return value;
+    return id;
   }
 
   // —— 任务配置（#396：允许动态增删；被进度 / 链前置引用中的行拒删）——
@@ -3539,15 +3704,13 @@ export class GameConfigService {
     return QuestDto.from(this.requireQuest(id));
   }
 
-  /** 新建任务（id 唯一；跨字段校验与 update 同一套） */
+  /** 新建任务（id 由服务端生成 UUID；跨字段校验与 update 同一套） */
   createQuest(dto: CreateQuestDto): QuestDto {
-    if (this.questsRepo.findByKey(dto.id)) {
-      throw new BizException(BizCode.PARAM_INVALID, `任务 ${dto.id} 已存在`);
-    }
+    const id = newUuid();
     const row: QuestRow = {
-      id: dto.id,
+      id,
       kind: dto.kind ?? "main",
-      label: dto.label ?? `任务 ${dto.id}`,
+      label: dto.label ?? `任务 ${id}`,
       description: dto.description ?? "",
       prev_quest_id: dto.prevQuestId ?? "",
       min_level: dto.minLevel ?? 1,
@@ -3564,7 +3727,7 @@ export class GameConfigService {
     };
     this.assertQuestConsistency(row);
     this.questsRepo.insert(row);
-    return QuestDto.from(this.requireQuest(dto.id));
+    return QuestDto.from(this.requireQuest(id));
   }
 
   /**
@@ -3600,12 +3763,10 @@ export class GameConfigService {
   }
 
   createQuestChain(dto: CreateQuestChainDto): QuestChainDto {
-    if (this.questChains.findChain(dto.id)) {
-      throw new BizException(BizCode.PARAM_INVALID, `任务链 ${dto.id} 已存在`);
-    }
+    const id = newUuid();
     const row: QuestChainRow = {
-      id: dto.id,
-      label: dto.label ?? `任务链 ${dto.id}`,
+      id,
+      label: dto.label ?? `任务链 ${id}`,
       kind: dto.kind ?? "main",
       enabled: dto.enabled ?? 1,
       sort_order: dto.sortOrder ?? this.questChains.listChains().length,
@@ -3727,15 +3888,13 @@ export class GameConfigService {
     return AchievementDto.from(this.requireAchievement(id));
   }
 
-  /** 新建成就（id 唯一；跨字段校验与编辑同一套） */
+  /** 新建成就（id 由服务端生成 UUID；跨字段校验与编辑同一套） */
   createAchievement(dto: CreateAchievementDto): AchievementDto {
-    if (this.achievementsRepo.findByKey(dto.id)) {
-      throw new BizException(BizCode.PARAM_INVALID, `成就 ${dto.id} 已存在`);
-    }
+    const id = newUuid();
     const row: AchievementRow = {
-      id: dto.id,
+      id,
       category: dto.category ?? "battle",
-      label: dto.label ?? `成就 ${dto.id}`,
+      label: dto.label ?? `成就 ${id}`,
       description: dto.description ?? "",
       condition_type: dto.condition?.type ?? "kill",
       condition_target: dto.condition?.target ?? "",
@@ -3751,7 +3910,7 @@ export class GameConfigService {
     };
     this.assertAchievementConsistency(row);
     this.achievementsRepo.insert(row);
-    return AchievementDto.from(this.requireAchievement(dto.id));
+    return AchievementDto.from(this.requireAchievement(id));
   }
 
   /**
@@ -3962,7 +4121,7 @@ export class GameConfigService {
     return row;
   }
 
-  private requireTitle(id: number): TitleRow {
+  private requireTitle(id: string): TitleRow {
     const row = this.titles.findById(id);
     if (!row) throw BizException.notFound(BizCode.TITLE_NOT_FOUND, `称号 ${id} 不存在`);
     return row;
@@ -4225,10 +4384,7 @@ export class GameConfigService {
 
   createRedPacket(dto: CreateRedPacketDto): RedPacketDto {
     const draft = redPacketDraftOf(dto.amountYuan);
-    const id = (dto.id ?? "").trim() || draft.id;
-    if (this.redPackets.findByKey(id)) {
-      throw BizException.conflict(BizCode.RED_PACKET_ALREADY_EXISTS, `红包 ${id} 已存在`);
-    }
+    const id = newUuid();
     const row: RedPacketRow = {
       id,
       label: dto.label !== undefined ? dto.label : draft.label,
@@ -4303,15 +4459,15 @@ export class GameConfigService {
     if (dto.titleId) this.assertNobleTitleId(dto.titleId);
     if (dto.effectId) this.assertNobleEffectId(dto.effectId);
     const row: NobleRow = {
-      id: this.nobles.nextId(),
+      id: newUuid(),
       label: dto.label,
       description: dto.description ?? "",
       icon: dto.icon ?? "",
       threshold: dto.threshold,
       status_ids: serializeNobleStatusIds(dto.statusIds),
       discount: parseNobleDiscount(dto.discount ?? 0),
-      title_id: dto.titleId ?? 0,
-      effect_id: dto.effectId ?? 0,
+      title_id: dto.titleId ?? "",
+      effect_id: dto.effectId ?? "",
       updated_at: Date.now(),
     };
     this.nobles.insert(row);
@@ -4320,7 +4476,7 @@ export class GameConfigService {
     return NobleDto.from(this.requireNoble(row.id), this.nobleTitleMap(), this.effectsMap());
   }
 
-  updateNoble(id: number, dto: UpdateNobleDto): NobleDto {
+  updateNoble(id: string, dto: UpdateNobleDto): NobleDto {
     const existing = this.requireNoble(id);
     if (dto.statusIds !== undefined) this.assertNobleStatusIds(dto.statusIds);
     if (dto.titleId !== undefined && dto.titleId) this.assertNobleTitleId(dto.titleId);
@@ -4343,14 +4499,14 @@ export class GameConfigService {
     return NobleDto.from(this.requireNoble(id), this.nobleTitleMap(), this.effectsMap());
   }
 
-  removeNoble(id: number): RemoveNobleResultDto {
+  removeNoble(id: string): RemoveNobleResultDto {
     this.requireNoble(id);
     const { changes } = this.nobles.remove(id);
     this.touchRuntime();
     return { id, removed: changes };
   }
 
-  private requireNoble(id: number): NobleRow {
+  private requireNoble(id: string): NobleRow {
     const row = this.nobles.findByKey(id);
     if (!row) throw BizException.notFound(BizCode.NOBLE_NOT_FOUND, `贵族等级 ${id} 不存在`);
     return row;
@@ -4381,7 +4537,7 @@ export class GameConfigService {
    * 渠道标签与真关联必须说的是同一句话：挂一个 `upgrade` / `grant` 的称号，玩家侧
    * 看到的获取方式就对不上实际发放路径。点名当前渠道让运营先去称号页改，不静默改行。
    */
-  private assertNobleTitleId(titleId: number): void {
+  private assertNobleTitleId(titleId: string): void {
     const row = this.titles.findById(titleId);
     if (!row) {
       throw BizException.conflict(BizCode.NOBLE_STATUS_INVALID, `称号 #${titleId} 不存在 —— 贵族等级只能关联已有称号`);
@@ -4396,12 +4552,12 @@ export class GameConfigService {
   }
 
   /** 贵族真关联的特效必须存在（#1957）：与技能伴随特效同一套存在性校验 */
-  private assertNobleEffectId(effectId: number): void {
+  private assertNobleEffectId(effectId: string): void {
     this.effectValue(effectId);
   }
 
   /** 贵族 DTO 展开关联称号用：一次读全量建 Map（称号是百行级小表，代价可忽略） */
-  private nobleTitleMap(): Map<number, TitleDto> {
+  private nobleTitleMap(): Map<string, TitleDto> {
     return new Map(
       this.titles.list({ page: 1, size: 1_000_000 }).map((row) => [row.id, TitleDto.from(row)]),
     );
@@ -4432,7 +4588,7 @@ export class GameConfigService {
     };
   }
 
-  getLotteryPool(id: number): LotteryPoolDetailDto {
+  getLotteryPool(id: string): LotteryPoolDetailDto {
     const row = this.requireLotteryPool(id);
     return this.lotteryPoolDetailOf(row);
   }
@@ -4445,7 +4601,7 @@ export class GameConfigService {
     const id = this.lottery.transaction(() => {
       this.assertLotteryEnabledCapacity(enabled);
       const row: LotteryPoolRow = {
-        id: this.lottery.maxId(),
+        id: newUuid(),
         name: dto.name,
         cost_bind_gold: dto.costBindGold,
         daily_limit: dto.dailyLimit ?? 0,
@@ -4461,7 +4617,7 @@ export class GameConfigService {
     return this.getLotteryPool(id);
   }
 
-  updateLotteryPool(id: number, dto: UpdateLotteryPoolDto): LotteryPoolDetailDto {
+  updateLotteryPool(id: string, dto: UpdateLotteryPoolDto): LotteryPoolDetailDto {
     this.lottery.transaction(() => {
       const existing = this.requireLotteryPool(id);
       const enabled = dto.enabled === undefined ? existing.enabled : dto.enabled ? 1 : 0;
@@ -4482,7 +4638,7 @@ export class GameConfigService {
   }
 
   /** 连删物品行；限抽计数是运行时数据，没人读、随天号自然作废，不清 */
-  removeLotteryPool(id: number): RemoveLotteryPoolResultDto {
+  removeLotteryPool(id: string): RemoveLotteryPoolResultDto {
     this.requireLotteryPool(id);
     const removedItems = this.lottery.countItems(id);
     const { changes } = this.lottery.remove(id);
@@ -4490,14 +4646,14 @@ export class GameConfigService {
     return { id, removed: changes, removedItems };
   }
 
-  saveLotteryPoolItems(id: number, dto: SaveLotteryItemsDto): LotteryPoolDetailDto {
+  saveLotteryPoolItems(id: string, dto: SaveLotteryItemsDto): LotteryPoolDetailDto {
     this.requireLotteryPool(id);
     this.assertLotteryItems(dto.items);
     this.lottery.replaceItems(id, dto.items);
     return this.getLotteryPool(id);
   }
 
-  private requireLotteryPool(id: number): LotteryPoolRow {
+  private requireLotteryPool(id: string): LotteryPoolRow {
     const row = this.lottery.findByKey(id);
     if (!row) throw BizException.notFound(BizCode.LOTTERY_POOL_NOT_FOUND, `奖池 ${id} 不存在`);
     return row;

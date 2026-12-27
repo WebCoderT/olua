@@ -24,12 +24,11 @@ const TYPE_OPTIONS = Object.entries(TYPE_LABELS);
  * 物品与材料配置管理（#255 / #2352，养成配置第六页）
  *
  * **只收 MATERIAL / OTHER 大类**（装备 / 药品字段形态不同，各有自己的表与页面）；
- * #2352 起可新建 / 编辑 / 删除条目：删除只删配置行、不碰玩家存档（背包里的旧 id 变认不出的道具），
- * 若 id 还被掉落表 / 礼包引用，运营需先清理引用。
+ * #2352 起可新建 / 编辑 / 删除条目：新建时 id 由服务端分配（UUID，不用手填），删除只删配置行、
+ * 不碰玩家存档（背包里的旧 id 变认不出的道具）。若 id 还被掉落表 / 礼包引用，运营需先清理引用。
  * `type` / `level` 建完不开放编辑（大类与等级属客户端结构约定）。
  * 商城售价不在这里（唯一写入口归商城定价管理）。写操作要 `gameConfig:write`。
  */
-const ITEM_ID_PATTERN = /^[a-z0-9][a-z0-9_]{1,63}$/;
 const CREATABLE_TYPES = ["material", "other"];
 
 export function ItemsPage() {
@@ -126,20 +125,19 @@ export function ItemsPage() {
     }
   };
 
-  /** 打开新建弹窗：id / 大类 / 等级只在新建时给初值，名称必填 */
+  /** 打开新建弹窗：大类 / 等级只在新建时给初值，名称必填（id 由服务端分配） */
   const openCreate = () => {
     setEditing(null);
     setForm({ id: "", type: "material", label: "", description: "", icon: "", level: 0, sellPrice: 0, maxStack: 99, bindOnDrop: false, borderKey: "", borderEffect: null, updatedAt: 0 });
     setSubmitting(false);
   };
 
-  /** 新建物品：id 重复 → 409（50059），仅提交服务端 CreateItem 接受的字段 */
+  /** 新建物品：仅提交服务端 CreateItem 接受的字段（id 服务端生成） */
   const submitCreate = async () => {
     if (!form || !createValid) return;
     setSubmitting(true);
     try {
       await itemsApi.create({
-        id: form.id.trim(),
         type: form.type,
         label: form.label.trim(),
         description: form.description,
@@ -173,7 +171,7 @@ export function ItemsPage() {
     }
   };
 
-  const createValid = Boolean(form) && ITEM_ID_PATTERN.test(form?.id.trim() ?? "") && CREATABLE_TYPES.includes(form?.type ?? "") && Boolean(form?.label.trim());
+  const createValid = Boolean(form) && CREATABLE_TYPES.includes(form?.type ?? "") && Boolean(form?.label.trim());
   const editValid = Boolean(form?.label.trim());
 
   return (
@@ -283,7 +281,7 @@ export function ItemsPage() {
           hint={
             editing
               ? "部分更新：只提交下方字段；大类与等级需求不开放编辑。"
-              : "id 全局唯一（小写字母数字下划线 2~64 字）；大类只在材料 / 其它中选，建完不可改。"
+              : "id 由服务端生成（UUID）；大类只在材料 / 其它中选，建完不可改。"
           }
           size="lg"
           /* Esc 先到编辑弹窗：图片选择器开着时不能让编辑弹窗一起关（改了一半的内容会丢） */
@@ -309,14 +307,7 @@ export function ItemsPage() {
         >
           <div className="flex flex-col gap-3">
             {editing ? null : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Field label="物品 id" hint="小写字母数字下划线，2~64 字">
-                  <Input
-                    value={form.id}
-                    placeholder="如 material_crystal"
-                    onChange={(event) => setForm({ ...form, id: event.target.value })}
-                  />
-                </Field>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="大类">
                   <Select value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })}>
                     {CREATABLE_TYPES.map((value) => (

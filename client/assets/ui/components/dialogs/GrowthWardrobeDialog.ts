@@ -21,6 +21,9 @@ import type { TitleLevelConfig } from "../../../types/title";
 /** 总览列表里的档位配置（称号 / 战魂：label / description / attributes 同形） */
 type WardrobeLevelConfig = TitleLevelConfig | SoulLevelConfig;
 
+/** 档位键：称号是行 id（UUID 字符串），战魂是阶数（数字） */
+type WardrobeKey = string | number;
+
 /**
  * 两个总览弹窗的差异点（称号总览 / 战魂总览共用同一份引擎）
  *
@@ -33,14 +36,20 @@ export interface GrowthWardrobeConfig {
   chain: readonly WardrobeLevelConfig[];
   catalog?: readonly WardrobeLevelConfig[];
   ownedOf?: (role: Role, item: WardrobeLevelConfig) => boolean;
-  keyOf: (item: WardrobeLevelConfig) => number;
-  getLevel(key: number): WardrobeLevelConfig | null;
+  keyOf: (item: WardrobeLevelConfig) => WardrobeKey;
+  getLevel(key: string): WardrobeLevelConfig | null;
+  /**
+   * 「不佩戴 / 未选择」的哨兵键：称号是空串（没有第 0 档），战魂是 0
+   *
+   * 引擎里「选中项是不是空卡」一律按它判，不能写 `key > 0`（字符串键比不了大小）。
+   */
+  emptyKey: WardrobeKey;
   attributeLabels: ReadonlyArray<{ key: string; label: string }>;
   /** 中栏展示物换帧（prefab 的空槽上播，不新建节点；同档跳过由引擎判） */
   playAnimation(node: Node, config: WardrobeLevelConfig, key: string): string;
-  progressOf(role: Role): number;
-  wornOf(role: Role): number;
-  effectiveOf(role: Role): number;
+  progressOf(role: Role): WardrobeKey;
+  wornOf(role: Role): WardrobeKey;
+  effectiveOf(role: Role): WardrobeKey;
   bodyKind: "title" | "soul";
 }
 
@@ -104,7 +113,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
   protected retainDialogOnClose = true;
 
   /** 当前展示档（打开时取当前佩戴 / 生效 / 进度档；点左侧卡片可切换） */
-  private selected = 0;
+  private selected: WardrobeKey = "";
   /** 左侧卡片池（下标 = catalog 序，首枚 = 「未选择」空卡；只建一次） */
   private listCards: Array<{ node: Node; item: WardrobeLevelConfig | null; index: number; cardView: Card }> = [];
   /** prefab 本体（静态件引用都挂在它身上） */
@@ -127,7 +136,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
   protected reset() {
     this.listCards = [];
     this.view = null;
-    this.selected = 0;
+    this.selected = this.config.emptyKey;
     this.animationKey = "";
   }
 
@@ -144,7 +153,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
   /** 重开（缓存命中）：只重置展示档并填数据，不重建任何节点 */
   private reopen() {
     const role = StorageManager.findOnlineRole();
-    this.selected = role ? this.defaultSelected(role) : 0;
+    this.selected = role ? this.defaultSelected(role) : this.config.emptyKey;
     this.refresh();
   }
 
@@ -192,7 +201,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
       const cardView = node.getComponent(Card);
       if (!cardView) throw new Error(`[${this.config.kind}-wardrobe] Card.prefab 缺 Card 组件`);
       node.name = item ? `${this.config.layout.list.name}_${this.config.keyOf(item)}` : `${this.config.layout.list.name}_none`;
-      const key = item ? this.config.keyOf(item) : 0;
+      const key = item ? this.config.keyOf(item) : this.config.emptyKey;
       node.on(Node.EventType.TOUCH_END, () => this.select(key), this);
       SoundManager.bindClick(node);
       blockClickThrough(node);
@@ -203,7 +212,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
   }
 
   /** 选中某档：只切展示档并重刷，不重建列表 */
-  private select(key: number) {
+  private select(key: WardrobeKey) {
     if (this.selected === key) return;
     this.selected = key;
     this.refresh();
@@ -212,10 +221,11 @@ export class GrowthWardrobeDialog extends BaseDialog {
   /** 佩戴 / 生效（服务端权威） */
   private async wear(slot: "worn" | "effective") {
     const level = this.selected;
-    if (level === 0 && slot === "effective") return;
+    const isEmpty = level === this.config.emptyKey;
+    if (isEmpty && slot === "effective") return;
     const role = StorageManager.findOnlineRole();
-    const item = level > 0 ? this.config.getLevel(level) : null;
-    if (level > 0 && (!role || !item || !this.isOwned(role, item))) return;
+    const item = isEmpty ? null : this.config.getLevel(String(level));
+    if (!isEmpty && (!role || !item || !this.isOwned(role, item))) return;
     if (await StorageManager.wearGrowth(this.config.kind, slot, level)) {
       if (slot === "worn") {
         if (this.config.kind === "title") RoleUIManager.updateTitleShow();
@@ -225,15 +235,15 @@ export class GrowthWardrobeDialog extends BaseDialog {
     }
   }
 
-  private defaultSelected(role: Role): number {
-    const onChain = (key: number) => key > 0 && this.config.chain.some((item) => this.config.keyOf(item) === key);
+  private defaultSelected(role: Role): WardrobeKey {
+    const onChain = (key: WardrobeKey) => key !== this.config.emptyKey && this.config.chain.some((item) => this.config.keyOf(item) === key);
     const worn = this.config.wornOf(role);
     if (onChain(worn)) return worn;
     const effective = this.config.effectiveOf(role);
     if (onChain(effective)) return effective;
     const progress = this.config.progressOf(role);
     if (onChain(progress)) return progress;
-    return 0;
+    return this.config.emptyKey;
   }
 
   /** 整体刷新：动画换帧 / 信息 / 属性只写文本，双按钮只改文字与置灰，不建节点 */
@@ -241,7 +251,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
     const role = StorageManager.findOnlineRole();
     const view = this.view;
     if (!role || !view) return;
-    const config = this.selected > 0 ? this.config.getLevel(this.selected) : null;
+    const config = this.selected === this.config.emptyKey ? null : this.config.getLevel(String(this.selected));
     const owned = !!config && this.isOwned(role, config);
     const worn = this.config.wornOf(role);
     const effective = this.config.effectiveOf(role);
@@ -249,7 +259,7 @@ export class GrowthWardrobeDialog extends BaseDialog {
     // 左：卡片只按数据刷状态（池只建一次，不重建节点）
     for (const card of this.listCards) {
       if (!isValid(card.node)) continue;
-      const key = card.item ? this.config.keyOf(card.item) : 0;
+      const key = card.item ? this.config.keyOf(card.item) : this.config.emptyKey;
       const cardOwned = card.item ? this.isOwned(role, card.item) : true;
       const stateText = !card.item
         ? getText("label_wardrobe_state_none")
@@ -293,26 +303,27 @@ export class GrowthWardrobeDialog extends BaseDialog {
     });
 
     // 双按钮：文案随状态换、置灰走 setInteractable（不改 UI 样式 / 不切三态节点）
-    const wearText = this.selected === 0
+    const noneSelected = this.selected === this.config.emptyKey;
+    const wearText = noneSelected
       ? getText("label_wardrobe_state_none")
       : this.selected === worn
         ? getText("label_wardrobe_wear_off")
         : getText("label_wardrobe_wear_on");
-    const effectiveText = this.selected === 0
+    const effectiveText = noneSelected
       ? getText("label_wardrobe_state_none")
       : this.selected === effective
         ? getText("label_wardrobe_effective_off")
         : getText("label_wardrobe_effective_on");
     view.wearButton?.setText(wearText);
-    view.wearButton?.setInteractable(this.selected === 0 || owned);
+    view.wearButton?.setInteractable(noneSelected || owned);
     view.effectiveButton?.setText(effectiveText);
-    view.effectiveButton?.setInteractable(this.selected > 0 && owned);
+    view.effectiveButton?.setInteractable(!noneSelected && owned);
   }
 
   /** 中栏来源行文案（沿用原判据） */
   private sourceText(role: Role): string {
     const key = this.config.kind === "title" ? "label_wardrobe_source_title" : "label_wardrobe_source_soul";
-    if (this.selected === 0) return getText("label_wardrobe_source_none");
+    if (this.selected === this.config.emptyKey) return getText("label_wardrobe_source_none");
     const index = this.config.chain.findIndex((item) => this.config.keyOf(item) === this.selected);
     if (index < 0) return getText("label_wardrobe_source_locked");
     const worn = this.config.wornOf(role);
@@ -330,12 +341,13 @@ export class GrowthWardrobeDialog extends BaseDialog {
     return getText(key, { index: `${index + 1}`, state });
   }
 
-  private chainOwned(role: Role, key: number): boolean {
+  private chainOwned(role: Role, key: WardrobeKey): boolean {
     const progress = this.config.progressOf(role);
     const currentIndex = this.config.chain.findIndex((item) => this.config.keyOf(item) === progress);
     const index = this.config.chain.findIndex((item) => this.config.keyOf(item) === key);
     if (index < 0) return false;
-    return currentIndex >= 0 ? index <= currentIndex : key <= progress;
+    // 进度不在链上（未激活）时链上一档都没到；键是 UUID，不能比大小，只能比链下标
+    return currentIndex >= 0 && index <= currentIndex;
   }
 
   private isOwned(role: Role, item: WardrobeLevelConfig): boolean {

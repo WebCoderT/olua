@@ -89,6 +89,8 @@ export const AUDIT_TARGET_TYPES = [
   "teleport",
   // 世界地图（#1470）：节点摆位 + 连线；改世界地图结构要能单独筛出来
   "world_map",
+  // 副本配置（dungeons）：门槛 / 次数 / 通关条件与奖励，改一次要能单独筛出来
+  "dungeon",
   // 配置版本链（#882）：回滚是一次改全部配置表，审计里必须能单独筛出来
   "config",
 ] as const;

@@ -20,7 +20,7 @@ export class MapTeleportRepository {
   constructor(private readonly db: DatabaseService) {}
 
   /** 按行 id 取一条（改 / 删前确认存在，且必须属于路径里那张图） */
-  findById(id: number): MapTeleportRow | null {
+  findById(id: string): MapTeleportRow | null {
     return this.db.get<MapTeleportRow>("SELECT * FROM map_teleports WHERE id = ?", [id]) ?? null;
   }
 
@@ -37,11 +37,12 @@ export class MapTeleportRepository {
   }
 
   /** 插入一行，返回带 id 的完整行（接口要回显，别让客户端再猜一次 id） */
-  insert(row: Omit<MapTeleportRow, "id">): MapTeleportRow {
-    const id = this.db.insertReturningId(
-      `INSERT INTO map_teleports (map_id, teleport_id, label, x, y, to_map_id, land_x, land_y, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [row.map_id, row.teleport_id, row.label, row.x, row.y, row.to_map_id, row.land_x, row.land_y, row.updated_at],
+  insert(row: MapTeleportRow): MapTeleportRow {
+    const id = row.id;
+    this.db.run(
+      `INSERT INTO map_teleports (id, map_id, teleport_id, label, x, y, to_map_id, land_x, land_y, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.map_id, row.teleport_id, row.label, row.x, row.y, row.to_map_id, row.land_x, row.land_y, row.updated_at],
     );
     const created = this.findById(id);
     if (!created) throw new Error(`传送点放置刚插入却读不回来（id=${id}），库状态异常`);
@@ -59,13 +60,13 @@ export class MapTeleportRepository {
   }
 
   /** 删一行，返回是否真的删掉了（0 = 本来就不存在） */
-  remove(id: number): boolean {
+  remove(id: string): boolean {
     return this.db.execute("DELETE FROM map_teleports WHERE id = ?", [id]).changes > 0;
   }
 
   /** 一张图的全部放置（按 id 升序 = 放置顺序，画布与列表的顺序都可复现） */
   listByMap(mapId: string): MapTeleportRow[] {
-    return this.db.all<MapTeleportRow>("SELECT * FROM map_teleports WHERE map_id = ? ORDER BY id ASC", [mapId]);
+    return this.db.all<MapTeleportRow>("SELECT * FROM map_teleports WHERE map_id = ? ORDER BY rowid ASC", [mapId]);
   }
 
   /**

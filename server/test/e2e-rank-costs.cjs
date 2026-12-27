@@ -263,7 +263,7 @@ const CODE = {
     await patchRole({ level: 1, bindGold: 100, bag: [{ row: 0, col: 1, id: "mat_rank_token", count: 2 }] }, "元宝与道具齐备");
     const okUp = await upgrade(1);
     checkEqual(okUp.code, CODE.ok, "元宝与道具齐备 → 晋升成功", okUp.message);
-    checkEqual(okUp.data && okUp.data.gainedLevel, 1, "回执 gainedLevel=1");
+    checkEqual(okUp.data && okUp.data.gainedLevel, "1", "回执 gainedLevel=\"1\"（等级键字符串化）");
     checkEqual(rankOf(okUp.data), 1, "阶位升到 1 阶");
     checkEqual(bindGoldOf(okUp.data), 0, "绑定元宝扣掉 100（100 → 0）");
     checkEqual(bagCount(okUp.data, "mat_rank_token"), 0, "道具扣掉 2 件（2 → 0）");

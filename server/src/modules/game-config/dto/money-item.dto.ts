@@ -1,10 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import {
   MONEY_AMOUNT_MAX,
   MONEY_ITEM_DESCRIPTION_MAX,
-  MONEY_ITEM_ID_PATTERN,
   MONEY_ITEM_LABEL_MAX,
   MONEY_ITEM_STACK_MAX,
   MONEY_KINDS,
@@ -100,11 +99,6 @@ export class CreateMoneyItemDto {
     description: "物品 id（缺省 = money_<货币>_<面值>，如 money_bind_gold_100）；小写字母开头、字母数字下划线",
     maxLength: 64,
   })
-  @IsOptional()
-  @IsString({ message: "id 必须是字符串" })
-  @Matches(MONEY_ITEM_ID_PATTERN, { message: "id 只能用小写字母、数字与下划线，且以字母开头" })
-  id?: string;
-
   @ApiProperty({ description: "货币类型：bindGold（绑定元宝，唯一货币）" })
   @IsIn([...MONEY_KINDS], { message: "货币类型取值不合法" })
   currency: MoneyKind;

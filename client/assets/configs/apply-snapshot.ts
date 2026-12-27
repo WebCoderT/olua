@@ -22,6 +22,7 @@ import {
   applyLevelScrollRows,
   applySkillBookRows,
   applyReturnStoneRows,
+  applyDungeonRows,
   applyRedPacketRows,
   applyMoneyItemRows,
   applyGiftPackRows,
@@ -248,9 +249,10 @@ const CARD_QUALITY_CATEGORY = {
 function applyCardCollection(rows: readonly MonsterCard[]): void {
   const next = rows
     .map((row): CardCollectionEntry | null => {
-      const id = Number(String(row.id).replace(/^card_/, ""));
+      // id 已是 UUID 字符串（#全库 UUID）：不再剥 `card_` 前缀、不再转数字，直接原样透传
+      const id = String(row.id ?? "");
       const category = CARD_QUALITY_CATEGORY[row.quality as 1 | 2 | 3 | 4 | 5];
-      if (!Number.isFinite(id) || !id || !category) return null;
+      if (!id || !category) return null;
       return {
         id,
         name: row.label,
@@ -292,6 +294,8 @@ export function applyContentSnapshot(snapshot: GameConfigSnapshot): void {
   // #1780：回城石（回某一张安全地图的复活点）—— 同样必须在 rebuildItemIndex 之前落库，
   // 否则背包格里解析不出名字与图标（能存 id、却点不动）
   applyReturnStoneRows(snapshot.returnStones);
+  // 副本配置（后台「副本配置」页）：入口陈列用，与物品总表无关；放在这里与快照段顺序一致
+  applyDungeonRows(snapshot.dungeons);
   // #1798：红包（额度按「元」配置）—— 同样必须在 rebuildItemIndex 之前落库
   applyRedPacketRows(snapshot.redPackets);
   // #2170：礼包 —— 同样必须在 rebuildItemIndex 之前落库，否则背包里解析不出名字与图标

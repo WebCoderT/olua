@@ -389,9 +389,9 @@ export type GrowthUpgradeResult = {
    */
   consumed: number;
   /**
-   * 到达的阶位
+   * 到达的阶位（称号 = title id；战魂 / 军衔 = 阶数字符串）
    */
-  gainedLevel: number;
+  gainedLevel: string;
   /**
    * 到达阶位的名称（称号名 / 战魂阶名 / 军衔衔名）
    */
@@ -404,9 +404,9 @@ export type GrowthUpgrade = {
    */
   kind: "title" | "soul" | "rank";
   /**
-   * 目标阶位（必须是升级链上当前阶位的下一阶，防跳级）
+   * 目标阶位（必须是升级链上当前阶位的下一阶，防跳级）：称号传 title 的行 id，战魂 / 军衔传阶数（字符串形式）
    */
-  targetLevel: number;
+  targetLevel: string;
   /**
    * 修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档（B62 / #820）
    */
@@ -423,9 +423,9 @@ export type GrowthWear = {
    */
   slot: "worn" | "effective";
   /**
-   * 目标档位：worn 允许 0（不佩戴，隐藏外显）；effective 必须 ≥1 且为已获得的档位
+   * 目标档位：称号传 title 的行 id（worn 允许空串 = 不佩戴）；战魂传阶数（字符串形式，0 = 不佩戴）；effective 必须已获得
    */
-  level: number;
+  level: string;
   /**
    * 修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档（B62 / #820）
    */
@@ -591,7 +591,7 @@ export type LotteryPoolView = {
   /**
    * 奖池 id
    */
-  id: number;
+  id: string;
   /**
    * 奖池名
    */
@@ -659,7 +659,7 @@ export type LotteryDraw = {
   /**
    * 奖池 id
    */
-  poolId: number;
+  poolId: string;
   /**
    * 抽数（十连逐次独立 roll、可重复；一次落库，背包放不下整单拒绝）
    */
@@ -1724,7 +1724,7 @@ export type SkillUpgradeResult = {
 
 export type SkillUpgrade = {
   /**
-   * 要升的技能 id（必须是已学会的技能，见 `data.skills`）
+   * 要升的技能 id（UUID，必须是已学会的技能，见 `data.skills`）
    */
   skillId: string;
   /**
@@ -2805,9 +2805,9 @@ export type RolePatchPayload = {
    */
   soulOfWar?: number;
   /**
-   * 称号等级
+   * 称号 id（titles 表主键，空串 = 未激活）
    */
-  title?: number;
+  title?: string;
   /**
    * 军衔阶数
    */
@@ -3476,7 +3476,7 @@ export type DropClearRequestView = {
   /**
    * 请求 id（POST 的返回里给的就是它）
    */
-  id: number;
+  id: string;
   /**
    * 地图 id
    */
@@ -3666,7 +3666,7 @@ export type DropRecord = {
   /**
    * 自增 id（同一毫秒的多条靠它稳定排序）
    */
-  id: number;
+  id: string;
   /**
    * 掉落 id（`d_<区>_<图>_<序号>`）
    */
@@ -3834,7 +3834,7 @@ export type DropClearResult = {
   /**
    * 请求 id（拿它去概况的 `clears` 里看执行结果）
    */
-  requestId: number;
+  requestId: string;
   /**
    * 地图 id
    */
@@ -4222,7 +4222,7 @@ export type LotteryPool = {
   /**
    * 奖池 id（服务端分配，新建时不用传）
    */
-  id: number;
+  id: string;
   /**
    * 奖池名
    */
@@ -4303,7 +4303,7 @@ export type LotteryPoolDetail = {
   /**
    * 奖池 id（服务端分配，新建时不用传）
    */
-  id: number;
+  id: string;
   /**
    * 奖池名
    */
@@ -4411,7 +4411,7 @@ export type RemoveLotteryPoolResult = {
   /**
    * 被删除的奖池 id
    */
-  id: number;
+  id: string;
   /**
    * 实际删除的池行数（正常为 1）
    */
@@ -4508,9 +4508,9 @@ export type SamsaraCost = {
 
 export type SamsaraPath = {
   /**
-   * 行 id（服务端 max(id)+1 分配，删后不复用）
+   * 行 id（服务端生成的 UUID）
    */
-  id: number;
+  id: string;
   /**
    * 展示名，如「畜生道」
    */
@@ -4564,7 +4564,7 @@ export type ReorderSamsara = {
   /**
    * 按新顺序排列的全部行 id（不多、不少、不重复）
    */
-  ids: number[];
+  ids: string[];
 };
 
 export type SamsaraCostInput = {
@@ -4628,7 +4628,7 @@ export type RemoveSamsaraPathResult = {
   /**
    * 被删掉的行 id
    */
-  id: number;
+  id: string;
   /**
    * 实际删除的道行数（正常为 1）
    */
@@ -4682,7 +4682,7 @@ export type AchievementRewards = {
 
 export type Achievement = {
   /**
-   * 成就 id（语义串，如 ach_kill_10）
+   * 成就 id（UUID，服务端生成）
    */
   id: string;
   /**
@@ -4832,10 +4832,6 @@ export type CreateAchievement = {
    * 未达成时是否默认折叠
    */
   hidden?: boolean;
-  /**
-   * 成就 id（唯一；语义串，如 ach_kill_10）
-   */
-  id: string;
 };
 
 export type ItemCost = {
@@ -4919,7 +4915,7 @@ export type Title = {
   /**
    * 行 id（#1727 起由服务端分配，运营不填也改不了；序号本身没有业务含义）
    */
-  id: number;
+  id: string;
   /**
    * 名称
    */
@@ -5000,7 +4996,7 @@ export type TitleUpgradeOrder = {
   /**
    * 重排后的称号行 id 全序列（须与当前 upgrade 渠道的 id 集合完全一致）
    */
-  ids: number[];
+  ids: string[];
 };
 
 export type ItemCostInput = {
@@ -5341,9 +5337,9 @@ export type EffectOffset = {
 
 export type Effect = {
   /**
-   * 自增 id（技能的「动作伴随特效」与状态的身上特效都引用它；#1742）
+   * 特效记录 id（UUID；技能的「动作伴随特效」与状态的身上特效都引用它；#1742）
    */
-  id: number;
+  id: string;
   /**
    * 显示名（技能页下拉与列表显示它）
    */
@@ -5619,15 +5615,15 @@ export type UpdateSkill = {
    */
   action?: string;
   /**
-   * 动作伴随特效：引用一条特效记录的 id（#1742）。0 = 取消配置（只播动作）；不传则不改
+   * 动作伴随特效：引用一条特效记录的 id（#1742）。空串 = 取消配置（只播动作）；不传则不改
    */
-  effectId?: number;
+  effectId?: string;
   /**
    * 目标伴随特效：引用一条特效记录的 id（#1752）。0 = 取消配置；不传则不改。
    *
    * 与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— 单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。
    */
-  targetEffectId?: number;
+  targetEffectId?: string;
   /**
    * 释放音效（#1767）：`audio/` 下的资源相对路径、带扩展名（如 `audio/skill-1000.wav`）；空串 = 不播。只能英文文件名，扩展名限 wav / mp3 / ogg / m4a
    */
@@ -5764,15 +5760,15 @@ export type CreateSkill = {
    */
   action?: string;
   /**
-   * 动作伴随特效：引用一条特效记录的 id（#1742）。0 = 取消配置（只播动作）；不传则不改
+   * 动作伴随特效：引用一条特效记录的 id（#1742）。空串 = 取消配置（只播动作）；不传则不改
    */
-  effectId?: number;
+  effectId?: string;
   /**
    * 目标伴随特效：引用一条特效记录的 id（#1752）。0 = 取消配置；不传则不改。
    *
    * 与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— 单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。
    */
-  targetEffectId?: number;
+  targetEffectId?: string;
   /**
    * 释放音效（#1767）：`audio/` 下的资源相对路径、带扩展名（如 `audio/skill-1000.wav`）；空串 = 不播。只能英文文件名，扩展名限 wav / mp3 / ogg / m4a
    */
@@ -5874,11 +5870,7 @@ export type CreateSkill = {
    */
   pullDistance?: number;
   /**
-   * 技能 id（角色 1000~8999 / 怪物 9000~9999），如 "9012" / "1012"
-   */
-  id: string;
-  /**
-   * 归属：role / monster（缺省按 id 段推断）
+   * 归属：role / monster（缺省 role）
    */
   owner?: "role" | "monster";
 };
@@ -5977,7 +5969,7 @@ export type Status = {
   /**
    * 身上持续特效：关联的「技能特效」记录 id（#1685；0 = 没配，只在图标栏显示）。资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录 —— 状态侧不再有自己的资源路径与挂点
    */
-  effectId: number;
+  effectId: string;
   /**
    * 被引用的那条特效记录（id 展开；0 或记录已删 = null）
    */
@@ -6039,7 +6031,7 @@ export type UpdateStatus = {
   /**
    * 身上持续特效：选一条「技能特效」记录（#1685，**不限类别**；资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里配）。0 = 取消配置。不传 = 不改
    */
-  effectId?: number;
+  effectId?: string;
   /**
    * 按技能等级的面板属性倍率（整份替换：不传则不改；最多 50 档）
    */
@@ -6074,7 +6066,7 @@ export type CreateStatus = {
   /**
    * 身上持续特效：选一条「技能特效」记录（#1685，**不限类别**；资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里配）。0 = 取消配置。不传 = 不改
    */
-  effectId?: number;
+  effectId?: string;
   /**
    * 按技能等级的面板属性倍率（整份替换：不传则不改；最多 50 档）
    */
@@ -6084,11 +6076,7 @@ export type CreateStatus = {
    */
   controlFlags?: StatusControl;
   /**
-   * 状态 id（角色 2000~8999 / 怪物 9000~9999），如 "2003" / "9003"
-   */
-  id: string;
-  /**
-   * 归属：role / monster（缺省按 id 段推断）
+   * 归属：role / monster（缺省 role）
    */
   owner?: "role" | "monster";
 };
@@ -6202,7 +6190,7 @@ export type EffectDeleted = {
   /**
    * 被删掉的记录 id
    */
-  id: number;
+  id: string;
   /**
    * 是否删除成功（引用检查通过才会走到这里）
    */
@@ -6490,11 +6478,7 @@ export type CreateEquipment = {
   /**
    * 装备 id（可省 —— 缺省按 `部位_序号` 生成，如 cloth_33）。手填要求：小写字母开头，只含小写字母 / 数字 / 下划线，≤40 字符；撞已有 id → 409（`50039`）
    */
-  id?: string;
-  /**
-   * 部位（EQUIPMENT_TYPE 的枚举值，取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）—— 决定角色弹窗里的槽位
-   */
-  slot: string;
+  slot?: string;
   /**
    * 名称（如「青铜重甲」；1~50 字，前后缀由客户端拼在名字前后）
    */
@@ -7297,10 +7281,6 @@ export type ItemPage = {
 
 export type CreateItem = {
   /**
-   * 物品 id（小写字母数字下划线，2~64 字；全局唯一）
-   */
-  id: string;
-  /**
    * 物品大类：material（材料）/ other（其他）
    */
   type: string;
@@ -7446,11 +7426,7 @@ export type CreateMoneyItem = {
   /**
    * 物品 id（缺省 = money_<货币>_<面值>，如 money_bind_gold_100）；小写字母开头、字母数字下划线
    */
-  id?: string;
-  /**
-   * 货币类型：bindGold（绑定元宝，唯一货币）
-   */
-  currency: string;
+  currency?: string;
   /**
    * 单件入账金额（1 ~ 1000000）
    */
@@ -7618,10 +7594,6 @@ export type GiftPackPage = {
 
 export type CreateGiftPack = {
   /**
-   * 礼包 id（小写字母开头，字母数字下划线）
-   */
-  id: string;
-  /**
    * 名称
    */
   label: string;
@@ -7775,11 +7747,7 @@ export type CreateLevelScroll = {
   /**
    * 物品 id（缺省按等级区间派生）；小写字母开头、字母数字下划线
    */
-  id?: string;
-  /**
-   * 可用等级下限（含）
-   */
-  minLevel: number;
+  minLevel?: number;
   /**
    * 可用等级上限（含），必须不小于下限
    */
@@ -7919,10 +7887,6 @@ export type SkillBookPage = {
 };
 
 export type CreateSkillBook = {
-  /**
-   * 物品 id（小写字母开头、字母数字下划线）
-   */
-  id: string;
   /**
    * 技能书名称
    */
@@ -8177,13 +8141,9 @@ export type ReturnStonePage = {
 
 export type CreateReturnStone = {
   /**
-   * 物品 id（缺省按目标图派生 return_stone_<图 id>）；小写字母开头、字母数字下划线
+   * 回城石 id（UUID，由服务端分配；入参里的 id 会被忽略）
    */
-  id?: string;
-  /**
-   * 目标安全地图 id（必须是 maps 里 type = 0 的图）
-   */
-  targetMapId: string;
+  targetMapId?: string;
   /**
    * 名称（缺省按目标图派生「回城石·图名」）
    */
@@ -8252,6 +8212,376 @@ export type RemoveReturnStoneResult = {
   removed: number;
 };
 
+export type DungeonCondition = {
+  /**
+   * 条件类型：clear_all 清光全场（击杀数达到进本那一刻本场的怪物总数）
+   */
+  type: "clear_all";
+};
+
+export type DungeonRewardItem = {
+  /**
+   * 物品 id
+   */
+  goodId: string;
+  /**
+   * 数量
+   */
+  count: number;
+};
+
+export type DungeonRewards = {
+  /**
+   * 绑定元宝
+   */
+  bindGold: number;
+  /**
+   * 经验
+   */
+  exp: number;
+  /**
+   * 物品清单
+   */
+  items: DungeonRewardItem[];
+};
+
+export type Dungeon = {
+  /**
+   * 副本 id（服务端分配的 UUID，建后不可改）
+   */
+  id: string;
+  /**
+   * 名称
+   */
+  label: string;
+  /**
+   * 描述
+   */
+  description: string;
+  /**
+   * 排序值（越小越靠前）
+   */
+  sort: number;
+  /**
+   * 是否上架（false = 客户端不显示入口，已开的场次不受影响）
+   */
+  enabled: boolean;
+  /**
+   * 模式：solo 单人副本 / party 组队副本
+   */
+  mode: "solo" | "party";
+  /**
+   * 副本底图 id（maps.id；必须是地图类型为「副本地图」的图）
+   */
+  mapId: string;
+  /**
+   * 进本落点 x（空 = 用底图出生点）
+   */
+  entryX?: unknown | null;
+  /**
+   * 进本落点 y（空 = 用底图出生点）
+   */
+  entryY?: unknown | null;
+  /**
+   * 散场回哪张图（空 = 进本前那张图，兜底底图公共线）
+   */
+  originMapId: string;
+  /**
+   * 时限（毫秒；到期未通关 = 失败收场）
+   */
+  ttlMs: number;
+  /**
+   * 进入等级门槛
+   */
+  minLevel: number;
+  /**
+   * 每人每日次数（0 = 不限；进本即扣）
+   */
+  dailyLimit: number;
+  /**
+   * 最少人数（单人副本恒为 1）
+   */
+  minPlayers: number;
+  /**
+   * 最多人数（单人副本恒为 1）
+   */
+  maxPlayers: number;
+  /**
+   * 通关要求（全部满足才算通关；当前只有清光全场）
+   */
+  clearConditions: DungeonCondition[];
+  /**
+   * 通关奖励
+   */
+  clearRewards: DungeonRewards;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type DungeonPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的副本定义
+   */
+  list: Dungeon[];
+};
+
+export type DungeonConditionEdit = {
+  /**
+   * 条件类型：clear_all（清光全场）
+   */
+  type: "clear_all";
+};
+
+export type DungeonRewardItemEdit = {
+  /**
+   * 物品 id
+   */
+  goodId: string;
+  /**
+   * 数量（1~9999）
+   */
+  count: number;
+};
+
+export type DungeonRewardsEdit = {
+  /**
+   * 绑定元宝（≥0）
+   */
+  bindGold?: number;
+  /**
+   * 经验（≥0）
+   */
+  exp?: number;
+  /**
+   * 物品清单（≤20 条）
+   */
+  items?: DungeonRewardItemEdit[];
+};
+
+export type CreateDungeon = {
+  /**
+   * 名称（1~24 字）
+   */
+  label: string;
+  /**
+   * 描述（≤200 字）
+   */
+  description?: string;
+  /**
+   * 排序值（0~9999；缺省 0）
+   */
+  sort?: number;
+  /**
+   * 是否上架（缺省 true）
+   */
+  enabled?: boolean;
+  /**
+   * 模式：solo 单人 / party 组队（缺省 solo）
+   */
+  mode?: "solo" | "party";
+  /**
+   * 副本底图 id（maps.id，必须存在）
+   */
+  mapId: string;
+  /**
+   * 进本落点 x（空 = 底图出生点）
+   */
+  entryX?: unknown | null;
+  /**
+   * 进本落点 y（空 = 底图出生点）
+   */
+  entryY?: unknown | null;
+  /**
+   * 散场回哪张图（空 = 进本前那张图）
+   */
+  originMapId?: string;
+  /**
+   * 时限毫秒（缺省 1800000 = 30 分钟；60000~86400000）
+   */
+  ttlMs?: number;
+  /**
+   * 进入等级门槛（0~700，缺省 0）
+   */
+  minLevel?: number;
+  /**
+   * 每人每日次数（0 = 不限，缺省 0）
+   */
+  dailyLimit?: number;
+  /**
+   * 组队本最少人数（1~100；单人本忽略）
+   */
+  minPlayers?: number;
+  /**
+   * 组队本最多人数（1~100；单人本忽略）
+   */
+  maxPlayers?: number;
+  /**
+   * 通关要求（全部满足才算通关；至少 1 条、最多 4 条）
+   */
+  clearConditions?: DungeonConditionEdit[];
+  /**
+   * 通关奖励
+   */
+  clearRewards?: DungeonRewardsEdit;
+};
+
+export type UpdateDungeon = {
+  /**
+   * 名称（1~24 字）
+   */
+  label?: string;
+  /**
+   * 描述（≤200 字）
+   */
+  description?: string;
+  /**
+   * 排序值（0~9999）
+   */
+  sort?: number;
+  /**
+   * 是否上架
+   */
+  enabled?: boolean;
+  /**
+   * 模式：solo 单人 / party 组队
+   */
+  mode?: "solo" | "party";
+  /**
+   * 副本底图 id（必须存在）
+   */
+  mapId?: string;
+  /**
+   * 进本落点 x（null = 用底图出生点）
+   */
+  entryX?: unknown | null;
+  /**
+   * 进本落点 y（null = 用底图出生点）
+   */
+  entryY?: unknown | null;
+  /**
+   * 散场回哪张图（空 = 进本前那张图）
+   */
+  originMapId?: string;
+  /**
+   * 时限毫秒（60000~86400000）
+   */
+  ttlMs?: number;
+  /**
+   * 进入等级门槛（0~700）
+   */
+  minLevel?: number;
+  /**
+   * 每人每日次数（0 = 不限）
+   */
+  dailyLimit?: number;
+  /**
+   * 组队本最少人数
+   */
+  minPlayers?: number;
+  /**
+   * 组队本最多人数
+   */
+  maxPlayers?: number;
+  /**
+   * 通关要求（传了就整份替换）
+   */
+  clearConditions?: DungeonConditionEdit[];
+  /**
+   * 通关奖励（传了就整份替换）
+   */
+  clearRewards?: DungeonRewardsEdit;
+};
+
+export type RemoveDungeonResult = {
+  /**
+   * 被删除的副本 id
+   */
+  id: string;
+  /**
+   * 删掉了几行（0 = 本来就不存在）
+   */
+  removed: number;
+};
+
+export type ChatCommandParam = {
+  /**
+   * 参数名（如「副本id」）
+   */
+  name: string;
+  /**
+   * 参数说明
+   */
+  description: string;
+  /**
+   * 示例（没有则不传）
+   */
+  example?: string;
+};
+
+export type ChatCommand = {
+  /**
+   * 指令内部标识（服务端按它分发动作，如 test_dungeon）
+   */
+  key: string;
+  /**
+   * 指令名称（中文）
+   */
+  label: string;
+  /**
+   * 触发前缀（聊天正文去掉首尾空白后以它开头即命中）
+   */
+  prefix: string;
+  /**
+   * 用法（占位形式）
+   */
+  usage: string;
+  /**
+   * 示例（可直接发在聊天框里）
+   */
+  example: string;
+  /**
+   * 这条指令做什么
+   */
+  description: string;
+  /**
+   * 参数清单（无参数为空数组）
+   */
+  params: ChatCommandParam[];
+  /**
+   * 是否是测试模式指令（如测试进本不扣每日次数）
+   */
+  testMode: boolean;
+  /**
+   * 补充说明（逐条）
+   */
+  notes: string[];
+};
+
+export type ChatCommandList = {
+  /**
+   * 全部聊天指令
+   */
+  list: ChatCommand[];
+  /**
+   * 条数
+   */
+  total: number;
+};
+
 export type MonsterCard = {
   /**
    * 卡片 id
@@ -8307,10 +8637,6 @@ export type MonsterCardPage = {
 };
 
 export type CreateMonsterCard = {
-  /**
-   * 卡片 id（缺省 card_<怪物 id>）
-   */
-  id?: string;
   /**
    * 来源怪物 id
    */
@@ -8534,11 +8860,7 @@ export type CreateRedPacket = {
   /**
    * 物品 id（缺省 = red_packet_<额度>）；小写字母开头、字母数字下划线
    */
-  id?: string;
-  /**
-   * 红包额度（人民币「元」；使用后按兑换比例换成绑定元宝，并按这个数累进充值额度）
-   */
-  amountYuan: number;
+  amountYuan?: number;
   /**
    * 名称（缺省 = 「红包（N 元）」）
    */
@@ -8611,7 +8933,7 @@ export type Noble = {
   /**
    * 行 id（服务端按 max+1 分配，运营不填也改不了）
    */
-  id: number;
+  id: string;
   /**
    * 档位名（如「青铜贵族」）
    */
@@ -8637,19 +8959,19 @@ export type Noble = {
    */
   discount: number;
   /**
-   * 该档自动获得的称号 id（titles.id；0 = 不配）。达到档位自动获得，属性仍走称号自己的激活槽
+   * 该档自动获得的称号 id（titles.id；空串 = 不配）。达到档位自动获得，属性仍走称号自己的激活槽
    */
-  titleId: number;
+  titleId: string;
   /**
-   * 该档自动获得的特效 id（effects.id；0 = 不配）。达到档位自动常驻播放
+   * 该档自动获得的特效 id（effects.id；空串 = 不配）。达到档位自动常驻播放
    */
-  effectId: number;
+  effectId: string;
   /**
-   * 关联的称号记录（titleId = 0 或称号被删时为 null；展示由它自动生成）
+   * 关联的称号记录（titleId 为空串或称号被删时为 null；展示由它自动生成）
    */
   title: Title | null;
   /**
-   * 关联的特效记录（effectId = 0 或特效被删时为 null；展示由它自动生成）
+   * 关联的特效记录（effectId 为空串或特效被删时为 null；展示由它自动生成）
    */
   effect: Effect | null;
   /**
@@ -8703,13 +9025,13 @@ export type CreateNoble = {
    */
   discount?: number;
   /**
-   * 该档自动获得的称号 id（titles.id；0 = 不配；非 0 必须是已存在的称号）
+   * 该档自动获得的称号 id（titles.id，UUID；空串 = 不配；非空必须是已存在的称号）
    */
-  titleId?: number;
+  titleId?: string;
   /**
-   * 该档自动获得的特效 id（effects.id；0 = 不配；非 0 必须是已存在的特效）
+   * 该档自动获得的特效 id（effects.id，UUID；空串 = 不配；非空必须是已存在的特效）
    */
-  effectId?: number;
+  effectId?: string;
 };
 
 export type UpdateNoble = {
@@ -8738,20 +9060,20 @@ export type UpdateNoble = {
    */
   discount?: number;
   /**
-   * 自动获得的称号 id（不传则不改；0 = 清空）
+   * 自动获得的称号 id，UUID（不传则不改；空串 = 清空）
    */
-  titleId?: number;
+  titleId?: string;
   /**
-   * 自动获得的特效 id（不传则不改；0 = 清空）
+   * 自动获得的特效 id，UUID（不传则不改；空串 = 清空）
    */
-  effectId?: number;
+  effectId?: string;
 };
 
 export type RemoveNobleResult = {
   /**
    * 被删除的档位 id
    */
-  id: number;
+  id: string;
   /**
    * 实际删除的行数（正常为 1）
    */
@@ -8782,9 +9104,9 @@ export type UpdateExchangeRate = {
 
 export type Teleport = {
   /**
-   * 模板 id（自增主键）
+   * 模板 id（UUID）
    */
-  id: number;
+  id: string;
   /**
    * 名字（运营文案，如「洞穴入口」）
    */
@@ -8919,7 +9241,7 @@ export type RemoveTeleportResult = {
   /**
    * 被删除的模板 id
    */
-  id: number;
+  id: string;
   /**
    * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
    */
@@ -8947,9 +9269,9 @@ export type WorldMapNode = {
 
 export type WorldMapEdge = {
   /**
-   * 连线 id（自增主键）
+   * 连线 id（UUID）
    */
-  id: number;
+  id: string;
   /**
    * 端点图（归一化后字典序较小的一端）
    */
@@ -9039,7 +9361,7 @@ export type RemoveWorldMapEdgeResult = {
   /**
    * 被删除的连线 id
    */
-  id: number;
+  id: string;
   /**
    * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
    */
@@ -9496,7 +9818,7 @@ export type ReplaceMonsterSkills = {
 
 export type Npc = {
   /**
-   * NPC id（Tiled 对象组的关联键，如 "0002"）
+   * NPC id（UUID，服务端生成）
    */
   id: string;
   /**
@@ -9538,10 +9860,6 @@ export type Npc = {
 };
 
 export type CreateNpc = {
-  /**
-   * NPC id（字母 / 数字 / 下划线 / 短横线，1~32 位；如 9003）
-   */
-  id: string;
   /**
    * 名称
    */
@@ -9673,7 +9991,7 @@ export type QuestRewards = {
 
 export type Quest = {
   /**
-   * 任务 id（主线 8000 段 / 日常 8100 段 / 周常 8200 段）
+   * 任务 id（UUID，服务端生成）
    */
   id: string;
   /**
@@ -9831,10 +10149,6 @@ export type CreateQuest = {
    * 奖励（传了就整份替换）
    */
   rewards?: UpdateQuestRewards;
-  /**
-   * 任务 id（唯一；建议主线 8000 段 / 日常 8100 段）
-   */
-  id: string;
 };
 
 export type QuestChainNode = {
@@ -9892,10 +10206,6 @@ export type CreateQuestChain = {
    * 排序
    */
   sortOrder?: number;
-  /**
-   * 链 id（唯一，重复 → 40000）
-   */
-  id: string;
 };
 
 export type SaveQuestChain = {
@@ -10307,7 +10617,7 @@ export type DropEntry = {
    */
   kind?: "item" | "card";
   /**
-   * 物品 id（kind=item 时是物品总表的键；kind=card 时是卡片 id，如 card_3302）
+   * 物品 id（kind=item 时是物品总表的键；kind=card 时是怪物卡片 id，UUID）
    */
   goodId: string;
   /**
@@ -10405,10 +10715,6 @@ export type CreateDropTable = {
    * 条目池（goodId 必须在物品总表里；weight/chance/count 缺省 1/1/[1,1]）
    */
   entries: DropEntry[];
-  /**
-   * 表 id（字母/汉字/数字开头，可含字母、汉字、数字、下划线与【】，≤50 字符）
-   */
-  id: string;
 };
 
 export type UpdateDropTable = {
@@ -10652,7 +10958,7 @@ export type IconDisplayEntry = {
   /**
    * 实体行 id（称号 = titles.id，特效 = effects.id）
    */
-  refId: number;
+  refId: string;
 };
 
 export type Monster = {
@@ -10781,11 +11087,11 @@ export type MapConfigTeleport = {
   /**
    * 放置 id（同一张图内唯一，客户端可拿它做 key）
    */
-  id: number;
+  id: string;
   /**
    * 引用的传送点模板 id（排查用：这条外观来自哪个模板）
    */
-  teleportId: number;
+  teleportId: string;
   /**
    * 显示名（运营填，模板名的覆盖值）
    */
@@ -10850,7 +11156,7 @@ export type MapConfig = {
    */
   label: string;
   /**
-   * 类型码（0 安全 / 1 野外）
+   * 类型码（0 安全 / 1 野外 / 2 Boss / 3 副本地图）
    */
   type: string;
   /**
@@ -10905,7 +11211,7 @@ export type MapTypeGroup = {
    */
   type: string;
   /**
-   * 类型名（安全地图 / 野外地图）
+   * 类型名（安全地图 / 野外地图 / Boss地图 / 副本地图）
    */
   label: string;
 };
@@ -11389,6 +11695,10 @@ export type GameConfigSnapshot = {
    * 回城石（#1780：使用后回到某一张安全地图的复活点）。一颗石头 = 一张目标图；目标图与使用结算读服务端表，客户端只负责陈列与「用哪一格」
    */
   returnStones: ReturnStone[];
+  /**
+   * 副本配置（后台「副本配置」页维护）：底图 / 模式（单人 / 组队）/ 时限 / 门槛 / 每日次数 / 通关要求与奖励。客户端按这段画副本入口列表并按 `enabled` 过滤；进入判定、扣次数、通关结算全在服务端
+   */
+  dungeons: Dungeon[];
   /**
    * 红包（#1798：使用后按兑换比例换算绑定元宝 + 累计充值额度）。额度在红包行上，比例与换算、入账、扣减全在服务端 —— 客户端只负责陈列与「用哪一格」
    */
@@ -13281,7 +13591,7 @@ export type AchievementClaimResult = {
 
 export type AchievementId = {
   /**
-   * 成就 id（如 "ach_kill_10"）
+   * 成就 id（UUID）
    */
   achievementId: string;
 };
@@ -13745,11 +14055,11 @@ export type MapSummary = {
    */
   label: string;
   /**
-   * 类型码（0 安全 / 1 野外 / 2 Boss）
+   * 类型码（0 安全 / 1 野外 / 2 Boss / 3 副本地图）
    */
   type: string;
   /**
-   * 类型名（安全地图 / 野外地图 / Boss地图）
+   * 类型名（安全地图 / 野外地图 / Boss地图 / 副本地图）
    */
   typeLabel: string;
   /**
@@ -13937,9 +14247,9 @@ export type MapSpawnAreaOverflow = {
 
 export type MapSpawnArea = {
   /**
-   * 行 id（导入顺序，发牌可复现）
+   * 行 id（改 / 删用它定位）
    */
-  id: number;
+  id: string;
   /**
    * 区域名（Tiled 对象名）
    */
@@ -13994,7 +14304,7 @@ export type MapNpc = {
   /**
    * 点位行 id（改 / 删用它定位；换 NPC 时 id 不变）
    */
-  id: number;
+  id: string;
   /**
    * NPC id（npcs 表主键；客户端据此查外观与点击行为）
    */
@@ -14036,7 +14346,7 @@ export type MapCollision = {
   /**
    * 行 id（改 / 删用它定位；碰撞多边形没有名字）
    */
-  id: number;
+  id: string;
   /**
    * 顶点序列 [[x,y],...]（世界坐标；原点 = 地图左上角，y 轴向上故 y 为负）
    */
@@ -14049,9 +14359,9 @@ export type MapCollision = {
 
 export type MapTeleport = {
   /**
-   * 放置 id（自增主键）
+   * 放置行 id（UUID）
    */
-  id: number;
+  id: string;
   /**
    * 所在图的 mapId
    */
@@ -14059,7 +14369,7 @@ export type MapTeleport = {
   /**
    * 引用的传送点模板 id
    */
-  teleportId: number;
+  teleportId: string;
   /**
    * 该放置的显示名（默认取模板名，可改）
    */
@@ -14099,7 +14409,7 @@ export type MapTeleport = {
   /**
    * 目标图那扇回程门的放置 id（没有回程门时为 null）
    */
-  backTeleportId: number | null;
+  backTeleportId: string | null;
   /**
    * 最近更新时间（毫秒）
    */
@@ -14162,11 +14472,11 @@ export type MapDetail = {
    */
   label: string;
   /**
-   * 类型码（0 安全 / 1 野外 / 2 Boss）
+   * 类型码（0 安全 / 1 野外 / 2 Boss / 3 副本地图）
    */
   type: string;
   /**
-   * 类型名（安全地图 / 野外地图 / Boss地图）
+   * 类型名（安全地图 / 野外地图 / Boss地图 / 副本地图）
    */
   typeLabel: string;
   /**
@@ -14366,9 +14676,9 @@ export type MapMonitorDrop = {
 
 export type MapMonitorEvent = {
   /**
-   * 自增 id（即翻页游标）
+   * 行 id（UUID；即翻页游标）
    */
-  id: number;
+  id: string;
   /**
    * 事件时刻（毫秒时间戳；页面显示到毫秒）
    */
@@ -14525,9 +14835,9 @@ export type MapMonitor = {
    */
   events: MapMonitorEvent[];
   /**
-   * 下一次请求带上的游标（本次返回的最大事件 id；没有事件时原样回传 since）
+   * 下一次请求带上的游标（本次返回的最后一条事件 id；没有事件时原样回传 since）
    */
-  cursor: number;
+  cursor: string;
 };
 
 export type MapCreated = {
@@ -14540,11 +14850,11 @@ export type MapCreated = {
    */
   label: string;
   /**
-   * 类型码（0 安全 / 1 野外 / 2 Boss）
+   * 类型码（0 安全 / 1 野外 / 2 Boss / 3 副本地图）
    */
   type: string;
   /**
-   * 类型名（安全地图 / 野外地图 / Boss地图）
+   * 类型名（安全地图 / 野外地图 / Boss地图 / 副本地图）
    */
   typeLabel: string;
   /**
@@ -14615,17 +14925,13 @@ export type MapCreated = {
 
 export type CreateMap = {
   /**
-   * 新地图 id（数字串或带后缀的短名，如 0-2；不能与已有地图重复）
-   */
-  id: string;
-  /**
    * 地图名称（显示在传送弹窗 / 小地图 / 公告里）
    */
   label: string;
   /**
-   * 地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图）
+   * 地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图 / 3 副本地图）
    */
-  type: "0" | "1" | "2";
+  type: "0" | "1" | "2" | "3";
   /**
    * 进入所需等级（0 = 不限）
    */
@@ -14681,7 +14987,7 @@ export type MapReloadResult = {
   /**
    * 请求行 id（重复请求合并时是**同一条**的 id）
    */
-  requestId: number;
+  requestId: string;
   /**
    * 与已有的 pending 请求合并了（运营连点两下只重播一次）
    */
@@ -14874,9 +15180,9 @@ export type SaveMapConfig = {
    */
   label: string;
   /**
-   * 地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图）
+   * 地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图 / 3 副本地图）
    */
-  type: "0" | "1" | "2";
+  type: "0" | "1" | "2" | "3";
   /**
    * 进入所需等级（0 = 不限）
    */
@@ -14934,7 +15240,7 @@ export type MapSpawnAreaDeleted = {
   /**
    * 被删掉的行 id
    */
-  id: number;
+  id: string;
 };
 
 export type SaveMapNpc = {
@@ -14960,14 +15266,14 @@ export type MapNpcDeleted = {
   /**
    * 被删掉的点位行 id
    */
-  id: number;
+  id: string;
 };
 
 export type CreateMapTeleport = {
   /**
    * 引用的传送点模板 id
    */
-  teleportId: number;
+  teleportId: string;
   /**
    * 显示名（缺省取模板名；想同一套素材叫「东门」「西门」时填它）
    */
@@ -14998,7 +15304,7 @@ export type UpdateMapTeleport = {
   /**
    * 引用的传送点模板 id（不传则不改）
    */
-  teleportId?: number;
+  teleportId?: string;
   /**
    * 显示名（不传则不改）
    */
@@ -15029,7 +15335,7 @@ export type RemoveMapTeleportResult = {
   /**
    * 被删除的放置 id
    */
-  id: number;
+  id: string;
   /**
    * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
    */
@@ -15073,7 +15379,7 @@ export type MapCollisionDeleted = {
   /**
    * 被删掉的碰撞盒行 id
    */
-  id: number;
+  id: string;
 };
 
 export type SaveRevivePoint = {
@@ -15583,6 +15889,33 @@ export type ReturnStoneQuery = {
   targetMapId?: string;
 };
 
+export type DungeonQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配 id / 名称 / 描述 / 底图 id（id 是服务端分配的 UUID）
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+  /**
+   * 模式筛选：solo / party
+   */
+  mode?: string;
+};
+
 export type RedPacketQuery = {
   /**
    * 页码，从 1 开始
@@ -15748,7 +16081,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "questChain" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "speedSettings" | "equipmentAppearance" | "moneyItem" | "giftPack" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "questChain" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "speedSettings" | "equipmentAppearance" | "moneyItem" | "giftPack" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "dungeon" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */
@@ -16640,9 +16973,9 @@ export type MapMonitorQuery = {
    */
   slot?: string;
   /**
-   * 事件游标：只取 id 大于它的事件（0 / 不传 = 最新若干条）
+   * 事件游标：只取该事件之后的事件（不传 = 最新若干条）
    */
-  since?: number;
+  since?: string;
   /**
    * 本次最多取多少条事件（默认 60，上限 200）
    */
@@ -16790,9 +17123,9 @@ export type AdminMapMonitorQuery = {
    */
   slot?: string;
   /**
-   * 事件游标：只取 id 大于它的事件（0 / 不传 = 最新若干条）
+   * 事件游标：只取该事件之后的事件（不传 = 最新若干条）
    */
-  since?: number;
+  since?: string;
   /**
    * 本次最多取多少条事件（默认 60，上限 200）
    */

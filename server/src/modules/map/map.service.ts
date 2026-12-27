@@ -9,6 +9,7 @@ import {
   SPAWN_AREA_LIMITS,
 } from "../../common/constants/map-config";
 import { BizException } from "../../common/errors/biz.exception";
+import { newId } from "../../common/utils/id.util";
 import { defaultTeleportStand } from "../../common/constants/teleport";
 import { parseMonitorEvent, parseMonitorSnapshot } from "../../common/map-monitor";
 import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
@@ -150,7 +151,7 @@ export const DEFAULT_START_MAP_ID = "0";
  */
 export interface MapEnterReject {
   /** 缺哪一项（决定客户端取哪条文案） */
-  field: "level" | "unknown" | "start" | "zone";
+  field: "level" | "unknown" | "start" | "zone" | "dungeon";
   /** 这张图要求的值（`unknown` / `start` 恒 0） */
   need: number;
   /** 图名（客户端提示里要用；`unknown` 时是客户端报上来的那个 id） */
@@ -388,8 +389,9 @@ export class MapService {
         maxPlayersPerRoom: rules.maxPlayersPerRoom,
         maxChannels: rules.maxChannels,
         transferCostMoney: rules.transferCostMoney,
-        // 传送弹窗可见开关：老库补列后默认 1，运营取消勾选才隐藏
-        allowTeleport: row.allow_teleport !== 0,
+        // 传送弹窗可见开关：老库补列后默认 1，运营取消勾选才隐藏；
+        // 副本地图永远不进传送弹窗（只能从副本入口进）
+        allowTeleport: row.allow_teleport !== 0 && row.type !== MapType.DUNGEON,
       };
     });
   }
@@ -410,14 +412,23 @@ export class MapService {
    * @param mapId 目标地图 id
    * @param role  角色当前的三项门槛值（等级取行里的索引列，战斗力按服务端口径现算）
    */
-  enterRejectOf(mapId: string, role: { level: number }): MapEnterReject | null {
+  enterRejectOf(mapId: string, role: { level: number }, options?: { allowDungeon?: boolean }): MapEnterReject | null {
     const row = this.maps.getById(mapId);
     // 不认识的图：拒（#859）。放行会让「拼错 id」变成一条进空白世界的通道，见类顶部边界 3
     if (!row) return { field: "unknown", need: 0, mapLabel: mapId };
+    // 副本地图只能通过副本入口 / 自己所在的那场副本房进，不能当普通图 worldJoin
+    if (row.type === MapType.DUNGEON && !options?.allowDungeon) {
+      return { field: "dungeon", need: 0, mapLabel: row.label };
+    }
     // 门槛只剩等级一项（#1177）：战斗力 / 战魂阶已删。数值 0 = 不限制，
     // 判据是「配置 > 0 且配置 > 角色值」
     if (row.level > 0 && row.level > role.level) return { field: "level", need: row.level, mapLabel: row.label };
     return null;
+  }
+
+  /** 是不是副本地图（`maps.type = DUNGEON`：平时不预加载、不能普通进入，只在开副本时用） */
+  isDungeonMap(mapId: string): boolean {
+    return this.maps.getById(mapId)?.type === MapType.DUNGEON;
   }
 
   /**
@@ -491,7 +502,7 @@ export class MapService {
    * 快照坏掉（半截 JSON）时返回空列表 + `sampledAt = null`，不抛 500 —— 一张图的镜像
    * 坏了不该让整个监控接口挂掉，页面会显示「没有可用快照」。
    */
-  monitor(id: string, query: { zone?: number; since?: number; limit?: number; slot?: string }): MapMonitorDto {
+  monitor(id: string, query: { zone?: number; since?: string; limit?: number; slot?: string }): MapMonitorDto {
     const row = this.requireRow(id);
     const size = this.sizeOf(row);
     const states = this.monitorRows.listStates(id);
@@ -503,7 +514,7 @@ export class MapService {
     const state = this.monitorRows.findState(zoneId, id, slot);
     const snapshot = parseMonitorSnapshot(state?.payload);
     const now = Date.now();
-    const since = Math.max(0, query.since ?? 0);
+    const since = query.since ?? "";
     const limit = Math.min(200, Math.max(1, query.limit ?? 60));
 
     const eventRows = this.monitorRows.listEvents(zoneId, id, since, limit);
@@ -637,8 +648,8 @@ export class MapService {
     });
     dto.events = events;
     // 没有新事件时游标不能往前跳：原样回传 since，页面下一轮还从老地方问
-    const lastId = events.length > 0 ? events[events.length - 1].id : 0;
-    dto.cursor = lastId > 0 ? lastId : since;
+    const lastId = events.length > 0 ? events[events.length - 1].id : "";
+    dto.cursor = lastId || since;
     return dto;
   }
 
@@ -983,7 +994,8 @@ export class MapService {
       type: dto.type,
       level: dto.level,
       // 不传 = 保持原值（老管理端 / 只改名称的调用不会把开关悄悄复位）
-      allow_teleport: dto.allowTeleport === undefined ? before.allow_teleport : dto.allowTeleport ? 1 : 0,
+      // 副本地图永远不出现在传送弹窗（只能从副本入口进），忽略传进来的开关
+      allow_teleport: dto.type === MapType.DUNGEON ? 0 : dto.allowTeleport === undefined ? before.allow_teleport : dto.allowTeleport ? 1 : 0,
       updated_by: actor.username,
       updated_at: Date.now(),
     };
@@ -1012,11 +1024,8 @@ export class MapService {
    * 所以派生图的派生图也能正常加载，不会出现链式 src。
    */
   createMap(dto: CreateMapDto, actor: AuthenticatedUser): MapCreatedDto {
-    const id = dto.id.trim();
+    const id = newId();
     const tmxId = dto.tmxId.trim();
-    if (this.maps.getById(id)) {
-      throw BizException.conflict(BizCode.MAP_ID_EXISTS, `地图 id ${id} 已被占用，换一个 id（现有地图可以在地图页左侧列表里看到）`);
-    }
     // 资源从 map 目录的 TMX 即时解析（#1446：不再「从已有地图复制」）——
     // 几何六列 + content 全来自 TMX，src_map_id 指向 TMX 目录（客户端按它拼资源路径）
     const geometry = this.tmxSource.requireTmxId(tmxId);
@@ -1031,8 +1040,8 @@ export class MapService {
       revive_cy: null,
       // 新地图不会是落地图（#1449）：要设落地图走 PATCH /admin/maps/initial
       is_initial: 0,
-      // 新图默认出现在传送弹窗，运营可在详情页取消勾选
-      allow_teleport: 1,
+      // 新图默认出现在传送弹窗，运营可在详情页取消勾选；副本地图不进传送弹窗
+      allow_teleport: dto.type === MapType.DUNGEON ? 0 : 1,
       updated_by: actor.username,
       updated_at: Date.now(),
     };
@@ -1131,6 +1140,7 @@ export class MapService {
     this.requireSpawnCounts(dto.min ?? 0, dto.count);
 
     const created = this.spawnAreas.insert({
+      id: newId(),
       map_id: mapId,
       name,
       monster_key: dto.monsterKey,
@@ -1158,7 +1168,7 @@ export class MapService {
    * #1559：`min` / `refreshSec` 变成表单字段；老客户端不传时沿用库里的旧值
    * （不能默认写 0 / 30 把运营配过的下限与间隔悄悄抹掉）。
    */
-  updateSpawnArea(mapId: string, areaId: number, dto: SaveSpawnAreaDto, actor: AuthenticatedUser): MapSpawnAreaDto {
+  updateSpawnArea(mapId: string, areaId: string, dto: SaveSpawnAreaDto, actor: AuthenticatedUser): MapSpawnAreaDto {
     const { row, mapPixel } = this.requireDrawableMap(mapId);
     // 先确认「要改的那一行确实在这张图上」（跨图 / 已被删 → 404），再判这张图能不能配怪（400）：
     // 「你改的东西不存在」比「这张图不能配怪」更贴近事实，也保住了跨图隔离那条断言
@@ -1195,7 +1205,7 @@ export class MapService {
   }
 
   /** 删一个刷怪区（删完这张图少一个区域；场上已有的怪不会消失，下一轮加载才按新区域播种） */
-  deleteSpawnArea(mapId: string, areaId: number, actor: AuthenticatedUser): { deleted: true; id: number } {
+  deleteSpawnArea(mapId: string, areaId: string, actor: AuthenticatedUser): { deleted: true; id: string } {
     const before = this.requireArea(mapId, areaId);
     this.spawnAreas.remove(areaId);
     this.logger.log(`地图 ${mapId} 刷怪区 #${areaId}「${before.name}」已删除（by ${actor.username}）`);
@@ -1232,7 +1242,7 @@ export class MapService {
     if (row.type !== MapType.NORMAL) return;
     throw new BizException(
       BizCode.MAP_SPAWN_AREA_ON_SAFE_MAP,
-      `地图 ${row.map_id}（${row.label}）是安全地图 —— 安全地图不刷怪。要在这张图上配怪，先把「类型」改成野外 / Boss 地图`,
+      `地图 ${row.map_id}（${row.label}）是安全地图 —— 安全地图不刷怪。要在这张图上配怪，先把「类型」改成野外 / Boss / 副本地图`,
     );
   }
 
@@ -1244,7 +1254,7 @@ export class MapService {
   }
 
   /** 同图区域名唯一（`exceptId` = 改的时候排除自己） */
-  private requireNameFree(mapId: string, name: string, exceptId: number | null): void {
+  private requireNameFree(mapId: string, name: string, exceptId: string | null): void {
     const twin = this.spawnAreas.findByName(mapId, name);
     if (twin && twin.id !== exceptId) {
       throw BizException.conflict(BizCode.MAP_SPAWN_AREA_NAME_TAKEN, `这张图里已经有一个叫「${name}」的刷怪区（#${twin.id}）`);
@@ -1299,7 +1309,7 @@ export class MapService {
   }
 
   /** 取一个刷怪区，且必须属于路径里那张图（防止拿 A 图的 areaId 去改 B 图） */
-  private requireArea(mapId: string, areaId: number): MapSpawnAreaRow {
+  private requireArea(mapId: string, areaId: string): MapSpawnAreaRow {
     const area = this.spawnAreas.findById(areaId);
     if (!area || area.map_id !== mapId) {
       throw BizException.notFound(BizCode.MAP_SPAWN_AREA_NOT_FOUND, `地图 ${mapId} 没有刷怪区 #${areaId}`);
@@ -1344,6 +1354,7 @@ export class MapService {
     const point = this.requirePointInBounds(mapPixel, dto, "NPC 点位");
 
     const created = this.npcPoints.insert({
+      id: newId(),
       map_id: mapId,
       npc_id: npc.id,
       cx: point.cx,
@@ -1361,7 +1372,7 @@ export class MapService {
    *
    * 画布上拖动走的也是它 —— 拖完只提交新坐标，`npcId` 原样带回。
    */
-  updateNpc(mapId: string, pointId: number, dto: SaveMapNpcDto, actor: AuthenticatedUser): MapNpcDto {
+  updateNpc(mapId: string, pointId: string, dto: SaveMapNpcDto, actor: AuthenticatedUser): MapNpcDto {
     const { mapPixel } = this.requireDrawableMap(mapId);
     const before = this.requireNpcPoint(mapId, pointId);
     const npc = this.requireNpc(dto.npcId);
@@ -1379,7 +1390,7 @@ export class MapService {
   }
 
   /** 删一个 NPC 点位（客户端下次进图就没有这个 NPC 了；已经在图里的人要换图才生效） */
-  deleteNpc(mapId: string, pointId: number, actor: AuthenticatedUser): MapNpcDeletedDto {
+  deleteNpc(mapId: string, pointId: string, actor: AuthenticatedUser): MapNpcDeletedDto {
     const before = this.requireNpcPoint(mapId, pointId);
     this.npcPoints.remove(pointId);
     this.logger.log(`地图 ${mapId} NPC 点位 #${pointId}（${before.npc_id}）已删除（by ${actor.username}）`);
@@ -1417,7 +1428,7 @@ export class MapService {
   }
 
   /** 同图同 NPC 唯一（`exceptId` = 改的时候排除自己） */
-  private requireNpcFree(mapId: string, npcId: string, exceptId: number | null): void {
+  private requireNpcFree(mapId: string, npcId: string, exceptId: string | null): void {
     const twin = this.npcPoints.findByNpc(mapId, npcId);
     if (twin && twin.id !== exceptId) {
       throw BizException.conflict(
@@ -1428,7 +1439,7 @@ export class MapService {
   }
 
   /** 取一个点位，且必须属于路径里那张图（防止拿 A 图的点位 id 去改 B 图） */
-  private requireNpcPoint(mapId: string, pointId: number): MapNpcRow {
+  private requireNpcPoint(mapId: string, pointId: string): MapNpcRow {
     const point = this.npcPoints.findById(pointId);
     if (!point || point.map_id !== mapId) {
       throw BizException.notFound(BizCode.MAP_NPC_POINT_NOT_FOUND, `地图 ${mapId} 没有 NPC 点位 #${pointId}`);
@@ -1554,6 +1565,7 @@ export class MapService {
     const stand = this.standOf(mapPixel, point, dto, null);
 
     const created = this.mapTeleports.insert({
+      id: newId(),
       map_id: mapId,
       teleport_id: template.id,
       // 显示名缺省跟模板名走；放置名是独立文案（改模板名不会回头覆盖它）
@@ -1579,7 +1591,7 @@ export class MapService {
    */
   updateMapTeleport(
     mapId: string,
-    teleportRowId: number,
+    teleportRowId: string,
     dto: UpdateMapTeleportDto,
     actor: AuthenticatedUser,
   ): MapTeleportDto {
@@ -1613,7 +1625,7 @@ export class MapService {
   }
 
   /** 删一处传送点（客户端下次进图就没有这个圈了；已经在图里的人要换图才生效） */
-  deleteMapTeleport(mapId: string, teleportRowId: number, actor: AuthenticatedUser): RemoveMapTeleportResultDto {
+  deleteMapTeleport(mapId: string, teleportRowId: string, actor: AuthenticatedUser): RemoveMapTeleportResultDto {
     const before = this.requireMapTeleport(mapId, teleportRowId);
     this.mapTeleports.remove(teleportRowId);
     this.logger.log(`地图 ${mapId} 传送点 #${teleportRowId}（${before.label}）已删除（by ${actor.username}）`);
@@ -1682,7 +1694,7 @@ export class MapService {
   }
 
   /** 这对图之间还没放过门（#1587：一对图只允许一扇，落点才能反查唯一） */
-  private requirePairFree(mapId: string, toMapId: string, selfId: number | null): void {
+  private requirePairFree(mapId: string, toMapId: string, selfId: string | null): void {
     const existing = this.mapTeleports.findByPair(mapId, toMapId);
     if (!existing || existing.id === selfId) return;
     throw new BizException(
@@ -1693,7 +1705,7 @@ export class MapService {
   }
 
   /** 模板必须在 teleports 表里（#1472：先建模板，再摆到图上） */
-  private requireTeleportTemplate(id: number): TeleportRow {
+  private requireTeleportTemplate(id: string): TeleportRow {
     const template = this.teleports.findByKey(id);
     if (!template) {
       throw BizException.notFound(
@@ -1707,7 +1719,7 @@ export class MapService {
   /**
    * 取一处放置，且必须属于路径里那张图（防止拿 A 图的 id 去改 B 图）
    */
-  private requireMapTeleport(mapId: string, teleportRowId: number): MapTeleportRow {
+  private requireMapTeleport(mapId: string, teleportRowId: string): MapTeleportRow {
     const row = this.mapTeleports.findById(teleportRowId);
     if (!row || row.map_id !== mapId) {
       throw BizException.notFound(BizCode.MAP_TELEPORT_NOT_FOUND, `地图 ${mapId} 没有传送点 #${teleportRowId}`);
@@ -1733,6 +1745,7 @@ export class MapService {
     const points = this.requirePolygon(dto.points);
 
     const created = this.collisions.insert({
+      id: newId(),
       map_id: mapId,
       points: polygonPointsJson(points),
       updated_at: Date.now(),
@@ -1774,7 +1787,7 @@ export class MapService {
     const { created, replaced } = this.collisions.transaction(() => {
       const removed = mode === "replace" ? this.collisions.removeByMap(mapId) : 0;
       const rows = polygons.map((points) =>
-        this.collisions.insert({ map_id: mapId, points: polygonPointsJson(points), updated_at: now }),
+        this.collisions.insert({ id: newId(), map_id: mapId, points: polygonPointsJson(points), updated_at: now }),
       );
       return { created: rows, replaced: removed };
     });
@@ -1790,7 +1803,7 @@ export class MapService {
    *
    * 画布上拖顶点走的也是它 —— 拖完提交整份顶点序列，id 不变。
    */
-  updateCollision(mapId: string, boxId: number, dto: SaveMapCollisionDto, actor: AuthenticatedUser): MapCollisionDto {
+  updateCollision(mapId: string, boxId: string, dto: SaveMapCollisionDto, actor: AuthenticatedUser): MapCollisionDto {
     const { mapPixel } = this.requireDrawableMap(mapId);
     const before = this.requireCollision(mapId, boxId);
     const points = this.requirePolygon(dto.points);
@@ -1811,7 +1824,7 @@ export class MapService {
    * **立刻生效**（不是「下次进图」）：碰撞体是客户端进图时按快照铺的，图里的人要换图 / 重进
    * 才没有它 —— 与点位同一条生效时机，页面照实提示。
    */
-  deleteCollision(mapId: string, boxId: number, actor: AuthenticatedUser): MapCollisionDeletedDto {
+  deleteCollision(mapId: string, boxId: string, actor: AuthenticatedUser): MapCollisionDeletedDto {
     this.requireCollision(mapId, boxId);
     this.collisions.remove(boxId);
     this.logger.log(`地图 ${mapId} 碰撞多边形 #${boxId} 已删除（by ${actor.username}）`);
@@ -1864,7 +1877,7 @@ export class MapService {
   }
 
   /** 取一个碰撞多边形，且必须属于路径里那张图（防止拿 A 图的行 id 去改 B 图） */
-  private requireCollision(mapId: string, boxId: number): MapCollisionRow {
+  private requireCollision(mapId: string, boxId: string): MapCollisionRow {
     const box = this.collisions.findById(boxId);
     if (!box || box.map_id !== mapId) {
       throw BizException.notFound(BizCode.MAP_COLLISION_NOT_FOUND, `地图 ${mapId} 没有碰撞多边形 #${boxId}`);
@@ -2000,7 +2013,7 @@ export class MapService {
     dto.type = row.type;
     dto.typeLabel = MAP_TYPE_LABELS[row.type as MapTypeValue] ?? row.type;
     dto.level = row.level;
-    dto.allowTeleport = row.allow_teleport !== 0;
+    dto.allowTeleport = row.allow_teleport !== 0 && row.type !== MapType.DUNGEON;
     dto.src = this.srcOf(row);
     dto.cols = size.cols;
     dto.rows = size.rows;

@@ -28,9 +28,9 @@ export class AdminQuestController {
     operationId: "adminQuest.list",
     summary: "任务配置列表",
     description:
-      "seed 自客户端 configs/quest-data（主线 8000 段 / 日常 8100 段 / 周常 8200 段），允许动态增删。" +
+      "允许动态增删；任务 `id` 是服务端生成的 UUID。" +
       "`kind` 筛 main / daily / weekly，`keyword` 模糊匹配 id / 名称。\n\n" +
-      "`objective` 是单目标（kill = 怪物 key / talk = NPC id / collect = 物品 id）；" +
+      "`objective` 是单目标（kill = 怪物 key / collect = 物品 id）；" +
       "`rewards` 的 items 落库为 JSON 列。\n\n" +
       `**排序**：\`sort\` 取 ${sortFieldNames(QUEST_SORT)}，\`order\` 取 asc / desc（默认 id 升序）。`,
     permissions: [Permission.GAME_CONFIG_READ],
@@ -53,7 +53,7 @@ export class AdminQuestController {
       "- `id` 不存在 → 404（`50031`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "任务 id（如 \"8001\"）" })
+  @ApiParam({ name: "id", description: "任务 id（UUID）" })
   @ApiDataResponse(QuestDto, { description: "更新后的任务配置" })
   update(@Param("id") id: string, @Body() dto: UpdateQuestDto): QuestDto {
     return this.gameConfigService.updateQuest(id, dto);
@@ -65,7 +65,7 @@ export class AdminQuestController {
     operationId: "adminQuest.create",
     summary: "新建任务",
     description:
-      "id 唯一（重复 → 40000）；跨字段校验与编辑同一套（目标键真实存在 / 链不成环 / 奖励物品存在）。",
+      "`id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 链不成环 / 奖励物品存在）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiDataResponse(QuestDto, { description: "新建的任务配置" })

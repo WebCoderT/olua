@@ -102,7 +102,6 @@ function EquipmentCreateDialog({
 }) {
   const [slot, setSlot] = useState(defaultSlot);
   const [templateId, setTemplateId] = useState("");
-  const [id, setId] = useState("");
   const [label, setLabel] = useState("");
   // 空串 = 跟模板（服务端 `dto.level ?? template.level`）；填了才覆盖
   const [level, setLevel] = useState("");
@@ -115,7 +114,6 @@ function EquipmentCreateDialog({
   useEffect(() => {
     if (!open) return;
     setSlot(defaultSlot || slots[0]?.slot || "");
-    setId("");
     setLabel("");
     setLevel("");
     setSellPrice("");
@@ -167,8 +165,7 @@ function EquipmentCreateDialog({
   const submit = async () => {
     setSubmitting(true);
     const ok = await onSubmit({
-      // 空串一律当「不传」：服务端按部位生成 id、按模板补等级售价，比传空串 / 0 语义清楚
-      id: id.trim() || undefined,
+      // 空串一律当「不传」：服务端补等级售价，比传空串 / 0 语义清楚（id 也由服务端分配 UUID）
       slot,
       label: label.trim(),
       templateId: templateId || undefined,
@@ -186,7 +183,7 @@ function EquipmentCreateDialog({
     <Modal
       open
       title="新建装备"
-      hint="部位与名称是身份；id 留空由服务端按「部位_序号」生成。资源与八项属性从模板复制，建完在「编辑」里逐项改。"
+      hint="部位与名称是身份；id 由服务端分配（UUID）。资源与八项属性从模板复制，建完在「编辑」里逐项改。"
       size="md"
       onClose={onCancel}
       footer={
@@ -222,9 +219,6 @@ function EquipmentCreateDialog({
               emptyHint="这个部位还没有装备 —— 先建一件，或用「空白」建个不带外观的"
               placeholder="空白（复制默认值）"
             />
-          </Field>
-          <Field label="装备 id" hint="留空自动生成（如 cloth_33）；只能小写字母开头 + 小写字母/数字/下划线">
-            <Input value={id} placeholder="留空自动生成" onChange={(event) => setId(event.target.value)} />
           </Field>
           <Field label="名称" hint="≤50 字；前后缀由客户端拼在名字前后">
             <Input value={label} placeholder="如 玄铁重甲" onChange={(event) => setLabel(event.target.value)} />

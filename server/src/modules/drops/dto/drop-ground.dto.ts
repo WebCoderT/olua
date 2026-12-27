@@ -200,7 +200,7 @@ export class DropGroundSummaryDto {
  */
 export class DropClearRequestViewDto {
   @ApiProperty({ description: "请求 id（POST 的返回里给的就是它）" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "地图 id", example: "1" })
   mapId: string;
@@ -236,7 +236,7 @@ export class DropClearDto {
 /** 清空请求的受理结果（不是「清完了」，见 `DropClearRequestViewDto`） */
 export class DropClearResultDto {
   @ApiProperty({ description: "请求 id（拿它去概况的 `clears` 里看执行结果）" })
-  requestId: number;
+  requestId: string;
 
   @ApiProperty({ description: "地图 id", example: "1" })
   mapId: string;

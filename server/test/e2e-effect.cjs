@@ -29,6 +29,7 @@ const fs = require("node:fs");
 const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
+const { randomUUID } = require("node:crypto");
 
 const SERVER_DIR = path.join(__dirname, "..");
 const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
@@ -161,10 +162,10 @@ function cloneSkill(db, sourceId, nextId) {
 /** 管理端请求所在的区（#960）：一个 e2e 进程只在一个区里干活 */
 const ADMIN_ZONE = 1;
 /** 本套自己造的技能 id（怪物段，可从接口建 / 删） */
-const SKILL_ID = "9050";
+let SKILL_ID = "";
 /** 第八段用的两条克隆技能（原行改成状态型，这两种行为要分开验） */
-const PLAIN_SKILL_ID = "9051";
-const KEEP_STATUS_SKILL_ID = "9052";
+const PLAIN_SKILL_ID = randomUUID();
+const KEEP_STATUS_SKILL_ID = randomUUID();
 
 let baseUrl = "";
 let adminToken = "";
@@ -224,7 +225,7 @@ async function api(method, url, options = {}) {
     });
     check(created.code === 0, "新建区域类特效成功", `${created.status}/${created.message}`);
     const areaId = created.data && created.data.id;
-    check(typeof areaId === "number" && areaId > 0, "返回自增 id", JSON.stringify(areaId));
+    check(typeof areaId === "string" && /^[0-9a-f-]{36}$/.test(areaId), "返回服务端分配的 UUID", JSON.stringify(areaId));
     check(
       created.data && created.data.playMode === "once" && created.data.duration === 0,
       "默认 playMode = once / duration = 0（跟施法动作）",
@@ -254,7 +255,7 @@ async function api(method, url, options = {}) {
       body: { name: "挥砍光", resource: "effect/skill/1002" },
     });
     const attackEffectId = attackEffect.data && attackEffect.data.id;
-    check(attackEffect.code === 0 && typeof attackEffectId === "number", "再建一条特效成功", attackEffect.message);
+    check(attackEffect.code === 0 && typeof attackEffectId === "string" && /^[0-9a-f-]{36}$/.test(attackEffectId), "再建一条特效成功", attackEffect.message);
     check(
       attackEffect.data && attackEffect.data.layer === "over",
       "默认层级同样是 over",
@@ -454,6 +455,8 @@ async function api(method, url, options = {}) {
       },
     });
     check(skillCreated.code === 0, "新建怪物技能成功", skillCreated.message);
+    SKILL_ID = String((skillCreated.data && skillCreated.data.id) || "");
+    check(/^[0-9a-f-]{36}$/.test(SKILL_ID), "新建技能 id 由服务端分配为 UUID", SKILL_ID);
     const createdEffectKeys = Object.keys(skillCreated.data || {}).filter((key) => key.startsWith("effect"));
     check(
       !!skillCreated.data && skillCreated.data.effect === null && createdEffectKeys.join(",") === "effect",
@@ -522,9 +525,9 @@ async function api(method, url, options = {}) {
     const unbind = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { effectId: 0 },
+      body: { effectId: "" },
     });
-    check(unbind.code === 0 && !!unbind.data && unbind.data.effect === null, "effectId 传 0 = 取消引用（只播动作）", unbind.message);
+    check(unbind.code === 0 && !!unbind.data && unbind.data.effect === null, "effectId 传空串 = 取消引用（只播动作）", unbind.message);
 
     const removed = await api("DELETE", `admin/effects/${areaId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(removed.code === 0 && removed.data && removed.data.deleted === true, "解绑后能删", `${removed.status}/${removed.message}`);
@@ -632,7 +635,7 @@ async function api(method, url, options = {}) {
       check(columns.includes("effect_id"), "只留下 effect_id 这一列（#1742）", columns.filter((name) => name.startsWith("effect")).join(","));
 
       const row = db.prepare("SELECT effect_id FROM skills WHERE id = ?").get(SKILL_ID);
-      check(!!row && row.effect_id === 0, "四个旧槽位的值一律清空（不搬运最新/任意一个）", JSON.stringify(row));
+      check(!!row && (row.effect_id === "" || row.effect_id === 0), "四个旧槽位的值一律清空（不搬运最新/任意一个）", JSON.stringify(row));
     });
 
     const afterDrop = await api("GET", `admin/skills?keyword=${SKILL_ID}`, { token: adminToken, zoneId: ADMIN_ZONE });
@@ -687,42 +690,36 @@ async function api(method, url, options = {}) {
     // - 三条技能都还挂着 `effect_status_id`（列已被首启删掉，这里 ALTER 加回来）
     // - 状态型技能：一条对应「状态行还没配光」，一条对应「状态行已经配了光」
     // - 普通技能：旧 status 槽位**不再**搬进伴随特效（#1742 用户口径：一律清空）
-    const STATUS_WITH_FX = "9901";
-    const STATUS_WITHOUT_FX = "9902";
+    const STATUS_WITH_FX = randomUUID();
+    const STATUS_WITHOUT_FX = randomUUID();
     await stopServer(server);
     server = null;
     withDb(dbPath, (db) => {
       // 「已经有光」的状态行要指向一条真实记录（#1685 之后状态只存 `effect_id`），先造这一条。
       // 它是**运营自己配的那份**，迁移不许覆盖
-      const ownEffect = Number(
-        db
-          .prepare(
-            `INSERT INTO effects (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
-             VALUES (?, ?, 'loop', 0, 'over', '[]', 1, ?, ?)`,
-          )
-          .run("运营自己配的光", "effect/status/2005@0", "#1670 迁移测试", Date.now()).lastInsertRowid,
-      );
+      const ownEffect = randomUUID();
+      db.prepare(
+        `INSERT INTO effects (id, name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
+         VALUES (?, ?, ?, 'loop', 0, 'over', '[]', 1, ?, ?)`,
+      ).run(ownEffect, "运营自己配的光", "effect/status/2005@0", "#1670 迁移测试", Date.now());
       // 两条状态行：一条已经有身上的光（必须原样保留），一条还没有（要保底补上）
       const insertStatus = db.prepare(
         `INSERT INTO statuses (id, label, duration, effect_id, updated_at) VALUES (?, ?, 10, ?, ?)`,
       );
       insertStatus.run(STATUS_WITH_FX, "已有身上的光", ownEffect, Date.now());
-      insertStatus.run(STATUS_WITHOUT_FX, "还没配光", 0, Date.now());
+      insertStatus.run(STATUS_WITHOUT_FX, "还没配光", "", Date.now());
       // 老库的第 5 个槽位列（#1670 已经删了它，加回来才走得到那条迁移）
-      db.exec("ALTER TABLE skills ADD COLUMN effect_status_id INTEGER NOT NULL DEFAULT 0");
+      db.exec("ALTER TABLE skills ADD COLUMN effect_status_id TEXT NOT NULL DEFAULT ''");
       const insertEffect = db.prepare(
-        `INSERT INTO effects (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
-         VALUES (?, ?, ?, 0, 'over', '[]', 1, ?, ?)`,
+        `INSERT INTO effects (id, name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
+         VALUES (?, ?, ?, ?, 0, 'over', '[]', 1, ?, ?)`,
       );
-      const staleOnce = Number(
-        insertEffect.run("旧状态槽位特效", "effect/skill/1008", "once", "#1670 迁移测试", Date.now()).lastInsertRowid,
-      );
-      const staleLoop = Number(
-        insertEffect.run("旧状态槽位特效（循环）", "effect/status/2004", "loop", "#1670 迁移测试", Date.now()).lastInsertRowid,
-      );
-      const stalePlain = Number(
-        insertEffect.run("旧状态槽位特效（普通技能）", "effect/skill/1002", "once", "#1670 迁移测试", Date.now()).lastInsertRowid,
-      );
+      const staleOnce = randomUUID();
+      insertEffect.run(staleOnce, "旧状态槽位特效", "effect/skill/1008", "once", "#1670 迁移测试", Date.now());
+      const staleLoop = randomUUID();
+      insertEffect.run(staleLoop, "旧状态槽位特效（循环）", "effect/status/2004", "loop", "#1670 迁移测试", Date.now());
+      const stalePlain = randomUUID();
+      insertEffect.run(stalePlain, "旧状态槽位特效（普通技能）", "effect/skill/1002", "once", "#1670 迁移测试", Date.now());
       // 克隆两条技能再改行为：克隆要在改原行之前（否则连 behavior / status_id 一起抄过去）
       cloneSkill(db, SKILL_ID, PLAIN_SKILL_ID);
       cloneSkill(db, SKILL_ID, KEEP_STATUS_SKILL_ID);

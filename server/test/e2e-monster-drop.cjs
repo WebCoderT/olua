@@ -237,20 +237,23 @@ const ZERO_ATTRIBUTES = {
     const newTable = await call("POST", "/api/admin/drop-tables", {
       token,
       zoneId: ADMIN_ZONE,
-      body: { id: "common", picks: [1, 1], entries: [{ goodId: "material_hide", weight: 1 }] },
+      body: { picks: [1, 1], entries: [{ goodId: "material_hide", weight: 1 }] },
     });
-    checkEqual(newTable.status, 201, "建一张具名表 common");
+    checkEqual(newTable.status, 201, "建一张具名表（服务端分配 UUID）");
+    const commonId = newTable.body?.data?.id;
+    check(typeof commonId === "string" && /^[0-9a-f-]{36}$/.test(commonId), "具名表 id 是 UUID", String(commonId));
     const newTable2 = await call("POST", "/api/admin/drop-tables", {
       token,
       zoneId: ADMIN_ZONE,
-      body: { id: "elite", picks: [2, 3], entries: [{ goodId: "material_hide", weight: 3 }] },
+      body: { picks: [2, 3], entries: [{ goodId: "material_hide", weight: 3 }] },
     });
-    checkEqual(newTable2.status, 201, "建第二张具名表 elite（用于验证怪物层只切引用）");
+    checkEqual(newTable2.status, 201, "建第二张具名表（用于验证怪物层只切引用）");
+    const eliteId = newTable2.body?.data?.id;
 
     // 「已经创建好的表」必须能被列出来 —— 下拉的数据源就是它（用户报的那半截）
     const tableList = await call("GET", "/api/admin/drop-tables", { token, zoneId: ADMIN_ZONE });
     check(
-      (tableList.body?.data?.list ?? []).some((table) => table.id === "common"),
+      (tableList.body?.data?.list ?? []).some((table) => table.id === commonId),
       "表清单里能看到刚建好的 common（下拉有数据源）",
     );
 
@@ -276,17 +279,17 @@ const ZERO_ATTRIBUTES = {
     const bindTable = await call("PATCH", `/api/admin/monster-drops/${encodeURIComponent(key)}`, {
       token,
       zoneId: ADMIN_ZONE,
-      body: { tableId: "common" },
+      body: { tableId: commonId },
     });
     checkEqual(bindTable.status, 200, "PATCH 引用具名表 200");
     checkEqual(bindTable.body?.data?.source, "table", "返回 source = table");
-    checkEqual(bindTable.body?.data?.tableId, "common", "返回 tableId = common");
+    checkEqual(bindTable.body?.data?.tableId, commonId, "返回 tableId = 刚建那张表");
     check(bindTable.body?.data?.updatedAt > 0, "updatedAt 变成真时间戳（不是默认行的 0）");
     checkEqual(countDropRows(dbPath, key), 1, "库里**有且仅有 1 行**（插入路径走通，不是 0 行）");
 
     const readBack = await call("GET", `/api/admin/monster-drops/${encodeURIComponent(key)}`, { token, zoneId: ADMIN_ZONE });
     checkEqual(readBack.body?.data?.source, "table", "再读回填一致（source = table）");
-    checkEqual(readBack.body?.data?.tableId, "common", "再读回填一致（tableId = common）");
+    checkEqual(readBack.body?.data?.tableId, commonId, "再读回填一致（tableId 不变）");
     checkEqual(readBack.body?.data?.picks, undefined, "怪物层不再暴露覆盖件数（只读表自己的）");
 
     //#endregion
@@ -297,11 +300,11 @@ const ZERO_ATTRIBUTES = {
     const switchTable = await call("PATCH", `/api/admin/monster-drops/${encodeURIComponent(key)}`, {
       token,
       zoneId: ADMIN_ZONE,
-      body: { tableId: "elite" },
+      body: { tableId: eliteId },
     });
     checkEqual(switchTable.status, 200, "PATCH 换引用表 200");
     checkEqual(switchTable.body?.data?.source, "table", "返回 source = table");
-    checkEqual(switchTable.body?.data?.tableId, "elite", "tableId 改成 elite");
+    checkEqual(switchTable.body?.data?.tableId, eliteId, "tableId 换成另一张表");
     checkEqual(switchTable.body?.data?.picks, undefined, "怪物层不返回覆盖件数");
     checkEqual(countDropRows(dbPath, key), 1, "行数仍是 1（改写而非新增）");
 

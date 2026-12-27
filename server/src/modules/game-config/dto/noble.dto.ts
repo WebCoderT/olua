@@ -19,7 +19,7 @@ import { TitleDto } from "./title.dto";
 /** 管理端看到的一档贵族等级 */
 export class NobleDto {
   @ApiProperty({ description: "行 id（服务端按 max+1 分配，运营不填也改不了）" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "档位名（如「青铜贵族」）" })
   label: string;
@@ -41,16 +41,16 @@ export class NobleDto {
   })
   discount: number;
 
-  @ApiProperty({ description: "该档自动获得的称号 id（titles.id；0 = 不配）。达到档位自动获得，属性仍走称号自己的激活槽" })
-  titleId: number;
+  @ApiProperty({ description: "该档自动获得的称号 id（titles.id；空串 = 不配）。达到档位自动获得，属性仍走称号自己的激活槽" })
+  titleId: string;
 
-  @ApiProperty({ description: "该档自动获得的特效 id（effects.id；0 = 不配）。达到档位自动常驻播放" })
-  effectId: number;
+  @ApiProperty({ description: "该档自动获得的特效 id（effects.id；空串 = 不配）。达到档位自动常驻播放" })
+  effectId: string;
 
-  @ApiProperty({ description: "关联的称号记录（titleId = 0 或称号被删时为 null；展示由它自动生成）", nullable: true, type: TitleDto })
+  @ApiProperty({ description: "关联的称号记录（titleId 为空串或称号被删时为 null；展示由它自动生成）", nullable: true, type: TitleDto })
   title: TitleDto | null;
 
-  @ApiProperty({ description: "关联的特效记录（effectId = 0 或特效被删时为 null；展示由它自动生成）", nullable: true, type: EffectDto })
+  @ApiProperty({ description: "关联的特效记录（effectId 为空串或特效被删时为 null；展示由它自动生成）", nullable: true, type: EffectDto })
   effect: EffectDto | null;
 
   @ApiProperty({ description: "最近更新时间（毫秒）" })
@@ -58,8 +58,8 @@ export class NobleDto {
 
   static from(
     row: NobleRow,
-    titlesById?: Map<number, TitleDto>,
-    effectsById?: Map<number, EffectDto>,
+    titlesById?: Map<string, TitleDto>,
+    effectsById?: Map<string, EffectDto>,
   ): NobleDto {
     const dto = new NobleDto();
     dto.id = row.id;
@@ -69,8 +69,8 @@ export class NobleDto {
     dto.threshold = row.threshold;
     dto.statusIds = parseNobleStatusIds(row.status_ids);
     dto.discount = parseNobleDiscount(row.discount);
-    dto.titleId = Math.max(0, Math.floor(Number(row.title_id) || 0));
-    dto.effectId = Math.max(0, Math.floor(Number(row.effect_id) || 0));
+    dto.titleId = row.title_id || "";
+    dto.effectId = row.effect_id || "";
     dto.title = (dto.titleId && titlesById?.get(dto.titleId)) || null;
     dto.effect = (dto.effectId && effectsById?.get(dto.effectId)) || null;
     dto.updatedAt = row.updated_at;
@@ -146,22 +146,18 @@ export class CreateNobleDto {
   discount?: number;
 
   @ApiPropertyOptional({
-    description: "该档自动获得的称号 id（titles.id；0 = 不配；非 0 必须是已存在的称号）",
-    minimum: 0,
+    description: "该档自动获得的称号 id（titles.id，UUID；空串 = 不配；非空必须是已存在的称号）",
   })
   @IsOptional()
-  @IsInt({ message: "称号 id 必须是整数" })
-  @Min(0, { message: "称号 id 不能为负" })
-  titleId?: number;
+  @IsString({ message: "称号 id 必须是字符串" })
+  titleId?: string;
 
   @ApiPropertyOptional({
-    description: "该档自动获得的特效 id（effects.id；0 = 不配；非 0 必须是已存在的特效）",
-    minimum: 0,
+    description: "该档自动获得的特效 id（effects.id，UUID；空串 = 不配；非空必须是已存在的特效）",
   })
   @IsOptional()
-  @IsInt({ message: "特效 id 必须是整数" })
-  @Min(0, { message: "特效 id 不能为负" })
-  effectId?: number;
+  @IsString({ message: "特效 id 必须是字符串" })
+  effectId?: string;
 }
 
 /** 编辑贵族等级（部分更新；id 不可改） */
@@ -217,23 +213,21 @@ export class UpdateNobleDto {
   @Max(NOBLE_DISCOUNT_MAX, { message: "折扣不能大于 1（1 等于不打折）" })
   discount?: number;
 
-  @ApiPropertyOptional({ description: "自动获得的称号 id（不传则不改；0 = 清空）", minimum: 0 })
+  @ApiPropertyOptional({ description: "自动获得的称号 id，UUID（不传则不改；空串 = 清空）" })
   @IsOptional()
-  @IsInt({ message: "称号 id 必须是整数" })
-  @Min(0, { message: "称号 id 不能为负" })
-  titleId?: number;
+  @IsString({ message: "称号 id 必须是字符串" })
+  titleId?: string;
 
-  @ApiPropertyOptional({ description: "自动获得的特效 id（不传则不改；0 = 清空）", minimum: 0 })
+  @ApiPropertyOptional({ description: "自动获得的特效 id，UUID（不传则不改；空串 = 清空）" })
   @IsOptional()
-  @IsInt({ message: "特效 id 必须是整数" })
-  @Min(0, { message: "特效 id 不能为负" })
-  effectId?: number;
+  @IsString({ message: "特效 id 必须是字符串" })
+  effectId?: string;
 }
 
 /** 删除贵族等级的结果 */
 export class RemoveNobleResultDto {
   @ApiProperty({ description: "被删除的档位 id" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "实际删除的行数（正常为 1）" })
   removed: number;

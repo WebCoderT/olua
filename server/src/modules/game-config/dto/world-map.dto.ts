@@ -46,8 +46,8 @@ export class WorldMapNodeDto {
 
 /** 管理端看到的一条连线 */
 export class WorldMapEdgeDto {
-  @ApiProperty({ description: "连线 id（自增主键）" })
-  id: number;
+  @ApiProperty({ description: "连线 id（UUID）" })
+  id: string;
 
   @ApiProperty({ description: "端点图（归一化后字典序较小的一端）" })
   fromMapId: string;
@@ -160,7 +160,7 @@ export class RemoveWorldMapNodeResultDto {
 /** 删除连线结果 */
 export class RemoveWorldMapEdgeResultDto {
   @ApiProperty({ description: "被删除的连线 id" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "实际删除的行数（正常为 1；0 说明刚被别人删掉了）" })
   removed: number;

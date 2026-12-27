@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, ValidateNested } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { DropTableRow, MonsterDropRow } from "../../../database/rows";
 
@@ -28,7 +28,7 @@ export class DropEntryDto {
   @IsIn(["item", "card"], { message: "kind 只能是 item 或 card" })
   kind?: "item" | "card";
 
-  @ApiProperty({ description: "物品 id（kind=item 时是物品总表的键；kind=card 时是卡片 id，如 card_3302）" })
+  @ApiProperty({ description: "物品 id（kind=item 时是物品总表的键；kind=card 时是怪物卡片 id，UUID）" })
   @IsString({ message: "goodId 必须是字符串" })
   @IsNotEmpty({ message: "goodId 不能为空" })
   goodId: string;
@@ -57,10 +57,6 @@ export class DropTableBodyDto {
 
 /** 创建具名掉落表入参（**只有创建**才带 id —— id 是主键，更新接口不带） */
 export class CreateDropTableDto extends DropTableBodyDto {
-  @ApiProperty({ description: "表 id（字母/汉字/数字开头，可含字母、汉字、数字、下划线与【】，≤50 字符）", pattern: DROP_TABLE_ID_PATTERN.source })
-  @IsString({ message: "表 id 必须是字符串" })
-  @Matches(DROP_TABLE_ID_PATTERN, { message: "表 id 只能是字母/汉字/数字开头，可含字母、汉字、数字、下划线与【】（≤50 字符）" })
-  id: string;
 }
 
 /** 更新具名掉落表入参（picks / entries 部分更新：只改传了的字段） */

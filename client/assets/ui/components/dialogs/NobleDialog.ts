@@ -41,9 +41,9 @@ const layout = nobleDialogLayout;
  */
 export default class NobleDialog {
   /** 当前预览的档位 id（点左列切换；缺省 = 玩家当前档，没档 = 第一档） */
-  private selectedId: number | null = null;
+  private selectedId: string | null = null;
   /** 左侧档位卡池（Card.prefab 运行时实例化；每次开窗新建，关窗随实例回收） */
-  private cards: Array<{ node: Node; tier: NobleTierConfig; card: Card }> = [];
+  private cards: Array<{ node: Node; tier: NobleTierConfig; index: number; card: Card }> = [];
   private view: NobleBody | null = null;
   /** 当前打开的弹窗节点（订阅退订与重复打开收尾都认它） */
   private dialogNode: Node | null = null;
@@ -147,7 +147,7 @@ export default class NobleDialog {
       child.removeFromParent();
       child.destroy();
     }
-    this.cards = nobleTiers.map((tier) => {
+    this.cards = nobleTiers.map((tier, index) => {
       const node = mountPrefab(prefab);
       const card = node.getComponent(Card);
       if (!card) {
@@ -163,16 +163,17 @@ export default class NobleDialog {
       SoundManager.bindClick(node);
       blockClickThrough(node);
       content.addChild(node);
-      return { node, tier, card };
+      return { node, tier, index, card };
     });
   }
 
   /** 只改 Card 实例的数据与选中态；底板 / 文案槽位都在 Card.prefab */
   private renderList() {
     const value = StorageManager.findOnlineRole()?.rechargeTotal ?? 0;
-    for (const { tier, card } of this.cards) {
+    for (const { tier, index, card } of this.cards) {
+      // 卡片序号（Card 组件只认数字步数）：称号 / 档位 id 是 UUID 之后不能再直接用 id
       card.applyData(
-        tier.id,
+        index + 1,
         tier.label,
         getText("noble_dialog_threshold", { value: tier.threshold }),
         value >= tier.threshold,

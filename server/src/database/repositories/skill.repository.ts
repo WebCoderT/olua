@@ -142,12 +142,12 @@ export class SkillRepository {
    * 运营还得自己一页页找。
    */
   listByStatusId(statusId: string): SkillRow[] {
-    return this.db.all<SkillRow>("SELECT * FROM skills WHERE status_id = ? ORDER BY id ASC", [statusId]);
+    return this.db.all<SkillRow>("SELECT * FROM skills WHERE status_id = ? ORDER BY rowid ASC", [statusId]);
   }
 
   /** 全量（服务端 AI 的缓存来源：#372 起怪物技能也从 `skills` 表读，表很小一次读全） */
   listAll(): SkillRow[] {
-    return this.db.all<SkillRow>("SELECT * FROM skills ORDER BY id ASC");
+    return this.db.all<SkillRow>("SELECT * FROM skills ORDER BY rowid ASC");
   }
 
   /** 分页检索（默认按 id 数值序 —— 与后台的展示动线一致） */
@@ -209,7 +209,9 @@ export class SkillRepository {
       where.push(options.hasStatus ? "(status_id IS NOT NULL AND status_id <> '')" : "(status_id IS NULL OR status_id = '')");
     }
     if (options.hasEffect !== undefined) {
-      where.push(options.hasEffect ? "(effect_id > 0 OR target_effect_id > 0)" : "(effect_id <= 0 AND target_effect_id <= 0)");
+      // 引用列现在是 UUID 文本：空串是「没配」，旧的数字 0 也当没配（存量库里的哨兵）
+      const hasEffectSql = "(TRIM(COALESCE(CAST(effect_id AS TEXT), '')) NOT IN ('', '0') OR TRIM(COALESCE(CAST(target_effect_id AS TEXT), '')) NOT IN ('', '0'))";
+      where.push(options.hasEffect ? hasEffectSql : `NOT ${hasEffectSql}`);
     }
     if (options.minLevelReq !== undefined) {
       where.push("level_req >= ?");

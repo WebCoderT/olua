@@ -113,7 +113,7 @@ export class StatusRepository {
 
   /** 全量（服务端 AI 的状态缓存来源，#372：怪物释放状态技能后要按 combat 改伤害） */
   listAll(): StatusRow[] {
-    return this.db.all<StatusRow>("SELECT * FROM statuses ORDER BY id ASC");
+    return this.db.all<StatusRow>("SELECT * FROM statuses ORDER BY rowid ASC");
   }
 
   /** 分页检索（默认按 id 数值序） */

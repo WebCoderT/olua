@@ -58,10 +58,23 @@ export interface AdminRoleRealtime {
   statuses: AdminStatusEntry[];
 }
 
+/** 实时副本房间计数的一条（与 `RealtimeAdminSnapshotMessage.data.dungeonRooms.byDungeon` 同形） */
+export interface AdminDungeonRoomsEntry {
+  /** 副本定义 id（空串 = 管理端手开的测试场，没有绑副本定义） */
+  dungeonId: string;
+  label: string;
+  rooms: number;
+}
+
 export interface AdminSnapshot {
   serverTime: number;
   zoneId: number;
   roles: AdminRoleRealtime[];
+  /** 本区当前开着的副本房间数（随快照一起推；连到旧服务端时可能没有该字段） */
+  dungeonRooms?: {
+    total: number;
+    byDungeon: AdminDungeonRoomsEntry[];
+  };
 }
 
 interface Ticket {

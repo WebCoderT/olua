@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
 import { DropClearRequestRow } from "../rows";
+import { newId } from "../../common/utils/id.util";
 
 /**
  * 「清空某张图的地面掉落」的**跨进程待办**（`drop_clear_requests`；#805）
@@ -23,15 +24,16 @@ export class DropClearRequestRepository {
    * 合并的理由与热重载（`world_reload_requests`）一致：运营连点两下不该清两遍 ——
    * 第二遍清出来 0 件，却在流水里多一批 `manual_clear` 的空记录，反而更难排查。
    */
-  enqueue(entry: { zoneId: number; mapId: string; requestedAt: number }): { id: number; merged: boolean } {
-    const existing = this.db.get<{ id: number }>(
-      "SELECT id FROM drop_clear_requests WHERE zone_id = ? AND map_id = ? AND done_at IS NULL ORDER BY id ASC LIMIT 1",
+  enqueue(entry: { zoneId: number; mapId: string; requestedAt: number }): { id: string; merged: boolean } {
+    const existing = this.db.get<{ id: string }>(
+      "SELECT id FROM drop_clear_requests WHERE zone_id = ? AND map_id = ? AND done_at IS NULL ORDER BY rowid ASC LIMIT 1",
       [entry.zoneId, entry.mapId],
     );
     if (existing) return { id: existing.id, merged: true };
-    const id = this.db.insertReturningId(
-      `INSERT INTO drop_clear_requests (zone_id, map_id, requested_at, done_at, cleared) VALUES (?, ?, ?, NULL, 0)`,
-      [entry.zoneId, entry.mapId, entry.requestedAt],
+    const id = newId();
+    this.db.run(
+      `INSERT INTO drop_clear_requests (id, zone_id, map_id, requested_at, done_at, cleared) VALUES (?, ?, ?, ?, NULL, 0)`,
+      [id, entry.zoneId, entry.mapId, entry.requestedAt],
     );
     return { id, merged: false };
   }
@@ -44,12 +46,12 @@ export class DropClearRequestRepository {
    */
   listPending(): DropClearRequestRow[] {
     return this.db.all<DropClearRequestRow>(
-      "SELECT * FROM drop_clear_requests WHERE done_at IS NULL ORDER BY id ASC",
+      "SELECT * FROM drop_clear_requests WHERE done_at IS NULL ORDER BY rowid ASC",
     );
   }
 
   /** 回写执行结果（`cleared` = 实际清掉多少件；只由实时进程写） */
-  markDone(id: number, cleared: number, at: number): void {
+  markDone(id: string, cleared: number, at: number): void {
     this.db.run("UPDATE drop_clear_requests SET done_at = ?, cleared = ? WHERE id = ? AND done_at IS NULL", [
       at,
       cleared,
@@ -65,7 +67,7 @@ export class DropClearRequestRepository {
    */
   listRecentOfZone(zoneId: number, limit: number): DropClearRequestRow[] {
     return this.db.all<DropClearRequestRow>(
-      "SELECT * FROM drop_clear_requests WHERE zone_id = ? ORDER BY id DESC LIMIT ?",
+      "SELECT * FROM drop_clear_requests WHERE zone_id = ? ORDER BY rowid DESC LIMIT ?",
       [zoneId, Math.max(1, Math.min(50, Math.trunc(limit)))],
     );
   }

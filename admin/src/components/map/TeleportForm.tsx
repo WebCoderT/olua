@@ -236,7 +236,7 @@ export function TeleportPlacementFormDialog({
     setSaving(true);
     try {
       const body = {
-        teleportId: Number(teleportId),
+        teleportId,
         // 空串交给服务端回落模板名（清空显示名 = 「跟模板叫一样的」）
         label: label.trim(),
         x: entryWorld.cx,

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { BizCode } from "../../common/constants/biz-code";
 import { BizException } from "../../common/errors/biz.exception";
+import { newId } from "../../common/utils/id.util";
 import { equipmentLevelOf, equipmentSlotOf, itemLabelOf, sellPriceOf, skillOf } from "../../common/runtime-config-cache";
 import { DrugRepository } from "../../database/repositories/drug.repository";
 import { ItemRepository } from "../../database/repositories/item.repository";
@@ -109,7 +110,7 @@ export class MallPricingService {
 
   createCategory(dto: CreateMallCategoryDto): MallCategoryDto {
     const row = {
-      id: `mc_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e4).toString(36)}`,
+      id: newId(),
       label: dto.label,
       sort_order: dto.sortOrder ?? Number.MAX_SAFE_INTEGER,
       updated_at: Date.now(),

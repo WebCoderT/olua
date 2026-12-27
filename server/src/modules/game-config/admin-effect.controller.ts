@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { ApiParam } from "@nestjs/swagger";
 import { ApiDataResponse } from "../../common/decorators/api-data-response.decorator";
 import { ApiAdminDoc } from "../../common/decorators/api-doc.decorator";
@@ -92,9 +92,9 @@ export class AdminEffectController {
       "- id 不存在 → 404（`50154`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "特效记录 id（自增整数）" })
+  @ApiParam({ name: "id", description: "特效记录 id（UUID）" })
   @ApiDataResponse(EffectDto, { description: "更新后的特效记录" })
-  update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateEffectDto): EffectDto {
+  update(@Param("id") id: string, @Body() dto: UpdateEffectDto): EffectDto {
     return this.gameConfigService.updateEffect(id, dto);
   }
 
@@ -108,9 +108,9 @@ export class AdminEffectController {
       "删除不可恢复（配置版本链里还能找回上一层）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "特效记录 id（自增整数）" })
+  @ApiParam({ name: "id", description: "特效记录 id（UUID）" })
   @ApiDataResponse(EffectDeletedDto, { description: "删除结果" })
-  remove(@Param("id", ParseIntPipe) id: number): EffectDeletedDto {
+  remove(@Param("id") id: string): EffectDeletedDto {
     return this.gameConfigService.deleteEffect(id);
   }
 }

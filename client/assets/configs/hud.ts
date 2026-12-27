@@ -140,39 +140,28 @@ export const bottomBarPrefab = {
 };
 
 /**
- * 聊天窗 prefab 的运行时契约（#1416：整扇窗的静态件都在 prefab——底板/分隔线/
- * 四个页签/频道 chip/输入框底板/发送/返回，代码只接线与填动态内容）
+ * 聊天窗 prefab 的节点路径对照（`ChatBox.prefab`，本轮精简后的形态）
+ *
+ * 运行时节点引用走挂在 prefab 根上的 `ChatDialog`（@property 序列化），这里只作
+ * 「prefab 里这些节点叫什么」的对照说明，不在代码里按名查找。
  *
  * #2162 起 `ChatBox.prefab` 的实例常驻 `Game.scene`（`game_ui/chat_box`），
- * `ChatDialog` 收养它（开/关只切 active），所以这里只留按名取件的节点路径。
+ * `ChatDialog` 收养它（开/关只切 active）。本轮只接「世界」频道：页签 / 频道菜单 /
+ * 私聊选人页（PrivatePick 默认隐藏）等其余频道结构先放置，接回时再在 prefab 补回。
  */
 export const chatBoxPrefab = {
   nodes: {
-    tabsAnchor: "TabsAnchor",
-    /** 消息区挂点（#2164：其下的 Body / 两个 ScrollView / 空态全是 prefab 静态件） */
+    /** 消息区挂点（其下 Body → MessageList(ScrollView) → MessageListContent） */
     messageAnchor: "MessageAnchor",
-    /** 四个页签节点（文案烘在 ChatBox.prefab，这里只留节点名） */
-    tabs: ["TabWorld", "TabMap", "TabGuild", "TabPrivate"],
-    chip: "Chip",
-    inputFrame: "InputFrame",
-    /** #2164：EditBox 与 TEXT_LABEL / PLACEHOLDER_LABEL 都烘在 InputFrame 下 */
-    chatInput: "ChatInput",
-    sendButton: "SendButton",
-    /** 频道菜单浮层（稿 `.chan-menu`：chip 点开，默认隐藏）与四个选项（顺序 = tabs） */
-    channelMenu: "ChannelMenu",
-    channelOptions: ["MenuWorld", "MenuMap", "MenuGuild", "MenuPrivate"],
-    /** 返回键默认隐藏，私聊会话态显示（与 chip 同槽位互换显隐） */
-    backButton: "BackButton",
-    /** 内容区静态骨架（#2164：TS 只切 active / 填数据，不建节点） */
     body: "Body",
     messageList: "MessageList",
-    messageEmpty: "MessageEmpty",
+    /** 私聊选人页（隐藏待用；只有世界频道时不开） */
     privatePick: "PrivatePick",
-    pickList: "PickList",
-    pickEmpty: "PickEmpty",
+    /** 输入行（横向 Layout：lib/InputField 嵌套实例 + 发送键） */
+    inputs: "Inputs",
+    inputField: "InputField",
+    sendButton: "SendButton",
   },
-  /** 各按钮的文字子节点统一叫 Label */
-  labelNode: "Label",
 };
 
 /** 消息行 prefab 的运行时契约（#1416）：时间戳 / 发送者 / 正文三列，实例化后填文字 */

@@ -157,7 +157,8 @@ export function MapMonitorDialog({
   const [focus, setFocus] = useState<Focus | null>(null);
 
   // 轮询依赖的三个值走 ref：把它们放进 effect 依赖会让每次响应都重建定时器
-  const cursorRef = useRef(0);
+  /** 游标是事件 id（UUID）：没有游标 = 空串，服务端按「最近一帧」返回 */
+  const cursorRef = useRef("");
   const zoneRef = useRef<number | undefined>(undefined);
   const slotRef = useRef<string>("0");
   const pausedRef = useRef(false);
@@ -165,7 +166,7 @@ export function MapMonitorDialog({
 
   /** 换图 / 换区 / 重新打开：游标与事件清空，从头拉一份「最近发生的事」 */
   useEffect(() => {
-    cursorRef.current = 0;
+    cursorRef.current = "";
     zoneRef.current = undefined;
     slotRef.current = "0";
     setZone(undefined);
@@ -180,7 +181,7 @@ export function MapMonitorDialog({
   const changeZone = (next: number) => {
     zoneRef.current = next;
     setZone(next);
-    cursorRef.current = 0;
+    cursorRef.current = "";
     setEvents([]);
     setFocus(null);
   };
@@ -189,7 +190,7 @@ export function MapMonitorDialog({
   const changeSlot = (next: string) => {
     slotRef.current = next;
     setSlot(next);
-    cursorRef.current = 0;
+    cursorRef.current = "";
     setEvents([]);
     setFocus(null);
   };

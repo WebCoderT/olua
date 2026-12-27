@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from "@nestjs/common";
 import { ApiParam } from "@nestjs/swagger";
 import { ApiDataResponse } from "../../common/decorators/api-data-response.decorator";
 import { ApiAdminDoc } from "../../common/decorators/api-doc.decorator";
@@ -394,7 +394,7 @@ export class AdminMapController {
   @ApiDataResponse(MapSpawnAreaDto, { description: "更新后的这一行" })
   updateSpawnArea(
     @Param("id") id: string,
-    @Param("areaId", ParseIntPipe) areaId: number,
+    @Param("areaId") areaId: string,
     @Body() dto: SaveSpawnAreaDto,
     @CurrentUser() actor: AuthenticatedUser,
   ): MapSpawnAreaDto {
@@ -417,7 +417,7 @@ export class AdminMapController {
   @ApiDataResponse(MapSpawnAreaDeletedDto, { description: "删除结果（deleted + id）" })
   deleteSpawnArea(
     @Param("id") id: string,
-    @Param("areaId", ParseIntPipe) areaId: number,
+    @Param("areaId") areaId: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): MapSpawnAreaDeletedDto {
     return this.mapService.deleteSpawnArea(id, areaId, actor);
@@ -467,7 +467,7 @@ export class AdminMapController {
   @ApiDataResponse(MapNpcDto, { description: "更新后的这一行" })
   updateNpc(
     @Param("id") id: string,
-    @Param("npcRowId", ParseIntPipe) npcRowId: number,
+    @Param("npcRowId") npcRowId: string,
     @Body() dto: SaveMapNpcDto,
     @CurrentUser() actor: AuthenticatedUser,
   ): MapNpcDto {
@@ -487,7 +487,7 @@ export class AdminMapController {
   @ApiDataResponse(MapNpcDeletedDto, { description: "删除结果（deleted + id）" })
   deleteNpc(
     @Param("id") id: string,
-    @Param("npcRowId", ParseIntPipe) npcRowId: number,
+    @Param("npcRowId") npcRowId: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): MapNpcDeletedDto {
     return this.mapService.deleteNpc(id, npcRowId, actor);
@@ -542,7 +542,7 @@ export class AdminMapController {
   @ApiDataResponse(MapTeleportDto, { description: "更新后的这一处" })
   updateTeleport(
     @Param("id") id: string,
-    @Param("teleportRowId", ParseIntPipe) teleportRowId: number,
+    @Param("teleportRowId") teleportRowId: string,
     @Body() dto: UpdateMapTeleportDto,
     @CurrentUser() actor: AuthenticatedUser,
   ): MapTeleportDto {
@@ -564,7 +564,7 @@ export class AdminMapController {
   @ApiDataResponse(RemoveMapTeleportResultDto, { description: "删除结果（id + removed）" })
   deleteTeleport(
     @Param("id") id: string,
-    @Param("teleportRowId", ParseIntPipe) teleportRowId: number,
+    @Param("teleportRowId") teleportRowId: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): RemoveMapTeleportResultDto {
     return this.mapService.deleteMapTeleport(id, teleportRowId, actor);
@@ -642,7 +642,7 @@ export class AdminMapController {
   @ApiDataResponse(MapCollisionDto, { description: "更新后的这一行" })
   updateCollision(
     @Param("id") id: string,
-    @Param("boxId", ParseIntPipe) boxId: number,
+    @Param("boxId") boxId: string,
     @Body() dto: SaveMapCollisionDto,
     @CurrentUser() actor: AuthenticatedUser,
   ): MapCollisionDto {
@@ -664,7 +664,7 @@ export class AdminMapController {
   @ApiDataResponse(MapCollisionDeletedDto, { description: "删除结果（deleted + id）" })
   deleteCollision(
     @Param("id") id: string,
-    @Param("boxId", ParseIntPipe) boxId: number,
+    @Param("boxId") boxId: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): MapCollisionDeletedDto {
     return this.mapService.deleteCollision(id, boxId, actor);

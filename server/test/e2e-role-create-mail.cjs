@@ -126,12 +126,14 @@ function findWelcome(mails) {
     const gift = await api("POST", "admin/gift-packs", {
       token: adminToken, zoneId: ADMIN_ZONE,
       body: {
-        id: "gift_welcome_e2e", label: "建号礼包", description: "给兽皮铁矿", icon: "item/gift/newbie",
+        label: "建号礼包", description: "给兽皮铁矿", icon: "item/gift/newbie",
         items: [{ goodId: "mat_hide_welcome", count: 3 }, { goodId: "mat_iron_welcome", count: 2 }],
         maxStack: 99, sellPrice: 0,
       },
     });
     check(gift.code === 0, "建礼包（游戏内邮件附件要用礼包道具 id）", gift.message);
+    const GIFT_ID = gift.data && gift.data.id;
+    check(typeof GIFT_ID === "string" && /^[0-9a-f-]{36}$/.test(GIFT_ID), "礼包 id 由服务端分配 UUID", String(GIFT_ID));
 
     const newPlayer = async (username, name) => {
       const reg = await api("POST", "auth/register", { body: { username, password: "pass1234" } });
@@ -186,7 +188,7 @@ function findWelcome(mails) {
       body: "这是你的建号礼包，记得领取。",
       bindGold: 500,
       exp: 120,
-      items: [{ goodId: "gift_welcome_e2e", count: 2 }],
+      items: [{ goodId: GIFT_ID, count: 2 }],
       ttlDays: 7,
     };
     const saved = await api("PUT", "admin/role-create-mail", { token: adminToken, body: config });
@@ -196,7 +198,7 @@ function findWelcome(mails) {
     checkEqual(saved.data && saved.data.bindGold, config.bindGold, "回执绑定元宝");
     checkEqual(saved.data && saved.data.exp, config.exp, "回执经验");
     checkEqual(saved.data && saved.data.ttlDays, config.ttlDays, "回执保质期");
-    checkEqual(saved.data && saved.data.items && saved.data.items[0].goodId, "gift_welcome_e2e", "回执附件物品 id");
+    checkEqual(saved.data && saved.data.items && saved.data.items[0].goodId, GIFT_ID, "回执附件物品 id");
     checkEqual(saved.data && saved.data.items && saved.data.items[0].count, 2, "回执附件数量");
     check(saved.data && saved.data.updatedAt > 0, "回执带保存时刻");
     const reread = await api("GET", "admin/role-create-mail", { token: adminToken });
@@ -216,7 +218,7 @@ function findWelcome(mails) {
     checkEqual(welcome && welcome.exp, config.exp, "邮件经验与配置一致");
     checkEqual(welcome && welcome.claimed, false, "默认未领");
     checkEqual(welcome && welcome.attachments && welcome.attachments.length, 1, "附件一条");
-    checkEqual(welcome && welcome.attachments && welcome.attachments[0].goodId, "gift_welcome_e2e", "附件是礼包道具本身");
+    checkEqual(welcome && welcome.attachments && welcome.attachments[0].goodId, GIFT_ID, "附件是礼包道具本身");
     checkEqual(welcome && welcome.attachments && welcome.attachments[0].count, 2, "附件礼包 ×2");
 
     const row1 = db.get("SELECT * FROM role_mails WHERE id = ?", [welcome.id]);
@@ -236,7 +238,7 @@ function findWelcome(mails) {
     check(grid.code === 0, "铺开 6×11 背包网格", grid.message);
 
     const roleBefore = await api("GET", `roles/${p1.roleId}`, { token: p1.token });
-    checkEqual(countOf(roleBefore.data && roleBefore.data.data && roleBefore.data.data.bag, "gift_welcome_e2e"), 0, "发信不会直接把礼包塞进背包");
+    checkEqual(countOf(roleBefore.data && roleBefore.data.data && roleBefore.data.data.bag, GIFT_ID), 0, "发信不会直接把礼包塞进背包");
 
     const cantDelete = await api("DELETE", `mails/${welcome.id}`, { token: p1.token });
     checkEqual(cantDelete.code, 50143, "未领奖励不能删 → 50143");
@@ -246,10 +248,10 @@ function findWelcome(mails) {
     check(claimed.code === 0, "领取欢迎邮件", claimed.message);
     checkEqual(claimed.data && claimed.data.bindGold, config.bindGold, "领取回执带绑定元宝");
     checkEqual(claimed.data && claimed.data.exp, config.exp, "领取回执带经验");
-    checkEqual(claimed.data && claimed.data.items && claimed.data.items[0].goodId, "gift_welcome_e2e", "领取回执带礼包道具");
+    checkEqual(claimed.data && claimed.data.items && claimed.data.items[0].goodId, GIFT_ID, "领取回执带礼包道具");
     const roleAfter = await api("GET", `roles/${p1.roleId}`, { token: p1.token });
     const bagAfterClaim = roleAfter.data && roleAfter.data.data && roleAfter.data.data.bag;
-    checkEqual(countOf(bagAfterClaim, "gift_welcome_e2e"), 2, "背包拿到礼包 ×2");
+    checkEqual(countOf(bagAfterClaim, GIFT_ID), 2, "背包拿到礼包 ×2");
     checkEqual(countOf(bagAfterClaim, "mat_hide_welcome"), 1, "领取时**不展开**礼包内容（只有预铺的 1 份材料）");
     const rev = roleAfter.data && roleAfter.data.revision;
     const revRes = await api("POST", `roles/${p1.roleId}/gift-use`, {
@@ -263,7 +265,7 @@ function findWelcome(mails) {
     group("六、背包使用礼包：扣一格 + 按 gift_packs 清单展开");
     let giftCell = null;
     (bagAfterClaim || []).forEach((line, r) => (line || []).forEach((cell, c) => {
-      if (cell && cell.id === "gift_welcome_e2e") giftCell = { row: r, col: c, count: cell.count };
+      if (cell && cell.id === GIFT_ID) giftCell = { row: r, col: c, count: cell.count };
     }));
     check(!!giftCell && Number(giftCell.count) === 2, "背包里找到礼包格 ×2");
     const useRev = db.get("SELECT revision FROM roles WHERE id = ?", [p1.roleId]).revision;
@@ -271,9 +273,9 @@ function findWelcome(mails) {
       token: p1.token, body: { row: giftCell.row, col: giftCell.col, revision: useRev },
     });
     check(used.code === 0, "使用礼包", used.message);
-    checkEqual(used.data && used.data.giftId, "gift_welcome_e2e", "回执带礼包 id");
+    checkEqual(used.data && used.data.giftId, GIFT_ID, "回执带礼包 id");
     const bag = used.data && used.data.data && used.data.data.bag;
-    checkEqual(countOf(bag, "gift_welcome_e2e"), 1, "礼包 ×2 → ×1（只扣一格）");
+    checkEqual(countOf(bag, GIFT_ID), 1, "礼包 ×2 → ×1（只扣一格）");
     checkEqual(countOf(bag, "mat_hide_welcome"), 4, "按清单展开兽皮 ×3（加预铺的 1 份 = 4）");
     checkEqual(countOf(bag, "mat_iron_welcome"), 2, "按清单展开铁矿 ×2");
 

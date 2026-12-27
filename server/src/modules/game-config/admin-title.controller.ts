@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { ApiParam } from "@nestjs/swagger";
 import { ApiDataResponse } from "../../common/decorators/api-data-response.decorator";
 import { ApiAdminDoc } from "../../common/decorators/api-doc.decorator";
@@ -102,8 +102,7 @@ export class AdminTitleController {
     operationId: "adminTitle.create",
     summary: "新建称号",
     description:
-      "**不带行 id**（#1727 起等级号下线）：服务端取 `max(id)+1` 分配，运营想加多少档就加多少档，" +
-      "没有撞号这回事（删除的号码也不复用）。\n\n" +
+      "**不带行 id**：服务端分配 UUID（入参里的 id 会被忽略），运营想加多少档就加多少档。\n\n" +
       "- `label` / `animation` 必填；`animation` 从 `GET /admin/titles/animations` 的清单里选。\n" +
       "- `acquireChannel` 缺省 `unavailable`（先建出来、再决定放不放）；选 `upgrade` 时" +
       "**自动追加到成长列表尾**（与「切到 upgrade」同一口径），顺序号与 id 无关。\n" +
@@ -133,7 +132,7 @@ export class AdminTitleController {
   })
   @ApiParam({ name: "id", description: "称号行 id（服务端分配，列表里带出来）" })
   @ApiDataResponse(TitleDto, { description: "被删除的称号配置" })
-  remove(@Param("id", ParseIntPipe) id: number): TitleDto {
+  remove(@Param("id") id: string): TitleDto {
     return this.gameConfigService.removeTitle(id);
   }
 
@@ -154,7 +153,7 @@ export class AdminTitleController {
   })
   @ApiParam({ name: "id", description: "称号行 id（服务端分配，列表里带出来）" })
   @ApiDataResponse(TitleDto, { description: "更新后的称号配置" })
-  update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateTitleDto): TitleDto {
+  update(@Param("id") id: string, @Body() dto: UpdateTitleDto): TitleDto {
     return this.gameConfigService.updateTitle(id, dto);
   }
 }

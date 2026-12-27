@@ -43,7 +43,7 @@ export default class UiHelper {
    * 键盘/输入法载体，其文字设为透明、仅保留光标；组词期间引擎不上报内容，这里把 DOM 草稿
    * 同步进 Label 让组词预览可见（仅改显示层，不动 EditBox.string）。密码框不走这套。
    *
-   * 只切 active / 绑事件，不创建节点、不写静态几何；Login 与 ChatInputView 在 prefab 的 EditBox 上
+   * 只切 active / 绑事件，不创建节点、不写静态几何；Login 与 ChatDialog 在 EditBox 上
    * 显式接它（#1819），InputField.prefab 同理。
    */
   static keepLabelVisibleWhileEditing(node: Node, editBox: EditBox) {

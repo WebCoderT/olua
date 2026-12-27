@@ -44,7 +44,7 @@ function emptyForm(): GiftForm {
 /**
  * 礼包管理（#2170）
  *
- * 一行 = 一个礼包，`id` 就是背包里的物品 id（gift 类型）。内容清单是「物品 id × 数量」，
+ * 一行 = 一个礼包，`id` 就是背包里的物品 id（gift 类型，新建时由服务端分配 UUID）。内容清单是「物品 id × 数量」，
  * 可放任意能进背包的物品（装备 / 药品 / 材料 / 货币道具 / 升级卷轴 / 技能书 / 回城石 / 红包 / 礼包）。
  * 编辑弹窗的清单行按 `entityOptions("item")` 显示真实图标 / 名字 / id（字典里没有的 id 照实标出来），
  * 也能用同一个 `EntityPicker` 的多选模式一次勾多件批量加入，避免十几件内容要点十几次弹窗。
@@ -153,7 +153,6 @@ export function GiftPacksPage() {
 
   const submitCreate = async () => {
     const body: CreateGiftPack = {
-      id: form.id.trim(),
       label: form.label.trim(),
       description: form.description.trim(),
       icon: form.icon.trim(),
@@ -342,19 +341,9 @@ export function GiftPacksPage() {
         }
       >
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="礼包 id（背包物品 id）" hint="小写字母开头，字母数字下划线；建完不可改">
-              <Input
-                value={form.id}
-                disabled={!creating}
-                placeholder="gift_newbie"
-                onChange={(event) => setForm({ ...form, id: event.target.value })}
-              />
-            </Field>
-            <Field label="名称">
-              <Input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} />
-            </Field>
-          </div>
+          <Field label="名称">
+            <Input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} />
+          </Field>
           <Field label="描述">
             <Input value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
           </Field>

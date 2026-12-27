@@ -74,8 +74,8 @@ export class EffectOffsetDto {
 
 /** 管理端 / 客户端看到的一条特效记录 */
 export class EffectDto {
-  @ApiProperty({ description: "自增 id（技能的「动作伴随特效」与状态的身上特效都引用它；#1742）" })
-  id: number;
+  @ApiProperty({ description: "特效记录 id（UUID；技能的「动作伴随特效」与状态的身上特效都引用它；#1742）" })
+  id: string;
 
   @ApiProperty({ description: "显示名（技能页下拉与列表显示它）" })
   name: string;
@@ -260,7 +260,7 @@ export class CreateEffectDto extends UpdateEffectDto {
 export class EffectDeletedDto {
   @ApiProperty({ description: "被删掉的记录 id" })
   @IsInt()
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "是否删除成功（引用检查通过才会走到这里）" })
   deleted: boolean;

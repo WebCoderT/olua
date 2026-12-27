@@ -452,6 +452,8 @@ export const uiTexts = {
   reject_equip_occupation: "职业不符，无法穿戴",
   /** 地图配置不存在（服务端回 field=unknown：#859 起未知图直接拒） */
   reject_map_missing: "地图不存在",
+  /** 副本地图不能当普通地图直接进（服务端回 field=dungeon） */
+  reject_map_dungeon: "副本地图只能从副本入口进入",
   /** 还没有位置记录（新号 / 老档第一次上线）：服务端只准进新手村（#859） */
   reject_map_start: "还没有落脚点，先回新手村再来",
   /** 地图等级不足（{map} · {level}） */

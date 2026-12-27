@@ -33,9 +33,8 @@ import { readOnlyHint } from "../components/form-bits";
  * 这里 `tsc` 直接报缺，不用靠人工对照。
  */
 
-/** 新建表单初值（id / label 必填，其余给合法缺省） */
+/** 新建表单初值（label 必填，其余给合法缺省；id 由服务端生成） */
 const EMPTY_CREATE: CreateNpc = {
-  id: "",
   label: "",
   dialog: "",
   src: "",
@@ -126,10 +125,10 @@ export function NpcsPage() {
     }
   };
 
-  /** 新建：trim 后提交，成功后关弹窗并刷新（id 撞车 409 由请求层中文提示，保持弹窗） */
+  /** 新建：trim 后提交，成功后关弹窗并刷新 */
   const submitCreate = async () => {
     try {
-      const created = await npcsApi.create({ ...draft, id: draft.id.trim(), label: draft.label.trim() });
+      const created = await npcsApi.create({ ...draft, label: draft.label.trim() });
       toastSuccess(`NPC「${created.id} · ${created.label}」已新建，去「地图管理」把它放到图上`);
       setCreating(false);
       setDraft({ ...EMPTY_CREATE });
@@ -156,7 +155,7 @@ export function NpcsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="NPC 配置"
-        description={<>id 由运营手填，可新建 / 编辑 / 删除（删除前会查地图点位与任务引用）。客户端不再存 NPC 的任何显示数据 ——
+        description={<>id 由服务端生成 UUID，可新建 / 编辑 / 删除（删除前会查地图点位与任务引用）。客户端不再存 NPC 的任何显示数据 ——
             名称 / 素材 / 缩放 / 偏移都在这里改，下次进游戏生效（点击行为仍在客户端按 id 接线）。</>}
         actions={
           <>
@@ -318,7 +317,7 @@ export function NpcsPage() {
         <Modal
           open
           title="新建 NPC"
-          hint="id 手填（字母 / 数字 / 下划线 / 短横线，1~32 位），保留 0002 / 1001 / 9002 的分段习惯；建完在地图管理里放到图上。"
+          hint="id 由服务端生成（UUID）；建完在地图管理里放到图上。"
           size="md"
           /* Esc 先到新建弹窗：功能选择器 / 图片选择器开着时不能让弹窗一起关 */
           onClose={() => {
@@ -328,7 +327,7 @@ export function NpcsPage() {
             <>
               <Button variant="outline" onClick={() => setCreating(false)}>取消</Button>
               <Button
- disabled={!/^[A-Za-z0-9_-]{1,32}$/.test(draft.id.trim()) || !draft.label.trim()}
+ disabled={!draft.label.trim()}
  onClick={() => void submitCreate()}
               >
                 新建
@@ -337,9 +336,6 @@ export function NpcsPage() {
           }
         >
           <div className="grid grid-cols-2 gap-3">
-            <Field label="id" hint="唯一；字母 / 数字 / 下划线 / 短横线，1~32 位">
-              <Input value={draft.id} placeholder="如 9003" onChange={(event) => setDraft({ ...draft, id: event.target.value })} />
-            </Field>
             <Field label="名称">
               <Input value={draft.label} placeholder="如 称号使者" onChange={(event) => setDraft({ ...draft, label: event.target.value })} />
             </Field>

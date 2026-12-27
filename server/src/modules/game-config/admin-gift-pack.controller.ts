@@ -56,8 +56,7 @@ export class AdminGiftPackController {
     operationId: "adminGiftPack.create",
     summary: "新建礼包",
     description:
-      "填礼包 id（小写字母开头）/ 名称 / 内容清单即可建。\n\n" +
-      "- `id` 撞已有行 → 409（`50179`）—— 背包里同一个 id 指到哪个礼包就说不清了。\n" +
+      "填名称 / 内容清单即可建（`id` 由服务端分配 UUID，入参里的 id 会被忽略）。\n\n" +
       "- `items` 每条的 `goodId` 必须是真实存在的物品（任意系统），否则 400（`50180`）。\n" +
       "- `icon` 是 resources 相对路径（不带扩展名）。\n\n" +
       "建完客户端下次拉快照就能在背包里看到并使用了。",

@@ -46,10 +46,10 @@ type MapTypeCode = SaveMapConfig["type"];
  * （key 覆盖），所以暂存数 ≤ 改过的对象数；复活点是单值，set / clear 后写的覆盖前写的。
  */
 type PendingOp =
-  | { kind: "npc"; id: number; npcId: string; cx: number; cy: number }
+  | { kind: "npc"; id: string; npcId: string; cx: number; cy: number }
   | {
       kind: "area";
-      id: number;
+      id: string;
       name: string;
       monsterKey: string;
       /** 最少 / 最多只数（#1559；整份覆盖，挪框时原样带上） */
@@ -65,7 +65,7 @@ type PendingOp =
   | { kind: "collision-grid"; cells: CellSet }
   | {
       kind: "teleport";
-      id: number;
+      id: string;
       x: number;
       y: number;
       /** 进门站位（#1587）：不传 = 不动它（拖门时只报 x / y） */
@@ -158,9 +158,9 @@ export function MapDetailPage() {
   const [saving, setSaving] = useState(false);
   const [layers, setLayers] = useState<MapLayerVisibility>(DEFAULT_LAYERS);
   const [dialog, setDialog] = useState<DialogKey>(null);
-  const [focusArea, setFocusArea] = useState<number | undefined>(undefined);
-  const [focusNpc, setFocusNpc] = useState<number | undefined>(undefined);
-  const [focusCollision, setFocusCollision] = useState<number | undefined>(undefined);
+  const [focusArea, setFocusArea] = useState<string | undefined>(undefined);
+  const [focusNpc, setFocusNpc] = useState<string | undefined>(undefined);
+  const [focusCollision, setFocusCollision] = useState<string | undefined>(undefined);
   /** 放大地图（内嵌画布已占满卡片宽度，弹窗再按视口高度给一版更大的，看密集标签用） */
   const [zoomed, setZoomed] = useState(false);
   /** 画布模式：看 / 画刷怪区 / 放 NPC / 设复活点（#672 从「绘制开关」扩成四态） */
@@ -183,7 +183,7 @@ export function MapDetailPage() {
   /** 正在编辑的传送点；与 teleportDraft 互斥 */
   const [editTeleport, setEditTeleport] = useState<MapTeleport | null>(null);
   /** 传送点表单里选中的模板 id（画布上高亮用） */
-  const [selectedTeleportId, setSelectedTeleportId] = useState<number | undefined>(undefined);
+  const [selectedTeleportId, setSelectedTeleportId] = useState<string | undefined>(undefined);
   /** 画布暂存改动（key → op，#1221）：保存前不发请求，画布本地即时反映 */
   const [pending, setPending] = useState<Map<string, PendingOp>>(new Map());
   /** 「保存改动」批量提交中 */
@@ -809,7 +809,7 @@ export function MapDetailPage() {
               <ModeSwitch mode={mode} onChange={switchMode} spawnBlocked={detail.type === "0"} />
               {/* 安全地图不刷怪（#1157）：按钮置灰，旁边再说一句「怎么才能画」 */}
               {detail.type === "0" ? (
-                <span className="text-[11px] text-warn-hi">安全地图不刷怪：要画刷怪区，先把「类型」改成野外 / Boss 地图</span>
+                <span className="text-[11px] text-warn-hi">安全地图不刷怪：要画刷怪区，先把「类型」改成野外 / Boss / 副本地图</span>
               ) : null}
               {/* 复活点是单值：有就允许清，没有就不显示（一个点了没反应的按钮比没有更糟） */}
               {detail.revivePoint ? (

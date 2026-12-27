@@ -75,7 +75,7 @@ export { parseRewardItems };
 
 /** 管理端看到的一条任务配置 */
 export class QuestDto {
-  @ApiProperty({ description: "任务 id（主线 8000 段 / 日常 8100 段 / 周常 8200 段）" })
+  @ApiProperty({ description: "任务 id（UUID，服务端生成）" })
   id: string;
 
   @ApiProperty({
@@ -218,7 +218,7 @@ export class UpdateQuestDto {
   @ApiPropertyOptional({ description: "主线链前置任务 id（空串 = 无前置）" })
   @IsOptional()
   @IsString({ message: "前置任务 id 必须是字符串" })
-  @MaxLength(32, { message: "前置任务 id 不能超过 32 字" })
+  @MaxLength(64, { message: "前置任务 id 不能超过 64 字" })
   prevQuestId?: string;
 
   @ApiPropertyOptional({ description: "接取最低等级（1~999）" })
@@ -231,7 +231,7 @@ export class UpdateQuestDto {
   @ApiPropertyOptional({ description: "发布 NPC id" })
   @IsOptional()
   @IsString({ message: "发布 NPC 必须是字符串" })
-  @MaxLength(32, { message: "发布 NPC 不能超过 32 字" })
+  @MaxLength(64, { message: "发布 NPC 不能超过 64 字" })
   npcId?: string;
 
   @ApiPropertyOptional({ description: "目标（传了就整份替换）", type: UpdateQuestObjectiveDto })
@@ -247,11 +247,5 @@ export class UpdateQuestDto {
   rewards?: UpdateQuestRewardsDto;
 }
 
-/** 新建任务入参（id 必填；与 UpdateQuestDto 同形状） */
-export class CreateQuestDto extends UpdateQuestDto {
-  @ApiProperty({ description: "任务 id（唯一；建议主线 8000 段 / 日常 8100 段）" })
-  @IsString({ message: "任务 id 必须是字符串" })
-  @MinLength(1, { message: "任务 id 不能为空" })
-  @MaxLength(32, { message: "任务 id 不能超过 32 字" })
-  declare id: string;
-}
+/** 新建任务入参（与 UpdateQuestDto 同形状；id 由服务端生成 UUID，不用传） */
+export class CreateQuestDto extends UpdateQuestDto {}

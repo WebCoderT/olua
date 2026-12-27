@@ -111,8 +111,8 @@ export class MapMonitorPlayerDto {
  * 也让「这一栏有没有值」变成一个明确的语义而不是 `undefined`。
  */
 export class MapMonitorEventDto {
-  @ApiProperty({ description: "自增 id（即翻页游标）" })
-  id: number;
+  @ApiProperty({ description: "行 id（UUID；即翻页游标）" })
+  id: string;
 
   @ApiProperty({ description: "事件时刻（毫秒时间戳；页面显示到毫秒）" })
   at: number;
@@ -232,8 +232,8 @@ export class MapMonitorDto {
   @ApiProperty({ description: "文字事件（按时间升序）", type: [MapMonitorEventDto] })
   events: MapMonitorEventDto[];
 
-  @ApiProperty({ description: "下一次请求带上的游标（本次返回的最大事件 id；没有事件时原样回传 since）" })
-  cursor: number;
+  @ApiProperty({ description: "下一次请求带上的游标（本次返回的最后一条事件 id；没有事件时原样回传 since）" })
+  cursor: string;
 }
 
 /** 监控查询参数 */
@@ -252,15 +252,13 @@ export class MapMonitorQueryDto {
   })
   @IsOptional()
   @IsString({ message: "线必须是字符串" })
-  @Matches(/^([0-9]{1,4}|i[0-9]{1,9})$/, { message: "线只能是数字（分线）或 i+数字（副本）" })
+  @Matches(/^([0-9]{1,4}|i[0-9a-fA-F-]{36})$/, { message: "线只能是数字（分线）或 i+UUID（副本）" })
   slot?: string;
 
-  @ApiProperty({ description: "事件游标：只取 id 大于它的事件（0 / 不传 = 最新若干条）", required: false })
+  @ApiProperty({ description: "事件游标：只取该事件之后的事件（不传 = 最新若干条）", required: false })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: "游标必须是整数" })
-  @Min(0, { message: "游标不能为负" })
-  since?: number;
+  @IsString({ message: "游标必须是字符串" })
+  since?: string;
 
   @ApiProperty({ description: "本次最多取多少条事件（默认 60，上限 200）", required: false })
   @IsOptional()

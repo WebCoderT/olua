@@ -1,18 +1,17 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { randomUUID } from "node:crypto";
 import { BizCode } from "../../common/constants/biz-code";
 import {
   GUILD_APPLICATION_LIMIT_PER_GUILD_DEFAULT,
   GUILD_APPLICATION_LIMIT_PER_ROLE_DEFAULT,
   GUILD_APPLICATION_TTL_MS_DEFAULT,
-  GUILD_ID_PREFIX,
   GUILD_MEMBER_LIMIT_DEFAULT,
   GUILD_RANK,
   GUILD_RANK_LABELS,
   GUILD_VICE_LIMIT_DEFAULT,
 } from "../../common/constants/social";
 import { BizException } from "../../common/errors/biz.exception";
+import { newId } from "../../common/utils/id.util";
 import { GuildRepository } from "../../database/repositories/guild.repository";
 import { GuildRow } from "../../database/rows";
 import { RolesService } from "../roles/roles.service";
@@ -206,7 +205,7 @@ export class GuildService {
     }
     const now = Date.now();
     const row: GuildRow = {
-      id: `${GUILD_ID_PREFIX}${now.toString(36)}_${randomUUID().slice(0, 8)}`,
+      id: newId(),
       // 区取帮主的角色（#958）：不接受前端传区，建帮就是把「我这一区的角色」聚起来
       zone_id: role.zoneId,
       name,

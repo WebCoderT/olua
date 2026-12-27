@@ -22,6 +22,7 @@ import { LevelScrollDto } from "./dto/level-scroll.dto";
 import { SkillDto } from "./dto/skill.dto";
 import { SkillBookDto } from "./dto/skill-book.dto";
 import { ReturnStoneDto } from "./dto/return-stone.dto";
+import { DungeonDto } from "./dto/dungeon.dto";
 import { RedPacketDto } from "./dto/red-packet.dto";
 import { RebirthDto } from "./dto/rebirth.dto";
 import { LevelCurveDto } from "./dto/growth.dto";
@@ -116,6 +117,8 @@ export class ClientConfigService {
       // #1780：回城石（回某一张安全地图的复活点）。客户端按这段陈列与判「用了会去哪」，
       // 目标图 / 扣减 / mapAt 全在服务端（读库，改完不用重打客户端包）
       returnStones: this.gameConfig.listReturnStoneRows().map((row) => ReturnStoneDto.from(row)),
+      // 副本配置（后台「副本配置」页）：入口列表读这段；进入判定 / 次数 / 奖励结算都在服务端
+      dungeons: this.gameConfig.listDungeonRows().map((row) => DungeonDto.from(row)),
       // #1798：红包（额度按「元」配置）。客户端按这段陈列；比例 / 换算 / 双账入账
       // 全在服务端（使用路径现读库，改完不用重打客户端包）
       redPackets: this.gameConfig.listRedPacketRows().map((row) => RedPacketDto.from(row)),

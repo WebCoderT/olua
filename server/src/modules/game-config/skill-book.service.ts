@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
+import { newId } from "../../common/utils/id.util";
 import { BizCode } from "../../common/constants/biz-code";
 import { BizException } from "../../common/errors/biz.exception";
-import { skillOf, itemExists } from "../../common/runtime-config-cache";
+import { skillOf } from "../../common/runtime-config-cache";
 import { SkillBookRepository, SkillBookListOptions } from "../../database/repositories/skill-book.repository";
 import { SkillBookRow } from "../../database/rows";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
@@ -41,16 +42,9 @@ export class SkillBookConfigService {
   }
 
   create(dto: CreateSkillBookDto): SkillBookDto {
-    if (this.repo.findByKey(dto.id)) {
-      throw BizException.conflict(BizCode.SKILL_BOOK_ALREADY_EXISTS, `技能书 id「${dto.id}」已存在`);
-    }
-    // 一本书同时是两个东西：背包物品 + 技能映射。物品 id 撞已配置表时认领顺序会漂，直接拒。
-    if (itemExists(dto.id)) {
-      throw BizException.conflict(BizCode.SKILL_BOOK_ALREADY_EXISTS, `物品 id「${dto.id}」已被其它配置表占用`);
-    }
     this.assertSkill(dto.skillId);
     const row: SkillBookRow = {
-      id: dto.id,
+      id: newId(),
       label: dto.label,
       description: dto.description ?? "",
       icon: dto.icon ?? "",

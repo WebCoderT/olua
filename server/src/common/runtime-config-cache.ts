@@ -123,7 +123,7 @@ export interface LevelSource extends AttributeColumns {
  * #1727 起称号没有「等级号」了：属性包按 `id` 索引，玩家的 `title` 记的也是这个 id。
  */
 export interface TitleLevelSource extends AttributeColumns {
-  id: number;
+  id: string;
 }
 
 /** 技能行（服务端结算读冷却 / 伤害系数 / 耗蓝） */
@@ -356,7 +356,7 @@ let equipmentBases: Map<
 let roleLevelCurveRows: Record<string, RoleLevelCurveSegment[]> | null = null;
 /** 曲线求值的 memo（同一等级在一次结算里会被问好几次；容量封顶，超了就整体清空） */
 const roleLevelCurveMemo = new Map<number, AttributeBundle | null>();
-let titleBundles: Map<number, AttributeBundle> | null = null;
+let titleBundles: Map<string, AttributeBundle> | null = null;
 let soulBundles: Map<number, AttributeBundle> | null = null;
 let rankBundles: Map<number, AttributeBundle> | null = null;
 /** 时装属性包（2026-12-04：按穿着 id 取，key 是字符串而非数字等级） */
@@ -520,7 +520,13 @@ export function applyItemOverrides(rows: ItemSource[]): void {
 
 /** 装进称号（键 = 行 id）/ 战魂 / 军衔（键 = 阶数，1 起） */
 export function applyTitleOverrides(rows: TitleLevelSource[]): void {
-  titleBundles = rows.length ? bundleMapOf(rows, (row) => (row as TitleLevelSource).id) : null;
+  if (!rows.length) {
+    titleBundles = null;
+    return;
+  }
+  const map = new Map<string, AttributeBundle>();
+  for (const row of rows) map.set(String(row.id), attributeBundleOf(row));
+  titleBundles = map;
 }
 
 export function applySoulOverrides(rows: LevelSource[]): void {
@@ -959,9 +965,10 @@ export function equipmentSexOf(id: string): string | null {
   return sex ? sex : null;
 }
 
-/** 某个称号（按行 id）的当前属性；未佩戴 / 已删档传 0 / 负数 → null */
-export function titleAttributesOf(level: number | undefined): AttributeBundle | null {
-  return bundleAt(titleBundles, level);
+/** 某个称号（按行 id）的当前属性；未佩戴 / 空串 / 已删档 → null */
+export function titleAttributesOf(id: string | null | undefined): AttributeBundle | null {
+  if (!id || typeof id !== "string") return null;
+  return titleBundles?.get(id) ?? null;
 }
 
 /** 某阶战魂的当前属性（1 起） */
@@ -1271,14 +1278,14 @@ import { parseEffectOffsets } from "./constants/effect";
  * 完整记录（客户端贵族外显直接照演，与状态身上光同一套数据形状）。
  */
 export interface NobleTierCache {
-  id: number;
+  id: string;
   label: string;
   threshold: number;
   discount: number;
-  titleId: number;
-  /** 关联特效的完整记录（0 / 记录被删 = null） */
+  titleId: string;
+  /** 关联特效的完整记录（空串 / 记录被删 = null） */
   effect: {
-    id: number;
+    id: string;
     name: string;
     resource: string;
     action: string;
@@ -1300,7 +1307,7 @@ let nobleTiers: NobleTierCache[] | null = null;
  */
 export function applyNobleOverrides(
   rows: Array<{
-    id: number;
+    id: string;
     label: string;
     threshold: number;
     discount: unknown;
@@ -1308,20 +1315,20 @@ export function applyNobleOverrides(
     effect_id: unknown;
   }>,
   effectsById: Map<
-    number,
-    { name: string; resource: string; action: string; play_mode: string; duration: number; layer: string; offsets: string; scale: number }
+    string,
+    { id?: string; name: string; resource: string; action: string; play_mode: string; duration: number; layer: string; offsets: string; scale: number }
   >,
 ): void {
   nobleTiers = rows
     .map((row) => {
-      const effectId = Math.max(0, Math.floor(Number(row.effect_id) || 0));
+      const effectId = String(row.effect_id ?? "");
       const record = effectId ? effectsById.get(effectId) : undefined;
       return {
-        id: Math.max(0, Math.floor(Number(row.id) || 0)),
+        id: String(row.id ?? ""),
         label: row.label,
         threshold: Math.max(0, Math.floor(Number(row.threshold) || 0)),
         discount: parseNobleDiscount(row.discount),
-        titleId: Math.max(0, Math.floor(Number(row.title_id) || 0)),
+        titleId: String(row.title_id ?? ""),
         effect: record
           ? {
               id: effectId,
@@ -1337,7 +1344,7 @@ export function applyNobleOverrides(
           : null,
       };
     })
-    .sort((a, b) => a.threshold - b.threshold || b.id - a.id);
+    .sort((a, b) => a.threshold - b.threshold || b.id.localeCompare(a.id));
 }
 
 /**
@@ -1370,7 +1377,7 @@ export interface NobleGrant {
    * 自动获得的**全部**称号 id（#1993：额度够过的档位都算，升档不回收低档称号；
    * 去重、按档位从低到高）。进收藏合法域，属性仍走称号自己的激活槽
    */
-  nobleTitles?: number[];
+  nobleTitles?: string[];
   /** 自动获得的特效完整记录（常驻播放，无需佩戴；只认最高档） */
   nobleEffect?: NonNullable<NobleTierCache["effect"]>;
   /** 商城折扣倍率（0.9 = 9 折；展示口径，结算在 purchaseMallGood 服务端现算；只认最高档） */
@@ -1405,7 +1412,7 @@ export function nobleGrantOf(rechargeTotal: number): NobleGrant {
   const grant: NobleGrant = {};
   // 称号（#1993）：达过的每一档都算，升档不回收 —— 运营给 1 级 / 2 级各配一个，
   // 升到 2 级时两个都属于这个角色；同一 id 被多档重复引用时只留一份
-  const titles: number[] = [];
+  const titles: string[] = [];
   for (const tier of nobleTiersAtOrBelow(rechargeTotal)) {
     if (tier.titleId && !titles.includes(tier.titleId)) titles.push(tier.titleId);
   }

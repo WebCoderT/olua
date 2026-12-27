@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { randomUUID } from "node:crypto";
 import { BizCode } from "../../common/constants/biz-code";
 import { BizException, isBizCode } from "../../common/errors/biz.exception";
 import { RewardItem, parseRewardItems } from "../../common/utils/reward-items.util";
+import { newId } from "../../common/utils/id.util";
 import { RoleMailRow } from "../../database/rows";
 import { RoleMailRepository } from "../../database/repositories/role-mail.repository";
 import { RolesService } from "../roles/roles.service";
@@ -287,7 +287,7 @@ export class GameMailService {
    */
   compose(roleId: string, input: SendMailInput, createdAt = Date.now()): RoleMailRow {
     return {
-      id: `mail_${createdAt}_${randomUUID().slice(0, 8)}`,
+      id: newId(),
       role_id: roleId,
       channel: toMailChannel(input.channel),
       kind: input.kind,

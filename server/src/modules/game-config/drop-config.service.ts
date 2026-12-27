@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { newId } from "../../common/utils/id.util";
 import { BizCode } from "../../common/constants/biz-code";
 import { BizException } from "../../common/errors/biz.exception";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
@@ -93,14 +94,12 @@ export class DropConfigService {
   }
 
   createTable(dto: CreateDropTableDto): DropTableDto {
-    if (this.dropTablesRepo.findByKey(dto.id)) {
-      throw new BizException(BizCode.PARAM_INVALID, `掉落表 id 已存在：${dto.id}`);
-    }
     const entries = this.assertEntries(dto.entries);
     const picks = this.assertPicks(dto.picks, "抽取次数");
-    const row: DropTableRow = { id: dto.id, picks: JSON.stringify(picks), entries: JSON.stringify(entries), updated_at: Date.now() };
+    const id = newId();
+    const row: DropTableRow = { id, picks: JSON.stringify(picks), entries: JSON.stringify(entries), updated_at: Date.now() };
     this.dropTablesRepo.insert(row);
-    return DropTableDto.from(this.requireTable(dto.id));
+    return DropTableDto.from(this.requireTable(id));
   }
 
   updateTable(id: string, dto: UpdateDropTableDto): DropTableDto {

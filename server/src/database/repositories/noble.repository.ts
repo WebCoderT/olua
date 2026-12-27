@@ -28,7 +28,7 @@ export interface NobleListOptions {
 export class NobleRepository {
   constructor(private readonly db: DatabaseService) {}
 
-  findByKey(id: number): NobleRow | undefined {
+  findByKey(id: string): NobleRow | undefined {
     return this.db.get<NobleRow>("SELECT * FROM nobles WHERE id = ?", [id]);
   }
 
@@ -52,39 +52,33 @@ export class NobleRepository {
     return this.db.count(`SELECT COUNT(1) AS total FROM nobles ${clause}`, params);
   }
 
-  /** 新建时分配 id（与称号 #1727 同一口径：max+1，不复用已删的号） */
-  nextId(): number {
-    const row = this.db.get<{ max_id: number | null }>("SELECT MAX(id) AS max_id FROM nobles");
-    return (row?.max_id ?? 0) + 1;
-  }
-
   /**
    * 角色此刻能激活的**最高一档**（`threshold <= rechargeTotal` 里 threshold 最大的那行）
    *
-   * 同阈值并列时取 id 更大的一行 —— 有个稳定判据，界面与状态层不会各挑一个。
+   * 同阈值并列时取创建更晚的一行（`rowid` 更大）—— 有个稳定判据，界面与状态层不会各挑一个。
    * 没有满足条件的行返回 undefined：那就是「还不是贵族」，没有任何状态生效。
    */
   highestAtOrBelow(rechargeTotal: number): NobleRow | undefined {
     return this.db.get<NobleRow>(
-      "SELECT * FROM nobles WHERE threshold <= ? ORDER BY threshold DESC, id DESC LIMIT 1",
+      "SELECT * FROM nobles WHERE threshold <= ? ORDER BY threshold DESC, rowid DESC LIMIT 1",
       [Math.max(0, Math.floor(Number(rechargeTotal) || 0))],
     );
   }
 
   /** 哪些贵族档引用了某个称号（删称号前拒删并点名用；#1957） */
-  findByTitleId(titleId: number): NobleRow[] {
-    return this.db.all<NobleRow>("SELECT * FROM nobles WHERE title_id = ? ORDER BY id ASC", [titleId]);
+  findByTitleId(titleId: string): NobleRow[] {
+    return this.db.all<NobleRow>("SELECT * FROM nobles WHERE title_id = ? ORDER BY rowid ASC", [titleId]);
   }
 
   /** 哪些贵族档引用了某条特效（删特效前拒删并点名用；#1957） */
-  findByEffectId(effectId: number): NobleRow[] {
-    return this.db.all<NobleRow>("SELECT * FROM nobles WHERE effect_id = ? ORDER BY id ASC", [effectId]);
+  findByEffectId(effectId: string): NobleRow[] {
+    return this.db.all<NobleRow>("SELECT * FROM nobles WHERE effect_id = ? ORDER BY rowid ASC", [effectId]);
   }
 
   /** 哪些贵族档引用了某个状态 id（删状态前拒删并点名用；`json_each` 是 SQLite 内置的） */
   findByStatusId(statusId: string): NobleRow[] {
     return this.db.all<NobleRow>(
-      "SELECT * FROM nobles WHERE EXISTS (SELECT 1 FROM json_each(status_ids) WHERE value = ?) ORDER BY id ASC",
+      "SELECT * FROM nobles WHERE EXISTS (SELECT 1 FROM json_each(status_ids) WHERE value = ?) ORDER BY rowid ASC",
       [statusId],
     );
   }
@@ -112,7 +106,7 @@ export class NobleRepository {
     );
   }
 
-  remove(id: number): { changes: number } {
+  remove(id: string): { changes: number } {
     return this.db.execute("DELETE FROM nobles WHERE id = ?", [id]);
   }
 

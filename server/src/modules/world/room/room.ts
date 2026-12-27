@@ -39,9 +39,17 @@ export interface Room {
    * 键是 `map_spawn_areas.id`。房间加载 / 重播时初始化成「下一个未来点」，
    * 所以 9:40 启动不会立刻刷一次，间隔 1 小时就等 10:00。
    */
-  refreshAt: Map<number, number>;
+  refreshAt: Map<string, number>;
   /** 容量（`map_rules.max_players_per_room`，0 = 不限）；第③刀只记录，不据此拒人 */
   capacity: number;
+  /**
+   * 固定怪物房（副本地图上的副本房）
+   *
+   * true = 本房按副本地图（`maps.type = DUNGEON`）的刷怪区一次铺满、数量固定：不刷新 / 补缺 /
+   * 裁剪（`refreshSpawnAreas` / `alignTrim` 直接跳过），死亡不重生（怪物带 `noRespawn`）。
+   * 其它图上手开的测试场仍是 false，沿用普通地图刷怪区那套（刷新 / 重生照旧）。
+   */
+  fixedMonsters: boolean;
   /**
    * 上一次「空房低频 tick」的时刻（毫秒；#1001）
    *

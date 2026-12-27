@@ -616,7 +616,7 @@ export class CombatSettlementService {
         // 每只各自 spawn（各自散落、各自 dropId）—— 与「一次施放一份账本」的旧形态不同，
         // 现在定位靠 dropId，不需要再按施放合并。
         this.attachDrops(reward, {
-          mapId: entry.monster.mapId,
+          roomId: spot.roomId,
           ownerAccountId: accountId,
           x: entry.x,
           y: entry.y,
@@ -643,6 +643,8 @@ export class CombatSettlementService {
           mapId: spot.mapId,
           x: entry.x,
           y: entry.y,
+          zoneId: entry.monster.zoneId,
+          slot: entry.monster.slot,
         });
         this.monitor.recordKill({
           instanceId: entry.monster.instanceId,
@@ -1036,7 +1038,8 @@ export class CombatSettlementService {
       // 客户端拿到的是**同一份**坐标（#804 起不再自己散落）。
       // 幂等重发走上面的 recentSettles 原样重放，不会重复生成。
       this.attachDrops(reward, {
-        mapId: target.mapId,
+        // 掉落归属目标怪所在的那间房（单体目标是世界实例，自带 zone/map/slot）
+        roomId: roomKey(target.zoneId, target.mapId, target.slot),
         ownerAccountId: accountId,
         x: hitSpot.x,
         y: hitSpot.y,
@@ -1059,6 +1062,8 @@ export class CombatSettlementService {
         mapId: target.mapId,
         x: hitSpot.x,
         y: hitSpot.y,
+        zoneId: target.zoneId,
+        slot: target.slot,
       });
       // 实时地图监控（#665）：这条文字（谁在哪打死了什么、掉了什么、几时刷新）给管理端看。
       // 只在这一条「新结算」路径记 —— 幂等重发在上面早退，不会重复记两条。
@@ -1252,7 +1257,8 @@ export class CombatSettlementService {
   private attachDrops(
     reward: RealtimeKillReward,
     spot: {
-      mapId: string;
+      /** 掉落所在房间（`zone:map:slot`）：只推给这间房的观看者（#1001 副本隔离） */
+      roomId: string;
       ownerAccountId: string;
       x: number;
       y: number;
@@ -1263,7 +1269,7 @@ export class CombatSettlementService {
   ): void {
     if (!reward.drops.length) return;
     const created = this.drops.spawn({
-      mapId: spot.mapId,
+      roomId: spot.roomId,
       x: spot.x,
       y: spot.y,
       owner: { accountId: spot.ownerAccountId, roleId: spot.ownerRoleId, name: spot.ownerName },

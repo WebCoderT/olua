@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
+import { newId } from "../../common/utils/id.util";
 import { MapMonitorEventRow, MapMonitorStateRow } from "../rows";
 
 /**
@@ -53,33 +54,43 @@ export class MapMonitorRepository {
     );
   }
 
-  /** 追加一条文字事件，返回它的自增 id（= 管理端轮询的游标） */
-  appendEvent(row: Omit<MapMonitorEventRow, "id">): number {
-    this.db.run("INSERT INTO map_monitor_events (zone_id, map_id, at, kind, payload) VALUES (?, ?, ?, ?, ?)", [
+  /** 追加一条文字事件，返回它的行 id（UUID；管理端轮询的游标就是它） */
+  appendEvent(row: Omit<MapMonitorEventRow, "id">): string {
+    const id = newId();
+    this.db.run("INSERT INTO map_monitor_events (id, zone_id, map_id, at, kind, payload) VALUES (?, ?, ?, ?, ?, ?)", [
+      id,
       row.zone_id,
       row.map_id,
       row.at,
       row.kind,
       row.payload,
     ]);
-    return Number(this.db.get<{ id: number }>("SELECT last_insert_rowid() AS id")?.id ?? 0);
+    return id;
   }
 
   /**
-   * 取游标之后的事件（按 id 升序 = 时间顺序）
+   * 取游标之后的事件（按时间升序：(at, id) 行值比较 —— 行 id 是 UUID，本身不带先后）
    *
-   * `since` = 上一次拿到的最大 id；传 0 表示「最新的 limit 条」（第一次打开页面时
+   * `since` = 上一次拿到的最后一条事件 id（空串 = 最新的 limit 条：第一次打开页面时
    * 应该看到的是最近发生的事，而不是这张图从开服以来的全部历史）。
    */
-  listEvents(zoneId: number, mapId: string, since: number, limit: number): MapMonitorEventRow[] {
-    if (since > 0) {
-      return this.db.all<MapMonitorEventRow>(
-        "SELECT * FROM map_monitor_events WHERE zone_id = ? AND map_id = ? AND id > ? ORDER BY id ASC LIMIT ?",
-        [zoneId, mapId, since, limit],
+  listEvents(zoneId: number, mapId: string, since: string, limit: number): MapMonitorEventRow[] {
+    if (since) {
+      const cursor = this.db.get<{ at: number; id: string }>(
+        "SELECT at, id FROM map_monitor_events WHERE id = ? AND zone_id = ? AND map_id = ?",
+        [since, zoneId, mapId],
       );
+      if (cursor) {
+        return this.db.all<MapMonitorEventRow>(
+          `SELECT * FROM map_monitor_events
+           WHERE zone_id = ? AND map_id = ? AND (at, id) > (?, ?)
+           ORDER BY at ASC, id ASC LIMIT ?`,
+          [zoneId, mapId, cursor.at, cursor.id, limit],
+        );
+      }
     }
     const rows = this.db.all<MapMonitorEventRow>(
-      "SELECT * FROM map_monitor_events WHERE zone_id = ? AND map_id = ? ORDER BY id DESC LIMIT ?",
+      "SELECT * FROM map_monitor_events WHERE zone_id = ? AND map_id = ? ORDER BY at DESC, id DESC LIMIT ?",
       [zoneId, mapId, limit],
     );
     return rows.reverse();
@@ -94,12 +105,12 @@ export class MapMonitorRepository {
   trimEvents(zoneId: number, mapId: string, keep: number): number {
     return this.db.execute(
       `DELETE FROM map_monitor_events
-       WHERE zone_id = ? AND map_id = ? AND id <= (
+       WHERE zone_id = ? AND map_id = ? AND id NOT IN (
          SELECT id FROM map_monitor_events
          WHERE zone_id = ? AND map_id = ?
-         ORDER BY id DESC LIMIT 1 OFFSET ?
+         ORDER BY at DESC, id DESC LIMIT ?
        )`,
-      [zoneId, mapId, zoneId, mapId, keep],
+      [zoneId, mapId, zoneId, mapId, Math.max(0, Math.trunc(keep))],
     ).changes;
   }
 

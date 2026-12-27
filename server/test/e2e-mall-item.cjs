@@ -17,6 +17,7 @@ process.env.JWT_SECRET = "e2e-mall-item-secret";
 process.env.LOG_REQUESTS = "false";
 process.env.REALTIME_ROLE_SYNC_MS = "0";
 
+const { randomUUID } = require("node:crypto");
 const { NestFactory } = require("@nestjs/core");
 const { AppModule } = require("../dist/app.module");
 const { AllExceptionsFilter } = require("../dist/common/filters/all-exceptions.filter");
@@ -95,12 +96,13 @@ function countOf(bag, goodId) {
     check(role.code === 0 && !!roleId, "建号", role.message);
 
     group("一、物品配置 + 商城目录 category=item");
-    const itemId = "material_wool_e2e";
     const created = await api("POST", "admin/items", {
       token: adminToken, zoneId: ADMIN_ZONE,
-      body: { id: itemId, type: "material", label: "试验羊毛", description: "e2e 材料", icon: "item/2010210", level: 3, sellPrice: 40, maxStack: 50 },
+      body: { type: "material", label: "试验羊毛", description: "e2e 材料", icon: "item/2010210", level: 3, sellPrice: 40, maxStack: 50 },
     });
     check(created.code === 0, "新建物品（回收价 40 / 等级 3）", created.message);
+    const itemId = created.data && created.data.id;
+    check(typeof itemId === "string" && /^[0-9a-f-]{36}$/.test(itemId), "物品 id 由服务端分配 UUID", String(itemId));
     const mallCat = await api("POST", "admin/mall/categories", {
       token: adminToken, zoneId: ADMIN_ZONE, body: { label: "物品专区" },
     });
@@ -154,7 +156,7 @@ function countOf(bag, goodId) {
 
     const funded = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken, zoneId: ADMIN_ZONE,
-      body: { bindGold: 1000, bag: [{ row: 5, col: 10, id: "mat_hide_e2e", count: 1 }] },
+      body: { bindGold: 1000, bag: [{ row: 5, col: 10, id: randomUUID(), count: 1 }] },
     });
     check(funded.code === 0, "准备购买：绑元 1000 + 背包铺成 6×11", funded.message);
     const beforeBuy = await api("GET", `roles/${roleId}`, { token: playerToken });

@@ -15,7 +15,7 @@ import { DropRecordRow } from "../../../database/rows";
  */
 export class DropRecordDto {
   @ApiProperty({ description: "自增 id（同一毫秒的多条靠它稳定排序）" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "掉落 id（`d_<区>_<图>_<序号>`）", example: "d_1_1_42" })
   dropId: string;

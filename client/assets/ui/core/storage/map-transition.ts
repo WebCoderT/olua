@@ -145,6 +145,30 @@ export default class MapTransition {
   }
 
   /**
+   * 服务端把角色挪到了另一张图（测试指令进副本 / 副本收场送回原图）
+   *
+   * 与 `changeOnMap` 的差别只有一步：**不问 `mapEnter`、不自己发 `worldJoin` 请求** ——
+   * 服务端已经把人落地了并推了一帧新图的 `world`，本地要做的只是跟着换场景。
+   * 重载后的 `GameMap` 照常发 `worldJoin`：服务端发现人已经在那张图的副本房间里会留在
+   * 原来那一场（见 `RealtimeService` 的 worldJoin），不会被拽回公共线。
+   *
+   * @returns true = 本次确实发起了切图（调用方不用再把这份旧图的 world 快照套到旧场景上）
+   */
+  static relocateByServer(mapId: string): boolean {
+    if (!mapId) return false;
+    const role = RoleCache.findOnlineRole();
+    if (!role) return false;
+    // 已经在目标图（同一张图内的房间变化）：不用重载场景，照常把 world 快照交给管理器
+    if (role.onMap === mapId) return false;
+    role.onMap = mapId as MapId;
+    RoleCache.updateOnlineRole(role);
+    // 与 applyMapChange 同一套保活：切场景重载不断开 WS（服务端记得这个观看者）
+    RealtimeClient.keepAliveOnSceneReload();
+    SceneManager.loadScene("Game");
+    return true;
+  }
+
+  /**
    * 取走「这次进图的落点」（`GameMap` 定位前调一次，取走即清）
    *
    * 带有效期（与传送标记同一个 TTL）：进图流程中途失败时不该让下一次登录踩在上一次的门上。

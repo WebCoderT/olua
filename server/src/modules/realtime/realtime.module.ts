@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { GameConfigModule } from "../game-config/game-config.module";
+import { GameMailModule } from "../game-mail/game-mail.module";
 import { RolesModule } from "../roles/roles.module";
 import { QuestModule } from "../quest/quest.module";
 import { PartyModule } from "../party/party.module";
@@ -19,6 +20,7 @@ import { PathService } from "./path.service";
 import { PlayerPresenceService } from "./player-presence.service";
 import { RealtimeController } from "./realtime.controller";
 import { RealtimeService } from "./realtime.service";
+import { DungeonRuntimeService } from "./dungeon-runtime.service";
 import { PushTransportService } from "./push-transport.service";
 import { SoakPointService } from "./soak-point.service";
 import { StatusTickService } from "./status-tick.service";
@@ -50,11 +52,14 @@ import { DropService } from "./drop.service";
 @Module({
   // GameConfigModule（#732）：RealtimeService 注入 RuntimeConfigService 做定期重装 ——
   // RolesModule 虽然也 import 了它，但 Nest 的 provider 不随间接 import 透传，这里要自己挂
-  imports: [GameConfigModule, RolesModule, QuestModule, WorldModule, PartyModule, MapModule, EventLogModule],
+  imports: [GameConfigModule, RolesModule, QuestModule, WorldModule, PartyModule, MapModule, EventLogModule, GameMailModule],
   controllers: [RealtimeController],
   providers: [
     PushTransportService,
     RealtimeService,
+    // 副本定义入口的运行时（按需开局 / 每日次数 / 通关账与发奖）：通关账是**进程内内存态**，
+    // 与它服务的房间同生共死 —— 拆进程形态里只有实时进程装它，天然只跑一份
+    DungeonRuntimeService,
     CombatSettlementService,
     // 出手判定链（#813）：存活 / 跨图 / 距离 / 冷却 / 耗蓝 / 频率。
     // 状态（冷却表）是进程内内存态 —— 只有实时进程会判出手，所以只该有一份

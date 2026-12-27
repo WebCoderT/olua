@@ -72,7 +72,7 @@ export class ConfigAttributesDto {
 /** 管理端看到的一条称号配置 */
 export class TitleDto {
   @ApiProperty({ description: "行 id（#1727 起由服务端分配，运营不填也改不了；序号本身没有业务含义）" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "名称" })
   label: string;
@@ -221,17 +221,16 @@ export class UpgradeOrderDto {
  * 渠道的行都拒收：整串提交保证运营看到的顺序就是落库的顺序，没有增量合并的歧义。
  */
 export class TitleUpgradeOrderDto {
-  @ApiProperty({ description: "重排后的称号行 id 全序列（须与当前 upgrade 渠道的 id 集合完全一致）", type: [Number] })
+  @ApiProperty({ description: "重排后的称号行 id 全序列（须与当前 upgrade 渠道的 id 集合完全一致）", type: [String] })
   @IsArray({ message: "ids 必须是数组" })
-  @IsInt({ each: true, message: "ids 里必须是整数" })
-  @Min(1, { each: true, message: "ids 从 1 起" })
-  ids: number[];
+  @IsString({ each: true, message: "ids 必须是字符串" })
+  ids: string[];
 }
 
 /**
  * 新建称号入参（#1727 起**不带行 id**）
  *
- * 行 id 由服务端分配（`max(id)+1`）：运营只需要写「叫什么、长什么样、给什么属性」，
+ * 行 id 由服务端分配 UUID：运营只需要写「叫什么、长什么样、给什么属性」，
  * 序号没有任何业务含义（哪一档在前只由成长列表决定）。所以这里没有可填的编号，
  * 也没有「撞号 409」这回事。
  *

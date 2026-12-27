@@ -328,7 +328,8 @@ const ZERO_ATTRIBUTES = {
     });
     checkEqual(created.status, 201, "新建成功 201");
     const hero = created.body?.data ?? {};
-    checkEqual(hero.id, "1", "key 自动续号 = 1");
+    const heroId = hero.id;
+    check(typeof heroId === "string" && /^[0-9a-f-]{36}$/.test(heroId), `怪物 id 由服务端分配 UUID（实际 ${String(heroId)}）`);
     checkEqual(hero.presentation?.out, "monster/out/orc_warrior", "out = 选中的目录（不是 monster/out/1）");
     checkEqual(hero.presentation?.icon, "monster/icon/orc_warrior", "icon 缺省跟随目录同名");
     checkEqual(
@@ -345,16 +346,16 @@ const ZERO_ATTRIBUTES = {
     group("三、清单 usedBy 反映库里的引用（换皮怪共用目录是允许的）");
     const afterCreate = await call("GET", "/api/admin/monsters/resources", { token, zoneId: ADMIN_ZONE });
     const orcAfter = (afterCreate.body?.data?.outDirs ?? []).find((item) => item.dir === "orc_warrior") ?? {};
-    checkEqual(orcAfter.usedBy, ["1"], 'orc_warrior.usedBy = ["1"]');
+    checkEqual(orcAfter.usedBy, [heroId], 'orc_warrior.usedBy = [新怪 id]');
     const iconAfter = (afterCreate.body?.data?.icons ?? []).find((item) => item.name === "orc_warrior") ?? {};
-    checkEqual(iconAfter.usedBy, ["1"], 'icon orc_warrior.usedBy = ["1"]');
+    checkEqual(iconAfter.usedBy, [heroId], 'icon orc_warrior.usedBy = [新怪 id]');
 
     //#endregion
 
     //#region 四、换目录 → 几何按新素材重量
 
     group("四、换目录 → 几何按新素材重量（不是清零等生成器）");
-    const moved = await call("PATCH", "/api/admin/monsters/1", {
+    const moved = await call("PATCH", `/api/admin/monsters/${heroId}`, {
       token,
       zoneId: ADMIN_ZONE,
       body: { presentation: { resourceDir: "boss_x", moveSpeed: 90 } },
@@ -389,7 +390,7 @@ const ZERO_ATTRIBUTES = {
       "清单现扫现读：图集改了，下拉里的尺寸立刻是新的",
     );
 
-    const recalc = await call("PATCH", "/api/admin/monsters/1", {
+    const recalc = await call("PATCH", `/api/admin/monsters/${heroId}`, {
       token,
       zoneId: ADMIN_ZONE,
       // 目录与库里一样（boss_x → orc_warrior 是换；这里先换回来，再验证「同一目录再提交」）
@@ -402,7 +403,7 @@ const ZERO_ATTRIBUTES = {
       "换成返工后的目录 → 拿到新尺寸（50×70）",
     );
 
-    const again = await call("PATCH", "/api/admin/monsters/1", {
+    const again = await call("PATCH", `/api/admin/monsters/${heroId}`, {
       token,
       zoneId: ADMIN_ZONE,
       body: { presentation: { resourceDir: "orc_warrior", detectRange: 222 } },
@@ -421,8 +422,8 @@ const ZERO_ATTRIBUTES = {
 
     group("六、只换图标：不动目录也不动几何");
     // 塞一个与素材不符的值：若实现「顺手重量」，这里会被改成 50×70
-    seedGeometry(dbPath, "1", { width: 70, height: 100, offsetX: -5, offsetY: 9 });
-    const iconOnly = await call("PATCH", "/api/admin/monsters/1", {
+    seedGeometry(dbPath, heroId, { width: 70, height: 100, offsetX: -5, offsetY: 9 });
+    const iconOnly = await call("PATCH", `/api/admin/monsters/${heroId}`, {
       token,
       zoneId: ADMIN_ZONE,
       body: { presentation: { icon: "legacy" } },
@@ -447,7 +448,8 @@ const ZERO_ATTRIBUTES = {
       body: { label: "坏素材", maxHp: 10, attributes: ZERO_ATTRIBUTES, resourceDir: "broken" },
     });
     checkEqual(brokenCreate.status, 201, "缺 stand.plist 也能建成（素材可以先缺后补）");
-    checkEqual(brokenCreate.body?.data?.id, "2", "key 继续续号 = 2");
+    const brokenId = brokenCreate.body?.data?.id;
+    check(typeof brokenId === "string" && /^[0-9a-f-]{36}$/.test(brokenId) && brokenId !== heroId, "第二只怪也拿到自己的 UUID");
     checkEqual(
       brokenCreate.body?.data?.presentation?.contentSize,
       { width: 0, height: 0 },
@@ -455,7 +457,7 @@ const ZERO_ATTRIBUTES = {
     );
     const brokenAfter = await call("GET", "/api/admin/monsters/resources", { token, zoneId: ADMIN_ZONE });
     const brokenDir = (brokenAfter.body?.data?.outDirs ?? []).find((item) => item.dir === "broken") ?? {};
-    checkEqual(brokenDir.usedBy, ["2"], 'broken.usedBy = ["2"]（量不出几何的目录也能被引用）');
+    checkEqual(brokenDir.usedBy, [brokenId], 'broken.usedBy = [第二只怪 id]（量不出几何的目录也能被引用）');
 
     //#endregion
 

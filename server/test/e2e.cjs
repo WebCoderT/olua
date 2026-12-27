@@ -434,11 +434,18 @@ async function runSuite(baseUrl) {
   checkEqual(roleDetail.body.data.data.bag.flat().filter(Boolean).length, 0, "管理端角色详情含完整 data（初始背包 66 格全空）");
   checkEqual(roleDetail.body.data.accountName, "player001", "管理端角色详情带账号名");
 
-  const patched = await call("PATCH", `/api/admin/roles/${role1Id}`, { token: adminToken, zoneId: ADMIN_ZONE, body: { level: 42, bindGold: 777, exp: 555, title: 3 } });
+  const createdTitle = await call("POST", "/api/admin/titles", {
+    token: adminToken,
+    zoneId: ADMIN_ZONE,
+    body: { label: "测试称号", animation: "title/13001" },
+  });
+  const titleId = createdTitle.body?.data?.id;
+  checkEqual(typeof titleId, "string", "管理端新建称号返回 UUID 主键");
+  const patched = await call("PATCH", `/api/admin/roles/${role1Id}`, { token: adminToken, zoneId: ADMIN_ZONE, body: { level: 42, bindGold: 777, exp: 555, title: titleId } });
   checkEqual(patched.status, 200, "管理端改角色返回 200");
   checkEqual(patched.body.data.level, 42, "等级已改");
   checkEqual(patched.body.data.data.bindGold, 777, "绑定元宝已改（写进 data）");
-  checkEqual(patched.body.data.data.title, 3, "称号已改");
+  checkEqual(patched.body.data.data.title, titleId, "称号已改");
   checkEqual(patched.body.data.data.bag.flat().filter(Boolean).length, 0, "未编辑的背包字段原样保留（背包仍全空）");
 
   const patchedName = await call("PATCH", `/api/admin/roles/${role1Id}`, { token: adminToken, zoneId: ADMIN_ZONE, body: { name: "改名后" } });

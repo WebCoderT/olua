@@ -1,4 +1,4 @@
-import { Label, Node, Prefab } from "cc";
+import { isValid, Label, Node, Prefab } from "cc";
 import { Role } from "../../../entities/Role";
 import { SkillId } from "../../../types/skill";
 import { ShortcutKeys } from "../../../types/role";
@@ -53,8 +53,8 @@ export default class BottomBar extends Node {
   private mallDialog = new MallDialog();
   /** 技能列表弹窗 */
   private skillListDialog = new SkillListDialog();
-  /** 聊天弹窗（#395：世界 / 帮会 / 私聊；prefab 由 Game 注入） */
-  private chatDialog: ChatDialog;
+  /** 聊天窗组件（挂在 ChatBox.prefab 根节点上的 ChatDialog，由场景 chat_box 节点取到；#395） */
+  private chatDialog: ChatDialog | null = null;
   /** 队伍弹窗（#399：底栏组队入口已暂时放置，本实例仅保留给 isPartyOpen 的邀请提示判断） */
   private partyDialog = new PartyDialog();
   /** 设置弹窗（全站共享唯一实例，与地图入口条「设置」/ ESC 同一扇） */
@@ -88,8 +88,16 @@ export default class BottomBar extends Node {
     // 技能列表（#2129）：拖拽设键后要立刻刷新每行的「快捷键」列 —— 只刷快捷栏图标不够，
     // 那一列读的是 `role.shortcutKeys`，不重建就一直是旧键位（关掉重开才更新）
     RoleUIManager.registerSkillList(this.skillListDialog);
-    // 聊天窗的场景实例由 Game 一并注入（#2162：ChatBox.prefab 的常驻实例，ChatDialog 收养）
-    this.chatDialog = new ChatDialog(chatNode, chatRowPrefab, chatPickRowPrefab);
+    // 聊天窗：脚本直接挂在 ChatBox.prefab 根节点上（#2162 常驻实例 game_ui/chat_box），
+    // 这里从场景节点取组件并注入消息行 prefab（其余引用已在 prefab 里序列化）
+    this.chatDialog = chatNode?.getComponent(ChatDialog) ?? null;
+    if (!chatNode) {
+      console.warn("[bottom-bar] 聊天窗节点未注入：请确认 Game 场景的 chatBoxNode 字段已绑定");
+    } else if (!this.chatDialog) {
+      console.warn("[bottom-bar] chat_box 节点缺 ChatDialog 脚本：请确认 ChatBox.prefab 根节点已挂 ChatDialog");
+    } else {
+      this.chatDialog.bind(chatRowPrefab);
+    }
     if (!barNode) {
       console.warn("[bottom-bar] 场景节点未注入：请确认 Game 场景的 bottomBarNode 字段已绑定");
       return;
@@ -209,7 +217,7 @@ export default class BottomBar extends Node {
   openChatBox(auto = false) {
     // BottomBar 是 Node 子类，场景销毁后 Cocos _destruct 会把构造器赋值的字段置 null；
     // 销毁期残余回调（#1188）走到这里时 chatDialog 可能已是 null，直接 no-op 不崩
-    if (!this.chatDialog) return;
+    if (!this.chatDialog || !isValid(this.chatDialog)) return;
     this.chatDialog.open(auto);
   }
 

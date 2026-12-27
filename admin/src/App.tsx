@@ -40,6 +40,8 @@ import { ExchangeRatePage } from "./pages/ExchangeRatePage";
 import { RebirthsPage } from "./pages/RebirthsPage";
 import { MonsterCardsPage } from "./pages/MonsterCardsPage";
 import { ReturnStonesPage } from "./pages/ReturnStonesPage";
+import { DungeonsPage } from "./pages/DungeonsPage";
+import { ChatCommandsPage } from "./pages/ChatCommandsPage";
 import { ItemsPage } from "./pages/ItemsPage";
 import { MonstersPage } from "./pages/MonstersPage";
 import { NpcsPage } from "./pages/NpcsPage";
@@ -423,6 +425,22 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <ReturnStonesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="dungeons"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <DungeonsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="chat-commands"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <ChatCommandsPage />
               </RequirePermission>
             }
           />

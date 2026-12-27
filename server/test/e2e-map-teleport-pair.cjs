@@ -145,18 +145,22 @@ function doorTo(detail, toMapId) {
     const mapA = await api("POST", "admin/maps", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { id: "9101", label: "甲图", type: "1", level: 0, tmxId: "910" },
+      body: { label: "甲图", type: "1", level: 0, tmxId: "910" },
     });
     const mapB = await api("POST", "admin/maps", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { id: "9102", label: "乙图", type: "1", level: 0, tmxId: "910" },
+      body: { label: "乙图", type: "1", level: 0, tmxId: "910" },
     });
     const mapC = await api("POST", "admin/maps", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { id: "9103", label: "丙图", type: "1", level: 0, tmxId: "911" },
+      body: { label: "丙图", type: "1", level: 0, tmxId: "911" },
     });
+    const mapAId = mapA.data && mapA.data.id;
+    const mapBId = mapB.data && mapB.data.id;
+    const mapCId = mapC.data && mapC.data.id;
+    check(typeof mapAId === "string" && /^[0-9a-f-]{36}$/.test(mapAId), "地图 id 由服务端分配 UUID", String(mapAId));
     check(
       mapA.code === 0 && mapB.code === 0 && mapC.code === 0,
       "准备：三张地图建好（A/B 共用 TMX 910，C 用 911）",
@@ -182,10 +186,10 @@ function doorTo(detail, toMapId) {
 
     console.log("— 一、A→B 先建（B 还没有回程门）：落点退目标图图心 —");
 
-    const ab = await api("POST", "admin/maps/9101/teleports", {
+    const ab = await api("POST", `admin/maps/${mapAId}/teleports`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { teleportId, x: 1000, y: -800, toMapId: "9102", landX: 980, landY: -860 },
+      body: { teleportId, x: 1000, y: -800, toMapId: mapBId, landX: 980, landY: -860 },
     });
     check(ab.code === 0 && ab.data, "A→B 放下（带进门站位 980/-860）", ab.message || JSON.stringify(ab.data));
     check(
@@ -207,15 +211,15 @@ function doorTo(detail, toMapId) {
 
     console.log("— 二、B→A 建成：A→B 的落点变成 B 那扇门的进门站位 —");
 
-    const ba = await api("POST", "admin/maps/9102/teleports", {
+    const ba = await api("POST", `admin/maps/${mapBId}/teleports`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { teleportId, x: 1200, y: -700, toMapId: "9101", landX: 600, landY: -700 },
+      body: { teleportId, x: 1200, y: -700, toMapId: mapAId, landX: 600, landY: -700 },
     });
     check(ba.code === 0 && ba.data, "B→A 放下", ba.message || JSON.stringify(ba.data));
 
-    const detailA = await api("GET", "admin/maps/9101", { token: adminToken, zoneId: ADMIN_ZONE });
-    const doorAB = doorTo(detailA.data, "9102");
+    const detailA = await api("GET", `admin/maps/${mapAId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const doorAB = doorTo(detailA.data, mapBId);
     check(!!doorAB, "A 图详情里能读到 A→B 那扇门", detailA.message);
     check(doorAB && doorAB.landingFrom === "pair", "落点来源变成 pair（目标图有回程门了）", doorAB && doorAB.landingFrom);
     check(
@@ -229,8 +233,8 @@ function doorTo(detail, toMapId) {
       doorAB && `${doorAB.toX},${doorAB.toY} vs ${ba.data.landX},${ba.data.landY}`,
     );
 
-    const detailB = await api("GET", "admin/maps/9102", { token: adminToken, zoneId: ADMIN_ZONE });
-    const doorBA = doorTo(detailB.data, "9101");
+    const detailB = await api("GET", `admin/maps/${mapBId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const doorBA = doorTo(detailB.data, mapAId);
     check(
       doorBA && doorBA.toX === ab.data.landX && doorBA.toY === ab.data.landY,
       "反方向同理：B→A 的落点 = A 那扇门的进门站位（A 建门时给的 980/-860）",
@@ -243,15 +247,15 @@ function doorTo(detail, toMapId) {
 
     console.log("— 三、只改 B 那扇门的进门站位：A→B 的落点跟着变 —");
 
-    const moved = await api("PATCH", `admin/maps/9102/teleports/${ba.data.id}`, {
+    const moved = await api("PATCH", `admin/maps/${mapBId}/teleports/${ba.data.id}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { landX: 650, landY: -730 },
     });
     check(moved.code === 0 && moved.data && moved.data.landX === 650, "B 那扇门的站位改到 650/-730", moved.message);
 
-    const detailA2 = await api("GET", "admin/maps/9101", { token: adminToken, zoneId: ADMIN_ZONE });
-    const doorAB2 = doorTo(detailA2.data, "9102");
+    const detailA2 = await api("GET", `admin/maps/${mapAId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const doorAB2 = doorTo(detailA2.data, mapBId);
     check(
       doorAB2 && doorAB2.toX === 650 && doorAB2.toY === -730,
       "A→B 的落点自动跟着变成 650/-730（没有被单独存下来）",
@@ -260,8 +264,8 @@ function doorTo(detail, toMapId) {
 
     const player = await api("POST", "auth/register", { body: { username: "teleport_player", password: "pass1234" } });
     const snapshot = await api("GET", "game-config", { token: player.data.token });
-    const snapshotA = snapshot.data && snapshot.data.maps.find((row) => row.id === "9101");
-    const snapshotDoor = snapshotA && snapshotA.teleports.find((row) => row.toMapId === "9102");
+    const snapshotA = snapshot.data && snapshot.data.maps.find((row) => row.id === mapAId);
+    const snapshotDoor = snapshotA && snapshotA.teleports.find((row) => row.toMapId === mapBId);
     check(!!snapshotDoor, "快照里能读到 A 图的传送点", snapshot.message);
     check(
       snapshotDoor && snapshotDoor.toX === 650 && snapshotDoor.toY === -730,
@@ -275,10 +279,10 @@ function doorTo(detail, toMapId) {
 
     console.log("— 四、一对图之间放第二扇门：400，文案指认冲突行 —");
 
-    const duplicate = await api("POST", "admin/maps/9101/teleports", {
+    const duplicate = await api("POST", `admin/maps/${mapAId}/teleports`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { teleportId, x: 200, y: -200, toMapId: "9102" },
+      body: { teleportId, x: 200, y: -200, toMapId: mapBId },
     });
     check(duplicate.status === 400, "第二扇门被拒（400）", `${duplicate.status}/${duplicate.code}`);
     check(
@@ -293,10 +297,10 @@ function doorTo(detail, toMapId) {
 
     console.log("— 五、不传 land 时：与门同 x、略低于门，且在本图内 —");
 
-    const ca = await api("POST", "admin/maps/9103/teleports", {
+    const ca = await api("POST", `admin/maps/${mapCId}/teleports`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { teleportId, x: 300, y: -200, toMapId: "9101" },
+      body: { teleportId, x: 300, y: -200, toMapId: mapAId },
     });
     check(ca.code === 0 && ca.data, "C→A 放下（不传进门站位）", ca.message || JSON.stringify(ca.data));
     check(ca.data && ca.data.landX === 300, "默认站位与门同 x", ca.data && ca.data.landX);
@@ -314,10 +318,10 @@ function doorTo(detail, toMapId) {
 
     console.log("— 六、进门站位落在图外：400 —");
 
-    const outside = await api("POST", "admin/maps/9103/teleports", {
+    const outside = await api("POST", `admin/maps/${mapCId}/teleports`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { teleportId, x: 300, y: -200, toMapId: "9102", landX: 5000, landY: -100 },
+      body: { teleportId, x: 300, y: -200, toMapId: mapBId, landX: 5000, landY: -100 },
     });
     check(outside.status === 400, "站位越界被拒（400，C 图只有 1280 宽）", `${outside.status}/${outside.code}`);
     check(outside.message.includes("进门站位"), "文案点名是进门站位越界", outside.message);
@@ -328,18 +332,18 @@ function doorTo(detail, toMapId) {
 
     console.log("— 七、删掉 B→A：A→B 的落点退到 B 图复活点 —");
 
-    const revive = await api("PUT", "admin/maps/9102/revive-point", {
+    const revive = await api("PUT", `admin/maps/${mapBId}/revive-point`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { cx: 320, cy: -640 },
     });
     check(revive.code === 0, "B 图设了复活点", revive.message);
 
-    const removed = await api("DELETE", `admin/maps/9102/teleports/${ba.data.id}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const removed = await api("DELETE", `admin/maps/${mapBId}/teleports/${ba.data.id}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(removed.code === 0 && removed.data && removed.data.removed === 1, "B→A 已删除", removed.message);
 
-    const detailA3 = await api("GET", "admin/maps/9101", { token: adminToken, zoneId: ADMIN_ZONE });
-    const doorAB3 = doorTo(detailA3.data, "9102");
+    const detailA3 = await api("GET", `admin/maps/${mapAId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const doorAB3 = doorTo(detailA3.data, mapBId);
     check(doorAB3 && doorAB3.landingFrom === "revive", "落点来源降级为 revive（目标图没有回程门了）", doorAB3 && doorAB3.landingFrom);
     check(doorAB3 && doorAB3.backTeleportId === null, "backTeleportId 回到 null（回程门没了）", doorAB3 && doorAB3.backTeleportId);
     check(

@@ -4,6 +4,9 @@ import { NpcRow } from "../rows";
 import { NPC_SORT } from "../sort-specs";
 import { resolveSort } from "../sort.util";
 
+/** NPC 列（主键 `id` 就是 UUID，没有业务编号） */
+const NPC_COLUMNS = "id, label, dialog, src, scale_x, scale_y, pos_x, pos_y, feature, updated_at";
+
 /** NPC 列表查询条件 */
 export interface NpcListOptions {
   page: number;
@@ -19,6 +22,8 @@ export interface NpcListOptions {
  *
  * 行可以来自启动 seed（`seedRow`，INSERT OR IGNORE 幂等），也可以来自管理端新建（`insert`）。
  * 删除由 service 做引用检查（地图点位 / 任务），这里只管删行本身。
+ *
+ * 主键是 `id`（UUID，调用方 / service 生成，接口层不用传）。
  */
 @Injectable()
 export class NpcRepository {
@@ -46,7 +51,7 @@ export class NpcRepository {
     ).changes;
   }
 
-  /** 运营新建一行（#1379：唯一键撞车由 service 先查再报 50048，这里不做 upsert） */
+  /** 运营新建一行（#1379；id 由 service 生成 UUID，不会有撞车） */
   insert(row: NpcRow): void {
     this.db.run(
       `INSERT INTO npcs (id, label, dialog, src, scale_x, scale_y, pos_x, pos_y, feature, updated_at)
@@ -78,14 +83,14 @@ export class NpcRepository {
   }
 
   findByKey(id: string): NpcRow | undefined {
-    return this.db.get<NpcRow>("SELECT * FROM npcs WHERE id = ?", [id]);
+    return this.db.get<NpcRow>(`SELECT ${NPC_COLUMNS} FROM npcs WHERE id = ?`, [id]);
   }
 
-  /** 分页检索（默认按 id 升序 —— id 的分段习惯即功能分组） */
+  /** 分页检索（默认按 id 升序） */
   list(options: NpcListOptions): NpcRow[] {
     const { clause, params } = this.where(options);
     return this.db.all<NpcRow>(
-      `SELECT * FROM npcs ${clause}
+      `SELECT ${NPC_COLUMNS} FROM npcs ${clause}
        ORDER BY ${resolveSort(NPC_SORT, options.sort, options.order)}
        LIMIT ? OFFSET ?`,
       [...params, options.size, (options.page - 1) * options.size],

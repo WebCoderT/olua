@@ -74,7 +74,7 @@ export class IconDisplayDto {
   }
 
   /** 拍平成行（写库用；kind/refId 由调用方按实体补） */
-  toRow(kind: string, refId: number, updatedAt: number): IconDisplayRow {
+  toRow(kind: string, refId: string, updatedAt: number): IconDisplayRow {
     return {
       kind,
       ref_id: refId,
@@ -153,7 +153,7 @@ export class IconDisplayEntryDto extends IconDisplayDto {
   kind: string;
 
   @ApiProperty({ description: "实体行 id（称号 = titles.id，特效 = effects.id）", minimum: 1 })
-  refId: number;
+  refId: string;
 
   static fromRow(row: IconDisplayRow): IconDisplayEntryDto {
     const dto = new IconDisplayEntryDto();

@@ -4,6 +4,7 @@ import { EntityImage } from "./EntityImage";
 import { EntityPicker } from "./EntityPicker";
 import { LEVEL_KIND_LABELS, levelDescription, levelImage, levelLabel, levelNote, levelOptions } from "./catalog";
 import type { LevelKind } from "./catalog";
+import type { GrowthKey } from "../../api";
 
 /**
  * 养成等级阶梯（称号 / 战魂 / 军衔的可视化档位）
@@ -23,9 +24,9 @@ export function LevelLadder({
   compact = false,
 }: {
   kind: LevelKind;
-  /** 当前档位（0 = 未激活） */
-  value: number;
-  onChange: (level: number) => void;
+  /** 当前档位（称号 = 称号行 id，空串 = 未激活；战魂 / 军衔 = 阶数，0 = 未激活） */
+  value: GrowthKey;
+  onChange: (level: GrowthKey) => void;
   disabled?: boolean;
   /** 紧凑版：藏掉说明文案那一行（角色详情左栏一屏要塞三个） */
   compact?: boolean;
@@ -33,7 +34,11 @@ export function LevelLadder({
   const [open, setOpen] = useState(false);
   const options = useMemo(() => levelOptions(kind), [kind]);
   const label = LEVEL_KIND_LABELS[kind];
-  const active = value >= 1;
+  // 称号的键是行 id（UUID 字符串），「有没有激活」看是不是空串；战魂 / 军衔看阶数 >= 1
+  const active = kind === "title" ? String(value ?? "") !== "" : Number(value) >= 1;
+
+  /** 清空回填：称号是空串，另外两条是 0 */
+  const blank = kind === "title" ? "" : 0;
 
   return (
     <>
@@ -75,7 +80,7 @@ export function LevelLadder({
             aria-label={`清除${label}`}
             onClick={(event) => {
               event.stopPropagation();
-              onChange(0);
+              onChange(blank);
             }}
             className="rounded px-1 text-xs leading-none text-ink-5 transition hover:bg-surface-4 hover:text-ember-hi"
           >
@@ -90,7 +95,7 @@ export function LevelLadder({
         hint={`共 ${options.length} 档，全部来自客户端配置（名字 / 说明 / 消耗 / 动画图集都在那一份数据里）。`}
         options={options}
         current={active ? String(value) : ""}
-        onSelect={(id) => onChange(Number(id))}
+        onSelect={(picked) => onChange(kind === "title" ? picked : Number(picked))}
         onClose={() => setOpen(false)}
       />
     </>
@@ -98,8 +103,10 @@ export function LevelLadder({
 }
 
 /** 当前档的一句话（保留给「常用数值」那种紧凑布局用；与卡片同一口径） */
-export function levelSummary(kind: LevelKind, value: number): string {
-  if (value < 1) return kind === "rank" ? "0 = 未授衔" : "0 = 未激活";
+export function levelSummary(kind: LevelKind, value: GrowthKey): string {
+  if (kind === "title" ? String(value ?? "") === "" : Number(value) < 1) {
+    return kind === "rank" ? "0 = 未授衔" : "0 = 未激活";
+  }
   const label = levelLabel(kind, value);
   const note = levelNote(kind, value);
   return [label || (kind === "title" ? "（未配置名称）" : `第 ${value} 档`), note].filter(Boolean).join(" · ");

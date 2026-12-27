@@ -20,7 +20,7 @@ const LEVEL_MAX = 10_000_000;
 /** 出厂切法的跨度：每 1000 级一卷 */
 const LEVEL_STEP = 1000;
 
-/** 弹窗里编辑的字段（新建 / 编辑共用；id 只在新建时可填） */
+/** 弹窗里编辑的字段（新建 / 编辑共用；id 由服务端分配，只在编辑时用于显示） */
 type ScrollForm = {
   id: string;
   label: string;
@@ -163,7 +163,7 @@ export function LevelScrollsPage() {
     setEditing(null);
   };
 
-  /** 新建：只发有值的字段，空串一律不发（让服务端按区间派生 id / 名称 / 描述） */
+  /** 新建：只发有值的字段，空串一律不发（id 由服务端分配，名称 / 描述留空由服务端按区间派生） */
   const submitCreate = async () => {
     const body: CreateLevelScroll = {
       minLevel: form.minLevel,
@@ -172,7 +172,6 @@ export function LevelScrollsPage() {
       sellPrice: form.sellPrice,
       bindOnDrop: form.bindOnDrop,
     };
-    if (form.id.trim()) body.id = form.id.trim();
     if (form.label.trim()) body.label = form.label.trim();
     if (form.description.trim()) body.description = form.description.trim();
     if (form.icon.trim()) body.icon = form.icon.trim();
@@ -405,12 +404,8 @@ export function LevelScrollsPage() {
             </Button>
           </div>
 
-          {creating ? (
-            <Field label="id" hint="留空 = 按区间派生（推荐）；小写字母开头，只能用小写字母 / 数字 / 下划线">
-              <Input value={form.id} placeholder="留空自动生成，如 level_scroll_8" onChange={(event) => setForm({ ...form, id: event.target.value })} />
-            </Field>
-          ) : (
-            <Field label="id" hint="主键，创建后不可修改（背包里按它引用）">
+          {creating ? null : (
+            <Field label="id" hint="主键（UUID），创建后不可修改（背包里按它引用）">
               <Input value={form.id} disabled />
             </Field>
           )}

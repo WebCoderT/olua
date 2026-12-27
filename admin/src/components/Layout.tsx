@@ -175,6 +175,7 @@ const NAV_GROUPS: NavBranch[] = [
         label: "世界与场景",
         children: [
           { to: "/maps", label: "地图管理", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/dungeons", label: "副本配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/world-map", label: "世界地图", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/teleports", label: "传送点", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/npcs", label: "NPC 配置", permission: PERMISSION.GAME_CONFIG_READ },
@@ -186,6 +187,7 @@ const NAV_GROUPS: NavBranch[] = [
           { to: "/runtime-params", label: "运行时参数", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/speed-settings", label: "动作速度", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/guide-steps", label: "新手引导", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/chat-commands", label: "指令配置", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },
     ],

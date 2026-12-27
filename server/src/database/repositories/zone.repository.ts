@@ -15,7 +15,7 @@ export class ZoneRepository {
 
   /** 全部区服（含已合并的，管理端列表用；按 id 升序 = 开区顺序） */
   listAll(): ZoneRow[] {
-    return this.db.all<ZoneRow>("SELECT * FROM zones ORDER BY id ASC");
+    return this.db.all<ZoneRow>("SELECT * FROM zones ORDER BY rowid ASC");
   }
 
   /** 还活着的区服（未合并；玩家注册下拉框只列这些） */
@@ -116,7 +116,7 @@ export class ZoneRepository {
    */
   listStates(): Array<{ id: number; name: string; status: string; merged_into: number | null }> {
     return this.db.all<{ id: number; name: string; status: string; merged_into: number | null }>(
-      "SELECT id, name, status, merged_into FROM zones ORDER BY id ASC",
+      "SELECT id, name, status, merged_into FROM zones ORDER BY rowid ASC",
     );
   }
 

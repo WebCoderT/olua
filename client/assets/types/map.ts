@@ -60,8 +60,8 @@ export interface MapRevivePoint {
  * （踩上去触发换图还没接，docs/19 §9.13），渲染只用到外观与坐标。
  */
 export interface MapTeleportPoint {
-  /** 放置 id（同一张图内唯一） */
-  id: number;
+  /** 放置 id（同一张图内唯一，服务端分配的行 id） */
+  id: string;
   /** 显示名（运营填的「东门」「西门」这类） */
   label: string;
   /** 传送点世界坐标 x */

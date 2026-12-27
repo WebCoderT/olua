@@ -17,7 +17,7 @@ export class EquipInAlignRepository {
   constructor(private readonly db: DatabaseService) {}
 
   list(): EquipInAlignRow[] {
-    return this.db.all<EquipInAlignRow>("SELECT * FROM equip_in_aligns ORDER BY id ASC");
+    return this.db.all<EquipInAlignRow>("SELECT * FROM equip_in_aligns ORDER BY rowid ASC");
   }
 
   findById(id: string): EquipInAlignRow | undefined {

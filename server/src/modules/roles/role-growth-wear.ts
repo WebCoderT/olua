@@ -37,6 +37,9 @@
  */
 
 
+/** 成长档位的键：称号是行 id（UUID 字符串），战魂是阶数（数字）；0 / 空串 = 没有 */
+export type GrowthKey = number | string;
+
 /** 有佩戴槽的线（军衔没有外显素材也没有总览弹窗，不参与双槽位） */
 export type GrowthWearKind = "title" | "soul";
 
@@ -62,7 +65,7 @@ export const GROWTH_PROGRESS_FIELD: Record<GrowthWearKind, string> = {
  * 本模块只做「查位置 / 比先后」，不关心这个数是什么，所以收成纯数字数组 ——
  * 拿行对象进来会让两张表的字段名绑在一起（称号一改名这里就全红）。
  */
-export type GrowthChain = readonly number[];
+export type GrowthChain = readonly GrowthKey[];
 
 /** 升级这一阶额外需要的道具（称号 / 战魂 / 军衔均可配，与转生 `costs` 同形；空数组 = 无额外道具） */
 export interface GrowthTargetCost {
@@ -74,7 +77,7 @@ export interface GrowthTargetCost {
 /** 成长链上的一档（升级目标）：键 + 展示文案 + 价格（+ 军衔额外道具，缺省 = 无） */
 export interface GrowthTarget {
   /** 该档的键（称号 = `titles.id`、战魂/军衔 = 阶数） */
-  key: number;
+  key: GrowthKey;
   label: string;
   bind_gold: number;
   /** 这一阶额外要交的物品道具清单（#2377 军衔 `ranks.costs`；#2379 称号 `titles.costs` / 战魂 `souls.costs`） */
@@ -82,13 +85,33 @@ export interface GrowthTarget {
 }
 
 /** 档位键在链上的位置（0 起）；不在链上返回 -1 */
-export function growthChainIndexOf(chain: GrowthChain, key: number): number {
+export function growthChainIndexOf(chain: GrowthChain, key: GrowthKey): number {
   return chain.indexOf(key);
 }
 
 /** 从存档读进度（缺键 / 非数按 0 —— 与 upgradeGrowth 的容错同一口径） */
-export function growthProgressOf(data: Record<string, unknown>, kind: GrowthWearKind): number {
-  return Math.max(0, Math.floor(Number(data[GROWTH_PROGRESS_FIELD[kind]]) || 0));
+export function growthProgressOf(data: Record<string, unknown>, kind: GrowthWearKind): GrowthKey {
+  const raw = data[GROWTH_PROGRESS_FIELD[kind]];
+  // 称号的进度是行 id（UUID 字符串）；战魂是阶数（数字）
+  if (typeof raw === "string") return raw;
+  return Math.max(0, Math.floor(Number(raw) || 0));
+}
+
+/** 空键（0 = 没进度 / 不佩戴；空串 = 没有） */
+function isBlankGrowthKey(key: unknown): boolean {
+  return key === 0 || key === "" || key === null || key === undefined;
+}
+
+/** 某条线的「空键」：称号是空串（行 id 是 UUID），战魂是 0 */
+function blankKeyOf(kind: GrowthWearKind): GrowthKey {
+  return kind === "title" ? "" : 0;
+}
+
+/** 把存档里读到的档位键规范成 GrowthKey（字符串原样；非负有限数取整；其余按空键） */
+export function growthKeyOf(raw: unknown, empty: GrowthKey = 0): GrowthKey {
+  if (typeof raw === "string") return raw;
+  if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) return Math.floor(raw);
+  return empty;
 }
 
 /**
@@ -111,21 +134,18 @@ export function growthWearValue(
   chain: GrowthChain,
   /** 链外但已获得的档（#1957：贵族自动获得的称号），同样允许写入两个槽位 */
   bonusKeys: GrowthChain = [],
-): number {
+): GrowthKey {
   const progress = growthProgressOf(data, kind);
-  // 进度为 0 = 这一阶都没获得 → 两个槽位都必须是 0（effective=0 只在「进度清零」时出现：
+  const raw = data[GROWTH_WEAR_FIELD[kind][slot]];
+  const rawKey: GrowthKey = growthKeyOf(raw, blankKeyOf(kind));
+  // 进度为空 = 这一阶都没获得 → 两个槽位都必须是 0（effective=0 只在「进度清零」时出现：
   // 属性侧 attributesOf(0) 查不到行被跳过，等于「没有加成」—— 这是唯一合法的 0 生效形态）
   // 例外（#1957）：贵族自动获得的档链外但已获得，显式写进槽位的值原样放行
-  if (progress <= 0) {
-    const raw = data[GROWTH_WEAR_FIELD[kind][slot]];
-    const explicit = typeof raw === "number" && Number.isFinite(raw) ? Math.floor(raw) : 0;
-    return bonusKeys.includes(explicit) ? explicit : 0;
+  if (isBlankGrowthKey(progress)) {
+    return !isBlankGrowthKey(rawKey) && bonusKeys.includes(rawKey) ? rawKey : blankKeyOf(kind);
   }
-  const raw = data[GROWTH_WEAR_FIELD[kind][slot]];
-  let value: number;
-  if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
-    value = Math.floor(raw);
-  } else {
+  let value: GrowthKey;
+  if (isBlankGrowthKey(rawKey)) {
     // 老档缺键回落：title 系回落进度；soul 的佩戴槽看旧外显勾选框，其余回落进度
     value =
       kind === "soul" && slot === "worn"
@@ -133,9 +153,11 @@ export function growthWearValue(
           ? progress
           : 0
         : progress;
+  } else {
+    value = rawKey;
   }
   // worn 允许 0（不佩戴）；0 在链上不存在，直接放行
-  if (value <= 0) return slot === "worn" ? 0 : Math.max(1, progress);
+  if (isBlankGrowthKey(value)) return slot === "worn" ? blankKeyOf(kind) : progress;
   // 贵族自动获得的档（#1957）：链外但已获得 —— 不参与链序比较，原样放行
   if (bonusKeys.includes(value)) return value;
   const rawIndex = growthChainIndexOf(chain, value);
@@ -181,19 +203,19 @@ export function materializeGrowthWear(
 export function growthWearRejectReason(
   kind: GrowthWearKind,
   slot: GrowthWearSlot,
-  level: number,
-  progress: number,
+  level: GrowthKey,
+  progress: GrowthKey,
   chain: GrowthChain,
   /** 链外但已获得的档（#1957：贵族自动获得的称号），两个槽位都合法 */
   bonusKeys: GrowthChain = [],
 ): string | null {
-  if (slot === "effective" && level <= 0) {
+  if (slot === "effective" && (isBlankGrowthKey(level) || (typeof level === "number" && level < 0))) {
     return "属性生效档不能为空：请先选择一个已获得的档位";
   }
-  if (slot === "worn" && level < 0) {
+  if (slot === "worn" && typeof level === "number" && level < 0) {
     return "佩戴档位不合法";
   }
-  if (level === 0) return null; // worn 的「不佩戴」
+  if (level === 0 || level === "") return null; // worn 的「不佩戴」
   // 贵族自动获得的档（#1957）：链外但已获得 —— 只验存在性，不比链序
   if (bonusKeys.includes(level)) return null;
   const targetIndex = growthChainIndexOf(chain, level);
@@ -217,6 +239,6 @@ export function growthWearRejectReason(
  * 玩家手动切到别的档之后进度再涨，槽位留在手选值。判据是**数值相等**：
  * 槽位值 === 推进前的进度 → 跟随。materialize 先写实缺键，所以 undefined 不会走到这。
  */
-export function growthWearFollowsUpgrade(wearValue: number, previousProgress: number): boolean {
+export function growthWearFollowsUpgrade(wearValue: GrowthKey, previousProgress: GrowthKey): boolean {
   return wearValue === previousProgress;
 }

@@ -87,7 +87,7 @@ export function buildInitialRoleData(
     onMap: initialMapId,
     soulOfWar: 0,
     soulShow: false,
-    title: 0,
+    title: "",
     rank: 0,
     // 新角色从第 0 步开始看引导（老号「没有 guide 字段 = 已完成」的判定不受影响）
     guide: { step: 0, done: false, skipped: false },

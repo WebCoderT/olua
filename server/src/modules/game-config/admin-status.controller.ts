@@ -7,7 +7,6 @@ import { ApiAudience } from "../../common/decorators/audience.decorator";
 import { AuditTarget } from "../../common/decorators/audit-target.decorator";
 import { Permission } from "../../common/constants/permission";
 import { SKILL_OWNER_LABELS, SKILL_OWNER_VALUES, STATUS_SOURCE_LABELS } from "../../common/constants/game-config";
-import { idRuleText } from "../../common/constants/config-id";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { STATUS_SORT, sortFieldNames } from "../../database/sort-specs";
 import { GameConfigService } from "./game-config.service";
@@ -22,7 +21,7 @@ const LABEL_HINT =
  * 管理端 · 状态配置（#367）
  *
  * 与技能同表同取向：角色与怪物按 `owner` 区分，list / create / update / remove 齐备（#1696）。
- * 增删的 id 分段见 `common/constants/config-id`（角色 2000–8999 / 怪物 9000–9999）；
+ * 增删时 id 由服务端分配 UUID（入参里的 id 被忽略），`owner` 显式传；
  * 删除时被技能 `status_id` 引用会被拒并点名。
  *
  * `combat` 只声明「这个状态在数值上意味着什么」，**结算口径的唯一实现在客户端
@@ -75,11 +74,10 @@ export class AdminStatusController {
     operationId: "adminStatus.create",
     summary: "新增状态配置",
     description:
-      `id 由运营手填，按归属分段（${idRuleText("status")}）；\`owner\` 缺省按 id 段推断，` +
-      "填了但与段位不一致 → 400（`40000`）。\n\n" +
+      "`id` 由服务端分配 UUID（入参里的 id 会被忽略）；`owner` 缺省 `role`（`role` / `monster`）。\n\n" +
       "没传的字段走建行默认值：持续 10 秒 / 来源 skill / 分类 buff / 不叠层 / 无周期 / 无控制 /\n" +
       "无等级曲线 / 无特效 —— 建完进「编辑」逐项配。\n\n" +
-      "`effectId` 必须查得到（不限类别）；`id` 已存在 → 400（`40000`）。",
+      "`effectId` 必须查得到（不限类别）；不存在的特效 id → 400（`40000`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiDataResponse(StatusDto, { description: "创建后的状态配置" })

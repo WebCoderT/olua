@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { newId } from "../../common/utils/id.util";
 import { DatabaseService } from "../database.service";
 import { MapSpawnAreaRow } from "../rows";
 
@@ -23,9 +24,10 @@ export class MapSpawnAreaRepository {
   seedRow(row: SpawnAreaWriteRow): void {
     this.db.run(
       `INSERT OR IGNORE INTO map_spawn_areas
-         (map_id, name, monster_key, min, max, refresh_sec, cx, cy, w, h, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, map_id, name, monster_key, min, max, refresh_sec, cx, cy, w, h, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
+        newId(),
         row.map_id,
         row.name,
         row.monster_key,
@@ -42,7 +44,7 @@ export class MapSpawnAreaRepository {
   }
 
   /** 按行 id 取一条（改 / 删前确认存在，且必须属于路径里那张图） */
-  findById(id: number): MapSpawnAreaRow | null {
+  findById(id: string): MapSpawnAreaRow | null {
     return this.db.get<MapSpawnAreaRow>("SELECT * FROM map_spawn_areas WHERE id = ?", [id]) ?? null;
   }
 
@@ -54,12 +56,14 @@ export class MapSpawnAreaRepository {
   }
 
   /** 插入一行，返回带 id 的完整行（接口要回显，别让客户端再猜一次 id） */
-  insert(row: SpawnAreaWriteRow): MapSpawnAreaRow {
-    const id = this.db.insertReturningId(
+  insert(row: SpawnAreaWriteRow & { id: string }): MapSpawnAreaRow {
+    const id = row.id;
+    this.db.run(
       `INSERT INTO map_spawn_areas
-         (map_id, name, monster_key, min, max, refresh_sec, cx, cy, w, h, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, map_id, name, monster_key, min, max, refresh_sec, cx, cy, w, h, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
+        id,
         row.map_id,
         row.name,
         row.monster_key,
@@ -102,13 +106,13 @@ export class MapSpawnAreaRepository {
   }
 
   /** 删一行，返回是否真的删掉了（0 = 本来就不存在） */
-  remove(id: number): boolean {
+  remove(id: string): boolean {
     return this.db.execute("DELETE FROM map_spawn_areas WHERE id = ?", [id]).changes > 0;
   }
 
   /** 一张图的全部刷怪区（按 id 升序 = 建区顺序，播种发牌可复现） */
   listByMap(mapId: string): MapSpawnAreaRow[] {
-    return this.db.all<MapSpawnAreaRow>("SELECT * FROM map_spawn_areas WHERE map_id = ? ORDER BY id ASC", [mapId]);
+    return this.db.all<MapSpawnAreaRow>("SELECT * FROM map_spawn_areas WHERE map_id = ? ORDER BY rowid ASC", [mapId]);
   }
 
   countAll(): number {
@@ -128,14 +132,14 @@ export class MapSpawnAreaRepository {
   /**
    * 某只怪的第一个刷怪区（任务传送落点用）
    *
-   * 同一只怪可能分布在多张图 / 多个区：传送取「地图数值序 + 建区序」的第一条。
+   * 同一只怪可能分布在多张图 / 多个区：传送取「地图入库序（maps.rowid，与地图列表同序）+ 建区序（rowid）」的第一条。
    * 顺序必须在服务端定死，客户端不参与选择 —— 否则同一任务在两个端会传送到不同点。
    */
   firstByMonster(monsterKey: string): MapSpawnAreaRow | null {
     return (
       this.db.get<MapSpawnAreaRow>(
         `SELECT * FROM map_spawn_areas WHERE monster_key = ?
-          ORDER BY CAST(map_id AS INTEGER) ASC, map_id ASC, id ASC LIMIT 1`,
+          ORDER BY (SELECT rowid FROM maps m WHERE m.map_id = map_spawn_areas.map_id) ASC, rowid ASC LIMIT 1`,
         [monsterKey],
       ) ?? null
     );

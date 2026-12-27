@@ -22,7 +22,7 @@ export interface IconDisplayConfig {
 /** key = `${kind}:${refId}`（与服务端 `icon_display` 的联合主键同口径） */
 const table = new Map<string, IconDisplayConfig>();
 
-function keyOf(kind: string, refId: number): string {
+function keyOf(kind: string, refId: string): string {
   return `${kind}:${refId}`;
 }
 
@@ -30,7 +30,7 @@ function keyOf(kind: string, refId: number): string {
 export function applyIconDisplayRows(rows: IconDisplayEntry[]): void {
   table.clear();
   for (const row of rows) {
-    if (!row || !row.kind || typeof row.refId !== "number") continue;
+    if (!row || !row.kind || typeof row.refId !== "string") continue;
     table.set(keyOf(row.kind, row.refId), {
       animated: !!row.animated,
       offsetX: Number(row.offsetX) || 0,
@@ -43,6 +43,6 @@ export function applyIconDisplayRows(rows: IconDisplayEntry[]): void {
 }
 
 /** GoodSlot 查表口：没配就是 undefined，调用方走原有物品图标口径 */
-export function iconDisplayOf(kind: string, refId: number): IconDisplayConfig | undefined {
+export function iconDisplayOf(kind: string, refId: string): IconDisplayConfig | undefined {
   return table.get(keyOf(kind, refId));
 }

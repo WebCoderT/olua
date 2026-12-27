@@ -153,7 +153,7 @@ export class AnnouncementRepository {
    */
   listPlaybackConfigured(): AnnouncementRow[] {
     return this.db.all<AnnouncementRow>(
-      `SELECT * FROM announcements WHERE play_mode IN ('once', 'daily') ORDER BY id ASC`,
+      `SELECT * FROM announcements WHERE play_mode IN ('once', 'daily') ORDER BY rowid ASC`,
     );
   }
 

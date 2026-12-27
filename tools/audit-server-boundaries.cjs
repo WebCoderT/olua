@@ -172,6 +172,9 @@ const ALLOWED_EDGES = [
   { from: "modules/achievement", to: "modules/combat/role-attributes.ts", why: "战力成就的门槛与角色属性同源" },
   // 邮件（#429）：成就领奖背包满时把整份奖励转成邮件（服务端内部降级，客户端不需多一步）
   { from: "modules/achievement", to: "modules/game-mail/game-mail.service.ts", why: "成就领奖背包满 → 整份奖励转邮件" },
+  // 副本通关发奖（dungeon）：与成就领奖同一条降级 —— 背包满（20012）整份奖励转邮件，
+  // 不让玩家猜是哪件东西放不下，也不因为满包把元宝 / 经验一起吞掉
+  { from: "modules/realtime", to: "modules/game-mail/game-mail.service.ts", why: "副本通关奖励背包满 → 整份奖励转邮件" },
   { from: "modules/game-mail", to: "modules/roles/roles.service.ts", why: "附件领取走与任务 / 成就同一个单次落库发奖入口" },
   // 群发（#438）：`scope=all` 要遍历「所有未合并的区」才拿到区清单。
   // 刻意不在群发里自己查 zones 表（那会多一条仓储边），也不做「不带 zone 的 SQL」——
@@ -306,7 +309,15 @@ const REPO_EDGES = {
   // 副本登记（#1001 第二刀）：**两个域各占一半**，理由与单图热重载同一条 ——
   // 写在地图域（管理端「开一场 / 让这场收场」写行），读 + 守在世界域（实时进程每秒扫地：
   // 该提醒谁、该收谁）。跨进程只共享这张表，所以两边都得直连，没有「谁转发给谁」这条路。
-  "database/repositories/map-instance.repository.ts": ["modules/map", "modules/world"],
+  // 副本定义（dungeons）：配置域删定义前要判「还有没有没打完的场次」（countOpenByDungeon，只读），
+  // 与删技能 / 删图前点名引用方同一口径 —— 拒删的理由在配置域，SQL 只能在仓储里。
+  "database/repositories/map-instance.repository.ts": ["modules/map", "modules/world", "modules/game-config"],
+  // 副本定义（dungeons）。两个域各占一半：配置 CRUD / 快照在 game-config；
+  // 实时进程进本时现读配置（按需开局）并读写每日次数（dungeon_daily：跨进程要留，所以落库）。
+  // 跨进程只共享 SQLite —— 与 map_instances 同一条理由，没有「配置域转发给实时域」这条路。
+  // modules/world（#1001 副本怪物独立配置）：`RoomManager` 创建副本房时要按
+  // `dungeons.monsters` 一次生成固定数量的怪（只读定义，不写配置、不碰每日次数）
+  "database/repositories/dungeon.repository.ts": ["modules/game-config", "modules/realtime", "modules/world"],
   // 地面掉落（#802）：**权威在实时进程内存，这张表是投影** —— 实时域 100ms 一拍批量写
   // （生成 / 拾取 / 过期），管理端只读（「这张图地上现在有什么」）。没有第三个模块连它：
   // 掉落从生成那一刻起就不归存档域管（角色身上的是「已入包」，那是 roles 表的事）

@@ -59,7 +59,7 @@ export class AdminLotteryController {
   @ApiParam({ name: "id", description: "奖池 id" })
   @ApiDataResponse(LotteryPoolDetailDto, { description: "奖池 + 物品清单" })
   getPool(@Param("id") id: string): LotteryPoolDetailDto {
-    return this.gameConfigService.getLotteryPool(Number(id));
+    return this.gameConfigService.getLotteryPool(id);
   }
 
   @Post()
@@ -68,7 +68,7 @@ export class AdminLotteryController {
     operationId: "adminLottery.createPool",
     summary: "新建奖池",
     description:
-      "- `id` 由服务端按 `max(id)+1` 分配、**删后不复用**（称号 #1727 同口径），入参里没有这个字段；\n" +
+      "- `id` 由服务端分配 UUID（入参里的 id 会被忽略）；\n" +
       "- **同时最多启用 5 个奖池**（#2161）：勾 `enabled=true`（缺省即启用）时已满 → 409（`50174`）；停用池不占名额；\n" +
       "- `items` 可空 = 建一个还没配奖品的池（玩家侧不下发空池）；\n" +
       "- 物品 `goodId` 必须是已有物品（物品总表口径；装备可配基础件，抽奖结算时按掉落权重抽变体），重复 → 409（`50166`）。",
@@ -95,7 +95,7 @@ export class AdminLotteryController {
   @ApiParam({ name: "id", description: "奖池 id" })
   @ApiDataResponse(LotteryPoolDetailDto, { description: "更新后的奖池" })
   updatePool(@Param("id") id: string, @Body() dto: UpdateLotteryPoolDto): LotteryPoolDetailDto {
-    return this.gameConfigService.updateLotteryPool(Number(id), dto);
+    return this.gameConfigService.updateLotteryPool(id, dto);
   }
 
   @Delete(":id")
@@ -111,7 +111,7 @@ export class AdminLotteryController {
   @ApiParam({ name: "id", description: "奖池 id" })
   @ApiDataResponse(RemoveLotteryPoolResultDto, { description: "删掉的池行与物品行数" })
   deletePool(@Param("id") id: string): RemoveLotteryPoolResultDto {
-    return this.gameConfigService.removeLotteryPool(Number(id));
+    return this.gameConfigService.removeLotteryPool(id);
   }
 
   @Put(":id/items")
@@ -133,6 +133,6 @@ export class AdminLotteryController {
   @ApiParam({ name: "id", description: "奖池 id" })
   @ApiDataResponse(LotteryPoolDetailDto, { description: "替换后的奖池（含新清单与概率）" })
   savePoolItems(@Param("id") id: string, @Body() dto: SaveLotteryItemsDto): LotteryPoolDetailDto {
-    return this.gameConfigService.saveLotteryPoolItems(Number(id), dto);
+    return this.gameConfigService.saveLotteryPoolItems(id, dto);
   }
 }

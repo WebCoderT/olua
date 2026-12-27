@@ -22,7 +22,15 @@ export interface WorldMonster {
   /** 怪物 key（configs/monster 的关联键，战斗数值查 monsters 表） */
   monsterKey: string;
   /** 归属刷怪区（#852：密度补种按它统计「这一区现在几只」；老档可空） */
-  areaId: number | null;
+  areaId: string | null;
+  /**
+   * 不刷新、不重生（副本地图副本房按地图刷怪区播的那批固定怪）
+   *
+   * 副本房按副本地图自己的刷怪区一次铺满，数量固定 —— 打死就是打死，既不走刷怪区检查点
+   * 补新，也不走旧式 30 秒逐只复活（`processRespawns` 跳过它）。
+   * 只在内存里有意义（副本房不允许从库恢复），不落库。
+   */
+  noRespawn: boolean;
   /** 出生点（世界坐标；播种与重生都在归属刷怪区内随机取点，见 processRespawns） */
   x: number;
   y: number;
@@ -89,6 +97,7 @@ export function fromWorldMonsterRow(row: WorldMonsterRow): WorldMonster {
     slot: row.slot ?? "0",
     monsterKey: row.monster_key,
     areaId: row.area_id ?? null,
+    noRespawn: false,
     x: row.x,
     y: row.y,
     hp: row.hp,
@@ -139,6 +148,8 @@ export function processRespawns(
   let revived = 0;
   for (const monster of monsters.values()) {
     if (monster.alive || monster.respawnAt === null || monster.respawnAt > now) continue;
+    // 副本配置怪（固定数量）：打死不复活，复活也没有任何东西会补回去
+    if (monster.noRespawn) continue;
     // #1559：有归属区的怪不逐只复活 —— 它们等到该区的下一个刷新检查点，
     // 由 `RoomManager.refreshArea` 统一清尸体 + 补新实例。这里只兜底「没有区」的老实例。
     if (monster.areaId !== null) continue;

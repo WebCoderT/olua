@@ -5,6 +5,10 @@ import { RoleRepository } from "../../database/repositories/role.repository";
 import { WorldService } from "../world/world.service";
 import { BlockService } from "./block.service";
 import { PlayerPresenceService } from "./player-presence.service";
+import {
+  matchChatCommand,
+  type ChatCommandMatch,
+} from "../../common/constants/chat-commands";
 import type { RealtimeChatEntry, RealtimeChatMessage } from "./realtime.protocol";
 
 /** 说话人的身份快照（presence.identityOf 的返回形状；只读） */
@@ -48,6 +52,11 @@ interface SpeakerIdentity {
  * ## 回显
  * 发送者自己也会收到这条帧（与收件人同形）：客户端只在收到帧时把消息上屏，
  * **不在发送时本地追加** —— 顺序、成功与否、帮会名都以服务端回的为准，两端不会各说各话。
+ *
+ * ## 聊天指令
+ * 正文命中 `CHAT_COMMANDS` 里的前缀（如 `#test_dungeon:12`）时**不进频道路由、不广播**：
+ * 直接交给 `onCommand`（`RealtimeService` 接上，执行对应动作并回帧）。匹配在限频之后、
+ * 选频道之前 —— 指令也吃聊天限频，且与发在哪个频道无关。没命中的文本照常走聊天。
  */
 @Injectable()
 export class ChatService implements OnApplicationShutdown {
@@ -59,6 +68,12 @@ export class ChatService implements OnApplicationShutdown {
 
   /** 拒绝出口：给发送者回一条 error 帧（低频操作，值得明确告知而不是悄悄丢弃） */
   onReject: ((accountId: string, message: string) => void) | null = null;
+
+  /**
+   * 指令出口（`RealtimeService` 接到自己的处理函数上）：正文命中聊天指令时由这里接管，
+   * 不走频道投递。`ChatService` 只做文本匹配，不知道任何指令的业务含义。
+   */
+  onCommand: ((accountId: string, match: ChatCommandMatch) => void) | null = null;
 
   /**
    * 连接在不在（私聊的「对方在线吗」判据；RealtimeService 接到自己的连接表上）
@@ -104,6 +119,13 @@ export class ChatService implements OnApplicationShutdown {
     }
     if (!this.allowSend(accountId)) {
       this.reject(accountId, "发言太频繁，稍后再试");
+      return;
+    }
+    // 聊天指令：命中登记的前缀就当指令执行（不广播、不按频道分流）；没命中照常走聊天
+    const command = matchChatCommand(text);
+    if (command) {
+      if (this.onCommand) this.onCommand(accountId, command);
+      else this.reject(accountId, "指令功能暂不可用");
       return;
     }
 

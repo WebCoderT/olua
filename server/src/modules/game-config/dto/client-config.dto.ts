@@ -7,6 +7,7 @@ import { GiftPackDto } from "./gift-pack.dto";
 import { LevelScrollDto } from "./level-scroll.dto";
 import { SkillBookDto } from "./skill-book.dto";
 import { ReturnStoneDto } from "./return-stone.dto";
+import { DungeonDto } from "./dungeon.dto";
 import { RedPacketDto } from "./red-packet.dto";
 import { RuntimeParamsDto } from "./runtime-params.dto";
 import { DropTableDto, MonsterDropDto } from "./drop.dto";
@@ -154,6 +155,15 @@ export class GameConfigSnapshotDto {
   })
   @Type(() => ReturnStoneDto)
   returnStones!: ReturnStoneDto[];
+
+  @ApiProperty({
+    description:
+      "副本配置（后台「副本配置」页维护）：底图 / 模式（单人 / 组队）/ 时限 / 门槛 / 每日次数 / 通关要求与奖励。" +
+      "客户端按这段画副本入口列表并按 `enabled` 过滤；进入判定、扣次数、通关结算全在服务端",
+    type: [DungeonDto],
+  })
+  @Type(() => DungeonDto)
+  dungeons!: DungeonDto[];
 
   @ApiProperty({
     description:

@@ -106,7 +106,7 @@ export class MonsterPresentationRepository {
    */
   listAll(): MonsterPresentationRow[] {
     return this.db.all<MonsterPresentationRow>(
-      "SELECT * FROM monster_presentation ORDER BY CAST(id AS INTEGER) ASC, id ASC",
+      "SELECT * FROM monster_presentation ORDER BY rowid ASC",
     );
   }
 

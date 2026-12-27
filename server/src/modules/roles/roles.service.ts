@@ -7,6 +7,7 @@ import { cooldownLevelCountOf } from "../../common/constants/skill-cooldown";
 import { mpCostLevelCountOf } from "../../common/constants/skill-mp-cost";
 import { ROLE_MAX_PER_ACCOUNT_DEFAULT } from "../../common/constants/role";
 import { todayResetDay } from "../../common/utils/daily-clock";
+import { newId } from "../../common/utils/id.util";
 import { BizException } from "../../common/errors/biz.exception";
 import { nobleDiscountActive } from "../../common/constants/nobles";
 import { bindOnDropOf, nobleTierOf, nobleTiersAtOrBelow } from "../../common/runtime-config-cache";
@@ -89,7 +90,9 @@ import { GrowthUpgradeDto, GrowthKind } from "./dto/growth-upgrade.dto";
 import { GrowthWearDto } from "./dto/growth-wear.dto";
 import {
   GROWTH_WEAR_FIELD,
+  growthKeyOf,
   growthProgressOf,
+  type GrowthKey,
   type GrowthTarget,
   growthWearFollowsUpgrade,
   growthWearRejectReason,
@@ -509,11 +512,9 @@ export class RolesService {
    * 沿用客户端时代的「时间戳字符串」形态（对玩家与运营都是不透明的 id，形态无需兼容什么，
    * 但保持同类外观）；同毫秒撞车（同一账号狂点建号）时补随机后缀重试。
    */
+  /** 角色 id：统一走 UUID（与账号 / 审计等主键同一口径，不再用时间戳串） */
   private generateRoleId(): string {
-    let id = Date.now().toString();
-    // 主键唯一性不分区：这里要的是「全库没有这个 id」，所以故意用 AnyZone
-    while (this.roles.findByIdAnyZone(id)) id = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    return id;
+    return newId();
   }
 
   /**
@@ -673,10 +674,15 @@ export class RolesService {
 
     const data = decodeStoredRoleData(existing.data);
     const field = RolesService.GROWTH_FIELD[dto.kind];
-    const current = Math.max(0, Math.floor(Number(data[field]) || 0));
+    const rawCurrent = data[field];
+    const current: GrowthKey =
+      typeof rawCurrent === "string" ? rawCurrent : Math.max(0, Math.floor(Number(rawCurrent) || 0));
     const target = this.resolveGrowthTarget(dto.kind, current);
+    // 称号的键是行 id（UUID），战魂 / 军衔是阶数（线上统一按字符串传）
+    const targetKey: GrowthKey =
+      dto.kind === "title" ? dto.targetLevel : Math.max(0, Math.floor(Number(dto.targetLevel) || 0));
     // 链上没有下一阶（已满阶）或目标与算出的下一阶不一致 → 同一个失败语义（目标不合法）
-    if (!target || target.key !== dto.targetLevel) {
+    if (!target || target.key !== targetKey) {
       throw BizException.conflict(
         BizCode.GROWTH_TARGET_INVALID,
         target ? `目标档位不合法：下一档是 ${target.key}（${target.label}）` : "已处于成长链顶端，没有下一档",
@@ -718,7 +724,7 @@ export class RolesService {
     for (const kind of ["title", "soul"] as const) {
       for (const slot of ["worn", "effective"] as const) {
         const key = GROWTH_WEAR_FIELD[kind][slot];
-        if (growthWearFollowsUpgrade(Number(data[key]) || 0, current)) data[key] = target.key;
+        if (growthWearFollowsUpgrade(growthKeyOf(data[key]), current)) data[key] = target.key;
       }
     }
     // 阶位变了，属性与战斗力跟着变 —— 同样由服务端重算落库
@@ -731,7 +737,7 @@ export class RolesService {
       updated_at: Date.now(),
     };
     this.persistOrConflict(row, existing.revision, "成长线升级");
-    const result = GrowthUpgradeResultDto.fromRow(row, account.online_role_id, target.bind_gold, target.key, target.label);
+    const result = GrowthUpgradeResultDto.fromRow(row, account.online_role_id, target.bind_gold, String(target.key), target.label);
     this.strokeOnlineVitals(result, roleId);
     return result;
   }
@@ -766,12 +772,14 @@ export class RolesService {
     // 链外已获得档（#1957）：贵族自动获得的称号允许写进两个槽位（佩戴 / 激活属性）
     const bonusKeys = kind === "title" ? this.nobleBonusTitleKeys(existing) : [];
     const progress = growthProgressOf(data, kind);
-    const reason = growthWearRejectReason(kind, dto.slot, dto.level, progress, chain, bonusKeys);
+    // 称号的档位键是行 id（UUID 字符串）；战魂是阶数（线上统一按字符串传，这里转回数字）
+    const level: GrowthKey = kind === "title" ? dto.level : Math.max(0, Math.floor(Number(dto.level) || 0));
+    const reason = growthWearRejectReason(kind, dto.slot, level, progress, chain, bonusKeys);
     if (reason) {
       throw BizException.conflict(BizCode.GROWTH_WEAR_INVALID, reason);
     }
 
-    data[GROWTH_WEAR_FIELD[kind][dto.slot]] = dto.level;
+    data[GROWTH_WEAR_FIELD[kind][dto.slot]] = level;
     // 生效档变了属性就变；佩戴档不变时重算是无谓功，但输入没变输出也不变，统一走一次
     this.applyAuthoritativeAttributes(existing.level, data, existing.id);
 
@@ -813,10 +821,10 @@ export class RolesService {
    * 配置指到已删称号（管理端删了行但贵族档没改）时安静跳过 —— 与读侧
    * `nobleGrantOf` 的兜底同一口径，不让一条脏配置把写档路径 500。
    */
-  private nobleBonusTitleKeys(row: RoleRow): number[] {
-    const keys: number[] = [];
+  private nobleBonusTitleKeys(row: RoleRow): string[] {
+    const keys: string[] = [];
     for (const tier of nobleTiersAtOrBelow(row.recharge_total)) {
-      const titleId = Math.max(0, Math.floor(Number(tier.titleId) || 0));
+      const titleId = tier.titleId ? String(tier.titleId) : "";
       if (!titleId || keys.includes(titleId)) continue;
       if (this.titles.findById(titleId)) keys.push(titleId);
     }
@@ -829,7 +837,7 @@ export class RolesService {
    * 称号的键是 `titles.id`（#1727：等级号已下线，行 id 只是身份），链序只认 `upgrade_order`；
    * 战魂的键是阶数，按阶数升序（没有成长列表，与军衔同口径）。
    */
-  private growthChainKeys(kind: "title" | "soul"): number[] {
+  private growthChainKeys(kind: "title" | "soul"): GrowthKey[] {
     return kind === "title"
       ? this.titles.listUpgrade().map((row) => row.id)
       : this.souls.listAll().map((row) => row.level);
@@ -843,17 +851,18 @@ export class RolesService {
    * @throws GROWTH_CHANNEL_LOCKED 当前档不在升级链上（称号被切出 upgrade 渠道导致
    *   upgrade_order 清空，或战魂 / 军衔当前阶已被删除）——此时无法定位下一阶，拒绝续升
    */
-  private resolveGrowthTarget(kind: GrowthKind, current: number): GrowthTarget | null {
+  private resolveGrowthTarget(kind: GrowthKind, current: GrowthKey): GrowthTarget | null {
     if (kind === "rank") {
       // 军衔天然按阶：下一阶 = level + 1，没有 0 阶行（1 阶即起点）；#2377 起带上该阶所需道具
-      const row = this.ranks.findByLevel(current + 1);
+      const rankLevel = typeof current === "number" ? current : 0;
+      const row = this.ranks.findByLevel(rankLevel + 1);
       return row ? { key: row.level, label: row.label, bind_gold: row.bind_gold, costs: parseRebirthCosts(row.costs) } : null;
     }
     const chain: GrowthTarget[] =
       kind === "title"
         ? this.titles.listUpgrade().map((row) => ({ key: row.id, label: row.label, bind_gold: row.bind_gold, costs: parseRebirthCosts(row.costs) }))
         : this.souls.listAll().map((row) => ({ key: row.level, label: row.label, bind_gold: row.bind_gold, costs: parseRebirthCosts(row.costs) }));
-    if (current <= 0) return chain[0] ?? null;
+    if (current === 0 || current === "") return chain[0] ?? null;
     const currentIndex = chain.findIndex((row) => row.key === current);
     if (currentIndex < 0) {
       throw BizException.conflict(
@@ -2063,7 +2072,7 @@ export class RolesService {
     const existing = this.onlineRoleOrThrow(accountId, roleId);
     const day = todayResetDay();
     const pools = this.lottery.listAll().filter((row) => row.enabled === 1);
-    const itemsByPool = new Map<number, LotteryItemRow[]>();
+    const itemsByPool = new Map<string, LotteryItemRow[]>();
     for (const item of this.lottery.listItemsOfPools(pools.map((row) => row.id))) {
       const list = itemsByPool.get(item.pool_id) ?? [];
       list.push(item);

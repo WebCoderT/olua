@@ -186,11 +186,11 @@ function patchRoleData(roleId, patch) {
     check(entry && entry.d === "", "旧客户端不带 dir 时 d 为空串（兼容）", entry && entry.d);
 
     group("二、外观四件套：ti / rk / ne / st 随条目下发");
-    patchRoleData(roleId, { titleWorn: 2, rank: 5 });
+    patchRoleData(roleId, { titleWorn: "11111111-1111-4111-8111-111111111111", rank: 5 });
     presence.dropAccount(accountId);
     presence.updatePosition(accountId, "sync_player", zoneId, MAP_ID, SPOT.x, SPOT.y + 8, 100, false, "down");
     entry = presence.entryOf(accountId);
-    check(entry && entry.ap.ti === 2, "佩戴称号档 ti 从存档读出", entry && entry.ap.ti);
+    check(entry && entry.ap.ti === "11111111-1111-4111-8111-111111111111", "佩戴称号 id ti 从存档读出", entry && entry.ap.ti);
     check(entry && entry.ap.rk === 5, "军衔阶 rk 从存档读出", entry && entry.ap.rk);
     check(entry && Array.isArray(entry.ap.st), "生效状态 st 是数组", entry && JSON.stringify(entry.ap.st));
     check(

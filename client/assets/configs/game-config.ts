@@ -21,6 +21,7 @@ import type { MonsterPresentation, MonsterRuntimeStats } from "../types/monster"
 import type {
   AudioConfig as AudioConfigRow,
   Drug as DrugRow,
+  Dungeon as DungeonRow,
   Fashion as FashionRow,
   GameConfigSnapshot,
   Item as ItemRow,
@@ -117,6 +118,7 @@ import type {
  * | 20 | 装备几何锚点 | `equip-align` / `equip-in-align`（另两个接口） | `applyEquipAlignRows`（在 apply-snapshot） |
  * | 21 | 音效 | `audio` | `applyAudioRows` |
  * | 22 | 装备边框与详情背景 | `equipmentAppearance` | `applyEquipmentAppearance` / `applyEquipmentDetailBackgrounds`（在 configs/border + configs/background） |
+ * | 23 | 副本配置（dungeons） | `dungeons` | `applyDungeonRows` |
  *
  * 守点：`tools/audit-snapshot-contract.cjs` —— 分区 0 的清单 == 服务端 `GameConfigSnapshotDto`
  * == `client-config.service.snapshot()` 实际下发的键。加一段配置要三处一起改。
@@ -194,6 +196,9 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "levelScrolls", label: "升级卷轴", kind: "array" },
   { key: "skillBooks", label: "技能书", kind: "array" },
   { key: "returnStones", label: "回城石", kind: "array" },
+  // 副本配置（后台「副本配置」页）：客户端按这段画副本入口列表，
+  // 能不能进 / 扣次数 / 通关结算都在服务端（WS `dungeonEnter`）
+  { key: "dungeons", label: "副本配置", kind: "array" },
   { key: "redPackets", label: "红包", kind: "array" },
   { key: "items", label: "物品与材料", kind: "array" },
   { key: "monsters", label: "怪物基础数据", kind: "array" },
@@ -419,11 +424,12 @@ export type GrowthStep<T> =
  */
 export function growthStepOf<T>(
   chain: readonly T[],
-  current: number,
-  keyOf: (item: T) => number = (item) => (item as { level: number }).level,
+  current: string | number,
+  keyOf: (item: T) => string | number = (item) => (item as { level: number }).level,
 ): GrowthStep<T> {
   if (chain.length === 0) return { kind: "closed" };
-  if (current <= 0) return { kind: "next", config: chain[0] };
+  // 空白档位：称号是空串（没有「第 0 档」），战魂 / 军衔是 0
+  if (current === 0 || current === "") return { kind: "next", config: chain[0] };
   const index = chain.findIndex((config) => keyOf(config) === current);
   if (index < 0) return { kind: "locked" };
   const next = chain[index + 1];
@@ -475,7 +481,8 @@ export const titleWardrobeCatalog: TitleLevelConfig[] = [];
 function rebuildTitleWardrobeCatalog(): void {
   titleWardrobeCatalog.length = 0;
   titleWardrobeCatalog.push(...titleUpgradeChain);
-  const rest = titleLevels.filter((config) => config.acquireChannel !== "upgrade").sort((a, b) => a.id - b.id);
+  // 非升级链档按服务端下发顺序排在后面（行 id 是 UUID，没有可比的数值顺序）
+  const rest = titleLevels.filter((config) => config.acquireChannel !== "upgrade");
   titleWardrobeCatalog.push(...rest);
 }
 
@@ -487,7 +494,7 @@ function rebuildTitleWardrobeCatalog(): void {
 export function applyTitleRows(rows: TitleRow[]): void {
   titleLevels.length = 0;
   for (const row of rows) {
-    if (!row || typeof row.id !== "number") continue;
+    if (!row || typeof row.id !== "string") continue;
     const range = (source: { min: number; max: number }): [number, number] => [source.min, source.max];
     // 管理端配的升级所需道具清单（服务端已收口；这里只做形状防御，不派生任何数据）
     const costs = Array.isArray(row.costs) ? row.costs.filter((cost) => cost && cost.kind === "item") : [];
@@ -514,7 +521,6 @@ export function applyTitleRows(rows: TitleRow[]): void {
       } satisfies TitleAttributes,
     });
   }
-  titleLevels.sort((a, b) => a.id - b.id);
   rebuildTitleUpgradeChain();
 }
 
@@ -536,10 +542,10 @@ export const titleAttributeLabels: { key: keyof TitleAttributes; label: string }
 
 /**
  * 取某个称号（按行 id）
- * @param id 称号行 id（0 或负数返回 null，表示尚未激活称号；快照未到时也返回 null）
+ * @param id 称号行 id（空串返回 null，表示尚未激活称号；快照未到时也返回 null）
  */
-export function getTitleLevel(id: number): TitleLevelConfig | null {
-  if (id < 1) return null;
+export function getTitleLevel(id: string): TitleLevelConfig | null {
+  if (!id) return null;
   return titleLevels.find((config) => config.id === id) ?? null;
 }
 
@@ -550,7 +556,7 @@ export function getTitleLevel(id: number): TitleLevelConfig | null {
  * **不要写 `role.title + 1`**：行 id 只是身份，运营拖过顺序或没放出中间档时，
  * `id + 1` 会指向一个不在链上的档，服务端会以「目标档位不合法」拒绝。
  */
-export function nextTitleUpgrade(current: number): GrowthStep<TitleLevelConfig> {
+export function nextTitleUpgrade(current: string): GrowthStep<TitleLevelConfig> {
   return growthStepOf(titleUpgradeChain, current, (item) => item.id);
 }
 //#endregion
@@ -823,7 +829,7 @@ export const nobleTiers: NobleTierConfig[] = [];
 function normalizeNobleTitle(raw: NobleTitleBrief | null | undefined): NobleTitleBrief | null {
   if (!raw || typeof raw !== "object") return null;
   return {
-    id: Math.max(0, Math.floor(Number(raw.id) || 0)),
+    id: String(raw.id ?? ""),
     label: String(raw.label ?? ""),
     description: String(raw.description ?? ""),
     animation: String(raw.animation ?? ""),
@@ -836,7 +842,7 @@ function normalizeNobleEffect(raw: NobleEffectRecord | null | undefined): NobleE
   const resource = String(raw.resource ?? "");
   if (!resource) return null;
   return {
-    id: Math.max(0, Math.floor(Number(raw.id) || 0)),
+    id: String(raw.id ?? ""),
     name: String(raw.name ?? ""),
     resource,
     action: String(raw.action ?? ""),
@@ -861,7 +867,7 @@ export function applyNobleRows(rows: NobleRow[]): void {
   for (const row of rows) {
     if (!row || typeof row.threshold !== "number") continue;
     nobleTiers.push({
-      id: Number(row.id) || 0,
+      id: String(row.id ?? ""),
       label: String(row.label ?? ""),
       description: String(row.description ?? ""),
       icon: String(row.icon ?? ""),
@@ -869,14 +875,14 @@ export function applyNobleRows(rows: NobleRow[]): void {
       statusIds: Array.isArray(row.statusIds) ? row.statusIds.map(String) : [],
       // 折扣倍率（#1957）：0.9 = 9 折；坏值按 0（不打折），文案由 nobleDiscountLabel 现算
       discount: Number(row.discount) > 0 ? Number(row.discount) : 0,
-      titleId: Math.max(0, Math.floor(Number(row.titleId) || 0)),
-      effectId: Math.max(0, Math.floor(Number(row.effectId) || 0)),
-      title: normalizeNobleTitle(row.title as NobleTitleBrief | null | undefined),
-      effect: normalizeNobleEffect(row.effect as NobleEffectRecord | null | undefined),
+      titleId: String(row.titleId ?? ""),
+      effectId: String(row.effectId ?? ""),
+      title: normalizeNobleTitle(row.title as unknown as NobleTitleBrief | null | undefined),
+      effect: normalizeNobleEffect(row.effect as unknown as NobleEffectRecord | null | undefined),
     });
   }
   // 服务端已按 threshold, id 升序下发；这里再排一次，只防手工改库把顺序写乱
-  nobleTiers.sort((a, b) => a.threshold - b.threshold || a.id - b.id);
+  nobleTiers.sort((a, b) => a.threshold - b.threshold || a.id.localeCompare(b.id));
 }
 
 /**
@@ -888,7 +894,7 @@ export function nobleTierAt(rechargeTotal: number): NobleTierConfig | null {
   let found: NobleTierConfig | null = null;
   for (const tier of nobleTiers) {
     if (tier.threshold > value) continue;
-    if (!found || tier.threshold > found.threshold || (tier.threshold === found.threshold && tier.id > found.id)) found = tier;
+    if (!found || tier.threshold > found.threshold || (tier.threshold === found.threshold && tier.id.localeCompare(found.id) > 0)) found = tier;
   }
   return found;
 }
@@ -896,16 +902,16 @@ export function nobleTierAt(rechargeTotal: number): NobleTierConfig | null {
 /**
  * 额度已达的**全部**贵族档配的称号 id（#1993：达过就永久拥有，升档不回收低档）
  *
- * 与服务端 `nobleTiersAtOrBelow` + `nobleGrantOf` 同一判据（阈值 <= 额度、`titleId != 0`、
+ * 与服务端 `nobleTiersAtOrBelow` + `nobleGrantOf` 同一判据（阈值 <= 额度、`titleId != ""`、
  * 去重、从低到高），客户端称号总览按它标「已获得」—— 与服务端佩戴校验同口径，
  * 不会再出现「总览亮着、佩戴却被 409」。特效 / 折扣仍只认最高档（`nobleTierAt`）。
  */
-export function nobleTitlesAt(rechargeTotal: number): number[] {
+export function nobleTitlesAt(rechargeTotal: number): string[] {
   const value = Math.max(0, Math.floor(Number(rechargeTotal) || 0));
-  const titles: number[] = [];
+  const titles: string[] = [];
   for (const tier of nobleTiers) {
     if (tier.threshold > value) continue;
-    const id = Math.max(0, Math.floor(Number(tier.titleId) || 0));
+    const id = String(tier.titleId ?? "");
     // 与 `nobleGrantOf` 同一判据：只认 title_id（关联记录是否还在由称号清单自己判 ——
     // 被删的 id 在总览里根本匹配不到任何条目）
     if (!id || titles.indexOf(id) >= 0) continue;
@@ -1206,7 +1212,7 @@ function statusRowToConfig(row: StatusRow): StatusConfig {
     description: row.description,
     // 身上特效（#1685）：服务端下发的是「关联的那条 skill_effects 记录」，与技能的动作伴随特效
     // 同一个库。资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里，客户端不再自己拼一套
-    effectId: Number(row.effectId) || 0,
+    effectId: String(row.effectId ?? ""),
     effect: toSkillEffect(row.effect),
     // 控制标记（#826 第三批）：眩晕 / 麻痹 / 定身 → 本地停输入（服务端同时丢弃 pos 帧）
     control: {
@@ -1972,7 +1978,7 @@ const SKILL_UPGRADE_LEVEL_REQ_MAX = 999;
 
 /** 快照里嵌在技能行上的一条特效记录（服务端 `SkillEffectDto`；#1656 / #1742） */
 export interface SkillEffectSeedLike {
-  id: number;
+  id: string;
   name: string;
   /** 图集路径（resources 下 plist，不含扩展名） */
   resource: string;
@@ -2120,8 +2126,8 @@ export function rebuildBasicAttacks(): void {
   basicAttackIds.clear();
   const rows = skillData
     .filter((skill) => skill.owner !== "monster" && skill.isBasicAttack === true)
-    // 数值序而不是字典序：id 是数字字符串，字典序会把 "900" 排在 "1000" 后面
-    .sort((a, b) => Number(a.id) - Number(b.id));
+    // 稳定序而不是字典序：id 是 UUID，没有大小含义；这里只为同职业多条时行为不随装载顺序抖动
+    .sort((a, b) => a.id.localeCompare(b.id));
   for (const skill of rows) {
     basicAttackIds.add(skill.id);
     if (!basicAttackByOccupation.has(skill.oeccupation)) basicAttackByOccupation.set(skill.oeccupation, skill.id);
@@ -2937,7 +2943,7 @@ export function applyWorldMapRows(nodeRows: WorldMapNodeRow[], edgeRows: WorldMa
   for (const row of edgeRows ?? []) {
     if (!row || typeof row.fromMapId !== "string" || typeof row.toMapId !== "string") continue;
     worldMapEdges.push({
-      id: Number(row.id) || 0,
+      id: String(row.id ?? ""),
       fromMapId: row.fromMapId,
       toMapId: row.toMapId,
       style: row.style === "dashed" ? "dashed" : "solid",
@@ -3024,7 +3030,7 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
       // 客户端不需要也不该读「传送点管理」那张模板表 —— 这里只做「缺字段当没有」的清洗。
       // `src` 为空的行照样进表：服务端允许「先放一个门、素材以后再配」，画不画由渲染侧决定
       teleports: (row.teleports ?? [])
-        .filter((point) => point && typeof point.id === "number" && typeof point.src === "string")
+        .filter((point) => point && typeof point.id === "string" && typeof point.src === "string")
         .map((point) => ({
           id: point.id,
           label: String(point.label ?? ""),
@@ -3370,3 +3376,92 @@ export function applyAudioRows(rows: AudioConfigRow[]): void {
 }
 //#endregion
 
+//#region 23 · 副本配置（dungeons）
+
+/**
+ * 副本入口配置（`dungeons` 表）—— **客户端没有出厂数据**
+ *
+ * 名称 / 描述 / 模式（单人 / 组队）/ 人数 / 时限 / 等级门槛 / 每日次数 / 通关要求与奖励的
+ * 唯一书写处是服务端 `dungeons` 表（管理端「副本配置」页可增删改）→ `GET /game-config`
+ * 快照的 `dungeons` 段 → 这里整表重建。
+ *
+ * 客户端只用这段画**入口列表与详情**（「今日次数 0/3」「2 人组队」这类陈列）；
+ * 能不能进、扣次数、开哪一场、通关判定与发奖全在服务端（WS `dungeonEnter` /
+ * `dungeonEnterResult` / `dungeonResult`，见 realtime.protocol.ts）—— 改包跳不过去。
+ */
+export interface DungeonEntry {
+  /** 服务端分配的副本定义 id（UUID） */
+  id: string;
+  label: string;
+  description: string;
+  sort: number;
+  /** 是否上架（false = 不显示入口） */
+  enabled: boolean;
+  /** 模式：solo 单人 / party 组队 */
+  mode: "solo" | "party";
+  /** 副本底图 id */
+  mapId: string;
+  /** 进本落点坐标（null = 用底图出生点） */
+  entryX: number | null;
+  entryY: number | null;
+  /** 散场回哪张图（空串 = 进本前那张图） */
+  originMapId: string;
+  ttlMs: number;
+  minLevel: number;
+  /** 每人每日次数（0 = 不限） */
+  dailyLimit: number;
+  minPlayers: number;
+  maxPlayers: number;
+  /** 通关要求（当前只有 `clear_all` 清光全场；怪物等读副本地图自身配置） */
+  clearConditions: Array<{ type: string }>;
+  clearRewards: { bindGold: number; exp: number; items: Array<{ goodId: string; count: number }> };
+  updatedAt: number;
+}
+
+/** 副本配置运行时表（内容全部来自服务端；加载期为空） */
+export const dungeons: DungeonEntry[] = [];
+
+/** 整表重建副本配置（服务端已按 sort 升序下发，客户端不再排） */
+export function applyDungeonRows(rows: DungeonRow[]): void {
+  dungeons.length = 0;
+  for (const row of rows ?? []) {
+    // 副本 id 是服务端分配的 UUID：空串 / 非字符串的行跳过
+    if (!row || typeof row.id !== "string" || !row.id) continue;
+    if (typeof row.mapId !== "string" || !row.mapId) continue;
+    dungeons.push({
+      id: row.id,
+      label: String(row.label ?? ""),
+      description: String(row.description ?? ""),
+      sort: Number(row.sort) || 0,
+      enabled: row.enabled !== false,
+      mode: row.mode === "party" ? "party" : "solo",
+      mapId: row.mapId,
+      entryX: typeof row.entryX === "number" ? row.entryX : null,
+      entryY: typeof row.entryY === "number" ? row.entryY : null,
+      originMapId: String(row.originMapId ?? ""),
+      ttlMs: Number(row.ttlMs) || 0,
+      minLevel: Number(row.minLevel) || 0,
+      dailyLimit: Number(row.dailyLimit) || 0,
+      minPlayers: Math.max(1, Number(row.minPlayers) || 1),
+      maxPlayers: Math.max(1, Number(row.maxPlayers) || 1),
+      clearConditions: Array.isArray(row.clearConditions) ? row.clearConditions.map((c) => ({ ...c })) : [],
+      clearRewards: {
+        bindGold: Number(row.clearRewards?.bindGold) || 0,
+        exp: Number(row.clearRewards?.exp) || 0,
+        items: Array.isArray(row.clearRewards?.items)
+          ? row.clearRewards.items.map((item) => ({ goodId: String(item.goodId ?? ""), count: Number(item.count) || 1 }))
+          : [],
+      },
+      updatedAt: Number(row.updatedAt) || 0,
+    });
+  }
+}
+
+/** 按 id 取一个副本配置（null = 没有 / 已下架） */
+export function dungeonConfigOf(id: string): DungeonEntry | null {
+  if (!id) return null;
+  const found = dungeons.find((entry) => entry.id === id);
+  return found && found.enabled ? found : null;
+}
+
+//#endregion

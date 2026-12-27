@@ -152,7 +152,7 @@ const ADMIN_ZONE = 1;
 const SHIELD = "9901";
 const PLAIN = "9902";
 /** 状态技能 id（怪物段，可从接口建 / 删） */
-const SKILL_ID = "9074";
+let SKILL_ID = "";
 
 let baseUrl = "";
 let adminToken = "";
@@ -314,7 +314,6 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
-        id: SKILL_ID,
         label: "按等级护盾",
         category: "2",
         behavior: "status",
@@ -324,6 +323,8 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
       },
     });
     check(skillCreated.code === 0, "新建状态技能成功（伤害系数为空）", skillCreated.message);
+    SKILL_ID = (skillCreated.data && skillCreated.data.id) || "";
+    check(/^[0-9a-f-]{36}$/.test(SKILL_ID), "技能 id 由服务端分配为 UUID", SKILL_ID);
 
     const player = await api("POST", "auth/register", { body: { username: "status_levels_player", password: "pass1234" } });
     playerToken = player.data && player.data.token;

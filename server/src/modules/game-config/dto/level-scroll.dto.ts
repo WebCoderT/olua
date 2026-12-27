@@ -1,9 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import {
   LEVEL_SCROLL_DESCRIPTION_MAX,
-  LEVEL_SCROLL_ID_PATTERN,
   LEVEL_SCROLL_LABEL_MAX,
   LEVEL_SCROLL_LEVEL_MAX,
   LEVEL_SCROLL_LEVEL_MIN,
@@ -87,11 +86,6 @@ export class CreateLevelScrollDto {
     description: "物品 id（缺省按等级区间派生）；小写字母开头、字母数字下划线",
     maxLength: 64,
   })
-  @IsOptional()
-  @IsString({ message: "id 必须是字符串" })
-  @Matches(LEVEL_SCROLL_ID_PATTERN, { message: "id 只能用小写字母、数字与下划线，且以字母开头" })
-  id?: string;
-
   @ApiProperty({ description: "可用等级下限（含）", minimum: LEVEL_SCROLL_LEVEL_MIN, example: 7000 })
   @IsInt({ message: "等级下限必须是整数" })
   @Min(LEVEL_SCROLL_LEVEL_MIN, { message: `等级下限至少为 ${LEVEL_SCROLL_LEVEL_MIN}` })

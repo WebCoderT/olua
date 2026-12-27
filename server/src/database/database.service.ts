@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { randomUUID } from "node:crypto";
+import { stableIdOf } from "../common/utils/id.util";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -127,13 +128,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       }
       this.ensureColumn("accounts", "active_zone_id", "INTEGER NOT NULL DEFAULT 1");
     }
-    // 称号等级号下线（#1727）：主键 `level` → `id`，新建由服务端分配（max(id)+1）。
+    // 称号等级号下线（#1727）：主键 `level` → `id`，新建由服务端分配 UUID。
     // **只改列名、值不动** —— 玩家存档里的 `title` / `titleWorn` / `titleEffective` 记的是这个数，
     // 原地改名等于「老档零迁移」；一旦改成从 1 重新编号，所有人的称号都会指到别的档上去。
     // 判断条件是「有 level 且没有 id」：新库直接建 `id`，跑不到这一段。
     if (this.hasTable("titles") && this.hasColumn("titles", "level") && !this.hasColumn("titles", "id")) {
       this.db.exec("ALTER TABLE titles RENAME COLUMN level TO id");
-      this.logger.log("titles.level → id（等级号下线，新建走 max(id)+1，#1727）");
+      this.logger.log("titles.level → id（等级号下线，新建由服务端分配 UUID，#1727）");
     }
     // 特效库整表改名（#1957 特效管理定稿）：skill_effects → effects。
     // 全游戏的特效只有这一张表 —— 技能伴随 / 状态身上光 / 贵族外显全引用它，表名对齐概念，
@@ -432,7 +433,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 线（#809）：'0' = 公共线，'1'.. = 分线，'i<seq>' = 副本。本刀只产出 '0'
         slot        TEXT NOT NULL DEFAULT '0',
         monster_key TEXT NOT NULL,
-        area_id     INTEGER,
+        area_id     TEXT,
         x           REAL NOT NULL,
         y           REAL NOT NULL,
         hp          REAL NOT NULL,
@@ -457,7 +458,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       --       'reload'  = 连 AI 运行时一起重载（与 respawn 的差别在 AI 侧的重建）。
       -- status：'pending' → 'done' / 'failed'。同一 (zone,map,slot) 的多次请求在写库时合并。
       CREATE TABLE IF NOT EXISTS world_reload_requests (
-        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        id           TEXT PRIMARY KEY,
         zone_id      INTEGER NOT NULL,
         map_id       TEXT    NOT NULL,
         slot         TEXT    NOT NULL DEFAULT '0',
@@ -489,7 +490,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- closed_at / close_reason：收场（所有人离开 / 超时 / 通关 / 管理端强制）。
       -- 行不删，留着看「这场副本怎么结束的」；world_monsters 里那批怪在收场时删干净。
       CREATE TABLE IF NOT EXISTS map_instances (
-        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        id             TEXT PRIMARY KEY,
         zone_id        INTEGER NOT NULL,
         map_id         TEXT    NOT NULL,
         slot           TEXT    NOT NULL,
@@ -504,12 +505,56 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         started_at     INTEGER,
         closed_at      INTEGER,
         close_reason   TEXT,
-        created_by     TEXT
+        created_by     TEXT,
+        -- 副本定义 id（dungeons.id 的 UUID；空串 = 管理端手动开的测试场 / 普通场）
+        dungeon_id     TEXT NOT NULL DEFAULT '',
+        -- 组队副本的队伍 id（parties.id；空串 = 单人副本或手动开的场）
+        party_id       TEXT    NOT NULL DEFAULT ''
       );
       -- 按 slot 唯一（同一个 slot 只能是同一场）；进副本判定与列表都靠它
       CREATE UNIQUE INDEX IF NOT EXISTS idx_map_instances_slot ON map_instances(zone_id, map_id, slot);
       -- 扫地（超时 / 收场）只看还开着的那几行
       CREATE INDEX IF NOT EXISTS idx_map_instances_open ON map_instances(closed_at, expires_at);
+
+      -- 副本定义（dungeons）：运营在管理端「副本配置」页维护、随配置快照下发。
+      -- 玩家点入口时按这份定义现开一场（map_instances.dungeon_id 指向它）。
+      -- 定义可随时改 / 下架；正在打的场次用开场时抄进去的 ttl / 人数 / 回图，不受影响。
+      CREATE TABLE IF NOT EXISTS dungeons (
+        -- 服务端分配 UUID（管理端新建不填 id、建后不可改）
+        id               TEXT PRIMARY KEY,
+        label            TEXT    NOT NULL DEFAULT '',
+        description      TEXT    NOT NULL DEFAULT '',
+        sort             INTEGER NOT NULL DEFAULT 0,
+        enabled          INTEGER NOT NULL DEFAULT 1,
+        -- solo 单人副本（每人各开一场）/ party 组队副本（一队共享一场）
+        mode             TEXT    NOT NULL DEFAULT 'solo',
+        map_id           TEXT    NOT NULL,
+        -- 进本落点（空 = 用底图出生点）
+        entry_x          REAL,
+        entry_y          REAL,
+        -- 散场回哪张图（空 = 进本前那张图，兜底底图公共线）
+        origin_map_id    TEXT    NOT NULL DEFAULT '',
+        ttl_ms           INTEGER NOT NULL DEFAULT 1800000,
+        min_level        INTEGER NOT NULL DEFAULT 0,
+        -- 每人每日次数（0 = 不限；进本即扣）
+        daily_limit      INTEGER NOT NULL DEFAULT 0,
+        min_players      INTEGER NOT NULL DEFAULT 1,
+        max_players      INTEGER NOT NULL DEFAULT 1,
+        -- 通关要求 JSON（当前只有 [{type:'clear_all'}]：清光全场，全部满足才算通关）
+        clear_conditions TEXT    NOT NULL DEFAULT '[]',
+        -- 通关奖励 JSON（{bindGold, exp, items:[{goodId,count}]}，与任务奖励同形）
+        clear_rewards    TEXT    NOT NULL DEFAULT '{}',
+        updated_at       INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- 副本每日次数（运行时表）：一个角色一个副本一天一行，day = common/utils/daily-clock 的天号（05:00 切日）
+      CREATE TABLE IF NOT EXISTS dungeon_daily (
+        role_id    TEXT    NOT NULL,
+        dungeon_id TEXT NOT NULL,
+        day        INTEGER NOT NULL,
+        count      INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (role_id, dungeon_id, day)
+      );
 
       -- 实时地图监控（#665）：世界进程每秒把「这张图现在长什么样」投影成一行，管理端只读它。
       --
@@ -534,7 +579,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 存库而不是只放内存环形缓冲：管理端可能「刚打开页面」，这时它需要知道**它没看见的
       -- 那几分钟发生过什么**；内存缓冲对「后来的人」等于不存在。行数按 (区, 图) 裁剪到上限。
       CREATE TABLE IF NOT EXISTS map_monitor_events (
-        id      INTEGER PRIMARY KEY AUTOINCREMENT,
+        id      TEXT PRIMARY KEY,
         zone_id INTEGER NOT NULL,
         map_id  TEXT    NOT NULL,
         at      INTEGER NOT NULL,
@@ -580,7 +625,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 掉落的**终态流水**（#802 建表、#803 起才是写入方）：一件掉落的一生只写一行。
       -- 物品名与怪物名是冗余存下来的 —— 物品日后被删，这条记录仍要能看懂。
       CREATE TABLE IF NOT EXISTS drop_records (
-        id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+        id                  TEXT PRIMARY KEY,
         drop_id             TEXT    NOT NULL,
         zone_id             INTEGER NOT NULL,
         map_id              TEXT    NOT NULL,
@@ -614,7 +659,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 清空某图地面的**跨进程指令**（#805 的写入口；本刀只建表不接）。
       -- 不复用 runtime_params 里的时间戳：清空是按图发起的，可能同时对三张图发起，时间戳会互相覆盖。
       CREATE TABLE IF NOT EXISTS drop_clear_requests (
-        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        id           TEXT PRIMARY KEY,
         zone_id      TEXT    NOT NULL,
         map_id       TEXT    NOT NULL,
         requested_at INTEGER NOT NULL,
@@ -648,7 +693,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 坐标口径与客户端世界坐标一致（cx/cy 区域中心、w/h 尺寸），播种时区域内随机取点。
       -- (map_id, name) 唯一：同名区域在一张图里没有并存的意义（接口先查再插，翻成中文 409）。
       CREATE TABLE IF NOT EXISTS map_spawn_areas (
-        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        id          TEXT PRIMARY KEY,
         map_id      TEXT    NOT NULL,
         name        TEXT    NOT NULL,
         monster_key TEXT    NOT NULL,
@@ -680,7 +725,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- (map_id, npc_id) 唯一：同一个 NPC 在一张图摆两份没有意义（多张图各一份是正常的，比如传送使者）。
       -- NPC 的外观（label / src / scale / 偏移）在 npcs 表，这张表只管「站在哪」。
       CREATE TABLE IF NOT EXISTS map_npcs (
-        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        id         TEXT PRIMARY KEY,
         map_id     TEXT    NOT NULL,
         npc_id     TEXT    NOT NULL,
         cx         REAL    NOT NULL,
@@ -698,7 +743,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 关在图里」的手段，不是数据错误，所以这里没有越界拒绝，只有「整块在图外」的展示标记。
       -- 没有名字列：碰撞多边形是匿名的（Tiled 里这批对象也都没起名），页面按 id 指认。
       CREATE TABLE IF NOT EXISTS map_collisions (
-        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        id         TEXT PRIMARY KEY,
         map_id     TEXT    NOT NULL,
         points     TEXT    NOT NULL,
         updated_at INTEGER NOT NULL DEFAULT 0
@@ -868,7 +913,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 没有行 = 回退缺省（静态 / 0 偏移 / scale 1）。随快照 iconDisplay 段下发，GoodSlot 统一读取。
       CREATE TABLE IF NOT EXISTS icon_display (
         kind        TEXT    NOT NULL,
-        ref_id      INTEGER NOT NULL,
+        ref_id      TEXT NOT NULL,
         animated    INTEGER NOT NULL DEFAULT 0,
         offset_x    REAL    NOT NULL DEFAULT 0,
         offset_y    REAL    NOT NULL DEFAULT 0,
@@ -912,7 +957,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 行 id（#1727 起自动分配，不再叫「等级号」）：不可改、不可填，删除后不复用。
         -- 玩家的 title / titleWorn / titleEffective 存的就是它 —— 序号本身没有业务含义，
         -- 「哪一档在前」只由 upgrade_order 决定。
-        id                   INTEGER PRIMARY KEY,
+        id                   TEXT PRIMARY KEY,
         label                TEXT    NOT NULL,
         description          TEXT    NOT NULL DEFAULT '',
         animation            TEXT    NOT NULL DEFAULT '',
@@ -1309,22 +1354,22 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 展示由真实称号 / 特效记录自动生成。
       -- 可增删行，服务端不补出厂行。
       CREATE TABLE IF NOT EXISTS nobles (
-        id              INTEGER PRIMARY KEY,
+        id              TEXT PRIMARY KEY,
         label           TEXT    NOT NULL DEFAULT '',
         description     TEXT    NOT NULL DEFAULT '',
         icon            TEXT    NOT NULL DEFAULT '',
         threshold       INTEGER NOT NULL DEFAULT 0,
         status_ids      TEXT    NOT NULL DEFAULT '[]',
         discount        REAL    NOT NULL DEFAULT 0,
-        title_id        INTEGER NOT NULL DEFAULT 0,
-        effect_id       INTEGER NOT NULL DEFAULT 0,
+        title_id        TEXT NOT NULL DEFAULT '',
+        effect_id       TEXT NOT NULL DEFAULT '',
         updated_at      INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 奖池（#1818）：一行 = 一个可抽奖的池子。id 由服务端 max(id)+1 分配、删后不复用；
+      -- 奖池（#1818）：一行 = 一个可抽奖的池子。id 由服务端分配 UUID；
       -- 行不 seed，全部由运营在管理端添加。抽奖结算每次现读库（不进运行时缓存）。
       CREATE TABLE IF NOT EXISTS lottery_pools (
-        id             INTEGER PRIMARY KEY,
+        id             TEXT PRIMARY KEY,
         name           TEXT    NOT NULL DEFAULT '',
         cost_bind_gold INTEGER NOT NULL DEFAULT 1,
         daily_limit    INTEGER NOT NULL DEFAULT 0,
@@ -1338,7 +1383,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- sort_order / is_grand（#2051）：池内展示顺序（0 起，整份替换时按提交顺序写 0..n-1）
       -- 与大奖标记（每池最多一行，服务端 50166 兜底）。
       CREATE TABLE IF NOT EXISTS lottery_items (
-        pool_id    INTEGER    NOT NULL,
+        pool_id    TEXT    NOT NULL,
         good_id    TEXT       NOT NULL,
         weight     INTEGER    NOT NULL DEFAULT 1,
         count      INTEGER    NOT NULL DEFAULT 1,
@@ -1347,11 +1392,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         PRIMARY KEY (pool_id, good_id)
       );
 
-      -- 六道轮回（#2148）：一行 = 一道。id 由服务端 max(id)+1 分配、删后不复用；
+      -- 六道轮回（#2148）：一行 = 一道。id 由服务端分配 UUID；
       -- sort_order 是晋升链顺序（唯一索引，整链重排）；bonuses 是白名单加成的 JSON。
       -- 一次性出厂 6 行由 config_meta 标记控制（seedDefaultSamsaraPaths），运营随后可增删改。
       CREATE TABLE IF NOT EXISTS samsara_paths (
-        id          INTEGER PRIMARY KEY,
+        id          TEXT PRIMARY KEY,
         label       TEXT    NOT NULL DEFAULT '',
         sort_order  INTEGER NOT NULL DEFAULT 0,
         description TEXT    NOT NULL DEFAULT '',
@@ -1364,7 +1409,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 晋升材料：一行 = 「本道晋升下一道要这一种材料」。同道同材料唯一（改数量不新增行），
       -- good_id 引 items 表（只收 MATERIAL / OTHER，无外键 —— 快照整表替换时顺序无关）。
       CREATE TABLE IF NOT EXISTS samsara_costs (
-        path_id    INTEGER NOT NULL,
+        path_id    TEXT NOT NULL,
         good_id    TEXT    NOT NULL,
         count      INTEGER NOT NULL DEFAULT 1,
         sort_order INTEGER NOT NULL DEFAULT 0,
@@ -1375,7 +1420,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- **不含所在图 / 目标图** —— 那是「地图上的放置」，见 map_teleports。
       -- 表演配置的定位不变：触发换图的判定归地图模块（后续接），这里只管运营维护
       CREATE TABLE IF NOT EXISTS teleports (
-        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        id         TEXT PRIMARY KEY,
         label      TEXT    NOT NULL DEFAULT '',
         -- 素材图集目录（#1472）：resources 相对路径（如 teleport/00001），空串 = 不显示。
         -- 与 npcs.src 同一口径：只存路径，贴图本身在客户端素材包里
@@ -1395,9 +1440,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- #1587 起**不存落点**：A→B 的落点 = B 图「通向 A 的那扇门」的 land_x / land_y，
       -- 所以一对图之间只留一扇门（下面的唯一索引兜底），落点永远只有一份。
       CREATE TABLE IF NOT EXISTS map_teleports (
-        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        id          TEXT PRIMARY KEY,
         map_id      TEXT    NOT NULL,
-        teleport_id INTEGER NOT NULL,
+        teleport_id TEXT NOT NULL,
         -- 该放置的显示名（默认取模板名，可改 —— 同一套外观在图上的两处可以是「东门」「西门」）
         label       TEXT    NOT NULL DEFAULT '',
         x           REAL    NOT NULL DEFAULT 0,
@@ -1425,7 +1470,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 线是无向的：两端按字典序归一化存储（from < to），同一对图只允许一条线
       -- curve（#1495）：弧度 = 控制点相对中点的垂直偏移（画布单位，正 = 沿 from→to 左手侧）
       CREATE TABLE IF NOT EXISTS world_map_edges (
-        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        id          TEXT PRIMARY KEY,
         from_map_id TEXT    NOT NULL,
         to_map_id   TEXT    NOT NULL,
         style       TEXT    NOT NULL DEFAULT 'solid',
@@ -1488,6 +1533,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- label / dialog / src / scale / position 全是运营可改的表现数据（客户端不再存一份），
       -- 进游戏由 GET /game-config 快照下发；src 是 resources 下的素材目录（图集动画）
       CREATE TABLE IF NOT EXISTS npcs (
+        -- id = UUID 主键（全站统一口径，见 common/utils/id.util.ts）；业务编号已废除
         id         TEXT    PRIMARY KEY,
         label      TEXT    NOT NULL DEFAULT '',
         dialog     TEXT    NOT NULL DEFAULT '',
@@ -1557,7 +1603,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 天号对不上就是新的一天。占位走条件自增（changes > 0 才算数）。
       CREATE TABLE IF NOT EXISTS lottery_daily (
         role_id    TEXT    NOT NULL,
-        pool_id    INTEGER NOT NULL,
+        pool_id    TEXT NOT NULL,
         day        INTEGER NOT NULL,
         count      INTEGER NOT NULL DEFAULT 0,
         updated_at INTEGER NOT NULL DEFAULT 0,
@@ -1713,7 +1759,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 动作伴随特效（#1742）：释放技能时在施法者身上播的那一条 effects，0 = 不播。
         -- #1656 的四槽位（攻击 / 技能 / 目标 / 区域）在这里合并成一列 —— 技能特效不再分
         -- 「贴谁、落在哪」，资源与挂点全走记录自己的配置。
-        effect_id           INTEGER NOT NULL DEFAULT 0,
+        effect_id           TEXT NOT NULL DEFAULT '',
         -- 按等级的冷却与蓝耗（#1674 / #1684）：JSON 数组，下标 + 1 = 技能等级。
         -- #1684 起单值 cooldown / mp_cost 已下线（启动迁移把旧单值写成第 1 档再删列），
         -- 空数组 = 0（不限制冷却 / 不消耗法力）；越档取最后一档
@@ -1735,7 +1781,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 单体（target_type = 1）贴被打的那只怪；区域 / 群体（0 / 2）贴落点。
         -- 自身（3）没有目标 —— 配了会被校验拒掉，而不是配了不生效（静默失效最坏）。
         -- 放在最后与 ALTER 补列顺序对齐
-        target_effect_id    INTEGER NOT NULL DEFAULT 0,
+        target_effect_id    TEXT NOT NULL DEFAULT '',
         -- 释放音效（#1767）：resources 相对路径、带扩展名（如 audio/skill-1000.wav），
         -- 空串 = 不播。技能音效按「这一个技能」配，不占用音效配置那 13 个固定 key
         -- （那些 key 的前提是客户端有播放代码；技能是数据行，音效跟着行走）。
@@ -1771,7 +1817,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- #1685 之前这里是 effect（资源路径）+ effect_hold_last + 三个挂点列，
         -- 状态自己一套口径；现在资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录，
         -- 启动迁移把旧值折成记录后删掉那五列。放在最后与 ALTER 补列顺序对齐
-        effect_id        INTEGER NOT NULL DEFAULT 0
+        effect_id        TEXT NOT NULL DEFAULT ''
       );
 
       -- 技能特效库（#1656）：一条记录 = 一套图集 + 8 方向偏移 + 缩放 + 播放形态。
@@ -1784,7 +1830,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 全 0 存 []（读侧补定长），存量行因此只占一个空数组。
       -- 删除受引用保护：仍被技能引用时服务端拒绝（配置表不建外键，SQLite 外键不校验 ORM 侧语义）
       CREATE TABLE IF NOT EXISTS effects (
-        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        id          TEXT PRIMARY KEY,
         name        TEXT    NOT NULL DEFAULT '',
         resource    TEXT    NOT NULL DEFAULT '',
         -- 动作分组（#1726）：图集里一套动作的分组名（帧路径中间那一段，如 casting / loop）。
@@ -1917,6 +1963,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- seed 来自共享快照 QUESTS（INSERT OR IGNORE，运营改过的行不会被重启覆盖）；
       -- 允许动态增删，被 quest_progress 引用中的行在业务层拒删
       CREATE TABLE IF NOT EXISTS quests (
+        -- id = UUID 主键（全站统一口径）；进度 / 任务链 / prev_quest_id 引用的也是它
         id              TEXT    PRIMARY KEY,
         kind            TEXT    NOT NULL DEFAULT 'main',
         label           TEXT    NOT NULL DEFAULT '',
@@ -1955,6 +2002,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 建链/调序时同步回写 quests.prev_quest_id = 上一节点 id，让客户端 QuestStore.eligible
       -- 与服务端 prevClaimed 沿用同一判据（不新增第二套可接口径）。
       CREATE TABLE IF NOT EXISTS quest_chains (
+        -- id = UUID 主键（quest_chain_nodes.chain_id 引用的也是它）
         id          TEXT    PRIMARY KEY,
         label       TEXT    NOT NULL DEFAULT '',
         kind        TEXT    NOT NULL DEFAULT 'main',
@@ -1975,6 +2023,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- seed 来自共享快照 ACHIEVEMENTS（INSERT OR IGNORE，运营改过的行不会被重启覆盖）；
       -- 允许动态增删，被 role_achievements 引用中的行在业务层拒删
       CREATE TABLE IF NOT EXISTS achievements (
+        -- id = UUID 主键（role_achievements.achievement_id 引用的也是它）
         id               TEXT    PRIMARY KEY,
         category         TEXT    NOT NULL DEFAULT 'battle',
         label            TEXT    NOT NULL DEFAULT '',
@@ -2361,7 +2410,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("skills", "behavior", "TEXT NOT NULL DEFAULT 'attack'");
     // 动作伴随特效（#1742）：四槽位合并成一列，0 = 只播动作。
     // 默认 0 = 存量行行为不变；旧四列的值由 migrateEffectSlotsToOne 清空后删列
-    this.ensureColumn("skills", "effect_id", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("skills", "effect_id", "TEXT NOT NULL DEFAULT ''");
     // 按等级的冷却与蓝耗（#1674 / #1684）：默认 '[]' = 不限制 / 不消耗。
     // 存量行由后面的 migrateSkillLevelTiers 把旧单值搬进第 1 档，不是靠默认值兜
     this.ensureColumn("skills", "cooldowns", "TEXT NOT NULL DEFAULT '[]'");
@@ -2372,7 +2421,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("skills", "is_basic_attack", "INTEGER NOT NULL DEFAULT 0");
     // 目标伴随特效（#1752）：0 = 不播。存量行补 0 后行为与改动前完全一致
     // （只有动作伴随特效那一条，不额外多播一条贴在目标身上的）
-    this.ensureColumn("skills", "target_effect_id", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("skills", "target_effect_id", "TEXT NOT NULL DEFAULT ''");
     // 释放音效（#1767）：空串 = 不播。存量行补空串后行为与改动前一致
     // （战士普攻那一声由「音效配置」的 warrior_attack 迁到技能自己的这一列，
     // 存量库在运营配好之前会**少**那一声 —— 启动期会打一行 Warn 点名还没配音的技能）
@@ -2387,7 +2436,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("statuses", "control_flags", "TEXT NOT NULL DEFAULT '{}'");
     // 身上特效改为关联 effects 记录（#1685）：0 = 没配。
     // 旧五列（effect / effect_hold_last / 三个挂点）由后面的 migrateStatusEffects 折成记录后删掉
-    this.ensureColumn("statuses", "effect_id", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("statuses", "effect_id", "TEXT NOT NULL DEFAULT ''");
     // 按等级的属性调整比例（#1674 / #1713）：空数组 = 所有等级都没调整（= 存量行为）
     this.ensureColumn("statuses", "levels", "TEXT NOT NULL DEFAULT '[]'");
     // 状态的类型 / 层数 / 周期四列（#826 第三批）整块下线（#1713）
@@ -2402,15 +2451,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 会变成「一进图就飞到角上」）。存量库的初值由 migrate-map-points.cjs 从 TMX 对象组灌一次
     this.ensureColumn("maps", "revive_cx", "REAL");
     this.ensureColumn("maps", "revive_cy", "REAL");
-    // 地图类型收敛（#1177）：四类 → 野外。复用码 "1"（原「等级地图」），
-    // 存量 "3"（战魂）就地 UPDATE 成 "1"；两个门槛列没有消费方，删掉
+    // 地图类型收敛（#1177）：四类 → 野外，两个门槛列没有消费方，删掉
     // （不删的话 SELECT * 导出会把它们一直带进配置快照，下一个人以为是旋钮）。
-    // **只迁 '3'，不迁 '2'（#1435）**：'2' 已被 Boss 地图复用，这里再把 '2' 归到 '1' 的话，
-    // 运营在管理端设的 Boss 图会在每次重启被这条无版本管控的迁移悄悄改回野外。
-    // #1177 时代的存量 '2'（战斗力）早已随发布全部迁完，现在库里出现 '2' 只能是 Boss 图。
+    // 历史：`"2"` 已被 Boss 地图复用（#1435），`"3"` 已被副本地图复用 —— 旧的「战魂 / 战斗力」
+    // 地图类型迁移在 #1177 已随发布跑完，这里不再做 `type` 的 UPDATE（否则会把新类型改掉）。
     if (this.hasTable("maps")) {
-      const converted = this.execute("UPDATE maps SET type = '1' WHERE type = '3'").changes;
-      if (converted > 0) this.logger.log(`maps.type：${converted} 行战魂地图 → 野外（#1177）`);
       this.dropColumnIfExists("maps", "combat");
       this.dropColumnIfExists("maps", "soul_of_war");
       // 新角色落地地图（#1449）：存量库补列后全 0 = 「没指定」，运行期回退 DEFAULT_START_MAP_ID
@@ -2597,6 +2642,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("money_items", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("level_scrolls", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("return_stones", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
+    // 副本配置里**不配怪物**：副本的怪物 / 刷怪区 / 碰撞 / 地形全部读副本地图（`maps.type = "3"`）
+    // 自己的配置。上一版曾给 `dungeons` 加过 `monsters` 列（未发布，已作废）—— 删掉它，
+    // 否则 `SELECT *` 导出会把这列死列一直带进配置快照，下一个人以为还能配。
+    this.dropColumnIfExists("dungeons", "monsters");
+    // 副本配置（dungeons）：场次行补两列 —— 哪份定义开出来的、组队本的队伍 id。
+    // 新库建表语句已带，这两行只兜住旧库。
+    this.ensureColumn("map_instances", "dungeon_id", "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn("map_instances", "party_id", "TEXT NOT NULL DEFAULT ''");
     // 红包（#1798）：新表建表语句已带这一列，这行只兜住「表是从更老的版本建出来」的情形
     this.ensureColumn("red_packets", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("monster_drops", "bind_drops", "INTEGER NOT NULL DEFAULT 0");
@@ -2628,9 +2681,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 搬完删 legacy 表，所以这段只会跑一次（再启动时 hasTable 为 false）
     if (this.hasTable("teleports_legacy")) {
       const now = Date.now();
-      const templateId = this.insertReturningId(
-        "INSERT INTO teleports (label, src, effect, scale_x, scale_y, pos_x, pos_y, updated_at) VALUES (?, ?, ?, 1, 1, 0, 0, ?)",
-        ["传送点", "", "", now],
+      const templateId = randomUUID();
+      this.run(
+        "INSERT INTO teleports (id, label, src, effect, scale_x, scale_y, pos_x, pos_y, updated_at) VALUES (?, ?, ?, ?, 1, 1, 0, 0, ?)",
+        [templateId, "传送点", "", "", now],
       );
       const moved = this.execute(
         `INSERT INTO map_teleports (map_id, teleport_id, label, x, y, to_map_id, land_x, land_y, updated_at)
@@ -2680,8 +2734,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
           threshold       INTEGER NOT NULL DEFAULT 0,
           status_ids      TEXT    NOT NULL DEFAULT '[]',
           discount        REAL    NOT NULL DEFAULT 0,
-          title_id        INTEGER NOT NULL DEFAULT 0,
-          effect_id       INTEGER NOT NULL DEFAULT 0,
+          title_id        TEXT NOT NULL DEFAULT '',
+          effect_id       TEXT NOT NULL DEFAULT '',
           updated_at      INTEGER NOT NULL DEFAULT 0
         );
         INSERT INTO nobles_rebuild (id, label, description, icon, threshold, status_ids, discount, title_id, effect_id, updated_at)
@@ -2702,8 +2756,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
           : "nobles 表已重建：真关联两列（title_id / effect_id）+ 特权卡三列下线（#1957）",
       );
     } else if (this.hasTable("nobles")) {
-      this.ensureColumn("nobles", "title_id", "INTEGER NOT NULL DEFAULT 0");
-      this.ensureColumn("nobles", "effect_id", "INTEGER NOT NULL DEFAULT 0");
+      this.ensureColumn("nobles", "title_id", "TEXT NOT NULL DEFAULT ''");
+      this.ensureColumn("nobles", "effect_id", "TEXT NOT NULL DEFAULT ''");
     }
     this.dropColumnIfExists("nobles", "title_privilege");
     this.dropColumnIfExists("nobles", "effect_privilege");
@@ -2795,6 +2849,30 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       CREATE UNIQUE INDEX IF NOT EXISTS idx_announce_playback_dedupe ON announcement_playbacks(dedupe_key);
     `);
 
+    // 主键统一成 UUID 是**存量库一次性搬迁**：迁过就在库头记一笔（`PRAGMA user_version = 1`），
+    // 之后启动不再反复扫（也不会把测试夹具 / 手工灌进来的旧形状 id 当成存量再改一遍）。
+    // 以后再加新的 id 域迁移时把版本号 +1 并在这里补跑即可。
+    const userVersion = (this.db.prepare("PRAGMA user_version").get() as { user_version?: number } | undefined)?.user_version ?? 0;
+    if (userVersion < 1) {
+      // 任务域四张表原来拿业务编号当主键，现在 id 就是 UUID、业务编号不再保留（早期版本留过的 code 列一并删掉）
+      this.migrateTaskDomainUuid();
+      // 配置域（第二批）：物品 / 装备 / 怪物 / 技能 / 地图 / 副本… 行 id 与引用列统一换成 UUID
+      this.migrateRowIdsToUuid();
+      this.db.exec("PRAGMA user_version = 1");
+    }
+    if (userVersion < 2) {
+      // 运行时表（副本登记簿 / 掉落流水 / 地图监控 / 清空与热重载请求）：代码里的主键早就是
+      // TEXT 了，但它们不参与上面的「配置域」迁移，存量库上还留着 INTEGER PRIMARY KEY ——
+      // 往 INTEGER 主键塞 UUID 会直接报 `datatype mismatch`，所以这里按需重建一次。
+      this.migrateRuntimeTableUuidSchemas();
+      this.db.exec("PRAGMA user_version = 2");
+    }
+    if (userVersion < 3) {
+      // UUID 改造的收尾（2026-12-27）：角色域 / 角色邮件 / 装备对齐 key 等剩余旧口径，
+      // 存量库里仍是 INTEGER 声明的 UUID 引用列，以及按旧 id 写进去的历史投影行。
+      this.migrateUuidLeftovers();
+      this.db.exec("PRAGMA user_version = 3");
+    }
     // 技能图标目录收平（#1702）：素材从 `skill/icon/` 提到了 `skill/`
     this.migrateSkillIconDir();
     this.ensureRoleNameUnique();
@@ -3068,7 +3146,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     if (!this.hasColumn("skills", "effect")) return;
     const orphan = this.count(
       `SELECT COUNT(1) AS total FROM skills
-        WHERE effect <> '' AND effect_id = 0`,
+        WHERE effect <> '' AND (effect_id IS NULL OR effect_id = '' OR effect_id = 0)`,
     );
     if (orphan > 0) {
       this.logger.warn(
@@ -3249,7 +3327,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       effect_scale: number;
     }>(
       `SELECT id, label, effect, effect_hold_last, effect_offset_x, effect_offset_y, effect_scale
-         FROM statuses WHERE effect <> '' AND effect_id = 0 ORDER BY id ASC`,
+         FROM statuses WHERE effect <> '' AND (effect_id IS NULL OR effect_id = '' OR effect_id = 0) ORDER BY rowid ASC`,
     );
     if (rows.length === 0) {
       this.dropStatusEffectColumns();
@@ -3258,7 +3336,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     }
     const now = Date.now();
     /** 复用判据：资源 + 播放形态 + 偏移 + 缩放（同一条特效被多条状态共用是常态） */
-    const seen = new Map<string, number>();
+    const seen = new Map<string, string>();
     let created = 0;
     for (const row of rows) {
       const playMode = row.effect_hold_last === 1 ? "hold_last" : "loop";
@@ -3271,11 +3349,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       const key = `${row.effect}|${playMode}|${offsets}|${scale}`;
       let effectId = seen.get(key);
       if (effectId === undefined) {
-        effectId = this.insertReturningId(
+        effectId = randomUUID();
+        this.run(
           `INSERT INTO effects
-             (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
-           VALUES (?, ?, ?, 0, 'over', ?, ?, ?, ?)`,
+             (id, name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
+           VALUES (?, ?, ?, ?, 0, 'over', ?, ?, ?, ?)`,
           [
+            effectId,
             `${row.label || row.id}（身上特效）`.slice(0, 50),
             row.effect,
             playMode,
@@ -3462,6 +3542,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   private migrateEffectStatusSlotAway(): void {
     if (!this.hasColumn("skills", "effect_status_id")) return;
     const statusSkill = "(s.behavior = 'status' OR s.category = '2')";
+    // 槽位有没有配：旧库存 0，UUID 口径下是空串 —— 两种哨兵都要当空
+    const slotFilled = "(s.effect_status_id IS NOT NULL AND TRIM(CAST(s.effect_status_id AS TEXT)) NOT IN ('', '0'))";
     // 1) 状态型技能：状态行还没有身上特效时，把槽位里的资源补过去（保底不丢表现）
     //
     // 两种落点（#1685 前后）：`statuses.effect` 还在时补那一路（随后由 `migrateStatusEffects`
@@ -3472,19 +3554,19 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         UPDATE statuses SET
           effect = (
             SELECT e.resource FROM skills s JOIN effects e ON e.id = s.effect_status_id
-             WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
+             WHERE s.status_id = statuses.id AND ${slotFilled} AND ${statusSkill}
              LIMIT 1
           ),
           effect_hold_last = (
             SELECT CASE WHEN e.play_mode = 'loop' THEN 0 ELSE 1 END
               FROM skills s JOIN effects e ON e.id = s.effect_status_id
-             WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
+             WHERE s.status_id = statuses.id AND ${slotFilled} AND ${statusSkill}
              LIMIT 1
           )
          WHERE effect = ''
            AND EXISTS (
              SELECT 1 FROM skills s JOIN effects e ON e.id = s.effect_status_id
-              WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
+              WHERE s.status_id = statuses.id AND ${slotFilled} AND ${statusSkill}
            )
       `);
     } else if (this.hasColumn("statuses", "effect_id")) {
@@ -3492,19 +3574,21 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         UPDATE statuses SET
           effect_id = (
             SELECT s.effect_status_id FROM skills s
-             WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
+             WHERE s.status_id = statuses.id AND ${slotFilled} AND ${statusSkill}
              LIMIT 1
           )
-         WHERE effect_id = 0
+         WHERE (effect_id IS NULL OR effect_id = '' OR effect_id = 0)
            AND EXISTS (
              SELECT 1 FROM skills s
-              WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
+              WHERE s.status_id = statuses.id AND ${slotFilled} AND ${statusSkill}
            )
       `);
     }
     // 2) 清空并删列（列留着会让配置快照一直带一个没人读的旋钮）。
     // 非状态型技能的那条槽位值不再搬进任何地方（#1742：伴随特效四槽位合并、存量一律清空）
-    this.run("UPDATE skills SET effect_status_id = 0 WHERE effect_status_id <> 0");
+    this.run(
+      "UPDATE skills SET effect_status_id = '' WHERE effect_status_id IS NOT NULL AND TRIM(CAST(effect_status_id AS TEXT)) NOT IN ('', '0')",
+    );
     this.dropColumnIfExists("skills", "effect_status_id");
     this.logger.log("技能侧「状态」特效槽位已下线（#1670）：状态特效只在 statuses.effect_id");
   }
@@ -3539,9 +3623,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         `技能特效四槽位合并：${configured} 条技能配了的旧槽位按口径清空（人工重配「动作伴随特效」），涉及列 ${present.join(" / ")}`,
       );
     }
-    this.run("UPDATE skills SET effect_id = 0 WHERE effect_id <> 0");
+    this.run(
+      "UPDATE skills SET effect_id = '' WHERE effect_id IS NOT NULL AND TRIM(CAST(effect_id AS TEXT)) NOT IN ('', '0')",
+    );
     for (const column of present) this.dropColumnIfExists("skills", column);
-    this.logger.log("技能特效四槽位已合并为「动作伴随特效」（#1742）：skills.effect_id，0 = 只播动作");
+    this.logger.log("技能特效四槽位已合并为「动作伴随特效」（#1742）：skills.effect_id，空 = 只播动作");
   }
 
   /**
@@ -3759,6 +3845,1124 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       return;
     }
     this.db.exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_map_teleports_pair ON map_teleports (map_id, to_map_id)");
+  }
+
+  /**
+   * 任务域四张表（npcs / quests / quest_chains / achievements）的主键统一成 UUID（幂等）
+   *
+   * 口径：**只有 UUID，不再保留业务编号**。三种库形态都能收敛过来：
+   * - 老库（`id` 还是业务编号、没有 `code` 列）：`id` 换成 `stableIdOf(表, 旧编号)`；
+   * - 过渡版（跑过上一版迁移、多了一列 `code`）：业务编号在 `code`、`id` 已是 UUID ——
+   *   把引用列从编号改写成 UUID，然后删掉 `code` 列和它的唯一索引；
+   * - 新库：建表就没有 `code` 列、也没有非 UUID 的 `id`，这里什么都不做。
+   *
+   * 「业务编号 → UUID」的映射一律从表里读，引用列（`npc_id` / `prev_quest_id` /
+   * `chain_id` / `quest_id` / `achievement_id`）按同一份映射改写，全部在一个事务里。
+   */
+  private migrateTaskDomainUuid(): void {
+    const tables = ["npcs", "quests", "quest_chains", "achievements"] as const;
+    const refs: Array<{ table: string; column: string; domain: string }> = [
+      { table: "map_npcs", column: "npc_id", domain: "npcs" },
+      { table: "quests", column: "npc_id", domain: "npcs" },
+      { table: "quests", column: "prev_quest_id", domain: "quests" },
+      { table: "quest_chain_nodes", column: "chain_id", domain: "quest_chains" },
+      { table: "quest_chain_nodes", column: "quest_id", domain: "quests" },
+      { table: "quest_progress", column: "quest_id", domain: "quests" },
+      { table: "role_achievements", column: "achievement_id", domain: "achievements" },
+    ];
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const maps = new Map<string, Map<string, string>>();
+
+    for (const table of tables) {
+      if (!this.hasTable(table)) continue;
+      const hasCode = this.hasColumn(table, "code");
+      if (hasCode) {
+        const rows = this.all<{ id: string; code: string }>(`SELECT id, code FROM ${table}`);
+        const map = new Map<string, string>();
+        for (const row of rows) if (row.code) map.set(row.code, row.id);
+        maps.set(table, map);
+        continue;
+      }
+      // 没有 code 列：老库的 id 是业务编号 → 就地换成 UUID（映射留着给引用列改写）
+      const legacy = this.all<{ id: string }>(`SELECT id FROM ${table}`).filter((row) => !uuidPattern.test(row.id));
+      if (legacy.length === 0) continue;
+      const map = new Map<string, string>();
+      const update = this.db.prepare(`UPDATE ${table} SET id = ? WHERE id = ?`);
+      this.transaction(() => {
+        for (const row of legacy) {
+          const next = stableIdOf(table, row.id);
+          update.run(next, row.id);
+          map.set(row.id, next);
+        }
+      });
+      maps.set(table, map);
+      this.logger.log(`表 ${table}：主键 id 统一为 UUID（${legacy.length} 行）`);
+    }
+
+    // 引用列：业务编号 → UUID
+    this.transaction(() => {
+      for (const ref of refs) {
+        const map = maps.get(ref.domain);
+        if (!map || map.size === 0) continue;
+        if (!this.hasTable(ref.table) || !this.hasColumn(ref.table, ref.column)) continue;
+        const update = this.db.prepare(`UPDATE ${ref.table} SET ${ref.column} = ? WHERE ${ref.column} = ?`);
+        for (const [oldKey, newId] of map) {
+          if (oldKey !== newId) update.run(newId, oldKey);
+        }
+      }
+      // 过渡版的 code 列作废：删索引再删列
+      for (const table of tables) {
+        if (!this.hasTable(table) || !this.hasColumn(table, "code")) continue;
+        this.db.exec(`DROP INDEX IF EXISTS uq_${table}_code`);
+        this.db.exec(`ALTER TABLE ${table} DROP COLUMN code`);
+        this.logger.log(`表 ${table}：业务编号 code 列已删除（主键只留 UUID）`);
+      }
+    });
+  }
+
+  /**
+   * 运行时表的存量主键类型收口（2026-12-27，`user_version = 2`）
+   *
+   * 这五张表代码里早就是 `id TEXT PRIMARY KEY`，但它们不属于「配置域」/「任务域」，
+   * 没进 `migrateRowIdsToUuid` 的表清单 —— 存量库上 `CREATE TABLE IF NOT EXISTS` 不会改
+   * 已有表，表里仍是旧的 `id INTEGER PRIMARY KEY AUTOINCREMENT`。后果是往主键写 UUID
+   * 立刻 `datatype mismatch`（写入侧 `newId()`）或主键全是 NULL（写入侧省略 id）。
+   *
+   * 处理：把建表语句里的 `INTEGER PRIMARY KEY [AUTOINCREMENT]` 改写成 `TEXT PRIMARY KEY`，
+   * 整表重建；老行 id 用 `stableIdOf(表名, 旧 id)` 换成稳定 UUID（各台机器结果一致），
+   * 其余列原样搬过去。新库的表本来就是 TEXT，进来什么都不做（幂等）。
+   */
+  private migrateRuntimeTableUuidSchemas(): void {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const tables = [
+      "map_instances",
+      "drop_records",
+      "drop_clear_requests",
+      "map_monitor_events",
+      "world_reload_requests",
+    ];
+    this.transaction(() => {
+      for (const table of tables) {
+        if (!this.hasTable(table) || !this.hasColumn(table, "id")) continue;
+        const idColumn = (this.all<{ name: string; type: string }>(`PRAGMA table_info("${table}")`) ?? []).find(
+          (column) => column.name === "id",
+        );
+        if (!idColumn || idColumn.type.toUpperCase() === "TEXT") continue;
+
+        const rawSchema = this.get<{ sql: string }>(
+          "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+          [table],
+        )?.sql;
+        if (!rawSchema) continue;
+        let nextSchema = rawSchema.replace(
+          /([(,]\s*"?id"?\s+)INTEGER\s+PRIMARY\s+KEY(?:\s+AUTOINCREMENT)?/i,
+          "$1TEXT PRIMARY KEY",
+        );
+        if (nextSchema === rawSchema) continue;
+        // 副本登记簿的 dungeon_id 曾经是 `INTEGER NOT NULL DEFAULT 0`（数字 0 = 手动场），
+        // 现在是 TEXT + 空串哨兵 —— 一起改掉，免得重建后还留着旧列类型
+        if (table === "map_instances") {
+          nextSchema = nextSchema.replace(
+            /("?dungeon_id"?\s+)INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0/i,
+            "$1TEXT NOT NULL DEFAULT ''",
+          );
+        }
+
+        const indexSqls = this.all<{ sql: string }>(
+          "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL",
+          [table],
+        ).map((row) => row.sql);
+        const columns = (this.all<{ name: string }>(`PRAGMA table_info("${table}")`) ?? []).map((c) => c.name);
+        const rows = this.all<Record<string, unknown>>(`SELECT * FROM "${table}"`);
+
+        this.db.exec(`DROP TABLE "${table}"`);
+        this.db.exec(nextSchema);
+        if (rows.length > 0) {
+          const insert = this.db.prepare(
+            `INSERT INTO "${table}" (${columns.map((name) => `"${name}"`).join(", ")}) VALUES (${columns
+              .map(() => "?")
+              .join(", ")})`,
+          );
+          for (const row of rows) {
+            const oldId = String(row.id ?? "");
+            const nextId = uuidPattern.test(oldId) ? oldId : stableIdOf(table, oldId);
+            insert.run(...columns.map((name) => (name === "id" ? nextId : (row[name] as SqlParam))));
+          }
+        }
+        for (const sql of indexSqls) this.db.exec(sql);
+        this.logger.log(`表 ${table}：主键 INTEGER → TEXT，${rows.length} 行 id 换成 UUID`);
+      }
+    });
+  }
+
+  /**
+   * 存量库 UUID 改造收尾（2026-12-27，`user_version = 3`）
+   *
+   * v1/v2 之后还剩三类「旧口径」：
+   * 1. **列声明**：一批 UUID 引用列在存量库上还是 `INTEGER`（新库建表时已是 TEXT，
+   *    `CREATE TABLE IF NOT EXISTS` 不会改老表）—— `skills.effect_id`、`nobles.title_id`、
+   *    `lottery_items.pool_id`、`dungeon_daily.dungeon_id`、`icon_display.ref_id`、`world_monsters.area_id` 等；
+   * 2. **没进迁移域的表/值**：角色 id 还是旧时间戳串、角色邮件 id 还是 `mail_...`、
+   *    装备对齐 key 还是旧装备编号（`cloth:clothes_00001` / `fashion:cloth_2`，客户端按
+   *    装备/时装行 id 匹配，旧 key 已经对不上号 = 调过的几何静默失效）；
+   * 3. **按旧 id 留下的历史行**：已删地图/刷怪区的 world_monsters 实例、旧监控事件、
+   *    `event_logs.map_id`、悬挂的怪物卡来源与掉落 good_id、以及 `config_revisions` 里
+   *    那些整包旧 id 的配置快照（回滚会把旧 id 带回来）。
+   *
+   * 角色 / 邮件用 `stableIdOf` 派生新 UUID（跨机器结果一致）；其余按映射或清空处理。
+   * 新库进来全是空操作。
+   */
+  private migrateUuidLeftovers(): void {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const isUuid = (value: string): boolean => uuidPattern.test(value);
+
+    /** 剥掉建表 SQL 里的注释（列定义前的 `--` 会挡住列替换正则） */
+    const stripSqlComments = (input: string): string => {
+      let out = "";
+      let i = 0;
+      let quote: string | null = null;
+      while (i < input.length) {
+        const ch = input[i];
+        const next = input[i + 1];
+        if (quote) {
+          out += ch;
+          if (ch === quote) {
+            if (next === quote) {
+              out += next;
+              i += 2;
+              continue;
+            }
+            quote = null;
+          }
+          i += 1;
+          continue;
+        }
+        if (ch === "'" || ch === '"') {
+          quote = ch;
+          out += ch;
+          i += 1;
+          continue;
+        }
+        if (ch === "-" && next === "-") {
+          while (i < input.length && input[i] !== "\n") i += 1;
+          continue;
+        }
+        if (ch === "/" && next === "*") {
+          i += 2;
+          while (i < input.length && !(input[i] === "*" && input[i + 1] === "/")) i += 1;
+          i += 2;
+          out += " ";
+          continue;
+        }
+        out += ch;
+        i += 1;
+      }
+      return out;
+    };
+
+    /** 把存量库里仍声明为 INTEGER 的列重建为 TEXT（`emptyDefault` = 空值哨兵是 ''，默认值也从 0 改 ''） */
+    const rebuildColumns = (table: string, columns: Record<string, boolean>): void => {
+      if (!this.hasTable(table)) return;
+      const info = this.all<{ name: string; type: string }>(`PRAGMA table_info("${table}")`);
+      const pending = Object.keys(columns).filter((name) => {
+        const col = info.find((c) => c.name === name);
+        return col !== undefined && (col.type ?? "").toUpperCase() !== "TEXT";
+      });
+      if (pending.length === 0) return;
+      const rawSchema = this.get<{ sql: string }>(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [table],
+      )?.sql;
+      if (!rawSchema) return;
+      let schema = stripSqlComments(rawSchema);
+      for (const name of pending) {
+        const re = new RegExp(
+          `(\\n[ \\t]*"?${name}"?[ \\t]+)INTEGER\\b(?:[ \\t]+NOT[ \\t]+NULL)?(?:[ \\t]+DEFAULT[ \\t]+0\\b)?`,
+          "i",
+        );
+        schema = schema.replace(re, (matched, head: string) => {
+          const notNull = /NOT\s+NULL/i.test(matched) ? " NOT NULL" : "";
+          return `${head}TEXT${notNull}${columns[name] ? " DEFAULT ''" : ""}`;
+        });
+      }
+      const temp = `__v3_${table}`;
+      const createSql = schema.replace(
+        new RegExp(`^(\\s*CREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?"?)${table}("?)`, "i"),
+        `$1${temp}$2`,
+      );
+      if (createSql === schema) return;
+      const indexSqls = this.all<{ sql: string }>(
+        "SELECT sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND tbl_name = ? AND sql IS NOT NULL",
+        [table],
+      ).map((row) => row.sql);
+      const columnList = info.map((c) => `"${c.name}"`).join(", ");
+      this.db.exec(`DROP TABLE IF EXISTS "${temp}"`);
+      this.db.exec(createSql);
+      // 连 rowid 一起搬：这些表的缺省排序靠 rowid 稳定
+      this.db.exec(`INSERT INTO "${temp}" (rowid, ${columnList}) SELECT rowid, ${columnList} FROM "${table}"`);
+      this.db.exec(`DROP TABLE "${table}"`);
+      this.db.exec(`ALTER TABLE "${temp}" RENAME TO "${table}"`);
+      for (const sql of indexSqls) this.db.exec(sql);
+      this.logger.log(`表 ${table}：${pending.join(", ")} 列类型 INTEGER → TEXT`);
+    };
+
+    this.db.exec("PRAGMA foreign_keys = OFF;");
+    try {
+      this.transaction(() => {
+        // ① 列声明对齐（与当前建表语句一致；新库已经是 TEXT，跳过）
+        rebuildColumns("skills", { effect_id: true, target_effect_id: true });
+        rebuildColumns("statuses", { effect_id: true });
+        rebuildColumns("nobles", { title_id: true, effect_id: true });
+        rebuildColumns("lottery_items", { pool_id: false });
+        rebuildColumns("lottery_daily", { pool_id: false });
+        rebuildColumns("samsara_costs", { path_id: false });
+        rebuildColumns("map_teleports", { teleport_id: false });
+        rebuildColumns("dungeon_daily", { dungeon_id: false });
+        rebuildColumns("icon_display", { ref_id: false });
+        rebuildColumns("world_monsters", { area_id: false });
+
+        // ② 角色域：roles.id 与全部 role_id 引用列（含存档 JSON 的 id 字段）
+        const roleMap = new Map<string, string>();
+        if (this.hasTable("roles")) {
+          for (const row of this.all<{ id: string; data: string }>("SELECT id, data FROM roles")) {
+            if (isUuid(row.id)) continue;
+            const nextId = stableIdOf("roles", row.id);
+            roleMap.set(row.id, nextId);
+            let nextData = row.data;
+            try {
+              const doc = JSON.parse(row.data) as Record<string, unknown>;
+              if (doc && typeof doc === "object" && doc.id === row.id) {
+                doc.id = nextId;
+                nextData = JSON.stringify(doc);
+              }
+            } catch {
+              /* 坏档只改主键，存档内容原样留着给 corrupted 那条路 */
+            }
+            this.run("UPDATE roles SET id = ?, data = ? WHERE id = ?", [nextId, nextData, row.id]);
+          }
+        }
+        if (roleMap.size > 0) {
+          const roleColumns = new Set([
+            "role_id",
+            "owner_role_id",
+            "picked_role_id",
+            "blocked_role_id",
+            "friend_id",
+            "enemy_id",
+            "target_role_id",
+          ]);
+          const tables = this.all<{ name: string }>(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+          ).map((row) => row.name);
+          for (const table of tables) {
+            if (table === "roles") continue;
+            for (const col of this.all<{ name: string }>(`PRAGMA table_info("${table}")`).map((c) => c.name)) {
+              if (!roleColumns.has(col)) continue;
+              const update = this.db.prepare(`UPDATE "${table}" SET "${col}" = ? WHERE "${col}" = ?`);
+              for (const [oldId, nextId] of roleMap) update.run(nextId, oldId);
+            }
+          }
+          // 副本登记簿的 owner_role_ids 是 JSON 数组
+          if (this.hasColumn("map_instances", "owner_role_ids")) {
+            const update = this.db.prepare("UPDATE map_instances SET owner_role_ids = ? WHERE id = ?");
+            for (const row of this.all<{ id: string; owner_role_ids: string }>(
+              "SELECT id, owner_role_ids FROM map_instances WHERE owner_role_ids <> ''",
+            )) {
+              try {
+                const owners = JSON.parse(row.owner_role_ids) as unknown;
+                if (!Array.isArray(owners)) continue;
+                const next = owners.map((v) => (typeof v === "string" ? (roleMap.get(v) ?? v) : v));
+                update.run(JSON.stringify(next), row.id);
+              } catch {
+                /* 坏 JSON 不动 */
+              }
+            }
+          }
+          // 审计日志里记的目标 / 请求路径也替换成新 id（否则点不进角色）
+          if (this.hasTable("audit_logs")) {
+            for (const col of ["target_id", "path", "detail"]) {
+              if (!this.hasColumn("audit_logs", col)) continue;
+              const update = this.db.prepare(
+                `UPDATE audit_logs SET "${col}" = REPLACE("${col}", ?, ?) WHERE INSTR("${col}", ?) > 0`,
+              );
+              for (const [oldId, nextId] of roleMap) update.run(oldId, nextId, oldId);
+            }
+          }
+          this.logger.log(`roles：${roleMap.size} 个角色 id 换成 UUID（引用列同步改写）`);
+        }
+
+        // ③ 角色邮件 id：`mail_<ts>_<hex>` → UUID
+        if (this.hasTable("role_mails")) {
+          let migrated = 0;
+          for (const row of this.all<{ id: string }>("SELECT id FROM role_mails")) {
+            if (isUuid(row.id)) continue;
+            this.run("UPDATE role_mails SET id = ? WHERE id = ?", [stableIdOf("role_mails", row.id), row.id]);
+            migrated += 1;
+          }
+          if (migrated > 0) this.logger.log(`role_mails：${migrated} 封邮件 id 换成 UUID`);
+        }
+
+        // ④ 已删角色的残余行：关系 / 进度 / 记录一并清掉（drop_records 流水保留，只清角色列）
+        const orphanRoleTables = [
+          "role_cards",
+          "role_positions",
+          "role_status",
+          "role_achievements",
+          "role_friends",
+          "role_enemies",
+          "role_blocks",
+          "role_reports",
+          "role_mails",
+          "quest_progress",
+          "lottery_daily",
+          "event_logs",
+          "dungeon_daily",
+          "guild_members",
+          "guild_applications",
+          "party_members",
+        ];
+        for (const table of orphanRoleTables) {
+          if (!this.hasTable(table) || !this.hasColumn(table, "role_id")) continue;
+          const { changes } = this.execute(
+            `DELETE FROM "${table}" WHERE role_id IS NOT NULL AND role_id <> '' AND role_id NOT IN (SELECT id FROM roles)`,
+          );
+          if (changes > 0) this.logger.log(`表 ${table}：删掉 ${changes} 行已删角色的残余`);
+        }
+        if (this.hasTable("drop_records")) {
+          for (const col of ["owner_role_id", "picked_role_id"]) {
+            if (!this.hasColumn("drop_records", col)) continue;
+            this.run(
+              `UPDATE drop_records SET "${col}" = '' WHERE "${col}" <> '' AND "${col}" NOT IN (SELECT id FROM roles)`,
+            );
+          }
+        }
+        // 副本的 owner_role_ids 里若还有不存在的角色，剔掉
+        if (this.hasColumn("map_instances", "owner_role_ids")) {
+          const update = this.db.prepare("UPDATE map_instances SET owner_role_ids = ? WHERE id = ?");
+          for (const row of this.all<{ id: string; owner_role_ids: string }>(
+            "SELECT id, owner_role_ids FROM map_instances WHERE owner_role_ids <> ''",
+          )) {
+            try {
+              const owners = JSON.parse(row.owner_role_ids) as unknown;
+              if (!Array.isArray(owners)) continue;
+              const kept = owners.filter(
+                (v) => typeof v !== "string" || this.count("SELECT COUNT(1) AS n FROM roles WHERE id = ?", [v]) > 0,
+              );
+              if (kept.length !== owners.length) update.run(JSON.stringify(kept), row.id);
+            } catch {
+              /* 坏 JSON 不动 */
+            }
+          }
+        }
+
+        // ⑤ 装备对齐 key：旧装备/时装编号 → 行 UUID（客户端按行 id 匹配，旧 key 已失效）
+        for (const table of ["equip_aligns", "equip_in_aligns"]) {
+          if (!this.hasTable(table)) continue;
+          const rows = this.all<{ id: string }>(`SELECT id FROM "${table}"`);
+          const known = new Set(rows.map((row) => row.id));
+          const remove = this.db.prepare(`DELETE FROM "${table}" WHERE id = ?`);
+          const rekey = this.db.prepare(`UPDATE "${table}" SET id = ? WHERE id = ?`);
+          let migrated = 0;
+          for (const row of rows) {
+            const match = /^(cloth|weapon|fashion):(.+)$/.exec(row.id);
+            if (!match) continue;
+            const prefix = match[1];
+            const key = match[2];
+            if (isUuid(key)) continue;
+            const scope = prefix === "fashion" ? "fashions" : "equipments";
+            const nextKey = stableIdOf(scope, key);
+            const exists = this.count(`SELECT COUNT(1) AS n FROM "${scope}" WHERE id = ?`, [nextKey]) > 0;
+            const nextId = `${prefix}:${nextKey}`;
+            if (!exists || known.has(nextId)) {
+              // 目标不存在（旧外观早已删）或已有同目标的新行 → 旧行没有保留价值
+              remove.run(row.id);
+              known.delete(row.id);
+              continue;
+            }
+            rekey.run(nextId, row.id);
+            known.delete(row.id);
+            known.add(nextId);
+            migrated += 1;
+          }
+          if (migrated > 0) this.logger.log(`表 ${table}：${migrated} 条对齐 key 换成 UUID`);
+        }
+
+        // ⑥ 悬挂引用：怪物卡来源、副本 dungeon_id、掉落流水 good_id
+        if (this.hasTable("monster_cards")) {
+          const { changes } = this.execute(
+            "UPDATE monster_cards SET monster_id = '' WHERE monster_id <> '' AND monster_id NOT IN (SELECT id FROM monsters)",
+          );
+          if (changes > 0) this.logger.log(`monster_cards：${changes} 张卡的来源怪物已不存在，来源清空`);
+        }
+        if (this.hasTable("map_instances")) {
+          this.run(
+            "UPDATE map_instances SET dungeon_id = '' WHERE dungeon_id <> '' AND dungeon_id NOT IN (SELECT id FROM dungeons)",
+          );
+        }
+        if (this.hasTable("drop_records") && this.hasColumn("drop_records", "good_id")) {
+          const goodsTables = [
+            "items",
+            "drugs",
+            "money_items",
+            "level_scrolls",
+            "return_stones",
+            "skill_books",
+            "gift_packs",
+            "red_packets",
+            "fashions",
+            "equipments",
+            "equipment_variants",
+            "monster_cards",
+          ].filter((table) => this.hasTable(table));
+          if (goodsTables.length > 0) {
+            const union = goodsTables.map((table) => `SELECT id FROM "${table}"`).join(" UNION ");
+            const { changes } = this.execute(
+              `UPDATE drop_records SET good_id = '' WHERE good_id <> '' AND good_id NOT IN (${union})`,
+            );
+            if (changes > 0) this.logger.log(`drop_records：${changes} 行流水指向已删物品，good_id 清空`);
+          }
+        }
+
+        // ⑦ 世界怪物 / 地图监控投影：删掉按旧 map / 旧区 / 旧怪物 id 留下的行
+        if (this.hasTable("world_monsters")) {
+          const { changes } = this.execute(
+            `DELETE FROM world_monsters
+              WHERE map_id NOT IN (SELECT map_id FROM maps)
+                 OR (area_id IS NOT NULL AND area_id <> '' AND area_id NOT IN (SELECT id FROM map_spawn_areas))
+                 OR monster_key NOT IN (SELECT id FROM monsters)`,
+          );
+          if (changes > 0) this.logger.log(`world_monsters：删掉 ${changes} 只已删地图/刷怪区的旧实例`);
+          // 存活实例的 instance_id 里的地图段还是旧编号（`m00001_z1_c0_4977`）—— 归一成
+          // `m<mapId>_z<zone>_<slot>_<seq>`，与 `instanceIdOf()` 的新口径一致（尾段序号原样保留）
+          const rows = this.all<{ instance_id: string; map_id: string; zone_id: number; slot: string }>(
+            "SELECT instance_id, map_id, zone_id, slot FROM world_monsters",
+          );
+          const known = new Set(rows.map((row) => row.instance_id));
+          const rekey = this.db.prepare("UPDATE world_monsters SET instance_id = ? WHERE instance_id = ?");
+          let renamed = 0;
+          for (const row of rows) {
+            const at = row.instance_id.lastIndexOf("_");
+            const seq = at >= 0 ? Number(row.instance_id.slice(at + 1)) : 0;
+            if (!Number.isInteger(seq) || seq <= 0) continue;
+            const next = instanceIdOf(row.map_id, row.zone_id, row.slot || PUBLIC_SLOT, seq);
+            if (next === row.instance_id || known.has(next)) continue;
+            rekey.run(next, row.instance_id);
+            known.delete(row.instance_id);
+            known.add(next);
+            renamed += 1;
+          }
+          if (renamed > 0) this.logger.log(`world_monsters：${renamed} 只实例的 instance_id 地图段换成 UUID`);
+        }
+        if (this.hasTable("map_monitor_state")) {
+          const mapIds = new Set(this.all<{ map_id: string }>("SELECT map_id FROM maps").map((row) => row.map_id));
+          const remove = this.db.prepare("DELETE FROM map_monitor_state WHERE zone_id = ? AND map_id = ? AND slot = ?");
+          let removed = 0;
+          for (const row of this.all<{ zone_id: number; map_id: string; slot: string; payload: string }>(
+            "SELECT zone_id, map_id, slot, payload FROM map_monitor_state",
+          )) {
+            let stale = !mapIds.has(row.map_id);
+            if (!stale) {
+              try {
+                const payload = JSON.parse(row.payload) as { monsters?: Array<{ monsterKey?: unknown }> };
+                stale = (payload.monsters ?? []).some(
+                  (m) => typeof m.monsterKey === "string" && m.monsterKey !== "" && !isUuid(m.monsterKey),
+                );
+              } catch {
+                stale = true;
+              }
+            }
+            if (stale) {
+              remove.run(row.zone_id, row.map_id, row.slot);
+              removed += 1;
+            }
+          }
+          if (removed > 0) this.logger.log(`map_monitor_state：删掉 ${removed} 行旧投影`);
+        }
+        if (this.hasTable("map_monitor_events")) {
+          const remove = this.db.prepare("DELETE FROM map_monitor_events WHERE id = ?");
+          let removed = 0;
+          for (const row of this.all<{ id: string; payload: string }>("SELECT id, payload FROM map_monitor_events")) {
+            let stale = false;
+            try {
+              const payload = JSON.parse(row.payload) as {
+                monsterKey?: unknown;
+                instanceId?: unknown;
+                drops?: Array<{ goodId?: unknown }>;
+              };
+              if (typeof payload.monsterKey === "string" && payload.monsterKey !== "" && !isUuid(payload.monsterKey)) {
+                stale = true;
+              }
+              const inst = typeof payload.instanceId === "string" ? payload.instanceId : "";
+              const instMap = /^m(.+)_z\d+_/.exec(inst)?.[1] ?? "";
+              if (instMap !== "" && !isUuid(instMap)) stale = true;
+              for (const d of payload.drops ?? []) {
+                if (typeof d.goodId === "string" && d.goodId !== "" && !isUuid(d.goodId)) stale = true;
+              }
+            } catch {
+              stale = true;
+            }
+            if (stale) {
+              remove.run(row.id);
+              removed += 1;
+            }
+          }
+          if (removed > 0) this.logger.log(`map_monitor_events：删掉 ${removed} 条旧格式事件`);
+        }
+
+        // ⑧ 事件日志的 map_id：旧地图编号 → UUID；映射不到（已删地图）置空
+        if (this.hasTable("event_logs") && this.hasColumn("event_logs", "map_id")) {
+          const mapIds = new Set(this.all<{ map_id: string }>("SELECT map_id FROM maps").map((row) => row.map_id));
+          const oldIds = this.all<{ map_id: string }>("SELECT DISTINCT map_id FROM event_logs WHERE map_id <> ''")
+            .map((row) => row.map_id)
+            .filter((mapId) => !isUuid(mapId));
+          if (oldIds.length > 0) {
+            const update = this.db.prepare("UPDATE event_logs SET map_id = ? WHERE map_id = ?");
+            let rows = 0;
+            for (const oldId of oldIds) {
+              const next = stableIdOf("maps", oldId);
+              const applied = update.run(mapIds.has(next) ? next : "", oldId);
+              rows += Number(applied.changes);
+            }
+            this.logger.log(`event_logs：${rows} 行旧地图编号改写成 UUID / 空串`);
+          }
+        }
+
+        // ⑨ 配置版本快照：整包 payload 是旧 id 的版本再也回滚不回来（回滚会把旧 id 灌回来），清掉
+        if (this.hasTable("config_revisions")) {
+          const { changes } = this.execute("DELETE FROM config_revisions");
+          if (changes > 0) this.logger.log(`config_revisions：清空 ${changes} 份旧 id 口径的配置快照`);
+        }
+      });
+    } finally {
+      this.db.exec("PRAGMA foreign_keys = ON;");
+    }
+  }
+
+  /**
+   * 配置域行 id 统一 UUID（2026-12-27 第二批，接着任务域四张表）
+   *
+   * 范围：配置域里「行 id」是业务编号 / 自增号的表（物品、装备、怪物、技能、状态、特效、称号、
+   * 贵族、地图与地图子表、副本、奖池、六道、商城分类与商品）。策略与任务域一致：
+   * - 主键值换成 `stableIdOf(域, 旧 id)`（按域派生 → 各台机器迁移结果一致，配置快照不会是假 diff）；
+   * - INTEGER 主键表重建为 TEXT 主键（SQLite 的 INTEGER PRIMARY KEY 是 rowid 别名，存不了 UUID 文本）；
+   * - 引用列、JSON 列（掉落表 / 礼包 / 任务奖励 / 邮件附件 / 商城 / 角色存档…）按同一份映射改写。
+   *
+   * 不动的表：自然键（`ranks.level`、`souls.level`、`rebirths.times`、按序号的主键）、单行配置表
+   * （`id = 1` 的 CHECK 表）、装备对齐（`slot:外观` 本身就是业务键）。
+   * 幂等：id 全是 UUID 的库进来什么都不做。
+   */
+  private migrateRowIdsToUuid(): void {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    /** 商品命名空间：掉落 / 背包 / 商城 / 奖励里的 goodId 指向这几张表任意一张 */
+    const goodsTables = [
+      "items",
+      "drugs",
+      "money_items",
+      "level_scrolls",
+      "return_stones",
+      "skill_books",
+      "gift_packs",
+      "red_packets",
+      "fashions",
+      "equipments",
+      "equipment_variants",
+      "monster_cards",
+    ];
+
+    /** 行 id 换 UUID 的表（列名 + 派生域；`__goods` = 按商品命名空间解析，用于 mall_goods） */
+    const specs: Array<{ table: string; column: string; domain: string }> = [
+      ...goodsTables.map((table) => ({ table, column: "id", domain: table })),
+      { table: "monsters", column: "id", domain: "monsters" },
+      // monster_presentation.id 就是怪物 key（与 monsters.id 同域 → 映射后仍一一对应）
+      { table: "monster_presentation", column: "id", domain: "monsters" },
+      { table: "drop_tables", column: "id", domain: "drop_tables" },
+      { table: "skills", column: "id", domain: "skills" },
+      { table: "statuses", column: "id", domain: "statuses" },
+      { table: "effects", column: "id", domain: "effects" },
+      { table: "titles", column: "id", domain: "titles" },
+      { table: "nobles", column: "id", domain: "nobles" },
+      { table: "maps", column: "map_id", domain: "maps" },
+      { table: "map_npcs", column: "id", domain: "map_npcs" },
+      { table: "map_collisions", column: "id", domain: "map_collisions" },
+      { table: "map_spawn_areas", column: "id", domain: "map_spawn_areas" },
+      { table: "map_teleports", column: "id", domain: "map_teleports" },
+      { table: "teleports", column: "id", domain: "teleports" },
+      { table: "world_map_edges", column: "id", domain: "world_map_edges" },
+      { table: "dungeons", column: "id", domain: "dungeons" },
+      { table: "lottery_pools", column: "id", domain: "lottery_pools" },
+      { table: "samsara_paths", column: "id", domain: "samsara_paths" },
+      { table: "mall_categories", column: "id", domain: "mall_categories" },
+      { table: "mall_goods", column: "id", domain: "__goods" },
+    ];
+
+    const domainMaps = new Map<string, Map<string, string>>();
+    const goodsMap = new Map<string, string>();
+
+    /** 剥掉建表 SQL 里的注释（列定义前的 `--` 或块注释会挡住下面的主键正则；注释对重建没有意义） */
+    const stripSqlComments = (input: string): string => {
+      let out = "";
+      let i = 0;
+      let quote: string | null = null;
+      while (i < input.length) {
+        const ch = input[i];
+        const next = input[i + 1];
+        if (quote) {
+          out += ch;
+          if (ch === quote) {
+            if (next === quote) {
+              out += next;
+              i += 2;
+              continue;
+            }
+            quote = null;
+          }
+          i += 1;
+          continue;
+        }
+        if (ch === "'" || ch === '"') {
+          quote = ch;
+          out += ch;
+          i += 1;
+          continue;
+        }
+        if (ch === "-" && next === "-") {
+          while (i < input.length && input[i] !== "\n") i += 1;
+          continue;
+        }
+        if (ch === "/" && next === "*") {
+          i += 2;
+          while (i < input.length && !(input[i] === "*" && input[i + 1] === "/")) i += 1;
+          i += 2;
+          out += " ";
+          continue;
+        }
+        out += ch;
+        i += 1;
+      }
+      return out;
+    };
+
+    /** 重建 INTEGER 主键表为 TEXT 主键，同时把 id 值换成映射后的 UUID */
+    const rebuildTable = (table: string, column: string, map: Map<string, string>): void => {
+      const rawSchema = this.get<{ sql: string }>(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [table],
+      )?.sql;
+      if (!rawSchema) return;
+      const schema = stripSqlComments(rawSchema);
+      const nextSchema = schema.replace(
+        new RegExp(`([(,]\\s*"?${column}"?\\s+)INTEGER PRIMARY KEY(?: AUTOINCREMENT)?`, "i"),
+        "$1TEXT PRIMARY KEY",
+      );
+      if (nextSchema === schema) {
+        // 没匹配到（理论上不该发生）：退回普通 UPDATE，至少把值换掉
+        const update = this.db.prepare(`UPDATE "${table}" SET "${column}" = ? WHERE "${column}" = ?`);
+        for (const [oldId, nextId] of map) update.run(nextId, oldId);
+        return;
+      }
+      const indexSqls = this.all<{ sql: string }>(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL",
+        [table],
+      ).map((row) => row.sql);
+      const columns = this.all<{ name: string }>(`PRAGMA table_info("${table}")`).map((c) => c.name);
+      const rows = this.all<Record<string, unknown>>(`SELECT * FROM "${table}"`);
+      this.db.exec(`DROP TABLE "${table}"`);
+      this.db.exec(nextSchema);
+      if (rows.length > 0) {
+        const insert = this.db.prepare(
+          `INSERT INTO "${table}" (${columns.map((name) => `"${name}"`).join(", ")}) VALUES (${columns
+            .map(() => "?")
+            .join(", ")})`,
+        );
+        for (const row of rows) {
+          const oldId = String(row[column] ?? "");
+          const nextId = map.get(oldId) ?? oldId;
+          insert.run(...columns.map((name) => (name === column ? nextId : (row[name] as SqlParam))));
+        }
+      }
+      for (const sql of indexSqls) this.db.exec(sql);
+    };
+
+    this.db.exec("PRAGMA foreign_keys = OFF;");
+    try {
+      this.transaction(() => {
+        // 地图资源目录（src_map_id）保留旧 TMX 目录名：空 = 原先用自身 map_id 当目录 → 先填上再换 id
+        if (this.hasTable("maps") && this.hasColumn("maps", "src_map_id")) {
+          this.db.exec("UPDATE maps SET src_map_id = map_id WHERE src_map_id = ''");
+        }
+
+        for (const spec of specs) {
+          if (!this.hasTable(spec.table) || !this.hasColumn(spec.table, spec.column)) continue;
+          const info = this.all<{ name: string; type: string }>(`PRAGMA table_info("${spec.table}")`).find(
+            (c) => c.name === spec.column,
+          );
+          const rows = this.all<Record<string, unknown>>(`SELECT "${spec.column}" AS id FROM "${spec.table}"`);
+          const map = new Map<string, string>();
+          for (const row of rows) {
+            const oldId = String(row.id ?? "");
+            if (!oldId || uuidPattern.test(oldId)) continue;
+            if (spec.domain === "__goods") {
+              map.set(oldId, goodsMap.get(oldId) ?? stableIdOf("mall_goods", oldId));
+            } else {
+              map.set(oldId, stableIdOf(spec.domain, oldId));
+            }
+          }
+          if ((info?.type ?? "").toUpperCase() === "TEXT") {
+            if (map.size > 0) {
+              const update = this.db.prepare(`UPDATE "${spec.table}" SET "${spec.column}" = ? WHERE "${spec.column}" = ?`);
+              for (const [oldId, nextId] of map) update.run(nextId, oldId);
+            }
+          } else {
+            rebuildTable(spec.table, spec.column, map);
+          }
+          if (spec.domain === "__goods") {
+            for (const [oldId, nextId] of map) goodsMap.set(oldId, nextId);
+          } else {
+            const target = domainMaps.get(spec.domain) ?? new Map<string, string>();
+            for (const [oldId, nextId] of map) target.set(oldId, nextId);
+            domainMaps.set(spec.domain, target);
+            // 商品命名空间（goods）：所有商品表（items / equipments / fashions / monster_cards …）
+            // 的旧 id 都要并进 goodsMap —— 引用方（抽奖 / 商城 / 掉落 / 礼包 / 存档背包）只认这一个域。
+            // 早先只把 mall_goods 自己的映射塞进 goodsMap，导致这些引用全体没改写、商城主键也错成
+            // stableIdOf("mall_goods", 旧id)，各页面显示一团糟。
+            if (goodsTables.includes(spec.table)) {
+              for (const [oldId, nextId] of map) goodsMap.set(oldId, nextId);
+            }
+          }
+          if (map.size > 0) this.logger.log(`表 ${spec.table}：行 id 统一为 UUID（${map.size} 行）`);
+        }
+        if (goodsMap.size > 0) domainMaps.set("goods", goodsMap);
+
+        // 引用列：旧 id → 新 UUID
+        const refs: Array<{ table: string; column: string; domain: string }> = [
+          // 商品命名空间
+          { table: "lottery_items", column: "good_id", domain: "goods" },
+          { table: "samsara_costs", column: "good_id", domain: "goods" },
+          { table: "mall_sales", column: "good_id", domain: "goods" },
+          { table: "mall_stock", column: "good_id", domain: "goods" },
+          { table: "drop_records", column: "good_id", domain: "goods" },
+          { table: "world_drops", column: "good_id", domain: "goods" },
+          // 怪物
+          { table: "monster_drops", column: "monster_key", domain: "monsters" },
+          { table: "monster_skills", column: "monster_key", domain: "monsters" },
+          { table: "monster_cards", column: "monster_id", domain: "monsters" },
+          { table: "map_spawn_areas", column: "monster_key", domain: "monsters" },
+          { table: "world_monsters", column: "monster_key", domain: "monsters" },
+          { table: "world_drops", column: "monster_key", domain: "monsters" },
+          { table: "drop_records", column: "monster_key", domain: "monsters" },
+          // 技能 / 状态 / 特效
+          { table: "skills", column: "status_id", domain: "statuses" },
+          { table: "skills", column: "effect_id", domain: "effects" },
+          { table: "skills", column: "target_effect_id", domain: "effects" },
+          { table: "statuses", column: "effect_id", domain: "effects" },
+          { table: "skill_books", column: "skill_id", domain: "skills" },
+          { table: "monster_skills", column: "skill_id", domain: "skills" },
+          { table: "nobles", column: "title_id", domain: "titles" },
+          { table: "nobles", column: "effect_id", domain: "effects" },
+          // 掉落表
+          { table: "monster_drops", column: "table_id", domain: "drop_tables" },
+          // 怪物卡
+          { table: "monster_card_stars", column: "card_id", domain: "monster_cards" },
+          { table: "role_cards", column: "card_id", domain: "monster_cards" },
+          // 地图
+          { table: "map_spawn_areas", column: "map_id", domain: "maps" },
+          { table: "map_collisions", column: "map_id", domain: "maps" },
+          { table: "map_npcs", column: "map_id", domain: "maps" },
+          { table: "map_rules", column: "map_id", domain: "maps" },
+          { table: "map_teleports", column: "map_id", domain: "maps" },
+          { table: "map_teleports", column: "to_map_id", domain: "maps" },
+          { table: "map_teleports", column: "teleport_id", domain: "teleports" },
+          { table: "world_map_nodes", column: "map_id", domain: "maps" },
+          { table: "world_map_edges", column: "from_map_id", domain: "maps" },
+          { table: "world_map_edges", column: "to_map_id", domain: "maps" },
+          { table: "dungeons", column: "map_id", domain: "maps" },
+          { table: "dungeons", column: "origin_map_id", domain: "maps" },
+          { table: "map_instances", column: "map_id", domain: "maps" },
+          { table: "map_instances", column: "origin_map_id", domain: "maps" },
+          { table: "map_instances", column: "dungeon_id", domain: "dungeons" },
+          { table: "map_monitor_events", column: "map_id", domain: "maps" },
+          { table: "map_monitor_state", column: "map_id", domain: "maps" },
+          { table: "world_monsters", column: "map_id", domain: "maps" },
+          { table: "world_monsters", column: "area_id", domain: "map_spawn_areas" },
+          { table: "world_drops", column: "map_id", domain: "maps" },
+          { table: "drop_records", column: "map_id", domain: "maps" },
+          { table: "drop_clear_requests", column: "map_id", domain: "maps" },
+          { table: "world_reload_requests", column: "map_id", domain: "maps" },
+          { table: "dungeon_daily", column: "dungeon_id", domain: "dungeons" },
+          { table: "return_stones", column: "target_map_id", domain: "maps" },
+          { table: "role_positions", column: "map_id", domain: "maps" },
+          // 奖池 / 轮回 / 商城
+          { table: "lottery_items", column: "pool_id", domain: "lottery_pools" },
+          { table: "lottery_daily", column: "pool_id", domain: "lottery_pools" },
+          { table: "samsara_costs", column: "path_id", domain: "samsara_paths" },
+          { table: "mall_goods", column: "category_id", domain: "mall_categories" },
+          // 装备变体
+          { table: "equipment_variants", column: "base_id", domain: "equipments" },
+        ];
+        for (const ref of refs) {
+          if (!this.hasTable(ref.table) || !this.hasColumn(ref.table, ref.column)) continue;
+          const map = ref.domain === "goods" ? goodsMap : domainMaps.get(ref.domain);
+          if (!map || map.size === 0) continue;
+          const update = this.db.prepare(`UPDATE "${ref.table}" SET "${ref.column}" = ? WHERE "${ref.column}" = ?`);
+          for (const [oldId, nextId] of map) {
+            if (oldId !== nextId) update.run(nextId, oldId);
+          }
+        }
+
+        // 引用列的空值哨兵收口：旧库存的是数字 0（INTEGER 列时代），新口径是空串 ——
+        // 一律收成 ''，免得 `= ''` / `<> ''` 的判据在混着两种哨兵的库上翻车
+        for (const ref of [
+          { table: "skills", column: "effect_id" },
+          { table: "skills", column: "target_effect_id" },
+          { table: "statuses", column: "effect_id" },
+          { table: "nobles", column: "title_id" },
+          { table: "nobles", column: "effect_id" },
+          { table: "map_instances", column: "dungeon_id" },
+        ]) {
+          if (!this.hasTable(ref.table) || !this.hasColumn(ref.table, ref.column)) continue;
+          this.run(
+            `UPDATE "${ref.table}" SET "${ref.column}" = '' WHERE "${ref.column}" = 0 OR "${ref.column}" = '0'`,
+          );
+        }
+
+        // icon_display.ref_id 按 kind 分域（effect → effects / title → titles）
+        if (this.hasTable("icon_display") && this.hasColumn("icon_display", "ref_id")) {
+          for (const [kind, domain] of [
+            ["effect", "effects"],
+            ["title", "titles"],
+          ] as const) {
+            const map = domainMaps.get(domain);
+            if (!map) continue;
+            const update = this.db.prepare("UPDATE icon_display SET ref_id = ? WHERE ref_id = ? AND kind = ?");
+            for (const [oldId, nextId] of map) {
+              if (oldId !== nextId) update.run(nextId, oldId, kind);
+            }
+          }
+        }
+
+        // —— JSON 列：按列/字段语义改写（不做全局盲换，短 id 会误伤）——
+        const remap = (domain: string, value: unknown): unknown => {
+          if (typeof value !== "string") return value;
+          const map = domainMaps.get(domain);
+          return map?.get(value) ?? value;
+        };
+        const remapGoods = (value: unknown): unknown => remap("goods", value);
+        const walkJson = (table: string, column: string, transform: (value: unknown) => unknown): void => {
+          if (!this.hasTable(table) || !this.hasColumn(table, column)) return;
+          const rows = this.all<{ rid: number; text: string }>(
+            `SELECT rowid AS rid, "${column}" AS text FROM "${table}" WHERE typeof("${column}") = 'text' AND ("${column}" LIKE '[%' OR "${column}" LIKE '{%')`,
+          );
+          const update = this.db.prepare(`UPDATE "${table}" SET "${column}" = ? WHERE rowid = ?`);
+          for (const row of rows) {
+            let parsed: unknown;
+            try {
+              parsed = JSON.parse(row.text);
+            } catch {
+              continue;
+            }
+            const before = JSON.stringify(parsed);
+            const after = transform(parsed);
+            const text = JSON.stringify(after === undefined ? parsed : after);
+            if (text !== before) update.run(text, row.rid);
+          }
+        };
+        /** `[{ goodId, count }]` 形状的奖励/附件列表 */
+        const remapGoodList = (value: unknown): unknown => {
+          if (!Array.isArray(value)) return value;
+          for (const entry of value) {
+            if (entry && typeof entry === "object") {
+              const record = entry as Record<string, unknown>;
+              if (typeof record.goodId === "string") record.goodId = remapGoods(record.goodId);
+            }
+          }
+          return value;
+        };
+        /** `[{ kind, id, count }]` 形状的消耗列表（通用 goods 空间） */
+        const remapCostList = (value: unknown): unknown => {
+          if (!Array.isArray(value)) return value;
+          for (const entry of value) {
+            if (entry && typeof entry === "object") {
+              const record = entry as Record<string, unknown>;
+              if (typeof record.id === "string") record.id = remapGoods(record.id);
+            }
+          }
+          return value;
+        };
+        /** 掉落表条目 `[{ kind, goodId, weight }]` */
+        const remapDropEntries = (value: unknown): unknown => {
+          if (!Array.isArray(value)) return value;
+          for (const entry of value) {
+            if (entry && typeof entry === "object") {
+              const record = entry as Record<string, unknown>;
+              if (typeof record.goodId === "string") record.goodId = remapGoods(record.goodId);
+            }
+          }
+          return value;
+        };
+
+        walkJson("gift_packs", "items", remapGoodList);
+        walkJson("drop_tables", "entries", remapDropEntries);
+        walkJson("monster_drops", "entries", remapDropEntries);
+        walkJson("quests", "reward_items", remapGoodList);
+        walkJson("achievements", "reward_items", remapGoodList);
+        walkJson("role_mails", "attachments", remapGoodList);
+        walkJson("role_create_mails", "items", remapGoodList);
+        walkJson("mail_broadcasts", "attachments", remapGoodList);
+        walkJson("ranks", "costs", remapCostList);
+        walkJson("souls", "costs", remapCostList);
+        walkJson("titles", "costs", remapCostList);
+        walkJson("rebirths", "costs", remapCostList);
+        walkJson("nobles", "status_ids", (value) => {
+          if (!Array.isArray(value)) return value;
+          return value.map((id) => remap("statuses", id));
+        });
+        walkJson("dungeons", "clear_conditions", (value) => {
+          if (!Array.isArray(value)) return value;
+          for (const entry of value) {
+            if (entry && typeof entry === "object") {
+              const record = entry as Record<string, unknown>;
+              if (typeof record.monsterKey === "string") record.monsterKey = remap("monsters", record.monsterKey);
+            }
+          }
+          return value;
+        });
+        walkJson("dungeons", "clear_rewards", (value) => {
+          if (!value || typeof value !== "object") return value;
+          const record = value as Record<string, unknown>;
+          if (record.items !== undefined) record.items = remapGoodList(record.items);
+          return value;
+        });
+
+        // 目标列的引用按「类型」区分（同一列复用：kill → 怪物 / collect → 物品；quest → 任务）
+        if (this.hasTable("quests") && this.hasColumn("quests", "objective_type")) {
+          const killMap = domainMaps.get("monsters");
+          const goodMap = goodsMap;
+          if (killMap) {
+            const update = this.db.prepare("UPDATE quests SET objective_target = ? WHERE objective_type = 'kill' AND objective_target = ?");
+            for (const [oldId, nextId] of killMap) if (oldId !== nextId) update.run(nextId, oldId);
+          }
+          if (goodMap.size > 0) {
+            const update = this.db.prepare("UPDATE quests SET objective_target = ? WHERE objective_type = 'collect' AND objective_target = ?");
+            for (const [oldId, nextId] of goodMap) if (oldId !== nextId) update.run(nextId, oldId);
+          }
+        }
+        if (this.hasTable("achievements") && this.hasColumn("achievements", "condition_type")) {
+          for (const [type, domain] of [
+            ["kill", "monsters"],
+            ["collect", "goods"],
+            ["quest", "quests"],
+          ] as const) {
+            const map = domainMaps.get(domain);
+            if (!map) continue;
+            const update = this.db.prepare("UPDATE achievements SET condition_target = ? WHERE condition_type = ? AND condition_target = ?");
+            for (const [oldId, nextId] of map) if (oldId !== nextId) update.run(nextId, oldId, type);
+          }
+        }
+
+        // 角色存档（roles.data）：背包 / 仓库 / 装备 / 技能 / 快捷键 / 时装 / 地图 / 称号 / 贵族 / 怪物来源
+        this.migrateRoleDataRefs(domainMaps, goodsMap);
+      });
+    } finally {
+      this.db.exec("PRAGMA foreign_keys = ON;");
+    }
+  }
+
+  /** roles.data 里引用旧配置 id 的字段改写（`migrateRowIdsToUuid` 的一部分） */
+  private migrateRoleDataRefs(domainMaps: Map<string, Map<string, string>>, goodsMap: Map<string, string>): void {
+    if (!this.hasTable("roles") || !this.hasColumn("roles", "data")) return;
+    const at = (domain: string, value: unknown): unknown => {
+      if (typeof value !== "string" && typeof value !== "number") return value;
+      return domainMaps.get(domain)?.get(String(value)) ?? value;
+    };
+    const atGoods = (value: unknown): unknown => {
+      if (typeof value !== "string") return value;
+      return goodsMap.get(value) ?? value;
+    };
+    const remapCell = (cell: unknown): unknown => {
+      if (!cell || typeof cell !== "object") return cell;
+      const record = cell as Record<string, unknown>;
+      if (record.id !== undefined) record.id = atGoods(record.id);
+      if (record.from && typeof record.from === "object") {
+        const from = record.from as Record<string, unknown>;
+        if (from.monster !== undefined) from.monster = at("monsters", from.monster);
+      }
+      return record;
+    };
+    const rows = this.all<{ rid: number; data: string }>("SELECT rowid AS rid, data FROM roles WHERE json_valid(data) = 1");
+    const update = this.db.prepare("UPDATE roles SET data = ? WHERE rowid = ?");
+    let touched = 0;
+    for (const row of rows) {
+      let data: Record<string, unknown>;
+      try {
+        data = JSON.parse(row.data) as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+      const before = JSON.stringify(data);
+      // 装备（槽位 → 单元）
+      if (data.equipments && typeof data.equipments === "object") {
+        for (const slot of Object.keys(data.equipments as Record<string, unknown>)) {
+          const cell = (data.equipments as Record<string, unknown>)[slot];
+          if (cell && typeof cell === "object") remapCell(cell);
+        }
+      }
+      // 背包 / 仓库（页 → 格）
+      for (const key of ["bag", "warehouse"] as const) {
+        const pages = data[key];
+        if (!Array.isArray(pages)) continue;
+        for (const page of pages) {
+          if (!Array.isArray(page)) continue;
+          for (let i = 0; i < page.length; i += 1) page[i] = remapCell(page[i]);
+        }
+      }
+      // 技能（技能 id → 等级）
+      if (data.skills && typeof data.skills === "object" && !Array.isArray(data.skills)) {
+        const nextSkills: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(data.skills as Record<string, unknown>)) {
+          const mapped = at("skills", key);
+          nextSkills[typeof mapped === "string" ? mapped : key] = value;
+        }
+        data.skills = nextSkills;
+      }
+      // 快捷键（skillId）
+      if (Array.isArray(data.shortcutKeys)) {
+        for (const entry of data.shortcutKeys) {
+          if (entry && typeof entry === "object") {
+            const record = entry as Record<string, unknown>;
+            if (typeof record.skillId === "string" && record.skillId) record.skillId = at("skills", record.skillId);
+          }
+        }
+      }
+      // 时装
+      if (data.fashionCloth !== undefined && data.fashionCloth !== null) data.fashionCloth = at("fashions", data.fashionCloth);
+      if (Array.isArray(data.fashionsOwned)) data.fashionsOwned = data.fashionsOwned.map((id) => at("fashions", id));
+      // 地图
+      if (typeof data.onMap === "string") data.onMap = at("maps", data.onMap);
+      if (typeof data.mapAt === "string") data.mapAt = at("maps", data.mapAt);
+      if (data.lastPosition && typeof data.lastPosition === "object") {
+        const last = data.lastPosition as Record<string, unknown>;
+        if (typeof last.mapId === "string") last.mapId = at("maps", last.mapId);
+      }
+      // 称号（数字序号 → UUID 字符串）
+      for (const key of ["title", "titleWorn", "titleEffective"] as const) {
+        if (data[key] === undefined || data[key] === null) continue;
+        const mapped = at("titles", data[key]);
+        if (typeof mapped === "string") data[key] = mapped;
+      }
+      // nobleTitles 存的是「贵族各档配的称号 id」（titles 域，不是 nobles 行 id）
+      if (Array.isArray(data.nobleTitles)) data.nobleTitles = data.nobleTitles.map((id) => at("titles", id));
+      if (data.nobleEffect && typeof data.nobleEffect === "object") {
+        const effect = data.nobleEffect as Record<string, unknown>;
+        if (effect.id !== undefined) effect.id = at("effects", effect.id);
+      }
+      const after = JSON.stringify(data);
+      if (after !== before) {
+        update.run(after, row.rid);
+        touched += 1;
+      }
+    }
+    if (touched > 0) this.logger.log(`角色存档 roles.data：配置 id 已改写为 UUID（${touched} 行）`);
   }
 
   /** 给已有表补一列（列已存在则不动；SQLite 的 ADD COLUMN 带 NOT NULL 必须有默认值） */

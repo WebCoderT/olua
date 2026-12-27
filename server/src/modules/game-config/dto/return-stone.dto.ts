@@ -1,9 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import {
   RETURN_STONE_DESCRIPTION_MAX,
-  RETURN_STONE_ID_PATTERN,
   RETURN_STONE_LABEL_MAX,
   RETURN_STONE_SELL_PRICE_MAX,
   RETURN_STONE_STACK_DEFAULT,
@@ -84,19 +83,14 @@ export class ReturnStonePageDto extends PageMetaDto {
  * 新建回城石
  *
  * **只填目标图就能建**：`id` / 名称 / 描述都可省 —— 由 `returnStoneDraftOf`
- * 按目标图派生（`return_stone_<图 id>` / 「回城石·图名」）。
+ * 名按目标图派生（「回城石·图名」）；id 由服务端分配 UUID。
  * 同一张图建第二颗会撞 id（409）：想一图多颗（比如「回城石·主城（绑）」）就自己填 id。
  */
 export class CreateReturnStoneDto {
   @ApiPropertyOptional({
-    description: "物品 id（缺省按目标图派生 return_stone_<图 id>）；小写字母开头、字母数字下划线",
+    description: "回城石 id（UUID，由服务端分配；入参里的 id 会被忽略）",
     maxLength: 64,
   })
-  @IsOptional()
-  @IsString({ message: "id 必须是字符串" })
-  @Matches(RETURN_STONE_ID_PATTERN, { message: "id 只能用小写字母、数字与下划线，且以字母开头" })
-  id?: string;
-
   @ApiProperty({ description: "目标安全地图 id（必须是 maps 里 type = 0 的图）", example: "0" })
   @IsString({ message: "目标地图 id 必须是字符串" })
   @MinLength(1, { message: "目标地图 id 不能为空" })

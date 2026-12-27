@@ -4,6 +4,11 @@ import { AchievementRow } from "../rows";
 import { ACHIEVEMENT_SORT } from "../sort-specs";
 import { resolveSort } from "../sort.util";
 
+/** 成就列（主键 `id` 就是 UUID；`role_achievements.achievement_id` 引用的也是它） */
+const ACHIEVEMENT_COLUMNS =
+  "id, category, label, description, condition_type, condition_target, condition_count, " +
+  "reward_bind_gold, reward_exp, reward_items, sort_order, hidden, updated_at";
+
 /** 成就列表查询条件 */
 export interface AchievementListOptions {
   page: number;
@@ -111,19 +116,21 @@ export class AchievementRepository {
   }
 
   findByKey(id: string): AchievementRow | undefined {
-    return this.db.get<AchievementRow>("SELECT * FROM achievements WHERE id = ?", [id]);
+    return this.db.get<AchievementRow>(`SELECT ${ACHIEVEMENT_COLUMNS} FROM achievements WHERE id = ?`, [id]);
   }
 
   /** 全部成就（玩家侧快照用：一次读全表，成就总量是几十条的量级） */
   listAll(): AchievementRow[] {
-    return this.db.all<AchievementRow>("SELECT * FROM achievements ORDER BY category ASC, sort_order ASC, id ASC");
+    return this.db.all<AchievementRow>(
+      `SELECT ${ACHIEVEMENT_COLUMNS} FROM achievements ORDER BY category ASC, sort_order ASC, id ASC`,
+    );
   }
 
   /** 分页检索（默认「分类 → 分类内顺序」） */
   list(options: AchievementListOptions): AchievementRow[] {
     const { clause, params } = this.where(options);
     return this.db.all<AchievementRow>(
-      `SELECT * FROM achievements ${clause}
+      `SELECT ${ACHIEVEMENT_COLUMNS} FROM achievements ${clause}
        ORDER BY ${resolveSort(ACHIEVEMENT_SORT, options.sort, options.order)}
        LIMIT ? OFFSET ?`,
       [...params, options.size, (options.page - 1) * options.size],

@@ -32,7 +32,7 @@ export class SkillBookRepository {
 
   /** 配置快照用，按 id 升序 */
   listAll(): SkillBookRow[] {
-    return this.db.all<SkillBookRow>("SELECT * FROM skill_books ORDER BY id ASC");
+    return this.db.all<SkillBookRow>("SELECT * FROM skill_books ORDER BY rowid ASC");
   }
 
   list(options: SkillBookListOptions): SkillBookRow[] {

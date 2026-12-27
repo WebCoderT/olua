@@ -4,6 +4,12 @@ import { QuestRow } from "../rows";
 import { QUEST_SORT } from "../sort-specs";
 import { resolveSort } from "../sort.util";
 
+/** 任务列（主键 `id` 就是 UUID；进度表 / 任务链节点 / `prev_quest_id` 引用的也是它） */
+const QUEST_COLUMNS =
+  "id, kind, label, description, prev_quest_id, min_level, npc_id, " +
+  "objective_type, objective_target, objective_count, " +
+  "reward_bind_gold, reward_exp, reward_items, updated_at";
+
 /** 任务列表查询条件 */
 export interface QuestListOptions {
   page: number;
@@ -22,12 +28,14 @@ export interface QuestListOptions {
  * 行来自启动 seed（`seedRow`，INSERT OR IGNORE 幂等 —— 运营改过的值不会被重启覆盖）；
  * 管理端允许动态增删（同 drop_tables 的纪律）：删除前由调用方确认
  * 没有玩家进度引用、也没有别的任务把它当主线链前置。
+ *
+ * 主键是 `id`（UUID，service 生成）。
  */
 @Injectable()
 export class QuestRepository {
   constructor(private readonly db: DatabaseService) {}
 
-  /** seed 一行（已存在则跳过 —— 运营改过的值不会被配置更新覆盖回去） */
+  /** seed 一行（已存在则跳过 —— 运营改过的值不会被配置更新覆盖回去；按 code 判重） */
   seedRow(row: QuestRow): void {
     this.db.run(
       `INSERT OR IGNORE INTO quests
@@ -54,7 +62,7 @@ export class QuestRepository {
     );
   }
 
-  /** 新增一行（重复 id 由调用方先查重，这里不吞异常） */
+  /** 新增一行（重复编号由调用方先查重，这里不吞异常） */
   insert(row: QuestRow): void {
     this.db.run(
       `INSERT INTO quests
@@ -113,11 +121,11 @@ export class QuestRepository {
   }
 
   findByKey(id: string): QuestRow | undefined {
-    return this.db.get<QuestRow>("SELECT * FROM quests WHERE id = ?", [id]);
+    return this.db.get<QuestRow>(`SELECT ${QUEST_COLUMNS} FROM quests WHERE id = ?`, [id]);
   }
 
   listAll(): QuestRow[] {
-    return this.db.all<QuestRow>("SELECT * FROM quests ORDER BY id ASC");
+    return this.db.all<QuestRow>(`SELECT ${QUEST_COLUMNS} FROM quests ORDER BY rowid ASC`);
   }
 
   /** 引用了某个 NPC 的任务行数（#1379 删 NPC 前的引用检查） */
@@ -142,7 +150,7 @@ export class QuestRepository {
   list(options: QuestListOptions): QuestRow[] {
     const { clause, params } = this.where(options);
     return this.db.all<QuestRow>(
-      `SELECT * FROM quests ${clause}
+      `SELECT ${QUEST_COLUMNS} FROM quests ${clause}
        ORDER BY ${resolveSort(QUEST_SORT, options.sort, options.order)}
        LIMIT ? OFFSET ?`,
       [...params, options.size, (options.page - 1) * options.size],

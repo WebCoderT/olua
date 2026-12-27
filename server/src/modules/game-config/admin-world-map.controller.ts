@@ -111,10 +111,10 @@ export class AdminWorldMapController {
     description: "只改 `style`。连线不存在 → 404（`50053`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "连线 id（自增主键）" })
+  @ApiParam({ name: "id", description: "连线 id（UUID）" })
   @ApiDataResponse(WorldMapEdgeDto, { description: "更新后的连线" })
   updateEdge(@Param("id") id: string, @Body() dto: UpdateWorldMapEdgeDto): WorldMapEdgeDto {
-    return this.gameConfigService.updateWorldMapEdge(Number(id), dto);
+    return this.gameConfigService.updateWorldMapEdge(id, dto);
   }
 
   @Delete("edges/:id")
@@ -125,9 +125,9 @@ export class AdminWorldMapController {
     description: "只删线本身，两端节点不动。连线不存在 → 404（`50053`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "连线 id（自增主键）" })
+  @ApiParam({ name: "id", description: "连线 id（UUID）" })
   @ApiDataResponse(RemoveWorldMapEdgeResultDto, { description: "删掉了几行" })
   removeEdge(@Param("id") id: string): RemoveWorldMapEdgeResultDto {
-    return this.gameConfigService.removeWorldMapEdge(Number(id));
+    return this.gameConfigService.removeWorldMapEdge(id);
   }
 }

@@ -285,7 +285,7 @@ export function MonsterCardsPage() {
         <Field label="关键字" hint="匹配卡片 id / 名称 / 来源怪物 id" width="w-56">
           <Input
             value={draftKeyword}
-            placeholder="如 card_3302 或 卡片"
+            placeholder="如 骸骨巨像 或 卡片"
             onChange={(e) => setDraftKeyword(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") submitSearch(); }}
           />

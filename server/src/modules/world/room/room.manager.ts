@@ -43,10 +43,16 @@ export const DENSITY_TRIM_PROTECT_MS = 5_000;
  * 播种口径（从 WorldService 原样搬过来，别在这里改玩法）
  * ===========================================================================
  * 播种只发生在**空房间**上：库里（或本次恢复）已有实例就一概沿用、刷怪区整份忽略。
- * 播种来源 = `map_spawn_areas`：每区域按 **max** 铺满逐只落点（区域内均匀随机，
+ * 普通房播种来源 = `map_spawn_areas`：每区域按 **max** 铺满逐只落点（区域内均匀随机，
  * 公式与客户端旧版完全一致），怪 key 对照 `monsters` 表（直读库而非生成物快照 ——
  * 管理端改了数值 / 清单即时生效），不认识的跳过并报警（#852 的「只报一次」）。
  * 越界区域不再把怪刷到图外：落点先用「区域 ∩ 地图」裁一刀再取随机点（#850）。
+ *
+ * **副本地图上的副本房例外**：副本地图（`maps.type = MapType.DUNGEON`）只在创建副本时用，
+ * 平时不预加载（`preloadRooms` 跳过）、不常驻；副本房按这张副本地图自己的 `map_spawn_areas`
+ * 一次铺满（每区 `max` 只），之后数量固定 —— 不刷新、不补缺、不裁剪、不重生
+ * （`fixedMonsters` / `WorldMonster.noRespawn`）。副本配置里没有单独的怪物表：
+ * 地图上的刷怪区就是这一场的怪物配置。
  */
 @Injectable()
 export class RoomManager {
@@ -211,6 +217,11 @@ export class RoomManager {
     return this.mapConfigs.getById(mapId)?.type === MapType.NORMAL ? [] : this.spawnAreas.listByMap(mapId);
   }
 
+  /** 这张图是不是副本地图（`maps.type = DUNGEON`：副本专用、平时不常驻、不能普通进入） */
+  private isDungeonMap(mapId: string): boolean {
+    return this.mapConfigs.getById(mapId)?.type === MapType.DUNGEON;
+  }
+
 
   /**
    * 取一间房，没有就从库里恢复或按刷怪区播种（惰性加载：第一个观看者进图时才建）
@@ -236,18 +247,16 @@ export class RoomManager {
       refreshAt: new Map(),
       capacity: this.capacityOf(mapId),
       lastEmptyTickAt: 0,
+      fixedMonsters: false,
     };
 
-    // 首播走统一的「可播种区域」口径（#1177：安全地图返回空清单）
-    const areas = this.seedableAreasOf(mapId);
-    const mapPixel = this.mapPixelOf(mapId);
     /**
      * 副本房（#1001 第二刀）：**不从库恢复**
      *
      * 普通房间的生命周期是「内存 → 库 → 播种」，副本反过来：它的世界只属于这一场，
      * 进程重启 / 房间被销毁之后，库里那批 `i<n>` 的怪是**上一场的残骸**。
      * 按普通房间那样恢复，等于把「半场打完的副本」复活成一场新的（血都不满、怪死了一半），
-     * 而玩家以为自己进的是刚开的场。所以这里直接清残留行、按刷怪区现播种。
+     * 而玩家以为自己进的是刚开的场。所以这里直接清残留行、按本场的怪物来源现播种。
      *
      * 真正拦「上一场的人还想进来」是 `MapInstanceService` 的判据（`started_at` 非空
      * 但房间不在内存 → 拒绝 + 收场），这一行只是兜底保证「即便走进来了，世界也是新的」。
@@ -255,6 +264,9 @@ export class RoomManager {
     const restore = !isInstanceSlot(slot);
     if (!restore) this.worldMonsters.removeByRoom(zoneId, mapId, slot);
     const rows = restore ? this.worldMonsters.listByRoom(zoneId, mapId, slot) : [];
+    // 首播走统一的「可播种区域」口径（#1177：安全地图返回空清单）；副本房读副本地图自己的刷怪区
+    const areas = this.seedableAreasOf(mapId);
+    const mapPixel = this.mapPixelOf(mapId);
 
     let maxSeq = 0;
     let backfilled = 0;
@@ -275,13 +287,26 @@ export class RoomManager {
     }
     room.seq = maxSeq;
 
-    if (rows.length === 0) this.seed(room, areas, mapPixel);
-    // 检查点从「下一个未来点」开始（#1559）：9:40 加载的图不会当场刷一次，间隔 1 小时就等 10:00
-    this.initRefreshSchedule(room, areas, Date.now());
-    // 恢复 / 播种之后，把卸载期间到期未处理的重生一次性补上（与 tick 同一条口径）：
-    // 房间空闲卸载期间不跑 tick，回来时那些「其实早该刷了」的怪要当场站起来；
-    // 落点与 tick 同源——在归属刷怪区里重新随机撒点（#1226）
-    processRespawns(room.monsters, Date.now(), (monster) => this.respawnPointOf(monster));
+    if (!restore) {
+      // 副本地图上的副本房：按这张图自己的刷怪区一次铺满，之后数量固定（不刷新、不补缺、
+      // 不裁剪、不重生）；其它图上手开的测试场沿用旧刷怪区那套（刷新 / 重生照旧）
+      room.fixedMonsters = this.isDungeonMap(mapId);
+      this.seed(room, areas, mapPixel);
+      if (room.fixedMonsters) {
+        this.logger.log(`副本房间 ${roomId} 已创建：按副本地图 ${mapId} 的刷怪区生成 ${room.monsters.size} 只怪（固定数量，不刷新不重生）`);
+      } else {
+        this.initRefreshSchedule(room, areas, Date.now());
+        processRespawns(room.monsters, Date.now(), (monster) => this.respawnPointOf(monster));
+      }
+    } else {
+      if (rows.length === 0) this.seed(room, areas, mapPixel);
+      // 检查点从「下一个未来点」开始（#1559）：9:40 加载的图不会当场刷一次，间隔 1 小时就等 10:00
+      this.initRefreshSchedule(room, areas, Date.now());
+      // 恢复 / 播种之后，把卸载期间到期未处理的重生一次性补上（与 tick 同一条口径）：
+      // 房间空闲卸载期间不跑 tick，回来时那些「其实早该刷了」的怪要当场站起来；
+      // 落点与 tick 同源——在归属刷怪区里重新随机撒点（#1226）
+      processRespawns(room.monsters, Date.now(), (monster) => this.respawnPointOf(monster));
+    }
     this.rooms.set(roomId, room);
 
     if (backfilled > 0) {
@@ -307,6 +332,8 @@ export class RoomManager {
     let monsters = 0;
     for (const zoneId of zoneIds) {
       for (const map of this.mapConfigs.listAll()) {
+        // 副本地图只在创建副本时按需建副本房：不预加载、不占常驻房间
+        if (map.type === MapType.DUNGEON) continue;
         if (this.seedableAreasOf(map.map_id).length === 0) continue;
         const room = this.ensure(roomKey(zoneId, map.map_id, PUBLIC_SLOT));
         rooms += 1;
@@ -370,7 +397,10 @@ export class RoomManager {
     room.trimGraceUntil = 0;
     const areas = this.seedableAreasOf(room.mapId);
     const seeded = this.seed(room, areas, this.mapPixelOf(room.mapId));
-    this.initRefreshSchedule(room, areas, Date.now());
+    if (!room.fixedMonsters) {
+      // 固定怪物房（副本地图副本房）重载 = 按地图当前刷怪区重来一份，不建检查点、不重生
+      this.initRefreshSchedule(room, areas, Date.now());
+    }
     return { removed, seeded };
   }
 
@@ -442,10 +472,12 @@ export class RoomManager {
    * 运营要的是「每 N 秒刷一次」的时间可循，而不是「改完配置满屏怪」。
    */
   alignTrim(room: Room, now: number): number {
+    // 副本配置房：怪是固定配置的（数量就是配置条数），不按刷怪区密度裁剪
+    if (room.fixedMonsters) return 0;
     const areas = this.seedableAreasOf(room.mapId);
     if (areas.length === 0) return 0;
 
-    const byArea = new Map<number, WorldMonster[]>();
+    const byArea = new Map<string, WorldMonster[]>();
     for (const monster of room.monsters.values()) {
       if (monster.areaId === null) continue;
       const bucket = byArea.get(monster.areaId);
@@ -492,6 +524,8 @@ export class RoomManager {
    * @returns 这一轮清掉 + 补了几只（调用方据此决定要不要广播）
    */
   refreshSpawnAreas(room: Room, now: number): number {
+    // 副本配置房：不刷新、不补怪（底图刷怪区不参与副本）
+    if (room.fixedMonsters) return 0;
     const areas = this.seedableAreasOf(room.mapId);
     if (areas.length === 0) return 0;
     const mapPixel = this.mapPixelOf(room.mapId);
@@ -574,7 +608,7 @@ export class RoomManager {
    */
   createMonster(
     room: Room,
-    entry: { monsterKey: string; areaId: number | null; x: number; y: number },
+    entry: { monsterKey: string; areaId: string | null; x: number; y: number },
   ): WorldMonster | null {
     const stats = this.monsterConfigs.findByKey(entry.monsterKey);
     if (!stats) {
@@ -590,6 +624,7 @@ export class RoomManager {
       slot: room.slot,
       monsterKey: entry.monsterKey,
       areaId: entry.areaId,
+      noRespawn: room.fixedMonsters,
       x: entry.x,
       y: entry.y,
       hp: Number(stats.max_hp),

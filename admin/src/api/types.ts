@@ -646,6 +646,8 @@ export const AUDIT_TARGET_LABELS: Record<string, string> = {
   runtimeParams: "运行时参数",
   combatWeights: "战斗力权重",
   guideSteps: "新手引导步骤",
+  /** 副本配置（dungeons）：增删改副本定义 */
+  dungeon: "副本配置",
   /** 配置版本（#882）：回滚的目标类型 —— 一次改全部配置表，不是任何单张表的日志 */
   config: "配置版本",
 };

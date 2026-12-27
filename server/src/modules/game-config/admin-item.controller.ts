@@ -51,7 +51,7 @@ export class AdminItemController {
     operationId: "adminItem.create",
     summary: "新建物品与材料（#2352）",
     description:
-      "id 由运营自填（小写字母数字下划线 2~64 字；撞已有行 → 409 `50059`），大类只收 `material` / `other`；" +
+      "`id` 由服务端分配 UUID（入参里的 id 会被忽略），大类只收 `material` / `other`；" +
       "名称必填，描述 / 图标 / 等级 / 售卖价 / 堆叠上限 / 掉落绑定可省（缺省空串 / 0 / 99 / false）。\n\n" +
       "`type` / `level` 建完不可改；**商城售价不在这里**（归商城定价管理）。建完客户端下次拉快照即可看到。",
     permissions: [Permission.GAME_CONFIG_WRITE],

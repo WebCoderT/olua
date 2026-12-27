@@ -65,7 +65,7 @@ export function MapsPage() {
   const navigate = useNavigate();
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
   const [creating, setCreating] = useState(false);
-  const [createDraft, setCreateDraft] = useState<CreateMap>({ id: "", label: "", type: "0", level: 0, tmxId: "" });
+  const [createDraft, setCreateDraft] = useState<CreateMap>({ label: "", type: "0", level: 0, tmxId: "" });
   /** map 目录可选资源清单（#1446：TMX / 预览图下拉的数据源，打开弹窗时现扫） */
   const [tmxOptions, setTmxOptions] = useState<MapResourceItem[]>([]);
   const [deleting, setDeleting] = useState<MapSummary | null>(null);
@@ -113,19 +113,18 @@ export function MapsPage() {
     setVisibleCount(PAGE_STEP);
   }, [filters]);
 
-  /** 新建：trim 后提交，成功后进新图的详情页（id 撞车 / TMX 不在清单由请求层中文提示，保持弹窗） */
+  /** 新建：trim 后提交（id 由服务端分配 UUID），成功后进新图的详情页（TMX 不在清单由请求层中文提示，保持弹窗） */
   const submitCreate = async () => {
-    if (!createDraft.id.trim() || !createDraft.label.trim() || !createDraft.tmxId) return;
+    if (!createDraft.label.trim() || !createDraft.tmxId) return;
     try {
       const created = await mapsApi.create({
         ...createDraft,
-        id: createDraft.id.trim(),
         label: createDraft.label.trim(),
         previewFrom: createDraft.previewFrom || undefined,
       });
       toastSuccess(`地图「${created.id} · ${created.label}」已新建（资源 map/${createDraft.tmxId}/${createDraft.tmxId}，下次进游戏生效）`);
       setCreating(false);
-      setCreateDraft({ id: "", label: "", type: "0", level: 0, tmxId: "" });
+      setCreateDraft({ label: "", type: "0", level: 0, tmxId: "" });
       await loadList();
       void refreshMapCatalog();
       navigate(`/maps/${encodeURIComponent(created.id)}`);
@@ -212,7 +211,7 @@ export function MapsPage() {
             <Button
  disabled={!canWrite}
  onClick={() => {
-                setCreateDraft({ id: "", label: "", type: "0", level: 0, tmxId: "" });
+                setCreateDraft({ label: "", type: "0", level: 0, tmxId: "" });
                 // 清单每次现扫（#1446）：部署侧新放进 map 目录的 TMX 也能立刻被选到
                 void mapsApi
                   .resources()
@@ -385,16 +384,13 @@ export function MapsPage() {
           footer={
             <>
               <Button variant="outline" onClick={() => setCreating(false)}>取消</Button>
-              <Button onClick={() => void submitCreate()} disabled={!createDraft.id.trim() || !createDraft.label.trim() || !createDraft.tmxId}>
+              <Button onClick={() => void submitCreate()} disabled={!createDraft.label.trim() || !createDraft.tmxId}>
                 新建
               </Button>
             </>
           }
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="地图 id" hint="唯一；字母 / 数字 / 下划线 / 短横线，1~32 位">
-              <Input value={createDraft.id} placeholder="如 0-2" onChange={(event) => setCreateDraft({ ...createDraft, id: event.target.value })} />
-            </FormField>
             <FormField label="地图名称">
               <Input value={createDraft.label} maxLength={24} placeholder="如 新手村·修行" onChange={(event) => setCreateDraft({ ...createDraft, label: event.target.value })} />
             </FormField>

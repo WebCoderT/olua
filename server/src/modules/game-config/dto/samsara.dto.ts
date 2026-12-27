@@ -125,8 +125,8 @@ export class SamsaraCostDto {
 
 /** 管理端一行六道配置（材料随行返回，不另开详情接口） */
 export class SamsaraPathDto {
-  @ApiProperty({ description: "行 id（服务端 max(id)+1 分配，删后不复用）" })
-  id: number;
+  @ApiProperty({ description: "行 id（服务端生成的 UUID）" })
+  id: string;
 
   @ApiProperty({ description: "展示名，如「畜生道」" })
   label: string;
@@ -254,17 +254,17 @@ export class UpdateSamsaraPathDto {
 
 /** 整链重排：ids 必须与当前全部行一一对应 */
 export class ReorderSamsaraDto {
-  @ApiProperty({ description: "按新顺序排列的全部行 id（不多、不少、不重复）", type: [Number], minItems: 1 })
+  @ApiProperty({ description: "按新顺序排列的全部行 id（不多、不少、不重复）", type: [String], minItems: 1 })
   @IsArray({ message: "ids 必须是数组" })
   @ArrayMinSize(1, { message: "ids 不能为空" })
-  @IsInt({ each: true, message: "行 id 必须是整数" })
-  ids: number[];
+  @IsString({ each: true, message: "行 id 必须是字符串" })
+  ids: string[];
 }
 
 /** 删除结果 */
 export class RemoveSamsaraPathResultDto {
   @ApiProperty({ description: "被删掉的行 id" })
-  id: number;
+  id: string;
 
   @ApiProperty({ description: "实际删除的道行数（正常为 1）" })
   removed: number;

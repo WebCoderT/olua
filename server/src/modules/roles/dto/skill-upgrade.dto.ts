@@ -4,8 +4,8 @@ import { IsInt, IsString, Matches, MaxLength, Min } from "class-validator";
 import { RoleRow } from "../../../database/rows";
 import { RoleDto } from "./role.dto";
 
-/** 技能 id 的形状（与 `skills.id` 同口径：数字串；服务端只按表查，不做语义解释） */
-const SKILL_ID_PATTERN = /^[0-9]{1,8}$/;
+/** 技能 id 的形状（与 `skills.id` 同口径：UUID；服务端只按表查，不做语义解释） */
+const SKILL_ID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 /**
  * 技能升级请求（#828）
@@ -14,10 +14,10 @@ const SKILL_ID_PATTERN = /^[0-9]{1,8}$/;
  * 报花费就等于让改包自己定价，报等级就等于让它跳级。
  */
 export class SkillUpgradeDto {
-  @ApiProperty({ description: "要升的技能 id（必须是已学会的技能，见 `data.skills`）", example: "1000" })
+  @ApiProperty({ description: "要升的技能 id（UUID，必须是已学会的技能，见 `data.skills`）", example: "6f9619ff-8b86-d011-b42d-00cf4fc964ff" })
   @IsString({ message: "skillId 必须是字符串" })
-  @MaxLength(8)
-  @Matches(SKILL_ID_PATTERN, { message: "skillId 只能是数字串（如 1000）" })
+  @MaxLength(64)
+  @Matches(SKILL_ID_PATTERN, { message: "skillId 只能是 UUID" })
   skillId!: string;
 
   @ApiProperty({

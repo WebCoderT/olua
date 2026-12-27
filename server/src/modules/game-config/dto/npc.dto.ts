@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsIn, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from "class-validator";
+import { IsIn, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { NpcRow } from "../../../database/rows";
 
@@ -59,7 +59,7 @@ export const NPC_FEATURES = [
  * 玩家侧不该需要 `gameConfig:read` 权限。
  */
 export class NpcDto {
-  @ApiProperty({ description: "NPC id（Tiled 对象组的关联键，如 \"0002\"）" })
+  @ApiProperty({ description: "NPC id（UUID，服务端生成）" })
   id: string;
 
   @ApiProperty({ description: "名称（后台可改）" })
@@ -129,19 +129,11 @@ const MAX_SCALE = 10;
 const MAX_OFFSET = 4000;
 
 /**
- * 新建 NPC 入参（#1379：id 手填，保留 0002 / 1001 / 9002 这类分段命名习惯）
+ * 新建 NPC 入参
  *
- * 只有身份与外观必填项；对话 / 入口功能绑定留空，建完走 PATCH 补。
- * 同名 id 撞车 → 409（`50048`）。id 只限字母数字下划线短横线，避免快照 / 地图 / 前端路由里出现歧义字符。
+ * 只有身份与外观必填项；id 由服务端生成 UUID（不用手填）；对话 / 入口功能绑定留空，建完走 PATCH 补。
  */
 export class CreateNpcDto {
-  @ApiProperty({ description: "NPC id（字母 / 数字 / 下划线 / 短横线，1~32 位；如 9003）" })
-  @IsString({ message: "NPC id 必须是字符串" })
-  @Matches(/^[A-Za-z0-9_-]{1,32}$/, {
-    message: "NPC id 只能由字母、数字、下划线、短横线组成（1~32 位）",
-  })
-  id: string;
-
   @ApiProperty({ description: "名称", maxLength: 50 })
   @IsString({ message: "名称必须是字符串" })
   @MaxLength(50, { message: "名称不能超过 50 字" })

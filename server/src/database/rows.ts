@@ -424,7 +424,7 @@ export interface WorldMonsterRow {
    * 可能在多个区复用 —— 按 key 反查会算到隔壁区去。老档（#852 之前播种的行）没有值，
    * 按出生点反查命中就回填，命中不了（区域已删）保持 null，那几只不计入任何区的配额。
    */
-  area_id: number | null;
+  area_id: string | null;
   /** 出生点（世界坐标；重生的落点也是它 —— 播种时由服务端在刷怪区内随机取点） */
   x: number;
   y: number;
@@ -536,7 +536,7 @@ export interface WorldDropRow {
  * 两个进程共享这个文件，不共享内存。`done_at` 为 null = 还没执行（重启后也要补做）。
  */
 export interface DropClearRequestRow {
-  id: number;
+  id: string;
   zone_id: string;
   map_id: string;
   requested_at: number;
@@ -555,7 +555,7 @@ export interface DropClearRequestRow {
  * 这条历史记录仍要能被人看懂（「当时掉的是什么、谁掉的」）。
  */
 export interface DropRecordRow {
-  id: number;
+  id: string;
   drop_id: string;
   zone_id: number;
   map_id: string;
@@ -583,7 +583,7 @@ export interface DropRecordRow {
 
 /** 单图热重载请求（`world_reload_requests` 表；#809，跨进程的一张待办表） */
 export interface WorldReloadRequestRow {
-  id: number;
+  id: string;
   zone_id: number;
   map_id: string;
   slot: string;
@@ -602,8 +602,8 @@ export interface WorldReloadRequestRow {
 
 /** 副本登记（`map_instances` 表；#1001 第二刀，跨进程：管理端开、实时进程守） */
 export interface MapInstanceRow {
-  /** 发牌序号，同时是 `slot` 的数字部分（`slot = "i" + id`） */
-  id: number;
+  /** 行 id（UUID），同时是 `slot` 的后缀（`slot = "i" + id`） */
+  id: string;
   zone_id: number;
   map_id: string;
   /** `"i<id>"`（`room-key.util` 的副本那一档） */
@@ -622,11 +622,56 @@ export interface MapInstanceRow {
   /** 'emptied' / 'expired' / 'cleared' / 'forced' / 'world_lost' */
   close_reason: string | null;
   created_by: string | null;
+  /** 副本定义 id（`dungeons.id`；0 = 管理端手动开的测试场 / 普通副本场） */
+  dungeon_id: string;
+  /** 组队副本的队伍 id（`parties.id`；空串 = 单人副本或手动开的场） */
+  party_id: string;
+}
+
+/**
+ * 副本定义（`dungeons` 表；运营在管理端「副本配置」页维护，随配置快照下发）
+ *
+ * 一行 = 一种副本玩法。玩家点入口时按这份定义**现开一场**（`map_instances` 的
+ * `dungeon_id` 指向它）—— 定义可随时改 / 下架，正在打的场次沿用开场时抄进去的
+ * ttl / 人数 / 回图，不受影响。
+ */
+export interface DungeonRow {
+  /** 服务端自增（`MAX(id)+1`）：新建不填、建后不可改 */
+  id: string;
+  label: string;
+  description: string;
+  /** 排序值（越小越靠前） */
+  sort: number;
+  /** 1 = 上架（客户端显示入口）；0 = 下架 */
+  enabled: number;
+  /** 'solo' 单人副本 / 'party' 组队副本 */
+  mode: string;
+  /** 副本底图（必须是副本地图：maps.type = "3"；怪物 / 刷怪区 / 碰撞都读这张图自己的配置） */
+  map_id: string;
+  /** 进本落点（空 = 用底图出生点） */
+  entry_x: number | null;
+  entry_y: number | null;
+  /** 散场回哪张图（空 = 进本前那张图，兜底底图公共线） */
+  origin_map_id: string;
+  /** 时限（毫秒；到期未通关 = 失败收场） */
+  ttl_ms: number;
+  /** 进入等级门槛 */
+  min_level: number;
+  /** 每人每日次数（0 = 不限；进本即扣） */
+  daily_limit: number;
+  /** 组队本最少 / 最多人数（单人本恒为 1 / 1） */
+  min_players: number;
+  max_players: number;
+  /** 通关要求 JSON（`DungeonCondition[]`；当前只有 `clear_all` 清光全场） */
+  clear_conditions: string;
+  /** 通关奖励 JSON（`DungeonRewards`） */
+  clear_rewards: string;
+  updated_at: number;
 }
 
 /** 实时地图监控的一条文字事件（`map_monitor_events` 表；#665；`payload` 见 `MapMonitorEvent`） */
 export interface MapMonitorEventRow {
-  id: number;
+  id: string;
   zone_id: number;
   map_id: string;
   /** 事件时刻（毫秒） */
@@ -644,7 +689,7 @@ export interface MapMonitorEventRow {
  * 后台接口暂不开放增删（后续收口成管理页时再补）。
  */
 export interface MapSpawnAreaRow {
-  id: number;
+  id: string;
   map_id: string;
   /** 区域名（Tiled 对象名，如「1号怪物」） */
   name: string;
@@ -752,7 +797,7 @@ export interface MapRow {
  */
 export interface MapNpcRow {
   /** 行 id（接口路由用它定位，不用 npc_id —— 换 NPC 时 id 不变更好对账） */
-  id: number;
+  id: string;
   /** 地图 id（= resources/map 下的目录名） */
   map_id: string;
   /** NPC id（`npcs` 表的主键） */
@@ -777,7 +822,7 @@ export interface MapNpcRow {
  */
 export interface MapCollisionRow {
   /** 行 id（改 / 删用它定位；Tiled 里这批对象都没有名字，页面按 id 指认） */
-  id: number;
+  id: string;
   /** 地图 id（= resources/map 下的目录名） */
   map_id: string;
   /** 顶点序列的紧凑 JSON（`[[x,y],...]`，≥3 点；解析与校验在 `polygon.util`，仓储只存字符串） */
@@ -846,13 +891,13 @@ export interface AudioSettingRow {
 /**
  * 称号一行（`titles` 表；一行 = 一个档）
  *
- * `id` 是主键、由服务端分配（#1727：等级号下线，新建取 `max(id)+1`）：**序号没有业务含义**，
+ * `id` 是主键、由服务端分配 UUID（#1727：等级号下线）：**序号没有业务含义**，
  * 「哪一档在前」只由 `upgrade_order` 决定。`acquire_channel` 的取值域见 common/constants/game-config。
  * 八项属性按「min / max 两列」拍平（区间型六项 + 单值两项 maxHp / hpRecover）。
  */
 export interface TitleRow {
   /** 行 id（主键；由服务端分配，运营不填也改不了） */
-  id: number;
+  id: string;
   label: string;
   description: string;
   /** 动画资源目录（resources 相对路径，如 title/13009） */
@@ -1477,9 +1522,9 @@ export interface RedPacketRow {
 /**
  * 贵族等级（#1798）：一行 = 一档
  *
- * `id` 由服务端按 `max(id)+1` 分配（运营不填、改不了；与称号 #1727 同一口径）。
+ * `id` 由服务端分配 UUID（运营不填、改不了；与称号 #1727 同一口径）。
  * **档位高低不看 id**：取「`threshold <= 角色充值额度` 里 threshold 最大的一行」，
- * 同阈值并列时取 id 更大的那行。所以运营加档不用管编号，改阈值就等于调档。
+ * 同阈值并列时取创建更晚的那行（`rowid`）。所以运营加档不用管编号，改阈值就等于调档。
  *
  * `status_ids` 是 `statuses.id` 的 JSON 数组（1 ~ N 个）。**只激活最高档这一份**：
  * 低档的状态不会叠加，删档 / 降阈值后下一次读就自动降级 —— 不写 `role_status`，
@@ -1487,7 +1532,7 @@ export interface RedPacketRow {
  */
 export interface NobleRow {
   /** 行 id（自增，由服务端分配） */
-  id: number;
+  id: string;
   /** 档位名（如「青铜贵族」） */
   label: string;
   /** 描述（运营文案） */
@@ -1501,16 +1546,16 @@ export interface NobleRow {
   /** 商城折扣倍率（0.9 = 9 折；0 / ≥1 = 不打折）：展示文案由数字现算，商城结算按它乘价 */
   discount: number;
   /** 该档自动获得的称号（titles.id；0 = 不配）。达到档位自动获得，属性仍走称号自己的激活槽 */
-  title_id: number;
+  title_id: string;
   /** 该档自动获得的特效（effects.id；0 = 不配）。达到档位自动常驻播放 */
-  effect_id: number;
+  effect_id: string;
   updated_at: number;
 }
 
 /**
  * 奖池（#1818）：一行 = 一个可抽奖的池子
  *
- * `id` 由服务端按 `max(id)+1` 分配、**删后不复用**（#1727 称号同口径），
+ * `id` 由服务端分配 UUID（#1727 称号同口径），
  * 运营新建时不填。行本身不 seed —— 全部由运营在管理端添加（#1798 同口径）。
  *
  * 抽奖结算**每次现读库**（不进运行时缓存）：消耗 / 限抽 / 权重是「点一下就到账」的
@@ -1518,7 +1563,7 @@ export interface NobleRow {
  */
 export interface LotteryPoolRow {
   /** 奖池 id（服务端分配，主键） */
-  id: number;
+  id: string;
   /** 奖池名（运营文案，如「新手福利池」） */
   name: string;
   /** 每抽消耗（绑定元宝，≥ 1） */
@@ -1535,7 +1580,7 @@ export interface LotteryPoolRow {
 /** 奖池物品（#1818）：一行 = 「某个池子里的一件奖品」 */
 export interface LotteryItemRow {
   /** 所属奖池 id */
-  pool_id: number;
+  pool_id: string;
   /** 物品 id（`itemTypeOf()` 认得出的任意已有物品；装备可配基础件，结算时抽变体） */
   good_id: string;
   /** 权重（≥ 1；概率 = weight / 池内 Σweight，管理端按百分比展示） */
@@ -1561,7 +1606,7 @@ export interface LotteryItemRow {
  */
 export interface LotteryDailyRow {
   role_id: string;
-  pool_id: number;
+  pool_id: string;
   day: number;
   count: number;
   updated_at: number;
@@ -1579,8 +1624,8 @@ export interface LotteryDailyRow {
  * 可增删行：id 自增，名字不唯一。
  */
 export interface TeleportRow {
-  /** 模板 id（自增主键） */
-  id: number;
+  /** 模板 id（UUID） */
+  id: string;
   /** 名字（运营文案，如「洞穴入口」） */
   label: string;
   /**
@@ -1615,12 +1660,12 @@ export interface TeleportRow {
  * `land_x / land_y` 现算，所以库里只有一份「从别处进来站哪」，不会和对面打架。
  */
 export interface MapTeleportRow {
-  /** 放置 id（自增主键） */
-  id: number;
+  /** 放置 id（UUID） */
+  id: string;
   /** 所在图（maps.map_id） */
   map_id: string;
   /** 引用的模板（teleports.id） */
-  teleport_id: number;
+  teleport_id: string;
   /** 该放置的显示名（默认取模板名，可改） */
   label: string;
   /** 传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径） */
@@ -1654,8 +1699,8 @@ export interface WorldMapNodeRow {
 
 /** 世界地图连线（#1470）：图与图之间的一条线（无向，两端已归一化 from < to） */
 export interface WorldMapEdgeRow {
-  /** 连线 id（自增主键） */
-  id: number;
+  /** 连线 id（UUID） */
+  id: string;
   /** 端点图（归一化后字典序较小的一端） */
   from_map_id: string;
   /** 端点图（归一化后字典序较大的一端） */
@@ -1723,7 +1768,7 @@ export interface MonsterRow {
  * （都写死在弹窗组件里），seed 为空串，运营在这里维护，客户端消费等对接。
  */
 export interface NpcRow {
-  /** NPC id（如 "0002"；主键，不可增删行） */
+  /** NPC id（UUID，2026-12-27 起主键统一 UUID，不再有业务编号；地图点位与任务引用都写它） */
   id: string;
   /** 名称（后台可改） */
   label: string;
@@ -2232,7 +2277,7 @@ export interface SkillRow {
    */
   behavior: string;
   /** 动作伴随特效引用的记录 id（0 = 不播特效，只播动作；#1742） */
-  effect_id: number;
+  effect_id: string;
   /**
    * 目标伴随特效引用的记录 id（0 = 不播；#1752）
    *
@@ -2240,7 +2285,7 @@ export interface SkillRow {
    * 单体贴被打的那只怪、区域 / 群体贴落点。自身技能没有目标，配了会被
    * `assertSkillTargetEffect` 拒掉（静默不生效比报错更难查）。
    */
-  target_effect_id: number;
+  target_effect_id: string;
   /**
    * 释放音效（#1767）：resources 相对路径、带扩展名（如 `audio/skill-1000.wav`），空串 = 不播
    *
@@ -2300,8 +2345,8 @@ export interface SkillRow {
  * `parseEffectOffsets` 补定长。
  */
 export interface EffectRow {
-  /** 自增主键（特效管理唯一库：技能伴随特效、状态身上光、贵族外显全按 id 引用；客户端不查表，引用处展开成完整对象） */
-  id: number;
+  /** 主键 UUID（特效管理唯一库：技能伴随特效、状态身上光、贵族外显全按 id 引用；客户端不查表，引用处展开成完整对象） */
+  id: string;
   /** 显示名（运营填；列表与技能页下拉显示它） */
   name: string;
   /** 图集路径（resources 相对路径，不含扩展名；管理端只从 effect/skill 选） */
@@ -2352,7 +2397,7 @@ export interface StatusRow {
    * 现在资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录，与技能的伴随特效**同一个库**。
    * 「状态特效」与「技能特效」不再有第二份配置。
    */
-  effect_id: number;
+  effect_id: string;
   /** 控制标记 JSON（`{stun:1, root:1, silence:1}`；stun 既禁移动也禁出手） */
   control_flags: string;
   /**
@@ -2596,6 +2641,7 @@ export interface PartyMemberWithRoleRow extends PartyMemberRow {
 
 /** 任务配置一行（`quests` 表；seed 来自共享快照 QUESTS，管理端可改可增删） */
 export interface QuestRow {
+  /** 任务 id（UUID，2026-12-27 起主键统一 UUID；进度 / 任务链 / prev_quest_id 引用它） */
   id: string;
   /** main 主线（一次性，prev_quest_id 链门控）/ daily 日常（领奖后删行可重接） */
   kind: string;
@@ -2621,6 +2667,7 @@ export interface QuestRow {
 
 /** 一条任务链（`quest_chains` 表；#2183 运营编排的「一个连一个」） */
 export interface QuestChainRow {
+  /** 链 id（UUID，2026-12-27 起主键统一 UUID；节点表的 chain_id 引用它） */
   id: string;
   label: string;
   /** main / daily / weekly（与任务 kind 同口径，决定链首任务怎么接） */
@@ -2672,6 +2719,7 @@ export interface QuestProgressRow {
  * - 状态型（level / combat / collect）→ 查询时按角色当前状态现算，不落进度。
  */
 export interface AchievementRow {
+  /** 成就 id（UUID，2026-12-27 起主键统一 UUID；玩家记录 role_achievements.achievement_id 引用它） */
   id: string;
   /** battle 战斗 / growth 成长 / explore 探索（面板页签） */
   category: string;
@@ -2934,7 +2982,7 @@ export interface IconDisplayRow {
   /** 实体类型：title | effect（开放扩展，客户端只认已消费的 kind） */
   kind: string;
   /** 实体行 id（称号 id / 特效 id） */
-  ref_id: number;
+  ref_id: string;
   /** 是否动态图标（1 = 按帧动画播，0 = 静态单图） */
   animated: number;
   /** 48×48 槽内水平偏移（右为正，像素） */
@@ -2957,11 +3005,11 @@ export interface IconDisplayRow {
 /**
  * 六道的一行（配置表 `samsara_paths`）
  *
- * 一行 = 一道。`id` 服务端 `max(id)+1` 分配、删后不复用；`sort_order` 是晋升链顺序（唯一）。
+ * 一行 = 一道。`id` 由服务端分配 UUID；`sort_order` 是晋升链顺序（唯一）。
  * `bonuses` 是白名单加成的 JSON（0 / 缺省 = 不参与），**只生效当前道**，不叠加低阶道。
  */
 export interface SamsaraPathRow {
-  id: number;
+  id: string;
   label: string;
   /** 晋升链顺序（0 起，唯一索引） */
   sort_order: number;
@@ -2973,7 +3021,7 @@ export interface SamsaraPathRow {
 
 /** 从本道晋升到下一道所需的一种材料（配置表 `samsara_costs`） */
 export interface SamsaraCostRow {
-  path_id: number;
+  path_id: string;
   /** `items.id`，限定 MATERIAL / OTHER 大类 */
   good_id: string;
   count: number;

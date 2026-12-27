@@ -163,9 +163,13 @@ function samePolygons(actual, expected) {
     check(!!playerToken, "准备：玩家令牌到手", player.message);
 
     // 三张图：A / B 复用 tmx 900（=#1401 的派生图场景），C 是另一份地图（尺寸不同）
-    const mapA = await api("POST", "admin/maps", { token: adminToken, zoneId: ADMIN_ZONE, body: { id: "9001", label: "复用图 A", type: "1", level: 0, tmxId: "900" } });
-    const mapB = await api("POST", "admin/maps", { token: adminToken, zoneId: ADMIN_ZONE, body: { id: "9002", label: "复用图 B", type: "1", level: 0, tmxId: "900" } });
-    const mapC = await api("POST", "admin/maps", { token: adminToken, zoneId: ADMIN_ZONE, body: { id: "9003", label: "另一份地图", type: "1", level: 0, tmxId: "901" } });
+    const mapA = await api("POST", "admin/maps", { token: adminToken, zoneId: ADMIN_ZONE, body: { label: "复用图 A", type: "1", level: 0, tmxId: "900" } });
+    const mapB = await api("POST", "admin/maps", { token: adminToken, zoneId: ADMIN_ZONE, body: { label: "复用图 B", type: "1", level: 0, tmxId: "900" } });
+    const mapC = await api("POST", "admin/maps", { token: adminToken, zoneId: ADMIN_ZONE, body: { label: "另一份地图", type: "1", level: 0, tmxId: "901" } });
+    const mapAId = mapA.data && mapA.data.id;
+    const mapBId = mapB.data && mapB.data.id;
+    const mapCId = mapC.data && mapC.data.id;
+    check(typeof mapAId === "string" && /^[0-9a-f-]{36}$/.test(mapAId), "地图 id 由服务端分配 UUID", String(mapAId));
     check(mapA.code === 0 && mapB.code === 0 && mapC.code === 0, "准备：三张地图建好（A/B 共用 TMX 900，C 用 901）", `${mapA.message}|${mapB.message}|${mapC.message}`);
     check(
       mapA.data && mapA.data.width === 2560 && mapB.data && mapB.data.width === 2560 && mapC.data && mapC.data.width === 1280,
@@ -175,9 +179,9 @@ function samePolygons(actual, expected) {
 
     // A 图先有 3 块（走既有的单块新建接口：粘贴的入参与它同源）
     for (const points of [POLY_A, POLY_B, POLY_OUTSIDE]) {
-      await api("POST", "admin/maps/9001/collisions", { token: adminToken, zoneId: ADMIN_ZONE, body: { points } });
+      await api("POST", `admin/maps/${mapAId}/collisions`, { token: adminToken, zoneId: ADMIN_ZONE, body: { points } });
     }
-    const beforeA = await api("GET", "admin/maps/9001", { token: adminToken, zoneId: ADMIN_ZONE });
+    const beforeA = await api("GET", `admin/maps/${mapAId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(beforeA.data && beforeA.data.collisions.length === 3, "准备：A 图有 3 块（图内 2 + 图外 1）", beforeA.data && beforeA.data.collisions.length);
 
     //#endregion
@@ -186,9 +190,9 @@ function samePolygons(actual, expected) {
 
     console.log("— 一、鉴权：观察员 403、玩家令牌 401 —");
 
-    const viewerPaste = await api("POST", "admin/maps/9002/collisions/batch", { token: viewerToken, zoneId: ADMIN_ZONE, body: { polygons: [POLY_A] } });
+    const viewerPaste = await api("POST", `admin/maps/${mapBId}/collisions/batch`, { token: viewerToken, zoneId: ADMIN_ZONE, body: { polygons: [POLY_A] } });
     check(viewerPaste.status === 403 && viewerPaste.code === 30006, "观察员粘贴被拒（403 / 30006：没有 gameConfig:write）", `${viewerPaste.status}/${viewerPaste.code}`);
-    const playerPaste = await api("POST", "admin/maps/9002/collisions/batch", { token: playerToken, body: { polygons: [POLY_A] } });
+    const playerPaste = await api("POST", `admin/maps/${mapBId}/collisions/batch`, { token: playerToken, body: { polygons: [POLY_A] } });
     check(playerPaste.status === 401, "玩家令牌调粘贴接口被拒（401：audience 不符）", `${playerPaste.status}`);
 
     //#endregion
@@ -197,7 +201,7 @@ function samePolygons(actual, expected) {
 
     console.log("— 二、批量新建：3 块一次写入，顶点逐块同构 —");
 
-    const pasted = await api("POST", "admin/maps/9002/collisions/batch", {
+    const pasted = await api("POST", `admin/maps/${mapBId}/collisions/batch`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { polygons: [POLY_A, POLY_B, POLY_OUTSIDE] },
@@ -206,7 +210,7 @@ function samePolygons(actual, expected) {
     check(pasted.data && pasted.data.replaced === 0, "append 模式不删任何旧行（replaced = 0）", pasted.data && pasted.data.replaced);
     check(pasted.data && samePolygons(pasted.data.created.map((row) => row.points), [POLY_A, POLY_B, POLY_OUTSIDE]), "返回的顶点与提交逐点一致（原样搬运，不做换算）", JSON.stringify(pasted.data && pasted.data.created.map((row) => row.points)));
 
-    const afterB = await api("GET", "admin/maps/9002", { token: adminToken, zoneId: ADMIN_ZONE });
+    const afterB = await api("GET", `admin/maps/${mapBId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(afterB.data && afterB.data.collisions.length === 3, "B 图落库 3 块", afterB.data && afterB.data.collisions.length);
     check(
       afterB.data && samePolygons(afterB.data.collisions.map((row) => row.points), [POLY_A, POLY_B, POLY_OUTSIDE]),
@@ -225,21 +229,21 @@ function samePolygons(actual, expected) {
 
     console.log("— 三、写入模式：append 追加 / replace 先清空 —");
 
-    const appended = await api("POST", "admin/maps/9002/collisions/batch", {
+    const appended = await api("POST", `admin/maps/${mapBId}/collisions/batch`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { polygons: [POLY_B], mode: "append" },
     });
-    const afterAppend = await api("GET", "admin/maps/9002", { token: adminToken, zoneId: ADMIN_ZONE });
+    const afterAppend = await api("GET", `admin/maps/${mapBId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(appended.code === 0 && appended.data.replaced === 0, "append 再贴 1 块：不删旧行", appended.message || JSON.stringify(appended.data));
     check(afterAppend.data && afterAppend.data.collisions.length === 4, "append 之后共 4 块（3 + 1）", afterAppend.data && afterAppend.data.collisions.length);
 
-    const replaced = await api("POST", "admin/maps/9002/collisions/batch", {
+    const replaced = await api("POST", `admin/maps/${mapBId}/collisions/batch`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { polygons: [POLY_A, POLY_B], mode: "replace" },
     });
-    const afterReplace = await api("GET", "admin/maps/9002", { token: adminToken, zoneId: ADMIN_ZONE });
+    const afterReplace = await api("GET", `admin/maps/${mapBId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(replaced.code === 0 && replaced.data.replaced === 4, "replace 报出被清掉的旧行数（4）", replaced.message || JSON.stringify(replaced.data));
     check(afterReplace.data && afterReplace.data.collisions.length === 2, "replace 之后只剩 2 块（重贴不产生重复块）", afterReplace.data && afterReplace.data.collisions.length);
     check(
@@ -254,22 +258,22 @@ function samePolygons(actual, expected) {
 
     console.log("— 四、原子性：第 2 块不合法 → 400 且一块都不落库 —");
 
-    const partial = await api("POST", "admin/maps/9001/collisions/batch", {
+    const partial = await api("POST", `admin/maps/${mapAId}/collisions/batch`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { polygons: [POLY_B, POLY_SELF_INTERSECT] },
     });
     check(partial.status === 400 && partial.code === 40000, "含自交块 → 400 / 40000", `${partial.status}/${partial.code}`);
     check(partial.message.includes("第 2 块"), "错误文案指认是第 2 块（几百块里能直接定位）", partial.message);
-    const afterPartial = await api("GET", "admin/maps/9001", { token: adminToken, zoneId: ADMIN_ZONE });
+    const afterPartial = await api("GET", `admin/maps/${mapAId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(afterPartial.data && afterPartial.data.collisions.length === 3, "A 图仍是 3 块（合法的那块没有偷偷落库）", afterPartial.data && afterPartial.data.collisions.length);
 
-    const replaceFails = await api("POST", "admin/maps/9001/collisions/batch", {
+    const replaceFails = await api("POST", `admin/maps/${mapAId}/collisions/batch`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { polygons: [POLY_B, POLY_SELF_INTERSECT], mode: "replace" },
     });
-    const afterReplaceFails = await api("GET", "admin/maps/9001", { token: adminToken, zoneId: ADMIN_ZONE });
+    const afterReplaceFails = await api("GET", `admin/maps/${mapAId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(replaceFails.status === 400, "replace 里有一块不合法 → 400", `${replaceFails.status}`);
     check(afterReplaceFails.data && afterReplaceFails.data.collisions.length === 3, "replace 失败时旧碰撞一块没少（清空与插入在同一事务）", afterReplaceFails.data && afterReplaceFails.data.collisions.length);
 
@@ -279,10 +283,10 @@ function samePolygons(actual, expected) {
 
     console.log("— 五、入参：空数组 / 超上限 / 图不存在 —");
 
-    const empty = await api("POST", "admin/maps/9003/collisions/batch", { token: adminToken, zoneId: ADMIN_ZONE, body: { polygons: [] } });
+    const empty = await api("POST", `admin/maps/${mapCId}/collisions/batch`, { token: adminToken, zoneId: ADMIN_ZONE, body: { polygons: [] } });
     check(empty.status === 400 && empty.message.includes("至少要有一块"), "空数组 → 400（文案说清「至少要有一块」）", `${empty.status} ${empty.message}`);
 
-    const tooMany = await api("POST", "admin/maps/9003/collisions/batch", {
+    const tooMany = await api("POST", `admin/maps/${mapCId}/collisions/batch`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { polygons: Array.from({ length: 501 }, () => POLY_A) },
@@ -292,10 +296,10 @@ function samePolygons(actual, expected) {
     const unknownMap = await api("POST", "admin/maps/9999/collisions/batch", { token: adminToken, zoneId: ADMIN_ZONE, body: { polygons: [POLY_A] } });
     check(unknownMap.status === 404 && unknownMap.code === 50032, "图不存在 → 404 / 50032", `${unknownMap.status}/${unknownMap.code}`);
 
-    const badMode = await api("POST", "admin/maps/9003/collisions/batch", { token: adminToken, zoneId: ADMIN_ZONE, body: { polygons: [POLY_A], mode: "merge" } });
+    const badMode = await api("POST", `admin/maps/${mapCId}/collisions/batch`, { token: adminToken, zoneId: ADMIN_ZONE, body: { polygons: [POLY_A], mode: "merge" } });
     check(badMode.status === 400, "mode 只认 append / replace（乱传 → 400）", `${badMode.status}`);
 
-    const afterC = await api("GET", "admin/maps/9003", { token: adminToken, zoneId: ADMIN_ZONE });
+    const afterC = await api("GET", `admin/maps/${mapCId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(afterC.data && afterC.data.collisions.length === 0, "被拒的请求都没有在 C 图留下数据", afterC.data && afterC.data.collisions.length);
 
     //#endregion

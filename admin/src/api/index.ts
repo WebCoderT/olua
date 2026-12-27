@@ -48,6 +48,8 @@ export {
   monsterCardStarsApi,
   cardLevelsApi,
   returnStonesApi,
+  dungeonsApi,
+  chatCommandsApi,
   teleportsApi,
   worldMapApi,
   itemsApi,
@@ -216,7 +218,7 @@ export {
   titleMeta,
   titleText,
 } from "./gameData";
-export type { GrowthStepMeta, MonsterInfo, NpcInfo } from "./gameData";
+export type { GrowthKey, GrowthStepMeta, MonsterInfo, NpcInfo } from "./gameData";
 // 地图名录（#573）：名字只在服务端，这里只是「拉一次 + 进程内缓存」的读口
 export { ensureMapCatalog, mapCatalogLoaded, mapCatalogReady, mapCatalogVersion, mapIds, mapSummary, mapText, refreshMapCatalog, subscribeMapCatalog } from "./mapCatalog";
 // 动画图集清单（#1646）：与地图名录同一个套路，弹窗里同步读，打开就能选

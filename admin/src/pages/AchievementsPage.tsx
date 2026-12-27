@@ -223,7 +223,7 @@ export function AchievementsPage() {
     setSaving(true);
     try {
       if (creating) {
-        await achievementsApi.create({ id: form.id.trim(), ...payload });
+        await achievementsApi.create(payload);
         toastSuccess(`成就「${form.label}」已创建`);
       } else {
         await achievementsApi.update(form.id, payload);
@@ -325,14 +325,11 @@ export function AchievementsPage() {
           }
         >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Field label="成就 id" hint={creating ? "语义串，如 ach_kill_10（创建后不可改）" : "主键，不可修改"}>
-            <Input
-              value={form.id}
-              disabled={!creating}
-              placeholder="ach_kill_10"
-              onChange={(event) => setForm({ ...form, id: event.target.value })}
-            />
-          </Field>
+          {creating ? null : (
+            <Field label="成就 id" hint="服务端生成，不可修改">
+              <Input value={form.id} disabled />
+            </Field>
+          )}
           <Field label="分类">
             <Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value as Category })}>
               <option value="battle">战斗</option>

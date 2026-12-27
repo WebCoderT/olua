@@ -47,6 +47,9 @@ const CONFIG_TABLES = Object.freeze([
   "combat_weights",
   "drop_tables",
   "drugs",
+  // 副本配置（后台「副本配置」页）：一行 = 一个副本定义（底图 / 模式 / 时限 / 次数 / 通关要求与奖励）。
+  // 配置表 —— 运营配好的副本列表要跟着 git 走，各机器一致；引用 maps / monsters / 物品只在保存时校验
+  "dungeons",
   "equip_aligns",
   "equip_in_aligns",
   "equipment_appearance",
@@ -191,6 +194,8 @@ const RUNTIME_TABLES = Object.freeze([
   // 副本登记簿（#1001 第二刀）：管理端开、实时进程守，行里记「还允不允许进、几时收场」——
   // 世界本身在 world_monsters（slot=i<n>），副本不允许从库恢复，所以这张表只是登记，不进同步文件
   "map_instances",
+  // 副本每日次数（一个角色一个副本一天一行）：运行时状态，绝不进同步文件
+  "dungeon_daily",
   "parties",
   "party_members",
   "quest_progress",

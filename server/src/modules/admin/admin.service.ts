@@ -262,9 +262,9 @@ export class AdminService {
    *
    * 管理端把称号进度改小后，链外档位不该被夹掉 —— 与玩家侧 roles.service 同一判据。
    */
-  private nobleBonusTitleKeys(row: RoleRow): number[] {
+  private nobleBonusTitleKeys(row: RoleRow): string[] {
     const tier = nobleTierOf(row.recharge_total);
-    const titleId = tier ? Math.max(0, Math.floor(Number(tier.titleId) || 0)) : 0;
+    const titleId = tier ? String(tier.titleId ?? "") : "";
     return titleId && this.titles.findById(titleId) ? [titleId] : [];
   }
 
@@ -367,6 +367,14 @@ export class AdminService {
     for (const field of ROLE_PATCH_NUMBER_FIELDS) {
       const value = dto[field];
       if (value !== undefined) next[field] = value;
+    }
+    // 称号（#1727 起键是行 id）：只收库里真实存在的称号，空串 = 未激活
+    if (dto.title !== undefined) {
+      const titleId = dto.title.trim();
+      if (titleId && !this.titles.findById(titleId)) {
+        throw new BizException(BizCode.ROLE_DATA_INVALID, `没有这个称号：${titleId}`);
+      }
+      next.title = titleId;
     }
     // 成长线双槽位（#1406）：管理端把进度（title / soulOfWar）改小后，佩戴 / 生效槽
     // 可能越过新进度的链序 —— 按回落规则与链序夹取写实（与玩家侧 save 同一套纯函数）。

@@ -7,7 +7,6 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  Matches,
   Max,
   MaxLength,
   Min,
@@ -153,11 +152,6 @@ export class GiftPackPageDto extends PageMetaDto {
 
 /** 新建礼包 */
 export class CreateGiftPackDto {
-  @ApiProperty({ description: "礼包 id（小写字母开头，字母数字下划线）", maxLength: 64 })
-  @IsString({ message: "id 必须是字符串" })
-  @Matches(GIFT_PACK_ID_PATTERN, { message: "id 只能用小写字母、数字与下划线，且以字母开头" })
-  id!: string;
-
   @ApiProperty({ description: "名称", maxLength: GIFT_PACK_LABEL_MAX })
   @IsString({ message: "名称必须是字符串" })
   @MinLength(1, { message: "名称不能为空" })

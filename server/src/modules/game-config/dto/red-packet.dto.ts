@@ -1,9 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import {
   RED_PACKET_AMOUNT_MAX,
-  RED_PACKET_ID_PATTERN,
   RED_PACKET_SELL_PRICE_MAX,
   RED_PACKET_STACK_MAX,
 } from "../../../common/constants/red-packets";
@@ -68,17 +67,12 @@ export class RedPacketPageDto extends PageMetaDto {
   list: RedPacketDto[];
 }
 
-/** 新建红包：只填额度就能建，其余按额度派生 */
+/** 新建红包：只填额度就能建（id 由服务端分配 UUID），名称 / 描述按额度派生 */
 export class CreateRedPacketDto {
   @ApiPropertyOptional({
     description: "物品 id（缺省 = red_packet_<额度>）；小写字母开头、字母数字下划线",
     maxLength: 64,
   })
-  @IsOptional()
-  @IsString({ message: "id 必须是字符串" })
-  @Matches(RED_PACKET_ID_PATTERN, { message: "id 只能用小写字母、数字与下划线，且以字母开头" })
-  id?: string;
-
   @ApiProperty({
     description: "红包额度（人民币「元」；使用后按兑换比例换成绑定元宝，并按这个数累进充值额度）",
     minimum: 1,

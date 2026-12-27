@@ -268,8 +268,8 @@ async function api(method, path, options = {}) {
     const createdEquipment = created.data && created.data.equipment;
     check(created.code === 0 && !!createdEquipment && createdEquipment.slot === "cloth", "建出第一件装备", `${created.status}/${created.message}`);
     check(
-      !!createdEquipment && typeof createdEquipment.id === "string" && createdEquipment.id.startsWith("cloth_"),
-      "缺省 id 按「部位_序号」生成（cloth_1）",
+      !!createdEquipment && typeof createdEquipment.id === "string" && /^[0-9a-f-]{36}$/.test(createdEquipment.id),
+      "id 由服务端分配为 UUID（不再按部位_序号 生成）",
       createdEquipment && createdEquipment.id,
     );
     check(created.data && created.data.variants === 0, "不生成变体行（连 p0s0 最基础变体也不落）", `${created.data && created.data.variants}`);

@@ -27,7 +27,7 @@ export class EffectRepository {
 
   /** 全量（技能 DTO 展开伴随特效时一次读全表建 Map，避免 N+1） */
   listAll(): EffectRow[] {
-    return this.db.all<EffectRow>("SELECT * FROM effects ORDER BY id ASC");
+    return this.db.all<EffectRow>("SELECT * FROM effects ORDER BY rowid ASC");
   }
 
   /** 分页检索（默认最近更新的在前） */
@@ -47,17 +47,18 @@ export class EffectRepository {
     return this.db.count(`SELECT COUNT(1) AS total FROM effects ${clause}`, params);
   }
 
-  findById(id: number): EffectRow | undefined {
+  findById(id: string): EffectRow | undefined {
     return this.db.get<EffectRow>("SELECT * FROM effects WHERE id = ?", [id]);
   }
 
-  /** 新增，返回自增 id */
-  insert(row: Omit<EffectRow, "id">): number {
-    return this.db.insertReturningId(
+  /** 新增（行 id 由调用方生成并给出） */
+  insert(row: EffectRow): void {
+    this.db.run(
       `INSERT INTO effects
-         (name, resource, action, play_mode, duration, layer, offsets, scale, note, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, name, resource, action, play_mode, duration, layer, offsets, scale, note, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
+        row.id,
         row.name,
         row.resource,
         row.action,
@@ -94,7 +95,7 @@ export class EffectRepository {
     );
   }
 
-  remove(id: number): { changes: number } {
+  remove(id: string): { changes: number } {
     return this.db.execute("DELETE FROM effects WHERE id = ?", [id]);
   }
 
@@ -105,7 +106,7 @@ export class EffectRepository {
    * 一列）；#1685 起状态行自己的身上特效（`statuses.effect_id`）也算引用 —— 漏掉这一路
    * 的表现是「状态的特效被删了」，而状态页上那行仍然指着旧 id。
    */
-  countReferences(id: number): number {
+  countReferences(id: string): number {
     const skills = this.db.count(
       "SELECT COUNT(1) AS total FROM skills WHERE effect_id = ?",
       [id],
@@ -125,21 +126,21 @@ export class EffectRepository {
    * 那不是重复，是该删两次引用。拒删文案要能指出是哪一栏，所以 `slot` 跟着回来，
    * 让调用方拼「（动作伴随）」这种后缀；只给 id 的话运营得自己猜。
    */
-  referencingSkills(id: number): Array<{ id: string; label: string; slot: string }> {
+  referencingSkills(id: string): Array<{ id: string; label: string; slot: string }> {
     return this.db.all<{ id: string; label: string; slot: string }>(
       `SELECT id, label,
               CASE WHEN effect_id = ? THEN 'effect' ELSE 'target' END AS slot
          FROM skills
         WHERE effect_id = ? OR target_effect_id = ?
-        ORDER BY id ASC`,
+        ORDER BY rowid ASC`,
       [id, id, id],
     );
   }
 
   /** 引用此特效的状态（#1685：身上持续特效也是这里的一条记录） */
-  referencingStatuses(id: number): Array<{ id: string; label: string }> {
+  referencingStatuses(id: string): Array<{ id: string; label: string }> {
     return this.db.all<{ id: string; label: string }>(
-      "SELECT id, label FROM statuses WHERE effect_id = ? ORDER BY id ASC",
+      "SELECT id, label FROM statuses WHERE effect_id = ? ORDER BY rowid ASC",
       [id],
     );
   }

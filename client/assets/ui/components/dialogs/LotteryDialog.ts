@@ -60,7 +60,7 @@ export default class LotteryDialog extends BaseDialog {
   /** 奖池（打开时拉一次；服务端已按 sort_order 排好序） */
   private pools: LotteryPoolView[] = [];
   /** 当前池 id（页签键 = 池 id 的字符串形式） */
-  private activePoolId = 0;
+  private activePoolId = "";
   /** 当前页（#2031 分页：切池重置到第一页；页码夹进 [0, pageCount-1]） */
   private page = 0;
   /** 奖品格子池：一次建满 pageSize，切池 / 翻页只填数据不重建 */
@@ -94,7 +94,7 @@ export default class LotteryDialog extends BaseDialog {
     this.frame = null;
     this.tabView = null;
     this.pools = [];
-    this.activePoolId = 0;
+    this.activePoolId = "";
     this.page = 0;
     this.cells = [];
     this.drawing = false;
@@ -133,7 +133,7 @@ export default class LotteryDialog extends BaseDialog {
     const info = await LotteryService.loadLottery();
     if (seq !== this.refreshSeq || !this.frame || !isValid(this.frame.node)) return;
     this.pools = info?.pools ?? [];
-    this.activePoolId = this.pools[0]?.id ?? 0;
+    this.activePoolId = this.pools[0]?.id ?? "";
     this.applyTabs();
     this.render();
   }
@@ -148,12 +148,12 @@ export default class LotteryDialog extends BaseDialog {
       keys: this.pools.map((pool) => `${pool.id}`),
       texts: this.pools.map((pool) => pool.name),
       active: `${this.activePoolId}`,
-      onSelect: (key) => this.selectPool(Number(key)),
+      onSelect: (key) => this.selectPool(key),
     });
   }
 
   /** 切到某奖池：换页签高亮 + 回到第一页（原窗始终是池视图，#1989） */
-  private selectPool(poolId: number) {
+  private selectPool(poolId: string) {
     if (this.activePoolId === poolId) return;
     this.activePoolId = poolId;
     this.page = 0;
@@ -352,7 +352,7 @@ export default class LotteryDialog extends BaseDialog {
   }
 
   /** 按 id 找池（找不到 = 弹窗开着时池被后台停用 / 删除，按空池处理） */
-  private poolOf(poolId: number): LotteryPoolView | null {
+  private poolOf(poolId: string): LotteryPoolView | null {
     return this.pools.find((pool) => pool.id === poolId) ?? null;
   }
 

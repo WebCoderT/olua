@@ -197,7 +197,9 @@ function emptyServerValueOf(field: string, stored?: Record<string, unknown>): un
   // 进度本身缺键按 0（与 upgradeGrowth 的容错同一口径）
   if ((SERVER_GROWTH_WEAR_FIELDS as readonly string[]).includes(field) && stored) {
     const isTitle = field === "titleWorn" || field === "titleEffective";
-    const progress = Math.max(0, Math.floor(Number(stored[isTitle ? "title" : "soulOfWar"]) || 0));
+    // 称号的进度是行 id（UUID 字符串，空串 = 未获得）；战魂是阶数
+    if (isTitle) return typeof stored.title === "string" ? stored.title : "";
+    const progress = Math.max(0, Math.floor(Number(stored.soulOfWar) || 0));
     if (field === "soulWorn") return stored.soulShow === true ? progress : 0;
     return progress;
   }

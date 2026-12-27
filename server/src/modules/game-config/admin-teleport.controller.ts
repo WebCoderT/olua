@@ -106,10 +106,10 @@ export class AdminTeleportController {
       "- 改模板会同步影响所有引用它的地图放置（显示名在放置里单独存，不会被覆盖）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "模板 id（自增主键）" })
+  @ApiParam({ name: "id", description: "模板 id（UUID）" })
   @ApiDataResponse(TeleportDto, { description: "更新后的模板" })
   update(@Param("id") id: string, @Body() dto: UpdateTeleportDto): TeleportDto {
-    return this.gameConfigService.updateTeleport(Number(id), dto);
+    return this.gameConfigService.updateTeleport(id, dto);
   }
 
   @Delete(":id")
@@ -122,9 +122,9 @@ export class AdminTeleportController {
       "`id` 不存在 → 404（`50052`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "传送点 id（自增主键）" })
+  @ApiParam({ name: "id", description: "传送点 id（UUID）" })
   @ApiDataResponse(RemoveTeleportResultDto, { description: "删掉了几行" })
   remove(@Param("id") id: string): RemoveTeleportResultDto {
-    return this.gameConfigService.removeTeleport(Number(id));
+    return this.gameConfigService.removeTeleport(id);
   }
 }

@@ -77,14 +77,8 @@ export class SaveQuestChainDto {
   sortOrder?: number;
 }
 
-/** 新建链（id 必填，不复用删除的 id） */
-export class CreateQuestChainDto extends SaveQuestChainDto {
-  @ApiProperty({ description: "链 id（唯一，重复 → 40000）" })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(32)
-  id!: string;
-}
+/** 新建链（id 由服务端生成 UUID，不用传） */
+export class CreateQuestChainDto extends SaveQuestChainDto {}
 
 /**
  * 整链重排（#2183）

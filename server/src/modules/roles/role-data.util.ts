@@ -46,7 +46,7 @@ export interface RoleIndexFields {
 
 /** 管理端可直接改的「数据内的常用数值字段」（其余字段属于游戏运行时细节，管理端不动）。
  *  货币收敛（#843、#844）后只有 bindGold 一种，旧币种字段已删。 */
-export const ROLE_PATCH_NUMBER_FIELDS = ["bindGold", "exp", "soulOfWar", "title", "rank"] as const;
+export const ROLE_PATCH_NUMBER_FIELDS = ["bindGold", "exp", "soulOfWar", "rank"] as const;
 
 //#region 结构化字段（管理端可改的那部分运行时数据）
 

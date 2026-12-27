@@ -64,8 +64,8 @@ export interface RoleAttributeSource {
   equipments?: Record<string, { id?: unknown } | null> | null;
   /** 战魂等级（0 = 未激活）。#1406 起这里读的是**属性生效槽**（见 `roleAttributeSourceOf`） */
   soulOfWar?: number;
-  /** 称号等级（0 = 未激活）。#1406 起这里读的是**属性生效槽**（见 `roleAttributeSourceOf`） */
-  title?: number;
+  /** 称号（行 id；空串 = 未激活）。#1406 起这里读的是**属性生效槽**（见 `roleAttributeSourceOf`） */
+  title?: string | null;
   /** 军衔阶数（0 = 未授衔） */
   rank?: number;
   /**
@@ -95,7 +95,7 @@ export interface RoleAttributeSource {
 export function roleAttributeSourceOf(level: number, data: Record<string, unknown>): RoleAttributeSource {
   // 双槽位（#1406）：属性按**生效槽**算，缺键（老档）回落进度 —— 写入侧已保证槽位合法，
   // 读侧只做缺键回落兜底。0 也是合法的进度值（未激活），不能被 `??` 误伤（number ?? number 恒取前者）
-  const titleEffective = pickWearLevel(data, "titleEffective", "title");
+  const titleEffective = pickWearKey(data, "titleEffective", "title");
   const soulEffective = pickWearLevel(data, "soulEffective", "soulOfWar");
   return {
     // 转生（#2073）：等级曲线按**累计等级**取值 —— 1 转 1 级 = 61 级属性。
@@ -131,6 +131,13 @@ export function pickWearLevel(data: Record<string, unknown>, wearField: string, 
   const wear = data[wearField];
   if (typeof wear === "number" && Number.isFinite(wear)) return wear;
   return typeof data[progressField] === "number" ? (data[progressField] as number) : undefined;
+}
+
+/** `pickWearLevel` 的字符串版（称号的档位键是行 id = UUID） */
+export function pickWearKey(data: Record<string, unknown>, wearField: string, progressField: string): string | undefined {
+  const wear = data[wearField];
+  if (typeof wear === "string" && wear) return wear;
+  return typeof data[progressField] === "string" && data[progressField] ? (data[progressField] as string) : undefined;
 }
 
 /** 汇总结果（八项战斗属性 + 战斗力 + 暴击两项） */

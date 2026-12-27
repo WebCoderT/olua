@@ -73,6 +73,7 @@ import StatusIconView from "./components/common/StatusIconView";
 import WarehouseGridView from "./components/panel/WarehouseGridView";
 import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
+import MapTransition from "./core/storage/map-transition";
 import SceneManager from "./core/SceneManager";
 import LayerManager from "./core/LayerManager";
 import ActorYSort from "./core/ActorYSort";
@@ -842,6 +843,10 @@ export class Game extends Component {
     // 世界权威（#35）：world 帧的快照由怪物管理器与场上节点做差量合并（播种落场/重生补场）
     // 地面掉落物也在这一帧里（#802）：进图 / 断线重连**先清再按快照重建**，旧图的东西不跟过来
     CombatChannel.onWorld = (snapshot) => {
+      // 服务端发起的换图（聊天指令测试进副本 / 副本收场送回原图）：快照里的图不是角色记录的
+      // 当前图，说明服务端已经把人挪过去了 —— 本地跟着重载场景，旧场景不用再套这份快照
+      //（新场景的 worldJoin 会拿新图的权威全量；副本房会留在原来那一场）。
+      if (MapTransition.relocateByServer(snapshot.mapId)) return;
       MonsterManager.applyWorldState(snapshot);
       DropManager.applySnapshot(snapshot.drops, snapshot.mapId);
     };

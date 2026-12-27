@@ -31,7 +31,7 @@ export class GiftPackRepository {
 
   /** 全部行（配置快照 / 客户端物品索引用） */
   listAll(): GiftPackRow[] {
-    return this.db.all<GiftPackRow>("SELECT * FROM gift_packs ORDER BY id ASC");
+    return this.db.all<GiftPackRow>("SELECT * FROM gift_packs ORDER BY rowid ASC");
   }
 
   list(options: GiftPackListOptions): GiftPackRow[] {

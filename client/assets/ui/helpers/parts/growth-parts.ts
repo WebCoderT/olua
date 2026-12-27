@@ -59,12 +59,13 @@ export function formatSoulAttributeDiff(current: number | [number, number], next
    * （addClip 同名覆盖，见 AnimationHelper.play），tier<=0 时只切 active=false 隐藏。
    * 宿主下没有 title_show（老结构 / prefab 改坏）直接抛错，不再回退新建。
    */
-  export function mountTitleShow(head: Node, tier: number): Node | null {
+  export function mountTitleShow(head: Node, tier: string): Node | null {
     const existing = head.getChildByName("title_show");
     if (!existing || !isValid(existing, true)) {
       throw new Error("[title-show] BasicRole prefab missing title_show (fail fast)");
     }
-    const hidden = !Number.isFinite(tier) || tier <= 0;
+    // 称号键是行 id（UUID 字符串）：空串 = 未佩戴
+    const hidden = !tier;
     const config = hidden ? null : getTitleLevel(tier);
 
     existing.active = !hidden && !!config;

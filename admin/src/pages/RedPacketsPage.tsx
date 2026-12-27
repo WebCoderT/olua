@@ -140,7 +140,6 @@ export function RedPacketsPage() {
       sellPrice: form.sellPrice,
       bindOnDrop: form.bindOnDrop,
     };
-    if (form.id.trim()) body.id = form.id.trim();
     if (form.label.trim()) body.label = form.label.trim();
     if (form.description.trim()) body.description = form.description.trim();
     if (form.icon.trim()) body.icon = form.icon.trim();
@@ -334,12 +333,8 @@ export function RedPacketsPage() {
             />
           </Field>
 
-          {creating ? (
-            <Field label="id" hint="留空 = 按额度派生（推荐）；小写字母开头，只能用小写字母 / 数字 / 下划线">
-              <Input value={form.id} placeholder="留空自动生成，如 red_packet_6" onChange={(event) => setForm({ ...form, id: event.target.value })} />
-            </Field>
-          ) : (
-            <Field label="id" hint="主键，创建后不可修改（背包里按它引用）">
+          {creating ? null : (
+            <Field label="id" hint="主键（UUID），创建后不可修改（背包里按它引用）">
               <Input value={form.id} disabled />
             </Field>
           )}

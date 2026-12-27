@@ -100,8 +100,11 @@ function roleData(dbPath, roleId) {
     const atk = await adm("POST", "/api/admin/monster-cards", { monsterId: "m_atk", attrKey: "physicalAttack", maxStar: 5 });
     const crit = await adm("POST", "/api/admin/monster-cards", { monsterId: "m_crit", attrKey: "critRate", maxStar: 5 });
     check(hp.body?.code === 0 && atk.body?.code === 0 && crit.body?.code === 0, "三张不同属性键的卡建好");
-    // 2 星规则：+10 血 / +3 物攻 / +0.05 暴击率
-    for (const [id, value] of [["card_m_hp", 10], ["card_m_atk", 3], ["card_m_crit", 5]]) {
+    const hpId = hp.body?.data?.id;
+    const atkId = atk.body?.data?.id;
+    const critId = crit.body?.data?.id;
+    // 2 星规则：+10 血 / +3 物攻 / +0.05 暴击率（卡片 id 由服务端生成 UUID）
+    for (const [id, value] of [[hpId, 10], [atkId, 3], [critId, 5]]) {
       const r = await adm("POST", `/api/admin/monster-card-stars/${id}/2`, { materials: [], attrValue: value });
       check(r.body?.code === 0, `${id} 的 2 星规则配好`, JSON.stringify(r.body).slice(0, 120));
     }
@@ -125,7 +128,7 @@ function roleData(dbPath, roleId) {
 
     console.log("\n三、设持有数量 → 存档重算");
     // 5 张 = 2 星（默认门槛 1/5/20...）；三张卡各给 5 张
-    for (const id of ["card_m_hp", "card_m_atk", "card_m_crit"]) {
+    for (const id of [hpId, atkId, critId]) {
       const r = await adm("PUT", `/api/admin/card-levels/role/${roleId}/card/${id}`, { count: 5 });
       check(r.body?.code === 0, `设定 ${id} 数量为 5`, JSON.stringify(r.body).slice(0, 120));
     }
@@ -140,7 +143,7 @@ function roleData(dbPath, roleId) {
     check(after.data.cardAttributes !== before.data.cardAttributes, "cardAttributes 随持有量变化（不复用旧对象）");
 
     console.log("\n四、减量后回落（不留旧值）");
-    const zeroRes = await adm("PUT", `/api/admin/card-levels/role/${roleId}/card/card_m_hp`, { count: 0 });
+    const zeroRes = await adm("PUT", `/api/admin/card-levels/role/${roleId}/card/${hpId}`, { count: 0 });
     const reduced = roleData(dbPath, roleId);
     check(reduced.data.cardAttributes.maxHp === 0, "血量卡减到 0 后加成归零", JSON.stringify(reduced.data.cardAttributes));
     check(reduced.data.cardAttributes.maxHp === 0 && reduced.data.cardAttributes.physicalAttack === 3 && reduced.data.cardAttributes.critRate === 5, "减量后血量归零、另两卡不变", JSON.stringify(reduced.data.cardAttributes));

@@ -205,8 +205,12 @@ const ASSIGNMENT_EXCEPTIONS = [
     why: "读档结构补齐（老档 6 格 / 建号 0 格 → 10 格），绑定值仍来自服务端存档；设键写只走 shortcut-key 接口",
   },
   {
-    // #1406 双槽位读档兜底：老档没有槽位键时回落（title 系回落升级进度、soulWorn 回落旧 soulShow 勾选语义）
-    // 与服务端 emptyServerValueOf 的回落口径一字不差（缺键读档 = 迁移，不是本地造数据）
+    file: "ui/core/storage/role-cache.ts",
+    field: "title",
+    match: 'role.title = "";',
+    why: "旧本地缓存里的 title 可能是已下线的数字序号（前 UUID 时代）—— 按「未佩戴称号」清洗；称号读写仍只走服务端存档 / 接口",
+  },
+  {
     file: "ui/core/storage/role-cache.ts",
     field: "titleWorn",
     match: "role.titleWorn = role.title;",

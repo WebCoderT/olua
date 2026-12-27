@@ -35,6 +35,7 @@ process.env.LOG_REQUESTS = "false";
 // 轮询重装关掉：这一套不验实时帧，别让定时器插进来
 process.env.REALTIME_ROLE_SYNC_MS = "0";
 
+const { randomUUID } = require("node:crypto");
 const { NestFactory } = require("@nestjs/core");
 const { AppModule } = require("../dist/app.module");
 const { AllExceptionsFilter } = require("../dist/common/filters/all-exceptions.filter");
@@ -188,14 +189,20 @@ async function startApp() {
 
     group("准备：红包行 + 兑换比例（奖池物品校验要认得出它们）");
 
-    for (const [id, amount] of [["red_packet_6", 6], ["red_packet_10", 10], ["red_packet_100", 100]]) {
+    const packets = {};
+    for (const amount of [6, 10, 100]) {
       const packet = await api("POST", "admin/red-packets", {
         token: adminToken,
         zoneId: ADMIN_ZONE,
-        body: { amountYuan: amount, id, label: `${amount} 元红包` },
+        body: { amountYuan: amount, label: `${amount} 元红包` },
       });
-      check(packet.code === 0, `建 ${id}`, packet.message);
+      check(packet.code === 0, `建 ${amount} 元红包`, packet.message);
+      packets[amount] = packet.data && packet.data.id;
+      check(typeof packets[amount] === "string" && /^[0-9a-f-]{36}$/.test(packets[amount]), `${amount} 元红包 id 由服务端分配 UUID`, String(packets[amount]));
     }
+    const RP6 = packets[6];
+    const RP10 = packets[10];
+    const RP100 = packets[100];
 
     const rate = await api("PUT", "admin/exchange-rate", {
       token: adminToken,
@@ -211,8 +218,8 @@ async function startApp() {
       // 不扩格的话抽奖入包一格都找不到，全变成 20012
       body: {
         bag: [
-          { row: 0, col: 0, id: "red_packet_100", count: 1 },
-          { row: 3, col: 5, id: "red_packet_6", count: 1 },
+          { row: 0, col: 0, id: RP100, count: 1 },
+          { row: 3, col: 5, id: RP6, count: 1 },
         ],
       },
     });
@@ -329,14 +336,14 @@ async function startApp() {
         name: "福利池",
         costBindGold: 100,
         items: [
-          { goodId: "red_packet_6", weight: 3, count: 1 },
-          { goodId: "red_packet_10", weight: 1, count: 1 },
+          { goodId: RP6, weight: 3, count: 1 },
+          { goodId: RP10, weight: 1, count: 1 },
         ],
       },
     });
     check(createdA.code === 0, "建福利池（cost 100，两件奖品）", createdA.message);
     const poolA = createdA.data && createdA.data.id;
-    check(Number.isInteger(poolA) && poolA > 0, "池 id 由服务端分配（正整数）", poolA);
+    check(typeof poolA === "string" && /^[0-9a-f-]{36}$/.test(poolA), "池 id 由服务端分配 UUID", String(poolA));
     checkEqual(createdA.data && createdA.data.enabled, true, "缺省启用");
     checkEqual(createdA.data && createdA.data.dailyLimit, 0, "缺省不限抽");
     checkEqual(createdA.data && createdA.data.itemCount, 2, "物品数回 2");
@@ -346,7 +353,7 @@ async function startApp() {
     const ghost = await api("POST", "admin/lottery/pools", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { name: "幽灵池", costBindGold: 1, items: [{ goodId: "no_such_good", weight: 1, count: 1 }] },
+      body: { name: "幽灵池", costBindGold: 1, items: [{ goodId: randomUUID(), weight: 1, count: 1 }] },
     });
     checkEqual(ghost.status, 409, "物品 id 查不到 → 409（配了抽不出来，必须当场拦）");
     checkEqual(ghost.code, 50166, "码是 50166（奖池物品不合法）");
@@ -358,8 +365,8 @@ async function startApp() {
         name: "重复池",
         costBindGold: 1,
         items: [
-          { goodId: "red_packet_6", weight: 1, count: 1 },
-          { goodId: "red_packet_6", weight: 2, count: 1 },
+          { goodId: RP6, weight: 1, count: 1 },
+          { goodId: RP6, weight: 2, count: 1 },
         ],
       },
     });
@@ -369,7 +376,7 @@ async function startApp() {
     const poolB = await api("POST", "admin/lottery/pools", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { name: "限抽池", costBindGold: 10, dailyLimit: 2, items: [{ goodId: "red_packet_6", weight: 1, count: 1 }] },
+      body: { name: "限抽池", costBindGold: 10, dailyLimit: 2, items: [{ goodId: RP6, weight: 1, count: 1 }] },
     });
     check(poolB.code === 0, "建限抽池（cost 10，日限 2）", poolB.message);
 
@@ -386,16 +393,16 @@ async function startApp() {
       zoneId: ADMIN_ZONE,
       body: {
         items: [
-          { goodId: "red_packet_6", weight: 1, count: 1 },
-          { goodId: "red_packet_100", weight: 1, count: 1 },
+          { goodId: RP6, weight: 1, count: 1 },
+          { goodId: RP100, weight: 1, count: 1 },
         ],
       },
     });
     check(replaced.code === 0, "PUT 物品清单整份替换（3:1 → 1:1，拿走 red_packet_10）", replaced.message);
     const idsReplaced = ((replaced.data && replaced.data.items) || []).map((item) => item.goodId).sort().join(",");
-    checkEqual(idsReplaced, "red_packet_100,red_packet_6", "替换后清单里只剩两件（red_packet_10 已被拿走）");
+    checkEqual(idsReplaced, [RP6, RP100].sort().join(","), "替换后清单里只剩两件（10 元红包已被拿走）");
     const orderReplaced = ((replaced.data && replaced.data.items) || []).map((item) => item.goodId).join(",");
-    checkEqual(orderReplaced, "red_packet_6,red_packet_100", "清单按提交顺序返回（#2051 起数组顺序 = 展示顺序）");
+    checkEqual(orderReplaced, `${RP6},${RP100}`, "清单按提交顺序返回（#2051 起数组顺序 = 展示顺序）");
     const chancesReplaced = ((replaced.data && replaced.data.items) || []).map((item) => item.chancePct);
     checkEqual(chancesReplaced.join(","), "50,50", "1:1 → 概率各 50%（替换清单后概率当场重算）");
 
@@ -423,9 +430,9 @@ async function startApp() {
         name: "顺序池",
         costBindGold: 1,
         items: [
-          { goodId: "red_packet_100", weight: 1, count: 1 },
-          { goodId: "red_packet_6", weight: 9, count: 1, isGrand: true },
-          { goodId: "red_packet_10", weight: 1, count: 1 },
+          { goodId: RP100, weight: 1, count: 1 },
+          { goodId: RP6, weight: 9, count: 1, isGrand: true },
+          { goodId: RP10, weight: 1, count: 1 },
         ],
       },
     });
@@ -433,7 +440,7 @@ async function startApp() {
     const orderPoolId = orderPool.data && orderPool.data.id;
     const idsOf = (payload) => ((payload && payload.items) || []).map((item) => item.goodId).join(",");
     const grandOf = (payload) => ((payload && payload.items) || []).map((item) => (item.isGrand ? 1 : 0)).join(",");
-    checkEqual(idsOf(orderPool.data), "red_packet_100,red_packet_6,red_packet_10", "新建回执按提交顺序（不再按权重降序）");
+    checkEqual(idsOf(orderPool.data), `${RP100},${RP6},${RP10}`, "新建回执按提交顺序（不再按权重降序）");
     checkEqual(grandOf(orderPool.data), "0,1,0", "只有中间那件是大奖");
 
     // 拖拽等价操作：把第 3 行拖到最前，同时把大奖换给它
@@ -442,23 +449,23 @@ async function startApp() {
       zoneId: ADMIN_ZONE,
       body: {
         items: [
-          { goodId: "red_packet_10", weight: 1, count: 1, isGrand: true },
-          { goodId: "red_packet_100", weight: 1, count: 1 },
-          { goodId: "red_packet_6", weight: 9, count: 1 },
+          { goodId: RP10, weight: 1, count: 1, isGrand: true },
+          { goodId: RP100, weight: 1, count: 1 },
+          { goodId: RP6, weight: 9, count: 1 },
         ],
       },
     });
     check(reordered.code === 0, "整份替换按新顺序保存", reordered.message);
-    checkEqual(idsOf(reordered.data), "red_packet_10,red_packet_100,red_packet_6", "回执顺序 = 提交顺序");
+    checkEqual(idsOf(reordered.data), `${RP10},${RP100},${RP6}`, "回执顺序 = 提交顺序");
     checkEqual(grandOf(reordered.data), "1,0,0", "大奖跟着搬到最后改的那一行");
 
     const orderDetail = await api("GET", `admin/lottery/pools/${orderPoolId}`, { token: adminToken, zoneId: ADMIN_ZONE });
-    checkEqual(idsOf(orderDetail.data), "red_packet_10,red_packet_100,red_packet_6", "重新读库仍是这个顺序（sort_order 真的落库）");
+    checkEqual(idsOf(orderDetail.data), `${RP10},${RP100},${RP6}`, "重新读库仍是这个顺序（sort_order 真的落库）");
 
     // 玩家侧同序：客户端照数组顺序摆格子，服务端这张清单就是玩家看到的顺序
     const infoOrder = await api("GET", `roles/${roleId}/lottery`, { token: playerToken });
     const viewOrder = ((infoOrder.data && infoOrder.data.pools) || []).find((pool) => pool.id === orderPoolId);
-    checkEqual(idsOf(viewOrder), "red_packet_10,red_packet_100,red_packet_6", "玩家侧下发顺序与管理端一致");
+    checkEqual(idsOf(viewOrder), `${RP10},${RP100},${RP6}`, "玩家侧下发顺序与管理端一致");
 
     // 两枚大奖：语义矛盾（玩家端只有一个大奖位），直接 409 且不落库
     const twoGrand = await api("PUT", `admin/lottery/pools/${orderPoolId}/items`, {
@@ -466,15 +473,15 @@ async function startApp() {
       zoneId: ADMIN_ZONE,
       body: {
         items: [
-          { goodId: "red_packet_100", weight: 1, count: 1, isGrand: true },
-          { goodId: "red_packet_6", weight: 1, count: 1, isGrand: true },
+          { goodId: RP100, weight: 1, count: 1, isGrand: true },
+          { goodId: RP6, weight: 1, count: 1, isGrand: true },
         ],
       },
     });
     checkEqual(twoGrand.status, 409, "两件都标大奖 → 409");
     checkEqual(twoGrand.code, 50166, "码是 50166（与「物品不合法」同一码）");
     const afterReject = await api("GET", `admin/lottery/pools/${orderPoolId}`, { token: adminToken, zoneId: ADMIN_ZONE });
-    checkEqual(idsOf(afterReject.data), "red_packet_10,red_packet_100,red_packet_6", "被拒的请求不改库（清单原样）");
+    checkEqual(idsOf(afterReject.data), `${RP10},${RP100},${RP6}`, "被拒的请求不改库（清单原样）");
 
     //#endregion
 
@@ -509,7 +516,7 @@ async function startApp() {
     check(draw1.code === 0, "单抽一次", draw1.message);
     const prize1 = draw1.data && draw1.data.results && draw1.data.results[0];
     check(
-      !!prize1 && ["red_packet_6", "red_packet_100"].includes(prize1.goodId) && prize1.count >= 1,
+      !!prize1 && [RP6, RP100].includes(prize1.goodId) && prize1.count >= 1,
       "奖品在清单内（weight 只定概率，结果随机）",
       JSON.stringify(draw1.data && draw1.data.results),
     );
@@ -538,7 +545,7 @@ async function startApp() {
     const expensive = await api("POST", "admin/lottery/pools", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { name: "天价池", costBindGold: 1000000, items: [{ goodId: "red_packet_6", weight: 1, count: 1 }] },
+      body: { name: "天价池", costBindGold: 1000000, items: [{ goodId: RP6, weight: 1, count: 1 }] },
     });
     check(expensive.code === 0, "建天价池（每抽 100 万）", expensive.message);
 
@@ -568,7 +575,7 @@ async function startApp() {
     check(totalCount >= 10, "十连至少发 10 件（同 id 合并后可能更多？不会 —— 每件 count=1，合并后 Σ=10）", totalCount);
     checkEqual(totalCount, 10, "十连 Σcount = 10（逐次独立 roll，每份 count 1）");
     check(
-      merged.every((item) => ["red_packet_6", "red_packet_100"].includes(item.goodId)),
+      merged.every((item) => [RP6, RP100].includes(item.goodId)),
       "十连奖品全部在清单内",
       JSON.stringify(merged),
     );
@@ -630,12 +637,13 @@ async function startApp() {
     const ghostPacket = await api("POST", "admin/red-packets", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { amountYuan: 1, id: "red_packet_9", label: "占位红包" }, // 保留配置行：删了单格上限会回落 99，塞 9999 件会被管理端拒
+      body: { amountYuan: 1, label: "占位红包" }, // 保留配置行：删了单格上限会回落 99，塞 9999 件会被管理端拒
     });
     check(ghostPacket.code === 0, "建占位红包", ghostPacket.message);
+    const RP9 = ghostPacket.data && ghostPacket.data.id;
     const filledCells = [];
     for (let row = 0; row <= 3; row++) {
-      for (let col = 0; col <= 5; col++) filledCells.push({ row, col, id: "red_packet_9", count: 9999 });
+      for (let col = 0; col <= 5; col++) filledCells.push({ row, col, id: RP9, count: 9999 });
     }
     const fillBag = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken,

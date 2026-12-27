@@ -92,7 +92,7 @@ export interface GoodSlotIconRef {
   /** 实体类型，与服务端 `icon_display.kind` 同口径：title / effect */
   kind: string;
   /** 实体行 id（称号 id / 特效 id） */
-  refId: number;
+  refId: string;
   /** resources 相对路径（目录或图集，不含扩展名） */
   src: string;
 }

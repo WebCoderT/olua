@@ -33,7 +33,7 @@ export class MonsterCardRepository {
 
   /** 全部行（配置快照用；顺序 id 升序） */
   listAll(): MonsterCardRow[] {
-    return this.db.all<MonsterCardRow>("SELECT * FROM monster_cards ORDER BY id ASC");
+    return this.db.all<MonsterCardRow>("SELECT * FROM monster_cards ORDER BY rowid ASC");
   }
 
   /** 某一页（管理端列表） */

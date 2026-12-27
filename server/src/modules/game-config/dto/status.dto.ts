@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { CONTROL_FLAG_KEYS, parseControlFlagsJson } from "../../../common/config-json";
 import {
@@ -9,7 +9,6 @@ import {
   parseStatusLevelsJson,
 } from "../../../common/constants/status-level-ratio";
 import { SKILL_OWNER_VALUES, STATUS_SOURCE_VALUES } from "../../../common/constants/game-config";
-import { STATUS_ID_PATTERN, idRuleText } from "../../../common/constants/config-id";
 import { StatusRow } from "../../../database/rows";
 import { EffectDto } from "./effect.dto";
 
@@ -161,7 +160,7 @@ export class StatusDto {
       "身上持续特效：关联的「技能特效」记录 id（#1685；0 = 没配，只在图标栏显示）。" +
       "资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录 —— 状态侧不再有自己的资源路径与挂点",
   })
-  effectId: number;
+  effectId: string;
 
   @ApiPropertyOptional({
     description: "被引用的那条特效记录（id 展开；0 或记录已删 = null）",
@@ -183,7 +182,7 @@ export class StatusDto {
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
-  static from(row: StatusRow, effectsById?: Map<number, EffectDto>): StatusDto {
+  static from(row: StatusRow, effectsById?: Map<string, EffectDto>): StatusDto {
     const dto = new StatusDto();
     dto.id = row.id;
     dto.owner = row.owner;
@@ -194,7 +193,7 @@ export class StatusDto {
     dto.description = row.description;
     // 身上特效（#1685）：id 展开成完整记录，客户端拿到就能播（不用再查一遍）。
     // 记录被删 / 没配 → null；这是状态特效的**唯一**口径
-    dto.effectId = Number(row.effect_id) || 0;
+    dto.effectId = row.effect_id || "";
     dto.effect = dto.effectId ? (effectsById?.get(dto.effectId) ?? null) : null;
     dto.levels = parseLevels(row.levels);
     dto.controlFlags = parseControl(row.control_flags);
@@ -266,9 +265,8 @@ export class UpdateStatusDto {
     minimum: 0,
   })
   @IsOptional()
-  @IsNumber({}, { message: "effectId 必须是数字" })
-  @Min(0, { message: "effectId 不能小于 0" })
-  effectId?: number;
+  @IsString({ message: "effectId 必须是字符串" })
+  effectId?: string;
 
   @ApiPropertyOptional({
     description: `按技能等级的面板属性倍率（整份替换：不传则不改；最多 ${STATUS_LEVEL_MAX} 档）`,
@@ -291,19 +289,12 @@ export class UpdateStatusDto {
 /**
  * 新增状态的入参（#1696）
  *
- * id 按归属分段（`common/constants/config-id`）：角色状态 2000–8999 / 怪物状态 9000–9999，
- * 段位与 `owner` 不一致由 service 拒掉 —— 段位就是归属的另一种写法，填错会配出
- * 「客户端按角色状态挂、怪物 AI 却查不到」的隐形状态。
+ * 行 id 由服务端生成 UUID（运营不填号）；归属由 `owner` 给（缺省 role）。
  *
  * 其余字段继承 `UpdateStatusDto`（可选）：没传的走建行默认值（见 service 的 `createStatus`）。
  */
 export class CreateStatusDto extends UpdateStatusDto {
-  @ApiProperty({ description: "状态 id（角色 2000~8999 / 怪物 9000~9999），如 \"2003\" / \"9003\"" })
-  @IsString({ message: "状态 id 必须是字符串" })
-  @Matches(STATUS_ID_PATTERN, { message: `状态 id 必须是${idRuleText("status")}` })
-  id!: string;
-
-  @ApiPropertyOptional({ description: "归属：role / monster（缺省按 id 段推断）", enum: SKILL_OWNER_VALUES })
+  @ApiPropertyOptional({ description: "归属：role / monster（缺省 role）", enum: SKILL_OWNER_VALUES })
   @IsOptional()
   @IsIn(SKILL_OWNER_VALUES, { message: `owner 必须是 ${SKILL_OWNER_VALUES.join(" / ")} 之一` })
   owner?: string;
