@@ -2,10 +2,10 @@ import { Injectable, Logger } from "@nestjs/common";
 import fs from "node:fs";
 import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
-import { ACQUIRE_CHANNEL_LABELS, AcquireChannel } from "../../common/constants/game-config";
+import { ACQUIRE_CHANNEL_LABELS, AcquireChannel, SkillOwnerValue } from "../../common/constants/game-config";
 import { ICON_DISPLAY_KIND } from "../../common/constants/icon-display";
-import { ConfigOwnerValue } from "../../common/constants/config-id";
 import { BizException } from "../../common/errors/biz.exception";
+
 import { newId as newUuid } from "../../common/utils/id.util";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { RankRepository, RankListOptions } from "../../database/repositories/rank.repository";
@@ -3204,15 +3204,14 @@ export class GameConfigService {
    * 这条理由**已经过期**：客户端 `oeccupationSkills` 按配置快照的 `occupation` 重建，
    * 新造一个 `owner=role` 的技能会直接出现在对应职业的技能列表里并可以升级。
    *
-   * id 分段由 `common/constants/config-id` 决定（角色 1000–8999 / 怪物 9000–9999），
-   * `owner` 与段位不一致当场 400 —— 段位就是归属的另一种写法。
+   * 行 id 由服务端分配 UUID（入参里的 id 被忽略）；归属只看 `owner`（缺省 role）。
    *
    * 校验比 update 更严：新行没有历史包袱，直接按合并后的整行全量校验（不像 update 只看
    * 请求有没有动「分类 / 倍率 / 挂载状态」）。
    */
   createSkill(dto: CreateSkillDto): SkillDto {
     const id = newUuid();
-    const owner = (dto.owner as ConfigOwnerValue | undefined) ?? "role";
+    const owner = (dto.owner as SkillOwnerValue | undefined) ?? "role";
     const coefficients = dto.damageCoefficients ?? [];
     const row: SkillRow = {
       id,
@@ -3222,9 +3221,9 @@ export class GameConfigService {
       category: dto.category ?? "0",
       target_type: dto.targetType ?? "1",
       action: dto.action ?? "",
-      // 动作伴随特效（#1742）：新建时可直接带；0 = 不播特效（只播动作）
+      // 动作伴随特效（#1742）：新建时可直接带；空串 = 不播特效（只播动作）
       effect_id: this.effectValue(dto.effectId ?? ""),
-      // 目标伴随特效（#1752）：新建时可直接带；0 = 不播。自身 / 状态技能会被下面
+      // 目标伴随特效（#1752）：新建时可直接带；空串 = 不播。自身 / 状态技能会被下面
       // 的 assertSkillTargetEffect 按 target_type 拒掉
       target_effect_id: this.effectValue(dto.targetEffectId ?? ""),
       // 释放音效（#1767）：新建时可直接带；空串 = 不播（路径同样过 audioPathProblem）
@@ -3556,14 +3555,13 @@ export class GameConfigService {
   /**
    * 新增状态（#1696）
    *
-   * id 分段由 `common/constants/config-id` 决定（角色 2000–8999 / 怪物 9000–9999），
-   * `owner` 与段位不一致当场 400。建行默认值是「一个不参与战斗的纯表现状态」：
+   * 行 id 由服务端分配 UUID（入参里的 id 被忽略），归属只看 `owner`（缺省 role）。建行默认值是「一个不参与战斗的纯表现状态」：
    * 持续 10 秒、来源 skill、无控制、无倍率调整 ——
    * 运营建完进编辑再逐项配（想省事的可以直接在创建时一并带上）。
    */
   createStatus(dto: CreateStatusDto): StatusDto {
     const id = newUuid();
-    const owner = (dto.owner as ConfigOwnerValue | undefined) ?? "role";
+    const owner = (dto.owner as SkillOwnerValue | undefined) ?? "role";
     const row: StatusRow = {
       id,
       owner,

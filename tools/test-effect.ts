@@ -222,7 +222,7 @@ ok("skills 建表只有 effect_id，四个旧槽位列一个都不留", () => {
   const ddlStart = db.indexOf("CREATE TABLE IF NOT EXISTS skills");
   assert.ok(ddlStart >= 0, "skills 建表语句找不到了（本断言读不到）");
   const ddl = db.slice(ddlStart, db.indexOf(");", ddlStart) + 2);
-  assert.ok(/^\s*effect_id\s+INTEGER/m.test(ddl), "skills 建表里没有 effect_id");
+  assert.ok(/^\s*effect_id\s+TEXT/m.test(ddl), "skills 建表里没有 effect_id");
   for (const column of LEGACY_SLOT_COLUMNS) {
     assert.ok(!new RegExp(`\\b${column}\\b`).test(ddl), `skills 建表里还留着 ${column}`);
   }
@@ -255,7 +255,7 @@ ok("配置快照的 skills 列清单同步（四列删、effect_id 进）", () =
 ok("接口只暴露一个 effect / effectId（四个旧字段名不许回来）", () => {
   const dto = fs.readFileSync(path.join(ROOT, "server/src/modules/game-config/dto/skill.dto.ts"), "utf8");
   assert.ok(/^\s*effect: EffectDto \| null;/m.test(dto), "SkillDto 没有 effect 字段");
-  assert.ok(/^\s*effectId\?: number;/m.test(dto), "UpdateSkillDto 没有 effectId 入参");
+  assert.ok(/^\s*effectId\?: string;/m.test(dto), "UpdateSkillDto 没有 effectId 入参");
   for (const name of ["effectAttack", "effectSkill", "effectTarget", "effectArea"]) {
     assert.ok(!new RegExp(`^\\s*${name}\\??:`, "m").test(dto), `DTO 里还有 ${name}`);
   }

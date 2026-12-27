@@ -134,7 +134,7 @@ check(
   "旧五列不完整时整段跳过（搬一半比不搬更糟）",
 );
 check(
-  migrateBody.includes("WHERE effect <> '' AND effect_id = 0"),
+  migrateBody.includes("WHERE effect <> '' AND (effect_id IS NULL OR effect_id = '' OR effect_id = 0)"),
   "只搬「旧值非空且还没关联记录」的行",
 );
 check(
@@ -209,10 +209,10 @@ for (const [name, marker, braceIndex] of [
 //#region 五、引用计数：删特效前必须连状态一起查（否则状态的关联被删成野 id）
 
 const effectRepoSource = read("server/src/database/repositories/effect.repository.ts");
-const countRefsBody = bodyOf(effectRepoSource, "countReferences(id: number): number");
+const countRefsBody = bodyOf(effectRepoSource, "countReferences(id: string): number");
 check(countRefsBody.includes("FROM statuses WHERE effect_id = ?"), "countReferences 把状态的引用也算上");
 check(
-  effectRepoSource.includes("referencingStatuses(id: number)"),
+  effectRepoSource.includes("referencingStatuses(id: string)"),
   "referencingStatuses 存在（拒删文案要点名「状态 9501 xxx」）",
 );
 
@@ -221,9 +221,9 @@ check(
 //#region 六、服务层：不限类别 + 校验不改库
 
 const serviceSource = read("server/src/modules/game-config/game-config.service.ts");
-const effectIdValueBody = bodyOf(serviceSource, "private statusEffectIdValue(id: number): number");
-check(effectIdValueBody.includes("value <= 0) return 0"), "0 / 负数一律归 0（0 = 取消配置）");
-check(effectIdValueBody.includes("effectsRepo.findById"), "非 0 时必须查得到记录");
+const effectIdValueBody = bodyOf(serviceSource, "private statusEffectIdValue(id: string): string");
+check(effectIdValueBody.includes('if (!id) return "";'), "空串一律归空（空串 = 不挂特效）");
+check(effectIdValueBody.includes("effectsRepo.findById"), "非空时必须查得到记录");
 check(effectIdValueBody.includes("PARAM_INVALID"), "查不到 → 40000（不是静默写野 id）");
 check(
   !/category/i.test(effectIdValueBody),
@@ -238,7 +238,7 @@ check(
   "回执把记录展开（客户端不用再查一遍）",
 );
 
-const deleteEffectBody = bodyOf(serviceSource, "deleteEffect(id: number): EffectDeletedDto");
+const deleteEffectBody = bodyOf(serviceSource, "deleteEffect(id: string): EffectDeletedDto");
 check(deleteEffectBody.includes("referencingStatuses"), "删特效前查引用它的状态");
 check(deleteEffectBody.includes("BizException.conflict"), "被引用 → 409（不是 400：请求没错，是东西还在被用）");
 check(deleteEffectBody.includes("状态 ${row.id}"), "拒删文案点名状态 id");
@@ -252,7 +252,7 @@ check(listStatusesBody.includes("effectsMap()"), "列表用同一张记录表展
 
 const dtoSource = read("server/src/modules/game-config/dto/status.dto.ts");
 const statusDtoBody = bodyOf(dtoSource, "export class StatusDto {");
-check(statusDtoBody.includes("effectId: number"), "StatusDto 有 effectId");
+check(statusDtoBody.includes("effectId: string"), "StatusDto 有 effectId");
 check(
   statusDtoBody.includes("effect: EffectDto | null"),
   "StatusDto 的 effect 是记录对象（旧版是资源路径字符串 —— 类型变了就是客户端那半边要跟着改）",
@@ -266,8 +266,8 @@ for (const legacy of ["effectHoldLast", "effectOffsetX", "effectOffsetY", "effec
 }
 
 const updateDtoBody = bodyOf(dtoSource, "export class UpdateStatusDto {");
-check(updateDtoBody.includes("effectId?: number"), "UpdateStatusDto 有 effectId");
-check(updateDtoBody.includes("@Min(0"), "effectId 不许负数（0 才是取消配置）");
+check(updateDtoBody.includes("effectId?: string"), "UpdateStatusDto 有 effectId");
+check(updateDtoBody.includes("@IsString"), "effectId 必须是字符串（UUID / 空串）");
 for (const legacy of ["effectHoldLast", "effectOffsetX", "effectOffsetY", "effectScale"]) {
   check(!updateDtoBody.includes(legacy), `UpdateStatusDto 不再收 ${legacy}（白名单外会被静默剔除，比报错更难发现）`);
 }
@@ -283,8 +283,8 @@ check(statusPage.includes("StatusEffectField"), "状态页有「关联特效」�
 check(statusPage.includes("<AssociationField"), "身上特效走可视化关联字段（AssociationField，#1964）");
 check(/effectAssociationLoader/.test(statusPage) && /resolveEffectById/.test(statusPage), "身上特效共用特效候选源与当前值解析（#1964）");
 check(
-  statusPage.includes("effectId: Number(form.effectId) || 0"),
-  "提交时把字符串转成数字（直接发字符串会被 @IsNumber 挡成 400）",
+  statusPage.includes("effectId: form.effectId"),
+  "提交时原样发字符串（effect_id 现在是 UUID 文本列）",
 );
 for (const legacy of ["effectHoldLast", "effectOffsetX", "effectOffsetY", "effectScale"]) {
   check(!statusPage.includes(legacy), `状态页不再有 ${legacy}`);
@@ -304,7 +304,7 @@ for (const page of ["StatusesPage.tsx", "SkillsPage.tsx", "EffectsPage.tsx"]) {
 
 const configSource = read("client/assets/configs/game-config.ts");
 const statusRowToConfigBody = bodyOf(configSource, "function statusRowToConfig(row: StatusRow): StatusConfig");
-check(statusRowToConfigBody.includes("effectId: Number(row.effectId) || 0"), "快照转换读 effectId");
+check(statusRowToConfigBody.includes('effectId: String(row.effectId ?? "")'), "快照转换读 effectId");
 check(statusRowToConfigBody.includes("toSkillEffect(row.effect)"), "快照转换用的是同一个 toSkillEffect（与技能伴随特效用同一套记录 → 演出配置的转换）");
 
 // StatusManager 的特效装配已收敛到 StatusEffectLayer（#1978）：断言对象跟着搬
@@ -330,7 +330,7 @@ check(monsterManager.includes("placeStatusEffect"), "怪物侧也有按记录摆
 check(monsterManager.includes("getDirectionIndex"), "怪物侧的偏移也按朝向取");
 
 const statusTypes = read("client/assets/types/status.ts");
-check(statusTypes.includes("effectId?: number"), "客户端 StatusConfig 有 effectId");
+check(statusTypes.includes("effectId?: string"), "客户端 StatusConfig 有 effectId");
 check(statusTypes.includes("effect?: SkillEffectConfig"), "客户端 StatusConfig 的 effect 是记录类型");
 check(!statusTypes.includes("effectHoldLast"), "客户端类型里已没有 effectHoldLast");
 

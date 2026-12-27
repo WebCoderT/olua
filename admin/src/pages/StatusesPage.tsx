@@ -144,8 +144,7 @@ function StatusEffectField({ value, onChange }: { value: string; onChange: (next
  * 只开基础五项：归属 / 名称 / 持续 / 来源 / 分类。等级曲线、控制标记、身上特效
  * 都在「编辑」里配 —— 新建时一次铺 20 个输入框，运营填完还是得回去看一遍。
  *
- * id 段位与归属必须一致（角色 2000~8999 / 怪物 9000~9999）：校验读的是服务端
- * `config-id` 那份规则，与接口 400 是同一句话。
+ * 行 id 由服务端分配 UUID（表单不填号）；归属只看 `owner`（缺省 role）。
  */
 function StatusCreateDialog({
   open,
@@ -503,7 +502,7 @@ function behaviourSummary(status: Status): string {
  * 状态配置管理（#367，养成配置第十页）
  *
  * 与技能同一张表的姊妹页：**角色与怪物同表**（`owner` 区分），#1696 起可新增 / 删除 ——
- * id 按归属分段（角色 2000~8999 / 怪物 9000~9999），删除时被技能 `statusId` 引用的会被
+ * 行 id 由服务端分配 UUID（表单不填号）；删除时被技能 `statusId` 引用的会被
  * 拒绝并点名。等级倍率由服务端在属性汇总时消费，改完随快照下发即生效。
  */
 export function StatusesPage() {
@@ -611,8 +610,8 @@ export function StatusesPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="状态配置"
-        description={<>角色与怪物同一张表（归属区分），可新增 / 删除（#1696）—— id 按归属分段：角色 2000~8999、
-            怪物 9000~9999。删除时被技能「挂载状态」引用的会被拒绝并点名。
+        description={<>角色与怪物同一张表（归属区分），可新增 / 删除（#1696）—— 行 id 由服务端分配 UUID。
+            删除时被技能「挂载状态」引用的会被拒绝并点名。
             等级表填的是直接倍率（1.1 = ×1.1），多条状态相乘；留空 = 该格不调整。</>}
       />
 

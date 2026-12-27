@@ -603,7 +603,7 @@ function SkillEditDialog({
    *
    * 目标伴随特效只贴目标：单体贴被打的怪、区域 / 群体贴落点。目标类型 = 自身（3）
    * 两者都没有，状态技能（分类 2）在配置约束下也必然是自身 —— 这两种情况下
-   * 服务端的 `assertSkillTargetEffect` 会 400。表单先把它禁用并压成 0，
+   * 服务端的 `assertSkillTargetEffect` 会 400。表单先把它禁用并压成空，
    * 别让人选了到保存才被打回。
    */
   const selfTargeted = form.targetType === "3" || isStatusSkill;
@@ -740,8 +740,8 @@ function SkillEditDialog({
       // 动作伴随特效（#1742）：0 = 不选（只播动作）；记录不存在由服务端 400 拦。
       // 旧版单特效（#1680）已整体下线，这里不再带 effect / effectOnSelf / 挂点三项
       effectId: form.effectId,
-      // 目标伴随特效（#1752）：0 = 不播。自身 / 状态技能、以及怪物技能提交非 0 会被服务端
-      // 400，所以下面那个字段在这些情况下是禁用的，值也一并压成 0（禁用不禁提交 = 残留旧值照样发）
+      // 目标伴随特效（#1752）：空串 = 不播。自身 / 状态技能、以及怪物技能提交非空会被服务端
+      // 400，所以下面那个字段在这些情况下是禁用的，值也一并压成空（禁用不禁提交 = 残留旧值照样发）
       targetEffectId: selfTargeted || form.owner !== "role" ? "" : form.targetEffectId,
       // 释放音效（#1767）：路径原样提交（服务端按 audioPathProblem 校验，空串 = 不播）
       castAudio: form.castAudio.trim(),
@@ -1306,8 +1306,7 @@ function emptyCreateForm() {
  * 新建技能（#372 怪物技能；#1696 起角色技能也开）
  *
  * 只开放必要字段（建行默认值由服务端补），建出来之后进「编辑」细调。
- * `id` 分段与归属必须一致（角色 1000~8999 / 怪物 9000~9999）—— 校验读的是服务端
- * `config-id` 那份规则，与接口 400 同一句话。
+ * 行 id 由服务端分配 UUID（表单不填号）；归属只看 `owner`（缺省 role）。
  */
 function SkillCreateDialog({
   open,
@@ -1373,7 +1372,7 @@ function SkillCreateDialog({
   if (audioProblem) problems.push(`释放音效：${audioProblem}`);
   if (!form.label.trim()) problems.push("技能名不能为空");
   const stateful = form.category === "2";
-  /** 自身 / 状态技能没有目标可贴（#1752）：目标伴随特效那一栏禁用并压成 0 */
+  /** 自身 / 状态技能没有目标可贴（#1752）：目标伴随特效那一栏禁用并压成空 */
   const selfTargeted = form.targetType === "3" || stateful;
   /** 区域技能（0）恒跟随鼠标释放，不可自动释放、不要求选中目标 */
   const isPlaceSkill = !form.isBasicAttack && form.targetType === "0";
@@ -1588,10 +1587,10 @@ function SkillCreateDialog({
  * **角色与怪物同一张表**（`owner` 区分）：技能对两边完全同构 —— 一个动作 + 一套倍率，
  * 或一段状态；分表只会让「同一个技能既给人又给怪」变成复制两份并必然漂移。
  *
- * 两种归属都能新增 / 删除（#1696）：
- * - **角色技能**：id 1000–8999，`occupation` 决定进哪个职业的技能列表（客户端按快照重建，
+ * 两种归属都能新增 / 删除（#1696）；行 id 由服务端分配 UUID（表单不填号）：
+ * - **角色技能**：`occupation` 决定进哪个职业的技能列表（客户端按快照重建，
  *   新技能不需要改客户端代码）；删除不拦已学档案 —— 配置没了只是不再显示；
- * - **怪物技能**：id 9000–9999；删被怪物挂载引用中的技能会被服务端拒绝（先去怪物页解绑）。
+ * - **怪物技能**：删被怪物挂载引用中的技能会被服务端拒绝（先去怪物页解绑）。
  * 写操作要 `gameConfig:write`。
  */
 export function SkillsPage() {
@@ -1781,8 +1780,8 @@ export function SkillsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="技能配置"
-        description={<>角色与怪物同一张表（归属区分），都能新增 / 删除（#1696）—— id 按归属分段：
-            角色 1000~8999、怪物 9000~9999。角色技能建完直接进对应职业的技能列表；怪物技能建完
+        description={<>角色与怪物同一张表（归属区分），都能新增 / 删除（#1696）—— 行 id 由服务端分配 UUID。
+            角色技能建完直接进对应职业的技能列表；怪物技能建完
             要在「怪物配置」里挂到具体的怪才会被释放。保存后随配置快照下发客户端 ——
             动作锁一律跟随动画（全技能通用，不可配），状态型技能必须指定要挂载的状态。
             「基础攻击」是该职业的普通攻击（客户端左键点怪放的那一发）：身份字段固定，冷却 / 蓝耗 / 动作速度 / 倍率按等级可配、可升级。</>}
