@@ -151,19 +151,35 @@ export const uiTexts = {
   /** 名牌下的来源标识（{id} = NPC id） */
   npc_dialog_meta: "NPC {id}",
   /** 实时通道未连接时点「打开副本」的提示 */
-  dungeon_enter_offline_tip: "实时通道未连接，暂时无法进入副本",
+  dungeon_enter_offline_tip: "实时通道未连接，暂时无法进入副本，请稍后重试",
   /** 服务端拒绝进副本时的兜底提示（{label} = 副本名） */
-  dungeon_enter_reject: "暂时无法进入「{label}」",
-  /** 等级不足（{level} = 需要等级） */
-  reject_dungeon_level: "需要等级达到 {level} 级",
-  /** 副本未开放 */
-  reject_dungeon_disabled: "该副本暂未开放",
-  /** 今日次数已用完 */
-  reject_dungeon_limit: "今日进入次数已用完",
-  /** 需要组队 */
-  reject_dungeon_party: "需要组队才能进入",
-  /** 副本已满 */
-  reject_dungeon_full: "副本已满",
+  dungeon_enter_reject: "暂时无法进入「{label}」，请稍后重试",
+  /** 副本不存在或配置已删除 */
+  reject_dungeon_unknown: "副本不存在或配置已删除，请联系管理员",
+  /** 等级不足（{label} = 副本名，{level} = 需要等级） */
+  reject_dungeon_level: "等级不足：进入「{label}」需要 {level} 级",
+  /** 副本未开放（{label} = 副本名） */
+  reject_dungeon_disabled: "「{label}」暂未开放",
+  /** 本场已结束（{label} = 副本名） */
+  reject_dungeon_closed: "「{label}」本场已结束，请重新进入",
+  /** 本场已超时（{label} = 副本名） */
+  reject_dungeon_expired: "「{label}」本场已超时，请重新进入",
+  /** 今日次数已用完（{label} = 副本名，{need} = 每日上限） */
+  reject_dungeon_limit: "今日进入「{label}」的次数已用完（每天 {need} 次）",
+  /** 队友今日次数已用完（{label} = 副本名，{need} = 每日上限） */
+  reject_dungeon_member_limit: "队友今日进入「{label}」的次数已用完（每天 {need} 次）",
+  /** 需要组队（{label} = 副本名） */
+  reject_dungeon_party: "「{label}」需要组队才能进入",
+  /** 队伍人数不符（{label} = 副本名，{need} = 要求人数） */
+  reject_dungeon_players: "队伍人数不符合「{label}」要求（需 {need} 人）",
+  /** 当前区服不可进入 */
+  reject_dungeon_zone: "当前区服暂不可进入副本",
+  /** 战斗中不可进入 */
+  reject_dungeon_combat: "战斗中无法进入副本，请先脱离战斗",
+  /** 副本已满（{label} = 副本名，{need} = 人数上限） */
+  reject_dungeon_full: "「{label}」人数已满（上限 {need} 人）",
+  /** 不在本场名单（{label} = 副本名） */
+  reject_dungeon_forbidden: "你不在「{label}」本场名单中",
 
   //#region 浮动提示：拾取
   /** 背包满导致拾取失败（成功拾取不再飘字：物品进包的反馈在背包与地面节点上） */

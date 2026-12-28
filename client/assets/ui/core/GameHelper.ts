@@ -117,20 +117,33 @@ export default class GameHelper {
   /**
    * 副本进入被服务端拒绝时的文案（字段口径见 realtime.protocol 的 RealtimeDungeonEnterResultMessage）
    *
-   * 与 `mapEnterRejectText` 同一纪律：服务端只给 `field` / `need`，客户端按自己的文案 key 提示；
-   * 认不出的 field 返回 null，调用方用带副本名的兜底句，不显示空话。
+   * 服务端只给 `field` / `need` / `label`，客户端按自己的文案 key 提示；每个 field 都给
+   * 一句能说清原因的话（与服务端 `dungeonEnterFailText` 同一套判据），不再把多种拒绝
+   * 糊成「该副本暂未开放」或「需要组队」。副本名为空时兜底「该副本」，不出现「「」」。
    */
   static dungeonEnterRejectText(result: {
+    label?: string;
     field?: string;
     need?: number;
-  }): TextRef | null {
+  }): TextRef {
     const need = result.need ?? 0;
-    if (result.field === "level") return textRef("reject_dungeon_level", { level: need });
-    if (result.field === "disabled" || result.field === "closed" || result.field === "expired") return textRef("reject_dungeon_disabled");
-    if (result.field === "limit") return textRef("reject_dungeon_limit");
-    if (result.field === "party" || result.field === "players" || result.field === "member_limit") return textRef("reject_dungeon_party");
-    if (result.field === "full") return textRef("reject_dungeon_full");
-    return null;
+    const label = result.label || "该副本";
+    switch (result.field) {
+      case "unknown": return textRef("reject_dungeon_unknown");
+      case "level": return textRef("reject_dungeon_level", { label, level: need });
+      case "disabled": return textRef("reject_dungeon_disabled", { label });
+      case "closed": return textRef("reject_dungeon_closed", { label });
+      case "expired": return textRef("reject_dungeon_expired", { label });
+      case "limit": return textRef("reject_dungeon_limit", { label, need });
+      case "member_limit": return textRef("reject_dungeon_member_limit", { label, need });
+      case "party": return textRef("reject_dungeon_party", { label });
+      case "players": return textRef("reject_dungeon_players", { label, need });
+      case "zone": return textRef("reject_dungeon_zone");
+      case "combat": return textRef("reject_dungeon_combat");
+      case "full": return textRef("reject_dungeon_full", { label, need });
+      case "forbidden": return textRef("reject_dungeon_forbidden", { label });
+      default: return textRef("dungeon_enter_reject", { label });
+    }
   }
 
 }

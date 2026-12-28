@@ -4,8 +4,8 @@
  *
  * 链路：服务端 NPC_FEATURES + npcs.dungeon_id（必填且须指向存在副本）
  *       → gen:api 两端模型 → 管理端功能与副本选择器
- *       → 客户端 npcClicks / NpcDialog 放行 → Footer「打开副本」按钮
- *       → CombatChannel.sendDungeonEnter → dungeonEnterResult / world 帧进副本。
+ *       → 客户端 npcClicks / NpcDialog 放行 → @property 拖入的「打开副本」按钮
+ *       → CombatChannel.sendDungeonEnter → dungeonEnterResult（具体拒绝文案）/ world 帧进副本。
  *
  * 只校验逻辑接线与反证，不读 prefab / scene / meta、不锁 UI 几何与文案数值。
  *
@@ -66,13 +66,26 @@ function main() {
   check(/feature !== "openDungeon"/.test(openFn), "NpcDialog.open 放行 openDungeon，仍挡其它带功能 NPC");
   check(/@ccclass\("NpcDialog"\)/.test(npcDialogSrc) && /export default class NpcDialog extends Component/.test(npcDialogSrc),
     "NpcDialog 是可挂 prefab 根节点的 Component");
-  check(/openDungeon:\s*\{\s*node:/.test(npcDialogSrc), "layout 登记 OpenDungeon 按钮节点");
+  const props = [...npcDialogSrc.matchAll(/@property\(\{ type: Node \}\) public (\w+)/g)].map((m) => m[1]);
+  const requiredProps = [
+    "closeIconNode", "closeButtonNode", "openDungeonButtonNode", "textNode",
+    "nameNode", "metaNode", "portraitGlyphNode", "pageNode", "dotsNode",
+  ];
+  check(requiredProps.every((p) => props.includes(p)), "NpcDialog 用 @property(Node) 暴露全部运行时引用");
+  check(!/getChildByPath|getChildByName|npcDialogLayout/.test(npcDialogSrc), "NpcDialog 不按节点名/路径找按钮与文本");
   const onLoad = bodyOf(npcDialogSrc, "protected onLoad(): void {", "\n  }");
-  check(/tone\.onTap\(\(\) => this\.enterDungeon\(\), this\)/.test(onLoad), "根节点组件绑定「打开副本」按钮点击");
+  check(/this\.bindAction\(this\.closeIconNode/.test(onLoad) && /this\.bindAction\(this\.closeButtonNode/.test(onLoad),
+    "两个关闭入口都由 @property 引用绑定");
+  check(/this\.bindAction\(this\.openDungeonButtonNode, "openDungeonButtonNode", \(\) => this\.enterDungeon\(\)\)/.test(onLoad),
+    "根节点组件绑定「打开副本」按钮点击");
+  const bindAction = bodyOf(npcDialogSrc, "private bindAction(", "\n  }");
+  check(/node\.getComponent\(ToneButton\)/.test(bindAction) && /node\.on\(Button\.EventType\.CLICK/.test(bindAction),
+    "按钮引用兼容 ToneButton 与 cc.Button");
   const enterDungeon = bodyOf(npcDialogSrc, "private enterDungeon(): void {", "\n  }");
   check(/CombatChannel\.sendDungeonEnter\(this\.dungeonId\)/.test(enterDungeon), "按钮点击发 dungeonEnter 帧");
+  check(/this\.waitingDungeon/.test(enterDungeon) && /releaseDungeonWait/.test(npcDialogSrc), "进本请求在回执前去重");
   const render = bodyOf(npcDialogSrc, "private render(): void {", "\n  }");
-  check(/openDungeon\.active = this\.dungeonId !== ""/.test(render), "仅 openDungeon 功能显示进本按钮");
+  check(/this\.openDungeonButtonNode\.active = this\.dungeonId !== ""/.test(render), "仅 openDungeon 功能显示进本按钮");
 
   console.log("— 三、实时通道与组合根接线 —");
   check(/static sendDungeonEnter\(dungeonId: string\): boolean/.test(combatSrc) &&
@@ -82,15 +95,35 @@ function main() {
   check(/frame\.type === "dungeonEnterResult"/.test(realtimeSrc) &&
     /CombatChannel\.dispatchDungeonEnterResult\(frame\.data\)/.test(realtimeSrc), "RealtimeClient 分发 dungeonEnterResult");
   const wired = bodyOf(gameSrc, "CombatChannel.onDungeonEnterResult = (result) => {", "\n    };");
+  check(/NpcDialog\.releaseDungeonWait\(\)/.test(wired), "回执到达时解锁进本按钮");
   check(/NpcDialog\.close\(\)/.test(wired), "ok 时关掉 NPC 对话框（随后 world 帧切本）");
-  check(/GameHelper\.dungeonEnterRejectText\(result\)/.test(wired), "拒绝时按 field 取文案提示");
+  check(/GameHelper\.dungeonEnterRejectText\(result\)/.test(wired) &&
+    /createErrorTipText\(getText\(reject\.key, reject\.params\)\)/.test(wired), "拒绝时按 field 走红色错误飘字");
   check(/CombatChannel\.onDungeonEnterResult = null/.test(gameSrc), "onDestroy 清回调");
 
-  console.log("— 四、反证 —");
+  console.log("— 四、副本无法进入提示 —");
+  const helperSrc = strip(read("assets/ui/core/GameHelper.ts"));
+  const rejectFn = bodyOf(helperSrc, "static dungeonEnterRejectText(", "\n  }\n");
+  const fields = [
+    "unknown", "level", "disabled", "closed", "expired", "limit", "member_limit",
+    "party", "players", "zone", "combat", "full", "forbidden",
+  ];
+  check(fields.every((f) => rejectFn.includes(`case "${f}"`)), "副本拒绝覆盖服务端全部 field");
+  check(/const label = result\.label \|\| "该副本"/.test(rejectFn), "副本名为空时有兜底，不出现「」");
+  const textsSrc = read("assets/configs/texts.ts");
+  check(fields.every((f) => textsSrc.includes(`reject_dungeon_${f}:`)) && textsSrc.includes("dungeon_enter_reject:"),
+    "texts.ts 登记全部副本拒绝文案模板");
+
+  console.log("— 五、反证 —");
   const badDialog = npcDialogSrc.replace(/if \(feature && feature !== "openDungeon"\) return;/, "if (feature) return;");
   check(badDialog !== npcDialogSrc, "反证基准：删掉 openDungeon 放行即可判红");
+  const badProps = npcDialogSrc.replace(
+    /@property\(\{ type: Node \}\) public openDungeonButtonNode: Node \| null = null;/, "");
+  check(badProps !== npcDialogSrc, "反证基准：删掉 openDungeonButtonNode @property 即可判红");
   const badChannel = combatSrc.replace(/RealtimeClient\.send\(\{ type: "dungeonEnter", data: \{ dungeonId \} \}\);/, "");
   check(badChannel !== combatSrc, "反证基准：删掉 dungeonEnter 发送即可判红");
+  const badReject = rejectFn.replace(/case "combat":[^\n]*/, "");
+  check(badReject !== rejectFn, "反证基准：删掉一种拒绝原因的映射即可判红");
 
   if (failures > 0) {
     console.error(`\n[npc-open-dungeon] ${failures} 项失败`);

@@ -854,13 +854,14 @@ export class Game extends Component {
     // NPC「打开副本」按钮的判定回执：放行时关掉对话框（随后的 world 帧由 onWorld 重载进本）；
     // 拒绝时按服务端 field 取动态提示文案，服务端不生产中文句子
     CombatChannel.onDungeonEnterResult = (result) => {
+      // 不管放行还是拒绝都先解锁，防止连点重复发 dungeonEnter / 叠多条相同提示
+      NpcDialog.releaseDungeonWait();
       if (result.ok) {
         NpcDialog.close();
         return;
       }
       const reject = GameHelper.dungeonEnterRejectText(result);
-      if (reject) GameUiHelper.createTipText(getText(reject.key, reject.params));
-      else GameUiHelper.createTip("dungeon_enter_reject", { label: result.label || "" });
+      GameUiHelper.createErrorTipText(getText(reject.key, reject.params));
     };
     // 本人状态快照（#826 第三批）：被怪物挂上眩晕 / 灼烧时服务端主动推，不经过 settle。
     // 与 settle 回执里的 statuses 走同一个落点（整表重建图标栏），不做增量

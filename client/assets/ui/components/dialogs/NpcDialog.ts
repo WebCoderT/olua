@@ -12,7 +12,7 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import CombatChannel from "../../utils/net/CombatChannel";
 import ToneButton from "../common/ToneButton";
 
-const { ccclass } = _decorator;
+const { ccclass, property } = _decorator;
 
 /** 每页最多字符数（#1863 内联，原 npcDialogLayout.maxChars：正文 20px / 1560 宽，约两到三行） */
 const PAGE_MAX_CHARS = 130;
@@ -22,49 +22,6 @@ const PAGE_MAX_LINES = 3;
 const PAGE_MAX_DOTS = 6;
 /** prefab 实例没有 UITransform 时的贴底兜底高（#1863 内联，原 npcDialogLayout.size.height） */
 const PREFAB_HEIGHT_FALLBACK = 324;
-
-/**
- * 通用 NPC 对话框节点名契约（#1881 自 configs/layout/dialogs/npcDialog.ts 迁入，文件已删）
- *
- * 视觉稿：design/olua-ui/screens/24-npc-dialog.html
- * 面板本体是 **prefab**（client/assets/ui/prefabs/NpcDialog.prefab），由 Game 场景静态注入（#1348），
- * `NpcDialog.ts` 挂在 prefab 根节点，运行时实例的方法负责文案 / 翻页 / 按钮；
- * 这里只放运行时代码必须知道的节点名契约 —— 改版式请直接改 prefab，
- * 别回到组件里用代码拼节点。
- */
-export const npcDialogLayout = {
-  /** prefab 里的固定层级前缀（组件拼路径用，不在组件里散写资源样式路径字面量） */
-  paths: {
-    header: "Header/",
-    body: "Body/",
-    footer: "Footer/",
-    actions: "Footer/Actions/",
-  },
-  /** prefab 节点名：组件靠这些名字取引用，重命名节点要同步这里 */
-  nodes: {
-    name: "Name",
-    meta: "Meta",
-    portraitGlyph: "PortraitGlyph",
-    hint: "Hint",
-    text: "Text",
-    page: "PageLabel",
-    dots: "Dots",
-    keyHint: "KeyHint",
-    /** Header 右上角的 ×（不是底部那个「关闭」，两个都在） */
-    closeIcon: "CloseButton",
-  },
-  /**
-   * Footer/Actions 的两颗按钮（都烘在 prefab 里，运行时只切 active / 绑事件）
-   *
-   * 节点名沿用了 #1337 的历史命名（NextButton），别按名字猜语义。
-   * 关闭按钮文案烘在 `NextButton/NextButtonLabel`；打开副本按钮是 PrimaryButton
-   * 嵌套实例（ToneButton），文案同样烘在 prefab 内。
-   */
-  buttons: {
-    close: { node: "NextButton", label: "NextButtonLabel" },
-    openDungeon: { node: "OpenDungeonButton" },
-  },
-};
 
 /** 动态文案 key（固定文案全部烘进 prefab，这里只留随数据变化的模板与兜底） */
 export const npcDialogTexts = {
@@ -79,19 +36,43 @@ export const npcDialogTexts = {
  * 面板本体是 `ui/prefabs/NpcDialog.prefab`，根节点挂本组件（`@ccclass("NpcDialog")`）；
  * prefab 由 Game 场景的 `Game.npcDialogPrefab` 静态注入（#1348，不再走 resources.load）。
  *
+ * ## 引用全靠 @property 拖入，不按节点名 / 路径找
+ *
+ * 所有运行时会碰到的按钮与文本节点都声明成 `@property({ type: Node })`，由编辑器在
+ * NpcDialog 根组件的 Inspector 里把对应节点拖进来 —— 节点改名、换层级、换按钮 prefab
+ * 都不需要改 TS；未拖入的字段只告警具体字段名，不会让整块 UI 崩掉。
+ *
  * ## 只承接关闭 + openDungeon 的进本入口
  *
  * 普通对话只做两件事：翻页 / 关闭（Header ×、Footer「关闭」、ESC 由 LayerManager 统一处理）。
- * `openDungeon` 功能的 NPC 也进这里（#1841 的唯一例外）：Footer/Actions 多显一颗
- * 「打开副本」按钮，点它发 `dungeonEnter` 帧，服务端判门槛后回 `dungeonEnterResult`
- * 并推 `world` 帧进副本战斗。
+ * `openDungeon` 功能的 NPC 也进这里（#1841 的唯一例外）：Footer 多显一颗「打开副本」按钮，
+ * 点它发 `dungeonEnter` 帧，服务端判门槛后回 `dungeonEnterResult` 并推 `world` 帧进副本战斗。
  *
- * 静态门面（`open` / `close` / `setPrefab` / `clear`）保留给 `Game` 与 `QuestTalk`，
- * 实例负责绑定 prefab 里的按钮、渲染动态文案与翻页。节点名集中在 npcDialogLayout；
- * 同名节点不存在时只警告，不让整块 UI 崩掉。
+ * 静态门面（`open` / `close` / `setPrefab` / `clear`）保留给 `Game` 与 `QuestTalk`。
  */
 @ccclass("NpcDialog")
 export default class NpcDialog extends Component {
+  // —— 编辑器拖入引用（全部由 prefab 根节点组件序列化；这里不按名字猜节点）——
+
+  /** Header 右上角 ×（关闭入口一） */
+  @property({ type: Node }) public closeIconNode: Node | null = null;
+  /** Footer「关闭对话」按钮（PrimaryButton 嵌套实例，关闭入口二） */
+  @property({ type: Node }) public closeButtonNode: Node | null = null;
+  /** Footer「打开副本」按钮（PrimaryButton 嵌套实例，仅 openDungeon 显示） */
+  @property({ type: Node }) public openDungeonButtonNode: Node | null = null;
+  /** 正文节点（整块可点翻页，Label 挂在它自己身上） */
+  @property({ type: Node }) public textNode: Node | null = null;
+  /** Header NPC 名字 */
+  @property({ type: Node }) public nameNode: Node | null = null;
+  /** Header 名牌下的来源标识 */
+  @property({ type: Node }) public metaNode: Node | null = null;
+  /** Header 头像首字 */
+  @property({ type: Node }) public portraitGlyphNode: Node | null = null;
+  /** Footer 页码 */
+  @property({ type: Node }) public pageNode: Node | null = null;
+  /** Footer 翻页点容器（按 children 顺序点亮） */
+  @property({ type: Node }) public dotsNode: Node | null = null;
+
   private static node: Node | null = null;
   private static view: NpcDialog | null = null;
   private static prefab: Prefab | null = null;
@@ -149,6 +130,11 @@ export default class NpcDialog extends Component {
     NpcDialog.close();
   }
 
+  /** 进本回执到达时解锁（组合根在 ok / 拒绝两条路上都要调一次） */
+  static releaseDungeonWait(): void {
+    if (NpcDialog.view) NpcDialog.view.waitingDungeon = false;
+  }
+
   private static mount(prefab: Prefab): Node {
     const node = mountPrefab(prefab);
     const transform = node.getComponent(UITransform);
@@ -167,30 +153,21 @@ export default class NpcDialog extends Component {
 
   private npcId = "";
   private dungeonId = "";
+  private waitingDungeon = false;
   private pages: string[] = [];
   private pageIndex = 0;
 
   protected onLoad(): void {
-    const nodes = npcDialogLayout.nodes;
-    // 两个关闭入口：右上角 ×（Header/CloseButton）与底部「关闭」（Footer/Actions/NextButton）
-    this.bindButton(npcDialogLayout.paths.header + nodes.closeIcon, () => NpcDialog.close());
-    this.bindButton(npcDialogLayout.paths.actions + npcDialogLayout.buttons.close.node, () => NpcDialog.close());
+    // 两个关闭入口都走 @property 拖入，不按节点名/路径找；按钮可能是 ToneButton（PrimaryButton），
+    // 也可能是普通 cc.Button（Header ×），bindAction 按组件类型自动适配
+    this.bindAction(this.closeIconNode, "closeIconNode", () => NpcDialog.close());
+    this.bindAction(this.closeButtonNode, "closeButtonNode", () => NpcDialog.close());
+    this.bindAction(this.openDungeonButtonNode, "openDungeonButtonNode", () => this.enterDungeon());
 
-    // 「打开副本」按钮是 PrimaryButton 嵌套实例（ToneButton），点击只发一次进本请求
-    const openDungeon = this.node.getChildByPath(
-      npcDialogLayout.paths.actions + npcDialogLayout.buttons.openDungeon.node,
-    );
-    if (openDungeon) {
-      const tone = openDungeon.getComponent(ToneButton);
-      if (tone) tone.onTap(() => this.enterDungeon(), this);
-      else console.warn(`[npc-dialog] 打开副本按钮缺 ToneButton 组件：${openDungeon.name}`);
-    }
-
-    const textNode = this.node.getChildByName(nodes.text);
-    if (textNode) {
+    if (this.textNode) {
       // 正文整块可点翻页：它自己也要占住鼠标通道，否则这一下会穿透到底下的世界/HUD
-      blockClickThrough(textNode);
-      textNode.on(Node.EventType.TOUCH_END, () => this.advance(), this);
+      blockClickThrough(this.textNode);
+      this.textNode.on(Node.EventType.TOUCH_END, () => this.advance(), this);
     }
     input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
   }
@@ -198,6 +175,7 @@ export default class NpcDialog extends Component {
   protected onDestroy(): void {
     input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
     this.pages = [];
+    this.waitingDungeon = false;
     // close() 与 ESC/× 等外部销毁（LayerManager.closeTopDialog 不走 close()）都会经过这里，
     // 翻页状态与静态引用不会残留到下一次对话
     if (NpcDialog.view === this) NpcDialog.view = null;
@@ -208,6 +186,7 @@ export default class NpcDialog extends Component {
   public show(npcId: string, dialog: string, dungeonId: string): void {
     this.npcId = npcId;
     this.dungeonId = dungeonId;
+    this.waitingDungeon = false;
     this.pages = paginateDialog(dialog, {
       maxChars: PAGE_MAX_CHARS,
       maxLines: PAGE_MAX_LINES,
@@ -217,23 +196,31 @@ export default class NpcDialog extends Component {
     this.render();
   }
 
-  /** `path` 是相对根节点的完整路径（`Header/…` / `Footer/Actions/…`），不接受裸节点名 */
-  private bindButton(path: string, handler: () => void): void {
-    const target = this.node.getChildByPath(path);
-    if (!target) {
-      console.warn(`[npc-dialog] 关闭入口缺失：${path}`);
+  /** `node` 是编辑器拖入的引用；ToneButton 用 onTap，普通 Button 用 CLICK，避免依赖具体按钮 prefab */
+  private bindAction(node: Node | null, field: string, handler: () => void): void {
+    if (!node) {
+      console.warn(`[npc-dialog] @property ${field} 未绑定，请到 NpcDialog 根组件拖入对应节点`);
       return;
     }
-    SoundManager.bindClick(target);
-    const button = target.getComponent(Button);
-    if (button) target.on(Button.EventType.CLICK, handler, this);
+    const tone = node.getComponent(ToneButton);
+    if (tone) {
+      tone.onTap(handler, this);
+      return;
+    }
+    SoundManager.bindClick(node);
+    const button = node.getComponent(Button);
+    if (button) node.on(Button.EventType.CLICK, handler, this);
+    else console.warn(`[npc-dialog] @property ${field} 的节点缺 ToneButton / Button 组件`);
   }
 
   private enterDungeon(): void {
-    if (!this.dungeonId) return;
+    if (!this.dungeonId || this.waitingDungeon) return;
     if (!CombatChannel.sendDungeonEnter(this.dungeonId)) {
-      GameUiHelper.createTip("dungeon_enter_offline_tip");
+      GameUiHelper.createErrorTip("dungeon_enter_offline_tip");
+      return;
     }
+    // 等 dungeonEnterResult 再解锁，防止连点叠出多条一样的失败提示 / 多次进本请求
+    this.waitingDungeon = true;
   }
 
   /** 全局键盘按下：ENTER 翻页。ESC 关窗归 LayerManager.closeTopDialog（#1408），这里不再抢 */
@@ -254,30 +241,26 @@ export default class NpcDialog extends Component {
 
   private render(): void {
     if (!isValid(this.node) || !this.node.active) return;
-    const nodes = npcDialogLayout.nodes;
     // NPC 名字取客户端快照（服务端 npcs 表整表下发），没配过名字时用统一兜底文案
     const npc = npcs.get(this.npcId);
     const label = npc?.label || getText(npcDialogTexts.unknownNpc);
-    this.setString(npcDialogLayout.paths.header + nodes.name, label);
-    this.setString(npcDialogLayout.paths.header + nodes.meta, getText(npcDialogTexts.meta, { id: this.npcId }));
-    this.setString(npcDialogLayout.paths.header + nodes.portraitGlyph, label.slice(0, 1));
-    this.setString(npcDialogLayout.paths.body + nodes.text, this.pages[this.pageIndex] || "");
-    this.setString(npcDialogLayout.paths.footer + nodes.page, `${this.pageIndex + 1} / ${this.pages.length}`);
+    this.setString(this.nameNode, label);
+    this.setString(this.metaNode, getText(npcDialogTexts.meta, { id: this.npcId }));
+    this.setString(this.portraitGlyphNode, label.slice(0, 1));
+    this.setString(this.textNode, this.pages[this.pageIndex] || "");
+    this.setString(this.pageNode, `${this.pageIndex + 1} / ${this.pages.length}`);
 
     // 只有 openDungeon 功能的 NPC 才显示「打开副本」按钮；其余对话切换 active 时不留残留
-    const openDungeon = this.node.getChildByPath(
-      npcDialogLayout.paths.actions + npcDialogLayout.buttons.openDungeon.node,
-    );
-    if (openDungeon) openDungeon.active = this.dungeonId !== "";
+    if (this.openDungeonButtonNode) this.openDungeonButtonNode.active = this.dungeonId !== "";
 
-    const dots = this.node.getChildByPath(npcDialogLayout.paths.footer + nodes.dots);
-    if (dots) {
-      for (let i = 0; i < dots.children.length; i++) dots.children[i].active = i < this.pageIndex + 1 && i < PAGE_MAX_DOTS;
+    if (this.dotsNode) {
+      for (let i = 0; i < this.dotsNode.children.length; i++) {
+        this.dotsNode.children[i].active = i < this.pageIndex + 1 && i < PAGE_MAX_DOTS;
+      }
     }
   }
 
-  private setString(path: string, value: string): void {
-    const node = this.node.getChildByPath(path);
+  private setString(node: Node | null, value: string): void {
     if (!node) return;
     const label = node.getComponent(Label);
     if (label) label.string = value;
