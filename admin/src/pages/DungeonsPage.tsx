@@ -1,6 +1,7 @@
 import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
+  chatCommandsApi,
   dungeonsApi,
   ensureMapCatalog,
   formatTime,
@@ -37,6 +38,7 @@ import {
 } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
+import { copyText } from "../store/clipboard";
 import { realtimeMonitor, type AdminSnapshot } from "../api/realtimeMonitor";
 
 /** 模式中文（服务端口径：solo 单人 / party 组队） */
@@ -47,6 +49,12 @@ const DUNGEON_MAP_TYPE = "3";
 
 /** 通关奖励物品条数上限（与服务端 `DUNGEON_LIMITS.rewardItemsMax` 对齐） */
 const REWARD_ITEMS_MAX = 20;
+
+/** 测试进本指令的 key（与服务端 `common/constants/chat-commands.ts` 的 `CHAT_COMMAND_KEYS.TEST_DUNGEON` 对齐） */
+const TEST_DUNGEON_COMMAND_KEY = "test_dungeon";
+
+/** 测试进本指令的默认前缀（挂载后从只读接口取权威值，接口不可用时兜底） */
+const DEFAULT_TEST_DUNGEON_PREFIX = "#test_dungeon:";
 
 /** 弹窗表单里的一条奖励物品 */
 interface RewardItemForm {
@@ -501,10 +509,27 @@ export function DungeonsPage() {
   const [removingBusy, setRemovingBusy] = useState(false);
   const [snapshot, setSnapshot] = useState<AdminSnapshot | null>(null);
   const [liveConnected, setLiveConnected] = useState(false);
+  const [testCommandPrefix, setTestCommandPrefix] = useState(DEFAULT_TEST_DUNGEON_PREFIX);
 
   useEffect(() => {
     void ensureMapCatalog();
   }, []);
+
+  // 测试脚本前缀与服务端匹配侧同源（GET /admin/chat-commands）；接口失败沿用默认前缀
+  useEffect(() => {
+    void chatCommandsApi
+      .list()
+      .then((result) => {
+        const command = result.list.find((entry) => entry.key === TEST_DUNGEON_COMMAND_KEY);
+        if (command?.prefix) setTestCommandPrefix(command.prefix);
+      })
+      .catch(() => {
+        /* 沿用默认前缀，不打断副本列表 */
+      });
+  }, []);
+
+  /** 某一行的测试脚本：粘贴到游戏聊天框发送即可进本（测试模式不扣每日次数） */
+  const testScriptOf = (dungeonId: string): string => `${testCommandPrefix}${dungeonId}`;
 
   // 实时副本房间数：走管理端实时监控的同一条观察者连接（adminSnapshot 推 dungeonRooms）
   useEffect(() => realtimeMonitor.onSnapshot(setSnapshot), []);
@@ -672,7 +697,10 @@ export function DungeonsPage() {
       <Card
         title="副本列表"
         actions={loading ? <Spinner /> : null}
-        description={readOnlyHint(canWrite, "修改养成配置")}
+        description={
+          readOnlyHint(canWrite, "修改养成配置") ??
+          "「测试脚本」列可一键复制，粘贴到游戏聊天框发送即可进本测试（测试模式不扣每日次数）。"
+        }
       >
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -691,6 +719,7 @@ export function DungeonsPage() {
                 <th className={thClass}>上架</th>
                 <th className={thClass}>进行中</th>
                 <th className={thClass}>更新时间</th>
+                <th className={thClass}>测试脚本</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
             </thead>
@@ -729,6 +758,24 @@ export function DungeonsPage() {
                     <Badge tone={roomsOf(item.id) > 0 ? "gold" : "muted"}>{roomsOf(item.id)} 间</Badge>
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
+                  <td className={tdClass}>
+                    <div className="flex items-center gap-2">
+                      <code
+                        className="max-w-[210px] truncate font-mono text-[11px] text-ink-4"
+                        title={testScriptOf(item.id)}
+                      >
+                        {testScriptOf(item.id)}
+                      </code>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        title="复制测试脚本，粘贴到游戏聊天框发送即可进本测试"
+                        onClick={() => void copyText(testScriptOf(item.id), "已复制测试脚本，粘贴到游戏聊天框发送")}
+                      >
+                        复制
+                      </Button>
+                    </div>
+                  </td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex justify-end gap-2">
                       <Button
