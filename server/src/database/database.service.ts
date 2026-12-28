@@ -2878,6 +2878,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.migrateUuidLeftovers();
       this.db.exec("PRAGMA user_version = 3");
     }
+    if (userVersion < 4) {
+      // 怪物对齐属性按模型目录共享（#2400）：存量库里同 out 目录的不同怪物可能各存了一份，
+      // 只调过其中一只，另一只仍停在默认 —— 这里按目录归一成同一份。
+      this.migrateMonsterAlignByOut();
+      this.db.exec("PRAGMA user_version = 4");
+    }
     // 技能图标目录收平（#1702）：素材从 `skill/icon/` 提到了 `skill/`
     this.migrateSkillIconDir();
     this.ensureRoleNameUnique();
@@ -4460,6 +4466,75 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   private ensureDropTableNoteColumn(): void {
     if (!this.hasTable("drop_tables") || this.hasColumn("drop_tables", "note")) return;
     this.db.exec(`ALTER TABLE drop_tables ADD COLUMN note TEXT NOT NULL DEFAULT ''`);
+  }
+
+  /**
+   * 怪物对齐属性按**模型目录**归一（#2400）
+   *
+   * 对齐（可选中尺寸 / 缩放 / 8 向偏移）是素材事实，不同名称的怪物可以共用同一个
+   * `monster/out/<目录>`。此前按怪物 id 存，运营只调了其中一只时，同模型另一只仍是默认值，
+   * 游戏里表现为「同一套模型不同怪错位」。这里按 `out` 分组，把组内不一致的行统一成
+   * 同一份；代表行优先挑「已经调过」的（非零偏移 / 非 1 缩放 / 每向尺寸 / 选中尺寸与几何不同），
+   * 同分取入库序第一条，避免把调好的值冲回默认。幂等：组内已一致时不动任何行。
+   */
+  private migrateMonsterAlignByOut(): void {
+    type AlignRow = {
+      _rowid: number;
+      out: string;
+      content_width: number;
+      content_height: number;
+      select_width: number;
+      select_height: number;
+      select_sizes: string;
+      scale_x: number;
+      scale_y: number;
+      positions: string;
+    };
+    const rows = this.db
+      .prepare(
+        `SELECT rowid AS _rowid, out, content_width, content_height, select_width, select_height,
+                select_sizes, scale_x, scale_y, positions
+           FROM monster_presentation
+          WHERE out <> ''`,
+      )
+      .all() as AlignRow[];
+    const groups = new Map<string, AlignRow[]>();
+    for (const row of rows) {
+      const list = groups.get(row.out) ?? [];
+      list.push(row);
+      groups.set(row.out, list);
+    }
+    const signature = (row: AlignRow): string =>
+      JSON.stringify([row.select_width, row.select_height, row.select_sizes, row.scale_x, row.scale_y, row.positions]);
+    const score = (row: AlignRow): number => {
+      let points = 0;
+      if (row.select_sizes && row.select_sizes !== "[]" && row.select_sizes !== "") points += 4;
+      if (Number(row.scale_x) !== 1 || Number(row.scale_y) !== 1) points += 2;
+      try {
+        const positions = JSON.parse(row.positions || "[]") as Array<{ x?: number; y?: number }>;
+        if (positions.some((point) => Number(point.x) !== 0 || Number(point.y) !== 0)) points += 8;
+      } catch {
+        /* 坏 JSON 按未调过处理 */
+      }
+      if (Number(row.select_width) !== Number(row.content_width) || Number(row.select_height) !== Number(row.content_height)) points += 1;
+      return points;
+    };
+    const now = Date.now();
+    for (const [out, list] of groups) {
+      if (list.length < 2) continue;
+      const best = [...list].sort((a, b) => score(b) - score(a) || a._rowid - b._rowid)[0];
+      const target = signature(best);
+      for (const row of list) {
+        if (signature(row) === target) continue;
+        this.db
+          .prepare(
+            `UPDATE monster_presentation
+                SET select_width = ?, select_height = ?, select_sizes = ?, scale_x = ?, scale_y = ?, positions = ?, updated_at = ?
+              WHERE out = ?`,
+          )
+          .run(best.select_width, best.select_height, best.select_sizes, best.scale_x, best.scale_y, best.positions, now, out);
+      }
+    }
   }
 
   private migrateRowIdsToUuid(): void {

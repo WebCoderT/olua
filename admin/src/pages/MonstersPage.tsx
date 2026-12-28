@@ -695,7 +695,7 @@ function MonsterEditDialog({
             )}
           </Section>
 
-          <Section title="表现参数" note="与人物外观同口径：根节点尺寸、动画缩放、8 向偏移；画面表现要重进地图">
+          <Section title="表现参数" note="与人物外观同口径：根节点尺寸、动画缩放、8 向偏移；对齐跟随模型目录，同目录怪物一起生效（也可在「怪物对齐」页拖拽），画面表现要重进地图">
             {behaviorEditable ? (
               <div className="rounded-xl border border-line bg-surface-0/40 p-3">
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

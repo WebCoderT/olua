@@ -482,6 +482,90 @@ const ZERO_ATTRIBUTES = {
 
     //#endregion
 
+    //#region 九、对齐属性按模型目录共享（#2400）
+
+    group("九、对齐跟随模型目录：同目录一起生效、新建 / 换目录继承");
+    /** 按 id 从管理端列表取一只怪的表现行（没有 GET /admin/monsters/:id 单查路由） */
+    const monsterPresentationOf = async (id) => {
+      const page = await call("GET", "/api/admin/monsters?page=1&size=100", { token, zoneId: ADMIN_ZONE });
+      return page.body?.data?.list?.find((row) => row.id === id)?.presentation ?? null;
+    };
+
+    // 此时 heroId 仍停在 monster/out/orc_warrior（第六组只换图标）
+    const twin = await call("POST", "/api/admin/monsters", {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { label: "同模型换皮", maxHp: 10, attributes: ZERO_ATTRIBUTES, resourceDir: "orc_warrior" },
+    });
+    checkEqual(twin.status, 201, "共用同一模型目录建第二只怪 → 201");
+    const twinId = twin.body?.data?.id;
+
+    const positions = Array.from({ length: 8 }, (_, i) => ({ x: i * 1.5, y: -i }));
+    const aligned = await call("PATCH", `/api/admin/monsters/${heroId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { presentation: { positions, scaleX: 1.35, scaleY: 1.35 } },
+    });
+    checkEqual(aligned.status, 200, "改第一只怪的对齐 → 200");
+    const twinAfter = await monsterPresentationOf(twinId);
+    checkEqual(twinAfter?.positions, positions, "同目录第二只怪的 8 向偏移同步生效");
+    checkEqual(twinAfter?.scaleX, 1.35, "同目录第二只怪的缩放同步生效");
+
+    // 第三只新建同目录 → 继承已调好的对齐，而不是回退默认
+    const third = await call("POST", "/api/admin/monsters", {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { label: "同模型第三只", maxHp: 10, attributes: ZERO_ATTRIBUTES, resourceDir: "orc_warrior" },
+    });
+    checkEqual(third.body?.data?.presentation?.positions, positions, "新建共用同目录的怪继承已调好的偏移");
+    checkEqual(third.body?.data?.presentation?.scaleX, 1.35, "新建共用同目录的怪继承缩放");
+
+    // 直接查库：同 out 的三行对齐列完全一致
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    const alignedRows = db
+      .prepare("SELECT scale_x, scale_y, positions FROM monster_presentation WHERE out = 'monster/out/orc_warrior'")
+      .all();
+    check(alignedRows.length === 3, "库里 orc_warrior 目录下正好三只怪");
+    check(
+      new Set(alignedRows.map((row) => JSON.stringify([row.scale_x, row.scale_y, row.positions]))).size === 1,
+      "同目录所有行的对齐列完全一致",
+    );
+
+    // 目标目录已有自己调好的对齐 → 换目录时继承目标目录，不把旧目录的对齐带过去
+    const bossTwin = await call("POST", "/api/admin/monsters", {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { label: "boss 目录另一只", maxHp: 10, attributes: ZERO_ATTRIBUTES, resourceDir: "boss_x" },
+    });
+    const bossPositions = Array.from({ length: 8 }, () => ({ x: 0.5, y: 0.5 }));
+    const bossAligned = await call("PATCH", `/api/admin/monsters/${bossTwin.body?.data?.id}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { presentation: { positions: bossPositions, scaleX: 0.8, scaleY: 0.8 } },
+    });
+    checkEqual(bossAligned.status, 200, "给 boss_x 目录设自己的对齐 → 200");
+    const movedToBoss = await call("PATCH", `/api/admin/monsters/${twinId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { presentation: { resourceDir: "boss_x" } },
+    });
+    checkEqual(movedToBoss.body?.data?.presentation?.out, "monster/out/boss_x", "换到 boss_x 目录");
+    checkEqual(movedToBoss.body?.data?.presentation?.positions, bossPositions, "换目录继承目标目录的对齐（不沿用旧目录）");
+    checkEqual(movedToBoss.body?.data?.presentation?.scaleX, 0.8, "换目录继承目标目录的缩放");
+
+    // 换目录后：boss_x 目录两行对齐列也完全一致
+    const bossRows = db
+      .prepare("SELECT scale_x, scale_y, positions FROM monster_presentation WHERE out = 'monster/out/boss_x'")
+      .all();
+    check(bossRows.length === 2, "库里 boss_x 目录下正好两只怪");
+    check(
+      new Set(bossRows.map((row) => JSON.stringify([row.scale_x, row.scale_y, row.positions]))).size === 1,
+      "换目录后同目录所有行的对齐列完全一致",
+    );
+    db.close();
+
+    //#endregion
+
     console.log(`\n${failed === 0 ? "✅" : "❌"} 怪物素材目录：${passed} 条通过 / ${failed} 条失败`);
     if (failed > 0) {
       console.log("\n失败项：");

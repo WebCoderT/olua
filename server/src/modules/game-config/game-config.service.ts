@@ -2822,16 +2822,45 @@ export class GameConfigService {
     this.monstersRepo.update(next);
 
     if (dto.presentation && currentPresentation) {
+      const now = Date.now();
+      const outChanged = resource !== null && resource.out !== currentPresentation.out;
+      // 换目录前先查目标目录已有的对齐（换完 out 再查就会命中自己了）
+      const targetAppearance = outChanged && resource ? this.monsterPresentations.findByOut(resource.out) : null;
       this.monsterPresentations.updateBehavior(
         mergeMonsterBehavior(currentPresentation, dto.presentation),
       );
-      this.monsterPresentations.updateAppearance(
-        mergeMonsterAppearance(currentPresentation, dto.presentation),
-      );
       if (resource) {
         this.monsterPresentations.updateResource(
-          { id, icon: resource.icon, out: resource.out, updated_at: Date.now() },
+          { id, icon: resource.icon, out: resource.out, updated_at: now },
           resource.geometry,
+        );
+      }
+      // 换目录：继承目标目录的对齐；目标目录还没有别的怪时保留本怪现值作为新目录起点
+      if (outChanged && targetAppearance) {
+        this.monsterPresentations.updateAppearance({
+          id,
+          select_width: targetAppearance.select_width,
+          select_height: targetAppearance.select_height,
+          select_sizes: targetAppearance.select_sizes,
+          scale_x: targetAppearance.scale_x,
+          scale_y: targetAppearance.scale_y,
+          positions: targetAppearance.positions,
+          updated_at: now,
+        });
+      }
+      // #2400：对齐属于模型目录，不属于怪物 id —— 改一次同步写同 out 的所有怪
+      const hasAppearancePatch =
+        dto.presentation.selectSize !== undefined ||
+        dto.presentation.selectSizes !== undefined ||
+        dto.presentation.scaleX !== undefined ||
+        dto.presentation.scaleY !== undefined ||
+        dto.presentation.positions !== undefined;
+      if (hasAppearancePatch) {
+        const base = outChanged ? (targetAppearance ?? currentPresentation) : currentPresentation;
+        this.monsterPresentations.updateAppearanceByOut(
+          resource?.out ?? currentPresentation.out,
+          mergeMonsterAppearance(base, dto.presentation),
+          now,
         );
       }
     }
@@ -2893,6 +2922,8 @@ export class GameConfigService {
       // 几何是选目录时顺手量到的（#1556）—— 建完就是能用的怪，不再需要事后跑生成器。
       // 量不出来时这里拿到的是全 0（素材缺 stand.plist，允许先建后补素材）
       const geometry = resource.geometry ?? { width: 0, height: 0, offsetX: 0, offsetY: 0 };
+      // #2400：对齐跟随模型目录，同目录已有怪就直接继承它调好的对齐，别回退到默认
+      const alignSource = this.monsterPresentations.findByOut(resource.out);
       this.monsterPresentations.insert({
         id: nextId,
         // 资源路径 = 运营选中的素材目录（#1542），**不按 key 推导**：素材目录名是美术给的，
@@ -2903,12 +2934,12 @@ export class GameConfigService {
         out_offset_y: geometry.offsetY,
         content_width: geometry.width,
         content_height: geometry.height,
-        select_width: geometry.width,
-        select_height: geometry.height,
-        select_sizes: "[]",
-        scale_x: 1,
-        scale_y: 1,
-        positions: zeroMonsterPositions(),
+        select_width: alignSource?.select_width ?? geometry.width,
+        select_height: alignSource?.select_height ?? geometry.height,
+        select_sizes: alignSource?.select_sizes ?? "[]",
+        scale_x: alignSource?.scale_x ?? 1,
+        scale_y: alignSource?.scale_y ?? 1,
+        positions: alignSource?.positions ?? zeroMonsterPositions(),
         move_speed: MONSTER_DEFAULT_MOVE_SPEED,
         aggressive: tier === "boss" ? 1 : 0,
         detect_range: MONSTER_DEFAULT_DETECT_RANGE,
