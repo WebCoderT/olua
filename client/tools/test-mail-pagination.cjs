@@ -48,6 +48,9 @@ check("翻页闭包读当前 page/pageCount（不缓存旧值）", /gotoPage\(th
 check("行池从 prefab 的 MailBody.rowPrefab 实例化固定 4 份", /instantiate\(view\.rowPrefab\)/.test(dialog) && /for \(let i = 0; i < PAGE_SIZE; i\+\+\)/.test(dialog) && /this\.rows\.push\(row\)/.test(dialog));
 check("createRows 只在 mountPrefab 调一次", /this\.createRows\(\)/.test(dialog) && (dialog.match(/this\.createRows\(\)/g) || []).length === 1);
 check("fillRow 只填动态文本 / 切按钮可用性，不建节点", /private fillRow\(row: Node, mail: MailView, busy: boolean\)/.test(dialog) && /title\.string\s*=\s*mail\.title/.test(dialog));
+check("已领取态切换按钮文字并禁用置灰",
+  /actionLabel\.string\s*=\s*claimed\s*\?\s*texts\.actionClaimed\s*:\s*texts\.actionClaim/.test(dialog) &&
+  /action\.interactable\s*=\s*!claimed\s*&&\s*!busy/.test(dialog));
 check("渲染路径不再 clearChildren 全量重建", !/clearChildren/.test(dialog));
 check("切页只切 active + fillRow，不 destroy / 不 instantiate 行", /active\(row,\s*Boolean\(mail\)\);[\s\S]*?this\.fillRow\(row, mail/.test(renderPage) && !/destroy\(\)/.test(renderPage) && !/instantiate/.test(renderPage));
 check("四种空态按状态切 active（不写文案）", /showEmptyTip/.test(dialog) && /emptyTips/.test(dialog));
@@ -72,11 +75,14 @@ for (const field of ["pagerFirst", "pagerPrev", "pagerNext", "pagerLast", "pageN
   check(`翻页条引用 ${field} 从 prefab Body 读`, new RegExp(`view\\.${field}`).test(dialog));
 }
 check("页码只写两个数字", /pageNumber\.string\s*=\s*`\$\{this\.page \+ 1\}`/.test(dialog) && /pageTotal\.string\s*=\s*`\$\{this\.pageCount\}`/.test(dialog));
-["首\s*页", "上一页", "下一页", "末\s*页", "正在取邮件", "收件箱是空的", "一键领取", "消息中心", "全部", "系统"].forEach((zh) => {
+["首\s*页", "上一页", "下一页", "末\s*页", "正在取邮件", "收件箱是空的", "一键领取", "消息中心", "全部", "系统", "已领取"].forEach((zh) => {
   check(`组件代码里不写死静态中文 ${zh}`, !new RegExp(zh).test(codeLines));
 });
 check("mail.ts 不再持有静态文案键", !/title:|summary:|channelAll:|emptyList:|firstPage:|pageIndicator:/.test(mailConfig));
 check("mail.ts 仍按 getText 提供动态文案", /import\s*\{\s*getText\s*\}\s*from\s*"\.\/texts"/.test(mailConfig));
+check("mail.ts 通过 getText 提供领取按钮两态文案",
+  /actionClaim:\s*getText\("mail_action_claim"\)/.test(mailConfig) &&
+  /actionClaimed:\s*getText\("mail_action_claimed"\)/.test(mailConfig));
 check("mail.ts 无中文字面量", !/:\s*"[^"]*[\u4e00-\u9fff]/.test(mailConfig));
 
 if (failures === 0) {

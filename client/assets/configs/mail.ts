@@ -20,6 +20,9 @@ export const mailTexts = {
   claimSuccess: getText("mail_claim_success"),
   claimBagFull: getText("mail_claim_bag_full"),
   alreadyClaimed: getText("mail_already_claimed"),
+  /** 行内领取按钮两态文字（随 MailView.claimed 动态切换） */
+  actionClaim: getText("mail_action_claim"),
+  actionClaimed: getText("mail_action_claimed"),
   claimAllDone: getText("mail_claim_all_done"),
   claimAllPartial: getText("mail_claim_all_partial"),
   claimAllStopped: getText("mail_claim_all_stopped"),

@@ -35,6 +35,7 @@ const ROW = {
   metaKind: "mail_meta_kind",
   metaTime: "mail_meta_time",
   action: "mail_action",
+  actionLabel: "mail_action_label_claim",
   remove: "mail_remove",
 } as const;
 
@@ -85,8 +86,9 @@ function label(node: Node, name: string): Label | null {
  * ## 领取失败不清列表
  * 背包满（20012）时只飘一句提示，邮件原样留着。
  *
- * ## 只有已领取的邮件能删
- * 未领取的删除按钮置灰；领取后恢复。服务端仍以 50143 兜底附件没领的删除。
+ * ## 已领取态
+ * 服务端 `claimed` 为权威；领取后行内领取按钮文字切「已领取」并禁用置灰，删除按钮恢复。
+ * 服务端仍以 50142 / 50143 兜底重复领取与附件没领的删除。
  */
 export default class MailDialog {
   private dialog: Node | null = null;
@@ -311,7 +313,7 @@ export default class MailDialog {
   /**
    * 给行池填一封邮件：只写动态文本 / 改按钮可用性，不建节点、不写颜色字号。
    * 底板、文字样式与按钮外观全由 `MailRow.prefab` 静态节点提供；
-   * 领取后 / 不可删除时靠 interactable=false 置灰，不再切底板或两态文字。
+   * 领取后行内按钮文字切 `actionClaimed` 并靠 interactable=false 置灰。
    */
   private fillRow(row: Node, mail: MailView, busy: boolean) {
     const slot = row as MailRowNode;
@@ -331,7 +333,10 @@ export default class MailDialog {
     if (time) time.string = this.formatTime(mail.createdAt);
 
     const claimed = mail.claimed;
-    const action = child(row, ROW.action)?.getComponent(Button);
+    const actionNode = child(row, ROW.action);
+    const actionLabel = actionNode ? label(actionNode, ROW.actionLabel) : null;
+    if (actionLabel) actionLabel.string = claimed ? texts.actionClaimed : texts.actionClaim;
+    const action = actionNode?.getComponent(Button);
     if (action) action.interactable = !claimed && !busy;
 
     // 删除按钮：未领取置灰、领取后恢复

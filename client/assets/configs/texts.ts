@@ -1162,6 +1162,10 @@ export const uiTexts = {
   mail_claim_success: "附件已领取",
   mail_claim_bag_full: "背包放不下，先清出格子",
   mail_already_claimed: "这封邮件已经领过了",
+  /** 行内领取按钮未领态文字（与 prefab 静态字一致，状态切回时用） */
+  mail_action_claim: "领取",
+  /** 行内领取按钮已领态文字（同时禁用置灰） */
+  mail_action_claimed: "已领取",
   mail_claim_all_done: "已领取 {count} 封",
   mail_claim_all_partial: "领了 {ok} 封，{fail} 封没领到",
   mail_claim_all_stopped: "背包满了，先清出格子再领",
