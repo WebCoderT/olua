@@ -37,7 +37,7 @@
         "__id__": 2
       },
       {
-        "__id__": 115
+        "__id__": 114
       }
     ],
     "_lpos": {
@@ -68,7 +68,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 116
+      "__id__": 115
     }
   },
   {
@@ -93,7 +93,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 117
+      "__id__": 116
     }
   },
   {
@@ -1167,9 +1167,7 @@
       "__id__": 1
     },
     "__editorExtras__": {},
-    "_prefab": {
-      "__id__": 106
-    }
+    "_prefab": null
   },
   {
     "__type__": "cc.PrefabInstance",
@@ -1181,34 +1179,19 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
-        "__id__": 108
+        "__id__": 107
       },
       {
-        "__id__": 110
+        "__id__": 109
       },
       {
-        "__id__": 112
+        "__id__": 111
       },
       {
-        "__id__": 114
+        "__id__": 113
       }
     ],
     "removedComponents": []
-  },
-  {
-    "__type__": "cc.PrefabInfo",
-    "root": {
-      "__id__": 104
-    },
-    "asset": {
-      "__uuid__": "9fe8809c-8b5a-4f6a-b184-b6778a5a5800",
-      "__expectedType__": "cc.Prefab"
-    },
-    "fileId": "ND65xjXR8FpjVYUWmw4Q/Z",
-    "instance": {
-      "__id__": 105
-    },
-    "targetOverrides": null
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1219,7 +1202,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 107
+      "__id__": 106
     },
     "propertyPath": [
       "_contentSize"
@@ -1239,7 +1222,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 109
+      "__id__": 108
     },
     "propertyPath": [
       "_lpos"
@@ -1260,7 +1243,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 111
+      "__id__": 110
     },
     "propertyPath": [
       "fillColor"
@@ -1282,7 +1265,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 113
+      "__id__": 112
     },
     "propertyPath": [
       "_name"
@@ -1312,7 +1295,7 @@
       "__id__": 104
     },
     "__prefab": {
-      "__id__": 118
+      "__id__": 117
     }
   },
   {

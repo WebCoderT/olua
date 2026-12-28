@@ -96,8 +96,15 @@ function main() {
   const protocol = stripComments(readRepo("server/src/modules/realtime/realtime.protocol.ts"));
   const rtservice = stripComments(readRepo("server/src/modules/realtime/realtime.service.ts"));
   const roleDto = stripComments(readRepo("server/src/modules/roles/dto/role.dto.ts"));
-  check(!/\bcombat:\s*number;/.test(protocol.slice(protocol.indexOf("RealtimeRoleUpdateMessage"))), "roleUpdate 协议删 combat 字段");
-  check(/critDamage\?: number;/.test(protocol.slice(protocol.indexOf("RealtimeRoleUpdateMessage"))), "roleUpdate 协议补 critDamage");
+  // 只截 RealtimeRoleUpdateMessage 本体（到它的结束大括号），别把后面别的 interface 的 combat 字段误算进来
+  const roleUpdateBody = (() => {
+    const start = protocol.indexOf("export interface RealtimeRoleUpdateMessage");
+    const rest = start >= 0 ? protocol.slice(start) : "";
+    const end = rest.search(/\r?\n\}/);
+    return end >= 0 ? rest.slice(0, end) : rest;
+  })();
+  check(!/\bcombat:\s*number;/.test(roleUpdateBody), "roleUpdate 协议删 combat 字段");
+  check(/critDamage\?: number;/.test(roleUpdateBody), "roleUpdate 协议补 critDamage");
   check(!/combat:\s*summary\?\.combat/.test(rtservice), "组帧不再写 combat");
   check(/critDamage:\s*summary\.critDamage/.test(rtservice), "组帧下发 critDamage");
   check(!/dto\.data\.combat\s*=/.test(roleDto), "RoleDto 应答不塞 data.combat");

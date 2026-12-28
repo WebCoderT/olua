@@ -58,9 +58,9 @@ function main() {
   check(keepIf >= 0 && elseStop > keepIf && stopAfter > elseStop, "stop() 在 else 分支（非切图才断）");
 
   console.log("— 四、反证 —");
-  // 反证 A：把置位那行删掉 → 二段判红
+  // 反证 A：把全部置位行删掉（applyMapChange 与 relocateByServer 两处）→ 二段判红
   {
-    const bad = transSrc.replace(/RealtimeClient\.keepAliveOnSceneReload\(\);/, "");
+    const bad = transSrc.replace(/RealtimeClient\.keepAliveOnSceneReload\(\);/g, "");
     const badApply = bad.slice(bad.indexOf("applyMapChange("), bad.indexOf("consumeLanding()"));
     check(!/keepAliveOnSceneReload\(\)/.test(badApply), "反证 A：删置位 → 判红");
   }
