@@ -1543,6 +1543,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         pos_x      REAL    NOT NULL DEFAULT 0,
         pos_y      REAL    NOT NULL DEFAULT 0,
         feature    TEXT    NOT NULL DEFAULT '',
+        dungeon_id TEXT    NOT NULL DEFAULT '',
         updated_at INTEGER NOT NULL DEFAULT 0
       );
 
@@ -2838,6 +2839,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("announcements", "play_mode", "TEXT NOT NULL DEFAULT 'off'");
     this.ensureColumn("announcements", "play_at", "INTEGER");
     this.ensureColumn("announcements", "play_daily_time", "TEXT");
+    // NPC「打开副本」功能关联一个副本定义 id（空串 = 未配置；存量库补列幂等）
+    this.ensureColumn("npcs", "dungeon_id", "TEXT NOT NULL DEFAULT ''");
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS announcement_playbacks (
         seq             INTEGER PRIMARY KEY AUTOINCREMENT,

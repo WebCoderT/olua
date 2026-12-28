@@ -5,7 +5,7 @@ import { NPC_SORT } from "../sort-specs";
 import { resolveSort } from "../sort.util";
 
 /** NPC 列（主键 `id` 就是 UUID，没有业务编号） */
-const NPC_COLUMNS = "id, label, dialog, src, scale_x, scale_y, pos_x, pos_y, feature, updated_at";
+const NPC_COLUMNS = "id, label, dialog, src, scale_x, scale_y, pos_x, pos_y, feature, dungeon_id, updated_at";
 
 /** NPC 列表查询条件 */
 export interface NpcListOptions {
@@ -32,9 +32,9 @@ export class NpcRepository {
   /** seed 一行（已存在则跳过 —— 运营改过的值不会被配置更新覆盖回去） */
   seedRow(row: NpcRow): void {
     this.db.run(
-      `INSERT OR IGNORE INTO npcs (id, label, dialog, src, scale_x, scale_y, pos_x, pos_y, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [row.id, row.label, row.dialog, row.src, row.scale_x, row.scale_y, row.pos_x, row.pos_y, row.updated_at],
+      `INSERT OR IGNORE INTO npcs (id, label, dialog, src, scale_x, scale_y, pos_x, pos_y, dungeon_id, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.label, row.dialog, row.src, row.scale_x, row.scale_y, row.pos_x, row.pos_y, row.dungeon_id, row.updated_at],
     );
   }
 
@@ -54,8 +54,8 @@ export class NpcRepository {
   /** 运营新建一行（#1379；id 由 service 生成 UUID，不会有撞车） */
   insert(row: NpcRow): void {
     this.db.run(
-      `INSERT INTO npcs (id, label, dialog, src, scale_x, scale_y, pos_x, pos_y, feature, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO npcs (id, label, dialog, src, scale_x, scale_y, pos_x, pos_y, feature, dungeon_id, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
@@ -66,6 +66,7 @@ export class NpcRepository {
         row.pos_x,
         row.pos_y,
         row.feature,
+        row.dungeon_id,
         row.updated_at,
       ],
     );
@@ -77,8 +78,8 @@ export class NpcRepository {
 
   update(row: NpcRow): { changes: number } {
     return this.db.execute(
-      `UPDATE npcs SET label = ?, dialog = ?, src = ?, scale_x = ?, scale_y = ?, pos_x = ?, pos_y = ?, feature = ?, updated_at = ? WHERE id = ?`,
-      [row.label, row.dialog, row.src, row.scale_x, row.scale_y, row.pos_x, row.pos_y, row.feature, row.updated_at, row.id],
+      `UPDATE npcs SET label = ?, dialog = ?, src = ?, scale_x = ?, scale_y = ?, pos_x = ?, pos_y = ?, feature = ?, dungeon_id = ?, updated_at = ? WHERE id = ?`,
+      [row.label, row.dialog, row.src, row.scale_x, row.scale_y, row.pos_x, row.pos_y, row.feature, row.dungeon_id, row.updated_at, row.id],
     );
   }
 

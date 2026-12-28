@@ -49,6 +49,7 @@ export const NPC_FEATURES = [
   "autoRecycle",
   "autoUse",
   "warehouse",
+  "openDungeon",
 ] as const;
 
 /**
@@ -89,6 +90,9 @@ export class NpcDto {
   })
   feature: string;
 
+  @ApiProperty({ description: "点击功能为 openDungeon 时关联的副本定义 id（其余功能为空串）" })
+  dungeonId: string;
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -103,6 +107,7 @@ export class NpcDto {
     dto.posX = row.pos_x;
     dto.posY = row.pos_y;
     dto.feature = row.feature;
+    dto.dungeonId = row.dungeon_id ?? "";
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -188,6 +193,12 @@ export class CreateNpcDto {
     message: "点击功能取值不在可选范围内（空串 = 默认对话）",
   })
   feature?: string;
+
+  @ApiPropertyOptional({ description: "openDungeon 要打开的副本定义 id（feature = openDungeon 时必填且须存在）", maxLength: 64 })
+  @IsOptional()
+  @IsString({ message: "副本 id 必须是字符串" })
+  @MaxLength(64, { message: "副本 id 不能超过 64 字" })
+  dungeonId?: string;
 }
 
 /**
@@ -256,4 +267,10 @@ export class UpdateNpcDto {
     message: "点击功能取值不在可选范围内（空串 = 默认对话）",
   })
   feature?: string;
+
+  @ApiPropertyOptional({ description: "openDungeon 要打开的副本定义 id（feature = openDungeon 时必填且须存在）", maxLength: 64 })
+  @IsOptional()
+  @IsString({ message: "副本 id 必须是字符串" })
+  @MaxLength(64, { message: "副本 id 不能超过 64 字" })
+  dungeonId?: string;
 }

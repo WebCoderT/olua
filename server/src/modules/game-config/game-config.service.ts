@@ -3021,6 +3021,9 @@ export class GameConfigService {
    */
   createNpc(dto: CreateNpcDto): NpcDto {
     const id = newUuid();
+    const feature = dto.feature ?? "";
+    const dungeonId = feature === "openDungeon" ? (dto.dungeonId ?? "") : "";
+    this.assertNpcDungeonBinding(feature, dungeonId);
     const row: NpcRow = {
       id,
       label: dto.label.trim(),
@@ -3030,11 +3033,23 @@ export class GameConfigService {
       scale_y: dto.scaleY ?? 1,
       pos_x: dto.posX ?? 0,
       pos_y: dto.posY ?? 0,
-      feature: dto.feature ?? "",
+      feature,
+      dungeon_id: dungeonId,
       updated_at: Date.now(),
     };
     this.npcsRepo.insert(row);
     return NpcDto.from(this.npcsRepo.findByKey(id)!);
+  }
+
+  /** openDungeon 必须配一个库里存在的副本定义；其余功能的 dungeon_id 一律清空，不留脏绑定 */
+  private assertNpcDungeonBinding(feature: string, dungeonId: string): void {
+    if (feature !== "openDungeon") return;
+    if (!dungeonId.trim()) {
+      throw new BizException(BizCode.PARAM_INVALID, "点击功能为「打开副本」时必须同时选择一个副本");
+    }
+    if (!this.dungeons.findById(dungeonId)) {
+      throw BizException.notFound(BizCode.DUNGEON_NOT_FOUND, `副本 ${dungeonId} 不存在`);
+    }
   }
 
   /**
@@ -3059,6 +3074,9 @@ export class GameConfigService {
 
   updateNpc(id: string, dto: UpdateNpcDto): NpcDto {
     const existing = this.requireNpc(id);
+    const feature = dto.feature ?? existing.feature;
+    const dungeonId = feature === "openDungeon" ? (dto.dungeonId ?? existing.dungeon_id ?? "") : "";
+    this.assertNpcDungeonBinding(feature, dungeonId);
     const next: NpcRow = {
       ...existing,
       label: dto.label ?? existing.label,
@@ -3070,7 +3088,8 @@ export class GameConfigService {
       pos_x: dto.posX ?? existing.pos_x,
       pos_y: dto.posY ?? existing.pos_y,
       // 点击功能（#1454）：不传则不改；空串 = 默认对话
-      feature: dto.feature ?? existing.feature,
+      feature,
+      dungeon_id: dungeonId,
       updated_at: Date.now(),
     };
     this.npcsRepo.update(next);

@@ -36,6 +36,7 @@ export class AdminNpcController {
     description:
       "运营手动加一行 NPC（#1379）：`id` 由服务端生成 UUID，不用手填。\n\n" +
       "- `label` 必填；`dialog` / `src` 缺省空串，缩放缺省 1、偏移缺省 0。\n" +
+      "- `feature = \"openDungeon\"` 时 `dungeonId` 必填且须指向已存在的副本定义；点 NPC 打开对话框，点「打开副本」进战斗。\n" +
       "- 建完在「地图管理」把该 NPC 点放到图上，客户端下次进图由快照取到。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
@@ -76,8 +77,9 @@ export class AdminNpcController {
       "- `src`：素材目录（resources 相对路径；空串 = 该 NPC 不显示）。\n" +
       "- `scaleX` / `scaleY`：缩放（0.1~10，1 = 原尺寸）。\n" +
       "- `posX` / `posY`：偏移（像素，±4000，0 = 不偏移）。\n" +
-      "- `feature`：入口功能绑定（#1369，不传则不改；空串 = 解绑；`title` 称号 / `soul` 战魂 / `rank` 军衔）。" +
-      "绑上后客户端点击该 NPC 直开对应弹窗；同功能在别的 NPC 上的绑定自动清掉（一个功能同时只挂一个 NPC）。\n" +
+      "- `feature`：入口功能绑定（#1369，不传则不改；空串 = 解绑；取值见 `NPC_FEATURES`）。" +
+      "绑上后客户端点击该 NPC 直开对应弹窗；同一功能可挂在多个 NPC 上（不互斥）。\n" +
+      "- `dungeonId`：`feature = \"openDungeon\"` 时关联的副本定义 id（必填且须存在）；改成其它功能时自动清空。\n" +
       "- `id` 不存在 → 404（`50020`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

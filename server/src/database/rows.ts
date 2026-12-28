@@ -1784,6 +1784,8 @@ export interface NpcRow {
   pos_y: number;
   /** 入口功能绑定（#1369：'' = 没绑；'title' 称号 / 'soul' 战魂 / 'rank' 军衔 —— 客户端点击直开对应弹窗） */
   feature: string;
+  /** feature = 'openDungeon' 时关联的副本定义 id（其余功能为空串） */
+  dungeon_id: string;
   updated_at: number;
 }
 

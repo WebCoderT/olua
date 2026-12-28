@@ -8283,7 +8283,7 @@ export type Dungeon = {
    */
   entryY?: unknown | null;
   /**
-   * 散场回哪张图（空 = 进本前那张图，兜底底图公共线）
+   * 收场后直接传送回哪张图（非空 = 一律传回这张图，不留副本内；空 = 进本前那张图）
    */
   originMapId: string;
   /**
@@ -8406,7 +8406,7 @@ export type CreateDungeon = {
    */
   entryY?: unknown | null;
   /**
-   * 散场回哪张图（空 = 进本前那张图）
+   * 收场后直接传送回哪张图（非空 = 一律传回这张图；空 = 进本前那张图）
    */
   originMapId?: string;
   /**
@@ -8473,7 +8473,7 @@ export type UpdateDungeon = {
    */
   entryY?: unknown | null;
   /**
-   * 散场回哪张图（空 = 进本前那张图）
+   * 收场后直接传送回哪张图（非空 = 一律传回这张图；空 = 进本前那张图）
    */
   originMapId?: string;
   /**
@@ -9852,7 +9852,11 @@ export type Npc = {
   /**
    * 点击功能（#1454：'' = 默认对话；其余取值见 NPC_FEATURES，同一功能可挂多个 NPC）
    */
-  feature: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "rebirth" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
+  feature: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "rebirth" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse" | "openDungeon";
+  /**
+   * 点击功能为 openDungeon 时关联的副本定义 id（其余功能为空串）
+   */
+  dungeonId: string;
   /**
    * 最近更新时间（毫秒）
    */
@@ -9891,7 +9895,11 @@ export type CreateNpc = {
   /**
    * 点击功能（#1454，缺省空串 = 默认对话；取值与编辑接口同一套）
    */
-  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "rebirth" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
+  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "rebirth" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse" | "openDungeon";
+  /**
+   * openDungeon 要打开的副本定义 id（feature = openDungeon 时必填且须存在）
+   */
+  dungeonId?: string;
 };
 
 export type NpcPage = {
@@ -9945,7 +9953,11 @@ export type UpdateNpc = {
   /**
    * 点击功能（不传则不改；空串 = 不配功能，玩家点击弹默认对话）。同一功能可挂在多个 NPC 上 —— #1454 起不互斥，不再自动清别的 NPC 的同名绑定。
    */
-  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "rebirth" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
+  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "rebirth" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse" | "openDungeon";
+  /**
+   * openDungeon 要打开的副本定义 id（feature = openDungeon 时必填且须存在）
+   */
+  dungeonId?: string;
 };
 
 export type QuestObjective = {
