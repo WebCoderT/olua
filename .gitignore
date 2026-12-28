@@ -28,10 +28,13 @@ node_modules/
 #//////////////////////////
 .idea/
 
-# 客户端素材：2026-12-01 起全量纳入版本控制（约 129MB，含 .meta）。
-# .meta 必须一起提交（Cocos UUID）；.DS_Store / ._* 由下方 macOS 规则忽略。
-# 双远端 Gitee 个人版单仓 1GB 硬限：日常按文件增删改没问题，
-# 但避免整包替换素材（旧 blob 会留在历史里），接近上限时见当日工作日志。
+# 客户端素材：不入库（449MB / 6742 文件，含 .meta；与 client/RESOURCES.md 口径一致）。
+# 本机保留原文件，打包机 / 服务器由维护者按需用 `deploy.sh --resources` 同步。
+# 唯一例外：resources/font/global.ttf（全局静态字体，13 个 prefab/scene 直接绑其 uuid，
+# #1641 起随仓库入库）—— 不开行会导致其他机器打开工程或打 Windows 包时缺字体。
+# 注意：本规则只影响后续提交，历史里已入库的素材 blob 仍需清理历史才能真正缩小 .git。
+client/assets/resources/*
+!client/assets/resources/font/
 
 # 原生包 wss 根证书：按约定不入库（本机专属），打包脚本会在缺失时告警
 client/assets/configs/native-ca.ts
