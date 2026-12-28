@@ -229,10 +229,6 @@ export class Game extends Component {
   @property({ type: Prefab })
   chatMessageRowPrefab: Prefab | null = null;
 
-  /** 私聊选人行 prefab（#2164：整行静态件在 prefab，ChatDialog 只实例化填名字） */
-  @property({ type: Prefab })
-  chatPickRowPrefab: Prefab | null = null;
-
   /**
    * 聊天气泡 prefab（#2229）：底板两态 / 边框 / Label / 截断口径全烘在 ChatBubble.prefab；
    * ChatBubbleStack.prefab 是 Game 层的 Layout 容器，位置 / 间距 / 槽位数烘死。
@@ -1048,7 +1044,7 @@ export class Game extends Component {
     this.cursorInput = new CursorInput();
     // 初始化底部栏（#1813：外观全部在填满的 BottomBar.prefab 里，门面只绑数据 / 事件，并持有各弹窗；
     // #1829 起实例直接住在 Game.scene，这里只把场景节点交给门面）
-    this.bottomBar = new BottomBar(role, this.bottomBarNode!, this.chatBoxNode, this.chatMessageRowPrefab, this.chatPickRowPrefab);
+    this.bottomBar = new BottomBar(role, this.bottomBarNode!, this.chatBoxNode, this.chatMessageRowPrefab);
     LayerManager.addToUILayer(this.bottomBar);
     RoleUIManager.registerBottomBar(this.bottomBar);
     /** 将角色信息栏加入游戏UI（#2301：逻辑挂 prefab 实例根，根尺寸/位置全归 prefab） */

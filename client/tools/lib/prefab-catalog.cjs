@@ -178,7 +178,6 @@ const FEATURES = {
   ChatBubble: "system",
   ChatBubbleStack: "system",
   ChatMessageRow: "hud",
-  ChatPickRow: "hud",
   GrowthEntryButton: "hud",
   MapEntryButton: "hud",
   /** #2160：功能入口条（五颗 MapEntryButton 实例 + 红点），从小地图拆出的独立常驻 HUD */

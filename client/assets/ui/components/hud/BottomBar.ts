@@ -80,7 +80,7 @@ export default class BottomBar extends Node {
   private shortcutKeyBar: ShortcutKeyBar | null = null;
   /** 快捷键栏锚点（引导「打怪」那一步指这里） */
   private shortcutAnchor: Node | null = null;
-  constructor(role: Role, barNode: Node, chatNode: Node | null, chatRowPrefab: Prefab | null = null, chatPickRowPrefab: Prefab | null = null) {
+  constructor(role: Role, barNode: Node, chatNode: Node | null, chatRowPrefab: Prefab | null = null) {
     super("bottom_bar");
     // 注册弹窗，供数据层刷新：装备穿脱后的槽位/内观（StorageManager 装备变更流程）、背包显示（拾取/使用物品）
     RoleUIManager.registerRoleInfoDialog(this.roleInfoDialog);

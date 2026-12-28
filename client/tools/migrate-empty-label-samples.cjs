@@ -69,9 +69,6 @@ const SPECS = {
     Name: "苍狼",
     Text: "大家好，我在这片沙城等你们！",
   },
-  "hud/ChatPickRow.prefab": {
-    "Name[inline]": "苍狼",
-  },
 
   // ── C 类：数据位样例（用户拍板全修）──
   "GuideOverlay.prefab": {
