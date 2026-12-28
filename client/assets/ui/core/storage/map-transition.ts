@@ -158,6 +158,9 @@ export default class MapTransition {
     if (!mapId) return false;
     const role = RoleCache.findOnlineRole();
     if (!role) return false;
+    // 服务端换位后，任何还在等的换图意图都已作废，重连补发也不该再指旧图（#2404）
+    CombatChannel.cancelMapEnter();
+    CombatChannel.syncLastJoin(mapId);
     // 已经在目标图（同一张图内的房间变化）：不用重载场景，照常把 world 快照交给管理器
     if (role.onMap === mapId) return false;
     role.onMap = mapId as MapId;

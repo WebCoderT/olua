@@ -16,7 +16,8 @@
  * | 血蓝 | `hp` / `mp`（+ 两个回复累加器与 `vitalsSettledAt` 游标） | **服务端结算**（#596） | 受击 / 用药 / 升级补满各有服务端写点，自然回复由 `settleVitalsAuthority` 在每次写档时按经过时间补齐，复活走 `POST /roles/:id/revive`；客户端那份只是血条平滑用的**演出预测**，save 时整体覆盖 |
  * | 时装 | `fashionCloth` / `fashionsOwned`（清单） | **服务端**（#596） | 购买（扣费 + 渠道校验）与穿脱（拥有才给穿）各有一个接口；清单是**独占字段**（上报整份删除），穿着态走回填。改穿在另一台设备发生时由 `roleUpdate` 帧带回，客户端换外观 |
  * | 体验状态 | `shortcutKeys`（#2019） | **服务端**（专用接口） | 设键走 `POST /roles/:id/shortcut-key` 读改写、revision+1 立即落库；客户端不再本地预写 + 防抖（那条路会被切图/重连的基线帧覆盖，设的键丢失）。save 按库回填、`roleUpdate` 帧原样带回 |
- * | 客户端全权 | `onMap` / `avatar` / `relationShip` | 客户端 | 走图 / 头像 / 关系展示都发生在本地且不改数值；`onMap` 的位置自报另有**互见最小仲裁**（实时侧：非有限拒绝、瞬移帧屏蔽、持续异常跟随，见 `player-presence.service`）。**进图门槛不读它**：门槛读服务端独占的 `mapAt`（#606，见下）|
+ * | 客户端全权 | `avatar` / `relationShip` | 客户端 | 头像 / 关系展示都发生在本地且不改数值 |
+ * | 位置同步 | `onMap` | 服务端（跟随 `mapAt`） | 客户端换图仍由自己发起 `mapEnter` → `worldJoin`，服务端接受后由 `setMapAt`（#2404）把 `mapAt` 与 `onMap` 一起写定；存档 `save` 时 `onMap` 按库里的 `mapAt` 静默纠偏。这样服务端发起的换位（副本收场 / 聊天指令进本）不会被延迟到达的旧存档拉回旧图，但从存档读回的 `onMap` 始终与进图门槛看到的 `mapAt` 一致 |
  * | 已退役 | `speedRate`（#2391） | —（忽略） | 动作速度改为全局 `speed_settings`（管理端「动作速度」页，技能等级 / 逐怪覆盖在其上）；存档旧字段不再读写、互见帧也不再转发 |
  *
  * 两条纪律：
@@ -125,9 +126,9 @@ export const SERVER_FASHION_FIELDS = ["fashionCloth"] as const;
  *   纠偏**静默**（#1224）：`roleUpdate` 帧不带它、客户端镜像永远停在登录那份档，
  *   warn 没有自愈路径 —— 但覆盖照做，改包伪造同样被按库覆盖回。
  *
- *   注意它**不是** `onMap`：`onMap` 仍是客户端自报的位置（走图 / 统计 / 复活点都用它，
- *   见上表最后一行），`mapAt` 只回答「服务端认为你在哪」，两者故意分开 ——
- *   混成一个字段就只能在「相信客户端」和「不信客户端」之间二选一。
+ *   注意它**不是** `onMap`：`onMap` 是客户端加载场景读的那份图（#2404 起随 `mapAt` 同写、save 时按 `mapAt` 纠偏），
+ *   `mapAt` 只回答「服务端认为你在哪」；两者不再允许分叉 —— 一旦分叉，玩家画面停在旧图、
+ *   门槛与回城石却认新图，就是卡死在副本里出不去的现场（#2404）。
  */
 /**
  * - `rebirths`（#1781）：转生历史流水。它决定「累计等级」与属性倍率 —— 客户端一旦能写，
@@ -306,6 +307,12 @@ export function enforceServerAuthority(
     // mapAt / lastPosition 静默（#1224 / #1812）：帧不带它们、客户端镜像停在登录那份档，
     // 会话内服务端继续改，warn 无自愈路径；其余（fashionsOwned）是真改口，帧会推回对齐，保留 warn
     if (field !== "mapAt" && field !== "lastPosition") drift.push({ field, stored: stored[field], reported: incoming[field] });
+  }
+  // #2404：onMap 跟随库里的 mapAt —— 客户端换图经 worldJoin → setMapAt 时两字段同写，
+  // 所以这里只可能是「延迟到达的旧存档」或改包把 onMap 拉回旧图。静默纠偏，不记 drift：
+  // 客户端镜像在服务端换位时会由 world 帧带着重载，warn 同样没有自愈路径。
+  if (typeof stored.mapAt === "string" && incoming.onMap !== stored.mapAt) {
+    incoming.onMap = stored.mapAt;
   }
   // legacy 账本键（#843、#844 收敛）：gold / silver 已不是任何字段，上报值不回填也不放行 ——
   // 直接剥掉。旧档里残留的同名死键会在下一次整份保存时被这一步洗掉。
