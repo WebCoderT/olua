@@ -69,9 +69,10 @@ function main() {
   const props = [...npcDialogSrc.matchAll(/@property\(\{ type: Node \}\) public (\w+)/g)].map((m) => m[1]);
   const requiredProps = [
     "closeIconNode", "closeButtonNode", "openDungeonButtonNode", "textNode",
-    "nameNode", "metaNode", "portraitGlyphNode", "pageNode", "dotsNode",
+    "nameNode", "metaNode", "portraitGlyphNode",
   ];
   check(requiredProps.every((p) => props.includes(p)), "NpcDialog 用 @property(Node) 暴露全部运行时引用");
+  check(!/pageNode|dotsNode|PAGE_MAX_DOTS/.test(npcDialogSrc), "NpcDialog 无页码 / 翻页点引用");
   check(!/getChildByPath|getChildByName|npcDialogLayout/.test(npcDialogSrc), "NpcDialog 不按节点名/路径找按钮与文本");
   const onLoad = bodyOf(npcDialogSrc, "protected onLoad(): void {", "\n  }");
   check(/this\.bindAction\(this\.closeIconNode/.test(onLoad) && /this\.bindAction\(this\.closeButtonNode/.test(onLoad),

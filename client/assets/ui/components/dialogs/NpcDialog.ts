@@ -18,8 +18,6 @@ const { ccclass, property } = _decorator;
 const PAGE_MAX_CHARS = 130;
 /** 每页最多物理行数（含手动换行） */
 const PAGE_MAX_LINES = 3;
-/** 进度点最多显示几枚（超过就只亮前几枚，不增加 prefab 节点） */
-const PAGE_MAX_DOTS = 6;
 /** prefab 实例没有 UITransform 时的贴底兜底高（#1863 内联，原 npcDialogLayout.size.height） */
 const PREFAB_HEIGHT_FALLBACK = 324;
 
@@ -68,10 +66,6 @@ export default class NpcDialog extends Component {
   @property({ type: Node }) public metaNode: Node | null = null;
   /** Header 头像首字 */
   @property({ type: Node }) public portraitGlyphNode: Node | null = null;
-  /** Footer 页码 */
-  @property({ type: Node }) public pageNode: Node | null = null;
-  /** Footer 翻页点容器（按 children 顺序点亮） */
-  @property({ type: Node }) public dotsNode: Node | null = null;
 
   private static node: Node | null = null;
   private static view: NpcDialog | null = null;
@@ -248,16 +242,9 @@ export default class NpcDialog extends Component {
     this.setString(this.metaNode, getText(npcDialogTexts.meta, { id: this.npcId }));
     this.setString(this.portraitGlyphNode, label.slice(0, 1));
     this.setString(this.textNode, this.pages[this.pageIndex] || "");
-    this.setString(this.pageNode, `${this.pageIndex + 1} / ${this.pages.length}`);
 
     // 只有 openDungeon 功能的 NPC 才显示「打开副本」按钮；其余对话切换 active 时不留残留
     if (this.openDungeonButtonNode) this.openDungeonButtonNode.active = this.dungeonId !== "";
-
-    if (this.dotsNode) {
-      for (let i = 0; i < this.dotsNode.children.length; i++) {
-        this.dotsNode.children[i].active = i < this.pageIndex + 1 && i < PAGE_MAX_DOTS;
-      }
-    }
   }
 
   private setString(node: Node | null, value: string): void {
