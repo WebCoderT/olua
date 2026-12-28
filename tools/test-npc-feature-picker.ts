@@ -85,7 +85,11 @@ check(pickerBody.includes("autoFocus"), "打开弹窗搜索框自动聚焦（开
 
 const npcsPage = read("admin/src/pages/NpcsPage.tsx");
 
-check(!npcsPage.includes("<Select"), "NPC 页不再有原生下拉（两套选择路径并行 = 改一处另一处悄悄失效）");
+// 点击功能本身只走弹窗；原生 <Select> 只留给「打开副本」的关联副本 id（另一个字段，不是第二套功能入口）
+check(!/<Select\b[^>]*value=\{\s*(form|draft)\.feature\b/.test(npcsPage),
+  "点击功能不保留原生下拉（两套选择路径并行 = 改一处另一处悄悄失效）");
+check(npcsPage.includes('form.feature === "openDungeon"') && npcsPage.includes('draft.feature === "openDungeon"'),
+  "选「打开副本」时新建与编辑都显示关联副本字段");
 check(!npcsPage.includes("NPC_FEATURE_META: Record"), "META 不再在页面里定义第二份（与弹窗漂移 = 说明对不上）");
 
 const featureFieldCount = npcsPage.split("<NpcFeaturePickField").length - 1;

@@ -1,7 +1,7 @@
 import { FilterBar } from "../components/FilterBar";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { formatTime, npcsApi, PERMISSION } from "../api";
-import type { CreateNpc, Npc, PageResult } from "../api";
+import { dungeonsApi, formatTime, npcsApi, PERMISSION } from "../api";
+import type { CreateNpc, Dungeon, DungeonPage, Npc, PageResult } from "../api";
 import { EntityCard } from "../components/EntityCard";
 import { FrameAnimation } from "../components/FrameAnimation";
 import { IconField } from "../components/ImagePicker";
@@ -10,7 +10,7 @@ import { Modal } from "../components/Modal";
 import { NPC_FEATURE_GROUPS, NPC_FEATURE_META, NpcFeaturePickField } from "../components/NpcFeaturePicker";
 import { POINT_COLLIDER, SpriteAlignWorkbench } from "../components/SpriteAlignWorkbench";
 import { Pagination } from "../components/Pagination";
-import { Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, TextArea, thClass, theadClass } from "../components/ui";
+import { Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, TextArea, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
@@ -43,7 +43,32 @@ const EMPTY_CREATE: CreateNpc = {
   posX: 0,
   posY: 0,
   feature: "",
+  dungeonId: "",
 };
+/** openDungeon 的关联副本选择器（只有选了「打开副本」才出现） */
+function NpcDungeonField({
+  value,
+  dungeons,
+  onChange,
+}: {
+  value: string;
+  dungeons: Dungeon[];
+  onChange: (dungeonId: string) => void;
+}) {
+  return (
+    <Field label="关联副本" hint="必填：玩家点 NPC 对话框底部的「打开副本」按钮将进入这个副本">
+      <Select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">{dungeons.length ? "请选择副本" : "暂无副本，请先到「副本配置」新建"}</option>
+        {dungeons.map((dungeon) => (
+          <option key={dungeon.id} value={dungeon.id}>
+            {dungeon.label}（{dungeon.id}）
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
 export function NpcsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
   const [draftKeyword, setDraftKeyword] = useState("");
@@ -59,6 +84,15 @@ export function NpcsPage() {
   const [deleting, setDeleting] = useState<Npc | null>(null);
   /** 点击功能对照表弹窗（#1507：运营查「这个值点开什么」用，纯只读） */
   const [featureHelp, setFeatureHelp] = useState(false);
+  /** openDungeon 要关联的副本定义清单（一次拉 ≤100 条，与列表 size 上限同口径） */
+  const [dungeons, setDungeons] = useState<Dungeon[]>([]);
+
+  useEffect(() => {
+    void dungeonsApi
+      .list({ size: 100 })
+      .then((page: DungeonPage) => setDungeons(page.list))
+      .catch(() => setDungeons([]));
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -116,6 +150,7 @@ export function NpcsPage() {
         posY: form.posY,
         // #1454：点击功能不互斥，同一功能可挂多个 NPC
         feature: form.feature,
+        dungeonId: form.feature === "openDungeon" ? form.dungeonId : "",
       });
       toastSuccess(`NPC「${form.label}」已更新`);
       closeEdit();
@@ -128,7 +163,11 @@ export function NpcsPage() {
   /** 新建：trim 后提交，成功后关弹窗并刷新 */
   const submitCreate = async () => {
     try {
-      const created = await npcsApi.create({ ...draft, label: draft.label.trim() });
+      const created = await npcsApi.create({
+        ...draft,
+        label: draft.label.trim(),
+        dungeonId: draft.feature === "openDungeon" ? (draft.dungeonId ?? "") : "",
+      });
       toastSuccess(`NPC「${created.id} · ${created.label}」已新建，去「地图管理」把它放到图上`);
       setCreating(false);
       setDraft({ ...EMPTY_CREATE });
@@ -307,6 +346,13 @@ export function NpcsPage() {
           >
             <NpcFeaturePickField value={form.feature} onChange={(feature) => setForm({ ...form, feature })} />
           </Field>
+          {form.feature === "openDungeon" ? (
+            <NpcDungeonField
+              value={form.dungeonId}
+              dungeons={dungeons}
+              onChange={(dungeonId) => setForm({ ...form, dungeonId })}
+            />
+          ) : null}
           <Field label="对话文案" hint="客户端暂无对话数据形态，先在这里维护（≤2000 字）">
             <TextArea className="min-h-[96px]" maxLength={2000} value={form.dialog} onChange={(event) => setForm({ ...form, dialog: event.target.value })} />
           </Field>
@@ -362,6 +408,13 @@ export function NpcsPage() {
           <Field label="点击功能" hint="缺省「无」= 打开默认对话；同一功能可挂在多个 NPC 上">
             <NpcFeaturePickField value={draft.feature ?? ""} onChange={(feature) => setDraft({ ...draft, feature })} />
           </Field>
+          {draft.feature === "openDungeon" ? (
+            <NpcDungeonField
+              value={draft.dungeonId ?? ""}
+              dungeons={dungeons}
+              onChange={(dungeonId) => setDraft({ ...draft, dungeonId })}
+            />
+          ) : null}
           <Field label="对话文案" hint="可留空（≤2000 字）">
             <TextArea className="min-h-[80px]" maxLength={2000} value={draft.dialog} onChange={(event) => setDraft({ ...draft, dialog: event.target.value })} />
           </Field>

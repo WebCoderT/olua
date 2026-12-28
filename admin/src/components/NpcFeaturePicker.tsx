@@ -9,7 +9,7 @@ import type { Npc } from "../api";
  * NPC 点击功能选择弹窗（单选，纯前端静态清单）
  *
  * 为什么不直接复用 `EntityPicker` / `AssociationPicker`：
- * - `EntityPicker` 的候选是**游戏数据字典**里的实体（每项都带图），而功能清单只有 25 个
+ * - `EntityPicker` 的候选是**游戏数据字典**里的实体（每项都带图），而功能清单只有 26 个
  *   英文 key + 中文说明，没有图可画；
  * - `AssociationPicker` 的候选走**服务端分页接口**，而这份清单是前端常量（与服务端
  *   `NPC_FEATURES` 经 `gen:api` 生成成联合类型对齐），分页加载反而多一层假异步。
@@ -62,6 +62,12 @@ export const NPC_FEATURE_META: Record<Npc["feature"], NpcFeatureMeta> = {
   quest: { label: "任务", screen: "任务", note: "进行中 / 可接两页签", group: "社交与玩法" },
   party: { label: "队伍", screen: "队伍", note: "成员 / 邀请两页签", group: "社交与玩法" },
   social: { label: "社交（含帮会）", screen: "社交", note: "帮会 / 好友 / 仇人 / 附近 / 黑名单", group: "社交与玩法" },
+  openDungeon: {
+    label: "打开副本",
+    screen: "NPC 对话框 · 打开副本按钮",
+    note: "必须同时配置一个副本；点 NPC 弹出对话框，点底部「打开副本」进入副本战斗",
+    group: "社交与玩法",
+  },
   settings: { label: "设置", screen: "设置", note: "音量、快捷键等本地设置", group: "系统" },
   announcement: { label: "公告板", screen: "公告", note: "左列表右详情；公告内容在「公告」页配", group: "系统" },
 };
