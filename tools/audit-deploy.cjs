@@ -16,7 +16,9 @@
  *   - 服务端运行镜像必须带着 `scripts/`（管理端配置快照导出/导入在进程里拉起快照脚本）
  *   - 实时通道接线（#175 拆进程）：compose 必须有 server-realtime 服务（走 main.realtime
  *     入口、DB_PATH 落在同一个卷里）；game nginx 必须把 /api/realtime* 反代到它并带
- *     WS upgrade 头 —— 少任何一边，玩家都是「能登录、连不上实时通道」
+ *     WS upgrade 头 —— 少任何一边，玩家都是「能登录、连不上实时通道」；同时 server
+ *     必须显式 `REALTIME_EMBEDDED: "false"` 覆盖 .env 模板的 true —— 漏了就是两份
+ *     RealtimeService 共享 map_instances 表，进本约 1 秒被另一进程判 world_lost 收场
  *   - TLS 边缘（#742）：edge 必须 listen 443 ssl、证书路径与 certbot 的 --cert-name 一致、
  *     :80 还要能走 ACME 校验（Let's Encrypt 不跟 301）、两个服务都挂在 tls 组里、
  *     证书与校验目录在两容器间共享同一对具名卷；admin 的发布地址必须能退让（TLS 下
@@ -316,6 +318,20 @@ else fail("compose 里没有 server-realtime 服务 —— 独立进程形态（
 const realtimeCommand = /server-realtime:[\s\S]*?command:[\s\S]*?main\.realtime\.js/.exec(compose);
 if (realtimeCommand) ok("实时进程入口", "command 走 dist/main.realtime.js");
 else fail("compose 的 server-realtime 没有 `command: … dist/main.realtime.js` —— 会跟存档进程起成两个一样的实例");
+
+// 存档进程不能同时内嵌实时模块：server/.env 模板默认是 REALTIME_EMBEDDED=true，
+// compose 的 environment 覆盖 env_file，所以这里必须显式写 "false"（#1001 双进程事故）。
+// 漏了以后 3100 与 3101 各持一份房间内存、各跑一份 sweepInstances，共享同一张
+// map_instances 表：3101 进本写 started_at，3100 下一拍看不到这间房就判 world_lost 收场。
+const serverBlock = serviceBlock("server");
+if (/^\s+REALTIME_EMBEDDED:\s*"?false"?\s*$/m.test(serverBlock)) {
+  ok("存档进程不内嵌实时模块", 'compose server 显式 REALTIME_EMBEDDED: "false"');
+} else {
+  fail(
+    'compose 的 server 没有显式 `REALTIME_EMBEDDED: "false"` —— env_file 模板默认是 true，' +
+      "会和 server-realtime 双开世界，进本约 1 秒就被另一进程判 world_lost 弹回原图"
+  );
+}
 
 // 实时进程与存档进程必须挂**同一个**卷（同一份 SQLite 文件才共享得起来）
 const realtimeDbPath = /server-realtime:[\s\S]*?DB_PATH:\s*(\S+)/.exec(compose);

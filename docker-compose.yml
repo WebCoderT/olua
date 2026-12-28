@@ -38,6 +38,12 @@ services:
       # nginx 转发了 X-Forwarded-For，所以必须信任它：否则 req.ip 全是 nginx 容器的地址，
       # 登录限流的 IP 维度会把所有人当成同一个人一起锁死
       TRUST_PROXY: "true"
+      # 拆进程部署：存档进程**不许**内嵌实时模块（server-realtime 才是唯一的实时世界持有者）。
+      # server/.env 模板默认 REALTIME_EMBEDDED=true（本地单进程开发形态），而 compose 的
+      # environment 优先于 env_file —— 漏这一行，3100 与 3101 会各跑一份 RealtimeService /
+      # WorldService 并共享同一张 map_instances 表：3101 进本写 started_at，3100 的内存里没有
+      # 这间房，下一拍扫地就判 world_lost 把人送回原图（每次进本约 1 秒被弹回）。
+      REALTIME_EMBEDDED: "false"
       # 管理端与接口同源 → 默认不放行任何跨域来源（空值 = 不配置 CORS）。
       # 要给别的域名放行：OLUA_CORS_ORIGINS=https://admin.example.com docker compose up -d
       CORS_ORIGINS: ${OLUA_CORS_ORIGINS:-}
