@@ -45,9 +45,9 @@ export class MonsterPresentationRepository {
   }
 
   /**
-   * 写运营表现参数（#2339）：可选中节点尺寸 / 每向尺寸 / 缩放 / 8 向偏移。
+   * 写一只怪的运营表现参数（#2400）：换素材目录时继承目标目录的对齐值。
    *
-   * 只碰这几列 + `updated_at`，几何列仍由 `updateResource` 独占。
+   * 只碰对齐列 + `updated_at`，几何列仍由 `updateResource` 独占。
    */
   updateAppearance(row: MonsterAppearanceRow): { changes: number } {
     return this.db.execute(
@@ -56,6 +56,29 @@ export class MonsterPresentationRepository {
        WHERE id = ?`,
       [row.select_width, row.select_height, row.select_sizes, row.scale_x, row.scale_y, row.positions, row.updated_at, row.id],
     );
+  }
+
+  /**
+   * 按**模型目录**写对齐参数（#2400）：`out` 相同的所有怪物行一起改。
+   *
+   * 对齐属性（可选中尺寸 / 缩放 / 8 向偏移）是素材事实，不同名称的怪物可以共用同一个
+   * `monster/out/<目录>` 模型，所以它们必须共享同一份对齐值 —— 按 id 单改一只会让
+   * 同模型的另一只在游戏里错位。这里用 `WHERE out = ?` 一次同步全组，空 out 不碰。
+   */
+  updateAppearanceByOut(out: string, values: Omit<MonsterAppearanceRow, "id" | "updated_at">, updatedAt: number): { changes: number } {
+    if (!out) return { changes: 0 };
+    return this.db.execute(
+      `UPDATE monster_presentation
+         SET select_width = ?, select_height = ?, select_sizes = ?, scale_x = ?, scale_y = ?, positions = ?, updated_at = ?
+       WHERE out = ?`,
+      [values.select_width, values.select_height, values.select_sizes, values.scale_x, values.scale_y, values.positions, updatedAt, out],
+    );
+  }
+
+  /** 取某个模型目录的代表行（按入库序，用于新建 / 换目录时继承同目录已有对齐） */
+  findByOut(out: string): MonsterPresentationRow | null {
+    if (!out) return null;
+    return this.db.get<MonsterPresentationRow>("SELECT * FROM monster_presentation WHERE out = ? ORDER BY rowid ASC LIMIT 1", [out]) ?? null;
   }
 
   /**

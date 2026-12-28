@@ -4,7 +4,6 @@ import { PageHeader } from "../components/PageHeader";
 import { Button, Card, Field, Input, Notice, Spinner } from "../components/ui";
 import { ApiError, monstersApi } from "../api";
 import type { AdminMonster } from "../api";
-import { monsterOut } from "../api/gameData";
 import { loadMonsterStand, probeMonsterStand } from "./monsterAlign/assets";
 import {
   DIRECTIONS,
@@ -31,11 +30,14 @@ import { drawAll, frameOfDirection, hitFrame } from "./monsterAlign/render";
  *
  * 怪物对齐工作台（#2343）
  *
- * 把「8 向动画偏移 / 缩放 / 可选中尺寸」从表单数字改成**画布拖拽**：每只怪 stand 的
+ * 把「8 向动画偏移 / 缩放 / 可选中尺寸」从表单数字改成**画布拖拽**：每个模型目录 stand 的
  * 8 个方向各一格，拖动画帧改该方向 offset，根节点虚线框就是游戏里的可选中节点。
  * 摆位口径逐句照客户端 `MonsterBodyView.applyDirection`，页面与单测都读 `monsterAlign/model.ts`，
- * 免得「页面看着对、游戏里不对」。保存走 PATCH /admin/monsters/{id} 的 presentation 段，
- * 重进地图生效。
+ * 免得「页面看着对、游戏里不对」。
+ *
+ * #2400：对齐属性**跟随模型目录**（`monster_presentation.out`）而不是怪物 id —— 不同名称的
+ * 怪物可以共用同一个模型，所以列表按目录聚合，选中一个目录即代表共用它的全部怪物；保存走
+ * PATCH /admin/monsters/{id} 的 presentation 段，服务端按 `out` 同步全组，重进地图生效。
  */
 
 const RES_ROOT = "/game-resources";
@@ -48,6 +50,14 @@ interface DragState {
   pos: Vec2;
 }
 
+/** 一个模型目录 + 共用它的全部怪物（#2400：对齐属性跟随目录，不跟随怪物 id） */
+interface AlignGroup {
+  out: string;
+  dirName: string;
+  monsters: AdminMonster[];
+  representative: AdminMonster;
+}
+
 function errorText(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return error instanceof Error ? error.message : String(error);
@@ -57,7 +67,7 @@ export function MonsterAlignPage() {
   const [monsters, setMonsters] = useState<AdminMonster[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState("");
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedOut, setSelectedOut] = useState("");
 
   const [draft, setDraft] = useState<MonsterGeometry | null>(null);
   const [base, setBase] = useState<MonsterGeometry | null>(null);
@@ -92,7 +102,8 @@ export function MonsterAlignPage() {
         if (!alive) return;
         const list = all.filter((row) => row.presentation?.out);
         setMonsters(list);
-        if (list.length) setSelectedId((prev) => prev || list[0].id);
+        const firstOut = list[0]?.presentation?.out ?? "";
+        if (firstOut) setSelectedOut((prev) => prev || firstOut);
       })
       .catch((reason: unknown) => alive && setListError(`读取怪物列表失败：${errorText(reason)}`))
       .then(() => alive && setListLoading(false));
@@ -101,7 +112,26 @@ export function MonsterAlignPage() {
     };
   }, []);
 
-  const selected = useMemo(() => monsters.find((row) => row.id === selectedId) ?? null, [monsters, selectedId]);
+  // 按模型目录聚合（#2400）：同一 out 的不同怪物共用一份对齐，选中目录即选中这一组
+  const groups = useMemo<AlignGroup[]>(() => {
+    const byOut = new Map<string, AdminMonster[]>();
+    for (const row of monsters) {
+      const out = row.presentation?.out ?? "";
+      if (!out) continue;
+      const list = byOut.get(out) ?? [];
+      list.push(row);
+      byOut.set(out, list);
+    }
+    return [...byOut.entries()].map(([out, list]) => ({
+      out,
+      dirName: out.replace(/^monster\/out\//, ""),
+      monsters: list,
+      representative: list[0],
+    }));
+  }, [monsters]);
+
+  const selectedGroup = useMemo(() => groups.find((group) => group.out === selectedOut) ?? null, [groups, selectedOut]);
+  const selected = selectedGroup?.representative ?? null;
 
   // ---- 选中怪 → 基线几何 + 图集 ----
   useEffect(() => {
@@ -117,7 +147,7 @@ export function MonsterAlignPage() {
     setDirection(0);
     setNotice("");
 
-    const out = monsterOut(selected.id);
+    const out = selected.presentation?.out ?? "";
     if (!out) {
       setAtlas(null);
       setAtlasError("这只怪没有表现行（presentation），先在怪物管理里保存一次生成外观目录。");
@@ -304,7 +334,8 @@ export function MonsterAlignPage() {
       const nextBase = geometryFromPresentation(updated.presentation, updated.presentation?.contentSize ?? draft.selectSize);
       setBase(nextBase);
       setDraft(nextBase);
-      setNotice(`已保存「${selected.label}」—— 重进地图生效。`);
+      const count = selectedGroup?.monsters.length ?? 1;
+      setNotice(`已保存「${selectedGroup?.dirName ?? selectedOut}」—— 同模型 ${count} 只怪一起生效，重进地图生效。`);
     } catch (reason) {
       setNotice(`保存失败：${errorText(reason)}`);
     } finally {
@@ -328,16 +359,17 @@ export function MonsterAlignPage() {
     <div className="flex flex-col gap-3">
       <PageHeader
         title="怪物对齐"
-        description="8 向拖拽调整怪物动画偏移 / 缩放 / 可选中尺寸；摆位口径与游戏一致，保存后重进地图生效。"
+        description="8 向拖拽调整模型目录的动画偏移 / 缩放 / 可选中尺寸；同目录怪物共用一份对齐，保存后重进地图生效。"
         actions={
-          <Button variant="outline" onClick={() => setSelectedId("")} disabled={pending}>
+          <Button variant="outline" onClick={() => setSelectedOut("")} disabled={pending}>
             重新选择
           </Button>
         }
       />
 
       <Notice tone="warn" title="生效方式">
-        这里改的是表现参数（偏移 / 缩放 / 尺寸），保存后需重进地图 / 重刷怪物才能看到；几何（可见身体尺寸）由素材量出，仍只读。
+        对齐属性（偏移 / 缩放 / 尺寸）跟随模型目录，不跟随怪物 id：不同名称的怪物只要用同一个模型就会共用一份，保存后同目录全部生效，
+        需重进地图 / 重刷怪物才能看到；几何（可见身体尺寸）由素材量出，仍只读。
       </Notice>
 
       {listLoading ? (
@@ -362,23 +394,26 @@ export function MonsterAlignPage() {
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
           {/* 左：选择 + 参数 */}
           <div className="flex flex-col gap-3">
-            <Card dense title="选择怪物" description="按名称 / key 挑一只已配外观的怪">
-              <Field label="怪物">
+            <Card dense title="选择模型目录" description={`${groups.length} 个目录 · 同一目录的怪物共用一份对齐`}>
+              <Field label="模型目录" hint="目录名 + 共用它的怪物">
                 <select
                   className="w-full rounded border border-line-strong bg-surface-0 px-2.5 py-1.5 text-sm text-ink-1"
-                  value={selectedId}
-                  onChange={(event) => setSelectedId(event.target.value)}
+                  value={selectedOut}
+                  onChange={(event) => setSelectedOut(event.target.value)}
                 >
-                  {monsters.map((row) => (
-                    <option key={row.id} value={row.id}>
-                      {row.label} · {row.id}
+                  {groups.map((group) => (
+                    <option key={group.out} value={group.out} title={group.out}>
+                      {group.dirName} · {group.monsters.map((row) => row.label).join(" / ")}
                     </option>
                   ))}
                 </select>
               </Field>
               {selected && (
                 <p className="mt-2 text-xs text-ink-5">
-                  可见身体 {selected.presentation?.contentSize?.width ?? 0} × {selected.presentation?.contentSize?.height ?? 0} px · 外观目录 {monsterOut(selected.id)}
+                  可见身体 {selected.presentation?.contentSize?.width ?? 0} × {selected.presentation?.contentSize?.height ?? 0} px · 模型目录 {selectedOut}
+                  {selectedGroup && selectedGroup.monsters.length > 1 ? (
+                    <> · 共用此模型：{selectedGroup.monsters.map((row) => row.label).join("、")}（一起生效）</>
+                  ) : null}
                 </p>
               )}
             </Card>
@@ -395,7 +430,7 @@ export function MonsterAlignPage() {
                   <p className="text-xs text-ink-5">也可在右侧画布拖动画帧；方向键微调当前方向偏移（每次 0.1），滚轮等比调横纵缩放。</p>
                 </div>
               ) : (
-                <p className="text-xs text-ink-5">先选一只怪。</p>
+                <p className="text-xs text-ink-5">先选一个模型目录。</p>
               )}
             </Card>
 
@@ -468,7 +503,7 @@ export function MonsterAlignPage() {
                 />
               </div>
             ) : (
-              <p className="py-16 text-center text-sm text-ink-5">先选一只怪。</p>
+              <p className="py-16 text-center text-sm text-ink-5">先选一个模型目录。</p>
             )}
             {notice && (
               <p className={`mt-2 text-xs ${notice.startsWith("保存失败") ? "text-ember-hi" : "text-jade"}`}>{notice}</p>

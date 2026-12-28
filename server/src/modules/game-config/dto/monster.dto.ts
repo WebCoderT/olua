@@ -427,6 +427,10 @@ export class MonsterPageDto extends PageMetaDto {
  * **几何跟着目录走**（#1556）：提交 `resourceDir` 时服务端解析该目录的 `stand/stand.plist`
  * 基准帧，把偏移与身体尺寸一起算好写好 —— 运营不需要填、也不需要另跑脚本。
  * 目录没变而想重量（素材返工）时，把同一个 `resourceDir` 再提交一次即可。
+ *
+ * **对齐也跟着目录走**（#2400）：`selectSize` / `selectSizes` / `scaleX` / `scaleY` / `positions`
+ * 是模型目录的属性，不同名称的怪可以共用同一个 `out`；保存时服务端会把同目录全部怪一起更新，
+ * 新建 / 换目录时继承目标目录已有的对齐。
  */
 export class UpdateMonsterPresentationDto {
   @ApiPropertyOptional({ description: "是否主动攻击玩家（不传则不改）" })
