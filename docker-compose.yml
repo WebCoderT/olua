@@ -15,6 +15,19 @@
 #        管理端与接口**同源**，所以不需要 CORS；而反代之后服务端必须相信代理给的来源 IP。
 #        这两件事都由本文件的拓扑决定（见下面的 environment），不靠每个 .env 各写一遍。
 #
+#  拆进程硬约束（进本立刻被弹回的根因，见 server 服务的 REALTIME_EMBEDDED 注释）：
+#    server(:3100) 只做存档，**只有 server-realtime(:3101) 持有实时世界**。
+#    由别的机器执行部署时：
+#      1) 拉到含本文件的代码后跑 `docker compose up -d --build`（deploy.sh 默认模式即此），
+#         若此前容器已存在、只改了 compose 环境变量，必须显式重建：
+#             docker compose up -d --force-recreate server
+#         注意 `docker compose restart server` **不会**重载 environment，只重启旧进程。
+#      2) 验收（两条都要对，缺一就是还在双开实时世界）：
+#             docker compose exec -T server printenv REALTIME_EMBEDDED   # 期望 false
+#             docker compose logs server | grep '服务已启动'            # 期望「实时通道：独立进程（main.realtime）」
+#      3) 管理端「地图管理 → 副本房间（已收场）」不应再新增「世界丢失（进程重启）」。
+#    deploy.sh --verify 也会自动检查第 2 条，不对就直接报错退出。
+#
 #        HTTPS（#742，`--profile tls`）时最前面多一层 edge(nginx :80/:443)：
 #        :80 只做 ACME 校验与 301，:443 持一张四域名证书，把同一个 Host 转给 admin(:80)。
 #        此时 admin 不再对外发布端口（退回 127.0.0.1），见它 ports 上的注释。
@@ -39,10 +52,11 @@ services:
       # 登录限流的 IP 维度会把所有人当成同一个人一起锁死
       TRUST_PROXY: "true"
       # 拆进程部署：存档进程**不许**内嵌实时模块（server-realtime 才是唯一的实时世界持有者）。
-      # server/.env 模板默认 REALTIME_EMBEDDED=true（本地单进程开发形态），而 compose 的
-      # environment 优先于 env_file —— 漏这一行，3100 与 3101 会各跑一份 RealtimeService /
-      # WorldService 并共享同一张 map_instances 表：3101 进本写 started_at，3100 的内存里没有
-      # 这间房，下一拍扫地就判 world_lost 把人送回原图（每次进本约 1 秒被弹回）。
+      # server/.env 模板默认 true（本地单进程开发形态），而 compose 的 environment 优先于
+      # env_file —— 漏这一行，3100 与 3101 会各跑一份 RealtimeService / WorldService 并共享
+      # 同一张 map_instances 表：3101 进本写 started_at，3100 的内存里没有这间房，下一拍扫地
+      # 就判 world_lost 把人送回原图（每次进本约 1 秒被弹回）。改这行后必须**重建** server
+      # 容器（`up -d --force-recreate server`），restart 不生效；详见文件头「拆进程硬约束」。
       REALTIME_EMBEDDED: "false"
       # 管理端与接口同源 → 默认不放行任何跨域来源（空值 = 不配置 CORS）。
       # 要给别的域名放行：OLUA_CORS_ORIGINS=https://admin.example.com docker compose up -d

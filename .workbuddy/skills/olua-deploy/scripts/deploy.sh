@@ -5,7 +5,9 @@
 #  用法（在仓库根目录执行）：
 #      bash scripts/deploy.sh                 # 全量：代码 + server/.env + 重建镜像
 #      bash scripts/deploy.sh --no-build      # 只换代码，不重建镜像
-#      bash scripts/deploy.sh --env-only      # 只更新 server/.env 并重启服务端
+#      bash scripts/deploy.sh --env-only      # 只更新 server/.env 并 restart server（不重载 compose environment！）
+#      # ↑ compose 的 environment 改了（如 REALTIME_EMBEDDED: "false"）必须重建容器才生效：
+#      #   在部署机执行 `docker compose up -d --force-recreate server`，或跑默认全量部署。
 #      bash scripts/deploy.sh --game [目录]   # 同步游戏 Web 产物到 :8080（默认 client/build/web-desktop-001）
 #      bash scripts/deploy.sh --resources     # 同步管理端素材（image-manifest 等）到 game/resources/
 #      # ↑ 这两个模式是唯一会拉起 game 容器的路径：game 挂 profiles:["game"]（#1314），
@@ -150,6 +152,16 @@ verify() {
       sleep 2
     done
     docker compose ps
+    # 拆进程硬约束（#1001）：存档进程若内嵌实时模块，会和 server-realtime 各持一份房间内存、
+    # 共享 map_instances 表 → 进本约 1 秒就被另一进程判 world_lost 弹回原图。
+    # `restart server` 不会重载 compose 的 environment，只有重建容器才生效；这里直接挡住。
+    embedded=\$(docker compose exec -T server printenv REALTIME_EMBEDDED 2>/dev/null || true)
+    echo -n 'server REALTIME_EMBEDDED: '; echo \"\${embedded:-<未设置>}\"
+    if [ \"\$embedded\" != false ]; then
+      echo '✗ 存档进程仍在内嵌实时世界（与 server-realtime 双开，进本约 1 秒就被弹回原图）'
+      echo '  请在部署机重建存档容器：docker compose up -d --force-recreate server'
+      exit 1
+    fi
     echo -n 'admin page: '; curl --noproxy '*' $CURL_TLS -s -o /dev/null -w '%{http_code}\n' --max-time 10 $ADMIN_PROBE/
     echo -n 'admin api: ';  curl --noproxy '*' $CURL_TLS -s --max-time 10 $ADMIN_PROBE/api/health; echo
     $INNER_LINE
