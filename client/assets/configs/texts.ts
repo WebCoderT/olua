@@ -166,6 +166,8 @@ export const uiTexts = {
   label_list_separator: "、",
   /** 单件物品的「名称 x数量」写法 */
   label_good_count: "{name} x{count}",
+  /** 装备格右下角角标（装备恒不可叠加，数量位改显等级）：{level} = 装备等级 */
+  good_slot_equip_level: "Lv.{level}",
 
   //#region 浮动提示：同类合并
   /** 多条顶部飘字合并到同一条时的分隔符 */

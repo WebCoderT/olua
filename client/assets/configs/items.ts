@@ -3,6 +3,7 @@ import { drugs, fashionData, giftPacks, levelScrolls, skillBooks, moneyItems, re
 import { equipmentCombatValue, equipmentSlotOrder, getAllEquipmentVariants, getMallGoods, getRecyclePrice } from "./equipments";
 import { materials } from "./game-config";
 import { bagCol, bagRow } from "./role";
+import { getText } from "./texts";
 
 /**
  * 物品总表：物品 id -> 物品数据
@@ -512,18 +513,20 @@ function getMergeMaxStack(aId: string, bId: string): number {
   return good ? getStackLimit(good) : 0;
 }
 
-/** 背包格子的「叠加数量角标」内容（null = 不画） */
+/** 背包格子的「右下角角标」内容（null = 不画） */
 export interface StackBadge {
-  /** 角标文字（当前数量） */
+  /** 角标文字（装备 = Lv.等级；可叠加物品 = 当前数量） */
   text: string;
-  /** 是否满叠（数量达到单格上限，渲染层据此换色提示「这堆到顶了」） */
+  /** 是否满叠（数量达到单格上限，渲染层据此换色提示「这堆到顶了」；装备恒 false） */
   full: boolean;
 }
 
 /**
- * 背包格子右下角的「叠加数量角标」该画什么（**纯函数**，渲染在 GameUiHelper.createGood）
+ * 背包格子右下角的角标该画什么（**纯函数**，渲染在 GoodSlotView.apply）
  *
- * · 不可叠加（装备等，`stackable` 缺省即不可叠加 —— 「可叠加」的唯一来源就是配置字段，
+ * · 装备（`isEquipment`，服务端恒不可叠加、一格一件）→ `Lv.{level}`：数量位固定显示等级，
+ *   与可叠加物品的数量区分开（用户口径：所有装备不允许重叠，右下角显等级）；
+ * · 其余不可叠加物（`stackable` 缺省即不可叠加 —— 「可叠加」的唯一来源就是配置字段，
  *   不靠「数量大于 1」反推）或数量 ≤ 1 → null（一件就是一件，画个 1 是噪音）；
  * · 可叠加且数量 > 1 → 当前数量；数量达到单格上限时 full = true。
  *
@@ -531,7 +534,9 @@ export interface StackBadge {
  * @param count 格子里的数量（缺省按 1 算）
  */
 export function getStackBadge(good: Goods | null, count: number | undefined): StackBadge | null {
-  if (!good || !good.stackable) return null;
+  if (!good) return null;
+  if (isEquipment(good)) return { text: getText("good_slot_equip_level", { level: good.level }), full: false };
+  if (!good.stackable) return null;
   const safeCount = Math.max(1, count ?? 1);
   if (safeCount <= 1) return null;
   return { text: String(safeCount), full: safeCount >= getStackLimit(good) };
