@@ -37,6 +37,8 @@
  *    只推本房观看者（另一账号三条连接都收不到）；隔房 `pick` → `not_on_map`；本房能捡
  * 十二、**管理端实时房间数**：`adminSnapshot.data.dungeonRooms`（total + 按副本分组）与
  *    `dungeonRoomCountsOf` 同源；开一场下一帧对应组 +1；手动测试场归到 `dungeonId = 0`
+ * 十三、**收场回图（#2402）**：从另一张公共图进本并通关，后台配了 `origin_map_id` 时
+ *    直接传送回配置图（不留副本、不退回进本前那张图），未配时才退回进本前那张图
  *
  * 进程内起 Nest（与 e2e-return-stone 同款）：HTTP 验配置，运行期直接注入
  * `DungeonRuntimeService` / `MapInstanceService` / `GameEventsService` 验开局与结算；
@@ -77,7 +79,8 @@ function writeTmx(id, cols, rows) {
 }
 
 writeTmx("930", 20, 15); // 副本底图
-writeTmx("931", 10, 8); // 散场回图
+writeTmx("931", 10, 8); // 散场回图（后台配置）
+writeTmx("932", 10, 8); // 另一张公共图（验证「配置回图优先于进本前那张图」）
 process.env.MAP_RESOURCES_DIR = RES_ROOT;
 
 // 建怪要 `resourceDir` 命中扫盘清单（#1542）：给一份最小素材目录（一个目录 + stand.plist + 同名 png）
@@ -562,6 +565,7 @@ function roleDataOf(db, roleId) {
     group("五、通关结算：击杀事件按房间累计、凑满发奖、回调 onCleared");
 
     const clearedRows = [];
+    const realOnCleared = dungeons.onCleared;
     dungeons.onCleared = (row) => clearedRows.push(row);
     // 上一段把这个单人本的 daily 用完了：换一次 dailyLimit=0，开一场干净的
     const patchedFree = await api("PATCH", `admin/dungeons/${soloId}`, {
@@ -1335,7 +1339,103 @@ function roleDataOf(db, roleId) {
 
     //#endregion
 
-    finish("副本配置 + 快照 + 按需开局 + 每日次数 + 通关结算 + 聊天指令 + 副本地图刷怪区 + 房间隔离 + 实时房间数，全部通过");
+    //#region 十三、收场直接传送回后台配置的散场回图（#2402）
+
+    group("十三、收场直接传送回后台配置的散场回图：不留副本、不退回进本前的其他图");
+
+    const otherMapRes = await createMap("932", "另一座城", "0");
+    const OTHER_MAP = otherMapRes.data && otherMapRes.data.id;
+    // 第五组为了验摘要覆盖过通关回调，这里恢复通道侧的真实收场链路
+    dungeons.onCleared = realOnCleared;
+
+    // 从「另一张公共图」进本：只要后台配了散场回图，收场就必须去配置的那张图，而不是 OTHER_MAP
+    const joinOther = async () => {
+      const mark = worldFramesOf(mapCon).length;
+      selfCon.socket.send(JSON.stringify({ type: "worldJoin", data: { mapId: OTHER_MAP } }));
+      await waitFor(() => worldFramesOf(mapCon).slice(mark).some((f) => f.data && f.data.mapId === OTHER_MAP));
+      selfCon.socket.send(
+        JSON.stringify({ type: "pos", data: { mapId: OTHER_MAP, x: 120, y: 120, hp: 100, moving: false } }),
+      );
+      await wait(150);
+      checkEqual(roleDataOf(db, roleId).mapAt, OTHER_MAP, "进本前角色在另一张公共图 932");
+    };
+    const enterByFrameAndClear = async (totalMonsters) => {
+      const mark = worldFramesOf(mapCon).length;
+      selfCon.socket.send(JSON.stringify({ type: "dungeonEnter", data: { dungeonId: soloId } }));
+      await waitFor(() => worldFramesOf(mapCon).slice(mark).some((f) => f.data && f.data.mapId === DUNGEON_MAP));
+      const slot = worldFramesOf(mapCon).slice(mark).pop().data.slot;
+      const row = instanceService.findRow(ADMIN_ZONE, DUNGEON_MAP, slot);
+      check(!!row && row.slot === slot, "dungeonEnter 开出了副本场", JSON.stringify(row && row.slot));
+      // 这一场还没建刷怪区，进本时怪物总数 = 0；补开一份账让一次击杀就能走真实通关链路
+      dungeons.finishRun(row, "forced");
+      dungeons.beginRun(row, totalMonsters);
+      const beforeResult = allFrames().filter((f) => f.type === "dungeonResult").length;
+      events.emit("monster:killed", {
+        accountId,
+        roleId,
+        roleName: "副本哥",
+        monsterKey: "dungeon_wolf",
+        monsterLabel: "试炼狼",
+        monsterTier: "normal",
+        mapId: DUNGEON_MAP,
+        x: 1,
+        y: 1,
+        zoneId: ADMIN_ZONE,
+        slot,
+      });
+      await waitFor(() => allFrames().filter((f) => f.type === "dungeonResult").length > beforeResult, 3000);
+      await wait(150);
+      return { slot, row };
+    };
+
+    await joinOther();
+    const configuredExit = await enterByFrameAndClear(1);
+    const exitWorlds = worldFramesOf(mapCon).filter((f) => f.data && f.data.mapId === TOWN_MAP);
+    const lastExitWorld = exitWorlds[exitWorlds.length - 1];
+    check(!!lastExitWorld, "收场后收到后台配置回图的 world 帧");
+    checkEqual(lastExitWorld && lastExitWorld.data.mapId, TOWN_MAP, "收场直接传送到后台配置的散场回图（青溪村）");
+    check(
+      lastExitWorld && !String(lastExitWorld.data.slot).startsWith("i"),
+      "落在公共线，不是副本房",
+      String(lastExitWorld && lastExitWorld.data.slot),
+    );
+    checkEqual(roleDataOf(db, roleId).mapAt, TOWN_MAP, "角色存档位置已切到后台配置回图");
+    check(
+      !instanceService.listOpenDungeonInstances(ADMIN_ZONE, soloId).some((r) => r.slot === configuredExit.slot),
+      "副本场次行已收场销毁",
+    );
+    check(![...world.viewersOf(roomKeyOf(configuredExit.row))].includes(accountId), "角色已不在副本房观看者中");
+    check(
+      allFrames().some((f) => f.type === "dungeonResult" && f.data && f.data.result === "cleared"),
+      "收到 cleared 的 dungeonResult 帧",
+    );
+
+    // 后台没配散场回图时，仍退回「进本前那张图」（保留旧口径兜底）
+    const clearedOrigin = await api("PATCH", `admin/dungeons/${soloId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { originMapId: "" },
+    });
+    check(clearedOrigin.code === 0, "临时清空散场回图配置", clearedOrigin.message);
+    await joinOther();
+    const fallbackExit = await enterByFrameAndClear(1);
+    const fallbackWorld = worldFramesOf(mapCon).pop();
+    checkEqual(fallbackWorld && fallbackWorld.data.mapId, OTHER_MAP, "未配回图时退回进本前那张图 932");
+    checkEqual(roleDataOf(db, roleId).mapAt, OTHER_MAP, "存档位置退回进本前那张图");
+    check(
+      !instanceService.listOpenDungeonInstances(ADMIN_ZONE, soloId).some((r) => r.slot === fallbackExit.slot),
+      "兜底收场也销毁副本场次",
+    );
+    const restoreOrigin = await api("PATCH", `admin/dungeons/${soloId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { originMapId: TOWN_MAP },
+    });
+    check(restoreOrigin.code === 0, "恢复散场回图配置", restoreOrigin.message);
+
+    //#endregion
+
+    finish("副本配置 + 快照 + 按需开局 + 每日次数 + 通关结算 + 聊天指令 + 副本地图刷怪区 + 房间隔离 + 实时房间数 + 收场回配置图，全部通过");
   } catch (error) {
     console.error("\n异常中断：", error);
     finish("副本 e2e 异常中断");

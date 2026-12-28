@@ -532,7 +532,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 进本落点（空 = 用底图出生点）
         entry_x          REAL,
         entry_y          REAL,
-        -- 散场回哪张图（空 = 进本前那张图，兜底底图公共线）
+        -- 收场后直接传送回哪张图（非空 = 一律传回这张图，不留副本内；空 = 进本前那张图）
         origin_map_id    TEXT    NOT NULL DEFAULT '',
         ttl_ms           INTEGER NOT NULL DEFAULT 1800000,
         min_level        INTEGER NOT NULL DEFAULT 0,

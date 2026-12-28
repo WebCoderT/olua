@@ -249,6 +249,16 @@ export class DungeonRuntimeService implements OnModuleInit {
   //#region 通关账
 
   /**
+   * 后台配置的散场回图（#2402）：非空 = 收场必须直接传送回这张图，空 = 没配
+   *
+   * 注意读的是副本定义 `dungeons.origin_map_id`，不是场次行上的 `map_instances.origin_map_id`
+   * —— 后者在没配回图时会被写成副本底图本身（见 `openInstancesOf`），不能拿来当回城目标。
+   */
+  configuredOriginMapIdOf(dungeonId: string): string {
+    return this.dungeons.findById(dungeonId)?.origin_map_id ?? "";
+  }
+
+  /**
    * 开账（首次进场落地后由通道调；同一个房间重复调是幂等的）
    *
    * `totalMonsters` 是**进本那一刻**本场的怪物总数（`clear_all` 的判据）：世界层在

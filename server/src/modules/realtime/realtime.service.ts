@@ -297,8 +297,9 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
    * 每个人「进副本之前在哪张图」（#1001 第二刀；散场往回送）
    *
    * 为什么按**账号**记而不是记在副本行上：一队人可能从不同的图进同一个本，
-   * 「送回进副本前那张图」是个**人的属性**，不是这一场的属性。行上的 `origin_map_id`
-   * 只是兜底（这个 map 里没有记录时用它 —— 比如进副本那一刻 `mapAt` 还是空的）。
+   * 后台在「副本配置」里配了散场回图（`dungeons.origin_map_id`）时，**一律传回配置的那张图**，
+   * 这份记录就不参与收场（见 `originMapOf`）。只有运营没配回图时，才按「送回进副本前那张图」
+   * 逐人送；行上的 `origin_map_id` 只是再往后的兜底（比如进副本那一刻 `mapAt` 还是空的）。
    *
    * 只在内存：副本本身也不跨进程重启（`started_at` 非空但房间不在 = 世界丢了，直接收场），
    * 所以这份记录与它服务的对象同生共死。**落回任何非副本房间就删**（`attachToRoom`），
@@ -2163,7 +2164,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
    *
    * 「该广播谁、该收谁」由 `MapInstanceService.sweep` 判，这里只做效果：
    * - `closing` → 给这一场里的每个人发一帧 `instanceClosing`（限时前的一次提醒）；
-   * - `settle` → 把人**送回 `originMapId`**（进副本前那张图），再销毁房间、标记收场。
+   * - `settle` → 把人**送回 `originMapOf`**（后台配置的散场回图，没配才是进副本前那张图），
+   *   再销毁房间、标记收场。
    *
    * 顺序不能反：先送人再销毁房间 —— 反过来的话 `attachToRoom` 会对着一个已经被摘掉的
    * 房间找人，`world.join` 会当场按刷怪区给它重新播种一份（副本的世界就这么被复活了）。
@@ -2174,13 +2176,13 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     for (const decision of this.instanceService.sweep(now, this.instanceEmptyGraceMs())) {
       const row = decision.row;
       if (decision.kind === "closing") {
-        // 一人一帧（不是 `sendToViewers`）：`originMapId` 是**他自己**进场前那张图，
+        // 一人一帧（不是 `sendToViewers`）：没配散场回图时 `originMapId` 是**他自己**进场前那张图，
         // 一队人可能来自不同图。这一帧一次生命周期只发一次、房内最多几个人，
         // 多序列化几次比「给三个人显示同一个错误的回城点」便宜得多
         for (const accountId of this.world.viewersOf(roomKeyOf(row))) {
           const socket = this.connections.get(accountId);
           if (!socket) continue;
-          const origin = this.instanceOrigins.get(accountId) ?? row.origin_map_id;
+          const origin = this.originMapOf(row, accountId);
           const frame: RealtimeInstanceClosingMessage = {
             type: "instanceClosing",
             data: {
@@ -2235,13 +2237,26 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     for (const accountId of inside) {
       const socket = this.connections.get(accountId);
       if (!socket || socket === except) continue;
-      // 回**他自己**进场前那张图；没有记录（进副本那一刻 mapAt 还是空的）才退回行上的兜底
-      this.relocateTo(socket, this.instanceOrigins.get(accountId) ?? row.origin_map_id);
+      // 后台配了散场回图就一律传送回它，绝不让角色留在副本里；没配才回进本前那张图
+      this.relocateTo(socket, this.originMapOf(row, accountId));
     }
     for (const accountId of inside) this.instanceOrigins.delete(accountId);
     const removed = this.world.destroyInstanceRoom(roomId);
     this.instanceService.markClosed(row, reason, now);
     this.logger.log(`副本 ${roomId} 收场（${reason}）：送走 ${inside.length} 人、清掉 ${removed} 只实例`);
+  }
+
+  /**
+   * 这一场收场时把人送到哪张图（#2402）
+   *
+   * **后台配置的 `dungeons.origin_map_id` 优先**：配了就全员直接传送回那张图
+   * （通关 / 超时 / 空房 / 强制收场同一出口），不允许留在副本地图、也不退回进本前的其他图；
+   * 没配时才逐人回「进副本前那张图」，最后兜底到行上的 `origin_map_id`。
+   */
+  private originMapOf(row: MapInstanceRow, accountId: string): string {
+    const configured = row.dungeon_id ? this.dungeons.configuredOriginMapIdOf(row.dungeon_id) : "";
+    if (configured) return configured;
+    return this.instanceOrigins.get(accountId) || row.origin_map_id;
   }
 
   /**
