@@ -1072,6 +1072,17 @@ export default class CombatChannel {
   }
 
   /**
+   * 服务端把人挪到了别的图时对齐「最近一次进图」（#2404）：只改缓存、不另发 worldJoin
+   *
+   * 服务端已经落地并推了新图的 world 帧，紧接着加载的新场景会发 worldJoin；
+   * 若不先对齐，场景重载 / 断线重连的空档里 `resendWorldJoin` 会拿旧图 id 去 join，
+   * 服务端按副本门槛拒回一帧 `mapEnterResult(ok=false)`，客户端只看到一条「没有对应请求的换图结果」。
+   */
+  static syncLastJoin(mapId: string): void {
+    if (mapId) this.lastJoin = { mapId };
+  }
+
+  /**
    * 上报自身位置（#323 AI 目标检测输入 + #324 玩家互见数据源；内部按 4Hz 节流，调用方可以每帧调）
    * @param mapId 当前地图 id
    * @param x 玩家世界坐标

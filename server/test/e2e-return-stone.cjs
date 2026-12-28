@@ -77,6 +77,8 @@ const { AppModule } = require("../dist/app.module");
 const { AllExceptionsFilter } = require("../dist/common/filters/all-exceptions.filter");
 const { httpValidationPipe } = require("../dist/common/validation/validation-pipe.factory");
 const { TransformInterceptor } = require("../dist/common/interceptors/transform.interceptor");
+const { DatabaseService } = require("../dist/database/database.service");
+const { RolesService } = require("../dist/modules/roles/roles.service");
 
 //#region 断言小工具（与 e2e-config-crud 同款口径）
 
@@ -682,7 +684,104 @@ async function startApp() {
 
     //#endregion
 
-    finish("回城石：建改查删 + 各回各图 + 使用落点/扣减 + 三道拒绝闸 + 地图反向闸 + 通用物品判据，全部通过");
+    //#region 九、#2404：`mapAt` 与 `onMap` 不允许分叉（卡在副本里、回城石报「已在城里」）
+    // 现场：副本收场把 mapAt 写回青溪村，但延迟到达的旧存档把 onMap 带回副本地图；
+    // 客户端按 onMap 重载进副本图、服务端拒绝 worldJoin，回城石又因 mapAt 已是青溪村而报 20033。
+    group("九、mapAt/onMap 一致性：服务端换位两字段同写、旧存档纠偏、脏档回城石自愈");
+
+    const db = app.get(DatabaseService);
+    const rolesService = app.get(RolesService);
+    const accountRow = db.get("SELECT account_id FROM roles WHERE id = ?", [roleId]);
+    const accountId = accountRow && accountRow.account_id;
+
+    // 1. 服务端接受一次换位（worldJoin / 副本收场 relocateTo → setMapAt）：两字段同写
+    const seededMove = await api("PATCH", `admin/roles/${roleId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { bag: [{ row: 2, col: 0, id: freshStoneId, count: 1 }], onMap: MAP_A },
+    });
+    check(seededMove.code === 0, "备好一颗石头并把角色摆到青溪村", seededMove.message);
+    rolesService.setMapAt(accountId, MAP_C);
+    const afterSet = db.get("SELECT data FROM roles WHERE id = ?", [roleId]);
+    const afterSetData = JSON.parse(afterSet.data);
+    checkEqual(afterSetData.mapAt, MAP_C, "setMapAt 把 mapAt 写成新图");
+    checkEqual(afterSetData.onMap, MAP_C, "setMapAt 同时把 onMap 写成新图（不再只改一半）");
+
+    // 2. 延迟到达的旧存档把 onMap 带到旧图：save 按库里的 mapAt 静默纠偏
+    const staleDoc = JSON.parse(afterSet.data);
+    staleDoc.onMap = MAP_A;
+    const currentRevision = db.get("SELECT revision FROM roles WHERE id = ?", [roleId]).revision;
+    const staleSave = await api("PUT", `roles/${roleId}`, {
+      token: playerToken,
+      body: { data: staleDoc, revision: Number(currentRevision) },
+    });
+    check(staleSave.code === 0, "旧存档带着旧 onMap 推上来（revision 同基线，不撞乐观锁）", staleSave.message);
+    const afterStale = db.get("SELECT data FROM roles WHERE id = ?", [roleId]);
+    const afterStaleData = JSON.parse(afterStale.data);
+    checkEqual(afterStaleData.mapAt, MAP_C, "mapAt 仍是服务端承认的图");
+    checkEqual(afterStaleData.onMap, MAP_C, "onMap 被纠回 mapAt，旧存档拉不回旧图");
+
+    // 3. 已存在的脏档（mapAt=青溪村、onMap=野狼谷）：回城石不再误报「已在城里」，且把 onMap 一并纠回
+    const dirty = JSON.parse(afterStale.data);
+    dirty.mapAt = MAP_A;
+    dirty.onMap = MAP_C;
+    db.run("UPDATE roles SET data = ? WHERE id = ?", [JSON.stringify(dirty), roleId]);
+    const dirtyRole = await api("GET", `roles/${roleId}`, { token: playerToken });
+    const rescue = await api("POST", `roles/${roleId}/return-stone-use`, {
+      token: playerToken,
+      body: { row: 2, col: 0, revision: Number(dirtyRole.data && dirtyRole.data.revision) },
+    });
+    check(rescue.code === 0, "画面还在旧图时回城石可用（不再报 20033 已在城里）", rescue.message);
+    checkEqual(rescue.data && rescue.data.mapId, MAP_A, "回城落点仍是石头目标图（青溪村）");
+    checkEqual(rescue.data && rescue.data.data && rescue.data.data.mapAt, MAP_A, "mapAt 保持目标图");
+    checkEqual(rescue.data && rescue.data.data && rescue.data.data.onMap, MAP_A, "onMap 一并纠回目标图（客户端重载不会再进副本）");
+    checkEqual(cellText(rescue.data && rescue.data.data && rescue.data.data.bag, 2, 0), "空", "这次正常扣掉一颗石头");
+
+    // 4. 存量库 v4→v5 迁移：启动时把脏档 onMap 纠回 mapAt，幂等
+    const tmpDb = path.join(RES_ROOT, "migrate-onmap.db");
+    const { DatabaseSync } = require("node:sqlite");
+    // 先用完整建表起一次，再退回 v4 并塞一条脏档，模拟真实存量库启动
+    const initService = new DatabaseService({ get: (key) => (key === "dbPath" ? tmpDb : undefined) });
+    initService.onModuleInit();
+    initService.onApplicationShutdown();
+    {
+      const raw = new DatabaseSync(tmpDb);
+      const now = Date.now();
+      raw.prepare("INSERT INTO accounts (id, username, password, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+        .run("dirty-account", "dirty-account", "x", now, now);
+      raw.prepare(
+        "INSERT INTO roles (id, account_id, name, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).run(
+        "dirty-role",
+        "dirty-account",
+        "dirty-role",
+        JSON.stringify({ mapAt: MAP_A, onMap: MAP_C, hp: 123 }),
+        now,
+        now,
+      );
+      raw.exec("PRAGMA user_version = 4");
+      raw.close();
+    }
+    const migrateService = new DatabaseService({ get: (key) => (key === "dbPath" ? tmpDb : undefined) });
+    try {
+      migrateService.onModuleInit();
+      const raw = new DatabaseSync(tmpDb);
+      try {
+        const version = raw.prepare("PRAGMA user_version").get().user_version;
+        const migrated = JSON.parse(raw.prepare("SELECT data FROM roles WHERE id = 'dirty-role'").get().data);
+        checkEqual(version, 5, "存量库迁移门控推进到 user_version=5");
+        checkEqual(migrated.onMap, MAP_A, "迁移把存量脏档的 onMap 纠回 mapAt");
+        checkEqual(migrated.hp, 123, "迁移不碰存档其它字段");
+      } finally {
+        raw.close();
+      }
+    } finally {
+      migrateService.onApplicationShutdown();
+    }
+
+    //#endregion
+
+    finish("回城石：建改查删 + 各回各图 + 使用落点/扣减 + 三道拒绝闸 + 地图反向闸 + 通用物品判据 + onMap/mapAt 一致性，全部通过");
   } catch (error) {
     console.error("\n异常中断：", error);
     finish("回城石 e2e 异常中断");

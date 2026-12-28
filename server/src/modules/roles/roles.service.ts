@@ -1944,15 +1944,21 @@ export class RolesService {
       );
     }
     const fromMapId = this.mapAtOf(data);
-    if (fromMapId === mapId) {
+    // #2404：历史上可能出现 `mapAt`（服务端权威）与 `onMap`（客户端加载场景读的图）不一致的脏档
+    // （副本收场只写 mapAt、旧存档延迟保存把 onMap 带回副本地图）。此时玩家画面上**不在**目标图，
+    // 不能拿 mapAt 一句「你已经在城里」把回城石拒掉 —— 那正是卡死在副本里出不去的现场。
+    // 只有两份位置一致时才算「已在该图」，不一致就放行并顺手把 onMap 纠回目标图。
+    if (fromMapId === mapId && (!data.onMap || data.onMap === mapId)) {
       throw BizException.conflict(
         BizCode.RETURN_STONE_SAME_MAP,
         `你已经在「${detail.label}」，不用使用回城石`,
       );
     }
     // 位置由服务端写（#606 的口径）：`mapAt` 是「他本来就在这」的唯一判据，
-    // 写成目标图之后，客户端那条 worldJoin 才算「回到自己的图」，而不是「新去一张图」
+    // 写成目标图之后，客户端那条 worldJoin 才算「回到自己的图」，而不是「新去一张图」。
+    // `onMap` 一并写（#2404）：客户端重载场景读的是它，不能让服务端承认的位置与客户端场景各说一套。
     data.mapAt = mapId;
+    data.onMap = mapId;
     // 扣减数量（可叠加，减到 0 清格；**只改 count，bound / from 原样保留** —— #816）
     this.writeBagCount(data, row, col, Math.max(1, cell.count) - 1);
     return { stoneId: stone.id, mapId, mapLabel: detail.label, x: revive.cx, y: revive.cy, fromMapId };
@@ -4007,6 +4013,12 @@ export class RolesService {
    * 撞乐观锁（它本地那份 onMap 刚改过，撞上就得整份回滚，人会停在旧图）。
    * 走 `updateDataKeepRevision`，与怪物普攻落账同一条路。
    *
+   * `onMap` 一并写（#2404）：`mapAt` 只回答问题「服务端承认你在哪」，
+   * 而客户端重载场景读的是 `onMap`。副本收场 / 聊天指令进本这类**服务端发起的换位**
+   * 若只改 `mapAt`，延迟到达的客户端存档会把旧 `onMap` 写回库（见 `role-authority.ts`
+   * 的 `enforceServerAuthority`），从此「门槛认为他在城、场景却还在副本」，回城石报已在该图、
+   * 进副本图又被门槛拒回，人彻底卡死。两字段同写 + save 纠偏，把这个窗口封死。
+   *
    * @param accountId 账号（位置记在它的在线角色上）
    * @param mapId     这次被接受的图
    */
@@ -4015,8 +4027,9 @@ export class RolesService {
     if (!row) return;
     const data = decodeStoredRoleData(row.data);
     // 幂等：同一张图重复 join（重连 / 换线）不写库 —— 实时的 join 是高频动作
-    if (typeof data.mapAt === "string" && data.mapAt === mapId) return;
+    if (typeof data.mapAt === "string" && data.mapAt === mapId && data.onMap === mapId) return;
     data.mapAt = mapId;
+    data.onMap = mapId;
     this.roles.updateDataKeepRevision(row.id, JSON.stringify(data), Date.now());
   }
 

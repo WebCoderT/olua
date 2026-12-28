@@ -2884,6 +2884,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.migrateMonsterAlignByOut();
       this.db.exec("PRAGMA user_version = 4");
     }
+    if (userVersion < 5) {
+      // 存量脏档的 `onMap` 纠回服务端权威 `mapAt`（#2404）：此前副本收场只写 mapAt、
+      // 延迟到达的旧存档把 onMap 带回副本地图，导致画面卡在副本、回城石报「已在城里」、
+      // worldJoin 又被副本门槛拒回 ok=false。一次性把两字段对齐，老角色重启即自愈。
+      this.migrateRoleOnMapToMapAt();
+      this.db.exec("PRAGMA user_version = 5");
+    }
     // 技能图标目录收平（#1702）：素材从 `skill/icon/` 提到了 `skill/`
     this.migrateSkillIconDir();
     this.ensureRoleNameUnique();
@@ -4534,6 +4541,30 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
           )
           .run(best.select_width, best.select_height, best.select_sizes, best.scale_x, best.scale_y, best.positions, now, out);
       }
+    }
+  }
+
+  /**
+   * 存量角色存档的 `onMap` 纠回服务端权威 `mapAt`（#2404，`user_version = 5`）
+   *
+   * `mapAt` 是服务端唯一接受的进图判据，`onMap` 是客户端加载场景读的那份图。
+   * 副本收场只写 `mapAt` 的旧代码会留下「mapAt=青溪村、onMap=激情烤猪(简单)」的脏档：
+   * 画面停在副本、回城石报「你已经在青溪村」、客户端按 onMap 重载进副本又被门槛拒回
+   * `mapEnterResult(ok=false)`，人彻底卡死。这里以 mapAt 为准一次性对齐，幂等。
+   */
+  private migrateRoleOnMapToMapAt(): void {
+    const rows = this.db.prepare("SELECT id, data FROM roles").all() as Array<{ id: string; data: string }>;
+    const update = this.db.prepare("UPDATE roles SET data = ? WHERE id = ?");
+    for (const row of rows) {
+      let data: Record<string, unknown>;
+      try {
+        data = JSON.parse(row.data || "{}") as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+      if (typeof data.mapAt !== "string" || !data.mapAt || data.onMap === data.mapAt) continue;
+      data.onMap = data.mapAt;
+      update.run(JSON.stringify(data), row.id);
     }
   }
 
