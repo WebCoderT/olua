@@ -689,7 +689,7 @@ export interface RealtimeInstanceEnterResultMessage {
  * 只广播一次（不是每秒倒计时）：客户端要倒计时自己按 `inMs` 减就能算，
  * 每秒一帧等于给每个在场的人白推 30 帧。
  *
- * 到点之后服务端会把人**送回 `originMapId`**（进副本前那张图），并紧跟着发一帧
+ * 到点之后服务端会把人**直接传送回 `originMapId`**（后台配置的散场回图，没配才是进副本前那张图），并紧跟着发一帧
  * `world`（也就是「你已经不在这张图了」的权威快照）—— 客户端照常规换图流程处理即可。
  */
 export interface RealtimeInstanceClosingMessage {
@@ -699,7 +699,7 @@ export interface RealtimeInstanceClosingMessage {
     mapId: string;
     /** 还有多久收场（毫秒） */
     inMs: number;
-    /** 散场之后回哪张图 */
+    /** 散场之后直接传送回哪张图 */
     originMapId: string;
     mapLabel?: string;
     originMapLabel?: string;

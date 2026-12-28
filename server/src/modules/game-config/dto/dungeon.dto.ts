@@ -86,7 +86,7 @@ export class DungeonDto {
   @ApiPropertyOptional({ description: "进本落点 y（空 = 用底图出生点）", nullable: true })
   entryY: number | null;
 
-  @ApiProperty({ description: "散场回哪张图（空 = 进本前那张图，兜底底图公共线）" })
+  @ApiProperty({ description: "收场后直接传送回哪张图（非空 = 一律传回这张图，不留副本内；空 = 进本前那张图）" })
   originMapId: string;
 
   @ApiProperty({ description: "时限（毫秒；到期未通关 = 失败收场）" })
@@ -253,7 +253,7 @@ export class CreateDungeonDto {
   @IsNumber({}, { message: "进本落点 y 必须是数字" })
   entryY?: number | null;
 
-  @ApiPropertyOptional({ description: "散场回哪张图（空 = 进本前那张图）" })
+  @ApiPropertyOptional({ description: "收场后直接传送回哪张图（非空 = 一律传回这张图；空 = 进本前那张图）" })
   @IsOptional()
   @IsString({ message: "回图 id 必须是字符串" })
   @MaxLength(64, { message: "回图 id 不能超过 64 字" })
@@ -366,7 +366,7 @@ export class UpdateDungeonDto {
   @IsNumber({}, { message: "进本落点 y 必须是数字" })
   entryY?: number | null;
 
-  @ApiPropertyOptional({ description: "散场回哪张图（空 = 进本前那张图）" })
+  @ApiPropertyOptional({ description: "收场后直接传送回哪张图（非空 = 一律传回这张图；空 = 进本前那张图）" })
   @IsOptional()
   @IsString({ message: "回图 id 必须是字符串" })
   @MaxLength(64, { message: "回图 id 不能超过 64 字" })

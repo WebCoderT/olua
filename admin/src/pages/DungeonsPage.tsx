@@ -351,7 +351,7 @@ function DungeonDialog({
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Field label="散场回图" hint="留空 = 进本前那张图（兜底底图公共线）">
+        <Field label="散场回图" hint="配了 = 收场后一律直接传送回这张图（不留副本内）；留空 = 进本前那张图">
           <Select value={form.originMapId} onChange={(event) => set("originMapId", event.target.value)}>
             <option value="">进本前那张图</option>
             {originMapIds.map((mapId) => (
