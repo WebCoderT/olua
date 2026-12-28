@@ -22,7 +22,8 @@ import CombatChannel from "../utils/net/CombatChannel";
  * - 快速攻击：释放 canAuto 技能时没有可打目标/目标超出距离，由 SkillManager 委托本类
  *   自动选取最近的怪物并走位到技能范围内连续出手，直到玩家手动移动（键盘/鼠标操控）或目标死亡
  * - 自动挂机：挂机按钮开启后自动选取最近怪物持续攻击，目标死亡换下一个无限重复；
- *   玩家手动移动期间整体暂停（由玩家接管），松开继续；开关状态跨地图保留
+ *   玩家手动移动期间整体暂停（由玩家接管），松开继续；
+ *   瞬移 / 传送、切换地图（含退出副本）、四周连续无目标则自动关闭挂机开关并提示
  * 走位用 A* 寻路（见 utils/map/PathGrid）绕开障碍：网格以当前地图为基准（GameMap 注册），
  * 静态障碍取 Tiled 碰撞区与 NPC 占位，动态障碍为场上怪物碰撞盒（目标自身除外），每次寻路前重烙；
  * 目标永远取「最近」，被判定无法接近的目标短暂拉黑后自动换下一个，避免卡死
@@ -91,6 +92,10 @@ export default class AutoBattle {
   private static stuckCount = 0;
   /** 下次允许自动选目标的时间戳（无怪/目标刚失效时限频，避免每帧全图扫描） */
   private static nextTargetSearchAt = 0;
+  /** 四周连续无可攻击目标的起始时间戳（超过 hangStop.noTargetGraceMs 停挂机；0 = 未开始计时） */
+  private static noTargetSince = 0;
+  /** 上次主角世界坐标（单帧大跳变 = 瞬移 / 传送，停挂机） */
+  private static lastRolePos: { x: number; y: number } | null = null;
   /** 挂机状态变化回调（挂机按钮注册，同步图标显隐） */
   private static hangStateListener: ((enabled: boolean) => void) | null = null;
 
@@ -100,12 +105,16 @@ export default class AutoBattle {
   }
 
   /**
-   * 注册当前地图（换图时由 GameMap 调用）：旧寻路网格作废，自动战斗目标清空（挂机开关保留）
+   * 注册当前地图（换图时由 GameMap 调用）：旧寻路网格作废，自动战斗目标清空；
+   * 若挂机开着则视为「切换地图 / 退出副本 / 传送」，自动关掉挂机并提示（不再跨图续挂）
    *
    * `mapId` 是给「NPC 当静态障碍」用的：点位在服务端快照里（#672），光有地图节点查不到
    * 这张图上的 NPC 在哪。
    */
   static setMap(map: Node, mapId: string) {
+    if (this.hangEnabled) this.stopHangBy("map_change");
+    this.noTargetSince = 0;
+    this.lastRolePos = null;
     this.mapNode = map;
     this.mapId = mapId;
     this.grid = null;
@@ -141,12 +150,31 @@ export default class AutoBattle {
       // 挂机接管：清掉快速攻击的技能偏好与旧目标，下一 tick 自动选最近的怪物
       this.pendingSkill = null;
       this.target = null;
+      this.noTargetSince = 0;
+      this.lastRolePos = null;
       GameUiHelper.createTip("auto_battle_on_tip");
     } else {
       this.cancel();
       GameUiHelper.createTip("auto_battle_off_tip");
     }
     this.hangStateListener?.(enabled);
+  }
+
+  /**
+   * 因场景事件自动结束挂机（瞬移 / 传送、切换地图含退出副本、四周连续无可打目标）：
+   * 必须走 setHangEnabled 的同一套收尾——关开关、清目标与自动移动、通知挂机按钮刷新、提示玩家
+   */
+  static stopHangBy(reason: "teleport" | "map_change" | "no_target") {
+    if (!this.hangEnabled) return;
+    this.hangEnabled = false;
+    this.cancel();
+    this.noTargetSince = 0;
+    this.lastRolePos = null;
+    const tipKey = reason === "teleport" ? "auto_battle_stop_teleport_tip"
+      : reason === "map_change" ? "auto_battle_stop_map_change_tip"
+      : "auto_battle_stop_no_target_tip";
+    GameUiHelper.createTip(tipKey);
+    this.hangStateListener?.(false);
   }
 
   /**
@@ -300,7 +328,22 @@ export default class AutoBattle {
     // 玩家手动移动优先：快速攻击/点击寻路被玩家移动打断直接结束；挂机只是暂停（松开继续）
     if (manualMoving) {
       if (this.pendingSkill || this.pendingPoint) this.cancel();
+      // 手动移动期间不采坐标基准，避免松手第一帧被误判成瞬移
+      this.lastRolePos = null;
       return;
+    }
+    // 同图瞬移 / 传送检测：单帧位移超过阈值说明不是正常走跑（含回城、技能闪现、服务端纠偏落点）
+    if (this.hangEnabled) {
+      const pos = roleDisplay.getWorldPosition();
+      if (this.lastRolePos) {
+        const dx = pos.x - this.lastRolePos.x;
+        const dy = pos.y - this.lastRolePos.y;
+        if (Math.hypot(dx, dy) >= autoBattle.hangStop.teleportDistancePx) {
+          this.stopHangBy("teleport");
+          return;
+        }
+      }
+      this.lastRolePos = { x: pos.x, y: pos.y };
     }
     // 点击寻路优先于战斗：走向指定点直到到达/放弃，挂机在结束后自动恢复选怪出手
     if (this.pendingPoint) {
@@ -318,12 +361,19 @@ export default class AutoBattle {
         this.cancel();
         return;
       }
-      // 场上暂无可打目标：原地等待（挂机不关，等刷怪/等怪走出拉黑期），限频扫描
+      // 场上暂无可打目标：限频扫描，连续超过宽限期仍无怪则自动结束挂机
       const now = Date.now();
       if (now < this.nextTargetSearchAt) return;
       this.nextTargetSearchAt = now + autoBattle.targetSearchInterval;
       const next = this.pickNearestTarget();
-      if (!next) return;
+      if (!next) {
+        if (this.noTargetSince === 0) this.noTargetSince = now;
+        if (now - this.noTargetSince >= autoBattle.hangStop.noTargetGraceMs) {
+          this.stopHangBy("no_target");
+        }
+        return;
+      }
+      this.noTargetSince = 0;
       this.setTarget(next);
     }
     const target = this.target as Node;
@@ -382,6 +432,8 @@ export default class AutoBattle {
     // 再走一次动作/朝向状态机去播放动画属于给已销毁的节点发指令（切图时表现为播放动画报错）
     this.clearRuntimeState();
     this.banned.clear();
+    this.noTargetSince = 0;
+    this.lastRolePos = null;
     this.grid = null;
     this.mapNode = null;
     this.roleDisplay = null;

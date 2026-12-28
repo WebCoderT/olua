@@ -38,6 +38,13 @@ export const uiTheme = {
       riseDistance: 180,
       fadeDuration: 1.5,
       spawnOffsetY: 40,
+      /** 从 0 弹出到 peak，再缩回 prefab 烘死的指定尺寸（end = 1）并稳定 */
+      fontScale: {
+        from: 0,
+        peak: 1.2,
+        end: 1,
+        popDuration: 0.3,
+      },
     },
     /** 经验飘字（被击杀怪物头顶） */
     exp: {

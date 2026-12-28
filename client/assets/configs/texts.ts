@@ -385,6 +385,12 @@ export const uiTexts = {
   auto_battle_off_tip: "自动挂机已关闭",
   /** 目标不可达，停止自动攻击 */
   auto_battle_unreachable_tip: "无法接近目标，已停止自动攻击",
+  /** 瞬移 / 传送导致挂机停止 */
+  auto_battle_stop_teleport_tip: "发生瞬移 / 传送，自动挂机已停止",
+  /** 切换地图 / 退出副本导致挂机停止 */
+  auto_battle_stop_map_change_tip: "已切换地图 / 退出副本，自动挂机已停止",
+  /** 四周无可攻击目标导致挂机停止 */
+  auto_battle_stop_no_target_tip: "四周没有可攻击的目标，自动挂机已停止",
   /** 寻路到达 */
   map_move_arrive_tip: "已到达目的地",
   /** 寻路无解 */

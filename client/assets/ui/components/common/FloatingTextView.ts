@@ -90,8 +90,15 @@ export default class FloatingTextView extends Component {
   @property({ type: Node }) public skillNode: Node | null = null;
   @property({ type: Node }) public expNode: Node | null = null;
   @property({ type: Node }) public healNode: Node | null = null;
+  /**
+   * 技能提示的伪描边层（8 个偏移 Label，颜色 / 字号 / 偏移全烘在 prefab）：
+   * Win32 原生引擎的 strokeText() 是空实现，_enableOutline 在 Windows 包里不画，
+   * 所以 skill 槽用多层偏移文字垫底还原描边；这里只同步写同一份动态文本。
+   */
+  @property({ type: [Label] }) public skillOutlineLabels: Label[] = [];
 
   private current: Label | null = null;
+  private currentKind: FloatingTextKind | null = null;
 
   public isComplete(): boolean {
     const slots: SlotName[] = [
@@ -101,7 +108,7 @@ export default class FloatingTextView extends Component {
     return slots.every((slot) => {
       const node = this[slot];
       return !!node && !!node.getComponent(Label);
-    });
+    }) && this.skillOutlineLabels.length === 8 && this.skillOutlineLabels.every((label) => !!label);
   }
 
   /** 按数据选一个槽显示、写文案；几何 / 字号 / 配色 / 描边全在 prefab，不在这里赋值 */
@@ -116,13 +123,20 @@ export default class FloatingTextView extends Component {
     }
     const label = this[SLOT_OF[kind]]!.getComponent(Label)!;
     label.string = text;
+    if (kind === "skill") {
+      for (const outline of this.skillOutlineLabels) outline.string = text;
+    }
     this.current = label;
+    this.currentKind = kind;
   }
 
   /** 合并飘字：只写动态文案，排版策略烘在 prefab */
   public setText(text: string): void {
     if (!this.current) throw new Error("[tip-fx] FloatingTextView 未 apply，不能 setText");
     this.current.string = text;
+    if (this.currentKind === "skill") {
+      for (const outline of this.skillOutlineLabels) outline.string = text;
+    }
   }
 
   /** 上浮淡出用的透明度组件（烘在 prefab 根节点，运行时只改 opacity 数值） */
