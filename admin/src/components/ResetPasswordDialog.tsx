@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Modal } from "./Modal";
 import { Button, Input, Notice } from "./ui";
-import { toastError, toastSuccess } from "../store/toast";
+import { copyText } from "../store/clipboard";
 
 /**
  * 随机口令用的字符集
@@ -22,16 +22,6 @@ export function generatePassword(length = PASSWORD_LENGTH): string {
   let text = "";
   for (const value of bytes) text += PASSWORD_ALPHABET[value % PASSWORD_ALPHABET.length];
   return text;
-}
-
-/** 复制到剪贴板（非 HTTPS / 老浏览器下 navigator.clipboard 可能没有 → 提示手动复制） */
-async function copyText(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    toastSuccess("已复制到剪贴板");
-  } catch {
-    toastError("复制失败，请手动选中复制");
-  }
 }
 
 /**
