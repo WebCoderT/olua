@@ -23,6 +23,10 @@ export interface NpcData extends NPC {
   id: string;
   /** 入口功能绑定（#1369：'' = 没绑；title 称号 / soul 战魂 / rank 军衔 —— 点击直开对应弹窗） */
   feature: string;
+  /** 对话文案（来自快照 npcs.dialog；openDungeon 点时先显示它，talk 回来再刷新） */
+  dialog: string;
+  /** feature = 'openDungeon' 时关联的副本定义 id（其余功能为空串） */
+  dungeonId: string;
 }
 
 /** 地图编号

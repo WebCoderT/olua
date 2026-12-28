@@ -2,6 +2,7 @@ import { _decorator, Camera, Component, EventKeyboard, Input, input, isValid, Ke
 import { PREVIEW } from "cc/env";
 import { Role } from "../entities/Role";
 import { OECCUPATION } from "../types/role";
+import { getText } from "../configs/texts";
 import { ActivityController } from "./controllers/ActivityController";
 import GameMap from "./components/map/GameMap";
 import BottomBar from "./components/hud/BottomBar";
@@ -850,6 +851,17 @@ export class Game extends Component {
       MonsterManager.applyWorldState(snapshot);
       DropManager.applySnapshot(snapshot.drops, snapshot.mapId);
     };
+    // NPC「打开副本」按钮的判定回执：放行时关掉对话框（随后的 world 帧由 onWorld 重载进本）；
+    // 拒绝时按服务端 field 取动态提示文案，服务端不生产中文句子
+    CombatChannel.onDungeonEnterResult = (result) => {
+      if (result.ok) {
+        NpcDialog.close();
+        return;
+      }
+      const reject = GameHelper.dungeonEnterRejectText(result);
+      if (reject) GameUiHelper.createTipText(getText(reject.key, reject.params));
+      else GameUiHelper.createTip("dungeon_enter_reject", { label: result.label || "" });
+    };
     // 本人状态快照（#826 第三批）：被怪物挂上眩晕 / 灼烧时服务端主动推，不经过 settle。
     // 与 settle 回执里的 statuses 走同一个落点（整表重建图标栏），不做增量
     CombatChannel.onStatuses = (statuses) => StatusManager.applyFromServer(statuses);
@@ -1209,6 +1221,7 @@ export class Game extends Component {
     CombatChannel.onCastRejected = null;
     CombatChannel.onCastAccepted = null;
     CombatChannel.onWorld = null;
+    CombatChannel.onDungeonEnterResult = null;
     CombatChannel.onMonsterAi = null;
     CombatChannel.onPlayers = null;
     CombatChannel.onEntityEnter = null;

@@ -29,6 +29,8 @@ const NOT_NEAR_RETRY_DELAY_MS = 800;
  *
  * #1841：配了点击功能的 NPC 点一下**直接开功能窗**（对话条退场）——
  * 「打开」按钮多一步，实测没人需要先看一条空对话再进商店/传送。
+ * 例外是 `openDungeon`：它走 `onClick` 打开底部 `NpcDialog`，由 Footer 的
+ * 「打开副本」按钮请求进本（不开功能弹窗，所以不冲突）。
  * talk 上报照旧发：服务端把「点一下 NPC」当一次对话推进 talk 任务，
  * 开功能窗不等于这次对话没发生。
  */
@@ -53,7 +55,7 @@ export default class QuestTalk {
         // #1337：后台配的对话文案由通用底部对话条显示（#1843 起纯对话：只翻页 + 关闭，
         // 任务按钮已退场；任务状态已在上一步进 QuestStore，任务面板/追踪器照旧）。
         // #1841：配了点击功能的 NPC 不弹对话条（点的时候已经直接进功能窗了），
-        // 这里的 open 对它们是空操作（NpcDialog 自己挡）。
+        // 这里的 open 对它们是空操作（NpcDialog 自己挡）；openDungeon 例外，走同一条对话条刷新文案。
         NpcDialog.open(npcId, result.dialog);
       })
       .catch((error: { code?: number }) => {

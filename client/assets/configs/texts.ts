@@ -143,21 +143,27 @@ export const uiTexts = {
   /** 复活请求失败（服务端拒绝或网络不通；死亡弹窗保留可重试） */
   revive_failed_tip: "复活失败，请稍后重试",
 
-  //#region 通用 NPC 对话框（#1337；底部全宽 prefab，文案全部走这里）
+  //#region 通用 NPC 对话框（#1337；固定文案烘进 prefab，这里只留随数据变化的模板与提示）
   /** 后台没配对话文案且没有可操作任务时的兜底 */
   npc_dialog_empty: "（这位 NPC 还没有话要说。）",
-  /** 没配文案但有可接/可交付任务时的引导句 */
-  npc_dialog_intro: "找我有什么事？",
   /** NPC 名字没进快照时的兜底 */
   npc_dialog_unknown: "旅人",
   /** 名牌下的来源标识（{id} = NPC id） */
   npc_dialog_meta: "NPC {id}",
-  /** 顶部操作提示 */
-  npc_dialog_hint: "点击正文或按 Enter 继续",
-  /** 底部键位提示 */
-  npc_dialog_key_hint: "Enter 继续 · Esc 关闭",
-  /** 底部那颗「关闭」（#1843：弹窗唯一的功能件） */
-  label_npc_dialog_close: "关闭",
+  /** 实时通道未连接时点「打开副本」的提示 */
+  dungeon_enter_offline_tip: "实时通道未连接，暂时无法进入副本",
+  /** 服务端拒绝进副本时的兜底提示（{label} = 副本名） */
+  dungeon_enter_reject: "暂时无法进入「{label}」",
+  /** 等级不足（{level} = 需要等级） */
+  reject_dungeon_level: "需要等级达到 {level} 级",
+  /** 副本未开放 */
+  reject_dungeon_disabled: "该副本暂未开放",
+  /** 今日次数已用完 */
+  reject_dungeon_limit: "今日进入次数已用完",
+  /** 需要组队 */
+  reject_dungeon_party: "需要组队才能进入",
+  /** 副本已满 */
+  reject_dungeon_full: "副本已满",
 
   //#region 浮动提示：拾取
   /** 背包满导致拾取失败（成功拾取不再飘字：物品进包的反馈在背包与地面节点上） */

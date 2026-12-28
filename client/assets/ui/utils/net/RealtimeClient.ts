@@ -591,6 +591,11 @@ export default class RealtimeClient {
       CombatChannel.dispatchMapEnterResult(frame.data);
       return;
     }
+    if (frame.type === "dungeonEnterResult") {
+      // 副本进入判定（NPC「打开副本」按钮）：形状解释在 CombatChannel
+      CombatChannel.dispatchDungeonEnterResult(frame.data);
+      return;
+    }
     if (frame.type === "changeChannelResult") {
       // 换线判定（#1000 / #1016）：成功也回这一帧，真换房时紧跟着还有一帧 world
       CombatChannel.dispatchChangeChannelResult(frame.data);

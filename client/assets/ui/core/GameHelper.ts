@@ -114,5 +114,24 @@ export default class GameHelper {
     return null;
   }
 
+  /**
+   * 副本进入被服务端拒绝时的文案（字段口径见 realtime.protocol 的 RealtimeDungeonEnterResultMessage）
+   *
+   * 与 `mapEnterRejectText` 同一纪律：服务端只给 `field` / `need`，客户端按自己的文案 key 提示；
+   * 认不出的 field 返回 null，调用方用带副本名的兜底句，不显示空话。
+   */
+  static dungeonEnterRejectText(result: {
+    field?: string;
+    need?: number;
+  }): TextRef | null {
+    const need = result.need ?? 0;
+    if (result.field === "level") return textRef("reject_dungeon_level", { level: need });
+    if (result.field === "disabled" || result.field === "closed" || result.field === "expired") return textRef("reject_dungeon_disabled");
+    if (result.field === "limit") return textRef("reject_dungeon_limit");
+    if (result.field === "party" || result.field === "players" || result.field === "member_limit") return textRef("reject_dungeon_party");
+    if (result.field === "full") return textRef("reject_dungeon_full");
+    return null;
+  }
+
 }
 

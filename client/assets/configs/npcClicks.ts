@@ -1,4 +1,5 @@
-import { npcFeatureHandlers, type NpcFeatureKey } from "./game-config";
+import { npcFeatureHandlers, npcs, type NpcFeatureKey } from "./game-config";
+import NpcDialog from "../ui/components/dialogs/NpcDialog";
 import AchievementDialog from "../ui/components/dialogs/AchievementDialog";
 import AnnouncementBoardDialog from "../ui/components/dialogs/AnnouncementBoardDialog";
 import RoleInfoDialog from "../ui/components/dialogs/RoleInfoDialog";
@@ -41,7 +42,7 @@ import WorldMapDialog from "../ui/components/dialogs/WorldMapDialog";
  * 表类型是 `Record<NpcFeatureKey, () => void>`（**不是 Partial**）：服务端值域经
  * `gen:api` 生成成联合类型，漏补一个 key 直接编译不过 —— 「加功能必须两端同时加」的守点。
  */
-const HANDLERS: Record<NpcFeatureKey, () => void> = {
+const HANDLERS: Record<NpcFeatureKey, (npcId: string) => void> = {
   teleport: () => new MapTeleportDialog().open(),
   mall: () => new MallDialog().open(),
   mail: () => new MailDialog().open(),
@@ -71,6 +72,15 @@ const HANDLERS: Record<NpcFeatureKey, () => void> = {
   autoUse: () => new AutoUseDialog().open(),
   // 仓库管理员（#1410）：仓库是固有行为（没有可配的参数），点 NPC 开仓库弹窗，再点一次 = 关闭
   warehouse: () => new WarehouseDialog().open(),
+  // 打开副本：不直接进本，先弹 NPC 对话框；Footer 的「打开副本」按钮才发 dungeonEnter
+  openDungeon: (npcId) => {
+    const npc = npcs.get(npcId);
+    if (!npc?.dungeonId) {
+      console.warn(`[npc-clicks] NPC ${npcId} 配了 openDungeon 但没有配置副本 id`);
+      return;
+    }
+    NpcDialog.open(npcId, npc.dialog);
+  },
 };
 
 Object.assign(npcFeatureHandlers, HANDLERS);

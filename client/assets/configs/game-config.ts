@@ -1770,7 +1770,7 @@ export const npcs = new Map<string, NpcData>();
  * 服务端加值 → `gen:api` 后这里联合类型变宽 → 那边漏补直接编译不过。
  */
 export type NpcFeatureKey = Exclude<NpcRow["feature"], "">;
-export const npcFeatureHandlers: Partial<Record<NpcFeatureKey, () => void>> = {};
+export const npcFeatureHandlers: Partial<Record<NpcFeatureKey, (npcId: string) => void>> = {};
 
 /**
  * 快照 npcs 段 → 运行时表（**整表重建**，先 clear）
@@ -1785,15 +1785,17 @@ export function applyNpcRows(rows: NpcRow[]): void {
     npcs.set(row.id, {
       id: row.id,
       label: row.label,
+      dialog: row.dialog ?? "",
       src: row.src,
       feature: row.feature ?? "",
+      dungeonId: row.dungeonId ?? "",
       scale: Vec3.ZERO.clone().set(row.scaleX, row.scaleY),
       position: Vec3.ZERO.clone().set(row.posX, row.posY),
       // 延迟解析：行为在 npcClicks 里，那个文件可能比快照晚加载；
       // #1454 起**只按 feature 路由**（没配功能 = 默认对话，由 QuestTalk 负责，
       // 原来 0002 / 9002 的 id 硬编码一并退场）
       onClick: () => {
-        npcFeatureHandlers[row.feature]?.();
+        npcFeatureHandlers[row.feature]?.(row.id);
       },
     });
   });

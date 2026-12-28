@@ -861,6 +861,28 @@ export interface RoleAuthorityUpdate {
   revision: number;
 }
 
+/** 副本进入判定结果（协议见 realtime.protocol 的 RealtimeDungeonEnterResultMessage） */
+export interface DungeonEnterResult {
+  dungeonId: string;
+  label: string;
+  ok: boolean;
+  field?:
+    | "unknown"
+    | "disabled"
+    | "level"
+    | "limit"
+    | "member_limit"
+    | "party"
+    | "players"
+    | "zone"
+    | "combat"
+    | "full"
+    | "closed"
+    | "expired"
+    | "forbidden";
+  need?: number;
+}
+
 export default class CombatChannel {
   /** 出手序号（会话内单调递增，服务端按它做幂等；断线重连服务端会清账，这里不回绕） */
   private static castSeq = 0;
@@ -886,6 +908,9 @@ export default class CombatChannel {
 
   /** 世界快照出口（组合根接线到 MonsterManager.applyWorldState；不接时快照被丢弃并告警） */
   static onWorld: ((data: WorldSnapshot) => void) | null = null;
+
+  /** 副本进入判定出口（组合根接线：ok 时关 NPC 对话框，失败时按 field 提示；不接时告警） */
+  static onDungeonEnterResult: ((result: DungeonEnterResult) => void) | null = null;
 
   /** 怪物 AI 广播出口（#323；组合根接线到 MonsterManager.applyServerAi，不接时帧被丢弃） */
   static onMonsterAi: ((data: MonsterAiFrame) => void) | null = null;
@@ -1063,6 +1088,17 @@ export default class CombatChannel {
   static sendWorldJoin(mapId: string): void {
     this.lastJoin = { mapId };
     RealtimeClient.send({ type: "worldJoin", data: { mapId } });
+  }
+
+  /**
+   * 请求进入一个副本定义（NPC「打开副本」按钮走这条；服务端判门槛后回 `dungeonEnterResult`，
+   * 放行时紧跟 `world` 帧由场景重载接过去，见 Game.ts 的 onWorld）。
+   * @returns 是否真的发出（通道不在线 / id 为空 = false，调用方据此提示）
+   */
+  static sendDungeonEnter(dungeonId: string): boolean {
+    if (!this.active || !dungeonId) return false;
+    RealtimeClient.send({ type: "dungeonEnter", data: { dungeonId } });
+    return true;
   }
 
   /** 断线重连成功后重发最近一次进图登记（没有就不发；RealtimeClient 在 welcome 后调用） */
@@ -1421,6 +1457,35 @@ export default class CombatChannel {
       return;
     }
     this.onServerError({ code, message });
+  }
+
+  /** 副本进入判定（服务端权威）：只做形状校验，提示与关窗交给组合根接线 */
+  static dispatchDungeonEnterResult(data: unknown): void {
+    const payload = (data ?? {}) as {
+      dungeonId?: unknown;
+      label?: unknown;
+      ok?: unknown;
+      field?: unknown;
+      need?: unknown;
+    };
+    const fields = [
+      "unknown", "disabled", "level", "limit", "member_limit", "party",
+      "players", "zone", "combat", "full", "closed", "expired", "forbidden",
+    ];
+    const result: DungeonEnterResult = {
+      dungeonId: typeof payload.dungeonId === "string" ? payload.dungeonId : "",
+      label: typeof payload.label === "string" ? payload.label : "",
+      ok: payload.ok === true,
+      field: typeof payload.field === "string" && fields.indexOf(payload.field) >= 0
+        ? (payload.field as DungeonEnterResult["field"])
+        : undefined,
+      need: typeof payload.need === "number" && Number.isFinite(payload.need) ? payload.need : undefined,
+    };
+    if (!this.onDungeonEnterResult) {
+      console.warn("[dungeon] 收到副本进入结果但没有处理者（onDungeonEnterResult 未接线），结果被丢弃");
+      return;
+    }
+    this.onDungeonEnterResult(result);
   }
 
   /**
