@@ -186,6 +186,8 @@ const FEATURES = {
   MonsterInfoPanel: "hud",
   /** #2339：怪物本体（可选中根节点 + 动画槽 + 头顶槽） */
   Monster: "world",
+  /** 2D 粒子火苗（单发射器持续燃烧，随机跳动；Cocos 编辑器手工调参） */
+  FlameFire: "world",
   MonsterSelectIndicator: "hud",
   /** #2284：网络诊断文本（坐标/字号/行高/字色烘死，运行时只写动态诊断字符串） */
   NetDiagnostics: "hud",
