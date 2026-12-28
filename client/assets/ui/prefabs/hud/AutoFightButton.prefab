@@ -92,7 +92,7 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -13,
+      "x": -25.86,
       "y": 0,
       "z": 0
     },
@@ -164,9 +164,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 237,
-      "g": 226,
-      "b": 204,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 204
     },
     "_spriteFrame": {
@@ -296,7 +296,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": 12,
+      "x": 7.881,
       "y": 0,
       "z": 0
     }
@@ -317,8 +317,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 34,
-      "height": 12
+      "width": 45.79579417026352,
+      "height": 15.120000000000003
     }
   },
   {
@@ -335,7 +335,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "挂机"
+    "value": "挂机(alt+z)"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -367,7 +367,7 @@
     "propertyPath": [
       "_actualFontSize"
     ],
-    "value": 10
+    "value": 11.463541666666666
   },
   {
     "__type__": "cc.TargetInfo",
@@ -401,9 +401,9 @@
     ],
     "value": {
       "__type__": "cc.Color",
-      "r": 237,
-      "g": 226,
-      "b": 204,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 204
     }
   },
@@ -443,7 +443,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 62,
+      "width": 80,
       "height": 22
     },
     "_anchorPoint": {
