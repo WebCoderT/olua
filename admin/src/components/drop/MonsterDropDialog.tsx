@@ -101,12 +101,12 @@ export function MonsterDropDialog({
             </Notice>
           ) : null}
 
-          <Field label="掉落表" hint="改这张表会影响所有引用它的怪；留空走兜底表 default">
+          <Field label="掉落表" hint="改这张表会影响所有引用它的怪；留空走兜底表 default；括号里是表 id">
             <Select value={tableId} onChange={(event) => setTableId(event.target.value)}>
               <option value="">走兜底（default）</option>
               {tables.map((table) => (
                 <option key={table.id} value={table.id}>
-                  {table.id}（{table.entries.length} 条 · 抽 {picksText(table.picks)}）
+                  {table.note ? `${table.note}（${table.id}）` : table.id}（{table.entries.length} 条 · 抽 {picksText(table.picks)}）
                 </option>
               ))}
             </Select>
@@ -115,6 +115,12 @@ export function MonsterDropDialog({
           {selectedTable ? (
             <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface-0/40 px-3 py-2">
               <p className="text-xs text-ink-4">
+                {selectedTable.note ? (
+                  <>
+                    注释：<span className="text-ink-2">{selectedTable.note}</span> · 表 id：
+                    <span className="font-mono text-ink-5">{selectedTable.id}</span> ·{" "}
+                  </>
+                ) : null}
                 这张表抽取 <span className="font-mono text-ink-2">{picksText(selectedTable.picks)}</span> 件。
               </p>
               <EntriesPreview entries={selectedTable.entries} />

@@ -237,7 +237,7 @@ const ZERO_ATTRIBUTES = {
     const newTable = await call("POST", "/api/admin/drop-tables", {
       token,
       zoneId: ADMIN_ZONE,
-      body: { picks: [1, 1], entries: [{ goodId: "material_hide", weight: 1 }] },
+      body: { note: "普通怪物掉落表", picks: [1, 1], entries: [{ goodId: "material_hide", weight: 1 }] },
     });
     checkEqual(newTable.status, 201, "建一张具名表（服务端分配 UUID）");
     const commonId = newTable.body?.data?.id;
@@ -245,7 +245,7 @@ const ZERO_ATTRIBUTES = {
     const newTable2 = await call("POST", "/api/admin/drop-tables", {
       token,
       zoneId: ADMIN_ZONE,
-      body: { picks: [2, 3], entries: [{ goodId: "material_hide", weight: 3 }] },
+      body: { note: "精英怪物掉落表", picks: [2, 3], entries: [{ goodId: "material_hide", weight: 3 }] },
     });
     checkEqual(newTable2.status, 201, "建第二张具名表（用于验证怪物层只切引用）");
     const eliteId = newTable2.body?.data?.id;

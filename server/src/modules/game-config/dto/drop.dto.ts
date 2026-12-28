@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength, Min, ValidateNested } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { DropTableRow, MonsterDropRow } from "../../../database/rows";
 
@@ -55,12 +55,24 @@ export class DropTableBodyDto {
   entries: DropEntryDto[];
 }
 
-/** 创建具名掉落表入参（**只有创建**才带 id —— id 是主键，更新接口不带） */
+/** 创建具名掉落表入参（id 由服务端分配 UUID；注释必填，否则运营认不出表的用途） */
 export class CreateDropTableDto extends DropTableBodyDto {
+  @ApiProperty({ description: "注释（这张表的用途说明，≤200 字）", maxLength: 200 })
+  @IsString({ message: "注释必须是字符串" })
+  @IsNotEmpty({ message: "注释不能为空（每张掉落表都要写清用途）" })
+  @MaxLength(200, { message: "注释不能超过 200 字" })
+  note: string;
 }
 
-/** 更新具名掉落表入参（picks / entries 部分更新：只改传了的字段） */
+/** 更新具名掉落表入参（note / picks / entries 部分更新：只改传了的字段） */
 export class UpdateDropTableDto {
+  @ApiPropertyOptional({ description: "注释（这张表的用途说明，≤200 字）；不传则不改", maxLength: 200 })
+  @IsOptional()
+  @IsString({ message: "注释必须是字符串" })
+  @IsNotEmpty({ message: "注释不能为空" })
+  @MaxLength(200, { message: "注释不能超过 200 字" })
+  note?: string;
+
   @ApiPropertyOptional({ description: "抽取次数：数字（固定件数）或 [最小, 最大]（件数区间）；不传则不改", oneOf: [{ type: "number" }, { type: "array", items: { type: "number" } }] })
   @IsOptional()
   picks?: unknown;
@@ -76,8 +88,11 @@ export class UpdateDropTableDto {
 
 /** 管理端看到的一条具名掉落表 */
 export class DropTableDto {
-  @ApiProperty({ description: "表 id（如 \"common\"）" })
+  @ApiProperty({ description: "表 id（UUID）" })
   id: string;
+
+  @ApiProperty({ description: "注释（UUID 化之前的表名 / 用途说明）" })
+  note: string;
 
   @ApiProperty({ description: "抽取次数区间 [最小, 最大]", type: [Number], minLength: 2, maxLength: 2 })
   picks: [number, number];
@@ -91,6 +106,7 @@ export class DropTableDto {
   static from(row: DropTableRow): DropTableDto {
     const dto = new DropTableDto();
     dto.id = row.id;
+    dto.note = row.note;
     const picks = JSON.parse(row.picks) as number | [number, number];
     dto.picks = Array.isArray(picks) ? [picks[0], picks[1]] : [picks, picks];
     dto.entries = JSON.parse(row.entries);
@@ -112,7 +128,7 @@ export class DropTableListDto {
  * 管理端「掉落配置」页查询条件（#2181）
  *
  * `listTables` 保持全量（客户端快照直读，不能分页）；这里是管理端专用的分页检索：
- * - keyword：匹配表 id 或条目物品 id（物品名在管理端由 gameData 解析，不在这里拼）；
+ * - keyword：匹配表 id / 注释 / 条目物品 id（物品名在管理端由 gameData 解析，不在这里拼）；
  * - goodId：精确筛「掉了这件东西」的表；
  * - referenced：按是否被怪物引用筛（影响删表判断）；
  * - kind：按条目类型筛（item = 进背包 / card = 卡片收集）。
@@ -122,7 +138,7 @@ export const DROP_TABLE_REFERENCE_FILTERS = ["all", "referenced", "unreferenced"
 export const DROP_ENTRY_KIND_FILTERS = ["item", "card"] as const;
 
 export class DropTableQueryDto extends PageQueryDto {
-  @ApiPropertyOptional({ description: "关键字：模糊匹配表 id 或条目物品 id" })
+  @ApiPropertyOptional({ description: "关键字：模糊匹配表 id / 注释 / 条目物品 id" })
   @IsOptional()
   @IsString({ message: "关键字必须是字符串" })
   declare keyword?: string;

@@ -1643,9 +1643,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
 
       -- 具名掉落表（#254）：主键是表 id（出厂值见配置快照的 common/elite/boss + 兜底 default）；
       -- **允许动态增删**（运营自建新表给多怪复用，同 mall_prices 定位），
-      -- 被 monster_drops.table_id 引用中的行在 service 拒删
+      -- 被 monster_drops.table_id 引用中的行在 service 拒删。
+      -- note 是运营注释（UUID 化之前的表名，让管理端一眼认出这张表是干什么的）
       CREATE TABLE IF NOT EXISTS drop_tables (
         id         TEXT    PRIMARY KEY,
+        note       TEXT    NOT NULL DEFAULT '',
         picks      TEXT    NOT NULL DEFAULT '1',
         entries    TEXT    NOT NULL DEFAULT '[]',
         updated_at INTEGER NOT NULL DEFAULT 0
@@ -2853,6 +2855,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 之后启动不再反复扫（也不会把测试夹具 / 手工灌进来的旧形状 id 当成存量再改一遍）。
     // 以后再加新的 id 域迁移时把版本号 +1 并在这里补跑即可。
     const userVersion = (this.db.prepare("PRAGMA user_version").get() as { user_version?: number } | undefined)?.user_version ?? 0;
+    // 掉落表注释列（UUID 化之后补）：老库在 migrateRowIdsToUuid 之前先有列，旧表名才能写进去；
+    // 已经迁过的库也靠这一步补列，注释由配置快照导入带进来。
+    this.ensureDropTableNoteColumn();
     if (userVersion < 1) {
       // 任务域四张表原来拿业务编号当主键，现在 id 就是 UUID、业务编号不再保留（早期版本留过的 code 列一并删掉）
       this.migrateTaskDomainUuid();
@@ -4451,6 +4456,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    * （`id = 1` 的 CHECK 表）、装备对齐（`slot:外观` 本身就是业务键）。
    * 幂等：id 全是 UUID 的库进来什么都不做。
    */
+  /** 幂等补齐 drop_tables.note 列（UUID 改造之后新增的运营注释列） */
+  private ensureDropTableNoteColumn(): void {
+    if (!this.hasTable("drop_tables") || this.hasColumn("drop_tables", "note")) return;
+    this.db.exec(`ALTER TABLE drop_tables ADD COLUMN note TEXT NOT NULL DEFAULT ''`);
+  }
+
   private migrateRowIdsToUuid(): void {
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -4607,6 +4618,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
             } else {
               map.set(oldId, stableIdOf(spec.domain, oldId));
             }
+          }
+          // 掉落表：主键换成 UUID 之前，先把旧表名留在 note 里（管理端靠注释认出这张表原本的用途）
+          if (spec.table === "drop_tables" && map.size > 0 && this.hasColumn("drop_tables", "note")) {
+            const fillNote = this.db.prepare(
+              `UPDATE drop_tables SET note = ? WHERE "${spec.column}" = ? AND note = ''`,
+            );
+            for (const [oldId] of map) fillNote.run(oldId, oldId);
           }
           if ((info?.type ?? "").toUpperCase() === "TEXT") {
             if (map.size > 0) {

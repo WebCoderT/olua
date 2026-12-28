@@ -6,7 +6,8 @@
  * 1. 分页结构 list/total/page/size 齐全，size 切片真的生效；
  * 2. 四个筛选条件（keyword / goodId / referenced / kind）各自收窄结果；
  * 3. 派生统计（refCount / totalWeight / cardEntryCount）随数据正确；
- * 4. 快照接口 listTables 仍全量（分页不能顶替它喂客户端）。
+ * 4. 快照接口 listTables 仍全量（分页不能顶替它喂客户端）；
+ * 5. 每张表必带注释（UUID 化之前的表名），可按注释筛、可改、空注释被 400 拦住。
  *
  * 用法：npm run build && node test/e2e-drop-table-page.cjs
  */
@@ -138,20 +139,26 @@ function seedItem(dbPath, id, label) {
 
     // 建三张表：一张 item 两张条目，一张 card 条目，一张同名前缀表（测筛选）；id 由服务端生成 UUID
     const specs = [
-      { key: "common", picks: [1, 3], entries: [{ goodId: coinId, weight: 3 }, { goodId: gemId, weight: 1 }] },
-      { key: "card", picks: 2, entries: [{ kind: "card", goodId: cardId, weight: 5 }] },
-      { key: "other", picks: 1, entries: [{ goodId: gemId, weight: 1 }] },
+      { key: "common", note: "1转BOSS掉落表【装备】", picks: [1, 3], entries: [{ goodId: coinId, weight: 3 }, { goodId: gemId, weight: 1 }] },
+      { key: "card", note: "2转卡片BOSS掉落表【普通品质】", picks: 2, entries: [{ kind: "card", goodId: cardId, weight: 5 }] },
+      { key: "other", note: "日常掉落表", picks: 1, entries: [{ goodId: gemId, weight: 1 }] },
     ];
     const ids = {};
     for (const t of specs) {
       const r = await api(server.baseUrl, "POST", "/api/admin/drop-tables", {
         token,
-        body: { picks: t.picks, entries: t.entries },
+        body: { note: t.note, picks: t.picks, entries: t.entries },
       });
       const id = r.body?.data?.id;
       ids[t.key] = id;
       check(r.body?.code === 0 && typeof id === "string" && id.length === 36, `建表 ${t.key}`, JSON.stringify(r.body).slice(0, 120));
+      check(r.body?.data?.note === t.note, `建表 ${t.key} 回包带注释`, String(r.body?.data?.note));
     }
+    const noNote = await api(server.baseUrl, "POST", "/api/admin/drop-tables", {
+      token,
+      body: { picks: 1, entries: [{ goodId: gemId, weight: 1 }] },
+    });
+    check(noNote.status === 400, "不填注释建表被 400 拦住", `status=${noNote.status}`);
 
     console.log("\n一、分页结构");
     const p1 = await api(server.baseUrl, "GET", "/api/admin/drop-tables/page?page=1&size=2", { token });
@@ -172,6 +179,13 @@ function seedItem(dbPath, id, label) {
     console.log("\n三、四个筛选条件");
     const kw = await api(server.baseUrl, "GET", `/api/admin/drop-tables/page?keyword=${ids.card}`, { token });
     check(kw.body?.data?.total === 1 && kw.body?.data?.list?.[0]?.id === ids.card, "keyword 按表 id 筛", JSON.stringify(kw.body?.data?.total));
+    const kwNote = await api(server.baseUrl, "GET", `/api/admin/drop-tables/page?keyword=${encodeURIComponent("卡片BOSS")}`, { token });
+    check(kwNote.body?.data?.total === 1 && kwNote.body?.data?.list?.[0]?.id === ids.card, "keyword 按注释筛", JSON.stringify(kwNote.body?.data?.total));
+    const rename = await api(server.baseUrl, "PATCH", `/api/admin/drop-tables/${ids.other}`, {
+      token,
+      body: { note: "改过的注释" },
+    });
+    check(rename.body?.data?.note === "改过的注释", "PATCH 可单独改注释", String(rename.body?.data?.note));
     const good = await api(server.baseUrl, "GET", `/api/admin/drop-tables/page?goodId=${coinId}`, { token });
     check(good.body?.data?.total === 1 && good.body?.data?.list?.[0]?.id === ids.common, "goodId 精确筛条目物品", JSON.stringify(good.body?.data?.total));
     const all = await api(server.baseUrl, "GET", "/api/admin/drop-tables/page?referenced=unreferenced", { token });

@@ -57,9 +57,10 @@ function DropTableDialog({
   creating: boolean;
   initial: DropTable | null;
   onCancel: () => void;
-  onSubmit: (value: { picks: number | [number, number]; entries: DropEntry[] }) => Promise<boolean>;
+  onSubmit: (value: { note: string; picks: number | [number, number]; entries: DropEntry[] }) => Promise<boolean>;
 }) {
   const [id, setId] = useState("");
+  const [note, setNote] = useState("");
   const [picks, setPicks] = useState<PicksDraft>({ min: "1", max: "" });
   const [drafts, setDrafts] = useState<EntryDraft[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -67,6 +68,7 @@ function DropTableDialog({
   useEffect(() => {
     if (!open) return;
     setId(initial?.id ?? "");
+    setNote(initial?.note ?? "");
     setPicks(picksOf(initial?.picks));
     const rows = entriesOf(initial?.entries ?? null);
     setDrafts(rows.length > 0 ? rows : [emptyEntryDraft()]);
@@ -77,12 +79,12 @@ function DropTableDialog({
 
   const picksValue = picksFrom(picks);
   const errors = entryErrors(drafts);
-  const canSubmit = picksValue !== undefined && drafts.length > 0 && errors.length === 0 && drafts.every((d) => d.goodId.trim()) && !submitting;
+  const canSubmit = note.trim().length > 0 && note.trim().length <= 200 && picksValue !== undefined && drafts.length > 0 && errors.length === 0 && drafts.every((d) => d.goodId.trim()) && !submitting;
 
   const submit = async () => {
     if (picksValue === undefined) return;
     setSubmitting(true);
-    await onSubmit({ picks: picksValue, entries: entriesFrom(drafts)! });
+    await onSubmit({ note: note.trim(), picks: picksValue, entries: entriesFrom(drafts)! });
     setSubmitting(false);
   };
 
@@ -111,6 +113,9 @@ function DropTableDialog({
             <Input value={id} disabled className="font-mono text-xs" />
           </Field>
         )}
+        <Field label="注释（必填，这张表的用途说明）" width="w-64">
+          <Input value={note} maxLength={200} placeholder="如 1转BOSS掉落表【装备】" onChange={(event) => setNote(event.target.value)} />
+        </Field>
         <PicksEditor draft={picks} onChange={setPicks} />
       </div>
       <EntriesEditor drafts={drafts} onChange={setDrafts} />
@@ -180,14 +185,14 @@ export function DropConfigPage() {
   };
 
   /** 具名表：创建 / 更新（弹窗双用） */
-  const submitTable = async (value: { picks: number | [number, number]; entries: DropEntry[] }): Promise<boolean> => {
+  const submitTable = async (value: { note: string; picks: number | [number, number]; entries: DropEntry[] }): Promise<boolean> => {
     try {
       if (tableCreating) {
         const created = await dropApi.createTable(value);
-        toastSuccess(`掉落表「${created.id}」已创建`);
+        toastSuccess(`掉落表「${created.note || created.id}」已创建`);
       } else if (editingTable) {
-        await dropApi.updateTable(editingTable.id, { picks: value.picks, entries: value.entries });
-        toastSuccess(`掉落表「${editingTable.id}」已更新`);
+        await dropApi.updateTable(editingTable.id, value);
+        toastSuccess(`掉落表「${value.note}」已更新`);
       }
       setTableDialogOpen(false);
       setEditingTable(null);
@@ -199,10 +204,10 @@ export function DropConfigPage() {
   };
 
   const removeTable = async (table: DropTable) => {
-    if (!window.confirm(`确定删除掉落表「${table.id}」？被引用中的表会被拒绝。`)) return;
+    if (!window.confirm(`确定删除掉落表「${table.note || table.id}」？被引用中的表会被拒绝。`)) return;
     try {
       await dropApi.removeTable(table.id);
-      toastSuccess(`掉落表「${table.id}」已删除`);
+      toastSuccess(`掉落表「${table.note || table.id}」已删除`);
       await loadTables();
     } catch {
       /* 错误已由请求层统一提示 */
@@ -222,10 +227,10 @@ export function DropConfigPage() {
         loading={tablesLoading}
         onSearch={submitSearch}
         onReset={resetSearch}
-        hint="筛选按表 id / 条目物品 id 匹配；点「查询」才生效。物品名由游戏数据查表解析。"
+        hint="筛选按表 id / 注释 / 条目物品 id 匹配；点「查询」才生效。物品名由游戏数据查表解析。"
       >
-        <Field label="关键字（表 id / 物品 id）" width="w-52">
-          <Input value={draft.keyword ?? ""} placeholder="如 common / drug_hp_1" onChange={(e) => setDraft({ ...draft, keyword: e.target.value })} />
+        <Field label="关键字（表 id / 注释 / 物品 id）" width="w-56">
+          <Input value={draft.keyword ?? ""} placeholder="如 1转BOSS / drug_hp_1" onChange={(e) => setDraft({ ...draft, keyword: e.target.value })} />
         </Field>
         <Field label="掉落物品 id" width="w-48">
           <Input value={draft.goodId ?? ""} placeholder="精确匹配条目物品" onChange={(e) => setDraft({ ...draft, goodId: e.target.value })} />
@@ -255,6 +260,7 @@ export function DropConfigPage() {
             <thead className={theadClass}>
               <tr>
                 <th className={thClass}>表 id</th>
+                <th className={thClass}>注释</th>
                 <th className={thClass}>抽取件数</th>
                 <th className={thClass}>条目预览（物品 · 权重 / 概率）</th>
                 <th className={thClass}>权重合计</th>
@@ -267,6 +273,7 @@ export function DropConfigPage() {
               {tables?.map((table) => (
                 <tr key={table.id} className="transition hover:bg-surface-4/30">
                   <td className={`${tdClass} font-mono text-xs text-ink-3`}>{table.id}</td>
+                  <td className={`${tdClass} text-xs text-ink-1`} title={table.note}>{table.note || <span className="text-ink-5">—</span>}</td>
                   <td className={`${tdClass} font-mono text-xs`}>
                     {picksText(table.picks)}
                     <span className="ml-1 text-ink-5">（{picksLabel(table.picks)}）</span>

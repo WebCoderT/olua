@@ -16,22 +16,22 @@ export class DropTableRepository {
   /** seed 一行（已存在则跳过 —— 运营改过的值不会被配置更新覆盖回去） */
   seedRow(row: DropTableRow): void {
     this.db.run(
-      `INSERT OR IGNORE INTO drop_tables (id, picks, entries, updated_at) VALUES (?, ?, ?, ?)`,
-      [row.id, row.picks, row.entries, row.updated_at],
+      `INSERT OR IGNORE INTO drop_tables (id, note, picks, entries, updated_at) VALUES (?, ?, ?, ?, ?)`,
+      [row.id, row.note, row.picks, row.entries, row.updated_at],
     );
   }
 
   insert(row: DropTableRow): void {
     this.db.run(
-      `INSERT INTO drop_tables (id, picks, entries, updated_at) VALUES (?, ?, ?, ?)`,
-      [row.id, row.picks, row.entries, row.updated_at],
+      `INSERT INTO drop_tables (id, note, picks, entries, updated_at) VALUES (?, ?, ?, ?, ?)`,
+      [row.id, row.note, row.picks, row.entries, row.updated_at],
     );
   }
 
   update(row: DropTableRow): void {
     this.db.execute(
-      `UPDATE drop_tables SET picks = ?, entries = ?, updated_at = ? WHERE id = ?`,
-      [row.picks, row.entries, row.updated_at, row.id],
+      `UPDATE drop_tables SET note = ?, picks = ?, entries = ?, updated_at = ? WHERE id = ?`,
+      [row.note, row.picks, row.entries, row.updated_at, row.id],
     );
   }
 

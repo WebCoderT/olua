@@ -60,8 +60,8 @@ export class AdminDropController {
     operationId: "adminDrop.listAdminTables",
     summary: "具名掉落表分页检索（管理端）",
     description:
-      "管理端掉落配置页用：分页 + 多条件筛选（keyword 匹配表 id / 条目物品 id、goodId 精确、referenced 引用状态、kind 条目类型）。\n" +
-      "每行带 refCount（引用怪物数）/ totalWeight（权重合计）/ cardEntryCount。\n" +
+      "管理端掉落配置页用：分页 + 多条件筛选（keyword 匹配表 id / 注释 / 条目物品 id、goodId 精确、referenced 引用状态、kind 条目类型）。\n" +
+      "每行带 note（注释，UUID 化之前的表名）/ refCount（引用怪物数）/ totalWeight（权重合计）/ cardEntryCount。\n" +
       "客户端快照仍走 listTables（全量），不要拿本接口喂客户端。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
@@ -77,7 +77,7 @@ export class AdminDropController {
     operationId: "adminDrop.createTable",
     summary: "创建具名掉落表",
     description:
-      "`id` 由运营自起（小写字母开头的字母/数字/下划线，≤50 字符）；重复 → 400（40000）。\n" +
+      "`id` 由服务端分配 UUID；`note` 必填（这张表的用途说明，≤200 字）。\n" +
       "`entries` 每条的 goodId 必须在物品总表里（装备含前后缀变体 / 药品 / 材料）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
@@ -92,7 +92,7 @@ export class AdminDropController {
     operationId: "adminDrop.updateTable",
     summary: "编辑具名掉落表",
     description:
-      "**部分更新**：只改请求体里出现的字段（picks / entries）。\n" +
+      "**部分更新**：只改请求体里出现的字段（note / picks / entries）。\n" +
       "- `id` 不存在 → 404（`50023`）。\n" +
       "- `entries` 整份替换，goodId 必须在物品总表里。",
     permissions: [Permission.GAME_CONFIG_WRITE],

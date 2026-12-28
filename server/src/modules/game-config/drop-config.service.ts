@@ -78,6 +78,7 @@ export class DropConfigService {
       rows = rows.filter(
         (table) =>
           table.id.toLowerCase().includes(keyword) ||
+          table.note.toLowerCase().includes(keyword) ||
           table.entries.some((entry) => entry.goodId.toLowerCase().includes(keyword)),
       );
     }
@@ -97,16 +98,17 @@ export class DropConfigService {
     const entries = this.assertEntries(dto.entries);
     const picks = this.assertPicks(dto.picks, "抽取次数");
     const id = newId();
-    const row: DropTableRow = { id, picks: JSON.stringify(picks), entries: JSON.stringify(entries), updated_at: Date.now() };
+    const row: DropTableRow = { id, note: dto.note.trim(), picks: JSON.stringify(picks), entries: JSON.stringify(entries), updated_at: Date.now() };
     this.dropTablesRepo.insert(row);
     return DropTableDto.from(this.requireTable(id));
   }
 
   updateTable(id: string, dto: UpdateDropTableDto): DropTableDto {
     const existing = this.requireTable(id);
+    const note = dto.note === undefined ? existing.note : dto.note.trim();
     const picks = dto.picks === undefined ? JSON.parse(existing.picks) : this.assertPicks(dto.picks, "抽取次数");
     const entries = dto.entries === undefined ? JSON.parse(existing.entries) : this.assertEntries(dto.entries);
-    const next: DropTableRow = { id: existing.id, picks: JSON.stringify(picks), entries: JSON.stringify(entries), updated_at: Date.now() };
+    const next: DropTableRow = { id: existing.id, note, picks: JSON.stringify(picks), entries: JSON.stringify(entries), updated_at: Date.now() };
     this.dropTablesRepo.update(next);
     return DropTableDto.from(this.requireTable(id));
   }

@@ -2044,8 +2044,10 @@ export interface EquipmentAppearanceRow {
  * 结构校验在 service：picks 是数字或 [min, max]，entries 每条 goodId 必须在物品总表里）。
  */
 export interface DropTableRow {
-  /** 表 id（如 "common"；主键，可动态增删） */
+  /** 表 id（UUID；主键，可动态增删） */
   id: string;
+  /** 运营注释（UUID 化之前的表名，让管理端一眼认出这张表的用途） */
+  note: string;
   /** 抽取次数 JSON：数字（固定件数）或 [min, max]（件数区间） */
   picks: string;
   /** 条目池 JSON：DropEntry[]（{goodId, weight, chance, count:[min,max]} 全显式形状） */

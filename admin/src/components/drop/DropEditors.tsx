@@ -365,7 +365,7 @@ export function EntriesPreview({ entries, max = 12 }: { entries: DropEntry[]; ma
 /**
  * 掉落摘要的展示文本（怪物列表用；**徽标已经写了来源，这里不再重复「内联 / 兜底」**）
  *
- * - 引用具名表 → `common · 2~5 件 · 12 条`（件数是行内覆盖；没覆盖就写表自己的）
+ * - 引用具名表 → `1转BOSS掉落表【装备】 · 2~5 件 · 12 条`（优先显示注释，表缺失才退回 UUID）
  * - 内联 → `3 条 · 抽 1~2`
  * - 兜底 → `default`
  * 摘要为空（还没有这一行）时按兜底展示 —— 服务端播种后不该出现，但页面不因此显示空白。
@@ -375,5 +375,6 @@ export function dropSummaryText(drop: MonsterDropSummary | null, tablesById: Map
   const table = drop.tableId ? tablesById.get(drop.tableId) : undefined;
   const picks = picksText(table?.picks);
   const count = table ? `${table.entries.length} 条` : "表缺失";
-  return `${drop.tableId ?? "（未选表）"}${picks ? ` · ${picks} 件` : ""} · ${count}`;
+  const label = table?.note || drop.tableId || "（未选表）";
+  return `${label}${picks ? ` · ${picks} 件` : ""} · ${count}`;
 }

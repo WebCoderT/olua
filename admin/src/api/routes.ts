@@ -318,7 +318,7 @@ export const routes = {
     /**
      * 创建具名掉落表（POST /admin/drop-tables）
      *
-     * `id` 由运营自起（小写字母开头的字母/数字/下划线，≤50 字符）；重复 → 400（40000）。
+     * `id` 由服务端分配 UUID；`note` 必填（这张表的用途说明，≤200 字）。
      */
     createTable: "/admin/drop-tables",
     /**
@@ -330,13 +330,13 @@ export const routes = {
     /**
      * 编辑具名掉落表（PATCH /admin/drop-tables/{id}）
      *
-     * **部分更新**：只改请求体里出现的字段（picks / entries）。
+     * **部分更新**：只改请求体里出现的字段（note / picks / entries）。
      */
     updateTable: (id: string) => `/admin/drop-tables/${encodeURIComponent(id)}`,
     /**
      * 具名掉落表分页检索（管理端）（GET /admin/drop-tables/page）
      *
-     * 管理端掉落配置页用：分页 + 多条件筛选（keyword 匹配表 id / 条目物品 id、goodId 精确、referenced 引用状态、kind 条目类型）。
+     * 管理端掉落配置页用：分页 + 多条件筛选（keyword 匹配表 id / 注释 / 条目物品 id、goodId 精确、referenced 引用状态、kind 条目类型）。
      */
     listAdminTables: "/admin/drop-tables/page",
     /**

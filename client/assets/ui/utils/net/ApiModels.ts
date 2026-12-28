@@ -10628,9 +10628,13 @@ export type DropEntry = {
 
 export type DropTable = {
   /**
-   * 表 id（如 "common"）
+   * 表 id（UUID）
    */
   id: string;
+  /**
+   * 注释（UUID 化之前的表名 / 用途说明）
+   */
+  note: string;
   /**
    * 抽取次数区间 [最小, 最大]
    */
@@ -10658,9 +10662,13 @@ export type DropTableList = {
 
 export type AdminDropTable = {
   /**
-   * 表 id（如 "common"）
+   * 表 id（UUID）
    */
   id: string;
+  /**
+   * 注释（UUID 化之前的表名 / 用途说明）
+   */
+  note: string;
   /**
    * 抽取次数区间 [最小, 最大]
    */
@@ -10715,9 +10723,17 @@ export type CreateDropTable = {
    * 条目池（goodId 必须在物品总表里；weight/chance/count 缺省 1/1/[1,1]）
    */
   entries: DropEntry[];
+  /**
+   * 注释（这张表的用途说明，≤200 字）
+   */
+  note: string;
 };
 
 export type UpdateDropTable = {
+  /**
+   * 注释（这张表的用途说明，≤200 字）；不传则不改
+   */
+  note?: string;
   /**
    * 抽取次数：数字（固定件数）或 [最小, 最大]（件数区间）；不传则不改
    */
@@ -16869,7 +16885,7 @@ export type DropTableQuery = {
    */
   size?: number;
   /**
-   * 关键字：模糊匹配表 id 或条目物品 id
+   * 关键字：模糊匹配表 id / 注释 / 条目物品 id
    */
   keyword?: string;
   /**

@@ -18145,7 +18145,7 @@
         ]
       },
       "post": {
-        "description": "`id` 由运营自起（小写字母开头的字母/数字/下划线，≤50 字符）；重复 → 400（40000）。\n`entries` 每条的 goodId 必须在物品总表里（装备含前后缀变体 / 药品 / 材料）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`id` 由服务端分配 UUID；`note` 必填（这张表的用途说明，≤200 字）。\n`entries` 每条的 goodId 必须在物品总表里（装备含前后缀变体 / 药品 / 材料）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminDrop.createTable",
         "parameters": [],
         "requestBody": {
@@ -18202,7 +18202,7 @@
     },
     "/admin/drop-tables/page": {
       "get": {
-        "description": "管理端掉落配置页用：分页 + 多条件筛选（keyword 匹配表 id / 条目物品 id、goodId 精确、referenced 引用状态、kind 条目类型）。\n每行带 refCount（引用怪物数）/ totalWeight（权重合计）/ cardEntryCount。\n客户端快照仍走 listTables（全量），不要拿本接口喂客户端。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "管理端掉落配置页用：分页 + 多条件筛选（keyword 匹配表 id / 注释 / 条目物品 id、goodId 精确、referenced 引用状态、kind 条目类型）。\n每行带 note（注释，UUID 化之前的表名）/ refCount（引用怪物数）/ totalWeight（权重合计）/ cardEntryCount。\n客户端快照仍走 listTables（全量），不要拿本接口喂客户端。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminDrop.listAdminTables",
         "parameters": [
           {
@@ -18234,7 +18234,7 @@
             "name": "keyword",
             "required": false,
             "in": "query",
-            "description": "关键字：模糊匹配表 id 或条目物品 id",
+            "description": "关键字：模糊匹配表 id / 注释 / 条目物品 id",
             "schema": {
               "type": "string"
             }
@@ -18347,7 +18347,7 @@
     },
     "/admin/drop-tables/{id}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段（picks / entries）。\n- `id` 不存在 → 404（`50023`）。\n- `entries` 整份替换，goodId 必须在物品总表里。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段（note / picks / entries）。\n- `id` 不存在 → 404（`50023`）。\n- `entries` 整份替换，goodId 必须在物品总表里。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminDrop.updateTable",
         "parameters": [
           {
@@ -43031,7 +43031,11 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "表 id（如 \"common\"）"
+            "description": "表 id（UUID）"
+          },
+          "note": {
+            "type": "string",
+            "description": "注释（UUID 化之前的表名 / 用途说明）"
           },
           "picks": {
             "description": "抽取次数区间 [最小, 最大]",
@@ -43056,6 +43060,7 @@
         },
         "required": [
           "id",
+          "note",
           "picks",
           "entries",
           "updatedAt"
@@ -43086,7 +43091,11 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "表 id（如 \"common\"）"
+            "description": "表 id（UUID）"
+          },
+          "note": {
+            "type": "string",
+            "description": "注释（UUID 化之前的表名 / 用途说明）"
           },
           "picks": {
             "description": "抽取次数区间 [最小, 最大]",
@@ -43123,6 +43132,7 @@
         },
         "required": [
           "id",
+          "note",
           "picks",
           "entries",
           "updatedAt",
@@ -43187,15 +43197,26 @@
             "items": {
               "$ref": "#/components/schemas/DropEntryDto"
             }
+          },
+          "note": {
+            "type": "string",
+            "description": "注释（这张表的用途说明，≤200 字）",
+            "maxLength": 200
           }
         },
         "required": [
-          "entries"
+          "entries",
+          "note"
         ]
       },
       "UpdateDropTableDto": {
         "type": "object",
         "properties": {
+          "note": {
+            "type": "string",
+            "description": "注释（这张表的用途说明，≤200 字）；不传则不改",
+            "maxLength": 200
+          },
           "picks": {
             "description": "抽取次数：数字（固定件数）或 [最小, 最大]（件数区间）；不传则不改",
             "oneOf": [
@@ -53006,7 +53027,7 @@
           },
           "keyword": {
             "type": "string",
-            "description": "关键字：模糊匹配表 id 或条目物品 id"
+            "description": "关键字：模糊匹配表 id / 注释 / 条目物品 id"
           },
           "sort": {
             "type": "string",
