@@ -1,5 +1,4 @@
 import { _decorator, Component, instantiate, Label, Node, Prefab } from "cc";
-import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { reportCategories, reportTexts } from "../../../configs/social";
@@ -10,11 +9,9 @@ const { ccclass, property } = _decorator;
  * 举报弹窗**本体** prefab 的节点契约（#1586 批 2c；#1885 自 configs/layout/dialogs/social.ts 迁入）
  *
  * 形态同确认框：整块弹窗（全屏遮罩 + `VectorPlate` 面板），不要 `editor_preview`。
- * 四个类别按钮是 `TabItem` 载体（选中金底 / 未选中暗底两态由组件画，运行时 `setActive`）；
+ * 类别页签节点已从 prefab 删除，提交类别固定取 `reportCategories` 第一项；
  * 补充说明的 `EditBox` **不在 prefab 里**（引擎自建 Label + DOM 覆盖层的既有坑），
  * prefab 只给 `reasonSlot` 槽位，运行时 `UiHelper.createInputBox` 建进去。
- *
- * `categories` 的顺序必须与组件里 `CATEGORIES`（服务端 `REPORT_CATEGORIES` 同集）一致。
  */
 export const reportDialogPrefab = {
   name: "ReportDialog",
@@ -23,9 +20,6 @@ export const reportDialogPrefab = {
     panel: "report_panel",
     title: "report_title",
     hint: "report_hint",
-    // #1681：四颗类别按钮收成一条 `TabsAnchor` 静态页签条（文案 / 选中态走 `TabStrip`；
-    // 类别值与 `reportCategories` 一一对应，错位就是「界面上写外挂、提交的却是骚扰」）
-    tabBar: "report_dialog_categories",
     submit: "report_submit_button",
     cancel: "report_cancel_button",
   },
@@ -109,19 +103,6 @@ export default class ReportDialogBody extends Component {
   public get hint(): Label | null {
     return this.hintNode?.getComponent(Label) ?? null;
   }
-  /** 四个类别按钮（顺序 = `reportCategories`） */
-  /**
-   * 类别页签条（`TabsAnchor` 实例，#1681）
-   *
-   * 四颗类别从「一个 `TabItem` 数组」收成一条库 prefab：文案 / 选中态由
-   * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
-   */
-  @property({ type: Node })
-  public tabBarNode: Node | null = null;
-  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
-  public get tabBar(): TabStrip | null {
-    return this.tabBarNode?.getComponent(TabStrip) ?? null;
-  }
   /** 提交 / 取消 */
   @property({ type: Node })
   public submitButtonNode: Node | null = null;
@@ -148,7 +129,7 @@ export default class ReportDialogBody extends Component {
 
   /** @property 引用是否齐全（缺一个就退回旧路径） */
   public isComplete(): boolean {
-    return !!(this.title && this.hint && this.tabBar && this.submitButton && this.cancelButton);
+    return !!(this.title && this.hint && this.submitButton && this.cancelButton);
   }
 
   /** 装配：文案 / 点击（只跑一次，`mount` 里调） */
@@ -156,13 +137,7 @@ export default class ReportDialogBody extends Component {
     this.hooks = hooks;
     if (this.title) this.title.string = reportTexts.title.split("{name}").join(targetName);
     if (this.hint) this.hint.string = reportTexts.hint;
-    // 类别页签（#1681）：一条静态页签条，文案 / 选中 / 回调一次交全
-    // 页签名与顺序烘在 ReportDialog.prefab 的 TabStrip.keys；reportCategories 只作业务映射
-    this.tabBar?.bindStatic({
-      active: reportCategories[this.selected],
-      namePrefix: "report_dialog",
-      onSelect: (key: string) => this.selectCategory(reportCategories.indexOf(key)),
-    });
+    // 类别页签节点已从 prefab 删除：提交类别固定为默认第一项
     if (this.submitButton) {
       this.submitButton.setText(reportTexts.submit);
       this.submitButton.onTap(() => this.submit(), this);
@@ -171,13 +146,6 @@ export default class ReportDialogBody extends Component {
       this.cancelButton.setText(reportTexts.cancel);
       this.cancelButton.onTap(() => this.hooks?.onCancel(), this);
     }
-  }
-
-  /** 切类别（选中态由 TabItem 自己画） */
-  private selectCategory(index: number): void {
-    if (this.selected === index) return;
-    this.selected = index;
-    this.tabBar?.paint(reportCategories[index]);
   }
 
   /** 提交：类别必选（默认已选第一项），补充说明槽位已移除，说明为空 */

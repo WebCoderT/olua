@@ -722,8 +722,8 @@ export default class OtherPlayerManager {
     const appearance = entry.ap ?? DEFAULT_APPEARANCE;
     // prefab 里的子件引用（不重建节点，只填数据）
     const nameLabel = display.nameLabel!;
-    // #2178：headHost() 兼容 prefab 的两种结构（role_head 容器 / 子件平铺根节点），不碰任何 UI 节点
-    const head = display.headHost();
+    // role_head 容器已删：头顶子件平铺在根节点，直接取 display.node
+    const head = display.node;
     // 角色名称（颜色由关系决定，先按「同地图」建，随后 refreshRelation 上色）
     const nameComp = nameLabel.getComponent(Label);
     if (nameComp) nameComp.string = entry.n;
@@ -799,8 +799,8 @@ export default class OtherPlayerManager {
   private static applyAppearance(view: OtherPlayerView, appearance: PlayerAppearance): void {
     view.source = toOutSource(appearance);
     view.appearance.updateOutShow(view.source, view.action, view.direction);
-    // #2178：优先取 role_head 容器（老 prefab），没有就用节点自身（新 prefab 子件平铺）
-    const head = view.node.getComponent(RoleDisplay)?.headHost() ?? view.node.getChildByName("role_head");
+    // role_head 容器已删：头顶子件平铺在根节点
+    const head = view.node;
     if (head && isValid(head)) {
       const rankLabel = head.getChildByName("role_rank")?.getComponent(Label);
       if (rankLabel) rankLabel.string = GameUiHelper.getRankHeadText(appearance.rk ?? 0);
@@ -858,10 +858,9 @@ export default class OtherPlayerManager {
 
   /** 刷新头顶血条（取件口径与 RoleDisplay.updateHead 成对：role_hp_bar / role_hp_text） */
   private static refreshHead(view: OtherPlayerView): void {
-    // #2178：兼容两种结构；血条挂在 hp_bar_slot 下，getChildByName 不递归，先从 slot 取
+    // role_head 容器已删：血条挂在 hp_bar_slot 下，getChildByName 不递归，先从 slot 取
     const display = view.node.getComponent(RoleDisplay);
-    const head = display?.headHost() ?? view.node.getChildByName("role_head");
-    if (!head) return;
+    const head = view.node;
     const ratio = view.maxHp > 0 ? Math.max(0, Math.min(1, view.hp / view.maxHp)) : 0;
     if (display?.hpFill) display.hpFill.fillRange = ratio;
     const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);

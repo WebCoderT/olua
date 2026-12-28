@@ -131,7 +131,7 @@ function main() {
   check("登录开关走全局 toggleEnabled", toggleMusicCode.includes("SoundManager.toggleEnabled()"));
   check("登录开关开时显式重播背景音（闸门不补播）", toggleMusic.includes('SoundManager.play("login_bgm")'));
   check("登录开关不再自己 stopMusic（全局 setEnabled 已停）", !toggleMusicCode.includes("stopMusic()"));
-  check("登录页启动时按全局状态摆图标", /if \(!SoundManager\.isEnabled\(\)\)/.test(codeOnly(login)));
+  check("登录页喇叭图标节点已删，启动时不摆图标", !/if \(!SoundManager\.isEnabled\(\)\)/.test(codeOnly(login)) && !/musicIconNode/.test(login));
   //#endregion
 
   //#region 文案登记

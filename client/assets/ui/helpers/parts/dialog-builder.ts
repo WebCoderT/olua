@@ -218,13 +218,6 @@ export function resetGoodDetailHover() {
     hoverView = null;
 }
 
-/** 每帧刷新统一悬停详情里某条属性行的 value（不重建行：状态剩余时间用） */
-export function updateHoverDetailRow(key: string, value: string): void {
-  if (hoverView && isValid(hoverView.node) && hoverView.node.active) {
-    hoverView.body.updateRowValue(key, value);
-  }
-}
-
 /**
  * 把「悬停物品 → 显示详情 → 移出 / 销毁收掉」编成一条链（#1825）
  *

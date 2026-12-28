@@ -2,9 +2,8 @@ import { mountPrefab, placeNode, tintLabel, fitTransform } from "../../helpers/p
 import { _decorator, Color, Component, isValid, Label, Layout, Node, Prefab, Size, UITransform } from "cc";
 import type { AppearanceEffect } from "../../utils/net/ApiModels";
 import type { Goods } from "../../../types/good";
-import { goodDetailRowLabel, type GoodDetailRowValue } from "../../../configs/good-detail-rows";
+import type { GoodDetailRowValue } from "../../../configs/good-detail-rows";
 import GoodSlotView, { GOOD_SLOT_NODE_NAME, type GoodSlotIconRef } from "../common/GoodSlotView";
-import GoodDetailRowView from "./GoodDetailRowView";
 import Slot from "../common/Slot";
 
 const { ccclass, property } = _decorator;
@@ -14,11 +13,10 @@ const { ccclass, property } = _decorator;
  *
  * 结构在 `ui/prefabs/dialogs/GoodDetailDialog.prefab`：矢量底板 + 固定头部 + 属性容器。
  * · 固定头部（顶部，必有）：图标插槽 + 名字（装备三段 / 非装备单段）+ 介绍
- * · 属性容器 `good_detail_content_body`：运行时按 rows 动态挂属性行 prefab（key + value）
+ * · 属性容器 `good_detail_content_body`：属性行的 key / value Label 已从 prefab 删除，
+ *   容器暂时放置，不再运行时生成属性行。
  *
- * 编辑器里只需搭这几件固定件和空容器；属性行的文案与顺序写在
- * `configs/good-detail-rows.ts`，行的外观烘在 GoodDetailRow prefab。运行时本组件
- * 只做三件事：填头部、清空并按数据生成属性行、按最终尺寸摆背景。
+ * 编辑器里只需搭这几件固定件和空容器；运行时本组件只做两件事：填头部、按最终尺寸摆背景。
  *
  * 这个弹窗没有外壳（自己画底板），由 `Game.goodDetailDialogPrefab` 静态注入。
  */
@@ -214,17 +212,12 @@ export default class GoodDetailBody extends Component {
     this.descriptionNode!.active = !!data.description;
     if (data.description) this.setLabel(this.descriptionNode!, data.description, null);
 
-    // ── 属性区：清空上一次的行，按本次 rows 动态挂一行一 prefab ──
+    // ── 属性区：行节点已从 prefab 删除，清空上一次残留并隐藏容器 ──
     for (const child of contentBody.children.slice()) {
       child.removeFromParent();
       child.destroy();
     }
-    for (const row of data.rows ?? []) {
-      const node = GoodDetailRowView.instantiate();
-      node.getComponent(GoodDetailRowView)!.apply(goodDetailRowLabel(row.key), row.value, row.color);
-      contentBody.addChild(node);
-    }
-    contentBody.active = (data.rows ?? []).length > 0;
+    contentBody.active = false;
 
     // 装备背景：前后缀特殊背景的代码与素材保留，但详情不再使用；
     // 背景统一由 prefab 根节点的九宫格 Sprite 承担，根节点尺寸跟随内容。
@@ -233,26 +226,6 @@ export default class GoodDetailBody extends Component {
     // 静态行的显隐不会触发父 Layout 重排（CONTAINER 高度还是旧值）：先排内容子容器，再排 content
     contentBody.getComponent(Layout)?.updateLayout(true);
     content.getComponent(Layout)?.updateLayout(true);
-  }
-
-  /**
-   * 只改某条属性行的 value（不重建行节点、不触发布局重排）
-   *
-   * 状态剩余时间这类每帧变化的文案走这里：fill() 每次会清空并重建全部行，
-   * 每帧调它等于每帧 instantiate/destroy 节点。找不到 key 或节点已失效时静默跳过。
-   */
-  public updateRowValue(key: string, value: string): void {
-    const contentBody = this.contentBodyNode;
-    if (!contentBody || !isValid(contentBody)) return;
-    const label = goodDetailRowLabel(key);
-    for (const child of contentBody.children) {
-      if (!isValid(child)) continue;
-      const row = child.getComponent(GoodDetailRowView);
-      if (row?.isComplete() && row.keyLabel!.string === label) {
-        row.valueLabel!.string = value;
-        return;
-      }
-    }
   }
 
   private labelOf(node: Node): Label | null {

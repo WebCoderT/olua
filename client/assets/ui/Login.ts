@@ -91,21 +91,13 @@ export class Login extends Component {
   @property({ type: Node })
   passwordInputNode: Node | null = null;
 
-  /** 顶栏：版本胶囊（拉取失败整颗隐藏）+ 版本文字 + 背景音开关 + 喇叭图标 */
+  /** 顶栏：版本胶囊（拉取失败整颗隐藏）+ 版本文字 + 背景音开关 */
   @property({ type: Node })
   versionPillNode: Node | null = null;
   @property({ type: Node })
   versionLabelNode: Node | null = null;
   @property({ type: Node })
   musicButtonNode: Node | null = null;
-  @property({ type: Node })
-  musicIconNode: Node | null = null;
-
-  /** 职业预览标签容器（数组顺序与 loginLayout.hero.classTabs.classes 一一对应）与说明文字 */
-  @property([Node])
-  classTabNodes: Node[] = [];
-  @property({ type: Node })
-  classDescNode: Node | null = null;
 
   /** 公告栏整条（无公告隐藏）与滚动行文字 */
   @property({ type: Node })
@@ -121,9 +113,7 @@ export class Login extends Component {
   @property({ type: Node })
   serverStatusNode: Node | null = null;
 
-  /** 记住账号行：勾选框（两态换图）/ 文案；忘记密码入口 */
-  @property({ type: Node })
-  rememberCheckboxNode: Node | null = null;
+  /** 记住账号行：文案 / 忘记密码入口 */
   @property({ type: Node })
   rememberLabelNode: Node | null = null;
   @property({ type: Node })
@@ -194,14 +184,11 @@ export class Login extends Component {
     // 登录场景背景音（#683）：配置来自公开接口 `GET /game-config/audio`（登录页没有玩家令牌，
     // 快照拉不到），`play` 内部先补配置再播，所以这里不用 await —— 背景音晚半秒起来比登录页
     // 晚半秒出现好。已登录走上面的分支，不会响。
-    // #1953：声音开关是全局本机偏好，prefab 烘的是「开」态图标；上次关着时这里要把图标换回来。
+    // 喇叭图标节点与职业标签 / 说明已从 prefab 删除：声音开关只走全局本机偏好，不再换图。
     // `play` 内部有同一条闸门，关着自然不出声，不用在这里另判一遍。
-    if (!SoundManager.isEnabled()) this.swapIcon(this.musicIconNode, loginLayout.topbar.music.iconOff);
     void SoundManager.play("login_bgm");
     this.configureInputs();
     this.wireClicks();
-    // 职业标签默认激活第一颗（战士）：两态底板切 active + 说明文案对齐
-    this.selectClass(loginLayout.hero.classTabs.classes[0].key);
     // 走到这里必然没有登录态（上方已拦截直接跳选角）：清掉上个账号的角色缓存与选中标记，
     // 避免换账号时串号 —— 有登录态的刷新不动会话，角色缓存本来就在内存里（#1297），
     // 随刷新清空了，选角页重新拉列表、进游戏经 RoleApi.select 重取完整数据
@@ -252,17 +239,11 @@ export class Login extends Component {
   private wireClicks(): void {
     this.bindClick(this.musicButtonNode, () => this.toggleMusic());
     this.bindClick(this.passwordField?.suffixNode ?? null, () => this.togglePasswordVisible());
-    this.bindClick(this.rememberCheckboxNode, () => this.toggleRemember());
     this.bindClick(this.rememberLabelNode, () => this.toggleRemember());
     this.bindClick(this.forgotNode, () => GameUiHelper.createTip("login_forgot_tip"));
     this.bindClick(this.serverButtonNode, () => void this.openZonePicker());
     this.bindClick(this.registerNode, () => void this.register());
     this.bindClick(this.repairNode, () => GameUiHelper.createTip("login_repair_tip"));
-    // 职业标签：数组顺序与 loginLayout.hero.classTabs.classes 一一对应（生成器同序映射）
-    this.classTabNodes.forEach((node, index) => {
-      const cls = loginLayout.hero.classTabs.classes[index];
-      if (cls) this.bindClick(node, () => this.selectClass(cls.key));
-    });
     // 底部条协议入口：客户端暂无对应功能，飘字说明（暂时放置，见类注释的重开条件）
     this.bottombarLinkNodes.forEach((node) => this.bindClick(node, () => GameUiHelper.createTip("login_link_todo_tip")));
     if (this.loginButtonNode && isValid(this.loginButtonNode, true)) {
@@ -277,32 +258,6 @@ export class Login extends Component {
     node.on(Node.EventType.TOUCH_END, onPress, this);
   }
 
-  /** 职业预览：换选中态与说明文案（两态 = 两枚底板实例切 active，运行时零重画） */
-  private selectClass(key: string): void {
-    const { palette, hero } = loginLayout;
-    hero.classTabs.classes.forEach((cls, index) => {
-      const node = this.classTabNodes[index];
-      if (!node || !isValid(node, true)) return;
-      const active = cls.key === key;
-      // 两态底板（#1788 模式）：plate_idle / plate_active 同处一个容器，切 active 即换态
-      const idle = node.getChildByName("plate_idle");
-      const activePlate = node.getChildByName("plate_active");
-      if (idle) idle.active = !active;
-      if (activePlate) activePlate.active = active;
-      // 文字与图标跟两态走（烘的是全亮骨白图标，未选中 tint 到 58%，与文字同一套）
-      const labelNode = node.getChildByName(`login_class_tab_${cls.key}_label`);
-      if (labelNode) labelNode.getComponent(Label)["color"] = active ? palette.ink : palette.muted;
-      const iconNode = node.getChildByName(`login_class_tab_${cls.key}_icon`);
-      if (iconNode) {
-        const icon = iconNode.getComponent(Sprite);
-        if (icon) icon["color"] = active ? palette.ink : palette.muted;
-      }
-    });
-    const descKey = loginLayout.hero.classTabs.classes.find((cls) => cls.key === key)?.descKey;
-    const descNode = this.classDescNode;
-    if (descKey && descNode && isValid(descNode, true)) descNode.getComponent(Label).string = getText(descKey);
-  }
-
   /** 密码显隐：切换掩码并换眼睛图（睁眼 = 亮金那张） */
   private togglePasswordVisible(): void {
     this.passwordVisible = !this.passwordVisible;
@@ -311,11 +266,9 @@ export class Login extends Component {
     this.swapIcon(this.passwordField?.suffixNode ?? null, this.passwordVisible ? loginLayout.panel.eye.iconOn : loginLayout.panel.eye.icon);
   }
 
-  /** 记住账号：切勾选态并换勾选框图（真正落盘在登录成功之后，见 persistRememberedAccount） */
+  /** 记住账号：切勾选态（勾选框图标节点已删；落盘在登录成功之后，见 persistRememberedAccount） */
   private toggleRemember(): void {
     this.rememberChecked = !this.rememberChecked;
-    const checkbox = loginLayout.panel.remember.checkbox;
-    this.swapIcon(this.rememberCheckboxNode, this.rememberChecked ? checkbox.iconChecked : checkbox.icon);
   }
 
   /**
@@ -328,7 +281,6 @@ export class Login extends Component {
   private toggleMusic(): void {
     const enabled = SoundManager.toggleEnabled();
     if (enabled) void SoundManager.play("login_bgm");
-    this.swapIcon(this.musicIconNode, enabled ? loginLayout.topbar.music.icon : loginLayout.topbar.music.iconOff);
     GameUiHelper.createTip(enabled ? "login_music_on_tip" : "login_music_off_tip");
   }
 
@@ -341,12 +293,11 @@ export class Login extends Component {
     });
   }
 
-  /** 「记住账号」回填：把上次记住的账号名填进输入框并勾上勾选框 */
+  /** 「记住账号」回填：把上次记住的账号名填进输入框并勾上勾选态 */
   private restoreRememberedAccount(): void {
     const remembered = sys.localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
     if (!remembered) return;
     this.rememberChecked = true;
-    this.swapIcon(this.rememberCheckboxNode, loginLayout.panel.remember.checkbox.iconChecked);
     const editBox = this.accountInput;
     if (editBox && isValid(editBox.node, true)) editBox.string = remembered;
   }

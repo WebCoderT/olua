@@ -1,7 +1,5 @@
 import { _decorator, Component, Node, Prefab } from "cc";
 import { InputField } from "../common/InputField";
-import TabItem from "./TabItem";
-import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 
 const { ccclass, property } = _decorator;
@@ -57,15 +55,6 @@ export default class SocialBody extends Component {
   /** 列表行的 prefab（`SocialRow.prefab`；弹窗自己 instantiate） */
   @property({ type: Prefab })
   public rowPrefab: Prefab | null = null;
-
-  /** 页签条（编辑器已移除，暂时放置） */
-  public get tabBar(): TabStrip | null {
-    return null;
-  }
-  /** 按页签取实体页签（页签条已移除，暂时放置） */
-  public tabOf(_tab: SocialTab): TabItem | null {
-    return null;
-  }
 
   /** @property 引用是否齐全（缺行模板即报错：半套 prefab 比没有更难查） */
   public isComplete(): boolean {

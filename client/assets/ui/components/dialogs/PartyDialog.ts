@@ -11,14 +11,10 @@ import { clearChildren, hideStaticPreview } from "../../utils/node/NodeTree";
 import BaseDialog, { ConfirmHost } from "./dialog-kit";
 import PartyBody from "./PartyBody";
 import PartyRow, { PartyCandidateAction, PartyRowData, PartyRowHandlers } from "./PartyRow";
-import TabItem from "./TabItem";
 import { roleLevelText } from "../../core/role-level-text";
 
-/** 两个页签（成员 / 邀请） */
+/** 两个视图（成员 / 邀请；页签条节点已删，切换由底部「邀请」键承载） */
 type PartyTab = "members" | "invite";
-
-/** 页签顺序（与 PartyDialog.prefab 的 TabStrip.keys 烘值一一对应） */
-const TABS: PartyTab[] = ["members", "invite"];
 
 /**
  * 队伍弹窗骨架几何（#1887 自 configs/layout/dialogs/social.ts 的 partyDialogLayout 内联）
@@ -53,10 +49,8 @@ const layout = {
  * 但反过来（该有的按钮没画）玩家会以为功能不存在 —— 所以宁可多画。
  */
 export default class PartyDialog extends BaseDialog {
-  /** 当前页签 */
+  /** 当前视图（成员 / 邀请） */
   private tab: PartyTab = "members";
-  /** prefab 的实体页签（选中态 / 角标都走它，#2216 起为唯一路径） */
-  private tabItems = new Map<PartyTab, TabItem>();
   /** 本体（prefab 注入失败即 fail-fast，#1857；不再有 nil 降级路径） */
   private view: PartyBody | null = null;
   /** PartyStore 订阅（打开期间有效） */
@@ -85,12 +79,11 @@ export default class PartyDialog extends BaseDialog {
   /** 打开 / 关闭弹窗（重复点即关闭） */
   open() {
     this.openFrame(layout, () => {
-      // 页签与底部三键都是实体节点，只接线；缺件即 fail-fast（#1857）
+      // 底部三键都是实体节点，只接线；缺件即 fail-fast（#1857）
       this.mountPrefab();
       this.unsubscribe = PartyStore.onChange(() => {
         // 顺序有意义：先确认在途邀请（可能要飘一句「已邀请」），再按最新数据重画
         this.confirmPendingInvite();
-        this.refreshTabCaptions();
         this.render();
       });
       // 默认停在「成员」：打开队伍面板的人先想知道「队里现在有谁」
@@ -128,25 +121,10 @@ export default class PartyDialog extends BaseDialog {
     const view = node.getComponent(PartyBody);
     if (!view || !view.isComplete()) {
       node.destroy();
-      throw new Error("[party] PartyDialog.prefab incomplete @property refs (tabBar / summary / scroll / content / footer), fail fast (#1857)");
+      throw new Error("[party] PartyDialog.prefab incomplete @property refs (summary / scroll / content / footer), fail fast (#1857)");
     }
     this.view = view;
     hideStaticPreview(view.summaryNode);
-    // 页签（#1681）：一条 TabsAnchor 实例装两颗页签，文案 / 选中 / 回调一次交全
-    this.tabItems = new Map();
-    const tabBar = view.tabBar;
-    if (tabBar) {
-      // 页签名与顺序烘在 PartyDialog.prefab 的 TabStrip.keys；角标只拼数字，静态中文读 prefab 原文
-      tabBar.bindStatic({
-        active: this.tab,
-        namePrefix: layout.name,
-        onSelect: (tab: PartyTab) => this.select(tab),
-      });
-      TABS.forEach((tab) => {
-        const item = view.tabOf(tab);
-        if (item) this.tabItems.set(tab, item);
-      });
-    }
     // 底部三键：位置烘在 prefab，显隐归 paintFooter（身份变了只切 active）
     view.footInvite?.onTap(() => this.select("invite"), this);
     view.footLeave?.onTap(() => this.leave(), this);
@@ -156,28 +134,7 @@ export default class PartyDialog extends BaseDialog {
 
   private select(tab: PartyTab) {
     this.tab = tab;
-    this.paintTabs();
-    this.refreshTabCaptions();
     this.render();
-  }
-
-  private paintTabs() {
-    // 两态的底与字色由 TabItem 自己画（#1617），这里只切 active
-    TABS.forEach((tab) => this.tabItems.get(tab)?.setActive(tab === this.tab));
-  }
-
-  /** 页签角标：待处理邀请数 / 附近可邀请的人数（数字才值得提醒） */
-  private refreshTabCaptions() {
-    const counts: Record<PartyTab, number> = {
-      members: PartyStore.pendingInvites().length,
-      invite: this.invitable().length,
-    };
-    TABS.forEach((tab, index) => {
-      const base = this.view?.tabBar?.bakedText(tab) ?? texts.tabs[index];
-      const count = counts[tab];
-      const text = count > 0 ? `${base}·${count}` : base;
-      this.tabItems.get(tab)?.setText(text);
-    });
   }
 
   //#endregion
@@ -463,7 +420,6 @@ export default class PartyDialog extends BaseDialog {
     this.invited.clear();
     // 在途邀请也一并作废：面板关掉之后快照才到，不该再飘一句「已邀请」（玩家已经不在这个上下文里）
     this.pendingInvite = null;
-    this.tabItems.clear();
     this.view = null;
   }
 }

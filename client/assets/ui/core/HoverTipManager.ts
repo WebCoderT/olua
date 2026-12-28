@@ -2,7 +2,7 @@ import { Node } from "cc";
 import { getText } from "../../configs/texts";
 import { statuses } from "../../configs/game-config";
 import { StatusBadge } from "../../types/status";
-import { bindGoodHoverDetail, buildEntityDetail, updateHoverDetailRow } from "../helpers/parts/dialog-builder";
+import { bindGoodHoverDetail, buildEntityDetail } from "../helpers/parts/dialog-builder";
 import StatusManager from "./StatusManager";
 
 /**
@@ -11,7 +11,7 @@ import StatusManager from "./StatusManager";
  * 鼠标悬停在状态图标上时弹出统一详情弹窗 `GoodDetailDialog.prefab`（与物品 / 技能 / 称号 / 特效共用
  * 一份复用实例），移开或图标销毁即收起：
  * - 事件与摆位由 `bindGoodHoverDetail` 统一负责（MOUSE_LEAVE 立即收起）；
- * - 剩余时间每帧通过 `updateHoverDetailRow` 只改属性行 value，不重建行节点，归零立即收起；
+ * - 每帧检查剩余时间，归零立即收起（属性行 Label 已从 prefab 删除，不再逐帧刷文案）；
  * - 永久状态（到期时刻为 Infinity）显示「永久」，限时状态显示「N 秒」；
  * - 弹窗已标点击穿透（markClickThrough），悬停期间不遮挡世界点击。
  *
@@ -79,15 +79,10 @@ export default class HoverTipManager {
     this.statusRemainingProvider = null;
   }
 
-  /** 每帧驱动（组合根 update 调用）：刷新状态剩余时间行，归零立即收起 */
+  /** 每帧驱动（组合根 update 调用）：到期立即收起 */
   static tick() {
     if (!this.statusRemainingProvider) return;
-    const seconds = this.statusRemainingProvider();
-    if (seconds <= 0) {
-      this.hide();
-      return;
-    }
-    updateHoverDetailRow("remaining", this.remainingValue(seconds));
+    if (this.statusRemainingProvider() <= 0) this.hide();
   }
 
   /**

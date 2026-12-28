@@ -86,7 +86,6 @@ export default class LotteryResultDialog extends BaseDialog {
       const cell = mountPrefab(cellPrefab);
       cell.name = `lottery_result_cell_${prize.goodId}`;
       cell.getComponent(LotteryItemCell)!.apply(
-        good?.icon ?? "",
         good ? getGoodDisplayName(good) : prize.goodId,
         getText("lottery_count_suffix", { count: prize.count }),
         "",

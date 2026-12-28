@@ -15,11 +15,7 @@ import GuildPanel from "./GuildPanel";
 import BaseDialog, { ConfirmHost } from "./dialog-kit";
 import SocialBody, { type SocialAddKey, type SocialListKey, type SocialTab } from "./SocialBody";
 import SocialRow, { type SocialRowButton, type SocialRowData } from "./SocialRow";
-import TabItem from "./TabItem";
 import { roleLevelText } from "../../core/role-level-text";
-
-/** 页签顺序（与 SocialDialog.prefab 的 TabStrip.keys 烘值一一对应，改这里就同步重烘 prefab） */
-const TABS: SocialTab[] = ["guild", "friends", "enemies", "nearby", "blocks"];
 
 /**
  * 社交弹窗（#389：帮会 / 好友 / 敌人 / 附近；#398：黑名单；#1853 按稿 13 重做）
@@ -48,8 +44,6 @@ const TABS: SocialTab[] = ["guild", "friends", "enemies", "nearby", "blocks"];
 export default class SocialDialog extends BaseDialog {
   /** 当前页签 */
   private tab: SocialTab = "guild";
-  /** prefab 路径的实体页签 */
-  private tabItems = new Map<SocialTab, TabItem>();
   /** 本体（prefab 注入成功时非空） */
   private view: SocialBody | null = null;
   /** 帮会页（内嵌；只在「帮会」页签时挂到内容区） */
@@ -96,18 +90,6 @@ export default class SocialDialog extends BaseDialog {
       return false;
     }
     this.view = view;
-    // 页签：一条 TabsAnchor 实例装五颗页签，文案 / 选中 / 回调一次交全
-    this.tabItems = new Map();
-    // 页签名与顺序烘在 SocialDialog.prefab 的 TabStrip.keys；角标只拼数字，静态中文读 prefab 原文
-    view.tabBar?.bindStatic({
-      active: this.tab,
-      namePrefix: "social_dialog",
-      onSelect: (tab: SocialTab) => this.select(tab),
-    });
-    TABS.forEach((tab) => {
-      const item = view.tabOf(tab);
-      if (item) this.tabItems.set(tab, item);
-    });
     view.showPage("guild");
     // 底部三处「按名加人」：键只接一次（onTap 不去重，per-render 接线会叠）
     (["friend", "enemy", "block"] as SocialAddKey[]).forEach((kind) => {
@@ -131,25 +113,9 @@ export default class SocialDialog extends BaseDialog {
   private select(tab: SocialTab) {
     if (this.tab === "guild" && tab !== "guild") this.guildPanel.unmount();
     this.tab = tab;
-    this.paintTabs();
     this.view?.showPage(tab);
     this.render();
     void this.reload();
-  }
-
-  /** 页签选中态（两态的底与字色由 `TabItem` 自己画） */
-  private paintTabs() {
-    TABS.forEach((tab) => this.tabItems.get(tab)?.setActive(tab === this.tab));
-  }
-
-  /** 页签上的角标（「好友」页签带待处理数：不打开面板也知道有人加你） */
-  private refreshTabCaptions() {
-    const incoming = SocialStore.incomingCount();
-    TABS.forEach((tab) => {
-      const base = this.view?.tabBar?.bakedText(tab) ?? "";
-      const text = tab === "friends" && incoming > 0 ? `${base}·${incoming}` : base;
-      this.tabItems.get(tab)?.setText(text);
-    });
   }
 
   //#endregion
@@ -161,7 +127,6 @@ export default class SocialDialog extends BaseDialog {
     try {
       const snapshot = await SocialApi.mine();
       SocialStore.set(snapshot);
-      this.refreshTabCaptions();
       // 帮会页自己管渲染（它拉的是 /guilds/me）：这里再画一次会把帮会页整块重挂、多打一次请求
       if (this.tab !== "guild") this.render();
     } catch {
@@ -602,7 +567,6 @@ export default class SocialDialog extends BaseDialog {
   /** 释放引用（关闭后） */
   protected reset() {
     this.tab = "guild";
-    this.tabItems.clear();
     this.view = null;
     this.confirmHost.closeConfirm();
   }

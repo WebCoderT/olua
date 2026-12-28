@@ -9,8 +9,8 @@ const { ccclass, property } = _decorator;
 /**
  * 右键菜单行的 View（#2283）
  *
- * 悬停底色（普通 / 危险）已烘成两枚静态 `cc.Sprite` 子件，行高 / 圆角 / 字号都在 prefab；
- * 组件只写动态文案、按 danger × hover 切 active、绑点击与悬停事件。
+ * 悬停底色节点（普通 / 危险）已从 prefab 删除，行高 / 圆角 / 字号都在 prefab；
+ * 组件只写动态文案、绑点击与悬停事件。
  * 文本色随 danger/hover 走 `configs/tokens` 的档位数据，不在代码里写色值常量。
  */
 @ccclass("MenuRow")
@@ -22,25 +22,22 @@ export default class MenuRow extends Component {
   @property({ type: Node }) public iconNode: Node | null = null;
   @property({ type: Node }) public labelNode: Node | null = null;
   @property({ type: Node }) public hintNode: Node | null = null;
-  /** 普通 / 危险悬停底（prefab 具名字段 normal / danger，烘成静态 Sprite） */
-  @property({ type: Node }) public normal: Node | null = null;
-  @property({ type: Node }) public danger: Node | null = null;
 
   public get icon(): Label | null { return this.iconNode?.getComponent(Label) ?? null; }
   public get label(): Label | null { return this.labelNode?.getComponent(Label) ?? null; }
   public get hint(): Label | null { return this.hintNode?.getComponent(Label) ?? null; }
 
-  /** 危险档业务状态（与 prefab 的 danger 节点字段区分开） */
+  /** 危险档业务状态（只影响文字色档位） */
   private isDanger = false;
   private interactable = true;
   private hovering = false;
 
   public isComplete(): boolean {
-    return !!(this.normal && this.danger && this.icon && this.label && this.hint);
+    return !!(this.icon && this.label && this.hint);
   }
 
   protected onLoad(): void {
-    if (!this.isComplete()) throw new Error("[menu-row] prefab 缺三个 Label 或悬停底板（#2283 fail-fast）");
+    if (!this.isComplete()) throw new Error("[menu-row] prefab 缺三个 Label（#2283 fail-fast）");
     if (this.iconText) this.icon!.string = this.iconText;
     if (this.labelText) this.label!.string = this.labelText;
     if (this.hintText) this.hint!.string = this.hintText;
@@ -65,7 +62,7 @@ export default class MenuRow extends Component {
   }
 
   public setRow(icon: string, label: string, hint: string, danger: boolean): void {
-    if (!this.isComplete()) throw new Error("[menu-row] prefab 缺三个 Label 或悬停底板（#2283 fail-fast）");
+    if (!this.isComplete()) throw new Error("[menu-row] prefab 缺三个 Label（#2283 fail-fast）");
     this.isDanger = danger;
     this.icon!.string = icon;
     this.label!.string = label;
@@ -103,12 +100,9 @@ export default class MenuRow extends Component {
   }
 
   private applyState(): void {
-    const hover = this.hovering && this.interactable;
-    this.normal!.active = hover && !this.isDanger;
-    this.danger!.active = hover && this.isDanger;
     // danger / hover 是业务与交互状态，色值只在 configs/tokens
     setTint(this.icon!, this.isDanger ? T.ember[3] : T.gold[3]);
-    setTint(this.label!, this.isDanger ? T.ember[4] : this.hovering ? T.text[1] : T.text[2]);
+    setTint(this.label!, this.isDanger ? T.ember[4] : this.hovering && this.interactable ? T.text[1] : T.text[2]);
     setTint(this.hint!, T.text[4]);
   }
 }

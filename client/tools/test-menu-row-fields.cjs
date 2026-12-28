@@ -2,21 +2,23 @@
 /**
  * MenuRow 字段口径守点
  *
- * 历史坑：代码读 bakedNodes[0]/[1]，但 MenuRow.prefab 存的是具名字段 normal / danger，
- * 一开右键菜单就 fail-fast（与 RoundRect 同类错位）。本守点锁住代码与 prefab 同口径。
+ * 历史：代码曾读 bakedNodes[0]/[1]，后改读具名字段 normal / danger；
+ * 现 prefab 已删除这两枚悬停底板节点（两个字段均为 null），运行时切 active 会 fail-fast。
+ * 本守点锁住代码与 prefab 同口径：悬停底板已删除，组件只依赖三个 Label 与文字色档位。
  *
  * 断言：
- * 1. 代码不再有 bakedNodes，改用 normal / danger 两个 @property(Node)；
- * 2. 业务状态字段是 isDanger（与 danger 节点字段区分）；
- * 3. prefab 组件实例有 normal / danger 字段、无 bakedNodes；
- * 4. 反证：把代码里的 normal 字段改回 bakedNodes 必须判红。
+ * 1. 代码不再有 bakedNodes / normal / danger 节点字段；
+ * 2. isComplete 只校验三个 Label，applyState 不切任何悬停底板 active；
+ * 3. 业务状态字段是 isDanger（danger 只作文字色档位）；
+ * 4. prefab 组件实例的 normal / danger 均为 null，无 bakedNodes；
+ * 5. 反证：把 normal 节点字段加回 must 判红。
  *
  * 用法：node client/tools/test-menu-row-fields.cjs
  */
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
-const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 let fail = 0;
 const check = (cond, label, detail) => {
   if (cond) return;
@@ -29,11 +31,9 @@ const prefab = JSON.parse(read("assets/ui/prefabs/lib/MenuRow.prefab"));
 
 // 1. 代码字段口径
 check(!/bakedNodes/.test(src), "代码无 bakedNodes");
-check(/@property\(\{ type: Node \}\) public normal: Node \| null = null/.test(src), "声明 normal 节点字段");
-check(/@property\(\{ type: Node \}\) public danger: Node \| null = null/.test(src), "声明 danger 节点字段");
-check(/!!\(this\.normal && this\.danger &&/.test(src), "isComplete 校验 normal + danger");
-check(/this\.normal!\.active = hover && !this\.isDanger/.test(src), "applyState 用 normal 节点");
-check(/this\.danger!\.active = hover && this\.isDanger/.test(src), "applyState 用 danger 节点");
+check(!/@property\(\{ type: Node \}\) public (normal|danger):/.test(src), "不声明已删除的 normal / danger 节点字段");
+check(/return !!\(\s*this\.icon && this\.label && this\.hint\s*\)/.test(src), "isComplete 只校验三个 Label");
+check(!/this\.(normal|danger)!?\.active/.test(src), "applyState 不切悬停底板 active");
 
 // 2. 业务状态改名
 check(/private isDanger = false/.test(src), "业务状态字段 isDanger");
@@ -43,14 +43,14 @@ check(!/private danger =/.test(src), "无同名 danger 业务字段");
 const comp = prefab.find((x) => x && x.__type__ && x.__type__.startsWith("3c7d1"));
 check(!!comp, "prefab 有 MenuRow 组件");
 if (comp) {
-  check(comp.normal !== undefined, "prefab 有 normal 字段");
-  check(comp.danger !== undefined, "prefab 有 danger 字段");
+  check(comp.normal === null && comp.danger === null, "prefab normal / danger 均为 null（节点已删）");
   check(comp.bakedNodes === undefined, "prefab 无 bakedNodes 字段");
+  check(!!comp.iconNode && !!comp.labelNode && !!comp.hintNode, "prefab 仍绑三个 Label 节点");
 }
 
-// 4. 反证：把 normal 字段改回 bakedNodes 后必须判红
-const broken = src.replace("@property({ type: Node }) public normal: Node | null = null", "@property({ type: Node }) public bakedNodes: Node | null = null");
-check(/bakedNodes/.test(broken) && !/@property\(\{ type: Node \}\) public normal: Node \| null = null/.test(broken), "反证：改回 bakedNodes 后判红");
+// 4. 反证：加回 normal 节点字段必须判红
+const broken = src.replace("public get icon()", "@property({ type: Node }) public normal: Node | null = null;\n  public get icon()");
+check(/@property\(\{ type: Node \}\) public normal:/.test(broken) && !/@property\(\{ type: Node \}\) public (normal|danger):/.test(src), "反证：加回 normal 节点字段后判红");
 
 if (fail > 0) {
   console.error(`MenuRow 字段口径守点：${fail} 项未过`);

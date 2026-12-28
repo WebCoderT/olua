@@ -41,8 +41,6 @@ export default class Slot extends Component {
   }
 
   @property public empty: boolean = false;
-  @property({ type: [Node] })
-  public bakedNodes: Node[] = [];
 
   public isComplete(): boolean {
     return !!this.node.getComponent(Sprite);

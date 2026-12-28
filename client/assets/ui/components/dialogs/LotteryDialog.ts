@@ -279,7 +279,6 @@ export default class LotteryDialog extends BaseDialog {
     const good = getItem(goodId);
     const chanceText = chancePct === null ? "" : getText("lottery_chance", { pct: chancePct });
     cell.apply(
-      good?.icon ?? "",
       good ? getGoodDisplayName(good) : goodId,
       getText("lottery_count_suffix", { count }),
       chanceText,

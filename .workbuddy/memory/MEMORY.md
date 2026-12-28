@@ -39,6 +39,7 @@
 - 客户端配置落库顺序 = 快照 → 几何。
 
 ## UI / prefab
+- **Win32 原生包 Label 描边/阴影恒无效**（2026-12-28 实证）：Cocos 3.8.7 `native/.../win32/modules/CanvasRenderingContext2DDelegate.cpp` 的 `strokeText()` 是空函数、无 shadow 实现，只有 `fillText()` 有效；编辑器/Web 预览可见描边，打 Windows 包就没。要轮廓只能静态烘替代（偏移黑字层 / 深色底条 / 描边 BMFont），别再改 `_enableOutline` 排查。全仓 Label 字体统一烘 `global.ttf`：`node client/tools/migrate-static-font.cjs`（编辑器回写后会退回系统字体）。
 - 同步帧动画必须在入场景后 `play`，否则 `spriteFrame` 恒 null。
 - Cocos 编辑器回写可能**删除嵌套实例**（如 MonsterAvatarFramePlate），不是只重排 `__id__`；提交编辑器回写前必须跑 prefab 结构守点，0 dangling / 节点数增加不能证明安全。Windows 下按文件 hash 判幂等一律先 `.replace(/\r\n/g,"\n")`（编辑器 CRLF、生成器 LF）。
 - **绝对规则（用户强制 2026-12-20）**：prefab/scene 静态 UI 必须手动在 Cocos 编辑器编辑；禁止使用生成器、禁止保留生成器代码；一次性脚本用完必须当场删除，不提交。`client/tools/gen-*.cjs` 全部删除，守点只校验静态 prefab/scene，不读/不跑生成器。

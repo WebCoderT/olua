@@ -1,14 +1,9 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
-import TabItem from "./TabItem";
-import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
-
-/** 本体承载的两个页签（与 `PartyDialog` 的 TABS 同序） */
-export type PartyTab = "members" | "invite";
 
 /**
  * 队伍弹窗**本体** prefab 的节点契约（#1617 批 4b；#1887 自 configs/layout/dialogs/social.ts 迁入）
@@ -20,9 +15,6 @@ export type PartyTab = "members" | "invite";
 export const partyDialogPrefab = {
   name: "PartyDialog",
   nodes: {
-    /** 仅编辑器可见的外壳 + 三行成员（运行时 Body.onLoad 整块隐藏） */
-    // #1681：两颗页签收成一条 `TabsAnchor` 静态页签条（文案 / 选中态走 `TabStrip`）
-    tabBar: "party_dialog_tabs",
     /** 顶部小结（实体 Label，文案运行时写） */
     summary: "party_summary",
     /** 成员 / 候选滚动视口与顶对齐内容容器 */
@@ -43,7 +35,7 @@ export const partyDialogPrefab = {
  * 「邀请 / 退出 / 解散」是本体的三枚行内小键，摆位 = `layout.footer` 的三个点，
  * 显隐随身份切（邀请恒在 / 退出看是否在队 / 解散只看队长），位置不变。
  *
- * 这里承载外壳里的静态件：两颗页签、顶部小结、成员/候选滚动列表、三枚底部动作键。
+ * 这里承载外壳里的静态件：顶部小结、成员/候选滚动列表、三枚底部动作键（页签条节点已删）。
  * 成员行与候选行是**数据驱动**的（`PartyStore` + `OtherPlayerManager.nearby()`），
  * 由 `PartyDialog` 运行时生成到 `content`。
  */
@@ -58,18 +50,6 @@ export default class PartyBody extends Component {
     return PartyBody.prefab;
   }
 
-  /**
-   * 页签条（`TabsAnchor` 实例，#1681）
-   *
-   * 页签从「每颗一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
-   * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
-   */
-  @property({ type: Node })
-  public tabBarNode: Node | null = null;
-  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
-  public get tabBar(): TabStrip | null {
-    return this.tabBarNode?.getComponent(TabStrip) ?? null;
-  }
   /** 顶部小结（在队伍里显示人数 / 同图人数，没队伍显示一句引导） */
   @property({ type: Node })
   public summaryNode: Node | null = null;
@@ -137,7 +117,6 @@ export default class PartyBody extends Component {
   /** @property 引用是否齐全（缺一个就 fail-fast：半套 prefab 比没有更难查） */
   public isComplete(): boolean {
     return !!(
-      this.tabBar &&
       this.summary &&
       this.scroll &&
       this.content &&
@@ -148,11 +127,6 @@ export default class PartyBody extends Component {
       this.footLeave &&
       this.footDisband
     );
-  }
-
-  /** 按页签取实体按钮 */
-  public tabOf(tab: PartyTab): TabItem | null {
-    return this.tabBar?.itemAt(tab === "members" ? 0 : 1) ?? null;
   }
 
   /** 写顶部小结（只写 string，样式归 prefab） */

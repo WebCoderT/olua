@@ -4,7 +4,6 @@ import LeaderboardStore, { LEADERBOARD_BOARD } from "../../core/LeaderboardStore
 import type { LeaderboardBoard } from "../../core/LeaderboardStore";
 import ZoneStore from "../../core/ZoneStore";
 
-import TabStrip from "./TabStrip";
 import LeaderboardFrame from "./LeaderboardFrame";
 import LeaderboardRow from "./LeaderboardRow";
 import { getText } from "../../../configs/texts";
@@ -84,8 +83,6 @@ export default class LeaderboardDialog extends BaseDialog {
   private frame: LeaderboardFrame | null = null;
   /** 滚动列表的内容容器（renderRows 往里铺行） */
   private listContent: Node | null = null;
-  /** 页签条（prefab 锚点上的 TabStrip 组件，三颗静态页签已烘好） */
-  private tabStrip: TabStrip | null = null;
   /** LeaderboardStore 订阅（打开期间有效） */
   private unsubscribe: (() => void) | null = null;
 
@@ -138,7 +135,6 @@ export default class LeaderboardDialog extends BaseDialog {
 
   private select(board: LeaderboardBoard) {
     this.tab = board;
-    this.tabStrip?.paint(board);
     // 每次切页都把这一页重拉一遍：榜是分钟级的，缓存一份十分钟前的只会误导人
     LeaderboardStore.reload(board);
     this.render();
@@ -238,6 +234,5 @@ export default class LeaderboardDialog extends BaseDialog {
     this.tab = LEADERBOARD_BOARD.LEVEL;
     this.frame = null;
     this.listContent = null;
-    this.tabStrip = null;
   }
 }

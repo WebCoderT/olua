@@ -80,13 +80,6 @@ export default class RoleDisplay extends Component {
   private lastHp: number | null = null;
   /** 外观子件引用（#2174）：全烘在 BasicRole.prefab，组件 @property 直接绑，运行时不建节点 */
   @property({ type: Node }) public nameLabel: Node | null = null;
-  /**
-   * 头顶栏容器（#2178 兼容两种 prefab 结构）：
-   * - 老结构：`role_head` FlexCol 容器，子件在容器里；
-   * - 新结构（用户手改 BasicRole.prefab）：容器已删，军衔/血条槽/血量文字/称号全平铺在根节点。
-   * 为 null 时走 headHost() 回落到根节点，运行时只按名字填数据，不新建/移动任何 UI 节点。
-   */
-  @property({ type: Node }) public head: Node | null = null;
   @property({ type: Node }) public clothNode: Node | null = null;
   @property({ type: Node }) public weaponNode: Node | null = null;
   /** 头顶血条填充节点（BasicRole.prefab 烘死底槽与 FILLED Sprite，运行时只写 fillRange） */
@@ -123,18 +116,9 @@ export default class RoleDisplay extends Component {
    * 绑定角色数据并初始化（#2174 从 constructor 改为显式 bind：Component 由 prefab 实例化，
    * 不能自定义构造参数；节点/刚体/碰撞/外观几何全烘在 BasicRole.prefab，这里只接数据与逻辑）
    */
-  /**
-   * 头顶栏宿主节点（#2178）：优先用 `role_head` 容器（老 prefab），容器引用为空时回落根节点
-   * （新 prefab 子件平铺）。纯逻辑适配 —— 不改任何节点的位置/尺寸/结构，UI 一律以 prefab 为准。
-   */
-  headHost(): Node {
-    return this.head && isValid(this.head) ? this.head : this.node;
-  }
-
   bind(role: Role) {
     this.role = role;
     this.lastHp = null;
-    // head 允许为 null（#2178 新 prefab 把子件平铺到根节点，容器引用自然为空；headHost() 回落到根节点）
     if (!this.clothNode || !this.weaponNode || !this.nameLabel) {
       throw new Error("[RoleDisplay] BasicRole.prefab 子件引用没绑齐（nameLabel/clothNode/weaponNode）");
     }
@@ -156,7 +140,7 @@ export default class RoleDisplay extends Component {
   private buildHead(): void {
     this.updateHead(this.role);
     // 内容变更后强制重排（#2175）：有 Layout 的容器需要 updateLayout；平铺结构无 Layout 时是 no-op
-    GameUiHelper.reflowHead(this.headHost());
+    GameUiHelper.reflowHead(this.node);
   }
 
   /**
@@ -420,7 +404,7 @@ export default class RoleDisplay extends Component {
       GameUiHelper.showHpGain(this.node, hp - this.lastHp);
     }
     this.lastHp = hp;
-    const head = this.headHost();
+    const head = this.node;
     // 按名字取件：宿主下除了军衔红字/血量文字/称号，还会插进称号名牌，下标不稳定。
     if (this.hpFill) this.hpFill.fillRange = role.maxHp > 0 ? Math.max(0, Math.min(1, hp / role.maxHp)) : 0;
     const hpText = head.getChildByName("role_hp_text")?.getComponent(Label);
@@ -472,7 +456,7 @@ export default class RoleDisplay extends Component {
    */
   updateTitleShow() {
     if (!isValid(this.node)) return;
-    const head = this.headHost();
+    const head = this.node;
     if (!isValid(head)) return;
     const role = StorageManager.findOnlineRole() ?? this.role;
     // 装配走共享件（#1978/#2178）：与远端玩家的名牌同一份代码。共享件复用 prefab 里摆好的

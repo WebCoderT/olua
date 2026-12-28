@@ -3,10 +3,10 @@
  * 状态详情迁移到统一详情弹窗（GoodDetailDialog.prefab）守点
  *
  * 只校验逻辑接线，不锁具体外观数值：
- * 1. GoodDetailBody 提供按 key 改行值的 updateRowValue（不重建行节点）；
- * 2. dialog-builder 导出 updateHoverDetailRow 与 hideDelayMs 选项（0 = 移出立即收起）；
+ * 1. AttrRow.prefab 的 key / value Label 已删：GoodDetailBody 不再生成或刷新属性行；
+ * 2. dialog-builder 不再导出 updateHoverDetailRow，但保留 hideDelayMs 选项（0 = 移出立即收起）；
  * 3. HoverTipManager.bindStatusHover 走 bindGoodHoverDetail + buildEntityDetail，
- *    tick 每帧只改 remaining 行 value，归零 / hide 时收起并解绑；
+ *    tick 每帧只判到期收起，归零 / hide 时收起并解绑；
  * 4. 批量绑定状态图标时不在绑定期 hide() 解绑其它图标，只在真正悬停（onShow）登记当前图标，
  *    避免全量重建后只剩最后一个图标能弹窗；每个图标销毁时解绑自己的监听；
  * 5. 文案拆列：value 不带前缀（keyLabel 已显示「剩余时间」）；永久状态（Infinity）显示「永久」而不是「Infinity 秒」；
@@ -29,22 +29,15 @@ const check = (ok, label, detail = "") => {
 };
 
 try {
-  console.log("— 一、GoodDetailBody 动态行只改值不重建 —");
+  console.log("— 一、GoodDetailBody 属性行已删 —");
   const body = read("client/assets/ui/components/dialogs/GoodDetailBody.ts");
-  check(/public updateRowValue\(key: string, value: string\): void/.test(body), "GoodDetailBody 暴露 updateRowValue");
-  check(
-    /goodDetailRowLabel\(key\)[\s\S]*?getComponent\(GoodDetailRowView\)[\s\S]*?row\.keyLabel!\.string === label[\s\S]*?row\.valueLabel!\.string = value/.test(body),
-    "按 key 文案定位属性行并只改 valueLabel.string",
-  );
-  const updateBody = body.slice(body.indexOf("public updateRowValue"));
-  check(!/instantiate|destroy\(|removeFromParent/.test(updateBody), "updateRowValue 不重建行节点");
+  check(!/public updateRowValue\(/.test(body), "GoodDetailBody 不再暴露 updateRowValue");
+  check(!/GoodDetailRowView\.instantiate|keyLabel|valueLabel/.test(body), "不再生成或写属性行的 key / value Label");
+  check(/contentBody\.active = false/.test(body), "属性容器清空后隐藏");
 
   console.log("— 二、dialog-builder 悬停复用入口 —");
   const builder = read("client/assets/ui/helpers/parts/dialog-builder.ts");
-  check(
-    /export function updateHoverDetailRow/.test(builder) && /hoverView\.body\.updateRowValue\(key, value\)/.test(builder),
-    "导出 updateHoverDetailRow 并转发到复用实例",
-  );
+  check(!/export function updateHoverDetailRow/.test(builder), "不再导出 updateHoverDetailRow");
   check(/hideDelayMs\?: number/.test(builder) && /const hideDelayMs = options\?\.hideDelayMs \?\? HOVER_DETAIL_HIDE_DELAY_MS/.test(builder), "bindGoodHoverDetail 支持自定义收起延迟");
   check(/if \(hideDelayMs <= 0\) \{\s*hideNow\(\);\s*return;\s*\}/.test(builder), "hideDelayMs=0 时 MOUSE_LEAVE 立即收起");
   check(/onShow\?: \(\) => void/.test(builder) && /onHide\?: \(\) => void/.test(builder), "支持 onShow / onHide 回调");
@@ -65,8 +58,8 @@ try {
   check(/onShow: \(\) => \{[\s\S]*?this\.detachStatus = detach;[\s\S]*?this\.statusRemainingProvider = provider;/.test(bindStatusBody), "真正悬停展示时才登记当前图标");
   check(/buildEntityDetail\(\s*\{ icon: status\.icon \}/.test(manager), "状态详情复用 buildEntityDetail 组装头部与属性行");
   check(/\{ key: "remaining", value: this\.remainingValue\(seconds\) \}/.test(manager), "状态详情只显示 remaining 行");
-  check(/static tick\(\)[\s\S]*?updateHoverDetailRow\("remaining", this\.remainingValue\(seconds\)\)/.test(manager), "每帧只刷新 remaining 行 value");
-  check(/if \(seconds <= 0\) \{\s*this\.hide\(\);/.test(manager), "状态到期立即收起");
+  check(/static tick\(\)[\s\S]*?\}[\s\S]*?static remainingValue/.test(manager) && !/updateHoverDetailRow/.test(manager), "tick 不逐帧刷文案（属性行节点已删）");
+  check(/if \(this\.statusRemainingProvider\(\) <= 0\) this\.hide\(\);/.test(manager), "状态到期立即收起");
   check(/static hide\(\)[\s\S]*?if \(this\.detachStatus\) \{\s*this\.detachStatus\(\);/.test(manager), "hide 解绑状态详情监听");
   check(/static remainingValue\(seconds: number\)[\s\S]*?hover_row_seconds_value[\s\S]*?hover_row_ready_value/.test(manager), "remaining 行文案走 value-only key");
   check(/if \(!Number\.isFinite\(seconds\)\) return getText\("hover_row_permanent_value"\)/.test(manager), "永久状态（Infinity）显示「永久」而不是「Infinity 秒」");

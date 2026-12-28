@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Label, Node, Prefab, Sprite } from "cc";
+import { _decorator, Color, Component, Label, Node, Prefab } from "cc";
 import { T } from "../../../configs/tokens";
 import { markClickThrough } from "../../utils/input/UiHit";
 import { setTint } from "../../helpers/parts/view-bindings";
@@ -8,9 +8,8 @@ const { ccclass, property } = _decorator;
 /**
  * 角标 View（#2283）
  *
- * 胶囊底板 / 1px 内缩边烘成两枚静态 `cc.Sprite`（白形状 PNG + 静态着色），
- * 字号烘在 prefab 的 Label 上。组件只写文案与数据色：`full` / `tone` 是业务数据，
- * 只给已烘 Sprite / Label 着数据色，不改几何 / 字号。
+ * 底板 / 1px 内缩边节点已从 prefab 删除，字号烘在 prefab 的 Label 上。
+ * 组件只写文案与文字数据色：`full` / `tone` 是业务数据，不改几何 / 字号。
  */
 @ccclass("Badge")
 export default class Badge extends Component {
@@ -19,18 +18,15 @@ export default class Badge extends Component {
   public static getPrefab(): Prefab | null { return Badge.prefab; }
 
   @property public tone: BadgeTone = "default";
-  @property public showPlate: boolean = false;
   @property public full: boolean = false;
   @property({ type: Node }) public labelNode: Node | null = null;
-  /** [0] 胶囊边框 [1] 胶囊填充 */
-  @property({ type: [Node] }) public bakedNodes: Node[] = [];
 
   public get label(): Label | null { return this.labelNode?.getComponent(Label) ?? null; }
 
-  public isComplete(): boolean { return !!this.label && this.bakedNodes.length >= 2; }
+  public isComplete(): boolean { return !!this.label; }
 
   protected onLoad(): void {
-    if (!this.isComplete()) throw new Error("[badge] prefab 缺 Label 或两枚烘焙底板（#2283 fail-fast）");
+    if (!this.isComplete()) throw new Error("[badge] prefab 缺 Label（#2283 fail-fast）");
     this.applyState();
   }
 
@@ -43,7 +39,6 @@ export default class Badge extends Component {
 
   public setTone(tone: BadgeTone): void {
     this.tone = tone;
-    if (!this.isComplete()) throw new Error("[badge] prefab 缺两枚烘焙底板（#2283 fail-fast）");
     this.applyState();
   }
 
@@ -53,23 +48,10 @@ export default class Badge extends Component {
     this.applyState();
   }
 
-  /** 纯文字 / 胶囊两态：几何烘在 prefab，这里只切 active */
-  public setShowPlate(on: boolean): void {
-    this.showPlate = on;
-    this.applyState();
-  }
-
+  /** 胶囊底板已从 prefab 移除：只保留文字色的数据驱动（满叠 / tone 来自业务数据） */
   private applyState(): void {
-    const palette = badgeTone[this.tone];
-    const border = this.bakedNodes[0].getComponent(Sprite);
-    const fill = this.bakedNodes[1].getComponent(Sprite);
-    if (!border || !fill) throw new Error("[badge] 烘焙底板缺 cc.Sprite（#2283 fail-fast）");
-    setTint(border, palette.border);
-    setTint(fill, palette.fill);
-    this.bakedNodes[0].active = this.showPlate;
-    this.bakedNodes[1].active = this.showPlate;
-    // 满叠 / tone 来自业务数据，配色只在 prefab 与 configs/tokens 的档位
-    setTint(this.label!, !this.showPlate && this.full ? T.ember[4] : palette.text);
+    if (!this.label) return;
+    setTint(this.label, this.full ? T.ember[4] : badgeTone[this.tone].text);
   }
 }
 
