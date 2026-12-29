@@ -1,20 +1,14 @@
+import { Node, instantiate, isValid } from "cc";
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
-import { Node, isValid } from "cc";
 import { CARD_COLLECTION_PAGE_SIZE, cardCollectionEntries, cardCollectionLevels, roleCards } from "../../../configs/cardCollection";
 import type { CardCollectionCategory, CardCollectionEntry } from "../../../configs/cardCollection";
-import LayerManager from "../../core/LayerManager";
 import { RoleApi } from "../../utils/net/Api";
-import { blockClickThrough } from "../../utils/input/UiHit";
-import { createStaticDialogHost, mountShellBody } from "../shell/dialog-kit";
+import BaseDialog, { bindRootCloseButton } from "../shell/dialog-kit";
 import CardCollectionBody from "./CardCollectionBody";
 import CardCollectionCard from "./CardCollectionCard";
 
-const DIALOG_NAME = "card_collection_dialog";
-const DEFAULT_CATEGORY: CardCollectionCategory = "all";
-
-/** 分类页签文案（键来自服务端 quality 派生：apply-snapshot 的 CARD_QUALITY_CATEGORY + all） */
+/** 分类页签文案（键来自服务端 quality 派生：apply-snapshot 的 CARD_QUALITY_CATEGORY；默认打开第一档） */
 const CATEGORY_LABELS: Record<CardCollectionCategory, string> = {
-  all: "全部",
   common: "普通",
   rare: "稀有",
   legend: "传说",
@@ -22,24 +16,110 @@ const CATEGORY_LABELS: Record<CardCollectionCategory, string> = {
   special: "特殊",
 };
 const CATEGORY_KEYS = Object.keys(CATEGORY_LABELS) as CardCollectionCategory[];
+const DEFAULT_CATEGORY: CardCollectionCategory = CATEGORY_KEYS[0];
 
 function active(node: Node | null, on: boolean) {
   if (node && isValid(node)) node.active = on;
 }
 
 /**
- * 卡片收集弹窗（ GrowthEntries「卡片」入口）
+ * 卡片收集弹窗（GrowthEntries「卡片」入口）
  *
- * 版式 / 页签 / 10 张卡槽 / 翻页条全在 prefab。这里只做数据逻辑：按分类过滤、分页、
- * 把卡片名 / 星级 / 状态 / 图片帧写进 prefab 已有节点，切三态 `active`。
+ * 根即整窗：`CardCollectionDialog.prefab` 根即底板，关闭键 / Draggable / DialogFocusRaise /
+ * 分类页签 / 汇总数字 / 翻页条全烘在 prefab，所需对象全由 `CardCollectionBody.@property` 传入；
+ * 8 张卡片由 `cardPrefab` 实例化后复用，翻页只填数据、不建不销毁。
+ *
+ * 本类只做数据逻辑：按分类过滤、分页、拉服务端持有进度、把卡片名 / 星级 / 状态 / 图片帧
+ * 写进卡片组件；缺注入或 `@property` 不全直接 fail fast，不退回代码手拼 UI。
  */
-export default class CardCollectionDialog {
-  private dialog: Node | null = null;
+export default class CardCollectionDialog extends BaseDialog {
+  protected retainDialogOnClose = true;
+
   private view: CardCollectionBody | null = null;
-  private category: string = DEFAULT_CATEGORY;
+  /** 从 `cardPrefab` 实例化的固定 8 张卡（首次建窗后复用） */
+  private slots: Node[] = [];
+  private category: CardCollectionCategory = DEFAULT_CATEGORY;
   private page = 0;
 
-  constructor(private readonly roleId: string) {}
+  constructor(private readonly roleId: string) {
+    super();
+  }
+
+  /** 打开 / 关闭（重复点即关闭；缓存复用，重开只重拉 + 刷新） */
+  open() {
+    this.openStaticRoot(
+      () => this.build(),
+      () => {
+        this.render();
+        this.refreshRoleCards();
+      },
+    );
+  }
+
+  /** 首次建窗：挂 prefab 根作为整窗，绑关闭键 / 页签 / 翻页 / 8 张卡槽，填数据 */
+  private build(): Node {
+    const node = this.mountBody();
+    const view = node.getComponent(CardCollectionBody);
+    if (!view) throw new Error("CardCollectionDialog: CardCollectionBody 组件缺失（#1857 fail fast）");
+    this.view = view;
+    bindRootCloseButton(view.closeButton!, node);
+
+    const tabView = view.tabView;
+    if (!tabView) throw new Error("CardCollectionDialog: TabView 组件缺失（请确认 tabViewNode 指向 Tab.prefab 实例）");
+    tabView.setup({
+      keys: CATEGORY_KEYS,
+      texts: CATEGORY_KEYS.map((key) => CATEGORY_LABELS[key]),
+      active: DEFAULT_CATEGORY,
+      onSelect: (key) => { this.category = key; this.page = 0; this.render(); },
+    });
+    view.prevButton?.onTap(() => this.turn(-1), this);
+    view.nextButton?.onTap(() => this.turn(1), this);
+    this.createSlots(view);
+    this.render();
+    this.refreshRoleCards();
+    return node;
+  }
+
+  /**
+   * 实例化本体 prefab（根即整窗）
+   *
+   * 只走 prefab 一条路径；未注入或 `@property` 残缺直接抛错，只列真正缺的字段。
+   */
+  private mountBody(): Node {
+    const prefab = CardCollectionBody.getPrefab();
+    if (!prefab) {
+      throw new Error("CardCollectionDialog.prefab 未注入：请确认 Game 场景的 cardCollectionDialogPrefab 字段已绑定（#1857 fail fast）");
+    }
+    const node = mountPrefab(prefab);
+    const view = node.getComponent(CardCollectionBody);
+    const missing = view ? view.missingRefs() : CardCollectionBody.contractFields.slice();
+    if (!view || missing.length > 0) {
+      node.destroy();
+      throw new Error(
+        `[card-collection] CardCollectionDialog.prefab 引用不全：请把 ${missing.join(" / ")} 拖入 CardCollectionBody 的 @property`
+        + "（closeButton 拖 DialogCloseButton 里的 cc.Button；cardPrefab 拖 CardCollectionCard.prefab；#1857 fail fast）",
+      );
+    }
+    return node;
+  }
+
+  /** 从 cardPrefab 实例化固定 8 张卡片放进 content（一次建好，之后翻页只换数据） */
+  private createSlots(view: CardCollectionBody) {
+    if (this.slots.length > 0) return;
+    if (!view.contentNode || !view.cardPrefab) return;
+    for (let i = 0; i < CARD_COLLECTION_PAGE_SIZE; i++) {
+      const card = instantiate(view.cardPrefab);
+      const body = card.getComponent(CardCollectionCard);
+      const missing = body ? body.missingRefs() : CardCollectionCard.contractFields.slice();
+      if (!body || missing.length > 0) {
+        card.destroy();
+        throw new Error(`[card-collection] CardCollectionCard.prefab 引用不全：请补拖 ${missing.join(" / ")}`);
+      }
+      card.active = false;
+      view.contentNode.addChild(card);
+      this.slots.push(card);
+    }
+  }
 
   /** 玩家持有数量由服务端按统一门槛现算；每次打开都重拉，运营改门槛后立即可见 */
   private refreshRoleCards() {
@@ -57,57 +137,7 @@ export default class CardCollectionDialog {
       .catch((error: unknown) => console.error("[card-collection] 拉卡片进度失败", error));
   }
 
-  open() {
-    if (this.isOpen()) { this.close(); return; }
-    if (this.dialog && isValid(this.dialog)) {
-      this.dialog.active = true;
-      LayerManager.addDialogToUILayer(this.dialog);
-      this.render();
-      this.refreshRoleCards();
-      return;
-    }
-    const prefab = CardCollectionBody.getPrefab();
-    if (!prefab) throw new Error("CardCollectionDialog: CardCollectionDialog.prefab is not injected");
-    const host = createStaticDialogHost(DIALOG_NAME);
-    blockClickThrough(host);
-    LayerManager.addDialogToUILayer(host);
-    const node = mountPrefab(prefab);
-    const view = node.getComponent(CardCollectionBody);
-    if (!view || !view.isComplete()) {
-      node.destroy();
-      host.destroy();
-      throw new Error("CardCollectionDialog: prefab @property refs incomplete");
-    }
-    this.dialog = host;
-    this.view = view;
-    host.addChild(node);
-    blockClickThrough(node);
-    mountShellBody(node, host);
-
-    const tabView = view.tabView;
-    if (!tabView || !tabView.isComplete()) throw new Error("CardCollectionDialog: Tab.itemPrefab 未绑定（请在编辑器里绑 TabItem.prefab）");
-    tabView.setup({
-      keys: CATEGORY_KEYS,
-      texts: CATEGORY_KEYS.map((key) => CATEGORY_LABELS[key]),
-      active: DEFAULT_CATEGORY,
-      onSelect: (key) => { this.category = key; this.page = 0; this.render(); },
-    });
-    view.prevButton?.onTap(() => this.turn(-1), this);
-    view.nextButton?.onTap(() => this.turn(1), this);
-    this.render();
-    this.refreshRoleCards();
-  }
-
-  close() {
-    if (this.dialog && isValid(this.dialog)) this.dialog.active = false;
-  }
-
-  isOpen(): boolean {
-    return !!this.dialog && isValid(this.dialog) && this.dialog.active;
-  }
-
   private visible(): CardCollectionEntry[] {
-    if (this.category === DEFAULT_CATEGORY) return cardCollectionEntries;
     return cardCollectionEntries.filter((entry) => entry.category === this.category);
   }
 
@@ -143,7 +173,7 @@ export default class CardCollectionDialog {
     if (view.pageCurrent) view.pageCurrent.string = String(this.page + 1);
     if (view.pageTotal) view.pageTotal.string = String(pages);
 
-    view.slots.forEach((slot, i) => {
+    this.slots.forEach((slot, i) => {
       const data = rows[i];
       active(slot, !!data);
       if (!data) return;

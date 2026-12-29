@@ -545,7 +545,7 @@ export class Game extends Component {
   @property({ type: Prefab })
   mailDialogPrefab: Prefab | null = null;
 
-  /** 卡片收集弹窗本体 prefab（分类 / 10 张卡槽 / 翻页条全在 prefab，start 注入 Body） */
+  /** 卡片收集弹窗本体 prefab（分类 / 8 张卡槽 / 翻页条全在 prefab，start 注入 Body） */
   @property({ type: Prefab })
   cardCollectionDialogPrefab: Prefab | null = null;
 

@@ -43,8 +43,26 @@ export default class CardCollectionCard extends Component {
     return this.bonusNode?.getComponent(Label) ?? null;
   }
 
+  /** 必填契约字段（bonusNode 可选，缺了只跳过属性加成那一行） */
+  public static readonly contractFields = [
+    "imageNode",
+    "nameNode",
+    "levelNode",
+    "upgradeCurrentNode",
+  ] as const;
+
+  /** 缺失的 @property 名单（只报真正没拖入的那几件） */
+  public missingRefs(): string[] {
+    const missing: string[] = CardCollectionCard.contractFields.filter((key) => !this[key]);
+    if (this.imageNode && !this.image) missing.push("imageNode(Sprite)");
+    if (this.nameNode && !this.nameLabel) missing.push("nameNode(Label)");
+    if (this.levelNode && !this.levelLabel) missing.push("levelNode(Label)");
+    if (this.upgradeCurrentNode && !this.upgradeCurrentLabel) missing.push("upgradeCurrentNode(Label)");
+    return missing;
+  }
+
   public isComplete(): boolean {
-    return !!(this.image && this.nameLabel && this.levelLabel && this.upgradeCurrentLabel);
+    return this.missingRefs().length === 0;
   }
 
   /** 只写数据；卡面帧异步回填到 prefab 里那枚 Sprite 上。 */

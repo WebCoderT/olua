@@ -8,7 +8,7 @@ import { goodDetailRowLabel } from "./good-detail-rows";
  * 分类键只作为 TS 侧的数据筛选类型；页签顺序与文案烘在 CardCollectionDialog.prefab，
  * 运行时从 TabStrip.keys 读，代码不持有分类文案表。
  */
-export type CardCollectionCategory = "all" | "common" | "rare" | "legend" | "collectible" | "special";
+export type CardCollectionCategory = "common" | "rare" | "legend" | "collectible" | "special";
 export type CardCollectionEntry = {
   /** 卡片 id（来自服务端 monster_cards.id，UUID；与 roleCards.cardId / 掉落 goodId 同一口径） */
   id: string;
@@ -26,8 +26,8 @@ export type CardCollectionEntry = {
   upgradeNeed?: number;
 };
 
-/** 每页固定 10 张 = 2 行 × 5 张；版式由 prefab 决定，这里只是分页数据口径 */
-export const CARD_COLLECTION_PAGE_SIZE = 10;
+/** 每页固定 8 张 = 2 行 × 4 张；版式由 prefab 决定，这里只是分页数据口径 */
+export const CARD_COLLECTION_PAGE_SIZE = 8;
 
 /** 卡片定义（来自配置快照 monster_cards），不在客户端写死 */
 export const cardCollectionEntries: CardCollectionEntry[] = [];
