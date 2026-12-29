@@ -95,7 +95,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 960.0000000000001,
+      "x": 959.9999999999999,
       "y": 540,
       "z": 0
     },
@@ -181,7 +181,7 @@
     "_priority": 0,
     "_fov": 45,
     "_fovAxis": 0,
-    "_orthoHeight": 564.3980009086779,
+    "_orthoHeight": 540,
     "_near": 0,
     "_far": 2000,
     "_color": {
@@ -273,8 +273,8 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 3025.104,
-      "height": 1285.6691999999998
+      "width": 2730,
+      "height": 1536
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -304,12 +304,12 @@
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "184849ff-a159-40f4-92c0-1fa789316747@f9941",
+      "__uuid__": "2d4de7b7-2ffb-4ffb-9838-6dcce3e44f6d@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
     "_fillType": 0,
-    "_sizeMode": 0,
+    "_sizeMode": 2,
     "_fillCenter": {
       "__type__": "cc.Vec2",
       "x": 0,
@@ -671,8 +671,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 21.590186278964108,
-      "height": 57.96
+      "width": 21.588313059976333,
+      "height": 57.96000000000001
     }
   },
   {
@@ -1218,7 +1218,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 203.82461540918902,
+      "width": 203.80488541616353,
       "height": 22.68
     }
   },
@@ -2242,8 +2242,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 113.35062098903909,
-      "height": 55.44
+      "width": 113.38636914213437,
+      "height": 55.440000000000005
     }
   },
   {
@@ -2767,8 +2767,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 54.569456177589736,
-      "height": 21.419999999999998
+      "width": 54.586662280688515,
+      "height": 21.42
     }
   },
   {
@@ -2906,8 +2906,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 58.489726793219,
-      "height": 25.200000000000003
+      "width": 58.4776817923167,
+      "height": 25.2
     }
   },
   {
@@ -3127,8 +3127,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 46.7917814345752,
-      "height": 25.200000000000003
+      "width": 46.78214543385336,
+      "height": 25.2
     }
   },
   {
@@ -3345,8 +3345,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 112.52515724386643,
-      "height": 25.200000000000003
+      "width": 112.54605512899077,
+      "height": 25.2
     }
   },
   {
@@ -3616,7 +3616,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 176.9991272405598,
+      "width": 176.98418050979393,
       "height": 25.2
     }
   },
@@ -3836,7 +3836,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 1920.0000000000002,
+      "width": 1919.9999999999998,
       "height": 1080
     },
     "_anchorPoint": {
