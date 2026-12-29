@@ -10758,14 +10758,14 @@
     },
     "/admin/equip-aligns/{id}": {
       "put": {
-        "description": "**整份覆盖**，不是部分更新：位置 / 缩放 / 是否用绝对值是联动的一组状态，分字段更新会让「只想改缩放」的请求留下上一次的位置，页面上表现为「改完缩放位置也跟着变了」。\n\n- `outPositions` **必须正好 8 个**（多一个少一个都说明页面与配置已经错位）；\n- `outScale` 必须在 0.05 ~ 10 之间；\n- `outManual` 只对武器有意义：true = `outPositions` 是绝对位置，false = 运行时自动算。\n\n**只有外观**：内观（角色弹窗里转盘上的位置）是客户端运行时按身体内容 bbox 现算的，没有可以手调的常量，所以这里没有对应字段。\n\n`id` 只校验形态（`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>` / `role:<1|2>`），**不校验存在性** —— 装备清单在客户端配置里，服务端硬编一份会漂移，而且会让「新增一件衣服得先发服务端」成为发布依赖。\n\n同 id 重复保存是幂等的（UPSERT），不会报 409。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**整份覆盖**，不是部分更新：位置 / 缩放 / 是否用绝对值是联动的一组状态，分字段更新会让「只想改缩放」的请求留下上一次的位置，页面上表现为「改完缩放位置也跟着变了」。\n\n- `outPositions` **必须正好 8 个**（多一个少一个都说明页面与配置已经错位）；\n- `outScale` 必须在 0.05 ~ 10 之间；\n- `outManual` 只对武器有意义：true = `outPositions` 是绝对位置，false = 运行时自动算。\n\n**只有外观**：内观（角色弹窗里转盘上的位置）是客户端运行时按身体内容 bbox 现算的，没有可以手调的常量，所以这里没有对应字段。\n\n`id` 只校验形态（`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>` / `role:<1|2>`，装备 id 为库内 UUID 或旧基础件 key），**不校验存在性** —— 服务端硬编一份清单会漂移，而且会让「新增一件衣服得先发服务端」成为发布依赖。\n\n同 id 重复保存是幂等的（UPSERT），不会报 409。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminEquipAlign.save",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "对齐目标：`cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2` / `role:1`",
+            "description": "对齐目标：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（UUID 或旧基础件 key） / `role:1|2`",
             "schema": {
               "type": "string"
             }
@@ -10926,14 +10926,14 @@
     },
     "/admin/equip-in-aligns/{id}": {
       "put": {
-        "description": "**整份覆盖**，不是部分更新：位置与两轴缩放是联动的一组状态，分字段更新会让「只想改缩放」的请求留下上一次的位置。\n\n- `inScaleX` / `inScaleY` 各自在 0.05 ~ 10 之间（素材画布差异大，两轴不一定相等）；\n- `inPosition` 是弹窗坐标系里的点（原点 = 弹窗中心，y 向上）；\n- `inManual` 只对武器有意义：true = 用这个绝对位置；false = 客户端仍按「当前衣服的内容 bbox」自动算。\n\n**没有旋转**：`inRotate` 不在契约里 —— 工作台不调它，存了也没人读（与「不做存了没人读的字段」一致）。\n\n`id` 只校验形态（`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>`），**不校验存在性**；同 id 重复保存是幂等的（UPSERT），不会报 409。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**整份覆盖**，不是部分更新：位置与两轴缩放是联动的一组状态，分字段更新会让「只想改缩放」的请求留下上一次的位置。\n\n- `inScaleX` / `inScaleY` 各自在 0.05 ~ 10 之间（素材画布差异大，两轴不一定相等）；\n- `inPosition` 是弹窗坐标系里的点（原点 = 弹窗中心，y 向上）；\n- `inManual` 只对武器有意义：true = 用这个绝对位置；false = 客户端仍按「当前衣服的内容 bbox」自动算。\n\n**没有旋转**：`inRotate` 不在契约里 —— 工作台不调它，存了也没人读（与「不做存了没人读的字段」一致）。\n\n`id` 只校验形态（`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`，装备 id 为库内 UUID 或旧基础件 key），**不校验存在性**；同 id 重复保存是幂等的（UPSERT），不会报 409。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminEquipInAlign.save",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "内观目标：`cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2`",
+            "description": "内观目标：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（UUID 或旧基础件 key）",
             "schema": {
               "type": "string"
             }
@@ -37386,7 +37386,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>` / `role:<1|2>`（裸模按性别）"
+            "description": "目标 id：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>` / `role:<1|2>`（裸模按性别；装备/时装 id 为库内 UUID，兼容旧基础件 key）"
           },
           "outScale": {
             "type": "number",
@@ -37481,7 +37481,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>`"
+            "description": "目标 id：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（库内 UUID，兼容旧基础件 key）"
           },
           "inScaleX": {
             "type": "number",

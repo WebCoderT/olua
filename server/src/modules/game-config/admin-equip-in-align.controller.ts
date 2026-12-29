@@ -54,11 +54,14 @@ export class AdminEquipInAlignController {
       "- `inPosition` 是弹窗坐标系里的点（原点 = 弹窗中心，y 向上）；\n" +
       "- `inManual` 只对武器有意义：true = 用这个绝对位置；false = 客户端仍按「当前衣服的内容 bbox」自动算。\n\n" +
       "**没有旋转**：`inRotate` 不在契约里 —— 工作台不调它，存了也没人读（与「不做存了没人读的字段」一致）。\n\n" +
-      "`id` 只校验形态（`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>`），**不校验存在性**；" +
+      "`id` 只校验形态（`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`，装备 id 为库内 UUID 或旧基础件 key），**不校验存在性**；" +
       "同 id 重复保存是幂等的（UPSERT），不会报 409。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "内观目标：`cloth:cloth_1` / `weapon:weapon_1` / `fashion:cloth_2`" })
+  @ApiParam({
+    name: "id",
+    description: "内观目标：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（UUID 或旧基础件 key）",
+  })
   @ApiDataResponse(EquipInAlignDto, { description: "保存后的内观几何" })
   save(@Param("id") id: string, @Body() dto: SaveEquipInAlignDto, @CurrentUser() actor: AuthenticatedUser): EquipInAlignDto {
     return this.equipInAlignService.save(id, dto, actor);

@@ -11,9 +11,15 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 
 import type { AlignEquipmentRow } from "../admin/src/pages/equipAlign/equipment-map.ts";
 import { ALIGN_SLOTS, toLibraryEquipment } from "../admin/src/pages/equipAlign/equipment-map.ts";
+import { pointToNormalized, pointsToWorkbench } from "../admin/src/pages/equipAlignIn/points.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 let passed = 0;
 function ok(name: string, fn: () => void) {
@@ -97,6 +103,66 @@ ok("manual 恒为 false（出厂语义：没手调过；绝对位置由页面按
 
 ok("只拉 cloth / weapon 两种部位（对齐 id 只认这两个前缀 + role）", () => {
   assert.deepEqual([...ALIGN_SLOTS], ["cloth", "weapon"]);
+});
+
+// ---- 内观工作台的 300×310 基准框与底边锚点（与客户端 RoleInfoDialog.prefab 同源）----
+const catalog = JSON.parse(readFileSync(path.join(ROOT, "admin/src/data/equip-align.catalog.json"), "utf8")) as {
+  inShow: Record<string, unknown> & {
+    displayRect: { center: [number, number]; size: [number, number] };
+    points: Array<{ name: string; pos: [number, number] }>;
+  };
+};
+const prefab = JSON.parse(
+  readFileSync(path.join(ROOT, "client/assets/ui/features/role/RoleInfoDialog.prefab"), "utf8"),
+) as Array<Record<string, any>>;
+const transformOf = (node: Record<string, any>) =>
+  prefab[node._components.find((c: { __id__: number }) => prefab[c.__id__].__type__ === "cc.UITransform").__id__];
+const nodeOf = (name: string) => {
+  const index = prefab.findIndex((entry) => entry.__type__ === "cc.Node" && entry._name === name);
+  assert.ok(index >= 0, `RoleInfoDialog.prefab 找不到 ${name}`);
+  return prefab[index];
+};
+const slot = nodeOf("in_show_slot");
+const slotTransform = transformOf(slot);
+const slotSize: [number, number] = [slotTransform._contentSize.width, slotTransform._contentSize.height];
+
+ok("内观基准框尺寸与客户端 in_show_slot 一致（300×310），且清单不含背景 / 圆盘", () => {
+  assert.deepEqual(slotSize, [300, 310]);
+  assert.deepEqual(catalog.inShow.displayRect.size, slotSize);
+  assert.deepEqual(catalog.inShow.displayRect.center, [0, 0]);
+  assert.deepEqual(Object.keys(catalog.inShow).sort(), ["baseClothKey", "displayRect", "points"]);
+});
+
+ok("通用点位默认含手 / 头 / 脚，按显示区归一化存储、换算往返一致", () => {
+  const points = catalog.inShow.points;
+  assert.deepEqual(
+    points.map((point) => point.name),
+    ["手", "头", "脚"],
+  );
+  for (const point of points) {
+    assert.ok(Math.abs(point.pos[0]) <= 1 && Math.abs(point.pos[1]) <= 1, `${point.name} 点位应在显示区内`);
+  }
+  const displayRect = { center: [0, 0] as [number, number], size: [300, 310] as [number, number] };
+  const workbench = pointsToWorkbench(displayRect, points);
+  assert.deepEqual(workbench[0].pos, [-75, 20.15]);
+  assert.deepEqual(workbench[2].pos, [0, -155]);
+  for (let i = 0; i < points.length; i += 1) {
+    assert.deepEqual(pointToNormalized(displayRect, workbench[i].pos), points[i].pos);
+  }
+  // 显示区尺寸变化时点位按比例跟随，而不是写死游戏坐标
+  const bigger = { center: [10, 5] as [number, number], size: [600, 620] as [number, number] };
+  assert.deepEqual(pointsToWorkbench(bigger, points)[2].pos, [10, -305]);
+});
+
+ok("客户端内观节点锚点在底边中点 (0.5, 0)，默认位置 = 框底 (0, -155)", () => {
+  for (const name of ["cloth_in_show", "weapon_in_show"]) {
+    const node = nodeOf(name);
+    const transform = transformOf(node);
+    assert.deepEqual([transform._anchorPoint.x, transform._anchorPoint.y], [0.5, 0]);
+    assert.deepEqual([node._lpos.x, node._lpos.y], [0, -slotSize[1] / 2]);
+    // 底边锚点 + (0, 画布高/2) = 节点框中心，默认落点下框中心与 in_show_slot 中心重合
+    assert.equal(node._lpos.y + (transform._contentSize.height * 1) / 2, 0);
+  }
 });
 
 console.log(`\n${passed} 条通过`);
