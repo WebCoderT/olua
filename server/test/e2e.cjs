@@ -291,9 +291,9 @@ async function runSuite(baseUrl) {
   checkEqual(list.body.data[0].online, true, "列表带在线标记");
 
   const detail = await call("GET", `/api/roles/${role1Id}`, { token });
-  // #1837 起初始背包形状归服务端：6 行 × 11 列全空格（不再是无行的空数组），「空」= 没有任何物品
-  checkEqual(detail.body.data.data.bag.length, 6, "详情含完整 data（#1837 建号即 6 行背包）");
-  checkEqual(detail.body.data.data.bag.flat().filter(Boolean).length, 0, "初始背包 66 格全空（#597 口径：没有任何物品）");
+  // #1837 起初始背包形状归服务端：7 行 × 11 列全空格（不再是无行的空数组），「空」= 没有任何物品
+  checkEqual(detail.body.data.data.bag.length, 7, "详情含完整 data（#1837 建号即 7 行背包）");
+  checkEqual(detail.body.data.data.bag.flat().filter(Boolean).length, 0, "初始背包 77 格全空（#597 口径：没有任何物品）");
   checkEqual(JSON.stringify(detail.body.data.data.equipments), "{}", "详情含装备槽（#597 起初始装备为空）");
 
   const missingDetail = await call("GET", "/api/roles/nope", { token });
@@ -431,7 +431,7 @@ async function runSuite(baseUrl) {
 
   const roleDetail = await call("GET", `/api/admin/roles/${role1Id}`, { token: adminToken, zoneId: ADMIN_ZONE });
   checkEqual(roleDetail.body.data.name, "小明", "管理端角色详情");
-  checkEqual(roleDetail.body.data.data.bag.flat().filter(Boolean).length, 0, "管理端角色详情含完整 data（初始背包 66 格全空）");
+  checkEqual(roleDetail.body.data.data.bag.flat().filter(Boolean).length, 0, "管理端角色详情含完整 data（初始背包 77 格全空）");
   checkEqual(roleDetail.body.data.accountName, "player001", "管理端角色详情带账号名");
 
   const createdTitle = await call("POST", "/api/admin/titles", {

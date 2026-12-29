@@ -63,7 +63,7 @@ try {
   check(/moneyItems[\s\S]*\.forEach\(/.test(sellable), "可售清单追加货币道具");
   check(/fashionData[\s\S]*\.forEach\(/.test(sellable), "货币道具段排在时装段之前（不参与时装按价重排）");
 
-  const mallDialog = read("client/assets/ui/components/dialogs/MallDialog.ts");
+  const mallDialog = read("client/assets/ui/features/mall/MallDialog.ts");
   check(/isMoneyItem\(good\)[\s\S]{0,80}mall_good_kind_money/.test(mallDialog), "商城卡片类别行按货币道具显示");
 
   const texts = read("client/assets/configs/texts.ts");

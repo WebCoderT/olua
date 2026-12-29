@@ -32,11 +32,11 @@ try {
 
 // 2. 固定页签调用点：bindStatic 且不再传 texts
 const STATIC_CALLS = [
-  "assets/ui/components/dialogs/AchievementDialog.ts",
-  "assets/ui/components/dialogs/SocialDialog.ts",
-  "assets/ui/components/dialogs/PartyDialog.ts",
-  "assets/ui/components/dialogs/ReportDialogBody.ts",
-  "assets/ui/components/dialogs/LeaderboardDialog.ts",
+  "assets/ui/features/growth-wardrobe/AchievementDialog.ts",
+  "assets/ui/features/social/SocialDialog.ts",
+  "assets/ui/features/social/PartyDialog.ts",
+  "assets/ui/features/shell/ReportDialogBody.ts",
+  "assets/ui/features/social/LeaderboardDialog.ts",
 ];
 for (const rel of STATIC_CALLS) {
   const src = read(rel);
@@ -46,18 +46,18 @@ for (const rel of STATIC_CALLS) {
 
 // 3. 动态页签保留 setup（防止误伤）
 const DYNAMIC_CALLS = [
-  "assets/ui/components/dialogs/LotteryDialog.ts",
-  "assets/ui/components/dialogs/GrowthWardrobeDialog.ts",
+  "assets/ui/features/lottery/LotteryDialog.ts",
+  "assets/ui/features/growth-wardrobe/GrowthWardrobeDialog.ts",
 ];
 for (const rel of DYNAMIC_CALLS) {
   check(`${rel} 保留动态 setup`, /\.setup\s*\(\s*\{[\s\S]{0,400}?texts\s*:/.test(read(rel)));
 }
 
 // 4. 动态角标读 prefab 原文案，不再读刚删掉的静态配置字段
-const strip = read("assets/ui/components/dialogs/TabStrip.ts");
+const strip = read("assets/ui/features/tab/TabStrip.ts");
 check("TabStrip 暴露 bakedText", /public\s+bakedText\s*\(/.test(strip));
 check("bindStatic 抓 prefab 原文案", /bakedTexts\.set\(\s*keys\[i\]/.test(strip));
-const chatSrc = read("assets/ui/components/dialogs/ChatDialog.ts");
+const chatSrc = read("assets/ui/features/social/ChatDialog.ts");
 check("动态角标不再读 chatTexts.tabs", !/const\s+base\s*=\s*texts\.tabs\[/.test(chatSrc));
 check("chip 文案不再读 chatTexts.tabs", !/chipLabel\.string\s*=\s*`\$\{texts\.tabs\[/.test(chatSrc));
 

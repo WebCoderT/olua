@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, instantiate, isValid, Label, Node, Prefab, ScrollView, UIOpacity } from "cc";
+import { _decorator, Button, Component, EventTouch, instantiate, isValid, Label, Node, Prefab, ScrollView, UIOpacity } from "cc";
 import GameUiHelper from "./helpers/GameUiHelper";
 import { occupations } from "../configs/role";
 import StorageManager from "./core/StorageManager";
@@ -12,19 +12,14 @@ import { RoleApi } from "./utils/net/Api";
 import type { RoleSummary } from "./utils/net/Api";
 import ApiError, { describeError, ApiErrorKind } from "./utils/net/ApiError";
 import { installNetwork, logoutToLogin, returnToLogin } from "./utils/net/NetworkSetup";
-import Session from "./utils/net/Session";
-import ZoneStore from "./core/ZoneStore";
 import { blockClickThrough } from "./utils/input/UiHit";
-import FloatingTextView from "./components/common/FloatingTextView";
+import FloatingTextView from "./features/base/FloatingTextView";
 import { roleLevelText } from "./core/role-level-text";
-import { T } from "../configs/tokens";
-import ConfirmDialog from "./components/dialogs/ConfirmDialog";
-import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
-import ToneButton from "./components/common/ToneButton";
-import RoleCard from "./components/common/RoleCard";
-import RolePreviewView from "./components/role/RolePreviewView";
-import CreateRoleDialog from "./components/dialogs/CreateRoleDialog";
-import Chip from "./components/common/Chip";
+import ConfirmDialogBody from "./features/shell/ConfirmDialogBody";
+import ToneButton from "./features/base/ToneButton";
+import RoleCard from "./features/card/RoleCard";
+import RolePreviewView from "./features/role/RolePreviewView";
+import CreateRoleDialog from "./features/role/CreateRoleDialog";
 const { ccclass, property } = _decorator;
 
 /** 角色卡节点名前缀（prefab 实例按角色改名，便于排查） */
@@ -39,15 +34,15 @@ const STAGE_CHAR_PREFIX = "role_stage_preview_";
 /**
  * 选角场景（登录后的角色列表 + 创建角色弹窗）
  *
- * **静态界面在场景里，不在代码里**：顶栏 / 底栏 / 左栏 / 中间舞台（底光 / 脚下环 /
- * 名牌）/ 右侧角色面板 / 滚动区网格 / 空状态壳全部烘进 `scenes/RoleSelector.scene`
- * （打开场景即所见即所得，几何 / 配色 / 文案全部来自 `configs/scenes.ts`（#1901 自 layout/ 迁入）
- * 的 roleSelectorLayout）。
+ * **静态界面在场景里，不在代码里**：底栏 / 中间舞台 / 右侧角色面板 / 滚动区网格 /
+ * 空状态壳 / 选中角色信息弹窗 / 删除确认框全部烘进 `scenes/RoleSelector.scene`
+ * （打开场景即所见即所得，几何 / 配色 / 文案全部由场景与 prefab 决定）。
  * 本组件用 `@property(Node)` 引用场景静态件，只做**接线与回填**（文案、显隐、事件），不拼装任何静态节点。
  *
  * 动态件均由 prefab 实例化（数据驱动 / 开关式内容；#2213 P0 压轴后不再运行时拼装）：
- * 角色卡（`RoleCard.prefab`）、左栏属性 chips（`lib/Chip.prefab`）、中间立绘（帧动画，按选中
- * 角色重建）、创建角色弹窗（`CreateRoleDialog.prefab`，点「创建」才 instantiate）。
+ * 角色卡（`RoleCard.prefab`）、中间立绘（帧动画，按选中角色重建）、创建角色弹窗
+ * （`CreateRoleDialog.prefab`，点「创建」才 instantiate）。
+ * 选中角色信息弹窗与删除确认框都是场景里静态放好的节点（默认隐藏），只切显隐并写文案，不 instantiate。
  *
  * 角色数据**以服务端为准**：进场景拉一次角色列表（概要），选角色时才拉完整数据写进本地缓存
  * （游戏内各处读角色是同步的，所以必须有一份本地完整数据，见 StorageManager.cacheRole）。
@@ -56,35 +51,23 @@ const STAGE_CHAR_PREFIX = "role_stage_preview_";
 @ccclass("RoleSelector")
 export class RoleSelector extends Component {
   /**
-   * 通用确认框**本体** prefab（#1578）：删角色前的确认框。
-   * 游戏内那份由 `Game.start` 注入，选角页没有 Game，所以这里也要注入一次。
-   * 未绑定时 ConfirmDialog 退回代码手拼（删角色的确认不能不出来）。
-   */
-  @property({ type: Prefab })
-  confirmDialogPrefab: Prefab | null = null;
-
-  /**
-   * 角色卡 prefab（`ui/prefabs/dialogs/RoleCard.prefab`，gen-role-card-prefab.cjs 生成）：
-   * 壳、底板两态、信息区文字、角标与删除按钮全在 prefab，本组件按角色列表
-   * `instantiate` 一份再调 RoleCard 的 setter 喂数据 —— 不再运行时拼装卡片。
+   * 角色卡 prefab（`ui/features/card/RoleCard.prefab`，静态 UI 由编辑器维护）：
+   * 壳、信息区文字与删除按钮全在 prefab，本组件按角色列表 `instantiate` 一份
+   * 再调 RoleCard 的 setter 喂数据 —— 不再运行时拼装卡片。
    */
   @property({ type: Prefab })
   roleCardPrefab: Prefab | null = null;
 
   /**
-   * 创建角色弹窗 prefab（`ui/prefabs/dialogs/CreateRoleDialog.prefab`，gen-role-selector-prefabs.cjs 生成）：
+   * 创建角色弹窗 prefab（`ui/features/role/CreateRoleDialog.prefab`，gen-role-selector-prefabs.cjs 生成）：
    * 面板 / 标题 / 分组小字 / 两行选项胶囊（两态烘死）/ 输入框 / 双按钮全在 prefab，
    * 点「创建角色」才 `instantiate` 一份，调 CreateRoleDialog.apply 接线 —— 不再运行时拼装。
    */
   @property({ type: Prefab })
   createRoleDialogPrefab: Prefab | null = null;
 
-  /** 左栏属性 chip prefab（`lib/Chip.prefab`）：底板 / 文字烘死，实例化后只 apply 文本 */
-  @property({ type: Prefab })
-  roleChipPrefab: Prefab | null = null;
-
   /**
-   * 角色立绘 prefab（`ui/prefabs/role/RolePreview.prefab`）：站立 / 展示 / 脚下特效三态烘死，
+   * 角色立绘 prefab（`ui/features/role/RolePreview.prefab`）：站立 / 展示 / 脚下特效三态烘死，
    * 这里只实例化并调 RolePreviewView 的动画与选中态接口（#2276）。
    */
   @property({ type: Prefab })
@@ -99,31 +82,38 @@ export class RoleSelector extends Component {
 
   //#region 场景静态件引用（场景形态见 gen-role-selector-prefabs.cjs；生成器按字段名接线）
 
-  /** 顶栏「区服 · 账号」标签（运行时按 ZoneStore / Session 回填） */
+  /**
+   * 删除角色用的全屏确认框（场景里静态放好的 `ConfirmDialog` 实例，缺省隐藏）：
+   * 标题 / 正文 / 确定 / 取消 / 关闭键都在它的 `ConfirmDialogBody` 组件里，本组件只切显隐与写文案。
+   */
   @property({ type: Node })
-  whoLabelNode: Node | null = null;
-  /** 顶栏退出登录（ghost 档） */
+  confirmDialogNode: Node | null = null;
+  /** 退出登录（ghost 档） */
   @property({ type: Node })
   logoutButtonNode: Node | null = null;
-  /** 左栏：说明 / 属性 chips 容器 */
-  @property({ type: Node })
-  heroSubNode: Node | null = null;
-  @property({ type: Node })
-  chipsNode: Node | null = null;
-  /** 左栏行动按钮：开始游戏（主档）+ 返回登录（ghost 档） */
+  /** 底部主行动按钮：进入游戏（主档） */
   @property({ type: Node })
   beginGameButtonNode: Node | null = null;
-  @property({ type: Node })
-  backToLoginButtonNode: Node | null = null;
-  /** 中间：立绘容器 + 脚下名牌（名牌缺省隐藏，选中角色时显隐与回填） */
+  /** 中间：立绘容器 */
   @property({ type: Node })
   stageCharNode: Node | null = null;
+
+  /**
+   * 选中角色信息弹窗（场景里的 `selected_role` 节点，缺省隐藏）：
+   * 选中角色后回填下面三个字段并显示它；点弹窗右上角关闭键 = 取消选中。
+   */
   @property({ type: Node })
-  stagePlateNode: Node | null = null;
+  selectedRoleDialogNode: Node | null = null;
+  /** 选中弹窗三行内容的值（对应「名称：/ 职业：/ 等级：」，只写 string） */
   @property({ type: Node })
-  stagePlateNameNode: Node | null = null;
+  selectedRoleNameNode: Node | null = null;
   @property({ type: Node })
-  stagePlateLevelNode: Node | null = null;
+  selectedRoleClassNode: Node | null = null;
+  @property({ type: Node })
+  selectedRoleLevelNode: Node | null = null;
+  /** 选中弹窗右上角关闭键（场景里的 `DialogCloseButton`，点击即取消选中） */
+  @property({ type: Node })
+  selectedRoleCloseButtonNode: Node | null = null;
   /** 右面板：管理按钮 / 滚动区 / 固定「创建角色」按钮 / 空状态壳 */
   @property({ type: Node })
   manageButtonNode: Node | null = null;
@@ -136,16 +126,13 @@ export class RoleSelector extends Component {
 
   //#endregion
 
-  /** 静态件的 Label 快捷取法（引用落点都是真节点，场景断言守着） */
-  private get whoLabel(): Label | null { return this.whoLabelNode?.getComponent(Label) ?? null; }
-  private get heroSub(): Label | null { return this.heroSubNode?.getComponent(Label) ?? null; }
-  private get stagePlateName(): Label | null { return this.stagePlateNameNode?.getComponent(Label) ?? null; }
-  private get stagePlateLevel(): Label | null { return this.stagePlateLevelNode?.getComponent(Label) ?? null; }
+  /** 选中弹窗三行内容的 Label 快捷取法（引用落点都是真节点，场景断言守着） */
+  private get selectedRoleName(): Label | null { return this.selectedRoleNameNode?.getComponent(Label) ?? null; }
+  private get selectedRoleClass(): Label | null { return this.selectedRoleClassNode?.getComponent(Label) ?? null; }
+  private get selectedRoleLevel(): Label | null { return this.selectedRoleLevelNode?.getComponent(Label) ?? null; }
 
   /** 创建角色弹窗：prefab 实例化后的组件句柄（点「创建」才建，取消 / 建号成功即销毁） */
   private createView: CreateRoleDialog | null = null;
-  /** 场景烘死的主角说明占位文案（清空选中态时恢复，不再从 configs/scenes 读） */
-  private heroSubBase = "";
   private ownerRoleSelectedId: string | null = null;
   /** 角色卡：角色 id → prefab 实例（节点 + RoleCard 数据接口 + 卡内立绘；列表重建时整表换新） */
   private cards: Map<string, RoleCardEntry> = new Map<string, RoleCardEntry>();
@@ -153,16 +140,14 @@ export class RoleSelector extends Component {
   private roleScrollContent: Node | null = null;
   /** 是否处于管理模式（「管理」按钮开关，开启后各角色卡中央出现删除按钮） */
   private manageMode = false;
-  /** 删除角色的确认弹窗（同一时刻只留一个；见 onDeleteRoleClick） */
-  private deleteConfirmDialog: ConfirmDialog | null = null;
+  /** 当前删除确认框正在询问的角色 id（null = 确认框未开） */
+  private pendingDeleteRoleId: string | null = null;
   /** 服务端返回的角色列表（本场景的展示来源；本地角色缓存只在进游戏时才写） */
   private roleSummaries: RoleSummary[] = [];
   /** 是否有请求在途（创建 / 进游戏），避免连点重复提交 */
   private busy = false;
 
   start() {
-    // 确认框本体 prefab（#1578）：删角色的二次确认在选角页，本场景自己注入（Game 不在场）
-    ConfirmDialogBody.setPrefab(this.confirmDialogPrefab);
     // 飘字 prefab（#2287）：本场景自己注入，createTip 走 prefab + View
     FloatingTextView.setPrefab(this.floatingTextPrefab);
     // 全局接线（幂等）：令牌失效回登录场景、请求失败统一飘字
@@ -180,21 +165,18 @@ export class RoleSelector extends Component {
     this.closeDeleteConfirm();
   }
 
-  /** 接线场景静态件：文案回填 + 事件绑定 + 动态容器就位（界面本体已在场景里，这里只接电） */
+  /** 接线场景静态件：事件绑定 + 动态容器就位（界面本体已在场景里，这里只接电） */
   private bindStaticView(): void {
-    const zoneName = ZoneStore.get()?.name ?? "";
-    const account = Session.account?.username ?? "";
-    this.heroSubBase = this.heroSub?.string ?? "";
-    if (this.whoLabel) this.whoLabel.string = getText("role_select_who", { zone: zoneName, account });
-    // 退出登录（两处：顶栏 + 左栏返回，先吊销令牌再回登录 —— 同一条终点）
+    // 退出登录（先吊销令牌再回登录）
     this.logoutButtonNode?.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
-    this.backToLoginButtonNode?.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
     this.beginGameButtonNode?.on(Node.EventType.TOUCH_END, () => this.beginGame(), this);
     this.setBeginGameEnabled(false);
     this.manageButtonNode?.on(Node.EventType.TOUCH_END, () => this.toggleManageRole(), this);
     this.createRoleButtonNode?.on(Node.EventType.TOUCH_END, () => this.createRoleUI(), this);
     // 滚动网格的内容容器（角色卡都挂它下面，Layout GRID 排布口径已烘进场景实例）
     this.roleScrollContent = this.roleScrollViewNode?.getComponent(ScrollView)?.content ?? null;
+    this.bindSelectedRoleDialog();
+    this.bindConfirmDialog();
   }
 
   /** 「开始游戏」：把选中角色同步到服务端（成为该账号的在线角色）并拉完整数据，然后进游戏场景 */
@@ -312,7 +294,7 @@ export class RoleSelector extends Component {
   /**
    * 实例化一张角色卡（`RoleCard.prefab`）并喂数据：立绘缩略（帧动画）+ 名字 + 职业/等级
    *
-   * 壳 / 底板两态 / 角标 / 删除按钮全在 prefab，这里只填数据与接线：往 preview 槽挂
+   * 壳 / 文字 / 删除按钮全在 prefab，这里只填数据与接线：往 preview 槽挂
    * 帧动画、绑整卡点击选中与删除按钮点击（stopPropagation 免得连带选中）。
    */
   private createRoleCard(role: RoleSummary): RoleCardEntry {
@@ -321,11 +303,8 @@ export class RoleSelector extends Component {
     node.name = `${ROLE_CELL_PREFIX}${role.id}`;
     const card = node.getComponent(RoleCard)!;
     card.setName(role.name);
-    // 职业：色点（职业色运行时覆盖 prefab 缺省）+ 职业名
     card.setClassName(occupations.get(role.occupation as OECCUPATION)?.name ?? "");
-    card.setDotColor(this.classColor(role.occupation));
     card.setLevel(roleLevelText(role));
-    card.setSelected(false);
     card.setDeleteVisible(false);
     // 立绘缩略（帧动画；槽位在 prefab 里，偏移已由槽位节点承担）
     let preview: Node | null = null;
@@ -344,13 +323,6 @@ export class RoleSelector extends Component {
       this.onDeleteRoleClick(role.id);
     }, this);
     return { node, card, preview };
-  }
-
-  /** 职业色（芯片 / 卡片色点共用） */
-  private classColor(occupation: string): Color {
-    if (occupation === OECCUPATION.FA) return T.classColor.mage;
-    if (occupation === OECCUPATION.DAO) return T.classColor.taoist;
-    return T.classColor.warrior;
   }
 
   /** 进游戏按钮可用 / 置灰（矢量按钮没有 Sprite，用半透明表达不可用） */
@@ -383,7 +355,7 @@ export class RoleSelector extends Component {
     return this.cards.get(roleId)?.preview ?? null;
   }
 
-  /** 点选角色：刷新左栏文案 / chips / 中间立绘 / 卡片选中态 */
+  /** 点选角色：回填选中弹窗 / 中间立绘 / 卡片选中态，并显示弹窗 */
   private onlineRole(roleId: string) {
     const previous = this.ownerRoleSelectedId;
     const summary = this.roleSummaries.find((item) => item.id === roleId);
@@ -397,45 +369,25 @@ export class RoleSelector extends Component {
   /**
    * 把某个角色设成「当前选中」并刷新界面（不碰帧动画，帧动画由 onlineRole / showOwnerRolesUI 负责）
    *
-   * 一个入口管全部视觉：左栏（名字 / 说明 / chips）、中间立绘与名牌、卡片的金边与角标、进游戏按钮。
+   * 一个入口管全部视觉：选中弹窗的名称 / 职业 / 等级、中间立绘、进游戏按钮。
    * 重复调用同一个 id 是幂等的（showOwnerRolesUI 重建列表后也走这里补状态）。
    */
   private selectRole(roleId: string): void {
     const summary = this.roleSummaries.find((item) => item.id === roleId);
     if (!summary) return;
     this.ownerRoleSelectedId = roleId;
-    const hero = roleSelectorLayout.hero;
-    if (this.heroSub) this.heroSub.string = getText(hero.sub.textKey, { level: summary.level });
-    this.renderChips(summary);
+    this.fillSelectedRoleDialog(summary);
     this.renderStageChar(summary);
-    this.cards.forEach((entry, id) => {
-      const selected = id === roleId;
-      entry.card.setSelected(selected);
-    });
     this.setBeginGameEnabled(true);
   }
 
-  /** 左栏属性 chips：职业 / 性别 / 等级，实例化 `lib/Chip.prefab` 后只写文本 */
-  private renderChips(role: RoleSummary | null): void {
-    const container = this.chipsNode;
-    if (!container) return;
-    container.removeAllChildren();
-    const prefab = this.roleChipPrefab;
-    if (!prefab) throw new Error("[role-selector] lib/Chip.prefab 未注入");
-    const texts: string[] = [];
-    if (role) {
-      texts.push(occupations.get(role.occupation as OECCUPATION)?.name ?? "");
-      texts.push(getText("role_select_chip_sex", { sex: getText(role.sex === SEX.GRIL ? "label_sex_girl" : "label_sex_boy") }));
-      texts.push(getText("role_select_chip_level", { level: role.level }));
-    }
-    // 容器挂了 Horizontal Layout（烘进场景），实例按 prefab 尺寸自动入列
-    texts.forEach((text) => {
-      const node = instantiate(prefab);
-      const chip = node.getComponent(Chip);
-      if (!chip || !chip.isComplete()) throw new Error("[role-selector] Chip @property 引用不全（文字）");
-      chip.apply(text);
-      container.addChild(node);
-    });
+  /** 选中弹窗：只改三个字段的值 + 切显隐（几何与文案标签都烘在场景里） */
+  private fillSelectedRoleDialog(role: RoleSummary | null): void {
+    if (this.selectedRoleName) this.selectedRoleName.string = role?.name ?? "";
+    if (this.selectedRoleClass) this.selectedRoleClass.string = role ? (occupations.get(role.occupation as OECCUPATION)?.name ?? "") : "";
+    if (this.selectedRoleLevel) this.selectedRoleLevel.string = role ? roleLevelText(role) : "";
+    const dialog = this.selectedRoleDialogNode;
+    if (dialog && isValid(dialog, true)) dialog.active = !!role;
   }
 
   /** 中间立绘：按选中角色重建（脚下特效随展示帧一起播） */
@@ -444,31 +396,21 @@ export class RoleSelector extends Component {
     const container = this.stageCharNode;
     if (!container) return;
     container.removeAllChildren();
-    if (!role) {
-      if (this.stagePlateNode) this.stagePlateNode.active = false;
-      return;
-    }
+    if (!role) return;
     // 舞台大立绘是纯展示（选角在右侧卡片上点）：不绑点击命中，否则放大后的透明命中区
     // 会独占左栏按钮右半边的 TOUCH_START，进游戏按钮点不动也没有缩放反馈
     const preview = this.instantiateRolePreview(`${STAGE_CHAR_PREFIX}${role.id}`, role.occupation, role.sex, false, layout.scale);
     container.addChild(preview);
     const view = preview.getComponent(RolePreviewView)!;
     view.setSelected(true, role.occupation, role.sex);
-    if (this.stagePlateNode) this.stagePlateNode.active = true;
-    if (this.stagePlateName) this.stagePlateName.string = role.name;
-    if (this.stagePlateLevel) this.stagePlateLevel.string = roleLevelText(role);
   }
 
-  /** 复位角色选中态：左栏回占位、chips 回空、立绘与名牌隐藏、进游戏按钮置灰（选中角色被删除后调用） */
+  /** 复位角色选中态：收起选中弹窗并清空字段、立绘回空、进游戏按钮置灰（关弹窗 / 选中角色被删除后调用） */
   clearSelectedRole() {
     if (this.ownerRoleSelectedId) this.setRoleSelected(this.ownerRoleSelectedId, false);
     this.ownerRoleSelectedId = null;
-    if (this.heroSub) this.heroSub.string = this.heroSubBase;
-    this.renderChips(null);
+    this.fillSelectedRoleDialog(null);
     this.renderStageChar(null);
-    this.cards.forEach((entry) => {
-      entry.card.setSelected(false);
-    });
     this.setBeginGameEnabled(false);
   }
 
@@ -501,10 +443,82 @@ export class RoleSelector extends Component {
   }
 
   /**
-   * 删除按钮点击：弹确认框（通用 ConfirmDialog，全屏模态）
+   * 选中角色弹窗一次性接线：点右上角关闭键 = 取消选中
+   *
+   * 弹窗本体与关闭键都由编辑器拖入（不按节点名/路径查找）；
+   * 面板停触摸冒泡 + blockClickThrough 防止点击穿透到下层角色卡。
+   */
+  private bindSelectedRoleDialog(): void {
+    const node = this.selectedRoleDialogNode;
+    if (!node || !isValid(node, true)) {
+      console.warn("[role-selector] 场景选中角色弹窗未绑定");
+      return;
+    }
+    blockClickThrough(node);
+    node.on(Node.EventType.TOUCH_START, this.stopSelectedDialogTouchBubble, this);
+    node.on(Node.EventType.TOUCH_MOVE, this.stopSelectedDialogTouchBubble, this);
+    node.on(Node.EventType.TOUCH_END, this.stopSelectedDialogTouchBubble, this);
+    node.on(Node.EventType.TOUCH_CANCEL, this.stopSelectedDialogTouchBubble, this);
+    const close = this.selectedRoleCloseButtonNode;
+    if (close && isValid(close, true)) {
+      const button = close.getComponent(Button);
+      if (!button) {
+        throw new Error("[role-selector] selectedRoleCloseButtonNode 缺 cc.Button（请挂 DialogCloseButton.prefab 并拖入）");
+      }
+      SoundManager.bindClick(close);
+      blockClickThrough(close);
+      close.on(Button.EventType.CLICK, () => this.clearSelectedRole(), this);
+    } else {
+      console.warn("[role-selector] 场景选中角色弹窗关闭键未绑定");
+    }
+  }
+
+  /** 停住弹窗这次触摸的冒泡（不再传给下层的角色卡与按钮） */
+  private stopSelectedDialogTouchBubble(event: EventTouch): void {
+    event.propagationStopped = true;
+  }
+
+  /**
+   * 场景静态确认框一次性接线（标题 / 正文 / 双按钮 / 关闭键全在 ConfirmDialogBody 里）
+   *
+   * 全屏遮罩独占输入：触摸通道停冒泡 + 鼠标通道 blockClickThrough（与 ConfirmDialog 同口径），
+   * 按钮监听只挂一次，靠 pendingDeleteRoleId 记住当前询问的角色。
+   */
+  private bindConfirmDialog(): void {
+    const node = this.confirmDialogNode;
+    if (!node || !isValid(node, true)) {
+      console.warn("[role-selector] 场景 ConfirmDialog 节点未绑定：删角色时无法弹确认框");
+      return;
+    }
+    const view = node.getComponent(ConfirmDialogBody);
+    if (!view || !view.title || !view.message || !view.confirmButton || !view.cancelButton) {
+      throw new Error("[role-selector] 场景 ConfirmDialogBody 引用不全（标题 / 正文 / 确定 / 取消）");
+    }
+    blockClickThrough(node);
+    node.on(Node.EventType.TOUCH_START, this.stopConfirmTouchBubble, this);
+    node.on(Node.EventType.TOUCH_MOVE, this.stopConfirmTouchBubble, this);
+    node.on(Node.EventType.TOUCH_END, this.stopConfirmTouchBubble, this);
+    node.on(Node.EventType.TOUCH_CANCEL, this.stopConfirmTouchBubble, this);
+    const finish = (confirmed: boolean) => {
+      const roleId = this.pendingDeleteRoleId;
+      this.closeDeleteConfirm();
+      if (confirmed && roleId) void this.confirmDeleteRole(roleId);
+    };
+    view.confirmButton.onTap(() => finish(true), this);
+    view.cancelButton.onTap(() => finish(false), this);
+    view.closeButton?.onTap(() => finish(false), this);
+  }
+
+  /** 停住这次触摸的冒泡（不再传给下层的角色卡与按钮） */
+  private stopConfirmTouchBubble(event: EventTouch): void {
+    event.propagationStopped = true;
+  }
+
+  /**
+   * 删除按钮点击：显示场景里的 ConfirmDialog（全屏模态）
    *
    * 删除角色不可恢复，不让一次点击就生效：确认框写明角色名与后果，点「确定」才真删；
-   * 「取消」或点其它删除按钮（旧框先关）都不动数据。场景卸载 / 退出管理模式时也会收框。
+   * 「取消」/ 关闭键 / 点其它删除按钮（旧框先关）都不动数据。场景卸载 / 退出管理模式时也会收框。
    */
   private onDeleteRoleClick(roleId: string) {
     const summary = this.roleSummaries.find((item) => item.id === roleId);
@@ -513,31 +527,28 @@ export class RoleSelector extends Component {
       this.refreshDeleteButtons();
       return;
     }
+    const node = this.confirmDialogNode;
+    const view = node?.getComponent(ConfirmDialogBody);
+    if (!node || !view || !view.title || !view.message || !view.confirmButton || !view.cancelButton) {
+      throw new Error("[role-selector] 场景 ConfirmDialog 未绑定或 ConfirmDialogBody 引用不全");
+    }
     // 保险：上一颗确认框还挂着（连点别的删除按钮）先收掉，同一时刻只留一个
     this.closeDeleteConfirm();
-    const confirm = new ConfirmDialog({
+    view.setTexts({
       title: getText("role_delete_confirm_title"),
       message: getText("role_delete_confirm_text", { name: summary.name }),
-      confirmText: getText("label_role_delete"),
-      cancelText: getText("label_confirm_cancel"),
-      // 确定：真的删除（ConfirmDialog 先关自己再回调，这里只管清引用与发请求）
-      onConfirm: () => {
-        this.deleteConfirmDialog = null;
-        void this.confirmDeleteRole(roleId);
-      },
-      onCancel: () => {
-        this.deleteConfirmDialog = null;
-      },
+      confirm: getText("label_role_delete"),
+      cancel: getText("label_confirm_cancel"),
     });
-    this.deleteConfirmDialog = confirm;
-    // 确认框自身是全屏模态（盖住整个屏幕并独占输入，见 ConfirmDialog）：挂在树根最后 = 全屏最上层
-    this.node.addChild(confirm);
+    this.pendingDeleteRoleId = roleId;
+    node.active = true;
   }
 
-  /** 关掉删除确认弹窗（退出管理模式 / 场景卸载 / 重复弹出前调用；没开着时什么也不做） */
+  /** 关掉删除确认弹窗（退出管理模式 / 场景卸载 / 重复弹出前调用；只收起，不销毁场景静态节点） */
   private closeDeleteConfirm() {
-    this.deleteConfirmDialog?.destroy();
-    this.deleteConfirmDialog = null;
+    this.pendingDeleteRoleId = null;
+    const node = this.confirmDialogNode;
+    if (node && isValid(node, true)) node.active = false;
   }
 
   /** 真删：服务端成功 → 本地缓存与列表同步更新；失败则列表保持原样（提示由网络层给出） */

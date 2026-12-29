@@ -15,8 +15,8 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const TARGETS = [
-  "assets/ui/prefabs/dialogs/RankUpgradeDialog.prefab",
-  "assets/ui/prefabs/dialogs/TitleUpgradeDialog.prefab",
+  "assets/ui/features/growth-rank/RankUpgradeDialog.prefab",
+  "assets/ui/features/growth-title/TitleUpgradeDialog.prefab",
 ];
 const CARD_ROOT_FILEID = "DQJr9LuuRSXUGkGMMemuyd"; // Card.prefab 根节点 fileId（样例实例的 source）
 

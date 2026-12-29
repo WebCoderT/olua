@@ -36,7 +36,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const REPO = path.resolve(__dirname, "..");
-const GAME_MAP = path.join(REPO, "client/assets/ui/components/map/GameMap.ts");
+const GAME_MAP = path.join(REPO, "client/assets/ui/features/map-world/GameMap.ts");
 const POINT_MATH = path.join(REPO, "client/assets/ui/utils/map/MapPointMath.ts");
 const IMPORT_TOOL = path.join(REPO, "tools/import-map-resources.cjs");
 const CLIENT_ASSETS = path.join(REPO, "client/assets");
@@ -59,7 +59,7 @@ function read(file, label) {
 }
 
 function checkAnchoredBeforeAsset() {
-  const src = read(GAME_MAP, "client/assets/ui/components/map/GameMap.ts");
+  const src = read(GAME_MAP, "client/assets/ui/features/map-world/GameMap.ts");
   if (!src) return;
   const lines = src.split("\n");
   // #2294：样式 API 收进 prefab 组件载体 PrefabCarrierOps（view-bindings 只做零样式转发），GameMap 只能看到 prepareTiledRoot(this) 这次调用。
@@ -82,16 +82,16 @@ function checkAnchoredBeforeAsset() {
     }
   }
   if (anchorAt < 0) {
-    problem("client/assets/ui/components/map/GameMap.ts", 0, "地图节点必须在 tmxAsset 之前走 setAnchorPoint(0, 1)（或 view-bindings 的 prepareTiledRoot）：原点在左上角，Tiled 坐标才只差一次 y 取反");
+    problem("client/assets/ui/features/map-world/GameMap.ts", 0, "地图节点必须在 tmxAsset 之前走 setAnchorPoint(0, 1)（或 view-bindings 的 prepareTiledRoot）：原点在左上角，Tiled 坐标才只差一次 y 取反");
     return;
   }
   if (assetAt < 0) {
-    problem("client/assets/ui/components/map/GameMap.ts", 0, "找不到 tmxAsset 赋值 —— 地图构建方式变了，请同步改本审计的判据");
+    problem("client/assets/ui/features/map-world/GameMap.ts", 0, "找不到 tmxAsset 赋值 —— 地图构建方式变了，请同步改本审计的判据");
     return;
   }
   if (anchorAt > assetAt) {
     problem(
-      "client/assets/ui/components/map/GameMap.ts",
+      "client/assets/ui/features/map-world/GameMap.ts",
       anchorAt + 1,
       "锚点必须在 tmxAsset 赋值**之前**设：引擎在赋值时同步按当前锚点算图层锚点与顶点平移量，事后改只动本节点（= 地图整体偏半张图）",
     );
@@ -99,7 +99,7 @@ function checkAnchoredBeforeAsset() {
 }
 
 function checkLayerAnchorResync() {
-  const src = read(GAME_MAP, "client/assets/ui/components/map/GameMap.ts");
+  const src = read(GAME_MAP, "client/assets/ui/features/map-world/GameMap.ts");
   if (!src) return;
   const lines = src.split("\n");
   const isComment = (line) => /^\s*(\*|\/\/|\/\*)/.test(line);
@@ -108,7 +108,7 @@ function checkLayerAnchorResync() {
   const syncAt = lines.findIndex((line) => !isComment(line) && /_syncAnchorPoint\(\)/.test(line));
   if (syncAt < 0) {
     problem(
-      "client/assets/ui/components/map/GameMap.ts",
+      "client/assets/ui/features/map-world/GameMap.ts",
       0,
       "tmxAsset 赋值后没给图层重算 leftDownToCenter：建图时图层未启用、收不到 ANCHOR_CHANGED，瓦片会照旧铺在中心（坐标换算却已按左上角）→ 进图整屏黑。加 `for (const layer of tiledMap.getLayers()) (layer as any)._syncAnchorPoint();`",
     );
@@ -116,7 +116,7 @@ function checkLayerAnchorResync() {
   }
   if (syncAt < assetAt) {
     problem(
-      "client/assets/ui/components/map/GameMap.ts",
+      "client/assets/ui/features/map-world/GameMap.ts",
       syncAt + 1,
       "图层重算必须在 tmxAsset 赋值**之后**（赋值时才建出图层，之前还没有图层可重算）",
     );

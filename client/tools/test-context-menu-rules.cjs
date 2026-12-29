@@ -25,8 +25,8 @@ const check = (cond, label, detail) => {
 };
 
 const cfg = read("assets/configs/context-menu.ts");
-const bag = read("assets/ui/components/dialogs/BagDialog.ts");
-const prefab = JSON.parse(read("assets/ui/prefabs/dialogs/ContextMenuDialog.prefab"));
+const bag = read("assets/ui/features/bag/BagDialog.ts");
+const prefab = JSON.parse(read("assets/ui/features/shell/ContextMenuDialog.prefab"));
 
 // 1. 可用性表：装备整行 false，其他类只有 use / useAll 可为 true
 const equipRow = /\[GOOD_TYPE\.EQUIPMENT\]:\s*\{([^}]*)\}/.exec(cfg);
@@ -72,7 +72,7 @@ check(
 
 // 5. 几何常量彻底删除 + 摆位读真实尺寸（修点外部关不掉）
 check(!/CONTEXT_MENU_GEOMETRY|contextMenuHeight/.test(cfg), "configs 无几何常量与手算高度");
-const menuSrc = read("assets/ui/components/dialogs/ContextMenu.ts");
+const menuSrc = read("assets/ui/features/shell/ContextMenu.ts");
 check(!/CONTEXT_MENU_GEOMETRY|contextMenuHeight|GEOMETRY\./.test(menuSrc), "ContextMenu 不再引用几何常量");
 check(/getComponent\(Layout\)\?\.updateLayout\(true\)/.test(menuSrc), "摆位前强制 Layout 收拢");
 check(/menuSize\.width \/ 2/.test(menuSrc) && /menuSize\.height \/ 2/.test(menuSrc), "摆位读真实 contentSize");

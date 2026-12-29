@@ -239,33 +239,28 @@ export default class LayerManager {
   }
 
   /**
-   * 把弹窗浮到其它弹窗之上（后绘制在上，改兄弟序号即可）
+   * 把已登记的弹窗浮到其它弹窗之上（后绘制在上，改兄弟序号即可）
    *
-   * 入参可以是弹窗自身，也可以是弹窗里的任意节点（沿祖先找到所属弹窗）—— 后者给那些
-   * **把触摸收住、不让事件冒泡到弹窗根**的手势区域用（如背包网格，见 BagGridView.setupTouchOwnership）。
+   * 入参必须是弹窗根本身（聚焦提层由编辑器挂在弹窗根上的 `DialogFocusRaise` 触发）。
    *
    * 目标位置 = 当前**已登记弹窗**里最上层的那个所在位置，因此：
    * · 只在弹窗之间排序（不越过飘字提示/悬停详情这类临时层，它们仍盖在弹窗之上）；
    * · 已经在最上层时什么都不做（引擎按 index !== oldIndex 判断，这里提前返回省一次遍历）；
-   * · 不在任何弹窗里（HUD、临时层）的节点即使被点到也保持原位。
-   *
-   * 模态遮挡不受影响：遮罩命中最上层时，事件只在**它自己这条祖先链**上冒泡，
-   * 下面的弹窗是兄弟节点、不在冒泡链上（见 utils/input/UiHit / Pointer 的说明），
-   * 所以确认框、死亡遮罩打开期间点遮罩不会把下层弹窗提上来。
+   * · 未登记的节点（HUD / 临时层 / 场景内静态弹窗）返回 false，由调用方自行处理。
    */
-  static raiseDialog(node: Node) {
-    const dialog = this.findDialog(node);
-    if (!dialog) return;
-    const parent = dialog.parent;
-    if (!parent || !isValid(parent)) return;
-    const index = dialog.getSiblingIndex();
+  static raiseDialog(node: Node): boolean {
+    if (this.dialogNodes.indexOf(node) === -1) return false;
+    const parent = node.parent;
+    if (!parent || !isValid(parent)) return false;
+    const index = node.getSiblingIndex();
     let topIndex = -1;
     for (const item of this.dialogNodes) {
-      if (item === dialog || !isValid(item) || !item.active || item.parent !== parent) continue;
+      if (item === node || !isValid(item) || !item.active || item.parent !== parent) continue;
       topIndex = Math.max(topIndex, item.getSiblingIndex());
     }
-    if (topIndex <= index) return;
-    dialog["setSiblingIndex"](topIndex);
+    if (topIndex <= index) return true;
+    node["setSiblingIndex"](topIndex);
+    return true;
   }
 
   /**
@@ -284,16 +279,6 @@ export default class LayerManager {
     if (node.parent !== this.UILayer) return;
     const last = this.UILayer.children.length - 1;
     if (node.getSiblingIndex() !== last) node["setSiblingIndex"](last);
-  }
-
-  /** 取节点所在的弹窗：自身是弹窗就返回自身，否则沿祖先找最近的一个已登记弹窗，都没有返回 null */
-  private static findDialog(node: Node): Node | null {
-    let current: Node | null = node;
-    while (current && isValid(current)) {
-      if (this.dialogNodes.indexOf(current) !== -1) return current;
-      current = current.parent;
-    }
-    return null;
   }
 
   //#endregion

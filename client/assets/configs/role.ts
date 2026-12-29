@@ -102,7 +102,7 @@ export function setMpRecoverPerSecond(value: number): void {
  * 角色默认外观（未穿戴衣服时按性别回退）
  *
  * 字段与装备的外观字段同口径（out / outScale / outPositions）—— 于是「穿上衣服」与「脱下衣服回退默认身体」
- * 在 ui/components/role/RoleAppearance 里走的是同一套变换代码（缩放 + 按方向的位置）。
+ * 在 ui/features/role/RoleAppearance 里走的是同一套变换代码（缩放 + 按方向的位置）。
  * 目录若与另一套素材共用全局连续编号（如 role/girl 的帧号从 600 起），
  * 帧号基准要去 configs/animation.animationFrameBases 登记，否则整包片段切不出来（外观全空白）。
  */
@@ -215,7 +215,7 @@ roleInfoPositions.set(RELATION_SHIP.SELF, Vec2.ZERO.clone().set(-648, 324));
 roleInfoPositions.set(RELATION_SHIP.BROTHER, Vec2.ZERO.clone().set());
 
 // 背包插槽行数和列数
-export const bagRow = 6; // 6行（稿 05：11×6 = 66 格）
+export const bagRow = 7; // 7行（11×7 = 77 格，与服务端 BAG_ROWS 同值）
 export const bagCol = 11; // 11列
 
 /**

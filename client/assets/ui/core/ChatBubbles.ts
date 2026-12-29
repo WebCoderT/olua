@@ -1,6 +1,6 @@
 import { instantiate, Node, Prefab } from "cc";
 import { chatTexts as texts } from "../../configs/social";
-import ChatBubble from "../components/hud/ChatBubble";
+import ChatBubble from "../features/hud/ChatBubble";
 import type { ChatEntry } from "../utils/net/CombatChannel";
 import { hideStaticPreview } from "../utils/node/NodeTree";
 import LayerManager from "./LayerManager";

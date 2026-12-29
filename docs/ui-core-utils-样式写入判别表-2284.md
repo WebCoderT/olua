@@ -429,9 +429,9 @@ utils：17 文件 / 94 行；合法 79、误报 5、需收敛·已收敛 10、�
 
 ## 六、收敛改动（NetDiagnostics）
 
-- 新增 `ui/prefabs/hud/NetDiagnostics.prefab`（坐标 -948,524；TextLabel 字号 18 / 行高 22 /
+- 新增 `ui/features/map-world/NetDiagnostics.prefab`（坐标 -948,524；TextLabel 字号 18 / 行高 22 /
   字色 rgba(120,200,255,230)），幂等生成器 `client/tools/gen-net-diagnostics-prefab.cjs`；
-- 新增 `ui/components/hud/NetDiagnosticsView.ts`（只写 `label.string` 的视图组件）；
+- 新增 `ui/features/map-world/NetDiagnosticsView.ts`（只写 `label.string` 的视图组件）；
 - `NetDiagnostics.ts` 删掉 `new Node/addComponent/setPosition/fontSize/lineHeight/color/hudPosition`，
   改 `setPrefab` + `instantiate` + 缺件 fail-fast；
 - `Game.ts` / `Game.scene` 注入 prefab；catalog / baseline 登记；守点 `test-net-diagnostics-prefab.cjs`。

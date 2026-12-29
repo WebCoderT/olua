@@ -16,10 +16,10 @@ import { StatusBadge } from "../../../types/status";
 import { markClickThrough } from "../../utils/input/UiHit";
 import LayerManager from "../../core/LayerManager";
 import { uiTheme } from "../../../configs/theme";
-import FloatingTextView from "../../components/common/FloatingTextView";
-import SkillEffectView from "../../components/common/SkillEffectView";
-import StatusIconView from "../../components/common/StatusIconView";
-import { FloatScale, floatUpFade as opsFloatUpFade, restartTipVisual, placeNode } from "../../components/common/TipFxViewOps";
+import FloatingTextView from "../../features/base/FloatingTextView";
+import SkillEffectView from "../../features/base/SkillEffectView";
+import StatusIconView from "../../features/base/StatusIconView";
+import { FloatScale, floatUpFade as opsFloatUpFade, restartTipVisual, placeNode } from "../../features/base/TipFxViewOps";
 
 /**
  * 浮动提示样式（#1861 内联，原 configs/layout/hud.tipsLayout）：
@@ -264,7 +264,7 @@ export function createSkillEffect(name: string): Node {
   }
 
   /**
-   * 创建状态图标零件（头像下方状态图标条的一项，见 ui/components/hud/StatusIconBar）
+   * 创建状态图标零件（头像下方状态图标条的一项，见 ui/features/hud/StatusIconBar）
    * 图标来源为状态配置（configs/status 的 icon，resources 下精灵路径）；
    * 26×26 底板（深褐 + 1px line-3 金线框 + r1 圆角）与 20×20 图标槽烘在 StatusIcon.prefab（#2287）。
    */

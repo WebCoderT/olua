@@ -1,0 +1,282 @@
+import { applyIcon, placeNode, scaleNode, fitNode } from "../../helpers/parts/dialog-primitives";
+import { _decorator, Button, Component, Graphics, Label, Node, Prefab, Size, SpriteFrame, Vec2 } from "cc";
+import { fitContain } from "../../utils/layout/fit";
+
+const { ccclass, property, executeInEditMode } = _decorator;
+
+/**
+ * 小地图弹窗**本体**组件（视口 + 预览图 + 三层绘制层 + 提示行）
+ *
+ * 本体是 `ui/features/map-preview/MapPreviewDialog.prefab`（改版式在 Cocos 编辑器里改），由 Game 场景的
+ * `Game.mapPreviewDialogPrefab` 静态注入（与 DialogFrame / NpcDialog 同一套，不走 resources.load）。
+ * prefab 根即整窗（底板 / 关闭键 / 视口 / 提示行 / 世界地图按钮全烘在 prefab），不再套 DialogFrame 壳。
+ *
+ * ## 为什么预览图要按比例算
+ * `preview.jpg` 是地图像素的等比缩略（例 00000 = 512×392 ≈ 1.31），而内容区只有一块最大框
+ * （`previewMaxWidth/previewMaxHeight`，558×266 ≈ 2.10）。铺满必然横拉竖压（实测横向拉伸 32%），
+ * 所以最终尺寸 = `fitContain(图宽, 图高, 最大框)`：完整可见、不裁切、不拉伸，居中摆位不动。
+ * 框取的是内容区**实际可用高度**（头部下沿 205 → 面板底 -236），所以等比缩放后
+ * 横向或竖向**至少顶满一侧**（#1494：旧框 680×330 比可用区矮 90，图只占 64% 宽 + 下方留大片空）。
+ * 三层绘制层与预览图同尺寸 —— 它们的坐标换算本来就按自身 contentSize 走（见 MapPreviewDialog
+ * 的 createPreviewMapper），尺寸一变自然对齐。贴图直接挂在 preview 节点本身（其 cc.Sprite
+ * 烘在 prefab）；原先独立的 map_preview_sprite 子节点与提示行小圆图标已删，脚本不再持有其引用。
+ *
+ * ## 视口与缩放（#1506）
+ * `viewport` 是固定尺寸的裁剪窗（cc.Mask 烘进 prefab，运行时零补挂，#2213）；
+ * `preview` 是它的子节点，缩放/平移
+ * 直接改 preview 的 `scale` / `position`：
+ * - 放大后图溢出视口的部分被 Mask 裁掉，不会盖到标题栏；
+ * - 平移夹取（`clampPan`）：图比视口小的方向居中不动，比视口大的方向最多拖到图边贴住视口边。
+ * 缩放本身由弹窗驱动（滚轮 / 拖拽手势在 MapPreviewDialog，因为要区分「点击寻路」与「拖拽平移」），
+ * 这里只提供状态与几何约束；`onViewChanged` 供弹窗在视图变化后重排 NPC 名字、立即重绘点位。
+ *
+ * 提示行的位置 / 尺寸 / 字号 / 颜色全烘在 prefab（#2252）：容器 y 已烘死为 -150.5，
+ * 运行时不再按常量算位置，也不写任何静态样式 —— prefab 是唯一真相。
+ *
+ * 缩放约束 / 预览框上限的缺省值内联在本类（#1863）；prefab 里改 @property 即生效
+ * （executeInEditMode：所见即所得）。静态外观只读 prefab（#2252）。
+ */
+@ccclass("MapPreviewBody")
+@executeInEditMode
+export default class MapPreviewBody extends Component {
+  /** 由 Game 场景在 start 时把 prefab 注入进来（DialogFrame 同款静态引用） */
+  private static prefab: Prefab | null = null;
+  public static setPrefab(prefab: Prefab | null): void {
+    MapPreviewBody.prefab = prefab;
+  }
+  public static getPrefab(): Prefab | null {
+    return MapPreviewBody.prefab;
+  }
+
+  /** 裁剪视口（固定尺寸；预览图的父节点，cc.Mask 已烘进 prefab） */
+  @property({ type: Node })
+  public viewport: Node | null = null;
+  /** 预览图节点（Sprite，CUSTOM 尺寸；点击换算与三层绘制都以它为准，缩放/平移也作用在它身上） */
+  @property({ type: Node })
+  public preview: Node | null = null;
+  /** 路线指示线层（自动寻路期间画「角色 → 目标」） */
+  @property({ type: Graphics })
+  public routeLayer: Graphics | null = null;
+  /** 动态点位层（只画角色点；怪物红点只在常驻小地图 HUD 显示，弹窗不画） */
+  @property({ type: Graphics })
+  public dotsLayer: Graphics | null = null;
+  /**
+   * 静态标记层（NPC 白点 + 名称、刷怪区怪物名称；尺寸或缩放变化后由弹窗重建）
+   *
+   * 新版「根即整窗」prefab 删掉了这枚独立节点：留空即可，弹窗会自动把静态白点 / 角标
+   * 合绘进 `dotsLayer`，标签挂到 `preview` 下（同一坐标系，效果不变）。
+   */
+  @property({ type: Node })
+  public markerLayer: Node | null = null;
+  /**
+   * 静态标记文字的三枚模板（#2213）：NPC 朱红 / 传送点绿 / 刷怪区两行金。
+   * 字号、颜色、描边、行高全烘在各自 prefab，运行时只 instantiate + 写 string。
+   */
+  @property({ type: Prefab })
+  public npcLabelPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  public teleportLabelPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  public spawnAreaLabelPrefab: Prefab | null = null;
+  /** 说明文字节点（`TextLabel` 实例，直接挂在弹窗根下，文案由弹窗按 configs 写入；#2252 起不再有独立提示行容器） */
+  @property({ type: Node })
+  public hintLabelNode: Node | null = null;
+  /**
+   * 「世界地图」入口按钮（#1845，`ToneButton.prefab` 嵌套实例的占位节点）
+   *
+   * 摆位 / 文案 / 外观全在 prefab（生成器唯一来源）；运行时 MapPreviewDialog 按节点取
+   * `ToneButton` 组件接线（跨 prefab 组件引不到 → 按 #1813 口径存节点现取）。
+   * 降级路径（prefab 不可用）没有这枚按钮，世界地图走 M 键。
+   */
+  @property({ type: Node })
+  public worldMapButton: Node | null = null;
+  /** 右上角关闭键（`DialogCloseButton.prefab` 的 cc.Button，编辑器拖入后走统一关闭广播） */
+  @property({ type: Button })
+  public closeButton: Button | null = null;
+  /** `hintLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get hintLabel(): Label | null {
+    return this.hintLabelNode?.getComponent(Label) ?? null;
+  }
+
+  /** 契约字段名单（告警文案用，按 @property 声明顺序） */
+  public static readonly contractFields = [
+    "viewport",
+    "preview",
+    "routeLayer",
+    "dotsLayer",
+    "npcLabelPrefab",
+    "teleportLabelPrefab",
+    "spawnAreaLabelPrefab",
+    "hintLabelNode",
+    "worldMapButton",
+    "closeButton",
+  ] as const;
+
+  /** 契约节点名单（告警文案用） */
+  public static get contractNames(): string {
+    return MapPreviewBody.contractFields.join(" / ");
+  }
+
+  /** 缺失的 @property 名单（fail-fast 只报真正没拖入的那几件，不刷整份清单） */
+  public missingRefs(): string[] {
+    return MapPreviewBody.contractFields.filter((key) => !this[key]);
+  }
+
+  /**
+   * prefab 引用是否齐全（#1857：此前 Dialog 只检 5 个，提示行与世界地图按钮
+   * 缺引用时仍半残渲染 —— 提示行静默空白、世界地图按钮点了没反应且无告警）。
+   */
+  public isComplete(): boolean {
+    return this.missingRefs().length === 0;
+  }
+
+  //#region 几何约束（fitContain / clampPan 用；静态外观已烘进 prefab，#2252）
+
+  /** 预览区最大宽（图片按比例 contain 进这块框；同时是视口宽） */
+  @property
+  public previewMaxWidth: number = 558;
+  /** 预览区最大高（同时是视口高） */
+  @property
+  public previewMaxHeight: number = 266;
+
+  //#endregion
+
+  //#region 缩放（#1506；缺省值 = 旧配置读数，#1863 内联）
+
+  /** 缩放下限（1 = fitContain 后的初始视图：图已至少铺满一侧，再缩小只会露空白） */
+  @property
+  public zoomMin: number = 1;
+  /** 缩放上限（足够把出生城广场那簇 NPC 拉开到名字互不重叠） */
+  @property
+  public zoomMax: number = 4;
+  /** 滚轮一格的增量（乘以当前 zoom，越放大手感越粗） */
+  @property
+  public zoomStep: number = 0.15;
+
+  //#endregion
+
+  /** 视图（缩放/平移）变化后的回调：弹窗用它重排 NPC 名字、立即重绘动态点位 */
+  public onViewChanged: (() => void) | null = null;
+
+  /** 当前预览区实际尺寸（未装图时 = 最大框；宽高分开存，避免依赖 Size 的可变 API） */
+  private currentWidth = 558;
+  private currentHeight = 266;
+  /** 当前缩放倍数（1 = 初始视图） */
+  private zoom = 1;
+  /** 预览图相对视口中心的平移（视口坐标系像素） */
+  private panX = 0;
+  private panY = 0;
+
+  protected onLoad() {
+    this.setPreviewSize(this.currentWidth, this.currentHeight);
+  }
+
+  /** 提示行文案（业务文案在 configs/texts 或布局配置，本组件只写 string） */
+  public setHint(text: string): void {
+    if (this.hintLabel) this.hintLabel.string = text;
+  }
+
+  /** 当前缩放倍数（1 = 初始视图） */
+  public getZoom(): number {
+    return this.zoom;
+  }
+
+  /** 视图是否处于初始状态（未放大、未平移） */
+  public isDefaultView(): boolean {
+    return this.zoom <= this.zoomMin && this.panX === 0 && this.panY === 0;
+  }
+
+  /**
+   * 以视口内某点为锚缩放（滚轮）：缩放前后**锚点下的地图点保持不动**
+   *
+   * 推导：视口局部坐标 p 对应的图内局部点 = (p - pan) / zoom。要让它在 zoom' 下仍落在 p：
+   * pan' = p - (p - pan) × (zoom'/zoom)。
+   *
+   * @param anchor 视口局部坐标（相对视口中心）
+   * @param factor 缩放系数（>1 放大、<1 缩小；最终夹在 zoomMin~zoomMax）
+   */
+  public zoomAt(anchor: Vec2, factor: number): void {
+    const next = Math.min(this.zoomMax, Math.max(this.zoomMin, this.zoom * factor));
+    if (Math.abs(next - this.zoom) < 1e-6) return;
+    const ratio = next / this.zoom;
+    this.panX = anchor.x - (anchor.x - this.panX) * ratio;
+    this.panY = anchor.y - (anchor.y - this.panY) * ratio;
+    this.zoom = next;
+    this.applyView();
+  }
+
+  /** 平移视图（拖拽）：位移是视口坐标系像素（超出边界由 clampPan 夹住） */
+  public panBy(dx: number, dy: number): void {
+    if (dx === 0 && dy === 0) return;
+    this.panX += dx;
+    this.panY += dy;
+    this.applyView();
+  }
+
+  /** 复位视图（装图后调：回到 fitContain 的初始视图，缩放 1、平移 0） */
+  public resetView(): void {
+    this.zoom = this.zoomMin;
+    this.panX = 0;
+    this.panY = 0;
+    this.applyView();
+  }
+
+  /**
+   * 装载预览图并按图比例定尺寸（弹窗在贴图加载完成后调用）
+   *
+   * 图尺寸非法（拿不到 originalSize）时退回最大框 —— 与改造前「铺满」的表现一致，
+   * 不会因为一张坏图把预览区变成 0×0。换图后视图复位（新图的初始视图是「铺满一侧」）。
+   *
+   * @param frame 已加载的预览图
+   * @returns 应用后的实际尺寸
+   */
+  public applyFrame(frame: SpriteFrame): Size {
+    // 贴图直接挂在 preview 节点本身（prefab 里给 map_preview 加 cc.Sprite，尺寸烘死由 resize 接管）；
+    // 原先独立的 map_preview_sprite 子节点已删，这里从 preview 现取 Sprite。
+    applyIcon(this.preview, frame);
+    const src = frame.originalSize;
+    const fit = fitContain(src.width, src.height, this.previewMaxWidth, this.previewMaxHeight);
+    const width = fit.width > 0 ? fit.width : this.previewMaxWidth;
+    const height = fit.height > 0 ? fit.height : this.previewMaxHeight;
+    this.zoom = this.zoomMin;
+    this.panX = 0;
+    this.panY = 0;
+    this.setPreviewSize(width, height);
+    return Size.ZERO.clone().set(width, height);
+  }
+
+  /** 把预览图与三层绘制层一起设成同一尺寸（层跟随图，坐标换算才不会错位），并重算视图夹取 */
+  public setPreviewSize(width: number, height: number): void {
+    this.currentWidth = width;
+    this.currentHeight = height;
+    this.resize(this.preview, width, height);
+    this.resize(this.routeLayer ? this.routeLayer.node : null, width, height);
+    this.resize(this.dotsLayer ? this.dotsLayer.node : null, width, height);
+    this.resize(this.markerLayer, width, height);
+    this.applyView();
+  }
+
+  /** 把缩放/平移落到预览图（并夹住越界），最后通知弹窗视图变了 */
+  private applyView(): void {
+    this.zoom = Math.min(this.zoomMax, Math.max(this.zoomMin, this.zoom));
+    this.clampPan();
+    if (this.preview) {
+      scaleNode(this.preview, this.zoom, this.zoom, 1);
+      placeNode(this.preview, this.panX, this.panY, 0);
+    }
+    this.onViewChanged?.();
+  }
+
+  /** 平移夹取：图比视口小的方向居中不动，比视口大的方向最多拖到图边贴住视口边 */
+  private clampPan(): void {
+    const maxX = Math.max(0, (this.currentWidth * this.zoom - this.previewMaxWidth) / 2);
+    const maxY = Math.max(0, (this.currentHeight * this.zoom - this.previewMaxHeight) / 2);
+    this.panX = Math.min(maxX, Math.max(-maxX, this.panX));
+    this.panY = Math.min(maxY, Math.max(-maxY, this.panY));
+  }
+
+  private resize(node: Node | null, width: number, height: number): void {
+    if (!node) return;
+    fitNode(node, width, height);
+  }
+}

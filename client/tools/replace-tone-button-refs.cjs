@@ -22,7 +22,7 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const ASSETS = path.join(ROOT, "assets");
-const LIB = path.join(ASSETS, "ui/prefabs/lib");
+const LIB = path.join(ASSETS, "ui/features/base");
 const PRIMARY = "86f5e5ce-e290-44bb-b7c3-93cc9d33ab5c";
 /** 10 枚档位按钮的 uuid（迁移时可能出现在磁盘上，含已删除的 9 份的 meta uuid） */
 const ALL_BUTTON_UUIDS = new Set([

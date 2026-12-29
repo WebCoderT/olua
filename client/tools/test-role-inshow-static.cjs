@@ -28,10 +28,10 @@ const check = (cond, label, detail) => {
   console.error(`  [!!] ${label}${detail ? "：" + detail : ""}`);
 };
 
-const prefab = JSON.parse(read("assets/ui/prefabs/dialogs/RoleInfoDialog.prefab"));
-const bodySrc = read("assets/ui/components/dialogs/RoleInfoBody.ts");
-const viewSrc = read("assets/ui/components/panel/RoleInShowView.ts");
-const dialogSrc = read("assets/ui/components/dialogs/RoleInfoDialog.ts");
+const prefab = JSON.parse(read("assets/ui/features/role/RoleInfoDialog.prefab"));
+const bodySrc = read("assets/ui/features/role/RoleInfoBody.ts");
+const viewSrc = read("assets/ui/features/role/RoleInShowView.ts");
+const dialogSrc = read("assets/ui/features/role/RoleInfoDialog.ts");
 
 // 1. prefab 节点 + 引用
 const nodeByName = (name) =>
@@ -77,7 +77,7 @@ check(/new RoleInShowView\(role, clothNode, weaponNode\)/.test(dialogSrc), "crea
 check(/缺 cloth_in_show \/ weapon_in_show 引用/.test(dialogSrc), "缺引用 fail-fast");
 
 // 4b. ItemFxVisual 已移除，三件套拆成独立 prefab
-const libDir = path.join(ROOT, "assets/ui/prefabs/lib");
+const libDir = path.join(ROOT, "assets/ui/features/base");
 check(!fs.existsSync(path.join(libDir, "ItemFxVisual.prefab")), "ItemFxVisual.prefab 已移除");
 for (const n of ["DragGhost", "DragHighlight", "UpgradeEffect"]) {
   check(fs.existsSync(path.join(libDir, n + ".prefab")), n + ".prefab 存在");

@@ -104,26 +104,26 @@ check(roleLevelText({ reborn: 0, level: 1 }) === "0转1级[1级]", "缺 totalLev
 
 //#region 2. 六处显示点都走单一出口（谁自己拼「N转」，谁就会漂）
 const displayPoints = [
-  ["HUD 信息栏", "client/assets/ui/components/hud/RoleInfoBar.ts", /this\.levelLabel\.string = roleLevelText\(role\);/],
+  ["HUD 信息栏", "client/assets/ui/features/hud/RoleInfoBar.ts", /this\.levelLabel\.string = roleLevelText\(role\);/],
   ["选角角色卡", "client/assets/ui/RoleSelector.ts", /card\.setLevel\(roleLevelText\(role\)\);/],
-  ["选角立绘名牌", "client/assets/ui/RoleSelector.ts", /this\.stagePlateLevel\.string = roleLevelText\(role\);/],
-  ["排行榜数值行", "client/assets/ui/components/dialogs/LeaderboardDialog.ts", /roleLevelText\(\{ reborn: entry\.reborn, level: entry\.currentLevel, totalLevel: entry\.level \}\)/],
-  ["帮会成员行", "client/assets/ui/components/dialogs/GuildPanel.ts", /roleLevelText\(\{ reborn: item\.reborn, level: item\.level, totalLevel: item\.totalLevel \}\)/],
-  ["社交好友行", "client/assets/ui/components/dialogs/SocialDialog.ts", /roleLevelText\(\{ reborn: entry\.reborn, level: entry\.level, totalLevel: entry\.totalLevel \}\)/],
-  ["队伍成员行", "client/assets/ui/components/dialogs/PartyDialog.ts", /roleLevelText\(\{ reborn: member\.reborn, level: member\.level, totalLevel: member\.totalLevel \}\)/],
+  ["选角选中弹窗等级", "client/assets/ui/RoleSelector.ts", /this\.selectedRoleLevel\.string = role \? roleLevelText\(role\) : "";/],
+  ["排行榜数值行", "client/assets/ui/features/social/LeaderboardDialog.ts", /roleLevelText\(\{ reborn: entry\.reborn, level: entry\.currentLevel, totalLevel: entry\.level \}\)/],
+  ["帮会成员行", "client/assets/ui/features/social/GuildPanel.ts", /roleLevelText\(\{ reborn: item\.reborn, level: item\.level, totalLevel: item\.totalLevel \}\)/],
+  ["社交好友行", "client/assets/ui/features/social/SocialDialog.ts", /roleLevelText\(\{ reborn: entry\.reborn, level: entry\.level, totalLevel: entry\.totalLevel \}\)/],
+  ["队伍成员行", "client/assets/ui/features/social/PartyDialog.ts", /roleLevelText\(\{ reborn: member\.reborn, level: member\.level, totalLevel: member\.totalLevel \}\)/],
 ];
 for (const [label, file, rule] of displayPoints) {
   check(rule.test(read(file)), `${label}走 roleLevelText`);
 }
 // 没有任何一处自己拼「X转Y级」（历史写法已全部下线）
 const offenders = [];
-for (const file of ["client/assets/ui/components/hud/RoleInfoBar.ts", "client/assets/ui/RoleSelector.ts"]) {
+for (const file of ["client/assets/ui/features/hud/RoleInfoBar.ts", "client/assets/ui/RoleSelector.ts"]) {
   const src = read(file);
   if (/\$\{[^}]*reborn[^}]*\}转/.test(src)) offenders.push(file);
 }
 check(offenders.length === 0, "没有显示点手拼「${reborn}转…」", offenders.join(", "));
 // 旧文案 key 已下线（改成整串后它只会多出一个「级」）
-check(!read("client/assets/configs/texts.ts").includes("role_select_level_suffix"), "role_select_level_suffix 已下线（角色卡 / 名牌改用统一格式）");
+check(!read("client/assets/configs/texts.ts").includes("role_select_level_suffix"), "role_select_level_suffix 已下线（角色卡 / 选中弹窗改用统一格式）");
 // 说明句与 chip 是用户明确保留的两处：仍只显示当前等级
 check(/role_select_sub: "[^"]*\{level\}/.test(read("client/assets/configs/texts.ts")), "选角左栏说明句保持「N 级」（用户明确保留）");
 //#endregion

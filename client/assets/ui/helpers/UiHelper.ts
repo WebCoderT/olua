@@ -15,7 +15,7 @@
  */
 import { EditBox, Node, SpriteFrame } from "cc";
 import { designResolution } from "../utils/layout/ScreenLayout";
-import { loadSpriteFrame } from "../components/common/SpriteResourceOps";
+import { loadSpriteFrame } from "../features/base/SpriteResourceOps";
 
 export default class UiHelper {
   /**

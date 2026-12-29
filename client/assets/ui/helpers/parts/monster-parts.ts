@@ -7,8 +7,8 @@
 
 
 import { Animation, BoxCollider2D, CircleCollider2D, instantiate, isValid, Node, PolygonCollider2D, Prefab } from "cc";
-import MapEntity from "../../components/map/MapEntity";
-import AnimationHelper from ".././AnimationHelper";
+import MapEntity from "../../features/map-world/MapEntity";
+import AnimationHelper from "../AnimationHelper";
 import type { Monster } from "../../../types/monster";
 import type { NPC, MapTeleportPoint } from "../../../types/map";
 import {
@@ -18,7 +18,7 @@ import {
   drawPolygonRange as opsDrawPolygonRange,
   drawCircleRange as opsDrawCircleRange,
   spawnMapEntity as opsSpawnMapEntity,
-} from "../../components/map/MapVisualOps";
+} from "../../features/map-world/MapVisualOps";
 import { debugConfig } from "../../../configs/debug";
 // #2294 零豁免：头顶锚点摆位实现归 prefab 组件载体，本文件只做零样式转发。
 export { placeMonsterHeadAnchors } from "../../carriers/PrefabCarrierOps";

@@ -30,8 +30,6 @@ export enum EQUIPMENT_TYPE {
   HELMET = "helmet", // 头盔
   NECKLACE = "necklace", // 项链
   RING = "ring", // 戒指
-  SCAPULAR = "scapular", // 肩胛
-  SHINGUARD = "shinguard", // 护腿
   SHOES = "shoes", // 鞋子
   WEAPON = "weapon", // 武器
   WRISTBAND = "wristband", // 护腕
@@ -112,7 +110,7 @@ export interface Good extends CommonAttributes {
  * 外观变换（装备与角色默认外观共用）
  *
  * 应用在**外观节点**上的缩放与按方向的位置。Equipment 与 configs/role 的 RoleDefaultCloth 都满足它，
- * 于是「穿上衣服 / 脱下衣服回退默认身体」在 ui/components/role/RoleAppearance 里走的是同一套代码。
+ * 于是「穿上衣服 / 脱下衣服回退默认身体」在 ui/features/role/RoleAppearance 里走的是同一套代码。
  */
 export interface OutTransform {
   /** 外观缩放（缺省 1） */

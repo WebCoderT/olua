@@ -2,7 +2,7 @@ import { Animation, AnimationClip, AnimationState, isValid, Node, resources, Spr
 import { BLANK_FRAME_MAX_AREA, DIRECTIONAL_EFFECT_ACTION, EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame, getAnimationName, getAnimationFrameBase, getDirectionIndex, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap } from "../../configs/animation";
 import { ACTION, AnimationKind, DIRECTION, SpeedRate } from "../../types/animation";
 import { getFrameIndex, getFrameOrder } from "../utils/animation/FrameOrder";
-import { ensureAnimationComponent } from "../components/common/AnimationOps";
+import { ensureAnimationComponent } from "../features/base/AnimationOps";
 
 /**
  * 动画助手（静态类）

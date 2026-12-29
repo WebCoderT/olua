@@ -10,7 +10,7 @@
 
 import { Color, Node } from "cc";
 import { getText } from "../../../configs/texts";
-import { readSpriteContentBox } from "../../components/common/NodeVisualOps";
+import { readSpriteContentBox } from "../../features/base/NodeVisualOps";
 import { bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
 import type { BagCellMeta } from "../../../configs/items";
 import { GOOD_COOLDOWN_NODE_NAME } from "../../core/storage/item-cooldown";
@@ -18,7 +18,7 @@ import { GOOD_COOLDOWN_NODE_NAME } from "../../core/storage/item-cooldown";
 /**
  * 掉落物的数据常量（#1861 内联；#2295 零豁免清理）
  *
- * 视图骨架与所有几何 / 字号 / 配色都烘在 `ui/prefabs/lib/DropItem.prefab`，
+ * 视图骨架与所有几何 / 字号 / 配色都烘在 `ui/features/base/DropItem.prefab`，
  * 这里只留调用方真正读取的数据：颜色 token（由 View 从 prefab 读实际色值）与图标偏移。
  * 旧版 iconSize / name / owner 等样式字段已删除（无调用方）。
  */
@@ -32,7 +32,7 @@ export const DROP_ITEM = {
  * 物品详情弹窗的数据常量（原 configs/layout/dialogs/economy.ts 的 goodDetailLayout）
  *
  * 悬停背包格 / 商城卡 / NPC 商店卡时的详情弹窗（dialog-builder 的悬停复用窗口）。
- * 节点几何 / 字号 / 配色已烘进 `ui/prefabs/dialogs/GoodDetailDialog.prefab`（#2295 零豁免），
+ * 节点几何 / 字号 / 配色已烘进 `ui/features/item/GoodDetailDialog.prefab`（#2295 零豁免），
  * 这里只留业务调用方真正读取的数据：摆位参数。
  */
 export const GOOD_DETAIL = {
@@ -106,26 +106,26 @@ export function spriteContentBox(node: Node | null): { cx: number; cy: number; w
 /**
  * 取回 prefab 里全量静态烘好的背包格子（**不动态生成**）
  *
- * `BagDialog.prefab` 的 `bag_grid_slot` 下静态摆着 6 行 × 11 列 Slot 实例；运行时只按
- * 固定名字取回复用。缺任何一格直接报错，不再回退旧工厂生成。
+ * `BagDialog.prefab` 的 `bag_grid_slot` 下扁平摆着 7 行 × 11 列 = 77 枚 Slot 实例
+ * （Layout 固定 7 行、行优先排版），运行时按子节点顺序切回复用，不再有 `bag_row_r`
+ * 行容器与 `bag_slot_r_c` 命名。数量对不上直接报错，不回退旧工厂生成。
  */
 export function collectStaticBagCells(parent: Node): Node[][] {
+  const expected = bagRow * bagCol;
+  if (parent.children.length !== expected) {
+    throw new Error(
+      `背包静态格子缺失：bag_grid_slot 下应有 ${bagRow}×${bagCol} = ${expected} 枚 Slot 实例，实际 ${parent.children.length}（禁止运行时生成格子）`,
+    );
+  }
   const cells: Node[][] = [];
   for (let row = 0; row < bagRow; row++) {
-    const rowNode = parent.children.find((c) => c.name === `bag_row_${row}`);
-    if (!rowNode) throw new Error(`背包静态格子缺失：找不到 bag_row_${row}（禁止运行时生成格子）`);
-    cells[row] = [];
-    for (let col = 0; col < bagCol; col++) {
-      const cell = rowNode.children.find((c) => c.name === `bag_slot_${row}_${col}`);
-      if (!cell) throw new Error(`背包静态格子缺失：找不到 bag_slot_${row}_${col}（禁止运行时生成格子）`);
-      cells[row][col] = cell;
-    }
+    cells[row] = parent.children.slice(row * bagCol, (row + 1) * bagCol);
   }
   return cells;
 }
 
 /**
- * 取回 `ui/prefabs/lib/WarehouseGrid.prefab` 里全量静态烘好的仓库格子（#2281）
+ * 取回 `ui/features/base/WarehouseGrid.prefab` 里全量静态烘好的仓库格子（#2281）
  *
  * 28 行 × 11 列全在 prefab 里，运行时只按固定名字取回复用；缺任何一格直接报错。
  */

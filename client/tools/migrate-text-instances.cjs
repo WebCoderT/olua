@@ -29,11 +29,11 @@ const ASSETS = path.resolve(__dirname, "../assets");
  * （位置归 0、尺寸照抄父节点，渲染位置一模一样）。写在这里而不是命令行参数，是为了留住「为什么」。
  */
 const SPECIAL = {
-  "ui/prefabs/dialogs/WardrobeFrame.prefab": {
+  "ui/features/growth-wardrobe/WardrobeFrame.prefab": {
     // CloseButton 本体是 cc.Button（点击区与过渡都在它身上），「×」只能做成它的子节点
     nestAsChild: ["CloseButton"],
   },
-  "ui/prefabs/dialogs/DialogFrame.prefab": {
+  "ui/features/shell/DialogFrame.prefab": {
     // 同上：关闭键的「×」做成子实例
     nestAsChild: ["CloseButton"],
     // Title / Eyebrow 保留裸 Label：25 份弹窗在 `editor_preview` 里实例化本 prefab 时，

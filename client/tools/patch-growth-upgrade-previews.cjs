@@ -23,7 +23,7 @@ const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
 /** 各弹窗的预览配置：卡片示例文案 + 信息三行示例 + 中栏示例帧（称号图集里取一帧当占位） */
 const SPECS = {
   rank: {
-    file: "client/assets/ui/prefabs/dialogs/RankUpgradeDialog.prefab",
+    file: "client/assets/ui/features/growth-rank/RankUpgradeDialog.prefab",
     cards: [
       { name: "card_sample", step: 1, label: "初入江湖", state: "已授予", activated: true, selected: true, y: -23 },
       { name: "card_preview_1", step: 2, label: "小有名气", state: "未授予", activated: false, selected: false, y: -75 },
@@ -33,7 +33,7 @@ const SPECS = {
     frame: null, // 军衔中栏是徽记（文字示例已在生成器烘「王」），无需图集帧
   },
   soul: {
-    file: "client/assets/ui/prefabs/dialogs/WarSoulDialog.prefab",
+    file: "client/assets/ui/features/growth-soul/WarSoulDialog.prefab",
     cards: [
       { name: "card_sample", step: 1, label: "战魂·壹阶", state: "已激活", activated: true, selected: true, y: -23 },
       { name: "card_preview_1", step: 2, label: "战魂·贰阶", state: "未激活", activated: false, selected: false, y: -75 },
@@ -45,7 +45,7 @@ const SPECS = {
     animName: "soul_animation",
   },
   title: {
-    file: "client/assets/ui/prefabs/dialogs/TitleUpgradeDialog.prefab",
+    file: "client/assets/ui/features/growth-title/TitleUpgradeDialog.prefab",
     cards: [], // 已在编辑器里手调过，幂等跳过
     info: {},
     frame: null,
@@ -74,11 +74,11 @@ function patch(kind) {
     }));
   if (sampleInstIdx < 0) throw new Error(`${kind}: 找不到 card_sample 实例`);
 
-  const cardIds = prefabFileIds("ui/prefabs/lib/Card.prefab");
-  const labelComp = nestedCompFileId("ui/prefabs/lib/TextLabel.prefab", "cc.Label");
-  const spriteComp = nestedCompFileId("ui/prefabs/lib/SpriteSlot.prefab", "cc.Sprite");
+  const cardIds = prefabFileIds("ui/features/card/Card.prefab");
+  const labelComp = nestedCompFileId("ui/features/base/TextLabel.prefab", "cc.Label");
+  const spriteComp = nestedCompFileId("ui/features/base/SpriteSlot.prefab", "cc.Sprite");
   const cardRoot = [cardIds.nodes.Card];
-  const cardComp = [cardIds.comps[`Card|${scriptType("ui/components/common/Card.ts.meta")}`]];
+  const cardComp = [cardIds.comps[`Card|${scriptType("ui/features/card/Card.ts.meta")}`]];
   const textSlot = (slotId) => [slotId, labelComp];
   // Card.prefab 的三个 TextLabel 槽位 localID（从 PrefabInfo.fileId 读，稳定）
   const stepSlot = "K9FWKj1987RCxfMaF1HOfm";
@@ -135,7 +135,7 @@ function patch(kind) {
     const builder = { objs: doc, name: kind, nestedRoots: rootInfo.nestedPrefabInstanceRoots, add };
 
     for (const c of spec.cards.slice(1)) {
-      const stub = appendPrefabInstance(builder, contentIdx, { rel: "ui/prefabs/lib/Card.prefab", name: c.name });
+      const stub = appendPrefabInstance(builder, contentIdx, { rel: "ui/features/card/Card.prefab", name: c.name });
       const instIdx = by(by(stub)._prefab.__id__).instance.__id__;
       for (const child of childSizes) setOverride(instIdx, child.localID, ["_contentSize"], child.value);
       paintCard(instIdx, c);

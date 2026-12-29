@@ -2,7 +2,7 @@ import { RoleSkillId, SkillBehavior, SkillConfig, SkillContext, SkillData, Skill
 import { skillAttack, skillDash, skillStatus } from "../skills/warrior";
 import { skillData } from "./game-config";
 
-// 数值数据与文案表原样再导出（消费方照旧 from "../configs/skill"，零改动；#31 只拆文件不动接口）
+// 数值数据与文案表原样再导出（消费方照旧 from "./skill"，零改动；#31 只拆文件不动接口）
 export {
   basicAttackSkillOf,
   isBasicAttackSkill,

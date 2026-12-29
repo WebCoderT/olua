@@ -295,8 +295,8 @@ export function equipmentCombatValue(equipment: Equipment): number {
 /**
  * ⚠️ 这七张是**部分视图**（只有 7 个部位），不是「全部装备」。
  * 想遍历全部装备一律用 `getAllEquipmentVariants()`（读 `equipmentBySlot`，全部位）——
- * 按这七张表收集会漏掉 wristband / necklace / scapular / shinguard / accessories /
- * jewelry_box / other2（#777 起他们都有装备了）。这七张留着是因为单测与老代码按名取用
+ * 按这七张表收集会漏掉 wristband / necklace / accessories / jewelry_box /
+ * other2（#777 起他们都有装备了）。这七张留着是因为单测与老代码按名取用
  * （`test-hp-recover` 取 clothes、`test-equip-align` 取 clothes+weapons）。
  */
 
@@ -326,7 +326,7 @@ PART_MAPS.set(EQUIPMENT_TYPE.BELT, belts);
 /**
  * 各部位装备表（掉落按部位就近取件用）
  *
- * 与七张具名表不同的是，它**按服务端下发的 slot 动态分组**：将来某个部位（如饰品 / 护腿）
+ * 与七张具名表不同的是，它**按服务端下发的 slot 动态分组**：将来某个部位（如饰品 / 护腕）
  * 快照到达时整份重建（`rebuildEquipmentBySlot`）。
  */
 export let equipmentBySlot = new Map<EQUIPMENT_TYPE, Map<string, Equipment>>();
@@ -435,7 +435,7 @@ export function applyEquipmentData(data: EquipmentData[]): Equipment[] {
  * 唯一来源是 `equipmentBySlot`：`applyEquipmentData` 按服务端下发的 `slot` 动态分组，
  * 槽位表里有几个部位，这里就有几个部位。**不要按 `clothes` / `weapons` / … 七张具名表收集**
  * —— 那七张只是历史遗留的「部分视图」，只覆盖 7 个部位；#777 起 wristband / necklace /
- * scapular / shinguard / accessories / jewelry_box / other2 也都有装备了，按具名表收集会
+ * accessories / jewelry_box / other2 也都有装备了，按具名表收集会
  * **静默漏掉这些部位的变体**（症状：物品总表查不到、商城无货、回收件数对不上，
  * 而且没有任何报错）。
  *
@@ -458,7 +458,7 @@ export function getAllEquipmentVariants(): Equipment[] {
  * 全部装备：`getAllEquipmentVariants()` 全量，按 **部位序 → 等级升序 → 前缀 → 后缀** 排序
  * （部位序 = 装备槽配置的先后，见 equipmentSlotOrder；每次调用现算，不怕外部改表）
  *
- * 商城拿它当商品目录（`ui/components/dialogs/MallDialog`）。**放在装备表这里而不是
+ * 商城拿它当商品目录（`ui/features/mall/MallDialog`）。**放在装备表这里而不是
  * `configs/game-config` 的商城区**：这一份要读部位表，而部位表在 `growth` / `battle`
  * 之后才建起来 —— 商城区若自己 import 部位表，就会形成 `game-config → equipments →
  * game-config` 的环。查询装备表的函数本来就该和装备表住一起。

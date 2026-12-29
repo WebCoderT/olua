@@ -9,7 +9,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const FILE = path.resolve(__dirname, "../assets/ui/prefabs/hud/BottomBar.prefab");
+const FILE = path.resolve(__dirname, "../assets/ui/features/hud/BottomBar.prefab");
 const CARD_ICON_UUID = "088ce7f2-2bc7-473f-a24f-68df5a0ab220@f9941";
 const INST_FILE_ID = "CardEntryCard00000000001";
 const POS = [-228, -152, -76, 0, 76, 152, 228];

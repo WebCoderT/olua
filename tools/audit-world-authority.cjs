@@ -119,7 +119,7 @@ forbid(
   "技能实现不许本地算伤害（出手只发 sendCast，扣血 / 飘字 / 死亡等 settle 帧回来）",
 );
 
-const OLD_SPAWNER = path.join(CLIENT_UI, "components", "map", "MonsterAreaSpawner.ts");
+const OLD_SPAWNER = path.join(CLIENT_UI, "features", "map-world", "MonsterAreaSpawner.ts");
 if (fs.existsSync(OLD_SPAWNER)) {
   problem(OLD_SPAWNER, 0, "这个类在 #581 已删除（它只剩「发 worldJoin + 本地刷怪回滚」两件事，前者搬进 GameMap）。不要重新加回来");
 }
@@ -145,7 +145,7 @@ for (const file of walk(CLIENT_UI)) {
 // ---------------------------------------------------------------------------
 // 三、唯一入口的接线
 // ---------------------------------------------------------------------------
-const GAME_MAP = path.join(CLIENT_UI, "components", "map", "GameMap.ts");
+const GAME_MAP = path.join(CLIENT_UI, "features", "map-world", "GameMap.ts");
 const MONSTER_MANAGER = path.join(CLIENT_UI, "core", "MonsterManager.ts");
 const DROP_MANAGER = path.join(CLIENT_UI, "core", "DropManager.ts");
 const COMBAT_CHANNEL = path.join(CLIENT_UI, "utils", "net", "CombatChannel.ts");

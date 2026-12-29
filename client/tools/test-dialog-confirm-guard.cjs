@@ -44,7 +44,7 @@ function methodBody(src, signature) {
 
 //#region 邮件：删除必须弹确认
 {
-  const src = read("assets/ui/components/dialogs/MailDialog.ts");
+  const src = read("assets/ui/features/social/MailDialog.ts");
   const onRemove = methodBody(src, "private onRemove(row: MailView, removable: boolean)");
   check("MailDialog.onRemove 方法体在（删除入口改名了？）", !!onRemove);
   check(
@@ -67,7 +67,7 @@ function methodBody(src, signature) {
 
 //#region 队伍：踢人 / 解散必须弹确认，退出不弹
 {
-  const src = read("assets/ui/components/dialogs/PartyDialog.ts");
+  const src = read("assets/ui/features/social/PartyDialog.ts");
   const kick = methodBody(src, "private kick(member: PartyMemberEntry): void");
   const disband = methodBody(src, "private disband(): void");
   const leave = methodBody(src, "private leave(): void");
@@ -94,13 +94,13 @@ function methodBody(src, signature) {
 
 //#region 帮会：退出不是解散，解散必须确认（既有实现，防回退）
 {
-  const src = read("assets/ui/components/dialogs/GuildPanel.ts");
+  const src = read("assets/ui/features/social/GuildPanel.ts");
   check("帮会解散走确认框（askDisband → confirm）", /askDisband[\s\S]{0,400}this\.confirm\(/.test(src), "帮会解散的确认框被绕过");
 }
 
 //#region 确认框自身：取消/遮罩都不能触发确定
 {
-  const src = read("assets/ui/components/dialogs/ConfirmDialog.ts");
+  const src = read("assets/ui/features/shell/ConfirmDialog.ts");
   check("确认框点遮罩不做任何事（不把随手一点当确定/取消）", /点遮罩空白处\*\*不做任何事\*\*/.test(src));
 }
 

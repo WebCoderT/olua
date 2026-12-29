@@ -1,5 +1,5 @@
 /**
- * 基础件（`ui/prefabs/lib/`）的**唯一引用入口**（#1795）
+ * 基础件（`ui/features/base/`）的**唯一引用入口**（#1795）
  *
  * 「弹窗里每一块可见元素都是别的 prefab 的实例」—— 那么每处引用都必须走这里，
  * 而不是各生成器自己拼路径字符串：路径写错一个字符，prefab 里就是一格空槽，
@@ -28,19 +28,19 @@ const { scriptType, size, vec3, TOKENS } = require("./prefab-builder.cjs");
 
 /** 三枚基础件的路径与根节点名（`root` 是 override 的锚点） */
 const LIB_PARTS = {
-  scrim: { rel: "ui/prefabs/lib/Scrim.prefab", root: "Scrim" },
-  panel: { rel: "ui/prefabs/lib/Panel.prefab", root: "Panel" },
-  divider: { rel: "ui/prefabs/lib/Divider.prefab", root: "Divider" },
-  scrollArea: { rel: "ui/prefabs/lib/ScrollArea.prefab", root: "ScrollArea", content: "ScrollAreaContent" },
+  scrim: { rel: "ui/features/base/Scrim.prefab", root: "Scrim" },
+  panel: { rel: "ui/features/base/Panel.prefab", root: "Panel" },
+  divider: { rel: "ui/features/base/Divider.prefab", root: "Divider" },
+  scrollArea: { rel: "ui/features/base/ScrollArea.prefab", root: "ScrollArea", content: "ScrollAreaContent" },
   /** 第二批（#1795 收尾）：Graphics / Sprite 三种载体 */
-  roundPlate: { rel: "ui/prefabs/lib/RoundPlate.prefab", root: "RoundPlate" },
-  circle: { rel: "ui/prefabs/lib/Circle.prefab", root: "Circle" },
-  spriteSlot: { rel: "ui/prefabs/lib/SpriteSlot.prefab", root: "SpriteSlot" },
-  spriteButton: { rel: "ui/prefabs/lib/SpriteButton.prefab", root: "SpriteButton" },
+  roundPlate: { rel: "ui/features/base/RoundPlate.prefab", root: "RoundPlate" },
+  circle: { rel: "ui/features/base/Circle.prefab", root: "Circle" },
+  spriteSlot: { rel: "ui/features/base/SpriteSlot.prefab", root: "SpriteSlot" },
+  spriteButton: { rel: "ui/features/base/SpriteButton.prefab", root: "SpriteButton" },
   /** #1819：输入框（EditBox + 引擎约定 TEXT_LABEL / PLACEHOLDER_LABEL 子节点） */
-  inputField: { rel: "ui/prefabs/lib/InputField.prefab", root: "InputField" },
+  inputField: { rel: "ui/features/base/InputField.prefab", root: "InputField" },
   /** #2061：菜单行（透明行 + 悬停染色 + 单字图标 + 右对齐小字，设计稿 38 号 `.ctx-item`） */
-  menuRow: { rel: "ui/prefabs/lib/MenuRow.prefab", root: "MenuRow" },
+  menuRow: { rel: "ui/features/base/MenuRow.prefab", root: "MenuRow" },
 };
 
 /** 给实例打「几何 + 组件字段」override 的公共尾巴（第二批三种件共用） */
@@ -67,7 +67,7 @@ function addScrim(b, parentId, opt = {}) {
     { comp: `${part.root}|cc.UITransform`, path: ["_contentSize"], value: size(opt.w ?? SCREEN.width, opt.h ?? SCREEN.height) },
   ];
   if (opt.color) {
-    overrides.push({ comp: `${part.root}|${scriptType("ui/components/common/FillRect.ts.meta")}`, path: ["fillColor"], value: opt.color });
+    overrides.push({ comp: `${part.root}|${scriptType("ui/features/base/FillRect.ts.meta")}`, path: ["fillColor"], value: opt.color });
   }
   return b.instance(parentId, {
     rel: part.rel,
@@ -88,7 +88,7 @@ function addPanel(b, parentId, opt = {}) {
   // 小地图那块底板带整套渐变 / 铆钉参数（与通用弹窗底板不同）：逐字段打 override，
   // 而不是在宿主里再画一份 VectorPlate。键名就是组件字段名，值原样传。
   if (opt.plate) {
-    const comp = `${part.root}|${scriptType("ui/components/common/VectorPlate.ts.meta")}`;
+    const comp = `${part.root}|${scriptType("ui/features/base/VectorPlate.ts.meta")}`;
     for (const [key, value] of Object.entries(opt.plate)) {
       overrides.push({ comp, path: [key], value });
     }
@@ -102,7 +102,7 @@ function addDivider(b, parentId, opt = {}) {
   // 缺省 44×1 金线：geometryOverrides 缺省是 0×0，这里补上缺省尺寸
   const overrides = geometryOverrides(part.root, { w: 44, h: 1, ...opt });
   if (opt.color) {
-    overrides.push({ comp: `${part.root}|${scriptType("ui/components/common/FillRect.ts.meta")}`, path: ["fillColor"], value: opt.color });
+    overrides.push({ comp: `${part.root}|${scriptType("ui/features/base/FillRect.ts.meta")}`, path: ["fillColor"], value: opt.color });
   }
   return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
 }
@@ -159,7 +159,7 @@ function mountInScrollArea(b, scrollId, build) {
 function addRoundPlate(b, parentId, opt = {}) {
   const part = LIB_PARTS.roundPlate;
   const overrides = geometryOverrides(part.root, opt);
-  const comp = `${part.root}|${scriptType("ui/components/common/RoundRect.ts.meta")}`;
+  const comp = `${part.root}|${scriptType("ui/features/base/RoundRect.ts.meta")}`;
   if (opt.fill) overrides.push({ comp, path: ["fillColor"], value: opt.fill });
   if (opt.stroke) overrides.push({ comp, path: ["strokeColor"], value: opt.stroke });
   if (typeof opt.lineWidth === "number") overrides.push({ comp, path: ["lineWidth"], value: opt.lineWidth });
@@ -175,7 +175,7 @@ function addRoundPlate(b, parentId, opt = {}) {
 function addCircle(b, parentId, opt = {}) {
   const part = LIB_PARTS.circle;
   const overrides = geometryOverrides(part.root, opt);
-  const comp = `${part.root}|${scriptType("ui/components/common/FillCircle.ts.meta")}`;
+  const comp = `${part.root}|${scriptType("ui/features/base/FillCircle.ts.meta")}`;
   if (opt.fill) overrides.push({ comp, path: ["fillColor"], value: opt.fill });
   return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
 }
@@ -235,7 +235,7 @@ function addSpriteButton(b, parentId, opt = {}) {  const part = LIB_PARTS.sprite
 function addMenuRow(b, parentId, opt = {}) {
   const part = LIB_PARTS.menuRow;
   const overrides = geometryOverrides(part.root, { w: 160, h: 32, ...opt });
-  const comp = `${part.root}|${scriptType("ui/components/common/MenuRow.ts.meta")}`;
+  const comp = `${part.root}|${scriptType("ui/features/base/MenuRow.ts.meta")}`;
   if (opt.icon !== undefined) overrides.push({ comp, path: ["iconText"], value: opt.icon });
   if (opt.label !== undefined) overrides.push({ comp, path: ["labelText"], value: opt.label });
   if (opt.hint !== undefined) overrides.push({ comp, path: ["hintText"], value: opt.hint });

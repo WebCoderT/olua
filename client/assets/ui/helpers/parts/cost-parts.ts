@@ -10,8 +10,8 @@ import { Node } from "cc";
 import { getItem } from "../../../configs/items";
 import { getText } from "../../../configs/texts";
 import type { Goods } from "../../../types/good";
-import GoodSlotView, { GOOD_SLOT_NODE_NAME } from "../../components/common/GoodSlotView";
-import Slot from "../../components/common/Slot";
+import GoodSlotView, { GOOD_SLOT_NODE_NAME } from "../../features/base/GoodSlotView";
+import Slot from "../../features/base/Slot";
 import type StorageManager from "../../core/StorageManager";
 
 /** 管理端配置的一条所需道具（转生 RebirthCost / 军衔·称号·战魂 ItemCost 同构，只取 id 与数量） */

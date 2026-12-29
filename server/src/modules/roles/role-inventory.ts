@@ -105,8 +105,8 @@ export function wornIdOf(entry: WornItem | null | undefined): string | null {
  */
 export function readBagGrid(raw: unknown, label = "背包"): BagGrid {
   return normalizeBagGridShape(readBagGridRaw(raw, label), label, (dropped) =>
-    // 丢弃不可逆（物品没了），必须留痕：老档格数比 66 多且都装满才会走到这里
-    console.warn(`[bag] ${label}老档形状超出 ${BAG_ROWS}×${BAG_COLS}，满载丢弃 ${dropped} 格（超出 66 格容量）`),
+    // 丢弃不可逆（物品没了），必须留痕：老档格数比 77 多且都装满才会走到这里
+    console.warn(`[bag] ${label}老档形状超出 ${BAG_ROWS}×${BAG_COLS}，满载丢弃 ${dropped} 格（超出 77 格容量）`),
   );
 }
 
@@ -115,9 +115,9 @@ export function readBagGrid(raw: unknown, label = "背包"): BagGrid {
  *
  * 判据：
  * - 界内且原位空着 → 留在原位（老档大多数格不动，玩家看不出迁移）；
- * - 越界（老档第 7 行）或原位已被占 → 按行列顺序找第一个空格；
+ * - 越界（老档超出 7 行）或原位已被占 → 按行列顺序找第一个空格；
  * - 一个空格都没有 → 丢弃该格并回调 `onOverflow`（调用方打 warn；不静默吞）。
- * 与仓库的 `normalizeWarehouseGrid` 同口径，区别只是仓库允许老档铺满、背包固定 66。
+ * 与仓库的 `normalizeWarehouseGrid` 同口径，区别只是仓库允许老档铺满、背包固定 77。
  */
 export function normalizeBagGridShape(grid: BagGrid, label = "背包", onOverflow?: (dropped: number) => void): BagGrid {
   const out: BagGrid = Array.from({ length: BAG_ROWS }, () => new Array<FilledBagCell | null>(BAG_COLS).fill(null));
@@ -148,10 +148,10 @@ export function normalizeBagGridShape(grid: BagGrid, label = "背包", onOverflo
 }
 
 /**
- * 对外的背包档一律收成 66 格（#1837）
+ * 对外的背包档一律归一成 77 格（#1837）
  *
  * 玩家登录读到的就是服务端尺寸 —— 不能等「下一次存档」才归一：客户端照 `configs/role.ts`
- * 排 66 个格子，老档第 7 行的东西在界面上会凭空消失（服务端还留着，但玩家看不见）。
+ * 排 77 个格子，6 行老档补齐空行、超界老档搬进空格，绝不让物品在界面上凭空消失。
  * 结构坏掉时原样返回（读接口不该为了归一失败而 500）。
  */
 export function normalizeBagForRead(raw: unknown): unknown {

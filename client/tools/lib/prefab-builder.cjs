@@ -446,18 +446,18 @@ function fileId(key) {
  * 根节点名必须等于文件名 —— `appendPrefabInstance` 按 `path.basename(rel, ".prefab")`
  * 去目标 prefab 里找根 fileId，改名会让它抛「找不到根节点 fileId」。
  */
-const TEXT_LABEL_REL = "ui/prefabs/lib/TextLabel.prefab";
+const TEXT_LABEL_REL = "ui/features/base/TextLabel.prefab";
 const TEXT_LABEL_ROOT = "TextLabel";
 
 /** 按钮的唯一来源：全项目统一 PrimaryButton（tone 写死在组件上，不再按档位分流） */
-const TONE_BUTTON_REL = "ui/prefabs/lib/PrimaryButton.prefab";
+const TONE_BUTTON_REL = "ui/features/base/PrimaryButton.prefab";
 /** PrimaryButton 内嵌 TextLabel 实例的 Label 组件（静态字 override 的多段 localID） */
 const TONE_BUTTON_LABEL_TARGET = ["Fvdst4X2cDv0rjLF52esUS", "E62v5OrrFj1hln+43HCFhk"];
 
 /** 会用到 `ToneButton` 组件类型名的只有生成器，lazy 一次即可（`scriptType` 要读 meta） */
 let toneButtonCompCache = null;
 const toneButtonComp = () => {
-  if (!toneButtonCompCache) toneButtonCompCache = scriptType("ui/components/common/ToneButton.ts.meta");
+  if (!toneButtonCompCache) toneButtonCompCache = scriptType("ui/features/base/ToneButton.ts.meta");
   return toneButtonCompCache;
 };
 
@@ -643,7 +643,7 @@ class PrefabBuilder {
   fillRect(name, parentId, opt = {}) {
     const id = this.group(name, parentId, opt);
     this.graphics(id);
-    this.component(scriptType("ui/components/common/FillRect.ts.meta"), id, { fillColor: opt.fill });
+    this.component(scriptType("ui/features/base/FillRect.ts.meta"), id, { fillColor: opt.fill });
     return id;
   }
 
@@ -651,7 +651,7 @@ class PrefabBuilder {
   fillCircle(name, parentId, opt = {}) {
     const id = this.group(name, parentId, opt);
     this.graphics(id);
-    this.component(scriptType("ui/components/common/FillCircle.ts.meta"), id, { fillColor: opt.fill });
+    this.component(scriptType("ui/features/base/FillCircle.ts.meta"), id, { fillColor: opt.fill });
     return id;
   }
 
@@ -664,7 +664,7 @@ class PrefabBuilder {
   roundRect(name, parentId, opt = {}) {
     const id = this.group(name, parentId, opt);
     this.graphics(id);
-    this.component(scriptType("ui/components/common/RoundRect.ts.meta"), id, {
+    this.component(scriptType("ui/features/base/RoundRect.ts.meta"), id, {
       fillColor: opt.fill,
       strokeColor: opt.stroke ?? color(0, 0, 0, 0),
       lineWidth: opt.lineWidth ?? 0,
@@ -677,7 +677,7 @@ class PrefabBuilder {
   vectorPlate(name, parentId, opt = {}) {
     const id = this.group(name, parentId, opt);
     this.graphics(id);
-    this.component(scriptType("ui/components/common/VectorPlate.ts.meta"), id, {});
+    this.component(scriptType("ui/features/base/VectorPlate.ts.meta"), id, {});
     return id;
   }
 
@@ -780,7 +780,7 @@ class PrefabBuilder {
   }
 
   /**
-   * 矢量底板按钮 = **`ui/prefabs/lib/ToneButton.prefab` 的嵌套实例**（#1689）
+   * 矢量底板按钮 = **`ui/features/base/ToneButton.prefab` 的嵌套实例**（#1689）
    *
    * 以前这里照着「按钮长什么样」现场搭一份（节点 + cc.Button + Graphics + Label 子件）——
    * 那就是第二份定义：改 `ToneButton.prefab` 的圆角或边框，弹窗里那 39 颗不会跟着变，
@@ -825,7 +825,7 @@ class PrefabBuilder {
    *
    * 组件自带「选中金底深字 / 未选中暗底 + 内缩 1px 边框」两态画法与 `setActive()` ——
    * 旧代码手画 Graphics 的 `paintCategories` 正是这两态，换成它就不必在运行时重画。
-   * 结构与旧 `ui/prefabs/lib/TabItem.prefab` 一致（该库件已删）：root（UITransform + Graphics + 本组件）+ `TabLabel`。
+   * 结构与旧 `ui/features/base/TabItem.prefab` 一致（该库件已删）：root（UITransform + Graphics + 本组件）+ `TabLabel`。
    *
    * 配色缺省取 token（与 lib 版缺省同源），调用方按 layout 覆盖。
    *
@@ -847,7 +847,7 @@ class PrefabBuilder {
       overflow: 0,
       color: opt.idleText ?? TOKENS.text[3],
     });
-    const item = this.component(scriptType("ui/components/dialogs/TabItem.ts.meta"), node, {
+    const item = this.component(scriptType("ui/features/tab/TabItem.ts.meta"), node, {
       activeFill: opt.activeFill ?? TOKENS.gold[3],
       activeText: opt.activeText ?? TOKENS.text.onGold,
       idleFill: opt.idleFill ?? TOKENS.surface.input,
@@ -1032,7 +1032,7 @@ class PrefabBuilder {
     });
     if (errs.length) throw new Error(errs.join("\n"));
 
-    const out = path.join(ASSETS, outDir ?? "ui/prefabs/dialogs", `${this.name}.prefab`);
+    const out = path.join(ASSETS, outDir ?? "ui/features/shell", `${this.name}.prefab`);
     fs.writeFileSync(out, JSON.stringify(objs, null, 2) + "\n");
     return { path: out, objects: objs.length, root: rootIdx, nodes, components: comps };
   }
@@ -1133,7 +1133,7 @@ function shellOverrides(width, height, title) {
  */
 function addNestedShell(b, root, opt) {
   return b.instance(root, {
-    rel: "ui/prefabs/dialogs/DialogFrame.prefab",
+    rel: "ui/features/shell/DialogFrame.prefab",
     name: opt.name ?? "dialog_frame",
     index: 0,
     overrides: shellOverrides(opt.width, opt.height, opt.title),

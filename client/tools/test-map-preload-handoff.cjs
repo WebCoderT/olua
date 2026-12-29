@@ -30,7 +30,7 @@ const between = (src, from, to) => {
 };
 
 const preload = read("assets/ui/core/PreloadManager.ts");
-const gameMap = read("assets/ui/components/map/GameMap.ts");
+const gameMap = read("assets/ui/features/map-world/GameMap.ts");
 const game = read("assets/ui/Game.ts");
 
 // PreloadManager：地图资源单一加载口

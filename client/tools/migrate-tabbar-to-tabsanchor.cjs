@@ -19,12 +19,12 @@ const { PrefabBuilder, scriptType, vec3, size } = require("./lib/prefab-builder.
 const { compactObjs } = require("./lib/text-instance-convert.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
-const DIALOGS = path.join(ASSETS, "ui/prefabs/dialogs");
-const TAB_BAR_META = path.join(ASSETS, "ui/prefabs/lib/TabBar.prefab.meta");
+const DIALOGS = path.join(ASSETS, "ui/features/shell");
+const TAB_BAR_META = path.join(ASSETS, "ui/features/base/TabBar.prefab.meta");
 const TAB_BAR_UUID = fs.existsSync(TAB_BAR_META)
   ? JSON.parse(fs.readFileSync(TAB_BAR_META, "utf8")).uuid
   : null;
-const TAB_STRIP = scriptType("ui/components/dialogs/TabStrip.ts.meta");
+const TAB_STRIP = scriptType("ui/features/tab/TabStrip.ts.meta");
 
 
 /** 每窗真实页签文案（与 configs 同源；这里是 CJS 生成器抄本，改 configs 记得同步） */
@@ -93,7 +93,7 @@ function migrate(name, spec) {
     });
     if (spec.dot) {
       const dot = b.instance(node, {
-        rel: "ui/prefabs/lib/Dot.prefab",
+        rel: "ui/features/base/Dot.prefab",
         name: "TabDot",
         overrides: [
           { node: "Dot", path: ["_name"], value: "TabDot" },

@@ -135,7 +135,7 @@ const only = process.argv[2]; // 可选：只处理某个 prefab（相对路径�
 let totalChanged = 0, filesChanged = 0;
 for (const [prefab, samples] of Object.entries(SPECS)) {
   if (only && !prefab.includes(only)) continue;
-  const file = "client/assets/ui/prefabs/" + prefab;
+  const file = "client/assets/ui/features/" + prefab;
   const raw = fs.readFileSync(file, "utf8");
   const eol = raw.includes("\r\n") ? "\r\n" : "\n";
   const j = JSON.parse(raw);

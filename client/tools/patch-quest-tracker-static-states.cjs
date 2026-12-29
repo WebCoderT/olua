@@ -12,7 +12,7 @@ const path = require("path");
 const patch = require("./lib/prefab-patch.cjs");
 const { color } = require("./lib/prefab-builder.cjs");
 
-const REL = "ui/prefabs/hud/QuestTracker.prefab";
+const REL = "ui/features/hud/QuestTracker.prefab";
 const RULE_STEPS = 12;
 const BASE_LINE = { r: 194, g: 146, b: 66 };
 const JADE = { r: 111, g: 191, b: 142 };

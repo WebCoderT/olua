@@ -62,8 +62,8 @@ function stripComments(body) {
 }
 
 function main() {
-  console.log("— 一、运行时（assets/ui/components/dialogs/SkillRow.ts）—");
-  const row = read("assets/ui/components/dialogs/SkillRow.ts");
+  console.log("— 一、运行时（assets/ui/features/skill/SkillRow.ts）—");
+  const row = read("assets/ui/features/skill/SkillRow.ts");
   const cancel = stripComments(methodBody(row, "private onIconDragCancel("));
   check("onIconDragCancel 方法还在（读不到 = 方法被改名了）", !!cancel);
 

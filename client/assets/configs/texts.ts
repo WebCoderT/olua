@@ -227,8 +227,6 @@ export const uiTexts = {
   drop_notice_tip: "{killer} 在 {map} 击败 {monster}，掉落 {items}",
 
   //#region 浮动提示：商城
-  /** 商城弹窗标题（openFrame 外壳与 prefab 烘的样板字同源，#1873） */
-  mall_dialog_title: "商城",
   /** 购买成功（{name} = 物品全名，{price} = 成交价） */
   mall_buy_success_tip: "购买成功：{name}（{price} 绑定元宝）",
   /** 绑定元宝不足 */
@@ -600,11 +598,6 @@ export const uiTexts = {
   role_select_sub: "这位英雄已在沙城征战 {level} 级，装备与背包都保存在服务端。",
   /** 左栏说明：一个角色都没有时 */
   role_select_sub_empty: "选择一位英雄开始你的传奇，或创建一位新的英雄。",
-  /** 左栏属性 chip：性别（{sex} = 男 / 女） */
-  role_select_chip_sex: "性别 {sex}",
-  /** 左栏属性 chip：等级（{level} = 角色等级） */
-  role_select_chip_level: "等级 {level}",
-  /** 左栏属性 chip：没有角色时的占位 */
   /** 左栏主按钮（进游戏） */
   role_select_enter: "进 入 游 戏",
   /** 左栏次按钮（返回登录） */
@@ -1084,11 +1077,10 @@ export const uiTexts = {
   login_panel_title: "账 号 登 录",
   /** 选服按钮：区列表还没拿到时的占位 */
   login_zone_unknown: "正在获取区服列表…",
-  /** 记住账号勾选框 */
+  /** 记住账号勾选框（节点已删，文案留档） */
   login_remember: "记住账号",
-  /** 忘记密码入口（客户端暂无找回功能：飘字说明，暂时放置） */
+  /** 忘记密码入口（节点已删，文案留档） */
   login_forgot: "忘记密码",
-  login_forgot_tip: "找回密码：请通过官网账号中心验证",
   /** 主按钮（设计稿「进入游戏」） */
   login_enter_button: "进 入 游 戏",
   /** 面板次要入口：注册新账号（与登录共用上方账号/密码输入框） */
@@ -1097,17 +1089,13 @@ export const uiTexts = {
   login_foot_notice: "健康游戏忠告 · 抵制不良游戏",
   /** 底部条版权 */
   login_copyright: "© 2026 Olua 运营团队 · 保留所有权利",
-  /** 底部条协议入口（客户端暂无协议页：飘字说明，暂时放置） */
+  /** 底部条协议入口（节点已删，文案留档） */
   login_link_agreement: "用户协议",
   login_link_privacy: "隐私政策",
   login_link_minor: "未成年人保护",
-  login_link_todo_tip: "相关协议与政策请前往官网查看",
   /** 游戏修复入口（客户端暂无资源校验功能：飘字说明，暂时放置） */
   login_repair: "游戏修复",
   login_repair_tip: "正在校验本地资源完整性…",
-  /** 背景音开关（登录页背景音见 SoundManager.login_bgm） */
-  login_music_off_tip: "背景音乐已静音",
-  login_music_on_tip: "背景音乐已开启",
   //#region 界面标签：小地图入口按钮（#1310 由图标改文字；几何见 SmallMap.ts 的 RAIL_GRID）
   /**
    * 声音开关的飘字提示（按钮两态文字见下）

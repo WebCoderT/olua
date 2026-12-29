@@ -458,8 +458,8 @@ async function startApp() {
     });
     checkEqual(good.code, 0, "上架金元宝药品（售价 33）", good.message);
 
-    // 新号 bag 是空数组（客户端保存时才铺满 66 格），空格放不下东西；先塞一格药品，
-    // 管理端 PATCH 会把它落成 6×11 网格，后续购买堆叠到同一格
+    // 新号 bag 是空数组（客户端保存时才铺满 77 格），空格放不下东西；先塞一格药品，
+    // 管理端 PATCH 会把它落成 7×11 网格，后续购买堆叠到同一格
     const prepareBag = await api("PATCH", `admin/roles/${roleId}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,

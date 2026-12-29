@@ -30,8 +30,8 @@ node_modules/
 
 # 客户端素材：不入库（449MB / 6742 文件，含 .meta；与 client/RESOURCES.md 口径一致）。
 # 本机保留原文件，打包机 / 服务器由维护者按需用 `deploy.sh --resources` 同步。
-# 唯一例外：resources/font/global.ttf（全局静态字体，13 个 prefab/scene 直接绑其 uuid，
-# #1641 起随仓库入库）—— 不开行会导致其他机器打开工程或打 Windows 包时缺字体。
+# 唯一例外：resources/font/（全局静态字体 global.ttf + CaoXi·YiFengKai-2.ttf，
+# prefab/scene 直接绑其 uuid，#1641 起随仓库入库）—— 不开行会导致其他机器打开工程或打 Windows 包时缺字体。
 # 注意：本规则只影响后续提交，历史里已入库的素材 blob 仍需清理历史才能真正缩小 .git。
 client/assets/resources/*
 !client/assets/resources/font/

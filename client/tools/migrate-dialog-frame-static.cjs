@@ -23,10 +23,10 @@ const {
 } = require("./lib/prefab-builder.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
-const PREFABS_DIR = path.join(ASSETS, "ui/prefabs");
-const FRAME_REL = "ui/prefabs/dialogs/DialogFrame.prefab";
-const WARDROBE_REL = "ui/prefabs/dialogs/WardrobeFrame.prefab";
-const LABEL_REL = "ui/prefabs/lib/TextLabel.prefab";
+const PREFABS_DIR = path.join(ASSETS, "ui/features");
+const FRAME_REL = "ui/features/shell/DialogFrame.prefab";
+const WARDROBE_REL = "ui/features/growth-wardrobe/WardrobeFrame.prefab";
+const LABEL_REL = "ui/features/base/TextLabel.prefab";
 const FRAME_UUID = metaOf(`${FRAME_REL}.meta`).uuid;
 const LABEL_UUID = metaOf(`${LABEL_REL}.meta`).uuid;
 

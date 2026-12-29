@@ -15,7 +15,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
-const FILE = path.join(ROOT, "assets/ui/prefabs/hud/BottomBar.prefab");
+const FILE = path.join(ROOT, "assets/ui/features/hud/BottomBar.prefab");
 const RANK_ICON_UUID = "e293704f-eb93-4926-97ae-49a7bd6e8292@f9941"; // growth-rank.png spriteFrame
 const INST_FILE_ID = "RnkEntryRank0000000001"; // 本实例唯一 fileId
 const POS = [-190, -114, -38, 38, 114, 190];

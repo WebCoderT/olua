@@ -16,23 +16,23 @@ const ROOT = path.resolve(__dirname, "..");
 
 const SPECS = [
   {
-    file: "assets/ui/prefabs/dialogs/AchievementDialog.prefab",
+    file: "assets/ui/features/growth-wardrobe/AchievementDialog.prefab",
     keys: ["battle", "growth", "explore"],
   },
   {
-    file: "assets/ui/prefabs/dialogs/SocialDialog.prefab",
+    file: "assets/ui/features/social/SocialDialog.prefab",
     keys: ["guild", "friends", "enemies", "nearby", "blocks"],
   },
   {
-    file: "assets/ui/prefabs/dialogs/PartyDialog.prefab",
+    file: "assets/ui/features/social/PartyDialog.prefab",
     keys: ["members", "invite"],
   },
   {
-    file: "assets/ui/prefabs/dialogs/ReportDialog.prefab",
+    file: "assets/ui/features/shell/ReportDialog.prefab",
     keys: ["abuse", "cheat", "name", "other"],
   },
   {
-    file: "assets/ui/prefabs/dialogs/LeaderboardFrame.prefab",
+    file: "assets/ui/features/social/LeaderboardFrame.prefab",
     keys: ["level", "combat", "kills"],
   },
 ];

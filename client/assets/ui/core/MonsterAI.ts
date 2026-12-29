@@ -8,7 +8,7 @@ import { Monster, MonsterAIState } from "../../types/monster";
 import { getDirectionByVector } from "../utils/battle/BattleMath";
 import ServerClock from "../utils/net/ServerClock";
 import SnapshotInterpolator from "./SnapshotInterpolator";
-import MonsterBodyView from "../components/map/MonsterBodyView";
+import MonsterBodyView from "../features/map-world/MonsterBodyView";
 
 /** 怪物身体内的动画节点名（由 GameUiHelper.createMonsterBody 创建） */
 const MONSTER_ANIMATION_NODE = "monster_animation";

@@ -26,8 +26,8 @@ const check = (cond, label, detail) => {
   console.error(`  [!!] ${label}${detail ? "：" + detail : ""}`);
 };
 
-const src = read("assets/ui/components/common/MenuRow.ts");
-const prefab = JSON.parse(read("assets/ui/prefabs/lib/MenuRow.prefab"));
+const src = read("assets/ui/features/base/MenuRow.ts");
+const prefab = JSON.parse(read("assets/ui/features/base/MenuRow.prefab"));
 
 // 1. 代码字段口径
 check(!/bakedNodes/.test(src), "代码无 bakedNodes");

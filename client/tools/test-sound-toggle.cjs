@@ -3,13 +3,13 @@
  * 全局声音开关的守点单测（#1953）
  *
  * 现场：小地图 rail 第五颗「声音」按钮在设计稿里就是摆设（config/sound 都没接线），
- * 登录页另有一个只管登录曲的局部 `muted` —— 两处各管各的，关了登录曲进游戏照样全响。
+ * 登录页曾另有一个只管登录曲的局部 `muted` —— 两处各管各的，关了登录曲进游戏照样全响。
  *
  * 本测试锁的是**形状**（不锁文案值、不锁配色）：
  * 1. `SoundManager` 只有一条真相 `isEnabled/setEnabled/toggleEnabled`，落本机存储；
  * 2. 四条播放入口（play / playFile / playMove / startLoop）**各自**在最前面判闸门；
  * 3. 关的那一刻停掉正在响的循环音（stopMusic + stopLoop），不是只拦新播；
- * 4. 小地图按钮与登录页开关都读写这条真相，不再有第二份状态；
+ * 4. 游戏内入口条声音按钮读写这条真相；登录页声音开关节点已删，不再有第二份状态与开关逻辑；
  * 5. 反证：把任一闸门 / 停播 / 接线拿掉，必须被拦。
  */
 const fs = require("fs");
@@ -64,7 +64,7 @@ const GATE = "if (!this.isEnabled()) return;";
 
 function main() {
   const sound = read("assets/ui/core/SoundManager.ts");
-  const rail = read("assets/ui/components/hud/MapEntryRail.ts");
+  const rail = read("assets/ui/features/hud/MapEntryRail.ts");
   const login = read("assets/ui/Login.ts");
   const texts = read("assets/configs/texts.ts");
 
@@ -124,13 +124,10 @@ function main() {
   check("ranking / achievement 点击暂关，config 开设置弹窗", !/key === "ranking"|key === "achievement"/.test(codeOnly(bindEntry)) && /key === "config"[\s\S]*?this\.settingsDialog\.open\(\)/.test(bindEntry));
   //#endregion
 
-  //#region 登录页：删掉局部 muted，两处共用同一真相
+  //#region 登录页：声音开关节点已删，背景音仍走全局闸门
   check("登录页不再有局部 muted 状态", !/private muted\b/.test(login) && !/this\.muted\b/.test(login));
-  const toggleMusic = bodyOf(login, "private toggleMusic(): void");
-  const toggleMusicCode = codeOnly(toggleMusic);
-  check("登录开关走全局 toggleEnabled", toggleMusicCode.includes("SoundManager.toggleEnabled()"));
-  check("登录开关开时显式重播背景音（闸门不补播）", toggleMusic.includes('SoundManager.play("login_bgm")'));
-  check("登录开关不再自己 stopMusic（全局 setEnabled 已停）", !toggleMusicCode.includes("stopMusic()"));
+  check("登录页不再有声音开关按钮逻辑", !/toggleMusic|musicButtonNode|login_music_on_tip|login_music_off_tip/.test(login));
+  check("登录页背景音仍走全局闸门 play", login.includes('void SoundManager.play("login_bgm");'));
   check("登录页喇叭图标节点已删，启动时不摆图标", !/if \(!SoundManager\.isEnabled\(\)\)/.test(codeOnly(login)) && !/musicIconNode/.test(login));
   //#endregion
 
@@ -150,7 +147,8 @@ function main() {
     ["四处闸门全删", sound.split(GATE).join(""), sound],
     ["关时不拆循环音", sound.replace("this.stopMusic();\n      this.stopLoop();", ""), sound],
     ["入口条不接声音按钮", rail.replace("bindPointerAction(node, () => this.toggleSound(), this);", "void 0;"), rail],
-    ["登录页恢复局部 muted", login.replace("const enabled = SoundManager.toggleEnabled();", "this.muted = true; const enabled = false;"), login],
+    ["登录页恢复局部 muted", login.replace('void SoundManager.play("login_bgm");', 'this.muted = true; void SoundManager.play("login_bgm");'), login],
+    ["登录页恢复声音开关逻辑", login.replace('void SoundManager.play("login_bgm");', 'private toggleMusic(): void { SoundManager.toggleEnabled(); }'), login],
   ];
   for (const [name, bad, good] of cases) {
     const probe = (src) => {
@@ -166,8 +164,9 @@ function main() {
         const c = bodyOf(src, "private bindEntry(key: string, node: Node)");
         return /key === "sound"/.test(c) && /bindPointerAction\(node, \(\) => this\.toggleSound\(\)/.test(c) && /this\.refreshSoundLabel\(\)/.test(bodyOf(src, "private toggleSound()"));
       }
-      const c = codeOnly(bodyOf(src, "private toggleMusic(): void"));
-      return c.includes("SoundManager.toggleEnabled()") && !/this\.muted\b/.test(src);
+      return /void SoundManager\.play\("login_bgm"\);/.test(src)
+        && !/toggleMusic|musicButtonNode|login_music_on_tip|login_music_off_tip/.test(src)
+        && !/private muted\b|this\.muted\b/.test(src);
     };
     check(`反证：${name} 必须被拦`, probe(bad) === false && probe(good) === true);
   }

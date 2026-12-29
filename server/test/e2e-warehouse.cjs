@@ -216,10 +216,10 @@ function setWarehouseGrid(dbPath, roleId, grid) {
 }
 
 /**
- * 直接改库替换整个背包网格（造「66 格满包」用，手法同 `setBagCell`）
+ * 直接改库替换整个背包网格（造「77 格满包」用，手法同 `setBagCell`）
  *
- * 背包自 #1837 起尺寸归服务端（6×11 = 66 格），已经没有「1×2 的小背包」可以造满 ——
- * 要验 20012（背包满）就得真实填满 66 格。
+ * 背包自 #1837 起尺寸归服务端（7×11 = 77 格），已经没有「1×2 的小背包」可以造满 ——
+ * 要验 20012（背包满）就得真实填满 77 格。
  */
 function setBagGrid(dbPath, roleId, grid) {
   const { DatabaseSync } = require("node:sqlite");
@@ -411,13 +411,13 @@ function setBagGrid(dbPath, roleId, grid) {
     const afterFull = await api(baseUrl, "GET", `roles/${role2Id}`, { token: otherPlayerToken });
     checkEqual(countInGrid(afterFull.data.data.bag, "drug_hp_1"), 1, "被拒的存入没有动背包（药还在包里）");
 
-    // 背包 66 格真实填满 → 取出撞 20012（与卸下装备同一提示口径）
-    // #1837：背包尺寸归服务端（6×11），「造一个小背包」这条老路没有了
-    const fullBag = Array.from({ length: 6 }, () => Array.from({ length: 11 }, () => ({ id: "drug_mp_1", count: 1 })));
+    // 背包 77 格真实填满 → 取出撞 20012（与卸下装备同一提示口径）
+    // #1837：背包尺寸归服务端（7×11），「造一个小背包」这条老路没有了
+    const fullBag = Array.from({ length: 7 }, () => Array.from({ length: 11 }, () => ({ id: "drug_mp_1", count: 1 })));
     setBagGrid(dbPath, role2Id, fullBag);
     const bagFullGet = await api(baseUrl, "GET", `roles/${role2Id}`, { token: otherPlayerToken });
-    checkEqual(shapeOf(bagFullGet.data.data.bag).length, 6, "准备：背包 6 行（服务端尺寸）");
-    checkEqual(bagFullGet.data.data.bag.flat().filter(Boolean).length, 66, "准备：66 格全满");
+    checkEqual(shapeOf(bagFullGet.data.data.bag).length, 7, "准备：背包 7 行（服务端尺寸）");
+    checkEqual(bagFullGet.data.data.bag.flat().filter(Boolean).length, 77, "准备：77 格全满");
     const withdrawBagFull = await api(baseUrl, "POST", `roles/${role2Id}/warehouse-op`, { token: otherPlayerToken, body: { action: "withdraw", row: 0, col: 0, revision: await revOf(baseUrl, role2Id, otherPlayerToken) } });
     checkEqual(withdrawBagFull.code, 20012, "背包满 → 20012");
     const afterBagFull = await api(baseUrl, "GET", `roles/${role2Id}`, { token: otherPlayerToken });

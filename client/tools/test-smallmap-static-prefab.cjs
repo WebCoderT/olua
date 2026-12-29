@@ -24,10 +24,10 @@ const check = (ok, label) => {
 };
 
 try {
-  const hud = code(read("assets/ui/components/hud/SmallMap.ts"));
+  const hud = code(read("assets/ui/features/map-preview/SmallMap.ts"));
   const game = code(read("assets/ui/Game.ts"));
   const hudCfg = code(read("assets/configs/hud.ts"));
-  const prefab = JSON.parse(read("assets/ui/prefabs/hud/SmallMap.prefab"));
+  const prefab = JSON.parse(read("assets/ui/features/map-preview/SmallMap.prefab"));
 
   // 1. 运行时零补静态件 / 零旧工厂 / 零根尺寸位置复制
   check(!/addComponent\((UITransform|Mask|UIOpacity|Graphics|Sprite|Label|Button|Layout)/.test(hud), "SmallMap 不 addComponent 引擎 UI 组件");

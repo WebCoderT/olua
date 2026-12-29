@@ -60,7 +60,7 @@ try {
   check(/materials[\s\S]*\.forEach\([\s\S]*returnStones[\s\S]*\.forEach\([\s\S]*fashionData/.test(sellable), "回城石段排在时装之前（不参与时装按价重排）");
   check(/registerItems\(returnStones, "return_stone"\)/.test(items), "物品总表登记回城石");
 
-  const mallDialog = read("client/assets/ui/components/dialogs/MallDialog.ts");
+  const mallDialog = read("client/assets/ui/features/mall/MallDialog.ts");
   check(/isReturnStone\(good\)[\s\S]{0,60}mall_good_kind_return_stone/.test(mallDialog), "商城卡片类别行按回城石分流");
   check(/isMallFashion\(good\)[\s\S]{0,100}mall_good_kind_fashion/.test(mallDialog), "时装分流仍在回城石之前");
 

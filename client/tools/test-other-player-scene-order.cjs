@@ -29,7 +29,7 @@ const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..");
 const MANAGER = path.join(ROOT, "assets/ui/core/OtherPlayerManager.ts");
-const ROLE_DISPLAY = path.join(ROOT, "assets/ui/components/role/RoleDisplay.ts");
+const ROLE_DISPLAY = path.join(ROOT, "assets/ui/features/role/RoleDisplay.ts");
 const GAME = path.join(ROOT, "assets/ui/Game.ts");
 
 /** 入场景 / 装载外观两个锚点（改这两行文案时同步这里） */

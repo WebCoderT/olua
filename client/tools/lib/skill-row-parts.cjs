@@ -3,7 +3,7 @@
  * 技能行（`SkillRow`）的节点树构造（#1651）
  *
  * `gen-skill-row-prefab.cjs` 与 `gen-simple-list-dialog-prefabs.cjs` 共用这一份：
- * 前者生成独立的 `ui/prefabs/dialogs/SkillRow.prefab`，后者在 `SkillListDialog.prefab`
+ * 前者生成独立的 `ui/features/skill/SkillRow.prefab`，后者在 `SkillListDialog.prefab`
  * 的 `editor_preview` 里摆三行**真实**的技能行。
  *
  * 为什么必须共用：两处各写一遍的话，改个间距就会漂 —— 那就又回到 #1651 要修的那个问题上
@@ -129,7 +129,7 @@ function addSkillRow(b, parentId, opt = {}) {
     tone: "quiet",
   });
 
-  const component = b.custom(scriptType("ui/components/dialogs/SkillRow.ts.meta"), root, {
+  const component = b.custom(scriptType("ui/features/skill/SkillRow.ts.meta"), root, {
     iconNode: { __id__: icon },
     // #1676：文字是 TextLabel 实例，@property 按**节点**引用（Label 组件在目标 prefab 里）
     nameLabelNode: { __id__: name },

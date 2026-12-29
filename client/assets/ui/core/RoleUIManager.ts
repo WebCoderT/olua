@@ -45,7 +45,7 @@ interface WarehouseDialogView {
   isOpen: () => boolean;
 }
 
-/** 状态图标条视图（状态增删后重建图标；实现在 ui/components/hud/StatusIconBar） */
+/** 状态图标条视图（状态增删后重建图标；实现在 ui/features/hud/StatusIconBar） */
 interface StatusIconView {
   updateStatuses: (badges: StatusBadge[]) => void;
 }

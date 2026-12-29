@@ -22,7 +22,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
-const FILE = path.join(ROOT, "assets/ui/prefabs/dialogs/SkillDetailDialog.prefab");
+const FILE = path.join(ROOT, "assets/ui/features/skill/SkillDetailDialog.prefab");
 const write = process.argv.includes("--write");
 
 function compact(objs) {

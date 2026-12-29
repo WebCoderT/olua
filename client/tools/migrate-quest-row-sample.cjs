@@ -9,7 +9,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const FILE = path.join(__dirname, "../assets/ui/prefabs/dialogs/QuestDialog.prefab");
+const FILE = path.join(__dirname, "../assets/ui/features/shell/QuestDialog.prefab");
 
 function read() {
   const text = fs.readFileSync(FILE, "utf8");

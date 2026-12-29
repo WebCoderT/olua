@@ -5,5 +5,5 @@
  * 实现迁到 `components/map/MapDrawOps.ts`（由 #2294 继续收敛到 prefab 组件载体）。
  * 类型与函数签名保持不变，GameUiHelper 默认导出的调用方零改动。
  */
-export type { RouteLineStyle, SmallMapDot } from "../../components/map/MapDrawOps";
-export { drawSmallMapDots, drawSpawnAreaCorners, drawRouteLine } from "../../components/map/MapDrawOps";
+export type { RouteLineStyle, SmallMapDot } from "../../features/map-world/MapDrawOps";
+export { drawSmallMapDots, drawSpawnAreaCorners, drawRouteLine } from "../../features/map-world/MapDrawOps";

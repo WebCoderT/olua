@@ -85,7 +85,7 @@ export function rebuildItemIndex(): void {
  * 只是为了满足 `Goods` 类型、复用商城卡片 / 详情弹窗的通用分支 —— 仅供商城陈列，
  * 不能拿去走背包 / 使用 / 掉落逻辑。数据全来自 `game-config` 的时装快照。
  *
- * 调用方（`ui/components/dialogs/MallDialog`）再按服务端上架清单过滤一次。
+ * 调用方（`ui/features/mall/MallDialog`）再按服务端上架清单过滤一次。
  */
 export function getSellableGoods(): Goods[] {
   const result: Goods[] = getMallGoods();

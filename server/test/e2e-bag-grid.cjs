@@ -1,15 +1,15 @@
 /**
- * 背包网格 e2e（#1837：尺寸收归服务端，6 行 × 11 列 = 66 格）
+ * 背包网格 e2e（#1837：尺寸收归服务端，7 行 × 11 列 = 77 格）
  *
  * 与仓库（#1830）同一份收权纪律：形状服务端说了算，客户端上报的形状一律不理。
  * 背包与仓库的唯一区别是「客户端界面按配置排格子」，所以老档迁移必须有据可依 ——
- * 界内物品留原位、越界（老档第 7 行）搬进空格、实在放不下才丢（丢要留痕）。
+ * 界内物品留原位、小档补齐空行、越界（老档第 8 行）搬进空格、实在放不下才丢（丢要留痕）。
  *
- * 〇、准备：建号即 6×11 = 66 格（服务端铺，不等客户端上报）
- * 一、老档迁移：改库造 7×11 = 77 格的旧存档 → 读档归一到 6×11，界内留原位、第 7 行搬进空格
- * 二、满载丢弃：77 格全满 → 6×11 收不下，丢 11 格并在日志里留痕（不静默吞）
- * 三、越界提交被拒：tidy 报 row 6（第 7 行）→ 20003（列 11 在 DTO 就 40000），存档不动
- * 四、守恒照收：tidy 只验守恒，排布听客户端的；形状仍是 6 行 × 11 列
+ * 〇、准备：建号即 7×11 = 77 格（服务端铺，不等客户端上报）
+ * 一、老档迁移：6×11 = 66 格补齐空行；8×11 格旧存档 → 读档归一到 7×11，界内留原位、越界搬进空格
+ * 二、满载丢弃：88 格全满 → 7×11 收不下，丢 11 格并在日志里留痕（不静默吞）
+ * 三、越界提交被拒：tidy 报 row 7（第 8 行）→ 20003（列 11 在 DTO 就 40000），存档不动
+ * 四、守恒照收：tidy 只验守恒，排布听客户端的；形状仍是 7 行 × 11 列
  * 五、DTO 护栏：row 999 → 40000 且消息是中文
  *
  * 走的是 `dist/`，所以前置是 `npm run build`。
@@ -29,10 +29,10 @@ const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
 const ADMIN_CODE = "e2e-bag-grid-admin";
 
 /** 背包尺寸（与 `role-data.util.BAG_ROWS / BAG_COLS` 同值） */
-const BAG_ROWS = 6;
+const BAG_ROWS = 7;
 const BAG_COLS = 11;
-/** 老档的 7 行（#1837 之前客户端配置是 7×11 = 77 格） */
-const OLD_BAG_ROWS = 7;
+/** 用于造「比服务端更大」老档的行数（越界格搬运 / 满载丢弃场景） */
+const OVERSIZE_BAG_ROWS = 8;
 
 let passed = 0;
 let failed = 0;
@@ -174,9 +174,9 @@ function setBagGrid(dbPath, roleId, grid) {
   }
 }
 
-/** 老档 77 格形状的空网格 */
-function oldShapeGrid() {
-  return Array.from({ length: OLD_BAG_ROWS }, () => Array.from({ length: BAG_COLS }, () => null));
+/** 指定行数 × BAG_COLS 的空网格 */
+function gridOf(rows) {
+  return Array.from({ length: rows }, () => Array.from({ length: BAG_COLS }, () => null));
 }
 
 (async () => {
@@ -196,42 +196,52 @@ function oldShapeGrid() {
     const adminToken = await registerAdmin(baseUrl, "bag_admin", "Admin#123456");
     check(!!adminToken, "准备：管理员已登录");
 
-    // 形状归服务端（#1837）：建号即 6×11 = 66 格，不需要客户端先喂形状
+    // 形状归服务端（#1837）：建号即 7×11 = 77 格，不需要客户端先喂形状
     const initial = await api(baseUrl, "GET", `roles/${roleId}`, { token });
-    checkEqual(shapeOf(initial.data.data.bag).length, BAG_ROWS, "准备：建号即 6 行背包（服务端铺，不等客户端）");
-    checkEqual(shapeOf(initial.data.data.bag).every((cols) => cols === BAG_COLS), true, "准备：每行 11 列（合计 66 格）");
+    checkEqual(shapeOf(initial.data.data.bag).length, BAG_ROWS, "准备：建号即 7 行背包（服务端铺，不等客户端）");
+    checkEqual(shapeOf(initial.data.data.bag).every((cols) => cols === BAG_COLS), true, "准备：每行 11 列（合计 77 格）");
 
     //#endregion
 
-    //#region 一、老档迁移：77 格 → 66 格
+    //#region 一、老档迁移：小档补齐 / 大档搬运
 
-    group("一、老档迁移（7×11 的旧存档 → 6×11，物品不丢）");
-    // 老档：界内 (0,0) 一件、(5,10) 一件（贴着新网格最后一格）、越界 (6,0) / (6,5) 各一件
-    const legacy = oldShapeGrid();
+    group("一、老档迁移（6×11 补齐第 7 行；8×11 收成 7×11，物品不丢）");
+    // 小档：6 行 × 11，物品留在原位，读档自动补一行空格
+    const small = gridOf(BAG_ROWS - 1);
+    small[0][0] = { id: "drug_hp_1", count: 3 };
+    small[5][10] = { id: "material_iron", count: 1 };
+    setBagGrid(dbPath, roleId, small);
+    const smallMigrated = await api(baseUrl, "GET", `roles/${roleId}`, { token });
+    checkEqual(shapeOf(smallMigrated.data.data.bag).length, BAG_ROWS, "6 行老档读档补齐成 7 行");
+    checkEqual(countInGrid(smallMigrated.data.data.bag, "drug_hp_1"), 3, "小档物品没丢");
+    checkEqual(countInGrid(smallMigrated.data.data.bag, "material_iron"), 1, "小档最后一格物品留原位");
+
+    // 大档：界内 (0,0) 一件、(6,10) 一件（贴着新网格最后一格）、越界 (7,0) / (7,5) 各一件
+    const legacy = gridOf(OVERSIZE_BAG_ROWS);
     legacy[0][0] = { id: "drug_hp_1", count: 3 };
-    legacy[5][10] = { id: "material_iron", count: 1 };
-    legacy[6][0] = { id: "material_iron", count: 2 };
-    legacy[6][5] = { id: "drug_mp_1", count: 4 };
+    legacy[6][10] = { id: "material_iron", count: 1 };
+    legacy[7][0] = { id: "material_iron", count: 2 };
+    legacy[7][5] = { id: "drug_mp_1", count: 4 };
     setBagGrid(dbPath, roleId, legacy);
 
     const migrated = await api(baseUrl, "GET", `roles/${roleId}`, { token });
     const bag = migrated.data.data.bag;
-    checkEqual(shapeOf(bag).length, BAG_ROWS, "读档后是 6 行（老档 7 行被收掉）");
+    checkEqual(shapeOf(bag).length, BAG_ROWS, "读档后是 7 行（老档第 8 行被收掉）");
     checkEqual(shapeOf(bag).every((cols) => cols === BAG_COLS), true, "每行 11 列");
     checkEqual((cellAt(bag, 0, 0) || {}).count, 3, "界内物品留原位（(0,0) 的药 3 件）");
-    checkEqual((cellAt(bag, 5, 10) || {}).id, "material_iron", "界内最后一格也留原位（(5,10) 的铁）");
-    checkEqual(countInGrid(bag, "material_iron"), 3, "第 7 行的铁搬进空格（1 + 2 件都在）");
-    checkEqual(countInGrid(bag, "drug_mp_1"), 4, "第 7 行的蓝药搬进空格（4 件都在）");
+    checkEqual((cellAt(bag, 6, 10) || {}).id, "material_iron", "界内最后一格也留原位（(6,10) 的铁）");
+    checkEqual(countInGrid(bag, "material_iron"), 3, "第 8 行的铁搬进空格（1 + 2 件都在）");
+    checkEqual(countInGrid(bag, "drug_mp_1"), 4, "第 8 行的蓝药搬进空格（4 件都在）");
     checkEqual(countInGrid(bag, "drug_hp_1"), 3, "药总数不变（迁移不掉东西）");
 
     //#endregion
 
-    //#region 二、满载丢弃：77 格全满 → 66 格收不下
+    //#region 二、满载丢弃：88 格全满 → 77 格收不下
 
-    group("二、满载丢弃（收货 66 格，越界的 11 格丢掉并留痕）");
-    const full = oldShapeGrid();
+    group("二、满载丢弃（收货 77 格，越界的 11 格丢掉并留痕）");
+    const full = gridOf(OVERSIZE_BAG_ROWS);
     let seq = 0;
-    for (let row = 0; row < OLD_BAG_ROWS; row += 1) {
+    for (let row = 0; row < OVERSIZE_BAG_ROWS; row += 1) {
       for (let col = 0; col < BAG_COLS; col += 1) {
         seq += 1;
         full[row][col] = { id: "material_iron", count: seq };
@@ -240,16 +250,16 @@ function oldShapeGrid() {
     setBagGrid(dbPath, roleId, full);
     const overflow = await api(baseUrl, "GET", `roles/${roleId}`, { token });
     const overflowBag = overflow.data.data.bag;
-    checkEqual(overflowBag.flat().filter(Boolean).length, BAG_ROWS * BAG_COLS, "收成恰好 66 格满包");
-    checkEqual(shapeOf(overflowBag).length, BAG_ROWS, "形状 6 行");
-    // 老档按行列顺序每格放 count = 1..77，留下前 66 件 = 1+..+66 = 2211（丢的是第 67..77 件）
+    checkEqual(overflowBag.flat().filter(Boolean).length, BAG_ROWS * BAG_COLS, "收成恰好 77 格满包");
+    checkEqual(shapeOf(overflowBag).length, BAG_ROWS, "形状 7 行");
+    // 老档按行列顺序每格放 count = 1..88，留下前 77 件 = 1+..+77 = 3003（丢的是第 78..88 件）
     const keptSum = overflowBag.flat().filter(Boolean).reduce((sum, cell) => sum + cell.count, 0);
-    checkEqual(keptSum, 2211, "留下的是前 66 件（行列顺序遍历），不是乱序留下的");
+    checkEqual(keptSum, 3003, "留下的是前 77 件（行列顺序遍历），不是乱序留下的");
     // 丢弃必须留痕：日志里有 warn，且写明丢了几格
     const warnLine = logs().split("\n").find((line) => line.includes("老档形状超出") && line.includes("丢弃 11 格"));
     check(!!warnLine, "丢弃 11 格在日志里留痕（不静默吞）", warnLine || "日志里没有 warn");
 
-    // 恢复到「干净 66 格 + 两件东西」再验后面的接口
+    // 恢复到「干净 77 格 + 两件东西」再验后面的接口
     const clean = Array.from({ length: BAG_ROWS }, () => Array.from({ length: BAG_COLS }, () => null));
     clean[0][0] = { id: "drug_hp_1", count: 2 };
     clean[1][3] = { id: "material_iron", count: 1 };
@@ -259,7 +269,7 @@ function oldShapeGrid() {
 
     //#region 三、越界提交被拒
 
-    group("三、越界提交（tidy 报第 7 行 → 20003，存档不动）");
+    group("三、越界提交（tidy 报第 8 行 → 20003，存档不动）");
     const outOfRange = await api(baseUrl, "POST", `roles/${roleId}/bag-op`, {
       token,
       body: {
@@ -271,14 +281,14 @@ function oldShapeGrid() {
         revision: await revOf(baseUrl, roleId, token),
       },
     });
-    checkEqual(outOfRange.code, 20003, "row = 6（第 7 行）被拒（ROLE_DATA_INVALID）");
+    checkEqual(outOfRange.code, 20003, "row = 7（第 8 行）被拒（ROLE_DATA_INVALID）");
     check(
-      /需为 0 ~ 5/.test(String(outOfRange.message)) && !/must /.test(String(outOfRange.message)),
-      "拒绝消息是中文并点名背包行号范围（0 ~ 5）",
+      /需为 0 ~ 6/.test(String(outOfRange.message)) && !/must /.test(String(outOfRange.message)),
+      "拒绝消息是中文并点名背包行号范围（0 ~ 6）",
       String(outOfRange.message),
     );
     const afterReject = await api(baseUrl, "GET", `roles/${roleId}`, { token });
-    checkEqual(shapeOf(afterReject.data.data.bag).length, BAG_ROWS, "被拒后背包仍是 6 行（没有被扩成 7 行）");
+    checkEqual(shapeOf(afterReject.data.data.bag).length, BAG_ROWS, "被拒后背包仍是 7 行（没有被扩成 8 行）");
     checkEqual(countInGrid(afterReject.data.data.bag, "material_iron"), 1, "被拒后物品没动");
 
     // 列越界同样拒
@@ -309,15 +319,15 @@ function oldShapeGrid() {
         action: "tidy",
         cells: [
           { row: 0, col: 10, id: "drug_hp_1", count: 2 },
-          { row: 5, col: 10, id: "material_iron", count: 1 },
+          { row: 6, col: 10, id: "material_iron", count: 1 },
         ],
         revision: await revOf(baseUrl, roleId, token),
       },
     });
-    checkEqual(tidied.code, 0, "守恒的排布照收（两件都搬到右边）", tidied.message);
+    checkEqual(tidied.code, 0, "守恒的排布照收（两件都搬到右边，含新增第 7 行）", tidied.message);
     checkEqual((cellAt(tidied.data.data.bag, 0, 10) || {}).id, "drug_hp_1", "药落在客户端指定的 (0,10)");
-    checkEqual((cellAt(tidied.data.data.bag, 5, 10) || {}).id, "material_iron", "铁落在客户端指定的 (5,10)");
-    checkEqual(shapeOf(tidied.data.data.bag).length, BAG_ROWS, "tidy 不改形状（仍是 6 行）");
+    checkEqual((cellAt(tidied.data.data.bag, 6, 10) || {}).id, "material_iron", "铁落在客户端指定的 (6,10)");
+    checkEqual(shapeOf(tidied.data.data.bag).length, BAG_ROWS, "tidy 不改形状（仍是 7 行）");
 
     const cheat = await api(baseUrl, "POST", `roles/${roleId}/bag-op`, {
       token,

@@ -60,7 +60,7 @@ function main() {
 
   //#region 二、组件：用 CircleCollider2D 且从配置取值
   {
-    const display = stripComments(read("assets/ui/components/role/RoleDisplay.ts"));
+    const display = stripComments(read("assets/ui/features/role/RoleDisplay.ts"));
     check("RoleDisplay 挂的是 CircleCollider2D", /addComponent\(CircleCollider2D\)/.test(display));
     check("RoleDisplay 不再挂 BoxCollider2D", !/addComponent\(BoxCollider2D\)/.test(display));
     check("半径从 roleBody.colliderRadius 读（不写字面量）", /\.radius\s*=\s*roleBody\.colliderRadius/.test(display));
@@ -78,7 +78,7 @@ function main() {
     check("BattleMath 取 Collider2D", /getComponent\(Collider2D\)\?\.worldAABB/.test(battle));
     check("BattleMath 不再只认 BoxCollider2D", !/getComponent\(BoxCollider2D\)/.test(battle));
 
-    const pointer = stripComments(read("assets/ui/components/input/RolePointerInput.ts"));
+    const pointer = stripComments(read("assets/ui/features/input/RolePointerInput.ts"));
     check("RolePointerInput 取 Collider2D 的 offset（鼠标方位基准）", /getComponent\(Collider2D\)\?\.offset/.test(pointer));
     check("RolePointerInput 不再只认 BoxCollider2D", !/getComponent\(BoxCollider2D\)/.test(pointer));
   }

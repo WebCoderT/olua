@@ -65,7 +65,7 @@ const cacheOk = (src) => {
 
 try {
   const game = read("assets/ui/Game.ts");
-  const map = read("assets/ui/components/map/GameMap.ts");
+  const map = read("assets/ui/features/map-world/GameMap.ts");
   const cache = read("assets/ui/core/storage/role-cache.ts");
 
   console.log("— A. 世界实体随场景清账 —");

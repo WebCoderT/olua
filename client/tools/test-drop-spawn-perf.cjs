@@ -28,7 +28,7 @@ const check = (cond, label, detail) => {
 
 const loading = read("assets/configs/loading.ts");
 const drop = read("assets/ui/core/DropManager.ts");
-const sprite = read("assets/ui/components/common/SpriteResourceOps.ts");
+const sprite = read("assets/ui/features/base/SpriteResourceOps.ts");
 
 // 1. 配置
 check(/dropSpawnPerFrame:\s*\d+/.test(loading), "loading.ts 有 dropSpawnPerFrame 配置");

@@ -9,7 +9,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const FILE = path.resolve(__dirname, "../assets/ui/prefabs/dialogs/GoodDetailDialog.prefab");
+const FILE = path.resolve(__dirname, "../assets/ui/features/item/GoodDetailDialog.prefab");
 const NAMES = ["good_detail_tag_0", "good_detail_tag_1", "good_detail_tag_2"];
 const OVERFLOW_RESIZE_WIDTH = 4;
 

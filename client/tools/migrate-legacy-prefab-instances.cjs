@@ -37,13 +37,13 @@ const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
 
 const LIB = {
-  SpriteSlot: "ui/prefabs/lib/SpriteSlot.prefab",
-  SpriteButton: "ui/prefabs/lib/SpriteButton.prefab",
-  TextLabel: "ui/prefabs/lib/TextLabel.prefab",
-  VectorPlate: "ui/prefabs/lib/Panel.prefab",
-  Divider: "ui/prefabs/lib/Divider.prefab",
-  Circle: "ui/prefabs/lib/Circle.prefab",
-  RoundPlate: "ui/prefabs/lib/RoundPlate.prefab",
+  SpriteSlot: "ui/features/base/SpriteSlot.prefab",
+  SpriteButton: "ui/features/base/SpriteButton.prefab",
+  TextLabel: "ui/features/base/TextLabel.prefab",
+  VectorPlate: "ui/features/base/Panel.prefab",
+  Divider: "ui/features/base/Divider.prefab",
+  Circle: "ui/features/base/Circle.prefab",
+  RoundPlate: "ui/features/base/RoundPlate.prefab",
 };
 /** lib 名 → 目标 prefab 名（根节点名不一定与 lib 名相同） */
 const ROOT_OF = {
@@ -65,20 +65,20 @@ const CUSTOM_LIB = {
 };
 /** `metaOf` 收的是相对 `client/assets` 的路径（prefab-builder.cjs 内部自己 join ASSETS） */
 function scriptTypeId(name) {
-  return compressUuid(metaOf(`ui/components/common/${name}.ts.meta`).uuid);
+  return compressUuid(metaOf(`ui/features/base/${name}.ts.meta`).uuid);
 }
 
 /** 只处理这些 prefab 的这些节点（其余保持不动：容器 / 已有实例 / DRAWN 自绘画布） */
 const SPECS = {
-  "ui/prefabs/NpcDialog.prefab": [
+  "ui/features/npc/NpcDialog.prefab": [
     "Backdrop", "TopLine", "Portrait", "CloseButton",
     "Dot1", "Dot2", "Dot3", "Dot4", "Dot5", "Dot6",
     "NextButton", "SubmitButton", "AcceptButton",
   ],
-  "ui/prefabs/hud/RoleInfoBar.prefab": [
+  "ui/features/hud/RoleInfoBar.prefab": [
     "Background", "AvatarFrame", "Avatar", "CurrencyIcon", "CombatDivider", "StatusDot",
   ],
-  "ui/prefabs/hud/SmallMap.prefab": ["Panel", "small_map_image", "small_map_grid"],
+  "ui/features/map-preview/SmallMap.prefab": ["Panel", "small_map_image", "small_map_grid"],
 };
 
 /** 组件里不是「可序列化可视字段」的键 */

@@ -1,4 +1,4 @@
-import { _decorator, Component, EditBox, Label, Node, Prefab, Sprite, sys, UIOpacity, isValid, tween } from "cc";
+import { _decorator, Component, EditBox, Label, Node, Prefab, Sprite, UIOpacity, isValid, tween } from "cc";
 import GameUiHelper from "./helpers/GameUiHelper";
 import UiHelper from "./helpers/UiHelper";
 import StorageManager from "./core/StorageManager";
@@ -7,7 +7,7 @@ import SoundManager from "./core/SoundManager";
 import { loginLayout } from "../configs/scenes";
 import { TIPS } from "./helpers/parts/tip-fx";
 import { getText } from "../configs/texts";
-import { AuthApi, AnnouncementApi, GameConfigApi, ZoneApi } from "./utils/net/Api";
+import { AuthApi, AnnouncementApi, ZoneApi } from "./utils/net/Api";
 import type { AuthResult, Zone } from "./utils/net/Api";
 import type { AnnouncementView } from "../configs/announcement";
 import { buildAnnouncementViews } from "../configs/announcement";
@@ -15,17 +15,14 @@ import { describeError } from "./utils/net/ApiError";
 import { installNetwork } from "./utils/net/NetworkSetup";
 import Session from "./utils/net/Session";
 import { blockClickThrough } from "./utils/input/UiHit";
-import FloatingTextView from "./components/common/FloatingTextView";
-import { InputField } from "./components/common/InputField";
-import AnnouncementNoticeDialog from "./components/dialogs/AnnouncementNoticeDialog";
-import AnnouncementNoticeBody from "./components/dialogs/AnnouncementNoticeBody";
-import ZoneSelectDialog from "./components/dialogs/ZoneSelectDialog";
-import ZoneSelectBody from "./components/dialogs/ZoneSelectBody";
+import FloatingTextView from "./features/base/FloatingTextView";
+import { InputField } from "./features/base/InputField";
+import AnnouncementNoticeDialog from "./features/announcement/AnnouncementNoticeDialog";
+import AnnouncementNoticeBody from "./features/announcement/AnnouncementNoticeBody";
+import ZoneSelectDialog from "./features/map-preview/ZoneSelectDialog";
+import ZoneSelectBody from "./features/map-preview/ZoneSelectBody";
 import ZoneStore from "./core/ZoneStore";
 const { ccclass, property } = _decorator;
-
-/** 「记住账号」的本机键（只记账号名，**密码从不落盘**；空 = 不记住） */
-const REMEMBERED_ACCOUNT_KEY = "login_remembered_account";
 
 /**
  * 登录逻辑组件（#1815 起界面全部静态化，本文件只接线）
@@ -34,19 +31,18 @@ const REMEMBERED_ACCOUNT_KEY = "login_remembered_account";
  * 请求层随后自动带上它 —— 客户端不再自己造账号，也不再硬编码任何地址。
  * 登录与注册共用一对输入框，submitting 标记防连点重复提交。
  *
- * **界面全部在 prefab 里**（#1815 用户口径：常驻 HUD 不许代码生成）：整个登录页
- * 在 `ui/prefabs/scenes/LoginView.prefab`（挂 Login 组件作根），场景里挂这份 prefab
- * 的实例 —— 编辑器打开 Login 场景直接可见可改（双击实例还能进 prefab 改本体）。
- * 本组件通过 `@property({type: Node})` 引用需要动数据的节点（文字回填 / 显隐 /
- * 两态切换 / 点击接线），实例内部的组件（EditBox / Label / Sprite / ToneButton）
+ * **界面全部在场景里**（#1815 用户口径：常驻 HUD 不许代码生成）：整个登录页
+ * 烘进 `scenes/Login.scene`（Login 组件挂在 `login_ui` 树根），编辑器打开 Login 场景
+ * 直接可见可改。本组件通过 `@property({type: Node})` 引用需要动数据的节点（文字回填 /
+ * 显隐 / 两态切换 / 点击接线），实例内部的组件（EditBox / Label / Sprite / ToneButton）
  * 拿不到组件引用，统一按节点 `getComponent` 现取。
  *
  * **运行时只做四类事**：
  * 1. 接线：bindClick（点击音 + 防穿透）与主按钮 TOUCH_END（ToneButton 工厂已带点击音）；
  * 2. 行为配置双保险：EditBox 的 inputMode / inputFlag prefab 里已序列化，这里再显式设一遍，
  *    编辑器手工改 prefab 时不至于悄悄丢掩码；
- * 3. 数据回填：区名 / 状态、公告滚动行、配置版本、记住账号、职业说明文案 —— 全是
- *    `label.string` / `node.active` 这类数据接口，不摆位置不摆尺寸；
+ * 3. 数据回填：区名 / 状态、公告滚动行 —— 全是 `label.string` / `node.active`
+ *    这类数据接口，不摆位置不摆尺寸；
  * 4. 弹窗：公告提醒与选服弹窗的本体 prefab 注入（登录场景独有，Game 不在场）。
  *
  * **本页就选好区**（#1009）：面板里那颗「选服」按钮点它开选服弹窗。
@@ -56,9 +52,8 @@ const REMEMBERED_ACCOUNT_KEY = "login_remembered_account";
  * 选角页的 `GET /roles` 才是这个区的角色。
  *
  * **真实数据**：区服列表 `GET /zones`、公告栏 `GET /announcements/active`（拉不到或没有
- * 生效中公告就整条隐藏）、顶栏版本 `GET /game-config/version`（拉不到隐藏胶囊）。
- * 「忘记密码 / 游戏修复 / 协议入口」客户端暂无对应功能，先飘字说明（暂时放置，
- * 重开条件：官网账号中心 / 资源校验 / 协议页落地）。
+ * 生效中公告就整条隐藏）。
+ * 「游戏修复」客户端暂无对应功能，先飘字说明（暂时放置，重开条件：资源校验落地）。
  */
 @ccclass("Login")
 export class Login extends Component {
@@ -91,14 +86,6 @@ export class Login extends Component {
   @property({ type: Node })
   passwordInputNode: Node | null = null;
 
-  /** 顶栏：版本胶囊（拉取失败整颗隐藏）+ 版本文字 + 背景音开关 */
-  @property({ type: Node })
-  versionPillNode: Node | null = null;
-  @property({ type: Node })
-  versionLabelNode: Node | null = null;
-  @property({ type: Node })
-  musicButtonNode: Node | null = null;
-
   /** 公告栏整条（无公告隐藏）与滚动行文字 */
   @property({ type: Node })
   noticeBarNode: Node | null = null;
@@ -113,12 +100,6 @@ export class Login extends Component {
   @property({ type: Node })
   serverStatusNode: Node | null = null;
 
-  /** 记住账号行：文案 / 忘记密码入口 */
-  @property({ type: Node })
-  rememberLabelNode: Node | null = null;
-  @property({ type: Node })
-  forgotNode: Node | null = null;
-
   /** 主按钮 / 注册 / 游戏修复 */
   @property({ type: Node })
   loginButtonNode: Node | null = null;
@@ -126,10 +107,6 @@ export class Login extends Component {
   registerNode: Node | null = null;
   @property({ type: Node })
   repairNode: Node | null = null;
-
-  /** 底部条协议入口（点击飘字说明；顺序同 loginLayout.bottombar.links） */
-  @property([Node])
-  bottombarLinkNodes: Node[] = [];
 
   /** 账号 / 密码输入框的 InputField 组件（#1826 封装件，实例根节点上现取；EditBox 与图标槽都在组件里） */
   private get accountField(): InputField | null {
@@ -162,8 +139,6 @@ export class Login extends Component {
   /** 公告栏待轮换的公告标题 */
   private noticeLines: string[] = [];
   private noticeIndex = 0;
-  /** 记住账号勾选态 */
-  private rememberChecked = false;
   /** 密码显隐：当前状态 */
   private passwordVisible = false;
   start() {
@@ -184,8 +159,8 @@ export class Login extends Component {
     // 登录场景背景音（#683）：配置来自公开接口 `GET /game-config/audio`（登录页没有玩家令牌，
     // 快照拉不到），`play` 内部先补配置再播，所以这里不用 await —— 背景音晚半秒起来比登录页
     // 晚半秒出现好。已登录走上面的分支，不会响。
-    // 喇叭图标节点与职业标签 / 说明已从 prefab 删除：声音开关只走全局本机偏好，不再换图。
-    // `play` 内部有同一条闸门，关着自然不出声，不用在这里另判一遍。
+    // 登录页声音开关节点已删：声音只走全局本机偏好（游戏内入口条开关），`play` 内部有同一条闸门，
+    // 关着自然不出声，不用在这里另判一遍。
     void SoundManager.play("login_bgm");
     this.configureInputs();
     this.wireClicks();
@@ -193,8 +168,6 @@ export class Login extends Component {
     // 避免换账号时串号 —— 有登录态的刷新不动会话，角色缓存本来就在内存里（#1297），
     // 随刷新清空了，选角页重新拉列表、进游戏经 RoleApi.select 重取完整数据
     StorageManager.clear();
-    // 「记住账号」：把上次记住的账号名填回输入框（密码从不落盘，每次都要重输）
-    this.restoreRememberedAccount();
     // 公告提醒：拉取「生效中的重要公告」（公共接口，无需令牌），有就弹、没有或拉取失败就静默 ——
     // 不 await：公告不该拖慢登录页的出现，也不阻塞账号密码输入
     void this.announcementNotice.open(this.node);
@@ -203,8 +176,6 @@ export class Login extends Component {
     void this.loadZones();
     // 公告栏滚动行（公共接口）：与公告提醒弹窗同一份「生效中公告」，只取标题轮换展示
     void this.loadNoticeLines();
-    // 顶栏配置版本（公开接口）：拉不到就隐藏胶囊，不显示编造的版本号
-    void this.loadVersionPill();
     // 全局字体（#1636）：弹窗是运行时挂进来的，这里接管后续新增节点（飘字字体已烘进 FloatingText.prefab，#2287）
   }
 
@@ -237,15 +208,10 @@ export class Login extends Component {
    * 只挂 TOUCH_END。
    */
   private wireClicks(): void {
-    this.bindClick(this.musicButtonNode, () => this.toggleMusic());
     this.bindClick(this.passwordField?.suffixNode ?? null, () => this.togglePasswordVisible());
-    this.bindClick(this.rememberLabelNode, () => this.toggleRemember());
-    this.bindClick(this.forgotNode, () => GameUiHelper.createTip("login_forgot_tip"));
     this.bindClick(this.serverButtonNode, () => void this.openZonePicker());
     this.bindClick(this.registerNode, () => void this.register());
     this.bindClick(this.repairNode, () => GameUiHelper.createTip("login_repair_tip"));
-    // 底部条协议入口：客户端暂无对应功能，飘字说明（暂时放置，见类注释的重开条件）
-    this.bottombarLinkNodes.forEach((node) => this.bindClick(node, () => GameUiHelper.createTip("login_link_todo_tip")));
     if (this.loginButtonNode && isValid(this.loginButtonNode, true)) {
       this.loginButtonNode.on(Node.EventType.TOUCH_END, () => void this.login(), this);
     }
@@ -266,24 +232,6 @@ export class Login extends Component {
     this.swapIcon(this.passwordField?.suffixNode ?? null, this.passwordVisible ? loginLayout.panel.eye.iconOn : loginLayout.panel.eye.icon);
   }
 
-  /** 记住账号：切勾选态（勾选框图标节点已删；落盘在登录成功之后，见 persistRememberedAccount） */
-  private toggleRemember(): void {
-    this.rememberChecked = !this.rememberChecked;
-  }
-
-  /**
-   * 背景音开关（#1953：与小地图「声音」按钮共用一条全局真相）
-   *
-   * 关：`SoundManager.setEnabled(false)` 自己停掉正在播的登录曲；
-   * 开：闸门解除但不会补播，所以这里显式再起一次本场景的背景音。
-   * 图标与提示都按翻转后的状态走，不再有只属于本页的 `muted`。
-   */
-  private toggleMusic(): void {
-    const enabled = SoundManager.toggleEnabled();
-    if (enabled) void SoundManager.play("login_bgm");
-    GameUiHelper.createTip(enabled ? "login_music_on_tip" : "login_music_off_tip");
-  }
-
   /** 两态换图：加载目标 PNG 后替换 spriteFrame（加载失败保持原图，不闪白） */
   private swapIcon(node: Node | null, src: string): void {
     const sprite = node?.getComponent(Sprite);
@@ -291,21 +239,6 @@ export class Login extends Component {
     UiHelper.loadSprite(src, (frame) => {
       if (isValid(sprite, true)) sprite["spriteFrame"] = frame;
     });
-  }
-
-  /** 「记住账号」回填：把上次记住的账号名填进输入框并勾上勾选态 */
-  private restoreRememberedAccount(): void {
-    const remembered = sys.localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
-    if (!remembered) return;
-    this.rememberChecked = true;
-    const editBox = this.accountInput;
-    if (editBox && isValid(editBox.node, true)) editBox.string = remembered;
-  }
-
-  /** 登录成功后按勾选态落盘（只记账号名，密码从不落盘） */
-  private persistRememberedAccount(username: string): void {
-    if (this.rememberChecked) sys.localStorage.setItem(REMEMBERED_ACCOUNT_KEY, username);
-    else sys.localStorage.removeItem(REMEMBERED_ACCOUNT_KEY);
   }
 
   /** 主按钮压暗 / 恢复（提交期间禁止视觉上的重复点击） */
@@ -448,21 +381,6 @@ export class Login extends Component {
       .start();
   }
 
-  /** 顶栏配置版本（公开接口）：拉取成功回填文字，失败整颗隐藏 */
-  private async loadVersionPill(): Promise<void> {
-    try {
-      const result = await GameConfigApi.version({ auth: false });
-      const labelNode = this.versionLabelNode;
-      if (labelNode && isValid(labelNode, true)) {
-        labelNode.getComponent(Label).string = getText(loginLayout.topbar.version.textKey, { version: result.version });
-      }
-    } catch (error) {
-      console.warn(`[Login] 配置版本拉取失败（隐藏版本胶囊）：${describeError(error)}`);
-      const pill = this.versionPillNode;
-      if (pill && isValid(pill, true)) pill.active = false;
-    }
-  }
-
   //#endregion
 
   //#region 登录 / 注册（逻辑与整版改版前一致）
@@ -487,20 +405,15 @@ export class Login extends Component {
     await this.submit(() => AuthApi.register({ username: credentials.username, password: credentials.password }));
   }
 
-  /** 读输入框（为空时提示并返回 null） */
+  /** 读输入框（为空时提示并返回 null；账号已去首尾空白） */
   private readCredentials(): { username: string; password: string } | null {
-    const username = this.readUsername();
+    const username = this.accountInput?.string.trim() ?? "";
     const password = this.passwordInput?.string ?? "";
     if (!username || !password) {
       GameUiHelper.createTip("login_input_empty_tip");
       return null;
     }
     return { username, password };
-  }
-
-  /** 取账号输入框的账号名（落「记住账号」用；已去首尾空白） */
-  private readUsername(): string {
-    return this.accountInput?.string.trim() ?? "";
   }
 
   /**
@@ -516,7 +429,6 @@ export class Login extends Component {
     try {
       const result = await action();
       Session.save(result.token, result.account);
-      this.persistRememberedAccount(this.readUsername());
       // 区必须在进选角页之前落地：GET /roles 按「当前浏览区」过滤，晚一步拉到的就是另一个区
       const fellBack = await this.applyZone();
       // 兜底换过区就先等飘字走完：飘字挂在本场景的 Canvas 上，立刻换场景会把它一起销毁

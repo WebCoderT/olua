@@ -32,7 +32,7 @@ const ASSETS = path.resolve(__dirname, "../../assets");
 /** 改前假界面的节点名（一个都不许留） */
 const PREVIEW_NODE_NAMES = ["editor_preview"];
 
-const FRAME_REL = "ui/prefabs/dialogs/DialogFrame.prefab";
+const FRAME_REL = "ui/features/shell/DialogFrame.prefab";
 /**
  * 已删除的 `DialogFoot.prefab` 的 uuid（#1669 并入 DialogFrame）
  *
@@ -49,34 +49,16 @@ const LEGACY_FOOT_UUID = "64228bff-2772-4b44-9a06-58a6e326913a";
 const NESTED_SHELL_PREFABS = [
   "AchievementDialog",
   "AnnouncementBoardDialog",
-  "AutoRecycleDialog",
-  "AutoUseDialog",
-  "BagDialog",
   "CardCollectionDialog",
   "FashionDialog",
-  "MailDialog",
-  "MallDialog",
-  "MapPreviewDialog",
-  "MapTeleportDialog",
   "NpcShopDialog",
   "PartyDialog",
-  "RankUpgradeDialog",
-  "RebirthDialog",
-  "RoleInfoDialog",
-  "SettingsDialog",
   "LotteryDialog",
   "LotteryResultDialog",
   "LeaderboardFrame", // #2202 运行时外壳统一换成空宿主，排行榜骨架也补内嵌真壳
-  "SkillDetailDialog",
-  "SkillListDialog",
+  // BagDialog / MapPreviewDialog / MapTeleportDialog / SkillListDialog / SkillDetailDialog / MallDialog / RoleInfoDialog / SettingsDialog / AutoUseDialog / AutoRecycleDialog / TitleWardrobeDialog / SoulWardrobeDialog / TitleUpgradeDialog / WarSoulDialog / RankUpgradeDialog / RebirthDialog / NobleDialog / MailDialog 已改为「根即整窗 + DialogCloseButton + Draggable」，不再内嵌真壳
   "SocialDialog",
-  "TitleUpgradeDialog",
-  "WarSoulDialog",
-  "NobleDialog", // #1951 设计稿 34：贵族弹窗本体带真壳，运行时 adoptNestedShell 绑行为
   "WardrobeOverviewDialog",
-  // #2178：拆出的两份总览本体也带真壳，整窗由 adoptNestedShell 接管
-  "TitleWardrobeDialog",
-  "SoulWardrobeDialog",
   "WarehouseDialog",
   "WorldMapDialog",
 ];

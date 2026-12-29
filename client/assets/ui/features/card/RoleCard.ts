@@ -1,0 +1,41 @@
+import { _decorator, Component, Label, Node } from "cc";
+
+const { ccclass, property } = _decorator;
+
+/**
+ * 角色卡 View（#2283）
+ *
+ * `RoleCard.prefab` 里的按钮与文字都是静态件；
+ * 本组件只按服务端角色数据写文本与显隐（角标 / 职业色点已从 prefab 删除）。
+ */
+@ccclass("RoleCard")
+export default class RoleCard extends Component {
+  @property({ type: Node }) public previewSlotNode: Node | null = null;
+  @property({ type: Node }) public nameLabelNode: Node | null = null;
+  @property({ type: Node }) public classLabelNode: Node | null = null;
+  @property({ type: Node }) public levelLabelNode: Node | null = null;
+  @property({ type: Node }) public deleteButtonNode: Node | null = null;
+
+  private get nameLabel(): Label | null { return this.nameLabelNode?.getComponent(Label) ?? null; }
+  private get classLabel(): Label | null { return this.classLabelNode?.getComponent(Label) ?? null; }
+  private get levelLabel(): Label | null { return this.levelLabelNode?.getComponent(Label) ?? null; }
+
+  get previewSlot(): Node | null { return this.previewSlotNode; }
+  get deleteButton(): Node | null { return this.deleteButtonNode; }
+
+  public isComplete(): boolean {
+    return !!this.nameLabel && !!this.classLabel && !!this.levelLabel;
+  }
+
+  protected onLoad(): void {
+    if (!this.isComplete()) throw new Error("[role-card] prefab 缺文本（#2283 fail-fast）");
+  }
+
+  public setName(value: string): void { if (this.nameLabel) this.nameLabel.string = value; }
+  public setClassName(value: string): void { if (this.classLabel) this.classLabel.string = value; }
+  public setLevel(value: string): void { if (this.levelLabel) this.levelLabel.string = value; }
+
+  public setDeleteVisible(visible: boolean): void {
+    if (this.deleteButtonNode) this.deleteButtonNode.active = visible;
+  }
+}

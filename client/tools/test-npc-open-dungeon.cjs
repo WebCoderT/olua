@@ -22,7 +22,7 @@ const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map((l) => l
 
 const dtoSrc = strip(readRepo("server/src/modules/game-config/dto/npc.dto.ts"));
 const svcSrc = strip(readRepo("server/src/modules/game-config/game-config.service.ts"));
-const npcDialogSrc = strip(read("assets/ui/components/dialogs/NpcDialog.ts"));
+const npcDialogSrc = strip(read("assets/ui/features/npc/NpcDialog.ts"));
 const clicksSrc = strip(read("assets/configs/npcClicks.ts"));
 const combatSrc = strip(read("assets/ui/utils/net/CombatChannel.ts"));
 const realtimeSrc = strip(read("assets/ui/utils/net/RealtimeClient.ts"));

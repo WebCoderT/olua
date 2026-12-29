@@ -14,7 +14,7 @@ import StatusEffectLayer from "./StatusEffectLayer";
  *   全部读记录**，这里只负责「按角色当前朝向取哪一组偏移」与跟随。挂点仍叠加
  *   `configs/effect` 的 `statusEffect.offset` 这一份全局基准；播放帧率取 `statusEffect.frameRate`
  *   （记录里没有帧率这一列，不为状态单独加）
- * - 图标：头像下方的状态图标条（见 ui/components/hud/StatusIconBar，经 RoleUIManager 刷新）
+ * - 图标：头像下方的状态图标条（见 ui/features/hud/StatusIconBar，经 RoleUIManager 刷新）
  * - 身上特效的装载 / 跟随 / 朝向偏移在 `StatusEffectLayer`（#1978 抽出）—— 远端玩家的
  *   同一套外显与主角共用那一层，本类只管「哪些状态在生效」与图标栏
  *

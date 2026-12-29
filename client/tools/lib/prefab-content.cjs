@@ -28,7 +28,7 @@ const { isTextNode, flattenText } = require("./prefab-text-assert.cjs");
 const ASSETS = path.resolve(__dirname, "../../assets");
 
 /** 按钮的唯一来源：全项目统一 PrimaryButton，档位写死在组件上，实例不再覆写 tone */
-const TONE_BUTTON_REL = "ui/prefabs/lib/PrimaryButton.prefab";
+const TONE_BUTTON_REL = "ui/features/base/PrimaryButton.prefab";
 const TONE_BUTTON_RELS = [TONE_BUTTON_REL];
 
 /** 读某个资源的 uuid（换成 lazy 免得循环 require `prefab-builder`） */
@@ -61,7 +61,7 @@ function toneDefault() {
   return toneDefaultCache;
 }
 
-const SKILL_ROW_REL = "ui/prefabs/dialogs/SkillRow.prefab";
+const SKILL_ROW_REL = "ui/features/skill/SkillRow.prefab";
 
 /** 目标 prefab 的根节点名 = 文件名（嵌套实例的 `_name` / `_lpos` override 走这个 key） */
 const rootNameOf = (rel) => path.basename(rel, ".prefab");
@@ -119,8 +119,8 @@ const CONTENT_SAMPLES = [
     stack: "ChatBubbleStack",
     sample: "chat_bubble_static_sample",
     sampleCount: 3,
-    rel: "ui/prefabs/hud/ChatBubble.prefab",
-    comp: scriptType("ui/components/hud/ChatBubble.ts.meta"),
+    rel: "ui/features/hud/ChatBubble.prefab",
+    comp: scriptType("ui/features/hud/ChatBubble.ts.meta"),
     requiredProps: [],
     distinctProps: [],
   },
@@ -129,8 +129,8 @@ const CONTENT_SAMPLES = [
   {
     prefab: "AutoUseDialog.prefab",
     content: "auto_use_list_content",
-    rel: "ui/prefabs/dialogs/CheckRow.prefab",
-    comp: scriptType("ui/components/panel/CheckRow.ts.meta"),
+    rel: "ui/features/shell/CheckRow.prefab",
+    comp: scriptType("ui/features/shell/CheckRow.ts.meta"),
     sample: "check_row_static_sample",
     requiredProps: [],
     distinctProps: [],
@@ -140,8 +140,8 @@ const CONTENT_SAMPLES = [
   {
     prefab: "AnnouncementBoardDialog.prefab",
     content: "announcement_list_content",
-    rel: "ui/prefabs/dialogs/AnnouncementItem.prefab",
-    comp: scriptType("ui/components/dialogs/AnnouncementItem.ts.meta"),
+    rel: "ui/features/announcement/AnnouncementItem.prefab",
+    comp: scriptType("ui/features/announcement/AnnouncementItem.ts.meta"),
     sample: "announcement_item_static_sample",
     requiredProps: [],
     distinctProps: [],
@@ -152,8 +152,8 @@ const CONTENT_SAMPLES = [
   {
     prefab: "PartyDialog.prefab",
     content: "party_member_list_content",
-    rel: "ui/prefabs/dialogs/PartyRow.prefab",
-    comp: scriptType("ui/components/dialogs/PartyRow.ts.meta"),
+    rel: "ui/features/social/PartyRow.prefab",
+    comp: scriptType("ui/features/social/PartyRow.ts.meta"),
     sample: "party_row_sample",
     requiredProps: [],
     distinctProps: [],
@@ -163,8 +163,8 @@ const CONTENT_SAMPLES = [
   {
     prefab: "FashionDialog.prefab",
     content: "fashion_list_content",
-    rel: "ui/prefabs/dialogs/FashionCard.prefab",
-    comp: scriptType("ui/components/dialogs/FashionCard.ts.meta"),
+    rel: "ui/features/card/FashionCard.prefab",
+    comp: scriptType("ui/features/card/FashionCard.ts.meta"),
     sample: "fashion_static_card_sample",
     requiredProps: [],
     distinctProps: [],
@@ -176,7 +176,7 @@ const CONTENT_SAMPLES = [
     scroll: "skill_list_scroll",
     scrollArea: true,
     rel: SKILL_ROW_REL,
-    comp: scriptType("ui/components/dialogs/SkillRow.ts.meta"),
+    comp: scriptType("ui/features/skill/SkillRow.ts.meta"),
     sample: "skill_row_sample",
     requiredProps: [],
     distinctProps: [],
@@ -186,8 +186,8 @@ const CONTENT_SAMPLES = [
     prefab: "LotteryDialog.prefab",
     scroll: "lottery_list_scroll",
     scrollArea: true,
-    rel: "ui/prefabs/dialogs/LotteryItemCell.prefab",
-    comp: scriptType("ui/components/dialogs/LotteryItemCell.ts.meta"),
+    rel: "ui/features/lottery/LotteryItemCell.prefab",
+    comp: scriptType("ui/features/lottery/LotteryItemCell.ts.meta"),
     sample: "lottery_cell_sample",
     requiredProps: [],
     distinctProps: [],
@@ -195,7 +195,7 @@ const CONTENT_SAMPLES = [
   {
     prefab: "NpcShopDialog.prefab",
     content: "npc_shop_list_content",
-    rel: "ui/prefabs/dialogs/NpcShopCardRow.prefab",
+    rel: "ui/features/mall/NpcShopCardRow.prefab",
     sample: "npc_shop_card_row_sample",
     // #1825 卡片化：样板是卡片行（行里烘 4 个卡槽，卡与文案烘在 NpcShopCard /
     // NpcShopCardRow 里）—— 行容器是纯布局件无组件，这里只断言实例存在与摆位
@@ -208,8 +208,8 @@ const CONTENT_SAMPLES = [
   {
     prefab: "LeaderboardFrame.prefab",
     content: "leaderboard_list_content",
-    rel: "ui/prefabs/dialogs/LeaderboardRow.prefab",
-    comp: scriptType("ui/components/dialogs/LeaderboardRow.ts.meta"),
+    rel: "ui/features/social/LeaderboardRow.prefab",
+    comp: scriptType("ui/features/social/LeaderboardRow.ts.meta"),
     sample: "leaderboard_row_static_sample",
     requiredProps: [],
     distinctProps: [],
@@ -538,9 +538,9 @@ const GROUPED_CONTENTS = [
     /** 服务端地图类型码（`MAP_TYPE_GROUPS` 的顺序，这里只做集合校验） */
     types: MAP_GROUPS.map((group) => group.type),
     /** 三件内容件的 prefab：只用于静态审计同源校验，运行时不实例化 */
-    titlePrefab: "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab",
-    gridPrefab: "ui/prefabs/dialogs/MapTeleportGrid.prefab",
-    cellPrefab: "ui/prefabs/dialogs/MapTeleportCell.prefab",
+    titlePrefab: "ui/features/map-teleport/MapTeleportGroupTitle.prefab",
+    gridPrefab: "ui/features/map-teleport/MapTeleportGrid.prefab",
+    cellPrefab: "ui/features/map-teleport/MapTeleportCell.prefab",
     /** 标题 prefab 里承载文字的子节点（运行时按名字取 Label 写文案） */
     titleText: "map_group_title_text",
     /** 一个地图格必须齐的四件（两态各一套，运行时只切 active） */

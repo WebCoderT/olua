@@ -4,7 +4,7 @@ import { speedSettings } from "../../configs/speed";
 import { maps } from "../../configs/game-config";
 import { skills } from "../../configs/skill";
 import { SkillId } from "../../types/skill";
-import type RoleDisplay from "../components/role/RoleDisplay";
+import type RoleDisplay from "../features/role/RoleDisplay";
 import { inSkillRange, needsSelectedTarget } from "../utils/battle/skill-target";
 import { engineVec2, getMapWorldRect, PlainPoint, plainPoint } from "../utils/map/MapPointMath";
 import { getWorldColliderRect } from "../utils/physics/MoveBlocking";

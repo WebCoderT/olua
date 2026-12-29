@@ -29,7 +29,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ASSETS = path.resolve(__dirname, "../../assets");
-const TEXT_LABEL_REL = "ui/prefabs/lib/TextLabel.prefab";
+const TEXT_LABEL_REL = "ui/features/base/TextLabel.prefab";
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const randomFileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
 
