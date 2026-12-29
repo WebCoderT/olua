@@ -1,8 +1,8 @@
 /**
  * 背包物品右键菜单的**唯一内容来源**（#2058 建，#2061 只渲染可用项，#2331 收敛为两项）
  *
- * 一张表看全「每种物品右键菜单里有什么」——菜单 prefab 烘 10 行的骨架，
- * 本表决定**哪几行出现**（可用才渲染），控制器只把结果交给 Body 写文案。
+ * 一张表看全「每种物品右键菜单里有什么」——菜单根即九宫格 + 收拢 Layout，
+ * 本表决定**哪些行出现**（可用才从 MenuRow.prefab 实例化），控制器只把结果交给 Body 写文案。
  *
  * 口径（用户拍板 2026-12-20，覆盖 2026-12-09 的旧口径）：
  * · **装备没有右键菜单**：左右键都直接穿戴（useGood 内部对装备走 equipFromBag），
@@ -12,7 +12,7 @@
  * · 卖出 / 丢弃 / 穿戴 / 卸下 / 拆分 / 锁定 / 寄售 / 交易 **一律不进右键菜单**；
  * · 不可使用的物品（材料等）两项都不适用 → 菜单项为空，BagDialog 不弹菜单。
  *
- * 候选全集 CONTEXT_MENU_ACTIONS 保留（prefab 骨架 10 行与字段口径依赖它），
+ * 候选全集 CONTEXT_MENU_ACTIONS 保留（字段口径依赖它），
  * 但 buildContextMenu 只返回 use / useAll 两项。
  *
  * 严禁在控制器/弹窗里另写一份「什么物品能干什么」：新物品大类必须在这里补一行。
@@ -59,12 +59,8 @@ export const CONTEXT_MENU_GROUPS: Record<ContextMenuAction, ContextMenuGroup> = 
 /** 一项菜单的展示数据（由 buildContextMenu 现算，不可缓存：物品类型随配置变） */
 export interface ContextMenuItem {
   action: ContextMenuAction;
-  /** 左侧单字图标（用 / 穿 / 卸 / 卖 / 弃 …；与设计稿 38 号一致） */
-  icon: string;
-  /** 按钮主文案 */
+  /** 按钮文案（MenuRow 单文案行） */
   label: string;
-  /** 右侧小字提示（例：一次一件 / 替换旧装 / 需确认） */
-  hint: string;
   /** 危险项（丢弃）：朱红档，需二次确认 */
   danger: boolean;
 }
@@ -81,18 +77,18 @@ export const CONTEXT_MENU_USE_ALL = {
   maxRounds: 8,
 };
 
-/** 项 → 文案（prefab 与此同源；生成器读本表烘初始值） */
-export const CONTEXT_MENU_LABELS: Record<ContextMenuAction, { icon: string; label: string; hint: string }> = {
-  use: { icon: "用", label: "使用", hint: "一次一件" },
-  useAll: { icon: "批", label: "批量使用", hint: "整格用完" },
-  equip: { icon: "穿", label: "穿戴", hint: "替换旧装" },
-  unequip: { icon: "卸", label: "卸下", hint: "" },
-  sell: { icon: "卖", label: "卖出", hint: "找商店" },
-  discard: { icon: "弃", label: "丢弃", hint: "需确认" },
-  split: { icon: "拆", label: "拆分", hint: "" },
-  lock: { icon: "锁", label: "锁定", hint: "" },
-  consign: { icon: "售", label: "寄售", hint: "" },
-  trade: { icon: "易", label: "交易", hint: "" },
+/** 项 → 文案（MenuRow 只有一枚居中文案节点，静态初始值烘在 prefab） */
+export const CONTEXT_MENU_LABELS: Record<ContextMenuAction, string> = {
+  use: "使用",
+  useAll: "批量使用",
+  equip: "穿戴",
+  unequip: "卸下",
+  sell: "卖出",
+  discard: "丢弃",
+  split: "拆分",
+  lock: "锁定",
+  consign: "寄售",
+  trade: "交易",
 };
 
 /**
@@ -140,7 +136,7 @@ export const CONTEXT_MENU_RESUME_WHEN: Partial<Record<ContextMenuAction, string>
  * · `use` 由类型可用性决定（装备整行 false，材料 false）；
  * · `useAll` 还要**这一格数量 > 1**（数量 1 与「使用」重复）。
  * 装备 / 材料等两项都不适用时返回空数组，调用方据此不弹菜单。
- * Body 按 CONTEXT_MENU_ACTIONS 顺序填 prefab 的 10 行骨架，其余行 `active = false`。
+ * Body 按 CONTEXT_MENU_ACTIONS 顺序从 `MenuRow.prefab` 实例化可用行。
  *
  * @param good 物品配置（取大类）；配置表里认不出的物品走 OTHER 行
  * @param count 这一格的当前数量（决定是否出现「批量使用」；缺省 1）
@@ -153,12 +149,9 @@ export function buildContextMenu(good: Goods, count = 1): ContextMenuItem[] {
     if (action === "useAll") return count > 1;
     return true;
   }).map((action) => {
-    const base = CONTEXT_MENU_LABELS[action];
     return {
       action,
-      icon: base.icon,
-      label: base.label,
-      hint: base.hint,
+      label: CONTEXT_MENU_LABELS[action],
       danger: action === "discard",
     };
   });

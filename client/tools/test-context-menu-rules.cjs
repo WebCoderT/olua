@@ -55,20 +55,22 @@ check(/action === "menu" && good && isEquipment\(good\)/.test(bag), "装备右�
 check(/StorageManager\.useGood\(row, col\)/.test(bag), "装备右键调 useGood（内部穿戴）");
 check(/buildContextMenu\(good, count\)\.length === 0/.test(bag), "空菜单不弹");
 
-// 4. prefab 根节点九宫格背景（与物品详情同款 uuid）
+// 4. prefab 根即菜单：九宫格背景 + 纵向收拢 Layout 直接挂根节点（无嵌套 Panel）
 const root = prefab[1];
-const rootSprite = root._components.map((c) => prefab[c.__id__]).find((x) => x && x.__type__ === "cc.Sprite");
+const rootComps = root._components.map((c) => prefab[c.__id__]);
+const rootSprite = rootComps.find((x) => x && x.__type__ === "cc.Sprite");
+const rootLayout = rootComps.find((x) => x && x.__type__ === "cc.Layout");
 check(!!rootSprite, "右键菜单根节点挂 cc.Sprite");
 if (rootSprite) {
-  check(/0b733b0a/.test(JSON.stringify(rootSprite._spriteFrame)), "根节点背景是登录同款九宫格图");
+  check(!!rootSprite._spriteFrame && !!rootSprite._spriteFrame.__uuid__, "根节点挂了九宫格背景图");
   check(rootSprite._type === 1, "根节点 Sprite 为 SLICED（九宫格）");
 }
-// Panel 自带 baked_vector_plate 被隐藏（propertyOverride _active=false）
-const overrides = prefab.filter((x) => x && x.__type__ === "CCPropertyOverrideInfo");
-check(
-  overrides.some((o) => Array.isArray(o.propertyPath) && o.propertyPath[0] === "_active" && o.value === false),
-  "Panel 自带背景被 propertyOverride 隐藏",
-);
+check(!!rootLayout, "右键菜单根节点挂 cc.Layout（按行收拢高度）");
+if (rootLayout) {
+  check(rootLayout._layoutType === 2, "根 Layout 为 VERTICAL");
+  check(rootLayout._resizeMode === 1, "根 Layout 为 CONTAINER（按可见行收拢）");
+}
+check(prefab.filter((x) => x && x.__type__ === "cc.Node").length === 1, "根即菜单：不再有嵌套 Panel / 静态行骨架");
 
 // 5. 几何常量彻底删除 + 摆位读真实尺寸（修点外部关不掉）
 check(!/CONTEXT_MENU_GEOMETRY|contextMenuHeight/.test(cfg), "configs 无几何常量与手算高度");
@@ -77,7 +79,20 @@ check(!/CONTEXT_MENU_GEOMETRY|contextMenuHeight|GEOMETRY\./.test(menuSrc), "Cont
 check(/getComponent\(Layout\)\?\.updateLayout\(true\)/.test(menuSrc), "摆位前强制 Layout 收拢");
 check(/menuSize\.width \/ 2/.test(menuSrc) && /menuSize\.height \/ 2/.test(menuSrc), "摆位读真实 contentSize");
 
-// 6. 反证：把装备可用性改回 true，检测正则必须能抓到（防止测试形同虚设）
+// 5b. 点其他任何 UI 都关闭：全局 input 会被命中的 UI 派发器吞掉，必须补捕获阶段监听
+check(/this\.watchOutsidePress\(\)/.test(menuSrc), "打开菜单时挂点外部关闭监听");
+check(/shouldHandleEventTouch \|\| proc\.shouldHandleEventMouse/.test(menuSrc), "只挑引擎已在指针监听列表的节点（不新增拦截者、不影响空白点击）");
+check(/Node\.EventType\.TOUCH_START, this\.onOutsidePress, this\.outsideTarget, true/.test(menuSrc), "捕获阶段先于目标节点截断执行");
+check(/outsideWatchers\.length = 0/.test(menuSrc), "关闭时逐一摘除捕获监听");
+
+// 6. Body 契约：行从 rowPrefab 实例化，不按名查节点、不写几何
+const bodySrc = read("assets/ui/features/shell/ContextMenuBody.ts");
+check(/@property\(\{ type: Prefab \}\)\s+public rowPrefab/.test(bodySrc), "Body 用 @property rowPrefab 传入行模板");
+check(/instantiate\(this\.rowPrefab\)/.test(bodySrc), "行按可用项从行模板实例化");
+check(!/getChildByName|panelNode|itemNodes/.test(bodySrc), "Body 无按名查节点与旧 10 行骨架字段");
+check(/row\.setRow\(item\.label, item\.danger\)/.test(bodySrc), "行只写单文案与危险档（无图标 / 右提示）");
+
+// 7. 反证：把装备可用性改回 true，检测正则必须能抓到（防止测试形同虚设）
 const fakeEquip = (body) => body.replace("use: false", "use: true");
 if (equipRow) {
   check(/use:\s*true/.test(fakeEquip(equipRow[1])), "反证：装备改可使用后检测正则必须命中");

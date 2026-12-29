@@ -360,9 +360,9 @@ export class Game extends Component {
   goodDetailDialogPrefab: Prefab | null = null;
 
   /**
-   * 背包物品通用右键菜单**本体** prefab（#2058，设计稿 38 号）：9 项固定骨架 /
-   * 标题 / 两道分隔 / 脚注全在 prefab；start 时注入 ContextMenuBody，
-   * 按物品类型亮灰的内容来自 configs/context-menu（一处看全）。
+   * 背包物品通用右键菜单**本体** prefab（#2058，设计稿 38 号）：根即菜单
+   * （九宫格底板 + 纵向收拢 Layout）；start 时注入 ContextMenuBody，
+   * 可用项来自 configs/context-menu，行从 ContextMenuBody.rowPrefab 实例化。
    */
   @property({ type: Prefab })
   contextMenuPrefab: Prefab | null = null;

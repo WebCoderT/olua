@@ -8,7 +8,6 @@ import { buildContextMenu } from "../../../configs/context-menu";
 import type { ContextMenuAction, ContextMenuItem } from "../../../configs/context-menu";
 import type { Goods } from "../../../types/good";
 import ContextMenuBody from "./ContextMenuBody";
-import { getGoodDisplayName } from "../../core/storage/shared";
 
 /** 一次菜单展示的回调：action + 物品 + 来源格（控制器只报事件，执行语义归调用方） */
 export interface ContextMenuHandler {
@@ -26,7 +25,8 @@ const SCREEN_MARGIN = 12;
 /**
  * 通用右键菜单**门面**（#2058 建，#2061 改为只渲染可用项 + 行式）
  *
- * · 本体是 `ContextMenuDialog.prefab`（9 行骨架，只显示前 N 行）；本类只创建一次实例、摆位、绑回调。
+ * · 本体是 `ContextMenuDialog.prefab`（根即菜单：九宫格底板 + 纵向收拢 Layout）；
+ *   本类只创建一次实例、摆位、绑回调。
  * · 内容来自 `configs/context-menu.buildContextMenu`：一处表看全所有物品的可用项。
  * · 输入归属：菜单本体 blockClickThrough 拦鼠标穿透 + TOUCH_* 停冒泡；
  *   点菜单外 / 按 ESC 关闭；关闭时解绑全局监听，不留悬挂回调。
@@ -44,6 +44,8 @@ export default class ContextMenu {
   private readonly visibleItems: ContextMenuItem[];
   /** 三路全局监听共用的哨兵 target：只作 `off` 的键，**绝不能**当 `this` 传（见 onOutsidePress） */
   private readonly outsideTarget = {};
+  /** 挂了捕获阶段「点外部关闭」监听的既有 UI 节点（关闭时逐一摘除） */
+  private readonly outsideWatchers: Node[] = [];
   /** ESC 关（键盘监听是全局 input，只在菜单活着时挂） */
   private readonly escHandler = (event: EventKeyboard) => {
     if (event.keyCode === KeyCode.ESCAPE) this.destroy();
@@ -51,8 +53,14 @@ export default class ContextMenu {
 
   constructor(good: Goods, count: number, row: number, col: number, handler: ContextMenuHandler) {
     this.visibleItems = buildContextMenu(good, count);
-    const mounted = ContextMenuBody.mount(this.titleOf(good), count, this.visibleItems);
-    if (!mounted) throw new Error("[context-menu] ContextMenuDialog.prefab not injected: Game.scene contextMenuPrefab unbound (#2058 fail fast)");
+    const mounted = ContextMenuBody.mount(this.visibleItems);
+    if (!mounted) {
+      throw new Error(
+        ContextMenuBody.getPrefab()
+          ? "[context-menu] ContextMenuDialog.prefab @property refs incomplete: rowPrefab（把 MenuRow.prefab 拖进根上的 ContextMenuBody.rowPrefab）"
+          : "[context-menu] ContextMenuDialog.prefab not injected: Game.scene contextMenuPrefab unbound (#2058 fail fast)",
+      );
+    }
     this.node = mounted.node;
     this.body = mounted.body;
     this.handler = handler;
@@ -65,29 +73,49 @@ export default class ContextMenu {
     for (const type of ["TOUCH_START", "TOUCH_MOVE", "TOUCH_END", "TOUCH_CANCEL"] as const) {
       this.node.on(Node.EventType[type], (event: { propagationStopped: boolean }) => { event.propagationStopped = true; }, this);
     }
-    // 只给可见行绑点击（隐藏行的 MenuRow 在 active=false 时也收不到事件，这里按项数绑更干净）
+    // 按可用项逐行绑点击（行由 ContextMenuBody 按 items 实例化）
     this.visibleItems.forEach((item, i) => {
       this.body.itemRow(i)?.onTap(() => {
         this.destroy(); // 先关菜单，再做动作（动作可能刷新背包 → 菜单节点随即失效）
         this.handler(item.action, this.good, this.row, this.col);
       }, this);
     });
-    // 全局「菜单外按下」：鼠标 / 触摸两路都挂，命中不在本节点矩形内就关（判法见 onOutsidePress）
+    // 全局「菜单外按下」：点空白（没有 UI 节点命中）时 GLOBAL 派发器会收到
     input.on(Input.EventType.MOUSE_DOWN, this.onOutsidePress, this.outsideTarget);
     input.on(Input.EventType.TOUCH_START, this.onOutsidePress, this.outsideTarget);
     input.on(Input.EventType.KEY_DOWN, this.escHandler, this.outsideTarget);
     LayerManager.addToUILayer(this.node);
+    // 点在其他 UI 元素（背包格 / 按钮 / HUD）上时，引擎 UI 派发器命中即中断，
+    // 上面的全局监听收不到 —— 给「已在引擎指针监听列表里的 UI 节点」挂捕获阶段监听补上
+    this.watchOutsidePress();
   }
 
   /**
-   * 标题文案：物品名（数量由 Body 单独写右对齐的 ×N）
+   * 点其他任何 UI 都能关菜单：捕获阶段先于目标节点的冒泡截断执行。
    *
-   * 走 `getGoodDisplayName`（全项目显示名的唯一出口）—— 装备要带前缀/后缀
-   * （「强化·屠龙·天级」），直接读 `label` 会丢词缀。早前写成不存在的 `name` 字段，
-   * 兜底到 `id` 的结果是菜单头上顶着 `red_packet_1` 这种 key（用户 2026-12-09 报的）。
+   * 只挑 `shouldHandleEventTouch || shouldHandleEventMouse` 为真的节点挂捕获：
+   * 它们本来就在引擎 `_pointerEventProcessorList` 里，注册捕获不会改变派发列表构成，
+   * 因此不会让空白区域的点击被多出来的大尺寸节点吞掉（否则世界侧点击 / 按住走路会失效）。
+   * 菜单自身及其子树排除，点菜单行不会误关。
    */
-  private titleOf(good: Goods): string {
-    return getGoodDisplayName(good) || good.id || "";
+  private watchOutsidePress(): void {
+    type PointerProcessor = { shouldHandleEventMouse?: boolean; shouldHandleEventTouch?: boolean };
+    const root = LayerManager.UILayer;
+    if (!isValid(root)) return;
+    const visit = (node: Node): void => {
+      if (node === this.node || node.isChildOf(this.node)) return;
+      if (!node.activeInHierarchy) return;
+      if (node.getComponent(UITransform)) {
+        const proc = (node as unknown as { eventProcessor?: PointerProcessor }).eventProcessor;
+        if (proc && (proc.shouldHandleEventTouch || proc.shouldHandleEventMouse)) {
+          node.on(Node.EventType.TOUCH_START, this.onOutsidePress, this.outsideTarget, true);
+          node.on(Node.EventType.MOUSE_DOWN, this.onOutsidePress, this.outsideTarget, true);
+          this.outsideWatchers.push(node);
+        }
+      }
+      for (const child of node.children) visit(child);
+    };
+    visit(root);
   }
 
   /**
@@ -143,9 +171,15 @@ export default class ContextMenu {
     placeNode(this.node, x, y, 0);
   }
 
-  /** 关闭（幂等）：摘全局监听 + 销毁本体节点 */
+  /** 关闭（幂等）：摘全部监听 + 销毁本体节点 */
   destroy(): void {
     if (!isValid(this.node)) return;
+    for (const node of this.outsideWatchers) {
+      if (!isValid(node)) continue;
+      node.off(Node.EventType.TOUCH_START, this.onOutsidePress, this.outsideTarget, true);
+      node.off(Node.EventType.MOUSE_DOWN, this.onOutsidePress, this.outsideTarget, true);
+    }
+    this.outsideWatchers.length = 0;
     input.off(Input.EventType.MOUSE_DOWN, this.onOutsidePress, this.outsideTarget);
     input.off(Input.EventType.TOUCH_START, this.onOutsidePress, this.outsideTarget);
     input.off(Input.EventType.KEY_DOWN, this.escHandler, this.outsideTarget);
