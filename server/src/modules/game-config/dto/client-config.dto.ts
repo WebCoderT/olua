@@ -291,7 +291,7 @@ export class GameConfigSnapshotDto {
   @ApiProperty({
     description:
       "世界地图节点（#1470：哪张图摆在世界地图画布的哪个位置）。客户端弹窗只画这里出现的图 —— " +
-      "没摆的图不进世界地图；画布逻辑坐标 760×560（原点左上、y 轴向上）",
+      "没摆的图不进世界地图；画布逻辑坐标 660×380（原点左上、y 轴向上）",
     type: [WorldMapNodeDto],
   })
   @Type(() => WorldMapNodeDto)

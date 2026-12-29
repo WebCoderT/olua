@@ -275,8 +275,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 28.797377257496596,
-      "height": 30.24
+      "width": 28.794611565420563,
+      "height": 30.240000000000002
     }
   },
   {
@@ -501,7 +501,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 19.78445521921854,
+      "width": 19.79932096962617,
       "height": 22.68
     }
   },
@@ -720,7 +720,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": 105.359,
+      "x": 91.022,
       "y": -106,
       "z": 0
     }
@@ -741,7 +741,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 51.252706511244895,
+      "width": 51.2912027234229,
       "height": 22.68
     }
   },
@@ -1061,7 +1061,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 228,
+      "width": 210,
       "height": 252
     },
     "_anchorPoint": {
@@ -1093,14 +1093,12 @@
     "nameLabelNode": {
       "__id__": 6
     },
-    "classDotNode": null,
     "classLabelNode": {
       "__id__": 27
     },
     "levelLabelNode": {
       "__id__": 49
     },
-    "badgeNode": null,
     "deleteButtonNode": {
       "__id__": 71
     },

@@ -20,13 +20,13 @@
         "__id__": 2
       },
       {
-        "__id__": 168
+        "__id__": 167
       }
     ],
     "_active": true,
     "_components": [],
     "_prefab": {
-      "__id__": 172
+      "__id__": 171
     },
     "_lpos": {
       "__type__": "cc.Vec3",
@@ -57,7 +57,7 @@
     },
     "autoReleaseAssets": false,
     "_globals": {
-      "__id__": 173
+      "__id__": 172
     },
     "_id": "a264a306-da6e-4bc1-8e74-66ba1525e4bd"
   },
@@ -83,13 +83,13 @@
     "_active": true,
     "_components": [
       {
+        "__id__": 164
+      },
+      {
         "__id__": 165
       },
       {
         "__id__": 166
-      },
-      {
-        "__id__": 167
       }
     ],
     "_prefab": null,
@@ -347,13 +347,13 @@
     "_active": true,
     "_components": [
       {
+        "__id__": 161
+      },
+      {
         "__id__": 162
       },
       {
         "__id__": 163
-      },
-      {
-        "__id__": 164
       }
     ],
     "_prefab": null,
@@ -758,7 +758,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": 62,
+      "x": 104.321,
       "y": 38,
       "z": 0
     }
@@ -1367,9 +1367,6 @@
     "_components": [
       {
         "__id__": 160
-      },
-      {
-        "__id__": 161
       }
     ],
     "_prefab": null,
@@ -2229,22 +2226,6 @@
     "_id": "ALgqYrPx6TX4og1eb9w5rY"
   },
   {
-    "__type__": "8049bj/Hl1PkbH8NhpGhPgE",
-    "_name": "",
-    "_objFlags": 0,
-    "node": {
-      "__id__": 92
-    },
-    "_enabled": true,
-    "__prefab": null,
-    "bakedNodes": [
-      {
-        "__id__": 93
-      }
-    ],
-    "_id": "snuiRb9FEDHQ5SOhs9dHs7"
-  },
-  {
     "__type__": "cc.UITransform",
     "_name": "",
     "_objFlags": 0,
@@ -2395,13 +2376,13 @@
     "_active": true,
     "_components": [
       {
+        "__id__": 168
+      },
+      {
         "__id__": 169
       },
       {
         "__id__": 170
-      },
-      {
-        "__id__": 171
       }
     ],
     "_prefab": null,
@@ -2440,7 +2421,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 168
+      "__id__": 167
     },
     "_enabled": true,
     "__prefab": null,
@@ -2456,7 +2437,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 168
+      "__id__": 167
     },
     "_enabled": true,
     "__prefab": null,
@@ -2472,7 +2453,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 168
+      "__id__": 167
     },
     "_enabled": true,
     "__prefab": null,
@@ -2516,28 +2497,28 @@
   {
     "__type__": "cc.SceneGlobals",
     "ambient": {
-      "__id__": 174
+      "__id__": 173
     },
     "shadows": {
-      "__id__": 175
+      "__id__": 174
     },
     "_skybox": {
-      "__id__": 176
+      "__id__": 175
     },
     "fog": {
-      "__id__": 177
+      "__id__": 176
     },
     "octree": {
-      "__id__": 178
+      "__id__": 177
     },
     "skin": {
-      "__id__": 179
+      "__id__": 178
     },
     "lightProbeInfo": {
-      "__id__": 180
+      "__id__": 179
     },
     "postSettings": {
-      "__id__": 181
+      "__id__": 180
     },
     "bakedWithStationaryMainLight": false,
     "bakedWithHighpLightmap": false

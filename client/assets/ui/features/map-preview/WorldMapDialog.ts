@@ -1,69 +1,68 @@
 /**
- * 世界地图总览弹窗（#1423 稿 27；#1470 起节点与连线配置驱动；#1478 起无写死装饰）
+ * 世界地图总览弹窗（#1423 稿 27；#1470 起节点与连线配置驱动）
  *
- * 节点摆位与连线来自快照 `worldMapNodes` / `worldMapEdges`（管理端「世界地图」编辑器
- * 摆的）—— 没摆的图不进世界地图，两段全空就是空画布。地图铺满弹窗（稿 27 删右侧
- * 列表）：连线（实线 / 虚线）→ 图节点（样式按 maps 的图类型派生：安全图金点 + 光环、
- * 野外骨白点、Boss 朱红；名字取快照 `mapLabelOf`、锁定态按 `mapLevelLocked` 置灰）；
- * 底部一条横贯详情条显示「你在 X」/ 点节点详情。外观全烘在 prefab 模板，本组件
- * 只按快照数据摆位、填文字、切状态，不写颜色/字号/静态坐标。
+ * 根即整窗：`WorldMapDialog.prefab` 根即底板（741×540，关闭 / Draggable /
+ * DialogFocusRaise 全烘在根上），prefabs 里只留一枚 `world_map_area`（660×380）
+ * 作为唯一画域。连线、图节点与选中圈都画在它下面，不依赖已移除的静态装饰层 /
+ * 底部详情条；坐标口径与管理端画布、服务端 `WORLD_MAP_CANVAS_*` 三端一致。
  *
- * ## 静态件（#worldmap-static）
- * 连线层与选中高亮圈是 `WorldMapDialog.prefab` 的常驻节点：线色/线宽/圈半径/描边色烘在
- * prefab（生成器 gen-worldmap-static.cjs），这里只按数据画几何、切 active + setPosition，
- * 不再运行时 new Node / 写 Graphics 样式。固定图例（主城 / 野外 / 高段 55+ / 步行链路）
- * 同样烘在 prefab，本组件不 createLabel 写死文案；带参提示走 texts.ts 的 getText 模板。
- *
- * ## 绘制分层（一节点一渲染组件，#1394 教训）
- * area 下每层 Graphics 各占独立节点：route（prefab 常驻）→ glow → dots，
- * 叠放顺序即 addChild 顺序（prefab 里的静态首屏样例由 hideStaticPreview 隐藏）。
+ * 节点摆位与连线来自快照 `worldMapNodes` / `worldMapEdges`（管理端「世界地图」
+ * 编辑器摆的）—— 没摆的图不进世界地图，两段全空就是空画布。地图名取快照
+ * `mapLabelOf`、锁定态按 `judgeLevelOf` 判 `mapLevelLocked`，外观取 `tokens.ts`。
  *
  * ## 交互
- * - 入口：小地图弹窗「世界地图」按钮 / M 键（Game 全局监听）；重复触发即关闭（BaseDialog toggle）
- * - 点**未锁定**节点（#2053）：关掉本窗 → 打开该节点的地图预览（SmallMap 注入的回调）。
+ * - 入口：小地图弹窗「世界地图」按钮 / NPC `worldmap`；重复触发即关闭（BaseDialog toggle）
+ * - 点**未锁定**节点：关掉本窗 → 打开该节点的地图预览（SmallMap 注入的回调）。
  *   当前图 = 可交互预览（寻路 / 传送不丢）；别的图 = 只读预览（只看图 + 快照标记）。
- * - 点**锁定**节点：只在底部详情横条显示「名称 · 需 N 级进入」，不关窗、不打开预览
+ * - 点**锁定**节点：只飘提示「名称 · 需累计 N 级进入」，不关窗、不打开预览
  * - 刻意不做弹窗内直达传送（#1423 拍板「先全部靠走路」，重开条件：用户开口）
  */
+import { Color, Graphics, Label, Node, UITransform } from "cc";
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
-import { Color, Node, Size } from "cc";
 import { getText } from "../../../configs/texts";
-import { toAreaPoint, WORLD_MAP_DIALOG, WORLD_MAP_ROUTE, WORLD_MAP_HIGH_LEVEL, MAP_NAME_SUFFIXES } from "../../../configs/worldMap";
+import { toAreaPoint, WORLD_MAP_ROUTE, WORLD_MAP_HIGH_LEVEL, MAP_NAME_SUFFIXES } from "../../../configs/worldMap";
 import { dashSegments, edgeControlPoint, sampleQuadratic } from "../../utils/layout/worldMapCurve";
 import { mapLabelOf, mapLevelLocked, maps, worldMapEdges, worldMapNodes } from "../../../configs/game-config";
 import StorageManager from "../../core/StorageManager";
 import { judgeLevelOf } from "../../core/level-gate";
 import { T } from "../../../configs/tokens";
-import BaseDialog from "../shell/dialog-kit";
+import GameUiHelper from "../../helpers/GameUiHelper";
+import { bindPointerAction } from "../../utils/input/Pointer";
+import BaseDialog, { bindRootCloseButton } from "../shell/dialog-kit";
 import WorldMapBody, { WorldMapNodeData } from "./WorldMapBody";
-import { hideStaticPreview } from "../../utils/node/NodeTree";
+
+/** 图节点几何（画布单位；配色全部取 tokens.ts） */
+const NODE_RADIUS = 5;
+const NODE_HIT_SIZE = 44;
+const NODE_LABEL_WIDTH = 120;
+const NODE_LABEL_HEIGHT = 18;
+const ROUTE_LINE_WIDTH = 1.6;
+const SELECTED_LINE_WIDTH = 2;
 
 export default class WorldMapDialog extends BaseDialog {
   /** 点节点时转开该图预览（SmallMap 注入，避免与本弹窗互持） */
   private openPreview: ((mapId: string) => void) | null = null;
-  /** prefab 本体（唯一内容来源；标题 / 图例 / 底部详情条都在它里面） */
+  /** prefab 本体（唯一内容来源；只取 mapArea） */
   private bodyView: WorldMapBody | null = null;
+  /** 连线层（挂在 mapArea 下） */
+  private routeGraphics: Graphics | null = null;
+  /** 选中高亮层（挂在 mapArea 下，压在图节点之上） */
+  private selectedGraphics: Graphics | null = null;
 
   constructor(openPreview: ((mapId: string) => void) | null = null) {
     super();
     this.openPreview = openPreview;
   }
 
+  /** 打开 / 关闭（重复点即关闭） */
   open() {
-    this.openFrame(
-      {
-        name: WORLD_MAP_DIALOG.name,
-        title: WORLD_MAP_DIALOG.title,
-        // 宿主容器尺寸（dialog-kit 旧路径接口要求，非视觉像素）；标题外观已在 prefab 内烘死
-        size: Size.ZERO.clone().set(WORLD_MAP_DIALOG.width, WORLD_MAP_DIALOG.height),
-      },
-      (dialog) => this.mount(dialog),
-    );
+    this.openStaticRoot(() => this.build());
   }
 
   protected onClose(): void {
-    this.bodyView?.hideSelected();
     this.bodyView = null;
+    this.routeGraphics = null;
+    this.selectedGraphics = null;
   }
 
   // ── 内容构建 ──
@@ -71,52 +70,55 @@ export default class WorldMapDialog extends BaseDialog {
   /**
    * 判门槛用几级（#2047/#2103）：有角色 → **累计等级**（`judgeLevelOf`），没角色 → 0
    *
-   * 与传送弹窗同一把尺子。原先两处都直接读角色**当前等级**，转生后当前等级掉回去，
-   * 会把服务端其实放行的图在图上置灰（10 转 60 级 = 累计 3360，登月阁 2 层门槛 121）。
-   * 返回 0 交给 `mapLevelLocked` 的「角色等级未知不判」口径 —— 未知时宁可放行。
+   * 与传送弹窗同一把尺子。返回 0 交给 `mapLevelLocked` 的「角色等级未知不判」口径。
    */
   private static openedRoleLevel(): number {
     const role = StorageManager.findOnlineRole();
     return role ? judgeLevelOf(role) : 0;
   }
 
-  /**
-   * 挂本体（#1572）：内容层优先来自 `ui/features/map-preview/WorldMapDialog.prefab`
-   *
-   * prefab 由 Game 场景静态注入（`Game.worldMapDialogPrefab` → `WorldMapBody.setPrefab`）。
-   * 没注入、或 prefab 里 @property 引用有缺（改坏了）时直接抛错（fail fast，#1857 批 2）——
-   * 与角色信息弹窗同口径：绑定缺失必须暴露，不再画第二套地图几何。
-   */
-  private mount(dialog: Node) {
+  /** 实例化根即整窗本体 prefab；缺注入或 @property 不全直接 fail-fast */
+  private build(): Node {
     const prefab = WorldMapBody.getPrefab();
     if (!prefab) {
-      throw new Error("[world-map] WorldMapDialog.prefab not injected: Game.scene worldMapDialogPrefab unbound (#1857 fail fast)");
+      throw new Error("[world-map] WorldMapDialog.prefab 未注入：请确认 Game.scene worldMapDialogPrefab 已绑定（#1857 fail fast）");
     }
-    const root = mountPrefab(prefab);
-    dialog.addChild(root);
-    const view = root.getComponent(WorldMapBody);
-    const mapArea = view?.mapArea ?? null;
-    if (!view || !view.isComplete() || !mapArea) {
-      root.destroy();
-      throw new Error("[world-map] WorldMapDialog.prefab not injected: Game.scene worldMapDialogPrefab unbound (#1857 fail fast)");
+    const node = mountPrefab(prefab);
+    const view = node.getComponent(WorldMapBody);
+    const missing = view ? view.missingRefs() : WorldMapBody.contractFields.slice();
+    if (!view || missing.length > 0) {
+      node.destroy();
+      throw new Error(
+        `[world-map] WorldMapDialog.prefab 引用不全：请把 ${missing.join(" / ")} 拖入 WorldMapBody 的 @property（#1857 fail fast）`,
+      );
     }
-    // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     this.bodyView = view;
-    hideStaticPreview(mapArea);
+    bindRootCloseButton(view.closeButton!, node);
     this.paintRoute();
     this.paintNodes();
-    this.showHereCurrent();
+    this.createSelectedLayer();
+    return node;
   }
 
-  /** 连线（#1470）：快照 worldMapEdges —— 实线照画、虚线按 dash/gap 断续（层名沿用 route 分层）。
-   *  #1495：`curve` 非 0 时走二次贝塞尔（控制点 = 中点 + 法线 × curve，公式在 worldMapCurve），
-   *  虚线沿曲线按弧长切段（以前按两点直线距离切，曲线上会跨过弧顶）。 */
+  /** 在唯一画域 `world_map_area` 下建一枚动态绘制层（地图数据图形，非静态 UI 件） */
+  private createLayer(name: string, color: Color, lineWidth: number): Graphics {
+    const area = this.bodyView!.mapArea!;
+    const layer = new Node(name);
+    const transform = layer.addComponent(UITransform);
+    const areaSize = area.getComponent(UITransform)?.contentSize;
+    if (areaSize) transform.setContentSize(areaSize);
+    const g = layer.addComponent(Graphics);
+    g.strokeColor = color.clone();
+    g.lineWidth = lineWidth;
+    area.addChild(layer);
+    return g;
+  }
+
+  /** 连线（#1470）：快照 worldMapEdges —— 实线照画、虚线沿弧长切段（#1495 贝塞尔） */
   private paintRoute() {
     const { dash, gap, sampleStep } = WORLD_MAP_ROUTE;
-    // 连线层是 prefab 常驻节点（#worldmap-static）：线色/线宽烘在 prefab 的 Graphics 上，
-    // 这里只按快照确定几何，绝不覆写描边配色与线宽。
-    const g = this.bodyView!.routeGraphics;
-    if (!g) throw new Error("[world-map] WorldMapDialog.prefab route Graphics missing (#worldmap-static fail fast)");
+    this.routeGraphics = this.createLayer("world_map_route", T.line[3], ROUTE_LINE_WIDTH);
+    const g = this.routeGraphics;
     const positionOf = new Map(worldMapNodes.map((n) => [n.mapId, n]));
     const centerOf = (mapId: string) => {
       const node = positionOf.get(mapId);
@@ -126,11 +128,10 @@ export default class WorldMapDialog extends BaseDialog {
     for (const edge of worldMapEdges) {
       const a = centerOf(edge.fromMapId);
       const b = centerOf(edge.toMapId);
-      if (!a || !b) continue; // 端点没画出来（理论不可达，服务端保证两端都有节点）：少画一条线比崩好
+      if (!a || !b) continue; // 端点没画出来（理论不可达）：少画一条线比崩好
       const curve = edge.curve ?? 0;
       const control = edgeControlPoint(a, b, curve);
       if (edge.style === "solid") {
-        // 实线：一笔到底（有弧度就贝塞尔）
         g.moveTo(a.x, a.y);
         if (curve) g.quadraticCurveTo(control.x, control.y, b.x, b.y);
         else g.lineTo(b.x, b.y);
@@ -138,29 +139,26 @@ export default class WorldMapDialog extends BaseDialog {
         continue;
       }
       if (edge.style === "dashed") {
-        // 虚线：先离散成折线（直线就是两点），再按弧长切段
         const points = curve ? sampleQuadratic(a, control, b, sampleStep) : [a, b];
         for (const [from, to] of dashSegments(points, dash, gap)) {
           g.moveTo(from.x, from.y);
           g.lineTo(to.x, to.y);
         }
         g.stroke();
-        continue;
       }
     }
   }
 
   /**
-   * 图节点（#1470 数据 / #2157 外观）：快照 worldMapNodes 决定「画哪些、画在哪、叫什么、几级」；
-   * 视觉分支（主城金点+光环 / 野外骨白 / Boss 高段朱红 / 锁定压暗）由 bodyView.renderNode
-   * 按 prefab 模板切 active —— 本方法只组装后端数据，不写任何颜色 / 字号 / 半径 / 静态偏移。
+   * 图节点（#1470 数据 / #2157 外观）：快照决定「画哪些、画在哪、叫什么、几级」；
+   * 画在 `world_map_area` 里，配色取 tokens，点击回调转给 `selectNode`。
    */
   private paintNodes() {
     const roleLevel = WorldMapDialog.openedRoleLevel();
     for (const entry of worldMapNodes) {
       const info = maps.get(entry.mapId);
       const mapType = info?.type ?? "";
-      // 主城 = 安全图（type "0"）；Boss（"2"）或等级达标 → 高段（阈值是业务数据，来自快照 level）
+      // 主城 = 安全图（type "0"）；Boss（"2"）或等级达标 → 高段（阈值来自快照 level）
       const isCity = mapType === "0";
       const isHigh = mapType === "2" || (info?.level ?? 0) >= WORLD_MAP_HIGH_LEVEL;
       const level = info?.level ?? 0;
@@ -171,7 +169,6 @@ export default class WorldMapDialog extends BaseDialog {
       for (const suffix of MAP_NAME_SUFFIXES) name = name.split(suffix).join("");
 
       const data: WorldMapNodeData = {
-        // 快照画布坐标（原点左上、y 向上）→ 弹窗画域（平移半格，不翻转 —— toAreaPoint）
         point: toAreaPoint(entry.x, entry.y),
         name,
         level,
@@ -179,47 +176,82 @@ export default class WorldMapDialog extends BaseDialog {
         locked,
         onClick: () => this.selectNode(entry.mapId),
       };
-      this.bodyView!.renderNode(data);
+      this.drawNode(data);
     }
   }
 
-  /** 底部详情横条默认态：当前位置（带参文案走 texts.ts 模板，不在 TS 里拼中文） */
-  private showHereCurrent() {
-    const currentMapId = StorageManager.findOnlineRole()?.onMap ?? "";
-    this.setHere(getText("world_map_here_current", { map: mapLabelOf(currentMapId) }), T.text[2], "");
+  /** 在画域里画一枚图节点（圆点 + 名字 + 点击热区） */
+  private drawNode(data: WorldMapNodeData) {
+    const dot = new Node(`wm_node_${data.name}`);
+    const transform = dot.addComponent(UITransform);
+    transform.setContentSize(NODE_HIT_SIZE, NODE_HIT_SIZE);
+    dot.setPosition(data.point.x, data.point.y, 0);
+    this.bodyView!.mapArea!.addChild(dot);
+
+    const g = dot.addComponent(Graphics);
+    const fill = data.locked
+      ? T.text[4]
+      : data.kind === "city"
+        ? T.gold[4]
+        : data.kind === "high"
+          ? T.ember[2]
+          : T.text[1];
+    g.fillColor = fill.clone();
+    g.circle(0, 0, NODE_RADIUS);
+    g.fill();
+    if (!data.locked && data.kind !== "field") {
+      g.strokeColor = (data.kind === "city" ? T.gold[2] : T.ember[4]).clone();
+      g.lineWidth = 1.5;
+      g.circle(0, 0, NODE_RADIUS + 4);
+      g.stroke();
+    }
+
+    const labelNode = new Node("wm_node_name");
+    const labelTransform = labelNode.addComponent(UITransform);
+    labelTransform.setContentSize(NODE_LABEL_WIDTH, NODE_LABEL_HEIGHT);
+    labelNode.setPosition(0, NODE_RADIUS + 11, 0);
+    const label = labelNode.addComponent(Label);
+    label.string = data.name;
+    label.fontSize = 11;
+    label.lineHeight = NODE_LABEL_HEIGHT;
+    label.color = (data.locked ? T.text[4] : T.text[1]).clone();
+    label.horizontalAlign = Label.HorizontalAlign.CENTER;
+    label.verticalAlign = Label.VerticalAlign.CENTER;
+    dot.addChild(labelNode);
+
+    bindPointerAction(dot, () => data.onClick(), this);
   }
 
-  /** 底部详情横条详情态：点节点后显示名称 / 等级 / 锁定提示或步行提示 */
-  private setHere(text: string, color: Color, goText: string) {
-    // prefab 是唯一路径（#1857 fail fast）：Label 在 WorldMapBody 里，只换文案不重建节点
-    this.bodyView!.setHere(text, color, goText);
+  /** 选中高亮层（压在图节点之上，只按数据摆位画圈） */
+  private createSelectedLayer() {
+    this.selectedGraphics = this.createLayer("world_map_selected", T.gold[4], SELECTED_LINE_WIDTH);
   }
 
   /**
-   * 点节点（#2053）：高亮 + 详情 → 关本窗、开该图预览
+   * 点节点（#2053）：高亮 + 判定 → 关本窗、开该图预览
    *
-   * 锁定节点只提示不打开；未锁定节点一律转给 SmallMap 的回调（它负责先关世界地图再开预览，
-   * 两窗不叠）。目标图是当前图时回调里的预览仍是可交互那份，寻路 / 传送能力不丢。
+   * 锁定节点只飘提示不打开；未锁定节点一律转给 SmallMap 的回调（它负责先关世界地图再开预览）。
    */
   private selectNode(mapId: string) {
     this.paintSelected(mapId);
     const level = maps.get(mapId)?.level ?? 0;
     const roleLevel = WorldMapDialog.openedRoleLevel();
     if (mapLevelLocked(level, roleLevel)) {
-      this.setHere(getText("world_map_node_locked", { map: mapLabelOf(mapId), level }), T.amber, "");
+      GameUiHelper.createTipText(getText("world_map_node_locked", { map: mapLabelOf(mapId), level }));
       return;
     }
-    this.setHere(getText("world_map_node_detail", { map: mapLabelOf(mapId), level }), T.gold[4], getText("world_map_preview_go"));
     this.openPreview?.(mapId);
   }
 
-  /** 选中标记（#worldmap-static）：高亮圈是 prefab 常驻节点，只切显隐 + 摆位，样式不碰 */
+  /** 选中标记：高亮圈只在画域里按数据重画 */
   private paintSelected(mapId: string) {
+    const g = this.selectedGraphics;
+    if (!g) return;
+    g.clear();
     const entry = worldMapNodes.find((n) => n.mapId === mapId);
-    if (!entry) {
-      this.bodyView?.hideSelected();
-      return;
-    }
-    this.bodyView?.showSelectedAt(toAreaPoint(entry.x, entry.y));
+    if (!entry) return;
+    const point = toAreaPoint(entry.x, entry.y);
+    g.circle(point.x, point.y, NODE_RADIUS + 8);
+    g.stroke();
   }
 }

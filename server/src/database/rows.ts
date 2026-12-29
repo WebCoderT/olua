@@ -1690,7 +1690,7 @@ export interface MapTeleportRow {
 export interface WorldMapNodeRow {
   /** 摆上画布的图（maps.map_id，主键） */
   map_id: string;
-  /** 画布逻辑坐标 x（760×560，原点左上、y 轴向上） */
+  /** 画布逻辑坐标 x（660×380，原点左上、y 轴向上） */
   x: number;
   /** 画布逻辑坐标 y */
   y: number;

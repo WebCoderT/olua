@@ -55,10 +55,9 @@ const NESTED_SHELL_PREFABS = [
   "LotteryDialog",
   "LotteryResultDialog",
   "LeaderboardFrame", // #2202 运行时外壳统一换成空宿主，排行榜骨架也补内嵌真壳
-  // BagDialog / MapPreviewDialog / MapTeleportDialog / SkillListDialog / SkillDetailDialog / MallDialog / RoleInfoDialog / SettingsDialog / AutoUseDialog / AutoRecycleDialog / TitleWardrobeDialog / SoulWardrobeDialog / TitleUpgradeDialog / WarSoulDialog / RankUpgradeDialog / RebirthDialog / NobleDialog / MailDialog / CardCollectionDialog / WarehouseDialog 已改为「根即整窗 + DialogCloseButton + Draggable」，不再内嵌真壳
+  // BagDialog / MapPreviewDialog / MapTeleportDialog / SkillListDialog / SkillDetailDialog / MallDialog / RoleInfoDialog / SettingsDialog / AutoUseDialog / AutoRecycleDialog / TitleWardrobeDialog / SoulWardrobeDialog / TitleUpgradeDialog / WarSoulDialog / RankUpgradeDialog / RebirthDialog / NobleDialog / MailDialog / CardCollectionDialog / WarehouseDialog / WorldMapDialog 已改为「根即整窗 + Draggable」，不再内嵌真壳
   "SocialDialog",
   "WardrobeOverviewDialog",
-  "WorldMapDialog",
 ];
 
 /** 节点上挂的实例的资产 uuid（不是实例返回 null） */

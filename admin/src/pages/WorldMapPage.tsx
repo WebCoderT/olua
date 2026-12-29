@@ -11,8 +11,8 @@ import { toastSuccess } from "../store/toast";
 /**
  * 世界地图编辑器（#1470）
  *
- * 画布逻辑坐标 **760×560（原点左上、y 轴向上）** 与客户端弹窗同一口径 —— 存储的 y
- * 在 SVG 里翻转绘制（y′ = 560 − y），提交时把指针坐标除回缩放比再翻回来。
+ * 画布逻辑坐标 **660×380（原点左上、y 轴向上，与客户端 world_map_area 同尺寸）** 与客户端弹窗同一口径 —— 存储的 y
+ * 在 SVG 里翻转绘制（y′ = 380 − y），提交时把指针坐标除回缩放比再翻回来。
  *
  * 交互四条路（写操作走 upsert / 单点接口，松手即存）：
  * - **摆 / 挪**：右侧清单点「摆上画布」落在画布中心；画布上拖节点挪位，松手 PUT；
@@ -26,8 +26,8 @@ import { toastSuccess } from "../store/toast";
  */
 
 /** 画布逻辑尺寸（与服务端 WORLD_MAP_CANVAS_* 同值；唯一来源在服务端，这里只是画图用） */
-const CANVAS_W = 760;
-const CANVAS_H = 560;
+const CANVAS_W = 660;
+const CANVAS_H = 380;
 
 /** 节点半径（画布单位） */
 const NODE_R = 9;
@@ -365,7 +365,7 @@ export function WorldMapPage() {
 
       <div className="flex flex-col gap-4 xl:flex-row">
         <Card
-          title="画布（760×560）"
+          title="画布（660×380）"
           className="xl:flex-1"
           description={canWrite ? undefined : "当前角色没有写权限，页面只读。"}
           actions={loading ? <Spinner /> : null}
@@ -430,7 +430,7 @@ export function WorldMapPage() {
             <svg
               ref={svgRef}
               viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}
-              className="w-full min-w-[560px] touch-none select-none"
+              className="w-full min-w-[600px] touch-none select-none"
               style={{ background: "var(--color-surface-2)", border: "1px solid var(--color-line)" }}
               onPointerMove={onPointerMove}
               onPointerUp={endDrag}
@@ -586,7 +586,7 @@ export function WorldMapPage() {
             </svg>
           </div>
           <p className="mt-2 text-xs text-ink-5">
-            坐标口径：原点左上、y 轴向上（760×560）。实线 / 虚线只是线型；选中一条线后拖它身上的橙色控制柄可以调弧度（拖回中点附近 = 直线）。
+            坐标口径：原点左上、y 轴向上（660×380）。实线 / 虚线只是线型；选中一条线后拖它身上的橙色控制柄可以调弧度（拖回中点附近 = 直线）。
             连线表示两图之间有传送关系，踩点传送归地图模块（后续接）。
           </p>
         </Card>
