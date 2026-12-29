@@ -10,7 +10,7 @@ import StorageManager from "./StorageManager";
  *
  * 只做三件事：**从存档读进度、收事件推进、把新进度写回存档**。
  * 推进规则在 `ui/utils/guide/guide-progress`（纯函数，单测直接拿真逻辑跑），
- * 怎么画在 `ui/components/GuideOverlay`（订阅本仓，变了就重绘）。
+ * 怎么画在 `ui/features/guide/GuideOverlay`（订阅本仓，变了就重绘）。
  *
  * ## 为什么进度放存档而不放服务端表
  * 引导没有奖励、没有结算，纯粹是「这个人见过没见过这几句话」——

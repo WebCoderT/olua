@@ -34,10 +34,10 @@ const FILES = {
   skill: path.join(ROOT, "assets/ui/core/SkillManager.ts"),
   storage: path.join(ROOT, "assets/ui/core/StorageManager.ts"),
   roleUi: path.join(ROOT, "assets/ui/core/RoleUIManager.ts"),
-  bottomBar: path.join(ROOT, "assets/ui/components/hud/BottomBar.ts"),
-  bar: path.join(ROOT, "assets/ui/components/hud/ShortcutKeyBar.ts"),
-  slot: path.join(ROOT, "assets/ui/components/hud/ShortcutKeySlot.ts"),
-  listDialog: path.join(ROOT, "assets/ui/components/dialogs/SkillListDialog.ts"),
+  bottomBar: path.join(ROOT, "assets/ui/features/hud/BottomBar.ts"),
+  bar: path.join(ROOT, "assets/ui/features/skill/ShortcutKeyBar.ts"),
+  slot: path.join(ROOT, "assets/ui/features/skill/ShortcutKeySlot.ts"),
+  listDialog: path.join(ROOT, "assets/ui/features/skill/SkillListDialog.ts"),
 };
 
 let failures = 0;

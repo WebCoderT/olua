@@ -16,9 +16,9 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const PREFABS = {
-  title: "assets/ui/prefabs/dialogs/TitleUpgradeDialog.prefab",
-  rank: "assets/ui/prefabs/dialogs/RankUpgradeDialog.prefab",
-  soul: "assets/ui/prefabs/dialogs/WarSoulDialog.prefab",
+  title: "assets/ui/features/growth-title/TitleUpgradeDialog.prefab",
+  rank: "assets/ui/features/growth-rank/RankUpgradeDialog.prefab",
+  soul: "assets/ui/features/growth-soul/WarSoulDialog.prefab",
 };
 const read = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), "utf8"));
 const write = (rel, doc) => fs.writeFileSync(path.join(ROOT, rel), JSON.stringify(doc, null, 2) + "\n", "utf8");

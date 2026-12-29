@@ -141,7 +141,7 @@ const texts = read("assets/configs/texts.ts");
 check(/good_slot_equip_level:\s*"Lv\.\{level\}"/.test(texts), "装备等级角标文案走 texts 模板");
 
 // 渲染接线：GoodSlotView.apply 唯一消费 getStackBadge，写进角标 Label 并激活
-const view = read("assets/ui/components/common/GoodSlotView.ts");
+const view = read("assets/ui/features/base/GoodSlotView.ts");
 check(/getStackBadge\(data\.good, data\.count\)/.test(view), "GoodSlotView 调用 getStackBadge");
 check(
   /const badge = getStackBadge\(data\.good, data\.count\);\s*if \(badge\) \{\s*badgeLabel\.string = badge\.text;\s*this\.badgeNode!\.active = true;\s*\}/.test(view),

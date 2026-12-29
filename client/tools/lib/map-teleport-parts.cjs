@@ -93,19 +93,19 @@ const MAP_TELEPORT_NODES = {
  */
 const MAP_TELEPORT_PARTS = {
   title: {
-    rel: "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab",
+    rel: "ui/features/map-teleport/MapTeleportGroupTitle.prefab",
     root: "MapTeleportGroupTitle",
-    comp: "ui/components/dialogs/MapTeleportGroupTitle.ts",
+    comp: "ui/features/map-teleport/MapTeleportGroupTitle.ts",
   },
   grid: {
-    rel: "ui/prefabs/dialogs/MapTeleportGrid.prefab",
+    rel: "ui/features/map-teleport/MapTeleportGrid.prefab",
     root: "MapTeleportGrid",
-    comp: "ui/components/dialogs/MapTeleportGrid.ts",
+    comp: "ui/features/map-teleport/MapTeleportGrid.ts",
   },
   cell: {
-    rel: "ui/prefabs/dialogs/MapTeleportCell.prefab",
+    rel: "ui/features/map-teleport/MapTeleportCell.prefab",
     root: "MapTeleportCell",
-    comp: "ui/components/dialogs/MapTeleportCell.ts",
+    comp: "ui/features/map-teleport/MapTeleportCell.ts",
   },
 };
 
@@ -303,7 +303,7 @@ function addMapGroupBlock(b, parentId, group) {
     // 两段 localID（#1927）：第一段 = 样板格 PrefabInstance.fileId，第二段 = **cell 资产里
     // MapTeleportCell 组件自己的 compPrefab fileId** —— mapName/levelText 是组件属性，
     // 打到 cell 根节点上没有这两个键（#1927 之前烘成节点 fileId → 静默跳过，首格停在样板文案）。
-    const cellComp = nestedCompFileId(MAP_TELEPORT_PARTS.cell.rel, scriptType("ui/components/dialogs/MapTeleportCell.ts.meta"));
+    const cellComp = nestedCompFileId(MAP_TELEPORT_PARTS.cell.rel, scriptType("ui/features/map-teleport/MapTeleportCell.ts.meta"));
     const localID = [sampleSlot, cellComp];
     overrides.push({ localID, path: ["mapName"], value: first.label });
     overrides.push({ localID, path: ["levelText"], value: levelTextOf(first.level) });

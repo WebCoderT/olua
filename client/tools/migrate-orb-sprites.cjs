@@ -19,7 +19,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
-const PREFAB = path.join(ROOT, "assets/ui/prefabs/hud/RoleOrb.prefab");
+const PREFAB = path.join(ROOT, "assets/ui/features/hud/RoleOrb.prefab");
 
 /** sprite-frame 子资源 uuid（两张图 .meta 的 subMetas.f9941.uuid） */
 const FRAME_UUID = "17f432f6-7a5f-454f-96d2-899870b8a7c8@f9941"; // hp_mp_frame.png
@@ -153,7 +153,7 @@ if (objs.some((o) => o && (o._name === "OrbFrame" || o._name === "OrbFill"))) {
  * （#2201 颜色归 prefab 图片，RoleOrbView 不再声明这两个 @property），不清会让
  * test-prefab-overrides 的陈旧属性审计报 error。删除对象后做全局 __id__ 重映射。
  */
-const BAR = path.join(ROOT, "assets/ui/prefabs/hud/BottomBar.prefab");
+const BAR = path.join(ROOT, "assets/ui/features/hud/BottomBar.prefab");
 const bar = JSON.parse(fs.readFileSync(BAR, "utf8"));
 const stale = [];
 bar.forEach((o, i) => {

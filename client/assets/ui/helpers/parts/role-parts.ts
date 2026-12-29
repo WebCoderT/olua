@@ -7,7 +7,7 @@
  */
 
 import { Animation, isValid, Node } from "cc";
-import AnimationHelper from ".././AnimationHelper";
+import AnimationHelper from "../AnimationHelper";
 import { getText } from "../../../configs/texts";
 import { BottomNavItem } from "../../../configs/bottomNav";
 import { SpeedRate } from "../../../types/animation";

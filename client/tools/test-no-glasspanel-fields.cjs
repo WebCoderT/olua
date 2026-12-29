@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const COMPONENTS = path.join(ROOT, 'assets/ui/components');
+const COMPONENTS = path.join(ROOT, 'assets/ui/features');
 
 // 已删的底板字段（GlassPanel 实例节点）
 const deletedFields = [

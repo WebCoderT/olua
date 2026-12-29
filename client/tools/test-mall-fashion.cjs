@@ -79,7 +79,7 @@ try {
   check(/export function isMallFashion/.test(items), "有时装判定函数");
   check(/mallFashion:\s*true/.test(items), "时装包装对象带判定标记");
 
-  const mallDialog = readClient("assets/ui/components/dialogs/MallDialog.ts");
+  const mallDialog = readClient("assets/ui/features/mall/MallDialog.ts");
   // 技能书分支排在时装前面（#2164），两者都还走同一条 getText 类别行
   check(/isMallFashion\(good\)[\s\S]{0,100}mall_good_kind_fashion/.test(mallDialog), "商城卡片类别行按时装显示");
 
@@ -99,7 +99,7 @@ try {
   check(/formatGameAmount\(payable\)/.test(mallDialog) && /formatGameAmount\(listed\)/.test(mallDialog), "价格展示走格式化，实扣仍用原值");
   check(/formatGameAmount\(fashion\.sellPrice \?\? 0\)/.test(dialogSourceOfFashion()), "时装卡片价格也按 w 折叠");
   function dialogSourceOfFashion() {
-    return readClient("assets/ui/components/dialogs/FashionDialog.ts");
+    return readClient("assets/ui/features/growth-wardrobe/FashionDialog.ts");
   }
 
   // ── 5. 价格升序：服务端快照 / 商城卡片 ──

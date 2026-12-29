@@ -32,7 +32,7 @@ import GuideStore from "./GuideStore";
 import SoundManager from "./SoundManager";
 import { GUIDE_EVENT } from "../../types/guide";
 import { getHitWindowId } from "../utils/input/Pointer";
-import DropItemView from "../components/common/DropItemView";
+import DropItemView from "../features/base/DropItemView";
 
 /**
  * 地面上的一个掉落物（#804 起按 **dropId** 索引，不再按节点）

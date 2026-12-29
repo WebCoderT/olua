@@ -1,28 +1,28 @@
 import { npcFeatureHandlers, npcs, type NpcFeatureKey } from "./game-config";
-import NpcDialog from "../ui/components/dialogs/NpcDialog";
-import AchievementDialog from "../ui/components/dialogs/AchievementDialog";
-import AnnouncementBoardDialog from "../ui/components/dialogs/AnnouncementBoardDialog";
-import RoleInfoDialog from "../ui/components/dialogs/RoleInfoDialog";
-import AutoRecycleDialog from "../ui/components/dialogs/AutoRecycleDialog";
-import AutoUseDialog from "../ui/components/dialogs/AutoUseDialog";
-import BagDialog from "../ui/components/dialogs/BagDialog";
-import WarehouseDialog from "../ui/components/dialogs/WarehouseDialog";
-import FashionDialog from "../ui/components/dialogs/FashionDialog";
-import LeaderboardDialog from "../ui/components/dialogs/LeaderboardDialog";
-import MailDialog from "../ui/components/dialogs/MailDialog";
-import MallDialog from "../ui/components/dialogs/MallDialog";
-import MapTeleportDialog from "../ui/components/dialogs/MapTeleportDialog";
-import PartyDialog from "../ui/components/dialogs/PartyDialog";
-import RankUpgradeDialog from "../ui/components/dialogs/RankUpgradeDialog";
-import RebirthDialog from "../ui/components/dialogs/RebirthDialog";
-import SettingsDialog from "../ui/components/dialogs/SettingsDialog";
-import SkillListDialog from "../ui/components/dialogs/SkillListDialog";
-import SocialDialog from "../ui/components/dialogs/SocialDialog";
-import SoulWardrobeDialog from "../ui/components/dialogs/SoulWardrobeDialog";
-import TitleUpgradeDialog from "../ui/components/dialogs/TitleUpgradeDialog";
-import TitleWardrobeDialog from "../ui/components/dialogs/TitleWardrobeDialog";
-import WarSoulDialog from "../ui/components/dialogs/WarSoulDialog";
-import WorldMapDialog from "../ui/components/dialogs/WorldMapDialog";
+import NpcDialog from "../ui/features/npc/NpcDialog";
+import AchievementDialog from "../ui/features/growth-wardrobe/AchievementDialog";
+import AnnouncementBoardDialog from "../ui/features/announcement/AnnouncementBoardDialog";
+import RoleInfoDialog from "../ui/features/role/RoleInfoDialog";
+import AutoRecycleDialog from "../ui/features/item/AutoRecycleDialog";
+import AutoUseDialog from "../ui/features/item/AutoUseDialog";
+import BagDialog from "../ui/features/bag/BagDialog";
+import WarehouseDialog from "../ui/features/bag/WarehouseDialog";
+import FashionDialog from "../ui/features/growth-wardrobe/FashionDialog";
+import LeaderboardDialog from "../ui/features/social/LeaderboardDialog";
+import MailDialog from "../ui/features/social/MailDialog";
+import MallDialog from "../ui/features/mall/MallDialog";
+import MapTeleportDialog from "../ui/features/map-teleport/MapTeleportDialog";
+import PartyDialog from "../ui/features/social/PartyDialog";
+import RankUpgradeDialog from "../ui/features/growth-rank/RankUpgradeDialog";
+import RebirthDialog from "../ui/features/growth-rank/RebirthDialog";
+import SettingsDialog from "../ui/features/settings/SettingsDialog";
+import SkillListDialog from "../ui/features/skill/SkillListDialog";
+import SocialDialog from "../ui/features/social/SocialDialog";
+import SoulWardrobeDialog from "../ui/features/growth-soul/SoulWardrobeDialog";
+import TitleUpgradeDialog from "../ui/features/growth-title/TitleUpgradeDialog";
+import TitleWardrobeDialog from "../ui/features/growth-title/TitleWardrobeDialog";
+import WarSoulDialog from "../ui/features/growth-soul/WarSoulDialog";
+import WorldMapDialog from "../ui/features/map-preview/WorldMapDialog";
 
 /**
  * NPC 点击功能 → 弹窗工厂（#1369 起源，/#1454 扩成 22 个动作）
@@ -30,7 +30,7 @@ import WorldMapDialog from "../ui/components/dialogs/WorldMapDialog";
  * **单独一个文件**是因为它会引 UI 组件链，而 `configs/game-config` 要被生成器与客户端单测
  * 在 Node 垫片里加载 —— 两者必须分开（#258 的老约束）。
  *
- * 谁 import 了它注册就生效：目前是 `ui/components/map/MapObjectSpawner`（建 NPC 节点的地方）。
+ * 谁 import 了它注册就生效：目前是 `ui/features/map-world/MapObjectSpawner`（建 NPC 节点的地方）。
  * `npc.onClick` 在点击那一刻才查注册表，所以加载顺序不影响结果。
  *
  * 口径（#1454）：

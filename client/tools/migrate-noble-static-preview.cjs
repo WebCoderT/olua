@@ -18,7 +18,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-const FILE = path.resolve(__dirname, "../assets/ui/prefabs/dialogs/NobleDialog.prefab");
+const FILE = path.resolve(__dirname, "../assets/ui/features/growth-noble/NobleDialog.prefab");
 const raw = JSON.parse(fs.readFileSync(FILE, "utf8"));
 const clone = (v) => JSON.parse(JSON.stringify(v));
 

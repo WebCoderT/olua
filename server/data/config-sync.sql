@@ -2,11 +2,11 @@
 --
 -- 只含配置表：账号 / 角色存档 / 审计日志 / 世界怪物实例不在这个文件里。
 -- 导入：管理端「系统信息」页（整表替换；账号与角色存档不受影响）
--- 表 64 张 / 行 6865 条
+-- 表 64 张 / 行 6863 条
 -- config-version: 2609
 -- olua config snapshot v1
 -- tables: achievements,audio_settings,card_level_thresholds,combat_weights,drop_tables,drugs,dungeons,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,exchange_rates,fashions,gift_packs,growth_scalars,guide_settings,icon_display,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,map_teleports,maps,money_items,monster_card_stars,monster_cards,monster_drops,monster_presentation,monster_skills,monsters,nobles,npcs,quests,quest_chains,quest_chain_nodes,ranks,rebirths,red_packets,return_stones,lottery_pools,lottery_items,role_create_mails,role_level_curves,runtime_params,samsara_costs,samsara_paths,effects,skill_books,skills,souls,speed_settings,statuses,teleports,world_map_edges,world_map_nodes,titles,ui_effects
--- counts: achievements=0,audio_settings=13,card_level_thresholds=10,combat_weights=11,drop_tables=86,drugs=2,dungeons=3,equip_aligns=39,equip_in_aligns=46,equipment_appearance=1,equipment_meta=1,equipment_slots=23,equipment_variants=0,equipments=282,exchange_rates=1,fashions=10,gift_packs=11,growth_scalars=8,guide_settings=1,icon_display=13,items=4,level_scrolls=7,mall_categories=4,mall_goods=37,map_collisions=3968,map_npcs=22,map_rules=1,map_spawn_areas=97,map_teleports=124,maps=65,money_items=8,monster_card_stars=1060,monster_cards=106,monster_drops=86,monster_presentation=89,monster_skills=0,monsters=89,nobles=6,npcs=12,quests=85,quest_chains=2,quest_chain_nodes=85,ranks=100,rebirths=10,red_packets=9,return_stones=3,lottery_pools=4,lottery_items=55,role_create_mails=1,role_level_curves=4,runtime_params=1,samsara_costs=0,samsara_paths=6,effects=17,skill_books=8,skills=11,souls=35,speed_settings=1,statuses=13,teleports=3,world_map_edges=12,world_map_nodes=13,titles=34,ui_effects=7
+-- counts: achievements=0,audio_settings=13,card_level_thresholds=10,combat_weights=11,drop_tables=86,drugs=2,dungeons=3,equip_aligns=39,equip_in_aligns=46,equipment_appearance=1,equipment_meta=1,equipment_slots=21,equipment_variants=0,equipments=282,exchange_rates=1,fashions=10,gift_packs=11,growth_scalars=8,guide_settings=1,icon_display=13,items=4,level_scrolls=7,mall_categories=4,mall_goods=37,map_collisions=3968,map_npcs=22,map_rules=1,map_spawn_areas=97,map_teleports=124,maps=65,money_items=8,monster_card_stars=1060,monster_cards=106,monster_drops=86,monster_presentation=89,monster_skills=0,monsters=89,nobles=6,npcs=12,quests=85,quest_chains=2,quest_chain_nodes=85,ranks=100,rebirths=10,red_packets=9,return_stones=3,lottery_pools=4,lottery_items=55,role_create_mails=1,role_level_curves=4,runtime_params=1,samsara_costs=0,samsara_paths=6,effects=17,skill_books=8,skills=11,souls=35,speed_settings=1,statuses=13,teleports=3,world_map_edges=12,world_map_nodes=13,titles=34,ui_effects=7
 
 PRAGMA foreign_keys = OFF;
 BEGIN;
@@ -255,7 +255,7 @@ INSERT INTO "equipment_appearance" ("id", "background_items", "backgrounds", "bo
 DELETE FROM "equipment_meta";
 INSERT INTO "equipment_meta" ("id", "prefix_colors", "prefix_drop_weights", "prefix_labels", "prefix_rates", "suffix_colors", "suffix_drop_weights", "suffix_labels", "suffix_rates", "updated_at") VALUES (1, '["#DDDDDD","#6EE86E","#4DA6FF","#C77DFF","#FFA640"]', '[]', '["普通的","强化的","精良的","极品的","超神的"]', '[1,1.1,1.2,1.3,1.4]', '["#B0B0B0","#4DE3FF","#FFD700"]', '[]', '["人级","天级","神级"]', '[1,2,3]', 1797873954430);
 
--- ===== equipment_slots（23 行）=====
+-- ===== equipment_slots（21 行；护腿 / 肩胛已移除）=====
 DELETE FROM "equipment_slots";
 INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('jewelry_box', 'item/gift_pack/jewelry_box', '首饰盒', 'bottom', 0, 0);
 INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('cloth', 'ui/slot/cloth', '衣服', 'bottom', 1, 0);
@@ -264,22 +264,20 @@ INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_or
 INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('necklace', 'ui/slot/necklace', '项链', 'left', 4, 0);
 INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('ring', 'ui/slot/ring', '戒指', 'left', 5, 0);
 INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('accessories', 'ui/slot/accessories', '饰品', 'left', 6, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('shinguard', 'ui/slot/shinguard', '护腿', 'left', 7, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('helmet', 'ui/slot/helmet', '头盔', 'right', 8, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('scapular', 'ui/slot/scapular', '肩胛', 'right', 9, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('belt', 'ui/slot/belt', '腰带', 'right', 10, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('wristband', 'ui/slot/wristband', '护腕', 'right', 11, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('shoes', 'ui/slot/shoes', '鞋子', 'right', 12, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_ring', '', '圣戒', 'jewelry_box', 13, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_hand', '', '圣手', 'jewelry_box', 14, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_helmet', '', '圣盔', 'jewelry_box', 15, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_necklace', '', '圣链', 'jewelry_box', 16, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_bracelet', '', '圣镯', 'jewelry_box', 17, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_finger', '', '圣指', 'jewelry_box', 18, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_boots', '', '圣靴', 'jewelry_box', 19, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_belt', '', '圣带', 'jewelry_box', 20, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_sword', '', '圣剑', 'jewelry_box', 21, 0);
-INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_armor', '', '圣铠', 'jewelry_box', 22, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('helmet', 'ui/slot/helmet', '头盔', 'right', 7, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('belt', 'ui/slot/belt', '腰带', 'right', 8, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('wristband', 'ui/slot/wristband', '护腕', 'right', 9, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('shoes', 'ui/slot/shoes', '鞋子', 'right', 10, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_ring', '', '圣戒', 'jewelry_box', 11, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_hand', '', '圣手', 'jewelry_box', 12, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_helmet', '', '圣盔', 'jewelry_box', 13, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_necklace', '', '圣链', 'jewelry_box', 14, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_bracelet', '', '圣镯', 'jewelry_box', 15, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_finger', '', '圣指', 'jewelry_box', 16, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_boots', '', '圣靴', 'jewelry_box', 17, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_belt', '', '圣带', 'jewelry_box', 18, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_sword', '', '圣剑', 'jewelry_box', 19, 0);
+INSERT INTO "equipment_slots" ("key", "image_src", "label", "position", "sort_order", "updated_at") VALUES ('holy_armor', '', '圣铠', 'jewelry_box', 20, 0);
 
 -- ===== equipment_variants（0 行）=====
 DELETE FROM "equipment_variants";

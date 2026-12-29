@@ -6,6 +6,6 @@
  * 没有监听方时由广播方兜底销毁 —— 行为与原来的直 destroy 一致。
  *
  * 独立成无依赖的小模块：LayerManager、DialogFrame、dialog-kit 三方都要引用这个字符串，
- * 放任何一方都会造成「被引用方反向引用引用方」的环（LayerManager ↔ DialogFrame / DialogBehavior）。
+ * 放任何一方都会造成「被引用方反向引用引用方」的环（LayerManager ↔ DialogFrame / dialog-kit）。
  */
 export const DIALOG_CLOSE_EVENT = "dialog-close";

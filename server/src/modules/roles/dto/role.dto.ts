@@ -131,7 +131,7 @@ export class RoleDto extends RoleSummaryDto {
     const dto = new RoleDto();
     Object.assign(dto, RoleSummaryDto.from(row, onlineRoleId));
     dto.data = decodeStoredRoleData(row.data);
-    // 背包尺寸归服务端（#1837）：对外的档一律 6×11 = 66 格，老档在这里被搬进空格
+    // 背包尺寸归服务端（#1837）：对外的档一律 7×11 = 77 格，老档在这里补齐空行
     dto.data.bag = normalizeBagForRead(dto.data.bag);
     // 战斗力不再随应答下发（2026-12-15）：客户端按 data 里的属性 + 快照权重表本地自算。
     // 服务端自己的那份仍现算供排行榜 / 成就（各有各的调用点，都不走这里）。

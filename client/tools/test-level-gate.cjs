@@ -151,10 +151,10 @@ try {
   console.log("— 三、接线（源码关系，各门槛 + 两处回填）—");
   const bagSrc = readClient("assets/ui/core/storage/bag-service.ts");
   const helperSrc = readClient("assets/ui/core/GameHelper.ts");
-  const mallSrc = readClient("assets/ui/components/dialogs/MallDialog.ts");
-  const navSrc = readClient("assets/ui/components/hud/BottomNavButton.ts");
-  const teleportSrc = readClient("assets/ui/components/dialogs/MapTeleportDialog.ts");
-  const worldMapSrc = readClient("assets/ui/components/dialogs/WorldMapDialog.ts");
+  const mallSrc = readClient("assets/ui/features/mall/MallDialog.ts");
+  const navSrc = readClient("assets/ui/features/hud/BottomNavButton.ts");
+  const teleportSrc = readClient("assets/ui/features/map-teleport/MapTeleportDialog.ts");
+  const worldMapSrc = readClient("assets/ui/features/map-preview/WorldMapDialog.ts");
   const applierSrc = readClient("assets/ui/core/storage/battle-applier.ts");
   const channelSrc = readClient("assets/ui/utils/net/CombatChannel.ts");
   const textsSrc = readClient("assets/configs/texts.ts");

@@ -31,8 +31,8 @@ const compressUuid = (uuid) => {
   return out;
 };
 const scriptType = (rel) => compressUuid(JSON.parse(fs.readFileSync(path.join(ASSETS, rel), "utf8")).uuid);
-const TAB_ITEM_TYPE = scriptType("ui/components/dialogs/TabItem.ts.meta");
-const TAB_STRIP_TYPE = scriptType("ui/components/dialogs/TabStrip.ts.meta");
+const TAB_ITEM_TYPE = scriptType("ui/features/tab/TabItem.ts.meta");
+const TAB_STRIP_TYPE = scriptType("ui/features/tab/TabStrip.ts.meta");
 
 /** 找锚点节点 + 它上面的 TabStrip 组件 */
 function tabsAnchorInstance(p, name) {

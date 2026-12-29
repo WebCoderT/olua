@@ -34,7 +34,7 @@ function assetUuid(objs, nodeId) {
 
 /** 某枚 lib 件 `.prefab.meta` 的 uuid（现读，不抄第二份） */
 function libUuid(name) {
-  const meta = path.join(ASSETS, "ui/prefabs/lib", `${name}.prefab.meta`);
+  const meta = path.join(ASSETS, "ui/features/base", `${name}.prefab.meta`);
   return JSON.parse(fs.readFileSync(meta, "utf8")).uuid;
 }
 
@@ -109,7 +109,7 @@ function geometry(objs, nodeId) {
  */
 function expandInstances(input) {
   const objs = typeof input === "string" ? JSON.parse(input) : input.slice();
-  const libDir = path.join(ASSETS, "ui/prefabs/lib");
+  const libDir = path.join(ASSETS, "ui/features/base");
   const uuid2file = {};
   for (const f of fs.readdirSync(libDir)) {
     if (!f.endsWith(".prefab.meta")) continue;

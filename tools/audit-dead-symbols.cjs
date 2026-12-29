@@ -73,7 +73,7 @@ check(/function basicAttackSkillIds\s*\(/.test(read('server/src/common/runtime-c
 check(/AnnouncementPlaySource\s*=/.test(read('server/src/common/constants/announcement.ts')), '公告来源对象 AnnouncementPlaySource 必须保留');
 check(/LOTTERY_DRAW_COUNTS\s*=/.test(read('server/src/common/constants/lottery.ts')), '抽数常量 LOTTERY_DRAW_COUNTS 必须保留');
 check(/redPacket:\s*["']redPacketMs["']/.test(read('server/src/modules/roles/roles.service.ts')), '红包冷却动态读取 redPacketMs 必须在');
-check(/export const BAG_ROWS\s*=\s*6/.test(read('server/src/modules/roles/role-data.util.ts')), '背包尺寸 BAG_ROWS 必须保留');
+check(/export const BAG_ROWS\s*=\s*7/.test(read('server/src/modules/roles/role-data.util.ts')), '背包尺寸 BAG_ROWS 必须保留');
 
 if (failures) {
   console.error(`\n死码守点失败：${failures} 项`);

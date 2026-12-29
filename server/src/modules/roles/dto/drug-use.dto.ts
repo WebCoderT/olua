@@ -5,7 +5,7 @@ import { RoleRow } from "../../../database/rows";
 import { BAG_COLS, BAG_ROWS } from "../role-data.util";
 import { RoleDto } from "./role.dto";
 
-/** 背包网格坐标上限（服务端固定 6 × 11，见 `role-data.util.BAG_ROWS`；越界坐标本来就不存在） */
+/** 背包网格坐标上限（服务端固定 7 × 11，见 `role-data.util.BAG_ROWS`；越界坐标本来就不存在） */
 export const DRUG_USE_ROW_MAX = BAG_ROWS - 1;
 export const DRUG_USE_COL_MAX = BAG_COLS - 1;
 

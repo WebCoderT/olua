@@ -26,8 +26,8 @@ const path = require("node:path");
 const ROOT = path.resolve(__dirname, "..");
 
 const FILES = {
-  row: path.join(ROOT, "assets/ui/components/dialogs/SkillRow.ts"),
-  list: path.join(ROOT, "assets/ui/components/dialogs/SkillListDialog.ts"),
+  row: path.join(ROOT, "assets/ui/features/skill/SkillRow.ts"),
+  list: path.join(ROOT, "assets/ui/features/skill/SkillListDialog.ts"),
   storage: path.join(ROOT, "assets/ui/core/StorageManager.ts"),
   cache: path.join(ROOT, "assets/ui/core/storage/role-cache.ts"),
   skillManager: path.join(ROOT, "assets/ui/core/SkillManager.ts"),

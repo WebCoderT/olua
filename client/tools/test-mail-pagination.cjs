@@ -6,10 +6,9 @@
  * A. 分页：PAGE_SIZE=4、renderPage 的 slice + 夹范围、翻页闭包读当前 page/pageCount；
  * B. 行池：4 行从 MailBody.rowPrefab（MailRow.prefab）实例化一次后复用，切页只 fillRow + 切 active；
  * C. 事件不串页：行 / 领取 / 删除闭包按行上现取的 __mailRow / __mailBusy 判，不带旧 id；
- * D. 缓存复用：close 只 active=false 且退订、open 复用分支不再 instantiate 整窗；
- * E. 静态文案不回流：TS 不写死按钮 / 空态 / 翻页中文，mail.ts 只留数据驱动的 texts。
- *
- * prefab 里这些静态字确实烘进去了，由 test-mail-static-text.cjs 单独守。
+ * D. 缓存复用：retainDialogOnClose 关闭只隐藏、onClose 退订、openStaticRoot 复用分支不再 instantiate 整窗；
+ * E. 静态文案不回流：TS 不写死按钮 / 空态 / 翻页中文，mail.ts 只留数据驱动的 texts；
+ * F. 根即整窗：脚本挂 prefab 根、所需对象全走 @property，零 getChildByName / 零旧空宿主。
  *
  * 用法：node client/tools/test-mail-pagination.cjs
  */
@@ -19,7 +18,7 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
-const dialog = read("assets/ui/components/dialogs/MailDialog.ts");
+const dialog = read("assets/ui/features/social/MailDialog.ts");
 const mailConfig = read("assets/configs/mail.ts");
 
 let failures = 0;
@@ -62,13 +61,12 @@ check("领取回调现取行上邮件与忙碌态", /const mail = slot\.__mailRo
 check("删除回调现取行上邮件与可删态", /this\.onRemove\(mail,\s*Boolean\(slot\.__removable\)\)/.test(wireRows));
 
 // ── D. 缓存复用 ──
-check("close 只隐藏不销毁", /close\(\) \{[\s\S]*?this\.dialog\.active\s*=\s*false/.test(dialog));
-const closeBody = dialog.slice(dialog.indexOf("close() {"), dialog.indexOf("isOpen(): boolean"));
-check("close 里没有 destroy 整窗", !/this\.dialog\.destroy\(\)/.test(closeBody));
-check("close 退订 Store", /this\.unsubscribe\(\)/.test(closeBody));
-check("close 收掉删除确认框（子弹窗不随隐藏消失）", /this\.closeRemoveConfirm\(\)/.test(closeBody));
-check("open 有复用分支（节点有效时只重挂 + 刷新）", /if \(this\.dialog && isValid\(this\.dialog\)\) \{[\s\S]*?this\.dialog\.active\s*=\s*true[\s\S]*?this\.bindStore\(\)/.test(dialog));
-check("复用分支不 instantiate 整窗", !/instantiate/.test(dialog.slice(dialog.indexOf("if (this.dialog && isValid(this.dialog)) {"), dialog.indexOf("// 空宿主"))));
+check("整窗复用开关打开（BaseDialog 关闭只隐藏不销毁）", /protected retainDialogOnClose = true/.test(dialog));
+const onCloseBody = dialog.slice(dialog.indexOf("protected onClose()"), dialog.indexOf("isOpen(): boolean"));
+check("onClose 退订 Store", /this\.unsubscribe\(\)/.test(onCloseBody));
+check("onClose 收掉删除确认框（子弹窗不随隐藏消失）", /this\.closeRemoveConfirm\(\)/.test(onCloseBody));
+check("open 走 openStaticRoot（根即整窗 + reopen 复用只重订阅）", /this\.openStaticRoot\(\(\) => this\.build\(\), \(\) => this\.onReopen\(\)\)/.test(dialog));
+check("reopen 只回第一页 + 重拉，不 instantiate 整窗", /private onReopen\(\) \{[\s\S]*?this\.page = 0;[\s\S]*?this\.bindStore\(\)/.test(dialog) && !/instantiate/.test(dialog.slice(dialog.indexOf("private onReopen()"), dialog.indexOf("private bindStore()"))));
 
 // ── E. 静态文案不回流到 TS / configs ──
 for (const field of ["pagerFirst", "pagerPrev", "pagerNext", "pagerLast", "pageNumber", "pageTotal"]) {
@@ -84,6 +82,14 @@ check("mail.ts 通过 getText 提供领取按钮两态文案",
   /actionClaim:\s*getText\("mail_action_claim"\)/.test(mailConfig) &&
   /actionClaimed:\s*getText\("mail_action_claimed"\)/.test(mailConfig));
 check("mail.ts 无中文字面量", !/:\s*"[^"]*[\u4e00-\u9fff]/.test(mailConfig));
+
+// ── F. 根即整窗 / @property 全传递 ──
+const mailBody = read("assets/ui/features/social/MailBody.ts");
+const mailRow = read("assets/ui/features/social/MailRow.ts");
+check("整窗行为挂根（bindRootCloseButton + openStaticRoot）", /bindRootCloseButton\(view\.closeButton!, node\)/.test(dialog));
+check("MailDialog / MailBody / MailRow 零按名查节点", !/getChildByName/.test(dialog + mailBody + mailRow));
+check("MailDialog 不套旧空宿主 / 内嵌壳", !/createStaticDialogHost|mountShellBody/.test(dialog));
+check("行内动态件全从 MailRow @property 读", ["titleLabel", "descLabel", "metaKindLabel", "metaTimeLabel", "actionLabel", "actionButton", "removeButton"].every((f) => new RegExp(`rowView\\.${f}`).test(dialog)));
 
 if (failures === 0) {
   console.log("[mail-pagination] PASS");

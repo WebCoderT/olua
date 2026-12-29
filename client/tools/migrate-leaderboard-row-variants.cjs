@@ -19,8 +19,8 @@ const crypto = require("crypto");
 const { scriptType } = require("./lib/prefab-builder.cjs");
 
 const CLIENT = path.resolve(__dirname, "..");
-const PREFAB = path.join(CLIENT, "assets/ui/prefabs/dialogs/LeaderboardRow.prefab");
-const COMP_TYPE = scriptType("ui/components/dialogs/LeaderboardRow.ts.meta");
+const PREFAB = path.join(CLIENT, "assets/ui/features/social/LeaderboardRow.prefab");
+const COMP_TYPE = scriptType("ui/features/social/LeaderboardRow.ts.meta");
 const GOLD = { __type__: "cc.Color", r: 232, g: 200, b: 135, a: 255 }; // T.gold[4]
 const TEXT_LABEL_ROOT = "GoyGkRcvtZg44PQthWv/vt"; // TextLabel.prefab 根节点 fileId
 /** 删除组件里已无对应的样式字段（外观已烘进 TextLabel override） */

@@ -10,7 +10,7 @@
  */
 
 import { isValid, Layout, Node } from "cc";
-import AnimationHelper from ".././AnimationHelper";
+import AnimationHelper from "../AnimationHelper";
 import { getTitleLevel } from "../../../configs/game-config";
 import type { SoulLevelConfig } from "../../../types/soul";
 

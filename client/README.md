@@ -167,8 +167,8 @@ cd client
 - **落盘唯一出口**：`StorageManager.updateOnlineRole` —— 它同时是**同步服务端的唯一触发点**，所以不需要在每个玩法里各写一次保存
 - **飘字挂载点**：一律走 `GameUiHelper.createTip / createErrorTip / createTipText / createErrorTipText`，
   由内部按「容器是否在当前场景里」选挂载点（游戏内挂 UI 图层，登录 / 选角挂场景根）。**禁止业务层直接 `addToUILayer(tip)`**
-- **弹窗层级 = 点击置顶**：统一走 `LayerManager.addDialogToUILayer` + `GameUiHelper.bindDialogRaiseOnPress`；
-  临时层（飘字 / 悬停详情）/ HUD / 死亡遮罩仍走 `addToUILayer`
+- **弹窗层级 = 点击置顶**：由编辑器把 `DialogFocusRaise.ts` 挂在弹窗根节点，运行时不再有代码自动绑定；
+  弹窗入 UI 层统一走 `LayerManager.addDialogToUILayer`，临时层（飘字 / 悬停详情）/ HUD / 死亡遮罩仍走 `addToUILayer`
 - **输入三条通道**：键盘 > 摇杆 > 鼠标（`getMoveIntent` 优先级）；只注册 `TOUCH_*`，**绝不在节点上注册 `MOUSE_*`**
   （引擎会把鼠标模拟成 touch，混注册会派发两次；`MOUSE_MOVE` 注册在节点上还会吞掉全局指针追踪）
 - **`isValid(node)` 不查「待销毁」**：失效判据要叠数据判据，别只信 `isValid`

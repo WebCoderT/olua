@@ -76,8 +76,8 @@ const sources: Sources = {
   clientAutoCast: stripComments(read("client/assets/ui/core/storage/skill-auto-cast.ts")),
   clientPrefs: stripComments(read("client/assets/ui/core/storage/skill-auto-prefs.ts")),
   skillManager: stripComments(read("client/assets/ui/core/SkillManager.ts")),
-  shortcutSlot: stripComments(read("client/assets/ui/components/hud/ShortcutKeySlot.ts")),
-  goodSlot: stripComments(read("client/assets/ui/components/common/GoodSlotView.ts")),
+  shortcutSlot: stripComments(read("client/assets/ui/features/skill/ShortcutKeySlot.ts")),
+  goodSlot: stripComments(read("client/assets/ui/features/base/GoodSlotView.ts")),
   dialogBuilder: stripComments(read("client/assets/ui/helpers/parts/dialog-builder.ts")),
   configSyncSql: read("server/data/config-sync.sql"),
 };

@@ -124,9 +124,9 @@ function main() {
   }
 
   console.log("— 四、显示出口改本地现算 —");
-  const bar = stripComments(readClient("assets/ui/components/hud/RoleInfoBar.ts"));
-  const body = stripComments(readClient("assets/ui/components/dialogs/RoleInfoBody.ts"));
-  const board = stripComments(readClient("assets/ui/components/dialogs/LeaderboardDialog.ts"));
+  const bar = stripComments(readClient("assets/ui/features/hud/RoleInfoBar.ts"));
+  const body = stripComments(readClient("assets/ui/features/role/RoleInfoBody.ts"));
+  const board = stripComments(readClient("assets/ui/features/social/LeaderboardDialog.ts"));
   check(/computeLocalCombat\(role\)/.test(bar), "RoleInfoBar 战力本地现算");
   check(/computeLocalCombat\(role\)/.test(body), "RoleInfoBody 战力本地现算");
   check(!/role\.combat/.test(bar) && !/role\.combat/.test(body), "显示出口不再读 role.combat");

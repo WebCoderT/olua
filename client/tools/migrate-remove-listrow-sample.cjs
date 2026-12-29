@@ -13,7 +13,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const FILE = path.join(__dirname, "../assets/ui/prefabs/dialogs/PartyDialog.prefab");
+const FILE = path.join(__dirname, "../assets/ui/features/social/PartyDialog.prefab");
 const SAMPLE_NAME = "party_member_row_sample";
 
 function read() {

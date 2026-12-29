@@ -21,10 +21,10 @@ const check = (name, ok, detail) => {
   console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
 };
 
-const view = read("assets/ui/components/common/GoodSlotView.ts");
+const view = read("assets/ui/features/base/GoodSlotView.ts");
 const border = read("assets/configs/border.ts");
 const snapshot = read("assets/configs/apply-snapshot.ts");
-const prefab = JSON.parse(read("assets/ui/prefabs/lib/GoodSlot.prefab"));
+const prefab = JSON.parse(read("assets/ui/features/base/GoodSlot.prefab"));
 const adminPage = fs.readFileSync(
   path.join(ROOT, "..", "admin", "src", "pages", "EquipmentAppearanceKindPage.tsx"),
   "utf8",

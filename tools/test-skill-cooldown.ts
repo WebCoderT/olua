@@ -260,7 +260,7 @@ check(
 
 // 客户端那一半：兜底动作锁曾经把「每秒循环数」当秒数 → attack_far=4 锁 5 秒，
 // 而那段锁排在冷却判定之前、同动作技能共用，表现就是「所有技能都像有几秒冷却」
-const roleDisplaySource = read("client/assets/ui/components/role/RoleDisplay.ts");
+const roleDisplaySource = read("client/assets/ui/features/role/RoleDisplay.ts");
 const attackLockBody = methodBody(roleDisplaySource, "startAttack(");
 const lockLine = (attackLockBody.match(/const animationLockMs = [^;]+;/) || ["（找不到 animationLockMs）"])[0];
 check(

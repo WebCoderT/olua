@@ -183,7 +183,7 @@ check(empty.length === 0, "区域名与怪物名都空时不出标签", JSON.str
 check(spawnAreaLabelLines("鹿区", "鹿", 12, "{level} 级")[1] === "12 级", "等级文案走模板（不硬编码 Lv.）");
 
 console.log("— 三、接线：客户端 —");
-const dialog = read("assets/ui/components/dialogs/MapPreviewDialog.ts");
+const dialog = read("assets/ui/features/map-preview/MapPreviewDialog.ts");
 const buildMarkers = bodyOf(dialog, "private buildMarkers(markerLayer: Node)");
 check(!!buildMarkers, "能切到 buildMarkers 方法体");
 check(buildMarkers.includes("spawnAreaCornerSegments("), "绘制刷怪区时调用了一次纯函数算角标");
@@ -192,7 +192,7 @@ check(buildMarkers.includes("projection.scaleX") && buildMarkers.includes("proje
 check(buildMarkers.includes("marker.spawnCornerArm") && buildMarkers.includes("marker.spawnCornerWidth"), "手臂长度 / 线宽来自 MARKER_STYLE 常量");
 check(/marker\.spawnCornerArm\s*\/\s*zoom/.test(buildMarkers), "角标按 1/zoom 逆缩放（放大地图不吹大角标）");
 // #2213：行高 / 字号 / 配色烘进 MapSpawnAreaLabel.prefab，运行时不再回填
-const areaLabelPrefab = JSON.parse(read("assets/ui/prefabs/dialogs/MapSpawnAreaLabel.prefab"));
+const areaLabelPrefab = JSON.parse(read("assets/ui/features/map-preview/MapSpawnAreaLabel.prefab"));
 const areaLabel = areaLabelPrefab.find((o) => o && o.__type__ === "cc.Label");
 check(!!areaLabel && areaLabel._lineHeight === 14 && areaLabel._fontSize === 12, "两行文本框行高 / 字号烘进 MapSpawnAreaLabel.prefab");
 check(!/label\.lineHeight\s*=/.test(buildMarkers), "行高不再运行时回填");

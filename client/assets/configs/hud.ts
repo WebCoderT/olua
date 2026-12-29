@@ -15,7 +15,7 @@
 /**
  * 角色信息栏 prefab 的运行时契约（#1353 HUD prefab 化样板）
  *
- * 静态外观（位置 / 尺寸 / 颜色 / 字号）已固化在 `ui/prefabs/hud/RoleInfoBar.prefab`，
+ * 静态外观（位置 / 尺寸 / 颜色 / 字号）已固化在 `ui/features/hud/RoleInfoBar.prefab`，
  * 改版式请直接改 prefab；这里只放运行时代码必须知道的**节点名**（#1359：代码对信息栏
  * 只写文字内容，不碰任何样式，故无颜色/字号配置）。
  */
@@ -42,7 +42,7 @@ export const roleInfoBarPrefab = {
  * 小地图 prefab 的运行时契约（#1361，口径同 #1359：prefab 为准，代码只写文字内容）
  *
  * 静态骨架（面板 / 标题条 / 坐标文本）与**摆位锚点**（地图视口）固化在
- * `ui/prefabs/hud/SmallMap.prefab`。
+ * `ui/features/map-preview/SmallMap.prefab`。
  *
  * #2160：功能入口 rail（排行榜/成就/消息中心/设置/声音）已拆成 `MapEntryRail.prefab`
  * 独立常驻 HUD，本 prefab 不再有 `EntryRail` 锚点。
@@ -74,7 +74,7 @@ export const smallMapPrefab = {
  * 功能入口条 prefab 的运行时契约（#2160：从小地图拆出来的独立常驻 HUD）
  *
  * 五颗按钮（排行榜 / 成就 / 消息中心 / 设置 / 声音）与未读红点全烘在
- * `ui/prefabs/hud/MapEntryRail.prefab`（各是 `MapEntryButton` / `lib.Dot` 的嵌套实例），
+ * `ui/features/hud/MapEntryRail.prefab`（各是 `MapEntryButton` / `lib.Dot` 的嵌套实例），
  * 作为**独立 HUD 实例**住在 Game.scene（不在 small_map 子树里）。
  * 运行时（`MapEntryRail`）只接线：按 key 取节点 → 绑回调 → 红点显隐。
  *
@@ -93,7 +93,7 @@ export const mapEntryRailPrefab = {
 /**
  * 活动入口条 prefab 的运行时契约（#1958 拆自 SmallMap.prefab；#2161 单砖拆成 ActEntryButton）
  *
- * 静态骨架固化在 `ui/prefabs/hud/ActStrip.prefab`，作为**独立 HUD 实例**挂 Game.scene：
+ * 静态骨架固化在 `ui/features/hud/ActStrip.prefab`，作为**独立 HUD 实例**挂 Game.scene：
  * 四颗 `ActEntryButton` 实例（图标位 + 红点，**只有图标没有文字**），图由编辑器里给实例换。
  * 运行时（`ActivityStrip`）只接线：抽奖那颗开 LotteryDialog，其余三颗点了不做任何事。
  */

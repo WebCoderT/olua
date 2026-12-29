@@ -14,7 +14,7 @@ const fs = require("fs");
 const path = require("path");
 
 const PROJECT_ROOT = path.resolve(__dirname, "../..");
-const TEXT_LABEL_META = path.join(PROJECT_ROOT, "assets/ui/prefabs/lib/TextLabel.prefab.meta");
+const TEXT_LABEL_META = path.join(PROJECT_ROOT, "assets/ui/features/base/TextLabel.prefab.meta");
 
 /** `TextLabel.prefab` 的 uuid（实例的 `PrefabInfo.asset` 必须等于它） */
 function textLabelUuid() {
@@ -23,7 +23,7 @@ function textLabelUuid() {
 
 /** 读 `TextLabel.prefab` 本体里 Label 的字段，作为「缺省值」 */
 function textLabelDefaults() {
-  const objs = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, "assets/ui/prefabs/lib/TextLabel.prefab"), "utf8"));
+  const objs = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, "assets/ui/features/base/TextLabel.prefab"), "utf8"));
   const label = objs.find((o) => o && o.__type__ === "cc.Label");
   const ui = objs.find((o) => o && o.__type__ === "cc.UITransform");
   const node = objs.find((o) => o && o.__type__ === "cc.Node");

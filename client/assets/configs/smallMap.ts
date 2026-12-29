@@ -6,7 +6,7 @@ import { T } from "./tokens";
  * 底图 / 网格层烘在 SmallMap.prefab：底图按当前地图的 preview.jpg 换帧，随角色平移；
  * 视野按「内容区 ↔ 世界视野」等比缩放换算：角色点在内容区中心，视野内的怪物按真实相对位置
  * 画红点（不显示朝向），视野外的怪物不显示；自动寻路期间还会画路线指示线（与大地图路线同源，
- * 白色点状线，见本文件的 route* 几项）。位置与尺寸在 ui/prefabs/hud/SmallMap.prefab，
+ * 白色点状线，见本文件的 route* 几项）。位置与尺寸在 ui/features/map-preview/SmallMap.prefab，
  * 本文件只管视野、点位与刷新频率。
  */
 export const smallMapConfig = {

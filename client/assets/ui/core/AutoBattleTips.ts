@@ -1,7 +1,7 @@
 import { instantiate, isValid, Node, Prefab } from "cc";
 import { getText } from "../../configs/texts";
-import AutoBattleTipView from "../components/hud/AutoBattleTipView";
-import type RoleDisplay from "../components/role/RoleDisplay";
+import AutoBattleTipView from "../features/hud/AutoBattleTipView";
+import type RoleDisplay from "../features/role/RoleDisplay";
 import AutoBattle from "./AutoBattle";
 import LayerManager from "./LayerManager";
 
@@ -18,7 +18,7 @@ interface TipView {
  * - 「自动寻路中」（灰）：自动寻路（A* 移动）期间显示，此时战斗提示让位
  * 屏幕中心即相机中心，相机跟随主角，因此把提示节点世界坐标每帧对齐主角世界坐标即可；
  * 由组合根在 Game.update 每帧调用 update；
- * 版式只有一份在 `ui/prefabs/hud/AutoBattleTip.prefab`（#1632 批 1），两份实例只差文字与强调色；
+ * 版式只有一份在 `ui/features/hud/AutoBattleTip.prefab`（#1632 批 1），两份实例只差文字与强调色；
  * 场景卸载时 reset 清引用（节点随特效层销毁）
  */
 export default class AutoBattleTips {
@@ -76,7 +76,7 @@ export default class AutoBattleTips {
     return true;
   }
 
-  /** 建一条提示：版式唯一来源 `ui/prefabs/hud/AutoBattleTip.prefab`，缺注入 / 缺件直接抛错 */
+  /** 建一条提示：版式唯一来源 `ui/features/hud/AutoBattleTip.prefab`，缺注入 / 缺件直接抛错 */
   private static createTip(name: string, text: string): Node {
     const prefab = this.prefab;
     if (!prefab) throw new Error("[auto-battle-tips] AutoBattleTip.prefab 未注入");

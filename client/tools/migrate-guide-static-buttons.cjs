@@ -9,7 +9,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
-const FILE = path.join(ROOT, "assets/ui/prefabs/GuideOverlay.prefab");
+const FILE = path.join(ROOT, "assets/ui/features/guide/GuideOverlay.prefab");
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 function main() {

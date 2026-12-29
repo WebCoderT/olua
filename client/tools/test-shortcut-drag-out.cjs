@@ -27,10 +27,10 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 const FILES = {
   storage: "assets/ui/core/StorageManager.ts",
-  slot: "assets/ui/components/hud/ShortcutKeySlot.ts",
-  bar: "assets/ui/components/hud/ShortcutKeyBar.ts",
+  slot: "assets/ui/features/skill/ShortcutKeySlot.ts",
+  bar: "assets/ui/features/skill/ShortcutKeyBar.ts",
   visual: "assets/ui/utils/input/ShortcutSlotDragVisual.ts",
-  parts: "assets/ui/components/common/NodeVisualOps.ts",
+  parts: "assets/ui/features/base/NodeVisualOps.ts",
 };
 
 let failures = 0;

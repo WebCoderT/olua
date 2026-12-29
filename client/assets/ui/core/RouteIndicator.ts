@@ -4,7 +4,7 @@ import { instantiate, isValid, Node, Prefab, UITransform } from "cc";
 /** prefab 绘制组件的最小数据面（只取节点与清屏，绘制参数由 prefab 序列化） */
 interface RoutePlate { node: Node; clear(): void; }
 import { autoBattle } from "../../types/autoBattle";
-import type RoleDisplay from "../components/role/RoleDisplay";
+import type RoleDisplay from "../features/role/RoleDisplay";
 import GameUiHelper from "../helpers/GameUiHelper";
 import AutoBattle from "./AutoBattle";
 import LayerManager from "./LayerManager";
@@ -14,7 +14,7 @@ import LayerManager from "./LayerManager";
  * 自动寻路期间（小地图左键点击寻路、快速攻击追怪、自动挂机追怪）在大地图地面上画出「角色 → 目标」的路线：
  * 起点取角色当前世界坐标，之后依次是 A* 的剩余路点，终点是实时目标点（追怪时目标在移动，故终点现取）；
  * 路线数据来自 AutoBattle.getRoutePoints（无路径时为空数组，例如已进入范围内原地出手）
- * 绘制载体是挂在地图节点下的一个 Graphics（`ui/prefabs/hud/RouteLine.prefab`，#1632 批 1；
+ * 绘制载体是挂在地图节点下的一个 Graphics（`ui/features/map-preview/RouteLine.prefab`，#1632 批 1；
  * #2270 起缺 prefab 直接 fail-fast，不再走旧节点工厂）：点线每帧现算，prefab 只承载节点与图层，
  * 静态部分没有可烘的东西 —— 别指望把路线画进 prefab。
  * 世界坐标经地图节点的 UITransform 换算到地图本地坐标后作画，因此与地图几何严格对齐；

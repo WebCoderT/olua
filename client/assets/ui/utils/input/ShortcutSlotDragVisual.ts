@@ -1,7 +1,7 @@
 import { plainPoint3, engineVec3 } from "../map/MapPointMath";
 import { Node, Vec2, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import ItemFxView from "../../components/common/ItemFxView";
+import ItemFxView from "../../features/base/ItemFxView";
 import LayerManager, { Layer } from "../../core/LayerManager";
 
 /**

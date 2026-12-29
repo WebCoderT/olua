@@ -8,8 +8,6 @@ export const goodShowAttributes = new Map<EQUIPMENT_TYPE, Array<keyof BattleAttr
 // 防御
 goodShowAttributes.set(EQUIPMENT_TYPE.BELT, ["maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
 goodShowAttributes.set(EQUIPMENT_TYPE.HELMET, ["maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
-goodShowAttributes.set(EQUIPMENT_TYPE.SCAPULAR, ["maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
-goodShowAttributes.set(EQUIPMENT_TYPE.SHINGUARD, ["maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
 goodShowAttributes.set(EQUIPMENT_TYPE.SHOES, ["maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
 goodShowAttributes.set(EQUIPMENT_TYPE.WRISTBAND, ["maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
 // 攻击

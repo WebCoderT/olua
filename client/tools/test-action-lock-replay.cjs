@@ -46,7 +46,7 @@ const ROOT = path.resolve(__dirname, "..");
 
 const FILES = {
   animation: path.join(ROOT, "assets/configs/animation.ts"),
-  appearance: path.join(ROOT, "assets/ui/components/role/RoleAppearance.ts"),
+  appearance: path.join(ROOT, "assets/ui/features/role/RoleAppearance.ts"),
   skillManager: path.join(ROOT, "assets/ui/core/SkillManager.ts"),
 };
 

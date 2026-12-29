@@ -163,7 +163,7 @@ Worth knowing before changing client code (pitfalls are detailed in [FAQ.en.md](
 
 - **Single exit for persistence**: `StorageManager.updateOnlineRole` — it is simultaneously **the only trigger for syncing to the server**, so no gameplay system needs its own save call
 - **Where floating tips mount**: always through `GameUiHelper.createTip / createErrorTip / createTipText / createErrorTipText`, which internally pick the mount point by "is the container in the current scene" (the UI layer in game, the scene root on login / character selection). **Business code must never call `addToUILayer(tip)` directly**
-- **Dialog layering = raise on click**: always through `LayerManager.addDialogToUILayer` + `GameUiHelper.bindDialogRaiseOnPress`; temporary layers (tips / hover details) / HUD / the death mask still use `addToUILayer`
+- **Dialog layering = raise on click**: attach `DialogFocusRaise.ts` to the dialog root in the editor (no runtime auto-binding); dialogs enter the UI layer through `LayerManager.addDialogToUILayer`, while temporary layers (tips / hover details) / HUD / the death mask still use `addToUILayer`
 - **Three input channels**: keyboard > joystick > mouse (priority in `getMoveIntent`); register only `TOUCH_*`, and **never register `MOUSE_*` on a node**
   (the engine simulates mouse events as touch, so mixing registrations dispatches twice; `MOUSE_MOVE` registered on a node also swallows global pointer tracking)
 - **`isValid(node)` does not check "pending destroy"**: pair invalidence checks with data checks instead of trusting `isValid` alone

@@ -12,9 +12,9 @@ const fs = require("fs");
 const path = require("path");
 const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
 
-const REL = "assets/ui/prefabs/dialogs/LeaderboardFrame.prefab";
-const FRAME_REL = "ui/prefabs/dialogs/DialogFrame.prefab";
-const FRAME_UUID = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../assets/ui/prefabs/dialogs/DialogFrame.prefab.meta"))).uuid;
+const REL = "assets/ui/features/social/LeaderboardFrame.prefab";
+const FRAME_REL = "ui/features/shell/DialogFrame.prefab";
+const FRAME_UUID = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../assets/ui/features/shell/DialogFrame.prefab.meta"))).uuid;
 
 const file = path.resolve(__dirname, "../", REL);
 const objs = JSON.parse(fs.readFileSync(file, "utf8"));

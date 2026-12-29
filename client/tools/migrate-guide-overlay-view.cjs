@@ -13,8 +13,8 @@ const { load, commit, findNode } = require("./lib/prefab-patch.cjs");
 const { scriptType } = require("./lib/prefab-builder.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
-const REL = "ui/prefabs/GuideOverlay.prefab";
-const COMP = scriptType("ui/components/common/GuideOverlayView.ts.meta");
+const REL = "ui/features/guide/GuideOverlay.prefab";
+const COMP = scriptType("ui/features/guide/GuideOverlayView.ts.meta");
 
 function main() {
   const checkOnly = process.argv.includes("--check");

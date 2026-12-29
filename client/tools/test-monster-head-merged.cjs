@@ -25,7 +25,7 @@ const check = (name, ok, detail) => {
 };
 
 // ---- A. prefab 结构 ----
-const prefab = JSON.parse(read("assets/ui/prefabs/monster/Monster.prefab"));
+const prefab = JSON.parse(read("assets/ui/features/map-world/Monster.prefab"));
 const nodeById = (id) => (id != null && prefab[id] && prefab[id].__type__ === "cc.Node" ? prefab[id] : null);
 const view = prefab.find((o) => o && o.__type__ === "a3c9bwWApVPRYSGxWBRxMTj");
 check("Monster.prefab 有 MonsterBodyView", !!view);
@@ -57,7 +57,7 @@ check("Monster.prefab 无悬空引用", dangling.length === 0, dangling.slice(0,
 
 // ---- B. 代码接线 ----
 const manager = read("assets/ui/core/MonsterManager.ts");
-const body = read("assets/ui/components/map/MonsterBodyView.ts");
+const body = read("assets/ui/features/map-world/MonsterBodyView.ts");
 check("MonsterManager 无 MonsterHeadView 引用", !/MonsterHeadView/.test(manager));
 check("MonsterManager 无 headSlot 引用", !/headSlot/.test(manager));
 check("头顶走 view.applyHead / setHeadName（位置不计算）", /view\.applyHead\(/.test(manager) && /view\.setHeadName\(/.test(manager) && !/placeHead/.test(manager));
@@ -67,7 +67,7 @@ check("动画节点尺寸不被运行时赋值（由 prefab 决定）", !/animat
 check("选中尺寸按朝向赋给根节点（每向独立）", /rootTransform\?\.setContentSize\(new Size\(size\.width, size\.height\)\)/.test(body) && /selectSizes\[directionIndex\]/.test(body));
 
 // ---- C. 组件文件已删 ----
-check("MonsterHeadView.ts 已删除", !fs.existsSync(path.join(ROOT, "assets/ui/components/hud/MonsterHeadView.ts")));
+check("MonsterHeadView.ts 已删除", !fs.existsSync(path.join(ROOT, "assets/ui/features/hud/MonsterHeadView.ts")));
 
 if (failures === 0) {
   console.log("\nPASS：怪物头顶信息烘进 Monster.prefab，普通血条 + MonsterBodyView 接线 + 0 悬空引用。");

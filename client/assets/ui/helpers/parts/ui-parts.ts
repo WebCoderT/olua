@@ -11,4 +11,4 @@ export {
   alignNodeToNode,
   setNodeOpacity,
   updateNodeIcon,
-} from "../../components/common/NodeVisualOps";
+} from "../../features/base/NodeVisualOps";

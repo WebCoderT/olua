@@ -108,7 +108,7 @@ input.on(Input.EventType.MOUSE_DOWN, () => {
 /**
  * 在节点上登记「本次按压命中的界面元素」——**凡是在节点上注册了鼠标事件的元素都必须调它**
  * （bindMousePress / UiHit.blockClickThrough 内部已自动调用；
- *  只注册 MOUSE_ENTER/MOUSE_LEAVE 的悬停元素要自己调，例如 ui/components/hud/StatusIconBar 的状态图标）
+ *  只注册 MOUSE_ENTER/MOUSE_LEAVE 的悬停元素要自己调，例如 ui/features/hud/StatusIconBar 的状态图标）
  *
  * 记的是 `event.target`（引擎给出的命中目标），**不是本节点**：
  * 节点事件是**冒泡**的——引擎 `node-event-processor` 在 `_handleMouseDown` 打完命中测试后

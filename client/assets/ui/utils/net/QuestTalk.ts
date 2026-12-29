@@ -1,6 +1,6 @@
 import { QuestApi } from "./Api";
 import QuestStore from "../../core/QuestStore";
-import NpcDialog from "../../components/dialogs/NpcDialog";
+import NpcDialog from "../../features/npc/NpcDialog";
 import { npcs } from "../../../configs/game-config";
 
 /** 服务端 talk 距离闸的业务码（`BizCode.QUEST_NOT_NEAR_NPC`，20032）：客户端不引服务端码表，字面量对齐 */

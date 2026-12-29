@@ -350,8 +350,8 @@ function audit(sources) {
 
 const sources = {
   warrior: read("client/assets/skills/warrior.ts"),
-  roleDisplay: read("client/assets/ui/components/role/RoleDisplay.ts"),
-  appearance: read("client/assets/ui/components/role/RoleAppearance.ts"),
+  roleDisplay: read("client/assets/ui/features/role/RoleDisplay.ts"),
+  appearance: read("client/assets/ui/features/role/RoleAppearance.ts"),
   effectManager: read("client/assets/ui/core/EffectManager.ts"),
   skillManager: read("client/assets/ui/core/SkillManager.ts"),
   otherPlayerManager: read("client/assets/ui/core/OtherPlayerManager.ts"),

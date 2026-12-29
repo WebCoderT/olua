@@ -18,10 +18,10 @@ import { goodShowAttributes } from "../../../configs/good";
 import { equipmentSlots, getEquipmentNameParts, getRecyclePrice, splitEquipmentNameOccupation } from "../../../configs/equipments";
 import LayerManager from "../../core/LayerManager";
 import { T } from "../../../configs/hudLayout";
-import { createDialog as opsCreateDialog, placeGoodDetailDialog as opsPlaceGoodDetailDialog, syncDialogSize } from "../../components/dialogs/DialogOps";
+import { createDialog as opsCreateDialog, placeGoodDetailDialog as opsPlaceGoodDetailDialog, syncDialogSize } from "../../features/shell/DialogOps";
 import { BagCellMeta } from "../../../configs/items";
-import GoodDetailBody, { GoodDetailData } from "../../components/dialogs/GoodDetailBody";
-import type { GoodSlotIconRef } from "../../components/common/GoodSlotView";
+import GoodDetailBody, { GoodDetailData } from "../../features/item/GoodDetailBody";
+import type { GoodSlotIconRef } from "../../features/base/GoodSlotView";
 import { GOOD_DETAIL, formatAttributeValue, formatOriginTime } from "./item-parts";
 import { trackUiPress } from "../../utils/input/Pointer";
 import { markClickThrough } from "../../utils/input/UiHit";
@@ -29,11 +29,8 @@ import { markClickThrough } from "../../utils/input/UiHit";
 /** 通用弹窗缺省尺寸（#1863 内联，原 configs dialogFrame.size = ui.css --dlg-w-md/--dlg-h-md） */
 export const DIALOG_FRAME_SIZE = { width: T.stage.dlgWidthMd, height: T.stage.dlgHeightMd };
 
-/** 「点中弹窗即浮到其它弹窗之上」：实现在 utils/input/DialogBehavior，这里 re-export 保持既有调用点 */
-export { bindDialogRaiseOnPress } from "../../utils/input/DialogBehavior";
-
 /**
- * 创建通用弹窗（骨架来自 `ui/prefabs/dialogs/DialogHost.prefab`）
+ * 创建通用弹窗（骨架来自 `ui/features/shell/DialogHost.prefab`）
  *
  * prefab 由 Game 场景的 `Game.dialogHostPrefab` 注入；缺注入直接抛错（不留代码兜底路径）。
  * 代码只写宿主节点名、位置与数据驱动的面板尺寸；标题栏与外观烘在嵌套的 DialogFrame 本体。

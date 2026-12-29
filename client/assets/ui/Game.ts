@@ -4,73 +4,73 @@ import { Role } from "../entities/Role";
 import { OECCUPATION } from "../types/role";
 import { getText } from "../configs/texts";
 import { ActivityController } from "./controllers/ActivityController";
-import GameMap from "./components/map/GameMap";
-import BottomBar from "./components/hud/BottomBar";
-import RoleInfoBar from "./components/hud/RoleInfoBar";
-import MonsterInfoPanel from "./components/hud/MonsterInfoPanel";
-import MonsterSelectIndicator from "./components/hud/MonsterSelectIndicator";
-import SmallMap from "./components/hud/SmallMap";
-import ActivityStrip from "./components/hud/ActivityStrip";
-import MapEntryRail from "./components/hud/MapEntryRail";
-import AnnouncementMarquee from "./components/hud/AnnouncementMarquee";
-import QuestTracker from "./components/hud/QuestTracker";
-import RoleDisplay from "./components/role/RoleDisplay";
-import RoleParts, { setRolePartsPrefab } from "./components/role/RoleParts";
-import ScreenClickInput from "./components/input/ScreenClickInput";
-import CursorInput from "./components/input/CursorInput";
-import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
-import DeathDialog from "./components/dialogs/DeathDialog";
-import DeathDialogBody from "./components/dialogs/DeathDialogBody";
-import SettingsDialogBody from "./components/dialogs/SettingsDialogBody";
-import MapTeleportBody from "./components/dialogs/MapTeleportBody";
-import GoodDetailBody from "./components/dialogs/GoodDetailBody";
-import ContextMenuBody from "./components/dialogs/ContextMenuBody";
-import ReportDialogBody from "./components/dialogs/ReportDialogBody";
-import SkillListBody from "./components/dialogs/SkillListBody";
-import SkillDetailBody from "./components/dialogs/SkillDetailBody";
-import AutoUseBody from "./components/dialogs/AutoUseBody";
-import WarehouseBody from "./components/dialogs/WarehouseBody";
-import BagBody from "./components/dialogs/BagBody";
-import FashionBody from "./components/dialogs/FashionBody";
-import AutoRecycleBody from "./components/dialogs/AutoRecycleBody";
-import WarSoulBody from "./components/dialogs/WarSoulBody";
-import TitleUpgradeBody from "./components/dialogs/TitleUpgradeBody";
-import RankUpgradeBody from "./components/dialogs/RankUpgradeBody";
-import RebirthBody from "./components/dialogs/RebirthBody";
-import NobleBody from "./components/dialogs/NobleBody";
-import TitleWardrobeBody from "./components/dialogs/TitleWardrobeBody";
-import SoulWardrobeBody from "./components/dialogs/SoulWardrobeBody";
-import AchievementBody from "./components/dialogs/AchievementBody";
-import PartyBody from "./components/dialogs/PartyBody";
-import AnnouncementBoardBody from "./components/dialogs/AnnouncementBoardBody";
-import SocialBody from "./components/dialogs/SocialBody";
-import GuildBody from "./components/dialogs/GuildBody";
-import MailBody from "./components/dialogs/MailBody";
-import CardCollectionBody from "./components/dialogs/CardCollectionBody";
-import MallBody from "./components/dialogs/MallBody";
-import LotteryFrame from "./components/dialogs/LotteryFrame";
-import LotteryResultFrame from "./components/dialogs/LotteryResultFrame";
-import NpcShopBody from "./components/dialogs/NpcShopBody";
-import NpcDialog from "./components/dialogs/NpcDialog";
-import DialogFrame from "./components/dialogs/DialogFrame";
-import MapPreviewBody from "./components/dialogs/MapPreviewBody";
-import RoleInfoBody from "./components/dialogs/RoleInfoBody";
-import JewelryBoxDialog from "./components/dialogs/JewelryBoxDialog";
-import WorldMapBody from "./components/dialogs/WorldMapBody";
-import WardrobeFrame from "./components/dialogs/WardrobeFrame";
-import LeaderboardFrame from "./components/dialogs/LeaderboardFrame";
-import LeaderboardRow from "./components/dialogs/LeaderboardRow";
-import ToneButton from "./components/common/ToneButton";
-import Badge from "./components/common/Badge";
-import Card from "./components/common/Card";
-import DropItemView from "./components/common/DropItemView";
-import GoodSlotView from "./components/common/GoodSlotView";
-import Slot from "./components/common/Slot";
-import ItemFxView from "./components/common/ItemFxView";
-import FloatingTextView from "./components/common/FloatingTextView";
-import SkillEffectView from "./components/common/SkillEffectView";
-import StatusIconView from "./components/common/StatusIconView";
-import WarehouseGridView from "./components/panel/WarehouseGridView";
+import GameMap from "./features/map-world/GameMap";
+import BottomBar from "./features/hud/BottomBar";
+import RoleInfoBar from "./features/hud/RoleInfoBar";
+import MonsterInfoPanel from "./features/map-world/MonsterInfoPanel";
+import MonsterSelectIndicator from "./features/map-world/MonsterSelectIndicator";
+import SmallMap from "./features/map-preview/SmallMap";
+import ActivityStrip from "./features/hud/ActivityStrip";
+import MapEntryRail from "./features/hud/MapEntryRail";
+import AnnouncementMarquee from "./features/hud/AnnouncementMarquee";
+import QuestTracker from "./features/hud/QuestTracker";
+import RoleDisplay from "./features/role/RoleDisplay";
+import RoleParts, { setRolePartsPrefab } from "./features/role/RoleParts";
+import ScreenClickInput from "./features/input/ScreenClickInput";
+import CursorInput from "./features/input/CursorInput";
+import ConfirmDialogBody from "./features/shell/ConfirmDialogBody";
+import DeathDialog from "./features/shell/DeathDialog";
+import DeathDialogBody from "./features/shell/DeathDialogBody";
+import SettingsDialogBody from "./features/settings/SettingsDialogBody";
+import MapTeleportBody from "./features/map-teleport/MapTeleportBody";
+import GoodDetailBody from "./features/item/GoodDetailBody";
+import ContextMenuBody from "./features/shell/ContextMenuBody";
+import ReportDialogBody from "./features/shell/ReportDialogBody";
+import SkillListBody from "./features/skill/SkillListBody";
+import SkillDetailBody from "./features/skill/SkillDetailBody";
+import AutoUseBody from "./features/item/AutoUseBody";
+import WarehouseBody from "./features/bag/WarehouseBody";
+import BagBody from "./features/bag/BagBody";
+import FashionBody from "./features/growth-wardrobe/FashionBody";
+import AutoRecycleBody from "./features/item/AutoRecycleBody";
+import WarSoulBody from "./features/growth-soul/WarSoulBody";
+import TitleUpgradeBody from "./features/growth-title/TitleUpgradeBody";
+import RankUpgradeBody from "./features/growth-rank/RankUpgradeBody";
+import RebirthBody from "./features/growth-rank/RebirthBody";
+import NobleBody from "./features/growth-noble/NobleBody";
+import TitleWardrobeBody from "./features/growth-title/TitleWardrobeBody";
+import SoulWardrobeBody from "./features/growth-soul/SoulWardrobeBody";
+import AchievementBody from "./features/growth-wardrobe/AchievementBody";
+import PartyBody from "./features/social/PartyBody";
+import AnnouncementBoardBody from "./features/announcement/AnnouncementBoardBody";
+import SocialBody from "./features/social/SocialBody";
+import GuildBody from "./features/social/GuildBody";
+import MailBody from "./features/social/MailBody";
+import CardCollectionBody from "./features/card/CardCollectionBody";
+import MallBody from "./features/mall/MallBody";
+import LotteryFrame from "./features/lottery/LotteryFrame";
+import LotteryResultFrame from "./features/lottery/LotteryResultFrame";
+import NpcShopBody from "./features/mall/NpcShopBody";
+import NpcDialog from "./features/npc/NpcDialog";
+import DialogFrame from "./features/shell/DialogFrame";
+import MapPreviewBody from "./features/map-preview/MapPreviewBody";
+import RoleInfoBody from "./features/role/RoleInfoBody";
+import JewelryBoxDialog from "./features/role/JewelryBoxDialog";
+import WorldMapBody from "./features/map-preview/WorldMapBody";
+import WardrobeFrame from "./features/growth-wardrobe/WardrobeFrame";
+import LeaderboardFrame from "./features/social/LeaderboardFrame";
+import LeaderboardRow from "./features/social/LeaderboardRow";
+import ToneButton from "./features/base/ToneButton";
+import Badge from "./features/base/Badge";
+import Card from "./features/card/Card";
+import DropItemView from "./features/base/DropItemView";
+import GoodSlotView from "./features/base/GoodSlotView";
+import Slot from "./features/base/Slot";
+import ItemFxView from "./features/base/ItemFxView";
+import FloatingTextView from "./features/base/FloatingTextView";
+import SkillEffectView from "./features/base/SkillEffectView";
+import StatusIconView from "./features/base/StatusIconView";
+import WarehouseGridView from "./features/bag/WarehouseGridView";
 import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
 import MapTransition from "./core/storage/map-transition";
@@ -87,7 +87,7 @@ import LeaderboardStore from "./core/LeaderboardStore";
 import AchievementStore from "./core/AchievementStore";
 import MailStore from "./core/MailStore";
 import GuideStore from "./core/GuideStore";
-import GuideOverlay from "./components/GuideOverlay";
+import GuideOverlay from "./features/guide/GuideOverlay";
 import { GUIDE_SPOT } from "../types/guide";
 import { installSiblingSortGuard } from "./utils/node/SiblingSortGuard";
 import type { GuideSpot } from "../types/guide";
@@ -375,16 +375,16 @@ export class Game extends Component {
   reportDialogPrefab: Prefab | null = null;
 
   /**
-   * 技能列表弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，技能点行与技能滚动列表
-   * 在 prefab（技能行由本体 prefab 自己的 `rowPrefab` 槽实例化，#1655）。start 时注入给 SkillListBody；
-   * 未注入时 SkillListDialog 退回代码手拼。
+   * 技能列表弹窗**本体** prefab（#1593 批 3a）：根即整窗（底板 / 关闭键 / Draggable 全烘死），
+   * 技能点行与技能滚动列表在 prefab（技能行由本体 prefab 自己的 `rowPrefab` 槽实例化，#1655）。
+   * start 时注入给 SkillListBody；未注入 fail-fast。
    */
   @property({ type: Prefab })
   skillListDialogPrefab: Prefab | null = null;
 
   /**
-   * 技能详情弹窗**本体** prefab（#1711）：展示后台全量技能配置 + 升级入口。
-   * 外壳走 DialogFrame，四段详情行按快照运行时铺；未注入时 SkillDetailDialog 退回代码手拼。
+   * 技能详情弹窗**本体** prefab（#1711）：根即整窗，展示后台全量技能配置 + 升级入口，
+   * 字段行按快照运行时填值；未注入 fail-fast。
    */
   @property({ type: Prefab })
   skillDetailDialogPrefab: Prefab | null = null;
@@ -550,8 +550,9 @@ export class Game extends Component {
   cardCollectionDialogPrefab: Prefab | null = null;
 
   /**
-   * 商城弹窗**本体** prefab（#1627 批 4d）：绑定元宝胶囊 + 分类页签容器 + 卡片区 +
-   * 空态提示 + 分页五件。分类页签与商品卡片仍运行时生成。start 时注入给 MallBody。
+   * 商城弹窗**本体** prefab（#1627 批 4d）：根即整窗（底板 / 关闭键 / Draggable 全烘在 prefab），
+   * 内含分类页签容器 + 卡片区 + 空态提示 + 分页五件。分类页签与商品卡片仍运行时生成。
+   * start 时注入给 MallBody。
    */
   @property({ type: Prefab })
   mallDialogPrefab: Prefab | null = null;
@@ -679,7 +680,7 @@ export class Game extends Component {
     // 放在后段会导致 GameLayer 仍为 null，主场景预览直接抛 addChild 空指针。
     LayerManager.initLayer(this.node, this.camera);
     ActorYSort.init(LayerManager.ActorSortLayer);
-    // 通用 NPC 对话框 prefab 静态注入（#1348）：编辑器里把 ui/prefabs/NpcDialog 拖到本组件字段
+    // 通用 NPC 对话框 prefab 静态注入（#1348）：编辑器里把 ui/features/npc/NpcDialog 拖到本组件字段
     NpcDialog.setPrefab(this.npcDialogPrefab);
     // 地图实体 prefab 静态注入（#2166）：NPC / 传送点 instantiate + 填快照数据，不再代码拼控件
     GameUiHelper.setMapEntityPrefabs(this.npcEntityPrefab, this.teleportEntityPrefab);

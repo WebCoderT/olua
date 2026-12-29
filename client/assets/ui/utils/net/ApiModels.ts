@@ -2758,7 +2758,7 @@ export type AdminRoleDetail = {
 
 export type RoleBagCell = {
   /**
-   * 格子行号（0 ~ 5；背包固定 6 行）
+   * 格子行号（0 ~ 6；背包固定 7 行）
    */
   row: number;
   /**
@@ -6835,7 +6835,7 @@ export type String = {
 
 export type CreateEquipmentSlot = {
   /**
-   * 槽位 key（EQUIPMENT_SLOT_KEYS 之一：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）
+   * 槽位 key（EQUIPMENT_SLOT_KEYS 之一：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）
    */
   key: string;
   /**
@@ -16479,7 +16479,7 @@ export type EquipmentQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）
+   * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）
    */
   slot?: string;
   /**
@@ -16785,7 +16785,7 @@ export type MallCatalogQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）；留空 = 全部
+   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）；留空 = 全部
    */
   category?: string;
   /**
@@ -16820,7 +16820,7 @@ export type MallGoodQuery = {
    */
   categoryId?: string;
   /**
-   * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）
+   * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）
    */
   slot?: string;
   /**

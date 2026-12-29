@@ -26,7 +26,7 @@ function addTabsAnchor(b, parentId, opt) {
     }
   }
   if (!Array.isArray(opt.texts) || !opt.texts.length) throw new Error(`addTabsAnchor(${opt.name}): texts 必须是非空数组`);
-  const TAB_STRIP = scriptType("ui/components/dialogs/TabStrip.ts.meta");
+  const TAB_STRIP = scriptType("ui/features/tab/TabStrip.ts.meta");
   const n = opt.texts.length;
   const total = n * opt.itemWidth + (n - 1) * opt.gap;
   const anchor = b.group(opt.name, parentId, { x: opt.x ?? 0, y: opt.y ?? 0, w: total, h: opt.itemHeight });
@@ -38,7 +38,7 @@ function addTabsAnchor(b, parentId, opt) {
     });
     if (opt.dot) {
       const dot = b.instance(node, {
-        rel: "ui/prefabs/lib/Dot.prefab",
+        rel: "ui/features/base/Dot.prefab",
         name: "TabDot",
         overrides: [
           { node: "Dot", path: ["_name"], value: "TabDot" },

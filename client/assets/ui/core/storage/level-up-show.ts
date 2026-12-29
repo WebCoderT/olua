@@ -1,4 +1,4 @@
-import ItemFxView from "../../components/common/ItemFxView";
+import ItemFxView from "../../features/base/ItemFxView";
 import LayerManager from "../LayerManager";
 import SoundManager from "../SoundManager";
 

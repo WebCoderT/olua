@@ -25,7 +25,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
-const FILE = path.join(ROOT, "assets/ui/prefabs/dialogs/WorldMapDialog.prefab");
+const FILE = path.join(ROOT, "assets/ui/features/map-preview/WorldMapDialog.prefab");
 const TARGET = "world_map_static";
 const write = process.argv.includes("--write");
 

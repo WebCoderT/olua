@@ -187,8 +187,6 @@ export class Role implements BattleAttributes {
     [EQUIPMENT_TYPE.HELMET]: null,
     [EQUIPMENT_TYPE.NECKLACE]: null,
     [EQUIPMENT_TYPE.RING]: null,
-    [EQUIPMENT_TYPE.SCAPULAR]: null,
-    [EQUIPMENT_TYPE.SHINGUARD]: null,
     [EQUIPMENT_TYPE.SHOES]: null,
     [EQUIPMENT_TYPE.WEAPON]: null,
     [EQUIPMENT_TYPE.WRISTBAND]: null,

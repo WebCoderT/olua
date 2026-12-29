@@ -1,7 +1,7 @@
 /**
  * 物品详情弹窗的「属性行」文案与顺序（固定头部之外的全部行）
  *
- * 详情弹窗结构（见 ui/prefabs/dialogs/GoodDetailDialog.prefab）：
+ * 详情弹窗结构（见 ui/features/item/GoodDetailDialog.prefab）：
  * · 固定头部 = 图标 + 名字 + 介绍（prefab 固定，代码只填值）
  * · 属性区  = 下面每一行用一个统一「属性行 prefab」运行时动态加入，
  *            本文件给出 key → 中文文案 + 行顺序，调用方只提供 { key, value }。

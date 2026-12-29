@@ -18,39 +18,14 @@ import { T } from "./tokens";
 
 /** 登录界面运行时数据（静态外观见 Login.scene） */
 export const loginLayout = {
-  /** 背景图（场景底图，资源路径数据） */
-  background: uiImages.loginBackground,
-  /**
-   * 职业标签调色板：运行时按选中态给标签文字 / 图标着色（状态色，数据接口）。
-   * 值引用设计令牌 configs/tokens，这里只是「登录页语义 → 令牌」的映射。
-   */
-  palette: {
-    ink: T.text[1],
-    muted: T.text[3],
-  },
-  /** 顶栏 / 面板入口图标（两态换图，资源路径数据） */
-  topbar: {
-    music: { icon: uiImages.loginSpeakerIcon, iconOff: uiImages.loginSpeakerOffIcon },
-    version: { textKey: "login_version_label" },
-  },
+  /** 密码框后缀图标（两态换图，资源路径数据） */
   panel: {
     eye: { icon: uiImages.loginEyeIcon, iconOn: uiImages.loginEyeOnIcon },
-    remember: { checkbox: { icon: uiImages.loginCheckboxIcon, iconChecked: uiImages.loginCheckboxCheckedIcon } },
   },
-  /** 职业标签（顺序与场景静态件一一对应；key/labelKey/descKey/icon 都是数据） */
+  /** 公告轮播：时长（毫秒）是数据，公告文案由 texts + 服务端公告决定 */
   hero: {
-    classTabs: {
-      classes: [
-        { key: "warrior", labelKey: "login_class_warrior", descKey: "login_class_desc_warrior", icon: uiImages.loginClassWarriorIcon },
-        { key: "mage", labelKey: "login_class_mage", descKey: "login_class_desc_mage", icon: uiImages.loginClassMageIcon },
-        { key: "taoist", labelKey: "login_class_taoist", descKey: "login_class_desc_taoist", icon: uiImages.loginClassTaoistIcon },
-      ],
-    },
-    /** 公告轮播：时长（毫秒）是数据，公告文案由 texts + 服务端公告决定 */
     notice: { rollMs: 3000, fadeMs: T.duration.dur2 },
   },
-  /** 底部协议入口文案 key（顺序同场景静态件） */
-  bottombar: { links: ["login_link_agreement", "login_link_privacy", "login_link_minor"] },
 };
 
 //#endregion
@@ -61,10 +36,6 @@ export const loginLayout = {
 export const roleSelectorLayout = {
   /** 背景图（资源路径数据） */
   background: uiImages.loginBackground,
-  /** 职业面板文案 key（运行时按等级填） */
-  hero: {
-    sub: { textKey: "role_select_sub" },
-  },
   /** 角色卡缩略立绘的缩放系数（数据接口，prefab 槽位已定） */
   roster: { card: { preview: { scale: 0.5 } } },
   /** 中间立绘缩放系数 */

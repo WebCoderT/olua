@@ -26,9 +26,9 @@ const check = (ok, label) => {
 
 try {
   const gp = code(read("assets/ui/helpers/parts/growth-parts.ts"));
-  const role = code(read("assets/ui/components/role/RoleDisplay.ts"));
+  const role = code(read("assets/ui/features/role/RoleDisplay.ts"));
   const helper = code(read("assets/ui/helpers/GameUiHelper.ts"));
-  const prefab = JSON.parse(read("assets/ui/prefabs/role/BasicRole.prefab"));
+  const prefab = JSON.parse(read("assets/ui/features/role/BasicRole.prefab"));
 
   // 1. 无调用方的静态工厂已删（含只剩注释引用的徽记 / 卡片 / 属性列表）
   const removed = [

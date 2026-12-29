@@ -16,7 +16,7 @@
  */
 const patch = require("./lib/prefab-patch.cjs");
 
-const REL = "ui/prefabs/dialogs/SkillDetailDialog.prefab";
+const REL = "ui/features/skill/SkillDetailDialog.prefab";
 const PLACEHOLDER = "示例值";
 const DYN = [
   ["sd_dyn_cooldown", "冷却", "冷却"],

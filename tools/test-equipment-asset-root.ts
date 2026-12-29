@@ -36,18 +36,16 @@ ok("武器单独一棵树", () => {
   assert.equal(equipmentAssetRoot("weapon"), "equipment/weapons");
 });
 
-ok("衣服与其它部位共用 clothes（项链 / 戒指 / 头盔 / 护腿 / 腰带 / 护腕 / 鞋子 / 饰品 / 肩胛 / 其他）", () => {
+ok("衣服与其它部位共用 clothes（项链 / 戒指 / 头盔 / 腰带 / 护腕 / 鞋子 / 饰品 / 其他）", () => {
   for (const slot of [
     "cloth",
     "necklace",
     "ring",
     "helmet",
-    "shinguard",
     "belt",
     "wristband",
     "shoes",
     "accessories",
-    "scapular",
     "jewelry_box",
     "other2",
   ]) {

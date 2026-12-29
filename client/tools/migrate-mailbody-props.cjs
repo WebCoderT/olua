@@ -12,7 +12,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const FILE = path.resolve(__dirname, "../assets/ui/prefabs/dialogs/MailDialog.prefab");
+const FILE = path.resolve(__dirname, "../assets/ui/features/social/MailDialog.prefab");
 // MailBody 组件序列化类型（压缩 uuid，见 .meta）
 const MAILBODY_TYPE = "b442eeD8PBMCqhgPf4eqpy6";
 // 老字段名 -> 代码 @property 现名

@@ -110,7 +110,7 @@ export const monsterActionSpecs: MonsterActionSpec[] = [
  * 攻击/施法动画的兜底解锁余量（秒）
  *
  * 动画 FINISHED 事件没触发时，按「本动作时长（`1 / speedRate`，见下面的口径说明）+ 本余量」
- * 强制解锁，免得角色一直卡在攻击态（见 ui/components/role/RoleDisplay.startAttack）
+ * 强制解锁，免得角色一直卡在攻击态（见 ui/features/role/RoleDisplay.startAttack）
  *
  * ⚠️ `speedRate` 的语义只有一种：**这段动画每秒循环几次**（不是「每帧几秒」）。
  * 消费方三处同源：`AnimationHelper.createClip`（`sample = 帧数 × rate` → 片段总时长 = `1 / rate`）、

@@ -3111,7 +3111,7 @@ export const statusEffect = {
 };
 
 /**
- * 选中怪物指示器的统一口径（选中怪物脚下循环播放的光圈，见 ui/components/hud/MonsterSelectIndicator）
+ * 选中怪物指示器的统一口径（选中怪物脚下循环播放的光圈，见 ui/features/map-world/MonsterSelectIndicator）
  * 选中时创建、取消选中/目标失效即销毁，生命周期与怪物信息面板一致（见 core/RoleUIManager）
  */
 export const selectIndicator = {

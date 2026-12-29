@@ -211,8 +211,8 @@ try {
 
   //#region 四、显示口径与技能一致（源级）
   console.log("— 四、背包格子显示与技能同款（按格子类型取剩余）—");
-  const gridView = read("assets/ui/components/panel/BagGridView.ts");
-  const slotView = read("assets/ui/components/common/GoodSlotView.ts");
+  const gridView = read("assets/ui/features/bag/BagGridView.ts");
+  const slotView = read("assets/ui/features/base/GoodSlotView.ts");
   check(/icon\.grayscale = cooling/.test(slotView), "冷却中图标置灰（grayscale）", "");
   check(slotView.includes("const cooling = Boolean(text)"), "冷却结束恢复原色（cooling=false）", "");
   check(gridView.includes("(remaining / 1000).toFixed(2)"), "倒计时文案 = 秒数最多 2 位小数（与 ShortcutKeySlot 同款）", "");
@@ -225,9 +225,9 @@ try {
   const parts = read("assets/ui/helpers/parts/item-parts.ts");
   check(parts.includes("GOOD_COOLDOWN_NODE_NAME"), "标签节点名与冷却钟模块同一常量", "");
   // #2281：冷却标签烘进 Slot / GoodIcon prefab，View 只切 active 与点击穿透
-  const goodSlotPrefabText = read("assets/ui/prefabs/lib/GoodSlot.prefab");
+  const goodSlotPrefabText = read("assets/ui/features/base/GoodSlot.prefab");
   check(goodSlotPrefabText.includes('"_name": "good_cooldown"'), "冷却标签烘进 GoodSlot.prefab", "");
-  const iconView = read("assets/ui/components/common/GoodIconView.ts");
+  const iconView = read("assets/ui/features/base/GoodIconView.ts");
   check(/markClickThrough\(this\.cooldownNode\)/.test(iconView + slotView), "冷却标签点击穿透（纯展示不拦命中）", "");
   // #2293：冷却标签样式已烘进 Slot.prefab（上面已守），生成期只读镜像供改版面；
   // configs/role.ts 不再持有 cooldown 样式（零豁免），只留运行时数据接口。
@@ -245,7 +245,7 @@ try {
   check(rum.includes("static updateBagCooldowns()"), "RoleUIManager.updateBagCooldowns 存在", "");
   check(rum.includes("this.bagDialog?.updateCooldowns()"), "RoleUIManager 转发给背包弹窗视图", "");
   check(/interface BagDialogView \{[\s\S]{0,200}updateCooldowns/.test(rum), "BagDialogView 接口带 updateCooldowns", "");
-  const bagDialog = read("assets/ui/components/dialogs/BagDialog.ts");
+  const bagDialog = read("assets/ui/features/bag/BagDialog.ts");
   check(bagDialog.includes("updateCooldowns()"), "BagDialog.updateCooldowns 存在", "");
   const dialogUpdate = bagDialog.match(/updateCooldowns\(\) \{[\s\S]{0,300}\n  \}/);
   check(dialogUpdate && dialogUpdate[0].includes("!this.dialog.active"), "弹窗未打开短路", "");

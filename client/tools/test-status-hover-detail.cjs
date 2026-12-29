@@ -30,7 +30,7 @@ const check = (ok, label, detail = "") => {
 
 try {
   console.log("— 一、GoodDetailBody 属性行已删 —");
-  const body = read("client/assets/ui/components/dialogs/GoodDetailBody.ts");
+  const body = read("client/assets/ui/features/item/GoodDetailBody.ts");
   check(!/public updateRowValue\(/.test(body), "GoodDetailBody 不再暴露 updateRowValue");
   check(!/GoodDetailRowView\.instantiate|keyLabel|valueLabel/.test(body), "不再生成或写属性行的 key / value Label");
   check(/contentBody\.active = false/.test(body), "属性容器清空后隐藏");
@@ -65,7 +65,7 @@ try {
   check(/if \(!Number\.isFinite\(seconds\)\) return getText\("hover_row_permanent_value"\)/.test(manager), "永久状态（Infinity）显示「永久」而不是「Infinity 秒」");
 
   console.log("— 四、StatusIconBar 事件不重复绑定 —");
-  const statusBar = read("client/assets/ui/components/hud/StatusIconBar.ts");
+  const statusBar = read("client/assets/ui/features/hud/StatusIconBar.ts");
   check(/HoverTipManager\.bindStatusHover\(badge, icon\)/.test(statusBar), "图标创建时调 bindStatusHover");
   check(!/MOUSE_ENTER/.test(statusBar) && !/MOUSE_LEAVE/.test(statusBar), "不再自己绑 MOUSE_ENTER / MOUSE_LEAVE");
   check(/const detachHover = HoverTipManager\.bindStatusHover\(badge, icon\)/.test(statusBar), "逐图标保存解绑函数");
@@ -75,9 +75,9 @@ try {
   const texts = read("client/assets/configs/texts.ts");
   check(/hover_row_seconds_value: "\{seconds\} 秒"/.test(texts) && /hover_row_ready_value: "就绪"/.test(texts), "属性行 value 文案不带前缀");
   check(/hover_row_permanent_value: "永久"/.test(texts), "永久状态文案为「永久」");
-  const nobleDialog = read("client/assets/ui/components/dialogs/NobleDialog.ts");
+  const nobleDialog = read("client/assets/ui/features/growth-noble/NobleDialog.ts");
   check(/renderPrivileges\(/.test(nobleDialog) && /fillPrivilegeRow\(/.test(nobleDialog), "贵族特权行已烘进 NobleDialog 静态填充");
-  check(!fs.existsSync(path.join(REPO_ROOT, "client/assets/ui/components/dialogs/NoblePrivilegeCard.ts")), "孤儿脚本 NoblePrivilegeCard.ts 已删除");
+  check(!fs.existsSync(path.join(REPO_ROOT, "client/assets/ui/features/dialogs/NoblePrivilegeCard.ts")), "孤儿脚本 NoblePrivilegeCard.ts 已删除");
 
   if (failures === 0) {
     console.log("\nPASS：状态详情已迁入 GoodDetailDialog，动态行刷新与收起链路完整。");

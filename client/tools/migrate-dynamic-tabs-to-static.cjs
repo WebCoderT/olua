@@ -15,8 +15,8 @@ const path = require("path");
 const { PrefabBuilder, scriptType, size } = require("./lib/prefab-builder.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
-const DIALOGS = path.join(ASSETS, "ui/prefabs/dialogs");
-const TAB_STRIP = scriptType("ui/components/dialogs/TabStrip.ts.meta");
+const DIALOGS = path.join(ASSETS, "ui/features/shell");
+const TAB_STRIP = scriptType("ui/features/tab/TabStrip.ts.meta");
 
 /** 与 LotteryDialog.ts 的 LOTTERY_TABS 同源；页签数 = 当前库里启用奖池数 */
 const LOTTERY = {
@@ -137,7 +137,7 @@ function migrateLeaderboard() {
   addStrip(b, anchor, spec, slots);
   finishNewObjects(b, root);
   // LeaderboardFrame 组件加 tabsAnchor 引用
-  const frameType = scriptType("ui/components/dialogs/LeaderboardFrame.ts.meta");
+  const frameType = scriptType("ui/features/social/LeaderboardFrame.ts.meta");
   let bound = 0;
   for (const o of b.objs) {
     if (o && o.__type__ === frameType) { o.tabsAnchor = { __id__: anchor }; bound += 1; }

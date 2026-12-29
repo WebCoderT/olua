@@ -12,7 +12,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const ROOT = path.resolve(__dirname, "..", "assets/ui/prefabs");
+const ROOT = path.resolve(__dirname, "..", "assets/ui/features");
 const SMALL_MAP = path.join(ROOT, "hud/SmallMap.prefab");
 
 // lib/SpriteSlot.prefab 内部 fileId（改组件属性 override 时 localID 直接用组件 fileId）

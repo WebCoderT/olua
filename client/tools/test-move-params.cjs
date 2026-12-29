@@ -175,7 +175,7 @@ function main() {
 
   //#region 五、客户端：鼠标步进制按走 / 跑取步长
   {
-    const pointer = read("assets/ui/components/input/RolePointerInput.ts");
+    const pointer = read("assets/ui/features/input/RolePointerInput.ts");
     check(
       "起一步时按 run 取跑步长 / 走步长（两套，不共用）",
       /stepRemaining = this\.run \? autoBattle\.runStepLength : autoBattle\.walkStepLength;/.test(pointer),
@@ -191,7 +191,7 @@ function main() {
     check("role.ts 不再写死走 / 跑速度", !/ROLE_WALK_SPEED|ROLE_RUN_SPEED/.test(role));
     check("role.ts 不再保留本地默认角色动作倍率表（#2391 移入 speed_settings）", !/defaultRoleSpeedRate/.test(role));
 
-    const display = read("assets/ui/components/role/RoleDisplay.ts");
+    const display = read("assets/ui/features/role/RoleDisplay.ts");
     // #2391：走 / 跑速度改读全局 speedSettings（configs/speed，快照 speedSettings 段）
     check("RoleDisplay 走路取 speedSettings.walkSpeed", /intent\.run \? speedSettings\.runSpeed : speedSettings\.walkSpeed/.test(display));
     check("RoleDisplay 自动移动取同一对速度", /this\.autoRun \? speedSettings\.runSpeed : speedSettings\.walkSpeed/.test(display));
@@ -258,7 +258,7 @@ function main() {
   //#region 九、地面点击：选中保留 / ESC 取消 / Ctrl 快速寻路 / 点地面停挂机
   {
     const compact = (src) => src.replace(/\s+/g, " ");
-    const click = compact(read("assets/ui/components/input/ScreenClickInput.ts"));
+    const click = compact(read("assets/ui/features/input/ScreenClickInput.ts"));
     check("点地面不再清选中（ScreenClickInput 内没有 setTarget(null)）", !click.includes("setTarget(null)"));
     check(
       "挂机中手动点地面会关挂机",
@@ -268,9 +268,9 @@ function main() {
       "Ctrl + 左键点地面直接 A* 寻路",
       /isCtrlPressed\(\)[\s\S]*screenToWorld[\s\S]*AutoBattle\.requestMoveTo\(Vec2\.ZERO\.clone\(\)\.set\(/.test(click),
     );
-    const pointer = compact(read("assets/ui/components/input/RolePointerInput.ts"));
+    const pointer = compact(read("assets/ui/features/input/RolePointerInput.ts"));
     check("Ctrl + 左键不启动按住步进（避免同一次点击既走一步又寻路）", /BUTTON_LEFT && isCtrlPressed\(\)\) return;/.test(pointer));
-    const display = compact(read("assets/ui/components/role/RoleDisplay.ts"));
+    const display = compact(read("assets/ui/features/role/RoleDisplay.ts"));
     check("目标离开相机可视范围自动取消选中", /LayerManager\.isWorldPointVisible\(this\.target\.getWorldPosition\(\)\)/.test(display));
     const layer = compact(read("assets/ui/core/LayerManager.ts"));
     check("LayerManager 提供世界点可视范围判据", /isWorldPointVisible\(position: Vec3\): boolean/.test(layer));

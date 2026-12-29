@@ -1,6 +1,6 @@
 import { instantiate, Node, Prefab } from "cc";
 import { networkConfig } from "../../../configs/network";
-import NetDiagnosticsView from "../../components/hud/NetDiagnosticsView";
+import NetDiagnosticsView from "../../features/map-world/NetDiagnosticsView";
 
 /**
  * 网络诊断层（#767：同步延迟测量基线 —— 先有数字，再决定砍哪一段）
@@ -25,7 +25,7 @@ import NetDiagnosticsView from "../../components/hud/NetDiagnosticsView";
  *
  * ## 样式唯一真相（#2284）
  *
- * 文本节点的坐标 / 字号 / 行高 / 字色 / 文本框烘在 `ui/prefabs/hud/NetDiagnostics.prefab`，
+ * 文本节点的坐标 / 字号 / 行高 / 字色 / 文本框烘在 `ui/features/map-world/NetDiagnostics.prefab`，
  * 由 Game 场景在 start 注入；本类只实例化 + 缺件 fail-fast，运行时只写**动态**诊断字符串
  * （`summary()` 随帧变），不再 `new Node` / `addComponent` / 写静态几何与颜色（#2213 硬规则）。
  */

@@ -20,9 +20,9 @@ const path = require("path");
 
 const UUID = "a4ba2f00-1794-401c-a23e-aae6da30dc24";
 const FILES = [
-  "assets/ui/prefabs/dialogs/RebirthDialog.prefab",
-  "assets/ui/prefabs/dialogs/TitleWardrobeDialog.prefab",
-  "assets/ui/prefabs/dialogs/WardrobeOverviewDialog.prefab",
+  "assets/ui/features/growth-rank/RebirthDialog.prefab",
+  "assets/ui/features/growth-title/TitleWardrobeDialog.prefab",
+  "assets/ui/features/growth-wardrobe/WardrobeOverviewDialog.prefab",
 ];
 const ROOT = path.resolve(__dirname, "..");
 
