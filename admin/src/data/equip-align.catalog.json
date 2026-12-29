@@ -21,35 +21,40 @@
     ]
   },
   "inShow": {
-    "background": {
-      "image": "",
-      "position": [
+    "baseClothKey": "",
+    "displayRect": {
+      "center": [
         0,
         0
       ],
       "size": [
-        660,
-        520
+        300,
+        310
       ]
     },
-    "plate": {
-      "center": [
-        0,
-        -149.5
-      ],
-      "radius": 90
-    },
-    "baseClothKey": "",
-    "displayRect": {
-      "center": [
-        -119,
-        27
-      ],
-      "size": [
-        349,
-        478
-      ]
-    }
+    "points": [
+      {
+        "name": "手",
+        "pos": [
+          -0.5,
+          0.13
+        ]
+      },
+      {
+        "name": "头",
+        "pos": [
+          0,
+          0.61
+        ]
+      },
+      {
+        "name": "脚",
+        "pos": [
+          0,
+          -1
+        ]
+      }
+    ]
   },
   "role": [
     {

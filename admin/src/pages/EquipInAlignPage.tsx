@@ -8,23 +8,24 @@ import { firstFrameName, measureSolid } from "./equipAlign/atlas";
 import { loadInAtlas, probeInAtlas } from "./equipAlign/assets";
 import { useLibraryEquipments } from "./equipAlign/equipment-source";
 import { useLibraryFashions } from "./equipAlign/fashion-source";
-import type { InGeometry, InItem, Vec2 } from "./equipAlignIn/model";
+import type { DisplayRect, InGeometry, InItem, NormalizedPoint, Vec2 } from "./equipAlignIn/model";
 import {
   boxToScreen,
   contentBox,
   fitWeaponToBody,
-  handAnchorOf,
+  fromScreen,
   isDirty,
   itemsFromCatalog,
   itemsFromFashions,
   nudge as nudgeGeometry,
+  pointToNormalized,
+  pointsToWorkbench,
   round2,
   scaleBy,
-  snapFeetToPlate,
-  viewOfBackground,
+  viewOfDisplayRect,
 } from "./equipAlignIn/model";
 import type { InGuides, InLayer } from "./equipAlignIn/render";
-import { drawInShow, layerSolid } from "./equipAlignIn/render";
+import { drawInShow, hitPoint, layerSolid } from "./equipAlignIn/render";
 import { useInAlignStore } from "./equipAlignIn/saved";
 import { makeAlignWorkbenchActions } from "./equipAlign/workbench-actions";
 
@@ -34,16 +35,21 @@ import { makeAlignWorkbenchActions } from "./equipAlign/workbench-actions";
  * ===========================================================================
  * 这个页面解决什么
  * ===========================================================================
- * 角色信息弹窗里的那套内观（衣服 + 武器站在圆盘上）只有两种摆法，都不准：
+ * 角色信息弹窗里的那套内观（衣服 + 武器）只有两种摆法，都不准：
  * 衣服的 `inPosition` 是手写常量（画布 212×375 ~ 420×420，写死一个值只能对上一件）；
  * 武器的 `inPosition` 干脆是死字段 —— `RoleInShowView` 每次按**当前穿的衣服**现算，
  * 换件衣服武器就换落点。
  *
- * 所以这里把判断权交回人眼，并且**规定了两个基准**（这是用户定的，不是实现挑的）：
- * - **衣服对着圆盘调**：底图就是弹窗背景（`ui/common/personal-information-bg`），圆盘中心
- *   就是「脚该踩的地方」；
+ * 所以这里把判断权交回人眼，并且**规定了三个基准**（这是用户定的，不是实现挑的）：
+ * - **对着 300×310 的 `in_show_slot` 框调**：工作台原点就是框中心，客户端
+ *   `cloth_in_show` / `weapon_in_show` 锚点在**底边中点 (0.5, 0)**，
+ *   所以保存的 `inPosition` 就是「图片底边中点」相对框中心的坐标（prefab 默认 (0, -155)）；
+ * - **通用点位（手 / 头 / 脚等，数量与名字随用户定）**：全局一份，跟随客户端显示区，
+ *   完全由用户指定位置，**不按衣服轮廓算、不随选中装备变**；
  * - **武器对着第一件衣服调**：参照系固定为清单里的第一件衣服（`inShow.baseClothKey`），
- *   19 把武器共用同一个参照，不跟当前选中的衣服漂 —— 这样运行时它们才不会跟着换装跳动。
+ *   武器共用同一个参照，不跟当前选中的衣服漂 —— 这样运行时它们才不会跟着换装跳动。
+ *
+ * 视图只画基准框、真实轮廓与通用点位：不画弹窗背景、圆盘、画布框、裁剪框。
  *
  * ===========================================================================
  * 与外观工作台的关系
@@ -58,10 +64,15 @@ import { makeAlignWorkbenchActions } from "./equipAlign/workbench-actions";
  */
 
 interface CatalogInShow {
-  background: { image: string; position: Vec2; size: [number, number] };
-  plate: { center: Vec2; radius: number };
-  /** 客户端 RoleInfoDialog.prefab 的 in_show_slot：内观实际显示区域（弹窗坐标） */
-  displayRect?: { center: Vec2; size: [number, number] };
+  /**
+   * 客户端 RoleInfoDialog.prefab 的 in_show_slot：内观实际显示区域（300×310）
+   *
+   * 工作台坐标原点就取这个框的中心；内观节点锚点在底边中点 (0.5, 0)，
+   * 所以页面上的 X / Y 就是 `inPosition`（图片底边中点的位置），拖到哪就存哪。
+   */
+  displayRect?: DisplayRect;
+  /** 通用点位默认清单（手 / 头 / 脚等，归一化坐标，跟随显示区） */
+  points: NormalizedPoint[];
   /**
    * 参照衣服的 key（#1614 起可能为空）
    *
@@ -80,24 +91,17 @@ interface Catalog {
 
 const CATALOG = catalogJson as unknown as Catalog;
 const IN_SHOW = CATALOG.inShow;
+const DISPLAY_RECT: DisplayRect = IN_SHOW.displayRect ?? { center: [0, 0], size: [300, 310] };
 
-/**
- * 视图外扩：视图按底座（清单 `inShow.background`）外扩这么多的边距取景。
- *
- * 底座有两种形态（静态清单 `inShow` 里写死，页面不自算；生成器已不存在，见 #1614）：
- * - 立绘视口（#1089 时代）：216×396 那会儿取 64 是为了圆盘（半径 90、圆心在视口底沿
- *   之下 31.5）不被裁出画布；
- * - 弹窗全幅（#1231 起客户端移除立绘视口 / 背景板，#1272 起清单缺失时退化为
- *   `roleInfoDialogLayout.size`，660×520）：圆盘本来就在窗内，64 纯粹留个呼吸边。
- */
-const IN_VIEW_MARGIN = 64;
+/** 视图外扩：按 300×310 的 in_show_slot 基准框四边各扩这么多游戏单位取景 */
+const IN_VIEW_MARGIN = 100;
 
 /**
  * 条目：衣服与武器的 `manual` 缺省值不同（衣服恒为绝对位置，武器出厂是「自动算」），
  * 所以分两次生成，不能一次生成后按 kind 改。
  *
  * 数据源是 `equipments` 表（#1614）：`itemsFromCatalog` 会滤掉 `in` 为空的条目 ——
- * 没有内观素材的装备本来就摆不上圆盘，不该出现在列表里。构造挪进组件（清单是异步来的）。
+ * 没有内观素材的装备本来就摆不进内观，不该出现在列表里。构造挪进组件（清单是异步来的）。
  */
 
 const KIND_LABELS = { cloth: "衣服", weapon: "武器", fashion: "时装" } as const;
@@ -117,22 +121,20 @@ const DRAFT_KEY = "olua.equipInAlign.drafts.v1";
 const PREFS_KEY = "olua.equipInAlign.prefs.v1";
 
 const DEFAULT_GUIDES: InGuides = {
-  background: true,
-  plate: true,
   displayRect: true,
-  canvas: false,
-  content: false,
   solid: true,
-  hands: true,
+  points: true,
   origin: false,
 };
 
 interface Prefs {
   resRoot: string;
   guides: InGuides;
+  /** 用户指定的通用点位（归一化坐标，跟随客户端显示区） */
+  points: NormalizedPoint[];
 }
 
-const DEFAULT_PREFS: Prefs = { resRoot: "/game-resources", guides: DEFAULT_GUIDES };
+const DEFAULT_PREFS: Prefs = { resRoot: "/game-resources", guides: DEFAULT_GUIDES, points: IN_SHOW.points };
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -142,6 +144,19 @@ function readJson<T>(key: string, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+/** 读取工作台偏好，并迁移旧版的「手位」勾选 */
+function readPrefs(): Prefs {
+  const prefs = readJson<Prefs>(PREFS_KEY, DEFAULT_PREFS);
+  const rawGuides = prefs.guides as unknown as Record<string, boolean>;
+  const guides: InGuides = { ...DEFAULT_GUIDES, ...prefs.guides };
+  if (!("points" in rawGuides) && "hands" in rawGuides) guides.points = rawGuides.hands;
+  return {
+    ...prefs,
+    guides,
+    points: Array.isArray(prefs.points) ? prefs.points : DEFAULT_PREFS.points,
+  };
 }
 
 /** 内观图集缓存（Atlas 是几 MB 的 Image，不进 React state；用 version 触发重绘） */
@@ -186,35 +201,18 @@ function useInAtlases(resRoot: string) {
   return { request, version, failed };
 }
 
-/** 弹窗背景图（一张大图，单独缓存；路径拼法与内观图集一致） */
-function useBackgroundImage(resRoot: string, image: string): HTMLImageElement | null {
-  const url = image ? `${resRoot.replace(/\/+$/, "")}/${image.replace(/^\/+/, "")}.png` : "";
-  const [loaded, setLoaded] = useState<{ url: string; image: HTMLImageElement } | null>(null);
-  useEffect(() => {
-    if (!url) return;
-    let cancelled = false;
-    const img = new Image();
-    img.onload = () => {
-      if (!cancelled) setLoaded({ url, image: img });
-    };
-    img.onerror = () => {
-      if (!cancelled) setLoaded(null);
-    };
-    img.src = url;
-    return () => {
-      cancelled = true;
-    };
-  }, [url]);
-  return loaded && loaded.url === url ? loaded.image : null;
-}
-
 export function EquipInAlignPage() {
-  const [prefs, setPrefs] = useState<Prefs>(() => readJson(PREFS_KEY, DEFAULT_PREFS));
+  const [prefs, setPrefs] = useState<Prefs>(() => readPrefs());
   const [drafts, setDrafts] = useState<Record<string, InGeometry>>(() => readJson(DRAFT_KEY, {} as Record<string, InGeometry>));
   const [kind, setKind] = useState<Kind>("cloth");
   const [activeId, setActiveId] = useState<string>("");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
+  /** 当前选中的通用点位（拖拽 / 改数值 / 点画布指定都针对它） */
+  const [selectedPoint, setSelectedPoint] = useState<string | null>(() => readPrefs().points[0]?.name ?? null);
+  /** 点画布指定模式：点画布任意处把选中点位放到那里 */
+  const [picking, setPicking] = useState(false);
+  const [newPointName, setNewPointName] = useState("");
 
   const {
     saved,
@@ -228,7 +226,6 @@ export function EquipInAlignPage() {
   } = useInAlignStore();
 
   const { request, version, failed } = useInAtlases(prefs.resRoot);
-  const backgroundImage = useBackgroundImage(prefs.resRoot, IN_SHOW.background.image);
 
   /**
    * 清单来自 `equipments` 表（#1614）
@@ -359,7 +356,11 @@ export function EquipInAlignPage() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [width, setWidth] = useState(720);
-  const drag = useRef<{ startX: number; startY: number; pos: Vec2 } | null>(null);
+  const drag = useRef<
+    | { mode: "item"; startX: number; startY: number; pos: Vec2 }
+    | { mode: "point"; name: string }
+    | null
+  >(null);
 
   useLayoutEffect(() => {
     const node = wrapRef.current;
@@ -370,10 +371,24 @@ export function EquipInAlignPage() {
     return () => observer.disconnect();
   }, []);
 
-  const view = useMemo(() => viewOfBackground(IN_SHOW.background, IN_VIEW_MARGIN), []);
+  const view = useMemo(() => viewOfDisplayRect(DISPLAY_RECT, IN_VIEW_MARGIN), []);
   /** 1 游戏单位 = 多少像素（视图宽度铺满容器） */
   const k = width / view.width;
   const canvasHeight = view.height * k;
+
+  /** 通用点位：归一化存盘 → 按客户端显示区换算到工作台坐标 */
+  const workbenchPoints = useMemo(
+    () => pointsToWorkbench(DISPLAY_RECT, prefs.points),
+    [prefs.points],
+  );
+  /** 改某个通用点位（入参为工作台坐标，存归一化值） */
+  const setPointAt = useCallback((name: string, pos: Vec2) => {
+    setPrefs((prev) => ({
+      ...prev,
+      points: prev.points.map((point) => (point.name === name ? { ...point, pos: pointToNormalized(DISPLAY_RECT, pos) } : point)),
+    }));
+    setSelectedPoint(name);
+  }, []);
 
   const itemFrameName = useMemo(() => (itemAtlas ? firstFrameName(itemAtlas) : ""), [itemAtlas]);
   const baseFrameName = useMemo(() => (baseAtlas ? firstFrameName(baseAtlas) : ""), [baseAtlas]);
@@ -411,15 +426,14 @@ export function EquipInAlignPage() {
       height: canvasHeight,
       view,
       k,
-      backgroundImage,
-      background: IN_SHOW.background,
-      plate: IN_SHOW.plate,
-      displayRect: IN_SHOW.displayRect ?? null,
+      displayRect: DISPLAY_RECT,
       guides: prefs.guides,
+      points: workbenchPoints,
+      activePoint: picking ? selectedPoint : null,
       base: baseLayer,
       item: itemLayer,
     });
-  }, [width, canvasHeight, view, k, backgroundImage, prefs.guides, baseLayer, itemLayer, version]);
+  }, [width, canvasHeight, view, k, prefs.guides, workbenchPoints, picking, selectedPoint, baseLayer, itemLayer, version]);
 
   /** 屏幕坐标（相对 canvas） */
   const localPoint = (event: { clientX: number; clientY: number }): Vec2 => {
@@ -438,21 +452,39 @@ export function EquipInAlignPage() {
   }, [itemAtlas, itemFrameName, geometry, view, k]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    const point = localPoint(event);
+    const screen = localPoint(event);
+    const hit = hitPoint({ view, k, guides: prefs.guides, points: workbenchPoints }, screen);
+    if (hit) {
+      drag.current = { mode: "point", name: hit };
+      setSelectedPoint(hit);
+      setPicking(false);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+    // 指定模式：点画布哪里，选中的通用点位就定在哪里
+    if (picking && selectedPoint) {
+      setPointAt(selectedPoint, fromScreen(view, k, screen));
+      setPicking(false);
+      return;
+    }
     const content = itemContentRect;
     if (!content) return;
-    const inside = point[0] >= content.x && point[0] <= content.x + content.w && point[1] >= content.y && point[1] <= content.y + content.h;
+    const inside = screen[0] >= content.x && screen[0] <= content.x + content.w && screen[1] >= content.y && screen[1] <= content.y + content.h;
     if (!inside) return;
-    drag.current = { startX: point[0], startY: point[1], pos: [geometry.inPosition[0], geometry.inPosition[1]] };
+    drag.current = { mode: "item", startX: screen[0], startY: screen[1], pos: [geometry.inPosition[0], geometry.inPosition[1]] };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const active = drag.current;
     if (!active) return;
-    const point = localPoint(event);
-    const dx = (point[0] - active.startX) / k;
-    const dy = (point[1] - active.startY) / k;
+    const screen = localPoint(event);
+    if (active.mode === "point") {
+      setPointAt(active.name, fromScreen(view, k, screen));
+      return;
+    }
+    const dx = (screen[0] - active.startX) / k;
+    const dy = (screen[1] - active.startY) / k;
     patchUserGeometry((current) => ({
       ...current,
       inPosition: [round2(active.pos[0] + dx), round2(active.pos[1] - dy)],
@@ -487,6 +519,7 @@ export function EquipInAlignPage() {
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       const step = event.shiftKey ? 10 : event.altKey ? 0.1 : 1;
       const actions: Record<string, () => void> = {
+        Escape: () => setPicking(false),
         ArrowLeft: () => patchUserGeometry((current) => nudgeGeometry(current, -step, 0)),
         ArrowRight: () => patchUserGeometry((current) => nudgeGeometry(current, step, 0)),
         ArrowUp: () => patchUserGeometry((current) => nudgeGeometry(current, 0, step)),
@@ -531,27 +564,21 @@ export function EquipInAlignPage() {
   const resetItem = () => workbench.resetItem(activeItem);
   const saveAll = () => workbench.saveAll(allItems, unsavedIds);
 
-  /** 衣服：把可见轮廓的底边中点按到圆盘中心（换素材 / 改缩放后按一下，比手算靠谱） */
-  const snapToPlate = () => {
-    if (!itemLayer) return;
-    const solid = layerSolid(itemLayer);
-    if (!solid) {
-      setNotice("量不到轮廓（素材缺帧？）");
-      return;
-    }
-    patchGeometry((current) => {
-      const box = layerSolid({ ...itemLayer, geometry: current });
-      return box ? snapFeetToPlate(current, box, IN_SHOW.plate.center) : current;
-    });
-    setNotice("已把轮廓底边按到圆盘中心，再微调到顺眼");
+  /**
+   * 衣服 / 时装：把底边中点锚点放回 in_show_slot 底边（0, -155）
+   * 与客户端 prefab 的默认落点一致，作为重调时的起点。
+   */
+  const dropToSlotBottom = () => {
+    const bottomY = DISPLAY_RECT.center[1] - DISPLAY_RECT.size[1] / 2;
+    patchGeometry((current) => ({ ...current, inPosition: [0, bottomY] }));
+    setNotice(`已把底边锚点放到框底中点（0, ${bottomY}），再微调到顺眼`);
   };
 
   /**
-   * 武器：按**第一件衣服**的轮廓给一个初值（缩放到它高度的 1.15 倍、贴到左手位）
+   * 武器：按**第一件衣服**的高度给一个初值（缩放到它高度的 1.15 倍、贴到用户指定的通用手位）
    *
-   * 与客户端 `placeInShowWeapon` 同口径，但用轮廓而不是裁剪框（影子不参与）。
-   * 这是「对着第一件衣服调」的起点，剩下的靠人眼收；同时把 `manual` 打开 ——
-   * 不打开的话运行时还是自动算，这三步就白调了。
+   * 手位不按衣服轮廓算 —— 用户定在哪里就贴在哪里；缩放仍参照第一件衣服的高度。
+   * 同时把 `manual` 打开，不打开的话运行时还是自动算，这几步就白调了。
    */
   const fitToBaseCloth = () => {
     if (!itemAtlas || !itemFrameName) return;
@@ -570,24 +597,60 @@ export function EquipInAlignPage() {
       setNotice("量不到参照衣服的轮廓（素材缺帧？）");
       return;
     }
-    const fitted = fitWeaponToBody(bodySolid, frame, solid, true);
+    const hand = workbenchPoints.find((point) => point.name.includes("手")) ?? workbenchPoints[0];
+    if (!hand) {
+      setNotice("先在「通用点位」里加一个「手」点位，再给武器初值");
+      return;
+    }
+    const fitted = fitWeaponToBody(bodySolid, frame, solid, hand.pos);
     patchGeometry((current) => ({ ...current, ...fitted, manual: true }));
-    setNotice("已按第一件衣服给出初值（并打开手调），再微调到顺眼");
+    setNotice(`已按第一件衣服高度 + 通用点位「${hand.name}」给出初值（并打开手调），再微调到顺眼`);
   };
 
-  /** 当前对象的轮廓底边相对圆盘中心的偏移（正 = 悬空，负 = 陷进盘里） */
-  const feetDelta = useMemo(() => {
-    if (!itemLayer) return null;
-    const solid = layerSolid(itemLayer);
-    return solid ? solid.cy - solid.h / 2 - IN_SHOW.plate.center[1] : null;
-  }, [itemLayer]);
+  // ---- 通用点位（手 / 头 / 脚等）：全局一份，跟随客户端显示区 ----
+  const renamePoint = (oldName: string, nextName: string) => {
+    const name = nextName.trim();
+    if (!name || name === oldName) return;
+    if (prefs.points.some((point) => point.name === name)) {
+      setNotice(`点位「${name}」已存在，换个名字`);
+      return;
+    }
+    setPrefs((prev) => ({
+      ...prev,
+      points: prev.points.map((point) => (point.name === oldName ? { ...point, name } : point)),
+    }));
+    setSelectedPoint((current) => (current === oldName ? name : current));
+  };
 
-  const handPoint = useMemo(() => {
-    const layer = baseLayer ?? itemLayer;
-    if (!layer) return null;
-    const solid = layerSolid(layer);
-    return solid ? handAnchorOf(solid, true) : null;
-  }, [baseLayer, itemLayer]);
+  const removePoint = (name: string) => {
+    setPrefs((prev) => ({ ...prev, points: prev.points.filter((point) => point.name !== name) }));
+    setSelectedPoint((current) => (current === name ? null : current));
+    if (picking && selectedPoint === name) setPicking(false);
+  };
+
+  const addPoint = () => {
+    const name = newPointName.trim();
+    if (!name) {
+      setNotice("先填点位名字（如 手 / 头 / 脚 / 肩）");
+      return;
+    }
+    if (prefs.points.some((point) => point.name === name)) {
+      setNotice(`点位「${name}」已存在`);
+      return;
+    }
+    setPrefs((prev) => ({ ...prev, points: [...prev.points, { name, pos: [0, 0] }] }));
+    setSelectedPoint(name);
+    setPicking(true);
+    setNewPointName("");
+    setNotice(`已新增「${name}」点位，点击画布指定它的位置（Esc 取消）`);
+  };
+
+  const resetPoints = () => {
+    setPrefs((prev) => ({ ...prev, points: IN_SHOW.points }));
+    setSelectedPoint(IN_SHOW.points[0]?.name ?? null);
+    setPicking(false);
+    setNotice("已恢复清单默认通用点位");
+  };
 
   const failures = Object.values(failed);
   const currentPos = geometry.inPosition;
@@ -596,7 +659,7 @@ export function EquipInAlignPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="内观对齐"
-        description="弹窗里的圆盘与角色：衣服对圆盘、武器对第一件衣服。左侧挑条目，中间看点位。改完点「保存全部」落库。"
+        description="对照 300×310 的 in_show_slot 框摆位：锚点在内观图片底边中点，X/Y 即该点相对框中心的坐标；手/头/脚等通用点位由你指定、跟随显示区且不随衣服变。左侧挑条目，中间看点位；改完点「保存全部」落库。"
       />
 
       {/* 顶部：资源根 + 基准 + 保存 */}
@@ -611,9 +674,9 @@ export function EquipInAlignPage() {
             />
           </div>
         </Field>
-        <Field width="w-40" label="衣服基准">
+        <Field width="w-44" label="内观锚点">
           <div className="rounded-lg border border-line-strong bg-surface-2/70 px-3 py-2 text-sm text-ink-3">
-            弹窗圆盘（背景图）
+            底边中点 (0.5, 0)
           </div>
         </Field>
         <Field width="w-40" label="武器基准">
@@ -741,12 +804,18 @@ export function EquipInAlignPage() {
                   <Spinner className="h-3 w-3" /> 素材加载中
                 </span>
               ) : null}
-              <span className="ml-auto">拖动 / 方向键微调 / 滚轮改缩放 / [ ] 切件</span>
+              <span className="ml-auto">
+                {picking && selectedPoint ? (
+                  <span className="text-warn">点击画布指定「{selectedPoint}」点位（Esc 取消）</span>
+                ) : (
+                  "拖动物品或点位十字 / 方向键微调 / 滚轮改缩放 / [ ] 切件"
+                )}
+              </span>
             </div>
             <div ref={wrapRef} className="w-full">
               <canvas
                 ref={canvasRef}
-                className="block w-full cursor-grab touch-none rounded-xl bg-surface-0 active:cursor-grabbing"
+                className={`block w-full touch-none rounded-xl bg-surface-0 ${picking ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={endDrag}
@@ -755,7 +824,7 @@ export function EquipInAlignPage() {
               />
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-5">
-              {(["background", "plate", "displayRect", "canvas", "content", "solid", "hands", "origin"] as (keyof InGuides)[]).map((key) => (
+              {(["displayRect", "solid", "points", "origin"] as (keyof InGuides)[]).map((key) => (
                 <label key={key} className="flex items-center gap-1.5">
                   <input
                     type="checkbox"
@@ -763,14 +832,10 @@ export function EquipInAlignPage() {
                     onChange={(event) => setPrefs((prev) => ({ ...prev, guides: { ...prev.guides, [key]: event.target.checked } }))}
                   />
                   {{
-                    background: "背景 / 圆盘图",
-                    plate: "圆盘参考",
-                    displayRect: "客户端显示区",
-                    canvas: "画布框",
-                    content: "裁剪框",
+                    displayRect: "客户端显示区（300×310）",
                     solid: "轮廓框",
-                    hands: "手位",
-                    origin: "弹窗原点",
+                    points: "通用点位（手/头/脚等）",
+                    origin: "框中心原点与锚点",
                   }[key]}
                 </label>
               ))}
@@ -778,8 +843,8 @@ export function EquipInAlignPage() {
           </Card>
         </div>
 
-        {/* 右栏：数值 */}
-        <aside className="w-full shrink-0 xl:w-64">
+        {/* 右栏：当前装备数值 + 通用点位 */}
+        <aside className="flex w-full shrink-0 flex-col gap-3 xl:w-64">
           <Card>
             <div className="mb-3 text-sm font-semibold text-ink-1">
               {KIND_LABELS[activeItem.kind]} · {activeItem.label}
@@ -832,12 +897,7 @@ export function EquipInAlignPage() {
             </div>
 
             <div className="mt-2 text-[11px] leading-relaxed text-ink-5">
-              脚底相对圆盘中心：
-              <span className={feetDelta != null && Math.abs(feetDelta) > 2 ? "text-warn" : "text-ink-3"}>
-                {feetDelta == null ? "量不到轮廓" : `${feetDelta > 0 ? "+" : ""}${feetDelta.toFixed(1)}`}
-              </span>
-              {feetDelta != null ? <span className="ml-1">（正 = 悬空、负 = 陷进盘里）</span> : null}
-              {handPoint ? <div>手位（参照衣服）：{handPoint[0].toFixed(1)}, {handPoint[1].toFixed(1)}</div> : null}
+              X / Y = 图片底边中点锚点相对 300×310 框中心的坐标（prefab 默认 0, -155）。手 / 头 / 脚等通用点位在下方单独指定。
             </div>
 
             {activeItem.kind === "weapon" ? (
@@ -865,8 +925,8 @@ export function EquipInAlignPage() {
                 保存本件{unsaved ? " ●" : ""}
               </Button>
               {activeItem.kind !== "weapon" ? (
-                <Button variant="outline" onClick={snapToPlate}>
-                  脚踩圆盘
+                <Button variant="outline" onClick={dropToSlotBottom}>
+                  落到框底中点
                 </Button>
               ) : (
                 <Button variant="outline" onClick={fitToBaseCloth}>
@@ -883,6 +943,82 @@ export function EquipInAlignPage() {
             </div>
 
             {notice ? <div className="mt-3 rounded-lg bg-jade/10 px-2 py-1.5 text-[11px] text-jade-hi">{notice}</div> : null}
+          </Card>
+
+          <Card>
+            <div className="mb-1 text-sm font-semibold text-ink-1">通用点位</div>
+            <div className="mb-3 text-[11px] leading-relaxed text-ink-5">
+              手 / 头 / 脚等由你指定，全局通用、不按衣服显示；坐标跟随 300×310 客户端显示区。拖画布十字，或点「指定」后点画布任意处即可。
+            </div>
+            <div className="flex flex-col gap-2">
+              {workbenchPoints.map((point) => (
+                <div
+                  key={point.name}
+                  className={`rounded-lg border p-2 ${selectedPoint === point.name ? "border-gold/60 bg-gold/5" : "border-line bg-surface-2/50"}`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      aria-label={`点位名称-${point.name}`}
+                      value={point.name}
+                      onChange={(event) => renamePoint(point.name, event.target.value)}
+                      className="min-w-0 flex-1"
+                    />
+                    <Button
+                      variant={picking && selectedPoint === point.name ? "primary" : "outline"}
+                      size="xs"
+                      onClick={() => {
+                        setSelectedPoint(point.name);
+                        setPicking((prev) => !(prev && selectedPoint === point.name));
+                      }}
+                    >
+                      指定
+                    </Button>
+                    <Button variant="outline" size="xs" onClick={() => removePoint(point.name)} title="删除点位">
+                      ×
+                    </Button>
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                    <Input
+                      aria-label={`${point.name}点位X`}
+                      type="number"
+                      step="0.1"
+                      value={point.pos[0]}
+                      onChange={(event) => setPointAt(point.name, [Number(event.target.value) || 0, point.pos[1]])}
+                    />
+                    <Input
+                      aria-label={`${point.name}点位Y`}
+                      type="number"
+                      step="0.1"
+                      value={point.pos[1]}
+                      onChange={(event) => setPointAt(point.name, [point.pos[0], Number(event.target.value) || 0])}
+                    />
+                  </div>
+                </div>
+              ))}
+              {workbenchPoints.length === 0 ? (
+                <div className="text-[11px] text-ink-5">还没有点位，在下方新增一个（如 手 / 头 / 脚）。</div>
+              ) : null}
+            </div>
+            <div className="mt-3 flex gap-1.5">
+              <Input
+                aria-label="新点位名称"
+                placeholder="点位名，如 脚 / 肩"
+                value={newPointName}
+                onChange={(event) => setNewPointName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") addPoint();
+                }}
+              />
+              <Button size="xs" variant="outline" onClick={addPoint}>
+                新增
+              </Button>
+            </div>
+            <div className="mt-2 flex items-center justify-between">
+              <span className="text-[11px] text-ink-5">共 {workbenchPoints.length} 个点位</span>
+              <Button size="xs" variant="outline" onClick={resetPoints}>
+                恢复默认
+              </Button>
+            </div>
           </Card>
         </aside>
       </div>

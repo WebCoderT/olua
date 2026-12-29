@@ -6962,7 +6962,7 @@ export type EquipAlignPoint = {
 
 export type EquipAlign = {
   /**
-   * 目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>` / `role:<1|2>`（裸模按性别）
+   * 目标 id：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>` / `role:<1|2>`（裸模按性别；装备/时装 id 为库内 UUID，兼容旧基础件 key）
    */
   id: string;
   /**
@@ -7018,7 +7018,7 @@ export type EquipInAlignPoint = {
 
 export type EquipInAlign = {
   /**
-   * 目标 id：`cloth:<基础件>` / `weapon:<基础件>` / `fashion:<时装id>`
+   * 目标 id：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（库内 UUID，兼容旧基础件 key）
    */
   id: string;
   /**
