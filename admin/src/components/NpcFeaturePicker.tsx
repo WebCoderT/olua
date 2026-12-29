@@ -56,7 +56,7 @@ export const NPC_FEATURE_META: Record<Npc["feature"], NpcFeatureMeta> = {
   skill: { label: "技能", screen: "技能", note: "技能列表 / 升级；点数来自等级与任务", group: "成长线" },
   fashion: { label: "时装", screen: "衣柜", note: "时装衣柜；换装外观即时生效", group: "成长线" },
   titleWardrobe: { label: "称号总览（衣柜）", screen: "称号总览", note: "已获得 / 全部两页签，佩戴槽与属性生效槽分开", group: "总览（衣柜）" },
-  soulWardrobe: { label: "战魂总览（衣柜）", screen: "元神总览", note: "战魂的佩戴（外显）与属性生效槽分开；弹窗标题沿用设计稿「元神总览」", group: "总览（衣柜）" },
+  soulWardrobe: { label: "战魂总览（衣柜）", screen: "战魂总览", note: "战魂的佩戴（外显）与属性生效槽分开；弹窗标题沿用设计稿「战魂总览」", group: "总览（衣柜）" },
   achievement: { label: "成就", screen: "成就", note: "成就进度与领取", group: "社交与玩法" },
   leaderboard: { label: "排行榜", screen: "排行榜", note: "等级 / 战力 / 击杀三榜", group: "社交与玩法" },
   quest: { label: "任务", screen: "任务", note: "进行中 / 可接两页签", group: "社交与玩法" },

@@ -98,7 +98,7 @@ for (const r of newInst.propertyOverrides) {
   else if (k === "_spriteFrame") ov.value = { __uuid__: RANK_ICON_UUID, __expectedType__: "cc.SpriteFrame" };
 }
 
-// 登记：父 children / View 数组 / 根 nested roots —— 都插在第三位（元神之后）
+// 登记：父 children / View 数组 / 根 nested roots —— 都插在第三位（战魂之后）
 const growthIdx = objs.indexOf(growth);
 newNode._parent = { __id__: growthIdx };
 growth._children.splice(2, 0, { __id__: nodeIdx });
