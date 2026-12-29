@@ -70,7 +70,6 @@ import ItemFxView from "./features/base/ItemFxView";
 import FloatingTextView from "./features/base/FloatingTextView";
 import SkillEffectView from "./features/base/SkillEffectView";
 import StatusIconView from "./features/base/StatusIconView";
-import WarehouseGridView from "./features/bag/WarehouseGridView";
 import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
 import MapTransition from "./core/storage/map-transition";
@@ -427,8 +426,6 @@ export class Game extends Component {
   dragHighlightPrefab: Prefab | null = null;
   @property({ type: Prefab })
   upgradeEffectPrefab: Prefab | null = null;
-  @property({ type: Prefab })
-  warehouseGridPrefab: Prefab | null = null;
 
   /**
    * #2287 tip-fx 静态 UI 收敛的三份公共件：飘字 / 技能·状态特效 / 状态图标。
@@ -773,7 +770,6 @@ export class Game extends Component {
     Slot.setPrefab(this.slotPrefab);
     // 动态特效三件套拆成独立 prefab；内观节点已进 RoleInfoDialog.prefab
     ItemFxView.setPrefabs(this.dragGhostPrefab, this.dragHighlightPrefab, this.upgradeEffectPrefab);
-    WarehouseGridView.setPrefab(this.warehouseGridPrefab);
     // #2287：飘字 / 技能·状态特效 / 状态图标的 prefab 静态注入
     FloatingTextView.setPrefab(this.floatingTextPrefab);
     SkillEffectView.setPrefab(this.skillEffectPrefab);

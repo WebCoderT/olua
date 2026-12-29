@@ -2,20 +2,24 @@ import { EventTouch, instantiate, isValid, Node, Prefab, Vec2 } from "cc";
 import { Role } from "../../../entities/Role";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
 import { getItem } from "../../../configs/items";
+import { warehouseRow, warehouseCol, warehouseGridLayout } from "../../../configs/role";
 import { BagCell } from "../../../types/good";
 import CursorManager from "../../core/CursorManager";
 import GoodSlotView, { GOOD_SLOT_NODE_NAME } from "../base/GoodSlotView";
-import { collectStaticWarehouseCells } from "../../helpers/parts/item-parts";
+import Slot from "../base/Slot";
 import { bindPointerAction } from "../../utils/input/Pointer";
-import { warehouseGridLayout } from "../../../configs/role";
 
 /**
- * 仓库格子网格组件（#1410）：自身即仓库网格容器，装进弹窗的滚动视图里
+ * 仓库格子网格（#1410）：把 `Slot.prefab` 实例化挂进滚动内容容器，行列排版全归 prefab 的 Layout
  *
  * 与 BagGridView 同一套增量刷新口径（逐格渲染签名，只重建变了的格子 —— #1300），
  * 但**小得多**：仓库没有拖拽换位（整理交给一键整理、跨容器移动交给右键/点击存取）、
  * 没有拖出弹窗销毁（丢弃在背包里做）、也没有左右键分工 —— 点物品（左键/触屏）与右键
  * 都是「取出到背包」，落点由服务端决定（第一个空格）。
+ *
+ * 槽位模板 `Slot.prefab` 由 `WarehouseBody.cellPrefab` 传入，按 `role.warehouse` 的
+ * 28×11 容量逐格实例化并直接挂到 `content`（Layout 决定几行几列与间距，脚本不摆位、
+ * 不写几何）；每枚 Slot 里挂一枚 `GoodSlot.prefab` 渲染物品内容，与背包完全同一口径。
  *
  * **网格触摸必须放行给滚动视图**：仓库 28 行内容套在 ScrollView 里，滚动就是「按住格子拖」，
  * 这里不能像 BagGridView 那样停掉触摸冒泡（停了就滚不动）。代价是「点击」与「滚动」
@@ -25,19 +29,10 @@ import { warehouseGridLayout } from "../../../configs/role";
  * 触摸放行还有个副产品：触摸会一路冒泡到弹窗根，挂在弹窗根上的 `DialogFocusRaise`
  * 在捕获阶段即完成提层，无需网格补挂任何东西（背包网格收住了触摸，同样由根的捕获阶段接管）。
  */
-export default class WarehouseGridView extends Node {
-  /** 28×11 静态格子骨架（#2281：仓库格子不再运行时生成） */
-  private static prefab: Prefab | null = null;
-  public static setPrefab(prefab: Prefab | null): void {
-    WarehouseGridView.prefab = prefab;
-  }
-  public static getPrefab(): Prefab | null {
-    return WarehouseGridView.prefab;
-  }
-
-  /** 格子节点（[行][列]）—— 插槽，物品内容 GoodSlot 作为子节点挂进去 */
+export default class WarehouseGridView {
+  /** 格子节点（[行][列]）—— Slot.prefab 实例，物品内容 GoodSlot 作为子节点挂进去 */
   private cells: Node[][] = [];
-  /** 每格下的 GoodSlotView（构造时运行时实例化挂进空槽并复用，与背包 / 首饰盒同一口径） */
+  /** 每格下的 GoodSlotView（构造时实例化挂进空槽并复用，与背包同一口径） */
   private slotViews: GoodSlotView[][] = [];
   /** 每格的渲染签名（`id / count / bound / from` 拼一起，空格为 null；增量刷新依据，同 #1300） */
   private rendered: (string | null)[][] = [];
@@ -48,32 +43,36 @@ export default class WarehouseGridView extends Node {
   /** 按下时的屏幕坐标（判断是否滚动了；必须 clone，事件对象的 getLocation 会被复写） */
   private pressStart: Vec2 | null = null;
 
-  constructor(onCellAction: (row: number, col: number) => void) {
-    super(warehouseGridLayout.name);
+  constructor(content: Node, prefab: Prefab, onCellAction: (row: number, col: number) => void) {
     this.handleCellAction = onCellAction;
-    // 行容器 / 28×11 格子全烘在 WarehouseGrid.prefab；缺注入直接抛错（不留手拼兜底）
-    const prefab = WarehouseGridView.prefab;
-    if (!prefab || !isValid(prefab)) throw new Error("[warehouse] WarehouseGrid.prefab 未注入：请确认 Game 场景 warehouseGridPrefab 已绑定（#2281 fail-fast）");
-    const grid = instantiate(prefab);
-    this.addChild(grid);
-    this.cells = collectStaticWarehouseCells(grid);
-    // 插槽是插槽、物品是物品：warehouse_slot_* 只留底图，物品内容 GoodSlot 是独立 prefab，
-    // 每格运行时实例化一枚挂进空槽并复用（与背包 / 首饰盒 holy_* 同一口径）。
-    this.slotViews = this.cells.map((line) =>
-      line.map((cell) => {
-        let view = cell.getChildByName(GOOD_SLOT_NODE_NAME)?.getComponent(GoodSlotView);
-        if (!view) {
-          const goodSlot = GoodSlotView.instantiate();
-          goodSlot.name = GOOD_SLOT_NODE_NAME;
-          cell.addChild(goodSlot);
-          view = goodSlot.getComponent(GoodSlotView)!;
+    // 槽位模板由 WarehouseBody.cellPrefab 传入（Slot.prefab）；缺注入直接抛错（不留手拼兜底）
+    if (!prefab || !isValid(prefab)) {
+      throw new Error("[warehouse] Slot.prefab 未注入：请把 Slot.prefab 拖入 WarehouseBody.cellPrefab（#2281 fail-fast）");
+    }
+    for (let row = 0; row < warehouseRow; row++) {
+      this.cells[row] = [];
+      this.slotViews[row] = [];
+      for (let col = 0; col < warehouseCol; col++) {
+        const cell = instantiate(prefab);
+        if (!cell.getComponent(Slot)) {
+          cell.destroy();
+          throw new Error("[warehouse] cellPrefab 缺少 Slot 组件：请把 Slot.prefab 拖入 WarehouseBody.cellPrefab");
         }
+        cell.name = `warehouse_slot_${row}_${col}`;
+        content.addChild(cell);
+        // 插槽是插槽、物品是物品：Slot.prefab 只留底图，物品内容 GoodSlot 是独立 prefab，
+        // 每格实例化一枚挂进空槽并复用（与背包 / 首饰盒 holy_* 同一口径）。
+        const goodSlot = GoodSlotView.instantiate();
+        goodSlot.name = GOOD_SLOT_NODE_NAME;
+        cell.addChild(goodSlot);
+        const view = goodSlot.getComponent(GoodSlotView)!;
         if (!view.isComplete()) {
-          throw new Error(`[warehouse] warehouse_slot 下 ${GOOD_SLOT_NODE_NAME} 四件节点缺 Sprite / Label 组件`);
+          throw new Error(`[warehouse] warehouse_slot_${row}_${col} 下 ${GOOD_SLOT_NODE_NAME} 四件节点缺 Sprite / Label 组件`);
         }
-        return view;
-      }),
-    );
+        this.cells[row][col] = cell;
+        this.slotViews[row][col] = view;
+      }
+    }
     this.rendered = this.cells.map((row) => row.map(() => null));
     // 触摸 / 点击事件只绑一次：内容节点复用后不再随物品重建（与背包构造同一口径）
     this.cells.forEach((line, row) =>
