@@ -1532,7 +1532,7 @@ module.exports = {
   },
   "soulWardrobeLayout": {
     "name": "soul_wardrobe_dialog",
-    "title": "元神总览",
+    "title": "战魂总览",
     "size": {
       "width": 800,
       "height": 460

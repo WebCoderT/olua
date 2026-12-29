@@ -400,7 +400,7 @@ export const RoleApi = {
   /**
    * 成长线佩戴切换（称号 / 战魂；#1406 双槽位）（POST /roles/{id}/growth-wear）
    *
-   * 佩戴（外显）与属性生效是两个独立槽位，可分别指向不同档位（设计稿 25 称号总览 / 26 元神总览）：
+   * 佩戴（外显）与属性生效是两个独立槽位，可分别指向不同档位（设计稿 25 称号总览 / 26 战魂总览）：
    */
   growthWear: (id: string, body: GrowthWear, options?: Options) => HttpClient.post<RoleDetail>(ApiRoutes.role.growthWear(id), body, options),
   /**

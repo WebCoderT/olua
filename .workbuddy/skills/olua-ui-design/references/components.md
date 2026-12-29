@@ -38,7 +38,7 @@
 - `.lot-cell(.lot-cell--grand)` + `.lot-nm` / `.lot-ch`：抽奖奖品格（48 格 + 单行名 + 概率行），一行 5 格 / 20 格一页，行高锁死保证 4 行排满；结果页 37 复用同组件、只留件数行
 - `.ibox(.ibox--sm)` 行内图标 + `.ipop` 悬停物品速览（nm/tp/at/tip 四段）；`.ipop` 贴边裁切：边缘列 nth-child 翻转方向
 - `.keycap(--on/--empty)` 键帽：`--on` 顶部金三角，与 `.slot--target` 落点态区分
-- `.balance` 余额条、`.plate` 名牌、`.emblem(--sm)` 圆徽记（称号/元神/成长线预览）
+- `.balance` 余额条、`.plate` 名牌、`.emblem(--sm)` 圆徽记（称号/战魂/成长线预览）
 
 ## 地图与世界
 
@@ -48,7 +48,7 @@
 - `.map-rail` 小地图下方功能按钮条：一行 5 颗 58×24、字号 10（304 宽排得下），红点 7px 贴右上内侧
 - `.npcbar(-head/-body/-foot)` 全宽底部对话条（1920 贴底，head 92/body 自适应/foot 72）
 - `.achint` / `.acsec` / `.acgrid`（内含 `.check-line`）自动辅助勾选清单：说明行 + 分节标题 + 一行三列勾选格（自动回收 32 / 自动使用 33 共用）
-- **成长线弹窗骨架** `.grow`（800×460）+ `.gbody`（154 / minmax(0,1fr) / 176）+ `.gleft`（页签 + `.glist` 内滚动）+ `.gcenter`（用 `.card` 配，中栏预览 404）+ `.gside` / `.gcost`（`.kv` 紧凑 2px、底块贴栏底）+ 脚部动作（`.grow .panel-foot .btn` min-width 220）——军衔 17 / 称号 25 / 元神 26 / 转生 29 共用，改骨架只改 ui.css，页面只填数据
+- **成长线弹窗骨架** `.grow`（800×460）+ `.gbody`（154 / minmax(0,1fr) / 176）+ `.gleft`（页签 + `.glist` 内滚动）+ `.gcenter`（用 `.card` 配，中栏预览 404）+ `.gside` / `.gcost`（`.kv` 紧凑 2px、底块贴栏底）+ 脚部动作（`.grow .panel-foot .btn` min-width 220）——军衔 17 / 称号 25 / 战魂 26 / 转生 29 共用，改骨架只改 ui.css，页面只填数据
 
 ## 场景页专用
 
