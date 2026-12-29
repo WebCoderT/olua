@@ -226,19 +226,16 @@ function addSpriteButton(b, parentId, opt = {}) {  const part = LIB_PARTS.sprite
 }
 
 /**
- * 菜单行实例（`lib/MenuRow.prefab`，#2061，设计稿 38 号 `.ctx-item`）
+ * 菜单行实例（`lib/MenuRow.prefab`，#2061，2026-12-29 精简为单文案行）
  *
- * 一行 = 单字图标 + 主文案 + 右侧小字；**默认完全透明**，只有悬停才染一层金 / 朱红。
- * 初始文案走本组件的 props（嵌套实例改不到内部 `TextLabel`），运行时仍由
- * `MenuRow.setRow` 按配置表覆盖（数据驱动，prefab 只做示例）。
+ * 一行 = 居中主文案（120×32）；初始文案走本组件的 `labelText` props
+ * （嵌套实例改不到内部 `TextLabel`），运行时由 `MenuRow.setRow` 按配置表覆盖。
  */
 function addMenuRow(b, parentId, opt = {}) {
   const part = LIB_PARTS.menuRow;
-  const overrides = geometryOverrides(part.root, { w: 160, h: 32, ...opt });
+  const overrides = geometryOverrides(part.root, { w: 120, h: 32, ...opt });
   const comp = `${part.root}|${scriptType("ui/features/base/MenuRow.ts.meta")}`;
-  if (opt.icon !== undefined) overrides.push({ comp, path: ["iconText"], value: opt.icon });
   if (opt.label !== undefined) overrides.push({ comp, path: ["labelText"], value: opt.label });
-  if (opt.hint !== undefined) overrides.push({ comp, path: ["hintText"], value: opt.hint });
   return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
 }
 
