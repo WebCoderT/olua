@@ -44,6 +44,9 @@
       },
       {
         "__id__": 170
+      },
+      {
+        "__id__": 173
       }
     ],
     "_prefab": {
@@ -2440,5 +2443,44 @@
         "__id__": 2
       }
     ]
+  },
+  {
+    "__type__": "a7112X6EPtETooNt2HSUR0W",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 1
+    },
+    "_enabled": true,
+    "__prefab": {
+      "__id__": 174
+    },
+    "titleNode": {
+      "__id__": 2
+    },
+    "descNode": {
+      "__id__": 24
+    },
+    "metaKindNode": {
+      "__id__": 46
+    },
+    "metaTimeNode": {
+      "__id__": 68
+    },
+    "actionButton": {
+      "__id__": 126
+    },
+    "actionLabelNode": {
+      "__id__": 105
+    },
+    "removeButton": {
+      "__id__": 165
+    },
+    "_id": ""
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "mailRowContract001"
   }
 ]

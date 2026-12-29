@@ -9,7 +9,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 成长线总览弹窗骨架组件（#1406，#1386 弹窗 prefab 化的延续 → #1857 批 4 公共段收进基类）
  *
  * 骨架本体是 `ui/features/growth-wardrobe/WardrobeFrame.prefab`（880×540，改版式在 Cocos 编辑器里改）：
- * 底板（VectorPlate，四角铆钉 + 金线 + 渐变）→ 标题栏拖拽柄 → 左上眉题 → 居中标题 +
+ * 底板（静态烘焙底板，四角铆钉 + 金线 + 渐变）→ 标题栏拖拽柄 → 左上眉题 → 居中标题 +
  * 44×1 短金线 → 右上关闭键 → **三栏内容锚点**（左列表 / 中预览 / 右属性）→ 底部按钮排锚点。
  * 由 Game 场景的 `Game.wardrobeFramePrefab` 静态注入（与 DialogFrame / NpcDialog 同款，
  * 不走 resources.load）。两个总览弹窗（称号 / 战魂）共用这一份骨架，**代码只写文案与动态内容**。

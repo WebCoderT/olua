@@ -58,7 +58,8 @@ function active(node: Node | null | undefined, on: boolean) {
  * 邮件的正文通常就一两句，附件也能压成一行摘要 —— 再拆左右两栏只会多两次点击。
  *
  * ## 频道页签已移除
- * 编辑器精简后不再有频道页签条与未读角标；显示全量收件箱，一键领取领全部。
+ * 编辑器精简后不再有频道页签条与未读角标；显示全量收件箱，一键领取只领当前页显示的邮件，
+ * 且恒可点击。勾选「领取后自动删除」后，手动领取或一键领取成功即直接删邮件。
  *
  * ## 领取失败不清列表
  * 背包满（20012）时只飘一句提示，邮件原样留着。
@@ -249,7 +250,7 @@ export default class MailDialog extends BaseDialog {
     this.renderPage(state);
   }
 
-  /** 抬头：前缀是 prefab 静态字，代码只写两枚数字 + 一键领取的可用性 */
+  /** 抬头：前缀是 prefab 静态字，代码只写两枚数字；一键领取恒可用（只领当前页） */
   private renderHeader(unclaimed: number) {
     const view = this.view;
     if (!view) return;
@@ -258,7 +259,19 @@ export default class MailDialog extends BaseDialog {
     const claimed = view.summaryUnclaimed;
     if (unread) unread.string = `${box ? box.unread : 0}`;
     if (claimed) claimed.string = `${unclaimed}`;
-    view.claimAll?.setInteractable(unclaimed > 0);
+    view.claimAll?.setInteractable(true);
+  }
+
+  /** 当前页显示的邮件（与行池同口径切片，一键领取只动这一页） */
+  private visiblePageRows(): MailView[] {
+    const visible = MailStore.visible(MailStore.get());
+    const start = this.page * PAGE_SIZE;
+    return visible.slice(start, start + PAGE_SIZE);
+  }
+
+  /** 「领取后自动删除」勾选行现取（编辑器未拖入 CheckRow 时按未勾选） */
+  private isAutoDeleteChecked(): boolean {
+    return !!this.view?.autoDeleteToggle?.isChecked();
   }
 
   /**
@@ -382,13 +395,22 @@ export default class MailDialog extends BaseDialog {
   }
 
   private async onClaim(id: string) {
+    const autoDelete = this.isAutoDeleteChecked();
     const result = await MailStore.claim(id);
     if (!this.isOpen()) return;
-    if (result.ok) {
-      GameUiHelper.createTipText(texts.claimSuccess);
+    if (!result.ok) {
+      GameUiHelper.createTipText(this.claimTip(result.code));
       return;
     }
-    GameUiHelper.createTipText(this.claimTip(result.code));
+    if (autoDelete) {
+      const removed = await MailStore.remove(id);
+      if (!this.isOpen()) return;
+      if (!removed.ok) {
+        GameUiHelper.createTipText(texts.removeFailed);
+        return;
+      }
+    }
+    GameUiHelper.createTipText(texts.claimSuccess);
   }
 
   private claimTip(code: number): string {
@@ -397,14 +419,19 @@ export default class MailDialog extends BaseDialog {
     return texts.claimFailed;
   }
 
+  /** 一键领取：只领当前页显示的邮件，勾了自动删除则领成功一封删一封 */
   private async onClaimAll() {
-    const result = await MailStore.claimAll();
+    const ids = this.visiblePageRows().filter((mail) => !mail.claimed).map((mail) => mail.id);
+    if (ids.length === 0) return;
+    const result = await MailStore.claimAll(ids, this.isAutoDeleteChecked());
     if (!this.isOpen()) return;
-    if (result.ok) {
-      GameUiHelper.createTipText(this.claimAllTip(result));
+    if (!result.ok) {
+      GameUiHelper.createTipText(result.code === CODE_BAG_FULL ? texts.claimBagFull : texts.claimFailed);
       return;
     }
-    GameUiHelper.createTipText(result.code === CODE_BAG_FULL ? texts.claimBagFull : texts.claimFailed);
+    if (result.claimedCount === 0 && result.failedCount === 0) return;
+    GameUiHelper.createTipText(this.claimAllTip(result));
+    if ((result.removeFailedCount ?? 0) > 0) GameUiHelper.createTipText(texts.removeFailed);
   }
 
   /**

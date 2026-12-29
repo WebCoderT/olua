@@ -3,6 +3,9 @@ import type { MailBox, MailView } from "../utils/net/ApiModels";
 import StorageManager from "./StorageManager";
 import RoleUIManager from "./RoleUIManager";
 
+/** 背包满（与 `common/constants/biz-code` 同值） */
+const CODE_BAG_FULL = 20012;
+
 /** 邮件仓的本地状态 */
 export interface MailState {
   /** 服务端给的整份收件箱（null = 还没取到） */
@@ -33,6 +36,8 @@ export interface MailClaimAllOutcome extends MailActionResult {
   stoppedByBag: boolean;
   /** 没领到的封数（0 = 全部领到） */
   failedCount: number;
+  /** 勾选自动删除时删失败的封数（领取已落账，邮件原样留着） */
+  removeFailedCount?: number;
 }
 
 /**
@@ -47,7 +52,7 @@ export interface MailClaimAllOutcome extends MailActionResult {
  *
  * ## 频道不参与请求（#436）
  * 服务端一次给全量 + 每个频道的角标；客户端页签条已移除，只显示全量收件箱，
- * 一键领取也领全部。小结与入口红点永远按全量算。
+ * 一键领取只领当前页显示的邮件。小结与入口红点永远按全量算。
  */
 export default class MailStore {
   private static state: MailState = {
@@ -91,32 +96,58 @@ export default class MailStore {
   }
 
   /**
-   * 一键领取（领全部）
+   * 一键领取指定几封（当前页显示的邮件），逐封独立；`autoDelete` 时领成功立即删
+   *
+   * 服务端 `POST /mails/claim-all` 只支持按频道领全量，没有「按邮件 id 领」的口子；
+   * 当前页要只领这一页，就逐封走 `POST /mails/:id/claim`（每封独立事务，一封失败不拖累其他封）。
+   * 每次成功响应都带回整份收件箱快照，直接覆盖，不本地拼装。
    *
    * `busyId` 用 `"*"` 占位：它和单封操作互斥（同一封邮件被两条路径同时发奖是完全可以避免的）。
    */
-  static async claimAll(): Promise<MailClaimAllOutcome> {
-    if (this.state.busyId) return { ok: false, code: 0, claimedCount: 0, stoppedByBag: false, failedCount: 0 };
+  static async claimAll(ids: string[], autoDelete = false): Promise<MailClaimAllOutcome> {
+    const empty: MailClaimAllOutcome = { ok: true, code: 0, claimedCount: 0, stoppedByBag: false, failedCount: 0, removeFailedCount: 0 };
+    if (this.state.busyId || ids.length === 0) return empty;
     this.state = { ...this.state, busyId: "*" };
     this.emit();
+    let box: MailBox | null = this.state.data;
+    let claimedCount = 0;
+    let failedCount = 0;
+    let stoppedByBag = false;
+    let removeFailedCount = 0;
     try {
-      const result = await GameMailApi.claimAll({});
-      this.state = { ...this.state, data: toBox(result), loading: false, failed: false, busyId: "" };
+      for (const id of ids) {
+        try {
+          const claimResult = await GameMailApi.claim(id);
+          box = toBox(claimResult);
+          claimedCount += 1;
+          this.state = { ...this.state, data: box, loading: false, failed: false };
+          this.emit();
+          if (autoDelete) {
+            try {
+              const removeResult = await GameMailApi.remove(id);
+              box = toBox(removeResult);
+              this.state = { ...this.state, data: box };
+              this.emit();
+            } catch {
+              // 领取已落账，删失败只留着这封，不把已领算成领取失败
+              removeFailedCount += 1;
+            }
+          }
+        } catch (error) {
+          failedCount += 1;
+          if (codeOf(error) === CODE_BAG_FULL) stoppedByBag = true;
+        }
+      }
+      this.state = { ...this.state, data: box, loading: false, failed: false, busyId: "" };
       this.emit();
-      if (result.claimedCount > 0) await this.syncRoleAfterClaim();
+      if (claimedCount > 0) await this.syncRoleAfterClaim();
       // `ok: true` 表示「这次请求本身成功了」；哪几封没领到要看 failedCount ——
       // 部分成功也是成功，不该走失败提示（那会让玩家以为一封都没领到）
-      return {
-        ok: true,
-        code: 0,
-        claimedCount: result.claimedCount,
-        stoppedByBag: result.stoppedByBag,
-        failedCount: result.failedCount,
-      };
+      return { ok: true, code: 0, claimedCount, stoppedByBag, failedCount, removeFailedCount };
     } catch (error) {
       this.state = { ...this.state, busyId: "" };
       this.emit();
-      return { ok: false, code: codeOf(error), claimedCount: 0, stoppedByBag: false, failedCount: 0 };
+      return { ok: false, code: codeOf(error), claimedCount, stoppedByBag, failedCount, removeFailedCount };
     }
   }
 

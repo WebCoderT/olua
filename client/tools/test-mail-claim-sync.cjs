@@ -42,7 +42,7 @@ const run = method("private static async run(");
 
 // ── A. 触发时机 ──
 check("claim 成功后同步角色快照", /if \(result\.ok\) await this\.syncRoleAfterClaim\(\)/.test(claim));
-check("claimAll 领到至少一封时同步角色快照", /if \(result\.claimedCount > 0\) await this\.syncRoleAfterClaim\(\)/.test(claimAll));
+check("claimAll 领到至少一封时同步角色快照", /if \(claimedCount > 0\) await this\.syncRoleAfterClaim\(\)/.test(claimAll));
 check("read / remove 不触发角色同步", !/syncRoleAfterClaim/.test(readMethod) && !/syncRoleAfterClaim/.test(removeMethod));
 check("run 公共壳不承担角色同步（避免标已读/删除误触发）", !/syncRoleAfterClaim/.test(run));
 
@@ -60,7 +60,7 @@ check("同步失败被 catch 静默，不抛出影响领取", /try \{[\s\S]*\} c
 // ── D. 反证 ──
 const judge = (src) =>
   /if \(result\.ok\) await this\.syncRoleAfterClaim\(\)/.test(src) &&
-  /if \(result\.claimedCount > 0\) await this\.syncRoleAfterClaim\(\)/.test(src) &&
+  /if \(claimedCount > 0\) await this\.syncRoleAfterClaim\(\)/.test(src) &&
   /RoleUIManager\.refreshBag\(\)/.test(src) &&
   /StorageManager\.cacheServerRole\(fresh\)/.test(src);
 const broken = store.replace(/RoleUIManager\.refreshBag\(\);/, "");

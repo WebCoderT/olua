@@ -95,7 +95,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 959.9999999999999,
+      "x": 960.0000000000001,
       "y": 540,
       "z": 0
     },
@@ -181,7 +181,7 @@
     "_priority": 0,
     "_fov": 45,
     "_fovAxis": 0,
-    "_orthoHeight": 540,
+    "_orthoHeight": 580.4859813084113,
     "_near": 0,
     "_far": 2000,
     "_color": {
@@ -552,8 +552,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 34.40513429243745,
-      "height": 92.2
+      "width": 58.295939507885514,
+      "height": 130
     }
   },
   {
@@ -586,7 +586,7 @@
     "propertyPath": [
       "_fontSize"
     ],
-    "value": 56
+    "value": 100
   },
   {
     "__type__": "cc.TargetInfo",
@@ -602,7 +602,7 @@
     "propertyPath": [
       "_actualFontSize"
     ],
-    "value": 64.19583333333333
+    "value": 119.81481481481482
   },
   {
     "__type__": "cc.TargetInfo",
@@ -618,7 +618,7 @@
     "propertyPath": [
       "_lineHeight"
     ],
-    "value": 70
+    "value": 100
   },
   {
     "__type__": "cc.TargetInfo",
@@ -636,9 +636,9 @@
     ],
     "value": {
       "__type__": "cc.Color",
-      "r": 247,
-      "g": 233,
-      "b": 198,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     }
   },
@@ -779,8 +779,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 13.28512408154825,
-      "height": 41.8
+      "width": 16.38399441442757,
+      "height": 41.800000000000004
     }
   },
   {
@@ -813,7 +813,7 @@
     "propertyPath": [
       "_fontSize"
     ],
-    "value": 18
+    "value": 24
   },
   {
     "__type__": "cc.TargetInfo",
@@ -829,7 +829,7 @@
     "propertyPath": [
       "_actualFontSize"
     ],
-    "value": 20.634375
+    "value": 28.755555555555556
   },
   {
     "__type__": "cc.TargetInfo",
@@ -863,9 +863,9 @@
     ],
     "value": {
       "__type__": "cc.Color",
-      "r": 140,
-      "g": 106,
-      "b": 51,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     }
   },
@@ -1018,8 +1018,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 61.598856199285166,
-      "height": 34.239999999999995
+      "width": 90.3999890478972,
+      "height": 34.24
     }
   },
   {
@@ -1052,7 +1052,7 @@
     "propertyPath": [
       "_fontSize"
     ],
-    "value": 16
+    "value": 24
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1068,7 +1068,7 @@
     "propertyPath": [
       "_actualFontSize"
     ],
-    "value": 18.341666666666665
+    "value": 28.755555555555556
   },
   {
     "__type__": "cc.TargetInfo",
@@ -2232,7 +2232,6 @@
     "__type__": "8049bj/Hl1PkbH8NhpGhPgE",
     "_name": "",
     "_objFlags": 0,
-    "__editorExtras__": {},
     "node": {
       "__id__": 92
     },
@@ -2328,7 +2327,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 1919.9999999999998,
+      "width": 1920.0000000000002,
       "height": 1080
     },
     "_anchorPoint": {
