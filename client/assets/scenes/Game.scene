@@ -1874,10 +1874,6 @@
       "__uuid__": "8a3c318a-a125-4600-9aad-e396ac726139",
       "__expectedType__": "cc.Prefab"
     },
-    "warehouseGridPrefab": {
-      "__uuid__": "8daf4097-514b-4e63-8c9d-bf3a017e4d54",
-      "__expectedType__": "cc.Prefab"
-    },
     "floatingTextPrefab": {
       "__uuid__": "9e1b2c3d-4f50-4a61-8b7c-1d2e3f4a5b61",
       "__expectedType__": "cc.Prefab"

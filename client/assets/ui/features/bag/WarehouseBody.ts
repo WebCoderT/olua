@@ -1,4 +1,4 @@
-import { _decorator, Component, Label, Node, Prefab } from "cc";
+import { _decorator, Button, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../base/ToneButton";
 
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -11,31 +11,30 @@ const { ccclass, property } = _decorator;
 export const warehouseDialogPrefab = {
   name: "WarehouseDialog",
   nodes: {
-    /** 仅编辑器可见的外壳 + 网格示意（运行时 Body.onLoad 整块隐藏） */
-    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout；格子网格挂这里） */
+    closeButton: "DialogCloseButton",
     list: "warehouse_dialog_scroll",
     content: "warehouse_dialog_scroll_content",
     tidyButton: "warehouse_dialog_tidy_button",
     countLabel: "warehouse_count_label",
-    countHint: "warehouse_count_hint",
   },
 };
 
 /**
- * 仓库弹窗**本体**组件（#1593 批 3a）
+ * 仓库弹窗**本体**组件（#1593 批 3a；根即整窗）
  *
  * 本体是 `ui/features/bag/WarehouseDialog.prefab`，由 Game 场景的
- * `Game.warehouseDialogPrefab` 静态注入。外壳仍由 `DialogFrame.prefab` 提供 ——
- * 这里承载外壳里的静态件：
- * - 仓库格子滚动区的视口与内容容器（`warehouse_dialog_scroll` / `..._content`）；
+ * `Game.warehouseDialogPrefab` 静态注入。根即整窗：底板 / 关闭键 /
+ * Draggable / DialogFocusRaise 全烘在 prefab 根，所需对象全走本组件
+ * `@property` 拖入，运行时不套 DialogFrame / DialogHost 壳、不按名翻节点。
+ *
+ * - 滚动视口与内容容器（`warehouse_dialog_scroll` / `..._content`）；
  * - 底部唯一按钮「一键整理」（`warehouse_dialog_tidy_button`）；
- * - 计数行两端标签（已用 / 总数 格 + 操作提示）；
+ * - 计数行左端标签（已用 / 总数 格；右端提示已随编辑器精简删除）；
  *
- * 格子网格仍是**数据驱动**的（28 行 × 11 列，物品来自 `role.warehouse`），由
- * `WarehouseGridView` 运行时生成并挂到 `content`；`editor_preview` 里画了网格示意图，运行时隐藏。
- *
- * ⚠️ 网格必须挂在**内容容器**上（`content`），挂在视口上不会随 ScrollView 滚动 —— 改造前正是
- * 挂在视口（`scroll`）上，28 行里只有前 7 行可见且无法滚动，#1593 顺手修正。
+ * 格子网格仍是**数据驱动**的（28 行 × 11 列，物品来自 `role.warehouse`），槽位模板
+ * `Slot.prefab` 由本组件 `cellPrefab` 传入，`WarehouseGridView` 逐格实例化并挂到
+ * `content`（几行几列与间距全归 content 的 Layout）；⚠️ 必须挂在**内容容器**上，
+ * 挂在视口上不会随 ScrollView 滚动。
  */
 @ccclass("WarehouseBody")
 export default class WarehouseBody extends Component {
@@ -48,46 +47,65 @@ export default class WarehouseBody extends Component {
     return WarehouseBody.prefab;
   }
 
+  /** 整窗右上角关闭键（`DialogCloseButton.prefab` 实例根节点，组件现取） */
+  @property({ type: Node })
+  public closeButtonNode: Node | null = null;
+  public get closeButton(): Button | null {
+    return this.closeButtonNode?.getComponent(Button) ?? null;
+  }
+
   /** 滚动视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;
-  /** 网格内容容器（顶对齐 + 纵向 Layout，`WarehouseGridView` 挂这里） */
+  /** 网格内容容器（顶对齐 + 纵向 Layout，`WarehouseGridView` 挂这里，随 ScrollView 滚动） */
   @property({ type: Node })
   public content: Node | null = null;
+  /** 槽位模板 `Slot.prefab`（由本弹窗拖入并传给 WarehouseGridView 逐格实例化） */
+  @property({ type: Prefab })
+  public cellPrefab: Prefab | null = null;
   /** 底部唯一按钮「一键整理」 */
   @property({ type: Node })
   public tidyButtonNode: Node | null = null;
-  /** `tidyButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
   public get tidyButton(): ToneButton | null {
     return this.tidyButtonNode?.getComponent(ToneButton) ?? null;
   }
   /** 计数行左端（已用 / 总数 格） */
   @property({ type: Node })
   public countLabelNode: Node | null = null;
-  /** `countLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
   public get countLabel(): Label | null {
     return this.countLabelNode?.getComponent(Label) ?? null;
   }
-  /** 计数行右端（操作提示） */
-  @property({ type: Node })
-  public countHintNode: Node | null = null;
-  /** `countHint` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get countHint(): Label | null {
-    return this.countHintNode?.getComponent(Label) ?? null;
+
+  /** 契约字段名单（fail-fast 文案用，按 @property 声明顺序） */
+  public static readonly contractFields = [
+    "closeButtonNode",
+    "scroll",
+    "content",
+    "cellPrefab",
+    "tidyButtonNode",
+    "countLabelNode",
+  ] as const;
+
+  /** 缺失的 @property / 组件名单（只报真正没拖入的那几件） */
+  public missingRefs(): string[] {
+    const missing: string[] = WarehouseBody.contractFields.filter((key) => !this[key]);
+    if (this.closeButtonNode && !this.closeButton) missing.push("closeButtonNode(Button)");
+    if (this.tidyButtonNode && !this.tidyButton) missing.push("tidyButtonNode(ToneButton)");
+    if (this.countLabelNode && !this.countLabel) missing.push("countLabelNode(Label)");
+    return missing;
   }
+
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
   }
 
-  /** @property 引用是否齐全（静态件缺一块不至于崩，但会少画一块） */
   public isComplete(): boolean {
-    return !!(this.scroll && this.content && this.tidyButton && this.countLabel && this.countHint);
+    return this.missingRefs().length === 0;
   }
 
   /** 写计数行文案（已用 / 总数） */
   public setCount(text: string): void {
     if (this.countLabel) this.countLabel.string = text;
   }
-
 }

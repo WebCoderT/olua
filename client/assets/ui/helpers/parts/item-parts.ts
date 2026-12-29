@@ -11,7 +11,7 @@
 import { Color, Node } from "cc";
 import { getText } from "../../../configs/texts";
 import { readSpriteContentBox } from "../../features/base/NodeVisualOps";
-import { bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
+import { bagRow, bagCol } from "../../../configs/role";
 import type { BagCellMeta } from "../../../configs/items";
 import { GOOD_COOLDOWN_NODE_NAME } from "../../core/storage/item-cooldown";
 
@@ -120,26 +120,6 @@ export function collectStaticBagCells(parent: Node): Node[][] {
   const cells: Node[][] = [];
   for (let row = 0; row < bagRow; row++) {
     cells[row] = parent.children.slice(row * bagCol, (row + 1) * bagCol);
-  }
-  return cells;
-}
-
-/**
- * 取回 `ui/features/base/WarehouseGrid.prefab` 里全量静态烘好的仓库格子（#2281）
- *
- * 28 行 × 11 列全在 prefab 里，运行时只按固定名字取回复用；缺任何一格直接报错。
- */
-export function collectStaticWarehouseCells(parent: Node): Node[][] {
-  const cells: Node[][] = [];
-  for (let row = 0; row < warehouseRow; row++) {
-    const rowNode = parent.children.find((c) => c.name === `warehouse_row_${row}`);
-    if (!rowNode) throw new Error(`仓库静态格子缺失：找不到 warehouse_row_${row}（禁止运行时生成格子）`);
-    cells[row] = [];
-    for (let col = 0; col < warehouseCol; col++) {
-      const cell = rowNode.children.find((c) => c.name === `warehouse_slot_${row}_${col}`);
-      if (!cell) throw new Error(`仓库静态格子缺失：找不到 warehouse_slot_${row}_${col}（禁止运行时生成格子）`);
-      cells[row][col] = cell;
-    }
   }
   return cells;
 }
