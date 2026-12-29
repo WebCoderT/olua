@@ -1458,7 +1458,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 唯一索引**不在这里建**：存量库可能有重复配对，建索引会抛错让服务起不来 ——
       -- 交给 migrateTeleportLanding()（回填站位之后、有重复则告警跳过）
       -- 世界地图节点（#1470）：库里某张图摆在世界地图画布上的位置
-      -- 画布逻辑坐标 760×560，原点左上、y 轴向上（与地图世界坐标同一惯例）；
+      -- 画布逻辑坐标 660×380，原点左上、y 轴向上（与地图世界坐标同一惯例）；
       -- 没摆的图不出现在客户端世界地图弹窗里
       CREATE TABLE IF NOT EXISTS world_map_nodes (
         map_id     TEXT    PRIMARY KEY,

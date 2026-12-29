@@ -22,7 +22,7 @@ import {
 /**
  * 管理端 · 世界地图编辑器（#1470）
  *
- * 画布 760×560（逻辑坐标，原点左上、y 轴向上，与地图世界坐标同一惯例）：
+ * 画布 660×380（逻辑坐标，原点左上、y 轴向上，与地图世界坐标同一惯例）：
  * 运营把库里的图摆上画布（节点）、图与图之间连线（边）。连线 = 传送关系，
  * **传送逻辑还没接**（归地图模块，后续 issue）—— 线型分实线 / 虚线两种，
  * 客户端世界地图弹窗按快照原样画。
@@ -43,8 +43,8 @@ export class AdminWorldMapController {
     summary: "世界地图全量（节点 + 连线）",
     description:
       "编辑器打开时一次拉全量。`nodes` 按图 id 排序、`edges` 按连线 id 排序。\n\n" +
-      "画布逻辑坐标 **760×560，原点左上、y 轴向上** —— 管理端画布用 SVG viewBox 自适应缩放，" +
-      "提交前把指针坐标除回缩放比即可；客户端弹窗按同一坐标系摆放（y 轴翻转到引擎口径）。",
+      "画布逻辑坐标 **660×380，原点左上、y 轴向上** —— 管理端画布用 SVG viewBox 自适应缩放，" +
+      "提交前把指针坐标除回缩放比即可；客户端弹窗按同一坐标系平移到 `world_map_area` 中心（y 轴不翻转）。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
   @ApiDataResponse(WorldMapDto, { description: "节点与连线全量" })
@@ -60,7 +60,7 @@ export class AdminWorldMapController {
     description:
       "`id` 就是 mapId（upsert 语义：没摆过 = 摆上，摆过 = 挪位置）。\n\n" +
       "- 图必须是 `maps` 表里存在的行（不存在 → 404 `50032`）。\n" +
-      "- 坐标钳在画布内（0–760 / 0–560）；越界值直接被收进来而不是报错 —— 纯画布上越界没有正当性。\n" +
+      "- 坐标钳在画布内（0–660 / 0–380）；越界值直接被收进来而不是报错 —— 纯画布上越界没有正当性。\n" +
       `- 画布逻辑尺寸 ${WORLD_MAP_CANVAS_WIDTH}×${WORLD_MAP_CANVAS_HEIGHT}（原点左上、y 轴向上）。`,
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

@@ -647,8 +647,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 260,
-      "height": 140
+      "width": 156,
+      "height": 91
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -689,7 +689,7 @@
     },
     "_type": 0,
     "_fillType": 0,
-    "_sizeMode": 0,
+    "_sizeMode": 2,
     "_fillCenter": {
       "__type__": "cc.Vec2",
       "x": 0,
@@ -697,7 +697,7 @@
     },
     "_fillStart": 0,
     "_fillRange": 0,
-    "_isTrimmedMode": true,
+    "_isTrimmedMode": false,
     "_useGrayscale": false,
     "_atlas": null,
     "_id": ""
@@ -910,7 +910,7 @@
     "_string": "角色名",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 12.75,
+    "_actualFontSize": 13.375,
     "_fontSize": 12,
     "_fontFamily": "Arial",
     "_lineHeight": 12,
@@ -1072,7 +1072,7 @@
     "_string": "军衔",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 10.625,
+    "_actualFontSize": 11.145833333333332,
     "_fontSize": 10,
     "_fontFamily": "Arial",
     "_lineHeight": 12,
@@ -1554,7 +1554,7 @@
     "_string": "100 / 100",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 10.625,
+    "_actualFontSize": 11.145833333333332,
     "_fontSize": 10,
     "_fontFamily": "Arial",
     "_lineHeight": 8,
@@ -1656,7 +1656,6 @@
     "nameLabel": {
       "__id__": 34
     },
-    "head": null,
     "clothNode": {
       "__id__": 6
     },

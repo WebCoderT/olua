@@ -3,8 +3,8 @@ import { IsIn, IsNumber, IsOptional, IsString, Max, Min, MinLength, MaxLength } 
 import { WorldMapEdgeRow, WorldMapNodeRow } from "../../../database/rows";
 
 /** 世界地图画布逻辑尺寸（与客户端弹窗画域同口径，WorldMapDialog.mapArea） */
-export const WORLD_MAP_CANVAS_WIDTH = 760;
-export const WORLD_MAP_CANVAS_HEIGHT = 560;
+export const WORLD_MAP_CANVAS_WIDTH = 660;
+export const WORLD_MAP_CANVAS_HEIGHT = 380;
 
 /** 线型：实线 / 虚线（#1470 拍板只有两种；连线 = 传送关系，触发逻辑归地图模块后续接） */
 export const WORLD_MAP_EDGE_STYLES = ["solid", "dashed"] as const;
@@ -15,7 +15,7 @@ export const WORLD_MAP_ID_MAX = 64;
 /**
  * 弧度上限（画布单位，绝对值）
  *
- * 只是防呆：画布 760×560，控制点偏出 ±400 已经绕到画布外，运营也不会那么拖。
+ * 只是防呆：画布 660×380，控制点偏出 ±400 已经绕到画布外，运营也不会那么拖。
  * 管理端 `WorldMapPage` 的 `CURVE_LIMIT` 是同值镜像（拖拽臂长在那边先钳一次）。
  */
 export const WORLD_MAP_EDGE_CURVE_LIMIT = 400;
@@ -25,7 +25,7 @@ export class WorldMapNodeDto {
   @ApiProperty({ description: "摆上画布的图（maps.map_id）" })
   mapId: string;
 
-  @ApiProperty({ description: "画布逻辑坐标 x（760×560，原点左上、y 轴向上）" })
+  @ApiProperty({ description: "画布逻辑坐标 x（660×380，原点左上、y 轴向上）" })
   x: number;
 
   @ApiProperty({ description: "画布逻辑坐标 y" })
@@ -90,13 +90,13 @@ export class WorldMapDto {
 
 /** 摆节点 / 挪节点入参（id = mapId，upsert 语义） */
 export class UpsertWorldMapNodeDto {
-  @ApiProperty({ description: "画布逻辑坐标 x（0–760）" })
+  @ApiProperty({ description: "画布逻辑坐标 x（0–660）" })
   @IsNumber({}, { message: "坐标 x 必须是数字" })
   @Min(0, { message: "坐标 x 不能小于画布左边界（0）" })
   @Max(WORLD_MAP_CANVAS_WIDTH, { message: `坐标 x 不能超出画布右边界（${WORLD_MAP_CANVAS_WIDTH}）` })
   x: number;
 
-  @ApiProperty({ description: "画布逻辑坐标 y（0–560）" })
+  @ApiProperty({ description: "画布逻辑坐标 y（0–380）" })
   @IsNumber({}, { message: "坐标 y 必须是数字" })
   @Min(0, { message: "坐标 y 不能小于画布下边界（0）" })
   @Max(WORLD_MAP_CANVAS_HEIGHT, { message: `坐标 y 不能超出画布上边界（${WORLD_MAP_CANVAS_HEIGHT}）` })

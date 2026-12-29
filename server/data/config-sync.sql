@@ -7004,19 +7004,19 @@ INSERT INTO "world_map_edges" ("id", "curve", "from_map_id", "style", "to_map_id
 
 -- ===== world_map_nodes（13 行）=====
 DELETE FROM "world_map_nodes";
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('97bf844f-8746-4f38-a9b6-c5f9a08775c0', 1796897660307, 410.5420560747663, 47.03329439252343);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('99158f7c-1451-47f2-aabc-5acb7f8b0b93', 1796897658845, 487.9626168224299, 174.883761682243);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('c23915b4-6560-4a84-ab8c-07fa1f66201d', 1796893768353, 448.8971962616822, 321.20151869158883);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('38b7e6a2-ff15-4247-ad05-197b0d6138cc', 1796897666592, 445.3457943925234, 479.5940420560748);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('3a9aa5bd-0abc-497a-a0c0-7b1df64b1bae', 1796893745157, 626.4672897196261, 306.99591121495325);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('08dd138a-1869-4648-a3bb-ccd71b69e936', 1796897661459, 383.55140186915884, 176.30432242990656);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('36166168-a87c-405a-af8d-7249917dcfe2', 1796897663948, 291.21495327102804, 191.22021028037386);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('f7b86d61-37fe-4df6-ad6e-3bbf7a3f6391', 1796897662751, 230.8411214953271, 281.4258177570093);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('5ebde82e-ffcb-489d-a1f7-4f96306a7e9f', 1796897670024, 321.75700934579436, 348.19217289719626);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('37b9c85d-9b47-4270-a9b6-9f2211e33943', 1796897668297, 262.803738317757, 458.99591121495325);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('efb61977-2758-494b-aacd-0b1379cdc363', 1798323222254, 644.8829098156452, 509.9380293971101);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('7f2de167-d245-46d1-aecb-a66abe74d38f', 1797452819399, 690, 395);
-INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('690d6387-8df3-4c65-ac71-30cc67f93eba', 1798323243040, 540.3687095166916, 353.16672894867963);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('97bf844f-8746-4f38-a9b6-c5f9a08775c0', 1796897660307, 356.52, 31.92);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('99158f7c-1451-47f2-aabc-5acb7f8b0b93', 1796897658845, 423.76, 118.67);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('c23915b4-6560-4a84-ab8c-07fa1f66201d', 1796893768353, 389.83, 217.96);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('38b7e6a2-ff15-4247-ad05-197b0d6138cc', 1796897666592, 386.75, 325.44);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('3a9aa5bd-0abc-497a-a0c0-7b1df64b1bae', 1796893745157, 544.04, 208.32);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('08dd138a-1869-4648-a3bb-ccd71b69e936', 1796897661459, 333.08, 119.64);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('36166168-a87c-405a-af8d-7249917dcfe2', 1796897663948, 252.9, 129.76);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('f7b86d61-37fe-4df6-ad6e-3bbf7a3f6391', 1796897662751, 200.47, 190.97);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('5ebde82e-ffcb-489d-a1f7-4f96306a7e9f', 1796897670024, 279.42, 236.27);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('37b9c85d-9b47-4270-a9b6-9f2211e33943', 1796897668297, 228.22, 311.46);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('efb61977-2758-494b-aacd-0b1379cdc363', 1798323222254, 560.03, 346.03);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('7f2de167-d245-46d1-aecb-a66abe74d38f', 1797452819399, 599.21, 268.04);
+INSERT INTO "world_map_nodes" ("map_id", "updated_at", "x", "y") VALUES ('690d6387-8df3-4c65-ac71-30cc67f93eba', 1798323243040, 469.27, 239.65);
 
 -- ===== titles（34 行）=====
 DELETE FROM "titles";
