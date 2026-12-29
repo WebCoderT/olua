@@ -49,14 +49,13 @@ const LEGACY_FOOT_UUID = "64228bff-2772-4b44-9a06-58a6e326913a";
 const NESTED_SHELL_PREFABS = [
   "AchievementDialog",
   "AnnouncementBoardDialog",
-  "CardCollectionDialog",
   "FashionDialog",
   "NpcShopDialog",
   "PartyDialog",
   "LotteryDialog",
   "LotteryResultDialog",
   "LeaderboardFrame", // #2202 运行时外壳统一换成空宿主，排行榜骨架也补内嵌真壳
-  // BagDialog / MapPreviewDialog / MapTeleportDialog / SkillListDialog / SkillDetailDialog / MallDialog / RoleInfoDialog / SettingsDialog / AutoUseDialog / AutoRecycleDialog / TitleWardrobeDialog / SoulWardrobeDialog / TitleUpgradeDialog / WarSoulDialog / RankUpgradeDialog / RebirthDialog / NobleDialog / MailDialog 已改为「根即整窗 + DialogCloseButton + Draggable」，不再内嵌真壳
+  // BagDialog / MapPreviewDialog / MapTeleportDialog / SkillListDialog / SkillDetailDialog / MallDialog / RoleInfoDialog / SettingsDialog / AutoUseDialog / AutoRecycleDialog / TitleWardrobeDialog / SoulWardrobeDialog / TitleUpgradeDialog / WarSoulDialog / RankUpgradeDialog / RebirthDialog / NobleDialog / MailDialog / CardCollectionDialog 已改为「根即整窗 + DialogCloseButton + Draggable」，不再内嵌真壳
   "SocialDialog",
   "WardrobeOverviewDialog",
   "WarehouseDialog",

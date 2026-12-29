@@ -236,7 +236,7 @@ export function applySkillSnapshot(snapshot: GameConfigSnapshot): void {
   applyStatusRows(snapshot.statuses);
 }
 
-/** 品质值 → 卡片收集分类键（与服务端 quality 1~5 同源；0/未知值归「全部」之外的第一档不展示） */
+/** 品质值 → 卡片收集分类键（与服务端 quality 1~5 同源；0/未知值不展示） */
 const CARD_QUALITY_CATEGORY = {
   1: "common",
   2: "rare",
