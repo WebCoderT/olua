@@ -10,7 +10,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 通用弹窗骨架组件（#1386 弹窗 prefab 化第一期 → #1857 批 4 公共段收进基类）
  *
  * 骨架本体是 `ui/features/shell/DialogFrame.prefab`（改版式在 Cocos 编辑器里改）：
- * 底板（VectorPlate，四角铆钉 + 金线 + 渐变）→ 标题栏拖拽柄 → 左上眉题 → 居中标题 +
+ * 底板（静态烘焙底板，四角铆钉 + 金线 + 渐变）→ 标题栏拖拽柄 → 左上眉题 → 居中标题 +
  * 44×1 短金线 → 右上关闭键。由 Game 场景静态注入；标准弹窗统一「本体 prefab 内嵌壳实例」
  * 后，标题与头部几何全烘在 `DialogFrame.prefab` 及各本体 prefab 的 override 里 ——
  * **代码对骨架零样式覆写**（#2263）：运行时只写标题 string 与行为接线，不再按
@@ -29,7 +29,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * prefab 结构的单一真相**（守点按它解析，不手抄节点名；prefab 改层级/重命名节点要同步这里）。
  *
  * #1863：运行时几何/配色读点已全部内联进组件
- * （面板皮肤 → VectorPlate、缺省尺寸 → dialog-builder.DIALOG_FRAME_SIZE），
+ * （面板皮肤 → 静态烘焙底板、缺省尺寸 → dialog-builder.DIALOG_FRAME_SIZE），
  * 头部几何不再有运行时读点 —— 原 `dialogFrame` 布局导出删除，只剩本契约。
  */
 export const dialogFramePrefab = {

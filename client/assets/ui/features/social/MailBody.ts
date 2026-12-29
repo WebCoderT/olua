@@ -1,5 +1,6 @@
 import { _decorator, Button, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../base/ToneButton";
+import CheckRow from "../shell/CheckRow";
 
 import { blockClickThrough } from "../../utils/input/UiHit";
 
@@ -86,6 +87,17 @@ export default class MailBody extends Component {
   /** `announcement` 的按钮组件 */
   public get announcement(): ToneButton | null {
     return this.announcementNode?.getComponent(ToneButton) ?? null;
+  }
+  /**
+   * 「领取后自动删除」勾选行（`CheckRow.prefab` 实例，文案与两态图标烘在 prefab 里）
+   *
+   * 由编辑器拖入后生效；未绑定时按未勾选处理（手动领取 / 一键领取后都不删）。
+   * 勾选态由 `CheckRow` 自己维护，`MailDialog` 只现取 `isChecked()`。
+   */
+  @property({ type: Node })
+  public autoDeleteToggleNode: Node | null = null;
+  public get autoDeleteToggle(): CheckRow | null {
+    return this.autoDeleteToggleNode?.getComponent(CheckRow) ?? null;
   }
 
   /** 邮件列表视口（Mask + ScrollView） */

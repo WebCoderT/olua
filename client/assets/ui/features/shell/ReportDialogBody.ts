@@ -8,7 +8,7 @@ const { ccclass, property } = _decorator;
 /**
  * 举报弹窗**本体** prefab 的节点契约（#1586 批 2c；#1885 自 configs/layout/dialogs/social.ts 迁入）
  *
- * 形态同确认框：整块弹窗（全屏遮罩 + `VectorPlate` 面板），不要 `editor_preview`。
+ * 形态同确认框：整块弹窗（全屏遮罩 + 静态烘焙底板面板），不要 `editor_preview`。
  * 类别页签节点已从 prefab 删除，提交类别固定取 `reportCategories` 第一项；
  * 补充说明的 `EditBox` **不在 prefab 里**（引擎自建 Label + DOM 覆盖层的既有坑），
  * prefab 只给 `reasonSlot` 槽位，运行时 `UiHelper.createInputBox` 建进去。

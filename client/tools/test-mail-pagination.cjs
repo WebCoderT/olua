@@ -91,6 +91,18 @@ check("MailDialog / MailBody / MailRow 零按名查节点", !/getChildByName/.te
 check("MailDialog 不套旧空宿主 / 内嵌壳", !/createStaticDialogHost|mountShellBody/.test(dialog));
 check("行内动态件全从 MailRow @property 读", ["titleLabel", "descLabel", "metaKindLabel", "metaTimeLabel", "actionLabel", "actionButton", "removeButton"].every((f) => new RegExp(`rowView\\.${f}`).test(dialog)));
 
+// ── G. 一键领取当前页 + 领取后自动删除 CheckRow ──
+const store = read("assets/ui/core/MailStore.ts");
+const onClaimAll = body("private async onClaimAll()");
+const onClaim = body("private async onClaim(id: string)");
+check("一键领取恒可点击（不按待领数置灰）", /view\.claimAll\?\.setInteractable\(true\)/.test(dialog) && !/setInteractable\(unclaimed\s*>\s*0\)/.test(dialog));
+check("一键领取只取当前页切片", /private visiblePageRows\(\)[\s\S]*?visible\.slice\(start,\s*start\s*\+\s*PAGE_SIZE\)/.test(dialog) && /this\.visiblePageRows\(\)\.filter\(\(mail\) => !mail\.claimed\)\.map\(\(mail\) => mail\.id\)/.test(onClaimAll));
+check("一键领取按当前页 id 逐封领取（不走服务端全量 claim-all）", /MailStore\.claimAll\(ids,\s*this\.isAutoDeleteChecked\(\)\)/.test(onClaimAll) && !/GameMailApi\.claimAll\(\{\}\)/.test(store));
+check("MailBody 声明自动删除 CheckRow @property", /autoDeleteToggleNode:\s*Node\s*\|\s*null/.test(mailBody) && /get autoDeleteToggle\(\):\s*CheckRow\s*\|\s*null/.test(mailBody));
+check("勾选态现取 CheckRow.isChecked()", /private isAutoDeleteChecked\(\):\s*boolean[\s\S]*?autoDeleteToggle\?\.isChecked\(\)/.test(dialog));
+check("手动领取勾选后直接删除", /const autoDelete = this\.isAutoDeleteChecked\(\)/.test(onClaim) && /if \(autoDelete\) \{\s*const removed = await MailStore\.remove\(id\)/.test(onClaim));
+check("自动删除走逐封领取+删除，每封独立且同步角色一次", /for \(const id of ids\)/.test(store) && /GameMailApi\.claim\(id\)/.test(store) && /if \(autoDelete\)/.test(store) && /GameMailApi\.remove\(id\)/.test(store) && /syncRoleAfterClaim\(\)/.test(store));
+
 if (failures === 0) {
   console.log("[mail-pagination] PASS");
 } else {
