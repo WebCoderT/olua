@@ -8,6 +8,7 @@ import { AuditTarget } from "../../common/decorators/audit-target.decorator";
 import { Permission } from "../../common/constants/permission";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { EQUIPMENT_SORT, EQUIPMENT_VARIANT_SORT, sortFieldNames } from "../../database/sort-specs";
+import { OCCUPATION_HINT, SEX_HINT } from "../../common/constants/game-enums";
 import { GameConfigService } from "./game-config.service";
 import {
   CreateEquipmentDto,
@@ -55,6 +56,10 @@ export class AdminEquipmentController {
       "**只收基础件**（如 `cloth_1`），变体（`cloth_1_p3s2`）在 `admin/equipment-variants` 单独管（管理端是列表里的「N 个变体」弹窗）。\n\n" +
       "`keyword` 模糊匹配 id 与名称；`slot` 按部位筛（" +
       EQUIPMENT_SLOT_KEYS.join(" / ") +
+      "）；`occupation` / `sex` 按职业与性别限制筛（" +
+      OCCUPATION_HINT +
+      " / " +
+      SEX_HINT +
       "）；`minLevel` / `maxLevel` 按穿戴需求等级段筛（均含端）。\n\n" +
       "`sellPrice` 是客户端条目的售卖价（0 = 不可售卖），**商城售价归商城定价管理**，不在这里。\n\n" +
       "每行带 `variantCount`（这件基础件有几个变体行，出厂 15 = 5 前缀 × 3 后缀）。\n\n" +
@@ -81,10 +86,13 @@ export class AdminEquipmentController {
       "返回装备总数与每个部位的件数，供管理端「按部位拆页签」用。\n\n" +
       "- 顺序 = `equipment_slots.sort_order`（与角色弹窗槽位排列、背包整理序同一份）。\n" +
       "- `equipments` 里出现但槽位表没有的部位补在末尾（`label` 退回 key）—— 历史脏数据也要点得到。\n" +
-      "- 件数为 0 的部位照样返回（页签上显示 0，而不是凭空少一个部位）。",
+      "- 件数为 0 的部位照样返回（页签上显示 0，而不是凭空少一个部位）。\n" +
+      "- `weaponTypes` 列出全部武器外形种类及各自件数（含 0 条），供武器分类下搜索栏右侧总览。\n" +
+      "- `weaponOccupations` 列出各职业下的武器件数（含 0 条），供武器页右侧第二行显示。\n" +
+      "- `clothOccupations` 列出各职业下的衣服件数（含 0 条），供衣服页职业数量总览显示。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
-  @ApiDataResponse(EquipmentSlotSummaryDto, { description: "总数 + 按部位的件数" })
+  @ApiDataResponse(EquipmentSlotSummaryDto, { description: "总数 + 按部位的件数 + 武器类型与职业武器 / 衣服数量清单" })
   summary(): EquipmentSlotSummaryDto {
     return this.gameConfigService.equipmentSlotSummary();
   }

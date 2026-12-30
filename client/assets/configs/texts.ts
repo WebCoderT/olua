@@ -478,6 +478,15 @@ export const uiTexts = {
   reject_equip_sex: "{sex}角色才能穿戴",
   /** 装备职业不符 */
   reject_equip_occupation: "职业不符，无法穿戴",
+  /** 装备详情「穿戴要求 · 职业」文案（与服务端 game-enums.OCCUPATION_LABELS 逐值一致） */
+  label_equip_occupation_1: "战士",
+  label_equip_occupation_2: "魔法师",
+  label_equip_occupation_3: "道士",
+  label_equip_occupation_4: "全职业",
+  /** 装备详情「穿戴要求 · 性别」文案（与服务端 game-enums.SEX_LABELS 逐值一致） */
+  label_equip_sex_1: "男",
+  label_equip_sex_2: "女",
+  label_equip_sex_3: "全性别",
   /** 地图配置不存在（服务端回 field=unknown：#859 起未知图直接拒） */
   reject_map_missing: "地图不存在",
   /** 副本地图不能当普通地图直接进（服务端回 field=dungeon） */

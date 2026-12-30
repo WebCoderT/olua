@@ -21,7 +21,7 @@ export function crossedRangeKeys(attributes: Record<RangeKey, { min: number; max
 }
 
 /** 数值输入统一口径：非负整数 */
-const toCount = (value: string) => Math.max(0, Math.floor(Number(value) || 0));
+export const toCount = (value: string) => Math.max(0, Math.floor(Number(value) || 0));
 
 /**
  * 标量行（有 maxHp 字段的配置才显示；怪物属性只有六项区间）

@@ -27,7 +27,7 @@
  * 不做「写操作后自动重拉」：**同步渲染的字典要求稳定**，随时变会让表格里的名字跳。
  */
 
-import { MONSTER_TIER_LABELS, OCCUPATION_LABELS, SEX_LABELS } from "../../../server/src/common/constants/game-enums";
+import { MONSTER_TIER_LABELS, OCCUPATION_LABELS, SEX_LABELS, WEAPON_TYPES } from "../../../server/src/common/constants/game-enums";
 import { gameDataApi } from "./endpoints";
 import type {
   Drug,
@@ -50,7 +50,7 @@ import type {
 } from "./models";
 
 // 枚举（代码即真源）：与客户端 types 逐值一致，直接从服务端常量转发，不另抄一份
-export { MONSTER_TIER_LABELS, OCCUPATION_LABELS, SEX_LABELS };
+export { MONSTER_TIER_LABELS, OCCUPATION_LABELS, SEX_LABELS, WEAPON_TYPES };
 
 /** 职业码 → 名（查不到原样显示码，不静静留空） */
 export function occupationLabel(code: string): string {
@@ -319,7 +319,7 @@ export function isAnimatedEquipmentIcon(icon?: string): boolean {
 }
 
 /**
- * 装备 id → 外观图集目录（`equipment/clothes/out/005`；管理端帧动画预览用）
+ * 装备 id → 外观图集目录（`equipment/clothes/0000002/out`；管理端帧动画预览用）
  *
  * 外观挂在基础件上（同款变体共用一套），变体 id 先剥回基础件再查。
  * 库里没配外观的装备返回空串 —— 调用方落回静态图标。
@@ -327,6 +327,22 @@ export function isAnimatedEquipmentIcon(icon?: string): boolean {
 export function equipmentOutAtlas(id: string): string {
   const base = equipmentBaseId(id);
   return variants.get(base ?? "")?.outAtlas ?? bases.get(base ?? "")?.outAtlas ?? "";
+}
+
+/**
+ * 外观字段是否还是「按方向分子目录 + d0_00.png 站立帧」的老布局
+ *
+ * 新套装统一为 `equipment/<部位>/<套装>/{icon,in,out}`：末段固定 `in` / `out`，
+ * 外观是整表 `out.plist` + `out.png`，**没有 `/stand/stand` 子目录、也没有 `d0_` 帧前缀**。
+ * 列表 / 实体图鉴过去只要 `outAtlas` 非空就拼 `${outAtlas}/stand` 并筛 `d0`，
+ * 新衣服因此取不到任何帧、连 `icon.png` 都不显示 —— 只有老布局才走站立动画，
+ * 新布局一律退回静态 `icon`。
+ */
+export function hasLegacyStandAtlas(outAtlas?: string | null): boolean {
+  if (!outAtlas) return false;
+  const base = outAtlas.replace(/\/+$/, "");
+  const leaf = base.slice(base.lastIndexOf("/") + 1);
+  return leaf !== "in" && leaf !== "out";
 }
 
 /** 全部装备 id（基础件 + 全部前后缀变体，与角色身上穿的 id 同一形态） */

@@ -2,14 +2,14 @@
  * 内观对齐工作台的几何模型（#523）
  *
  * 与外观（`equipAlign/model.ts`）的区别只有一处：**只有一个朝向**。
- * 所以这里没有「格子 × 8 方向」，而是以 `in_show_slot`（300×310）中心为原点的视图 ——
+ * 所以这里没有「格子 × 8 方向」，而是以 `in_show_slot`（200×260）底边中点锚点为原点的视图 ——
  * 页面画的每一个像素都能直接换算成游戏里的内观坐标，改出来的数字就是 `inPosition` / `inScaleX` / `inScaleY`。
  *
  * 坐标约定（与 Cocos / 客户端 `RoleInShowView` 一致）：
- *   - 工作台坐标：原点 = `RoleInfoDialog.prefab` 里 `in_show_slot`（300×310）的中心，
- *     y **向上**；衣服 / 武器的 `inPosition` 就是这套坐标（它们挂在 in_show_slot 下）；
- *   - `cloth_in_show` / `weapon_in_show` 的 UITransform 锚点是**底边中点 (0.5, 0)**，
- *     所以 `inPosition` 指向节点框的**底边中点**（prefab 默认 (0, -155) 即框底）；
+ *   - 工作台坐标：原点 = `RoleInfoDialog.prefab` 里 `in_show_slot`（200×260）的**底边中点锚点 (0.5, 0)**，
+ *     y **向上**，框中心在 (0, 130)；`inPosition` 就是这套坐标（三层内观节点挂在 in_show_slot 下）；
+ *   - `no_cloth_in_show` / `cloth_in_show` / `weapon_in_show` 的 UITransform 锚点是**底边中点 (0.5, 0)**，
+ *     所以 `inPosition` 指向节点框的**底边中点**（prefab 默认 (0, 0) 即框底）；
  *   - 节点框中心 = `inPosition` + (0, 画布高 × inScaleY / 2)；
  *     内容中心 = 节点框中心 + `spriteOffset`（y 向上，两轴各自乘缩放）；
  *   - 屏幕坐标 y 向下，所以只在最后一步 `toScreen` 取反 —— 中间计算全在工作台坐标里做，
@@ -65,13 +65,15 @@ export interface ViewRect {
   height: number;
 }
 
-/** 内观条目（清单里的衣服 / 武器 / 时装） */
+/** 内观条目（清单里的裸模 / 衣服 / 武器 / 时装） */
 export interface InItem {
   id: string;
-  kind: "cloth" | "weapon" | "fashion";
+  kind: "role" | "cloth" | "weapon" | "fashion";
   key: string;
   label: string;
-  /** 内观图集路径（`equipment/clothes/in/005`），为空 = 没有内观素材 */
+  /** 性别码 1 男 / 2 女 / 0 全性别；衣服 / 武器据此自动匹配参考裸模 */
+  sex?: string;
+  /** 内观静态图路径（`equipment/clothes/0000002/in`、`role/boy/in`），为空 = 没有内观素材 */
   inPath: string;
   base: InGeometry;
 }
@@ -89,6 +91,7 @@ export function itemsFromCatalog(
         kind,
         key: entry.key,
         label: entry.label,
+        sex: entry.sex,
         inPath: entry.in ?? "",
         base: {
           inScaleX: entry.inScale[0] > 0 ? entry.inScale[0] : 1,
@@ -114,6 +117,36 @@ export function itemsFromFashions(list: CatalogLike[]): InItem[] {
       kind: "fashion" as const,
       key: entry.key,
       label: entry.label,
+      sex: entry.sex,
+      inPath: entry.in ?? "",
+      base: {
+        inScaleX: entry.inScale[0] > 0 ? entry.inScale[0] : 1,
+        inScaleY: entry.inScale[1] > 0 ? entry.inScale[1] : 1,
+        inPosition: [Number(entry.inPosition[0]) || 0, Number(entry.inPosition[1]) || 0] as Vec2,
+        manual: true,
+      },
+    }));
+}
+
+/** 裸模清单条目的形状（静态清单 `catalog.role`，id 为性别码 1 / 2） */
+export interface CatalogRoleLike {
+  id: string;
+  label: string;
+  in?: string;
+  inScale: [number, number];
+  inPosition: Vec2;
+}
+
+/** 静态清单的裸模 → 内观条目（id 形如 `role:1` / `role:2`，与外观 / 内观覆盖表同源） */
+export function itemsFromRoles(list: CatalogRoleLike[]): InItem[] {
+  return list
+    .filter((entry) => Boolean(entry.in))
+    .map((entry) => ({
+      id: `role:${entry.id}`,
+      kind: "role" as const,
+      key: entry.id,
+      label: entry.label,
+      sex: entry.id,
       inPath: entry.in ?? "",
       base: {
         inScaleX: entry.inScale[0] > 0 ? entry.inScale[0] : 1,
@@ -128,6 +161,7 @@ export function itemsFromFashions(list: CatalogLike[]): InItem[] {
 export interface CatalogLike {
   key: string;
   label: string;
+  sex?: string;
   in?: string;
   inScale: [number, number];
   inPosition: Vec2;
@@ -193,7 +227,7 @@ export function boxToScreen(view: ViewRect, k: number, box: Box): ScreenRect {
   return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
 
-/** 视图窗口：以 300×310 的 in_show_slot 基准框为准加一圈边距（不取弹窗背景） */
+/** 视图窗口：以 200×260 的 in_show_slot 基准框为准加一圈边距（不取弹窗背景） */
 export function viewOfDisplayRect(displayRect: { center: Vec2; size: [number, number] }, margin = 100): ViewRect {
   const w = displayRect.size[0];
   const h = displayRect.size[1];
@@ -205,16 +239,16 @@ export function viewOfDisplayRect(displayRect: { center: Vec2; size: [number, nu
   };
 }
 
-/** 武器高度相对参照衣服轮廓的倍数（只用来定初值缩放） */
+/** 武器高度相对裸模轮廓的倍数（只用来定初值缩放） */
 export const IN_WEAPON_HEIGHT_RATIO = 1.15;
 
 export type { DisplayRect, NormalizedPoint, WorkbenchPoint } from "./points";
 export { pointToNormalized, pointsToWorkbench } from "./points";
 
 /**
- * 按「第一件衣服」的高度给武器一个初值，落点用**用户指定的通用手位**
+ * 按**裸模**的高度给武器一个初值，落点用**用户指定的通用手位**
  *
- * 缩放取参照衣服轮廓高 × 1.15；手位不再从衣服轮廓推算（通用点位与衣服无关），
+ * 缩放取裸模轮廓高 × 1.15；手位不从裸模轮廓推算（通用点位与装备无关），
  * 所以换哪件衣服、选中谁，手位都不变 —— 用户指定在哪里，武器初值就贴在哪里。
  * 返回的两轴缩放相同，位置是底边中点锚点。
  */

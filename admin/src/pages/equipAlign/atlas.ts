@@ -172,9 +172,67 @@ export function measureSolid(atlas: Atlas, frameName: string): SolidBox | null {
   return box;
 }
 
-/** 帧名：`d<方向下标>_<帧号>`（客户端 AnimationHelper 同一命名） */
+/** 老外观帧名：`d<方向下标>_<帧号>`（客户端 AnimationHelper 同一命名） */
 export function frameNameOf(directionIndex: number, frameIndex = 0): string {
   return `d${directionIndex}_${String(frameIndex).padStart(2, "0")}.png`;
+}
+
+/** 图集里出现的纯数字帧号（如 `00000.png` → 0） */
+function numericFrameNumbers(atlas: Atlas): number[] {
+  const numbers: number[] = [];
+  for (const name of atlas.frames.keys()) {
+    const match = /^(\d+)\.png$/i.exec(name);
+    if (match) numbers.push(Number(match[1]));
+  }
+  return numbers;
+}
+
+/** 图集是否同时含 0 起与 +600 起两套整表帧（武器男女合表：832 帧 = 男 416 + 女 416） */
+export function hasDualSexFrames(atlas: Atlas): boolean {
+  const numbers = numericFrameNumbers(atlas);
+  return numbers.some((n) => n < 600) && numbers.some((n) => n >= 600);
+}
+
+/**
+ * 取整表帧号基准（与客户端 `animationFrameBases` / `FEMALE_FRAME_OFFSET` 同口径）
+ *
+ * - 单一一套帧（男款 0..595 或女款 600..1195）：按实际最小帧号是否 ≥600 推 0 / 600；
+ * - 男女合表（武器 0..1195 同一张 plist）：按预览性别选 0（男）或 600（女）。
+ *
+ * 不传 `sex` 时合表按男款 0 起，保持旧调用语义不变。
+ */
+export function frameBaseOf(atlas: Atlas, sex?: string): number {
+  const numbers = numericFrameNumbers(atlas);
+  if (!numbers.length) return 0;
+  const hasLow = numbers.some((n) => n < 600);
+  const hasHigh = numbers.some((n) => n >= 600);
+  if (hasLow && hasHigh) return sex === "2" ? 600 : 0;
+  return Math.min(...numbers) >= 600 ? 600 : 0;
+}
+
+/**
+ * 站立帧名：老布局用 `d<dir>_<i>.png`，新衣服整表用 `000<dir*8+i>.png`
+ *
+ * 新衣服与男女裸模的 `out.plist` 都是 416 帧整表（站立每方向 4 帧、按 8 个方向成组间隔 8），
+ * 没有 `d0_00.png` 这种按方向命名的帧；女款（role/girl 与女衣服）整体 +600 起编号，
+ * 武器则是男女合表（0..595 男 + 600..1195 女），所以用 `frameBaseOf` 按性别推基准，
+ * 再取「基准 + 方向 × 8 + 帧序」。写死 0 会让女款或女武器画布全空/播错性别。
+ */
+export function standFrameNameOf(atlas: Atlas, directionIndex: number, frameIndex = 0, sex?: string): string {
+  const legacy = frameNameOf(directionIndex, frameIndex);
+  if (atlas.frames.has(legacy)) return legacy;
+  const frameNumbers = numericFrameNumbers(atlas);
+  if (frameNumbers.length) {
+    const base = frameBaseOf(atlas, sex);
+    const withBase = `${String(base + directionIndex * 8 + frameIndex).padStart(5, "0")}.png`;
+    if (atlas.frames.has(withBase)) return withBase;
+    const minBase = Math.min(...frameNumbers);
+    const withMin = `${String(minBase + directionIndex * 8 + frameIndex).padStart(5, "0")}.png`;
+    if (atlas.frames.has(withMin)) return withMin;
+    const zeroBase = `${String(directionIndex * 8 + frameIndex).padStart(5, "0")}.png`;
+    if (atlas.frames.has(zeroBase)) return zeroBase;
+  }
+  return legacy;
 }
 
 /**

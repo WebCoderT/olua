@@ -32,6 +32,7 @@ export const GOOD_DETAIL_ROW_LABELS: GoodDetailRowLabel[] = [
   { key: "level", label: "等级" },
   { key: "slot", label: "部位" },
   { key: "occupation", label: "职业" },
+  { key: "sex", label: "性别" },
   { key: "recyclePrice", label: "回收价" },
   { key: "bound", label: "状态" },
   { key: "tags", label: "标签" },
@@ -76,6 +77,32 @@ const LABEL_BY_KEY = new Map<string, string>(GOOD_DETAIL_ROW_LABELS.map((row) =>
 
 export function goodDetailRowLabel(key: string): string {
   return LABEL_BY_KEY.get(key) ?? key;
+}
+
+/**
+ * 战斗属性词条：这些行只有在数值全为 0 时隐藏。
+ * 等级 / 回收价 / 冷却时间 / 剩余时间等通用信息行不走这张表，仍照常显示。
+ */
+export const GOOD_DETAIL_ATTRIBUTE_KEYS = new Set([
+  "physicalAttack",
+  "magicAttack",
+  "taoistAttack",
+  "maxHp",
+  "maxMp",
+  "physicalDefense",
+  "magicDefense",
+  "taoistDefense",
+  "hpRecover",
+  "critRate",
+  "critDamage",
+  "defIgnore",
+  "combat",
+]);
+
+/** 属性展示串是否为 0（单值 0 / 0% 或区间两端都是 0；0 - 5 这类仍算有值） */
+export function isZeroAttributeValue(value: string): boolean {
+  const text = value.trim();
+  return /^0%?$/.test(text) || /^0%?\s*-\s*0%?$/.test(text);
 }
 
 /**

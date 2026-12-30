@@ -3,7 +3,7 @@
  * 状态详情迁移到统一详情弹窗（GoodDetailDialog.prefab）守点
  *
  * 只校验逻辑接线，不锁具体外观数值：
- * 1. AttrRow.prefab 的 key / value Label 已删：GoodDetailBody 不再生成或刷新属性行；
+ * 1. AttrRow.prefab 的 key / value 两枚 TextLabel 已接回：GoodDetailBody 按 rows 生成并可单独刷新属性行；
  * 2. dialog-builder 不再导出 updateHoverDetailRow，但保留 hideDelayMs 选项（0 = 移出立即收起）；
  * 3. HoverTipManager.bindStatusHover 走 bindGoodHoverDetail + buildEntityDetail，
  *    tick 每帧只判到期收起，归零 / hide 时收起并解绑；
@@ -20,6 +20,8 @@ const path = require("node:path");
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const REPO_ROOT = path.resolve(PROJECT_ROOT, "..");
 const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+const texts = read("client/assets/configs/texts.ts");
+const textsHas = (key, value) => new RegExp(`^\\s*${key}: "${value}",`, "m").test(texts);
 
 let failures = 0;
 const check = (ok, label, detail = "") => {
@@ -29,14 +31,52 @@ const check = (ok, label, detail = "") => {
 };
 
 try {
-  console.log("— 一、GoodDetailBody 属性行已删 —");
+  console.log("— 一、GoodDetailBody 属性行已接回 —");
   const body = read("client/assets/ui/features/item/GoodDetailBody.ts");
-  check(!/public updateRowValue\(/.test(body), "GoodDetailBody 不再暴露 updateRowValue");
-  check(!/GoodDetailRowView\.instantiate|keyLabel|valueLabel/.test(body), "不再生成或写属性行的 key / value Label");
-  check(/contentBody\.active = false/.test(body), "属性容器清空后隐藏");
+  const rowView = read("client/assets/ui/features/item/GoodDetailRowView.ts");
+  check(/public updateRowValue\(/.test(body), "GoodDetailBody 暴露 updateRowValue 供逐行刷新");
+  check(/GoodDetailRowView\.instantiate\(\)/.test(body) && /\.apply\(goodDetailRowLabel\(row\.key\), row\.value, row\.color\)/.test(body), "按 rows 动态生成属性行并填 key / value");
+  check(/contentBody\.active = visibleRows\.length > 0/.test(body), "有可见属性行时显示容器，无行隐藏");
+  const rowLabels = read("client/assets/configs/good-detail-rows.ts");
+  check(
+    /GOOD_DETAIL_ATTRIBUTE_KEYS = new Set\(\[[\s\S]*?"physicalAttack"[\s\S]*?"combat"/.test(rowLabels) &&
+      /export function isZeroAttributeValue\(value: string\): boolean[\s\S]*?\^0%\?\$[\s\S]*?\^0%\?\\s\*-\\s\*0%\?\$/.test(rowLabels),
+    "定义了战斗属性 key 集合与 0 值判定（单值 / 区间）",
+  );
+  check(
+    /const visibleRows = \(data\.rows \?\? \[\]\)\.filter\([\s\S]*?GOOD_DETAIL_ATTRIBUTE_KEYS\.has\(row\.key\) && isZeroAttributeValue\(row\.value\)[\s\S]*?for \(const row of visibleRows\)/.test(body),
+    "数值全为 0 的战斗属性词条不生成行，等级 / 回收价 / 剩余时间等非属性行不受影响",
+  );
+  check(/GoodDetailRowView\.setPrefab\(this\.goodDetailRowPrefab\)/.test(read("client/assets/ui/Game.ts")), "Game 场景注入属性行 prefab");
+  check(
+    /\{ key: "occupation", label: "职业" \}[\s\S]*?\{ key: "sex", label: "性别" \}/.test(rowLabels),
+    "属性行表含穿戴要求职业 / 性别两行",
+  );
+  const builder = read("client/assets/ui/helpers/parts/dialog-builder.ts");
+  check(
+    /EQUIPMENT_OCCUPATION_TEXT_KEYS\[good\.occupation\]/.test(builder) &&
+      /rows\.push\(\{ key: "occupation", value: occupationKey \? getText\(occupationKey\) : good\.occupation \}\)/.test(builder) &&
+      /EQUIPMENT_SEX_TEXT_KEYS\[good\.sex\]/.test(builder) &&
+      /rows\.push\(\{ key: "sex", value: sexKey \? getText\(sexKey\) : good\.sex \}\)/.test(builder),
+    "装备详情按 equipment.occupation / equipment.sex 显示穿戴要求",
+  );
+  // 穿戴要求文案与服务端 game-enums 的 OCCUPATION_LABELS / SEX_LABELS 逐值一致
+  const enums = read("server/src/common/constants/game-enums.ts");
+  const occupationBlock = /export const OCCUPATION_LABELS[\s\S]*?\};/.exec(enums)?.[0] ?? "";
+  const sexBlock = /export const SEX_LABELS[\s\S]*?\};/.exec(enums)?.[0] ?? "";
+  for (const matched of occupationBlock.matchAll(/"(\d)"\s*:\s*"([^"]+)"/g)) {
+    check(textsHas(`label_equip_occupation_${matched[1]}`, matched[2]), `职业 ${matched[1]} 文案与服务端一致（${matched[2]}）`);
+  }
+  for (const matched of sexBlock.matchAll(/"(\d)"\s*:\s*"([^"]+)"/g)) {
+    check(textsHas(`label_equip_sex_${matched[1]}`, matched[2]), `性别 ${matched[1]} 文案与服务端一致（${matched[2]}）`);
+  }
+  check(
+    /static instantiate\(\): Node/.test(rowView) &&
+      /@property\(\{ type: Label \}\)\s+public keyLabel[\s\S]*?@property\(\{ type: Label \}\)\s+public valueLabel[\s\S]*?key\.string = keyText;[\s\S]*?value\.string = valueText/.test(rowView),
+    "属性行组件以可序列化 @property 绑定并填 prefab 中烘好的两枚 TextLabel",
+  );
 
   console.log("— 二、dialog-builder 悬停复用入口 —");
-  const builder = read("client/assets/ui/helpers/parts/dialog-builder.ts");
   check(!/export function updateHoverDetailRow/.test(builder), "不再导出 updateHoverDetailRow");
   check(/hideDelayMs\?: number/.test(builder) && /const hideDelayMs = options\?\.hideDelayMs \?\? HOVER_DETAIL_HIDE_DELAY_MS/.test(builder), "bindGoodHoverDetail 支持自定义收起延迟");
   check(/if \(hideDelayMs <= 0\) \{\s*hideNow\(\);\s*return;\s*\}/.test(builder), "hideDelayMs=0 时 MOUSE_LEAVE 立即收起");
@@ -58,7 +98,7 @@ try {
   check(/onShow: \(\) => \{[\s\S]*?this\.detachStatus = detach;[\s\S]*?this\.statusRemainingProvider = provider;/.test(bindStatusBody), "真正悬停展示时才登记当前图标");
   check(/buildEntityDetail\(\s*\{ icon: status\.icon \}/.test(manager), "状态详情复用 buildEntityDetail 组装头部与属性行");
   check(/\{ key: "remaining", value: this\.remainingValue\(seconds\) \}/.test(manager), "状态详情只显示 remaining 行");
-  check(/static tick\(\)[\s\S]*?\}[\s\S]*?static remainingValue/.test(manager) && !/updateHoverDetailRow/.test(manager), "tick 不逐帧刷文案（属性行节点已删）");
+  check(/static tick\(\)[\s\S]*?\}[\s\S]*?static remainingValue/.test(manager) && !/updateHoverDetailRow/.test(manager), "tick 只判到期收起，不逐帧重建属性行");
   check(/if \(this\.statusRemainingProvider\(\) <= 0\) this\.hide\(\);/.test(manager), "状态到期立即收起");
   check(/static hide\(\)[\s\S]*?if \(this\.detachStatus\) \{\s*this\.detachStatus\(\);/.test(manager), "hide 解绑状态详情监听");
   check(/static remainingValue\(seconds: number\)[\s\S]*?hover_row_seconds_value[\s\S]*?hover_row_ready_value/.test(manager), "remaining 行文案走 value-only key");
@@ -72,7 +112,6 @@ try {
   check(/NODE_DESTROYED[\s\S]*?detachHover\(\);[\s\S]*?HoverTipManager\.hide\(\)/.test(statusBar), "图标销毁解绑自身监听并清管理器刷新状态");
 
   console.log("— 五、文案与保留范围 —");
-  const texts = read("client/assets/configs/texts.ts");
   check(/hover_row_seconds_value: "\{seconds\} 秒"/.test(texts) && /hover_row_ready_value: "就绪"/.test(texts), "属性行 value 文案不带前缀");
   check(/hover_row_permanent_value: "永久"/.test(texts), "永久状态文案为「永久」");
   const nobleDialog = read("client/assets/ui/features/growth-noble/NobleDialog.ts");

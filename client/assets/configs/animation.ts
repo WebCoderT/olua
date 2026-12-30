@@ -213,22 +213,90 @@ monsterActionSpecs.forEach((spec) => {
 });
 
 /**
+ * 新整表素材的动作帧规格（一套一目录 + `out.png` / `out.plist`，不再按动作分子目录）
+ *
+ * 男 / 女裸模（`role/boy`、`role/girl`）与新衣服 / 武器（`equipment/<树>/<套装>/out`）都是这一种布局：
+ * 一张 2048×2048 整表只打非空帧，帧名 `00000.png`…；每个动作按 8 方向顺序排，
+ * 方向之间按 `frameStride` 跳开（不足 stride 的尾数是被排除的空帧），动作段之间也留空号。
+ * 与 `monsterActionSpecs` 同构，0 起计数；`role/girl` 的 +600 全局帧号由 animationFrameBases 减掉。
+ *
+ * 动作名映射到现有 ACTION 枚举（与装备预览里的 11 段一致）：
+ * - `TEST1` = 其他（每方向 1 帧）；`TEST3` = 蹲下（每方向 2 帧）；
+ * - `ATTACK_FAR` = 蓄力攻击；`ATTACK_SKILL_1` = 跳跃攻击；`A1` = 远程攻击。
+ * 共 11 段 × 8 方向 = 88 个片段，帧号集合恰好覆盖 416 个非空帧（零重叠）。
+ */
+export interface RoleWholeAtlasSpec {
+  action: ACTION;
+  /** 该动作段首帧号（相对基准） */
+  start: number;
+  /** 每方向帧数 */
+  frames: number;
+  /** 方向之间的帧号步长 */
+  frameStride: number;
+}
+
+export const roleWholeAtlasSpecs: RoleWholeAtlasSpec[] = [
+  { action: ACTION.STAND, start: 0, frames: 4, frameStride: 8 },
+  { action: ACTION.WALK, start: 64, frames: 6, frameStride: 8 },
+  { action: ACTION.RUN, start: 128, frames: 6, frameStride: 8 },
+  { action: ACTION.TEST1, start: 192, frames: 1, frameStride: 1 },
+  { action: ACTION.ATTACK_NEAR, start: 200, frames: 6, frameStride: 8 },
+  { action: ACTION.ATTACK_FAR, start: 264, frames: 6, frameStride: 8 },
+  { action: ACTION.ATTACK_SKILL_1, start: 328, frames: 8, frameStride: 8 },
+  { action: ACTION.A1, start: 392, frames: 6, frameStride: 8 },
+  { action: ACTION.TEST3, start: 456, frames: 2, frameStride: 2 },
+  { action: ACTION.INJURED, start: 472, frames: 3, frameStride: 8 },
+  { action: ACTION.DIE, start: 536, frames: 4, frameStride: 8 },
+];
+
+/** 新整表（角色裸模 / 新衣服 / 武器）动作名 → 帧号数组，0 起；切割时先减目录帧号基准 */
+export const roleWholeAnimation = new Map<string, number[]>();
+roleWholeAtlasSpecs.forEach((spec) => {
+  directions.forEach((direction, directionIndex) => {
+    const directionStart = spec.start + directionIndex * spec.frameStride;
+    roleWholeAnimation.set(
+      getAnimationName(spec.action, direction),
+      Array.from({ length: spec.frames }, (_, frameIndex) => directionStart + frameIndex),
+    );
+  });
+});
+
+/**
  * 帧号基准（按目录）
  *
  * 素材导出时若与另一套**全局连续编号**（如 role/girl 的帧号整体是 role/boy 的 +600，
  * 且两套的空帧位置一一对称），就在这里声明基准值；切割片段时先把帧号减去基准再匹配动作区间
- * —— roleAnimationMap / monsterAnimation 恒按 **0 起**划分，不减基准则该目录一个片段都切不出来
- * （外观整片空白，且是静默失效）。
+ * —— roleAnimationMap / roleWholeAnimation / monsterAnimation 恒按 **0 起**划分，
+ * 不减基准则该目录一个片段都切不出来（外观整片空白，且是静默失效）。
  *
  * 未登记的目录基准为 0（帧号从 0 起的常规素材无需登记）；取用统一走 getAnimationFrameBase。
  */
 export const animationFrameBases = new Map<string, number>();
 
-animationFrameBases.set("role/girl", 600);
+/** 女款素材相对男款的全局帧号偏移（role/girl 与全部女款衣服整表均从 600 起） */
+export const FEMALE_FRAME_OFFSET = 600;
 
-/** 取目录的帧号基准（未登记为 0） */
-export function getAnimationFrameBase(dirSrc: string): number {
-  return animationFrameBases.get(dirSrc) ?? 0;
+animationFrameBases.set("role/girl", FEMALE_FRAME_OFFSET);
+
+/**
+ * 取目录的帧号基准（显式登记优先；未登记时可按整表实际帧号自动推断）
+ *
+ * 女款衣服与 `role/girl` 共用 +600 的全局连续编号，但目录名成百上千、
+ * 且不能按套装编号奇偶猜（`0000381` / `0000471` 编号为奇数、帧号却从 0 起是男款），
+ * 所以整表切片段时把实际帧号传进来，用最小帧号向下取 `FEMALE_FRAME_OFFSET` 的整数倍：
+ * 0 起 → 0、600 起 → 600；即便 600 首帧在素材里缺失（最小 601）也仍推得 600。
+ * 不传帧号时维持原语义（未登记为 0），供已有调用与单测直接使用。
+ */
+export function getAnimationFrameBase(dirSrc: string, frameNumbers?: Iterable<number>): number {
+  const registered = animationFrameBases.get(dirSrc);
+  if (registered !== undefined) return registered;
+  if (!frameNumbers) return 0;
+  let min = Infinity;
+  for (const index of frameNumbers) {
+    if (Number.isFinite(index) && index < min) min = index;
+  }
+  if (!Number.isFinite(min)) return 0;
+  return Math.floor(min / FEMALE_FRAME_OFFSET) * FEMALE_FRAME_OFFSET;
 }
 
 /**

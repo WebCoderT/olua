@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
 import { ACQUIRE_CHANNEL_LABELS, AcquireChannel, SkillOwnerValue } from "../../common/constants/game-config";
+import { ROLE_OCCUPATION_CODES, WEAPON_TYPES } from "../../common/constants/game-enums";
 import { ICON_DISPLAY_KIND } from "../../common/constants/icon-display";
 import { BizException } from "../../common/errors/biz.exception";
 
@@ -940,6 +941,9 @@ export class GameConfigService {
       size: query.size ?? DEFAULT_PAGE_SIZE,
       keyword: query.keyword,
       slot: query.slot,
+      occupation: query.occupation,
+      sex: query.sex,
+      weaponType: query.weaponType,
       minLevel: query.minLevel,
       maxLevel: query.maxLevel,
       sort: query.sort,
@@ -965,6 +969,7 @@ export class GameConfigService {
       description: dto.description ?? existing.description,
       occupation: dto.occupation ?? existing.occupation,
       sex: dto.sex ?? existing.sex,
+      weapon_type: dto.weaponType ?? existing.weapon_type,
       icon: dto.icon ?? existing.icon,
       icon_offset_x: dto.iconOffsetX ?? existing.icon_offset_x,
       icon_offset_y: dto.iconOffsetY ?? existing.icon_offset_y,
@@ -1007,7 +1012,28 @@ export class GameConfigService {
       if (slots.some((slot) => slot.slot === row.slot)) continue;
       slots.push({ slot: row.slot, label: row.slot, count: row.count });
     }
-    return { total: slots.reduce((sum, slot) => sum + slot.count, 0), slots };
+    // 武器外形种类全清单（管理端武器页签搜索栏右侧总览，含 0 条的类型）
+    const countedWeaponTypes = this.equipments.countByWeaponType();
+    const weaponTypeCounts = new Map(countedWeaponTypes.map((row) => [row.type, row.count]));
+    const weaponTypes = WEAPON_TYPES.map((type) => ({ type, count: weaponTypeCounts.get(type) ?? 0 }));
+    for (const row of countedWeaponTypes) {
+      if (!row.type || weaponTypes.some((item) => item.type === row.type)) continue;
+      weaponTypes.push({ type: row.type, count: row.count });
+    }
+    const weaponOccupations = this.occupationCountsOf(this.equipments.countWeaponOccupations());
+    const clothOccupations = this.occupationCountsOf(this.equipments.countClothOccupations());
+    return { total: slots.reduce((sum, slot) => sum + slot.count, 0), slots, weaponTypes, weaponOccupations, clothOccupations };
+  }
+
+  /** 职业件数盘点：OCCUPATION_LABELS 全列（含 0 条），库里多出来的职业码补在末尾 */
+  private occupationCountsOf(counted: Array<{ occupation: string; count: number }>): Array<{ occupation: string; count: number }> {
+    const map = new Map(counted.map((row) => [row.occupation, row.count]));
+    const result = ROLE_OCCUPATION_CODES.map((occupation) => ({ occupation, count: map.get(occupation) ?? 0 }));
+    for (const row of counted) {
+      if (result.some((item) => item.occupation === row.occupation)) continue;
+      result.push({ occupation: row.occupation, count: row.count });
+    }
+    return result;
   }
 
   /**
@@ -1042,6 +1068,7 @@ export class GameConfigService {
       label: dto.label.trim(),
       occupation: dto.occupation ?? template?.occupation ?? "4",
       sex: dto.sex ?? template?.sex ?? "3",
+      weapon_type: dto.weaponType ?? template?.weapon_type ?? "",
       description: dto.description ?? template?.description ?? "",
       icon: dto.icon ?? template?.icon ?? "",
       icon_offset_x: template?.icon_offset_x ?? 0,

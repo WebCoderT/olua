@@ -4,7 +4,7 @@ import { PageHeader } from "../components/PageHeader";
 import { Button, Card, Field, Input, Spinner } from "../components/ui";
 import catalogJson from "../data/equip-align.catalog.json";
 import type { Atlas } from "./equipAlign/atlas";
-import { frameNameOf, measureSolid } from "./equipAlign/atlas";
+import { measureSolid, standFrameNameOf } from "./equipAlign/atlas";
 import { loadAtlas, probeAtlas } from "./equipAlign/assets";
 import type { LibraryEquipment } from "./equipAlign/equipment-source";
 import { useLibraryEquipments } from "./equipAlign/equipment-source";
@@ -76,13 +76,10 @@ interface CatalogRole {
 interface Catalog {
   generatedBy: string;
   directions: string[];
-  /** 角色体型 / 碰撞盒（工作台画「碰撞盒」参考框用；与客户端 roleBody 同一份） */
+  /** 客户端外观显示尺寸（工作台画 40×70 基准框用；与客户端 roleBody.size 同一份） */
   body?: {
     width: number;
     height: number;
-    colliderWidth: number;
-    colliderHeight: number;
-    colliderOffset: Vec2;
   };
   role: CatalogRole[];
 }
@@ -97,6 +94,8 @@ interface WorkItem {
   kind: Kind;
   key: string;
   label: string;
+  /** 性别码：1 男 / 2 女 / 0 全性别（衣服据此自动匹配 role:1 / role:2） */
+  sex?: string;
   atlas: string;
   base: Geometry;
 }
@@ -129,6 +128,7 @@ function libraryItems(list: LibraryEquipment[], kind: "cloth" | "weapon" | "fash
       kind,
       key: item.key,
       label: item.label,
+      sex: item.sex,
       atlas: item.atlas,
       base: geometryFromCatalog(item, true),
     }));
@@ -149,7 +149,7 @@ const KIND_LABELS: Record<Kind, string> = { role: "裸模", cloth: "衣服", wea
 const DRAFT_KEY = "olua.equipAlign.drafts.v1";
 const PREFS_KEY = "olua.equipAlign.prefs.v1";
 
-const DEFAULT_GUIDES: Guides = { canvas: true, content: false, solid: true, itemTop: true, feet: true, hands: true, origin: true, frame: true };
+const DEFAULT_GUIDES: Guides = { display: true, solid: true, itemTop: true };
 
 interface Prefs {
   resRoot: string;
@@ -174,16 +174,19 @@ function readJson<T>(key: string, fallback: T): T {
 /**
  * 读偏好
  *
- * `guides` 必须**逐项**与默认值合并：用过这个页面的人 localStorage 里是旧结构，
- * `readJson` 的浅合并会把整个 `guides` 换成旧对象 → 新增的开关读出来是 `undefined`，
- * 表现为「未勾选」且逻辑走 falsy —— 新功能在老浏览器上静默失效，看起来像没做。
+ * `guides` 只逐项取当前三项：用过这个页面的人 localStorage 里可能是旧的画布框 / 裁剪框 /
+ * 地面线 / 手位 / 碰撞盒开关，浅合并会把那些废弃键一起带回来。
  */
 function readPrefs(): Prefs {
   const stored = readJson<Partial<Prefs>>(PREFS_KEY, {});
   return {
     ...DEFAULT_PREFS,
     ...stored,
-    guides: { ...DEFAULT_GUIDES, ...(stored.guides ?? {}) },
+    guides: {
+      display: stored.guides?.display ?? DEFAULT_GUIDES.display,
+      solid: stored.guides?.solid ?? DEFAULT_GUIDES.solid,
+      itemTop: stored.guides?.itemTop ?? DEFAULT_GUIDES.itemTop,
+    },
   };
 }
 
@@ -349,9 +352,25 @@ export function EquipAlignPage() {
     () => allItems.find((item) => item.id === activeId) ?? allItems[0] ?? EMPTY_ITEM,
     [allItems, activeId],
   );
+  /**
+   * 参考裸模：衣服与武器都按装备性别自动匹配（sex 2 → 女 role:2，sex 1 → 男 role:1）；
+   * 全性别（3）/ 未标性别的装备，以及时装，都用顶栏手动指定的裸模。
+   */
+  const matchedRole = useMemo(() => {
+    if (activeItem.kind !== "cloth" && activeItem.kind !== "weapon") return null;
+    const roleKey = activeItem.sex === "2" ? "2" : activeItem.sex === "1" ? "1" : "";
+    return roleKey ? roleList.find((item) => item.key === roleKey) ?? null : null;
+  }, [activeItem.kind, activeItem.sex, roleList]);
+  /**
+   * 调裸模自身时以「自己已提交的位置」作幽灵参照（不叠顶栏那具裸模），
+   * 否则调女裸模会看到男裸模的半透明影子、绿框与脚底数值，分不清在调谁。
+   */
   const roleItem = useMemo(
-    () => roleList.find((item) => item.id === `role:${prefs.baseRoleId}`) ?? roleList[0] ?? EMPTY_ITEM,
-    [roleList, prefs.baseRoleId],
+    () =>
+      activeItem.kind === "role"
+        ? activeItem
+        : matchedRole ?? roleList.find((item) => item.id === `role:${prefs.baseRoleId}`) ?? roleList[0] ?? EMPTY_ITEM,
+    [activeItem, matchedRole, roleList, prefs.baseRoleId],
   );
 
   /** 某件的当前基线：服务端存过就用服务端的，否则用库里的出厂值 */
@@ -364,7 +383,7 @@ export function EquipAlignPage() {
    *
    * 调裸模自己时，幽灵不能跟着目标一起走（那样重叠成一张图，看不出挪了多少），也不能像
    * 以前那样硬写 0 —— 画布中心不是脚下，「幽灵在原点」会把人往「位置 0 就对了」上带。
-   * 这里让它停在已提交的位置上，地面线（原点）另行画。
+   * 这里让它停在已提交的位置上，对照 40×70 显示区基准框看偏移。
    */
   const committedRoleGeometry = baseOf(roleItem);
   /** 当前件相对「服务端那份」有未保存改动 */
@@ -463,9 +482,9 @@ export function EquipAlignPage() {
     for (let index = 0; index < 8; index++) {
       const cell = layout.cells[index];
       const origin = originOfCell(cell);
-      const roleFrame = roleAtlas.frames.get(frameNameOf(index, 0));
-      const roleSolid = roleFrame ? measureSolid(roleAtlas, frameNameOf(index, 0)) : null;
-      const itemSolid = itemAtlas ? measureSolid(itemAtlas, frameNameOf(index, 0)) : null;
+      const roleName = standFrameNameOf(roleAtlas, index, 0);
+      const roleFrame = roleAtlas.frames.get(roleName);
+      const roleSolid = roleFrame ? measureSolid(roleAtlas, roleName) : null;
 
       drawCell(
         ctx,
@@ -486,7 +505,6 @@ export function EquipAlignPage() {
         },
         prefs.guides,
         roleSolid,
-        itemSolid,
       );
     }
   }, [width, layout, zoom, roleAtlas, itemAtlas, baseRoleGeometry, committedRoleGeometry, geometry, direction, hovered, prefs.guides, isRoleTarget, version]);
@@ -507,11 +525,11 @@ export function EquipAlignPage() {
     return -1;
   };
 
-  /** 装备内容在屏幕上的矩形（拖动命中 + 手位参考） */
+  /** 装备内容在屏幕上的矩形（拖动命中） */
   const itemContentAt = useCallback(
     (index: number): ScreenRect | null => {
       if (!itemAtlas) return null;
-      const frame = itemAtlas.frames.get(frameNameOf(index, 0));
+      const frame = itemAtlas.frames.get(standFrameNameOf(itemAtlas, index, 0));
       if (!frame) return null;
       const cell = layout.cells[index];
       return contentRect(frame, originOfCell(cell), geometry.outPositions[index] ?? [0, 0], geometry.outScale, zoom);
@@ -625,7 +643,7 @@ export function EquipAlignPage() {
   const feetDeltaOf = useCallback(
     (atlas: Atlas | null, geo: Geometry, index: number): number | null => {
       if (!atlas) return null;
-      const name = frameNameOf(index, 0);
+      const name = standFrameNameOf(atlas, index, 0);
       const frame = atlas.frames.get(name);
       if (!frame) return null;
       const solid = measureSolid(atlas, name);
@@ -756,17 +774,19 @@ export function EquipAlignPage() {
     if (!roleAtlas || !itemAtlas) return;
     const cell = layout.cells[direction];
     const origin = originOfCell(cell);
-    const roleFrame = roleAtlas.frames.get(frameNameOf(direction, 0));
-    const itemFrame = itemAtlas.frames.get(frameNameOf(direction, 0));
+    const roleName = standFrameNameOf(roleAtlas, direction, 0);
+    const itemName = standFrameNameOf(itemAtlas, direction, 0);
+    const roleFrame = roleAtlas.frames.get(roleName);
+    const itemFrame = itemAtlas.frames.get(itemName);
     if (!roleFrame || !itemFrame) return;
-    const roleSolid = measureSolid(roleAtlas, frameNameOf(direction, 0));
+    const roleSolid = measureSolid(roleAtlas, roleName);
     if (!roleSolid) {
       setNotice("裸模这一方向量不到轮廓（素材缺帧？）");
       return;
     }
     const roleContent = contentRect(roleFrame, origin, baseRoleGeometry.outPositions[direction] ?? [0, 0], baseRoleGeometry.outScale, zoom);
     const bodyBox = solidScreenRect(roleSolid, roleContent, baseRoleGeometry.outScale * zoom);
-    const itemSolid = measureSolid(itemAtlas, frameNameOf(direction, 0));
+    const itemSolid = measureSolid(itemAtlas, itemName);
     const itemContent = contentRect(itemFrame, origin, [0, 0], geometry.outScale, zoom);
 
     let target: Vec2;
@@ -834,7 +854,7 @@ export function EquipAlignPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="装备对齐"
-        description="按角色 / 衣服 / 武器调 8 个方向的落点与缩放；左侧挑条目，中间按游戏实际层序预览（参考框一律画在最上层）。改完点「保存全部」落库。"
+        description="按角色 / 衣服 / 武器调 8 个方向的落点与缩放；左侧挑条目，中间按游戏实际层序预览（参考框一律画在最上层）。衣服自动按装备性别匹配对应裸模；调裸模时以自身已提交位置作参照；武器与时装沿用顶栏指定的裸模。改完点「保存全部」落库。"
       />
 
       {/* 顶部：资源根 + 基准 + 导出 */}
@@ -849,7 +869,7 @@ export function EquipAlignPage() {
             />
           </div>
         </Field>
-        <Field width="w-40" label="比对基准（裸模）">
+        <Field width="w-56" label="比对基准（武器 / 时装；衣服自动分男女，裸模自比）">
           <select
             className="rounded-lg border border-line-strong bg-surface-2/70 px-3 py-2 text-sm text-ink-1"
             value={prefs.baseRoleId}
@@ -1043,6 +1063,11 @@ export function EquipAlignPage() {
                 {KIND_LABELS[activeItem.kind]} · {activeItem.label}
               </span>
               <span className="text-ink-5">{activeItem.atlas}</span>
+              <span className="rounded bg-jade/10 px-1.5 py-0.5 text-jade-hi">
+                {`参考裸模：${roleItem.label || "—"}（${
+                  activeItem.kind === "role" ? "裸模自比" : matchedRole ? "按装备性别自动匹配" : "手动默认"
+                }）`}
+              </span>
               {!roleAtlas || !itemAtlas ? (
                 <span className="flex items-center gap-1 text-warn">
                   <Spinner className="h-3 w-3" /> 素材加载中
@@ -1063,7 +1088,7 @@ export function EquipAlignPage() {
               />
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-5">
-              {(["canvas", "content", "solid", "feet", "frame", "hands", "origin", "itemTop"] as (keyof Guides)[]).map((key) => (
+              {(["display", "solid", "itemTop"] as (keyof Guides)[]).map((key) => (
                 <label key={key} className="flex items-center gap-1.5">
                   <input
                     type="checkbox"
@@ -1071,13 +1096,8 @@ export function EquipAlignPage() {
                     onChange={(event) => setPrefs((prev) => ({ ...prev, guides: { ...prev.guides, [key]: event.target.checked } }))}
                   />
                   {{
-                    canvas: "画布框",
-                    content: "裁剪框",
+                    display: "客户端显示区（40×70）",
                     solid: "轮廓框",
-                    feet: "地面线",
-                    frame: "碰撞盒",
-                    hands: "手位",
-                    origin: "原点",
                     itemTop: "装备置顶",
                   }[key]}
                 </label>

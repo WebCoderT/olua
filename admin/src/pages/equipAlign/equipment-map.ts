@@ -22,6 +22,8 @@ export interface AlignEquipmentRow {
   id: string;
   slot: string;
   label: string;
+  /** 性别码：1 男 / 2 女 / 0 全性别（内观对齐时自动匹配对应裸模） */
+  sex?: string;
   outAtlas: string;
   inAtlas: string;
   outScale: number;
@@ -43,6 +45,8 @@ export interface LibraryEquipment {
   key: string;
   slot: AlignItemSlot;
   label: string;
+  /** 性别码：1 男 / 2 女 / 0 全性别（对齐时据此匹配 role:1 / role:2） */
+  sex?: string;
   /** 外观图集（客户端字段名 `out`；与 `atlas` 同一值，工作台两处都用过） */
   out: string;
   atlas: string;
@@ -72,6 +76,7 @@ export function toLibraryEquipment(row: AlignEquipmentRow): LibraryEquipment {
     key: row.id,
     slot: row.slot as AlignSlot,
     label: row.label,
+    sex: row.sex,
     out: row.outAtlas,
     atlas: row.outAtlas,
     in: row.inAtlas,

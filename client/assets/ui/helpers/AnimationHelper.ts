@@ -1,5 +1,5 @@
 import { Animation, AnimationClip, AnimationState, isValid, Node, resources, SpriteAtlas, SpriteFrame } from "cc";
-import { BLANK_FRAME_MAX_AREA, DIRECTIONAL_EFFECT_ACTION, EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame, getAnimationName, getAnimationFrameBase, getDirectionIndex, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap } from "../../configs/animation";
+import { BLANK_FRAME_MAX_AREA, DIRECTIONAL_EFFECT_ACTION, EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame, getAnimationName, getAnimationFrameBase, getDirectionIndex, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap, roleWholeAnimation } from "../../configs/animation";
 import { ACTION, AnimationKind, DIRECTION, SpeedRate } from "../../types/animation";
 import { getFrameIndex, getFrameOrder } from "../utils/animation/FrameOrder";
 import { ensureAnimationComponent } from "../features/base/AnimationOps";
@@ -105,12 +105,34 @@ export default class AnimationHelper {
    */
   private static async prepareActionAtlas(dirSrc: string, kind: "monster" | "role", speedRate?: SpeedRate): Promise<boolean> {
     // 已有片段缓存（无论来自图集还是散帧）都算准备完成，避免重复加载
-    if (this.clipCache.get(this.clipKey(dirSrc, kind, speedRate))) return true;
+    const cacheKey = this.clipKey(dirSrc, kind, speedRate);
+    if (this.clipCache.get(cacheKey)) return true;
     if (!dirSrc) return false;
+    // 新布局（一套一目录 + out.png/out.plist）：一张整表含全部动作与方向，按帧号区间切割，
+    // 不像老布局那样把每个动作拆成 <dir>/<action>/<action>.plist。
+    // 裸模 `role/boy`、`role/girl` 与衣服 / 武器（dirSrc 末段已是 out）都走这一路；
+    // 切不出片段时继续回退老布局，保证尚未重打包的素材仍可播放。
+    const wholeAtlas = dirSrc.endsWith("/out") ? dirSrc : `${dirSrc}/out`;
+    if (resources.getInfoWithPath(wholeAtlas, SpriteAtlas)) {
+      const frames = await this.loadFramesFromAtlas(wholeAtlas);
+      if (frames.length) {
+        const map = kind === "role" ? roleWholeAnimation : monsterAnimation;
+        // 显式登记优先，女款衣服整表按实际帧号推 +600 基准（不减 600 会一个片段都切不出来）
+        const frameNumbers = frames.map((frame) => getFrameIndex(frame.name)).filter((index): index is number => index !== null);
+        const base = getAnimationFrameBase(dirSrc, frameNumbers);
+        const clips = this.buildClips(map, frames, cacheKey, speedRate, base, this.blankMaxAreaOf(kind));
+        if (clips.size) {
+          this.clipCache.set(cacheKey, clips);
+          return true;
+        }
+      }
+      // 整表图集存在却切不出片段 = 坏表；不要再把它当成老布局目录去拼 <dir>/<action>
+      //（out.plist 本身就在 dirSrc 下，会让 getDirWithPath 误判非空并刷一排「图集帧加载失败」）
+      if (dirSrc.endsWith("/out")) return false;
+    }
     // 同步探测：目录索引里没有任何图集即视为未打包，静默返回（不打错误日志刷屏）
     if (!resources.getDirWithPath(dirSrc, SpriteAtlas).length) return false;
     const clips = new Map<string, AnimationClip>();
-    const cacheKey = this.clipKey(dirSrc, kind, speedRate);
     for (const spec of this.actionAtlasSpecs(kind)) {
       const frames = await this.loadFramesFromAtlas(`${dirSrc}/${spec.action}`);
       if (!frames.length) continue;

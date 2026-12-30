@@ -9789,7 +9789,7 @@
     },
     "/admin/equipments": {
       "get": {
-        "description": "**只收基础件**（如 `cloth_1`），变体（`cloth_1_p3s2`）在 `admin/equipment-variants` 单独管（管理端是列表里的「N 个变体」弹窗）。\n\n`keyword` 模糊匹配 id 与名称；`slot` 按部位筛（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）；`minLevel` / `maxLevel` 按穿戴需求等级段筛（均含端）。\n\n`sellPrice` 是客户端条目的售卖价（0 = 不可售卖），**商城售价归商城定价管理**，不在这里。\n\n每行带 `variantCount`（这件基础件有几个变体行，出厂 15 = 5 前缀 × 3 后缀）。\n\n**排序**：`sort` 取 `id` / `slot` / `level` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 level 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "**只收基础件**（如 `cloth_1`），变体（`cloth_1_p3s2`）在 `admin/equipment-variants` 单独管（管理端是列表里的「N 个变体」弹窗）。\n\n`keyword` 模糊匹配 id 与名称；`slot` 按部位筛（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）；`occupation` / `sex` 按职业与性别限制筛（1 战士 / 2 魔法师 / 3 道士 / 4 全职业 / 1 男 / 2 女 / 3 全性别）；`minLevel` / `maxLevel` 按穿戴需求等级段筛（均含端）。\n\n`sellPrice` 是客户端条目的售卖价（0 = 不可售卖），**商城售价归商城定价管理**，不在这里。\n\n每行带 `variantCount`（这件基础件有几个变体行，出厂 15 = 5 前缀 × 3 后缀）。\n\n**排序**：`sort` 取 `id` / `slot` / `level` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 level 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipment.list",
         "parameters": [
           {
@@ -9855,6 +9855,33 @@
             "required": false,
             "in": "query",
             "description": "按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "occupation",
+            "required": false,
+            "in": "query",
+            "description": "按职业限制筛（取值：1 / 2 / 3 / 4）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sex",
+            "required": false,
+            "in": "query",
+            "description": "按性别限制筛（取值：1 / 2 / 3）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "weaponType",
+            "required": false,
+            "in": "query",
+            "description": "按武器外形种类筛（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它）",
             "schema": {
               "type": "string"
             }
@@ -9980,12 +10007,12 @@
     },
     "/admin/equipments/summary": {
       "get": {
-        "description": "返回装备总数与每个部位的件数，供管理端「按部位拆页签」用。\n\n- 顺序 = `equipment_slots.sort_order`（与角色弹窗槽位排列、背包整理序同一份）。\n- `equipments` 里出现但槽位表没有的部位补在末尾（`label` 退回 key）—— 历史脏数据也要点得到。\n- 件数为 0 的部位照样返回（页签上显示 0，而不是凭空少一个部位）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "返回装备总数与每个部位的件数，供管理端「按部位拆页签」用。\n\n- 顺序 = `equipment_slots.sort_order`（与角色弹窗槽位排列、背包整理序同一份）。\n- `equipments` 里出现但槽位表没有的部位补在末尾（`label` 退回 key）—— 历史脏数据也要点得到。\n- 件数为 0 的部位照样返回（页签上显示 0，而不是凭空少一个部位）。\n- `weaponTypes` 列出全部武器外形种类及各自件数（含 0 条），供武器分类下搜索栏右侧总览。\n- `weaponOccupations` 列出各职业下的武器件数（含 0 条），供武器页右侧第二行显示。\n- `clothOccupations` 列出各职业下的衣服件数（含 0 条），供衣服页职业数量总览显示。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipment.summary",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "总数 + 按部位的件数",
+            "description": "总数 + 按部位的件数 + 武器类型与职业武器 / 衣服数量清单",
             "content": {
               "application/json": {
                 "schema": {
@@ -36275,6 +36302,10 @@
             "type": "string",
             "description": "性别限制（取值域见 SEX_HINT：1 男 / 2 女 / 3 全性别）"
           },
+          "weaponType": {
+            "type": "string",
+            "description": "武器外形种类（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它；空串 = 未分类，非武器恒为空）"
+          },
           "icon": {
             "type": "string",
             "description": "图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）"
@@ -36293,7 +36324,7 @@
           },
           "inAtlas": {
             "type": "string",
-            "description": "内观图集（角色弹窗里穿在身上的那套；resources 相对路径）"
+            "description": "内观静态图片（角色弹窗里穿在身上的一张普通 png；resources 相对路径，不含扩展名，无帧动画）"
           },
           "outAtlas": {
             "type": "string",
@@ -36367,6 +36398,7 @@
           "description",
           "occupation",
           "sex",
+          "weaponType",
           "icon",
           "iconOffsetX",
           "iconOffsetY",
@@ -36442,6 +36474,57 @@
           "count"
         ]
       },
+      "WeaponTypeCountDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "武器外形种类（WEAPON_TYPES 之一；空串 = 未分类）"
+          },
+          "count": {
+            "type": "number",
+            "description": "该类型下的武器基础件数"
+          }
+        },
+        "required": [
+          "type",
+          "count"
+        ]
+      },
+      "WeaponOccupationCountDto": {
+        "type": "object",
+        "properties": {
+          "occupation": {
+            "type": "string",
+            "description": "职业码（OCCUPATION_LABELS 的键）"
+          },
+          "count": {
+            "type": "number",
+            "description": "该职业下的武器基础件数"
+          }
+        },
+        "required": [
+          "occupation",
+          "count"
+        ]
+      },
+      "ClothOccupationCountDto": {
+        "type": "object",
+        "properties": {
+          "occupation": {
+            "type": "string",
+            "description": "职业码（OCCUPATION_LABELS 的键）"
+          },
+          "count": {
+            "type": "number",
+            "description": "该职业下的衣服基础件数"
+          }
+        },
+        "required": [
+          "occupation",
+          "count"
+        ]
+      },
       "EquipmentSlotSummaryDto": {
         "type": "object",
         "properties": {
@@ -36455,11 +36538,35 @@
             "items": {
               "$ref": "#/components/schemas/EquipmentSlotCountDto"
             }
+          },
+          "weaponTypes": {
+            "description": "武器外形种类全清单及件数（WEAPON_TYPES 全列，含 0 条）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeaponTypeCountDto"
+            }
+          },
+          "weaponOccupations": {
+            "description": "各职业下的武器件数（OCCUPATION_LABELS 全列，含 0 条）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeaponOccupationCountDto"
+            }
+          },
+          "clothOccupations": {
+            "description": "各职业下的衣服件数（OCCUPATION_LABELS 全列，含 0 条）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClothOccupationCountDto"
+            }
           }
         },
         "required": [
           "total",
-          "slots"
+          "slots",
+          "weaponTypes",
+          "weaponOccupations",
+          "clothOccupations"
         ]
       },
       "EquipmentDto": {
@@ -36497,6 +36604,10 @@
             "type": "string",
             "description": "性别限制（取值域见 SEX_HINT：1 男 / 2 女 / 3 全性别）"
           },
+          "weaponType": {
+            "type": "string",
+            "description": "武器外形种类（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它；空串 = 未分类，非武器恒为空）"
+          },
           "icon": {
             "type": "string",
             "description": "图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）"
@@ -36515,7 +36626,7 @@
           },
           "inAtlas": {
             "type": "string",
-            "description": "内观图集（角色弹窗里穿在身上的那套；resources 相对路径）"
+            "description": "内观静态图片（角色弹窗里穿在身上的一张普通 png；resources 相对路径，不含扩展名，无帧动画）"
           },
           "outAtlas": {
             "type": "string",
@@ -36585,6 +36696,7 @@
           "description",
           "occupation",
           "sex",
+          "weaponType",
           "icon",
           "iconOffsetX",
           "iconOffsetY",
@@ -36667,6 +36779,10 @@
             "type": "string",
             "description": "性别限制（不传 = 跟模板；再不行 3 = 不限）"
           },
+          "weaponType": {
+            "type": "string",
+            "description": "武器外形种类（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它）"
+          },
           "description": {
             "type": "string",
             "description": "描述（≤500 字）",
@@ -36686,7 +36802,7 @@
           },
           "inAtlas": {
             "type": "string",
-            "description": "内观图集（resources 相对路径；不传 = 跟模板）",
+            "description": "内观静态图片（一张普通 png 的 resources 相对路径；不传 = 跟模板）",
             "maxLength": 200
           },
           "outAtlas": {
@@ -36720,6 +36836,10 @@
             "type": "string",
             "description": "性别限制（取值：1 / 2 / 3）"
           },
+          "weaponType": {
+            "type": "string",
+            "description": "武器外形种类（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它；空串 = 清除）"
+          },
           "icon": {
             "type": "string",
             "description": "图标（resources 相对路径；空串 = 不显示图标）",
@@ -36745,7 +36865,7 @@
           },
           "inAtlas": {
             "type": "string",
-            "description": "内观图集（resources 相对路径；空串 = 内观不显示这件）",
+            "description": "内观静态图片（一张普通 png 的 resources 相对路径；空串 = 内观不显示这件）",
             "maxLength": 200
           },
           "outAtlas": {
@@ -36886,6 +37006,10 @@
             "type": "string",
             "description": "性别限制（取值域见 SEX_HINT：1 男 / 2 女 / 3 全性别）"
           },
+          "weaponType": {
+            "type": "string",
+            "description": "武器外形种类（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它；空串 = 未分类，非武器恒为空）"
+          },
           "icon": {
             "type": "string",
             "description": "图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）"
@@ -36904,7 +37028,7 @@
           },
           "inAtlas": {
             "type": "string",
-            "description": "内观图集（角色弹窗里穿在身上的那套；resources 相对路径）"
+            "description": "内观静态图片（角色弹窗里穿在身上的一张普通 png；resources 相对路径，不含扩展名，无帧动画）"
           },
           "outAtlas": {
             "type": "string",
@@ -36986,6 +37110,7 @@
           "description",
           "occupation",
           "sex",
+          "weaponType",
           "icon",
           "iconOffsetX",
           "iconOffsetY",
@@ -37481,7 +37606,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "目标 id：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（库内 UUID，兼容旧基础件 key）"
+            "description": "目标 id：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（库内 UUID，兼容旧基础件 key）/ `role:1|2`（男女裸模内观）"
           },
           "inScaleX": {
             "type": "number",
@@ -42886,7 +43011,7 @@
           },
           "inRes": {
             "type": "string",
-            "description": "内观资源路径（空串 = 无；后台可改）"
+            "description": "内观静态图片路径（一张普通 png，无帧动画；空串 = 无；后台可改）"
           },
           "outRes": {
             "type": "string",
@@ -43001,7 +43126,7 @@
           },
           "inRes": {
             "type": "string",
-            "description": "内观资源（resources 相对路径，不传则不改；空串 = 内观不显示这套）",
+            "description": "内观静态图片（一张普通 png 的 resources 相对路径，无帧动画；不传则不改；空串 = 内观不显示这套）",
             "maxLength": 200
           },
           "outRes": {
@@ -52362,6 +52487,18 @@
           "slot": {
             "type": "string",
             "description": "按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "按职业限制筛（取值：1 / 2 / 3 / 4）"
+          },
+          "sex": {
+            "type": "string",
+            "description": "按性别限制筛（取值：1 / 2 / 3）"
+          },
+          "weaponType": {
+            "type": "string",
+            "description": "按武器外形种类筛（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它）"
           },
           "minLevel": {
             "type": "number",

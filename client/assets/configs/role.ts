@@ -123,19 +123,17 @@ export interface RoleDefaultCloth {
 /**
  * 让一帧的**可见轮廓**踩到地面、并横向对到锚点上所需的偏移
  *
- * 口径（2026-10-29 施工时逐帧量图确认）：
+ * 口径（2026-12-30 换成新 160×160 整表裸模后重新逐帧量图确认）：
  *   - 锚点 = 画布中心（Cocos 里外观节点是默认 anchor 0.5/0.5 的 Sprite），
  *     所以位置 (0,0) 的语义是「**画布中心**落在角色脚下」，不是「脚落在角色脚下」；
- *   - 美术画布底部还留着 25~66 单位不等的空白（role/boy 画布 150×132、身体只有 71 高），
- *     于是「全 0」会把裸模整体沉到地面以下：role/boy 脚底 -31、role/girl 脚底 -26；
+ *   - 新整表画布是 160×160，站立角色靠右且偏下（男 d0 `spriteOffset {39.5, 12.5}`、
+ *     `spriteSize {63, 69}` → 相对画布中心的轮廓底边 y = 12.5 - 34.5 = -22、横向中心 x = 39.5），
+ *     于是「全 0」会把裸模整体沉到地面以下、且偏右约 40 单位；
  *   - 客户端开着 `configs/debug.colliderRange` 时最明显：碰撞盒从脚下往上 70
  *     （见 roleBody.colliderOffset），而身体落在碰撞盒的下半部分 —— 看起来就是
  *     「人物外观的锚点跑到了身体正中间」。
  *
- * 衣服/武器的几何里一直带着 +34 一类的补偿（每件素材画布留白不同，见 equipments.ts），
- * 所以裸模缺这份补偿时的症状是**衣服站得住、身体沉下去**，很容易被误判成「衣服飘了」。
- *
- * 这组数值是「轮廓底边到 y=0、轮廓中心到 x=0」的偏移（四舍五入到 0.5），只作为出厂值：
+ * 这组数值是「轮廓底边到 y=0、轮廓中心到 x=0」的偏移（按 8 方向站立首帧实测），只作为出厂值：
  * 管理端「装备对齐」里可以点「脚底贴地」重算、也可以手拖后保存，服务端存的值会覆盖这里。
  */
 function roleGroundPositions(points: Array<[number, number]>): Vec2[] {
@@ -154,28 +152,28 @@ roleDefaultCloths.set(SEX.BOY, {
   out: "role/boy",
   outScale: 1,
   outPositions: roleGroundPositions([
-    [1, 31], // up
-    [-0.5, 31], // right_up
-    [-1.5, 31], // right
-    [0.5, 30], // right_down
-    [0, 31], // down
-    [-1.5, 32], // left_down
-    [-1, 32], // left
-    [1.5, 31], // left_up
+    [-39.5, 22], // up
+    [-41, 23], // right_up
+    [-43, 23], // right
+    [-39, 22], // right_down
+    [-39, 22], // down
+    [-40.5, 24], // left_down
+    [-42.5, 23], // left
+    [-39, 21], // left_up
   ]),
 });
 roleDefaultCloths.set(SEX.GRIL, {
   out: "role/girl",
   outScale: 1,
   outPositions: roleGroundPositions([
-    [-6, 26.5], // up
-    [-8, 27.5], // right_up
-    [-8.5, 27.5], // right
-    [-5.5, 25.5], // right_down
-    [-6, 26.5], // down
-    [-8, 28.5], // left_down
-    [-8.5, 27.5], // left
-    [-6.5, 25.5], // left_up
+    [-40, 20], // up
+    [-42, 22], // right_up
+    [-42.5, 23], // right
+    [-39.5, 21], // right_down
+    [-39, 22], // down
+    [-42.5, 24], // left_down
+    [-42.5, 23], // left
+    [-40.5, 20], // left_up
   ]),
 });
 
@@ -185,6 +183,44 @@ roleDefaultCloths.set(SEX.GRIL, {
  */
 export function getRoleDefaultCloth(sex: SEX): RoleDefaultCloth {
   return roleDefaultCloths.get(sex) ?? roleDefaultCloths.get(SEX.BOY)!;
+}
+
+/**
+ * 裸模静态内观（未穿戴衣服 / 时装时角色信息弹窗里显示的身体）
+ *
+ * 内观永远是一张静态普通图片（`in.png`，无帧动画），与装备内观共用 `InTransform` 几何口径；
+ * 出厂值与管理端 `equip-align.catalog.json` 的 `role:1` / `role:2` 对齐行一致，
+ * 管理端「裸模内观对齐」保存后由 `apply-snapshot.applyEquipInAlignRows` 覆写这里的几何。
+ * 武器内观自动对齐也以这份裸模数据为参照，不再跟着「第一件衣服」的轮廓变。
+ */
+export interface RoleDefaultInShow {
+  /** 内观静态图片（resources 下路径，无扩展名） */
+  in: string;
+  inScaleX: number;
+  inScaleY: number;
+  inPosition: Vec2;
+  inRotate?: number;
+  inManual?: boolean;
+}
+
+export const roleDefaultInShows = new Map<SEX, RoleDefaultInShow>();
+
+roleDefaultInShows.set(SEX.BOY, {
+  in: "role/boy/in",
+  inScaleX: 1.4,
+  inScaleY: 1.4,
+  inPosition: Vec2.ZERO.clone().set(-8.98, -26.25),
+});
+roleDefaultInShows.set(SEX.GRIL, {
+  in: "role/girl/in",
+  inScaleX: 1.4,
+  inScaleY: 1.4,
+  inPosition: Vec2.ZERO.clone().set(-8.98, -15.2),
+});
+
+/** 取某性别的裸模静态内观（未知性别回落男性，与 getRoleDefaultCloth 同口径） */
+export function getRoleDefaultInShow(sex: SEX): RoleDefaultInShow {
+  return roleDefaultInShows.get(sex) ?? roleDefaultInShows.get(SEX.BOY)!;
 }/**
  * 职业介绍信息（创建角色界面用：职业名 + 介绍图 + 介绍图尺寸）
  *

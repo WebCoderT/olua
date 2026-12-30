@@ -1,7 +1,7 @@
 /**
  * 内观视图的绘制（#523）
  *
- * 只画底边中点锚点的内观几何与必要的对齐参考：**300×310 基准框 → 参照衣服 → 当前编辑对象**。
+ * 只画底边中点锚点的内观几何与必要的对齐参考：**200×260 基准框（原点在框底中点）→ 参照裸模 → 当前编辑对象**。
  * 不画弹窗背景 / 圆盘 / 画布框 / 裁剪框 —— 摆位只看 in_show_slot 与真实轮廓。
  *
  * 手 / 头 / 脚等通用点位由用户指定，**不按衣服轮廓算**，全在显示区坐标系里。
@@ -15,7 +15,7 @@ import { boxToScreen, contentBox, solidBox, toScreen } from "./model";
 
 /** 参考框开关 */
 export interface InGuides {
-  /** 客户端内观显示区域（in_show_slot，300×310；工作台原点 = 框中心） */
+  /** 客户端内观显示区域（in_show_slot，200×260；工作台原点 = 框底中点，框中心 (0, 130)） */
   displayRect: boolean;
   /** 真实轮廓（alpha>200，亮绿） */
   solid: boolean;
@@ -142,7 +142,7 @@ export function hitPoint(
 export function drawInShow(scene: InScene): void {
   const { ctx, view, k, guides } = scene;
 
-  // ---- 1. 客户端内观显示区域（in_show_slot 300×310）—— 摆位的基准框 ----
+  // ---- 1. 客户端内观显示区域（in_show_slot 200×260）—— 摆位的基准框 ----
   if (guides.displayRect && scene.displayRect) {
     const { center, size } = scene.displayRect;
     const rect = boxToScreen(view, k, { cx: center[0], cy: center[1], w: size[0], h: size[1] });
@@ -185,6 +185,6 @@ export function drawInShow(scene: InScene): void {
     }
   }
 
-  // ---- 5. 框中心原点（理解坐标用）----
+  // ---- 5. 框底原点（in_show_slot 锚点 0.5, 0，理解坐标用）----
   if (guides.origin) cross(ctx, toScreen(view, k, [0, 0]), IN_COLORS.originCross, 10, 1);
 }

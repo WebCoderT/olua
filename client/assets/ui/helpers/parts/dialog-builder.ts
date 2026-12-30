@@ -15,7 +15,8 @@ import { getAutoSkillIds } from "../../core/storage/skill-auto-prefs";
 import { Goods, isEquipment } from "../../../types/good";
 import { SkillTargetType } from "../../../types/skill";
 import { goodShowAttributes } from "../../../configs/good";
-import { equipmentSlots, getEquipmentNameParts, getRecyclePrice, splitEquipmentNameOccupation } from "../../../configs/equipments";
+import { equipmentSlots, getEquipmentNameParts, getRecyclePrice } from "../../../configs/equipments";
+import { OECCUPATION, SEX } from "../../../types/role";
 import LayerManager from "../../core/LayerManager";
 import { T } from "../../../configs/hudLayout";
 import { createDialog as opsCreateDialog, placeGoodDetailDialog as opsPlaceGoodDetailDialog, syncDialogSize } from "../../features/shell/DialogOps";
@@ -39,6 +40,25 @@ export function createDialog(name: string, title: string, position: { x: number;
   return opsCreateDialog(name, title, position, size);
 }
 /**
+ * 装备穿戴要求（职业 / 性别码 → texts.ts 文案 key）
+ *
+ * 口径与服务端 `common/constants/game-enums.ts` 的 `OCCUPATION_LABELS` / `SEX_LABELS`
+ * 及穿戴校验 `GameHelper.getEquipmentRejectReason` 完全一致；不再从装备名后缀拆职业
+ * （装备名已无 `·职业` 后缀，且穿戴限制权威在 equipment.occupation / equipment.sex）。
+ */
+const EQUIPMENT_OCCUPATION_TEXT_KEYS: Record<OECCUPATION, string> = {
+  [OECCUPATION.ZHAN]: "label_equip_occupation_1",
+  [OECCUPATION.FA]: "label_equip_occupation_2",
+  [OECCUPATION.DAO]: "label_equip_occupation_3",
+  [OECCUPATION.ALL]: "label_equip_occupation_4",
+};
+const EQUIPMENT_SEX_TEXT_KEYS: Record<SEX, string> = {
+  [SEX.BOY]: "label_equip_sex_1",
+  [SEX.GRIL]: "label_equip_sex_2",
+  [SEX.ALL]: "label_equip_sex_3",
+};
+
+/**
  * 纯数据组装：详情弹窗要显示什么（与节点生命周期无关）
  *
  * 固定头部只给 名字 / 介绍；其余全部转成 { key, value } 属性行，
@@ -50,17 +70,19 @@ function buildGoodDetailData(good: Goods, meta?: BagCellMeta): GoodDetailData {
     const rows = data.rows!;
     if (isEquipment(good)) {
       const parts = getEquipmentNameParts(good);
-      const nameParts = splitEquipmentNameOccupation(parts.label);
       data.titleEquip = {
         prefix: parts.prefix.label,
-        name: nameParts.label,
+        name: parts.label,
         suffix: parts.suffix.label,
         prefixColor: parts.prefix.color,
         suffixColor: parts.suffix.color,
       };
       rows.push({ key: "level", value: String(good.level) });
       rows.push({ key: "slot", value: equipmentSlots.get(good.slot)?.label ?? getText("label_good_slot_fallback") });
-      if (nameParts.occupation) rows.push({ key: "occupation", value: nameParts.occupation });
+      const occupationKey = EQUIPMENT_OCCUPATION_TEXT_KEYS[good.occupation];
+      rows.push({ key: "occupation", value: occupationKey ? getText(occupationKey) : good.occupation });
+      const sexKey = EQUIPMENT_SEX_TEXT_KEYS[good.sex];
+      rows.push({ key: "sex", value: sexKey ? getText(sexKey) : good.sex });
       rows.push({ key: "recyclePrice", value: String(getRecyclePrice(good)) });
       for (const attr of goodShowAttributes.get(good.slot) ?? []) {
         rows.push({ key: attr, value: formatAttributeValue(good[attr]) });

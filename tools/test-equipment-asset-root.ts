@@ -1,22 +1,16 @@
 /**
- * 装备素材根的纯函数单测（#1594）
+ * 装备素材根的纯函数单测（#1594，2026-12-30 武器与衣服统一「一套一目录」新布局；内观一律静态单图）
  *
  * 跑法：`node --experimental-strip-types tools/test-equipment-asset-root.ts`
  * （也由 `make admin-test` / `make ci-static` 自动带上）
  *
  * 为什么值得焊：这个映射错一格是**静默**的 —— 装备编辑页的动画选择器按
- * `rootDir + 第一段` 切「一套」，根写错了不是报错，而是弹一句「这个目录下没有动画资源」，
- * 运营以为素材没放对（#1594 就是这么来的：武器放在 `equipment/weapons`，
- * 而三个字段的根写死成 `equipment/clothes`）。
- *
- * 除了映射本身，还用**历史真实路径**反向对一次：映射与它对不上，说明映射写错了。
- * （#1614 之前这份样本来自 `admin/src/data/equip-align.catalog.json` 的出厂清单，
- * 那份清单已删 —— 工作台改读 `equipments` 表，仓库里不再有「全量出厂路径」这种文件。）
+ * `rootDir` + 第一段（新布局再锁 `leafName`）切「一套」，根写错了不是报错，
+ * 而是弹一句「这个目录下没有动画资源」，运营以为素材没放对（#1594 就是这么来的）。
  */
-
 import assert from "node:assert/strict";
 
-import { equipmentAssetRoot } from "../admin/src/pages/equipmentAssetRoot.ts";
+import { equipmentAssetField, equipmentAssetRoot } from "../admin/src/pages/equipmentAssetRoot.ts";
 
 let passed = 0;
 function ok(name: string, fn: () => void) {
@@ -30,13 +24,20 @@ function ok(name: string, fn: () => void) {
   }
 }
 
-console.log("equipmentAssetRoot");
+console.log("equipmentAssetRoot / equipmentAssetField");
 
-ok("武器单独一棵树", () => {
+ok("武器根仍是 equipment/weapons，但格式与衣服完全一致（一套一目录 + 固定文件名）", () => {
   assert.equal(equipmentAssetRoot("weapon"), "equipment/weapons");
+  for (const kind of ["icon", "in", "out"] as const) {
+    assert.deepEqual(equipmentAssetField("weapon", kind), {
+      rootDir: "equipment/weapons",
+      leafName: kind,
+      placeholder: `equipment/weapons/0000002/${kind}`,
+    });
+  }
 });
 
-ok("衣服与其它部位共用 clothes（项链 / 戒指 / 头盔 / 腰带 / 护腕 / 鞋子 / 饰品 / 其他）", () => {
+ok("衣服与其它部位共用 clothes 树，按套装目录 + 固定文件名", () => {
   for (const slot of [
     "cloth",
     "necklace",
@@ -50,41 +51,26 @@ ok("衣服与其它部位共用 clothes（项链 / 戒指 / 头盔 / 腰带 / �
     "other2",
   ]) {
     assert.equal(equipmentAssetRoot(slot), "equipment/clothes", `slot=${slot}`);
+    for (const kind of ["icon", "in", "out"] as const) {
+      assert.deepEqual(equipmentAssetField(slot, kind), {
+        rootDir: "equipment/clothes",
+        leafName: kind,
+        placeholder: `equipment/clothes/0000002/${kind}`,
+      });
+    }
   }
 });
 
 ok("空串（部位还没选 / 数据异常）退回 clothes，不抛错", () => {
   assert.equal(equipmentAssetRoot(""), "equipment/clothes");
+  assert.equal(equipmentAssetField("", "out").leafName, "out");
 });
 
-ok("三个字段的拼法与约定一致（icon / in / out 同根）", () => {
-  const weapon = equipmentAssetRoot("weapon");
-  assert.equal(`${weapon}/icon`, "equipment/weapons/icon");
-  assert.equal(`${weapon}/in`, "equipment/weapons/in");
-  assert.equal(`${weapon}/out`, "equipment/weapons/out");
-  const cloth = equipmentAssetRoot("cloth");
-  assert.equal(`${cloth}/icon`, "equipment/clothes/icon");
-  assert.equal(`${cloth}/out`, "equipment/clothes/out");
-});
-
-/**
- * 历史真实路径的样本（#1614）
- *
- * 单测不连库：`equipments` 表里现在只有 `clothes_00001` / `weapon_00001` 两行，
- * 换一台机器就变。这里钉的是**确实存在过**的路径 —— 映射改错（比如把 weapons 并回 clothes）
- * 这几条会立刻红，目的就达到了。
- */
-ok("历史真实路径落在映射出来的那棵树里（映射与历史路径同源）", () => {
-  const samples = [
-    { slot: "cloth", out: "equipment/clothes/out/031" },
-    { slot: "cloth", out: "equipment/clothes/out/005" },
-    { slot: "weapon", out: "equipment/weapons/out/001" },
-  ];
-  for (const row of samples) {
-    assert.ok(
-      row.out.startsWith(`${equipmentAssetRoot(row.slot)}/out/`),
-      `slot=${row.slot} 的 out=${row.out} 不在 ${equipmentAssetRoot(row.slot)}/out/ 下`,
-    );
+ok("客户端现存新衣服的三条路径与字段口径一致", () => {
+  const set = "0000002";
+  for (const kind of ["icon", "in", "out"] as const) {
+    const field = equipmentAssetField("cloth", kind);
+    assert.equal(`${field.rootDir}/${set}/${field.leafName}`, `equipment/clothes/${set}/${kind}`);
   }
 });
 

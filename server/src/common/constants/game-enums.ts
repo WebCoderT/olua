@@ -54,6 +54,14 @@ export const ROLE_OCCUPATION_CODES: string[] = Object.keys(OCCUPATION_LABELS);
 /** 性别码清单（= 上面那张表的键） */
 export const ROLE_SEX_CODES: string[] = Object.keys(SEX_LABELS);
 
+/**
+ * 武器外形种类清单（管理端区分武器用，空串 = 未分类）。
+ * 与职业无关：只描述「这把武器长什么样」，供装备卡片 / 列表筛选与后续按整类分配职业。
+ */
+export const WEAPON_TYPES: string[] = [
+  "刀", "剑", "杖", "扇", "斧", "锤", "棍", "棒", "叉", "戟", "枪", "矛", "铲", "镐", "鞭", "拂尘", "其它",
+];
+
 /** 把 `码 → 名` 表渲染成一行一览（`1 战士 / 2 魔法师 / …`），给 DTO 的 description 用 */
 export function enumHint(labels: Record<string, string>): string {
   return Object.entries(labels)

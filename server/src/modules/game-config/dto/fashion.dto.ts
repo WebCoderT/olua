@@ -39,7 +39,7 @@ export class FashionDto {
   @ApiProperty({ description: "图标资源路径（resources 相对路径；后台可改，空串 = 不显示）" })
   icon: string;
 
-  @ApiProperty({ description: "内观资源路径（空串 = 无；后台可改）" })
+  @ApiProperty({ description: "内观静态图片路径（一张普通 png，无帧动画；空串 = 无；后台可改）" })
   inRes: string;
 
   @ApiProperty({ description: "外观资源路径（空串 = 无；后台可改）" })
@@ -134,7 +134,7 @@ export class UpdateFashionDto {
   @MaxLength(FASHION_RES_MAX, { message: `图标路径最长 ${FASHION_RES_MAX} 个字符` })
   icon?: string;
 
-  @ApiPropertyOptional({ description: "内观资源（resources 相对路径，不传则不改；空串 = 内观不显示这套）", maxLength: FASHION_RES_MAX })
+  @ApiPropertyOptional({ description: "内观静态图片（一张普通 png 的 resources 相对路径，无帧动画；不传则不改；空串 = 内观不显示这套）", maxLength: FASHION_RES_MAX })
   @IsOptional()
   @IsString({ message: "内观资源必须是字符串" })
   @MaxLength(FASHION_RES_MAX, { message: `内观资源最长 ${FASHION_RES_MAX} 个字符` })

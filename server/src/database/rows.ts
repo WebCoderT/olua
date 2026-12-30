@@ -1145,6 +1145,8 @@ export interface EquipmentRow {
   icon_offset_y: number;
   /** 物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸） */
   icon_scale: number;
+  /** 武器外形种类（取值见 WEAPON_TYPES，空串 = 未分类；非武器恒为空） */
+  weapon_type: string;
 }
 
 /**

@@ -142,17 +142,16 @@ function FashionEditDialog({
         <IconField
           label="图标"
           hint="列表 / 背包里显示的那张小图"
-          rootDir="equipment/clothes/icon"
-          placeholder="equipment/clothes/icon/001"
+          rootDir="fashion/icon"
+          placeholder="fashion/icon/001"
           value={icon}
           onChange={setIcon}
         />
         <IconField
-          label="内观"
-          hint="角色弹窗里穿在身上的那套"
-          mode="atlas"
-          rootDir="equipment/clothes/in"
-          placeholder="equipment/clothes/in/001"
+          label="内观图片"
+          hint="角色弹窗里穿在身上的一张静态图片（.png，无帧动画）"
+          rootDir="fashion/in"
+          placeholder="fashion/in/001"
           value={inRes}
           onChange={setInRes}
         />
@@ -160,8 +159,8 @@ function FashionEditDialog({
           label="外观"
           hint="场景里跟着角色走的那套（整套动作图集，没有单张封面）"
           mode="atlas"
-          rootDir="equipment/clothes/out"
-          placeholder="equipment/clothes/out/001"
+          rootDir="fashion/out"
+          placeholder="fashion/out/001"
           value={outRes}
           onChange={setOutRes}
         />

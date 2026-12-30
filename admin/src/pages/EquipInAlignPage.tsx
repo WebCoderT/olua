@@ -5,7 +5,7 @@ import { Button, Card, Field, Input, Spinner } from "../components/ui";
 import catalogJson from "../data/equip-align.catalog.json";
 import type { Atlas } from "./equipAlign/atlas";
 import { firstFrameName, measureSolid } from "./equipAlign/atlas";
-import { loadInAtlas, probeInAtlas } from "./equipAlign/assets";
+import { loadInImage, probeInImage } from "./equipAlign/assets";
 import { useLibraryEquipments } from "./equipAlign/equipment-source";
 import { useLibraryFashions } from "./equipAlign/fashion-source";
 import type { DisplayRect, InGeometry, InItem, NormalizedPoint, Vec2 } from "./equipAlignIn/model";
@@ -17,6 +17,7 @@ import {
   isDirty,
   itemsFromCatalog,
   itemsFromFashions,
+  itemsFromRoles,
   nudge as nudgeGeometry,
   pointToNormalized,
   pointsToWorkbench,
@@ -41,13 +42,15 @@ import { makeAlignWorkbenchActions } from "./equipAlign/workbench-actions";
  * 换件衣服武器就换落点。
  *
  * 所以这里把判断权交回人眼，并且**规定了三个基准**（这是用户定的，不是实现挑的）：
- * - **对着 300×310 的 `in_show_slot` 框调**：工作台原点就是框中心，客户端
- *   `cloth_in_show` / `weapon_in_show` 锚点在**底边中点 (0.5, 0)**，
- *   所以保存的 `inPosition` 就是「图片底边中点」相对框中心的坐标（prefab 默认 (0, -155)）；
+ * - **对着 200×260 的 `in_show_slot` 框调**：工作台原点就是**框底中点**（`in_show_slot` 锚点 (0.5, 0)），
+ *   `no_cloth_in_show` / `cloth_in_show` / `weapon_in_show` 锚点也在**底边中点 (0.5, 0)**，
+ *   所以保存的 `inPosition` 就是「图片底边中点」相对框底中点的坐标（prefab 默认 (0, 0)）；
  * - **通用点位（手 / 头 / 脚等，数量与名字随用户定）**：全局一份，跟随客户端显示区，
  *   完全由用户指定位置，**不按衣服轮廓算、不随选中装备变**；
- * - **武器对着第一件衣服调**：参照系固定为清单里的第一件衣服（`inShow.baseClothKey`），
- *   武器共用同一个参照，不跟当前选中的衣服漂 —— 这样运行时它们才不会跟着换装跳动。
+ * - **裸模内观也进对齐表**：男女裸模（`role:1` / `role:2`）各有静态 `in.png`，
+ *   与衣服 / 武器 / 时装一样调缩放与位置，存进 `equip_in_aligns`；
+ * - **衣服内观自动匹配同性别裸模**：衣服带 `sex` 时自动匹配 `role:2`（女）或 `role:1`（男），
+ *   未标性别 / 全性别时才回退顶栏手动指定的裸模；武器与时装不按性别自动切换，沿用顶栏选择。
  *
  * 视图只画基准框、真实轮廓与通用点位：不画弹窗背景、圆盘、画布框、裁剪框。
  *
@@ -65,46 +68,46 @@ import { makeAlignWorkbenchActions } from "./equipAlign/workbench-actions";
 
 interface CatalogInShow {
   /**
-   * 客户端 RoleInfoDialog.prefab 的 in_show_slot：内观实际显示区域（300×310）
+   * 客户端 RoleInfoDialog.prefab 的 in_show_slot：内观实际显示区域（200×260）
    *
-   * 工作台坐标原点就取这个框的中心；内观节点锚点在底边中点 (0.5, 0)，
-   * 所以页面上的 X / Y 就是 `inPosition`（图片底边中点的位置），拖到哪就存哪。
+   * 工作台坐标原点取这个框的底边中点（in_show_slot 锚点 (0.5, 0)），框中心在 (0, 130)；
+   * 内观节点锚点也在底边中点 (0.5, 0)，所以页面上的 X / Y 就是 `inPosition`（图片底边中点的位置），拖到哪就存哪。
    */
   displayRect?: DisplayRect;
   /** 通用点位默认清单（手 / 头 / 脚等，归一化坐标，跟随显示区） */
   points: NormalizedPoint[];
-  /**
-   * 参照衣服的 key（#1614 起可能为空）
-   *
-   * 库里的装备 id 由管理端决定（`clothes_00001`），静态清单里写死的 key 自然悬空 ——
-   * 空串 / 找不到时退「第一件有内观素材的衣服」，与 `baseCloth` 的兜底同一条。
-   */
-  baseClothKey: string;
 }
 
-/** 静态清单只留客户端常量（#1614：衣服 / 武器的清单与出厂几何改读 `equipments` 表） */
+/** 静态清单：只留客户端常量（裸模内观 + 通用点位；衣服 / 武器的清单与出厂几何改读 `equipments` 表） */
 interface Catalog {
   generatedBy: string;
   directions: string[];
   inShow: CatalogInShow;
+  role: Array<{
+    id: string;
+    label: string;
+    in?: string;
+    inScale: [number, number];
+    inPosition: [number, number];
+  }>;
 }
 
 const CATALOG = catalogJson as unknown as Catalog;
 const IN_SHOW = CATALOG.inShow;
-const DISPLAY_RECT: DisplayRect = IN_SHOW.displayRect ?? { center: [0, 0], size: [300, 310] };
+const DISPLAY_RECT: DisplayRect = IN_SHOW.displayRect ?? { center: [0, 130], size: [200, 260] };
 
-/** 视图外扩：按 300×310 的 in_show_slot 基准框四边各扩这么多游戏单位取景 */
+/** 视图外扩：按 200×260 的 in_show_slot 基准框四边各扩这么多游戏单位取景 */
 const IN_VIEW_MARGIN = 100;
 
 /**
  * 条目：衣服与武器的 `manual` 缺省值不同（衣服恒为绝对位置，武器出厂是「自动算」），
  * 所以分两次生成，不能一次生成后按 kind 改。
  *
- * 数据源是 `equipments` 表（#1614）：`itemsFromCatalog` 会滤掉 `in` 为空的条目 ——
- * 没有内观素材的装备本来就摆不进内观，不该出现在列表里。构造挪进组件（清单是异步来的）。
+ * 数据源是 `equipments` 表（#1614）+ 静态清单的裸模段：`itemsFromCatalog` / `itemsFromRoles`
+ * 会滤掉 `in` 为空的条目 —— 没有内观素材的本来就摆不进内观，不该出现在列表里。
  */
 
-const KIND_LABELS = { cloth: "衣服", weapon: "武器", fashion: "时装" } as const;
+const KIND_LABELS = { role: "裸模", cloth: "衣服", weapon: "武器", fashion: "时装" } as const;
 type Kind = keyof typeof KIND_LABELS;
 
 /** 清单为空时的占位：下游（几何计算 / 素材请求）拿到合法对象，页面走空态分支不渲染 */
@@ -132,9 +135,11 @@ interface Prefs {
   guides: InGuides;
   /** 用户指定的通用点位（归一化坐标，跟随客户端显示区） */
   points: NormalizedPoint[];
+  /** 武器 / 时装及未标性别衣服的参考裸模（role:1 男 / role:2 女） */
+  baseRoleId: string;
 }
 
-const DEFAULT_PREFS: Prefs = { resRoot: "/game-resources", guides: DEFAULT_GUIDES, points: IN_SHOW.points };
+const DEFAULT_PREFS: Prefs = { resRoot: "/game-resources", guides: DEFAULT_GUIDES, points: IN_SHOW.points, baseRoleId: "1" };
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -180,7 +185,7 @@ function useInAtlases(resRoot: string) {
       const hit = cache.current.get(key);
       if (hit) return hit;
       if (!pending.current.has(key)) {
-        const task = loadInAtlas(resRoot, inPath)
+        const task = loadInImage(resRoot, inPath)
           .then((atlas) => {
             cache.current.set(key, atlas);
           })
@@ -228,7 +233,7 @@ export function EquipInAlignPage() {
   const { request, version, failed } = useInAtlases(prefs.resRoot);
 
   /**
-   * 清单来自 `equipments` 表（#1614）
+   * 裸模来自静态清单，衣服 / 武器 / 时装来自 `equipments` 与 `fashions` 表（#1614）
    *
    * 衣服的 `manual` 恒 true（绝对位置），武器出厂是 false（运行时按当前衣服现算）——
    * 所以分两次构造，不能一次生成后按 kind 改。
@@ -241,19 +246,14 @@ export function EquipInAlignPage() {
     const built = itemsFromCatalog({ clothes: cloth, weapons: [] }, true);
     const builtWeapons = itemsFromCatalog({ clothes: [], weapons: weapon }, false);
     return {
+      role: itemsFromRoles(CATALOG.role),
       cloth: built.clothes,
       weapon: builtWeapons.weapons,
       fashion: itemsFromFashions(fashions.items),
     };
   }, [library.items, fashions.items]);
   const allItems = useMemo(
-    () => [...itemsByKind.cloth, ...itemsByKind.weapon, ...itemsByKind.fashion],
-    [itemsByKind],
-  );
-
-  /** 参照衣服：先按 `inShow.baseClothKey` 找，找不到退「第一件有内观素材的衣服」 */
-  const baseCloth = useMemo(
-    () => itemsByKind.cloth.find((item) => item.key === IN_SHOW.baseClothKey) ?? itemsByKind.cloth[0] ?? null,
+    () => [...itemsByKind.role, ...itemsByKind.cloth, ...itemsByKind.weapon, ...itemsByKind.fashion],
     [itemsByKind],
   );
 
@@ -274,7 +274,7 @@ export function EquipInAlignPage() {
       const gone: string[] = [];
       for (const inPath of paths) {
         if (cancelled) return;
-        if (!(await probeInAtlas(prefs.resRoot, inPath))) gone.push(inPath);
+        if (!(await probeInImage(prefs.resRoot, inPath))) gone.push(inPath);
       }
       if (!cancelled) setMissing(new Set(gone));
     })();
@@ -304,15 +304,27 @@ export function EquipInAlignPage() {
     [allItems, activeId],
   );
 
+  /**
+   * 参考裸模：衣服与武器都按装备性别自动匹配（sex 2 → 女 role:2，sex 1 → 男 role:1）；
+   * 全性别（3）/ 未标性别的装备，以及时装，都用顶栏手动指定的裸模。
+   */
+  const matchedRole = useMemo(() => {
+    if (activeItem.kind !== "cloth" && activeItem.kind !== "weapon") return null;
+    const roleKey = activeItem.sex === "2" ? "2" : activeItem.sex === "1" ? "1" : "";
+    return roleKey ? itemsByKind.role.find((item) => item.key === roleKey) ?? null : null;
+  }, [activeItem.kind, activeItem.sex, itemsByKind.role]);
+  const baseRole =
+    matchedRole ?? itemsByKind.role.find((item) => item.key === prefs.baseRoleId) ?? itemsByKind.role[0] ?? null;
+
   /** 基线：服务端存过就用服务端的，否则用库里的出厂几何 */
   const baseOf = useCallback((item: InItem): InGeometry => saved[item.id] ?? item.base, [saved]);
 
   const geometry = drafts[activeItem.id] ?? baseOf(activeItem);
   const unsaved = isDirty(geometry, baseOf(activeItem));
 
-  const baseGeometry = baseCloth ? drafts[baseCloth.id] ?? baseOf(baseCloth) : null;
+  const baseGeometry = baseRole ? drafts[baseRole.id] ?? baseOf(baseRole) : null;
   const itemAtlas = request(activeItem.inPath);
-  const baseAtlas = baseCloth ? request(baseCloth.inPath) : null;
+  const baseAtlas = baseRole ? request(baseRole.inPath) : null;
 
   const dirtyCount = useMemo(
     () => allItems.filter((item) => isDirty(drafts[item.id] ?? saved[item.id] ?? item.base, item.base)).length,
@@ -399,7 +411,7 @@ export function EquipInAlignPage() {
   );
   const baseLayer: InLayer | null = useMemo(
     () =>
-      activeItem.kind === "weapon" && baseAtlas && baseFrameName && baseGeometry
+      (activeItem.kind === "weapon" || activeItem.kind === "cloth") && baseAtlas && baseFrameName && baseGeometry
         ? { atlas: baseAtlas, frameName: baseFrameName, geometry: baseGeometry, alpha: 0.5 }
         : null,
     [activeItem.kind, baseAtlas, baseFrameName, baseGeometry],
@@ -565,7 +577,7 @@ export function EquipInAlignPage() {
   const saveAll = () => workbench.saveAll(allItems, unsavedIds);
 
   /**
-   * 衣服 / 时装：把底边中点锚点放回 in_show_slot 底边（0, -155）
+   * 衣服 / 时装：把底边中点锚点放回 in_show_slot 底边（0, 0）
    * 与客户端 prefab 的默认落点一致，作为重调时的起点。
    */
   const dropToSlotBottom = () => {
@@ -575,12 +587,12 @@ export function EquipInAlignPage() {
   };
 
   /**
-   * 武器：按**第一件衣服**的高度给一个初值（缩放到它高度的 1.15 倍、贴到用户指定的通用手位）
+   * 武器：按**裸模**的高度给一个初值（缩放到它高度的 1.15 倍、贴到用户指定的通用手位）
    *
-   * 手位不按衣服轮廓算 —— 用户定在哪里就贴在哪里；缩放仍参照第一件衣服的高度。
+   * 手位不按裸模轮廓算 —— 用户定在哪里就贴在哪里；缩放参照当前选中的裸模。
    * 同时把 `manual` 打开，不打开的话运行时还是自动算，这几步就白调了。
    */
-  const fitToBaseCloth = () => {
+  const fitToBaseRole = () => {
     if (!itemAtlas || !itemFrameName) return;
     const frame = itemAtlas.frames.get(itemFrameName);
     const solid = measureSolid(itemAtlas, itemFrameName);
@@ -589,12 +601,12 @@ export function EquipInAlignPage() {
       return;
     }
     if (!baseLayer) {
-      setNotice("没有参照衣服（清单里第一件衣服缺内观素材），先补素材");
+      setNotice("没有参照裸模（角色内观素材缺失），先补素材");
       return;
     }
     const bodySolid = layerSolid(baseLayer);
     if (!bodySolid) {
-      setNotice("量不到参照衣服的轮廓（素材缺帧？）");
+      setNotice("量不到参照裸模的轮廓（素材缺帧？）");
       return;
     }
     const hand = workbenchPoints.find((point) => point.name.includes("手")) ?? workbenchPoints[0];
@@ -604,7 +616,7 @@ export function EquipInAlignPage() {
     }
     const fitted = fitWeaponToBody(bodySolid, frame, solid, hand.pos);
     patchGeometry((current) => ({ ...current, ...fitted, manual: true }));
-    setNotice(`已按第一件衣服高度 + 通用点位「${hand.name}」给出初值（并打开手调），再微调到顺眼`);
+    setNotice(`已按裸模「${baseRole?.label ?? ""}」高度 + 通用点位「${hand.name}」给出初值（并打开手调），再微调到顺眼`);
   };
 
   // ---- 通用点位（手 / 头 / 脚等）：全局一份，跟随客户端显示区 ----
@@ -659,7 +671,7 @@ export function EquipInAlignPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="内观对齐"
-        description="对照 300×310 的 in_show_slot 框摆位：锚点在内观图片底边中点，X/Y 即该点相对框中心的坐标；手/头/脚等通用点位由你指定、跟随显示区且不随衣服变。左侧挑条目，中间看点位；改完点「保存全部」落库。"
+        description="对照 200×260 的 in_show_slot 框摆位：裸模、衣服、武器、时装都能单独调内观；锚点在图片底边中点，X/Y 即该点相对框底中点（prefab 默认 0, 0）的坐标；手/头/脚等通用点位由你指定、跟随显示区且不随装备变。衣服内观自动按装备性别匹配对应裸模作参考；武器与时装沿用顶栏指定的参考裸模；改完点「保存全部」落库。"
       />
 
       {/* 顶部：资源根 + 基准 + 保存 */}
@@ -679,10 +691,18 @@ export function EquipInAlignPage() {
             底边中点 (0.5, 0)
           </div>
         </Field>
-        <Field width="w-40" label="武器基准">
-          <div className="rounded-lg border border-line-strong bg-surface-2/70 px-3 py-2 text-sm text-ink-3">
-            第一件衣服 · {baseCloth ? baseCloth.label : "（缺素材）"}
-          </div>
+        <Field width="w-56" label="参考裸模（武器 / 时装；衣服自动分男女）">
+          <select
+            value={prefs.baseRoleId}
+            onChange={(event) => setPrefs((prev) => ({ ...prev, baseRoleId: event.target.value }))}
+            className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink-2"
+          >
+            {itemsByKind.role.map((item) => (
+              <option key={item.id} value={item.key}>
+                {item.label}
+              </option>
+            ))}
+          </select>
         </Field>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="text-xs text-ink-5">
@@ -737,7 +757,7 @@ export function EquipInAlignPage() {
         <aside className="w-full shrink-0 xl:w-52">
           <Card>
             <div className="mb-2 flex gap-1">
-              {(["cloth", "weapon", "fashion"] as Kind[]).map((value) => (
+              {(["role", "cloth", "weapon", "fashion"] as Kind[]).map((value) => (
                 <button
                   key={value}
                   onClick={() => {
@@ -799,6 +819,11 @@ export function EquipInAlignPage() {
                 {KIND_LABELS[activeItem.kind]} · {activeItem.label}
               </span>
               <span className="text-ink-5">{activeItem.inPath}</span>
+              {baseLayer ? (
+                <span className="rounded bg-jade/10 px-1.5 py-0.5 text-jade-hi">
+                  {`参考裸模：${baseRole?.label ?? "—"}（${matchedRole ? "按装备性别自动匹配" : "手动默认"}）`}
+                </span>
+              ) : null}
               {!itemAtlas ? (
                 <span className="flex items-center gap-1 text-warn">
                   <Spinner className="h-3 w-3" /> 素材加载中
@@ -832,10 +857,10 @@ export function EquipInAlignPage() {
                     onChange={(event) => setPrefs((prev) => ({ ...prev, guides: { ...prev.guides, [key]: event.target.checked } }))}
                   />
                   {{
-                    displayRect: "客户端显示区（300×310）",
+                    displayRect: "客户端显示区（200×260）",
                     solid: "轮廓框",
                     points: "通用点位（手/头/脚等）",
-                    origin: "框中心原点与锚点",
+                    origin: "框底原点与锚点",
                   }[key]}
                 </label>
               ))}
@@ -897,7 +922,7 @@ export function EquipInAlignPage() {
             </div>
 
             <div className="mt-2 text-[11px] leading-relaxed text-ink-5">
-              X / Y = 图片底边中点锚点相对 300×310 框中心的坐标（prefab 默认 0, -155）。手 / 头 / 脚等通用点位在下方单独指定。
+              X / Y = 图片底边中点锚点相对 200×260 框底中点（in_show_slot 锚点 0.5, 0）的坐标（prefab 默认 0, 0）。手 / 头 / 脚等通用点位在下方单独指定。
             </div>
 
             {activeItem.kind === "weapon" ? (
@@ -929,8 +954,8 @@ export function EquipInAlignPage() {
                   落到框底中点
                 </Button>
               ) : (
-                <Button variant="outline" onClick={fitToBaseCloth}>
-                  按第一件衣服给初值
+                <Button variant="outline" onClick={fitToBaseRole}>
+                  按裸模给初值
                 </Button>
               )}
               <Button variant="outline" onClick={resetItem} disabled={Boolean(pending) || loadingSaved}>
@@ -948,7 +973,7 @@ export function EquipInAlignPage() {
           <Card>
             <div className="mb-1 text-sm font-semibold text-ink-1">通用点位</div>
             <div className="mb-3 text-[11px] leading-relaxed text-ink-5">
-              手 / 头 / 脚等由你指定，全局通用、不按衣服显示；坐标跟随 300×310 客户端显示区。拖画布十字，或点「指定」后点画布任意处即可。
+              手 / 头 / 脚等由你指定，全局通用、不按衣服显示；坐标跟随 200×260 客户端显示区。拖画布十字，或点「指定」后点画布任意处即可。
             </div>
             <div className="flex flex-col gap-2">
               {workbenchPoints.map((point) => (

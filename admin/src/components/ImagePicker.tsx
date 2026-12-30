@@ -22,8 +22,9 @@ import { Button, Field, Input, Spinner } from "./ui";
  * 所以下面这段解析代码只有一条路径，不存在「本地调好了、部署上去没得选」。
  *
  * ## 文件 vs 目录（清单只列图片，但候选未必是图片）
- * 动画模式的「一套」有两种磁盘形态：`equipment/clothes/in/001` 是**文件**（`001.png` + `001.plist`），
- * `equipment/clothes/out/001` 是**目录**（里面再分 `stand` / `run` / 八方向子目录，本体没有单张封面）。
+ * 装备统一「一套一目录 + 固定文件名」（`equipment/<部位>/<套装>/{icon,in,out}`，`leafName` 锁定）：
+ * 图标 `icon.png` 与内观 `in.png` 都是**静态单图**（`mode="image"`），外观 `out.png` + `.plist`
+ * 是**整表图集**（`mode="atlas"`）。称号 / 战魂 / NPC 等仍保留目录式动画（`title/13009/13009.png` 等）。
  * 清单里没有目录项，所以目录集由图片路径的各级父目录反推（`indexCatalog`），
  * 判定见 `kindOf`：能出缩略图的（自身是图 / 目录里有同名图集本体）**循环播帧动画**（#1664），
  * 纯目录画**文件夹图标** —— 别让「图集目录」长得像「素材缺失」。
@@ -39,17 +40,18 @@ type ImageCatalog = { images: string[]; source: "list" | "manifest"; index: Cata
 /**
  * 挑什么：
  * - `image`：一张**图**（`icon` / `effect` / 底图 —— 存的就是这张图的路径）；
- * - `atlas`：一套**动画资源**（`animation` / 内观 / 外观 / NPC `src`）。
+ * - `atlas`：一套**动画资源**（`animation` / 外观 / NPC `src`；装备内观已改为静态单图，走 `image`）。
  *
  * ## 动画模式怎么定「一套」
- * 动画在磁盘上有三种形态，但**对运营来说都是「这个角色 / 称号的那一套」**：
+ * 动画在磁盘上有几种形态，但**对运营来说都是「这个角色 / 称号的那一套」**：
  * - `title/13009/13009.png`（Cocos 图集目录约定）；
- * - `equipment/clothes/in/001.png` + `.plist`（路径即基名）；
- * - `equipment/clothes/out/001/a1/a1.png`（外观按动作分子目录，一个动作一套图集）。
+ * - `equipment/clothes/out/001/a1/a1.png`（老外观按动作分子目录，一个动作一套图集）；
+ * - `equipment/clothes/0000002/out.png` + `.plist`（新套装一目录，目录内固定 `icon` / `in` / `out`）。
  *
- * 所以要靠清单反推「一套」得写三种规则 —— 不如直接用**调用方给的锚点**：
- * `rootDir` 之下的**第一段**就是一套（`equipment/clothes/out` + `001` → `equipment/clothes/out/001`）。
- * 一条规则覆盖三种形态，也不会把 `001/a1` 这种内部动作目录漏给运营去选。
+ * 所以要靠清单反推「一套」得写多种规则 —— 不如直接用**调用方给的锚点**：
+ * `rootDir` 之下的**第一段**就是一套（`equipment/clothes/out` + `001` → `equipment/clothes/out/001`，
+ * 或 `equipment/clothes` + `0000002` + `leafName="out"` → `equipment/clothes/0000002/out`）。
+ * 一条规则覆盖各种形态，也不会把 `001/a1` 这种内部动作目录漏给运营去选。
  * 因此动画模式下 `rootDir` 是必填的（没有锚点就无从切段，退化成图标模式的行为）。
  */
 export type ImagePickMode = "image" | "atlas";
@@ -187,6 +189,7 @@ function ImagePickerList({
   onPick,
   max = 240,
   values,
+  leafName,
   tileSize = 44,
   ext = "png",
 }: {
@@ -202,6 +205,8 @@ function ImagePickerList({
   max?: number;
   /** 调用方给的候选（图集 key，已是最终存储值）；给了就不看 `images` / `index` */
   values?: string[];
+  /** 「一套一目录」布局下每套固定的资源基名（如 `equipment/clothes/0000002` 里的 `icon` / `in` / `out`） */
+  leafName?: string;
   /** 每格缩略图边长（默认 44；名牌 / 立绘那种大素材看不清字时可以放大） */
   tileSize?: number;
   /** 缩略图扩展名（默认 png；resources/card 那批卡面是 jpg） */
@@ -220,6 +225,8 @@ function ImagePickerList({
    * - 动画模式：一项 = `rootDir` 下的一套（按第一段归并、去重），选中值是**锚点 + 第一段**。
    *   归并是必须的 —— 否则外观 `equipment/clothes/out/001` 会铺出几十个动作目录（`001/a1`、
    *   `001/attack_far` …）让运营以为要挑其中一个。
+   * - 给了 `leafName`：「一套一目录」的新布局（`equipment/clothes/<套装>/<leafName>`），
+   *   只保留末段等于 `leafName` 的图，选中值拼回完整路径，名字显示套装目录。
    */
   const candidates = useMemo(() => {
     if (values) {
@@ -231,15 +238,17 @@ function ImagePickerList({
         files: 1,
       }));
     }
-    const scoped = prefix ? images.filter((path) => path.startsWith(prefix)) : images;
+    let scoped = prefix ? images.filter((path) => path.startsWith(prefix)) : images;
+    if (leafName) {
+      const leaf = leafName.toLowerCase();
+      scoped = scoped.filter((path) => path.slice(path.lastIndexOf("/") + 1).toLowerCase() === leaf);
+    }
     if (mode === "image" || !prefix) {
-      return scoped.map((path) => ({
-        path,
-        value: path,
-        name: path.slice(path.lastIndexOf("/") + 1),
-        thumb: true,
-        files: 1,
-      }));
+      return scoped.map((path) => {
+        const relative = prefix ? path.slice(prefix.length) : path;
+        const name = leafName ? relative.slice(0, relative.lastIndexOf("/")) : path.slice(path.lastIndexOf("/") + 1);
+        return { path, value: path, name: name || path.slice(path.lastIndexOf("/") + 1), thumb: true, files: 1 };
+      });
     }
     const seen = new Set<string>();
     const counts = new Map<string, number>();
@@ -249,7 +258,7 @@ function ImagePickerList({
       // 归并成基名 `1102`（客户端 `atlasPagePaths` 会按前缀把各页拼成一整条帧序列，#1656）
       const raw = firstSegmentOf(path.slice(prefix.length));
       const segment = raw.replace(/@\d+$/, "");
-      const value = `${trimSlashes(rootDir ?? "")}/${segment}`;
+      const value = `${trimSlashes(rootDir ?? "")}/${segment}${leafName ? `/${leafName}` : ""}`;
       counts.set(value, (counts.get(value) ?? 0) + 1);
       if (seen.has(value)) continue;
       seen.add(value);
@@ -259,7 +268,7 @@ function ImagePickerList({
     for (const row of rows) row.files = counts.get(row.value) ?? row.files;
     return rows;
     // index 与 images 是一份清单的两半，同进同出；values 是另一条来源（给了就不看前两者）
-  }, [images, index, prefix, mode, rootDir, values]);
+  }, [images, index, prefix, mode, rootDir, values, leafName]);
 
   /** 相对 rootDir 的路径（分组用） */
   const relativeOf = (path: string): string => (prefix && path.startsWith(prefix) ? path.slice(prefix.length) : path);
@@ -457,6 +466,7 @@ export function ImagePicker({
   mode = "image",
   value,
   atlasKeys,
+  leafName,
   tileSize,
   ext = "png",
   onSelect,
@@ -473,6 +483,8 @@ export function ImagePicker({
   value?: string;
   /** 服务端现扫的图集候选（给 `mode="atlas"` 用；给了就不读图片清单） */
   atlasKeys?: string[];
+  /** 「一套一目录」布局下每套固定的资源基名 */
+  leafName?: string;
   /** 每格缩略图边长（默认 44） */
   tileSize?: number;
   /** 缩略图扩展名（默认 png；jpg 卡面目录传 jpg） */
@@ -590,6 +602,7 @@ export function ImagePicker({
           rootDir={rootDir}
           mode={mode}
           current={value}
+          leafName={leafName}
           tileSize={tileSize}
           ext={ext}
           onPick={(path) => {
@@ -626,6 +639,7 @@ export function IconField({
   pickerTitle,
   pickLabel,
   atlasKeys,
+  leafName,
   tileSize,
   ext = "png",
   disabled = false,
@@ -634,7 +648,7 @@ export function IconField({
   hint?: string;
   value: string;
   onChange: (path: string) => void;
-  /** 只看这个目录（图标填 `item`；动画填锚点，如 `equipment/clothes/out`） */
+  /** 只看这个目录（图标填 `item`；动画填锚点，如 `equipment/clothes/out` 或 `equipment/clothes`） */
   rootDir?: string;
   /** 挑一张图还是一套动画资源（见 `ImagePickMode`） */
   mode?: ImagePickMode;
@@ -645,6 +659,8 @@ export function IconField({
   pickLabel?: string;
   /** 服务端现扫的图集候选（`mode="atlas"` 时给，给了就不读图片清单） */
   atlasKeys?: string[];
+  /** 「一套一目录」布局下每套固定的资源基名（如衣服目录里的 `icon` / `in` / `out`） */
+  leafName?: string;
   /** 每格缩略图边长（默认 44） */
   tileSize?: number;
   /** 缩略图扩展名（默认 png；jpg 卡面目录传 jpg） */
@@ -690,6 +706,7 @@ export function IconField({
           mode={mode}
           value={value}
           atlasKeys={atlasKeys}
+          leafName={leafName}
           tileSize={tileSize}
           ext={ext}
           onSelect={onChange}

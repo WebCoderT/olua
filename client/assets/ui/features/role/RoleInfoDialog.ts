@@ -84,21 +84,22 @@ export default class RoleInfoDialog extends BaseDialog {
 
   /** 建内观并挂进 prefab 的 in_show_slot（位置由 prefab 承载，层级修复 #1089 保留） */
   private createInShow(role: ReturnType<typeof StorageManager.findOnlineRole>) {
-    // 复用 prefab 里的 cloth_in_show / weapon_in_show 静态节点（编辑器可见）；
-    // 引用不全是编辑器配置错误，fail-fast（#1856 口径）。
+    // 复用 prefab 里三个独立的静态节点：no_cloth_in_show（裸模）/ cloth_in_show（衣服）/ weapon_in_show（武器）；
+    // 裸模是裸模、衣服是衣服、武器是武器，绝不复用；引用不全是编辑器配置错误，fail-fast（#1856 口径）。
+    const bodyNode = this.bodyView?.bodyInShowNode;
     const clothNode = this.bodyView?.clothInShowNode;
     const weaponNode = this.bodyView?.weaponInShowNode;
-    if (!clothNode || !weaponNode) {
-      throw new Error("[role-info] RoleInfoDialog.prefab 缺 cloth_in_show / weapon_in_show 引用（#1856 fail-fast）");
+    if (!bodyNode || !clothNode || !weaponNode) {
+      throw new Error("[role-info] RoleInfoDialog.prefab 缺 no_cloth_in_show / cloth_in_show / weapon_in_show 引用（#1856 fail-fast）");
     }
-    this.inShowView = new RoleInShowView(role, clothNode, weaponNode);
+    this.inShowView = new RoleInShowView(role, bodyNode, clothNode, weaponNode);
     placeNode(this.inShowView, 0, 0, 0);
     hideStaticPreview(this.bodyView?.inShowSlot);
     (this.bodyView?.inShowSlot ?? this.dialog)?.addChild(this.inShowView);
   }
 
   /**
-   * 内观刷新：复用已有节点，updateCloth/updateWeapon 自带指纹判重（没换装备/几何没变就不重建）。
+   * 内观刷新：复用已有节点，updateBody/updateCloth/updateWeapon 自带指纹判重（没换装备/几何没变就不重建）。
    * 首次打开与缓存复用、以及 refreshInAlign 回执都走这里。
    */
   private refreshInShow(role: ReturnType<typeof StorageManager.findOnlineRole>) {
@@ -106,8 +107,7 @@ export default class RoleInfoDialog extends BaseDialog {
       this.createInShow(role);
       return;
     }
-    this.inShowView.updateCloth(role);
-    this.inShowView.updateWeapon(role);
+    this.inShowView.refresh(role);
   }
 
   /**

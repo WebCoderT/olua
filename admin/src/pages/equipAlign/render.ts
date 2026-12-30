@@ -4,27 +4,29 @@
  * 每个格子 = 一个朝向：裸模站在宿主原点上，当前装备叠上去。
  * 绘制的几何全部来自 `model.ts`（与游戏同一套语义），这里只负责把矩形画出来。
  *
- * 三个容易画错、但直接影响判断的细节：
+ * 与内观对齐工作台同一套克制画法：只画 **客户端外观显示区 40×70 基准框（虚线）**
+ * + 真实轮廓 + 当前装备，不画网格、画布框、裁剪框、地面线、手位十字、碰撞盒等
+ * 跟对齐无关的辅助线。
+ *
+ * 两个容易画错、但直接影响判断的细节：
  *   1. **遮挡顺序**：置顶开关打开时装备永远在最上面；关掉才按游戏内层序
  *      （背对观众的朝向下武器在身体后面，与客户端 `CLOTH_ON_TOP_DIRECTIONS` 同一张表）；
  *   2. **参考框画在图像之上**：画在下面会被不透明的身体 / 装备完全盖住，等于没有；
- *   3. 所以参考框统一在**所有图像之后**画，顺序与遮挡无关。
+ *      所以统一在**所有图像之后**画，顺序与遮挡无关。
  */
 
 import type { Atlas, SolidBox, SpriteFrameInfo } from "./atlas";
-import { frameNameOf } from "./atlas";
+import { standFrameNameOf } from "./atlas";
 import type { Geometry, ScreenRect, Vec2 } from "./model";
-import { contentRect, DIRECTIONS, nodeRect, solidScreenRect } from "./model";
+import { contentRect, DIRECTIONS, solidScreenRect } from "./model";
 
 /** 这些朝向下身体在武器上方（武器在身后）——与客户端 `RoleAppearance.CLOTH_ON_TOP_DIRECTIONS` 一致 */
 const BODY_ON_TOP = new Set(["left", "left_up", "up", "left_down"]);
 
-/** 参考框开关 */
+/** 参考框开关（与内观对齐同一套克制口径：只留显示区、轮廓、遮挡顺序） */
 export interface Guides {
-  /** 裸模画布框（节点框，虚线） */
-  canvas: boolean;
-  /** 裁剪框（内容框，细线） */
-  content: boolean;
+  /** 客户端外观显示区（roleBody.size = 40×70，锚点在脚下；虚线基准框） */
+  display: boolean;
   /** 真实轮廓（alpha>200，亮绿） */
   solid: boolean;
   /**
@@ -35,32 +37,12 @@ export interface Guides {
    * 所以默认置顶；要核对「背对时武器在身后」这种层次时把这一项关掉（关 = 按游戏遮挡）。
    */
   itemTop: boolean;
-  /**
-   * 地面线（宿主原点 y = 0）
-   *
-   * **画在原点，不画在裸模自己的轮廓底边**：轮廓底边跟着裸模的几何走，裸模一旦沉下去，
-   * 「脚底线」就跟着沉下去 —— 那条线本来是用来判断「有没有沉」的，跟着跑就等于没有。
-   */
-  feet: boolean;
-  /** 左右手位十字 */
-  hands: boolean;
-  /** 格子中心十字（宿主原点） */
-  origin: boolean;
-  /**
-   * 碰撞盒（= 客户端 `debug.colliderRange` 画的那个框，尺寸取 `configs/role.roleBody`）
-   *
-   * 这是「身体到底踩在脚下没有」的唯一硬判据：盒子是从原点往上 `colliderHeight`，
-   * 角色脚底应该正好落在盒子的下边缘。
-   */
-  frame: boolean;
 }
 
-/** 角色体型 / 碰撞盒（来自 catalog.body，与客户端 roleBody 同一份） */
-export interface BodyBox {
-  colliderWidth: number;
-  colliderHeight: number;
-  /** 相对脚下的偏移（角色锚点在脚下，所以盒子要往上抬身高的一半） */
-  colliderOffset: Vec2;
+/** 客户端角色外观显示尺寸（来自 catalog.body，与 roleBody.size 同一份 40×70） */
+export interface BodySize {
+  width: number;
+  height: number;
 }
 
 /** 一格的绘制数据 */
@@ -83,35 +65,34 @@ export interface CellSpec {
    * 半透明的「原点位置」正好当参照，能直接看出偏移了多少。
    */
   roleAlpha?: number;
-  /** 角色体型 / 碰撞盒（画「碰撞盒」参考框用；清单没给就画不出来，其余照旧） */
-  body?: BodyBox;
+  /** 客户端外观显示尺寸（画 40×70 基准框用；清单没给就不画，其余照旧） */
+  body?: BodySize;
 }
 
 const COLORS = {
-  bg: "#12141a",
   cell: "#171a21",
   cellBorder: "#2b313b",
   cellSelected: "#4da6ff",
   cellHover: "#3d4856",
-  grid: "rgba(120,140,170,0.07)",
   text: "#9aa4b2",
   textActive: "#e6ecf5",
-  canvasBox: "rgba(150,170,200,0.35)",
-  contentBox: "rgba(150,170,200,0.18)",
+  displayRect: "rgba(150,170,200,0.35)",
   solid: "rgba(110,232,110,0.75)",
-  hand: "rgba(255,90,90,0.9)",
-  originCross: "rgba(120,160,220,0.5)",
-  itemBox: "rgba(120,200,255,0.5)",
-  collider: "rgba(90,200,255,0.45)",
-  ground: "rgba(255,182,72,0.9)",
   feetOk: "rgba(150,164,180,0.9)",
   feetBad: "rgba(255,120,120,0.95)",
   /** 位置已飞出格子（这一格里看不到东西，只有数字能说明它在哪） */
   textWarn: "rgba(255,182,72,0.95)",
 };
 
+/**
+ * 取一个朝向的站立首帧
+ *
+ * 新套装图集（`equipment/clothes/<套装>/out.plist`）的帧名是整表序号 `00000.png` /
+ * `00008.png`…，没有老布局的 `d0_00.png`。过去这里写死 `frameNameOf`，结果裸模能画、
+ * 新衣服取不到帧直接不显示；统一走 `standFrameNameOf` 按图集实际键选，两种布局都兼容。
+ */
 function frameOf(atlas: Atlas, direction: number): SpriteFrameInfo | null {
-  return atlas.frames.get(frameNameOf(direction, 0)) ?? null;
+  return atlas.frames.get(standFrameNameOf(atlas, direction, 0)) ?? null;
 }
 
 /** 画一张精灵（按裁剪区还原到内容矩形） */
@@ -128,19 +109,6 @@ function strokeRect(ctx: CanvasRenderingContext2D, rect: ScreenRect, color: stri
   ctx.restore();
 }
 
-function cross(ctx: CanvasRenderingContext2D, point: Vec2, color: string, size = 5, width = 1) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  ctx.moveTo(point[0] - size, point[1]);
-  ctx.lineTo(point[0] + size, point[1]);
-  ctx.moveTo(point[0], point[1] - size);
-  ctx.lineTo(point[0], point[1] + size);
-  ctx.stroke();
-  ctx.restore();
-}
-
 /** 轮廓（屏幕矩形）；素材缺帧时返回 null */
 export function solidOf(solid: SolidBox | null, frame: SpriteFrameInfo, origin: Vec2, position: Vec2, scale: number, k: number): ScreenRect | null {
   if (!solid) return null;
@@ -149,33 +117,17 @@ export function solidOf(solid: SolidBox | null, frame: SpriteFrameInfo, origin: 
 }
 
 /** 画一格 */
-export function drawCell(ctx: CanvasRenderingContext2D, spec: CellSpec, guides: Guides, solidOfRole: SolidBox | null, solidOfItem: SolidBox | null) {
+export function drawCell(ctx: CanvasRenderingContext2D, spec: CellSpec, guides: Guides, solidOfRole: SolidBox | null) {
   const { rect, origin, k } = spec;
   const dirName = DIRECTIONS[spec.index] ?? "down";
 
-  // 格子底 + 网格
+  // 格子底（不画网格线：对齐只看显示区基准框与真实轮廓）
   ctx.fillStyle = COLORS.cell;
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   ctx.save();
   ctx.beginPath();
   ctx.rect(rect.x, rect.y, rect.w, rect.h);
   ctx.clip();
-
-  ctx.strokeStyle = COLORS.grid;
-  ctx.lineWidth = 1;
-  const step = 25 * k;
-  for (let x = origin[0] % step; x < rect.x + rect.w; x += step) {
-    ctx.beginPath();
-    ctx.moveTo(Math.round(x) + 0.5, rect.y);
-    ctx.lineTo(Math.round(x) + 0.5, rect.y + rect.h);
-    ctx.stroke();
-  }
-  for (let y = origin[1] % step; y < rect.y + rect.h; y += step) {
-    ctx.beginPath();
-    ctx.moveTo(rect.x, Math.round(y) + 0.5);
-    ctx.lineTo(rect.x + rect.w, Math.round(y) + 0.5);
-    ctx.stroke();
-  }
 
   const roleFrame = frameOf(spec.roleAtlas, spec.index);
   const itemFrame = spec.itemAtlas ? frameOf(spec.itemAtlas, spec.index) : null;
@@ -213,59 +165,24 @@ export function drawCell(ctx: CanvasRenderingContext2D, spec: CellSpec, guides: 
     drawItem();
   }
 
-  // 参考框：统一压在所有图像之上
-  //
-  // 以前这些框跟着各自的图像画（身体的框画完身体就画），身体在下面时会被装备整块盖住 ——
-  // 而框正是「对上没有」的判据，被盖住等于把判据交给被测对象。所以抽到图像之后统一画。
-  if (roleFrame && roleContent) {
-    if (guides.canvas) strokeRect(ctx, nodeRect(roleFrame, origin, rolePos, spec.roleGeometry.outScale, k), COLORS.canvasBox, [4, 3]);
-    if (guides.content) strokeRect(ctx, roleContent, COLORS.contentBox, []);
-    if (guides.solid && roleSolidRect) strokeRect(ctx, roleSolidRect, COLORS.solid, [], 1.5);
-  }
-  if (itemFrame && itemContent && guides.content) strokeRect(ctx, itemContent, COLORS.itemBox, [2, 2]);
-
-  // 参考标记（画在图像之上，否则会被身体盖住）
-  //
-  // 地面线画在**宿主原点**上：原点就是角色脚下（`RoleDisplay` 把宿主 UITransform 的锚点设成
-  // 0.5/0），所以「轮廓底边和这条线重合」= 站得住。以前这条线跟着裸模自己的轮廓底边走，
-  // 裸模沉下去时线也沉，等于把判据交回给被测对象。
-  if (guides.feet) {
-    ctx.save();
-    ctx.strokeStyle = COLORS.ground;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([6, 4]);
-    ctx.beginPath();
-    ctx.moveTo(rect.x, Math.round(origin[1]) + 0.5);
-    ctx.lineTo(rect.x + rect.w, Math.round(origin[1]) + 0.5);
-    ctx.stroke();
-    ctx.restore();
-  }
-  if (guides.frame && spec.body && spec.body.colliderWidth > 0) {
-    const { colliderWidth, colliderHeight, colliderOffset } = spec.body;
+  // 参考框：统一压在所有图像之上（被不透明的身体/装备盖住就等于没画）
+  // 只保留客户端外观显示区 40×70 基准框与真实轮廓，和内观对齐同一套口径。
+  if (guides.display && spec.body && spec.body.width > 0 && spec.body.height > 0) {
+    const { width, height } = spec.body;
     strokeRect(
       ctx,
       {
-        x: origin[0] + (colliderOffset[0] - colliderWidth / 2) * k,
-        y: origin[1] - (colliderOffset[1] + colliderHeight / 2) * k,
-        w: colliderWidth * k,
-        h: colliderHeight * k,
+        x: origin[0] - (width * k) / 2,
+        y: origin[1] - height * k,
+        w: width * k,
+        h: height * k,
       },
-      COLORS.collider,
-      [],
-      1.5,
+      COLORS.displayRect,
+      [6, 3],
+      2,
     );
   }
-  if (guides.hands && roleSolidRect) {
-    const hx = roleSolidRect.w * 0.1;
-    cross(ctx, [roleSolidRect.x + hx, roleSolidRect.y + roleSolidRect.h * 0.48], COLORS.hand, 6, 1.5);
-    cross(ctx, [roleSolidRect.x + roleSolidRect.w - hx, roleSolidRect.y + roleSolidRect.h * 0.48], COLORS.hand, 6, 1.5);
-  }
-  if (guides.origin) cross(ctx, origin, COLORS.originCross, 8, 1);
-  if (solidOfItem && itemFrame && spec.itemGeometry) {
-    // 装备自身轮廓（很淡），方便看「柄在哪、刃朝哪」
-    const box = solidOf(solidOfItem, itemFrame, origin, itemPos, spec.itemGeometry.outScale, k);
-    if (box) strokeRect(ctx, box, "rgba(120,200,255,0.28)", [3, 3]);
-  }
+  if (guides.solid && roleSolidRect) strokeRect(ctx, roleSolidRect, COLORS.solid, [], 1.5);
 
   ctx.restore();
 
@@ -333,7 +250,7 @@ export function layoutCells(width: number, gap = 8, padding = 10): { cells: Scre
  * 格子内的宿主原点（中线偏下）
  *
  * 0.56 是按「身体以画布中心压着原点」定的老位置；现在裸模真的**站在**原点上，
- * 头顶到地面有 71 个单位、举起来的武器还能再高 20，原点再往下挪一点才不至于顶到格子边。
+ * 客户端外观显示区高 70 个单位、举起来的武器还能再高 20，原点再往下挪一点才不至于顶到格子边。
  * 这一处只影响构图，拖动与命中都读同一个函数，不会错位。
  */
 export function originOfCell(cell: ScreenRect): Vec2 {

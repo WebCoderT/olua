@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { equipmentsApi, formatTime, isAnimatedEquipmentIcon, OCCUPATION_LABELS, PERMISSION, SEX_LABELS, slotLabel } from "../api";
+import { equipmentsApi, formatTime, hasLegacyStandAtlas, isAnimatedEquipmentIcon, OCCUPATION_LABELS, PERMISSION, SEX_LABELS, slotLabel, WEAPON_TYPES } from "../api";
 import type {
   ConfigAttributes,
   CreateEquipment,
@@ -11,8 +11,12 @@ import type {
 import { AttributesGrid, crossedRangeKeys } from "../components/AttributesEditor";
 import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { useEntityOptions } from "../components/entity/catalog";
+import { EquipmentCard } from "../components/EquipmentCard";
+import { EquipmentInShowPreview } from "../components/EquipmentInShowPreview";
+import { EquipmentOutShowPreview } from "../components/EquipmentOutShowPreview";
+import { loadSavedAligns, type SavedAligns } from "../components/equipmentPreview";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { equipmentAssetRoot } from "./equipmentAssetRoot";
+import { equipmentAssetField } from "./equipmentAssetRoot";
 import { FrameAnimation } from "../components/FrameAnimation";
 import { GameIcon } from "../components/GameImage";
 import { IconSlotAlignEditor, type IconSlotAlignValue } from "../components/IconSlotAlignEditor";
@@ -26,10 +30,19 @@ import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
 import { readOnlyHint } from "../components/form-bits";
 
-/** 属性摘要（列表列太窄，只报几个关键数；完整数值在编辑弹窗里） */
-function attributeSummary(item: Equipment): string {
+/** summary 还没到时的职业胶囊占位（件数待加载，标签照样可见） */
+const OCCUPATION_COUNT_FALLBACK = Object.keys(OCCUPATION_LABELS).map((occupation) => ({
+  occupation,
+  count: undefined as number | undefined,
+}));
+
+/** 属性摘要（两行报全八项 + 回血；编辑弹窗里可逐项改） */
+function attributeSummary(item: Equipment): [string, string] {
   const a = item.attributes;
-  return `生命 ${a.maxHp} · 物攻 ${a.physicalAttack.min}~${a.physicalAttack.max} · 物防 ${a.physicalDefense.min}~${a.physicalDefense.max}`;
+  return [
+    `生命 ${a.maxHp} · 回血 ${a.hpRecover} · 物攻 ${a.physicalAttack.min}~${a.physicalAttack.max} · 物防 ${a.physicalDefense.min}~${a.physicalDefense.max}`,
+    `魔攻 ${a.magicAttack.min}~${a.magicAttack.max} · 魔防 ${a.magicDefense.min}~${a.magicDefense.max} · 道攻 ${a.taoistAttack.min}~${a.taoistAttack.max} · 道防 ${a.taoistDefense.min}~${a.taoistDefense.max}`,
+  ];
 }
 
 /**
@@ -300,6 +313,7 @@ type EquipmentDraft = {
   description: string;
   occupation: string;
   sex: string;
+  weaponType: string;
   level: string;
   sellPrice: string;
   icon: string;
@@ -320,6 +334,7 @@ function toDraft(item: Equipment): EquipmentDraft {
     description: item.description ?? "",
     occupation: item.occupation,
     sex: item.sex,
+    weaponType: item.weaponType ?? "",
     level: String(item.level),
     sellPrice: String(item.sellPrice),
     icon: item.icon ?? "",
@@ -351,6 +366,7 @@ function EquipmentEditDialog({
     description: string;
     occupation: string;
     sex: string;
+    weaponType: string;
     icon: string;
     inAtlas: string;
     outAtlas: string;
@@ -379,8 +395,10 @@ function EquipmentEditDialog({
   if (!open || !draft || !initial) return null;
 
   const patch = (next: Partial<EquipmentDraft>) => setDraft({ ...draft, ...next });
-  /** 素材根跟着部位走（#1594）：部位在编辑态不可改，所以这里是稳定的 */
-  const assetRoot = equipmentAssetRoot(initial.slot);
+  /** 素材根与布局跟着部位走（#1594）：部位在编辑态不可改，所以这里是稳定的 */
+  const iconField = equipmentAssetField(initial.slot, "icon");
+  const inField = equipmentAssetField(initial.slot, "in");
+  const outField = equipmentAssetField(initial.slot, "out");
   const numbers = [draft.level, draft.sellPrice, draft.iconOffsetX, draft.iconOffsetY, draft.iconScale];
   const levelValid = Number.isInteger(Number(draft.level)) && Number(draft.level) >= 1;
   const priceValid = Number.isInteger(Number(draft.sellPrice)) && Number(draft.sellPrice) >= 0;
@@ -399,6 +417,7 @@ function EquipmentEditDialog({
       description: draft.description.trim(),
       occupation: draft.occupation,
       sex: draft.sex,
+      weaponType: draft.weaponType,
       icon: draft.icon.trim(),
       inAtlas: draft.inAtlas.trim(),
       outAtlas: draft.outAtlas.trim(),
@@ -471,6 +490,16 @@ function EquipmentEditDialog({
               ))}
             </Select>
           </Field>
+          {initial.slot === "weapon" ? (
+            <Field label="武器类型" hint="按外形区分刀 / 剑 / 杖 / 扇 / 斧等，与职业无关">
+              <Select value={draft.weaponType} onChange={(event) => patch({ weaponType: event.target.value })}>
+                <option value="">未分类</option>
+                {WEAPON_TYPES.map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
           <Field label="穿戴需求等级" hint="装备定强的锚点；属性是存档值，改等级不会自动重算">
             <Input type="number" min={1} value={draft.level} onChange={(event) => patch({ level: event.target.value })} />
           </Field>
@@ -494,27 +523,29 @@ function EquipmentEditDialog({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <IconField
             label="图标"
-            hint={`resources 相对路径（不含扩展名），如 ${assetRoot}/icon/001`}
-            placeholder={`${assetRoot}/icon/001`}
-            rootDir={`${assetRoot}/icon`}
+            hint={`resources 相对路径（不含扩展名），如 ${iconField.placeholder}`}
+            placeholder={iconField.placeholder}
+            rootDir={iconField.rootDir}
+            leafName={iconField.leafName}
             value={draft.icon}
             onChange={(path) => patch({ icon: path })}
           />
           <IconField
-            label="内观图集"
-            hint="角色弹窗里穿在身上的那套"
-            mode="atlas"
-            rootDir={`${assetRoot}/in`}
-            placeholder={`${assetRoot}/in/001`}
+            label="内观图片"
+            hint={`角色弹窗里穿在身上的一张静态图片（.png，无帧动画），如 ${inField.placeholder}`}
+            rootDir={inField.rootDir}
+            leafName={inField.leafName}
+            placeholder={inField.placeholder}
             value={draft.inAtlas}
             onChange={(path) => patch({ inAtlas: path })}
           />
           <IconField
             label="外观图集"
-            hint="场景里跟着角色走的那个（整套动作图集，没有单张封面）"
+            hint={`场景里跟着角色走的那套，如 ${outField.placeholder}（.png + .plist）`}
             mode="atlas"
-            rootDir={`${assetRoot}/out`}
-            placeholder={`${assetRoot}/out/001`}
+            rootDir={outField.rootDir}
+            leafName={outField.leafName}
+            placeholder={outField.placeholder}
             value={draft.outAtlas}
             onChange={(path) => patch({ outAtlas: path })}
           />
@@ -563,8 +594,8 @@ export function EquipmentsPage() {
   /** 页签：空串 = 全部部位 */
   const [activeSlot, setActiveSlot] = useState("");
   const [summary, setSummary] = useState<EquipmentSlotSummary | null>(null);
-  const [draft, setDraft] = useState({ keyword: "", minLevel: "", maxLevel: "" });
-  const [query, setQuery] = useState({ keyword: "", minLevel: "", maxLevel: "" });
+  const [draft, setDraft] = useState({ keyword: "", occupation: "", sex: "", weaponType: "", minLevel: "", maxLevel: "" });
+  const [query, setQuery] = useState({ keyword: "", occupation: "", sex: "", weaponType: "", minLevel: "", maxLevel: "" });
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
   const [data, setData] = useState<PageResult<EquipmentListItem> | null>(null);
@@ -574,6 +605,27 @@ export function EquipmentsPage() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Equipment | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
+  const [previewing, setPreviewing] = useState<EquipmentListItem | null>(null);
+  const [previewingOut, setPreviewingOut] = useState<EquipmentListItem | null>(null);
+  const [savedAligns, setSavedAligns] = useState<SavedAligns>({ in: {}, out: {} });
+  /** 卡片 / 表格视图：衣服与武器默认卡片；手动切换后记账，切页签再回到该部位默认形态 */
+  const [viewOverride, setViewOverride] = useState<"" | "card" | "table">("");
+  const showCards = viewOverride ? viewOverride === "card" : activeSlot === "cloth" || activeSlot === "weapon";
+
+  /** 内观 / 外观已保存几何：卡片与放大弹窗共用一份，一页只拉一次 */
+  useEffect(() => {
+    let cancelled = false;
+    loadSavedAligns()
+      .then((result) => {
+        if (!cancelled) setSavedAligns(result);
+      })
+      .catch(() => {
+        /* 读不到覆写就退回装备行出厂几何；错误已由请求层统一提示 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /** 页签件数（新建 / 删除后要重拉，否则页签上的数会落后于列表） */
   const loadSummary = useCallback(async () => {
@@ -597,6 +649,9 @@ export function EquipmentsPage() {
           size,
           keyword: query.keyword || undefined,
           slot: activeSlot || undefined,
+          occupation: query.occupation || undefined,
+          sex: query.sex || undefined,
+          weaponType: query.weaponType || undefined,
           minLevel: query.minLevel === "" ? undefined : Number(query.minLevel),
           maxLevel: query.maxLevel === "" ? undefined : Number(query.maxLevel),
         }),
@@ -614,20 +669,89 @@ export function EquipmentsPage() {
 
   const submitSearch = () => {
     setPage(1);
-    setQuery({ keyword: draft.keyword.trim(), minLevel: draft.minLevel.trim(), maxLevel: draft.maxLevel.trim() });
+    setQuery({
+      keyword: draft.keyword.trim(),
+      occupation: draft.occupation,
+      sex: draft.sex,
+      weaponType: draft.weaponType,
+      minLevel: draft.minLevel.trim(),
+      maxLevel: draft.maxLevel.trim(),
+    });
   };
 
   const resetSearch = () => {
-    setDraft({ keyword: "", minLevel: "", maxLevel: "" });
+    setDraft({ keyword: "", occupation: "", sex: "", weaponType: "", minLevel: "", maxLevel: "" });
     setActiveSlot("");
     setPage(1);
-    setQuery({ keyword: "", minLevel: "", maxLevel: "" });
+    setQuery({ keyword: "", occupation: "", sex: "", weaponType: "", minLevel: "", maxLevel: "" });
   };
 
   /** 切页签：筛选条不动（关键字 / 等级段是叠加条件），只回到第一页 —— 页码换了语义 */
   const switchSlot = (slot: string) => {
     setActiveSlot(slot);
+    setViewOverride("");
     setPage(1);
+  };
+
+  /** 卡片上直接改职业 / 性别（PATCH 部分更新，不动其它字段；改职业同步刷新职业武器数量） */
+  const changeOccupation = async (item: EquipmentListItem, occupation: string): Promise<void> => {
+    try {
+      await equipmentsApi.update(item.id, { occupation });
+      toastSuccess(`「${item.label}」职业已改为 ${OCCUPATION_LABELS[occupation] ?? occupation}`);
+      await Promise.all([load(), loadSummary()]);
+    } catch {
+      /* 失败保持原值，错误已由请求层统一提示 */
+    }
+  };
+
+  const changeSex = async (item: EquipmentListItem, sex: string): Promise<void> => {
+    try {
+      await equipmentsApi.update(item.id, { sex });
+      toastSuccess(`「${item.label}」性别已改为 ${SEX_LABELS[sex] ?? sex}`);
+      await load();
+    } catch {
+      /* 失败保持原值，错误已由请求层统一提示 */
+    }
+  };
+
+  /** 点武器 / 衣服页签搜索栏右侧的类型 / 职业胶囊：即点即筛，再点一次取消，与下拉保持同一份状态 */
+  const pickWeaponType = (type: string) => {
+    const next = draft.weaponType === type ? "" : type;
+    setDraft({ ...draft, weaponType: next });
+    setQuery((current) => ({ ...current, weaponType: next }));
+    setPage(1);
+  };
+
+  const pickOccupation = (occupation: string) => {
+    const next = draft.occupation === occupation ? "" : occupation;
+    setDraft({ ...draft, occupation: next });
+    setQuery((current) => ({ ...current, occupation: next }));
+    setPage(1);
+  };
+
+  /** 卡片上直接改武器外形种类（PATCH 部分更新；同步刷新类型总览计数） */
+  const changeWeaponType = async (item: EquipmentListItem, weaponType: string): Promise<void> => {
+    try {
+      await equipmentsApi.update(item.id, { weaponType });
+      toastSuccess(`「${item.label}」武器类型已改为 ${weaponType || "未分类"}`);
+      await Promise.all([load(), loadSummary()]);
+    } catch {
+      /* 失败保持原值，错误已由请求层统一提示 */
+    }
+  };
+
+  /** 卡片上保存名称 / 等级 / 八项属性（属性整份替换，PATCH 部分更新） */
+  const saveCard = async (
+    item: EquipmentListItem,
+    patch: { label: string; level: number; attributes: ConfigAttributes },
+  ): Promise<void> => {
+    try {
+      await equipmentsApi.update(item.id, patch);
+      toastSuccess(`「${patch.label}」已保存`);
+      await load();
+    } catch {
+      /* 失败保留卡片草稿，错误已由请求层统一提示 */
+    }
   };
 
   /** 每页条数变化：回第一页再拉（条数变了页码语义也变了） */
@@ -642,6 +766,7 @@ export function EquipmentsPage() {
     description: string;
     occupation: string;
     sex: string;
+    weaponType: string;
     icon: string;
     inAtlas: string;
     outAtlas: string;
@@ -660,7 +785,7 @@ export function EquipmentsPage() {
       toastSuccess(`装备「${editing.label}」已更新`);
       setDialogOpen(false);
       setEditing(null);
-      await load();
+      await Promise.all([load(), loadSummary()]);
       return true;
     } catch {
       return false;
@@ -714,9 +839,12 @@ export function EquipmentsPage() {
           ) : null
         }
         description={<>装备不再有变体：列表只收装备本身（如 cloth_1），掉落与获取一律只出最基础的前后缀
-            （普通的 / 人级）。前后缀档位（倍率 / 文案 / 颜色）保留给以后的强化与洗炼使用。列表按部位分页签；
-            删除会连带删工作台几何（商城还在架时不许删，先下架）。名称 / 描述 / 职业性别 / 图标与图集 / 标签 /
-            48×48 物品槽对齐都在编辑弹窗里；内外观几何归独立对齐工作台，商城售价归「商城」页。</>}
+            （普通的 / 人级）。前后缀档位（倍率 / 文案 / 颜色）保留给以后的强化与洗炼使用。列表按部位分页签，
+            可按职业、性别与武器类型检索（武器分类下搜索栏右侧第一行列出全部武器类型及件数、
+            第二行列出各职业武器数量；衣服分类下同样列出各职业衣服数量，点标签即筛）；
+            卡片上可直接改名称 / 等级 / 职业 / 性别 / 武器类型 / 八项属性
+            （职业、性别、武器类型即改即存，其余点「保存」）。删除会连带删工作台几何（商城还在架时不许删，先下架）。其余字段在编辑弹窗里，
+            内外观几何归独立对齐工作台，商城售价归「商城」页。</>}
       />
 
       <Card>
@@ -732,6 +860,30 @@ export function EquipmentsPage() {
                   if (event.key === "Enter") submitSearch();
                 }}
               />
+            </Field>
+            <Field width="w-28" label="职业">
+              <Select aria-label="按职业检索" value={draft.occupation} onChange={(event) => setDraft({ ...draft, occupation: event.target.value })}>
+                <option value="">全部职业</option>
+                {Object.entries(OCCUPATION_LABELS).map(([code, text]) => (
+                  <option key={code} value={code}>{text}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field width="w-24" label="性别">
+              <Select aria-label="按性别检索" value={draft.sex} onChange={(event) => setDraft({ ...draft, sex: event.target.value })}>
+                <option value="">全部性别</option>
+                {Object.entries(SEX_LABELS).map(([code, text]) => (
+                  <option key={code} value={code}>{text}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field width="w-28" label="武器类型">
+              <Select aria-label="按武器类型检索" value={draft.weaponType} onChange={(event) => setDraft({ ...draft, weaponType: event.target.value })}>
+                <option value="">全部类型</option>
+                {WEAPON_TYPES.map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </Select>
             </Field>
             <Field width="w-28" label="等级 ≥">
               <Input
@@ -753,15 +905,112 @@ export function EquipmentsPage() {
             <Button variant="outline" onClick={resetSearch}>
               重置
             </Button>
+            {activeSlot === "weapon" || activeSlot === "cloth" ? (
+              <div className="basis-full flex flex-col items-end gap-1.5 border-t border-line pt-2">
+                {activeSlot === "weapon" ? (
+                  <div
+                    className="flex flex-wrap items-center justify-end gap-1"
+                    title="全部武器类型及件数（点击即按该类型检索，再点一次取消）"
+                  >
+                    <span className="mr-1 text-[11px] text-ink-5">
+                      武器类型 {summary?.weaponTypes?.length ?? WEAPON_TYPES.length} 种
+                    </span>
+                    {(summary?.weaponTypes ?? WEAPON_TYPES.map((type) => ({ type, count: undefined as number | undefined }))).map(
+                      ({ type, count }) => {
+                        const active = draft.weaponType === type;
+                        return (
+                          <button
+                            key={type}
+                            type="button"
+                            aria-pressed={active}
+                            title={`按「${type}」检索${count === undefined ? "" : `（${count} 条）`}`}
+                            onClick={() => pickWeaponType(type)}
+                            className={`inline-flex items-center rounded-sm px-1.5 py-px text-[11px] font-medium ring-1 ring-inset transition-colors ${
+                              active
+                                ? "bg-gold/18 text-gold ring-gold/50"
+                                : "bg-ink-5/12 text-ink-3 ring-ink-5/30 hover:text-ink-1"
+                            }`}
+                          >
+                            {type}
+                            {count === undefined ? null : <span className="ml-1 opacity-70">{count}</span>}
+                          </button>
+                        );
+                      },
+                    )}
+                  </div>
+                ) : null}
+                <div
+                  className="flex flex-wrap items-center justify-end gap-1"
+                  title={`各职业${activeSlot === "cloth" ? "衣服" : "武器"}件数（点击即按该职业检索，再点一次取消）`}
+                >
+                  <span className="mr-1 text-[11px] text-ink-5">
+                    {activeSlot === "cloth" ? "职业衣服数量" : "职业武器数量"}
+                  </span>
+                  {((activeSlot === "cloth" ? summary?.clothOccupations : summary?.weaponOccupations) ?? OCCUPATION_COUNT_FALLBACK).map(
+                    ({ occupation, count }) => {
+                      const active = draft.occupation === occupation;
+                      const label = OCCUPATION_LABELS[occupation] ?? occupation;
+                      return (
+                        <button
+                          key={occupation}
+                          type="button"
+                          aria-pressed={active}
+                          title={`按「${label}」检索${activeSlot === "cloth" ? "衣服" : "武器"}${count === undefined ? "" : `（${count} 条）`}`}
+                          onClick={() => pickOccupation(occupation)}
+                          className={`inline-flex items-center rounded-sm px-1.5 py-px text-[11px] font-medium ring-1 ring-inset transition-colors ${
+                            active
+                              ? "bg-gold/18 text-gold ring-gold/50"
+                              : "bg-ink-5/12 text-ink-3 ring-ink-5/30 hover:text-ink-1"
+                          }`}
+                        >
+                          {label}
+                          {count === undefined ? null : <span className="ml-1 opacity-70">{count}</span>}
+                        </button>
+                      );
+                    },
+                  )}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       </Card>
 
       <Card
-        title="装备基础件列表"
-        actions={loading ? <Spinner /> : null}
+        title={showCards ? "装备基础件卡片" : "装备基础件列表"}
+        actions={
+          <>
+            <Button size="xs" variant="outline" onClick={() => setViewOverride(showCards ? "table" : "card")}>
+              {showCards ? "表格视图" : "卡片视图"}
+            </Button>
+            {loading ? <Spinner /> : null}
+          </>
+        }
         description={readOnlyHint(canWrite, "修改养成配置")}
       >
+        {showCards ? (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {data?.list.map((item) => (
+              <EquipmentCard
+                key={item.id}
+                item={item}
+                canWrite={canWrite}
+                saved={savedAligns}
+                onOccupationChange={changeOccupation}
+                onSexChange={changeSex}
+                onWeaponTypeChange={changeWeaponType}
+                onSave={saveCard}
+                onShowIn={setPreviewing}
+                onShowOut={setPreviewingOut}
+                onEdit={(row) => {
+                  setEditing(row);
+                  setDialogOpen(true);
+                }}
+                onDelete={setDeleting}
+              />
+            ))}
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead className={theadClass}>
@@ -771,19 +1020,25 @@ export function EquipmentsPage() {
                 <th className={thClass}>部位</th>
                 <th className={thClass}>名称</th>
                 <th className={thClass}>等级</th>
+                <th className={thClass}>职业</th>
+                <th className={thClass}>性别</th>
+                <th className={thClass}>武器类型</th>
                 <th className={thClass}>售卖价</th>
                 <th className={thClass}>属性摘要</th>
+                <th className={thClass}>内观 / 外观</th>
                 <th className={thClass}>掉落绑定</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
             </thead>
             <tbody>
-              {data?.list.map((item) => (
+              {data?.list.map((item) => {
+                const [attrLine1, attrLine2] = attributeSummary(item);
+                return (
                 <tr key={item.id} className="transition hover:bg-surface-4/30">
                   <td className={tdClass}>
-                    {item.outAtlas ? (
-                      // 外观站立动画筛 d0（8 方向挤一张表）；没配外观的装备退回静态图标
+                    {hasLegacyStandAtlas(item.outAtlas) ? (
+                      // 老布局外观站立动画筛 d0（8 方向挤一张表）；新套装整表 / 没配外观的装备退回静态 icon
                       <FrameAnimation atlas={`${item.outAtlas}/stand`} alt={item.label} framePrefix="d0" />
                     ) : isAnimatedEquipmentIcon(item.icon) ? (
                       // 首饰盒装备：icon 本身就是图集动画，按帧循环播（不是把整张拼图当图标）
@@ -798,14 +1053,38 @@ export function EquipmentsPage() {
                   </td>
                   <td className={`${tdClass} font-medium text-ink-1`}>{item.label}</td>
                   <td className={tdClass}>{item.level}</td>
+                  <td className={tdClass}>
+                    <Badge tone="muted">{OCCUPATION_LABELS[item.occupation] ?? item.occupation}</Badge>
+                  </td>
+                  <td className={tdClass}>
+                    <Badge tone="muted">{SEX_LABELS[item.sex] ?? item.sex}</Badge>
+                  </td>
+                  <td className={tdClass}>{item.weaponType ? <Badge tone="muted">{item.weaponType}</Badge> : "—"}</td>
                   <td className={tdClass}>{item.sellPrice}</td>
-                  <td className={`${tdClass} text-xs text-ink-4`}>{attributeSummary(item)}</td>
+                  <td className={`${tdClass} text-xs text-ink-4`}>
+                    <div>{attrLine1}</div>
+                    <div className="mt-0.5">{attrLine2}</div>
+                  </td>
+                  <td className={`${tdClass} text-[11px] text-ink-5`}>
+                    <div title={item.inAtlas || undefined}>内观 {item.inAtlas || "—"}</div>
+                    <div className="mt-0.5" title={item.outAtlas || undefined}>外观 {item.outAtlas || "—"}</div>
+                  </td>
                   <td className={tdClass}>
                     <Badge tone={item.bindOnDrop ? "warn" : "muted"}>{item.bindOnDrop ? "强制绑定" : "—"}</Badge>
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
-                    <Button size="xs"
+                    {(item.slot === "cloth" || item.slot === "weapon") ? (
+                      <>
+                        <Button size="xs" variant="outline" onClick={() => setPreviewing(item)}>
+                          内观
+                        </Button>
+                        <Button size="xs" className="ml-1" variant="outline" onClick={() => setPreviewingOut(item)}>
+                          外观
+                        </Button>
+                      </>
+                    ) : null}
+                    <Button size="xs" className="ml-1"
  variant="outline"
  
  disabled={!canWrite}
@@ -826,10 +1105,12 @@ export function EquipmentsPage() {
                     </Button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
+        )}
 
         {!loading && data && data.list.length === 0 ? (
           <EmptyState
@@ -858,6 +1139,10 @@ export function EquipmentsPage() {
         onCancel={() => setCreating(false)}
         onSubmit={submitCreate}
       />
+
+      <EquipmentInShowPreview item={previewing} onClose={() => setPreviewing(null)} />
+
+      <EquipmentOutShowPreview item={previewingOut} saved={savedAligns} onClose={() => setPreviewingOut(null)} />
 
       <ConfirmDialog
         open={deleting !== null}

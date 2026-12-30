@@ -19,7 +19,7 @@ import {
 } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { EquipmentMetaRow, EquipmentRow, EquipmentSlotRow, EquipmentVariantRow } from "../../../database/rows";
-import { EQUIPMENT_SLOT_KEYS, OCCUPATION_HINT, OCCUPATION_LABELS, SEX_HINT, SEX_LABELS } from "../../../common/constants/game-enums";
+import { EQUIPMENT_SLOT_KEYS, OCCUPATION_HINT, OCCUPATION_LABELS, SEX_HINT, SEX_LABELS, WEAPON_TYPES } from "../../../common/constants/game-enums";
 import { EQUIPMENT_DROP_WEIGHT_MAX } from "../../../common/constants/equipment-appearance";
 import { attributesFromRow, ConfigAttributesDto, SoulRowShape } from "./title.dto";
 
@@ -37,6 +37,9 @@ export const EQUIPMENT_OCCUPATION_KEYS = Object.keys(OCCUPATION_LABELS);
 
 /** 性别限制取值清单（派生自生成物 `SEX_LABELS` 的键 —— 客户端 `SEX` 枚举值） */
 export const EQUIPMENT_SEX_KEYS = Object.keys(SEX_LABELS);
+
+/** 武器外形种类允许值（空串 = 未分类 / 清除） */
+export const WEAPON_TYPE_VALUES = [...WEAPON_TYPES, ""];
 
 /** 等级需求上下限（客户端曲线铺到 roleMaxLevel；防御性校验，正常配置远够不着上限） */
 export const EQUIPMENT_LEVEL_MIN = 1;
@@ -122,6 +125,9 @@ export class EquipmentDto {
   @ApiProperty({ description: `性别限制（取值域见 SEX_HINT：${SEX_HINT}）` })
   sex: string;
 
+  @ApiProperty({ description: `武器外形种类（取值：${WEAPON_TYPES.join(" / ")}；空串 = 未分类，非武器恒为空）` })
+  weaponType: string;
+
   @ApiProperty({ description: "图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）" })
   icon: string;
 
@@ -134,7 +140,7 @@ export class EquipmentDto {
   @ApiProperty({ description: "物品槽图标对齐：good_icon 的缩放（1 = 原图尺寸；与内外观几何无关）" })
   iconScale: number;
 
-  @ApiProperty({ description: "内观图集（角色弹窗里穿在身上的那套；resources 相对路径）" })
+  @ApiProperty({ description: "内观静态图片（角色弹窗里穿在身上的一张普通 png；resources 相对路径，不含扩展名，无帧动画）" })
   inAtlas: string;
 
   @ApiProperty({ description: "外观图集（场景里跟着角色走的那个；resources 相对路径）" })
@@ -194,6 +200,7 @@ export class EquipmentDto {
     dto.description = row.description;
     dto.occupation = row.occupation;
     dto.sex = row.sex;
+    dto.weaponType = row.weapon_type;
     dto.icon = row.icon;
     dto.iconOffsetX = row.icon_offset_x;
     dto.iconOffsetY = row.icon_offset_y;
@@ -272,6 +279,24 @@ export class EquipmentQueryDto extends PageQueryDto {  @ApiPropertyOptional({ de
   @IsIn(EQUIPMENT_SLOT_KEYS, { message: "部位取值不合法" })
   slot?: string;
 
+  @ApiPropertyOptional({ description: "按职业限制筛（取值：" + EQUIPMENT_OCCUPATION_KEYS.join(" / ") + "）" })
+  @IsOptional()
+  @IsString({ message: "职业限制必须是字符串" })
+  @IsIn(EQUIPMENT_OCCUPATION_KEYS, { message: "职业限制取值不合法" })
+  occupation?: string;
+
+  @ApiPropertyOptional({ description: "按性别限制筛（取值：" + EQUIPMENT_SEX_KEYS.join(" / ") + "）" })
+  @IsOptional()
+  @IsString({ message: "性别限制必须是字符串" })
+  @IsIn(EQUIPMENT_SEX_KEYS, { message: "性别限制取值不合法" })
+  sex?: string;
+
+  @ApiPropertyOptional({ description: "按武器外形种类筛（取值：" + WEAPON_TYPES.join(" / ") + "）" })
+  @IsOptional()
+  @IsString({ message: "武器种类必须是字符串" })
+  @IsIn(WEAPON_TYPES, { message: "武器种类取值不合法" })
+  weaponType?: string;
+
   @ApiPropertyOptional({ description: "等级段下限（含）" })
   @IsOptional()
   @Type(() => Number)
@@ -346,6 +371,12 @@ export class UpdateEquipmentDto {
   @IsIn(EQUIPMENT_SEX_KEYS, { message: "性别限制取值不合法" })
   sex?: string;
 
+  @ApiPropertyOptional({ description: "武器外形种类（取值：" + WEAPON_TYPES.join(" / ") + "；空串 = 清除）" })
+  @IsOptional()
+  @IsString({ message: "武器种类必须是字符串" })
+  @IsIn(WEAPON_TYPE_VALUES, { message: "武器种类取值不合法" })
+  weaponType?: string;
+
   @ApiPropertyOptional({ description: "图标（resources 相对路径；空串 = 不显示图标）", maxLength: 200 })
   @IsOptional()
   @IsString({ message: "图标必须是字符串" })
@@ -373,7 +404,7 @@ export class UpdateEquipmentDto {
   @Max(EQUIPMENT_SCALE_MAX, { message: `物品槽图标缩放不能大于 ${EQUIPMENT_SCALE_MAX}` })
   iconScale?: number;
 
-  @ApiPropertyOptional({ description: "内观图集（resources 相对路径；空串 = 内观不显示这件）", maxLength: 200 })
+  @ApiPropertyOptional({ description: "内观静态图片（一张普通 png 的 resources 相对路径；空串 = 内观不显示这件）", maxLength: 200 })
   @IsOptional()
   @IsString({ message: "内观图集必须是字符串" })
   @MaxLength(200, { message: "内观图集路径不能超过 200 字" })
@@ -558,6 +589,12 @@ export class CreateEquipmentDto {
   @IsIn(EQUIPMENT_SEX_KEYS, { message: "性别限制取值不合法" })
   sex?: string;
 
+  @ApiPropertyOptional({ description: "武器外形种类（取值：" + WEAPON_TYPES.join(" / ") + "）" })
+  @IsOptional()
+  @IsString({ message: "武器种类必须是字符串" })
+  @IsIn(WEAPON_TYPES, { message: "武器种类取值不合法" })
+  weaponType?: string;
+
   @ApiPropertyOptional({ description: "描述（≤500 字）", maxLength: 500 })
   @IsOptional()
   @IsString({ message: "描述必须是字符串" })
@@ -578,7 +615,7 @@ export class CreateEquipmentDto {
   @MaxLength(200, { message: "图标路径不能超过 200 字" })
   icon?: string;
 
-  @ApiPropertyOptional({ description: "内观图集（resources 相对路径；不传 = 跟模板）", maxLength: 200 })
+  @ApiPropertyOptional({ description: "内观静态图片（一张普通 png 的 resources 相对路径；不传 = 跟模板）", maxLength: 200 })
   @IsOptional()
   @IsString({ message: "内观图集必须是字符串" })
   @MaxLength(200, { message: "内观图集路径不能超过 200 字" })
@@ -613,6 +650,33 @@ export class EquipmentSlotCountDto {
   count: number;
 }
 
+/** 一个武器外形种类的装备件数（管理端武器类型总览） */
+export class WeaponTypeCountDto {
+  @ApiProperty({ description: "武器外形种类（WEAPON_TYPES 之一；空串 = 未分类）" })
+  type: string;
+
+  @ApiProperty({ description: "该类型下的武器基础件数" })
+  count: number;
+}
+
+/** 一个职业下的武器件数（管理端武器职业数量总览） */
+export class WeaponOccupationCountDto {
+  @ApiProperty({ description: "职业码（OCCUPATION_LABELS 的键）" })
+  occupation: string;
+
+  @ApiProperty({ description: "该职业下的武器基础件数" })
+  count: number;
+}
+
+/** 一个职业下的衣服件数（管理端衣服职业数量总览） */
+export class ClothOccupationCountDto {
+  @ApiProperty({ description: "职业码（OCCUPATION_LABELS 的键）" })
+  occupation: string;
+
+  @ApiProperty({ description: "该职业下的衣服基础件数" })
+  count: number;
+}
+
 /**
  * 部位盘点（#773：管理端列表按部位拆页签）
  *
@@ -626,6 +690,18 @@ export class EquipmentSlotSummaryDto {
   @ApiProperty({ description: "按部位分组的件数", type: [EquipmentSlotCountDto] })
   @Type(() => EquipmentSlotCountDto)
   slots: EquipmentSlotCountDto[];
+
+  @ApiProperty({ description: "武器外形种类全清单及件数（WEAPON_TYPES 全列，含 0 条）", type: [WeaponTypeCountDto] })
+  @Type(() => WeaponTypeCountDto)
+  weaponTypes: WeaponTypeCountDto[];
+
+  @ApiProperty({ description: "各职业下的武器件数（OCCUPATION_LABELS 全列，含 0 条）", type: [WeaponOccupationCountDto] })
+  @Type(() => WeaponOccupationCountDto)
+  weaponOccupations: WeaponOccupationCountDto[];
+
+  @ApiProperty({ description: "各职业下的衣服件数（OCCUPATION_LABELS 全列，含 0 条）", type: [ClothOccupationCountDto] })
+  @Type(() => ClothOccupationCountDto)
+  clothOccupations: ClothOccupationCountDto[];
 }
 
 /** 删除装备的回包：连带清掉了什么（盘点给管理端提示用） */

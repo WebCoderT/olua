@@ -55,7 +55,7 @@ import { items, rebuildItemIndex } from "./items";
 import { cardCollectionEntries, cardCollectionLevels, cardStarRules } from "./cardCollection";
 import type { CardCollectionEntry } from "./cardCollection";
 import { applyEquipmentData, applyEquipmentQualityLabels, applyEquipmentSlots, getEquipmentBaseKey } from "./equipments";
-import { roleDefaultCloths, setMpRecoverPerSecond } from "./role";
+import { roleDefaultCloths, roleDefaultInShows, setMpRecoverPerSecond } from "./role";
 import { applyDropRuntime } from "./drop";
 import { applyItemUseParams } from "./itemUse";
 import { applyGuideSteps } from "./guide";
@@ -571,7 +571,13 @@ export function resetEquipInAlignRows(): void {
 
 function applyEquipInAlignRow(row: EquipInAlign): void {
   if (!row || typeof row.id !== "string") return;
-  // 服务端只校验 id 形态（`cloth:*` / `weapon:*`），这里对形态再兜一层
+  // 裸模内观对齐（role:1 男 / role:2 女）：覆写该性别的静态内观几何，不落到任何一件衣服上
+  if (row.id === "role:1" || row.id === "role:2") {
+    const body = roleDefaultInShows.get(row.id === "role:2" ? SEX.GRIL : SEX.BOY);
+    if (body) applyInGeometry(body, row);
+    return;
+  }
+  // 服务端只校验 id 形态（`cloth:*` / `weapon:*` / `fashion:*` / `role:1|2`），这里对形态再兜一层
   const separator = row.id.indexOf(":");
   if (separator <= 0) return;
   const baseKey = row.id.slice(separator + 1);

@@ -40,6 +40,7 @@ import {
   itemText,
   itemType,
   growthLevels,
+  hasLegacyStandAtlas,
   levelScrollIcon,
   levelScrollRange,
   levelScrollText,
@@ -275,11 +276,12 @@ export function entityImage(kind: EntityKind, id: string): EntityImage {
       const icon = base ? equipmentIcon(base) : "";
       // 首饰盒装备的 icon 本身就是图集动画：按帧循环播，不能当单图直出
       if (isAnimatedEquipmentIcon(icon)) return { frame: icon, animate: true };
-      // 外观站立动画：同款变体共用一套外观，基础件剥回来查（没配外观的退静态图标）
+      // 老布局外观站立动画：同款变体共用一套外观，基础件剥回来查；
+      // 新套装 out 是整表图集（没有 d0 站立帧），与没配外观的装备一样退静态 icon
       const outAtlas = equipmentOutAtlas(id);
       return {
         ...(icon ? { icon } : {}),
-        ...(outAtlas ? { frame: `${outAtlas}/stand`, animate: true, framePrefix: "d0" } : {}),
+        ...(hasLegacyStandAtlas(outAtlas) ? { frame: `${outAtlas}/stand`, animate: true, framePrefix: "d0" } : {}),
       };
     }
     case "item": {

@@ -6242,6 +6242,10 @@ export type EquipmentListItem = {
    */
   sex: string;
   /**
+   * 武器外形种类（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它；空串 = 未分类，非武器恒为空）
+   */
+  weaponType: string;
+  /**
    * 图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）
    */
   icon: string;
@@ -6258,7 +6262,7 @@ export type EquipmentListItem = {
    */
   iconScale: number;
   /**
-   * 内观图集（角色弹窗里穿在身上的那套；resources 相对路径）
+   * 内观静态图片（角色弹窗里穿在身上的一张普通 png；resources 相对路径，不含扩展名，无帧动画）
    */
   inAtlas: string;
   /**
@@ -6349,6 +6353,39 @@ export type EquipmentSlotCount = {
   count: number;
 };
 
+export type WeaponTypeCount = {
+  /**
+   * 武器外形种类（WEAPON_TYPES 之一；空串 = 未分类）
+   */
+  type: string;
+  /**
+   * 该类型下的武器基础件数
+   */
+  count: number;
+};
+
+export type WeaponOccupationCount = {
+  /**
+   * 职业码（OCCUPATION_LABELS 的键）
+   */
+  occupation: string;
+  /**
+   * 该职业下的武器基础件数
+   */
+  count: number;
+};
+
+export type ClothOccupationCount = {
+  /**
+   * 职业码（OCCUPATION_LABELS 的键）
+   */
+  occupation: string;
+  /**
+   * 该职业下的衣服基础件数
+   */
+  count: number;
+};
+
 export type EquipmentSlotSummary = {
   /**
    * 装备基础件总数（= 各行 count 之和）
@@ -6358,6 +6395,18 @@ export type EquipmentSlotSummary = {
    * 按部位分组的件数
    */
   slots: EquipmentSlotCount[];
+  /**
+   * 武器外形种类全清单及件数（WEAPON_TYPES 全列，含 0 条）
+   */
+  weaponTypes: WeaponTypeCount[];
+  /**
+   * 各职业下的武器件数（OCCUPATION_LABELS 全列，含 0 条）
+   */
+  weaponOccupations: WeaponOccupationCount[];
+  /**
+   * 各职业下的衣服件数（OCCUPATION_LABELS 全列，含 0 条）
+   */
+  clothOccupations: ClothOccupationCount[];
 };
 
 export type Equipment = {
@@ -6394,6 +6443,10 @@ export type Equipment = {
    */
   sex: string;
   /**
+   * 武器外形种类（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它；空串 = 未分类，非武器恒为空）
+   */
+  weaponType: string;
+  /**
    * 图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）
    */
   icon: string;
@@ -6410,7 +6463,7 @@ export type Equipment = {
    */
   iconScale: number;
   /**
-   * 内观图集（角色弹窗里穿在身上的那套；resources 相对路径）
+   * 内观静态图片（角色弹窗里穿在身上的一张普通 png；resources 相对路径，不含扩展名，无帧动画）
    */
   inAtlas: string;
   /**
@@ -6508,6 +6561,10 @@ export type CreateEquipment = {
    */
   sex?: string;
   /**
+   * 武器外形种类（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它）
+   */
+  weaponType?: string;
+  /**
    * 描述（≤500 字）
    */
   description?: string;
@@ -6520,7 +6577,7 @@ export type CreateEquipment = {
    */
   icon?: string;
   /**
-   * 内观图集（resources 相对路径；不传 = 跟模板）
+   * 内观静态图片（一张普通 png 的 resources 相对路径；不传 = 跟模板）
    */
   inAtlas?: string;
   /**
@@ -6547,6 +6604,10 @@ export type UpdateEquipment = {
    */
   sex?: string;
   /**
+   * 武器外形种类（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它；空串 = 清除）
+   */
+  weaponType?: string;
+  /**
    * 图标（resources 相对路径；空串 = 不显示图标）
    */
   icon?: string;
@@ -6563,7 +6624,7 @@ export type UpdateEquipment = {
    */
   iconScale?: number;
   /**
-   * 内观图集（resources 相对路径；空串 = 内观不显示这件）
+   * 内观静态图片（一张普通 png 的 resources 相对路径；空串 = 内观不显示这件）
    */
   inAtlas?: string;
   /**
@@ -6669,6 +6730,10 @@ export type EquipmentVariant = {
    */
   sex: string;
   /**
+   * 武器外形种类（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它；空串 = 未分类，非武器恒为空）
+   */
+  weaponType: string;
+  /**
    * 图标（resources 相对路径，如 equipment/clothes/icon/005；管理端列表缩略图与客户端图标共用）
    */
   icon: string;
@@ -6685,7 +6750,7 @@ export type EquipmentVariant = {
    */
   iconScale: number;
   /**
-   * 内观图集（角色弹窗里穿在身上的那套；resources 相对路径）
+   * 内观静态图片（角色弹窗里穿在身上的一张普通 png；resources 相对路径，不含扩展名，无帧动画）
    */
   inAtlas: string;
   /**
@@ -7018,7 +7083,7 @@ export type EquipInAlignPoint = {
 
 export type EquipInAlign = {
   /**
-   * 目标 id：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（库内 UUID，兼容旧基础件 key）
+   * 目标 id：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（库内 UUID，兼容旧基础件 key）/ `role:1|2`（男女裸模内观）
    */
   id: string;
   /**
@@ -10544,7 +10609,7 @@ export type Fashion = {
    */
   icon: string;
   /**
-   * 内观资源路径（空串 = 无；后台可改）
+   * 内观静态图片路径（一张普通 png，无帧动画；空串 = 无；后台可改）
    */
   inRes: string;
   /**
@@ -10610,7 +10675,7 @@ export type UpdateFashion = {
    */
   icon?: string;
   /**
-   * 内观资源（resources 相对路径，不传则不改；空串 = 内观不显示这套）
+   * 内观静态图片（一张普通 png 的 resources 相对路径，无帧动画；不传则不改；空串 = 内观不显示这套）
    */
   inRes?: string;
   /**
@@ -16482,6 +16547,18 @@ export type EquipmentQuery = {
    * 按部位筛（取值：jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor；枚举清单派生自客户端配置，不落 schema 以免英文/中文键进两端生成物）
    */
   slot?: string;
+  /**
+   * 按职业限制筛（取值：1 / 2 / 3 / 4）
+   */
+  occupation?: string;
+  /**
+   * 按性别限制筛（取值：1 / 2 / 3）
+   */
+  sex?: string;
+  /**
+   * 按武器外形种类筛（取值：刀 / 剑 / 杖 / 扇 / 斧 / 锤 / 棍 / 棒 / 叉 / 戟 / 枪 / 矛 / 铲 / 镐 / 鞭 / 拂尘 / 其它）
+   */
+  weaponType?: string;
   /**
    * 等级段下限（含）
    */

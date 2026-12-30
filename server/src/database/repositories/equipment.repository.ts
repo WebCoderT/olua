@@ -50,6 +50,7 @@ const EQUIPMENT_COLUMNS: (keyof EquipmentRow)[] = [
   // 掉落强制绑定（#789）：加在这里，seedRow / insert / update 三条 SQL 自动跟上
   "bind_on_drop",
   "updated_at",
+  "weapon_type",
 ];
 
 /** 装备基础件列表查询条件 */
@@ -60,6 +61,12 @@ export interface EquipmentListOptions {
   keyword?: string;
   /** 按部位筛（EQUIPMENT_TYPE 的枚举值，如 `cloth`） */
   slot?: string;
+  /** 按职业限制筛 */
+  occupation?: string;
+  /** 按性别限制筛 */
+  sex?: string;
+  /** 按武器外形种类筛（WEAPON_TYPES 之一） */
+  weaponType?: string;
   /** 等级段下限（含） */
   minLevel?: number;
   /** 等级段上限（含） */
@@ -108,6 +115,31 @@ export class EquipmentRepository {
     return this.db.all<{ slot: string; count: number }>(
       "SELECT slot, COUNT(1) AS count FROM equipments GROUP BY slot",
     );
+  }
+
+  /** 按武器外形种类盘点（管理端武器页签的类型总览） */
+  countByWeaponType(): Array<{ type: string; count: number }> {
+    return this.db.all<{ type: string; count: number }>(
+      "SELECT weapon_type AS type, COUNT(1) AS count FROM equipments WHERE slot = 'weapon' GROUP BY weapon_type",
+    );
+  }
+
+  /** 按职业盘点某个部位的装备件数（管理端武器 / 衣服页签的职业数量总览） */
+  countOccupationsBySlot(slot: string): Array<{ occupation: string; count: number }> {
+    return this.db.all<{ occupation: string; count: number }>(
+      "SELECT occupation, COUNT(1) AS count FROM equipments WHERE slot = ? GROUP BY occupation",
+      [slot],
+    );
+  }
+
+  /** 按职业盘点武器件数（管理端武器页签的职业数量总览） */
+  countWeaponOccupations(): Array<{ occupation: string; count: number }> {
+    return this.countOccupationsBySlot("weapon");
+  }
+
+  /** 按职业盘点衣服件数（管理端衣服页签的职业数量总览） */
+  countClothOccupations(): Array<{ occupation: string; count: number }> {
+    return this.countOccupationsBySlot("cloth");
   }
 
   update(row: EquipmentRow): { changes: number } {
@@ -269,6 +301,18 @@ export class EquipmentRepository {
     if (options.slot) {
       where.push("slot = ?");
       params.push(options.slot);
+    }
+    if (options.occupation) {
+      where.push("occupation = ?");
+      params.push(options.occupation);
+    }
+    if (options.sex) {
+      where.push("sex = ?");
+      params.push(options.sex);
+    }
+    if (options.weaponType) {
+      where.push("weapon_type = ?");
+      params.push(options.weaponType);
     }
     if (options.minLevel !== undefined) {
       where.push("level >= ?");

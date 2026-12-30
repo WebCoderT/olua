@@ -22,18 +22,17 @@ export const EQUIP_IN_ALIGN_SCALE_MAX = 10;
 export const EQUIP_IN_ALIGN_POSITION_ABS_MAX = 10_000;
 
 /**
- * 内观 id 的合法形态（`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`）
+ * 内观 id 的合法形态（`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>` / `role:1|2`）
  *
  * #1614 起 `equipments` / `fashions` 的主键是库内 UUID（`cloth:4fc4ac8f-…`），
  * 旧基础件 key（`cloth:cloth_1`）仍兼容 —— 历史覆盖行与旧客户端快照里都有。
- * 比外观少了 `role:*`：未穿衣服时内观**什么都不画**（没有裸模内观素材），
- * 所以没有「裸模内观」这个目标。与外观同样只校验形态、不查存在性 ——
- * 装备清单在客户端配置里，服务端硬编一份会漂移。
+ * 新裸模有静态内观图（`role/boy/in`、`role/girl/in`），所以与外观一致收 `role:1` / `role:2`；
+ * 与外观同样只校验形态、不查存在性 —— 装备清单在客户端配置里，服务端硬编一份会漂移。
  *
- * 时装自带内观全身图，和衣服一样要对弹窗圆盘摆位，所以收进同一张覆盖表。
+ * 时装自带内观全身图，和衣服一样要对弹窗摆位，所以收进同一张覆盖表。
  */
 export const EQUIP_IN_ALIGN_ID_PATTERN =
-  /^(cloth|weapon|fashion):(?:[a-z0-9_]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+  /^(cloth|weapon|fashion):(?:[a-z0-9_]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$|^role:[12]$/;
 
 /** 内观位置（弹窗坐标系，原点 = 弹窗中心，y 向上） */
 export class EquipInAlignPointDto {
@@ -53,7 +52,7 @@ export class EquipInAlignPointDto {
 /** 一条内观几何（管理端与玩家侧**同形状**：管理端看到什么，客户端就拿到什么） */
 export class EquipInAlignDto {
   @ApiProperty({
-    description: "目标 id：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（库内 UUID，兼容旧基础件 key）",
+    description: "目标 id：`cloth:<装备id>` / `weapon:<装备id>` / `fashion:<时装id>`（库内 UUID，兼容旧基础件 key）/ `role:1|2`（男女裸模内观）",
   })
   id: string;
 
