@@ -1,7 +1,6 @@
 import { Node, Sprite, SpriteFrame, Vec2, isValid } from "cc";
 import { Role } from "../../../entities/Role";
 import { getEquipment, wornIdOf } from "../../../configs/items";
-import { getFashion, getFashionIn } from "../../../configs/game-config";
 import { EQUIP_ALIGN, placeInShowWeapon } from "../../../configs/game-config";
 import type { ContentBox } from "../../../configs/game-config";
 import { EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame } from "../../../configs/animation";
@@ -14,7 +13,7 @@ import { placeAt, scaleTo } from "../../helpers/parts/view-bindings";
 /**
  * 角色内观组件（角色信息弹窗中的身体 / 衣服 + 武器内观）
  * 本组件为原点包装节点，内部内观节点保持弹窗坐标系下的原有位置（尺寸见模块层 roleInShowLayout，#1897 自 configs/layout/panels.ts 内联）
- * 换装时对应内观按新装备重建（裸模内观常驻底层，未穿戴衣服 / 时装时单独可见）
+ * 换装时对应内观按新装备重建（裸模内观常驻底层，未穿戴衣服时单独可见）
  * 装备槽存 `{ id, bound?, from? }`（#816），每次刷新取 id 后经 configs/items 实时解析，改配置后重开弹窗即生效
  *
  * **内观永远是一张静态普通图片**（`in.png`，无 plist 帧动画）：
@@ -130,43 +129,28 @@ export default class RoleInShowView extends Node {
   }
 
   /**
-   * 换装 / 换时装后刷新衣服内观
+   * 换装后刷新衣服内观
    *
-   * 取源：时装内观 > 装备衣服内观（#377）；都没穿则隐藏 `cloth_in_show`，露出底层的裸模内观。
-   * 时装图是自带武器的全身图，工作台调过的位置/缩放按 `fashion:*` 那条内观几何走，
-   * 没调过则按裸模默认几何摆，始终不继承原装备那件的几何 —— 脱下时装后装备内观会照原配置重建。
+   * 时装只换外观（地图上的 RoleAppearance），角色信息弹窗的内观始终按装备走：
+   * 取 `equipments.cloth` 的内观图与几何，未穿戴衣服则隐藏 `cloth_in_show`，露出底层的裸模内观。
    */
   updateCloth(role: Role) {
     this.sex = role.sex;
     const cloth = getEquipment(wornIdOf(role.equipments.cloth));
-    const fashionIn = getFashionIn(role.fashionCloth);
-    if (!cloth && !fashionIn) {
+    if (!cloth) {
       this.clothInShow.active = false;
       this.clothKey = "";
       if (this.clothInShow) this.shownSrc.delete(this.clothInShow);
       return;
     }
-    const fashion = getFashion(role.fashionCloth);
-    const body = getRoleDefaultInShow(role.sex);
-    const source: InShowSource = fashionIn
-      ? {
-          in: fashionIn,
-          inPosition: fashion?.inPosition ?? body.inPosition,
-          inScaleX: fashion?.inScaleX ?? body.inScaleX,
-          inScaleY: fashion?.inScaleY ?? body.inScaleY,
-          inRotate: undefined,
-        }
-      : cloth;
-    if (!source) return;
     const key = RoleInShowView.fingerprint({
       sex: role.sex,
-      cloth: fashionIn ? "" : (cloth?.id ?? ""),
-      fashion: fashionIn ?? "",
-      in: source.in,
-      pos: source.inPosition,
-      sx: source.inScaleX ?? 1,
-      sy: source.inScaleY ?? 1,
-      rot: source.inRotate ?? 0,
+      cloth: cloth.id ?? "",
+      in: cloth.in,
+      pos: cloth.inPosition,
+      sx: cloth.inScaleX ?? 1,
+      sy: cloth.inScaleY ?? 1,
+      rot: cloth.inRotate ?? 0,
     });
     // 资源与几何都没变：保留已有节点，只确保显示（不重建）
     if (key === this.clothKey) {
@@ -174,7 +158,7 @@ export default class RoleInShowView extends Node {
       return;
     }
     this.clothKey = key;
-    this.placeShow(this.clothInShow, source);
+    this.placeShow(this.clothInShow, cloth);
   }
 
   /**
@@ -198,12 +182,12 @@ export default class RoleInShowView extends Node {
   }
 
   /**
-   * 换装后刷新武器内观：穿着时装时整件撤掉（内观图已自带武器），脱下再按装备重建。
+   * 换装后刷新武器内观：只按装备武器显示（时装只换外观，不影响弹窗内观）；没武器则隐藏。
    */
   updateWeapon(role: Role) {
     const weapon = getEquipment(wornIdOf(role.equipments.weapon));
-    if (role.fashionCloth || !weapon) {
-      // 穿时装 / 没武器：隐藏静态节点（不 destroy）
+    if (!weapon) {
+      // 没武器：隐藏静态节点（不 destroy）
       this.weaponInShow.active = false;
       this.weaponKey = "";
       this.weaponManual = false;
@@ -246,7 +230,7 @@ export default class RoleInShowView extends Node {
    * - 素材还没就绪（帧为 null）：就绪回调会再来一次。
    */
   private alignWeapon() {
-    // 穿时装时武器内观被撤掉（时装图自带武器），没有可对齐的对象，别空转重试
+    // 武器内观节点没显示时没有可对齐的对象，别空转重试
     if (this.weaponManual || !this.weaponInShow || !this.weaponInShow.active) return;
     const weaponBox = GameUiHelper.spriteContentBox(this.weaponInShow);
     if (!weaponBox) {

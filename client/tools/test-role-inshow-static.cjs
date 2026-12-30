@@ -75,12 +75,13 @@ check(/private placeShow\(/.test(viewSrc), "RoleInShowView 有 placeShow 复用�
 const viewNoComment = viewSrc.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 check(!/bodyInShow\.destroy\(\)|clothInShow\.destroy\(\)|weaponInShow\.destroy\(\)/.test(viewNoComment), "内观节点不再被 destroy");
 check(/updateBody\(role\)/.test(viewNoComment) && /this\.placeShow\(this\.bodyInShow, body\)/.test(viewNoComment), "裸模内观节点按 roleDefaultInShows 装图与尺寸/位置更新");
-const clothEmpty = /if \(!cloth && !fashionIn\)\s*\{([\s\S]*?)\n\s*\}/.exec(viewNoComment);
+const clothEmpty = /if \(!cloth\)\s*\{([\s\S]*?)\n\s*\}/.exec(viewNoComment);
 check(clothEmpty && /clothInShow\.active = false/.test(clothEmpty[1]), "无衣服时隐藏衣服内观、露出裸模内观");
+check(!/getFashionIn|role\.fashionCloth/.test(viewNoComment), "角色弹窗内观只按装备显示，不套用时装内观");
 check(/loadSpriteFrame\(source\.in,/.test(viewNoComment), "内观按静态单图加载（不再是图集帧动画）");
 check(!/playLoopAtlasWithDuration/.test(viewNoComment), "RoleInShowView 不再找 in.plist 播帧动画");
 check(/getRoleDefaultInShow\(this\.sex\)/.test(viewNoComment), "武器自动对齐以裸模数据为参照，不跟第一件衣服变");
-const weaponEmpty = /if \(role\.fashionCloth \|\| !weapon\)\s*\{([\s\S]*?)\n\s*\}/.exec(viewNoComment);
+const weaponEmpty = /if \(!weapon\)\s*\{([\s\S]*?)\n\s*\}/.exec(viewNoComment);
 check(weaponEmpty && /weaponInShow\.active = false/.test(weaponEmpty[1]), "无武器时隐藏静态节点");
 
 // 4. RoleInfoDialog 传节点 + 缺引用 fail-fast

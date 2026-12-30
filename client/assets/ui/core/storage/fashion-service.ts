@@ -106,8 +106,8 @@ export default class FashionService {
   /**
    * 时装变更后的统一收尾（与时装无关的数值一概不动）
    *
-   * 外观有三处要看：地图上的主角（RoleAppearance）、角色信息弹窗的内观（RoleInShowView）、
-   * 下次进图的预载（PreloadManager）。前两处走 RoleUIManager，第三处读的就是 role 本身。
+   * 外观有两处要看：地图上的主角（RoleAppearance）与下次进图的预载（PreloadManager）。
+   * 角色信息弹窗的内观（RoleInShowView）始终只按装备显示，时装不参与内观。
    * **不重算属性、不改血量** —— 时装只换外观，数值仍由装备决定（这是与「换衣服」最大的区别）。
    */
   static applyFashionChange(role: Role) {
