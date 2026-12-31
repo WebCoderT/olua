@@ -49,6 +49,8 @@ const EQUIPMENT_COLUMNS: (keyof EquipmentRow)[] = [
   "taoist_defense_max",
   // 掉落强制绑定（#789）：加在这里，seedRow / insert / update 三条 SQL 自动跟上
   "bind_on_drop",
+  // 获取时播报：同上，三条 SQL 自动跟上
+  "broadcast_on_gain",
   "updated_at",
   "weapon_type",
 ];

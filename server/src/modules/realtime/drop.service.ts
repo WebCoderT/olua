@@ -420,6 +420,7 @@ export class DropService implements OnApplicationBootstrap, OnApplicationShutdow
         : this.roles.pickDrop(accountId, entity.goodId, entity.count, {
             bound: entity.bound,
             from: entity.from,
+            monsterName: entity.source.label,
           });
       // 9. 成功：状态迁移 + 广播 + 记录
       entity.status = "picked";

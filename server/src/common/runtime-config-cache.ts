@@ -97,6 +97,8 @@ export interface EquipmentBaseSource extends Partial<AttributeColumns> {
   sex?: string;
   /** 掉落强制绑定（#789）：1 = 这件装备掉出来就绑定角色（变体沿用基础件的设置） */
   bind_on_drop?: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息） */
+  broadcast_on_gain?: number;
 }
 
 /** 物品 / 材料的一行（`items` 表：叠加上限与卖价参与结算） */
@@ -110,6 +112,8 @@ export interface ItemSource {
   max_stack: number;
   /** 掉落强制绑定（#789） */
   bind_on_drop?: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息） */
+  broadcast_on_gain?: number;
 }
 
 /** 战魂 / 军衔的一行（`level` 是主键，1 起） */
@@ -221,6 +225,8 @@ export interface DrugSource {  id: string;
   effect_mp_percent: number;
   /** 掉落强制绑定（#789） */
   bind_on_drop?: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息） */
+  broadcast_on_gain?: number;
 }
 
 /**
@@ -240,6 +246,8 @@ export interface MoneyItemSource {
   sell_price: number;
   /** 掉落强制绑定（#789） */
   bind_on_drop?: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息） */
+  broadcast_on_gain?: number;
 }
 
 /**
@@ -258,6 +266,8 @@ export interface LevelScrollSource {
   sell_price: number;
   /** 掉落强制绑定（#789） */
   bind_on_drop?: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息） */
+  broadcast_on_gain?: number;
 }
 
 /** 技能书（#2164）：背包识别 / 显示名 / 堆叠 / 回收价；教会谁不进缓存，使用时直读库 */
@@ -269,6 +279,8 @@ export interface SkillBookSource {
   max_stack: number;
   sell_price: number;
   bind_on_drop?: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息） */
+  broadcast_on_gain?: number;
 }
 
 /** 礼包（#2170）：背包识别 / 显示名 / 堆叠 / 回收价；内容清单不进缓存（使用时直读库） */
@@ -279,6 +291,8 @@ export interface GiftPackSource {
   max_stack: number;
   sell_price: number;
   bind_on_drop?: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息） */
+  broadcast_on_gain?: number;
 }
 
 /**
@@ -296,6 +310,8 @@ export interface ReturnStoneSource {
   sell_price: number;
   /** 掉落强制绑定（#789） */
   bind_on_drop?: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息） */
+  broadcast_on_gain?: number;
 }
 
 /**
@@ -315,6 +331,8 @@ export interface RedPacketSource {
   sell_price: number;
   /** 掉落强制绑定（#789） */
   bind_on_drop?: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息） */
+  broadcast_on_gain?: number;
 }
 
 //#endregion
@@ -340,6 +358,8 @@ let equipmentBases: Map<
     level: number;
     label: string;
     bindOnDrop: boolean;
+    /** 获取时播报（继承到所有派生变体） */
+    broadcastOnGain: boolean;
     occupation: string;
     sex: string;
     bundle?: AttributeBundle;
@@ -473,6 +493,7 @@ export function applyEquipmentBases(rows: EquipmentBaseSource[]): void {
       level: number;
       label: string;
       bindOnDrop: boolean;
+      broadcastOnGain: boolean;
       occupation: string;
       sex: string;
       bundle?: AttributeBundle;
@@ -486,6 +507,7 @@ export function applyEquipmentBases(rows: EquipmentBaseSource[]): void {
       level: numberOr(row.level),
       label: String(row.label ?? ""),
       bindOnDrop: numberOr(row.bind_on_drop) === 1,
+      broadcastOnGain: numberOr(row.broadcast_on_gain) === 1,
       // 空串 = 没配（手改库 / 迁移漏跑），穿戴校验按「不限制」处理，见 `equipRefusalOf`
       occupation: String(row.occupation ?? "").trim(),
       sex: String(row.sex ?? "").trim(),
@@ -513,6 +535,7 @@ export function applyItemOverrides(rows: ItemSource[]): void {
       sellPrice: numberOr(row.sell_price),
       maxStack: numberOr(row.max_stack),
       bindOnDrop: numberOr(row.bind_on_drop) === 1,
+      broadcastOnGain: numberOr(row.broadcast_on_gain) === 1,
     });
   }
   itemRows = map;
@@ -641,6 +664,7 @@ export function applyDrugOverrides(rows: DrugSource[]): void {
       hpPercent: numberOr(row.effect_hp_percent),
       mpPercent: numberOr(row.effect_mp_percent),
       bindOnDrop: numberOr(row.bind_on_drop) === 1,
+      broadcastOnGain: numberOr(row.broadcast_on_gain) === 1,
     });
   }
   drugRows = map;
@@ -667,6 +691,7 @@ export function applyMoneyItemOverrides(rows: MoneyItemSource[]): void {
       maxStack: numberOr(row.max_stack),
       sellPrice: numberOr(row.sell_price),
       bindOnDrop: numberOr(row.bind_on_drop) === 1,
+      broadcastOnGain: numberOr(row.broadcast_on_gain) === 1,
     });
   }
   moneyRows = map;
@@ -693,6 +718,7 @@ export function applyLevelScrollOverrides(rows: LevelScrollSource[]): void {
       maxStack: numberOr(row.max_stack),
       sellPrice: numberOr(row.sell_price),
       bindOnDrop: numberOr(row.bind_on_drop) === 1,
+      broadcastOnGain: numberOr(row.broadcast_on_gain) === 1,
     });
   }
   levelScrollRows = map;
@@ -712,6 +738,7 @@ export function applySkillBookOverrides(rows: SkillBookSource[]): void {
       maxStack: numberOr(row.max_stack),
       sellPrice: numberOr(row.sell_price),
       bindOnDrop: numberOr(row.bind_on_drop) === 1,
+      broadcastOnGain: numberOr(row.broadcast_on_gain) === 1,
     });
   }
   skillBookRows = map;
@@ -731,6 +758,7 @@ export function applyGiftPackOverrides(rows: GiftPackSource[]): void {
       maxStack: numberOr(row.max_stack),
       sellPrice: numberOr(row.sell_price),
       bindOnDrop: numberOr(row.bind_on_drop) === 1,
+      broadcastOnGain: numberOr(row.broadcast_on_gain) === 1,
     });
   }
   giftPackRows = map;
@@ -755,6 +783,7 @@ export function applyReturnStoneOverrides(rows: ReturnStoneSource[]): void {
       maxStack: numberOr(row.max_stack),
       sellPrice: numberOr(row.sell_price),
       bindOnDrop: numberOr(row.bind_on_drop) === 1,
+      broadcastOnGain: numberOr(row.broadcast_on_gain) === 1,
     });
   }
   returnStoneRows = map;
@@ -780,6 +809,7 @@ export function applyRedPacketOverrides(rows: RedPacketSource[]): void {
       maxStack: numberOr(row.max_stack),
       sellPrice: numberOr(row.sell_price),
       bindOnDrop: numberOr(row.bind_on_drop) === 1,
+      broadcastOnGain: numberOr(row.broadcast_on_gain) === 1,
     });
   }
   redPacketRows = map;
@@ -1114,6 +1144,28 @@ export function itemLabelOf(id: string): string | null {
   if (typeof gift === "string") return gift;
   const item = itemRows?.get(id)?.label;
   return typeof item === "string" ? item : null;
+}
+
+/**
+ * 该物品是否勾了「获取时播报」：任何入包途径共用同一判据。
+ *
+ * 装备的开关配在基础件上、变体按 `base_id` 继承；其余八类道具直接读各自表的
+ * `broadcast_on_gain` 列。查不到返回 false —— 没配过的旧物品保持静默，不会刷屏。
+ */
+export function broadcastOnGainOf(id: string): boolean {
+  const baseId = baseKeyOf(id);
+  const base = baseId === null ? undefined : equipmentBases?.get(baseId);
+  if (base) return base.broadcastOnGain;
+  const variant = equipmentVariantRows?.get(id);
+  if (variant) return Number((variant.bundle as unknown as Record<string, unknown>).broadcast_on_gain ?? 0) === 1;
+  for (const map of [
+    drugRows, moneyRows, levelScrollRows, skillBookRows,
+    returnStoneRows, redPacketRows, giftPackRows, itemRows,
+  ]) {
+    const row = map?.get(id);
+    if (row) return row.broadcastOnGain === true;
+  }
+  return false;
 }
 
 /**

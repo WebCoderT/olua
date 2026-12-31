@@ -53,8 +53,8 @@ export class SkillBookRepository {
   insert(row: SkillBookRow): void {
     this.db.run(
       `INSERT INTO skill_books
-         (id, label, description, icon, skill_id, occupation, max_stack, sell_price, bind_on_drop, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, label, description, icon, skill_id, occupation, max_stack, sell_price, bind_on_drop, broadcast_on_gain, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
@@ -65,6 +65,7 @@ export class SkillBookRepository {
         row.max_stack,
         row.sell_price,
         row.bind_on_drop,
+        row.broadcast_on_gain,
         row.updated_at,
       ],
     );
@@ -74,7 +75,7 @@ export class SkillBookRepository {
     return this.db.execute(
       `UPDATE skill_books SET
          label = ?, description = ?, icon = ?, skill_id = ?, occupation = ?, max_stack = ?,
-         sell_price = ?, bind_on_drop = ?, updated_at = ?
+         sell_price = ?, bind_on_drop = ?, broadcast_on_gain = ?, updated_at = ?
        WHERE id = ?`,
       [
         row.label,
@@ -85,6 +86,7 @@ export class SkillBookRepository {
         row.max_stack,
         row.sell_price,
         row.bind_on_drop,
+        row.broadcast_on_gain,
         row.updated_at,
         row.id,
       ],

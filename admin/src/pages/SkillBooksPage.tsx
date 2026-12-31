@@ -22,6 +22,7 @@ import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { readOnlyHint } from "../components/form-bits";
+import { GainBroadcastBadge, GainBroadcastField } from "../components/GainBroadcastField";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -37,6 +38,7 @@ type BookForm = {
   maxStack: string;
   sellPrice: string;
   bindOnDrop: boolean;
+  broadcastOnGain: boolean;
 };
 
 const emptyForm = (): BookForm => ({
@@ -49,6 +51,7 @@ const emptyForm = (): BookForm => ({
   maxStack: "999",
   sellPrice: "0",
   bindOnDrop: false,
+  broadcastOnGain: false,
 });
 
 function fromBook(row: SkillBook): BookForm {
@@ -62,6 +65,7 @@ function fromBook(row: SkillBook): BookForm {
     maxStack: String(row.maxStack),
     sellPrice: String(row.sellPrice),
     bindOnDrop: row.bindOnDrop,
+    broadcastOnGain: row.broadcastOnGain,
   };
 }
 
@@ -158,6 +162,7 @@ export function SkillBooksPage() {
           maxStack,
           sellPrice,
           bindOnDrop: form.bindOnDrop,
+          broadcastOnGain: form.broadcastOnGain,
         };
         await skillBooksApi.create(body);
         toastSuccess(`技能书「${body.label}」已创建`);
@@ -171,6 +176,7 @@ export function SkillBooksPage() {
           maxStack,
           sellPrice,
           bindOnDrop: form.bindOnDrop,
+          broadcastOnGain: form.broadcastOnGain,
         };
         await skillBooksApi.update(editing.id, body);
         toastSuccess(`技能书「${body.label}」已更新`);
@@ -247,6 +253,7 @@ export function SkillBooksPage() {
                 <th className={thClass}>堆叠</th>
                 <th className={thClass}>回收价</th>
                 <th className={thClass}>绑定</th>
+                  <th className={thClass}>获取播报</th>
                 <th className={thClass}>图标资源</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
@@ -282,6 +289,7 @@ export function SkillBooksPage() {
                   <td className={`${tdClass} legend-num text-xs text-ink-4`}>{row.maxStack}</td>
                   <td className={`${tdClass} legend-num text-xs text-ink-4`}>{row.sellPrice}</td>
                   <td className={tdClass}>{row.bindOnDrop ? <Badge tone="warn">绑定</Badge> : <Badge tone="muted">不绑定</Badge>}</td>
+                  <td className={tdClass}><GainBroadcastBadge value={row.broadcastOnGain === true} /></td>
                   <td className={`${tdClass} max-w-[10rem] truncate font-mono text-xs text-ink-4`} title={row.icon || undefined}>
                     {row.icon || <span className="text-ink-6">（无）</span>}
                   </td>
@@ -359,6 +367,10 @@ export function SkillBooksPage() {
               <option value="1">是</option>
             </Select>
           </Field>
+          <GainBroadcastField
+            value={form.broadcastOnGain === true}
+            onChange={(value) => setForm({ ...form, broadcastOnGain: value })}
+          />
           <Field label="描述" width="w-full">
             <Input value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
           </Field>

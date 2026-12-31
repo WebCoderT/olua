@@ -387,6 +387,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 生效中公告的取数条件就是 (enabled, starts_at, ends_at) 三列，按这个顺序建索引让它走同一棵树
       CREATE INDEX IF NOT EXISTS idx_announcements_window ON announcements(enabled, starts_at, ends_at);
 
+      -- 物品获取播报模板（管理端公告模块按八类途径配置；与手动 / 定时公告互不影响）
+      CREATE TABLE IF NOT EXISTS announcement_templates (
+        path            TEXT    PRIMARY KEY,
+        content         TEXT    NOT NULL,
+        enabled         INTEGER NOT NULL DEFAULT 1,
+        updated_at      INTEGER NOT NULL DEFAULT 0
+      );
+
       -- 跑马灯播放指令（#1955）：append-only，一条 = 客户端滚一遍。
       -- 手动点一次写一行（连点 N 次滚 N 次）；定时用 dedupe_key 去重（同一时间点/同一天只写一次）。
       -- 实时进程按内存游标扫 seq > 上次推送的指令广播，进程重启从 MAX(seq) 起 —— 不补历史。
@@ -2866,6 +2874,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("announcements", "play_daily_time", "TEXT");
     // NPC「打开副本」功能关联一个副本定义 id（空串 = 未配置；存量库补列幂等）
     this.ensureColumn("npcs", "dungeon_id", "TEXT NOT NULL DEFAULT ''");
+    // 物品获取播报（按途径走公告模板）：九类可入包物品各自加开关，默认 0 = 不播，存量行为不变
+    for (const table of [
+      "equipments", "drugs", "items", "money_items", "gift_packs",
+      "level_scrolls", "skill_books", "return_stones", "red_packets",
+    ]) {
+      this.ensureColumn(table, "broadcast_on_gain", "INTEGER NOT NULL DEFAULT 0");
+    }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS announcement_playbacks (
         seq             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2877,6 +2892,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         created_at      INTEGER NOT NULL
       );
       CREATE UNIQUE INDEX IF NOT EXISTS idx_announce_playback_dedupe ON announcement_playbacks(dedupe_key);
+
+      CREATE TABLE IF NOT EXISTS announcement_templates (
+        path            TEXT    PRIMARY KEY,
+        content         TEXT    NOT NULL,
+        enabled         INTEGER NOT NULL DEFAULT 1,
+        updated_at      INTEGER NOT NULL DEFAULT 0
+      );
     `);
 
     // 主键统一成 UUID 是**存量库一次性搬迁**：迁过就在库头记一笔（`PRAGMA user_version = 1`），

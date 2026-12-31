@@ -106,6 +106,8 @@ const MODULES = {
   adminStats: { target: "admin", export: "statsApi" },
   adminSystem: { target: "admin", export: "systemApi" },
   adminAnnouncement: { target: "admin", export: "announcementsApi" },
+  // 物品获取播报模板（公告模块的八类途径模板，与手动 / 定时公告互不影响）
+  adminAnnouncementTemplate: { target: "admin", export: "announcementTemplatesApi" },
   adminMail: { target: "admin", export: "mailsApi" },
   adminTitle: { target: "admin", export: "titlesApi" },
   adminSoul: { target: "admin", export: "soulsApi" },

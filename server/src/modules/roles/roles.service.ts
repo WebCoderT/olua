@@ -11,6 +11,8 @@ import { newId } from "../../common/utils/id.util";
 import { BizException } from "../../common/errors/biz.exception";
 import { nobleDiscountActive } from "../../common/constants/nobles";
 import { bindOnDropOf, nobleTierOf, nobleTiersAtOrBelow } from "../../common/runtime-config-cache";
+import { gainBroadcastPathOfSource } from "../../common/constants/announcement-template";
+import { GainBroadcastService } from "../announcement/gain-broadcast.service";
 import { roleAttributeSourceOf, summarizeRoleAttributes, summarizeOnlineAttributes, applyAttributeSummary } from "../combat/role-attributes";
 import { isNeutralRatios } from "../../common/constants/status-level-ratio";
 import { MallPricingService } from "../game-config/mall-pricing.service";
@@ -165,6 +167,8 @@ export interface PickDropMeta {
   bound?: boolean;
   /** 掉落溯源（只有装备会带） */
   from?: BagOrigin;
+  /** 掉落来源怪物名（取掉落账本 source.label，供怪物掉落播报模板的 {monster} 占位符） */
+  monsterName?: string;
 }
 
 /** 把 `costs` 归并成 `id → 总数量`（军衔晋升 / 转生共用的预检口径；空清单 = 空 Map） */
@@ -269,7 +273,23 @@ export class RolesService {
     private readonly maps: MapService,
     /** 游戏事件总线（@Global）：建号完成后 emit `role:created`，欢迎邮件等订阅方各自消费 */
     private readonly events: GameEventsService,
+    /** 物品获取播报（统一入包算子落库成功后按途径入队；与手动 / 定时公告互不影响） */
+    private readonly gainBroadcast: GainBroadcastService,
   ) {}
+
+  /**
+   * 落库成功后才入队物品获取播报
+   *
+   * 刻意放在 `persistOrConflict` / 事务之后：背包满或乐观锁 409 时物品没真正到手，
+   * 绝不能先广播再回滚。`GainBroadcastService` 内部还会过「物品勾了播报 + 模板启用」两道闸。
+   */
+  private broadcastGains(roleName: string, gains: Array<{ goodId: string; count: number; path: string; monsterName?: string }>): void {
+    for (const gain of gains) {
+      this.gainBroadcast.enqueue({
+        roleName, goodId: gain.goodId, count: gain.count, path: gain.path, monsterName: gain.monsterName,
+      });
+    }
+  }
 
   /**
    * 一个账号最多几个角色（#878 / I3）
@@ -1014,6 +1034,7 @@ export class RolesService {
         updated_at: Date.now(),
       };
       this.persistOrConflict(row, existing.revision, "购买商品");
+      if (!fashion) this.broadcastGains(existing.name, [{ goodId: dto.goodId, count: 1, path: "mall" }]);
       // 行为流水（#886）：购买是「非拾取途径的物品入账」—— 地上捡的走 pick，这里走 gain
       this.eventLogs.record({
         type: EVENT_TYPE.GAIN,
@@ -1194,6 +1215,9 @@ export class RolesService {
       updated_at: Date.now(),
     };
     this.persistOrConflict(row, existing.revision, "拾取物品");
+    this.broadcastGains(existing.name, [{
+      goodId, count: Math.max(1, Math.floor(count)), path: "monster_drop", monsterName: meta.monsterName,
+    }]);
     // 行为流水（#886）：记「捡到了什么」。地图取存档里服务端自己记下的位置 ——
     // pick 的入参里没有坐标（客户端只报 goodId 与数量），位置从 mapAt 读
     this.eventLogs.record({
@@ -2202,6 +2226,7 @@ export class RolesService {
       this.persistOrConflict(row, existing.revision, "抽奖");
       revision = row.revision;
     });
+    this.broadcastGains(existing.name, [...rolled].map(([goodId, count]) => ({ goodId, count, path: "lottery" })));
 
     // ⑥ 行为流水：物品逐种记一条（事务外 —— recordMany 自吞异常，进了事务会把失败藏进回滚里，#868 的教训）
     const results: LotteryDrawResultDto[] = [];
@@ -3631,8 +3656,17 @@ export class RolesService {
     source = "deliver",
     /** 成就奖励称号（真关联 titles.id；与元宝 / 物品同一次写档落进 achievementTitles） */
     rewardTitleId = "",
+    /** 物品获取播报模板路径（缺省按 `source` 推；运营补发走邮件领取时显式指定 admin_grant） */
+    broadcastPath?: string,
   ): KillExpResult {
-    return this.applyRewards(this.onlineRoleOrThrow(accountId, roleId), consume, rewards, source, rewardTitleId);
+    return this.applyRewards(
+      this.onlineRoleOrThrow(accountId, roleId),
+      consume,
+      rewards,
+      source,
+      rewardTitleId,
+      broadcastPath,
+    );
   }
 
   /** 单独授予成就奖励称号（背包满转邮件时走这条：称号不占格子，照常进 achievementTitles） */
@@ -3671,11 +3705,12 @@ export class RolesService {
     roleId: string,
     rewards: { bindGold: number; exp: number; items: Array<{ goodId: string; count: number }> },
     source = "mail-auto",
+    broadcastPath?: string,
   ): KillExpResult {
     // 入参只有 roleId（邮件 / 任务奖励），区在 P2/P7 由调用方带上（#958）
     const existing = this.roles.findByIdAnyZone(roleId);
     if (!existing) throw BizException.notFound(BizCode.ROLE_NOT_FOUND, "角色不存在");
-    return this.applyRewards(existing, null, rewards, source);
+    return this.applyRewards(existing, null, rewards, source, "", broadcastPath);
   }
 
   /**
@@ -3691,6 +3726,7 @@ export class RolesService {
     rewards: { bindGold: number; exp: number; items: Array<{ goodId: string; count: number }> },
     source: string,
     rewardTitleId = "",
+    broadcastPath?: string,
   ): KillExpResult {
     // `accountId` 从角色行上取（不是入参）：行为流水的 accountId 不能因为调用方传错而对到别的账号
     const { account_id: accountId, id: roleId } = existing;
@@ -3726,6 +3762,15 @@ export class RolesService {
       updated_at: Date.now(),
     };
     this.persistOrConflict(row, existing.revision, "发放任务奖励");
+    const gainPath = broadcastPath ?? gainBroadcastPathOfSource(source);
+    this.broadcastGains(
+      existing.name,
+      (rewards.items ?? []).map((item) => ({
+        goodId: item.goodId,
+        count: Math.max(1, Math.floor(item.count)),
+        path: gainPath,
+      })),
+    );
     // 行为流水（#886）：奖励**物品与绑定元宝**各记一条（经验不记 —— 那是成长曲线的事，
     // 击杀 / 泡点早就各自记过了）。source 写 "deliver" 是因为任务与成就共用这个方法
     const gained = [] as Array<{

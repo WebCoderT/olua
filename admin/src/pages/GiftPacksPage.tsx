@@ -15,6 +15,7 @@ import { anyPickerOpen } from "../components/pickerStack";
 import { gameDataVersion } from "../api/gameData";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { readOnlyHint } from "../components/form-bits";
+import { GainBroadcastBadge, GainBroadcastField } from "../components/GainBroadcastField";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -31,13 +32,14 @@ type GiftForm = {
   borderKey: string;
   maxStack: number;
   sellPrice: number;
+  broadcastOnGain: boolean;
 };
 
 function emptyForm(): GiftForm {
   return {
     id: "", label: "", description: "", icon: "", items: [],
     mode: "all", randomCount: 1, borderKey: "",
-    maxStack: 99, sellPrice: 0,
+    maxStack: 99, sellPrice: 0, broadcastOnGain: false,
   };
 }
 
@@ -143,6 +145,7 @@ export function GiftPacksPage() {
       borderKey: pack.borderKey || "",
       maxStack: pack.maxStack,
       sellPrice: pack.sellPrice,
+      broadcastOnGain: pack.broadcastOnGain === true,
     });
   };
 
@@ -162,6 +165,7 @@ export function GiftPacksPage() {
       borderKey: form.borderKey.trim(),
       maxStack: form.maxStack,
       sellPrice: form.sellPrice,
+      broadcastOnGain: form.broadcastOnGain,
     };
     setSaving(true);
     try {
@@ -188,6 +192,7 @@ export function GiftPacksPage() {
       borderKey: form.borderKey.trim(),
       maxStack: form.maxStack,
       sellPrice: form.sellPrice,
+      broadcastOnGain: form.broadcastOnGain,
     };
     setSaving(true);
     try {
@@ -266,6 +271,7 @@ export function GiftPacksPage() {
                 <th className={thClass}>获取方式</th>
                 <th className={thClass}>堆叠</th>
                 <th className={thClass}>售价</th>
+                <th className={thClass}>获取播报</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
@@ -294,6 +300,9 @@ export function GiftPacksPage() {
                   </td>
                   <td className={`${tdClass} legend-num`}>{pack.maxStack}</td>
                   <td className={`${tdClass} legend-num`}>{pack.sellPrice || 0}</td>
+                  <td className={tdClass}>
+                    <GainBroadcastBadge value={pack.broadcastOnGain === true} />
+                  </td>
                   <td className={`${tdClass} text-xs text-ink-5`}>
                     {pack.updatedAt ? new Date(pack.updatedAt).toLocaleString("zh-CN") : "—"}
                   </td>
@@ -398,7 +407,10 @@ export function GiftPacksPage() {
             <Field label="售价（0 = 不可出售）">
               <Input type="number" min={0} value={String(form.sellPrice)} onChange={(event) => setForm({ ...form, sellPrice: Number(event.target.value) || 0 })} />
             </Field>
-            <div className="flex items-end pb-2 text-xs text-ink-5">系统内所有物品掉落后均绑定角色，无需单独设置</div>
+            <GainBroadcastField
+              value={form.broadcastOnGain === true}
+              onChange={(value) => setForm({ ...form, broadcastOnGain: value })}
+            />
           </div>
         </div>
       </Modal>

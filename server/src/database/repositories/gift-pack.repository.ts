@@ -53,8 +53,8 @@ export class GiftPackRepository {
     this.db.run(
       `INSERT INTO gift_packs
          (id, label, description, icon, items, mode, random_count, border_key, border_effect,
-          max_stack, sell_price, bind_on_drop, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          max_stack, sell_price, bind_on_drop, broadcast_on_gain, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
@@ -68,6 +68,7 @@ export class GiftPackRepository {
         row.max_stack,
         row.sell_price,
         row.bind_on_drop,
+        row.broadcast_on_gain,
         row.updated_at,
       ],
     );
@@ -78,7 +79,7 @@ export class GiftPackRepository {
       `UPDATE gift_packs SET
          label = ?, description = ?, icon = ?, items = ?, mode = ?, random_count = ?,
          border_key = ?, border_effect = ?, max_stack = ?,
-         sell_price = ?, bind_on_drop = ?, updated_at = ?
+         sell_price = ?, bind_on_drop = ?, broadcast_on_gain = ?, updated_at = ?
        WHERE id = ?`,
       [
         row.label,
@@ -92,6 +93,7 @@ export class GiftPackRepository {
         row.max_stack,
         row.sell_price,
         row.bind_on_drop,
+        row.broadcast_on_gain,
         row.updated_at,
         row.id,
       ],

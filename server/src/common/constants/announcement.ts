@@ -4,6 +4,7 @@
  * 级别只用来决定「展示时的醒目程度」与「列表排序」，不参与权限判断 ——
  * 所以它是个普通的展示枚举，随时可以加档（加档只需在这里 + 管理端选项目）。
  */
+import { GAIN_BROADCAST_SOURCE } from "./announcement-template";
 export const AnnouncementLevel = {
   /** 普通公告 */
   NORMAL: "normal",
@@ -69,3 +70,23 @@ export const AnnouncementPlaySource = {
   ONCE: "once",
   DAILY: "daily",
 } as const;
+
+/**
+ * 跑马灯播放优先级（服务端按指令来源判定并随帧下发，客户端零决策）
+ *
+ * - `high`：公告列表里配置的手动 / 单次 / 每日公告，可打断正在滚动的跑马灯；
+ * - `normal`：物品获取播报，客户端正在滚动时直接丢弃（不排队、不打断），
+ *   等这一遍滚完、后续新帧到达才继续滚。
+ */
+export const ANNOUNCEMENT_MARQUEE_HIGH_PRIORITY = "high";
+export const ANNOUNCEMENT_MARQUEE_NORMAL_PRIORITY = "normal";
+export type AnnouncementMarqueePriority =
+  | typeof ANNOUNCEMENT_MARQUEE_HIGH_PRIORITY
+  | typeof ANNOUNCEMENT_MARQUEE_NORMAL_PRIORITY;
+
+/** 指令来源 → 跑马灯优先级：只有物品获取播报是 normal，公告列表各来源都是 high */
+export function announcementMarqueePriorityOf(source: string): AnnouncementMarqueePriority {
+  return source === GAIN_BROADCAST_SOURCE
+    ? ANNOUNCEMENT_MARQUEE_NORMAL_PRIORITY
+    : ANNOUNCEMENT_MARQUEE_HIGH_PRIORITY;
+}

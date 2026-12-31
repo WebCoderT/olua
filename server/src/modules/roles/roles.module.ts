@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { GameConfigModule } from "../game-config/game-config.module";
 import { EventLogModule } from "../event-log/event-log.module";
 import { MapModule } from "../map/map.module";
+import { GainBroadcastService } from "../announcement/gain-broadcast.service";
 import { RolesController } from "./roles.controller";
 import { RolesService } from "./roles.service";
 import { RoleStatusService } from "./role-status.service";
@@ -14,7 +15,7 @@ import { RoleStatusService } from "./role-status.service";
   imports: [GameConfigModule, EventLogModule, MapModule],
   controllers: [RolesController],
   // 角色状态（#822）：结算与受击都要读它，存活周期比一次出手长（落库）
-  providers: [RolesService, RoleStatusService],
+  providers: [RolesService, RoleStatusService, GainBroadcastService],
   exports: [RolesService, RoleStatusService],
 })
 export class RolesModule {}

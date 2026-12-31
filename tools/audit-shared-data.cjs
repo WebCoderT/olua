@@ -909,6 +909,99 @@ function checkLeaderboardAppearance() {
   }
 }
 
+function checkGainBroadcast() {
+  const norm = (source) => source.replace(/\r\n/g, "\n");
+  const readFile = (file, label) => norm(read(file, label));
+  const paths = [
+    "monster_drop", "gift_pack", "mall", "quest",
+    "achievement", "lottery", "mail", "admin_grant",
+  ];
+  const tables = [
+    "equipments", "drugs", "items", "money_items", "gift_packs",
+    "level_scrolls", "skill_books", "return_stones", "red_packets",
+  ];
+  const constants = readFile(path.join(SERVER_SRC, "common", "constants", "announcement-template.ts"), "播报模板常量");
+  for (const key of paths) {
+    if (!constants.includes(`"${key}"`)) fail(`物品获取播报途径常量缺少 ${key}`);
+  }
+  if (!/GAIN_BROADCAST_SOURCE = "gain_broadcast"/.test(constants) || !/gainBroadcastTemplateConfigOf\(/.test(constants)) {
+    fail("播报模板常量缺少 gain_broadcast source 或默认模板兜底");
+  }
+  if (!constants.includes('GAIN_BROADCAST_MONSTER_DROP_TEMPLATE = "恭喜{role}通过击杀怪物{monster}，获取到了掉落{item}×{count}！"') ||
+      !/GAIN_BROADCAST_PLACEHOLDERS = \[.*"\{monster\}"/.test(constants) ||
+      !/gainBroadcastDefaultTemplateOf\(path\)/.test(constants)) {
+    fail("怪物掉落默认模板未使用 {monster} 专用文案或 {monster} 未登记到占位符");
+  }
+  const dropService = readFile(path.join(SERVER_SRC, "modules", "realtime", "drop.service.ts"), "掉落服务");
+  if (!/monsterName: entity\.source\.label/.test(dropService)) {
+    fail("拾取掉落时未把掉落账本里的怪物名 entity.source.label 透传给播报");
+  }
+  const rolesService = readFile(path.join(SERVER_SRC, "modules", "roles", "roles.service.ts"), "角色服务");
+  if (!/monsterName\?: string/.test(rolesService) || !/monsterName: meta\.monsterName/.test(rolesService) ||
+      !/monsterName: gain\.monsterName/.test(rolesService)) {
+    fail("角色服务拾取元数据 / broadcastGains 未透传怪物名");
+  }
+  const database = readFile(path.join(SERVER_SRC, "database", "database.service.ts"), "建表迁移");
+  if (!/CREATE TABLE IF NOT EXISTS announcement_templates/.test(database)) {
+    fail("数据库未建 announcement_templates 表");
+  }
+  const migration = database.match(/for \(const table of \[([\s\S]*?)\]\) \{\s*this\.ensureColumn\(table, "broadcast_on_gain"/);
+  if (!migration) {
+    fail("数据库存量迁移缺少 broadcast_on_gain 补列循环");
+  } else {
+    for (const table of tables) {
+      if (!migration[1].includes(`"${table}"`)) fail(`数据库存量迁移的九类物品清单缺少 ${table}`);
+    }
+  }
+  const configTables = readFile(path.join(ROOT, "server", "scripts", "lib", "config-tables.cjs"), "配置快照表清单");
+  const [configPart, runtimePart = ""] = configTables.split("const RUNTIME_TABLES");
+  if (!/"announcement_templates"/.test(configPart) || !/"announcement_playbacks"/.test(runtimePart)) {
+    fail("配置快照表清单未把 announcement_templates 纳入配置表 / announcement_playbacks 留在运行时表");
+  }
+  const service = readFile(path.join(SERVER_SRC, "modules", "announcement", "gain-broadcast.service.ts"), "播报服务");
+  if (!/broadcastOnGainOf\(/.test(service) || !/gainBroadcastTemplateConfigOf\(/.test(service) || !/GAIN_BROADCAST_SOURCE/.test(service)) {
+    fail("统一入包播报服务未接物品开关 / 默认模板兜底 / gain_broadcast source");
+  }
+  const realtime = readFile(path.join(SERVER_SRC, "modules", "realtime", "realtime.service.ts"), "实时进程");
+  if (!/row\.source === GAIN_BROADCAST_SOURCE/.test(realtime) || !/announcementMarquee/.test(realtime) ||
+      !/username: "系统"/.test(realtime) || !/system: true/.test(realtime)) {
+    fail("实时进程未把 gain_broadcast 指令同时发成跑马灯与系统聊天帧");
+  }
+  const marqueeConstants = readFile(path.join(SERVER_SRC, "common", "constants", "announcement.ts"), "公告常量");
+  const marqueeProtocol = readFile(path.join(SERVER_SRC, "modules", "realtime", "realtime.protocol.ts"), "实时协议");
+  const marqueeView = readFile(path.join(ASSETS, "ui", "features", "hud", "AnnouncementMarquee.ts"), "跑马灯组件");
+  if (!/export function announcementMarqueePriorityOf\(/.test(marqueeConstants) ||
+      !/priority: announcementMarqueePriorityOf\(row\.source\)/.test(realtime) ||
+      !/priority: "high" \| "normal"/.test(marqueeProtocol) ||
+      !/priority !== "high" && this\.rolling/.test(marqueeView)) {
+    fail("跑马灯优先级未贯穿公告常量 / 实时帧 / 客户端滚动调度");
+  }
+  const chatDialog = readFile(path.join(ASSETS, "ui", "features", "social", "ChatDialog.ts"), "聊天弹窗");
+  const chatBubbles = readFile(path.join(ASSETS, "ui", "core", "ChatBubbles.ts"), "聊天气泡");
+  if (!/entry\.from\.system === true/.test(chatDialog) || !/entry\.from\.system === true/.test(chatBubbles)) {
+    fail("客户端聊天弹窗 / 气泡未识别系统消息");
+  }
+  const adminPages = [
+    "DrugsPage.tsx", "EquipmentsPage.tsx", "GiftPacksPage.tsx", "ItemsPage.tsx",
+    "LevelScrollsPage.tsx", "MoneyItemsPage.tsx", "RedPacketsPage.tsx",
+    "ReturnStonesPage.tsx", "SkillBooksPage.tsx",
+  ];
+  for (const page of adminPages) {
+    const source = readFile(path.join(ADMIN_SRC, "pages", page), page);
+    if (!/GainBroadcastField/.test(source) || !/GainBroadcastBadge/.test(source)) {
+      fail(`管理端 ${page} 未接入获取时播报开关与徽标`);
+    }
+  }
+  const announcements = readFile(path.join(ADMIN_SRC, "pages", "AnnouncementsPage.tsx"), "公告页");
+  if (!/GainBroadcastTemplates/.test(announcements)) {
+    fail("管理端公告页未接入物品获取播报模板配置区");
+  }
+  const templateComponent = readFile(path.join(ADMIN_SRC, "components", "GainBroadcastTemplates.tsx"), "播报模板配置组件");
+  if (!templateComponent.includes('{"{monster}"}')) {
+    fail("管理端播报模板配置区未提示 {monster} 占位符");
+  }
+}
+
 //#endregion
 
 console.log("检查数据权威与跨端约定…");
@@ -925,6 +1018,7 @@ checkAchievementConditionTypes();
 checkAchievementCategories();
 checkAchievementRewardTitle();
 checkLeaderboardAppearance();
+checkGainBroadcast();
 
 if (problems.length === 0) {
   console.log(

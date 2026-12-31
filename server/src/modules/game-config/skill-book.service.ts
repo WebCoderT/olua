@@ -53,6 +53,7 @@ export class SkillBookConfigService {
       max_stack: dto.maxStack ?? 999,
       sell_price: dto.sellPrice ?? 0,
       bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.repo.insert(row);
@@ -72,6 +73,7 @@ export class SkillBookConfigService {
       max_stack: dto.maxStack,
       sell_price: dto.sellPrice,
       bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain === undefined ? existing.broadcast_on_gain : dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.repo.update(row);

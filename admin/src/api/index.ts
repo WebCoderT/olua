@@ -14,6 +14,7 @@
  */
 export {
   announcementsApi,
+  announcementTemplatesApi,
   authApi,
   accountsApi,
   adminsApi,

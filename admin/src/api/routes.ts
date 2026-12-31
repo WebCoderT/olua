@@ -133,6 +133,21 @@ export const routes = {
      */
     resetPassword: (id: string) => `/admin/admins/${encodeURIComponent(id)}/password`,
   },
+  /** adminAnnouncementTemplate 模块（2 个接口） */
+  adminAnnouncementTemplate: {
+    /**
+     * 物品获取播报模板列表（GET /admin/announcement-templates）
+     *
+     * 按八类获取途径返回模板（未配置的给默认模板）；供管理端公告模块的「播报模板」区使用。
+     */
+    list: "/admin/announcement-templates",
+    /**
+     * 保存一条获取途径的播报模板（PUT /admin/announcement-templates/{path}）
+     *
+     * `path` 必须是八类途径之一；`content` 支持 `{role}` / `{way}` / `{item}` / `{count}` 四个占位符，`enabled=false` 可单独停掉某一类播报而不影响其他途径与后台手动公告。
+     */
+    update: (path: string) => `/admin/announcement-templates/${encodeURIComponent(path)}`,
+  },
   /** adminAnnouncement 模块（5 个接口） */
   adminAnnouncement: {
     /**

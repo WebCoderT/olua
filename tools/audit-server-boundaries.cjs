@@ -66,6 +66,9 @@ const ALLOWED_EDGES = [
   // 公告域自己读 accounts / roles 两张表就等于把「区怎么算」抄了第二份（改口径必然漏一处）。
   // 只用一个只读方法，不构成「公告域依赖角色域业务」。
   { from: "modules/announcement", to: "modules/roles/roles.service.ts", why: "公告按区可见性取「当前角色区」（#963）" },
+  // 物品获取播报：统一入包算子（roles）落库成功后按途径调用公告域的播报出口，
+  // 只入队一条播放指令，不碰 WS；八类模板与手动 / 定时公告共用一套指令表
+  { from: "modules/roles", to: "modules/announcement/gain-broadcast.service.ts", why: "统一入包算子按途径触发物品获取播报" },
   { from: "modules/auth", to: "modules/audit/audit.service.ts", why: "登录写审计" },
   { from: "modules/admin", to: "modules/audit/audit.service.ts", why: "管理端写审计" },
   // 玩家行为流水（#886）与审计同理是横切能力：登录（auth）、领取（game-mail）、
@@ -249,6 +252,7 @@ const REPO_EDGES = {
   "database/repositories/announcement.repository.ts": ["modules/announcement"],
   // 跑马灯播放指令（#1955）：公告域写（手动 / 定时），实时域按游标读并广播 —— 跨两个进程共享库
   "database/repositories/announcement-playback.repository.ts": ["modules/announcement", "modules/realtime"],
+  "database/repositories/announcement-template.repository.ts": ["modules/announcement"],
   // 地图玩法配置（#573）：只有地图域读写它 —— 配置快照与进图校验都经 MapService
   // 世界播种（#655）：刷怪区与地图行都归这里，WorldService 进图发牌时只读（写仍在地图域）
   // 回城石（#1780）：保存石头时要判目标图 `type` 是不是安全图 —— 只读一行（getById），

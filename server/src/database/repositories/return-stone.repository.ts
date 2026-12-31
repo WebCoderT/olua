@@ -71,8 +71,8 @@ export class ReturnStoneRepository {
   insert(row: ReturnStoneRow): void {
     this.db.run(
       `INSERT INTO return_stones
-         (id, label, description, icon, target_map_id, max_stack, sell_price, bind_on_drop, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, label, description, icon, target_map_id, max_stack, sell_price, bind_on_drop, broadcast_on_gain, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
@@ -82,6 +82,7 @@ export class ReturnStoneRepository {
         row.max_stack,
         row.sell_price,
         row.bind_on_drop,
+        row.broadcast_on_gain,
         row.updated_at,
       ],
     );
@@ -91,7 +92,7 @@ export class ReturnStoneRepository {
     return this.db.execute(
       `UPDATE return_stones SET
          label = ?, description = ?, icon = ?, target_map_id = ?,
-         max_stack = ?, sell_price = ?, bind_on_drop = ?, updated_at = ?
+         max_stack = ?, sell_price = ?, bind_on_drop = ?, broadcast_on_gain = ?, updated_at = ?
        WHERE id = ?`,
       [
         row.label,
@@ -101,6 +102,7 @@ export class ReturnStoneRepository {
         row.max_stack,
         row.sell_price,
         row.bind_on_drop,
+        row.broadcast_on_gain,
         row.updated_at,
         row.id,
       ],

@@ -9,6 +9,8 @@ import { nobleGrantOf, statusOf } from "../../common/runtime-config-cache";
 import { EVENT_TYPE } from "../../common/constants/event-type";
 import { ZONE_STATUS } from "../../common/constants/zone-status";
 import { CHAT_COMMAND_KEYS, type ChatCommandMatch } from "../../common/constants/chat-commands";
+import { announcementMarqueePriorityOf } from "../../common/constants/announcement";
+import { GAIN_BROADCAST_SOURCE } from "../../common/constants/announcement-template";
 import type { ApiEnvelope, AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import { AccountRepository } from "../../database/repositories/account.repository";
 import { ZoneRepository } from "../../database/repositories/zone.repository";
@@ -2788,6 +2790,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
    *
    * 扫播放指令表里游标之后的增量，逐条广播给该区（或全服）的在线连接，推进游标。
    * 每条 = 滚一遍：客户端收到即播、播完即弃，重连不补播历史（启动游标 = MAX(seq)）。
+   * 优先级按来源定：公告列表（manual / once / daily）可打断在途滚动，物品获取播报
+   * （gain_broadcast）不打断、在滚动中直接丢弃。
    *
    * 分片：本进程只持本片的连接（按 `owns(zoneId)` 连上来的），播全服指令时遍历自己全部
    * 连接、播本区指令时只挑 `worldZoneId` 匹配的 —— 与 `broadcastWorld` 同一套收件人逻辑，
@@ -2800,17 +2804,31 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       this.announcementPlaybackCursor = Math.max(this.announcementPlaybackCursor, row.seq);
       const frame: RealtimeAnnouncementMarqueeMessage = {
         type: "announcementMarquee",
-        data: { seq: row.seq, text: row.text },
+        data: {
+          seq: row.seq,
+          text: row.text,
+          priority: announcementMarqueePriorityOf(row.source),
+        },
       };
-      if (row.zone_id === null) {
-        // 全服：遍历本进程全部连接（每个分片只持本片的，天然不重复）
-        this.sendToViewers(
-          [...this.connections.keys()],
-          frame,
-        );
-      } else {
-        // 本区：只发给 worldZoneId 匹配的连接（还没进图的不播——他没有游戏界面）
-        this.sendToViewers(this.accountsInWorldOf(row.zone_id), frame);
+      const recipients =
+        row.zone_id === null
+          // 全服：遍历本进程全部连接（每个分片只持本片的，天然不重复）
+          ? [...this.connections.keys()]
+          // 本区：只发给 worldZoneId 匹配的连接（还没进图的不播——他没有游戏界面）
+          : this.accountsInWorldOf(row.zone_id);
+      this.sendToViewers(recipients, frame);
+      // 物品获取播报：同一条指令再补一条系统聊天消息，落在左下角聊天框（发送人「系统」，其他不变）
+      if (row.source === GAIN_BROADCAST_SOURCE) {
+        const chatFrame: RealtimeChatBroadcast = {
+          type: "chat",
+          data: {
+            channel: "world",
+            text: row.text,
+            ts: Date.now(),
+            from: { accountId: "", roleId: "system", username: "系统", guildName: "", system: true },
+          },
+        };
+        this.sendToViewers(recipients, chatFrame);
       }
     }
   }

@@ -20,6 +20,7 @@ import { hasPermission, readZoneId } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
 import { readOnlyHint } from "../components/form-bits";
+import { GainBroadcastTemplates } from "../components/GainBroadcastTemplates";
 
 const PAGE_SIZE = 10;
 
@@ -419,6 +420,8 @@ export function AnnouncementsPage() {
           }}
         />
       </Card>
+
+      <GainBroadcastTemplates canWrite={canWrite} />
 
       <AnnouncementDialog
         open={dialogOpen}

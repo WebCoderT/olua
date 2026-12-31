@@ -74,6 +74,7 @@
     "test:e2e:achievement-claim-all": "node --disable-warning=ExperimentalWarning test/e2e-achievement-claim-all.cjs",
     "test:e2e:achievement-level-rebirth": "node --disable-warning=ExperimentalWarning test/e2e-achievement-level-rebirth.cjs",
     "test:e2e:achievement-reward-title": "node --disable-warning=ExperimentalWarning test/e2e-achievement-reward-title.cjs",
+    "test:e2e:gain-broadcast": "node --disable-warning=ExperimentalWarning test/e2e-gain-broadcast.cjs",
     "test:e2e:rank-costs": "node --disable-warning=ExperimentalWarning test/e2e-rank-costs.cjs",
     "test:e2e:growth-costs": "node --disable-warning=ExperimentalWarning test/e2e-growth-costs.cjs",
     "test:e2e:item-cooldown": "node --disable-warning=ExperimentalWarning test/e2e-item-cooldown.cjs",
