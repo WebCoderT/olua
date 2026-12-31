@@ -691,6 +691,12 @@ export function titleText(id: string): string {
   return index < 0 ? "" : titles[index].label;
 }
 
+/** 称号行 id → 获取途径（upgrade / noble / achievement / unavailable） */
+export function titleAcquireChannel(id: string): string {
+  const index = titleIndexOf(id);
+  return index < 0 ? "" : titles[index].acquireChannel;
+}
+
 /** 称号行 id → 元数据（说明文案 + 升级消耗 + 动画图集） */
 export function titleMeta(id: string): GrowthStepMeta | null {
   const index = titleIndexOf(id);

@@ -221,6 +221,7 @@ export {
   soulMeta,
   soulText,
   statusIcon,
+  titleAcquireChannel,
   titleMeta,
   titleText,
 } from "./gameData";

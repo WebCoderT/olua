@@ -15,6 +15,10 @@ export const AcquireChannel = {
    *  与贵族档**双向一致**（服务端权威，点名不自动改行）：贵族挂 `titleId` 要求称号已是本渠道；
    *  称号从本渠道改走时若仍被贵族档引用会被 409 拦下。无引用时可以先标后挂（预备位）。 */
   NOBLE: "noble",
+  /** 通过成就领取：成就配置 `reward_title_id` 真关联的称号 —— 领取该成就即写入角色 `achievementTitles`。
+   *  运营在称号页**手动**把途径设为本渠道后，成就奖励候选才会列出它；服务端保存成就时校验渠道一致，
+   *  不替运营自动改途径。 */
+  ACHIEVEMENT: "achievement",
   /** 无法获取：暂不放出的称号（**seed 后的默认值**——先让全部存量称号保持原状，由运营逐个开放） */
   UNAVAILABLE: "unavailable",
 } as const;
@@ -29,6 +33,7 @@ export const ACQUIRE_CHANNEL_LABELS: Record<AcquireChannelValue, string> = {
   [AcquireChannel.UPGRADE]: "称号升级",
   [AcquireChannel.GRANT]: "系统赠送",
   [AcquireChannel.NOBLE]: "贵族等级赠送",
+  [AcquireChannel.ACHIEVEMENT]: "通过成就领取",
   [AcquireChannel.UNAVAILABLE]: "无法获取",
 };
 

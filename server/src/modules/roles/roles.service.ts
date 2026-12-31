@@ -770,7 +770,7 @@ export class RolesService {
     const kind = dto.kind;
     const chain = this.growthChainKeys(kind);
     // 链外已获得档（#1957）：贵族自动获得的称号允许写进两个槽位（佩戴 / 激活属性）
-    const bonusKeys = kind === "title" ? this.nobleBonusTitleKeys(existing) : [];
+    const bonusKeys = kind === "title" ? this.bonusTitleKeys(existing) : [];
     const progress = growthProgressOf(data, kind);
     // 称号的档位键是行 id（UUID 字符串）；战魂是阶数（线上统一按字符串传，这里转回数字）
     const level: GrowthKey = kind === "title" ? dto.level : Math.max(0, Math.floor(Number(dto.level) || 0));
@@ -807,8 +807,8 @@ export class RolesService {
       data,
       this.growthChainKeys("title"),
       this.growthChainKeys("soul"),
-      // 链外已获得档（#1957）：贵族自动获得的称号，两个槽位都合法
-      this.nobleBonusTitleKeys(row),
+      // 链外已获得档（#1957 贵族自动获得 + 成就奖励称号）：两个槽位都合法
+      this.bonusTitleKeys(row),
     );
   }
 
@@ -827,6 +827,26 @@ export class RolesService {
       const titleId = tier.titleId ? String(tier.titleId) : "";
       if (!titleId || keys.includes(titleId)) continue;
       if (this.titles.findById(titleId)) keys.push(titleId);
+    }
+    return keys;
+  }
+
+  /**
+   * 角色在成长链之外已获得的称号（贵族自动获得 ∪ 成就奖励获得）
+   *
+   * 两个来源都放行佩戴与生效两个槽位，一次只选一档、属性不叠加。
+   * 成就来源以存档 `achievementTitles` 为准（领取成就时与元宝/物品同一写档落键），
+   * 配置指到已删称号时安静跳过，与贵族来源同口径。
+   */
+  private bonusTitleKeys(row: RoleRow): string[] {
+    const keys = this.nobleBonusTitleKeys(row);
+    const data = decodeStoredRoleData(row.data);
+    if (Array.isArray(data.achievementTitles)) {
+      for (const raw of data.achievementTitles) {
+        const id = typeof raw === "string" ? raw.trim() : "";
+        if (!id || keys.includes(id)) continue;
+        if (this.titles.findById(id)) keys.push(id);
+      }
     }
     return keys;
   }
@@ -3609,8 +3629,27 @@ export class RolesService {
      * 最常问的一句 —— 默认值只是兜底，真正的调用方都应该传。
      */
     source = "deliver",
+    /** 成就奖励称号（真关联 titles.id；与元宝 / 物品同一次写档落进 achievementTitles） */
+    rewardTitleId = "",
   ): KillExpResult {
-    return this.applyRewards(this.onlineRoleOrThrow(accountId, roleId), consume, rewards, source);
+    return this.applyRewards(this.onlineRoleOrThrow(accountId, roleId), consume, rewards, source, rewardTitleId);
+  }
+
+  /** 单独授予成就奖励称号（背包满转邮件时走这条：称号不占格子，照常进 achievementTitles） */
+  grantAchievementTitle(roleId: string, titleId: string): void {
+    const id = String(titleId ?? "").trim();
+    if (!id) return;
+    const existing = this.roles.findByIdAnyZone(roleId);
+    if (!existing) throw BizException.notFound(BizCode.ROLE_NOT_FOUND, "角色不存在");
+    const data = decodeStoredRoleData(existing.data);
+    this.appendAchievementTitle(data, id);
+    const row: RoleRow = {
+      ...existing,
+      data: JSON.stringify(data),
+      revision: existing.revision + 1,
+      updated_at: Date.now(),
+    };
+    this.persistOrConflict(row, existing.revision, "发放成就称号");
   }
 
   /**
@@ -3651,6 +3690,7 @@ export class RolesService {
     consume: { goodId: string; count: number } | null,
     rewards: { bindGold: number; exp: number; items: Array<{ goodId: string; count: number }> },
     source: string,
+    rewardTitleId = "",
   ): KillExpResult {
     // `accountId` 从角色行上取（不是入参）：行为流水的 accountId 不能因为调用方传错而对到别的账号
     const { account_id: accountId, id: roleId } = existing;
@@ -3674,6 +3714,9 @@ export class RolesService {
     // 4) 经验 + 升级：与击杀 / 泡点共用 `settleLevelUp`（等级曲线判定、上限封顶、
     //    `data.level` 同步、升级回满血蓝）
     const outcome = this.settleLevelUp(roleId, existing.level, data.exp, Math.max(0, Math.floor(rewards.exp ?? 0)), data);
+
+    // 5) 成就奖励称号：与元宝 / 物品同一次写档落进 achievementTitles（链外已获得合法域）
+    this.appendAchievementTitle(data, rewardTitleId);
 
     const row: RoleRow = {
       ...existing,
@@ -3729,6 +3772,17 @@ export class RolesService {
       leveledUp: outcome.leveledUp,
       revision: row.revision,
     };
+  }
+
+  /** 把成就奖励称号追加进存档 `achievementTitles`（去重、不覆盖已有清单） */
+  private appendAchievementTitle(data: Record<string, unknown>, titleId: string): void {
+    const id = String(titleId ?? "").trim();
+    if (!id) return;
+    const current = Array.isArray(data.achievementTitles)
+      ? data.achievementTitles.filter((raw): raw is string => typeof raw === "string" && raw.length > 0)
+      : [];
+    if (!current.includes(id)) current.push(id);
+    data.achievementTitles = current;
   }
 
   /** 背包网格里某物品的总数 */

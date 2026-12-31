@@ -172,6 +172,10 @@ export default class BattleApplier {
     if (Array.isArray(update.nobleTitles)) {
       role.nobleTitles = update.nobleTitles.map((id) => String(id ?? "")).filter((id) => id.length > 0);
     }
+    // 成就奖励称号（服务端发奖写入，帧整份带回）
+    if (Array.isArray(update.achievementTitles)) {
+      role.achievementTitles = update.achievementTitles.map((id) => String(id ?? "")).filter((id) => id.length > 0);
+    }
     if (update.nobleEffect !== undefined) role.nobleEffect = update.nobleEffect;
     if (typeof update.nobleDiscount === "number") role.nobleDiscount = Math.max(0, update.nobleDiscount);
     if (nobleEffectChanged) StatusManager.applyNoble(toSkillEffect(role.nobleEffect) ?? null);

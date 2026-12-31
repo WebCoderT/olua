@@ -7,7 +7,7 @@ export class AchievementViewDto {
   @ApiProperty({ description: "成就 id" })
   id: string;
 
-  @ApiProperty({ description: "分类：battle 战斗 / growth 成长 / explore 探索（面板页签）", enum: ["battle", "growth", "explore"] })
+  @ApiProperty({ description: "分类：level 等级 / rebirth 转生 / combat 战斗力 / kill 击杀（面板页签）", enum: ["level", "rebirth", "combat", "kill"] })
   category: string;
 
   @ApiProperty({ description: "名称" })
@@ -17,8 +17,8 @@ export class AchievementViewDto {
   description: string;
 
   @ApiProperty({
-    description: "条件类型：kill 累计击杀 / quest 累计交付任务（这两类是累计型，进度落库）；level 等级 / combat 战力 / collect 持有物品（这三类是状态型，每次查询现算）",
-    enum: ["kill", "quest", "level", "combat", "collect"],
+    description: "条件类型：kill 累计击杀 / quest 累计交付任务（这两类是累计型，进度落库）；level 累计等级 / combat 战力 / collect 持有物品 / rebirth 转生次数（这四类是状态型，每次查询现算）",
+    enum: ["kill", "quest", "level", "combat", "collect", "rebirth"],
   })
   conditionType: string;
 
@@ -46,6 +46,9 @@ export class AchievementViewDto {
   @ApiProperty({ description: "分类内展示顺序（小的在前）" })
   sortOrder: number;
 
+  @ApiProperty({ description: "奖励称号 id（真关联 titles.id，空串 = 不奖称号；领取后写入角色 achievementTitles）" })
+  rewardTitleId: string;
+
   static of(row: AchievementRow, progress: number, target: number, achieved: boolean, claimed: boolean): AchievementViewDto {
     const dto = new AchievementViewDto();
     dto.id = row.id;
@@ -60,8 +63,18 @@ export class AchievementViewDto {
     dto.claimed = claimed;
     dto.hidden = row.hidden === 1;
     dto.sortOrder = row.sort_order;
+    dto.rewardTitleId = row.reward_title_id || "";
     return dto;
   }
+}
+
+/** 左侧分类列表的一项（键 + 中文名由服务端下发，客户端不另存一份） */
+export class AchievementCategoryDto {
+  @ApiProperty({ description: "分类键（all = 全部，其余为服务端成就分类）" })
+  key: string;
+
+  @ApiProperty({ description: "分类展示名（服务端权威）" })
+  label: string;
 }
 
 /** 我的成就统计（面板顶部的「已达成 12 / 30」） */
@@ -78,8 +91,11 @@ export class AchievementSummaryDto {
 
 /** 我的成就快照（GET /achievements/me 与领取的统一返回） */
 export class MyAchievementsDto {
-  @ApiProperty({ description: "全部成就（含未达成；客户端按分类自己分组）", type: [AchievementViewDto] })
+  @ApiProperty({ description: "全部成就（含未达成；客户端按分类筛选展示）", type: [AchievementViewDto] })
   achievements: AchievementViewDto[];
+
+  @ApiProperty({ description: "左侧分类列表（等级 / 转生 / 战斗力 / 击杀，由服务端下发，客户端照单渲染）", type: [AchievementCategoryDto] })
+  categories: AchievementCategoryDto[];
 
   @ApiProperty({ description: "统计", type: AchievementSummaryDto })
   summary: AchievementSummaryDto;
@@ -89,6 +105,9 @@ export class MyAchievementsDto {
 export class AchievementClaimResultDto {
   @ApiProperty({ description: "领取后的成就快照", type: [AchievementViewDto] })
   achievements: AchievementViewDto[];
+
+  @ApiProperty({ description: "左侧分类列表（等级 / 转生 / 战斗力 / 击杀，由服务端下发，客户端照单渲染）", type: [AchievementCategoryDto] })
+  categories: AchievementCategoryDto[];
 
   @ApiProperty({ description: "统计", type: AchievementSummaryDto })
   summary: AchievementSummaryDto;
@@ -115,6 +134,39 @@ export class AchievementClaimResultDto {
     type: String,
   })
   mailId: string | null;
+
+  @ApiProperty({ description: "本次领取获得的称号 id 列表（空数组 = 没奖称号）", type: [String] })
+  titleIds: string[];
+}
+
+/** 一键领取结果（逐条复用单条发奖与背包满转邮件，返回合计与最新快照） */
+export class AchievementClaimAllResultDto {
+  @ApiProperty({ description: "领取后的成就快照", type: [AchievementViewDto] })
+  achievements: AchievementViewDto[];
+
+  @ApiProperty({ description: "左侧分类列表（等级 / 转生 / 战斗力 / 击杀，由服务端下发，客户端照单渲染）", type: [AchievementCategoryDto] })
+  categories: AchievementCategoryDto[];
+
+  @ApiProperty({ description: "统计", type: AchievementSummaryDto })
+  summary: AchievementSummaryDto;
+
+  @ApiProperty({ description: "本次实际领取的成就条数" })
+  claimedCount: number;
+
+  @ApiProperty({ description: "本次发放的绑定元宝合计" })
+  bindGold: number;
+
+  @ApiProperty({ description: "本次发放的经验合计" })
+  exp: number;
+
+  @ApiProperty({ description: "本次发放的物品合计（同 goodId 合并计数）", type: [Object] })
+  items: Array<{ goodId: string; count: number }>;
+
+  @ApiProperty({ description: "背包满时奖励转入的邮件 id 列表（非空 = 去收件箱领）", type: [String] })
+  mailIds: string[];
+
+  @ApiProperty({ description: "本次领取获得的称号 id 列表（去重）", type: [String] })
+  titleIds: string[];
 }
 
 /** 领奖入参 */

@@ -7500,7 +7500,7 @@
     },
     "/admin/achievements": {
       "get": {
-        "description": "seed 自管理端导入的配置快照，允许动态增删。`category` 筛 battle / growth / explore，`keyword` 模糊匹配 id / 名称。\n\n`condition` 分两类：`kill` / `quest` 是**累计型**（进度由事件流落库），`level` / `combat` / `collect` 是**状态型**（每次查询按角色当前状态现算，不落进度）。\n\n**排序**：`sort` 取 `id` / `category` / `label` / `sortOrder` / `updatedAt`，`order` 取 asc / desc（默认分类内顺序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "seed 自管理端导入的配置快照，允许动态增删。`category` 筛 level / rebirth / combat / kill，`keyword` 模糊匹配 id / 名称。\n\n`condition` 分两类：`kill` / `quest` 是**累计型**（进度由事件流落库），`level` / `combat` / `collect` / `rebirth` 是**状态型**（每次查询按角色当前状态现算，不落进度）。\n\n**排序**：`sort` 取 `id` / `category` / `label` / `sortOrder` / `updatedAt`，`order` 取 asc / desc（默认分类内顺序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminAchievement.list",
         "parameters": [
           {
@@ -7565,7 +7565,7 @@
             "name": "category",
             "required": false,
             "in": "query",
-            "description": "分类筛选：battle | growth | explore",
+            "description": "分类筛选：level | rebirth | combat | kill",
             "schema": {
               "type": "string"
             }
@@ -7616,7 +7616,7 @@
         }
       },
       "post": {
-        "description": "`id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品存在）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品与奖励称号存在且称号渠道为 achievement）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminAchievement.create",
         "parameters": [],
         "requestBody": {
@@ -7673,7 +7673,7 @@
     },
     "/admin/achievements/{id}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段（`condition` / `rewards` 逐字段合并，`items` 传了就整份替换）。\n\n- `kill` 的 target 必须是真实怪物 key 或 `*`（任意怪）；\n- `collect` 的 target 必须是真实物品 id；\n- 奖励物品必须存在；\n- `id` 不存在 → 404（`50131`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段（`condition` / `rewards` 逐字段合并，`items` 传了就整份替换）。\n\n- `kill` 的 target 必须是真实怪物 key 或 `*`（任意怪）；\n- `collect` 的 target 必须是真实物品 id；\n- 奖励物品必须存在；\n- `rewards.titleId` 是奖励称号（`titles.id`）：只能选获取途径已手动设为「通过成就领取」（`achievement`）的称号，否则 400 拒绝；\n- `id` 不存在 → 404（`50131`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminAchievement.update",
         "parameters": [
           {
@@ -7794,7 +7794,7 @@
     },
     "/admin/titles": {
       "get": {
-        "description": "行 id 由服务端分配（`POST` 不带编号，见下），**可新建 / 删除**。`keyword` 模糊匹配名称与描述，`acquireChannel` 按获得渠道筛（upgrade=称号升级 / grant=系统赠送 / noble=贵族等级赠送 / unavailable=无法获取；新库 seed 后全部为 unavailable）。\n\n`bindGold` 是「升到该级」消耗的绑定元宝，仅 `upgrade` 渠道实际使用（升级价目表的语义）。\n\n**排序**：`sort` 取 `id` / `label` / `bindGold` / `acquireChannel` / `updatedAt`，`order` 取 asc / desc（默认 id 升序 = 创建顺序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "行 id 由服务端分配（`POST` 不带编号，见下），**可新建 / 删除**。`keyword` 模糊匹配名称与描述，`acquireChannel` 按获得渠道筛（upgrade=称号升级 / grant=系统赠送 / noble=贵族等级赠送 / achievement=通过成就领取 / unavailable=无法获取；新库 seed 后全部为 unavailable）。\n\n`bindGold` 是「升到该级」消耗的绑定元宝，仅 `upgrade` 渠道实际使用（升级价目表的语义）。\n\n**排序**：`sort` 取 `id` / `label` / `bindGold` / `acquireChannel` / `updatedAt`，`order` 取 asc / desc（默认 id 升序 = 创建顺序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminTitle.list",
         "parameters": [
           {
@@ -7866,6 +7866,7 @@
                 "upgrade",
                 "grant",
                 "noble",
+                "achievement",
                 "unavailable"
               ]
             }
@@ -8191,7 +8192,7 @@
         ]
       },
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `acquireChannel`：获得渠道（upgrade 称号升级 / grant 系统赠送 / noble 贵族等级赠送 / unavailable 无法获取）。**grant 赠送逻辑暂未实现**，标成 grant 只是先把渠道记下来；默认 unavailable。\n- 从 `noble` 改走其它渠道时，若仍被贵族档引用 → 409 `50167` 点名贵族档（#1974）；先取消关联再改。\n- `bindGold`：升级价格，仅渠道为 upgrade 时在玩家侧实际使用；其余渠道数值保留但不展示入口。\n- `attributes`：八项属性，**整份提交、整份替换**；区间型要求 0 ≤ min ≤ max（跨字段校验在服务端）。\n- id 不存在 → 404（`50010`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `acquireChannel`：获得渠道（upgrade 称号升级 / grant 系统赠送 / noble 贵族等级赠送 / achievement 通过成就领取 / unavailable 无法获取）。**grant 赠送逻辑暂未实现**，标成 grant 只是先把渠道记下来；**achievement 需手动设置**：设为该渠道后才可被成就奖励选中（`rewards.titleId`），领取成就即写入角色 `achievementTitles`；默认 unavailable。\n- 从 `noble` 改走其它渠道时，若仍被贵族档引用 → 409 `50167` 点名贵族档（#1974）；先取消关联再改。\n- `bindGold`：升级价格，仅渠道为 upgrade 时在玩家侧实际使用；其余渠道数值保留但不展示入口。\n- `attributes`：八项属性，**整份提交、整份替换**；区间型要求 0 ≤ min ≤ max（跨字段校验在服务端）。\n- id 不存在 → 404（`50010`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminTitle.update",
         "parameters": [
           {
@@ -18008,6 +18009,7 @@
                 "upgrade",
                 "grant",
                 "noble",
+                "achievement",
                 "unavailable"
               ]
             }
@@ -23533,7 +23535,7 @@
     },
     "/achievements/me": {
       "get": {
-        "description": "全量成就配置 + 当前角色的状态（含未达成的）。`progress` 已按门槛钳制、`target` 直接给客户端免查快照。\n\n累计型（kill / quest）的进度由服务端事件记账；状态型（level / combat / collect）每次查询现算 —— 所以「角色升到 10 级」这类成就不需要任何同步动作就会自己变达成。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "description": "全量成就配置 + 当前角色的状态（含未达成的）+ 左侧分类列表 `categories`（等级 / 转生 / 战斗力 / 击杀，中文名由服务端权威下发）。`progress` 已按门槛钳制、`target` 直接给客户端免查快照。\n\n累计型（kill / quest）的进度由服务端事件记账；状态型（level / combat / collect / rebirth）每次查询现算 —— 所以「角色升到 10 级」这类成就不需要任何同步动作就会自己变达成。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
         "operationId": "achievement.mine",
         "parameters": [],
         "responses": {
@@ -23626,6 +23628,50 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/AchievementClaimResultDto"
+        }
+      }
+    },
+    "/achievements/claim-all": {
+      "post": {
+        "description": "逐条走与单条领取相同的发奖入口（背包满的整份奖励转成邮件，照常记已领）；单条异常只记日志并跳过，不连坐其它成就。回执带 `claimedCount` / `bindGold` / `exp` / `items` / `mailIds` 与最新全量快照。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "achievement.claimAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "领取后的快照 + 本次合计",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AchievementClaimAllResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "一键领取全部已达成成就",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/AchievementClaimAllResultDto"
         }
       }
     },
@@ -33834,13 +33880,14 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "类型：kill 累计击杀 / quest 累计交付任务（累计型，进度落库）；level 等级 / combat 战力 / collect 持有物品（状态型，查询现算）",
+            "description": "类型：kill 累计击杀 / quest 累计交付任务（累计型，进度落库）；level 累计等级 / combat 战力 / collect 持有物品 / rebirth 转生次数（状态型，查询现算）",
             "enum": [
               "kill",
               "quest",
               "level",
               "combat",
-              "collect"
+              "collect",
+              "rebirth"
             ]
           },
           "target": {
@@ -33892,12 +33939,17 @@
             "items": {
               "$ref": "#/components/schemas/AchievementRewardItemDto"
             }
+          },
+          "titleId": {
+            "type": "string",
+            "description": "奖励称号 id（真关联 titles.id，空串 = 不奖称号；称号须已手动设为「通过成就领取」渠道）"
           }
         },
         "required": [
           "bindGold",
           "exp",
-          "items"
+          "items",
+          "titleId"
         ]
       },
       "AchievementDto": {
@@ -33909,11 +33961,12 @@
           },
           "category": {
             "type": "string",
-            "description": "分类：battle 战斗 / growth 成长 / explore 探索",
+            "description": "分类：level 等级 / rebirth 转生 / combat 战斗力 / kill 击杀",
             "enum": [
-              "battle",
-              "growth",
-              "explore"
+              "level",
+              "rebirth",
+              "combat",
+              "kill"
             ]
           },
           "label": {
@@ -34013,7 +34066,8 @@
               "quest",
               "level",
               "combat",
-              "collect"
+              "collect",
+              "rebirth"
             ]
           },
           "target": {
@@ -34043,6 +34097,10 @@
             "items": {
               "$ref": "#/components/schemas/AchievementRewardItemDto"
             }
+          },
+          "titleId": {
+            "type": "string",
+            "description": "奖励称号 id（titles.id；传空串 = 清除；只能选获取途径已手动设为「通过成就领取」的称号）"
           }
         }
       },
@@ -34053,9 +34111,10 @@
             "type": "string",
             "description": "分类",
             "enum": [
-              "battle",
-              "growth",
-              "explore"
+              "level",
+              "rebirth",
+              "combat",
+              "kill"
             ]
           },
           "label": {
@@ -34099,9 +34158,10 @@
             "type": "string",
             "description": "分类",
             "enum": [
-              "battle",
-              "growth",
-              "explore"
+              "level",
+              "rebirth",
+              "combat",
+              "kill"
             ]
           },
           "label": {
@@ -34320,6 +34380,7 @@
               "upgrade",
               "grant",
               "noble",
+              "achievement",
               "unavailable"
             ]
           },
@@ -34532,6 +34593,7 @@
               "upgrade",
               "grant",
               "noble",
+              "achievement",
               "unavailable"
             ]
           },
@@ -34600,6 +34662,7 @@
               "upgrade",
               "grant",
               "noble",
+              "achievement",
               "unavailable"
             ]
           },
@@ -43069,6 +43132,7 @@
               "upgrade",
               "grant",
               "noble",
+              "achievement",
               "unavailable"
             ]
           },
@@ -43164,6 +43228,7 @@
               "upgrade",
               "grant",
               "noble",
+              "achievement",
               "unavailable"
             ]
           },
@@ -47969,11 +48034,12 @@
           },
           "category": {
             "type": "string",
-            "description": "分类：battle 战斗 / growth 成长 / explore 探索（面板页签）",
+            "description": "分类：level 等级 / rebirth 转生 / combat 战斗力 / kill 击杀（面板页签）",
             "enum": [
-              "battle",
-              "growth",
-              "explore"
+              "level",
+              "rebirth",
+              "combat",
+              "kill"
             ]
           },
           "label": {
@@ -47986,13 +48052,14 @@
           },
           "conditionType": {
             "type": "string",
-            "description": "条件类型：kill 累计击杀 / quest 累计交付任务（这两类是累计型，进度落库）；level 等级 / combat 战力 / collect 持有物品（这三类是状态型，每次查询现算）",
+            "description": "条件类型：kill 累计击杀 / quest 累计交付任务（这两类是累计型，进度落库）；level 累计等级 / combat 战力 / collect 持有物品 / rebirth 转生次数（这四类是状态型，每次查询现算）",
             "enum": [
               "kill",
               "quest",
               "level",
               "combat",
-              "collect"
+              "collect",
+              "rebirth"
             ]
           },
           "conditionTarget": {
@@ -48022,6 +48089,10 @@
           "sortOrder": {
             "type": "number",
             "description": "分类内展示顺序（小的在前）"
+          },
+          "rewardTitleId": {
+            "type": "string",
+            "description": "奖励称号 id（真关联 titles.id，空串 = 不奖称号；领取后写入角色 achievementTitles）"
           }
         },
         "required": [
@@ -48036,7 +48107,25 @@
           "achieved",
           "claimed",
           "hidden",
-          "sortOrder"
+          "sortOrder",
+          "rewardTitleId"
+        ]
+      },
+      "AchievementCategoryDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "分类键（all = 全部，其余为服务端成就分类）"
+          },
+          "label": {
+            "type": "string",
+            "description": "分类展示名（服务端权威）"
+          }
+        },
+        "required": [
+          "key",
+          "label"
         ]
       },
       "AchievementSummaryDto": {
@@ -48065,10 +48154,17 @@
         "type": "object",
         "properties": {
           "achievements": {
-            "description": "全部成就（含未达成；客户端按分类自己分组）",
+            "description": "全部成就（含未达成；客户端按分类筛选展示）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AchievementViewDto"
+            }
+          },
+          "categories": {
+            "description": "左侧分类列表（等级 / 转生 / 战斗力 / 击杀，由服务端下发，客户端照单渲染）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementCategoryDto"
             }
           },
           "summary": {
@@ -48082,6 +48178,7 @@
         },
         "required": [
           "achievements",
+          "categories",
           "summary"
         ]
       },
@@ -48093,6 +48190,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AchievementViewDto"
+            }
+          },
+          "categories": {
+            "description": "左侧分类列表（等级 / 转生 / 战斗力 / 击杀，由服务端下发，客户端照单渲染）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementCategoryDto"
             }
           },
           "summary": {
@@ -48130,17 +48234,26 @@
             "type": "string",
             "description": "背包满时奖励转入的邮件 id（null = 直接进了背包）",
             "nullable": true
+          },
+          "titleIds": {
+            "description": "本次领取获得的称号 id 列表（空数组 = 没奖称号）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "achievements",
+          "categories",
           "summary",
           "bindGold",
           "exp",
           "items",
           "level",
           "leveledUp",
-          "mailId"
+          "mailId",
+          "titleIds"
         ]
       },
       "AchievementIdDto": {
@@ -48153,6 +48266,77 @@
         },
         "required": [
           "achievementId"
+        ]
+      },
+      "AchievementClaimAllResultDto": {
+        "type": "object",
+        "properties": {
+          "achievements": {
+            "description": "领取后的成就快照",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementViewDto"
+            }
+          },
+          "categories": {
+            "description": "左侧分类列表（等级 / 转生 / 战斗力 / 击杀，由服务端下发，客户端照单渲染）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementCategoryDto"
+            }
+          },
+          "summary": {
+            "description": "统计",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AchievementSummaryDto"
+              }
+            ]
+          },
+          "claimedCount": {
+            "type": "number",
+            "description": "本次实际领取的成就条数"
+          },
+          "bindGold": {
+            "type": "number",
+            "description": "本次发放的绑定元宝合计"
+          },
+          "exp": {
+            "type": "number",
+            "description": "本次发放的经验合计"
+          },
+          "items": {
+            "description": "本次发放的物品合计（同 goodId 合并计数）",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "mailIds": {
+            "description": "背包满时奖励转入的邮件 id 列表（非空 = 去收件箱领）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "titleIds": {
+            "description": "本次领取获得的称号 id 列表（去重）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "achievements",
+          "categories",
+          "summary",
+          "claimedCount",
+          "bindGold",
+          "exp",
+          "items",
+          "mailIds",
+          "titleIds"
         ]
       },
       "MailAttachmentDto": {
@@ -52426,6 +52610,7 @@
               "upgrade",
               "grant",
               "noble",
+              "achievement",
               "unavailable"
             ]
           }
@@ -53226,6 +53411,7 @@
               "upgrade",
               "grant",
               "noble",
+              "achievement",
               "unavailable"
             ]
           }
@@ -53441,7 +53627,7 @@
           },
           "category": {
             "type": "string",
-            "description": "分类筛选：battle | growth | explore"
+            "description": "分类筛选：level | rebirth | combat | kill"
           }
         }
       },

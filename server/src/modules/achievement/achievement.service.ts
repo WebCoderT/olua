@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { ACHIEVEMENT_CATEGORY_OPTIONS } from "../../common/constants/achievement";
 import { BizCode } from "../../common/constants/biz-code";
 import { BizException, isBizCode } from "../../common/errors/biz.exception";
 import {
@@ -15,6 +16,7 @@ import { RoleDto } from "../roles/dto/role.dto";
 import { GameMailService } from "../game-mail/game-mail.service";
 import { RolesService } from "../roles/roles.service";
 import {
+  AchievementClaimAllResultDto,
   AchievementClaimResultDto,
   AchievementSummaryDto,
   AchievementViewDto,
@@ -30,8 +32,8 @@ const CUMULATIVE_TYPES = new Set(["kill", "quest"]);
  * ## 一条最重要的分界：累计型 vs 状态型
  * - **累计型**（`kill` / `quest`）：条件描述的是「做过多少次」，只有事件流知道 ——
  *   订阅 `monster:killed` / `quest:claimed` 把 `role_achievements.progress` +1。
- * - **状态型**（`level` / `combat` / `collect`）：条件描述的是「现在是什么样」，
- *   每次查询按角色当前状态现算（等级 / 战力 / 背包持有量）。**不落进度** ——
+ * - **状态型**（`level` / `combat` / `collect` / `rebirth`）：条件描述的是「现在是什么样」，
+ *   每次查询按角色当前状态现算（累计等级 / 战力 / 背包持有量 / 转生次数）。**不落进度** ——
  *   存一份投影的唯一后果是「角色变强了成就进度没动」，还得为它写同步逻辑。
  *
  * ## 达成与领奖是两件事
@@ -69,7 +71,7 @@ export class AchievementService implements OnModuleInit {
   mine(accountId: string): MyAchievementsDto {
     const role = this.requireOnlineRole(accountId);
     const views = this.viewsOf(accountId, role);
-    return { achievements: views, summary: this.summaryOf(views) };
+    return { achievements: views, categories: [...ACHIEVEMENT_CATEGORY_OPTIONS], summary: this.summaryOf(views) };
   }
 
   /**
@@ -93,7 +95,90 @@ export class AchievementService implements OnModuleInit {
       throw BizException.conflict(BizCode.ACHIEVEMENT_CLAIMED, `成就「${row.label}」的奖励已经领取过了`);
     }
 
+    const one = this.claimOne(accountId, role, row, record);
+    const views = this.viewsOf(accountId, role);
+    return {
+      achievements: views,
+      categories: [...ACHIEVEMENT_CATEGORY_OPTIONS],
+      summary: this.summaryOf(views),
+      bindGold: one.bindGold,
+      exp: one.exp,
+      items: one.items,
+      level: one.level,
+      leveledUp: one.leveledUp,
+      mailId: one.mailId,
+      titleIds: one.titleIds,
+    };
+  }
+
+  /**
+   * 一键领取全部「已达成未领」的成就（与邮件一键领取同范式：逐条发、单条异常不连坐）
+   *
+   * 背包满的单条会由 `claimOne` 转成邮件、照常记已领，所以不会因为格子不够半途停下；
+   * 回执给合计与最新全量快照，客户端一份覆盖即可。
+   */
+  claimAll(accountId: string): AchievementClaimAllResultDto {
+    const role = this.requireOnlineRole(accountId);
+    const views = this.viewsOf(accountId, role);
+    const records = new Map(this.records.listByRole(role.id).map((item) => [item.achievement_id, item]));
+    const claimable = views.filter((view) => view.achieved && !view.claimed);
+
+    let claimedCount = 0;
+    let bindGold = 0;
+    let exp = 0;
+    const items = new Map<string, number>();
+    const mailIds: string[] = [];
+    const titleIds: string[] = [];
+    for (const view of claimable) {
+      const row = this.achievementsRepo.findByKey(view.id);
+      if (!row) continue;
+      try {
+        const one = this.claimOne(accountId, role, row, records.get(view.id));
+        claimedCount += 1;
+        bindGold += one.bindGold;
+        exp += one.exp;
+        for (const item of one.items) {
+          items.set(item.goodId, (items.get(item.goodId) ?? 0) + item.count);
+        }
+        if (one.mailId) mailIds.push(one.mailId);
+        for (const titleId of one.titleIds) if (!titleIds.includes(titleId)) titleIds.push(titleId);
+      } catch (error) {
+        this.logger.warn(`成就一键领取跳过 ${view.id}：${this.reasonOf(error)}`);
+      }
+    }
+
+    const fresh = this.viewsOf(accountId, role);
+    return {
+      achievements: fresh,
+      categories: [...ACHIEVEMENT_CATEGORY_OPTIONS],
+      summary: this.summaryOf(fresh),
+      claimedCount,
+      bindGold,
+      exp,
+      items: Array.from(items).map(([goodId, count]) => ({ goodId, count })),
+      mailIds,
+      titleIds,
+    };
+  }
+
+  /** 单条成就的发奖 + 标已领（单条领取与一键领取共用同一条出口） */
+  private claimOne(
+    accountId: string,
+    role: RoleDto,
+    row: AchievementRow,
+    record: RoleAchievementRow | undefined,
+  ): {
+    bindGold: number;
+    exp: number;
+    items: Array<{ goodId: string; count: number }>;
+    level: number;
+    leveledUp: boolean;
+    mailId: string | null;
+    titleIds: string[];
+  } {
     const items = parseRewardItems(row.reward_items);
+    const rewardTitleId = String(row.reward_title_id ?? "").trim();
+    const titleIds = rewardTitleId ? [rewardTitleId] : [];
     let settled: { level: number; leveledUp: boolean };
     let mailId: string | null = null;
     try {
@@ -103,9 +188,11 @@ export class AchievementService implements OnModuleInit {
         null,
         { bindGold: row.reward_bind_gold, exp: row.reward_exp, items },
         "achievement",
+        rewardTitleId,
       );
     } catch (error) {
       // 背包满：整份奖励（绑定元宝 / 经验 / 物品）转邮件，而不是让玩家先去猜是哪件东西放不下（#429）
+      // 称号不占背包格子，照常写进角色 achievementTitles
       if (!isBizCode(error, BizCode.MALL_BAG_FULL)) throw error;
       const mail = this.mails.send(role.id, {
         channel: "reward",
@@ -117,23 +204,21 @@ export class AchievementService implements OnModuleInit {
         items,
       });
       mailId = mail.id;
+      this.roles.grantAchievementTitle(role.id, rewardTitleId);
       settled = { level: role.level, leveledUp: false };
     }
 
     // 状态型的 achieved_at 在这里补写（它没有单一达成时刻，见类注释）
-    if (!record || record.achieved_at === null) this.records.markAchieved(role.id, achievementId);
-    this.records.markClaimed(role.id, achievementId);
-
-    const views = this.viewsOf(accountId, role);
+    if (!record || record.achieved_at === null) this.records.markAchieved(role.id, row.id);
+    this.records.markClaimed(role.id, row.id);
     return {
-      achievements: views,
-      summary: this.summaryOf(views),
       bindGold: row.reward_bind_gold,
       exp: row.reward_exp,
       items,
       level: settled.level,
       leveledUp: settled.leveledUp,
       mailId,
+      titleIds,
     };
   }
 
@@ -225,7 +310,10 @@ export class AchievementService implements OnModuleInit {
     if (CUMULATIVE_TYPES.has(row.condition_type)) return Math.max(0, record?.progress ?? 0);
     switch (row.condition_type) {
       case "level":
-        return Math.max(1, role.level);
+        // 累计等级（转生后当前等级回 1，但累计等级只涨不跌；与进图 / 穿戴 / 属性同口径）
+        return Math.max(1, role.totalLevel);
+      case "rebirth":
+        return Math.max(0, role.reborn);
       case "combat":
         return cache?.combat ?? summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data))?.combat ?? 0;
       case "collect": {

@@ -1,9 +1,9 @@
 /**
  * 成就面板的文案 / 展示模板（#401）
  *
- * 成就弹窗已去掉分类页签与顶部小结：一屏直接展示全部成就，行内唯一按钮显示具体状态。
- * 空态三行烘在 `AchievementDialog.prefab`；行内按钮的四态文字与隐藏成就提示由本文件提供，
- * `AchievementRow.prefab` 只留一颗 `PrimaryButton`，运行时写文本 + 切可点态。
+ * 成就弹窗由左侧分类列表（`AchievementDialog.prefab` 的 `achievement_class`）与右侧成就列表组成：
+ * 分类清单（键 + 中文名）与成就数据全部由服务端接口下发，客户端不存任何后端可改的数据；
+ * 本文件只留行内按钮的四态文字、隐藏成就提示与浮动提示，行 / 分类项 prefab 只留静态骨架。
  */
 
 /**
@@ -30,6 +30,12 @@ export const achievementTexts = {
   claimMail: "背包已满，奖励已发至邮箱",
   claimBagFull: "背包放不下，先清出格子再来领",
   claimFailed: "领取失败，稍后再试",
+  /** 一键领取的反馈飘字 */
+  claimAllSuccess: "成就奖励已全部领取",
+  claimNone: "暂无可领取的成就奖励",
+  /** 奖励含称号时的飘字（{name} 从服务端下发的称号快照查） */
+  claimWithTitle: "成就奖励已领取，获得称号「{name}」",
+  claimAllWithTitle: "成就奖励已全部领取，获得称号「{name}」",
 };
 
 /** 套用带参模板（唯一的字符串替换口） */

@@ -2054,6 +2054,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         reward_bind_gold INTEGER NOT NULL DEFAULT 0,
         reward_exp       INTEGER NOT NULL DEFAULT 0,
         reward_items     TEXT    NOT NULL DEFAULT '[]',
+        -- 奖励称号（真关联 titles.id，空串 = 不奖称号；选了就自动把称号渠道切到 achievement）
+        reward_title_id  TEXT    NOT NULL DEFAULT '',
         sort_order       INTEGER NOT NULL DEFAULT 0,
         hidden           INTEGER NOT NULL DEFAULT 0,
         updated_at       INTEGER NOT NULL DEFAULT 0
@@ -2683,6 +2685,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 与加列前的行为完全一致（否则上线瞬间所有商品都会变成买不了）
     this.ensureColumn("mall_goods", "daily_limit", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("mall_goods", "lifetime_limit", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("achievements", "reward_title_id", "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn("mall_goods", "stock", "INTEGER NOT NULL DEFAULT -1");
     // 日常日切（#815）：存量库补列后老行都是 0（真实天号在 20000 以上），一次性垫成今天 ——
     // 昨天接的日常今天还能交一次，而不是凭空从面板上消失。幂等：天号 0 只可能是补列那一批
@@ -4809,6 +4812,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
           { table: "skill_books", column: "skill_id", domain: "skills" },
           { table: "monster_skills", column: "skill_id", domain: "skills" },
           { table: "nobles", column: "title_id", domain: "titles" },
+          { table: "achievements", column: "reward_title_id", domain: "titles" },
           { table: "nobles", column: "effect_id", domain: "effects" },
           // 掉落表
           { table: "monster_drops", column: "table_id", domain: "drop_tables" },
@@ -5102,6 +5106,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       }
       // nobleTitles 存的是「贵族各档配的称号 id」（titles 域，不是 nobles 行 id）
       if (Array.isArray(data.nobleTitles)) data.nobleTitles = data.nobleTitles.map((id) => at("titles", id));
+      // achievementTitles 是「领取成就获得的称号 id」（titles 域）
+      if (Array.isArray(data.achievementTitles)) data.achievementTitles = data.achievementTitles.map((id) => at("titles", id));
       if (data.nobleEffect && typeof data.nobleEffect === "object") {
         const effect = data.nobleEffect as Record<string, unknown>;
         if (effect.id !== undefined) effect.id = at("effects", effect.id);

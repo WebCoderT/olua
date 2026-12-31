@@ -4657,9 +4657,9 @@ export type RemoveSamsaraPathResult = {
 
 export type AchievementCondition = {
   /**
-   * 类型：kill 累计击杀 / quest 累计交付任务（累计型，进度落库）；level 等级 / combat 战力 / collect 持有物品（状态型，查询现算）
+   * 类型：kill 累计击杀 / quest 累计交付任务（累计型，进度落库）；level 累计等级 / combat 战力 / collect 持有物品 / rebirth 转生次数（状态型，查询现算）
    */
-  type: "kill" | "quest" | "level" | "combat" | "collect";
+  type: "kill" | "quest" | "level" | "combat" | "collect" | "rebirth";
   /**
    * 目标：kill = 怪物 key（"*" 任意）/ collect = 物品 id / 其余空串
    */
@@ -4694,6 +4694,10 @@ export type AchievementRewards = {
    * 物品清单
    */
   items: AchievementRewardItem[];
+  /**
+   * 奖励称号 id（真关联 titles.id，空串 = 不奖称号；称号须已手动设为「通过成就领取」渠道）
+   */
+  titleId: string;
 };
 
 export type Achievement = {
@@ -4702,9 +4706,9 @@ export type Achievement = {
    */
   id: string;
   /**
-   * 分类：battle 战斗 / growth 成长 / explore 探索
+   * 分类：level 等级 / rebirth 转生 / combat 战斗力 / kill 击杀
    */
-  category: "battle" | "growth" | "explore";
+  category: "level" | "rebirth" | "combat" | "kill";
   /**
    * 名称
    */
@@ -4762,7 +4766,7 @@ export type UpdateAchievementCondition = {
   /**
    * 条件类型
    */
-  type?: "kill" | "quest" | "level" | "combat" | "collect";
+  type?: "kill" | "quest" | "level" | "combat" | "collect" | "rebirth";
   /**
    * 目标（kill = 怪物 key 或 "*"；collect = 物品 id；其余留空）
    */
@@ -4786,13 +4790,17 @@ export type UpdateAchievementRewards = {
    * 物品清单（≤20 条）
    */
   items?: AchievementRewardItem[];
+  /**
+   * 奖励称号 id（titles.id；传空串 = 清除；只能选获取途径已手动设为「通过成就领取」的称号）
+   */
+  titleId?: string;
 };
 
 export type UpdateAchievement = {
   /**
    * 分类
    */
-  category?: "battle" | "growth" | "explore";
+  category?: "level" | "rebirth" | "combat" | "kill";
   /**
    * 名称（1~50 字）
    */
@@ -4823,7 +4831,7 @@ export type CreateAchievement = {
   /**
    * 分类
    */
-  category?: "battle" | "growth" | "explore";
+  category?: "level" | "rebirth" | "combat" | "kill";
   /**
    * 名称（1~50 字）
    */
@@ -4959,7 +4967,7 @@ export type Title = {
   /**
    * 获得渠道
    */
-  acquireChannel: "upgrade" | "grant" | "noble" | "unavailable";
+  acquireChannel: "upgrade" | "grant" | "noble" | "achievement" | "unavailable";
   /**
    * 称号成长列表顺序（仅 upgrade 渠道的行持有，1 起；拖动排序改的就是它）
    */
@@ -5085,7 +5093,7 @@ export type CreateTitle = {
   /**
    * 获得渠道（缺省 unavailable = 先不放出来）；切到 upgrade 时自动追加到成长列表尾
    */
-  acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
+  acquireChannel?: "upgrade" | "grant" | "noble" | "achievement" | "unavailable";
   /**
    * 八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）
    */
@@ -5124,7 +5132,7 @@ export type UpdateTitle = {
   /**
    * 获得渠道（不传则不改）
    */
-  acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
+  acquireChannel?: "upgrade" | "grant" | "noble" | "achievement" | "unavailable";
   /**
    * 八项属性（**整份提交、整份替换**，不传则不改；区间型要求 0 ≤ min ≤ max）
    */
@@ -10655,7 +10663,7 @@ export type Fashion = {
   /**
    * 获得渠道（upgrade / grant / unavailable，默认 unavailable；后台可改）
    */
-  acquireChannel: "upgrade" | "grant" | "noble" | "unavailable";
+  acquireChannel: "upgrade" | "grant" | "noble" | "achievement" | "unavailable";
   /**
    * 八项属性加成（seed 时全 0，后台可改）
    */
@@ -10705,7 +10713,7 @@ export type UpdateFashion = {
   /**
    * 获得渠道（不传则不改）
    */
-  acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
+  acquireChannel?: "upgrade" | "grant" | "noble" | "achievement" | "unavailable";
   /**
    * 图标（resources 相对路径，不传则不改；空串 = 不显示图标）
    */
@@ -13643,9 +13651,9 @@ export type AchievementView = {
    */
   id: string;
   /**
-   * 分类：battle 战斗 / growth 成长 / explore 探索（面板页签）
+   * 分类：level 等级 / rebirth 转生 / combat 战斗力 / kill 击杀（面板页签）
    */
-  category: "battle" | "growth" | "explore";
+  category: "level" | "rebirth" | "combat" | "kill";
   /**
    * 名称
    */
@@ -13655,9 +13663,9 @@ export type AchievementView = {
    */
   description: string;
   /**
-   * 条件类型：kill 累计击杀 / quest 累计交付任务（这两类是累计型，进度落库）；level 等级 / combat 战力 / collect 持有物品（这三类是状态型，每次查询现算）
+   * 条件类型：kill 累计击杀 / quest 累计交付任务（这两类是累计型，进度落库）；level 累计等级 / combat 战力 / collect 持有物品 / rebirth 转生次数（这四类是状态型，每次查询现算）
    */
-  conditionType: "kill" | "quest" | "level" | "combat" | "collect";
+  conditionType: "kill" | "quest" | "level" | "combat" | "collect" | "rebirth";
   /**
    * 条件目标：kill = 怪物 key（"*" 任意）/ collect = 物品 id / 其余空串
    */
@@ -13686,6 +13694,21 @@ export type AchievementView = {
    * 分类内展示顺序（小的在前）
    */
   sortOrder: number;
+  /**
+   * 奖励称号 id（真关联 titles.id，空串 = 不奖称号；领取后写入角色 achievementTitles）
+   */
+  rewardTitleId: string;
+};
+
+export type AchievementCategory = {
+  /**
+   * 分类键（all = 全部，其余为服务端成就分类）
+   */
+  key: string;
+  /**
+   * 分类展示名（服务端权威）
+   */
+  label: string;
 };
 
 export type AchievementSummary = {
@@ -13705,9 +13728,13 @@ export type AchievementSummary = {
 
 export type MyAchievements = {
   /**
-   * 全部成就（含未达成；客户端按分类自己分组）
+   * 全部成就（含未达成；客户端按分类筛选展示）
    */
   achievements: AchievementView[];
+  /**
+   * 左侧分类列表（等级 / 转生 / 战斗力 / 击杀，由服务端下发，客户端照单渲染）
+   */
+  categories: AchievementCategory[];
   /**
    * 统计
    */
@@ -13719,6 +13746,10 @@ export type AchievementClaimResult = {
    * 领取后的成就快照
    */
   achievements: AchievementView[];
+  /**
+   * 左侧分类列表（等级 / 转生 / 战斗力 / 击杀，由服务端下发，客户端照单渲染）
+   */
+  categories: AchievementCategory[];
   /**
    * 统计
    */
@@ -13747,6 +13778,10 @@ export type AchievementClaimResult = {
    * 背包满时奖励转入的邮件 id（null = 直接进了背包）
    */
   mailId: string | null;
+  /**
+   * 本次领取获得的称号 id 列表（空数组 = 没奖称号）
+   */
+  titleIds: string[];
 };
 
 export type AchievementId = {
@@ -13754,6 +13789,45 @@ export type AchievementId = {
    * 成就 id（UUID）
    */
   achievementId: string;
+};
+
+export type AchievementClaimAllResult = {
+  /**
+   * 领取后的成就快照
+   */
+  achievements: AchievementView[];
+  /**
+   * 左侧分类列表（等级 / 转生 / 战斗力 / 击杀，由服务端下发，客户端照单渲染）
+   */
+  categories: AchievementCategory[];
+  /**
+   * 统计
+   */
+  summary: AchievementSummary;
+  /**
+   * 本次实际领取的成就条数
+   */
+  claimedCount: number;
+  /**
+   * 本次发放的绑定元宝合计
+   */
+  bindGold: number;
+  /**
+   * 本次发放的经验合计
+   */
+  exp: number;
+  /**
+   * 本次发放的物品合计（同 goodId 合并计数）
+   */
+  items: unknown[];
+  /**
+   * 背包满时奖励转入的邮件 id 列表（非空 = 去收件箱领）
+   */
+  mailIds: string[];
+  /**
+   * 本次领取获得的称号 id 列表（去重）
+   */
+  titleIds: string[];
 };
 
 export type MailAttachment = {
@@ -16506,7 +16580,7 @@ export type TitleQuery = {
   /**
    * 获得渠道筛选
    */
-  acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
+  acquireChannel?: "upgrade" | "grant" | "noble" | "achievement" | "unavailable";
 };
 
 export type UpgradeOrder = {
@@ -17001,7 +17075,7 @@ export type FashionQuery = {
   /**
    * 按获得渠道筛（不落 schema 以免枚举键进两端生成物）
    */
-  acquireChannel?: "upgrade" | "grant" | "noble" | "unavailable";
+  acquireChannel?: "upgrade" | "grant" | "noble" | "achievement" | "unavailable";
 };
 
 export type MonsterDropQuery = {
@@ -17130,7 +17204,7 @@ export type AchievementQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 分类筛选：battle | growth | explore
+   * 分类筛选：level | rebirth | combat | kill
    */
   category?: string;
 };

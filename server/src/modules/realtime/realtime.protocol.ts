@@ -1777,6 +1777,8 @@ export interface RealtimeRoleUpdateMessage {
       scale: number;
     };
     nobleDiscount?: number;
+    /** 成就奖励获得的称号 id 清单（领取成就时服务端写入，链外已获得合法域） */
+    achievementTitles?: string[];
     /**
      * 体验状态（#596 换设备云同步）：快捷键 / 引导进度 / 战魂外显勾选
      *

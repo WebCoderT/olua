@@ -1,6 +1,6 @@
 import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { achievementsApi, formatTime, PERMISSION } from "../api";
+import { achievementsApi, formatTime, PERMISSION, titleText } from "../api";
 import type { Achievement, AchievementQuery, PageResult } from "../api";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { Pagination } from "../components/Pagination";
@@ -9,32 +9,34 @@ import { toastSuccess } from "../store/toast";
 import { Modal } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
 import { EntityPickButton } from "../components/entity/EntityPickButton";
-import { useEntityOptions } from "../components/entity/catalog";
+import { useEntityOptions, useRewardTitleOptions } from "../components/entity/catalog";
 import { anyPickerOpen } from "../components/pickerStack";
 import { readOnlyHint } from "../components/form-bits";
 
-/** 分类的中文名（与成就种子的 category 同值） */
+/** 分类的中文名（与服务端 ACHIEVEMENT_CATEGORY_LABELS 同值） */
 const CATEGORY_LABELS: Record<string, string> = {
-  battle: "战斗",
-  growth: "成长",
-  explore: "探索",
+  level: "等级",
+  rebirth: "转生",
+  combat: "战斗力",
+  kill: "击杀",
 };
 
 /** 条件类型的中文名 + 一句「它靠什么推进」 */
 const CONDITION_LABELS: Record<string, string> = {
   kill: "累计击杀",
   quest: "累计交付任务",
-  level: "等级达到",
+  level: "累计等级达到",
   combat: "战力达到",
   collect: "持有物品",
+  rebirth: "转生次数",
 };
 
 /** 累计型条件（进度靠事件记账；其余是查询现算） */
 const CUMULATIVE = new Set(["kill", "quest"]);
 
 /** 分类与条件类型的枚举（与 DTO 同值；写成联合类型是为了让保存时的 payload 直接通过类型检查） */
-type Category = "battle" | "growth" | "explore";
-type ConditionType = "kill" | "quest" | "level" | "combat" | "collect";
+type Category = "level" | "rebirth" | "combat" | "kill";
+type ConditionType = "kill" | "quest" | "level" | "combat" | "collect" | "rebirth";
 
 /** 奖励物品的一条（数量用字符串承载，空串不会静默变 0） */
 interface RewardItemDraft {
@@ -54,6 +56,7 @@ interface Draft {
   bindGold: number;
   exp: number;
   items: RewardItemDraft[];
+  rewardTitleId: string;
   sortOrder: number;
   hidden: boolean;
 }
@@ -71,6 +74,7 @@ function toDraft(item: Achievement): Draft {
     bindGold: item.rewards.bindGold,
     exp: item.rewards.exp,
     items: item.rewards.items.map((entry) => ({ goodId: entry.goodId, count: String(entry.count) })),
+    rewardTitleId: item.rewards.titleId || "",
     sortOrder: item.sortOrder,
     hidden: item.hidden,
   };
@@ -80,7 +84,7 @@ function toDraft(item: Achievement): Draft {
 function emptyDraft(): Draft {
   return {
     id: "",
-    category: "battle",
+    category: "kill",
     label: "",
     description: "",
     conditionType: "kill",
@@ -89,6 +93,7 @@ function emptyDraft(): Draft {
     bindGold: 0,
     exp: 0,
     items: [],
+    rewardTitleId: "",
     sortOrder: 0,
     hidden: false,
   };
@@ -114,6 +119,7 @@ function conditionSummary(item: Achievement): string {
   }
   if (item.condition.type === "collect") return `${label}：${item.condition.target} × ${item.condition.count}`;
   if (item.condition.type === "quest") return `${label}：${item.condition.count} 个`;
+  if (item.condition.type === "rebirth") return `${label}：完成 ${item.condition.count} 转`;
   return `${label}：${item.condition.count}`;
 }
 
@@ -141,6 +147,8 @@ export function AchievementsPage() {
   const [saving, setSaving] = useState(false);
   /** 物品候选（奖励物品 + 持有类条件的目标，同一份清单） */
   const itemOptions = useEntityOptions("item");
+  /** 奖励称号候选：只列已手动把获取途径设为「通过成就领取」的称号 */
+  const rewardTitleOptions = useRewardTitleOptions();
   /**
    * 怪物候选（击杀类条件的目标）
    *
@@ -216,7 +224,7 @@ export function AchievementsPage() {
       label: form.label.trim(),
       description: form.description.trim(),
       condition: { type: form.conditionType, target: form.conditionTarget.trim(), count: form.conditionCount },
-      rewards: { bindGold: form.bindGold, exp: form.exp, items },
+      rewards: { bindGold: form.bindGold, exp: form.exp, items, titleId: form.rewardTitleId },
       sortOrder: form.sortOrder,
       hidden: form.hidden,
     };
@@ -284,9 +292,10 @@ export function AchievementsPage() {
           <Field width="w-[140px]" label="分类">
               <Select value={draftFilter.category} onChange={(event) => setDraftFilter({ ...draftFilter, category: event.target.value })}>
                 <option value="">全部</option>
-                <option value="battle">战斗</option>
-                <option value="growth">成长</option>
-                <option value="explore">探索</option>
+                <option value="level">等级</option>
+                <option value="rebirth">转生</option>
+                <option value="combat">战斗力</option>
+                <option value="kill">击杀</option>
               </Select>
             </Field>
       </FilterBar>
@@ -332,9 +341,10 @@ export function AchievementsPage() {
           )}
           <Field label="分类">
             <Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value as Category })}>
-              <option value="battle">战斗</option>
-              <option value="growth">成长</option>
-              <option value="explore">探索</option>
+              <option value="level">等级</option>
+              <option value="rebirth">转生</option>
+              <option value="combat">战斗力</option>
+              <option value="kill">击杀</option>
             </Select>
           </Field>
           <Field label="名称">
@@ -359,9 +369,10 @@ export function AchievementsPage() {
             >
               <option value="kill">累计击杀（事件）</option>
               <option value="quest">累计交付任务（事件）</option>
-              <option value="level">等级达到（现算）</option>
+              <option value="level">累计等级达到（现算）</option>
               <option value="combat">战力达到（现算）</option>
               <option value="collect">持有物品（现算）</option>
+              <option value="rebirth">转生次数（现算）</option>
             </Select>
           </Field>
           <Field
@@ -371,7 +382,7 @@ export function AchievementsPage() {
                 ? "打哪只怪算进度；「任意怪」= 不限（存 *）"
                 : form.conditionType === "collect"
                   ? "持有哪些物品算进度：挑一样即可"
-                  : "这两类不看目标，留空即可"
+                  : "这几类不看目标，留空即可"
             }
           >
             {form.conditionType === "collect" ? (
@@ -479,6 +490,21 @@ export function AchievementsPage() {
               </div>
             )}
           </div>
+          <div className="md:col-span-2">
+            <Field label="奖励称号" hint="只列出获取途径已手动设为「通过成就领取」的称号；领取成就即获得，可在称号总览佩戴 / 生效">
+              <EntityPickButton
+                value={form.rewardTitleId}
+                options={rewardTitleOptions}
+                kind="title"
+                pickerTitle="选择奖励称号"
+                placeholder="不奖称号"
+                hint="先到称号配置页把获取途径改为「通过成就领取」，这里才会列出它。"
+                emptyHint="暂无「通过成就领取」的称号：请先在称号配置页设置获取途径。"
+                onChange={(rewardTitleId) => setForm({ ...form, rewardTitleId })}
+                onClear={() => setForm({ ...form, rewardTitleId: "" })}
+              />
+            </Field>
+          </div>
         </div>        </Modal>
       ) : null}
 
@@ -525,6 +551,7 @@ export function AchievementsPage() {
                   <td className={`${tdClass} text-xs text-ink-4`}>
                     {item.rewards.bindGold} 绑定元宝 / {item.rewards.exp} 经验
                     {item.rewards.items.length > 0 ? ` / ${item.rewards.items.length} 件物品` : ""}
+                    {item.rewards.titleId ? ` / 称号「${titleText(item.rewards.titleId) || item.rewards.titleId}」` : ""}
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>

@@ -18,8 +18,10 @@ export interface TitleAttributes {
  *
  * `noble`（贵族等级赠送，#1974）：贵族档 `titleId` 真关联的自动获得称号 ——
  * 玩家累计充值达到档位即拥有（发放已实现，#1957），服务端保证渠道与贵族关联双向一致。
+ * `achievement`（通过成就领取）：成就 `rewards.titleId` 真关联的称号 —— 运营手动把渠道设为本项后
+ * 才能选为成就奖励，领取成就即写进角色 `achievementTitles`。
  */
-export type TitleAcquireChannel = "upgrade" | "grant" | "noble" | "unavailable";
+export type TitleAcquireChannel = "upgrade" | "grant" | "noble" | "achievement" | "unavailable";
 
 /** 称号档位配置（单一成长线：每张卡片就是一个档） */
 export interface TitleLevelConfig {

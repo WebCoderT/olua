@@ -14,22 +14,23 @@ import {
   MinLength,
   ValidateNested,
 } from "class-validator";
+import { ACHIEVEMENT_CATEGORY_KEYS } from "../../../common/constants/achievement";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { AchievementRow } from "../../../database/rows";
 import { parseRewardItems } from "../../../common/utils/reward-items.util";
 
 /** 条件类型枚举（**唯一来源**：DTO 校验、seed 校验、客户端面板都照它） */
-export const ACHIEVEMENT_CONDITION_TYPES = ["kill", "quest", "level", "combat", "collect"] as const;
+export const ACHIEVEMENT_CONDITION_TYPES = ["kill", "quest", "level", "combat", "collect", "rebirth"] as const;
 
-/** 分类枚举 */
-export const ACHIEVEMENT_CATEGORIES = ["battle", "growth", "explore"] as const;
+/** 分类枚举（唯一权威见 common/constants/achievement） */
+export const ACHIEVEMENT_CATEGORIES = ACHIEVEMENT_CATEGORY_KEYS;
 
 /** 管理端看到的一条成就条件 */
 export class AchievementConditionDto {
   @ApiProperty({
     description:
       "类型：kill 累计击杀 / quest 累计交付任务（累计型，进度落库）；" +
-      "level 等级 / combat 战力 / collect 持有物品（状态型，查询现算）",
+      "level 累计等级 / combat 战力 / collect 持有物品 / rebirth 转生次数（状态型，查询现算）",
     enum: ACHIEVEMENT_CONDITION_TYPES,
   })
   type: string;
@@ -69,12 +70,16 @@ export class AchievementRewardsDto {
   @ApiProperty({ description: "物品清单", type: [AchievementRewardItemDto] })
   items: AchievementRewardItemDto[];
 
+  @ApiProperty({ description: "奖励称号 id（真关联 titles.id，空串 = 不奖称号；称号须已手动设为「通过成就领取」渠道）" })
+  titleId: string;
+
   static from(row: AchievementRow): AchievementRewardsDto {
     const dto = new AchievementRewardsDto();
     dto.bindGold = row.reward_bind_gold;
     dto.exp = row.reward_exp;
     // 奖励 JSON 列的解析复用任务的实现：同一个列格式只该有一个解析器
     dto.items = parseRewardItems(row.reward_items);
+    dto.titleId = row.reward_title_id || "";
     return dto;
   }
 }
@@ -84,7 +89,7 @@ export class AchievementDto {
   @ApiProperty({ description: "成就 id（UUID，服务端生成）" })
   id: string;
 
-  @ApiProperty({ description: "分类：battle 战斗 / growth 成长 / explore 探索", enum: ACHIEVEMENT_CATEGORIES })
+  @ApiProperty({ description: "分类：level 等级 / rebirth 转生 / combat 战斗力 / kill 击杀", enum: ACHIEVEMENT_CATEGORIES })
   category: string;
 
   @ApiProperty({ description: "名称" })
@@ -131,9 +136,9 @@ export class AchievementDto {
 
 /** 成就列表查询入参 */
 export class AchievementQueryDto extends PageQueryDto {
-  @ApiPropertyOptional({ description: "分类筛选：battle | growth | explore" })
+  @ApiPropertyOptional({ description: "分类筛选：level | rebirth | combat | kill" })
   @IsOptional()
-  @IsIn(ACHIEVEMENT_CATEGORIES as unknown as string[], { message: "分类只能是 battle / growth / explore" })
+  @IsIn(ACHIEVEMENT_CATEGORIES as unknown as string[], { message: "分类只能是 level / rebirth / combat / kill" })
   declare category?: string;
 
   @ApiPropertyOptional({ description: "关键字：模糊匹配 id 与名称" })
@@ -192,6 +197,12 @@ export class UpdateAchievementRewardsDto {
   @ValidateNested({ each: true })
   @Type(() => AchievementRewardItemDto)
   items?: AchievementRewardItemDto[];
+
+  @ApiPropertyOptional({ description: "奖励称号 id（titles.id；传空串 = 清除；只能选获取途径已手动设为「通过成就领取」的称号）" })
+  @IsOptional()
+  @IsString({ message: "奖励称号必须是字符串" })
+  @MaxLength(64, { message: "奖励称号 id 不能超过 64 字" })
+  titleId?: string;
 }
 
 /**
@@ -203,7 +214,7 @@ export class UpdateAchievementRewardsDto {
 export class UpdateAchievementDto {
   @ApiPropertyOptional({ description: "分类", enum: ACHIEVEMENT_CATEGORIES })
   @IsOptional()
-  @IsIn(ACHIEVEMENT_CATEGORIES as unknown as string[], { message: "分类只能是 battle / growth / explore" })
+  @IsIn(ACHIEVEMENT_CATEGORIES as unknown as string[], { message: "分类只能是 level / rebirth / combat / kill" })
   category?: string;
 
   @ApiPropertyOptional({ description: "名称（1~50 字）" })

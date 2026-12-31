@@ -23,6 +23,8 @@ const CHANNEL_TONE: Record<string, "jade" | "gold" | "warn" | "muted"> = {
   grant: "gold",
   /** 贵族等级赠送（#1974）：与贵族档真关联同源，琥珀色与「系统赠送」区分 */
   noble: "warn",
+  /** 通过成就领取：与成就奖励真关联，绿色与「称号升级」「系统赠送」区分 */
+  achievement: "jade",
   unavailable: "muted",
 };
 

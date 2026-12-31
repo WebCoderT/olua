@@ -104,7 +104,7 @@ const adminTypes = read("admin/src/api/types.ts");
 check(/NOBLE:\s*"noble"/.test(adminTypes) && adminTypes.includes("贵族等级赠送"), "管理端渠道镜像有 noble（下拉 / 徽标自动跟上下拉）");
 
 const clientTypes = read("client/assets/types/title.ts");
-check(/"upgrade" \| "grant" \| "noble" \| "unavailable"/.test(clientTypes), "客户端 TitleAcquireChannel 联合类型有 noble");
+check(/"upgrade" \| "grant" \| "noble" \| "achievement" \| "unavailable"/.test(clientTypes), "客户端 TitleAcquireChannel 联合类型有 noble 与 achievement");
 
 //#endregion
 

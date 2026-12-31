@@ -2744,11 +2744,11 @@ export interface QuestProgressRow {
 export interface AchievementRow {
   /** 成就 id（UUID，2026-12-27 起主键统一 UUID；玩家记录 role_achievements.achievement_id 引用它） */
   id: string;
-  /** battle 战斗 / growth 成长 / explore 探索（面板页签） */
+  /** level 等级 / rebirth 转生 / combat 战斗力 / kill 击杀（面板页签） */
   category: string;
   label: string;
   description: string;
-  /** kill 累计击杀 / quest 累计交付任务 / level 等级 / combat 战力 / collect 持有物品 */
+  /** kill 累计击杀 / quest 累计交付任务 / level 累计等级 / combat 战力 / collect 持有物品 / rebirth 转生次数 */
   condition_type: string;
   /** kill = 怪物 key（"*" 任意）/ collect = 物品 id / 其余空串 */
   condition_target: string;
@@ -2758,6 +2758,8 @@ export interface AchievementRow {
   reward_exp: number;
   /** JSON：[{ goodId, count }] */
   reward_items: string;
+  /** 奖励称号（真关联 titles.id，空串 = 不奖称号；领取成就后写入角色 achievementTitles） */
+  reward_title_id: string;
   /** 分类内展示顺序（小的在前） */
   sort_order: number;
   /** 1 = 未达成时默认折叠（不剧透条件） */

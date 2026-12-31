@@ -7,13 +7,13 @@ import { resolveSort } from "../sort.util";
 /** 成就列（主键 `id` 就是 UUID；`role_achievements.achievement_id` 引用的也是它） */
 const ACHIEVEMENT_COLUMNS =
   "id, category, label, description, condition_type, condition_target, condition_count, " +
-  "reward_bind_gold, reward_exp, reward_items, sort_order, hidden, updated_at";
+  "reward_bind_gold, reward_exp, reward_items, reward_title_id, sort_order, hidden, updated_at";
 
 /** 成就列表查询条件 */
 export interface AchievementListOptions {
   page: number;
   size: number;
-  /** 分类筛选：battle | growth | explore（不传 = 全部） */
+  /** 分类筛选：level | rebirth | combat | kill（不传 = 全部，仅管理端列表用） */
   category?: string;
   /** 关键字：模糊匹配 id / 名称 */
   keyword?: string;
@@ -39,8 +39,8 @@ export class AchievementRepository {
     this.db.run(
       `INSERT OR IGNORE INTO achievements
          (id, category, label, description, condition_type, condition_target, condition_count,
-          reward_bind_gold, reward_exp, reward_items, sort_order, hidden, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          reward_bind_gold, reward_exp, reward_items, reward_title_id, sort_order, hidden, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.category,
@@ -52,6 +52,7 @@ export class AchievementRepository {
         row.reward_bind_gold,
         row.reward_exp,
         row.reward_items,
+        row.reward_title_id,
         row.sort_order,
         row.hidden,
         row.updated_at,
@@ -64,8 +65,8 @@ export class AchievementRepository {
     this.db.run(
       `INSERT INTO achievements
          (id, category, label, description, condition_type, condition_target, condition_count,
-          reward_bind_gold, reward_exp, reward_items, sort_order, hidden, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          reward_bind_gold, reward_exp, reward_items, reward_title_id, sort_order, hidden, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.category,
@@ -77,6 +78,7 @@ export class AchievementRepository {
         row.reward_bind_gold,
         row.reward_exp,
         row.reward_items,
+        row.reward_title_id,
         row.sort_order,
         row.hidden,
         row.updated_at,
@@ -89,7 +91,7 @@ export class AchievementRepository {
       `UPDATE achievements SET
          category = ?, label = ?, description = ?,
          condition_type = ?, condition_target = ?, condition_count = ?,
-         reward_bind_gold = ?, reward_exp = ?, reward_items = ?,
+         reward_bind_gold = ?, reward_exp = ?, reward_items = ?, reward_title_id = ?,
          sort_order = ?, hidden = ?, updated_at = ?
        WHERE id = ?`,
       [
@@ -102,6 +104,7 @@ export class AchievementRepository {
         row.reward_bind_gold,
         row.reward_exp,
         row.reward_items,
+        row.reward_title_id,
         row.sort_order,
         row.hidden,
         row.updated_at,

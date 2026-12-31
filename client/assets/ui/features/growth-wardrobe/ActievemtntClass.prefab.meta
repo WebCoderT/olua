@@ -2,12 +2,12 @@
   "ver": "1.1.50",
   "importer": "prefab",
   "imported": true,
-  "uuid": "c81eabd0-f29c-4cd0-b236-90d546ae058e",
+  "uuid": "1c1367f2-6906-4b71-a376-bfdc07855e19",
   "files": [
     ".json"
   ],
   "subMetas": {},
   "userData": {
-    "syncNodeName": "GrowthEntryButton"
+    "syncNodeName": "ActievemtntClass"
   }
 }
