@@ -49,7 +49,8 @@ function check(target, sql, stats) {
     return;
   }
 
-  const existing = fs.readFileSync(target, "utf8");
+  // Windows 下 git 检出会把仓库里的 LF 转成 CRLF；逐行比对前先统一成 LF，避免误报「落后」
+  const existing = fs.readFileSync(target, "utf8").replace(/\r\n/g, "\n");
   const diff = configSql.compare(sql, existing);
   if (!diff) {
     console.log(`配置快照是最新的（${stats.tables} 张表 / ${stats.rows} 行）`);
