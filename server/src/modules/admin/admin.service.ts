@@ -258,14 +258,23 @@ export class AdminService {
   }
 
   /**
-   * 角色的链外已获得称号（#1957）：最高贵族档自动获得的那一条。
+   * 角色的链外已获得称号（#1957 贵族自动获得 + 成就奖励获得）。
    *
    * 管理端把称号进度改小后，链外档位不该被夹掉 —— 与玩家侧 roles.service 同一判据。
    */
-  private nobleBonusTitleKeys(row: RoleRow): string[] {
+  private bonusTitleKeys(row: RoleRow, data: Record<string, unknown>): string[] {
+    const keys: string[] = [];
     const tier = nobleTierOf(row.recharge_total);
     const titleId = tier ? String(tier.titleId ?? "") : "";
-    return titleId && this.titles.findById(titleId) ? [titleId] : [];
+    if (titleId && this.titles.findById(titleId)) keys.push(titleId);
+    if (Array.isArray(data.achievementTitles)) {
+      for (const raw of data.achievementTitles) {
+        const id = typeof raw === "string" ? raw.trim() : "";
+        if (!id || keys.includes(id)) continue;
+        if (this.titles.findById(id)) keys.push(id);
+      }
+    }
+    return keys;
   }
 
   /**
@@ -381,12 +390,12 @@ export class AdminService {
     // 只在动了进度字段时跑：没动进度就不会产生新的越界
     if (dto.title !== undefined || dto.soulOfWar !== undefined) {
       // 称号链的键是行 id（#1727 起没有等级号），战魂是阶数 —— 与玩家侧 roles.service 同一口径
-      // 链外已获得档（#1957）：贵族自动获得的称号不参与链序夹取
+      // 链外已获得档（#1957 贵族自动获得 + 成就奖励称号）：不参与链序夹取
       materializeGrowthWear(
         next,
         this.titles.listUpgrade().map((row) => row.id),
         this.souls.listAll().map((row) => row.level),
-        this.nobleBonusTitleKeys(row),
+        this.bonusTitleKeys(row, next),
       );
     }
     // 基础信息里的外观与位置

@@ -16,7 +16,7 @@
  * （守卫：`node tools/audit-api-generated.cjs`）。
  */
 export const ApiRoutes = {
-  /** achievement 模块（2 个接口） */
+  /** achievement 模块（3 个接口） */
   achievement: {
     /**
      * 领取成就奖励（POST /achievements/claim）
@@ -25,9 +25,15 @@ export const ApiRoutes = {
      */
     claim: "/achievements/claim",
     /**
+     * 一键领取全部已达成成就（POST /achievements/claim-all）
+     *
+     * 逐条走与单条领取相同的发奖入口（背包满的整份奖励转成邮件，照常记已领）；单条异常只记日志并跳过，不连坐其它成就。回执带 `claimedCount` / `bindGold` / `exp` / `items` / `mailIds` 与最新全量快照。
+     */
+    claimAll: "/achievements/claim-all",
+    /**
      * 我的成就快照（GET /achievements/me）
      *
-     * 全量成就配置 + 当前角色的状态（含未达成的）。`progress` 已按门槛钳制、`target` 直接给客户端免查快照。
+     * 全量成就配置 + 当前角色的状态（含未达成的）+ 左侧分类列表 `categories`（等级 / 转生 / 战斗力 / 击杀，中文名由服务端权威下发）。`progress` 已按门槛钳制、`target` 直接给客户端免查快照。
      */
     mine: "/achievements/me",
   },

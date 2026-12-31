@@ -343,6 +343,9 @@ export default class RoleCache {
     role.nobleTitles = Array.isArray(role.nobleTitles)
       ? role.nobleTitles.map((id) => String(id ?? "")).filter((id) => id.length > 0)
       : [];
+    role.achievementTitles = Array.isArray(role.achievementTitles)
+      ? role.achievementTitles.map((id) => String(id ?? "")).filter((id) => id.length > 0)
+      : [];
     if (typeof role.nobleDiscount !== "number") role.nobleDiscount = 0;
     if (!role.nobleEffect || typeof role.nobleEffect !== "object") role.nobleEffect = null;
     // 时装（#377）：旧存档里的 fashionCloth 是历史遗留的数字（从没有人写过），

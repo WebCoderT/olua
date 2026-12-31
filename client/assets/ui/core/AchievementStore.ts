@@ -9,7 +9,7 @@ export interface AchievementState {
   loading: boolean;
   /** 上一次请求失败了（显示「没取到」，不装作「一个成就都没有」） */
   failed: boolean;
-  /** 正在领取的成就 id（防连点；空串 = 空闲） */
+  /** 正在领取的成就 id（防连点；空串 = 空闲，"*" = 一键领取中） */
   busyId: string;
 }
 
@@ -49,8 +49,8 @@ export default class AchievementStore {
    *
    * @returns 成功与否 + 业务码（0 = 成功）+ 背包满时转入的邮件 id，由调用方决定飘什么字
    */
-  static async claim(achievementId: string): Promise<{ ok: boolean; code: number; mailId: string | null }> {
-    if (this.state.busyId) return { ok: false, code: 0, mailId: null };
+  static async claim(achievementId: string): Promise<{ ok: boolean; code: number; mailId: string | null; titleIds: string[] }> {
+    if (this.state.busyId) return { ok: false, code: 0, mailId: null, titleIds: [] };
     this.state = { ...this.state, busyId: achievementId };
     this.emit();
     try {
@@ -58,13 +58,35 @@ export default class AchievementStore {
       this.state = { data: data ?? this.state.data, loading: false, failed: false, busyId: "" };
       this.emit();
       // 背包满时服务端把奖励转成邮件：返回 mailId，客户端据此换成「去邮箱领」的提示
-      return { ok: true, code: 0, mailId: data?.mailId ?? null };
+      return { ok: true, code: 0, mailId: data?.mailId ?? null, titleIds: data?.titleIds ?? [] };
     } catch (error) {
       // 业务码在 ApiError 上（20012 = 背包放不下）；拿不到就当一般失败
       const code = (error as { code?: number }).code ?? 0;
       this.state = { ...this.state, busyId: "" };
       this.emit();
-      return { ok: false, code, mailId: null };
+      return { ok: false, code, mailId: null, titleIds: [] };
+    }
+  }
+
+  /**
+   * 一键领取（与单条领取互斥，busyId 用 "*" 占位）
+   *
+   * 服务端逐条走同一个发奖入口、背包满的整份转邮件，返回的 achievements / summary
+   * 是最新全量，直接覆盖整份快照；失败只清 busyId、保留旧数据。
+   */
+  static async claimAll(): Promise<{ ok: boolean; claimedCount: number; mailIds: string[]; titleIds: string[] }> {
+    if (this.state.busyId) return { ok: false, claimedCount: 0, mailIds: [], titleIds: [] };
+    this.state = { ...this.state, busyId: "*" };
+    this.emit();
+    try {
+      const data = await AchievementApi.claimAll();
+      this.state = { data: data ?? this.state.data, loading: false, failed: false, busyId: "" };
+      this.emit();
+      return { ok: true, claimedCount: data?.claimedCount ?? 0, mailIds: data?.mailIds ?? [], titleIds: data?.titleIds ?? [] };
+    } catch {
+      this.state = { ...this.state, busyId: "" };
+      this.emit();
+      return { ok: false, claimedCount: 0, mailIds: [], titleIds: [] };
     }
   }
 

@@ -2,7 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import fs from "node:fs";
 import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
-import { ACQUIRE_CHANNEL_LABELS, AcquireChannel, SkillOwnerValue } from "../../common/constants/game-config";
+import { ACQUIRE_CHANNEL_LABELS, AcquireChannel, AcquireChannelValue, SkillOwnerValue } from "../../common/constants/game-config";
 import { ROLE_OCCUPATION_CODES, WEAPON_TYPES } from "../../common/constants/game-enums";
 import { ICON_DISPLAY_KIND } from "../../common/constants/icon-display";
 import { BizException } from "../../common/errors/biz.exception";
@@ -3955,6 +3955,7 @@ export class GameConfigService {
           count: item.count,
         })),
       ),
+      reward_title_id: (rewards.titleId ?? existing.reward_title_id ?? "").trim(),
       sort_order: dto.sortOrder ?? existing.sort_order,
       hidden: dto.hidden === undefined ? existing.hidden : dto.hidden ? 1 : 0,
       updated_at: Date.now(),
@@ -3969,7 +3970,7 @@ export class GameConfigService {
     const id = newUuid();
     const row: AchievementRow = {
       id,
-      category: dto.category ?? "battle",
+      category: dto.category ?? "level",
       label: dto.label ?? `成就 ${id}`,
       description: dto.description ?? "",
       condition_type: dto.condition?.type ?? "kill",
@@ -3980,6 +3981,7 @@ export class GameConfigService {
       reward_items: JSON.stringify(
         (dto.rewards?.items ?? []).map((item) => ({ goodId: item.goodId, count: item.count })),
       ),
+      reward_title_id: (dto.rewards?.titleId ?? "").trim(),
       sort_order: dto.sortOrder ?? 0,
       hidden: dto.hidden ? 1 : 0,
       updated_at: Date.now(),
@@ -4336,7 +4338,9 @@ export class GameConfigService {
    * - `collect` 的 target 不是真实物品 → 背包里永远数不出来；
    * - 奖励物品不存在 → 领取时才炸，而那时玩家已经以为领到了。
    *
-   * `level` / `combat` / `quest` 不看 target（门槛只在 count），传什么都忽略。
+   * `level` / `combat` / `quest` / `rebirth` 不看 target（门槛只在 count），传什么都忽略。
+   * `reward_title_id` 必须是真实且获取途径为「通过成就领取」的称号 —— 领奖时才发现称号被删
+   * 或渠道没放开，会让奖励与称号页「怎么获得」自相矛盾。
    */
   private assertAchievementConsistency(row: AchievementRow): void {
     const target = String(row.condition_target ?? "");
@@ -4356,6 +4360,29 @@ export class GameConfigService {
         throw new BizException(BizCode.PARAM_INVALID, `成就 ${row.id} 的奖励物品 ${item.goodId} 不存在`);
       }
     }
+    const titleId = String(row.reward_title_id ?? "").trim();
+    if (titleId) this.assertAchievementRewardTitle(titleId);
+  }
+
+  /**
+   * 成就奖励称号的前置校验（**只读，不替运营改称号渠道**）
+   *
+   * 运营先在称号配置页把获取途径手动改为「通过成就领取」（`achievement`），
+   * 成就页的候选清单只列这类称号；服务端守住同一条边界，绕过表单直调接口也改不了别的渠道。
+   */
+  private assertAchievementRewardTitle(titleId: string): TitleRow {
+    const title = this.titles.findById(titleId);
+    if (!title) {
+      throw new BizException(BizCode.PARAM_INVALID, `成就的奖励称号 ${titleId} 不存在`);
+    }
+    if (title.acquire_channel !== AcquireChannel.ACHIEVEMENT) {
+      const label = ACQUIRE_CHANNEL_LABELS[title.acquire_channel as AcquireChannelValue] ?? title.acquire_channel;
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `称号「${title.label}」的获取途径是「${label}」，不能设为成就奖励 —— 请先在称号配置页改为「通过成就领取」`,
+      );
+    }
+    return title;
   }
 
   private requireQuest(id: string): QuestRow {

@@ -11,6 +11,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { ACQUIRE_CHANNEL, ACQUIRE_CHANNEL_LABELS } from "../../api/types";
 import { mapSummary } from "../../api/mapCatalog";
 import {
   drugIcon,
@@ -76,13 +77,14 @@ import {
   soulMeta,
   soulText,
   subscribeGameData,
+  titleAcquireChannel,
   titleMeta,
   titleText,
 } from "../../api";
 import type { AppearanceItem, GrowthKey } from "../../api";
 
 /** 有「清单」可挑的实体种类 */
-export type EntityKind = "equipment" | "item" | "skill" | "drug" | "fashion" | "map" | "monster" | "npc";
+export type EntityKind = "equipment" | "item" | "skill" | "drug" | "fashion" | "map" | "monster" | "npc" | "title";
 
 /** 有「阶梯」可挑的养成等级种类（下标从 1 起 = 第一档） */
 export type LevelKind = "title" | "soul" | "rank";
@@ -203,6 +205,8 @@ export function entityLabel(kind: EntityKind, id: string): string {
     }
     case "npc":
       return npcInfo(id)?.label ?? `未知 NPC ${id}`;
+    case "title":
+      return titleText(id) || `未知称号 ${id}`;
     default:
       return id;
   }
@@ -263,6 +267,8 @@ export function entityNote(kind: EntityKind, id: string): string {
     case "npc":
       // NPC 的显示名有重名（四个「神装使者」），编号才是唯一身份
       return `NPC ${id}`;
+    case "title":
+      return brief(titleMeta(id)?.description ?? "") || id;
     default:
       return id;
   }
@@ -319,6 +325,10 @@ export function entityImage(kind: EntityKind, id: string): EntityImage {
       // NPC 的素材是图集动画目录（`npc/2125`），整段循环播
       const src = npcInfo(id)?.src ?? "";
       return src ? { frame: src, animate: true } : {};
+    }
+    case "title": {
+      const animation = titleMeta(id)?.animation ?? "";
+      return animation ? { frame: animation, animate: true } : {};
     }
     default:
       return {};
@@ -442,6 +452,14 @@ export function entityOptions(kind: EntityKind): EntityOption[] {
     );
   } else if (kind === "npc") {
     options = npcRows().map((row) => optionOf("npc", row.id, "NPC"));
+  } else if (kind === "title") {
+    // 分组按获取途径：运营在成就奖励里一眼能看出哪些称号已开放「通过成就领取」
+    options = growthLevels("title")
+      .map((id) => {
+        const channel = titleAcquireChannel(String(id));
+        return optionOf("title", String(id), ACQUIRE_CHANNEL_LABELS[channel] ?? "称号");
+      })
+      .sort((a, b) => a.group.localeCompare(b.group, "zh-Hans-CN") || a.label.localeCompare(b.label, "zh-Hans-CN"));
   } else {
     options = fashionIds()
       .map((id) => optionOf("fashion", id, "时装"))
@@ -461,6 +479,21 @@ export function entityOptions(kind: EntityKind): EntityOption[] {
 export function useEntityOptions(kind: EntityKind): EntityOption[] {
   useSyncExternalStore(subscribeGameData, gameDataVersion);
   return entityOptions(kind);
+}
+
+/**
+ * 成就奖励可选的称号：只列**获取途径已手动设为「通过成就领取」**的称号
+ *
+ * 不自动改称号渠道 —— 运营先在称号页把途径设好，这里才会出现候选；
+ * 服务端保存成就时按同一渠道校验，前后端一条口径。
+ */
+export function rewardTitleOptions(): EntityOption[] {
+  return entityOptions("title").filter((option) => titleAcquireChannel(option.id) === ACQUIRE_CHANNEL.ACHIEVEMENT);
+}
+
+export function useRewardTitleOptions(): EntityOption[] {
+  useSyncExternalStore(subscribeGameData, gameDataVersion);
+  return rewardTitleOptions();
 }
 
 /** 按分组过滤（`null` = 全部组）；组名按清单里首次出现的顺序返回 */

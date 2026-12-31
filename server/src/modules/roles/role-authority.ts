@@ -119,6 +119,7 @@ export const SERVER_FASHION_FIELDS = ["fashionCloth"] as const;
  * 独占字段：库里没有也不放行（见 `SERVER_FASHION_FIELDS` 注释）
  *
  * - `fashionsOwned`：时装拥有清单，只能由购买 / 管理端发放写入；
+ * - `achievementTitles`：领取成就获得的称号清单，只能由服务端成就发奖写入（与贵族称号清单同属「链外已获得」合法域）；
  * - `mapAt`（#606）：**服务端承认的角色当前位置**，进图门槛拿它当「他现在在哪」。
  *   客户端连这个字段都不该知道 —— 唯一写点是「被接受的 worldJoin」（`RolesService.setMapAt`）
  *   与管理端摆位（PATCH 带 `onMap` 时一并写）。它一旦可被客户端书写，
@@ -140,7 +141,7 @@ export const SERVER_FASHION_FIELDS = ["fashionCloth"] as const;
  *   与 `mapAt` 一样静默纠偏：会话内服务端继续改它，客户端镜像不会跟着走，
  *   打 warn 只会每次存档都刷一条没有自愈路径的噪音。
  */
-export const SERVER_EXCLUSIVE_FIELDS = ["fashionsOwned", "mapAt", "rebirths", "lastPosition"] as const;
+export const SERVER_EXCLUSIVE_FIELDS = ["fashionsOwned", "achievementTitles", "mapAt", "rebirths", "lastPosition"] as const;
 
 
 /**
@@ -189,6 +190,7 @@ function emptyServerValueOf(field: string, stored?: Record<string, unknown>): un
   if (field === "bag") return [];
   if (field === "equipments" || field === "skills") return {};
   if (field === "fashionCloth") return null;
+  if (field === "achievementTitles") return [];
   // 快捷键（#2019）：空值是空数组（客户端按 initialShortcutKeys 对齐槽位），不是数字 0
   if (field === "shortcutKeys") return [];
   // 等级的空值是 1 而不是 0：`normalizeLevel` 的合法区间从 1 起，写 0 会让整次存档 400

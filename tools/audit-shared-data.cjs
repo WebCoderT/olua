@@ -686,6 +686,175 @@ function checkMallLevelScrollCatalog() {
   }
 }
 
+/** 成就条件类型：服务端白名单 / 现算口径 / 客户端生成契约 / 管理端选项必须同源 */
+function checkAchievementConditionTypes() {
+  const norm = (source) => source.replace(/\r\n/g, "\n");
+  const expected = ["kill", "quest", "level", "combat", "collect", "rebirth"];
+  const dto = norm(read(path.join(SERVER_SRC, "modules", "game-config", "dto", "achievement.dto.ts"), "achievement.dto.ts"));
+  const matched = /export const ACHIEVEMENT_CONDITION_TYPES = \[([^\]]+)\] as const;/.exec(dto);
+  const values = matched ? [...matched[1].matchAll(/"([^"]+)"/g)].map((item) => item[1]) : [];
+  if (values.join(",") !== expected.join(",")) {
+    fail(`服务端成就条件类型白名单不是 kill/quest/level/combat/collect/rebirth（实际：${values.join(",")}）`);
+  }
+  const view = norm(read(path.join(SERVER_SRC, "modules", "achievement", "dto", "achievement.dto.ts"), "achievement.dto.ts"));
+  if (!/enum: \["kill", "quest", "level", "combat", "collect", "rebirth"\]/.test(view)) {
+    fail("AchievementViewDto.conditionType 的枚举漏了 rebirth");
+  }
+  const service = norm(read(path.join(SERVER_SRC, "modules", "achievement", "achievement.service.ts"), "achievement.service.ts"));
+  if (!/case "level":[\s\S]*?role\.totalLevel/.test(service)) {
+    fail("AchievementService 的 level 成就没按累计等级 totalLevel 现算");
+  }
+  if (!/case "rebirth":[\s\S]*?role\.reborn/.test(service)) {
+    fail("AchievementService 缺 rebirth 条件类型的现算分支");
+  }
+  const admin = norm(read(path.join(ADMIN_SRC, "pages", "AchievementsPage.tsx"), "AchievementsPage.tsx"));
+  if (!admin.includes('rebirth: "转生次数"') || !admin.includes('<option value="rebirth">')) {
+    fail("管理端成就表单缺转生次数条件类型选项");
+  }
+  const apiModels = norm(read(path.join(ASSETS, "ui", "utils", "net", "ApiModels.ts"), "ApiModels.ts"));
+  if (!/"rebirth"/.test(apiModels)) {
+    fail("客户端生成类型 ApiModels.ts 未同步 rebirth 枚举");
+  }
+}
+
+/** 成就分类细分：服务端唯一权威 → DTO / 管理端 / 生成类型 / 客户端默认选中，全链路同四项 */
+function checkAchievementCategories() {
+  const norm = (source) => source.replace(/\r\n/g, "\n");
+  const constants = norm(read(path.join(SERVER_SRC, "common", "constants", "achievement.ts"), "achievement.ts"));
+  if (!/ACHIEVEMENT_CATEGORY_KEYS = \["level", "rebirth", "combat", "kill"\] as const;/.test(constants)) {
+    fail("服务端成就分类键集不是 level/rebirth/combat/kill");
+  }
+  if (!/level: "等级",\s*rebirth: "转生",\s*combat: "战斗力",\s*kill: "击杀"/.test(constants)) {
+    fail("服务端成就分类中文名不是 等级/转生/战斗力/击杀");
+  }
+  if (/key: "all"/.test(constants) || !/ACHIEVEMENT_CATEGORY_OPTIONS:[\s\S]*?ACHIEVEMENT_CATEGORY_KEYS\.map/.test(constants)) {
+    fail("服务端成就分类列表含「全部」或没从唯一键集派生");
+  }
+  const viewDto = norm(read(path.join(SERVER_SRC, "modules", "achievement", "dto", "achievement.dto.ts"), "achievement.dto.ts"));
+  if (!/enum: \["level", "rebirth", "combat", "kill"\]/.test(viewDto)) {
+    fail("玩家侧 AchievementViewDto.category 枚举未同步四项分类");
+  }
+  const adminDto = norm(read(path.join(SERVER_SRC, "modules", "game-config", "dto", "achievement.dto.ts"), "achievement.dto.ts"));
+  if (!/分类只能是 level \/ rebirth \/ combat \/ kill/.test(adminDto)) {
+    fail("管理端成就分类 @IsIn 提示未同步四项分类");
+  }
+  const adminPage = norm(read(path.join(ADMIN_SRC, "pages", "AchievementsPage.tsx"), "AchievementsPage.tsx"));
+  if (
+    !/type Category = "level" \| "rebirth" \| "combat" \| "kill";/.test(adminPage) ||
+    !/level: "等级",\s*rebirth: "转生",\s*combat: "战斗力",\s*kill: "击杀"/.test(adminPage) ||
+    // 筛选栏 + 编辑弹窗两处下拉，各四项
+    (adminPage.match(/<option value="(level|rebirth|combat|kill)">(等级|转生|战斗力|击杀)<\/option>/g) || []).length !== 8
+  ) {
+    fail("管理端成就页面的分类联合类型 / 中文名 / 两处下拉选项未同步四项分类");
+  }
+  for (const [file, label] of [
+    [path.join(ASSETS, "ui", "utils", "net", "ApiModels.ts"), "客户端生成类型"],
+    [path.join(ADMIN_SRC, "api", "models.ts"), "管理端生成类型"],
+  ]) {
+    const generated = norm(read(file, label));
+    if (!/category: "level" \| "rebirth" \| "combat" \| "kill";/.test(generated)) {
+      fail(`${label} 的成就分类枚举未同步四项分类`);
+    }
+  }
+  const dialog = norm(read(path.join(ASSETS, "ui", "features", "growth-wardrobe", "AchievementDialog.ts"), "客户端成就弹窗"));
+  if (!/private activeCategory = "";/.test(dialog) || !/this\.activeCategory = categories\[0\]\.key;/.test(dialog) || /activeCategory !== "all"|activeCategory = "all"/.test(dialog)) {
+    fail("客户端成就弹窗未去掉「全部」分支或未默认选中服务端首项");
+  }
+}
+
+function checkAchievementRewardTitle() {
+  const norm = (source) => source.replace(/\r\n/g, "\n");
+  const readFile = (file, label) => norm(read(file, label));
+
+  const channels = readFile(path.join(SERVER_SRC, "common", "constants", "game-config.ts"), "渠道权威");
+  if (!/ACHIEVEMENT: "achievement"/.test(channels) || !/\[AcquireChannel\.ACHIEVEMENT\]: "通过成就领取"/.test(channels)) {
+    fail("服务端称号渠道缺少 achievement=通过成就领取");
+  }
+  const adminTypes = readFile(path.join(ADMIN_SRC, "api", "types.ts"), "管理端渠道镜像");
+  if (!/ACHIEVEMENT: "achievement"/.test(adminTypes) || !/\[ACQUIRE_CHANNEL\.ACHIEVEMENT\]: "通过成就领取"/.test(adminTypes)) {
+    fail("管理端渠道镜像缺少 achievement=通过成就领取");
+  }
+  const clientTitle = readFile(path.join(ASSETS, "types", "title.ts"), "客户端称号类型");
+  if (!/"upgrade" \| "grant" \| "noble" \| "achievement" \| "unavailable"/.test(clientTitle)) {
+    fail("客户端 TitleAcquireChannel 未同步 achievement");
+  }
+
+  const db = readFile(path.join(SERVER_SRC, "database", "database.service.ts"), "建表与迁移");
+  if (
+    !/reward_title_id\s+TEXT\s+NOT NULL DEFAULT ''/.test(db) ||
+    !/ensureColumn\("achievements", "reward_title_id"/.test(db) ||
+    !/\{ table: "achievements", column: "reward_title_id", domain: "titles" \}/.test(db) ||
+    !/Array\.isArray\(data\.achievementTitles\)/.test(db)
+  ) {
+    fail("数据库未建/迁移 achievements.reward_title_id 或角色 achievementTitles 映射");
+  }
+  const roleAuthority = readFile(path.join(SERVER_SRC, "modules", "roles", "role-authority.ts"), "权威边界");
+  if (!/"fashionsOwned", "achievementTitles"/.test(roleAuthority) || !/field === "achievementTitles"\) return \[\]/.test(roleAuthority)) {
+    fail("角色存档 achievementTitles 未进服务端独占字段或空值回填不是空数组");
+  }
+
+  const configService = readFile(path.join(SERVER_SRC, "modules", "game-config", "game-config.service.ts"), "成就配置服务");
+  if (
+    !/reward_title_id: \(rewards\.titleId \?\? existing\.reward_title_id \?\? ""\)\.trim\(\)/.test(configService) ||
+    !/title\.acquire_channel !== AcquireChannel\.ACHIEVEMENT/.test(configService) ||
+    /syncAchievementRewardTitleChannel|this\.titles\.update\(\{[\s\S]*?acquire_channel: AcquireChannel\.ACHIEVEMENT/.test(configService)
+  ) {
+    fail("成就保存未校验称号渠道为 achievement，或仍替运营自动改称号获取途径");
+  }
+  const adminDto = readFile(path.join(SERVER_SRC, "modules", "game-config", "dto", "achievement.dto.ts"), "管理端成就 DTO");
+  if (!/titleId: string;/.test(adminDto) || !/titleId\?: string;/.test(adminDto)) {
+    fail("管理端成就奖励 DTO 缺 titleId");
+  }
+
+  const achievementService = readFile(path.join(SERVER_SRC, "modules", "achievement", "achievement.service.ts"), "成就服务");
+  if (
+    !/const rewardTitleId = String\(row\.reward_title_id \?\? ""\)\.trim\(\)/.test(achievementService) ||
+    !/grantAchievementTitle\(role\.id, rewardTitleId\)/.test(achievementService) ||
+    !/titleIds: string\[\]/.test(achievementService)
+  ) {
+    fail("成就领取未把 reward_title_id 写入角色称号清单或回执缺 titleIds");
+  }
+  const rolesService = readFile(path.join(SERVER_SRC, "modules", "roles", "roles.service.ts"), "角色服务");
+  if (
+    !/appendAchievementTitle\(data, rewardTitleId\)/.test(rolesService) ||
+    !/private bonusTitleKeys\(row: RoleRow\)/.test(rolesService) ||
+    !/data\.achievementTitles/.test(rolesService)
+  ) {
+    fail("角色服务未把成就称号写入存档或链外已获得合法域未合并 achievementTitles");
+  }
+  const realtime = readFile(path.join(SERVER_SRC, "modules", "realtime", "realtime.service.ts"), "实时帧");
+  if (!/Array\.isArray\(data\.achievementTitles\)/.test(realtime)) {
+    fail("实时帧未透传角色 achievementTitles");
+  }
+
+  const catalog = readFile(path.join(ADMIN_SRC, "components", "entity", "catalog.ts"), "实体目录");
+  if (
+    !/export function rewardTitleOptions\(\)[\s\S]*?titleAcquireChannel\(option\.id\) === ACQUIRE_CHANNEL\.ACHIEVEMENT/.test(catalog) ||
+    !/export function useRewardTitleOptions\(\)/.test(catalog)
+  ) {
+    fail("管理端奖励称号候选未按 achievement 渠道过滤");
+  }
+  const adminPage = readFile(path.join(ADMIN_SRC, "pages", "AchievementsPage.tsx"), "成就管理页");
+  if (!/useRewardTitleOptions\(\)/.test(adminPage) || !/options=\{rewardTitleOptions\}/.test(adminPage) || !/titleId: form\.rewardTitleId/.test(adminPage)) {
+    fail("管理端成就页未用过滤后的奖励称号候选或未提交 rewards.titleId");
+  }
+
+  const roleEntity = readFile(path.join(ASSETS, "entities", "Role.ts"), "客户端角色实体");
+  const titleWardrobe = readFile(path.join(ASSETS, "ui", "features", "growth-title", "TitleWardrobeDialog.ts"), "称号总览");
+  if (!/achievementTitles: string\[\] = \[\]/.test(roleEntity) || !/role\.achievementTitles \?\? \[\]/.test(titleWardrobe)) {
+    fail("客户端 Role / 称号总览未识别 achievementTitles");
+  }
+  for (const [file, label] of [
+    [path.join(ASSETS, "ui", "utils", "net", "ApiModels.ts"), "客户端生成类型"],
+    [path.join(ADMIN_SRC, "api", "models.ts"), "管理端生成类型"],
+  ]) {
+    const generated = readFile(file, label);
+    if (!/"achievement"/.test(generated) || !/rewardTitleId/.test(generated) || !/titleIds/.test(generated)) {
+      fail(`${label} 未同步 achievement 渠道 / rewardTitleId / titleIds`);
+    }
+  }
+}
+
 //#endregion
 
 console.log("检查数据权威与跨端约定…");
@@ -698,6 +867,9 @@ checkAnimationPreview();
 checkActionAuthority();
 checkMallLifetimeLimit();
 checkMallLevelScrollCatalog();
+checkAchievementConditionTypes();
+checkAchievementCategories();
+checkAchievementRewardTitle();
 
 if (problems.length === 0) {
   console.log(

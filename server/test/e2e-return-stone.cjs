@@ -662,7 +662,7 @@ async function startApp() {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
-        category: "growth",
+        category: "kill",
         label: "回城石探针",
         condition: { type: "collect", target: freshStoneId, count: 1 },
       },
@@ -676,7 +676,7 @@ async function startApp() {
     const ghostAch = await api("POST", "admin/achievements", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { category: "growth", label: "幽灵探针", condition: { type: "collect", target: "return_stone_nope", count: 1 } },
+      body: { category: "kill", label: "幽灵探针", condition: { type: "collect", target: "return_stone_nope", count: 1 } },
     });
     checkEqual(ghostAch.status, 400, "认不出的 id 照旧 400（这条守的是「不是一律放行」）");
     const dropProbe = await api("DELETE", `admin/achievements/${achId}`, { token: adminToken, zoneId: ADMIN_ZONE });

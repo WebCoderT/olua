@@ -131,7 +131,7 @@ import { CreateQuestDto, QuestDto, QuestObjectiveDto, QuestPageDto, QuestQueryDt
 import { CreateQuestChainDto, QuestChainDto, QuestChainNodeDto, ReorderQuestChainDto, SaveQuestChainDto } from "../modules/game-config/dto/quest-chain.dto";
 import { MyQuestsDto, NpcTalkDto, NpcTalkResultDto, QuestIdDto, QuestRewardResultDto, QuestStateDto, QuestSubmitResultDto } from "../modules/quest/dto/quest-state.dto";
 import { AchievementConditionDto, AchievementDto, AchievementPageDto, AchievementQueryDto, AchievementRewardItemDto, AchievementRewardsDto, CreateAchievementDto, UpdateAchievementDto } from "../modules/game-config/dto/achievement.dto";
-import { AchievementClaimResultDto, AchievementIdDto, AchievementSummaryDto, AchievementViewDto, MyAchievementsDto } from "../modules/achievement/dto/achievement.dto";
+import { AchievementClaimAllResultDto, AchievementClaimResultDto, AchievementIdDto, AchievementSummaryDto, AchievementViewDto, MyAchievementsDto } from "../modules/achievement/dto/achievement.dto";
 import { AdminSendMailDto, MailAttachmentDto, MailBoxDto, MailChannelSummaryDto, MailClaimAllResultDto, MailClaimFailureDto, MailClaimResultDto, MailViewDto } from "../modules/game-mail/dto/game-mail.dto";
 import { RoleCreateMailDto, SaveRoleCreateMailDto } from "../modules/game-mail/dto/role-create-mail.dto";
 import {
@@ -784,6 +784,7 @@ export const SWAGGER_MODELS = [
   AchievementSummaryDto,
   MyAchievementsDto,
   AchievementClaimResultDto,
+  AchievementClaimAllResultDto,
   AchievementIdDto,
   AchievementDto,
   AchievementConditionDto,

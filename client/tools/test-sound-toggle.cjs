@@ -121,7 +121,7 @@ function main() {
   check("入口条只在声音按钮写两态文案", (codeOnly(rail).match(/\.string\s*=/g) || []).length === 1 && /sound_button_on/.test(rail) && /sound_button_off/.test(rail));
   check("sound 按钮从 prefab 取 Label", /getComponentInChildren\(Label\)/.test(rail));
   check("bind 与 toggleSound 都刷新声音按钮文字", /this\.refreshSoundLabel\(\)/.test(bodyOf(rail, "public bind(): void")) && /this\.refreshSoundLabel\(\)/.test(toggleSound));
-  check("ranking / achievement 点击暂关，config 开设置弹窗", !/key === "ranking"|key === "achievement"/.test(codeOnly(bindEntry)) && /key === "config"[\s\S]*?this\.settingsDialog\.open\(\)/.test(bindEntry));
+  check("ranking 暂关、achievement 开成就弹窗、config 开设置弹窗", !/key === "ranking"/.test(codeOnly(bindEntry)) && /key === "achievement"[\s\S]*?this\.achievementDialog\.open\(\)/.test(bindEntry) && /key === "config"[\s\S]*?this\.settingsDialog\.open\(\)/.test(bindEntry));
   //#endregion
 
   //#region 登录页：声音开关节点已删，背景音仍走全局闸门

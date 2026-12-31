@@ -31,6 +31,9 @@ export default class TitleWardrobeDialog {
         // 是同一份派生结果，作为兜底（老服务端只带标量时也为空 —— 不影响主判定）。
         if (nobleTitlesAt(role.rechargeTotal ?? 0).indexOf(id) >= 0) return true;
         if ((role.nobleTitles ?? []).indexOf(id) >= 0) return true;
+        // 成就奖励称号（服务端领取成就时写入角色 achievementTitles）：链外已获得，
+        // 与贵族称号同口径可佩戴 / 生效（属性仍按生效槽一次只选一档）
+        if ((role.achievementTitles ?? []).indexOf(id) >= 0) return true;
         const index = titleUpgradeChain.findIndex((chainItem) => chainItem.id === id);
         if (index < 0) return false; // 非升级链档（发放/未放出）目前没有获得途径
         const currentIndex = titleUpgradeChain.findIndex((chainItem) => chainItem.id === role.title);

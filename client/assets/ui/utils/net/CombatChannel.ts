@@ -844,6 +844,8 @@ export interface RoleAuthorityUpdate {
     nobleTitles?: string[];
     nobleEffect?: NobleEffectRecord;
     nobleDiscount?: number;
+    /** 成就奖励获得的称号 id 清单（服务端发奖写入，整份带回） */
+    achievementTitles?: string[];
   /**
    * 剩余技能点（#828）：升级结算发生在实时进程，帧不带它面板会停在旧点数
    * （点了却被服务端接受 —— 服务端按库里的余额判，看起来像「面板算错了」）

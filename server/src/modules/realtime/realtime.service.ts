@@ -1371,6 +1371,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         // 时装（#596）：穿着态与拥有清单都归服务端 —— 购买 / 后台发放后不重进也看得见
         ...(typeof data.fashionCloth === "string" || data.fashionCloth === null ? { fashionCloth: data.fashionCloth as string | null } : {}),
         ...(Array.isArray(data.fashionsOwned) ? { fashionsOwned: data.fashionsOwned } : {}),
+        ...(Array.isArray(data.achievementTitles) ? { achievementTitles: data.achievementTitles } : {}),
         ...(summary
           ? {
               maxHp: summary.maxHp,

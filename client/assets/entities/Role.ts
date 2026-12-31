@@ -153,6 +153,12 @@ export class Role implements BattleAttributes {
   nobleEffect: NobleEffectRecord | null = null;
   nobleDiscount: number = 0;
   /**
+   * 成就奖励获得的称号 id 清单（服务端发奖时写入，客户端只读）
+   * 与 `nobleTitles` 同属「成长链外已获得」合法域：称号总览据此标已获得，
+   * 佩戴 / 属性生效仍走玩家自己的双槽位（一次只选一档，属性不叠加）。
+   */
+  achievementTitles: string[] = [];
+  /**
    * 军衔阶数（0 = 未授衔；晋升消耗绑定元宝，见 configs/rank，共 100 阶）
    * 属性加成由服务端重算（roleUpdate 帧下发）；授衔后军衔名以**红色文字**常显在头顶信息栏血条上方（见 RoleDisplay.updateHead）
    */

@@ -84,13 +84,13 @@ export const routes = {
     /**
      * 成就配置列表（GET /admin/achievements）
      *
-     * seed 自管理端导入的配置快照，允许动态增删。`category` 筛 battle / growth / explore，`keyword` 模糊匹配 id / 名称。
+     * seed 自管理端导入的配置快照，允许动态增删。`category` 筛 level / rebirth / combat / kill，`keyword` 模糊匹配 id / 名称。
      */
     list: "/admin/achievements",
     /**
      * 新建成就（POST /admin/achievements）
      *
-     * `id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品存在）。
+     * `id` 由服务端生成 UUID；跨字段校验与编辑同一套（目标键真实存在 / 奖励物品与奖励称号存在且称号渠道为 achievement）。
      */
     create: "/admin/achievements",
     /**
@@ -1977,7 +1977,7 @@ export const routes = {
     /**
      * 称号配置列表（GET /admin/titles）
      *
-     * 行 id 由服务端分配（`POST` 不带编号，见下），**可新建 / 删除**。`keyword` 模糊匹配名称与描述，`acquireChannel` 按获得渠道筛（upgrade=称号升级 / grant=系统赠送 / noble=贵族等级赠送 / unavailable=无法获取；新库 seed 后全部为 unavailable）。
+     * 行 id 由服务端分配（`POST` 不带编号，见下），**可新建 / 删除**。`keyword` 模糊匹配名称与描述，`acquireChannel` 按获得渠道筛（upgrade=称号升级 / grant=系统赠送 / noble=贵族等级赠送 / achievement=通过成就领取 / unavailable=无法获取；新库 seed 后全部为 unavailable）。
      */
     list: "/admin/titles",
     /**
