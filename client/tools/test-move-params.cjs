@@ -241,8 +241,8 @@ function main() {
       /walkSpeed: Number\(draft\.walkSpeed\)/.test(speedPage) && /runSpeed: Number\(draft\.runSpeed\)/.test(speedPage),
     );
     check(
-      "动作速度页有角色 / 怪物 12 动作倍率草稿与提交",
-      /draft\.role\[field\.key\]/.test(speedPage) && /roleSpeedRate: role/.test(speedPage) && /monsterSpeedRate: monster/.test(speedPage),
+      "动作速度页有角色 11 / 怪物 5 动作倍率草稿与提交",
+      /draft\.role\[field\.key\]/.test(speedPage) && /draft\.monster\[field\.key\]/.test(speedPage) && /roleSpeedRate: role/.test(speedPage) && /monsterSpeedRate: monster/.test(speedPage),
     );
     check(
       "动作速度页校验上下限（与服务端 DTO 同源常量）",
@@ -291,9 +291,11 @@ function main() {
     check(`${label}生成物 AutoBattleParams 不带走 / 跑速度`, !/\bwalkSpeed\b|\brunSpeed\b/.test(autoBattle));
     const speedSettings = /export type SpeedSettings = \{[\s\S]*?\n\};/.exec(gen)?.[0] ?? "";
     check(
-      `${label}生成物带 SpeedSettings（角色 / 怪物倍率 + 走跑速度）`,
-      /roleSpeedRate: SpeedRate;/.test(speedSettings) &&
-        /monsterSpeedRate: SpeedRate;/.test(speedSettings) &&
+      `${label}生成物带 SpeedSettings（角色 / 怪物倍率 + 动作中文名 + 走跑速度）`,
+      /roleSpeedRate: RoleSpeedRate;/.test(speedSettings) &&
+        /monsterSpeedRate: MonsterSpeedRate;/.test(speedSettings) &&
+        /roleActionLabels: Record<string, string>;/.test(speedSettings) &&
+        /monsterActionLabels: Record<string, string>;/.test(speedSettings) &&
         /walkSpeed: number;/.test(speedSettings) &&
         /runSpeed: number;/.test(speedSettings),
     );

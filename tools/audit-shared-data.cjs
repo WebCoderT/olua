@@ -507,6 +507,97 @@ function checkAnimationPreview() {
 
 //#endregion
 
+//#region 7. 角色 / 怪物动作键与中文名的唯一权威（#2428）
+
+/**
+ * 动作键与中文名在服务端 `role-actions.ts` / `monster-actions.ts` 各有一份唯一权威，
+ * 随快照 `speedSettings.roleActionLabels` / `monsterActionLabels` 下发两端消费。
+ * 角色 11 段与怪物 5 段是两套独立资源（键集、中文名、帧段顺序都可能不同），
+ * 这里逐值比对服务端权威 ↔ 客户端枚举/键集 ↔ 管理端首屏镜像，防止出现第二份定义。
+ */
+function checkActionAuthority() {
+  const norm = (source) => source.replace(/\r\n/g, "\n");
+  const roleSrc = norm(read(path.join(SERVER_SRC, "common", "constants", "role-actions.ts"), "role-actions.ts"));
+  const monsterSrc = norm(read(path.join(SERVER_SRC, "common", "constants", "monster-actions.ts"), "monster-actions.ts"));
+  const parseActions = (src, label) => {
+    const items = [...src.matchAll(/\{\s*key:\s*"([a-z0-9_]+)",\s*label:\s*"([^"]+)"/g)].map((m) => ({ key: m[1], label: m[2] }));
+    if (items.length === 0) fail(`${label} 解析不出动作键表（写法变了？改了就同步改本审计）`);
+    return items;
+  };
+  const role = parseActions(roleSrc, "role-actions.ts");
+  const monster = parseActions(monsterSrc, "monster-actions.ts");
+  const roleKeys = role.map((item) => item.key);
+  const monsterKeys = monster.map((item) => item.key);
+
+  const clientSpeed = norm(read(path.join(ASSETS, "configs", "speed.ts"), "configs/speed.ts"));
+  const parseClientKeys = (name) => {
+    const body = new RegExp(`export const ${name}: ACTION\\[\\] = \\[([\\s\\S]*?)\\];`).exec(clientSpeed)?.[1] ?? "";
+    return [...body.matchAll(/ACTION\.([A-Z0-9_]+)/g)].map((m) => m[1].toLowerCase());
+  };
+  const clientRoleKeys = parseClientKeys("ROLE_ACTION_KEYS");
+  const clientMonsterKeys = parseClientKeys("MONSTER_ACTION_KEYS");
+  if (clientRoleKeys.join(",") !== roleKeys.join(",")) {
+    fail(`客户端 ROLE_ACTION_KEYS 与服务端 role-actions.ts 不同序：客户端 ${clientRoleKeys.join(",")} / 服务端 ${roleKeys.join(",")}`);
+  }
+  if (clientMonsterKeys.join(",") !== monsterKeys.join(",")) {
+    fail(`客户端 MONSTER_ACTION_KEYS 与服务端 monster-actions.ts 不同序：客户端 ${clientMonsterKeys.join(",")} / 服务端 ${monsterKeys.join(",")}`);
+  }
+
+  const actionEnum = /export enum ACTION \{([\s\S]*?)\n\}/.exec(norm(read(path.join(ASSETS, "types", "animation.ts"), "types/animation.ts")))?.[1] ?? "";
+  const enumKeys = [...actionEnum.matchAll(/=\s*"([a-z0-9_]+)"/g)].map((m) => m[1]);
+  const expectedEnum = [...roleKeys, ...monsterKeys.filter((key) => !roleKeys.includes(key))];
+  if (enumKeys.join(",") !== expectedEnum.join(",")) {
+    fail(`客户端 ACTION 枚举与角色 / 怪物两套权威不一致：客户端 ${enumKeys.join(",")} / 期望 ${expectedEnum.join(",")}`);
+  }
+
+  // 中文名不许在客户端 speed.ts 里写死（只能由快照下发）
+  const serverLabels = [...role, ...monster].map((item) => item.label);
+  const hardcoded = serverLabels.filter((label) => stripComments(clientSpeed).includes(label));
+  if (hardcoded.length > 0) {
+    fail(`客户端 configs/speed.ts 写死了动作中文名 ${hardcoded.join("、")} —— 唯一权威在服务端，由快照下发`);
+  }
+
+  // 管理端首屏镜像必须与服务端权威逐值一致（登录拉快照后由 applyActionLabels 原地覆写）
+  const adminTypes = norm(read(path.join(ADMIN_SRC, "api", "types.ts"), "admin/src/api/types.ts"));
+  const parseAdminLabels = (name) => {
+    const body = new RegExp(`export const ${name}: Record<string, string> = \\{([\\s\\S]*?)\\n\\};`).exec(adminTypes)?.[1] ?? "";
+    const map = new Map();
+    for (const m of body.matchAll(/"?([a-z0-9_]+)"?\s*:\s*"([^"]+)"/g)) map.set(m[1], m[2]);
+    return map;
+  };
+  for (const [name, items] of [["ROLE_ACTION_LABELS", role], ["MONSTER_ACTION_LABELS", monster]]) {
+    const map = parseAdminLabels(name);
+    for (const item of items) {
+      if (map.get(item.key) !== item.label) {
+        fail(`管理端 ${name}.${item.key} 与服务端权威不一致：管理端 ${JSON.stringify(map.get(item.key))} / 服务端 ${JSON.stringify(item.label)}`);
+      }
+    }
+  }
+  if (!/applyActionLabels\(data\.speedSettings\?\.roleActionLabels/.test(norm(read(path.join(ADMIN_SRC, "api", "gameData.ts"), "admin/src/api/gameData.ts")))) {
+    fail("管理端 gameData.ts 没有用快照下发的服务端动作中文名覆写首屏镜像");
+  }
+  const speedService = norm(read(path.join(SERVER_SRC, "modules", "game-config", "speed-settings.service.ts"), "speed-settings.service.ts"));
+  if (!speedService.includes("...ROLE_ACTION_LABELS") || !speedService.includes("...MONSTER_ACTION_LABELS")) {
+    fail("服务端 speed-settings.service.ts 的角色 / 怪物中文名没有从两份权威常量派生并随快照下发");
+  }
+
+  // 技能一次性演出动作集合：客户端必须完整覆盖服务端角色演出键（含 attack_remote），否则技能动作速度不生效
+  const clientAnim = norm(read(path.join(ASSETS, "configs", "animation.ts"), "configs/animation.ts"));
+  const playBlock = /const SKILL_PLAY_ACTIONS: readonly ACTION\[\] = \[([\s\S]*?)\];/.exec(clientAnim)?.[1] ?? "";
+  const clientPlay = [...playBlock.matchAll(/ACTION\.([A-Z0-9_]+)/g)].map((m) => m[1].toLowerCase());
+  const rolePlayKeys = roleKeys.filter((key) => key.startsWith("attack") || key === "other" || key === "crouch");
+  for (const key of [...rolePlayKeys, ...monsterKeys.filter((key) => key === "attack")]) {
+    if (!clientPlay.includes(key)) {
+      fail(`客户端 SKILL_PLAY_ACTIONS 漏了 ${key} —— 技能演出不会硬切重播，动作速度也不生效（#2428）`);
+    }
+  }
+  if (!/isAttackActionName\(animationName: string\): boolean/.test(clientAnim)) {
+    fail("客户端 animation.ts 缺 isAttackActionName —— FINISHED 回调解不开攻击锁");
+  }
+}
+
+//#endregion
+
 console.log("检查数据权威与跨端约定…");
 checkEnums();
 checkNoCopies();
@@ -514,13 +605,15 @@ checkRealtimeClose();
 checkPartyNoLevelGate();
 checkRoleDefaultGeometry();
 checkAnimationPreview();
+checkActionAuthority();
 
 if (problems.length === 0) {
   console.log(
     "✓ 枚举与客户端逐值一致、业务代码里没有第二份枚举、跨端常量（关闭码）对齐、" +
       "组队两端都不再有等级门槛、" +
       "裸模出厂几何（role.ts ↔ 对齐清单）一致且预览读的是库里值、" +
-      "动画资源预览统一走帧动画（称号 / 战魂走 atlas 网格，不许退回下拉）且只有一份 plist 解析",
+      "动画资源预览统一走帧动画（称号 / 战魂走 atlas 网格，不许退回下拉）且只有一份 plist 解析、" +
+      "角色 / 怪物动作键与中文名同源（服务端两份权威 → 快照下发）",
   );
   process.exit(0);
 }

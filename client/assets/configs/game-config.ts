@@ -2008,7 +2008,7 @@ export interface SkillSeedLike {
   category: string;
   /** 客户端 SkillTargetType 原值（"0" 区域 / "1" 单体 / "2" 群体 / "3" 自身） */
   targetType: string;
-  /** 客户端动画动作键（如 attack_near） */
+  /** 客户端动画动作键（如 attack_crit） */
   action: string;
   /** 按等级的冷却（秒；#1674。旧快照缺这一项时按空数组兜底 = 0，不限制） */
   cooldowns?: number[];

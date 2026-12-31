@@ -83,7 +83,7 @@ agent_created: true
 ```bash
 node <skill>/scripts/verify.mjs screens/02-role-select.html --state=create,manage,empty --shots /tmp/ui-shots
 node <skill>/scripts/verify.mjs screens/*.html --wait 3000          # 01 登录有 2.4s 入场动画
-node <skill>/scripts/verify.mjs screens/07-skill.html --allow ESC,Ctrl,attack_near
+node <skill>/scripts/verify.mjs screens/07-skill.html --allow ESC,Ctrl,attack_melee
 ```
 
 判据固定（勿放宽）：1920×1080 溢出排除 `.stage-bg` 刻意出血、**排除被 overflow:auto/scroll 祖先裁切的元素**（滚动区内部裁切 = 设计内滚动）；英文扫描走 body.innerText（默认白名单 `ESC,Ctrl,Esc,Shift,Olua,HUD,BAG,KB,GM`，再按页追加）；每变体全新加载。

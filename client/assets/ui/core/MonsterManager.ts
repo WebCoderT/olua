@@ -358,7 +358,7 @@ export default class MonsterManager {
    * 演不出来可以接受，崩溃不行。
    *
    * #1251 口径：怪物攻击不区分远近动画，普攻与施法**统一播 ACTION.ATTACK**。
-   * 技能配置里的 action 键（attack_skill_1 / a1 等）是角色素材的段落，怪物素材包
+   * 技能配置里的 action 键（attack_jump / attack_remote 等）是角色素材的段落，怪物素材包
    * 全都没有，播它们只会在 playAction 静默回退待机 —— 出厂怪物技能 9001~9003
    * 就踩在这里（#1251 起出厂数据统一改 attack，客户端也不再看这个字段）。
    */
@@ -387,7 +387,7 @@ export default class MonsterManager {
   /**
    * 补播一次普攻动作（服务端模式下由命中事件驱动）
    *
-   * #1249：怪物素材包没有 attack_near（那是角色专用攻击动作，#1247 前误写在这里），
+   * #1249：怪物素材包没有 attack_crit（那是角色专用攻击动作，#1247 前误写在这里），
    * 播 ATTACK_NEAR 会因找不到片段在 playAction 静默回退成待机 —— 普攻动画永远出不来。
    * 改播怪物专用攻击段 ACTION.ATTACK（#1247 由 run 改名的那段），与技能施法共用同一画面。
    * @param eventAt 帧的服务端时刻（#1261）：快照回放滞后，出手前的移动尾巴不得打断刚起播的攻击

@@ -4,6 +4,9 @@ import {
   formatTime,
   OCCUPATION_LABELS,
   PERMISSION,
+  MONSTER_ACTION_LABELS,
+  ROLE_ACTION_LABELS,
+  SKILL_ACTION_LABELS,
   SKILL_ACTION_OPTIONS,
   SKILL_BEHAVIOR_LABELS,
   SKILL_CATEGORY_LABELS,
@@ -1919,7 +1922,18 @@ export function SkillsPage() {
                     <td className={`${tdClass} text-xs text-ink-4`}>{item.levelReq > 0 ? `Lv.${item.levelReq}` : "—"}</td>
                     <td className={tdClass}>{SKILL_TARGET_TYPE_LABELS[item.targetType] ?? item.targetType}</td>
                     <td className={tdClass}>{SKILL_BEHAVIOR_LABELS[item.behavior] ?? item.behavior}</td>
-                    <td className={`${tdClass} text-xs text-ink-4`}>{item.action || <span className="text-ink-6">（不播）</span>}</td>
+                    <td className={`${tdClass} text-xs text-ink-4`}>
+                      {item.action ? (
+                        <>
+                          <div>{(item.owner === "monster" ? MONSTER_ACTION_LABELS : ROLE_ACTION_LABELS)[item.action]
+                            ?? SKILL_ACTION_LABELS[item.action]
+                            ?? `${item.action}（未登记动作键）`}</div>
+                          <div className="mt-0.5 font-mono text-[10px] text-ink-5">{item.action}</div>
+                        </>
+                      ) : (
+                        <span className="text-ink-6">（不播）</span>
+                      )}
+                    </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
                       <div>距离 {item.distance || "不限"}</div>
                       <div className="mt-0.5 text-ink-5">半径 {item.aoeRadius || item.distance || 0} · 上限 {item.maxTargets || 8}</div>

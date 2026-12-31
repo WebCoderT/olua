@@ -169,8 +169,8 @@ private static playAction(animate, state, action, direction) {
 
 - **绝不能每帧 `play()/crossFade()`**：每帧重启 → 动画永远停在第一帧（"怪走路像贴图"）。
 - `Animation.getState(name)` 在 clip 不存在时**返回 null（.d.ts 骗人说是 AnimationState）**，必须用它做守卫。
-- 切动作前先问"这个方向有帧吗"：220 个怪物帧目录里**只有 stand/walk/run/test1 八向齐全**，
-  `attack_near` 只有部分方向，`attack_skill_1/test3/attack_far/injured/a1/die` 全无 → 缺帧回退该朝向的 stand。
+- 切动作前先问"这个方向有帧吗"：220 个怪物帧目录里**只有 stand/walk/run/other 八向齐全**，
+  `attack_melee` 只有部分方向，`attack_jump/crouch/attack_charge/injured/attack_remote/die` 全无 → 缺帧回退该朝向的 stand。
 - **一次性动作**（`ONCE_ACTIONS = [ACTION.INJURED]`）播完要切回待机，不能 `play` 回受伤动作（否则怪卡在挨打）。
 
 ## 七、客户端怎么消费三类帧（`MonsterManager`）

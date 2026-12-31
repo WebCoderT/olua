@@ -20,7 +20,7 @@
  *   injured 2（2 帧 / 0.5 秒）· die 1（10 帧 / 1 秒）
  *
  * 键全集 = `MONSTER_ACTION_KEYS`（服务端 monster.dto.ts）/ 管理端 ACTION_SPEED_KEYS /
- * 客户端 monsterActionSpecs 逐字一致；attack_near 等角色专用键怪物素材没有帧，不进这份数据。
+ * 客户端 monsterActionSpecs 逐字一致；attack_crit 等角色专用键怪物素材没有帧，不进这份数据。
  *
  * ## 幂等
  *

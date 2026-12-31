@@ -5439,7 +5439,7 @@ export type Skill = {
    */
   behavior: "attack" | "status" | "dash";
   /**
-   * 施法动作（客户端动画动作键，如 attack_near；空串 = 不播动作）
+   * 施法动作（客户端动画动作键，如 attack_crit；空串 = 不播动作）
    */
   action: string;
   /**
@@ -11562,66 +11562,93 @@ export type GuideStep = {
   trigger: "move" | "kill" | "pickup" | "openBag" | "openSkill" | "openChat";
 };
 
-export type SpeedRate = {
+export type RoleSpeedRate = {
   /**
-   * 站立（每秒循环次数，4 帧/轮）
+   * 站立（每秒循环次数）
    */
   stand: number;
   /**
-   * 走路（每秒循环次数）
+   * 行走（每秒循环次数）
    */
   walk: number;
   /**
-   * 跑动（每秒循环次数）
+   * 奔跑（每秒循环次数）
    */
   run: number;
   /**
-   * 攻击（怪物专用动作）
+   * 其他（每秒循环次数）
    */
-  attack: number;
+  other: number;
   /**
-   * 近战攻击
+   * 暴击
    */
-  attack_near: number;
+  attack_crit: number;
   /**
-   * 技能攻击（动作 1）
+   * 普通攻击
    */
-  attack_skill_1: number;
+  attack_normal: number;
   /**
-   * 攻击 2（test3）
+   * 跳跃攻击
    */
-  test3: number;
+  attack_jump: number;
   /**
-   * 释放技能 / 法师攻击 / 道士攻击
+   * 远程攻击
    */
-  attack_far: number;
+  attack_remote: number;
   /**
-   * 受伤
+   * 蹲下
+   */
+  crouch: number;
+  /**
+   * 受击 / 后仰
    */
   injured: number;
   /**
-   * 动作 A1
+   * 倒地
    */
-  a1: number;
+  die: number;
+};
+
+export type MonsterSpeedRate = {
+  /**
+   * 待机
+   */
+  stand: number;
+  /**
+   * 行走
+   */
+  walk: number;
+  /**
+   * 攻击
+   */
+  attack: number;
+  /**
+   * 受击
+   */
+  injured: number;
   /**
    * 死亡
    */
   die: number;
-  /**
-   * 测试动作（test1）
-   */
-  test1: number;
 };
 
 export type SpeedSettings = {
   /**
-   * 角色各动作的基础倍率（每秒循环次数）。技能配置了按等级的 `actionSpeeds` 时技能速度优先，未配置 / 0 的动作继承这里的值；所有玩家共用这一份（不再按角色存档下发）
+   * 角色各动作的基础倍率（每秒循环次数，11 段）。技能配置了按等级的 `actionSpeeds` 时技能速度优先，未配置 / 0 的动作继承这里的值；所有玩家共用这一份（不再按角色存档下发）
    */
-  roleSpeedRate: SpeedRate;
+  roleSpeedRate: RoleSpeedRate;
   /**
-   * 怪物各动作的默认倍率（每秒循环次数）。怪物表现行的 `speed_rate` 逐怪覆盖，缺键继承这里的值
+   * 怪物各动作的默认倍率（每秒循环次数，5 段）。怪物表现行的 `speed_rate` 逐怪覆盖，缺键继承这里的值
    */
-  monsterSpeedRate: SpeedRate;
+  monsterSpeedRate: MonsterSpeedRate;
+  /**
+   * 角色动作键 → 中文名（唯一权威 `common/constants/role-actions.ts`，随快照下发客户端）
+   */
+  roleActionLabels: Record<string, string>;
+  /**
+   * 怪物动作键 → 中文名（唯一权威 `common/constants/monster-actions.ts`，随快照下发客户端）
+   */
+  monsterActionLabels: Record<string, string>;
   /**
    * 走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；技能移速加成在此之上叠加
    */
@@ -12517,13 +12544,13 @@ export type UpdateGuideSteps = {
 
 export type UpdateSpeedSettings = {
   /**
-   * 角色各动作的基础倍率（整份）
+   * 角色各动作的基础倍率（整份，11 段）
    */
-  roleSpeedRate: SpeedRate;
+  roleSpeedRate: RoleSpeedRate;
   /**
-   * 怪物各动作的默认倍率（整份）
+   * 怪物各动作的默认倍率（整份，5 段）
    */
-  monsterSpeedRate: SpeedRate;
+  monsterSpeedRate: MonsterSpeedRate;
   /**
    * 走路速度（像素/秒）
    */

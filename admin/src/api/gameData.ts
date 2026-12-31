@@ -28,6 +28,7 @@
  */
 
 import { MONSTER_TIER_LABELS, OCCUPATION_LABELS, SEX_LABELS, WEAPON_TYPES } from "../../../server/src/common/constants/game-enums";
+import { applyActionLabels } from "./types";
 import { gameDataApi } from "./endpoints";
 import type {
   Drug,
@@ -202,6 +203,8 @@ export function refreshGameData(): Promise<void> {
 
 /** 把快照索引成查表用的 Map / 数组（顺序一并在这一次算好，避免每处调用各排一遍） */
 function index(data: GameConfigSnapshot): void {
+  // 角色 / 怪物动作中文名由服务端唯一权威下发，原地覆写首屏镜像（两端读同一份）
+  applyActionLabels(data.speedSettings?.roleActionLabels, data.speedSettings?.monsterActionLabels);
   variants = new Map(data.equipments.map((row) => [row.id, row]));
   bases = new Map();
   for (const row of data.equipments) {

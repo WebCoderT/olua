@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatTime, PERMISSION, speedSettingsApi } from "../api";
-import type { SpeedRate, SpeedSettings, UpdateSpeedSettings } from "../api";
+import { formatTime, MONSTER_ACTION_LABELS, PERMISSION, ROLE_ACTION_LABELS, speedSettingsApi } from "../api";
+import type { SpeedSettings, UpdateSpeedSettings } from "../api";
 import { Button, Card, Field, Input, Spinner } from "../components/ui";
 import { PageHeader } from "../components/PageHeader";
 import { readOnlyHint } from "../components/form-bits";
@@ -9,12 +9,14 @@ import { toastSuccess } from "../store/toast";
 import {
   ACTION_SPEED_MAX,
   ACTION_SPEED_MIN,
+  ROLE_SPEED_RATE_ACTIONS,
+  MONSTER_SPEED_RATE_ACTIONS,
   RUN_SPEED_MAX,
   RUN_SPEED_MIN,
-  SPEED_RATE_ACTIONS,
   WALK_SPEED_MAX,
   WALK_SPEED_MIN,
-  type SpeedRateAction,
+  type RoleSpeedRateAction,
+  type MonsterSpeedRateAction,
 } from "../../../server/src/common/constants/speed-settings";
 
 /**
@@ -62,7 +64,7 @@ export function SpeedSettingsPage() {
     void load();
   }, [load]);
 
-  const setRateField = (kind: "role" | "monster", key: SpeedRateAction, value: string) => {
+  const setRateField = (kind: "role" | "monster", key: string, value: string) => {
     setDraft((current) => (current ? { ...current, [kind]: { ...current[kind], [key]: value } } : current));
   };
 
@@ -122,8 +124,8 @@ export function SpeedSettingsPage() {
       >
         {draft ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {ACTION_FIELDS.map((field) => (
-              <Field key={field.key} label={`${field.label}（${field.key}）`} hint={field.hint}>
+            {ROLE_ACTION_FIELDS.map((field) => (
+              <Field key={field.key} label={`${ROLE_ACTION_LABELS[field.key] ?? field.key}（${field.key}）`} hint={field.hint}>
                 <Input
                   type="number"
                   min={ACTION_SPEED_MIN}
@@ -147,8 +149,8 @@ export function SpeedSettingsPage() {
       >
         {draft ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {ACTION_FIELDS.map((field) => (
-              <Field key={field.key} label={`${field.label}（${field.key}）`} hint={field.hint}>
+            {MONSTER_ACTION_FIELDS.map((field) => (
+              <Field key={field.key} label={`${MONSTER_ACTION_LABELS[field.key] ?? field.key}（${field.key}）`} hint={field.hint}>
                 <Input
                   type="number"
                   min={ACTION_SPEED_MIN}
@@ -212,24 +214,36 @@ export function SpeedSettingsPage() {
 
 //#region 字段与草稿
 
-type ActionField = { key: SpeedRateAction; label: string; hint: string };
+type ActionField<K extends string> = { key: K; hint: string };
 
-const ACTION_LABELS: Record<SpeedRateAction, { label: string; hint: string }> = {
-  stand: { label: "站立", hint: "待机循环" },
-  walk: { label: "走路", hint: "步行循环" },
-  run: { label: "跑动", hint: "角色跑动（怪物不用）" },
-  attack: { label: "攻击", hint: "怪物攻击段（原 run）" },
-  attack_near: { label: "近战攻击", hint: "普攻动作" },
-  attack_skill_1: { label: "技能攻击", hint: "攻击 1" },
-  test3: { label: "攻击 2", hint: "test3" },
-  attack_far: { label: "施法", hint: "释放技能 / 法师攻击 / 道士攻击" },
-  injured: { label: "受伤", hint: "受击循环" },
-  a1: { label: "动作 A1", hint: "a1" },
-  die: { label: "死亡", hint: "倒地循环" },
-  test1: { label: "测试动作", hint: "test1" },
+/**
+ * 角色与怪物各自一套动作键 / 中文名 / 帧段顺序（服务端 `role-actions.ts` / `monster-actions.ts` 唯一权威）
+ * 中文名在渲染时从 `ROLE_ACTION_LABELS` / `MONSTER_ACTION_LABELS` 读（快照到达后原地覆写）。
+ */
+const ROLE_HINTS: Record<RoleSpeedRateAction, string> = {
+  stand: "待机循环",
+  walk: "步行循环",
+  run: "角色奔跑（怪物不用）",
+  other: "其他（每方向 1 帧）",
+  attack_crit: "近战挥砍（普通攻击段）",
+  attack_normal: "普通攻击段（帧 264-325）",
+  attack_jump: "跳跃攻击段（帧 328-391）",
+  attack_remote: "远程攻击段（帧 392-453）",
+  crouch: "蹲下段（帧 456-471）",
+  injured: "受击 / 后仰循环",
+  die: "倒地循环",
 };
 
-const ACTION_FIELDS: ActionField[] = SPEED_RATE_ACTIONS.map((key) => ({ key, ...ACTION_LABELS[key] }));
+const MONSTER_HINTS: Record<MonsterSpeedRateAction, string> = {
+  stand: "待机循环",
+  walk: "行走循环",
+  attack: "攻击段（普攻与施法统一播它）",
+  injured: "受击循环",
+  die: "死亡循环",
+};
+
+const ROLE_ACTION_FIELDS: ActionField<RoleSpeedRateAction>[] = ROLE_SPEED_RATE_ACTIONS.map((key) => ({ key, hint: ROLE_HINTS[key] }));
+const MONSTER_ACTION_FIELDS: ActionField<MonsterSpeedRateAction>[] = MONSTER_SPEED_RATE_ACTIONS.map((key) => ({ key, hint: MONSTER_HINTS[key] }));
 
 interface Draft {
   role: Record<string, string>;
@@ -241,10 +255,12 @@ interface Draft {
 function toDraft(row: SpeedSettings): Draft {
   const role: Record<string, string> = {};
   const monster: Record<string, string> = {};
-  for (const action of SPEED_RATE_ACTIONS) {
+  for (const action of ROLE_SPEED_RATE_ACTIONS) {
     const roleValue = row.roleSpeedRate?.[action];
-    const monsterValue = row.monsterSpeedRate?.[action];
     role[action] = roleValue ? String(roleValue) : "";
+  }
+  for (const action of MONSTER_SPEED_RATE_ACTIONS) {
+    const monsterValue = row.monsterSpeedRate?.[action];
     monster[action] = monsterValue ? String(monsterValue) : "";
   }
   return {
@@ -262,17 +278,17 @@ function toDraft(row: SpeedSettings): Draft {
  */
 function draftProblems(draft: Draft): string[] {
   const problems: string[] = [];
-  const checkRate = (label: string, values: Record<string, string>) => {
-    for (const action of SPEED_RATE_ACTIONS) {
-      const raw = (values[action] ?? "").trim();
+  const checkRate = (label: string, values: Record<string, string>, fields: readonly { key: string }[], labels: Record<string, string>) => {
+    for (const { key } of fields) {
+      const raw = (values[key] ?? "").trim();
       const value = Number(raw);
       if (raw === "" || !Number.isFinite(value) || value < ACTION_SPEED_MIN || value > ACTION_SPEED_MAX) {
-        problems.push(`${label}·${ACTION_LABELS[action].label}需在 ${ACTION_SPEED_MIN} ~ ${ACTION_SPEED_MAX} 之间`);
+        problems.push(`${label}·${labels[key] ?? key}需在 ${ACTION_SPEED_MIN} ~ ${ACTION_SPEED_MAX} 之间`);
       }
     }
   };
-  checkRate("角色动作速度", draft.role);
-  checkRate("怪物默认动作速度", draft.monster);
+  checkRate("角色动作速度", draft.role, ROLE_ACTION_FIELDS, ROLE_ACTION_LABELS);
+  checkRate("怪物默认动作速度", draft.monster, MONSTER_ACTION_FIELDS, MONSTER_ACTION_LABELS);
   const walk = Number((draft.walkSpeed ?? "").trim());
   if (!Number.isFinite(walk) || walk < WALK_SPEED_MIN || walk > WALK_SPEED_MAX) {
     problems.push(`走路速度需在 ${WALK_SPEED_MIN} ~ ${WALK_SPEED_MAX} 像素/秒之间`);
@@ -289,13 +305,11 @@ function buildPayload(draft: Draft): UpdateSpeedSettings | null {
   if (draftProblems(draft).length > 0) return null;
   const role: Record<string, number> = {};
   const monster: Record<string, number> = {};
-  for (const action of SPEED_RATE_ACTIONS) {
-    role[action] = Number(draft.role[action]);
-    monster[action] = Number(draft.monster[action]);
-  }
+  for (const { key } of ROLE_ACTION_FIELDS) role[key] = Number(draft.role[key]);
+  for (const { key } of MONSTER_ACTION_FIELDS) monster[key] = Number(draft.monster[key]);
   return {
-    roleSpeedRate: role as unknown as SpeedRate,
-    monsterSpeedRate: monster as unknown as SpeedRate,
+    roleSpeedRate: role as UpdateSpeedSettings["roleSpeedRate"],
+    monsterSpeedRate: monster as UpdateSpeedSettings["monsterSpeedRate"],
     walkSpeed: Number(draft.walkSpeed),
     runSpeed: Number(draft.runSpeed),
   };

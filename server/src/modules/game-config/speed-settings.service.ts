@@ -1,14 +1,23 @@
 import { Injectable, Logger, OnApplicationBootstrap } from "@nestjs/common";
 import { BizCode } from "../../common/constants/biz-code";
 import {
-  SPEED_RATE_ACTIONS,
-  SpeedRateMap,
+  ROLE_SPEED_RATE_ACTIONS,
+  MONSTER_SPEED_RATE_ACTIONS,
+  ROLE_ACTION_LABELS,
+  MONSTER_ACTION_LABELS,
+  RoleSpeedRateMap,
+  MonsterSpeedRateMap,
   speedSettingsProblems,
 } from "../../common/constants/speed-settings";
 import { BizException } from "../../common/errors/biz.exception";
 import { SpeedSettingsRepository } from "../../database/repositories/speed-settings.repository";
 import { SpeedSettingsRow } from "../../database/rows";
-import { SpeedRateDto, SpeedSettingsDto, UpdateSpeedSettingsDto } from "./dto/speed-settings.dto";
+import {
+  RoleSpeedRateDto,
+  MonsterSpeedRateDto,
+  SpeedSettingsDto,
+  UpdateSpeedSettingsDto,
+} from "./dto/speed-settings.dto";
 
 /**
  * 动作速度与移动速度（#2391）
@@ -33,7 +42,7 @@ export class SpeedSettingsService implements OnApplicationBootstrap {
 
   constructor(private readonly repository: SpeedSettingsRepository) {}
 
-  /** 启动自检：行必须在、JSON 必须能解析、12 个动作键与走跑速度必须齐全合法 */
+  /** 启动自检：行必须在、JSON 必须能解析、角色 11 段 / 怪物 5 段动作键与走跑速度必须齐全合法 */
   onApplicationBootstrap(): void {
     const row = this.repository.get();
     if (!row) {
@@ -50,8 +59,10 @@ export class SpeedSettingsService implements OnApplicationBootstrap {
   get(): SpeedSettingsDto {
     const row = this.repository.get();
     const dto = new SpeedSettingsDto();
-    dto.roleSpeedRate = toRateDto(row?.role_speed_rate);
-    dto.monsterSpeedRate = toRateDto(row?.monster_speed_rate);
+    dto.roleSpeedRate = toRoleRateDto(row?.role_speed_rate);
+    dto.monsterSpeedRate = toMonsterRateDto(row?.monster_speed_rate);
+    dto.roleActionLabels = { ...ROLE_ACTION_LABELS };
+    dto.monsterActionLabels = { ...MONSTER_ACTION_LABELS };
     dto.walkSpeed = positiveInt(row?.walk_speed);
     dto.runSpeed = positiveInt(row?.run_speed);
     dto.updatedAt = Number(row?.updated_at) || 0;
@@ -60,8 +71,8 @@ export class SpeedSettingsService implements OnApplicationBootstrap {
 
   /** 整份替换（校验不过 → 40000，且不落库） */
   update(dto: UpdateSpeedSettingsDto): SpeedSettingsDto {
-    const roleSpeedRate = toRateMap(dto.roleSpeedRate);
-    const monsterSpeedRate = toRateMap(dto.monsterSpeedRate);
+    const roleSpeedRate = toRoleRateMap(dto.roleSpeedRate);
+    const monsterSpeedRate = toMonsterRateMap(dto.monsterSpeedRate);
     const walkSpeed = Number(dto.walkSpeed);
     const runSpeed = Number(dto.runSpeed);
     const problems = speedSettingsProblems({ roleSpeedRate, monsterSpeedRate, walkSpeed, runSpeed });
@@ -118,26 +129,42 @@ function parseRateMap(text: string | undefined): Record<string, unknown> {
   }
 }
 
-/** 列 JSON → DTO（12 个动作键恒齐全；坏值 / 缺键写 0，管理端表单据此提示未配） */
-function toRateDto(text: string | undefined): SpeedRateDto {
+/** 列 JSON → DTO（角色 11 / 怪物 5 个动作键恒齐全；坏值 / 缺键写 0，管理端表单据此提示未配） */
+function toRateDto<T extends object>(text: string | undefined, actions: readonly string[], ctor: new () => T): T {
   const source = parseRateMap(text);
-  const dto = new SpeedRateDto();
+  const dto = new ctor();
   const target = dto as unknown as Record<string, number>;
-  for (const action of SPEED_RATE_ACTIONS) {
+  for (const action of actions) {
     const value = Number(source[action]);
     target[action] = Number.isFinite(value) && value > 0 ? value : 0;
   }
   return dto;
 }
 
-/** 入参 DTO → 纯对象（12 个动作键；顺带挡掉 undefined / 非数） */
-function toRateMap(rate: SpeedRateDto | undefined): SpeedRateMap {
+function toRoleRateDto(text: string | undefined): RoleSpeedRateDto {
+  return toRateDto(text, ROLE_SPEED_RATE_ACTIONS, RoleSpeedRateDto);
+}
+
+function toMonsterRateDto(text: string | undefined): MonsterSpeedRateDto {
+  return toRateDto(text, MONSTER_SPEED_RATE_ACTIONS, MonsterSpeedRateDto);
+}
+
+/** 入参 DTO → 纯对象（角色 11 / 怪物 5 个动作键；顺带挡掉 undefined / 非数） */
+function toRateMap<T extends object>(rate: T | undefined, actions: readonly string[]): Record<string, number> {
   const source = (rate ?? {}) as unknown as Record<string, unknown>;
-  const out = {} as SpeedRateMap;
-  for (const action of SPEED_RATE_ACTIONS) {
+  const out: Record<string, number> = {};
+  for (const action of actions) {
     out[action] = Number(source[action]);
   }
   return out;
+}
+
+function toRoleRateMap(rate: RoleSpeedRateDto | undefined): RoleSpeedRateMap {
+  return toRateMap(rate, ROLE_SPEED_RATE_ACTIONS) as RoleSpeedRateMap;
+}
+
+function toMonsterRateMap(rate: MonsterSpeedRateDto | undefined): MonsterSpeedRateMap {
+  return toRateMap(rate, MONSTER_SPEED_RATE_ACTIONS) as MonsterSpeedRateMap;
 }
 
 /** 非负整数（列值坏 → 0） */

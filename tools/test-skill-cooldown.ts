@@ -16,7 +16,7 @@
  *    （Cocos 工程不引服务端代码），它只用于悬停提示展示 —— 展示与服务端闸门对不上时，
  *    玩家看到「8 秒」实际 3 秒就放得出来，是最难解释的一类工单。
  * 6. **冷却不折算攻速**（#1769）：`skills.cooldowns` 的秒数就是闸门等的毫秒数 ÷ 1000。
- *    旧口径除过一次 `speedRate[action]`（角色 `attack_far = 4` → 填 30 秒实际 7.5 秒），
+ *    旧口径除过一次 `speedRate[action]`（角色 `attack_normal = 4` → 填 30 秒实际 7.5 秒），
  *    而客户端悬停显示的是原值 —— 读数与手感对不上。攻速只决定动作动画播多快。
  */
 
@@ -258,7 +258,7 @@ check(
   "「1 ÷ 冷却」时代的上限常量已下线（留着会让人以为速率还跟着技能走）",
 );
 
-// 客户端那一半：兜底动作锁曾经把「每秒循环数」当秒数 → attack_far=4 锁 5 秒，
+// 客户端那一半：兜底动作锁曾经把「每秒循环数」当秒数 → attack_normal=4 锁 5 秒，
 // 而那段锁排在冷却判定之前、同动作技能共用，表现就是「所有技能都像有几秒冷却」
 const roleDisplaySource = read("client/assets/ui/features/role/RoleDisplay.ts");
 const attackLockBody = methodBody(roleDisplaySource, "startAttack(");
@@ -270,7 +270,7 @@ check(
 );
 check(
   !/\(this\.role\.speedRate\[action\] \?\? 1\) \+ actionFinishTimeoutMarginSeconds/.test(attackLockBody),
-  "兜底锁不再写成 `(速度倍率 + 余量) × 1000`（attack_far=4 会锁 5 秒）",
+  "兜底锁不再写成 `(速度倍率 + 余量) × 1000`（attack_normal=4 会锁 5 秒）",
 );
 
 // 动画侧的另一半：sample 是**帧率**，`sample = 帧数 × 每秒循环数` 才让整段时长 = 1/每秒循环数

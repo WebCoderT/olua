@@ -2216,7 +2216,7 @@ export interface SkillRow {
   category: string;
   /** 目标类型：存客户端 SkillTargetType 原值（"0" 区域 / "1" 单体 / "2" 群体 / "3" 自身） */
   target_type: string;
-  /** 施法动作（客户端动画动作键，如 attack_near） */
+  /** 施法动作（客户端动画动作键，如 attack_crit） */
   action: string;
   /** 施法距离：施法者到落点的最大距离，超出不能释放（0 = 不限距离）。区域技能专用；不作为伤害半径 */
   distance: number;

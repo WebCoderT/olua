@@ -18,36 +18,29 @@ export enum DIRECTION {
   LEFT_UP = "left_up",
 }
 
-// 动作：角色或NPC可能的动作状态，用以控制动画与移动逻辑
+/**
+ * 动作：角色与怪物是**两套独立资源**，键名 / 中文名 / 帧段顺序各自不同
+ *
+ * 唯一权威在服务端：
+ * - 角色 11 段：`server/src/common/constants/role-actions.ts`，中文名随 `speedSettings.roleActionLabels` 下发；
+ * - 怪物 5 段：`server/src/common/constants/monster-actions.ts`，中文名随 `speedSettings.monsterActionLabels` 下发。
+ * 本枚举是 Cocos 编译期的镜像声明，由 `tools/audit-shared-data.cjs` 逐值比对，不许另写中文名。
+ */
 export enum ACTION {
-  // 站立
+  // —— 角色 11 段（按资源帧段顺序）——
   STAND = "stand",
-  // 走路
   WALK = "walk",
-  // 跑动
   RUN = "run",
-  /**
-   * 攻击（怪物素材段，#1247 由 run 改名）
-   * 怪物没有奔跑：原 run 段的画面就是攻击，目录/动作名现改为 attack 与画面一致；
-   * `RUN` 保留给角色（role 素材真有跑动段）
-   */
-  ATTACK = "attack",
-  /** 攻击_近 */
-  ATTACK_NEAR = "attack_near",
-  /** 攻击1 */
-  ATTACK_SKILL_1 = "attack_skill_1",
-  /** 攻击2 */
-  TEST3 = "test3",
-  /** 释放技能，法师攻击，道士攻击使用这个动作 */
-  ATTACK_FAR = "attack_far",
-  /** 受伤 */
+  OTHER = "other",
+  ATTACK_CRIT = "attack_crit",
+  ATTACK_NORMAL = "attack_normal",
+  ATTACK_JUMP = "attack_jump",
+  ATTACK_REMOTE = "attack_remote",
+  CROUCH = "crouch",
   INJURED = "injured",
-  /** A1 */
-  A1 = "a1",
-  /** 死亡 */
   DIE = "die",
-  /** 测试1 */
-  TEST1 = "test1",
+  // —— 怪物 5 段（attack 由 run 改名，怪物没有奔跑）——
+  ATTACK = "attack",
 }
 
 /** 速度倍率接口 */

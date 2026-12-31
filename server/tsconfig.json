@@ -24,6 +24,10 @@
     "noUnusedLocals": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
+    // 让被 tools/test-*.ts（node --experimental-strip-types 直跑）import 的常量文件可带 .ts 扩展名；
+    // 编译时由 rewriteRelativeImportExtensions 改写成 .js，产物仍是普通 CommonJS
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
     "types": ["node"]
   },
   "include": ["src/**/*", "test/**/*.ts"],
