@@ -6,13 +6,14 @@
  * 参考物 = 摆 8 方向偏移时垫在特效后面的人物动作。它必须**就是游戏里会播的那一段**，
  * 否则运营对着一个动作拖出来的偏移，进游戏是另一个动作的落点。
  *
- * 这张表原来写在 `EffectWorkbench` 里，且把「施法」指到了 `attack_skill_1` —— 那是
- * 角色素材的**「攻击 1」**段（重击类近战），画面与普攻几乎一样、只是节奏慢 4 倍；
- * 客户端真正播的施法动作是技能表 `action` 里的 `attack_far`（`ACTION.ATTACK_FAR`，
- * 「释放技能，法师攻击，道士攻击使用这个动作」）。两段长得像，肉眼很难分辨，
- * 于是表现为「选施法播的是攻击、选攻击只是变快了」（#1739）。
+ * 这张表原来写在 `EffectWorkbench` 里，且把「施法」指到了 `attack_jump`，与技能表
+ * `action` 的真实含义对不上（#1739）。现在中文名统一按 `整理后的所有数据/装备预览.html`
+ * 中 `atlas.acts` 实际显示的名称定版（去掉帧号区间；与客户端整表注释、管理端
+ * `SKILL_ACTION_LABELS` / `SKILL_ACTION_OPTIONS` 逐值一致）：
+ * `attack_crit` = 暴击、`attack_normal` = 普通攻击、`attack_jump` = 跳跃攻击、
+ * `attack_remote` = 远程攻击。
  *
- * 所以这里把「客户端有哪些 8 方向角色动作段」逐个列出来，键名与客户端 `ACTION` 逐字一致，
+ * 这里把「客户端有哪些 8 方向角色动作段」逐个列出来，键名与客户端 `ACTION` 逐字一致，
  * 图集 = `role/boy/<键>`；运营按技能表的 `action` 挑同名的那个即可。
  *
  * ## cycle 的口径
@@ -28,7 +29,7 @@
  */
 
 /** 工作台可当参考物的 8 方向角色动作段（键名 = 客户端 `ACTION` 值） */
-export const ROLE_REFERENCE_ACTIONS = ["stand", "attack_near", "attack_skill_1", "attack_far"] as const;
+export const ROLE_REFERENCE_ACTIONS = ["stand", "attack_crit", "attack_jump", "attack_normal"] as const;
 
 export type RoleReferenceAction = (typeof ROLE_REFERENCE_ACTIONS)[number];
 
@@ -38,9 +39,9 @@ export const ROLE_REFERENCES: Record<
   { label: string; cycle: number; atlas: string }
 > = {
   stand: { label: "站立（stand）", cycle: 1, atlas: "role/boy/stand" },
-  attack_near: { label: "近战攻击（attack_near）", cycle: 0.25, atlas: "role/boy/attack_near" },
-  attack_skill_1: { label: "技能攻击（attack_skill_1）", cycle: 1, atlas: "role/boy/attack_skill_1" },
-  attack_far: { label: "施法（attack_far）", cycle: 0.25, atlas: "role/boy/attack_far" },
+  attack_crit: { label: "暴击（attack_crit）", cycle: 0.25, atlas: "role/boy/attack_crit" },
+  attack_jump: { label: "跳跃攻击（attack_jump）", cycle: 1, atlas: "role/boy/attack_jump" },
+  attack_normal: { label: "普通攻击（attack_normal）", cycle: 0.25, atlas: "role/boy/attack_normal" },
 };
 
 /** 默认参考物（朝下站立的裸模，多数特效都是贴人身配的） */

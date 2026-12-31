@@ -37,7 +37,7 @@ const MAP = new Map([
   [601, "026"],
 ]);
 
-const ACTIONS = ["stand", "walk", "run", "die", "injured", "attack_near", "attack_far", "attack_skill_1", "a1", "test1", "test3"];
+const ACTIONS = ["stand", "walk", "run", "die", "injured", "attack_crit", "attack_normal", "attack_jump", "attack_remote", "other", "crouch"];
 
 function argOf(name) {
   const i = process.argv.indexOf(name);

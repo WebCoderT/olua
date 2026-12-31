@@ -4958,7 +4958,7 @@ function assertMonsterAttributeRanges(attributes: MonsterAttributesDto): void {
  * 空对象合法（= 清空回全局默认 `speed_settings.monsterSpeedRate`），所以这里不看「有没有键」。
  */
 function assertMonsterSpeedRate(speedRate: Record<string, number>): void {
-  const unknown = Object.keys(speedRate).filter((key) => !MONSTER_ACTION_KEYS.includes(key));
+  const unknown = Object.keys(speedRate).filter((key) => !(MONSTER_ACTION_KEYS as readonly string[]).includes(key));
   if (unknown.length > 0) {
     throw new BizException(
       BizCode.PARAM_INVALID,

@@ -2,7 +2,7 @@ import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { dropApi, formatTime, MONSTER_TIER_LABELS, monsterIcon, monsterOut, monstersApi, PERMISSION, skillsApi } from "../api";
+import { dropApi, formatTime, MONSTER_ACTION_LABELS, MONSTER_TIER_LABELS, monsterIcon, monsterOut, monstersApi, PERMISSION, skillsApi } from "../api";
 import type { AdminMonster, CreateMonster, DropTable, Monster, MonsterAttributes, MonsterResources, PageResult, Skill, UpdateMonster } from "../api";
 import { AttributesGrid, crossedRangeKeys, RANGE_FIELDS, SCALAR_ROWS } from "../components/AttributesEditor";
 import type { RangeKey } from "../components/AttributesEditor";
@@ -98,19 +98,19 @@ const FROZEN_CELL = "sticky left-0 z-10 bg-surface-2 group-hover:bg-surface-3";
 const FROZEN_EDGE_STYLE = { boxShadow: "inset -1px 0 0 var(--color-line)" } as const;
 
 /**
- * 可以覆盖播放速度的动作（#751）
+ * 可以覆盖播放速度的怪物动作（#751 / #2428）
  *
- * 与服务端 `MONSTER_ACTION_KEYS` / 客户端 `monsterActionSpecs` 逐字一致：怪物素材只有这五个
- * 动作有帧，其余动作键（attack_near 等角色专用攻击段，#1251 起怪物演出也不再读技能配置的动作键）
- * 怪物素材包没有帧、配了也回退待机 —— 所以界面只给这五个输入框。攻击手感就改「攻击」这一格。
+ * 与服务端 `MONSTER_ACTIONS` / 客户端 `monsterActionSpecs` 逐字一致：怪物素材只有这五个
+ * 动作有帧，且顺序、中文名都与角色独立；角色动作（attack_crit 等）在怪物素材包没有帧、
+ * 配了也回退待机 —— 所以界面只给这五个输入框。攻击手感就改「攻击」这一格。
+ * 中文名在渲染时从 `MONSTER_ACTION_LABELS`（服务端快照下发）读取。
  */
-const ACTION_SPEED_KEYS: { key: string; label: string }[] = [
-  { key: "stand", label: "待机" },
-  { key: "walk", label: "行走" },
-  // #1247 由 run 改名 attack：怪物没有奔跑，这段素材画面是攻击动作
-  { key: "attack", label: "攻击" },
-  { key: "injured", label: "受击" },
-  { key: "die", label: "死亡" },
+const ACTION_SPEED_KEYS: { key: string }[] = [
+  { key: "stand" },
+  { key: "walk" },
+  { key: "attack" },
+  { key: "injured" },
+  { key: "die" },
 ];
 
 /** 动作速度覆盖的合法区间（与服务端 MONSTER_SPEED_RATE_MIN/MAX 同一口径） */
@@ -422,7 +422,7 @@ function MonsterEditDialog({
     if (raw === "") return false;
     const value = Number(raw);
     return !Number.isFinite(value) || value < SPEED_RATE_MIN || value > SPEED_RATE_MAX;
-  }).map(({ label: actionLabel }) => actionLabel);
+  }).map(({ key }) => MONSTER_ACTION_LABELS[key] ?? key);
 
   const canSubmit =
     label.trim().length > 0 &&
@@ -664,15 +664,15 @@ function MonsterEditDialog({
                     动作速度覆盖（每帧秒数，数值越小越快；留空 = 用客户端默认。怪物普攻与施法统一播「攻击」段 #1251）
                   </span>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                    {ACTION_SPEED_KEYS.map(({ key, label: actionLabel }) => (
-                      <Field key={key} label={actionLabel} hint={key}>
+                    {ACTION_SPEED_KEYS.map(({ key }) => (
+                      <Field key={key} label={MONSTER_ACTION_LABELS[key] ?? key} hint={key}>
                         <Input
                           type="number"
                           min={SPEED_RATE_MIN}
                           max={SPEED_RATE_MAX}
                           step={0.1}
                           placeholder="默认"
-                          aria-label={`${actionLabel}速度`}
+                          aria-label={`${MONSTER_ACTION_LABELS[key] ?? key}速度`}
                           value={speedRates[key] ?? ""}
                           onChange={(event) => setSpeedRates({ ...speedRates, [key]: event.target.value })}
                         />
@@ -680,7 +680,7 @@ function MonsterEditDialog({
                     ))}
                   </div>
                   <p className="mt-1 text-xs text-ink-5">
-                    只有这五个动作有帧；attack_near / attack_skill_1 等角色专用键怪物素材包没有帧，配了也回退待机。
+                    只有这五个动作有帧；attack_crit / attack_jump 等角色专用键怪物素材包没有帧，配了也回退待机。
                     怪物普攻与技能施法统一播「攻击」段（#1251），调速改这一格即可。
                   </p>
                 </div>

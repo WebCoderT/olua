@@ -8,14 +8,16 @@
  * 施法主线本身是串行的（`AutoBattle.tick` 等 `isAttacking()` 解锁、`tryCast` 开头也有
  * `isAttacking()` 闸），真正造成「像没锁」的是两处漏口：
  *
- * 1. **攻击动作被 0.2s crossFade 吃掉，且同名状态不会重播时间**
- *    - 角色 `attack_near` / `attack_far` 的 `speedRate = 4` → 整段动作只有 0.25s；
+ * 1. **技能演出动作被 0.2s crossFade 吃掉，且同名状态不会重播时间**
+ *    - 角色 `attack_crit` / `attack_normal` 的 `speedRate = 4` → 整段动作只有 0.25s；
  *    - `RoleAppearance.play` 以前对攻击动作也走 `crossFade(animationName, 0.2)`：淡入淡出吃掉
  *      大半动作；引擎 `CrossFade.crossFade` 对仍在 `managedStates` 里的同名状态**不会重新
  *      `play()`、时间不归零**（只有 `duration === 0` 的 `play()` 才 `clear()` 后从第 0 帧重播）；
- *    - 多个技能共用同一个 `action = attack_near` 时，连续出手只看到一次动作。
- *    修法：`configs/animation.isAttackAction`（与 FINISHED 回调解锁口径 `name.includes("attack")`
- *    一致）判定的攻击动作，`play` / `playRemoteAction` 改走 `animate.play(animationName)` 硬切重播。
+ *    - 多个技能共用同一个 `action = attack_crit` 时，连续出手只看到一次动作。
+ *    修法：`configs/animation.isAttackAction`（与 FINISHED 回调解锁口径 `isAttackActionName`
+ *    一致）判定的技能演出动作，`play` / `playRemoteAction` 改走 `animate.play(animationName)`
+ *    硬切重播并调 `applyActionSpeed`；判据覆盖 `attack*` 与 `attack_remote` / `other` / `crouch`
+ *    （法师技能用 `attack_remote`，早先只认 `attack` 前缀导致动作与按等级动作速度全部丢失）。
  *
  * 2. **技能实现提前返回时 `tryCast` 仍算成功**
  *    - 如 `skillDash` 在触屏 / 没有指针点时直接 `return`（不播动作、不 `sendCast`），
@@ -26,7 +28,7 @@
  *
  * 守五件事：
  * 1. `configs/animation.isAttackAction` 存在且判据是 `startsWith("attack")`（覆盖 attack /
- *    attack_near / attack_far / attack_skill_1）；
+ *    attack_crit / attack_normal / attack_jump）；
  * 2. `RoleAppearance` 引入 `isAttackAction`，`play` 的攻击动作分支在 crossFade **之前** `return`，
  *    分支内 `clothAnimate.play(animationName)` + `weaponAnimate.play(animationName)`（硬切重播），
  *    非攻击动作仍回退 `crossFade(animationName, 0.2)`；
@@ -34,7 +36,7 @@
  * 4. `SkillManager.tryCast` 有动作锁闭环 `if (!context.caster.isAttacking()) return false;`，
  *    位置在 `config.onClick(castContext)` 与 `groundOutOfRange` 闸之后、音效与两条特效之前；
  * 5. 反证（删 play 的硬切分支 / 把闭环挪到技能实现之前 / 把 `isAttackAction` 判据改成只认
- *    attack_near / 删掉闭环）`audit()` 必须判红。
+ *    attack_crit / 删掉闭环）`audit()` 必须判红。
  *
  * 只守接线与口径，不锁具体技能 / 数值配置。
  * 用法：node client/tools/test-action-lock-replay.cjs
@@ -93,12 +95,27 @@ const CLOSING_GATE = "if (!context.caster.isAttacking()) return false;";
 function audit(sources) {
   const problems = [];
 
-  // ——① isAttackAction 判据 ——
+  // ——① 技能演出动作判据（覆盖 attack* 与 attack_remote / other / crouch）——
   const anim = stripComments(sources.animation);
+  const playActionsMatch = anim.match(/const SKILL_PLAY_ACTIONS[^=]*=\s*(\[[\s\S]*?\])/);
+  const playActions = playActionsMatch ? playActionsMatch[1] : "";
+  if (!playActions) problems.push("configs/animation 没有定义 SKILL_PLAY_ACTIONS");
+  else {
+    for (const key of ["ATTACK", "ATTACK_CRIT", "ATTACK_NORMAL", "ATTACK_JUMP", "ATTACK_REMOTE", "OTHER", "CROUCH"]) {
+      if (!playActions.includes(`ACTION.${key}`)) {
+        problems.push(`SKILL_PLAY_ACTIONS 漏掉 ACTION.${key}（法师技能 attack_remote 的动作与按等级动作速度会全丢）`);
+      }
+    }
+  }
   const isAttack = bodyOf(anim, "export function isAttackAction(");
   if (!isAttack) problems.push("configs/animation 没有导出 isAttackAction");
-  else if (!/return\s+action\.startsWith\(\s*["']attack["']\s*\)\s*;/.test(isAttack)) {
-    problems.push("isAttackAction 判据不是 startsWith(\"attack\")（会漏掉 attack_near / attack_far / attack_skill_1）");
+  else if (!/return\s+SKILL_PLAY_ACTIONS\.indexOf\(action\)\s*>=\s*0\s*;/.test(isAttack)) {
+    problems.push("isAttackAction 判据不是 SKILL_PLAY_ACTIONS.indexOf(action) >= 0");
+  }
+  const isAttackName = bodyOf(anim, "export function isAttackActionName(");
+  if (!isAttackName) problems.push("configs/animation 没有导出 isAttackActionName");
+  else if (!/animationName\.startsWith\(\s*`\$\{action\}_`\s*\)/.test(isAttackName)) {
+    problems.push("isAttackActionName 判据不是按 `${action}_` 前缀匹配");
   }
 
   // ——② RoleAppearance 引入 + play 硬切重播 ——
@@ -148,6 +165,9 @@ function audit(sources) {
       problems.push("playRemoteAction 非攻击动作的 crossFade(animationName, 0.1) 回退丢了");
     }
   }
+  if (!/if \(isAttackActionName\(name\)\) this\.onAttackFinished\(\);/.test(appearance)) {
+    problems.push("RoleAppearance FINISHED 回调没用 isAttackActionName 解攻击锁（attack_remote 等动作解锁不了）");
+  }
 
   // ——④ tryCast 动作锁闭环 ——
   const manager = stripComments(sources.skillManager);
@@ -194,7 +214,7 @@ console.log("— 一、判据与接线 —");
 
 const problems = audit(sources);
 const groups = [
-  ["configs/animation", "isAttackAction 判据为 startsWith(\"attack\")"],
+  ["configs/animation", "SKILL_PLAY_ACTIONS 覆盖 attack* 与 attack_remote / other / crouch"],
   ["RoleAppearance.play", "攻击动作硬切重播（在 crossFade 之前 play + return，非攻击仍 crossFade 0.2）"],
   ["playRemoteAction", "远端攻击动作硬切重播（非攻击仍 crossFade 0.1）"],
   ["tryCast", "动作锁闭环（onClick 与 groundOutOfRange 之后、音效 / 特效之前）"],
@@ -204,7 +224,7 @@ for (const [keyword, label] of groups) {
   check(hit.length === 0, label, hit.join("；"));
 }
 const others = problems.filter((item) => !groups.some(([keyword]) => item.includes(keyword)));
-check(others.length === 0, "其它判据（引入 / isAttacking 开头闸）", others.join("；"));
+check(others.length === 0, "其它判据（引入 / FINISHED 解锁 / isAttacking 开头闸）", others.join("；"));
 
 console.log("");
 console.log("— 二、反证（判据必须判红）—");
@@ -231,13 +251,13 @@ console.log("— 二、反证（判据必须判红）—");
   );
 }
 {
-  // C：把 isAttackAction 判据缩窄成只认 attack_near（漏掉 attack_far / attack_skill_1）
+  // C：把 SKILL_PLAY_ACTIONS 缩窄成只认 attack*（漏掉 attack_remote → 法师技能动作与速度全丢）
   const raw = stripComments(sources.animation);
-  const mutated = raw.replace('action.startsWith("attack")', 'action.startsWith("attack_near")');
+  const mutated = raw.replace(/ACTION\.ATTACK_REMOTE,\s*ACTION\.CROUCH,\s*ACTION\.OTHER,/, "");
   const hits = audit({ ...sources, animation: mutated });
   check(
-    hits.some((item) => item.includes("isAttackAction 判据不是")),
-    "反向：isAttackAction 只认 attack_near → 判红",
+    hits.some((item) => item.includes("SKILL_PLAY_ACTIONS 漏掉 ACTION.ATTACK_REMOTE")),
+    "反向：SKILL_PLAY_ACTIONS 漏掉 attack_remote → 判红",
     hits.join("；") || "居然全绿",
   );
 }

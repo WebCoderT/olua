@@ -35105,7 +35105,7 @@
           },
           "action": {
             "type": "string",
-            "description": "施法动作（客户端动画动作键，如 attack_near；空串 = 不播动作）"
+            "description": "施法动作（客户端动画动作键，如 attack_crit；空串 = 不播动作）"
           },
           "effect": {
             "description": "动作伴随特效（#1742）：释放这个技能时在施法者身上播的那一条记录（null = 不播，只播动作）。资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放 / 时长全部取记录自己的配置",
@@ -44557,89 +44557,82 @@
           "trigger"
         ]
       },
-      "SpeedRateDto": {
+      "RoleSpeedRateDto": {
         "type": "object",
         "properties": {
           "stand": {
             "type": "number",
-            "description": "站立（每秒循环次数，4 帧/轮）",
+            "description": "站立（每秒循环次数）",
             "minimum": 0.1,
             "maximum": 20,
             "example": 1
           },
           "walk": {
             "type": "number",
-            "description": "走路（每秒循环次数）",
+            "description": "行走（每秒循环次数）",
             "minimum": 0.1,
             "maximum": 20,
             "example": 1
           },
           "run": {
             "type": "number",
-            "description": "跑动（每秒循环次数）",
+            "description": "奔跑（每秒循环次数）",
             "minimum": 0.1,
             "maximum": 20,
             "example": 1
           },
-          "attack": {
+          "other": {
             "type": "number",
-            "description": "攻击（怪物专用动作）",
+            "description": "其他（每秒循环次数）",
             "minimum": 0.1,
             "maximum": 20,
             "example": 1
           },
-          "attack_near": {
+          "attack_crit": {
             "type": "number",
-            "description": "近战攻击",
+            "description": "暴击",
             "minimum": 0.1,
             "maximum": 20,
             "example": 4
           },
-          "attack_skill_1": {
+          "attack_normal": {
             "type": "number",
-            "description": "技能攻击（动作 1）",
-            "minimum": 0.1,
-            "maximum": 20,
-            "example": 1
-          },
-          "test3": {
-            "type": "number",
-            "description": "攻击 2（test3）",
-            "minimum": 0.1,
-            "maximum": 20,
-            "example": 1
-          },
-          "attack_far": {
-            "type": "number",
-            "description": "释放技能 / 法师攻击 / 道士攻击",
+            "description": "普通攻击",
             "minimum": 0.1,
             "maximum": 20,
             "example": 4
+          },
+          "attack_jump": {
+            "type": "number",
+            "description": "跳跃攻击",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "attack_remote": {
+            "type": "number",
+            "description": "远程攻击",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "crouch": {
+            "type": "number",
+            "description": "蹲下",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
           },
           "injured": {
             "type": "number",
-            "description": "受伤",
-            "minimum": 0.1,
-            "maximum": 20,
-            "example": 1
-          },
-          "a1": {
-            "type": "number",
-            "description": "动作 A1",
+            "description": "受击 / 后仰",
             "minimum": 0.1,
             "maximum": 20,
             "example": 1
           },
           "die": {
             "type": "number",
-            "description": "死亡",
-            "minimum": 0.1,
-            "maximum": 20,
-            "example": 1
-          },
-          "test1": {
-            "type": "number",
-            "description": "测试动作（test1）",
+            "description": "倒地",
             "minimum": 0.1,
             "maximum": 20,
             "example": 1
@@ -44649,35 +44642,103 @@
           "stand",
           "walk",
           "run",
-          "attack",
-          "attack_near",
-          "attack_skill_1",
-          "test3",
-          "attack_far",
+          "other",
+          "attack_crit",
+          "attack_normal",
+          "attack_jump",
+          "attack_remote",
+          "crouch",
           "injured",
-          "a1",
-          "die",
-          "test1"
+          "die"
+        ]
+      },
+      "MonsterSpeedRateDto": {
+        "type": "object",
+        "properties": {
+          "stand": {
+            "type": "number",
+            "description": "待机",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "walk": {
+            "type": "number",
+            "description": "行走",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          },
+          "attack": {
+            "type": "number",
+            "description": "攻击",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 2
+          },
+          "injured": {
+            "type": "number",
+            "description": "受击",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 2
+          },
+          "die": {
+            "type": "number",
+            "description": "死亡",
+            "minimum": 0.1,
+            "maximum": 20,
+            "example": 1
+          }
+        },
+        "required": [
+          "stand",
+          "walk",
+          "attack",
+          "injured",
+          "die"
         ]
       },
       "SpeedSettingsDto": {
         "type": "object",
         "properties": {
           "roleSpeedRate": {
-            "description": "角色各动作的基础倍率（每秒循环次数）。技能配置了按等级的 `actionSpeeds` 时技能速度优先，未配置 / 0 的动作继承这里的值；所有玩家共用这一份（不再按角色存档下发）",
+            "description": "角色各动作的基础倍率（每秒循环次数，11 段）。技能配置了按等级的 `actionSpeeds` 时技能速度优先，未配置 / 0 的动作继承这里的值；所有玩家共用这一份（不再按角色存档下发）",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SpeedRateDto"
+                "$ref": "#/components/schemas/RoleSpeedRateDto"
               }
             ]
           },
           "monsterSpeedRate": {
-            "description": "怪物各动作的默认倍率（每秒循环次数）。怪物表现行的 `speed_rate` 逐怪覆盖，缺键继承这里的值",
+            "description": "怪物各动作的默认倍率（每秒循环次数，5 段）。怪物表现行的 `speed_rate` 逐怪覆盖，缺键继承这里的值",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SpeedRateDto"
+                "$ref": "#/components/schemas/MonsterSpeedRateDto"
               }
             ]
+          },
+          "roleActionLabels": {
+            "type": "object",
+            "description": "角色动作键 → 中文名（唯一权威 `common/constants/role-actions.ts`，随快照下发客户端）",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "stand": "站立",
+              "attack_remote": "远程攻击"
+            }
+          },
+          "monsterActionLabels": {
+            "type": "object",
+            "description": "怪物动作键 → 中文名（唯一权威 `common/constants/monster-actions.ts`，随快照下发客户端）",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "stand": "待机",
+              "attack": "攻击"
+            }
           },
           "walkSpeed": {
             "type": "number",
@@ -44702,6 +44763,8 @@
         "required": [
           "roleSpeedRate",
           "monsterSpeedRate",
+          "roleActionLabels",
+          "monsterActionLabels",
           "walkSpeed",
           "runSpeed",
           "updatedAt"
@@ -46104,18 +46167,18 @@
         "type": "object",
         "properties": {
           "roleSpeedRate": {
-            "description": "角色各动作的基础倍率（整份）",
+            "description": "角色各动作的基础倍率（整份，11 段）",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SpeedRateDto"
+                "$ref": "#/components/schemas/RoleSpeedRateDto"
               }
             ]
           },
           "monsterSpeedRate": {
-            "description": "怪物各动作的默认倍率（整份）",
+            "description": "怪物各动作的默认倍率（整份，5 段）",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SpeedRateDto"
+                "$ref": "#/components/schemas/MonsterSpeedRateDto"
               }
             ]
           },

@@ -2,7 +2,7 @@ import { Animation, Node, Vec2, isValid } from "cc";
 import { OutTransform, WornItem } from "../../../types/good";
 import { ACTION, DIRECTION } from "../../../types/animation";
 import { SEX } from "../../../types/role";
-import { getAnimationName, getDirectionIndex, isAttackAction, actionSpeedFactor } from "../../../configs/animation";
+import { getAnimationName, getDirectionIndex, isAttackAction, isAttackActionName, actionSpeedFactor } from "../../../configs/animation";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { getFashion, getFashionOut } from "../../../configs/game-config";
 import { getRoleDefaultCloth } from "../../../configs/role";
@@ -108,9 +108,9 @@ export default class RoleAppearance {
     this.applyOutTransform(this.cloth, this.clothTransform);
     this.applyOutTransform(this.weapon, this.weaponTransform);
     const animationName = getAnimationName(action, direction);
-    // 攻击类动作硬切重播：动作整段只有 0.25s（attack_near / attack_far = 4 轮/秒），
+    // 攻击类动作硬切重播：动作整段只有 0.25s（attack_crit / attack_normal = 4 轮/秒），
     // 0.2s 的 crossFade 会把动作大半淡掉；且引擎 CrossFade 对仍在 managedStates 里的同名状态
-    // 不会再 play()（时间不归零）—— 自动战斗多个技能共用 attack_near 时看起来像只播了一个动作、
+    // 不会再 play()（时间不归零）—— 自动战斗多个技能共用 attack_crit 时看起来像只播了一个动作、
     // 动作锁没生效。直接 play()（0 时长切换）保证每次出手都从第 0 帧完整重播这一段动作。
     if (isAttackAction(action)) {
       this.clothAnimate?.play(animationName);
@@ -295,7 +295,7 @@ export default class RoleAppearance {
       (_, { name }: { name: string }) => {
         // 死亡动画播完停最后一帧：不解除攻击锁、也不续播当前动作
         if (this.dead) return;
-        if (name.includes("attack")) this.onAttackFinished();
+        if (isAttackActionName(name)) this.onAttackFinished();
         /** 播放完成后更换当前最新动画 */
         animate.play(getAnimationName(this.action, this.direction));
       },

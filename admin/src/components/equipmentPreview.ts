@@ -1,4 +1,4 @@
-import { equipAlignsApi, equipInAlignsApi } from "../api";
+import { equipAlignsApi, equipInAlignsApi, SKILL_ACTION_LABELS } from "../api";
 import catalogJson from "../data/equip-align.catalog.json";
 import type { Atlas } from "../pages/equipAlign/atlas";
 import { frameBaseOf, hasDualSexFrames } from "../pages/equipAlign/atlas";
@@ -166,19 +166,19 @@ export function drawInLayer(
   ctx.drawImage(image, left * workScale, top * workScale, w * workScale, h * workScale);
 }
 
-/** 新整表动作段（与客户端 configs/animation.roleWholeAtlasSpecs 同源，0 起） */
+/** 新整表动作段（与客户端 configs/animation.roleWholeAtlasSpecs 同源，0 起；中文名取 SKILL_ACTION_LABELS） */
 export const ACTIONS = [
-  { key: "stand", label: "站立", start: 0, frames: 4, stride: 8 },
-  { key: "walk", label: "行走", start: 64, frames: 6, stride: 8 },
-  { key: "run", label: "跑", start: 128, frames: 6, stride: 8 },
-  { key: "test1", label: "test1", start: 192, frames: 1, stride: 1 },
-  { key: "attack_near", label: "近战", start: 200, frames: 6, stride: 8 },
-  { key: "attack_far", label: "远程", start: 264, frames: 6, stride: 8 },
-  { key: "attack_skill_1", label: "技能", start: 328, frames: 8, stride: 8 },
-  { key: "a1", label: "动作 A1", start: 392, frames: 6, stride: 8 },
-  { key: "test3", label: "test3", start: 456, frames: 2, stride: 2 },
-  { key: "injured", label: "受击", start: 472, frames: 3, stride: 8 },
-  { key: "die", label: "死亡", start: 536, frames: 4, stride: 8 },
+  { key: "stand", label: SKILL_ACTION_LABELS.stand, start: 0, frames: 4, stride: 8 },
+  { key: "walk", label: SKILL_ACTION_LABELS.walk, start: 64, frames: 6, stride: 8 },
+  { key: "run", label: SKILL_ACTION_LABELS.run, start: 128, frames: 6, stride: 8 },
+  { key: "other", label: SKILL_ACTION_LABELS.other, start: 192, frames: 1, stride: 1 },
+  { key: "attack_crit", label: SKILL_ACTION_LABELS.attack_crit, start: 200, frames: 6, stride: 8 },
+  { key: "attack_normal", label: SKILL_ACTION_LABELS.attack_normal, start: 264, frames: 6, stride: 8 },
+  { key: "attack_jump", label: SKILL_ACTION_LABELS.attack_jump, start: 328, frames: 8, stride: 8 },
+  { key: "attack_remote", label: SKILL_ACTION_LABELS.attack_remote, start: 392, frames: 6, stride: 8 },
+  { key: "crouch", label: SKILL_ACTION_LABELS.crouch, start: 456, frames: 2, stride: 2 },
+  { key: "injured", label: SKILL_ACTION_LABELS.injured, start: 472, frames: 3, stride: 8 },
+  { key: "die", label: SKILL_ACTION_LABELS.die, start: 536, frames: 4, stride: 8 },
 ] as const;
 
 function solidFrame(frame: { rect: { w: number; h: number } } | undefined): boolean {

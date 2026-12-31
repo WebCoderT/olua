@@ -103,7 +103,7 @@ export default class SkillManager {
    * 候选来源必须是 `oeccupationSkills.get(职业)`，不能扫整张 `skills` 表（#1774）：
    * 建号把「`owner = role` 的全部技能」发成 1 级（`initial-role.buildInitialSkills`，不看职业），
    * 而 #1748 把三条基础攻击的 `can_auto` 都锁成 1 —— 整表扫描会一直命中 id 最小的
-   * `1000 基础剑术`（`action = attack_near`），于是法师 / 道士挂机也在近身砍怪，
+   * `1000 基础剑术`（`action = attack_crit`），于是法师 / 道士挂机也在近身砍怪，
    * 本职的 `1014 基础法术` / `1013 基础道术` 永远轮不到。
    *
    * 判据与技能列表面板（`SkillListDialog`）、左键普攻（`basicAttackSkillOf`）同一个来源，

@@ -6,7 +6,9 @@
  * 1. 真编译 `configs/speed.ts` 测行为：初始全 0（#724 无本地出厂值）；`applySpeedSettings`
  *    原地覆写（对象引用恒定）、只认有限正数（坏值保留当前）、缺字段不波及；
  * 2. 快照契约的形状校验 `collectSpeedSettingsProblems`：合法 = 空、缺动作 / 越界 / 非数 / 非对象逐项点名；
- * 3. 两端常量同值：6 个上下限数值与 12 个动作键顺序 == 服务端 `common/constants/speed-settings.ts`；
+ * 3. 两端常量同值：6 个上下限数值与角色 11 键 / 怪物 5 键顺序分别 == 服务端
+ *    `common/constants/role-actions.ts` / `monster-actions.ts`（经 `speed-settings.ts` 派生）；
+ *    中文名由快照 `roleActionLabels` / `monsterActionLabels` 下发，客户端不写死；
  * 4. 消费点接线：`applyConfigSnapshot` 先校验再落 `applySpeedSettings`（且在怪物表现合成前）；
  *    怪物兜底读 `speedSettings.monsterSpeedRate`；`Role` 的 `speedRate` 是读全局配置的 getter；
  *    `RoleDisplay` / `RoleAppearance` / `AutoBattle` / `OtherPlayerManager` 全部改读 `speedSettings`；
@@ -88,9 +90,13 @@ function compileSpeed(speedSource) {
   return require(COMPILED);
 }
 
-const ACTIONS = ["stand", "walk", "run", "attack", "attack_near", "attack_skill_1", "test3", "attack_far", "injured", "a1", "die", "test1"];
+/** 角色 / 怪物两套键集（唯一权威：服务端 role-actions.ts / monster-actions.ts） */
+const ROLE_ACTIONS = ["stand", "walk", "run", "other", "attack_crit", "attack_normal", "attack_jump", "attack_remote", "crouch", "injured", "die"];
+const MONSTER_ACTIONS = ["stand", "walk", "attack", "injured", "die"];
 
-const fullRate = (value) => Object.fromEntries(ACTIONS.map((key) => [key, value]));
+const rateOf = (keys, value) => Object.fromEntries(keys.map((key) => [key, value]));
+const roleRate = (value) => rateOf(ROLE_ACTIONS, value);
+const monsterRate = (value) => rateOf(MONSTER_ACTIONS, value);
 
 /** 纯函数行为判据；返回不满足项（空数组 = 全绿） */
 function pureProblems(speed) {
@@ -103,40 +109,55 @@ function pureProblems(speed) {
   //—— 初始全 0（没有本地出厂值）——
   expect(speedSettings.walkSpeed, 0, "初始 walkSpeed 应为 0（快照没到）");
   expect(speedSettings.runSpeed, 0, "初始 runSpeed 应为 0");
-  for (const action of ACTIONS) {
-    expect(speedSettings.roleSpeedRate[action], 0, `初始 roleSpeedRate.${action} 应为 0`);
-    expect(speedSettings.monsterSpeedRate[action], 0, `初始 monsterSpeedRate.${action} 应为 0`);
-  }
-  expect(speed.SPEED_RATE_ACTION_KEYS.join(","), ACTIONS.join(","), "SPEED_RATE_ACTION_KEYS 应 12 键同序");
+  for (const action of ROLE_ACTIONS) expect(speedSettings.roleSpeedRate[action], 0, `初始 roleSpeedRate.${action} 应为 0`);
+  for (const action of MONSTER_ACTIONS) expect(speedSettings.monsterSpeedRate[action], 0, `初始 monsterSpeedRate.${action} 应为 0`);
+  expect(Object.keys(speedSettings.roleActionLabels).length, 0, "初始 roleActionLabels 应为空（客户端不写中文名）");
+  expect(Object.keys(speedSettings.monsterActionLabels).length, 0, "初始 monsterActionLabels 应为空（客户端不写中文名）");
+  expect(speed.ROLE_ACTION_KEYS.join(","), ROLE_ACTIONS.join(","), "ROLE_ACTION_KEYS 应 11 键同序");
+  expect(speed.MONSTER_ACTION_KEYS.join(","), MONSTER_ACTIONS.join(","), "MONSTER_ACTION_KEYS 应 5 键同序");
 
   //—— 正常覆写 + 引用恒定 ——
   const ref = speedSettings;
-  applySpeedSettings({ roleSpeedRate: fullRate(2), monsterSpeedRate: fullRate(3), walkSpeed: 64, runSpeed: 128 });
+  applySpeedSettings({
+    roleSpeedRate: roleRate(2),
+    monsterSpeedRate: monsterRate(3),
+    roleActionLabels: { stand: "站立", attack_remote: "远程攻击" },
+    monsterActionLabels: { stand: "待机", attack: "攻击" },
+    walkSpeed: 64,
+    runSpeed: 128,
+  });
   expect(speedSettings === ref, true, "applySpeedSettings 必须原地改字段（消费方持有引用）");
-  expect(speedSettings.roleSpeedRate.attack_near, 2, "roleSpeedRate 覆写生效");
-  expect(speedSettings.monsterSpeedRate.attack_far, 3, "monsterSpeedRate 覆写生效");
+  expect(speedSettings.roleSpeedRate.attack_crit, 2, "roleSpeedRate 覆写生效");
+  expect(speedSettings.roleSpeedRate.attack, undefined, "角色倍率表不含怪物专用 attack");
+  expect(speedSettings.monsterSpeedRate.attack, 3, "monsterSpeedRate 覆写生效");
+  expect(speedSettings.monsterSpeedRate.run, undefined, "怪物倍率表不含角色专用 run");
+  expect(speedSettings.roleActionLabels.attack_remote, "远程攻击", "角色中文名由快照下发");
+  expect(speedSettings.monsterActionLabels.stand, "待机", "怪物中文名由快照下发（与角色不同）");
   expect(speedSettings.walkSpeed, 64, "walkSpeed 覆写生效");
   expect(speedSettings.runSpeed, 128, "runSpeed 覆写生效");
 
   //—— 坏值保留当前值（不把倍率 / 速度洗成 0 / NaN）——
   applySpeedSettings({
-    roleSpeedRate: { ...fullRate(2), stand: Number.NaN, walk: -1, run: 0, attack: "abc" },
-    monsterSpeedRate: { ...fullRate(3), die: 0 },
+    roleSpeedRate: { ...roleRate(2), stand: Number.NaN, walk: -1, run: 0, other: "abc" },
+    monsterSpeedRate: { ...monsterRate(3), die: 0 },
+    roleActionLabels: { stand: "", attack_remote: 123 },
     walkSpeed: -10,
     runSpeed: 0,
   });
   expect(speedSettings.roleSpeedRate.stand, 2, "NaN 动作倍率保留旧值");
   expect(speedSettings.roleSpeedRate.walk, 2, "负动作倍率保留旧值");
   expect(speedSettings.roleSpeedRate.run, 2, "0 动作倍率保留旧值");
-  expect(speedSettings.roleSpeedRate.attack, 2, "非数动作倍率保留旧值");
+  expect(speedSettings.roleSpeedRate.other, 2, "非数动作倍率保留旧值");
   expect(speedSettings.monsterSpeedRate.die, 3, "怪物 0 倍率保留旧值");
+  expect(speedSettings.roleActionLabels.stand, "站立", "空 / 非字符串中文名保留旧值");
+  expect(speedSettings.roleActionLabels.attack_remote, "远程攻击", "非字符串中文名保留旧值");
   expect(speedSettings.walkSpeed, 64, "负走速保留旧值");
   expect(speedSettings.runSpeed, 128, "0 跑速保留旧值");
 
   //—— 缺字段只动给出的键；非对象不抛 ——
-  applySpeedSettings({ roleSpeedRate: { ...fullRate(2), stand: 5 } });
+  applySpeedSettings({ roleSpeedRate: { ...roleRate(2), stand: 5 } });
   expect(speedSettings.roleSpeedRate.stand, 5, "只改给出的动作键");
-  expect(speedSettings.monsterSpeedRate.attack_far, 3, "没给的怪物表不动");
+  expect(speedSettings.monsterSpeedRate.attack, 3, "没给的怪物表不动");
   expect(speedSettings.walkSpeed, 64, "没给的走速不动");
   applySpeedSettings(null);
   applySpeedSettings(undefined);
@@ -144,7 +165,7 @@ function pureProblems(speed) {
   expect(speedSettings.walkSpeed, 64, "非对象输入不抛且不改值");
 
   //—— 快照契约形状校验 ——
-  const good = { roleSpeedRate: fullRate(1), monsterSpeedRate: fullRate(2), walkSpeed: 64, runSpeed: 128 };
+  const good = { roleSpeedRate: roleRate(1), monsterSpeedRate: monsterRate(2), walkSpeed: 64, runSpeed: 128 };
   const goodList = [];
   collectSpeedSettingsProblems(good, goodList);
   expect(goodList.length, 0, "合法 speedSettings → 无问题");
@@ -154,19 +175,24 @@ function pureProblems(speed) {
     return list;
   };
   expect(
-    run({ roleSpeedRate: { ...fullRate(1), attack_far: undefined } }).some((item) => item.reason.includes("attack_far")),
+    run({ roleSpeedRate: { ...roleRate(1), attack_normal: undefined } }).some((item) => item.reason.includes("attack_normal")),
     true,
-    "缺动作键 → 点名 attack_far（丢键会没有动作倍率）",
+    "角色缺动作键 → 点名 attack_normal（丢键会没有动作倍率）",
   );
   expect(
-    run({ roleSpeedRate: { ...fullRate(1), attack_near: 0.05 } }).some((item) => item.reason.includes("attack_near")),
+    run({ roleSpeedRate: { ...roleRate(1), attack_crit: 0.05 } }).some((item) => item.reason.includes("attack_crit")),
     true,
-    "动作倍率 0.05 → 低于下限 0.1",
+    "角色动作倍率 0.05 → 低于下限 0.1",
   );
   expect(
-    run({ monsterSpeedRate: { ...fullRate(2), die: 21 } }).some((item) => item.reason.includes("die")),
+    run({ monsterSpeedRate: { ...monsterRate(2), die: 21 } }).some((item) => item.reason.includes("die")),
     true,
     "怪物倍率 21 → 超上限 20",
+  );
+  expect(
+    run({ monsterSpeedRate: monsterRate(1) }).some((item) => item.reason.includes("monsterSpeedRate")),
+    false,
+    "怪物 5 键齐全 → 不误报角色专用键",
   );
   expect(
     run({ walkSpeed: 10 }).some((item) => item.reason.includes("walkSpeed")),
@@ -286,9 +312,25 @@ const serverNum = (name) => Number(new RegExp(`${name} = ([0-9.]+)`).exec(server
 for (const name of ["ACTION_SPEED_MIN", "ACTION_SPEED_MAX", "WALK_SPEED_MIN", "WALK_SPEED_MAX", "RUN_SPEED_MIN", "RUN_SPEED_MAX"]) {
   check(speedModule[name] === serverNum(name), `客户端常量 ${name} 与服务端同值`, `${speedModule[name]} vs ${serverNum(name)}`);
 }
-const serverActions = /export const SPEED_RATE_ACTIONS = \[([\s\S]*?)\] as const;/.exec(serverText)?.[1] ?? "";
-const serverKeys = [...serverActions.matchAll(/"([a-z0-9_]+)"/g)].map((item) => item[1]);
-check(serverKeys.join(",") === ACTIONS.join(","), "服务端 SPEED_RATE_ACTIONS 与客户端动作键同序", serverKeys.join(","));
+const parseActions = (text) =>
+  [...text.matchAll(/\{\s*key:\s*"([a-z0-9_]+)",\s*label:\s*"([^"]+)"/g)].map((item) => ({ key: item[1], label: item[2] }));
+const roleActions = parseActions(read("server/src/common/constants/role-actions.ts"));
+const monsterActions = parseActions(read("server/src/common/constants/monster-actions.ts"));
+check(roleActions.map((item) => item.key).join(",") === ROLE_ACTIONS.join(","), "服务端角色 11 键与客户端同序", roleActions.map((item) => item.key).join(","));
+check(monsterActions.map((item) => item.key).join(",") === MONSTER_ACTIONS.join(","), "服务端怪物 5 键与客户端同序", monsterActions.map((item) => item.key).join(","));
+check(/export const ROLE_SPEED_RATE_ACTIONS = ROLE_ACTION_KEYS;/.test(serverText), "服务端角色速率键由 role-actions.ts 派生");
+check(/export const MONSTER_SPEED_RATE_ACTIONS = MONSTER_ACTION_KEYS;/.test(serverText), "服务端怪物速率键由 monster-actions.ts 派生");
+// 中文名唯一权威在服务端两份常量：通过快照下发，客户端源码不许写死
+const speedCode = stripComments(speedSource);
+const hardcodedLabels = [...roleActions, ...monsterActions].map((item) => item.label).filter((label) => speedCode.includes(label));
+check(hardcodedLabels.length === 0, "客户端 configs/speed.ts 代码里不写死动作中文名（中文名由快照下发）", hardcodedLabels);
+const actionEnum = /export enum ACTION \{([\s\S]*?)\n\}/.exec(read("client/assets/types/animation.ts"))?.[1] ?? "";
+const enumKeys = [...actionEnum.matchAll(/=\s*"([a-z0-9_]+)"/g)].map((item) => item[1]);
+check(
+  enumKeys.join(",") === [...ROLE_ACTIONS, ...MONSTER_ACTIONS.filter((key) => !ROLE_ACTIONS.includes(key))].join(","),
+  "客户端 ACTION 枚举 = 角色 11 键 + 怪物专用 attack",
+  enumKeys.join(","),
+);
 //#endregion
 
 //#region 三、消费点接线
@@ -340,6 +382,20 @@ check(wiring.length === 0, "客户端快照 / 消费点接线判据", wiring.joi
     ),
   };
   check(audit(mutated).some((item) => item.includes("monsterDefaultSpeedRate")), "反向：本地怪物默认倍率表复活 → 判红");
+}
+{
+  // 不接快照下发的中文名 → 判红
+  const mutated = speedSource.replace("  applyLabels(speedSettings.roleActionLabels, raw.roleActionLabels);\n", "");
+  const broken = pureProblems(compileSpeed(mutated));
+  check(broken.length > 0, "反向：不接角色中文名下发 → 判红", broken.join("；") || "居然全绿");
+  compileSpeed(speedSource);
+}
+{
+  // 契约只校验角色键、漏怪物键 → 判红
+  const mutated = speedSource.replace('  checkRate("monsterSpeedRate", "怪物默认动作倍率", MONSTER_ACTION_KEYS);\n', "");
+  const broken = pureProblems(compileSpeed(mutated));
+  check(broken.length > 0, "反向：契约漏怪物 5 键校验 → 判红", broken.join("；") || "居然全绿");
+  compileSpeed(speedSource);
 }
 //#endregion
 

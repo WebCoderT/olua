@@ -117,7 +117,7 @@ export class SkillDto {
   })
   behavior: string;
 
-  @ApiProperty({ description: "施法动作（客户端动画动作键，如 attack_near；空串 = 不播动作）" })
+  @ApiProperty({ description: "施法动作（客户端动画动作键，如 attack_crit；空串 = 不播动作）" })
   action: string;
 
   @ApiPropertyOptional({

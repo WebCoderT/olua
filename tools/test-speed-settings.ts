@@ -7,7 +7,8 @@
  * 盯的口径：
  * 1. 纯函数：`speedRateProblems` / `speedSettingsProblems` 合法 = 空数组；缺键 / 越界 / NaN /
  *    非对象逐项点名，不抛错；
- * 2. 常量：12 个动作键与客户端 `configs/speed.ts` 同序（缺一个动作就会静默退回 1 轮/秒）；
+ * 2. 常量：角色 11 键 / 怪物 5 键与客户端 `configs/speed.ts` 各自同序（缺一个动作就会静默退回 1 轮/秒）；
+ *    中文名由服务端两份权威常量经快照下发，客户端不写死；
  * 3. 服务端落库链路：建表 / 仓储 / service（自检报错、整份校验 + 40000）/ 控制器
  *    （管理端受众、审计类型 speedSettings、operationId）/ 模块注册 / 配置表清单；
  * 4. 快照：DTO 字段 + `build()` 返回键 + 客户端 SNAPSHOT_SECTIONS（三方对读）；
@@ -25,9 +26,12 @@ import path from "node:path";
 import {
   ACTION_SPEED_MAX,
   ACTION_SPEED_MIN,
+  MONSTER_ACTION_LABELS,
+  MONSTER_SPEED_RATE_ACTIONS,
+  ROLE_ACTION_LABELS,
+  ROLE_SPEED_RATE_ACTIONS,
   RUN_SPEED_MAX,
   RUN_SPEED_MIN,
-  SPEED_RATE_ACTIONS,
   WALK_SPEED_MAX,
   WALK_SPEED_MIN,
   speedRateProblems,
@@ -56,42 +60,50 @@ const stripComments = (source: string): string =>
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
 
-const ROLE_KEYS = ["stand", "walk", "run", "attack", "attack_near", "attack_skill_1", "test3", "attack_far", "injured", "a1", "die", "test1"];
+const ROLE_KEYS = ["stand", "walk", "run", "other", "attack_crit", "attack_normal", "attack_jump", "attack_remote", "crouch", "injured", "die"];
+const MONSTER_KEYS = ["stand", "walk", "attack", "injured", "die"];
 
 //#region 一、纯函数：校验器只报问题、不抛错，逐项点名
 
-check(SPEED_RATE_ACTIONS.length === 12, "动作键恰有 12 个", SPEED_RATE_ACTIONS.length);
-check(SPEED_RATE_ACTIONS.join(",") === ROLE_KEYS.join(","), "动作键与客户端 ACTION 同序", [...SPEED_RATE_ACTIONS]);
+check(ROLE_SPEED_RATE_ACTIONS.length === 11, "角色动作键恰有 11 个", ROLE_SPEED_RATE_ACTIONS.length);
+check(ROLE_SPEED_RATE_ACTIONS.join(",") === ROLE_KEYS.join(","), "角色动作键与 role-actions.ts 同序", [...ROLE_SPEED_RATE_ACTIONS]);
+check(MONSTER_SPEED_RATE_ACTIONS.length === 5, "怪物动作键恰有 5 个", MONSTER_SPEED_RATE_ACTIONS.length);
+check(MONSTER_SPEED_RATE_ACTIONS.join(",") === MONSTER_KEYS.join(","), "怪物动作键与 monster-actions.ts 同序", [...MONSTER_SPEED_RATE_ACTIONS]);
+check(ROLE_ACTION_LABELS.attack_remote === "远程攻击" && ROLE_ACTION_LABELS.stand === "站立", "角色中文名取自 HTML 显示名");
+check(MONSTER_ACTION_LABELS.stand === "待机" && MONSTER_ACTION_LABELS.attack === "攻击", "怪物中文名独立定义（与角色不同）");
 check(ACTION_SPEED_MIN === 0.1 && ACTION_SPEED_MAX === 20, "动作速度上下限 = 0.1 / 20", [ACTION_SPEED_MIN, ACTION_SPEED_MAX]);
 check(WALK_SPEED_MIN === 20 && WALK_SPEED_MAX === 400, "走路速度上下限 = 20 / 400", [WALK_SPEED_MIN, WALK_SPEED_MAX]);
 check(RUN_SPEED_MIN === 20 && RUN_SPEED_MAX === 400, "跑步速度上下限 = 20 / 400", [RUN_SPEED_MIN, RUN_SPEED_MAX]);
 
-function validRate(value = 1): Record<string, number> {
+function validRate(actions: readonly string[], value = 1): Record<string, number> {
   const rate: Record<string, number> = {};
-  for (const action of ROLE_KEYS) rate[action] = value;
+  for (const action of actions) rate[action] = value;
   return rate;
 }
+const roleRate = (value = 1) => validRate(ROLE_KEYS, value);
+const monsterRate = (value = 2) => validRate(MONSTER_KEYS, value);
 
 function validSettings(): Record<string, unknown> {
-  return { roleSpeedRate: validRate(1), monsterSpeedRate: validRate(2), walkSpeed: 64, runSpeed: 128 };
+  return { roleSpeedRate: roleRate(1), monsterSpeedRate: monsterRate(2), walkSpeed: 64, runSpeed: 128 };
 }
 
-check(speedRateProblems("角色动作速度", validRate()).length === 0, "合法动作表 → 无问题");
+check(speedRateProblems("角色动作速度", roleRate(), ROLE_SPEED_RATE_ACTIONS).length === 0, "合法角色动作表 → 无问题");
+check(speedRateProblems("怪物默认动作速度", monsterRate(), MONSTER_SPEED_RATE_ACTIONS).length === 0, "合法怪物动作表 → 无问题");
 check(speedSettingsProblems(validSettings()).length === 0, "合法整份配置 → 无问题");
 check(speedSettingsProblems(null).length === 1, "null → 报「必须是对象」", speedSettingsProblems(null));
 check(speedSettingsProblems([]).length === 1, "数组 → 报「必须是对象」", speedSettingsProblems([]));
 check(speedSettingsProblems({}).length > 0, "空对象 → 缺键报问题");
 check(
-  speedSettingsProblems({ ...validSettings(), roleSpeedRate: { ...validRate(), attack_far: 0 } }).some((item) => item.includes("attack_far")),
-  "动作速度 0 → 点名 attack_far（0.1 下限）",
+  speedSettingsProblems({ ...validSettings(), roleSpeedRate: { ...roleRate(), attack_normal: 0 } }).some((item) => item.includes("attack_normal")),
+  "角色动作速度 0 → 点名 attack_normal（0.1 下限）",
 );
 check(
-  speedSettingsProblems({ ...validSettings(), monsterSpeedRate: { ...validRate(), die: 99 } }).some((item) => item.includes("die")),
-  "动作速度 99 → 点名越上限",
+  speedSettingsProblems({ ...validSettings(), monsterSpeedRate: { ...monsterRate(), die: 99 } }).some((item) => item.includes("die")),
+  "怪物动作速度 99 → 点名越上限",
 );
 check(
-  speedSettingsProblems({ ...validSettings(), monsterSpeedRate: { ...validRate(), stand: Number.NaN } }).some((item) => item.includes("stand")),
-  "动作速度 NaN → 点名",
+  speedSettingsProblems({ ...validSettings(), monsterSpeedRate: { ...monsterRate(), stand: Number.NaN } }).some((item) => item.includes("stand")),
+  "怪物动作速度 NaN → 点名",
 );
 check(
   speedSettingsProblems({ ...validSettings(), walkSpeed: 10 }).some((item) => item.includes("走路速度")),
@@ -106,10 +118,10 @@ check(
   "数字字符串可行（DTO whitelist 前会转数）",
 );
 {
-  const { attack_far, ...missing } = validRate();
-  void attack_far;
+  const { attack_normal, ...missing } = roleRate();
+  void attack_normal;
   check(
-    speedRateProblems("角色动作速度", missing).some((item) => item.includes("attack_far")),
+    speedRateProblems("角色动作速度", missing, ROLE_SPEED_RATE_ACTIONS).some((item) => item.includes("attack_normal")),
     "缺一个动作键 → 点名缺的键（不许静默继承）",
   );
 }
@@ -230,7 +242,10 @@ function audit(sources: Sources): string[] {
   need("RealtimePlayerAppearance 不再有 sr 字段", protocolAppearance.length > 0 && !/\bsr\?:/.test(protocolAppearance));
 
   // —— 客户端接线 ——
-  need("客户端 speed.ts 承接快照字段（roleSpeedRate/monsterSpeedRate/walkSpeed/runSpeed）", /interface SpeedSettingsRuntime \{[\s\S]*?roleSpeedRate: SpeedRate;[\s\S]*?monsterSpeedRate: SpeedRate;[\s\S]*?walkSpeed: number;[\s\S]*?runSpeed: number;/.test(sources.clientSpeed));
+  need(
+    "客户端 speed.ts 承接快照字段（角色 / 怪物速率 + 中文名 + 走跑速度）",
+    /interface SpeedSettingsRuntime \{[\s\S]*?roleSpeedRate: SpeedRate;[\s\S]*?monsterSpeedRate: SpeedRate;[\s\S]*?roleActionLabels: Record<string, string>;[\s\S]*?monsterActionLabels: Record<string, string>;[\s\S]*?walkSpeed: number;[\s\S]*?runSpeed: number;/.test(sources.clientSpeed),
+  );
   need("applyConfigSnapshot 调 applySpeedSettings 且在 applyContentSnapshot 之前", (() => {
     const a = sources.clientApply.indexOf("applySpeedSettings(snapshot.speedSettings)");
     const b = sources.clientApply.indexOf("applyContentSnapshot(snapshot)");
@@ -248,7 +263,16 @@ function audit(sources: Sources): string[] {
   // —— 本地库导出的 config-sync.sql 带 speed_settings 行 ——
   need("config-sync.sql 头部表清单含 speed_settings", /-- tables:[^\n]*\bspeed_settings\b/.test(sources.configSyncSql));
   need("config-sync.sql 头部 counts 含 speed_settings=1", /-- counts:[^\n]*\bspeed_settings=1\b/.test(sources.configSyncSql));
-  need("config-sync.sql 插入 speed_settings 行（角色 / 怪物倍率 + 走跑速度）", /INSERT INTO "speed_settings"[^\n]*role_speed_rate"[^\n]*/.test(sources.configSyncSql) && /"speed_settings" \("id", "monster_speed_rate", "role_speed_rate", "run_speed", "updated_at", "walk_speed"\) VALUES \(1, '[^']*"attack_near":2[^']*', '[^']*"attack_near":4[^']*', \d+, \d+, \d+\);/.test(sources.configSyncSql));
+  const speedRow = /INSERT INTO "speed_settings"[^\n]*/.exec(sources.configSyncSql)?.[0] ?? "";
+  const rowRates = [...speedRow.matchAll(/'(\{[^']*\})'/g)].map((item) => JSON.parse(item[1]) as Record<string, number>);
+  need(
+    "config-sync.sql 插入 speed_settings 行（角色 11 键 / 怪物 5 键倍率 + 走跑速度）",
+    /"speed_settings" \("id", "monster_speed_rate", "role_speed_rate", "run_speed", "updated_at", "walk_speed"\) VALUES \(1, '[^']*', '[^']*', \d+, \d+, \d+\);/.test(speedRow) &&
+      rowRates.length === 2 &&
+      Object.keys(rowRates[0]).join(",") === MONSTER_KEYS.join(",") &&
+      Object.keys(rowRates[1]).join(",") === ROLE_KEYS.join(","),
+    rowRates.map((rate) => Object.keys(rate).join(",")),
+  );
   const runtimeRow = /INSERT INTO "runtime_params"[^\n]*/.exec(sources.configSyncSql)?.[0] ?? "";
   need("config-sync.sql 的 runtime_params.auto_battle 不再含 walkSpeed / runSpeed", runtimeRow.length > 0 && !/\\?"walkSpeed\\?"/.test(runtimeRow) && !/\\?"runSpeed\\?"/.test(runtimeRow));
 
@@ -297,10 +321,12 @@ check(
   "客户端走路速度上下限同值",
 );
 check(/export const RUN_SPEED_MIN = 20;/.test(clientSpeed) && /export const RUN_SPEED_MAX = 400;/.test(clientSpeed), "客户端跑步速度上下限同值");
-const clientKeys = /export const SPEED_RATE_ACTION_KEYS: ACTION\[\] = \[([\s\S]*?)\];/.exec(clientSpeed)?.[1] ?? "";
-const clientKeyNames = [...clientKeys.matchAll(/ACTION\.([A-Z0-9_]+)/g)].map((item) => item[1].toLowerCase());
-const normalized = clientKeyNames.map((name) => (name === "attack_skill_1" ? "attack_skill_1" : name));
-check(normalized.join(",") === ROLE_KEYS.join(",") || clientKeyNames.join(",") === ROLE_KEYS.map((key) => key.toUpperCase()).join(",").toLowerCase(), "客户端动作键与服务端同序（12 个）", clientKeyNames);
+const parseClientKeys = (name) => {
+  const body = new RegExp(`export const ${name}: ACTION\\[\\] = \\[([\\s\\S]*?)\\];`).exec(clientSpeed)?.[1] ?? "";
+  return [...body.matchAll(/ACTION\.([A-Z0-9_]+)/g)].map((item) => item[1].toLowerCase());
+};
+check(parseClientKeys("ROLE_ACTION_KEYS").join(",") === ROLE_KEYS.join(","), "客户端角色 11 键与服务端同序", parseClientKeys("ROLE_ACTION_KEYS"));
+check(parseClientKeys("MONSTER_ACTION_KEYS").join(",") === MONSTER_KEYS.join(","), "客户端怪物 5 键与服务端同序", parseClientKeys("MONSTER_ACTION_KEYS"));
 //#endregion
 
 //#region 四、反证（判据自身必须判红）

@@ -174,7 +174,7 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 
 - `<IconField mode="image" rootDir="item" value={form.icon} onChange={…}/>` —— 单图（药品 / 物品 / 装备图标、技能与状态图标、部位底图）；
 - `<IconField mode="atlas" rootDir="equipment/clothes/out" …/>` —— 一套动画（称号 `title`、战魂 `soul`、NPC `npc`、内观 `equipment/clothes/in`、外观 `equipment/clothes/out`、技能特效 `effect/skill`、状态特效 `effect/status`、时装三件套）。
-- `mode="atlas"` 的「一套」= `rootDir` 之下的**第一段**，所以 `equipment/clothes/out/001` 不会拆成 `001/a1` 让运营去选动作。
+- `mode="atlas"` 的「一套」= `rootDir` 之下的**第一段**，所以 `equipment/clothes/out/001` 不会拆成 `001/attack_remote` 让运营去选动作。
 - **图标 / 动画字段别自己拼输入框 + 弹窗**：还要处理 `anyPickerOpen()` 的 Esc 放行，漏了就是「关选择器顺带把编辑弹窗关了」（弹窗嵌套时两个 Modal 各挂一个 window 监听，外层先注册先收到）。计数在 `components/pickerStack.ts`，`IconField` / `ImagePicker` / `EntityPicker` 各自登记，调用方只问 `anyPickerOpen()`。
 
 **物品 / 装备 / 技能 / 怪物 / NPC 的 id 字段一律用 `EntityPickButton`**（`components/entity/EntityPickButton.tsx`，#648 / #651）：图标 + 名字 + 一行说明的按钮，点开就是 `EntityPicker`（搜索 + 分组 + 网格）。**不许再让运营手填 `drug_hp_1` 这类 id，也不要用 2000 项的原生 `<select>`**：

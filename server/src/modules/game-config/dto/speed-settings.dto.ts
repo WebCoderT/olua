@@ -1,6 +1,8 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { IsInt, IsNumber, Max, Min, ValidateNested } from "class-validator";
+import { ROLE_ACTION_LABELS } from "../../../common/constants/role-actions";
+import { MONSTER_ACTION_LABELS } from "../../../common/constants/monster-actions";
 import {
   ACTION_SPEED_MAX,
   ACTION_SPEED_MIN,
@@ -11,106 +13,151 @@ import {
 } from "../../../common/constants/speed-settings";
 
 /**
- * 角色 / 怪物的一张动作速度表（每个动作一个「每秒循环次数」）
+ * 角色动作速度表（每个动作一个「每秒循环次数」）
  *
- * 键名与客户端 `types/animation.ACTION` 逐字一致（动作枚举值）；字段逐个列出而不是
- * `Record<string, number>`：管理端表单 / 客户端契约都要按这 12 个键逐一校验，写成自由
- * 对象等于让「少配一个动作」静默退回 1 轮/秒。
+ * 键集与中文名唯一权威在 `common/constants/role-actions.ts`，与怪物表（`MonsterSpeedRateDto`）
+ * 独立：角色 11 段、各自资源顺序不同。字段逐个列出而不是 `Record<string, number>`：
+ * 管理端表单 / 客户端契约要按这 11 个键逐一校验，写成自由对象等于让「少配一个动作」静默退回 1 轮/秒。
  */
-export class SpeedRateDto {
-  @ApiProperty({ description: "站立（每秒循环次数，4 帧/轮）", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "站立速度必须是数字" })
+export class RoleSpeedRateDto {
+  @ApiProperty({ description: `${ROLE_ACTION_LABELS.stand}（每秒循环次数）`, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.stand}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
   stand: number;
 
-  @ApiProperty({ description: "走路（每秒循环次数）", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "走路速度必须是数字" })
+  @ApiProperty({ description: `${ROLE_ACTION_LABELS.walk}（每秒循环次数）`, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.walk}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
   walk: number;
 
-  @ApiProperty({ description: "跑动（每秒循环次数）", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "跑动速度必须是数字" })
+  @ApiProperty({ description: `${ROLE_ACTION_LABELS.run}（每秒循环次数）`, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.run}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
   run: number;
 
-  @ApiProperty({ description: "攻击（怪物专用动作）", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "攻击速度必须是数字" })
+  @ApiProperty({ description: `${ROLE_ACTION_LABELS.other}（每秒循环次数）`, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.other}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
-  attack: number;
+  other: number;
 
-  @ApiProperty({ description: "近战攻击", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 4 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "近战攻击速度必须是数字" })
+  @ApiProperty({ description: ROLE_ACTION_LABELS.attack_crit, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 4 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.attack_crit}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
-  attack_near: number;
+  attack_crit: number;
 
-  @ApiProperty({ description: "技能攻击（动作 1）", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "技能攻击速度必须是数字" })
+  @ApiProperty({ description: ROLE_ACTION_LABELS.attack_normal, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 4 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.attack_normal}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
-  attack_skill_1: number;
+  attack_normal: number;
 
-  @ApiProperty({ description: "攻击 2（test3）", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "攻击 2 速度必须是数字" })
+  @ApiProperty({ description: ROLE_ACTION_LABELS.attack_jump, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.attack_jump}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
-  test3: number;
+  attack_jump: number;
 
-  @ApiProperty({ description: "释放技能 / 法师攻击 / 道士攻击", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 4 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "施法速度必须是数字" })
+  @ApiProperty({ description: ROLE_ACTION_LABELS.attack_remote, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.attack_remote}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
-  attack_far: number;
+  attack_remote: number;
 
-  @ApiProperty({ description: "受伤", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "受伤速度必须是数字" })
+  @ApiProperty({ description: ROLE_ACTION_LABELS.crouch, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.crouch}速度必须是数字` })
+  @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
+  @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
+  crouch: number;
+
+  @ApiProperty({ description: ROLE_ACTION_LABELS.injured, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.injured}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
   injured: number;
 
-  @ApiProperty({ description: "动作 A1", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "A1 速度必须是数字" })
-  @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
-  @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
-  a1: number;
-
-  @ApiProperty({ description: "死亡", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "死亡速度必须是数字" })
+  @ApiProperty({ description: ROLE_ACTION_LABELS.die, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ROLE_ACTION_LABELS.die}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
   die: number;
+}
 
-  @ApiProperty({ description: "测试动作（test1）", minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: "测试动作速度必须是数字" })
+/**
+ * 怪物动作速度表（5 段，键集 / 中文名 / 帧段顺序见 `common/constants/monster-actions.ts`）
+ *
+ * 与角色完全分开：怪物素材没有角色的 11 段，只有这 5 段有帧；#1251 起普攻与技能施法
+ * 统一播 `attack` 段。
+ */
+export class MonsterSpeedRateDto {
+  @ApiProperty({ description: MONSTER_ACTION_LABELS.stand, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${MONSTER_ACTION_LABELS.stand}速度必须是数字` })
   @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
   @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
-  test1: number;
+  stand: number;
+
+  @ApiProperty({ description: MONSTER_ACTION_LABELS.walk, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${MONSTER_ACTION_LABELS.walk}速度必须是数字` })
+  @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
+  @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
+  walk: number;
+
+  @ApiProperty({ description: MONSTER_ACTION_LABELS.attack, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 2 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${MONSTER_ACTION_LABELS.attack}速度必须是数字` })
+  @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
+  @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
+  attack: number;
+
+  @ApiProperty({ description: MONSTER_ACTION_LABELS.injured, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 2 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${MONSTER_ACTION_LABELS.injured}速度必须是数字` })
+  @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
+  @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
+  injured: number;
+
+  @ApiProperty({ description: MONSTER_ACTION_LABELS.die, minimum: ACTION_SPEED_MIN, maximum: ACTION_SPEED_MAX, example: 1 })
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${MONSTER_ACTION_LABELS.die}速度必须是数字` })
+  @Min(ACTION_SPEED_MIN, { message: `动作速度不能小于 ${ACTION_SPEED_MIN} 轮/秒` })
+  @Max(ACTION_SPEED_MAX, { message: `动作速度不能超过 ${ACTION_SPEED_MAX} 轮/秒` })
+  die: number;
 }
 
 /** 动作速度与移动速度（GET / PUT 的响应；快照 `speedSettings` 段同形） */
 export class SpeedSettingsDto {
   @ApiProperty({
     description:
-      "角色各动作的基础倍率（每秒循环次数）。技能配置了按等级的 `actionSpeeds` 时技能速度优先，" +
+      "角色各动作的基础倍率（每秒循环次数，11 段）。技能配置了按等级的 `actionSpeeds` 时技能速度优先，" +
       "未配置 / 0 的动作继承这里的值；所有玩家共用这一份（不再按角色存档下发）",
-    type: SpeedRateDto,
+    type: RoleSpeedRateDto,
   })
   @ValidateNested()
-  @Type(() => SpeedRateDto)
-  roleSpeedRate: SpeedRateDto;
+  @Type(() => RoleSpeedRateDto)
+  roleSpeedRate: RoleSpeedRateDto;
 
   @ApiProperty({
-    description:
-      "怪物各动作的默认倍率（每秒循环次数）。怪物表现行的 `speed_rate` 逐怪覆盖，缺键继承这里的值",
-    type: SpeedRateDto,
+    description: "怪物各动作的默认倍率（每秒循环次数，5 段）。怪物表现行的 `speed_rate` 逐怪覆盖，缺键继承这里的值",
+    type: MonsterSpeedRateDto,
   })
   @ValidateNested()
-  @Type(() => SpeedRateDto)
-  monsterSpeedRate: SpeedRateDto;
+  @Type(() => MonsterSpeedRateDto)
+  monsterSpeedRate: MonsterSpeedRateDto;
+
+  @ApiProperty({
+    description: "角色动作键 → 中文名（唯一权威 `common/constants/role-actions.ts`，随快照下发客户端）",
+    additionalProperties: { type: "string" },
+    example: { stand: "站立", attack_remote: "远程攻击" },
+  })
+  roleActionLabels: Record<string, string>;
+
+  @ApiProperty({
+    description: "怪物动作键 → 中文名（唯一权威 `common/constants/monster-actions.ts`，随快照下发客户端）",
+    additionalProperties: { type: "string" },
+    example: { stand: "待机", attack: "攻击" },
+  })
+  monsterActionLabels: Record<string, string>;
 
   @ApiProperty({
     description: "走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；技能移速加成在此之上叠加",
@@ -141,19 +188,19 @@ export class SpeedSettingsDto {
 /**
  * 整份提交速度配置（PUT 全量替换）
  *
- * 不走部分更新：角色 / 怪物动作表是「12 个键一份」的整表，只改一半键等于让另一半
- * 悄悄退回 1 轮/秒；整份提交 + 整份校验，任何一项不合法都不落库。
+ * 不走部分更新：角色 11 段、怪物 5 段各自整表提交 + 整份校验，
+ * 任何一项不合法都不落库（少配一个键等于让它悄悄退回 1 轮/秒）。
  */
 export class UpdateSpeedSettingsDto {
-  @ApiProperty({ description: "角色各动作的基础倍率（整份）", type: SpeedRateDto })
+  @ApiProperty({ description: "角色各动作的基础倍率（整份，11 段）", type: RoleSpeedRateDto })
   @ValidateNested()
-  @Type(() => SpeedRateDto)
-  roleSpeedRate: SpeedRateDto;
+  @Type(() => RoleSpeedRateDto)
+  roleSpeedRate: RoleSpeedRateDto;
 
-  @ApiProperty({ description: "怪物各动作的默认倍率（整份）", type: SpeedRateDto })
+  @ApiProperty({ description: "怪物各动作的默认倍率（整份，5 段）", type: MonsterSpeedRateDto })
   @ValidateNested()
-  @Type(() => SpeedRateDto)
-  monsterSpeedRate: SpeedRateDto;
+  @Type(() => MonsterSpeedRateDto)
+  monsterSpeedRate: MonsterSpeedRateDto;
 
   @ApiProperty({ description: "走路速度（像素/秒）", minimum: WALK_SPEED_MIN, maximum: WALK_SPEED_MAX, example: 64 })
   @IsInt({ message: "走路速度必须是整数" })

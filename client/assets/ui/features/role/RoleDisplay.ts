@@ -484,7 +484,7 @@ export default class RoleDisplay extends Component {
     this.updateAnimationPlay();
     // 兜底解锁：`speedRate` 是「这段动画每秒循环几次」（见 configs/animation.speedRate /
     // AnimationHelper.loopRateOf），所以一段动作的时长 = `1 / speedRate`，#1769 起按这个算。
-    // 旧写法把循环数直接当秒数（`(rate + 余量) × 1000`，attack_far=4 → 5 秒）—— 那段锁在
+    // 旧写法把循环数直接当秒数（`(rate + 余量) × 1000`，attack_normal=4 → 5 秒）—— 那段锁在
     // `SkillManager.tryCast` 里排在冷却判定**之前**、且同动作的技能共用，于是「所有技能都像
     // 有几秒冷却」。动作锁一律跟随动画（#1749 起不再有可配的 castLockMs）
     // #2389：技能配了动作速度就走技能速度（与 RoleAppearance 实际播放的速率同一个判据）

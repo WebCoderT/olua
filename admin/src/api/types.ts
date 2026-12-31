@@ -456,26 +456,79 @@ export const SKILL_BEHAVIOR_LABELS: Record<string, string> = {
 };
 
 /**
+ * 角色 / 怪物动作中文名（**唯一权威在服务端**，管理端与客户端读同一份）
+ *
+ * - 角色 11 段：`server/src/common/constants/role-actions.ts` → 快照 `speedSettings.roleActionLabels`
+ * - 怪物 5 段：`server/src/common/constants/monster-actions.ts` → 快照 `speedSettings.monsterActionLabels`
+ *
+ * 两套资源的键集、中文名、帧段顺序各自独立；本文件只放首屏镜像，登录后
+ * `ensureGameData()` 会用服务端快照原地覆写（对象引用恒定，避免多处手写漂移）。
+ */
+export const ROLE_ACTION_LABELS: Record<string, string> = {
+  stand: "站立",
+  walk: "行走",
+  run: "奔跑",
+  other: "其他",
+  attack_crit: "暴击",
+  attack_normal: "普通攻击",
+  attack_jump: "跳跃攻击",
+  attack_remote: "远程攻击",
+  crouch: "蹲下",
+  injured: "受击 / 后仰",
+  die: "倒地",
+};
+
+export const MONSTER_ACTION_LABELS: Record<string, string> = {
+  stand: "待机",
+  walk: "行走",
+  attack: "攻击",
+  injured: "受击",
+  die: "死亡",
+};
+
+/** 快照到达后原地覆写两套中文名（保持对象引用恒定） */
+export function applyActionLabels(
+  role?: Record<string, string>,
+  monster?: Record<string, string>,
+): void {
+  for (const [key, value] of Object.entries(role ?? {})) {
+    if (typeof value === "string" && value) ROLE_ACTION_LABELS[key] = value;
+  }
+  for (const [key, value] of Object.entries(monster ?? {})) {
+    if (typeof value === "string" && value) MONSTER_ACTION_LABELS[key] = value;
+  }
+}
+
+/** 角色动作中文名（兼容旧引用） */
+export const SKILL_ACTION_LABELS = ROLE_ACTION_LABELS;
+
+/**
  * 施法动作下拉项（#1166；键 = 客户端 `types/animation.ts` 的 `ACTION` 枚举，**逐值一致**）
  *
- * 以前是自由文本输入，填错动作键客户端就不播动画（还不报错）；改下拉后配错的可能性归零。
- * `die`（死亡）不当施法动作，不进下拉 —— 配它等于让角色当场躺下。
+ * 显示名直接取 `ROLE_ACTION_LABELS` / `MONSTER_ACTION_LABELS`（服务端权威）；以前是自由文本输入，
+ * 填错动作键客户端就不播动画（还不报错），改下拉后配错的可能性归零。
+ * `die` 不当施法动作，不进下拉 —— 配它等于让角色当场躺下。
  */
 export const SKILL_ACTION_OPTIONS: readonly { value: string; label: string; hint: string }[] = [
   { value: "", label: "（不播动作）", hint: "释放时不改变角色动画" },
-  { value: "stand", label: "stand · 站立", hint: "原地施法，多数持续型技能用它" },
+  { value: "stand", hint: "原地施法，多数持续型技能用它" },
   // #1251：怪物普攻与施法统一播 attack 段（怪物攻击不区分远近动画），不再读此字段
-  { value: "attack", label: "attack · 攻击（怪物段）", hint: "怪物素材的攻击动作；怪物技能统一播它" },
-  { value: "attack_near", label: "attack_near · 近战攻击", hint: "挥砍动作（角色专用）" },
-  { value: "attack_skill_1", label: "attack_skill_1 · 技能攻击 1", hint: "重击类技能动作（角色专用）" },
-  { value: "attack_far", label: "attack_far · 远程攻击", hint: "法师 / 道士施法动作（角色专用）" },
-  { value: "a1", label: "a1 · 特殊动作 A", hint: "角色素材有段；怪物素材包没有，配了不播" },
-  { value: "test1", label: "test1 · 测试动作 1", hint: "素材试验帧" },
-  { value: "test3", label: "test3 · 测试动作 3", hint: "素材试验帧" },
-  { value: "walk", label: "walk · 走路", hint: "一般不当施法动作" },
-  { value: "run", label: "run · 跑动", hint: "一般不当施法动作（怪物素材无此段）" },
-  { value: "injured", label: "injured · 受伤", hint: "一般不当施法动作" },
-];
+  { value: "attack", hint: "怪物素材的攻击动作；怪物技能统一播它" },
+  { value: "attack_crit", hint: "近战挥砍动作（角色专用，普通攻击段）" },
+  { value: "attack_normal", hint: "普通攻击段（角色专用，帧 264-325）" },
+  { value: "attack_jump", hint: "跳跃攻击段（角色专用，帧 328-391）" },
+  { value: "attack_remote", hint: "远程攻击段（角色专用，帧 392-453；怪物素材包没有）" },
+  { value: "other", hint: "其他（每方向 1 帧素材试验段）" },
+  { value: "crouch", hint: "蹲下（每方向 2 帧素材试验段）" },
+  { value: "walk", hint: "一般不当施法动作" },
+  { value: "run", hint: "一般不当施法动作（怪物素材无此段）" },
+  { value: "injured", hint: "一般不当施法动作" },
+].map((option) => ({
+  ...option,
+  label: option.value
+    ? (ROLE_ACTION_LABELS[option.value] ?? MONSTER_ACTION_LABELS[option.value] ?? option.value)
+    : "（不播动作）",
+}));
 
 /** 状态来源 */
 export const STATUS_SOURCE_LABELS: Record<string, string> = {

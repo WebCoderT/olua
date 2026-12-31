@@ -312,7 +312,7 @@ async function startApp() {
         mpCosts: [9, 8],
         upgradeLevelReqs: [0, 10],
         distance: 88,
-        action: "attack_near",
+        action: "attack_crit",
         pushDistance: 120,
         pushChance: 1,
         critRate: 0.5,
@@ -371,7 +371,7 @@ async function startApp() {
       "伤害系数可按等级配多档（1.5 / 2），倍率本身保留",
       JSON.stringify(basic.damageCoefficients),
     );
-    check(basic.distance === 88 && basic.action === "attack_near", "距离 / 动作仍可配（它们不在锁死列表里）", `${basic.distance}/${basic.action}`);
+    check(basic.distance === 88 && basic.action === "attack_crit", "距离 / 动作仍可配（它们不在锁死列表里）", `${basic.distance}/${basic.action}`);
     // 动作伴随特效（#1755）：基础攻击不再被清 0 —— 配了就落库、回执也带记录
     check(
       basic.effect && basic.effect.id === BASIC_EFFECT_ID && basic.effect.name === "普攻特效探针",
@@ -889,7 +889,7 @@ async function startApp() {
         category: "0",
         targetType: "1",
         behavior: "attack",
-        action: "attack_near",
+        action: "attack_crit",
         distance: 80,
         castAudio: "audio/skill-1019.wav",
         damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1 }],

@@ -45,13 +45,13 @@ type ImageCatalog = { images: string[]; source: "list" | "manifest"; index: Cata
  * ## 动画模式怎么定「一套」
  * 动画在磁盘上有几种形态，但**对运营来说都是「这个角色 / 称号的那一套」**：
  * - `title/13009/13009.png`（Cocos 图集目录约定）；
- * - `equipment/clothes/out/001/a1/a1.png`（老外观按动作分子目录，一个动作一套图集）；
+ * - `equipment/clothes/out/001/attack_remote/attack_remote.png`（老外观按动作分子目录，一个动作一套图集）；
  * - `equipment/clothes/0000002/out.png` + `.plist`（新套装一目录，目录内固定 `icon` / `in` / `out`）。
  *
  * 所以要靠清单反推「一套」得写多种规则 —— 不如直接用**调用方给的锚点**：
  * `rootDir` 之下的**第一段**就是一套（`equipment/clothes/out` + `001` → `equipment/clothes/out/001`，
  * 或 `equipment/clothes` + `0000002` + `leafName="out"` → `equipment/clothes/0000002/out`）。
- * 一条规则覆盖各种形态，也不会把 `001/a1` 这种内部动作目录漏给运营去选。
+ * 一条规则覆盖各种形态，也不会把 `001/attack_remote` 这种内部动作目录漏给运营去选。
  * 因此动画模式下 `rootDir` 是必填的（没有锚点就无从切段，退化成图标模式的行为）。
  */
 export type ImagePickMode = "image" | "atlas";
@@ -223,8 +223,8 @@ function ImagePickerList({
    * - 调用方给 `values`：一项 = 一个 key，原样用（服务端已经按「.plist + 同名 .png 成对」筛过）；
    * - 图标模式：一项 = 一个清单项，选中值就是它；
    * - 动画模式：一项 = `rootDir` 下的一套（按第一段归并、去重），选中值是**锚点 + 第一段**。
-   *   归并是必须的 —— 否则外观 `equipment/clothes/out/001` 会铺出几十个动作目录（`001/a1`、
-   *   `001/attack_far` …）让运营以为要挑其中一个。
+   *   归并是必须的 —— 否则外观 `equipment/clothes/out/001` 会铺出几十个动作目录（`001/attack_remote`、
+   *   `001/attack_normal` …）让运营以为要挑其中一个。
    * - 给了 `leafName`：「一套一目录」的新布局（`equipment/clothes/<套装>/<leafName>`），
    *   只保留末段等于 `leafName` 的图，选中值拼回完整路径，名字显示套装目录。
    */

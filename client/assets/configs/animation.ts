@@ -54,7 +54,7 @@ export function isBlankFrame(width: number, height: number, maxArea: number): bo
 }
 
 // 角色动作顺序
-const roleActions: ACTION[] = [ACTION.STAND, ACTION.WALK, ACTION.RUN, ACTION.TEST1, ACTION.ATTACK_NEAR, ACTION.ATTACK_SKILL_1, ACTION.TEST3, ACTION.ATTACK_FAR, ACTION.INJURED, ACTION.A1, ACTION.DIE];
+const roleActions: ACTION[] = [ACTION.STAND, ACTION.WALK, ACTION.RUN, ACTION.OTHER, ACTION.ATTACK_CRIT, ACTION.ATTACK_JUMP, ACTION.CROUCH, ACTION.ATTACK_NORMAL, ACTION.INJURED, ACTION.ATTACK_REMOTE, ACTION.DIE];
 
 // 动画长度（动作+方向）
 const roleSpriteFrameLength: AnimationLength = {
@@ -62,14 +62,14 @@ const roleSpriteFrameLength: AnimationLength = {
   [ACTION.WALK]: 8,
   [ACTION.RUN]: 8,
   [ACTION.ATTACK]: 0, // 怪物专用动作（#1247），角色素材没有这段
-  [ACTION.ATTACK_NEAR]: 8,
-  [ACTION.ATTACK_SKILL_1]: 8,
-  [ACTION.TEST3]: 8,
-  [ACTION.ATTACK_FAR]: 8,
+  [ACTION.ATTACK_CRIT]: 8,
+  [ACTION.ATTACK_JUMP]: 8,
+  [ACTION.CROUCH]: 8,
+  [ACTION.ATTACK_NORMAL]: 8,
   [ACTION.INJURED]: 2,
-  [ACTION.A1]: 8,
+  [ACTION.ATTACK_REMOTE]: 8,
   [ACTION.DIE]: 8,
-  [ACTION.TEST1]: 1,
+  [ACTION.OTHER]: 1,
 };
 
 /**
@@ -82,8 +82,8 @@ const roleSpriteFrameLength: AnimationLength = {
  *   技能配置的 action 字段对怪物不参与演出）
  * - injured: 每方向 2 帧，方向间隔 2（240-255 段连续排布）
  * - die: 每方向 10 帧，方向间隔 10（260-339 段）
- * 素材包没有 attack_near 等（attack_near 与 attack 段是两回事：前者角色专用攻击动作，
- * 怪物素材包没有它的帧）与 test/a1 动作的帧，不进映射表——
+ * 素材包没有 attack_crit 等（attack_crit 与 attack 段是两回事：前者角色专用攻击动作，
+ * 怪物素材包没有它的帧）与 test/attack_remote 动作的帧，不进映射表——
  * 播放这些动作时引擎侧没有对应片段，MonsterAI.playAction 会回退成待机；
  * 个别包缺段（如怪物 27 没有走路段）时该动作同样自动回退。
  */
@@ -125,16 +125,34 @@ export function getAnimationName(action: ACTION, direction: DIRECTION): keyof An
 }
 
 /**
- * 是否攻击类动作（`attack` / `attack_near` / `attack_far` / `attack_skill_1`）
+ * 技能一次性演出动作（attack* 与 `attack_remote` 远程攻击 / `other` 其他 / `crouch` 蹲下）
  *
- * 攻击类动作按「**硬切重播**」播放（见 RoleAppearance.play）：动作时长由 speedRate 决定，
- * `attack_near` / `attack_far` 是 4 轮/秒 = 整段仅 0.25s，0.2s 的 crossFade 会把动作淡入淡出吃掉
+ * 这类动作按「**硬切重播**」播放（见 RoleAppearance.play），并在播放时按技能等级配的
+ * `actionSpeeds` 设 `AnimationState.speed`；动作时长由 speedRate 决定，
+ * `attack_crit` / `attack_normal` 是 4 轮/秒 = 整段仅 0.25s，0.2s 的 crossFade 会把动作淡入淡出吃掉
  * 大半；而且引擎 CrossFade 对「仍在 managedStates 里的同名状态」不会重新 `play()`（时间不归零），
- * 连续施法共用同一个 action（如多个技能都配 attack_near）时看起来只播了一个动作、像动作锁没生效。
- * 口径与 RoleAppearance 的 FINISHED 回调 `name.includes("attack")`（解攻击锁）保持一致。
+ * 连续施法共用同一个 action 时看起来只播了一个动作、像动作锁没生效。
+ *
+ * 以前只认 `startsWith("attack")`，把法师技能用的 `attack_remote`（远程攻击）漏在外面：它走
+ * `crossFade(0.2)`（与整段动作同长，几乎看不到动作），且 `applyActionSpeed` 不被调用，
+ * 技能表按等级配的动作速度对 `attack_remote` 完全不生效、FINISHED 也不解攻击锁。
+ * 现在与 `SKILL_ACTION_OPTIONS` 里所有一次性演出动作同口径，隐藏/移动/状态动作不在其中。
  */
+const SKILL_PLAY_ACTIONS: readonly ACTION[] = [
+  ACTION.ATTACK, ACTION.ATTACK_CRIT, ACTION.ATTACK_NORMAL, ACTION.ATTACK_JUMP,
+  ACTION.ATTACK_REMOTE, ACTION.CROUCH, ACTION.OTHER,
+];
+
 export function isAttackAction(action: ACTION): boolean {
-  return action.startsWith("attack");
+  return SKILL_PLAY_ACTIONS.indexOf(action) >= 0;
+}
+
+/** 动画片段名是否属于技能演出动作（片段名格式 `${action}_${direction}`） */
+export function isAttackActionName(animationName: string): boolean {
+  for (const action of SKILL_PLAY_ACTIONS) {
+    if (animationName.startsWith(`${action}_`)) return true;
+  }
+  return false;
 }
 
 /**
@@ -220,9 +238,14 @@ monsterActionSpecs.forEach((spec) => {
  * 方向之间按 `frameStride` 跳开（不足 stride 的尾数是被排除的空帧），动作段之间也留空号。
  * 与 `monsterActionSpecs` 同构，0 起计数；`role/girl` 的 +600 全局帧号由 animationFrameBases 减掉。
  *
- * 动作名映射到现有 ACTION 枚举（与装备预览里的 11 段一致）：
- * - `TEST1` = 其他（每方向 1 帧）；`TEST3` = 蹲下（每方向 2 帧）；
- * - `ATTACK_FAR` = 蓄力攻击；`ATTACK_SKILL_1` = 跳跃攻击；`A1` = 远程攻击。
+ * 动作名映射到现有 ACTION 枚举，中文名按 `整理后的所有数据/装备预览.html` 中
+ * `atlas.acts` 实际显示的名称定版（去掉帧号区间；管理端 `SKILL_ACTION_LABELS` /
+ * `SKILL_ACTION_OPTIONS` / `ROLE_REFERENCES` 同以此为准，按帧号区间逐段核对过）：
+ * - `STAND` = 站立（000-059）；`WALK` = 行走（064-125）；`RUN` = 奔跑（128-189）；
+ * - `TEST1` = 其他（192-199）；`ATTACK_NEAR` = 暴击（200-261）；
+ * - `ATTACK_FAR` = 普通攻击（264-325）；`ATTACK_SKILL_1` = 跳跃攻击（328-391）；
+ * - `A1` = 远程攻击（392-453）；`TEST3` = 蹲下（456-471）；
+ * - `INJURED` = 受击 / 后仰（472-530）；`DIE` = 倒地（536-595）。
  * 共 11 段 × 8 方向 = 88 个片段，帧号集合恰好覆盖 416 个非空帧（零重叠）。
  */
 export interface RoleWholeAtlasSpec {
@@ -239,12 +262,12 @@ export const roleWholeAtlasSpecs: RoleWholeAtlasSpec[] = [
   { action: ACTION.STAND, start: 0, frames: 4, frameStride: 8 },
   { action: ACTION.WALK, start: 64, frames: 6, frameStride: 8 },
   { action: ACTION.RUN, start: 128, frames: 6, frameStride: 8 },
-  { action: ACTION.TEST1, start: 192, frames: 1, frameStride: 1 },
-  { action: ACTION.ATTACK_NEAR, start: 200, frames: 6, frameStride: 8 },
-  { action: ACTION.ATTACK_FAR, start: 264, frames: 6, frameStride: 8 },
-  { action: ACTION.ATTACK_SKILL_1, start: 328, frames: 8, frameStride: 8 },
-  { action: ACTION.A1, start: 392, frames: 6, frameStride: 8 },
-  { action: ACTION.TEST3, start: 456, frames: 2, frameStride: 2 },
+  { action: ACTION.OTHER, start: 192, frames: 1, frameStride: 1 },
+  { action: ACTION.ATTACK_CRIT, start: 200, frames: 6, frameStride: 8 },
+  { action: ACTION.ATTACK_NORMAL, start: 264, frames: 6, frameStride: 8 },
+  { action: ACTION.ATTACK_JUMP, start: 328, frames: 8, frameStride: 8 },
+  { action: ACTION.ATTACK_REMOTE, start: 392, frames: 6, frameStride: 8 },
+  { action: ACTION.CROUCH, start: 456, frames: 2, frameStride: 2 },
   { action: ACTION.INJURED, start: 472, frames: 3, frameStride: 8 },
   { action: ACTION.DIE, start: 536, frames: 4, frameStride: 8 },
 ];

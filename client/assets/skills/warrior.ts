@@ -144,7 +144,7 @@ function areaPointOf(config: SkillConfig, origin: Vec3): Vec3 {
  * 没有目标：`requireTarget = false` 的技能在 `SkillManager.tryCast` 里本来就不找目标，
  * 这里送空串，服务端也不按目标校验（自身施法）。
  *
- * **动作照播**（#1706）：配置里 `action` 一直有值（1010 / 1011 是 `attack_far`），
+ * **动作照播**（#1706）：配置里 `action` 一直有值（1010 / 1011 是 `attack_normal`），
  * 早先这里只 `sendCast`，三条行为里唯独状态技能按下没动作 —— 玩家看到的是「站着不动、图标亮了」，
  * 以为技能没放出去。自身施法没有目标，方向取当前朝向（`facing`），与画面上人物朝哪一致。
  * 顺序与 `skillAttack` 一致：表现立刻走，不等服务端的往返。

@@ -167,7 +167,7 @@ function patchRoleData(roleId, patch) {
     roles.setMapAt(accountId, MAP_ID);
 
     // nobleGrantOf 读的是存档 data.rechargeTotal（与索引列同源同写点，RoleDto.from 按它现算）
-    patchRoleData(roleId, { rechargeTotal: 500, speedRate: { walk: 1.5, attack_near: 0 } });
+    patchRoleData(roleId, { rechargeTotal: 500, speedRate: { walk: 1.5, attack_crit: 0 } });
     withDb((db) => db.prepare("UPDATE roles SET recharge_total = 500 WHERE id = ?").run(roleId));
 
     group("一、朝向是上报者声明的意图（dir → 广播条目 d）");
