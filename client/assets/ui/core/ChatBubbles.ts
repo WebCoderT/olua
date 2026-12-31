@@ -67,6 +67,8 @@ export default class ChatBubbles {
 
   /** 接收一条消息（Game 组合根把 ChatStore 的消息出口接进来） */
   static show(entry: ChatEntry): void {
+    // 系统播报走跑马灯 + 聊天框消息行，不冒「系统」玩家气泡
+    if (entry.from.system === true) return;
     if (this.suppressed || !this.stack || !this.bubblePrefab) return;
     this.clearOldest(this.maxCount - 1);
     const node = instantiate(this.bubblePrefab);

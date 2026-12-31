@@ -11,6 +11,7 @@ import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { readOnlyHint } from "../components/form-bits";
+import { GainBroadcastBadge, GainBroadcastField } from "../components/GainBroadcastField";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -32,6 +33,7 @@ type ScrollForm = {
   sellPrice: number;
   /** 掉落时强制绑定角色（绑定后不可交易）；不勾则由怪物标记 / 掉落参数随机决定 */
   bindOnDrop: boolean;
+  broadcastOnGain: boolean;
 };
 
 /**
@@ -54,6 +56,7 @@ function emptyForm(minLevel = 1): ScrollForm {
     maxStack: 999,
     sellPrice: 0,
     bindOnDrop: false,
+    broadcastOnGain: false,
   };
 }
 
@@ -155,6 +158,7 @@ export function LevelScrollsPage() {
       maxStack: item.maxStack,
       sellPrice: item.sellPrice,
       bindOnDrop: item.bindOnDrop === true,
+      broadcastOnGain: item.broadcastOnGain === true,
     });
   };
 
@@ -171,6 +175,7 @@ export function LevelScrollsPage() {
       maxStack: form.maxStack,
       sellPrice: form.sellPrice,
       bindOnDrop: form.bindOnDrop,
+      broadcastOnGain: form.broadcastOnGain,
     };
     if (form.label.trim()) body.label = form.label.trim();
     if (form.description.trim()) body.description = form.description.trim();
@@ -200,6 +205,7 @@ export function LevelScrollsPage() {
       maxStack: form.maxStack,
       sellPrice: form.sellPrice,
       bindOnDrop: form.bindOnDrop,
+      broadcastOnGain: form.broadcastOnGain,
     };
     setSaving(true);
     try {
@@ -285,6 +291,7 @@ export function LevelScrollsPage() {
                 <th className={thClass}>堆叠</th>
                 <th className={thClass}>售价</th>
                 <th className={thClass}>掉落绑定</th>
+                <th className={thClass}>获取播报</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
@@ -311,6 +318,9 @@ export function LevelScrollsPage() {
                   <td className={tdClass}>{item.sellPrice > 0 ? levelText(item.sellPrice) : "不可出售"}</td>
                   <td className={tdClass}>
                     <Badge tone={item.bindOnDrop ? "warn" : "muted"}>{item.bindOnDrop ? "强制绑定" : "—"}</Badge>
+                  </td>
+                  <td className={tdClass}>
+                    <GainBroadcastBadge value={item.broadcastOnGain === true} />
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
@@ -451,6 +461,10 @@ export function LevelScrollsPage() {
               <option value="true">强制绑定</option>
             </Select>
           </Field>
+          <GainBroadcastField
+            value={form.broadcastOnGain === true}
+            onChange={(value) => setForm({ ...form, broadcastOnGain: value })}
+          />
         </Modal>
       ) : null}
 

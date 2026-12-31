@@ -88,6 +88,10 @@ import {
   UpdateAnnouncementDto,
 } from "../modules/announcement/dto/announcement.dto";
 import {
+  AnnouncementTemplateDto,
+  UpdateAnnouncementTemplateDto,
+} from "../modules/announcement/dto/announcement-template.dto";
+import {
   ConfigAttributeRangeDto,
   ConfigAttributesDto,
   CreateTitleDto,
@@ -561,6 +565,8 @@ export const SWAGGER_MODELS = [
   CreateAnnouncementDto,
   PlayAnnouncementDto,
   UpdateAnnouncementDto,
+  AnnouncementTemplateDto,
+  UpdateAnnouncementTemplateDto,
   // 邮件
   MailJobDto,
   MailJobPageDto,

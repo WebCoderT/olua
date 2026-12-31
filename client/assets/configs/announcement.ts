@@ -19,6 +19,14 @@ export const announcementMarquee = {
   edgeGap: 24,
 };
 
+/**
+ * 跑马灯优先级（服务端按播放指令来源判定并随帧下发，客户端零决策）
+ *
+ * - `high`：公告列表配置的手动 / 定时公告，可打断正在滚动的；
+ * - `normal`：物品获取播报，正在滚动时直接丢弃（不排队），滚完后新到的帧才播。
+ */
+export type AnnouncementMarqueePriority = "high" | "normal";
+
 /** 一条跑马灯的滚动计划（组件拿到后只管 tween，不再做任何决策） */
 export interface AnnouncementMarqueePlan {
   /** 文字节点起点 x（视口右缘外，相对视口中心） */

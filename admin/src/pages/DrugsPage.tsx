@@ -12,6 +12,7 @@ import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
 import { readOnlyHint } from "../components/form-bits";
+import { GainBroadcastBadge, GainBroadcastField } from "../components/GainBroadcastField";
 
 /** 回复摘要（列表列太窄，只报关键数；完整数值在编辑弹窗里） */
 function effectSummary(item: Drug): string {
@@ -105,6 +106,7 @@ export function DrugsPage() {
         effectHpPercent: form.effectHpPercent,
         effectMpPercent: form.effectMpPercent,
         bindOnDrop: form.bindOnDrop === true,
+        broadcastOnGain: form.broadcastOnGain === true,
       });
       toastSuccess(`药品「${form.label}」已更新`);
       closeEdit();
@@ -177,6 +179,7 @@ export function DrugsPage() {
                 <th className={thClass}>售价</th>
                 <th className={thClass}>堆叠</th>
                 <th className={thClass}>掉落绑定</th>
+                <th className={thClass}>获取播报</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
@@ -203,6 +206,9 @@ export function DrugsPage() {
                   </td>
                   <td className={tdClass}>
                     <Badge tone={item.bindOnDrop ? "warn" : "muted"}>{item.bindOnDrop ? "强制绑定" : "—"}</Badge>
+                  </td>
+                  <td className={tdClass}>
+                    <GainBroadcastBadge value={item.broadcastOnGain === true} />
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>
@@ -287,6 +293,10 @@ export function DrugsPage() {
                   <option value="true">强制绑定</option>
                 </Select>
               </Field>
+              <GainBroadcastField
+                value={form.broadcastOnGain === true}
+                onChange={(value) => setForm({ ...form, broadcastOnGain: value })}
+              />
             </div>
           </Modal>
         </>

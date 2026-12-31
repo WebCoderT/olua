@@ -56,8 +56,8 @@ export class RedPacketRepository {
   insert(row: RedPacketRow): void {
     this.db.run(
       `INSERT INTO red_packets
-         (id, label, description, icon, amount_yuan, max_stack, sell_price, bind_on_drop, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, label, description, icon, amount_yuan, max_stack, sell_price, bind_on_drop, broadcast_on_gain, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
@@ -67,6 +67,7 @@ export class RedPacketRepository {
         row.max_stack,
         row.sell_price,
         row.bind_on_drop,
+        row.broadcast_on_gain,
         row.updated_at,
       ],
     );
@@ -76,7 +77,7 @@ export class RedPacketRepository {
     return this.db.execute(
       `UPDATE red_packets SET
          label = ?, description = ?, icon = ?, amount_yuan = ?,
-         max_stack = ?, sell_price = ?, bind_on_drop = ?, updated_at = ?
+         max_stack = ?, sell_price = ?, bind_on_drop = ?, broadcast_on_gain = ?, updated_at = ?
        WHERE id = ?`,
       [
         row.label,
@@ -86,6 +87,7 @@ export class RedPacketRepository {
         row.max_stack,
         row.sell_price,
         row.bind_on_drop,
+        row.broadcast_on_gain,
         row.updated_at,
         row.id,
       ],

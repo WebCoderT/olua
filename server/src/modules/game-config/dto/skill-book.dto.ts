@@ -36,6 +36,10 @@ export class SkillBookDto {
   @ApiProperty({ description: "掉落时强制绑定" })
   bindOnDrop: boolean;
 
+  @ApiProperty({ description: "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息" })
+  @IsBoolean()
+  broadcastOnGain: boolean;
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -50,6 +54,7 @@ export class SkillBookDto {
     dto.maxStack = row.max_stack;
     dto.sellPrice = row.sell_price;
     dto.bindOnDrop = row.bind_on_drop === 1;
+    dto.broadcastOnGain = row.broadcast_on_gain === 1;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -121,6 +126,11 @@ export class CreateSkillBookDto {
   @IsOptional()
   @IsBoolean({ message: "bindOnDrop 必须是布尔值" })
   bindOnDrop?: boolean;
+
+  @ApiPropertyOptional({ description: "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息" })
+  @IsOptional()
+  @IsBoolean({ message: "获取时播报必须是布尔值" })
+  broadcastOnGain?: boolean;
 }
 
 /** 编辑技能书（id 是行身份，不可改） */
@@ -164,4 +174,9 @@ export class UpdateSkillBookDto {
   @ApiProperty({ description: "掉落时强制绑定" })
   @IsBoolean({ message: "bindOnDrop 必须是布尔值" })
   bindOnDrop: boolean;
+
+  @ApiPropertyOptional({ description: "获取时播报（不传则不改）" })
+  @IsOptional()
+  @IsBoolean({ message: "获取时播报必须是布尔值" })
+  broadcastOnGain?: boolean;
 }

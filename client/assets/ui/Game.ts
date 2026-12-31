@@ -887,7 +887,7 @@ export class Game extends Component {
     CombatChannel.onDropNotice = (frame) => DropManager.onDropNotice(frame);
     // 公告跑马灯（#1955）：服务端把「标题：正文」拼好随帧推下来，客户端只写文字 + 滚一遍；
     // 零存储 —— 不落本地、不记已读、重连不补播。连点 N 次 = N 帧 = 依次播 N 遍。
-    CombatChannel.onAnnouncementMarquee = (frame) => this.announcementMarquee?.play(frame.seq, frame.text);
+    CombatChannel.onAnnouncementMarquee = (frame) => this.announcementMarquee?.play(frame.seq, frame.text, frame.priority);
     // 位置修正（#811）：服务端不认我刚才上报的位置 → 拉回权威坐标（近距插值 / 远距瞬移 + 飘字）。
     // 飘字只说一次「网络波动」：不说玩家会以为游戏坏了，多说一句他就会被反复打断
     CombatChannel.onPosCorrect = (frame) => {

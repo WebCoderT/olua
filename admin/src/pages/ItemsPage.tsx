@@ -14,6 +14,7 @@ import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
 import { readOnlyHint } from "../components/form-bits";
+import { GainBroadcastBadge, GainBroadcastField } from "../components/GainBroadcastField";
 
 /** 物品大类 → 中文名（与客户端 GOOD_TYPE 的语义对应；type 是结构字段不参与编辑） */
 const TYPE_LABELS: Record<string, string> = { equipment: "装备", drug: "药品", material: "材料", other: "其他" };
@@ -115,6 +116,7 @@ export function ItemsPage() {
         sellPrice: form.sellPrice,
         maxStack: form.maxStack,
         bindOnDrop: form.bindOnDrop === true,
+        broadcastOnGain: form.broadcastOnGain === true,
         borderKey: (form.borderKey ?? "").trim(),
       });
       toastSuccess(`物品「${form.label}」已更新`);
@@ -128,7 +130,7 @@ export function ItemsPage() {
   /** 打开新建弹窗：大类 / 等级只在新建时给初值，名称必填（id 由服务端分配） */
   const openCreate = () => {
     setEditing(null);
-    setForm({ id: "", type: "material", label: "", description: "", icon: "", level: 0, sellPrice: 0, maxStack: 99, bindOnDrop: false, borderKey: "", borderEffect: null, updatedAt: 0 });
+    setForm({ id: "", type: "material", label: "", description: "", icon: "", level: 0, sellPrice: 0, maxStack: 99, bindOnDrop: false, broadcastOnGain: false, borderKey: "", borderEffect: null, updatedAt: 0 });
     setSubmitting(false);
   };
 
@@ -146,6 +148,7 @@ export function ItemsPage() {
         sellPrice: form.sellPrice,
         maxStack: form.maxStack,
         bindOnDrop: form.bindOnDrop === true,
+        broadcastOnGain: form.broadcastOnGain === true,
         borderKey: (form.borderKey ?? "").trim(),
       });
       toastSuccess(`物品「${form.label.trim()}」已新建`);
@@ -222,6 +225,7 @@ export function ItemsPage() {
                 <th className={thClass}>售价</th>
                 <th className={thClass}>堆叠</th>
                 <th className={thClass}>掉落绑定</th>
+                <th className={thClass}>获取播报</th>
                 <th className={thClass}>边框</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
@@ -250,6 +254,9 @@ export function ItemsPage() {
                   </td>
                   <td className={tdClass}>
                     <Badge tone={item.bindOnDrop ? "warn" : "muted"}>{item.bindOnDrop ? "强制绑定" : "—"}</Badge>
+                  </td>
+                  <td className={tdClass}>
+                    <GainBroadcastBadge value={item.broadcastOnGain === true} />
                   </td>
                   <td className={`${tdClass} font-mono text-xs text-ink-3`}>{item.borderKey || "—"}</td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
@@ -373,6 +380,11 @@ export function ItemsPage() {
                 <option value="true">强制绑定</option>
               </Select>
             </Field>
+
+            <GainBroadcastField
+              value={form.broadcastOnGain === true}
+              onChange={(value) => setForm({ ...form, broadcastOnGain: value })}
+            />
 
             <Field label="动态边框" hint="只引用边框；偏移 / 缩放跟随该边框在「装备边框」页的配置。留空 = 无边框">
               <EntityPickButton

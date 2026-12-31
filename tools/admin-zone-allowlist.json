@@ -90,6 +90,16 @@
       "reason": "公告列表**刻意跨区**：一条发到 2 区的公告必须还能出现在 1 区的列表里，否则「发错地方」在界面上直接消失。区只决定新建默认投哪（create 用 @ZoneContext）"
     },
     {
+      "route": "GET /admin/announcement-templates",
+      "issue": "#2443",
+      "reason": "物品获取播报模板**全服共用**：八类途径模板跟配置快照走、所有区一致，与当前停在哪个区无关"
+    },
+    {
+      "route": "PUT /admin/announcement-templates/:path",
+      "issue": "#2443",
+      "reason": "物品获取播报模板改的是全服共用的途径文案，按 path 定位、与当前区无关；写操作由 announcement:write 与审计兜"
+    },
+    {
       "route": "DELETE /admin/announcements/:id",
       "issue": "#963",
       "reason": "删除按 id 删的是那一条公告本身，与当前停在哪个区无关；跨区误删由审计兜（AuditTarget=announcement）"

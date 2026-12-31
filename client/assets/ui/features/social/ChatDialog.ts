@@ -232,17 +232,19 @@ export default class ChatDialog extends Component {
     }
     const node = mountPrefab(this.messageRowPrefab) as Node;
     node.name = `chat_msg_${entry.ts}_${entry.from.roleId}`;
+    const system = entry.from.system === true;
     let name = entry.from.username;
-    if (entry.from.guildName) name = texts.guildPrefix.split("{guild}").join(entry.from.guildName) + name;
-    if (entry.channel === "private" && entry.to) name += texts.privateTo.split("{name}").join(entry.to.username);
-    const relation = OtherPlayerManager.relationOfAccount(entry.from.accountId);
+    // 系统播报（物品获取播报等）：发送人就是「系统」，不拼帮会前缀、不按玩家关系上色
+    if (!system && entry.from.guildName) name = texts.guildPrefix.split("{guild}").join(entry.from.guildName) + name;
+    if (!system && entry.channel === "private" && entry.to) name += texts.privateTo.split("{name}").join(entry.to.username);
+    const relation = system ? null : OtherPlayerManager.relationOfAccount(entry.from.accountId);
     const timeLabel = node.getChildByName(chatMessageRowPrefab.nodes.time)?.getComponent(Label);
     const nameLabel = node.getChildByName(chatMessageRowPrefab.nodes.name)?.getComponent(Label);
     const textLabel = node.getChildByName(chatMessageRowPrefab.nodes.text)?.getComponent(Label);
     if (timeLabel) timeLabel.string = formatClock(entry.ts);
     if (nameLabel) {
       nameLabel.string = name;
-      tintLabel(nameLabel, relation ? getRelationColor(relation) : T.text[3]);
+      tintLabel(nameLabel, system ? T.gold[4] : (relation ? getRelationColor(relation) : T.text[3]));
     }
     if (textLabel) textLabel.string = entry.text;
     return node;

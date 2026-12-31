@@ -1,6 +1,7 @@
 import { isValid, Label, Node, tween, UITransform, Vec3 } from "cc";
 import { _decorator, Component } from "cc";
 import { marqueeTextWidth, planAnnouncementMarquee } from "../../../configs/announcement";
+import type { AnnouncementMarqueePriority } from "../../../configs/announcement";
 import { announcementMarqueePrefab } from "../../../configs/hud";
 import { textFontSize } from "../../helpers/parts/view-bindings";
 const { ccclass } = _decorator;
@@ -22,7 +23,8 @@ const { ccclass } = _decorator;
  *
  * ## 生命周期
  * 常驻实例住在 Game.scene（同 message_log 的做法），组合根绑定一次、每帧不驱动；
- * 收到一帧播一遍（连点 N 次收到 N 帧就播 N 遍），新帧打断旧帧重头播。
+ * 优先级由服务端随帧下发：公告列表（`high`）可打断在途滚动重头播，物品获取播报
+ * （`normal`）在滚动中直接丢弃（不排队），滚完后新到的帧才播。
  * `dispose()` 在 Game.onDestroy 里调用，停掉在途 tween（节点随场景销毁）。
  */
 @ccclass("AnnouncementMarquee")
@@ -35,6 +37,8 @@ export default class AnnouncementMarquee extends Component {
   private lastSeq = 0;
   /** 是否收到过第一帧（首帧无条件接受，与 lastSeq=0 区分） */
   private started = false;
+  /** 是否正在滚动：normal 帧在滚动中直接丢弃，不排队、不打断（纯内存） */
+  private rolling = false;
 
   /** 场景实例就绪后取 prefab 子件引用（组合根调用一次） */
   public bind(): void {
@@ -48,16 +52,19 @@ export default class AnnouncementMarquee extends Component {
   }
 
   /**
-   * 播一遍：收到服务端的一条播放指令（含 seq 与拼好的 text）。
+   * 播一遍：收到服务端的一条播放指令（含 seq、拼好的 text 与优先级）。
    *
-   * 新帧总是打断旧帧重头播 —— 管理端连点 N 次 = N 帧 = 依次播 N 遍（每遍从右缘重新进入）。
+   * `high`（公告列表手动 / 定时）打断在途滚动重头播；
+   * `normal`（物品获取播报）在滚动中直接丢弃，滚完后新到的帧才播。
    * 不写任何存储，帧里没带的字段一概不猜。
    */
-  public play(seq: number, text: string): void {
+  public play(seq: number, text: string, priority: AnnouncementMarqueePriority = "high"): void {
     if (!isValid(this.node)) return;
     if (!Number.isFinite(seq) || typeof text !== "string" || !text) return;
     // 乱序 / 重复帧：同一条指令不该让文字跳回去重播（纯内存判重，不落盘、不跨会话）
     if (this.started && seq <= this.lastSeq) return;
+    // 物品获取播报不抢公告列表的屏：滚动中丢弃，且不推进 seq 游标（这条没播过）
+    if (priority !== "high" && this.rolling) return;
     this.started = true;
     this.lastSeq = seq;
 
@@ -70,7 +77,10 @@ export default class AnnouncementMarquee extends Component {
     const plan = planAnnouncementMarquee(viewWidth, textWidth);
     if (!plan) return;
 
-    // 先停掉上一遍的 tween，再从右缘外重新起跑（连点 = 重新播一遍）
+    // bind() 把整条烘成 inactive（无公告时不占屏），收到可播帧必须先激活再起 tween
+    this.node.active = true;
+    this.rolling = true;
+    // 先停掉上一遍的 tween，再从右缘外重新起跑（高优先级新帧 = 打断重头播）
     tween(this.textNode).stop();
     label.string = text;
     const movingNode = this.textNode;
@@ -80,6 +90,7 @@ export default class AnnouncementMarquee extends Component {
       .call(() => {
         // 滚一遍就停：整条隐藏，内存里的文字清掉（不写任何存储）
         if (!isValid(this.node)) return;
+        this.rolling = false;
         this.node.active = false;
         label.string = "";
       })
@@ -89,6 +100,7 @@ export default class AnnouncementMarquee extends Component {
   /** 场景销毁时停掉在途 tween（节点随 UI 层一起销毁） */
   public dispose(): void {
     if (this.textNode && isValid(this.textNode)) tween(this.textNode).stop();
+    this.rolling = false;
     this.textNode = null;
     this.viewportNode = null;
   }

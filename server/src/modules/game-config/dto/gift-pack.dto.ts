@@ -3,6 +3,7 @@ import { Type } from "class-transformer";
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -114,6 +115,10 @@ export class GiftPackDto {
   @ApiProperty({ description: "掉落时强制绑定" })
   bindOnDrop: boolean;
 
+  @ApiProperty({ description: "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息" })
+  @IsBoolean()
+  broadcastOnGain: boolean;
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -131,6 +136,7 @@ export class GiftPackDto {
     dto.maxStack = row.max_stack;
     dto.sellPrice = row.sell_price;
     dto.bindOnDrop = row.bind_on_drop === 1;
+    dto.broadcastOnGain = row.broadcast_on_gain === 1;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -210,6 +216,11 @@ export class CreateGiftPackDto {
   @Min(0, { message: "售卖价不能为负" })
   @Max(GIFT_PACK_SELL_PRICE_MAX, { message: `售卖价不能超过 ${GIFT_PACK_SELL_PRICE_MAX}` })
   sellPrice?: number;
+  @ApiPropertyOptional({ description: "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息" })
+  @IsOptional()
+  @IsBoolean({ message: "获取时播报必须是布尔值" })
+  broadcastOnGain?: boolean;
+
 }
 
 /** 编辑礼包（部分更新；id 不可改） */
@@ -274,6 +285,11 @@ export class UpdateGiftPackDto {
   @Min(0, { message: "售卖价不能为负" })
   @Max(GIFT_PACK_SELL_PRICE_MAX, { message: `售卖价不能超过 ${GIFT_PACK_SELL_PRICE_MAX}` })
   sellPrice?: number;
+  @ApiPropertyOptional({ description: "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息" })
+  @IsOptional()
+  @IsBoolean({ message: "获取时播报必须是布尔值" })
+  broadcastOnGain?: boolean;
+
 }
 
 /** 删除礼包的结果 */

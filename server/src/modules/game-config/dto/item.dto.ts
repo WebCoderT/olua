@@ -45,6 +45,10 @@ export class ItemDto {
   @IsBoolean()
   bindOnDrop: boolean;
 
+  @ApiProperty({ description: "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息" })
+  @IsBoolean()
+  broadcastOnGain: boolean;
+
   @ApiProperty({ description: "动态边框 key（#2358，形如 border-30123；空串 = 无边框，与礼包同口径）" })
   borderKey: string;
 
@@ -65,6 +69,7 @@ export class ItemDto {
     dto.sellPrice = row.sell_price;
     dto.maxStack = row.max_stack;
     dto.bindOnDrop = row.bind_on_drop === 1;
+    dto.broadcastOnGain = row.broadcast_on_gain === 1;
     dto.borderKey = row.border_key ?? "";
     // 物品只存 borderKey，效果由快照按 key 取边框清单自己的配置下发（见 ClientConfigService.itemDtos）
     dto.borderEffect = null;
@@ -150,6 +155,11 @@ export class UpdateItemDto {
   @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
   bindOnDrop?: boolean;
 
+  @ApiPropertyOptional({ description: "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息" })
+  @IsOptional()
+  @IsBoolean({ message: "获取时播报必须是布尔值" })
+  broadcastOnGain?: boolean;
+
   @ApiPropertyOptional({
     description: "动态边框 key（#2358，形如 border-30123；空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置",
     maxLength: ITEM_BORDER_KEY_MAX,
@@ -219,6 +229,11 @@ export class CreateItemDto {
   @IsOptional()
   @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
   bindOnDrop?: boolean;
+
+  @ApiPropertyOptional({ description: "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息" })
+  @IsOptional()
+  @IsBoolean({ message: "获取时播报必须是布尔值" })
+  broadcastOnGain?: boolean;
 
   @ApiPropertyOptional({
     description: "动态边框 key（#2358，形如 border-30123；缺省空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置",

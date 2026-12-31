@@ -41,6 +41,10 @@ export class LevelScrollDto {
   @IsBoolean()
   bindOnDrop: boolean;
 
+  @ApiProperty({ description: "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息" })
+  @IsBoolean()
+  broadcastOnGain: boolean;
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -55,6 +59,7 @@ export class LevelScrollDto {
     dto.maxStack = row.max_stack;
     dto.sellPrice = row.sell_price;
     dto.bindOnDrop = row.bind_on_drop === 1;
+    dto.broadcastOnGain = row.broadcast_on_gain === 1;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -135,6 +140,11 @@ export class CreateLevelScrollDto {
   @IsOptional()
   @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
   bindOnDrop?: boolean;
+
+  @ApiPropertyOptional({ description: "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息" })
+  @IsOptional()
+  @IsBoolean({ message: "获取时播报必须是布尔值" })
+  broadcastOnGain?: boolean;
 }
 
 /**
@@ -196,6 +206,11 @@ export class UpdateLevelScrollDto {
   @IsOptional()
   @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
   bindOnDrop?: boolean;
+
+  @ApiPropertyOptional({ description: "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息" })
+  @IsOptional()
+  @IsBoolean({ message: "获取时播报必须是布尔值" })
+  broadcastOnGain?: boolean;
 }
 
 /** 删除升级卷轴的结果（删掉了几行；不碰玩家存档） */

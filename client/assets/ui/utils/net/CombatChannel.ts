@@ -1,6 +1,7 @@
 import NetDiagnostics from "./NetDiagnostics";
 import RealtimeClient from "./RealtimeClient";
 import { RealtimeStatus } from "./RealtimeClient";
+import type { AnnouncementMarqueePriority } from "../../../configs/announcement";
 import type { NobleEffectRecord } from "../../../types/noble";
 
 /**
@@ -241,6 +242,8 @@ export interface DropNoticeFrame {
 export interface AnnouncementMarqueeFrame {
   seq: number;
   text: string;
+  /** 服务端按指令来源定：high = 公告列表（可打断）；normal = 物品获取播报（滚动中丢弃） */
+  priority: AnnouncementMarqueePriority;
 }
 
 /** 服务端世界快照（协议见 realtime.protocol 的 RealtimeWorldMessage.data） */
@@ -664,6 +667,8 @@ export interface ChatEntry {
     username: string;
     /** 帮会名（空串 = 无帮会） */
     guildName: string;
+    /** 系统播报消息（物品获取播报等）：发送人显示「系统」，不拼帮会前缀、不按玩家关系上色 */
+    system?: boolean;
   };
   /** 私聊才有：收件人（发送者与收件人收到的是同一条帧） */
   to?: {
@@ -1248,14 +1253,19 @@ export default class CombatChannel {
    * 公告跑马灯播放指令（#1955）：形状校验（seq 数字 + text 字符串）后交给组合根。
    *
    * 不接时**静默丢弃**：这是新增帧，旧构建没有跑马灯属正常（与 dropSpawn 同口径）。
-   * 客户端不在这里做任何存储 / 去重 —— seq 判重留给表现层那一个内存变量。
+   * 客户端不在这里做任何存储 / 去重 —— seq 判重与优先级调度留给表现层那几个内存变量。
    */
   static dispatchAnnouncementMarquee(data: unknown): void {
     const frame = data as AnnouncementMarqueeFrame | null;
     if (!frame || typeof frame.seq !== "number" || !Number.isFinite(frame.seq)) return;
     if (typeof frame.text !== "string" || !frame.text) return;
     if (!this.onAnnouncementMarquee) return;
-    this.onAnnouncementMarquee(frame);
+    // 旧服务端帧没有 priority：只发公告列表，按 high 保持原行为；未知值一律按 normal（不打断）
+    const priority: AnnouncementMarqueePriority =
+      frame.priority === "high" ? "high" :
+      frame.priority === "normal" ? "normal" :
+      frame.priority === undefined ? "high" : "normal";
+    this.onAnnouncementMarquee({ seq: frame.seq, text: frame.text, priority });
   }
 
   /** RealtimeClient 收到 settle 帧后走这里（ok 与拒绝都在内） */

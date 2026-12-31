@@ -989,6 +989,7 @@ export class GameConfigService {
         : existing.out_positions,
       // 掉落强制绑定（#789）：库里是 0/1，DTO 是 boolean，缺省 = 不改
       bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain === undefined ? existing.broadcast_on_gain : dto.broadcastOnGain ? 1 : 0,
       ...attributeColumns(attributes),
       updated_at: Date.now(),
     };
@@ -1086,6 +1087,7 @@ export class GameConfigService {
       out_positions: template?.out_positions ?? zeroPositions(),
       // 掉落强制绑定（#789）：跟着模板走，DTO 显式给了就以 DTO 为准
       bind_on_drop: dto.bindOnDrop === undefined ? (template?.bind_on_drop ?? 0) : dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain === undefined ? (template?.broadcast_on_gain ?? 0) : dto.broadcastOnGain ? 1 : 0,
       ...attributes,
       updated_at: now,
     };
@@ -1304,6 +1306,7 @@ export class GameConfigService {
       effect_mp_percent: dto.effectMpPercent ?? existing.effect_mp_percent,
       // 掉落强制绑定（#789）：库里是 0/1，DTO 是 boolean，缺省 = 不改
       bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain === undefined ? existing.broadcast_on_gain : dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.drugs.update(next);
@@ -1351,6 +1354,7 @@ export class GameConfigService {
       sell_price: dto.sellPrice ?? 0,
       max_stack: dto.maxStack ?? 99,
       bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain ? 1 : 0,
       border_key: this.normalizeItemBorderKey(dto.borderKey),
       updated_at: Date.now(),
     };
@@ -1370,6 +1374,7 @@ export class GameConfigService {
       max_stack: dto.maxStack ?? existing.max_stack,
       // 掉落强制绑定（#789）：库里是 0/1，DTO 是 boolean，缺省 = 不改
       bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain === undefined ? existing.broadcast_on_gain : dto.broadcastOnGain ? 1 : 0,
       // 动态边框（#2358）：缺省 = 不改；传空串 = 清除边框
       border_key: dto.borderKey === undefined ? existing.border_key : this.normalizeItemBorderKey(dto.borderKey),
       updated_at: Date.now(),
@@ -1447,6 +1452,7 @@ export class GameConfigService {
       sell_price: dto.sellPrice ?? seed.sellPrice,
       // 掉落强制绑定（#789）：新建默认不强制
       bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.moneyItems.insert(row);
@@ -1467,6 +1473,7 @@ export class GameConfigService {
       sell_price: dto.sellPrice ?? existing.sell_price,
       // 掉落强制绑定（#789）：库里是 0/1，DTO 是 boolean，缺省 = 不改
       bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain === undefined ? existing.broadcast_on_gain : dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.moneyItems.update(next);
@@ -1532,6 +1539,7 @@ export class GameConfigService {
       sell_price: dto.sellPrice ?? 0,
       // 全系统物品掉落即绑定（#2170）：礼包没有单独的开关，固定写 1
       bind_on_drop: 1,
+      broadcast_on_gain: dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.giftPacks.insert(row);
@@ -1564,6 +1572,7 @@ export class GameConfigService {
       sell_price: dto.sellPrice ?? existing.sell_price,
       // 全系统物品掉落即绑定（#2170）：礼包没有单独的开关，固定写 1
       bind_on_drop: 1,
+      broadcast_on_gain: dto.broadcastOnGain === undefined ? existing.broadcast_on_gain : dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.giftPacks.update(row);
@@ -1871,6 +1880,7 @@ export class GameConfigService {
       sell_price: dto.sellPrice ?? 0,
       // 掉落强制绑定（#789）：新建默认不强制
       bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.levelScrolls.insert(row);
@@ -1897,6 +1907,7 @@ export class GameConfigService {
       sell_price: dto.sellPrice ?? existing.sell_price,
       // 掉落强制绑定（#789）：库里是 0/1，DTO 是 boolean，缺省 = 不改
       bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain === undefined ? existing.broadcast_on_gain : dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.levelScrolls.update(next);
@@ -2306,6 +2317,7 @@ export class GameConfigService {
       sell_price: dto.sellPrice ?? 0,
       // 掉落强制绑定（#789）：新建默认不强制
       bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.returnStones.insert(row);
@@ -2334,6 +2346,7 @@ export class GameConfigService {
       sell_price: dto.sellPrice ?? existing.sell_price,
       // 库里是 0/1，DTO 是 boolean，缺省 = 不改
       bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain === undefined ? existing.broadcast_on_gain : dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.returnStones.update(next);
@@ -4497,6 +4510,7 @@ export class GameConfigService {
       max_stack: dto.maxStack ?? RED_PACKET_STACK_DEFAULT,
       sell_price: dto.sellPrice ?? 0,
       bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.redPackets.insert(row);
@@ -4516,6 +4530,7 @@ export class GameConfigService {
       max_stack: dto.maxStack ?? existing.max_stack,
       sell_price: dto.sellPrice ?? existing.sell_price,
       bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      broadcast_on_gain: dto.broadcastOnGain === undefined ? existing.broadcast_on_gain : dto.broadcastOnGain ? 1 : 0,
       updated_at: Date.now(),
     };
     this.redPackets.update(next);

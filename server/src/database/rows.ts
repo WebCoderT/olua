@@ -326,6 +326,23 @@ export interface AnnouncementRow {
 }
 
 /**
+ * 物品获取播报的公告模板（管理端公告模块配置）
+ *
+ * 一行 = 一条获取途径的模板（`GAIN_BROADCAST_PATHS` 的 key）：
+ * 物品编辑页勾上「获取时播报」后，服务端按本次途径取对应模板渲染并写播放指令。
+ * 与 `announcements` 手动 / 定时公告完全分开，互不影响。
+ */
+export interface AnnouncementTemplateRow {
+  /** 途径 key（GAIN_BROADCAST_PATHS；主键） */
+  path: string;
+  /** 模板正文，支持 {role} / {way} / {item} / {count} 四个占位符 */
+  content: string;
+  /** 1 = 启用播报，0 = 停用 */
+  enabled: number;
+  updated_at: number;
+}
+
+/**
  * 跑马灯播放指令行（#1955）
  *
  * append-only：一条 = 客户端滚一遍。手动点一次写一行（连点 N 次滚 N 次），
@@ -340,7 +357,7 @@ export interface AnnouncementPlaybackRow {
   text: string;
   /** 投放范围：null = 全服（所有区），否则只对该区连接播 */
   zone_id: number | null;
-  /** manual / once / daily */
+  /** manual / once / daily / gain_broadcast（物品获取播报） */
   source: string;
   /** 幂等键：manual 用 uuid；once 用 `once:<id>:<playAt>`；daily 用 `daily:<id>:<YYYY-MM-DD>` */
   dedupe_key: string;
@@ -1147,6 +1164,8 @@ export interface EquipmentRow {
   icon_scale: number;
   /** 武器外形种类（取值见 WEAPON_TYPES，空串 = 未分类；非武器恒为空） */
   weapon_type: string;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息；0 = 不播） */
+  broadcast_on_gain: number;
 }
 
 /**
@@ -1270,6 +1289,8 @@ export interface DrugRow {
   updated_at: number;
   /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
   bind_on_drop: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息；0 = 不播） */
+  broadcast_on_gain: number;
 }
 
 /**
@@ -1300,6 +1321,8 @@ export interface ItemRow {
   bind_on_drop: number;
   /** 动态边框 key（形如 `border-30123`；空串 = 无边框，引用「装备边框」清单，#2358） */
   border_key: string;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息；0 = 不播） */
+  broadcast_on_gain: number;
 }
 
 /**
@@ -1332,6 +1355,8 @@ export interface MoneyItemRow {
   updated_at: number;
   /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
   bind_on_drop: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息；0 = 不播） */
+  broadcast_on_gain: number;
 }
 
 /**
@@ -1367,6 +1392,8 @@ export interface GiftPackRow {
   /** 掉落时强制绑定 */
   bind_on_drop: number;
   updated_at: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息；0 = 不播） */
+  broadcast_on_gain: number;
 }
 
 /**
@@ -1399,6 +1426,8 @@ export interface LevelScrollRow {
   updated_at: number;
   /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
   bind_on_drop: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息；0 = 不播） */
+  broadcast_on_gain: number;
 }
 
 /** 技能书一行（`skill_books` 表；#2164）：背包物品 id → 教会的技能 id */
@@ -1416,6 +1445,8 @@ export interface SkillBookRow {
   sell_price: number;
   updated_at: number;
   bind_on_drop: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息；0 = 不播） */
+  broadcast_on_gain: number;
 }
 
 /**
@@ -1478,6 +1509,8 @@ export interface ReturnStoneRow {
   updated_at: number;
   /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
   bind_on_drop: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息；0 = 不播） */
+  broadcast_on_gain: number;
 }
 
 /**
@@ -1519,6 +1552,8 @@ export interface RedPacketRow {
   updated_at: number;
   /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
   bind_on_drop: number;
+  /** 获取时播报（1 = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息；0 = 不播） */
+  broadcast_on_gain: number;
 }
 
 /**

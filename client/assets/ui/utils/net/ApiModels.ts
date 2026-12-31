@@ -4253,6 +4253,36 @@ export type UpdateAnnouncement = {
   playDailyTime?: string | null;
 };
 
+export type AnnouncementTemplate = {
+  /**
+   * 获取途径 key（见 GAIN_BROADCAST_PATHS）
+   */
+  path: string;
+  /**
+   * 获取途径中文名
+   */
+  label: string;
+  /**
+   * 模板正文，支持 {role} / {way} / {item} / {count} 四个占位符
+   */
+  content: string;
+  /**
+   * 是否启用该途径的播报
+   */
+  enabled: boolean;
+};
+
+export type UpdateAnnouncementTemplate = {
+  /**
+   * 模板正文，支持 {role} / {way} / {item} / {count}
+   */
+  content: string;
+  /**
+   * 是否启用
+   */
+  enabled: boolean;
+};
+
 export type LotteryPool = {
   /**
    * 奖池 id（服务端分配，新建时不用传）
@@ -6353,6 +6383,10 @@ export type EquipmentListItem = {
    */
   bindOnDrop: boolean;
   /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
@@ -6554,6 +6588,10 @@ export type Equipment = {
    */
   bindOnDrop: boolean;
   /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
@@ -6595,6 +6633,10 @@ export type CreateEquipment = {
    * 掉落时强制绑定（#789；不传 = 跟模板，再不行 false）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
   /**
    * 职业限制（不传 = 跟模板；再不行 4 = 不限）
    */
@@ -6722,6 +6764,10 @@ export type UpdateEquipment = {
    * 掉落时强制绑定（#789；不传则不改）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type RemoveEquipmentResult = {
@@ -6840,6 +6886,10 @@ export type EquipmentVariant = {
    * 掉落时强制绑定（#789）：true = 这件装备一掉出来就绑定角色、不可交易。三种绑定判定之一（另两个：怪物侧「掉落强制绑定」、掉落参数里的随机概率），任一为真即绑定
    */
   bindOnDrop: boolean;
+  /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
   /**
    * 最近更新时间（毫秒）
    */
@@ -7231,6 +7281,10 @@ export type Drug = {
    */
   bindOnDrop: boolean;
   /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
@@ -7304,6 +7358,10 @@ export type UpdateDrug = {
    * 掉落时强制绑定（#789；不传则不改）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type RemoveDrugResult = {
@@ -7354,6 +7412,10 @@ export type Item = {
    * 掉落时强制绑定（#789）：true = 掉出来就绑定角色、不可交易
    */
   bindOnDrop: boolean;
+  /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
   /**
    * 动态边框 key（#2358，形如 border-30123；空串 = 无边框，与礼包同口径）
    */
@@ -7421,6 +7483,10 @@ export type CreateItem = {
    */
   bindOnDrop?: boolean;
   /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
+  /**
    * 动态边框 key（#2358，形如 border-30123；缺省空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置
    */
   borderKey?: string;
@@ -7451,6 +7517,10 @@ export type UpdateItem = {
    * 掉落时强制绑定（#789；不传则不改）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
   /**
    * 动态边框 key（#2358，形如 border-30123；空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置
    */
@@ -7505,6 +7575,10 @@ export type MoneyItem = {
    * 掉落时强制绑定（#789）：true = 掉出来就绑定角色、不可交易
    */
   bindOnDrop: boolean;
+  /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
   /**
    * 最近更新时间（毫秒）
    */
@@ -7563,6 +7637,10 @@ export type CreateMoneyItem = {
    * 掉落时强制绑定（#789；缺省 false）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type UpdateMoneyItem = {
@@ -7598,6 +7676,10 @@ export type UpdateMoneyItem = {
    * 掉落时强制绑定（#789；不传则不改）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type RemoveMoneyItemResult = {
@@ -7676,6 +7758,10 @@ export type GiftPack = {
    */
   bindOnDrop: boolean;
   /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
@@ -7737,6 +7823,10 @@ export type CreateGiftPack = {
    * 售卖价（0 = 不可出售；缺省 0）
    */
   sellPrice?: number;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type UpdateGiftPack = {
@@ -7776,6 +7866,10 @@ export type UpdateGiftPack = {
    * 售卖价（不传则不改）
    */
   sellPrice?: number;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type RemoveGiftPackResult = {
@@ -7826,6 +7920,10 @@ export type LevelScroll = {
    * 掉落时强制绑定（#789）：true = 掉出来就绑定角色、不可交易
    */
   bindOnDrop: boolean;
+  /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
   /**
    * 最近更新时间（毫秒）
    */
@@ -7884,6 +7982,10 @@ export type CreateLevelScroll = {
    * 掉落时强制绑定（#789；缺省 false）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type UpdateLevelScroll = {
@@ -7919,6 +8021,10 @@ export type UpdateLevelScroll = {
    * 掉落时强制绑定（#789；不传则不改）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type RemoveLevelScrollResult = {
@@ -7969,6 +8075,10 @@ export type SkillBook = {
    * 掉落时强制绑定
    */
   bindOnDrop: boolean;
+  /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
   /**
    * 最近更新时间（毫秒）
    */
@@ -8027,6 +8137,10 @@ export type CreateSkillBook = {
    * 掉落时强制绑定（缺省 false）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type UpdateSkillBook = {
@@ -8062,6 +8176,10 @@ export type UpdateSkillBook = {
    * 掉落时强制绑定
    */
   bindOnDrop: boolean;
+  /**
+   * 获取时播报（不传则不改）
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type RebirthCost = {
@@ -8223,6 +8341,10 @@ export type ReturnStone = {
    */
   bindOnDrop: boolean;
   /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
@@ -8276,6 +8398,10 @@ export type CreateReturnStone = {
    * 掉落时强制绑定（#789；缺省 false）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type UpdateReturnStone = {
@@ -8307,6 +8433,10 @@ export type UpdateReturnStone = {
    * 掉落时强制绑定（#789；不传则不改）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type RemoveReturnStoneResult = {
@@ -8940,6 +9070,10 @@ export type RedPacket = {
    */
   bindOnDrop: boolean;
   /**
+   * 获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息
+   */
+  broadcastOnGain: boolean;
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
@@ -8993,6 +9127,10 @@ export type CreateRedPacket = {
    * 掉落时强制绑定（缺省 false）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type UpdateRedPacket = {
@@ -9024,6 +9162,10 @@ export type UpdateRedPacket = {
    * 掉落时强制绑定（不传则不改）
    */
   bindOnDrop?: boolean;
+  /**
+   * 获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息
+   */
+  broadcastOnGain?: boolean;
 };
 
 export type RemoveRedPacketResult = {

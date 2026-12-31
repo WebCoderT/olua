@@ -29,6 +29,7 @@ import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
 import { readOnlyHint } from "../components/form-bits";
+import { GainBroadcastBadge, GainBroadcastField } from "../components/GainBroadcastField";
 
 /** summary 还没到时的职业胶囊占位（件数待加载，标签照样可见） */
 const OCCUPATION_COUNT_FALLBACK = Object.keys(OCCUPATION_LABELS).map((occupation) => ({
@@ -122,6 +123,7 @@ function EquipmentCreateDialog({
   const [occupation, setOccupation] = useState("4");
   const [sex, setSex] = useState("3");
   const [bindOnDrop, setBindOnDrop] = useState(false);
+  const [broadcastOnGain, setBroadcastOnGain] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -133,6 +135,7 @@ function EquipmentCreateDialog({
     setOccupation("4");
     setSex("3");
     setBindOnDrop(false);
+    setBroadcastOnGain(false);
     setSubmitting(false);
   }, [open, defaultSlot, slots]);
 
@@ -187,6 +190,7 @@ function EquipmentCreateDialog({
       occupation,
       sex,
       bindOnDrop,
+      broadcastOnGain,
     });
     setSubmitting(false);
     return ok;
@@ -278,6 +282,7 @@ function EquipmentCreateDialog({
               <option value="true">强制绑定</option>
             </Select>
           </Field>
+          <GainBroadcastField value={broadcastOnGain} onChange={setBroadcastOnGain} />
         </div>
         {!levelValid || !priceValid ? (
           <p className="rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">
@@ -326,6 +331,7 @@ type EquipmentDraft = {
   attributes: ConfigAttributes;
   /** 掉落时强制绑定角色（绑定后不可交易）；不勾则由怪物标记 / 掉落参数随机决定 */
   bindOnDrop: boolean;
+  broadcastOnGain: boolean;
 };
 
 function toDraft(item: Equipment): EquipmentDraft {
@@ -346,6 +352,7 @@ function toDraft(item: Equipment): EquipmentDraft {
     iconScale: String(item.iconScale ?? 1),
     attributes: { ...item.attributes },
     bindOnDrop: item.bindOnDrop === true,
+    broadcastOnGain: item.broadcastOnGain === true,
   };
 }
 
@@ -378,6 +385,7 @@ function EquipmentEditDialog({
     sellPrice: number;
     attributes: ConfigAttributes;
     bindOnDrop: boolean;
+    broadcastOnGain: boolean;
   }) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState<EquipmentDraft | null>(null);
@@ -433,6 +441,7 @@ function EquipmentEditDialog({
       sellPrice: Number(draft.sellPrice),
       attributes: draft.attributes,
       bindOnDrop: draft.bindOnDrop,
+      broadcastOnGain: draft.broadcastOnGain,
     });
     setSubmitting(false);
     if (!ok) return;
@@ -512,6 +521,10 @@ function EquipmentEditDialog({
               <option value="true">强制绑定</option>
             </Select>
           </Field>
+          <GainBroadcastField
+            value={draft.broadcastOnGain === true}
+            onChange={(value) => patch({ broadcastOnGain: value })}
+          />
         </div>
         <Field label="描述" hint="≤500 字；空 = 清空（详情弹窗正文）">
           <TextArea rows={3} value={draft.description} onChange={(event) => patch({ description: event.target.value })} />
@@ -778,6 +791,7 @@ export function EquipmentsPage() {
     sellPrice: number;
     attributes: ConfigAttributes;
     bindOnDrop: boolean;
+    broadcastOnGain: boolean;
   }): Promise<boolean> => {
     if (!editing) return false;
     try {
@@ -1027,6 +1041,7 @@ export function EquipmentsPage() {
                 <th className={thClass}>属性摘要</th>
                 <th className={thClass}>内观 / 外观</th>
                 <th className={thClass}>掉落绑定</th>
+                <th className={thClass}>获取播报</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
               </tr>
@@ -1071,6 +1086,9 @@ export function EquipmentsPage() {
                   </td>
                   <td className={tdClass}>
                     <Badge tone={item.bindOnDrop ? "warn" : "muted"}>{item.bindOnDrop ? "强制绑定" : "—"}</Badge>
+                  </td>
+                  <td className={tdClass}>
+                    <GainBroadcastBadge value={item.broadcastOnGain === true} />
                   </td>
                   <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                   <td className={`${tdClass} text-right`}>

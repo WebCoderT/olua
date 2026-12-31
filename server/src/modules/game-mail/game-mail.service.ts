@@ -137,7 +137,12 @@ export class GameMailService {
       if (!this.mails.markClaimed(mail.id, now)) {
         throw BizException.conflict(BizCode.MAIL_ALREADY_CLAIMED, "这封邮件的附件已经领过了");
       }
-      const settled = this.grantAll(accountId, role.id, [{ bindGold: mail.bind_gold, exp: mail.exp, items }]);
+      const settled = this.grantAll(
+        accountId,
+        role.id,
+        [{ bindGold: mail.bind_gold, exp: mail.exp, items }],
+        mail.kind === "admin" ? "admin_grant" : "mail",
+      );
       // 领了等于看过：不让「已领但仍是未读」这种状态挂在红点上
       this.mails.markRead(mail.id, now);
       return settled;
@@ -204,7 +209,15 @@ export class GameMailService {
           if (!this.mails.markClaimed(mail.id, now)) {
             throw BizException.conflict(BizCode.MAIL_ALREADY_CLAIMED, "这封邮件的附件已经领过了");
           }
-          this.roles.grantQuestRewards(accountId, role.id, null, { bindGold: mail.bind_gold, exp: mail.exp, items }, "mail");
+          this.roles.grantQuestRewards(
+            accountId,
+            role.id,
+            null,
+            { bindGold: mail.bind_gold, exp: mail.exp, items },
+            "mail",
+            "",
+            mail.kind === "admin" ? "admin_grant" : "mail",
+          );
           this.mails.markRead(mail.id, now);
         });
       } catch (error) {
@@ -442,6 +455,7 @@ export class GameMailService {
     accountId: string,
     roleId: string,
     lines: Array<{ bindGold: number; exp: number; items: RewardItem[] }>,
+    broadcastPath = "mail",
   ): { level: number; leveledUp: boolean } {
     const bindGold = lines.reduce((sum, line) => sum + line.bindGold, 0);
     const exp = lines.reduce((sum, line) => sum + line.exp, 0);
@@ -450,7 +464,15 @@ export class GameMailService {
       const role = this.roles.online(accountId);
       return { level: role?.level ?? 1, leveledUp: false };
     }
-    const settled = this.roles.grantQuestRewards(accountId, roleId, null, { bindGold, exp, items }, "mail");
+    const settled = this.roles.grantQuestRewards(
+      accountId,
+      roleId,
+      null,
+      { bindGold, exp, items },
+      "mail",
+      "",
+      broadcastPath,
+    );
     return { level: settled.level, leveledUp: settled.leveledUp };
   }
 

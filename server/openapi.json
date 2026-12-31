@@ -6747,6 +6747,125 @@
         ]
       }
     },
+    "/admin/announcement-templates": {
+      "get": {
+        "description": "按八类获取途径返回模板（未配置的给默认模板）；供管理端公告模块的「播报模板」区使用。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`announcement:read`（查看公告；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminAnnouncementTemplate.list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AnnouncementTemplateDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "物品获取播报模板列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/AnnouncementTemplateDto"
+          }
+        },
+        "x-olua-permissions": [
+          "announcement:read"
+        ]
+      }
+    },
+    "/admin/announcement-templates/{path}": {
+      "put": {
+        "description": "`path` 必须是八类途径之一；`content` 支持 `{role}` / `{way}` / `{item}` / `{count}` 四个占位符，`enabled=false` 可单独停掉某一类播报而不影响其他途径与后台手动公告。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`announcement:write`（发布 / 编辑公告；角色：超级管理员 / 管理员）",
+        "operationId": "adminAnnouncementTemplate.update",
+        "parameters": [
+          {
+            "name": "path",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAnnouncementTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AnnouncementTemplateDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "保存一条获取途径的播报模板",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/AnnouncementTemplateDto"
+        },
+        "x-olua-permissions": [
+          "announcement:write"
+        ]
+      }
+    },
     "/admin/lottery/pools": {
       "get": {
         "description": "`keyword` 模糊匹配 id / 名称。回包带 `itemCount`（物品数），物品清单本身走详情接口。\n\n**排序**：`sort` 取 `id` / `name` / `costBindGold` / `dailyLimit` / `enabled` / `sortOrder` / `updatedAt`，`order` 取 asc / desc（默认按展示顺序升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
@@ -33245,6 +33364,50 @@
           }
         }
       },
+      "AnnouncementTemplateDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "获取途径 key（见 GAIN_BROADCAST_PATHS）"
+          },
+          "label": {
+            "type": "string",
+            "description": "获取途径中文名"
+          },
+          "content": {
+            "type": "string",
+            "description": "模板正文，支持 {role} / {way} / {item} / {count} 四个占位符"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否启用该途径的播报"
+          }
+        },
+        "required": [
+          "path",
+          "label",
+          "content",
+          "enabled"
+        ]
+      },
+      "UpdateAnnouncementTemplateDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "模板正文，支持 {role} / {way} / {item} / {count}"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否启用"
+          }
+        },
+        "required": [
+          "content",
+          "enabled"
+        ]
+      },
       "LotteryPoolDto": {
         "type": "object",
         "properties": {
@@ -36495,6 +36658,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789）：true = 这件装备一掉出来就绑定角色、不可交易。三种绑定判定之一（另两个：怪物侧「掉落强制绑定」、掉落参数里的随机概率），任一为真即绑定"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -36530,6 +36697,7 @@
           "outPositions",
           "attributes",
           "bindOnDrop",
+          "broadcastOnGain",
           "updatedAt",
           "variantCount"
         ]
@@ -36797,6 +36965,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789）：true = 这件装备一掉出来就绑定角色、不可交易。三种绑定判定之一（另两个：怪物侧「掉落强制绑定」、掉落参数里的随机概率），任一为真即绑定"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -36828,6 +37000,7 @@
           "outPositions",
           "attributes",
           "bindOnDrop",
+          "broadcastOnGain",
           "updatedAt"
         ]
       },
@@ -36885,6 +37058,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（#789；不传 = 跟模板，再不行 false）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           },
           "occupation": {
             "type": "string",
@@ -37061,6 +37238,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（#789；不传则不改）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         }
       },
@@ -37199,6 +37380,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789）：true = 这件装备一掉出来就绑定角色、不可交易。三种绑定判定之一（另两个：怪物侧「掉落强制绑定」、掉落参数里的随机概率），任一为真即绑定"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -37242,6 +37427,7 @@
           "outPositions",
           "attributes",
           "bindOnDrop",
+          "broadcastOnGain",
           "updatedAt",
           "baseId",
           "prefix",
@@ -37861,6 +38047,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789）：true = 掉出来就绑定角色、不可交易"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -37880,6 +38070,7 @@
           "effectHpPercent",
           "effectMpPercent",
           "bindOnDrop",
+          "broadcastOnGain",
           "updatedAt"
         ]
       },
@@ -37985,6 +38176,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（#789；不传则不改）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         }
       },
@@ -38044,6 +38239,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789）：true = 掉出来就绑定角色、不可交易"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "borderKey": {
             "type": "string",
             "description": "动态边框 key（#2358，形如 border-30123；空串 = 无边框，与礼包同口径）"
@@ -38067,6 +38266,7 @@
           "sellPrice",
           "maxStack",
           "bindOnDrop",
+          "broadcastOnGain",
           "borderKey",
           "borderEffect",
           "updatedAt"
@@ -38149,6 +38349,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789；缺省 false）"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
+          },
           "borderKey": {
             "type": "string",
             "description": "动态边框 key（#2358，形如 border-30123；缺省空串 = 无边框）。只引用 key，显示效果取边框清单里该 key 自己的配置",
@@ -38193,6 +38397,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（#789；不传则不改）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           },
           "borderKey": {
             "type": "string",
@@ -38257,6 +38465,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789）：true = 掉出来就绑定角色、不可交易"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -38272,6 +38484,7 @@
           "maxStack",
           "sellPrice",
           "bindOnDrop",
+          "broadcastOnGain",
           "updatedAt"
         ]
       },
@@ -38353,6 +38566,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（#789；缺省 false）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         },
         "required": [
@@ -38402,6 +38619,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（#789；不传则不改）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         }
       },
@@ -38501,6 +38722,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -38519,6 +38744,7 @@
           "maxStack",
           "sellPrice",
           "bindOnDrop",
+          "broadcastOnGain",
           "updatedAt"
         ]
       },
@@ -38605,6 +38831,10 @@
             "description": "售卖价（0 = 不可出售；缺省 0）",
             "minimum": 0,
             "maximum": 100000000
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         },
         "required": [
@@ -38662,6 +38892,10 @@
             "description": "售卖价（不传则不改）",
             "minimum": 0,
             "maximum": 100000000
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         }
       },
@@ -38721,6 +38955,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789）：true = 掉出来就绑定角色、不可交易"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -38736,6 +38974,7 @@
           "maxStack",
           "sellPrice",
           "bindOnDrop",
+          "broadcastOnGain",
           "updatedAt"
         ]
       },
@@ -38818,6 +39057,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（#789；缺省 false）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         },
         "required": [
@@ -38867,6 +39110,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（#789；不传则不改）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         }
       },
@@ -38926,6 +39173,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -38941,6 +39192,7 @@
           "maxStack",
           "sellPrice",
           "bindOnDrop",
+          "broadcastOnGain",
           "updatedAt"
         ]
       },
@@ -39013,6 +39265,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（缺省 false）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         },
         "required": [
@@ -39056,6 +39312,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）"
           }
         },
         "required": [
@@ -39308,6 +39568,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789）：true = 掉出来就绑定角色、不可交易"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -39322,6 +39586,7 @@
           "maxStack",
           "sellPrice",
           "bindOnDrop",
+          "broadcastOnGain",
           "updatedAt"
         ]
       },
@@ -39397,6 +39662,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（#789；缺省 false）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         }
       },
@@ -39437,6 +39706,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（#789；不传则不改）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         }
       },
@@ -40410,6 +40683,10 @@
             "type": "boolean",
             "description": "掉落时强制绑定（#789）：true = 掉出来就绑定角色"
           },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息"
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -40424,6 +40701,7 @@
           "maxStack",
           "sellPrice",
           "bindOnDrop",
+          "broadcastOnGain",
           "updatedAt"
         ]
       },
@@ -40501,6 +40779,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（缺省 false）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         }
       },
@@ -40543,6 +40825,10 @@
           "bindOnDrop": {
             "type": "boolean",
             "description": "掉落时强制绑定（不传则不改）"
+          },
+          "broadcastOnGain": {
+            "type": "boolean",
+            "description": "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息"
           }
         }
       },

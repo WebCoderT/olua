@@ -444,6 +444,11 @@ export interface RealtimeAnnouncementMarqueeMessage {
     seq: number;
     /** 滚动文本：服务端拼好的「标题：正文全文」（换行已压成空格） */
     text: string;
+    /**
+     * 优先级（服务端按指令来源判定）：`high` = 公告列表手动 / 定时公告，可打断正在滚动的；
+     * `normal` = 物品获取播报，正在滚动时丢弃、等滚完后新帧到达再播。
+     */
+    priority: "high" | "normal";
   };
 }
 
@@ -1514,6 +1519,8 @@ export interface RealtimeChatEntry {
     username: string;
     /** 帮会名（空串 = 无帮会；世界频道顺手带上有用，客户端不必再查） */
     guildName: string;
+    /** 系统播报消息（物品获取播报等）：客户端显示「系统」，不拼帮会前缀、不按玩家关系上色 */
+    system?: boolean;
   };
   /** 私聊才有：收件人（发送者与收件人收到的是同一条帧） */
   to?: {

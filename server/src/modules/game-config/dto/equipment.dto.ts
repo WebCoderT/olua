@@ -187,6 +187,10 @@ export class EquipmentDto {
   @IsBoolean()
   bindOnDrop: boolean;
 
+  @ApiProperty({ description: "获取时播报：true = 任何人通过任何途径获得该物品时全服公告 + 聊天框系统消息" })
+  @IsBoolean()
+  broadcastOnGain: boolean;
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -217,6 +221,7 @@ export class EquipmentDto {
     dto.outPositions = parsePoints(row.out_positions);
     dto.attributes = attributesFromRow(row as EquipmentRow & SoulRowShape);
     dto.bindOnDrop = row.bind_on_drop === 1;
+    dto.broadcastOnGain = row.broadcast_on_gain === 1;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -511,6 +516,11 @@ export class UpdateEquipmentDto {
   @IsOptional()
   @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
   bindOnDrop?: boolean;
+
+  @ApiPropertyOptional({ description: "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息" })
+  @IsOptional()
+  @IsBoolean({ message: "获取时播报必须是布尔值" })
+  broadcastOnGain?: boolean;
 }
 
 /**
@@ -576,6 +586,11 @@ export class CreateEquipmentDto {
   @IsOptional()
   @IsBoolean({ message: "掉落强制绑定必须是布尔值" })
   bindOnDrop?: boolean;
+
+  @ApiPropertyOptional({ description: "获取时播报（不传则不改）：勾上后任何人通过任何途径获得该物品时，全服公告跑马灯 + 聊天框系统消息" })
+  @IsOptional()
+  @IsBoolean({ message: "获取时播报必须是布尔值" })
+  broadcastOnGain?: boolean;
 
   @ApiPropertyOptional({ description: "职业限制（不传 = 跟模板；再不行 4 = 不限）" })
   @IsOptional()
