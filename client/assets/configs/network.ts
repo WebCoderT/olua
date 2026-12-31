@@ -60,7 +60,7 @@ export function devBaseUrlFor(pageHostname: string): string {
 function pageHostname(): string {
   const hostname = typeof window !== "undefined" && window.location ? window.location.hostname : "";
   const usable = /^(\d{1,3}(\.\d{1,3}){3}|\[[\da-f:]+\]|localhost|[\w-]+(\.[\w-]+)+)$/i.test(hostname);
-  return usable ? hostname : "192.168.1.125";
+  return usable ? hostname : "localhost";
 }
 
 /** 打包网页版走的同源地址（页面挂在我们的 nginx 下，反代到服务端） */
