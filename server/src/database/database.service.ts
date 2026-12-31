@@ -1564,14 +1564,16 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       --
       -- 限购与库存（#846）是**纯配置**，卖出去的计数不在这张表里（见下面 mall_sales / mall_stock）：
       -- 这张表进配置快照，把 sold 写进来会被「导入 / 回滚 / 另一台机器的快照」盖回去。
-      -- 语义：daily_limit = 0 = 不限购（与 drugs.cooldown = 0 同口径）；stock = -1 = 不限量，
-      -- 0 才是「售罄停售」—— 两者默认值不同是因为「限购 0 次」没有意义，而「库存 0 件」有。
+      -- 语义：daily_limit / lifetime_limit = 0 = 不限购（与 drugs.cooldown = 0 同口径），
+      -- 两者**互斥**（不得同时 > 0）；stock = -1 = 不限量，0 才是「售罄停售」——
+      -- 限购与库存默认值不同是因为「限购 0 次」没有意义，而「库存 0 件」有。
       CREATE TABLE IF NOT EXISTS mall_goods (
         id             TEXT    PRIMARY KEY,
         category_id    TEXT    NOT NULL,
         price          INTEGER NOT NULL DEFAULT 0,
         required_level INTEGER NOT NULL DEFAULT 0,
         daily_limit    INTEGER NOT NULL DEFAULT 0,
+        lifetime_limit INTEGER NOT NULL DEFAULT 0,
         stock          INTEGER NOT NULL DEFAULT -1,
         updated_at     INTEGER NOT NULL DEFAULT 0
       );
@@ -1589,6 +1591,17 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         PRIMARY KEY (role_id, good_id, day)
       );
       CREATE INDEX IF NOT EXISTS idx_mall_sales_day ON mall_sales(day);
+
+      -- 终生限购计数：**运行时**表，不进配置快照
+      -- 主键 (role_id, good_id)：一个角色一件商品一行，永远不被 purgeSalesBefore 清掉。
+      -- 与 mall_sales 分表而不是累加所有天：每日计数每天会被清理，无法作为终生依据。
+      CREATE TABLE IF NOT EXISTS mall_lifetime_sales (
+        role_id    TEXT    NOT NULL,
+        good_id    TEXT    NOT NULL,
+        count      INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (role_id, good_id)
+      );
 
       -- 全服库存计数（#846）：**运行时**表，不进配置快照
       -- 只记「卖了几件」，总量在 mall_goods.stock（运营改小 = 立刻停售，改大 = 续货）。
@@ -1641,7 +1654,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         magic_defense_max    INTEGER NOT NULL DEFAULT 0,
         taoist_defense_min   INTEGER NOT NULL DEFAULT 0,
         taoist_defense_max   INTEGER NOT NULL DEFAULT 0,
-        updated_at           INTEGER NOT NULL DEFAULT 0
+        updated_at           INTEGER NOT NULL DEFAULT 0,
+        /* 排序值：存量库由 ensureColumn 追加在表尾，新建库列序保持一致 */
+        sort                 INTEGER NOT NULL DEFAULT 0
       );
 
       -- 具名掉落表（#254）：主键是表 id（出厂值见配置快照的 common/elite/boss + 兜底 default）；
@@ -2288,6 +2303,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("zones", "opened_at", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("zones", "recommended", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("zones", "note", "TEXT");
+    // 时装展示顺序（管理端列表与客户端衣柜共用）：存量行补 0，按 id 升序稳定回退
+    this.ensureColumn("fashions", "sort", "INTEGER NOT NULL DEFAULT 0");
     this.run("UPDATE zones SET opened_at = created_at WHERE opened_at = 0 AND created_at > 0");
     // 区级世界代际（#961）：存量库第一次跑时按当前全局 epoch 补齐每一行 ——
     // 补 0 会让所有区的内存世界在同一拍全部作废（玩家看到本图怪整体重刷一次），
@@ -2665,6 +2682,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 商城限购与库存（#846）：两列都是**配置**，老库存量行补成「不限购 / 不限量」——
     // 与加列前的行为完全一致（否则上线瞬间所有商品都会变成买不了）
     this.ensureColumn("mall_goods", "daily_limit", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("mall_goods", "lifetime_limit", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("mall_goods", "stock", "INTEGER NOT NULL DEFAULT -1");
     // 日常日切（#815）：存量库补列后老行都是 0（真实天号在 20000 以上），一次性垫成今天 ——
     // 昨天接的日常今天还能交一次，而不是凭空从面板上消失。幂等：天号 0 只可能是补列那一批
@@ -4771,6 +4789,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
           { table: "lottery_items", column: "good_id", domain: "goods" },
           { table: "samsara_costs", column: "good_id", domain: "goods" },
           { table: "mall_sales", column: "good_id", domain: "goods" },
+          { table: "mall_lifetime_sales", column: "good_id", domain: "goods" },
           { table: "mall_stock", column: "good_id", domain: "goods" },
           { table: "drop_records", column: "good_id", domain: "goods" },
           { table: "world_drops", column: "good_id", domain: "goods" },

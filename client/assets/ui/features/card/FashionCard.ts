@@ -2,6 +2,7 @@ import { _decorator, Component, Label, Node, Sprite } from "cc";
 import type { Goods } from "../../../types/good";
 import GoodSlotView from "../base/GoodSlotView";
 import { buildEntityDetail } from "../../helpers/parts/dialog-builder";
+import type { GoodDetailRowValue } from "../../../configs/good-detail-rows";
 import ToneButton from "../base/ToneButton";
 
 const { ccclass, property } = _decorator;
@@ -18,6 +19,10 @@ export interface FashionCardData {
   status: string;
   /** 穿戴按钮文字（穿戴 / 脱下 / 购买价格 …，调用方按渠道算好） */
   buttonText: string;
+  /** 悬停详情的介绍（调用方按快照拼好） */
+  description: string;
+  /** 悬停详情的属性行（调用方按快照拼好；零值战斗属性由详情弹窗自动隐藏） */
+  detailRows: GoodDetailRowValue[];
   /** 未拥有：图标与按钮置灰、按钮禁点 */
   locked: boolean;
 }
@@ -61,6 +66,8 @@ export default class FashionCard extends Component {
   }
 
   private iconPath = "";
+  /** 悬停详情签名：图标 / 文案 / 属性行任一变化都要重绑，避免购买 / 穿脱后详情还是旧内容 */
+  private detailSignature = "";
   private tapHandler: (() => void) | null = null;
   private bound = false;
 
@@ -79,10 +86,12 @@ export default class FashionCard extends Component {
     this.ensureBound();
     this.tapHandler = handlers.onTap;
 
-    // 图标只在路径真的变了时才重填 GoodSlot；换状态只改灰度，不重新加载
-    if (this.iconPath !== data.icon) {
+    // 图标与详情只在内容真的变了时才重填 GoodSlot；换状态只改灰度，不重新加载
+    const signature = JSON.stringify([data.icon, data.name, data.description, data.detailRows]);
+    if (this.iconPath !== data.icon || this.detailSignature !== signature) {
       this.iconPath = data.icon;
-      this.fillIcon(data.icon, data.name, data.status);
+      this.detailSignature = signature;
+      this.fillIcon(data, signature);
     }
     this.setIconGrayscale(data.locked);
 
@@ -97,9 +106,9 @@ export default class FashionCard extends Component {
 
   /**
    * 图标槽：宿主 Slot 由 prefab 拥有，代码只在它下面挂一枚 GoodSlot 填图。
-   * 悬停详情走 GoodSlot 内建链路，时装名称 / 状态作为自定义详情挂进去。
+   * 悬停详情走 GoodSlot 内建链路，完整介绍 / 状态 / 售价 / 渠道 / 属性行由调用方给。
    */
-  private fillIcon(iconPath: string, name: string, status: string): void {
+  private fillIcon(data: FashionCardData, signature: string): void {
     const slot = this.iconNode;
     if (!slot) return;
     let view = slot.getComponentInChildren(GoodSlotView);
@@ -108,10 +117,12 @@ export default class FashionCard extends Component {
       slot.addChild(node);
       view = node.getComponent(GoodSlotView)!;
     }
-    const detail = buildEntityDetail({ icon: iconPath }, name, "", [
-      { key: "source", value: status },
-    ]);
-    view.apply({ good: iconPath ? { icon: iconPath } as Goods : null, detail, detailKey: `fashion:${this.iconPath}` });
+    const detail = buildEntityDetail({ icon: data.icon }, data.name, data.description, data.detailRows);
+    view.apply({
+      good: data.icon ? { icon: data.icon } as Goods : null,
+      detail,
+      detailKey: `fashion:${data.id}:${signature}`,
+    });
   }
 
   /** 未解锁把 GoodSlot 的 good_icon 置灰（与技能列表未学习同口径），不动宿主 Slot */

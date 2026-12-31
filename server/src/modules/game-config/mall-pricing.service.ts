@@ -11,6 +11,7 @@ import { FashionRepository } from "../../database/repositories/fashion.repositor
 import { GiftPackRepository } from "../../database/repositories/gift-pack.repository";
 import { MoneyItemRepository } from "../../database/repositories/money-item.repository";
 import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
+import { LevelScrollRepository } from "../../database/repositories/level-scroll.repository";
 import { EquipmentVariantRepository } from "../../database/repositories/equipment-variant.repository";
 import { MallRepository } from "../../database/repositories/mall.repository";
 import {
@@ -31,10 +32,12 @@ import {
   MALL_CATEGORY_FASHION,
   MALL_CATEGORY_GIFT,
   MALL_CATEGORY_ITEM,
+  MALL_CATEGORY_LEVEL_SCROLL,
   MALL_CATEGORY_MONEY,
   MALL_CATEGORY_RETURN_STONE,
   MALL_CATEGORY_SKILL_BOOK,
   MALL_DAILY_LIMIT_MAX,
+  MALL_LIFETIME_LIMIT_MAX,
   MALL_PRICE_MIN,
   MALL_RECYCLE_RATIO_MAX,
   MALL_STOCK_MAX,
@@ -45,20 +48,20 @@ import {
 import { todayResetDay } from "../../common/utils/daily-clock";
 
 /**
- * 商品目录里的一行（商品本体 = 装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石，来自各自的表；上架校验与展示共用）
+ * 商品目录里的一行（商品本体 = 装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石 / 升级卷轴，来自各自的表；上架校验与展示共用）
  *
  * 品类（`kind`）决定展示字段怎么读：装备有部位与前后缀，其余都没有（`slot` 空、两位 0）。
  */
 interface CatalogEntry {
   id: string;
-  /** equipment（装备变体）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石） */
+  /** equipment（装备变体）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）/ level_scroll（升级卷轴） */
   kind: string;
   label: string;
   /** resources 相对路径（装备取基础件图标，其余取各自表的 icon） */
   icon: string;
   /** 部位（非装备空串） */
   slot: string;
-  /** 装备等级需求 / 药品等级 / 物品等级 / 技能书取教会技能的等级需求 / 其余恒 0 */
+  /** 装备等级需求 / 药品等级 / 物品等级 / 技能书取教会技能的等级需求 / 升级卷轴取可用等级下限 / 其余恒 0 */
   level: number;
   /** 前缀序号（品质）—— 同一件装备 15 个变体同名，只有这两个序号能分辨；药品恒 0 */
   prefix: number;
@@ -97,6 +100,7 @@ export class MallPricingService {
     private readonly giftPacks: GiftPackRepository,
     private readonly moneyItems: MoneyItemRepository,
     private readonly returnStones: ReturnStoneRepository,
+    private readonly levelScrolls: LevelScrollRepository,
   ) {}
 
   //#region 分类
@@ -147,6 +151,8 @@ export class MallPricingService {
    *
    * `levels` 回的是**当前分类范围内**出现过的物品等级（不受关键字与等级筛选影响）——
    * 等级下拉要有选项可选，跟着筛选结果收缩就只剩当前选中的那一档了。
+   *
+   * 排序：**售价升序** → 分类序 → 物品等级 → id（同价时保持原陈列次序）。
    */
   listGoods(query: MallGoodQueryDto): MallGoodPageDto {
     const page = query.page ?? 1;
@@ -176,6 +182,7 @@ export class MallPricingService {
       })
       .sort(
         (a, b) =>
+          a.price - b.price ||
           (categoryOrder.get(a.categoryId) ?? Number.MAX_SAFE_INTEGER) - (categoryOrder.get(b.categoryId) ?? Number.MAX_SAFE_INTEGER) ||
           a.level - b.level ||
           (a.id < b.id ? -1 : 1),
@@ -209,7 +216,8 @@ export class MallPricingService {
         query.category === MALL_CATEGORY_GIFT ||
         query.category === MALL_CATEGORY_MONEY ||
         query.category === MALL_CATEGORY_ITEM ||
-        query.category === MALL_CATEGORY_RETURN_STONE
+        query.category === MALL_CATEGORY_RETURN_STONE ||
+        query.category === MALL_CATEGORY_LEVEL_SCROLL
       ) {
         return entry.kind === query.category;
       }
@@ -246,13 +254,16 @@ export class MallPricingService {
     return { list, total, page, size, levels };
   }
 
-  /** 上架：商品 id 必须在目录里（装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石，404 50021）、分类必须存在（404 50025）、不能重复上架（409 50026） */
+  /** 上架：商品 id 必须在目录里（装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石 / 升级卷轴，404 50021）、分类必须存在（404 50025）、不能重复上架（409 50026） */
   createGood(dto: CreateMallGoodDto): MallGoodItemDto {
     this.requireCategory(dto.categoryId);
     const entry = this.requireCatalogEntry(dto.id);
     if (this.mall.findGood(dto.id)) {
       throw BizException.conflict(BizCode.MALL_GOOD_ALREADY_LISTED, `商品 ${dto.id} 已在商城上架（一件装备只能挂一行，换分类先下架）`);
     }
+    const dailyLimit = this.ensureDailyLimit(dto.dailyLimit);
+    const lifetimeLimit = this.ensureLifetimeLimit(dto.lifetimeLimit);
+    this.ensureLimitsCompatible(dailyLimit, lifetimeLimit);
     const row = {
       id: dto.id,
       category_id: dto.categoryId,
@@ -260,7 +271,8 @@ export class MallPricingService {
       price: this.ensurePriceSane(dto.id, Math.max(MALL_PRICE_MIN, dto.price ?? MALL_PRICE_MIN)),
       required_level: dto.requiredLevel ?? 0,
       // 缺省 = 不限购 / 不限量：与加这两列之前的行为一致（新上架的商品不该默认买不了）
-      daily_limit: this.ensureDailyLimit(dto.dailyLimit),
+      daily_limit: dailyLimit,
+      lifetime_limit: lifetimeLimit,
       stock: this.ensureStock(dto.stock),
       updated_at: Date.now(),
     };
@@ -269,23 +281,30 @@ export class MallPricingService {
   }
 
   /**
-   * 改商城字段：所属分类 / 售价 / 购买等级 / 每日限购 / 库存
+   * 改商城字段：所属分类 / 售价 / 购买等级 / 每日限购 / 终生限购 / 库存
    *
    * 商品本体字段一概不改 —— 关联数据只开放这几个运营字段。改分类要先确认目标分类存在
    * （404 50025），否则会留下一条指向不存在分类的孤儿行（客户端页签里看不见它）。
    *
    * 限购与库存改完**立即生效**：购买链路现查库（`priceOf` 同源），不缓存。
+   * 每日限购与终生限购互斥：按「合并后的最终值」校验，避免只传其中一个字段时绕过。
    */
   updateGood(id: string, dto: UpdateMallGoodDto): MallGoodItemDto {
-    this.requireGood(id);
+    const existing = this.requireGood(id);
     if (dto.categoryId !== undefined) this.requireCategory(dto.categoryId);
     // 改价同样过定价不变式：只改分类时跳过（价格没动，不需要重判）
     const price = dto.price === undefined ? undefined : this.ensurePriceSane(id, Math.max(MALL_PRICE_MIN, dto.price));
+    const dailyLimit =
+      dto.dailyLimit === undefined ? Number(existing.daily_limit) || 0 : this.ensureDailyLimit(dto.dailyLimit);
+    const lifetimeLimit =
+      dto.lifetimeLimit === undefined ? Number(existing.lifetime_limit) || 0 : this.ensureLifetimeLimit(dto.lifetimeLimit);
+    this.ensureLimitsCompatible(dailyLimit, lifetimeLimit);
     this.mall.updateGood(id, {
       category_id: dto.categoryId,
       price,
       required_level: dto.requiredLevel,
-      daily_limit: dto.dailyLimit === undefined ? undefined : this.ensureDailyLimit(dto.dailyLimit),
+      daily_limit: dto.dailyLimit === undefined ? undefined : dailyLimit,
+      lifetime_limit: dto.lifetimeLimit === undefined ? undefined : lifetimeLimit,
       stock: dto.stock === undefined ? undefined : this.ensureStock(dto.stock),
     });
     const catalog = new Map(this.catalogEntries().map((entry) => [entry.id, entry]));
@@ -303,6 +322,7 @@ export class MallPricingService {
     this.requireGood(id);
     this.mall.removeGood(id);
     this.mall.resetStock(id);
+    this.mall.resetLifetimeSales(id);
     return { id, removed: true };
   }
 
@@ -341,9 +361,13 @@ export class MallPricingService {
   }
 
   /** 读限购与库存配置（购买链路的判据；0 / -1 都表示「这条规则不生效」） */
-  limitsOfGood(id: string): { dailyLimit: number; stock: number } {
+  limitsOfGood(id: string): { dailyLimit: number; lifetimeLimit: number; stock: number } {
     const row = this.requireGood(id);
-    return { dailyLimit: Number(row.daily_limit) || 0, stock: Number.isFinite(row.stock) ? Number(row.stock) : MALL_STOCK_UNLIMITED };
+    return {
+      dailyLimit: Number(row.daily_limit) || 0,
+      lifetimeLimit: Number(row.lifetime_limit) || 0,
+      stock: Number.isFinite(row.stock) ? Number(row.stock) : MALL_STOCK_UNLIMITED,
+    };
   }
 
   /**
@@ -356,21 +380,28 @@ export class MallPricingService {
   limitsOf(roleId: string): MallLimitsDto {
     const day = todayResetDay();
     const bought = new Map(this.mall.listSalesOf(roleId, day).map((row) => [row.good_id, Number(row.count) || 0]));
+    const lifetimeBoughtMap = this.mall.listLifetimeCountsOf(roleId);
     const sold = this.mall.soldMap();
     const dto = new MallLimitsDto();
     dto.day = day;
     dto.list = this.mall.listGoods().map((row) => {
       const item = new MallLimitDto();
       const dailyLimit = Number(row.daily_limit) || 0;
+      const lifetimeLimit = Number(row.lifetime_limit) || 0;
       const stock = Number.isFinite(row.stock) ? Number(row.stock) : MALL_STOCK_UNLIMITED;
       const soldCount = sold.get(row.id) ?? 0;
       item.goodId = row.id;
       item.dailyBought = bought.get(row.id) ?? 0;
       item.dailyLimit = dailyLimit;
+      item.lifetimeBought = lifetimeBoughtMap.get(row.id) ?? 0;
+      item.lifetimeLimit = lifetimeLimit;
       item.sold = soldCount;
       item.stock = stock;
       // 只看限购与库存：等级 / 余额是「这个角色此刻的另一个维度」，客户端另有判据（置灰同理）
-      item.purchasable = (dailyLimit <= 0 || item.dailyBought < dailyLimit) && (stock < 0 || soldCount < stock);
+      item.purchasable =
+        (dailyLimit <= 0 || item.dailyBought < dailyLimit) &&
+        (lifetimeLimit <= 0 || item.lifetimeBought < lifetimeLimit) &&
+        (stock < 0 || soldCount < stock);
       return item;
     });
     return dto;
@@ -437,11 +468,11 @@ export class MallPricingService {
   }
 
   /**
-   * 目录校验（上架时用；目录 = 装备全量变体 + 药品 + 技能书 + 时装 + 礼包 + 货币道具 + 物品 + 回城石，现查库）
+   * 目录校验（上架时用；目录 = 装备全量变体 + 药品 + 技能书 + 时装 + 礼包 + 货币道具 + 物品 + 回城石 + 升级卷轴，现查库）
    *
    * 装备先按 runtime cache 判存在（与结算同源），药品查 `drugs` 表，技能书查 `skill_books`，
    * 时装查 `fashions`，礼包查 `gift_packs`，货币道具查 `money_items`，物品查 `items`，
-   * 回城石查 `return_stones` —— 八类物品的「在不在目录里」是各自的表，不能只留装备那条，
+   * 回城石查 `return_stones`，升级卷轴查 `level_scrolls` —— 九类物品的「在不在目录里」是各自的表，不能只留装备那条，
    * 否则后面几类永远上不了架。
    */
   private requireCatalogEntry(id: string): CatalogEntry {
@@ -558,12 +589,35 @@ export class MallPricingService {
         suffix: 0,
       };
     }
-    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石）`);
+    // 升级卷轴（#787）：买进背包后走自身的等级区间使用链路（itemTypeOf 认作 scroll，maxStack 读 level_scrolls.max_stack）
+    const scroll = this.levelScrolls.findByKey(id);
+    if (scroll) {
+      return {
+        id,
+        kind: MALL_CATEGORY_LEVEL_SCROLL,
+        label: scroll.label,
+        icon: scroll.icon,
+        slot: "",
+        level: Number(scroll.min_level) || 0,
+        prefix: 0,
+        suffix: 0,
+      };
+    }
+    throw BizException.notFound(BizCode.MALL_GOOD_NOT_FOUND, `商品 ${id} 不在商城目录里（只卖装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石 / 升级卷轴）`);
   }
 
   /** 上架行 + 目录 → 展示视图（孤儿行 label 退回 id，照实显示便于运营清理） */
   private itemOf(
-    row: { id: string; category_id: string; price: number; required_level: number; daily_limit: number; stock: number; updated_at: number },
+    row: {
+      id: string;
+      category_id: string;
+      price: number;
+      required_level: number;
+      daily_limit: number;
+      lifetime_limit: number;
+      stock: number;
+      updated_at: number;
+    },
     entry?: CatalogEntry,
     sold = 0,
   ): MallGoodItemDto {
@@ -580,6 +634,7 @@ export class MallPricingService {
       price: row.price,
       requiredLevel: row.required_level,
       dailyLimit: Number(row.daily_limit) || 0,
+      lifetimeLimit: Number(row.lifetime_limit) || 0,
       stock: Number.isFinite(row.stock) ? Number(row.stock) : MALL_STOCK_UNLIMITED,
       sold,
       updatedAt: row.updated_at,
@@ -599,6 +654,21 @@ export class MallPricingService {
     return Math.min(value, MALL_DAILY_LIMIT_MAX);
   }
 
+  /** 终生限购规范化：与 `ensureDailyLimit` 同一口径（缺省 0 = 不限购） */
+  private ensureLifetimeLimit(raw: number | undefined): number {
+    if (raw === undefined) return 0;
+    const value = Math.floor(Number(raw));
+    if (!Number.isFinite(value) || value <= 0) return 0;
+    return Math.min(value, MALL_LIFETIME_LIMIT_MAX);
+  }
+
+  /** 每日限购与终生限购互斥：两种规则不能同时生效（否则玩家该按哪个计数？） */
+  private ensureLimitsCompatible(dailyLimit: number, lifetimeLimit: number): void {
+    if (dailyLimit > 0 && lifetimeLimit > 0) {
+      throw new BizException(BizCode.PARAM_INVALID, "每日限购与终生限购互斥，只能配置其中一种");
+    }
+  }
+
   /** 库存规范化：缺省 -1（不限量），`0` 是合法值（售罄停售） */
   private ensureStock(raw: number | undefined): number {
     if (raw === undefined) return MALL_STOCK_UNLIMITED;
@@ -608,11 +678,11 @@ export class MallPricingService {
   }
 
   /**
-   * 商城目录（= 全部装备变体 + 全部药品 + 全部技能书 + 全部时装 + 全部礼包 + 全部货币道具 + 全部物品 + 名称 / 图标 / 部位 / 等级 / 前后缀序号），每次现查库
+   * 商城目录（= 全部装备变体 + 全部药品 + 全部技能书 + 全部时装 + 全部礼包 + 全部货币道具 + 全部物品 + 全部回城石 + 全部升级卷轴的名称 / 图标 / 部位 / 等级 / 前后缀序号），每次现查库
    *
    * 排序：装备在前（部位序 `equipment_slots.sort_order` → 等级 → id），药品在后（等级 → id），
    * 技能书按等级 → id，时装与礼包随后（id 升序），货币道具（按面值升序，与 `money_items.listAll()` 同序），
-   * 物品最后（等级 → id）。
+   * 物品（等级 → id）、回城石（id）与升级卷轴（可用等级下限 → id）最后。
    * 非装备都没有部位，混排会让「武器」和「金创药」交替出现。
    */
   private catalogEntries(): CatalogEntry[] {
@@ -711,7 +781,17 @@ export class MallPricingService {
       prefix: 0,
       suffix: 0,
     }));
-    return equipments.concat(drugs, books, fashions, gifts, money, items, stones);
+    const scrolls: CatalogEntry[] = this.levelScrolls.listAll().map((row) => ({
+      id: row.id,
+      kind: MALL_CATEGORY_LEVEL_SCROLL,
+      label: row.label,
+      icon: row.icon,
+      slot: "",
+      level: Number(row.min_level) || 0,
+      prefix: 0,
+      suffix: 0,
+    }));
+    return equipments.concat(drugs, books, fashions, gifts, money, items, stones, scrolls);
   }
 
   /** 基础件的图标路径（上架响应里给一件装备时用；查不到返回空串，管理端显示占位图） */
@@ -733,6 +813,7 @@ export class MallPricingService {
       price: row.price,
       requiredLevel: row.required_level,
       dailyLimit: Number(row.daily_limit) || 0,
+      lifetimeLimit: Number(row.lifetime_limit) || 0,
       stock: Number.isFinite(row.stock) ? Number(row.stock) : MALL_STOCK_UNLIMITED,
     }));
   }

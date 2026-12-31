@@ -6,11 +6,11 @@ import MallBody from "./MallBody";
 import MallCard, { MallCardData } from "../card/MallCard";
 import TabView from "../base/Tab";
 import { hideStaticPreview } from "../../utils/node/NodeTree";
-import { formatGameAmount, getMallCategories, getMallDailyLimit, getMallPrice, getMallRequiredLevel, getMallStock, isMallGoodListed, mallGoodCategoryOf } from "../../../configs/game-config";
+import { formatGameAmount, getMallCategories, getMallDailyLimit, getMallLifetimeLimit, getMallPrice, getMallRequiredLevel, getMallStock, isMallGoodListed, mallGoodCategoryOf } from "../../../configs/game-config";
 import { getEquipmentNameParts } from "../../../configs/equipments";
 import { getSellableGoods, isMallFashion } from "../../../configs/items";
 import { getText } from "../../../configs/texts";
-import { Goods, isDrug, isEquipment, isGift, isMoneyItem, isReturnStone, isSkillBook } from "../../../types/good";
+import { Goods, isDrug, isEquipment, isGift, isLevelScroll, isMoneyItem, isReturnStone, isSkillBook } from "../../../types/good";
 import type { MallLimit } from "../../utils/net/ApiModels";
 import { judgeLevelOf } from "../../core/level-gate";
 
@@ -26,21 +26,17 @@ const layout = {
 };
 
 /**
- * 商城里的时装按**实际展示价**（折前商城价）升序排列，同价按 id。
- * 装备 / 药品保持原来的分类顺序，只在时装段内部重排，避免跨品类顺序漂移。
+ * 商城陈列按**售价升序**（与管理端商品列表一致），同价按 id 升序保持稳定。
+ * 用折前上架价 `getMallPrice(good, 0)` 排序：贵族折扣只影响实付，不改变陈列顺序。
  */
-function sortFashionGoodsByPrice(goods: Goods[]): Goods[] {
-  const firstFashion = goods.findIndex((good) => isMallFashion(good));
-  if (firstFashion < 0) return goods;
-  const before = goods.slice(0, firstFashion);
-  const fashions = goods.slice(firstFashion).sort((a, b) => {
+function sortMallGoodsByPrice(goods: Goods[]): Goods[] {
+  return goods.slice().sort((a, b) => {
     const byPrice = getMallPrice(a, 0) - getMallPrice(b, 0);
     if (byPrice !== 0) return byPrice;
     const left = a.id ?? "";
     const right = b.id ?? "";
     return left < right ? -1 : left > right ? 1 : 0;
   });
-  return before.concat(fashions);
 }
 
 /**
@@ -101,7 +97,7 @@ export default class MallDialog extends BaseDialog {
   private loadCatalog(): string {
     this.categories = getMallCategories().map((row) => ({ id: row.id, label: row.label }));
     this.activeCategory = this.categories[0]?.id ?? "";
-    this.goods = sortFashionGoodsByPrice(getSellableGoods().filter((good) => isMallGoodListed(good.id ?? "")));
+    this.goods = sortMallGoodsByPrice(getSellableGoods().filter((good) => isMallGoodListed(good.id ?? "")));
     this.pageCount = this.pageCountOf(this.activeCategory);
     return this.categories.map((category) => `${category.id}:${category.label}`).join("|");
   }
@@ -196,7 +192,9 @@ export default class MallDialog extends BaseDialog {
                 ? "mall_good_kind_drug"
                 : isReturnStone(good)
                   ? "mall_good_kind_return_stone"
-                  : "mall_good_kind_item";
+                  : isLevelScroll(good)
+                    ? "mall_good_kind_scroll"
+                    : "mall_good_kind_item";
       return { label: good.label, color: null, extra: getText(kindKey), extraColor: null };
     }
     const parts = getEquipmentNameParts(good);
@@ -214,10 +212,13 @@ export default class MallDialog extends BaseDialog {
     const limit = this.limits.get(id);
     const dailyLimit = limit?.dailyLimit ?? getMallDailyLimit(id);
     const dailyBought = limit?.dailyBought ?? 0;
+    const lifetimeLimit = limit?.lifetimeLimit ?? getMallLifetimeLimit(id);
+    const lifetimeBought = limit?.lifetimeBought ?? 0;
     const stock = limit?.stock ?? getMallStock(id);
     const sold = limit?.sold ?? 0;
     const bits: string[] = [];
     if (dailyLimit > 0) bits.push(getText("mall_daily_bought", { bought: dailyBought, limit: dailyLimit }));
+    if (lifetimeLimit > 0) bits.push(getText("mall_lifetime_bought", { bought: lifetimeBought, limit: lifetimeLimit }));
     if (stock >= 0) bits.push(getText("mall_stock_left", { count: Math.max(0, stock - sold) }));
     return bits.join(getText("mall_extra_sep"));
   }
@@ -262,13 +263,16 @@ export default class MallDialog extends BaseDialog {
     const limit = this.limits.get(good.id ?? "");
     const soldOut = limit ? limit.stock >= 0 && limit.sold >= limit.stock : getMallStock(good.id ?? "") === 0;
     const dailyFull = limit ? limit.dailyLimit > 0 && limit.dailyBought >= limit.dailyLimit : false;
+    const lifetimeFull = limit ? limit.lifetimeLimit > 0 && limit.lifetimeBought >= limit.lifetimeLimit : false;
     const buttonText = levelLocked
       ? getText("mall_level_lock", { level: requiredLevel })
       : soldOut
         ? getText("mall_sold_out")
         : dailyFull
           ? getText("mall_daily_full")
-          : getText("label_mall_buy");
+          : lifetimeFull
+            ? getText("mall_lifetime_full")
+            : getText("label_mall_buy");
     return {
       goodId: good.id ?? "",
       good,
@@ -279,7 +283,7 @@ export default class MallDialog extends BaseDialog {
       stats: this.limitBitsOf(good),
       price: priceText,
       buttonText,
-      locked: levelLocked || soldOut || dailyFull,
+      locked: levelLocked || soldOut || dailyFull || lifetimeFull,
     };
   }
 

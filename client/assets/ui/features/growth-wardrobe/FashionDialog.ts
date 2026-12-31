@@ -1,23 +1,22 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
-import { isValid, Node, Size } from "cc";
+import { isValid, Node } from "cc";
 import StorageManager from "../../core/StorageManager";
-import BaseDialog from "../shell/dialog-kit";
+import BaseDialog, { bindRootCloseButton } from "../shell/dialog-kit";
 import FashionBody from "./FashionBody";
 import FashionCard, { FashionCardData } from "../card/FashionCard";
 import { hideStaticPreview } from "../../utils/node/NodeTree";
 import { T } from "../../../configs/tokens";
-import { FashionDataEntry, formatGameAmount } from "../../../configs/game-config";
+import { FashionDataEntry, formatGameAmount, getFashion } from "../../../configs/game-config";
+import { formatAttributeValue } from "../../helpers/parts/item-parts";
+import type { GoodDetailRowValue } from "../../../configs/good-detail-rows";
+import { refreshInAlign } from "../../utils/net/ConfigLoader";
 
 /**
- * 弹窗布局（只留运行时还需要的壳参数与业务文案；卡片 / 网格几何全在 prefab）
+ * 弹窗业务文案（整窗尺寸 / 标题 / 底板 / 关闭键全烘在 `FashionDialog.prefab`）
  *
- * 标准弹窗框 600×460。卡片骨架见 `FashionCard.prefab`，网格布局烘在
- * `FashionDialog.prefab` 的 `fashion_list_content`，TS 不写坐标与静态样式（#2222）。
+ * 卡片骨架见 `FashionCard.prefab`，网格布局烘在 `fashion_list_content`，TS 不写坐标与静态样式（#2222）。
  */
 const layout = {
-  name: "fashion_dialog",
-  title: "时装",
-  size: Size.ZERO.clone().set(600, 460),
   /** `locked_status` 常驻文字：只看解锁与否，解锁写渠道、未解锁写提示 */
   statusText: {
     unlocked: "已解锁",
@@ -34,6 +33,12 @@ const layout = {
   },
   /** 顶部提示文案（{label} 替换为时装名） */
   currentText: { worn: "当前穿戴：{label}", none: "当前没有穿时装" },
+  /** 获得渠道中文名（与管理端 FASHION_CHANNEL_LABELS 同口径） */
+  channelText: {
+    upgrade: "商城购买",
+    grant: "系统赠送",
+    unavailable: "无法获取",
+  },
   /** 历史配色快照登记：lockedTint 已烘进 FashionCard.prefab 的锁定态图标 / 名称，运行时不写色 */
   lockedTint: T.text[4]};
 
@@ -57,36 +62,43 @@ export default class FashionDialog extends BaseDialog {
   /** 本体组件（prefab 未注入 / 缺件直接抛错，不留手拼路径） */
   private view: FashionBody | null = null;
 
-  /** 打开/关闭弹窗 */
+  /** 打开/关闭弹窗（本体即整窗：打开时建窗，重开时只刷新数据） */
   open() {
-    this.openFrame(layout, (dialog) => this.build(dialog));
+    this.openStaticRoot(() => this.build(), () => this.refresh());
   }
 
-  private build(dialog: Node) {
-    this.mountPrefab(dialog);
+  /** 首次建窗：挂 prefab + 绑关闭键 + 填数据，整窗形态返回本体根 */
+  private build(): Node {
+    const view = this.mountBody();
     this.refresh();
+    // 内观对齐「开弹窗就再拉一次」（与 RoleInfoDialog 同口径）：管理端保存后不用重进图就能看到
+    void refreshInAlign().then(() => {
+      if (isValid(view.node) && isValid(this.cardGrid)) this.refresh();
+    });
+    return view.node;
   }
 
   /**
-   * 挂本体 prefab
+   * 挂本体 prefab 并接管整窗关闭键
    *
-   * 当前穿戴行 / 卡片网格 / 卡片 prefab 都是实体节点与资源引用，这里只接线。
+   * 当前穿戴行 / 内观预览 / 卡片网格 / 卡片 prefab 都是实体节点与资源引用，这里只接线。
    * prefab 未注入或缺件直接抛错 —— 不再保留手拼兜底（两套真相）。
    */
-  private mountPrefab(dialog: Node): void {
+  private mountBody(): FashionBody {
     const prefab = FashionBody.getPrefab();
     if (!prefab) throw new Error("FashionDialog: fashionDialogPrefab 未注入（Game.fashionDialogPrefab）");
     const node = mountPrefab(prefab);
     const view = node.getComponent(FashionBody);
-    if (!view || !view.isComplete()) {
+    if (!view || !view.isComplete() || !view.closeButton) {
       node.destroy();
-      throw new Error("FashionDialog: FashionBody @property 引用不全（cardGridNode / cardPrefab 必填）");
+      throw new Error("FashionDialog: FashionBody @property 引用不全（closeButtonNode / currentLabelNode / clothShowNode / scroll / content / cardGridNode / cardPrefab 必填）");
     }
+    bindRootCloseButton(view.closeButton, node);
     this.view = view;
     // 编辑器里的嵌套样例只在编辑器可见，运行时隐藏，避免与真实卡片叠两份
     hideStaticPreview(view.cardGridNode);
     this.cardGrid = view.cardGridNode;
-    dialog.addChild(node);
+    return view;
   }
 
   /** 实例化一张卡片：骨架全在 prefab，缺件 fail-fast */
@@ -115,6 +127,9 @@ export default class FashionDialog extends BaseDialog {
     const worn = StorageManager.getWornFashion();
     const currentText = worn ? layout.currentText.worn : layout.currentText.none;
     this.view?.setCurrent(currentText.replace("{label}", worn?.label ?? ""));
+    // 左侧穿戴预览跟随当前穿戴时装的内观图与对齐几何（没穿 / 无内观资源则隐藏）
+    const wornEntry = worn ? getFashion(worn.id) : null;
+    this.view?.setClothPreview(wornEntry?.in || null, wornEntry);
 
     while (this.cards.length < wardrobe.length) {
       const card = this.createCard();
@@ -147,12 +162,31 @@ export default class FashionDialog extends BaseDialog {
     else if (owned) buttonText = layout.buttonText.wear;
     else if (buyable) buttonText = layout.buttonText.buyable.replace("{price}", formatGameAmount(fashion.sellPrice ?? 0));
     else buttonText = layout.buttonText.locked;
+    // 悬停详情的具体信息全来自服务端快照（与装备详情弹窗同一套行口径）
+    const attrs = fashion.attributes;
+    const rows: GoodDetailRowValue[] = [
+      { key: "bound", value: status },
+    ];
+    if ((fashion.sellPrice ?? 0) > 0) {
+      rows.push({ key: "sellPrice", value: `${formatGameAmount(fashion.sellPrice ?? 0)} 绑定元宝` });
+    }
+    rows.push({ key: "source", value: layout.channelText[fashion.acquireChannel] ?? fashion.acquireChannel });
+    rows.push({ key: "physicalAttack", value: formatAttributeValue(attrs?.physicalAttack ?? [0, 0]) });
+    rows.push({ key: "magicAttack", value: formatAttributeValue(attrs?.magicAttack ?? [0, 0]) });
+    rows.push({ key: "taoistAttack", value: formatAttributeValue(attrs?.taoistAttack ?? [0, 0]) });
+    rows.push({ key: "maxHp", value: String(attrs?.maxHp ?? 0) });
+    rows.push({ key: "physicalDefense", value: formatAttributeValue(attrs?.physicalDefense ?? [0, 0]) });
+    rows.push({ key: "magicDefense", value: formatAttributeValue(attrs?.magicDefense ?? [0, 0]) });
+    rows.push({ key: "taoistDefense", value: formatAttributeValue(attrs?.taoistDefense ?? [0, 0]) });
+    rows.push({ key: "hpRecover", value: String(attrs?.hpRecover ?? 0) });
     return {
       id: fashion.id,
       icon: fashion.icon,
       name: fashion.label,
       status,
       buttonText,
+      description: fashion.description ?? "",
+      detailRows: rows,
       locked: !owned && !equipped && !buyable,
     };
   }

@@ -967,9 +967,9 @@ export const routes = {
   /** adminMall 模块（10 个接口） */
   adminMall: {
     /**
-     * 可上架目录（装备 + 药品 + 技能书 + 时装 + 礼包 + 货币道具，按分类与等级筛）（GET /admin/mall/catalog）
+     * 可上架目录（装备 + 药品 + 技能书 + 时装 + 礼包 + 货币道具 + 物品 + 回城石 + 升级卷轴，按分类与等级筛）（GET /admin/mall/catalog）
      *
-     * 上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 技能书（`skill_books`）+ 时装（`fashions`）+ 礼包（`gift_packs`）+ 货币道具（`money_items`）+ 物品（`items`）拼成同一形状。
+     * 上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 技能书（`skill_books`）+ 时装（`fashions`）+ 礼包（`gift_packs`）+ 货币道具（`money_items`）+ 物品（`items`）+ 回城石（`return_stones`）+ 升级卷轴（`level_scrolls`）拼成同一形状。
      */
     listCatalog: "/admin/mall/catalog",
     /**
@@ -1005,7 +1005,7 @@ export const routes = {
     /**
      * 上架商品（POST /admin/mall/goods）
      *
-     * 把一件装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品挂到某个分类下（时装买进玩家拥有清单、不进背包；货币道具买进背包、使用后按面值入账；缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、库存 -1 = 不限量）。
+     * 把一件装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石 / 升级卷轴挂到某个分类下（时装买进玩家拥有清单、不进背包；货币道具买进背包、使用后按面值入账；升级卷轴买进背包、使用后按等级区间 +1 级；缺省售价 1、购买等级 0 = 不限、每日限购 0 = 不限购、终生限购 0 = 不限购、库存 -1 = 不限量）。
      */
     createGood: "/admin/mall/goods",
     /**
@@ -1015,9 +1015,9 @@ export const routes = {
      */
     deleteGood: (id: string) => `/admin/mall/goods/${encodeURIComponent(id)}`,
     /**
-     * 修改商品（分类 / 售价 / 购买等级 / 每日限购 / 库存）（PATCH /admin/mall/goods/{id}）
+     * 修改商品（分类 / 售价 / 购买等级 / 每日限购 / 终生限购 / 库存）（PATCH /admin/mall/goods/{id}）
      *
-     * **商品是关联数据**：名称 / 图标 / 部位 / 装备等级归各自的配置页管，这里只开放商城自己的字段 —— 所属分类（`categoryId`，在陈列里挪位置）、售价（`price`）、购买等级（`requiredLevel`）、每日限购（`dailyLimit`，0 = 不限购）、库存（`stock`，-1 = 不限量、0 = 售罄停售）；改完立即对购买生效（购买链路现查库）。
+     * **商品是关联数据**：名称 / 图标 / 部位 / 装备等级归各自的配置页管，这里只开放商城自己的字段 —— 所属分类（`categoryId`，在陈列里挪位置）、售价（`price`）、购买等级（`requiredLevel`）、每日限购（`dailyLimit`，0 = 不限购）、终生限购（`lifetimeLimit`，0 = 不限购）、库存（`stock`，-1 = 不限量、0 = 售罄停售）；改完立即对购买生效（购买链路现查库）。
      */
     updateGood: (id: string) => `/admin/mall/goods/${encodeURIComponent(id)}`,
     /**

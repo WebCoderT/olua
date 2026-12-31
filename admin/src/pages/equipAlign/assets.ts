@@ -17,6 +17,10 @@
  *   路径本身就是文件基名，直接拼 `.plist` / `.png`，**没有子目录**；
  * - **内观静态单图**（`equipment/<部位>/<套装>/in`）：只有 `in.png`，没有 plist，
  *   由 `loadInImage` / `probeInImage` 走单图通道；
+ * - **一体时装外观**（`fashion/<编号>`）：按动作拆成 `<action>.png/.plist`，
+ *   外观对齐只读站立段 `fashion/<编号>/stand.plist`；
+ * - **一体时装动态内观**（`fashion/<编号>/inner`）：`inner.png` + `inner.plist` 货架图集，
+ *   `loadInImage` 先探同名 plist 并按帧解析，工作台再经 `firstFrameName` 只画首帧衣服；
  * - **特效预览的平铺图集**（`loadInAtlas`，`uiEffects/preview.ts` 用）：仍按 `.plist + .png` 读。
  */
 
@@ -36,6 +40,7 @@ function joinBase(resRoot: string, subPath: string): string {
  * 新布局的 `atlasPath` 末尾就是资源基名 `out`（如 `equipment/clothes/0000002/out`），
  * 整张表直接是 `<atlasPath>.{plist,png}`；男女裸模（`role/boy`、`role/girl`）也是一套一目录
  * + `out.{plist,png}`，只是末段是性别名，需补一层 `/out`；
+ * 一体时装（`fashion/<编号>`）按动作拆表，外观对齐只读站立段 `<编号>/stand.{plist,png}`；
  * 老目录形态的末段是编号时才拼 `/stand/stand`。
  */
 const FLAT_ATLAS_LEAVES = new Set(["in", "out"]);
@@ -43,7 +48,13 @@ const FLAT_ATLAS_LEAVES = new Set(["in", "out"]);
 export function atlasUrls(resRoot: string, atlasPath: string): { plist: string; png: string } {
   const joined = joinBase(resRoot, atlasPath);
   const leaf = joined.slice(joined.lastIndexOf("/") + 1);
-  const base = FLAT_ATLAS_LEAVES.has(leaf) ? joined : atlasPath.startsWith("role/") ? `${joined}/out` : `${joined}/stand/stand`;
+  const base = FLAT_ATLAS_LEAVES.has(leaf)
+    ? joined
+    : atlasPath.startsWith("role/")
+      ? `${joined}/out`
+      : atlasPath.startsWith("fashion/")
+        ? `${joined}/stand`
+        : `${joined}/stand/stand`;
   return { plist: `${base}.plist`, png: `${base}.png` };
 }
 
@@ -113,12 +124,19 @@ export async function loadInAtlas(resRoot: string, inPath: string): Promise<Atla
 }
 
 /**
- * 加载一张内观静态图片，包装成单帧 Atlas 供对齐工作台用
+ * 加载内观素材，供对齐工作台按首帧取景
  *
- * 单帧几何与 Cocos 里一张普通 `SpriteFrame` 完全一致：rect / canvas 都是整张图尺寸、offset = 0。
- * 这样工作台画出来的衣服 / 武器框与客户端 `resources.load(src, SpriteFrame)` 一致。
+ * 两种形态按磁盘实况自动分：
+ * - 有同名 `.plist`（一体时装 `fashion/<编号>/inner`）：`inner.png` 是多帧货架图集，
+ *   必须按 plist 拆帧；工作台的 `firstFrameName()` 只取第一帧非空衣服，否则整张货架图
+ *   会被当成一帧画出来（画面里同时出现好几个角色）。
+ * - 没有 plist（老装备 / 裸模静态 `in.png`）：包装成单帧 Atlas，rect / canvas 都是整张图、
+ *   offset = 0，与 Cocos 的 `SpriteFrame` 一致。
  */
 export async function loadInImage(resRoot: string, inPath: string): Promise<Atlas> {
+  if (await probeUrl(inAtlasUrls(resRoot, inPath).plist)) {
+    return loadInAtlas(resRoot, inPath);
+  }
   const url = inImageUrl(resRoot, inPath);
   const image = await loadImage(url);
   const w = image.naturalWidth;

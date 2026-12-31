@@ -109,7 +109,7 @@ export class AdminMallController {
       "各自的数据表（**只读展示**），分类 / 售价 / 购买等级才是商城字段。\n\n" +
       "- 检索：`categoryId`（**商城分类**）+ `keyword`（id 与名称）+ `level`（物品等级）+ `kind` / `slot`；\n" +
       "- 回包带 `levels`（当前分类范围内出现过的物品等级，给等级下拉用）；\n" +
-      "- 排序：分类序 → 物品等级 → id。上架后本体被删的孤儿行照实列出（名称退回 id），便于清理。",
+      "- 排序：**售价升序** → 分类序 → 物品等级 → id（同价时维持原陈列次序）。上架后本体被删的孤儿行照实列出（名称退回 id），便于清理。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
   @ApiQueryModel(MallGoodQueryDto)
@@ -121,10 +121,10 @@ export class AdminMallController {
   @Get("catalog")
   @ApiAdminDoc({
     operationId: "adminMall.listCatalog",
-    summary: "可上架目录（装备 + 药品 + 技能书 + 时装 + 礼包 + 货币道具，按分类与等级筛）",
+    summary: "可上架目录（装备 + 药品 + 技能书 + 时装 + 礼包 + 货币道具 + 物品 + 回城石 + 升级卷轴，按分类与等级筛）",
     description:
-      "上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 技能书（`skill_books`）+ 时装（`fashions`）+ 礼包（`gift_packs`）+ 货币道具（`money_items`）+ 物品（`items`）拼成同一形状。\n\n" +
-      "- `category` 是**物品自己的分类**：装备填部位 key（weapon / cloth …），药品填 `drug`，技能书填 `skill_book`，时装填 `fashion`，礼包填 `gift`，货币道具填 `money`，物品填 `item`，留空 = 全部；\n" +
+      "上架弹窗的数据源：装备变体（`equipment_variants`）+ 药品（`drugs`）+ 技能书（`skill_books`）+ 时装（`fashions`）+ 礼包（`gift_packs`）+ 货币道具（`money_items`）+ 物品（`items`）+ 回城石（`return_stones`）+ 升级卷轴（`level_scrolls`）拼成同一形状。\n\n" +
+      "- `category` 是**物品自己的分类**：装备填部位 key（weapon / cloth …），药品填 `drug`，技能书填 `skill_book`，时装填 `fashion`，礼包填 `gift`，货币道具填 `money`，物品填 `item`，回城石填 `return_stone`，升级卷轴填 `level_scroll`，留空 = 全部；\n" +
       "- `level` 精确匹配等级（留空 = 全部）；`keyword` 模糊匹配 id 与名称；\n" +
       "- 回包带 `levels`（当前分类下出现过的等级，给等级下拉用）与每行的 `listed`（已在商城上架）。",
     permissions: [Permission.GAME_CONFIG_READ],
@@ -141,10 +141,11 @@ export class AdminMallController {
     operationId: "adminMall.createGood",
     summary: "上架商品",
     description:
-      "把一件装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品挂到某个分类下" +
-      "（时装买进玩家拥有清单、不进背包；货币道具买进背包、使用后按面值入账；缺省售价 1、购买等级 0 = 不限、" +
-      "每日限购 0 = 不限购、库存 -1 = 不限量）。\n\n" +
-      "- 商品 id 不在目录（装备变体 + drugs + skill_books + fashions + gift_packs + money_items + items）→ 404（`50021`）；分类不存在 → 404（`50025`）。\n" +
+      "把一件装备变体 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石 / 升级卷轴挂到某个分类下" +
+      "（时装买进玩家拥有清单、不进背包；货币道具买进背包、使用后按面值入账；升级卷轴买进背包、使用后按等级区间 +1 级；缺省售价 1、购买等级 0 = 不限、" +
+      "每日限购 0 = 不限购、终生限购 0 = 不限购、库存 -1 = 不限量）。\n\n" +
+      "- 商品 id 不在目录（装备变体 + drugs + skill_books + fashions + gift_packs + money_items + items + return_stones + level_scrolls）→ 404（`50021`）；分类不存在 → 404（`50025`）。\n" +
+      "- `dailyLimit` 与 `lifetimeLimit` **互斥**（不得同时 > 0），否则 400（`40000`）。\n" +
       "- 定价不变式：**回收价 ≤ 售价 × 50%**，**货币道具售价须 ≥ 使用面值（等额即可）**，否则 409（`50045`）—— 杜绝买进变现刷绑定元宝。\n" +
       "- 已上架再上架 → 409（`50026`，一件物品全商城只能挂一行；想换分类直接 PATCH 商品的 `categoryId`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
@@ -158,12 +159,13 @@ export class AdminMallController {
   @AuditTarget("mall")
   @ApiAdminDoc({
     operationId: "adminMall.updateGood",
-    summary: "修改商品（分类 / 售价 / 购买等级 / 每日限购 / 库存）",
+    summary: "修改商品（分类 / 售价 / 购买等级 / 每日限购 / 终生限购 / 库存）",
     description:
       "**商品是关联数据**：名称 / 图标 / 部位 / 装备等级归各自的配置页管，这里只开放商城自己的" +
       "字段 —— 所属分类（`categoryId`，在陈列里挪位置）、售价（`price`）、购买等级" +
-      "（`requiredLevel`）、每日限购（`dailyLimit`，0 = 不限购）、库存（`stock`，-1 = 不限量、" +
-      "0 = 售罄停售）；改完立即对购买生效（购买链路现查库）。\n\n" +
+      "（`requiredLevel`）、每日限购（`dailyLimit`，0 = 不限购）、终生限购（`lifetimeLimit`，0 = 不限购）、" +
+      "库存（`stock`，-1 = 不限量、0 = 售罄停售）；改完立即对购买生效（购买链路现查库）。\n\n" +
+      "`dailyLimit` 与 `lifetimeLimit` **互斥**（按合并后的最终值校验，同时 > 0 → 400 `40000`）。\n\n" +
       "商品不在上架清单 → 404（`50021`）；目标分类不存在 → 404（`50025`）。" +
       "库存卖完要续货，用「重置库存」而不是把 `stock` 改大 —— 后者会改配置、让客户端重拉快照。",
     permissions: [Permission.GAME_CONFIG_WRITE],

@@ -514,6 +514,14 @@ export type MallPurchaseResult = {
    */
   dailyLimit: number;
   /**
+   * 这件商品这个角色累计已买几件（含本次；终生限购计数，跨天不清）
+   */
+  lifetimeBought: number;
+  /**
+   * 这件商品的终生限购（0 = 不限购；与 dailyLimit 互斥）
+   */
+  lifetimeLimit: number;
+  /**
    * 全服已售件数（含本次；不限量商品恒 0）
    */
   sold: number;
@@ -544,9 +552,17 @@ export type MallLimit = {
    */
   dailyBought: number;
   /**
-   * 每日限购（0 = 不限购）
+   * 每日限购（0 = 不限购；与 lifetimeLimit 互斥）
    */
   dailyLimit: number;
+  /**
+   * 这个角色累计已买几件（终生限购的运行时计数；跨天不清）
+   */
+  lifetimeBought: number;
+  /**
+   * 终生限购（0 = 不限购；与 dailyLimit 互斥）
+   */
+  lifetimeLimit: number;
   /**
    * 全服已售件数（不限量商品恒 0）
    */
@@ -10377,11 +10393,11 @@ export type MallGoodItem = {
    */
   categoryId: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）
+   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）/ level_scroll（升级卷轴）
    */
   kind: string;
   /**
-   * 显示名（取各自数据表的 label：装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品）
+   * 显示名（取各自数据表的 label：装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石 / 升级卷轴）
    */
   label: string;
   /**
@@ -10413,9 +10429,13 @@ export type MallGoodItem = {
    */
   requiredLevel: number;
   /**
-   * 每日限购件数（0 = 不限购）
+   * 每日限购件数（0 = 不限购；与 lifetimeLimit 互斥）
    */
   dailyLimit: number;
+  /**
+   * 终生限购件数（0 = 不限购；与 dailyLimit 互斥）
+   */
+  lifetimeLimit: number;
   /**
    * 全服库存件数（-1 = 不限量，0 = 售罄）
    */
@@ -10455,11 +10475,11 @@ export type MallGoodPage = {
 
 export type MallCatalogItem = {
   /**
-   * 物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id / 货币道具 id / 物品 id）
+   * 物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id / 货币道具 id / 物品 id / 回城石 id / 升级卷轴 id）
    */
   id: string;
   /**
-   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）
+   * 品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）/ level_scroll（升级卷轴）
    */
   kind: string;
   /**
@@ -10537,6 +10557,10 @@ export type CreateMallGood = {
    */
   dailyLimit?: number;
   /**
+   * 终生限购件数（0 / 留空 = 不限购；与 dailyLimit 互斥，只能配置其中一种）
+   */
+  lifetimeLimit?: number;
+  /**
    * 全服库存件数（-1 / 留空 = 不限量；0 = 售罄停售）
    */
   stock?: number;
@@ -10559,6 +10583,10 @@ export type UpdateMallGood = {
    * 每日限购件数（0 = 不限购）
    */
   dailyLimit?: number;
+  /**
+   * 终生限购件数（0 = 不限购；与 dailyLimit 互斥，只能配置其中一种）
+   */
+  lifetimeLimit?: number;
   /**
    * 全服库存件数（-1 = 不限量，0 = 售罄停售）
    */
@@ -10617,6 +10645,10 @@ export type Fashion = {
    */
   outRes: string;
   /**
+   * 展示顺序（升序；越小越前，管理端列表与客户端衣柜共用）
+   */
+  sort: number;
+  /**
    * 售卖价（绑定元宝/件，后台可改）
    */
   sellPrice: number;
@@ -10662,6 +10694,10 @@ export type UpdateFashion = {
    * 描述文案（不传则不改）
    */
   description?: string;
+  /**
+   * 展示顺序（0~9999，升序；越小越前，不传则不改）
+   */
+  sort?: number;
   /**
    * 售卖价（绑定元宝/件，不传则不改）
    */
@@ -11107,9 +11143,13 @@ export type MallGoodEntry = {
    */
   requiredLevel: number;
   /**
-   * 每日限购件数（0 = 不限购）。**只有配置，没有「今天买了几个」** —— 运行时计数走 `GET /roles/:roleId/mall-limits`，那是随角色变的，不能进快照
+   * 每日限购件数（0 = 不限购；与 lifetimeLimit 互斥）。**只有配置，没有「今天买了几个」** —— 运行时计数走 `GET /roles/:roleId/mall-limits`，那是随角色变的，不能进快照
    */
   dailyLimit: number;
+  /**
+   * 终生限购件数（0 = 不限购；与 dailyLimit 互斥）。已买件数同样走 mall-limits
+   */
+  lifetimeLimit: number;
   /**
    * 全服库存件数（-1 = 不限量，0 = 售罄）。已售件数同样走 mall-limits
    */
@@ -16889,7 +16929,7 @@ export type MallCatalogQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）；留空 = 全部
+   * 物品分类：部位 key（jewelry_box / cloth / other2 / weapon / necklace / ring / accessories / helmet / belt / wristband / shoes / holy_ring / holy_hand / holy_helmet / holy_necklace / holy_bracelet / holy_finger / holy_boots / holy_belt / holy_sword / holy_armor）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）/ level_scroll（升级卷轴）；留空 = 全部
    */
   category?: string;
   /**
@@ -16928,7 +16968,7 @@ export type MallGoodQuery = {
    */
   slot?: string;
   /**
-   * 按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）
+   * 按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）/ level_scroll（升级卷轴）
    */
   kind?: string;
   /**

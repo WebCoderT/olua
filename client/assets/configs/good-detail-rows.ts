@@ -34,6 +34,7 @@ export const GOOD_DETAIL_ROW_LABELS: GoodDetailRowLabel[] = [
   { key: "occupation", label: "职业" },
   { key: "sex", label: "性别" },
   { key: "recyclePrice", label: "回收价" },
+  { key: "sellPrice", label: "售价" },
   { key: "bound", label: "状态" },
   { key: "tags", label: "标签" },
 

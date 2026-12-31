@@ -67,6 +67,8 @@
     "test:e2e:mall-money-item": "node --disable-warning=ExperimentalWarning test/e2e-mall-money-item.cjs",
     "test:e2e:drug-delete": "node --disable-warning=ExperimentalWarning test/e2e-drug-delete.cjs",
     "test:e2e:mall-item": "node --disable-warning=ExperimentalWarning test/e2e-mall-item.cjs",
+    "test:e2e:mall-lifetime-limit": "node --disable-warning=ExperimentalWarning test/e2e-mall-lifetime-limit.cjs",
+    "test:e2e:mall-level-scroll": "node --disable-warning=ExperimentalWarning test/e2e-mall-level-scroll.cjs",
     "test:e2e:rank-costs": "node --disable-warning=ExperimentalWarning test/e2e-rank-costs.cjs",
     "test:e2e:growth-costs": "node --disable-warning=ExperimentalWarning test/e2e-growth-costs.cjs",
     "test:e2e:item-cooldown": "node --disable-warning=ExperimentalWarning test/e2e-item-cooldown.cjs",

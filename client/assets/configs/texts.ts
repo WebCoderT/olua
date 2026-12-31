@@ -274,6 +274,10 @@ export const uiTexts = {
    */
   mall_good_kind_return_stone: "回城石",
   /**
+   * 卡片品质行里表示「升级卷轴」的那四个字（商城上架升级卷轴后类别行不能写成「物品」）
+   */
+  mall_good_kind_scroll: "升级卷轴",
+  /**
    * 商城卡片上的价格（{value} = configs/mall.getMallPrice 的结果）
    *
    * 带单位：卡片右侧孤零零一个数字会被读成「数量」而不是「要花多少」。
@@ -295,16 +299,19 @@ export const uiTexts = {
    *
    * 卡片只有 100 高、塞不下第四行，所以这两条挤在**品质行左侧**（品质行让出价格那一段宽度
    * 之后还剩一截），由 SHRINK 兜长文案：
-   * - `mall_daily_bought`：今天买了几件 / 每天限购几件（只有配置了限购才显示）
+   * - `mall_daily_bought`：今天买了几件 / 每天限购几件（只有配置了每日限购才显示）
+   * - `mall_lifetime_bought`：累计买了几件 / 终生限购几件（只有配置了终生限购才显示，与每日限购互斥）
    * - `mall_stock_left`：全服还剩几件（只有配置了库存才显示）
    * - `mall_extra_sep`：两条同时存在时的分隔符
    */
   mall_daily_bought: "今日{bought}/{limit}",
+  mall_lifetime_bought: "终生{bought}/{limit}",
   mall_stock_left: "剩{count}",
   mall_extra_sep: " · ",
-  /** 限购 / 库存用尽时按钮文案（按钮同时置灰禁点；服务端仍是权威，50029 / 50030） */
+  /** 限购 / 库存用尽时按钮文案（按钮同时置灰禁点；服务端仍是权威，50029 / 50030 / 50048） */
   mall_sold_out: "已售罄",
   mall_daily_full: "今日买满",
+  mall_lifetime_full: "已买满",
 
   //#region 浮动提示 / 标签：抽奖（#1818）
   /** 抽奖弹窗标题（#1875 布局内联，标题单一真相迁这里） */

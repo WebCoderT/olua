@@ -30,6 +30,8 @@ export const MALL_LEVEL_MAX = 10_000;
  * 不是玩法约束 —— 想「一人一天一亿件」也是运营的自由，只是没人这么配。
  */
 export const MALL_DAILY_LIMIT_MAX = 100_000;
+/** 终生限购的防御性上限（0 = 不限购，与每日限购互斥；同一量级） */
+export const MALL_LIFETIME_LIMIT_MAX = 100_000;
 
 /** 库存「不限量」的哨兵值（#846）：-1 = 不限量，0 = 售罄停售 */
 export const MALL_STOCK_UNLIMITED = -1;
@@ -39,16 +41,17 @@ export const MALL_STOCK_MAX = 100_000_000;
 /**
  * 商城可上架的品类（#763 / #2088 / #2164）
  *
- * 商品是**关联数据**，所以「能卖什么」由目录决定而不是运营手输：八类 ——
+ * 商品是**关联数据**，所以「能卖什么」由目录决定而不是运营手输：九类 ——
  * 装备变体（`equipment_variants`，每件基础件 15 行）、药品（`drugs`，11 行）、技能书
  * （`skill_books`，买进背包、用书学会对应技能；职业限制由书自己配）、时装
  * （`fashions`，外观-only，买进 `fashionsOwned` 而非背包；#2088）、礼包
  * （`gift_packs`，买进背包，使用后按服务端礼包表展开发奖；#2170）、货币道具
  * （`money_items`，买进背包，使用后按服务端面值入账绑定元宝；#2352）、物品
- * （`items`，材料 / 其它，买进背包；#2362）与回城石
- * （`return_stones`，买进背包，使用后回到目标安全地图复活点；#1780）。
+ * （`items`，材料 / 其它，买进背包；#2362）、回城石
+ * （`return_stones`，买进背包，使用后回到目标安全地图复活点；#1780）与升级卷轴
+ * （`level_scrolls`，买进背包，使用后按等级区间硬性 +1 级；#787）。
  */
-export const MALL_GOOD_KINDS = ["equipment", "drug", "skill_book", "fashion", "gift", "money", "item", "return_stone"] as const;
+export const MALL_GOOD_KINDS = ["equipment", "drug", "skill_book", "fashion", "gift", "money", "item", "return_stone", "level_scroll"] as const;
 
 /** 上架弹窗「分类」下拉里表示药品的那一项（其余取值 = 装备部位 key） */
 export const MALL_CATEGORY_DRUG = "drug";
@@ -64,6 +67,8 @@ export const MALL_CATEGORY_MONEY = "money";
 export const MALL_CATEGORY_ITEM = "item";
 /** 上架弹窗「分类」下拉里表示回城石（return_stones 表：使用后回目标安全图；与 GOOD_TYPE.RETURN_STONE 同名） */
 export const MALL_CATEGORY_RETURN_STONE = "return_stone";
+/** 上架弹窗「分类」下拉里表示升级卷轴（level_scrolls 表：使用后 +1 级；与 GOOD_TYPE.SCROLL 不同名） */
+export const MALL_CATEGORY_LEVEL_SCROLL = "level_scroll";
 
 /** 商城分类（运营自建的陈列分组） */
 export class MallCategoryDto {
@@ -147,10 +152,10 @@ export class MallGoodItemDto {
   @ApiProperty({ description: "所属分类 id" })
   categoryId: string;
 
-  @ApiProperty({ description: "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）" })
+  @ApiProperty({ description: "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）/ level_scroll（升级卷轴）" })
   kind: string;
 
-  @ApiProperty({ description: "显示名（取各自数据表的 label：装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品）" })
+  @ApiProperty({ description: "显示名（取各自数据表的 label：装备 / 药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石 / 升级卷轴）" })
   label: string;
 
   @ApiProperty({ description: "图标（resources 相对路径；取各自数据表的 icon）" })
@@ -174,8 +179,11 @@ export class MallGoodItemDto {
   @ApiProperty({ description: "购买等级（角色等级不足时禁购）" })
   requiredLevel: number;
 
-  @ApiProperty({ description: "每日限购件数（0 = 不限购）" })
+  @ApiProperty({ description: "每日限购件数（0 = 不限购；与 lifetimeLimit 互斥）" })
   dailyLimit: number;
+
+  @ApiProperty({ description: "终生限购件数（0 = 不限购；与 dailyLimit 互斥）" })
+  lifetimeLimit: number;
 
   @ApiProperty({ description: "全服库存件数（-1 = 不限量，0 = 售罄）" })
   stock: number;
@@ -207,7 +215,7 @@ export class MallGoodQueryDto extends PageQueryDto {
   @IsIn(EQUIPMENT_SLOT_KEYS, { message: "部位取值不合法" })
   slot?: string;
 
-  @ApiPropertyOptional({ description: "按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）" })
+  @ApiPropertyOptional({ description: "按品类筛：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）/ level_scroll（升级卷轴）" })
   @IsOptional()
   @IsString({ message: "品类必须是字符串" })
   @IsIn(MALL_GOOD_KINDS, { message: "品类取值不合法" })
@@ -226,14 +234,14 @@ export class MallGoodQueryDto extends PageQueryDto {
  *
  * `category` 是**物品自己的分类**，不是商城的陈列分类：装备填部位 key（weapon / cloth …），
  * 药品填 `drug`，技能书填 `skill_book`，时装填 `fashion`，礼包填 `gift`，货币道具填 `money`，
- * 物品填 `item`，回城石填 `return_stone`，留空 = 全部。
+ * 物品填 `item`，回城石填 `return_stone`，升级卷轴填 `level_scroll`，留空 = 全部。
  * `level` 是精确等级（装备等级需求 / 药品等级 / 技能书取教会技能的等级需求 / 物品等级），
- * 时装、礼包、货币道具与回城石恒 0，留空 = 全部。
+ * 时装、礼包、货币道具与回城石恒 0，升级卷轴取可用等级下限 `min_level`，留空 = 全部。
  */
 export class MallCatalogQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     description:
-      "物品分类：部位 key（" + EQUIPMENT_SLOT_KEYS.join(" / ") + "）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）；留空 = 全部",
+      "物品分类：部位 key（" + EQUIPMENT_SLOT_KEYS.join(" / ") + "）或 drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）/ level_scroll（升级卷轴）；留空 = 全部",
   })
   @IsOptional()
   @IsString({ message: "分类必须是字符串" })
@@ -247,6 +255,7 @@ export class MallCatalogQueryDto extends PageQueryDto {
       MALL_CATEGORY_MONEY,
       MALL_CATEGORY_ITEM,
       MALL_CATEGORY_RETURN_STONE,
+      MALL_CATEGORY_LEVEL_SCROLL,
     ],
     { message: "分类取值不合法" },
   )
@@ -267,10 +276,10 @@ export class MallCatalogQueryDto extends PageQueryDto {
 
 /** 上架弹窗里的一条候选物品（`listed` 已在商城上架的行也照实列出，好让运营知道别再点） */
 export class MallCatalogItemDto {
-  @ApiProperty({ description: "物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id / 货币道具 id / 物品 id）" })
+  @ApiProperty({ description: "物品 id（装备变体 id / 药品 id / 技能书 id / 时装 id / 礼包 id / 货币道具 id / 物品 id / 回城石 id / 升级卷轴 id）" })
   id: string;
 
-  @ApiProperty({ description: "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）" })
+  @ApiProperty({ description: "品类：equipment（装备）/ drug（药品）/ skill_book（技能书）/ fashion（时装）/ gift（礼包）/ money（货币道具）/ item（物品）/ return_stone（回城石）/ level_scroll（升级卷轴）" })
   kind: string;
 
   @ApiProperty({ description: "显示名" })
@@ -352,6 +361,17 @@ export class CreateMallGoodDto {
   dailyLimit?: number;
 
   @ApiPropertyOptional({
+    description: "终生限购件数（0 / 留空 = 不限购；与 dailyLimit 互斥，只能配置其中一种）",
+    minimum: 0,
+    maximum: MALL_LIFETIME_LIMIT_MAX,
+  })
+  @IsOptional()
+  @IsInt({ message: "终生限购必须是整数" })
+  @Min(0, { message: "终生限购不能为负（0 = 不限购）" })
+  @Max(MALL_LIFETIME_LIMIT_MAX, { message: "终生限购超出防御性上限" })
+  lifetimeLimit?: number;
+
+  @ApiPropertyOptional({
     description: "全服库存件数（-1 / 留空 = 不限量；0 = 售罄停售）",
     minimum: MALL_STOCK_UNLIMITED,
     maximum: MALL_STOCK_MAX,
@@ -364,11 +384,11 @@ export class CreateMallGoodDto {
 }
 
 /**
- * 修改商品入参 —— **只许改商城自己的五个字段**（分类 / 售价 / 购买等级 / 每日限购 / 库存）
+ * 修改商品入参 —— **只许改商城自己的六个字段**（分类 / 售价 / 购买等级 / 每日限购 / 终生限购 / 库存）
  *
  * 商品本体是关联数据（装备变体 / 药品），名称 / 图标 / 部位 / 等级归各自的配置页管，
  * 这里一个字都不接受。`categoryId` 是「在商城陈列里挪个位置」，与本体无关。
- * `dailyLimit` / `stock` 是运营手段（限购、限量），改完立即对下一次购买生效（购买链路现查库）。
+ * `dailyLimit` / `lifetimeLimit` / `stock` 是运营手段（限购、限量），改完立即对下一次购买生效（购买链路现查库）。
  */
 export class UpdateMallGoodDto {
   @ApiPropertyOptional({ description: "所属分类 id（改分类 = 在商城陈列里挪个位置）" })
@@ -401,6 +421,17 @@ export class UpdateMallGoodDto {
   @Min(0, { message: "每日限购不能为负（0 = 不限购）" })
   @Max(MALL_DAILY_LIMIT_MAX, { message: "每日限购超出防御性上限" })
   dailyLimit?: number;
+
+  @ApiPropertyOptional({
+    description: "终生限购件数（0 = 不限购；与 dailyLimit 互斥，只能配置其中一种）",
+    minimum: 0,
+    maximum: MALL_LIFETIME_LIMIT_MAX,
+  })
+  @IsOptional()
+  @IsInt({ message: "终生限购必须是整数" })
+  @Min(0, { message: "终生限购不能为负（0 = 不限购）" })
+  @Max(MALL_LIFETIME_LIMIT_MAX, { message: "终生限购超出防御性上限" })
+  lifetimeLimit?: number;
 
   @ApiPropertyOptional({
     description: "全服库存件数（-1 = 不限量，0 = 售罄停售）",
@@ -439,10 +470,15 @@ export class MallGoodEntryDto {
 
   @ApiProperty({
     description:
-      "每日限购件数（0 = 不限购）。**只有配置，没有「今天买了几个」** —— " +
+      "每日限购件数（0 = 不限购；与 lifetimeLimit 互斥）。**只有配置，没有「今天买了几个」** —— " +
       "运行时计数走 `GET /roles/:roleId/mall-limits`，那是随角色变的，不能进快照",
   })
   dailyLimit: number;
+
+  @ApiProperty({
+    description: "终生限购件数（0 = 不限购；与 dailyLimit 互斥）。已买件数同样走 mall-limits",
+  })
+  lifetimeLimit: number;
 
   @ApiProperty({ description: "全服库存件数（-1 = 不限量，0 = 售罄）。已售件数同样走 mall-limits" })
   stock: number;
@@ -461,8 +497,14 @@ export class MallLimitDto {
   @ApiProperty({ description: "今天已买几件（05:00 切日）" })
   dailyBought: number;
 
-  @ApiProperty({ description: "每日限购（0 = 不限购）" })
+  @ApiProperty({ description: "每日限购（0 = 不限购；与 lifetimeLimit 互斥）" })
   dailyLimit: number;
+
+  @ApiProperty({ description: "这个角色累计已买几件（终生限购的运行时计数；跨天不清）" })
+  lifetimeBought: number;
+
+  @ApiProperty({ description: "终生限购（0 = 不限购；与 dailyLimit 互斥）" })
+  lifetimeLimit: number;
 
   @ApiProperty({ description: "全服已售件数（不限量商品恒 0）" })
   sold: number;

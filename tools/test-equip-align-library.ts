@@ -251,7 +251,10 @@ ok("装备配置列表 / 实体图鉴只在老外观布局下播 d0 站立帧，
 ok("裸模（role/boy、role/girl）改走整表 out.plist，老外观目录仍走 stand/stand", () => {
   const source = readFileSync(path.join(ROOT, "admin/src/pages/equipAlign/assets.ts"), "utf8");
   assert.ok(
-    source.includes('FLAT_ATLAS_LEAVES.has(leaf) ? joined : atlasPath.startsWith("role/") ? `${joined}/out` : `${joined}/stand/stand`'),
+    source.includes('FLAT_ATLAS_LEAVES.has(leaf)') &&
+      source.includes('atlasPath.startsWith("role/")') &&
+      source.includes('atlasPath.startsWith("fashion/")') &&
+      source.includes("`${joined}/stand/stand`"),
   );
 });
 
@@ -308,6 +311,26 @@ ok("服务端内观对齐 id 正则收 role:1 / role:2，且不收其它性别�
   for (const invalid of ["role:3", "role:boy", "cloth:bad id"]) {
     assert.ok(!pattern.test(invalid), `${invalid} 应非法`);
   }
+});
+
+ok("动态内观（fashion/<编号>/inner）按 plist 拆帧，工作台只画首帧衣服", () => {
+  const assets = readFileSync(path.join(ROOT, "admin/src/pages/equipAlign/assets.ts"), "utf8");
+  assert.ok(assets.includes('if (await probeUrl(inAtlasUrls(resRoot, inPath).plist))'), "loadInImage 应先探同名 plist");
+  assert.ok(assets.includes("return loadInAtlas(resRoot, inPath);"), "有 plist 时按图集解析，不能把整张货架图当一帧");
+  const page = readFileSync(path.join(ROOT, "admin/src/pages/EquipInAlignPage.tsx"), "utf8");
+  assert.ok(page.includes("firstFrameName(itemAtlas)"), "工作台只取首帧绘制");
+});
+
+ok("一体时装外观（fashion/<编号>）读站立段 stand.plist，不退回旧 /stand/stand", () => {
+  const assets = readFileSync(path.join(ROOT, "admin/src/pages/equipAlign/assets.ts"), "utf8");
+  assert.ok(assets.includes('atlasPath.startsWith("fashion/")'), "atlasUrls 应识别一体时装路径");
+  const fashionBranch = assets.indexOf('atlasPath.startsWith("fashion/")');
+  const legacyBranch = assets.indexOf("`${joined}/stand/stand`");
+  assert.ok(
+    fashionBranch > 0 && fashionBranch < legacyBranch,
+    "fashion/ 分支必须优先于老 /stand/stand 分支，否则时装仍会请求 404",
+  );
+  assert.ok(assets.includes("? `${joined}/stand`"), "外观对齐只读 stand 动作图集");
 });
 
 console.log(`\n${passed} 条通过`);

@@ -69,14 +69,15 @@ export function rebuildItemIndex(): void {
 }
 
 /**
- * 商城可售清单（#763 / #2088 / #2164 / #2170 / #2352 / #2362）：装备 + 药品 + 技能书 + 礼包 + 货币道具 + 物品 + 时装，按**陈列顺序**返回
+ * 商城可售清单（#763 / #2088 / #2164 / #2170 / #2352 / #2362）：装备 + 药品 + 技能书 + 礼包 + 货币道具 + 物品 + 回城石 + 升级卷轴 + 时装，按**陈列顺序**返回
  *
  * · 装备在前：部位序 → 等级 → 前缀 → 后缀（`getMallGoods` 排好的）；
  * · 药品在后：等级 → id；
- * · 技能书 / 礼包 / 货币道具 / 物品随后：各自 id 升序；
- * · 时装最后：按展示价升序（`MallDialog.sortFashionGoodsByPrice` 从第一个时装起重排）。
+ * · 技能书 / 礼包 / 货币道具 / 物品 / 回城石 / 升级卷轴随后：回城石与升级卷轴按等级下限升序（其余各自 id 升序）；
+ * · 时装最后：按回收价升序（商城陈列价由 `MallDialog.sortMallGoodsByPrice` 统一裁定）。
  *
- * **不混排**：药品与时装没有部位，混排会让「武器」和「金创药」交替出现，找东西全靠翻页。
+ * 这里只按品类拼出「可上架候选全集」，最终上架清单由调用方按服务端上架表过滤，
+ * 再按售价全量升序排列（与管理端商品列表一致，同价按 id）。
  * 合并放在本文件而不是 `configs/equipments`：装备与药品在这里都已经 import
  * （`rebuildItemIndex` 同源），而 equipments 里再 import `drugs` 会多一条
  * equipments → game-config 的边（那里的注释写着成环风险）。
@@ -101,7 +102,7 @@ export function getSellableGoods(): Goods[] {
     .forEach((drug) => result.push(drug));
   // 技能书（#2164 / 商城上架）：本体在 skill_books 快照里、已注册进物品总表，可以直接陈列；
   // 买进背包后走技能书自己的使用链路（服务端按书的职业限制裁决，这里只管展示）。
-  // 放在药品之后、时装之前：sortFashionGoodsByPrice 从第一个时装起按价格重排，别把书卷进去。
+  // 放在药品之后、时装之前：这里只拼候选全集，最终陈列由 MallDialog 按售价全量升序排。
   skillBooks
     .slice()
     .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
@@ -113,26 +114,30 @@ export function getSellableGoods(): Goods[] {
     .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
     .forEach((gift) => result.push(gift));
   // 货币道具（#2352 / 商城上架）：本体已在物品总表里（rebuildItemIndex 注册为 money），
-  // 买进背包后走 role.moneyUse 按服务端面值入账。放在时装之前 —— sortFashionGoodsByPrice
-  // 从第一个时装起按价格重排，别把货币道具卷进时装段。
+  // 买进背包后走 role.moneyUse 按服务端面值入账；拼接顺序不影响商城最终售价排序。
   moneyItems
     .slice()
     .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
     .forEach((money) => result.push(money));
   // 物品（#2362 / 商城上架）：本体在 items 快照里、已由 rebuildItemIndex 注册进物品总表，
   // 买进背包走通用入包链路（回收价 ≤ 售价 × 50% 在服务端上架时把关）。
-  // 放在时装之前 —— sortFashionGoodsByPrice 从第一个时装起按价格重排，别把物品卷进时装段。
+  // 拼接顺序不影响商城最终售价排序。
   materials
     .slice()
     .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
     .forEach((material) => result.push(material));
   // 回城石（商城上架）：本体已在物品总表里（rebuildItemIndex 注册为 return_stone），
-  // 买进背包后走 role.returnStoneUse 回到目标安全地图复活点。放在时装之前，
-  // 免得被 sortFashionGoodsByPrice 从第一个时装起按价格重排卷进去。
+  // 买进背包后走 role.returnStoneUse 回到目标安全地图复活点；拼接顺序不影响商城最终售价排序。
   returnStones
     .slice()
     .sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
     .forEach((stone) => result.push(stone));
+  // 升级卷轴（商城上架）：本体已在物品总表里（rebuildItemIndex 注册为 scroll），
+  // 买进背包后走 role.levelScrollUse 按服务端等级区间 +1 级；拼接顺序不影响商城最终售价排序。
+  levelScrolls
+    .slice()
+    .sort((a, b) => a.minLevel - b.minLevel || ((a.id ?? "") < (b.id ?? "") ? -1 : a.id === b.id ? 0 : 1))
+    .forEach((scroll) => result.push(scroll));
   fashionData
     .slice()
     .sort((a, b) => {
