@@ -51,7 +51,5 @@ export const mailKindLabels: Record<string, string> = {
   reward: getText("mail_kind_reward"),
   friend: getText("mail_kind_friend"),
   guild: getText("mail_kind_guild"),
-  boss: getText("mail_kind_boss"),
-  combat: getText("mail_kind_combat"),
   gm: getText("mail_kind_gm"),
 };

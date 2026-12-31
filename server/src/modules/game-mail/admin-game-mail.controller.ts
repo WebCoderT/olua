@@ -47,8 +47,8 @@ export class AdminGameMailController {
     operationId: "adminGameMail.send",
     summary: "补发游戏消息（单发）",
     description:
-      "给指定角色发一封游戏内消息（收件箱四栏里的 `system` / `reward` 两栏）。\n\n" +
-      "- `channel` 只允许 `system` / `reward`：`social` / `combat` 是系统自动产生的事实记录，" +
+      "给指定角色发一封游戏内消息（收件箱三栏里的 `system` / `reward` 两栏）。\n\n" +
+      "- `channel` 只允许 `system` / `reward`：`social` 是系统自动产生的事实记录，" +
       "人工往里发会污染语义（传了 → 400）。\n" +
       "- `bindGold` / `exp` / `items` 是**可选附件**：玩家在消息中心点「领取」才真的到手，" +
       "发奖与任务交付走同一个入口；不传就是一封纯文本通知。\n" +

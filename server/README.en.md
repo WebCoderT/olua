@@ -164,8 +164,7 @@ server/
 │   │   │                           (level / combat / collect) evaluated on read without storing progress; achieving and claiming are separate (`achieved_at` / `claimed_at`), admin CRUD on config
 │   │   ├── game-mail/              in-game mail (#429): player inbox with attachment claiming (same grant entry as quests / achievements);
 │   │   │                           unclaimed attachments cannot be deleted; a full bag on an achievement claim turns the reward into a mail (server-side fallback);
-│   │   │                           #436 channels: `channel` enum + per-channel badges (no server-side filtering), per-channel claim-all,
-│   │   │                           the combat channel subscribes to `monster:killed` (boss kills only)
+│   │   │                           #436 channels: `channel` enum + per-channel badges (no server-side filtering), per-channel claim-all
 │   │   ├── realtime/               realtime: ticket exchanges for a WebSocket connection / heartbeat / graceful shutdown / chat relay (#395: world = same-map / guild / private, rate limit and length cap on the server; since #398 both chat and presence drop blocked recipients)
 │   │   ├── audit/                  operation-log query
 │   │   ├── system/                 system info (runtime / per-table row counts / masked config snapshot)

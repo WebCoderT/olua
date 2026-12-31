@@ -1,7 +1,7 @@
 /**
  * 消息频道（#436）
  *
- * 玩家在消息中心看到的**分类**。四个枚举必须收敛 —— 新增只能改这里，不能在各处写字符串，
+ * 玩家在消息中心看到的**分类**。三个枚举必须收敛 —— 新增只能改这里，不能在各处写字符串，
  * 否则面板上会冒出「没有页签能装下」的消息（那条邮件等于永远看不到）。
  *
  * 与 `kind` 的分工：
@@ -12,7 +12,7 @@
  * 两者的典型错位：一条 `kind: "achievement"` 的消息属于 `channel: "reward"` —— 玩家不关心
  * 它是哪个玩法发的，只关心「这是不是奖励」。
  */
-export const MAIL_CHANNELS = ["system", "reward", "social", "combat"] as const;
+export const MAIL_CHANNELS = ["system", "reward", "social"] as const;
 
 export type MailChannel = (typeof MAIL_CHANNELS)[number];
 

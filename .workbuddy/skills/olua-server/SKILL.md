@@ -425,14 +425,11 @@ test/e2e-account-email.cjs       玩家邮箱字段专项
   典型错位：`kind: "achievement"` 属于 `channel: "reward"` —— 玩家不关心它是哪个玩法发的；
 - **接口不做频道过滤**：`GET /mails/me` 一次给全量 + `channels: [{channel, unread, unclaimed, total}]` 四栏角标，
   客户端本地筛。切页签零请求、红点与小结算永远按全量，不会「切回全部要重拉」；
-- **四条角标必须固定出现**（`MAIL_CHANNELS.map`）：没消息的频道也要有条目，否则客户端切过去看不到「那栏有几条没看」；
+- **三条角标必须固定出现**（`MAIL_CHANNELS.map`）：没消息的频道也要有条目，否则客户端切过去看不到「那栏有几条没看」；
 - **非法频道报 `PARAM_INVALID 40000`，不能静默当「全部」**：这是发奖路径，玩家以为只领了一栏、实际整箱都领了 ——
   「宽容」在这里比报错危险（`scopeOf()` 是唯一收窄口）；
 - **`send` 的 `channel` 必填**，落库前过 `toMailChannel()`（认不出的归 system，绝不丢消息）；
 - **一键领取跟着页签走**：`claimAll(accountId, channel?)` → `listUnclaimed(roleId, channel)`，筛选下推 SQL；
-- **战斗频道走订阅，不在结算里直接发信**：`GameMailEventsService` 订阅 `monster:killed`（事件载荷已带
-  `monsterLabel` / `monsterTier`），**只对 boss 落消息** —— 普通怪一天几百只，每条一封就是把频道当日志。
-  启动时打一条「订阅方 N 个」的日志：这类订阅少一个不报错，只会静默不生效；
 - **社交消息是通知不是状态**：好友申请仍以 `social` 表的 `incomingRequests` 为准，邮件只是「不开面板也知道」；
   投递失败**只打日志**（关系已落库，为一条通知把接口打成 500 会让人重试并撞「已经发过申请了」）；
 - **迁移**：`ensureColumn` 补 `channel`（默认 system）+ 一次性回填

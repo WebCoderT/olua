@@ -2815,9 +2815,9 @@ export interface RoleCreateMailRow {
 export interface RoleMailRow {
   id: string;
   role_id: string;
-  /** 玩家看到的频道（#436）：system / reward / social / combat（四个枚举，见 `mail-channel.ts`） */
+  /** 玩家看到的频道（#436）：system / reward / social（三个枚举，见 `mail-channel.ts`） */
   channel: string;
-  /** 更细的来源标签：system 系统 / achievement 成就兜底 / friend 好友申请 / boss 击杀… */
+  /** 更细的来源标签：system 系统 / achievement 成就兜底 / friend 好友申请 / create_gift 建号礼… */
   kind: string;
   title: string;
   body: string;

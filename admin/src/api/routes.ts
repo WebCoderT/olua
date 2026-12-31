@@ -726,7 +726,7 @@ export const routes = {
     /**
      * 补发游戏消息（单发）（POST /admin/game-mail/roles/{id}）
      *
-     * 给指定角色发一封游戏内消息（收件箱四栏里的 `system` / `reward` 两栏）。
+     * 给指定角色发一封游戏内消息（收件箱三栏里的 `system` / `reward` 两栏）。
      */
     send: (id: string) => `/admin/game-mail/roles/${encodeURIComponent(id)}`,
   },
