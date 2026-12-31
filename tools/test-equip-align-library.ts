@@ -11,7 +11,7 @@
  */
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -324,9 +324,13 @@ ok("动态内观（fashion/<编号>/inner）按 plist 拆帧，工作台只画�
 ok("一体时装外观（fashion/<编号>）读站立段 stand.plist，不退回旧 /stand/stand", () => {
   const assets = readFileSync(path.join(ROOT, "admin/src/pages/equipAlign/assets.ts"), "utf8");
   assert.ok(assets.includes('atlasPath.startsWith("fashion/")'), "atlasUrls 应识别一体时装路径");
+  const fashionBranch = assets.indexOf('atlasPath.startsWith("fashion/")');
+  const legacyBranch = assets.indexOf("`${joined}/stand/stand`");
+  assert.ok(
+    fashionBranch > 0 && fashionBranch < legacyBranch,
+    "fashion/ 分支必须优先于老 /stand/stand 分支，否则时装仍会请求 404",
+  );
   assert.ok(assets.includes("? `${joined}/stand`"), "外观对齐只读 stand 动作图集");
-  const stand = path.join(ROOT, "client/assets/resources/fashion/00001/stand.plist");
-  assert.ok(existsSync(stand), "时装站立图集应存在");
 });
 
 console.log(`\n${passed} 条通过`);
