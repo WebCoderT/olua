@@ -1,12 +1,14 @@
-import { _decorator, Component, Label, Node, Prefab, director } from "cc";
+import { _decorator, Canvas, Component, Label, Node, Prefab, director, isValid } from "cc";
 import SceneManager from "./core/SceneManager";
 import PreloadManager from "./core/PreloadManager";
 import StorageManager from "./core/StorageManager";
 import LoadingProgressView from "./features/base/LoadingProgressView";
-import ToneButton from "./features/base/ToneButton";
 import FloatingTextView from "./features/base/FloatingTextView";
+import ConfirmDialog from "./features/shell/ConfirmDialog";
+import ConfirmDialogBody from "./features/shell/ConfirmDialogBody";
+import { inheritLayer } from "./helpers/parts/view-bindings";
 import { getText } from "../configs/texts";
-import { installNetwork } from "./utils/net/NetworkSetup";
+import { installNetwork, returnToLogin } from "./utils/net/NetworkSetup";
 import { loadGameConfig } from "./utils/net/ConfigLoader";
 import type { GameConfigLoadResult } from "./utils/net/ConfigLoader";
 import { installSiblingSortGuard } from "./utils/node/SiblingSortGuard";
@@ -26,12 +28,12 @@ const STAY_AFTER_LOADED = false;
  * 视觉对齐 `design/olua-ui/screens/03-loading.html`：一屏只讲「进度」——
  * 中央大号百分比 + 阶段说明，底部一条最基础的进度条（静态底轨 + 随进度增长的矩形填充）。
  *
- * **界面全部在场景里**（#2142 用户第一硬规则：TS 只允许逻辑和数据，不许参与 UI 样式绘制）：
- * 背景 / 百分比 / 阶段文字 / 底部条，以及隐藏的失败面板（底板 / 标题 /
- * 明细 / PrimaryButton 重试），全部烘进 `Loading.scene`。
- * 本组件通过 `@property({type: Node})` 引用需要写数据的节点，运行时只做四件事：
- * ① 写动态文本（百分比 / 阶段名 / 失败明细）；② 切 `node.active`（失败面板）；
- * ③ 把进度交给 `LoadingProgressView.setProgress`（基础进度条填充）；④ 绑一次重试事件。
+ * **界面全部在场景 / prefab 里**（#2142 用户第一硬规则：TS 只允许逻辑和数据，不许参与 UI 样式绘制）：
+ * 背景 / 百分比 / 阶段文字 / 底部条烘进 `Loading.scene`；加载失败 / 异常的提示复用通用确认框
+ * `ui/features/shell/ConfirmDialog.prefab`（`confirmDialogPrefab` 注入，不另烘专用失败面板）。
+ * 本组件通过 `@property({type: Node})` 引用需要写数据的节点，运行时只做三件事：
+ * ① 写动态文本（百分比 / 阶段名）；② 把进度交给 `LoadingProgressView.setProgress`（基础进度条填充）；
+ * ③ 失败 / 异常时弹 `ConfirmDialog`（标题 + 明细，「确定」重试、「取消 / 关闭」返回登录）。
  * 随进度连续变化的绘制（填充条宽度）收在 `LoadingProgressView`，本文件不画任何 UI。
  *
  * 进度分配：**运营配置快照**（#604，只在进 Game 时拉）→ 目标场景资源 0~50%，进入 Game 前的
@@ -61,15 +63,12 @@ export class Loading extends Component {
   @property({ type: Node })
   public progressViewNode: Node | null = null;
 
-  /** 失败面板（#2213）：场景里烘好的隐藏底板，配置拉不到时只切 active */
-  @property({ type: Node })
-  public failurePanelNode: Node | null = null;
-  /** 失败明细（TextLabel 实例）：运行时只写 string */
-  @property({ type: Node })
-  public failureDetailNode: Node | null = null;
-  /** 重试按钮（PrimaryButton 实例）：运行时只绑一次 onTap */
-  @property({ type: Node })
-  public failureRetryNode: Node | null = null;
+  /**
+   * 通用确认框本体 prefab（`ui/features/shell/ConfirmDialog.prefab`）：加载失败 / 异常时弹它
+   * 提示原因并让玩家选「重试」或「返回登录」。start 时注入给 ConfirmDialogBody；未绑定直接抛错。
+   */
+  @property({ type: Prefab })
+  public confirmDialogPrefab: Prefab | null = null;
 
   /**
    * 飘字 prefab（#2287）：加载场景也会 installNetwork，请求失败统一走 createErrorTipText；
@@ -78,23 +77,15 @@ export class Loading extends Component {
   @property({ type: Prefab })
   public floatingTextPrefab: Prefab | null = null;
 
-  /** 已停在失败态（等玩家点「重试」） */
+  /** 已停在失败态（等玩家在确认框里选「重试」或「返回登录」） */
   private failed = false;
-  /** 重试事件只绑一次（面板是常驻节点，不随显隐重建） */
-  private retryBound = false;
+  /** 当前打开的错误提示确认框（同一时刻只留一个） */
+  private failureDialog: Node | null = null;
   /** 当前进度（0~100，供失败后重试复位刻度用） */
   private ratio = 0;
 
   private get progressView(): LoadingProgressView | null {
     return this.progressViewNode?.getComponent(LoadingProgressView) ?? null;
-  }
-
-  private get failureDetailLabel(): Label | null {
-    return this.failureDetailNode?.getComponent(Label) ?? null;
-  }
-
-  private get retryButton(): ToneButton | null {
-    return this.failureRetryNode?.getComponent(ToneButton) ?? null;
   }
 
   /** 场景接线完整性：缺一件直接抛错，绝不退回运行时拼装（#2213） */
@@ -104,18 +95,18 @@ export class Loading extends Component {
       this.percentLabelNode?.getComponent(Label) &&
       this.phaseTitleNode?.getComponent(Label) &&
       this.phaseDetailNode?.getComponent(Label) &&
-      this.failurePanelNode &&
-      this.failureDetailNode?.getComponent(Label) &&
-      this.failureRetryNode?.getComponent(ToneButton)
+      this.confirmDialogPrefab
     );
   }
 
   start() {
     if (!this.isComplete()) {
-      throw new Error("[loading] Loading @property 引用不全：Loading.scene 的失败面板 / 文本 / 重试按钮接线缺失（#2213）");
+      throw new Error("[loading] Loading @property 引用不全：Loading.scene 的进度视图 / 文本 / ConfirmDialog.prefab 接线缺失");
     }
     // 飘字 prefab（#2287）：本场景 installNetwork 的请求失败提示走 prefab + View
     FloatingTextView.setPrefab(this.floatingTextPrefab);
+    // 错误提示确认框（通用件）：配置拉取失败 / 资源加载异常都弹它
+    ConfirmDialogBody.setPrefab(this.confirmDialogPrefab);
     this.setProgress(0);
     this.load();
   }
@@ -165,52 +156,82 @@ export class Loading extends Component {
       console.log(`[Loading] 场景 ${scene} 加载总耗时 ${Date.now() - startedAt}ms`);
     } catch (error) {
       console.error("资源加载失败：", error);
+      this.failed = true;
       this.setPhase(getText("progress_failed"), "");
+      const detail = error instanceof Error ? error.message : String(error);
+      this.showFailureDialog(detail || getText("progress_failed"));
     }
   }
 
   /**
-   * 配置没拉下来（#604）：停在 Loading，写明原因，等玩家点「重试」
+   * 配置没拉下来（#604）：停在 Loading，弹确认框写明原因，等玩家选「重试」或「返回登录」
    *
    * 两类失败都停在原地：`network`（服务端没起 / 断网）与 `contract`（服务端漏发段）。
    * 区别只在明细文案 —— 前者「重试大概率就好」，后者要按 key 去服务端补段，
    * 所以明细用的是 `缺少「技能配置」（skills）：整段缺失` 这种能直接对代码的措辞。
-   *
-   * 为什么是按钮而不是「点屏幕任意处重试」：Loading 场景里的图片节点都不吞事件，
-   * 在根节点上收 touchend 确实能收到，但那属于「没登记输入通道就当能点」——
-   * `make audit` 的 `audit-ui-click-through` 会直接把根节点上的点击监听判成穿点。
-   * 按钮是场景里烘好的 PrimaryButton 实例，`ToneButton.onTap` 自带 blockClickThrough。
-   *
-   * 失败面板是**常驻静态件**（#2213）：底板 / 标题 / 明细框 / 重试按钮全烘在 Loading.scene
-   * 里并默认隐藏；这里只切 active、写明细 string、绑一次重试，不创建也不销毁任何节点。
    */
   private showConfigFailure(result: GameConfigLoadResult): void {
     this.failed = true;
     this.setPhase(getText("progress_config_failed"), "");
     console.error(`[Loading] ${result.reason === "contract" ? "配置契约不满足" : "配置拉取失败"}：${result.message ?? ""}`, result.problems ?? []);
-    const panel = this.failurePanelNode!;
-    const detail = this.failureDetailLabel!;
-    const retry = this.retryButton!;
-    panel.active = true;
-    detail.string = truncate(result.message ?? "", 200);
-    if (!this.retryBound) {
-      retry.onTap(() => this.retryIfFailed(), this);
-      this.retryBound = true;
+    this.showFailureDialog(result.message ?? getText("progress_config_failed"));
+  }
+
+  /**
+   * 弹加载失败确认框（ConfirmDialog.prefab）：标题 + 失败明细，「确定」= 重试，「取消 / 关闭」= 返回登录
+   *
+   * 复用通用确认框，不再维护 Loading 专用失败面板：遮罩 / 底板 / 文案 / 双按钮都在
+   * `ConfirmDialog.prefab` 里，这里只给文案与两个回调；ConfirmDialog 自带的遮罩独占输入。
+   * 同一时刻只留一个确认框（重试会先收掉旧的）。
+   */
+  private showFailureDialog(message: string): void {
+    this.closeFailureDialog();
+    const dialog = new ConfirmDialog({
+      title: getText("progress_failed_title"),
+      message: truncate(message, 200),
+      confirmText: getText("progress_config_retry"),
+      cancelText: getText("progress_back_login"),
+      onConfirm: () => {
+        this.failureDialog = null;
+        this.retryIfFailed();
+      },
+      onCancel: () => {
+        this.failureDialog = null;
+        this.backToLogin();
+      },
+    });
+    // Loading 场景没有 LayerManager 的 UI 图层容器（那是 Game 场景的），与飘字同一判据挂 Canvas
+    const scene = director.getScene();
+    if (!scene || !isValid(scene)) {
+      dialog.destroy();
+      return;
     }
+    const host = scene.children.find((child) => !!child.getComponent(Canvas)) ?? scene;
+    inheritLayer(dialog, host);
+    host.addChild(dialog);
+    this.failureDialog = dialog;
+  }
+
+  /** 收掉当前确认框（重试 / 返回登录前；ConfirmDialog 自己会先销毁再回调，幂等） */
+  private closeFailureDialog(): void {
+    if (this.failureDialog && isValid(this.failureDialog)) this.failureDialog.destroy();
+    this.failureDialog = null;
   }
 
   /** 点「重试」= 从头再走一遍加载（配置是最前面那一步，会重拉快照） */
   private retryIfFailed(): void {
     if (!this.failed) return;
     this.failed = false;
-    this.destroyFailureDetail();
+    this.closeFailureDialog();
     this.setProgress(0);
     void this.load();
   }
 
-  /** 只隐藏场景里的失败面板，不 destroy（#2213：静态件常驻，重试再显示即可） */
-  private destroyFailureDetail(): void {
-    if (this.failurePanelNode) this.failurePanelNode.active = false;
+  /** 点「取消 / 关闭」= 清会话回登录场景（与令牌失效 / 主动退出同一出口） */
+  private backToLogin(): void {
+    this.failed = false;
+    this.closeFailureDialog();
+    returnToLogin();
   }
 
   /** 记录阶段耗时（量化加载瓶颈，与 PreloadManager 的阶段耗时日志配套看） */
