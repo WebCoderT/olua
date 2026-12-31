@@ -20,11 +20,8 @@ import { SpeedSettingsPage } from "./pages/SpeedSettingsPage";
 import { CombatWeightsPage } from "./pages/CombatWeightsPage";
 import { ConfigRevisionsPage } from "./pages/ConfigRevisionsPage";
 import { GuideStepsPage } from "./pages/GuideStepsPage";
-import { EquipmentBordersPage, EquipmentBackgroundPage } from "./pages/EquipmentAppearanceKindPage";
+import { assetRoutes, assetTopRoutes } from "./asset-pack";
 import { EquipmentTiersPage } from "./pages/EquipmentTiersPage";
-import { EquipAlignPage } from "./pages/EquipAlignPage";
-import { EquipInAlignPage } from "./pages/EquipInAlignPage";
-import { MonsterAlignPage } from "./pages/MonsterAlignPage";
 import { DrugsPage } from "./pages/DrugsPage";
 import { MoneyItemsPage } from "./pages/MoneyItemsPage";
 import { GiftPacksPage } from "./pages/GiftPacksPage";
@@ -47,8 +44,6 @@ import { MonstersPage } from "./pages/MonstersPage";
 import { NpcsPage } from "./pages/NpcsPage";
 import { MapsPage } from "./pages/MapsPage";
 import { MapDetailPage } from "./pages/MapDetailPage";
-import { UiEffectsPage } from "./pages/UiEffectsPage";
-import { AudioSettingsPage } from "./pages/AudioSettingsPage";
 import { SkillsPage } from "./pages/SkillsPage";
 import { EffectsPage } from "./pages/EffectsPage";
 import { StatusesPage } from "./pages/StatusesPage";
@@ -67,7 +62,6 @@ import { AuditPage } from "./pages/AuditPage";
 import { EventLogsPage } from "./pages/EventLogsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
-import { LegendPreviewPage } from "./pages/LegendPreviewPage";
 import { MailsPage } from "./pages/MailsPage";
 import { MailBroadcastPage } from "./pages/MailBroadcastPage";
 import { RoleCreateMailPage } from "./pages/RoleCreateMailPage";
@@ -123,8 +117,10 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        {/* #946：组件试衣间，免登录（验收期间临时路由，是否转正待定） */}
-        <Route path="/legend-preview" element={<LegendPreviewPage />} />
+        {/* 素材工作台的免登录路由（VITE_FULL_PACK=false 时不打包进去） */}
+        {assetTopRoutes.map((route) => (
+          <Route key={route.path} path={route.path} element={route.element} />
+        ))}
         <Route
           element={
             <RequireAuth>
@@ -260,46 +256,17 @@ export function App() {
               </RequirePermission>
             }
           />
-          <Route
-            path="equipment-borders"
-            element={
-              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
-                <EquipmentBordersPage />
-              </RequirePermission>
-            }
-          />
-          <Route
-            path="equipment-backgrounds"
-            element={
-              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
-                <EquipmentBackgroundPage />
-              </RequirePermission>
-            }
-          />
-          <Route
-            path="equip-align"
-            element={
-              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
-                <EquipAlignPage />
-              </RequirePermission>
-            }
-          />
-          <Route
-            path="equip-in-align"
-            element={
-              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
-                <EquipInAlignPage />
-              </RequirePermission>
-            }
-          />
-          <Route
-            path="monster-align"
-            element={
-              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
-                <MonsterAlignPage />
-              </RequirePermission>
-            }
-          />
+          {assetRoutes.map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                  {route.element}
+                </RequirePermission>
+              }
+            />
+          ))}
           <Route
             path="drugs"
             element={
@@ -578,22 +545,6 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <MapDetailPage />
-              </RequirePermission>
-            }
-          />
-          <Route
-            path="ui-effects"
-            element={
-              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
-                <UiEffectsPage />
-              </RequirePermission>
-            }
-          />
-          <Route
-            path="audio"
-            element={
-              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
-                <AudioSettingsPage />
               </RequirePermission>
             }
           />

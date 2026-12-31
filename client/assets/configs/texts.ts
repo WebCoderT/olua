@@ -1061,9 +1061,9 @@ export const uiTexts = {
    */
 
   /** 左上品牌副标（主标是真实 LOGO 图，见 images.ts.gameLogo） */
-  login_brand_sub: "OLUA",
+  login_brand_sub: "墨龙诀・初章",
   /** 首屏主标（金文字，替代原 LOGO 图；与选角页品牌字同一档 f72） */
-  login_hero_title: "Olua",
+  login_hero_title: "墨龙诀・初章",
   /** 顶栏版本胶囊（{version} = 服务端配置版本号，GET /game-config/version） */
   login_version_label: "VER {version}",
   /** 版本号拉取失败：整个胶囊隐藏，不显示编造的版本 */
@@ -1083,7 +1083,7 @@ export const uiTexts = {
   /** 公告栏左端的标签字 */
   login_notice_label: "公告",
   /** 登录面板左上角小字（稿件 .panel-eyebrow，10px 字距很开） */
-  login_panel_eyebrow: "OLUA",
+  login_panel_eyebrow: "墨龙诀・初章",
   /** 登录面板标题 */
   login_panel_title: "账 号 登 录",
   /** 选服按钮：区列表还没拿到时的占位 */
@@ -1099,7 +1099,7 @@ export const uiTexts = {
   /** 面板底部合规文案 */
   login_foot_notice: "健康游戏忠告 · 抵制不良游戏",
   /** 底部条版权 */
-  login_copyright: "© 2026 Olua 运营团队 · 保留所有权利",
+  login_copyright: "© 2026 墨龙诀・初章 运营团队 · 保留所有权利",
   /** 底部条协议入口（节点已删，文案留档） */
   login_link_agreement: "用户协议",
   login_link_privacy: "隐私政策",

@@ -142,12 +142,17 @@ const tableCounts = () => {
 const { config: CONFIG_TABLES_N, runtime: RUNTIME_TABLES_N } = tableCounts();
 const TABLES_TOTAL = CONFIG_TABLES_N + RUNTIME_TABLES_N;
 
-/** 管理端页面文件数 + 路由数（路由按 `App.tsx` 的 `path="..."` 去重，与 docs/README §五 写的命令同一口径） */
+/** 管理端页面文件数 + 路由数（路由按 `App.tsx` + `asset-pack.tsx` 的 path 去重） */
 const pageCount = () =>
   fs.readdirSync(path.join(ROOT, "admin", "src", "pages")).filter((f) => f.endsWith(".tsx")).length;
 const routeCount = () => {
-  const app = fs.readFileSync(path.join(ROOT, "admin", "src", "App.tsx"), "utf8");
-  return new Set([...app.matchAll(/path="([^"]*)"/g)].map((m) => m[1])).size;
+  const sources = ["App.tsx", "asset-pack.tsx"].map((name) =>
+    fs.readFileSync(path.join(ROOT, "admin", "src", name), "utf8"));
+  const paths = new Set();
+  for (const src of sources) {
+    for (const match of src.matchAll(/path[=:]\s*"([^"]*)"/g)) paths.add(match[1]);
+  }
+  return paths.size;
 };
 
 /** 客户端 `assets/ui/core/*.ts` 里的 Manager 数 */

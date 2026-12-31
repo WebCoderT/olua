@@ -406,7 +406,7 @@ bash .workbuddy/skills/olua-deploy/scripts/deploy.sh --tls-init
 ```
 
 它做的事（顺序不能反）：起后端与静态站但**不起 edge** → 用 `certbot` 的 `--standalone`
-占住 `:80` 应答校验（此时 `:80` 是空的）→ 签出 `--cert-name olua` 的四域名证书 →
+占住 `:80` 应答校验（此时 `:80` 是空的）→ 签出 `--cert-name 墨龙诀・初章` 的四域名证书 →
 再起 `edge` → 跑完整验收。
 
 > 为什么首次不用 webroot：鸡生蛋 —— webroot 要求 `:80` 上有人把校验文件供出来，而 `:80`

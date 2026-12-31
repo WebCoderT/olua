@@ -1,4 +1,4 @@
-# Olua
+# 墨龙诀・初章
 
 > [简体中文](README.md) | English
 

@@ -95,7 +95,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 959.9999999999999,
+      "x": 960,
       "y": 540,
       "z": 0
     },
@@ -273,8 +273,8 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 2730,
-      "height": 1536
+      "width": 1920,
+      "height": 1080
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -309,7 +309,7 @@
     },
     "_type": 0,
     "_fillType": 0,
-    "_sizeMode": 2,
+    "_sizeMode": 0,
     "_fillCenter": {
       "__type__": "cc.Vec2",
       "x": 0,
@@ -671,8 +671,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 21.588313059976333,
-      "height": 57.96000000000001
+      "width": 21.598103129780373,
+      "height": 57.96
     }
   },
   {
@@ -1058,7 +1058,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 0,
+      "x": -234.213,
       "y": -20,
       "z": 0
     },
@@ -1218,8 +1218,8 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 203.80488541616353,
-      "height": 22.68
+      "width": 237.9846394145405,
+      "height": 22.680000000000003
     }
   },
   {
@@ -1236,7 +1236,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "欢迎来到天岚大陆，祝你好运！"
+    "value": "欢迎来到墨龙诀・初章，祝你好运！"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1252,7 +1252,7 @@
     "propertyPath": [
       "_actualFontSize"
     ],
-    "value": 20.634375
+    "value": 20.0625
   },
   {
     "__type__": "CCPropertyOverrideInfo",
@@ -2242,7 +2242,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 113.38636914213437,
+      "width": 113.3403292569247,
       "height": 55.440000000000005
     }
   },
@@ -2767,7 +2767,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 54.586662280688515,
+      "width": 54.56452056244536,
       "height": 21.42
     }
   },
@@ -2906,7 +2906,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 58.4776817923167,
+      "width": 58.498379900738904,
       "height": 25.2
     }
   },
@@ -3127,7 +3127,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 46.78214543385336,
+      "width": 46.79870392059112,
       "height": 25.2
     }
   },
@@ -3345,7 +3345,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 112.54605512899077,
+      "width": 112.53231555431871,
       "height": 25.2
     }
   },
@@ -3616,7 +3616,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 176.98418050979393,
+      "width": 221.39941537332717,
       "height": 25.2
     }
   },
@@ -3634,7 +3634,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "© 2026 Olua 运营团队 · 保留所有权利"
+    "value": "© 2026 墨龙诀・初章 运营团队 · 保留所有权利"
   },
   {
     "__type__": "cc.TargetInfo",
@@ -3836,7 +3836,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 1919.9999999999998,
+      "width": 1920,
       "height": 1080
     },
     "_anchorPoint": {

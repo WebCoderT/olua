@@ -45,7 +45,15 @@ export const API_BASE_URL = followPageHost(CONFIGURED_BASE_URL);
 export const API_TIMEOUT = Number(readEnv("VITE_API_TIMEOUT", "15000"));
 
 /** 页面标题 */
-export const APP_TITLE = readEnv("VITE_APP_TITLE", "olua 管理端");
+export const APP_TITLE = readEnv("VITE_APP_TITLE", "墨龙诀・初章 管理端");
+
+/**
+ * 是否打包「完整素材功能」（唯一来源 `.env.production` 的 `VITE_FULL_PACK`，默认 true）
+ *
+ * false 时由 vite.config.ts 的精简插件把素材工作台/预览模块、图片选择器与图集清单
+ * 整个替换为轻量实现（不进入 bundle），安装包也不随附 `client/assets/resources`。
+ */
+export const FULL_PACK = readEnv("VITE_FULL_PACK", "true") !== "false";
 
 /** 令牌在 localStorage 里的键（统一前缀，避免与同域其它应用撞车） */
 export const STORAGE_KEYS = {

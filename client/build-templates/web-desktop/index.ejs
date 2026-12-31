@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
 
-    <!-- 标题只显示项目名（#2135）：构建时 projectName = olua，不再挂引擎前缀 -->
-    <title><%= projectName %></title>
+    <!-- 标题取根目录 release.json 的 name（由 scripts/release-config.cjs 同步），不再挂引擎前缀 -->
+    <title>墨龙诀・初章</title>
 
     <meta name="viewport" content="width=device-width,user-scalable=no,initial-scale=1,minimum-scale=1,maximum-scale=1,minimal-ui=true"/>
     <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -32,9 +32,9 @@
       totalTime = 2000ms —— 只在页面层盖一层，不动引擎设置（会被编辑器回写覆盖），
       也不改 client/assets（无 prefab 影响）。logo 与官网 / favicon 同一份。
     -->
-    <div id="oluaBoot" aria-label="olua 启动画面">
-      <img class="oluaBoot__logo" src="logo-256.png" alt="olua logo"/>
-      <div class="oluaBoot__name">olua</div>
+    <div id="oluaBoot" aria-label="墨龙诀・初章 启动画面">
+      <img class="oluaBoot__logo" src="logo-256.png" alt="墨龙诀・初章 logo"/>
+      <div class="oluaBoot__name">墨龙诀・初章</div>
     </div>
     <!--
       画布尺寸**不写死像素**：引擎默认模板会给 #GameDiv 挂

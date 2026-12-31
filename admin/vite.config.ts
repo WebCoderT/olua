@@ -3,11 +3,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import type { Plugin } from "vite";
 
+const ROOT = path.resolve(fileURLToPath(new URL(".", import.meta.url)));
 /** 客户端素材目录（装备对齐工作台要读图集） */
-const RESOURCES = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "../client/assets/resources");
+const RESOURCES = path.resolve(ROOT, "../client/assets/resources");
 
 /** 图片清单接口里出现的扩展名（选择器只认这几种；`.meta` 不会命中） */
 const IMAGE_EXTS = [".png", ".jpg", ".jpeg"];
@@ -188,25 +189,61 @@ function gameResources(): Plugin {
 }
 
 /**
+ * 精简包插件（`VITE_FULL_PACK=false` 时启用）
+ *
+ * 把素材工作台 / 图片选择器 / 图集清单整块重定向到 *Lite 实现，
+ * 使这些模块及其依赖的图集、对齐代码**完全不进入** `admin/dist`；
+ * 数值配置页仍照常构建，只是图标列显示「无图」、图标字段手填路径。
+ */
+function litePackPlugin(): Plugin {
+  const replacements = [
+    ["/src/asset-pack.tsx", "/src/asset-pack-lite.ts"],
+    ["/src/components/ImagePicker.tsx", "/src/components/ImagePickerLite.tsx"],
+    ["/src/components/AudioField.tsx", "/src/components/AudioFieldLite.tsx"],
+    ["/src/components/GameImage.tsx", "/src/components/GameImageLite.tsx"],
+    ["/src/api/atlasCatalog.ts", "/src/api/atlasCatalogLite.ts"],
+  ] as const;
+  return {
+    name: "olua-lite-pack",
+    enforce: "pre",
+    async resolveId(source, importer) {
+      if (!importer) return null;
+      const resolved = await this.resolve(source, importer, { skipSelf: true });
+      if (!resolved) return null;
+      const normalized = path.resolve(resolved.id).split(path.sep).join("/");
+      for (const [from, to] of replacements) {
+        if (normalized.endsWith(from)) return path.join(ROOT, to);
+      }
+      return null;
+    },
+  };
+}
+
+/**
  * 管理端构建配置
  *
  * 后端地址**不在这里**：它在 .env 的 VITE_API_BASE_URL 里（见 src/api/config.ts）。
+ * 完整素材功能开关也不在这里：它在 .env.production 的 VITE_FULL_PACK 里（默认 true）。
  * 这里只管前端自己的构建与预览。
  */
-export default defineConfig({
-  plugins: [react(), tailwindcss(), gameResources()],
-  // 开发服务器要允许读**项目外**的文件：游戏数据引用的是 `../server/src/shared/game-data.generated.ts`
-  // （三端共用的那一份，见 src/api/gameData.ts），不放行的话 dev 模式会 403。
-  // 构建（rollup）不受这条限制，它只影响 `npm run dev`。
-  server: {
-    fs: { allow: [".."] },
-    // 听所有网卡：手机 / 另一台电脑用本机的局域网 IP 就能打开这个 dev server
-    //（接口地址会自动跟着换主机，见 src/api/config.ts 的 followPageHost）。
-    // 只影响 `npm run dev`，构建产物不受影响
-    host: true,
-  },
-  build: {
-    outDir: "dist",
-    sourcemap: false,
-  },
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, ROOT, "");
+  const fullPack = env.VITE_FULL_PACK !== "false";
+  return {
+    plugins: [react(), tailwindcss(), gameResources(), ...(fullPack ? [] : [litePackPlugin()])],
+    // 开发服务器要允许读**项目外**的文件：游戏数据引用的是 `../server/src/shared/game-data.generated.ts`
+    // （三端共用的那一份，见 src/api/gameData.ts），不放行的话 dev 模式会 403。
+    // 构建（rollup）不受这条限制，它只影响 `npm run dev`。
+    server: {
+      fs: { allow: [".."] },
+      // 听所有网卡：手机 / 另一台电脑用本机的局域网 IP 就能打开这个 dev server
+      //（接口地址会自动跟着换主机，见 src/api/config.ts 的 followPageHost）。
+      // 只影响 `npm run dev`，构建产物不受影响
+      host: true,
+    },
+    build: {
+      outDir: "dist",
+      sourcemap: false,
+    },
+  };
 });

@@ -16,7 +16,9 @@ import {
   subscribeMapCatalog,
 } from "../api";
 import type { ZoneOption } from "../api";
-import { APP_TITLE } from "../api/config";
+import { APP_TITLE, FULL_PACK } from "../api/config";
+import { assetNavAudioSections, assetNavEffectItems, assetNavSections } from "../asset-pack";
+import type { NavBranch, NavLeaf, NavNode } from "../nav-types";
 import {
   clearSession,
   hasPermission,
@@ -42,10 +44,6 @@ import { Badge, Button } from "./ui";
  * 小节里才是真正的页面链接；组与小节都是可折叠的按钮，叶子才是路由链接。
  * 路由本身仍是扁平路径（`App.tsx` 不用动），这里的层级只是侧栏的视觉与交互层次。
  */
-type NavLeaf = { to: string; label: string; end?: boolean; permission: string | null };
-type NavBranch = { label: string; children: NavNode[] };
-type NavNode = NavLeaf | NavBranch;
-
 const isBranch = (node: NavNode): node is NavBranch => "children" in node;
 
 /** 顶层独立项：不属于任何功能域、进来第一眼就要看到的入口 */
@@ -119,14 +117,8 @@ const NAV_GROUPS: NavBranch[] = [
           { to: "/equipment-settings", label: "槽位与规则", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },
-      {
-        label: "对齐工作台",
-        children: [
-          { to: "/equip-align", label: "装备对齐", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/equip-in-align", label: "内观对齐", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/monster-align", label: "怪物对齐", permission: PERMISSION.GAME_CONFIG_READ },
-        ],
-      },
+      // 纯素材对齐工作台：VITE_FULL_PACK=false 时由 asset-pack-lite 提供空数组
+      ...assetNavSections,
       {
         label: "物品与商城",
         children: [
@@ -198,18 +190,12 @@ const NAV_GROUPS: NavBranch[] = [
       {
         label: "特效",
         children: [
-          // 四页都是「改玩家看到的画面效果」，只是作用面不同：
-          // 通用库被技能 / 状态引用，界面特效管升级与掉落光效，边框与背景是装备外观的动画素材。
+          // 通用特效库被技能 / 状态引用（数值配置页保留）；其余素材预览页由 asset-pack 提供
           { to: "/effects", label: "通用特效库（技能与状态）", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/ui-effects", label: "界面特效（升级与掉落）", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/equipment-borders", label: "装备边框特效", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/equipment-backgrounds", label: "装备详情背景特效", permission: PERMISSION.GAME_CONFIG_READ },
+          ...assetNavEffectItems,
         ],
       },
-      {
-        label: "音效",
-        children: [{ to: "/audio", label: "音效配置", permission: PERMISSION.GAME_CONFIG_READ }],
-      },
+      ...assetNavAudioSections,
     ],
   },
   {
@@ -397,15 +383,16 @@ export function Layout() {
 
   // 动画图集清单（#1646）：称号 / 战魂的新建与编辑要「打开弹窗就能选」，
   // 与上面两份缓存同一个套路 —— 预拉一次，弹窗里同步读，不再每次现拉。
+  // 精简包（VITE_FULL_PACK=false）不带素材工作台，不请求服务端扫盘接口。
   useEffect(() => {
-    void ensureAtlasCatalog();
+    if (FULL_PACK) void ensureAtlasCatalog();
   }, []);
 
   // 裸模对齐几何（#1656）：特效管理 / 特效挂点两个工作台都以裸模为参考物，
   // 而裸模位置有两份数据（库里的 `role:1|2` 覆盖客户端出厂值）。预拉一次让参考物
   // 与游戏同源，工作台挂载时读内存（读不到才是出厂值）。
   useEffect(() => {
-    void ensureRoleAlign();
+    if (FULL_PACK) void ensureRoleAlign();
   }, []);
 
   // 订阅两份模块缓存的落地信号（#1268）：它们都是异步拉、同步读 —— 页面首渲时快照还没到，
@@ -614,7 +601,7 @@ export function Layout() {
         <header className="legend-topbar flex h-[60px] shrink-0 items-center gap-4 px-6">
           {/* 面包屑：直接输 URL 进来也知道自己在哪一层 */}
           <div className="flex min-w-0 items-center gap-2 text-xs">
-            <span className="font-mono text-[10px] tracking-[.16em] text-gold-dim">OLUA</span>
+            <span className="font-mono text-[10px] tracking-[.16em] text-gold-dim">墨龙诀・初章</span>
             {(trail ?? ["未知页面"]).map((label, index, all) => (
               <span key={`${label}-${index}`} className="flex min-w-0 items-center gap-2">
                 <span className="text-gold-dim">/</span>

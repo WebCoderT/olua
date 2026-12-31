@@ -1,10 +1,10 @@
-; olua Windows 安装包脚本（make client-installer 的实现输入）
+; 墨龙诀・初章 Windows 安装包脚本（make client-installer 的实现输入）
 ; 由 client/tools/make-installer.cjs 调用 ISCC.exe 编译
 ; 可用 make client-installer ARGS=--version=x.y.z 覆盖版本号
 
-#define MyAppName "olua"
-#define MyAppVersion "1.2.0"
-#define MyAppPublisher "olua"
+#define MyAppName "墨龙诀・初章"
+#define MyAppVersion "1.0.0"
+#define MyAppPublisher "墨龙诀・初章"
 #define MyAppExeName "olua.exe"
 
 [Setup]
@@ -14,10 +14,10 @@ AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 ; 独立安装目录，避免与游戏运行时可写目录 %LOCALAPPDATA%\olua 冲突
-DefaultDirName={userpf}\olua
+DefaultDirName={userpf}\molongjue
 DefaultGroupName={#MyAppName}
 OutputDir=.
-OutputBaseFilename=olua-setup-{#MyAppVersion}
+OutputBaseFilename=墨龙诀・初章-setup-{#MyAppVersion}
 SetupIconFile=..\..\build-templates\web-desktop\favicon.ico
 Compression=lzma2
 SolidCompression=yes

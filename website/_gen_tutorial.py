@@ -896,13 +896,13 @@ HEAD = '''<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>完整使用教程 · olua 开源项目</title>
-  <meta name="description" content="olua 完整使用教程：客户端从登录、创角、战斗、背包到成长与传送；管理端从账号、装备、地图绘制、刷怪、掉落到配置回滚，逐项操作说明。" />
+  <title>完整使用教程 · 墨龙诀・初章 开源项目</title>
+  <meta name="description" content="墨龙诀・初章 完整使用教程：客户端从登录、创角、战斗、背包到成长与传送；管理端从账号、装备、地图绘制、刷怪、掉落到配置回滚，逐项操作说明。" />
   <link rel="canonical" href="https://yimw.cn/tutorial.html" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://yimw.cn/tutorial.html" />
-  <meta property="og:title" content="完整使用教程 · olua 开源项目" />
-  <meta property="og:description" content="客户端使用 + 管理端配置使用，一本能照着做的 olua 系统手册。" />
+  <meta property="og:title" content="完整使用教程 · 墨龙诀・初章 开源项目" />
+  <meta property="og:description" content="客户端使用 + 管理端配置使用，一本能照着做的 墨龙诀・初章 系统手册。" />
   <meta property="og:image" content="https://yimw.cn/assets/img/%E6%96%B0%E6%89%8B%E6%9D%91.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="assets/icons/favicon.ico" sizes="any" />
@@ -916,8 +916,8 @@ HEAD = '''<!DOCTYPE html>
   <header class="nav" id="nav">
     <div class="nav__inner">
       <a class="nav__brand" href="index.html">
-        <img class="nav__logo" src="assets/icons/logo-256.png" alt="olua logo" />
-        <span class="nav__name">olua</span>
+        <img class="nav__logo" src="assets/icons/logo-256.png" alt="墨龙诀・初章 logo" />
+        <span class="nav__name">墨龙诀・初章</span>
       </a>
       <nav class="nav__links" id="navLinks">
         <a href="index.html">首页</a>
@@ -947,7 +947,7 @@ HEAD = '''<!DOCTYPE html>
 FOOTER = '''
   <footer class="footer">
     <img class="footer__logo" src="assets/icons/logo-256.png" alt="" aria-hidden="true" />
-    <p>olua · 免费开源的 2D 即时战斗项目 · 任何人都可以自己部署</p>
+    <p>墨龙诀・初章 · 免费开源的 2D 即时战斗项目 · 任何人都可以自己部署</p>
     <nav class="footer__nav">
       <a href="index.html">首页</a><span>·</span>
       <a href="download.html">下载</a><span>·</span>
@@ -960,7 +960,7 @@ FOOTER = '''
       <a href="about.html">关于</a>
     </nav>
     <p class="footer__health">健康游戏忠告：抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
-    <p class="footer__copy">© 2026 olua · 基于 MIT 协议开源 · <a href="https://github.com/WebCoderT/olua" target="_blank" rel="noopener">GitHub</a> / <a href="https://gitee.com/putiwan/olua" target="_blank" rel="noopener">Gitee</a></p>
+    <p class="footer__copy">© 2026 墨龙诀・初章 · 基于 MIT 协议开源 · <a href="https://github.com/WebCoderT/olua" target="_blank" rel="noopener">GitHub</a> / <a href="https://gitee.com/putiwan/olua" target="_blank" rel="noopener">Gitee</a></p>
   </footer>
 
   <script src="js/main.js"></script>

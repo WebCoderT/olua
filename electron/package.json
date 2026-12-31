@@ -1,0 +1,56 @@
+{
+  "name": "olua-launcher",
+  "version": "1.0.0",
+  "private": true,
+  "description": "墨龙诀・初章 Windows 一键包（Electron 壳 + 本机三端服务）",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "node prepare-pack.cjs && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.olua.launcher",
+    "productName": "墨龙诀・初章",
+    "electronDist": "node_modules/electron/dist",
+    "artifactName": "墨龙诀・初章-setup-${version}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "launcher.html",
+      "assets/icon.ico"
+    ],
+    "extraResources": [
+      {
+        "from": "pack",
+        "to": "pack",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "allowElevation": true,
+      "shortcutName": "墨龙诀・初章",
+      "include": "installer.nsh",
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "productName": "墨龙诀・初章"
+}

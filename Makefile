@@ -62,7 +62,7 @@ CREATOR ?= CocosCreator
         audit-equip-align-catalog audit-docs-toc audit-count-claims docker-build docker-up \
         docker-down docker-logs client-check client-test client-test-one client-gen-monster \
         client-gen-drops client-clean-frames client-clean-frames-apply client-open \
-        client-gen-declarations client-run client-installer \
+        client-gen-declarations client-run client-installer repack-all \
         server-build server-start server-e2e server-e2e-guard \
         server-e2e-monster-resource server-e2e-monster-drop server-e2e-spawn-refresh server-e2e-equipment-slots server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
         server-verify gen-api image-manifest optimize-resources admin-dev \
@@ -282,8 +282,11 @@ client-gen-declarations: ## 重新生成 client/types/engine/（升级 Cocos 后
 client-run: ## 启动 Windows 包（前台运行，Ctrl+C 或关窗口退出）
 	@cd client/build/windows/proj/Release && olua.exe
 
-client-installer: ## 打 Windows 安装包（Inno Setup，产出 client/build/installer/olua-setup-*.exe）
+client-installer: ## 打 Windows 安装包（Inno Setup，名称/版本取自根目录 release.json）
 	@node client/tools/make-installer.cjs $(ARGS)
+
+repack-all: ## 按根目录 release.json（名称/版本）同步并统一重打所有产物，可用 ARGS=--only=electron
+	@node scripts/repack-all.cjs $(ARGS)
 
 # ==============================================================================
 #  服务端（server/）

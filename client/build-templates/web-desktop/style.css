@@ -3,7 +3,7 @@
  *
  * 目标：**画布永远等于窗口**。
  * 引擎自带的桌面模板把 #GameDiv 写成固定 1920×1080 的框（inline style + 黑色边框 + 阴影 +
- * 页面上下各一行 "olua" / "Created with Cocos Creator"），浏览器窗口怎么缩放它都不变。
+ * 页面上下各一行 "墨龙诀・初章" / "Created with Cocos Creator"），浏览器窗口怎么缩放它都不变。
  * 这里把外壳压成「铺满视口、无边框、无滚动条」，配合 index.ejs 去掉写死的宽高。
  *
  * 链路（引擎 3.8.7 pal/screen-adapter/web）：
@@ -83,7 +83,7 @@ canvas {
 /*
  * 启动遮罩（#2135）：盖住引擎默认 splash。
  * 纯页面层，不进 Cocos 场景树 —— 引擎的 splash 设置只能用编辑器改（会被回写覆盖），
- * 而这里只需要「用户看到的是 olua logo + 名称」，盖住即可。
+ * 而这里只需要「用户看到的是 墨龙诀・初章 logo + 名称」，盖住即可。
  * pointer-events: none 让遮罩不吞输入（启动期本无交互，但保险）。
  */
 #oluaBoot {

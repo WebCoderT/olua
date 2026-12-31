@@ -296,7 +296,7 @@ export function LoginPage() {
               <path d="M17 26.5 L15 29.6 H19 Z" fill="var(--gold)" />
             </svg>
             <div className="brand-txt">
-              <b>OLUA</b>
+              <b>墨龙诀・初章</b>
               <span>LEGEND CONSOLE</span>
             </div>
           </div>
@@ -321,7 +321,7 @@ export function LoginPage() {
               <em>入席。</em>
             </h1>
             <p className="lede">
-              这里是 <b>OLUA 传奇</b> 的唯一管理入口 —— 玩家账号、区服状态、公告与版本下发，皆由此门内决断。
+              这里是 <b>墨龙诀・初章</b> 的唯一管理入口 —— 玩家账号、区服状态、公告与版本下发，皆由此门内决断。
               门内所见，即是全服。
             </p>
 
@@ -470,7 +470,7 @@ export function LoginPage() {
         </main>
 
         <footer className="footer">
-          <span>© 2026 OLUA GAMES · 保留所有权利</span>
+          <span>© 2026 墨龙诀・初章 · 保留所有权利</span>
           <span className="mono">LEGEND CONSOLE</span>
         </footer>
       </div>

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>墨龙诀・初章 一键启动</title>
+  <style>
+    :root {
+      --bg: #12151c;
+      --card: #1b202b;
+      --border: #2c3444;
+      --text: #e8ecf4;
+      --muted: #98a3b8;
+      --accent: #e0a340;
+      --ok: #4ade80;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 20px 24px;
+      background: var(--bg); color: var(--text);
+      font: 13px/1.6 "Microsoft YaHei", "Segoe UI", sans-serif;
+    }
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 1px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .dot.ready { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.error { background: var(--err); }
+    .dot.off { background: #64748b; }
+    .state { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .mode { border: 1px solid var(--border); border-radius: 4px; padding: 1px 7px; color: var(--muted); font-size: 11px; }
+    .head-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;
+    }
+    .label { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .url {
+      flex: 1; font-family: Consolas, monospace; font-size: 12px;
+      color: #cfe0ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    button {
+      border: 1px solid var(--border); background: #252c3a; color: var(--text);
+      border-radius: 6px; padding: 5px 11px; cursor: pointer; font: inherit; font-size: 12px;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: .5; cursor: wait; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #1b1407; font-weight: 600; }
+    button.primary:hover { filter: brightness(1.1); color: #1b1407; }
+    .cred { display: flex; gap: 18px; align-items: center; }
+    .cred b { font-family: Consolas, monospace; font-size: 13px; color: #f3d08a; }
+    .muted { color: var(--muted); font-size: 11px; }
+    .switch { position: relative; width: 42px; height: 22px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: #3a4356; border: 1px solid var(--border);
+      border-radius: 22px; cursor: pointer; transition: .18s;
+    }
+    .slider:before {
+      content: ""; position: absolute; width: 16px; height: 16px;
+      left: 2px; top: 2px; background: #cbd5e1; border-radius: 50%; transition: .18s;
+    }
+    .switch input:checked + .slider { background: #2e7d4f; border-color: var(--ok); }
+    .switch input:checked + .slider:before { transform: translateX(20px); background: #fff; }
+    .switch input:disabled + .slider { opacity: .55; cursor: wait; }
+    .toggle-text { font-size: 13px; font-weight: 600; }
+    .toggle-text.on { color: var(--ok); }
+    .toggle-text.off { color: var(--muted); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .chip { border: 1px solid var(--border); border-radius: 4px; padding: 0 7px; font-size: 11px; color: #64748b; }
+    .chip.on { border-color: #2e7d4f; color: var(--ok); background: rgba(74, 222, 128, .08); }
+    .chip.err { border-color: #7f3b3b; color: var(--err); background: rgba(248, 113, 113, .08); }
+    footer { margin-top: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .err { color: var(--err); white-space: pre-wrap; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="dot" id="dot"></span>
+    <h1>墨龙诀・初章</h1>
+    <span class="mode" id="mode">完整素材包</span>
+    <div class="head-actions">
+      <span class="state" id="state">正在启动服务端…</span>
+      <button id="btn-refresh">刷新状态</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="label">服务端开关（可视化控制本机服务启停）</div>
+    <div class="row">
+      <label class="switch" title="开启 / 关闭本机服务端">
+        <input type="checkbox" id="server-toggle" disabled />
+        <span class="slider"></span>
+      </label>
+      <span class="toggle-text" id="toggle-text">正在启动服务端…</span>
+      <span class="muted" id="toggle-hint" style="margin-left:auto"></span>
+    </div>
+    <div class="chips" id="chips">
+      <span class="chip" data-part="server">主服务</span>
+      <span class="chip" data-part="realtime">实时服务</span>
+      <span class="chip" data-part="game">游戏页</span>
+      <span class="chip" data-part="admin">管理端</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">游戏（本机 · 浏览器打开）</div>
+    <div class="row">
+      <span class="url" id="game-url">http://127.0.0.1:3100/</span>
+      <button class="primary" id="btn-game">打开游戏</button>
+      <button id="btn-copy-game">复制</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">管理端（本机 · 浏览器打开）</div>
+    <div class="row">
+      <span class="url" id="admin-url">http://127.0.0.1:18081/</span>
+      <button class="primary" id="btn-admin">打开管理端</button>
+      <button id="btn-copy-admin">复制</button>
+    </div>
+  </div>
+
+  <div class="card" id="lan-card" style="display:none">
+    <div class="label">局域网访问（同网段设备）</div>
+    <div class="row">
+      <span class="url" id="lan-url"></span>
+      <button id="btn-copy-lan">复制</button>
+    </div>
+    <div class="muted" style="margin-top:6px">若连不上，请在 Windows 防火墙放行 TCP 3100 / 18081</div>
+  </div>
+
+  <div class="card">
+    <div class="label">初始管理端超管（仅首次启动时生成，凭据保存在本机数据目录）</div>
+    <div class="row cred">
+      <span>账号 <b id="cred-user">—</b></span>
+      <span>密码 <b id="cred-pass">—</b></span>
+      <button id="btn-copy-cred">复制凭据</button>
+    </div>
+    <div class="muted" style="margin-top:6px" id="cred-hint">登录后可自行修改密码</div>
+  </div>
+
+  <div class="err" id="err"></div>
+
+  <footer>
+    <button id="btn-data">打开数据目录</button>
+    <span class="muted">关闭窗口会最小化到托盘，退出请右键托盘图标</span>
+  </footer>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const STATE_TEXT = {
+      ready: "服务已就绪",
+      stopped: "服务已停止",
+      starting: "正在启动服务端…",
+      stopping: "正在停止服务端…",
+      error: "启动失败",
+    };
+    let st = {};
+    let busy = false;
+
+    function render(s) {
+      st = s || {};
+      const state = st.state || "starting";
+      const text = STATE_TEXT[state] || "正在启动服务端…";
+      $("mode").textContent = st.fullPack === false ? "精简包（无素材预览）" : "完整素材包";
+      $("game-url").textContent = st.gameUrl || (st.meta && st.meta.gameUrl) || "http://127.0.0.1:3100/";
+      $("admin-url").textContent = st.adminUrl || (st.meta && st.meta.adminUrl) || "http://127.0.0.1:18081/";
+      $("dot").className = "dot " + (state === "ready" ? "ready" : state === "error" ? "error" : state === "stopped" ? "off" : "");
+      $("state").textContent = text;
+      $("err").textContent = state === "error" ? (st.message || "") : "";
+
+      const toggle = $("server-toggle");
+      toggle.checked = Boolean(st.running);
+      toggle.disabled = busy || state === "starting" || state === "stopping";
+      const tt = $("toggle-text");
+      tt.textContent = state === "ready" ? "服务端运行中" : state === "stopped" ? "服务端已停止" : text;
+      tt.className = "toggle-text " + (state === "ready" ? "on" : "off");
+      $("toggle-hint").textContent = state === "error" ? "可点「刷新状态」或重开开关重试" : "";
+
+      const parts = st.components || {};
+      for (const chip of document.querySelectorAll("#chips .chip")) {
+        const ok = parts[chip.dataset.part];
+        chip.className = "chip" + (ok === true ? " on" : ok === false && state === "error" ? " err" : "");
+      }
+
+      const meta = st.meta || {};
+      const lan = meta.lanGameUrl || st.lanGameUrl || "";
+      $("lan-card").style.display = lan ? "" : "none";
+      $("lan-url").textContent = lan ? lan + "   （管理端 " + (meta.lanAdminUrl || st.lanAdminUrl || "") + "）" : "";
+      const c = meta.credentials || st.credentials;
+      $("cred-user").textContent = c ? c.username : "见数据目录 START_HERE.txt";
+      $("cred-pass").textContent = c ? c.password : "—";
+      $("cred-hint").textContent = c ? "登录后可自行修改密码；注册入口已关闭" : "非首次启动或复用已有库时，凭据见数据目录";
+    }
+
+    $("server-toggle").onchange = async (e) => {
+      if (busy) return;
+      const enabled = e.target.checked;
+      busy = true;
+      render({ ...st, state: enabled ? "starting" : "stopping", running: enabled, message: "" });
+      try {
+        const next = await window.oluaApi.setServerEnabled(enabled);
+        render(next);
+      } catch (err) {
+        render({ ...st, state: "error", message: String(err) });
+      } finally {
+        busy = false;
+        render(st);
+      }
+    };
+    $("btn-refresh").onclick = async () => {
+      const btn = $("btn-refresh");
+      btn.disabled = true;
+      try {
+        render(await window.oluaApi.refreshStatus());
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    $("btn-game").onclick = () => window.oluaApi.openUrl($("game-url").textContent);
+    $("btn-admin").onclick = () => window.oluaApi.openUrl($("admin-url").textContent);
+    $("btn-copy-game").onclick = () => window.oluaApi.copyText($("game-url").textContent);
+    $("btn-copy-admin").onclick = () => window.oluaApi.copyText($("admin-url").textContent);
+    $("btn-copy-lan").onclick = () => window.oluaApi.copyText(st.meta?.lanGameUrl || st.lanGameUrl || "");
+    $("btn-copy-cred").onclick = () => {
+      const c = st.meta?.credentials || st.credentials;
+      if (c) window.oluaApi.copyText("账号：" + c.username + "\n密码：" + c.password);
+    };
+    $("btn-data").onclick = () => window.oluaApi.showDataDir();
+    window.oluaApi.getStatus().then(render);
+    window.oluaApi.onStatus(render);
+  </script>
+</body>
+</html>
