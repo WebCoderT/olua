@@ -166,7 +166,7 @@ ok("FrameAnimation 走同一份判据，缓存键带 action", () => {
   assert.ok(/action\?: string;/.test(source), "FrameAnimation 的 props 要有 action");
   assert.ok(source.includes("action={action}"), "灯箱大图也要按同一分组播（点开发现和卡片不一样 = 更难查）");
   assert.ok(
-    source.includes("[atlas, size, frameRate, frameMs, framePrefix, action, smooth, mounted]"),
+    source.includes("[atlas, size, frameRate, frameMs, framePrefix, action, smooth, mounted, still]"),
     "action 变化要重新取帧（改完保存，卡片要立刻换）",
   );
 });

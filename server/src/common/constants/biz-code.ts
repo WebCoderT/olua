@@ -427,6 +427,12 @@ export const BizCode = {
    */
   MALL_OUT_OF_STOCK: 50030,
   /**
+   * 这件商品终生限购已买满（与 `MALL_DAILY_LIMIT` 分开：每日限购明天还能来，终生限购永远不能再来）
+   *
+   * `details` 带 `{ bought, lifetimeLimit }`。
+   */
+  MALL_LIFETIME_LIMIT: 50048,
+  /**
    * 商城定价不合法（#814）
    *
    * 两条同时生效（C3）：售价下限 1、回收价 ≤ 售价 × 50%。**两条一起才能堵死「免费印钞」** ——

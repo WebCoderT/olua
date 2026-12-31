@@ -106,19 +106,21 @@ try {
   const sortSpecs = readRepo("server/src/database/sort-specs.ts");
   const fashionSortAt = sortSpecs.indexOf("export const FASHION_SORT");
   const fashionSort = sortSpecs.slice(fashionSortAt, sortSpecs.indexOf("\n};", fashionSortAt));
-  check(/default:\s*"sellPrice"/.test(fashionSort), "服务端时装列表默认按价格排序");
+  check(/default:\s*"sort"/.test(fashionSort), "服务端时装列表默认按展示顺序 sort 排序");
   check(/defaultOrder:\s*"asc"/.test(fashionSort), "服务端时装列表默认升序");
   const fashionRepo = readRepo("server/src/database/repositories/fashion.repository.ts");
   check(
     fashionRepo.includes("${resolveSort(FASHION_SORT, options.sort, options.order)}, ${FASHION_SORT.columns.id} ASC"),
-    "服务端同价按 id 升序，列表稳定",
+    "服务端同 sort 按 id 升序，列表稳定",
   );
   const fashionController = readRepo("server/src/modules/game-config/admin-fashion.controller.ts");
-  check(/默认 sellPrice 升序，同价按 id 升序/.test(fashionController), "管理端接口文档写明价格升序");
+  check(/默认按展示顺序 sort 升序，同值按 id 升序/.test(fashionController), "管理端接口文档写明 sort 升序");
   const itemsConfig = readClient("assets/configs/items.ts");
-  check(/const byPrice = \(a\.sellPrice \?\? 0\) - \(b\.sellPrice \?\? 0\)/.test(itemsConfig), "商城可售清单的时装按价格升序");
-  check(/function sortFashionGoodsByPrice/.test(mallDialog) && /getMallPrice\(a, 0\) - getMallPrice\(b, 0\)/.test(mallDialog), "商城卡片按实际展示价升序");
-  check(/this\.goods = sortFashionGoodsByPrice\(/.test(mallDialog), "商城取完上架清单后重排时装段");
+  check(/const byPrice = \(a\.sellPrice \?\? 0\) - \(b\.sellPrice \?\? 0\)/.test(itemsConfig), "可售候选全集的时装按回收价升序");
+  check(/function sortMallGoodsByPrice/.test(mallDialog) && /getMallPrice\(a, 0\) - getMallPrice\(b, 0\)/.test(mallDialog), "商城上架清单全量按售价升序");
+  check(/return left < right \? -1 : left > right \? 1 : 0/.test(mallDialog), "商城同价按 id 升序稳定");
+  check(/this\.goods = sortMallGoodsByPrice\(/.test(mallDialog), "商城取完上架清单后全量按售价重排");
+  check(!/sortFashionGoodsByPrice|firstFashion/.test(mallDialog), "商城不再只在时装段内重排（全品类按售价排序，与管理端一致）");
 
   // ── 6. 卡片 / 页签 prefab 化 + 池化（#2220）──
   check(/retainDialogOnClose = true/.test(mallDialog), "商城整窗关闭只隐藏、重开复用");
@@ -133,7 +135,63 @@ try {
   const models = readRepo("admin/src/api/models.ts");
   check(/品类：equipment（装备）\/ drug（药品）\/[\s\S]{0,100}fashion（时装）/.test(models), "管理端生成类型含 fashion 品类");
   const openapi = readRepo("server/openapi.json");
-  check(/默认 sellPrice 升序，同价按 id 升序/.test(openapi), "OpenAPI 契约描述跟随价格升序");
+  check(/默认按展示顺序 sort 升序，同值按 id 升序/.test(openapi), "OpenAPI 契约描述跟随 sort 升序");
+
+  // ── 8. 时装 sort 排序与 48×48 图标 ──
+  const dtoSource = readRepo("server/src/modules/game-config/dto/fashion.dto.ts");
+  const rowSource = readRepo("server/src/database/rows.ts");
+  const dbSource = readRepo("server/src/database/database.service.ts");
+  const adminPage = readRepo("admin/src/pages/FashionsPage.tsx");
+  const gameConfigSource = readClient("assets/configs/game-config.ts");
+  check(
+    /sort:\s*"sort"/.test(fashionSort) &&
+      /dto\.sort = row\.sort/.test(dtoSource) &&
+      /sort\?: number/.test(dtoSource) &&
+      /sort:\s*number/.test(rowSource) &&
+      /this\.ensureColumn\("fashions", "sort"/.test(dbSource),
+    "服务端 fashions.sort 从建表 / 迁移 / 行类型到 DTO 全链路贯通",
+  );
+  check(
+    /sort: "sort", order: "asc"/.test(adminPage) &&
+      /<th className=\{thClass\}>排序<\/th>/.test(adminPage) &&
+      /\{item\.sort\}/.test(adminPage) &&
+      /sort: Number\(sort\)/.test(adminPage),
+    "管理端时装列表按 sort 升序显示，编辑弹窗可改 sort",
+  );
+  check(
+    /const bySort = \(Number\(a\.sort\) \|\| 0\) - \(Number\(b\.sort\) \|\| 0\)/.test(gameConfigSource) &&
+      /sort: Number\(row\.sort\) \|\| 0/.test(gameConfigSource),
+    "客户端衣柜按 sort 升序显示（与服务端 FASHION_SORT 同口径）",
+  );
+  const fashionDir = path.join(PROJECT_ROOT, "assets/resources/fashion");
+  const iconDirs = fs.readdirSync(fashionDir).filter((name) => fs.existsSync(path.join(fashionDir, name, "icon.png")));
+  let iconSizeOk = iconDirs.length > 0;
+  for (const name of iconDirs) {
+    const buf = fs.readFileSync(path.join(fashionDir, name, "icon.png"));
+    if (buf.readUInt32BE(16) !== 48 || buf.readUInt32BE(20) !== 48) iconSizeOk = false;
+  }
+  check(iconSizeOk, `全部 ${iconDirs.length} 套时装 icon.png 均为 48×48`);
+  const bySortPattern = /const bySort = \(Number\(a\.sort\) \|\| 0\) - \(Number\(b\.sort\) \|\| 0\)/;
+  check(bySortPattern.test(gameConfigSource) && !bySortPattern.test(gameConfigSource.replace(bySortPattern, "const bySort = 0;")), "反证：客户端排序去掉 sort 对比 → 判红");
+  const fashionDialogSource = readClient("assets/ui/features/growth-wardrobe/FashionDialog.ts");
+  const fashionCardSource = readClient("assets/ui/features/card/FashionCard.ts");
+  const detailRowsSource = readClient("assets/configs/good-detail-rows.ts");
+  const detailCall = "buildEntityDetail({ icon: data.icon }, data.name, data.description, data.detailRows)";
+  check(
+    /description: fashion\.description \?\? ""/.test(fashionDialogSource) &&
+      /detailRows: rows/.test(fashionDialogSource) &&
+      /key: "sellPrice"/.test(fashionDialogSource) &&
+      /key: "source"/.test(fashionDialogSource) &&
+      /formatAttributeValue\(attrs\?\.physicalAttack/.test(fashionDialogSource) &&
+      fashionCardSource.includes(detailCall) &&
+      /\{ key: "sellPrice", label: "售价" \}/.test(detailRowsSource),
+    "时装卡悬停详情展示服务端快照的描述 / 售价 / 渠道 / 属性行",
+  );
+  check(
+    fashionCardSource.includes(detailCall) &&
+      !fashionCardSource.replace(detailCall, 'buildEntityDetail({ icon: data.icon }, data.name, "", [])').includes(detailCall),
+    "反证：时装详情退回空介绍 / 空属性 → 判红",
+  );
 
   if (failures === 0) {
     console.log("PASS：商城上架时装三端契约（目录 / 发货 / 管理端 / 客户端 / 生成物）全部通过。");

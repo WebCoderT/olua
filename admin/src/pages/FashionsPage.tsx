@@ -58,6 +58,7 @@ function FashionEditDialog({
   onSubmit: (value: {
     label: string;
     description: string;
+    sort: number;
     sellPrice: number;
     acquireChannel: string;
     icon: string;
@@ -68,6 +69,7 @@ function FashionEditDialog({
 }) {
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
+  const [sort, setSort] = useState("0");
   const [sellPrice, setSellPrice] = useState("0");
   const [channel, setChannel] = useState<string>(ACQUIRE_CHANNEL.UNAVAILABLE);
   // #641：图标 / 内观 / 外观三个资源路径（后台可视化选择，不再写死）
@@ -81,6 +83,7 @@ function FashionEditDialog({
     if (!open) return;
     setLabel(initial?.label ?? "");
     setDescription(initial?.description ?? "");
+    setSort(initial ? String(initial.sort) : "0");
     setSellPrice(initial ? String(initial.sellPrice) : "0");
     setChannel(initial?.acquireChannel ?? ACQUIRE_CHANNEL.UNAVAILABLE);
     setIcon(initial?.icon ?? "");
@@ -98,11 +101,12 @@ function FashionEditDialog({
   const labelValid = label.trim().length > 0 && label.trim().length <= 50;
   const descriptionValid = description.length <= 500;
   const priceValid = Number.isInteger(Number(sellPrice)) && Number(sellPrice) >= 0 && Number(sellPrice) <= 100_000_000;
-  const canSubmit = labelValid && descriptionValid && priceValid && crossedKeys.length === 0 && !submitting;
+  const sortValid = Number.isInteger(Number(sort)) && Number(sort) >= 0 && Number(sort) <= 9999;
+  const canSubmit = labelValid && descriptionValid && priceValid && sortValid && crossedKeys.length === 0 && !submitting;
 
   const submit = async () => {
     setSubmitting(true);
-    await onSubmit({ label: label.trim(), description: description.trim(), sellPrice: Number(sellPrice), acquireChannel: channel, icon: icon.trim(), inRes: inRes.trim(), outRes: outRes.trim(), attributes });
+    await onSubmit({ label: label.trim(), description: description.trim(), sort: Number(sort), sellPrice: Number(sellPrice), acquireChannel: channel, icon: icon.trim(), inRes: inRes.trim(), outRes: outRes.trim(), attributes });
     setSubmitting(false);
   };
 
@@ -133,6 +137,9 @@ function FashionEditDialog({
         <Field label="售卖价（绑定元宝）">
           <Input type="number" min={0} value={sellPrice} onChange={(event) => setSellPrice(event.target.value)} />
         </Field>
+        <Field label="排序（升序，越小越前）">
+          <Input type="number" min={0} max={9999} value={sort} onChange={(event) => setSort(event.target.value)} />
+        </Field>
       </div>
       <Field label="描述文案">
         <TextArea className="min-h-[64px]" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} />
@@ -141,26 +148,29 @@ function FashionEditDialog({
         <span className="text-xs font-medium text-ink-4">资源（换成套素材不用改代码）</span>
         <IconField
           label="图标"
-          hint="列表 / 背包里显示的那张小图"
-          rootDir="fashion/icon"
-          placeholder="fashion/icon/001"
+          hint="列表 / 背包里显示的那张小图（每套目录下的 icon.png）"
+          rootDir="fashion"
+          leafName="icon"
+          placeholder="fashion/00001/icon"
           value={icon}
           onChange={setIcon}
         />
         <IconField
-          label="内观图片"
-          hint="角色弹窗里穿在身上的一张静态图片（.png，无帧动画）"
-          rootDir="fashion/in"
-          placeholder="fashion/in/001"
+          label="内观动画"
+          hint="角色弹窗里穿在身上的动态内观图集（每套目录下的 inner.plist；管理端按内观衣服的首帧居中对齐预览）"
+          rootDir="fashion"
+          mode="atlas"
+          leafName="inner"
+          placeholder="fashion/00001/inner"
           value={inRes}
           onChange={setInRes}
         />
         <IconField
           label="外观"
-          hint="场景里跟着角色走的那套（整套动作图集，没有单张封面）"
+          hint="场景里跟着角色走的那套（每套目录，内含 11 段动作图集）"
           mode="atlas"
-          rootDir="fashion/out"
-          placeholder="fashion/out/001"
+          rootDir="fashion"
+          placeholder="fashion/00001"
           value={outRes}
           onChange={setOutRes}
         />
@@ -177,7 +187,7 @@ function FashionEditDialog({
       <AttributesGrid attributes={attributes} onChange={setAttributes} header="八项属性（整份替换）" crossed={crossedKeys} />
       {!labelValid || !descriptionValid || !priceValid ? (
         <p className="rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">
-          名称需为 1~50 字、描述 ≤500 字、售卖价需为 0~1 亿的整数。
+          名称需为 1~50 字、描述 ≤500 字、售卖价需为 0~1 亿的整数、排序需为 0~9999 的整数。
         </p>
       ) : null}
     </Modal>
@@ -206,7 +216,7 @@ export function FashionsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await fashionsApi.list({ page, size, keyword: query.keyword || undefined, acquireChannel: (query.channel || undefined) as FashionQuery["acquireChannel"] }));
+      setData(await fashionsApi.list({ page, size, sort: "sort", order: "asc", keyword: query.keyword || undefined, acquireChannel: (query.channel || undefined) as FashionQuery["acquireChannel"] }));
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
@@ -239,6 +249,7 @@ export function FashionsPage() {
   const submitDialog = async (value: {
     label: string;
     description: string;
+    sort: number;
     sellPrice: number;
     acquireChannel: string;
     icon: string;
@@ -263,8 +274,8 @@ export function FashionsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="时装配置"
-        description={<>id 清单固定（configs/fashionClothes 的 20 套），只可编辑、不可新增 / 删除；图标与内外观资源可以现挑。
-            获得渠道 seed 默认「无法获取」，由运营逐个开放；属性 seed 全 0，可按运营需要调整。</>}
+        description={<>id 清单固定（来自配置快照），只可编辑、不可新增 / 删除；列表按「排序」升序，同时决定客户端时装弹窗的展示顺序。
+            图标与内外观资源可以现挑；获得渠道 seed 默认「无法获取」，由运营逐个开放；属性 seed 全 0，可按运营需要调整。</>}
       />
 
       <FilterBar onSearch={submitSearch} onReset={resetSearch}>
@@ -302,6 +313,7 @@ export function FashionsPage() {
                 <th className={thClass}>图</th>
                 <th className={thClass}>id</th>
                 <th className={thClass}>名称</th>
+                <th className={thClass}>排序</th>
                 <th className={thClass}>获得渠道</th>
                 <th className={thClass}>售卖价</th>
                 <th className={thClass}>属性摘要</th>
@@ -317,6 +329,7 @@ export function FashionsPage() {
                   </td>
                   <td className={`${tdClass} font-mono text-xs text-ink-3`}>{item.id}</td>
                   <td className={`${tdClass} font-medium text-ink-1`}>{item.label}</td>
+                  <td className={tdClass}>{item.sort}</td>
                   <td className={tdClass}>
                     <Badge tone={CHANNEL_TONE[item.acquireChannel] ?? "muted"}>
                       {FASHION_CHANNEL_LABELS[item.acquireChannel] ?? item.acquireChannel}

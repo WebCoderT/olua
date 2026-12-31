@@ -12,8 +12,9 @@ import { readOnlyHint } from "../components/form-bits";
 
 const MALL_PRICE_MAX = 100_000_000;
 const MALL_LEVEL_MAX = 10_000;
-/** 每日限购上限（服务端 MALL_DAILY_LIMIT_MAX 同一口径；0 = 不限购） */
+/** 每日 / 终生限购上限（服务端 MALL_DAILY_LIMIT_MAX / MALL_LIFETIME_LIMIT_MAX 同一口径；0 = 不限购，两者互斥） */
 const MALL_DAILY_LIMIT_MAX = 100_000;
+const MALL_LIFETIME_LIMIT_MAX = 100_000;
 /** 库存上限（服务端 MALL_STOCK_MAX 同一口径）；-1 = 不限量，0 = 售罄停售 */
 const MALL_STOCK_MAX = 100_000_000;
 const MALL_STOCK_UNLIMITED = -1;
@@ -31,7 +32,9 @@ const MONEY_CATEGORY = "money";
 const ITEM_CATEGORY = "item";
 /** 上架弹窗「物品分类」下拉里表示回城石（return_stones 表）的那一项（服务端同一取值，见 MALL_CATEGORY_RETURN_STONE） */
 const RETURN_STONE_CATEGORY = "return_stone";
-/** 非装备商品（药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石）没有部位与前后缀 —— 表格里这两列统一显示「—」 */
+/** 上架弹窗「物品分类」下拉里表示升级卷轴（level_scrolls 表）的那一项（服务端同一取值，见 MALL_CATEGORY_LEVEL_SCROLL） */
+const LEVEL_SCROLL_CATEGORY = "level_scroll";
+/** 非装备商品（药品 / 技能书 / 时装 / 礼包 / 货币道具 / 物品 / 回城石 / 升级卷轴）没有部位与前后缀 —— 表格里这两列统一显示「—」 */
 const isNonEquipment = (kind: string) =>
   kind === DRUG_CATEGORY ||
   kind === SKILL_BOOK_CATEGORY ||
@@ -39,7 +42,8 @@ const isNonEquipment = (kind: string) =>
   kind === GIFT_CATEGORY ||
   kind === MONEY_CATEGORY ||
   kind === ITEM_CATEGORY ||
-  kind === RETURN_STONE_CATEGORY;
+  kind === RETURN_STONE_CATEGORY ||
+  kind === LEVEL_SCROLL_CATEGORY;
 /** 上架弹窗候选列表每页条数（566 件装备 + 11 种药 + 技能书 + 时装，必须分页） */
 const CATALOG_PAGE_SIZE = 8;
 /** 新建分类缺省排序值的哨兵（>= 这个值就是「排到最后」，服务端建行时同一个口径） */
@@ -81,13 +85,16 @@ const stockOf = (text: string): number => {
   return Math.min(value, MALL_STOCK_MAX);
 };
 
+/** 终生限购与每日限购共用解析口径（0 / 留空 = 不限购） */
+const lifetimeLimitOf = dailyLimitOf;
+
 /**
  * 商城管理（#251 / #758 / #763 / #765，运营陈列页）
  *
  * 两件事分开管：
  * - **分类**是商城的**陈列分组**（与物品自己的分类 —— 武器 / 衣服 / 药品 —— 无关），
  *   在「管理分类」弹窗里增删改：改名、调排序（值小者在先）、删空分类（非空 409 `50028`）。
- * - **商品**是**关联数据**：从可上架目录（装备 + 药品 + 技能书 + 时装 + 礼包 + 货币道具 + 物品 + 回城石）里挑一件挂到某个商城分类下，
+ * - **商品**是**关联数据**：从可上架目录（装备 + 药品 + 技能书 + 时装 + 礼包 + 货币道具 + 物品 + 回城石 + 升级卷轴）里挑一件挂到某个商城分类下，
  *   之后只许改商城自己的字段 —— 所属分类 / 售价 / 购买等级 / 每日限购 / 库存；名称 / 图标 / 部位 / 等级
  *   归各自的配置页管。下架 = 删行，本体不受影响。
  *
@@ -123,8 +130,9 @@ export function MallPricingPage() {
   const [editing, setEditing] = useState<MallGoodItem | null>(null);
   const [editPrice, setEditPrice] = useState("0");
   const [editLevel, setEditLevel] = useState("0");
-  /** 每日限购 / 库存（#846）：草稿是字符串，空串按默认值（不限购 / 不限量）提交 */
+  /** 每日限购 / 终生限购 / 库存（#846）：草稿是字符串，空串按默认值（不限购 / 不限量）提交；两种限购互斥 */
   const [editDailyLimit, setEditDailyLimit] = useState("0");
+  const [editLifetimeLimit, setEditLifetimeLimit] = useState("0");
   const [editStock, setEditStock] = useState("-1");
   /** 编辑弹窗里选中的**商城分类**（= 陈列分组，与物品自己的分类无关） */
   const [editCategoryId, setEditCategoryId] = useState("");
@@ -132,6 +140,7 @@ export function MallPricingPage() {
   const [createPrice, setCreatePrice] = useState("0");
   const [createLevel, setCreateLevel] = useState("0");
   const [createDailyLimit, setCreateDailyLimit] = useState("0");
+  const [createLifetimeLimit, setCreateLifetimeLimit] = useState("0");
   const [createStock, setCreateStock] = useState("-1");
   /** 上架弹窗里选中的**商城分类**（缺省 = 主界面正在筛的那个） */
   const [createCategoryId, setCreateCategoryId] = useState("");
@@ -271,6 +280,9 @@ export function MallPricingPage() {
     setCatalogPage(1);
     setCreatePrice("0");
     setCreateLevel("0");
+    setCreateDailyLimit("0");
+    setCreateLifetimeLimit("0");
+    setCreateStock("-1");
     // 缺省挂到主界面正在筛的分类（全部分类时取第一个），运营可以在这里改
     setCreateCategoryId(filterCategoryId || categories[0]?.id || "");
     setCreating(true);
@@ -326,6 +338,7 @@ export function MallPricingPage() {
         price: Math.max(0, Math.floor(Number(createPrice) || 0)),
         requiredLevel: Math.max(0, Math.floor(Number(createLevel) || 0)),
         dailyLimit: dailyLimitOf(createDailyLimit),
+        lifetimeLimit: lifetimeLimitOf(createLifetimeLimit),
         stock: stockOf(createStock),
       });
       toastSuccess(`商品「${pickedVariant.label}」已上架`);
@@ -347,6 +360,7 @@ export function MallPricingPage() {
     setEditPrice(String(item.price));
     setEditLevel(String(item.requiredLevel));
     setEditDailyLimit(String(item.dailyLimit));
+    setEditLifetimeLimit(String(item.lifetimeLimit ?? 0));
     setEditStock(String(item.stock));
     setEditCategoryId(item.categoryId);
     setSubmitting(false);
@@ -364,6 +378,7 @@ export function MallPricingPage() {
         price: Math.max(0, Math.floor(Number(editPrice) || 0)),
         requiredLevel: Math.max(0, Math.floor(Number(editLevel) || 0)),
         dailyLimit: dailyLimitOf(editDailyLimit),
+        lifetimeLimit: lifetimeLimitOf(editLifetimeLimit),
         stock: stockOf(editStock),
       });
       toastSuccess(`商品「${editing.label}」已更新`);
@@ -419,13 +434,31 @@ export function MallPricingPage() {
   /** 留空 = 不限（0 / -1），填了就必须是区间内的整数 —— 与 `dailyLimitOf` / `stockOf` 同一口径 */
   const dailyOk = (value: string) =>
     value.trim() === "" || (Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= MALL_DAILY_LIMIT_MAX);
+  const lifetimeOk = (value: string) =>
+    value.trim() === "" || (Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= MALL_LIFETIME_LIMIT_MAX);
+  /** 每日限购与终生限购互斥：填了其中一个，自动把另一个清零（服务端也会按合并值再校验一次） */
+  const limitsExclusive = (daily: string, lifetime: string) => !(dailyLimitOf(daily) > 0 && lifetimeLimitOf(lifetime) > 0);
   const stockOk = (value: string) =>
     value.trim() === "" ||
     (Number.isInteger(Number(value)) && Number(value) >= MALL_STOCK_UNLIMITED && Number(value) <= MALL_STOCK_MAX);
   const categoryValid = newCategoryLabel.trim().length > 0 && newCategoryLabel.trim().length <= 20;
-  const editValid = Boolean(editCategoryId) && priceOk(editPrice) && levelOk(editLevel) && dailyOk(editDailyLimit) && stockOk(editStock);
+  const editValid =
+    Boolean(editCategoryId) &&
+    priceOk(editPrice) &&
+    levelOk(editLevel) &&
+    dailyOk(editDailyLimit) &&
+    lifetimeOk(editLifetimeLimit) &&
+    limitsExclusive(editDailyLimit, editLifetimeLimit) &&
+    stockOk(editStock);
   const createValid =
-    Boolean(pickedVariant) && Boolean(createCategoryId) && priceOk(createPrice) && levelOk(createLevel) && dailyOk(createDailyLimit) && stockOk(createStock);
+    Boolean(pickedVariant) &&
+    Boolean(createCategoryId) &&
+    priceOk(createPrice) &&
+    levelOk(createLevel) &&
+    dailyOk(createDailyLimit) &&
+    lifetimeOk(createLifetimeLimit) &&
+    limitsExclusive(createDailyLimit, createLifetimeLimit) &&
+    stockOk(createStock);
 
   /** 检索条里是否有生效条件（决定要不要给「重置」按钮） */
   const filtering = Boolean(filterCategoryId) || filterLevel !== "" || Boolean(keyword);
@@ -457,7 +490,7 @@ export function MallPricingPage() {
       <Card
         title="商品"
         actions={loading ? <Spinner /> : null}
-        description={canWrite ? "按商城分类 / 物品等级 / 名称检索；「上架」把装备、药品、技能书、时装、礼包、货币道具、物品或回城石挂到选定的分类下。" : readOnlyHint(canWrite, "修改养成配置")}
+        description={canWrite ? "按售价升序排列（同价按分类序 / 物品等级 / id）；按商城分类 / 物品等级 / 名称检索；「上架」把装备、药品、技能书、时装、礼包、货币道具、物品或回城石挂到选定的分类下。" : readOnlyHint(canWrite, "修改养成配置")}
       >
         <div className="mb-3 flex flex-wrap items-end gap-2">
           <Field width="w-40" label="商城分类">
@@ -570,6 +603,8 @@ export function MallPricingPage() {
                           <Badge tone="muted">物品</Badge>
                         ) : item.kind === RETURN_STONE_CATEGORY ? (
                           <Badge tone="jade">回城石</Badge>
+                        ) : item.kind === LEVEL_SCROLL_CATEGORY ? (
+                          <Badge tone="gold">升级卷轴</Badge>
                         ) : (
                           <Badge tone="muted">{item.slot ? slotLabel(item.slot) : "—"}</Badge>
                         )}
@@ -589,8 +624,12 @@ export function MallPricingPage() {
                       <td className={tdClass}>{item.requiredLevel > 0 ? `Lv.${item.requiredLevel}` : "—"}</td>
                       <td className={tdClass}>
                         <div className="flex flex-col gap-1 text-xs">
-                          <span className={item.dailyLimit > 0 ? "text-warn-hi" : "text-ink-5"}>
-                            {item.dailyLimit > 0 ? `限购 ${item.dailyLimit}/日` : "不限购"}
+                          <span className={item.dailyLimit > 0 || item.lifetimeLimit > 0 ? "text-warn-hi" : "text-ink-5"}>
+                            {item.lifetimeLimit > 0
+                              ? `终生限购 ${item.lifetimeLimit} 件`
+                              : item.dailyLimit > 0
+                                ? `限购 ${item.dailyLimit}/日`
+                                : "不限购"}
                           </span>
                           <span className={item.stock >= 0 ? (item.sold >= item.stock ? "text-ember-hi" : "text-jade-hi") : "text-ink-5"}>
                             {item.stock >= 0 ? `${item.sold}/${item.stock} 已售` : "不限量"}
@@ -765,6 +804,7 @@ export function MallPricingPage() {
                   <option value={MONEY_CATEGORY}>货币道具</option>
                   <option value={ITEM_CATEGORY}>物品</option>
                   <option value={RETURN_STONE_CATEGORY}>回城石</option>
+                  <option value={LEVEL_SCROLL_CATEGORY}>升级卷轴</option>
                   {equipmentSlotKeys().map((slot) => (
                     <option key={slot} value={slot}>
                       {slotLabel(slot)}
@@ -816,7 +856,7 @@ export function MallPricingPage() {
 
             <Field
               label="候选物品（点选一件）"
-              hint="装备当前只有最基础的前后缀（普通的 / 人级），认准「部位 + 名称」；技能书先在「技能书配置」页添加，礼包先在「礼包管理」页添加，货币道具先在「货币道具」页添加，物品先在「物品配置」页添加，回城石先在「回城石」页添加。带「已上架」的不能再挂第二行。"
+              hint="装备当前只有最基础的前后缀（普通的 / 人级），认准「部位 + 名称」；技能书先在「技能书配置」页添加，礼包先在「礼包管理」页添加，货币道具先在「货币道具」页添加，物品先在「物品配置」页添加，回城石先在「回城石」页添加，升级卷轴先在「升级卷轴」页添加。带「已上架」的不能再挂第二行。"
             >
               <div className="max-h-56 overflow-y-auto rounded-lg border border-line">
                 {catalogLoading ? (
@@ -851,6 +891,8 @@ export function MallPricingPage() {
                           <Badge tone="muted">物品</Badge>
                         ) : item.kind === RETURN_STONE_CATEGORY ? (
                           <Badge tone="jade">回城石</Badge>
+                        ) : item.kind === LEVEL_SCROLL_CATEGORY ? (
+                          <Badge tone="gold">升级卷轴</Badge>
                         ) : (
                           <>
                             <Badge tone="muted">{item.slot ? slotLabel(item.slot) : "部位未知"}</Badge>
@@ -888,8 +930,29 @@ export function MallPricingPage() {
               <Field width="w-40" label="购买等级" hint="0 = 不限等级">
                 <Input type="number" min={0} value={createLevel} onChange={(event) => setCreateLevel(event.target.value)} />
               </Field>
-              <Field width="w-36" label="每日限购" hint="每个角色每天几件；0 / 留空 = 不限购">
-                <Input type="number" min={0} value={createDailyLimit} onChange={(event) => setCreateDailyLimit(event.target.value)} />
+              <Field width="w-36" label="每日限购" hint="每个角色每天几件；0 / 留空 = 不限购；与终生限购互斥">
+                <Input
+                  type="number"
+                  min={0}
+                  value={createDailyLimit}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setCreateDailyLimit(next);
+                    if (dailyLimitOf(next) > 0) setCreateLifetimeLimit("0");
+                  }}
+                />
+              </Field>
+              <Field width="w-36" label="终生限购" hint="每个角色终生共几件；0 / 留空 = 不限购；与每日限购互斥">
+                <Input
+                  type="number"
+                  min={0}
+                  value={createLifetimeLimit}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setCreateLifetimeLimit(next);
+                    if (lifetimeLimitOf(next) > 0) setCreateDailyLimit("0");
+                  }}
+                />
               </Field>
               <Field width="w-36" label="全服库存" hint="-1 / 留空 = 不限量；0 = 售罄停售">
                 <Input type="number" min={-1} value={createStock} onChange={(event) => setCreateStock(event.target.value)} />
@@ -897,7 +960,7 @@ export function MallPricingPage() {
             </div>
             {!createValid ? (
               <p className="rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">
-                先选一件物品与商城分类；售价 / 购买等级 / 每日限购 / 库存需为合法整数（限购 0 与库存 -1 表示不限）。
+                先选一件物品与商城分类；售价 / 购买等级 / 限购 / 库存需为合法整数（限购 0 与库存 -1 表示不限；每日限购与终生限购互斥）。
               </p>
             ) : null}
           </div>
@@ -908,7 +971,7 @@ export function MallPricingPage() {
         <Modal
           open
           title={<>编辑商品 · {editing.label}</>}
-          hint={<>{editing.label}（{editing.id}）。商品本体是关联数据，这里只改商城字段：所在分类 / 售价 / 购买等级 / 每日限购 / 库存，改完立即对购买生效。</>}
+          hint={<>{editing.label}（{editing.id}）。商品本体是关联数据，这里只改商城字段：所在分类 / 售价 / 购买等级 / 每日限购 / 终生限购 / 库存，改完立即对购买生效；每日限购与终生限购互斥。</>}
           size="md"
           onClose={closeEdit}
           footer={<>
@@ -932,8 +995,29 @@ export function MallPricingPage() {
             <Field width="w-40" label="购买等级" hint="角色等级不足时禁购">
               <Input type="number" min={0} value={editLevel} onChange={(event) => setEditLevel(event.target.value)} />
             </Field>
-            <Field width="w-36" label="每日限购" hint="每个角色每天几件；0 / 留空 = 不限购">
-              <Input type="number" min={0} value={editDailyLimit} onChange={(event) => setEditDailyLimit(event.target.value)} />
+            <Field width="w-36" label="每日限购" hint="每个角色每天几件；0 / 留空 = 不限购；与终生限购互斥">
+              <Input
+                type="number"
+                min={0}
+                value={editDailyLimit}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setEditDailyLimit(next);
+                  if (dailyLimitOf(next) > 0) setEditLifetimeLimit("0");
+                }}
+              />
+            </Field>
+            <Field width="w-36" label="终生限购" hint="每个角色终生共几件；0 / 留空 = 不限购；与每日限购互斥">
+              <Input
+                type="number"
+                min={0}
+                value={editLifetimeLimit}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setEditLifetimeLimit(next);
+                  if (lifetimeLimitOf(next) > 0) setEditDailyLimit("0");
+                }}
+              />
             </Field>
             <Field width="w-36" label="全服库存" hint={`-1 / 留空 = 不限量；0 = 售罄。已售 ${editing.sold} 件，卖完要补货用「重置库存」`}>
               <Input type="number" min={-1} value={editStock} onChange={(event) => setEditStock(event.target.value)} />
@@ -941,7 +1025,7 @@ export function MallPricingPage() {
           </div>
           {!editValid ? (
             <p className="mt-3 rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">
-              售价 / 购买等级 / 每日限购 / 库存需为合法整数（限购 0 与库存 -1 表示不限），且必须选一个商城分类。
+              售价 / 购买等级 / 限购 / 库存需为合法整数（限购 0 与库存 -1 表示不限；每日限购与终生限购互斥），且必须选一个商城分类。
             </p>
           ) : null}
         </Modal>

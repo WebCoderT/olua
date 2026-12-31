@@ -1830,6 +1830,12 @@ export interface MallGoodRow {
    */
   daily_limit: number;
   /**
+   * 终生限购件数：`0` = 不限购，**与 `daily_limit` 互斥**（不得同时 > 0）。
+   *
+   * 计数在运行时表 `mall_lifetime_sales`（按「角色 + 商品」，跨天不清），这里只存上限。
+   */
+  lifetime_limit: number;
+  /**
    * 全服库存件数（#846）：`-1` = 不限量，`0` = 售罄停售。
    *
    * 与 `daily_limit` 的默认值不同是**故意的**：限购 0 次没有意义（所以 0 = 无限购），
@@ -1851,6 +1857,15 @@ export interface MallSaleRow {
   /** 天号（`resetDayOf` 的结果；绝对值无意义，只做比较） */
   day: number;
   /** 这一天买了几件 */
+  count: number;
+  updated_at: number;
+}
+
+/** 终生限购计数（**运行时**表 `mall_lifetime_sales`，不进配置快照，跨天不清） */
+export interface MallLifetimeSaleRow {
+  role_id: string;
+  good_id: string;
+  /** 这个角色累计买了几件 */
   count: number;
   updated_at: number;
 }
@@ -2188,6 +2203,8 @@ export interface FashionRow {
   taoist_defense_min: number;
   taoist_defense_max: number;
   updated_at: number;
+  /** 展示顺序（管理端列表与客户端衣柜按它升序） */
+  sort: number;
 }
 
 /**

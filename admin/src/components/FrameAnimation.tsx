@@ -58,6 +58,17 @@ function blankMaxAreaOf(atlasPath: string): number {
 }
 
 /**
+ * 管理端是否只静态显示第一帧（按这一帧衣服的内容框对齐）
+ *
+ * 一体时装内观 `fashion/<编号>/inner` 是动态图集，各帧 offset 随动作变化；
+ * 按全帧内容并集取景会让首帧衣服偏到一侧、缩得过小，运营配资源时看到的不是「这套衣服」。
+ * 这里只取首帧并按首帧内容取景居中，帧间相对位置不再是管理端配置的判据。
+ */
+function firstFrameOnlyOf(atlasPath: string, explicit?: boolean): boolean {
+  return explicit ?? /^fashion\/[^/]+\/inner$/.test(atlasPath.replace(/^\/+|\/+$/g, ""));
+}
+
+/**
  * 一帧：取样区 + 内容在原画布里的位置（几何全部来自 `effectAtlas.parsePlacedFrames`）
  *
  * `image` 是这一帧所属的那一页图片 —— 多页图集（`1102@0` / `1102@1`）每页各一张 png。
@@ -82,9 +93,14 @@ const animationCache = new Map<string, Promise<AtlasAnimation | null>>();
  * 没有 plist 时退回把 `基名.png` 当一帧整图 —— 与 `GameFrame.loadFirstFrame` 同口径。
  * 否则「选择器里本来能显示的项」换成动画播放器后会变成「无图」。
  */
-export function loadAtlasAnimation(atlasPath: string, framePrefix = "", action = ""): Promise<AtlasAnimation | null> {
+export function loadAtlasAnimation(
+  atlasPath: string,
+  framePrefix = "",
+  action = "",
+  firstFrameOnly = false,
+): Promise<AtlasAnimation | null> {
   const base = atlasPath.replace(/^\/+|\/+$/g, "");
-  const cacheKey = `${base}#${framePrefix}#${action}`;
+  const cacheKey = `${base}#${framePrefix}#${action}${firstFrameOnly ? "#first" : ""}`;
   const cached = animationCache.get(cacheKey);
   if (cached) return cached;
   const task = (async (): Promise<AtlasAnimation | null> => {
@@ -93,7 +109,9 @@ export function loadAtlasAnimation(atlasPath: string, framePrefix = "", action =
       const prefixed = framePrefix ? loaded.frames.filter((frame) => frame.key.startsWith(framePrefix)) : loaded.frames;
       const blankMax = blankMaxAreaOf(base);
       const frames = framesOfAction(prefixed, action).filter((frame) => frame.w * frame.h > blankMax);
-      if (frames.length) return { image: frames[0].image ?? loaded.image, frames };
+      if (frames.length) {
+        return { image: frames[0].image ?? loaded.image, frames: firstFrameOnly ? frames.slice(0, 1) : frames };
+      }
     }
     if (framePrefix) return null;
     try {
@@ -241,6 +259,8 @@ export function FrameAnimation({
   lazy = false,
   /** 按原图内容像素 1:1 绘制（不 contain 进 size）；物品槽 48×48 对齐预览用 */
   rawSize = false,
+  /** 只静态显示第一帧并按首帧内容对齐（默认按路径判定，时装内观自动生效） */
+  firstFrameOnly,
 }: {
   atlas: string;
   alt?: string;
@@ -267,6 +287,7 @@ export function FrameAnimation({
   zoomable?: boolean;
   lazy?: boolean;
   rawSize?: boolean;
+  firstFrameOnly?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hostRef = useRef<HTMLSpanElement | null>(null);
@@ -275,6 +296,7 @@ export function FrameAnimation({
   const [mounted, setMounted] = useState(!lazy);
   // 光效图集（边框 / 详情背景）平滑采样，像素素材保持最近邻 —— 判据见 frameSmoothOf
   const smooth = frameSmoothOf(atlas, smoothOverride);
+  const still = firstFrameOnlyOf(atlas, firstFrameOnly);
 
   useEffect(() => {
     if (!lazy || mounted) return;
@@ -306,7 +328,7 @@ export function FrameAnimation({
     let framing: Framing | null = null;
     let unsubscribe: (() => void) | null = null;
     let lastSlot = -1;
-    void loadAtlasAnimation(atlas, framePrefix, action).then((loaded) => {
+    void loadAtlasAnimation(atlas, framePrefix, action, still).then((loaded) => {
       if (cancelled) return;
       if (!loaded) {
         setFailed(true);
@@ -322,6 +344,10 @@ export function FrameAnimation({
       }
       canvas.width = framing.width;
       canvas.height = framing.height;
+      if (still) {
+        drawFrame(canvas, loaded.frames[0], framing, smooth, loaded.image);
+        return;
+      }
       const ms = frameMs ?? Math.max(1, 1000 / Math.max(1, frameRate));
       const tick: Tick = (now: number) => {
         if (!animation || !framing) return;
@@ -336,7 +362,7 @@ export function FrameAnimation({
       cancelled = true;
       unsubscribe?.();
     };
-  }, [atlas, size, frameRate, frameMs, framePrefix, action, smooth, mounted]);
+  }, [atlas, size, frameRate, frameMs, framePrefix, action, smooth, mounted, still]);
 
   if (!atlas || failed) return <NoImage size={size} />;
 
@@ -382,6 +408,7 @@ export function FrameAnimation({
           framePrefix={framePrefix}
           action={action}
           smooth={smooth}
+          firstFrameOnly={still}
           onClose={() => setZoom(false)}
         />
       ) : null}
@@ -398,6 +425,7 @@ function AnimationLightbox({
   framePrefix,
   action,
   smooth,
+  firstFrameOnly,
   onClose,
 }: {
   atlas: string;
@@ -407,14 +435,16 @@ function AnimationLightbox({
   framePrefix?: string;
   action?: string;
   smooth: boolean;
+  firstFrameOnly?: boolean;
   onClose: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const still = firstFrameOnlyOf(atlas, firstFrameOnly);
   useEffect(() => {
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
     let lastSlot = -1;
-    void loadAtlasAnimation(atlas, framePrefix, action).then((loaded) => {
+    void loadAtlasAnimation(atlas, framePrefix, action, still).then((loaded) => {
       if (cancelled || !loaded) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -422,6 +452,10 @@ function AnimationLightbox({
       if (!framing) return;
       canvas.width = framing.width;
       canvas.height = framing.height;
+      if (still) {
+        drawFrame(canvas, loaded.frames[0], framing, smooth, loaded.image);
+        return;
+      }
       const ms = frameMs ?? Math.max(1, 1000 / Math.max(1, frameRate));
       const tick = (now: number) => {
         if (!canvas) return;
@@ -436,7 +470,7 @@ function AnimationLightbox({
       cancelled = true;
       unsubscribe?.();
     };
-  }, [atlas, frameRate, frameMs, framePrefix, action, smooth]);
+  }, [atlas, frameRate, frameMs, framePrefix, action, smooth, still]);
   return (
     <Lightbox alt={alt} onClose={onClose}>
       <canvas

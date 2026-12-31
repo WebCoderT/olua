@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
-import { MallCategoryRow, MallGoodRow, MallSaleRow } from "../rows";
+import { MallCategoryRow, MallGoodRow, MallLifetimeSaleRow, MallSaleRow } from "../rows";
 
 /**
  * 商城分类与上架商品数据访问（#758）
@@ -83,14 +83,21 @@ export class MallRepository {
 
   insertGood(row: MallGoodRow): void {
     this.db.run(
-      "INSERT INTO mall_goods (id, category_id, price, required_level, daily_limit, stock, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [row.id, row.category_id, row.price, row.required_level, row.daily_limit, row.stock, row.updated_at],
+      "INSERT INTO mall_goods (id, category_id, price, required_level, daily_limit, lifetime_limit, stock, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [row.id, row.category_id, row.price, row.required_level, row.daily_limit, row.lifetime_limit, row.stock, row.updated_at],
     );
   }
 
   updateGood(
     id: string,
-    fields: { category_id?: string; price?: number; required_level?: number; daily_limit?: number; stock?: number },
+    fields: {
+      category_id?: string;
+      price?: number;
+      required_level?: number;
+      daily_limit?: number;
+      lifetime_limit?: number;
+      stock?: number;
+    },
   ): void {
     const sets: string[] = ["updated_at = ?"];
     const params: Array<string | number> = [Date.now()];
@@ -109,6 +116,10 @@ export class MallRepository {
     if (fields.daily_limit !== undefined) {
       sets.push("daily_limit = ?");
       params.push(fields.daily_limit);
+    }
+    if (fields.lifetime_limit !== undefined) {
+      sets.push("lifetime_limit = ?");
+      params.push(fields.lifetime_limit);
     }
     if (fields.stock !== undefined) {
       sets.push("stock = ?");
@@ -205,6 +216,40 @@ export class MallRepository {
       roleId,
       day,
     ]);
+  }
+
+  /**
+   * 占一个「终生名额」：**条件自增**（`count < limit` 才 +1），返回 false = 这辈子买满了
+   *
+   * 与 `reserveDaily` 同范式：`ON CONFLICT ... DO UPDATE ... WHERE` 是原子操作，
+   * 两个请求并发时也不会超卖一个名额。`limit <= 0` = 不限购 → 不占位也不计数。
+   */
+  reserveLifetime(roleId: string, goodId: string, limit: number): boolean {
+    if (limit <= 0) return true;
+    const now = Date.now();
+    const { changes } = this.db.execute(
+      "INSERT INTO mall_lifetime_sales (role_id, good_id, count, updated_at) VALUES (?, ?, 1, ?) " +
+        "ON CONFLICT(role_id, good_id) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at " +
+        "WHERE mall_lifetime_sales.count < ?",
+      [roleId, goodId, now, limit],
+    );
+    return changes > 0;
+  }
+
+  /** 这个角色在这件商品上累计买了几件（只读；给购买回执与限额视图用） */
+  lifetimeCountOf(roleId: string, goodId: string): number {
+    return this.count("SELECT count AS total FROM mall_lifetime_sales WHERE role_id = ? AND good_id = ?", [roleId, goodId]);
+  }
+
+  /** 这个角色在全部商品上的终生购买计数（一次取，商城弹窗开的时候拉一遍） */
+  listLifetimeCountsOf(roleId: string): Map<string, number> {
+    const rows = this.db.all<MallLifetimeSaleRow>("SELECT * FROM mall_lifetime_sales WHERE role_id = ?", [roleId]);
+    return new Map(rows.map((row) => [row.good_id, Number(row.count) || 0]));
+  }
+
+  /** 下架时清掉这件商品的终生计数（重新上架 = 新一轮售卖） */
+  resetLifetimeSales(goodId: string): { changes: number } {
+    return this.db.execute("DELETE FROM mall_lifetime_sales WHERE good_id = ?", [goodId]);
   }
 
   /**

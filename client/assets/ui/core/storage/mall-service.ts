@@ -65,16 +65,20 @@ export default class MallService {
     // 与抽奖 / 背包操作同一收尾：updateRoleUi 不刷背包弹窗，开着时少这一拍就得关掉重开才看见新买的东西
     if (bagChanged) RoleUIManager.refreshBag();
     GameUiHelper.createTip("mall_buy_success_tip", { name: getGoodDisplayName(good), price: result.consumed });
-    // 回执里带着买完之后的「今日已购 / 已售 / 库存」：调用方就地更新卡片，不用再拉一次 mall-limits
+    // 回执里带着买完之后的「今日已购 / 终生已购 / 已售 / 库存」：调用方就地更新卡片，不用再拉一次 mall-limits
     return {
       goodId: result.goodId,
       dailyBought: result.dailyBought,
       dailyLimit: result.dailyLimit,
+      lifetimeBought: result.lifetimeBought,
+      lifetimeLimit: result.lifetimeLimit,
       sold: result.sold,
       stock: result.stock,
       // 回执没有 purchasable（那是读取侧的合成分支），这里按同一判据现算：改完这一件之后还能不能再买
       purchasable:
-        (result.dailyLimit <= 0 || result.dailyBought < result.dailyLimit) && (result.stock < 0 || result.sold < result.stock),
+        (result.dailyLimit <= 0 || result.dailyBought < result.dailyLimit) &&
+        (result.lifetimeLimit <= 0 || result.lifetimeBought < result.lifetimeLimit) &&
+        (result.stock < 0 || result.sold < result.stock),
     };
   }
 

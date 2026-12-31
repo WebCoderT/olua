@@ -596,6 +596,96 @@ function checkActionAuthority() {
   }
 }
 
+/**
+ * 商城：列表按售价升序 + 终生限购与每日限购互斥（全链路）
+ *
+ * 互斥由服务端兜底（管理端表单会自动把另一个清零，但直接调接口不能绕过），
+ * 终生计数必须在独立运行时表（每日计数会被 purgeSalesBefore 清掉，不能拿来累加）。
+ */
+function checkMallLifetimeLimit() {
+  const norm = (source) => source.replace(/\r\n/g, "\n");
+  const db = norm(read(path.join(SERVER_SRC, "database", "database.service.ts"), "database.service.ts"));
+  if (!/CREATE TABLE IF NOT EXISTS mall_goods \([\s\S]*?lifetime_limit INTEGER NOT NULL DEFAULT 0/.test(db)) {
+    fail("mall_goods 建表缺 lifetime_limit 列");
+  }
+  if (!db.includes("CREATE TABLE IF NOT EXISTS mall_lifetime_sales")) {
+    fail("缺 mall_lifetime_sales 运行时表（终生限购计数不能被每日清理抹掉）");
+  }
+  const tables = norm(read(path.join(ROOT, "server", "scripts", "lib", "config-tables.cjs"), "scripts/lib/config-tables.cjs"));
+  if (!/"mall_lifetime_sales"/.test(tables)) {
+    fail("mall_lifetime_sales 没登记进 config-tables.cjs 的 RUNTIME_TABLES");
+  }
+  const service = norm(read(path.join(SERVER_SRC, "modules", "game-config", "mall-pricing.service.ts"), "mall-pricing.service.ts"));
+  if (!/ensureLimitsCompatible\(dailyLimit, lifetimeLimit\)/.test(service)) {
+    fail("mall-pricing.service.ts 没做每日限购与终生限购互斥校验");
+  }
+  if (!/a\.price - b\.price \|\|/.test(service)) {
+    fail("管理端商品列表排序主轴不是售价升序（a.price - b.price）");
+  }
+  const roles = norm(read(path.join(SERVER_SRC, "modules", "roles", "roles.service.ts"), "roles.service.ts"));
+  if (!roles.includes("reserveLifetime(roleId, dto.goodId, lifetimeLimit)")) {
+    fail("购买结算没占终生限购名额（reserveLifetime）");
+  }
+  const admin = norm(read(path.join(ADMIN_SRC, "pages", "MallPricingPage.tsx"), "MallPricingPage.tsx"));
+  if (!admin.includes('label="终生限购"') || !admin.includes("limitsExclusive(")) {
+    fail("管理端商城页缺终生限购输入或互斥校验");
+  }
+  const clientConfig = norm(read(path.join(ASSETS, "configs", "game-config.ts"), "configs/game-config.ts"));
+  const clientDialog = norm(read(path.join(ASSETS, "ui", "features", "mall", "MallDialog.ts"), "MallDialog.ts"));
+  const texts = norm(read(path.join(ASSETS, "configs", "texts.ts"), "configs/texts.ts"));
+  if (!clientConfig.includes("export function getMallLifetimeLimit")) {
+    fail("客户端 game-config.ts 缺 getMallLifetimeLimit");
+  }
+  if (!clientDialog.includes("lifetimeFull") || !clientDialog.includes("mall_lifetime_bought")) {
+    fail("客户端 MallDialog.ts 没显示终生限购或没按终生买满置灰");
+  }
+  if (
+    !/function sortMallGoodsByPrice[\s\S]*?getMallPrice\(a, 0\) - getMallPrice\(b, 0\)/.test(clientDialog) ||
+    !clientDialog.includes("this.goods = sortMallGoodsByPrice(") ||
+    /sortFashionGoodsByPrice|firstFashion/.test(clientDialog)
+  ) {
+    fail("客户端商城上架清单不是全量按售价升序（sortMallGoodsByPrice，与管理端一致）");
+  }
+  if (!texts.includes("mall_lifetime_bought:") || !texts.includes("mall_lifetime_full:")) {
+    fail("客户端 texts.ts 缺终生限购文案");
+  }
+}
+
+/** 商城可上架升级卷轴：目录（服务端）→ 管理端分类下拉 → 客户端陈列与类别文案，一条链不能断 */
+function checkMallLevelScrollCatalog() {
+  const norm = (source) => source.replace(/\r\n/g, "\n");
+  const dto = norm(read(path.join(SERVER_SRC, "modules", "game-config", "dto", "mall.dto.ts"), "dto/mall.dto.ts"));
+  if (!dto.includes('MALL_CATEGORY_LEVEL_SCROLL = "level_scroll"')) {
+    fail("mall.dto.ts 缺 MALL_CATEGORY_LEVEL_SCROLL 常量");
+  }
+  if (!/MALL_GOOD_KINDS\s*=\s*\[[^\]]*"level_scroll"/.test(dto)) {
+    fail("MALL_GOOD_KINDS 没登记 level_scroll");
+  }
+  if (!dto.includes("MALL_CATEGORY_LEVEL_SCROLL,")) {
+    fail("MallCatalogQueryDto.category 白名单没放行 level_scroll");
+  }
+  const service = norm(read(path.join(SERVER_SRC, "modules", "game-config", "mall-pricing.service.ts"), "mall-pricing.service.ts"));
+  if (!service.includes("private readonly levelScrolls: LevelScrollRepository")) {
+    fail("MallPricingService 没注入 LevelScrollRepository");
+  }
+  if (!service.includes("query.category === MALL_CATEGORY_LEVEL_SCROLL")) {
+    fail("MallPricingService.listCatalog 的非装备分类筛选漏了 level_scroll");
+  }
+  const admin = norm(read(path.join(ADMIN_SRC, "pages", "MallPricingPage.tsx"), "MallPricingPage.tsx"));
+  if (!admin.includes('LEVEL_SCROLL_CATEGORY = "level_scroll"') || !admin.includes("value={LEVEL_SCROLL_CATEGORY}>升级卷轴")) {
+    fail("管理端上架弹窗缺升级卷轴分类选项");
+  }
+  const clientItems = norm(read(path.join(ASSETS, "configs", "items.ts"), "configs/items.ts"));
+  if (!clientItems.includes(".forEach((scroll) => result.push(scroll))")) {
+    fail("客户端 getSellableGoods 没把升级卷轴纳入商城陈列");
+  }
+  const clientDialog = norm(read(path.join(ASSETS, "ui", "features", "mall", "MallDialog.ts"), "MallDialog.ts"));
+  const texts = norm(read(path.join(ASSETS, "configs", "texts.ts"), "configs/texts.ts"));
+  if (!clientDialog.includes('"mall_good_kind_scroll"') || !texts.includes('mall_good_kind_scroll: "升级卷轴"')) {
+    fail("客户端商城卡片缺升级卷轴类别文案");
+  }
+}
+
 //#endregion
 
 console.log("检查数据权威与跨端约定…");
@@ -606,6 +696,8 @@ checkPartyNoLevelGate();
 checkRoleDefaultGeometry();
 checkAnimationPreview();
 checkActionAuthority();
+checkMallLifetimeLimit();
+checkMallLevelScrollCatalog();
 
 if (problems.length === 0) {
   console.log(
@@ -613,7 +705,8 @@ if (problems.length === 0) {
       "组队两端都不再有等级门槛、" +
       "裸模出厂几何（role.ts ↔ 对齐清单）一致且预览读的是库里值、" +
       "动画资源预览统一走帧动画（称号 / 战魂走 atlas 网格，不许退回下拉）且只有一份 plist 解析、" +
-      "角色 / 怪物动作键与中文名同源（服务端两份权威 → 快照下发）",
+      "角色 / 怪物动作键与中文名同源（服务端两份权威 → 快照下发）、" +
+      "商城商品按售价升序、终生限购与每日限购互斥、升级卷轴可上架（全链路）",
   );
   process.exit(0);
 }

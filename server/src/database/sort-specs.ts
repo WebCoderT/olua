@@ -390,14 +390,15 @@ export const NPC_SORT: SortSpec<"id" | "label" | "updatedAt"> = {
 };
 
 /** 时装配置列表（#257）：默认按价格升序，同价按 id 升序（仓储补的次级排序） */
-export const FASHION_SORT: SortSpec<"id" | "label" | "sellPrice" | "updatedAt"> = {
+export const FASHION_SORT: SortSpec<"id" | "label" | "sort" | "sellPrice" | "updatedAt"> = {
   columns: {
     id: "id",
     label: "label",
+    sort: "sort",
     sellPrice: "sell_price",
     updatedAt: "updated_at",
   },
-  default: "sellPrice",
+  default: "sort",
   defaultOrder: "asc",
 };
 

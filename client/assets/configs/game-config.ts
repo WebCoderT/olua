@@ -2364,6 +2364,8 @@ export interface FashionDataEntry {
   in?: string;
   /** 外观资源路径（空串 = 无） */
   out?: string;
+  /** 展示顺序（升序；越小越前，与服务端 fashions.sort 同源） */
+  sort?: number;
   /** 售卖价（原配置字段名 sellPirce，这里用正确拼写；缺省 0） */
   sellPrice?: number;
   /** 获得渠道（upgrade = 可购买 / grant = 运营发放 / unavailable = 未开放；#596） */
@@ -2411,6 +2413,8 @@ export interface FashionSeedLike {
   inRes: string;
   outRes: string;
   sellPrice: number;
+  /** 展示顺序（升序；越小越前，缺省 0） */
+  sort?: number;
   /** 获得渠道（upgrade = 可购买 / grant = 运营发放 / unavailable = 未开放；#596 起弹窗用它算「能不能买」） */
   acquireChannel?: string;
   attributes: {
@@ -2445,8 +2449,9 @@ export function applyFashionData(rows: FashionSeedLike[]): void {
     .filter((row): row is FashionSeedLike => Boolean(row && typeof row.id === "string" && row.id))
     .slice()
     .sort((a, b) => {
-      const byPrice = (Number(a.sellPrice) || 0) - (Number(b.sellPrice) || 0);
-      if (byPrice !== 0) return byPrice;
+      // 与服务端 FASHION_SORT 同口径：按 sort 升序，同值按 id 升序（列表稳定）
+      const bySort = (Number(a.sort) || 0) - (Number(b.sort) || 0);
+      if (bySort !== 0) return bySort;
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     });
   for (const row of ordered) {
@@ -2458,6 +2463,7 @@ export function applyFashionData(rows: FashionSeedLike[]): void {
       icon: String(row.icon ?? ""),
       in: String(row.inRes ?? ""),
       out: String(row.outRes ?? ""),
+      sort: Number(row.sort) || 0,
       sellPrice: Number(row.sellPrice) || 0,
       acquireChannel: String(row.acquireChannel ?? "unavailable"),
       attributes: {
@@ -2724,10 +2730,10 @@ export function applyMonsterPresentations(rows: MonsterPresentationRow[]): void 
  * 装备不在商城售卖。
  */
 
-/** 上架商品（快照 `mallGoods` 段整表重建）：id → 分类、售价、购买等级、每日限购与全服库存 */
+/** 上架商品（快照 `mallGoods` 段整表重建）：id → 分类、售价、购买等级、每日/终生限购与全服库存 */
 let mallGoods = new Map<
   string,
-  { categoryId: string; price: number; requiredLevel: number; dailyLimit: number; stock: number }
+  { categoryId: string; price: number; requiredLevel: number; dailyLimit: number; lifetimeLimit: number; stock: number }
 >();
 
 /** 分类（快照 `mallCategories` 段整表重建，服务端已按 sort_order 排好）；null = 快照还没到 */
@@ -2747,16 +2753,21 @@ export function applyMallCatalog(
     price: number;
     requiredLevel: number;
     dailyLimit: number;
+    lifetimeLimit?: number;
     stock: number;
   }>,
 ): void {
-  const map = new Map<string, { categoryId: string; price: number; requiredLevel: number; dailyLimit: number; stock: number }>();
+  const map = new Map<
+    string,
+    { categoryId: string; price: number; requiredLevel: number; dailyLimit: number; lifetimeLimit: number; stock: number }
+  >();
   goods.forEach((entry) =>
     map.set(entry.id, {
       categoryId: entry.categoryId,
       price: entry.price,
       requiredLevel: entry.requiredLevel,
       dailyLimit: entry.dailyLimit ?? 0,
+      lifetimeLimit: entry.lifetimeLimit ?? 0,
       stock: entry.stock ?? -1,
     }),
   );
@@ -2829,6 +2840,11 @@ export function getMallRequiredLevel(id: string): number {
  */
 export function getMallDailyLimit(id: string): number {
   return mallGoods.get(id)?.dailyLimit ?? 0;
+}
+
+/** 取某件商品的终生限购（与每日限购互斥；`0` = 不限购，已买件数走 `mall-limits`） */
+export function getMallLifetimeLimit(id: string): number {
+  return mallGoods.get(id)?.lifetimeLimit ?? 0;
 }
 
 /** 取某件商品的全服库存（#846）：`-1` = 不限量，`0` = 售罄（未上架返回 -1，理由同上） */

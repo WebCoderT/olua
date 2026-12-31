@@ -152,7 +152,7 @@ const CONFIG_TABLES = Object.freeze([
  * - 监控投影：map_monitor_state / map_monitor_events（#665 实时地图监控，重启丢也无所谓）
  * - 世界：world_monsters / world_meta / zones
  * - 状态：role_status（#822，在线角色身上生效中的状态；配置侧是 `statuses`）
- * - 商城计数：mall_sales / mall_stock（#846，每日限购次数与全服已售件数；配置侧是 `mall_goods` 的两列）
+ * - 商城计数：mall_sales / mall_stock / mall_lifetime_sales（#846 每日限购次数与全服已售件数；终生限购按角色累计件数跨天不清；配置侧是 `mall_goods` 的列）
  */
 const RUNTIME_TABLES = Object.freeze([
   "accounts",
@@ -177,6 +177,8 @@ const RUNTIME_TABLES = Object.freeze([
   // 写进同步文件就等于「别人机器上的销量盖掉我的」，而这个数本来就该各机器不同
   "mall_sales",
   "mall_stock",
+  // 终生限购计数（按角色 × 商品累计，跨天不清、不进同步文件；配置侧是 mall_goods.lifetime_limit）
+  "mall_lifetime_sales",
   // 抽奖限抽计数（#1818）：「今天抽了几次」是运行时状态（配置侧是 lottery_pools.daily_limit），
   // 写进同步文件就等于「别人机器上的抽奖次数盖掉我的」
   "lottery_daily",

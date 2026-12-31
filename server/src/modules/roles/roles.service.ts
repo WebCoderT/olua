@@ -919,7 +919,7 @@ export class RolesService {
     }
 
     // 限购与库存（#846）：配置读库（改完立刻生效），计数在运行时表
-    const { dailyLimit, stock } = this.mallPricing.limitsOfGood(dto.goodId);
+    const { dailyLimit, lifetimeLimit, stock } = this.mallPricing.limitsOfGood(dto.goodId);
     const day = todayResetDay();
     this.purgeStaleSales(day);
 
@@ -948,6 +948,15 @@ export class RolesService {
           `这件商品每天限购 ${dailyLimit} 件，明天 05:00 之后再来`,
           HttpStatus.BAD_REQUEST,
           { bought: this.malls.dailyCountOf(roleId, dto.goodId, day), dailyLimit },
+        );
+      }
+      // 终生限购：与每日限购互斥，跨天不清；条件自增，买满就 false
+      if (!this.malls.reserveLifetime(roleId, dto.goodId, lifetimeLimit)) {
+        throw new BizException(
+          BizCode.MALL_LIFETIME_LIMIT,
+          `这件商品终生限购 ${lifetimeLimit} 件，你已经买满了`,
+          HttpStatus.BAD_REQUEST,
+          { bought: this.malls.lifetimeCountOf(roleId, dto.goodId), lifetimeLimit },
         );
       }
 
@@ -996,11 +1005,13 @@ export class RolesService {
         amount: 1,
         detail: { source: "mall", price: payable },
       });
-      // 回执带上买完之后的三个运行数：客户端据此就地更新「今日 2/3」「仅剩 5 件」，
+      // 回执带上买完之后的运行数：客户端据此就地更新「今日 2/3」「终生 1/1」「仅剩 5 件」，
       // 不用为了刷新再拉一次 mall-limits
       return MallPurchaseResultDto.fromRow(row, account.online_role_id, payable, dto.goodId, {
         dailyBought: this.malls.dailyCountOf(roleId, dto.goodId, day),
         dailyLimit,
+        lifetimeBought: this.malls.lifetimeCountOf(roleId, dto.goodId),
+        lifetimeLimit,
         sold: this.malls.soldOf(dto.goodId),
         stock,
       });

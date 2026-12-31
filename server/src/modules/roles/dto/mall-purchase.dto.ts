@@ -36,6 +36,12 @@ export class MallPurchaseResultDto extends RoleDto {
   @ApiProperty({ description: "这件商品的每日限购（0 = 不限购）" })
   dailyLimit: number;
 
+  @ApiProperty({ description: "这件商品这个角色累计已买几件（含本次；终生限购计数，跨天不清）" })
+  lifetimeBought: number;
+
+  @ApiProperty({ description: "这件商品的终生限购（0 = 不限购；与 dailyLimit 互斥）" })
+  lifetimeLimit: number;
+
   @ApiProperty({ description: "全服已售件数（含本次；不限量商品恒 0）" })
   sold: number;
 
@@ -47,7 +53,7 @@ export class MallPurchaseResultDto extends RoleDto {
     onlineRoleId: string | null,
     consumed: number,
     goodId: string,
-    limits: { dailyBought: number; dailyLimit: number; sold: number; stock: number },
+    limits: { dailyBought: number; dailyLimit: number; lifetimeBought: number; lifetimeLimit: number; sold: number; stock: number },
   ): MallPurchaseResultDto {
     const dto = new MallPurchaseResultDto();
     Object.assign(dto, RoleDto.from(row, onlineRoleId));
@@ -55,6 +61,8 @@ export class MallPurchaseResultDto extends RoleDto {
     dto.goodId = goodId;
     dto.dailyBought = limits.dailyBought;
     dto.dailyLimit = limits.dailyLimit;
+    dto.lifetimeBought = limits.lifetimeBought;
+    dto.lifetimeLimit = limits.lifetimeLimit;
     dto.sold = limits.sold;
     dto.stock = limits.stock;
     return dto;

@@ -3153,6 +3153,7 @@ export class GameConfigService {
       icon: dto.icon ?? existing.icon,
       in_res: dto.inRes ?? existing.in_res,
       out_res: dto.outRes ?? existing.out_res,
+      sort: dto.sort ?? existing.sort,
       ...attributeColumns(attributes),
       updated_at: Date.now(),
     };

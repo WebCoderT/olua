@@ -35,8 +35,8 @@ export class FashionRepository {
          max_hp, hp_recover,
          physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
-         magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at, sort)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.label,
@@ -61,6 +61,7 @@ export class FashionRepository {
         row.taoist_defense_min,
         row.taoist_defense_max,
         row.updated_at,
+        row.sort,
       ],
     );
   }
@@ -75,7 +76,7 @@ export class FashionRepository {
          physical_attack_min = ?, physical_attack_max = ?, magic_attack_min = ?, magic_attack_max = ?,
          taoist_attack_min = ?, taoist_attack_max = ?, physical_defense_min = ?, physical_defense_max = ?,
          magic_defense_min = ?, magic_defense_max = ?, taoist_defense_min = ?, taoist_defense_max = ?,
-         updated_at = ?
+         updated_at = ?, sort = ?
        WHERE id = ?`,
       [
         row.label,
@@ -100,6 +101,7 @@ export class FashionRepository {
         row.taoist_defense_min,
         row.taoist_defense_max,
         row.updated_at,
+        row.sort,
         row.id,
       ],
     );
@@ -109,7 +111,7 @@ export class FashionRepository {
     return this.db.get<FashionRow>("SELECT * FROM fashions WHERE id = ?", [id]);
   }
 
-  /** 分页检索（默认按价格升序，同价按 id 升序，保证列表稳定） */
+  /** 分页检索（默认按 sort 升序，同 sort 按 id 升序，保证列表稳定） */
   list(options: FashionListOptions): FashionRow[] {
     const { clause, params } = this.where(options);
     return this.db.all<FashionRow>(

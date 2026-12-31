@@ -220,6 +220,25 @@ check(
     /placeAt\(node, source\.inPosition\.x, source\.inPosition\.y, 0\)/.test(inShowSource),
   "角色弹窗裸模内观节点按后台 inScaleX / inScaleY / inPosition 更新尺寸与位置",
 );
+const fashionBodySource = stripComments(read("client/assets/ui/features/growth-wardrobe/FashionBody.ts"));
+const fashionDialogSource = stripComments(read("client/assets/ui/features/growth-wardrobe/FashionDialog.ts"));
+check(
+  /setClothPreview\(src: string \| null \| undefined, align\?: ClothPreviewAlign \| null\)/.test(fashionBodySource) &&
+    /scaleTo\(node, sx, sy, 1\)/.test(fashionBodySource) &&
+    /placeAt\(node, pos\?\.x \?\? 0, pos\?\.y \?\? 0, 0\)/.test(fashionBodySource) &&
+    /setClothPreview\(wornEntry\?\.in \|\| null, wornEntry\)/.test(fashionDialogSource) &&
+    /refreshInAlign\(\)/.test(fashionDialogSource),
+  "时装弹窗穿戴预览使用后台下发的内观对齐数据，并在开弹窗时重拉",
+);
+check(
+  /@property\(\{ type: Node \}\)\s*public closeButtonNode/.test(fashionBodySource) &&
+    /this\.closeButtonNode\?\.getComponent\(Button\)/.test(fashionBodySource) &&
+    /this\.closeButton &&/.test(fashionBodySource) &&
+    /this\.openStaticRoot\(\(\) => this\.build\(\), \(\) => this\.refresh\(\)\)/.test(fashionDialogSource) &&
+    /bindRootCloseButton\(view\.closeButton, node\)/.test(fashionDialogSource) &&
+    /return view\.node/.test(fashionDialogSource),
+  "时装弹窗走根即整窗静态壳：关闭键由 @property 绑定并接管 DIALOG_CLOSE_EVENT",
+);
 
 console.log("— 反证（判据必须判红）—");
 {
@@ -237,6 +256,11 @@ console.log("— 反证（判据必须判红）—");
   const inferred = (source) => /getAnimationFrameBase\(dirSrc, frameNumbers\)/.test(source);
   const mutated = helperSource.replace("getAnimationFrameBase(dirSrc, frameNumbers)", "getAnimationFrameBase(dirSrc)");
   check(inferred(helperSource) && !inferred(mutated), "反向：整表不传实际帧号（女款退回基准 0）→ 判红");
+}
+{
+  const rootShell = (source) => /this\.openStaticRoot\(/.test(source) && /bindRootCloseButton\(view\.closeButton, node\)/.test(source);
+  const mutated = fashionDialogSource.replace("this.openStaticRoot(() => this.build(), () => this.refresh())", "this.openFrame(layout, (dialog) => this.build(dialog))");
+  check(rootShell(fashionDialogSource) && !rootShell(mutated), "反向：时装弹窗退回内嵌壳 openFrame → 判红");
 }
 
 console.log("");

@@ -45,6 +45,9 @@ export class FashionDto {
   @ApiProperty({ description: "外观资源路径（空串 = 无；后台可改）" })
   outRes: string;
 
+  @ApiProperty({ description: "展示顺序（升序；越小越前，管理端列表与客户端衣柜共用）" })
+  sort: number;
+
   @ApiProperty({ description: "售卖价（绑定元宝/件，后台可改）" })
   sellPrice: number;
 
@@ -65,6 +68,7 @@ export class FashionDto {
     dto.icon = row.icon;
     dto.inRes = row.in_res;
     dto.outRes = row.out_res;
+    dto.sort = row.sort;
     dto.sellPrice = row.sell_price;
     dto.acquireChannel = row.acquire_channel;
     dto.attributes = attributesFromRow(row);
@@ -114,6 +118,13 @@ export class UpdateFashionDto {
   @IsString({ message: "描述必须是字符串" })
   @MaxLength(FASHION_DESCRIPTION_MAX, { message: `描述最长 ${FASHION_DESCRIPTION_MAX} 个字` })
   description?: string;
+
+  @ApiPropertyOptional({ description: "展示顺序（0~9999，升序；越小越前，不传则不改）", minimum: 0, maximum: 9999 })
+  @IsOptional()
+  @IsInt({ message: "排序值必须是整数" })
+  @Min(0, { message: "排序值不能为负" })
+  @Max(9999, { message: "排序值不能超过 9999" })
+  sort?: number;
 
   @ApiPropertyOptional({ description: "售卖价（绑定元宝/件，不传则不改）", minimum: 0, maximum: MALL_PRICE_MAX })
   @IsOptional()

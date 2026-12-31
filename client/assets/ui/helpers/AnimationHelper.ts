@@ -1,5 +1,5 @@
 import { Animation, AnimationClip, AnimationState, isValid, Node, resources, SpriteAtlas, SpriteFrame } from "cc";
-import { BLANK_FRAME_MAX_AREA, DIRECTIONAL_EFFECT_ACTION, EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame, getAnimationName, getAnimationFrameBase, getDirectionIndex, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap, roleWholeAnimation } from "../../configs/animation";
+import { BLANK_FRAME_MAX_AREA, DIRECTIONAL_EFFECT_ACTION, EQUIP_BLANK_FRAME_MAX_AREA, isBlankFrame, getAnimationName, getAnimationFrameBase, getDirectionIndex, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap, roleWholeAnimation, roleWholeAtlasSpecs } from "../../configs/animation";
 import { ACTION, AnimationKind, DIRECTION, SpeedRate } from "../../types/animation";
 import { getFrameIndex, getFrameOrder } from "../utils/animation/FrameOrder";
 import { ensureAnimationComponent } from "../features/base/AnimationOps";
@@ -108,6 +108,39 @@ export default class AnimationHelper {
     const cacheKey = this.clipKey(dirSrc, kind, speedRate);
     if (this.clipCache.get(cacheKey)) return true;
     if (!dirSrc) return false;
+    // 一体时装新布局（client/assets/resources/fashion/<编号>/）：一套一目录 + 11 段 <action>.plist
+    // 平铺，帧名保留权威全局帧号（8 方向帧全在同一张动作图里）。按 roleWholeAtlasSpecs 逐动作
+    // 加载图集，再用 roleWholeAnimation 的全局帧号表分出 8 方向片段。
+    if (kind === "role" && resources.getInfoWithPath(`${dirSrc}/${ACTION.STAND}`, SpriteAtlas)) {
+      const blankMax = this.blankMaxAreaOf(kind);
+      const clips = new Map<string, AnimationClip>();
+      for (const spec of roleWholeAtlasSpecs) {
+        const frames = await this.loadFramesFromAtlas(`${dirSrc}/${spec.action}`);
+        if (!frames.length) continue;
+        const byNumber = new Map<number, SpriteFrame[]>();
+        frames.forEach((frame) => {
+          if (!this.isSolidFrame(frame, blankMax)) return;
+          const index = getFrameIndex(frame.name);
+          if (index === null) return;
+          const list = byNumber.get(index) ?? [];
+          list.push(frame);
+          byNumber.set(index, list);
+        });
+        directions.forEach((direction) => {
+          const name = getAnimationName(spec.action, direction);
+          const list: SpriteFrame[] = [];
+          for (const index of roleWholeAnimation.get(name) ?? []) {
+            const hit = byNumber.get(index);
+            if (hit) list.push(...hit);
+          }
+          if (list.length) clips.set(name, this.createClip(name, list, this.loopRateOf(name, speedRate)));
+        });
+      }
+      if (clips.size) {
+        this.clipCache.set(cacheKey, clips);
+        return true;
+      }
+    }
     // 新布局（一套一目录 + out.png/out.plist）：一张整表含全部动作与方向，按帧号区间切割，
     // 不像老布局那样把每个动作拆成 <dir>/<action>/<action>.plist。
     // 裸模 `role/boy`、`role/girl` 与衣服 / 武器（dirSrc 末段已是 out）都走这一路；
