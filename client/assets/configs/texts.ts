@@ -1200,8 +1200,6 @@ export const uiTexts = {
   mail_kind_reward: "奖励",
   mail_kind_friend: "好友",
   mail_kind_guild: "行会",
-  mail_kind_boss: "首领",
-  mail_kind_combat: "战斗",
   mail_kind_gm: "运营",
 } as const;
 

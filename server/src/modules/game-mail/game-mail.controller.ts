@@ -78,7 +78,7 @@ export class GameMailController {
   @ApiQuery({
     name: "channel",
     required: false,
-    description: "只领这一栏：system / reward / social / combat（不传 = 全部）",
+    description: "只领这一栏：system / reward / social（不传 = 全部）",
   })
   @ApiDataResponse(MailClaimAllResultDto, { description: "领取后的收件箱 + 本次合计" })
   claimAll(@CurrentUser() user: AuthenticatedUser, @Query("channel") channel?: string): MailClaimAllResultDto {

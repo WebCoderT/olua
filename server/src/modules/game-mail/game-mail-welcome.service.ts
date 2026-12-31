@@ -17,7 +17,7 @@ export const ROLE_CREATE_MAIL_KIND = "create_gift";
  *
  * 为什么走事件总线而不是在 `RolesService.create` 里直接调 `GameMailService`：
  * `GameMailModule` 依赖 `RolesModule`（领奖要走角色存档），反过来直接注入就是循环依赖。
- * 建号只 emit 一次，欢迎邮件订阅它 —— 与 BOSS 战报同一个投递口 `GameMailService.send`，
+ * 建号只 emit 一次，欢迎邮件订阅它 —— 与运营补发同一个投递口 `GameMailService.send`，
  * 落库形状、领取幂等、保质期、未领不能删全部复用，没有第二套发信逻辑。
  *
  * 三条口径：

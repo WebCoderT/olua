@@ -24,23 +24,20 @@ import { MAIL_CHANNELS, MailChannel, isMailChannel, toMailChannel } from "./mail
 /**
  * 人工补发允许的频道（#437）
  *
- * social / combat 是系统自动产生的事实记录（好友申请 / BOSS 战报），人工往里发
+ * social 是系统自动产生的事实记录（好友申请），人工往里发
  * 会污染语义 —— 运营想说的永远是「系统通知你一声」或「给你一份奖励」。
  */
 export const ADMIN_SEND_CHANNELS = ["system", "reward"] as const;
 
-/** BOSS 战报的保质期（#439）：战报是「回看进度」用的记录，7 天后让位给新的里程碑 */
-export const BOSS_MAIL_TTL_MS = 7 * 24 * 3600_000;
-
 /**
- * 发一条消息（成就兜底、好友申请、BOSS 战报、运营补发都走这里）
+ * 发一条消息（成就兜底、好友申请、建号欢迎邮件、运营补发都走这里）
  *
  * `channel` 必填：发送方必须想清楚「这条消息玩家会在哪一栏找它」——
  * 让它默认落到「系统」，等于把分类责任推给玩家。
  */
 export interface SendMailInput {
   channel: MailChannel;
-  /** 更细的来源标签（achievement / friend / boss …），只用于日志与排查 */
+  /** 更细的来源标签（achievement / friend / create_gift …），只用于日志与排查 */
   kind: string;
   title: string;
   body?: string;
@@ -54,7 +51,7 @@ export interface SendMailInput {
    * - **不传** → 用默认 30 天（`MAIL_DEFAULT_TTL_MS`）。#867 之前这里是「不传 = 永久」，
    *   结果是「谁忘了给 TTL，那封邮件就永远挂在箱子里」，实际没人敢忘，也就没人给；
    * - **`0`** → 显式永久。人工补发（运营的实物补偿）走这条，补偿不该过期；
-   * - **> 0** → 显式 TTL（BOSS 战报 7 天这类）。
+   * - **> 0** → 显式 TTL（投递方指定的短保质期）。
    *
    * 到期前 3 天由 `GameMailAutoClaimService` 自动入包（#867），入包成功才允许物理清理。
    */
@@ -85,7 +82,7 @@ export interface SendMailInput {
  * 与 `MailModule`（外发 SMTP 投递队列）没有任何代码关系，两者只是中文都叫「邮件」。
  *
  * ## 频道（#436）
- * 每条消息带一个 `channel`（system / reward / social / combat），玩家在消息中心按栏查看。
+ * 每条消息带一个 `channel`（system / reward / social），玩家在消息中心按栏查看。
  * **接口不做频道过滤**：一次给全量 + 每个频道的角标，客户端本地筛 —— 切页签不发请求、
  * 不会「切回全部要重拉」、红点口径天然一致。唯一带频道参数的是 `claimAll`（只领当前这一栏）。
  */
@@ -263,7 +260,7 @@ export class GameMailService {
   }
 
   /**
-   * 发一条消息（不给奖励也能发：好友申请、BOSS 战报都是纯文本 + 一个分类）
+   * 发一条消息（不给奖励也能发：好友申请、建号欢迎邮件都是纯文本 + 一个分类）
    *
    * 不做合并 / 去重：同一份奖励被发两次就应该是两封（要不要去重是调用方的事，
    * 而这里的调用方都是「一次具体动作」，本来就不会重复）。
@@ -350,7 +347,7 @@ export class GameMailService {
    * 三种入参三种语义，别合并（合并就分不清「忘了给」和「故意永久」）：
    * - `undefined` → 默认 30 天（`MAIL_DEFAULT_TTL_MS`）；
    * - `0` → `null` = 永久（人工补发）；
-   * - `> 0` → 指定天数（BOSS 战报 7 天）。
+   * - `> 0` → 指定毫秒数（投递方指定的短保质期）。
    */
   private expiresAtOf(ttlMs: number | undefined, createdAt: number): number | null {
     if (ttlMs === 0) return null;
@@ -375,7 +372,7 @@ export class GameMailService {
     dto.mails = rows.map((row) => MailViewDto.of(row));
     dto.unread = rows.filter((row) => row.read_at === null).length;
     dto.unclaimed = rows.filter(hasUnclaimedReward).length;
-    // 四个频道固定出现（没有消息的频道也要有条目，客户端才能画出 0 角标的页签）
+    // 三个频道固定出现（没有消息的频道也要有条目，客户端才能画出 0 角标的页签）
     dto.channels = MAIL_CHANNELS.map((channel) => {
       const summary = new MailChannelSummaryDto();
       summary.channel = channel;

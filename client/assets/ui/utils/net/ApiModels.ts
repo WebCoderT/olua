@@ -13866,11 +13866,11 @@ export type MailView = {
    */
   id: string;
   /**
-   * 频道：system 系统 / reward 奖励 / social 社交 / combat 战斗
+   * 频道：system 系统 / reward 奖励 / social 社交
    */
   channel: string;
   /**
-   * 来源标签（比频道更细）：system / achievement / friend / boss …
+   * 来源标签（比频道更细）：system / achievement / friend / create_gift …
    */
   kind: string;
   /**
@@ -13909,7 +13909,7 @@ export type MailView = {
 
 export type MailChannelSummary = {
   /**
-   * 频道：system / reward / social / combat
+   * 频道：system / reward / social
    */
   channel: string;
   /**
@@ -13940,7 +13940,7 @@ export type MailBox = {
    */
   unclaimed: number;
   /**
-   * 每个频道的角标（固定四条，没有邮件的频道也会出现）
+   * 每个频道的角标（固定三条，没有邮件的频道也会出现）
    */
   channels: MailChannelSummary[];
 };
@@ -17408,7 +17408,7 @@ export type AdminZoneMergePrecheckQuery = {
 
 export type GameMailClaimAllQuery = {
   /**
-   * 只领这一栏：system / reward / social / combat（不传 = 全部）
+   * 只领这一栏：system / reward / social（不传 = 全部）
    */
   channel?: string;
 };

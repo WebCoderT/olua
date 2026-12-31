@@ -23836,7 +23836,7 @@
             "name": "channel",
             "required": false,
             "in": "query",
-            "description": "只领这一栏：system / reward / social / combat（不传 = 全部）",
+            "description": "只领这一栏：system / reward / social（不传 = 全部）",
             "schema": {
               "type": "string"
             }
@@ -23937,7 +23937,7 @@
     },
     "/admin/game-mail/roles/{id}": {
       "post": {
-        "description": "给指定角色发一封游戏内消息（收件箱四栏里的 `system` / `reward` 两栏）。\n\n- `channel` 只允许 `system` / `reward`：`social` / `combat` 是系统自动产生的事实记录，人工往里发会污染语义（传了 → 400）。\n- `bindGold` / `exp` / `items` 是**可选附件**：玩家在消息中心点「领取」才真的到手，发奖与任务交付走同一个入口；不传就是一封纯文本通知。\n- 收件人**不要求在线**：邮件本来就是异步的，离线角色下次上线自然看到。\n- 角色不存在 → 404；发给谁由路径上的角色 id 决定（角色运营台的「发消息」按钮会带上）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameMail:send`（补发游戏消息；角色：超级管理员 / 管理员）",
+        "description": "给指定角色发一封游戏内消息（收件箱三栏里的 `system` / `reward` 两栏）。\n\n- `channel` 只允许 `system` / `reward`：`social` 是系统自动产生的事实记录，人工往里发会污染语义（传了 → 400）。\n- `bindGold` / `exp` / `items` 是**可选附件**：玩家在消息中心点「领取」才真的到手，发奖与任务交付走同一个入口；不传就是一封纯文本通知。\n- 收件人**不要求在线**：邮件本来就是异步的，离线角色下次上线自然看到。\n- 角色不存在 → 404；发给谁由路径上的角色 id 决定（角色运营台的「发消息」按钮会带上）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameMail:send`（补发游戏消息；角色：超级管理员 / 管理员）",
         "operationId": "adminGameMail.send",
         "parameters": [
           {
@@ -48397,11 +48397,11 @@
           },
           "channel": {
             "type": "string",
-            "description": "频道：system 系统 / reward 奖励 / social 社交 / combat 战斗"
+            "description": "频道：system 系统 / reward 奖励 / social 社交"
           },
           "kind": {
             "type": "string",
-            "description": "来源标签（比频道更细）：system / achievement / friend / boss …"
+            "description": "来源标签（比频道更细）：system / achievement / friend / create_gift …"
           },
           "title": {
             "type": "string",
@@ -48458,7 +48458,7 @@
         "properties": {
           "channel": {
             "type": "string",
-            "description": "频道：system / reward / social / combat"
+            "description": "频道：system / reward / social"
           },
           "unread": {
             "type": "number",
@@ -48499,7 +48499,7 @@
             "description": "未领封数（「一键领取」按钮用）"
           },
           "channels": {
-            "description": "每个频道的角标（固定四条，没有邮件的频道也会出现）",
+            "description": "每个频道的角标（固定三条，没有邮件的频道也会出现）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MailChannelSummaryDto"
