@@ -692,6 +692,11 @@ export default class RealtimeClient {
       CombatChannel.dispatchPath(frame.data);
       return;
     }
+    if (frame.type === "minimapTeleportResult") {
+      // 小地图右键瞬移裁决：服务端按 map_collisions 裁定落点，ok 才准落地
+      CombatChannel.dispatchMinimapTeleportResult(frame.data);
+      return;
+    }
     if (frame.type === "error") {
       // 服务端的拒绝（聊天限频 / 组队失败 / 参数不合法…）：**必须让玩家看见**，
       // 否则点完按钮什么都不发生，只能反复点（#495）。形状的解释在 CombatChannel。

@@ -129,6 +129,22 @@ export class MovementGuardService {
     return { accept: cfg.mode === "log", reason, enforce: cfg.mode === "enforce" };
   }
 
+  /**
+   * 小地图右键瞬移的**落点裁决**（与 `judge` 的「位移过程」分开）
+   *
+   * 瞬移允许跨越障碍，但落点必须真的能站：按 `map_collisions` 原始多边形 + 图边界判。
+   * 与 `crossesWall` 刻意的宽容不同 —— 这里读不到几何时**一律拒绝**，不能因为配置
+   * 挂了就放人进未知碰撞体；客户端的 PathGrid 只是本地预判，不能当安全边界。
+   */
+  landingVerdict(mapId: string, x: number, y: number): "ok" | "blocked" | "outOfBounds" | "unknownMap" {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return "outOfBounds";
+    const geo = this.geometry.geometryOf(mapId);
+    if (geo === null) return "unknownMap";
+    if (x < 0 || x > geo.width || y > 0 || y < -geo.height) return "outOfBounds";
+    if (this.geometry.blockedIn(geo, x, y)) return "blocked";
+    return "ok";
+  }
+
   /** 记一次已发出的 `posCorrect`（只用于汇总输出） */
   noteCorrected(): void {
     this.counters.corrected += 1;

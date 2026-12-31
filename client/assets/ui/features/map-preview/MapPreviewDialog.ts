@@ -23,9 +23,12 @@ import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import type RoleDisplay from "../role/RoleDisplay";
 import ToneButton from "../base/ToneButton";
 import { bindRootCloseButton, mountDialogRoot } from "../shell/dialog-kit";
+import CombatChannel, { type MinimapTeleportResultFrame } from "../../utils/net/CombatChannel";
 
 /** 拖拽阈值（UI 像素）：按下后位移超过它才算拖拽平移，轻微抖动仍按点击处理 */
 const DRAG_THRESHOLD = 6;
+/** 等待服务端瞬移裁决的超时（毫秒）；超时当作「当前无法传送」，客户端不落地 */
+const MINIMAP_TELEPORT_TIMEOUT_MS = 3000;
 
 /**
  * 小地图弹窗的绘制样式（#1865 内联，原 configs/layout/dialogs/world.ts mapPreviewDialogLayout；
@@ -81,7 +84,8 @@ const MARKER_STYLE = {
  * `ui/features/map-preview/MapPreviewDialog.prefab`（`MapPreviewBody` 组件，Game 场景注入），根即整窗；
  * 点击按「预览区 ↔ 地图像素范围」的等比映射换算成世界坐标：
  * - 左键：委托 AutoBattle.requestMoveTo 自动寻路走过去（玩家手动移动即打断，到达/放弃有提示）
- * - 右键：落点吸附到最近可站立位置后直接传送（setWorldPositionByTransfer，与复活传送同一套入口）
+ * - 右键：本地吸附到最近可站立格后请求服务端裁决落点，收到 ok 才传送（setWorldPositionByTransfer，
+ *   与复活传送同一套入口）；吸附失败或服务端判落点在碰撞体内 / 出图一律拒绝，绝不带人进墙
  * 预览图上只画角色点（颜色/半径口径沿用 configs/smallMap，刷新频率同 refreshInterval）；
  * 怪物红点只在常驻小地图 HUD（SmallMap）里显示，弹窗不画（用户口径）。
  * 自动寻路期间还会画出路线指示线（角色 → A* 剩余路点 → 目标，与大地图、常驻小地图同一处路线，样式见 layout.route）
@@ -155,10 +159,15 @@ export default class MapPreviewDialog {
   private markerGraphics: Graphics | null = null;
   /** 上次点位重绘时间戳 */
   private lastRefreshAt = 0;
+  /** 正在等服务端裁决的瞬移（seq 对不上就是过期回执；只留一条，绝不先落地） */
+  private pendingTeleport: { seq: number; mapId: string } | null = null;
+  /** 裁决超时定时器（防服务端无回执时一直卡着） */
+  private teleportTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(roleDisplay: RoleDisplay, onOpenWorldMap?: () => void) {
     this.roleDisplay = roleDisplay;
     this.onOpenWorldMap = onOpenWorldMap ?? null;
+    CombatChannel.onMinimapTeleportResult = (frame) => this.onTeleportResult(frame);
   }
 
   /** 弹窗是否开着（Tab 键开关的判据；strict isValid 把已标记销毁的也算关着） */
@@ -775,15 +784,58 @@ export default class MapPreviewDialog {
     if (result === "refused" && this.roleDisplay.isDead()) GameUiHelper.createTip("map_teleport_dead_tip");
   }
 
-  /** 右键传送：落点吸附到最近可站立位置后直接飞过去（与复活传送同一套入口），并停掉正在进行的自动移动 */
+  /**
+   * 右键传送：本地先吸附到最近可站立格心，再交服务端按 `map_collisions` 裁决落点
+   *
+   * 以前 `findWalkablePoint(worldPoint) ?? worldPoint` 在网格未就绪或点击点深处障碍时
+   * 会退回原始点直接 `setWorldPositionByTransfer`，所以能飞进碰撞体内。现在：
+   * - 本地吸附失败 → 直接拒绝（不退回原始点，也不发请求）；
+   * - 本地吸附成功 → 发 `minimapTeleport` 等回执，**收到 ok 才落地**，服务端权威位置同步挪过去；
+   * - 回执 seq 对不上 / 超时 / 连接不在 → 一律不落地并提示。
+   */
   private teleportTo(worldPoint: Vec2) {
     if (!isValid(this.roleDisplay)) return;
     if (this.roleDisplay.isDead()) {
       GameUiHelper.createTip("map_teleport_dead_tip");
       return;
     }
-    const snapped = AutoBattle.findWalkablePoint(worldPoint) ?? worldPoint;
+    const snapped = AutoBattle.findWalkablePoint(worldPoint);
+    if (!snapped) {
+      GameUiHelper.createTip("map_teleport_blocked_tip");
+      return;
+    }
+    const mapId = StorageManager.findOnlineRole()?.onMap ?? "";
+    const seq = mapId ? CombatChannel.requestMinimapTeleport(mapId, snapped) : 0;
+    if (seq <= 0) {
+      GameUiHelper.createTip("map_teleport_unavailable_tip");
+      return;
+    }
+    this.pendingTeleport = { seq, mapId };
+    if (this.teleportTimer !== null) clearTimeout(this.teleportTimer);
+    this.teleportTimer = setTimeout(() => {
+      if (this.pendingTeleport?.seq !== seq) return;
+      this.pendingTeleport = null;
+      this.teleportTimer = null;
+      GameUiHelper.createTip("map_teleport_unavailable_tip");
+    }, MINIMAP_TELEPORT_TIMEOUT_MS);
+  }
+
+  /** 服务端裁决回执：只有 ok 才演瞬移；拒绝或过期回执一律不落地 */
+  private onTeleportResult(frame: MinimapTeleportResultFrame) {
+    const pending = this.pendingTeleport;
+    if (!pending || pending.seq !== frame.seq || pending.mapId !== frame.mapId) return;
+    this.pendingTeleport = null;
+    if (this.teleportTimer !== null) {
+      clearTimeout(this.teleportTimer);
+      this.teleportTimer = null;
+    }
+    if (!frame.ok) {
+      const blocked = frame.reason === "blocked" || frame.reason === "outOfBounds";
+      GameUiHelper.createTip(blocked ? "map_teleport_blocked_tip" : "map_teleport_unavailable_tip");
+      return;
+    }
+    if (!isValid(this.roleDisplay)) return;
     AutoBattle.cancel();
-    this.roleDisplay.setWorldPositionByTransfer(Vec3.ZERO.clone().set(snapped.x, snapped.y, 0));
+    this.roleDisplay.setWorldPositionByTransfer(Vec3.ZERO.clone().set(frame.x, frame.y, 0));
   }
 }

@@ -411,6 +411,10 @@ export const uiTexts = {
   map_move_refuse_tip: "当前状态无法寻路",
   /** 死亡状态不可传送 */
   map_teleport_dead_tip: "死亡状态无法传送",
+  /** 小地图右键瞬移：落点落在碰撞体内 / 出图，本地吸附失败或服务端裁决拒绝 */
+  map_teleport_blocked_tip: "该位置无法落脚",
+  /** 小地图右键瞬移：连接未就绪、裁决超时或角色状态不允许 */
+  map_teleport_unavailable_tip: "当前无法传送",
   /** 地图预览大图加载失败 */
   map_preview_load_error_tip: "地图预览图加载失败",
   map_config_loading_tip: "地图配置还没加载完，请稍后再打开",
