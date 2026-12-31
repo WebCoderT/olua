@@ -570,6 +570,39 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
+   * 小地图右键瞬移的服务端裁决落地（落点合法性由 `MovementGuardService.landingVerdict` 定）
+   *
+   * 客户端发 `minimapTeleport` 请求、拿到 `ok` 才演瞬移；这里通过时才把**权威坐标**
+   * 与位移基线一起挪过去，并立刻写 `role_positions` 与 `roles.data.lastPosition` ——
+   * 否则客户端已经飞走了、服务端还认旧位置，下一帧 `pos` 必然被判超速，且重登回旧点。
+   * 死亡 / 被控制 / 不在请求的那张图一律拒，不给改包开后门。
+   */
+  teleportTo(
+    accountId: string,
+    mapId: string,
+    x: number,
+    y: number,
+  ): { ok: boolean; reason?: "blocked" | "outOfBounds" | "unknownMap" | "notInMap" | "dead" | "locked" } {
+    const entry = this.entries.get(accountId);
+    if (!entry || entry.mapId !== mapId) return { ok: false, reason: "notInMap" };
+    const verdict = this.guard.landingVerdict(mapId, x, y);
+    if (verdict !== "ok") return { ok: false, reason: verdict };
+    if (entry.hp <= 0) return { ok: false, reason: "dead" };
+    if (this.movementLocked(accountId)) return { ok: false, reason: "locked" };
+    const now = Date.now();
+    entry.x = x;
+    entry.y = y;
+    entry.moving = false;
+    entry.updatedAt = now;
+    entry.posCredit = 0;
+    this.resetBaseline(entry, x, y, now);
+    entry.durableReady = true;
+    this.persistPosition(entry, now);
+    this.persistLastPosition(accountId, entry, now, true);
+    return { ok: true };
+  }
+
+  /**
    * 进图登记（worldJoin 应答后由通道调用）：给刚进图的连接发一份同图全量快照
    *
    * 换图也走这里 —— 旧图的同伴会在下一个广播节拍里收到 left：该账号的条目已换成新图，

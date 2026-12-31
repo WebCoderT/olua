@@ -1891,6 +1891,44 @@ export interface RealtimePathMessage {
 }
 
 /**
+ * 客户端 → 服务端：小地图右键瞬移的落点裁决请求
+ *
+ * 落点合法性由服务端按 `map_collisions` 原始多边形 + 图边界裁定（客户端的 PathGrid
+ * 只是本地预判，不能当安全边界）。客户端在拿到 `minimapTeleportResult.ok = true` 之前
+ * **不许**把角色挪到目标点；同一条连接 100ms 内的重复请求会被丢弃（防刷）。
+ */
+export interface RealtimeMinimapTeleportMessage {
+  type: "minimapTeleport";
+  data: {
+    mapId: string;
+    /** 目标落点（世界坐标；客户端已吸附到最近可站立格心，服务端仍要再裁一次） */
+    to: { x: number; y: number };
+    /** 客户端自增序号（回执原样带回；对不上就是过期回执，丢掉） */
+    seq: number;
+  };
+}
+
+/**
+ * 服务端 → 客户端：小地图右键瞬移的裁决回执
+ *
+ * `ok = true` 时服务端已经把权威位置与持久落点挪到 `x / y`，客户端才执行表现层瞬移；
+ * `ok = false` 时权威位置不动，客户端按 `reason` 提示，不得本地强行落地。
+ */
+export interface RealtimeMinimapTeleportResultMessage {
+  type: "minimapTeleportResult";
+  data: {
+    seq: number;
+    mapId: string;
+    ok: boolean;
+    /** 裁决通过的落点（失败时原样带回请求点，仅供排查） */
+    x: number;
+    y: number;
+    /** 失败原因：`blocked` 落在碰撞体内 / `outOfBounds` 出图 / `unknownMap` 无几何 / `notInMap` 不在该图 / `dead` 死亡 / `locked` 被控制 */
+    reason?: "blocked" | "outOfBounds" | "unknownMap" | "notInMap" | "dead" | "locked";
+  };
+}
+
+/**
  * 服务端 → 管理端：当前区的在线角色实时快照（2026-12-16）
  *
  * 只发给 observer 连接。属性口径与 roleUpdate 同源（summarizeOnlineAttributes，含状态倍率），
@@ -1996,6 +2034,7 @@ export type RealtimeServerMessage =
   | RealtimeStatusMessage
   | RealtimePosCorrectMessage
   | RealtimePathMessage
+  | RealtimeMinimapTeleportResultMessage
   | RealtimeWorldReloadMessage
   | RealtimeEntityEnterMessage
   | RealtimeEntityLeaveMessage

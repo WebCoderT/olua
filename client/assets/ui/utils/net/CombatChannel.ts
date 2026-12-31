@@ -491,6 +491,21 @@ export interface PathFrame {
   snapped: boolean;
 }
 
+/**
+ * 小地图右键瞬移的服务端裁决回执（协议见 realtime.protocol 的 RealtimeMinimapTeleportResultMessage）
+ *
+ * `ok = true` 时服务端已把权威位置挪到 `x / y`，客户端才执行表现层瞬移；
+ * `ok = false` 时客户端**不得**本地强行落地，按 `reason` 提示即可。
+ */
+export interface MinimapTeleportResultFrame {
+  seq: number;
+  mapId: string;
+  ok: boolean;
+  x: number;
+  y: number;
+  reason?: "blocked" | "outOfBounds" | "unknownMap" | "notInMap" | "dead" | "locked";
+}
+
 /** 服务端玩家互见广播帧（协议见 realtime.protocol 的 RealtimePlayersMessage.data） */
 export interface PlayersFrame {
   mapId: string;
@@ -1018,6 +1033,11 @@ export default class CombatChannel {
   static onPath: ((frame: PathFrame) => void) | null = null;
 
   /**
+   * 小地图右键瞬移裁决出口（由 MapPreviewDialog 接线；回执 seq 对不上就丢，不落地）
+   */
+  static onMinimapTeleportResult: ((frame: MinimapTeleportResultFrame) => void) | null = null;
+
+  /**
    * 位置上报的最小间隔（毫秒）：#768 提到 10Hz —— AI 目标检测与互见的采样节拍，
    * 与服务端广播节拍（10Hz）对齐；再快没有观感收益，只是纯流量
    */
@@ -1152,6 +1172,18 @@ export default class CombatChannel {
     if (!this.active) return 0;
     this.pathSeq += 1;
     const sent = RealtimeClient.send({ type: "pathFind", data: { mapId, to, seq: this.pathSeq } });
+    return sent ? this.pathSeq : 0;
+  }
+
+  /**
+   * 请求服务端裁决小地图右键瞬移落点（返回序号，0 = 连接未就绪，不得本地瞬移）
+   *
+   * 起点不带：服务端用自己权威的在场位置核对地图。回执 `seq` 与这里对不上就是过期请求。
+   */
+  static requestMinimapTeleport(mapId: string, to: { x: number; y: number }): number {
+    if (!this.active) return 0;
+    this.pathSeq += 1;
+    const sent = RealtimeClient.send({ type: "minimapTeleport", data: { mapId, to, seq: this.pathSeq } });
     return sent ? this.pathSeq : 0;
   }
 
@@ -1434,6 +1466,17 @@ export default class CombatChannel {
     if (typeof frame.unreachable !== "boolean") return;
     if (!this.onPath) return;
     this.onPath(frame);
+  }
+
+  /** RealtimeClient 收到 minimapTeleportResult 帧后走这里（服务端裁决的瞬移落点） */
+  static dispatchMinimapTeleportResult(data: unknown): void {
+    const frame = data as MinimapTeleportResultFrame | null;
+    if (!frame || typeof frame !== "object") return;
+    if (typeof frame.seq !== "number" || typeof frame.mapId !== "string") return;
+    if (typeof frame.ok !== "boolean") return;
+    if (!Number.isFinite(frame.x) || !Number.isFinite(frame.y)) return;
+    if (!this.onMinimapTeleportResult) return;
+    this.onMinimapTeleportResult(frame);
   }
 
   /**

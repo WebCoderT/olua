@@ -70,6 +70,7 @@ import {
   type RealtimePlayersMessage,
   type RealtimePosCorrectMessage,
   type RealtimePathMessage,
+  type RealtimeMinimapTeleportResultMessage,
   type RealtimeQuestMessage,
   frameChannelOf,
   type RealtimeServerMessage,
@@ -108,6 +109,10 @@ interface TrackedSocket extends WebSocket {
    * 上一次寻路请求的时刻（#811 防刷节流；挂在连接上，断开即随对象一起回收）
    */
   lastPathFindAt?: number;
+  /**
+   * 上一次小地图右键瞬移请求的时刻（防刷节流；挂在连接上，断开即回收）
+   */
+  lastMinimapTeleportAt?: number;
   /**
    * 他被放行进的**哪个区的世界**（#961 维护倒计时 / 合并踢线用）
    *
@@ -1510,6 +1515,29 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       if (typeof socket.lastPathFindAt === "number" && now - socket.lastPathFindAt < PATH_FIND_MIN_INTERVAL_MS) return;
       socket.lastPathFindAt = now;
       this.send(socket, this.pathFrameOf(socket.identity.id, request));
+      return;
+    }
+    if (parsed?.type === "minimapTeleport") {
+      // 小地图右键瞬移的落点裁决：客户端 PathGrid 只是本地预判，这里按 map_collisions
+      // 原始多边形 + 图边界裁定；通过才把权威位置挪过去，客户端拿到 ok 才演瞬移
+      const request = parseMinimapTeleport(parsed.data);
+      if (!request) return;
+      const now = Date.now();
+      if (typeof socket.lastMinimapTeleportAt === "number" && now - socket.lastMinimapTeleportAt < MINIMAP_TELEPORT_MIN_INTERVAL_MS) return;
+      socket.lastMinimapTeleportAt = now;
+      const verdict = this.presence.teleportTo(socket.identity.id, request.mapId, request.to.x, request.to.y);
+      const frame: RealtimeMinimapTeleportResultMessage = {
+        type: "minimapTeleportResult",
+        data: {
+          seq: request.seq,
+          mapId: request.mapId,
+          ok: verdict.ok,
+          x: request.to.x,
+          y: request.to.y,
+          ...(verdict.reason ? { reason: verdict.reason } : {}),
+        },
+      };
+      this.send(socket, frame);
       return;
     }
     if (parsed?.type === "mapEnter") {
@@ -3250,6 +3278,14 @@ function parsePosition(raw: unknown): ParsedPosition | null {
 const PATH_FIND_MIN_INTERVAL_MS = 100;
 
 /**
+ * 一条连接两次小地图右键瞬移请求的最小间隔（毫秒）
+ *
+ * 与寻路同口径防刷：正常点击远慢于 100ms，连点被节流丢掉不会造成体验问题
+ * （客户端有等待超时，不会停在「正在裁决」）。
+ */
+const MINIMAP_TELEPORT_MIN_INTERVAL_MS = 100;
+
+/**
  * 突进类技能落点的免检额度上界（像素，#811）
  *
  * 现网最远的突进是 200px（十步一杀 `skills.distance`），留一倍余量。
@@ -3279,7 +3315,8 @@ interface TransferCost {
 }
 
 /** 解析一条 `pathFind` 帧（字段不全 / 非有限数一律当垃圾帧丢掉） */
-function parsePathFind(raw: unknown): { mapId: string; to: { x: number; y: number }; seq: number } | null {  if (!raw || typeof raw !== "object") return null;
+function parsePathFind(raw: unknown): { mapId: string; to: { x: number; y: number }; seq: number } | null {
+  if (!raw || typeof raw !== "object") return null;
   const data = raw as Record<string, unknown>;
   if (typeof data.mapId !== "string" || !data.mapId) return null;
   const to = data.to as Record<string, unknown> | undefined;
@@ -3289,6 +3326,11 @@ function parsePathFind(raw: unknown): { mapId: string; to: { x: number; y: numbe
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   const seq = Number(data.seq);
   return { mapId: data.mapId, to: { x, y }, seq: Number.isFinite(seq) ? seq : 0 };
+}
+
+/** 小地图右键瞬移请求的入参解析（与 parsePathFind 同形；非法坐标静默丢弃） */
+function parseMinimapTeleport(raw: unknown): { mapId: string; to: { x: number; y: number }; seq: number } | null {
+  return parsePathFind(raw);
 }
 
 //#endregion
