@@ -934,8 +934,10 @@ export const uiTexts = {
   progress_config: "运营配置",
   /** 运营配置快照没拿到（#604）：停下并等玩家点重试，不构建游戏世界 */
   progress_config_failed: "配置加载失败，请重试",
-  /** 失败面板上的重试按钮 */
+  /** 失败确认框上的重试按钮 */
   progress_config_retry: "重试",
+  /** 失败确认框的「取消 / 关闭」按钮：清会话回登录场景 */
+  progress_back_login: "返回登录",
   /** 契约破坏（服务端漏发段 / 形状不对）：{detail} = 逐条清单（段名 + 原因） */
   config_snapshot_incomplete: "服务端配置快照不完整：{detail}",
   /** 快照过了校验但落库时抛错：{detail} = 错误信息 */
@@ -957,7 +959,7 @@ export const uiTexts = {
   progress_stage_scene: "场景资源",
   progress_frames_short: "帧动画",
   progress_world: "进入世界",
-  /** 失败面板标题（#1059；正文沿用 progress_config_failed） */
+  /** 失败确认框标题（#1059；正文沿用 progress_config_failed） */
   progress_failed_title: "加载失败",
 
   //#region 网络与账号（服务端互动；兜底文案 —— 服务端给了提示语时优先用服务端的）
