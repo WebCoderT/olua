@@ -1394,9 +1394,10 @@
     "progressViewNode": {
       "__id__": 8
     },
-    "failurePanelNode": null,
-    "failureDetailNode": null,
-    "failureRetryNode": null,
+    "confirmDialogPrefab": {
+      "__uuid__": "c46a42da-1cc7-4760-a9d0-959b902b1873",
+      "__expectedType__": "cc.Prefab"
+    },
     "floatingTextPrefab": {
       "__uuid__": "9e1b2c3d-4f50-4a61-8b7c-1d2e3f4a5b61",
       "__expectedType__": "cc.Prefab"

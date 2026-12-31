@@ -11,7 +11,7 @@ const { ccclass, property } = _decorator;
  * 伤害 / 格挡 / MISS、战力升降、技能、经验、生命回复）；本组件只按数据切一个槽 active、写动态文案、
  * 摆位 / 计时 / 播上浮淡出。缺 prefab 或缺槽一律 fail-fast，不留代码手拼兜底。
  *
- * 十种样式的字号与配色全部在 prefab 里定版，运行时零样式赋值。
+ * 十种样式的字号、配色与 Label 描边全部在 prefab 里定版，运行时零样式赋值。
  */
 export type FloatingTextKind =
   | "tip_message" | "tip_error"
@@ -24,6 +24,11 @@ type SlotName =
   | "damageNode" | "damageBlockedNode" | "damageMissNode"
   | "combatUpNode" | "combatDownNode"
   | "skillNode" | "expNode" | "healNode";
+
+const SLOTS: SlotName[] = [
+  "tipMessageNode", "tipErrorNode", "damageNode", "damageBlockedNode", "damageMissNode",
+  "combatUpNode", "combatDownNode", "skillNode", "expNode", "healNode",
+];
 
 const SLOT_OF: Record<FloatingTextKind, SlotName> = {
   tip_message: "tipMessageNode",
@@ -56,7 +61,7 @@ export default class FloatingTextView extends Component {
     const view = node.getComponent(FloatingTextView);
     if (!view || !view.isComplete()) {
       node.destroy();
-      throw new Error("[tip-fx] FloatingText.prefab 缺 FloatingTextView / 飘字槽（九种样式节点）");
+      throw new Error("[tip-fx] FloatingText.prefab 缺 FloatingTextView / 飘字槽（十种样式节点）");
     }
     view.apply(kind, text);
     return view;
@@ -90,53 +95,31 @@ export default class FloatingTextView extends Component {
   @property({ type: Node }) public skillNode: Node | null = null;
   @property({ type: Node }) public expNode: Node | null = null;
   @property({ type: Node }) public healNode: Node | null = null;
-  /**
-   * 技能提示的伪描边层（8 个偏移 Label，颜色 / 字号 / 偏移全烘在 prefab）：
-   * Win32 原生引擎的 strokeText() 是空实现，_enableOutline 在 Windows 包里不画，
-   * 所以 skill 槽用多层偏移文字垫底还原描边；这里只同步写同一份动态文本。
-   */
-  @property({ type: [Label] }) public skillOutlineLabels: Label[] = [];
 
   private current: Label | null = null;
-  private currentKind: FloatingTextKind | null = null;
 
   public isComplete(): boolean {
-    const slots: SlotName[] = [
-      "tipMessageNode", "tipErrorNode", "damageNode", "damageBlockedNode", "damageMissNode",
-      "combatUpNode", "combatDownNode", "skillNode", "expNode", "healNode",
-    ];
-    return slots.every((slot) => {
+    return SLOTS.every((slot) => {
       const node = this[slot];
       return !!node && !!node.getComponent(Label);
-    }) && this.skillOutlineLabels.length === 8 && this.skillOutlineLabels.every((label) => !!label);
+    });
   }
 
   /** 按数据选一个槽显示、写文案；几何 / 字号 / 配色 / 描边全在 prefab，不在这里赋值 */
   public apply(kind: FloatingTextKind, text: string): void {
-    const slots: SlotName[] = [
-      "tipMessageNode", "tipErrorNode", "damageNode", "damageBlockedNode", "damageMissNode",
-      "combatUpNode", "combatDownNode", "skillNode", "expNode", "healNode",
-    ];
-    for (const slot of slots) {
+    for (const slot of SLOTS) {
       const node = this[slot]!;
       node.active = slot === SLOT_OF[kind];
     }
     const label = this[SLOT_OF[kind]]!.getComponent(Label)!;
     label.string = text;
-    if (kind === "skill") {
-      for (const outline of this.skillOutlineLabels) outline.string = text;
-    }
     this.current = label;
-    this.currentKind = kind;
   }
 
   /** 合并飘字：只写动态文案，排版策略烘在 prefab */
   public setText(text: string): void {
     if (!this.current) throw new Error("[tip-fx] FloatingTextView 未 apply，不能 setText");
     this.current.string = text;
-    if (this.currentKind === "skill") {
-      for (const outline of this.skillOutlineLabels) outline.string = text;
-    }
   }
 
   /** 上浮淡出用的透明度组件（烘在 prefab 根节点，运行时只改 opacity 数值） */

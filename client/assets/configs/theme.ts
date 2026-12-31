@@ -11,7 +11,7 @@ export const uiTheme = {
   floatingText: {
     /**
      * 飘字字号随时间变化（用节点缩放实现，字号本身仍烘在 prefab）：
-     * 出生按 from → popDuration 秒内弹到 peak → 余下时间（到淡出结束）缩回 end。
+     * 出生按 from → popDuration 秒内弹到 peak → shrinkDuration 秒内缩回 end → 余下时间稳定在 end。
      * 单个飘字块（damage / skill / exp / combat）里另写 fontScale: {...} 可覆盖全局值。
      */
     fontScale: {
@@ -38,12 +38,13 @@ export const uiTheme = {
       riseDistance: 180,
       fadeDuration: 1.5,
       spawnOffsetY: 40,
-      /** 从 0 弹出到 peak，再缩回 prefab 烘死的指定尺寸（end = 1）并稳定 */
+      /** 从 0 弹出到 peak，再缩回 prefab 烘死的指定尺寸（end = 1），之后稳定保持到淡出 */
       fontScale: {
         from: 0,
-        peak: 1.2,
+        peak: 1.5,
         end: 1,
         popDuration: 0.3,
+        shrinkDuration: 0.2,
       },
     },
     /** 经验飘字（被击杀怪物头顶） */
