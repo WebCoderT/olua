@@ -1,5 +1,5 @@
-import { Node, Sprite, SpriteFrame, Vec2, isValid } from "cc";
-import { Role } from "../../../entities/Role";
+import { Label, Node, Sprite, SpriteFrame, Vec2, isValid } from "cc";
+import type { WornItem } from "../../../types/good";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { EQUIP_ALIGN, placeInShowWeapon } from "../../../configs/game-config";
 import type { ContentBox } from "../../../configs/game-config";
@@ -9,6 +9,7 @@ import { SEX } from "../../../types/role";
 import { loadSpriteFrame } from "../base/SpriteResourceOps";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { placeAt, scaleTo } from "../../helpers/parts/view-bindings";
+import { hideStaticPreview } from "../../utils/node/NodeTree";
 
 /**
  * 角色内观组件（角色信息弹窗中的身体 / 衣服 + 武器内观）
@@ -39,6 +40,16 @@ type InShowSource = {
   inManual?: boolean;
 };
 
+/**
+ * 内观数据源：角色弹窗传完整 `Role`，排行榜前三名传服务端下发的公开外观键拼出的轻量对象。
+ * 本组件只依赖性别与衣服 / 武器两个槽位，别处一律从配置解析，不碰存档其余字段。
+ */
+export interface RoleInShowSubject {
+  name: string;
+  sex: SEX;
+  equipments: { cloth: WornItem | null; weapon: WornItem | null };
+}
+
 export default class RoleInShowView extends Node {
   /** 裸模内观节点（独立静态节点，尺寸与位置按 role:1 / role:2 后台配置更新） */
   private bodyInShow: Node | null = null;
@@ -46,6 +57,10 @@ export default class RoleInShowView extends Node {
   private clothInShow: Node | null = null;
   /** 武器内观节点 */
   private weaponInShow: Node | null = null;
+  /** 名字节点（`in_show_slot.prefab` 里的 name Label，角色弹窗与排行榜共用） */
+  private nameNode: Node | null = null;
+  /** 上次写入的名字（相同则不重复写 Label） */
+  private nameKey: string | undefined;
   /** 当前角色性别（决定裸模静态内观与武器自动对齐的参照） */
   private sex: SEX;
   /**
@@ -72,25 +87,69 @@ export default class RoleInShowView extends Node {
   /** 各静态节点当前期望加载的图片路径（异步回调据此丢弃过期加载） */
   private shownSrc = new Map<Node, string>();
 
-  constructor(role: Role, staticBody: Node, staticCloth: Node, staticWeapon: Node) {
+  /**
+   * 从一枚 `in_show_slot` 实例（独立 prefab `in_show_slot.prefab` 的嵌套实例）取出四件静态节点。
+   * 角色弹窗与排行榜前三名共用同一取件口径：缺件即编辑器配置错误，fail-fast（#1856）。
+   */
+  public static partsOf(slot: Node): { body: Node; cloth: Node; weapon: Node; name: Node } {
+    const body = slot.getChildByName("no_cloth_in_show");
+    const cloth = slot.getChildByName("cloth_in_show");
+    const weapon = slot.getChildByName("weapon_in_show");
+    const name = slot.getChildByName("name");
+    if (!body || !cloth || !weapon || !name) {
+      throw new Error(`[in-show] in_show_slot 缺 no_cloth_in_show / cloth_in_show / weapon_in_show / name（节点：${slot.name}）`);
+    }
+    return { body, cloth, weapon, name };
+  }
+
+  /**
+   * 把内观挂进一枚 `in_show_slot` 槽位（角色弹窗与排行榜弹窗唯一入口）
+   *
+   * 两处都只传「槽位 + 最小内观数据源」，不再各自逐件传节点、也不各自手写挂载步骤：
+   * partsOf 统一取件 → 构造接管四件静态节点 → 归零摆位 → 隐藏静态预览 → 挂回槽位。
+   */
+  public static mountInto(slot: Node, subject: RoleInShowSubject): RoleInShowView {
+    const { body, cloth, weapon, name } = RoleInShowView.partsOf(slot);
+    const view = new RoleInShowView(subject, body, cloth, weapon, name);
+    placeAt(view, 0, 0, 0);
+    hideStaticPreview(slot);
+    slot.addChild(view);
+    return view;
+  }
+
+  constructor(role: RoleInShowSubject, staticBody: Node, staticCloth: Node, staticWeapon: Node, staticName: Node) {
     super("role_in_show");
     // 复用 prefab 里的静态节点：从 in_show_slot 移到本包装节点下（addChild 自动换父），
-    // 编辑器里能直接看到 / 摆这三个节点，运行时几何仍按后台配置算。层级 = 裸模在下、衣服在中、武器在上。
+    // 编辑器里能直接看到 / 摆这四个节点，运行时几何仍按后台配置算。层级 = 裸模在下、衣服在中、武器在上、名字最上。
     this.sex = role.sex;
     this.bodyInShow = staticBody;
     this.clothInShow = staticCloth;
     this.weaponInShow = staticWeapon;
+    this.nameNode = staticName;
     this.addChild(this.bodyInShow);
     this.addChild(this.clothInShow);
     this.addChild(this.weaponInShow);
+    this.addChild(this.nameNode);
     this.refresh(role);
   }
 
-  /** 一次刷三层（首次打开 / 缓存复用 / 内观对齐回执都走这里） */
-  refresh(role: Role) {
+  /** 一次刷四层（首次打开 / 缓存复用 / 内观对齐回执 / 榜单重算都走这里） */
+  refresh(role: RoleInShowSubject) {
+    this.updateName(role);
     this.updateBody(role);
     this.updateCloth(role);
     this.updateWeapon(role);
+  }
+
+  /** 写名字 Label（角色弹窗传 role.name，排行榜传 entry.name） */
+  updateName(role: RoleInShowSubject) {
+    const name = role.name ?? "";
+    if (name === this.nameKey) return;
+    this.nameKey = name;
+    if (!this.nameNode) return;
+    this.nameNode.active = name.length > 0;
+    const label = this.nameNode.getComponent(Label);
+    if (label) label.string = name;
   }
 
   /**
@@ -109,7 +168,7 @@ export default class RoleInShowView extends Node {
    * 完全取 `roleDefaultInShows`，即管理端 `role:1` / `role:2` 内观对齐保存后由后台下发的值。
    * 指纹含几何，开弹窗拉到新配置就会立刻重摆，不需要重启游戏。
    */
-  updateBody(role: Role) {
+  updateBody(role: RoleInShowSubject) {
     this.sex = role.sex;
     const body = getRoleDefaultInShow(role.sex);
     const key = RoleInShowView.fingerprint({
@@ -134,7 +193,7 @@ export default class RoleInShowView extends Node {
    * 时装只换外观（地图上的 RoleAppearance），角色信息弹窗的内观始终按装备走：
    * 取 `equipments.cloth` 的内观图与几何，未穿戴衣服则隐藏 `cloth_in_show`，露出底层的裸模内观。
    */
-  updateCloth(role: Role) {
+  updateCloth(role: RoleInShowSubject) {
     this.sex = role.sex;
     const cloth = getEquipment(wornIdOf(role.equipments.cloth));
     if (!cloth) {
@@ -184,7 +243,7 @@ export default class RoleInShowView extends Node {
   /**
    * 换装后刷新武器内观：只按装备武器显示（时装只换外观，不影响弹窗内观）；没武器则隐藏。
    */
-  updateWeapon(role: Role) {
+  updateWeapon(role: RoleInShowSubject) {
     const weapon = getEquipment(wornIdOf(role.equipments.weapon));
     if (!weapon) {
       // 没武器：隐藏静态节点（不 destroy）

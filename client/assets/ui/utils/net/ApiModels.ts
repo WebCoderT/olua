@@ -3175,6 +3175,21 @@ export type MergeZone = {
   toZoneId: number;
 };
 
+export type LeaderboardAppearance = {
+  /**
+   * 性别（"1" 男 / "2" 女；与客户端 SEX 枚举同形）
+   */
+  sex: string;
+  /**
+   * 衣服装备 id（空串 = 未穿，客户端按性别回落默认裸模）
+   */
+  cloth: string;
+  /**
+   * 武器装备 id（空串 = 未穿）
+   */
+  weapon: string;
+};
+
 export type LeaderboardEntry = {
   /**
    * 名次（并列同分同名次：1、2、2、4）
@@ -3216,6 +3231,10 @@ export type LeaderboardEntry = {
    * 归属区服 id。榜是**分区榜**（#959）：同一份榜里的条目必然同区，这一项留给客户端显示「来自 X 区」
    */
   zoneId: number;
+  /**
+   * 公开内观外观（前三名按角色弹窗同口径显示；离线角色同样带）
+   */
+  appearance: LeaderboardAppearance;
 };
 
 export type LeaderboardPage = {

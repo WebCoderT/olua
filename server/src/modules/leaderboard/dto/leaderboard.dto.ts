@@ -3,9 +3,26 @@ import { IsInt, IsOptional, Max, Min } from "class-validator";
 import { PageMetaDto } from "../../../common/dto/api-envelope.dto";
 
 /**
+ * 榜上角色的公开内观外观（供排行榜前三名按角色弹窗同口径显示裸模 / 衣服 / 武器）
+ *
+ * 与互见帧 `RealtimePlayerAppearance` 的 `sx / c / w` 逐字段同口径（#383），
+ * 只带「拼出静态内观」所需的最小集合；不含时装、称号、状态、存档等额外信息。
+ */
+export class LeaderboardAppearanceDto {
+  @ApiProperty({ description: '性别（"1" 男 / "2" 女；与客户端 SEX 枚举同形）', example: "1" })
+  sex: string;
+
+  @ApiProperty({ description: "衣服装备 id（空串 = 未穿，客户端按性别回落默认裸模）" })
+  cloth: string;
+
+  @ApiProperty({ description: "武器装备 id（空串 = 未穿）" })
+  weapon: string;
+}
+
+/**
  * 榜上的一条
  *
- * 只给「别人也能看到」的东西：名字、职业、等级、战力、击杀、区服。
+ * 只给「别人也能看到」的东西：名字、职业、等级、战力、击杀、区服、公开内观外观。
  * **刻意不带** accountId（对外数据里的关联键）、`data`（整份存档）、在线状态
  * （在线状态会让人蹲点）。
  */
@@ -42,6 +59,9 @@ export class LeaderboardEntryDto {
 
   @ApiProperty({ description: "归属区服 id。榜是**分区榜**（#959）：同一份榜里的条目必然同区，这一项留给客户端显示「来自 X 区」" })
   zoneId: number;
+
+  @ApiProperty({ type: LeaderboardAppearanceDto, description: "公开内观外观（前三名按角色弹窗同口径显示；离线角色同样带）" })
+  appearance: LeaderboardAppearanceDto;
 }
 
 /** 分页结果（比通用分页多一个「这份快照算出来的时刻」） */

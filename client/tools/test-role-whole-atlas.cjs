@@ -214,7 +214,7 @@ check(
 );
 const inShowSource = stripComments(read("client/assets/ui/features/role/RoleInShowView.ts"));
 check(
-  /updateBody\(role: Role\)/.test(inShowSource) &&
+  /updateBody\(role: RoleInShowSubject\)/.test(inShowSource) &&
     /this\.placeShow\(this\.bodyInShow, body\)/.test(inShowSource) &&
     /scaleTo\(node, source\.inScaleX \?\? 1, source\.inScaleY \?\? 1, 1\)/.test(inShowSource) &&
     /placeAt\(node, source\.inPosition\.x, source\.inPosition\.y, 0\)/.test(inShowSource),

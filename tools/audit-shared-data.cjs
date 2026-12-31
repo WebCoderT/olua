@@ -855,6 +855,60 @@ function checkAchievementRewardTitle() {
   }
 }
 
+function checkLeaderboardAppearance() {
+  const norm = (source) => source.replace(/\r\n/g, "\n");
+  const readFile = (file, label) => norm(read(file, label));
+  const dto = readFile(path.join(SERVER_SRC, "modules", "leaderboard", "dto", "leaderboard.dto.ts"), "排行榜 DTO");
+  const service = readFile(path.join(SERVER_SRC, "modules", "leaderboard", "leaderboard.service.ts"), "排行榜服务");
+  const presence = readFile(path.join(SERVER_SRC, "modules", "realtime", "player-presence.service.ts"), "互见外观");
+  const dialog = readFile(path.join(ASSETS, "ui", "features", "social", "LeaderboardDialog.ts"), "排行榜弹窗");
+  const frame = readFile(path.join(ASSETS, "ui", "features", "social", "LeaderboardFrame.ts"), "排行榜骨架");
+  const inShow = readFile(path.join(ASSETS, "ui", "features", "role", "RoleInShowView.ts"), "角色内观");
+  const roleDialog = readFile(path.join(ASSETS, "ui", "features", "role", "RoleInfoDialog.ts"), "角色弹窗");
+  const roleBody = readFile(path.join(ASSETS, "ui", "features", "role", "RoleInfoBody.ts"), "角色弹窗骨架");
+  if (!/class LeaderboardAppearanceDto/.test(dto) || !/appearance: LeaderboardAppearanceDto/.test(dto)) {
+    fail("排行榜 DTO 未下发公开内观 appearance");
+  }
+  if (!/inShowAppearanceOf\(/.test(service) || !/wornId\("cloth"\)/.test(service) || !/wornId\("weapon"\)/.test(service)) {
+    fail("排行榜服务未按存档提取公开内观外观 sex / cloth / weapon");
+  }
+  if (!/c: wornId\("cloth"\)/.test(presence) || !/w: wornId\("weapon"\)/.test(presence)) {
+    fail("互见外观的 sx / c / w 口径变化，需同步排行榜 appearance");
+  }
+  if (!/RoleInShowView\.mountInto\(slot, subject\)/.test(dialog) || !/entry\.appearance/.test(dialog) || !/name: entry\.name/.test(dialog) || !/renderTopInShows/.test(dialog)) {
+    fail("排行榜前三名未复用 RoleInShowView.mountInto 或外观/名字未读服务端 appearance / name");
+  }
+  if (!/openStaticRoot\(\(\) => this\.build\(\)\)/.test(dialog) || !/bindRootCloseButton\(frame\.closeButton, node\)/.test(dialog) || /this\.openFrame\(/.test(dialog)) {
+    fail("排行榜弹窗未切到整窗形态（openStaticRoot + bindRootCloseButton）");
+  }
+  if (!/LEADERBOARD_BOARD\.COMBAT/.test(dialog) || !/战力榜 · 你的排名 \{rank\}/.test(dialog) || /LEADERBOARD_BOARD\.LEVEL/.test(dialog)) {
+    fail("排行榜弹窗未收口为只显示战力榜自己排名（等级榜另做弹窗）");
+  }
+  if (!/top1InShowSlot/.test(frame) || !/top2InShowSlot/.test(frame) || !/top3InShowSlot/.test(frame) || !/closeButtonNode/.test(frame) || !/selfLabelNode/.test(frame)) {
+    fail("排行榜骨架未提供三个 in_show_slot、closeButtonNode 与 selfLabelNode @property");
+  }
+  if (!/export interface RoleInShowSubject/.test(inShow) || !/public static partsOf\(slot: Node\)/.test(inShow) ||
+      !/public static mountInto\(slot: Node, subject: RoleInShowSubject\)/.test(inShow) ||
+      !/getChildByName\("name"\)/.test(inShow) || !/label\.string = name/.test(inShow)) {
+    fail("角色内观未导出 RoleInShowSubject / partsOf / mountInto，或 name Label 未接线");
+  }
+  if (!/RoleInShowView\.mountInto\(slot, role\)/.test(roleDialog)) {
+    fail("角色弹窗未与排行榜统一走 mountInto 口径");
+  }
+  if (/bodyInShowNode|clothInShowNode|weaponInShowNode/.test(roleBody)) {
+    fail("角色弹窗骨架仍保留旧的逐件内观 @property");
+  }
+  for (const [file, label] of [
+    [path.join(ASSETS, "ui", "utils", "net", "ApiModels.ts"), "客户端生成类型"],
+    [path.join(ADMIN_SRC, "api", "models.ts"), "管理端生成类型"],
+  ]) {
+    const generated = readFile(file, label);
+    if (!/export type LeaderboardAppearance = \{/.test(generated) || !/appearance: LeaderboardAppearance;/.test(generated)) {
+      fail(`${label} 未同步 LeaderboardAppearance`);
+    }
+  }
+}
+
 //#endregion
 
 console.log("检查数据权威与跨端约定…");
@@ -870,6 +924,7 @@ checkMallLevelScrollCatalog();
 checkAchievementConditionTypes();
 checkAchievementCategories();
 checkAchievementRewardTitle();
+checkLeaderboardAppearance();
 
 if (problems.length === 0) {
   console.log(

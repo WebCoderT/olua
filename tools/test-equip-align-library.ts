@@ -136,7 +136,7 @@ ok("外观对齐画布删掉网格 / 画布框 / 裁剪框 / 地面线 / 手位 
   assert.ok(/const DEFAULT_GUIDES: Guides = \{ display: true, solid: true, itemTop: true \}/.test(page));
 });
 
-// ---- 内观工作台的 200×260 基准框与底边锚点（与客户端 RoleInfoDialog.prefab 同源）----
+// ---- 内观工作台的 200×260 基准框与底边锚点（与客户端 in_show_slot.prefab 同源）----
 const catalog = JSON.parse(readFileSync(path.join(ROOT, "admin/src/data/equip-align.catalog.json"), "utf8")) as {
   inShow: Record<string, unknown> & {
     displayRect: { center: [number, number]; size: [number, number] };
@@ -144,13 +144,19 @@ const catalog = JSON.parse(readFileSync(path.join(ROOT, "admin/src/data/equip-al
   };
 };
 const prefab = JSON.parse(
+  readFileSync(path.join(ROOT, "client/assets/ui/features/role/in_show_slot.prefab"), "utf8"),
+) as Array<Record<string, any>>;
+const roleDialogPrefab = JSON.parse(
   readFileSync(path.join(ROOT, "client/assets/ui/features/role/RoleInfoDialog.prefab"), "utf8"),
 ) as Array<Record<string, any>>;
+const slotMeta = JSON.parse(
+  readFileSync(path.join(ROOT, "client/assets/ui/features/role/in_show_slot.prefab.meta"), "utf8"),
+) as { uuid: string };
 const transformOf = (node: Record<string, any>) =>
   prefab[node._components.find((c: { __id__: number }) => prefab[c.__id__].__type__ === "cc.UITransform").__id__];
 const nodeOf = (name: string) => {
   const index = prefab.findIndex((entry) => entry.__type__ === "cc.Node" && entry._name === name);
-  assert.ok(index >= 0, `RoleInfoDialog.prefab 找不到 ${name}`);
+  assert.ok(index >= 0, `in_show_slot.prefab 找不到 ${name}`);
   return prefab[index];
 };
 const slot = nodeOf("in_show_slot");
@@ -162,6 +168,10 @@ ok("内观基准框尺寸与客户端 in_show_slot 一致（200×260），且清
   assert.deepEqual(catalog.inShow.displayRect.size, slotSize);
   assert.deepEqual(catalog.inShow.displayRect.center, [0, 130]);
   assert.deepEqual(Object.keys(catalog.inShow).sort(), ["baseClothKey", "displayRect", "points"]);
+  assert.ok(
+    roleDialogPrefab.some((entry) => entry.__type__ === "cc.PrefabInfo" && entry.asset?.__uuid__ === slotMeta.uuid),
+    "RoleInfoDialog.prefab 以嵌套实例引用 in_show_slot.prefab",
+  );
 });
 
 ok("通用点位默认含手 / 头 / 脚，按显示区归一化存储、换算往返一致", () => {

@@ -63,16 +63,9 @@ export default class RoleInfoBody extends Component {
   }
 
   // #region 内观与整窗关闭键
+  /** 角色内观槽位（`in_show_slot.prefab` 嵌套实例；裸模 / 衣服 / 武器 / 名字四件静态节点由 RoleInShowView.mountInto 统一取件） */
   @property({ type: Node })
   public inShowSlot: Node | null = null;
-  /** 角色内观：裸模静态内观节点（烘在 in_show_slot 下，运行时由 RoleInShowView 按 role:1 / role:2 后台配置装图与更新尺寸） */
-  @property({ type: Node })
-  public bodyInShowNode: Node | null = null;
-  /** 角色内观：衣服 / 武器节点（烘在 in_show_slot 下，运行时由 RoleInShowView 接管装静态单图） */
-  @property({ type: Node })
-  public clothInShowNode: Node | null = null;
-  @property({ type: Node })
-  public weaponInShowNode: Node | null = null;
   /** 右上角关闭键（`DialogCloseButton.prefab` 实例，编辑器拖入） */
   @property({ type: Node })
   public closeButtonNode: Node | null = null;
@@ -202,9 +195,6 @@ export default class RoleInfoBody extends Component {
       if (!node) missing.push(name);
     };
     check("inShowSlot", this.inShowSlot);
-    check("bodyInShowNode", this.bodyInShowNode);
-    check("clothInShowNode", this.clothInShowNode);
-    check("weaponInShowNode", this.weaponInShowNode);
     check("closeButtonNode", this.closeButtonNode);
     check("jewelryBoxNode", this.jewelryBoxNode);
     if (this.closeButtonNode && !this.closeButton) missing.push("closeButtonNode(需 cc.Button)");

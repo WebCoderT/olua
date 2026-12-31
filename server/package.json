@@ -26,6 +26,7 @@
     "test:e2e:zone-guild": "node --disable-warning=ExperimentalWarning test/e2e-zone-guild.cjs",
     "test:e2e:zone-no-param": "node --disable-warning=ExperimentalWarning test/e2e-zone-no-param.cjs",
     "test:e2e:zone-leaderboard": "node --disable-warning=ExperimentalWarning test/e2e-zone-leaderboard.cjs",
+    "test:e2e:leaderboard-appearance": "node --disable-warning=ExperimentalWarning test/e2e-leaderboard-appearance.cjs",
     "test:e2e:zone-migrate": "node --disable-warning=ExperimentalWarning test/e2e-zone-migrate.cjs",
     "test:e2e:zone-announcement": "node --disable-warning=ExperimentalWarning test/e2e-zone-announcement.cjs",
     "test:e2e:game-mail-broadcast": "node --disable-warning=ExperimentalWarning test/e2e-game-mail-broadcast.cjs",

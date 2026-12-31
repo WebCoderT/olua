@@ -31555,6 +31555,29 @@
           "toZoneId"
         ]
       },
+      "LeaderboardAppearanceDto": {
+        "type": "object",
+        "properties": {
+          "sex": {
+            "type": "string",
+            "description": "性别（\"1\" 男 / \"2\" 女；与客户端 SEX 枚举同形）",
+            "example": "1"
+          },
+          "cloth": {
+            "type": "string",
+            "description": "衣服装备 id（空串 = 未穿，客户端按性别回落默认裸模）"
+          },
+          "weapon": {
+            "type": "string",
+            "description": "武器装备 id（空串 = 未穿）"
+          }
+        },
+        "required": [
+          "sex",
+          "cloth",
+          "weapon"
+        ]
+      },
       "LeaderboardEntryDto": {
         "type": "object",
         "properties": {
@@ -31601,6 +31624,14 @@
           "zoneId": {
             "type": "number",
             "description": "归属区服 id。榜是**分区榜**（#959）：同一份榜里的条目必然同区，这一项留给客户端显示「来自 X 区」"
+          },
+          "appearance": {
+            "description": "公开内观外观（前三名按角色弹窗同口径显示；离线角色同样带）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaderboardAppearanceDto"
+              }
+            ]
           }
         },
         "required": [
@@ -31613,7 +31644,8 @@
           "reborn",
           "combat",
           "kills",
-          "zoneId"
+          "zoneId",
+          "appearance"
         ]
       },
       "LeaderboardPageDto": {

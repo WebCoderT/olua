@@ -102,12 +102,11 @@ check(roleLevelText({ reborn: 0, level: 10, totalLevel: 5 }) === "0转10级[10�
 check(roleLevelText({ reborn: 0, level: 1 }) === "0转1级[1级]", "缺 totalLevel 时按当前等级兜底");
 //#endregion
 
-//#region 2. 六处显示点都走单一出口（谁自己拼「N转」，谁就会漂）
+//#region 2. 所有显示点都走单一出口（谁自己拼「N转」，谁就会漂）
 const displayPoints = [
   ["HUD 信息栏", "client/assets/ui/features/hud/RoleInfoBar.ts", /this\.levelLabel\.string = roleLevelText\(role\);/],
   ["选角角色卡", "client/assets/ui/RoleSelector.ts", /card\.setLevel\(roleLevelText\(role\)\);/],
   ["选角选中弹窗等级", "client/assets/ui/RoleSelector.ts", /this\.selectedRoleLevel\.string = role \? roleLevelText\(role\) : "";/],
-  ["排行榜数值行", "client/assets/ui/features/social/LeaderboardDialog.ts", /roleLevelText\(\{ reborn: entry\.reborn, level: entry\.currentLevel, totalLevel: entry\.level \}\)/],
   ["帮会成员行", "client/assets/ui/features/social/GuildPanel.ts", /roleLevelText\(\{ reborn: item\.reborn, level: item\.level, totalLevel: item\.totalLevel \}\)/],
   ["社交好友行", "client/assets/ui/features/social/SocialDialog.ts", /roleLevelText\(\{ reborn: entry\.reborn, level: entry\.level, totalLevel: entry\.totalLevel \}\)/],
   ["队伍成员行", "client/assets/ui/features/social/PartyDialog.ts", /roleLevelText\(\{ reborn: member\.reborn, level: member\.level, totalLevel: member\.totalLevel \}\)/],

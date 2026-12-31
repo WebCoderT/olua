@@ -130,7 +130,7 @@ function main() {
   check(/computeLocalCombat\(role\)/.test(bar), "RoleInfoBar 战力本地现算");
   check(/computeLocalCombat\(role\)/.test(body), "RoleInfoBody 战力本地现算");
   check(!/role\.combat/.test(bar) && !/role\.combat/.test(body), "显示出口不再读 role.combat");
-  check(/entry\.combat/.test(board), "排行榜仍读榜单 combat（服务端权威）");
+  check(/LEADERBOARD_BOARD\.COMBAT/.test(board) && !/computeLocalCombat/.test(board), "战力榜弹窗只展示服务端战力榜名次（不本地现算）");
 
   console.log("— 五、反证：关键路径删掉必须判红 —");
   // 反证 A：区间两端和改单值（区间键从 RANGE 移除 → 求和里识别不到）

@@ -1,4 +1,4 @@
-import { mountPrefab, placeNode } from "../../helpers/parts/dialog-primitives";
+import { mountPrefab } from "../../helpers/parts/dialog-primitives";
 import { isValid, Node } from "cc";
 import FashionDialog from "../growth-wardrobe/FashionDialog";
 import TitleWardrobeDialog from "../growth-title/TitleWardrobeDialog";
@@ -17,7 +17,6 @@ import { refreshInAlign } from "../../utils/net/ConfigLoader";
 import BaseDialog, { bindRootCloseButton } from "../shell/dialog-kit";
 import RoleInfoBody from "./RoleInfoBody";
 import JewelryBoxDialog from "./JewelryBoxDialog";
-import { hideStaticPreview } from "../../utils/node/NodeTree";
 
 /**
  * 角色信息弹窗
@@ -84,18 +83,13 @@ export default class RoleInfoDialog extends BaseDialog {
 
   /** 建内观并挂进 prefab 的 in_show_slot（位置由 prefab 承载，层级修复 #1089 保留） */
   private createInShow(role: ReturnType<typeof StorageManager.findOnlineRole>) {
-    // 复用 prefab 里三个独立的静态节点：no_cloth_in_show（裸模）/ cloth_in_show（衣服）/ weapon_in_show（武器）；
-    // 裸模是裸模、衣服是衣服、武器是武器，绝不复用；引用不全是编辑器配置错误，fail-fast（#1856 口径）。
-    const bodyNode = this.bodyView?.bodyInShowNode;
-    const clothNode = this.bodyView?.clothInShowNode;
-    const weaponNode = this.bodyView?.weaponInShowNode;
-    if (!bodyNode || !clothNode || !weaponNode) {
-      throw new Error("[role-info] RoleInfoDialog.prefab 缺 no_cloth_in_show / cloth_in_show / weapon_in_show 引用（#1856 fail-fast）");
+    // 只传「槽位 + 数据源」：四件静态节点（裸模 / 衣服 / 武器 / 名字）由 RoleInShowView.mountInto
+    // 统一取件与接管，与排行榜前三名完全同款用法（#1856 fail-fast）。
+    const slot = this.bodyView?.inShowSlot;
+    if (!slot) {
+      throw new Error("[role-info] RoleInfoDialog.prefab 缺 inShowSlot 引用（#1856 fail-fast）");
     }
-    this.inShowView = new RoleInShowView(role, bodyNode, clothNode, weaponNode);
-    placeNode(this.inShowView, 0, 0, 0);
-    hideStaticPreview(this.bodyView?.inShowSlot);
-    (this.bodyView?.inShowSlot ?? this.dialog)?.addChild(this.inShowView);
+    this.inShowView = RoleInShowView.mountInto(slot, role);
   }
 
   /**

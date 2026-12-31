@@ -1,100 +1,61 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
-import { Node, Size, isValid } from "cc";
+import { Node, isValid } from "cc";
 import LeaderboardStore, { LEADERBOARD_BOARD } from "../../core/LeaderboardStore";
-import type { LeaderboardBoard } from "../../core/LeaderboardStore";
-import ZoneStore from "../../core/ZoneStore";
+import BaseDialog, { bindRootCloseButton } from "../shell/dialog-kit";
 
 import LeaderboardFrame from "./LeaderboardFrame";
-import LeaderboardRow from "./LeaderboardRow";
-import { getText } from "../../../configs/texts";
-import { roleLevelText } from "../../core/role-level-text";
-import { clearChildren } from "../../utils/node/NodeTree";
+import RoleInShowView, { type RoleInShowSubject } from "../role/RoleInShowView";
+import { SEX } from "../../../types/role";
 import type { LeaderboardEntry } from "../../utils/net/ApiModels";
-import BaseDialog from "../shell/dialog-kit";
 
 /**
- * 排行榜弹窗（#400：等级 / 战力 / 击杀；#1474 起整个 UI 全部 prefab 化）
+ * 战力榜弹窗（#400；#1474 起 UI 全部 prefab 化，精简后只显示自己排名文字 + 前三名内观）
  *
- * ## 三个页签就是一个弹窗
- * 三个榜是同一批人、同一份快照的三种排法。分成三个入口等于让玩家先想清楚「我要看哪个」，
- * 而实际上他常常是想「我在等级榜第几、在战力榜第几」连着看。
- *
- * ## 底部那一条「我的名次」不是装饰
- * 榜只留前 N 条（服务端 `LEADERBOARD_TOP_N`，默认 100），九百名的人翻不到自己。
- * 服务端 `me` 接口在**全量排序**里算名次，所以底部这一行永远是对的 ——
- * 它也是这个面板里唯一「每个人都一定看得到自己」的地方。
+ * ## 只保留战力榜
+ * 本弹窗固定展示服务端战力榜（`LEADERBOARD_BOARD.COMBAT`）：自己的名次文字按 `me` 接口现算，
+ * 前三名内观按榜单前三条的 `appearance` 显示 —— 与角色弹窗共用同一套 `RoleInShowView`。
+ * 等级榜另做弹窗，不再塞进这里。
  *
  * ## 数据从哪来
- * `LeaderboardStore`（HTTP 拉的，不是帧）：打开面板时按当前页签拉一次，切页签各自拉。
- * 顶部那句「共 N 人上榜 · HH:mm 更新」用服务端返回的 `computedAt` ——
- * 榜一分钟才重算一次，把这件事说出来比让玩家怀疑「我升级了怎么没动」要好。
+ * `LeaderboardStore`（HTTP 拉的，不是帧）：打开时按战力榜拉一次 `page` + `me`，
+ * 两份是同一份服务端快照（一分钟重算一次），避免「名次」和「前三名」对不上。
  *
- * ## UI 拆成四层 prefab（#1474，该拆的拆）
- * - 弹窗外框：`DialogFrame.prefab`（#1386，openFrame 统一走；页脚 #1673 已整体退役）；
- * - 静态骨架：`LeaderboardFrame.prefab`（顶部小结 + 底部「我的名次」条 + 滚动列表，
- *   摆位在 prefab，代码只写文案；滚动视口 Mask/ScrollView + 内容容器 Layout 全烘进 prefab，
- *   代码只往 `frame.listContent` 铺行）；
- * - 页签条：静态锚点烘进 `LeaderboardFrame.prefab`（三颗页签，编辑器可直接改）；
- * - 榜单行：`LeaderboardRow.prefab`（一行一份静态件，尺寸 / 列几何 / 字号 / 颜色全烘死，
- *   运行时按 entries 实例化 N 份，`apply()` 只写 string 与 active 切换）。
- *
- * ## 谁是我
- * 用 `me` 返回的 `entry.roleId` 判断，而不是本地存档里的角色 id：
- * 榜单里「我」的定义应当由服务端给的那一份说了算（切角色 / 离线都一致）。
+ * ## UI 全在 prefab
+ * 整窗本体 `LeaderboardFrame.prefab`（底板 / 标题 / 右上角 `DialogCloseButton` 均烘死，
+ * `openStaticRoot` 直接以本体根为弹窗）；三枚 `in_show_slot` 与 `self` 文字节点由编辑器
+ * 拖入 `LeaderboardFrame` 的 `@property`，TS 只写 string、切 active、播内观，不建任何静态件。
  */
-/** 弹窗布局（#1893 自 configs/layout/dialogs/system.ts 迁入），单组件独享就地内联 */
+/** 弹窗业务文案（整窗尺寸 / 标题 / 底板 / 关闭键全烘在 LeaderboardFrame.prefab） */
 const layout = {
-  name: "leaderboard_dialog",
-  title: "排 行 榜",
-  size: Size.ZERO.clone().set(600, 460),
-  /** 页签条整体与三颗页签的摆位 / 文案全烘在 LeaderboardFrame.prefab，代码只接业务键 */
-  /** 顶部小结（共几人上榜 + 快照时刻；稿 `.rsum` 在页签下居中）——#1474 起摆位与样式在 LeaderboardFrame.prefab，这里只留「刚刚更新」的界线 */
-  summary: {
-    /** 「刚刚更新」的界线（毫秒）：快照比这个还新就不写时分 */
-    freshMs: 60_000,
-  },
-  /** 榜单列表：滚动区（视口 + 内容容器）已烘进 LeaderboardFrame.prefab，这里只留空态文案的宽高 */
-  list: { name: "leaderboard_list", size: Size.ZERO.clone().set(556, 250) },
-  /** 文案 */
   texts: {
-    /** 顶部小结：共 {total} 人上榜 · {updated} 更新 */
-    summary: "共 {total} 人上榜 · {updated} 更新",
-    /** 我的名次：第 {rank} 名 */
-    selfIn: "我的名次：第 {rank} 名",
+    /** 战力榜 · 你的排名 {rank}（{rank} 取服务端 me 接口返回） */
+    selfRank: "战力榜 · 你的排名 {rank}",
     /** 没有名次（没有在线角色 / 还没上榜） */
-    selfOut: "你还没有名次 —— 进游戏后自动上榜",
-    /** 三个榜各自的数值行（同一行里展示另外两个维度，免得玩家来回切页） */
-    levelMeta: "{level} · 战力 {combat} · 击杀 {kills}",
-    combatMeta: "战力 {combat} · {level} · 击杀 {kills}",
-    killsMeta: "{kills} 杀 · {level} · 战力 {combat}",
-    emptyList: "（榜上还没有人 —— 先去打两只怪）",
-    loading: "正在取榜…",
-    failed: "榜单没取到，稍后再试",
-    /** 时刻格式：{time} 更新（今天）/ 不是今天就不显示时分，只写「刚刚更新」 */
-    updatedNow: "刚刚",
-    updatedAt: "{time}",
+    selfOut: "战力榜 · 你还没有名次",
   },
 };
 
 export default class LeaderboardDialog extends BaseDialog {
-  /** 当前页签 */
-  private tab: LeaderboardBoard = LEADERBOARD_BOARD.LEVEL;
-  /** 静态骨架（顶部小结 / 我的名次条 / 列表锚点都在它身上） */
+  /** 静态整窗骨架（自己排名文字与三枚内观槽位都在它身上） */
   private frame: LeaderboardFrame | null = null;
-  /** 滚动列表的内容容器（renderRows 往里铺行） */
-  private listContent: Node | null = null;
   /** LeaderboardStore 订阅（打开期间有效） */
   private unsubscribe: (() => void) | null = null;
+  /** 前三名内观（与角色弹窗同一套 RoleInShowView，按名次顺序复用） */
+  private topInShows: (RoleInShowView | null)[] = [null, null, null];
 
-  /** 打开 / 关闭弹窗（重复点即关闭） */
+  /** 打开 / 关闭弹窗（重复点即关闭；本体即整窗，不再套 DialogFrame 壳） */
   open() {
-    this.openFrame(layout, () => {
-      this.createFrame();
-      this.createTabs();
-      this.unsubscribe = LeaderboardStore.onChange(() => this.render());
-      // 默认停在「等级」：它是玩家最先想到、也最好理解的那个维度
-      this.select(LEADERBOARD_BOARD.LEVEL);
-    });
+    this.openStaticRoot(() => this.build());
+  }
+
+  /** 首次建窗：挂本体 prefab + 绑关闭键 + 拉战力榜，返回整窗根 */
+  private build(): Node {
+    const frame = this.mountBody();
+    this.unsubscribe = LeaderboardStore.onChange(() => this.render());
+    // 每次打开都重拉：榜是分钟级的，缓存旧快照会让玩家怀疑「我战力涨了怎么没动」
+    LeaderboardStore.reload(LEADERBOARD_BOARD.COMBAT);
+    this.render();
+    return frame.node;
   }
 
   /** 关闭弹窗时退订（销毁与清引用在 BaseDialog.close） */
@@ -103,41 +64,30 @@ export default class LeaderboardDialog extends BaseDialog {
       this.unsubscribe();
       this.unsubscribe = null;
     }
+    this.topInShows = [null, null, null];
   }
 
   isOpen(): boolean {
     return !!this.dialog && isValid(this.dialog) && this.dialog.active;
   }
 
-  //#region 静态骨架与页签
+  //#region 整窗骨架
 
-  /** 实例化静态骨架：顶部小结 / 我的名次条 / 滚动列表（prefab 未注入或缺件 = 场景配置错误，抛错暴露） */
-  private createFrame() {
+  /** 挂本体整窗 prefab 并接管关闭键（缺件 fail-fast） */
+  private mountBody(): LeaderboardFrame {
     const prefab = LeaderboardFrame.getPrefab();
     if (!prefab) {
       throw new Error("LeaderboardFrame.prefab 未注入：请确认 Game 场景 Game 组件的 leaderboardFramePrefab 字段已绑定（#1474）");
     }
     const node = mountPrefab(prefab);
     const frame = node.getComponent(LeaderboardFrame);
-    if (!frame || !frame.isComplete()) {
-      throw new Error("LeaderboardDialog: LeaderboardFrame.prefab @property 引用不全（缺 listContent / 滚动区？prefab 被改坏了）");
+    if (!frame || !frame.isComplete() || !frame.closeButton) {
+      node.destroy();
+      throw new Error("LeaderboardDialog: LeaderboardFrame.prefab @property 引用不全（请把根下 DialogCloseButton 与 self 文字节点分别拖入 closeButtonNode / selfLabelNode，并确认 top1~3InShowSlot 均已绑定）");
     }
+    bindRootCloseButton(frame.closeButton, node);
     this.frame = frame;
-    this.body!.addChild(node);
-    // 滚动区（Mask/ScrollView/Layout）与内容容器已烘进 prefab，运行时只往内容容器铺行，不再代码建
-    this.listContent = frame.listContent;
-  }
-
-  /** 页签条已随编辑器精简移除，暂时放置（待 tabsAnchor 恢复时再绑 TabStrip） */
-  private createTabs() {
-    return;
-  }
-
-  private select(board: LeaderboardBoard) {
-    this.tab = board;
-    // 每次切页都把这一页重拉一遍：榜是分钟级的，缓存一份十分钟前的只会误导人
-    LeaderboardStore.reload(board);
-    this.render();
+    return frame;
   }
 
   //#endregion
@@ -147,92 +97,58 @@ export default class LeaderboardDialog extends BaseDialog {
   private render() {
     const frame = this.frame;
     if (!frame || !isValid(frame.node)) return;
-    const state = LeaderboardStore.state(this.tab);
-    this.renderSummary(frame, state.page ? state.page.total : 0, state.page ? state.page.computedAt : 0);
-    this.renderRows(state.page ? state.page.list : [], state.self ? state.self.entry : null);
-    this.renderSelf(frame, state.self ? state.self.rank : 0, state.self ? state.self.entry : null);
+    const state = LeaderboardStore.state(LEADERBOARD_BOARD.COMBAT);
+    const rank = state.self ? state.self.rank : 0;
+    frame.setSelfText(rank > 0 ? layout.texts.selfRank.split("{rank}").join(`${rank}`) : layout.texts.selfOut);
+    this.renderTopInShows(state.page ? state.page.list : []);
   }
 
   /**
-   * 顶部小结：共几人上榜 + 这份快照的时刻
-   *
-   * 前面挂区名（#962）：榜是**按区**的（P3 起全服混排下线），不写区名玩家会以为是全服数据。
-   * 区名取自 `ZoneStore`（选角页换区时写入），拿不到就只写原句 —— 不编一个区名。
+   * 前三名内观：按名次顺序复用三个 `in_show_slot`，走角色弹窗同一套 RoleInShowView
+   * （裸模 + 衣服 + 武器，几何取管理端内观对齐配置）。榜单不足三人时隐藏空槽，
+   * 榜单重算后按新外观键刷新，指纹不变则不重建节点。
    */
-  private renderSummary(frame: LeaderboardFrame, total: number, computedAt: number) {
-    const zone = ZoneStore.currentName();
-    const text = layout.texts.summary
-      .split("{total}")
-      .join(`${total}`)
-      .split("{updated}")
-      .join(this.updatedText(computedAt));
-    frame.setSummaryText(`${zone ? getText("zone_title_prefix", { zone }) : ""}${text}`);
-  }
-
-  /** 名单（空榜 / 加载中 / 失败各有各的文案，不都显示成「空」） */
-  private renderRows(entries: LeaderboardEntry[], self: LeaderboardEntry | null) {
-    const content = this.listContent;
-    if (!content || !isValid(content)) return;
-    clearChildren(content);
-    const state = LeaderboardStore.state(this.tab);
-    if (entries.length === 0) {
-      const text = state.loading ? layout.texts.loading : state.failed ? layout.texts.failed : layout.texts.emptyList;
-      // 空态文字烘在 Frame prefab 的 list_slot 下，和 content 同级，不被 clearChildren 销毁
-      this.frame?.setEmpty(text, true);
-      return;
+  private renderTopInShows(entries: LeaderboardEntry[]) {
+    const frame = this.frame;
+    if (!frame || !isValid(frame.node)) return;
+    const slots = frame.topInShowSlots;
+    for (let i = 0; i < slots.length; i += 1) {
+      const slot = slots[i];
+      const entry = entries[i];
+      if (!entry) {
+        slot.active = false;
+        continue;
+      }
+      slot.active = true;
+      const subject = this.inShowSubjectOf(entry);
+      let view = this.topInShows[i];
+      if (!view || !isValid(view)) {
+        view = RoleInShowView.mountInto(slot, subject);
+        this.topInShows[i] = view;
+      } else {
+        view.refresh(subject);
+      }
     }
-    this.frame?.setEmpty("", false);
-    entries.forEach((entry) => content.addChild(this.createRow(entry, !!self && entry.roleId === self.roleId)));
   }
 
-  /** 一行名次：instantiate LeaderboardRow.prefab 后只写行数据（外观全在 prefab，apply 不再覆写样式） */
-  private createRow(entry: LeaderboardEntry, isMe: boolean) {
-    const prefab = LeaderboardRow.getPrefab();
-    if (!prefab) {
-      throw new Error("LeaderboardRow.prefab 未注入：请确认 Game 场景 Game 组件的 leaderboardRowPrefab 字段已绑定（#1474）");
-    }
-    const node = mountPrefab(prefab);
-    node.name = `leaderboard_row_${entry.roleId}`;
-    node.getComponent(LeaderboardRow)!.apply(`${entry.rank}`, entry.name, this.metaText(entry), isMe);
-    return node;
-  }
-
-  /** 底部固定的「我的名次」条：榜外的人靠它确认自己第几（底板在骨架 prefab，这里只写文案） */
-  private renderSelf(frame: LeaderboardFrame, rank: number, entry: LeaderboardEntry | null) {
-    const text = rank > 0 && entry ? layout.texts.selfIn.split("{rank}").join(`${rank}`) : layout.texts.selfOut;
-    frame.selfRow?.setText(text);
-  }
-
-  /** 数值行：当前榜的那个数放最前面（其余两个也带着，省得来回切页） */
-  private metaText(entry: LeaderboardEntry): string {
-    const template =
-      this.tab === LEADERBOARD_BOARD.COMBAT ? layout.texts.combatMeta : this.tab === LEADERBOARD_BOARD.KILLS ? layout.texts.killsMeta : layout.texts.levelMeta;
-    // 等级统一格式（#2097）：`{level}` 传整串「N转M级[累计T级]」——
-    // 榜单里 `entry.level` 是**累计**（排序口径），显示「N转M级」要用当前等级 `currentLevel`
-    return template
-      .split("{level}")
-      .join(roleLevelText({ reborn: entry.reborn, level: entry.currentLevel, totalLevel: entry.level }))
-      .split("{combat}")
-      .join(`${entry.combat}`)
-      .split("{kills}")
-      .join(`${entry.kills}`);
-  }
-
-  /** 快照时刻：一分钟内说「刚刚」，否则说时分（不显示日期 —— 榜不会隔夜不变） */
-  private updatedText(computedAt: number): string {
-    if (!computedAt || Date.now() - computedAt < layout.summary.freshMs) return layout.texts.updatedNow;
-    const date = new Date(computedAt);
-    // 不写 `padStart`：客户端的 tsconfig lib 没到 ES2017，这里手补零
-    const hh = `${date.getHours()}`.length < 2 ? `0${date.getHours()}` : `${date.getHours()}`;
-    const mm = `${date.getMinutes()}`.length < 2 ? `0${date.getMinutes()}` : `${date.getMinutes()}`;
-    return layout.texts.updatedAt.split("{time}").join(`${hh}:${mm}`);
+  /** 服务端下发的公开外观键与角色名 → RoleInShowView 的最小数据源（与角色弹窗解析路径完全一致） */
+  private inShowSubjectOf(entry: LeaderboardEntry): RoleInShowSubject {
+    const ap = entry.appearance;
+    const worn = (id: string) => (id ? { id } : null);
+    return {
+      name: entry.name ?? "",
+      sex: ap && ap.sex === SEX.GRIL ? SEX.GRIL : SEX.BOY,
+      equipments: {
+        cloth: worn(ap?.cloth ?? ""),
+        weapon: worn(ap?.weapon ?? ""),
+      },
+    };
   }
 
   //#endregion
 
   protected reset() {
-    this.tab = LEADERBOARD_BOARD.LEVEL;
     this.frame = null;
-    this.listContent = null;
+    this.topInShows = [null, null, null];
   }
 }
