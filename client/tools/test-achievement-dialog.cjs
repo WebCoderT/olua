@@ -65,7 +65,7 @@ check(/import AchievementDialog from "..\/growth-wardrobe\/AchievementDialog";/.
 check(/private achievementDialog = new AchievementDialog\(\);/.test(rail), "MapEntryRail 持有成就弹窗实例");
 const bindEntry = bodyOf(rail, "private bindEntry(key: string, node: Node)");
 check(/key === "achievement"[\s\S]*?this\.achievementDialog\.open\(\)/.test(bindEntry), "achievement 按钮点击打开成就弹窗");
-check(!/key === "ranking"/.test(bindEntry), "ranking 按钮仍暂关");
+check(/key === "ranking"[\s\S]*?this\.leaderboardDialog\.open\(\)/.test(bindEntry), "ranking 按钮点击打开排行榜弹窗");
 
 // 二、分类列表全部来自服务端接口，前端零分类文案表
 check(!/["'](全部|等级|转生|战斗力|击杀)["']/.test(texts), "configs/achievement.ts 不存任何分类中文名");

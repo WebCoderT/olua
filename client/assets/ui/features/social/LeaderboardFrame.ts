@@ -1,24 +1,19 @@
-import { _decorator, Component, Label, Node, Prefab } from "cc";
-import { blockClickThrough } from "../../utils/input/UiHit";
-import LeaderboardSelfRow from "./LeaderboardSelfRow";
+import { _decorator, Button, Component, Label, Node, Prefab } from "cc";
 
 const { ccclass, property } = _decorator;
 
 /**
- * 排行榜弹窗的静态骨架组件（#1474，#1406 WardrobeFrame「骨架 prefab + 代码填内容」范式）
+ * 战力榜弹窗的静态整窗骨架（#1474 起骨架 prefab 化；精简后只留自己排名文字 + 前三名内观）
  *
- * 骨架本体是 `ui/features/social/LeaderboardFrame.prefab`（600×540，改版式在编辑器里改），
- * 收纳排行榜弹窗里**不随数据变化的静态件**：
- * - 顶部小结 Label（「共 N 人上榜 · HH:mm 更新」，摆位/字号/颜色在 prefab）；
- * - 底部固定的「我的名次」条（子节点挂 LeaderboardSelfRow 组件画底板）；
- * - 滚动列表（`list_slot` 视口 = Mask + ScrollView，`leaderboard_list_content` = 顶对齐的
- *   纵向 Layout；全部烘进本 prefab，编辑器打开即完整列表）；`listContent` 引用内容容器，
- *   LeaderboardDialog 运行时只 clearChildren 后铺行（#1391 两次教训后已按引擎实际落盘
- *   样本把 Mask/ScrollView 烘进 prefab，不再代码建）。
+ * 根即整窗：底板 / 标题 / 右上角 `DialogCloseButton` 实例与拖动手势全烘在 prefab 里，
+ * 运行时由 `BaseDialog.openStaticRoot` 直接以本体根为弹窗，不再套 DialogFrame / DialogHost 壳。
  *
- * 由 Game 场景的 `Game.leaderboardFramePrefab` 静态注入（DialogFrame 同款，不走 resources.load）；
- * 页签条已作为静态锚点烘进本 prefab（等级 / 战力 / 击杀），TS 只写选中态；
- * 榜单行走 LeaderboardRow.prefab（#1436）—— 该拆的拆开，骨架对内容零假设。
+ * 收纳的静态件（摆位 / 字号 / 颜色全在 prefab，TS 只写 string 与切 active）：
+ * - 右上角关闭键 `closeButtonNode`（`DialogCloseButton.prefab` 实例）；
+ * - 自己排名文字 `selfLabelNode`（`TextLabel.prefab` 实例，样板「战力榜 · 你的排名 128」）；
+ * - 前三名内观槽位 `top1~3InShowSlot`（`in_show_slot.prefab` 实例，按角色弹窗同口径显示裸模 / 衣服 / 武器）。
+ *
+ * 由 Game 场景的 `Game.leaderboardFramePrefab` 静态注入（DialogFrame 同款，不走 resources.load）。
  */
 @ccclass("LeaderboardFrame")
 export default class LeaderboardFrame extends Component {
@@ -33,54 +28,56 @@ export default class LeaderboardFrame extends Component {
     return LeaderboardFrame.prefab;
   }
 
-  /** 顶部小结（共几人上榜 + 快照时刻；文案运行时写，摆位与样式在 prefab） */
+  /** 右上角关闭键（`DialogCloseButton.prefab` 实例，编辑器拖入） */
   @property({ type: Node })
-  public summaryLabelNode: Node | null = null;
-  /** `summaryLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get summaryLabel(): Label | null {
-    return this.summaryLabelNode?.getComponent(Label) ?? null;
+  public closeButtonNode: Node | null = null;
+  /** 关闭键 cc.Button（整窗关闭走统一 DIALOG_CLOSE_EVENT 广播） */
+  public get closeButton(): Button | null {
+    return this.closeButtonNode?.getComponent(Button) ?? null;
   }
-  /** 底部「我的名次」条（子节点组件，画底板 + 收文案） */
-  @property({ type: LeaderboardSelfRow })
-  public selfRow: LeaderboardSelfRow | null = null;
-  /** 列表视口（Mask + ScrollView 已烘在本节点，摆位与尺寸归本节点的 UITransform） */
+
+  /** 自己排名文字（`TextLabel.prefab` 实例，编辑器拖入） */
   @property({ type: Node })
-  public listSlot: Node | null = null;
-  /** 滚动列表的内容容器（Layout 顶对齐，LeaderboardDialog 往里铺行；缺件即拒开） */
-  @property({ type: Node })
-  public listContent: Node | null = null;
+  public selfLabelNode: Node | null = null;
+  /** 自己排名的 Label（样式与摆位全烘在 prefab，运行时只写 string） */
+  public get selfLabel(): Label | null {
+    return this.selfLabelNode?.getComponent(Label) ?? null;
+  }
+
   /**
-   * 空榜 / 加载中 / 失败共用的空态文字（#2213）
+   * 前三名内观槽位（第 1 / 2 / 3 名，按角色弹窗同口径显示裸模 / 衣服 / 武器内观）
    *
-   * 它是 `list_slot` 的直接子节点、与 `listContent` 同级 —— `clearChildren(listContent)`
-   * 只清数据行，不会把这枚静态件删掉。样式与几何烘在 prefab，这里只写文案、切 active。
+   * 三个 `in_show_slot` 实例由编辑器逐项拖入；其内部 `no_cloth_in_show` / `cloth_in_show` /
+   * `weapon_in_show` 是 `in_show_slot.prefab` 的固定静态子结构，运行时按名字取件复用，
+   * 不新建节点、不改样式。
    */
   @property({ type: Node })
-  public emptyNode: Node | null = null;
-  public get emptyLabel(): Label | null {
-    return this.emptyNode?.getComponent(Label) ?? null;
+  public top1InShowSlot: Node | null = null;
+  @property({ type: Node })
+  public top2InShowSlot: Node | null = null;
+  @property({ type: Node })
+  public top3InShowSlot: Node | null = null;
+
+  /** 前三名槽位按名次顺序（1 → 2 → 3） */
+  public get topInShowSlots(): Node[] {
+    return [this.top1InShowSlot, this.top2InShowSlot, this.top3InShowSlot].filter((n): n is Node => !!n);
   }
 
-  protected onLoad() {
-    // 滚动视口在运行时拦鼠标穿透（Mask 只裁剪不拦事件；prefab 里放不了代码，
-    // 原 GameUiHelper.createScrollView 同款，滚动区内的点击不穿透到世界）
-    if (this.listSlot) blockClickThrough(this.listSlot);
-  }
-
-  /** 写顶部小结文案（只写 string，不碰样式） */
-  public setSummaryText(text: string) {
-    if (this.summaryLabel) this.summaryLabel.string = text;
-  }
-
-  /** 空态：只写 string、切 active（几何 / 字号 / 颜色全在 prefab） */
-  public setEmpty(text: string, visible: boolean): void {
-    if (!this.emptyNode || !this.emptyLabel) return;
-    this.emptyNode.active = visible;
-    if (visible) this.emptyLabel.string = text;
+  /** 写自己排名文案（只写 string，不碰样式） */
+  public setSelfText(text: string) {
+    if (this.selfLabel) this.selfLabel.string = text;
   }
 
   /** @property 引用是否齐全（缺一件 LeaderboardDialog 就拒开并抛错暴露 prefab 配置错误） */
   public isComplete(): boolean {
-    return !!(this.summaryLabelNode && this.selfRow && this.listSlot && this.listContent && this.emptyNode && this.emptyLabel);
+    return !!(
+      this.closeButtonNode &&
+      this.closeButton &&
+      this.selfLabelNode &&
+      this.selfLabel &&
+      this.top1InShowSlot &&
+      this.top2InShowSlot &&
+      this.top3InShowSlot
+    );
   }
 }

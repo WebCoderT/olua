@@ -17,7 +17,7 @@ import { RoleLeaderboardRow } from "../../database/rows";
 import { roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
 import { totalLevelOf } from "../../common/utils/rebirth.util";
 import { RolesService } from "../roles/roles.service";
-import { LeaderboardEntryDto, LeaderboardPageDto, LeaderboardQueryDto, LeaderboardSelfDto } from "./dto/leaderboard.dto";
+import { LeaderboardAppearanceDto, LeaderboardEntryDto, LeaderboardPageDto, LeaderboardQueryDto, LeaderboardSelfDto } from "./dto/leaderboard.dto";
 
 /** 一个角色的三个榜共用的「算好的原料」（一次扫描只算一遍战力，三个榜共享） */
 interface ScoredRole {
@@ -34,6 +34,8 @@ interface ScoredRole {
   zoneId: number;
   /** 战斗力（等级不在成长曲线里 / 存档解析失败时为 0 —— 见 `combatOf`） */
   combat: number;
+  /** 公开内观外观（排行榜前三名按角色弹窗同口径显示） */
+  appearance: LeaderboardAppearanceDto;
 }
 
 /** 一个榜的一份快照（物化产物；不可变，重算时整份替换） */
@@ -296,6 +298,7 @@ export class LeaderboardService implements OnApplicationShutdown {
         combat: item.combat,
         kills: item.kills,
         zoneId: item.zoneId,
+        appearance: item.appearance,
       };
       all.push(entry);
       byRole.set(item.roleId, entry);
@@ -330,6 +333,7 @@ export class LeaderboardService implements OnApplicationShutdown {
    * 不该让全区榜一起没了。
    */
   private scoreOf(row: RoleLeaderboardRow): ScoredRole {
+    const data = this.parseStoredData(row.data);
     return {
       roleId: row.id,
       name: row.name,
@@ -341,7 +345,30 @@ export class LeaderboardService implements OnApplicationShutdown {
       reborn: Math.max(0, Math.floor(Number(row.reborn) || 0)),
       kills: Math.max(0, Math.floor(row.kills) || 0),
       zoneId: row.zone_id,
-      combat: this.combatOf(row),
+      combat: this.combatOf(row, data),
+      appearance: this.inShowAppearanceOf(data),
+    };
+  }
+
+  /**
+   * 公开内观外观：与 `player-presence.service.ts::readAppearance` 的 `sx / c / w`
+   * 逐字段同口径 —— 客户端拿到后即可用 `RoleInShowView` 按角色弹窗同款显示。
+   *
+   * 槽位兼容 `{ id }` 与迁移前裸 id；性别兼容数字/字符串，坏档回落男号空装备，
+   * 外观不该因为一条脏存档把整张榜带崩。
+   */
+  private inShowAppearanceOf(data: Record<string, unknown> | null): LeaderboardAppearanceDto {
+    const equipments = (data?.equipments ?? {}) as Record<string, unknown>;
+    const wornId = (slot: string): string => {
+      const entry = equipments[slot];
+      const id = entry && typeof entry === "object" ? (entry as Record<string, unknown>).id : entry;
+      return typeof id === "string" ? id : "";
+    };
+    const sex = data?.sex === "2" || data?.sex === 2 ? "2" : "1";
+    return {
+      sex,
+      cloth: wornId("cloth"),
+      weapon: wornId("weapon"),
     };
   }
 
@@ -352,8 +379,7 @@ export class LeaderboardService implements OnApplicationShutdown {
    * `attrs`，导致「同一角色面板算四维、榜单不算」的口径分裂；还漏了时装。
    * 现在面板 / 榜单 / 成就吃同一份输入与公式，榜单只差「不叠状态倍率」这一点。
    */
-  private combatOf(row: RoleLeaderboardRow): number {
-    const data = this.parseStoredData(row.data);
+  private combatOf(row: RoleLeaderboardRow, data: Record<string, unknown> | null): number {
     if (!data) return 0;
     const summary = summarizeRoleAttributes(roleAttributeSourceOf(row.level, data));
     // computeCombatPower 已在公式出口 floor；这里再夹一次是防御脏档（榜单条目恒为非负整数）

@@ -10,6 +10,7 @@ import { AnnouncementApi, GameMailApi } from "../../utils/net/Api";
 import AnnouncementBoardDialog from "../announcement/AnnouncementBoardDialog";
 import AchievementDialog from "../growth-wardrobe/AchievementDialog";
 import SettingsDialog from "../settings/SettingsDialog";
+import LeaderboardDialog from "../social/LeaderboardDialog";
 import MailDialog from "../social/MailDialog";
 
 const { ccclass } = _decorator;
@@ -28,8 +29,8 @@ const { ccclass } = _decorator;
  * 改静态文案请编辑 prefab 里 `MapEntryButton` 嵌套实例的 Label override。
  *
  * ## 五颗的分工
+ * - `ranking`：打开排行榜弹窗（战力榜自己排名 + 前三名内观，数据全走服务端接口）；
  * - `achievement`：打开成就弹窗（左侧分类与成就数据全由服务端接口下发）；
- * - `ranking`：点击事件暂时关闭（对应弹窗暂不开放；待排行榜入口启用时在 `bindEntry` 恢复绑定）；
  * - `mail` 开消息中心（邮件 + 公告入口，红点跟这颗走）；
  * - `config` 开设置弹窗；
  * - `sound` 切全局声音开关，按钮文字随开关在「声音已开 / 声音已关」间切换（文案在 texts）。
@@ -47,6 +48,8 @@ export default class MapEntryRail extends Component {
   /** 声音按钮的文字（prefab 里那枚 Label，运行时只写两态文本） */
   private soundLabel: Label | null = null;
 
+  /** 排行榜弹窗（小地图下方排行榜按钮打开；数据全走服务端接口） */
+  private leaderboardDialog = new LeaderboardDialog();
   /** 成就弹窗（小地图下方成就按钮打开；数据全走服务端接口） */
   private achievementDialog = new AchievementDialog();
   /** 设置弹窗（全站共享唯一实例，与底栏「设置」/ ESC 同一扇） */
@@ -84,9 +87,10 @@ export default class MapEntryRail extends Component {
     void this.refreshMailUnread();
   }
 
-  /** 按入口 key 绑回调（ranking 暂未绑，点击无反应） */
+  /** 按入口 key 绑回调（五个入口全部有效） */
   private bindEntry(key: string, node: Node) {
-    if (key === "achievement") bindPointerAction(node, () => this.achievementDialog.open(), this);
+    if (key === "ranking") bindPointerAction(node, () => this.leaderboardDialog.open(), this);
+    else if (key === "achievement") bindPointerAction(node, () => this.achievementDialog.open(), this);
     else if (key === smallMapEntries.mailEntry) bindPointerAction(node, () => this.mailDialog.open(), this);
     else if (key === "config") bindPointerAction(node, () => this.settingsDialog.open(), this);
     else if (key === "sound") {
