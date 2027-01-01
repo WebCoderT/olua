@@ -59,10 +59,19 @@
       },
       {
         "__id__": 52
+      },
+      {
+        "__id__": 54
+      },
+      {
+        "__id__": 56
+      },
+      {
+        "__id__": 59
       }
     ],
     "_prefab": {
-      "__id__": 54
+      "__id__": 58
     },
     "_lpos": {
       "__type__": "cc.Vec3",
@@ -1162,6 +1171,42 @@
     "fileId": "9d6VfiAjZCR4tqwgai2Pv7"
   },
   {
+    "__type__": "643b2XPrURNNrXXT/1KeA2V",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 1
+    },
+    "_enabled": true,
+    "__prefab": {
+      "__id__": 55
+    },
+    "_id": ""
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "0aYZA+NshHWpNcpt+2SuFc"
+  },
+  {
+    "__type__": "678d16sDkNDm6TsqDJI5J9H",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 1
+    },
+    "_enabled": true,
+    "__prefab": {
+      "__id__": 57
+    },
+    "_id": ""
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "498Os7PwJAC7xV/q7x6Rsl"
+  },
+  {
     "__type__": "cc.PrefabInfo",
     "root": {
       "__id__": 1
@@ -1177,5 +1222,56 @@
         "__id__": 2
       }
     ]
+  },
+  {
+    "__type__": "1c601xKGkFBCozW4zthuJFJ",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 1
+    },
+    "_enabled": true,
+    "__prefab": {
+      "__id__": 60
+    },
+    "closeButtonNode": {
+      "__id__": 2
+    },
+    "holyRingNode": {
+      "__id__": 10
+    },
+    "holyHandNode": {
+      "__id__": 14
+    },
+    "holyHelmetNode": {
+      "__id__": 18
+    },
+    "holyNecklaceNode": {
+      "__id__": 22
+    },
+    "holyBraceletNode": {
+      "__id__": 26
+    },
+    "holyFingerNode": {
+      "__id__": 30
+    },
+    "holyBootsNode": {
+      "__id__": 34
+    },
+    "holyBeltNode": {
+      "__id__": 38
+    },
+    "holySwordNode": {
+      "__id__": 42
+    },
+    "holyArmorNode": {
+      "__id__": 46
+    },
+    "_id": ""
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "rv4mImAZXRF1B9LcOxNwUQ"
   }
 ]

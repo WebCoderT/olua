@@ -12,7 +12,7 @@ import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
 import { GiftUseDto, GiftUseResultDto } from "./dto/gift-use.dto";
 import { RedPacketUseDto, RedPacketUseResultDto } from "./dto/red-packet-use.dto";
-import { LotteryDrawDto, LotteryDrawResponseDto, LotteryInfoDto } from "./dto/lottery.dto";
+import { ActivityListDto, LotteryDrawDto, LotteryDrawResponseDto, LotteryInfoDto } from "./dto/lottery.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
 import { BagUseBatchDto, BagUseBatchResultDto } from "./dto/bag-use-batch.dto";
@@ -205,6 +205,20 @@ export class RolesController {
   @ApiDataResponse(LotteryInfoDto, { description: "启用中的奖池（按展示顺序）" })
   lotteryInfo(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string): LotteryInfoDto {
     return this.rolesService.lotteryInfo(user.id, id);
+  }
+
+  @Get(":id/activities")
+  @ApiPlayerDoc({
+    operationId: "role.activities",
+    summary: "开启中的客户端活动入口（只读）",
+    description:
+      "只回管理端活动配置里 `enabled = 1` 的活动，按展示顺序；客户端按钮按住 `key` 对上就显示入口。" +
+      "回包还带每个活动关联的启用奖池 id（展示顺序首个），弹窗据此取对应奖池数据。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(ActivityListDto, { description: "开启中的活动入口" })
+  activities(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string): ActivityListDto {
+    return this.rolesService.activities(user.id, id);
   }
 
   @Post(":id/lottery-draw")

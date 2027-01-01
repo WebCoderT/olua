@@ -91,23 +91,6 @@ export const mapEntryRailPrefab = {
 };
 
 /**
- * 活动入口条 prefab 的运行时契约（#1958 拆自 SmallMap.prefab；#2161 单砖拆成 ActEntryButton）
- *
- * 静态骨架固化在 `ui/features/hud/ActStrip.prefab`，作为**独立 HUD 实例**挂 Game.scene：
- * 四颗 `ActEntryButton` 实例（图标位 + 红点，**只有图标没有文字**），图由编辑器里给实例换。
- * 运行时（`ActivityStrip`）只接线：抽奖那颗开 LotteryDialog，其余三颗点了不做任何事。
- */
-export const actStripPrefab = {
-  /** prefab 里的固定节点路径（相对根逐段匹配不递归，#1357 口径；改名要同步这里） */
-  nodes: {
-    /** 开抽奖弹窗的那颗（四颗里最右的「幸运抽奖」；其余三颗是占位，代码不接线） */
-    lotteryTile: "ActLottery",
-    /** 幸运抽奖红点（在母版 ActEntryButton 里叫 ActEntryDot，默认隐藏；由 setLotteryDot 点亮） */
-    lotteryDot: "ActLottery/ActEntryDot",
-  },
-};
-
-/**
  * 小地图 rail 的功能入口清单（#1861 拆自 smallMapLayout：这是数据装配不是视觉样式）。
  * key 是按钮节点名后缀（`map_entry_<key>`，见 `mapEntryRailPrefab.buttonPrefix`），
  * 按钮文字由 prefab 上那颗实例的 Label `_string` override 静态给出（#2160）。

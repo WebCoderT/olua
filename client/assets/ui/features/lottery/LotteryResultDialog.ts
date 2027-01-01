@@ -1,28 +1,21 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
-import { isValid, Size } from "cc";
-import { getText } from "../../../configs/texts";
+import { isValid, Node } from "cc";
 import { getItem } from "../../../configs/items";
-import { getGoodDisplayName } from "../../core/storage/shared";
 import { clearChildren } from "../../utils/node/NodeTree";
 
 import type { LotteryDrawResult } from "../../utils/net/ApiModels";
 import BaseDialog from "../shell/dialog-kit";
 import LotteryResultFrame from "./LotteryResultFrame";
-import LotteryItemCell from "./LotteryItemCell";
+import GoodSlotView from "../base/GoodSlotView";
+import Slot from "../base/Slot";
 import ToneButton from "../base/ToneButton";
 
-/** 独立抽奖结果弹窗（#1989）：640×210，一行最多 10 格，确定关闭 */
-const RESULT_FRAME = {
-  name: "lottery_result_dialog",
-  title: getText("lottery_result_heading"),
-  size: Size.ZERO.clone().set(640, 210),
-};
-
 /**
- * 抽奖获得物品的独立展示弹窗（#1989）
+ * 独立抽奖结果弹窗（#1989）：根即整窗（640×210），一行最多 10 格，确定关闭。
  *
  * 开奖成功后另开本窗，原 LotteryDialog 永远停在奖池页 —— 不在原窗切「本次获得 / 返回」。
- * 结果来自服务端回执，格子复用 LotteryItemCell（概率文案留空）。
+ * 结果来自服务端回执；格子底图由编辑器传入的 `Slot.prefab`（`LotteryResultFrame.cellPrefab`）
+ * 提供，物品内容走 `GoodSlotView`，与奖池展示同口径。
  */
 export default class LotteryResultDialog extends BaseDialog {
   private static current: LotteryResultDialog | null = null;
@@ -46,7 +39,7 @@ export default class LotteryResultDialog extends BaseDialog {
   }
 
   private open() {
-    this.openFrame(RESULT_FRAME, () => this.build());
+    this.openStaticRoot(() => this.build());
   }
 
   protected onClose() {
@@ -60,20 +53,23 @@ export default class LotteryResultDialog extends BaseDialog {
     this.results = [];
   }
 
-  private build() {
+  /** 首次建窗：挂整窗本体 prefab + 绑确定键 + 按回执铺结果格 */
+  private build(): Node {
     const prefab = LotteryResultFrame.getPrefab();
     if (!prefab) throw new Error("LotteryResultDialog.prefab 未注入（#1989）");
     const node = mountPrefab(prefab);
     const frame = node.getComponent(LotteryResultFrame);
     if (!frame || !frame.isComplete()) {
+      node.destroy();
       throw new Error("LotteryResultDialog: prefab @property 引用不全（#1989）");
     }
     this.frame = frame;
-    this.body!.addChild(node);
     frame.confirmButtonNode?.getComponent(ToneButton)?.onTap(() => this.close(), this);
     this.render();
+    return node;
   }
 
+  /** 结果格：底图取编辑器传入的 Slot.prefab，内容由 GoodSlotView 填入（物品与数量均来自服务端回执） */
   private render() {
     const frame = this.frame;
     const grid = frame?.grid;
@@ -85,11 +81,10 @@ export default class LotteryResultDialog extends BaseDialog {
       const good = getItem(prize.goodId);
       const cell = mountPrefab(cellPrefab);
       cell.name = `lottery_result_cell_${prize.goodId}`;
-      cell.getComponent(LotteryItemCell)!.apply(
-        good ? getGoodDisplayName(good) : prize.goodId,
-        getText("lottery_count_suffix", { count: prize.count }),
-        "",
-      );
+      cell.getComponent(Slot)?.setEmpty(false);
+      const goodSlot = GoodSlotView.instantiate();
+      cell.addChild(goodSlot);
+      goodSlot.getComponent(GoodSlotView)?.apply({ good, count: prize.count });
       grid.addChild(cell);
     }
   }

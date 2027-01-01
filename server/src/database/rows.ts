@@ -1603,6 +1603,8 @@ export interface LotteryPoolRow {
   id: string;
   /** 奖池名（运营文案，如「新手福利池」） */
   name: string;
+  /** 关联的客户端活动固定 key（空 = 不挂活动；对应 activity_entries.key） */
+  activity_key: string;
   /** 每抽消耗（绑定元宝，≥ 1） */
   cost_bind_gold: number;
   /** 每角色每日限抽次数（0 = 不限） */
@@ -3089,3 +3091,19 @@ export interface SamsaraCostRow {
 }
 
 //#endregion
+
+/** 客户端活动入口的一行（配置表 `activity_entries`） */
+export interface ActivityEntryRow {
+  /** 活动 id（服务端分配 UUID） */
+  id: string;
+  /** 活动名称（如「魔龙宝藏」） */
+  name: string;
+  /** 固定 key（唯一，与客户端按钮脚本上的 activityKey 对齐） */
+  key: string;
+  /** 1 = 开启（客户端显示入口）；0 = 关闭 */
+  enabled: number;
+  /** 展示顺序（小在前） */
+  sort_order: number;
+  updated_at: number;
+}
+

@@ -189,6 +189,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.ensureColumn("souls", "costs", "TEXT NOT NULL DEFAULT '[]'");
       this.logger.log("souls.costs 已加列（战魂升级所需道具清单，默认 []）");
     }
+    // 奖池挂客户端活动（固定 key）：存量库补空串 = 不挂活动，管理端重新选一次即可
+    if (this.hasTable("lottery_pools") && !this.hasColumn("lottery_pools", "activity_key")) {
+      this.ensureColumn("lottery_pools", "activity_key", "TEXT NOT NULL DEFAULT ''");
+      this.logger.log("lottery_pools.activity_key 已加列（关联客户端活动固定 key，默认空）");
+    }
     if (this.hasTable("roles") && !this.hasColumn("roles", "reborn")) {
       this.ensureColumn("roles", "reborn", "INTEGER NOT NULL DEFAULT 0");
       this.ensureColumn("roles", "reborn_offset", "INTEGER NOT NULL DEFAULT 0");
@@ -1376,11 +1381,25 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at      INTEGER NOT NULL DEFAULT 0
       );
 
+      -- 客户端活动入口：一行 = 一个固定 key 的活动（如「魔龙宝藏」/ mo_long_bao_zang）。
+      -- 管理端只配名称 + 固定 key + 启停；客户端按钮脚本按 key 读开启活动决定显隐。
+      -- 行不 seed，全部由运营在管理端添加。
+      CREATE TABLE IF NOT EXISTS activity_entries (
+        id          TEXT PRIMARY KEY,
+        name        TEXT    NOT NULL DEFAULT '',
+        key         TEXT    NOT NULL UNIQUE,
+        enabled     INTEGER NOT NULL DEFAULT 1,
+        sort_order  INTEGER NOT NULL DEFAULT 0,
+        updated_at  INTEGER NOT NULL DEFAULT 0
+      );
+
       -- 奖池（#1818）：一行 = 一个可抽奖的池子。id 由服务端分配 UUID；
       -- 行不 seed，全部由运营在管理端添加。抽奖结算每次现读库（不进运行时缓存）。
+      -- activity_key = 关联的客户端活动固定 key（空 = 不挂活动；对应 activity_entries.key）。
       CREATE TABLE IF NOT EXISTS lottery_pools (
         id             TEXT PRIMARY KEY,
         name           TEXT    NOT NULL DEFAULT '',
+        activity_key   TEXT    NOT NULL DEFAULT '',
         cost_bind_gold INTEGER NOT NULL DEFAULT 1,
         daily_limit    INTEGER NOT NULL DEFAULT 0,
         enabled        INTEGER NOT NULL DEFAULT 1,
@@ -1390,8 +1409,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
 
       -- 奖池物品（#1818）：一行 = 池子里的一件奖品。主键 (pool_id, good_id) 同池同物品唯一；
       -- 概率 = weight / 池内 Σweight（服务端权威 roll，管理端只配权重不配概率）。
-      -- sort_order / is_grand（#2051）：池内展示顺序（0 起，整份替换时按提交顺序写 0..n-1）
-      -- 与大奖标记（每池最多一行，服务端 50166 兜底）。
+      -- sort_order / is_grand：池内展示顺序（0 起，整份替换时按提交顺序写 0..n-1）
+      -- 与大奖标记（可勾任意多条，客户端只展示这些大奖、不展示小奖；小奖仍参与 roll）。
       CREATE TABLE IF NOT EXISTS lottery_items (
         pool_id    TEXT    NOT NULL,
         good_id    TEXT       NOT NULL,
@@ -4657,6 +4676,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       { table: "teleports", column: "id", domain: "teleports" },
       { table: "world_map_edges", column: "id", domain: "world_map_edges" },
       { table: "dungeons", column: "id", domain: "dungeons" },
+      { table: "activity_entries", column: "id", domain: "activity_entries" },
       { table: "lottery_pools", column: "id", domain: "lottery_pools" },
       { table: "samsara_paths", column: "id", domain: "samsara_paths" },
       { table: "mall_categories", column: "id", domain: "mall_categories" },

@@ -1002,6 +1002,50 @@ function checkGainBroadcast() {
   }
 }
 
+function checkActivityEntries() {
+  const norm = (source) => source.replace(/\r\n/g, "\n");
+  const readFile = (file, label) => norm(read(file, label));
+  const configTables = readFile(path.join(ROOT, "server", "scripts", "lib", "config-tables.cjs"), "配置快照表清单");
+  const [configPart, runtimePart = ""] = configTables.split("const RUNTIME_TABLES");
+  if (!/"activity_entries"/.test(configPart) || /"activity_entries"/.test(runtimePart)) {
+    fail("配置快照表清单未把 activity_entries 归入配置表");
+  }
+  const constants = readFile(path.join(SERVER_SRC, "common", "constants", "activity.ts"), "活动常量");
+  if (!/ACTIVITY_KEY_PATTERN/.test(constants)) {
+    fail("服务端活动固定 key 格式常量缺失");
+  }
+  const adminController = readFile(path.join(SERVER_SRC, "modules", "game-config", "admin-activity.controller.ts"), "管理端活动控制器");
+  const rolesController = readFile(path.join(SERVER_SRC, "modules", "roles", "roles.controller.ts"), "玩家侧角色控制器");
+  const rolesService = readFile(path.join(SERVER_SRC, "modules", "roles", "roles.service.ts"), "角色服务");
+  if (!/operationId: "adminActivity\.list"/.test(adminController) || !/operationId: "role\.activities"/.test(rolesController)) {
+    fail("活动入口管理端 / 玩家侧接口 operationId 未登记");
+  }
+  if (!/this\.activity\.listEnabled\(\)/.test(rolesService)) {
+    fail("玩家侧开启活动未现读 activity_entries.enabled=1");
+  }
+  const api = readFile(path.join(ASSETS, "ui", "utils", "net", "Api.ts"), "客户端 Api");
+  const models = readFile(path.join(ASSETS, "ui", "utils", "net", "ApiModels.ts"), "客户端生成类型");
+  if (!/activities: \(id: string/.test(api) || !/export type ActivityEntryView = \{/.test(models)) {
+    fail("客户端活动入口接口 / 生成类型未同步");
+  }
+  const button = readFile(path.join(ASSETS, "ui", "features", "activity", "ActivityEntryButton.ts"), "活动入口按钮脚本");
+  const manager = readFile(path.join(ASSETS, "ui", "features", "activity", "ActivityEntryManager.ts"), "活动入口控制器");
+  const game = readFile(path.join(ASSETS, "ui", "Game.ts"), "Game.ts");
+  if (!/openWithActivity\(/.test(button) || !/ActivityService\.loadActivities\(\)/.test(manager) ||
+      !/activityEntryButtons/.test(game)) {
+    fail("客户端活动入口按钮 / 控制器 / Game 接线不完整");
+  }
+  const adminPage = readFile(path.join(ADMIN_SRC, "pages", "ActivitiesPage.tsx"), "管理端活动页");
+  const lotteryPage = readFile(path.join(ADMIN_SRC, "pages", "LotteryPoolsPage.tsx"), "管理端奖池页");
+  if (!/activitiesApi\.create/.test(adminPage) || !/activitiesApi\.list/.test(lotteryPage)) {
+    fail("管理端活动页 / 奖池页未接入活动入口接口");
+  }
+  const pkg = readFile(path.join(ROOT, "server", "package.json"), "server/package.json");
+  if (!/"test:e2e:activity-entries"/.test(pkg) || !fs.existsSync(path.join(ROOT, "server", "test", "e2e-activity-entries.cjs"))) {
+    fail("活动入口专项 e2e 缺失或未登记");
+  }
+}
+
 //#endregion
 
 console.log("检查数据权威与跨端约定…");
@@ -1019,6 +1063,7 @@ checkAchievementCategories();
 checkAchievementRewardTitle();
 checkLeaderboardAppearance();
 checkGainBroadcast();
+checkActivityEntries();
 
 if (problems.length === 0) {
   console.log(

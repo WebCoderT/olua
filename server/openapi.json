@@ -952,6 +952,60 @@
         }
       }
     },
+    "/roles/{id}/activities": {
+      "get": {
+        "description": "只回管理端活动配置里 `enabled = 1` 的活动，按展示顺序；客户端按钮按住 `key` 对上就显示入口。回包还带每个活动关联的启用奖池 id（展示顺序首个），弹窗据此取对应奖池数据。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.activities",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "开启中的活动入口",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ActivityListDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "开启中的客户端活动入口（只读）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ActivityListDto"
+        }
+      }
+    },
     "/roles/{id}/lottery-draw": {
       "post": {
         "description": "客户端只说「抽哪个池、抽几次（1 / 10）」，结果、扣费、入包全在服务端；十连逐次独立 roll、可重复，同 id 合并后一次入包。装备基础件在 roll 的那一刻按前后缀掉落权重抽变体（与怪物掉落同口径）。\n\n**一次落库**：限抽占位（并发抢最后一抽整体回滚）→ 扣绑定元宝 → 物品入包。失败路径：20046 奖池不可用（不存在 / 停用 / 没配物品）/ 20047 今日次数已用完 / 20011 绑定元宝不足 / 20012 背包放不下（整单拒绝，不扣钱）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
@@ -4574,6 +4628,7 @@
                 "noble",
                 "exchangeRate",
                 "lotteryPool",
+                "activityEntry",
                 "samsaraPath",
                 "teleport",
                 "world_map",
@@ -4894,6 +4949,7 @@
                 "noble",
                 "exchangeRate",
                 "lotteryPool",
+                "activityEntry",
                 "samsaraPath",
                 "teleport",
                 "world_map",
@@ -7268,6 +7324,347 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/LotteryPoolDetailDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/activities": {
+      "get": {
+        "description": "`keyword` 模糊匹配 id / 名称 / 固定 key。回包带 `poolCount`（关联奖池数）。\n\n**排序**：`sort` 取 `id` / `name` / `key` / `enabled` / `sortOrder` / `updatedAt`，`order` 取 asc / desc（默认按展示顺序升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminActivity.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配 id / 名称 / 固定 key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ActivityEntryPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "活动入口列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ActivityEntryPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/ActivityEntryQueryDto"
+        }
+      },
+      "post": {
+        "description": "- `id` 由服务端分配 UUID；\n- `key` 必须唯一，且与客户端按钮脚本上的 `activityKey` 完全一致（如 `mo_long_bao_zang`）；\n- 固定 key 重复 → 409。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminActivity.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateActivityEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的活动入口",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ActivityEntryDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建活动入口",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ActivityEntryDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/activities/{id}": {
+      "get": {
+        "description": "`id` 不存在 → 404。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminActivity.get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "活动 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "活动入口",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ActivityEntryDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "活动入口详情",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ActivityEntryDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      },
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段。改 `enabled` 立刻影响客户端入口显隐；\n改 `key` 时关联的奖池 `activity_key` 同步迁移（客户端脚本上的 key 也要跟着改）；\nkey 与其它活动重复 → 409；`id` 不存在 → 404。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminActivity.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "活动 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateActivityEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的活动入口",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ActivityEntryDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑活动入口",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ActivityEntryDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "还有奖池挂在这个活动的 key 上时拒绝删除（409），请先到抽奖奖池页把关联改掉。\n\n`id` 不存在 → 404。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminActivity.remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "活动 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveActivityEntryResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除活动入口",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveActivityEntryResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -27623,12 +28020,17 @@
           "chancePct": {
             "type": "number",
             "description": "概率（百分比，两位小数）"
+          },
+          "isGrand": {
+            "type": "boolean",
+            "description": "是否展示在客户端的大奖框里（未勾的小奖仍参与抽奖，只是不展示）"
           }
         },
         "required": [
           "goodId",
           "count",
-          "chancePct"
+          "chancePct",
+          "isGrand"
         ]
       },
       "LotteryPoolViewDto": {
@@ -27641,6 +28043,10 @@
           "name": {
             "type": "string",
             "description": "奖池名"
+          },
+          "activityKey": {
+            "type": "string",
+            "description": "关联的客户端活动固定 key（空 = 不挂活动）"
           },
           "costBindGold": {
             "type": "number",
@@ -27664,16 +28070,25 @@
             "items": {
               "$ref": "#/components/schemas/LotteryItemViewDto"
             }
+          },
+          "grandItems": {
+            "description": "客户端展示的大奖清单（只含勾选了大奖的条目，按展示顺序；概率仍按全量 items 算）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotteryItemViewDto"
+            }
           }
         },
         "required": [
           "id",
           "name",
+          "activityKey",
           "costBindGold",
           "dailyLimit",
           "drawnToday",
           "available",
-          "items"
+          "items",
+          "grandItems"
         ]
       },
       "LotteryInfoDto": {
@@ -27689,6 +28104,43 @@
         },
         "required": [
           "pools"
+        ]
+      },
+      "ActivityEntryViewDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "活动固定 key（与客户端按钮脚本上的 activityKey 对齐）"
+          },
+          "name": {
+            "type": "string",
+            "description": "活动名称"
+          },
+          "lotteryPoolId": {
+            "type": "string",
+            "description": "关联到该活动的启用奖池 id（展示顺序首个；没有则空串）"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "lotteryPoolId"
+        ]
+      },
+      "ActivityListDto": {
+        "type": "object",
+        "properties": {
+          "activities": {
+            "description": "开启中的活动入口（按展示顺序；客户端据此显示对应按钮）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntryViewDto"
+            }
+          }
+        },
+        "required": [
+          "activities"
         ]
       },
       "LotteryDrawResultDto": {
@@ -33377,7 +33829,7 @@
           },
           "content": {
             "type": "string",
-            "description": "模板正文，支持 {role} / {way} / {item} / {count} 四个占位符"
+            "description": "模板正文，支持 {role} / {way} / {item} / {count} / {monster} 五个占位符（{monster} 仅怪物掉落途径有值）"
           },
           "enabled": {
             "type": "boolean",
@@ -33396,7 +33848,7 @@
         "properties": {
           "content": {
             "type": "string",
-            "description": "模板正文，支持 {role} / {way} / {item} / {count}"
+            "description": "模板正文，支持 {role} / {way} / {item} / {count} / {monster}"
           },
           "enabled": {
             "type": "boolean",
@@ -33418,6 +33870,10 @@
           "name": {
             "type": "string",
             "description": "奖池名"
+          },
+          "activityKey": {
+            "type": "string",
+            "description": "关联的客户端活动固定 key（空 = 不挂活动）"
           },
           "costBindGold": {
             "type": "number",
@@ -33447,6 +33903,7 @@
         "required": [
           "id",
           "name",
+          "activityKey",
           "costBindGold",
           "dailyLimit",
           "enabled",
@@ -33536,6 +33993,10 @@
             "type": "string",
             "description": "奖池名"
           },
+          "activityKey": {
+            "type": "string",
+            "description": "关联的客户端活动固定 key（空 = 不挂活动）"
+          },
           "costBindGold": {
             "type": "number",
             "description": "每抽消耗（绑定元宝）"
@@ -33571,6 +34032,7 @@
         "required": [
           "id",
           "name",
+          "activityKey",
           "costBindGold",
           "dailyLimit",
           "enabled",
@@ -33620,6 +34082,10 @@
             "minLength": 1,
             "maxLength": 40
           },
+          "activityKey": {
+            "type": "string",
+            "description": "关联的客户端活动固定 key（空 = 不挂活动；必须已在活动管理里配好）"
+          },
           "costBindGold": {
             "type": "number",
             "description": "每抽消耗（绑定元宝）",
@@ -33663,6 +34129,10 @@
             "description": "奖池名（不传则不改）",
             "minLength": 1,
             "maxLength": 40
+          },
+          "activityKey": {
+            "type": "string",
+            "description": "关联的客户端活动固定 key（空 = 不挂活动；不传则不改；必须已在活动管理里配好）"
           },
           "costBindGold": {
             "type": "number",
@@ -33722,6 +34192,155 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "ActivityEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "活动 id（服务端分配，新建时不用传）"
+          },
+          "name": {
+            "type": "string",
+            "description": "活动名称（如「魔龙宝藏」）"
+          },
+          "key": {
+            "type": "string",
+            "description": "固定 key（与客户端按钮脚本上的 activityKey 一致）"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否开启（客户端据此显示对应入口）"
+          },
+          "sortOrder": {
+            "type": "number",
+            "description": "展示顺序（小在前）"
+          },
+          "poolCount": {
+            "type": "number",
+            "description": "关联到该活动的奖池数"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "key",
+          "enabled",
+          "sortOrder",
+          "poolCount",
+          "updatedAt"
+        ]
+      },
+      "ActivityEntryPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的活动入口",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntryDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "CreateActivityEntryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "活动名称",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "key": {
+            "type": "string",
+            "description": "固定 key（小写字母开头，只含小写字母 / 数字 / 下划线；与客户端按钮脚本上的 activityKey 一致）",
+            "minLength": 1,
+            "maxLength": 64,
+            "example": "mo_long_bao_zang"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否开启（缺省 true）"
+          },
+          "sortOrder": {
+            "type": "number",
+            "description": "展示顺序（缺省排在最后）",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "key"
+        ]
+      },
+      "UpdateActivityEntryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "活动名称（不传则不改）",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "key": {
+            "type": "string",
+            "description": "固定 key（不传则不改；改了要同步奖池与客户端脚本）",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否开启（不传则不改）"
+          },
+          "sortOrder": {
+            "type": "number",
+            "description": "展示顺序（不传则不改）",
+            "minimum": 0
+          }
+        }
+      },
+      "RemoveActivityEntryResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "被删除的活动 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
         ]
       },
       "ConfigAttributeRangeDto": {
@@ -52274,6 +52893,44 @@
           }
         }
       },
+      "ActivityEntryQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配 id / 名称 / 固定 key"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          }
+        }
+      },
       "SamsaraPathQueryDto": {
         "type": "object",
         "properties": {
@@ -52482,6 +53139,7 @@
               "noble",
               "exchangeRate",
               "lotteryPool",
+              "activityEntry",
               "samsaraPath",
               "teleport",
               "world_map",

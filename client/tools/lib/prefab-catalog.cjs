@@ -129,7 +129,7 @@ const FEATURES = {
   NpcShopCardRow: "item",
   AutoUseDialog: "item",
   AutoRecycleDialog: "item",
-  LotteryDialog: "item",
+  mo_long_bao_zang: "item",
   LotteryItemCell: "item",
   LotteryResultDialog: "item",
 
@@ -166,9 +166,6 @@ const FEATURES = {
   SkillRow: "skill",
 
   // HUD
-  /** #2161：单颗活动入口（图标位 lib/SpriteSlot + 红点），三砖共用母版 */
-  ActEntryButton: "hud",
-  ActStrip: "hud",
   AnnouncementMarquee: "hud",
   AutoBattleTip: "hud",
   AutoFightButton: "hud",

@@ -418,9 +418,9 @@ async function startApp() {
 
     //#endregion
 
-    //#region 二·五、顺序与大奖（#2051）：数组顺序 = 展示顺序，每池最多一个大奖
+    //#region 二·五、顺序与大奖（#2051）：数组顺序 = 展示顺序，大奖可勾任意多条
 
-    group("二·五、顺序与大奖：数组顺序落库、玩家侧同序，多枚大奖 409");
+    group("二·五、顺序与大奖：数组顺序落库、玩家侧同序，多枚大奖可同时勾选");
 
     // 权重故意与顺序错开（中间那件权重最高）：证明顺序不再被「权重降序」覆盖
     const orderPool = await api("POST", "admin/lottery/pools", {
@@ -467,7 +467,7 @@ async function startApp() {
     const viewOrder = ((infoOrder.data && infoOrder.data.pools) || []).find((pool) => pool.id === orderPoolId);
     checkEqual(idsOf(viewOrder), `${RP10},${RP100},${RP6}`, "玩家侧下发顺序与管理端一致");
 
-    // 两枚大奖：语义矛盾（玩家端只有一个大奖位），直接 409 且不落库
+    // 多枚大奖：客户端展示框数量 = 勾了大奖的条目数，未勾的小奖仍按权重参与 roll
     const twoGrand = await api("PUT", `admin/lottery/pools/${orderPoolId}/items`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
@@ -478,10 +478,15 @@ async function startApp() {
         ],
       },
     });
-    checkEqual(twoGrand.status, 409, "两件都标大奖 → 409");
-    checkEqual(twoGrand.code, 50166, "码是 50166（与「物品不合法」同一码）");
-    const afterReject = await api("GET", `admin/lottery/pools/${orderPoolId}`, { token: adminToken, zoneId: ADMIN_ZONE });
-    checkEqual(idsOf(afterReject.data), `${RP10},${RP100},${RP6}`, "被拒的请求不改库（清单原样）");
+    checkEqual(twoGrand.code, 0, "两件都标大奖 → 成功（不再限制每池一条）");
+    checkEqual(grandOf(twoGrand.data), "1,1", "回执里两枚都是大奖");
+    const afterMultiGrand = await api("GET", `admin/lottery/pools/${orderPoolId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    checkEqual(grandOf(afterMultiGrand.data), "1,1", "重新读库仍是两枚大奖");
+    const infoMultiGrand = await api("GET", `roles/${roleId}/lottery`, { token: playerToken });
+    const viewMultiGrand = ((infoMultiGrand.data && infoMultiGrand.data.pools) || []).find((pool) => pool.id === orderPoolId);
+    checkEqual(idsOf(viewMultiGrand), `${RP100},${RP6}`, "玩家侧 items 顺序与管理端一致");
+    checkEqual(grandOf(viewMultiGrand), "1,1", "玩家侧 grandItems 只含勾为大奖的两条");
+    checkEqual((viewMultiGrand && viewMultiGrand.grandItems || []).length, 2, "grandItems 长度 = 2（客户端亮两个展示框）");
 
     //#endregion
 

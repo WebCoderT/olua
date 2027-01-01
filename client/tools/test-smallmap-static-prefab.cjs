@@ -39,6 +39,8 @@ try {
   check(!/\bupdate\(\)\s*\{/.test(hud) && /\btick\(\)\s*\{/.test(hud), "update 改名 tick，避免 Component 被双驱动");
   check(/\.bind\(this\.roleDisplay\)/.test(game) && /this\.smallMapNode\.addComponent\(SmallMap\)/.test(game), "Game 组合根 addComponent + bind 接线");
   check(/this\.smallMap\?\.tick\(\)/.test(game) && !/this\.smallMap\?\.update\(\)/.test(game), "Game 每帧驱动改调 tick");
+  // 活动入口条（ActStrip / ActivityStrip）已下线：残留引用会让 Game.ts 编译失败，Canvas 上的 Game 组件变 missing class
+  check(!/ActivityStrip|ActStrip|actStripNode|actStripPrefab|activityStrip/.test(game + "\n" + hudCfg + "\n" + hud), "已删除的 ActStrip 不在 Game / SmallMap / hud 契约中残留");
 
   // 2. 静态件只读引用 + 缺件 fail-fast
   check(/throw new Error\(`\[small-map\] prefab 缺节点/.test(hud), "prefab 缺节点直接抛错");

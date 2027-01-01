@@ -37,6 +37,7 @@ import { MapInstanceRepository } from "../../database/repositories/map-instance.
 // 红包 / 贵族 / 兑换比例（#1798）
 import { RedPacketRepository, RedPacketListOptions } from "../../database/repositories/red-packet.repository";
 import { LotteryRepository, LotteryPoolListOptions } from "../../database/repositories/lottery.repository";
+import { ActivityRepository, ActivityEntryListOptions } from "../../database/repositories/activity.repository";
 import { NobleRepository, NobleListOptions } from "../../database/repositories/noble.repository";
 import { ExchangeRateRepository } from "../../database/repositories/exchange-rate.repository";
 import { MapRepository } from "../../database/repositories/map.repository";
@@ -84,6 +85,7 @@ import { serializeUpgradeLevelReqs } from "../../common/constants/skill-upgrade-
 import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
 import { appearanceKeyProblem } from "../../common/constants/equipment-appearance";
 import { LOTTERY_ENABLED_POOL_MAX, LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
+import { ACTIVITY_KEY_PATTERN } from "../../common/constants/activity";
 import {
   CARD_STAR_MIN, CARD_STAR_MAX, CARD_MATERIAL_COUNT_MAX, CARD_ATTR_KEYS, CARD_ATTR_VALUE_MIN, CARD_ATTR_VALUE_MAX,
   defaultAttrKeyOfQuality, defaultStarValueOfAttrKey,
@@ -237,6 +239,14 @@ import {
   SaveLotteryItemsDto,
   UpdateLotteryPoolDto,
 } from "./dto/lottery.dto";
+import {
+  ActivityEntryDto,
+  ActivityEntryPageDto,
+  ActivityEntryQueryDto,
+  CreateActivityEntryDto,
+  RemoveActivityEntryResultDto,
+  UpdateActivityEntryDto,
+} from "./dto/activity.dto";
 import { ExchangeRateDto, UpdateExchangeRateDto } from "./dto/exchange-rate.dto";
 import {
   CreateTeleportDto,
@@ -403,6 +413,8 @@ export class GameConfigService {
     private readonly nobles: NobleRepository,
     private readonly exchangeRates: ExchangeRateRepository,
     private readonly lottery: LotteryRepository,
+    /** 客户端活动入口（名称 + 固定 key + 启停） */
+    private readonly activity: ActivityRepository,
     /** 回城石目标校验只读 maps 一行（不引 MapService：那个模块反向依赖本模块的接口） */
     private readonly mapsRepo: MapRepository,
     private readonly monstersRepo: MonsterRepository,
@@ -4721,6 +4733,7 @@ export class GameConfigService {
       const row: LotteryPoolRow = {
         id: newUuid(),
         name: dto.name,
+        activity_key: this.assertActivityKey(dto.activityKey),
         cost_bind_gold: dto.costBindGold,
         daily_limit: dto.dailyLimit ?? 0,
         enabled,
@@ -4744,6 +4757,7 @@ export class GameConfigService {
       const row: LotteryPoolRow = {
         ...existing,
         name: dto.name ?? existing.name,
+        activity_key: dto.activityKey === undefined ? existing.activity_key : this.assertActivityKey(dto.activityKey),
         cost_bind_gold: dto.costBindGold ?? existing.cost_bind_gold,
         daily_limit: dto.dailyLimit ?? existing.daily_limit,
         enabled,
@@ -4814,13 +4828,15 @@ export class GameConfigService {
   }
 
   /**
-   * 物品清单校验（#1818 / #2051）：**全对才落库**
+   * 物品清单校验（#1818）：**全对才落库**
    *
-   * 四道闸共用一个码（50166）：物品 id 必须在物品总表里（`itemTypeOf` 认得出 ——
+   * 三道闸共用一个码（50166）：物品 id 必须在物品总表里（`itemTypeOf` 认得出 ——
    * 装备变体 / 药品 / 材料 / 货币道具 / 升级卷轴 / 回城石 / 红包全算）、同池不得重复、
-   * 行数不得超上限（DTO 已拦，这里再兜一道防直调）、**「大奖」每池最多一行**（#2051）。
+   * 行数不得超上限（DTO 已拦，这里再兜一道防直调）。
    * 配一个查不到的 id 等于「配了但抽不出来」，抽奖结算会把它静默跳过 —— 运营看不出任何异常。
-   * 多枚大奖不是「多一个亮点」而是语义矛盾（玩家端只有一个大奖位），所以直接拒、不悄悄归一。
+   *
+   * `isGrand` 现在可勾任意多条（客户端展示框数量 = 勾了大奖的条目数；未勾的小奖不展示，
+   * 但仍按权重参与 roll），不再做「每池最多一条」的限制。
    */
   private assertLotteryItems(items: ReadonlyArray<{ goodId: string; isGrand?: boolean }>): void {
     if (items.length > LOTTERY_ITEMS_PER_POOL_MAX) {
@@ -4837,10 +4853,114 @@ export class GameConfigService {
       }
       seen.add(goodId);
     }
-    const grandCount = items.filter((item) => item.isGrand === true).length;
-    if (grandCount > 1) {
-      throw BizException.conflict(BizCode.LOTTERY_ITEM_INVALID, `每池只能设置一个「大奖」（当前选了 ${grandCount} 条）`);
+  }
+
+  /** 奖池关联的客户端活动 key 校验：空 = 不挂活动；非空必须是活动管理里已配的固定 key */
+  private assertActivityKey(key?: string): string {
+    const value = (key ?? "").trim();
+    if (!value) return "";
+    if (!ACTIVITY_KEY_PATTERN.test(value)) {
+      throw new BizException(BizCode.ACTIVITY_KEY_INVALID, "活动 key 只能由小写字母开头，后接小写字母 / 数字 / 下划线");
     }
+    if (!this.activity.findByKey(value)) {
+      throw BizException.notFound(BizCode.ACTIVITY_NOT_FOUND, `活动「${value}」不存在 —— 请先在活动管理里新增该固定 key`);
+    }
+    return value;
+  }
+
+  //#endregion
+
+  //#region 客户端活动入口
+
+  listActivityEntries(query: ActivityEntryQueryDto): ActivityEntryPageDto {
+    const options: ActivityEntryListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.activity.list(options);
+    const total = this.activity.count(options);
+    const poolCounts = new Map<string, number>();
+    for (const pool of this.lottery.listAll()) {
+      if (pool.activity_key) poolCounts.set(pool.activity_key, (poolCounts.get(pool.activity_key) ?? 0) + 1);
+    }
+    return {
+      list: rows.map((row) => ActivityEntryDto.from(row, poolCounts.get(row.key) ?? 0)),
+      total,
+      page: options.page,
+      size: options.size,
+    };
+  }
+
+  getActivityEntry(id: string): ActivityEntryDto {
+    const row = this.requireActivityEntry(id);
+    const poolCount = this.lottery.listAll().filter((pool) => pool.activity_key === row.key).length;
+    return ActivityEntryDto.from(row, poolCount);
+  }
+
+  createActivityEntry(dto: CreateActivityEntryDto): ActivityEntryDto {
+    if (this.activity.findByKey(dto.key)) {
+      throw BizException.conflict(BizCode.ACTIVITY_KEY_DUPLICATE, `活动固定 key「${dto.key}」已存在`);
+    }
+    const row = {
+      id: newUuid(),
+      name: dto.name,
+      key: dto.key,
+      enabled: dto.enabled === undefined ? 1 : dto.enabled ? 1 : 0,
+      sort_order: dto.sortOrder ?? this.maxActivitySortOrder(),
+      updated_at: Date.now(),
+    };
+    this.activity.insert(row);
+    return this.getActivityEntry(row.id);
+  }
+
+  updateActivityEntry(id: string, dto: UpdateActivityEntryDto): ActivityEntryDto {
+    this.activity.transaction(() => {
+      const existing = this.requireActivityEntry(id);
+      const nextKey = dto.key ?? existing.key;
+      if (nextKey !== existing.key && this.activity.findByKey(nextKey)) {
+        throw BizException.conflict(BizCode.ACTIVITY_KEY_DUPLICATE, `活动固定 key「${nextKey}」已存在`);
+      }
+      const row = {
+        ...existing,
+        name: dto.name ?? existing.name,
+        key: nextKey,
+        enabled: dto.enabled === undefined ? existing.enabled : dto.enabled ? 1 : 0,
+        sort_order: dto.sortOrder ?? existing.sort_order,
+        updated_at: Date.now(),
+      };
+      this.activity.update(row);
+      // 固定 key 改了，已挂到该活动的奖池同步迁移，避免引用悬空
+      if (nextKey !== existing.key) {
+        for (const pool of this.lottery.listAll()) {
+          if (pool.activity_key !== existing.key) continue;
+          this.lottery.update({ ...pool, activity_key: nextKey, updated_at: Date.now() });
+        }
+      }
+    });
+    return this.getActivityEntry(id);
+  }
+
+  removeActivityEntry(id: string): RemoveActivityEntryResultDto {
+    const row = this.requireActivityEntry(id);
+    const used = this.activity.countPoolsByKey(row.key);
+    if (used > 0) {
+      throw BizException.conflict(BizCode.ACTIVITY_IN_USE, `还有 ${used} 个奖池挂在活动「${row.key}」上，请先改掉奖池的活动选择`);
+    }
+    const { changes } = this.activity.remove(id);
+    return { id, removed: changes };
+  }
+
+  private requireActivityEntry(id: string) {
+    const row = this.activity.findById(id);
+    if (!row) throw BizException.notFound(BizCode.ACTIVITY_NOT_FOUND, `活动 ${id} 不存在`);
+    return row;
+  }
+
+  private maxActivitySortOrder(): number {
+    return this.activity.listAll().reduce((max, row) => Math.max(max, row.sort_order + 1), 0);
   }
 
   //#endregion

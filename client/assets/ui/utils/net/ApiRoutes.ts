@@ -298,7 +298,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（31 个接口） */
+  /** role 模块（32 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -330,6 +330,12 @@ export const ApiRoutes = {
      * 全量覆盖 data；id 以路径为准（请求体里的 id 会被忽略）。
      */
     save: (id: string) => `/roles/${encodeURIComponent(id)}`,
+    /**
+     * 开启中的客户端活动入口（只读）（GET /roles/{id}/activities）
+     *
+     * 只回管理端活动配置里 `enabled = 1` 的活动，按展示顺序；客户端按钮按住 `key` 对上就显示入口。回包还带每个活动关联的启用奖池 id（展示顺序首个），弹窗据此取对应奖池数据。
+     */
+    activities: (id: string) => `/roles/${encodeURIComponent(id)}/activities`,
     /**
      * 背包操作：穿戴 / 卸下 / 丢弃 / 整理 / 搬运（#556）（POST /roles/{id}/bag-op）
      *

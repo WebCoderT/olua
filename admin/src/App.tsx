@@ -31,6 +31,7 @@ import { LevelScrollsPage } from "./pages/LevelScrollsPage";
 import { SkillBooksPage } from "./pages/SkillBooksPage";
 import { RedPacketsPage } from "./pages/RedPacketsPage";
 import { LotteryPoolsPage } from "./pages/LotteryPoolsPage";
+import { ActivitiesPage } from "./pages/ActivitiesPage";
 import { SamsaraPathsPage } from "./pages/SamsaraPathsPage";
 import { NoblesPage } from "./pages/NoblesPage";
 import { ExchangeRatePage } from "./pages/ExchangeRatePage";
@@ -336,6 +337,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <RedPacketsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="activities"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <ActivitiesPage />
               </RequirePermission>
             }
           />

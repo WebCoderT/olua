@@ -315,6 +315,20 @@ export const LOTTERY_POOL_SORT: SortSpec<
   defaultOrder: "asc",
 };
 
+/** 客户端活动入口列表：默认按展示顺序升序 */
+export const ACTIVITY_ENTRY_SORT: SortSpec<"id" | "name" | "key" | "enabled" | "sortOrder" | "updatedAt"> = {
+  columns: {
+    id: "id",
+    name: "name",
+    key: "key",
+    enabled: "enabled",
+    sortOrder: "sort_order",
+    updatedAt: "updated_at",
+  },
+  default: "sortOrder",
+  defaultOrder: "asc",
+};
+
 /** 六道轮回（#2148）：默认按晋升链顺序升序，与快照 / 管理端拖拽结果同序 */
 export const SAMSARA_PATH_SORT: SortSpec<"id" | "label" | "sortOrder" | "updatedAt"> = {
   columns: {

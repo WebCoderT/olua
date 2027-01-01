@@ -106,6 +106,39 @@ export const routes = {
      */
     update: (id: string) => `/admin/achievements/${encodeURIComponent(id)}`,
   },
+  /** adminActivity 模块（5 个接口） */
+  adminActivity: {
+    /**
+     * 活动入口列表（GET /admin/activities）
+     *
+     * `keyword` 模糊匹配 id / 名称 / 固定 key。回包带 `poolCount`（关联奖池数）。
+     */
+    list: "/admin/activities",
+    /**
+     * 新建活动入口（POST /admin/activities）
+     *
+     * - `id` 由服务端分配 UUID；
+     */
+    create: "/admin/activities",
+    /**
+     * 删除活动入口（DELETE /admin/activities/{id}）
+     *
+     * 还有奖池挂在这个活动的 key 上时拒绝删除（409），请先到抽奖奖池页把关联改掉。
+     */
+    remove: (id: string) => `/admin/activities/${encodeURIComponent(id)}`,
+    /**
+     * 活动入口详情（GET /admin/activities/{id}）
+     *
+     * `id` 不存在 → 404。
+     */
+    get: (id: string) => `/admin/activities/${encodeURIComponent(id)}`,
+    /**
+     * 编辑活动入口（PATCH /admin/activities/{id}）
+     *
+     * **部分更新**：只改请求体里出现的字段。改 `enabled` 立刻影响客户端入口显隐；
+     */
+    update: (id: string) => `/admin/activities/${encodeURIComponent(id)}`,
+  },
   /** adminAdmin 模块（4 个接口） */
   adminAdmin: {
     /**

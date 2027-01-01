@@ -32,6 +32,9 @@ export class LotteryPoolDto {
   @ApiProperty({ description: "奖池名" })
   name: string;
 
+  @ApiProperty({ description: "关联的客户端活动固定 key（空 = 不挂活动）" })
+  activityKey: string;
+
   @ApiProperty({ description: "每抽消耗（绑定元宝）" })
   costBindGold: number;
 
@@ -54,6 +57,7 @@ export class LotteryPoolDto {
     const dto = new LotteryPoolDto();
     dto.id = row.id;
     dto.name = row.name;
+    dto.activityKey = row.activity_key ?? "";
     dto.costBindGold = row.cost_bind_gold;
     dto.dailyLimit = row.daily_limit;
     dto.enabled = row.enabled === 1;
@@ -156,6 +160,12 @@ export class CreateLotteryPoolDto {
   @MaxLength(LOTTERY_NAME_MAX, { message: `奖池名最长 ${LOTTERY_NAME_MAX} 个字` })
   name: string;
 
+  @ApiPropertyOptional({ description: "关联的客户端活动固定 key（空 = 不挂活动；必须已在活动管理里配好）" })
+  @IsOptional()
+  @IsString({ message: "活动 key 必须是字符串" })
+  @MaxLength(64, { message: "活动 key 最长 64 个字符" })
+  activityKey?: string;
+
   @ApiProperty({ description: "每抽消耗（绑定元宝）", minimum: 1, maximum: LOTTERY_COST_MAX, example: 100 })
   @IsInt({ message: "每抽消耗必须是整数" })
   @Min(1, { message: "每抽消耗必须大于 0" })
@@ -200,6 +210,12 @@ export class UpdateLotteryPoolDto {
   @MinLength(1, { message: "奖池名不能为空" })
   @MaxLength(LOTTERY_NAME_MAX, { message: `奖池名最长 ${LOTTERY_NAME_MAX} 个字` })
   name?: string;
+
+  @ApiPropertyOptional({ description: "关联的客户端活动固定 key（空 = 不挂活动；不传则不改；必须已在活动管理里配好）" })
+  @IsOptional()
+  @IsString({ message: "活动 key 必须是字符串" })
+  @MaxLength(64, { message: "活动 key 最长 64 个字符" })
+  activityKey?: string;
 
   @ApiPropertyOptional({
     description: "每抽消耗（绑定元宝；改完立刻生效，下一次抽奖按新值算）",

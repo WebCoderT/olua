@@ -4,10 +4,10 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 const { ccclass, property } = _decorator;
 
 /**
- * 抽奖结果弹窗的本体契约（#1989）：640×210，一行最多 10 格 + 确定键。
+ * 抽奖结果弹窗的本体契约（#1989）：根即整窗 640×210，一行最多 10 格 + 确定键。
  *
- * 静态件（壳 / 网格容器 / 确定键）烘在 `ui/features/lottery/LotteryResultDialog.prefab`，
- * 几何唯一来源是 `gen-lottery-dialog-prefabs.cjs`；运行时只 instantiate 格子写数据。
+ * 静态件（标题 / 网格容器 / 确定键）烘在 `ui/features/lottery/LotteryResultDialog.prefab`，
+ * 结果格底图由编辑器传入的 `Slot.prefab` 提供；运行时只 instantiate 格底并填 GoodSlotView 数据。
  */
 export const lotteryResultDialogPrefab = {
   name: "LotteryResultDialog",
@@ -15,12 +15,9 @@ export const lotteryResultDialogPrefab = {
     grid: "lottery_result_grid",
     confirmButton: "lottery_result_confirm_button",
   },
-  cell: {
-    name: "LotteryItemCell",
-  },
 };
 
-/** 抽奖结果弹窗本体（壳内组件，由 Game 场景统一注入 prefab） */
+/** 抽奖结果弹窗本体（整窗根组件，由 Game 场景统一注入 prefab） */
 @ccclass("LotteryResultFrame")
 export default class LotteryResultFrame extends Component {
   private static prefab: Prefab | null = null;
@@ -41,7 +38,7 @@ export default class LotteryResultFrame extends Component {
   @property({ type: Node })
   public confirmButtonNode: Node | null = null;
 
-  /** 结果格 prefab（与奖池陈列共用；概率文案留空） */
+  /** 结果格底图 prefab（编辑器传入 Slot.prefab；内容由 GoodSlotView 填充） */
   @property({ type: Prefab })
   public cellPrefab: Prefab | null = null;
 

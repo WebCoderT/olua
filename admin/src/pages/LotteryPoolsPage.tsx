@@ -1,7 +1,7 @@
 import { FilterBar } from "../components/FilterBar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { formatTime, lotteryApi, PERMISSION } from "../api";
-import type { CreateLotteryPool, LotteryPool, LotteryPoolDetail, LotteryPoolPage, SaveLotteryItems, UpdateLotteryPool } from "../api";
+import { activitiesApi, formatTime, lotteryApi, PERMISSION } from "../api";
+import type { ActivityEntry, CreateLotteryPool, LotteryPool, LotteryPoolDetail, LotteryPoolPage, SaveLotteryItems, UpdateLotteryPool } from "../api";
 import { anyPickerOpen } from "../components/pickerStack";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Modal } from "../components/Modal";
@@ -27,6 +27,7 @@ const ENABLED_POOL_MAX = 5;
 /** 池子弹窗里编辑的字段（新建 / 编辑共用；物品清单走独立的「物品」弹窗整份替换） */
 type PoolForm = {
   name: string;
+  activityKey: string;
   costBindGold: number;
   dailyLimit: number;
   enabled: boolean;
@@ -34,7 +35,7 @@ type PoolForm = {
 };
 
 function emptyPoolForm(sortOrder = 0): PoolForm {
-  return { name: "", costBindGold: 100, dailyLimit: 0, enabled: true, sortOrder };
+  return { name: "", activityKey: "", costBindGold: 100, dailyLimit: 0, enabled: true, sortOrder };
 }
 
 /** 物品条目编辑态（新建行缺省：权重 1、发 1 件、不是大奖） */
@@ -74,6 +75,8 @@ export function LotteryPoolsPage() {
   const [size, setSize] = useState(50);
   const [data, setData] = useState<LotteryPoolPage | null>(null);
   const [loading, setLoading] = useState(true);
+  /** 客户端活动选项（在活动管理里维护；奖池通过固定 key 挂到活动） */
+  const [activities, setActivities] = useState<ActivityEntry[]>([]);
 
   /** 池子弹窗状态 */
   const [editing, setEditing] = useState<LotteryPool | null>(null);
@@ -108,6 +111,10 @@ export function LotteryPoolsPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    void activitiesApi.list({ page: 1, size: 100 }).then((page) => setActivities(page.list)).catch(() => {});
+  }, []);
+
   const submitSearch = () => {
     setPage(1);
     setKeyword(draftKeyword.trim());
@@ -137,6 +144,7 @@ export function LotteryPoolsPage() {
     setEditing(item);
     setForm({
       name: item.name,
+      activityKey: item.activityKey ?? "",
       costBindGold: item.costBindGold,
       dailyLimit: item.dailyLimit,
       enabled: item.enabled,
@@ -164,6 +172,7 @@ export function LotteryPoolsPage() {
       if (creating) {
         const body: CreateLotteryPool = {
           name,
+          activityKey: form.activityKey,
           costBindGold: form.costBindGold,
           dailyLimit: form.dailyLimit,
           enabled: form.enabled,
@@ -175,6 +184,7 @@ export function LotteryPoolsPage() {
         // 部分更新：只发弹窗里有的字段（id 不可改，不放进请求体）
         const body: UpdateLotteryPool = {
           name,
+          activityKey: form.activityKey,
           costBindGold: form.costBindGold,
           dailyLimit: form.dailyLimit,
           enabled: form.enabled,
@@ -246,14 +256,9 @@ export function LotteryPoolsPage() {
     });
   };
 
-  /** 大奖单选（#2051）：勾上就顶掉其它行，取消只清自己 —— 服务端对「多于一条」直接 409 */
+  /** 大奖多选：可勾任意多条，客户端有几个展示框就选几个大奖；未勾的小奖不展示但参与 roll */
   const setGrand = (index: number, checked: boolean) => {
-    setItemDrafts((drafts) =>
-      drafts.map((line, lineIndex) => {
-        if (lineIndex === index) return { ...line, isGrand: checked };
-        return checked ? { ...line, isGrand: false } : line;
-      }),
-    );
+    setItemDrafts((drafts) => drafts.map((line, lineIndex) => (lineIndex === index ? { ...line, isGrand: checked } : line)));
   };
 
   const submitItems = async () => {
@@ -320,8 +325,8 @@ export function LotteryPoolsPage() {
         description={
           <>
             一个奖池 = 一组「从已有物品里挑出来的奖品 + 权重」。概率由服务端按权重算（这里只配权重，不配概率），
-            玩家消耗绑定元宝单抽 / 十连，结果与扣费全在服务端。消耗 / 限抽 / 权重改完立刻生效
-            （抽奖结算现读库）；删除只删配置行，玩家限抽计数随天号自然作废。
+            玩家消耗绑定元宝单抽 / 十连，结果与扣费全在服务端。奖池可挂到「客户端活动」，勾选为大奖的条目才会显示在客户端框里，
+            未勾的小奖不展示但仍按权重参与抽奖。
             <span className="text-gold-3">同时最多启用 {ENABLED_POOL_MAX} 个奖池</span>，停用池不占名额。
           </>
         }
@@ -363,6 +368,7 @@ export function LotteryPoolsPage() {
               <tr>
                 <th className={thClass}>id</th>
                 <th className={thClass}>名称</th>
+                <th className={thClass}>客户端活动</th>
                 <th className={thClass}>每抽消耗</th>
                 <th className={thClass}>日限</th>
                 <th className={thClass}>状态</th>
@@ -378,6 +384,13 @@ export function LotteryPoolsPage() {
                   <td className={`${tdClass} font-mono text-xs text-ink-3`}>{item.id}</td>
                   <td className={tdClass}>
                     <span className="block font-medium text-ink-1">{item.name}</span>
+                  </td>
+                  <td className={tdClass}>
+                    {item.activityKey ? (
+                      <Badge tone="gold">{activities.find((act) => act.key === item.activityKey)?.name ?? item.activityKey}</Badge>
+                    ) : (
+                      <span className="text-xs text-ink-4">—</span>
+                    )}
                   </td>
                   <td className={tdClass}>{item.costBindGold.toLocaleString("zh-CN")} 元宝</td>
                   <td className={tdClass}>{item.dailyLimit > 0 ? `${item.dailyLimit} 次/日` : "不限"}</td>
@@ -441,6 +454,17 @@ export function LotteryPoolsPage() {
             <Input value={form.name} placeholder="如「新手福利池」" onChange={(event) => setForm({ ...form, name: event.target.value })} />
           </Field>
 
+          <Field label="客户端活动" hint="选到活动后，客户端开启该活动即显示入口并读取本池大奖；没有活动入口的奖池不挂">
+            <Select value={form.activityKey} onChange={(event) => setForm({ ...form, activityKey: event.target.value })}>
+              <option value="">不挂活动</option>
+              {activities.map((act) => (
+                <option key={act.id} value={act.key}>
+                  {act.name}（{act.key}）
+                </option>
+              ))}
+            </Select>
+          </Field>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="每抽消耗（绑定元宝）" hint="单抽与十连都按这个数 × 次数扣">
               <Input
@@ -485,7 +509,7 @@ export function LotteryPoolsPage() {
         <Modal
           open
           title={<>奖池物品 · {itemsTarget.name}</>}
-          hint={`整份替换：这份清单就是该池全部奖品（删掉一行 = 拿走这件奖品）。拖动左侧手柄调整顺序 —— 玩家端抽奖弹窗按这个顺序摆格子；「大奖」每池只能勾一个（勾新的会顶掉旧的）。装备只列基础件 —— 抽中时按前后缀掉落权重抽档；概率是本地预览，保存后以服务端回执为准。`}
+          hint={`整份替换：这份清单就是该池全部奖品（删掉一行 = 拿走这件奖品）。拖动左侧手柄调整顺序；「大奖」可勾任意多条 —— 客户端展示框只显示勾了大奖的条目，未勾的小奖不展示但仍按权重参与抽奖。装备只列基础件 —— 抽中时按前后缀掉落权重抽档；概率是本地预览，保存后以服务端回执为准。`}
           size="lg"
           onClose={() => {
             if (!anyPickerOpen()) closeItemsDialog();
@@ -567,7 +591,7 @@ export function LotteryPoolsPage() {
                       type="checkbox"
                       className="h-4 w-4 accent-gold"
                       aria-label={`第 ${index + 1} 行设为大奖`}
-                      title="每池只能有一个大奖"
+                      title="勾选后显示在客户端展示框里；可多选，小奖不展示但仍参与抽奖"
                       disabled={!canWrite}
                       checked={item.isGrand}
                       onChange={(event) => setGrand(index, event.target.checked)}
@@ -618,8 +642,8 @@ export function LotteryPoolsPage() {
             )}
           </div>
           <p className="text-xs text-ink-4">
-            共 {itemDrafts.length} 条（上限 {ITEMS_PER_POOL_MAX}）；同池同物品只能出现一次，物品 id 查不到会被服务端 409 拒掉。
-            顺序与大奖都随「保存清单」一起提交；大奖可以留空，勾了两个会被服务端 409 拦下。
+            共 {itemDrafts.length} 条（上限 {ITEMS_PER_POOL_MAX}，其中大奖 {itemDrafts.filter((item) => item.isGrand).length} 条）；同池同物品只能出现一次，物品 id 查不到会被服务端 409 拒掉。
+            顺序与大奖都随「保存清单」一起提交；勾了几条大奖，客户端就展示几个框（小奖不展示但仍参与抽奖）。
           </p>
         </Modal>
       ) : null}
