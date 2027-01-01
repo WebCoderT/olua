@@ -1024,6 +1024,20 @@ export const BizCode = {
    * 或把停用池改成启用时若已满，以此码拒绝。停用池不占名额。
    */
   LOTTERY_ENABLED_POOL_LIMIT: 50174,
+  //#endregion
+
+  //#region 客户端活动入口
+  /** 活动入口不存在（改 / 删一个刚被别人删掉的活动） */
+  ACTIVITY_NOT_FOUND: 50186,
+  /** 活动固定 key 格式不合法（小写字母开头，只含小写字母 / 数字 / 下划线） */
+  ACTIVITY_KEY_INVALID: 50187,
+  /** 活动固定 key 重复（管理端新建 / 改 key） */
+  ACTIVITY_KEY_DUPLICATE: 50188,
+  /** 活动还被奖池引用，不能删 */
+  ACTIVITY_IN_USE: 50189,
+  //#endregion
+
+  //#region 物品冷却
   /**
    * 物品类型冷却中（#2055 建码，#2062 改为按类型分组）
    *

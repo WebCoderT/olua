@@ -41,6 +41,7 @@ export {
   skillBooksApi,
   redPacketsApi,
   lotteryApi,
+  activitiesApi,
   samsaraPathsApi,
   noblesApi,
   exchangeRateApi,

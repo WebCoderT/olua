@@ -64,18 +64,18 @@ export class LotteryRepository {
   insert(row: LotteryPoolRow): void {
     this.db.run(
       `INSERT INTO lottery_pools
-         (id, name, cost_bind_gold, daily_limit, enabled, sort_order, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [row.id, row.name, row.cost_bind_gold, row.daily_limit, row.enabled, row.sort_order, row.updated_at],
+         (id, name, activity_key, cost_bind_gold, daily_limit, enabled, sort_order, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.name, row.activity_key ?? "", row.cost_bind_gold, row.daily_limit, row.enabled, row.sort_order, row.updated_at],
     );
   }
 
   update(row: LotteryPoolRow): { changes: number } {
     return this.db.execute(
       `UPDATE lottery_pools SET
-         name = ?, cost_bind_gold = ?, daily_limit = ?, enabled = ?, sort_order = ?, updated_at = ?
+         name = ?, activity_key = ?, cost_bind_gold = ?, daily_limit = ?, enabled = ?, sort_order = ?, updated_at = ?
        WHERE id = ?`,
-      [row.name, row.cost_bind_gold, row.daily_limit, row.enabled, row.sort_order, row.updated_at, row.id],
+      [row.name, row.activity_key ?? "", row.cost_bind_gold, row.daily_limit, row.enabled, row.sort_order, row.updated_at, row.id],
     );
   }
 

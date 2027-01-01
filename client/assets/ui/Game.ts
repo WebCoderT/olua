@@ -10,7 +10,6 @@ import RoleInfoBar from "./features/hud/RoleInfoBar";
 import MonsterInfoPanel from "./features/map-world/MonsterInfoPanel";
 import MonsterSelectIndicator from "./features/map-world/MonsterSelectIndicator";
 import SmallMap from "./features/map-preview/SmallMap";
-import ActivityStrip from "./features/hud/ActivityStrip";
 import MapEntryRail from "./features/hud/MapEntryRail";
 import AnnouncementMarquee from "./features/hud/AnnouncementMarquee";
 import QuestTracker from "./features/hud/QuestTracker";
@@ -49,7 +48,7 @@ import GuildBody from "./features/social/GuildBody";
 import MailBody from "./features/social/MailBody";
 import CardCollectionBody from "./features/card/CardCollectionBody";
 import MallBody from "./features/mall/MallBody";
-import LotteryFrame from "./features/lottery/LotteryFrame";
+import ActivityEntryManager from "./features/activity/ActivityEntryManager";
 import LotteryResultFrame from "./features/lottery/LotteryResultFrame";
 import NpcShopBody from "./features/mall/NpcShopBody";
 import NpcDialog from "./features/npc/NpcDialog";
@@ -197,10 +196,6 @@ export class Game extends Component {
    */
   @property({ type: Node })
   mapEntryRailNode: Node | null = null;
-
-  /** 活动入口条（#1958 拆自 SmallMap：小地图上方一行，实例住在 Game.scene） */
-  @property({ type: Node })
-  actStripNode: Node | null = null;
 
   /** 底部栏（#1361 底衬锚点 + 七个子组件挂点；#1829 起实例住在 Game.scene） */
   @property({ type: Node })
@@ -569,11 +564,13 @@ export class Game extends Component {
   npcShopDialogPrefab: Prefab | null = null;
 
   /**
-   * 抽奖弹窗**本体** prefab（#1818）：小结 + 余额胶囊 + 页签锚点 + 奖品滚动列表 +
-   * 空态 + 页脚三件。奖池页签与奖品行仍运行时生成。start 时注入给 LotteryFrame。
+   * 客户端活动入口按钮（编辑器把挂了 ActivityEntryButton 的按钮节点拖进来，如 mo_long_bao_zang）
+   *
+   * 每个按钮自带固定 activityKey 与专属弹窗 prefab；Game 启动时交给 ActivityEntryManager
+   * 读后台开启活动决定显隐与点击打开哪个弹窗。新增活动只需多拖一个按钮，不需要改 Game.ts。
    */
-  @property({ type: Prefab })
-  lotteryDialogPrefab: Prefab | null = null;
+  @property({ type: [Node] })
+  activityEntryButtons: Node[] = [];
 
   /** 抽奖结果独立弹窗 prefab（#1989）：一行最多 10 格 + 确定键，start 时注入给 LotteryResultFrame。 */
   @property({ type: Prefab })
@@ -632,10 +629,10 @@ export class Game extends Component {
   private roleInfoBar: RoleInfoBar | null = null;
   /** 小地图（右上角：地图名称/世界坐标/角色黑点/附近怪物红点） */
   private smallMap: SmallMap | null = null;
-  /** 活动入口条（#1958：小地图上方一行，三砖接线与红点在 ActivityStrip） */
-  private activityStrip: ActivityStrip | null = null;
   /** 功能入口条（#2160：小地图下方一行，五颗按钮接线与红点在 MapEntryRail） */
   private mapEntryRail: MapEntryRail | null = null;
+  /** 客户端活动入口控制器（按后台开启活动显隐按钮、打开活动专属弹窗） */
+  private activityEntryManager: ActivityEntryManager | null = null;
   /** 任务追踪栏（左侧常驻，进行中的任务与进度；点一下开任务面板） */
   private questTracker: QuestTracker | null = null;
   /** 公告跑马灯（#1955：顶部满宽；收到播放帧滚一遍，客户端零存储） */
@@ -746,8 +743,6 @@ export class Game extends Component {
     MailBody.setPrefab(this.mailDialogPrefab);
     CardCollectionBody.setPrefab(this.cardCollectionDialogPrefab);
     MallBody.setPrefab(this.mallDialogPrefab);
-    // 抽奖（#1818）：静态件在 prefab，奖池页签 / 奖品行仍运行时生成
-    LotteryFrame.setPrefab(this.lotteryDialogPrefab);
     // 抽奖结果独立弹窗（#1989）：开奖后另开展示窗，原抽奖窗停在奖池页
     LotteryResultFrame.setPrefab(this.lotteryResultDialogPrefab);
     // NPC 商店（#1820 设计稿）：静态件在 prefab，货单 / 购买链路接入后由调用方填数据
@@ -1067,11 +1062,9 @@ export class Game extends Component {
     this.mapEntryRail = this.mapEntryRailNode.addComponent(MapEntryRail);
     this.mapEntryRail.bind();
     LayerManager.addToUILayer(this.mapEntryRailNode);
-    /** 活动入口条（#1958：小地图上方一行，独立 HUD 实例；第一砖开抽奖、锁定砖弹提示） */
-    if (!this.actStripNode) throw new Error("[Game] Game.scene 未绑定 actStripNode（ActStrip.prefab 实例）");
-    this.activityStrip = this.actStripNode.addComponent(ActivityStrip);
-    this.activityStrip.bind();
-    LayerManager.addToUILayer(this.actStripNode);
+    // 客户端活动入口（后台开启哪些活动就显示哪些按钮；按钮与专属弹窗由编辑器拖入）
+    this.activityEntryManager = new ActivityEntryManager(this.activityEntryButtons);
+    this.activityEntryManager.bind();
     // 公告跑马灯（#1955）：顶部满宽常驻实例，默认隐藏；收到播放帧才滚一遍，客户端零存储。
     // 首帧可能在实例创建前到达（sink 已先接好）——那种帧被可选链丢弃，属正常（重连也不补播）。
     if (!this.announcementMarqueeNode) throw new Error("[Game] Game.scene 未绑定 announcementMarqueeNode（AnnouncementMarquee.prefab 实例）");
@@ -1287,10 +1280,11 @@ export class Game extends Component {
     // 公告跑马灯（#1955）：停掉在途 tween（节点随 UI 层一起销毁）；不写任何存储，无状态可清
     this.announcementMarquee?.dispose();
     this.announcementMarquee = null;
-    // 活动入口条（#1958）：节点随 UI 层一起销毁；接线与红点无外部资源，引用清掉即可
-    this.activityStrip = null;
-    // 功能入口条（#2160）：同理，弹窗与红点都跟着节点走，无外部订阅要退
+    // 功能入口条（#2160）：弹窗与红点都跟着节点走，无外部订阅要退
     this.mapEntryRail = null;
+    // 客户端活动入口：按钮节点随 UI 层一起销毁，清控制器引用
+    this.activityEntryManager?.dispose();
+    this.activityEntryManager = null;
     RealtimeClient.onStatusChange = null;
     // 切图重载（2026-12-16）：保活标记命中时不断连 —— stop() 的 close 会让服务端清空状态，
     // 换张图不该丢 buff。其余场景态照常清理，socket 跨场景留着，新场景 start() 幂等复用。

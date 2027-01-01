@@ -41,6 +41,8 @@
  */
 const CONFIG_TABLES = Object.freeze([
   "achievements",
+  // 客户端活动入口（名称 + 固定 key + 启停）：按钮显隐与活动弹窗的权威来源，跟 git 走
+  "activity_entries",
   // 物品获取播报模板（管理端公告模块按途径配置；跟 git 走，导入后各机器播报文案一致）
   "announcement_templates",
   "audio_settings",

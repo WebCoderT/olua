@@ -1,315 +1,189 @@
 import { mountPrefab } from "../../helpers/parts/dialog-primitives";
-import { isValid, Node, Size } from "cc";
-import TabView from "../base/Tab";
-import LotteryFrame from "./LotteryFrame";
-import LotteryItemCell from "./LotteryItemCell";
-import { getText } from "../../../configs/texts";
+import { isValid, Node, Prefab } from "cc";
+import BaseDialog, { bindRootCloseButton } from "../shell/dialog-kit";
+import AnimationHelper from "../../helpers/AnimationHelper";
+import GoodSlotView from "../base/GoodSlotView";
+import Slot from "../base/Slot";
+import LotteryFrame, { LOTTERY_SLOT_COUNT } from "./LotteryFrame";
 import { getItem } from "../../../configs/items";
-import { getGoodDisplayName } from "../../core/storage/shared";
 import LotteryService from "../../core/storage/lottery-service";
 import RoleCache from "../../core/storage/role-cache";
 import { updateRoleUi } from "../../core/storage/ui-bridge";
 import RoleUIManager from "../../core/RoleUIManager";
 
 import type { LotteryPoolView } from "../../utils/net/ApiModels";
-import BaseDialog from "../shell/dialog-kit";
 import LotteryResultDialog from "./LotteryResultDialog";
 
 /**
- * openFrame 外壳入参（原 configs/layout/dialogs/economy.ts 的 lotteryDialogLayout，#1875 内联）
+ * 背景动画帧（resources 下 plist 路径，不含扩展名）与循环片段参数
  *
- * 静态件（小结 / 余额胶囊 / 滚动列表 / 空态 / 页脚四件）已烘进 `LotteryDialog.prefab`
- * （几何真相在 gen-lottery-dialog-prefabs.cjs 的快照常量），运行时只需要外壳三样：
- * 名字、标题（texts.ts 单一真相）、尺寸。
+ * 帧动画唯一入口是 AnimationHelper；根节点的 640×360 几何、首帧 Sprite、
+ * Draggable / DialogFocusRaise 与背景帧率（LotteryFrame.backgroundFrameRate）
+ * 全烘在活动专属 prefab，这里只播帧、绑事件。
  */
-const LOTTERY_FRAME = {
-  name: "lottery_dialog",
-  title: getText("lottery_dialog_title"),
-  size: Size.ZERO.clone().set(760, 460),
-  /** 每页陈列的奖品数（#2031 分页：100 条的池分 5 页，全部可达；概率仍按全量算） */
-  pageSize: 20,
-};
+const BACKGROUND_ANIMATION = "ui/bgs/plist/sfx_700406_0";
+const BACKGROUND_CLIP = "lottery_background";
 
 /**
- * 抽奖弹窗（#1818）
+ * 活动抽奖弹窗（TS 通用可复用，prefab 按活动 key 专属）
  *
- * 奖池 = 运营在管理端配的多份 `lottery_pools` 行（启用且有奖品才下发），
- * 奖品概率（chancePct）与今日已抽次数（drawnToday）都是服务端算好的视图字段，
- * 本类只做陈列与请求，**零决策**：
- * - 页签：prefab 里按当前启用池数烘好静态页签，TS 按后台池名写文案，点页签切池；
- * - 网格：当前池的奖品密排陈列（LotteryItemCell.prefab 56×94 格 + GRID Layout 自动换列）；
+ * 整窗形态（根即整窗，背景是 9 帧循环动画）：尺寸 / 底板 / 右上角关闭键 /
+ * 背景动画首帧 / 拖拽与置顶全烘在 `mo_long_bao_zang.prefab`，TS 不传 name / title / size，
+ * 也不覆写静态外观；打开即播背景动画，关闭时停掉在途状态。
+ *
+ * 活动按钮 `ActivityEntryButton` 把专属 prefab 与 `activityKey` 传进来（`openWithActivity`），
+ * 本类按 key 从服务端奖池清单里挑出该活动对应的池：
+ * - **只展示服务端算好的 `grandItems`**（管理端勾了大奖的条目）—— 15 个静态 Slot 框，
+ *   勾几条就亮几个，多余框隐藏；小奖不展示，但仍按权重参与服务端 roll；
  * - 开奖：单抽 / 十连都在服务端结算（扣费、入包、限抽占位一次落库），回执带
  *   「奖品 + 扣费后余额 + 发奖后背包 + 修订号」，本地以回执为准整体替换 ——
  *   失败（余额不足 / 次数用完 / 池不可用）提示由请求层弹，余额与背包不动；
  *   成功后另开独立 `LotteryResultDialog` 展示物品，**本窗永远停在奖池页**（#1989）；
- *   重开弹窗总是回到池视图。
  *
- * 实例由使用方（BottomBar）创建持有，不导出全局单例。
+ * 实例由使用方（活动按钮）创建持有，不导出全局单例。
  */
 export default class LotteryDialog extends BaseDialog {
-  /**
-   * 关闭只隐藏：骨架 / 页签条 / 一页格子都留着，重开只重拉奖池数据。
-   * 场景切换把 UI 层销毁后 openFrame 仍会全量重建。
-   */
-  protected retainDialogOnClose = true;
-
-  /** 静态骨架（prefab 未注入 = 场景配置错误，抛错暴露，LeaderboardFrame 同款） */
+  /** 活动按钮传进来的专属 prefab（未传时回落 LotteryFrame.getPrefab()） */
+  private prefabOverride: Prefab | null = null;
+  /** 活动固定 key（空串 = 兼容旧通用抽奖：取服务端排序首个可用池） */
+  private activityKey = "";
+  /** 静态骨架（prefab 未注入 = 场景配置错误，抛错暴露，AchievementDialog 同款） */
   private frame: LotteryFrame | null = null;
-  /** 奖池分类页签条（lib/Tab.prefab 的 TabView 组件；按数据铺页签） */
-  private tabView: TabView | null = null;
   /** 奖池（打开时拉一次；服务端已按 sort_order 排好序） */
   private pools: LotteryPoolView[] = [];
-  /** 当前池 id（页签键 = 池 id 的字符串形式） */
+  /** 当前池 id（活动对应池，开奖时原样传给服务端） */
   private activePoolId = "";
-  /** 当前页（#2031 分页：切池重置到第一页；页码夹进 [0, pageCount-1]） */
-  private page = 0;
-  /** 奖品格子池：一次建满 pageSize，切池 / 翻页只填数据不重建 */
-  private cells: Node[] = [];
   /** 打开次数：异步奖池回执只认最后一次打开 */
   private refreshSeq = 0;
   /** 开奖请求在途标记（防连点：一次开奖是「占位 + 扣钱 + 落库」事务，重复点击只多弹一次失败） */
   private drawing = false;
 
-  /** 打开弹窗（重复点即关闭） */
+  /**
+   * 以活动专属 prefab 与固定 key 打开（活动入口按钮调用）
+   *
+   * 活动 key 决定取哪个奖池，prefab 决定弹窗外观；TS 逻辑在多个活动间复用。
+   */
+  openWithActivity(prefab: Prefab, activityKey: string) {
+    this.prefabOverride = prefab;
+    this.activityKey = activityKey;
+    this.open();
+  }
+
+  /** 打开弹窗（重复点即关闭；本体 prefab 即整窗） */
   open() {
-    this.openFrame(LOTTERY_FRAME, () => this.build(), () => this.reopen());
+    this.openStaticRoot(() => this.build());
   }
 
-  /** 复用缓存弹窗：重拉奖池，格子只填数据 */
-  private reopen() {
-    this.refreshSeq += 1;
-    this.drawing = false;
-    this.page = 0;
-    this.render();
-    void this.loadPools(this.refreshSeq);
-  }
-
-  /** 关闭弹窗：只清在途标记；节点与格子池留给下次重开 */
+  /** 关闭弹窗：停掉背景动画状态、清在途标记；节点随整窗销毁 */
   protected onClose() {
     this.drawing = false;
+    if (this.dialog && isValid(this.dialog)) AnimationHelper.stopTree(this.dialog);
   }
 
   /** 弹窗节点已失效（场景切换）时清引用，下次打开按全量重建走 */
   protected reset() {
     this.frame = null;
-    this.tabView = null;
     this.pools = [];
     this.activePoolId = "";
-    this.page = 0;
-    this.cells = [];
     this.drawing = false;
   }
 
   //#region 组装
 
-  /** 组装：静态骨架 + 页签条 + 拉奖池数据首绘（数据没到时列表空着，到了重绘） */
-  private build() {
-    const prefab = LotteryFrame.getPrefab();
+  /** 首次建窗：挂本体 prefab + 播背景动画 + 接管关闭键 + 绑两键 + 拉奖池数据首绘 */
+  private build(): Node {
+    const prefab = this.prefabOverride;
     if (!prefab) {
-      throw new Error("LotteryFrame.prefab 未注入：请确认 Game 场景 Game 组件的 lotteryDialogPrefab 字段已绑定（#1818）");
+      throw new Error("活动抽奖弹窗 prefab 未注入：请确认 ActivityEntryButton.dialogPrefab 已绑定");
     }
     const node = mountPrefab(prefab);
     const frame = node.getComponent(LotteryFrame);
-    if (!frame || !frame.isComplete()) {
-      throw new Error("LotteryDialog: prefab @property 引用不全（LotteryFrame.prefab 被改坏了？#1818）");
+    if (!frame || !frame.isComplete() || !frame.closeButton) {
+      node.destroy();
+      throw new Error("活动抽奖弹窗: prefab @property 引用不全或 15 个 Slot 框缺失（请确认 closeButtonNode / drawOneButtonNode / drawTenButtonNode / lottery_list_scroll 下 Slot…Slot-014 已绑定）");
     }
     this.frame = frame;
-    this.body!.addChild(node);
-    // 页脚三键
+    bindRootCloseButton(frame.closeButton, node);
+    // 背景动画直接播在根节点（根自带 Sprite 与 640×360 UITransform），帧率由 prefab 传入
+    AnimationHelper.playLoopAtlas(BACKGROUND_CLIP, node, BACKGROUND_ANIMATION, frame.backgroundFrameRate);
+    // 开奖两键
     frame.drawOneButton?.onTap(() => void this.draw(1), this);
     frame.drawTenButton?.onTap(() => void this.draw(10), this);
-    // 翻页行（#2031：每页 20 条）
-    frame.prevPageButton?.onTap(() => this.renderPage(this.page - 1), this);
-    frame.nextPageButton?.onTap(() => this.renderPage(this.page + 1), this);
-    // 数据没到前先按空态收干净（#1988：打开瞬间就是「暂无可用奖池」，不闪默认骨架）
+    // 数据没到前先收干净（不闪默认骨架）
     this.render();
-    // 奖池异步拉（不阻塞打开；拉到才铺页签与列表，失败 = 空态提示）
+    // 奖池异步拉（不阻塞打开；拉到才铺列表，失败 = 空态）
     this.refreshSeq += 1;
     void this.loadPools(this.refreshSeq);
+    return node;
   }
 
-  /** 拉一次奖池（失败保持空态提示，不给假数据） */
+  /** 拉一次奖池（失败保持空态，不给假数据） */
   private async loadPools(seq = this.refreshSeq) {
     const info = await LotteryService.loadLottery();
     if (seq !== this.refreshSeq || !this.frame || !isValid(this.frame.node)) return;
     this.pools = info?.pools ?? [];
-    this.activePoolId = this.pools[0]?.id ?? "";
-    this.applyTabs();
+    // 活动 key 非空时只认挂到该活动的池；无页签形态取首个可用池
+    const candidates = this.activityKey
+      ? this.pools.filter((row) => row.activityKey === this.activityKey)
+      : this.pools;
+    const pool = candidates.find((row) => row.available !== false) ?? candidates[0];
+    this.activePoolId = pool?.id ?? "";
     this.render();
-  }
-
-  /** 分类页签：把真实奖池交给 lib/Tab 组件铺页签（尺寸 / 两态外观全在 prefab） */
-  private applyTabs() {
-    const tabView = this.frame?.tabView ?? this.tabView;
-    if (!tabView || !isValid(tabView.node)) return;
-    this.tabView = tabView;
-    if (!tabView.isComplete()) throw new Error("LotteryDialog: Tab.itemPrefab 未绑定（请在编辑器里绑 TabItem.prefab）");
-    tabView.setup({
-      keys: this.pools.map((pool) => `${pool.id}`),
-      texts: this.pools.map((pool) => pool.name),
-      active: `${this.activePoolId}`,
-      onSelect: (key) => this.selectPool(key),
-    });
-  }
-
-  /** 切到某奖池：换页签高亮 + 回到第一页（原窗始终是池视图，#1989） */
-  private selectPool(poolId: string) {
-    if (this.activePoolId === poolId) return;
-    this.activePoolId = poolId;
-    this.page = 0;
-    this.refreshTabs();
-    this.render();
-  }
-
-  /** 页签高亮：只重画选中态（TabView.paint 内部切 tone，不重建） */
-  private refreshTabs() {
-    if (this.tabView && isValid(this.tabView.node)) this.tabView.paint(`${this.activePoolId}`);
   }
 
   //#endregion
 
   //#region 渲染
 
-  /** 按当前视图（池陈列 / 开奖结果）重绘列表、小结与页脚按钮 */
+  /** 按当前池重绘 15 个大奖展示框与开奖两键 */
   private render() {
     const frame = this.frame;
     if (!frame || !isValid(frame.node)) return;
-    const pool = this.poolOf(this.activePoolId);
-    const isEmpty = this.pools.length === 0;
-    this.paintEmpty(isEmpty);
-    this.renderSummary(pool);
-    this.renderCells();
-    this.renderFooter(pool, isEmpty);
-    if (!isEmpty) this.refreshBalance();
+    this.renderSlots();
+    this.renderDrawButtons(this.poolOf(this.activePoolId));
   }
 
   /**
-   * 空态开关（还没建池 / 全停用 / 拉取失败）：只留「暂无可用奖池」一行，
-   * 余额胶囊、页签锚点、滚动网格、翻页行、今日次数整组收掉（#1988：不给默认骨架一大堆）
-   */
-  private paintEmpty(empty: boolean) {
-    const frame = this.frame;
-    if (!frame) return;
-    if (frame.emptyTipNode) frame.emptyTipNode.active = empty;
-    if (frame.tabViewNode) frame.tabViewNode.active = !empty;
-    if (frame.scroll) frame.scroll.active = !empty;
-    if (frame.balanceNode) frame.balanceNode.active = !empty;
-    if (frame.prevPageButtonNode) frame.prevPageButtonNode.active = !empty;
-    if (frame.pageIndicatorNode) frame.pageIndicatorNode.active = !empty;
-    if (frame.nextPageButtonNode) frame.nextPageButtonNode.active = !empty;
-    if (frame.drawnTodayLabelNode) frame.drawnTodayLabelNode.active = !empty;
-  }
-
-  /** 顶部小结：始终是池名 + 每抽消耗（结果另开独立弹窗，#1989） */
-  private renderSummary(pool: LotteryPoolView | null) {
-    const text = pool ? getText("lottery_pool_summary", { name: pool.name, value: pool.costBindGold }) : "";
-    if (this.frame?.summaryLabel) this.frame.summaryLabel.string = text;
-  }
-
-  /**
-   * 网格：当前池的奖品按页陈列（#2031 分页，每页 20 条）。
+   * 展示框：只铺服务端下发的大奖（grandItems），小奖不显示。
    *
-   * 格子池一次建满，切池 / 翻页只换数据与显隐，不再 clearChildren + instantiate ——
-   * 与商城卡片、背包静态格同一口径：结构一次成型，运行时只填数据。
-   * 概率（chancePct）仍是服务端按全量条目算好的，分页不改口径。
+   * 15 个 Slot 是 prefab 静态件，GoodSlotView 首次挂进空槽后复用；
+   * 管理端勾了几条大奖就亮几个框，多余框隐藏 —— 绝不按小奖补位。
    */
-  private renderCells() {
-    const content = this.frame?.content;
-    if (!content || !isValid(content)) return;
-    const items = this.poolOf(this.activePoolId)?.items ?? [];
-    const pageCount = Math.max(1, Math.ceil(items.length / LOTTERY_FRAME.pageSize));
-    this.page = Math.min(Math.max(this.page, 0), pageCount - 1);
-    const start = this.page * LOTTERY_FRAME.pageSize;
-    const pageItems = items.slice(start, start + LOTTERY_FRAME.pageSize);
-
-    while (this.cells.length < LOTTERY_FRAME.pageSize) {
-      const node = this.buildCell();
-      this.cells.push(node);
-      content.addChild(node);
-    }
-    this.cells.forEach((node, index) => {
-      if (!isValid(node)) return;
-      const item = pageItems[index];
-      node.active = Boolean(item);
+  private renderSlots() {
+    const frame = this.frame;
+    if (!frame) return;
+    const slots = frame.slots;
+    if (slots.length !== LOTTERY_SLOT_COUNT) return;
+    const grandItems = this.poolOf(this.activePoolId)?.grandItems ?? [];
+    slots.forEach((slot, index) => {
+      if (!isValid(slot)) return;
+      const item = grandItems[index];
+      slot.active = Boolean(item);
       if (!item) return;
-      this.applyCell(node, item.goodId, item.count, item.chancePct);
+      const slotView = slot.getComponent(Slot);
+      slotView?.setEmpty(false);
+      let goodSlot = slot.getComponentInChildren(GoodSlotView);
+      if (!goodSlot) {
+        const node = GoodSlotView.instantiate();
+        slot.addChild(node);
+        goodSlot = node.getComponent(GoodSlotView)!;
+      }
+      const signature = `${item.goodId}\u0001${item.count}`;
+      const cache = slot as Node & { __lotterySlotSignature?: string };
+      if (cache.__lotterySlotSignature === signature) return;
+      cache.__lotterySlotSignature = signature;
+      goodSlot.apply({ good: getItem(item.goodId), count: item.count });
     });
-    this.renderPager(items.length, pageCount);
   }
 
-  /** 翻页行：页码「N/M页 · 共X件」+ 两键到头置灰（单页的池两键都灰，页码只有一页） */
-  private renderPager(total: number, pageCount: number) {
+  /** 开奖两键：池不可用或今日次数用满时置灰（次数与余额服务端仍是权威校验） */
+  private renderDrawButtons(pool: LotteryPoolView | null) {
     const frame = this.frame;
     if (!frame) return;
-    if (frame.pageIndicator) {
-      frame.pageIndicator.string = total === 0
-        ? getText("lottery_pool_empty_tip")
-        : getText("lottery_page_indicator", { page: this.page + 1, count: pageCount, total });
-    }
-    frame.prevPageButton?.setInteractable(this.page > 0);
-    frame.nextPageButton?.setInteractable(this.page < pageCount - 1);
-  }
-
-  /** 跳到某页（页码先夹进合法范围再重绘） */
-  private renderPage(page: number) {
-    this.page = page;
-    this.renderCells();
-  }
-
-  /** 建一个空格子：prefab 只 instantiate 到池上限，之后按槽位复用 */
-  private buildCell() {
-    const prefab = this.frame?.cellPrefab;
-    if (!prefab) {
-      throw new Error("LotteryItemCell.prefab 未注入：LotteryFrame.cellPrefab 字段未绑定（#1818）");
-    }
-    const node = mountPrefab(prefab);
-    node.name = `lottery_cell_slot_${this.cells.length}`;
-    return node;
-  }
-
-  /** 复用格子：数据签名没变就一笔不写，变了才写图标 / 名称 / 件数 / 概率 */
-  private applyCell(node: Node, goodId: string, count: number, chancePct: number | null) {
-    const cell = node.getComponent(LotteryItemCell);
-    if (!cell) throw new Error("LotteryItemCell.prefab 缺 LotteryItemCell 组件（#1818）");
-    const signature = `${goodId}\u0001${count}\u0001${chancePct ?? ""}`;
-    const slot = node as Node & { __lotterySignature?: string };
-    if (slot.__lotterySignature === signature) return;
-    slot.__lotterySignature = signature;
-
-    const good = getItem(goodId);
-    const chanceText = chancePct === null ? "" : getText("lottery_chance", { pct: chancePct });
-    cell.apply(
-      good ? getGoodDisplayName(good) : goodId,
-      getText("lottery_count_suffix", { count }),
-      chanceText,
-    );
-  }
-
-  /** 页脚：今日次数（左）+ 抽奖/返回键切换；今日次数用满时抽奖键置灰（服务端数据，仍是权威校验） */
-  private renderFooter(pool: LotteryPoolView | null, isEmpty: boolean) {
-    const frame = this.frame;
-    if (!frame) return;
-    if (frame.drawnTodayLabel) {
-      frame.drawnTodayLabel.string = pool
-        ? pool.dailyLimit > 0
-          ? getText("lottery_daily_drawn", { drawn: pool.drawnToday, limit: pool.dailyLimit })
-          : getText("lottery_daily_unlimited", { drawn: pool.drawnToday })
-        : "";
-    }
-    // 原窗永远停在池视图：只展示单抽 / 十连；结果另开独立弹窗（#1989）
-    if (frame.drawOneButtonNode) frame.drawOneButtonNode.active = !isEmpty;
-    if (frame.drawTenButtonNode) frame.drawTenButtonNode.active = !isEmpty;
     const unavailable = !pool || pool.available === false;
     const dailyFull = !!pool && pool.dailyLimit > 0 && pool.drawnToday >= pool.dailyLimit;
     frame.drawOneButton?.setInteractable(!unavailable && !dailyFull);
     frame.drawTenButton?.setInteractable(!unavailable && !dailyFull);
-  }
-
-  /** 余额胶囊（打开 / 开奖回执后刷新；抽奖只花绑定元宝，服务端权威） */
-  private refreshBalance() {
-    const role = RoleCache.findOnlineRole();
-    if (!this.frame?.balanceLabel || !role) return;
-    this.frame.balanceLabel.string = getText("label_bind_gold", { value: role.bindGold });
   }
 
   //#endregion
@@ -317,7 +191,7 @@ export default class LotteryDialog extends BaseDialog {
   //#region 开奖
 
   /**
-   * 开奖（单抽 / 十连）：结算全在服务端，回执为准刷新本地存档并切结果视图
+   * 开奖（单抽 / 十连）：结算全在服务端，回执为准刷新本地存档
    *
    * 本地预检只有「角色在不在」一条 —— 次数 / 余额 / 背包容量服务端都判（20047 / 20011 / 20012），
    * 失败提示由请求层弹出，余额与背包不动。

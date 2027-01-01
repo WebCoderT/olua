@@ -24,7 +24,6 @@ import type RoleDisplay from "../role/RoleDisplay";
  * 根的尺寸与位置由 prefab / Game.scene 决定，代码不写；`update` 改名 `tick` 避免被 Component 双驱动。
  *
  * 结构（逐值对照 design/olua-ui/screens/04-hud.html 的 .map 段；子件坐标以面板中心为原点）：
- * - 活动入口条已拆成独立 prefab（#1958：`ActStrip.prefab` + `ActivityStrip` 组件，单独挂 HUD）
  * - 面板底板：304×256 的玻璃面板（HUD 常驻窗不带铆钉）
  * - 标题条（.map-head）：只留图名（gold-5；#1837 稿删线号副文字与下拉箭头，游戏不分线）
  * - 功能入口 rail（.map-rail）：**已拆成独立 HUD**（#2160：`MapEntryRail.prefab` +

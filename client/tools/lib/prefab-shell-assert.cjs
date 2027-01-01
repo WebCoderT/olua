@@ -50,9 +50,8 @@ const NESTED_SHELL_PREFABS = [
   "AnnouncementBoardDialog",
   "NpcShopDialog",
   "PartyDialog",
-  "LotteryDialog",
   "LotteryResultDialog",
-  // BagDialog / MapPreviewDialog / MapTeleportDialog / SkillListDialog / SkillDetailDialog / MallDialog / RoleInfoDialog / SettingsDialog / AutoUseDialog / AutoRecycleDialog / TitleWardrobeDialog / SoulWardrobeDialog / TitleUpgradeDialog / WarSoulDialog / RankUpgradeDialog / RebirthDialog / NobleDialog / MailDialog / CardCollectionDialog / WarehouseDialog / WorldMapDialog / FashionDialog / AchievementDialog / LeaderboardFrame 已改为「根即整窗 + Draggable」，不再内嵌真壳
+  // BagDialog / MapPreviewDialog / MapTeleportDialog / SkillListDialog / SkillDetailDialog / MallDialog / RoleInfoDialog / SettingsDialog / AutoUseDialog / AutoRecycleDialog / TitleWardrobeDialog / SoulWardrobeDialog / TitleUpgradeDialog / WarSoulDialog / RankUpgradeDialog / RebirthDialog / NobleDialog / MailDialog / CardCollectionDialog / WarehouseDialog / WorldMapDialog / FashionDialog / AchievementDialog / LeaderboardFrame / mo_long_bao_zang 已改为「根即整窗 + Draggable」，不再内嵌真壳
   "SocialDialog",
   "WardrobeOverviewDialog",
 ];

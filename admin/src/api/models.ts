@@ -601,6 +601,10 @@ export type LotteryItemView = {
    * 概率（百分比，两位小数）
    */
   chancePct: number;
+  /**
+   * 是否展示在客户端的大奖框里（未勾的小奖仍参与抽奖，只是不展示）
+   */
+  isGrand: boolean;
 };
 
 export type LotteryPoolView = {
@@ -612,6 +616,10 @@ export type LotteryPoolView = {
    * 奖池名
    */
   name: string;
+  /**
+   * 关联的客户端活动固定 key（空 = 不挂活动）
+   */
+  activityKey: string;
   /**
    * 每抽消耗（绑定元宝）
    */
@@ -632,6 +640,10 @@ export type LotteryPoolView = {
    * 物品清单（按运营配置的展示顺序；概率是服务端按当前清单算好的）
    */
   items: LotteryItemView[];
+  /**
+   * 客户端展示的大奖清单（只含勾选了大奖的条目，按展示顺序；概率仍按全量 items 算）
+   */
+  grandItems: LotteryItemView[];
 };
 
 export type LotteryInfo = {
@@ -639,6 +651,28 @@ export type LotteryInfo = {
    * 启用中的奖池（按展示顺序；空池也下发，available=false）
    */
   pools: LotteryPoolView[];
+};
+
+export type ActivityEntryView = {
+  /**
+   * 活动固定 key（与客户端按钮脚本上的 activityKey 对齐）
+   */
+  key: string;
+  /**
+   * 活动名称
+   */
+  name: string;
+  /**
+   * 关联到该活动的启用奖池 id（展示顺序首个；没有则空串）
+   */
+  lotteryPoolId: string;
+};
+
+export type ActivityList = {
+  /**
+   * 开启中的活动入口（按展示顺序；客户端据此显示对应按钮）
+   */
+  activities: ActivityEntryView[];
 };
 
 export type LotteryDrawResult = {
@@ -4263,7 +4297,7 @@ export type AnnouncementTemplate = {
    */
   label: string;
   /**
-   * 模板正文，支持 {role} / {way} / {item} / {count} 四个占位符
+   * 模板正文，支持 {role} / {way} / {item} / {count} / {monster} 五个占位符（{monster} 仅怪物掉落途径有值）
    */
   content: string;
   /**
@@ -4274,7 +4308,7 @@ export type AnnouncementTemplate = {
 
 export type UpdateAnnouncementTemplate = {
   /**
-   * 模板正文，支持 {role} / {way} / {item} / {count}
+   * 模板正文，支持 {role} / {way} / {item} / {count} / {monster}
    */
   content: string;
   /**
@@ -4292,6 +4326,10 @@ export type LotteryPool = {
    * 奖池名
    */
   name: string;
+  /**
+   * 关联的客户端活动固定 key（空 = 不挂活动）
+   */
+  activityKey: string;
   /**
    * 每抽消耗（绑定元宝）
    */
@@ -4374,6 +4412,10 @@ export type LotteryPoolDetail = {
    */
   name: string;
   /**
+   * 关联的客户端活动固定 key（空 = 不挂活动）
+   */
+  activityKey: string;
+  /**
    * 每抽消耗（绑定元宝）
    */
   costBindGold: number;
@@ -4428,6 +4470,10 @@ export type CreateLotteryPool = {
    */
   name: string;
   /**
+   * 关联的客户端活动固定 key（空 = 不挂活动；必须已在活动管理里配好）
+   */
+  activityKey?: string;
+  /**
    * 每抽消耗（绑定元宝）
    */
   costBindGold: number;
@@ -4454,6 +4500,10 @@ export type UpdateLotteryPool = {
    * 奖池名（不传则不改）
    */
   name?: string;
+  /**
+   * 关联的客户端活动固定 key（空 = 不挂活动；不传则不改；必须已在活动管理里配好）
+   */
+  activityKey?: string;
   /**
    * 每抽消耗（绑定元宝；改完立刻生效，下一次抽奖按新值算）
    */
@@ -4492,6 +4542,105 @@ export type SaveLotteryItems = {
    * 物品清单整份替换（空数组 = 清空该池奖品；最多 100 条）
    */
   items: LotteryItemInput[];
+};
+
+export type ActivityEntry = {
+  /**
+   * 活动 id（服务端分配，新建时不用传）
+   */
+  id: string;
+  /**
+   * 活动名称（如「魔龙宝藏」）
+   */
+  name: string;
+  /**
+   * 固定 key（与客户端按钮脚本上的 activityKey 一致）
+   */
+  key: string;
+  /**
+   * 是否开启（客户端据此显示对应入口）
+   */
+  enabled: boolean;
+  /**
+   * 展示顺序（小在前）
+   */
+  sortOrder: number;
+  /**
+   * 关联到该活动的奖池数
+   */
+  poolCount: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type ActivityEntryPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的活动入口
+   */
+  list: ActivityEntry[];
+};
+
+export type CreateActivityEntry = {
+  /**
+   * 活动名称
+   */
+  name: string;
+  /**
+   * 固定 key（小写字母开头，只含小写字母 / 数字 / 下划线；与客户端按钮脚本上的 activityKey 一致）
+   */
+  key: string;
+  /**
+   * 是否开启（缺省 true）
+   */
+  enabled?: boolean;
+  /**
+   * 展示顺序（缺省排在最后）
+   */
+  sortOrder?: number;
+};
+
+export type UpdateActivityEntry = {
+  /**
+   * 活动名称（不传则不改）
+   */
+  name?: string;
+  /**
+   * 固定 key（不传则不改；改了要同步奖池与客户端脚本）
+   */
+  key?: string;
+  /**
+   * 是否开启（不传则不改）
+   */
+  enabled?: boolean;
+  /**
+   * 展示顺序（不传则不改）
+   */
+  sortOrder?: number;
+};
+
+export type RemoveActivityEntryResult = {
+  /**
+   * 被删除的活动 id
+   */
+  id: string;
+  /**
+   * 实际删除的行数（正常为 1）
+   */
+  removed: number;
 };
 
 export type ConfigAttributeRange = {
@@ -16380,6 +16529,29 @@ export type LotteryPoolQuery = {
   order?: "asc" | "desc";
 };
 
+export type ActivityEntryQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配 id / 名称 / 固定 key
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+};
+
 export type SamsaraPathQuery = {
   /**
    * 页码，从 1 开始
@@ -16476,7 +16648,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "questChain" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "speedSettings" | "equipmentAppearance" | "moneyItem" | "giftPack" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "samsaraPath" | "teleport" | "world_map" | "dungeon" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "monsterCard" | "cardLevel" | "monsterCardStar" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillBook" | "effect" | "status" | "zone" | "guild" | "quest" | "questChain" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "speedSettings" | "equipmentAppearance" | "moneyItem" | "giftPack" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "activityEntry" | "samsaraPath" | "teleport" | "world_map" | "dungeon" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

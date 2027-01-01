@@ -19,6 +19,9 @@ export class LotteryItemViewDto {
 
   @ApiProperty({ description: "概率（百分比，两位小数）" })
   chancePct: number;
+
+  @ApiProperty({ description: "是否展示在客户端的大奖框里（未勾的小奖仍参与抽奖，只是不展示）" })
+  isGrand: boolean;
 }
 
 /** 玩家侧看到的一条奖池（只含启用中且有物品的池） */
@@ -28,6 +31,9 @@ export class LotteryPoolViewDto {
 
   @ApiProperty({ description: "奖池名" })
   name: string;
+
+  @ApiProperty({ description: "关联的客户端活动固定 key（空 = 不挂活动）" })
+  activityKey: string;
 
   @ApiProperty({ description: "每抽消耗（绑定元宝）" })
   costBindGold: number;
@@ -43,6 +49,9 @@ export class LotteryPoolViewDto {
 
   @ApiProperty({ description: "物品清单（按运营配置的展示顺序；概率是服务端按当前清单算好的）", type: [LotteryItemViewDto] })
   items: LotteryItemViewDto[];
+
+  @ApiProperty({ description: "客户端展示的大奖清单（只含勾选了大奖的条目，按展示顺序；概率仍按全量 items 算）", type: [LotteryItemViewDto] })
+  grandItems: LotteryItemViewDto[];
 }
 
 
@@ -50,6 +59,24 @@ export class LotteryPoolViewDto {
 export class LotteryInfoDto {
   @ApiProperty({ description: "启用中的奖池（按展示顺序；空池也下发，available=false）", type: [LotteryPoolViewDto] })
   pools: LotteryPoolViewDto[];
+}
+
+/** 玩家侧看到的一条开启活动 */
+export class ActivityEntryViewDto {
+  @ApiProperty({ description: "活动固定 key（与客户端按钮脚本上的 activityKey 对齐）" })
+  key: string;
+
+  @ApiProperty({ description: "活动名称" })
+  name: string;
+
+  @ApiProperty({ description: "关联到该活动的启用奖池 id（展示顺序首个；没有则空串）" })
+  lotteryPoolId: string;
+}
+
+/** `GET /roles/:id/activities` 的回包 */
+export class ActivityListDto {
+  @ApiProperty({ description: "开启中的活动入口（按展示顺序；客户端据此显示对应按钮）", type: [ActivityEntryViewDto] })
+  activities: ActivityEntryViewDto[];
 }
 
 /** 抽奖入参：只说抽哪个池、抽几次 */

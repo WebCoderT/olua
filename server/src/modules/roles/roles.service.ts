@@ -47,6 +47,7 @@ import { SkillBookRepository } from "../../database/repositories/skill-book.repo
 import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
 import { RedPacketRepository } from "../../database/repositories/red-packet.repository";
 import { LotteryRepository } from "../../database/repositories/lottery.repository";
+import { ActivityRepository } from "../../database/repositories/activity.repository";
 import { ExchangeRateRepository } from "../../database/repositories/exchange-rate.repository";
 import { MallRepository } from "../../database/repositories/mall.repository";
 import { FashionRepository } from "../../database/repositories/fashion.repository";
@@ -78,7 +79,7 @@ import { parseGiftItemsJson, weightedPick } from "../../common/config-json";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
 import { RedPacketUseDto, RedPacketUseResultDto } from "./dto/red-packet-use.dto";
-import { LotteryDrawDto, LotteryDrawResponseDto, LotteryDrawResultDto, LotteryInfoDto, LotteryPoolViewDto } from "./dto/lottery.dto";
+import { ActivityEntryViewDto, ActivityListDto, LotteryDrawDto, LotteryDrawResponseDto, LotteryDrawResultDto, LotteryInfoDto, LotteryPoolViewDto } from "./dto/lottery.dto";
 import {
   BAG_USE_BATCH_MAX_APPLY,
   BagUseBatchDto,
@@ -230,6 +231,8 @@ export class RolesService {
     /** 物品冷却配置（#2062）：与快照同一份配置，每次判定现读库，改完即生效 */
     private readonly runtimeParams: RuntimeParamsService,
     private readonly lottery: LotteryRepository,
+    /** 客户端活动入口（读取开启中的活动，决定按钮显隐） */
+    private readonly activity: ActivityRepository,
     /**
      * 商城限购 / 库存计数（#846）：购买要在**同一个事务**里占库存 + 占今日名额 + 扣款入包。
      *
@@ -2143,21 +2146,44 @@ export class RolesService {
     for (const pool of pools) {
       const items = itemsByPool.get(pool.id) ?? [];
       const totalWeight = items.reduce((sum, item) => sum + Math.max(1, item.weight), 0);
+      const itemViews = items.map((item) => ({
+        goodId: item.good_id,
+        count: item.count,
+        chancePct: totalWeight > 0 ? Math.round((Math.max(1, item.weight) / totalWeight) * 10000) / 100 : 0,
+        isGrand: item.is_grand === 1,
+      }));
       views.push({
         id: pool.id,
         name: pool.name,
+        activityKey: pool.activity_key ?? "",
         costBindGold: pool.cost_bind_gold,
         dailyLimit: pool.daily_limit,
         drawnToday: this.lottery.dailyCountOf(existing.id, pool.id, day),
         available: items.length > 0,
-        items: items.map((item) => ({
-          goodId: item.good_id,
-          count: item.count,
-          chancePct: totalWeight > 0 ? Math.round((Math.max(1, item.weight) / totalWeight) * 10000) / 100 : 0,
-        })),
+        items: itemViews,
+        // 客户端只展示勾选为大奖的条目；小奖仍按权重参与 roll，但不下发给展示框
+        grandItems: itemViews.filter((item) => item.isGrand),
       });
     }
     return { pools: views };
+  }
+
+  /** 开启中的客户端活动入口（现读库，运营改完开关下一次读就生效） */
+  activities(accountId: string, roleId: string): ActivityListDto {
+    this.onlineRoleOrThrow(accountId, roleId);
+    const enabled = this.activity.listEnabled();
+    const pools = this.lottery.listAll().filter((row) => row.enabled === 1);
+    const poolByKey = new Map<string, string>();
+    for (const pool of pools) {
+      if (!pool.activity_key || poolByKey.has(pool.activity_key)) continue;
+      if (this.lottery.countItems(pool.id) > 0) poolByKey.set(pool.activity_key, pool.id);
+    }
+    const views: ActivityEntryViewDto[] = enabled.map((row) => ({
+      key: row.key,
+      name: row.name,
+      lotteryPoolId: poolByKey.get(row.key) ?? "",
+    }));
+    return { activities: views };
   }
 
   /**

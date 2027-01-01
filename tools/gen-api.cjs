@@ -141,6 +141,8 @@ const MODULES = {
   // 红包 / 贵族 / 兑换比例（#1798）：独立道具品类 + 充值额度驱动的贵族档 + 全服单行比例
   adminRedPacket: { target: "admin", export: "redPacketsApi" },
   adminLottery: { target: "admin", export: "lotteryApi" },
+  // 客户端活动入口：名称 + 固定 key + 启停，决定按钮显隐与活动弹窗的奖池关联
+  adminActivity: { target: "admin", export: "activitiesApi" },
   // 六道轮回（#2148）：一道一行的加成 + 晋升材料（管理端可增删改，整链重排）
   adminSamsara: { target: "admin", export: "samsaraPathsApi" },
   adminNoble: { target: "admin", export: "noblesApi" },
