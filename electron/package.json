@@ -1,6 +1,6 @@
 {
   "name": "olua-launcher",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "墨龙诀・初章 Windows 一键包（Electron 壳 + 本机三端服务）",
   "main": "main.cjs",

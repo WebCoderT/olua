@@ -3,7 +3,7 @@
 ; 可用 make client-installer ARGS=--version=x.y.z 覆盖版本号
 
 #define MyAppName "墨龙诀・初章"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "墨龙诀・初章"
 #define MyAppExeName "olua.exe"
 
