@@ -138,19 +138,19 @@
     </article>
 
     <article class="decision reveal">
-      <div class="decision__head"><span class="decision__no">A-05</span><h3>派生数据落库：不在读路径上现算</h3></div>
+      <div class="decision__head"><span class="decision__no">A-05</span><h3>派生数据落库：能调档的落表，纯乘法的不展开</h3></div>
       <div class="decision__body">
         <div class="decision__cell">
           <h4>背景</h4>
-          <p>等级曲线、装备变体这类数据本来是按公式现算。每次读都要重跑一遍，且「运营想微调某一档」时无处可改。</p>
+          <p>等级曲线、卡片升级门槛、装备词缀这类数据本来是按公式现算。每次读都要重跑一遍，且「运营想微调某一档」时无处可改；但全量展开落库又会让改一件基础件变成重建十几行。</p>
         </div>
         <div class="decision__cell">
           <h4>决策</h4>
-          <p>建表落库（<code>role_levels</code> 60 行、<code>equipment_variants</code> 555 行）。改基础件时<b>连带重建变体</b>：属性按公式重算，卖价保留，整批替换在一个事务里。</p>
+          <p>能按档微调的派生数据建表落库（<code>role_level_curves</code> 分段曲线、<code>card_level_thresholds</code> 逐档门槛）。「基础件 × 前后缀倍率」这种纯乘法结果不再展开落库 —— 原先 555 行 <code>equipment_variants</code> 已取消，快照只发 568 件基础件与前后缀倍率 / 颜色，结算时叠乘。</p>
         </div>
         <div class="decision__cell decision__cell--cost">
           <h4>代价</h4>
-          <p>写路径变复杂：改一件基础装备要重建 15 个变体。万一漏了重建，库里就会出现「基础件已改、变体还是旧值」的不一致 —— 所以重建必须是接口而不是手工 SQL。</p>
+          <p>落库部分改动要连带校验分段连续与合法区间；不落库部分依赖倍率公式口径统一，所以前后缀收敛成「倍率 + 颜色」两个维度，改档必须过校验，不能再塞任意派生字段。</p>
         </div>
       </div>
     </article>
@@ -219,7 +219,7 @@
     </article>
 
     <article class="decision reveal">
-      <div class="decision__head"><span class="decision__no">B-04</span><h3>不为未来抽象：先不做的那些</h3></div>
+      <div class="decision__head"><span class="decision__no">B-04</span><h3>不为未来抽象：暂时放置的那些</h3></div>
       <div class="decision__body">
         <div class="decision__cell">
           <h4>背景</h4>
@@ -227,7 +227,7 @@
         </div>
         <div class="decision__cell">
           <h4>决策</h4>
-          <p>现在没有 Redis、没有 MQ、没有微服务、没有 K8s。当前量级用不到的东西一律不做，需要时再改。</p>
+          <p>现在没有 Redis（拆分测试用的本地 redis 只在 <code>profiles: ["split"]</code> 里按需启动）、没有 MQ、没有微服务、没有 K8s。当前量级用不到的东西一律暂时放置；重开条件是「单机 SQLite + 双进程真的顶不住」，届时再换，而不是提前半年抽象。</p>
         </div>
         <div class="decision__cell decision__cell--cost">
           <h4>代价</h4>

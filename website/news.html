@@ -53,6 +53,69 @@
     <!--  发新公告：照着下面复制一条 <li> 改日期、标题、正文即可  -->
     <ul class="news">
       <li class="news__item reveal">
+        <time datetime="2026-12-31">12-31</time>
+        <div>
+          <h3>魔龙宝藏活动入口与抽奖弹窗上线</h3>
+          <p>HUD 活动入口按钮（<code>activity_entries</code>，现配「魔龙宝藏」）直接打开抽奖弹窗；抽奖池挂 <code>activity_key</code>，消耗、每日限抽与奖品权重逐条可配。管理端新增活动入口与抽奖池配置页；旧活动条 / 入口条组件已清退。</p>
+        </div>
+      </li>
+      <li class="news__item reveal">
+        <time datetime="2026-12-31">12-31</time>
+        <div>
+          <h3>成就四类归档，支持一键领取与奖励称号</h3>
+          <p>成就按等级 / 转生 / 战斗力 / 击杀四类归档（无「全部」页签），新增 <code>POST /achievements/claim-all</code> 一键领取全部已达成未领成就；部分成就奖励专属称号，领取后可佩戴并生效。当前配置 43 条成就。</p>
+        </div>
+      </li>
+      <li class="news__item reveal">
+        <time datetime="2026-12-31">12-31</time>
+        <div>
+          <h3>物品获取播报、公告模板与跑马灯优先级</h3>
+          <p>新增物品获取播报：怪物掉落 / 开启礼包 / 商城购买 / 任务奖励 / 成就奖励 / 抽奖 / 邮件领取 / 运营补发八类途径各一套模板（占位符 <code>{role}</code> <code>{way}</code> <code>{item}</code> <code>{count}</code>，怪物掉落可用 <code>{monster}</code>）；物品是否播报由后台开关逐件控制。公告级别高可打断在途滚动，物品播报在滚动中丢弃、滚完再播，互不覆盖。</p>
+        </div>
+      </li>
+      <li class="news__item reveal">
+        <time datetime="2026-12-31">12-31</time>
+        <div>
+          <h3>排行榜整窗化，前三名展示角色内观</h3>
+          <p>等级 / 战力 / 击杀三张榜改为整窗视图，榜条目下发外观数据（<code>appearance</code>），前三名在榜单上展示角色内观与名字。</p>
+        </div>
+      </li>
+      <li class="news__item reveal">
+        <time datetime="2026-12-31">12-31</time>
+        <div>
+          <h3>商城售价排序、终生限购与升级卷轴上架</h3>
+          <p>商城列表按售价 → 分类 → 物品等级 → id 排序；新增终生限购（<code>mall_lifetime_sales</code>，与每日限购互斥，跨天不清零，买满拒单，下架清计数）；升级卷轴可上架商城。时装全链路改为只换外观不改数值（属性列保留但不生效）。</p>
+        </div>
+      </li>
+      <li class="news__item reveal">
+        <time datetime="2026-12-31">12-31</time>
+        <div>
+          <h3>小地图右键传送改由服务端裁决落点</h3>
+          <p>右键小地图的落点不再由客户端自判：服务端按碰撞多边形与地图边界裁决，分别返回 <code>blocked</code> / <code>outOfBounds</code> / <code>unknownMap</code> / <code>notInMap</code> / <code>dead</code>，客户端在收到 <code>ok=true</code> 前不落地并核对序号与地图 id。</p>
+        </div>
+      </li>
+      <li class="news__item reveal">
+        <time datetime="2026-12-31">12-31</time>
+        <div>
+          <h3>邮件精简三频道；Windows 一键单机包与本地一体化启动</h3>
+          <p>删除 BOSS 战报邮件与空的战斗频道，邮件只剩系统 / 奖励 / 社交三频道。新增 <code>electron/</code> 一键单机包（游戏 + 管理端 + 服务端 + 实时进程一体启动）与 <code>scripts/local-all-in-one.cjs</code> 本地一体化启动（<code>:3100</code> 游戏页 / <code>:18081</code> 管理端 / <code>:3101</code> 实时 / <code>:3200</code> 存档），管理端新增 lite 精简素材包开关。</p>
+        </div>
+      </li>
+      <li class="news__item reveal">
+        <time datetime="2026-12-28">12-28</time>
+        <div>
+          <h3>怪物卡片收集、礼包、NPC 一键进副本与技能书</h3>
+          <p>新增怪物卡片收集、礼包、NPC 一键进副本、技能书与烈火刀法 / 银月弯刀及训练假人；优化任务自动传送、快捷栏拖拽与邮件领取体验，修复进副本秒弹回与 Windows 包加载失败。配置快照随仓库同步（当前第 3425 版）。</p>
+        </div>
+      </li>
+      <li class="news__item reveal">
+        <time datetime="2026-12-16">12-16</time>
+        <div>
+          <h3>守点收缩：只保留逻辑校验</h3>
+          <p>按「UI 检测全部删除，只保留逻辑校验」的口径，移除 12 个外观类审计与 47 个 UI 外观单测；现存 16 项跨端审计、68 套 e2e、69 套客户端单测，数量声明由守点按磁盘现算。</p>
+        </div>
+      </li>
+      <li class="news__item reveal">
         <time datetime="2026-12-12">12-12</time>
         <div>
           <h3>网页版仅恢复试玩，21 步新手攻略上线</h3>
@@ -157,7 +220,7 @@
         <time datetime="2026-11-27">2026-11-27</time>
         <div>
           <h3>v1.0.0 — 首个发布版客户端</h3>
-          <p>客户端覆盖 Windows 与 macOS：28 环主线任务、自动战斗与寻路、装备词缀与成长线、帮会社交全量在包。
+          <p>客户端覆盖 Windows 与 macOS：主线任务链（现为 85 环两条链）、自动战斗与寻路、装备词缀与成长线、帮会社交全量在包。
           到<a href="download.html">下载页</a>加 QQ 群 <b>1124215785</b> 领安装包，服务端按<a href="deploy.html">部署说明</a>自建即可连接。</p>
         </div>
       </li>

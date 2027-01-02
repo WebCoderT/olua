@@ -1497,7 +1497,7 @@ a { color: inherit; text-decoration: none; }
 /* ---------- 表格首列不折行（「客户端单测」曾被压成两行） ---------- */
 .prose td:first-child { white-space: nowrap; }
 
-/* ---------- 能力清单三列变体（engineering 的 15 项审计正好 3 组） ---------- */
+/* ---------- 能力清单三列变体（engineering 的 16 项审计正好 3 组） ---------- */
 .caps--3 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 
 /* ---------- 窄屏：分层条改为「标签在上、内容在下」，避免 AUTH+SAVE 被竖排折断 ---------- */

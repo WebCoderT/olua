@@ -95,7 +95,7 @@
         <div class="layer__tag">ADMIN</div>
         <div class="layer__body">
           <h4>管理端 · React 19 + Vite</h4>
-          <p>53 个页面覆盖账号、角色、地图、刷怪区、NPC、碰撞盒、掉落表、装备体系、特效、权限与操作日志。</p>
+          <p>74 个页面覆盖账号、角色、地图、刷怪区、NPC、碰撞盒、掉落表、装备体系、活动与抽奖、播报模板、特效、权限与操作日志。</p>
           <p>接口文件由服务端生成，<b>不手写任何一个请求类型</b>。</p>
         </div>
       </div>
@@ -140,7 +140,7 @@
         <div class="flow__num">02</div>
         <div class="flow__body">
           <h4>角色列表与建号</h4>
-          <p>角色数据全在服务端，每账号最多 3 个。<b>第一个注册的管理员自动成为超管</b>（仅在管理端侧）。</p>
+          <p>角色数据全在服务端，每账号最多 6 个。<b>第一个注册的管理员自动成为超管</b>（仅在管理端侧）。</p>
           <div class="flow__io"><span>GET /api/roles</span><span>POST /api/roles</span></div>
         </div>
       </div>
@@ -360,7 +360,7 @@
       <div class="layer layer--accent">
         <div class="layer__tag">L1 权威</div>
         <div class="layer__body">
-          <h4>SQLite 库表 · 77 张</h4>
+          <h4>SQLite 库表 · 109 张</h4>
           <p>运营在管理端改的所有东西都在这里。运行时的每一次读都走库或库生成的快照，<b>代码里没有任何数值副本</b>。</p>
         </div>
       </div>
@@ -368,8 +368,8 @@
         <div class="layer__tag">L2 出厂</div>
         <div class="layer__body">
           <h4>config-sync.sql</h4>
-          <p>出厂快照，<b>只在空库上灌一次</b>。判据是 marker 表没有记录且哨兵表为空 —— 两条缺一不可，存量库升级绝不整表替换（那会把运营改过的东西冲掉，且毫无提示）。</p>
-          <p>所以新机器 <span class="mono">make dev</span> 起来就是同一套数据。</p>
+          <p>随仓库走的配置基线（纯配置 SQL、不含账号与存档）。<b>服务端启动不读它</b>、也不会自动回落出厂值；换基线 / 恢复快照在管理端「系统信息」里导入，整表替换前自动留档，导入后重启两个进程。</p>
+          <p>新机器按部署文档导入一次，就是同一套数据（当前快照版本 3425，66 张配置表）。</p>
         </div>
       </div>
       <div class="layer">
