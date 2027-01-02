@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>墨龙诀・初章 · 一个免费开源的 2D 即时战斗项目</title>
-  <meta name="description" content="墨龙诀・初章 是一个免费开源（MIT）的 2D 即时战斗游戏项目：Cocos Creator 客户端 + NestJS 服务端 + React 运营后台，约 25 万行 TypeScript，任何人可自行部署游玩。这里记录它的架构、数据流、工程管理与设计取舍。" />
+  <title>墨龙诀・初章 · 一个 2D 即时战斗游戏</title>
+  <meta name="description" content="墨龙诀・初章是一款 2D 即时战斗游戏：战法道三职业、打宝爆装、转生进阶、帮会社交与魔龙宝藏活动。下载 Windows 一键端，解压即玩。" />
   <link rel="canonical" href="https://yimw.cn/" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://yimw.cn/" />
-  <meta property="og:title" content="墨龙诀・初章 · 一个免费开源的 2D 即时战斗项目" />
-  <meta property="og:description" content="墨龙诀・初章 是一个免费开源（MIT）的 2D 即时战斗游戏项目：Cocos Creator 客户端 + NestJS 服务端 + React 运营后台，约 25 万行 TypeScript，任何人可自行部署游玩。这里记录它的架构、数据流、工程管理与设计取舍。" />
+  <meta property="og:title" content="墨龙诀・初章 · 一个 2D 即时战斗游戏" />
+  <meta property="og:description" content="墨龙诀・初章是一款 2D 即时战斗游戏：战法道三职业、打宝爆装、转生进阶、帮会社交与魔龙宝藏活动。下载 Windows 一键端，解压即玩。" />
   <meta property="og:image" content="https://yimw.cn/assets/img/新手村.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="assets/icons/favicon.ico" sizes="any" />
@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版已停止运行；全部体验请加 QQ 群 1124215785，从群文件下载一键端 v1.2.0（Windows 一键单机包，自带服务端，解压即玩）</span><span class="site-notice__short">：网页版已停运，加 QQ 群 1124215785 下载一键端</span><a href="download.html">去下载 →</a></div>
+  <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版已停止运行；全部体验请加 QQ 群 1124215785，从群文件下载一键端 v1.1.0（Windows 一键单机包，自带服务端，解压即玩）</span><span class="site-notice__short">：网页版已停运，加 QQ 群 1124215785 下载一键端</span><a href="download.html">去下载 →</a></div>
 
   <!-- ========== 顶部导航 ========== -->
   <header class="nav" id="nav">
@@ -30,12 +30,10 @@
       <nav class="nav__links" id="navLinks">
         <a href="index.html" class="is-active">首页</a>
         <a href="download.html">下载</a>
-        <a href="project.html">项目概览</a>
+        <a href="features.html">玩法</a>
+        <a href="guide.html">新手指南</a>
         <a href="tutorial.html">使用教程</a>
-        <a href="architecture.html">数据流</a>
-        <a href="engineering.html">工程管理</a>
-        <a href="design.html">设计思路</a>
-        <a href="deploy.html">部署</a>
+        <a href="news.html">更新日志</a>
         <a href="about.html">关于</a>
       </nav>
       <a class="nav__cta" href="download.html">下载一键端</a>
@@ -45,204 +43,129 @@
     </div>
   </header>
 
-  <!-- ========== 首屏 ==========
-       保留游戏的视觉调性（燃烧的城门 + 暗红），但定位是「项目主页」而不是游戏广告页：
-       badge 写清开源与免费，副标题直接说明三端与可自部署。 -->
+  <!-- ========== 首屏 ========== -->
   <section class="hero" id="top">
     <div class="hero__glow"></div>
     <div class="hero__inner">
       <img class="hero__logo reveal" src="assets/icons/logo-512.png" alt="墨龙诀・初章 徽记：金龙缠剑" />
-      <p class="hero__badge reveal">免费 · 开源 · MIT · 纯 AI 编写</p>
+      <p class="hero__badge reveal">2D 即时战斗 · 一键单机 · 解压即玩</p>
       <h1 class="hero__title reveal">热血重燃 <em>血战到底</em></h1>
-      <p class="hero__tagline reveal">一个跑得起来的 2D 即时战斗项目</p>
+      <p class="hero__tagline reveal">墨龙诀・初章 · 2D 即时战斗游戏</p>
       <p class="hero__sub reveal">
-        客户端、服务端、运营后台<br />
-        全部开源，全部可改，<b>任何人都可以自己部署一份</b>。
+        战法道三职业 · 打宝爆装 · 转生进阶 · 帮会江湖<br />
+        <b>一键端自带服务端，解压即玩。</b>
       </p>
       <div class="hero__actions reveal">
-        <a class="btn btn--blood" href="download.html">下载一键端 v1.2.0</a>
+        <a class="btn btn--blood" href="download.html">下载一键端 v1.1.0</a>
         <a class="btn btn--ghost" href="guide.html">新手怎么玩</a>
-        <a class="btn btn--ghost" href="deploy.html">自己搭一套 →</a>
+        <a class="btn btn--ghost" href="features.html">玩法细节 →</a>
       </div>
       <p class="hero__sub reveal" style="margin-top:20px;font-size:13px;opacity:.75;">
-        <b>网页版已停止运行</b>：全部体验请加 QQ 群 <b>1124215785</b>，从群文件下载<b>一键端 v1.2.0</b>（Windows 一键单机包，自带服务端，解压即玩）。
+        <b>网页版已停止运行</b>：全部体验请加 QQ 群 <b>1124215785</b>，从群文件下载<b>一键端 v1.1.0</b>（Windows 一键单机包，自带服务端，解压即玩）。
         <a href="download.html" style="color:var(--gold);">下载说明 →</a> · <a href="guide.html" style="color:var(--gold);">21 步新手攻略</a>
       </p>
     </div>
     <div class="hero__scroll" aria-hidden="true"></div>
   </section>
 
-  <!-- ========== 这是什么 ========== -->
+  <!-- ========== 游戏简介 ========== -->
   <section class="section" style="padding-bottom:56px;">
     <div class="section__head reveal">
-      <p class="eyebrow eyebrow--center">WHAT IT IS</p>
-      <h2 class="section__title">先说清楚它是什么</h2>
+      <p class="eyebrow eyebrow--center">ABOUT THE GAME</p>
+      <h2 class="section__title">一款能从头玩到尾的 2D 即时战斗游戏</h2>
     </div>
     <p class="lede reveal">
-      墨龙诀・初章 是一个 <b>完整开源</b> 的 2D 即时战斗游戏项目 —— 不是教程里的片段，也不是只有前端的 Demo。
-      服务端、运营后台、地图管线、数值表、掉落表都在仓库里，改一下配置就能跑出自己的版本。
+      选战士近身硬刚、法师远程群攻，或道士召宠续航；从清溪村起步，一路刷怪爆装、转生突破、进阶战魂与称号，
+      在试炼塔、BOSS 地图与帮会战里一路变强。自动战斗与一键回收让打宝更轻松，魔龙宝藏与成就排行每天都有新目标。
       <br /><br />
-      它是 <em>学习项目</em>，不是商业产品。所以这里除了游戏截图，更多的是：
-      数据怎么流、边界怎么划、改坏了怎么在合并前发现。
+      下载 Windows 一键端即可直接开玩，无需配置环境。
     </p>
   </section>
 
-  <!-- ========== 项目数据 ========== -->
-  <section class="section section--alt" id="numbers" style="padding-top:56px;">
+  <!-- ========== 玩法速览 ========== -->
+  <section class="section section--alt" id="features" style="padding-top:56px;">
     <div class="section__head reveal">
-      <p class="eyebrow eyebrow--center">BY THE NUMBERS</p>
-      <h2 class="section__title">规模</h2>
-      <p class="section__sub">全部来自仓库统计</p>
+      <p class="eyebrow eyebrow--center">GAMEPLAY</p>
+      <h2 class="section__title">核心玩法</h2>
+      <p class="section__sub">从第一只鸡到十转 Boss</p>
     </div>
-    <div class="metrics metrics--6 reveal">
-      <div class="metric"><b>24.9 万</b><span>行 TypeScript</span><i>三端源码</i></div>
-      <div class="metric"><b>3</b><span>个端</span><i>客户端 / 服务端 / 后台</i></div>
-      <div class="metric"><b>408</b><span>接口操作</span><i>297 条路径</i></div>
-      <div class="metric"><b>109</b><span>张数据表</span><i>SQLite 单库</i></div>
-      <div class="metric"><b>72</b><span>已实现能力</span><i>只列能跑的</i></div>
-      <div class="metric"><b>68</b><span>套 e2e</span><i>真服务真库</i></div>
-    </div>
-  </section>
-
-  <!-- ========== 三个端 ========== -->
-  <section class="section" id="ends">
-    <div class="section__head reveal">
-      <p class="eyebrow eyebrow--center">ARCHITECTURE</p>
-      <h2 class="section__title">三个端，一个权威</h2>
-      <p class="section__sub">客户端玩、服务端算、管理端改</p>
-    </div>
-    <div class="trio reveal">
-      <article class="trio__card" data-tag="client /">
-        <h3>客户端</h3>
-        <p class="trio__role">玩家看到的全部</p>
-        <p>登录、选角、战斗、背包、商城、社交。只负责输入与表现，本地不判定任何战斗结果。</p>
-        <div class="trio__stack">Cocos Creator 3.8.7<br />TypeScript · 6.7 万行</div>
-      </article>
-      <article class="trio__card" data-tag="server /">
-        <h3>服务端</h3>
-        <p class="trio__role">唯一手写接口的地方</p>
-        <p>账号、角色、地图、怪物、战斗结算、掉落、邮件。两个进程共用一个 SQLite，契约从这里生成。</p>
-        <div class="trio__stack">NestJS 12 + node:sqlite<br />25 模块 · 11.3 万行</div>
-      </article>
-      <article class="trio__card" data-tag="admin /">
-        <h3>管理端</h3>
-        <p class="trio__role">运营改数据的地方</p>
-        <p>地图刷怪区、NPC、碰撞盒、掉落表、装备体系、活动与抽奖、播报模板、权限与日志，74 个页面，改完即生效。</p>
-        <div class="trio__stack">React 19 + Vite<br />74 页面 · 6.9 万行</div>
-      </article>
+    <div class="grid grid--cols2">
+      <a class="card reveal" href="features.html">
+        <h3>三职业 · 自由成长</h3>
+        <p>战士、法师、道士各有技能与定位，装备词缀、战魂、称号、军衔与转生共同堆出战斗力。</p>
+      </a>
+      <a class="card reveal" href="features.html">
+        <h3>打宝 · 回收 · 挂机</h3>
+        <p>全图刷怪掉落装备、红包与绑定元宝；自动战斗、自动回收与自动使用，离线前也能攒一背包。</p>
+      </a>
+      <a class="card reveal" href="features.html">
+        <h3>地图 · 传送 · 副本</h3>
+        <p>清溪村、桃园山脉、试炼塔与十层 Boss 地图逐层解锁，小地图直达传送点，NPC 一键进副本。</p>
+      </a>
+      <a class="card reveal" href="features.html">
+        <h3>成就 · 排行 · 帮会</h3>
+        <p>四类成就一键领奖，排行榜展示前三名内观，帮会、好友与商城、时装一起撑起江湖。</p>
+      </a>
     </div>
     <p style="text-align:center;margin-top:36px;" class="reveal">
-      <a class="btn btn--ghost" href="architecture.html">它们之间怎么通信 →</a>
+      <a class="btn btn--ghost" href="features.html">查看全部玩法 →</a>
     </p>
-  </section>
-
-  <!-- ========== 四个入口 ========== -->
-  <section class="section section--alt" id="explore">
-    <div class="section__head reveal">
-      <p class="eyebrow eyebrow--center">EXPLORE</p>
-      <h2 class="section__title">从哪里看起</h2>
-      <p class="section__sub">按你关心的东西选一条路</p>
-    </div>
-    <div class="grid grid--features">
-      <a class="card reveal" href="project.html">
-        <div class="card__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
-        </div>
-        <h3>项目概览</h3>
-        <p>它是什么、不是什么；三端各自负责什么；72 项已实现能力；技术栈与仓库结构。</p>
-      </a>
-      <a class="card reveal" href="architecture.html">
-        <div class="card__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M4 6h6v5H4zM14 13h6v5h-6z"/><path d="M10 8.5h4v7"/></svg>
-        </div>
-        <h3>架构与数据流</h3>
-        <p>一次攻击、一件装备、一条配置改动，各自的完整路径；契约怎么生成；数据分四层。</p>
-      </a>
-      <a class="card reveal" href="engineering.html">
-        <div class="card__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M12 3l7 4v6c0 4-3 7-7 8-4-1-7-4-7-8V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
-        </div>
-        <h3>工程管理</h3>
-        <p>issue → PR → CI → squash 的完整流程；68 套 e2e 与 16 项审计各守什么；AI 协作纪律。</p>
-      </a>
-      <a class="card reveal" href="design.html">
-        <div class="card__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
-        </div>
-        <h3>设计思路</h3>
-        <p>十二条决策，每条都写清背景与代价：为什么服务端权威、为什么客户端零兜底、为什么不上分布式。</p>
-      </a>
-    </div>
   </section>
 
   <!-- ========== 游戏实景 ========== -->
   <section class="section" id="gallery">
     <div class="section__head reveal">
       <p class="eyebrow eyebrow--center">SCREENSHOTS</p>
-      <h2 class="section__title">跑起来是这样</h2>
-      <p class="section__sub">全部是本地部署后截的真机画面，点击看大图</p>
+      <h2 class="section__title">游戏实景</h2>
+      <p class="section__sub">真机画面，点击看大图</p>
     </div>
     <div class="gallery" id="galleryGrid"><!-- JS 渲染 --></div>
     <p style="text-align:center;margin-top:36px;" class="reveal">
-      <a class="btn btn--ghost" href="tutorial.html">完整使用教程（含管理端全功能截图）→</a>
+      <a class="btn btn--ghost" href="tutorial.html">完整使用教程 →</a>
     </p>
   </section>
 
-  <!-- ========== 更新日志 ========== -->
+  <!-- ========== 游戏更新 ========== -->
   <section class="section section--alt" id="news">
     <div class="section__head reveal">
-      <p class="eyebrow eyebrow--center">CHANGELOG</p>
-      <h2 class="section__title">最近在做什么</h2>
-      <p class="section__sub">版本与结构改动</p>
+      <p class="eyebrow eyebrow--center">UPDATE</p>
+      <h2 class="section__title">最近更新</h2>
+      <p class="section__sub">新活动、新系统与体验优化</p>
     </div>
     <ul class="news">
       <li class="news__item reveal">
         <time datetime="2027-01-02">01-02</time>
         <div>
-          <h3>网页版停止运行，体验统一走 QQ 群一键端</h3>
-          <p>网页版（game.yimw.cn）已停止运行；全部体验请加 QQ 群 <b>1124215785</b>，从群文件下载<b>一键端 v1.2.0</b>（Windows 一键单机包，自带服务端，解压即玩）。详见 <a href="download.html">下载页</a>。</p>
+          <h3>网页版停止运行，体验统一走 QQ 群一键端 v1.1.0</h3>
+          <p>全部体验请加 QQ 群 <b>1124215785</b>，从群文件下载<b>一键端 v1.1.0</b>（Windows 一键单机包，自带服务端，解压即玩）。详见 <a href="download.html">下载页</a>。</p>
         </div>
       </li>
       <li class="news__item reveal">
         <time datetime="2026-12-31">12-31</time>
         <div>
-          <h3>魔龙宝藏活动、成就一键领取、物品获取播报与排行榜内观</h3>
-          <p>新增活动入口按钮与抽奖弹窗（魔龙宝藏）、成就四类（等级 / 转生 / 战斗力 / 击杀）与一键领取、物品获取播报与公告模板（跑马灯优先级可被公告打断）、排行榜整窗化与前三名内观；商城支持售价排序、终生限购与升级卷轴上架，邮件精简为系统 / 奖励 / 社交三频道，小地图右键传送改由服务端裁决落点；同时上线 Windows 一键单机包与本地一体化启动。详见 <a href="news.html">更新日志</a>。</p>
+          <h3>魔龙宝藏活动、成就一键领取、物品播报与排行榜内观</h3>
+          <p>上线活动入口与抽奖弹窗（魔龙宝藏）、四类成就与一键领取、稀有物品获取播报与跑马灯公告；商城支持售价排序与终生限购，邮件精简为系统 / 奖励 / 社交三频道，排行榜前三名展示内观。详见 <a href="news.html">更新日志</a>。</p>
         </div>
       </li>
       <li class="news__item reveal">
         <time datetime="2026-12-28">12-28</time>
         <div>
-          <h3>怪物卡片收集、礼包、NPC 一键进副本与技能书</h3>
-          <p>新增怪物卡片收集、礼包、NPC 一键进副本、技能书与烈火刀法 / 银月弯刀及训练假人；优化任务自动传送、快捷栏拖拽与邮件领取体验，修复进副本秒弹回和 Windows 包加载失败。</p>
+          <h3>怪物卡片收集、礼包与技能书</h3>
+          <p>新增怪物卡片收集、礼包、NPC 一键进副本、技能书与烈火刀法 / 银月弯刀及训练假人；优化任务自动传送、快捷栏拖拽与邮件领取体验。</p>
         </div>
       </li>
       <li class="news__item reveal">
         <time datetime="2026-12-12">12-12</time>
         <div>
           <h3>21 步新手攻略上线</h3>
-          <p>当时网页版曾短暂恢复试玩（现已停止运行）；<a href="guide.html">新手指南</a>收录 21 步快速上手；现在全部体验请加 QQ 群 1124215785 下载一键端 v1.2.0。</p>
+          <p><a href="guide.html">新手指南</a>收录 21 步快速上手；现在全部体验请加 QQ 群 1124215785 下载一键端 v1.1.0。</p>
         </div>
       </li>
       <li class="news__item reveal">
         <time datetime="2026-11-27">11-27</time>
         <div>
           <h3>v1.0.0 客户端发布</h3>
-          <p>首个发布版本上线：<a href="download.html">加入 QQ 群 1124215785</a>，从群文件下载客户端安装包（Windows / macOS），连接自建服务器开玩。</p>
-        </div>
-      </li>
-      <li class="news__item reveal">
-        <time datetime="2026-11-05">11-05</time>
-        <div>
-          <h3>真彩地图转换器</h3>
-          <p>支持把传奇真彩地图包（.map / .wix / .wil）转成项目可直接使用的 TMX，按菱形点阵还原原始画幅。</p>
-        </div>
-      </li>
-      <li class="news__item reveal">
-        <time datetime="2026-11-04">11-04</time>
-        <div>
-          <h3>动作跨端同步</h3>
-          <p>出手、技能、击杀与掉落全部实时广播，同图多端画面一致；观看端看到的掉落只是演出，结果以服务端为准。</p>
+          <p>首个发布版本上线：<a href="download.html">加入 QQ 群 1124215785</a>，从群文件获取客户端安装包（Windows / macOS）。</p>
         </div>
       </li>
     </ul>
@@ -251,25 +174,25 @@
     </p>
   </section>
 
-  <!-- ========== 参与 ========== -->
+  <!-- ========== 开始游戏 ========== -->
   <section class="section" id="join">
     <div class="section__head reveal">
-      <p class="eyebrow eyebrow--center">JOIN</p>
-      <h2 class="section__title">加群下载一键端，或者自己部署</h2>
-      <p class="section__sub">Windows 一键单机包 v1.2.0 · 自带服务端 · 解压即玩</p>
+      <p class="eyebrow eyebrow--center">PLAY NOW</p>
+      <h2 class="section__title">加群下载一键端</h2>
+      <p class="section__sub">Windows 一键单机包 v1.1.0 · 解压即玩</p>
     </div>
     <div class="contact">
       <div class="contact__card reveal">
-        <h3>自己部署</h3>
-        <p style="margin-bottom:16px;">一台机器、四行命令。<br />数据在你自己的库里，改多少都算你的。</p>
-        <a class="btn btn--blood btn--small" href="deploy.html">看部署说明</a>
+        <h3>新手先领攻略</h3>
+        <p style="margin-bottom:16px;">从建号、选职业到打第一只 Boss，<br />21 步带你把系统过一遍。</p>
+        <a class="btn btn--ghost btn--small" href="guide.html">新手攻略</a>
       </div>
       <div class="contact__card reveal">
         <h3>加 QQ 群下载一键端</h3>
-        <p style="margin-bottom:14px;">QQ 群 <b>1124215785</b><br />群文件下载一键端 v1.2.0（Windows 一键单机包，自带服务端，解压即玩）。</p>
+        <p style="margin-bottom:14px;">QQ 群 <b>1124215785</b><br />群文件下载一键端 v1.1.0（Windows 一键单机包，自带服务端，解压即玩）。</p>
         <div class="repo-links" style="margin-top:0;">
           <a class="btn btn--blood btn--small" href="download.html">下载说明</a>
-          <a class="btn btn--ghost btn--small" href="guide.html">新手攻略</a>
+          <a class="btn btn--ghost btn--small" href="features.html">玩法介绍</a>
         </div>
       </div>
     </div>
@@ -278,20 +201,18 @@
   <!-- ========== 页脚 ========== -->
   <footer class="footer">
     <img class="footer__logo" src="assets/icons/logo-256.png" alt="" aria-hidden="true" />
-    <p>墨龙诀・初章 · 免费开源的 2D 即时战斗项目 · 任何人都可以自己部署</p>
+    <p>墨龙诀・初章 · 2D 即时战斗游戏 · Windows 一键单机包</p>
     <nav class="footer__nav">
       <a href="index.html">首页</a><span>·</span>
       <a href="download.html">下载</a><span>·</span>
-      <a href="project.html">项目概览</a><span>·</span>
+      <a href="features.html">玩法</a><span>·</span>
+      <a href="guide.html">新手指南</a><span>·</span>
       <a href="tutorial.html">使用教程</a><span>·</span>
-      <a href="architecture.html">数据流</a><span>·</span>
-      <a href="engineering.html">工程管理</a><span>·</span>
-      <a href="design.html">设计思路</a><span>·</span>
-      <a href="deploy.html">部署</a><span>·</span>
+      <a href="news.html">更新日志</a><span>·</span>
       <a href="about.html">关于</a>
     </nav>
     <p class="footer__health">健康游戏忠告：抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
-    <p class="footer__copy">© 2026 墨龙诀・初章 · 一键端 v1.2.0 在 QQ 群 1124215785 群文件</p>
+    <p class="footer__copy">© 2026 墨龙诀・初章 · 一键端 v1.1.0 在 QQ 群 1124215785 群文件</p>
   </footer>
 
   <!-- ========== 灯箱 ========== -->

@@ -208,7 +208,7 @@ a { color: inherit; text-decoration: none; }
 }
 .hero__inner { position: relative; max-width: 860px; }
 .hero__logo {
-  width: 120px;
+  width: 240px;
   margin: 0 auto 22px;
   filter: drop-shadow(0 0 22px rgba(229, 56, 59, 0.65));
 }
@@ -931,7 +931,7 @@ a { color: inherit; text-decoration: none; }
 }
 
 /* ==========================================================
-   项目文档排版（2026-11 官网从「游戏站」改为「开源项目页」）
+   项目文档排版（2026-11 官网从「游戏站」改为「项目介绍页」）
    ----------------------------------------------------------
    这一段只加不删：上面的游戏风组件（hero / gallery / class-card）
    仍在用，下面是项目内容专用的一套 —— 指标、分层图、流程链、
@@ -1511,4 +1511,9 @@ a { color: inherit; text-decoration: none; }
     letter-spacing: 0.12em;
   }
   .layer__body { padding: 12px 16px 14px; }
+}
+
+/* ---------- 首页 LOGO：窄屏适度缩小，仍保持图标清晰 ---------- */
+@media (max-width: 520px) {
+  .hero__logo { width: 180px; }
 }
