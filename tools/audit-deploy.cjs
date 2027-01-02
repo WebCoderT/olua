@@ -510,6 +510,22 @@ if (!edgeUpstream) {
   }
 }
 
+// 官网在边缘直连 website（不经过 admin）：只留官网、停掉管理端与服务端时站点仍能打开。
+// 上游必须是 compose 里的 website，端口容器内 80；缺这条锚点等于官网的可用性又绑回 admin。
+const edgeSite = /set\s+\$olua_website\s+http:\/\/([a-z0-9-]+):(\d+);/.exec(edgeNginx);
+if (!edgeSite) {
+  fail("deploy/nginx-edge.conf 里没有官网直连锚点 `set $olua_website http://<服务名>:<端口>;` —— 官网会退化成依赖 admin 容器转发");
+} else {
+  const [, host, port] = edgeSite;
+  if (!serviceNames.includes(host)) {
+    fail(`edge 官网直连到 \`${host}\`，但 compose 里没有这个服务（现有：${serviceNames.join(" / ")}）`);
+  } else if (port !== "80") {
+    fail(`edge 官网直连到 ${host}:${port}，而 website 容器（nginx 默认配置）监听的是 80`);
+  } else {
+    ok("edge 官网直连", `${host}:80（不经过 admin，管理端停机时官网仍可访问）`);
+  }
+}
+
 // 实时通道要多穿一跳：WS 的 Upgrade 头与长超时缺一个，玩家就是「能登录、连不上」
 if (
   /proxy_set_header\s+Upgrade\s+\$http_upgrade;/.test(edgeNginx) &&
