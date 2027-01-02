@@ -142,7 +142,7 @@ CH_A.append(CH("a0", "A0 · 阅读前提", "阅读前提与全书结构", "先�
     LEAD("这本手册分成两部分：<b>客户端使用</b>讲玩家从登录到打宝的全过程；<b>管理端配置使用</b>讲运营在后台把地图、装备、掉落、成长线等一项项配出来。两部分通过「服务端配置快照」连接：后台保存后，玩家下次进游戏拉到新快照，才会看到变化。"),
     H4("你现在能用的运行形态"),
     UL(
-        "<b>网页试玩</b>：打开 <a href=\"https://game.yimw.cn/\" target=\"_blank\" rel=\"noopener\">https://game.yimw.cn/</a>（建议 Chrome；服务器较慢，首次进图约 30–60 秒），照 <a href=\"guide.html\">21 步新手攻略</a>上手即可。<b>这只是试玩，不是正式官方游戏。</b>",
+        "<b>一键端（官方推荐）</b>：加 QQ 群 <b>1124215785</b>，从群文件下载<b>一键端 v1.2.0</b>（Windows 一键单机包，自带服务端，解压即玩，无需配置），照 <a href=\"guide.html\">21 步新手攻略</a>上手即可。网页版已停止运行。",
         "<b>自己玩得爽</b>：下载 v1.0.0 发布版客户端（Windows / macOS），按 <a href=\"deploy.html\">部署说明</a> 本地跑或自建服务器，客户端连自己的服务。",
         "<b>源码开发</b>：Cocos Creator 打开 <code>client/</code> 预览，服务端在 <code>server/</code>，开发态由 <code>DEV_MODE=true</code> 连本机 3100。",
         "<b>打包发布</b>：发布前把 <code>DEV_MODE</code> 改回 <code>false</code>，否则玩家会去连打包机自己的 3100。"
@@ -918,7 +918,7 @@ HEAD = '''<!DOCTYPE html>
   <link rel="stylesheet" href="css/tutorial.css" />
 </head>
 <body>
-  <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版仅提供试玩（服务器较慢，首次进图约 30–60 秒，建议用 Chrome），没有正式官方游戏；想稳定、爽快地玩，请下载发布版客户端连接自己搭建的服务端，或按部署说明本地跑 / 自建一套</span><span class="site-notice__short">：网页版仅试玩，想畅玩请自建</span><a href="https://game.yimw.cn/" target="_blank" rel="noopener">去试玩 →</a></div>
+  <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版已停止运行；全部体验请加 QQ 群 1124215785，从群文件下载一键端 v1.2.0（Windows 一键单机包，自带服务端，解压即玩）</span><span class="site-notice__short">：网页版已停运，加 QQ 群 1124215785 下载一键端</span><a href="download.html">去下载 →</a></div>
 
   <header class="nav" id="nav">
     <div class="nav__inner">
@@ -937,7 +937,7 @@ HEAD = '''<!DOCTYPE html>
         <a href="deploy.html">部署</a>
         <a href="about.html">关于</a>
       </nav>
-      <a class="nav__cta" href="download.html">下载客户端</a>
+      <a class="nav__cta" href="download.html">下载一键端</a>
       <button class="nav__toggle" id="navToggle" aria-label="打开菜单">
         <span></span><span></span><span></span>
       </button>
@@ -967,7 +967,7 @@ FOOTER = '''
       <a href="about.html">关于</a>
     </nav>
     <p class="footer__health">健康游戏忠告：抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
-    <p class="footer__copy">© 2026 墨龙诀・初章 · 基于 MIT 协议开源 · <a href="https://github.com/WebCoderT/olua" target="_blank" rel="noopener">GitHub</a> / <a href="https://gitee.com/putiwan/olua" target="_blank" rel="noopener">Gitee</a></p>
+    <p class="footer__copy">© 2026 墨龙诀・初章 · 一键端 v1.2.0 在 QQ 群 1124215785 群文件</p>
   </footer>
 
   <script src="js/main.js"></script>
