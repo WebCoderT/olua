@@ -124,11 +124,23 @@ bash .workbuddy/skills/olua-deploy/scripts/deploy.sh --verify   # 只做验收�
       <pre class="reveal"><code>bash .workbuddy/skills/olua-deploy/scripts/deploy.sh --game</code></pre>
 
       <h3 class="reveal">本地开发</h3>
-      <pre class="reveal"><code>cd server &amp;&amp; npm install &amp;&amp; npm run start:dev   # 服务端 :3100
-cd admin &amp;&amp; npm install &amp;&amp; npm run dev           # 管理端 Vite 开发服务
+      <pre class="reveal"><code>cd server &amp;&amp; npm install &amp;&amp; cp .env.example .env &amp;&amp; npm run dev   # 服务端 :3100
+cd admin &amp;&amp; npm install &amp;&amp; cp .env.example .env.development &amp;&amp; npm run dev   # 管理端 :5173
 # 客户端：Cocos Creator 打开 client/，预览时自动连 localhost:3100</code></pre>
       <p class="reveal">客户端按访问地址自动判断环境：本机 / 局域网直连 <code>localhost:3100</code>，
       公网 IP 与域名走同源 <code>/api</code> 反代——一份构建产物，本地与线上通用。</p>
+
+      <h3 class="reveal">不想装 Docker：本机一体化与 Windows 一键单机包</h3>
+      <pre class="reveal"><code>node scripts/local-all-in-one.cjs          # 本机一体化：游戏页 :3100 / 管理端 :18081 / 实时 :3101 / 接口 :3200
+node scripts/local-all-in-one.cjs --smoke  # 启动 + 自动化自检后退出
+node scripts/local-all-in-one.cjs --fresh  # 空库启动（不复制现有库）</code></pre>
+      <p class="reveal">仓库另带 Electron 一键单机包（<code>electron/</code>）：把游戏静态页、管理端构建、服务端、实时进程与 Node 运行时打成
+      一个 Windows 安装包，启动器直接拉起本地一体化进程，数据落在本机独立目录（不污染开发库）。
+      <code>make client-installer</code> 打 Windows 安装包，<code>make repack-all</code> 按根目录 <code>release.json</code> 统一重打全部产物。</p>
+      <div class="callout callout--blood reveal">
+        <b>精简包口径：</b>管理端默认 <code>VITE_FULL_PACK=false</code>（lite 包，不携带全量素材选择器）；单机包同样可用
+        <code>OLUA_FULL_PACK=false</code> 走精简模式，素材选择器不提供原始资源预览。
+      </div>
     </div>
   </section>
 

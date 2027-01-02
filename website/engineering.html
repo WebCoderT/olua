@@ -189,7 +189,7 @@
           </tr>
           <tr>
             <td><b>静态审计</b></td>
-            <td><code>make audit</code>（19 个脚本）</td>
+            <td><code>make audit</code>（16 个脚本）</td>
             <td>全仓扫描</td>
             <td>越界引用、手改生成物、硬编码、路径不存在</td>
           </tr>
@@ -202,7 +202,7 @@
           <tr>
             <td><b>服务端 e2e</b></td>
             <td><code>make server-verify</code></td>
-            <td><b>96 套</b>，每套起真服务 + 真库</td>
+            <td><b>68 套</b>，每套起真服务 + 真库</td>
             <td>接口行为、权限、并发、存档一致性</td>
           </tr>
           <tr>
@@ -255,41 +255,36 @@
 
     <div class="caps caps--3 reveal">
       <article class="cap">
-        <div class="cap__head"><h3>契约与权威</h3><span class="cap__count">9 项</span></div>
+        <div class="cap__head"><h3>契约与权威</h3><span class="cap__count">6 项</span></div>
         <ul>
-          <li><b>生成物一致性</b> —— 接口文件必须是生成的，手改或忘生成都红</li>
-          <li><b>接口地址硬编码</b> —— 地址与请求各有唯一出口</li>
           <li><b>快照契约</b> —— 客户端「要什么」与「发什么」是同一张清单，缺段抛错而非静默跳过</li>
-          <li><b>数据权威</b> —— 代码里不允许存在第二份数据</li>
           <li><b>世界权威</b> —— 怪物生成与掉落只认服务端</li>
           <li><b>角色存档边界</b> —— 服务端独占字段，客户端推整份存档也改不动</li>
-          <li><b>服务端内部边界</b> —— 跨模块 import 只走白名单边</li>
+          <li><b>服务端内部边界</b> —— 跨模块 import 只走白名单边，仓储只由 DatabaseModule 装配</li>
           <li><b>区边界</b> —— 玩家侧接口零 <code>zoneId</code>、仓储没有无区重载，按 id 取别区对象一律 404</li>
           <li><b>管理端取区</b> —— 挂了区上下文的接口必须真的取区，不取就得登记并写理由</li>
         </ul>
       </article>
 
       <article class="cap">
-        <div class="cap__head"><h3>口径与一致性</h3><span class="cap__count">9 项</span></div>
+        <div class="cap__head"><h3>数据与口径</h3><span class="cap__count">8 项</span></div>
         <ul>
+          <li><b>数据权威</b> —— 代码里不允许存在第二份数据，配置只从库表来</li>
+          <li><b>接口地址硬编码</b> —— 地址与请求各有唯一出口，请求只能从那一层发出</li>
+          <li><b>配置快照契约</b> —— 随仓库走的快照只含配置表，不许混进账号 / 存档 / 运行时表</li>
           <li><b>地图原点</b> —— 世界坐标与 TMX 坐标只差一次 y 取反，错一处 NPC 全体偏半张图</li>
-          <li><b>资源引用</b> —— 代码里写的每个资源路径都要在磁盘上真存在</li>
-          <li><b>弹窗外壳引用</b> —— 全部弹窗预览都是 1 枚 <code>DialogFrame</code> 实例，标题与眉题走属性传递；底部那两行操作提示已整体删除，守点会拦住它长回来</li>
-          <li><b>技能行引用</b> —— 技能行走独立的 <code>SkillRow.prefab</code>，编辑器里看到的就是运行时那一行</li>
-          <li><b>预览内容块引用</b> —— 弹窗预览里的行 / 卡 / 格子也是组件 prefab 的实例，还把「哪些还是手画、为什么」登记成清单，漏登记就红</li>
-          <li><b>配置外泄</b> —— 位置、颜色、时长、概率、文案不许写进逻辑</li>
           <li><b>部署接线</b> —— nginx 上游名 = compose 服务名；DB_PATH 必须落在卷里</li>
           <li><b>文档目录表</b> —— 每篇都要登记、序号对得上文件名、链接不死，接口数与 <code>openapi.json</code> 一致</li>
           <li><b>数量声明</b> —— 审计 / e2e / 单测 / 表 / 页面数按磁盘现算，不许手抄旧值</li>
+          <li><b>管理端列表条数</b> —— 列表 <code>size</code> 不许写超过服务端上限 100，写大了整页 400</li>
         </ul>
       </article>
 
       <article class="cap">
-        <div class="cap__head"><h3>表现与构建</h3><span class="cap__count">3 项</span></div>
+        <div class="cap__head"><h3>构建与健壮</h3><span class="cap__count">2 项</span></div>
         <ul>
-          <li><b>UI 点击穿透</b> —— touch 通道与 mouse 通道的命中归属不能互相挡</li>
-          <li><b>管理端界面一致性</b> —— 页头、弹窗、卡片、字段标签不许各写一份</li>
           <li><b>迭代器展开</b> —— babel loose 下 <code>[...map.values()]</code> 会被吞掉</li>
+          <li><b>死码清理</b> —— 一次清理出的遗留符号进守点，防止「功能有新实现、旧符号还挂着」</li>
         </ul>
       </article>
     </div>
@@ -313,11 +308,11 @@
       <p>仓库里每一行代码都是 AI 写的。人做的事只有三件：<b>提需求、看效果、说不</b>。
         这个前提直接决定了两件事 —— 门禁必须自动化，知识必须写下来。</p>
 
-      <h3>知识沉淀跟着仓库走</h3>
-      <p>项目里有三处长期记忆，全部随代码提交：</p>
+      <h3>知识沉淀分三处</h3>
+      <p>项目里有三处长期知识，分工刻意写死：</p>
       <ul>
-        <li><code>.workbuddy/skills/</code> —— 分端技能：服务端架构约定、管理端接口规范、客户端引擎坑、部署流程、地图制作。新会话读一遍就知道边界在哪。</li>
-        <li><code>.workbuddy/memory/</code> —— 按日的工作日志与长期索引。记的是「为什么这么做」和「上次这么改踩了什么」，不是「改了什么文件」。</li>
+        <li><code>.workbuddy/skills/</code> —— 分端技能（随仓库提交）：服务端架构约定、管理端接口规范、客户端引擎坑、部署流程、地图制作。新会话读一遍就知道边界在哪。</li>
+        <li><code>.workbuddy/memory/</code> —— 按日的工作日志与长期索引（本机临时产物，不入库）。记的是「为什么这么做」和「上次这么改踩了什么」，不是「改了什么文件」。</li>
         <li>各端 <code>README.md</code> / <code>FAQ.md</code> —— 面向人的说明，也是 AI 每次改动的输入。</li>
       </ul>
       <p>这三处的分工是刻意的：<b>技能写「怎么做」，日志写「为什么」，README 写「是什么」</b>。
